@@ -31,6 +31,8 @@ test('healthz reports the world is up', async () => {
   assert.equal(body.aoiNear, 32);
   assert.equal(body.farHz, 4);
   assert.equal(body.zoneCap, 150);
+  assert.equal(body.queue, 0);
+  assert.equal(body.maxPlayers, 40);
   await srv.close();
 });
 

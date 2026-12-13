@@ -189,7 +189,8 @@ test('instance monsters stay on open floor: a step into lava or a wall is refuse
 
 test('the Deep Mine holds every ore there is, mirrored on World 1 with the same ids', () => {
   const ores = deepMineOres();
-  const kinds = Object.keys(ROCKS);
+  // Silver and gold deposits are not placed: World 1 turns a regrown rock into one now and then.
+  const kinds = Object.keys(ROCKS).filter((k) => !ROCKS[k].precious);
   for (const k of kinds) assert.equal(ores.filter((o) => o.type === k).length, ORES_PER_GALLERY, `${ORES_PER_GALLERY} ${k}`);
   const nodes = createNodes();
   const ids = new Set();

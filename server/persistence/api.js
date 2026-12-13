@@ -237,6 +237,11 @@ export function createPersistence(options = {}) {
     async removeFriend(userId, otherUserId) {
       return adapter.removeFriend(requireUserId(userId), requireUserId(otherUserId));
     },
+
+    async isSupportStaff(userId) {
+      if (typeof adapter.isSupportStaff !== 'function') return false;
+      return adapter.isSupportStaff(requireUserId(userId));
+    },
   };
 }
 

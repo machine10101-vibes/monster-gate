@@ -244,6 +244,13 @@ export function createSupabaseAdapter({ url, serviceRoleKey, client } = {}) {
       await deletePair(db, existing);
       return { ok: true, userId: id, otherUserId: other };
     },
+
+    async isSupportStaff(userId) {
+      const id = requireUserId(userId);
+      const { data, error } = await db.from('support_staff').select('user_id').eq('user_id', id).maybeSingle();
+      if (error) throw wrap(error, { table: 'support_staff' });
+      return !!data;
+    },
   };
 }
 

@@ -79,6 +79,9 @@ function paladinGame(learned, extra = {}) {
     // already past it, so what waits runs at once.
     add(actor) { actor.update?.(0.1, { t: 9 }); },
     scorch() {},
+    plume() {},
+    debris() {},
+    puff() {},
   };
   const player = {
     dead: false,

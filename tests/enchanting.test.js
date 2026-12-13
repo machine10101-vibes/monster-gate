@@ -115,7 +115,7 @@ test('worn enchantments add capped stat mods and guards', () => {
 function fakeGame(progress) {
   const calls = [];
   const noop = () => {};
-  const vfx = { n: (x) => x, spark: noop, sparks: noop, glow: noop, ring: noop, prism: noop, bolt: noop, flash: noop, scorch: noop, streak: noop, dome: noop };
+  const vfx = { n: (x) => x, spark: noop, sparks: noop, glow: noop, ring: noop, prism: noop, bolt: noop, flash: noop, scorch: noop, streak: noop, dome: noop, plume: noop, debris: noop, puff: noop };
   const game = {
     progress,
     calls,

@@ -2,6 +2,7 @@ import { VoxelModel, hash3, jitter, mix, shade } from '../engine/voxel.js';
 import { bundle } from './models.js';
 import { METALS } from '../data/metals.js';
 import { SPECIAL_ORE_LIST } from '../data/specialOres.js';
+import { PRECIOUS_LIST } from '../data/preciousMetals.js';
 import { arrowIdFor, headIdFor } from '../data/fletching.js';
 import { ESSENCE_GRADES } from '../data/enchanting.js';
 import { bottleHeight, paintPotion, potionStyle } from './potionModels.js';
@@ -29,6 +30,7 @@ const ORES = {
   coal: { vein: 0x2a2a32, hi: 0x5a5a66, lo: 0x141418, patina: 0x3a3a44, spark: 0x9a9aaa },
   ...Object.fromEntries(SPECIAL_ORE_LIST.map((ore) => [ore.id, oreLook(ore.look)])),
   ...Object.fromEntries(METALS.filter((m) => m.oreLook).map((m) => [m.id, oreLook(m.oreLook)])),
+  ...Object.fromEntries(PRECIOUS_LIST.map((p) => [p.id, oreLook(p.look)])),
 };
 
 const NEIGHBORS = [
@@ -1254,6 +1256,7 @@ function tintFish(id, mode) {
 const GOODS_MODELS = {
   ...Object.fromEntries(METALS.filter((m) => m.ore).map((m) => [m.oreId, () => oreChunk(m.id)])),
   ...Object.fromEntries(SPECIAL_ORE_LIST.map((ore) => [ore.ore, () => oreChunk(ore.id)])),
+  ...Object.fromEntries(PRECIOUS_LIST.map((p) => [p.ore, () => oreChunk(p.id)])),
   coal: () => oreChunk('coal'),
   bones: bonesModel,
   potion_medium: () => potionBottle('potion_medium'),
@@ -1305,6 +1308,7 @@ const GOODS_MODELS = {
   ...Object.fromEntries(Object.keys(WOOD).filter((k) => !['birch', 'oak', 'maple'].includes(k)).map((k) => [`${k}_logs`, () => logStack(k)])),
   bloodthorn_sap: () => potionBottle('bloodthorn_sap'),
   ...Object.fromEntries(METALS.map((m) => [m.barId, () => ingot(m)])),
+  ...Object.fromEntries(PRECIOUS_LIST.map((p) => [p.bar, () => ingot(p)])),
   ...Object.fromEntries(METALS.flatMap((m) => [
     [headIdFor(m.id), () => arrowHead(m.theme.plateHi, m.theme.plateLo)],
     [arrowIdFor(m.id), () => ironArrow(m.theme.plateHi, m.theme.plateLo)],

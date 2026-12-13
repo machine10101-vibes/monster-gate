@@ -7,7 +7,7 @@ import {
   takenBody,
   writeAccountSession,
 } from "../_shared/accountSession.js";
-import { summarizeSubscriptions, groupReferralPayouts } from "../_shared/subscriptions.js";
+import { summarizeSubscriptions, groupReferralPayouts, referralPayoutProblem } from "../_shared/subscriptions.js";
 import { countStatOverrides, describeStatChanges, sanitizeStatOverrides } from "../_shared/statBounds.js";
 import { applyAccountEdit, capWorldState, describeHuntEdit, sanitizeHuntEdit, worldRecordId } from "../_shared/adminEdit.js";
 import { CORS_HEADERS } from "../_shared/cors.js";
@@ -181,6 +181,16 @@ async function markReferralPaid(admin: Admin, body: Record<string, unknown>): Pr
   const ids = Array.isArray(body.rewardIds) ? body.rewardIds.map(String).filter((id) => UUID_RE.test(id)).slice(0, 500) : [];
   const tx = String(body.payoutTx || "").trim();
   if (!ids.length || tx.length < 40 || tx.length > 100 || /\s/.test(tx)) return json({ error: "Enter the payout transaction id." }, 400);
+  // Record the payout only against the wallet that was actually paid (the one the ledger showed).
+  const rows = await admin.from("referral_rewards").select("id, referrer_id, chain, status, payout_address").in("id", ids);
+  if (rows.error) return json({ error: "The payout could not be recorded." }, 503);
+  const referrer = String(rows.data?.[0]?.referrer_id || "");
+  const codes = referrer ? await admin.from("referral_codes")
+    .select("user_id, payout_klv_address, payout_cro_address, payout_sol_address, payout_dash_address").eq("user_id", referrer) : { data: [], error: null };
+  if (codes.error) return json({ error: "The payout could not be recorded." }, 503);
+  const wallets = new Map((codes.data || []).map((c: Record<string, unknown>) => [String(c.user_id), c]));
+  const problem = referralPayoutProblem(rows.data || [], wallets, String(body.address || ""), ids.length);
+  if (problem) return json({ error: problem }, 409);
   const { data, error } = await admin.rpc("mark_referral_rewards_paid", { p_ids: ids, p_payout_tx_hash: tx });
   if (error) return json({ error: "The payout could not be recorded." }, 503);
   return json({ ok: true, marked: Number(data) || 0 });

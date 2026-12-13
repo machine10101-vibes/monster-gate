@@ -95,5 +95,9 @@ export function createNoopAdapter() {
       if (id === other) throw selfFriend();
       throw hunterNotFound(other);
     },
+    async isSupportStaff(userId) {
+      requireUserId(userId);
+      return false;
+    },
   };
 }

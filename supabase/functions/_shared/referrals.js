@@ -36,6 +36,32 @@ export function makeReferralCode(randomBytes) {
   return bytes.slice(0, 8).map((b) => REFERRAL_ALPHABET[b & 31]).join('');
 }
 
+/**
+ * Attach an account to the player whose link it signed up through, right when the account is made, so the
+ * referral does not depend on the new player later opening the game in the same browser as the link.
+ * Best-effort: resolves to { ok, reason } from claim_referral, or null when there was no code or no answer.
+ * @param {string|undefined} userId
+ * @param {unknown} code
+ * @param {{ url?: string, serviceKey?: string, fetchFn?: typeof fetch, timeoutMs?: number }} [options]
+ */
+export async function claimSignupReferral(userId, code, { url, serviceKey, fetchFn = fetch, timeoutMs = 5000 } = {}) {
+  const ref = normalizeReferralCode(code);
+  if (!userId || !ref || !url || !serviceKey) return null;
+  try {
+    const res = await fetchFn(`${url}/rest/v1/rpc/claim_referral`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', apikey: serviceKey, authorization: `Bearer ${serviceKey}` },
+      body: JSON.stringify({ p_user_id: userId, p_code: ref }),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!res.ok) return null;
+    const result = await res.json();
+    return result && typeof result === 'object' ? { ok: !!result.ok, reason: result.reason || null } : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The referrer's share of a subscription payment, in atomic units (rounded down). */
 export function referralReward(amountAtomic) {
   let n = 0n;

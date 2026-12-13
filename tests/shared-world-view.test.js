@@ -152,7 +152,7 @@ test('on World 1 a monster the world does not run is dropped once the world has 
   assert.deepEqual(disposed.sort(), ['ghost-slime', 'hen']);
   // The hens are the world's on World 1; the browser keeps no flock of its own there, nor a den's own stock.
   const monsters = src('../src/entities/monsters.js');
-  assert.match(monsters, /if \(worldCombatLive\(this\.game\)\) \{\n\s+this\.cullLocalOnlineMobs\(\);\n\s+return;\n\s+\}\n\s+this\.fillChickens\(dt\);/);
+  assert.match(monsters, /if \(worldCombatLive\(this\.game\)\) \{\n\s+this\.cullLocalOnlineMobs\(\);\n\s+return;\n\s+\}\n[^]*?this\._culledWorld = false;\n\s+this\.fillChickens\(dt\);/);
   assert.match(src('../src/world/cave.js'), /if \(serverRuns\(game\)\) return;/);
 });
 

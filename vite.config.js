@@ -121,6 +121,7 @@ export default defineConfig({
         resolve(rootDir, 'play/index.html'),
         resolve(rootDir, 'admin.html'),
         resolve(rootDir, 'reset-password/index.html'),
+        resolve(rootDir, 'support-admin/index.html'),
       ],
     },
   },

@@ -1,5 +1,15 @@
 # Development loop progress
 
+### Volcanum armor · design · 2026-12-13 UTC
+
+- The three sets share separate trophy meshes. Keep these in place and distinguish the outfits with silhouettes and color on the underlying body pieces. Match lights, pose, camera and materials across comparison renders. The original HD figures include 118,308, 123,024 and 117,516 triangles respectively.
+- Implemented in 0cae2c68cf57ef8f3bbedaa6d7efe3aa384f0c08. Kept shared trophies, removed the redundant stock metal ornament pass on Cinderscale, and added distinct details to every body slot. Tests for monster armor, trophies and Volcanum passed 15/15. Final HD mesh totals were 125,028 / 111,836 / 120,976 triangles with 42 / 36 / 38 visible meshes, the same mesh counts as before. Net change across the trio was −1,008 triangles.
+- Independent tester on local 328e6f1. The production build and two-client movement, chat and health smoke passed. All 30 focused tests passed. Comparing five armor slots across 60 registered sets showed all 15 Volcanum grids changed and the other 285 unchanged. All nine combinations of Volcanum leggings and boots preserved the original cells of their selected pieces.
+- Six standard rigs and six real HD rigs passed including mixed equipment. Checked 912 HD frames of movement, attack, evade and recovery plus 31 remote frames with finite joint transforms. No live browser playthrough or device performance measurement. A pose-probe retry and a full-suite delay are documented in failures.md.
+- After reviewing recent timing and test setup failures, I suggest moving the server and socket cleanup in world-trees.test.js into a test teardown hook. Verify that the test process exits even if an assertion fails before the final close.
+- Final verification for source 0cae2c6. GitHub Actions run 49074783232, job 150956165443, passed npm test -- --test-force-exit and the production build. Raw logs show 1,949 tests passed, none skipped, cancelled or failed, including the new Volcanum armor check. Local full-suite runs were stopped after output stalled under load. The complete count comes from GitHub.
+- GitHub World 1 verification 49074783261 passed the complete suite without forced exit (1,949 passed) and the production build. PR #595 is for human review. No merge or production deployment.
+
 ## 2026-12-09 UTC — High graphics stays on
 
 - A crashed or refreshed boot no longer drops the preset to Low. The next launch uses the player's saved choice, or High when they have not chosen one.
@@ -151,6 +161,35 @@ Client-only companion to Dev #2 PR #491 (`create_character` RPC, service_role on
 - Not published. Please do not merge yet.
 
 Critic (this task's test miss): tests that lock player-facing copy should import `CHARACTER_CREATE_COPY` (or assert the constant key) instead of grepping a source file for the sentence, so MG Social can swap placeholders without a red suite.
+
+## 2026-12-08 UTC — Rebase #498 onto main after #499
+
+- Rebased `mg-servers/join-queue` onto `6eab852c` (character create/list RPCs + resume-name fix).
+- `hello` still identify → caps/staff → queue or `admit`. `admit` holds #499 list/create (`protocolCreateError` closes even with resume; stored name on resume). Queued hunters are not created until admission.
+- Tests: queued first hello does not `createCharacter`; queued resume keeps stored name and does not create.
+- Verification: `npm test` 1651/1651, `npm run build` ok, `node server/scripts/smoke.mjs` ok, `npm run ci:server` ok. Not merged.
+
+## 2026-12-08 UTC — Join queue staff lookup on #498
+
+- Rebased `mg-servers/join-queue` onto latest `main` (`efd3e0b8`, includes #488 / `support_staff`).
+- `isStaff(userId)` looks up `public.support_staff` through `persist.isSupportStaff` (Supabase service-role client). Cached ~60s. Errors fail closed (not staff). `STAFF_USER_IDS` env allowlist removed.
+- Verification: `npm test` 1637/1637, `npm run build` ok, `node server/scripts/smoke.mjs` ok, `npm run ci:server` ok. Not merged.
+
+## 2026-12-08 UTC — Join queue security follow-up on #498
+
+- Old clients (no `hello.caps`) get join-time `error` `zone_full` while queued so the Gate-is-full retry card still shows. One spot per account, including grace. TODO in PROTOCOL.md to drop this once the queue screen is live.
+- Current `mmo.js` sends `caps: ['queue','idle']`. Idle kick / `idle_warning` only for `idle` caps. Clients without `idle` are not kicked unless `IDLE_KICK_LEGACY_MS` is set (default 0 = disabled); even then they are not sent `idle_warning`.
+- `MAX_CONN_PER_IP` default 4 counts queued and pre-hello sockets. Queued sockets only accept ping/leave; floods close but keep the grace place.
+- Verification: `npm test` 1631/1631, `npm run build` ok, `node server/scripts/smoke.mjs` ok, `npm run ci:server` ok. Not merged.
+
+## 2026-12-08 UTC — World 1 join queue (MG Servers)
+
+- Branch `mg-servers/join-queue`. Not merged. Cap is `WORLD_MAX_PLAYERS` (default 40). Overflow is a server-owned FIFO queue in `server/queue.js`, not a refuse.
+- Auth + Gate Pass are checked on `hello` before queueing. One spot per account. Disconnect grace `QUEUE_GRACE_MS` (default 120s). Staff via `isStaff(userId)` / `STAFF_USER_IDS` (TODO: `support_staff` with PR #488). Idle kick `IDLE_KICK_MS` (default 15 min) with `idle_warning` ~60s before.
+- Protocol: `queue_status {position, etaMinutes|null}`, `queue_admitted`, `queue_leave`, `idle_warning`, `idle_kick`. `src/net/mmo.js` emits those for the UI branch; no queue screen here.
+- `/healthz` adds `queue` and `maxPlayers`.
+- Verification: `npm test` 1623/1623, `npm run build` ok, `node server/scripts/smoke.mjs` ok, `npm run ci:server` ok.
+- Not published. Do not merge until MG Developer #1's queue screen is ready if that is a gate.
 
 ## 2026-12-08 UTC — World 1 is full screen
 
@@ -3475,6 +3514,44 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - #510, #506, #505, #502, #501, #476, #474, #462, #460, #459: conflicts in game code with newer work on main (src/main.js, server/world.js, index.html, admin, hud). Some may already be covered: #502 by the landing High-quality work, #505 by #537.
   - #251, #144, #131, #110, #108, #107, #104, #101, #100, #60, #21: Nov PRs whose conflicts span much of the codebase; most of their features are already in main in newer form.
 
+## 2026-12-09 UTC — Silver and gold: deposits, bars and gear upgrades
+- Owner's request: two new metals. Every ore rock above copper has a 2% chance to grow back as a silver deposit and a 1% chance to grow back as a gold deposit. Silver and gold hold value and trade, and upgrade weapons and armor. Both are in the smithy and the forge.
+- Owner's choices:
+  - Silver needs Mining 20, gold Mining 40.
+  - Upgrades go to +3. +1 and +2 cost silver, +3 costs gold.
+  - Each weapon step adds 0.5% crit. Each armor step adds 1% evade.
+  - Upgrades only for now: no new forge recipes.
+- Data: new `src/data/preciousMetals.js`, wired into the rock, goods, bag order and smelting tables and the mining/smithing unlock lists.
+  - Silver ore sells for 60, its bar for 100. Gold ore sells for 150, its bar for 250.
+  - Smelting takes one ore per bar, at Smithing 20 for silver and 40 for gold.
+  - The Exchange already accepts every good, so the new ores and bars can be traded.
+- World 1 (server/world.js `tick`): when a mined rock above copper respawns, the server rolls once (`rollDepositType`). That covers iron, mithril, adamite, titanium, platinum, rune and dragonite. Coal and copper never turn.
+  - A deposit keeps its rock's respawn time. Once mined, it re-rolls from the rock's own ore.
+  - Nodes now carry `home`, the rock's own ore (server/content.js, server/protocol.js `nodeView`).
+  - The client redraws the rock when `type` changes (`retypeRock` in src/world/gatherSite.js, called from src/net/mmo.js), so every player sees the same deposit.
+- Upgrades:
+  - Save data: `data.upgrades` in progress.js, cleaned on load. An upgrade is lost if its piece leaves the bag.
+  - Effect: `gearBonus` gets the weapon's crit and `evade` from the armor worn.
+  - Forge: a new **Upgrade** tab, and an Upgrade button on owned pieces.
+  - Bag: names show "+N", and stats show the crit or evade bonus.
+- Evade:
+  - On World 1, `hurtByMonster` reads the upgrades from the account save the same way it reads the worn armor. An evaded blow sends `monster_hit` with `evaded: true` and `damage: 0`, and the client shows "Evaded".
+  - Off World 1, `Player.hurt` rolls it.
+  - PvP does not evade.
+- Tests:
+  - New: `tests/precious-metals.test.js` (6) and `server/tests/precious-deposits.test.js` (2).
+  - Updated: three older tests that assumed every rock is placed in the world, and the forge category list.
+- Verification:
+  - `npm test` (tests + server tests): 1727 passed and 3 failed on the first run; after the test updates, 1730/1730 (see failures.md).
+  - `npm run build` ok; `node server/scripts/smoke.mjs` ok.
+  - After merging main (admin resource spawn points): silver and gold cannot be placed from the admin map, and admin-placed ores above copper can still turn. Full suite 1743/1743, build ok, smoke ok.
+  - Persistence was not run: no persistence or schema change, since upgrades ride in the existing roster hunt blob.
+- Browser check (Chromium, swiftshader, local guest hunt):
+  - Two iron rocks were turned into gold and silver deposits; the gold rock shows gold crystals, and the label reads "Silver deposit".
+  - The forge Upgrade tab listed an iron sword and platebody. Upgrading the sword to +3 spent 3 silver bars and 1 gold bar and shows "+1.5% crit".
+  - The smithy lists the silver and gold ores and bars. No page errors.
+- Server changed (server/world.js, content.js, protocol.js), so World 1 needs a Render deploy after merge.
+
 ## 2026-12-09 UTC — Publish: admin resource spawn points + Deepwell ore (PR #547)
 - Owner: "Merge and publish".
 - Merged `origin/main` (20 commits) into the branch. Only the agent logs conflicted, and both sides were kept. On the merged code: `npm test` 1734/1734, `cd server && npm test` 206/206, build ok, smoke ok, quest-check exit 0.
@@ -3513,6 +3590,723 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
     - bar at 8 → 15% while downloading;
     - then "Shaping the land" … "Painting the final touches" 85%, "Waking the villagers" 95%, ready at 52 s;
     - no 100% before ready, never backwards, and the intro clip request was aborted.
+
+## 2026-12-09 UTC — Publish: silver and gold (PR #548)
+- Owner: "Merge and publish".
+- Main had moved again (landing fixes #549 and #550), so it was merged into the branch. Only the agent logs conflicted, and both sides were kept. On the merged code: full suite 1746/1746, build ok, smoke ok. CI `test-and-build` and `verify` passed.
+- PR #548 was squash-merged into main as 38eeb5ed.
+- Site: "Build and publish GitHub Pages" succeeded, and gh-pages version.json reads build 38eeb5e. "World 1 production verification" passed, including the persistence tests.
+- World 1 server: Render deploy dep-dccnnnsipgvc73etcmsg on 38eeb5ed went live at 16:05 UTC.
+- Not checked in production: no live player has yet mined a silver or gold deposit or evaded a blow with upgraded armor. The deposit roll and evade are covered by server tests only.
+
+## 2026-12-09 — Landing: black square flashes, root cause and permanent fix
+
+- Owner: "I'm getting black square flashes on the landing page again ... figure out why this is happening and permanently fix it".
+- The earlier fix (#534) was a guess, never reproduced: it turned the glow off on phones on the theory of a lost WebGL context. The squares continued.
+- Root cause, reproduced: the tour's glow (UnrealBloomPass) blurs the picture over smaller and smaller levels. A single NaN or infinite pixel from any shader spreads through those levels: on a GPU it shows as black squares (one per blur level), and in Chromium/SwiftShader here it turned the whole frame black. Proof (scratch script): a 0.01-unit quad writing NaN made 518,400 of 518,400 pixels black without the fix; with the fix only the quad's own ~25 pixels were dark and the tour drew normally.
+- Where the NaN came from: GLSL pow() of a slightly negative number is NaN on real GPUs. The spell/weapon trail strip (`1.0 - abs(vS)`, vS can interpolate a hair past 1) and the shield dome fresnel (`1.0 - abs(dot(...))`, a hair past 1) both did this, with additive blending, in the tour's fight scenes. SwiftShader interpolates exactly, so the 90 s screencast and the float-target scan here showed no flash.
+- Fix: (1) every GLSL pow() base is now clamped (vfx strip and dome, vfx edge, voyage sea, Quagmaw den sparks, Budge Nest sea, sky); (2) `showcasePost.js` adds a clean pass between the scene and the bloom that turns any NaN/infinite/negative pixel black on its own and caps brightness at 32, so no future shader can make squares; (3) `tests/glow-nan-guard.test.js` fails on any new unguarded GLSL pow() and checks the clean pass sits before the bloom.
+- Verification: npm test 1725/1725; npm run build ok; node server/scripts/smoke.mjs ok; the NaN proof before/after above. `npm run test:shaders` could not run (no puppeteer-core / Chrome in this container); the edited sky and the clean pass compiled and drew in the tour during the proof run.
+- Not checked: the owner's own device. The cause is device-independent (any GPU with the glow on), so desktop browsers were the ones affected; phones already had the glow off.
+
+## 2026-12-10 UTC — Landing: scroll, blank shots, red tour; no auto-login
+- Owner:
+  - "scrolling down to see the information below the opening the gate is stuck";
+  - "blank screenshots that need to be filled in";
+  - "the 3D tour eventually goes blank red and it should just continue or start back over";
+  - "when I hit enter the gate it automatically logs me into the admin account … all accounts should have to punch in the information each time".
+- Changes:
+  - **Red tour:** reproduced. Auto-advancing into a far cut (Gear → Colosseum, Colosseum → Beta) left `hold` full until the cut landed 380 ms later, so `frame()` called `go()` every frame and restarted the cut each time. The red flash never lifted (Playwright: seq 3 → 4 → 5, scene stuck at 4). Fix: `tourTick()` in showcaseScenes.js restarts the hold the moment the tour moves on; `go()` ignores a second request for a cut already under way; the flash is lifted in a `finally`, when the tour closed meanwhile, and by a 3 s watchdog. The last scene wraps to the first, so the tour loops forever.
+  - **Scroll:** inside the tour frame, the wheel (caught ahead of the game's zoom), an upright touch swipe (measured in screen pixels) and Up/Down/PageUp/PageDown/Home/End are handed to the landing page (`mg-tour-scroll` / `mg-tour-key`, checked against origin and the frame), which scrolls itself. Left/Right still turn the tour.
+  - **Blank shots:** four real screenshots from the live tour scenes: public/site/gather.jpg, colosseum.jpg, classes.jpg, boss.jpg (crafting and multiplayer were blank; monsters and combat reused other pictures). The trailer slot plays the game's teaser clip instead of "coming on the launch build". The class heading now names all four classes.
+  - **No auto-login:** every /play/ load drops the saved email session (except the tour frame, and Klever's mid-rotation rebuild seconds after Enter World). The guild ledger takes a saved session only from a hand-off marked within 30 s of a guild-master sign-in in the game; any other visit clears it and shows its own login.
+- Verification:
+  - Tests: full suite 1757/1757; build ok; smoke ok.
+  - Playwright (dev server, SwiftShader):
+    - The auto-advance cut lands once and the flash lifts.
+    - Desktop: the wheel over the tour scrolls to 600; PageDown with the tour focused scrolls to 680; Home goes back to 0; ArrowRight still turns the tour.
+    - Pixel 7: a 400 px swipe scrolls 396 px.
+    - Sign-in: a planted guild-master session is wiped on /play/ with no redirect; admin.html shows its login form.
+    - Landing: no broken images.
+
+## 2026-12-10 UTC — Publish: landing scroll, real shots, no red tour, no auto-login (PR #553)
+- Owner: "When you fix these issues merge and publish".
+- CI on #553 passed: `test-and-build`, `verify`, `verify-xp-persistence`.
+- Squash-merged into main as d6810d09.
+- "Build and publish GitHub Pages" and "World 1 production verification" passed. gh-pages version.json reads build d6810d0.
+- No server/ change, so no Render deploy.
+
+## 2026-12-10 UTC — Loading screen: the intro clip starts when the bar is halfway
+- Owner (screenshot of /play/ loading on a phone): "Make it so this loading screen video doesn't start until the loading bar reaches halfway merge then publish".
+- Changes:
+  - play/index.html: the clip no longer autoplays; it only buffers, and its poster shows.
+  - src/ui/boot.js: `INTRO_AT = 0.5`. `setProgress` starts the clip once the bar reaches 50%; `dismiss` starts it if a load never reported halfway. `waitForStart` no longer holds boot for a clip that has not been asked to play.
+- Verification:
+  - Full suite 1757/1757; build ok; smoke ok.
+  - Production-build probe in Chromium (412×915, SwiftShader):
+    - the clip stayed paused at 0:00 at 0%, 10% and 30%;
+    - it was first seen playing at 65% (the bar jumps 30% → 65% while the world builds);
+    - it played to its end (11.04 s), then the screen closed;
+    - no page errors.
+
+## 2026-12-10 stuck white lines (swing ribbons) fixed
+- Cause: `WeaponTrail` had no `dispose()`, so another hunter's swing ribbon stayed drawn, frozen, after their figure was removed mid-swing (PvP death, leaving view, zone change).
+- Fix (`src/engine/trail.js`): `dispose()` removes the ribbon from the scene; a ribbon starts afresh when the weapon jumps more than 3 blocks between samples.
+- Fishing lines (`src/systems/gatherFx.js`, `src/systems/gather.js`): not drawn for a hidden figure, or farther than a cast reaches (20 blocks).
+- Verification:
+  - `tests/stuck-lines.test.js` (3 tests); `npm test` 1760/1760; `npx vite build` ok; `node server/scripts/smoke.mjs` ok.
+  - Real-browser probe: 5 figures removed mid-swing left 5 visible ribbons on the old code and 0 on the new code.
+
+## 2026-12-10 UTC — Scythe carry: one hand, blade toward the opponent
+
+- Owner: "correct the way the hunter holds a scythe the sight blade should be facing the opponent instead of hooked backwards like it currently is and the hunter should be carrying it with one hand until they are swinging it".
+- Found: at rest scythes used the shared two-hand long-weapon guard (`guardLongWeapon`), haft across the body to the off side, both hands on it, and the blade pointing down and back (blade direction in the hunter's frame -0.28, -0.64, -0.72).
+- Change:
+  - `carryScythe` in `src/entities/hunterArms.js`: the weapon fist at the weapon-hand side of the belt, the haft nearly upright and leaning a little forward, the blade at the top square to the haft and reaching forward (now 0.75 forward, 0.66 down). It eases in over about 0.2 s after a draw or a swing.
+  - `armRig` in `src/entities/player.js`: a scythe's support hand only goes on the haft for a melee swing (and for skills keyed two-handed, as before); at rest the off arm hangs and swings with the stride like a one-handed carry.
+  - All 15 scythe models have their blade on the model's -X, so every one points forward.
+  - Other hunters are drawn by the same `Player` code (`RemoteHunter`), so everyone sees the same carry.
+- Tests: `tests/weapon-rig.test.js` checks every scythe for the one-hand carry (support hand off, free hand away from the haft, haft upright, blade forward) and that both hands reach the haft in the swing.
+- Verification: npm test 1760/1760; npm run build ok; node server/scripts/smoke.mjs ok. Rendered in Chromium (front, side, three-quarter) at rest and mid-swing: `agent-logs/scythe-shots/`.
+- Not checked: a signed-in World 1 session with two clients; real devices.
+
+## 2026-12-10 UTC — Scythe carry: held at mid-haft, blade toward the ground
+
+- Owner: "When the [scythe] is being held with one hand it should be held closer to the middle of the handle and the [blade] should be facing down towards the ground to look more realistic like it's being carried".
+- Change (`carryScythe` in `src/entities/hunterArms.js`, slide in `Player.armRig`):
+  - The scythe slides through the fist so the hand closes at 0.42 of the haft's length (`SCYTHE_CARRY_GRIP`); for a swing it slides back to the foot of the haft in about 0.12 s.
+  - The arm is low at the weapon-hand side, the haft runs forward and a little down past the hip (direction 0.10, -0.15, 0.98 in the hunter's frame), and the blade at the front hangs toward the ground (blade direction y -0.99).
+  - All 15 scythes clear the ground at rest: lowest point 0.07 to 0.24 above the feet.
+- Tests: `tests/weapon-rig.test.js` now checks the mid-haft grip, the free hand off the haft, the blade end leading, the blade hanging down and the ground clearance for every scythe, and both hands on the haft in the swing.
+- Verification: npm test 1760/1760; npm run build ok; node server/scripts/smoke.mjs ok. Renders: `agent-logs/scythe-shots/carry-mid-haft-blade-down.png`, `swing-after-mid-carry.png`.
+- Not checked: a signed-in World 1 session with two clients; real devices; steep slopes (clearance measured on flat ground).
+
+## 2026-12-10 UTC — Merge #498 (World 1 join queue) and deploy
+
+- Owner: "Merge #498 and deploy to World 1" (keeps both limits: 40 hunters on World 1, 4 connections per network; earlier they said the per-network limit is to stop bot spam).
+- #498 merged cleanly with main (branch `claude/join-queue-merge-*`). It also brings a 15-minute idle kick for current clients (warning about a minute before) and a staff skip via `public.support_staff`.
+- Added because #500 (the queue screen) was closed: a "World 1 is full, #N in line · about M min" card with Leave (`syncQueueOverlay`/`queueLine` in `src/net/worldView.js`, styles shared with the wake card), the pill reads "In line", and toasts for the idle warning and idle kick (`src/net/mmo.js`). Test: `tests/world-queue-card.test.js`.
+- Verification: npm test 1789/1789 (before the card test; with it all pass), npm run test:persistence 50/50, npm run build ok, node server/scripts/smoke.mjs ok.
+- Open risk checked after deploy: `clientIp` trusts the first X-Forwarded-For entry, which a client can set itself.
+- Deploy: #558 merged as a merge commit (1553ef3); #498 shows as merged. Pages published build 1553ef3 (version.json); "World 1 production verification" passed; Render deploy dep-dcd79th42hec739ct9i0 live, /healthz reports build 1553ef3bcbcb, maxPlayers 40.
+- X-Forwarded-For check: UNVERIFIED. From this container, 5 plain websocket connections were all accepted (the cap never fired), and 5 with spoofed X-Forwarded-For were also accepted. The plain result means this container's connections probably leave through several outgoing IPs, so the spoof test proves nothing either way. The server logs don't record the client IP. `clientIp` left unchanged: switching to the last entry without seeing Render's real header could put every player behind one proxy IP and cap the whole world at 4.
+
+## 2026-12-10 UTC — Mage: staff carried by the middle, casts point the head instead of thrusting
+
+- Owner: "make the mage hunters movements during skill usage more realistic and their staff handling also more realistic", then "[staffs] also need to be held closer to the middle like [scythes] are when they are just being carried".
+- Before: the staff was gripped at its very foot in both hands like a flagpole, and bolt casts drove it out level like a spear (`agent-logs/staff-shots/before-fireball-spear-thrust.png`).
+- Change:
+  - `carryStaff` (`src/entities/hunterArms.js`): at rest and walking, one hand holds the staff at 0.47 of its length (`STAFF_CARRY_GRIP`), at the hip; the head rides forward and up, the foot trails low behind; the other hand is free.
+  - Casting (`Player.armRig`): the staff slides down to 0.3 of its length (`STAFF_CAST_GRIP`) and both hands hold it. If a pose would push the foot into the ground, the shaft rides up through the hands instead (`STAFF_FOOT_CLEAR`).
+  - `src/entities/skillPoses.js`, staff timelines: fireball, frostbolt, spark, arcane missiles and chain lightning now draw the staff back head-high and sweep the head down to point at the target (about 25–35° up), with bent elbows. Meteor and cataclysm come down to a pointing head, not level. Flame wave sweeps the head at waist height. Glacier, ice nova and thunderclap strike the foot down beside the body. The second hand stays on the shaft until the settle, and the settle hands back to the one-hand carry without a pop.
+  - Bolts still leave the staff head: `Player.muzzle`, `focusPos` and `weaponTip` (`src/systems/skillfx.js`) include the slide.
+  - Remote hunters use the same `Player` rig, so everyone sees the same thing.
+- Tests:
+  - `tests/weapon-rig.test.js` checks the mid-shaft carry for all 15 staves.
+  - New `tests/staff-casts.test.js` covers all 15 staves × 17 mage skills: the head is never levelled (lowest shaft rise 0.30), both hands stay on the shaft (support gap ≤ 0.06), and the staff stays above the ground.
+  - `tests/mage-casts.test.js`: the staff bolt release is now "head raised and pointed" (pitch between -0.75 and -0.3). The wand release is unchanged.
+- Verification:
+  - npm test 1792/1792; npm run build ok; node server/scripts/smoke.mjs ok.
+  - Scratch script: all 60 staff bolt casts (15 staves × 4 bolts) launch from the staff head.
+  - Rendered in Chromium: `agent-logs/staff-shots/`.
+- Not changed: wand (one-hand) timelines.
+- Not checked: a signed-in World 1 session with two clients; real devices.
+
+## 2026-12-10 UTC — Hunters: a human head, a closed fist, rounded limbs and torso
+
+- Owner: "make another round of improvements to attempt to make the hunter characters features more realistically human and less boxy".
+- Before: a cube head with a flat painted face, box fists, square-post limbs and a slab torso (`agent-logs/hunter-form-shots/before-warrior.png`).
+- Change (all at the fine resolution, after `refine`; the block layout that armour painters, joints and sockets share is untouched):
+  - New `src/entities/hunterHead.js` (`sculptHead`): the head's bare skin becomes a rounded skull with a jaw that tapers to a chin, a nose that stands off the face, a brow ridge over set-in eyes, lips and ears. Eyes (white, iris, pupil, catch-light, lash line), brows, lips and the beard are painted on that surface. Hair, hats and helms stay where the block head put them; hair is only trimmed at the four upright corners. Nose and ears do not grow through a visor, cheek plate or hair.
+  - New `src/entities/hunterForm.js`:
+    - `roundPart`: every level of an arm, leg or the torso is drawn in to a rounded section fitted to that level's own extent. `ARM_FORM` / `LEG_FORM` narrow the wrist, elbow, knee and ankle and round the shoulder; `TORSO_DEPTH` gives a waist and chest in side view. A voxel left on the new surface takes the colour that was outside it, so straps, rivets and plates survive. Studs and thin lips standing off a face are not shaved.
+    - `sculptFist`: a bare hand is a closed fist with finger partings, knuckles and a thumb, inside the old fist block so weapon grips are unchanged. A gauntlet is only rounded (`fistIsBare`).
+  - `src/entities/humanoid.js`: wires the passes in for `hd` + `style: 'real'` bodies (hunters, including remote hunters and the camp line-up). The head sculpt is for `hero` looks without tusks, elf ears or a single eye. Not changed: townsfolk (not `hd`), catalog previews, monsters.
+- Tests: new `tests/hunter-form.test.js` (head shape and symmetry; hair and worn gear untouched; rounding keeps width, symmetry and surface colour; the fist stays in its block and mirrors; joints, sockets and torso bounds of the built hunter).
+- Verification:
+  - npm test 1797/1797; npm run build ok; node server/scripts/smoke.mjs ok.
+  - `torsoBounds` identical before and after for 4 kits × (no armour, iron, darkcloth, tigerleather): carried weapons sit where they did.
+  - Rendered in Chromium (vite dev): all four kits; bald, short, long and messy hair; beard; three skin tones; iron, steel, dragonite, darkcloth and tigerleather sets; a sword in the hand. Kept: `agent-logs/hunter-form-shots/`.
+  - Landing page loads with hunters on it and no console errors.
+- Cost: building one hunter takes about 180 ms in Node, up from about 140 ms (measured while the test suite was running, so rough). Built once per hunter and on gear change.
+- Not checked: a signed-in World 1 session with two clients; real devices; every one of the 60+ armour sets (five were rendered).
+- Deployment: not deployed. Branch pushed; no pull request opened.
+
+## 2026-12-10 UTC — Hunters: fuller shoulders joined to the torso, slimmer forearms
+
+- Owner: "shoulder seem a little too small and not connected realistically to the torso", "forearm seem a little too big".
+- Root cause of most of it: `splitLimb3` passed each piece's first limb row as `row0`, but a slice keeps its rows where they were in the limb, so the row was counted twice. `ARM_FORM` was read far above the arm: the whole upper arm got the shoulder-cap value (0.74, thin) and the forearm got 1 (not slimmed). `LEG_FORM` was misplaced the same way. Logged in `agent-logs/failures.md`.
+- Change:
+  - `src/entities/humanoid.js`: limb pieces pass `row0` 0, so the curves act at the rows they name.
+  - `src/entities/hunterForm.js`: `ARM_FORM` retuned (wrist 0.76, forearm 0.79–0.86, elbow 0.86, upper arm filling to 1 at the shoulder). New `ARM_FORM_ARMORED` draws arm armour in a little further. New `roundPart` option `core`: the section is fitted to the bulk of each level and fins/spikes past it are left alone, so a finned gauntlet no longer spares its whole level.
+  - `src/entities/hunterReal.js`: a deltoid under whatever is worn, the shoulder carried two voxels in toward the chest, and a torso yoke that slopes from the shoulder to the neck.
+- Tests: `tests/hunter-form.test.js` gains "the arm fills out from the wrist to a shoulder that meets the torso" (all four kits: forearm slimmer than the upper arm, full shoulder, no gap to the torso).
+- Verification:
+  - npm test 1798/1798; npm run build ok; node server/scripts/smoke.mjs ok.
+  - `torsoBounds` identical to main for 4 kits × (no armour, iron, darkcloth, tigerleather).
+  - Rendered in Chromium (vite dev): warrior, mage, paladin in iron, warrior in steel, ranger in tigerleather. Kept: `agent-logs/hunter-form-shots/arms-after-*.png`.
+- Not checked: a signed-in World 1 session with two clients; real devices; the other armour sets; swing and walk animations with the new arm shape (joints and sockets are unchanged).
+- Deployment: not deployed. Branch pushed; no pull request opened.
+
+## 2026-12-11 UTC — Grand Exchange: sell items for crypto (KLV, SOL, CRO, DASH)
+
+- Owner: list an item as normal and also accept one or more of the four coins; verify payment on-chain; the seller gets the coin, the buyer gets the item; 5% fee to the same game wallets that take subscriptions.
+- Design (non-custodial split): the buyer pays 95% straight to the seller's payout wallet and 5% to the Gate Pass treasury (the `PAY_CHAINS` receivers, checked equal by test). The game never holds the coin.
+  - KLV and SOL: one transaction with both transfers and the memo `MG-EXCHANGE:<order>`. CRO: two transactions (fee first). DASH: two exact-amount payments; each leg carries a random 1–999 duff tag, unique among pending DASH orders, so payments are matched by amount.
+  - A listing keeps its gold price. Crypto is an optional USD price ($1–$5000) for the whole lot plus the accepted coins. A quote is held 15 min (45 min once tx ids are reported). A late payment counts up to 30 min after expiry.
+  - World 1 watches pending orders every 20 s and on demand, then settles atomically in SQL: the item goes to the buyer and the listing becomes sold/settled. If the buyer paid after the listing closed, the order is "unfilled" and needs an admin.
+- Files:
+  - New: `src/data/cryptoMarket.js`, `server/cryptoPay.js`, `src/wallet/exchangePay.js`, `src/ui/exchangeCrypto.js`, `supabase/migrations/20261211120000_exchange_crypto_sales.sql`.
+  - Changed: `server/market.js`, `server/persistence/market.js`, `server/world.js`, `src/ui/exchange.js`, `src/main.js`, `src/net/mmo.js`, `src/style.css`, both Dockerfiles (copy `payChains.js`).
+- Tests (new): `server/tests/crypto-pay.test.js` (12), `server/tests/market-crypto.test.js` (4: CRO full flow, SOL watcher, DASH tags/drop/watcher, expiry), `server/persistence/tests/market-crypto.test.js` (7, including rpc argument names against the SQL).
+- Verification:
+  - Migration applied twice (idempotent) on local Postgres 16. Every SQL scenario passed: wallets, reserve/replace, gold buy and cancel blocked while reserved, record_tx and hold stretch, settle, double settle refused, tx reuse refused, expiry frees the listing, the unfilled path, DASH amount clash, ack.
+  - npm test 1814/1814; npm run test:persistence 57/57; npm run build ok; node server/scripts/smoke.mjs ok.
+  - UI rendered in Chromium through a throwaway harness (fake World 1 link), desktop and 390 px mobile: sell section, browse cards, coin picker, CRO and DASH quotes, paying status, My listings (purchases, sales, payout wallets). The quote countdown was blank until the first tick; fixed.
+- Not checked: real payments on any chain, since the sandbox cannot reach chain or price hosts. The KLV two-transfer and memo transaction has not been signed by a real Klever extension. Also not checked: a signed-in World 1 session with two clients.
+- Deployment: not deployed. The migration is not applied. Branch `claude/exchange-crypto-1796965784` pushed; no pull request. Waiting for owner approval (payments, DB schema).
+- Update 2026-12-12: owner approved ("Merge publish apply to migration and deploy on world 1"). PR #562 squash-merged as 9d427b9d, migration `exchange_crypto_sales` applied to Supabase, World 1 deployed on Render (deploy dep-dcdpi2d9fdbs73afgdng live; /healthz build 9d427b9dd9f3).
+
+## 2026-12-11 — "Hunter in game still looks like the old version" (investigation)
+- Main (9d427b9d) and gh-pages (published 9d427b9d) both hold the latest hunter body update, #561 (afa1cb5c): sculpted head, fists, rounded limbs, fuller shoulders, slimmer forearms. The #561 branch has no content diff against main, and no other remote branch changes humanoid/hunterReal/hunterForm/hunterHead.
+- In-game render probe (/play/?debug=1, fresh warrior, quality high and low): the player is built with hero:true, style 'real', hd. 125,748 tris at both qualities. It matches the #561 "arms-after" look. Shot: agent-logs/hunter-form-shots/ingame-main-9d427b9d.png.
+- No service worker in the repo. No code change made. Asked the owner to hard-refresh and to say which update they mean, if it is newer than #561.
+
+## 2026-12-11 — Character select on phones showed the old blocky hunter
+- Root cause: `Camp.setLineup` built lineup figures with `hd = !this.phone`. On touch devices or low quality, the hunters were drawn without the hd pass, so no sculpted head, fists or rounded limbs (sculpting needs hd). The world draws every hunter hd, so players saw two different models.
+- Fix: lineup figures are always hd (src/world/camp.js).
+- Cost measured in Node: about 170 ms per hd figure build vs 82 ms non-hd. About 125.7k triangles per figure, the same as in the world.
+- Verified with a phone probe (412x820, touch, low quality): camp.phone=true and all 3 lineup figures hd at 125,748 tris. Shot: agent-logs/hunter-form-shots/camp-phone-after.png.
+- npm test: 0 failed. npx vite build: ok. node server/scripts/smoke.mjs: ok.
+- Shipped: PR #563 merged as c3f3f02b. PR checks test-and-build and verify passed. After the merge, "Build and publish GitHub Pages" and "World 1 production verification" both succeeded, and gh-pages holds ae5f54e4, "Publish Monster Gate c3f3f02b". The change is client-only; World 1 /healthz still reported build 9d427b9d at that time, with Render auto-deploying from main.
+
+## 2026-12-11 — Remove the old portal ring behind the sign-in card; carry two-handed axes one-handed at mid-haft
+- Ring: /play's #title still mounted the old landing portal (poster plus canvas ring, #landing-portal) behind the Play / Create account card. Removed the markup from play/index.html and the bootLandingPortal() call from main.js; portal.css stays because it also styles the title text. tests/landing-portal.test.js now asserts the portal is gone. Phone check (412x860): no #landing-portal and no ring (agent-logs/axe-shots/signin-no-ring-phone.png).
+- Axe: new carryAxe (hunterArms.js), used when the held weapon is a two-handed axe ('heavy' family, combo style 'axe', not a pickaxe): Woodcutter Axe and Frostking's Greataxe. Same treatment as the scythe and staff: one fist about halfway down the haft (AXE_CARRY_GRIP 0.45 of the haft from its foot), head forward, blade upright, the free hand off the haft. Both hands return to the foot of the haft for swings. The Frostking's head spreads along X, so the carry rolls it upright from the model's shape (heldWideX), not from gripRoll. Iteration note: adding the roll on top of gripRoll cancelled the Frostking axe's own -90° edge roll (test "blade stands upright (0.01)"), so the roll now comes from the model's shape alone.
+- Remote hunters use the same Player rig, so every player sees the same carry.
+- Tests: weapon-rig adds assertAxeCarry (mid-haft, free hand off, head leads, blade upright, clear of the ground; both hands on the haft and slid back in the swing).
+- npm test: 1814 of 1814 passed. npx vite build: ok. node server/scripts/smoke.mjs: ok. Browser shots: agent-logs/axe-shots/.
+- Shipped: PR #564 merged as 20938bb2. PR checks passed: test-and-build, verify and verify-xp-persistence. After the merge, "Build and publish GitHub Pages" and "World 1 production verification" both succeeded.
+
+## 2026-12-11 — Optional free orbit camera (third person, zoom to first person), toggled in Options → Controls
+- New `src/engine/cameraMode.js`: the camera modes are Classic (the existing camera, first option and default) and Free orbit (second). The choice is saved in localStorage `mg-camera-mode`. Pure helpers: zoomFreeDist (distance 0 to 40, steps scale with distance, snaps into first person), clampFreePitch (-0.6 to 1.4 rad), freeClearDist and freeCameraPose (orbit round the head; slides in along the ground instead of sinking; first person at the eyes).
+- main.js: `setCameraMode`; `positionFreeCamera` (yaw shared with classic, own distance and tilt, cave/rift height floors kept in third person). In first person the hunter's own body is hidden on this screen only (`showOwnModel`), and the hide-around-hunter shader is off. Classic is unchanged.
+- input.js, free mode only:
+  - mouse: middle-drag and right-drag turn and tilt. A right click that doesn't drag still loots or evades, on release.
+  - touch: a one-finger swipe turns and tilts; a two-finger pinch zooms.
+  - keyboard: Ctrl+Arrow keys turn and tilt.
+- Options → Controls → Camera: Classic / Free orbit (a gfx-switch choice); Defaults sets Classic.
+- The camera is each player's own view; no world state changes, so all players still see the same world.
+- Verified in the browser (agent-logs/camera-shots/):
+  - Options shows Classic* / Free orbit, and picking Free saves 'free'.
+  - Right-drag changed yaw (+1.2) and pitch (0.38 → -0.10) with no roll; a plain right click rolled.
+  - Wheel goes out to 40 and in to 0: first person with the body hidden.
+  - Switching back to Classic restores the body.
+  - Touch, in a phone viewport: a swipe changes yaw and pitch; pinch apart zooms 10 → 3.8, pinch together → 14.8, with yaw unchanged while pinching.
+- Tests: tests/camera-mode.test.js (7). npm test: 1821 of 1821 passed. npx vite build: ok. smoke: ok.
+- Shipped: PR #565 merged as f406a18f. PR checks passed: test-and-build, verify and verify-xp-persistence. After the merge, "Build and publish GitHub Pages" and "World 1 production verification" both succeeded, and gh-pages holds de67cbb4, "Publish Monster Gate f406a18f".
+
+## 2026-12-11 — Admin spawn map: works like the World Map; precise monster and resource placement
+- Map handling, like the hunter's World Map (src/admin/gameMap.js):
+  - two-finger pinch and move, with a tap slop by pointer type;
+  - double click zooms in, and from the closest zoom resets to the whole world;
+  - the same landmarks (new src/ui/mapMarks.js, now also used by hud.js), the red Monster Gate pins, label leader lines;
+  - Names button or N hides the place names; + and − keys zoom.
+- Precision:
+  - drag the chosen-spot cross; drag the selected point the guild added (its pin is outlined);
+  - with the map focused, arrow keys nudge 0.1 (Shift: 1);
+  - live "Moving to x, z · ground h" readout, and the cursor readout shows the ground height;
+  - pins carry their names from zoom 20, and each monster kind has its own colour.
+- Ground (new groundAt in resourcePlace.js): Noreldin from the built world, dens/halls/arenas from their own floors, Casindora from its terrain module. A monster point's Height now follows the ground. Bug fixed: it defaulted to 3, and World 1 only moves a monster within 3 of its post's height. The form warns on water, unwalkable ground and towns.
+- Editing: added points get X/Z/Height boxes and "Update point". Built-in points get "Move this point", which replaces them with an editable copy (fishing spots find their water and bank again). Typed X/Z move the map in both tabs.
+- Layout: help text folded into "How to place"; the side panel scrolls on its own and stays above the save bar.
+- Verified in the browser (vite + the spawn editor in a local harness page, admin API stubbed):
+  - typed 89.9, -119.7 gives Height 4 and "Noreldin · ground height 4";
+  - dragging the cross gives 97.5; the nudges give 97.6, -118.8;
+  - adding then dragging the pin moved it; typing 95, -118 updated it;
+  - moving a built-in slime saved remove + a custom copy;
+  - pinch zoomed 38.4 → 9.6 without placing anything;
+  - double click cycles up to 48 and resets;
+  - the saved document holds spawns.add with y 4;
+  - den floors read correctly: The Antlered Barrow 2.1 against post y 2.
+- Tests: tests/admin-spawn-precision.test.js (5). npm test: 1826 of 1826 passed. npx vite build: ok. node server/scripts/smoke.mjs: ok.
+- Not merged or published yet: waiting for the owner.
+
+## 2026-12-11 — Character select: hunters carry two-handed axes (and scythes, staffs) as they do in the world
+- Owner report: on the character screen, warriors still held the axe the old way (fist at the foot of the haft, raised), while in game it was fixed.
+- Cause: the camp lineup (src/world/camp.js CampFigure) poses hunters with its own idle pose and never called the in-game carry (player.js carryAxe / carryScythe / carryStaff, PR #564).
+- Fix:
+  - new `campCarry(held)` picks the carry, using the same test as player.js (staff, scythe, or a two-handed 'heavy' axe that is not a pickaxe);
+  - setDrawn slides the weapon through the fist by AXE_CARRY_GRIP / SCYTHE_CARRY_GRIP / STAFF_CARRY_GRIP, and stands a head that spreads along X on its edge (the player's heldWideX);
+  - update() applies the same carry pose after the idle pose.
+- Verified in the browser at the character-select camp, with the selected hunter turned side-on:
+  - before: the Woodcutter Axe was held at its foot, raised;
+  - after: the Woodcutter Axe and Frostking's Greataxe are held one-handed at mid-haft, head forward, blade upright; the scythe is carried forward.
+  - Shots: agent-logs/axe-shots/camp-*.png.
+- Tests: tests/camp-carry.test.js. npm test: 1827 of 1827 passed. npx vite build: ok. node server/scripts/smoke.mjs: ok.
+- Not merged or published yet: waiting for the owner, together with the admin spawn map work (36dd29f1).
+
+## 2026-12-11 — Shipped: admin spawn map precision + character-select axe carry (PR #566)
+- PR #566 merged as b4e25c02. PR checks test-and-build and verify passed. verify-xp-persistence did not run for this PR; it appears to run only when persistence files change, and none changed.
+- After the merge, "Build and publish GitHub Pages" and "World 1 production verification" both succeeded.
+- gh-pages: a382126d Publish Monster Gate b4e25c027858112426c2058c8459b261925ef9d7
+
+## 2026-12-11 — More realistic monster movement (World 1, all monsters)
+- Server: new server/monsterMotion.js, used by the generic monster AI and by boss walking in server/world.js. All players see the same result.
+  - Monsters turn at a limited rate: heavy ones turn slowly, light ones quickly.
+  - They accelerate and brake toward a speed that drops while they turn, so paths curve.
+  - They pause briefly when they first notice a hunter.
+  - They strike only once facing the target, and keep turning during wind-up.
+  - Idle monsters look about, rest, and amble to pre-sampled safe spots around their post. They walk home when pulled away.
+  - Monsters on the move are pushed apart so they don't overlap.
+- Roam spots: scripts/gen-roam-spots.mjs builds the real map in a browser and casts rays from each post. It rejects water, steep steps and colliders.
+  - Output: server/roam-spots.js, 355 posts, 2036 spots.
+  - Posts that got no spots only look about. Cave, rift, boss and passive monsters are skipped.
+  - content.js adds roam / roamR to each monster.
+- Client:
+  - src/entities/serverMotion.js keeps a timestamped buffer of server poses. Monster.update draws the pose from 110 ms ago, interpolated, so it moves at an even pace between 15 Hz ticks instead of an exponential blend.
+  - Legs keep stepping while a monster turns on the spot (turnStepSpeed), but not during attacks.
+- Tests: server/tests/monster-motion.test.js (8, including a World 1 integration test) and tests/server-motion.test.js (4).
+- Verification:
+  - npm test: 1839/1839 passed. cd server && npm test: 260/260 passed.
+  - npx vite build: ok. node server/scripts/smoke.mjs: ok (two clients, move + chat in sync).
+  - Server tick with all 603 monsters and 16 engaged hunters: 1.29 ms, up from 0.60 ms, against a 66.7 ms budget.
+- Browser: two signed-in hunters on a local World 1 at 15 Hz, near the Harefield boars.
+  - Both clients saw the same five monsters, with no position gap between them at matching times.
+  - Idle boars and slimes ambled at about 1 m/s and turned at up to 3.8 rad/s.
+  - Trace when Ann stepped in: the boar turned toward her over about 0.3 s (yaw 1.55 → 0.79), paused, then sped up 0 → 2.5 over about 0.33 s. It chased in a straight line, eased to 2.26 at reach, stopped, and wound up while facing her. It struck, recovered and repeated.
+  - Not checked: frame-by-frame smoothness on screen. The headless browsers drew about 2 frames per second. Even pacing is covered by the unit test of sampleAt.
+- Not merged or published yet: waiting for the owner.
+
+## 2026-12-12 — Restore in-game Help & Support (from closed #501) on current main
+- Branch: claude/project-thread-5khhjs. Re-applied #501's client changes (Game Menu → Help & Support panel, /support-admin/ staff desk, src/support/*, src/content/support.js) on main at 98c2920. Applied cleanly; #501's agent-logs entries not carried over.
+- Backend check (read-only): production project has the `support` edge function (ACTIVE) and migration `support_tickets`.
+- Test fix: tests/help-support.test.js assumed index.html was the game and had no FAQ. On main, index.html is the landing page (with a FAQ that points players to Help & Support) and the game is play/index.html. The test now checks the landing FAQ answer matches SUPPORT_COPY.reportBug, and checks Forgot password? on play/index.html.
+- Verification: npm run build ok. npm test 1857/1857. node server/scripts/smoke.mjs ok. Panel rendered in a headless browser (signed-out view, ticket list with mocked API, new-ticket form); no console errors.
+- Not checked: a real ticket against production (no test rows created); full in-game click path from the Game Menu while signed in.
+- Not merged: waiting for the owner.
+
+## 2026-12-11 — Shipped: realistic monster movement (PR #567)
+- PR #567 merged as 98c29209. PR checks test-and-build and verify passed.
+- "Build and publish GitHub Pages" and "World 1 production verification" both succeeded. gh-pages: 18c78472.
+- World 1 server on Render deployed with a manual deploy (dep-dce8rq2f); /healthz now reports build 98c29209fad2.
+
+## 2026-12-12 — Mages cast with realistic hand and body movement
+- Request: "Mages should use hand movement and body movement when casting spells to make it look realistic as possible".
+- Open hands (src/entities/hunterForm.js sculptOpenHand, humanoid.js):
+  - Each hunter gets a voxel open hand on each wrist: palm, four curled fingers and a thumb. It is hidden by default and takes the skin or glove colour.
+  - Cost: about 3k extra triangles per hunter; build time unchanged (203 ms vs 203 ms).
+- Hand channels (skillPoses.js):
+  - New channels per hand: oL/oR (open), xL/xR (wrist bend), tL/tR (forearm turn), uL/uR (side tilt).
+  - Presets for the gestures: cupped gather, palm push, claw, raised palm, press down, flare.
+- All 17 mage spells rewritten (fireball … blink):
+  - Wand or bare-handed: the free left hand gathers, then pushes, claws, raises or presses with the cast. The body arcs were kept or extended.
+  - Bare-handed casters use both palms.
+  - Staff: both hands grip the shaft through the wind-up. The support hand lets go after the release to gesture, and is always a fist while on the shaft.
+- player.js poseCastHands:
+  - Applies the wrist channels and swaps fist for open hand by pose weight.
+  - Only on a free hand: not under an offhand book, a staff grip (ikW) or a held item.
+  - The hands close as the pose fades.
+- attackCombos.js: the wand basic-attack chain gestures with the left hand too (hand channels in CHANNELS; steps flag `hands`).
+- Online: remote hunters are drawn by the same Player body, so other players see the same hands.
+- Tests: tests/mage-hands.test.js (7 tests) plus the existing mage, staff, paladin and ranger cast tests: 28/28 passed.
+- Verification:
+  - npm test: 1846/1846 passed.
+  - cd server && npm test: 260/260 passed.
+  - npx vite build: ok.
+  - node server/scripts/smoke.mjs: ok (two clients, move + chat in sync).
+- Browser:
+  - Single-hunter renders: wand fireball palm push, meteor raise-then-press, staff stormcall raised hand, bare-handed fireball with both palms, wand attack chain, staff fireball and cataclysm (fist on the shaft, then an open push or press).
+  - World 1 two-client check (local server, Ann and Bea signed in): Ann, a mage with the Fangtip Wand, cast Fireball. Bea's screen drew Ann's remote body with castAnim "fireball", the left open hand visible from u 0.16 to 0.81 and closed at u 0.89 and later. The right (wand) hand stayed a fist. Screenshot taken on Bea's screen.
+- Not merged or published yet: waiting for the owner.
+
+## 2026-12-12 — Invisible barriers removed (Darksycle gate and the continents)
+- Request: "I found another invisible barrier behind the monster gate for darksycle dragon. Fix it and look for any other invisible barriers that will keep the hunter from exploring our continents and get rid of them".
+- How they were found:
+  - A browser scan of the real world (all 66 lands). For every pair of neighbouring 1 m cells, it flagged walkable ground next to dry ground the hunter could step onto (step ≤ 1, under the mountain line) but was refused.
+  - A map of the result (scratchpad bar/map-main.png).
+  - A collider audit: each prop rendered top-down, then every collider with nothing drawn on it was screenshotted in game.
+- Found and fixed:
+  1. Behind the overworld Darksycle gate (Southford): a 14 m strip of flat ground (x 130–144, height 2.5–3.5) was closed. Fixed-rectangle rules in World.playable() also closed Southford's west strip and four corners of Oakhollow (red on the map). Now: Oakhollow and Southford are open to their edges for dry ground under the mountain line, like the continents around them. The deliberate limits stay: mountain peaks with their marked climbs, the volcano crater, deep water, the world edge.
+  2. Inside the Darksycle den: the exit corridor was 3 cells wider than the gate, and invisible circles closed the open floor beside it. Now the corridor is as wide as the gate; its walls are real cave wall, and the only colliders on the gate line sit under the gate's stone.
+  3. Gate clearing (gateClearing.js) removed props crowding a gate, but only the colliders sitting exactly on the prop's spot. Two invisible posts were left where the Barrow gate's doorway was taken out. Colliders can now name their prop (`of`); fences and the Barrow doorway do. Nothing else orphaned found.
+- Not changed (checked): the mountain-top limits, the volcano lava pools and crater, den archway feet (they stand on drawn arch stone or against walls).
+- Tests: tests/invisible-barriers.test.js (6). On the old code 5 fail (the walk stops at x 129.5).
+- Verification:
+  - npm test: 1851/1852. The one failure was the landing tour's timer test while a browser scan ran; it passes 27/27 alone, 3 runs.
+  - cd server && npm test: 260/260. npx vite build: ok. node server/scripts/smoke.mjs: ok.
+- World 1 two-client check (local server, Ann and Bea signed in): Ann held W from behind the Darksycle gate (126,188) and walked east to 141.2. Old code stopped her at about 129.7. Server and Bea's screen put her at 141.27 / 141.28. The map scan after the fix shows no red strips in Oakhollow or Southford.
+- Not merged or published yet: waiting for the owner.
+
+## 2026-12-12 — Account saves: refusals only on the guard's signal, refused hunts kept, fuller refusal print
+
+- Readiness doc (docs/open-beta-readiness.md, Saves) items 1, 2 and 4 (MG-SYS-13). Closed PR #375 was server-side (gather increments, shutdown order, crafted-item guard) and is not reused here.
+- 409 handling: `pushEmailHunt` and `isAccountProgressRegressed` treat a 409 as "refused" only on `protected: true`, `code: account_progress_regressed` or the guard's exact message. A plain 409 (another save landed first) no longer freezes the hunt: `onPushed` merges the stored hunt (`mergeStoredHunt`) and resends, up to `CLOUD_CONFLICT_RETRIES` (2) times. Only after that does it fall back to the old "refused" state, now keeping the device copy.
+- Logout: the final save is always tried (it used to be skipped after any refusal), with the same merge-and-resend on a plain 409. If the account still refuses, the first press explains and the button becomes "Log out anyway"; a second press leaves. No window.confirm here, so a WebView without dialogs cannot trap the player. The `mg-cloud-refused:<user>` copy is no longer deleted on logout or sign-in.
+- Sign-in: after the account sync, if a kept refused copy differs from the roster on the device, the player is asked (window.confirm) whether to load it. OK loads it (stamped now); Cancel deletes it. No dialog available: the copy is kept and nothing changes. An accepted save clears the copy.
+- `huntGuardPrint` now includes gold, goods, stock, materials, storage, armor, weapon, upgrades and enchants. Position is still ignored.
+- Tests: tests/mg-save-queue.test.js (+4), tests/logout-save-order.test.js and tests/mmo-online-vis.test.js updated (they encoded the old behaviour).
+- Verification: npm test 1844/1844 passed; npm run build ok. Not run: server smoke (no server change), browser play-through of a real refused save (needs a staging Supabase).
+- Not in scope: flushCloud keepalive on hide (item 3), forced hide pushes during a conflict (MG-SYS-14).
+
+## 2026-12-12 — Instance improvement run (two passes): decor, moving air, creatures, boss sigils, hoards, new guards
+
+- Request: "an improvement run on all of the instances adding detail and game content", then "take another pass".
+- One shared layer for all 16 instances (src/world/instanceLife.js). It is worked out from each den's own map and a fixed seed, and built the first time the den is shown (den.prepare). It is themed per den kind (INSTANCE_THEMES).
+  - Pass 1:
+    - wall-foot pieces (stalagmites, crystals, coral, candles, mushrooms, magma rock);
+    - clutter a step or two in (bones, pebbles, shells, urns);
+    - the boss's hoard (coins with gems, a chest, bones) at the wall nearest its lair;
+    - moving air: embers rise, snow and ash fall, motes, spores and wisps drift, bubbles rise. These are GPU points on the shared world clock.
+  - Pass 2:
+    - creatures: bats in the caves, gulls over the Budge Nest, the Aerie and the charter boat, glowing jellyfish in the Drowned Grotto, leaping fish at the Grotto and the Fishing Grounds;
+    - a pulsing rune sigil round each boss's floor (only where that floor is level and open);
+    - a warm lamp over each hoard (taken into the den's torch lights).
+  - Nothing here collides. Spawn (5 m), gate (7 m) and boss floor (8 m) are kept clear. Props that already have colliders and ore nodes are avoided.
+  - Every creature's pose is a pure function of world time (lifePose), so all World 1 screens match.
+- Content:
+  - Darksycle Den: the dragon's brood, 3 Gate Wraiths and 2 Void Slimes (src/data/darksycleDen.js, server/content.js darkbrood_*).
+  - Drowned Grotto: 7 Shellscuttlers on the trail and its landings (TIDE_DEN.guards, tidescuttler_*).
+  - Server: denFloorStep keeps those dens' monsters on their floor, never into the cave wall or the grotto's water (Grandiose excepted). It covers both server steps and client-controlled moves.
+- Fixed on the way: mote sizes were in pixels and washed the screen out (first browser pass). They are now in metres and capped at 28 px. Darksycle's sigil was cut to 2.4 m to sit on the raised nest.
+- Tests:
+  - tests/instance-life.test.js (10): decor clear of spawn, gate and boss floor; no colliders; plans deterministic; creatures in bounds, the same at the same world time; swimmers in water; sigil and lamp placed.
+  - server/tests/instance-guards.test.js (2): the server's own chase keeps the brood off the cave wall and the Shellscuttlers out of the water. With denFloorStep switched off, both fail (step 145 into the wall, step 113 into the water).
+  - Updated: tests/bellwarden-den.test.js counts only the Belfry's Shellscuttlers; tests/dens.test.js reads the Darksycle layout from src/data/darksycleDen.js.
+- Verification:
+  - npm test: 1869/1869.
+  - cd server && npm test: 262/262.
+  - npx vite build: ok.
+  - node server/scripts/smoke.mjs: ok (two clients, move and chat in sync, /healthz ok).
+  - Browser, every instance: all 16 build their layer with no console errors.
+    - The 13 boss dens have wall decor and a hoard. The Casindora caves get wall decor, clutter and bats; Castle Falenstine only air; the Fishing Grounds air, gulls and fish.
+    - 10 dens get a sigil. The Volcano Den and the Frozen Throne are skipped because their boss floor is not level.
+    - Screenshots are in the scratchpad (inst/after, inst/pass2).
+  - World 1, two signed-in clients on a local server, in the Darksycle Den and the Drowned Grotto:
+    - Ann and Bea have the same decor hash, the same creature position at the same world time, and the same server monster ids (5 brood, 7 Shellscuttlers). The server puts the brood at y 2 and the crabs at y 1.6.
+    - Their world clocks differed by 166 ms, the existing sync that already drives water and gates.
+    - No brood step off the floor, no crab step in the water.
+  - Core loop, guest play in the Darksycle Den: a wraith was attacked to death (36 → dead), evade moved 3.0 m, walking moved 7.5 m on the floor.
+  - Not checked by hand: quest progress and the village (not touched by this change).
+- Not merged or published yet: waiting for the owner. The branch also carries the earlier mage-hands work (ba3f3eaf), not yet on main.
+
+## 2026-12-12 — Hunter ability visuals: smoke, dust, mist, gas and debris (built on the existing effects)
+- Request: "Let's continue to work on the hunters abilities visuals making them look as exciting and realistic as possible build off of what we currently have do not remake them".
+- Engine (src/engine/vfx.js): three new layers; nothing existing removed.
+  - Soft pixel puffs (`puff`, `plume`): a lumpy pixel cloud sprite with 6-step alpha. Each puff grows, drags, curls, rises or sinks, stops at the ground, dims at night, and can start lit orange (fire smoke).
+  - Solid debris (`debris`): lit tumbling chunks that bounce up to 3 times, kick dust on a hard landing, come to rest on a face and sink away.
+  - A 3-light flash pool on medium and high quality, so one blast no longer steals the only light from another. `flash` gains a range.
+  - Dice: `plume` and `debris` use the spot's dice (`fixed`), so they are the same on every screen (feedback_online_only_same_view).
+- Skills (src/systems/skillfx.js): new helpers earthBlow, fireSmoke, coldMist, iceShards and gasCloud, called from the existing effects.
+  - Warrior: dust and earth on Shield Bash, Whirlwind, Execute, Leap (start and landing), Earthquake (shattering spikes throw chunks) and War Cry.
+  - Ranger: dirt puffs where Rain of Arrows lands; dust on Disengage; gas on Venom Burst and Blightstorm.
+  - Mage:
+    - Smoke off Flame Wave and fire blasts; charred chunks off big blasts.
+    - Mist and ice shards on Frostbolt, Ice Nova, Glacier, Blizzard and Absolute Zero.
+    - Earth and smoke on Thunderclap; void smoke on void bursts.
+  - Paladin: golden haze on Consecration; dust and chunks along Judgment and Lightbringer; a dust ring on the Divine Ascension landing; earth on hammer impacts.
+  - Projectiles: smoky ones leave a soft wake of smoke (lit for fire). The meteor trails smoke and blasts a crater of earth. Arrows, stones and mud kick dirt.
+- Tests:
+  - New: tests/skill-matter-fx.test.js (4). Every class skill draws without throwing and the same on caster and watcher (≥25 throw matter). Projectile hits are the same on two runs. A plume or debris burst is fixed by its spot.
+  - tests/enchanting.test.js and tests/mg-paladin.test.js: their vfx stand-ins gained plume, debris and puff.
+- Verification:
+  - Full suite: 1854/1854 passed.
+  - The first full run had 3 failures: those two stand-ins lacked `plume` (logged in failures.md).
+  - `npm run build`: ok.
+  - `node server/scripts/smoke.mjs`: ok.
+  - Browser check (dev server, tour hunt scene, SwiftShader), SKILLFX cast in front of the camera:
+    - Earthquake: dust ring and chunks.
+    - Fire explosion: charred chunks and smoke.
+    - Flame Wave: smoke. It was too brown and dense at first; made greyer and thinner, then re-checked.
+    - Ice Nova: mist.
+    - Blightstorm: green gas.
+    - Thunderclap: dust and chunks.
+  - Not checked: frame pacing on a real GPU. Low quality keeps 1 flash light and 55% density.
+- Not merged or published yet: waiting for the owner.
+- Follow-up in the same task: the owner said the skill elements "look like clear cylinders". Prisms (vfx.prism) are now drawn by what they are made of; timing, rise and shatter are unchanged.
+  - Rock (solid, not blue): lit, shaded block by block, craggy, with rubble round the foot. It sinks back into the ground instead of fading to glass.
+  - Ice (solid and pale blue): an opaque faceted crystal, deeper blue at the root and frosted white at the tip, with a specular glint. It also sinks.
+  - Fire and light (non-solid): a shader with soft edges, ragged flickering tongues and a hot core, in place of additive glass boxes.
+  - Browser checks, each before and after: Earthquake (stone spikes and rubble), Ice Nova (crystals), fire explosion (flame tongues), Judgment (light beam).
+  - Full suite 1854/1854 passed. `npm run build` ok.
+- Published (2026-12-12): the owner said "Merge and publish".
+  - PR #574 was squash-merged as 01abd50f after CI passed (test-and-build and verify).
+  - "Build and publish GitHub Pages" succeeded; gh-pages version.json shows build 01abd50.
+  - "World 1 production verification" succeeded.
+  - No Render deploy was needed: the PR changes nothing under server/.
+
+### Shipped: instance improvement run (PR #573)
+- Merged into main as 7cdc48c1 at the owner's request ("Merge and publish").
+- GitHub Pages publish: success. "World 1 production verification" workflow: success.
+- Render deploy dep-dcedtjifngtc73cp4ac0: live. Production /healthz reports build 7cdc48c1dafe.
+
+## 2026-12-12 — Hunter pet visuals: contact shadow, companion ring, eyeshine, paw prints
+
+- Request: "a run on improving the current pet system visuals for the Hunter, don't actually change anything we have in place, just make improvements".
+- Additive only. The pets' AI, stats, stride, pose sharing and models are untouched.
+  - The three pet meshes were hashed before and after (positions, colours, joint offsets): byte-identical.
+  - A test confirms the layer never moves a joint or the pet.
+- New: src/world/petFx.js, one small layer per pet out in the world:
+  - Contact shadow: a soft oval on the ground under the pet. It shrinks and thins as the pet leaves the ground on a pounce. None over water.
+  - Companion ring: a faint dashed ring in the pet's colour (wolf ice-blue, boar amber, cheetah gold). It turns slowly on the world clock and swells and brightens while the pet bites or the pack howls.
+  - Eyeshine: two soft glows that ride the head joint, at night (World 1's shared night) and in dens. They blink about every 4 s on the world clock.
+  - Paw prints: left where each foot comes down on dry ground, fading after 7 s.
+    - Wolf: four toes with claws. Cheetah: rounder, wider toes with faint claw tips. Boar: cloven hooves with dew claws.
+    - None in water, none mid-pounce, none while standing.
+    - One instanced draw call per pet (a 32-print pool).
+- Same view on every screen:
+  - Everything is driven by the pose every screen already shares (sharePet / posePet: position, yaw, speed, attack, stride) and the world clock.
+  - Another hunter's screen gets the stride only a few times a second, so it sees a footfall late. Each print is placed back along the pet's path to where the foot actually fell (from the shared stride rate and speed), so both screens put it on the same spot.
+  - The owner's screen, whose stride only runs forward, accepts long slow-frame steps, so a slow client still leaves every print.
+- Small hooks only:
+  - src/world/petModels.js records where each sculpt already paints its eyes (data only) and exposes them head-local on the model.
+  - src/systems/skillcast.js creates the layer in animatePetModel, after the pet is posed, and disposes it in dropWolf. A failure there only turns the layer off for that pet; it never stops the pet.
+- Tests: tests/pet-fx.test.js (7):
+  - eyes on the head, mirrored;
+  - one footfall per stride per leg;
+  - prints left while walking and faded after 7 s, none while standing;
+  - none in water or mid-pounce;
+  - a remote screen with the stride at 10 Hz and a 3 fps owner screen both put prints within 3 cm and at the same moment as a 60 fps owner screen;
+  - eyeshine by night and in dens, with blinks;
+  - the pet's joints untouched.
+  - Mutation check: with the back-projection removed, the remote test fails ("same spot and moment (0.250)").
+- Verification:
+  - npm test: 1876/1876.
+  - cd server && npm test: 262/262.
+  - npx vite build: ok.
+  - node server/scripts/smoke.mjs: ok.
+  - Browser (guest, ?debug=1):
+    - a stand-in pet of each kind trotting on open ground by day and night shows prints, ring, shadow and eyeshine (screenshots in the scratchpad: pets/show);
+    - the real called pet attaches the layer with no console errors;
+    - all three pets still fight: a slime went 27 → 19 (wolf), → 9 (boar), → dead (cheetah).
+  - World 1, two signed-in clients on a local server (Ann ranger with the pet, Bea watching), every print polled on both screens through a walk:
+    - cheetah: 16 / 16, all within 0.058 m;
+    - boar: Bea 10, all matching Ann's within 0.02 m; Ann 2 more at a start/stop edge;
+    - wolf: 2 / 2 within 0.005 m. Ann's pet was sent home part-way through by the existing rules; the pet was fighting nearby.
+    - Ring phase and night/eyeshine state are the same on both.
+  - Core loop (guest, Darksycle Den): wraith 36 → dead, evade 3.01 m, walk 8.01 m.
+  - Not checked by hand: quest progress and the village (not touched).
+- Not merged or published yet: waiting for the owner.
+
+## 2026-12-12 — Exchange audit: front end, back end and layout
+- Owner: "Beautiful front end and back end Auto of the in-game market system and make sure all of the mechanics are working properly do a audit of the UI and make sure that it is laid out as efficiently as possible".
+- How: two independent reviews (back end, front end). Then a two-player run on a local World 1 (Ann sells, Bea buys) through the real Exchange panel in Chromium, at desktop 1280 and phone 390. Every gold mechanic was checked against both saves: list, buy 1, buy the rest of a lot (prorated), sold notices, collect, gear list and cancel.
+- Back-end fixes (new migration `supabase/migrations/20261212120000_exchange_crypto_fixes.sql`, plus the memory adapter and server/market.js):
+  1. A crypto sale of a lot no longer wipes the gold the seller is owed from earlier single sales (`pending_payout` is kept; collect pays it).
+  2. A crypto payment that lands after part of the lot sold for gold is marked unfilled. It no longer delivers the whole original quantity.
+  3. The crypto price follows the lot: 8 left of 10 quotes 8/10 of the dollar price (min $1). Same rule in SQL, the memory adapter, browse cards and quotes (`lotUsdCents`).
+  4. Re-quoting cannot hold a listing forever. A buyer gets 30 minutes of quotes on one listing, then waits until 2 hours after the first (`crypto_requote_limit`).
+  5. A transaction id already used by another order is refused in both columns (`market_crypto_tx_taken`). A KLV/SOL/CRO tx that is visible on-chain but does not pay this order is refused at once (`crypto_tx_mismatch`).
+  6. A payment still confirming is not expired at the late deadline (24 h backstop). A DASH re-quote checks the chain first, so a sent payment is never orphaned. The watcher now scans 200 orders.
+- Front-end fixes (src/ui/exchange.js, src/ui/exchangeCrypto.js, src/net/mmo.js, src/main.js):
+  - Buy, list, cancel and collect apply to the local save even if the panel closed during the request.
+  - A request that loses its socket or gets no answer in 12 s says "No answer from World 1. Check My listings and your bag before trying again" (`market_unknown`). It no longer says "busy".
+  - Selling: the bulk total follows per-item × quantity until the seller types their own. Going from 1 to many keeps the price they set. A blank or bad price no longer turns into 1 gold; List is disabled and the reason shown.
+  - Filters hidden by a category (monster, level) are cleared. An emptied last page steps back. Prev/Next and buttons are disabled while busy.
+  - Crypto pay window: an expired quote cannot be paid; it offers "Get a new quote". A CRO payment with only the fee sent offers "Send the seller's share". The status poll repaints only when something changed. A failed DashPay chunk shows one error instead of looping. Delivered orders are also remembered in memory, for browsers that block storage.
+  - The buy confirm is a dialog (role, Escape, focus), stays in view when scrolled, survives repaints and is dropped on reconnect. Tabs have tab roles; the note is aria-live.
+- Layout:
+  - Browse cards are two rows: picture, name, seller and time on top; then a full-width strip with the price ("22g each / 100g for all 5") and short buttons (Buy 1, Buy all). Long names and sellers no longer get squeezed. There is no buy button on your own listing.
+  - The Collect tab is gone. A collect bar sits at the top of My listings ("36 gold from sales, after the fee … Collect 36g"); the tab shows a green "36g" badge.
+  - Payout wallets fold into a "Payout wallets · N of 4 set" row. The empty "Crypto sales" heading is gone.
+  - Help and description text back to 12px (the panel's 16px paragraph rule was overriding it). Phone: the three tabs fit on one row, a smaller header and hero, and picking an item scrolls the form into view.
+- Tests: tests/market-request.test.js (3, new); server/tests/market-crypto.test.js (+1, the SOL test updated for the tx check); server/persistence/tests/market-crypto.test.js (+5).
+- Verification:
+  - npm test 1854/1854; cd server && npm test 261/261; npm run test:persistence 62/62; npm run build ok; node server/scripts/smoke.mjs ok.
+  - Migration on local Postgres 16, after the three earlier market migrations: prorated cents (800 for 8 of 10), settle keeps 19g owed and collect pays it once, tx reuse refused across columns, late shrunk lot unfilled with the lot untouched, re-quote window and 2 h wait, another buyer still blocked by the hold, and execute only for service_role.
+  - Two-player browser run at desktop and phone: Ann listed 10 copper (4 each / 36 bulk; a blank bulk disabled List). Bea bought 1 for 4g, then the rest for 33g. Ann got two sold notices and collected 36 from the bar. Budge Scale listed and cancelled. Both saves matched; 0 page errors.
+- Not checked: real coin payments (no chain or price hosts in the sandbox). The crypto pay window was not re-rendered with a live quote after these changes; it is covered by code review and the server tests.
+- Open for the owner (not changed):
+  - The fee rounds down, so sales under 20 gold pay no fee (Bea paid 37, Ann got 36).
+  - World 1 gold is effectively client-authoritative through `syncServerRewardState` (max of local and server).
+  - The market request queue is global and serial.
+  - DASH is matched by amount, not by a memo.
+- Deployment: not deployed. The migration is not applied. Branch `claude/market-audit-1797053897`; no pull request. Waiting for owner approval (payments, DB schema, World 1).
+
+## 2026-12-12 — Referral system audit: front end and back end
+- Task: full audit of the referral system (link capture, attach, 5% reward booking, Refer & Earn page, Gate Pass code box, guild payout ledger). Branch `claude/referral-audit-1797063440`.
+- Checked and found working:
+  - Live database (read-only queries): `claim_referral`, `activate_membership_payment` and `mark_referral_rewards_paid` match the latest migrations (custom 4–16 character codes, DASH payout). Referral tables have RLS on and no anon/authenticated access; the RPCs execute for service_role only. Production has 1 referral code, 0 referrals, 0 rewards, so the flow has never run end to end with real players.
+  - Deployed `membership` edge function (v27) is byte-identical to the repo.
+  - Reward booking: 5% of the quoted amount (not an overpayment) in the paid token, booked in the payment transaction for Gate Pass and slot purchases on all four chains; forfeited when no payout wallet for that token.
+- Fixed:
+  1. A referral was only attached when the new player entered the world in the same browser that opened the link. Signing up on a phone and playing on a desktop lost it. Both sign-up forms now send the kept `?ref=` code, and the `signup` function attaches it right after creating the account (`claimSignupReferral`, best-effort; never blocks sign-up).
+  2. Sending the same code again (sign-up already attached it, a second device kept the link) answered "already linked to a referrer". It now answers "applied", so the Gate Pass box shows the code as applied.
+  3. Changing a custom code freed the old one for anyone. Another player could take it and be credited for links already shared. A code that has referred anyone stays reserved for the player who used it.
+  4. The guild "Mark paid" recorded the wallet connected at that moment, not the one shown and paid. If the referrer changed wallets in between, the record named a wallet that never got the coins. The admin now sends the address it paid; the server refuses (409) when the wallet, referrer, token or pending state changed, and the ledger reloads. Lines with no wallet cannot be marked paid.
+  5. Copy said only Gate Pass purchases pay referrers; character slots do too (page intro and the Gate Pass "already subscribed" message).
+  6. Removing a payout wallet now takes a second tap and says new fees in that token will be missed and pending ones still go to that wallet.
+- Not changed: the list of referred hunters stays off the page (removed on purpose in #447).
+- Tests: tests/referral-audit.test.js (6, new); tests/gatepass-multichain.test.js updated for the payout address.
+- Verification:
+  - npm test 1914/1914; cd server && npm test 263/263; npm run test:persistence 62/62; npm run build ok; node server/scripts/smoke.mjs ok.
+  - `deno check` on signup, membership and admin: no new type errors (same pre-existing errors as main).
+- Not checked: the Refer & Earn page and Gate Pass box in a browser (copy and one button changed; covered by source tests). No real sign-up or payment was made.
+- Open for the owner (not changed): only direct A↔B referral loops are refused; a second account by the same person can still refer itself. Old links stop working when a player changes their code.
+- Deployment (owner approved "Merge and publish"):
+  - PR #578 merged to main as 5f6c84ed (squash). CI on the PR: test-and-build success, verify success.
+  - Post-merge on 5f6c84ed: "Build and publish GitHub Pages" success; "World 1 production verification" success.
+  - Edge functions (verify_jwt false, as before):
+    - `signup` v10, deployed first. Read back and compared with main by eye (the read-back came inline, so no scripted byte diff).
+    - `membership` v28. Read back; a scripted diff of all 7 files against origin/main showed them byte-identical.
+    - `admin` v22, deployed only after the Pages publish succeeded (the new function needs the `address` that only the new guild page sends). Scripted diff of all 9 files: byte-identical.
+  - Boot checks on all three:
+    - CORS preflight answers 204.
+    - With no key: 401 MISSING_CREDENTIALS.
+    - With the publishable key and no sign-in, each handler answers with its own refusal: signup 400 "Enter the email address for this account.", membership referral-claim 401, admin referral_paid 401.
+  - Not exercised live: a real referred sign-up and a real payout record (needs real accounts; production has 0 referrals).
+  - No migration and no World 1 deploy were needed.
+
+## 2026-12-12 — Riding stable, stable master and mounts (Gilantre)
+- Task: stable and stable master in Gilantre where players level 50+ buy a mount; a horse, and an alpha mount with twice the speed, better armour and a bigger body; walk-in like the smithy with the stable master inside; then 50,000 / 200,000 gold, or $5 / $15 in crypto "the same way as an extra character slot".
+- Branch: `claude/stable-mounts-1797069831` from main cf4466af. Status: committed and pushed to that branch only (see git log for the commit). No PR. NOT deployed. The migration is NOT applied. The edge function is NOT deployed. Pages is NOT published. These need owner approval.
+- What was built:
+  - Walk-in riding stable outside Gilantre's east gate at (493,156): aisle, stalls, office, paddock; the roof lifts off inside like the smithy; stable master Garrow Halden stands inside (NPC at about 499.1, 158.2). The Ranger pet stable (Sela Thornwick) stays.
+  - Bay Riding Horse: level 50, 50,000 gold or $5, 7.5 m/s. Alpha Warhorse: 1.12× scale, steel barding, level 99, 200,000 gold or $15, 15 m/s (twice the horse). Speeds are fixed and under the server's SPEED_MAX of 16.
+  - Rider and mount are seen by other World 1 players (gait, mount and dismount).
+  - Mount key Y, plus a touch horseshoe button (#tb-mount). Riders get down at walk-in halls; mounting inside is refused; attack, roll, cast, gather, shield, stagger or death dismounts. Every character enters the world on foot.
+  - Crypto: Garrow's panel has "Pay $N in crypto" beside the gold button. It opens the existing pay window (KLV, CRO, SOL, DASH) with mount wording; no code or referral boxes (one-time buy like a slot); the 5% referral reward applies as for slots. A paid mount belongs to the account (`account_mounts`) and is given to every hunter on it when they enter the world; riding needs the mount's level. Guests and signed-out players can only pay gold. Quotes for `mount_horse` ($5) and `mount_alpha` ($15) are checked server-side; an account that already owns the mount is refused (409). Mount payments are listed in the admin sales ledger as "Mount · …" and do not count as a Gate Pass or paying member.
+- Decisions to report: level 100 is unreachable (the cap is 99), so the alpha needs 99; "twice" means twice the horse. The crypto purchase keeps the level gate (50, 99).
+- Persistence / database (needs approval, not applied): the hunt save gains an additive `mounts` field (`server/persistence/schema.js` normalisation, no DB migration). `supabase/migrations/20261212150000_mount_purchases.sql` extends the product checks, rewrites the term/price check ($5 horse, $15 alpha, duration 0), adds table `account_mounts` (RLS on, service role only) and `account_mounts_for(uuid)`, and replaces `activate_membership_payment`. Deploy order if approved: migration, then the `membership` edge function, then the Pages publish (same as the slot flow), then `admin`. The `admin` function imports `_shared/subscriptions.js`, which changed, so it must be redeployed after Pages (an old admin would not know the mount products and could count a mount payment as a Gate Pass).
+- Quest spots moved because they sat inside the stable site: Elara's oak (506,156) → (507,149.6); Lyra's reed (486,156) → (475,153).
+- Known, not fixed: the panel's close button covers the panel title on narrow phones — pre-existing on the other panels too.
+- Verification (final tree):
+  - `npm test` 1936/1936 (mounts tests: 22). `npm run build` ok (INEFFECTIVE_DYNAMIC_IMPORT warnings are pre-existing). `npm run test:persistence` 62/62. `node server/scripts/smoke.mjs` ok. `git diff --check` clean.
+  - Browser, core loop (move, attack, roll, quest step via Mira, quest panel, ride, dismount, attack and roll from the saddle): pass, no page errors.
+  - Browser, two clients on World 1: the watcher sees the rider mount, gait and dismount.
+  - Browser, crypto purchase against a STUBBED membership function with DASH: panel shows both prices and buttons, guest is told to sign in, pay window shows mount text and no code box, quote request is `mount_horse`, a found payment gives the mount with gold unchanged (777 → 777), the panel repaints, account sync gives the second hunter both mounts, a level-10 hunter is refused ("You need level 50 to ride the Bay Riding Horse.") and level 60 rides. The same run at phone size (844×390) gave the same results; the panel and the pay window fit and scroll like the other panels.
+  - Local Postgres 16 with all migrations: new migration applies and re-applies; $5 / $15 accepted, wrong prices and terms rejected, reuse, underpay and another account's quote rejected, a mount payment makes no membership or slot, referral reward 5% correct ($0.75 pending for the alpha), `authenticated` role cannot read `account_mounts`. `deno check` on the membership function: the same 5 pre-existing errors as main, none new.
+- Not checked: real KLV, CRO, SOL or DASH wallets and a live payment; the live Supabase project (nothing applied); the admin page in a browser (covered by a unit check of the sales summary).
+
+### Shipped: Hunter pet visuals (PR #575)
+- Before merging, main (4 new skill-effect commits) was merged into the branch. Only the agent logs conflicted (both sides added entries; both kept). Re-verified on the merged tree: npm test 1882/1882, server 262/262, vite build ok, smoke ok, and in the browser all three pets still fight.
+- PR #575 CI: test-and-build and verify both passed. Merged by the owner as b393b070.
+- Publish: GitHub Pages and World 1 production verification both succeeded for b393b070. Main then moved on (#576, #577, f22f9886); the pet files are unchanged there, and Pages published f22f9886 (publish commit bcccc35c, monstergate.online).
+- World 1 server not redeployed: this change is client-only. The merge touched no server code, only render.yaml and server/README.md text from another main commit. /healthz still reports build 7cdc48c1dafe, which is expected.
+
+## 2026-12-12 — Pickaxes: bigger, one-handed, spike toward the ore
+- Owner asks:
+  - "make the pickaxes slightly bigger";
+  - "the pickaxe should be facing the ore it is mining and should be held like the other weapons when not being swung with one hand pic facing down".
+- Changes:
+  - `src/entities/weaponModels.js`:
+    - `PICK_SCALE = 1.2`: every smithed pickaxe and the starter `pick` are built at 1.2× voxel size. Axes, hatchets, hammers and swords are unchanged.
+    - `gripRoll` returns π for picks, so the spike hangs down at rest and leads the mining stroke into the rock.
+  - `src/entities/weaponCombat.js`: `weaponFamily` classes any pick as 'hammer' (one-handed). Before, "pickaxe" matched /axe/ and was drawn two-handed ('heavy'), although its gear is sword-and-shield.
+  - Side effects:
+    - Pickaxe combat swings are now one-handed (still the axe combos; the free arm balances, as with the one-hand hammer).
+    - The starter `pick` family is now 'hammer' instead of 'tool'.
+    - Catalog and camp previews use the new roll.
+- Tests: tests/pickaxe-hold.test.js (4, new): scale for every pickaxe; held length vs the hatchet; family 'hammer', one-handed, not shield-blocking; spike points down after the grip roll. Mutation check: removing the family line fails test 3; removing the roll fails test 4.
+- Verification:
+  - npm test 1918/1918; cd server && npm test 263/263; npx vite build ok; node server/scripts/smoke.mjs ok.
+  - Browser (dev server, guest):
+    - held ironpickaxe 1.035 → 1.242 m (×1.2); hatchet 1.005 unchanged;
+    - idle: one-handed, spike down (0.95);
+    - mining stroke: the spike leads toward the ore at u 0.56 (0.85), and the haft aims into the rock at impact (0.95–1.0).
+  - World 1 two clients (local server, ann/bea): Bea sees Ann's pickaxe one-handed (no support arm), spike down (0.98 vs 0.95 on Ann's screen), and the same mining stroke a few frames later.
+  - Core loop (Darksycle Den: attack wraith, evade, walk), stashed baseline vs change:
+    - baseline: hp 36→18 / 36→14, evade 1.90 / 2.45, walk 3.31 / 3.30; holding a pickaxe 36→11, 2.20, 2.85;
+    - change: 36→1 / 36→3, 2.84 / 2.20, 2.87 / 3.04; holding a pickaxe 36→13, 2.45, 3.22.
+    - No regression; the pickaxe still hits in combat.
+- Not checked: quest progress and village interactions (not touched by this change); a live production check (not deployed).
+- Deployment: not merged or published; waiting for the owner.
+## 2026-12-12 — Bows carried in one hand at rest: string up, facing down
+- Request: "The hunters are still not carrying the bows correctly bow and arrow should be facing down string up carried in one hand when not firing".
+- Before: a bow at rest (standing or walking) was held upright out in front with both arms forward, as if ready to shoot. A tour armory screenshot confirmed it: the bow was levelled for every bow whenever a hunter held one.
+- Change, built on the existing one-handed carry used for scythes, staves and two-handed axes:
+  - `carryBow` in src/entities/hunterArms.js:
+    - The bow hand alone, the arm hanging at that side with a soft elbow.
+    - The limbs run fore and aft, upper limb in front, the front limb dipping 0.3 rad. `bowCarryDip` dips less if a long bow's tip would come within 0.2 m of the ground.
+    - The bow faces the ground, so the string rides on top.
+    - The fist swings forward and back with the stride.
+  - `Player.carryBowAtRest` in src/entities/player.js:
+    - The bow stays up for 0.4 s after a shot, so a run of shots is not lowered between them.
+    - It goes down over about 0.4 s and comes back up in about 0.1 s for the next shot or skill.
+    - While the bow is carried, pose() treats the other arm as free (it swings like an empty arm).
+  - The same Player code draws other hunters (RemoteHunter), so every screen shows the same carry.
+- Test: weapon-rig.test.js checks the carry for every bow in the catalog (27) and that each bow is upright by the release of each shot. On the old code it fails with "budgebow: lowered to the carry (0.00)".
+- Verification:
+  - Full suite: 1914/1914 passed. `npm run build`: ok. `node server/scripts/smoke.mjs`: ok.
+  - Browser check (dev server, tour armory scene, SwiftShader), Duskfang bow, turntable and flourish frozen:
+    - Close-ups from the front, side and front-right.
+    - Walking frames with the camera alongside.
+    - A shot: the bow comes up in about 2 frames, stays up 0.4 s after, then lowers (frame log).
+  - Measured at rest: fist 0.79 m above the ground under the shoulder (1.36 m); front tip forward and low (0.56 m); the bow's face points down.
+- Published (2026-12-12): the owner said "Merge and publish". PR #580 was squash-merged as 4efe3bb1. "Build and publish GitHub Pages" and "World 1 production verification" both succeeded on the merge commit. No Render deploy was needed for this PR alone (only client files), but one followed anyway for #584, below.
+
+## 2026-12-12 — A worn quiver shows on the hunter's back
+- Request: "The quiver should show on the hunters back when equipped". Branch `claude/back-quiver-1797077853`.
+- Before: a worn quiver showed nowhere. `armorLook()` and the inspect look skipped the slot, the client and server look whitelists had no quiver slot, and there was no worn model.
+- Look pipeline: a quiver now names itself in the look, as a necklace or a cape does.
+  - Client: `Progress.armorLook()`, the inspect look, World 1 `cleanArmor` (src/net/worldView.js).
+  - Server: `cleanArmor` (protocol.js), `gearAppearance` (content.js), `unknownLooks` (world.js). `cleanGear` already kept it.
+  - So it shows on your own hunter, the gear-screen paper doll, character select, inspect and to other hunters in World 1.
+- Model: new src/entities/quivers.js (`buildQuiverModel` in weaponModels.js).
+  - An oval leather tube with a birch foot, a rolled rim, two iron bands and a stitched panel, holding 8 fletched arrows.
+  - About 16k triangles (a cape is about 54k). A hunter build takes at most about 14 ms longer (117 → 131 ms bare; a cape adds about 40 ms).
+- On the hunter (humanoid.js):
+  - Slung diagonally across the back: the mouth behind the drawing hand's shoulder (low x), the foot by the opposite hip; the fletching shows over the shoulder.
+  - It rests on the back, or just over a cape, never inside either.
+  - A weapon or shield carried on the back sits over it. Back spines and fins hide while it is worn.
+  - Its strap is painted across the chest, over any chest armour, on both the real and the block body (`quiverStrap` in hunterReal.js).
+  - The bare ranger's own painted strap is mirrored to the same shoulder, so the two never cross.
+- A cape under a quiver stays strapped down: no running flare; it still stirs (player.js).
+- The landing tour ranger wears a quiver (showcase.js).
+- Not changed: the shot animation. The draw hand ends in front of the chest and never reaches back to the quiver, as before. Offered to the owner as a follow-up.
+- Also carried in this branch: the #574 publish note (cherry-picked from `claude/skill-vfx-log-1797057173`, which had no PR).
+- Tests: tests/quiver.test.js (5 tests).
+  - Every catalog quiver has a look and a model; unknown and prototype ids draw nothing.
+  - The look pipeline end to end.
+  - Placement on both bodies: behind the back, mouth left, foot right, fletching above the shoulders, back slot behind it, strap painted (also over a breastplate).
+  - Clear of a cape.
+  - Mutation check: flipping the sling's lean fails both side tests.
+- Two clients watching each other (memory note on World 1, same view for all): new test in server/tests/hunter-actions.test.js.
+  - Hunter B reports a chest piece and a quiver; hunter A's delta shows `{ chest: 'copper', quiver: 'quiver' }`, and A's `normalizePlayer` keeps it.
+  - Mutation check: without the quiver in the server's `gearAppearance` list, it fails.
+- Browser checks (dev server, armory tour, SwiftShader):
+  - darkleather, the bare ranger, the yeti cape and dragonite plate, from the back, side and front;
+  - a stowed bow crossing over the quiver; a shield on the back covering it with the fletching peeking out;
+  - the gear-screen paper doll (block body) from behind, bare and with the iron set.
+  - Running in a cape: the cape's tilt peaks at 0.014 rad with a quiver and 0.158 rad without one. No page errors.
+  - One early paper-doll capture showed no quiver; a fresh capture showed it. The first was a stale capture, not a bug.
+- Verification:
+  - `npm test` 1919/1919 passed (main's 1914 plus the 5 new tests). This includes server/tests.
+  - After the two-client test was added: server/tests/hunter-actions.test.js 6/6. The full suite was not re-run locally; CI re-runs it.
+  - CI on PR #583 (de040f19): test-and-build success (`npm test`, build); verify success (full suite, persistence tests, build).
+  - `npm run build` ok.
+  - `node server/scripts/smoke.mjs` ok: two clients, move and chat in sync, /healthz ok.
+  - Persistence is not touched, so `npm run test:persistence` was not run.
+  - Not played in-game: movement, attack, evade, quests and the village. They are unchanged; the rig change was exercised walking and shooting in the tour.
+- Deployment (2026-12-12): the owner said "Merge and publish".
+  - PR #580 (bow carry) merged first as 4efe3bb1.
+  - The quiver branch was rebased onto the new main (only agent-logs/progress.md conflicted, both PRs append to it; no code conflict) and re-verified: full suite 1920/1920, `npm run build` ok, `node server/scripts/smoke.mjs` ok.
+  - Force-pushing the existing branch was refused again, so the rebased branch was pushed under a new name (`claude/back-quiver-rebase-1797089000`) and opened as PR #584; PR #583 was closed with a comment pointing to it. CI on #584 passed (test-and-build, verify).
+  - PR #584 was squash-merged as a29e0b56.
+  - "Build and publish GitHub Pages" and "World 1 production verification" both succeeded on a29e0b56.
+  - Render service srv-dbt3p35g1s2s738mel8g: the last live deploy was at f22f9886, well behind both merges, and every past deploy on this service was manually triggered (no autoDeploy), so a deploy was triggered for a29e0b56 (dep-dcel4gt9el5s73b4cf6g). Confirmed live: production /healthz now reports build a29e0b5655f9.
+
+## 2026-12-12 — Menu column: no Skills or Catalog button
+- Request: "We do not need a skills button or catalog button on this menu" (the right-edge menu column, shown in a screenshot). Branch `claude/menu-drop-skills-catalog-1797095000`.
+- Change: removed the Skills (red book, `spellbook` panel) and Catalog (open book) buttons from play/index.html. The column is now bag, gear, stats, quests, map, friends, rotate, settings.
+  - The layout reserves room for `MENU_COUNT` buttons: 11 → 9 (same one spare as before), so the column sits lower and the buttons keep their size.
+  - Nothing else removed: the panels still exist. Skills is still the "Skills" tab in the character tabs; G and C still open Skills and the Catalog by key. The Catalog has no button now.
+- Test: tests/mg-hud-columns.test.js checks the column still runs bag … quest … settings and has no spellbook, catalog or skills button.
+- Verification: `npm test` 1924/1924; `npm run build` ok; `node server/scripts/smoke.mjs` ok. Browser (dev server, desktop 1280×720): the column lists the 8 buttons above; no page errors.
+- Not checked: the layout on a real phone (the layout maths is covered by tests/mg-hud-layout.test.js). Not merged: waiting for the owner.
+
+## 2026-12-12 — Published: menu column without Skills and Catalog (PR #588)
+- Published: the owner said "Merge and publish". PR #588 was squash-merged as d4e0e8f7 after CI passed (test-and-build and verify).
+- "Build and publish GitHub Pages" succeeded.
+- "World 1 production verification" failed on its first attempt: one timing-dependent test in tests/landing-showcase.test.js (a 40 ms real sleep against 20 ms stall timers), unrelated to the menu. It passes locally 10/10, including under CPU load. The failed job was re-run: attempt 2 succeeded (1924/1924). Details in failures.md; a fix for the test is proposed there and needs the owner's approval.
+- No Render deploy was needed: the PR changes nothing under server/.
+- Not checked: the new menu on a real phone.
+
+## 2026-12-12 — Fix: the tour reload test no longer races on a busy machine
+- The "World 1 production verification" workflow failed after the last two merges (#588, #589) on the same test, tests/landing-showcase.test.js "the tour is the only hero…". Both times the Pages publish succeeded and the failed job passed on re-run (first run only; the second run is re-run below).
+- Cause and fix are in failures.md: the test now uses mock timers instead of a real sleep. No game code changed.
+- Verification: the file passes 3/3 here; mutation check fails as it should; `npm test` 1924/1924; `npm run build` ok; `node server/scripts/smoke.mjs` ok.
+- Not merged: waiting for the owner.
 - Published:
   - PR #549 (stuck loader, old landing removed) merged as e7aadb9a; Pages run succeeded.
   - PR #550 (bar keeps moving) merged as 72afc3dc; Pages run succeeded, and gh-pages 1714ec5e contains the new play/index.html.

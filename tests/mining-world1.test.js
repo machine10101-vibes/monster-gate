@@ -7,7 +7,9 @@ import { NODE_RESPAWN, createNodes } from '../server/content.js';
 const src = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
 test('every ore waits longer the higher it is, and World 1 uses the same wait as the rock', () => {
-  const rocks = Object.values(ROCKS).sort((a, b) => a.level - b.level);
+  // A silver or gold deposit keeps the wait of the rock it grew from (server/world.js tick), so it has none of its own.
+  for (const r of Object.values(ROCKS).filter((x) => x.precious)) assert.equal(NODE_RESPAWN[r.id], undefined, r.id);
+  const rocks = Object.values(ROCKS).filter((r) => !r.precious).sort((a, b) => a.level - b.level);
   for (const r of rocks) {
     assert.ok(r.respawn > 0, `${r.id} has a wait`);
     assert.equal(NODE_RESPAWN[r.id], r.respawn, `${r.id}: World 1 and the rock agree`);

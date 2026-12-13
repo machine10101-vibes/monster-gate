@@ -24,6 +24,7 @@ export const BIND_ACTIONS = [
   { id: 'moveLeft', label: 'Move left', group: 'Movement', keys: ['KeyA', 'ArrowLeft'], hold: true },
   { id: 'moveRight', label: 'Move right', group: 'Movement', keys: ['KeyD', 'ArrowRight'], hold: true },
   { id: 'evade', label: 'Evade (roll)', group: 'Movement', keys: ['Space', null] },
+  { id: 'mount', label: 'Ride or dismount', group: 'Movement', keys: ['KeyY', null] },
   { id: 'attack', label: 'Attack', group: 'Combat', keys: ['KeyJ', 'Enter'] },
   { id: 'shield', label: 'Raise shield', group: 'Combat', keys: ['ShiftLeft', 'ShiftRight'], hold: true },
   { id: 'talk', label: 'Talk, mine, fish or chop', group: 'Combat', keys: ['KeyF', null] },

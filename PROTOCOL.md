@@ -48,8 +48,10 @@ Used on `snapshot`, `delta.upsert`, and as the body of `move`:
 First message. The server closes the socket if it does not arrive within 5 seconds.
 
 ```json
-{ "v": 1, "type": "hello", "token": "<supabase access_token, optional>", "name": "Hunter", "look": {}, "armor": {} }
+{ "v": 1, "type": "hello", "token": "<supabase access_token, optional>", "name": "Hunter", "look": {}, "armor": {}, "caps": ["queue", "idle"] }
 ```
+
+`caps` advertises client support. Current `src/net/mmo.js` sends `["queue","idle"]`. Unknown values are ignored. Clients that omit `queue` still get the join-time `error` `zone_full` while World 1 is at cap, so the existing Gate-is-full retry card can show. Clients that omit `idle` are not sent `idle_warning` / `idle_kick` (`IDLE_KICK_LEGACY_MS`, default **0** = disabled). See [server/PROTOCOL.md](server/PROTOCOL.md).
 
 When `SUPABASE_URL` is set with `SUPABASE_ANON_KEY` (or JWKS at `/auth/v1/.well-known/jwks.json`), a valid `token` becomes that user's hunter. Anything else, including a missing token, is a **guest**.
 
@@ -87,6 +89,14 @@ Client is leaving. The server also treats a socket close the same way.
 ```
 
 A hunter with no frames for 30 s is disconnected.
+
+### queue_leave
+
+Leave the World 1 join queue (server-owned FIFO when `WORLD_MAX_PLAYERS` is full). See [server/PROTOCOL.md](server/PROTOCOL.md).
+
+```json
+{ "v": 1, "type": "queue_leave" }
+```
 
 ## Server → client
 
@@ -128,6 +138,17 @@ Zone-scoped patch, ~10 Hz, only for hunters in the same `zone`. `remove` is ids 
 
 ```json
 { "v": 1, "type": "pong", "t": 1731500000000 }
+```
+
+### queue_status / queue_admitted / idle_warning / idle_kick
+
+World 1 join-queue and AFK-kick frames. Full shapes live in [server/PROTOCOL.md](server/PROTOCOL.md).
+
+```json
+{ "v": 1, "type": "queue_status", "position": 3, "etaMinutes": 12 }
+{ "v": 1, "type": "queue_admitted" }
+{ "v": 1, "type": "idle_warning", "inSeconds": 60 }
+{ "v": 1, "type": "idle_kick", "reason": "idle" }
 ```
 
 ### error

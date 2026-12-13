@@ -89,8 +89,11 @@ function fakeTourPage() {
   return { root, hero, stage, win, frames, say };
 }
 
-test('the tour is the only hero: a failed or stalled frame is reloaded, then the loader offers Try again and Enter', async () => {
+test('the tour is the only hero: a failed or stalled frame is reloaded, then the loader offers Try again and Enter', async (t) => {
   const { mountTour } = await import('../src/site/tour.js');
+  // Mock timers: the stall timers and the test must not race on a slow machine (a real 40 ms sleep against two
+  // 20 ms stalls ended at the very moment the second stall fired, so a busy runner sometimes saw it already stuck).
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
   const page = fakeTourPage();
   let stuck = 0;
   const tour = mountTour(page.root, { win: page.win, stallMs: 20, firstWordMs: 20, creepMs: 5, retries: 2, onStuck: () => { stuck += 1; } });
@@ -101,7 +104,9 @@ test('the tour is the only hero: a failed or stalled frame is reloaded, then the
   page.say('mg-tour-failed');
   assert.equal(page.frames().length, 1, 'one frame at a time');
   assert.equal(page.frames()[0].src, '/play/?embed=tour&try=1');
-  await new Promise((r) => setTimeout(r, 40)); // stalls: second retry
+  t.mock.timers.tick(19);
+  assert.equal(page.frames()[0]?.src, '/play/?embed=tour&try=1', 'not stalled yet');
+  t.mock.timers.tick(1); // stalls: second retry
   assert.equal(page.frames()[0]?.src, '/play/?embed=tour&try=2');
   page.say('mg-tour-failed');
   assert.equal(stuck, 1);
@@ -114,7 +119,7 @@ test('the tour is the only hero: a failed or stalled frame is reloaded, then the
   assert.equal(page.frames()[0].src, '/play/?embed=tour');
   page.say('mg-tour-ready');
   assert.ok(page.hero.classList.contains('has-tour'));
-  await new Promise((r) => setTimeout(r, 40));
+  t.mock.timers.tick(100);
   assert.equal(page.frames().length, 1, 'a live tour is never torn down');
   tour.stop();
   const site = read('src/site/tour.js');
@@ -371,4 +376,83 @@ test('on a phone the tour\'s information panel is a drop-down, shut by default, 
   const phone = scCss.slice(scCss.indexOf('@media (max-width: 760px), (orientation: portrait)'), scCss.indexOf('/* Phones on their side'));
   assert.match(phone, /\.sc-fold \{\s*display: block;/);
   assert.match(phone, /\.sc-caption\.folded \.sc-body \{ display: none; \}/);
+});
+
+test('the tour moves on once per scene and plays on forever: a far cut can never leave the red flash up', async () => {
+  const { AUTO_ADVANCE_S, VEIL_MAX_S, tourTick } = await import('../src/landing/showcaseScenes.js');
+  // Simulate the tour at 60 frames a second with nobody touching it, including the 380 ms far cut and its flash.
+  const step = 1 / 60;
+  let hold = 0;
+  let index = 0;
+  let veilUntil = -1;
+  let cutAt = -1;
+  let cutTo = -1;
+  let starts = 0;
+  let veilOnFor = 0;
+  let longestVeil = 0;
+  const seen = [];
+  for (let t = 0; t < SCENES.length * 2 * (AUTO_ADVANCE_S + 2); t += step) {
+    const veiled = t < veilUntil;
+    veilOnFor = veiled ? veilOnFor + step : 0;
+    longestVeil = Math.max(longestVeil, veilOnFor);
+    if (cutAt >= 0 && t >= cutAt) {
+      index = cutTo;
+      hold = 0;
+      seen.push(index);
+      cutAt = -1;
+      veilUntil = t + 0.9;
+    }
+    const tick = tourTick({ hold, idle: 10 + t, step, veiled, veilFor: veilOnFor });
+    if (tick.liftVeil) veilUntil = -1;
+    hold = tick.hold;
+    if (tick.advance) {
+      starts += 1;
+      // Every cut is treated as a far one here: the flash goes up and the scene changes 380 ms later.
+      cutTo = wrapIndex(index + 1, SCENES.length);
+      cutAt = t + 0.38;
+      veilUntil = Infinity;
+    }
+  }
+  assert.equal(starts, seen.length + (cutAt >= 0 ? 1 : 0), 'every cut that starts lands; none is started over');
+  assert.ok(seen.length >= SCENES.length + 2, `the tour came back round to the start (${seen.length} cuts)`);
+  assert.equal(seen[SCENES.length - 1], 0, 'after the last scene it starts again at the first');
+  assert.ok(longestVeil < 1.5, `the flash lifts (${longestVeil.toFixed(2)} s)`);
+  // A flash that somehow stays up is lifted after VEIL_MAX_S, and the tour carries on.
+  const stuck = tourTick({ hold: AUTO_ADVANCE_S, idle: 10, step, veiled: true, veilFor: VEIL_MAX_S + 0.1 });
+  assert.deepEqual(stuck, { hold: 0, advance: true, liftVeil: true });
+  const covered = tourTick({ hold: AUTO_ADVANCE_S, idle: 10, step, veiled: true, veilFor: 0.2 });
+  assert.equal(covered.advance, false, 'no new cut while one is under way');
+  // A visitor touching the tour still holds it back.
+  assert.equal(tourTick({ hold: AUTO_ADVANCE_S - 1, idle: 0.5, step }).advance, false);
+});
+
+test('the tour wires the auto-advance through tourTick and never restarts a cut already under way', () => {
+  assert.match(tour, /const tick = tourTick\(\{/);
+  assert.match(tour, /if \(tick\.liftVeil\) veil\.classList\.remove\('on'\);/);
+  assert.match(tour, /this\.hold = tick\.hold;\s+if \(tick\.advance\) this\.go\(this\.index \+ 1\);/);
+  assert.match(tour, /if \(!instant && n === this\.cutTo && this\.el\('sc-veil'\)\?\.classList\.contains\('on'\)\) return;/);
+  // The flash is lifted even if the scene throws or the tour closed while the cut was waiting.
+  assert.match(tour, /\} finally \{\s+setTimeout\(\(\) => \{ if \(my === this\.seq\) veil\?\.classList\.remove\('on'\); \}, 900\);/);
+  assert.match(tour, /if \(!this\.active\) \{\s+veil\?\.classList\.remove\('on'\);/);
+});
+
+test('on the landing page the wheel, an upright swipe and the page keys over the tour scroll the page below it', async () => {
+  const site = read('src/site/tour.js');
+  const { tourKeyScroll } = await import('../src/site/tour.js');
+  // Inside the frame: caught ahead of the game's wheel zoom and handed to the page.
+  assert.match(tour, /globalThis\.addEventListener\?\.\('wheel', \(e\) => \{\s+if \(!this\.embedded\) return;\s+e\.preventDefault\(\);\s+e\.stopImmediatePropagation\(\);/);
+  assert.match(tour, /\{ capture: true, passive: false \}/);
+  assert.match(tour, /const sdy = e\.screenY - drag\.sy;/);
+  assert.match(tour, /\} else if \(drag\.axis === 'y'\) \{\s+this\.scrollPage\(-sdy\);\s+return;/);
+  assert.match(tour, /if \(this\.embedded && PAGE_KEYS\.has\(k\)\) \{\s+this\.post2Page\(\{ type: 'mg-tour-key', key: k \}\);/);
+  assert.match(tour, /type: 'mg-tour-scroll', dy: n/);
+  // On the page: only from its own frame, and bounded.
+  assert.match(site, /type === 'mg-tour-scroll'[\s\S]*?win\.scrollBy\?\.\(\{ top: Math\.max\(-4000, Math\.min\(4000, dy\)\)/);
+  assert.match(site, /e\.origin !== win\.location\.origin \|\| e\.source !== frame\.contentWindow/);
+  assert.equal(tourKeyScroll('PageDown', 1000), 850);
+  assert.equal(tourKeyScroll('PageUp', 1000), -850);
+  assert.equal(tourKeyScroll('ArrowDown'), 80);
+  assert.equal(tourKeyScroll('Home'), 'start');
+  assert.equal(tourKeyScroll('End'), 'end');
+  assert.equal(tourKeyScroll('ArrowLeft'), 0, 'left and right still turn the tour\'s pages');
 });

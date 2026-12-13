@@ -8,6 +8,7 @@
 
 import { readStaffRole } from '../admin/gate.js';
 import { ACCOUNT_SESSION_TAKEN } from '../../supabase/functions/_shared/accountSession.js';
+import { pendingReferralCode } from '../referral/capture.js';
 
 const BOOK_KEY = 'monster-gate-accounts-v1';
 const SESSION_KEY = 'monster-gate-account-session';
@@ -24,6 +25,9 @@ export const CLOUD_UNAVAILABLE_RETRY = 'Retry';
 export const SESSION_TAKEN = ACCOUNT_SESSION_TAKEN;
 export const SESSION_EXPIRED = 'Your sign-in ended (perhaps you signed in on another device). Sign in again to keep saving to your account. Your hunt is safe on this device.';
 const TAKEN_KEY = 'monster-gate-taken-notice';
+const LEDGER_HANDOFF_KEY = 'monster-gate-ledger-handoff';
+/** The guild ledger takes a sign-in passed from the game this soon after it, and no later. */
+export const LEDGER_HANDOFF_MS = 30000;
 
 function fail(code, message) {
   const err = new Error(message);
@@ -264,7 +268,7 @@ async function createRemote(cfg, email, password) {
     res = await fetch(`${cfg.url}/functions/v1/signup`, {
       method: 'POST',
       headers: authHeaders(cfg),
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email, password, ref: pendingReferralCode() || undefined }),
     });
   } catch {
     return null;
@@ -495,6 +499,29 @@ export function markTakenNotice(message) {
   }
 }
 
+/**
+ * The game is handing a sign-in typed moments ago to the guild ledger. The ledger takes the
+ * saved session only with this mark, so opening it later never signs anyone in by itself.
+ */
+export function markLedgerHandoff(now = Date.now()) {
+  try {
+    sessionStorage.setItem(LEDGER_HANDOFF_KEY, String(now));
+  } catch {
+    /* private mode: the ledger asks for the login again */
+  }
+}
+
+/** True once, within LEDGER_HANDOFF_MS of markLedgerHandoff in this tab. */
+export function consumeLedgerHandoff(now = Date.now()) {
+  try {
+    const at = Number(sessionStorage.getItem(LEDGER_HANDOFF_KEY) || 0);
+    sessionStorage.removeItem(LEDGER_HANDOFF_KEY);
+    return at > 0 && now >= at && now - at <= LEDGER_HANDOFF_MS;
+  } catch {
+    return false;
+  }
+}
+
 export function consumeTakenNotice() {
   try {
     const msg = sessionStorage.getItem(TAKEN_KEY) || '';
@@ -570,9 +597,11 @@ export async function pushEmailHunt(session, data, keepalive = false) {
   const res = await accountOp(session, { op: 'account-save', progress }, keepalive);
   if (res?.state === 'off') return { error: true };
   if (res?.status === 409) {
+    // Only the guard's own signals mean "refused". Timestamps do not: a save from another tab or
+    // device that landed first is a plain conflict, merged and sent again.
     const protectedSave = res.json?.protected === true
       || res.json?.code === 'account_progress_regressed'
-      || (Number(progress.savedAt) || 0) >= (Number(res.json?.savedAt) || 0);
+      || res.json?.error === 'This hunt would lose progress already stored on the account.';
     return {
       conflict: true,
       protected: protectedSave,

@@ -5,7 +5,7 @@ import '../ui/theme.css';
 import '../ui/skin.css';
 import '../ui/glass.css';
 import './admin.css';
-import { checkDevice, clearAccount, readAccount, signInAccount } from '../wallet/account.js';
+import { checkDevice, clearAccount, consumeLedgerHandoff, readAccount, signInAccount } from '../wallet/account.js';
 import { adminHref, gameHref, isAdminAccount } from './gate.js';
 import { clearSession } from '../wallet/klever.js';
 import { clearCloudToken } from '../wallet/cloud.js';
@@ -292,14 +292,21 @@ async function recordReferralPayout(index) {
     paint();
     return;
   }
-  if (!window.confirm(`Mark ${group.amount} ${group.symbol} to ${group.referrer} as paid?`)) return;
+  if (!group.address) {
+    state.error = `${group.referrer} has no ${group.symbol} payout wallet. Nothing can be sent for this line yet.`;
+    paint();
+    return;
+  }
+  if (!window.confirm(`Mark ${group.amount} ${group.symbol} to ${group.referrer} (${group.address}) as paid?`)) return;
   state.payoutBusy = true;
   try {
-    await markReferralPaid(session, group.rewardIds, tx);
+    await markReferralPaid(session, group.rewardIds, tx, group.address);
     state.subscriptions = await loadSubscriptions(session);
     state.error = '';
   } catch (err) {
     state.error = err.message || 'The payout could not be recorded.';
+    // A refused payout usually means the line changed (new wallet, already recorded): show the ledger as it is now.
+    try { state.subscriptions = await loadSubscriptions(session); } catch { /* keep the error above */ }
   } finally {
     state.payoutBusy = false;
     paint();
@@ -432,14 +439,16 @@ function arm() {
 async function boot() {
   $('back').href = gameHref();
   decorateAllFrames($('gate'));
-  const seated = readAccount();
+  // The ledger never signs anyone in by itself: it takes a saved session only when the game
+  // passed it here moments after the guild master typed their email and password. Any other
+  // visit drops the saved session and asks for the login again.
+  const seated = consumeLedgerHandoff() ? readAccount() : null;
   if (isAdminAccount(seated)) {
     session = seated;
     showApp();
     await refresh();
-  } else if (seated?.kind === 'email') {
-    location.replace(gameHref());
-    return;
+  } else {
+    clearAccount();
   }
   arm();
 }

@@ -7,6 +7,8 @@ import { W, ZONE } from './terrain.js';
 import { J, bundle, buildHouse, buildStall } from './models.js';
 import { placeSmithy } from './smithy.js';
 import { exchangeShape, exchangeLevel, exchangeEdge, dressExchange, EXCHANGE } from './exchange.js';
+import { placeRidingStable, ridingFromWorld, ridingToWorld, RIDING, RIDING_SPOTS } from './ridingStable.js';
+import { MOUNTS } from '../data/mounts.js';
 
 /**
  * Gilantre sits on the shared corner of tiles 57, 58, 67 and 68.
@@ -31,8 +33,10 @@ export const GILANTRE_SPOTS = {
   westgate: { x: 396, z: 144 },
   eastgate: { x: 468, z: 144 },
   grove: { x: 352, z: 128 },
-  oak: { x: 506, z: 156 },
-  reed: { x: 486, z: 156 },
+  // Elara's marked oak, by the east road between the road and the riding stable's paddock.
+  oak: { x: 507, z: 149.6 },
+  // Lyra's reed on the moat's east bank, south of the bridge.
+  reed: { x: 475, z: 153 },
   hall: { x: 422, z: 120 },
   smithy: { x: 444.4, z: 155.2 },
   forge: { x: 422, z: 154 },
@@ -42,6 +46,20 @@ export const GILANTRE_SPOTS = {
 };
 
 const ARENA = GILANTRE_SPOTS.arena;
+
+/**
+ * The riding stable outside the east gate, south of the road: its front-centre, facing the road (yaw in stable
+ * space, see src/world/ridingStable.js). `pad` is the flat ground under the building, its yard and the paddock,
+ * as a rectangle in stable space; the prairie eases back to its own height over `blend` metres round it.
+ */
+export const RIDING_SITE = { x: 493, z: 156, yaw: Math.PI, pad: { x0: -26, x1: 12, z0: -10, z1: 7 }, blend: 5 };
+
+/** How far (x, z) is outside the riding stable's flat pad, 0 on it. */
+export function ridingEdge(x, z) {
+  const p = ridingFromWorld(RIDING_SITE, x, z);
+  const { pad } = RIDING_SITE;
+  return Math.hypot(Math.max(pad.x0 - p.x, 0, p.x - pad.x1), Math.max(pad.z0 - p.z, 0, p.z - pad.z1));
+}
 
 function quarter(seed, forest, line) {
   return {
@@ -648,6 +666,40 @@ function copySeam(src, dst, dstKind, read, write) {
 
 /** The Exchange plaza's level, measured from the prairie before carving. */
 let exchangeH = 3;
+/** The riding stable pad's level, the same way. */
+let ridingH = 3.5;
+
+/** The riding stable pad's level: the prairie's mean height under it, on the half-unit grid. */
+function ridingLevel(lands) {
+  let sum = 0;
+  let n = 0;
+  for (const land of lands) {
+    const H = land.data?.H;
+    if (!H) continue;
+    for (let lz = 0; lz < W; lz += 2) {
+      for (let lx = 0; lx < W; lx += 2) {
+        if (ridingEdge(land.x0 + lx + 0.5, land.z0 + lz + 0.5) > 0) continue;
+        sum += H[lz * W + lx];
+        n++;
+      }
+    }
+  }
+  return n ? Math.max(1.5, Math.round((sum / n) * 2) / 2) : 3.5;
+}
+
+/**
+ * Height and paint for one cell of the riding stable's ground, or null off it: flat on the pad, with a dirt lane
+ * from the doors to the road, easing back to `around` (the height the cell would have had) over the blend.
+ */
+function ridingShape(x, z, around) {
+  const edge = ridingEdge(x, z);
+  if (edge >= RIDING_SITE.blend) return null;
+  const p = ridingFromWorld(RIDING_SITE, x, z);
+  const tag = Math.abs(p.x) < 1.5 && p.z > 3.5 ? 'path' : 'grass';
+  if (edge <= 0) return { h: ridingH, tag };
+  const t = edge / RIDING_SITE.blend;
+  return { h: ridingH + (around - ridingH) * t * t * (3 - 2 * t), tag };
+}
 
 function tagAt(dx, dz, r, original) {
   const bridge = Math.abs(dz) < BRIDGE && Math.abs(dx) > CITY_R && Math.abs(dx) < MOAT_OUT + 6;
@@ -672,10 +724,10 @@ function tagAt(dx, dz, r, original) {
     const t = clamp((dx - MOAT_OUT) / 28, 0, 1);
     return { h: lerp(FLOOR, original, t), tag: t > 0.82 ? 'grass' : 'path' };
   }
-  if (r < 56) {
-    const t = clamp((r - MOAT_OUT) / 14, 0, 1);
-    return { h: lerp(0.9, original, t), tag: 'grass' };
-  }
+  const ring = r < 56 ? lerp(0.9, original, clamp((r - MOAT_OUT) / 14, 0, 1)) : null;
+  const riding = ridingShape(CX + dx, CZ + dz, ring ?? original);
+  if (riding) return riding;
+  if (ring !== null) return { h: ring, tag: 'grass' };
   return null;
 }
 
@@ -692,6 +744,7 @@ export function carveGilantre(lands) {
   if (four.length !== 4) return;
   const original = new Map(four.map((l) => [l, Float32Array.from(l.data.H)]));
   exchangeH = exchangeLevel(four);
+  ridingH = ridingLevel(four);
   const touched = new Map(four.map((l) => [l, new Uint8Array(W * W)]));
   for (const land of four) {
     const data = land.data;
@@ -755,6 +808,7 @@ function paintCountry(land) {
       const r = Math.hypot(dx, dz);
       if (r < MOAT_OUT + 1.5 || r > 102) continue;
       if (exchangeEdge(land.x0 + x + 0.5, land.z0 + z + 0.5) < EXCHANGE.blend + 2) continue;
+      if (ridingEdge(land.x0 + x + 0.5, land.z0 + z + 0.5) < RIDING_SITE.blend + 2) continue;
       if (Math.abs(dz) < 9 && Math.abs(dx) > 16) continue;
       const roll = hash2(x, z, seed);
       if (dx > 12 && roll > 0.38 && ((Math.floor(dx / 7) + Math.floor(dz / 5)) % 2) === 0) paintCell(data, i, 'farm');
@@ -1215,6 +1269,14 @@ const ROAM = [
   { x0: 416, z0: 140, x1: 430, z1: 152 },
 ];
 
+/** Garrow Halden's place behind the office counter, in world space, facing the aisle. */
+function garrowSpot() {
+  const spot = RIDING_SPOTS.master;
+  const p = ridingToWorld(RIDING_SITE, spot.x, spot.z);
+  const yaw = RIDING_SITE.yaw + spot.yaw;
+  return { x: p.x, z: p.z, yaw: Math.atan2(Math.sin(yaw), Math.cos(yaw)) };
+}
+
 const PEOPLE = [
   { id: 'aldric', name: 'Aldric Goldhand', title: 'Item Merchant', spot: 'aldric', service: 'market', x: 438, z: 152, yaw: Math.PI, look: { skin: 0xc89870, hair: 0x3a2a20, beard: true, tunic: 0x365d75, sleeve: 0xe4d2b0, pants: 0x40352c, boots: 0x30251b, belt: true, seed: 72 }, lines: ['I buy gathered goods and monster parts.'] },
   {
@@ -1340,6 +1402,21 @@ const PEOPLE = [
   { id: 'gtr_ranger', name: 'Sela Thornwick', title: 'Ranger Trainer & Stable Master', spot: 'gtr_ranger', service: 'trainer', trainerClass: 'ranger', x: 434.6, z: 156, yaw: -2.4, look: { skin: 0xe0b890, hair: 0x8a4a2a, hairStyle: 'long', tunic: 0x3f6a38, sleeve: 0x6a5438, pants: 0x4a3a2c, boots: 0x3a2a1c, hat: 'hood', hatColor: 0x2f4a2a, belt: true, seed: 421, eye: 0x3a6a40 }, lines: ['The stable behind me holds a wolf, a boar and a cheetah. Each one wants a different kind of hunter.', 'A bow keeps the danger far. A good pet keeps it busy.'] },
   { id: 'gtr_mage', name: 'Ilvaine Corso', title: 'Mage Trainer', spot: 'gtr_mage', service: 'trainer', trainerClass: 'mage', x: 440.5, z: 148.5, yaw: -0.9, look: { skin: 0xf0c8a4, hair: 0xe8d8b0, hairStyle: 'long', tunic: 0x2a3a8a, sleeve: 0x3a4a9a, pants: 0x241c30, boots: 0x1a141c, hat: 'hood', hatColor: 0x1f2a6a, belt: true, seed: 422, eye: 0x6a8aff }, lines: ['Fire, frost, lightning. Pick one to love and two to respect.', 'Spells are bought with gold and paid for with focus.'] },
   { id: 'gtr_paladin', name: 'Ser Aldous Brightmere', title: 'Paladin Trainer', spot: 'gtr_paladin', service: 'trainer', trainerClass: 'paladin', x: 416, z: 148.5, yaw: 1.6, look: { skin: 0xd8a882, hair: 0xd8a040, hairStyle: 'short', beard: true, tunic: 0xe8e0c8, sleeve: 0xc8b88a, pants: 0x4a4030, boots: 0x3a2e20, metal: 0xd8c890, belt: true, seed: 423 }, lines: ['The light is patient. I am less so. Ready to learn?', 'A hammer for the wicked, a hand for the hurt. Both are taught here.'] },
+  // The riding stable outside the east gate: Garrow keeps the office behind the counter and sells the mounts.
+  {
+    id: 'garrow',
+    name: 'Garrow Halden',
+    title: 'Stable Master',
+    spot: 'garrow',
+    service: 'stablemaster',
+    ...garrowSpot(),
+    look: { skin: 0xb98563, hair: 0x6b4a2e, hairStyle: 'short', beard: true, tunic: 0x7a4a2a, sleeve: 0xe0d2b4, apron: 0x5a3a22, pants: 0x4a3f33, boots: 0x2a1d14, hat: 'cap', hatColor: 0x5b4a35, belt: true, seed: 91 },
+    lines: [
+      `A horse wants a rider of level ${MOUNTS.horse.level} who can pay ${MOUNTS.horse.gold.toLocaleString('en-US')} gold. Half as fast again as your own legs, and she knows every road out of here.`,
+      `The alpha in the end stall wears steel. Reach level ${MOUNTS.alpha.level}, bring ${MOUNTS.alpha.gold.toLocaleString('en-US')} gold, and he runs twice the bay's pace.`,
+      'Get down before you fight. A horse is for the road, not the arena.',
+    ],
+  },
 ];
 
 function placePeople(world) {
@@ -1397,10 +1474,31 @@ function dressStable(world) {
   };
 }
 
+/**
+ * The riding stable outside the east gate: the hall a hunter walks into (its roof lifts off inside), the stalls
+ * with the alpha looking out over his door, Garrow's office, and the paddock with the bay grazing. Placed before the
+ * prairie is dressed so the scatter keeps off its ground.
+ */
+function dressRidingStable(world) {
+  let place;
+  try {
+    place = placeRidingStable(world, { x: RIDING_SITE.x, z: RIDING_SITE.z, yaw: RIDING_SITE.yaw, seed: 23 });
+  } catch (err) {
+    console.warn('[gilantre] riding stable skipped', err);
+    return;
+  }
+  const a = ridingToWorld(RIDING_SITE, -RIDING.width / 2 - 0.6, 0.6);
+  const b = ridingToWorld(RIDING_SITE, RIDING.width / 2 + 0.6, -RIDING.depth - 0.6);
+  world.mapRoofs?.push({ x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x), z0: Math.min(a.z, b.z), z1: Math.max(a.z, b.z), color: '#4a5160' });
+  const pad = ridingToWorld(RIDING_SITE, (RIDING_SITE.pad.x0 + RIDING_SITE.pad.x1) / 2, (RIDING_SITE.pad.z0 + RIDING_SITE.pad.z1) / 2);
+  world.ridingStable = { ...place, pad: { x: pad.x, z: pad.z, r: 22 } };
+}
+
 /** Buildings, the wall, the arena, and the prairie and forest outside it. */
 export function dressGilantre(world) {
   if (!world.lands?.some((l) => l.kind === 'gilantreNw')) return;
   dressStable(world);
+  dressRidingStable(world);
   const parts = cityModels();
   dressWall(world, parts);
   dressArena(world, parts);

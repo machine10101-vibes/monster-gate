@@ -4,9 +4,13 @@ import { toonMaterial } from '../engine/materials.js';
 import { BUDGE } from '../data/budge.js';
 import { painterFor, PAINTER_SETS } from './armorSets.js';
 import { DARK } from '../data/darksycle.js';
-import { REAL, carryArmor, carryChest, realArm, realLeg, realTorso } from './hunterReal.js';
+import { REAL, carryArmor, carryChest, quiverStrap, realArm, realLeg, realTorso } from './hunterReal.js';
+import { quiverLook } from './quivers.js';
 import { gearDetail, markGear, GEAR_BIT } from './gearDetail.js';
-import { buildWeaponVoxels, buildShieldModel, buildBookModel, buildNecklaceModel, buildCapeModel, buildTrophies, DUAL_KINDS, HIP_WEAPONS, addBowString, placeSheath } from './weaponModels.js';
+import { greedyMesh } from './greedyMesh.js';
+import { CELL, sculptHead } from './hunterHead.js';
+import { ARM_FORM, ARM_FORM_ARMORED, LEG_FORM, TORSO_DEPTH, fistIsBare, roundPart, sculptFist, sculptOpenHand } from './hunterForm.js';
+import { buildWeaponVoxels, buildShieldModel, buildBookModel, buildNecklaceModel, buildCapeModel, buildQuiverModel, buildTrophies, DUAL_KINDS, HIP_WEAPONS, addBowString, placeSheath } from './weaponModels.js';
 import { bottleHeight, paintPotion, potionGlass, potionStyle } from '../world/potionModels.js';
 
 const legFlags = (armor, id) => ({ legs: armor?.legs === id, boots: armor?.boots === id });
@@ -95,16 +99,19 @@ function meshPart(model, ox, oy, oz, mat, hd, post) {
  * the top, the middle at `joint` (elbow or knee), the end at `end` (wrist or
  * ankle). Each piece overlaps the next by a row so bent joints stay closed.
  */
-function splitLimb3(model, ox, oy, oz, mat, joint, end, hd, tipPost) {
-  const upper = meshPart(slice(model, joint, model.sy), ox, oy, oz, mat, hd);
-  const mid = meshPart(slice(model, end, joint + 1), ox, joint, oz, mat, hd);
-  const tip = meshPart(slice(model, 0, end + 1), ox, end, oz, mat, hd, tipPost);
+function splitLimb3(model, ox, oy, oz, mat, joint, end, hd, tipPost, form) {
+  // `form(R, row0, tip)` shapes each refined piece. A slice keeps its rows where they were in the limb, so `row0` is 0.
+  const upper = meshPart(slice(model, joint, model.sy), ox, oy, oz, mat, hd, form && ((R) => form(R, 0, false)));
+  const mid = meshPart(slice(model, end, joint + 1), ox, joint, oz, mat, hd, form && ((R) => form(R, 0, false)));
+  const tip = meshPart(slice(model, 0, end + 1), ox, end, oz, mat, hd, form || tipPost ? (R) => (form?.(R, 0, true), tipPost?.(R)) : null);
   mid.scale.set(0.975, 1, 0.975);
   tip.scale.set(0.96, 1, 0.96);
   return { upper, lower: mid, tip };
 }
 
 export const ELBOW_Y = 12;
+/** Where a worn quiver's middle sits on the upper body (metres) and how far its mouth leans toward the left shoulder. */
+export const QUIVER_SLING = { x: -0.01, y: 0.33, lean: 0.45 };
 /** Where a worn necklace sits on the upper body (in body voxels) and the size of its own voxels. */
 export const NECKLACE = { y: 12.6, z: 6.4, size: 0.0056 };
 export const KNEE_Y = 12;
@@ -119,6 +126,8 @@ const GEAR_HD_LIMIT = 20000;
  * double its sculpted resolution, with rounded edges and the fine detail pass.
  */
 export function meshGear(r, mat, size = r.size) {
+  // Dense, opaque lava channels can share faces and hide the solid geometry underneath.
+  const mesh = r.greedy ? greedyMesh : meshFrom;
   let seed = 0;
   let solid = 0;
   for (let i = 0; i < r.M.data.length; i++) {
@@ -127,9 +136,9 @@ export function meshGear(r, mat, size = r.size) {
     if (i % 97 === 0) seed = (seed * 31 + (r.M.data[i] & 0xffff)) | 0;
   }
   // The very largest sculpts are already dense with fine parts; doubling them costs more than it shows.
-  if (solid > GEAR_HD_LIMIT) return meshFrom(r.M, r.ox, r.oy, r.oz, mat, size);
+  if (solid > GEAR_HD_LIMIT) return mesh(r.M, r.ox, r.oy, r.oz, mat, size);
   const R = gearDetail(refine(r.M), { seed: seed & 1023 });
-  return meshFrom(R, r.ox * 2, r.oy * 2, r.oz * 2, mat, size / 2);
+  return mesh(R, r.ox * 2, r.oy * 2, r.oz * 2, mat, size / 2);
 }
 
 export function meshFrom(model, ox, oy, oz, mat, size = S) {
@@ -261,14 +270,18 @@ export function buildHumanoid(o = {}) {
     const tSnap = T.data.slice();
     painterFor(c.armor?.chest)?.paintChest(T, ty);
     relief(T, tSnap);
+    // A worn quiver's strap crosses the chest over whatever is worn there.
+    const strap = quiverLook(c.armor?.quiver)?.strap;
     if (real) {
       const N = new VoxelModel(26, 56, 18);
       realTorso(N, ty, c, seed, !!c.armor?.chest);
       const nSnap = N.data.slice();
       if (c.armor?.chest) carryChest(T, tSnap, N);
+      if (strap) quiverStrap(N, ty, strap, seed);
       markGear(N, nSnap);
-      torso = meshPart(N, 13, OY, 9, mat, hd);
+      torso = meshPart(N, 13, OY, 9, mat, hd, (R) => roundPart(R, { power: 2.6, depth: TORSO_DEPTH, row0: -OY }));
     } else {
+      if (strap) quiverStrap(T, ty, strap, seed);
       markGear(T, tSnap);
       torso = meshPart(T, 13, OY, 9, mat, hd);
     }
@@ -284,15 +297,20 @@ export function buildHumanoid(o = {}) {
       return shade(J(c.skin, x, y, z, seed + 1, 0.05), 1 - cx * cx * 0.12 - (y < 3 ? 0.04 : 0));
     };
     H.box(4, rowY(0), 4, 16, rowY(12), 16, headSkin);
-    H.box(3, rowY(4), 9, 4, rowY(7), 11, (x, y, z) => shade(J(c.skin, x, y, z, 4, 0.05), 0.9));
-    H.box(16, rowY(4), 9, 17, rowY(7), 11, (x, y, z) => shade(J(c.skin, x, y, z, 5, 0.05), 0.9));
+    // Hunters get a sculpted human head (hunterHead.js) in place of the block's bare skin and painted-on face.
+    const sculpt = hd && real && !!c.hero && c.eyes !== 'one' && !c.tusks && c.ears !== 'elf';
+    const skinSnap = sculpt ? H.data.slice() : null;
+    if (!sculpt) {
+      H.box(3, rowY(4), 9, 4, rowY(7), 11, (x, y, z) => shade(J(c.skin, x, y, z, 4, 0.05), 0.9));
+      H.box(16, rowY(4), 9, 17, rowY(7), 11, (x, y, z) => shade(J(c.skin, x, y, z, 5, 0.05), 0.9));
+    }
     const fz = 15;
     const col = (cc) => 4 + cc;
     const eyeWhite = 0xf0ecdf;
     const eyeIris = c.eye ?? 0x2a1c12;
     const lash = shade(c.hair, 0.55);
     // A cyclops has one great eye in the middle of the brow; everyone else has two.
-    const EYES = c.eyes === 'one' ? [] : [2, 7];
+    const EYES = c.eyes === 'one' || sculpt ? [] : [2, 7];
     for (const x0 of EYES) {
       H.set(col(x0), rowY(5), fz, eyeWhite);
       H.set(col(x0 + 1), rowY(5), fz, eyeWhite);
@@ -309,7 +327,9 @@ export function buildHumanoid(o = {}) {
       for (let cc = 3; cc <= 8; cc++) H.set(col(cc), rowY(7), fz, lash);
     }
     const browCol = shade(c.hair, 0.7);
-    if (c.hero) {
+    if (sculpt) {
+      // The sculpt pass draws the face.
+    } else if (c.hero) {
       for (const [cc, r] of [[1, 8], [2, 8], [3, 7], [4, 7], [7, 7], [8, 7], [9, 8], [10, 8]]) {
         H.set(col(cc), rowY(r), fz, browCol);
         H.set(col(cc), rowY(r), fz - 1, browCol);
@@ -321,12 +341,14 @@ export function buildHumanoid(o = {}) {
     } else {
       for (const cc of [2, 3, 4, 7, 8, 9]) H.set(col(cc), rowY(7), fz, browCol);
     }
-    for (let r = 3; r <= 4; r++)
-      for (let cc = 5; cc <= 6; cc++) H.set(col(cc), rowY(r), fz + 1, r === 3 ? shade(c.skin, 0.88) : shade(c.skin, 1.04));
-    H.set(col(5), rowY(2), fz, skinShade);
-    H.set(col(6), rowY(2), fz, skinShade);
     const mouth = c.hero ? 0x7a4630 : 0x8a4a3a;
-    for (let cc = 4; cc <= 7; cc++) H.set(col(cc), rowY(1), fz, mouth);
+    if (!sculpt) {
+      for (let r = 3; r <= 4; r++)
+        for (let cc = 5; cc <= 6; cc++) H.set(col(cc), rowY(r), fz + 1, r === 3 ? shade(c.skin, 0.88) : shade(c.skin, 1.04));
+      H.set(col(5), rowY(2), fz, skinShade);
+      H.set(col(6), rowY(2), fz, skinShade);
+      for (let cc = 4; cc <= 7; cc++) H.set(col(cc), rowY(1), fz, mouth);
+    }
     if (!c.hero) {
       H.set(col(3), rowY(2), fz, mouth);
       H.set(col(8), rowY(2), fz, mouth);
@@ -339,7 +361,7 @@ export function buildHumanoid(o = {}) {
         H.set(col(cc), rowY(3), fz + 1, 0xfaf2dc);
       }
     }
-    if (c.beard) {
+    if (c.beard && !sculpt) {
       for (let r = 0; r <= 3; r++) for (let cc = 2; cc <= 9; cc++) if (!(r === 1 && cc >= 4 && cc <= 7)) H.set(col(cc), rowY(r), fz + (r === 0 ? 0 : 0), J(c.hair, cc, r, 1, seed, 0.1));
     }
 
@@ -472,6 +494,17 @@ export function buildHumanoid(o = {}) {
     const hSnap = H.data.slice();
     painterFor(c.armor?.helm)?.paintHelm(H, rowY);
     relief(H, hSnap);
+    // What each block cell holds, for the sculpt: bare skin, hair, or something worn.
+    let cells = null;
+    if (sculpt) {
+      cells = new Uint8Array(H.data.length);
+      for (let i = 0; i < cells.length; i++) {
+        const v = H.data[i];
+        if (!v) cells[i] = hSnap[i] ? CELL.OTHER : CELL.EMPTY;
+        else if (v === skinSnap[i]) cells[i] = CELL.SKIN;
+        else cells[i] = v === hSnap[i] && !c.hat ? CELL.HAIR : CELL.OTHER;
+      }
+    }
     markGear(H, hSnap);
     const face = (R) => {
       const F = fz * 2 + 1;
@@ -495,7 +528,8 @@ export function buildHumanoid(o = {}) {
       // A touch of warmth on the cheeks.
       for (const cc of [2, 3, 8, 9]) for (let k = 0; k < 2; k++) put(col(cc) * 2 + k, rowY(3) * 2 + 1, F, mix(c.skin, 0xd05a4a, 0.14));
     };
-    head = meshPart(H, HC, rowY(0), HC, mat, hd, c.armor?.helm ? null : face);
+    const sculpted = (R) => sculptHead(R, cells, { skin: c.skin, hair: c.hair, eye: c.eye, beard: c.beard, seed, rowY0: rowY(0) });
+    head = meshPart(H, HC, rowY(0), HC, mat, hd, sculpt ? sculpted : c.armor?.helm ? null : face);
     if (real) head.scale.setScalar(REAL.headScale);
   }
 
@@ -563,7 +597,17 @@ export function buildHumanoid(o = {}) {
         const nSnap = N.data.slice();
         if (c.armor?.arms) carryArmor(A, aSnap, N, 'arm');
         markGear(N, nSnap);
-        return splitLimb3(N, 6.5, armTop, 7, mat, elbowY, WRIST_Y, hd, c.armor?.arms ? null : knuckles);
+        if (!hd) return splitLimb3(N, 6.5, armTop, 7, mat, elbowY, WRIST_Y, hd, null);
+        // A bare hand is sculpted as a closed fist; a gauntlet is only rounded like the rest of the arm.
+        const bare = fistIsBare(N, nSnap, side);
+        const form = (R, row0, tip) => roundPart(R, { form: c.armor?.arms ? ARM_FORM_ARMORED : ARM_FORM, core: !!c.armor?.arms, row0, from: tip && bare ? WRIST_Y * 2 : 0 });
+        const limb = splitLimb3(N, 6.5, armTop, 7, mat, elbowY, WRIST_Y, hd, bare ? (R) => sculptFist(R, side, c.skin) : null, form);
+        // The same hand opened, shown in place of the fist while a caster gestures (Player.poseHandsAndFeet).
+        const openForm = (R) => roundPart(R, { form: c.armor?.arms ? ARM_FORM_ARMORED : ARM_FORM, core: !!c.armor?.arms, row0: 0, from: WRIST_Y * 2 });
+        limb.open = meshPart(slice(N, 0, WRIST_Y + 1), 6.5, WRIST_Y, 7, mat, hd, (R) => (openForm(R), sculptOpenHand(R, side, c.skin)));
+        limb.open.scale.set(0.96, 1, 0.96);
+        limb.open.visible = false;
+        return limb;
       }
       markGear(A, aSnap);
       return splitLimb3(A, 6.5, 22, 7, mat, ELBOW_Y, WRIST_Y, hd, c.armor?.arms ? null : knuckles);
@@ -617,7 +661,7 @@ export function buildHumanoid(o = {}) {
         // Wraps, straps and plates stop short of the inner thigh, so the legs stand apart.
         for (let z = 0; z < N.sz; z++) for (let y = 0; y < N.sy; y++) for (let x = 0; x < REAL.legInner; x++) N.clear(mx(x), y, z);
         markGear(N, nSnap);
-        return splitLimb3(N, 6.5, legTop, 6.5, mat, kneeY, ANKLE_Y, hd);
+        return splitLimb3(N, 6.5, legTop, 6.5, mat, kneeY, ANKLE_Y, hd, null, hd ? (R, row0) => roundPart(R, { form: LEG_FORM, row0 }) : null);
       }
       markGear(L, lSnap);
       return splitLimb3(L, 6.5, 24, 6.5, mat, KNEE_Y, ANKLE_Y, hd);
@@ -658,6 +702,8 @@ export function buildHumanoid(o = {}) {
   wristR.position.y = -(elbowY - WRIST_Y) * S;
   wristL.add(aL.tip);
   wristR.add(aR.tip);
+  if (aL.open) wristL.add(aL.open);
+  if (aR.open) wristR.add(aR.open);
   elbowL.add(wristL);
   elbowR.add(wristR);
   upper.add(armL, armR);
@@ -674,6 +720,8 @@ export function buildHumanoid(o = {}) {
   const capeG = new THREE.Group();
   capeG.position.set(0, (real ? 17.4 : 17) * S, backZ + 0.035);
   upper.add(capeG);
+  // How far back anything slung on the back has to sit: off the torso, or over the cape.
+  let backRest = torsoBounds.min.z;
   if (c.armor?.cape) {
     const cm = buildCapeModel(c.armor.cape);
     if (cm) {
@@ -681,6 +729,26 @@ export function buildHumanoid(o = {}) {
       mesh.traverse((o) => (o.castShadow = true));
       capeG.add(mesh);
       backSlot.position.z -= 0.07;
+      backRest = Math.min(backRest, capeG.position.z + new THREE.Box3().setFromObject(mesh).min.z);
+    }
+  }
+  // A quiver is slung across the back, over any cape, with its mouth behind the left shoulder, where the drawing
+  // hand reaches for the next arrow, and its foot by the right hip. A weapon or shield carried on the back rests on it.
+  const quiverG = new THREE.Group();
+  upper.add(quiverG);
+  if (c.armor?.quiver) {
+    const qm = buildQuiverModel(c.armor.quiver);
+    if (qm) {
+      const mesh = meshGear(qm, mat);
+      mesh.traverse((o) => (o.castShadow = true));
+      const depth = new THREE.Box3().setFromObject(mesh);
+      quiverG.add(mesh);
+      // Resting on the back, or just clear of the cape so the cape can still stir under it.
+      const z = backRest - (c.armor?.cape ? 0.012 : 0.006) - depth.max.z;
+      quiverG.rotation.z = QUIVER_SLING.lean;
+      quiverG.position.set(QUIVER_SLING.x, QUIVER_SLING.y, z);
+      // Whatever is carried on the back rests on the quiver.
+      backSlot.position.z = Math.min(backSlot.position.z, z + depth.min.z - 0.006);
     }
   }
   const hipSlot = new THREE.Group();
@@ -766,7 +834,7 @@ export function buildHumanoid(o = {}) {
 
   // Monster trophies: the horns, fins, crystals, fur and claws of the monster each worn piece was made from.
   const backTrophy = new THREE.Group();
-  backTrophy.visible = !c.armor?.shield && !c.armor?.cape;
+  backTrophy.visible = !c.armor?.shield && !c.armor?.cape && !quiverG.children.length;
   upper.add(backTrophy);
   const trophyJoints = {
     head: [[headG, 'head']],
@@ -795,7 +863,7 @@ export function buildHumanoid(o = {}) {
   root.traverse((o) => {
     if (o.isMesh) o.frustumCulled = true;
   });
-  return { hipY: legTop * S, thigh: (legTop - kneeY) * S, shin: kneeY * S, root, torso, torsoBounds, neckG, hip, upper, head: headG, armL, armR, elbowL, elbowR, wristL, wristR, legL, legR, kneeL, kneeR, ankleL, ankleR, hand, heldSlot, backSlot, hipSlot, shieldBack, shieldG, offhand, bookG, backTrophy, capeG, mat };
+  return { hipY: legTop * S, thigh: (legTop - kneeY) * S, shin: kneeY * S, root, torso, torsoBounds, neckG, hip, upper, head: headG, armL, armR, elbowL, elbowR, wristL, wristR, fistL: aL.tip, fistR: aR.tip, openL: aL.open || null, openR: aR.open || null, legL, legR, kneeL, kneeR, ankleL, ankleR, hand, heldSlot, backSlot, hipSlot, shieldBack, shieldG, offhand, bookG, backTrophy, capeG, quiverG, mat };
 }
 
 export function buildOffhand(kind) {
@@ -812,7 +880,7 @@ export function syncCarriedWeapon(model, kind) {
   const shieldBounds = shieldBack.userData.backBounds;
   if (shieldBounds) shieldBack.position.z = shieldBack.userData.restZ;
   // Back spines and fins make way for anything carried on the back.
-  if (model.backTrophy) model.backTrophy.visible = !shieldBounds && (!kind || HIP_WEAPONS.has(kind));
+  if (model.backTrophy) model.backTrophy.visible = !shieldBounds && !model.quiverG?.children.length && (!kind || HIP_WEAPONS.has(kind));
   if (!kind) return;
 
   const weapon = buildHeld(kind);

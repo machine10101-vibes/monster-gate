@@ -4,6 +4,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 COPY server ./server
 COPY src/data ./src/data
+COPY supabase/functions/_shared/payChains.js ./supabase/functions/_shared/payChains.js
 # Persistence talks to Supabase only when those env vars are set.
 WORKDIR /app/server/persistence
 RUN if [ -f package.json ]; then npm ci --omit=dev; fi

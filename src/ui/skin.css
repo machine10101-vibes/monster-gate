@@ -110,7 +110,7 @@
 :root #dialog,
 :root .cs-panel,
 :root .cs-confirm-box,
-:root #world-wake .ww-card,
+:root :is(#world-wake, #world-queue) .ww-card,
 :root #gl-fail .gl-fail-card,
 :root #world-name .wn-card,
 :root #mg-import .mg-import-card,

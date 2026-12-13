@@ -70,7 +70,7 @@ export function mountReferralPage(body, game) {
     const intro = el('section', 'mg-referral-intro mg-frame');
     intro.append(
       el('h3', 'mg-title', `Refer hunters · earn ${data.rate}%`),
-      el('p', '', `Share your link. When a hunter who joins through it buys a Gate Pass, you earn ${data.rate}% of their payment, in the token they paid with.`),
+      el('p', '', `Share your link. When a hunter who joins through it buys a Gate Pass or a character slot, you earn ${data.rate}% of their payment, in the token they paid with.`),
       el('p', 'mg-referral-warn', 'Fees go to your payout wallet for that token. If no wallet is connected for the token they pay in, that fee is missed.'),
     );
     const linkRow = el('div', 'mg-referral-linkrow');
@@ -304,8 +304,18 @@ export function mountReferralPage(body, game) {
     };
     actions.append(paste);
     if (current) {
+      // Removing is a two-step tap: without a wallet, new fees in this token are missed.
       const remove = button('Remove', 'mg-btn quiet');
-      remove.onclick = () => save(null);
+      let armed = false;
+      remove.onclick = () => {
+        if (!armed) {
+          armed = true;
+          remove.textContent = 'Confirm remove';
+          err.textContent = `New ${token.symbol} fees will be missed until you connect a wallet again. Fees already awaiting payout still go to this wallet.`;
+          return;
+        }
+        save(null);
+      };
       actions.append(remove);
     }
     row.append(tokenLogoImg(chain, 30, 'mg-referral-logo'), info, actions, pasteRow, err);

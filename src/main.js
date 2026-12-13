@@ -107,6 +107,9 @@ import { isWorkAnim, workAnim } from './systems/craftWork.js';
 import { wornEnchantIds } from './net/hunterFx.js';
 import { castSkill, clearSkillWorld, noteProjectileEnd, petSkill, petStatus, scaleDmg, setPetMode, skillMods, swapActivePet, skillOnHit, updateSkillWorld } from './systems/skillcast.js';
 import { PETS } from './data/pets.js';
+import { MOUNTS, rideLevelBlock } from './data/mounts.js';
+import { horseKind, horseReady } from './world/horseModels.js';
+import { keyLabel } from './engine/keybinds.js';
 import { Catalog } from './ui/catalog.js';
 import { Gathering } from './systems/gather.js';
 import { tickBuryGraves } from './systems/buryFx.js';
@@ -129,6 +132,7 @@ import {
   accountAddress,
   checkDevice,
   clearAccount,
+  markLedgerHandoff,
   consumeTakenNotice,
   createAccount,
   legacyUserId,
@@ -146,12 +150,16 @@ import {
   requestPasswordReset,
   shouldRedirectBareResetPasswordPath,
 } from './wallet/passwordReset.js';
+import {
+  dedicatedSupportAdminHref,
+  shouldRedirectBareSupportAdminPath,
+} from './support/routes.js';
 import { adminHref, isAdminAccount } from './admin/gate.js';
 import { clearSession, inKleverHandoff, isMobile, launchKleverApp, markPrompt, promptIsCooling, shortAddress, showWalletHelp } from './wallet/klever.js';
 import { completeKleverHandoff, loginWithKlever, pollKleverHandoff, startKleverHandoff } from './wallet/link.js';
 import { UNLINKED_CODE, UNLINKED_HINT } from '../supabase/functions/_shared/linkAuth.js';
 import { installMockWallet } from './wallet/mock.js';
-import { clearCloudToken, flushCloud, logoutCloudFinished, resetRefusedSave, SAVE_REFUSED_MSG, SAVE_REGRESSED_MSG, schedulePush, syncHunt } from './wallet/cloud.js';
+import { clearCloudToken, flushCloud, forgetRefusedPrint, huntGuardPrint, isAccountProgressRegressed, logoutCloudFinished, markSaveRefused, readRefusedCopy, resetRefusedSave, SAVE_REFUSED_MSG, SAVE_REGRESSED_MSG, schedulePush, syncHunt } from './wallet/cloud.js';
 import { writePendingSave } from './wallet/pendingSave.js';
 import { clamp, lerp } from './engine/voxel.js';
 import { monsterAudible, shakeFalloff } from './engine/shakeFalloff.js';
@@ -165,19 +173,19 @@ import { exitGameFullscreen, fullscreenSupported, guardTouchZoom, isFullscreen, 
 import { clearRotationRecovery, consumeRotationRecovery, isRotationRecoveryPending, rememberRotationRecovery, screenOrientation } from './engine/rotationRecovery.js';
 import { openLegacyBridge, runLegacySaveBridge } from './systems/savebridge.js';
 import { INVENTORY_FULL } from './systems/stacks.js';
-import { ensureMembership } from './wallet/membership.js';
+import { accountMounts, buyMountWithCrypto, ensureMembership } from './wallet/membership.js';
 import { captureReferralFromUrl } from './referral/capture.js';
 import { healCap, scaleHeal } from './data/healing.js';
 import './landing/portal.css';
-import { bootLandingPortal } from './landing/boot.js';
 import './landing/showcase.css';
 import { Showcase } from './landing/showcase.js';
 import { trackVisit } from './site/visit.js';
+import { FREE_CAM, clampFreePitch, freeCameraPose, readCameraMode, writeCameraMode, zoomFreeDist } from './engine/cameraMode.js';
 
 // Keep a ?ref= referral code from a shared link before anything else rewrites the address bar.
 captureReferralFromUrl();
 if (shouldRedirectBareResetPasswordPath()) location.replace(dedicatedResetPasswordHref());
-bootLandingPortal();
+if (shouldRedirectBareSupportAdminPath()) location.replace(dedicatedSupportAdminHref());
 
 /** How long the hunter is seen falling before the faint card, and how long it counts down home. */
 const FAINT_FALL_MS = 1600;
@@ -187,6 +195,9 @@ const FAINT_FALL_MAX_MS = 4000;
 const FAINT_COUNTDOWN_S = 10;
 const CLOUD_AUTOSAVE_MS = 30000;
 const CLOUD_PUSH_MIN_MS = 30000;
+/** A plain 409 (another save landed first) is merged and resent this many times before giving up. */
+const CLOUD_CONFLICT_RETRIES = 2;
+const LEAVE_UNSAVED_MSG = 'Your latest progress is not saved to your account. It stays on this device and is offered back when you sign in here again. Press Log out anyway to leave.';
 const DEVICE_CHECK_MS = 60000;
 /** Bodies stay this long, up to this many at once, and can be looted from this close. */
 const BODY_TTL_MS = 300000;
@@ -203,16 +214,21 @@ function tellTourFailed() {
 if (inTourFrame) {
   try { window.parent.postMessage({ type: 'mg-tour-progress', p: 0.08, t: 'Waking the world' }, location.origin); } catch { /* standalone */ }
 }
-const sendingToLedger = typeof location !== 'undefined' && !inTourFrame && isAdminAccount(readAccount());
-if (sendingToLedger) location.replace(adminHref());
-let rotationReload = false;
+let rotationPending = false;
 try {
-  rotationReload = !sendingToLedger && typeof window !== 'undefined'
+  rotationPending = !inTourFrame && typeof window !== 'undefined'
     && isRotationRecoveryPending(
       globalThis.localStorage,
       screenOrientation(window.innerWidth, window.innerHeight),
     );
 } catch { /* unavailable storage means show the normal launch splash */ }
+// No page load signs anyone in: an email session saved on an earlier visit is dropped here, so
+// every account, the guild master's included, types its email and password again. Kept only when
+// Klever rebuilt the page mid-rotation moments after Enter World, and never touched by the tour frame.
+if (typeof location !== 'undefined' && !inTourFrame && !rotationPending) clearAccount();
+const sendingToLedger = typeof location !== 'undefined' && !inTourFrame && isAdminAccount(readAccount());
+if (sendingToLedger) location.replace(adminHref());
+const rotationReload = !sendingToLedger && rotationPending;
 const loadingScreen = !sendingToLedger && typeof document !== 'undefined'
   ? mountLoading(document, { skip: rotationReload || inTourFrame })
   : null;
@@ -451,7 +467,13 @@ class Game {
     this.staffRole = '';
     this.saveAcc = 0;
     this.accountWatch = false;
-    this.cam = { yaw: Math.PI * 0.08, targetYaw: Math.PI * 0.08, pitch: 0.92, dist: 20, targetDist: 20, pos: new THREE.Vector3(), look: new THREE.Vector3() };
+    this.cam = {
+      yaw: Math.PI * 0.08, targetYaw: Math.PI * 0.08, pitch: 0.92, dist: 20, targetDist: 20, pos: new THREE.Vector3(), look: new THREE.Vector3(),
+      // The free orbit camera (Options -> Controls -> Camera): its own distance and tilt; the yaw is shared.
+      freeDist: FREE_CAM.defaultDist, targetFreeDist: FREE_CAM.defaultDist, freePitch: FREE_CAM.defaultPitch, targetFreePitch: FREE_CAM.defaultPitch,
+    };
+    this.cameraMode = readCameraMode();
+    this.camFirstPerson = false;
     this.uiBlocking = false;
 
     if (!this.initRenderer()) {
@@ -862,6 +884,9 @@ class Game {
   rebindFromProgress() {
     this.journal?.rebind();
     this.bounties?.rebind();
+    // Every hunter comes into the world on foot: a horse ridden by the last one does not carry over.
+    if (this.player?.mountKind) this.player.setMount(null, true);
+    this.horseWarm = null;
     this.gold = this.progress.gold;
     this.baseItems = startingHotbar();
     this.items = this.baseItems.slice();
@@ -883,18 +908,29 @@ class Game {
       this.dropExpiredAccount();
       return;
     }
+    // A newer snapshot replaced this one in the queue and reports for itself.
+    if (result.superseded) return;
     if (result.conflict) {
-      const regressed = result.protected || result.code === 'account_progress_regressed';
-      this.cloudReachable = !regressed;
+      const regressed = isAccountProgressRegressed(result);
       if (regressed) {
-        // Keep sending later if XP/kills/rank actually change. Do not retry the same payload.
+        // Keep sending later once the hunt actually changes. Do not retry the same payload.
+        this.cloudReachable = false;
         this.cloudConflict = false;
         if (!result.refused && !this.saveRegressedTold) {
           this.saveRegressedTold = true;
           this.hud?.toast(SAVE_REGRESSED_MSG, 6200);
         }
+      } else if ((Number(result.conflictRetry) || 0) < CLOUD_CONFLICT_RETRIES && this.roster && this.wallet === session) {
+        // Another save landed first (another tab, device or World 1). Fold it in and send again.
+        const tries = (Number(result.conflictRetry) || 0) + 1;
+        this.mergeStoredHunt(result.progress);
+        schedulePush(session, this.roster.data, (next) => this.onPushed({ ...next, conflictRetry: tries }, session));
+        flushCloud();
+        return;
       } else {
+        this.cloudReachable = false;
         this.cloudConflict = true;
+        if (this.roster) markSaveRefused(session, this.roster.data);
         this.hud?.toast(SAVE_REFUSED_MSG, 5200);
       }
       this.paintCloudStatus();
@@ -925,6 +961,58 @@ class Game {
       }
     }
     this.paintCloudStatus();
+  }
+
+  /**
+   * A plain 409: the account holds a save this device has not seen. Each character keeps its newer
+   * hunt, then the roster is stamped now so the merged hunt can be sent again.
+   */
+  mergeStoredHunt(stored) {
+    if (!this.roster) return;
+    if (stored && typeof stored === 'object' && this.roster.mergeFrom) {
+      const outcome = this.roster.mergeFrom(stored);
+      const activeReplaced = !!(this.character && outcome.replacedIds?.includes(this.character.id));
+      if (activeReplaced && this.started) this.adoptActiveHunt();
+      else if (this.charSelect?.active) this.charSelect.refresh();
+    }
+    this.roster.touch(Date.now());
+    this.roster.save();
+  }
+
+  /**
+   * The account refused a hunt from this device earlier and the copy was kept here. Offer it once
+   * after sign-in. Loading it puts it back on this device (the account guard may still refuse it);
+   * declining drops the device copy and keeps the account's hunt.
+   */
+  offerRefusedCopy(session, copy) {
+    if (!copy?.data || !this.roster || this.wallet !== session) return;
+    // The roster on this device already is that hunt: nothing to offer. The copy stays as the refusal mark.
+    if (copy.print && huntGuardPrint(this.roster.data) === copy.print) return;
+    const when = copy.at ? new Date(copy.at).toLocaleString() : 'earlier';
+    const ask = 'This device kept a hunt that your account refused to save (' + when + ').\n\n'
+      + 'OK: load the hunt kept on this device.\n'
+      + 'Cancel: keep the hunt saved to your account and delete the device copy.';
+    let load = null;
+    try {
+      if (typeof window !== 'undefined' && typeof window.confirm === 'function') load = !!window.confirm(ask);
+    } catch { load = null; }
+    // No dialog here: keep the copy for the next sign-in rather than decide for the player.
+    if (load === null) return;
+    if (!load) {
+      resetRefusedSave(session);
+      return;
+    }
+    // Stamp the kept hunts now, so merging with the account's copy does not swap them straight back.
+    const now = Date.now();
+    const data = JSON.parse(JSON.stringify(copy.data));
+    data.savedAt = now;
+    for (const c of Array.isArray(data.roster?.chars) ? data.roster.chars : []) {
+      if (c?.hunt && typeof c.hunt === 'object') c.hunt.savedAt = now;
+    }
+    this.roster.loadRaw(data);
+    this.roster.save();
+    if (this.charSelect?.active) this.charSelect.refresh();
+    this.hud?.toast('Loaded the hunt kept on this device. It is not saved to your account yet.', 6200);
   }
 
   cloudStatusText() {
@@ -1131,6 +1219,7 @@ class Game {
 
   async applyWallet(session) {
     if (isAdminAccount(session)) {
+      markLedgerHandoff();
       location.replace(adminHref());
       return;
     }
@@ -1141,7 +1230,10 @@ class Game {
     this.wallet = session;
     this.cloudConflict = false;
     this.saveRegressedTold = false;
-    resetRefusedSave(session);
+    this.leaveUnsavedArmed = null;
+    // A hunt the account refused stays on this device until the player chooses (offered after sync).
+    forgetRefusedPrint();
+    const refusedCopy = session.kind === 'email' ? readRefusedCopy(session) : null;
     this.stopAutosave();
     this.progress.onCloud = null;
     this.character = null;
@@ -1188,6 +1280,7 @@ class Game {
       this.hud.openPanel(this.hud.panelId, this);
     }
     if (result?.replaced) this.walletNote = 'loaded';
+    if (refusedCopy && this.cloudState !== 'off') this.offerRefusedCopy(session, refusedCopy);
     if (this.cloudState === 'on') {
       this.cloudReachable = true;
       this.cloudSavedAt = this.roster?.savedAt || Date.now();
@@ -1712,6 +1805,7 @@ class Game {
     this.player.lookOpts = lookOptions(char.look);
     this.player.armorKey = null;
     this.rebindFromProgress();
+    this.syncAccountMounts();
     this.net.name = char.name;
     try {
       localStorage.setItem('mg-name', char.name);
@@ -1915,6 +2009,7 @@ class Game {
         ? await createAccount(email, password, confirm)
         : await signInAccount(email, password);
       if (isAdminAccount(session)) {
+        markLedgerHandoff();
         location.replace(adminHref());
         return;
       }
@@ -1943,6 +2038,7 @@ class Game {
       this.progress.onCloud = null;
       let confirmed = false;
       let positionIssue = '';
+      let unsaved = false;
       let deadline;
       try {
         // Drain any older in-flight autosave before capturing the final logout snapshot.
@@ -1982,28 +2078,37 @@ class Game {
           if (button) button.textContent = 'Saving progress…';
         }
         if (session.kind === 'guest') confirmed = true;
-        else if (session.kind === 'email' && this.cloudConflict) {
-          this.hud?.toast(SAVE_REFUSED_MSG, 5200);
-          confirmed = true;
-        } else if (session.kind === 'email' && this.saveRegressedTold) {
-          this.hud?.toast(SAVE_REGRESSED_MSG, 5200);
-          confirmed = true;
-        }
-        else if (session.kind === 'email' && !this.cloudConflict) {
-          const outcome = await Promise.race([
-            new Promise(resolve => {
-              schedulePush(session, this.roster.data, result => {
-                resolve(result || { error: true });
-              });
-              flushCloud();
-            }),
-            new Promise(resolve => { deadline = setTimeout(() => resolve({ timeout: true, error: true }), 15000); }),
-          ]);
-          if (outcome?.conflict) {
-            this.cloudConflict = true;
-            this.hud?.toast(SAVE_REFUSED_MSG, 5200);
+        else if (session.kind === 'email') {
+          // Always try the final save, even after an earlier refusal: the hunt may have changed since.
+          // A plain 409 is merged and resent; only the guard's own refusal counts as "not saved".
+          let outcome = null;
+          for (let attempt = 0; attempt <= CLOUD_CONFLICT_RETRIES; attempt++) {
+            outcome = await Promise.race([
+              new Promise(resolve => {
+                schedulePush(session, this.roster.data, result => {
+                  resolve(result || { error: true });
+                });
+                flushCloud();
+              }),
+              new Promise(resolve => { deadline = setTimeout(() => resolve({ timeout: true, error: true }), 15000); }),
+            ]);
+            clearTimeout(deadline);
+            if (!outcome?.conflict || outcome.refused || isAccountProgressRegressed(outcome)) break;
+            if (attempt < CLOUD_CONFLICT_RETRIES) this.mergeStoredHunt(outcome.progress);
           }
-          confirmed = logoutCloudFinished(outcome);
+          const regressed = !!(outcome?.refused || isAccountProgressRegressed(outcome));
+          const stillConflict = !!(outcome?.conflict && !regressed);
+          if (stillConflict) {
+            // Still conflicting after merging: keep this hunt on the device like a refused one.
+            this.cloudConflict = true;
+            markSaveRefused(session, this.roster.data);
+          }
+          if (regressed || stillConflict) {
+            unsaved = true;
+            // The first press explains; a second press leaves. The hunt stays on this device either way.
+            confirmed = this.leaveUnsavedArmed === session;
+            this.leaveUnsavedArmed = session;
+          } else confirmed = logoutCloudFinished(outcome);
         }
       } catch { /* keep the account open for retry */ }
       finally { clearTimeout(deadline); this.logoutPosePending = false; this.logoutSaving = false; }
@@ -2011,12 +2116,14 @@ class Game {
         if (this.wallet === session) {
           this.progress.onCloud = onCloud;
           if (session.kind !== 'guest') this.startAutosave();
-          if (button) { button.disabled = false; button.textContent = 'Retry save & log out'; }
+          if (button) {
+            button.disabled = false;
+            button.textContent = unsaved && !positionIssue ? 'Log out anyway' : 'Retry save & log out';
+          }
           this.hud?.toast(
-            positionIssue || (this.cloudConflict ? SAVE_REFUSED_MSG
-              : this.saveRegressedTold ? SAVE_REGRESSED_MSG
+            positionIssue || (unsaved ? LEAVE_UNSAVED_MSG
               : 'Save not confirmed. Progress is still on this device.'),
-            5000,
+            unsaved ? 8000 : 5000,
           );
         }
         return;
@@ -2026,7 +2133,9 @@ class Game {
     if (this.cloudGate) this.cloudGate.open = false;
     this.stopAutosave();
     this.stopDeviceWatch();
-    resetRefusedSave(session);
+    // Keep a refused hunt on this device; the next sign-in here offers it back.
+    forgetRefusedPrint();
+    this.leaveUnsavedArmed = null;
     clearSession();
     clearAccount();
     clearCloudToken();
@@ -5148,6 +5257,10 @@ class Game {
       this.openTrainer(near);
       return;
     }
+    if (near.def.service === 'stablemaster' && !script) {
+      this.openRidingStable(near);
+      return;
+    }
     if (near.def.service === 'enchanter' && !script) {
       this.openEnchantTrainer(near);
       return;
@@ -5329,6 +5442,183 @@ class Game {
     swapActivePet(this);
     this.hud.toast(`${PETS[id].name} will answer Call Pet.`, 1400);
     return true;
+  }
+
+  /* ------------------------------ riding ------------------------------ */
+  /** The stable master's panel at the Gilantre riding stable: horses for sale, and which one to ride. */
+  openRidingStable(npc) {
+    const def = npc?.def || {};
+    this.stableMaster = { npcName: npc?.name || def.name, x: npc?.x, z: npc?.z };
+    this.hud.openPanel('ridingStable', this, { stable: this.stableMaster });
+    this.audio.select?.();
+  }
+
+  /** Garrow Halden saddles a horse for gold. The new horse is the one the Mount key calls. */
+  buyMount(id) {
+    if (this.player?.dead) return false;
+    const why = this.progress.buyMountBlock(id);
+    if (why) {
+      this.hud.toast(why, 1600);
+      return false;
+    }
+    if (!this.progress.buyMount(id)) return false;
+    this.syncGoldFromProgress();
+    // A horse already under the hunter is swapped for the new one.
+    if (this.player?.mountKind) this.player.setMount(id);
+    this.audio.coin?.();
+    this.hud.toast(`${MOUNTS[id].name} is yours. Press ${this.mountKeyName()} to ride.`, 2400);
+    return true;
+  }
+
+  /**
+   * Pay for a mount in crypto (KLV, CRO, SOL or DASH) in the pay window, the way a character slot is bought: $5 for the
+   * Bay Riding Horse, $15 for the Alpha Warhorse. The hunter's level still decides when the stable sells it. A paid
+   * mount belongs to the account, so the hunter's other characters get it too (see syncAccountMounts).
+   */
+  async buyMountWithCrypto(id) {
+    if (this.player?.dead || this.cryptoMountOpen) return false;
+    const why = this.progress.buyMountBlock(id, { crypto: true });
+    if (why) {
+      this.hud.toast(why, 1600);
+      return false;
+    }
+    const session = readAccount();
+    if (!(session?.kind === 'email' && session.userId) || this.wallet?.kind === 'guest') {
+      this.hud.toast('Sign in with your email account to pay with crypto. Guests can buy with gold.', 3000);
+      return false;
+    }
+    this.cryptoMountOpen = true;
+    const who = this.character?.id;
+    try {
+      const paid = await buyMountWithCrypto(session, this, id);
+      if (!paid) return false;
+      if (this.character?.id !== who) return false;
+      this.claimAccountMounts(Array.isArray(paid) ? paid : [id], id);
+      this.audio.coin?.();
+      this.hud.toast(`${MOUNTS[id].name} is yours. Press ${this.mountKeyName()} to ride.`, 2600);
+      return true;
+    } catch (err) {
+      this.hud.toast(err?.message || 'The mount purchase did not finish. Nothing was lost: open it again to check the payment.', 3200);
+      return false;
+    } finally {
+      this.cryptoMountOpen = false;
+    }
+  }
+
+  /** Give this hunter the mounts the account paid for; the stable's panel repaints if it is open. */
+  claimAccountMounts(ids, activate = null) {
+    if (!this.progress.claimMounts(ids, activate)) return false;
+    if (this.player?.mountKind && activate) this.player.setMount(activate);
+    this.repaintRidingStable?.();
+    return true;
+  }
+
+  /**
+   * Mounts paid for in crypto belong to the account, not to the hunter who was at the stable: ask the server which
+   * ones this email account owns and hand them to the hunter who just entered the world. Quiet when offline,
+   * signed out or a guest, and ignored when the player has already switched to another hunter.
+   */
+  syncAccountMounts() {
+    const session = readAccount();
+    if (!(session?.kind === 'email' && session.userId) || this.wallet?.kind === 'guest') return;
+    const who = this.character?.id;
+    accountMounts(session).then((ids) => {
+      if (!ids?.length || this.character?.id !== who) return;
+      if (this.claimAccountMounts(ids)) this.hud?.toast('Your riding mounts are waiting for you: ' + ids.filter((id) => MOUNTS[id]).map((id) => MOUNTS[id].name).join(', ') + '.', 3600);
+    }).catch(() => {});
+  }
+
+  setActiveMount(id) {
+    if (this.player?.dead) return false;
+    if (!this.progress.setActiveMount(id)) return false;
+    if (this.player?.mountKind) this.player.setMount(id);
+    this.hud.toast(`${MOUNTS[id].name} answers the Mount key now.`, 1600);
+    return true;
+  }
+
+  /** The key bound to Mount, for hints ("Y"); on a touch screen, the horseshoe button. */
+  mountKeyName() {
+    if (this.input?.touch) return 'the horseshoe button';
+    return keyLabel(this.input?.binds?.keysFor?.('mount')?.[0] || 'KeyY');
+  }
+
+  /** Why the hunter cannot get up into the saddle here and now, or '' when they can. */
+  rideBlock() {
+    const P = this.player;
+    if (!P || !this.started) return 'Not now.';
+    if (P.dead) return 'Not while down.';
+    if (this.world?.realm && this.world.realm !== 'over') return 'There is no room to ride here.';
+    if (this.voyage) return 'Not at sea.';
+    if (this.insideWalkIn(P.pos.x, P.pos.z)) return 'Lead your horse outside first.';
+    const tooLow = rideLevelBlock(this.progress?.activeMount, this.progress?.hunterLevel);
+    if (tooLow) return tooLow;
+    if ((P.state !== 'idle' && P.state !== 'use') || P.shielding || P.castT > 0 || this.gather?.active || this.work) return 'Not while your hands are busy.';
+    return '';
+  }
+
+  /** Mount key: up into the saddle of the active mount, or down out of it. */
+  toggleMount() {
+    const P = this.player;
+    if (!P || !this.started) return false;
+    if (P.mountKind) return this.dismount();
+    const kind = this.progress?.activeMount;
+    if (!kind) {
+      this.hud.toast('You have no horse. Garrow Halden sells them at the riding stable outside Gilantre\'s east gate.', 2600);
+      return false;
+    }
+    const why = this.rideBlock();
+    if (why) {
+      this.hud.toast(why, 1400);
+      return false;
+    }
+    P.setMount(kind);
+    this.audio.hoof?.();
+    this.mmo?.sendCombatPose?.();
+    return true;
+  }
+
+  /** Down out of the saddle (the horse goes back to the stable until it is called again). `why` is said aloud. */
+  dismount(why = '') {
+    const P = this.player;
+    if (!P?.mountKind) return false;
+    P.setMount(null);
+    this.audio.hoof?.();
+    if (why) this.hud.toast(why, 1400);
+    this.mmo?.sendCombatPose?.();
+    return true;
+  }
+
+  /** True inside a walk-in hall (the smithy, the riding stable...), where nobody rides. */
+  insideWalkIn(x, z) {
+    for (const hall of this.world?.walkIns || []) {
+      if (Math.abs(x - hall.x) < 24 && Math.abs(z - hall.z) < 24 && hall.inside(x, z)) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Every frame: a rider who is carried somewhere a horse cannot go (a den, a rift, the arena, a ship) or walks
+   * into a hall gets down; the stable's panel closes when the hunter walks away from it; and the active horse is
+   * built ahead of time so the first ride has no hitch.
+   */
+  updateRiding() {
+    const P = this.player;
+    if (!P || !this.started) return;
+    if (P.mountKind) {
+      if (P.dead) this.dismount();
+      else if ((this.world?.realm && this.world.realm !== 'over') || this.voyage) this.dismount();
+      else if (this.insideWalkIn(P.pos.x, P.pos.z)) this.dismount('You lead your horse in on foot.');
+    }
+    this.hud.setMountButton?.(!!this.progress?.activeMount, !!P.mountKind);
+    const sm = this.stableMaster;
+    if (sm && this.hud.panelOpen && this.hud.panelId === 'ridingStable' && Number.isFinite(sm.x) && Math.hypot(P.pos.x - sm.x, P.pos.z - sm.z) > 5) this.hud.closePanel();
+    const kind = this.progress?.activeMount;
+    if (kind && !horseReady(kind) && this.horseWarm !== kind) {
+      this.horseWarm = kind;
+      const build = () => horseKind(kind);
+      if (typeof requestIdleCallback === 'function') requestIdleCallback(build, { timeout: 4000 });
+      else setTimeout(build, 200);
+    }
   }
 
   addGold(n) {
@@ -5880,12 +6170,58 @@ class Game {
     this.applyMarket(() => this.addGold(delta));
   }
 
-  /** A listing this hunter opened just sold on World 1. */
+  /** Exchange news from World 1: a listing sold for gold or crypto, or a crypto purchase settled or closed. */
   marketNotice(msg) {
-    if (msg?.kind !== 'sold') return;
-    this.hud.toast(`${msg.name}${msg.qty > 1 ? ' x' + msg.qty : ''} sold for ${msg.price} gold. Collect ${msg.payout} at the Gilantre Exchange.`, 4200);
+    const what = msg ? `${msg.name}${msg.qty > 1 ? ' x' + msg.qty : ''}` : '';
+    if (msg?.kind === 'sold') {
+      this.hud.toast(`${what} sold for ${msg.price} gold. Collect ${msg.payout} at the Gilantre Exchange.`, 4200);
+    } else if (msg?.kind === 'crypto_sold') {
+      this.hud.toast(`${what} sold to ${msg.buyer || 'a hunter'}. ${msg.amount ? String(msg.amount).replace(/\.?0+$/, '') + ' ' : ''}${msg.symbol} was paid to your wallet.`, 5200);
+    } else if (msg?.kind === 'crypto_bought') {
+      this.deliverCryptoPurchase({ orderId: msg.orderId, itemKind: msg.itemKind, itemId: msg.itemId, qty: msg.qty, name: msg.name });
+    } else if (msg?.kind === 'crypto_unfilled') {
+      this.hud.toast(`Your ${msg.symbol} payment for ${what} arrived after the listing closed. Contact support with order ${msg.orderId}.`, 7000);
+    } else if (msg?.kind === 'crypto_expired') {
+      this.hud.toast(`Your quote for ${what} ran out before a payment arrived. Nothing was taken.`, 4200);
+    } else return;
     this.audio.select?.();
     this.exchangeRefresh?.();
+  }
+
+  /**
+   * A crypto purchase World 1 settled: the item joins the local bag once (World 1 already holds it), then the server
+   * is told it arrived. Order ids already delivered on this device are remembered, so a reload cannot add it twice.
+   */
+  deliverCryptoPurchase(o) {
+    const id = String(o?.orderId || '');
+    if (!id || !o.itemId) return;
+    const KEY = 'mg.exchange.delivered';
+    // Also remembered in memory, for browsers where storage is blocked: one delivery per order on this page.
+    this.deliveredOrders ??= new Set();
+    if (this.deliveredOrders.has(id)) {
+      void this.mmo?.marketRequest?.('market_crypto_ack', { orderIds: [id] });
+      return;
+    }
+    let done = [];
+    try { done = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { done = []; }
+    if (!Array.isArray(done)) done = [];
+    this.deliveredOrders.add(id);
+    if (!done.includes(id)) {
+      this.marketGive(o.itemKind, o.itemId, Number(o.qty) || 1);
+      this.progress?.act?.('market-buy', 1, o.itemId);
+      done = [id, ...done].slice(0, 60);
+      try { localStorage.setItem(KEY, JSON.stringify(done)); } catch { /* private mode */ }
+      this.hud.toast(`${o.name || o.itemId}${o.qty > 1 ? ' x' + o.qty : ''} is yours. The crypto payment is confirmed.`, 4800);
+      this.audio.coin?.();
+    }
+    void this.mmo?.marketRequest?.('market_crypto_ack', { orderIds: [id] });
+  }
+
+  /** After joining World 1: hand over crypto purchases that settled while this hunter was away. */
+  async checkCryptoDeliveries() {
+    if (!this.mmo?.canCryptoMarket || !this.mmo.marketReady) return;
+    const r = await this.mmo.marketRequest('market_mine');
+    for (const o of (r?.ok && r.cryptoOrders) || []) if (o.status === 'paid' && !o.delivered) this.deliverCryptoPurchase(o);
   }
 
   openMarket(name = 'Dalla') {
@@ -6134,6 +6470,8 @@ class Game {
   /** A walk-in hall's roof lifts off while the hunter is inside it. */
   updateWalkIns() {
     const P = this.player?.pos;
+    // The riding stable shows its interior and display horses only to hunters near enough to see them.
+    if (P && this.started) this.world.ridingStable?.near(P.x, P.z);
     for (const hall of this.world.walkIns || []) {
       if (!hall.roof) continue;
       const show = !(P && this.started && Math.abs(P.x - hall.x) < 24 && Math.abs(P.z - hall.z) < 24 && hall.inside(P.x, P.z));
@@ -6320,10 +6658,15 @@ class Game {
     inp.rotateDelta = 0;
     if (inp.take('rotateR')) this.cam.targetYaw += Math.PI / 4;
     if (inp.take('rotateL')) this.cam.targetYaw -= Math.PI / 4;
-    if (inp.zoomDelta) {
+    if (this.cameraMode === 'free') {
+      this.cam.targetFreePitch = clampFreePitch(this.cam.targetFreePitch + inp.pitchDelta);
+      if (inp.zoomDelta) this.cam.targetFreeDist = zoomFreeDist(this.cam.targetFreeDist, inp.zoomDelta);
+      inp.zoomDelta = 0;
+    } else if (inp.zoomDelta) {
       this.cam.targetDist = clamp(this.cam.targetDist + inp.zoomDelta * 1.6, 8, 52);
       inp.zoomDelta = 0;
     }
+    inp.pitchDelta = 0;
 
     const blocked = this.uiBlocking;
     this.aimAtMouse();
@@ -6340,6 +6683,7 @@ class Game {
     }
     if (!blocked) tickDebugAutoAttack(this, this.rawDt, typeof performance !== 'undefined' ? performance.now() : 0);
     if (inp.take('evade') && !blocked) this.doEvade();
+    if (inp.take('mount') && !blocked) this.toggleMount();
     SKILL_SLOTS.forEach(({ action }, slot) => {
       if (inp.take(action) && !blocked) this.castSlot(slot);
     });
@@ -6360,10 +6704,64 @@ class Game {
     this.cam.look.set(P.x, P.y + 1.3, P.z);
     this.cam.yaw = this.cam.targetYaw;
     this.cam.dist = this.cam.targetDist;
+    this.cam.freeDist = this.cam.targetFreeDist;
+    this.cam.freePitch = this.cam.targetFreePitch;
     this.positionCamera(0);
   }
 
+  /** Classic (the original follow camera) or free (third-person orbit, zooming in to first person). */
+  setCameraMode(mode) {
+    this.cameraMode = writeCameraMode(mode);
+    if (this.input) this.input.freeCam = this.cameraMode === 'free';
+    this.cam.targetFreeDist = this.cam.freeDist = FREE_CAM.defaultDist;
+    this.cam.targetFreePitch = this.cam.freePitch = FREE_CAM.defaultPitch;
+    this.showOwnModel(true);
+    return this.cameraMode;
+  }
+
+  /** In first person the hunter's own body is not drawn (on this screen only). */
+  showOwnModel(on) {
+    this.camFirstPerson = !on;
+    const root = this.player?.model?.root;
+    if (root && root.visible !== on) root.visible = on;
+  }
+
+  positionFreeCamera(dt) {
+    const c = this.cam;
+    // In the saddle the eyes (and the orbit) ride a horse's height up.
+    const pos = this.player.pos;
+    const lift = this.player.mountLift || 0;
+    const P = lift ? { x: pos.x, y: pos.y + lift, z: pos.z } : pos;
+    const k = (rate) => (dt === 0 ? 1 : Math.min(1, dt * rate));
+    c.yaw += (c.targetYaw - c.yaw) * k(12);
+    c.freePitch += (c.targetFreePitch - c.freePitch) * k(12);
+    c.freeDist += (c.targetFreeDist - c.freeDist) * k(9);
+    // Arrive at first person exactly rather than easing past the eyes.
+    if (c.targetFreeDist <= FREE_CAM.firstPerson && c.freeDist < 1.4) c.freeDist = c.targetFreeDist;
+    const pose = freeCameraPose(P, c.yaw, c.freePitch, c.freeDist, (x, z) => this.world.heightAt(x, z));
+    let { x, y, z } = pose.position;
+    if (!pose.firstPerson) {
+      if (this.world.realm === 'cave' && y < 8.2) y = 8.2;
+      if (this.world.realm === 'rift' && y < 6.4) y = 6.4;
+    }
+    c.look.set(pose.target.x, pose.target.y, pose.target.z);
+    this.camera.position.set(x, y, z);
+    if (this.shakeAmt > 0.001) {
+      const s = this.shakeAmt * (pose.firstPerson ? 0.35 : 1);
+      this.camera.position.x += (Math.random() - 0.5) * s * 0.9;
+      this.camera.position.y += (Math.random() - 0.5) * s * 0.9;
+      this.camera.position.z += (Math.random() - 0.5) * s * 0.9;
+      this.shakeAmt *= Math.max(0, 1 - dt * 9);
+    }
+    this.punchAmt = 0;
+    this.showOwnModel(!pose.firstPerson);
+    this.camera.lookAt(c.look);
+    this.camera.updateMatrixWorld();
+  }
+
   positionCamera(dt) {
+    // Only the free camera's first person hides the hunter's body; every other view shows it.
+    if (this.camFirstPerson) this.showOwnModel(true);
     // At sea: the crossing stands the camera round the ship (src/world/voyageStage.js).
     if (this.voyage?.stage) {
       this.voyage.stage.frame(dt, this.camera, this.voyage.progress());
@@ -6382,6 +6780,10 @@ class Game {
       this.titleFlyover(dt);
       return;
     }
+    if (this.cameraMode === 'free' && this.player) {
+      this.positionFreeCamera(dt);
+      return;
+    }
     const c = this.cam;
     const P = this.player.pos;
     const k = dt === 0 ? 1 : Math.min(1, dt * 7);
@@ -6390,7 +6792,9 @@ class Game {
     const ahead = Number(c.lookAhead) || 0;
     const face = Number(this.player.yaw) || 0;
     const tx = P.x + Math.sin(face) * ahead;
-    const ty = P.y + 1.3;
+    // In the saddle the camera looks at the rider, a horse's height up, from a little further back.
+    const lift = this.player.mountLift || 0;
+    const ty = P.y + 1.3 + lift;
     const tz = P.z + Math.cos(face) * ahead;
     c.look.x += (tx - c.look.x) * k;
     c.look.y += (ty - c.look.y) * Math.min(1, dt === 0 ? 1 : dt * 5);
@@ -6400,7 +6804,7 @@ class Game {
     const pitch = c.pitch + this.forestAmt * 0.36 + (inTown ? 0.14 : 0);
     const cp = Math.cos(pitch);
     const sp = Math.sin(pitch);
-    const wanted = c.dist * (1 + this.forestAmt * 0.12 + (inTown ? 0.08 : 0));
+    const wanted = c.dist * (1 + this.forestAmt * 0.12 + (inTown ? 0.08 : 0) + lift * 0.2);
     const dist = cameraClearDist(c.look, c.yaw, pitch, wanted, (x, z) => this.world.heightAt(x, z));
     const cx = c.look.x + Math.sin(c.yaw) * cp * dist;
     const cz = c.look.z + Math.cos(c.yaw) * cp * dist;
@@ -6431,7 +6835,7 @@ class Game {
   }
 
   updateHideUniforms() {
-    if (this.charSelect?.active) {
+    if (this.charSelect?.active || this.camFirstPerson) {
       hideUniforms.uPlayerScreen.value.set(-9999, -9999);
       hideUniforms.uPlayerDepth.value = 0;
       return;
@@ -6834,6 +7238,7 @@ class Game {
     } else this.hud.removePlate('riftchest');
     this.updateForge(dt);
     this.updateSmithy(dt);
+    this.updateRiding();
     this.updateAlchemy(dt);
     this.updateMarket();
     this.updateColosseumBoard();
@@ -6885,8 +7290,8 @@ async function startGame() {
     showBootGlFail();
     return;
   }
-  // Building the renderer and the world holds the main thread for seconds at a time. Let the
-  // intro clip get its first frames on screen first, or it sits on its poster until that work yields.
+  // The intro clip waits on its poster until the bar is halfway, so this returns at once at boot;
+  // it only waits (briefly) once the clip has been asked to play.
   if (loadingScreen?.waitForStart) await loadingScreen.waitForStart();
   let game;
   try {

@@ -11,7 +11,7 @@ import { splitTraining } from '../data/combatStats.js';
 import { voiceAt } from '../net/hunterSound.js';
 import { clockEvents, sparkDice } from '../engine/sparkDice.js';
 import { worldSeconds } from '../world/worldClock.js';
-import { FishingLine, LIGHT_AT, NET_DIP_AT, NET_LIFT_AT, NIBBLE_AT, STRIKE_AT, gatherSound, gotFx, levelUpFx, lineShape, nodeByServerId, playGatherFx, rodTip } from './gatherFx.js';
+import { FishingLine, LIGHT_AT, lineFits, NET_DIP_AT, NET_LIFT_AT, NIBBLE_AT, STRIKE_AT, gatherSound, gotFx, levelUpFx, lineShape, nodeByServerId, playGatherFx, rodTip } from './gatherFx.js';
 import { fishingStatus, nextCast, spotLine, staysOnSpot } from './fishFeel.js';
 
 /** The best smithed tool of a kind ('pickaxe' or 'hatchet') the hunter carries: owned and not left in storage. */
@@ -519,7 +519,7 @@ export class Gathering {
     this.showGot('mine', n, g.player, added ? rock.ore : null);
     g.shake(0.14);
     n.ready = false;
-    n.respawnT = rock.respawn;
+    n.respawnT = rock.respawn || ROCKS[n.home]?.respawn || 12;
     n.full.visible = false;
     n.dead.visible = true;
     g.bagDirty = true;
@@ -1132,11 +1132,12 @@ export class Gathering {
   /** The line as the stroke has it now (lineShape): the very drawing other screens make of this hunter's line. */
   drawLine(s, bx, bz) {
     const shape = lineShape(this.game.player.gAnim);
-    if (!shape) {
+    const tip = shape ? this.tipWorld() : null;
+    if (!shape || !lineFits(tip, [bx, s.node.y, bz])) {
       this.hideLine();
       return;
     }
-    this.fline.draw(this.tipWorld(), bx, s.node.y, bz, shape.k, shape.dip, this.game.time);
+    this.fline.draw(tip, bx, s.node.y, bz, shape.k, shape.dip, this.game.time);
   }
 
   caught(s, sp, tx, tz) {

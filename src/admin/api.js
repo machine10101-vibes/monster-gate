@@ -140,9 +140,12 @@ export async function loadSubscriptions(session) {
   return { ...result.subscriptions, referralPayouts: Array.isArray(result.referralPayouts) ? result.referralPayouts : null };
 }
 
-/** Record that the 5% referral rewards in `rewardIds` were sent, with the payout transaction id. */
-export async function markReferralPaid(session, rewardIds, payoutTx) {
-  return postAdminData(session, { op: 'referral_paid', rewardIds, payoutTx });
+/**
+ * Record that the 5% referral rewards in `rewardIds` were sent to `address`, with the payout transaction id.
+ * The server refuses when the referrer's payout wallet is no longer `address`.
+ */
+export async function markReferralPaid(session, rewardIds, payoutTx, address) {
+  return postAdminData(session, { op: 'referral_paid', rewardIds, payoutTx, address });
 }
 
 /** The guild master's balance overrides: { overrides, version, updatedAt, updatedBy, log }. */

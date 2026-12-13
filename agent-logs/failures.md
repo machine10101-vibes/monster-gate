@@ -1,5 +1,45 @@
 # Verification failures
 
+### 2026-12-13 06:10 UTC · Volcanum armor · review notes
+
+- During the first notes commit, the pre-push check reported “agent-logs/progress.md hash mismatch”. The local assembly inserted entries at the top without removing the drafts at the end. Reassembled both logs from the unchanged source and one copy of the new notes. Verify the blob hashes and additive diff before updating the pull request.
+
+### 2026-12-13 05:54 UTC · Volcanum armor · design iteration 1
+
+- In the first front render the plate visor read as one bright bar. Gold trim sat directly against the hot eye slits. Changed the adjacent row to coal, moved the copper highlight up one row and verified separate eyes in the next matched render and an exposed-cell test.
+- The first HD figures used 142,688 / 126,200 / 140,020 triangles. A part-by-part comparison found extra faces between overlapping shells. Closed gaps behind gauntlet ridges and filled the torso interiors, then measured 125,028 / 111,836 / 120,976 with no additional visible meshes.
+
+### 2026-12-13 06:02 UTC · Volcanum armor · tester iteration 1
+
+- The pose probe reported “AssertionError [ERR_ASSERTION]: 2 !== 1” for the ranger. The bow keeps its nocked arrow as a second held-slot child. The probe now ignores only that arrow and verifies the equipped item ID and a single weapon. All 912 HD frames and 31 remote frames passed without game changes.
+
+### 2026-12-13 06:04 UTC · Volcanum armor · tester iteration 2
+
+- npm test produced no new output for over two minutes after “a purse has no ceiling: gold past the old 1,000,000 limit trades in full”. No error was printed. The cause is unconfirmed. The next file, world-trees.test.js, has timing-sensitive checks and closes its socket only at the end. Its independent run with Node's --test-force-exit passed. Started the remaining files with the same flag to retrieve complete results.
+- 2026-12-13 06:09 UTC, tester iteration 2 outcome. Stopped the original local run after 219 passes and no further output. The separate remainder reached 714 passes before output stopped after “okFetch helper shape matches parseCloudJson”. Neither log printed a test failure. The cause remains unconfirmed. Stopped the redundant local run once GitHub Actions job 150956165443 verified 1,949/1,949 passing on the PR.
+
+## 2026-12-08 UTC — join queue, iteration 4 (rebase #499)
+
+- Timestamp: 2026-12-08T13:10Z
+- Task: rebase #498 onto main after #499; queued resume
+- Iteration: 4
+- Attempted approach: count createCharacter from Bea's first join through Ann's join and Bea's queued resume, and expect the count to stay at 1
+- Exact error: `resume must not create while queued` `2 !== 1`
+- Root cause: Ann's admitted hello creates Ann. The assertion compared against Bea's create count, not the count after Ann.
+- Retry reason: snapshot creates after Ann is admitted, then assert the queued resume does not increment it.
+- Outcome: join-queue + character-rpc tests 21/21 after asserting create counts after Ann is admitted
+
+## 2026-12-08 UTC — join queue, iteration 3 (support_staff)
+
+- Timestamp: 2026-12-08T12:50Z
+- Task: #498 switch isStaff to public.support_staff
+- Iteration: 3
+- Attempted approach: mock supabase client with `maybeSingle` as an arrow function using `this.id` set in `eq`
+- Exact error: `false !== true` in `supabase adapter looks up support_staff by user_id`
+- Root cause: the arrow `maybeSingle` closed over the client `this`, not the query object, so `this.id` was undefined.
+- Retry reason: keep the query on a local `q` object.
+- Outcome: focused tests 39/39 after keeping the query on a local `q` object
+
 ## 2026-12-08 UTC — character create name UI
 
 - Timestamp: 2026-12-08T10:33Z
@@ -10,6 +50,28 @@
 - Root cause: that test greps the UI source for the player-facing sentence. The sentence now lives in the content file.
 - Retry reason: assert `CHARACTER_CREATE_COPY.needClass` in charselect instead of the literal copy.
 - Outcome: `npm test` 1539/1539.
+
+## 2026-12-08 UTC — join queue, iteration 2 (security review)
+
+- Timestamp: 2026-12-08T12:40Z
+- Task: #498 backward compat, per-IP cap, idle caps
+- Iteration: 2
+- Attempted approach: integration test collected IP-cap error after `open()` resolved; unit test added a third socket then removed the first
+- Exact error: `waitUntil timeout` on `error` `rate`; conn-tracker `false !== true`
+- Root cause: the refuse frame is sent on accept, before the test attached `collect`. After add(a)+add(b)+add(c) then remove(a), two sockets remain so the cap of 2 still blocks.
+- Retry reason: collect on the WebSocket before it opens; do not add past the cap in the unit test
+- Outcome: queue tests 24/24 after collecting the refuse frame on socket create and not adding past the cap in the tracker unit test
+
+## 2026-12-08 UTC — join queue, iteration 1
+
+- Timestamp: 2026-12-08T12:30Z
+- Task: World 1 player cap + join queue
+- Iteration: 1
+- Attempted approach: integration test passed `verifyMembership` through `startWorld`; unit test throttled queue_status with `now()` starting at 0
+- Exact error: `timeout waiting for error` (expired membership was not refused); throttle test `2 !== 1` sent frames
+- Root cause: `startWorld` did not forward `verifyMembership`, so identify used `verifyActiveMembership` which returns true without `SUPABASE_URL`. `lastStatusAt: 0` was treated as unset in the throttle guard.
+- Retry reason: pass `verifyMembership` from helpers; store `lastStatusAt` as null until the first push
+- Outcome: `server/tests/queue.test.js` and `server/tests/join-queue.test.js` 17/17 pass after the helper and throttle fixes
 
 ## 2026-12-08 UTC — In-app support merge of #487, iteration 1
 
@@ -1573,6 +1635,17 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - **Task:** instance monster and mob spawning.
 - **Iteration 1 — attempted approach:** place a wraith in Shaft Bottom at turn 4, out 0.58. **Exact error:** `deepmine shaft is not on the landing` (distance to the spawn was 3.81, the test requires more than 4). **Root cause:** that angle pointed back toward the hunter's landing inside a room only 8 cells across. **Retry reason:** the posts should be in the chamber but not standing on the hunter. **Outcome:** the two Shaft Bottom posts sit on the east and west sides, clear of the landing, and the suite passes.
 
+## 2026-12-09 UTC — Silver and gold: older tests assumed every rock is placed
+- Task: silver and gold deposits and upgrades. Iteration: 1.
+- Attempted approach: add `silver` and `gold` to `ROCKS`, so mining, gather yields and rock models read them like any other ore.
+- Exact errors (full suite, 1727 pass / 3 fail):
+  - `tests/casindora-settlements.test.js:190`: "4 silver", expected 4, got 0.
+  - `tests/forge-menu.test.js:35`: the CATEGORIES list did not match.
+  - `tests/mining-world1.test.js:9`: "silver has a wait".
+- Root cause: those tests treat every entry in `ROCKS` as a placed rock with its own respawn time. Silver and gold deposits are never placed; World 1 turns a regrown rock into one, and the deposit keeps that rock's time. The forge test pins the category list, which now has Upgrade.
+- Retry reason: the tests' assumption no longer holds, but what they check still matters. Placed rocks are filtered with `!r.precious`. A new assertion checks that silver and gold have no time of their own, and the forge list now includes 'upgrade'.
+- Outcome: the three files pass (20/20); full suite 1730/1730.
+
 ## 2026-12-09 UTC — Landing stuck on "Opening the Gate", then the old landing
 - Task: the landing loading screen seems stuck; remove the old landing. Iteration: 1.
 - Attempted approach: load the live site from the container to reproduce. Exact error: monstergate.online is not reachable from the container (proxy), so the published gh-pages build was served locally instead.
@@ -1589,3 +1662,346 @@ Improvement proposal: add a repository snapshot materialization command to the t
   - The frame skips and aborts the intro clip, posts 0.08 as soon as the game code arrives, and sends each phase's text. World build is capped at 90%.
   - On the landing, the bar creeps between milestones, never goes backwards, and has a compositor shine.
   - The watchdog allows 120 s before the frame's first word and 90 s between later words.
+
+- **Timestamp:** 2026-12-09 UTC
+- **Task:** Landing black square flashes (recurring)
+- **Iteration:** 1
+- **Attempted approach:** earlier PR #534 turned the glow off on phones on the theory of a lost WebGL context, without reproducing the flash.
+- **Exact error:** owner still saw black square flashes after #534.
+- **Root cause:** NaN pixels (GLSL pow of a slightly negative base in the trail and dome shaders) spread by the bloom's blur levels into black squares; not a context loss.
+- **Retry reason:** reproduced by planting NaN pixels in the tour (whole frame black without the fix); clamped all pow bases, added a clean pass before the bloom and a lint test.
+- **Outcome:** fixed and verified in this container; owner device not checked.
+- **Lesson:** do not ship a guessed rendering fix; reproduce it (plant the suspected bad input) before and after.
+
+- **Timestamp:** 2026-12-10 UTC
+- **Task:** Landing tour goes blank red
+- **Iteration:** 1
+- **Attempted approach:** a 10-minute unattended tour run in SwiftShader to catch the red screen.
+- **Exact error:** none seen. SwiftShader draws about 1 frame per second, so the tour barely advanced, and vite reloads during edits restarted the frame.
+- **Root cause:** in the code, not the device. The auto-advance asked for the next far cut every frame until the cut landed, restarting it each time, so the red veil never lifted at 60 fps. SwiftShader hid it because its frames are slower than the 380 ms cut delay.
+- **Retry reason:** set `hold` to 15.99 at the armory scene to force the auto-advance into the far Colosseum cut. Reproduced (seq climbing, scene stuck), then fixed and re-checked. A 60 fps simulation test now guards it.
+- **Outcome:** fixed and verified.
+
+- **Timestamp:** 2026-12-10 UTC
+- **Task:** Landing scroll over the tour (phone swipe)
+- **Iteration:** 2
+- **Attempted approach:** forward the touch drag's clientY delta to the page.
+- **Exact error:** a 400 px swipe scrolled only 198 px.
+- **Root cause:** the frame moves under the finger as the page scrolls, cancelling half of each clientY delta.
+- **Retry reason:** measure the swipe in screenY.
+- **Outcome:** 396 px.
+
+## 2026-12-10 — White line stuck on screen (user screenshot, PvP arena, Whirlwind), iteration 1
+- **Task:** stop white "animation lines" staying on screen.
+- **Attempted approach:** a two-client World 1 browser probe (Bea swings, her tab closes, count ribbons left on Ann's screen).
+- **Exact error:** `ann before {"remotes":[]...}`. Guest sessions no longer mount the World 1 view (#553 landing and no auto-login), so Ann never saw Bea. The census also counted two unrelated world meshes that share the `aEdge` attribute.
+- **Root cause (of the bug):** `WeaponTrail` (the swing ribbon every hunter figure has) had no `dispose()`. `RemoteHunter.dispose()` calls `b.trail?.dispose?.()`, which did nothing, so a figure removed mid-swing (death, leaving view, zone change) left its ribbon in the scene, visible and never updated again.
+- **Retry reason:** probe rewritten to run in one real game page: `ensureRemote`, a replicated attack act, then `removeRemote` mid-swing. Census narrowed to WeaponTrail meshes.
+- **Outcome:** old code 5/5 ribbons left visible; new code 0. Also added: a ribbon starts afresh across a jump (more than 3 blocks between samples), and a fishing line is not drawn for a hidden figure or past 20 blocks.
+- **Improvement:** two-client harnesses must start from `/play/` and an authenticated (non-guest) session since #553. Update the mmo probe template (proposal; needs approval).
+
+## 2026-12-10 — Mage staff rework, iterations 1–3
+- **Task:** realistic staff handling and casts.
+- **Iteration 1 — attempted approach:** slide the staff to its middle for the carry and to its lower third for casts; retime the staff keys.
+- **Exact error:** across 15 staves × 17 skills, the staff's lowest point reached -0.25 (into the ground), and the support hand peaked at ikW 0.84 (slipping off).
+- **Root cause:**
+  - At the start of a cast the staff swung upright while the grip was still mid-shaft.
+  - Ground-strike keys put the hands low.
+  - `two` was keyed only at u=0, so it faded linearly to the settle's 0 across the whole cast.
+- **Retry reason:**
+  - Faster grip slide during casts (dt×24).
+  - `two: 1` on every staff key before the settle.
+  - A ground guard that slides the shaft up through the hands.
+- **Outcome:** lowest point ≥ 0.00 for every staff and skill; support gap ≤ 0.023.
+- **Iteration 2:** the render harness showed the staff flicking upright at the end of every cast. The harness never returned the 'use' state to idle, as the game loop does. Fixed in the harness; in game, the carry level is also held at -0.6 pitch so the hand-back is smooth.
+- **Iteration 3 — exact error:** `Cannot read properties of undefined (reading '0')` in paladin-casts and mage-casts. **Root cause:** those tests stub `heldSlot` without `children`. **Fix:** optional chaining. **Outcome:** 1792/1792.
+
+## 2026-12-10 UTC — Hunter limb shaping applied at the wrong rows
+
+- Task: hunters more human and less boxy (commit 68852794), found during the shoulder/forearm follow-up.
+- Iteration: 1 of the follow-up.
+- Attempted approach: `splitLimb3` called `form(R, joint|end, tip)` so `roundPart` would read `ARM_FORM` / `LEG_FORM` at `row0 + level / 2`.
+- Exact error: none thrown. Printed per-level factors showed the upper arm at 0.74 on every level and the forearm at 1.00.
+- Root cause: `slice` keeps rows at their place in the limb model, so `row0` double-counted the offset. The first round was judged by eye only; no test compared forearm and upper-arm width.
+- Retry reason: the owner reported small shoulders and large forearms.
+- Outcome: fixed (`row0` 0 for limb pieces) and covered by a width test on all four kits.
+
+## 2026-12-11 UTC — Exchange crypto sales, iterations 1–4
+- **Task:** Grand Exchange crypto sales.
+- **Iteration 1 — local Postgres rebuild.** Exact error: `role "anon" already exists`. Root cause: the setup script created the role unconditionally. Retry reason: the scenarios need a fresh database. Outcome: the role line was removed; the migration was applied twice cleanly.
+- **Iteration 1 — SQL scenario.** Exact error: `market_gold` raised by `market_buy_quoted`. Root cause: the fixture character state had no gold. Retry reason: the fixture was wrong, not the SQL. Outcome: gold was added to the fixture state; passed.
+- **Iteration 2 — `coinAmount` unit test.** Exact error: expected `'1.50 KLV'`, got `'1.50'`. Root cause: the test assumed a symbol suffix; the helper returns the number only, by design. Outcome: expectation corrected.
+- **Iteration 3 — server CRO flow test.** Exact error: `cryptoOrders` undefined in the `market_mine` reply. Root cause: the per-player market rate limit (`market_busy`) refused the later request. Retry reason: test pacing, not a server bug. Outcome: the test refills the bucket between calls; 4/4 pass.
+- **Iteration 3 — WorldMarket.** Exact error: crypto requests were queued on a chain client object. Root cause: a new `this.chain` property clashed with the existing serial queue `this.chain`. Outcome: renamed to `pay`.
+- **Iteration 4 — UI check.** Exact error: none thrown. The quote showed "Price held for …" until the first one-second tick. Root cause: the countdown was only written by `setInterval`. Outcome: it is written at render too.
+
+## 2026-12-11 — Axe carry: Frostking's Greataxe blade lay flat
+- Task: carry two-handed axes one-handed at mid-haft. Iteration 1.
+- Approach: carry roll = gripRoll(kind) + (head wider in X ? π/2 : 0).
+- Exact error: weapon-rig test "yetikingaxe: the blade stands upright (0.01)".
+- Root cause: yetikingaxe is in EDGE_HOLD (gripRoll −π/2), so the two rolls cancelled.
+- Retry reason / outcome: the carry roll now comes from the model's shape alone (heldWideX ? π/2 : 0). Test passes.
+
+## 2026-12-11 — Admin spawn map: pins could not be tapped or dragged when zoomed in
+- Task: admin spawn map works like the world map, with precise placement. Iteration 1 (browser check with the harness).
+- Approach: pins as <button>s on a layer inside the scaled .playmap-fit, found with event.target.closest('.gm-pin').
+- Exact error: none thrown. Clicking a built-in pin left the selection empty, and dragging the selected added pin did nothing. document.elementFromPoint at the pin's own centre returned CANVAS.bigmap once the map was zoomed (scale 38.4); unzoomed it returned the pin.
+- Root cause: Chromium's hit test misses elements on a layer scaled tens of times, although they draw in the right place (not fixed by will-change: auto or z-index).
+- Retry reason / outcome: gameMap.js finds the pin or marker under the pointer from each element's getBoundingClientRect (hitAt). Pick, drag and move-built now work at every zoom.
+
+## 2026-12-11 — Admin spawn map: arrow-key nudge worked once, then stopped
+- Task: same. Iteration 1.
+- Exact error: ArrowRight moved the spot 97.5 → 97.6, then Shift+ArrowDown did nothing; document.activeElement was <body>.
+- Root cause: every nudge redraws the dashboard, which re-attaches the map element and drops its focus; the focus restore only finds elements by id, and the map had none.
+- Retry reason / outcome: the map frame has id "gm-map", and focus is restored with preventScroll. Both nudges applied (97.6, -118.8).
+
+## 2026-12-11 — Monster motion: the client pacing test measured outside the sample buffer
+- Task: more realistic monster movement (server steering + client snapshot interpolation). Iteration 1.
+- Approach: tests/server-motion.test.js pushed 15 Hz samples for 2 s and checked the even pace at t 200..500.
+- Exact error: "even pace" assertion failed. The pose stayed at the oldest kept sample, so the step size was 0 for part of the window.
+- Root cause: the buffer keeps the last 8 samples (≈530 ms). The test read times older than that. The game reads only now − 110 ms, which stays well inside the buffer.
+- Retry reason / outcome: the test reads t 1400..1700, inside the buffer. Passes; the buffer size is unchanged.
+
+## 2026-12-11 — Monster motion browser probe: clients never joined the local World 1
+- Task: same. Iteration 1 (two-client browser check).
+- Approach: the older probe pattern. It set the session token in an init script, called playAsGuest(), entered the world, then called ensureOnlineClient() with &mmo=1.
+- Exact error: no exception. ensureOnlineClient() resolved null; g.mmo was undefined; localStorage 'monster-gate-account-session' was null.
+- Root cause: playAsGuest() clears the account session (no auto sign-in), so shouldMountOnline() found no token.
+- Retry reason / outcome: the probe sets the token again after playAsGuest(). Both clients joined, and both saw the same five Harefield monsters at the same positions.
+- Second hiccup: the clients' local teleport did not move the hunters on the server, so the server kept them at spawn. The probe now sets the server player's x/z too (test-only).
+
+## 2026-12-11 — Mage casting hands: the staff hand showed open on the shaft at cast start
+- Task: realistic hand and body movement when mages cast spells. Iteration 2 (tests/mage-hands.test.js).
+- Approach: open-hand channels (oL/xL/tL/uL) keyed only from each staff spell's release key on.
+- Exact error: test "staff: the second hand is closed whenever two > 0.5" failed. oL was > 0.5 at u 0.1 while two was 1.
+- Root cause: samplePose holds a channel's first key value before that key. The first oL key was the release key (oL 1), so the hand was open from u 0.
+- Retry reason / outcome: every two:1 key in the mage section also carries oL: 0. Passes.
+
+## 2026-12-11 — Mage casting hands: test windows too short after the staff releases moved
+- Task: same. Iteration 2–3.
+- Exact errors:
+  - staff-casts "both hands on the staff through the cast" failed for spark, then for stormcall (two < 1 early).
+  - mage-hands failed for chainlightning (wrist bend threshold) and cataclysm (too few frames open).
+  - blink's wrist turn was too small.
+- Root cause: release keys placed too early or too late for each test's window. Blink's wrist values were too small to read.
+- Retry reason / outcome:
+  - Release keys were moved (spark holds two:1 to 0.36, stormcall to 0.26; cataclysm releases at 0.7, absolutezero at 0.74).
+  - The chainlightning check accepts a bend (|xL| > 0.5) or a turn (|tL| > 0.9).
+  - Blink's wrist was raised.
+  - All cast tests pass (28/28).
+
+## 2026-12-11 — Process slip: git stash during a background test run
+- Task: same. Iteration 3 (verification).
+- Approach: git stash / stash pop to time the old build while `npm test` ran in the background.
+- Exact error: none, but that run (1839/1839) may have read a mix of old and new files, so it cannot count as evidence.
+- Root cause: two things ran on the same working tree at once.
+- Retry reason / outcome: fresh full run after the pop: npm test 1846/1846, server 260/260, build and smoke ok. Rule for next time: never change the working tree while a background check reads it.
+
+## 2026-12-12 — Mage casting hands: the two-client probe's playSkill hook saw nothing
+- Task: same. Iteration 1 (World 1 browser check).
+- Exact error: "B never got the cast". The wrapped remote.playSkill on Bea's page was never called.
+- Root cause: unknown. Bea's client starts the remote cast another way. The body.pose hook on the same page did record Ann's fireball (castAnim "fireball").
+- Retry reason / outcome: the check reads the remote body's frames instead. Evidence below in progress.md.
+
+## 2026-12-12 — Invisible barriers: the collider audit flagged almost every collider
+- Task: remove invisible barriers (Darksycle gate and the rest of the continents). Iteration 1 (browser audit of colliders with nothing drawn).
+- Approach: render every prop top-down (ground and water hidden), 4 px/m, and look under each collider.
+- Exact error: "total 24794 checked 24794 invisible 22030".
+- Root cause: distant land is parked (taken out of the scene), not just hidden, so the render only had Oakhollow's props.
+- Retry reason / outcome: call world.streamAround around each 128 m chunk before rendering. 261 flagged, then 61 after a 24 px/m second look. Screenshots showed most of those were false positives: fence rails seen end-on or from above are thinner than the sampling step.
+
+## 2026-12-12 — Invisible barriers: new tests needed fixes before they passed
+- Task: same. Iteration 1–2 (tests/invisible-barriers.test.js).
+- Exact errors:
+  - import: "does not provide an export named 'generateTile'" (it lives in terrain.js, not tiles.js).
+  - walk test: "reach 124,174 (stopped at 108.6,174.0)", then "reach 124,188 (stopped at 124.0,178.6)". The route climbed the bluff behind the gate.
+  - den test: "ReferenceError: document is not defined" (paintCaveMap draws on a canvas).
+- Root cause: test setup, not the fix. The route went over steep ground (a real hill), and node has no DOM.
+- Retry reason / outcome:
+  - Fixed the import.
+  - The route now goes round the bluff on flat ground (z 172, x 128).
+  - The den test supplies a blank canvas.
+  - 6/6 pass. On the old code 5/6 fail; the walk stops at x 129.5, the reported wall.
+
+## 2026-12-12 — Full test run: landing tour retry test failed under load
+- Task: same. Iteration 1 (verification).
+- Exact error: tests/landing-showcase.test.js "the tour is the only hero…": actual undefined, expected '/play/?embed=tour&try=2'.
+- Root cause: the test waits on 40 ms timers. It ran while a headless browser scan was loading the machine. It does not touch the changed files.
+- Retry reason / outcome: re-ran the file alone 3 times: 27/27 pass each time. Lesson: don't run browser scans alongside `npm test` evidence runs.
+
+## 2026-12-12 — World 1 walk probe: first walk too short to prove much
+- Task: same. Iteration 1 (two-client check).
+- Exact error: none. Ann ended at x 130.25 after 8 × 0.7 s of W, barely past the old line at x 130.
+- Root cause: headless browsers draw about 2 frames a second, so a hunter covers about 0.75 m per second of key hold.
+- Retry reason / outcome: 14 × 1.5 s holds. Ann walked 126 → 141.2, and the server and Bea agree.
+
+## 2026-12-12 — Instance improvement: browser survey cut off by my own edit
+- Task: instance improvement run (decor, air and guards for every instance). Iteration 1 (browser check of instanceLife.js in all 16 dens).
+- Approach: one headless page walks every den (enterCave) and screenshots the entry, the boss hoard and a wall piece.
+- Exact error: "page.evaluate: Execution context was destroyed, most likely because of a navigation." after den 9 of 16 (Antlered Barrow).
+- Root cause: I edited src/data/tideDen.js while the scan ran. Vite's dev server saw the change and reloaded the page. This is the same lesson as before: never change the working tree while a background check reads it.
+- Retry reason / outcome: the first 9 dens are already covered (layer built, no errors). The scan runs again for all dens after the server edits are done, with no edits during the run.
+
+## 2026-12-12 — Instance improvement, World 1 probe: script errors on its first run
+- Task: instance improvement run, second pass. Iteration 1 (two-client World 1 check, scratchpad mmo/denprobe.mjs).
+- Approach: two signed-in clients (Ann, Bea) on a local World 1 server enter the Darksycle Den and the Drowned Grotto. The script compares decor, creature paths and server monsters.
+- Exact error: "ann no self id", "bea no self id", then "TypeError: Cannot read properties of undefined (reading 'x')" in the page.
+- Root cause: the probe script, not the game. It waited on a self-id field that does not exist (the id is mmo.you.id), and it read m.pos on client monsters, which keep their position in m.x / m.z.
+- Retry reason / outcome: fixed both field names in the probe and ran it again.
+
+## 2026-12-12 — Instance improvement: the new server guard tests passed without the fix
+- Task: instance improvement run, second pass. Iterations 1–3 (server/tests/instance-guards.test.js).
+- Approach: run the server's own monster steps (tickUncontrolledMonsters) with a hunter across the wall or water. Check each step stays on the den floor, then switch denFloorStep off to confirm the tests catch it.
+- Exact errors, with the check off:
+  - iteration 1: both tests still passed;
+  - iteration 2: still passed;
+  - iteration 3: "the Shellscuttler came for the hunter (0.26 m)", both with the check off and on.
+- Root cause:
+  - The monster stops about 2.3 m short of its target (attack reach), and 40 ticks was too short for the wraith to reach the wall.
+  - The test hunter had 40 hp: the Shellscuttler killed them and walked home, so the distance moved looked like 0.26 m.
+  - The browser probe showed no chase for the same reason the server test was needed: with a browser nearby, that client steers the monster, not the server.
+- Retry reason / outcome: the hunter now stands past the wall or water, the test runs 90 ticks, and the hunter is unkillable. With the check off: "step 145 at 802.80,812.45 is on the cave floor" and "step 113 at 1331.75,923.58 is on the trail" fail. With the check on, 2/2 pass.
+
+## 2026-12-12 — Instance improvement: two existing tests encoded the old layout
+- Task: instance improvement run. Iteration 1 (full npm test).
+- Exact errors:
+  - tests/bellwarden-den.test.js:78: "expected: 15, actual: 22" (Shellscuttler count).
+  - tests/dens.test.js:93: "The input did not match the regular expression /const OX = 800;\s*const OZ = 800;/".
+- Root cause:
+  - The Bellwarden test counted every Shellscuttler in the world as a Belfry guard; the Drowned Grotto now has 7 of its own.
+  - The Darksycle landing test read cave.js source for `const OX = 800`; the layout now lives in src/data/darksycleDen.js, shared with the server.
+- Retry reason / outcome:
+  - The Bellwarden test counts only shellscuttler_<n> ids.
+  - The landing test checks DARKSYCLE_DEN.ox/oz are 800, and that cave.js takes them from there.
+  - 17/17 in those two files.
+
+## 2026-12-12 — Ability visuals: test stand-ins without the new vfx methods
+- Task: hunter ability visuals (smoke, dust, mist, gas, debris). Iteration 1 of the full test run.
+- Approach: new `vfx.plume`/`vfx.debris` calls from existing skill effects.
+- Exact error: `TypeError: game.vfx.plume is not a function` (tests/enchanting.test.js, tests 527 and 528) and `v.plume is not a function` (tests/mg-paladin.test.js, test 1038).
+- Root cause: these two tests hand-write a vfx stand-in that lists every method a skill may call; the new methods were not in it.
+- Retry reason: the tests' stand-ins are incomplete, not the game. Added plume, debris and puff to both stand-ins.
+- Outcome: 1854/1854 passed on the next run.
+- Earlier in the same task, a new test expected Leap's cast to throw earth. Its earth comes on landing (leapImpact), not on the cast, so the test now checks Execute and Thunderclap. Ice Nova's shards come from its spikes' onShatter, which the recorder does not run, so the test checks its mist instead.
+
+## 2026-12-12 — Pet visuals: the browser scripts could not call a pet at first
+- Task: pet visuals run. Iterations 1–3 (scratchpad bar/pets.mjs baseline screenshots).
+- Exact errors:
+  - progress.classId was null: the shared helper always entered the world as a warrior.
+  - castSkill(g, 'callwolf') returned false until data.skills.classId was 'ranger' and trained.callwolf was set.
+  - "Failed to resolve module specifier 'three'": a bare import inside page.evaluate.
+- Root cause: script set-up, not game code. The helper had no class parameter; holdsSkill reads data.skills.trained/learned and data.skills.classId; the page cannot resolve bare module names.
+- Retry reason / outcome: the helper now takes a classId. The script sets skills.classId and trained.callwolf, and does the camera maths with plain numbers. Pets are called and shot.
+
+## 2026-12-12 — Pet visuals: paw prints did not show in screenshots
+- Task: pet visuals run. Iterations 1–5 (browser checks of src/world/petFx.js).
+- Approach: screenshot a walking pet, then probe the print material.
+- Exact errors / findings:
+  - 6–8 prints were stamped, but none were visible. A centre-pixel readback showed almost no change.
+  - The page runs at about 2 fps under SwiftShader, and one screenshot takes seconds. The demo kept running on the real clock, so the prints (7 s life) had faded before capture.
+  - The centre of a paw texture is the gap between pad and toes, so the centre-pixel test was blind.
+  - Also found: at 0.17 m and alpha 0.5 the prints were too faint to read at play distance.
+- Root cause: test-harness timing and a weak probe, plus prints tuned too faint. The material was fine: the plain and fade shaders both render, and 1.2 m forced prints were clearly drawn.
+- Retry reason / outcome: the demo now runs on its own simulated clock and is frozen before capture. Prints are 0.2–0.24 m at alpha 0.72; boar and cheetah eyeshine is brighter and larger. All three kinds read in the screenshots.
+
+## 2026-12-12 — Pet visuals: a 1.2 m leap still left prints
+- Task: pet visuals run. Iteration 1 (tests/pet-fx.test.js "none mid-pounce").
+- Exact error: "8 !== 0" prints for a pet 1.2 m above the ground.
+- Root cause: groundAt treated any height over 0.6 m from the terrain as "standing on something the terrain does not know of" (a deck), so the leap looked like ground.
+- Retry reason / outcome: the deck tolerance is now 2 m, above a pounce's 1.6 m arc, and prints are skipped while the pet's own pounce flag is set. 7/7 pass.
+
+## 2026-12-12 — Exchange audit: test and harness failures on the way
+- Task: Exchange front-end/back-end audit. Iterations 1–3.
+- 1. server/tests/market-crypto.test.js, new expiry test. Error: "ReferenceError: Cannot access 'market' before initialization". Root cause: a local `const market` shadowed the imported helper. Retry: renamed it `wm`. Outcome: 5/5 pass.
+- 2. The SOL watcher test failed after the up-front tx check. Root cause: the old test stored an underpaying tx and then "fixed" the same signature, which is now refused (crypto_tx_mismatch). Retry: rewrote the test for the new behaviour (short-fee and stranger tx refused; an unseen sig stored, then settled). Outcome: pass.
+- 3. First re-quote limit counted quotes. Root cause: design, not code: it would block a buyer switching coins. Retry: a 30-minute window, then a wait until 2 h after the first quote. Outcome: tests pass.
+- 4. Local SQL scenario. Error: "ERROR: market_reserved" from market_listing_hold_guard(). Root cause: the test simulated a gold sale while the crypto hold was live, which the guard rightly blocks. Retry: expire the hold first (the real order of events). Outcome: unfilled as expected.
+- 5. Harness restart. Error: "listen EADDRINUSE: address already in use 0.0.0.0:8091". Root cause: the kill used `pgrep -f harness/world.mjs`, but the process was started as `node world.mjs`, so the old world kept running. Retry: restart script that kills `node world.mjs` by pid. Outcome: clean restarts.
+- 6. First two-row Browse card cut the price ("4g …"). Root cause: the skin's 6px plate border and pixel font make buttons much wider than the CSS padding suggests. Retry: price on two short lines, buttons shortened to "Buy 1" / "Buy all". Outcome: fits at 1280 and 390.
+- Review (latest failures): no three similar failures in this task. Lesson, again: harness processes must be found by the exact command line they were started with.
+
+## 2026-12-12 — Exchange audit merge: two files corrupted on main
+- Task: merge and publish the Exchange audit (#576). Iteration 1.
+- Exact error: main's merge of #576 (ec93a204, made outside this session) ended `supabase/migrations/20261212120000_exchange_crypto_fixes.sql` and `tests/market-request.test.js` with the line `GitHub API error 404: {"message":"Not Found",...}`. The SQL would fail to apply; the test file is a JS syntax error.
+- Root cause: the tool that merged #576 wrote a failed GitHub contents-API response into the two files that were new in the PR. Not from this branch: the branch head had clean files.
+- Retry reason / outcome: restored both files from the reviewed branch commit (4717bd6c) and merged the fix. No other file on main contained the error text (git grep).
+
+## 2026-12-12 — Referral audit: type check of the new sign-up helper
+- Task: referral system audit. Iteration 1.
+- Attempted approach: new `claimSignupReferral(userId, code, { url, serviceKey, fetchFn, timeoutMs } = {})` in supabase/functions/_shared/referrals.js, called from signup/index.ts.
+- Exact error: `deno check` — "TS2353 Object literal may only specify known properties, and 'url' does not exist in type '{ fetchFn?: ...; timeoutMs?: number }'" at signup/index.ts:74.
+- Root cause: Deno infers the options type of a plain-JS function from its defaults; `url` and `serviceKey` have none. The same pattern already errors on `grantWelcomePass`.
+- Retry reason / outcome: added a JSDoc @param type for the options. Error gone; signup, membership and admin now show only the errors main already had.
+- Review (latest failures): no three similar failures. Note: the edge functions have 5 pre-existing type errors that nobody checks (no deno in CI).
+
+## 2026-12-12 — Stable and mounts: build, harness and test failures on the way
+- Task: Gilantre riding stable, stable master, Bay Riding Horse and Alpha Warhorse, then gold prices and crypto purchase. Iterations 1–6 (the loop stayed inside the cap; the failures below are grouped, in the order they happened).
+- Model and building (iterations 1–2). Attempted: voxel horse, barding, walk-in stable built like the smithy. Defects found in screenshots, fixed and re-checked in the browser. Honest note: for these visual defects the exact error text was not recorded at the time, so none is invented here.
+  1. Speckled armour plates and stray face voxels on the alpha. Rein lines pointed the wrong way (fixed with `setFromUnitVectors`). Some boxes had zero voxels (wrong half-widths). `layReins` was given a null hand entry in an array that must not hold null.
+  2. Back collider at z −8.0625 left a gap in the hall; −7.9375 fits. Two quest spots (Elara's oak, Lyra's reed) fell inside the new stable site and were moved: oak (506,156) → (507,149.6), reed (486,156) → (475,153). The first version of the pad test failed with "`${id} is off the stable pad`", a message that read as the wrong way round; it was rewritten.
+  3. Screenshots too dark and the camera too steep to judge the model; lighting and pitch were changed in the harness only.
+- Harness errors (iterations 2–5), all in scratch scripts, none in the game:
+  1. `g.nearestNpc is not a function` — the real method is `nearestTalkNpc()`.
+  2. A script waited for an old button; `ERR_MODULE_NOT_FOUND` for 'three'; `Cannot find module 'playwright'` after NODE_PATH was overridden (the global NODE_PATH has it); a blocked `sleep 60`; a boot timeout because `/` is a landing page and the game is at `/play/`.
+  3. `TypeError: Cannot read properties of null (reading 'kind') at Game.applyWallet`. Root cause: main.js clears the saved account on every load, so the session must be written after boot.
+  4. Two-client check read the wrong structure (`g.remotes` is right) and then hit a World 1 server that was still running old code. Retry: restart it by its exact command line.
+  5. Core loop "mounted again: null". Root cause: Y was pressed while the hunter was mid-roll or mid-swing, and `rideBlock()` correctly says "Not while your hands are busy." Retry: wait for `state === 'idle'`. Outcome: pass.
+  6. Headless fps is 1.3–1.5, so fixed timers misjudge game time. Retry: every wait is on game state.
+  7. Crypto check: switching `g.wallet.kind` to 'email' before the village loop has run froze NPC proximity (Garrow never became the nearest talk NPC) and showed the "World 1 connection" overlay over the HUD. No page errors. Root cause: a test-only artifact of faking an account in a solo game. Retry: run everything that needs frames as a guest, flip to 'email' last, reopen the panel with `openRidingStable`, click through the DOM. Same harness: the stubbed function was routed by host (`localhost:5198`), but the page had already loaded the real project URL, so the call failed with "Failed to fetch". Retry: route `**/functions/v1/membership`. Outcome: pass.
+- Game defects found by the checks:
+  1. Panel class collision `rs-horse rs-horse` → classes are now `rs-kind-*`.
+  2. Alpha pace text overflowed → grid layout. Phone landscape pushed the button below the fold → max-height media rule. Touch button overlapped #tb-fury → moved. The touch wording put a kbd box around "the horseshoe button" → reworded.
+  3. Switching characters kept the hunter mounted → `rebindFromProgress` dismounts.
+  4. After the crypto change: a sync that gave both mounts made the level-99 alpha the active one for a level-60 hunter, so Y answered "You need level 99". Fixed: `claimMounts` keeps the mount already ridden, else the best one the level allows. Test added.
+- Tests that pinned old source text: `tests/gatepass-multichain.test.js` ("referral code box for newcomers") and `tests/membership-pass-codes.test.js` ("accepts free codes even without a connected Klever wallet") failed 2 of 1936 after the pay window learned about mounts: `...(isSlot ? [] : [codePanel, referPanel])` is now `...(oneTime ? [] : [...])` and `BUY` has a mount branch. Retry: updated both patterns to the new, intended code. Outcome: 1936/1936.
+- Local database scenario: the referral insert failed because `referrals.code` is NOT NULL; re-tested with a code. `initdb` was refused in the scratchpad; used a directory owned by the postgres user. A heredoc patch was blocked by the command safety check (it deleted nothing); the patch is now written to a file first.
+- Review (latest failures): the harness pattern repeats (wrong module path, session written too early, fixed waits instead of state waits, fake account in a solo game). Proposed improvement, needs approval and is NOT created: one shared browser-harness helper that resolves playwright, boots /play/, writes the session after boot, stubs functions by path, and offers `until(state)` polling instead of fixed waits.
+
+## 2026-12-12 — Pickaxe hold: two-handed and upside down (found issues)
+- Task: make pickaxes bigger and held one-handed, spike down, facing the ore. Iteration 1–2.
+- Attempted approach: iteration 1 changed only the size (PICK_SCALE 1.2). The owner then asked about the hold; browser probes of the slot axes showed two problems.
+- Exact error (observed):
+  - `weaponFamily({held:'ironpickaxe'})` returned 'heavy', so the pickaxe was drawn two-handed.
+  - Idle slot spike axis world y +0.955: the spike pointed up.
+  - At impact (mining u 0.62) the spike pointed up and back while the haft aimed into the rock.
+- Root cause:
+  - `/axe/` in weaponFamily matched "pickaxe" before any pick rule.
+  - `gripRoll` gave picks roll 0, so the spike (+y in the voxel sculpt) stood up like a sword's edge.
+- Retry reason / outcome: added a /pick/ → 'hammer' rule and gripRoll π for picks. Probes now show spike down 0.95 at rest and the spike leading the stroke into the ore. Tests guard both lines (mutation-checked).
+- Also: the core loop gave a weaker wraith hit than earlier runs (36→10 vs dead). A stashed-baseline run gave the same range (36→18, 36→14), so it is timing variance on the current main, not this change.
+- Review (latest failures): no three similar failures.
+## 2026-12-12 — Worn quiver: placement and capture retries
+- Task: show a worn quiver on the hunter's back (branch `claude/back-quiver-1797077853`). Iterations 1–6.
+- 1. Node probe run from the scratchpad.
+  - Error: "ERR_MODULE_NOT_FOUND: Cannot find package 'three'".
+  - Root cause: bare imports resolve from the script's folder, which is outside the repo.
+  - Retry / outcome: imported three by its absolute module path; the probes ran.
+- 2. First render: the quiver floated about 5 cm off a bare back.
+  - Root cause: it was placed against `backZ`, which is clamped to −0.18 m, behind the real body's back at −0.15 m.
+  - Retry / outcome: it now rests on the torso's own bounds (or the cape's) minus a small gap. A test checks it.
+- 3. The fletching could not be seen from the front.
+  - Root cause: the tube was short and the arrows stood low beside the head.
+  - Retry / outcome: a longer tube, longer arrows and a higher sling. The fletching now shows over the shoulder.
+- 4. The bare ranger's painted strap crossed the quiver in an X on the back.
+  - Root cause: the old strap ran over the other shoulder.
+  - Retry / outcome: mirrored it, and added a strap painted over any chest. Now there is one strap, from the quiver's shoulder to the opposite hip.
+- 5. Two fitting approaches abandoned, and both removed; the bounding-box rest stays.
+  - A tilt fit (`layQuiver`) lifted the foot about 6 cm to gain about 2 cm at the mouth.
+  - A footprint rest (`quiverRest`) gave the same depth as the bounding box in all 8 cases.
+- 6. Screenshots of the gear-screen paper doll from behind showed no quiver.
+  - Root cause: stale captures. A probe showed the viewer's model held the quiver (1 child), and a fresh capture showed it.
+  - Outcome: no code change.
+- Review (latest failures): no three similar failures. Lesson: probes outside the repo must import three by its absolute path.
+
+## 2026-12-12 — Menu publish: World 1 production verification failed on a timing test
+- Task: publish PR #588 (menu column without Skills and Catalog). Iteration 1.
+- Exact error (run 48986101664, step "Run client and live server tests", 1923 of 1924 passed): tests/landing-showcase.test.js:105, "the tour is the only hero: a failed or stalled frame is reloaded…", `+ undefined - '/play/?embed=tour&try=2'`.
+- Root cause (likely): the test waits a real 40 ms for a 20 ms stall timer (`stallMs: 20`, `firstWordMs: 20`) and then expects the second retry's frame. On a loaded CI runner the timers fire late and the frame is not there yet. Not caused by #588: the same suite passed on the PR's own CI, and the test passed 6 of 6 runs here and 4 of 4 under CPU load.
+- Retry reason / outcome: re-ran the failed job (test not skipped or changed). Attempt 2 of run 48986101664 passed, so the flake is confirmed; it passed 1924/1924.
+- Proposal (needs the owner's approval, no change made): give the test an injectable clock or wait on the frame instead of a fixed sleep.
+
+## 2026-12-12 — Landing tour test failed again on the next push run
+- Task: publish PR #589 (log only). Iteration 2 of the same flake.
+- Exact error (run 48987970679): the same `tests/landing-showcase.test.js:105`, `+ undefined - '/play/?embed=tour&try=2'`. So it failed on two of the last two push runs (and passed on a re-run), so it was not a rare flake.
+- Root cause: the test slept a real 40 ms for two chained 20 ms stall timers. The second stall comes due at the moment the sleep ends, so which fires first is a tie that a busy runner decides either way. When the stall wins, the tour is already "stuck" and `frames()[0]` is undefined.
+- Retry reason / outcome: fixed the test, not skipped: it now uses Node's mock timers and checks the boundaries exactly (19 ms: still try 1; 20 ms: try 2). Mutation check: doubling the stall time in tour.js makes it fail. Full suite 1924/1924, build and smoke ok. Replaces the proposal in the entry above.

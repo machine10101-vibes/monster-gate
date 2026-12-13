@@ -151,8 +151,6 @@
           <button class="mbtn" data-panel="bag" title="Inventory"><i class="ico bag"></i><kbd>B</kbd></button>
           <button class="mbtn" data-panel="gear" title="Character — equipped"><i class="ico gear"></i><kbd>E</kbd></button>
           <button class="mbtn" data-panel="stats" title="Hunter stats"><i class="ico stats"></i></button>
-          <button class="mbtn" data-panel="spellbook" title="Skill and spell book"><i class="ico tome"></i><kbd>G</kbd></button>
-          <button class="mbtn" data-panel="catalog"><i class="ico book"></i><kbd>C</kbd></button>
           <button class="mbtn" data-panel="quest"><i class="ico quest"></i><kbd>Q</kbd></button>
           <button class="mbtn" data-panel="map"><i class="ico map"></i><kbd>M</kbd></button>
           <button class="mbtn" data-panel="friends" title="Friends and party"><i class="ico friends"></i><kbd>P</kbd></button>
@@ -192,6 +190,7 @@
             <button id="tb-skill4" class="tbtn" data-act="skill4" aria-label="Skill 4"><b class="tb-num">4</b></button>
             <button id="tb-skill5" class="tbtn" data-act="skill5" aria-label="Skill 5"><b class="tb-num">5</b></button>
             <button id="tb-talk" class="tbtn talk hidden" data-act="talk"><i class="ico talk"></i></button>
+            <button id="tb-mount" class="tbtn hidden" data-act="mount" aria-label="Ride or dismount"><i class="ico horseshoe"></i></button>
           </div>
         </div>
       </div>
@@ -256,7 +255,6 @@
             <video
               id="load-video"
               muted
-              autoplay
               playsinline
               preload="auto"
               poster="../brand/loading-poster.jpg?v=5c1c7f140a3c"
@@ -271,7 +269,6 @@
                 if (!/[?&]embed=tour(&|$)/.test(location.search) || window.parent === window) return;
                 var v = document.getElementById('load-video');
                 if (!v) return;
-                v.removeAttribute('autoplay');
                 v.preload = 'none';
                 var src = v.querySelector('source');
                 if (src) src.remove();
@@ -306,29 +303,6 @@
       </div>
 
       <div id="title" class="hidden">
-        <div id="landing-portal" class="landing-portal is-poster">
-          <button type="button" id="landing-portal-hit" aria-label="Monster Gate portal">
-            <picture class="landing-portal-poster">
-              <source type="image/avif" srcset="../brand/portal-poster.avif" />
-              <source type="image/webp" srcset="../brand/portal-poster.webp" />
-              <img src="../brand/portal-poster.webp" width="480" height="480" alt="" decoding="async" draggable="false" aria-hidden="true" />
-            </picture>
-            <canvas id="landing-portal-canvas" class="landing-portal-canvas" width="320" height="320" hidden aria-hidden="true"></canvas>
-            <svg class="landing-portal-fallback" viewBox="0 0 100 100" hidden aria-hidden="true">
-              <defs>
-                <radialGradient id="mg-portal-glow" cx="50%" cy="50%" r="50%">
-                  <stop offset="0%" stop-color="#ff2a1a" stop-opacity="0.35" />
-                  <stop offset="70%" stop-color="#d2a756" stop-opacity="0.2" />
-                  <stop offset="100%" stop-color="#000" stop-opacity="0" />
-                </radialGradient>
-              </defs>
-              <circle cx="50" cy="50" r="46" fill="url(#mg-portal-glow)" />
-              <circle cx="50" cy="50" r="38" fill="none" stroke="#2a2228" stroke-width="8" />
-              <circle cx="50" cy="50" r="42" fill="none" stroke="#d2a756" stroke-width="1.6" />
-              <circle cx="50" cy="50" r="32" fill="none" stroke="#ff5030" stroke-width="1.2" opacity="0.8" />
-            </svg>
-          </button>
-        </div>
         <div class="title-inner mg-frame">
           <small>A 3D pixel monster hunting adventure</small>
           <h1>MONSTER <em>GATE</em></h1>

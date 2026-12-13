@@ -14,10 +14,11 @@ import { onEnchantHurt, phoenixRebirth } from '../systems/enchanting.js';
 import { showServerRiftChest } from '../world/rift.js';
 import { showCeilingVolley } from '../world/volcanoSpikes.js';
 import { syncWorldClock } from '../world/worldClock.js';
-import { PROTOCOL, TYPES, encode, parseFrame, parseWorldFlags, resolveWorldUrl } from './worldProtocol.js';
+import { localOnlyMonster } from '../entities/monsters.js';
+import { PROTOCOL, TYPES, HELLO_CAPS, encode, parseFrame, parseWorldFlags, resolveWorldUrl } from './worldProtocol.js';
 import { characterCreateServerMessage } from '../content/characterCreate.js';
 
-export { PROTOCOL, TYPES, encode, parseFrame, parseWorldFlags, resolveWorldUrl };
+export { PROTOCOL, TYPES, HELLO_CAPS, encode, parseFrame, parseWorldFlags, resolveWorldUrl };
 
 /** Min gap between move frames. 84 ms keeps a combat burst at or under MOVE_PER_SEC (12). */
 export const COMBAT_MOVE_GAP_MS = 84;
@@ -110,10 +111,7 @@ function localLook(game) {
   return look ? { ...look } : null;
 }
 
-/** A monster World 1 does not run: made by this browser alone (not a debug spawn, not one already dying). */
-export function localOnlyMonster(m) {
-  return !!m && !m.serverAuthoritative && !m.dead && !m.remove && !m.debugSpawn && !m.puppet;
-}
+export { localOnlyMonster };
 
 function toast(game, text, ms = 3200) {
   game?.hud?.toast?.(text, ms);
@@ -180,7 +178,35 @@ export class MmoClient {
     this.party = null;
     this.pendingPartyInvite = null;
     this.pvpBoard = null;
+    this.queue = null;
+    this.listeners = new Map();
     this.mountPvpBoard();
+  }
+
+  /** Subscribe to a World 1 frame the UI owns (queue_status, queue_admitted, idle_warning, idle_kick). */
+  on(type, handler) {
+    if (typeof handler !== 'function') return () => {};
+    const set = this.listeners.get(type) || new Set();
+    set.add(handler);
+    this.listeners.set(type, set);
+    return () => set.delete(handler);
+  }
+
+  emit(type, payload) {
+    try { this.view?.onWorldMessage?.(type, payload); } catch { /* view may not handle this yet */ }
+    try { this.game?.onWorldMessage?.(type, payload); } catch { /* game may not handle this yet */ }
+    for (const fn of this.listeners.get(type) || []) {
+      try { fn(payload); } catch { /* subscriber */ }
+    }
+    for (const fn of this.listeners.get('*') || []) {
+      try { fn(type, payload); } catch { /* subscriber */ }
+    }
+  }
+
+  leaveQueue() {
+    if (!this.ws || this.ws.readyState !== 1) return false;
+    this.ws.send(encode(TYPES.queue_leave, {}));
+    return true;
   }
 
   mountPvpBoard() {
@@ -488,6 +514,7 @@ export class MmoClient {
       try { prev.close(); } catch { /* already closing */ }
     }
     this.you = null;
+    this.forgetWorldMonsters();
     this.setStatus(this.attempt ? 'reconnecting' : 'connecting');
     let ws;
     try {
@@ -505,6 +532,7 @@ export class MmoClient {
         token,
         name: localName(this.game),
         look: localLook(this.game),
+        caps: HELLO_CAPS,
       };
       if (this.resumeToken) payload.resume = this.resumeToken;
       ws.send(encode(TYPES.hello, payload));
@@ -513,7 +541,9 @@ export class MmoClient {
     const onClose = (event) => {
       if (this.ws !== ws) return;
       this.stopPing();
+      this.settleMarket();
       this.you = null;
+      this.forgetWorldMonsters();
       console.info('World socket closed', event?.code, event?.reason || '');
       this.ws = null;
       if (!this.closed && !this.fatal && !this.authHold && !this.authRetrying && !this.replacedHold) this.schedule();
@@ -548,6 +578,29 @@ export class MmoClient {
   onFrame(raw) {
     const msg = parseFrame(raw);
     if (!msg) return;
+    if (msg.type === TYPES.queue_status) {
+      this.queue = { position: Number(msg.position) || 0, etaMinutes: msg.etaMinutes == null ? null : Number(msg.etaMinutes) };
+      this.startPing();
+      this.setStatus('queued', this.queue);
+      this.emit(TYPES.queue_status, this.queue);
+      return;
+    }
+    if (msg.type === TYPES.queue_admitted) {
+      this.queue = null;
+      this.emit(TYPES.queue_admitted, msg);
+      this.setStatus('connecting');
+      return;
+    }
+    if (msg.type === TYPES.idle_warning) {
+      toast(this.game, 'Still there? Move or act within a minute to stay in World 1.', 6000);
+      this.emit(TYPES.idle_warning, msg);
+      return;
+    }
+    if (msg.type === TYPES.idle_kick) {
+      toast(this.game, 'Left World 1 after being idle, to free a place for waiting hunters.', 8000);
+      this.emit(TYPES.idle_kick, msg);
+      return;
+    }
     if (msg.type === 'pvp_queue') {
       if (msg.status === 'queued') this.pvpQueueMode = msg.mode;
       else if (msg.status === 'cancelled' || msg.status === 'matched') { this.pvpQueueMode = null; this.pvpProposalId = null; }
@@ -691,7 +744,7 @@ export class MmoClient {
       const player = this.game?.player;
       if (player && Number.isFinite(Number(msg.hp))) {
         player.hp = Math.max(0, Number(msg.hp));
-        player.hurtT = Math.max(player.hurtT || 0, 0.35);
+        if (!msg.evaded) player.hurtT = Math.max(player.hurtT || 0, 0.35);
         // The burst of the blow, from the monster that struck, on this screen and every screen nearby.
         const by = (this.game.monsters || []).find((m) => m?.serverId && String(m.serverId) === String(msg.monster_id));
         // A blow that comes from a point of its own (a ceiling spike) bursts and knocks back from there.
@@ -715,7 +768,9 @@ export class MmoClient {
         if (Number(msg.damage) > 0 && player.hp > 0 && !player.dead) onEnchantHurt(this.game, by ? by.x : player.pos.x, by ? by.z : player.pos.z);
         if (player.hp === 0 && !player.dead && !phoenixRebirth(this.game)) player.die();
         const [sx, sy] = this.game.screenOf(player.pos.x, player.pos.y + 1.9, player.pos.z);
-        this.game?.hud?.floatText?.(sx, sy, `-${msg.damage}`, 'hurt');
+        // Upgraded armor turned the blow aside (server/world.js hurtByMonster).
+        if (msg.evaded) this.game?.hud?.floatText?.(sx, sy, 'Evaded', 'gold');
+        else this.game?.hud?.floatText?.(sx, sy, `-${msg.damage}`, 'hurt');
         this.game?.refreshHud?.();
       }
       return;
@@ -851,7 +906,11 @@ export class MmoClient {
       syncWorldClock(msg.world_ms);
       this.authRetried = false;
       this.attempt = 0;
+      this.queue = null;
       this.you = msg.you || null;
+      // A new session: the monster list is told afresh, and this browser's own monsters are culled again.
+      this.forgetWorldMonsters();
+      this.game?.spawner?.resetOnlineCull?.();
       // A new session: World 1 tells the ground items in view afresh.
       this.game?.clearGroundItems?.();
       this.updatePvpBoard();
@@ -859,6 +918,8 @@ export class MmoClient {
       this.features = Array.isArray(msg.features) ? msg.features.slice() : [];
       this.canSaveLogoutPosition = msg.logout_position === true;
       this.canSplitMarket = msg.market_dual_prices === true;
+      this.canCryptoMarket = msg.market_crypto === true;
+      if (this.canCryptoMarket) setTimeout(() => this.game?.checkCryptoDeliveries?.(), 4000);
       this.startPing();
       if (this.game?.riftRun?.serverOwned && msg.pose?.zone !== 'rift') this.game.leaveRiftFromServer?.();
       this.syncAuthoritativeMonsters();
@@ -1002,10 +1063,14 @@ export class MmoClient {
     const world = this.game?.world;
     if (!nodes.length || !world) return;
     for (const local of [...(world.rockNodes || []), ...(world.treeNodes || []), ...(world.fishSpots || [])]) {
+      // An ore rock matches by its own ore (`home`): while it is a silver or gold deposit its `type` is not its own.
+      const kindOf = (n) => n.home || n.type;
       const remote = nodes.find((entry) => entry.id === local.serverId)
-        || nodes.find((entry) => entry.type === local.type && !String(entry.id).startsWith('wt:') && Math.hypot((entry.x || 0) - local.x, (entry.z || 0) - local.z) < 1.5);
+        || nodes.find((entry) => kindOf(entry) === kindOf(local) && !String(entry.id).startsWith('wt:') && Math.hypot((entry.x || 0) - local.x, (entry.z || 0) - local.z) < 1.5);
       if (!remote) continue;
       local.serverId = remote.id;
+      // World 1 grew this rock back as a silver or gold deposit, or back as its own ore: redraw it.
+      if (remote.kind === 'mine' && remote.type && remote.type !== local.type && local.home) world.retypeRock?.(local, remote.type);
       const ready = remote.ready !== false;
       const wasReady = local.ready !== false;
       if (local.respawnT != null) {
@@ -1046,6 +1111,16 @@ export class MmoClient {
     if (!this.rewardSnapshot || !this.game?.player) return;
     this.game.syncServerRewardState?.(this.rewardSnapshot);
     this.rewardSnapshot = null;
+  }
+
+  /**
+   * Between sessions the last session's monster list is stale: matching against it would adopt monsters this
+   * browser refilled while the socket was down, and dropping by it would act before the new world has spoken.
+   * Until the new session's first snapshot, nothing is adopted or dropped by it.
+   */
+  forgetWorldMonsters() {
+    this.entitiesSeen = false;
+    this.entities = { ...this.entities, monsters: [] };
   }
 
   syncAuthoritativeMonsters() {
@@ -1382,14 +1457,24 @@ export class MmoClient {
       && this.ws?.readyState === 1 && this.you?.guest === false;
   }
 
+  /** Answers every Exchange request still waiting when the socket goes: the outcome is unknown, not refused. */
+  settleMarket() {
+    for (const [id, pending] of this.pendingMarket) {
+      clearTimeout(pending.timer);
+      this.pendingMarket.delete(id);
+      pending.resolve({ ok: false, code: 'market_unknown' });
+    }
+  }
+
   /** One Exchange request; resolves with the server's market_result (ok, code and data). */
   marketRequest(type, body = {}) {
     if (!this.marketReady) return Promise.resolve({ ok: false, code: 'market_offline' });
     const request_id = `market_${++this.marketSeq}`;
     return new Promise((resolve) => {
+      // No answer in time: World 1 may still have made the trade, so say so instead of "try again".
       const timer = setTimeout(() => {
         this.pendingMarket.delete(request_id);
-        resolve({ ok: false, code: 'market_busy' });
+        resolve({ ok: false, code: 'market_unknown' });
       }, 12000);
       this.pendingMarket.set(request_id, { resolve, timer });
       try {
@@ -1571,6 +1656,7 @@ export class MmoClient {
     this.stopPing();
     this.stopTokenWatch();
     clearTimeout(this.timer);
+    this.settleMarket();
     for(const [id,pending] of this.pendingSocial){clearTimeout(pending.timer);pending.resolve({ok:false,code:'offline',message:'World connection closed before the action was confirmed.'});this.pendingSocial.delete(id);}
     if (this.ws) {
       try { this.ws.close(); } catch { /* already closing */ }

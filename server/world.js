@@ -24,6 +24,7 @@ import { FISH, GOODS, LEVEL_SKILLS, ROCKS, TREES, TREE_RARES, levelForXp, oreStr
 import { ITEMS } from '../src/data/items.js';
 import { METALS } from '../src/data/metals.js';
 import { healCap } from '../src/data/healing.js';
+import { evadeFromUpgrades, normalizeUpgrades, rollDepositType } from '../src/data/preciousMetals.js';
 import { isPortalLanding, TOWN_RETURN } from '../src/data/portals.js';
 import { CLASSES, SKILLS } from '../src/data/skills.js';
 import { COMBAT_STATS, armorReduction, mitigatedDamage, monsterHitDamage, normalizeFocus, strengthMultiplier } from '../src/data/combatStats.js';
@@ -35,6 +36,7 @@ import { riftChestGold, riftChestGoods, riftScale, riftWaveSpawns, RIFT_COOLDOWN
 import { WorldTrade } from './trade.js';
 import { WorldMarket } from './market.js';
 import { WorldGround } from './ground.js';
+import { createJoinQueue, createConnTracker, createStaffLookup, clientIp, isMeaningfulInput, parseMaxConnPerIp } from './queue.js';
 import { GIANT_BUDGE_COOLDOWN, GIANT_BUDGE_RAGE, GIANT_BUDGE_SKILLS, GIANT_BUDGE_STATES, giantSkillHits, pickGiantSkill } from '../src/data/giantBudge.js';
 import { BUDGE_NEST } from '../src/data/budgeNest.js';
 import { VARKARN_COOLDOWN, VARKARN_RAGE, VARKARN_REGROW, VARKARN_SKILLS, VARKARN_STATES, varkarnSkillHits, pickVarkarnSkill } from '../src/data/varkarn.js';
@@ -56,6 +58,7 @@ import { ENCHANT_BY_ID, armorGuards } from '../src/data/enchanting.js';
 import { CHICKEN_FLEE_RANGE, CHICKEN_LEASH, CHICKEN_RUN, CHICKEN_WALK } from '../src/data/chickens.js';
 import { CEILING_DENS, CEILING_SPIKES, ceilingCooldown, ceilingOf, inCeilingChamber, packVolley, rollVolley, spikeImpactAt, underSpike } from '../src/data/ceilingSpikes.js';
 import { casDenCell, casDenStep } from '../src/data/casindoraDens.js';
+import { FACE_TO_STRIKE, angDiff, brake, idleStep, motionProfile, noticing, spaceApart, steer, turnToward } from './monsterMotion.js';
 
 /** An armor guard is claimed this soon after the blow that fired it (claimGuard), and no more are banked than this. */
 const GUARD_CLAIM_MS = 1500;
@@ -107,7 +110,8 @@ const QUAGMAW_KIT = {
 /** Grimthresh's hurled bale is judged where it comes down; `pyre` is his only once he is enraged. */
 const GRIMTHRESH_KIT = { skills: GRIMTHRESH_SKILLS, cooldown: GRIMTHRESH_COOLDOWN, rage: GRIMTHRESH_RAGE, hits: grimthreshSkillHits, pick: pickGrimthreshSkill, ring: GRIMTHRESH_DEN.ring, speed: 2.5, lunge: GRIMTHRESH_LUNGE };
 import { FISHING_CHARTER as CHARTER, inFishingCharter } from '../src/data/fishingCharter.js';
-import { TIDE_DEN, inGrandiosePool } from '../src/data/tideDen.js';
+import { TIDE_DEN, inGrandiosePool, inTideDen, onTideGround } from '../src/data/tideDen.js';
+import { darksycleFloorAt, inDarksycleDen } from '../src/data/darksycleDen.js';
 
 /** World trees: `wt:<type>:<x>:<z>` (positions on the half unit), as src/world/woodland.js names them. */
 const WORLD_TREE_ID = /^wt:([a-z]+):(-?\d+(?:\.5)?):(-?\d+(?:\.5)?)$/;
@@ -229,7 +233,7 @@ export function unknownLooks(msg) {
   const show = msg?.show;
   if (!show || typeof show !== 'object') return out;
   if (typeof msg.weapon === 'string' && msg.weapon && !gearById(msg.weapon) && LOOK_ID.test(show.held)) out.held = show.held;
-  for (const slot of ['helm', 'chest', 'arms', 'legs', 'boots', 'shield', 'book', 'neck', 'cape']) {
+  for (const slot of ['helm', 'chest', 'arms', 'legs', 'boots', 'shield', 'book', 'neck', 'cape', 'quiver']) {
     const id = msg.armor?.[slot];
     const look = show.armor?.[slot];
     if (typeof id === 'string' && id && !gearById(id) && LOOK_ID.test(look)) out.armor[slot] = look;
@@ -251,15 +255,31 @@ function worldCombatItem(player) {
  * Returns false when the step would enter a wall, a lake, lava or another den.
  */
 function stepInstanceMonster(monster, x, z) {
-  const ok = casDenStep(monster.homeX ?? monster.x, monster.homeZ ?? monster.z, x, z);
+  const homeX = monster.homeX ?? monster.x;
+  const homeZ = monster.homeZ ?? monster.z;
+  const floor = denFloorStep(monster.type, homeX, homeZ, x, z);
+  if (floor === null) return false;
+  const ok = casDenStep(homeX, homeZ, x, z);
   if (ok === false) return false;
   monster.x = x;
   monster.z = z;
+  if (floor !== undefined) monster.y = floor;
   if (ok === true) {
     const cell = casDenCell(x, z);
     if (cell) monster.y = cell.floor;
   }
   return true;
+}
+
+/**
+ * The floor under a step by a monster of the Darksycle Den or the Drowned Grotto: its height, null where the step
+ * would go into the cave wall or the grotto's water (Grandiose swims, so his pool is his), undefined for any other
+ * monster (its den does not check).
+ */
+export function denFloorStep(type, homeX, homeZ, x, z) {
+  if (inDarksycleDen(homeX, homeZ)) return darksycleFloorAt(x, z);
+  if (type !== 'grandiose' && inTideDen(homeX, homeZ)) return onTideGround(x, z) ? TIDE_DEN.floor : null;
+  return undefined;
 }
 
 function resumeToken() {
@@ -312,6 +332,10 @@ export class World {
     /** Dice for the ceiling-spike volleys (tests pass their own). */
     this.spikeRandom = opts.spikeRandom || Math.random;
     this.nodeRandom = opts.nodeRandom || Math.random;
+    // The roll that turns a regrown ore rock into a silver or gold deposit (src/data/preciousMetals.js).
+    this.depositRandom = opts.depositRandom || Math.random;
+    // The roll for a monster's blow missing a hunter whose armor carries silver or gold upgrades.
+    this.evadeRandom = opts.evadeRandom || Math.random;
     this.combatLoot = opts.combatLoot || createCombatLoot({
       monsters: this.monsters,
       players: this.players,
@@ -371,10 +395,34 @@ export class World {
       inviteTtl: opts.inviteTtl,
     });
     this.pvp = opts.pvp || createPvpRuntime(this, { random: opts.combatRandom });
-    this.market = new WorldMarket(this);
+    this.market = new WorldMarket(this, { chain: opts.cryptoChain });
     this.trade = new WorldTrade(this);
     // Items dropped from bags: one list for the whole world (server/ground.js).
     this.ground = new WorldGround(this);
+    this.staffLookup = opts.staffLookup || createStaffLookup({
+      now: this.now,
+      ttlMs: opts.staffCacheMs,
+      lookup: typeof opts.isStaff === 'function'
+        ? opts.isStaff
+        : (userId) => this.persist?.isSupportStaff?.(userId),
+    });
+    this.joinQueue = opts.joinQueue || createJoinQueue({
+      env: this.env,
+      now: this.now,
+      maxPlayers: opts.maxPlayers,
+      graceMs: opts.queueGraceMs,
+      idleKickMs: opts.idleKickMs,
+      idleKickLegacyMs: opts.idleKickLegacyMs,
+      idleWarningMs: opts.idleWarningMs,
+      statusThrottleMs: opts.queueStatusThrottleMs,
+      isStaff: (userId) => this.staffLookup.peek(userId),
+      onStatus: (session, payload) => {
+        if (session?.ws) send(session.ws, TYPES.queue_status, payload);
+      },
+    });
+    this.conns = opts.conns || createConnTracker({
+      maxPerIp: parseMaxConnPerIp(this.env, opts.maxConnPerIp),
+    });
   }
 
   async idle() {
@@ -457,15 +505,18 @@ export class World {
       void this.saveAll().catch((err) => console.warn('periodic save', err?.message || err));
     }, SAVE_MS);
     if (this.saveTimer.unref) this.saveTimer.unref();
+    this.market.startWatcher();
   }
 
   stop() {
+    this.market.stopWatcher();
     if (this.timer) clearInterval(this.timer);
     if (this.saveTimer) clearInterval(this.saveTimer);
     if (this.statTimer) clearInterval(this.statTimer);
     this.statTimer = null;
     this.timer = null;
     this.saveTimer = null;
+    this.joinQueue?.stop?.();
   }
 
   get size() {
@@ -490,16 +541,26 @@ export class World {
     send(session.ws, errorFrame('zone_full', `${name} is full (${cap} hunters). Try another town or try again later.`));
   }
 
-  accept(ws) {
+  accept(ws, req) {
+    const ip = clientIp(req);
+    if (!this.conns.allowed(ip)) {
+      send(ws, errorFrame('rate', 'Too many connections from this network.'));
+      closeWith(ws, CLOSE_POLICY, 'Too many connections');
+      return;
+    }
     const session = {
       ws,
+      ip,
       id: '',
       helloAt: this.now(),
       last: this.now(),
       limiter: createLimiter(this.now),
       preAuth: createBucket(PRE_AUTH_PER_SEC, PRE_AUTH_BURST, this.now),
       authed: false,
+      staff: false,
+      caps: { queue: false, idle: false },
     };
+    this.conns.add(session);
     ws.on('message', (data) => {
       void this.onMessage(session, data);
     });
@@ -539,6 +600,12 @@ export class World {
       return;
     }
     try {
+      if (session.queued) {
+        if (msg.type === TYPES.ping) send(session.ws, TYPES.pong, { t: msg.t ?? this.now(), world_ms: this.now() });
+        else if (msg.type === TYPES.queue_leave || msg.type === TYPES.leave) this.leaveJoinQueue(session);
+        // Anything else is dropped. Floods still hit the pre-auth bucket and close the socket.
+        return;
+      }
       if (!session.authed) {
         if (msg.type !== TYPES.hello) throw new ProtocolError('protocol', 'Say hello first.');
         if (session.authenticating) return;
@@ -546,6 +613,11 @@ export class World {
         try { await this.hello(session, msg); } finally { session.authenticating = false; }
         return;
       }
+      if (isMeaningfulInput(msg, session)) {
+        session.lastInput = this.now();
+        session.idleWarned = false;
+      }
+      if (msg.type === TYPES.queue_leave) return;
       if (msg.type === TYPES.move) this.move(session, msg);
       else if (msg.type === TYPES.chat && msg.channel === 'whisper') await this.social.handle(session,{...msg,type:'whisper'});
       else if (msg.type === TYPES.chat && msg.channel === 'party') this.partyChat(session, msg);
@@ -653,6 +725,9 @@ export class World {
     }
     if (session.helloTimer) clearTimeout(session.helloTimer);
     if (session.gone || session.ws.readyState !== WebSocket.OPEN) return;
+    session.caps = hello.caps || { queue: false, idle: false };
+    const staff = await this.staffLookup.isStaff(ident.userId);
+    session.staff = staff;
 
     const existing = this.byUser.get(ident.userId);
     // A device that was logged out by a newer login reconnects on its own with its old resume token (older game
@@ -670,6 +745,52 @@ export class World {
       await this.drop(existing, true);
     }
 
+    const queued = this.joinQueue.entry(ident.userId);
+    if (queued) {
+      const previous = this.joinQueue.attach(queued, session, hello, ident);
+      if (previous && previous !== session) {
+        previous.queued = false;
+        previous.gone = true;
+        this.conns.remove(previous);
+        send(previous.ws, errorFrame('replaced', 'Your hunter signed in from another tab or device.'));
+        closeWith(previous.ws, CLOSE_POLICY, 'Replaced');
+      }
+      if (staff || this.joinQueue.hasRoom(this.players)) {
+        this.joinQueue.remove(queued);
+        if (!staff) this.joinQueue.reserve(ident.userId);
+        if (session.caps.queue) send(session.ws, TYPES.queue_admitted, {});
+        try {
+          await this.admit(session, hello, ident);
+        } finally {
+          this.joinQueue.release(ident.userId);
+        }
+        this.joinQueue.flushStatuses();
+        return;
+      }
+      this.joinQueue.pushStatus(queued, true);
+      this.warnLegacyQueue(session);
+      return;
+    }
+
+    if (!staff && !this.joinQueue.hasRoom(this.players)) {
+      const row = this.joinQueue.enqueue(session, hello, ident);
+      this.joinQueue.pushStatus(row, true);
+      this.warnLegacyQueue(session);
+      return;
+    }
+
+    if (!staff) this.joinQueue.reserve(ident.userId);
+    try {
+      await this.admit(session, hello, ident);
+    } finally {
+      this.joinQueue.release(ident.userId);
+    }
+    if (!session.authed && !session.queued && !session.gone) void this.tryAdmit();
+  }
+
+  async admit(session, hello, ident) {
+    if (session.gone || session.ws.readyState !== WebSocket.OPEN) return;
+    session.queued = false;
     const slot = this.takeResume(hello, ident);
 
     let row = null;
@@ -734,7 +855,10 @@ export class World {
     }
     session.guest = false;
     session.authed = true;
+    session.queued = false;
     session.resumed = !!slot;
+    session.lastInput = this.now();
+    session.idleWarned = false;
     session.interest = new Map();
     session.lastOnline = -1;
     const appear = appearanceFromState(row?.state);
@@ -790,6 +914,7 @@ export class World {
       features: ident.guest ? ['party'] : this.social.features,
       logout_position: true,
       market_dual_prices: true,
+      market_crypto: this.market.cryptoReady(),
       world_ms: this.now(),
       resources: this.resourceEdits,
     });
@@ -808,6 +933,57 @@ export class World {
     }
     this.dirty.add(session.id);
     await this.social.onJoin(session);
+  }
+
+  /**
+   * Transitional: clients that do not advertise `caps: ['queue']` still get the join-time
+   * `error` `zone_full` the live Gate-is-full / retry card already understands.
+   * TODO: remove warnLegacyQueue once that client is live everywhere.
+   */
+  warnLegacyQueue(session) {
+    if (session?.caps?.queue) return;
+    const cap = this.joinQueue.maxPlayers;
+    send(session.ws, errorFrame('zone_full', `World 1 is full (${cap} hunters).`));
+  }
+
+  leaveJoinQueue(session) {
+    const row = this.joinQueue.leave(session.userId);
+    session.queued = false;
+    session.gone = true;
+    if (session.ws.readyState === WebSocket.OPEN) session.ws.close();
+    if (row) this.joinQueue.flushStatuses();
+  }
+
+  async tryAdmit() {
+    if (this._admitting) {
+      this._admitAgain = true;
+      return;
+    }
+    this._admitting = true;
+    try {
+      do {
+        this._admitAgain = false;
+        this.joinQueue.expire(this.now());
+        while (this.joinQueue.hasRoom(this.players)) {
+          const row = this.joinQueue.takeHeadIfReady();
+          if (!row?.session) break;
+          const session = row.session;
+          const ident = row.ident;
+          if (session.gone || session.ws.readyState !== WebSocket.OPEN) continue;
+          if (!session.staff) this.joinQueue.reserve(ident.userId);
+          session.queued = false;
+          send(session.ws, TYPES.queue_admitted, {});
+          try {
+            await this.admit(session, row.hello, ident);
+          } finally {
+            this.joinQueue.release(ident.userId);
+          }
+          this.joinQueue.flushStatuses();
+        }
+      } while (this._admitAgain);
+    } finally {
+      this._admitting = false;
+    }
   }
 
   nearbyPlayers(session) {
@@ -853,6 +1029,8 @@ export class World {
         const loadout = cleanGear(hunt);
         session.combatWeapon = loadout.weapon;
         session.combatArmor = loadout.armor;
+        // Silver and gold upgrades from the account save: each step on worn armor is 1% to evade a monster's blow.
+        session.combatUpgrades = normalizeUpgrades(hunt?.upgrades);
         // The saved World 1 record follows the hunter's own save: what they wear and how they look. A live gear
         // report (gearReport) is newer than the account save, so once one has come it wins.
         if (!session.gear) {
@@ -1138,6 +1316,9 @@ export class World {
     if (monster.rift && (x < 1600 || x >= 1636 || z < 800 || z >= 836)) return;
     // Casindora's instances: a controlled step still has to be open floor, not a wall, lake or lava.
     if (casDenStep(monster.homeX, monster.homeZ, x, z) === false) return;
+    // The Darksycle Den and the Drowned Grotto: no step into the cave wall or the water.
+    const denFloor = denFloorStep(monster.type, monster.homeX, monster.homeZ, x, z);
+    if (denFloor === null) return;
     if (Math.hypot(x - session.x, z - session.z) > (monster.aggro || 12) + 14) {
       if (monster.controllerId === session.id) monster.controllerId = null;
       return;
@@ -1147,7 +1328,7 @@ export class World {
     monster.lastMoveAt = t;
     monster.x = x;
     const stood = casDenCell(x, z);
-    monster.y = stood ? stood.floor : y;
+    monster.y = stood ? stood.floor : denFloor ?? y;
     monster.z = z;
     monster.yaw = ((yaw % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
     if (typeof msg.state === 'string' && /^[a-z][a-z0-9_]{0,23}$/.test(msg.state)) monster.state = msg.state;
@@ -1743,11 +1924,23 @@ export class World {
 
   drop(session, closeSocket = false) {
     if (session.gone) return;
+    this.conns.remove(session);
+    if (session.queued) {
+      session.gone = true;
+      if (session.helloTimer) clearTimeout(session.helloTimer);
+      if (closeSocket) this.joinQueue.leave(session.userId);
+      else this.joinQueue.markDisconnected(session);
+      if (closeSocket && session.ws.readyState === WebSocket.OPEN) session.ws.close();
+      this.joinQueue.flushStatuses();
+      if (this.timer) void this.tryAdmit();
+      return;
+    }
     this.pvp.disconnect(session);
     this.trade.leave(session);
     session.gone = true;
     if (session.helloTimer) clearTimeout(session.helloTimer);
     if (session.authed && session.id) {
+      const occupiedSlot = this.players.get(session.id) === session && !session.staff;
       this.players.delete(session.id);
       if (this.byUser.get(session.userId) === session) this.byUser.delete(session.userId);
       this.dirty.delete(session.id);
@@ -1771,6 +1964,10 @@ export class World {
       }
       const saved = this.persistPose(session, true);
       if (closeSocket && session.ws.readyState === WebSocket.OPEN) session.ws.close();
+      if (occupiedSlot) {
+        this.joinQueue.recordSlotOpen();
+        if (this.timer) void this.tryAdmit();
+      }
       return saved;
     }
     if (closeSocket && session.ws.readyState === WebSocket.OPEN) session.ws.close();
@@ -1800,6 +1997,8 @@ export class World {
 
   /** Keep shared monsters alive when their controlling browser pauses or closes. */
   tickUncontrolledMonsters(t) {
+    // Monsters on the move this tick, spaced apart once all have stepped (server/monsterMotion.js).
+    const moving = [];
     for (const monster of this.monsters) {
       if (monster.dead || monster.hp <= 0) continue;
       const controller = this.players.get(monster.controllerId);
@@ -1821,7 +2020,7 @@ export class World {
       const target = [...this.players.values()]
         .filter((player) => !player.gone && player.hp > 0 && inAoi(player, monster, monster.aggro || 12))
         .sort((a, b) => Math.hypot(a.x - monster.x, a.z - monster.z) - Math.hypot(b.x - monster.x, b.z - monster.z))[0];
-      const previous = { x: monster.x, z: monster.z, state: monster.state, hp: monster.hp };
+      const previous = { x: monster.x, z: monster.z, state: monster.state, hp: monster.hp, yaw: monster.yaw || 0 };
       const dx = target ? target.x - monster.x : (monster.homeX ?? monster.x) - monster.x;
       const dz = target ? target.z - monster.z : (monster.homeZ ?? monster.z) - monster.z;
       const distance = Math.hypot(dx, dz);
@@ -1829,52 +2028,62 @@ export class World {
         // Stunned or flinching: no step, no strike (solo monsters do the same).
         if (['windup', 'attack'].includes(monster.state) || GIANT_BUDGE_STATES.has(monster.state) || BELLWARDEN_STATES.has(monster.state) || MORROW_STATES.has(monster.state) || VELTHRA_STATES.has(monster.state) || SKYREND_STATES.has(monster.state) || QUAGMAW_STATES.has(monster.state) || GRIMTHRESH_STATES.has(monster.state)) monster.state = 'recover';
         monster.recoverAt = Math.max(monster.recoverAt || 0, monster.stunUntil);
+        monster.mv = 0;
         if (monster.state !== previous.state) this.dirtyMonsters.add(monster.id);
         continue;
       }
       if (monster.type === 'giantbudgedragon') {
         this.tickGiantBudge(monster, target, distance, dx, dz, dt, t);
-        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || oldControllerId) this.dirtyMonsters.add(monster.id);
+        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || monster.yaw !== previous.yaw || oldControllerId) this.dirtyMonsters.add(monster.id);
         continue;
       }
       if (monster.type === 'varkarn') {
         this.tickVarkarn(monster, target, distance, dx, dz, dt, t);
-        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || monster.hp !== previous.hp || oldControllerId) this.dirtyMonsters.add(monster.id);
+        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || monster.hp !== previous.hp || monster.yaw !== previous.yaw || oldControllerId) this.dirtyMonsters.add(monster.id);
         continue;
       }
       if (monster.type === 'morrowgaunt') {
         this.tickMorrowgaunt(monster, target, distance, dx, dz, dt, t);
-        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || oldControllerId) this.dirtyMonsters.add(monster.id);
+        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || monster.yaw !== previous.yaw || oldControllerId) this.dirtyMonsters.add(monster.id);
         continue;
       }
       if (monster.type === 'bellwarden') {
         this.tickBellwarden(monster, target, distance, dx, dz, dt, t);
-        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || monster.hp !== previous.hp || oldControllerId) this.dirtyMonsters.add(monster.id);
+        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || monster.hp !== previous.hp || monster.yaw !== previous.yaw || oldControllerId) this.dirtyMonsters.add(monster.id);
         continue;
       }
       if (monster.type === 'velthra') {
         this.tickVelthra(monster, target, distance, dx, dz, dt, t);
-        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || oldControllerId) this.dirtyMonsters.add(monster.id);
+        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || monster.yaw !== previous.yaw || oldControllerId) this.dirtyMonsters.add(monster.id);
         continue;
       }
       if (monster.type === 'skyrend') {
         this.tickSkyrend(monster, target, distance, dx, dz, dt, t);
-        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || oldControllerId) this.dirtyMonsters.add(monster.id);
+        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || monster.yaw !== previous.yaw || oldControllerId) this.dirtyMonsters.add(monster.id);
         continue;
       }
       if (monster.type === 'quagmaw') {
         this.tickQuagmaw(monster, target, distance, dx, dz, dt, t);
-        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || oldControllerId) this.dirtyMonsters.add(monster.id);
+        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || monster.yaw !== previous.yaw || oldControllerId) this.dirtyMonsters.add(monster.id);
         continue;
       }
       if (monster.type === 'grimthresh') {
         this.tickGrimthresh(monster, target, distance, dx, dz, dt, t);
-        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || oldControllerId) this.dirtyMonsters.add(monster.id);
+        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || monster.yaw !== previous.yaw || oldControllerId) this.dirtyMonsters.add(monster.id);
         continue;
       }
       // Grandiose bites from the water: his jaws reach far past his body's centre, and he never leaves his pool.
       const swimmer = monster.type === 'grandiose';
       const reach = swimmer ? TIDE_DEN.biteReach + 2.6 * TIDE_DEN.scale : 2.5;
+      const motion = motionProfile(monster);
+      const toTarget = target ? Math.atan2(dx, dz) : monster.yaw || 0;
+      // A step lands in the pool for Grandiose, inside its leash for the rest, and on a den's floor; else it stops.
+      const tryStep = (next) => {
+        if (!next) return;
+        const inside = swimmer ? inGrandiosePool(next.x, next.z) : Math.hypot(next.x - (monster.homeX ?? next.x), next.z - (monster.homeZ ?? next.z)) <= 36;
+        if (inside && (stepInstanceMonster(monster, next.x, next.z) || stepInstanceMonster(monster, next.x, monster.z) || stepInstanceMonster(monster, monster.x, next.z))) return;
+        monster.mv = 0;
+      };
       if (monster.state === 'windup' && t >= (monster.attackAt || 0)) {
         monster.state = 'attack';
         monster.recoverAt = t + 350;
@@ -1887,25 +2096,38 @@ export class World {
       } else if (monster.state === 'recover' && t >= (monster.recoverAt || 0)) {
         monster.state = target ? 'chase' : 'idle';
       } else if (!['windup', 'attack', 'recover'].includes(monster.state)) {
-        if (target && distance <= reach) {
-          monster.state = 'windup';
-          monster.attackAt = t + 550;
-        } else if (distance > (target ? reach : 0.5)) {
-          monster.state = target ? 'chase' : 'idle';
+        if (target && noticing(monster, target, t)) {
+          // It has just heard or seen the hunter: it stops and turns to look before it comes on.
+          monster.state = 'idle';
+          brake(monster, dt);
+          turnToward(monster, toTarget, motion.turn * 0.8, dt);
+        } else if (target && distance <= reach) {
+          brake(monster, dt);
+          // It squares up to the hunter before it strikes.
+          if (turnToward(monster, toTarget, motion.turn, dt) <= FACE_TO_STRIKE) {
+            monster.state = 'windup';
+            monster.attackAt = t + 550;
+            monster.mv = 0;
+          } else monster.state = 'chase';
+        } else if (target) {
+          monster.state = 'chase';
           const slowed = t < (monster.slowUntil || 0) ? (monster.slowMul || 1) : 1;
-          const step = Math.min((monster.speed || 2.8) * slowed * dt, distance - (target ? reach - 0.2 : 0));
-          const x = monster.x + dx / distance * step;
-          const z = monster.z + dz / distance * step;
-          if (swimmer ? inGrandiosePool(x, z) : Math.hypot(x - (monster.homeX ?? x), z - (monster.homeZ ?? z)) <= 36) {
-            if (!stepInstanceMonster(monster, x, z)) {
-              if (!stepInstanceMonster(monster, x, monster.z)) stepInstanceMonster(monster, monster.x, z);
-            }
-          }
-        } else monster.state = 'idle';
+          tryStep(steer(monster, target.x, target.z, { maxSpeed: motion.speed * slowed, stop: reach - 0.2 }, dt));
+        } else {
+          noticing(monster, null, t);
+          monster.state = 'idle';
+          tryStep(idleStep(monster, t, dt));
+        }
+      } else if (target) {
+        // Winding up, striking or getting its breath back, it still turns after its hunter, more slowly.
+        turnToward(monster, toTarget, motion.turn * (monster.state === 'windup' ? 0.6 : 0.3), dt);
       }
-      if (target) monster.yaw = Math.atan2(dx, dz);
-      if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || oldControllerId) this.dirtyMonsters.add(monster.id);
+      if ((monster.mv || 0) > 0.05 && monster.zone !== 'cave') moving.push(monster);
+      if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || Math.abs(angDiff(previous.yaw, monster.yaw || 0)) > 0.01 || oldControllerId) this.dirtyMonsters.add(monster.id);
     }
+    const before = new Map(moving.map((m) => [m, m.x + ',' + m.z]));
+    spaceApart(moving, this.tickMs / 1000, (m, x, z) => (m.type === 'grandiose' ? inGrandiosePool(x, z) : Math.hypot(x - (m.homeX ?? x), z - (m.homeZ ?? z)) <= 36));
+    for (const [m, at] of before) if (m.x + ',' + m.z !== at) this.dirtyMonsters.add(m.id);
   }
 
   /**
@@ -2134,18 +2356,21 @@ export class World {
     const gz = inNest ? target.z : homeZ;
     const gd = Math.hypot(gx - monster.x, gz - monster.z);
     const stop = inNest ? 3 : 0.5;
+    // It turns, gathers speed and brakes the way the other monsters do (server/monsterMotion.js).
+    const motion = motionProfile({ ...monster, speed: monster.speed || kit.speed });
     if (gd > stop) {
       monster.state = target ? 'chase' : 'idle';
       const slowed = t < (monster.slowUntil || 0) ? (monster.slowMul || 1) : 1;
-      const step = Math.min((monster.speed || kit.speed) * slowed * dt, gd - stop);
-      const x = monster.x + (gx - monster.x) / gd * step;
-      const z = monster.z + (gz - monster.z) / gd * step;
-      if (Math.hypot(x - homeX, z - homeZ) <= kit.ring.r - 2) {
-        monster.x = x;
-        monster.z = z;
-      }
-    } else monster.state = target ? 'chase' : 'idle';
-    if (target) monster.yaw = Math.atan2(dx, dz);
+      const next = steer(monster, gx, gz, { maxSpeed: motion.speed * slowed, stop }, dt);
+      if (next && Math.hypot(next.x - homeX, next.z - homeZ) <= kit.ring.r - 2) {
+        monster.x = next.x;
+        monster.z = next.z;
+      } else if (next) monster.mv = 0;
+    } else {
+      monster.state = target ? 'chase' : 'idle';
+      brake(monster, dt);
+    }
+    if (target && gd <= stop) turnToward(monster, Math.atan2(dx, dz), motion.turn, dt);
   }
 
   /**
@@ -2264,6 +2489,12 @@ export class World {
     if (t < (target.phaseUntil || 0)) return;
     // Mid-roll: the blow passes through, as everyone saw it do.
     if (t < (target.rollUntil || 0)) return;
+    // Upgraded armor: 1% for each silver or gold step on the pieces worn that the blow misses outright.
+    const evade = evadeFromUpgrades(Object.values(target.combatArmor ?? target.armor ?? {}), target.combatUpgrades, gearById);
+    if (evade > 0 && this.evadeRandom() < evade) {
+      this._send(target.ws, 'monster_hit', { monster_id: monster.id, damage: 0, hp: target.hp, evaded: true });
+      return;
+    }
     const oldHp = target.hp;
     const weapon = worldCombatItem(target);
     // Mana Shield: 30% less, inside the usual ceiling on damage reduction (Player.hurt).
@@ -2291,11 +2522,30 @@ export class World {
     this.trade.tick();
     // Colosseum ready checks expire here. Without it, an ignored offer locks every fighter in that proposal.
     this.pvp?.tick();
+    this.joinQueue.expire(t);
     for (const p of [...this.players.values()]) {
-      if (t - p.last > IDLE_MS) this.drop(p, true);
+      if (t - p.last > IDLE_MS) {
+        this.drop(p, true);
+        continue;
+      }
+      const idle = this.joinQueue.idleAction(p, t);
+      if (idle === 'warn') {
+        p.idleWarned = true;
+        const kickMs = this.joinQueue.kickMsFor(p);
+        const remainMs = Math.max(0, kickMs - (t - (p.lastInput ?? p.helloAt ?? t)));
+        send(p.ws, TYPES.idle_warning, { inSeconds: Math.max(1, Math.round(remainMs / 1000)) });
+      } else if (idle === 'kick') {
+        if (p.caps?.idle) send(p.ws, TYPES.idle_kick, { reason: 'idle' });
+        this.drop(p, true);
+      }
     }
+    if (this.joinQueue.hasRoom(this.players)) void this.tryAdmit();
     for (const n of this.nodes) {
       if (!n.ready && n.respawnAt && t >= n.respawnAt) {
+        // An ore rock above copper grows back as a silver deposit 2 times in 100 and a gold one 1 time in 100;
+        // a silver or gold deposit, once mined, grows back by the same roll from its own ore. One roll here, so
+        // every hunter on World 1 sees the same rock.
+        if (n.kind === 'mine' && n.home) n.type = rollDepositType(n.home, this.depositRandom());
         n.ready = true;
         n.respawnAt = 0;
         n.readyAt = t;
@@ -2413,6 +2663,8 @@ function healthBody(world) {
     // Which commit this server runs, so a server left behind the published site is easy to spot.
     build: String(process.env.RENDER_GIT_COMMIT || '').slice(0, 12) || null,
     players: world.size,
+    queue: world.joinQueue?.size ?? 0,
+    maxPlayers: world.joinQueue?.maxPlayers ?? 0,
     tickHz: TICK_HZ,
     aoi: world.aoi,
     aoiNear: world.aoiNear,
@@ -2439,6 +2691,7 @@ export async function createWorldServer(options = {}) {
   });
   const world = new World({
     persist,
+    cryptoChain: options.cryptoChain,
     env: options.env || process.env,
     now: options.now,
     combatRandom: options.combatRandom,
@@ -2456,6 +2709,16 @@ export async function createWorldServer(options = {}) {
     friendsCap: options.friendsCap,
     partyMax: options.partyMax,
     inviteTtl: options.inviteTtl,
+    maxPlayers: options.maxPlayers,
+    queueGraceMs: options.queueGraceMs,
+    idleKickMs: options.idleKickMs,
+    idleKickLegacyMs: options.idleKickLegacyMs,
+    idleWarningMs: options.idleWarningMs,
+    queueStatusThrottleMs: options.queueStatusThrottleMs,
+    maxConnPerIp: options.maxConnPerIp,
+    isStaff: options.isStaff,
+    staffLookup: options.staffLookup,
+    staffCacheMs: options.staffCacheMs,
   });
   const allowed = options.allowedOrigins || parseOrigins(world.env);
   const server = http.createServer((req, res) => {
@@ -2506,13 +2769,22 @@ export async function createWorldServer(options = {}) {
     maxPayload: MAX_PAYLOAD,
     verifyClient: (info) => originAllowed(info.origin, allowed),
   });
-  wss.on('connection', (ws) => world.accept(ws));
+  wss.on('connection', (ws, req) => world.accept(ws, req));
   const port = Number(options.port ?? process.env.PORT ?? 8080);
   await listen(server, Number.isFinite(port) ? port : 8080);
   world.start();
   const close = async () => {
     world.stop();
     for (const p of [...world.players.values()]) world.drop(p, true);
+    for (const row of world.joinQueue.entries()) {
+      world.joinQueue.remove(row);
+      const session = row.session;
+      if (session && !session.gone) {
+        session.queued = false;
+        session.gone = true;
+        if (session.ws?.readyState === WebSocket.OPEN) session.ws.close();
+      }
+    }
     await world.idle();
     await new Promise((resolve) => wss.close(resolve));
     await new Promise((resolve) => server.close(resolve));

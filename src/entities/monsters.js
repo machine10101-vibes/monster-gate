@@ -3,6 +3,7 @@ import { worldClockSynced, worldMs } from '../world/worldClock.js';
 import * as THREE from 'three';
 import { wormSand } from './sandwormAI.js';
 import { serverAnimState, hopsToAttack, hopHeight } from './serverAnim.js';
+import { INTERP_DELAY, pushSample, sampleAt } from './serverMotion.js';
 import { armoredDamage, monsterArmor, monsterHp, monsterLevel } from '../data/combatStats.js';
 
 import { CROC_ZONE } from './oasiscrocAI.js';
@@ -139,6 +140,11 @@ export const LOCAL_ONLY_ONLINE = new Set([
   'oasiscroc', 'timberwolf', 'trex', 'orcscout', 'snowyeti', 'volcanum',
 ]);
 
+/** A monster World 1 does not run: made by this browser alone (not a debug spawn, not one already dying). */
+export function localOnlyMonster(m) {
+  return !!m && !m.serverAuthoritative && !m.dead && !m.remove && !m.debugSpawn && !m.puppet;
+}
+
 export function worldCombatLive(game) {
   return game?.mmo?.ws?.readyState === 1 && game.mmo.you?.guest === false;
 }
@@ -154,6 +160,19 @@ function stateAge(startedAt) {
   const age = (worldMs() - at) / 1000;
   return age > 0 && age < 3 ? age : 0;
 }
+
+/**
+ * The walking speed a turn on the spot counts as (src/entities/monsters.js animate): about the body's width of foot
+ * travel a radian, up to a slow walk, and none while striking (an attack pose turns the whole body as it is).
+ */
+export function turnStepSpeed(yawRate, radius = 0.8, state = 'idle') {
+  if (!Number.isFinite(yawRate) || /wind|attack|strike|bite|slam|snap|swipe|rake|gore|lunge|pounce|charge|dead/.test(String(state))) return 0;
+  const v = Math.abs(yawRate) * Math.max(0.5, Math.min(2.5, radius || 0.8)) * 0.9;
+  return v < 0.15 ? 0 : Math.min(1.1, v);
+}
+
+/** The screen's own steady clock (ms) for drawing World 1 monsters between server updates. */
+const motionClock = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
 export class Monster {
   constructor(game, type, x, z) {
@@ -558,8 +577,12 @@ export class Monster {
       const target = { x: Number(state.x), y: Number(state.y), z: Number(state.z), yaw: Number(state.yaw) || 0 };
       if (!this.serverTarget || this.serverController || Math.hypot(target.x - this.x, target.z - this.z) > 12) {
         this.x = target.x; this.y = target.y; this.z = target.z; this.yaw = target.yaw;
+        // A jump (first sight, a respawn): no path to walk from where it was.
+        this.motionBuf = [];
       }
       this.serverTarget = target;
+      // The path it walked, drawn a moment behind so it moves at an even pace (src/entities/serverMotion.js).
+      pushSample(this.motionBuf ||= [], target, motionClock());
     }
     // A fallen monster keeps falling: the server's last state (its last strike) must not play again on the corpse
     // when a later message about it arrives.
@@ -873,12 +896,19 @@ export class Monster {
       }
       if (this.serverTarget) {
         const blend = 1 - Math.exp(-dt * 10);
-        this.x += (this.serverTarget.x - this.x) * blend;
-        this.z += (this.serverTarget.z - this.z) * blend;
+        const at = this.motionBuf?.length ? sampleAt(this.motionBuf, motionClock() - INTERP_DELAY) : null;
+        if (at) {
+          this.x = at.x;
+          this.z = at.z;
+        } else {
+          this.x += (this.serverTarget.x - this.x) * blend;
+          this.z += (this.serverTarget.z - this.z) * blend;
+        }
         // The server keeps one spawn height; stand on the ground the monster is actually over.
         const ground = g.world?.heightAt?.(this.x, this.z);
         this.y = Number.isFinite(ground) ? ground : this.y + (this.serverTarget.y - this.y) * blend;
-        this.yaw += Math.atan2(Math.sin(this.serverTarget.yaw - this.yaw), Math.cos(this.serverTarget.yaw - this.yaw)) * blend;
+        if (at) this.yaw = at.yaw;
+        else this.yaw += Math.atan2(Math.sin(this.serverTarget.yaw - this.yaw), Math.cos(this.serverTarget.yaw - this.yaw)) * blend;
       }
       if (Number.isFinite(Number(state.sq))) this.stateN = Number(state.sq);
       if (state.state) this.applyServerAnimState(state.state, state.sa);
@@ -1525,7 +1555,9 @@ export class Monster {
     this.px = this.x;
     this.pz = this.z;
     this.prevYaw = this.yaw;
-    const spd = Math.hypot(this.avx, this.avz);
+    // Turning on the spot, a beast steps its feet round rather than spinning on them: a turn counts as a slow walk
+    // for the gait (the feet travel about its body's width per radian).
+    const spd = Math.max(Math.hypot(this.avx, this.avz), turnStepSpeed(this.yawRate, this.radius, this.state));
     const lat = this.avx * Math.cos(this.yaw) - this.avz * Math.sin(this.yaw);
     const spawnS = easeOutBack(1 - clamp(this.spawnT / 0.6, 0, 1));
     const hk = this.hitT > 0 ? this.hitT / 0.34 : 0;
@@ -2342,13 +2374,23 @@ export class Spawner {
     }
   }
 
+  /**
+   * On World 1 every monster on screen is one of the world's. On the first live tick of each World 1 session,
+   * every monster this browser made for itself goes: the field brood `populate()` planted (slimes, boars, wraiths,
+   * the Budge Dragon, hens), region packs, and anything the client refilled while the socket was down. The world's
+   * own monsters arrive with its first snapshot. A dying one finishes its fall; debug spawns and puppets stay.
+   */
   cullLocalOnlineMobs() {
     if (this._culledWorld) return;
     this._culledWorld = true;
-    for (const m of this.game.monsters) {
-      if (m.serverAuthoritative || m.remove) continue;
-      if (m.region || LOCAL_ONLY_ONLINE.has(m.type)) m.remove = true;
+    for (const m of this.game.monsters || []) {
+      if (localOnlyMonster(m)) m.remove = true;
     }
+  }
+
+  /** Arm the World 1 cull again, so the next live tick (a reconnect, a new session) clears local monsters anew. */
+  resetOnlineCull() {
+    this._culledWorld = false;
   }
 
   spawn(type, x, z, fx = true) {
@@ -2426,6 +2468,8 @@ export class Spawner {
       this.cullLocalOnlineMobs();
       return;
     }
+    // Not live (socket down, solo, guest): the next World 1 session must cull again.
+    this._culledWorld = false;
     this.fillChickens(dt);
     this.fillKnights(dt);
     if (this.game.world?.realm === 'cave' || this.game.world?.realm === 'rift') return;

@@ -1,4 +1,5 @@
 import { mountTrainer } from './trainer.js';
+import { mountRidingStable } from './ridingStable.js';
 import { mountMapDetail } from './mapDetail.js';
 import { SKILL_SLOTS } from '../data/skillSlots.js';
 import { paintHunterPortrait, paintMonsterPortrait } from './hunterPortrait.js';
@@ -38,8 +39,10 @@ import { onWorldPlayClick, paintWorldModePill, paintWorldPlayButton } from '../n
 import { QUALITIES } from '../engine/quality.js';
 import { canCreateWorld } from '../admin/gate.js';
 import { renderGameMenu, renderOptions } from './options.js';
+import { SUPPORT_COPY } from '../content/support.js';
 import { keyLabel } from '../engine/keybinds.js';
 import { paintMonsterGateMarker, visibleMonsterGates } from './gateMarkers.js';
+import { paintWorldMapMarks } from './mapMarks.js';
 
 import { ITEMS } from '../data/items.js';
 export { ITEMS };
@@ -572,6 +575,17 @@ export class HUD {
     this.el.talk.classList.toggle('hidden', !v);
   }
 
+  /** The horseshoe button on a touch screen: shown once the hunter owns a horse, lit while they ride. */
+  setMountButton(owned, riding) {
+    const b = this.mountBtn || (this.mountBtn = document.getElementById('tb-mount'));
+    if (!b) return;
+    const key = (owned ? 1 : 0) + (riding ? 2 : 0);
+    if (this.mountBtnKey === key) return;
+    this.mountBtnKey = key;
+    b.classList.toggle('hidden', !owned);
+    b.classList.toggle('riding', !!riding);
+  }
+
   plate(id, html, cls = '') {
     let p = this.plates.get(id);
     if (!p) {
@@ -832,7 +846,7 @@ export class HUD {
     this.el.panel.classList.toggle('map-open', name === 'map');
     this.el.panel.classList.toggle('labels-off', name === 'map' && !this.mapLabels);
     const card = this.el.panel.querySelector('.panel-card');
-    const wide = name === 'catalog' || name === 'forge' || name === 'skills' || name === 'gear' || name === 'pvp' || name === 'pet' || name === 'bag' || name === 'spellbook' || name === 'stats' || name === 'market' || name === 'world' || name === 'map' || name === 'storage' || name === 'smithy' || name === 'carve' || name === 'fletching' || name === 'quest' || name === 'exchange' || name === 'inspect' || name === 'trade' || name === 'trainer' || name === 'enchanting' || name === 'enchantTrainer' || name === 'options';
+    const wide = name === 'catalog' || name === 'forge' || name === 'skills' || name === 'gear' || name === 'pvp' || name === 'pet' || name === 'bag' || name === 'spellbook' || name === 'stats' || name === 'market' || name === 'world' || name === 'map' || name === 'storage' || name === 'smithy' || name === 'carve' || name === 'fletching' || name === 'quest' || name === 'exchange' || name === 'inspect' || name === 'trade' || name === 'trainer' || name === 'ridingStable' || name === 'enchanting' || name === 'enchantTrainer' || name === 'options' || name === 'support';
     card?.classList.toggle('wide', wide);
     card?.classList.toggle('adventures', name === 'quest');
     card?.classList.toggle('game-menu', name === 'settings');
@@ -867,12 +881,8 @@ export class HUD {
       const mapScale = instanced ? 1 : (game.world.minimapScale || 1);
       const mx = (p.pos.x - ox) * mapScale * (c.width / src.width);
       const mz = (p.pos.z - oz) * mapScale * (c.height / src.height);
-      if (!instanced) {
-        ctx.fillStyle = '#c27bff';
-        ctx.fillRect((GATE.x - ox) * mapScale - 3, (GATE.z - oz) * mapScale - 3, 6, 6);
-        ctx.fillStyle = '#ffd23f';
-        ctx.fillRect((GUILD.x - ox) * mapScale - 3, (GUILD.z - oz) * mapScale - 3, 6, 6);
-      }
+      // The landmarks: the same marks the guild master's spawn map shows (src/ui/mapMarks.js).
+      if (!instanced) paintWorldMapMarks(ctx, game.world, ox, oz, mapScale);
       const frame = document.createElement('div');
       frame.className = 'playmap' + (!this.mapLabels ? ' labels-off' : '');
       frame.style.setProperty('--map-w', String(c.width));
@@ -1155,27 +1165,6 @@ export class HUD {
       zoomIn.addEventListener('click', () => zoomMap(view.scale * 1.6));
       applyMapView();
       body.appendChild(frame);
-      if (!instanced) {
-        if (game.world.waygate) {
-          ctx.fillStyle = '#7ef6ff';
-          ctx.fillRect(game.world.waygate.x - ox - 2, game.world.waygate.z - oz - 2, 5, 5);
-        }
-        ctx.fillStyle = '#5aa8d4';
-        for (const p of game.world.teleports || []) {
-          ctx.fillRect(p.x - ox - 1.5, p.z - oz - 1.5, 3, 3);
-          ctx.fillStyle = '#1d4a66';
-          ctx.fillRect(p.x - ox - 0.5, p.z - oz - 0.5, 1, 1);
-          ctx.fillStyle = '#5aa8d4';
-        }
-        if (game.world.smithy) {
-          ctx.fillStyle = '#e07030';
-          ctx.fillRect(game.world.smithy.x - ox - 2, game.world.smithy.z - oz - 2, 5, 4);
-        }
-        ctx.fillStyle = '#ff9a3c';
-        ctx.fillRect(MINE.x - ox - 2, MINE.z - oz - 2, 5, 5);
-        ctx.fillStyle = '#4ec8ff';
-        ctx.fillRect(LAKE.x - ox - 2, LAKE.z - oz - 2, 5, 5);
-      }
       add(inCave
         ? '<p style="margin:10px 0 0;font-size:13px;color:#aab">The Darksycle Den, under the bluff in Southford. Walk back down the tunnel to return to the vale. Green pulse: you.</p>'
         : inRift
@@ -1256,6 +1245,10 @@ export class HUD {
       const t = options.trainer || game.trainerOpen || {};
       title.textContent = t.stable ? 'Trainer & Stable' : 'Class Trainer';
       this.cleanup = mountTrainer(body, game, t);
+    } else if (name === 'ridingStable') {
+      const st = options.stable || game.stableMaster || {};
+      title.textContent = 'Riding Stable';
+      this.cleanup = mountRidingStable(body, game, st);
     } else if (name === 'pvp') {
       title.textContent = 'PvP · Arena Standing';
       this.cleanup = mountPvp(body, game);
@@ -1357,6 +1350,20 @@ export class HUD {
       };
       document.getElementById('wg-leave').onclick = () => game.net.leave();
       game.refreshWaygate();
+    } else if (name === 'support') {
+      title.textContent = SUPPORT_COPY.title;
+      this.el.panel.querySelector('.panel-card')?.classList.add('wide');
+      const back = document.createElement('button');
+      back.type = 'button';
+      back.className = 'set-jump set-back';
+      back.innerHTML = '<b>← Game Menu</b>';
+      back.onclick = () => this.openPanel('settings', game);
+      body.appendChild(back);
+      const holder = document.createElement('div');
+      body.appendChild(holder);
+      import('../support/panel.js')
+        .then(({ mountSupportPanel }) => mountSupportPanel(holder, game))
+        .catch(() => { holder.textContent = SUPPORT_COPY.unavailable; });
     } else if (name === 'referral') {
       title.textContent = 'Refer & Earn';
       this.el.panel.querySelector('.panel-card')?.classList.add('wide');

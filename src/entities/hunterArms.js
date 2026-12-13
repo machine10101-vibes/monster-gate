@@ -309,6 +309,170 @@ export function trailGreatsword(model, gripZ, tipZ, profile, hipHeight, sway, we
   else solveArm(armL, elbowL, offhand, TRAIL_GRIP.sub(armL.position), supportWeight, -1);
 }
 
+const CARRY_SHAFT = new THREE.Vector3();
+const CARRY_BLADE = new THREE.Vector3();
+const CARRY_SIDE = new THREE.Vector3();
+const CARRY_BASIS = new THREE.Matrix4();
+const FORWARD = new THREE.Vector3(0, 0, 1);
+
+/** Where the fist closes on a carried scythe's haft, as a share of the haft's length from its foot. */
+export const SCYTHE_CARRY_GRIP = 0.42;
+
+/**
+ * Carry a scythe in the weapon hand alone, as one is carried walking out to a field: the arm low at the
+ * weapon-hand side, the fist round the middle of the haft (the player slides the scythe through the hand,
+ * SCYTHE_CARRY_GRIP), the haft running forward and a little down past the hip, and the blade at the front
+ * hanging toward the ground (the model's blade runs along its -X). The other hand is free; it joins the haft
+ * for a swing. `weight` eases the carry in from the keyed pose after a draw or a swing.
+ */
+export function carryScythe(model, sway, weight) {
+  if (weight < 0.005) return;
+  const { armR, elbowR, hand, upper, heldSlot, torsoBounds } = model;
+  const wristR = hand.parent;
+  CARRY_SHAFT.set(0.1, -0.15, 0.98).normalize();
+  // Blade down, square to the haft.
+  CARRY_BLADE.copy(DOWN).addScaledVector(CARRY_SHAFT, -DOWN.dot(CARRY_SHAFT)).normalize();
+  CARRY_SIDE.copy(CARRY_BLADE).negate();
+  SHAFT_ROT.setFromRotationMatrix(CARRY_BASIS.makeBasis(CARRY_SIDE, TRAIL_FACE.crossVectors(CARRY_SHAFT, CARRY_SIDE), CARRY_SHAFT));
+  GRIP_TARGET.set(Math.max(0.27, torsoBounds.max.x + 0.11), 0.07 + sway, torsoBounds.max.z - 0.02);
+  limitReach(GRIP_TARGET, armR.position, (Math.abs(elbowR.position.y) + armGripOffset(hand).length()) * 0.96);
+  TRAIL_ARM.copy(armR.quaternion);
+  TRAIL_WRIST.copy(wristR.quaternion);
+  TRAIL_SLOT.copy(heldSlot.quaternion);
+  const elbowFrom = elbowR.rotation.x;
+  seatFist(upper, armR, elbowR, hand, GRIP_TARGET, CARRY_SHAFT, 1);
+  mountWeaponRotation(upper, hand, heldSlot);
+  if (weight < 0.995) {
+    armR.quaternion.copy(TRAIL_ARM.slerp(armR.quaternion, weight));
+    wristR.quaternion.copy(TRAIL_WRIST.slerp(wristR.quaternion, weight));
+    elbowR.rotation.x = lerp(elbowFrom, elbowR.rotation.x, weight);
+    heldSlot.quaternion.copy(TRAIL_SLOT.slerp(heldSlot.quaternion, weight));
+  }
+}
+
+/** How far the front limb of a carried bow dips below level (radians), short of a long bow's tip reaching the ground. */
+export const BOW_CARRY_DIP = 0.3;
+/** A carried bow's front tip stays this far above the ground. */
+const BOW_TIP_CLEAR = 0.2;
+
+/**
+ * How far to dip the front limb of a carried bow: BOW_CARRY_DIP, or less when a bow reaching `limb` from the
+ * grip, held `gripHeight` above the ground, would put its tip nearer the ground than BOW_TIP_CLEAR.
+ */
+export function bowCarryDip(limb, gripHeight) {
+  if (!(limb > 0) || !(gripHeight > 0)) return BOW_CARRY_DIP;
+  const room = (gripHeight - BOW_TIP_CLEAR) / limb;
+  return room >= 1 ? BOW_CARRY_DIP : Math.min(BOW_CARRY_DIP, Math.asin(Math.max(0, room)));
+}
+
+/**
+ * Carry a bow at rest the way an archer walks with one: in the bow hand alone, the arm hanging at that side
+ * with a soft elbow, the fist closed round the riser and the limbs running fore and aft (the model's +Y, the
+ * upper limb, in front), the front of the bow (its +Z, where an arrow flies) turned toward the ground so the
+ * string rides on top, and the front limb dipping `dip` below level. The other hand is free; for a shot or a
+ * skill the bow comes back up onto the line. `swing` carries the fist forward and back with the stride.
+ * `weight` eases the carry in from the keyed pose after a shot and out again as the bow comes up.
+ */
+export function carryBow(model, dip, swing, weight) {
+  if (weight < 0.005) return;
+  const { armR, elbowR, hand, upper, heldSlot, torsoBounds } = model;
+  const wristR = hand.parent;
+  // The riser runs through the fist along the limbs, the front limb dipping toward the ground.
+  CARRY_SHAFT.set(0.03, -Math.sin(dip), Math.cos(dip)).normalize();
+  // The bow faces the ground, square to the limbs: the string is on top.
+  CARRY_BLADE.copy(DOWN).addScaledVector(CARRY_SHAFT, -DOWN.dot(CARRY_SHAFT)).normalize();
+  CARRY_SIDE.crossVectors(CARRY_SHAFT, CARRY_BLADE);
+  SHAFT_ROT.setFromRotationMatrix(CARRY_BASIS.makeBasis(CARRY_SIDE, CARRY_SHAFT, CARRY_BLADE));
+  // The arm hangs almost straight, the fist just off the hip and a little forward of the shoulder.
+  const reach = Math.abs(elbowR.position.y) + armGripOffset(hand).length();
+  GRIP_TARGET.set(Math.max(armR.position.x + 0.03, torsoBounds.max.x + 0.08), armR.position.y - reach * 0.9, armR.position.z + 0.07 + swing);
+  limitReach(GRIP_TARGET, armR.position, reach * 0.96);
+  TRAIL_ARM.copy(armR.quaternion);
+  TRAIL_WRIST.copy(wristR.quaternion);
+  TRAIL_SLOT.copy(heldSlot.quaternion);
+  const elbowFrom = elbowR.rotation.x;
+  seatFist(upper, armR, elbowR, hand, GRIP_TARGET, CARRY_SHAFT, 1);
+  mountWeaponRotation(upper, hand, heldSlot);
+  if (weight < 0.995) {
+    armR.quaternion.copy(TRAIL_ARM.slerp(armR.quaternion, weight));
+    wristR.quaternion.copy(TRAIL_WRIST.slerp(wristR.quaternion, weight));
+    elbowR.rotation.x = lerp(elbowFrom, elbowR.rotation.x, weight);
+    heldSlot.quaternion.copy(TRAIL_SLOT.slerp(heldSlot.quaternion, weight));
+  }
+}
+
+/** Where the fist closes on a carried two-handed axe's haft, as a share of the haft's length from its foot. */
+export const AXE_CARRY_GRIP = 0.45;
+
+/**
+ * Carry a two-handed axe in the weapon hand alone, as the scythe is carried: the arm low at the weapon-hand
+ * side, the fist about halfway down the haft (the player slides the axe through the hand, AXE_CARRY_GRIP),
+ * the haft running forward and a little down past the hip with the head in front, and the blade standing
+ * upright (`roll` turns a head that spreads along the model's X instead of its Y onto its edge). The other hand is free; it joins the haft for a swing.
+ * `weight` eases the carry in from the keyed pose after a draw or a swing.
+ */
+export function carryAxe(model, roll, sway, weight) {
+  if (weight < 0.005) return;
+  const { armR, elbowR, hand, upper, heldSlot, torsoBounds } = model;
+  const wristR = hand.parent;
+  CARRY_SHAFT.set(0.1, -0.12, 0.98).normalize();
+  CARRY_SIDE.set(1, 0, 0).projectOnPlane(CARRY_SHAFT).normalize();
+  SHAFT_ROT.setFromRotationMatrix(CARRY_BASIS.makeBasis(CARRY_SIDE, TRAIL_FACE.crossVectors(CARRY_SHAFT, CARRY_SIDE), CARRY_SHAFT))
+    .multiply(HAND_ROT.setFromAxisAngle(LOCAL_FORWARD, roll));
+  GRIP_TARGET.set(Math.max(0.27, torsoBounds.max.x + 0.11), 0.07 + sway, torsoBounds.max.z - 0.02);
+  limitReach(GRIP_TARGET, armR.position, (Math.abs(elbowR.position.y) + armGripOffset(hand).length()) * 0.96);
+  TRAIL_ARM.copy(armR.quaternion);
+  TRAIL_WRIST.copy(wristR.quaternion);
+  TRAIL_SLOT.copy(heldSlot.quaternion);
+  const elbowFrom = elbowR.rotation.x;
+  seatFist(upper, armR, elbowR, hand, GRIP_TARGET, CARRY_SHAFT, 1);
+  mountWeaponRotation(upper, hand, heldSlot);
+  if (weight < 0.995) {
+    armR.quaternion.copy(TRAIL_ARM.slerp(armR.quaternion, weight));
+    wristR.quaternion.copy(TRAIL_WRIST.slerp(wristR.quaternion, weight));
+    elbowR.rotation.x = lerp(elbowFrom, elbowR.rotation.x, weight);
+    heldSlot.quaternion.copy(TRAIL_SLOT.slerp(heldSlot.quaternion, weight));
+  }
+}
+
+/**
+ * Where along a staff the staff hand holds it, as a share of the length from its foot: near the middle while
+ * it is carried, lower down (the head well clear of the hands) while a spell is worked through it.
+ */
+export const STAFF_CARRY_GRIP = 0.47;
+export const STAFF_CAST_GRIP = 0.3;
+const STAFF_SIDE = new THREE.Vector3(1, 0, 0);
+const STAFF_FACE = new THREE.Vector3();
+
+/**
+ * Carry a staff in one hand by the middle of its shaft (STAFF_CARRY_GRIP, slid there in player.js): the fist at
+ * the staff-hand hip, the head forward and up at about shoulder height, the foot trailing low behind clear of the
+ * ground. The other hand is free. `weight` eases it in from the keyed pose.
+ */
+export function carryStaff(model, roll, sway, weight) {
+  if (weight < 0.005) return;
+  const { armR, elbowR, hand, upper, heldSlot, torsoBounds } = model;
+  const wristR = hand.parent;
+  CARRY_SHAFT.set(0.07, 0.56 + sway, 0.82).normalize();
+  CARRY_SIDE.copy(STAFF_SIDE).projectOnPlane(CARRY_SHAFT).normalize();
+  SHAFT_ROT.setFromRotationMatrix(CARRY_BASIS.makeBasis(CARRY_SIDE, STAFF_FACE.crossVectors(CARRY_SHAFT, CARRY_SIDE), CARRY_SHAFT))
+    .multiply(HAND_ROT.setFromAxisAngle(LOCAL_FORWARD, roll));
+  GRIP_TARGET.set(Math.max(0.29, torsoBounds.max.x + 0.11), 0.1 + sway, torsoBounds.max.z - 0.02);
+  limitReach(GRIP_TARGET, armR.position, (Math.abs(elbowR.position.y) + armGripOffset(hand).length()) * 0.96);
+  TRAIL_ARM.copy(armR.quaternion);
+  TRAIL_WRIST.copy(wristR.quaternion);
+  TRAIL_SLOT.copy(heldSlot.quaternion);
+  const elbowFrom = elbowR.rotation.x;
+  seatFist(upper, armR, elbowR, hand, GRIP_TARGET, CARRY_SHAFT, 1);
+  mountWeaponRotation(upper, hand, heldSlot);
+  if (weight < 0.995) {
+    armR.quaternion.copy(TRAIL_ARM.slerp(armR.quaternion, weight));
+    wristR.quaternion.copy(TRAIL_WRIST.slerp(wristR.quaternion, weight));
+    elbowR.rotation.x = lerp(elbowFrom, elbowR.rotation.x, weight);
+    heldSlot.quaternion.copy(TRAIL_SLOT.slerp(heldSlot.quaternion, weight));
+  }
+}
+
 export const SUPPORT_FAMILIES = new Set(['heavy', 'spear', 'scythe', 'crossbow', 'staff']);
 
 /** Measure support along the model's +z shaft in its unposed frame. */

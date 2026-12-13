@@ -21,6 +21,13 @@ test('hello / move / chat validation', () => {
   const hello = readHello({ type: 'hello', v: 1, name: '  Rowan the Long-Named  ', token: 'abc' });
   assert.equal(hello.name, 'Rowan the Long-N');
   assert.equal(hello.token, 'abc');
+  assert.equal(hello.caps.queue, false);
+  const capped = readHello({ type: 'hello', v: 1, token: 'abc', caps: ['queue', 'idle', 'nope'] });
+  assert.equal(capped.caps.queue, true);
+  assert.equal(capped.caps.idle, true);
+  const unknown = readHello({ type: 'hello', v: 1, token: 'abc', caps: ['nope'] });
+  assert.equal(unknown.caps.queue, false);
+  assert.equal(unknown.caps.idle, false);
   const move = readMove({ type: 'move', v: 1, x: 80, z: 70, yaw: 1, anim: 'attack', zone: 'Oakhollow' });
   assert.equal(move.anim, 1);
   assert.equal(move.zone, 'Oakhollow');

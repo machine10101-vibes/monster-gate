@@ -54,6 +54,38 @@ export function carryArmor(old, before, next, limb) {
   }
 }
 
+/** Where a quiver strap crosses each torso row: from the left shoulder (low x) at row 16 down to the right hip. */
+const strapX = (y) => 13 - 5.5 + ((16 - y) / 12) * 10;
+
+/**
+ * A worn quiver's strap, painted over whatever the torso wears: from the quiver's mouth over the left shoulder (the
+ * drawing arm's), then down across the chest to the right hip. Each voxel it covers is the outermost one of its
+ * column, so the strap lies on cloth and plate alike and never floats off them. Behind, the quiver covers its path.
+ */
+export function quiverStrap(T, ty, color, seed) {
+  const paint = (x, y, z, edge) => T.set(x, y, z, shade(J(color, x, y, z, seed, 0.07), edge ? 0.78 : 1));
+  for (let row = 3; row < 16; row++) {
+    const y = ty(row);
+    for (let k = -1; k <= 1; k++) {
+      const x = Math.round(strapX(row) - 0.5) + k;
+      for (let z = T.sz - 1; z >= 0; z--) {
+        if (!T.has(x, y, z)) continue;
+        paint(x, y, z, k !== 0);
+        break;
+      }
+    }
+  }
+  // Over the shoulder: every voxel of the strap's columns that shows, from the chest round to the back.
+  const x0 = Math.round(strapX(16) - 0.5);
+  for (let x = x0 - 1; x <= x0 + 1; x++)
+    for (let y = ty(16); y < T.sy; y++)
+      for (let z = 0; z < T.sz; z++) {
+        if (!T.has(x, y, z)) continue;
+        if (T.has(x, y + 1, z) && T.has(x, y, z + 1) && T.has(x, y, z - 1)) continue;
+        paint(x, y, z, x !== x0);
+      }
+}
+
 /** Copies painted chest armour onto the narrower torso, drawn in toward the spine. */
 export function carryChest(old, before, next) {
   const k = REAL.chestSqueeze;
@@ -83,7 +115,10 @@ export function realTorso(T, ty, c, seed, armored) {
     if (y < 9) return [5.8 + Math.abs(y - 6) * 0.12, 3.5];
     if (y < 14) return [6 + (y - 9) * 0.16, 3.9];
     if (y < 17) return [6.7, 4];
-    if (y < 18) return [5.6, 3.8];
+    // The slope from the shoulder up to the neck, so the arms hang from a yoke and not from a flat top.
+    if (y < 18) return [6.6, 3.9];
+    if (y < 19) return [5.4, 3.5];
+    if (y < 20) return [4.2, 3.1];
     return null;
   };
   const inside = (x, z, hw, hd) => {
@@ -91,7 +126,7 @@ export function realTorso(T, ty, c, seed, armored) {
     const dz = Math.abs(z + 0.5 - 9);
     return dx <= hw && dz <= hd && !(dx > hw - 1 && dz > hd - 1);
   };
-  for (let y = hem; y < 18; y++) {
+  for (let y = hem; y < 20; y++) {
     const p = prof(y);
     if (!p) continue;
     for (let z = 2; z < 16; z++)
@@ -167,17 +202,18 @@ export function realTorso(T, ty, c, seed, armored) {
     for (let x = 11; x < 15; x++) for (let y = 10; y <= 11; y++) T.set(x, ty(y), 13, J(KIT.gold, x, y, 9, seed, 0.05));
   }
   if (!armored && kit === 'ranger') {
-    // One quiver strap across the chest and back, and a pouch on the belt.
+    // One quiver strap across the chest and back, over the left shoulder (low x), where a worn quiver's mouth sits,
+    // and a pouch on the belt.
     for (let y = 4; y <= 16; y++) {
-      const xc = 13 + 5.5 - ((16 - y) / 12) * 10;
+      const xc = strapX(y);
       for (const z of [13, 4])
         for (let k = -1; k <= 1; k++) {
           const x = Math.round(xc - 0.5) + k;
           if (T.has(x, ty(y), z === 13 ? 12 : 5)) T.set(x, ty(y), z, shade(J(c.strap, x, y, z, seed, 0.07), k === 0 ? 1 : 0.78));
         }
     }
-    T.set(15, ty(12), 14, c.metal);
-    T.set(14, ty(11), 14, c.metalDark);
+    T.set(10, ty(12), 14, c.metal);
+    T.set(11, ty(11), 14, c.metalDark);
     for (let y = -1; y < 3; y++) for (let x = 7; x < 10; x++) T.set(x, ty(y), 14, y === 2 ? J(WRAP, x, y, 1, seed, 0.06) : J(LEATHER, x, y, 2, seed, 0.08));
   }
   if (!armored && mage) {
@@ -246,6 +282,11 @@ export function realArm(side, c, seed, armored) {
   box(4, 17, 4, 10, 26, 10, cloth);
   box(4, 16, 4, 10, 17, 10, (x, y, z) => J(shade(sleeve, 0.72), x, y, z, seed, 0.06));
   const kit = c.kit || 'warrior';
+  // The round of the shoulder under whatever is worn on it.
+  if (kit !== 'folk') {
+    box(3, 21, 3, 11, 26, 11, cloth);
+    box(4, 26, 4, 10, 27, 10, cloth);
+  }
   if (!armored && kit === 'folk') {
     // A plain sleeve to the wrist with a turned cuff, or rolled above a leather bracer.
     if (c.bracer) {
@@ -308,6 +349,15 @@ export function realArm(side, c, seed, armored) {
       for (let z = 3; z < 11; z++) set(xo, y, z, z % 3 === 1 ? J(c.metalDark, y, z, 1, seed, 0.05) : J(c.metal, y, z, 2, seed, 0.05));
       for (let x = 6; x <= xo; x++) for (const z of [3, 10]) set(x, y, z, x % 3 === 1 ? J(c.metalDark, x, y, 3, seed, 0.05) : J(c.metal, x, y, 4, seed, 0.05));
     }
+  }
+  if (kit !== 'folk') {
+    // The shoulder runs in to meet the chest: what is worn on it carries two voxels toward the body.
+    for (let y = 22; y < 28; y++)
+      for (let z = 4; z < 10; z++)
+        for (const x of [3, 2]) {
+          const from = A.get(mx(x + 1), y, z);
+          if (from && !A.has(mx(x), y, z)) A.data[A.idx(mx(x), y, z)] = from;
+        }
   }
   return A;
 }

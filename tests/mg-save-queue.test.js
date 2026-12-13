@@ -30,8 +30,8 @@ globalThis.fetch = async (url, init = {}) => {
 };
 
 const {
-  ACCOUNT_PROGRESS_REGRESSED, huntGuardPrint, logoutCloudFinished, resetRefusedSave,
-  saveStillRefused, schedulePush, flushCloud,
+  ACCOUNT_PROGRESS_REGRESSED, huntGuardPrint, isAccountProgressRegressed, logoutCloudFinished, readRefusedCopy,
+  resetRefusedSave, saveStillRefused, schedulePush, flushCloud,
 } = await import('../src/wallet/cloud.js');
 
 const session = { kind: 'email', userId: '00000000-0000-4000-8000-000000000001', accessToken: 'test-access', expiresAt: new Date(Date.now() + 3600e3).toISOString() };
@@ -198,4 +198,76 @@ test('a final save right after an autosave is still applied', async () => {
   assert.equal(results[0].revision, 8);
   assert.equal(results[1].revision, 9);
   assert.equal(results.every((r) => !r.error && r.revision), true);
+});
+
+test('a plain 409 is never a refusal, even when this save is newer by timestamp', async () => {
+  resetRefusedSave(session);
+  calls.length = 0;
+  script = [{ status: 409, json: { error: 'A newer hunt is already saved to this account.', revision: 3, savedAt: 1000, progress: { roster: { chars: [] } } } }];
+  const results = [];
+  const hunt = { savedAt: 50000, roster: { chars: [{ id: 'a', hunt: { xp: { slayer: 1 } } }] } };
+  schedulePush(session, hunt, (r) => results.push(r));
+  await until(() => results.length >= 1);
+  assert.equal(results[0].conflict, true);
+  assert.equal(results[0].protected, false, 'local savedAt >= remote savedAt does not make it a refusal');
+  assert.notEqual(results[0].code, ACCOUNT_PROGRESS_REGRESSED);
+  assert.equal(saveStillRefused(session, hunt), false, 'the hunt is not frozen as refused');
+  assert.equal(readRefusedCopy(session), null);
+  assert.equal(logoutCloudFinished(results[0]), false, 'logout merges and retries instead of leaving');
+  assert.equal(localStorage.getItem(OUTBOX), null, 'the caller resends the merged hunt, not this one');
+});
+
+test('refusal is recognised only by the guard signals', () => {
+  assert.equal(isAccountProgressRegressed({ conflict: true, savedAt: 1 }), false);
+  assert.equal(isAccountProgressRegressed({ protected: true }), true);
+  assert.equal(isAccountProgressRegressed({ code: ACCOUNT_PROGRESS_REGRESSED }), true);
+  assert.equal(isAccountProgressRegressed({ error: 'This hunt would lose progress already stored on the account.' }), true);
+  assert.equal(isAccountProgressRegressed({ error: 'A newer hunt is already saved to this account.' }), false);
+});
+
+test('a refused hunt is kept on the device with its data, and cleared once a save is accepted', async () => {
+  resetRefusedSave(session);
+  calls.length = 0;
+  script = [{ status: 409, json: { error: 'This hunt would lose progress already stored on the account.', revision: 4, savedAt: 1, progress: null } }];
+  const hunt = { savedAt: 60000, roster: { chars: [{ id: 'k', hunt: { xp: { slayer: 3 }, gold: 7 } }] } };
+  const results = [];
+  schedulePush(session, hunt, (r) => results.push(r));
+  await until(() => results.length >= 1);
+  assert.equal(results[0].protected, true, 'the exact guard message alone is a refusal');
+  const kept = readRefusedCopy(session);
+  assert.deepEqual(kept.data, hunt, 'the refused hunt itself is kept, not just its print');
+  assert.equal(logoutCloudFinished(results[0]), true);
+  const changed = JSON.parse(JSON.stringify(hunt));
+  changed.roster.chars[0].hunt.gold = 8;
+  script = [];
+  schedulePush(session, changed, (r) => results.push(r));
+  await until(() => results.length >= 2);
+  assert.ok(results[1].revision && !results[1].error);
+  assert.equal(readRefusedCopy(session), null, 'an accepted save replaces the kept copy');
+});
+
+test('the refused-save print follows gold, inventory and gear, but not position', () => {
+  const base = {
+    roster: {
+      chars: [{
+        id: 'g',
+        hunt: {
+          xp: { slayer: 10 }, kills: {}, hunter: { rank: 1, x: 1, z: 2 }, skills: {}, crafted: {}, portals: [],
+          gold: 100, goods: { copper_ore: 3 }, stock: { potion: 2 }, materials: { hide: 1 },
+          armor: { head: 'iron_helm' }, weapon: 'iron_sword', storage: { slots: [] }, upgrades: {}, enchants: {},
+        },
+      }],
+    },
+  };
+  const print = huntGuardPrint(base);
+  const edit = (fn) => { const d = JSON.parse(JSON.stringify(base)); fn(d.roster.chars[0].hunt); return huntGuardPrint(d); };
+  assert.notEqual(edit((h) => { h.gold = 101; }), print, 'gold');
+  assert.notEqual(edit((h) => { h.goods.copper_ore = 4; }), print, 'goods');
+  assert.notEqual(edit((h) => { h.stock.potion = 1; }), print, 'stock');
+  assert.notEqual(edit((h) => { h.materials.hide = 2; }), print, 'materials');
+  assert.notEqual(edit((h) => { h.armor.head = 'steel_helm'; }), print, 'armor');
+  assert.notEqual(edit((h) => { h.weapon = 'steel_sword'; }), print, 'weapon');
+  assert.notEqual(edit((h) => { h.storage = { slots: ['x'] }; }), print, 'storage');
+  assert.equal(edit((h) => { h.hunter.x = 50; h.hunter.z = 60; }), print, 'pose ticks do not count');
+  assert.equal(edit((h) => { h.goods = { copper_ore: 3, empty: 0 }; }), print, 'an empty stack is not a change');
 });

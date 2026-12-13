@@ -7,6 +7,8 @@
  */
 
 import { OVERWORLD_POSTS } from './overworld-posts.js';
+import { ROAM_SPOTS } from './roam-spots.js';
+import { roamSpotsFor } from '../src/world/roamSpots.js';
 import { cleanZone, cleanLook } from './protocol.js';
 import { gearById } from '../src/data/catalog.js';
 import { normalizePvpLog } from '../src/data/pvpLog.js';
@@ -26,7 +28,8 @@ import { VELTHRA_DEN, inVelthraDen } from '../src/data/velthraDen.js';
 import { SKYREND_DEN, inSkyrendDen } from '../src/data/skyrendDen.js';
 import { QUAGMAW_DEN, inQuagmawDen } from '../src/data/quagmawDen.js';
 import { GRIMTHRESH_DEN, inGrimthreshDen } from '../src/data/grimthreshDen.js';
-import { TIDE_DEN, inTideDen } from '../src/data/tideDen.js';
+import { TIDE_DEN, inTideDen, tideGuardPosts } from '../src/data/tideDen.js';
+import { darksycleFloorAt, darksycleGuardPosts } from '../src/data/darksycleDen.js';
 import { CAS_DENS, inCasDen, casDenFloor, denPosts, deepMineOres } from '../src/data/casindoraDens.js';
 import { CAS_FISH_SPOTS } from '../src/data/casindoraFishing.js';
 import { inKeep } from '../src/data/falenstine.js';
@@ -113,7 +116,7 @@ export const NODE_RESPAWN = {
   // Every ore waits as long as its rock says (src/data/metals.js): the higher the ore, the longer, the same on
   // every screen. Copper 11 s up to dragonite 3-5 min (NODE_RESPAWN_MAX).
   tin: 11,
-  ...Object.fromEntries(Object.values(ROCKS).map((r) => [r.id, r.respawn])),
+  ...Object.fromEntries(Object.values(ROCKS).filter((r) => r.respawn).map((r) => [r.id, r.respawn])),
   birch: 9, oak: 15, maple: 24,
   // Every other tree type respawns on its own timer (TREES[type].respawn); see treeRespawn below.
   shrimp: 8, trout: 8, pikeminnow: 10, salmon: 10, pike: 12, tuna: 15,
@@ -173,11 +176,11 @@ export function appearanceFromState(state = {}) {
 /** How a set of worn gear ids ({ weapon, armor }) looks to other hunters: set looks per slot and the held model. */
 export function gearAppearance(gearIds) {
   const armor = {};
-  for (const slot of ['helm','chest','arms','legs','boots','shield','book','neck','cape']) {
+  for (const slot of ['helm','chest','arms','legs','boots','shield','book','neck','cape','quiver']) {
     const gear = gearById(gearIds?.armor?.[slot]);
     if (gear?.type !== 'armor' || gear.slot !== slot) continue;
-    // A necklace shows as itself; other pieces show their set's look.
-    if (slot === 'neck' || slot === 'cape') armor[slot] = gear.id;
+    // A necklace, a cape or a quiver shows as itself; other pieces show their set's look.
+    if (slot === 'neck' || slot === 'cape' || slot === 'quiver') armor[slot] = gear.id;
     else if (gear.set) armor[slot] = gear.set;
   }
   const weapon = gearById(gearIds?.weapon);
@@ -405,6 +408,8 @@ export function createMonsters() {
   const war = tileOrigin(3, 2);
   list.push(monster('keepwarden_0', 'keepwarden', war.x + 72.5, war.z + 72.5, 3.6, 'The Endless Field'));
   list.push(monster('darksycle_0', 'darksycledragon', 820, 810, 3, 'cave'));
+  // The dragon's brood: Gate Wraiths and Void Slimes round the walls of the Darksycle Den.
+  darksycleGuardPosts().forEach(([type, x, z], i) => list.push(monster(`darkbrood_${type}_${i}`, type, x, z, darksycleFloorAt(x, z), 'cave')));
   // Volcanum waits on the far shore of the lava lake; Lava Budge Dragons guard the long cave to him.
   VOLCANO_DEN.dragons.forEach(([x, z], i) => list.push(monster(`lavabudge_${i}`, 'lavabudgedragon', x, z, VOLCANO_DEN.floor, 'cave')));
   list.push(monster('volcanum_0', 'volcanum', VOLCANO_DEN.nest.x, VOLCANO_DEN.nest.z, VOLCANO_DEN.floor, 'cave'));
@@ -436,6 +441,8 @@ export function createMonsters() {
   GRIMTHRESH_DEN.guards.forEach(([x, z], i) => list.push(monster(`strawling_${i}`, 'strawling', x, z, GRIMTHRESH_DEN.floor, 'cave')));
   list.push(monster('grimthresh_0', 'grimthresh', GRIMTHRESH_DEN.nest.x, GRIMTHRESH_DEN.nest.z, GRIMTHRESH_DEN.floor, 'cave'));
   // Grandiose swims the pool at the end of the Drowned Grotto.
+  // Shellscuttlers hold the trail to him.
+  tideGuardPosts().forEach(([x, z], i) => list.push(monster(`tidescuttler_${i}`, 'shellscuttler', x, z, TIDE_DEN.floor, 'cave')));
   list.push(monster('grandiose_0', 'grandiose', TIDE_DEN.lair.x, TIDE_DEN.lair.z, TIDE_DEN.water, 'cave'));
   // The overworld packs of both continents: meadow, jungle, coast, desert, forest and ice (server/overworld-posts.js).
   for (const [region, posts] of Object.entries(OVERWORLD_POSTS)) {
@@ -445,7 +452,20 @@ export function createMonsters() {
   for (const den of Object.values(CAS_DENS)) {
     denPosts(den).forEach((p, i) => list.push(monster(`${den.kind}_${p.type}_${i}`, p.type, p.x, p.z, casDenFloor(den, p.x, p.z), 'cave')));
   }
+  for (const m of list) withRoam(m);
   return list;
+}
+
+/**
+ * The spots round its post a monster may amble to when no hunter is near (server/roam-spots.js, sampled clear from
+ * the built world). A post without any only looks about where it stands.
+ */
+export function withRoam(m) {
+  const spots = roamSpotsFor(ROAM_SPOTS, m.id, m.homeX ?? m.x, m.homeZ ?? m.z);
+  if (!spots) return m;
+  m.roam = spots;
+  m.roamR = Math.max(...spots.map(([x, z]) => Math.hypot(x - (m.homeX ?? m.x), z - (m.homeZ ?? m.z))));
+  return m;
 }
 
 function node(id, kind, type, x, z, y, zone, respawn) {
@@ -453,6 +473,8 @@ function node(id, kind, type, x, z, y, zone, respawn) {
     id, kind, type, x, z, y: y ?? 2, zone,
     ready: true, respawn: respawn ?? NODE_RESPAWN[type] ?? 12, respawnAt: 0,
     ...(NODE_RESPAWN_MAX[type] ? { respawnMax: NODE_RESPAWN_MAX[type] } : {}),
+    // A rock's own ore. Its `type` can turn to silver or gold when it grows back (server/world.js tick).
+    ...(kind === 'mine' ? { home: type } : {}),
   };
 }
 
@@ -582,7 +604,8 @@ export function resourceNode(row) {
   if (!row || typeof row.id !== 'string' || !row.id.startsWith('res_')) return null;
   const zone = zoneAt(row.x, row.z);
   if (row.kind === 'ore') {
-    if (!ROCKS[row.type]?.ore) return null;
+    // Silver and gold deposits are never placed: World 1 grows them from a mined rock above copper.
+    if (!ROCKS[row.type]?.ore || ROCKS[row.type].precious) return null;
     return { ...node(row.id, 'mine', row.type, row.x, row.z, row.y ?? 2, zone, NODE_RESPAWN[row.type]), custom: true };
   }
   if (row.kind === 'tree') {

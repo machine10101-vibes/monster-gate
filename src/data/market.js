@@ -1,5 +1,6 @@
 import { GEAR, MATERIALS, DROPS, MONSTERS, SLOT_LABEL, WEAPON_LABEL, gearById } from './catalog.js';
 import { GOODS } from './gathering.js';
+import { CRYPTO_ERRORS } from './cryptoMarket.js';
 
 /**
  * The Gilantre Exchange: rules and the trade catalog, shared by the World 1 server (which
@@ -154,7 +155,9 @@ export const MARKET_ERRORS = {
   market_far: 'Visit the Gilantre Exchange, outside the city\'s east gate, to trade.',
   market_offline: 'The Exchange trades on World 1. Sign in and go online to buy and sell.',
   market_busy: 'The Exchange is busy. Try again in a moment.',
+  market_unknown: 'No answer from World 1. Check My listings and your bag before trying again.',
   market_unavailable: 'The Exchange is closed right now. Try again later.',
+  ...CRYPTO_ERRORS,
 };
 
 export const marketMessage = (code) => MARKET_ERRORS[code] || MARKET_ERRORS.market_unavailable;

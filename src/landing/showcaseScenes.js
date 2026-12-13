@@ -72,6 +72,29 @@ export const SCENES = [
   },
 ];
 
+/** Seconds a scene holds before the tour moves on by itself, and how long a visitor's touch pauses that. */
+export const AUTO_ADVANCE_S = 16;
+export const IDLE_RESUME_S = 24;
+/** Longest the red flash that covers a far cut may stay up, in tour seconds, before it is lifted anyway. */
+export const VEIL_MAX_S = 3;
+
+/**
+ * One frame of the tour's auto-advance. hold is how long the scene has been shown, idle how long since the visitor
+ * touched anything, veiled whether the red flash of a far cut is up and veilFor for how long.
+ * Returns the new hold, whether to move on to the next scene now, and whether to lift a flash left up too long.
+ * The hold restarts the moment the tour moves on: a far cut lands 380 ms later, and a hold still full until then
+ * asked for the next scene again every frame, which restarted the cut each time so the red flash never lifted.
+ */
+export function tourTick({ hold, idle, step, reduced = false, veiled = false, veilFor = 0 }) {
+  const liftVeil = !!veiled && veilFor > VEIL_MAX_S;
+  const covered = !!veiled && !liftVeil;
+  let h = Number(hold) || 0;
+  if (!reduced && idle > 1.5 && !covered) h += step;
+  if (idle < 1.5 && h > AUTO_ADVANCE_S - 3) h = Math.max(0, AUTO_ADVANCE_S - IDLE_RESUME_S);
+  const advance = h >= AUTO_ADVANCE_S && !covered;
+  return { hold: advance ? 0 : h, advance, liftVeil };
+}
+
 export function wrapIndex(i, n) {
   return ((Math.trunc(Number(i) || 0) % n) + n) % n;
 }

@@ -3,10 +3,12 @@ import { ARMOR_SLOTS, GEAR, MATERIALS, SETS, corePieces, dropsOf, gearById, isTo
 import { CLASSES, SKILLS, TIER_POINTS, attrDef, weaponDef } from '../data/skills.js';
 import { blankSkills, holdsSkill, normalizeSkillState, pathPoints, talentSpent, tierOpen } from '../data/talents.js';
 import { PETS, normalizePets } from '../data/pets.js';
+import { MOUNTS, MOUNT_ORDER, mountBlock, normalizeMounts, isMountKind } from '../data/mounts.js';
 import { bowXp, craftSkillOf, isFletchedBow } from '../data/bowyer.js';
 import { arrowIdFor, arrowLevel, arrowXp, headIdFor } from '../data/fletching.js';
 import { ARROW_TYPES, GOODS, HEADS_PER_BAR, LEVEL_SKILLS, MAX_LEVEL, QUIVER_MAX, SHAFTS_PER_LOG, SHAFT_FROM_LOG, SHAFT_IDS, SKILL_ORDER, SMELTS, levelForXp, xpForLevel } from '../data/gathering.js';
 import { METALS, aliasGearId, aliasGoodId } from '../data/metals.js';
+import { MAX_UPGRADE, UPGRADES, critFromUpgrade, evadeFromUpgrades, normalizeUpgrades, upgradeLevel, upgradeable } from '../data/preciousMetals.js';
 import { PORTAL_IDS } from '../data/portals.js';
 import { ENCHANT_BY_ID, applyXp, enchantById, essenceCost, fitsGear, learnGold } from '../data/enchanting.js';
 import { disenchantXp, gearLevel, rollDisenchant } from '../data/disenchant.js';
@@ -85,6 +87,7 @@ const blank = () => ({
   quiverLoad: { id: null, n: 0 },
   enchants: {},
   enchantsKnown: {},
+  upgrades: {},
 });
 
 /** Discoveries, harvested parts, crafted gear and what is worn. Persisted for one Klever address. */
@@ -134,6 +137,7 @@ export class Progress {
     this.data = { ...blank(), ...(raw || {}) };
     this.data.skills = normalizeSkillState(this.data.skills);
     this.data.pets = normalizePets(this.data.pets);
+    this.data.mounts = normalizeMounts(this.data.mounts);
     this.data.xp = normalizeXp(this.data.xp);
     this.data.goods = normalizeGoods(this.data.goods);
     this.data.materials = normalizeMaterials(this.data.materials);
@@ -148,6 +152,7 @@ export class Progress {
     this.data.quiverLoad = normalizeLoad(this.data.quiverLoad);
     this.data.enchantsKnown = normalizeEnchantsKnown(this.data.enchantsKnown);
     this.data.enchants = normalizeEnchants(this.data.enchants);
+    this.data.upgrades = normalizeUpgrades(this.data.upgrades);
     releaseStoredGear(this.data);
     stripDebugGrantedInPlace(this.data);
   }
@@ -439,6 +444,8 @@ export class Progress {
     delete this.data.crafted[id];
     // The enchantment was bound to that piece and leaves with it.
     if (this.data.enchants) delete this.data.enchants[id];
+    // So is a silver or gold upgrade.
+    if (this.data.upgrades) delete this.data.upgrades[id];
     this.save();
     return true;
   }
@@ -447,10 +454,10 @@ export class Progress {
   armorLook() {
     const look = {};
     for (const s of ARMOR_SLOTS) {
-      if (s === 'quiver' || s === 'ring') continue;
+      if (s === 'ring') continue;
       const g = gearById(this.data.armor[s]);
-      // A necklace or a cape is its own piece, not part of a set: the look names the piece.
-      if (g) look[s] = s === 'neck' || s === 'cape' ? g.id : g.set;
+      // A necklace, a cape or a quiver is its own piece, not part of a set: the look names the piece.
+      if (g) look[s] = s === 'neck' || s === 'cape' || s === 'quiver' ? g.id : g.set;
     }
     return look;
   }
@@ -487,7 +494,54 @@ export class Progress {
     // Worn pieces and the weapon in hand both count, so a bonus set on a weapon in the balance tool applies.
     const pieces = [...this.wornPieces, gearById(this.data.weapon)].filter(Boolean);
     for (const g of pieces) if (g.bonus) for (const k of Object.keys(g.bonus)) b[k] = (b[k] || 0) + (Number(g.bonus[k]) || 0);
+    // Silver and gold upgrades: +0.5% crit for each step on the weapon in hand, +1% evade for each step on the armor worn.
+    b.crit += critFromUpgrade(this.data.weapon, this.data.upgrades);
+    b.evade = evadeFromUpgrades(Object.values(this.data.armor || {}), this.data.upgrades, gearById);
     return b;
+  }
+
+  /* ------------------------------ upgrades ------------------------------- */
+
+  /** A piece's silver or gold upgrade, 0..3. */
+  upgradeOf(gearId) {
+    return upgradeLevel(this.data.upgrades?.[gearId]);
+  }
+
+  /** What the next upgrade of a piece costs and needs, or null when it is at +3 or cannot be upgraded. */
+  nextUpgrade(gearId) {
+    if (!upgradeable(gearById(gearId))) return null;
+    const now = this.upgradeOf(gearId);
+    return now >= MAX_UPGRADE ? null : UPGRADES[now + 1];
+  }
+
+  /** Why a piece cannot be upgraded now, or '' when it can. */
+  upgradeBlock(gearId) {
+    const g = gearById(gearId);
+    if (!g || !this.crafted(gearId) || this.storedGear(gearId)) return 'Choose gear from your bag.';
+    if (!upgradeable(g)) return 'Only weapons and armor take an upgrade.';
+    const step = this.nextUpgrade(gearId);
+    if (!step) return `Already at +${MAX_UPGRADE}.`;
+    if (this.level('smithing') < step.smith) return `Needs Smithing ${step.smith}.`;
+    const name = GOODS[step.bar]?.name?.toLowerCase() || step.bar;
+    if (this.good(step.bar) < step.bars) return `Needs ${step.bars} ${name}${step.bars > 1 ? 's' : ''} (you have ${this.good(step.bar)}).`;
+    return '';
+  }
+
+  /**
+   * Upgrade a piece one step: +1 and +2 spend silver bars, +3 a gold bar. Returns { upgrade, level } (the new
+   * Smithing level on a level up, else 0) or null.
+   */
+  upgradeGear(gearId) {
+    if (this.upgradeBlock(gearId)) return null;
+    const step = this.nextUpgrade(gearId);
+    this.onSpend?.('good', step.bar, step.bars);
+    this.data.goods[step.bar] = this.good(step.bar) - step.bars;
+    if (!this.data.goods[step.bar]) delete this.data.goods[step.bar];
+    this.data.upgrades = { ...this.data.upgrades, [gearId]: step.level };
+    const level = this.addXp('smithing', step.xp);
+    this.save();
+    this.act('upgrade', 1, gearId);
+    return { upgrade: step.level, level };
   }
 
   /** Health from gear, plus 10 for every Stamina level above 1. */
@@ -690,6 +744,60 @@ export class Progress {
 
   get activePet() {
     return this.classId === 'ranger' ? this.pets.active : null;
+  }
+
+  /* ------------------------------- mounts ------------------------------- */
+  get mounts() {
+    return this.data.mounts || normalizeMounts(null);
+  }
+
+  ownsMount(id) {
+    return this.mounts.owned.includes(id);
+  }
+
+  /** Why the riding stable cannot sell this mount yet, or null when it can. `crypto`: paid in dollars, not gold. */
+  buyMountBlock(id, { crypto = false } = {}) {
+    return mountBlock(id, { level: this.hunterLevel || 1, gold: this.gold, owned: this.mounts.owned, crypto });
+  }
+
+  /**
+   * Mounts the account paid for in crypto belong to every hunter on it. Adds the kinds this hunter does not have
+   * (no gold, no level check: the payment is on the server's record) and, when `activate` is one of them, makes
+   * that one the ride. True when anything was added.
+   */
+  claimMounts(ids, activate = null) {
+    const have = this.mounts;
+    const added = (Array.isArray(ids) ? ids : []).filter((id, i, all) => isMountKind(id) && !have.owned.includes(id) && all.indexOf(id) === i);
+    if (!added.length) return false;
+    const owned = [...have.owned, ...added];
+    // Without a choice, keep the mount already ridden; else the best one this hunter's level lets them ride.
+    const rideable = [...MOUNT_ORDER].reverse().find((id) => owned.includes(id) && (this.hunterLevel || 1) >= MOUNTS[id].level);
+    const active = added.includes(activate) ? activate : have.active || rideable || null;
+    this.data.mounts = normalizeMounts({ owned, active });
+    this.save();
+    return true;
+  }
+
+  buyMount(id) {
+    if (this.buyMountBlock(id)) return false;
+    this.data.gold = this.gold - MOUNTS[id].gold;
+    this.onSpend?.('gold', 'gold', MOUNTS[id].gold);
+    this.data.mounts = normalizeMounts({ owned: [...this.mounts.owned, id], active: id });
+    this.save();
+    this.act('mount', 1, id);
+    return true;
+  }
+
+  setActiveMount(id) {
+    if (!this.ownsMount(id)) return false;
+    this.data.mounts = normalizeMounts({ ...this.mounts, active: id });
+    this.save();
+    return true;
+  }
+
+  /** The mount the ride key calls, or null with none bought. */
+  get activeMount() {
+    return this.mounts.active;
   }
 
   /* ------------------------------- enchanting ------------------------------- */

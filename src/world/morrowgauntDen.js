@@ -817,7 +817,7 @@ export function placeBarrowMoor(world) {
   world.putAt(buildTrilithon(3), door.x, door.z, g.yaw, 0.85);
   for (const s of [-1, 1]) {
     const u = at(6.4, s * 3.8);
-    world.circle(u.x, u.z, 0.7);
+    world.circle(u.x, u.z, 0.7, door);
   }
   const stones = [buildStandingStone(11), buildStandingStone(12, 52, 13, 8), buildStandingStone(13, 40, 15, 10)];
   const ring = [[-9, 1.05], [-6.6, 0.9], [-1.6, 1], [5.2, 0.95], [8.8, 1.1], [11.6, 0.8]];

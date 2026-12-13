@@ -3,6 +3,7 @@ import { strengthMultiplier } from '../data/combatStats.js';
 import { healCap, scaleHeal } from '../data/healing.js';
 import { animatePet, buildPetModel, petStride } from '../world/petModels.js';
 import { sceneClock } from '../world/worldClock.js';
+import { attachPetFx } from '../world/petFx.js';
 import * as THREE from 'three';
 import { SKILLS } from '../data/skills.js';
 import { PETS } from '../data/pets.js';
@@ -2252,6 +2253,7 @@ function dropWolf(game) {
   if (!w) return;
   st.wolf = null;
   game.scene.remove(w.mesh);
+  w.fx?.dispose();
   // Pet models share cached geometry and one material per kind: nothing to dispose.
   if (w.model) return;
   const geos = new Set();
@@ -2594,6 +2596,20 @@ function animatePetModel(game, w, spd, dt) {
   if (game.player.packT > 0 && game.vfx) {
     game.vfx.glowNow(w.x, w.y + 0.6, w.z, 0xffa850, 1.5, 0.45);
     packSparks(game, w);
+  }
+  // Contact shadow, companion ring, eyeshine and paw prints (petFx.js): looks only, from the same shared pose.
+  try {
+    w.fx ||= attachPetFx(game, w);
+    w.fx.update(game, w, dt);
+  } catch (err) {
+    if (!w.fxWarned) console.warn('[pet fx]', err);
+    w.fxWarned = true;
+    try {
+      w.fx?.dispose();
+    } catch {
+      /* already half gone */
+    }
+    w.fx = { update() {}, dispose() {} };
   }
 }
 

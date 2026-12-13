@@ -12,7 +12,9 @@ test('menu buttons sit in one right-edge column, not left/right rails', () => {
   assert.doesNotMatch(html, /id="menu-col-left"/);
   assert.doesNotMatch(html, /id="menu-col-right"/);
   assert.doesNotMatch(html, /id="menu-buttons"/);
-  assert.match(html, /menu-col[\s\S]*data-panel="bag"[\s\S]*data-panel="catalog"[\s\S]*data-panel="settings"/);
+  assert.match(html, /menu-col[\s\S]*data-panel="bag"[\s\S]*data-panel="quest"[\s\S]*data-panel="settings"/);
+  // Skills and the catalog are not on the menu (G and C still open them).
+  assert.doesNotMatch(html, /class="mbtn" data-panel="(spellbook|catalog|skills)"/);
   assert.match(html, /menu-col[\s\S]*data-panel="friends"/);
   const corner = html.match(/id="hud-corner-right"[\s\S]*?<nav id="menu-col"/);
   assert.ok(corner, 'column follows the status cluster');
