@@ -4326,3 +4326,10 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Mutation checks: a retired id fails both tests; dropping Lavavein from the vault loader fails the round-trip test.
 - Verification: npm test 1926/1926; cd server && npm test 264/264; npx vite build ok; node server/scripts/smoke.mjs ok.
 - No game code changed; test-only commit. Not merged or published.
+- Release (owner: "Merge and publish"):
+  - Merged main (28e3e98e, including the Volcanum armour redesign #595) into the branch first. Every live item id still resolves.
+  - Checks on the merged branch: npm test 1951/1951; server 264/264; build ok; smoke ok.
+  - PR #596: CI test-and-build and verify passed. Squash-merged as 705ddd05.
+  - On 705ddd05: build-and-publish (GitHub Pages) and verify passed; Pages deployment created at 2026-12-13 19:59:59 UTC.
+  - "Supabase Preview" fails, and already failed on 28e3e98e before this change.
+  - World 1 server not redeployed (test-only change); /healthz ok.
