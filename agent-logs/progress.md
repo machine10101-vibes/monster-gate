@@ -4019,6 +4019,11 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Fire and light (non-solid): a shader with soft edges, ragged flickering tongues and a hot core, in place of additive glass boxes.
   - Browser checks, each before and after: Earthquake (stone spikes and rubble), Ice Nova (crystals), fire explosion (flame tongues), Judgment (light beam).
   - Full suite 1854/1854 passed. `npm run build` ok.
+- Published (2026-12-12): the owner said "Merge and publish".
+  - PR #574 was squash-merged as 01abd50f after CI passed (test-and-build and verify).
+  - "Build and publish GitHub Pages" succeeded; gh-pages version.json shows build 01abd50.
+  - "World 1 production verification" succeeded.
+  - No Render deploy was needed: the PR changes nothing under server/.
 
 ### Shipped: instance improvement run (PR #573)
 - Merged into main as 7cdc48c1 at the owner's request ("Merge and publish").
@@ -4162,3 +4167,133 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Browser, crypto purchase against a STUBBED membership function with DASH: panel shows both prices and buttons, guest is told to sign in, pay window shows mount text and no code box, quote request is `mount_horse`, a found payment gives the mount with gold unchanged (777 → 777), the panel repaints, account sync gives the second hunter both mounts, a level-10 hunter is refused ("You need level 50 to ride the Bay Riding Horse.") and level 60 rides. The same run at phone size (844×390) gave the same results; the panel and the pay window fit and scroll like the other panels.
   - Local Postgres 16 with all migrations: new migration applies and re-applies; $5 / $15 accepted, wrong prices and terms rejected, reuse, underpay and another account's quote rejected, a mount payment makes no membership or slot, referral reward 5% correct ($0.75 pending for the alpha), `authenticated` role cannot read `account_mounts`. `deno check` on the membership function: the same 5 pre-existing errors as main, none new.
 - Not checked: real KLV, CRO, SOL or DASH wallets and a live payment; the live Supabase project (nothing applied); the admin page in a browser (covered by a unit check of the sales summary).
+
+### Shipped: Hunter pet visuals (PR #575)
+- Before merging, main (4 new skill-effect commits) was merged into the branch. Only the agent logs conflicted (both sides added entries; both kept). Re-verified on the merged tree: npm test 1882/1882, server 262/262, vite build ok, smoke ok, and in the browser all three pets still fight.
+- PR #575 CI: test-and-build and verify both passed. Merged by the owner as b393b070.
+- Publish: GitHub Pages and World 1 production verification both succeeded for b393b070. Main then moved on (#576, #577, f22f9886); the pet files are unchanged there, and Pages published f22f9886 (publish commit bcccc35c, monstergate.online).
+- World 1 server not redeployed: this change is client-only. The merge touched no server code, only render.yaml and server/README.md text from another main commit. /healthz still reports build 7cdc48c1dafe, which is expected.
+
+## 2026-12-12 — Pickaxes: bigger, one-handed, spike toward the ore
+- Owner asks:
+  - "make the pickaxes slightly bigger";
+  - "the pickaxe should be facing the ore it is mining and should be held like the other weapons when not being swung with one hand pic facing down".
+- Changes:
+  - `src/entities/weaponModels.js`:
+    - `PICK_SCALE = 1.2`: every smithed pickaxe and the starter `pick` are built at 1.2× voxel size. Axes, hatchets, hammers and swords are unchanged.
+    - `gripRoll` returns π for picks, so the spike hangs down at rest and leads the mining stroke into the rock.
+  - `src/entities/weaponCombat.js`: `weaponFamily` classes any pick as 'hammer' (one-handed). Before, "pickaxe" matched /axe/ and was drawn two-handed ('heavy'), although its gear is sword-and-shield.
+  - Side effects:
+    - Pickaxe combat swings are now one-handed (still the axe combos; the free arm balances, as with the one-hand hammer).
+    - The starter `pick` family is now 'hammer' instead of 'tool'.
+    - Catalog and camp previews use the new roll.
+- Tests: tests/pickaxe-hold.test.js (4, new): scale for every pickaxe; held length vs the hatchet; family 'hammer', one-handed, not shield-blocking; spike points down after the grip roll. Mutation check: removing the family line fails test 3; removing the roll fails test 4.
+- Verification:
+  - npm test 1918/1918; cd server && npm test 263/263; npx vite build ok; node server/scripts/smoke.mjs ok.
+  - Browser (dev server, guest):
+    - held ironpickaxe 1.035 → 1.242 m (×1.2); hatchet 1.005 unchanged;
+    - idle: one-handed, spike down (0.95);
+    - mining stroke: the spike leads toward the ore at u 0.56 (0.85), and the haft aims into the rock at impact (0.95–1.0).
+  - World 1 two clients (local server, ann/bea): Bea sees Ann's pickaxe one-handed (no support arm), spike down (0.98 vs 0.95 on Ann's screen), and the same mining stroke a few frames later.
+  - Core loop (Darksycle Den: attack wraith, evade, walk), stashed baseline vs change:
+    - baseline: hp 36→18 / 36→14, evade 1.90 / 2.45, walk 3.31 / 3.30; holding a pickaxe 36→11, 2.20, 2.85;
+    - change: 36→1 / 36→3, 2.84 / 2.20, 2.87 / 3.04; holding a pickaxe 36→13, 2.45, 3.22.
+    - No regression; the pickaxe still hits in combat.
+- Not checked: quest progress and village interactions (not touched by this change); a live production check (not deployed).
+- Deployment: not merged or published; waiting for the owner.
+## 2026-12-12 — Bows carried in one hand at rest: string up, facing down
+- Request: "The hunters are still not carrying the bows correctly bow and arrow should be facing down string up carried in one hand when not firing".
+- Before: a bow at rest (standing or walking) was held upright out in front with both arms forward, as if ready to shoot. A tour armory screenshot confirmed it: the bow was levelled for every bow whenever a hunter held one.
+- Change, built on the existing one-handed carry used for scythes, staves and two-handed axes:
+  - `carryBow` in src/entities/hunterArms.js:
+    - The bow hand alone, the arm hanging at that side with a soft elbow.
+    - The limbs run fore and aft, upper limb in front, the front limb dipping 0.3 rad. `bowCarryDip` dips less if a long bow's tip would come within 0.2 m of the ground.
+    - The bow faces the ground, so the string rides on top.
+    - The fist swings forward and back with the stride.
+  - `Player.carryBowAtRest` in src/entities/player.js:
+    - The bow stays up for 0.4 s after a shot, so a run of shots is not lowered between them.
+    - It goes down over about 0.4 s and comes back up in about 0.1 s for the next shot or skill.
+    - While the bow is carried, pose() treats the other arm as free (it swings like an empty arm).
+  - The same Player code draws other hunters (RemoteHunter), so every screen shows the same carry.
+- Test: weapon-rig.test.js checks the carry for every bow in the catalog (27) and that each bow is upright by the release of each shot. On the old code it fails with "budgebow: lowered to the carry (0.00)".
+- Verification:
+  - Full suite: 1914/1914 passed. `npm run build`: ok. `node server/scripts/smoke.mjs`: ok.
+  - Browser check (dev server, tour armory scene, SwiftShader), Duskfang bow, turntable and flourish frozen:
+    - Close-ups from the front, side and front-right.
+    - Walking frames with the camera alongside.
+    - A shot: the bow comes up in about 2 frames, stays up 0.4 s after, then lowers (frame log).
+  - Measured at rest: fist 0.79 m above the ground under the shoulder (1.36 m); front tip forward and low (0.56 m); the bow's face points down.
+- Published (2026-12-12): the owner said "Merge and publish". PR #580 was squash-merged as 4efe3bb1. "Build and publish GitHub Pages" and "World 1 production verification" both succeeded on the merge commit. No Render deploy was needed for this PR alone (only client files), but one followed anyway for #584, below.
+
+## 2026-12-12 — A worn quiver shows on the hunter's back
+- Request: "The quiver should show on the hunters back when equipped". Branch `claude/back-quiver-1797077853`.
+- Before: a worn quiver showed nowhere. `armorLook()` and the inspect look skipped the slot, the client and server look whitelists had no quiver slot, and there was no worn model.
+- Look pipeline: a quiver now names itself in the look, as a necklace or a cape does.
+  - Client: `Progress.armorLook()`, the inspect look, World 1 `cleanArmor` (src/net/worldView.js).
+  - Server: `cleanArmor` (protocol.js), `gearAppearance` (content.js), `unknownLooks` (world.js). `cleanGear` already kept it.
+  - So it shows on your own hunter, the gear-screen paper doll, character select, inspect and to other hunters in World 1.
+- Model: new src/entities/quivers.js (`buildQuiverModel` in weaponModels.js).
+  - An oval leather tube with a birch foot, a rolled rim, two iron bands and a stitched panel, holding 8 fletched arrows.
+  - About 16k triangles (a cape is about 54k). A hunter build takes at most about 14 ms longer (117 → 131 ms bare; a cape adds about 40 ms).
+- On the hunter (humanoid.js):
+  - Slung diagonally across the back: the mouth behind the drawing hand's shoulder (low x), the foot by the opposite hip; the fletching shows over the shoulder.
+  - It rests on the back, or just over a cape, never inside either.
+  - A weapon or shield carried on the back sits over it. Back spines and fins hide while it is worn.
+  - Its strap is painted across the chest, over any chest armour, on both the real and the block body (`quiverStrap` in hunterReal.js).
+  - The bare ranger's own painted strap is mirrored to the same shoulder, so the two never cross.
+- A cape under a quiver stays strapped down: no running flare; it still stirs (player.js).
+- The landing tour ranger wears a quiver (showcase.js).
+- Not changed: the shot animation. The draw hand ends in front of the chest and never reaches back to the quiver, as before. Offered to the owner as a follow-up.
+- Also carried in this branch: the #574 publish note (cherry-picked from `claude/skill-vfx-log-1797057173`, which had no PR).
+- Tests: tests/quiver.test.js (5 tests).
+  - Every catalog quiver has a look and a model; unknown and prototype ids draw nothing.
+  - The look pipeline end to end.
+  - Placement on both bodies: behind the back, mouth left, foot right, fletching above the shoulders, back slot behind it, strap painted (also over a breastplate).
+  - Clear of a cape.
+  - Mutation check: flipping the sling's lean fails both side tests.
+- Two clients watching each other (memory note on World 1, same view for all): new test in server/tests/hunter-actions.test.js.
+  - Hunter B reports a chest piece and a quiver; hunter A's delta shows `{ chest: 'copper', quiver: 'quiver' }`, and A's `normalizePlayer` keeps it.
+  - Mutation check: without the quiver in the server's `gearAppearance` list, it fails.
+- Browser checks (dev server, armory tour, SwiftShader):
+  - darkleather, the bare ranger, the yeti cape and dragonite plate, from the back, side and front;
+  - a stowed bow crossing over the quiver; a shield on the back covering it with the fletching peeking out;
+  - the gear-screen paper doll (block body) from behind, bare and with the iron set.
+  - Running in a cape: the cape's tilt peaks at 0.014 rad with a quiver and 0.158 rad without one. No page errors.
+  - One early paper-doll capture showed no quiver; a fresh capture showed it. The first was a stale capture, not a bug.
+- Verification:
+  - `npm test` 1919/1919 passed (main's 1914 plus the 5 new tests). This includes server/tests.
+  - After the two-client test was added: server/tests/hunter-actions.test.js 6/6. The full suite was not re-run locally; CI re-runs it.
+  - CI on PR #583 (de040f19): test-and-build success (`npm test`, build); verify success (full suite, persistence tests, build).
+  - `npm run build` ok.
+  - `node server/scripts/smoke.mjs` ok: two clients, move and chat in sync, /healthz ok.
+  - Persistence is not touched, so `npm run test:persistence` was not run.
+  - Not played in-game: movement, attack, evade, quests and the village. They are unchanged; the rig change was exercised walking and shooting in the tour.
+- Deployment (2026-12-12): the owner said "Merge and publish".
+  - PR #580 (bow carry) merged first as 4efe3bb1.
+  - The quiver branch was rebased onto the new main (only agent-logs/progress.md conflicted, both PRs append to it; no code conflict) and re-verified: full suite 1920/1920, `npm run build` ok, `node server/scripts/smoke.mjs` ok.
+  - Force-pushing the existing branch was refused again, so the rebased branch was pushed under a new name (`claude/back-quiver-rebase-1797089000`) and opened as PR #584; PR #583 was closed with a comment pointing to it. CI on #584 passed (test-and-build, verify).
+  - PR #584 was squash-merged as a29e0b56.
+  - "Build and publish GitHub Pages" and "World 1 production verification" both succeeded on a29e0b56.
+  - Render service srv-dbt3p35g1s2s738mel8g: the last live deploy was at f22f9886, well behind both merges, and every past deploy on this service was manually triggered (no autoDeploy), so a deploy was triggered for a29e0b56 (dep-dcel4gt9el5s73b4cf6g). Confirmed live: production /healthz now reports build a29e0b5655f9.
+
+## 2026-12-12 — Menu column: no Skills or Catalog button
+- Request: "We do not need a skills button or catalog button on this menu" (the right-edge menu column, shown in a screenshot). Branch `claude/menu-drop-skills-catalog-1797095000`.
+- Change: removed the Skills (red book, `spellbook` panel) and Catalog (open book) buttons from play/index.html. The column is now bag, gear, stats, quests, map, friends, rotate, settings.
+  - The layout reserves room for `MENU_COUNT` buttons: 11 → 9 (same one spare as before), so the column sits lower and the buttons keep their size.
+  - Nothing else removed: the panels still exist. Skills is still the "Skills" tab in the character tabs; G and C still open Skills and the Catalog by key. The Catalog has no button now.
+- Test: tests/mg-hud-columns.test.js checks the column still runs bag … quest … settings and has no spellbook, catalog or skills button.
+- Verification: `npm test` 1924/1924; `npm run build` ok; `node server/scripts/smoke.mjs` ok. Browser (dev server, desktop 1280×720): the column lists the 8 buttons above; no page errors.
+- Not checked: the layout on a real phone (the layout maths is covered by tests/mg-hud-layout.test.js). Not merged: waiting for the owner.
+
+## 2026-12-12 — Published: menu column without Skills and Catalog (PR #588)
+- Published: the owner said "Merge and publish". PR #588 was squash-merged as d4e0e8f7 after CI passed (test-and-build and verify).
+- "Build and publish GitHub Pages" succeeded.
+- "World 1 production verification" failed on its first attempt: one timing-dependent test in tests/landing-showcase.test.js (a 40 ms real sleep against 20 ms stall timers), unrelated to the menu. It passes locally 10/10, including under CPU load. The failed job was re-run: attempt 2 succeeded (1924/1924). Details in failures.md; a fix for the test is proposed there and needs the owner's approval.
+- No Render deploy was needed: the PR changes nothing under server/.
+- Not checked: the new menu on a real phone.
+
+## 2026-12-12 — Fix: the tour reload test no longer races on a busy machine
+- The "World 1 production verification" workflow failed after the last two merges (#588, #589) on the same test, tests/landing-showcase.test.js "the tour is the only hero…". Both times the Pages publish succeeded and the failed job passed on re-run (first run only; the second run is re-run below).
+- Cause and fix are in failures.md: the test now uses mock timers instead of a real sleep. No game code changed.
+- Verification: the file passes 3/3 here; mutation check fails as it should; `npm test` 1924/1924; `npm run build` ok; `node server/scripts/smoke.mjs` ok.
+- Not merged: waiting for the owner.

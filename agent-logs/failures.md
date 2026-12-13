@@ -1938,3 +1938,52 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Tests that pinned old source text: `tests/gatepass-multichain.test.js` ("referral code box for newcomers") and `tests/membership-pass-codes.test.js` ("accepts free codes even without a connected Klever wallet") failed 2 of 1936 after the pay window learned about mounts: `...(isSlot ? [] : [codePanel, referPanel])` is now `...(oneTime ? [] : [...])` and `BUY` has a mount branch. Retry: updated both patterns to the new, intended code. Outcome: 1936/1936.
 - Local database scenario: the referral insert failed because `referrals.code` is NOT NULL; re-tested with a code. `initdb` was refused in the scratchpad; used a directory owned by the postgres user. A heredoc patch was blocked by the command safety check (it deleted nothing); the patch is now written to a file first.
 - Review (latest failures): the harness pattern repeats (wrong module path, session written too early, fixed waits instead of state waits, fake account in a solo game). Proposed improvement, needs approval and is NOT created: one shared browser-harness helper that resolves playwright, boots /play/, writes the session after boot, stubs functions by path, and offers `until(state)` polling instead of fixed waits.
+
+## 2026-12-12 — Pickaxe hold: two-handed and upside down (found issues)
+- Task: make pickaxes bigger and held one-handed, spike down, facing the ore. Iteration 1–2.
+- Attempted approach: iteration 1 changed only the size (PICK_SCALE 1.2). The owner then asked about the hold; browser probes of the slot axes showed two problems.
+- Exact error (observed):
+  - `weaponFamily({held:'ironpickaxe'})` returned 'heavy', so the pickaxe was drawn two-handed.
+  - Idle slot spike axis world y +0.955: the spike pointed up.
+  - At impact (mining u 0.62) the spike pointed up and back while the haft aimed into the rock.
+- Root cause:
+  - `/axe/` in weaponFamily matched "pickaxe" before any pick rule.
+  - `gripRoll` gave picks roll 0, so the spike (+y in the voxel sculpt) stood up like a sword's edge.
+- Retry reason / outcome: added a /pick/ → 'hammer' rule and gripRoll π for picks. Probes now show spike down 0.95 at rest and the spike leading the stroke into the ore. Tests guard both lines (mutation-checked).
+- Also: the core loop gave a weaker wraith hit than earlier runs (36→10 vs dead). A stashed-baseline run gave the same range (36→18, 36→14), so it is timing variance on the current main, not this change.
+- Review (latest failures): no three similar failures.
+## 2026-12-12 — Worn quiver: placement and capture retries
+- Task: show a worn quiver on the hunter's back (branch `claude/back-quiver-1797077853`). Iterations 1–6.
+- 1. Node probe run from the scratchpad.
+  - Error: "ERR_MODULE_NOT_FOUND: Cannot find package 'three'".
+  - Root cause: bare imports resolve from the script's folder, which is outside the repo.
+  - Retry / outcome: imported three by its absolute module path; the probes ran.
+- 2. First render: the quiver floated about 5 cm off a bare back.
+  - Root cause: it was placed against `backZ`, which is clamped to −0.18 m, behind the real body's back at −0.15 m.
+  - Retry / outcome: it now rests on the torso's own bounds (or the cape's) minus a small gap. A test checks it.
+- 3. The fletching could not be seen from the front.
+  - Root cause: the tube was short and the arrows stood low beside the head.
+  - Retry / outcome: a longer tube, longer arrows and a higher sling. The fletching now shows over the shoulder.
+- 4. The bare ranger's painted strap crossed the quiver in an X on the back.
+  - Root cause: the old strap ran over the other shoulder.
+  - Retry / outcome: mirrored it, and added a strap painted over any chest. Now there is one strap, from the quiver's shoulder to the opposite hip.
+- 5. Two fitting approaches abandoned, and both removed; the bounding-box rest stays.
+  - A tilt fit (`layQuiver`) lifted the foot about 6 cm to gain about 2 cm at the mouth.
+  - A footprint rest (`quiverRest`) gave the same depth as the bounding box in all 8 cases.
+- 6. Screenshots of the gear-screen paper doll from behind showed no quiver.
+  - Root cause: stale captures. A probe showed the viewer's model held the quiver (1 child), and a fresh capture showed it.
+  - Outcome: no code change.
+- Review (latest failures): no three similar failures. Lesson: probes outside the repo must import three by its absolute path.
+
+## 2026-12-12 — Menu publish: World 1 production verification failed on a timing test
+- Task: publish PR #588 (menu column without Skills and Catalog). Iteration 1.
+- Exact error (run 48986101664, step "Run client and live server tests", 1923 of 1924 passed): tests/landing-showcase.test.js:105, "the tour is the only hero: a failed or stalled frame is reloaded…", `+ undefined - '/play/?embed=tour&try=2'`.
+- Root cause (likely): the test waits a real 40 ms for a 20 ms stall timer (`stallMs: 20`, `firstWordMs: 20`) and then expects the second retry's frame. On a loaded CI runner the timers fire late and the frame is not there yet. Not caused by #588: the same suite passed on the PR's own CI, and the test passed 6 of 6 runs here and 4 of 4 under CPU load.
+- Retry reason / outcome: re-ran the failed job (test not skipped or changed). Attempt 2 of run 48986101664 passed, so the flake is confirmed; it passed 1924/1924.
+- Proposal (needs the owner's approval, no change made): give the test an injectable clock or wait on the frame instead of a fixed sleep.
+
+## 2026-12-12 — Landing tour test failed again on the next push run
+- Task: publish PR #589 (log only). Iteration 2 of the same flake.
+- Exact error (run 48987970679): the same `tests/landing-showcase.test.js:105`, `+ undefined - '/play/?embed=tour&try=2'`. So it failed on two of the last two push runs (and passed on a re-run), so it was not a rare flake.
+- Root cause: the test slept a real 40 ms for two chained 20 ms stall timers. The second stall comes due at the moment the sleep ends, so which fires first is a tie that a busy runner decides either way. When the stall wins, the tour is already "stuck" and `frames()[0]` is undefined.
+- Retry reason / outcome: fixed the test, not skipped: it now uses Node's mock timers and checks the boundaries exactly (19 ms: still try 1; 20 ms: try 2). Mutation check: doubling the stall time in tour.js makes it fail. Full suite 1924/1924, build and smoke ok. Replaces the proposal in the entry above.
