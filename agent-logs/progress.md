@@ -4340,3 +4340,18 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Browser check (dev server, local guest, nothing saved to the cloud): a new hunter's tome shows Oakhollow only. Corvina offers the binding, "Bind my tome to Gilantre" binds it, and the next talk is plain dialogue. The tome then shows Gilantre only, and travelling lands at 428,144.
 - Verification: `npm run build` ok; `npm test` 1957/1957 (run with PR #597's changes as well); tome tests re-run on this branch 22/22; `node server/scripts/smoke.mjs` ok.
 - Needs a Render redeploy after merge: World 1 must accept the new Gilantre landing.
+
+## 2026-12-14 — The admin dashboard places teleport portals
+- Owner request: "make it so admin dashboard can place teleporting portals".
+- How it works (follows the Spawns page's resource placement):
+  - New dashboard tab **Portals** (master only), src/admin/portals.js. It shows the game's world map with the six built-in portals; tap ground (or type X/Z), name it, add a place line, pick the side it opens to, Add, then "Save to World 1". Placed portals can be selected, dragged, edited or removed.
+  - The edit is saved in the balance document's `portals` section, cleaned by `cleanPortals` (supabase/functions/_shared/statBounds.js): id `tp_…`, name ≤ 32, place ≤ 48, coordinates in range, yaw within ±π, at most 40. The change list shows add, change and drop lines.
+  - World 1 (`reconcilePortals`, server/world.js) takes the section when the document changes, sets the shared placed list (src/data/portals.js `setPlacedPortals`) so long jumps to them are accepted, and sends `portals` to every hunter and in each welcome.
+  - The client (`applyPortalEdits`) builds or removes the arches on a running world (src/world/teleport.js `syncPlacedPortals`, colliders removed with them via `World.removeCollider`). Placed portals attune and appear in portal lists like built-in ones, and in the moderator tome. Attunement to a placed portal survives a save that loads before the list arrives.
+- Tests: tests/placed-portals.test.js (arches up/rename/move/down with colliders; attune, save round trip, list shows only while placed; client wiring) and server/tests/placed-portals.test.js (cleaning and change lines; landing accepted only while placed; World 1 with two hunters: both told the same list, one travels and the other sees her arrive, a later hunter told on arrival, removal tells everyone and closes the landing). tests/spawn-edits.test.js updated for the new master-only tab.
+- Browser checks:
+  - The Portals page on a scratch page with the two admin calls answered locally (no Supabase): map built, 6 built-in pins. Tap → X/Z filled; added "Ridge Portal", opens east. Save sent version 7 and kept the other sections (spawns); the confirm read `portals.add …`. Remove and save sent version 8 with no portals section.
+  - The real game (local guest): a placed portal's arch stands at its spot. F there attunes it and opens the list. From the Oasis portal it is offered; Yes lands in front of it. Removing it takes the arch down.
+- Verification: `npm run build` ok; `npm test` 1962 tests, 1961 then 1962/1962 after the tab-list test update; `node server/scripts/smoke.mjs` ok.
+- Needs after merge: a Render redeploy (World 1) **and** a redeploy of the Supabase `admin` edge function. Its copy of statBounds.js drops the new `portals` section until then; the page says so if that happens.
+- Not done: placed portals do not clear trees or props around them (built-in portals' ground is cleared at world build); the admin picks open ground.

@@ -287,6 +287,19 @@ export class World {
         this.buckets.get(k).push(c);
       }
   }
+  /** Take out a collider added with addCollider (the same object), e.g. a guild-placed portal's pillars. */
+  removeCollider(c) {
+    const x0 = c.type === 'c' ? c.x - c.r : c.x - c.hw;
+    const x1 = c.type === 'c' ? c.x + c.r : c.x + c.hw;
+    const z0 = c.type === 'c' ? c.z - c.r : c.z - c.hd;
+    const z1 = c.type === 'c' ? c.z + c.r : c.z + c.hd;
+    for (let bz = Math.floor(z0 / 4); bz <= Math.floor(z1 / 4); bz++)
+      for (let bx = Math.floor(x0 / 4); bx <= Math.floor(x1 / 4); bx++) {
+        const list = this.buckets.get(bx + ',' + bz);
+        const i = list ? list.indexOf(c) : -1;
+        if (i >= 0) list.splice(i, 1);
+      }
+  }
   /** `of`: where the prop this collider belongs to is stamped, when that is not (x, z). Clearing a gate's ground takes the collider out with its prop. */
   circle(x, z, r, of = null) {
     this.addCollider(of ? { type: 'c', x, z, r, of: { x: of.x, z: of.z } } : { type: 'c', x, z, r });
