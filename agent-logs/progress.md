@@ -4448,3 +4448,4 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Verification (live): OPTIONS 204; no apikey 401 MISSING_CREDENTIALS; publishable key, no sign-in 401 "Sign in again."; unknown op 400; bad JSON 400; no function error logs after deploy.
 - Not verified: a signed-in guild-master overview (needs the owner's login).
 - Logout save issue: still open. World 1 is saving characters (Machine row updated 05:22 UTC). Account-level saves since 00:54 UTC repeat the same snapshot about once a minute, which suggests a stale tab or device. Waiting on the owner for the on-screen message.
+- 2026-12-14 06:2xZ: PR #609 (logout location escape) merged as 8a9790b5. Pages publish run 49225685681 success; World 1 production verification run 49225685820 success; Render deploy dep-dcfojlrl550s739skar0 live, /healthz build 8a9790b51cde.
