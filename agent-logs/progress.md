@@ -4389,6 +4389,30 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - New server test (an expired lot on Ann is not for sale; Alt on the same account is told "Ann: 1 expired"; back on Ann the lot is listed and Collect returns all 200).
   - `npm test` 1951/1951; `cd server && npm test` 265/265; `npm run build` ok; smoke ok; quest-check exit 0.
   - The panel was not opened in a browser against World 1. Persistence tests were not run: no persistence code changed.
+
+## 2026-12-14 UTC — Gilantre storage vault
+- Request: "We need to put a player storage vault in gilantre".
+- What was built:
+  - `src/world/gilantreVault.js`: a walk-in stone strongroom (6.4 × 5.2). It has ashlar walls with iron bands, barred windows, an iron-framed door with the leaves swung open, a gold key sign, shelves of lock boxes, the keeper's counter with a ledger and scales, and a slate roof with a gold finial. The roof lifts off inside, like the smithy and the riding stable (`world.walkIns`).
+  - The vault stands in Gilantre north-west of the plaza, between the town hall and the fountain, at (418.6, 126.4). Its door faces east.
+  - Inside are a storage crate (same model and lid as Oakhollow's) and the Vault Keeper Hesper Vane (`gtr_vault`, `service: 'storage'`) behind the counter.
+  - The crate and the keeper both open the one shared storage box (`hud.openPanel('storage')`). No new storage data.
+  - `World.storageCrates()` is now the single list of crates (Oakhollow, Falenstine Vault, Gilantre Vault). It is used by the lid animation in world.js and by `activeCrate()` / `updateStorage()` in main.js, so other hunters see the Gilantre lid open as well.
+  - Map roof entry added (the slate square shows on the minimap).
+  - The bell and garden arch were moved a few steps, and Elara stepped one unit east of the door path. Fountain, bell and arch are all still placed.
+- Server: World 1 does not check where storage is opened, and no server code changed, so no Render deploy is needed. No persistence or DB changes.
+- Verification:
+  - `npm test` 1958/1958 (new `tests/gilantre-vault.test.js`: walls, door, counter and crate colliders at all four turns; crate and keeper inside; props clear of the vault's marks; the crate list; the keeper's storage service).
+  - `npm run build` ok. `node server/scripts/smoke.mjs` ok.
+  - Browser (`?debug=1` guest, Vite):
+    - Pressing F at the crate opened the storage panel, and the lid opened.
+    - Talking to Hesper (`nearestTalkNpc` = `gtr_vault`) opened storage.
+    - Walking in from the east lifted the roof and put the hunter on the floor (y 3.15). The back wall stopped the hunter at x 416.62. Walking out restored the roof.
+    - Oakhollow's crate is still the active crate there. The map opens.
+    - Core loop: walk ok, a swing took a slime from 27 to 18, roll ok, the Mira talk advanced the quest from step 0 to 1, Q opens the quest panel.
+    - No page errors.
+  - Not checked: two clients watching each other's lid on World 1. The lid uses the existing `act.sc` path, now over `storageCrates()`, and is covered by the source test only.
+- Not merged or published.
 - Published (Exchange other-characters notice): PR #600 merged as fcf980a1. Pages run succeeded (gh-pages fa6f6f89). World 1 redeployed (dep-dcfjf28m7kps73eita4g): /healthz {"ok":true,"build":"fcf980a116d4"}. Checks on the merged code: `npm test` 1954/1954, `cd server && npm test` 265/265, build ok, smoke ok.
 
 ## 2026-12-14 UTC — NPCs get the hunters' sculpted body (as in #561)
@@ -4404,3 +4428,33 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Not measured on real GPU hardware. Persistence not affected.
 - Not merged or published.
 - Published (NPC hd body): PR #604 merged as 346972c4, after merging main (#601) and re-running checks: `npm test` 1958/1958, `cd server && npm test` 265/265, build ok, smoke ok, quest-check exit 0. PR CI test-and-build, verify and verify-xp-persistence all passed. Pages run 49189326813 succeeded (gh-pages a786f7f9 "Publish Monster Gate 346972c4"). Client-only change, so World 1 was not redeployed. The live domain was not loaded from the container.
+
+
+## 2026-12-14 — The admin dashboard places teleport portals
+- Owner request: "make it so admin dashboard can place teleporting portals".
+- How it works (follows the Spawns page's resource placement):
+  - New dashboard tab **Portals** (master only), src/admin/portals.js. It shows the game's world map with the six built-in portals; tap ground (or type X/Z), name it, add a place line, pick the side it opens to, Add, then "Save to World 1". Placed portals can be selected, dragged, edited or removed.
+  - The edit is saved in the balance document's `portals` section, cleaned by `cleanPortals` (supabase/functions/_shared/statBounds.js): id `tp_…`, name ≤ 32, place ≤ 48, coordinates in range, yaw within ±π, at most 40. The change list shows add, change and drop lines.
+  - World 1 (`reconcilePortals`, server/world.js) takes the section when the document changes, sets the shared placed list (src/data/portals.js `setPlacedPortals`) so long jumps to them are accepted, and sends `portals` to every hunter and in each welcome.
+  - The client (`applyPortalEdits`) builds or removes the arches on a running world (src/world/teleport.js `syncPlacedPortals`, colliders removed with them via `World.removeCollider`). Placed portals attune and appear in portal lists like built-in ones, and in the moderator tome. Attunement to a placed portal survives a save that loads before the list arrives.
+- Tests: tests/placed-portals.test.js (arches up/rename/move/down with colliders; attune, save round trip, list shows only while placed; client wiring) and server/tests/placed-portals.test.js (cleaning and change lines; landing accepted only while placed; World 1 with two hunters: both told the same list, one travels and the other sees her arrive, a later hunter told on arrival, removal tells everyone and closes the landing). tests/spawn-edits.test.js updated for the new master-only tab.
+- Browser checks:
+  - The Portals page on a scratch page with the two admin calls answered locally (no Supabase): map built, 6 built-in pins. Tap → X/Z filled; added "Ridge Portal", opens east. Save sent version 7 and kept the other sections (spawns); the confirm read `portals.add …`. Remove and save sent version 8 with no portals section.
+  - The real game (local guest): a placed portal's arch stands at its spot. F there attunes it and opens the list. From the Oasis portal it is offered; Yes lands in front of it. Removing it takes the arch down.
+- Verification: `npm run build` ok; `npm test` 1962 tests, 1961 then 1962/1962 after the tab-list test update; `node server/scripts/smoke.mjs` ok.
+- Needs after merge: a Render redeploy (World 1) **and** a redeploy of the Supabase `admin` edge function. Its copy of statBounds.js drops the new `portals` section until then; the page says so if that happens.
+- Not done: placed portals do not clear trees or props around them (built-in portals' ground is cleared at world build); the admin picks open ground.
+
+## 2026-12-14 — Logout no longer trapped by a World 1 location refusal
+- Client (src/main.js): after World 1 refuses or does not confirm the logout spot, the next press of the button ("Log out anyway") skips the spot and still makes the account save. World 1 keeps the place from its periodic saves and saves again on disconnect.
+- Server (server/world.js): the early refusal in confirmLogoutPosition logs its reason (`logout position refused no_user|guest|gone|no_persist|slot_held_by_other_session|not_in_players`).
+- Verification: `npm run build` ok; `npm test` 1974/1974 (one source-match test updated, one added); `node server/scripts/smoke.mjs` ok. Not browser-checked against live World 1 (needs the owner's account).
+- Needs to take effect: merge + Pages publish (client) and a Render redeploy (server log line). Not merged or deployed yet.
+
+## 2026-12-14 — Supabase `admin` function redeployed (portals section)
+- Request: redeploy the `admin` edge function and verify it (needed after the admin-placed portals change).
+- Result: live as version 26 (`ezbr_sha256 0aeb45ea…`, previous good version 23 was `ad0c05fd…`). Version 24 had placeholder text in three files and was broken until 26 replaced it; see failures.md.
+- Verification: all nine live files (`admin/index.ts`, `admin/deno.json`, `_shared/{accountSession,adminEdit,cors,dbTimeout,payChains,statBounds,subscriptions}.js`) are IDENTICAL to the repo. An unauthenticated POST to the function returns 401 `MISSING_CREDENTIALS` (the function boots).
+- Not run: a signed-in admin call (stats save with a placed portal) — needs the guild master to sign in.
+- Also: a redundant second Render deploy of the same commit (3392aea2) was started earlier; no code change.
+- Deployment status: Supabase `admin` v26 live. No site or World 1 change in this commit (logs only).

@@ -198,6 +198,43 @@ export function cleanResources(raw) {
   return { remove, add };
 }
 
+/** A guild-placed teleport portal's id: tp_ and lowercase letters or digits. */
+export const PLACED_PORTAL_ID = /^tp_[a-z0-9]{4,24}$/;
+const PORTAL_TEXT = /^[A-Za-z0-9 '’,.&-]*$/;
+
+function portalText(value, max) {
+  if (typeof value !== 'string') return null;
+  const t = value.replace(/\s+/g, ' ').trim();
+  if (t.length > max || !PORTAL_TEXT.test(t)) return null;
+  return t;
+}
+
+/**
+ * The balance document's `portals`: teleport portals the guild master placed from the dashboard.
+ *   portals { add: [{ id: 'tp_…', name, place, x, z, yaw }] }
+ * A name is 1–32 plain characters, a place up to 48; yaw (radians, the way the arch faces) is kept to ±π. At most 40.
+ */
+export function cleanPortals(raw) {
+  const add = [];
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { add };
+  const seen = new Set();
+  for (const row of Array.isArray(raw.add) ? raw.add : []) {
+    if (!row || typeof row !== 'object' || Array.isArray(row)) continue;
+    const id = typeof row.id === 'string' ? row.id : '';
+    if (!PLACED_PORTAL_ID.test(id) || seen.has(id)) continue;
+    const name = portalText(row.name, 32);
+    const place = row.place == null ? '' : portalText(row.place, 48);
+    const x = spawnCoord(row.x, -800, 4500);
+    const z = spawnCoord(row.z, -800, 4500);
+    const yawN = row.yaw == null ? 0 : Number(row.yaw);
+    if (!name || place == null || x == null || z == null || !Number.isFinite(yawN) || Math.abs(yawN) > Math.PI + 1e-9) continue;
+    seen.add(id);
+    add.push({ id, name, place, x, z, yaw: Math.round(yawN * 100) / 100 });
+    if (add.length >= 40) break;
+  }
+  return { add };
+}
+
 function layer(raw) {
   return {
     monsters: table(raw?.monsters, MONSTER_FIELDS),
@@ -216,6 +253,8 @@ export function sanitizeStatOverrides(raw) {
   if (spawns.remove.length || spawns.add.length) doc.spawns = spawns;
   const resources = cleanResources(raw?.resources);
   if (resources.remove.length || resources.add.length) doc.resources = resources;
+  const portals = cleanPortals(raw?.portals);
+  if (portals.add.length) doc.portals = portals;
   if (countStatOverrides(doc) + countLayer(doc.defaults) > MAX_ENTRIES) return { ...emptyLayer(), defaults: emptyLayer() };
   return doc;
 }
@@ -229,7 +268,7 @@ function countLayer(doc) {
 /** How many values the overrides change (not counting the guild master's defaults). */
 export function countStatOverrides(doc) {
   return countLayer(doc) + (doc?.spawns?.remove?.length || 0) + (doc?.spawns?.add?.length || 0)
-    + (doc?.resources?.remove?.length || 0) + (doc?.resources?.add?.length || 0);
+    + (doc?.resources?.remove?.length || 0) + (doc?.resources?.add?.length || 0) + (doc?.portals?.add?.length || 0);
 }
 
 /** How many of the guild master's own defaults the document holds. */
@@ -287,5 +326,13 @@ export function describeStatChanges(before, after) {
   const rbA = new Map(rb.add.map((row) => [row.id, row]));
   for (const [id, row] of rbA) if (!raA.has(id)) lines.push(`resources.add ${id} ${row.kind} ${row.type} at ${row.x},${row.z}`);
   for (const id of raA.keys()) if (!rbA.has(id)) lines.push(`resources.drop ${id}`);
+  const pa = new Map(cleanPortals(before?.portals).add.map((row) => [row.id, row]));
+  const pb = new Map(cleanPortals(after?.portals).add.map((row) => [row.id, row]));
+  for (const [id, row] of pb) {
+    const was = pa.get(id);
+    if (!was) lines.push(`portals.add ${id} "${row.name}" at ${row.x},${row.z}`);
+    else if (JSON.stringify(was) !== JSON.stringify(row)) lines.push(`portals.change ${id} "${row.name}" at ${row.x},${row.z}`);
+  }
+  for (const [id, row] of pa) if (!pb.has(id)) lines.push(`portals.drop ${id} "${row.name}"`);
   return lines.slice(0, 40);
 }

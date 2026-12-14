@@ -287,6 +287,19 @@ export class World {
         this.buckets.get(k).push(c);
       }
   }
+  /** Take out a collider added with addCollider (the same object), e.g. a guild-placed portal's pillars. */
+  removeCollider(c) {
+    const x0 = c.type === 'c' ? c.x - c.r : c.x - c.hw;
+    const x1 = c.type === 'c' ? c.x + c.r : c.x + c.hw;
+    const z0 = c.type === 'c' ? c.z - c.r : c.z - c.hd;
+    const z1 = c.type === 'c' ? c.z + c.r : c.z + c.hd;
+    for (let bz = Math.floor(z0 / 4); bz <= Math.floor(z1 / 4); bz++)
+      for (let bx = Math.floor(x0 / 4); bx <= Math.floor(x1 / 4); bx++) {
+        const list = this.buckets.get(bx + ',' + bz);
+        const i = list ? list.indexOf(c) : -1;
+        if (i >= 0) list.splice(i, 1);
+      }
+  }
   /** `of`: where the prop this collider belongs to is stamped, when that is not (x, z). Clearing a gate's ground takes the collider out with its prop. */
   circle(x, z, r, of = null) {
     this.addCollider(of ? { type: 'c', x, z, r, of: { x: of.x, z: of.z } } : { type: 'c', x, z, r });
@@ -1922,10 +1935,15 @@ export class World {
     this.casMapJob = setTimeout(slice, 1500);
   }
 
+  /** Every storage crate in the world: Oakhollow's, the Falenstine Vault's and the Gilantre Vault's. They all open one storage box. */
+  storageCrates() {
+    return [this.storage, this.falenstine?.stations?.storage, this.gilantreVault?.crate].filter(Boolean);
+  }
+
   update(dt, t) {
     if (this.windmillSails) this.windmillSails.rotation.z = (t * 0.5) % (Math.PI * 2);
-    // Oakhollow's crate and the Vault's in Falenstine: the lid opens while any hunter nearby uses it (main.js).
-    for (const crate of [this.storage, this.falenstine?.stations?.storage]) {
+    // Every storage crate: the lid opens while any hunter nearby uses it (main.js).
+    for (const crate of this.storageCrates()) {
       if (!crate?.lid) continue;
       const target = crate.open ? -1.12 : 0;
       crate.lid.rotation.x += (target - crate.lid.rotation.x) * Math.min(1, dt * 5);
