@@ -11,7 +11,8 @@ import './ui/hunterHud.css';
 import './ui/options.css';
 import './ui/loginCard.css';
 import { SKILL_SLOTS } from './data/skillSlots.js';
-import { tomeTownOfNpc } from './data/portals.js';
+import { setPlacedPortals, tomeTownOfNpc } from './data/portals.js';
+import { syncPlacedPortals } from './world/teleport.js';
 import * as THREE from 'three';
 import { World, DETAIL_RADIUS } from './world/world.js';
 import { Sky } from './world/sky.js';
@@ -6104,6 +6105,15 @@ class Game {
    * The guild master's gathering points from World 1 (rocks, trees and fishing spots added or taken away): drawn the
    * same on every screen, then squared with World 1's node states. Kept, so a world built later still gets them.
    */
+  /**
+   * The guild master's placed teleport portals, as World 1 sends them (server/world.js reconcilePortals): every
+   * hunter builds the same arches, and a hunter who attunes one sees it in their portal list.
+   */
+  applyPortalEdits(edits) {
+    const list = setPlacedPortals(Array.isArray(edits?.add) ? edits.add : []);
+    if (this.world) syncPlacedPortals(this.world, list);
+  }
+
   applyResourceEdits(edits) {
     if (!edits || typeof edits !== 'object') return;
     this.resourceEdits = { remove: Array.isArray(edits.remove) ? edits.remove : [], add: Array.isArray(edits.add) ? edits.add : [] };

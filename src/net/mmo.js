@@ -872,6 +872,10 @@ export class MmoClient {
       this.game?.applyResourceEdits?.(msg);
       return;
     }
+    if (msg.type === 'portals') {
+      this.game?.applyPortalEdits?.(msg);
+      return;
+    }
     if (msg.type === 'gather_fx') {
       const who = this.hunterFigure(msg.caster_id);
       if (who && who !== this.game?.player) this.game?.gather?.onGatherFx?.(msg, who);
@@ -925,6 +929,8 @@ export class MmoClient {
       this.syncAuthoritativeMonsters();
       // The guild master's added and removed rocks, trees and fishing spots (server/world.js reconcileResources).
       if (msg.resources) this.game?.applyResourceEdits?.(msg.resources);
+      // The guild master's placed teleport portals (server/world.js reconcilePortals).
+      if (msg.portals) this.game?.applyPortalEdits?.(msg.portals);
       if (msg.resumeToken) this.resumeToken = msg.resumeToken;
       this.setStatus('online', { online: msg.online });
       this.view?.applySavedPose?.(msg.pose);
