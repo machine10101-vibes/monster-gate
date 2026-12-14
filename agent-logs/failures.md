@@ -2058,3 +2058,10 @@ Improvement proposal: add a repository snapshot materialization command to the t
   - Root cause: an intended change (Portals joins the list).
   - Retry / outcome: updated the pin to include portals and added checks for the new rail button and mount; 7/7 pass.
 - Review (latest failures): no three similar failures. Lesson: a browser probe that needs the game to step must either really join World 1 or play as a local guest; `mmo=1` without a connection freezes the game.
+
+## 2026-12-14T06:05Z — Save & Log Out blocked: "World 1 could not save your location"
+- Task: owner cannot log out; toast "World 1 could not save your location. Your progress is still on this device." Iteration 1.
+- Attempted approach: traced the toast to signOut's World 1 location step (code `logout_position_failed`), then to `confirmLogoutPosition` in server/world.js.
+- Exact error: client toast above; Render app logs show no `logout position save failed` warning since the 02:23 start, so the refusal came from the early guard (no user, guest, gone, session not in players, no persistence), which logged nothing.
+- Root cause: unknown which guard condition trips (no log). Design gap: a World 1 refusal had no way out, so the account save never ran and the hunter was trapped.
+- Retry reason / outcome: (1) server now logs `logout position refused <reason>`; (2) client arms a skip on refusal: the next press says "Log out anyway", skips only the location step and still runs the account save. Tests updated (source-match test pinned `if (online) {`).
