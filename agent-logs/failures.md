@@ -2013,3 +2013,14 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Fix: import it in hud.js and re-export the local binding. Regression test in tests/world-map-zoom.test.js (fails on the old hud.js, passes now). A scan of src/ and server/ found no other re-exported name that is also called locally.
 - Outcome: fixed on the first attempt; verification is in progress.md.
 - Review: not similar to the recent failures. Proposal (needs the owner's approval, nothing changed): add a `no-undef` lint step to CI so a missing binding fails the build instead of the player.
+### 2026-12-13 21:37 UTC · Budge Dragon armor · iteration 1
+- Blank-grid probe of the original armor found detached details on 10 of 15 pieces and two out-of-bounds writes on the plate arms. Several isolated tips and trim bands relied on adjacent surfaces to appear connected. Replaced them with contiguous relief inside the grids. Rechecked all 15 isolated slots, one component each and zero out-of-bounds writes.
+
+### 2026-12-13 21:41 UTC · Budge Dragon armor · iteration 2
+- The first full HD front views showed isolated shoulder pixels even though the original grids passed connectivity. The rounded arm profile cut through the raised trim at its outside corners. Limited extra relief to the middle of the band and inset its edges. The next ranger preview shows an uninterrupted border and all 15 source grids still pass.
+
+### 2026-12-13 21:41 UTC · Budge Dragon armor · tester, iteration 2
+- At d58acd5, tests/monster-armor.test.js:50 reported `AssertionError [ERR_ASSERTION]: budgeleather and budgeset arm differ by 37 voxels`. Removing the outer relief reduced the difference below the existing minimum of 40. Widening the outer plate at b2f0565 produced a difference of 61. All nine focused tests passed on retry.
+
+### 2026-12-13 21:42 UTC · Budge Dragon armor · tester, iteration 3
+- At b2f0565 the isolated slot tests passed, but the HD upper-arm grid had three face-connected components on each side. Rounding separated two raised bands of 16 and 34–54 cells. Rechecked the actual player grids before meshing after the trim was inlaid at 68801fa. Both upper arms now have one component on all three sets. Plate and leather still differ by 54 cells.
