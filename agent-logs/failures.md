@@ -1,5 +1,10 @@
 # Verification failures
 
+### 2026-12-14 UTC · Steel and mithril armor
+
+- 05:55 UTC, iteration 1. Counting shared faces after the HD rounding pass found 5 components in the steel chest, 9 in the mithril chest and 5 in each mithril upper arm. Sharp corners on broad plates and a narrow connection at the raised shoulder tips left exposed edges. The narrow mithril wrist also left 6 components on the open hand, compared with 3 on the original. To keep the new trim attached, bevel the plates before rounding and widen the shoulder and cuff bases.
+- 05:56 UTC, iteration 2. After the changes every body piece, closed gauntlet and shield had a single component. The open hands of both sets now match the original sculpt with two diagonal joins along the thumb. Verified the same thumb positions on the baseline. Left the shared hand model unchanged.
+
 ### 2026-12-13 06:10 UTC · Volcanum armor · review notes
 
 - During the first notes commit, the pre-push check reported “agent-logs/progress.md hash mismatch”. The local assembly inserted entries at the top without removing the drafts at the end. Reassembled both logs from the unchanged source and one copy of the new notes. Verify the blob hashes and additive diff before updating the pull request.
