@@ -4456,3 +4456,15 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Not run: a signed-in admin call (stats save with a placed portal) — needs the guild master to sign in.
 - Also: a redundant second Render deploy of the same commit (3392aea2) was started earlier; no code change.
 - Deployment status: Supabase `admin` v26 live. No site or World 1 change in this commit (logs only).
+
+## 2026-12-14 — Worn weapons and armor take no bag slot
+- Owner request: "Equipt armor and weapons should not take up inventory space."
+- Change:
+  - `bagSlotsFrom` (src/systems/stacks.js) takes a `worn` list and skips those pieces. `Progress.wornIds()` lists the weapon in use and every armor piece; `bagSlotsUsed()` and `wouldFit()` pass it.
+  - Taking a piece off puts it back in the bag, so it now needs a free slot: `Progress.wearFits(id)` checks the bag after the change (a swap is net zero; a two-handed weapon that also puts the shield away needs room for both). `toggleWear` refuses when it does not fit and now returns true/false; `force: true` skips the check where the piece leaves the bag anyway (tossing via `releaseCrafted`, storing in the crate).
+  - Game (src/main.js): `wearPiece` shows "Inventory full: make room in the bag to take that off / swap that in."; the hotbar weapon switch and the two-handed shield stow refuse the same way.
+  - Bag grid (src/ui/bag.js `slotList`, now exported): worn gear is left out of the 40 Bag cells; the Gear tab still lists it as Worn ("Equipped. Worn gear takes no bag slot.").
+  - Client only: World 1 does not count bag slots.
+- Tests: tests/worn-gear-bag.test.js (9): worn pieces take no slot; full bag; unequip needs a slot and refuses when full; wearing frees a slot; weapon swap into a full bag works; two-handed + shield into a full bag refused; toss/crate forced; Bag grid omits worn gear; game wiring. On the old code the file fails (slotList not exported).
+- Verification: `npm run build` ok; `npm test` 1983/1983; `node server/scripts/smoke.mjs` ok.
+- Browser check (local guest, vite dev, nothing saved to the cloud): wore a helm and chest → bag 2 → 0 slots; filled to "40 / 40 slots"; worn helm not in the Bag grid; unequip refused with the Inventory full toast and the helm stayed on; after one slot was freed, unequip worked and the bag read 40.
