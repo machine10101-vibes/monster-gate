@@ -216,6 +216,12 @@ export class WorldMarket {
     ]);
     const listings = rows.map((l) => publicListing(l, sellerId));
     const out = { listings, due, expired, vault: vaultOf(row?.state), rules: { feeBp: MARKET.feeBp, maxActive: MARKET.maxActive, hours: MARKET.hours } };
+    // Listings belong to the character that made them. Tell the hunter what their other characters have waiting,
+    // so lots listed (or expired) on another character are never mistaken for lost.
+    out.others = await this.otherCharacters(session, sellerId).catch((err) => {
+      console.warn('market other characters', err?.message || err);
+      return [];
+    });
     if (this.cryptoReady()) {
       // Crypto extras never block the hunter's own listings: a database without the crypto tables answers without them.
       const extra = await Promise.all([
@@ -231,6 +237,24 @@ export class WorldMarket {
         out.wallets = wallets;
       }
       out.crypto = { feeBp: CRYPTO.feeBp, minUsdCents: CRYPTO.minUsdCents, maxUsdCents: CRYPTO.maxUsdCents, quoteMinutes: CRYPTO.quoteMinutes };
+    }
+    return out;
+  }
+
+  /** The account's other characters with listings: name, open lots, expired lots to take back, gold to collect. */
+  async otherCharacters(session, sellerId) {
+    if (!session.userId || !this.world.persist?.listCharacters) return [];
+    const chars = (await this.world.persist.listCharacters(session.userId))
+      .filter((c) => c?.userId && c.userId !== sellerId).slice(0, 8);
+    const now = Date.now();
+    const out = [];
+    for (const c of chars) {
+      const rows = await this.store.mine({ sellerId: c.userId });
+      if (!rows.length) continue;
+      const open = rows.filter((l) => l.status === 'active' && l.expiresAt > now).length;
+      const expired = rows.filter((l) => l.status === 'active' && l.expiresAt <= now).length;
+      const due = rows.reduce((sum, l) => sum + (l.pendingPayout || 0) + (l.status === 'sold' && !l.settled ? l.price - l.fee : 0), 0);
+      if (open || expired || due) out.push({ name: String(c.name || 'Another hunter').slice(0, 24), open, expired, due });
     }
     return out;
   }

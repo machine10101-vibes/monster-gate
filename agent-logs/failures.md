@@ -2022,3 +2022,27 @@ Improvement proposal: add a repository snapshot materialization command to the t
   - Root cause: an intended change (Portals joins the list).
   - Retry / outcome: updated the pin to include portals and added checks for the new rail button and mount; 7/7 pass.
 - Review (latest failures): no three similar failures. Lesson: a browser probe that needs the game to step must either really join World 1 or play as a local guest; `mmo=1` without a connection freezes the game.
+## 2026-12-13 — World Map would not zoom on desktop or phone
+- Task: owner report "The hunter world map is not allowing zoom on either desktop or mobile". Iteration 1.
+- Exact error (dev server, `hud.openPanel('map', game)`): `ReferenceError: landMapLabels is not defined at HUD.openPanel (src/ui/hud.js:917)`.
+- Root cause: commit 0b5ec4fc (2026-12-09, admin resource spawns) moved `landMapLabels` to src/ui/mapLabels.js and left `export { landMapLabels } from './mapLabels.js'` in hud.js. A re-export binds no local name, so building the map's labels threw part-way through openPanel('map'): the wheel, pinch, drag and +/- handlers below that line were never attached. No test opened the map panel, and the existing tests import `landMapLabels` from hud.js, which the re-export still satisfies.
+- Fix: import it in hud.js and re-export the local binding. Regression test in tests/world-map-zoom.test.js (fails on the old hud.js, passes now). A scan of src/ and server/ found no other re-exported name that is also called locally.
+- Outcome: fixed on the first attempt; verification is in progress.md.
+- Review: not similar to the recent failures. Proposal (needs the owner's approval, nothing changed): add a `no-undef` lint step to CI so a missing binding fails the build instead of the player.
+### 2026-12-13 21:37 UTC · Budge Dragon armor · iteration 1
+- Blank-grid probe of the original armor found detached details on 10 of 15 pieces and two out-of-bounds writes on the plate arms. Several isolated tips and trim bands relied on adjacent surfaces to appear connected. Replaced them with contiguous relief inside the grids. Rechecked all 15 isolated slots, one component each and zero out-of-bounds writes.
+
+### 2026-12-13 21:41 UTC · Budge Dragon armor · iteration 2
+- The first full HD front views showed isolated shoulder pixels even though the original grids passed connectivity. The rounded arm profile cut through the raised trim at its outside corners. Limited extra relief to the middle of the band and inset its edges. The next ranger preview shows an uninterrupted border and all 15 source grids still pass.
+
+### 2026-12-13 21:41 UTC · Budge Dragon armor · tester, iteration 2
+- At d58acd5, tests/monster-armor.test.js:50 reported `AssertionError [ERR_ASSERTION]: budgeleather and budgeset arm differ by 37 voxels`. Removing the outer relief reduced the difference below the existing minimum of 40. Widening the outer plate at b2f0565 produced a difference of 61. All nine focused tests passed on retry.
+
+### 2026-12-13 21:42 UTC · Budge Dragon armor · tester, iteration 3
+- At b2f0565 the isolated slot tests passed, but the HD upper-arm grid had three face-connected components on each side. Rounding separated two raised bands of 16 and 34–54 cells. Rechecked the actual player grids before meshing after the trim was inlaid at 68801fa. Both upper arms now have one component on all three sets. Plate and leather still differ by 54 cells.
+## 2026-12-13 UTC — Exchange listings "gone": not data loss
+- Task: Exchange listings missing. Iteration: 1.
+- Attempted approach: looked for deleted rows or a broken read path first.
+- Exact finding: no deletes (pg_stat n_tup_del 0). The listings belong to the character Coinkinng, while the owner checked as the character Machine (API log: `market_listings?seller_id=eq.07e800c9…`).
+- Root cause: listings are kept per character, and the panel said nothing about lots on the account's other characters. Also, World 1 does not log market errors that map to a code (marketCodeOf), so the server log alone could not rule out a failure; the Supabase API logs did.
+- Retry reason / outcome: the panel now names other characters' waiting lots.
