@@ -1,4 +1,4 @@
-import { PORTALS, arrivalOf } from '../data/portals.js';
+import { allPortals, arrivalOf } from '../data/portals.js';
 
 /**
  * The Teleportation Tome, carried in the bag. It carries a hunter to one town only: the one it is bound to
@@ -22,7 +22,7 @@ export function mountTeleport(body, game) {
   list.className = 'tome-list';
   const destinations = [
     town,
-    ...(moderator ? PORTALS : []).map((p) => {
+    ...(moderator ? allPortals() : []).map((p) => {
       const at = arrivalOf(p);
       return { ...p, x: at.x, z: at.z };
     }),
@@ -72,7 +72,7 @@ export function mountPortalList(body, game, hereId = null) {
 
   const attuned = () => {
     const known = new Set(game.progress.knownPortals());
-    return PORTALS.filter((p) => known.has(p.id));
+    return allPortals().filter((p) => known.has(p.id));
   };
 
   const showList = () => {
@@ -107,7 +107,7 @@ export function mountPortalList(body, game, hereId = null) {
       list.appendChild(b);
     }
     root.appendChild(list);
-    const left = PORTALS.length - portals.length;
+    const left = allPortals().length - portals.length;
     if (left) {
       const more = document.createElement('p');
       more.className = 'tome-more';

@@ -103,8 +103,38 @@ export const PORTALS = [
 
 export const PORTAL_IDS = new Set(PORTALS.map((p) => p.id));
 
+/**
+ * Portals the guild master placed from the dashboard (the balance document's `portals`, cleaned by cleanPortals in
+ * supabase/functions/_shared/statBounds.js). World 1 sets them when the document changes and sends them to every
+ * hunter, whose game sets them here too; so the server accepts arrivals at them and every screen builds the same arches.
+ */
+export const PLACED_PORTAL_ID = /^tp_[a-z0-9]{4,24}$/;
+let placed = [];
+
+/** Replace the placed portals. Returns the list as kept (each with a banner and `placed: true`). */
+export function setPlacedPortals(list) {
+  placed = (Array.isArray(list) ? list : [])
+    .filter((p) => p && PLACED_PORTAL_ID.test(p.id) && Number.isFinite(p.x) && Number.isFinite(p.z) && !PORTAL_IDS.has(p.id))
+    .map((p) => ({ id: p.id, name: String(p.name || 'Teleport Portal'), place: String(p.place || ''), x: p.x, z: p.z, yaw: Number(p.yaw) || 0, banner: ['Portal', String(p.name || 'Teleport Portal')], placed: true }));
+  return placed;
+}
+
+export function placedPortals() {
+  return placed;
+}
+
+/** Every portal in the world: the built-in ones, then the guild's. */
+export function allPortals() {
+  return placed.length ? [...PORTALS, ...placed] : PORTALS;
+}
+
+/** True for an id a hunter may have attuned: a built-in portal, or one the guild placed (even before its list arrives). */
+export function isPortalId(id) {
+  return typeof id === 'string' && (PORTAL_IDS.has(id) || PLACED_PORTAL_ID.test(id));
+}
+
 export function portalById(id) {
-  return PORTALS.find((p) => p.id === id) || null;
+  return allPortals().find((p) => p.id === id) || null;
 }
 
 /** A step in front of the arch, on the side the opening faces. */
@@ -158,6 +188,6 @@ export const DEN_LANDINGS = [
 
 /** True when a pose is standing on a tome destination (town return or a portal arch) or at a den gate. */
 export function isPortalLanding(x, z, radius = 8) {
-  const spots = [TOWN_RETURN, ...TOME_TOWNS, ...PORTALS.flatMap((p) => [p, arrivalOf(p)]), ...DEN_LANDINGS];
+  const spots = [TOWN_RETURN, ...TOME_TOWNS, ...allPortals().flatMap((p) => [p, arrivalOf(p)]), ...DEN_LANDINGS];
   return spots.some((p) => Math.hypot(p.x - x, p.z - z) <= radius);
 }

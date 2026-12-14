@@ -9,7 +9,7 @@ import { arrowIdFor, arrowLevel, arrowXp, headIdFor } from '../data/fletching.js
 import { ARROW_TYPES, GOODS, HEADS_PER_BAR, LEVEL_SKILLS, MAX_LEVEL, QUIVER_MAX, SHAFTS_PER_LOG, SHAFT_FROM_LOG, SHAFT_IDS, SKILL_ORDER, SMELTS, levelForXp, xpForLevel } from '../data/gathering.js';
 import { METALS, aliasGearId, aliasGoodId } from '../data/metals.js';
 import { MAX_UPGRADE, UPGRADES, critFromUpgrade, evadeFromUpgrades, normalizeUpgrades, upgradeLevel, upgradeable } from '../data/preciousMetals.js';
-import { DEFAULT_TOME_TOWN, PORTAL_IDS, tomeTownById } from '../data/portals.js';
+import { DEFAULT_TOME_TOWN, isPortalId, portalById, tomeTownById } from '../data/portals.js';
 import { ENCHANT_BY_ID, applyXp, enchantById, essenceCost, fitsGear, learnGold } from '../data/enchanting.js';
 import { disenchantXp, gearLevel, rollDisenchant } from '../data/disenchant.js';
 import { readJson, savesFrozen } from './saveio.js';
@@ -213,7 +213,7 @@ export class Progress {
 
   /** Write a discovered portal into the tome. Returns false when it was already there. */
   rememberPortal(id) {
-    if (!PORTAL_IDS.has(id) || this.knowsPortal(id)) return false;
+    if (!portalById(id) || this.knowsPortal(id)) return false;
     this.data.portals = this.knownPortals().concat(id);
     this.save();
     this.act('portal', 1, id);
@@ -1535,7 +1535,7 @@ function normalizePortals(raw) {
   if (!Array.isArray(raw)) return [];
   const out = [];
   for (const id of raw) {
-    if (typeof id === 'string' && PORTAL_IDS.has(id) && !out.includes(id)) out.push(id);
+    if (isPortalId(id) && !out.includes(id)) out.push(id);
   }
   return out;
 }
