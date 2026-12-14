@@ -11,6 +11,7 @@ import './ui/hunterHud.css';
 import './ui/options.css';
 import './ui/loginCard.css';
 import { SKILL_SLOTS } from './data/skillSlots.js';
+import { tomeTownOfNpc } from './data/portals.js';
 import * as THREE from 'three';
 import { World, DETAIL_RADIUS } from './world/world.js';
 import { Sky } from './world/sky.js';
@@ -5284,6 +5285,11 @@ class Game {
       offerVoyage(this, near);
       return;
     }
+    const tomeTown = !script && tomeTownOfNpc(near.def.id);
+    if (tomeTown && this.progress.tomeTown().id !== tomeTown.id) {
+      this.offerTomeBind(near, tomeTown);
+      return;
+    }
     this.talkNpc = near;
     this.talkQuest = !!script;
     if (script) {
@@ -5294,6 +5300,32 @@ class Game {
       near.dialogLeft = near.def.lines.length - 1;
       this.hud.showDialog(near.name, near.nextLine());
     }
+    this.audio.select();
+  }
+
+  /** A town's guild master offers to bind the hunter's Teleportation Tome to their town (TOME_TOWNS). */
+  offerTomeBind(npc, town) {
+    this.talkNpc = npc;
+    this.talkScript = null;
+    this.talkQuest = false;
+    npc.dialogLeft = npc.def.lines.length - 1;
+    const from = this.progress.tomeTown();
+    this.hud.showDialog(npc.name, `Your Teleportation Tome is bound to ${from.name}. Shall I bind it to ${town.name} instead? It will carry you here, and only here.`);
+    this.hud.showChoices([
+      { id: 'bind', label: `Bind my tome to ${town.name}` },
+      { id: 'talk', label: 'Not now' },
+    ], (id) => {
+      if (this.talkNpc !== npc) return;
+      if (id === 'bind' && this.progress.bindTome(town.id)) {
+        npc.dialogLeft = 0;
+        this.hud.showDialog(npc.name, `Done. Your Teleportation Tome now carries you to ${town.name}.`);
+        this.hud.toast(`Teleportation Tome bound to ${town.name}`, 2600);
+        this.audio.portal();
+        return;
+      }
+      this.hud.showDialog(npc.name, npc.nextLine());
+      this.audio.select();
+    });
     this.audio.select();
   }
 

@@ -4337,6 +4337,19 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Verification: npm test 1926/1926; cd server && npm test 264/264; npx vite build ok; node server/scripts/smoke.mjs ok.
 - No game code changed; test-only commit. Not merged or published.
 
+## 2026-12-14 — The Teleportation Tome is bound to one town, set by that town's guild master
+- Owner request: the tome "should only allow them to teleport to one place", and "that place can be changed by talking to the guild Master of that city or town".
+- Only Oakhollow had a guild master (Mira). I asked the owner which towns should get one; the request was re-sent without an answer, so I went with the recommended option: Mira binds Oakhollow, and Gilantre gets a new guild master, Corvina Ashgrove (plaza, west of the well, 425,144), who binds Gilantre. More towns are one line each in `TOME_TOWNS` (src/data/portals.js) plus their NPC.
+- What changed:
+  - src/data/portals.js: `TOME_TOWNS`, `tomeTownById`, `tomeTownOfNpc`. Every tome town is an accepted World 1 landing (`isPortalLanding`), so the server never refuses the jump.
+  - src/systems/progress.js: `tomeTown` saved per hunter (default Oakhollow; old saves and bad values fall back), `tomeTown()`, `bindTome(id)`.
+  - src/ui/teleport.js: a hunter's tome lists the bound town only, re-checked on the click. Moderators keep every portal (unchanged), with the bound town first.
+  - src/main.js: talking to a guild master whose town is not the bound one (and with no quest talk under way) offers "Bind my tome to X" / "Not now".
+  - src/world/gilantre.js: the new guild master.
+- Tests: tests/tome-binding.test.js (binding, save round trip, fallbacks, every town has a guild master and an accepted landing); a Gilantre world test (the guild master and landing are on open, walkable plaza ground); server/tests/tome-towns.test.js (applyMove accepts each tome town; two World 1 clients: Bea sees Ann land in Gilantre, no refusal). Mutation check: dropping the tome towns from `isPortalLanding` fails both server tests.
+- Browser check (dev server, local guest, nothing saved to the cloud): a new hunter's tome shows Oakhollow only. Corvina offers the binding, "Bind my tome to Gilantre" binds it, and the next talk is plain dialogue. The tome then shows Gilantre only, and travelling lands at 428,144.
+- Verification: `npm run build` ok; `npm test` 1957/1957 (run with PR #597's changes as well); tome tests re-run on this branch 22/22; `node server/scripts/smoke.mjs` ok.
+- Needs a Render redeploy after merge: World 1 must accept the new Gilantre landing.
 ## 2026-12-13 — Teleport portals: the tap that opens the list no longer picks a portal; admin spawn map zooms closer
 - Owner report: a teleport portal "automatically asked me to teleport to the last place I selected". Wanted: every click shows a fresh list of attuned portals, then "are you sure?", then Yes teleports.
 - Cause: on touch the use button fires on release (src/engine/input.js), and the browser's click that follows lands on whichever list button now sits under the finger, usually the portal picked last time. So the list jumped straight to the confirm.
