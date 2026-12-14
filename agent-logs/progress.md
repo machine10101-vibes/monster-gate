@@ -4403,3 +4403,4 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Browser (built dist, swiftshader): all 137 NPCs swap to hd and back without error. Before/after close-ups: Garrick, Old Tobin, Pip, Dalla, Lady Aelwen. Live loop: 5 hd at spawn (11 in reach); in the busiest crowd all 15 in reach reached hd (one per frame; swiftshader runs at ~1 fps); after a 400 m jump, 0 hd.
   - Not measured on real GPU hardware. Persistence not affected.
 - Not merged or published.
+- Published (NPC hd body): PR #604 merged as 346972c4, after merging main (#601) and re-running checks: `npm test` 1958/1958, `cd server && npm test` 265/265, build ok, smoke ok, quest-check exit 0. PR CI test-and-build, verify and verify-xp-persistence all passed. Pages run 49189326813 succeeded (gh-pages a786f7f9 "Publish Monster Gate 346972c4"). Client-only change, so World 1 was not redeployed. The live domain was not loaded from the container.
