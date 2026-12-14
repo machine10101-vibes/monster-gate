@@ -759,6 +759,8 @@ export function buildHumanoid(o = {}) {
   shieldBack.position.y = 0.32;
   shieldBack.rotation.x = -Math.PI / 2;
   if (c.armor?.shield) {
+    // The back mount reverses local Z relative to the wrist. Keep the tapered iron tip down.
+    if (c.armor.shield === 'iron') shieldBack.rotation.y = Math.PI;
     shieldBack.add(buildThemedShield(c.armor.shield, mat));
     const bounds = new THREE.Box3().setFromObject(shieldBack);
     shieldBack.position.z = backSlot.position.z - bounds.max.z;

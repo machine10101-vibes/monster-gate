@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
 import { VoxelModel } from '../src/engine/voxel.js';
 import { painterFor } from '../src/entities/armorSets.js';
 import { buildHumanoid } from '../src/entities/humanoid.js';
@@ -65,5 +66,14 @@ test('the revised chest plates keep the original animation clearance', () => {
       const bounds = [...torsoBounds.min.toArray(), ...torsoBounds.max.toArray()];
       assert.deepEqual(bounds.map(n => Math.round(n * 100)), [-24, -9, -21, 24, 69, 21], chest);
     }
+  }
+});
+
+test('the iron shield points down on the wrist and the back', () => {
+  const { shieldBack, shieldG } = buildHumanoid({ style: 'real', armor: { shield: 'iron' } });
+  for (const mount of [shieldBack, shieldG]) {
+    // Local +Z runs from the center of the shield to the tapered point.
+    const tip = new Vector3(0, 0, 1).applyQuaternion(mount.quaternion);
+    assert.ok(tip.y < -0.99);
   }
 });
