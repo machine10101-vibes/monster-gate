@@ -2017,3 +2017,9 @@ Improvement proposal: add a repository snapshot materialization command to the t
 
 ### 2026-12-13 21:42 UTC · Budge Dragon armor · tester, iteration 3
 - At b2f0565 the isolated slot tests passed, but the HD upper-arm grid had three face-connected components on each side. Rounding separated two raised bands of 16 and 34–54 cells. Rechecked the actual player grids before meshing after the trim was inlaid at 68801fa. Both upper arms now have one component on all three sets. Plate and leather still differ by 54 cells.
+## 2026-12-13 UTC — Exchange listings "gone": not data loss
+- Task: Exchange listings missing. Iteration: 1.
+- Attempted approach: looked for deleted rows or a broken read path first.
+- Exact finding: no deletes (pg_stat n_tup_del 0). The listings belong to the character Coinkinng, while the owner checked as the character Machine (API log: `market_listings?seller_id=eq.07e800c9…`).
+- Root cause: listings are kept per character, and the panel said nothing about lots on the account's other characters. Also, World 1 does not log market errors that map to a code (marketCodeOf), so the server log alone could not rule out a failure; the Supabase API logs did.
+- Retry reason / outcome: the panel now names other characters' waiting lots.
