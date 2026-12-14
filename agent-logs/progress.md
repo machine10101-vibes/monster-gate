@@ -4317,7 +4317,7 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Desktop 1280×800: five mouse-wheel steps over the map took it from scale 1 to 6.05; the + button to 9.68.
   - Phone 844×390 with touch: a two-finger pinch took it from 1 to 6.8; a one-finger drag panned it; the − button zoomed out to 4.25. The map, place names and zoom buttons were drawn.
 - Not checked: a real phone, and movement, attack, evade, quests and the village by hand (the change touches only the map panel's import).
-- Not merged: waiting for the owner.
+- Published: the owner said "Merge and publish". PR #601 was squash-merged as 54248577 after CI passed (test-and-build, verify). "Build and publish GitHub Pages" and "World 1 production verification" both succeeded on 54248577. No Render deploy was needed: the change is client-only (src/ui/hud.js), nothing under server/.
 ## 2026-12-13 — Missing Volcanum's Greatsword on Machine; inventory and vault display audit
 - Owner report: the character Machine "had the volcanums greatsword", and it is not in the inventory or the vault.
 - Checked live data (read-only SQL on Supabase; nothing changed):
