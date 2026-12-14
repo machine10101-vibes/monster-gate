@@ -11,6 +11,7 @@ import { foeTwoHammers } from './twoHammersFoe.js';
 import { trophiesFor, trophyShield, trophyBookCover } from './monsterTrophies.js';
 import { jungleWeapons, jungleShield, jungleBook, JUNGLE_DUAL, JUNGLE_TALL, JUNGLE_EDGE, JUNGLE_SHIELD_SETS, JUNGLE_BOOK_SETS } from './weaponsJungle.js';
 import { METALS, METAL_SET_IDS } from '../data/metals.js';
+import { alloyArmor, alloyShield } from './armorAlloys.js';
 import { GEAR } from '../data/catalog.js';
 import { budgeWeapons } from './weaponsBudge.js';
 import { duskWeapons } from './weaponsDusk.js';
@@ -1423,6 +1424,7 @@ const themeOf = (setId) => {
 /** Flat shield (face up on +y), 48 wide and deep with raised rim, boss and relief. */
 export function buildShieldModel(setId) {
   if (setId === 'demonset') return demonShieldVoxels();
+  if (Object.hasOwn(alloyArmor, setId)) return alloyShield(ctx(), setId);
   if (JUNGLE_SHIELD_SETS.has(setId)) return jungleShield(KIT, setId);
   const own = trophyShield(KIT, setId);
   if (own) return own;

@@ -10,6 +10,7 @@ import { demonPlate, holyPlate } from './armorKnights.js';
 import { JUNGLE_SETS, makeJungleArmor } from './armorJungle.js';
 import { STARTER_SETS, makeStarterArmor } from './armorStarter.js';
 import { BEAST_SETS, makeBeastArmor, withSignature } from './armorBeasts.js';
+import { alloyArmor } from './armorAlloys.js';
 import { METALS } from '../data/metals.js';
 
 const CACHE = {};
@@ -42,6 +43,7 @@ const BUILD = {
 
 /** Painter module {paintHelm, paintChest, paintArm, paintLeg} for a set id. */
 export function painterFor(setId) {
+  if (Object.hasOwn(alloyArmor, setId)) return alloyArmor[setId];
   if (!BUILD[setId]) return null;
   // Bespoke sets carry their own detail; the others get the shared detail pass and any plate signature.
   return (CACHE[setId] ||= BEAST_SETS.includes(setId) ? BUILD[setId]() : withSignature(setId, withDetail(setId, BUILD[setId]())));
