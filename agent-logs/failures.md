@@ -2006,6 +2006,17 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Root cause: the test slept a real 40 ms for two chained 20 ms stall timers. The second stall comes due at the moment the sleep ends, so which fires first is a tie that a busy runner decides either way. When the stall wins, the tour is already "stuck" and `frames()[0]` is undefined.
 - Retry reason / outcome: fixed the test, not skipped: it now uses Node's mock timers and checks the boundaries exactly (19 ms: still try 1; 20 ms: try 2). Mutation check: doubling the stall time in tour.js makes it fail. Full suite 1924/1924, build and smoke ok. Replaces the proposal in the entry above.
 
+### 2026-12-13 21:37 UTC · Budge Dragon armor · iteration 1
+- Blank-grid probe of the original armor found detached details on 10 of 15 pieces and two out-of-bounds writes on the plate arms. Several isolated tips and trim bands relied on adjacent surfaces to appear connected. Replaced them with contiguous relief inside the grids. Rechecked all 15 isolated slots, one component each and zero out-of-bounds writes.
+
+### 2026-12-13 21:41 UTC · Budge Dragon armor · iteration 2
+- The first full HD front views showed isolated shoulder pixels even though the original grids passed connectivity. The rounded arm profile cut through the raised trim at its outside corners. Limited extra relief to the middle of the band and inset its edges. The next ranger preview shows an uninterrupted border and all 15 source grids still pass.
+
+### 2026-12-13 21:41 UTC · Budge Dragon armor · tester, iteration 2
+- At d58acd5, tests/monster-armor.test.js:50 reported `AssertionError [ERR_ASSERTION]: budgeleather and budgeset arm differ by 37 voxels`. Removing the outer relief reduced the difference below the existing minimum of 40. Widening the outer plate at b2f0565 produced a difference of 61. All nine focused tests passed on retry.
+
+### 2026-12-13 21:42 UTC · Budge Dragon armor · tester, iteration 3
+- At b2f0565 the isolated slot tests passed, but the HD upper-arm grid had three face-connected components on each side. Rounding separated two raised bands of 16 and 34–54 cells. Rechecked the actual player grids before meshing after the trim was inlaid at 68801fa. Both upper arms now have one component on all three sets. Plate and leather still differ by 54 cells.
 ## 2026-12-13 UTC — Exchange listings "gone": not data loss
 - Task: Exchange listings missing. Iteration: 1.
 - Attempted approach: looked for deleted rows or a broken read path first.

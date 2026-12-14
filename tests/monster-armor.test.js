@@ -69,3 +69,43 @@ test('bespoke sets never paint black holes and cover the hunter belt, sleeves an
     assert.ok(L.has(2, 8, 6) && L.has(2, 18, 6), `${id} covers shin and thigh`);
   }
 });
+
+// Paint on empty grids so the body, an adjoining slot or a trophy cannot hide loose trim.
+test('Budge Dragon pieces fit their own slots and form one face-connected shape', () => {
+  class CheckedModel extends VoxelModel {
+    set(x, y, z, color, glow) {
+      assert.ok(this.inside(x, y, z), `outside grid at ${x},${y},${z}`);
+      super.set(x, y, z, color, glow);
+    }
+  }
+  for (const id of ['budgeset', 'budgeleather', 'budgecloth']) {
+    const p = painterFor(id);
+    const helm = new CheckedModel(20, 24, 20);
+    const chest = new CheckedModel(26, 56, 18);
+    const arms = new CheckedModel(14, 30, 14);
+    const legs = new CheckedModel(14, 30, 16);
+    const boots = new CheckedModel(14, 30, 16);
+    p.paintHelm(helm, (r) => r + 1);
+    p.paintChest(chest, (y) => y + 16);
+    p.paintArm(arms, arms.set.bind(arms));
+    p.paintLeg(legs.set.bind(legs), { legs: true });
+    p.paintLeg(boots.set.bind(boots), { boots: true });
+
+    for (const [slot, m] of Object.entries({ helm, chest, arms, legs, boots })) {
+      const first = m.data.findIndex(Boolean);
+      assert.ok(first >= 0, `${id} ${slot} is empty`);
+      const seen = new Set([first]);
+      for (const i of seen) {
+        const x = i % m.sx, y = Math.floor(i / m.sx) % m.sy, z = Math.floor(i / (m.sx * m.sy));
+        if (m === boots) assert.ok(y < 12, `${id} boots overwrite legs`);
+        if (m === legs) assert.ok(y >= 12, `${id} legs overwrite boots`);
+        for (const d of [-1, 1]) {
+          if (m.has(x + d, y, z)) seen.add(m.idx(x + d, y, z));
+          if (m.has(x, y + d, z)) seen.add(m.idx(x, y + d, z));
+          if (m.has(x, y, z + d)) seen.add(m.idx(x, y, z + d));
+        }
+      }
+      assert.equal(seen.size, m.count(), `${id} ${slot} has detached voxels`);
+    }
+  }
+});

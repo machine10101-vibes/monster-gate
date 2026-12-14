@@ -4307,6 +4307,32 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Cause and fix are in failures.md: the test now uses mock timers instead of a real sleep. No game code changed.
 - Verification: the file passes 3/3 here; mutation check fails as it should; `npm test` 1924/1924; `npm run build` ok; `node server/scripts/smoke.mjs` ok.
 - Not merged: waiting for the owner.
+
+## 2026-12-13 — Missing Volcanum's Greatsword on Machine; inventory and vault display audit
+- Owner report: the character Machine "had the volcanums greatsword", and it is not in the inventory or the vault.
+- Checked live data (read-only SQL on Supabase; nothing changed):
+  - Account save (`hunter_accounts` roster) and all 506 account checkpoints for this account (26 Nov to 12 Dec): `volcgreatsword` never appears. No checkpoint of any player has it.
+  - World 1 reward ledger (`world_reward_claims`) for Machine: Volcanum dropped `volcanumwing` and `volcanumheart` on 2 Dec at 07:58 (the admin had set both drop rates to 1 for testing, `stat_override_log` 14–20). Both have been in every save since. No `volcgreatsword` claim.
+  - The greatsword is smithed (Spirehorn 4, Cinderscale 4, Lavavein 1, Hearthcore 1). Machine has held Hearthcore 1 since 2 Dec without it ever dropping, so it was never crafted.
+  - Market listings and admin edits: none for this item.
+  - Machine's volcanic gear now: Volcanum Wing (worn, two-handed, enchanted with Sharpness), Spire Lance / `volcspear` (hotbar), Volcanum bow (vault), full Cinderscale armour (worn).
+  - Likely explanation: a `?debug=1` session. `grantDebugUnlock` gives every catalog item, the greatsword included, for that session only and never saves it ("Tester session. The hunter save is not written."). Or the owner means the Volcanum Wing.
+  - The World 1 `characters` row is behind the account save (28 vs 49 gear, empty vault). That is expected: the client merges its owned gear into the account save on join and never removes any (`syncServerRewardState`). It is not what the bag shows.
+- Display audit:
+  - Every item id held in any live save resolves in the catalog (gear, goods, parts). `knife` is the starter carving knife, kept with the tools on purpose.
+  - Browser (dev server, debug session, nothing written): loaded a copy of Machine's exact save, opened the bag and the vault, and compared what they show with the save. All 49 gear pieces show (bag, worn, vault or Tools), and all 92 vault item kinds show with full counts.
+- Found risk: loading silently drops an unknown id (`storageEntry`, `normalizeGoods`, `normalizeMaterials`), and the next save deletes it for good. Nothing live is affected today.
+  - Added tests/live-item-ids.test.js (2 tests): every id held in a live save must keep resolving, and a save holding all of them keeps every item through load → save → load.
+  - Mutation checks: a retired id fails both tests; dropping Lavavein from the vault loader fails the round-trip test.
+- Verification: npm test 1926/1926; cd server && npm test 264/264; npx vite build ok; node server/scripts/smoke.mjs ok.
+- No game code changed; test-only commit. Not merged or published.
+
+### 2026-12-13 · Budge Dragon armor
+- Designed and implemented dragon plate with a vented snout, a leaf-green cowl and hide harness, and a pointed flame hood with a scalloped embroidered hem. Compared matched HD renders against 705ddd05. Body pieces only. No changes to stats, animations or other sets.
+- Final source 20b639d36299c8080e36cb73bad008db4b3e047b (local 68801fa). The plate / leather / cloth HD rigs changed from 111,448 / 109,880 / 117,144 triangles to 102,912 / 101,624 / 112,646. No claim about hardware performance. No deployment. Full suite runs on the review branch through GitHub Actions.
+- Proposal after reviewing the recent failure history. Check connected surfaces after arm rounding as well as before meshing. Test by restoring the outer rim tips and confirming the rounded silhouette check detects the loose pixels seen on the second pass.
+- Independent tester, iteration 4 (68801fa). Production build, two-client smoke and all 9 armor and trophy tests passed. The HD upper arms, forearms and closed fists each form one component per side after rounding. Full HD sets now have 102,912 / 101,624 / 112,646 visible triangles in the player probe. All 285 unrelated slot grids matched the baseline, and all nine combinations of Budge legs and boots matched their expected rows. Six standard and six HD rigs passed the geometry and joint checks. The probe covered 912 local HD and 31 remote animation frames.
+- Suggested regression check from the failure review. Capture each upper-arm voxel grid just before meshing and count face-connected components. Replaying b2f0565 gives three components on each side and 68801fa gives one.
 - Published:
   - PR #549 (stuck loader, old landing removed) merged as e7aadb9a; Pages run succeeded.
   - PR #550 (bar keeps moving) merged as 72afc3dc; Pages run succeeded, and gh-pages 1714ec5e contains the new play/index.html.
