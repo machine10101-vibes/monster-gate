@@ -750,11 +750,13 @@ export function mountExchange(body, game) {
     const rows = state.mine?.listings || [];
     const wrap = el('div', 'ex-mine');
     wrap.appendChild(collectBar());
+    const others = otherCharacters();
     if (!rows.length) {
       const empty = el('div', 'ex-empty');
       empty.append(el('b', null, 'No listings yet.'), el('p', null, `List up to ${MARKET.maxActive} things at once from the Sell tab.`));
       wrap.appendChild(empty);
     }
+    if (others) wrap.appendChild(others);
     const now = Date.now();
     for (const l of rows) {
       const t = tradeable(l.kind, l.itemId);
@@ -788,6 +790,29 @@ export function mountExchange(body, game) {
     const cm = cryptoUi.mineSection();
     if (cm) wrap.appendChild(cm);
     root.appendChild(wrap);
+  }
+
+  /**
+   * Listings belong to the character that made them. Lots another character of this account listed (open, expired
+   * or sold) are named here, so the hunter knows to switch to that character to collect them.
+   */
+  function otherCharacters() {
+    const list = (state.mine?.others || []).filter((o) => o && (o.open || o.expired || o.due));
+    if (!list.length) return null;
+    const box = el('div', 'ex-others');
+    box.appendChild(el('b', null, 'Your other characters'));
+    for (const o of list) {
+      const bits = [
+        o.open ? `${o.open} listed` : '',
+        o.expired ? `${o.expired} expired to take back` : '',
+        o.due ? `${fmt(o.due)}g from sales to collect` : '',
+      ].filter(Boolean).join(' · ');
+      const row = el('div', 'ex-other');
+      row.append(el('span', 'ex-other-name', o.name), el('small', null, bits));
+      box.appendChild(row);
+    }
+    box.appendChild(el('p', null, 'Listings stay with the character that made them. Switch to that character and open My listings to collect.'));
+    return box;
   }
 
   /** Gold from sales and expired lots, collected in one press. Only shown when there is something to collect. */
