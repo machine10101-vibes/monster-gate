@@ -4448,3 +4448,11 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Server (server/world.js): the early refusal in confirmLogoutPosition logs its reason (`logout position refused no_user|guest|gone|no_persist|slot_held_by_other_session|not_in_players`).
 - Verification: `npm run build` ok; `npm test` 1974/1974 (one source-match test updated, one added); `node server/scripts/smoke.mjs` ok. Not browser-checked against live World 1 (needs the owner's account).
 - Needs to take effect: merge + Pages publish (client) and a Render redeploy (server log line). Not merged or deployed yet.
+
+## 2026-12-14 — Supabase `admin` function redeployed (portals section)
+- Request: redeploy the `admin` edge function and verify it (needed after the admin-placed portals change).
+- Result: live as version 26 (`ezbr_sha256 0aeb45ea…`, previous good version 23 was `ad0c05fd…`). Version 24 had placeholder text in three files and was broken until 26 replaced it; see failures.md.
+- Verification: all nine live files (`admin/index.ts`, `admin/deno.json`, `_shared/{accountSession,adminEdit,cors,dbTimeout,payChains,statBounds,subscriptions}.js`) are IDENTICAL to the repo. An unauthenticated POST to the function returns 401 `MISSING_CREDENTIALS` (the function boots).
+- Not run: a signed-in admin call (stats save with a placed portal) — needs the guild master to sign in.
+- Also: a redundant second Render deploy of the same commit (3392aea2) was started earlier; no code change.
+- Deployment status: Supabase `admin` v26 live. No site or World 1 change in this commit (logs only).
