@@ -4308,6 +4308,16 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Verification: the file passes 3/3 here; mutation check fails as it should; `npm test` 1924/1924; `npm run build` ok; `node server/scripts/smoke.mjs` ok.
 - Not merged: waiting for the owner.
 
+## 2026-12-13 — Fix: the World Map zooms again (wheel, pinch, +/-)
+- Report: "The hunter world map is not allowing zoom on either desktop or mobile". Branch `claude/fix-worldmap-zoom-1797230000`.
+- Cause: opening the map threw `landMapLabels is not defined` (a re-export left by 0b5ec4fc binds no local name), so none of the zoom or pan handlers were attached. Details in failures.md.
+- Change: src/ui/hud.js imports `landMapLabels` and re-exports it (still importable from hud.js); a test in tests/world-map-zoom.test.js guards it.
+- Verification: `npm test` 1950/1950; `npm run build` ok; `node server/scripts/smoke.mjs` ok.
+- Browser (dev server, guest, real input events, no page errors):
+  - Desktop 1280×800: five mouse-wheel steps over the map took it from scale 1 to 6.05; the + button to 9.68.
+  - Phone 844×390 with touch: a two-finger pinch took it from 1 to 6.8; a one-finger drag panned it; the − button zoomed out to 4.25. The map, place names and zoom buttons were drawn.
+- Not checked: a real phone, and movement, attack, evade, quests and the village by hand (the change touches only the map panel's import).
+- Not merged: waiting for the owner.
 ## 2026-12-13 — Missing Volcanum's Greatsword on Machine; inventory and vault display audit
 - Owner report: the character Machine "had the volcanums greatsword", and it is not in the inventory or the vault.
 - Checked live data (read-only SQL on Supabase; nothing changed):
@@ -4327,6 +4337,18 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Verification: npm test 1926/1926; cd server && npm test 264/264; npx vite build ok; node server/scripts/smoke.mjs ok.
 - No game code changed; test-only commit. Not merged or published.
 
+## 2026-12-13 — Teleport portals: the tap that opens the list no longer picks a portal; admin spawn map zooms closer
+- Owner report: a teleport portal "automatically asked me to teleport to the last place I selected". Wanted: every click shows a fresh list of attuned portals, then "are you sure?", then Yes teleports.
+- Cause: on touch the use button fires on release (src/engine/input.js), and the browser's click that follows lands on whichever list button now sits under the finger, usually the portal picked last time. So the list jumped straight to the confirm.
+  - Reproduced in Chromium with Pixel 7 touch emulation against the old src/ui/teleport.js: one tap opened the list *and* asked "Are you sure you want to teleport to Oasis Portal?".
+  - With the fix, the same tap leaves the list showing; a second, real tap asks.
+- Fix (src/ui/teleport.js `mountPortalList`): a pointer click counts only after a press started inside the list; keyboard clicks (detail 0) always count. The list was already rebuilt fresh on each opening.
+- The earlier headless-probe finding (a far-away guild master stayed "near") was a probe artifact: the probe never joined its local World 1, so the world hold stopped the game step and nothing refreshed. Not a game bug.
+- Admin spawn map (src/admin/gameMap.js): max zoom 48 → 80, one more ×1.6 step. The hunter's world map is unchanged.
+- Tests: new ghost-tap test in tests/mg-input.test.js (fails on the old code), and a MAX_ZOOM assertion in tests/admin-spawn-precision.test.js.
+- Verification: `npm run build` ok; `npm test` 1952/1952; `node server/scripts/smoke.mjs` ok.
+- Not checked: a real phone; the admin map at zoom 80 in a browser (needs a guild login).
+- Still to do from the same request: the tome bound to one town, set at that town's guild master; the admin dashboard placing portals.
 ### 2026-12-13 · Budge Dragon armor
 - Designed and implemented dragon plate with a vented snout, a leaf-green cowl and hide harness, and a pointed flame hood with a scalloped embroidered hem. Compared matched HD renders against 705ddd05. Body pieces only. No changes to stats, animations or other sets.
 - Final source 20b639d36299c8080e36cb73bad008db4b3e047b (local 68801fa). The plate / leather / cloth HD rigs changed from 111,448 / 109,880 / 117,144 triangles to 102,912 / 101,624 / 112,646. No claim about hardware performance. No deployment. Full suite runs on the review branch through GitHub Actions.
@@ -4354,6 +4376,20 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - New server test (an expired lot on Ann is not for sale; Alt on the same account is told "Ann: 1 expired"; back on Ann the lot is listed and Collect returns all 200).
   - `npm test` 1951/1951; `cd server && npm test` 265/265; `npm run build` ok; smoke ok; quest-check exit 0.
   - The panel was not opened in a browser against World 1. Persistence tests were not run: no persistence code changed.
+- Published (Exchange other-characters notice): PR #600 merged as fcf980a1. Pages run succeeded (gh-pages fa6f6f89). World 1 redeployed (dep-dcfjf28m7kps73eita4g): /healthz {"ok":true,"build":"fcf980a116d4"}. Checks on the merged code: `npm test` 1954/1954, `cd server && npm test` 265/265, build ok, smoke ok.
+
+## 2026-12-14 UTC — NPCs get the hunters' sculpted body (as in #561)
+- Ask: update all NPC visuals the way the hunters were done (#561: sculpted head, closed fists, rounded limbs and torso). Those apply only to the hd realistic body. NPCs used the realistic body without hd and without the sculpt.
+- Cost check (Node build): plain NPC 11 ms / 14,280 tris; hd NPC 56 ms / 56,668 tris. All ~137 NPCs on hd at load would add ~7.7 s and ~7.8M tris. So the hd body is worn by distance instead:
+  - src/entities/ambient.js: NPC.buildBody(hd) / setDetail(hd) swap the body and keep the pose; the plain body is kept for the way back. `npcDetail()` rebuilds the nearest plain NPC in reach, one per frame, within a budget per quality (high 30 m / 24, medium 22 m / 14, low 14 m / 6). Every hd NPC more than 12 m out of reach drops back in the same frame. A full budget trades its farthest NPC for a nearer one.
+  - src/entities/humanoid.js: the sculpted head applies to every hd realistic body, not only hunters. Elves are included (their ear voxels survive the carve); cyclops and tusked looks keep their drawn heads.
+  - src/main.js: npcDetail runs after the NPC update each frame.
+- Verification:
+  - New tests/npc-detail.test.js (3): hd > 2x triangles with the same joints; setDetail keeps the pose and reuses the plain body; npcDetail order, budget, slack, drop and trade.
+  - `npm test` 1957/1957; `cd server && npm test` 265/265; `npm run build` ok; smoke ok; quest-check exit 0.
+  - Browser (built dist, swiftshader): all 137 NPCs swap to hd and back without error. Before/after close-ups: Garrick, Old Tobin, Pip, Dalla, Lady Aelwen. Live loop: 5 hd at spawn (11 in reach); in the busiest crowd all 15 in reach reached hd (one per frame; swiftshader runs at ~1 fps); after a 400 m jump, 0 hd.
+  - Not measured on real GPU hardware. Persistence not affected.
+- Not merged or published.
 ## 2026-12-12 — One leveling pace for every skill
 - Request: "make sure the leveling of skills seems right and are equally challenging to level as well as incrementally increasing leveling difficulty". Branch `claude/project-thread-a65ovn`.
 - Audit: new `tools/progression-audit.mjs` costs every skill from the game's data (XP awards, action times, chances, node respawns, unlocks). Before: hours of efficient play to 99 ranged from 28 h (Fishing) and 42 h (Woodcutting) to 940 h (Smithing), 1,000 h (Agility) and 6,600 h (Spirit). Agility, Stamina and Spirit paid flat XP, so later levels took ~10% longer each, forever; Smithing and Fletching paid no more for high bars than for iron.
