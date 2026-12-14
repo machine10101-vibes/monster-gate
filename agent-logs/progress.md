@@ -4442,3 +4442,9 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Verification: `npm run build` ok; `npm test` 1962 tests, 1961 then 1962/1962 after the tab-list test update; `node server/scripts/smoke.mjs` ok.
 - Needs after merge: a Render redeploy (World 1) **and** a redeploy of the Supabase `admin` edge function. Its copy of statBounds.js drops the new `portals` section until then; the page says so if that happens.
 - Not done: placed portals do not clear trees or props around them (built-in portals' ground is cleared at world build); the admin picks open ground.
+
+## 2026-12-14 — Admin edge function redeploy (owner-approved)
+- Supabase `admin` v25 deployed from main 3392aea2 (full file set, includes PR #605 `portals` in statBounds.js). Replaces broken v24 (PLACEHOLDER_INDEX boot error).
+- Verification (live): OPTIONS 204; no apikey 401 MISSING_CREDENTIALS; publishable key, no sign-in 401 "Sign in again."; unknown op 400; bad JSON 400; no function error logs after deploy.
+- Not verified: a signed-in guild-master overview (needs the owner's login).
+- Logout save issue: still open. World 1 is saving characters (Machine row updated 05:22 UTC). Account-level saves since 00:54 UTC repeat the same snapshot about once a minute, which suggests a stale tab or device. Waiting on the owner for the on-screen message.

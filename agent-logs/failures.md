@@ -2058,3 +2058,11 @@ Improvement proposal: add a repository snapshot materialization command to the t
   - Root cause: an intended change (Portals joins the list).
   - Retry / outcome: updated the pin to include portals and added checks for the new rail button and mount; 7/7 pass.
 - Review (latest failures): no three similar failures. Lesson: a browser probe that needs the game to step must either really join World 1 or play as a local guest; `mmo=1` without a connection freezes the game.
+
+## 2026-12-14T05:50Z — Admin dashboard down (edge function `admin` v24)
+- Task: owner reported "admin dashboard does not connect" (and logout save trouble). Iteration 1.
+- Attempted approach: read Supabase function logs for `admin`.
+- Exact error: `event loop error: ReferenceError: PLACEHOLDER_INDEX is not defined at file:///var/tmp/sb-compile-edge-runtime/admin/index.ts:1:1`; every request (OPTIONS included) returned 500.
+- Root cause: `admin` v24 (deployed ~03:59 UTC, after v23, around PR #605) was uploaded with a placeholder instead of the real `admin/index.ts` contents.
+- Retry reason / outcome: redeployed v25 from main 3392aea2 with all 9 files pasted in full (admin/index.ts, admin/deno.json, _shared/{accountSession,subscriptions,statBounds,adminEdit,cors,dbTimeout,payChains}.js), verify_jwt false. Fixed.
+- Lesson: an MCP edge deploy must carry every file's full text; never a stand-in. After any deploy, run the OPTIONS/401/400 boot probe before calling it done.
