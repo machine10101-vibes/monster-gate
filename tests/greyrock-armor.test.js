@@ -38,8 +38,8 @@ function shape(m, slot) {
   const seen = new Set([first]);
   for (const index of seen) {
     const x = index % m.sx, y = Math.floor(index / m.sx) % m.sy, z = Math.floor(index / (m.sx * m.sy));
-    if (slot === 'legs') assert.ok(y >= 12, 'legs overwrite boots');
-    if (slot === 'boots') assert.ok(y < 12, 'boots overwrite legs');
+    if (slot === 'legs') assert.ok(y >= 10, 'legs overwrite metal boots');
+    if (slot === 'boots') assert.ok(y < 10, 'boots overwrite metal legs');
     for (const d of [-1, 1]) {
       if (m.has(x + d, y, z)) seen.add(m.idx(x + d, y, z));
       if (m.has(x, y + d, z)) seen.add(m.idx(x, y + d, z));
@@ -52,6 +52,9 @@ function shape(m, slot) {
 
 test('copper and iron have distinct, connected models in all six armor slots', () => {
   const copper = pieces('copper'), iron = pieces('iron');
+  for (const { legs, boots } of [copper, iron]) {
+    assert.ok(boots.has(6, 9, 10) && legs.has(6, 10, 10), 'missing plate at the metal boot seam');
+  }
   for (const slot of Object.keys(copper)) {
     const a = shape(copper[slot], slot), b = shape(iron[slot], slot);
     const delta = [...a].filter(i => !b.has(i)).length + [...b].filter(i => !a.has(i)).length;

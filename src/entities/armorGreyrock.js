@@ -193,9 +193,9 @@ function gauntlets(set, p) {
 
 function lower(set, flags, p) {
   const heavy = p === iron;
-  // The knee joint falls between rows 11 and 12. Each slot owns its side.
+  // Match the other smithable metals so mixed boots and legs meet below the knee.
   for (let y = 0; y <= 23; y++) {
-    if (!(y < 12 ? flags.boots : flags.legs)) continue;
+    if (!(y < 10 ? flags.boots : flags.legs)) continue;
     const knee = y >= 12 && y <= 16;
     const toe = y < 4;
     for (let x = 2; x <= 10; x++) {
