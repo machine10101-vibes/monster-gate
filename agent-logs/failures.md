@@ -2006,6 +2006,13 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Root cause: the test slept a real 40 ms for two chained 20 ms stall timers. The second stall comes due at the moment the sleep ends, so which fires first is a tie that a busy runner decides either way. When the stall wins, the tour is already "stuck" and `frames()[0]` is undefined.
 - Retry reason / outcome: fixed the test, not skipped: it now uses Node's mock timers and checks the boundaries exactly (19 ms: still try 1; 20 ms: try 2). Mutation check: doubling the stall time in tour.js makes it fail. Full suite 1924/1924, build and smoke ok. Replaces the proposal in the entry above.
 
+## 2026-12-13 — World Map would not zoom on desktop or phone
+- Task: owner report "The hunter world map is not allowing zoom on either desktop or mobile". Iteration 1.
+- Exact error (dev server, `hud.openPanel('map', game)`): `ReferenceError: landMapLabels is not defined at HUD.openPanel (src/ui/hud.js:917)`.
+- Root cause: commit 0b5ec4fc (2026-12-09, admin resource spawns) moved `landMapLabels` to src/ui/mapLabels.js and left `export { landMapLabels } from './mapLabels.js'` in hud.js. A re-export binds no local name, so building the map's labels threw part-way through openPanel('map'): the wheel, pinch, drag and +/- handlers below that line were never attached. No test opened the map panel, and the existing tests import `landMapLabels` from hud.js, which the re-export still satisfies.
+- Fix: import it in hud.js and re-export the local binding. Regression test in tests/world-map-zoom.test.js (fails on the old hud.js, passes now). A scan of src/ and server/ found no other re-exported name that is also called locally.
+- Outcome: fixed on the first attempt; verification is in progress.md.
+- Review: not similar to the recent failures. Proposal (needs the owner's approval, nothing changed): add a `no-undef` lint step to CI so a missing binding fails the build instead of the player.
 ### 2026-12-13 21:37 UTC · Budge Dragon armor · iteration 1
 - Blank-grid probe of the original armor found detached details on 10 of 15 pieces and two out-of-bounds writes on the plate arms. Several isolated tips and trim bands relied on adjacent surfaces to appear connected. Replaced them with contiguous relief inside the grids. Rechecked all 15 isolated slots, one component each and zero out-of-bounds writes.
 
