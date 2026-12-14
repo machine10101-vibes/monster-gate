@@ -26,11 +26,11 @@ import { METALS } from '../src/data/metals.js';
 import { healCap } from '../src/data/healing.js';
 import { killXp } from '../src/data/skillXp.js';
 import { evadeFromUpgrades, normalizeUpgrades, rollDepositType } from '../src/data/preciousMetals.js';
-import { isPortalLanding, TOWN_RETURN } from '../src/data/portals.js';
+import { isPortalLanding, setPlacedPortals, TOWN_RETURN } from '../src/data/portals.js';
 import { CLASSES, SKILLS } from '../src/data/skills.js';
 import { COMBAT_STATS, armorReduction, mitigatedDamage, monsterHitDamage, normalizeFocus, strengthMultiplier } from '../src/data/combatStats.js';
 import { applyStatOverrides } from '../src/data/statOverrides.js';
-import { cleanResources, cleanSpawns } from '../supabase/functions/_shared/statBounds.js';
+import { cleanPortals, cleanResources, cleanSpawns } from '../supabase/functions/_shared/statBounds.js';
 import { attackContactInterval, rollMeleeDamage } from '../src/entities/combatMath.js';
 import { riftChestGold, riftChestGoods, riftScale, riftWaveSpawns, RIFT_COOLDOWN_MS, RIFT_WAVES } from '../src/data/rift.js';
 
@@ -327,6 +327,9 @@ export class World {
     this.baseNodes = this.nodes.slice();
     /** The balance document's `resources` as last applied; sent to every hunter on arrival and on each change. */
     this.resourceEdits = { remove: [], add: [] };
+    /** The balance document's `portals` as last applied (guild-placed teleport portals); sent like resourceEdits. */
+    this.portalEdits = { add: [] };
+    setPlacedPortals([]);
     this.pendingSaves = new Set();
     this.riftRuns = new Map();
     this._send = send;
@@ -445,6 +448,7 @@ export class World {
     for (const monster of this.monsters) retuneMonster(monster);
     this.reconcileSpawns(cleanSpawns(row.data?.spawns));
     this.reconcileResources(cleanResources(row.data?.resources));
+    this.reconcilePortals(cleanPortals(row.data?.portals));
     this.statVersion = version;
     return true;
   }
@@ -489,6 +493,21 @@ export class World {
     const made = new Set(next.filter((n) => n.custom).map((n) => n.id));
     this.resourceEdits = { remove: clean.remove, add: clean.add.filter((row) => made.has(row.id)) };
     for (const p of this.players.values()) if (p.ws) this._send(p.ws, 'resources', this.resourceEdits);
+    return true;
+  }
+
+  /**
+   * Guild-placed teleport portals (the balance document's `portals`). World 1 accepts arrivals at them (applyMove's
+   * isPortalLanding reads the same list), and every hunter is told, so every screen builds the same arches.
+   */
+  reconcilePortals(edits) {
+    const clean = { add: (edits?.add || []).map((row) => ({ ...row })) };
+    const key = JSON.stringify(clean);
+    if (key === this.portalKey) return false;
+    this.portalKey = key;
+    const kept = new Set(setPlacedPortals(clean.add).map((p) => p.id));
+    this.portalEdits = { add: clean.add.filter((row) => kept.has(row.id)) };
+    for (const p of this.players.values()) if (p.ws) this._send(p.ws, 'portals', this.portalEdits);
     return true;
   }
 
@@ -918,6 +937,7 @@ export class World {
       market_crypto: this.market.cryptoReady(),
       world_ms: this.now(),
       resources: this.resourceEdits,
+      portals: this.portalEdits,
     });
     this.sendSnapshot(session);
     if (row?.state) {

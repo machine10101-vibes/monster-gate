@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
-import { PORTALS } from '../src/data/portals.js';
+import { PORTALS, isPortalLanding, tomeTownById } from '../src/data/portals.js';
 import { mountPortalList, mountTeleport } from '../src/ui/teleport.js';
 import { readTabCamera, writeTabCamera, Input, LOOK_SWIPE_RAD, STRAFE_STORAGE_KEY, inStickZone, lookRadiansPerPixel, readStrafeSetting, writeStrafeSetting } from '../src/engine/input.js';
 
@@ -60,7 +60,7 @@ test('strafe preference persists and movement/facing use independent references'
 });
 
 
-test('the tome takes a hunter home to Oakhollow only, and a moderator to every portal, once per click', () => {
+test('the tome takes a hunter to its one bound town only, and a moderator to every portal, once per click', () => {
   const input = src('src/engine/input.js');
   assert.match(input, /!SKILL_ACTIONS\.has\(act\) && act !== 'talk'/);
   assert.match(input, /e\.type === 'pointerup' && act === 'talk'/);
@@ -71,7 +71,9 @@ test('the tome takes a hunter home to Oakhollow only, and a moderator to every p
     const body = element('div');
     const trips = [];
     // Even with portals attuned before this change, a hunter's tome lists Oakhollow alone.
-    mountTeleport(body, { progress: { knownPortals: () => ['oasis'] }, travelTo: d => trips.push(d) });
+    let bound = 'town';
+    const progress = { knownPortals: () => ['oasis'], tomeTown: () => tomeTownById(bound) };
+    mountTeleport(body, { progress, travelTo: d => trips.push(d) });
     const root = body.children[0];
     const list = root.children.find(c => c.className === 'tome-list');
     assert.equal(list.children.length, 1);
@@ -81,8 +83,23 @@ test('the tome takes a hunter home to Oakhollow only, and a moderator to every p
     list.children[0].onclick();
     assert.equal(trips.length, 1);
     assert.equal(trips[0].id, 'town');
+    // Bound to Gilantre by its guild master: the tome lists Gilantre alone, and lands where World 1 accepts it.
+    bound = 'gilantre-city';
+    const gBody = element('div');
+    mountTeleport(gBody, { progress, travelTo: d => trips.push(d) });
+    const gList = gBody.children[0].children.find(c => c.className === 'tome-list');
+    assert.deepEqual(gList.children.map(b => b.children[0].textContent), ['Gilantre']);
+    gList.children[0].onclick();
+    assert.equal(trips.length, 2);
+    assert.equal(trips[1].id, 'gilantre-city');
+    assert.ok(isPortalLanding(trips[1].x, trips[1].z), 'World 1 accepts the jump');
+    // A window left open after the tome was bound elsewhere cannot take the old town.
+    bound = 'town';
+    gList.children[0].onclick();
+    assert.equal(trips.length, 2);
+    trips.length = 1;
     const modBody = element('div');
-    const mod = { staffRole: 'moderator', progress: { knownPortals: () => [] }, travelTo: d => trips.push(d) };
+    const mod = { staffRole: 'moderator', progress: { knownPortals: () => [], tomeTown: () => tomeTownById('town') }, travelTo: d => trips.push(d) };
     mountTeleport(modBody, mod);
     const modList = modBody.children[0].children.find(c => c.className === 'tome-list');
     assert.equal(modList.children.length, PORTALS.length + 1);

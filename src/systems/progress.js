@@ -10,7 +10,7 @@ import { arrowIdFor, arrowLevel, arrowXp, headIdFor } from '../data/fletching.js
 import { ARROW_TYPES, GOODS, HEADS_PER_BAR, LEVEL_SKILLS, MAX_LEVEL, QUIVER_MAX, SHAFTS_PER_LOG, SHAFT_FROM_LOG, SHAFT_IDS, SKILL_ORDER, SMELTS, levelForXp, xpForLevel } from '../data/gathering.js';
 import { METALS, aliasGearId, aliasGoodId } from '../data/metals.js';
 import { MAX_UPGRADE, UPGRADES, critFromUpgrade, evadeFromUpgrades, normalizeUpgrades, upgradeLevel, upgradeable } from '../data/preciousMetals.js';
-import { PORTAL_IDS } from '../data/portals.js';
+import { DEFAULT_TOME_TOWN, isPortalId, portalById, tomeTownById } from '../data/portals.js';
 import { ENCHANT_BY_ID, applyXp, enchantById, essenceCost, fitsGear, learnGold } from '../data/enchanting.js';
 import { disenchantXp, gearLevel, rollDisenchant } from '../data/disenchant.js';
 import { readJson, savesFrozen } from './saveio.js';
@@ -84,6 +84,8 @@ const blank = () => ({
   storage: emptyStorage(),
   storageTabs: [{ name: '' }],
   portals: [],
+  // The town the Teleportation Tome carries this hunter to (TOME_TOWNS); a guild master changes it.
+  tomeTown: DEFAULT_TOME_TOWN,
   ammo: null,
   quiverLoad: { id: null, n: 0 },
   enchants: {},
@@ -149,6 +151,7 @@ export class Progress {
     this.data.storage = normalizeStorage(this.data.storage);
     this.data.storageTabs = normalizeStorageTabs(this.data.storageTabs, this.data.storage);
     this.data.portals = normalizePortals(this.data.portals);
+    this.data.tomeTown = tomeTownById(this.data.tomeTown) ? this.data.tomeTown : DEFAULT_TOME_TOWN;
     this.data.ammo = normalizeAmmo(this.data.ammo);
     this.data.quiverLoad = normalizeLoad(this.data.quiverLoad);
     this.data.enchantsKnown = normalizeEnchantsKnown(this.data.enchantsKnown);
@@ -196,9 +199,22 @@ export class Progress {
     return this.knownPortals().includes(id);
   }
 
+  /** The town this hunter's Teleportation Tome carries them to (a TOME_TOWNS entry). */
+  tomeTown() {
+    return tomeTownById(this.data.tomeTown) || tomeTownById(DEFAULT_TOME_TOWN);
+  }
+
+  /** Bind the tome to a town (its guild master asks). Returns false for an unknown town or the one already bound. */
+  bindTome(id) {
+    if (!tomeTownById(id) || this.tomeTown().id === id) return false;
+    this.data.tomeTown = id;
+    this.save();
+    return true;
+  }
+
   /** Write a discovered portal into the tome. Returns false when it was already there. */
   rememberPortal(id) {
-    if (!PORTAL_IDS.has(id) || this.knowsPortal(id)) return false;
+    if (!portalById(id) || this.knowsPortal(id)) return false;
     this.data.portals = this.knownPortals().concat(id);
     this.save();
     this.act('portal', 1, id);
@@ -1520,7 +1536,7 @@ function normalizePortals(raw) {
   if (!Array.isArray(raw)) return [];
   const out = [];
   for (const id of raw) {
-    if (typeof id === 'string' && PORTAL_IDS.has(id) && !out.includes(id)) out.push(id);
+    if (isPortalId(id) && !out.includes(id)) out.push(id);
   }
   return out;
 }

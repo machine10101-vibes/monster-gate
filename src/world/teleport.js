@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { toonMaterial } from '../engine/materials.js';
 import { buildWaygate } from './models.js';
-import { PORTALS } from '../data/portals.js';
+import { PORTALS, placedPortals } from '../data/portals.js';
 
 const curtainFrag = `
 uniform float uTime;
@@ -63,8 +63,9 @@ function archShape() {
   return new THREE.ShapeGeometry(shape, 12);
 }
 
-/** Light-blue and white waystones. Same arch as the hunter waygate, with a pale plasma curtain. */
-export function placeTeleportPortals(world) {
+/** The arch, curtain and ring materials every portal shares, made once per world (world.teleportFx). */
+function portalKit(world) {
+  if (world.teleportKit) return world.teleportKit;
   const built = buildWaygate();
   const solidMat = toonMaterial({ vertexColors: true });
   const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true });
@@ -88,46 +89,83 @@ export function placeTeleportPortals(world) {
     vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: ringFrag,
   }));
-
-  const sites = [];
-  for (const spec of PORTALS) {
-    let y = 0;
-    for (let dz = -1.6; dz <= 1.6; dz += 0.4) {
-      for (let dx = -1.2; dx <= 1.2; dx += 0.4) y = Math.max(y, world.heightAt(spec.x + dx, spec.z + dz));
-    }
-    const group = new THREE.Group();
-    group.position.set(spec.x, y, spec.z);
-    group.rotation.y = spec.yaw || 0;
-    if (built.solid) {
-      const mesh = new THREE.Mesh(built.solid, solidMat);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      group.add(mesh);
-    }
-    if (built.glow) group.add(new THREE.Mesh(built.glow, glowMat));
-
-    const curtain = new THREE.Mesh(curtainGeo, curtainMat);
-    curtain.position.set(0, 0, 0.06);
-    curtain.renderOrder = 3;
-    group.add(curtain);
-    ringMats.forEach((mat, i) => {
-      const ring = new THREE.Mesh(ringGeo, mat);
-      ring.position.set(0, 1.65, 0.12 + i * 0.04);
-      ring.renderOrder = 4;
-      group.add(ring);
-    });
-    const light = new THREE.PointLight(0xd6f3ff, 2.2, 11, 1.5);
-    light.position.set(0, 1.7, 0.3);
-    group.add(light);
-    world.group.add(group);
-
-    const yaw = spec.yaw || 0;
-    for (const lx of [-1.3, 1.3]) {
-      world.circle(spec.x + Math.cos(yaw) * lx, spec.z - Math.sin(yaw) * lx, 0.48);
-    }
-    sites.push({ ...spec, y, group, light });
-  }
-
-  world.teleports = sites;
+  world.teleportKit = { built, solidMat, glowMat, curtainMat, curtainGeo, ringGeo, ringMats };
   world.teleportFx = { curtainMat, ringMats };
+  return world.teleportKit;
+}
+
+/** Build one portal's arch on the ground at spec (x, z, yaw). Returns its site, as world.teleports holds them. */
+function buildPortalSite(world, spec) {
+  const { built, solidMat, glowMat, curtainMat, curtainGeo, ringGeo, ringMats } = portalKit(world);
+  let y = 0;
+  for (let dz = -1.6; dz <= 1.6; dz += 0.4) {
+    for (let dx = -1.2; dx <= 1.2; dx += 0.4) y = Math.max(y, world.heightAt(spec.x + dx, spec.z + dz));
+  }
+  const group = new THREE.Group();
+  group.position.set(spec.x, y, spec.z);
+  group.rotation.y = spec.yaw || 0;
+  if (built.solid) {
+    const mesh = new THREE.Mesh(built.solid, solidMat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  }
+  if (built.glow) group.add(new THREE.Mesh(built.glow, glowMat));
+
+  const curtain = new THREE.Mesh(curtainGeo, curtainMat);
+  curtain.position.set(0, 0, 0.06);
+  curtain.renderOrder = 3;
+  group.add(curtain);
+  ringMats.forEach((mat, i) => {
+    const ring = new THREE.Mesh(ringGeo, mat);
+    ring.position.set(0, 1.65, 0.12 + i * 0.04);
+    ring.renderOrder = 4;
+    group.add(ring);
+  });
+  const light = new THREE.PointLight(0xd6f3ff, 2.2, 11, 1.5);
+  light.position.set(0, 1.7, 0.3);
+  group.add(light);
+  world.group.add(group);
+
+  const yaw = spec.yaw || 0;
+  const colliders = [];
+  for (const lx of [-1.3, 1.3]) {
+    const c = { type: 'c', x: spec.x + Math.cos(yaw) * lx, z: spec.z - Math.sin(yaw) * lx, r: 0.48 };
+    world.addCollider(c);
+    colliders.push(c);
+  }
+  return { ...spec, y, group, light, colliders };
+}
+
+/** Light-blue and white waystones. Same arch as the hunter waygate, with a pale plasma curtain. */
+export function placeTeleportPortals(world) {
+  portalKit(world);
+  world.teleports = PORTALS.map((spec) => buildPortalSite(world, spec));
+  syncPlacedPortals(world, placedPortals());
+}
+
+/**
+ * Make the world's guild-placed portals match `list` (as setPlacedPortals keeps them): arches no longer listed come
+ * down with their colliders, new or moved ones go up. Built-in portals are never touched.
+ */
+export function syncPlacedPortals(world, list) {
+  if (!world.teleports) return;
+  const want = new Map((list || []).map((p) => [p.id, p]));
+  const keep = [];
+  for (const site of world.teleports) {
+    if (!site.placed) {
+      keep.push(site);
+      continue;
+    }
+    const next = want.get(site.id);
+    if (next && next.x === site.x && next.z === site.z && next.yaw === site.yaw) {
+      keep.push({ ...site, name: next.name, place: next.place, banner: next.banner });
+      want.delete(site.id);
+      continue;
+    }
+    site.group.removeFromParent();
+    for (const c of site.colliders || []) world.removeCollider?.(c);
+  }
+  for (const spec of want.values()) keep.push(buildPortalSite(world, spec));
+  world.teleports = keep;
 }
