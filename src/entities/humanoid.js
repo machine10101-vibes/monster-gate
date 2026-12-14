@@ -188,7 +188,7 @@ export const HERO = {
 export function buildHumanoid(o = {}) {
   const c = { ...HERO, ...o };
   const seed = c.seed;
-  // Hunters (the player, other players, the camp lineup) get the finer, rounded model.
+  // Hunters (the player, other players, the camp lineup) get the finer, rounded model; NPCs ask for it up close.
   const hd = c.hd ?? !!c.hero;
   const mat = toonMaterial({ vertexColors: true });
   const skinShade = shade(c.skin, 0.84);
@@ -297,8 +297,9 @@ export function buildHumanoid(o = {}) {
       return shade(J(c.skin, x, y, z, seed + 1, 0.05), 1 - cx * cx * 0.12 - (y < 3 ? 0.04 : 0));
     };
     H.box(4, rowY(0), 4, 16, rowY(12), 16, headSkin);
-    // Hunters get a sculpted human head (hunterHead.js) in place of the block's bare skin and painted-on face.
-    const sculpt = hd && real && !!c.hero && c.eyes !== 'one' && !c.tusks && c.ears !== 'elf';
+    // The hd realistic body (hunters, and NPCs up close) gets a sculpted human head (hunterHead.js) in place of the
+    // block's bare skin and painted-on face. A cyclops or tusks keep their own drawn head; elf ears stay on the sculpted one.
+    const sculpt = hd && real && c.eyes !== 'one' && !c.tusks;
     const skinSnap = sculpt ? H.data.slice() : null;
     if (!sculpt) {
       H.box(3, rowY(4), 9, 4, rowY(7), 11, (x, y, z) => shade(J(c.skin, x, y, z, 4, 0.05), 0.9));

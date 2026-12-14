@@ -2023,3 +2023,9 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Exact finding: no deletes (pg_stat n_tup_del 0). The listings belong to the character Coinkinng, while the owner checked as the character Machine (API log: `market_listings?seller_id=eq.07e800c9…`).
 - Root cause: listings are kept per character, and the panel said nothing about lots on the account's other characters. Also, World 1 does not log market errors that map to a code (marketCodeOf), so the server log alone could not rule out a failure; the Supabase API logs did.
 - Retry reason / outcome: the panel now names other characters' waiting lots.
+
+### 2026-12-14 UTC · NPC hd visuals · iteration 1
+- Approach: unit test for npcDetail's slack (no change just past reach).
+- Exact error: `AssertionError: expected null, actual 'up'`.
+- Root cause: test bug. The hunter was put at x = near+8, which sat next to the NPC at near+5 and brought it into reach. Moved the hunter to x = -(near+8). The code was correct.
+- Iteration 2 (live browser check): after a 400 m jump, hd NPCs dropped back one per frame (8 still hd after 8 s at ~1 fps). Not a bug, but slow. Dropping is cheap, so every NPC out of reach now drops in the same frame. Retest: 0 hd after the jump.
