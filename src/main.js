@@ -1234,6 +1234,7 @@ class Game {
     this.cloudConflict = false;
     this.saveRegressedTold = false;
     this.leaveUnsavedArmed = null;
+    this.skipLogoutPoseArmed = null;
     // A hunt the account refused stays on this device until the player chooses (offered after sync).
     forgetRefusedPrint();
     const refusedCopy = session.kind === 'email' ? readRefusedCopy(session) : null;
@@ -2062,7 +2063,11 @@ class Game {
         const online = session.kind !== 'guest' && (
           this.mmo?.marketReady || isWorldOnline(typeof location !== 'undefined' ? location.search : '')
         );
-        if (online) {
+        // World 1 refused the logout spot on the last press: this press leaves without it (World 1 keeps the
+        // last place it saved, and saves again when the link closes). The account save below still runs.
+        const skipPose = this.skipLogoutPoseArmed === session;
+        this.skipLogoutPoseArmed = null;
+        if (online && !skipPose) {
           // Confirm the logout spot with World 1 while it is reachable. When the link is down (and does not come
           // back within a few seconds), World 1 already kept the last place it saw this hunter when the link
           // dropped, so logout goes on: a lost connection must never trap a hunter in the game.
@@ -2073,8 +2078,9 @@ class Game {
             const result = await this.mmo?.saveLogoutPosition?.();
             if (!result?.ok && result?.code !== 'offline' && this.mmo?.marketReady) {
               positionIssue = result?.code === 'logout_position_failed'
-                ? 'World 1 could not save your location. Your progress is still on this device. Retry Save & Log Out.'
-                : 'World 1 did not confirm your location. Retry Save & Log Out.';
+                ? 'World 1 could not save your location. Your progress is still on this device. Press again to log out without it.'
+                : 'World 1 did not confirm your location. Press again to log out without it.';
+              this.skipLogoutPoseArmed = session;
               throw new Error('World 1 location save not confirmed');
             }
           }
@@ -2121,7 +2127,8 @@ class Game {
           if (session.kind !== 'guest') this.startAutosave();
           if (button) {
             button.disabled = false;
-            button.textContent = unsaved && !positionIssue ? 'Log out anyway' : 'Retry save & log out';
+            button.textContent = (unsaved && !positionIssue) || this.skipLogoutPoseArmed === session
+              ? 'Log out anyway' : 'Retry save & log out';
           }
           this.hud?.toast(
             positionIssue || (unsaved ? LEAVE_UNSAVED_MSG
@@ -2139,6 +2146,7 @@ class Game {
     // Keep a refused hunt on this device; the next sign-in here offers it back.
     forgetRefusedPrint();
     this.leaveUnsavedArmed = null;
+    this.skipLogoutPoseArmed = null;
     clearSession();
     clearAccount();
     clearCloudToken();
@@ -6337,9 +6345,9 @@ class Game {
     return true;
   }
 
-  /** The storage crate the hunter is nearest to: Oakhollow's, or the Vault's in Falenstine. */
+  /** The storage crate the hunter is nearest to: Oakhollow's, the Falenstine Vault's or the Gilantre Vault's. */
   activeCrate() {
-    return this.nearestSpot([this.world.storage, this.world.falenstine?.stations?.storage]).spot || this.world.storage;
+    return this.nearestSpot(this.world.storageCrates()).spot || this.world.storage;
   }
 
   openStorage() {
@@ -6372,8 +6380,7 @@ class Game {
     const showing = this.hud.panelId === 'storage' && this.hud.panelOpen;
     // Told with every pose (act `sc`), so the lid stands open on every screen nearby while this hunter uses it.
     this.crateInUse = showing && d < 4.8;
-    for (const crate of [this.world.storage, this.world.falenstine?.stations?.storage]) {
-      if (!crate) continue;
+    for (const crate of this.world.storageCrates()) {
       const mine = crate === c && this.crateInUse;
       let open = mine;
       for (const r of this.remotes?.values?.() || []) {

@@ -2031,6 +2031,12 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Root cause: listings are kept per character, and the panel said nothing about lots on the account's other characters. Also, World 1 does not log market errors that map to a code (marketCodeOf), so the server log alone could not rule out a failure; the Supabase API logs did.
 - Retry reason / outcome: the panel now names other characters' waiting lots.
 
+## 2026-12-14 UTC — Gilantre storage vault
+- Task: put a player storage vault in Gilantre.
+- Iteration 1. Attempted approach: chose a site by scanning world colliders inside the walls. Exact finding: the scan reported large "free" areas that hold benches, planters and NPCs, because those have no box or circle collider. Root cause: colliders are not a full prop map. Retry reason / outcome: chose the site from overhead screenshots instead (north-west of the plaza, between the town hall and the fountain).
+- Iteration 2. Attempted approach: door facing south toward the plaza. Exact finding: in the browser the doorway looked out onto the fountain and the back of the green house, so the vault could not be seen from the plaza. The vault's keep-out marks (r 1.6, one unit past the walls) would also make `drop()` silently skip the fountain and the garden arch (`canDress` → `world.free`). Root cause: siting and keep-out radius. Retry reason / outcome: turned the door east onto open ground, limited the marks to the floor and doorstep (r 0.9), moved the bell and the garden arch, and nudged Elara one step east of the door path. A test now checks those props stay clear of the vault's marks, and the browser shows the fountain, bell and arch placed.
+- Iteration 2, tests. Exact error: `the counter stands between keeper and hunter, turn 0` (tests/gilantre-vault.test.js). Root cause: the keeper stood 0.95 units behind the counter. Outcome: keeper moved to just behind it, and the probe moved to the middle of the counter. Then `not ok 603 - the storage crate lid opens on every screen while any hunter nearby uses it` (tests/gaps-sync.test.js) matched the old literal crate list in world.js. Outcome: updated it to `storageCrates()` and added the same check for main.js.
+- Iteration 3, browser harness. Exact finding: at about 1.5 fps (SwiftShader) a 1.4 s walk covered under half a unit, and the quest check broke on `status === 'active'`, which was already true at the start, so both checks proved nothing. Root cause: time-based harness. Outcome: condition-driven waits (talk until step > 0; hold W until the hunter stops). The quest step advanced 0 → 1, and the walk-in, back wall and walk-out all passed.
 ### 2026-12-14 UTC · NPC hd visuals · iteration 1
 - Approach: unit test for npcDetail's slack (no change just past reach).
 - Exact error: `AssertionError: expected null, actual 'up'`.
@@ -2052,3 +2058,10 @@ Improvement proposal: add a repository snapshot materialization command to the t
   - Root cause: an intended change (Portals joins the list).
   - Retry / outcome: updated the pin to include portals and added checks for the new rail button and mount; 7/7 pass.
 - Review (latest failures): no three similar failures. Lesson: a browser probe that needs the game to step must either really join World 1 or play as a local guest; `mmo=1` without a connection freezes the game.
+
+## 2026-12-14T06:05Z — Save & Log Out blocked: "World 1 could not save your location"
+- Task: owner cannot log out; toast "World 1 could not save your location. Your progress is still on this device." Iteration 1.
+- Attempted approach: traced the toast to signOut's World 1 location step (code `logout_position_failed`), then to `confirmLogoutPosition` in server/world.js.
+- Exact error: client toast above; Render app logs show no `logout position save failed` warning since the 02:23 start, so the refusal came from the early guard (no user, guest, gone, session not in players, no persistence), which logged nothing.
+- Root cause: unknown which guard condition trips (no log). Design gap: a World 1 refusal had no way out, so the account save never ran and the hunter was trapped.
+- Retry reason / outcome: (1) server now logs `logout position refused <reason>`; (2) client arms a skip on refusal: the next press says "Log out anyway", skips only the location step and still runs the account save. Tests updated (source-match test pinned `if (online) {`).

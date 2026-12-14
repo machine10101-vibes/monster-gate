@@ -6,6 +6,7 @@ import { TILE } from '../engine/materials.js';
 import { W, ZONE } from './terrain.js';
 import { J, bundle, buildHouse, buildStall } from './models.js';
 import { placeSmithy } from './smithy.js';
+import { GILANTRE_VAULT, VAULT_SIZE, placeVault, vaultKeeperSpot } from './gilantreVault.js';
 import { exchangeShape, exchangeLevel, exchangeEdge, dressExchange, EXCHANGE } from './exchange.js';
 import { placeRidingStable, ridingFromWorld, ridingToWorld, RIDING, RIDING_SPOTS } from './ridingStable.js';
 import { MOUNTS } from '../data/mounts.js';
@@ -1082,6 +1083,14 @@ function dressTown(world, parts) {
   world.gilantreSmithy = hall;
   world.gilantreForge = hall.anvils[0];
 
+  // The Gilantre Vault: a walk-in strongroom with a storage crate (the same storage box as Oakhollow's) and its keeper.
+  const vault = placeVault(world, { ...GILANTRE_VAULT, name: 'Gilantre Vault' });
+  world.gilantreVault = vault;
+  const vw = VAULT_SIZE.w / 2 + 0.3;
+  const vd = VAULT_SIZE.d / 2 + 0.3;
+  const [mw, md] = vault.q % 2 ? [vd, vw] : [vw, vd];
+  world.mapRoofs?.push({ x0: vault.x - mw, x1: vault.x + mw, z0: vault.z - md, z1: vault.z + md, color: '#4a5160' });
+
   const stalls = [
     { spot: GILANTRE_SPOTS.mine, seed: 4, awning: [0x6e7680, 0xd7c4a4], goods: 'pick', rot: 0 },
     { spot: GILANTRE_SPOTS.wood, seed: 5, awning: [0x6a8a3a, 0xe7d3a3], goods: 'timber', rot: 0 },
@@ -1101,11 +1110,11 @@ function dressTown(world, parts) {
   world.gilantreAlchemy = { x: px, y: py, z: pz, name: "Lyra's Stall" };
 
   drop(world, parts.fountain, 418, 132, 0.3, 1, 1.15);
-  drop(world, parts.gardenArch, 424, 128, 0.2, 1, 0.7);
+  drop(world, parts.gardenArch, 424.2, 129.8, 0.2, 1, 0.7);
   drop(world, parts.larder, 436, 128, 0.4, 1, 0.85);
   drop(world, parts.laundry, 428, 158, 0.15, 1, 0.45);
   drop(world, parts.birdbath, 412, 132, 0.4, 1, 0.4);
-  drop(world, parts.bell, 416, 124, 0.2, 1, 0.35);
+  drop(world, parts.bell, 413.6, 129.4, 0.2, 1, 0.35);
   const statueA = 2.3;
   drop(world, parts.statue, CX + Math.cos(statueA) * 31, CZ + Math.sin(statueA) * 31, statueA, 1, 0.45, 33);
   for (const x of [420, 432, 444]) drop(world, parts.lantern, x, 137.6, 0, 1, 0.25);
@@ -1308,7 +1317,7 @@ const PEOPLE = [
     name: 'Elara Moonwhisper',
     title: 'Woodworking tools',
     spot: 'elara',
-    x: 424, z: 125.4, yaw: 1.2,
+    x: 425.2, z: 124.5, yaw: 1.2,
     look: { skin: 0xf0c8a4, hair: 0x6a3a28, hairStyle: 'short', hairLen: 8, tunic: 0x3f6a38, sleeve: 0xe4d2b0, pants: 0x4a3a2c, boots: 0x3a2a1c, belt: true, seed: 59, eye: 0x3a6a40 },
     lines: [
       'The axe on the bench is for trees. Birch and oak to start, maple when your arm learns the difference.',
@@ -1417,6 +1426,20 @@ const PEOPLE = [
   { id: 'gtr_ranger', name: 'Sela Thornwick', title: 'Ranger Trainer & Stable Master', spot: 'gtr_ranger', service: 'trainer', trainerClass: 'ranger', x: 434.6, z: 156, yaw: -2.4, look: { skin: 0xe0b890, hair: 0x8a4a2a, hairStyle: 'long', tunic: 0x3f6a38, sleeve: 0x6a5438, pants: 0x4a3a2c, boots: 0x3a2a1c, hat: 'hood', hatColor: 0x2f4a2a, belt: true, seed: 421, eye: 0x3a6a40 }, lines: ['The stable behind me holds a wolf, a boar and a cheetah. Each one wants a different kind of hunter.', 'A bow keeps the danger far. A good pet keeps it busy.'] },
   { id: 'gtr_mage', name: 'Ilvaine Corso', title: 'Mage Trainer', spot: 'gtr_mage', service: 'trainer', trainerClass: 'mage', x: 440.5, z: 148.5, yaw: -0.9, look: { skin: 0xf0c8a4, hair: 0xe8d8b0, hairStyle: 'long', tunic: 0x2a3a8a, sleeve: 0x3a4a9a, pants: 0x241c30, boots: 0x1a141c, hat: 'hood', hatColor: 0x1f2a6a, belt: true, seed: 422, eye: 0x6a8aff }, lines: ['Fire, frost, lightning. Pick one to love and two to respect.', 'Spells are bought with gold and paid for with focus.'] },
   { id: 'gtr_paladin', name: 'Ser Aldous Brightmere', title: 'Paladin Trainer', spot: 'gtr_paladin', service: 'trainer', trainerClass: 'paladin', x: 416, z: 148.5, yaw: 1.6, look: { skin: 0xd8a882, hair: 0xd8a040, hairStyle: 'short', beard: true, tunic: 0xe8e0c8, sleeve: 0xc8b88a, pants: 0x4a4030, boots: 0x3a2e20, metal: 0xd8c890, belt: true, seed: 423 }, lines: ['The light is patient. I am less so. Ready to learn?', 'A hammer for the wicked, a hand for the hurt. Both are taught here.'] },
+  // The Gilantre Vault, north-west of the plaza: Hesper keeps the counter and opens a hunter's storage box.
+  {
+    id: 'gtr_vault',
+    name: 'Hesper Vane',
+    title: 'Vault Keeper',
+    spot: 'gtr_vault',
+    service: 'storage',
+    ...vaultKeeperSpot(),
+    look: { skin: 0xd8b08a, hair: 0x2a2a30, hairStyle: 'short', tunic: 0x2a3348, sleeve: 0xd8c890, pants: 0x2a2a30, boots: 0x1c1a1c, hat: 'cap', hatColor: 0x1f2738, belt: true, seed: 433 },
+    lines: [
+      'Anything you lodge in this vault waits for you in every storage crate in the land. Oakhollow, Falenstine, here.',
+      'The doors stand open all day. Nobody has ever tried the lock boxes. Nobody has ever seen me sleep.',
+    ],
+  },
   // The riding stable outside the east gate: Garrow keeps the office behind the counter and sells the mounts.
   {
     id: 'garrow',
