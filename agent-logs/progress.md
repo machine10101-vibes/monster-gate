@@ -4308,6 +4308,16 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Verification: the file passes 3/3 here; mutation check fails as it should; `npm test` 1924/1924; `npm run build` ok; `node server/scripts/smoke.mjs` ok.
 - Not merged: waiting for the owner.
 
+## 2026-12-13 — Fix: the World Map zooms again (wheel, pinch, +/-)
+- Report: "The hunter world map is not allowing zoom on either desktop or mobile". Branch `claude/fix-worldmap-zoom-1797230000`.
+- Cause: opening the map threw `landMapLabels is not defined` (a re-export left by 0b5ec4fc binds no local name), so none of the zoom or pan handlers were attached. Details in failures.md.
+- Change: src/ui/hud.js imports `landMapLabels` and re-exports it (still importable from hud.js); a test in tests/world-map-zoom.test.js guards it.
+- Verification: `npm test` 1950/1950; `npm run build` ok; `node server/scripts/smoke.mjs` ok.
+- Browser (dev server, guest, real input events, no page errors):
+  - Desktop 1280×800: five mouse-wheel steps over the map took it from scale 1 to 6.05; the + button to 9.68.
+  - Phone 844×390 with touch: a two-finger pinch took it from 1 to 6.8; a one-finger drag panned it; the − button zoomed out to 4.25. The map, place names and zoom buttons were drawn.
+- Not checked: a real phone, and movement, attack, evade, quests and the village by hand (the change touches only the map panel's import).
+- Not merged: waiting for the owner.
 ## 2026-12-13 — Missing Volcanum's Greatsword on Machine; inventory and vault display audit
 - Owner report: the character Machine "had the volcanums greatsword", and it is not in the inventory or the vault.
 - Checked live data (read-only SQL on Supabase; nothing changed):
