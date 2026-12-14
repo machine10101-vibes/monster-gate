@@ -4442,3 +4442,9 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Verification: `npm run build` ok; `npm test` 1962 tests, 1961 then 1962/1962 after the tab-list test update; `node server/scripts/smoke.mjs` ok.
 - Needs after merge: a Render redeploy (World 1) **and** a redeploy of the Supabase `admin` edge function. Its copy of statBounds.js drops the new `portals` section until then; the page says so if that happens.
 - Not done: placed portals do not clear trees or props around them (built-in portals' ground is cleared at world build); the admin picks open ground.
+
+## 2026-12-14 — Logout no longer trapped by a World 1 location refusal
+- Client (src/main.js): after World 1 refuses or does not confirm the logout spot, the next press of the button ("Log out anyway") skips the spot and still makes the account save. World 1 keeps the place from its periodic saves and saves again on disconnect.
+- Server (server/world.js): the early refusal in confirmLogoutPosition logs its reason (`logout position refused no_user|guest|gone|no_persist|slot_held_by_other_session|not_in_players`).
+- Verification: `npm run build` ok; `npm test` 1974/1974 (one source-match test updated, one added); `node server/scripts/smoke.mjs` ok. Not browser-checked against live World 1 (needs the owner's account).
+- Needs to take effect: merge + Pages publish (client) and a Render redeploy (server log line). Not merged or deployed yet.

@@ -1889,6 +1889,9 @@ export class World {
     const request_id = String(msg.request_id || '').slice(0, 64);
     const reply = (ok, code = '') => send(session.ws, 'social_result', { request_id, ok, code });
     if (!session.userId || session.guest || session.gone || this.players.get(session.id) !== session || !this.persist) {
+      const why = !session.userId ? 'no_user' : session.guest ? 'guest' : session.gone ? 'gone'
+        : !this.persist ? 'no_persist' : this.players.has(session.id) ? 'slot_held_by_other_session' : 'not_in_players';
+      console.warn('logout position refused', why);
       return reply(false, 'logout_position_failed');
     }
     const now = this.now();
