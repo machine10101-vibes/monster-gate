@@ -758,6 +758,8 @@ export function buildHumanoid(o = {}) {
   const shieldBack = new THREE.Group();
   shieldBack.position.y = 0.32;
   shieldBack.rotation.x = -Math.PI / 2;
+  // The back mount faces the opposite way. Keep the scarab's sun above its wings.
+  if (c.armor?.shield === 'adamite') shieldBack.rotation.y = Math.PI;
   if (c.armor?.shield) {
     shieldBack.add(buildThemedShield(c.armor.shield, mat));
     const bounds = new THREE.Box3().setFromObject(shieldBack);
