@@ -61,6 +61,14 @@ export function mountPortalList(body, game, hereId = null) {
   root.className = 'tome portal-list';
   body.appendChild(root);
   let traveling = false;
+  // On touch, the tap that opened this list (the use button fires on release) is followed by a click
+  // that lands on whatever button now sits under the finger, usually the portal picked last time.
+  // A pointer click counts only once a press has started inside this list; keyboard clicks (detail 0) always count.
+  let pressed = false;
+  root.addEventListener?.('pointerdown', () => {
+    pressed = true;
+  });
+  const real = (e) => !e || e.detail === 0 || pressed;
 
   const attuned = () => {
     const known = new Set(game.progress.knownPortals());
@@ -92,7 +100,9 @@ export function mountPortalList(body, game, hereId = null) {
         b.disabled = true;
         b.classList.add('here');
       } else {
-        b.onclick = () => askTravel(portal);
+        b.onclick = (e) => {
+          if (real(e)) askTravel(portal);
+        };
       }
       list.appendChild(b);
     }
@@ -128,16 +138,16 @@ export function mountPortalList(body, game, hereId = null) {
     no.type = 'button';
     no.className = 'tome-go portal-no';
     no.textContent = 'No';
-    yes.onclick = () => {
-      if (traveling) return;
+    yes.onclick = (e) => {
+      if (traveling || !real(e)) return;
       // Only to a portal this hunter has really attuned.
       if (!game.progress.knownPortals().includes(portal.id)) return showList();
       traveling = true;
       const at = arrivalOf(portal);
       game.travelTo({ ...portal, x: at.x, z: at.z });
     };
-    no.onclick = () => {
-      if (!traveling) showList();
+    no.onclick = (e) => {
+      if (!traveling && real(e)) showList();
     };
     row.append(yes, no);
     ask.append(q, place, row);

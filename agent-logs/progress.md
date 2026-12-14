@@ -4350,6 +4350,18 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Browser check (dev server, local guest, nothing saved to the cloud): a new hunter's tome shows Oakhollow only. Corvina offers the binding, "Bind my tome to Gilantre" binds it, and the next talk is plain dialogue. The tome then shows Gilantre only, and travelling lands at 428,144.
 - Verification: `npm run build` ok; `npm test` 1957/1957 (run with PR #597's changes as well); tome tests re-run on this branch 22/22; `node server/scripts/smoke.mjs` ok.
 - Needs a Render redeploy after merge: World 1 must accept the new Gilantre landing.
+## 2026-12-13 — Teleport portals: the tap that opens the list no longer picks a portal; admin spawn map zooms closer
+- Owner report: a teleport portal "automatically asked me to teleport to the last place I selected". Wanted: every click shows a fresh list of attuned portals, then "are you sure?", then Yes teleports.
+- Cause: on touch the use button fires on release (src/engine/input.js), and the browser's click that follows lands on whichever list button now sits under the finger, usually the portal picked last time. So the list jumped straight to the confirm.
+  - Reproduced in Chromium with Pixel 7 touch emulation against the old src/ui/teleport.js: one tap opened the list *and* asked "Are you sure you want to teleport to Oasis Portal?".
+  - With the fix, the same tap leaves the list showing; a second, real tap asks.
+- Fix (src/ui/teleport.js `mountPortalList`): a pointer click counts only after a press started inside the list; keyboard clicks (detail 0) always count. The list was already rebuilt fresh on each opening.
+- The earlier headless-probe finding (a far-away guild master stayed "near") was a probe artifact: the probe never joined its local World 1, so the world hold stopped the game step and nothing refreshed. Not a game bug.
+- Admin spawn map (src/admin/gameMap.js): max zoom 48 → 80, one more ×1.6 step. The hunter's world map is unchanged.
+- Tests: new ghost-tap test in tests/mg-input.test.js (fails on the old code), and a MAX_ZOOM assertion in tests/admin-spawn-precision.test.js.
+- Verification: `npm run build` ok; `npm test` 1952/1952; `node server/scripts/smoke.mjs` ok.
+- Not checked: a real phone; the admin map at zoom 80 in a browser (needs a guild login).
+- Still to do from the same request: the tome bound to one town, set at that town's guild master; the admin dashboard placing portals.
 ### 2026-12-13 · Budge Dragon armor
 - Designed and implemented dragon plate with a vented snout, a leaf-green cowl and hide harness, and a pointed flame hood with a scalloped embroidered hem. Compared matched HD renders against 705ddd05. Body pieces only. No changes to stats, animations or other sets.
 - Final source 20b639d36299c8080e36cb73bad008db4b3e047b (local 68801fa). The plate / leather / cloth HD rigs changed from 111,448 / 109,880 / 117,144 triangles to 102,912 / 101,624 / 112,646. No claim about hardware performance. No deployment. Full suite runs on the review branch through GitHub Actions.
