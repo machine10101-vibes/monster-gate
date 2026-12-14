@@ -1935,10 +1935,15 @@ export class World {
     this.casMapJob = setTimeout(slice, 1500);
   }
 
+  /** Every storage crate in the world: Oakhollow's, the Falenstine Vault's and the Gilantre Vault's. They all open one storage box. */
+  storageCrates() {
+    return [this.storage, this.falenstine?.stations?.storage, this.gilantreVault?.crate].filter(Boolean);
+  }
+
   update(dt, t) {
     if (this.windmillSails) this.windmillSails.rotation.z = (t * 0.5) % (Math.PI * 2);
-    // Oakhollow's crate and the Vault's in Falenstine: the lid opens while any hunter nearby uses it (main.js).
-    for (const crate of [this.storage, this.falenstine?.stations?.storage]) {
+    // Every storage crate: the lid opens while any hunter nearby uses it (main.js).
+    for (const crate of this.storageCrates()) {
       if (!crate?.lid) continue;
       const target = crate.open ? -1.12 : 0;
       crate.lid.rotation.x += (target - crate.lid.rotation.x) * Math.min(1, dt * 5);

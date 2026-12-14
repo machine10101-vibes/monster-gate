@@ -4389,6 +4389,30 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - New server test (an expired lot on Ann is not for sale; Alt on the same account is told "Ann: 1 expired"; back on Ann the lot is listed and Collect returns all 200).
   - `npm test` 1951/1951; `cd server && npm test` 265/265; `npm run build` ok; smoke ok; quest-check exit 0.
   - The panel was not opened in a browser against World 1. Persistence tests were not run: no persistence code changed.
+
+## 2026-12-14 UTC — Gilantre storage vault
+- Request: "We need to put a player storage vault in gilantre".
+- What was built:
+  - `src/world/gilantreVault.js`: a walk-in stone strongroom (6.4 × 5.2). It has ashlar walls with iron bands, barred windows, an iron-framed door with the leaves swung open, a gold key sign, shelves of lock boxes, the keeper's counter with a ledger and scales, and a slate roof with a gold finial. The roof lifts off inside, like the smithy and the riding stable (`world.walkIns`).
+  - The vault stands in Gilantre north-west of the plaza, between the town hall and the fountain, at (418.6, 126.4). Its door faces east.
+  - Inside are a storage crate (same model and lid as Oakhollow's) and the Vault Keeper Hesper Vane (`gtr_vault`, `service: 'storage'`) behind the counter.
+  - The crate and the keeper both open the one shared storage box (`hud.openPanel('storage')`). No new storage data.
+  - `World.storageCrates()` is now the single list of crates (Oakhollow, Falenstine Vault, Gilantre Vault). It is used by the lid animation in world.js and by `activeCrate()` / `updateStorage()` in main.js, so other hunters see the Gilantre lid open as well.
+  - Map roof entry added (the slate square shows on the minimap).
+  - The bell and garden arch were moved a few steps, and Elara stepped one unit east of the door path. Fountain, bell and arch are all still placed.
+- Server: World 1 does not check where storage is opened, and no server code changed, so no Render deploy is needed. No persistence or DB changes.
+- Verification:
+  - `npm test` 1958/1958 (new `tests/gilantre-vault.test.js`: walls, door, counter and crate colliders at all four turns; crate and keeper inside; props clear of the vault's marks; the crate list; the keeper's storage service).
+  - `npm run build` ok. `node server/scripts/smoke.mjs` ok.
+  - Browser (`?debug=1` guest, Vite):
+    - Pressing F at the crate opened the storage panel, and the lid opened.
+    - Talking to Hesper (`nearestTalkNpc` = `gtr_vault`) opened storage.
+    - Walking in from the east lifted the roof and put the hunter on the floor (y 3.15). The back wall stopped the hunter at x 416.62. Walking out restored the roof.
+    - Oakhollow's crate is still the active crate there. The map opens.
+    - Core loop: walk ok, a swing took a slime from 27 to 18, roll ok, the Mira talk advanced the quest from step 0 to 1, Q opens the quest panel.
+    - No page errors.
+  - Not checked: two clients watching each other's lid on World 1. The lid uses the existing `act.sc` path, now over `storageCrates()`, and is covered by the source test only.
+- Not merged or published.
 - Published (Exchange other-characters notice): PR #600 merged as fcf980a1. Pages run succeeded (gh-pages fa6f6f89). World 1 redeployed (dep-dcfjf28m7kps73eita4g): /healthz {"ok":true,"build":"fcf980a116d4"}. Checks on the merged code: `npm test` 1954/1954, `cd server && npm test` 265/265, build ok, smoke ok.
 
 ## 2026-12-14 UTC — NPCs get the hunters' sculpted body (as in #561)

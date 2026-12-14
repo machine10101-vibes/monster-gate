@@ -6336,9 +6336,9 @@ class Game {
     return true;
   }
 
-  /** The storage crate the hunter is nearest to: Oakhollow's, or the Vault's in Falenstine. */
+  /** The storage crate the hunter is nearest to: Oakhollow's, the Falenstine Vault's or the Gilantre Vault's. */
   activeCrate() {
-    return this.nearestSpot([this.world.storage, this.world.falenstine?.stations?.storage]).spot || this.world.storage;
+    return this.nearestSpot(this.world.storageCrates()).spot || this.world.storage;
   }
 
   openStorage() {
@@ -6371,8 +6371,7 @@ class Game {
     const showing = this.hud.panelId === 'storage' && this.hud.panelOpen;
     // Told with every pose (act `sc`), so the lid stands open on every screen nearby while this hunter uses it.
     this.crateInUse = showing && d < 4.8;
-    for (const crate of [this.world.storage, this.world.falenstine?.stations?.storage]) {
-      if (!crate) continue;
+    for (const crate of this.world.storageCrates()) {
       const mine = crate === c && this.crateInUse;
       let open = mine;
       for (const r of this.remotes?.values?.() || []) {
