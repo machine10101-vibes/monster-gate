@@ -1,8 +1,9 @@
-import { PORTALS, TOWN_RETURN, arrivalOf } from '../data/portals.js';
+import { PORTALS, arrivalOf } from '../data/portals.js';
 
 /**
- * The Teleportation Tome, carried in the bag. A hunter can only use it to go home to Oakhollow;
- * moderators can also travel to every teleport portal from it. The portals in the world are a
+ * The Teleportation Tome, carried in the bag. It carries a hunter to one town only: the one it is bound to
+ * (Oakhollow at first). Talking to another town's guild master binds it there instead (TOME_TOWNS).
+ * Moderators can also travel to every teleport portal from it. The portals in the world are a
  * separate thing: see mountPortalList below.
  */
 export function mountTeleport(body, game) {
@@ -11,13 +12,16 @@ export function mountTeleport(body, game) {
   const note = document.createElement('p');
   note.className = 'tome-note';
   const moderator = game.staffRole === 'moderator';
-  note.textContent = moderator ? 'Moderator access: all teleport gates are unlocked. Choose a destination to travel immediately.' : 'The tome carries you home. Choose Oakhollow to teleport there immediately.';
+  const town = game.progress.tomeTown();
+  note.textContent = moderator
+    ? 'Moderator access: all teleport gates are unlocked. Choose a destination to travel immediately.'
+    : `Your tome is bound to ${town.name}. A town's guild master can bind it to their town instead.`;
   root.appendChild(note);
 
   const list = document.createElement('div');
   list.className = 'tome-list';
   const destinations = [
-    TOWN_RETURN,
+    town,
     ...(moderator ? PORTALS : []).map((p) => {
       const at = arrivalOf(p);
       return { ...p, x: at.x, z: at.z };
@@ -36,7 +40,8 @@ export function mountTeleport(body, game) {
     b.onclick = () => {
       if (traveling) return;
       // Checked again on the click, in case the window outlived a moderator signing out.
-      if (dest.id !== TOWN_RETURN.id && game.staffRole !== 'moderator') return;
+      const bound = game.progress.tomeTown();
+      if (dest.id !== bound.id && game.staffRole !== 'moderator') return;
       traveling = true;
       game.travelTo(dest);
     };

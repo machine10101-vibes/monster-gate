@@ -23,6 +23,27 @@ export const TOWN_RETURN = {
   banner: ['Village', 'Oakhollow'],
 };
 
+/**
+ * Towns the Teleportation Tome can be bound to. A hunter's tome carries them to one of these only, Oakhollow
+ * until they ask another town's guild master (`npc`, the townsfolk id) to bind it there. Each spot is a landing
+ * World 1 accepts (isPortalLanding below), so the jump is never refused as too far.
+ */
+export const TOME_TOWNS = [
+  { ...TOWN_RETURN, npc: 'guild' },
+  { id: 'gilantre-city', name: 'Gilantre', place: 'The walled city, beside the guild master', x: 428, z: 144, banner: ['City', 'Gilantre'], npc: 'gtr_guild' },
+];
+export const DEFAULT_TOME_TOWN = TOWN_RETURN.id;
+
+/** The tome town with this id, or undefined. */
+export function tomeTownById(id) {
+  return TOME_TOWNS.find((t) => t.id === id);
+}
+
+/** The tome town whose guild master is this townsfolk id, or undefined. */
+export function tomeTownOfNpc(npcId) {
+  return TOME_TOWNS.find((t) => t.npc === npcId);
+}
+
 export const PORTALS = [
   {
     id: 'glimmerfrost',
@@ -137,6 +158,6 @@ export const DEN_LANDINGS = [
 
 /** True when a pose is standing on a tome destination (town return or a portal arch) or at a den gate. */
 export function isPortalLanding(x, z, radius = 8) {
-  const spots = [TOWN_RETURN, ...PORTALS.flatMap((p) => [p, arrivalOf(p)]), ...DEN_LANDINGS];
+  const spots = [TOWN_RETURN, ...TOME_TOWNS, ...PORTALS.flatMap((p) => [p, arrivalOf(p)]), ...DEN_LANDINGS];
   return spots.some((p) => Math.hypot(p.x - x, p.z - z) <= radius);
 }
