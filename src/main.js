@@ -40,7 +40,7 @@ import { DEBUG_LOOT_ID, isUnsellableGood, markDebugGranted } from './debug/trans
 import { oasisAreaName } from './world/desert.js';
 import { exchangeAreaName } from './world/exchange.js';
 import { attachSocial } from './social/index.js';
-import { createAmbient } from './entities/ambient.js';
+import { createAmbient, npcDetail } from './entities/ambient.js';
 import { HUD, ITEMS, POTION_SHOP } from './ui/hud.js';
 import { UNOWNED_STARTER, startingHotbar } from './data/items.js';
 import {
@@ -7179,6 +7179,8 @@ class Game {
       // Village life runs on the world clock, so every hunter sees the same folk, cows and butterflies.
       const wt = worldSeconds();
       for (const n of this.ambient.npcs) n.update(dt, t, wt);
+      // Folk near the hunter wear the hunters' hd body; one is rebuilt per frame, far ones go back to the plain body.
+      if (this.player?.pos) npcDetail(this.ambient.npcs, this.player.pos.x, this.player.pos.z, this.quality?.id);
       for (const f of this.ambient.fowl) f.update(dt, t);
       for (const c of this.ambient.cows || []) c.update(dt, t, wt);
       for (const b of this.ambient.butterflies) b.update(dt, wt);

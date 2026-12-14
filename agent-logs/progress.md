@@ -4376,3 +4376,17 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - New server test (an expired lot on Ann is not for sale; Alt on the same account is told "Ann: 1 expired"; back on Ann the lot is listed and Collect returns all 200).
   - `npm test` 1951/1951; `cd server && npm test` 265/265; `npm run build` ok; smoke ok; quest-check exit 0.
   - The panel was not opened in a browser against World 1. Persistence tests were not run: no persistence code changed.
+- Published (Exchange other-characters notice): PR #600 merged as fcf980a1. Pages run succeeded (gh-pages fa6f6f89). World 1 redeployed (dep-dcfjf28m7kps73eita4g): /healthz {"ok":true,"build":"fcf980a116d4"}. Checks on the merged code: `npm test` 1954/1954, `cd server && npm test` 265/265, build ok, smoke ok.
+
+## 2026-12-14 UTC — NPCs get the hunters' sculpted body (as in #561)
+- Ask: update all NPC visuals the way the hunters were done (#561: sculpted head, closed fists, rounded limbs and torso). Those apply only to the hd realistic body. NPCs used the realistic body without hd and without the sculpt.
+- Cost check (Node build): plain NPC 11 ms / 14,280 tris; hd NPC 56 ms / 56,668 tris. All ~137 NPCs on hd at load would add ~7.7 s and ~7.8M tris. So the hd body is worn by distance instead:
+  - src/entities/ambient.js: NPC.buildBody(hd) / setDetail(hd) swap the body and keep the pose; the plain body is kept for the way back. `npcDetail()` rebuilds the nearest plain NPC in reach, one per frame, within a budget per quality (high 30 m / 24, medium 22 m / 14, low 14 m / 6). Every hd NPC more than 12 m out of reach drops back in the same frame. A full budget trades its farthest NPC for a nearer one.
+  - src/entities/humanoid.js: the sculpted head applies to every hd realistic body, not only hunters. Elves are included (their ear voxels survive the carve); cyclops and tusked looks keep their drawn heads.
+  - src/main.js: npcDetail runs after the NPC update each frame.
+- Verification:
+  - New tests/npc-detail.test.js (3): hd > 2x triangles with the same joints; setDetail keeps the pose and reuses the plain body; npcDetail order, budget, slack, drop and trade.
+  - `npm test` 1957/1957; `cd server && npm test` 265/265; `npm run build` ok; smoke ok; quest-check exit 0.
+  - Browser (built dist, swiftshader): all 137 NPCs swap to hd and back without error. Before/after close-ups: Garrick, Old Tobin, Pip, Dalla, Lady Aelwen. Live loop: 5 hd at spawn (11 in reach); in the busiest crowd all 15 in reach reached hd (one per frame; swiftshader runs at ~1 fps); after a 400 m jump, 0 hd.
+  - Not measured on real GPU hardware. Persistence not affected.
+- Not merged or published.

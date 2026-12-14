@@ -177,7 +177,9 @@ export class NPC {
     this.z = spot.z;
     this.y = game.world.heightAt(this.x, this.z);
     // Everyone wears the realistic body. Class trainers dress as their class; the rest in plain clothes.
-    this.model = buildHumanoid({ ...def.look, hero: false, style: 'real', kit: def.trainerClass || 'folk' });
+    // Built plain at load; npcDetail() puts nearby folk on the hunters' hd body (sculpted head, fists, rounded limbs).
+    this.model = this.buildBody(false);
+    this.hd = false;
     this.obj = new THREE.Group();
     this.obj.add(this.model.root);
     if (def.scale) this.obj.scale.setScalar(def.scale);
@@ -239,6 +241,28 @@ export class NPC {
     const bang = mark ? `<i class="q-bang ${mark}" aria-hidden="true">!</i>` : '';
     this.game.hud.plate(this.id, `${this.def.name}<small>${this.def.title}</small>${bang}`);
     this.game.hud.placePlate(this.id, sx, sy, vis && d < 16, { dist: d });
+  }
+
+  buildBody(hd) {
+    const def = this.def;
+    return buildHumanoid({ ...def.look, hero: false, style: 'real', kit: def.trainerClass || 'folk', hd });
+  }
+
+  /** Swap to the hd body (up close) or back to the plain one (far away), keeping the pose the update loop drives. */
+  setDetail(hd) {
+    if (!!hd === this.hd) return;
+    const old = this.model;
+    const next = hd ? this.buildBody(true) : this.plain || this.buildBody(false);
+    if (hd) this.plain = old;
+    else this.plain = null;
+    next.head.rotation.copy(old.head.rotation);
+    for (const k of ['legL', 'legR', 'armL', 'armR']) next[k].rotation.copy(old[k].rotation);
+    next.hip.position.y = next.hipY;
+    this.obj.remove(old.root);
+    this.obj.add(next.root);
+    if (!hd) disposeBody(old);
+    this.model = next;
+    this.hd = !!hd;
   }
 
   /** A spot the villager walks to on leg `k`: inside its roaming ground, reachable in a straight line from home. */
@@ -329,6 +353,59 @@ export class NPC {
     this.line++;
     return l;
   }
+}
+
+function disposeBody(m) {
+  m?.root?.traverse?.((o) => {
+    o.geometry?.dispose?.();
+    for (const mat of [].concat(o.material || [])) mat?.dispose?.();
+  });
+}
+
+/** How close an NPC must be for the hd body, and how many wear it at once, by graphics preset. */
+export const NPC_DETAIL = {
+  high: { near: 30, max: 24 },
+  medium: { near: 22, max: 14 },
+  low: { near: 14, max: 6 },
+};
+const NPC_DETAIL_SLACK = 12;
+
+/**
+ * Nearby NPCs wear the hunters' hd body: the nearest plain NPC in reach is rebuilt (one per call, so a town
+ * fills in over a few frames, never in one long stall). Going back is cheap (the plain body was kept), so every
+ * hd NPC well out of reach drops in the same call; a full budget trades its farthest for a nearer plain one.
+ */
+export function npcDetail(npcs, px, pz, qualityId = 'high') {
+  const cfg = NPC_DETAIL[qualityId] || NPC_DETAIL.high;
+  const drop = cfg.near + NPC_DETAIL_SLACK;
+  let far = null;
+  let farD = -1;
+  let near = null;
+  let nearD = Infinity;
+  let worn = 0;
+  let dropped = 0;
+  for (const n of npcs || []) {
+    if (!n?.obj || !n.setDetail) continue;
+    const d = Math.hypot(n.x - px, n.z - pz);
+    if (n.hd) {
+      if (d > drop) { n.setDetail(false); dropped++; continue; }
+      worn++;
+      if (d > farD) { far = n; farD = d; }
+    } else if (d <= cfg.near && n.obj.visible !== false && d < nearD) {
+      near = n;
+      nearD = d;
+    }
+  }
+  if (dropped) return 'down';
+  if (far && worn >= cfg.max && near && nearD < farD) {
+    far.setDetail(false);
+    return 'down';
+  }
+  if (near && worn < cfg.max) {
+    near.setDetail(true);
+    return 'up';
+  }
+  return null;
 }
 
 /**
