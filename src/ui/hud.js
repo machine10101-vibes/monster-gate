@@ -80,7 +80,10 @@ function isPartyRemote(r, partyOf) {
   return false;
 }
 
-/** Area and city names for the map the player opens (also drawn on the guild master's spawn map). */
+/**
+ * Area and city names for the map the player opens (also drawn on the guild master's spawn map). Imported, not
+ * only re-exported: `export { x } from` binds no local name, and openPanel('map') calls it here.
+ */
 import { landMapLabels } from './mapLabels.js';
 export { landMapLabels };
 

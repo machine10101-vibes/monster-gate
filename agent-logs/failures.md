@@ -1,5 +1,23 @@
 # Verification failures
 
+### 2026-12-13 06:10 UTC · Volcanum armor · review notes
+
+- During the first notes commit, the pre-push check reported “agent-logs/progress.md hash mismatch”. The local assembly inserted entries at the top without removing the drafts at the end. Reassembled both logs from the unchanged source and one copy of the new notes. Verify the blob hashes and additive diff before updating the pull request.
+
+### 2026-12-13 05:54 UTC · Volcanum armor · design iteration 1
+
+- In the first front render the plate visor read as one bright bar. Gold trim sat directly against the hot eye slits. Changed the adjacent row to coal, moved the copper highlight up one row and verified separate eyes in the next matched render and an exposed-cell test.
+- The first HD figures used 142,688 / 126,200 / 140,020 triangles. A part-by-part comparison found extra faces between overlapping shells. Closed gaps behind gauntlet ridges and filled the torso interiors, then measured 125,028 / 111,836 / 120,976 with no additional visible meshes.
+
+### 2026-12-13 06:02 UTC · Volcanum armor · tester iteration 1
+
+- The pose probe reported “AssertionError [ERR_ASSERTION]: 2 !== 1” for the ranger. The bow keeps its nocked arrow as a second held-slot child. The probe now ignores only that arrow and verifies the equipped item ID and a single weapon. All 912 HD frames and 31 remote frames passed without game changes.
+
+### 2026-12-13 06:04 UTC · Volcanum armor · tester iteration 2
+
+- npm test produced no new output for over two minutes after “a purse has no ceiling: gold past the old 1,000,000 limit trades in full”. No error was printed. The cause is unconfirmed. The next file, world-trees.test.js, has timing-sensitive checks and closes its socket only at the end. Its independent run with Node's --test-force-exit passed. Started the remaining files with the same flag to retrieve complete results.
+- 2026-12-13 06:09 UTC, tester iteration 2 outcome. Stopped the original local run after 219 passes and no further output. The separate remainder reached 714 passes before output stopped after “okFetch helper shape matches parseCloudJson”. Neither log printed a test failure. The cause remains unconfirmed. Stopped the redundant local run once GitHub Actions job 150956165443 verified 1,949/1,949 passing on the PR.
+
 ## 2026-12-08 UTC — join queue, iteration 4 (rebase #499)
 
 - Timestamp: 2026-12-08T13:10Z
@@ -1987,3 +2005,28 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Exact error (run 48987970679): the same `tests/landing-showcase.test.js:105`, `+ undefined - '/play/?embed=tour&try=2'`. So it failed on two of the last two push runs (and passed on a re-run), so it was not a rare flake.
 - Root cause: the test slept a real 40 ms for two chained 20 ms stall timers. The second stall comes due at the moment the sleep ends, so which fires first is a tie that a busy runner decides either way. When the stall wins, the tour is already "stuck" and `frames()[0]` is undefined.
 - Retry reason / outcome: fixed the test, not skipped: it now uses Node's mock timers and checks the boundaries exactly (19 ms: still try 1; 20 ms: try 2). Mutation check: doubling the stall time in tour.js makes it fail. Full suite 1924/1924, build and smoke ok. Replaces the proposal in the entry above.
+
+## 2026-12-13 — World Map would not zoom on desktop or phone
+- Task: owner report "The hunter world map is not allowing zoom on either desktop or mobile". Iteration 1.
+- Exact error (dev server, `hud.openPanel('map', game)`): `ReferenceError: landMapLabels is not defined at HUD.openPanel (src/ui/hud.js:917)`.
+- Root cause: commit 0b5ec4fc (2026-12-09, admin resource spawns) moved `landMapLabels` to src/ui/mapLabels.js and left `export { landMapLabels } from './mapLabels.js'` in hud.js. A re-export binds no local name, so building the map's labels threw part-way through openPanel('map'): the wheel, pinch, drag and +/- handlers below that line were never attached. No test opened the map panel, and the existing tests import `landMapLabels` from hud.js, which the re-export still satisfies.
+- Fix: import it in hud.js and re-export the local binding. Regression test in tests/world-map-zoom.test.js (fails on the old hud.js, passes now). A scan of src/ and server/ found no other re-exported name that is also called locally.
+- Outcome: fixed on the first attempt; verification is in progress.md.
+- Review: not similar to the recent failures. Proposal (needs the owner's approval, nothing changed): add a `no-undef` lint step to CI so a missing binding fails the build instead of the player.
+### 2026-12-13 21:37 UTC · Budge Dragon armor · iteration 1
+- Blank-grid probe of the original armor found detached details on 10 of 15 pieces and two out-of-bounds writes on the plate arms. Several isolated tips and trim bands relied on adjacent surfaces to appear connected. Replaced them with contiguous relief inside the grids. Rechecked all 15 isolated slots, one component each and zero out-of-bounds writes.
+
+### 2026-12-13 21:41 UTC · Budge Dragon armor · iteration 2
+- The first full HD front views showed isolated shoulder pixels even though the original grids passed connectivity. The rounded arm profile cut through the raised trim at its outside corners. Limited extra relief to the middle of the band and inset its edges. The next ranger preview shows an uninterrupted border and all 15 source grids still pass.
+
+### 2026-12-13 21:41 UTC · Budge Dragon armor · tester, iteration 2
+- At d58acd5, tests/monster-armor.test.js:50 reported `AssertionError [ERR_ASSERTION]: budgeleather and budgeset arm differ by 37 voxels`. Removing the outer relief reduced the difference below the existing minimum of 40. Widening the outer plate at b2f0565 produced a difference of 61. All nine focused tests passed on retry.
+
+### 2026-12-13 21:42 UTC · Budge Dragon armor · tester, iteration 3
+- At b2f0565 the isolated slot tests passed, but the HD upper-arm grid had three face-connected components on each side. Rounding separated two raised bands of 16 and 34–54 cells. Rechecked the actual player grids before meshing after the trim was inlaid at 68801fa. Both upper arms now have one component on all three sets. Plate and leather still differ by 54 cells.
+## 2026-12-13 UTC — Exchange listings "gone": not data loss
+- Task: Exchange listings missing. Iteration: 1.
+- Attempted approach: looked for deleted rows or a broken read path first.
+- Exact finding: no deletes (pg_stat n_tup_del 0). The listings belong to the character Coinkinng, while the owner checked as the character Machine (API log: `market_listings?seller_id=eq.07e800c9…`).
+- Root cause: listings are kept per character, and the panel said nothing about lots on the account's other characters. Also, World 1 does not log market errors that map to a code (marketCodeOf), so the server log alone could not rule out a failure; the Supabase API logs did.
+- Retry reason / outcome: the panel now names other characters' waiting lots.
