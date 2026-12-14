@@ -1,5 +1,6 @@
 import * as budgeMetal from './armor.js';
 import { makeMetalArmor } from './armorIron.js';
+import { greyrockArmor } from './armorGreyrock.js';
 import * as darkMetal from './armorDark.js';
 import * as volcanumMetal from './armorVolcanum.js';
 import * as grandioseMetal from './armorGrandiose.js';
@@ -43,6 +44,7 @@ const BUILD = {
 /** Painter module {paintHelm, paintChest, paintArm, paintLeg} for a set id. */
 export function painterFor(setId) {
   if (!BUILD[setId]) return null;
+  if (Object.hasOwn(greyrockArmor, setId)) return greyrockArmor[setId];
   // Bespoke sets carry their own detail; the others get the shared detail pass and any plate signature.
   return (CACHE[setId] ||= BEAST_SETS.includes(setId) ? BUILD[setId]() : withSignature(setId, withDetail(setId, BUILD[setId]())));
 }
