@@ -11,6 +11,8 @@ import './ui/hunterHud.css';
 import './ui/options.css';
 import './ui/loginCard.css';
 import { SKILL_SLOTS } from './data/skillSlots.js';
+import { setPlacedPortals, tomeTownOfNpc } from './data/portals.js';
+import { syncPlacedPortals } from './world/teleport.js';
 import * as THREE from 'three';
 import { World, DETAIL_RADIUS } from './world/world.js';
 import { Sky } from './world/sky.js';
@@ -40,7 +42,7 @@ import { DEBUG_LOOT_ID, isUnsellableGood, markDebugGranted } from './debug/trans
 import { oasisAreaName } from './world/desert.js';
 import { exchangeAreaName } from './world/exchange.js';
 import { attachSocial } from './social/index.js';
-import { createAmbient } from './entities/ambient.js';
+import { createAmbient, npcDetail } from './entities/ambient.js';
 import { HUD, ITEMS, POTION_SHOP } from './ui/hud.js';
 import { UNOWNED_STARTER, startingHotbar } from './data/items.js';
 import {
@@ -5284,6 +5286,11 @@ class Game {
       offerVoyage(this, near);
       return;
     }
+    const tomeTown = !script && tomeTownOfNpc(near.def.id);
+    if (tomeTown && this.progress.tomeTown().id !== tomeTown.id) {
+      this.offerTomeBind(near, tomeTown);
+      return;
+    }
     this.talkNpc = near;
     this.talkQuest = !!script;
     if (script) {
@@ -5294,6 +5301,32 @@ class Game {
       near.dialogLeft = near.def.lines.length - 1;
       this.hud.showDialog(near.name, near.nextLine());
     }
+    this.audio.select();
+  }
+
+  /** A town's guild master offers to bind the hunter's Teleportation Tome to their town (TOME_TOWNS). */
+  offerTomeBind(npc, town) {
+    this.talkNpc = npc;
+    this.talkScript = null;
+    this.talkQuest = false;
+    npc.dialogLeft = npc.def.lines.length - 1;
+    const from = this.progress.tomeTown();
+    this.hud.showDialog(npc.name, `Your Teleportation Tome is bound to ${from.name}. Shall I bind it to ${town.name} instead? It will carry you here, and only here.`);
+    this.hud.showChoices([
+      { id: 'bind', label: `Bind my tome to ${town.name}` },
+      { id: 'talk', label: 'Not now' },
+    ], (id) => {
+      if (this.talkNpc !== npc) return;
+      if (id === 'bind' && this.progress.bindTome(town.id)) {
+        npc.dialogLeft = 0;
+        this.hud.showDialog(npc.name, `Done. Your Teleportation Tome now carries you to ${town.name}.`);
+        this.hud.toast(`Teleportation Tome bound to ${town.name}`, 2600);
+        this.audio.portal();
+        return;
+      }
+      this.hud.showDialog(npc.name, npc.nextLine());
+      this.audio.select();
+    });
     this.audio.select();
   }
 
@@ -6072,6 +6105,15 @@ class Game {
    * The guild master's gathering points from World 1 (rocks, trees and fishing spots added or taken away): drawn the
    * same on every screen, then squared with World 1's node states. Kept, so a world built later still gets them.
    */
+  /**
+   * The guild master's placed teleport portals, as World 1 sends them (server/world.js reconcilePortals): every
+   * hunter builds the same arches, and a hunter who attunes one sees it in their portal list.
+   */
+  applyPortalEdits(edits) {
+    const list = setPlacedPortals(Array.isArray(edits?.add) ? edits.add : []);
+    if (this.world) syncPlacedPortals(this.world, list);
+  }
+
   applyResourceEdits(edits) {
     if (!edits || typeof edits !== 'object') return;
     this.resourceEdits = { remove: Array.isArray(edits.remove) ? edits.remove : [], add: Array.isArray(edits.add) ? edits.add : [] };
@@ -7178,6 +7220,8 @@ class Game {
       // Village life runs on the world clock, so every hunter sees the same folk, cows and butterflies.
       const wt = worldSeconds();
       for (const n of this.ambient.npcs) n.update(dt, t, wt);
+      // Folk near the hunter wear the hunters' hd body; one is rebuilt per frame, far ones go back to the plain body.
+      if (this.player?.pos) npcDetail(this.ambient.npcs, this.player.pos.x, this.player.pos.z, this.quality?.id);
       for (const f of this.ambient.fowl) f.update(dt, t);
       for (const c of this.ambient.cows || []) c.update(dt, t, wt);
       for (const b of this.ambient.butterflies) b.update(dt, wt);

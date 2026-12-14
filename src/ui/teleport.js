@@ -1,8 +1,9 @@
-import { PORTALS, TOWN_RETURN, arrivalOf } from '../data/portals.js';
+import { allPortals, arrivalOf } from '../data/portals.js';
 
 /**
- * The Teleportation Tome, carried in the bag. A hunter can only use it to go home to Oakhollow;
- * moderators can also travel to every teleport portal from it. The portals in the world are a
+ * The Teleportation Tome, carried in the bag. It carries a hunter to one town only: the one it is bound to
+ * (Oakhollow at first). Talking to another town's guild master binds it there instead (TOME_TOWNS).
+ * Moderators can also travel to every teleport portal from it. The portals in the world are a
  * separate thing: see mountPortalList below.
  */
 export function mountTeleport(body, game) {
@@ -11,14 +12,17 @@ export function mountTeleport(body, game) {
   const note = document.createElement('p');
   note.className = 'tome-note';
   const moderator = game.staffRole === 'moderator';
-  note.textContent = moderator ? 'Moderator access: all teleport gates are unlocked. Choose a destination to travel immediately.' : 'The tome carries you home. Choose Oakhollow to teleport there immediately.';
+  const town = game.progress.tomeTown();
+  note.textContent = moderator
+    ? 'Moderator access: all teleport gates are unlocked. Choose a destination to travel immediately.'
+    : `Your tome is bound to ${town.name}. A town's guild master can bind it to their town instead.`;
   root.appendChild(note);
 
   const list = document.createElement('div');
   list.className = 'tome-list';
   const destinations = [
-    TOWN_RETURN,
-    ...(moderator ? PORTALS : []).map((p) => {
+    town,
+    ...(moderator ? allPortals() : []).map((p) => {
       const at = arrivalOf(p);
       return { ...p, x: at.x, z: at.z };
     }),
@@ -36,7 +40,8 @@ export function mountTeleport(body, game) {
     b.onclick = () => {
       if (traveling) return;
       // Checked again on the click, in case the window outlived a moderator signing out.
-      if (dest.id !== TOWN_RETURN.id && game.staffRole !== 'moderator') return;
+      const bound = game.progress.tomeTown();
+      if (dest.id !== bound.id && game.staffRole !== 'moderator') return;
       traveling = true;
       game.travelTo(dest);
     };
@@ -56,10 +61,18 @@ export function mountPortalList(body, game, hereId = null) {
   root.className = 'tome portal-list';
   body.appendChild(root);
   let traveling = false;
+  // On touch, the tap that opened this list (the use button fires on release) is followed by a click
+  // that lands on whatever button now sits under the finger, usually the portal picked last time.
+  // A pointer click counts only once a press has started inside this list; keyboard clicks (detail 0) always count.
+  let pressed = false;
+  root.addEventListener?.('pointerdown', () => {
+    pressed = true;
+  });
+  const real = (e) => !e || e.detail === 0 || pressed;
 
   const attuned = () => {
     const known = new Set(game.progress.knownPortals());
-    return PORTALS.filter((p) => known.has(p.id));
+    return allPortals().filter((p) => known.has(p.id));
   };
 
   const showList = () => {
@@ -87,12 +100,14 @@ export function mountPortalList(body, game, hereId = null) {
         b.disabled = true;
         b.classList.add('here');
       } else {
-        b.onclick = () => askTravel(portal);
+        b.onclick = (e) => {
+          if (real(e)) askTravel(portal);
+        };
       }
       list.appendChild(b);
     }
     root.appendChild(list);
-    const left = PORTALS.length - portals.length;
+    const left = allPortals().length - portals.length;
     if (left) {
       const more = document.createElement('p');
       more.className = 'tome-more';
@@ -123,16 +138,16 @@ export function mountPortalList(body, game, hereId = null) {
     no.type = 'button';
     no.className = 'tome-go portal-no';
     no.textContent = 'No';
-    yes.onclick = () => {
-      if (traveling) return;
+    yes.onclick = (e) => {
+      if (traveling || !real(e)) return;
       // Only to a portal this hunter has really attuned.
       if (!game.progress.knownPortals().includes(portal.id)) return showList();
       traveling = true;
       const at = arrivalOf(portal);
       game.travelTo({ ...portal, x: at.x, z: at.z });
     };
-    no.onclick = () => {
-      if (!traveling) showList();
+    no.onclick = (e) => {
+      if (!traveling && real(e)) showList();
     };
     row.append(yes, no);
     ask.append(q, place, row);

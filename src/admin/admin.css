@@ -916,7 +916,7 @@ html.ledger body:has(.balance-root) { overflow: visible; }
   .bal-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 /* Spawn map: the land, north up (low world z at the top), with posts on top. */
-.spawns-root { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.spawns-root, .portals-root { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .sp-top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px; }
 .sp-top input, .sp-top select, .sp-form input, .sp-form select { min-height: 40px; padding: 8px 10px; color: #f2f0ed; background: #131017; border: 1px solid rgba(124,114,102,.5); border-radius: 8px; }
 .sp-top input { flex: 1 1 180px; min-width: 0; }
@@ -947,7 +947,7 @@ html.ledger body:has(.balance-root) { overflow: visible; }
 .sp-removed { display: flex; flex-wrap: wrap; gap: 6px; }
 .sp-removed h4 { flex-basis: 100%; margin: 0; color: #b5aea5; }
 .act.warn { border-color: #a85a5a; color: #ffb4b4; }
-html.ledger body:has(.spawns-root) { overflow: visible; }
+html.ledger body:has(.spawns-root), html.ledger body:has(.portals-root) { overflow: visible; }
 @media (max-width: 899px) {
   .sp-main { grid-template-columns: minmax(0, 1fr); }
   .sp-map { height: 48vh; }
@@ -1199,6 +1199,9 @@ html.ledger body:has(.traffic-root) { overflow: visible; }
 .gm-pin.res-tree { background: #6fbf6a; }
 .gm-pin.res-fish { background: #6ab8f0; }
 .gm-pin.added { box-shadow: 0 0 0 2px #8fd6a4; }
+/* Teleport portals (Portals page): built-in ones pale blue, guild-placed ones the same blue ringed green. */
+.gm-pin.portal-built, .gm-pin.portal-added { background: #9fdcff; border-radius: 3px; transform: translate(-50%, -50%) rotate(45deg) scale(var(--map-marker-scale, 1)); }
+.gm-pin.portal-built { opacity: .8; cursor: default; }
 .gm-pin.on { width: 18px; height: 18px; border-color: #fff2c4; z-index: 2; box-shadow: 0 0 0 3px rgba(240,212,138,.6); }
 .gm-place { position: absolute; width: 22px; height: 22px; transform: translate(-50%, -50%) scale(var(--map-marker-scale, 1)); pointer-events: auto; cursor: move; z-index: 6;
   background: linear-gradient(#ffb4b4, #ffb4b4) center / 2px 100% no-repeat, linear-gradient(#ffb4b4, #ffb4b4) center / 100% 2px no-repeat; }
@@ -1221,3 +1224,17 @@ html.ledger body:has(.traffic-root) { overflow: visible; }
 .sp-ground.warn { background: rgba(255,154,110,.12); color: #ffc2a0; }
 .sp-edit { display: grid; gap: 8px; margin: 8px 0; }
 @media (max-width: 899px) { .sp-side { position: static; max-height: none; overflow: visible; } }
+
+/* Portals page: the placed list and the place/edit form beside the map. */
+.pt-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.pt-item { display: flex; flex-direction: column; align-items: flex-start; width: 100%; text-align: left; padding: 6px 8px; border-radius: 6px; }
+.pt-item small { opacity: .75; }
+.pt-item.on { outline: 2px solid #8fd6a4; }
+.pt-form { display: flex; flex-direction: column; gap: 8px; }
+.pt-form h3 { margin: 0; }
+.pt-form label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
+.pt-xy { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pt-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.pt-save { display: flex; align-items: center; gap: 8px; }
+.pt-save > span { flex: 1; }
+.pt-save .warn { color: #ffb4b4; }

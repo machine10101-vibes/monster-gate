@@ -2037,3 +2037,24 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Iteration 2. Attempted approach: door facing south toward the plaza. Exact finding: in the browser the doorway looked out onto the fountain and the back of the green house, so the vault could not be seen from the plaza. The vault's keep-out marks (r 1.6, one unit past the walls) would also make `drop()` silently skip the fountain and the garden arch (`canDress` → `world.free`). Root cause: siting and keep-out radius. Retry reason / outcome: turned the door east onto open ground, limited the marks to the floor and doorstep (r 0.9), moved the bell and the garden arch, and nudged Elara one step east of the door path. A test now checks those props stay clear of the vault's marks, and the browser shows the fountain, bell and arch placed.
 - Iteration 2, tests. Exact error: `the counter stands between keeper and hunter, turn 0` (tests/gilantre-vault.test.js). Root cause: the keeper stood 0.95 units behind the counter. Outcome: keeper moved to just behind it, and the probe moved to the middle of the counter. Then `not ok 603 - the storage crate lid opens on every screen while any hunter nearby uses it` (tests/gaps-sync.test.js) matched the old literal crate list in world.js. Outcome: updated it to `storageCrates()` and added the same check for main.js.
 - Iteration 3, browser harness. Exact finding: at about 1.5 fps (SwiftShader) a 1.4 s walk covered under half a unit, and the quest check broke on `status === 'active'`, which was already true at the start, so both checks proved nothing. Root cause: time-based harness. Outcome: condition-driven waits (talk until step > 0; hold W until the hunter stops). The quest step advanced 0 → 1, and the walk-in, back wall and walk-out all passed.
+### 2026-12-14 UTC · NPC hd visuals · iteration 1
+- Approach: unit test for npcDetail's slack (no change just past reach).
+- Exact error: `AssertionError: expected null, actual 'up'`.
+- Root cause: test bug. The hunter was put at x = near+8, which sat next to the NPC at near+5 and brought it into reach. Moved the hunter to x = -(near+8). The code was correct.
+- Iteration 2 (live browser check): after a 400 m jump, hd NPCs dropped back one per frame (8 still hd after 8 s at ~1 fps). Not a bug, but slow. Dropping is cheap, so every NPC out of reach now drops in the same frame. Retest: 0 hd after the jump.
+## 2026-12-13/14 — Teleport updates (portal tap fix, tome binding, admin-placed portals)
+- 1. Headless portal probe: a far-away guild master (Mira) stayed "near" after the hunter was moved to Gilantre, so the portal list never opened. Iteration 1–3.
+  - Exact observation: `nearestTalkNpc()` returned npc-guild at 70.6,70.5 with `near: true` while the hunter stood at 377.8,136, for 90 s; only 4 animation frames in 2 s.
+  - Root cause: the probe added `&mmo=1` but never got its own World 1 connection ("no self id"), so `worldHold.sync()` returned true and the game step never ran. A probe artifact, not a game bug.
+  - Retry / outcome: dropped the probe. Reproduced the real bug (touch ghost click) with a small Chromium touch page instead, and ran later game probes as a local guest without `mmo=1`.
+- 2. Gilantre spot search script: `TypeError: Cannot read properties of undefined (reading 'torch')` in `dressWall`.
+  - Root cause: the script dressed Gilantre without `w.makeModels()` first (the Gilantre test does this).
+  - Retry / outcome: added `makeModels()`; the search ran.
+- 3. Tome UI draft: `dest = bound` reassigned a `const` loop variable. Caught on reading before any run; the line was unneeded and removed.
+- 4. server/tests/placed-portals.test.js: `timeout waiting for welcome`.
+  - Root cause: a third client signed in with token 'cid', which the test helper does not know (it knows ann, bea, cal, dan, eve, fox).
+  - Retry / outcome: used 'cal'; 3/3 pass.
+- 5. Full suite after adding the Portals tab: tests/spawn-edits.test.js "the ledger rail opens Spawns for a guild master only" failed. It pins the list of master-only tabs.
+  - Root cause: an intended change (Portals joins the list).
+  - Retry / outcome: updated the pin to include portals and added checks for the new rail button and mount; 7/7 pass.
+- Review (latest failures): no three similar failures. Lesson: a browser probe that needs the game to step must either really join World 1 or play as a local guest; `mmo=1` without a connection freezes the game.

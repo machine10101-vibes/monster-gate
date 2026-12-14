@@ -1406,6 +1406,21 @@ const PEOPLE = [
     look: { skin: 0xc8a080, hair: 0x241c16, hairStyle: 'short', beard: true, tunic: 0x8a9098, sleeve: 0x5a4634, pants: 0x2e2a26, boots: 0x1c1612, hat: 'cap', hatColor: 0x3e3a36, seed: 66 },
     lines: ['East bridge. Prairie that way, forest if you keep north of the road.', 'The arena is inside, on the north side of the well. Marcellus is loud enough to follow.'],
   },
+  // Gilantre's guild master, on the west side of the plaza facing the well. She binds a hunter's Teleportation
+  // Tome to Gilantre (TOME_TOWNS in src/data/portals.js), as Mira does for Oakhollow.
+  {
+    id: 'gtr_guild',
+    name: 'Corvina Ashgrove',
+    title: 'Guild Master',
+    spot: 'gtr_guild',
+    x: 425, z: 144, yaw: Math.PI / 2,
+    look: { skin: 0xd8aa84, hair: 0x2a1c18, hairStyle: 'long', tunic: 0x2f5f7f, sleeve: 0xe4d8c0, pants: 0x3a3028, boots: 0x2a1e16, vest: true, strap: 0x23465e, belt: true, seed: 424, eye: 0x3a5f7f },
+    lines: [
+      'The Hunter Guild keeps a hall in every city worth the name. This one is mine.',
+      'A tome bound here brings you back to this plaza. Ask, and I will bind yours.',
+      'Mira in Oakhollow sends her new hunters my way once the meadow gets too easy for them.',
+    ],
+  },
   // Class trainers: they teach a class its skills for gold once the hunter is level enough.
   { id: 'gtr_warrior', name: 'Brannoc Ironvow', title: 'Warrior Trainer', spot: 'gtr_warrior', service: 'trainer', trainerClass: 'warrior', x: 444, z: 136.5, yaw: -2.2, look: { skin: 0xc58a5e, hair: 0x2a1a14, hairStyle: 'short', beard: true, tunic: 0x7a2a2a, sleeve: 0x4a4038, pants: 0x3a2a20, boots: 0x2a1e16, bracer: true, metal: 0x9a9ea4, belt: true, seed: 420 }, lines: ['Shield up, chin down. I teach warriors what the arena does not have time to.', 'Every lesson costs gold. The first bruise is free.'] },
   { id: 'gtr_ranger', name: 'Sela Thornwick', title: 'Ranger Trainer & Stable Master', spot: 'gtr_ranger', service: 'trainer', trainerClass: 'ranger', x: 434.6, z: 156, yaw: -2.4, look: { skin: 0xe0b890, hair: 0x8a4a2a, hairStyle: 'long', tunic: 0x3f6a38, sleeve: 0x6a5438, pants: 0x4a3a2c, boots: 0x3a2a1c, hat: 'hood', hatColor: 0x2f4a2a, belt: true, seed: 421, eye: 0x3a6a40 }, lines: ['The stable behind me holds a wolf, a boar and a cheetah. Each one wants a different kind of hunter.', 'A bow keeps the danger far. A good pet keeps it busy.'] },
