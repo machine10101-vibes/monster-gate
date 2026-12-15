@@ -757,6 +757,8 @@ export function buildHumanoid(o = {}) {
   hip.add(hipSlot);
   const shieldBack = new THREE.Group();
   shieldBack.position.y = 0.32;
+  // Keep the Bulwark’s crown above its tusks on the reversed back mount.
+  if (c.armor?.shield === 'varkarnset') shieldBack.rotation.y = Math.PI;
   shieldBack.rotation.x = -Math.PI / 2;
   if (c.armor?.shield) {
     shieldBack.add(buildThemedShield(c.armor.shield, mat));
