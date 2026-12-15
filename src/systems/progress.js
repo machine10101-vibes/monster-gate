@@ -16,6 +16,7 @@ import { readJson, savesFrozen } from './saveio.js';
 import { huntSavePayload, stripDebugGrantedInPlace } from '../debug/transient.js';
 import { TRAINABLE, armorDefense, armorReduction, hunterLevel, normalizeFocus } from '../data/combatStats.js';
 import { unmetReqs } from '../data/gearReq.js';
+import { boostedXp } from '../data/statOverrides.js';
 import { blocksShield } from '../entities/weaponCombat.js';
 import {
   BAG_SLOTS,
@@ -962,9 +963,14 @@ export class Progress {
     return levelForXp(this.xp(id));
   }
 
-  /** Adds XP and returns the new level when the skill levelled up, otherwise 0. */
-  addXp(id, amount) {
+  /**
+   * Adds XP and returns the new level when the skill levelled up, otherwise 0. The guild master's XP multiplier
+   * (double XP, src/data/statOverrides.js) applies here, to everything the game itself awards. `raw` is for XP World 1
+   * already multiplied and saved (applyServerReward), so it is not multiplied twice.
+   */
+  addXp(id, amount, { raw = false } = {}) {
     if (!LEVEL_SKILLS[id] || !(amount > 0)) return 0;
+    if (!raw) amount = boostedXp(amount);
     const before = this.level(id);
     const total = Math.min(xpForLevel(MAX_LEVEL), this.xp(id) + amount);
     this.data.xp[id] = Math.round(total * 10) / 10;

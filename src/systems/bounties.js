@@ -1,3 +1,4 @@
+import { boostedXp } from '../data/statOverrides.js';
 import {
   BOUNTY_HOUR_CAP,
   BOUNTY_ROTATE_MS,
@@ -149,7 +150,7 @@ export class Bounties {
     this.state.slots[index] = this.lockedSlot(slot);
     this.persist();
     const lvl = this.progress.addXp(skill, xp);
-    return { ok: true, gold, xp, skill, label, levelled: lvl, left: this.remainingClaims() };
+    return { ok: true, gold, xp: boostedXp(xp), skill, label, levelled: lvl, left: this.remainingClaims() };
   }
 
   lockedSlot(old) {

@@ -29,7 +29,7 @@ import { evadeFromUpgrades, normalizeUpgrades, rollDepositType } from '../src/da
 import { isPortalLanding, setPlacedPortals, TOWN_RETURN } from '../src/data/portals.js';
 import { CLASSES, SKILLS } from '../src/data/skills.js';
 import { COMBAT_STATS, armorReduction, mitigatedDamage, monsterHitDamage, normalizeFocus, strengthMultiplier } from '../src/data/combatStats.js';
-import { applyStatOverrides } from '../src/data/statOverrides.js';
+import { applyStatOverrides, boostedXp } from '../src/data/statOverrides.js';
 import { cleanPortals, cleanResources, cleanSpawns } from '../supabase/functions/_shared/statBounds.js';
 import { attackContactInterval, rollMeleeDamage } from '../src/entities/combatMath.js';
 import { riftChestGold, riftChestGoods, riftScale, riftWaveSpawns, RIFT_COOLDOWN_MS, RIFT_WAVES } from '../src/data/rift.js';
@@ -375,7 +375,8 @@ export class World {
         return item?.kind === 'ranged' ? 24 : Math.max(6, Number(item?.reach) || 2.8);
       },
       // A hen is worth what it is worth in solo play: a coin or two, and a feather (its drops).
-      xpFor: (monster) => (monster.passive ? 3 : Math.max(5, monster.level * 18)),
+      // Times the guild master's XP multiplier (double XP), whole numbers as kill shares are.
+      xpFor: (monster) => Math.round(boostedXp(monster.passive ? 3 : Math.max(5, monster.level * 18))),
       goldFor: (monster) => (monster.passive ? 1 + Math.floor(Math.random() * 2) : Math.max(2, monster.level * 5)),
       dropsFor: (monster) => dropsOf(monster.type).flatMap((drop) => {
         if (Math.random() >= drop.chance) return [];
@@ -1731,8 +1732,10 @@ export class World {
     // Grove trees are placed after terrain and path rejection on the client;
     // the server's fixed grove anchors can differ by several metres.
     if (!inAoi(session, node, node.kind === 'chop' ? 15 : 8)) throw new ProtocolError('gather', 'Too far from that node.');
-    const reward = gatherYield(node, msg.catch_id);
-    if (!reward) throw new ProtocolError('gather', 'That node has no valid yield.');
+    const base = gatherYield(node, msg.catch_id);
+    if (!base) throw new ProtocolError('gather', 'That node has no valid yield.');
+    // The guild master's XP multiplier (double XP) applies to what is saved and to what the game is told.
+    const reward = { ...base, xp: boostedXp(base.xp) };
     if (!this.persist || !session.userId || session.guest) {
       throw new ProtocolError('auth', 'Sign in to gather online.');
     }

@@ -8,6 +8,7 @@ import { WATER_Y, ZONE } from '../world/terrain.js';
 import { INVENTORY_FULL } from './stacks.js';
 import { noteLoot } from '../ui/lootFeed.js';
 import { splitTraining } from '../data/combatStats.js';
+import { boostedXp } from '../data/statOverrides.js';
 import { voiceAt } from '../net/hunterSound.js';
 import { clockEvents, sparkDice } from '../engine/sparkDice.js';
 import { worldSeconds } from '../world/worldClock.js';
@@ -75,7 +76,7 @@ export class Gathering {
     const up = game.progress.addXp(id, xp);
     const hunterAfter = game.progress.hunterLevel;
     const d = this.drops[id] || (this.drops[id] = { xp: 0, t: 0 });
-    d.xp += xp;
+    d.xp += boostedXp(xp);
     if (now) d.t = 9;
     if (up) this.levelUp(id, up);
     if (hunterAfter > hunterBefore) {

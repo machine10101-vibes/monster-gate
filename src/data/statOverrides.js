@@ -1,7 +1,7 @@
 import { DROPS, GEAR, GEAR_DROPS, MATERIALS, MONSTERS } from './catalog.js';
 import { GOODS } from './gathering.js';
 import { refreshMonsterLevels } from './combatStats.js';
-import { sanitizeStatOverrides, countStatOverrides, effectiveStatLayer, GEAR_BONUS_FIELDS, GEAR_REQ_FIELDS } from '../../supabase/functions/_shared/statBounds.js';
+import { sanitizeStatOverrides, countStatOverrides, effectiveStatLayer, cleanXpRate, boostXp, GEAR_BONUS_FIELDS, GEAR_REQ_FIELDS } from '../../supabase/functions/_shared/statBounds.js';
 import { craftSkillLabel } from './bowyer.js';
 import { reqText } from './gearReq.js';
 
@@ -16,6 +16,7 @@ import { reqText } from './gearReq.js';
 const undo = [];
 let version = 0;
 let appliedCount = 0;
+let rate = 1;
 
 function setProp(obj, key, value) {
   if (!obj) return false;
@@ -133,6 +134,7 @@ export function applyStatOverrides(raw, { defs = null, stats = null, version: v 
       if (entry) setProp(entry, 'chance', chance);
     }
   }
+  rate = cleanXpRate(raw?.xpRate);
   refreshMonsterLevels();
   version = Number(v) || 0;
   appliedCount = countStatOverrides(sanitizeStatOverrides(raw));
@@ -142,10 +144,17 @@ export function applyStatOverrides(raw, { defs = null, stats = null, version: v 
 export const appliedStatVersion = () => version;
 export const appliedStatCount = () => appliedCount;
 
+/** The guild master's skill XP multiplier now in force (1 normally, 2 during double XP). */
+export const xpRate = () => rate;
+
+/** An XP amount with the multiplier in force applied. Every skill XP the game or World 1 hands out goes through it. */
+export const boostedXp = (amount) => boostXp(amount, rate);
+
 /** Put every built-in number back. */
 export function clearStatOverrides() {
   revertAll();
   refreshMonsterLevels();
+  rate = 1;
   version = 0;
   appliedCount = 0;
 }
