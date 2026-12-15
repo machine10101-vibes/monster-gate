@@ -4543,3 +4543,11 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Local Chromium checks on both versions with High graphics passed. The test guest equipped all six pieces, walked, rolled and attacked. During the attack the shield was on the arm and absent from the back. Talking to Mira advanced the quest with ID restless from step 0 to 1. No browser errors. Captured the same poses and camera settings on both versions.
 - Reflection after reviewing recent verification failures. Add a finished-rig connectivity check for plate shoulder caps to the existing torso check. The first design passed at the painter level but left loose lining after rounding. Verify by reproducing the isolated patches with the old cover and requiring one component on both arms with the fitted lining. No rules changed.
 - Awaiting visual review. No merge or deployment.
+
+### Tidescale Plate · 2026-12-15 UTC
+
+- Source acd734837138865018c64963db3980a3d7bb003c on codex/tidescale-plate, based on 3562e7b. Redesigned Grandiose's five pieces and shield around a three-point crown, scalloped scales and a nacre pearl. Retained the shared fins, shield dimensions, back clearance, old boot seam, item stats and recipes. Reduced the visible High warrior with shield from 48 meshes and 171,702 triangles to 36 meshes and 170,220 triangles.
+- Independent build, two-client movement, chat and health smoke and 23 focused checks passed on local cf5af16. The build reported existing large chunks and mixed imports. Compared all 60 sets. Only the six target grids changed. Verified inventory framing, 24 rigs and 2,144 local and remote pose frames.
+- Checked 118 mixed boot and greave pairings. No missing rows. Pirate boots paint over three rear cuff cells of the Tidescale greaves on the combined grid, leaving one surface.
+- Reflection after reviewing recent failures. Keep a guard-pose check in the equipment tests that transforms the gauntlet into shield coordinates. A mount orientation test alone missed the pearl clipping. Repeating the check with the old wrist offset should expose the regression. No rule changes.
+- Visual review pending. No production deployment.
