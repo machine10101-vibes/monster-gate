@@ -2072,6 +2072,12 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Iterations 3 and 4. Same repair upload sent twice; each was closed at the approval prompt before it ran ("Tool call not completed"), so nothing changed. Outcome: sent again on request.
 - Iteration 5. Approach: all nine files with full repo contents. Result: version 26 (`ezbr_sha256 0aeb45ea…`). Verification: `get_edge_function` output compared byte for byte with the repo: all nine IDENTICAL. An unauthenticated POST returns `401 MISSING_CREDENTIALS` from `@supabase/server`, so the function starts.
 - Lesson: after any edge function deploy, diff the live files against the repo before saying it is done. Never put placeholder text in a deploy call. Not checked: a real admin sign-in and stats save (needs the guild master's credentials).
+
+### 2026-12-15 UTC · Bury on bone parts · iteration 1 (browser check script)
+- Approach: Playwright right-click on the Pirate Scimitar cell after a burial.
+- Exact error: `page.click: Timeout 30000ms exceeded ... waiting for element to be visible, enabled and stable` (locator resolved to the pscimitar:0 cell).
+- Root cause: the check script, not the game. The burial toast / action bar sat over the bag cell, so Playwright's pointer click never landed. Retry: dispatched the contextmenu event straight to the cell. Outcome: Scimitar menu "× / Drop", as expected.
+
 ### 2026-12-14 UTC · Worn gear takes no bag slot · iterations 1–2
 - Iteration 1. New test file: 4 failures (`expected: 40, actual: 1`). Root cause: test bug, the filler good id was `oak_log`; the real id is `oak_logs`, so `loadRaw` dropped it. Outcome: fixed the id; 9/9 pass.
 - Iteration 2. Browser probe: `TypeError: Cannot read properties of undefined (reading 'hour')` in CharacterSelect.open. Root cause: probe called `playAsGuest()` before the game finished loading (no `sky` yet). Outcome: waited for `__game.sky` and entered the world with a roster character, as the earlier portal probe does; the check ran.

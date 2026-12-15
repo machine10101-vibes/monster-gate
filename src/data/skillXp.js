@@ -51,9 +51,13 @@ export function staminaXp(points, staminaLevel) {
   return n > 0 ? tenth(n * STAMINA_XP_PER_POINT * paceScale(staminaLevel)) : 0;
 }
 
-/** Spirit XP for burying one bone. */
-export function buryXp(spiritLevel) {
-  return Math.round(BURY_XP * paceScale(spiritLevel));
+/** The `bury` value of plain Bones (GOODS.bones); rarer bones (catalog parts) pay in proportion to theirs. */
+export const BONE_BURY = 20;
+
+/** Spirit XP for burying one bone, given its `bury` value (plain Bones when left out). */
+export function buryXp(spiritLevel, bury = BONE_BURY) {
+  const b = Number(bury) > 0 ? Number(bury) : BONE_BURY;
+  return Math.max(1, Math.round(BURY_XP * (b / BONE_BURY) * paceScale(spiritLevel)));
 }
 
 /**

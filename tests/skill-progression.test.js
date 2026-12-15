@@ -50,4 +50,6 @@ test('agility, stamina and spirit awards grow with the skill level', () => {
   assert.ok(staminaXp(22, 60) > staminaXp(22, 1));
   assert.equal(staminaXp(0, 50), 0);
   assert.ok(buryXp(99) > buryXp(1) * 25);
+  // Rarer bones (Rex Bone, bury 120) pay in proportion to plain Bones (20).
+  assert.equal(buryXp(1, 120), buryXp(1) * 6);
 });

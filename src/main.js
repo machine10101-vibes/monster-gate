@@ -119,6 +119,7 @@ import { tickBuryGraves } from './systems/buryFx.js';
 import { GOODS, LEVEL_SKILLS } from './data/gathering.js';
 import { applyResourcePoints, updateGatherSites } from './world/gatherSite.js';
 import { MONSTERS, MATERIALS, GEAR_DROPS, gearById, gearSalePrice } from './data/catalog.js';
+import { boneOf } from './data/bones.js';
 import { questSpots } from './data/questPlaces.js';
 import { LOOT_MAGNET, PICKUP_REACH, cameraClearDist, objectiveMark } from './systems/huntFeel.js';
 import { reqText, unmetReqs } from './data/gearReq.js';
@@ -3067,9 +3068,13 @@ class Game {
       if (ref.k === 'gear') { if (!this.progress.worn(ref.id)) this.wearPiece(ref.id); }
       else if (ref.k === 'good') {
         if (!this.progress.good(ref.id)) this.hud.toast(`No ${it.name.toLowerCase()} left`, 1200);
-        else if (ref.id === 'bones') this.buryBones(1);
+        else if (boneOf(ref.id)) this.buryBones(1, null, ref.id);
         else if (!GOODS[ref.id]?.heal) this.hud.toast(it.name, 900);
         else this.eatGood(ref.id);
+        this.itemsChanged();
+      } else if (ref.k === 'part' && boneOf(ref.id)) {
+        if (!this.progress.count(ref.id)) this.hud.toast(`No ${it.name.toLowerCase()} left`, 1200);
+        else this.buryBones(1, null, ref.id);
         this.itemsChanged();
       } else this.hud.toast(it.name, 900);
       return;
@@ -5825,9 +5830,11 @@ class Game {
    * Buries bones from the bag, one at a time behind the same timed action bar smithing uses. Each one
    * trains Spirit (GOODS.bones.bury XP) when its bar fills. Returns how many were queued.
    */
-  buryBones(count = 1, onStep = null) {
-    const bones = GOODS.bones;
-    const n = Math.min(Math.max(1, Math.floor(count)), this.progress?.good('bones') || 0);
+  buryBones(count = 1, onStep = null, id = 'bones') {
+    // Plain Bones, or a bone part (Pirate Bones, Rex Bone, Grave Bone): see src/data/bones.js.
+    const bones = boneOf(id);
+    const have = !bones ? 0 : bones.k === 'good' ? this.progress?.good(id) : this.progress?.count(id);
+    const n = Math.min(Math.max(1, Math.floor(count)), have || 0);
     if (!bones || n < 1 || !this.player || this.player.dead) return 0;
     if (this.buryCancel) {
       this.hud.toast('You are already burying bones.', 1200);
@@ -5855,7 +5862,7 @@ class Game {
       label: 'Burying bones',
       count: n,
       durationMs: smithingDurationMs(),
-      processOne: () => this.buryOneBone(),
+      processOne: () => this.buryOneBone(id),
       onStep: (done) => {
         buried = done;
         try { onStep?.(done); } catch { /* the panel that asked may be gone */ }
@@ -5893,13 +5900,14 @@ class Game {
   }
 
   /** One bone goes into the ground (the grave, dirt and spirit are drawn by the burial pose): Spirit experience. */
-  buryOneBone() {
-    const bones = GOODS.bones;
-    if (!bones || !this.player || this.player.dead || !this.progress.takeGood('bones', 1)) return false;
+  buryOneBone(id = 'bones') {
+    const bones = boneOf(id);
+    if (!bones || !this.player || this.player.dead) return false;
+    if (!(bones.k === 'good' ? this.progress.takeGood(id, 1) : this.progress.takePart(id, 1))) return false;
     this.audio.pop?.();
-    this.gather.train('spirit', buryXp(this.progress?.level?.('spirit')), true);
+    this.gather.train('spirit', buryXp(this.progress?.level?.('spirit'), bones.xp), true);
     this.itemsChanged();
-    this.hud.toast('You bury the bones.', 1000);
+    this.hud.toast(id === 'bones' ? 'You bury the bones.' : `You bury the ${bones.name.toLowerCase()}.`, 1000);
     return true;
   }
 
