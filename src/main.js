@@ -3167,13 +3167,22 @@ class Game {
         this.hud.toast('That weapon is not available to equip.', 1400);
         return;
       }
-      if (!this.progress.worn(gear.id)) this.progress.toggleWear(gear.id);
+      if (!this.progress.worn(gear.id) && !this.progress.toggleWear(gear.id)) {
+        this.hud.toast(`${INVENTORY_FULL}: make room in the bag to swap weapons.`, 1800);
+        return;
+      }
       this.player.setSheath(gear.held);
     } else if (it.kind === 'melee' || it.kind === 'ranged') {
       this.player.setSheath(it.held || null);
     }
     // Taking a two-handed weapon (including the starter axe, hammer and bow) in hand stows the shield.
     if (blocksShield(it) && this.progress.data.armor.shield) {
+      // The shield goes back into the bag, which needs a free slot for it.
+      const pr = this.progress;
+      if (!pr.fitsBag(pr.bagSlotsUsed(pr.wornIds(pr.data.weapon, { ...pr.data.armor, shield: null })))) {
+        this.hud.toast(`${INVENTORY_FULL}: make room in the bag to put the shield away.`, 1800);
+        return;
+      }
       this.progress.data.armor.shield = null;
       this.progress.save();
       this.player.setArmor(this.progress.armorLook());
@@ -3340,6 +3349,11 @@ class Game {
     // A shield needs a free hand: refuse it while a two-handed weapon is worn or in hand.
     if (!was && g.type === 'armor' && g.slot === 'shield' && (this.progress.weaponBlocksShield() || blocksShield(this.items[this.sel]))) {
       this.hud.toast('A shield needs a one-handed weapon or an empty hand.', 2600);
+      return false;
+    }
+    // Worn gear takes no bag slot, so a piece coming off (or swapped out) needs a free one.
+    if (!this.progress.wearFits(id)) {
+      this.hud.toast(`${INVENTORY_FULL}: make room in the bag to ${was ? 'take that off' : 'swap that in'}.`, 2200);
       return false;
     }
     const shielded = !!this.progress.data.armor.shield;
@@ -6440,7 +6454,7 @@ class Game {
       if (!pr.crafted(id)) return false;
       const g = gearById(id);
       if (pr.worn(id)) {
-        pr.toggleWear(id);
+        pr.toggleWear(id, { force: true });
         this.applyGear();
         if (g?.type === 'weapon') this.selectSlot(0, true);
       }
