@@ -1,5 +1,6 @@
 import { hash3, jitter, mix } from '../engine/voxel.js';
 import { VARK } from '../data/varkarn.js';
+import { ironhidePlate } from './ironhide.js';
 
 /**
  * Armour made from Varkarn the Unbreakable and its Tusk Beetles. Three bespoke sets on the hunter's canvases
@@ -16,14 +17,6 @@ import { VARK } from '../data/varkarn.js';
 
 const J = (c, x, y, z, s = 0, a = 0.05) => jitter(c, a, hash3(x, y, z, s));
 
-/** Lapped plate rows `size` voxels tall: gold along each lower edge, a sheen on the crown, a dark seam under the lip. */
-function lapped(x, y, z, size = 5, bow = 0, seed = 1500) {
-  const v = (((y + Math.round(bow)) % size) + size) % size;
-  if (v === 0) return J(hash3(x, y, z, seed) < 0.2 ? VARK.gold : VARK.goldLo, x, y, z, seed + 1, 0.04);
-  if (v === size - 1) return J(VARK.plateLo, x, y, z, seed + 2, 0.04);
-  if (v === size - 2) return J(VARK.plateMid, x, y, z, seed + 3, 0.04);
-  return J(((x + z) & 3) === 0 ? VARK.plateLo : VARK.plate, x, y, z, seed + 4, 0.04);
-}
 const gold = (x, y, z, s = 1510) => J(VARK.gold, x, y, z, s, 0.04);
 const goldHi = (x, y, z, s = 1511) => J(VARK.goldHi, x, y, z, s, 0.03);
 const ivory = (x, y, z, s = 1512) => J(((x + y + z) & 3) === 0 ? VARK.tuskLo : VARK.tusk, x, y, z, s, 0.03);
@@ -46,107 +39,6 @@ function eye(set, n, at, a0, b0) {
       const [x, y, z] = n === 0 ? [at, b0 + b, a0 + a] : [a0 + a, b0 + b, at];
       set(x, y, z, rim ? goldHi(x, y, z) : ruby(x, y, z), !rim);
     }
-}
-
-function ironhidePlate(K) {
-  const { box, capShell, hornCurve, bodyShell, shoulderTop, limb } = K;
-  return {
-    paintHelm(H, rowY) {
-      const set = (x, y, z, c, g) => H.set(x, y, z, c, g);
-      // A chitin dome banded in gold, like the crown of Varkarn's head.
-      capShell(set, rowY, (x, y, z) => lapped(x, y, z, 5, 0, 1520), { crown: 3.6, low: 2 });
-      for (let x = 3; x <= 16; x++) for (const z of [16, 17]) set(x, rowY(11), z, z === 17 ? goldHi(x, 11, z) : gold(x, 11, z));
-      for (let x = 4; x <= 15; x++) set(x, rowY(12), 17, lapped(x, 2, 17, 4, 0, 1521));
-      // The trunk guard: gold-banded segments down the nose, and a cheek plate each side of the jaw.
-      for (let r = 3; r <= 10; r++) for (const x of [9, 10]) {
-        set(x, rowY(r), 17, r % 2 ? J(VARK.plate, x, r, 17, 1522) : gold(x, r, 17));
-        if (r >= 6) set(x, rowY(r), 18, r % 2 ? J(VARK.plateHi, x, r, 18, 1523) : goldHi(x, r, 18));
-      }
-      for (const s of [-1, 1]) {
-        const x0 = s < 0 ? 3 : 16;
-        for (let r = 3; r <= 6; r++) for (const z of [14, 15]) set(x0, rowY(r), z, r === 3 ? gold(x0, r, z) : lapped(x0, r, z, 4, 0, 1524));
-        // A short tusk off each cheek plate (the long pair is worn as the helm's trophy).
-        hornCurve(set, [x0, rowY(4), 15], [x0 - s, rowY(2), 18], [x0 + s, rowY(5), 19], 1.2, tuskCol, 8);
-        // A ruby compound eye on each temple.
-        eye(set, 0, s < 0 ? 2 : 17, 10, rowY(9));
-      }
-      // The horn ridge over the crown.
-      for (let z = 4; z <= 14; z += 3) {
-        const h = z === 7 || z === 10 ? 3 : 2;
-        for (let k = 0; k < h; k++) for (const x of [9, 10]) set(x, rowY(14) + 2 + k, z, k === h - 1 ? VARK.tuskHi : ivory(x, k, z));
-        for (const x of [9, 10]) set(x, rowY(14) + 1, z, gold(x, 15, z));
-      }
-    },
-    paintChest(T, ty) {
-      const set = (x, y, z, c, g) => T.set(x, ty(y), z, c, g);
-      // Lapped plates bowed into chevrons across the chest, the way they sit on its flank.
-      bodyShell(set, 5, 18, (x, y, z) => lapped(x, y, z, 7, Math.abs(x - 12.5) * 0.5, 1525), 15);
-      // Tassets hanging under the belt.
-      for (const [x0, x1] of [[5, 10], [15, 20]]) for (let y = -4; y <= -1; y++) for (let x = x0; x <= x1; x++) set(x, y, 15, y === -4 || x === x0 || x === x1 ? gold(x, y, 15) : lapped(x, y + 1, 15, 5, 0, 1526));
-      // A shard of the living vein at the sternum, gripped in gold.
-      for (let y = 10; y <= 15; y++) for (let x = 11; x <= 14; x++) {
-        const core = y >= 11 && y <= 14 && x >= 12 && x <= 13;
-        set(x, y, 16, core ? (y === 12 || y === 13 ? VARK.crystalHi : VARK.crystal) : gold(x, y, 16), core);
-      }
-      set(12, 16, 16, VARK.crystal, true);
-      set(13, 9, 16, VARK.crystal, true);
-      // A ruff of mammoth fur round the collar.
-      shoulderTop(set, 19, (x, y, z) => lapped(x, y, z, 5, 0, 1527));
-      for (let y = 19; y <= 21; y++)
-        for (let x = 4; x <= 21; x++)
-          for (let z = 2; z <= 15; z++) {
-            const d = ((x - 12.5) / 9) ** 2 + ((z - 8.5) / 6.6) ** 2;
-            if (d < 1 && d > 0.5 - (y - 19) * 0.04 && hash3(x, y, z, 1528) > 0.14) set(x, y, z, fur(x, y, z));
-          }
-      // The carapace on the back: a raised gold-rimmed plate with the horn ridge down its spine.
-      for (let y = 6; y <= 18; y++) for (let x = 7; x <= 18; x++) {
-        const d = ((x - 12.5) / 6) ** 2 + ((y - 12) / 6.6) ** 2;
-        if (d > 1) continue;
-        set(x, y, 3, d > 0.74 ? gold(x, y, 3) : lapped(x, y, 3, 4, Math.abs(x - 12.5) * 0.5, 1529));
-        if (d < 0.45) set(x, y, 2, lapped(x, y, 2, 4, Math.abs(x - 12.5) * 0.5, 1530));
-      }
-      for (const y of [8, 12, 16]) for (const x of [12, 13]) {
-        set(x, y, 1, ivory(x, y, 1));
-        set(x, y + 1, 0, VARK.tuskHi);
-      }
-    },
-    paintArm(A, set) {
-      // A banded vambrace over a fur cuff and a hide glove with ivory knuckles.
-      limb(set, 6, 16, (x, y, z) => lapped(x, y, z, 6, 0, 1531), 1, 12, 1, 12);
-      box(set, 0, 5, 0, 13, 7, 13, (x, y, z) => (hash3(x, y, z, 1532) > 0.2 ? fur(x, y, z) : null));
-      box(set, 2, 1, 2, 11, 5, 12, (x, y, z) => hide(x, y, z));
-      for (const x of [3, 6, 9]) set(x, 3, 12, ivory(x, 3, 12));
-      // A domed pauldron of lapped plate, gold at the rim, crowned with two horn spikes.
-      for (let y = 21; y <= 27; y++) {
-        const r = 6.6 - (y - 21) * 0.72;
-        for (let z = 0; z <= 13; z++) for (let x = 0; x <= 13; x++) {
-          if (Math.hypot(x - 6.5, z - 6.5) > r) continue;
-          set(x, y, z, y === 21 ? gold(x, y, z) : y === 24 ? J(VARK.goldLo, x, y, z, 1538) : J(y === 25 ? VARK.plateMid : ((x + z) & 3) === 0 ? VARK.plateMid : VARK.plate, x, y, z, 1533, 0.04));
-        }
-      }
-      hornCurve(set, [9, 26, 6.5], [12, 27.5, 6.5], [13, 29, 6.5], 1.3, tuskCol, 6);
-      hornCurve(set, [6.5, 27, 4], [7, 28.5, 2.5], [7, 29, 1.5], 1, tuskCol, 5);
-      void A;
-    },
-    paintLeg(set, flags) {
-      if (flags.legs) {
-        limb(set, 12, 24, (x, y, z) => lapped(x, y + 1, z, 6, 0, 1534), 1, 12, 1, 12);
-        // A gold knee boss with a tusk tip.
-        for (let y = 11; y <= 14; y++) for (let x = 4; x <= 8; x++) if (Math.abs(x - 6) + Math.abs(y - 12.5) < 3.4) set(x, y, 12, Math.abs(x - 6) + Math.abs(y - 12.5) < 1.6 ? ruby(x, y, 12) : gold(x, y, 12), Math.abs(x - 6) + Math.abs(y - 12.5) < 1.6);
-        hornCurve(set, [6, 14, 12.5], [6, 15.5, 14], [6, 17.5, 14], 1, tuskCol, 5);
-      }
-      if (flags.boots) {
-        // Mammoth-foot sabatons: a ringed column widening to a broad foot with three blunt ivory nails.
-        limb(set, 3, 11, (x, y, z) => (y === 10 ? gold(x, y, z) : lapped(x, y + 2, z, 4, 0, 1535)), 1, 12, 1, 12);
-        box(set, 0, 0, 0, 13, 3, 14, (x, y, z) => (y === 0 ? J(VARK.hideLo, x, y, z, 1536) : y === 2 ? gold(x, y, z) : J(VARK.plate, x, y, z, 1537)));
-        for (const x of [1, 5, 9]) for (let dx = 0; dx <= 2; dx++) {
-          set(x + dx, 0, 14, ivory(x + dx, 0, 14));
-          set(x + dx, 1, 14, ivory(x + dx, 1, 14));
-          if (dx === 1) set(x + dx, 0, 15, VARK.tuskHi);
-        }
-      }
-    },
-  };
 }
 
 function tuskhideLeather(K) {
@@ -281,14 +173,13 @@ function veinweaveCloth(K) {
 
 /** Painters for the three Varkarn sets, given armorBeasts' shell helpers. */
 export const varkArmor = (K) => ({
-  varkarnset: () => ironhidePlate(K),
+  varkarnset: () => ironhidePlate,
   varkarnleather: () => tuskhideLeather(K),
   varkarncloth: () => veinweaveCloth(K),
 });
 
-/** Each set's own upper-arm and thigh material and belt, painted under the pieces (see COVER in armorBeasts.js). */
+/** The two soft sets need the shared underlayer. Ironhide models its own lining and belt. */
 export const VARK_COVER = {
-  varkarnset: { skin: (x, y, z) => lapped(x, y, z, 6, 0, 1580), belt: (x, y, z, b) => (b ? goldHi(x, y, z) : y === 0 || y === 5 ? gold(x, y, z) : J(VARK.plateLo, x, y, z, 1581)) },
   varkarnleather: { skin: (x, y, z) => hide(x, y, z, 1582), belt: (x, y, z, b) => (b ? ivory(x, y, z) : J(VARK.hideLo, x, y, z, 1583)) },
   varkarncloth: { skin: (x, y, z) => J(((x + y) & 3) === 0 ? VARK.plate : VARK.plateMid, x, y, z, 1584), belt: (x, y, z, b) => (b ? VARK.crystal : gold(x, y, z)) },
 };
