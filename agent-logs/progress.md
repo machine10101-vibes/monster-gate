@@ -4522,3 +4522,8 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Browser, game (/play/?debug=1, stubbed REST balance): Iron Platebody recipe {iron_bar:2, copper_bar:1} applied at boot; the forge card read "Needs Iron bar 2/2 Copper bar 1/1"; forging spent exactly that; clearing restored Iron bar ×5.
 - Deployment needs: the `admin` edge function must be redeployed (its bundled statBounds.js), or recipe saves are dropped (the dashboard now says so). Plus Pages for the game and dashboard. World 1 needs no redeploy for recipes, but the earlier gear-requirement commit (2572f825) does.
 - Not merged or published.
+
+## 2026-12-15 UTC — Balance tab: resetting every number no longer drops placements
+- Bug (found during the recipe work, pre-existing): "Reset every override to its default" and "Restore every original built-in number" rebuilt the draft from monsters/gear/drops/gearDrops only, so the next save also removed admin-placed spawn points, resource nodes and portals.
+- Fix (src/admin/balance.js): both keep `spawns`, `resources` and `portals` (`placedOf`) and also clear recipes. The confirms say placements are kept. The buttons count numbers and recipes only (`numbersIn`), so a placement alone does not enable them.
+- Verification: tests/balance-reset-keeps-placements.test.js (1). Browser (local Vite, stubbed admin function): a document with gear, recipe, default, spawns, resources and portals: reset-all saved gear/recipes empty, the default kept, all placements kept; restore-all also cleared the defaults and kept all placements; both buttons then disabled. `npm test` 1997/1997; `cd server && npm test` 273/273; build ok; smoke ok; quest-check exit 0.

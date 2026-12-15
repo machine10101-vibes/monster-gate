@@ -184,6 +184,14 @@ export async function mountBalance(stage, session) {
     return card.base[f];
   }
 
+  /**
+   * What the Spawn Points and Portals tabs placed: monster posts, gathering nodes and portals. They share this
+   * document but are not numbers, so resetting or restoring the numbers here must keep them.
+   */
+  /** How many numbers and recipes a document overrides, leaving placements out. */
+  const numbersIn = (doc) => countStatOverrides({ ...sanitizeStatOverrides(doc), spawns: null, resources: null, portals: null });
+  const placedOf = (doc) => Object.fromEntries(['spawns', 'resources', 'portals'].filter((k) => doc?.[k]).map((k) => [k, clone(doc[k])]));
+
   /* -------------------------------- recipes -------------------------------- */
   const itemName = (id) => cat.itemNames[id] || cat.drops.flatMap((d) => d.rows).find((r) => r.item === id)?.name || id;
   /** The recipe a reset goes back to: the guild master's default, else the built-in one. */
@@ -654,9 +662,9 @@ export async function mountBalance(stage, session) {
       <details class="bal-extra mg-frame"><summary>More: audit log and reset</summary>
         <p class="empty">Change a number to override its default; clear the box (or tap ↺) to go back to the default. "Make these the new default" keeps the current numbers as the defaults, so a reset comes back to them; "Restore original" goes back to the game's built-in numbers. Saved changes reach World 1 and every hunter in the game within about a minute. Right now: ${countStatOverrides(sanitizeStatOverrides(saved))} overrides and ${countStatDefaults(sanitizeStatOverrides(saved))} custom defaults (version ${version}).</p>
         <div class="bal-extra-acts">
-          <button type="button" class="act" data-bal="make-default-all" ${countStatOverrides(sanitizeStatOverrides(draft)) ? '' : 'disabled'}>Make all current numbers the new defaults</button>
-          <button type="button" class="act quiet" data-bal="reset-all" ${countStatOverrides(sanitizeStatOverrides(draft)) ? '' : 'disabled'}>Reset every override to its default</button>
-          <button type="button" class="act warn" data-bal="restore-all" ${countStatOverrides(sanitizeStatOverrides(draft)) + countStatDefaults(sanitizeStatOverrides(draft)) ? '' : 'disabled'}>Restore every original built-in number</button>
+          <button type="button" class="act" data-bal="make-default-all" ${numbersIn(draft) ? '' : 'disabled'}>Make all current numbers the new defaults</button>
+          <button type="button" class="act quiet" data-bal="reset-all" ${numbersIn(draft) ? '' : 'disabled'}>Reset every override to its default</button>
+          <button type="button" class="act warn" data-bal="restore-all" ${numbersIn(draft) + countStatDefaults(sanitizeStatOverrides(draft)) ? '' : 'disabled'}>Restore every original built-in number</button>
         </div>
         <div class="recents">${logHtml()}</div>
       </details>`;
@@ -939,16 +947,16 @@ export async function mountBalance(stage, session) {
       ui.message = 'All current numbers kept as the new defaults. Save to make it live.';
       draw();
     } else if (act === 'restore-all') {
-      if (!confirm('Put every monster, gear and drop number back to the game\'s original built-in value, and forget the custom defaults? Save to make it live.')) return;
-      draft = { monsters: {}, gear: {}, drops: {}, gearDrops: {}, defaults: { monsters: {}, gear: {}, drops: {}, gearDrops: {} } };
+      if (!confirm('Put every monster, gear, recipe and drop number back to the game\'s original built-in value, and forget the custom defaults? Placed spawn points, resource nodes and portals are kept. Save to make it live.')) return;
+      draft = { ...placedOf(draft), monsters: {}, gear: {}, drops: {}, gearDrops: {}, recipes: {}, defaults: { monsters: {}, gear: {}, drops: {}, gearDrops: {}, recipes: {} } };
       draw();
     } else if (act === 'discard') {
       draft = clone(saved);
       ui.message = '';
       draw();
     } else if (act === 'reset-all') {
-      if (!confirm('Clear every override, so each number goes back to its default? Save to make it live.')) return;
-      draft = { monsters: {}, gear: {}, drops: {}, gearDrops: {}, defaults: draft.defaults || {} };
+      if (!confirm('Clear every override, so each number and recipe goes back to its default? Placed spawn points, resource nodes and portals are kept. Save to make it live.')) return;
+      draft = { ...placedOf(draft), monsters: {}, gear: {}, drops: {}, gearDrops: {}, recipes: {}, defaults: draft.defaults || {} };
       draw();
     } else if (act === 'save') {
       const next = sanitizeStatOverrides(draft);
