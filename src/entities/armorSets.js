@@ -1,5 +1,6 @@
 import * as budgeMetal from './armor.js';
 import { makeMetalArmor } from './armorIron.js';
+import { adamiteArmor } from './armorAdamite.js';
 import * as darkMetal from './armorDark.js';
 import * as volcanumMetal from './armorVolcanum.js';
 import * as grandioseMetal from './armorGrandiose.js';
@@ -15,6 +16,7 @@ import { METALS } from '../data/metals.js';
 const CACHE = {};
 const BUILD = {
   ...Object.fromEntries(METALS.map((m) => [m.setId, () => makeMetalArmor(m.armorPal)])),
+  adamite: () => adamiteArmor,
   budgeset: () => budgeMetal,
   darksyceset: () => darkMetal,
   volcanumset: () => volcanumMetal,
@@ -44,7 +46,7 @@ const BUILD = {
 export function painterFor(setId) {
   if (!BUILD[setId]) return null;
   // Bespoke sets carry their own detail; the others get the shared detail pass and any plate signature.
-  return (CACHE[setId] ||= BEAST_SETS.includes(setId) ? BUILD[setId]() : withSignature(setId, withDetail(setId, BUILD[setId]())));
+  return (CACHE[setId] ||= (setId === 'adamite' || BEAST_SETS.includes(setId)) ? BUILD[setId]() : withSignature(setId, withDetail(setId, BUILD[setId]())));
 }
 
 export const PAINTER_SETS = Object.keys(BUILD);

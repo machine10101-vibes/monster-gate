@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { VoxelModel, hash3, jitter, shade, mix } from '../engine/voxel.js';
+import { adamiteShield } from './armorAdamite.js';
 import { BUDGE } from '../data/budge.js';
 import { DARK } from '../data/darksycle.js';
 import { VOLC } from '../data/volcanum.js';
@@ -1422,6 +1423,7 @@ const themeOf = (setId) => {
 
 /** Flat shield (face up on +y), 48 wide and deep with raised rim, boss and relief. */
 export function buildShieldModel(setId) {
+  if (setId === 'adamite') return adamiteShield(ctx());
   if (setId === 'demonset') return demonShieldVoxels();
   if (JUNGLE_SHIELD_SETS.has(setId)) return jungleShield(KIT, setId);
   const own = trophyShield(KIT, setId);
