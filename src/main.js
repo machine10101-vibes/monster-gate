@@ -45,6 +45,8 @@ import { exchangeAreaName } from './world/exchange.js';
 import { attachSocial } from './social/index.js';
 import { createAmbient, npcDetail } from './entities/ambient.js';
 import { HUD, ITEMS, POTION_SHOP } from './ui/hud.js';
+import { FirstRun } from './ui/firstRun.js';
+import { installRuntimeFaults } from './net/runtimeFaults.js';
 import { UNOWNED_STARTER, startingHotbar } from './data/items.js';
 import {
   campSearch,
@@ -117,6 +119,7 @@ import { Catalog } from './ui/catalog.js';
 import { Gathering } from './systems/gather.js';
 import { tickBuryGraves } from './systems/buryFx.js';
 import { GOODS, LEVEL_SKILLS } from './data/gathering.js';
+import { boostedXp } from './data/statOverrides.js';
 import { applyResourcePoints, updateGatherSites } from './world/gatherSite.js';
 import { MONSTERS, MATERIALS, GEAR_DROPS, gearById, gearSalePrice } from './data/catalog.js';
 import { boneOf } from './data/bones.js';
@@ -881,6 +884,9 @@ class Game {
     else {
       this.hud.banner('Village', 'Oakhollow', 3600);
       setTimeout(() => this.hud.toast('A Monster Gate has opened in the northern forest!', 4200), 3700);
+      // A new hunter's first time in the world on this device: a short, skippable tutorial.
+      if (!this.firstRun) this.firstRun = new FirstRun(this);
+      this.firstRun.start();
     }
     this.audio.select();
     this.watchAccount();
@@ -3545,11 +3551,11 @@ class Game {
     };
     if (xp > 0) {
       for (const [id, n] of splitWhole(Math.round(xp), this.progress.trainFocus)) give(id, n);
-      this.hud.toast(`+${Math.round(xp)} combat XP`, 2200);
+      this.hud.toast(`+${Math.round(boostedXp(xp))} combat XP`, 2200);
     }
     for (const [id, n] of Object.entries(skillXp || {})) {
       give(id, n);
-      this.hud.toast(`+${Math.round(n)} ${LEVEL_SKILLS[id]?.name || id} XP`, 2200);
+      this.hud.toast(`+${Math.round(boostedXp(n))} ${LEVEL_SKILLS[id]?.name || id} XP`, 2200);
     }
     for (const [id, level] of ups) this.hud.banner('Level up', `${LEVEL_SKILLS[id]?.name || id} ${level}`, 2600);
     if (ups.length) this.syncVitals?.();
@@ -4922,7 +4928,8 @@ class Game {
     const amount = Math.floor(Number(reward.amount));
     if (reward.kind === 'gold') { this.worldGold(amount); return; }
     if (reward.kind === 'xp') {
-      const levelled = this.progress.addXp(String(reward.id), amount);
+      // World 1 already applied the double XP multiplier to what it saved and sent.
+      const levelled = this.progress.addXp(String(reward.id), amount, { raw: true });
       // The same level-up as any other: banner, toast and the burst in the world that nearby hunters see too.
       if (levelled && this.gather?.levelUp && LEVEL_SKILLS[String(reward.id)]) this.gather.levelUp(String(reward.id), levelled);
       else if (levelled) this.hud.banner('Level up', `${reward.id} ${levelled}`, 2600);
@@ -6766,18 +6773,27 @@ class Game {
     const blocked = this.uiBlocking;
     this.aimAtMouse();
     if (inp.take('talk')) {
-      if (!blocked) this.tryTalk();
+      if (!blocked) {
+        this.tryTalk();
+        if (this.talkNpc) this.firstRun?.note('talk');
+      }
     }
     const autoLocked = !blocked && this.debug?.autoAttack && acquireAutoAttackTarget(this);
     if (inp.take('attack') && !blocked) {
       if (autoLocked) {
         /* Hostile lock holds: crates, portals, and the smithy cannot steal the swing. */
-      } else if (!this.clickStorage() && !this.clickPortal() && !this.clickSmithy() && !this.clickColosseumBoard()) this.doAttack();
+      } else if (!this.clickStorage() && !this.clickPortal() && !this.clickSmithy() && !this.clickColosseumBoard()) {
+        this.doAttack();
+        this.firstRun?.note('attack');
+      }
     } else if (!autoLocked && inp.attackHeld && !blocked && this.player.state === 'idle') {
       this.doAttack();
     }
     if (!blocked) tickDebugAutoAttack(this, this.rawDt, typeof performance !== 'undefined' ? performance.now() : 0);
-    if (inp.take('evade') && !blocked) this.doEvade();
+    if (inp.take('evade') && !blocked) {
+      this.doEvade();
+      this.firstRun?.note('evade');
+    }
     if (inp.take('mount') && !blocked) this.toggleMount();
     SKILL_SLOTS.forEach(({ action }, slot) => {
       if (inp.take(action) && !blocked) this.castSlot(slot);
@@ -7198,6 +7214,7 @@ class Game {
     this.input.update();
     this.targeting?.steer(this.input);
     this.handleInput();
+    if (this.firstRun?.active) this.firstRun.update(rawDt);
     this.targeting?.update();
     this.targetFrame?.paint?.();
     this.syncGearReport(dt);
@@ -7449,6 +7466,14 @@ async function startGame() {
   } catch {
     /* query parsing failed; World 1 mounts when the hunter enters */
   }
+  // In-world exceptions go to the World 1 log too (load faults already do), so beta bugs on devices we cannot test are traced.
+  installRuntimeFaults({
+    endpoint: () => {
+      const url = healthzUrl(worldWsUrl(location.search));
+      return url ? url.replace(/\/healthz$/, '/client-error') : '';
+    },
+    build: () => document.querySelector('script[type=module][src*="assets/index-"]')?.getAttribute('src') || '',
+  });
   game.load().catch((e) => {
     console.error(e);
     if (isWebGLFailure(e)) {
