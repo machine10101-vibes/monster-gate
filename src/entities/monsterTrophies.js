@@ -30,6 +30,7 @@ import { VOLC } from '../data/volcanum.js';
 import { YETI } from '../data/yeti.js';
 import { VARK } from '../data/varkarn.js';
 import { ironhideBulwark } from './ironhide.js';
+import { tidescaleShield } from './armorGrandiose.js';
 import { chitin, rubyEye, V_TUSK, V_CRYSTAL, V_FUR } from './weaponsVark.js';
 import { MORROW } from '../data/morrowgaunt.js';
 import { M_ANTLER, M_FIRE } from './weaponsMorrow.js';
@@ -1275,6 +1276,7 @@ export function trophyShield(K, setId) {
   if (!fam || !SHIELD[fam]) return null;
   const c = K.ctx();
   if (setId === 'varkarnset') ironhideBulwark(c);
+  else if (setId === 'grandioseset') tidescaleShield(c);
   else SHIELD[fam](K, c);
   const r = c.done();
   r.oy += 2;

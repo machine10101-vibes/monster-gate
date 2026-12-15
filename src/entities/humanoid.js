@@ -757,8 +757,8 @@ export function buildHumanoid(o = {}) {
   hip.add(hipSlot);
   const shieldBack = new THREE.Group();
   shieldBack.position.y = 0.32;
-  // Keep the Bulwark’s crown above its tusks on the reversed back mount.
-  if (c.armor?.shield === 'varkarnset') shieldBack.rotation.y = Math.PI;
+  // Keep the Ironhide and Tidescale crowns upright on the reversed back mount.
+  if (c.armor?.shield === 'varkarnset' || c.armor?.shield === 'grandioseset') shieldBack.rotation.y = Math.PI;
   shieldBack.rotation.x = -Math.PI / 2;
   if (c.armor?.shield) {
     shieldBack.add(buildThemedShield(c.armor.shield, mat));
@@ -813,6 +813,12 @@ export function buildHumanoid(o = {}) {
   wristL.add(offhand);
   if (c.hero || c.armor?.shield) {
     shieldG.add(c.armor?.shield ? buildThemedShield(c.armor.shield, mat) : buildShield(mat));
+    if (c.armor?.shield === 'grandioseset') {
+      // Centre the swivel on the fist. The clearance must follow the shield
+      // normal as the wrist turns, or the claws pierce the pearl in guard.
+      shieldG.position.set(0, -0.096, 0);
+      shieldG.children[0].position.y += 0.18;
+    }
     shieldG.visible = false;
   }
   const bookG = new THREE.Group();
