@@ -10,6 +10,21 @@
 - Final verification for source 0cae2c6. GitHub Actions run 49074783232, job 150956165443, passed npm test -- --test-force-exit and the production build. Raw logs show 1,949 tests passed, none skipped, cancelled or failed, including the new Volcanum armor check. Local full-suite runs were stopped after output stalled under load. The complete count comes from GitHub.
 - GitHub World 1 verification 49074783261 passed the complete suite without forced exit (1,949 passed) and the production build. PR #595 is for human review. No merge or production deployment.
 
+### Adamite armor · 2026-12-14 UTC
+
+- Design. Make Adamite distinct from the earlier tiers with a gilded scarab, shell plates and a faceted amber sun. Keep the ore colors and all gameplay data. See the adamite-armor handoff for acceptance criteria.
+- Implementation 735774b4c1f2657c2fb5c8954b96b9a3d7b589b4 corresponds to local df468f7. Replaced the shared metal shapes for Adamite alone. Preserved the metal boot seam, torso clearance and shield mount dimensions. Adjusted only the Adamite back rotation to keep the sun above the wings.
+- Iteration 2 passed 32 focused checks. The HD rigs exported in the same pose with a shield had 124,040 visible triangles before and 120,252 after. The nine armor tests also passed with #607 and #608 applied in an isolated copy. This branch has no dependency on either PR.
+- Recent failure review. For future metal sets, include the narrowed and rounded chest in connectivity tests. The draft was connected on the slot grid but the HD pass separated four cells. The new Adamite test reproduces the draft issue and passes after the bevel fix. No deployment.
+
+### Adamite recovery · 2026-12-15 UTC
+
+- Recovered the original source commit 735774b4 and integrated main 28fa11b in 9068e14e. All five game and test files have the original blob IDs. The reconstruction in #615 is separate.
+- Verified the matched armor, equipped and standalone shield exports against the earlier files. All twelve geometry and color buffers are byte-identical. Added a comparison from the Paladin guard pose using the same one-handed hammer on both sides.
+- Independent test pass. Production build, two-client server smoke and 68 focused tests passed. The full local suite passed 2,012/2,012 with no skips. All 354 unrelated grids matched the baseline. All 16 mixed greave and boot pairings, 24 assembled models, 1,072 local frames and 1,072 remote frames passed. See agent-logs/handoffs/adamite-armor.md.
+- Browser check at High quality using headless Chromium and SwiftShader. Confirmed the six equipped pieces, walked, rolled, attacked with the Adamite one-handed hammer and saw exactly one shield on the wrist. Speaking to Mira advanced Restless from step 0 to 1. No page errors. No physical-device performance test.
+- After reviewing the recent failures, I suggest starting browser equipment tests by checking meetsReq and the held item on a test character before asserting placement. Verify with one under-level character and one eligible character. No rules, accounts or live data changed. Awaiting visual review.
+
 ## 2026-12-09 UTC — High graphics stays on
 
 - A crashed or refreshed boot no longer drops the preset to Low. The next launch uses the player's saved choice, or High when they have not chosen one.
