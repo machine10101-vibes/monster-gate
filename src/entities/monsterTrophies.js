@@ -29,6 +29,7 @@ import { DARK } from '../data/darksycle.js';
 import { VOLC } from '../data/volcanum.js';
 import { YETI } from '../data/yeti.js';
 import { VARK } from '../data/varkarn.js';
+import { ironhideBulwark } from './ironhide.js';
 import { chitin, rubyEye, V_TUSK, V_CRYSTAL, V_FUR } from './weaponsVark.js';
 import { MORROW } from '../data/morrowgaunt.js';
 import { M_ANTLER, M_FIRE } from './weaponsMorrow.js';
@@ -1273,7 +1274,8 @@ export function trophyShield(K, setId) {
   const fam = trophyFamily(setId);
   if (!fam || !SHIELD[fam]) return null;
   const c = K.ctx();
-  SHIELD[fam](K, c);
+  if (setId === 'varkarnset') ironhideBulwark(c);
+  else SHIELD[fam](K, c);
   const r = c.done();
   r.oy += 2;
   return r;
