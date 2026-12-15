@@ -44,6 +44,8 @@ import { exchangeAreaName } from './world/exchange.js';
 import { attachSocial } from './social/index.js';
 import { createAmbient, npcDetail } from './entities/ambient.js';
 import { HUD, ITEMS, POTION_SHOP } from './ui/hud.js';
+import { FirstRun } from './ui/firstRun.js';
+import { installRuntimeFaults } from './net/runtimeFaults.js';
 import { UNOWNED_STARTER, startingHotbar } from './data/items.js';
 import {
   campSearch,
@@ -880,6 +882,9 @@ class Game {
     else {
       this.hud.banner('Village', 'Oakhollow', 3600);
       setTimeout(() => this.hud.toast('A Monster Gate has opened in the northern forest!', 4200), 3700);
+      // A new hunter's first time in the world on this device: a short, skippable tutorial.
+      if (!this.firstRun) this.firstRun = new FirstRun(this);
+      this.firstRun.start();
     }
     this.audio.select();
     this.watchAccount();
@@ -6765,18 +6770,27 @@ class Game {
     const blocked = this.uiBlocking;
     this.aimAtMouse();
     if (inp.take('talk')) {
-      if (!blocked) this.tryTalk();
+      if (!blocked) {
+        this.tryTalk();
+        if (this.talkNpc) this.firstRun?.note('talk');
+      }
     }
     const autoLocked = !blocked && this.debug?.autoAttack && acquireAutoAttackTarget(this);
     if (inp.take('attack') && !blocked) {
       if (autoLocked) {
         /* Hostile lock holds: crates, portals, and the smithy cannot steal the swing. */
-      } else if (!this.clickStorage() && !this.clickPortal() && !this.clickSmithy() && !this.clickColosseumBoard()) this.doAttack();
+      } else if (!this.clickStorage() && !this.clickPortal() && !this.clickSmithy() && !this.clickColosseumBoard()) {
+        this.doAttack();
+        this.firstRun?.note('attack');
+      }
     } else if (!autoLocked && inp.attackHeld && !blocked && this.player.state === 'idle') {
       this.doAttack();
     }
     if (!blocked) tickDebugAutoAttack(this, this.rawDt, typeof performance !== 'undefined' ? performance.now() : 0);
-    if (inp.take('evade') && !blocked) this.doEvade();
+    if (inp.take('evade') && !blocked) {
+      this.doEvade();
+      this.firstRun?.note('evade');
+    }
     if (inp.take('mount') && !blocked) this.toggleMount();
     SKILL_SLOTS.forEach(({ action }, slot) => {
       if (inp.take(action) && !blocked) this.castSlot(slot);
@@ -7197,6 +7211,7 @@ class Game {
     this.input.update();
     this.targeting?.steer(this.input);
     this.handleInput();
+    if (this.firstRun?.active) this.firstRun.update(rawDt);
     this.targeting?.update();
     this.targetFrame?.paint?.();
     this.syncGearReport(dt);
@@ -7448,6 +7463,14 @@ async function startGame() {
   } catch {
     /* query parsing failed; World 1 mounts when the hunter enters */
   }
+  // In-world exceptions go to the World 1 log too (load faults already do), so beta bugs on devices we cannot test are traced.
+  installRuntimeFaults({
+    endpoint: () => {
+      const url = healthzUrl(worldWsUrl(location.search));
+      return url ? url.replace(/\/healthz$/, '/client-error') : '';
+    },
+    build: () => document.querySelector('script[type=module][src*="assets/index-"]')?.getAttribute('src') || '',
+  });
   game.load().catch((e) => {
     console.error(e);
     if (isWebGLFailure(e)) {
