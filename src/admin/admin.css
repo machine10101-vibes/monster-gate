@@ -872,6 +872,34 @@ tr:hover { background:rgba(231,197,106,.055); }
 .bal-links .chip, .bal-drop .chip { width: auto; flex: none; min-height: 32px; padding: 0 10px; }
 .bal-gaps { margin: 0; padding-left: 18px; color: #f0b429; }
 .bal-warn { margin: 8px 0 0; color: #f0b429; }
+.bal-reqline { margin: 10px 0 6px; padding: 8px 12px; border-left: 3px solid #d9b45a; background: rgba(217, 180, 90, 0.08); color: #f1dfb0; font-size: 14px; }
+.bal-set-reqs { margin: 2px 0 12px; }
+.bal-recipe { display: grid; gap: 6px; }
+.bal-rec-row { display: flex; gap: 10px; align-items: center; padding: 6px; border-radius: 10px; border: 1px solid transparent; }
+.bal-rec-row.changed { background: rgba(240,212,138,.06); border-color: rgba(240,212,138,.25); }
+.bal-rec-row.bad { border-color: #d9605a; }
+.bal-rec-row .bal-thumb { width: 40px; height: 40px; }
+.bal-rec-name { flex: 1 1 auto; min-width: 0; display: grid; }
+.bal-rec-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bal-rec-name small { color: #f0d48a; }
+.bal-rec-qty { display: flex; align-items: center; gap: 4px; color: #b5aea5; }
+.bal-rec-in { width: 84px; min-height: 44px; padding: 8px 10px; color: #f2f0ed; background: #131017; border: 1px solid rgba(124,114,102,.4); border-radius: 8px; font: inherit; }
+.bal-rec-row.changed .bal-rec-in { border-color: #f0d48a; color: #fff2c4; }
+.bal-rec-row .bal-rec-del { visibility: visible; color: #d9b4a8; }
+.bal-rec-row .bal-rec-del:not(:disabled):hover { color: #f08a84; border-color: #d9605a; }
+.bal-rec-del:disabled { opacity: .35; }
+.bal-rec-gone { margin: 6px 0 0; color: #c9a37a; font-size: 13px; }
+.bal-rec-acts { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 4px; }
+.bal-rec-pick { margin: 6px 0 8px; padding: 10px; border: 1px solid rgba(217,180,90,.45); border-radius: 10px; background: #18141c; box-shadow: 0 10px 24px rgba(0,0,0,.45); }
+.bal-rec-pick-top { display: flex; gap: 8px; align-items: center; }
+.bal-rec-pick-top input { flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 8px 10px; color: #f2f0ed; background: #131017; border: 1px solid rgba(124,114,102,.5); border-radius: 8px; font: inherit; }
+.bal-rec-options { margin-top: 8px; max-height: 300px; overflow-y: auto; display: grid; gap: 2px; overscroll-behavior: contain; }
+.bal-rec-group { position: sticky; top: 0; z-index: 1; padding: 6px 4px 4px; background: #18141c; color: #d9b45a; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.bal-rec-opt { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 8px; text-align: left; color: #f2f0ed; background: transparent; border: 1px solid transparent; border-radius: 8px; font: inherit; cursor: pointer; }
+.bal-rec-opt:hover, .bal-rec-opt:focus-visible { background: rgba(217,180,90,.12); border-color: rgba(217,180,90,.4); }
+.bal-rec-opt .bal-thumb { width: 32px; height: 32px; border-radius: 6px; }
+.bal-about { margin-top: 18px; }
+.bal-about > summary { cursor: pointer; color: #d9b45a; font-weight: 600; }
 .bal-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-top: 16px; }
 .bal-field { display: grid; gap: 4px; }
 .bal-field label { color: #b5aea5; font-size: 13px; }
@@ -916,7 +944,7 @@ html.ledger body:has(.balance-root) { overflow: visible; }
   .bal-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 /* Spawn map: the land, north up (low world z at the top), with posts on top. */
-.spawns-root { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.spawns-root, .portals-root { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .sp-top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px; }
 .sp-top input, .sp-top select, .sp-form input, .sp-form select { min-height: 40px; padding: 8px 10px; color: #f2f0ed; background: #131017; border: 1px solid rgba(124,114,102,.5); border-radius: 8px; }
 .sp-top input { flex: 1 1 180px; min-width: 0; }
@@ -947,7 +975,7 @@ html.ledger body:has(.balance-root) { overflow: visible; }
 .sp-removed { display: flex; flex-wrap: wrap; gap: 6px; }
 .sp-removed h4 { flex-basis: 100%; margin: 0; color: #b5aea5; }
 .act.warn { border-color: #a85a5a; color: #ffb4b4; }
-html.ledger body:has(.spawns-root) { overflow: visible; }
+html.ledger body:has(.spawns-root), html.ledger body:has(.portals-root) { overflow: visible; }
 @media (max-width: 899px) {
   .sp-main { grid-template-columns: minmax(0, 1fr); }
   .sp-map { height: 48vh; }
@@ -1026,13 +1054,13 @@ html.ledger, html.ledger body {
 tr:hover { background: rgba(237, 200, 116, 0.07); }
 th, td { border-bottom-color: rgba(237, 200, 116, 0.14); }
 .tools, .keys { border-color: rgba(237, 200, 116, 0.16); }
-.account-input, .bal-in, .bal-top input[type=search], .bal-top select, .ed-in {
+.account-input, .bal-in, .bal-rec-in, .bal-rec-pick-top input, .bal-top input[type=search], .bal-top select, .ed-in {
   background: rgba(6, 5, 10, 0.72);
   border: 1px solid rgba(237, 200, 116, 0.3);
   border-radius: 6px;
   color: var(--rs-bone);
 }
-.account-input:focus, .bal-in:focus, .ed-in:focus { border-color: #fff1c4; outline: none; box-shadow: 0 0 0 2px rgba(237, 200, 116, 0.25); }
+.account-input:focus, .bal-in:focus, .bal-rec-in:focus, .bal-rec-pick-top input:focus, .ed-in:focus { border-color: #fff1c4; outline: none; box-shadow: 0 0 0 2px rgba(237, 200, 116, 0.25); }
 kbd { border-color: rgba(237, 200, 116, 0.3); }
 
 /* ------------------------------------------------------------------ */
@@ -1199,6 +1227,9 @@ html.ledger body:has(.traffic-root) { overflow: visible; }
 .gm-pin.res-tree { background: #6fbf6a; }
 .gm-pin.res-fish { background: #6ab8f0; }
 .gm-pin.added { box-shadow: 0 0 0 2px #8fd6a4; }
+/* Teleport portals (Portals page): built-in ones pale blue, guild-placed ones the same blue ringed green. */
+.gm-pin.portal-built, .gm-pin.portal-added { background: #9fdcff; border-radius: 3px; transform: translate(-50%, -50%) rotate(45deg) scale(var(--map-marker-scale, 1)); }
+.gm-pin.portal-built { opacity: .8; cursor: default; }
 .gm-pin.on { width: 18px; height: 18px; border-color: #fff2c4; z-index: 2; box-shadow: 0 0 0 3px rgba(240,212,138,.6); }
 .gm-place { position: absolute; width: 22px; height: 22px; transform: translate(-50%, -50%) scale(var(--map-marker-scale, 1)); pointer-events: auto; cursor: move; z-index: 6;
   background: linear-gradient(#ffb4b4, #ffb4b4) center / 2px 100% no-repeat, linear-gradient(#ffb4b4, #ffb4b4) center / 100% 2px no-repeat; }
@@ -1221,3 +1252,17 @@ html.ledger body:has(.traffic-root) { overflow: visible; }
 .sp-ground.warn { background: rgba(255,154,110,.12); color: #ffc2a0; }
 .sp-edit { display: grid; gap: 8px; margin: 8px 0; }
 @media (max-width: 899px) { .sp-side { position: static; max-height: none; overflow: visible; } }
+
+/* Portals page: the placed list and the place/edit form beside the map. */
+.pt-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.pt-item { display: flex; flex-direction: column; align-items: flex-start; width: 100%; text-align: left; padding: 6px 8px; border-radius: 6px; }
+.pt-item small { opacity: .75; }
+.pt-item.on { outline: 2px solid #8fd6a4; }
+.pt-form { display: flex; flex-direction: column; gap: 8px; }
+.pt-form h3 { margin: 0; }
+.pt-form label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
+.pt-xy { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pt-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.pt-save { display: flex; align-items: center; gap: 8px; }
+.pt-save > span { flex: 1; }
+.pt-save .warn { color: #ffb4b4; }

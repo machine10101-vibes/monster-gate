@@ -91,6 +91,8 @@ test('Colosseum pairs solo hunters, applies server damage, and restores their re
     assert.throws(() => srv.world.pvp.attack(pa, pb.id), (err) => err.code === 'pvp_evade');
     pb.pvpInvulnUntil = 0;
     pa.weapon = 'budgebow';
+    // The Shadow Bow below needs Strength 16: World 1 only lets a hunter fight with gear they meet.
+    pa.strengthXp = xpForLevel(16);
     pa.x = 1724.5; pb.x = 1714.5; pa.z = pb.z = 819.5;
     srv.world.pvp.matches.get(pa.pvpMatchId).lastHit.delete(pa.id);
     const rangedBefore = pb.hp;

@@ -9,7 +9,7 @@ import { arrowIdFor, arrowLevel, arrowXp, headIdFor } from '../data/fletching.js
 import { ARROW_TYPES, GOODS, HEADS_PER_BAR, LEVEL_SKILLS, MAX_LEVEL, QUIVER_MAX, SHAFTS_PER_LOG, SHAFT_FROM_LOG, SHAFT_IDS, SKILL_ORDER, SMELTS, levelForXp, xpForLevel } from '../data/gathering.js';
 import { METALS, aliasGearId, aliasGoodId } from '../data/metals.js';
 import { MAX_UPGRADE, UPGRADES, critFromUpgrade, evadeFromUpgrades, normalizeUpgrades, upgradeLevel, upgradeable } from '../data/preciousMetals.js';
-import { PORTAL_IDS } from '../data/portals.js';
+import { DEFAULT_TOME_TOWN, isPortalId, portalById, tomeTownById } from '../data/portals.js';
 import { ENCHANT_BY_ID, applyXp, enchantById, essenceCost, fitsGear, learnGold } from '../data/enchanting.js';
 import { disenchantXp, gearLevel, rollDisenchant } from '../data/disenchant.js';
 import { readJson, savesFrozen } from './saveio.js';
@@ -83,6 +83,8 @@ const blank = () => ({
   storage: emptyStorage(),
   storageTabs: [{ name: '' }],
   portals: [],
+  // The town the Teleportation Tome carries this hunter to (TOME_TOWNS); a guild master changes it.
+  tomeTown: DEFAULT_TOME_TOWN,
   ammo: null,
   quiverLoad: { id: null, n: 0 },
   enchants: {},
@@ -148,6 +150,7 @@ export class Progress {
     this.data.storage = normalizeStorage(this.data.storage);
     this.data.storageTabs = normalizeStorageTabs(this.data.storageTabs, this.data.storage);
     this.data.portals = normalizePortals(this.data.portals);
+    this.data.tomeTown = tomeTownById(this.data.tomeTown) ? this.data.tomeTown : DEFAULT_TOME_TOWN;
     this.data.ammo = normalizeAmmo(this.data.ammo);
     this.data.quiverLoad = normalizeLoad(this.data.quiverLoad);
     this.data.enchantsKnown = normalizeEnchantsKnown(this.data.enchantsKnown);
@@ -195,9 +198,22 @@ export class Progress {
     return this.knownPortals().includes(id);
   }
 
+  /** The town this hunter's Teleportation Tome carries them to (a TOME_TOWNS entry). */
+  tomeTown() {
+    return tomeTownById(this.data.tomeTown) || tomeTownById(DEFAULT_TOME_TOWN);
+  }
+
+  /** Bind the tome to a town (its guild master asks). Returns false for an unknown town or the one already bound. */
+  bindTome(id) {
+    if (!tomeTownById(id) || this.tomeTown().id === id) return false;
+    this.data.tomeTown = id;
+    this.save();
+    return true;
+  }
+
   /** Write a discovered portal into the tome. Returns false when it was already there. */
   rememberPortal(id) {
-    if (!PORTAL_IDS.has(id) || this.knowsPortal(id)) return false;
+    if (!portalById(id) || this.knowsPortal(id)) return false;
     this.data.portals = this.knownPortals().concat(id);
     this.save();
     this.act('portal', 1, id);
@@ -397,6 +413,29 @@ export class Progress {
     return unmetReqs(gear, (stat) => this.level(stat)).length === 0;
   }
 
+  /**
+   * Take off any worn piece whose level requirements the hunter no longer meets: the guild master can raise them
+   * from the admin Balance tab (src/data/statOverrides.js). The piece stays in the hunter's gear; only what is worn
+   * changes. Returns the pieces taken off.
+   */
+  takeOffUnmet() {
+    const off = [];
+    const w = gearById(this.data.weapon);
+    if (w && !this.meetsReq(w)) {
+      this.data.weapon = null;
+      off.push(w);
+    }
+    for (const [slot, id] of Object.entries(this.data.armor || {})) {
+      const g = id ? gearById(id) : null;
+      if (!g || this.meetsReq(g)) continue;
+      this.data.armor[slot] = null;
+      if (slot === 'quiver') this.dumpQuiver();
+      off.push(g);
+    }
+    if (off.length) this.save();
+    return off;
+  }
+
   /** True when the weapon in hand (or any weapon item) takes both hands, so no shield can be carried. */
   weaponBlocksShield(item = this.weaponItem) {
     return blocksShield(item);
@@ -410,13 +449,19 @@ export class Progress {
     return true;
   }
 
-  toggleWear(id) {
+  /**
+   * Wear a piece or take it off. Returns false when nothing changed. `force` skips the bag-room check, for a
+   * piece that leaves the bag anyway (tossed, or put in the storage crate).
+   */
+  toggleWear(id, { force = false } = {}) {
     const g = gearById(id);
-    if (!g || !this.crafted(id)) return;
+    if (!g || !this.crafted(id)) return false;
     const off = this.worn(id);
-    if (!off && !this.meetsReq(g)) return;
+    if (!off && !this.meetsReq(g)) return false;
+    // Taking a piece off (or swapping one out) puts it back in the bag, which needs a free slot.
+    if (!force && !this.wearFits(id)) return false;
     // A shield cannot be worn with a two-handed weapon; a two-handed weapon puts the shield away.
-    if (!off && g.type === 'armor' && g.slot === 'shield' && this.weaponBlocksShield()) return;
+    if (!off && g.type === 'armor' && g.slot === 'shield' && this.weaponBlocksShield()) return false;
     if (g.type === 'armor') this.data.armor[g.slot] = off ? null : id;
     else this.data.weapon = off ? null : id;
     if (!off && g.type === 'weapon') this.enforceShieldRule();
@@ -429,6 +474,7 @@ export class Progress {
         this.refillQuiver();
       }
     }
+    return true;
   }
 
   /**
@@ -439,7 +485,7 @@ export class Progress {
     if (!id || id === 'knife' || !this.crafted(id) || this.storedGear(id)) return false;
     const g = gearById(id);
     if (!g) return false;
-    if (this.worn(id)) this.toggleWear(id);
+    if (this.worn(id)) this.toggleWear(id, { force: true });
     this.onSpend?.('gear', id, 1);
     delete this.data.crafted[id];
     // The enchantment was bound to that piece and leaves with it.
@@ -963,14 +1009,36 @@ export class Progress {
     return this.data.goods[id] | 0;
   }
 
-  bagSlotsUsed() {
+  /** Ids of the gear on the hunter: the weapon and each armor piece. They take no bag slot. */
+  wornIds(weapon = this.data.weapon, armor = this.data.armor) {
+    return [weapon, ...Object.values(armor || {})].filter((id) => typeof id === 'string' && id);
+  }
+
+  bagSlotsUsed(worn = this.wornIds()) {
     const stored = this.data.storage.filter((s) => s && s.k === 'gear').map((s) => s.id);
     return bagSlotsFrom({
       goods: this.data.goods,
       materials: this.data.materials,
       crafted: this.data.crafted,
       storedGear: stored,
+      worn,
     });
+  }
+
+  /**
+   * Whether wearing or taking off `id` leaves the bag within its slots. A piece taken off, or one swapped out
+   * (and a shield put away for a two-handed weapon), goes back into the bag and needs a free slot there.
+   */
+  wearFits(id) {
+    const g = gearById(id);
+    if (!g) return false;
+    const off = this.worn(id);
+    let weapon = this.data.weapon;
+    const armor = { ...(this.data.armor || {}) };
+    if (g.type === 'armor') armor[g.slot] = off ? null : id;
+    else weapon = off ? null : id;
+    if (!off && g.type === 'weapon' && armor.shield && blocksShield(g.item)) armor.shield = null;
+    return this.fitsBag(this.bagSlotsUsed(this.wornIds(weapon, armor)));
   }
 
   fitsBag(nextUsed) {
@@ -1007,6 +1075,7 @@ export class Progress {
       materials: nextMats,
       crafted: this.data.crafted,
       storedGear: stored,
+      worn: this.wornIds(),
     }) + (gear | 0);
     return this.fitsBag(after);
   }
@@ -1519,7 +1588,7 @@ function normalizePortals(raw) {
   if (!Array.isArray(raw)) return [];
   const out = [];
   for (const id of raw) {
-    if (typeof id === 'string' && PORTAL_IDS.has(id) && !out.includes(id)) out.push(id);
+    if (isPortalId(id) && !out.includes(id)) out.push(id);
   }
   return out;
 }

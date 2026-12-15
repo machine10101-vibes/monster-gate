@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { xpForLevel } from '../../src/data/gathering.js';
 import { nodeView } from '../protocol.js';
 import { collect, hello, open, startWorld } from './lib/helpers.js';
 
@@ -60,7 +61,7 @@ test('upgraded armor evades a monster blow on World 1, 1% a step on the pieces w
     const w = await hello(a, 'ann', { name: 'Ann' });
     const ann = srv.world.players.get(w.you.id);
     const monster = { id: 'm-test', type: 'wolf', dmg: 6 };
-    Object.assign(ann, { hp: 100, maxHp: 100, combatArmor: { chest: 'ironchest', helm: 'ironhelm' }, combatUpgrades: { ironchest: 3, ironhelm: 2 } });
+    Object.assign(ann, { hp: 100, maxHp: 100, combatArmor: { chest: 'ironchest', helm: 'ironhelm' }, combatUpgrades: { ironchest: 3, ironhelm: 2 }, strengthXp: xpForLevel(4) });
     // 5% evade: a roll under it misses.
     srv.world.evadeRandom = () => 0.049;
     srv.world.hurtByMonster(monster, ann, 6, clock + 100);

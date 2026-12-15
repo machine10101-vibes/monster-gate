@@ -11,6 +11,8 @@ import './ui/hunterHud.css';
 import './ui/options.css';
 import './ui/loginCard.css';
 import { SKILL_SLOTS } from './data/skillSlots.js';
+import { setPlacedPortals, tomeTownOfNpc } from './data/portals.js';
+import { syncPlacedPortals } from './world/teleport.js';
 import * as THREE from 'three';
 import { World, DETAIL_RADIUS } from './world/world.js';
 import { Sky } from './world/sky.js';
@@ -40,7 +42,7 @@ import { DEBUG_LOOT_ID, isUnsellableGood, markDebugGranted } from './debug/trans
 import { oasisAreaName } from './world/desert.js';
 import { exchangeAreaName } from './world/exchange.js';
 import { attachSocial } from './social/index.js';
-import { createAmbient } from './entities/ambient.js';
+import { createAmbient, npcDetail } from './entities/ambient.js';
 import { HUD, ITEMS, POTION_SHOP } from './ui/hud.js';
 import { FirstRun } from './ui/firstRun.js';
 import { installRuntimeFaults } from './net/runtimeFaults.js';
@@ -118,6 +120,7 @@ import { tickBuryGraves } from './systems/buryFx.js';
 import { GOODS, LEVEL_SKILLS } from './data/gathering.js';
 import { applyResourcePoints, updateGatherSites } from './world/gatherSite.js';
 import { MONSTERS, MATERIALS, GEAR_DROPS, gearById, gearSalePrice } from './data/catalog.js';
+import { boneOf } from './data/bones.js';
 import { questSpots } from './data/questPlaces.js';
 import { LOOT_MAGNET, PICKUP_REACH, cameraClearDist, objectiveMark } from './systems/huntFeel.js';
 import { reqText, unmetReqs } from './data/gearReq.js';
@@ -738,6 +741,7 @@ class Game {
       this.spawner.populate();
     }
 
+    this.takeOffUnmetGear();
     this.applyGear(true);
     this.restoreItemHotbar();
     this.hud.buildHotbar(this.items, (i) => this.onHotbar(i), (i) => this.hud.openPanel('bag', this, { assignSlot: i }));
@@ -896,6 +900,7 @@ class Game {
     this.baseItems = startingHotbar();
     this.items = this.baseItems.slice();
     for (const it of this.items) if (it.kind === 'use' && this.progress.hasStock(it.id)) it.count = this.progress.stock(it.id);
+    this.takeOffUnmetGear();
     this.applyGear(true);
     this.restoreItemHotbar();
     this.hud.buildHotbar(this.items, (i) => this.onHotbar(i), (i) => this.hud.openPanel('bag', this, { assignSlot: i }));
@@ -1236,6 +1241,7 @@ class Game {
     this.cloudConflict = false;
     this.saveRegressedTold = false;
     this.leaveUnsavedArmed = null;
+    this.skipLogoutPoseArmed = null;
     // A hunt the account refused stays on this device until the player chooses (offered after sync).
     forgetRefusedPrint();
     const refusedCopy = session.kind === 'email' ? readRefusedCopy(session) : null;
@@ -2064,7 +2070,11 @@ class Game {
         const online = session.kind !== 'guest' && (
           this.mmo?.marketReady || isWorldOnline(typeof location !== 'undefined' ? location.search : '')
         );
-        if (online) {
+        // World 1 refused the logout spot on the last press: this press leaves without it (World 1 keeps the
+        // last place it saved, and saves again when the link closes). The account save below still runs.
+        const skipPose = this.skipLogoutPoseArmed === session;
+        this.skipLogoutPoseArmed = null;
+        if (online && !skipPose) {
           // Confirm the logout spot with World 1 while it is reachable. When the link is down (and does not come
           // back within a few seconds), World 1 already kept the last place it saw this hunter when the link
           // dropped, so logout goes on: a lost connection must never trap a hunter in the game.
@@ -2075,8 +2085,9 @@ class Game {
             const result = await this.mmo?.saveLogoutPosition?.();
             if (!result?.ok && result?.code !== 'offline' && this.mmo?.marketReady) {
               positionIssue = result?.code === 'logout_position_failed'
-                ? 'World 1 could not save your location. Your progress is still on this device. Retry Save & Log Out.'
-                : 'World 1 did not confirm your location. Retry Save & Log Out.';
+                ? 'World 1 could not save your location. Your progress is still on this device. Press again to log out without it.'
+                : 'World 1 did not confirm your location. Press again to log out without it.';
+              this.skipLogoutPoseArmed = session;
               throw new Error('World 1 location save not confirmed');
             }
           }
@@ -2123,7 +2134,8 @@ class Game {
           if (session.kind !== 'guest') this.startAutosave();
           if (button) {
             button.disabled = false;
-            button.textContent = unsaved && !positionIssue ? 'Log out anyway' : 'Retry save & log out';
+            button.textContent = (unsaved && !positionIssue) || this.skipLogoutPoseArmed === session
+              ? 'Log out anyway' : 'Retry save & log out';
           }
           this.hud?.toast(
             positionIssue || (unsaved ? LEAVE_UNSAVED_MSG
@@ -2141,6 +2153,7 @@ class Game {
     // Keep a refused hunt on this device; the next sign-in here offers it back.
     forgetRefusedPrint();
     this.leaveUnsavedArmed = null;
+    this.skipLogoutPoseArmed = null;
     clearSession();
     clearAccount();
     clearCloudToken();
@@ -3061,9 +3074,13 @@ class Game {
       if (ref.k === 'gear') { if (!this.progress.worn(ref.id)) this.wearPiece(ref.id); }
       else if (ref.k === 'good') {
         if (!this.progress.good(ref.id)) this.hud.toast(`No ${it.name.toLowerCase()} left`, 1200);
-        else if (ref.id === 'bones') this.buryBones(1);
+        else if (boneOf(ref.id)) this.buryBones(1, null, ref.id);
         else if (!GOODS[ref.id]?.heal) this.hud.toast(it.name, 900);
         else this.eatGood(ref.id);
+        this.itemsChanged();
+      } else if (ref.k === 'part' && boneOf(ref.id)) {
+        if (!this.progress.count(ref.id)) this.hud.toast(`No ${it.name.toLowerCase()} left`, 1200);
+        else this.buryBones(1, null, ref.id);
         this.itemsChanged();
       } else this.hud.toast(it.name, 900);
       return;
@@ -3161,13 +3178,22 @@ class Game {
         this.hud.toast('That weapon is not available to equip.', 1400);
         return;
       }
-      if (!this.progress.worn(gear.id)) this.progress.toggleWear(gear.id);
+      if (!this.progress.worn(gear.id) && !this.progress.toggleWear(gear.id)) {
+        this.hud.toast(`${INVENTORY_FULL}: make room in the bag to swap weapons.`, 1800);
+        return;
+      }
       this.player.setSheath(gear.held);
     } else if (it.kind === 'melee' || it.kind === 'ranged') {
       this.player.setSheath(it.held || null);
     }
     // Taking a two-handed weapon (including the starter axe, hammer and bow) in hand stows the shield.
     if (blocksShield(it) && this.progress.data.armor.shield) {
+      // The shield goes back into the bag, which needs a free slot for it.
+      const pr = this.progress;
+      if (!pr.fitsBag(pr.bagSlotsUsed(pr.wornIds(pr.data.weapon, { ...pr.data.armor, shield: null })))) {
+        this.hud.toast(`${INVENTORY_FULL}: make room in the bag to put the shield away.`, 1800);
+        return;
+      }
       this.progress.data.armor.shield = null;
       this.progress.save();
       this.player.setArmor(this.progress.armorLook());
@@ -3209,6 +3235,27 @@ class Game {
       this.refreshHud();
     }
     applyWeaponCursor(this);
+  }
+
+  /** Worn gear the hunter no longer has the levels for comes off, with a note saying what it now asks for. */
+  takeOffUnmetGear() {
+    const off = this.progress?.takeOffUnmet?.() || [];
+    for (const g of off) this.hud?.toast?.(`${g.name} now needs ${reqText(g)}: taken off`, 3600);
+    return off;
+  }
+
+  /**
+   * New balance from the guild master's admin Balance tab was applied (src/net/statLoad.js): gear stats and level
+   * requirements may have changed. Take off what the hunter no longer meets, rebuild the weapon in hand and the
+   * vitals from the new numbers, and redraw an open gear screen.
+   */
+  balanceChanged() {
+    if (!this.progress || !this.player || !this.items) return;
+    this.takeOffUnmetGear();
+    this.applyGear();
+    this.itemsChanged();
+    const open = this.hud?.panelId;
+    if (open && ['bag', 'gear', 'forge', 'catalog', 'fletching', 'stats'].includes(open)) this.hud.openPanel(open, this);
   }
 
   syncVitals() {
@@ -3334,6 +3381,11 @@ class Game {
     // A shield needs a free hand: refuse it while a two-handed weapon is worn or in hand.
     if (!was && g.type === 'armor' && g.slot === 'shield' && (this.progress.weaponBlocksShield() || blocksShield(this.items[this.sel]))) {
       this.hud.toast('A shield needs a one-handed weapon or an empty hand.', 2600);
+      return false;
+    }
+    // Worn gear takes no bag slot, so a piece coming off (or swapped out) needs a free one.
+    if (!this.progress.wearFits(id)) {
+      this.hud.toast(`${INVENTORY_FULL}: make room in the bag to ${was ? 'take that off' : 'swap that in'}.`, 2200);
       return false;
     }
     const shielded = !!this.progress.data.armor.shield;
@@ -5289,6 +5341,11 @@ class Game {
       offerVoyage(this, near);
       return;
     }
+    const tomeTown = !script && tomeTownOfNpc(near.def.id);
+    if (tomeTown && this.progress.tomeTown().id !== tomeTown.id) {
+      this.offerTomeBind(near, tomeTown);
+      return;
+    }
     this.talkNpc = near;
     this.talkQuest = !!script;
     if (script) {
@@ -5299,6 +5356,32 @@ class Game {
       near.dialogLeft = near.def.lines.length - 1;
       this.hud.showDialog(near.name, near.nextLine());
     }
+    this.audio.select();
+  }
+
+  /** A town's guild master offers to bind the hunter's Teleportation Tome to their town (TOME_TOWNS). */
+  offerTomeBind(npc, town) {
+    this.talkNpc = npc;
+    this.talkScript = null;
+    this.talkQuest = false;
+    npc.dialogLeft = npc.def.lines.length - 1;
+    const from = this.progress.tomeTown();
+    this.hud.showDialog(npc.name, `Your Teleportation Tome is bound to ${from.name}. Shall I bind it to ${town.name} instead? It will carry you here, and only here.`);
+    this.hud.showChoices([
+      { id: 'bind', label: `Bind my tome to ${town.name}` },
+      { id: 'talk', label: 'Not now' },
+    ], (id) => {
+      if (this.talkNpc !== npc) return;
+      if (id === 'bind' && this.progress.bindTome(town.id)) {
+        npc.dialogLeft = 0;
+        this.hud.showDialog(npc.name, `Done. Your Teleportation Tome now carries you to ${town.name}.`);
+        this.hud.toast(`Teleportation Tome bound to ${town.name}`, 2600);
+        this.audio.portal();
+        return;
+      }
+      this.hud.showDialog(npc.name, npc.nextLine());
+      this.audio.select();
+    });
     this.audio.select();
   }
 
@@ -5774,9 +5857,11 @@ class Game {
    * Buries bones from the bag, one at a time behind the same timed action bar smithing uses. Each one
    * trains Spirit (GOODS.bones.bury XP) when its bar fills. Returns how many were queued.
    */
-  buryBones(count = 1, onStep = null) {
-    const bones = GOODS.bones;
-    const n = Math.min(Math.max(1, Math.floor(count)), this.progress?.good('bones') || 0);
+  buryBones(count = 1, onStep = null, id = 'bones') {
+    // Plain Bones, or a bone part (Pirate Bones, Rex Bone, Grave Bone): see src/data/bones.js.
+    const bones = boneOf(id);
+    const have = !bones ? 0 : bones.k === 'good' ? this.progress?.good(id) : this.progress?.count(id);
+    const n = Math.min(Math.max(1, Math.floor(count)), have || 0);
     if (!bones || n < 1 || !this.player || this.player.dead) return 0;
     if (this.buryCancel) {
       this.hud.toast('You are already burying bones.', 1200);
@@ -5804,7 +5889,7 @@ class Game {
       label: 'Burying bones',
       count: n,
       durationMs: smithingDurationMs(),
-      processOne: () => this.buryOneBone(),
+      processOne: () => this.buryOneBone(id),
       onStep: (done) => {
         buried = done;
         try { onStep?.(done); } catch { /* the panel that asked may be gone */ }
@@ -5842,13 +5927,14 @@ class Game {
   }
 
   /** One bone goes into the ground (the grave, dirt and spirit are drawn by the burial pose): Spirit experience. */
-  buryOneBone() {
-    const bones = GOODS.bones;
-    if (!bones || !this.player || this.player.dead || !this.progress.takeGood('bones', 1)) return false;
+  buryOneBone(id = 'bones') {
+    const bones = boneOf(id);
+    if (!bones || !this.player || this.player.dead) return false;
+    if (!(bones.k === 'good' ? this.progress.takeGood(id, 1) : this.progress.takePart(id, 1))) return false;
     this.audio.pop?.();
-    this.gather.train('spirit', bones.bury, true);
+    this.gather.train('spirit', bones.xp, true);
     this.itemsChanged();
-    this.hud.toast('You bury the bones.', 1000);
+    this.hud.toast(id === 'bones' ? 'You bury the bones.' : `You bury the ${bones.name.toLowerCase()}.`, 1000);
     return true;
   }
 
@@ -6077,6 +6163,15 @@ class Game {
    * The guild master's gathering points from World 1 (rocks, trees and fishing spots added or taken away): drawn the
    * same on every screen, then squared with World 1's node states. Kept, so a world built later still gets them.
    */
+  /**
+   * The guild master's placed teleport portals, as World 1 sends them (server/world.js reconcilePortals): every
+   * hunter builds the same arches, and a hunter who attunes one sees it in their portal list.
+   */
+  applyPortalEdits(edits) {
+    const list = setPlacedPortals(Array.isArray(edits?.add) ? edits.add : []);
+    if (this.world) syncPlacedPortals(this.world, list);
+  }
+
   applyResourceEdits(edits) {
     if (!edits || typeof edits !== 'object') return;
     this.resourceEdits = { remove: Array.isArray(edits.remove) ? edits.remove : [], add: Array.isArray(edits.add) ? edits.add : [] };
@@ -6299,9 +6394,9 @@ class Game {
     return true;
   }
 
-  /** The storage crate the hunter is nearest to: Oakhollow's, or the Vault's in Falenstine. */
+  /** The storage crate the hunter is nearest to: Oakhollow's, the Falenstine Vault's or the Gilantre Vault's. */
   activeCrate() {
-    return this.nearestSpot([this.world.storage, this.world.falenstine?.stations?.storage]).spot || this.world.storage;
+    return this.nearestSpot(this.world.storageCrates()).spot || this.world.storage;
   }
 
   openStorage() {
@@ -6334,8 +6429,7 @@ class Game {
     const showing = this.hud.panelId === 'storage' && this.hud.panelOpen;
     // Told with every pose (act `sc`), so the lid stands open on every screen nearby while this hunter uses it.
     this.crateInUse = showing && d < 4.8;
-    for (const crate of [this.world.storage, this.world.falenstine?.stations?.storage]) {
-      if (!crate) continue;
+    for (const crate of this.world.storageCrates()) {
       const mine = crate === c && this.crateInUse;
       let open = mine;
       for (const r of this.remotes?.values?.() || []) {
@@ -6395,7 +6489,7 @@ class Game {
       if (!pr.crafted(id)) return false;
       const g = gearById(id);
       if (pr.worn(id)) {
-        pr.toggleWear(id);
+        pr.toggleWear(id, { force: true });
         this.applyGear();
         if (g?.type === 'weapon') this.selectSlot(0, true);
       }
@@ -7194,6 +7288,8 @@ class Game {
       // Village life runs on the world clock, so every hunter sees the same folk, cows and butterflies.
       const wt = worldSeconds();
       for (const n of this.ambient.npcs) n.update(dt, t, wt);
+      // Folk near the hunter wear the hunters' hd body; one is rebuilt per frame, far ones go back to the plain body.
+      if (this.player?.pos) npcDetail(this.ambient.npcs, this.player.pos.x, this.player.pos.z, this.quality?.id);
       for (const f of this.ambient.fowl) f.update(dt, t);
       for (const c of this.ambient.cows || []) c.update(dt, t, wt);
       for (const b of this.ambient.butterflies) b.update(dt, wt);
@@ -7318,7 +7414,7 @@ async function startGame() {
   }
   if (game.glFailed) return;
   window.__game = game;
-  startStatOverrides();
+  startStatOverrides(() => game.balanceChanged());
   try {
     installMockWallet();
     // Debug unlocks, teleports, and the mock crowd: vite dev server, or a preview

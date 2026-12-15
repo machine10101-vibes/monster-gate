@@ -75,6 +75,8 @@ test('the guild map handles like the world map and places points precisely', () 
   // Like the hunter's map: pinch with two pointers, double click in and back out, names hide.
   assert.match(map, /pointers\.size >= 2/);
   assert.match(map, /view\.scale >= MAX_ZOOM - 0\.01 \? 1 : view\.scale \* 2/);
+  // The spawn map zooms one step closer than the hunter's world map.
+  assert.match(map, /const MAX_ZOOM = 80;/);
   assert.match(map, /labels-off/);
   // Precise: the cross and a selected point the guild added drag; arrow keys nudge by 0.1 (Shift: 1).
   assert.match(map, /opts\.onMove\?\.\(was\.pinId/);

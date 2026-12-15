@@ -55,9 +55,23 @@ test('World 1 logout confirms the location while World 1 is reachable', () => {
 
 test('a lost World 1 link never blocks logout (World 1 keeps the last place it saw on disconnect)', () => {
   assert.doesNotMatch(signOut, /Wait for it to reconnect, then retry logout/);
-  const online = signOut.slice(signOut.indexOf('if (online) {'), signOut.indexOf("if (session.kind === 'guest') confirmed = true;"));
+  const online = signOut.slice(signOut.indexOf('if (online && !skipPose) {'), signOut.indexOf("if (session.kind === 'guest') confirmed = true;"));
   assert.match(online, /if \(reachable\) \{/);
   // Only the reachable branch may throw.
   const unreachable = online.slice(online.lastIndexOf('}'));
   assert.doesNotMatch(unreachable, /throw/);
+});
+
+test('a refused logout location never traps the hunter: the next press leaves without it, after the account save', () => {
+  // A refusal arms the skip and says so; the button offers to leave.
+  assert.match(signOut, /throw new Error\('World 1 location save not confirmed'\)/);
+  const arm = signOut.indexOf('this.skipLogoutPoseArmed = session;');
+  assert.ok(arm > 0 && arm < signOut.indexOf("throw new Error('World 1 location save not confirmed')"));
+  assert.match(signOut, /Press again to log out without it\./);
+  assert.match(signOut, /this\.skipLogoutPoseArmed === session\s*\? 'Log out anyway'/);
+  // The skip is read once and cleared, and only skips the location step: the account save still runs.
+  const read = signOut.indexOf('const skipPose = this.skipLogoutPoseArmed === session;');
+  assert.ok(read > signOut.indexOf('this.roster.save();'));
+  assert.ok(read < signOut.indexOf('if (online && !skipPose) {'));
+  assert.ok(signOut.indexOf('if (online && !skipPose) {') < signOut.indexOf('schedulePush(session, this.roster.data'));
 });

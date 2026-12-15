@@ -17,6 +17,7 @@ import { characterKey } from './persistence/ids.js';
 import { createSocialRuntime } from './social.js';
 import { openPersistence } from './store.js';
 import { createCombatLoot } from './combat-loot.js';
+import { GEAR_REQ_STATS, meetsGear, usableArmor } from './gearGate.js';
 import { createPvpRuntime } from './pvp.js';
 import { normalizePvpLog } from '../src/data/pvpLog.js';
 import { GEAR_DROPS, MATERIALS, dropsOf, gearById } from '../src/data/catalog.js';
@@ -25,11 +26,11 @@ import { ITEMS } from '../src/data/items.js';
 import { METALS } from '../src/data/metals.js';
 import { healCap } from '../src/data/healing.js';
 import { evadeFromUpgrades, normalizeUpgrades, rollDepositType } from '../src/data/preciousMetals.js';
-import { isPortalLanding, TOWN_RETURN } from '../src/data/portals.js';
+import { isPortalLanding, setPlacedPortals, TOWN_RETURN } from '../src/data/portals.js';
 import { CLASSES, SKILLS } from '../src/data/skills.js';
 import { COMBAT_STATS, armorReduction, mitigatedDamage, monsterHitDamage, normalizeFocus, strengthMultiplier } from '../src/data/combatStats.js';
 import { applyStatOverrides } from '../src/data/statOverrides.js';
-import { cleanResources, cleanSpawns } from '../supabase/functions/_shared/statBounds.js';
+import { cleanPortals, cleanResources, cleanSpawns } from '../supabase/functions/_shared/statBounds.js';
 import { attackContactInterval, rollMeleeDamage } from '../src/entities/combatMath.js';
 import { riftChestGold, riftChestGoods, riftScale, riftWaveSpawns, RIFT_COOLDOWN_MS, RIFT_WAVES } from '../src/data/rift.js';
 
@@ -112,6 +113,9 @@ const GRIMTHRESH_KIT = { skills: GRIMTHRESH_SKILLS, cooldown: GRIMTHRESH_COOLDOW
 import { FISHING_CHARTER as CHARTER, inFishingCharter } from '../src/data/fishingCharter.js';
 import { TIDE_DEN, inGrandiosePool, inTideDen, onTideGround } from '../src/data/tideDen.js';
 import { darksycleFloorAt, inDarksycleDen } from '../src/data/darksycleDen.js';
+
+/** The XP World 1 keeps for each hunter: the combat stats, plus Spirit for gear that asks for it (server/gearGate.js). */
+const GEAR_XP_STATS = [...new Set([...COMBAT_STATS, ...GEAR_REQ_STATS])];
 
 /** World trees: `wt:<type>:<x>:<z>` (positions on the half unit), as src/world/woodland.js names them. */
 const WORLD_TREE_ID = /^wt:([a-z]+):(-?\d+(?:\.5)?):(-?\d+(?:\.5)?)$/;
@@ -245,8 +249,12 @@ export function unknownLooks(msg) {
 const REPLACED_MS = 6 * 60 * 60 * 1000;
 
 function worldCombatItem(player) {
-  if (Object.hasOwn(player, 'combatWeapon')) return gearById(player.combatWeapon)?.item || ITEMS[0];
-  return gearById(player.weapon)?.item || ITEMS.find(item => item.held === player.held) || ITEMS[0];
+  const id = Object.hasOwn(player, 'combatWeapon') ? player.combatWeapon : player.weapon;
+  const g = gearById(id);
+  // A weapon the hunter lacks the levels for (the guild master may have raised them) fights bare-handed.
+  if (g && !meetsGear(player, g)) return ITEMS[0];
+  if (Object.hasOwn(player, 'combatWeapon')) return g?.item || ITEMS[0];
+  return g?.item || ITEMS.find(item => item.held === player.held) || ITEMS[0];
 }
 
 /**
@@ -326,6 +334,9 @@ export class World {
     this.baseNodes = this.nodes.slice();
     /** The balance document's `resources` as last applied; sent to every hunter on arrival and on each change. */
     this.resourceEdits = { remove: [], add: [] };
+    /** The balance document's `portals` as last applied (guild-placed teleport portals); sent like resourceEdits. */
+    this.portalEdits = { add: [] };
+    setPlacedPortals([]);
     this.pendingSaves = new Set();
     this.riftRuns = new Map();
     this._send = send;
@@ -444,7 +455,12 @@ export class World {
     for (const monster of this.monsters) retuneMonster(monster);
     this.reconcileSpawns(cleanSpawns(row.data?.spawns));
     this.reconcileResources(cleanResources(row.data?.resources));
+    this.reconcilePortals(cleanPortals(row.data?.portals));
+    const first = this.statVersion == null;
     this.statVersion = version;
+    // Tell every game at once, so a gear or monster change reaches hunters already playing within World 1's own
+    // minute instead of their ten-minute check (src/net/statLoad.js). The first load at start-up has no one to tell.
+    if (!first) for (const p of this.players.values()) if (p.ws) this._send(p.ws, 'balance', { version });
     return true;
   }
 
@@ -488,6 +504,21 @@ export class World {
     const made = new Set(next.filter((n) => n.custom).map((n) => n.id));
     this.resourceEdits = { remove: clean.remove, add: clean.add.filter((row) => made.has(row.id)) };
     for (const p of this.players.values()) if (p.ws) this._send(p.ws, 'resources', this.resourceEdits);
+    return true;
+  }
+
+  /**
+   * Guild-placed teleport portals (the balance document's `portals`). World 1 accepts arrivals at them (applyMove's
+   * isPortalLanding reads the same list), and every hunter is told, so every screen builds the same arches.
+   */
+  reconcilePortals(edits) {
+    const clean = { add: (edits?.add || []).map((row) => ({ ...row })) };
+    const key = JSON.stringify(clean);
+    if (key === this.portalKey) return false;
+    this.portalKey = key;
+    const kept = new Set(setPlacedPortals(clean.add).map((p) => p.id));
+    this.portalEdits = { add: clean.add.filter((row) => kept.has(row.id)) };
+    for (const p of this.players.values()) if (p.ws) this._send(p.ws, 'portals', this.portalEdits);
     return true;
   }
 
@@ -869,7 +900,7 @@ export class World {
       move: pose.move ?? 0, anim: pose.anim ?? 0,
       held: gear.held || 'blade',
       weapon: gear.weapon ?? null,
-      ...Object.fromEntries(COMBAT_STATS.map(stat => [stat + 'Xp', Number(row?.state?.xp?.[stat]) || 0])),
+      ...Object.fromEntries(GEAR_XP_STATS.map(stat => [stat + 'Xp', Number(row?.state?.xp?.[stat]) || 0])),
       sheath: pose.sheath ?? null,
       look: gear.look,
       armor: gear.armor || {},
@@ -917,6 +948,7 @@ export class World {
       market_crypto: this.market.cryptoReady(),
       world_ms: this.now(),
       resources: this.resourceEdits,
+      portals: this.portalEdits,
     });
     this.sendSnapshot(session);
     if (row?.state) {
@@ -1042,7 +1074,7 @@ export class World {
         // Which of Strength, Attack and Defense the hunter's kills train (split evenly).
         session.trainFocus = normalizeFocus(selected?.hunt?.trainFocus);
         // The roster includes locally trained XP. Do not roll back XP already awarded by World 1.
-        for (const stat of COMBAT_STATS) {
+        for (const stat of GEAR_XP_STATS) {
           const xp = Number(hunt.xp?.[stat]);
           const key = stat + 'Xp';
           if (Number.isFinite(xp) && xp > (session[key] || 0)) session[key] = xp;
@@ -1869,6 +1901,9 @@ export class World {
     const request_id = String(msg.request_id || '').slice(0, 64);
     const reply = (ok, code = '') => send(session.ws, 'social_result', { request_id, ok, code });
     if (!session.userId || session.guest || session.gone || this.players.get(session.id) !== session || !this.persist) {
+      const why = !session.userId ? 'no_user' : session.guest ? 'guest' : session.gone ? 'gone'
+        : !this.persist ? 'no_persist' : this.players.has(session.id) ? 'slot_held_by_other_session' : 'not_in_players';
+      console.warn('logout position refused', why);
       return reply(false, 'logout_position_failed');
     }
     const now = this.now();
@@ -2490,7 +2525,9 @@ export class World {
     // Mid-roll: the blow passes through, as everyone saw it do.
     if (t < (target.rollUntil || 0)) return;
     // Upgraded armor: 1% for each silver or gold step on the pieces worn that the blow misses outright.
-    const evade = evadeFromUpgrades(Object.values(target.combatArmor ?? target.armor ?? {}), target.combatUpgrades, gearById);
+    // Only armor the hunter meets the requirements of counts (server/gearGate.js).
+    const armor = usableArmor(target);
+    const evade = evadeFromUpgrades(Object.values(armor), target.combatUpgrades, gearById);
     if (evade > 0 && this.evadeRandom() < evade) {
       this._send(target.ws, 'monster_hit', { monster_id: monster.id, damage: 0, hp: target.hp, evaded: true });
       return;
@@ -2499,7 +2536,7 @@ export class World {
     const weapon = worldCombatItem(target);
     // Mana Shield: 30% less, inside the usual ceiling on damage reduction (Player.hurt).
     const barrier = t < (target.barrierUntil || 0) ? target.barrierDr || 0 : 0;
-    const reduction = Math.min(0.72, armorReduction(target.combatArmor ?? target.armor, weapon) + barrier);
+    const reduction = Math.min(0.72, armorReduction(armor, weapon) + barrier);
     // Every blow (ordinary, special, falling spike) grows with the monster's level (monsterHitDamage).
     const blow = monsterHitDamage(Math.max(1, damage || 2), monster?.level);
     target.hp = Math.max(0, oldHp - mitigatedDamage(blow, levelForXp(target.defenseXp || 0), reduction));
