@@ -4583,3 +4583,11 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Fix: renamed the 21 files to the live version numbers, contents unchanged except comments that name other migrations. Updated every reference: tests, docs, server code comments, and the manual-only deploy-support/deploy-traffic workflow headers.
 - Verification: `npm run build` ok; `npm test` 2027/2027; `npm run test:persistence` 62/62; `node server/scripts/smoke.mjs` ok. Local and live now list the same 54 versions.
 - Deployment: none needed. No SQL is applied and no function is deployed.
+## 2026-12-15 — Published: gear stats/requirements, recipe editing, reset fix (#613)
+- PR #613 merged to main as c9e31bd1 (squash). PR checks were green: test-and-build, verify, verify-xp-persistence.
+- Main moved on after the merge: #582 (first-run tutorial), #614 (double XP; also changes `_shared/statBounds.js` and `server/world.js`) and Adamite armor commits up to #617 (328ffa9a). The later commits touch nothing under server/, supabase/ or src/data/.
+- Checked on origin/main 28fa11b4 (which has every server/ and supabase/ change that is now live), in a worktree: `npm test` 2009/2009; `cd server && npm test` 274/274; `npm run build` ok; `node server/scripts/smoke.mjs` "smoke ok: two clients … /healthz ok"; `node tests/quest-check.mjs` exit 0.
+- Admin edge function: v27 deployed from c9e31bd1, byte-identical to the repo. Then v29 deployed from main so that #614's xpRate is also kept on save. v29 is byte-identical to origin/main for all 9 files; verify_jwt false. A POST with no auth returns 401, as expected. (v28 came from another deploy in between; v29 replaced it.)
+- GitHub Pages: the runs for c9e31bd1, 28fa11b4, 3562e7bf and 328ffa9a all succeeded. gh-pages = 2352b130 "Publish Monster Gate 328ffa9a…".
+- World 1 (Render srv-dbt3p35g1s2s738mel8g): before this it was still on 8a9790b5 (#609). Deploy dep-dcgn8cq9lscs73dd2r90 (API trigger, commit 328ffa9a) went live at 17:10:27Z. /healthz reports build 328ffa9ab7dc, ok:true.
+- Not checked live: a real stats_save from the guild master's account, and a World 1 balance frame round trip with a recipe or requirement override. Both were only checked locally.
