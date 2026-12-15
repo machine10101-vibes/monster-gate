@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { ProtocolError } from './protocol.js';
 import { gearById } from '../src/data/catalog.js';
+import { meetsGear, usableArmor } from './gearGate.js';
 import { ITEMS } from '../src/data/items.js';
 import { levelForXp } from '../src/data/gathering.js';
 import { bracketRating, normalizePvpLog, recordPvpKill, recordPvpResult } from '../src/data/pvpLog.js';
@@ -14,7 +15,9 @@ const RESULT_EXIT_MS = 30_000;
 
 function arenaWeapon(player) {
   const id = Object.hasOwn(player, 'combatWeapon') ? player.combatWeapon : player.weapon;
-  return gearById(id)?.item || ITEMS[0];
+  const g = gearById(id);
+  // A weapon the hunter lacks the levels for fights bare-handed, as in the open world (server/gearGate.js).
+  return g && meetsGear(player, g) ? g.item : ITEMS[0];
 }
 
 const statLevel = (player, id) => levelForXp(player[id + 'Xp'] || 0);
@@ -24,7 +27,7 @@ function arenaStrike(item, attacker, target) {
   const ranged = item.kind === 'ranged';
   const base = (ranged ? 4 : 5) * Math.sqrt((item.dmg || 9) / (ranged ? 7 : 9));
   const raw = Math.min(18, base * (ranged ? 1 : strengthMultiplier(statLevel(attacker, 'strength'))));
-  return mitigatedDamage(raw, statLevel(target, 'defense'), armorReduction(target.combatArmor ?? target.armor, arenaWeapon(target)));
+  return mitigatedDamage(raw, statLevel(target, 'defense'), armorReduction(usableArmor(target), arenaWeapon(target)));
 }
 const ARENA = { x: 1719.5, y: 2.2, z: 819.5 };
 

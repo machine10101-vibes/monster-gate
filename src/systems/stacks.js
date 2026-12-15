@@ -51,14 +51,16 @@ export function roomForCount(current, freeSlots, max = MAX_STACK) {
   return partial + extra * max;
 }
 
-export function bagSlotsFrom({ goods = {}, materials = {}, crafted = {}, storedGear = [] } = {}) {
+/** Bag slots in use. Worn gear (the weapon in use and every armor piece on the hunter) takes no slot. */
+export function bagSlotsFrom({ goods = {}, materials = {}, crafted = {}, storedGear = [], worn = [] } = {}) {
   const stored = new Set(storedGear);
+  const on = new Set(worn);
   let n = 0;
   for (const id of Object.keys(goods)) n += stackSlots(goods[id], stackMaxOf(id));
   for (const id of Object.keys(materials)) n += stackSlots(materials[id]);
   for (const id of Object.keys(crafted)) {
     // Pickaxes and hatchets sit in the Tools tab, apart from the bag: they take no slot.
-    if (!crafted[id] || stored.has(id) || !gearById(id) || isToolGear(gearById(id))) continue;
+    if (!crafted[id] || stored.has(id) || on.has(id) || !gearById(id) || isToolGear(gearById(id))) continue;
     n += 1;
   }
   return n;

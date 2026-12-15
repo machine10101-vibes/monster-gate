@@ -4427,6 +4427,8 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Browser (built dist, swiftshader): all 137 NPCs swap to hd and back without error. Before/after close-ups: Garrick, Old Tobin, Pip, Dalla, Lady Aelwen. Live loop: 5 hd at spawn (11 in reach); in the busiest crowd all 15 in reach reached hd (one per frame; swiftshader runs at ~1 fps); after a 400 m jump, 0 hd.
   - Not measured on real GPU hardware. Persistence not affected.
 - Not merged or published.
+- Published (NPC hd body): PR #604 merged as 346972c4, after merging main (#601) and re-running checks: `npm test` 1958/1958, `cd server && npm test` 265/265, build ok, smoke ok, quest-check exit 0. PR CI test-and-build, verify and verify-xp-persistence all passed. Pages run 49189326813 succeeded (gh-pages a786f7f9 "Publish Monster Gate 346972c4"). Client-only change, so World 1 was not redeployed. The live domain was not loaded from the container.
+
 
 ## 2026-12-14 — The admin dashboard places teleport portals
 - Owner request: "make it so admin dashboard can place teleporting portals".
@@ -4442,3 +4444,93 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Verification: `npm run build` ok; `npm test` 1962 tests, 1961 then 1962/1962 after the tab-list test update; `node server/scripts/smoke.mjs` ok.
 - Needs after merge: a Render redeploy (World 1) **and** a redeploy of the Supabase `admin` edge function. Its copy of statBounds.js drops the new `portals` section until then; the page says so if that happens.
 - Not done: placed portals do not clear trees or props around them (built-in portals' ground is cleared at world build); the admin picks open ground.
+
+## 2026-12-14 — Logout no longer trapped by a World 1 location refusal
+- Client (src/main.js): after World 1 refuses or does not confirm the logout spot, the next press of the button ("Log out anyway") skips the spot and still makes the account save. World 1 keeps the place from its periodic saves and saves again on disconnect.
+- Server (server/world.js): the early refusal in confirmLogoutPosition logs its reason (`logout position refused no_user|guest|gone|no_persist|slot_held_by_other_session|not_in_players`).
+- Verification: `npm run build` ok; `npm test` 1974/1974 (one source-match test updated, one added); `node server/scripts/smoke.mjs` ok. Not browser-checked against live World 1 (needs the owner's account).
+- Needs to take effect: merge + Pages publish (client) and a Render redeploy (server log line). Not merged or deployed yet.
+
+## 2026-12-14 — Supabase `admin` function redeployed (portals section)
+- Request: redeploy the `admin` edge function and verify it (needed after the admin-placed portals change).
+- Result: live as version 26 (`ezbr_sha256 0aeb45ea…`, previous good version 23 was `ad0c05fd…`). Version 24 had placeholder text in three files and was broken until 26 replaced it; see failures.md.
+- Verification: all nine live files (`admin/index.ts`, `admin/deno.json`, `_shared/{accountSession,adminEdit,cors,dbTimeout,payChains,statBounds,subscriptions}.js`) are IDENTICAL to the repo. An unauthenticated POST to the function returns 401 `MISSING_CREDENTIALS` (the function boots).
+- Not run: a signed-in admin call (stats save with a placed portal) — needs the guild master to sign in.
+- Also: a redundant second Render deploy of the same commit (3392aea2) was started earlier; no code change.
+- Deployment status: Supabase `admin` v26 live. No site or World 1 change in this commit (logs only).
+
+## 2026-12-15 UTC — "Right-clicking bones in my inventory has no Bury option anymore"
+- Investigation:
+  - Code: plain Bones (GOODS.bones) still show Bury / Bury all / Drop in the bag on current main (browser check with 5 bones).
+  - Live data (Supabase, read-only): the character Machine holds no plain Bones and 2 **Pirate Bones** (`materials.piratebone`), plus feathers, iron ore and a Pirate Scimitar. It has no Spirit XP, so it has never buried anything. No World 1 character has Spirit XP yet.
+  - Pirate Bones (and Rex Bone, Grave Bone) are monster forge materials (since Dec 2–3). They never had a Bury action, so their menu offers only Drop. Nothing regressed. The item looks like bones and can't be buried.
+  - Plain Bones come from looting a monster's body (corpse loot). The server tests confirm every kill leaves Bones and looting pays them as a good. World 1 does not log loot, so Machine's own history cannot be checked from logs.
+- Fix: every item called bones can now be buried.
+  - src/data/bones.js `boneOf(id)`: plain Bones (good) or a bone part (`bury` on the material).
+  - src/data/catalog.js: Pirate Bones 30, Grave Bone 90, Rex Bone 120 Spirit XP each (plain Bones 20).
+  - src/main.js: buryBones / buryOneBone take the item id; parts leave through takePart (reported to World 1 like any spent part). The hotbar buries a bone part like plain bones.
+  - src/ui/bag.js: bone parts get Bury / Bury all, and their card says they are also forge materials.
+- Verification:
+  - tests/bones-spirit.test.js +2 tests; `npm test` 1976/1976; `cd server && npm test` 270/270; `npm run build` ok; smoke ok; quest-check exit 0.
+  - Browser (built dist, guest) with Machine's bag: Pirate Bones menu = Bury / Bury all / Drop; Bury kneels with the action bar, takes 1 (2 → 1), Spirit 0 → 30; Pirate Scimitar menu stays Drop only.
+  - Not checked against World 1 with a signed-in character. Persistence code is unchanged; the spend is the existing material path.
+- Not merged or published.
+
+## 2026-12-14 — Worn weapons and armor take no bag slot
+- Owner request: "Equipt armor and weapons should not take up inventory space."
+- Change:
+  - `bagSlotsFrom` (src/systems/stacks.js) takes a `worn` list and skips those pieces. `Progress.wornIds()` lists the weapon in use and every armor piece; `bagSlotsUsed()` and `wouldFit()` pass it.
+  - Taking a piece off puts it back in the bag, so it now needs a free slot: `Progress.wearFits(id)` checks the bag after the change (a swap is net zero; a two-handed weapon that also puts the shield away needs room for both). `toggleWear` refuses when it does not fit and now returns true/false; `force: true` skips the check where the piece leaves the bag anyway (tossing via `releaseCrafted`, storing in the crate).
+  - Game (src/main.js): `wearPiece` shows "Inventory full: make room in the bag to take that off / swap that in."; the hotbar weapon switch and the two-handed shield stow refuse the same way.
+  - Bag grid (src/ui/bag.js `slotList`, now exported): worn gear is left out of the 40 Bag cells; the Gear tab still lists it as Worn ("Equipped. Worn gear takes no bag slot.").
+  - Client only: World 1 does not count bag slots.
+- Tests: tests/worn-gear-bag.test.js (9): worn pieces take no slot; full bag; unequip needs a slot and refuses when full; wearing frees a slot; weapon swap into a full bag works; two-handed + shield into a full bag refused; toss/crate forced; Bag grid omits worn gear; game wiring. On the old code the file fails (slotList not exported).
+- Verification: `npm run build` ok; `npm test` 1983/1983; `node server/scripts/smoke.mjs` ok.
+- Browser check (local guest, vite dev, nothing saved to the cloud): wore a helm and chest → bag 2 → 0 slots; filled to "40 / 40 slots"; worn helm not in the Bag grid; unequip refused with the Inventory full toast and the helm stayed on; after one slot was freed, unequip worked and the bag read 40.
+- Published (bone parts can be buried): PR #612 merged as 803447b1, after merging main (#611, worn gear takes no bag slot) into the branch and re-running checks: `npm test` 1985/1985, `cd server && npm test` 270/270, build ok, smoke ok, quest-check exit 0, and the browser Bury check again on the merged build (Pirate Bones 2 → 1, Spirit 0 → 30). PR CI test-and-build, verify and verify-xp-persistence passed. Pages run 49432117236 succeeded (gh-pages 1fc5cb1d "Publish Monster Gate 803447b1"). Client-only change, so World 1 was not redeployed. The live domain was not loaded from the container.
+
+## 2026-12-15 UTC — Admin can adjust gear stats and requirements (easy to use, fully working)
+- Audit: the Balance tab already saved every gear field (damage, reach, arc, swing time, hit delay, stamina, knockback, defense, bonuses, the five requirements, Smithing level). Gaps found:
+  1. Hunters in the game picked a save up only every 10 minutes, and the held weapon and vitals kept old numbers until re-equipped.
+  2. Gear already worn kept working after its requirement was raised.
+  3. World 1 never checked requirements: combat used any worn weapon or armor.
+  4. Editor: the confirm and log showed raw ids ("gear.orcblade.reqLevel"); requirements had to be typed piece by piece; long recipe text pushed the fields down.
+- Changes:
+  - World 1 (server/gearGate.js, world.js, pvp.js): monster fights and the Colosseum count only gear the hunter meets (else bare hands / no armor). Spirit XP is now tracked for requirements. When a newer balance version loads (every 60 s), World 1 sends every player a `balance` frame.
+  - Game (src/net/mmo.js, statLoad.js, main.js, progress.js): on that frame the game reloads balance at once, re-applies the held weapon and vitals, takes off pieces whose requirements are no longer met (toast "<Gear> now needs Strength 60: taken off"; the piece stays in the bag) and refreshes an open bag/gear/forge panel. The same check runs when a character loads.
+  - Editor (src/admin/balance.js, admin.css): fields labelled with units; Requirements first with a live "Hunters see: Requires Strength 30, Defense 25" line; one button copies the requirements to the rest of the set; list shows "Needs Str 30 Def 25" and sorts by requirement; recipe and drops folded under "Where it comes from"; the save confirm and change log read "Budgescale Helm · Strength level: 0 → 30".
+- Live data (Supabase, read-only): no gear overrides today (version 59) and no character wears gear it does not meet, so the World 1 gate changes nobody's fights now.
+- Verification:
+  - New tests: server/tests/gear-requirements.test.js (3), tests/stat-overrides.test.js +2. Three existing tests updated (hunters given the levels their gear needs; a stub method).
+  - `npm test` 1990/1990; `cd server && npm test` 273/273; `npm run build` ok; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0.
+  - Browser, dashboard against a local stub (no live save): Budgescale set given Str 30 / Def 25 through the set button; saved payload had all 6 pieces; confirm and log readable.
+  - Browser, game (/play/?debug=1, guest): Cinderscale Cuirass requirement raised to 60 → taken off with the toast, still owned, re-wear refused; weapon damage override 96 → 200 applied to the held weapon at once; clearing restored 96. The REST refresh path with a stubbed newer version did the same.
+  - Not checked: a real admin save against the live `admin` function (needs the guild master's sign-in), and a live World 1 round trip.
+- Not merged or published. Publishing needs the PR merge, Pages, and a World 1 redeploy (server code changed). The `admin` edge function is unchanged.
+
+## 2026-12-15 UTC — Gear recipes: show only the ingredients, and let the admin edit them
+- Owner: "The recipe information for the items is not right it should only display the items needed to create it", then "the admin should be able to adjust how many of each of those items and even add new items … a drop-down of all available raw materials … with a mini search bar".
+- Cause of the first: the gear sheet's Recipe line listed, for each ingredient, every monster that drops it and every other recipe that uses it (Iron bar alone listed ~80 pieces).
+- Changes:
+  - Save format (supabase/functions/_shared/statBounds.js): new `recipes` section { gear id: { item id: count } } in the overrides and in the defaults layer. Whole recipe replaced; counts 1–999; at most 12 items; an empty recipe is dropped. Counted once per recipe; change log lines like `recipes.budgehelm: budgescale×3, … -> …`.
+  - Game (src/data/statOverrides.js): applies a recipe to forged pieces only; keeps only raw materials (`isRecipeItem`: every monster part, plus bars, ores, logs, fletching parts, essences, bones); a recipe with nothing valid keeps the built-in one; revertible. Forge, fletching, catalog and crafting read `g.recipe` live, and a live balance update refreshes an open forge panel. World 1 does not check recipes.
+  - Gear sheet (src/admin/balanceAudit.js): no Recipe text line; the recipe is a list of { id, name, qty }.
+  - Balance tab (src/admin/balance.js, admin.css): Recipe block under Forging: each item with its icon and a count box (changed rows show "was ×3" / "new"), ✕ to take it out (not the last one), "Taken out of the default recipe: …", "Back to the default recipe", and "+ Add new item", which opens a dropdown with a search box over 163 raw materials grouped (Monster parts, Bars, Ores, Logs, Fletching parts, Essences, Bones); Enter adds the first match, Escape closes. "Hunters need: …" preview. Recipes work with reset, make-default and restore. Save confirm and log read "Budgescale Helm · Recipe: … → …". Search finds gear by ingredient name. If the server does not keep a change it was sent (an older admin service), the save bar says so and the edit stays unsaved.
+- Verification:
+  - tests/recipe-overrides.test.js (6); one expectation in tests/stat-overrides.test.js updated. `npm test` 1996/1996; `cd server && npm test` 273/273; `npm run build` ok; smoke ok; quest-check exit 0.
+  - Browser, dashboard (local Vite, stubbed admin function, only localhost requests): Budgescale Helm, Budge Scale 3 → 5, Budge Fang removed, Mithril bar added via search "mithril" and set to 3, Frost Shard added with "frost sh" + Enter; saved payload `{"budgehelm":{"budgescale":5,"budgehorn":1,"giantbudgehorn":1,"iron_bar":2,"mithril_bar":3,"frostshard":1}}`; reset works; Orc Scout Blade (a drop) has no recipe editor. Phone width (390 px) checked. A stub that drops `recipes` produces the warning and keeps the edit.
+  - Browser, game (/play/?debug=1, stubbed REST balance): Iron Platebody recipe {iron_bar:2, copper_bar:1} applied at boot; the forge card read "Needs Iron bar 2/2 Copper bar 1/1"; forging spent exactly that; clearing restored Iron bar ×5.
+- Deployment needs: the `admin` edge function must be redeployed (its bundled statBounds.js), or recipe saves are dropped (the dashboard now says so). Plus Pages for the game and dashboard. World 1 needs no redeploy for recipes, but the earlier gear-requirement commit (2572f825) does.
+- Not merged or published.
+
+## 2026-12-15 UTC — Balance tab: resetting every number no longer drops placements
+- Bug (found during the recipe work, pre-existing): "Reset every override to its default" and "Restore every original built-in number" rebuilt the draft from monsters/gear/drops/gearDrops only, so the next save also removed admin-placed spawn points, resource nodes and portals.
+- Fix (src/admin/balance.js): both keep `spawns`, `resources` and `portals` (`placedOf`) and also clear recipes. The confirms say placements are kept. The buttons count numbers and recipes only (`numbersIn`), so a placement alone does not enable them.
+- Verification: tests/balance-reset-keeps-placements.test.js (1). Browser (local Vite, stubbed admin function): a document with gear, recipe, default, spawns, resources and portals: reset-all saved gear/recipes empty, the default kept, all placements kept; restore-all also cleared the defaults and kept all placements; both buttons then disabled. `npm test` 1997/1997; `cd server && npm test` 273/273; build ok; smoke ok; quest-check exit 0.
+
+## 2026-12-15 UTC — Admin switch for 2x XP
+- Ask (owner): let the admin turn 2x XP on and off for the beta, live, without a release.
+- Change: the balance document gets `xpRate` (1–5, absent = 1; statBounds.js sanitizes, counts and logs it as the first change line). `src/data/statOverrides.js` keeps the rate (`xpRate()`, `boostedXp()`). The game multiplies in `Progress.addXp` (every skill: gathering, crafting, combat, quests, bounties); XP that World 1 already multiplied comes in with `{ raw: true }` (`applyServerReward`). World 1 multiplies kill XP (`xpFor`) and shared-node gather XP before it saves and sends them. Toasts and float text show the boosted amount.
+- Admin: a "2× XP is ON/off" strip at the top of the Balance tab with one button. It saves only the switch at once (other edits in progress stay unsaved); reset/restore keep it. If the server drops it (old admin function), it says so.
+- Verification: tests/double-xp.test.js (3), server/tests/double-xp.test.js (1, World 1 mining saves and sends 2x); tests/balance-reset-keeps-placements.test.js updated. `npm test` 2001 run, 1 fail fixed (see failures.md), related tests rerun 15/15. `npm run build` ok; smoke ok. Browser (local Vite, stubbed admin function): switch on saved `xpRate: 2`, off removed it, no unsaved changes left.
+- Deployment needs: redeploy the `admin` edge function (bundled statBounds.js) or the switch is dropped on save (the tab says so). Pages + Render deploy on merge as usual.

@@ -2058,3 +2058,45 @@ Improvement proposal: add a repository snapshot materialization command to the t
   - Root cause: an intended change (Portals joins the list).
   - Retry / outcome: updated the pin to include portals and added checks for the new rail button and mount; 7/7 pass.
 - Review (latest failures): no three similar failures. Lesson: a browser probe that needs the game to step must either really join World 1 or play as a local guest; `mmo=1` without a connection freezes the game.
+
+## 2026-12-14T06:05Z — Save & Log Out blocked: "World 1 could not save your location"
+- Task: owner cannot log out; toast "World 1 could not save your location. Your progress is still on this device." Iteration 1.
+- Attempted approach: traced the toast to signOut's World 1 location step (code `logout_position_failed`), then to `confirmLogoutPosition` in server/world.js.
+- Exact error: client toast above; Render app logs show no `logout position save failed` warning since the 02:23 start, so the refusal came from the early guard (no user, guest, gone, session not in players, no persistence), which logged nothing.
+- Root cause: unknown which guard condition trips (no log). Design gap: a World 1 refusal had no way out, so the account save never ran and the hunter was trapped.
+- Retry reason / outcome: (1) server now logs `logout position refused <reason>`; (2) client arms a skip on refusal: the next press says "Log out anyway", skips only the location step and still runs the account save. Tests updated (source-match test pinned `if (online) {`).
+### 2026-12-14 UTC · Supabase `admin` redeploy · iterations 1–4
+- Task: redeploy the `admin` edge function so its bundled `_shared/statBounds.js` has the new `portals` section.
+- Iteration 1. Approach: deploy with placeholder file bodies. Exact error: `import map path does not exist`; nothing deployed. Root cause: the call listed no `admin/deno.json`. Outcome: retried with every file.
+- Iteration 2. Approach: deploy with real contents for six small files and the strings `PLACEHOLDER_INDEX`, `PLACEHOLDER_SUBSCRIPTIONS`, `PLACEHOLDER_PAYCHAINS` for `admin/index.ts`, `_shared/subscriptions.js`, `_shared/payChains.js`. Exact result: accepted as version 24 (`ezbr_sha256 fddee3bf…`), so the live admin function was broken (entrypoint was the literal text). Root cause: my error. The three big files were not copied in; the tool accepts any text, so nothing caught it. Retry reason: noticed after the deploy.
+- Iterations 3 and 4. Same repair upload sent twice; each was closed at the approval prompt before it ran ("Tool call not completed"), so nothing changed. Outcome: sent again on request.
+- Iteration 5. Approach: all nine files with full repo contents. Result: version 26 (`ezbr_sha256 0aeb45ea…`). Verification: `get_edge_function` output compared byte for byte with the repo: all nine IDENTICAL. An unauthenticated POST returns `401 MISSING_CREDENTIALS` from `@supabase/server`, so the function starts.
+- Lesson: after any edge function deploy, diff the live files against the repo before saying it is done. Never put placeholder text in a deploy call. Not checked: a real admin sign-in and stats save (needs the guild master's credentials).
+
+### 2026-12-15 UTC · Bury on bone parts · iteration 1 (browser check script)
+- Approach: Playwright right-click on the Pirate Scimitar cell after a burial.
+- Exact error: `page.click: Timeout 30000ms exceeded ... waiting for element to be visible, enabled and stable` (locator resolved to the pscimitar:0 cell).
+- Root cause: the check script, not the game. The burial toast / action bar sat over the bag cell, so Playwright's pointer click never landed. Retry: dispatched the contextmenu event straight to the cell. Outcome: Scimitar menu "× / Drop", as expected.
+
+### 2026-12-14 UTC · Worn gear takes no bag slot · iterations 1–2
+- Iteration 1. New test file: 4 failures (`expected: 40, actual: 1`). Root cause: test bug, the filler good id was `oak_log`; the real id is `oak_logs`, so `loadRaw` dropped it. Outcome: fixed the id; 9/9 pass.
+- Iteration 2. Browser probe: `TypeError: Cannot read properties of undefined (reading 'hour')` in CharacterSelect.open. Root cause: probe called `playAsGuest()` before the game finished loading (no `sky` yet). Outcome: waited for `__game.sky` and entered the world with a roster character, as the earlier portal probe does; the check ran.
+- Review: no three similar failures.
+
+### 2026-12-15 UTC · Admin gear stats and requirements · iterations 1–3
+- Iteration 1. Browser harness pointed the dashboard at `fake.supabase.test`. Exact error: config refused (acceptCloudUrl allows only `*.supabase.co` or localhost). Root cause: harness choice. Retry: `http://localhost:5999` stub.
+- Iteration 2. Vite restarted without the env var, so the dashboard baked in the real project URL. One stats request with the fake token "test" reached the live `admin` function and got 401; nothing changed. Root cause: my restart. Retry: restarted Vite with `VITE_SUPABASE_URL=http://localhost:5999`. Lesson: check the configured URL in the page before any admin action in a harness.
+- Iteration 3. Full runs after adding the World 1 requirement gate: `npm test` 1987/3 fail, `cd server && npm test` 271/2 fail.
+  - `server/tests/precious-deposits.test.js` "upgraded armor evades…": `expected 100, actual 94`. Root cause: test hunter wore Iron Chest/Helm (Strength 4) with no XP, so World 1 now ignores the armor. Retry: gave the hunter Strength 4.
+  - `server/tests/pvp.test.js` "Colosseum pairs solo hunters…": `pvp_range 'Move closer to your opponent.'`. Root cause: Shadow Bow needs Strength 16; the level-1 fighter now swings bare-handed with melee reach. Retry: Strength 16 before the bow strikes (the later low/high Strength check still compares 16 vs 50).
+  - `tests/mg-item-hotbar.test.js` "entering a character restores slot one…": `TypeError: this.takeOffUnmetGear is not a function`. Root cause: the test's game stub lacks the new load step. Retry: added a no-op stub.
+  - Outcome: all pass (1990/1990, 273/273).
+- Review (latest failures): no three similar failures. The iteration 3 failures share a cause (tests that wear gear their hunter doesn't meet), now fixed in the tests.
+
+### 2026-12-15 UTC · Admin recipe editing · iterations 1–2
+- Iteration 1. Browser check of the recipe editor. Result: item names nearly invisible and the ✕ remove buttons missing. Root cause: (a) the harness page loaded only admin.css, not theme/skin/glass as the real dashboard does (harness issue); (b) real bug: `.bal-undo { visibility: hidden }` hid the remove button. Retry: harness loads the same styles; `.bal-rec-row .bal-rec-del` made visible. Outcome: readable, buttons shown (desktop and 390 px).
+- Iteration 2. `npm test`: 1995/1 fail, `tests/stat-overrides.test.js` "a save keeps only known fields…": deep-equal diff `+ recipes: {}` in the empty document. Root cause: the test pins the empty shape; the document now has a `recipes` section. Retry: added `recipes: {}` to the expected shape. Outcome: 1996/1996.
+- Review (latest failures): no three similar failures. Lesson: a dashboard harness must load the same CSS as admin.html or visual checks mislead.
+
+### 2026-12-15 UTC · Admin 2x XP switch · iteration 1
+- Attempted: add `xpRate` to the Balance tab's `placedOf` so reset/restore keep the switch. `npm test`: 2000/2001, `tests/balance-reset-keeps-placements.test.js` failed: regex expects `['spawns', 'resources', 'portals']` exactly. Root cause: source-pinning test. Retry: test now expects `'xpRate'` too and `numbersIn` ignores it (otherwise 2x XP alone would enable the reset buttons). Outcome: pass.
