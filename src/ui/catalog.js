@@ -23,6 +23,9 @@ function dropLine(g, m) {
   return `Only ${m.name} drops this, ${pct} of kills. It cannot be forged.`;
 }
 
+/** The class a lone armor piece is shown on. Worn armor covers the class's own clothes, so any class looks the same. */
+const THUMB_KIT = 'warrior';
+
 /* ------------------------------------------------------------------ */
 /* Offscreen 3D stage: renders the same in-game models to 2D canvases   */
 /* ------------------------------------------------------------------ */
@@ -137,7 +140,9 @@ export function buildSubject(spec, silhouette) {
       legs: ['legL', 'legR'],
       boots: ['legL', 'legR'],
     }[g.slot];
-    const h = buildHumanoid({ armor: { [g.slot]: g.set }, parts: keep, ...(g.slot === 'helm' ? {} : { hero: false }), hd: true });
+    // Worn on the same realistic body the hunters wear in the world (player.js), so a redesigned set shows here,
+    // in the bag, the Forge and the admin Balance tab exactly as it looks in game, not on the old block figure.
+    const h = buildHumanoid({ armor: { [g.slot]: g.set }, parts: keep, ...(g.slot === 'helm' ? {} : { hero: false }), hd: true, style: 'real', kit: THUMB_KIT });
     for (const part of ['head', 'torso', 'armL', 'armR', 'legL', 'legR']) if (!keep.includes(part)) removePart(h[part]);
     h.shieldG?.parent?.remove(h.shieldG);
     tilt.add(h.root);

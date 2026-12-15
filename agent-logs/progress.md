@@ -4534,3 +4534,9 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Admin: a "2× XP is ON/off" strip at the top of the Balance tab with one button. It saves only the switch at once (other edits in progress stay unsaved); reset/restore keep it. If the server drops it (old admin function), it says so.
 - Verification: tests/double-xp.test.js (3), server/tests/double-xp.test.js (1, World 1 mining saves and sends 2x); tests/balance-reset-keeps-placements.test.js updated. `npm test` 2001 run, 1 fail fixed (see failures.md), related tests rerun 15/15. `npm run build` ok; smoke ok. Browser (local Vite, stubbed admin function): switch on saved `xpRate: 2`, off removed it, no unsaved changes left.
 - Deployment needs: redeploy the `admin` edge function (bundled statBounds.js) or the switch is dropped on save (the tab says so). Pages + Render deploy on merge as usual.
+
+## 2026-12-15 UTC — Armor renders in the admin (and bag/Forge) match the game
+- Ask (owner): the admin dashboard showed old armor/weapon renders instead of the latest redesigns.
+- Cause: armor thumbnails (src/ui/catalog.js `buildSubject`, kind `armor`) built the old block figure, while hunters in the world wear the realistic body (`style: 'real'`, player.js). Recent armor redesigns are fitted to the real rig, so the cards showed the old shapes. Weapon renders already use the same `buildHeld` as the game, so they follow every merge.
+- Change: armor piece thumbnails use `style: 'real'` with a fixed kit (`THUMB_KIT = 'warrior'`). Admin Balance cards, bag icons and Forge pictures all share this renderer.
+- Verification: local Vite + Playwright render of Budge Dragon, Volcanum plate and Volcanum cloth pieces before/after (agent-logs/thumb-real-shots/before-after.png). `npm test` 2009/2009; `npm run build` ok.
