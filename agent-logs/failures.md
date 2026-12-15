@@ -18,6 +18,19 @@
 - npm test produced no new output for over two minutes after “a purse has no ceiling: gold past the old 1,000,000 limit trades in full”. No error was printed. The cause is unconfirmed. The next file, world-trees.test.js, has timing-sensitive checks and closes its socket only at the end. Its independent run with Node's --test-force-exit passed. Started the remaining files with the same flag to retrieve complete results.
 - 2026-12-13 06:09 UTC, tester iteration 2 outcome. Stopped the original local run after 219 passes and no further output. The separate remainder reached 714 passes before output stopped after “okFetch helper shape matches parseCloudJson”. Neither log printed a test failure. The cause remains unconfirmed. Stopped the redundant local run once GitHub Actions job 150956165443 verified 1,949/1,949 passing on the PR.
 
+### Adamite armor · 2026-12-14 UTC
+
+- 06:14 UTC, iteration 1. The assembled HD chest had three components. Two corners at the sides of the waist lost contact when rounded. Replaying the first draft against the new regression returned `detached rounded chest trim` with 31,030 connected cells of 31,034. Iteration 2 inset the plate edges on rows 5–8 to preserve contact. The rounded chest now has one component and all 32 focused checks pass.
+- 06:16 UTC, iteration 2, comparison rendering. `Error: Input file is missing: after-adamite-rear.png`. The layout step reached the rear view before rendering had finished. Waited for the renderer to finish and reran only outstanding layout jobs.
+
+### Adamite recovery · 2026-12-15 UTC
+
+- 11:14, recovery 1. The scratch mirror reported `could not read Username` during a read-only branch lookup. GitHub had no original branch at the start of this session. Found the implementation SHA in the original local handoff, verified it through GitHub and restored that branch. The five local file hashes match the original commit.
+- 11:16, build 1. The optional lookup for origin/main printed `fatal: Needed a single revision` on the local snapshot. The production build succeeded. A second build with an explicit VITE_BUILD_ID emitted the expected 735774b tag.
+- 11:17, browser 1. The Chromium launcher failed with `/usr/lib/chromium/chromium: not found`. Its target was absent in this environment. A temporary headless Chromium with SwiftShader started successfully without a game dependency change.
+- 11:18, browser 2. Vite reported `outside of Vite serving allow list` for two font requests because the snapshot shared its dependency folder with an earlier workspace. Retested with a private copy of the same dependencies.
+- 11:19, browser 2. The attack probe returned `[true, "attack", false, true]` for success, state, wrist visibility and back visibility. A newly created local hunter did not meet the Adamite hammer requirement, so the hotbar refused to draw it. At 11:22 UTC confirmed meetsReq was false at level 1 and true at level 70. The eligible hunter drew the hammer and shield correctly on attack. The second launch also loaded the fonts locally.
+
 ## 2026-12-08 UTC — join queue, iteration 4 (rebase #499)
 
 - Timestamp: 2026-12-08T13:10Z

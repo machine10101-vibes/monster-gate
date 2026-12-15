@@ -760,6 +760,8 @@ export function buildHumanoid(o = {}) {
   // Keep the Bulwark’s crown above its tusks on the reversed back mount.
   if (c.armor?.shield === 'varkarnset') shieldBack.rotation.y = Math.PI;
   shieldBack.rotation.x = -Math.PI / 2;
+  // The back mount faces the opposite way. Keep the scarab's sun above its wings.
+  if (c.armor?.shield === 'adamite') shieldBack.rotation.y = Math.PI;
   if (c.armor?.shield) {
     shieldBack.add(buildThemedShield(c.armor.shield, mat));
     const bounds = new THREE.Box3().setFromObject(shieldBack);
