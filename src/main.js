@@ -118,6 +118,7 @@ import { Catalog } from './ui/catalog.js';
 import { Gathering } from './systems/gather.js';
 import { tickBuryGraves } from './systems/buryFx.js';
 import { GOODS, LEVEL_SKILLS } from './data/gathering.js';
+import { boostedXp } from './data/statOverrides.js';
 import { applyResourcePoints, updateGatherSites } from './world/gatherSite.js';
 import { MONSTERS, MATERIALS, GEAR_DROPS, gearById, gearSalePrice } from './data/catalog.js';
 import { boneOf } from './data/bones.js';
@@ -3549,11 +3550,11 @@ class Game {
     };
     if (xp > 0) {
       for (const [id, n] of splitWhole(Math.round(xp), this.progress.trainFocus)) give(id, n);
-      this.hud.toast(`+${Math.round(xp)} combat XP`, 2200);
+      this.hud.toast(`+${Math.round(boostedXp(xp))} combat XP`, 2200);
     }
     for (const [id, n] of Object.entries(skillXp || {})) {
       give(id, n);
-      this.hud.toast(`+${Math.round(n)} ${LEVEL_SKILLS[id]?.name || id} XP`, 2200);
+      this.hud.toast(`+${Math.round(boostedXp(n))} ${LEVEL_SKILLS[id]?.name || id} XP`, 2200);
     }
     for (const [id, level] of ups) this.hud.banner('Level up', `${LEVEL_SKILLS[id]?.name || id} ${level}`, 2600);
     if (ups.length) this.syncVitals?.();
@@ -4926,7 +4927,8 @@ class Game {
     const amount = Math.floor(Number(reward.amount));
     if (reward.kind === 'gold') { this.worldGold(amount); return; }
     if (reward.kind === 'xp') {
-      const levelled = this.progress.addXp(String(reward.id), amount);
+      // World 1 already applied the double XP multiplier to what it saved and sent.
+      const levelled = this.progress.addXp(String(reward.id), amount, { raw: true });
       // The same level-up as any other: banner, toast and the burst in the world that nearby hunters see too.
       if (levelled && this.gather?.levelUp && LEVEL_SKILLS[String(reward.id)]) this.gather.levelUp(String(reward.id), levelled);
       else if (levelled) this.hud.banner('Level up', `${reward.id} ${levelled}`, 2600);

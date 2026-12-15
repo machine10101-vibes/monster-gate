@@ -16,7 +16,7 @@
  * the ledger's live refresh.
  */
 import { loadStats, saveStats } from './api.js';
-import { GEAR_BONUS_FIELDS, GEAR_FIELDS, GEAR_REQ_FIELDS, MONSTER_FIELDS, RECIPE_MAX_ITEMS, RECIPE_QTY, describeStatChanges, sanitizeStatOverrides, countStatOverrides, countStatDefaults } from '../../supabase/functions/_shared/statBounds.js';
+import { GEAR_BONUS_FIELDS, GEAR_FIELDS, GEAR_REQ_FIELDS, MONSTER_FIELDS, RECIPE_MAX_ITEMS, RECIPE_QTY, cleanXpRate, describeStatChanges, sanitizeStatOverrides, countStatOverrides, countStatDefaults } from '../../supabase/functions/_shared/statBounds.js';
 import { describeBalance, gearGroup, levelBand } from './balanceAudit.js';
 import { esc } from './view.js';
 
@@ -189,8 +189,8 @@ export async function mountBalance(stage, session) {
    * document but are not numbers, so resetting or restoring the numbers here must keep them.
    */
   /** How many numbers and recipes a document overrides, leaving placements out. */
-  const numbersIn = (doc) => countStatOverrides({ ...sanitizeStatOverrides(doc), spawns: null, resources: null, portals: null });
-  const placedOf = (doc) => Object.fromEntries(['spawns', 'resources', 'portals'].filter((k) => doc?.[k]).map((k) => [k, clone(doc[k])]));
+  const numbersIn = (doc) => countStatOverrides({ ...sanitizeStatOverrides(doc), spawns: null, resources: null, portals: null, xpRate: null });
+  const placedOf = (doc) => Object.fromEntries(['spawns', 'resources', 'portals', 'xpRate'].filter((k) => doc?.[k]).map((k) => [k, clone(doc[k])]));
 
   /* -------------------------------- recipes -------------------------------- */
   const itemName = (id) => cat.itemNames[id] || cat.drops.flatMap((d) => d.rows).find((r) => r.item === id)?.name || id;
@@ -572,6 +572,8 @@ export async function mountBalance(stage, session) {
    * "gear.orcblade.reqLevel: default -> 30". Lines it does not know (spawns, resources, portals) stay as they are.
    */
   function readable(line) {
+    const x = /^xpRate: (.+)x -> (.+)x$/.exec(String(line));
+    if (x) return `Skill XP rate: ${x[1]}× → ${x[2]}×${Number(x[2]) > 1 ? ' (double XP on)' : ' (double XP off)'}`;
     const r = /^(defaults\.)?recipes\.([a-z0-9_]+): (.+) -> (.+)$/.exec(String(line));
     if (r) {
       const [, def, id, a, b] = r;
@@ -614,6 +616,15 @@ export async function mountBalance(stage, session) {
       <span class="bal-msg ${ui.error ? 'bad' : ''}" role="status">${esc(ui.error || ui.message)}</span>`;
   }
 
+  /** The double XP switch: saved on its own the moment it is flipped, whatever else is being edited. */
+  function xpHtml() {
+    const on = cleanXpRate(saved.xpRate) > 1;
+    return `<div class="bal-xp-text"><b>2× XP is ${on ? 'ON' : 'off'}</b><span>${on
+      ? 'Every hunter earns double skill XP (gathering, crafting, combat, quests) on World 1 and in solo play.'
+      : 'Turn it on to give every hunter double skill XP. It goes live within about a minute, no release needed.'}</span></div>
+      <button type="button" class="act${on ? ' warn' : ''}" data-bal="xp-toggle" aria-pressed="${on ? 'true' : 'false'}" ${ui.saving ? 'disabled' : ''}>${on ? 'Turn 2× XP off' : 'Turn 2× XP on'}</button>`;
+  }
+
   function topHtml() {
     const tabs = SECTIONS.map(([id, label]) => `<button type="button" class="chip${ui.section === id ? ' on' : ''}" data-bal="section" data-v="${id}">${id === 'gaps' ? `Gaps (${cat.gaps.length})` : label}</button>`).join('');
     const bandTabs = ui.section === 'monsters' || ui.section === 'drops'
@@ -653,7 +664,8 @@ export async function mountBalance(stage, session) {
 
   function draw() {
     root.className = `balance-root pane-${ui.pane}`;
-    root.innerHTML = `<div class="bal-top mg-frame">${topHtml()}</div>
+    root.innerHTML = `<div class="bal-xp mg-frame${cleanXpRate(saved.xpRate) > 1 ? ' on' : ''}" id="bal-xp">${xpHtml()}</div>
+      <div class="bal-top mg-frame">${topHtml()}</div>
       <div class="bal-main">
         <div class="bal-list-col"><div class="bal-list" id="bal-list">${listHtml()}</div></div>
         <div class="bal-detail-col"><div class="bal-detail mg-frame" id="bal-detail">${detailHtml()}</div></div>
@@ -820,7 +832,36 @@ export async function mountBalance(stage, session) {
     if (!btn) return;
     event.stopPropagation();
     const act = btn.dataset.bal;
-    if (act === 'step') {
+    if (act === 'xp-toggle') {
+      if (ui.saving) return;
+      const turnOn = cleanXpRate(saved.xpRate) <= 1;
+      if (!confirm(turnOn
+        ? 'Turn on 2× XP for every hunter? World 1 and every game pick it up within about a minute.'
+        : 'Turn 2× XP off? Hunters go back to normal skill XP within about a minute.')) return;
+      // Only the switch is saved: what was last saved, with the new rate. Other edits in progress stay unsaved.
+      const next = sanitizeStatOverrides({ ...clone(saved), xpRate: turnOn ? 2 : 1 });
+      ui.saving = true;
+      ui.error = '';
+      drawSave();
+      try {
+        const result = await saveStats(session, next, version);
+        saved = sanitizeStatOverrides(result.overrides);
+        version = Number(result.version) || version;
+        if (cleanXpRate(saved.xpRate) !== cleanXpRate(next.xpRate)) {
+          ui.error = 'The server did not keep the 2× XP switch. The admin service needs updating (deploy the admin function) before it can be saved.';
+        } else {
+          ui.message = turnOn ? `2× XP is on (version ${version}). Live within about a minute.` : `2× XP is off (version ${version}). Live within about a minute.`;
+        }
+        if (cleanXpRate(saved.xpRate) > 1) draft.xpRate = saved.xpRate;
+        else delete draft.xpRate;
+        const fresh = await loadStats(session).catch(() => null);
+        if (fresh) log = fresh.log || log;
+      } catch (err) {
+        ui.error = err.message || 'The 2× XP switch could not be saved.';
+      }
+      ui.saving = false;
+      draw();
+    } else if (act === 'step') {
       const list = cards();
       const i = list.findIndex((c) => c.id === ui.sel[ui.section]);
       const next = list[i + Number(btn.dataset.v)];

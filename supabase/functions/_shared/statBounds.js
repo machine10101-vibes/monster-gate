@@ -13,6 +13,7 @@
  *              built-in one (cleanRecipes). Whether an id is a real material is checked where it is used.
  *   spawns     { remove, add }: World 1 monster posts taken away or added (cleanSpawns).
  *   resources  { remove, add }: ore rocks, trees and fishing spots taken away or added (cleanResources).
+ *   xpRate     how many times the normal skill XP every hunter earns (2 = double XP), 1 to 5. Absent means 1.
  *   defaults   { monsters, gear, drops, gearDrops, recipes }: the guild master's own defaults, the same shape. A value
  *              here replaces the built-in number as the default; an override above wins over both.
  * reqLevel is the Strength requirement (its name predates the other four). reqSmith is the Smithing level needed
@@ -283,6 +284,23 @@ function layer(raw) {
 
 const emptyLayer = () => ({ monsters: {}, gear: {}, drops: {}, gearDrops: {}, recipes: {} });
 
+/** The skill XP multiplier the guild master can switch on (2 = a double XP event). */
+export const XP_RATE = { min: 1, max: 5 };
+
+/** A clean XP multiplier: 1 to 5, one decimal. Anything else is the normal rate, 1. */
+export function cleanXpRate(raw) {
+  const n = Number(raw);
+  if (raw == null || raw === '' || !Number.isFinite(n)) return 1;
+  return Math.min(XP_RATE.max, Math.max(XP_RATE.min, Math.round(n * 10) / 10));
+}
+
+/** XP after the guild master's multiplier, rounded to the tenth the game keeps. */
+export function boostXp(amount, rate) {
+  const n = Number(amount) || 0;
+  const r = cleanXpRate(rate);
+  return r === 1 ? n : Math.round(n * r * 10) / 10;
+}
+
 /** The clean document for anything a client or the ledger sends; unknown shapes become an empty override. */
 export function sanitizeStatOverrides(raw) {
   const doc = { ...layer(raw), defaults: layer(raw?.defaults) };
@@ -292,6 +310,8 @@ export function sanitizeStatOverrides(raw) {
   if (resources.remove.length || resources.add.length) doc.resources = resources;
   const portals = cleanPortals(raw?.portals);
   if (portals.add.length) doc.portals = portals;
+  const xpRate = cleanXpRate(raw?.xpRate);
+  if (xpRate !== 1) doc.xpRate = xpRate;
   if (countStatOverrides(doc) + countLayer(doc.defaults) > MAX_ENTRIES) return { ...emptyLayer(), defaults: emptyLayer() };
   return doc;
 }
@@ -306,7 +326,8 @@ function countLayer(doc) {
 /** How many values the overrides change (not counting the guild master's defaults). */
 export function countStatOverrides(doc) {
   return countLayer(doc) + (doc?.spawns?.remove?.length || 0) + (doc?.spawns?.add?.length || 0)
-    + (doc?.resources?.remove?.length || 0) + (doc?.resources?.add?.length || 0) + (doc?.portals?.add?.length || 0);
+    + (doc?.resources?.remove?.length || 0) + (doc?.resources?.add?.length || 0) + (doc?.portals?.add?.length || 0)
+    + (cleanXpRate(doc?.xpRate) !== 1 ? 1 : 0);
 }
 
 /** How many of the guild master's own defaults the document holds. */
@@ -331,6 +352,10 @@ export function effectiveStatLayer(raw) {
 /** Short lines saying what changed between two documents, for the change log (at most 40). */
 export function describeStatChanges(before, after) {
   const lines = [];
+  // First, so the 40-line cap can never hide it.
+  const xa = cleanXpRate(before?.xpRate);
+  const xb = cleanXpRate(after?.xpRate);
+  if (xa !== xb) lines.push(`xpRate: ${xa}x -> ${xb}x`);
   const walk = (prefix, a0, b0) => {
     for (const key of SECTIONS) {
       const ids = new Set([...Object.keys(a0?.[key] || {}), ...Object.keys(b0?.[key] || {})]);
