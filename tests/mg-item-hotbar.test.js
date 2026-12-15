@@ -55,6 +55,7 @@ test('entering a character restores slot one from the saved hunt before drawing 
   const game = {
     progress: { gold: 0, data: { itemHotbar: [{ id: 'potion' }, { id: 'blade', equipped: true }] }, hasStock: () => false },
     journal: { rebind() {} }, bounties: { rebind() {} },
+    takeOffUnmetGear() { return []; },
     applyGear() { this.items[0] = { ...this.items[0], _equippedWeapon: true }; },
     restoreItemHotbar: method('restoreItemHotbar'),
     hud: { buildHotbar(items) { rendered = items.map((item) => item.id); } },

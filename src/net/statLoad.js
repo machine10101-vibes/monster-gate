@@ -8,6 +8,15 @@ import { DEFS } from '../entities/monsters.js';
  * balance when the database cannot be reached. World 1 reads the same row on its own.
  */
 const CACHE_KEY = 'mg-stat-overrides';
+// Told after a new balance is applied (the game takes off gear it no longer meets and rebuilds its numbers).
+let onApplied = null;
+const applied = () => {
+  try {
+    onApplied?.();
+  } catch (err) {
+    console.warn('balance', err);
+  }
+};
 const REFRESH_MS = 10 * 60 * 1000;
 
 function readCache() {
@@ -50,14 +59,20 @@ export async function refreshStatOverrides() {
     if (version === appliedStatVersion()) return false;
     applyStatOverrides(row.data, { defs: DEFS, version });
     writeCache({ data: row.data, version });
+    applied();
     return true;
   } catch {
     return false;
   }
 }
 
-/** Apply the cache now, fetch the live balance, and keep checking while the game is open. */
-export function startStatOverrides() {
+/**
+ * Apply the cache now, fetch the live balance, and keep checking while the game is open. World 1 also says when
+ * the guild master saved a new balance (a `balance` frame), and the game then asks at once (refreshStatOverrides).
+ * `onChange` runs after every new balance is applied.
+ */
+export function startStatOverrides(onChange = null) {
+  onApplied = typeof onChange === 'function' ? onChange : null;
   applyCachedStatOverrides();
   void refreshStatOverrides();
   const timer = setInterval(() => void refreshStatOverrides(), REFRESH_MS);

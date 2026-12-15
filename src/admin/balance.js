@@ -16,7 +16,7 @@
  * the ledger's live refresh.
  */
 import { loadStats, saveStats } from './api.js';
-import { GEAR_BONUS_FIELDS, GEAR_FIELDS, GEAR_REQ_FIELDS, MONSTER_FIELDS, describeStatChanges, sanitizeStatOverrides, countStatOverrides, countStatDefaults } from '../../supabase/functions/_shared/statBounds.js';
+import { GEAR_BONUS_FIELDS, GEAR_FIELDS, GEAR_REQ_FIELDS, MONSTER_FIELDS, RECIPE_MAX_ITEMS, RECIPE_QTY, describeStatChanges, sanitizeStatOverrides, countStatOverrides, countStatDefaults } from '../../supabase/functions/_shared/statBounds.js';
 import { describeBalance, gearGroup, levelBand } from './balanceAudit.js';
 import { esc } from './view.js';
 
@@ -36,12 +36,14 @@ function loadCatalog() {
       import('../data/catalog.js'),
       import('../entities/monsters.js'),
       import('../../server/content.js'),
+      import('../data/gathering.js'),
+      import('../data/statOverrides.js'),
       // The game's own thumbnails. Without them the cards keep a letter, so the sheet still works.
       import('../ui/catalog.js').catch((err) => {
         console.warn('balance: 3D thumbnails unavailable', err);
         return null;
       }),
-    ]).then(([cat, mon, srv, thumbs]) => {
+    ]).then(([cat, mon, srv, gathering, overrides, thumbs]) => {
       const defs = mon.DEFS;
       const sheet = describeBalance(defs);
       const monsters = cat.MONSTERS.map((m) => {
@@ -72,7 +74,7 @@ function loadCatalog() {
         const forged = !g.found && Object.keys(g.recipe || {}).length > 0;
         if (forged) base.reqSmith = Number(g.reqSmith) || 1;
         const group = gearGroup(g);
-        return { id: g.id, name: g.name, type: group, sub: g.type === 'weapon' ? (cat.WEAPON_LABEL[g.wtype] || g.wtype) : `${g.slot || 'armor'}`, thumb: thumbOfGear(g), base, dossier: sheet.gear[g.id] };
+        return { id: g.id, name: g.name, type: group, set: g.set || null, recipe: forged ? { ...g.recipe } : null, sub: g.type === 'weapon' ? (cat.WEAPON_LABEL[g.wtype] || g.wtype) : `${g.slot || 'armor'}`, thumb: thumbOfGear(g), base, dossier: sheet.gear[g.id] };
       });
       const names = new Map(cat.MONSTERS.map((m) => [m.id, m.name]));
       const monsterThumb = new Map(monsters.map((m) => [m.id, m.thumb]));
@@ -102,10 +104,48 @@ function loadCatalog() {
         sub: `${g.rows.length} drop${g.rows.length === 1 ? '' : 's'}`,
         dossier: sheet.monsters[g.id],
       }));
-      return { monsters, gear, drops, gaps: sheet.gaps, thumbs };
+      const setNames = Object.fromEntries((cat.SETS || []).map((x) => [x.id, x.name]));
+      // Everything a recipe may ask for, grouped the way a smith thinks of it: monster parts, then bag goods.
+      const rawItems = [];
+      for (const [id, m] of Object.entries(cat.MATERIALS)) {
+        if (overrides.isRecipeItem(id)) rawItems.push({ id, name: m.name || id, group: 'Monster parts', thumb: { kind: 'material', id } });
+      }
+      for (const kind of overrides.RECIPE_GOOD_KINDS) {
+        const list = Object.entries(gathering.GOODS).filter(([id, g]) => g.kind === kind && overrides.isRecipeItem(id));
+        list.sort((a, b) => (a[1].grade || 0) - (b[1].grade || 0) || a[1].name.localeCompare(b[1].name));
+        for (const [id, g] of list) rawItems.push({ id, name: g.name || id, group: GOOD_GROUP[kind] || kind, thumb: { kind: 'good', id } });
+      }
+      const itemNames = Object.fromEntries(rawItems.map((r) => [r.id, r.name]));
+      return { monsters, gear, drops, gaps: sheet.gaps, thumbs, setNames, rawItems, itemNames };
     });
   }
   return catalogPromise;
+}
+
+/**
+ * What each gear box is called on this screen. The shared labels (statBounds.js) are short because the game also
+ * shows the requirement ones ("Requires Strength 30"); here a box says what it is and in which unit.
+ */
+const GEAR_LABEL = {
+  dmg: 'Damage',
+  reach: 'Reach (m)',
+  arc: 'Swing arc (radians; 3.14 = half circle)',
+  dur: 'Swing time (s)',
+  hit: 'Hit delay (s)',
+  stam: 'Stamina cost per swing',
+  knock: 'Knockback',
+  def: 'Armor defense',
+  reqSmith: 'Smithing level',
+};
+/** The picker's group names for each kind of bag good a recipe may use. */
+const GOOD_GROUP = { bar: 'Bars', ore: 'Ores', log: 'Logs', part: 'Fletching parts', essence: 'Essences', bones: 'Bones' };
+const REQ_SHORT = { reqAttack: 'Att', reqLevel: 'Str', reqDefense: 'Def', reqAgility: 'Agi', reqSpirit: 'Spi' };
+
+/** A box's label: gear stats with their unit, requirements as "<Stat> level", monsters as they are. */
+function labelOf(sec, f, spec) {
+  if (sec !== 'gear') return spec?.label || f;
+  if (spec?.req) return `${spec.label} level`;
+  return GEAR_LABEL[f] || spec?.label || f;
 }
 
 const clone = (doc) => JSON.parse(JSON.stringify(doc));
@@ -125,7 +165,7 @@ export async function mountBalance(stage, session) {
   }
   const focusId = stage.dataset.balanceFocus || '';
   delete stage.dataset.balanceFocus;
-  const ui = { section: 'monsters', q: '', type: 'all', kind: 'all', sort: 'level', band: 'all', changedOnly: false, gapsOnly: false, shown: PAGE, sel: {}, pane: 'list', saving: false, message: '', error: '' };
+  const ui = { section: 'monsters', q: '', type: 'all', kind: 'all', sort: 'level', band: 'all', changedOnly: false, gapsOnly: false, shown: PAGE, sel: {}, pane: 'list', saving: false, message: '', error: '', recPick: '', recQ: '' };
   let saved = sanitizeStatOverrides(server.overrides);
   let version = Number(server.version) || 0;
   let log = server.log || [];
@@ -135,7 +175,8 @@ export async function mountBalance(stage, session) {
   const rowDraft = (sec, id) => draft[sec]?.[id] || {};
   const rowDefault = (sec, id) => draft.defaults?.[sec]?.[id] || {};
   const sectionsOf = () => (ui.section === 'drops' ? ['drops', 'gearDrops'] : [ui.section]);
-  const defaultsOf = (card) => sectionsOf().reduce((n, sec) => n + Object.keys(rowDefault(sec, card.id)).length, 0);
+  const defaultsOf = (card) => sectionsOf().reduce((n, sec) => n + Object.keys(rowDefault(sec, card.id)).length, 0)
+    + (ui.section === 'gear' && draft.defaults?.recipes?.[card.id] ? 1 : 0);
 
   /** The built-in number for one value of a card (drops: the drop chance). */
   function builtIn(sec, card, f) {
@@ -143,9 +184,40 @@ export async function mountBalance(stage, session) {
     return card.base[f];
   }
 
+  /**
+   * What the Spawn Points and Portals tabs placed: monster posts, gathering nodes and portals. They share this
+   * document but are not numbers, so resetting or restoring the numbers here must keep them.
+   */
+  /** How many numbers and recipes a document overrides, leaving placements out. */
+  const numbersIn = (doc) => countStatOverrides({ ...sanitizeStatOverrides(doc), spawns: null, resources: null, portals: null });
+  const placedOf = (doc) => Object.fromEntries(['spawns', 'resources', 'portals'].filter((k) => doc?.[k]).map((k) => [k, clone(doc[k])]));
+
+  /* -------------------------------- recipes -------------------------------- */
+  const itemName = (id) => cat.itemNames[id] || cat.drops.flatMap((d) => d.rows).find((r) => r.item === id)?.name || id;
+  /** The recipe a reset goes back to: the guild master's default, else the built-in one. */
+  const recipeDefault = (c) => draft.defaults?.recipes?.[c.id] || c.recipe || {};
+  /** The recipe hunters will see after a save. */
+  const recipeNow = (c) => draft.recipes?.[c.id] || recipeDefault(c);
+  const recipeKey = (r) => Object.entries(r || {}).sort(([a], [b]) => a.localeCompare(b)).map(([id, n]) => `${id}:${n}`).join(',');
+  const recipeList = (r) => Object.entries(r || {}).map(([id, n]) => `${itemName(id)} ×${n}`).join(', ');
+  /** Keep a new recipe for this piece. A recipe equal to its default is no edit; an empty one is never kept. */
+  function setRecipe(c, next) {
+    if (!c?.recipe || !Object.keys(next).length) return false;
+    draft.recipes = draft.recipes || {};
+    if (recipeKey(next) === recipeKey(recipeDefault(c))) delete draft.recipes[c.id];
+    else draft.recipes[c.id] = next;
+    return true;
+  }
+
   /** Make a card's current numbers its new defaults: the overrides move into the defaults layer. */
   function makeDefault(card) {
     draft.defaults = draft.defaults || {};
+    if (ui.section === 'gear' && draft.recipes?.[card.id]) {
+      const layer = (draft.defaults.recipes = draft.defaults.recipes || {});
+      if (recipeKey(draft.recipes[card.id]) === recipeKey(card.recipe)) delete layer[card.id];
+      else layer[card.id] = draft.recipes[card.id];
+      delete draft.recipes[card.id];
+    }
     for (const sec of sectionsOf()) {
       const over = draft[sec]?.[card.id];
       if (!over) continue;
@@ -159,6 +231,10 @@ export async function mountBalance(stage, session) {
     }
   }
   function restoreOriginal(card) {
+    if (ui.section === 'gear') {
+      if (draft.recipes) delete draft.recipes[card.id];
+      if (draft.defaults?.recipes) delete draft.defaults.recipes[card.id];
+    }
     for (const sec of sectionsOf()) {
       if (draft.defaults?.[sec]) delete draft.defaults[sec][card.id];
       if (draft[sec]) delete draft[sec][card.id];
@@ -168,7 +244,8 @@ export async function mountBalance(stage, session) {
   /** How many numbers of this card are edited right now. */
   function editsOf(card) {
     if (ui.section === 'drops') return Object.keys(draft.drops?.[card.id] || {}).length + Object.keys(draft.gearDrops?.[card.id] || {}).length;
-    return Object.keys(rowDraft(ui.section, card.id)).length;
+    const recipe = ui.section === 'gear' && draft.recipes?.[card.id] ? 1 : 0;
+    return Object.keys(rowDraft(ui.section, card.id)).length + recipe;
   }
 
   /** A monster's level as the game will use it: the edit, else its custom default, else the built-in level. */
@@ -181,16 +258,50 @@ export async function mountBalance(stage, session) {
   /** The card's subtitle: monsters show their current level, not the built-in one. */
   /** A forged piece's Smithing level as the game will use it, the same way. */
   const smithOf = (c) => Number(rowDraft('gear', c.id).reqSmith ?? rowDefault('gear', c.id).reqSmith ?? c.base.reqSmith) || 0;
+  /** A gear value as the game will use it: the edit, else its custom default, else the built-in number. */
+  const gearNow = (c, f) => Number(rowDraft('gear', c.id)[f] ?? rowDefault('gear', c.id)[f] ?? c.base[f]) || 0;
+  /** The level requirements a piece will ask for, in the order the game shows them. */
+  const reqsOf = (c) => GEAR_REQ_FIELDS.map((r) => ({ ...r, level: gearNow(c, r.field) })).filter((r) => r.level > 0);
+  const reqLine = (c) => {
+    const list = reqsOf(c);
+    return list.length
+      ? `Hunters see: Requires ${list.map((r) => `${r.label} ${r.level}`).join(', ')}`
+      : 'Hunters see: no requirements. Anyone can use it.';
+  };
+  const setPeers = (c) => (c?.set ? cat.gear.filter((g) => g.set === c.set && g.id !== c.id) : []);
   const subOf = (c) => {
     if (ui.section === 'monsters') return `Lv ${levelOf(c)}`;
-    if (ui.section === 'gear' && c.base.reqSmith != null) return `${c.sub || ''} · Smithing ${smithOf(c)}`;
-    return c.sub || '';
+    if (ui.section !== 'gear') return c.sub || '';
+    const needs = reqsOf(c).map((r) => `${REQ_SHORT[r.field] || r.label} ${r.level}`).join(' ');
+    return [c.sub || '', c.base.reqSmith != null ? `Smithing ${smithOf(c)}` : '', needs ? `Needs ${needs}` : ''].filter(Boolean).join(' · ');
   };
+
+  /** Give every other piece of a set the requirements this piece has now. Returns how many pieces changed. */
+  function reqsToSet(card) {
+    let n = 0;
+    draft.gear = draft.gear || {};
+    for (const peer of setPeers(card)) {
+      let touched = false;
+      for (const { field } of GEAR_REQ_FIELDS) {
+        const want = gearNow(card, field);
+        const dflt = Number(rowDefault('gear', peer.id)[field] ?? peer.base[field]) || 0;
+        const row = (draft.gear[peer.id] = draft.gear[peer.id] || {});
+        const had = row[field];
+        if (want === dflt) delete row[field];
+        else row[field] = want;
+        if (row[field] !== had) touched = true;
+        if (!Object.keys(row).length) delete draft.gear[peer.id];
+      }
+      if (touched) n++;
+    }
+    return n;
+  }
 
   function blobOf(c) {
     const rows = (c.rows || []).map((r) => `${r.name} ${r.item || ''} ${r.note || ''}`).join(' ');
     const d = c.dossier;
-    return `${c.name} ${c.id} ${subOf(c)} ${rows} ${(d?.lines || []).join(' ')} ${(d?.gaps || []).join(' ')}`;
+    const recipe = c.recipe ? recipeList(recipeNow(c)) : '';
+    return `${c.name} ${c.id} ${subOf(c)} ${rows} ${recipe} ${(d?.lines || []).join(' ')} ${(d?.gaps || []).join(' ')}`;
   }
 
   function cards() {
@@ -218,6 +329,9 @@ export async function mountBalance(stage, session) {
       list.sort((a, b) => (numOf(b, 'dmg') || numOf(b, 'def')) - (numOf(a, 'dmg') || numOf(a, 'def')) || a.name.localeCompare(b.name));
     } else if (ui.section === 'gear' && ui.sort === 'smith') {
       list.sort((a, b) => smithOf(a) - smithOf(b) || a.name.localeCompare(b.name));
+    } else if (ui.section === 'gear' && ui.sort === 'req') {
+      const top = (c) => Math.max(0, ...reqsOf(c).map((r) => r.level));
+      list.sort((a, b) => top(a) - top(b) || a.name.localeCompare(b.name));
     } else if (ui.section === 'gear' && ui.sort === 'name') {
       list.sort((a, b) => a.name.localeCompare(b.name));
     }
@@ -298,10 +412,10 @@ export async function mountBalance(stage, session) {
     const dflt = def ?? base;
     const changed = v != null && v !== dflt;
     return `<div class="bal-field${changed ? ' changed' : ''}${def != null ? ' has-default' : ''}">
-      <label for="bal-${esc(f)}">${esc(spec.label)}</label>
+      <label for="bal-${esc(f)}">${esc(labelOf(sec, f, spec))}</label>
       <div class="bal-field-row">
         <input id="bal-${esc(f)}" class="bal-in${changed ? ' changed' : ''}" type="number" inputmode="decimal" min="${spec.min}" max="${spec.max}" step="${spec.step || 1}" data-sec="${sec}" data-id="${esc(id)}" data-f="${esc(f)}" data-base="${dflt}" value="${v == null ? '' : esc(fmt(v))}" placeholder="${esc(fmt(dflt))}" />
-        <button type="button" class="bal-undo" data-bal="reset-field" data-sec="${sec}" data-id="${esc(id)}" data-f="${esc(f)}" title="Back to the default" aria-label="Reset ${esc(spec.label)}">↺</button>
+        <button type="button" class="bal-undo" data-bal="reset-field" data-sec="${sec}" data-id="${esc(id)}" data-f="${esc(f)}" title="Back to the default" aria-label="Reset ${esc(labelOf(sec, f, spec))}">↺</button>
       </div>
       <small class="bal-built">${defaultLine(def, base)}</small>
     </div>`;
@@ -331,6 +445,66 @@ export async function mountBalance(stage, session) {
     const holes = (d.gaps || []).length ? `<ul class="bal-gaps">${d.gaps.map((line) => `<li>${esc(line)}</li>`).join('')}</ul>` : '';
     const links = (d.links || []).map((link) => `<button type="button" class="chip" data-bal="goto" data-v="${esc(link.section)}" data-id="${esc(link.id)}">${esc(link.label)}</button>`).join('');
     return `<div class="bal-dossier">${lines}${holes}${links ? `<div class="bal-links">${links}</div>` : ''}</div>`;
+  }
+
+  /** The forged piece's recipe: each item with its count, a ✕ to take it out, and "Add new item". */
+  function recipeHtml(card) {
+    if (!card.recipe) return '';
+    const now = recipeNow(card);
+    const dflt = recipeDefault(card);
+    const n = Object.keys(now).length;
+    const rows = Object.entries(now).map(([id, qty]) => {
+      const was = dflt[id];
+      const changed = was !== qty;
+      const note = was == null ? 'new' : changed ? `was ×${was}` : '';
+      const thumb = cat.rawItems.find((r) => r.id === id)?.thumb || { kind: 'material', id };
+      return `<div class="bal-rec-row${changed ? ' changed' : ''}" data-item="${esc(id)}">
+        ${thumbHtml(thumb, itemName(id), 40)}
+        <span class="bal-rec-name"><b>${esc(itemName(id))}</b>${note ? `<small>${esc(note)}</small>` : ''}</span>
+        <span class="bal-rec-qty"><span aria-hidden="true">×</span><input class="bal-rec-in" type="number" inputmode="numeric" min="${RECIPE_QTY.min}" max="${RECIPE_QTY.max}" step="1" data-id="${esc(card.id)}" data-item="${esc(id)}" value="${qty}" aria-label="How many ${esc(itemName(id))}" /></span>
+        <button type="button" class="bal-undo bal-rec-del" data-bal="rec-remove" data-item="${esc(id)}" ${n <= 1 ? 'disabled title="A recipe needs at least one item"' : `title="Take ${esc(itemName(id))} out of the recipe"`} aria-label="Remove ${esc(itemName(id))}">✕</button>
+      </div>`;
+    }).join('');
+    const gone = Object.entries(dflt).filter(([id]) => now[id] == null);
+    const goneLine = gone.length ? `<p class="bal-rec-gone">Taken out of the default recipe: ${esc(recipeList(Object.fromEntries(gone)))}</p>` : '';
+    const full = n >= RECIPE_MAX_ITEMS;
+    return `<h4>Recipe <small>the items a hunter spends to make it. Change a number, take an item out with ✕, or add one.</small></h4>
+      <div class="bal-recipe" id="bal-recipe">${rows}</div>
+      ${goneLine}
+      <div class="bal-rec-acts">
+        <button type="button" class="act quiet" data-bal="rec-reset" ${draft.recipes?.[card.id] ? '' : 'disabled'}>Back to the default recipe</button>
+        <button type="button" class="act" data-bal="rec-add-open" aria-expanded="${ui.recPick === card.id ? 'true' : 'false'}" ${full ? `disabled title="A recipe can list up to ${RECIPE_MAX_ITEMS} items"` : ''}>+ Add new item</button>
+      </div>
+      ${ui.recPick === card.id && !full ? pickerHtml(card) : ''}
+      <p class="bal-reqline" id="bal-recline">${esc(`Hunters need: ${recipeList(now)}`)}</p>`;
+  }
+
+  /** "Add new item": a search box over every raw material, grouped; tapping one adds it with a count of 1. */
+  function pickerHtml(card) {
+    return `<div class="bal-rec-pick" id="bal-rec-pick" role="dialog" aria-label="Add an item to the recipe">
+        <div class="bal-rec-pick-top">
+          <input id="bal-rec-q" type="search" placeholder="Search materials: scale, iron bar, logs…" value="${esc(ui.recQ)}" autocomplete="off" spellcheck="false" aria-label="Search materials" />
+          <button type="button" class="act quiet" data-bal="rec-add-close">Cancel</button>
+        </div>
+        <div class="bal-rec-options" id="bal-rec-options" role="listbox">${optionsHtml(card)}</div>
+      </div>`;
+  }
+
+  /** The materials that match the search and are not in the recipe yet. */
+  function pickMatches(card) {
+    const q = ui.recQ.trim().toLowerCase();
+    const have = recipeNow(card);
+    return cat.rawItems.filter((r) => have[r.id] == null && (!q || `${r.name} ${r.id} ${r.group}`.toLowerCase().includes(q)));
+  }
+
+  function optionsHtml(card) {
+    const list = pickMatches(card);
+    if (!list.length) return '<p class="empty">No material matches that search.</p>';
+    let group = '';
+    return list.map((r) => {
+      const head = r.group !== group ? `<div class="bal-rec-group">${esc((group = r.group))}</div>` : '';
+      return `${head}<button type="button" class="bal-rec-opt" role="option" data-bal="rec-add" data-item="${esc(r.id)}">${thumbHtml(r.thumb, r.name, 32)}<span>${esc(r.name)}</span></button>`;
+    }).join('');
   }
 
   function detailHtml() {
@@ -374,17 +548,61 @@ export async function mountBalance(stage, session) {
       ? `<h4>Forging <small>Smithing level a hunter needs to see this piece at the forge and make it (1–99)</small></h4>
       <div class="bal-fields bal-smith">${fieldHtml(ui.section, card.id, 'reqSmith', fields.reqSmith, card.base.reqSmith)}</div>`
       : '<h4>Forging <small>not made at the forge (a drop or starter piece), so it has no Smithing level</small></h4>';
-    return `${head}${dossierHtml(card)}<div class="bal-fields">${inputs}</div>
+    const peers = setPeers(card);
+    const setBtn = peers.length
+      ? `<button type="button" class="act quiet bal-set-reqs" data-bal="reqs-to-set" title="Every other piece of this set gets the same five requirement levels">Use these requirements for the whole ${esc(cat.setNames?.[card.set] || card.set)} set (${peers.length} other piece${peers.length === 1 ? '' : 's'})</button>`
+      : '';
+    const statsTitle = card.type === 'weapon' ? 'Weapon stats' : 'Stats';
+    return `${head}
+      <h4>${statsTitle} <small>what it does in a fight; blank = the default shown under the box</small></h4>
+      <div class="bal-fields">${inputs}</div>
+      <h4>Requirements <small>level a hunter needs in each stat to wear or wield it (0 = none). Hunters below it cannot put it on, and anyone wearing it takes it off when it is raised.</small></h4>
+      <div class="bal-fields bal-reqs">${reqs}</div>
+      <p class="bal-reqline" id="bal-reqline">${esc(reqLine(card))}</p>
+      ${setBtn}
       ${smith}
+      ${recipeHtml(card)}
       <h4>Bonuses <small>added to the wearer's stats while it is worn (0 = none)</small></h4>
       <div class="bal-fields bal-bonus">${bonuses}</div>
-      <h4>Requirements <small>level needed in each stat to use it (0 = none)</small></h4>
-      <div class="bal-fields bal-reqs">${reqs}</div>`;
+      ${dossierHtml(card) ? `<details class="bal-about"><summary>About this piece: description, set and drops</summary>${dossierHtml(card)}</details>` : ''}`;
+  }
+
+  /**
+   * A change line as a person reads it: "Orc Scout Blade · Strength level: 0 → 30" instead of
+   * "gear.orcblade.reqLevel: default -> 30". Lines it does not know (spawns, resources, portals) stay as they are.
+   */
+  function readable(line) {
+    const r = /^(defaults\.)?recipes\.([a-z0-9_]+): (.+) -> (.+)$/.exec(String(line));
+    if (r) {
+      const [, def, id, a, b] = r;
+      const card = cat.gear.find((c) => c.id === id);
+      const named = (text) => (text === 'default'
+        ? `${recipeList(def ? card?.recipe : (draft.defaults?.recipes?.[id] || card?.recipe)) || 'none'} (default)`
+        : text.split(', ').map((part) => {
+          const [item, n] = part.split('×');
+          return `${itemName(item)} ×${n}`;
+        }).join(', '));
+      return `${def ? 'New default · ' : ''}${card?.name || id} · Recipe: ${named(a)} → ${named(b)}`;
+    }
+    const m = /^(defaults\.)?(monsters|gear|drops|gearDrops)\.([a-z0-9_]+)\.([A-Za-z0-9_]+): (.+) -> (.+)$/.exec(String(line));
+    if (!m) return String(line);
+    const [, def, sec, id, f, a, b] = m;
+    const prefix = def ? 'New default · ' : '';
+    if (sec === 'drops' || sec === 'gearDrops') {
+      const card = cat.drops.find((c) => c.id === id);
+      const row = card?.rows.find((r) => r.section === sec && r.item === f);
+      const pct = (v) => (v === 'default' ? `${fmt((row?.base ?? 0) * 100)}%` : `${fmt(Number(v) * 100)}%`);
+      return `${prefix}${card?.name || id} drops ${row?.name || f}: ${pct(a)} → ${pct(b)}`;
+    }
+    const card = cat[sec].find((c) => c.id === id);
+    const spec = (sec === 'monsters' ? MONSTER_FIELDS : GEAR_FIELDS)[f];
+    const before = (v) => (v === 'default' ? fmt(rowDefault(sec, id)[f] ?? card?.base?.[f] ?? 0) : v);
+    return `${prefix}${card?.name || id} · ${labelOf(sec, f, spec)}: ${before(a)} → ${before(b)}`;
   }
 
   function logHtml() {
     if (!log.length) return '<p class="empty">No balance changes yet.</p>';
-    return log.slice(0, 12).map((e) => `<div class="recent pass-code-row"><b>v${esc(e.version)} · ${esc(e.by_email)}</b><span>${esc(new Date(e.at).toLocaleString())}</span><em>${esc((e.changes || []).slice(0, 3).join('; '))}${(e.changes || []).length > 3 ? ' …' : ''}</em></div>`).join('');
+    return log.slice(0, 12).map((e) => `<div class="recent pass-code-row"><b>v${esc(e.version)} · ${esc(e.by_email)}</b><span>${esc(new Date(e.at).toLocaleString())}</span><em>${esc((e.changes || []).slice(0, 3).map(readable).join('; '))}${(e.changes || []).length > 3 ? ' …' : ''}</em></div>`).join('');
   }
 
   /* ---------------------------------- shell --------------------------------- */
@@ -420,7 +638,7 @@ export async function mountBalance(stage, session) {
     const sort = ui.section === 'monsters' || ui.section === 'gear'
       ? `<select id="bal-sort" aria-label="Sort">${(ui.section === 'monsters'
         ? [['level', 'Level'], ['hp', 'Health'], ['dmg', 'Damage'], ['gold', 'Gold'], ['name', 'Name']]
-        : [['', 'Catalog order'], ['name', 'Name'], ['power', 'Power'], ['smith', 'Smithing']]
+        : [['', 'Catalog order'], ['name', 'Name'], ['power', 'Power'], ['smith', 'Smithing'], ['req', 'Requirement level']]
       ).map(([id, label]) => `<option value="${id}"${ui.sort === id ? ' selected' : ''}>${label}</option>`).join('')}</select>`
       : '';
     return `<div class="bal-seg">${tabs}</div>
@@ -442,11 +660,11 @@ export async function mountBalance(stage, session) {
       </div>
       <div class="bal-save mg-frame" id="bal-save">${saveBarHtml()}</div>
       <details class="bal-extra mg-frame"><summary>More: audit log and reset</summary>
-        <p class="empty">Change a number to override its default; clear the box (or tap ↺) to go back to the default. "Make these the new default" keeps the current numbers as the defaults, so a reset comes back to them; "Restore original" goes back to the game's built-in numbers. Saved changes reach World 1 within a minute and the game within ten. Right now: ${countStatOverrides(sanitizeStatOverrides(saved))} overrides and ${countStatDefaults(sanitizeStatOverrides(saved))} custom defaults (version ${version}).</p>
+        <p class="empty">Change a number to override its default; clear the box (or tap ↺) to go back to the default. "Make these the new default" keeps the current numbers as the defaults, so a reset comes back to them; "Restore original" goes back to the game's built-in numbers. Saved changes reach World 1 and every hunter in the game within about a minute. Right now: ${countStatOverrides(sanitizeStatOverrides(saved))} overrides and ${countStatDefaults(sanitizeStatOverrides(saved))} custom defaults (version ${version}).</p>
         <div class="bal-extra-acts">
-          <button type="button" class="act" data-bal="make-default-all" ${countStatOverrides(sanitizeStatOverrides(draft)) ? '' : 'disabled'}>Make all current numbers the new defaults</button>
-          <button type="button" class="act quiet" data-bal="reset-all" ${countStatOverrides(sanitizeStatOverrides(draft)) ? '' : 'disabled'}>Reset every override to its default</button>
-          <button type="button" class="act warn" data-bal="restore-all" ${countStatOverrides(sanitizeStatOverrides(draft)) + countStatDefaults(sanitizeStatOverrides(draft)) ? '' : 'disabled'}>Restore every original built-in number</button>
+          <button type="button" class="act" data-bal="make-default-all" ${numbersIn(draft) ? '' : 'disabled'}>Make all current numbers the new defaults</button>
+          <button type="button" class="act quiet" data-bal="reset-all" ${numbersIn(draft) ? '' : 'disabled'}>Reset every override to its default</button>
+          <button type="button" class="act warn" data-bal="restore-all" ${numbersIn(draft) + countStatDefaults(sanitizeStatOverrides(draft)) ? '' : 'disabled'}>Restore every original built-in number</button>
         </div>
         <div class="recents">${logHtml()}</div>
       </details>`;
@@ -477,6 +695,18 @@ export async function mountBalance(stage, session) {
     root.className = `balance-root pane-${ui.pane}`;
   }
 
+  /** After an edit that does not redraw the screen: the card's "N edited" badge and the row buttons. */
+  function refreshBadges(card) {
+    const badge = root.querySelector(`.bal-card[data-id="${cssId(card.id)}"] .bal-badge`);
+    if (badge) {
+      const n = editsOf(card);
+      badge.hidden = !n;
+      badge.textContent = n ? `${n} edited` : '';
+    }
+    for (const key of ['reset-row', 'make-default']) root.querySelector(`[data-bal="${key}"]`)?.toggleAttribute('disabled', !editsOf(card));
+    root.querySelector('[data-bal="restore-row"]')?.toggleAttribute('disabled', !(editsOf(card) || defaultsOf(card)));
+  }
+
   /* --------------------------------- events --------------------------------- */
   root.addEventListener('input', (event) => {
     const el = event.target;
@@ -504,6 +734,43 @@ export async function mountBalance(stage, session) {
       ui.gapsOnly = el.checked;
       ui.shown = PAGE;
       drawSelection();
+      return;
+    }
+    if (el.id === 'bal-rec-q') {
+      ui.recQ = el.value;
+      const card = cat.gear.find((c) => c.id === ui.sel.gear);
+      const box = root.querySelector('#bal-rec-options');
+      if (card && box) {
+        box.innerHTML = optionsHtml(card);
+        hydrate(box);
+      }
+      return;
+    }
+    if (el.classList.contains('bal-rec-in')) {
+      const card = cat.gear.find((c) => c.id === el.dataset.id);
+      const n = Number(el.value);
+      // A half-typed or out-of-range number waits; the box keeps what was typed until it is a whole 1–999.
+      if (!card || el.value.trim() === '' || !Number.isInteger(n) || n < RECIPE_QTY.min || n > RECIPE_QTY.max) {
+        el.closest('.bal-rec-row')?.classList.add('bad');
+        return;
+      }
+      el.closest('.bal-rec-row')?.classList.remove('bad');
+      const next = { ...recipeNow(card), [el.dataset.item]: n };
+      setRecipe(card, next);
+      const was = recipeDefault(card)[el.dataset.item];
+      const row = el.closest('.bal-rec-row');
+      row?.classList.toggle('changed', was !== n);
+      const note = row?.querySelector('.bal-rec-name small');
+      const text = was == null ? 'new' : was !== n ? `was ×${was}` : '';
+      if (note) note.textContent = text;
+      else if (text && row) row.querySelector('.bal-rec-name')?.insertAdjacentHTML('beforeend', `<small>${esc(text)}</small>`);
+      const line = root.querySelector('#bal-recline');
+      if (line) line.textContent = `Hunters need: ${recipeList(recipeNow(card))}`;
+      root.querySelector('[data-bal="rec-reset"]')?.toggleAttribute('disabled', !draft.recipes?.[card.id]);
+      ui.message = '';
+      ui.error = '';
+      drawSave();
+      refreshBadges(card);
       return;
     }
     if (!el.classList.contains('bal-in')) return;
@@ -537,6 +804,12 @@ export async function mountBalance(stage, session) {
       if (sub) sub.textContent = subOf(card);
       const head = root.querySelector('.bal-hero-text small');
       if (head) head.textContent = `${card.id} · ${subOf(card)}`;
+    }
+    if (card && ui.section === 'gear') {
+      const line = root.querySelector('#bal-reqline');
+      if (line) line.textContent = reqLine(card);
+      const sub = root.querySelector(`.bal-card[data-id="${cssId(id)}"] .bal-card-text small`);
+      if (sub) sub.textContent = subOf(card);
     }
     for (const key of ['reset-row', 'make-default']) root.querySelector(`[data-bal="${key}"]`)?.toggleAttribute('disabled', !(card && editsOf(card)));
     root.querySelector('[data-bal="restore-row"]')?.toggleAttribute('disabled', !(card && (editsOf(card) || defaultsOf(card))));
@@ -584,7 +857,7 @@ export async function mountBalance(stage, session) {
     } else if (act === 'section') {
       ui.section = btn.dataset.v;
       if (ui.section === 'monsters' && !['level', 'hp', 'dmg', 'gold', 'name'].includes(ui.sort)) ui.sort = 'level';
-      if (ui.section === 'gear' && !['', 'name', 'power', 'smith'].includes(ui.sort)) ui.sort = '';
+      if (ui.section === 'gear' && !['', 'name', 'power', 'smith', 'req'].includes(ui.sort)) ui.sort = '';
       ui.shown = PAGE;
       ui.pane = 'list';
       draw();
@@ -611,6 +884,46 @@ export async function mountBalance(stage, session) {
     } else if (act === 'reset-row') {
       const id = ui.sel[ui.section];
       for (const sec of sectionsOf()) if (draft[sec]) delete draft[sec][id];
+      if (ui.section === 'gear' && draft.recipes) delete draft.recipes[id];
+      drawList();
+      drawDetail();
+      drawSave();
+    } else if (act === 'rec-add-open' || act === 'rec-add-close') {
+      ui.recPick = act === 'rec-add-open' && ui.recPick !== ui.sel.gear ? ui.sel.gear : '';
+      ui.recQ = '';
+      drawDetail();
+      if (ui.recPick) {
+        root.querySelector('#bal-rec-pick')?.scrollIntoView?.({ block: 'center' });
+        root.querySelector('#bal-rec-q')?.focus({ preventScroll: true });
+      }
+      else root.querySelector('[data-bal="rec-add-open"]')?.focus();
+    } else if (act === 'rec-add' || act === 'rec-remove' || act === 'rec-reset') {
+      const card = cat.gear.find((c) => c.id === ui.sel.gear);
+      if (!card?.recipe) return;
+      const item = btn.dataset.item;
+      if (act === 'rec-reset') {
+        if (draft.recipes) delete draft.recipes[card.id];
+      } else if (act === 'rec-add') {
+        setRecipe(card, { ...recipeNow(card), [item]: recipeDefault(card)[item] || 1 });
+        ui.recPick = '';
+        ui.recQ = '';
+      } else {
+        const next = { ...recipeNow(card) };
+        delete next[item];
+        setRecipe(card, next);
+      }
+      ui.message = act === 'rec-add' ? `${itemName(item)} added to the recipe. Set how many, then save.` : '';
+      ui.error = '';
+      drawList();
+      drawDetail();
+      drawSave();
+      if (act === 'rec-add') root.querySelector(`.bal-rec-in[data-item="${cssId(item)}"]`)?.select();
+    } else if (act === 'reqs-to-set') {
+      const card = cat.gear.find((c) => c.id === ui.sel.gear);
+      if (!card) return;
+      const n = reqsToSet(card);
+      const name = cat.setNames?.[card.set] || card.set;
+      ui.message = n ? `${n} other piece${n === 1 ? '' : 's'} of ${name} now ask${n === 1 ? 's' : ''} for the same levels. Save to make it live.` : `Every piece of ${name} already asks for these levels.`;
       drawList();
       drawDetail();
       drawSave();
@@ -634,22 +947,22 @@ export async function mountBalance(stage, session) {
       ui.message = 'All current numbers kept as the new defaults. Save to make it live.';
       draw();
     } else if (act === 'restore-all') {
-      if (!confirm('Put every monster, gear and drop number back to the game\'s original built-in value, and forget the custom defaults? Save to make it live.')) return;
-      draft = { monsters: {}, gear: {}, drops: {}, gearDrops: {}, defaults: { monsters: {}, gear: {}, drops: {}, gearDrops: {} } };
+      if (!confirm('Put every monster, gear, recipe and drop number back to the game\'s original built-in value, and forget the custom defaults? Placed spawn points, resource nodes and portals are kept. Save to make it live.')) return;
+      draft = { ...placedOf(draft), monsters: {}, gear: {}, drops: {}, gearDrops: {}, recipes: {}, defaults: { monsters: {}, gear: {}, drops: {}, gearDrops: {}, recipes: {} } };
       draw();
     } else if (act === 'discard') {
       draft = clone(saved);
       ui.message = '';
       draw();
     } else if (act === 'reset-all') {
-      if (!confirm('Clear every override, so each number goes back to its default? Save to make it live.')) return;
-      draft = { monsters: {}, gear: {}, drops: {}, gearDrops: {}, defaults: draft.defaults || {} };
+      if (!confirm('Clear every override, so each number and recipe goes back to its default? Placed spawn points, resource nodes and portals are kept. Save to make it live.')) return;
+      draft = { ...placedOf(draft), monsters: {}, gear: {}, drops: {}, gearDrops: {}, recipes: {}, defaults: draft.defaults || {} };
       draw();
     } else if (act === 'save') {
       const next = sanitizeStatOverrides(draft);
       const lines = describeStatChanges(saved, next);
       if (!lines.length || ui.saving) return;
-      if (!confirm(`Save ${lines.length}${lines.length >= 40 ? '+' : ''} change(s) to the live game?\n\n${lines.slice(0, 8).join('\n')}${lines.length > 8 ? '\n…' : ''}`)) return;
+      if (!confirm(`Save ${lines.length}${lines.length >= 40 ? '+' : ''} change(s) to the live game?\n\n${lines.slice(0, 12).map(readable).join('\n')}${lines.length > 12 ? '\n…' : ''}\n\nWorld 1 and every hunter in the game pick it up within about a minute.`)) return;
       ui.saving = true;
       ui.error = '';
       drawSave();
@@ -657,8 +970,11 @@ export async function mountBalance(stage, session) {
         const result = await saveStats(session, next, version);
         saved = sanitizeStatOverrides(result.overrides);
         version = Number(result.version) || version;
-        draft = clone(saved);
-        ui.message = result.unchanged ? 'Nothing had changed.' : `Saved as version ${version}. World 1 picks it up within a minute.`;
+        // What the server kept, against what was sent: an older admin service drops a section it does not know.
+        const lost = describeStatChanges(saved, next);
+        draft = lost.length ? clone(next) : clone(saved);
+        ui.message = result.unchanged ? 'Nothing had changed.' : `Saved as version ${version}. World 1 and every hunter in the game pick it up within about a minute.`;
+        if (lost.length) ui.error = `Saved as version ${version}, but the server did not keep ${lost.length} change${lost.length === 1 ? '' : 's'} (${lost.slice(0, 2).map(readable).join('; ')}). The admin service needs updating before these can be saved; they are still here, unsaved.`;
         const fresh = await loadStats(session).catch(() => null);
         if (fresh) log = fresh.log || log;
       } catch (err) {
@@ -667,6 +983,19 @@ export async function mountBalance(stage, session) {
       }
       ui.saving = false;
       draw();
+    }
+  });
+
+  // The material search: Enter adds the first match, Escape closes it.
+  root.addEventListener('keydown', (event) => {
+    if (event.target?.id !== 'bal-rec-q') return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      root.querySelector('[data-bal="rec-add-close"]')?.click();
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      root.querySelector('#bal-rec-options .bal-rec-opt')?.click();
     }
   });
 

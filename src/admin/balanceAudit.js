@@ -84,17 +84,6 @@ function indexes() {
   return { droppedBy, usedBy, gearDropOf };
 }
 
-function partNote(id, droppedBy, usedBy) {
-  const drops = droppedBy.get(id) || [];
-  const uses = usedBy.get(id) || [];
-  const bits = [];
-  if (!drops.length) bits.push('nothing drops this');
-  else bits.push(`dropped by ${drops.map((d) => d.name).join(', ')}`);
-  if (!uses.length) bits.push('no recipe uses it');
-  else bits.push(`used in ${uses.map((u) => `${u.name} ×${u.qty}`).join(', ')}`);
-  return bits.join(' · ');
-}
-
 /**
  * @param {Record<string, { name?: string, hp?: number, dmg?: number, speed?: number, aggro?: number, radius?: number, gold?: number[] }>} [defs]
  * Combat definitions. Omit them and the audit still covers the catalog.
@@ -217,7 +206,6 @@ export function describeBalance(defs = {}) {
     if (set?.bonus) lines.push(set.bonus);
     if (g.stats?.length) lines.push(g.stats.map(([k, v]) => `${k} ${v}`).join(' · '));
     if (recipe.length) {
-      lines.push(`Recipe: ${recipe.map(([id, qty]) => `${nameOf(id)} ×${qty} (${partNote(id, droppedBy, usedBy)})`).join('; ')}.`);
       for (const [id] of recipe) {
         if (!knownPart(id)) rowGaps.push(`Recipe asks for “${id}”, which is not a material or a gathered good.`);
         else if (!droppedBy.has(id) && !GOODS[id]) rowGaps.push(`Recipe asks for ${nameOf(id)}, and nothing drops it.`);
@@ -243,7 +231,9 @@ export function describeBalance(defs = {}) {
       ? `${g.item.dmg} dmg`
       : (typeof g.def === 'number' ? `${g.def} def` : '');
     for (const text of rowGaps) push('gear', g.id, `${g.name}: ${text}`);
-    gear[g.id] = { lines, gaps: rowGaps, recipe, drops, links, scan };
+    // The recipe is only what goes into the piece: each item and how many. Where a part drops and what
+    // else uses it belongs on that part's own page (Drops), not here.
+    gear[g.id] = { lines, gaps: rowGaps, recipe: recipe.map(([id, qty]) => ({ id, name: nameOf(id), qty })), drops, links, scan };
   }
 
   for (const [id, mat] of Object.entries(MATERIALS)) {

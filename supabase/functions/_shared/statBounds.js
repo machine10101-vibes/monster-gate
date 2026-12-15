@@ -9,9 +9,11 @@
  *                          reqSmith } }
  *   drops      { <type>: { <material id>: chance 0..1 } }
  *   gearDrops  { <type>: { <gear id>: chance 0..1 } }
+ *   recipes    { <gear id>: { <material or good id>: how many } }: a forged piece's whole recipe, replacing the
+ *              built-in one (cleanRecipes). Whether an id is a real material is checked where it is used.
  *   spawns     { remove, add }: World 1 monster posts taken away or added (cleanSpawns).
  *   resources  { remove, add }: ore rocks, trees and fishing spots taken away or added (cleanResources).
- *   defaults   { monsters, gear, drops, gearDrops }: the guild master's own defaults, the same shape. A value
+ *   defaults   { monsters, gear, drops, gearDrops, recipes }: the guild master's own defaults, the same shape. A value
  *              here replaces the built-in number as the default; an override above wins over both.
  * reqLevel is the Strength requirement (its name predates the other four). reqSmith is the Smithing level needed
  * to see and forge a piece at the forge; it is not a requirement to wear it.
@@ -111,6 +113,40 @@ function chances(raw) {
 }
 
 const SECTIONS = ['monsters', 'gear', 'drops', 'gearDrops'];
+
+/** How many of one item a recipe may ask for, and how many different items it may list. */
+export const RECIPE_QTY = { min: 1, max: 999, int: true };
+export const RECIPE_MAX_ITEMS = 12;
+const MAX_RECIPES = 1000;
+
+/**
+ * The guild master's recipes: { <gear id>: { <item id>: count } }. Each one is the whole recipe (an item left out is
+ * no longer needed). Counts are whole numbers from 1 to 999; an empty recipe is dropped, so a piece can never
+ * become free to forge by accident.
+ */
+export function cleanRecipes(raw) {
+  const out = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const [gearId, row] of Object.entries(raw)) {
+    if (!ID_RE.test(gearId) || !row || typeof row !== 'object' || Array.isArray(row)) continue;
+    const kept = {};
+    for (const [item, qty] of Object.entries(row)) {
+      if (!ID_RE.test(item) || Object.keys(kept).length >= RECIPE_MAX_ITEMS) continue;
+      const n = Number(qty);
+      if (qty === null || qty === '' || !Number.isFinite(n) || n < RECIPE_QTY.min) continue;
+      kept[item] = Math.min(RECIPE_QTY.max, Math.round(n));
+    }
+    if (Object.keys(kept).length) out[gearId] = kept;
+    if (Object.keys(out).length >= MAX_RECIPES) break;
+  }
+  return out;
+}
+
+/** A recipe as one short text for the change log: "budgescale×3, iron_bar×2", or "default". */
+export function recipeText(row) {
+  const list = Object.entries(row || {});
+  return list.length ? list.map(([id, n]) => `${id}×${n}`).join(', ') : 'default';
+}
 const CUSTOM_SPAWN = /^custom_[a-z0-9_]{1,40}$/;
 
 /** Added and removed World 1 spawn points. Unknown shapes are dropped. A custom id cannot hide a built-in post. */
@@ -241,10 +277,11 @@ function layer(raw) {
     gear: table(raw?.gear, GEAR_FIELDS),
     drops: chances(raw?.drops),
     gearDrops: chances(raw?.gearDrops),
+    recipes: cleanRecipes(raw?.recipes),
   };
 }
 
-const emptyLayer = () => ({ monsters: {}, gear: {}, drops: {}, gearDrops: {} });
+const emptyLayer = () => ({ monsters: {}, gear: {}, drops: {}, gearDrops: {}, recipes: {} });
 
 /** The clean document for anything a client or the ledger sends; unknown shapes become an empty override. */
 export function sanitizeStatOverrides(raw) {
@@ -262,7 +299,8 @@ export function sanitizeStatOverrides(raw) {
 function countLayer(doc) {
   let n = 0;
   for (const key of SECTIONS) for (const row of Object.values(doc?.[key] || {})) n += Object.keys(row).length;
-  return n;
+  // A changed recipe counts once, however many items it lists.
+  return n + Object.keys(doc?.recipes || {}).length;
 }
 
 /** How many values the overrides change (not counting the guild master's defaults). */
@@ -285,6 +323,8 @@ export function effectiveStatLayer(raw) {
       for (const [id, row] of Object.entries(src)) out[key][id] = { ...(out[key][id] || {}), ...row };
     }
   }
+  // A recipe is replaced whole: the override's list, else the custom default's, else the built-in one.
+  out.recipes = { ...doc.defaults.recipes, ...doc.recipes };
   return out;
 }
 
@@ -302,6 +342,13 @@ export function describeStatChanges(before, after) {
           lines.push(`${prefix}${key}.${id}.${field}: ${a[field] ?? 'default'} -> ${b[field] ?? 'default'}`);
         }
       }
+    }
+    const ra = cleanRecipes(a0?.recipes);
+    const rb = cleanRecipes(b0?.recipes);
+    for (const id of new Set([...Object.keys(ra), ...Object.keys(rb)])) {
+      const was = recipeText(ra[id]);
+      const now = recipeText(rb[id]);
+      if (was !== now) lines.push(`${prefix}recipes.${id}: ${was} -> ${now}`);
     }
   };
   walk('', before, after);
