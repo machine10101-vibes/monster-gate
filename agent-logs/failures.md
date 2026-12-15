@@ -2100,3 +2100,10 @@ Improvement proposal: add a repository snapshot materialization command to the t
 
 ### 2026-12-15 UTC · Admin 2x XP switch · iteration 1
 - Attempted: add `xpRate` to the Balance tab's `placedOf` so reset/restore keep the switch. `npm test`: 2000/2001, `tests/balance-reset-keeps-placements.test.js` failed: regex expects `['spawns', 'resources', 'portals']` exactly. Root cause: source-pinning test. Retry: test now expects `'xpRate'` too and `numbersIn` ignores it (otherwise 2x XP alone would enable the reset buttons). Outcome: pass.
+
+### 2026-12-15 UTC · Ironhide armor
+
+- 12:03 UTC, iteration 1, comparison setup. Copying the previous layout from jade/layout.cjs returned “No such file or directory”. The layout was in the workspace root. Reused it from there so that both models could be compared at the same scale. Studio comparisons rendered successfully.
+- 12:07 UTC, iteration 1, High detail inspection. The torso had two detached 39-cell patches at the belt and both shoulder caps had detached lining. The generic Varkarn cover extended beyond the narrowed plate. Replaced that cover for Ironhide only with the sculpted lining. The second iteration has one connected torso and one connected cap per side after rounding.
+- 12:10 UTC, iteration 2, shield dimensions. The candidate reported 50 × 13 × 58 and origin (25,3,31) instead of 50 × 13 × 59 and (25,3,32). The first row fell just outside the crown curve at half-cell centers. Extended the crown by one quarter cell to recover the original envelope. The grid and mount assertions passed.
+- 12:14 UTC, iteration 2, village captures. A timber post occluded the right half of the rear view in both versions. Moved the camera into the street for an unobstructed comparison with both weapons stowed. No game code change.
