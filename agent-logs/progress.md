@@ -4427,6 +4427,8 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Browser (built dist, swiftshader): all 137 NPCs swap to hd and back without error. Before/after close-ups: Garrick, Old Tobin, Pip, Dalla, Lady Aelwen. Live loop: 5 hd at spawn (11 in reach); in the busiest crowd all 15 in reach reached hd (one per frame; swiftshader runs at ~1 fps); after a 400 m jump, 0 hd.
   - Not measured on real GPU hardware. Persistence not affected.
 - Not merged or published.
+- Published (NPC hd body): PR #604 merged as 346972c4, after merging main (#601) and re-running checks: `npm test` 1958/1958, `cd server && npm test` 265/265, build ok, smoke ok, quest-check exit 0. PR CI test-and-build, verify and verify-xp-persistence all passed. Pages run 49189326813 succeeded (gh-pages a786f7f9 "Publish Monster Gate 346972c4"). Client-only change, so World 1 was not redeployed. The live domain was not loaded from the container.
+
 
 ## 2026-12-14 — The admin dashboard places teleport portals
 - Owner request: "make it so admin dashboard can place teleporting portals".
@@ -4456,6 +4458,23 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Not run: a signed-in admin call (stats save with a placed portal) — needs the guild master to sign in.
 - Also: a redundant second Render deploy of the same commit (3392aea2) was started earlier; no code change.
 - Deployment status: Supabase `admin` v26 live. No site or World 1 change in this commit (logs only).
+
+## 2026-12-15 UTC — "Right-clicking bones in my inventory has no Bury option anymore"
+- Investigation:
+  - Code: plain Bones (GOODS.bones) still show Bury / Bury all / Drop in the bag on current main (browser check with 5 bones).
+  - Live data (Supabase, read-only): the character Machine holds no plain Bones and 2 **Pirate Bones** (`materials.piratebone`), plus feathers, iron ore and a Pirate Scimitar. It has no Spirit XP, so it has never buried anything. No World 1 character has Spirit XP yet.
+  - Pirate Bones (and Rex Bone, Grave Bone) are monster forge materials (since Dec 2–3). They never had a Bury action, so their menu offers only Drop. Nothing regressed. The item looks like bones and can't be buried.
+  - Plain Bones come from looting a monster's body (corpse loot). The server tests confirm every kill leaves Bones and looting pays them as a good. World 1 does not log loot, so Machine's own history cannot be checked from logs.
+- Fix: every item called bones can now be buried.
+  - src/data/bones.js `boneOf(id)`: plain Bones (good) or a bone part (`bury` on the material).
+  - src/data/catalog.js: Pirate Bones 30, Grave Bone 90, Rex Bone 120 Spirit XP each (plain Bones 20).
+  - src/main.js: buryBones / buryOneBone take the item id; parts leave through takePart (reported to World 1 like any spent part). The hotbar buries a bone part like plain bones.
+  - src/ui/bag.js: bone parts get Bury / Bury all, and their card says they are also forge materials.
+- Verification:
+  - tests/bones-spirit.test.js +2 tests; `npm test` 1976/1976; `cd server && npm test` 270/270; `npm run build` ok; smoke ok; quest-check exit 0.
+  - Browser (built dist, guest) with Machine's bag: Pirate Bones menu = Bury / Bury all / Drop; Bury kneels with the action bar, takes 1 (2 → 1), Spirit 0 → 30; Pirate Scimitar menu stays Drop only.
+  - Not checked against World 1 with a signed-in character. Persistence code is unchanged; the spend is the existing material path.
+- Not merged or published.
 
 ## 2026-12-14 — Worn weapons and armor take no bag slot
 - Owner request: "Equipt armor and weapons should not take up inventory space."

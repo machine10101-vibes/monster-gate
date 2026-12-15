@@ -7,6 +7,7 @@ import { Progress } from '../src/systems/progress.js';
 import { buildMaterialModel } from '../src/entities/gearModels.js';
 import { MONSTER_STATS } from '../src/entities/monsters.js';
 import { STATS } from '../server/content.js';
+import { boneOf } from '../src/data/bones.js';
 
 const src = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
@@ -34,7 +35,7 @@ test('bones are a bag item that trains Spirit when buried', () => {
   assert.ok(SKILL_ORDER.includes('spirit'));
   assert.match(LEVEL_SKILLS.spirit.blurb, /bury|bones/i);
   const main = src('../src/main.js');
-  assert.match(main, /buryOneBone\(\) \{[\s\S]{0,500}this\.gather\.train\('spirit', bones\.bury, true\);/);
+  assert.match(main, /buryOneBone\(id = 'bones'\) \{[\s\S]{0,500}this\.gather\.train\('spirit', bones\.xp, true\);/);
   assert.match(src('../src/ui/bag.js'), /label: 'Bury', run: \(paint\) => \{ game\.buryBones\(1, /);
   assert.match(src('../src/ui/bag.js'), /label: 'Bury all', run: \(paint\) => \{ game\.buryBones\(total, /);
 });
@@ -43,9 +44,9 @@ test('burying bones runs on the same timed action bar as smithing, one bone per 
   const main = src('../src/main.js');
   assert.match(main, /import \{ cancelSmithingQueues, smithingDurationMs, startSmithingQueue \} from '\.\/ui\/smithingQueue\.js';/);
   const bury = main.slice(main.indexOf('  buryBones(count = 1'), main.indexOf('  /** Stops a bone burial'));
-  assert.match(bury, /startSmithingQueue\(\{[\s\S]*label: 'Burying bones'[\s\S]*durationMs: smithingDurationMs\(\)[\s\S]*processOne: \(\) => this\.buryOneBone\(\)/);
-  assert.match(bury, /takeGood\('bones', 1\)/, 'a bone leaves the bag only when its bar fills');
-  assert.doesNotMatch(bury.slice(0, bury.indexOf('buryOneBone() {')), /takeGood/, 'nothing is taken up front');
+  assert.match(bury, /startSmithingQueue\(\{[\s\S]*label: 'Burying bones'[\s\S]*durationMs: smithingDurationMs\(\)[\s\S]*processOne: \(\) => this\.buryOneBone\(id\)/);
+  assert.match(bury, /takeGood\(id, 1\) : this\.progress\.takePart\(id, 1\)/, 'a bone leaves the bag only when its bar fills');
+  assert.doesNotMatch(bury.slice(0, bury.indexOf("buryOneBone(id = 'bones') {")), /take(Good|Part)/, 'nothing is taken up front');
   assert.match(bury, /if \(this\.buryCancel\)/, 'one burial at a time');
   assert.match(main, /onPlayerDeath\(\) \{[\s\S]{0,300}this\.cancelBury\(\);/, 'fainting stops a burial');
   assert.match(src('../src/style.css'), /#action-progress \{/);
@@ -98,4 +99,32 @@ test('Spirit is saved with the hunter', async () => {
   assert.equal(s.xp.spirit, 500);
   assert.equal(s.goods.bones, 7);
   assert.equal(s.xp.notaskill, undefined);
+});
+
+test('bone parts (Pirate Bones, Rex Bone, Grave Bone) can be buried too, and stay forge materials', () => {
+  assert.deepEqual(boneOf('bones'), { k: 'good', id: 'bones', name: 'Bones', xp: GOODS.bones.bury });
+  for (const id of ['piratebone', 'rexbone', 'gravebone']) {
+    const b = boneOf(id);
+    assert.equal(b?.k, 'part', `${id} is a bone part`);
+    assert.ok(b.xp > GOODS.bones.bury, `${id} is worth more than plain bones`);
+  }
+  assert.equal(boneOf('budgescale'), null, 'other parts are not bones');
+  assert.equal(boneOf('feather'), null, 'other goods are not bones');
+  // Every material that says "bone" in its name can be buried, so a hunter never finds bones they cannot bury.
+  for (const [id, m] of Object.entries(MATERIALS)) if (/\bbones?\b/i.test(m.name)) assert.ok(boneOf(id), `${m.name} can be buried`);
+  const bag = src('../src/ui/bag.js');
+  assert.match(bag, /const bone = boneOf\(id\);[\s\S]{0,400}label: 'Bury', run: \(paint\) => \{ game\.buryBones\(1, [\s\S]{0,120}, id\); \}/);
+  assert.match(bag, /label: 'Bury all', run: \(paint\) => \{ game\.buryBones\(total, [\s\S]{0,120}, id\); \}/);
+  // On the hotbar a bone part buries one, like plain bones.
+  assert.match(src('../src/main.js'), /ref\.k === 'part' && boneOf\(ref\.id\)[\s\S]{0,200}this\.buryBones\(1, null, ref\.id\)/);
+});
+
+test('burying a bone part takes it from the materials and gives its own Spirit experience', () => {
+  const p = new Progress();
+  p.addPart('piratebone', 3);
+  const spent = [];
+  p.onSpend = (kind, id, n) => spent.push([kind, id, n]);
+  assert.equal(p.takePart('piratebone', 1), true);
+  assert.equal(p.count('piratebone'), 2);
+  assert.deepEqual(spent, [['material', 'piratebone', 1]], 'World 1 is told, like any spent part');
 });
