@@ -72,7 +72,7 @@ function loadCatalog() {
         const forged = !g.found && Object.keys(g.recipe || {}).length > 0;
         if (forged) base.reqSmith = Number(g.reqSmith) || 1;
         const group = gearGroup(g);
-        return { id: g.id, name: g.name, type: group, sub: g.type === 'weapon' ? (cat.WEAPON_LABEL[g.wtype] || g.wtype) : `${g.slot || 'armor'}`, thumb: thumbOfGear(g), base, dossier: sheet.gear[g.id] };
+        return { id: g.id, name: g.name, type: group, set: g.set || null, sub: g.type === 'weapon' ? (cat.WEAPON_LABEL[g.wtype] || g.wtype) : `${g.slot || 'armor'}`, thumb: thumbOfGear(g), base, dossier: sheet.gear[g.id] };
       });
       const names = new Map(cat.MONSTERS.map((m) => [m.id, m.name]));
       const monsterThumb = new Map(monsters.map((m) => [m.id, m.thumb]));
@@ -102,10 +102,35 @@ function loadCatalog() {
         sub: `${g.rows.length} drop${g.rows.length === 1 ? '' : 's'}`,
         dossier: sheet.monsters[g.id],
       }));
-      return { monsters, gear, drops, gaps: sheet.gaps, thumbs };
+      const setNames = Object.fromEntries((cat.SETS || []).map((x) => [x.id, x.name]));
+      return { monsters, gear, drops, gaps: sheet.gaps, thumbs, setNames };
     });
   }
   return catalogPromise;
+}
+
+/**
+ * What each gear box is called on this screen. The shared labels (statBounds.js) are short because the game also
+ * shows the requirement ones ("Requires Strength 30"); here a box says what it is and in which unit.
+ */
+const GEAR_LABEL = {
+  dmg: 'Damage',
+  reach: 'Reach (m)',
+  arc: 'Swing arc (radians; 3.14 = half circle)',
+  dur: 'Swing time (s)',
+  hit: 'Hit delay (s)',
+  stam: 'Stamina cost per swing',
+  knock: 'Knockback',
+  def: 'Armor defense',
+  reqSmith: 'Smithing level',
+};
+const REQ_SHORT = { reqAttack: 'Att', reqLevel: 'Str', reqDefense: 'Def', reqAgility: 'Agi', reqSpirit: 'Spi' };
+
+/** A box's label: gear stats with their unit, requirements as "<Stat> level", monsters as they are. */
+function labelOf(sec, f, spec) {
+  if (sec !== 'gear') return spec?.label || f;
+  if (spec?.req) return `${spec.label} level`;
+  return GEAR_LABEL[f] || spec?.label || f;
 }
 
 const clone = (doc) => JSON.parse(JSON.stringify(doc));
@@ -181,11 +206,44 @@ export async function mountBalance(stage, session) {
   /** The card's subtitle: monsters show their current level, not the built-in one. */
   /** A forged piece's Smithing level as the game will use it, the same way. */
   const smithOf = (c) => Number(rowDraft('gear', c.id).reqSmith ?? rowDefault('gear', c.id).reqSmith ?? c.base.reqSmith) || 0;
+  /** A gear value as the game will use it: the edit, else its custom default, else the built-in number. */
+  const gearNow = (c, f) => Number(rowDraft('gear', c.id)[f] ?? rowDefault('gear', c.id)[f] ?? c.base[f]) || 0;
+  /** The level requirements a piece will ask for, in the order the game shows them. */
+  const reqsOf = (c) => GEAR_REQ_FIELDS.map((r) => ({ ...r, level: gearNow(c, r.field) })).filter((r) => r.level > 0);
+  const reqLine = (c) => {
+    const list = reqsOf(c);
+    return list.length
+      ? `Hunters see: Requires ${list.map((r) => `${r.label} ${r.level}`).join(', ')}`
+      : 'Hunters see: no requirements. Anyone can use it.';
+  };
+  const setPeers = (c) => (c?.set ? cat.gear.filter((g) => g.set === c.set && g.id !== c.id) : []);
   const subOf = (c) => {
     if (ui.section === 'monsters') return `Lv ${levelOf(c)}`;
-    if (ui.section === 'gear' && c.base.reqSmith != null) return `${c.sub || ''} · Smithing ${smithOf(c)}`;
-    return c.sub || '';
+    if (ui.section !== 'gear') return c.sub || '';
+    const needs = reqsOf(c).map((r) => `${REQ_SHORT[r.field] || r.label} ${r.level}`).join(' ');
+    return [c.sub || '', c.base.reqSmith != null ? `Smithing ${smithOf(c)}` : '', needs ? `Needs ${needs}` : ''].filter(Boolean).join(' · ');
   };
+
+  /** Give every other piece of a set the requirements this piece has now. Returns how many pieces changed. */
+  function reqsToSet(card) {
+    let n = 0;
+    draft.gear = draft.gear || {};
+    for (const peer of setPeers(card)) {
+      let touched = false;
+      for (const { field } of GEAR_REQ_FIELDS) {
+        const want = gearNow(card, field);
+        const dflt = Number(rowDefault('gear', peer.id)[field] ?? peer.base[field]) || 0;
+        const row = (draft.gear[peer.id] = draft.gear[peer.id] || {});
+        const had = row[field];
+        if (want === dflt) delete row[field];
+        else row[field] = want;
+        if (row[field] !== had) touched = true;
+        if (!Object.keys(row).length) delete draft.gear[peer.id];
+      }
+      if (touched) n++;
+    }
+    return n;
+  }
 
   function blobOf(c) {
     const rows = (c.rows || []).map((r) => `${r.name} ${r.item || ''} ${r.note || ''}`).join(' ');
@@ -218,6 +276,9 @@ export async function mountBalance(stage, session) {
       list.sort((a, b) => (numOf(b, 'dmg') || numOf(b, 'def')) - (numOf(a, 'dmg') || numOf(a, 'def')) || a.name.localeCompare(b.name));
     } else if (ui.section === 'gear' && ui.sort === 'smith') {
       list.sort((a, b) => smithOf(a) - smithOf(b) || a.name.localeCompare(b.name));
+    } else if (ui.section === 'gear' && ui.sort === 'req') {
+      const top = (c) => Math.max(0, ...reqsOf(c).map((r) => r.level));
+      list.sort((a, b) => top(a) - top(b) || a.name.localeCompare(b.name));
     } else if (ui.section === 'gear' && ui.sort === 'name') {
       list.sort((a, b) => a.name.localeCompare(b.name));
     }
@@ -298,10 +359,10 @@ export async function mountBalance(stage, session) {
     const dflt = def ?? base;
     const changed = v != null && v !== dflt;
     return `<div class="bal-field${changed ? ' changed' : ''}${def != null ? ' has-default' : ''}">
-      <label for="bal-${esc(f)}">${esc(spec.label)}</label>
+      <label for="bal-${esc(f)}">${esc(labelOf(sec, f, spec))}</label>
       <div class="bal-field-row">
         <input id="bal-${esc(f)}" class="bal-in${changed ? ' changed' : ''}" type="number" inputmode="decimal" min="${spec.min}" max="${spec.max}" step="${spec.step || 1}" data-sec="${sec}" data-id="${esc(id)}" data-f="${esc(f)}" data-base="${dflt}" value="${v == null ? '' : esc(fmt(v))}" placeholder="${esc(fmt(dflt))}" />
-        <button type="button" class="bal-undo" data-bal="reset-field" data-sec="${sec}" data-id="${esc(id)}" data-f="${esc(f)}" title="Back to the default" aria-label="Reset ${esc(spec.label)}">↺</button>
+        <button type="button" class="bal-undo" data-bal="reset-field" data-sec="${sec}" data-id="${esc(id)}" data-f="${esc(f)}" title="Back to the default" aria-label="Reset ${esc(labelOf(sec, f, spec))}">↺</button>
       </div>
       <small class="bal-built">${defaultLine(def, base)}</small>
     </div>`;
@@ -374,17 +435,48 @@ export async function mountBalance(stage, session) {
       ? `<h4>Forging <small>Smithing level a hunter needs to see this piece at the forge and make it (1–99)</small></h4>
       <div class="bal-fields bal-smith">${fieldHtml(ui.section, card.id, 'reqSmith', fields.reqSmith, card.base.reqSmith)}</div>`
       : '<h4>Forging <small>not made at the forge (a drop or starter piece), so it has no Smithing level</small></h4>';
-    return `${head}${dossierHtml(card)}<div class="bal-fields">${inputs}</div>
+    const peers = setPeers(card);
+    const setBtn = peers.length
+      ? `<button type="button" class="act quiet bal-set-reqs" data-bal="reqs-to-set" title="Every other piece of this set gets the same five requirement levels">Use these requirements for the whole ${esc(cat.setNames?.[card.set] || card.set)} set (${peers.length} other piece${peers.length === 1 ? '' : 's'})</button>`
+      : '';
+    const statsTitle = card.type === 'weapon' ? 'Weapon stats' : 'Stats';
+    return `${head}
+      <h4>${statsTitle} <small>what it does in a fight; blank = the default shown under the box</small></h4>
+      <div class="bal-fields">${inputs}</div>
+      <h4>Requirements <small>level a hunter needs in each stat to wear or wield it (0 = none). Hunters below it cannot put it on, and anyone wearing it takes it off when it is raised.</small></h4>
+      <div class="bal-fields bal-reqs">${reqs}</div>
+      <p class="bal-reqline" id="bal-reqline">${esc(reqLine(card))}</p>
+      ${setBtn}
       ${smith}
       <h4>Bonuses <small>added to the wearer's stats while it is worn (0 = none)</small></h4>
       <div class="bal-fields bal-bonus">${bonuses}</div>
-      <h4>Requirements <small>level needed in each stat to use it (0 = none)</small></h4>
-      <div class="bal-fields bal-reqs">${reqs}</div>`;
+      ${dossierHtml(card) ? `<details class="bal-about"><summary>Where it comes from: recipe, drops and uses</summary>${dossierHtml(card)}</details>` : ''}`;
+  }
+
+  /**
+   * A change line as a person reads it: "Orc Scout Blade · Strength level: 0 → 30" instead of
+   * "gear.orcblade.reqLevel: default -> 30". Lines it does not know (spawns, resources, portals) stay as they are.
+   */
+  function readable(line) {
+    const m = /^(defaults\.)?(monsters|gear|drops|gearDrops)\.([a-z0-9_]+)\.([A-Za-z0-9_]+): (.+) -> (.+)$/.exec(String(line));
+    if (!m) return String(line);
+    const [, def, sec, id, f, a, b] = m;
+    const prefix = def ? 'New default · ' : '';
+    if (sec === 'drops' || sec === 'gearDrops') {
+      const card = cat.drops.find((c) => c.id === id);
+      const row = card?.rows.find((r) => r.section === sec && r.item === f);
+      const pct = (v) => (v === 'default' ? `${fmt((row?.base ?? 0) * 100)}%` : `${fmt(Number(v) * 100)}%`);
+      return `${prefix}${card?.name || id} drops ${row?.name || f}: ${pct(a)} → ${pct(b)}`;
+    }
+    const card = cat[sec].find((c) => c.id === id);
+    const spec = (sec === 'monsters' ? MONSTER_FIELDS : GEAR_FIELDS)[f];
+    const before = (v) => (v === 'default' ? fmt(rowDefault(sec, id)[f] ?? card?.base?.[f] ?? 0) : v);
+    return `${prefix}${card?.name || id} · ${labelOf(sec, f, spec)}: ${before(a)} → ${before(b)}`;
   }
 
   function logHtml() {
     if (!log.length) return '<p class="empty">No balance changes yet.</p>';
-    return log.slice(0, 12).map((e) => `<div class="recent pass-code-row"><b>v${esc(e.version)} · ${esc(e.by_email)}</b><span>${esc(new Date(e.at).toLocaleString())}</span><em>${esc((e.changes || []).slice(0, 3).join('; '))}${(e.changes || []).length > 3 ? ' …' : ''}</em></div>`).join('');
+    return log.slice(0, 12).map((e) => `<div class="recent pass-code-row"><b>v${esc(e.version)} · ${esc(e.by_email)}</b><span>${esc(new Date(e.at).toLocaleString())}</span><em>${esc((e.changes || []).slice(0, 3).map(readable).join('; '))}${(e.changes || []).length > 3 ? ' …' : ''}</em></div>`).join('');
   }
 
   /* ---------------------------------- shell --------------------------------- */
@@ -420,7 +512,7 @@ export async function mountBalance(stage, session) {
     const sort = ui.section === 'monsters' || ui.section === 'gear'
       ? `<select id="bal-sort" aria-label="Sort">${(ui.section === 'monsters'
         ? [['level', 'Level'], ['hp', 'Health'], ['dmg', 'Damage'], ['gold', 'Gold'], ['name', 'Name']]
-        : [['', 'Catalog order'], ['name', 'Name'], ['power', 'Power'], ['smith', 'Smithing']]
+        : [['', 'Catalog order'], ['name', 'Name'], ['power', 'Power'], ['smith', 'Smithing'], ['req', 'Requirement level']]
       ).map(([id, label]) => `<option value="${id}"${ui.sort === id ? ' selected' : ''}>${label}</option>`).join('')}</select>`
       : '';
     return `<div class="bal-seg">${tabs}</div>
@@ -442,7 +534,7 @@ export async function mountBalance(stage, session) {
       </div>
       <div class="bal-save mg-frame" id="bal-save">${saveBarHtml()}</div>
       <details class="bal-extra mg-frame"><summary>More: audit log and reset</summary>
-        <p class="empty">Change a number to override its default; clear the box (or tap ↺) to go back to the default. "Make these the new default" keeps the current numbers as the defaults, so a reset comes back to them; "Restore original" goes back to the game's built-in numbers. Saved changes reach World 1 within a minute and the game within ten. Right now: ${countStatOverrides(sanitizeStatOverrides(saved))} overrides and ${countStatDefaults(sanitizeStatOverrides(saved))} custom defaults (version ${version}).</p>
+        <p class="empty">Change a number to override its default; clear the box (or tap ↺) to go back to the default. "Make these the new default" keeps the current numbers as the defaults, so a reset comes back to them; "Restore original" goes back to the game's built-in numbers. Saved changes reach World 1 and every hunter in the game within about a minute. Right now: ${countStatOverrides(sanitizeStatOverrides(saved))} overrides and ${countStatDefaults(sanitizeStatOverrides(saved))} custom defaults (version ${version}).</p>
         <div class="bal-extra-acts">
           <button type="button" class="act" data-bal="make-default-all" ${countStatOverrides(sanitizeStatOverrides(draft)) ? '' : 'disabled'}>Make all current numbers the new defaults</button>
           <button type="button" class="act quiet" data-bal="reset-all" ${countStatOverrides(sanitizeStatOverrides(draft)) ? '' : 'disabled'}>Reset every override to its default</button>
@@ -538,6 +630,12 @@ export async function mountBalance(stage, session) {
       const head = root.querySelector('.bal-hero-text small');
       if (head) head.textContent = `${card.id} · ${subOf(card)}`;
     }
+    if (card && ui.section === 'gear') {
+      const line = root.querySelector('#bal-reqline');
+      if (line) line.textContent = reqLine(card);
+      const sub = root.querySelector(`.bal-card[data-id="${cssId(id)}"] .bal-card-text small`);
+      if (sub) sub.textContent = subOf(card);
+    }
     for (const key of ['reset-row', 'make-default']) root.querySelector(`[data-bal="${key}"]`)?.toggleAttribute('disabled', !(card && editsOf(card)));
     root.querySelector('[data-bal="restore-row"]')?.toggleAttribute('disabled', !(card && (editsOf(card) || defaultsOf(card))));
   });
@@ -584,7 +682,7 @@ export async function mountBalance(stage, session) {
     } else if (act === 'section') {
       ui.section = btn.dataset.v;
       if (ui.section === 'monsters' && !['level', 'hp', 'dmg', 'gold', 'name'].includes(ui.sort)) ui.sort = 'level';
-      if (ui.section === 'gear' && !['', 'name', 'power', 'smith'].includes(ui.sort)) ui.sort = '';
+      if (ui.section === 'gear' && !['', 'name', 'power', 'smith', 'req'].includes(ui.sort)) ui.sort = '';
       ui.shown = PAGE;
       ui.pane = 'list';
       draw();
@@ -611,6 +709,15 @@ export async function mountBalance(stage, session) {
     } else if (act === 'reset-row') {
       const id = ui.sel[ui.section];
       for (const sec of sectionsOf()) if (draft[sec]) delete draft[sec][id];
+      drawList();
+      drawDetail();
+      drawSave();
+    } else if (act === 'reqs-to-set') {
+      const card = cat.gear.find((c) => c.id === ui.sel.gear);
+      if (!card) return;
+      const n = reqsToSet(card);
+      const name = cat.setNames?.[card.set] || card.set;
+      ui.message = n ? `${n} other piece${n === 1 ? '' : 's'} of ${name} now ask${n === 1 ? 's' : ''} for the same levels. Save to make it live.` : `Every piece of ${name} already asks for these levels.`;
       drawList();
       drawDetail();
       drawSave();
@@ -649,7 +756,7 @@ export async function mountBalance(stage, session) {
       const next = sanitizeStatOverrides(draft);
       const lines = describeStatChanges(saved, next);
       if (!lines.length || ui.saving) return;
-      if (!confirm(`Save ${lines.length}${lines.length >= 40 ? '+' : ''} change(s) to the live game?\n\n${lines.slice(0, 8).join('\n')}${lines.length > 8 ? '\n…' : ''}`)) return;
+      if (!confirm(`Save ${lines.length}${lines.length >= 40 ? '+' : ''} change(s) to the live game?\n\n${lines.slice(0, 12).map(readable).join('\n')}${lines.length > 12 ? '\n…' : ''}\n\nWorld 1 and every hunter in the game pick it up within about a minute.`)) return;
       ui.saving = true;
       ui.error = '';
       drawSave();
@@ -658,7 +765,7 @@ export async function mountBalance(stage, session) {
         saved = sanitizeStatOverrides(result.overrides);
         version = Number(result.version) || version;
         draft = clone(saved);
-        ui.message = result.unchanged ? 'Nothing had changed.' : `Saved as version ${version}. World 1 picks it up within a minute.`;
+        ui.message = result.unchanged ? 'Nothing had changed.' : `Saved as version ${version}. World 1 and every hunter in the game pick it up within about a minute.`;
         const fresh = await loadStats(session).catch(() => null);
         if (fresh) log = fresh.log || log;
       } catch (err) {

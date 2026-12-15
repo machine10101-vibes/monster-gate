@@ -872,6 +872,10 @@ tr:hover { background:rgba(231,197,106,.055); }
 .bal-links .chip, .bal-drop .chip { width: auto; flex: none; min-height: 32px; padding: 0 10px; }
 .bal-gaps { margin: 0; padding-left: 18px; color: #f0b429; }
 .bal-warn { margin: 8px 0 0; color: #f0b429; }
+.bal-reqline { margin: 10px 0 6px; padding: 8px 12px; border-left: 3px solid #d9b45a; background: rgba(217, 180, 90, 0.08); color: #f1dfb0; font-size: 14px; }
+.bal-set-reqs { margin: 2px 0 12px; }
+.bal-about { margin-top: 18px; }
+.bal-about > summary { cursor: pointer; color: #d9b45a; font-weight: 600; }
 .bal-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-top: 16px; }
 .bal-field { display: grid; gap: 4px; }
 .bal-field label { color: #b5aea5; font-size: 13px; }

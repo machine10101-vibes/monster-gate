@@ -4488,3 +4488,22 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Verification: `npm run build` ok; `npm test` 1983/1983; `node server/scripts/smoke.mjs` ok.
 - Browser check (local guest, vite dev, nothing saved to the cloud): wore a helm and chest → bag 2 → 0 slots; filled to "40 / 40 slots"; worn helm not in the Bag grid; unequip refused with the Inventory full toast and the helm stayed on; after one slot was freed, unequip worked and the bag read 40.
 - Published (bone parts can be buried): PR #612 merged as 803447b1, after merging main (#611, worn gear takes no bag slot) into the branch and re-running checks: `npm test` 1985/1985, `cd server && npm test` 270/270, build ok, smoke ok, quest-check exit 0, and the browser Bury check again on the merged build (Pirate Bones 2 → 1, Spirit 0 → 30). PR CI test-and-build, verify and verify-xp-persistence passed. Pages run 49432117236 succeeded (gh-pages 1fc5cb1d "Publish Monster Gate 803447b1"). Client-only change, so World 1 was not redeployed. The live domain was not loaded from the container.
+
+## 2026-12-15 UTC — Admin can adjust gear stats and requirements (easy to use, fully working)
+- Audit: the Balance tab already saved every gear field (damage, reach, arc, swing time, hit delay, stamina, knockback, defense, bonuses, the five requirements, Smithing level). Gaps found:
+  1. Hunters in the game picked a save up only every 10 minutes, and the held weapon and vitals kept old numbers until re-equipped.
+  2. Gear already worn kept working after its requirement was raised.
+  3. World 1 never checked requirements: combat used any worn weapon or armor.
+  4. Editor: the confirm and log showed raw ids ("gear.orcblade.reqLevel"); requirements had to be typed piece by piece; long recipe text pushed the fields down.
+- Changes:
+  - World 1 (server/gearGate.js, world.js, pvp.js): monster fights and the Colosseum count only gear the hunter meets (else bare hands / no armor). Spirit XP is now tracked for requirements. When a newer balance version loads (every 60 s), World 1 sends every player a `balance` frame.
+  - Game (src/net/mmo.js, statLoad.js, main.js, progress.js): on that frame the game reloads balance at once, re-applies the held weapon and vitals, takes off pieces whose requirements are no longer met (toast "<Gear> now needs Strength 60: taken off"; the piece stays in the bag) and refreshes an open bag/gear/forge panel. The same check runs when a character loads.
+  - Editor (src/admin/balance.js, admin.css): fields labelled with units; Requirements first with a live "Hunters see: Requires Strength 30, Defense 25" line; one button copies the requirements to the rest of the set; list shows "Needs Str 30 Def 25" and sorts by requirement; recipe and drops folded under "Where it comes from"; the save confirm and change log read "Budgescale Helm · Strength level: 0 → 30".
+- Live data (Supabase, read-only): no gear overrides today (version 59) and no character wears gear it does not meet, so the World 1 gate changes nobody's fights now.
+- Verification:
+  - New tests: server/tests/gear-requirements.test.js (3), tests/stat-overrides.test.js +2. Three existing tests updated (hunters given the levels their gear needs; a stub method).
+  - `npm test` 1990/1990; `cd server && npm test` 273/273; `npm run build` ok; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0.
+  - Browser, dashboard against a local stub (no live save): Budgescale set given Str 30 / Def 25 through the set button; saved payload had all 6 pieces; confirm and log readable.
+  - Browser, game (/play/?debug=1, guest): Cinderscale Cuirass requirement raised to 60 → taken off with the toast, still owned, re-wear refused; weapon damage override 96 → 200 applied to the held weapon at once; clearing restored 96. The REST refresh path with a stubbed newer version did the same.
+  - Not checked: a real admin save against the live `admin` function (needs the guild master's sign-in), and a live World 1 round trip.
+- Not merged or published. Publishing needs the PR merge, Pages, and a World 1 redeploy (server code changed). The `admin` edge function is unchanged.

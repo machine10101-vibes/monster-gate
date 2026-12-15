@@ -2082,3 +2082,13 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Iteration 1. New test file: 4 failures (`expected: 40, actual: 1`). Root cause: test bug, the filler good id was `oak_log`; the real id is `oak_logs`, so `loadRaw` dropped it. Outcome: fixed the id; 9/9 pass.
 - Iteration 2. Browser probe: `TypeError: Cannot read properties of undefined (reading 'hour')` in CharacterSelect.open. Root cause: probe called `playAsGuest()` before the game finished loading (no `sky` yet). Outcome: waited for `__game.sky` and entered the world with a roster character, as the earlier portal probe does; the check ran.
 - Review: no three similar failures.
+
+### 2026-12-15 UTC · Admin gear stats and requirements · iterations 1–3
+- Iteration 1. Browser harness pointed the dashboard at `fake.supabase.test`. Exact error: config refused (acceptCloudUrl allows only `*.supabase.co` or localhost). Root cause: harness choice. Retry: `http://localhost:5999` stub.
+- Iteration 2. Vite restarted without the env var, so the dashboard baked in the real project URL. One stats request with the fake token "test" reached the live `admin` function and got 401; nothing changed. Root cause: my restart. Retry: restarted Vite with `VITE_SUPABASE_URL=http://localhost:5999`. Lesson: check the configured URL in the page before any admin action in a harness.
+- Iteration 3. Full runs after adding the World 1 requirement gate: `npm test` 1987/3 fail, `cd server && npm test` 271/2 fail.
+  - `server/tests/precious-deposits.test.js` "upgraded armor evades…": `expected 100, actual 94`. Root cause: test hunter wore Iron Chest/Helm (Strength 4) with no XP, so World 1 now ignores the armor. Retry: gave the hunter Strength 4.
+  - `server/tests/pvp.test.js` "Colosseum pairs solo hunters…": `pvp_range 'Move closer to your opponent.'`. Root cause: Shadow Bow needs Strength 16; the level-1 fighter now swings bare-handed with melee reach. Retry: Strength 16 before the bow strikes (the later low/high Strength check still compares 16 vs 50).
+  - `tests/mg-item-hotbar.test.js` "entering a character restores slot one…": `TypeError: this.takeOffUnmetGear is not a function`. Root cause: the test's game stub lacks the new load step. Retry: added a no-op stub.
+  - Outcome: all pass (1990/1990, 273/273).
+- Review (latest failures): no three similar failures. The iteration 3 failures share a cause (tests that wear gear their hunter doesn't meet), now fixed in the tests.

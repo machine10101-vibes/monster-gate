@@ -739,6 +739,7 @@ class Game {
       this.spawner.populate();
     }
 
+    this.takeOffUnmetGear();
     this.applyGear(true);
     this.restoreItemHotbar();
     this.hud.buildHotbar(this.items, (i) => this.onHotbar(i), (i) => this.hud.openPanel('bag', this, { assignSlot: i }));
@@ -894,6 +895,7 @@ class Game {
     this.baseItems = startingHotbar();
     this.items = this.baseItems.slice();
     for (const it of this.items) if (it.kind === 'use' && this.progress.hasStock(it.id)) it.count = this.progress.stock(it.id);
+    this.takeOffUnmetGear();
     this.applyGear(true);
     this.restoreItemHotbar();
     this.hud.buildHotbar(this.items, (i) => this.onHotbar(i), (i) => this.hud.openPanel('bag', this, { assignSlot: i }));
@@ -3228,6 +3230,27 @@ class Game {
       this.refreshHud();
     }
     applyWeaponCursor(this);
+  }
+
+  /** Worn gear the hunter no longer has the levels for comes off, with a note saying what it now asks for. */
+  takeOffUnmetGear() {
+    const off = this.progress?.takeOffUnmet?.() || [];
+    for (const g of off) this.hud?.toast?.(`${g.name} now needs ${reqText(g)}: taken off`, 3600);
+    return off;
+  }
+
+  /**
+   * New balance from the guild master's admin Balance tab was applied (src/net/statLoad.js): gear stats and level
+   * requirements may have changed. Take off what the hunter no longer meets, rebuild the weapon in hand and the
+   * vitals from the new numbers, and redraw an open gear screen.
+   */
+  balanceChanged() {
+    if (!this.progress || !this.player || !this.items) return;
+    this.takeOffUnmetGear();
+    this.applyGear();
+    this.itemsChanged();
+    const open = this.hud?.panelId;
+    if (open && ['bag', 'gear', 'forge', 'catalog', 'fletching', 'stats'].includes(open)) this.hud.openPanel(open, this);
   }
 
   syncVitals() {
@@ -7376,7 +7399,7 @@ async function startGame() {
   }
   if (game.glFailed) return;
   window.__game = game;
-  startStatOverrides();
+  startStatOverrides(() => game.balanceChanged());
   try {
     installMockWallet();
     // Debug unlocks, teleports, and the mock crowd: vite dev server, or a preview

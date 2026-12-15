@@ -17,6 +17,8 @@ import { syncWorldClock } from '../world/worldClock.js';
 import { localOnlyMonster } from '../entities/monsters.js';
 import { PROTOCOL, TYPES, HELLO_CAPS, encode, parseFrame, parseWorldFlags, resolveWorldUrl } from './worldProtocol.js';
 import { characterCreateServerMessage } from '../content/characterCreate.js';
+import { refreshStatOverrides } from './statLoad.js';
+import { appliedStatVersion } from '../data/statOverrides.js';
 
 export { PROTOCOL, TYPES, HELLO_CAPS, encode, parseFrame, parseWorldFlags, resolveWorldUrl };
 
@@ -840,6 +842,11 @@ export class MmoClient {
     }
     if (msg.type === 'market_notice') {
       this.game?.marketNotice?.(msg);
+      return;
+    }
+    if (msg.type === 'balance') {
+      // The guild master saved new balance (gear stats, requirements, monsters): fetch it now, not at the next check.
+      if (Number(msg.version) !== appliedStatVersion()) void refreshStatOverrides();
       return;
     }
     if (msg.type === 'reward_update') {

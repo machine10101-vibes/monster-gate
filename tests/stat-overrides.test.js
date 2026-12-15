@@ -99,7 +99,7 @@ test('unknown ids and fields a piece does not have are ignored, not invented', (
 });
 
 test('the game loads the balance in the browser and the ledger edits it', () => {
-  assert.match(src('../src/main.js'), /startStatOverrides\(\);/);
+  assert.match(src('../src/main.js'), /startStatOverrides\(\(\) => game\.balanceChanged\(\)\);/);
   const load = src('../src/net/statLoad.js');
   assert.match(load, /rest\/v1\/stat_overrides\?id=eq\.1&select=data,version/);
   assert.match(load, /applyStatOverrides\(row\.data, \{ defs: DEFS, version \}\)/);
@@ -176,4 +176,38 @@ test('the balance list shows each monster at its current level (edit, else defau
   assert.match(bal, /<small>\$\{esc\(subOf\(c\)\)\}<\/small>/, 'the list card');
   assert.match(bal, /\$\{esc\(card\.id\)\} · \$\{esc\(subOf\(card\)\)\}/, 'the detail header');
   assert.doesNotMatch(bal, /esc\(c(ard)?\.sub \|\| ''\)/, 'nothing prints the built-in level any more');
+});
+
+test('worn gear the hunter no longer meets comes off when the guild master raises its requirement', () => {
+  try {
+    const p = new Progress();
+    p.loadRaw({ xp: { strength: xpForLevel(55), attack: xpForLevel(50) }, crafted: { volcchest: true, volcanumwing: true, copperhelm: true },
+      weapon: 'volcanumwing', armor: { chest: 'volcchest', helm: 'copperhelm' } });
+    assert.deepEqual(p.takeOffUnmet().map((g) => g.id), [], 'every requirement met: nothing comes off');
+    applyStatOverrides({ gear: { volcchest: { reqLevel: 60 }, volcanumwing: { reqAttack: 60 } } });
+    const off = p.takeOffUnmet().map((g) => g.id).sort();
+    assert.deepEqual(off, ['volcanumwing', 'volcchest']);
+    assert.equal(p.data.weapon, null);
+    assert.equal(p.data.armor.chest, null);
+    assert.equal(p.data.armor.helm, 'copperhelm', 'a piece still met stays on');
+    assert.equal(p.crafted('volcchest'), true, 'taken off, not lost');
+    assert.equal(p.toggleWear('volcchest', { force: true }), false, 'and it cannot be put back on below the new level');
+  } finally {
+    clearStatOverrides();
+  }
+});
+
+test('a new balance reaches a hunter already playing: World 1 says so, the game fetches it and rebuilds its gear', () => {
+  const load = src('../src/net/statLoad.js');
+  assert.match(load, /export function startStatOverrides\(onChange = null\)/);
+  assert.match(load, /applyStatOverrides\(row\.data, \{ defs: DEFS, version \}\);\s*writeCache\(\{ data: row\.data, version \}\);\s*applied\(\);/);
+  const mmo = src('../src/net/mmo.js');
+  assert.match(mmo, /msg\.type === 'balance'[\s\S]{0,200}refreshStatOverrides\(\)/);
+  const main = src('../src/main.js');
+  assert.match(main, /startStatOverrides\(\(\) => game\.balanceChanged\(\)\)/);
+  assert.match(main, /balanceChanged\(\) \{[\s\S]{0,200}this\.takeOffUnmetGear\(\);\s*this\.applyGear\(\);/);
+  // Loading a hunter takes off what they no longer meet before the gear is put on.
+  assert.equal((main.match(/this\.takeOffUnmetGear\(\);\s*this\.applyGear\(true\);/g) || []).length, 2);
+  const world = src('../server/world.js');
+  assert.match(world, /this\._send\(p\.ws, 'balance', \{ version \}\)/);
 });

@@ -413,6 +413,29 @@ export class Progress {
     return unmetReqs(gear, (stat) => this.level(stat)).length === 0;
   }
 
+  /**
+   * Take off any worn piece whose level requirements the hunter no longer meets: the guild master can raise them
+   * from the admin Balance tab (src/data/statOverrides.js). The piece stays in the hunter's gear; only what is worn
+   * changes. Returns the pieces taken off.
+   */
+  takeOffUnmet() {
+    const off = [];
+    const w = gearById(this.data.weapon);
+    if (w && !this.meetsReq(w)) {
+      this.data.weapon = null;
+      off.push(w);
+    }
+    for (const [slot, id] of Object.entries(this.data.armor || {})) {
+      const g = id ? gearById(id) : null;
+      if (!g || this.meetsReq(g)) continue;
+      this.data.armor[slot] = null;
+      if (slot === 'quiver') this.dumpQuiver();
+      off.push(g);
+    }
+    if (off.length) this.save();
+    return off;
+  }
+
   /** True when the weapon in hand (or any weapon item) takes both hands, so no shield can be carried. */
   weaponBlocksShield(item = this.weaponItem) {
     return blocksShield(item);
