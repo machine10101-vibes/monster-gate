@@ -2092,3 +2092,8 @@ Improvement proposal: add a repository snapshot materialization command to the t
   - `tests/mg-item-hotbar.test.js` "entering a character restores slot one…": `TypeError: this.takeOffUnmetGear is not a function`. Root cause: the test's game stub lacks the new load step. Retry: added a no-op stub.
   - Outcome: all pass (1990/1990, 273/273).
 - Review (latest failures): no three similar failures. The iteration 3 failures share a cause (tests that wear gear their hunter doesn't meet), now fixed in the tests.
+
+### 2026-12-15 UTC · Admin recipe editing · iterations 1–2
+- Iteration 1. Browser check of the recipe editor. Result: item names nearly invisible and the ✕ remove buttons missing. Root cause: (a) the harness page loaded only admin.css, not theme/skin/glass as the real dashboard does (harness issue); (b) real bug: `.bal-undo { visibility: hidden }` hid the remove button. Retry: harness loads the same styles; `.bal-rec-row .bal-rec-del` made visible. Outcome: readable, buttons shown (desktop and 390 px).
+- Iteration 2. `npm test`: 1995/1 fail, `tests/stat-overrides.test.js` "a save keeps only known fields…": deep-equal diff `+ recipes: {}` in the empty document. Root cause: the test pins the empty shape; the document now has a `recipes` section. Retry: added `recipes: {}` to the expected shape. Outcome: 1996/1996.
+- Review (latest failures): no three similar failures. Lesson: a dashboard harness must load the same CSS as admin.html or visual checks mislead.

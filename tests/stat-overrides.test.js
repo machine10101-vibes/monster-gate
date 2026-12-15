@@ -28,7 +28,7 @@ test('a save keeps only known fields, inside their limits, with sane ids', () =>
   assert.deepEqual(doc.drops.slime, { slimegel: 1, other: 0.1235 });
   assert.deepEqual(doc.gearDrops.demonknight, { demonsword: 0 });
   assert.equal(doc.extra, undefined);
-  const empty = { monsters: {}, gear: {}, drops: {}, gearDrops: {} };
+  const empty = { monsters: {}, gear: {}, drops: {}, gearDrops: {}, recipes: {} };
   assert.deepEqual(sanitizeStatOverrides(null), { ...empty, defaults: empty });
   assert.deepEqual(sanitizeStatOverrides('junk'), { ...empty, defaults: empty });
   assert.equal(countStatOverrides(doc), 6 + 3 + 2 + 1);
