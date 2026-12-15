@@ -1,4 +1,5 @@
-import { DROPS, GEAR, GEAR_DROPS, MONSTERS } from './catalog.js';
+import { DROPS, GEAR, GEAR_DROPS, MATERIALS, MONSTERS } from './catalog.js';
+import { GOODS } from './gathering.js';
 import { refreshMonsterLevels } from './combatStats.js';
 import { sanitizeStatOverrides, countStatOverrides, effectiveStatLayer, GEAR_BONUS_FIELDS, GEAR_REQ_FIELDS } from '../../supabase/functions/_shared/statBounds.js';
 import { craftSkillLabel } from './bowyer.js';
@@ -27,6 +28,10 @@ function setProp(obj, key, value) {
   obj[key] = value;
   return true;
 }
+
+/** The raw materials a recipe may ask for: every monster part, and these kinds of bag good. */
+export const RECIPE_GOOD_KINDS = ['bar', 'ore', 'log', 'part', 'essence', 'bones'];
+export const isRecipeItem = (id) => !!(MATERIALS[id] || (GOODS[id] && RECIPE_GOOD_KINDS.includes(GOODS[id].kind) && !String(id).startsWith('__')));
 
 function revertAll() {
   while (undo.length) undo.pop()();
@@ -107,6 +112,14 @@ export function applyStatOverrides(raw, { defs = null, stats = null, version: v 
     // The Smithing level to see and forge it. Only a piece the forge makes has one.
     if (row.reqSmith != null && Object.keys(g.recipe || {}).length && !g.found) setProp(g, 'reqSmith', row.reqSmith);
     syncGearStats(g);
+  }
+  // A forged piece's recipe, replaced whole. Items the game does not know are left out; a recipe with nothing
+  // known left keeps the built-in one, so no piece becomes free to forge. Drops and starter pieces have no recipe.
+  for (const [id, row] of Object.entries(doc.recipes || {})) {
+    const g = GEAR.find((entry) => entry.id === id);
+    if (!g || g.found || !Object.keys(g.recipe || {}).length) continue;
+    const recipe = Object.fromEntries(Object.entries(row).filter(([item]) => isRecipeItem(item)));
+    if (Object.keys(recipe).length) setProp(g, 'recipe', recipe);
   }
   for (const [type, row] of Object.entries(doc.drops)) {
     for (const [itemId, chance] of Object.entries(row)) {

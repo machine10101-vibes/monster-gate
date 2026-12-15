@@ -17,6 +17,7 @@ import { characterKey } from './persistence/ids.js';
 import { createSocialRuntime } from './social.js';
 import { openPersistence } from './store.js';
 import { createCombatLoot } from './combat-loot.js';
+import { GEAR_REQ_STATS, meetsGear, usableArmor } from './gearGate.js';
 import { createPvpRuntime } from './pvp.js';
 import { normalizePvpLog } from '../src/data/pvpLog.js';
 import { GEAR_DROPS, MATERIALS, dropsOf, gearById } from '../src/data/catalog.js';
@@ -113,6 +114,9 @@ const GRIMTHRESH_KIT = { skills: GRIMTHRESH_SKILLS, cooldown: GRIMTHRESH_COOLDOW
 import { FISHING_CHARTER as CHARTER, inFishingCharter } from '../src/data/fishingCharter.js';
 import { TIDE_DEN, inGrandiosePool, inTideDen, onTideGround } from '../src/data/tideDen.js';
 import { darksycleFloorAt, inDarksycleDen } from '../src/data/darksycleDen.js';
+
+/** The XP World 1 keeps for each hunter: the combat stats, plus Spirit for gear that asks for it (server/gearGate.js). */
+const GEAR_XP_STATS = [...new Set([...COMBAT_STATS, ...GEAR_REQ_STATS])];
 
 /** World trees: `wt:<type>:<x>:<z>` (positions on the half unit), as src/world/woodland.js names them. */
 const WORLD_TREE_ID = /^wt:([a-z]+):(-?\d+(?:\.5)?):(-?\d+(?:\.5)?)$/;
@@ -246,8 +250,12 @@ export function unknownLooks(msg) {
 const REPLACED_MS = 6 * 60 * 60 * 1000;
 
 function worldCombatItem(player) {
-  if (Object.hasOwn(player, 'combatWeapon')) return gearById(player.combatWeapon)?.item || ITEMS[0];
-  return gearById(player.weapon)?.item || ITEMS.find(item => item.held === player.held) || ITEMS[0];
+  const id = Object.hasOwn(player, 'combatWeapon') ? player.combatWeapon : player.weapon;
+  const g = gearById(id);
+  // A weapon the hunter lacks the levels for (the guild master may have raised them) fights bare-handed.
+  if (g && !meetsGear(player, g)) return ITEMS[0];
+  if (Object.hasOwn(player, 'combatWeapon')) return g?.item || ITEMS[0];
+  return g?.item || ITEMS.find(item => item.held === player.held) || ITEMS[0];
 }
 
 /**
@@ -449,7 +457,11 @@ export class World {
     this.reconcileSpawns(cleanSpawns(row.data?.spawns));
     this.reconcileResources(cleanResources(row.data?.resources));
     this.reconcilePortals(cleanPortals(row.data?.portals));
+    const first = this.statVersion == null;
     this.statVersion = version;
+    // Tell every game at once, so a gear or monster change reaches hunters already playing within World 1's own
+    // minute instead of their ten-minute check (src/net/statLoad.js). The first load at start-up has no one to tell.
+    if (!first) for (const p of this.players.values()) if (p.ws) this._send(p.ws, 'balance', { version });
     return true;
   }
 
@@ -889,7 +901,7 @@ export class World {
       move: pose.move ?? 0, anim: pose.anim ?? 0,
       held: gear.held || 'blade',
       weapon: gear.weapon ?? null,
-      ...Object.fromEntries(COMBAT_STATS.map(stat => [stat + 'Xp', Number(row?.state?.xp?.[stat]) || 0])),
+      ...Object.fromEntries(GEAR_XP_STATS.map(stat => [stat + 'Xp', Number(row?.state?.xp?.[stat]) || 0])),
       sheath: pose.sheath ?? null,
       look: gear.look,
       armor: gear.armor || {},
@@ -1063,7 +1075,7 @@ export class World {
         // Which of Strength, Attack and Defense the hunter's kills train (split evenly).
         session.trainFocus = normalizeFocus(selected?.hunt?.trainFocus);
         // The roster includes locally trained XP. Do not roll back XP already awarded by World 1.
-        for (const stat of COMBAT_STATS) {
+        for (const stat of GEAR_XP_STATS) {
           const xp = Number(hunt.xp?.[stat]);
           const key = stat + 'Xp';
           if (Number.isFinite(xp) && xp > (session[key] || 0)) session[key] = xp;
@@ -2514,7 +2526,9 @@ export class World {
     // Mid-roll: the blow passes through, as everyone saw it do.
     if (t < (target.rollUntil || 0)) return;
     // Upgraded armor: 1% for each silver or gold step on the pieces worn that the blow misses outright.
-    const evade = evadeFromUpgrades(Object.values(target.combatArmor ?? target.armor ?? {}), target.combatUpgrades, gearById);
+    // Only armor the hunter meets the requirements of counts (server/gearGate.js).
+    const armor = usableArmor(target);
+    const evade = evadeFromUpgrades(Object.values(armor), target.combatUpgrades, gearById);
     if (evade > 0 && this.evadeRandom() < evade) {
       this._send(target.ws, 'monster_hit', { monster_id: monster.id, damage: 0, hp: target.hp, evaded: true });
       return;
@@ -2523,7 +2537,7 @@ export class World {
     const weapon = worldCombatItem(target);
     // Mana Shield: 30% less, inside the usual ceiling on damage reduction (Player.hurt).
     const barrier = t < (target.barrierUntil || 0) ? target.barrierDr || 0 : 0;
-    const reduction = Math.min(0.72, armorReduction(target.combatArmor ?? target.armor, weapon) + barrier);
+    const reduction = Math.min(0.72, armorReduction(armor, weapon) + barrier);
     // Every blow (ordinary, special, falling spike) grows with the monster's level (monsterHitDamage).
     const blow = monsterHitDamage(Math.max(1, damage || 2), monster?.level);
     target.hp = Math.max(0, oldHp - mitigatedDamage(blow, levelForXp(target.defenseXp || 0), reduction));
