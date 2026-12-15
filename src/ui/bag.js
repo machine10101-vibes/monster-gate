@@ -44,9 +44,12 @@ const TABS = [
   ['parts', 'Parts'],
 ];
 
-/** Goods, parts, and gear share one bag. Empty cells keep all 40 slots on screen. */
-function slotList(groups) {
-  const cells = [...groups.goods, ...groups.parts, ...groups.gear, ...groups.carried];
+/**
+ * Goods, parts, and gear share one bag. Empty cells keep all 40 slots on screen. Worn gear is on the hunter, not
+ * in the bag: it takes no slot and is listed in the Gear tab.
+ */
+export function slotList(groups) {
+  const cells = [...groups.goods, ...groups.parts, ...groups.gear.filter((it) => !it?.worn), ...groups.carried];
   while (cells.length < BAG_SLOTS) cells.push(null);
   return cells;
 }
@@ -580,7 +583,7 @@ function collect(game) {
       gear: g,
       item: g.type === 'weapon' ? { ...g.item } : null,
       name: upgradedName(g.name, game.progress.upgradeOf?.(g.id)),
-      sub: worn ? 'Equipped.' : 'In the bag.',
+      sub: worn ? 'Equipped. Worn gear takes no bag slot.' : 'In the bag.',
       badge: worn ? 'Worn' : null,
       worn,
       stats: sheet.rows,

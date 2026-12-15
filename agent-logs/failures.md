@@ -2077,3 +2077,8 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Approach: Playwright right-click on the Pirate Scimitar cell after a burial.
 - Exact error: `page.click: Timeout 30000ms exceeded ... waiting for element to be visible, enabled and stable` (locator resolved to the pscimitar:0 cell).
 - Root cause: the check script, not the game. The burial toast / action bar sat over the bag cell, so Playwright's pointer click never landed. Retry: dispatched the contextmenu event straight to the cell. Outcome: Scimitar menu "× / Drop", as expected.
+
+### 2026-12-14 UTC · Worn gear takes no bag slot · iterations 1–2
+- Iteration 1. New test file: 4 failures (`expected: 40, actual: 1`). Root cause: test bug, the filler good id was `oak_log`; the real id is `oak_logs`, so `loadRaw` dropped it. Outcome: fixed the id; 9/9 pass.
+- Iteration 2. Browser probe: `TypeError: Cannot read properties of undefined (reading 'hour')` in CharacterSelect.open. Root cause: probe called `playAsGuest()` before the game finished loading (no `sky` yet). Outcome: waited for `__game.sky` and entered the world with a roster character, as the earlier portal probe does; the check ran.
+- Review: no three similar failures.
