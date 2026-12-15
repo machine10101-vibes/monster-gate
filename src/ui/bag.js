@@ -11,6 +11,7 @@ import { flushThumbs, renderThumb } from './catalog.js';
 import { bindItemTip, gearTip, hideItemTip, plainTip, tipCard } from './itemTip.js';
 import { disenchantText, disenchantXp, gearLevel } from '../data/disenchant.js';
 import { UPGRADE_CRIT, UPGRADE_EVADE, upgradedName } from '../data/preciousMetals.js';
+import { boneOf } from '../data/bones.js';
 
 const tipOf = (it, game) => (it.gear ? gearTip(it.gear, game.progress) : plainTip(it));
 
@@ -603,14 +604,24 @@ function collect(game) {
   for (const id of MATERIAL_ORDER) {
     const total = game.progress.count(id);
     if (!total) continue;
+    // Bone parts (Pirate Bones, Rex Bone, Grave Bone) are forge materials that can also be buried for Spirit.
+    const bone = boneOf(id);
+    const actions = bone ? [
+      { label: 'Bury', run: (paint) => { game.buryBones(1, () => { if (game.hud.panelId === 'bag') paint(); }, id); } },
+      { label: 'Bury all', run: (paint) => { game.buryBones(total, () => { if (game.hud.panelId === 'bag') paint(); }, id); } },
+    ] : null;
+    const sub = bone
+      ? `${MATERIALS[id].desc} Bury for ${bone.xp} Spirit experience each, or keep for the forge. You have ${total}.`
+      : `${MATERIALS[id].desc} You have ${total}.`;
     splitStacks(total).forEach((n, i) => {
       parts.push({
         key: 'p' + id + ':' + i,
         name: MATERIALS[id].name,
-        sub: `${MATERIALS[id].desc} You have ${total}.`,
+        sub,
         badge: String(n),
         n,
         canvas: () => renderThumb({ kind: 'material', id }, 96),
+        actions,
         drop: { k: 'part', id, n, name: MATERIALS[id].name },
       });
     });
