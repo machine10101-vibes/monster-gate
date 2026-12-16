@@ -2157,3 +2157,12 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Round 3, iteration 4. `npm test`: 2031/2036, 5 failures.
   - 4 files (mg-hud, mg-hotbar-skill-picker, potions, world-map-zoom): `TypeError [ERR_UNKNOWN_FILE_EXTENSION]: Unknown file extension ".css" for src/ui/tokenLogos.css`. Root cause: ridingStable.js imported tokenLogoSrc from tokenLogos.js, which imports a stylesheet; the HUD loads the panel under node. Retry: build the logo path from the mount's own `logo` field; a test forbids the import. Outcome: pass.
   - gatepass-multichain "Pay with" test: regex pinned the old chip loop. Root cause: the loop now offers only the mount's token when one is fixed. Retry: regex updated. Outcome: 2036/2036.
+
+### Hip carry for one-handed swords and maces · 2026-12-16 UTC
+
+- 13:05 UTC, iteration 1. The iron mallet head went through the ground in the side render. The first lean formula used the reach along the centre line, and the head is wider than that line. Replaced the formula with a bisection on the lowest point of the real model bounds. The ground clearance test passed (minimum 0.070 above the sole).
+- 13:15 UTC, iteration 2. Tried to splay the left arm so long blades would clear the idle fist. The check reported "clear", but `armL.rotation.z` positive turns the fist inward, into the thigh, so the result was false. Root cause: the sign was assumed, not measured. Clearing the fist the right way needs about 0.3 rad outward, which looks stiff. Dropped the arm splay. The original carry had the same overlap at idle.
+- 13:22 UTC, iteration 2. The draw-sequence render came out blank. A leftover appended script in the scratch harness redefined `window.seq`. Removed it. The renders worked.
+- 13:26 UTC, iteration 3. The sheath sequence never started in the harness. `beginStow` needs `idleArm >= 5`. Set `idleArm = 6` in the harness only. The draw and sheath renders worked. No game change.
+- 13:31 UTC, iteration 3. The new test failed for the Hellrend Greatsword: 1.98 reach behind the hunter. It is a 2.6-long two-handed blade typed onesword and cannot hang from a belt without dragging. Moved it to back carry (`BACK_CARRIED`). Added a test.
+- 13:36 UTC, iteration 4. The mace reach bound (< 0.5) failed for the Morrowhammer (0.59). Long mauls must lean back to clear the ground; the bound was too strict, not the carry. Replaced it with "natural lean, or just clear of the ground". All 61 hip kinds passed on three armor sets.

@@ -4607,3 +4607,21 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Two clients on a local World 1: Bea sees Ann on each token horse with both logos, same tris; at a gallop Ann's screen draws 15 Cronos motes, Bea's 3 (fewer footfalls under software rendering, but drawn). The swing-dismount takes seconds to show on the other screen for the existing alpha too (7.1 s alpha vs 4.5 s Cronos under swiftshader), so it is not new.
   - Stable panel (guest, level forced to 99, stock stubbed 37/100/0/12): cards read as intended, logos load.
 - Deployment needs at publish: apply the migration through Supabase and rename the file to the version `list_migrations` reports; deploy the `membership` edge function; Pages (client) on merge. Not deployed yet.
+
+## 2026-12-15 — Published: gear stats/requirements, recipe editing, reset fix (#613)
+- PR #613 merged to main as c9e31bd1 (squash). PR checks were green: test-and-build, verify, verify-xp-persistence.
+- Main moved on after the merge: #582 (first-run tutorial), #614 (double XP; also changes `_shared/statBounds.js` and `server/world.js`) and Adamite armor commits up to #617 (328ffa9a). The later commits touch nothing under server/, supabase/ or src/data/.
+- Checked on origin/main 28fa11b4 (which has every server/ and supabase/ change that is now live), in a worktree: `npm test` 2009/2009; `cd server && npm test` 274/274; `npm run build` ok; `node server/scripts/smoke.mjs` "smoke ok: two clients … /healthz ok"; `node tests/quest-check.mjs` exit 0.
+- Admin edge function: v27 deployed from c9e31bd1, byte-identical to the repo. Then v29 deployed from main so that #614's xpRate is also kept on save. v29 is byte-identical to origin/main for all 9 files; verify_jwt false. A POST with no auth returns 401, as expected. (v28 came from another deploy in between; v29 replaced it.)
+- GitHub Pages: the runs for c9e31bd1, 28fa11b4, 3562e7bf and 328ffa9a all succeeded. gh-pages = 2352b130 "Publish Monster Gate 328ffa9a…".
+- World 1 (Render srv-dbt3p35g1s2s738mel8g): before this it was still on 8a9790b5 (#609). Deploy dep-dcgn8cq9lscs73dd2r90 (API trigger, commit 328ffa9a) went live at 17:10:27Z. /healthz reports build 328ffa9ab7dc, ok:true.
+- Not checked live: a real stats_save from the guild master's account, and a World 1 balance frame round trip with a recipe or requirement override. Both were only checked locally.
+## 2026-12-16 — Hip carry: one-handed swords and maces sit against the body
+- Request: stowed one-handed swords and maces sat too far from the hunter body and too far back.
+- Change: `fitHipSlot` (humanoid.js) measures the belt and thigh of the built body and puts the hip slot at the outer edge of the hip, 0.18 in front of the hip joint and 0.03 above it. `placeSheath` (weaponModels.js) hangs the weapon from the grip, pointing down and back. Swords start at 0.45 rad lean and maces at 0.21 rad. A weapon leans further only when needed to clear the ground (bisection on its lowest point). The weapon lies flat against the thigh, 0.006 from the body. The Hellrend Greatsword (2.6 long) now goes on the back.
+- Measured, iron armor, before → after: grip z −0.27 → +0.18 (hilt in front of the hip); longest sword reach behind 1.61 → 1.10; ground clearance −0.114 (through the ground) → +0.070.
+- Remote hunters and camp NPCs use the same body and carry code, so every player sees the same carry.
+- New test: tests/hip-carry.test.js (all hip kinds × three armor sets; Hellrend on the back). It fails on the old code and passes on the new code.
+- Checks: `npm test` 2029/2029; `cd server && npm test` 274/274; `npm run build` ok; `node server/scripts/smoke.mjs` "smoke ok: two clients … /healthz ok"; `node tests/quest-check.mjs` exit 0.
+- Visual check in a harness with the real Player class and poses: orthographic views, game-like perspective, walking, draw and sheath, robe, bare body. Before/after: agent-logs/media/hip-carry-before-after.png. Not checked in a live browser session.
+- Not merged or deployed.
