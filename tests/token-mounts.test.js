@@ -36,6 +36,12 @@ test('the stable sells four token warhorses after the bay and the alpha, on the 
     assert.ok(existsSync(new URL(`../public/${m.logo}`, import.meta.url)), `${id}'s token logo file is in public/`);
   }
   assert.deepEqual(TOKENS.map((id) => MOUNTS[id].token), ['DASH', 'SOL', 'KLV', 'CRO']);
+  for (const id of TOKENS) {
+    assert.equal(MOUNTS[id].sparks.length, 3, `${id} strikes motes of three colours at a gallop`);
+    for (const c of MOUNTS[id].sparks) assert.ok(Number.isInteger(c) && c >= 0 && c <= 0xffffff);
+  }
+  assert.equal(MOUNTS.horse.sparks, undefined);
+  assert.equal(MOUNTS.alpha.sparks, undefined, 'the alpha is as it was');
   assert.equal(new Set(TOKENS.map((id) => MOUNTS[id].name)).size, 4);
 });
 
@@ -108,11 +114,41 @@ test('each token warhorse is sculpted with its logo at the centre of the chestpl
     assert.ok(k.tris < alpha.tris * 1.2, `${id}: ${k.tris} triangles stays near the alpha's ${alpha.tris}`);
     assert.ok(k.geos.body.glow, `${id}: some of the harness is lit at night`);
     assert.ok(k.geos.head.solid && k.geos.lowFL.solid && k.geos.lowBR.solid);
+    // The second logo lies on top of the croup, behind the saddle, where a camera behind the rider sees it.
+    const croup = k.crest.croup;
+    assert.ok(croup, `${id} carries a logo on the croup`);
+    assert.equal(Math.abs(croup.at[0]), 0);
+    assert.ok(croup.at[1] > 0.25 && croup.at[1] < 0.5, `${id}: on top of the quarters (${croup.at[1]})`);
+    assert.ok(croup.at[2] < -0.3 && croup.at[2] > -0.7, `${id}: behind the saddle, ahead of the tail (${croup.at[2]})`);
+    assert.ok(croup.scale > 0.6 && croup.scale < 1);
+    const tri = (g) => (g?.solid ? g.solid.index.count / 3 : 0) + (g?.glow ? g.glow.index.count / 3 : 0);
+    assert.ok(tri(k.geos.neck) > tri(alpha.geos.neck) + 400, `${id}: blades down the crinet`);
+    assert.ok(k.geos.neck.glow && k.geos.head.glow && k.geos.footFL.glow, `${id}: lit blade edges, horn and shoes`);
     seen.add(k.tris);
   }
   assert.equal(seen.size, 4, 'four different horses');
   assert.equal(horseKind('dash'), horseKind('dash'), 'built once and shared');
   assert.equal(horseKind('unicorn'), horseKind('horse'), 'an unknown kind is the riding horse');
+});
+
+test('the looks carry the horn, the blades, the shoes and the plume, and a gallop strikes the token\'s colours', () => {
+  for (const id of TOKENS) {
+    const { C, T } = CREST_LOOKS[id];
+    assert.equal(typeof T.horn, 'function');
+    assert.ok(T.horn(1) & GLOW, `${id}: the horn's tip is lit`);
+    assert.ok(T.fin & GLOW && T.shoe & GLOW);
+    assert.equal(typeof T.plume, 'function');
+    assert.equal(typeof T.motif, 'function');
+    assert.equal(C.forelock, false, 'the horn and plume stand where the forelock would');
+    assert.ok(C.iris & GLOW, `${id}: the eyes are lit`);
+  }
+  const model = src('../src/world/horseModels.js');
+  assert.match(model, /new THREE\.Matrix4\(\)\.makeBasis\(new THREE\.Vector3\(-1, 0, 0\), new THREE\.Vector3\(0, 0, 1\), new THREE\.Vector3\(0, 1, 0\)\)/, 'the croup logo faces up with its top toward the head');
+  assert.match(model, /if \(look\.crest\) medallion\(R, T\);\n\}/, 'the medallions go on after the plates, or the crupper covers the croup one');
+  const player = src('../src/entities/player.js');
+  assert.match(player, /const sparks = MOUNTS\[this\.mountKind\]\?\.sparks;/);
+  assert.match(player, /if \(sparks && this\.speed > 9\) \{/);
+  assert.match(player, /g\.fx\.dust\([^;]*sparks\[this\.hoofN\]\);/, 'FX.dust draws the same motes on every screen');
 });
 
 test('the medallion is a round logo, one voxel per cell, the right way round', () => {

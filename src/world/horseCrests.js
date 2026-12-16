@@ -11,8 +11,12 @@ import { VoxelModel, clamp, mix, shade } from '../engine/voxel.js';
  *   T.clothAt(x, y, z, L)        the caparison's colour
  *   T.motif(u, v)                the mark on each side of the crupper, u forward and v up in cm from its centre
  *   T.plume(u, n)                the head plume's colour, u 0..1 from root to tip and n a 0..1 hash per lock
+ *   T.horn(t)                    the brow spike's colour from base (0) to tip (1); with it the spike is a longer horn
+ *   T.fin                        the edge of the blades down the crinet
+ *   T.shoe                       the horseshoes
  *   C.strandAt(x, y, z)          the colour of the bright strands in the mane, tail and feathering
  *   C.streak                     how many strands are bright ones (the threshold of a 0..1 hash; 0.86 by default)
+ *   C.forelock                   false: no forelock (the plume and the horn stand there instead)
  * A colour with GLOW set is drawn unlit, so it keeps its brightness at night.
  *
  * The logos are traced from the token logo files the pay buttons show (public/brand/*-logo.png), one cell per
@@ -53,7 +57,7 @@ const DASH_C = {
   hoof: 0x33373e, hoofHi: 0x565b64, hoofPale: 0x565b64, hoofPaleLo: 0x3f434a, sole: 0x3a3d44,
   eye: 0x04121d, iris: 0x008de4 | GLOW, irisHi: 0x7fd0ff, lid: 0x2a2e35, glint: 0xffffff,
   earIn: 0xc4aaa6, chestnut: 0x868c95, ergot: 0x7d838c, mane: 0xf1f4f7, maneHi: 0x6cc4ff,
-  sheen: 0xffffff, inner: 0x565c66, streak: 0.8,
+  sheen: 0xffffff, inner: 0x565c66, streak: 0.84, forelock: false,
 };
 const DASH_T = {
   leather: 0x123456, leatherHi: 0x1d4f7d, leatherLo: 0x0b2239, leatherDeep: 0x061423,
@@ -61,7 +65,10 @@ const DASH_T = {
   steel: 0x008de4, steelHi: 0x5cc2ff, steelLo: 0x0669b2, steelDeep: 0x04477d,
   cloth: 0x0b6fc2, clothHi: 0x2c9bee, clothLo: 0x084c86, trim: 0xe3edf4, trim2: 0xffffff,
   roll: 0x0b3a63, rollHi: 0x12548d, rope: 0xffffff, bag: 0x0b2239, bagHi: 0x123456,
-  gem: 0xffffff | GLOW, band: 0xffffff | GLOW,
+  gem: 0xffffff | GLOW, band: 0xffffff | GLOW, fin: 0xe6f6ff | GLOW, shoe: 0x5cc2ff | GLOW,
+  horn: (t) => (t > 0.72 ? 0xe6f6ff | GLOW : t > 0.4 ? 0x5cc2ff : t > 0.12 ? 0x008de4 : 0xffffff),
+  // Borders in white, lit on the outer layer so the harness keeps its lines at night.
+  trimAt: (x, y, z, hi) => (hi ? 0xffffff | GLOW : 0xdbe8f2),
   // White horsehair dipped in Dash blue.
   plume: (u, n) => (u > 0.62 ? (n > 0.7 ? 0x5cc2ff | GLOW : 0x008de4) : n > 0.82 ? 0xcfe9fb : 0xffffff),
   // The mark of the logo: two slanted strokes, the lower one set back, inside a white ring.
@@ -89,7 +96,7 @@ const SOL_C = {
   hoof: 0x17161a, hoofHi: 0x302e36, hoofPale: 0x302e36, hoofPaleLo: 0x222026, sole: 0x242226,
   eye: 0x03100c, iris: 0x1ce0a0 | GLOW, irisHi: 0xa8ffe0, lid: 0x09090b, glint: 0xeafff7,
   earIn: 0x33323c, chestnut: 0x161518, ergot: 0x18171a, mane: 0x0c0b0f, maneHi: 0x5c86dc,
-  sheen: 0x7d86a0, inner: 0x08080a, streak: 0.74,
+  sheen: 0x7d86a0, inner: 0x08080a, streak: 0.6, forelock: false,
   strandAt: (x, y, z) => solAt(z),
 };
 const SOL_T = {
@@ -98,7 +105,8 @@ const SOL_T = {
   steel: 0x1b1b26, steelHi: 0x41435a, steelLo: 0x101018, steelDeep: 0x08080d,
   cloth: 0x4a3a9c, clothHi: 0x6a5cc8, clothLo: 0x2c2260, trim: 0x5c86dc, trim2: 0x27c2ae,
   roll: 0x16141c, rollHi: 0x292632, rope: 0x27c2ae, bag: 0x0c0b10, bagHi: 0x16141c,
-  gem: 0x1ce0a0 | GLOW, band: 0x5c86dc | GLOW,
+  gem: 0x1ce0a0 | GLOW, band: 0x5c86dc | GLOW, fin: 0x27c2ae | GLOW, shoe: 0x8f5cf5 | GLOW,
+  horn: (t) => (t < 0.12 ? 0x27c2ae : ramp([0x16161f, 0x1ce0a0, 0x5c86dc, 0x8f5cf5], band(t, 6)) | (t > 0.3 ? GLOW : 0)),
   // Obsidian plate that takes a little of the gradient: teal-black at the chest, violet-black over the quarters.
   steelAt(tone, x, y, z) {
     const c = solAt(z);
@@ -133,7 +141,7 @@ const KLV_C = {
   hoof: 0x1e161f, hoofHi: 0x3a2e3d, hoofPale: 0x3a2e3d, hoofPaleLo: 0x2a212c, sole: 0x2b232c,
   eye: 0x12040c, iris: 0xf0468c | GLOW, irisHi: 0xffa6cf, lid: 0x0d070e, glint: 0xfff0f8,
   earIn: 0x4a3352, chestnut: 0x1b131c, ergot: 0x1d151e, mane: 0x8f3cee, maneHi: 0xf0468c,
-  sheen: 0xa58cc0, inner: 0x0d0811, streak: 0.62,
+  sheen: 0xa58cc0, inner: 0x0d0811, streak: 0.62, forelock: false,
   strandAt: (x, y, z) => klvAt(z + 40),
 };
 const KLV_T = {
@@ -142,7 +150,9 @@ const KLV_T = {
   steel: 0xc244c8, steelHi: 0xf08ad8, steelLo: 0x8a2c96, steelDeep: 0x561a64,
   cloth: 0x4c2084, clothHi: 0x6c38ac, clothLo: 0x2f1254, trim: 0xece2f2, trim2: 0xffffff,
   roll: 0x231430, rollHi: 0x3b2450, rope: 0xffffff, bag: 0x140b1c, bagHi: 0x231430,
-  gem: 0xffffff | GLOW, band: 0xffffff | GLOW,
+  gem: 0xffffff | GLOW, band: 0xffffff | GLOW, fin: 0xffd9ee | GLOW, shoe: 0xf0468c | GLOW,
+  horn: (t) => (t < 0.12 ? 0xffffff : ramp([0x8f3cee, 0xdc45ac, 0xf0468c, 0xffd9ee], band(t, 6)) | (t > 0.55 ? GLOW : 0)),
+  trimAt: (x, y, z, hi) => (hi ? 0xffffff | GLOW : 0xe4d6ee),
   // Rose at the root to violet at the tip, with a few white locks.
   plume: (u, n) => (n > 0.86 ? 0xffffff : ramp([0xf0468c, 0xdc45ac, 0xa742e0, 0x8f3cee], band(u, 6)) | (n > 0.55 ? GLOW : 0)),
   // The plate itself carries the mark's gradient: violet over the quarters, rose at the chest and head.
@@ -174,7 +184,7 @@ const CRO_C = {
   hoof: 0x1b1d22, hoofHi: 0x363a42, hoofPale: 0x363a42, hoofPaleLo: 0x26292f, sole: 0x282a30,
   eye: 0x030a14, iris: 0x4aa8f0 | GLOW, irisHi: 0xb6dcff, lid: 0x0b0c10, glint: 0xf2f8ff,
   earIn: 0x545c6a, chestnut: 0x1a1c21, ergot: 0x1c1e23, mane: 0x0f131a, maneHi: 0x5a82b0,
-  sheen: 0xa9b8cc, inner: 0x12151b, streak: 0.84,
+  sheen: 0xa9b8cc, inner: 0x12151b, streak: 0.84, forelock: false,
 };
 const CRO_T = {
   leather: 0x0d1b33, leatherHi: 0x1a3156, leatherLo: 0x081122, leatherDeep: 0x040914,
@@ -182,8 +192,11 @@ const CRO_T = {
   steel: 0x033470, steelHi: 0x1a6cae, steelLo: 0x022554, steelDeep: 0x011636,
   cloth: 0xd9e0e8, clothHi: 0xf4f7fb, clothLo: 0xb4c1cd, trim: 0xcfd9e2, trim2: 0xf4f7fb,
   roll: 0x0d1b33, rollHi: 0x1a3156, rope: 0xd2dbe3, bag: 0x081122, bagHi: 0x0d1b33,
-  gem: 0x9fd4ff | GLOW, band: 0xf4f7fb,
-  fringe: 0x033470, fringe2: 0x1a6cae,
+  gem: 0x9fd4ff | GLOW,
+  fringe: 0x033470, fringe2: 0x1a6cae, fin: 0x9fd4ff | GLOW, shoe: 0x4aa8f0 | GLOW, band: 0x9fd4ff | GLOW,
+  horn: (t) => (t > 0.7 ? 0x9fd4ff | GLOW : t > 0.14 ? (t > 0.42 ? 0x1a6cae : 0x033470) : 0xf4f7fb),
+  // Borders in silver-white, lit on the outer layer so the harness keeps its lines at night.
+  trimAt: (x, y, z, hi) => (hi ? 0xeaf3fb | GLOW : 0xc3ced8),
   // Silver-white horsehair tipped in navy, with a few bright blue locks.
   plume: (u, n) => (u > 0.7 ? (n > 0.6 ? 0x1a6cae : 0x033470) : n > 0.85 ? 0x4aa8f0 | GLOW : n > 0.4 ? 0xf4f7fb : 0xcfd9e2),
   // Navy plate etched with the logo's honeycomb: a faint lighter line along each hexagon's edge.

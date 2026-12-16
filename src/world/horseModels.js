@@ -550,7 +550,7 @@ function hoof(R, cx, cz, pale, C, T) {
           // The bottom: an iron shoe round the rim, the sole and the frog inside it.
           const rim = Math.sqrt(d) > 0.66 && ez > -0.75;
           const frog = Math.abs(x - cx) < (0.5 - ez) * 2.4 && ez < 0.1;
-          c = rim ? jitter(T.steel, 0.05, hv(x, y, z, 41)) : frog ? shade(C.sole, 0.75) : C.sole;
+          c = rim ? T.shoe ?? jitter(T.steel, 0.05, hv(x, y, z, 41)) : frog ? shade(C.sole, 0.75) : C.sole;
         } else {
           const ring = Math.sin(y * 3.1 + hv(0, fl(y * 2), 0, 42) * 0.8) > 0.55 ? 0.88 : 1;
           const base = pale ? mix(C.hoofPale, C.hoofPaleLo, t * 0.6) : mix(C.hoofHi, C.hoof, t * 0.8);
@@ -641,7 +641,8 @@ function mane(R, C, alpha) {
   }
   // Forelock: from the poll, between the ears, down over the forehead.
   R.own('head');
-  for (let i = 0; i < (alpha ? 9 : 7); i++) {
+  // (A token warhorse wears a plume and a horn there instead.)
+  for (let i = 0; i < (C.forelock === false ? 0 : alpha ? 9 : 7); i++) {
     const x = (i - (alpha ? 4 : 3)) * 1.1;
     const root = surf(R, hp(-1, 2, x), HN);
     const keepOut = (q) => {
@@ -954,7 +955,8 @@ function warHead(R, C, T) {
   R.own('head');
   R.ell(base, [3.2, 2.4, 3.2], (x, y, z) => (y > base[1] + 1 ? T.brassHi : T.trim));
   const dir = norm(add(HN, HA, -0.35));
-  R.cap(base, add(base, dir, 12), 2.5, 0.3, (x, y, z, t) => (t > 0.8 ? T.steelHi : t > 0.45 ? T.steel : steelTone(T, 0.35, x, y, z)));
+  // A token warhorse's spike is a longer horn with a lit tip.
+  R.cap(base, add(base, dir, T.horn ? 25 : 12), T.horn ? 3 : 2.5, 0.3, (x, y, z, t) => (T.horn ? T.horn(t) : t > 0.8 ? T.steelHi : t > 0.45 ? T.steel : steelTone(T, 0.35, x, y, z)));
 }
 
 /**
@@ -1011,7 +1013,6 @@ function barding(R, C, T, look = {}) {
     R.own('body');
     R.ell(b, [2.6, 2.6, 2.6], (x, y, z) => (y > b[1] + 1 ? T.brassHi : T.trim));
   }
-  if (look.crest) medallion(R, T);
 
   // Crupper: a top plate over the croup with a raised spine ridge, a side plate over each quarter, a rear plate
   // round the tail, and a gold sun on each side (a token warhorse wears its token's mark there).
@@ -1055,6 +1056,8 @@ function barding(R, C, T, look = {}) {
   // A steel guard round the dock of the tail, ringed in gold.
   R.own('tail');
   R.cap([0, 146.5, -91], [0, 138, -99], 7, 5.8, (x, y, z, t) => (Math.abs(t - 0.15) < 0.08 || Math.abs(t - 0.85) < 0.08 ? trimOf(T, false, x, y, z) : steelTone(T, y > 143 - t * 6 ? 0.85 : 0.5, x, y, z)));
+  // A token warhorse's medallions go on last, over the finished plates.
+  if (look.crest) medallion(R, T);
 }
 
 /**
@@ -1076,61 +1079,105 @@ function regalia(R, C, T) {
     });
   }
 
-  // The plume: a socket on the brow behind the spike, and strands that rise from it and fall back between the ears.
-  const socket = add(surf(R, hp(5.5, 2, 0), HN), HN, 1.2);
+  // A ridge of blades down the crinet, one to a lame: each rises from the neck's top line and sweeps back.
+  const axis = [NECK_B[0] - NECK_A[0], NECK_B[1] - NECK_A[1], NECK_B[2] - NECK_A[2]];
+  const alen = Math.hypot(...axis);
+  const an = norm(axis);
+  const up = norm([0, an[2], -an[1]]); // square to the neck, in the horse's middle plane
+  const FINS = 6;
+  R.own('neck');
+  for (let i = 0; i < FINS; i++) {
+    const s0 = 0.2 + (i / (FINS - 1)) * 0.7;
+    const foot = add(surf(R, add(NECK_A, axis, s0), up), up, -1);
+    const tall = 9.5 + Math.sin((i / (FINS - 1)) * Math.PI) * 4.5;
+    const long = 10.5;
+    for (let a = -1; a <= long; a += 0.45)
+      for (let h = 0; h <= tall; h += 0.45) {
+        // A swept triangle: the leading edge leans back toward the withers, the trailing edge is cut under.
+        const lead = a - h * 0.62;
+        if (lead < -1 || lead > long * (1 - h / tall)) continue;
+        const edge = Math.min(lead + 1, long * (1 - h / tall) - lead, tall - h);
+        const p = add(add(foot, an, -a + long * 0.5), up, h);
+        for (const x of [-0.9, 0, 0.9]) {
+          if (Math.abs(x) > 0.5 && edge < 1.6) continue; // the blade thins to an edge
+          R.set(x, p[1], p[2], edge < 1.3 ? T.fin ?? T.band ?? T.trim2 : steelTone(T, 0.62 + h / tall * 0.3, x, p[1], p[2]));
+        }
+      }
+  }
+
+  // The plume: a socket on the poll between the ears, and strands that rise from it and fall back down the neck.
+  const socket = add(surf(R, hp(1.5, 2, 0), HN), HN, 1.2);
   R.own('head');
   R.ell(socket, [3, 3, 3], (x, y, z) => (y > socket[1] + 0.8 ? T.brassHi : trimOf(T, false, x, y, z)));
   const plume = T.plume ?? (() => T.trim2);
-  for (let i = 0; i < 26; i++) {
-    const a = (i / 26) * Math.PI * 2;
+  for (let i = 0; i < 22; i++) {
+    const a = (i / 22) * Math.PI * 2;
     const ring = i % 2 ? 1 : 0.45;
     const lean = hash3(i, 4, 9, 131);
-    const from = add(socket, [Math.cos(a) * 1.5 * ring, 2, Math.sin(a) * 1.5 * ring]);
-    const dir = [Math.cos(a) * 0.3 * ring, 1, -0.55 - lean * 0.35 + Math.sin(a) * 0.15];
+    const from = add(socket, [Math.cos(a) * 1.3 * ring, 2, Math.sin(a) * 1.3 * ring]);
+    const dir = [Math.cos(a) * 0.16 * ring, 1, -0.75 - lean * 0.4 + Math.sin(a) * 0.12];
     strand(R, from, dir, {
-      len: 40 + lean * 16, seg: 4, r: 1.7, r1: 0.9, droop: 0.2, wave: 0.5, seed: 300 + i,
+      len: 30 + lean * 14, seg: 4, r: 1.7, r1: 0.9, droop: 0.24, wave: 0.35, seed: 300 + i,
       color: (x, y, z, u) => plume(u, hash3(fl(x * 1.4), fl(y * 0.5), fl(z * 1.4), 132 + (i % 4))),
     });
   }
 }
 
+/** The second medallion, on top of the croup where a rider behind sees it: its centre (cm) and its size beside the chest's. */
+const CROUP = { z: -57, scale: 0.86 };
+
 /**
- * The seat of a token warhorse's medallion: a shallow drum on the centre of the peytral with a raised, studded rim.
- * The logo itself is finer than the sculpt's voxels, so it is a separate face laid on the drum's floor
- * (horseCrests.js crestGeometry): R.crestZ is the floor's z, which buildHorseModel reads.
+ * The seats of a token warhorse's two medallions: a boss on the centre of the peytral that faces forward, and a
+ * smaller one on top of the crupper that faces up. Each is a shallow drum with a raised, studded rim whose side
+ * slopes out to the plate. The logo itself is finer than the sculpt's voxels, so it is a separate face laid on the
+ * drum's floor (horseCrests.js crestGeometry): R.crestZ and R.croupY are the floors, which buildHorseModel reads.
  */
 function medallion(R, T) {
   const k = R.k;
-  // The plate's surface beside the keel, and the floor a little proud of it, on a voxel boundary.
+  // The chest boss: axes (across, up, out) are (x, y, z).
   const chest = Math.max(surf(R, [5, CREST.y, 40], [0, 0, 1])[2], surf(R, [-5, CREST.y, 40], [0, 0, 1])[2]);
-  const gFloor = Math.ceil((chest + 1.2) * k);
-  const rim = CREST.r + 2.6;
+  R.crestZ = boss(R, T, CREST.r, Math.ceil((chest + 1.2) * k), 10, (u, v, w) => [u, v + Math.round(CREST.y * k), w]) / k;
+  // The croup boss: axes (across, along the back, up) are (x, z, y).
+  const top = Math.max(surf(R, [4, 120, CROUP.z], [0, 1, 0])[1], surf(R, [-4, 120, CROUP.z], [0, 1, 0])[1]);
+  R.croupY = boss(R, T, CREST.r * CROUP.scale, Math.ceil((top + 0.9) * k), 7, (u, v, w) => [u, w, v + Math.round(CROUP.z * k)]) / k;
+}
+
+/**
+ * One boss. `r` is the logo's radius (cm), gFloor the grid layer of its floor along the facing axis, `deep` how far
+ * (cm) the drum reaches back toward the plate, and `at(u, v, w)` turns the boss's own grid cell (across, up the
+ * logo, out along the facing) into the rig's. Returns gFloor.
+ */
+function boss(R, T, r, gFloor, deep, at) {
+  const k = R.k;
+  const rim = r + 2.6;
   const flare = 0.5; // the boss widens toward the plate, so its side slopes instead of standing like a drum
-  const deep = 10;
-  const reach = rim + deep * flare;
+  const reach = Math.ceil((rim + deep * flare) * k);
   R.own('body');
-  for (let gz = gFloor - Math.round(deep * k); gz <= gFloor; gz++)
-    for (let gy = fl((CREST.y - reach) * k); gy <= Math.ceil((CREST.y + reach) * k); gy++)
-      for (let gx = fl(-reach * k); gx <= Math.ceil(reach * k); gx++) {
+  for (let w = gFloor - Math.round(deep * k); w <= gFloor; w++)
+    for (let v = -reach; v <= reach; v++)
+      for (let u = -reach; u <= reach; u++) {
+        const pu = (u + 0.5) / k;
+        const pv = (v + 0.5) / k;
+        const d = Math.hypot(pu, pv);
+        const depth = (gFloor - w) / k;
+        if (d > rim + depth * flare) continue;
+        const [gx, gy, gz] = at(u, v, w);
         const x = (gx + 0.5) / k;
         const y = (gy + 0.5) / k;
         const z = (gz + 0.5) / k;
-        const r = Math.hypot(x, y - CREST.y);
-        const depth = (gFloor - gz) / k;
-        if (r > rim + depth * flare) continue;
-        const ring = r > CREST.r - 0.3;
-        if (gz === gFloor) {
+        const ring = d > r - 0.3;
+        if (w === gFloor) {
           // The rim stands one voxel above the floor: bright, with a stud every thirty degrees.
           if (!ring) continue;
-          const ang = ((Math.atan2(y - CREST.y, x) / (Math.PI / 6)) % 1 + 1) % 1;
-          const stud = r > CREST.r + 0.5 && r < rim - 0.7 && Math.abs(ang - 0.5) < 0.2;
+          const ang = ((Math.atan2(pv, pu) / (Math.PI / 6)) % 1 + 1) % 1;
+          const stud = d > r + 0.5 && d < rim - 0.7 && Math.abs(ang - 0.5) < 0.2;
           R.setG(gx, gy, gz, stud ? T.brassHi : trimOf(T, true, x, y, z));
-        } else if (!R.has(gx, gy, gz) || gz === gFloor - 1) {
-          const skirt = r > rim + (depth - 1.5) * flare && depth > 1.5;
+        } else if (!R.has(gx, gy, gz) || w === gFloor - 1) {
+          const skirt = d > rim + (depth - 1.5) * flare && depth > 1.5;
           R.setG(gx, gy, gz, !ring ? T.steelDeep : skirt ? steelTone(T, 0.75 - depth * 0.05, x, y, z) : trimOf(T, false, x, y, z));
         }
       }
-  R.crestZ = gFloor / k;
+  return gFloor;
 }
 
 /* ------------------------------------------------------------------ */
@@ -1163,6 +1210,8 @@ const SPEC = [
 const kinds = {};
 let sharedMat = null;
 let crestGlowMat = null;
+/** Turns the logo's face (+z) up, its top (+y) forward and its right to the horse's right as seen from behind. */
+const CROUP_TURN = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0)));
 
 /** The horse's geometry, built once per kind and shared by every horse of that kind. */
 export function horseKind(kind) {
@@ -1176,6 +1225,10 @@ export function horseKind(kind) {
       const pivot = SPEC[0].pivot;
       k.crest = { ...crest, at: [-pivot[0] * S, (CREST.y - pivot[1]) * S, (rig.crestZ - pivot[2]) * S + crest.cell] };
       k.tris += crest.tris;
+      if (rig.croupY != null) {
+        k.crest.croup = { at: [-pivot[0] * S, (rig.croupY - pivot[1]) * S + crest.cell * CROUP.scale, (CROUP.z - pivot[2]) * S], scale: CROUP.scale };
+        k.tris += crest.tris;
+      }
     }
     kinds[look.id] = k;
   }
@@ -1204,12 +1257,20 @@ export function buildHorseModel(kind = 'horse', opts = {}) {
     if (!crestGlowMat) crestGlowMat = new THREE.MeshBasicMaterial({ vertexColors: true });
     for (const kk of ['solid', 'glow']) {
       if (!k.crest[kk]) continue;
-      const mesh = new THREE.Mesh(k.crest[kk], kk === 'solid' ? opts.material || sharedMat : crestGlowMat);
-      mesh.name = `crest-${kk}`;
-      mesh.position.set(k.crest.at[0], k.crest.at[1], k.crest.at[2]);
-      mesh.userData.sharedGeo = true;
-      mesh.castShadow = false;
-      g.body.add(mesh);
+      for (const seat of [k.crest, k.crest.croup]) {
+        if (!seat) continue;
+        const mesh = new THREE.Mesh(k.crest[kk], kk === 'solid' ? opts.material || sharedMat : crestGlowMat);
+        mesh.name = `${seat === k.crest ? 'crest' : 'croup'}-${kk}`;
+        mesh.position.set(seat.at[0], seat.at[1], seat.at[2]);
+        // The croup's logo lies face up, its top toward the head: upright to a rider (or a camera) behind.
+        if (seat.scale) {
+          mesh.quaternion.copy(CROUP_TURN);
+          mesh.scale.setScalar(seat.scale);
+        }
+        mesh.userData.sharedGeo = true;
+        mesh.castShadow = false;
+        g.body.add(mesh);
+      }
     }
   }
   const legs = [

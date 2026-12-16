@@ -7,6 +7,8 @@
  * The token warhorses are the alpha's equals in size, level and pace: one each for Dash, Solana, Klever and Cronos,
  * barded in that token's colours with its logo on the boss of the chestplate (src/world/horseCrests.js).
  *
+ * sparks: the colours of the motes a token warhorse's hooves strike at a gallop (every hunter near sees them).
+ *
  * gold / usd: what the stable master asks in gold, or in dollars paid in crypto (KLV, CRO, SOL or DASH, the way a
  * character slot is bought: see supabase/functions/membership). The payment product is `mount_<id>`
  * (`mount_horse`, `mount_alpha`, `mount_dash` ...); a paid mount belongs to the account, so every hunter on it
@@ -48,6 +50,7 @@ export const MOUNTS = {
     id: 'dash',
     name: 'Dash Alpha Warhorse',
     token: 'DASH',
+    sparks: [0x008de4, 0xffffff, 0x5cc2ff],
     logo: 'brand/dash-logo.png',
     level: HUNTER_LEVEL_MAX,
     gold: 200000,
@@ -59,6 +62,7 @@ export const MOUNTS = {
     id: 'solana',
     name: 'Solana Alpha Warhorse',
     token: 'SOL',
+    sparks: [0x1ce0a0, 0x5c86dc, 0x8f5cf5],
     logo: 'brand/sol-logo.png',
     level: HUNTER_LEVEL_MAX,
     gold: 200000,
@@ -70,6 +74,7 @@ export const MOUNTS = {
     id: 'klever',
     name: 'Klever Alpha Warhorse',
     token: 'KLV',
+    sparks: [0xf0468c, 0xc244c8, 0x8f3cee],
     logo: 'brand/klv-logo.png',
     level: HUNTER_LEVEL_MAX,
     gold: 200000,
@@ -81,6 +86,7 @@ export const MOUNTS = {
     id: 'cronos',
     name: 'Cronos Alpha Warhorse',
     token: 'CRO',
+    sparks: [0x1a6cae, 0xf4f7fb, 0x4aa8f0],
     logo: 'brand/cro-logo.png',
     level: HUNTER_LEVEL_MAX,
     gold: 200000,
