@@ -101,7 +101,7 @@ export function splitAtomic(total, feeBp = CRYPTO.feeBp) {
 /** "$12.50" for a price in cents. */
 /**
  * A lot's current dollar price: the listed price, prorated once items sold one at a time for gold (never below $1).
- * Mirrors market_crypto_lot_cents in supabase/migrations/20261212120000_exchange_crypto_fixes.sql.
+ * Mirrors market_crypto_lot_cents in supabase/migrations/20261212072318_exchange_crypto_fixes.sql.
  */
 export function lotUsdCents(usdCents, qty, originalQty) {
   const u = usdCents == null ? null : Number(usdCents);

@@ -1,4 +1,4 @@
--- Exchange audit fixes for crypto sales (follow-up to 20261211120000_exchange_crypto_sales.sql).
+-- Exchange audit fixes for crypto sales (follow-up to 20261211063024_exchange_crypto_sales.sql).
 --
 -- 1. A crypto sale no longer wipes gold the seller has not collected yet from earlier single-item sales of the lot.
 -- 2. A crypto payment only buys the lot it was quoted for: if items sold for gold after the quote, the order is

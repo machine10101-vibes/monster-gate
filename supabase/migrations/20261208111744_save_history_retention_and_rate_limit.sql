@@ -12,7 +12,7 @@
 -- 15-minute bucket.
 --
 -- account_progress_regressed() is intentionally not replaced. The talent-rework guard
--- (20261205240000_save_guard_talent_rework.sql) stays in effect.
+-- (20261205103949_save_guard_talent_rework.sql) stays in effect.
 
 -- Caps: 50 recent / account, checkpoints 30 days, refused 20 / account and 7 days.
 create or replace function public.prune_hunter_save_history(p_user_id uuid default null)

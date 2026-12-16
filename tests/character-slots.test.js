@@ -78,7 +78,7 @@ test('the membership function quotes and settles character slots', () => {
 });
 
 test('a character slot costs $5 everywhere it is shown, and the database accepts 5.00 slot quotes', () => {
-  const price = readFileSync(new URL('../supabase/migrations/20261209140000_slot_price_5.sql', import.meta.url), 'utf8');
+  const price = readFileSync(new URL('../supabase/migrations/20261209083912_slot_price_5.sql', import.meta.url), 'utf8');
   assert.match(price, /product = 'slot' and duration_days = 0 and usd_amount in \(3\.00, 5\.00\)/);
   assert.match(price, /duration_days = 30 and usd_amount = 5\.00/, 'Gate Pass prices are unchanged');
   for (const file of ['../src/ui/charselect.js', '../src/wallet/membership.js', '../src/content/characterCreate.js', '../src/admin/view.js']) {
@@ -90,7 +90,7 @@ test('a character slot costs $5 everywhere it is shown, and the database accepts
 });
 
 test('the migration prices a slot at $3 and keeps existing characters', () => {
-  const sql = readFileSync(new URL('../supabase/migrations/20261205230000_character_slots.sql', import.meta.url), 'utf8');
+  const sql = readFileSync(new URL('../supabase/migrations/20261205102226_character_slots.sql', import.meta.url), 'utf8');
   assert.match(sql, /product = 'slot' and duration_days = 0 and usd_amount = 3\.00/);
   assert.match(sql, /jsonb_array_length\(a\.progress->'roster'->'chars'\)/);
   assert.match(sql, /purchased integer not null default 0 check \(purchased between 0 and 4\)/);

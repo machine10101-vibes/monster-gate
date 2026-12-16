@@ -4574,6 +4574,15 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Checked 118 mixed boot and greave pairings. No missing rows. Pirate boots paint over three rear cuff cells of the Tidescale greaves on the combined grid, leaving one surface.
 - Reflection after reviewing recent failures. Keep a guard-pose check in the equipment tests that transforms the gauntlet into shield coordinates. A mount orientation test alone missed the pearl clipping. Repeating the check with the old wrist offset should expose the regression. No rule changes.
 - Visual review pending. No production deployment.
+
+## 2026-12-16 — Supabase Preview check failing on main
+
+- Symptom: the Supabase Preview check on main failed with "Remote migration versions not found in local migrations directory" (it also failed on a4fd3242 and dbd4b4ae, so it was older than #611).
+- Root cause: 21 migrations were applied to xkytkzspqyqjpjsuscbb through the MCP `apply_migration` tool, which records the time it ran as the version. The repo files kept the hand-picked prefixes, so the live history and the repo disagreed for those 21. One prefix (20261205240000) also had an invalid hour of 24.
+- Content check: for each of the 21, the repo file and `supabase_migrations.schema_migrations.statements` give the same md5 once comments and whitespace are stripped (exchange_crypto_sales needed `/* */` comments stripped too). So the live database already holds exactly this SQL; nothing is re-run.
+- Fix: renamed the 21 files to the live version numbers, contents unchanged except comments that name other migrations. Updated every reference: tests, docs, server code comments, and the manual-only deploy-support/deploy-traffic workflow headers.
+- Verification: `npm run build` ok; `npm test` 2027/2027; `npm run test:persistence` 62/62; `node server/scripts/smoke.mjs` ok. Local and live now list the same 54 versions.
+- Deployment: none needed. No SQL is applied and no function is deployed.
 ## 2026-12-12 — One leveling pace for every skill
 - Request: "make sure the leveling of skills seems right and are equally challenging to level as well as incrementally increasing leveling difficulty". Branch `claude/project-thread-a65ovn`.
 - Audit: new `tools/progression-audit.mjs` costs every skill from the game's data (XP awards, action times, chances, node respawns, unlocks). Before: hours of efficient play to 99 ranged from 28 h (Fishing) and 42 h (Woodcutting) to 940 h (Smithing), 1,000 h (Agility) and 6,600 h (Spirit). Agility, Stamina and Spirit paid flat XP, so later levels took ~10% longer each, forever; Smithing and Fletching paid no more for high bars than for iron.
