@@ -5562,7 +5562,7 @@ class Game {
 
   /**
    * Pay for a mount in crypto (KLV, CRO, SOL or DASH) in the pay window, the way a character slot is bought: $5 for the
-   * Bay Riding Horse, $15 for the Alpha Warhorse. The hunter's level still decides when the stable sells it. A paid
+   * Bay Riding Horse, $15 for the Alpha Warhorse or a token warhorse. The hunter's level still decides when the stable sells it. A paid
    * mount belongs to the account, so the hunter's other characters get it too (see syncAccountMounts).
    */
   async buyMountWithCrypto(id) {

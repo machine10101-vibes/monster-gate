@@ -644,9 +644,10 @@ async function slotRefusal(db:Admin,id:string):Promise<Response|null>{
  if(!slots.canBuy)return out({error:"This account already has every character slot.",slots},409);
  return null;
 }
-// Riding stable mounts, paid for like a character slot: a $5 Bay Riding Horse and a $15 Alpha Warhorse (see the
-// mount_purchases migration). A paid mount belongs to the account; the game gives it to every hunter on it.
-const MOUNT_PLANS:any={"mount_horse":{days:0,usd:5},"mount_alpha":{days:0,usd:15}};
+// Riding stable mounts, paid for like a character slot: a $5 Bay Riding Horse, a $15 Alpha Warhorse and the four
+// $15 token warhorses (see the mount_purchases and token_warhorses migrations). A paid mount belongs to the account;
+// the game gives it to every hunter on it.
+const MOUNT_PLANS:any={"mount_horse":{days:0,usd:5},"mount_alpha":{days:0,usd:15},"mount_dash":{days:0,usd:15},"mount_solana":{days:0,usd:15},"mount_klever":{days:0,usd:15},"mount_cronos":{days:0,usd:15}};
 function isMountProduct(product:any):boolean{return typeof product==="string"&&Object.hasOwn(MOUNT_PLANS,product)}
 /** What a request buys: a mount, a character slot or (the default) a Gate Pass. */
 function productOf(b:any):string{const p=b?.product;return p==="slot"||isMountProduct(p)?p:"gatepass"}

@@ -3,9 +3,12 @@ import { hash3, jitter, mix, shade, clamp } from '../engine/voxel.js';
 import { toonMaterial } from '../engine/materials.js';
 import { instantiate, smooth2 } from '../entities/beastKit.js';
 import { LeanRig, makeLeanKind } from '../entities/leanKit.js';
+import { CREST, CREST_KINDS, CREST_LOOKS, GLOW, crestGeometry } from './horseCrests.js';
 
 /**
  * Riding horses from the Gilantre stable: a bay saddle horse and the alpha, a bigger black stallion in barding.
+ * The token warhorses (Dash, Solana, Klever, Cronos: horseCrests.js) are the alpha in a token's colours, with its
+ * logo on a medallion at the centre of the chestplate.
  *
  * Each horse is sculpted in centimetres on one master voxel grid (a design unit is 1 cm, carved at K voxels per
  * unit), painted, then cut at its joints like the pets and monsters (beastKit / leanKit): body, neck, head, ears,
@@ -15,7 +18,7 @@ import { LeanRig, makeLeanKind } from '../entities/leanKit.js';
  * Design space: +z forward, +y up, x > 0 is the horse's left, hooves on y = 0. The saddle's seat sits at z = 0, so a
  * hunter standing at the horse's origin is sitting in the saddle.
  */
-export const HORSE_KINDS = ['horse', 'alpha'];
+export const HORSE_KINDS = ['horse', 'alpha', ...CREST_KINDS];
 
 /** World units per design unit (1 cm), and voxels per design unit. */
 const S = 0.01;
@@ -77,6 +80,29 @@ const WAR = {
   cloth: 0x7d1622, clothHi: 0xa22a35, clothLo: 0x4d0b14, trim: 0xd9b04a, trim2: 0xf0d27a,
   roll: 0x3a2a2a, rollHi: 0x5a4444, rope: 0xcfa13a, bag: 0x2e1c14, bagHi: 0x4a2e20,
 };
+
+/**
+ * How each kind is sculpted: `alpha` is the bigger barded stallion's build, C the coat's palette, T the tack's.
+ * `crest`: the kind carries a token logo on its chest (and the painters horseCrests.js describes).
+ */
+const LOOKS = {
+  horse: { id: 'horse', alpha: false, C: BAY, T: TACK },
+  alpha: { id: 'alpha', alpha: true, C: BLACK, T: WAR },
+};
+for (const id of CREST_KINDS) LOOKS[id] = { id, alpha: true, crest: true, ...CREST_LOOKS[id] };
+/** The look of a kind; anything unknown is the riding horse. */
+const lookOf = (kind) => (Object.hasOwn(LOOKS, kind) ? LOOKS[kind] : LOOKS.horse);
+
+/** A rig whose painters may flag a colour GLOW: that voxel is drawn unlit. */
+class HorseRig extends LeanRig {
+  setG(gx, gy, gz, color, glow = false) {
+    super.setG(gx, gy, gz, color, glow || (color & GLOW) !== 0);
+  }
+
+  tintG(gx, gy, gz, color, glow) {
+    super.tintG(gx, gy, gz, color, color & GLOW ? true : glow);
+  }
+}
 
 /* ------------------------------------------------------------------ */
 /* Anatomy (design units = cm)                                        */
@@ -309,10 +335,9 @@ function strand(R, start, dir, { len, seg = 5, r = 1.4, r1 = 1, droop = 0.16, wa
 /* The sculpt                                                         */
 /* ------------------------------------------------------------------ */
 
-function sculptHorse(alpha) {
-  const C = alpha ? BLACK : BAY;
-  const T = alpha ? WAR : TACK;
-  const R = new LeanRig(-54, -1, -136, 54, 216, 172, K, { skin: 5, core: C.coatDeep });
+function sculptHorse(look) {
+  const { alpha, C, T } = look;
+  const R = new HorseRig(-54, -1, -136, 54, 216, 172, K, { skin: 5, core: C.coatDeep });
 
   /** The coat's tone 0..1 (dark .. light) as a colour, quantised so neighbouring faces merge. */
   const coatTone = (tone, x, y, z) => {
@@ -484,7 +509,7 @@ function sculptHorse(alpha) {
   R.cap([0, 147, -90], [0, 135, -101], 6.2, 4.6, (x, y, z) => black(x, y, z, 0.4));
 
   // Shade the coat from its own shape before the hair and the tack go on.
-  formPass(R, ['body', 'neck', 'head', 'earL', 'earR', 'legFL', 'legFR', 'legBL', 'legBR', 'lowFL', 'lowFR', 'lowBL', 'lowBR', 'footFL', 'footFR', 'footBL', 'footBR', 'tail'], alpha ? 0x8a93a8 : 0xd99a68);
+  formPass(R, ['body', 'neck', 'head', 'earL', 'earR', 'legFL', 'legFR', 'legBL', 'legBR', 'lowFL', 'lowFR', 'lowBL', 'lowBR', 'footFL', 'footFR', 'footBL', 'footBR', 'tail'], C.sheen ?? (alpha ? 0x8a93a8 : 0xd99a68));
 
   eyesAndMouth(R, C);
   if (alpha) warHead(R, C, T);
@@ -493,7 +518,8 @@ function sculptHorse(alpha) {
   tail(R, C, alpha);
   if (alpha) feathers(R, C);
   saddle(R, C, T, alpha);
-  if (alpha) barding(R, C, T);
+  if (alpha) barding(R, C, T, look);
+  if (look.crest) regalia(R, C, T);
   return R;
 }
 
@@ -569,11 +595,16 @@ function eyesAndMouth(R, C) {
   });
 }
 
+/** A bright strand of hair: the coat's highlight, or a token coat's own colour at that point. */
+const bright = (C, x, y, z) => (C.strandAt ? C.strandAt(x, y, z) : C.maneHi);
+/** How rare a bright strand is (0..1): each kind of hair has its own, and a token coat's streak shifts them all. */
+const streakOf = (C, base) => (C.streak == null ? base : C.streak + base - 0.86);
+
 /** The mane down the right side of the neck, and the forelock over the forehead. */
 function mane(R, C, alpha) {
   const hair = (lo) => (x, y, z, u) => {
     const s = hash3(fl(x * 1.6), fl(y * 0.4), fl(z * 1.6), 50);
-    const c = s > 0.86 ? C.maneHi : s < 0.12 ? shade(C.mane, 0.7) : C.mane;
+    const c = s > streakOf(C, 0.86) ? bright(C, x, y, z) : s < 0.12 ? shade(C.mane, 0.7) : C.mane;
     return jitter(lo ? shade(c, 0.85) : c, 0.05, hv(x, y, z, 51 + fl(u * 3)));
   };
   // Roots along the crest; an alpha's mane comes from under the crinet's lower edge.
@@ -633,7 +664,7 @@ function tail(R, C, alpha) {
     const spread = Math.cos(a) * (0.12 + hash3(i, 3, 4, 61) * 0.1);
     const hair = (x, y, z, t) => {
       const s = hash3(fl(x * 1.6), fl(y * 0.45), fl(z * 1.6), 62 + (i % 5));
-      const c = s > 0.88 ? C.maneHi : s < 0.14 ? shade(C.mane, 0.68) : C.mane;
+      const c = s > streakOf(C, 0.88) ? bright(C, x, y, z) : s < 0.14 ? shade(C.mane, 0.68) : C.mane;
       return jitter(t > 0.8 ? shade(c, 1.12) : c, 0.05, hv(x, y, z, 63));
     };
     let p = root;
@@ -659,7 +690,7 @@ function feathers(R, C) {
   ];
   const hair = (x, y, z) => {
     const s = hash3(fl(x * 1.6), fl(y * 0.5), fl(z * 1.6), 70);
-    return jitter(s > 0.85 ? C.maneHi : C.mane, 0.05, hv(x, y, z, 71));
+    return jitter(s > streakOf(C, 0.85) ? bright(C, x, y, z) : C.mane, 0.05, hv(x, y, z, 71));
   };
   for (const [id, x, zf, zh] of legs) {
     for (let i = 0; i < 16; i++) {
@@ -874,22 +905,31 @@ function plate(R, owners, ownAs, thick, pick) {
   }
 }
 
-/** Blued steel from dark (0) to bright (1), in a few steps so a plate's faces still merge. */
-const steelTone = (T, tone) => {
+/**
+ * Plate from dark (0) to bright (1), in a few steps so a plate's faces still merge: blued steel, or a token plate's
+ * own colour at that point.
+ */
+const steelTone = (T, tone, x = 0, y = 0, z = 0) => {
+  if (T.steelAt) return T.steelAt(tone, x, y, z);
   const q = Math.round(clamp(tone, 0, 1) * 5) / 5;
   return q < 0.5 ? mix(T.steelDeep, T.steel, q * 2) : mix(T.steel, T.steelHi, (q - 0.5) * 2);
 };
+/** A plate's raised ridge or keel: bright on the outer layer. */
+const ridgeOf = (T, top, x, y, z) => (T.steelAt ? T.steelAt(top ? 1 : 0.5, x, y, z) : top ? T.steelHi : T.steel);
+/** A plate's border: gold, brighter on the outer layer. A token plate may run its gradient through it. */
+const trimOf = (T, hi, x = 0, y = 0, z = 0) => (T.trimAt ? T.trimAt(x, y, z, hi) : hi ? T.trim2 : T.trim);
 
 /**
  * One painter for every plate: a gold border `trim` wide with a row of rivets just inside it, dark seams, and the
- * steel's own tone. d is the distance (cm) to the plate's edge, run the distance along the edge (for rivet spacing).
+ * steel's own tone. d is the distance (cm) to the plate's edge, run the distance along the edge (for rivet spacing),
+ * p the point being painted.
  */
-const platePaint = (T, L, thick, d, run, tone, seam = false) => {
+const platePaint = (T, L, thick, d, run, tone, seam = false, p = [0, 0, 0]) => {
   if (L === thick && d < 0.9) return null; // bevel the outer edge
-  if (d < 2.2) return L === thick ? T.trim2 : T.trim;
+  if (d < 2.2) return trimOf(T, L === thick, p[0], p[1], p[2]);
   if (d < 3.9 && ((run / 4.6) % 1 + 1) % 1 < 0.32) return L === thick ? T.brassHi : T.brass;
   if (seam) return L === thick ? null : T.steelDeep;
-  return steelTone(T, tone - (L < thick ? 0.2 : 0));
+  return steelTone(T, tone - (L < thick ? 0.2 : 0), p[0], p[1], p[2]);
 };
 
 /** The alpha's chanfron: a plate down the face with a ridge, gold edges, rivets, eye flanges, a crest and a short spike. */
@@ -904,21 +944,24 @@ function warHead(R, C, T) {
     if (eye < 0) return null;
     const d = Math.min(t - 4, 46 - t, h + 2.5, eye);
     const ax = Math.abs(x);
-    // A gold crest plate on the brow: a diamond round the ridge.
-    if (L >= 1 && Math.abs(t - 13) + ax * 1.1 < 5.5) return Math.abs(t - 13) + ax * 1.1 < 2.2 ? T.brassHi : T.trim;
-    if (ax < 1.2 && d > 2.2) return L === 2 ? T.steelHi : T.steel; // the ridge down the face
+    // A gold crest plate on the brow: a diamond round the ridge (a token plate sets a lit stone in it).
+    if (L >= 1 && Math.abs(t - 13) + ax * 1.1 < 5.5) return Math.abs(t - 13) + ax * 1.1 < 2.2 ? T.gem ?? T.brassHi : trimOf(T, false, x, y, z);
+    if (ax < 1.2 && d > 2.2) return ridgeOf(T, L === 2, x, y, z); // the ridge down the face
     const run = t + (x > 0 ? 0 : 50);
-    return platePaint(T, L, 2, d, run, 0.82 - ax * 0.045 - Math.max(0, t - 30) * 0.012);
+    return platePaint(T, L, 2, d, run, 0.82 - ax * 0.045 - Math.max(0, t - 30) * 0.012, false, [x, y, z]);
   });
   const base = surf(R, hp(12, 2, 0), HN);
   R.own('head');
   R.ell(base, [3.2, 2.4, 3.2], (x, y, z) => (y > base[1] + 1 ? T.brassHi : T.trim));
   const dir = norm(add(HN, HA, -0.35));
-  R.cap(base, add(base, dir, 12), 2.5, 0.3, (x, y, z, t) => (t > 0.8 ? T.steelHi : t > 0.45 ? T.steel : steelTone(T, 0.35)));
+  R.cap(base, add(base, dir, 12), 2.5, 0.3, (x, y, z, t) => (t > 0.8 ? T.steelHi : t > 0.45 ? T.steel : steelTone(T, 0.35, x, y, z)));
 }
 
-/** The alpha's barding: crinet down the crest, peytral over the chest, crupper over the quarters, crimson skirts. */
-function barding(R, C, T) {
+/**
+ * The alpha's barding: crinet down the crest, peytral over the chest, crupper over the quarters, crimson skirts.
+ * A token warhorse wears the same harness in its token's colours, with the logo's medallion on the peytral.
+ */
+function barding(R, C, T, look = {}) {
   // Crinet: seven lames down the top of the neck, each bright at its leading edge, with a dark seam to the next.
   const ax = [NECK_B[0] - NECK_A[0], NECK_B[1] - NECK_A[1], NECK_B[2] - NECK_A[2]];
   const alen = Math.hypot(...ax);
@@ -940,17 +983,18 @@ function barding(R, C, T) {
     const around = r * Math.acos(clamp(up, -1, 1)) * Math.sign(x || 1);
     // Rivets run in a row across each lame's leading edge as well as round the border.
     if (d > 3.9 && u > 0.1 && u < 0.26 && ((around / 4.6) % 1 + 1) % 1 < 0.3 && L >= 1) return L === 2 ? T.brassHi : T.brass;
-    return platePaint(T, L, 2, d, s * alen + around, 0.95 - u * 0.55, u < 0.07);
+    return platePaint(T, L, 2, d, s * alen + around, 0.95 - u * 0.55, u < 0.07, [x, y, z]);
   });
 
-  // Peytral: three plates round the chest (a ridged centre and two sides), a gold band, and a boss at each shoulder.
+  // Peytral: three plates round the chest (a ridged centre and two sides), a gold band, and a boss at each shoulder
+  // (a token warhorse carries its medallion between them instead).
   const peytral = (x, y, z) => {
     const a = Math.abs(x);
     const front = 52 - (a / 26) ** 2 * 10;
     if (z < front || y < 94 || y > 140 - a * 0.2) return -1;
     return Math.min(z - front, y - 94, 140 - a * 0.2 - y);
   };
-  const bosses = [-1, 1].map((s) => surf(R, [s * 13, 114, 60], [s * 0.55, 0, 1]));
+  const bosses = look.crest ? [] : [-1, 1].map((s) => surf(R, [s * 13, 114, 60], [s * 0.55, 0, 1]));
   plate(R, ['body'], 'body', 2, (x, y, z, L) => {
     const d = peytral(x, y, z);
     if (d < 0) return null;
@@ -959,17 +1003,18 @@ function barding(R, C, T) {
       const r = Math.hypot(x - b[0], y - b[1], z - b[2]);
       if (r < 6.5) return r < 4.6 ? (L === 2 ? T.steelHi : T.steel) : L === 2 ? T.trim2 : T.trim;
     }
-    if (a < 1.3 && d > 2.2) return L === 2 ? T.steelHi : T.steel; // the keel
-    if (d > 2.2 && Math.abs(y - 118) < 1.1) return L === 2 ? T.trim2 : T.trim; // the etched band
-    return platePaint(T, L, 2, d, y + a * 0.6, 0.38 + (y - 94) / 46 * 0.5 - a * 0.008, Math.abs(a - 11) < 0.7);
+    if (a < 1.3 && d > 2.2) return ridgeOf(T, L === 2, x, y, z); // the keel
+    if (d > 2.2 && Math.abs(y - 118) < 1.1) return L === 2 ? T.band ?? T.trim2 : T.trim; // the etched band
+    return platePaint(T, L, 2, d, y + a * 0.6, 0.38 + (y - 94) / 46 * 0.5 - a * 0.008, Math.abs(a - 11) < 0.7, [x, y, z]);
   });
   for (const b of bosses) {
     R.own('body');
     R.ell(b, [2.6, 2.6, 2.6], (x, y, z) => (y > b[1] + 1 ? T.brassHi : T.trim));
   }
+  if (look.crest) medallion(R, T);
 
   // Crupper: a top plate over the croup with a raised spine ridge, a side plate over each quarter, a rear plate
-  // round the tail, and a gold sun on each side.
+  // round the tail, and a gold sun on each side (a token warhorse wears its token's mark there).
   const crupper = (x, y, z) => {
     if (z > -26 || y < 106) return -1;
     if (Math.abs(x) < 7.5 && z < -84 && y > 128) return -1; // the tail comes out here
@@ -979,9 +1024,13 @@ function barding(R, C, T) {
     const d = crupper(x, y, z);
     if (d < 0) return null;
     const a = Math.abs(x);
-    if (a < 1.4 && d > 2.2) return L === 2 ? T.steelHi : T.steel;
+    if (a < 1.4 && d > 2.2) return ridgeOf(T, L === 2, x, y, z);
+    if (a > 18 && L >= 1 && T.motif) {
+      const m = T.motif(z + 64, y - 127);
+      if (m != null) return m;
+    }
     const r = Math.hypot(y - 127, z + 64);
-    if (a > 18 && r < 9.5 && L >= 1) {
+    if (a > 18 && r < 9.5 && L >= 1 && !T.motif) {
       const ang = Math.atan2(y - 127, z + 64);
       const ray = Math.cos(ang * 8) > 0.3 ? 9.5 : 6;
       if (r < ray) return r < 3.2 ? T.brassHi : r < 4.4 ? T.brassLo : T.trim;
@@ -990,21 +1039,98 @@ function barding(R, C, T) {
     const rear = z < -88;
     const seam = Math.abs(a - 15) < 0.75 || Math.abs(z + 88) < 0.75;
     const tone = top ? 0.9 - a * 0.012 : rear ? 0.55 : 0.4 + (y - 106) / 40 * 0.45;
-    return platePaint(T, L, 2, d, -z + y * 0.7, tone, seam);
+    return platePaint(T, L, 2, d, -z + y * 0.7, tone, seam, [x, y, z]);
   });
 
-  // Crimson caparison hanging below the plates, fringed in gold.
+  // The caparison hanging below the plates (crimson on the alpha), fringed in gold.
   shell(R, ['body'], 'body', 1, (x, y, z, L) => {
     const underCrupper = z < -26 && y < 106 && y > 95 && !(Math.abs(x) < 7.5 && z < -84 && y > 128);
     const underPeytral = z > 52 - (Math.abs(x) / 26) ** 2 * 10 && y < 94 && y > 86;
     if (!underCrupper && !underPeytral) return null;
     const bottom = underCrupper ? 95 : 86;
-    if (y - bottom < 1.6) return hv(x, y, z, 112) < 0.5 ? T.trim : T.trim2;
+    if (y - bottom < 1.6) return hv(x, y, z, 112) < 0.5 ? T.fringe ?? T.trim : T.fringe2 ?? T.trim2;
+    if (T.clothAt) return T.clothAt(x, y, z, Math.sin(z * 0.9 + x * 0.4) > 0.6 ? 2 : L);
     return Math.sin(z * 0.9 + x * 0.4) > 0.6 ? T.clothHi : L ? T.cloth : T.clothLo;
   });
   // A steel guard round the dock of the tail, ringed in gold.
   R.own('tail');
-  R.cap([0, 146.5, -91], [0, 138, -99], 7, 5.8, (x, y, z, t) => (Math.abs(t - 0.15) < 0.08 || Math.abs(t - 0.85) < 0.08 ? T.trim : steelTone(T, y > 143 - t * 6 ? 0.85 : 0.5)));
+  R.cap([0, 146.5, -91], [0, 138, -99], 7, 5.8, (x, y, z, t) => (Math.abs(t - 0.15) < 0.08 || Math.abs(t - 0.85) < 0.08 ? trimOf(T, false, x, y, z) : steelTone(T, y > 143 - t * 6 ? 0.85 : 0.5, x, y, z)));
+}
+
+/**
+ * What a token warhorse wears beyond the alpha's barding: a guard on each cannon, banded top and bottom with a
+ * ridge down its front, and a plume of dyed horsehair from the brow that sweeps back over the poll.
+ */
+function regalia(R, C, T) {
+  for (const id of ['lowFL', 'lowFR', 'lowBL', 'lowBR']) {
+    const hind = id[3] === 'B';
+    const top = hind ? 47 : 46;
+    const cz = hind ? -83.4 : 48.5;
+    plate(R, [id], id, 1, (x, y, z, L) => {
+      if (y < 28 || y > top) return null;
+      const d = Math.min(y - 28, top - y);
+      if (d < 2.1) return trimOf(T, L === 1, x, y, z);
+      const front = z - cz;
+      if (L === 1 && front > 2.6 && Math.abs(Math.abs(x) - (hind ? 15.5 : 13)) < 1) return T.band ?? T.trim2; // the ridge
+      return steelTone(T, 0.5 + front * 0.06 + (L === 1 ? 0.12 : 0), x, y, z);
+    });
+  }
+
+  // The plume: a socket on the brow behind the spike, and strands that rise from it and fall back between the ears.
+  const socket = add(surf(R, hp(5.5, 2, 0), HN), HN, 1.2);
+  R.own('head');
+  R.ell(socket, [3, 3, 3], (x, y, z) => (y > socket[1] + 0.8 ? T.brassHi : trimOf(T, false, x, y, z)));
+  const plume = T.plume ?? (() => T.trim2);
+  for (let i = 0; i < 26; i++) {
+    const a = (i / 26) * Math.PI * 2;
+    const ring = i % 2 ? 1 : 0.45;
+    const lean = hash3(i, 4, 9, 131);
+    const from = add(socket, [Math.cos(a) * 1.5 * ring, 2, Math.sin(a) * 1.5 * ring]);
+    const dir = [Math.cos(a) * 0.3 * ring, 1, -0.55 - lean * 0.35 + Math.sin(a) * 0.15];
+    strand(R, from, dir, {
+      len: 40 + lean * 16, seg: 4, r: 1.7, r1: 0.9, droop: 0.2, wave: 0.5, seed: 300 + i,
+      color: (x, y, z, u) => plume(u, hash3(fl(x * 1.4), fl(y * 0.5), fl(z * 1.4), 132 + (i % 4))),
+    });
+  }
+}
+
+/**
+ * The seat of a token warhorse's medallion: a shallow drum on the centre of the peytral with a raised, studded rim.
+ * The logo itself is finer than the sculpt's voxels, so it is a separate face laid on the drum's floor
+ * (horseCrests.js crestGeometry): R.crestZ is the floor's z, which buildHorseModel reads.
+ */
+function medallion(R, T) {
+  const k = R.k;
+  // The plate's surface beside the keel, and the floor a little proud of it, on a voxel boundary.
+  const chest = Math.max(surf(R, [5, CREST.y, 40], [0, 0, 1])[2], surf(R, [-5, CREST.y, 40], [0, 0, 1])[2]);
+  const gFloor = Math.ceil((chest + 1.2) * k);
+  const rim = CREST.r + 2.6;
+  const flare = 0.5; // the boss widens toward the plate, so its side slopes instead of standing like a drum
+  const deep = 10;
+  const reach = rim + deep * flare;
+  R.own('body');
+  for (let gz = gFloor - Math.round(deep * k); gz <= gFloor; gz++)
+    for (let gy = fl((CREST.y - reach) * k); gy <= Math.ceil((CREST.y + reach) * k); gy++)
+      for (let gx = fl(-reach * k); gx <= Math.ceil(reach * k); gx++) {
+        const x = (gx + 0.5) / k;
+        const y = (gy + 0.5) / k;
+        const z = (gz + 0.5) / k;
+        const r = Math.hypot(x, y - CREST.y);
+        const depth = (gFloor - gz) / k;
+        if (r > rim + depth * flare) continue;
+        const ring = r > CREST.r - 0.3;
+        if (gz === gFloor) {
+          // The rim stands one voxel above the floor: bright, with a stud every thirty degrees.
+          if (!ring) continue;
+          const ang = ((Math.atan2(y - CREST.y, x) / (Math.PI / 6)) % 1 + 1) % 1;
+          const stud = r > CREST.r + 0.5 && r < rim - 0.7 && Math.abs(ang - 0.5) < 0.2;
+          R.setG(gx, gy, gz, stud ? T.brassHi : trimOf(T, true, x, y, z));
+        } else if (!R.has(gx, gy, gz) || gz === gFloor - 1) {
+          const skirt = r > rim + (depth - 1.5) * flare && depth > 1.5;
+          R.setG(gx, gy, gz, !ring ? T.steelDeep : skirt ? steelTone(T, 0.75 - depth * 0.05, x, y, z) : trimOf(T, false, x, y, z));
+        }
+      }
+  R.crestZ = gFloor / k;
 }
 
 /* ------------------------------------------------------------------ */
@@ -1036,20 +1162,28 @@ const SPEC = [
 
 const kinds = {};
 let sharedMat = null;
+let crestGlowMat = null;
 
 /** The horse's geometry, built once per kind and shared by every horse of that kind. */
 export function horseKind(kind) {
-  const alpha = kind === 'alpha';
-  const key = alpha ? 'alpha' : 'horse';
-  if (!kinds[key]) {
-    const rig = sculptHorse(alpha);
-    kinds[key] = makeLeanKind(rig, SPEC, S, { innerDepth: 4, cullDepth: 8, inner: alpha ? 0x0a090b : 0x2a160c, keep: ['earL', 'earR'] });
+  const look = lookOf(kind);
+  if (!kinds[look.id]) {
+    const rig = sculptHorse(look);
+    const k = makeLeanKind(rig, SPEC, S, { innerDepth: 4, cullDepth: 8, inner: look.C.inner ?? (look.alpha ? 0x0a090b : 0x2a160c), keep: ['earL', 'earR'] });
+    // A token warhorse's logo: a finer face laid on the medallion's floor, in the body's own space.
+    const crest = look.crest && rig.crestZ != null ? crestGeometry(look.id, S) : null;
+    if (crest) {
+      const pivot = SPEC[0].pivot;
+      k.crest = { ...crest, at: [-pivot[0] * S, (CREST.y - pivot[1]) * S, (rig.crestZ - pivot[2]) * S + crest.cell] };
+      k.tris += crest.tris;
+    }
+    kinds[look.id] = k;
   }
-  return kinds[key];
+  return kinds[look.id];
 }
 
 /** True once a kind's geometry has been built (so it can be shown without a hitch). */
-export const horseReady = (kind) => !!kinds[kind === 'alpha' ? 'alpha' : 'horse'];
+export const horseReady = (kind) => !!kinds[lookOf(kind).id];
 
 const REIN_SEGS = 5;
 const reinGeo = new THREE.BoxGeometry(1, 1, 1);
@@ -1062,10 +1196,22 @@ export function buildHorseModel(kind = 'horse', opts = {}) {
   const k = horseKind(kind);
   if (!sharedMat) sharedMat = toonMaterial({ vertexColors: true });
   const { root, groups: g } = instantiate(k, opts.material || sharedMat);
-  const alpha = kind === 'alpha';
-  const scale = (alpha ? ALPHA_SCALE : 1) * (opts.scale || 1);
-  root.name = `horse-${alpha ? 'alpha' : 'horse'}`;
+  const look = lookOf(kind);
+  const scale = (look.alpha ? ALPHA_SCALE : 1) * (opts.scale || 1);
+  root.name = `horse-${look.id}`;
   root.scale.setScalar(scale);
+  if (k.crest) {
+    if (!crestGlowMat) crestGlowMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+    for (const kk of ['solid', 'glow']) {
+      if (!k.crest[kk]) continue;
+      const mesh = new THREE.Mesh(k.crest[kk], kk === 'solid' ? opts.material || sharedMat : crestGlowMat);
+      mesh.name = `crest-${kk}`;
+      mesh.position.set(k.crest.at[0], k.crest.at[1], k.crest.at[2]);
+      mesh.userData.sharedGeo = true;
+      mesh.castShadow = false;
+      g.body.add(mesh);
+    }
+  }
   const legs = [
     { up: g.legFL, low: g.lowFL, foot: g.footFL, front: true, side: 1 },
     { up: g.legFR, low: g.lowFR, foot: g.footFR, front: true, side: -1 },
@@ -1074,8 +1220,7 @@ export function buildHorseModel(kind = 'horse', opts = {}) {
   ];
   const parts = { body: g.body, neck: g.neck, head: g.head, earL: g.earL, earR: g.earR, tail: g.tail, tail2: g.tail2, tail3: g.tail3, legs };
   // Reins: two leather straps from the bit rings to the rider's hands (or over the withers), re-laid every frame.
-  const T = alpha ? WAR : TACK;
-  const reinMat = new THREE.MeshLambertMaterial({ color: T.leather });
+  const reinMat = new THREE.MeshLambertMaterial({ color: look.T.leather });
   const reins = [-1, 1].map((s) => {
     const segs = [];
     for (let i = 0; i < REIN_SEGS; i++) {
@@ -1093,7 +1238,7 @@ export function buildHorseModel(kind = 'horse', opts = {}) {
   return {
     root,
     parts,
-    kind: alpha ? 'alpha' : 'horse',
+    kind: look.id,
     scale,
     tris: k.tris,
     reins,

@@ -7109,11 +7109,17 @@ body.ios select {
 .rs-horses{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .rs-horse{display:flex;flex-direction:column;gap:8px;padding:10px;border:2px solid #3a3226;border-radius:8px;background:radial-gradient(ellipse at 50% 22%,#3a3426 0,#18150f 72%);min-width:0}
 .rs-horse.rs-kind-alpha{border-color:#5a2a2a;background:radial-gradient(ellipse at 50% 22%,#3a2a2a 0,#140e10 72%)}
+.rs-horse.rs-kind-dash{border-color:#0b5c96;background:radial-gradient(ellipse at 50% 22%,#17405f 0,#0b1620 72%)}
+.rs-horse.rs-kind-solana{border-color:#4a3a8c;background:radial-gradient(ellipse at 50% 22%,#1d3a3c 0,#100d1c 72%)}
+.rs-horse.rs-kind-klever{border-color:#8a2c78;background:radial-gradient(ellipse at 50% 22%,#4a1f48 0,#170c1c 72%)}
+.rs-horse.rs-kind-cronos{border-color:#1f4a80;background:radial-gradient(ellipse at 50% 22%,#1c3050 0,#0a1220 72%)}
 .rs-horse.owned{border-color:#4a7a4a}
 .rs-horse.active{border-color:var(--mg-gold-hi);box-shadow:0 0 0 1px var(--mg-gold) inset,0 0 14px rgba(231,197,106,.25)}
 .rs-pic{position:relative;border-radius:6px;background:linear-gradient(180deg,rgba(255,236,190,.1),rgba(0,0,0,0) 70%),repeating-linear-gradient(90deg,rgba(120,90,50,.12) 0 14px,rgba(90,66,36,.12) 14px 28px);overflow:hidden}
 .rs-pic img{display:block;width:100%;aspect-ratio:32/23;object-fit:contain}
 .rs-badge{position:absolute;top:6px;right:6px;padding:2px 6px;border:1px solid #c9a24a;border-radius:3px;background:rgba(60,14,18,.85);color:#ffe27a;font:10px var(--font-px,monospace);letter-spacing:.04em;text-transform:uppercase}
+.rs-badge.rs-token{display:flex;align-items:center;gap:4px;border-color:rgba(255,255,255,.45);background:rgba(8,12,20,.82);color:#f4f7fb}
+.rs-badge.rs-token img{display:block;width:14px;height:14px;border-radius:50%}
 .rs-text{min-width:0}
 .rs-text b{display:block;font-size:15px;color:#f4ead2}
 /* Both bars of a card share one grid, so their tracks are the same length and the two paces compare. */

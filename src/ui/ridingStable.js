@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import { MOUNTS, MOUNT_ORDER, RIDING_LEVEL } from '../data/mounts.js';
-import { animateHorse, buildHorseModel, disposeHorseModel, layReins } from '../world/horseModels.js';
+import { animateHorse, buildHorseModel, disposeHorseModel, horseReady, layReins } from '../world/horseModels.js';
+import { tokenLogoSrc } from './tokenLogos.js';
 
 /**
  * The riding stable's panel: Garrow Halden's horses outside Gilantre's east gate. Each horse has its picture, the
  * level and gold it takes, its pace beside a hunter on foot, and a button to buy it or to make it the horse the
  * Mount key calls. A horse can also be paid for in crypto (a few dollars, in the same pay window as a character
- * slot): a second button under the gold one.
+ * slot): a second button under the gold one. The token warhorses (Dash, Solana, Klever, Cronos) are sold on the
+ * alpha's terms and carry their token's logo in the corner of the picture.
  */
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -72,6 +74,41 @@ export function horsePortrait(kind, w = 320, h = 230) {
   return url;
 }
 
+/**
+ * Puts a horse's portrait in an image. A kind whose geometry is built already is drawn at once; sculpting a new
+ * kind takes a second or so, so those wait their turn, one each time the browser is idle, and only while their
+ * card is still on the page.
+ */
+const waiting = [];
+let drawing = false;
+const whenIdle = (fn) => (typeof requestIdleCallback === 'function' ? requestIdleCallback(fn, { timeout: 1200 }) : setTimeout(fn, 80));
+function portraitInto(img, kind, w = 320, h = 230) {
+  if (portraits.has(`${kind}:${w}x${h}`) || horseReady(kind)) {
+    const url = horsePortrait(kind, w, h);
+    if (url) img.src = url;
+    return;
+  }
+  waiting.push({ img, kind, w, h });
+  if (!drawing) {
+    drawing = true;
+    whenIdle(nextPortrait);
+  }
+}
+function nextPortrait() {
+  let job = waiting.shift();
+  while (job && !job.img.isConnected) job = waiting.shift();
+  if (!job) {
+    drawing = false;
+    return;
+  }
+  const url = horsePortrait(job.kind, job.w, job.h);
+  if (url) job.img.src = url;
+  whenIdle(nextPortrait);
+}
+
+/** The chain whose logo a token warhorse wears, by the token it is named for. */
+const TOKEN_CHAIN = { DASH: 'dash', SOL: 'sol', KLV: 'klv', CRO: 'cro' };
+
 /* --------------------------------- panel --------------------------------- */
 
 export function mountRidingStable(body, game, opts = {}) {
@@ -94,10 +131,15 @@ export function mountRidingStable(body, game, opts = {}) {
       const pic = el('div', 'rs-pic');
       const img = document.createElement('img');
       img.alt = m.name;
-      const url = horsePortrait(id);
-      if (url) img.src = url;
+      img.dataset.horse = id;
+      portraitInto(img, id);
       pic.appendChild(img);
       if (id === 'alpha') pic.appendChild(el('span', 'rs-badge', 'Barded'));
+      if (m.token) {
+        const badge = el('span', 'rs-badge rs-token', `<img alt="" width="14" height="14"><span>${esc(m.token)}</span>`);
+        badge.firstChild.src = tokenLogoSrc(TOKEN_CHAIN[m.token]);
+        pic.appendChild(badge);
+      }
       card.appendChild(pic);
       const pace = Math.min(1, m.speed / MOUNTS.alpha.speed);
       const foot = Math.min(1, FOOT_PACE / MOUNTS.alpha.speed);

@@ -1452,6 +1452,7 @@ const PEOPLE = [
     lines: [
       `A horse wants a rider of level ${MOUNTS.horse.level} who can pay ${MOUNTS.horse.gold.toLocaleString('en-US')} gold. Half as fast again as your own legs, and she knows every road out of here.`,
       `The alpha in the end stall wears steel. Reach level ${MOUNTS.alpha.level}, bring ${MOUNTS.alpha.gold.toLocaleString('en-US')} gold, and he runs twice the bay's pace.`,
+      `Four more stand ready for a hunter of level ${MOUNTS.dash.level}: the alpha's equals, barded in the colours of Dash, Solana, Klever and Cronos, each with its mark on the chestplate.`,
       'Get down before you fight. A horse is for the road, not the arena.',
     ],
   },

@@ -8,7 +8,8 @@
  * - KLV amounts are stored in atomic units (1 KLV = 1,000,000), summed as BigInt so a large total stays exact.
  * - Payments can also be in CRO (18 decimals) or SOL (9 decimals). The KLV fields count KLV only; `chains`
  *   carries the total and this-month figure for every token.
- * - A payment's `product` is 'gatepass', 'slot' (a $5 character slot), 'mount_horse' ($5) or 'mount_alpha' ($15).
+ * - A payment's `product` is 'gatepass', 'slot' (a $5 character slot), 'mount_horse' ($5), 'mount_alpha' ($15) or a
+ *   token warhorse ('mount_dash', 'mount_solana', 'mount_klever', 'mount_cronos': $15 each).
  *   Token totals count all of them; only Gate Pass payments make an account a paid member. `slots` counts character
  *   slot sales and `mounts` riding stable mount sales.
  * - Every purchase is also listed one by one (`purchases`) with its dollar price from its quote, and every account
@@ -43,7 +44,14 @@ export function formatKlv(atomic) {
 }
 
 /** The riding stable mounts that are sold for crypto, by payment product. */
-const MOUNT_LABELS = { mount_horse: 'Mount · Bay Riding Horse', mount_alpha: 'Mount · Alpha Warhorse' };
+const MOUNT_LABELS = {
+  mount_horse: 'Mount · Bay Riding Horse',
+  mount_alpha: 'Mount · Alpha Warhorse',
+  mount_dash: 'Mount · Dash Alpha Warhorse',
+  mount_solana: 'Mount · Solana Alpha Warhorse',
+  mount_klever: 'Mount · Klever Alpha Warhorse',
+  mount_cronos: 'Mount · Cronos Alpha Warhorse',
+};
 const isMount = (product) => typeof product === 'string' && Object.hasOwn(MOUNT_LABELS, product);
 /** A payment's product, whatever the row says: 'slot', a mount, or (the default) 'gatepass'. */
 const productOf = (row) => (row?.product === 'slot' || isMount(row?.product) ? row.product : 'gatepass');

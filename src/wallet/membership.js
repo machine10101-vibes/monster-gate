@@ -232,8 +232,9 @@ export async function buyCharacterSlot(session, game) {
 
 /**
  * Buy a riding stable mount with crypto, the way a character slot is bought: $5 for the Bay Riding Horse, $15 for the
- * Alpha Warhorse, in KLV, CRO, SOL or DASH, in the same pay window. A paid mount belongs to the account. Resolves to
- * the account's mounts (['horse', 'alpha']) or false when the window is closed without a purchase.
+ * Alpha Warhorse or a token warhorse, in KLV, CRO, SOL or DASH, in the same pay window. A paid mount belongs to the
+ * account. Resolves to the account's mounts (['horse', 'alpha', 'dash'] ...) or false when the window is closed
+ * without a purchase.
  */
 export async function buyMountWithCrypto(session, game, mountId) {
   if (!MOUNTS[mountId]) return false;
@@ -250,7 +251,7 @@ export async function buyMountWithCrypto(session, game, mountId) {
   return openPayWindow(currentSession, game, status, mountProduct(mountId));
 }
 
-/** The mounts this account has paid for: ['horse', 'alpha'] in the order they were made, or null if unknown. */
+/** The mounts this account has paid for (['horse', 'alpha', 'dash'] ...) in the stable's order, or null if unknown. */
 export async function accountMounts(session) {
   const result = await post(session, { op: 'mounts' });
   return Array.isArray(result.data?.mounts) ? result.data.mounts : null;

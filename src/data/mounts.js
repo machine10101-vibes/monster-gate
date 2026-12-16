@@ -4,9 +4,13 @@
  * the top level there is. A hunter rides the one they have made active: the Mount key puts them in the
  * saddle and takes them out of it again.
  *
+ * The token warhorses are the alpha's equals in size, level and pace: one each for Dash, Solana, Klever and Cronos,
+ * barded in that token's colours with its logo on the boss of the chestplate (src/world/horseCrests.js).
+ *
  * gold / usd: what the stable master asks in gold, or in dollars paid in crypto (KLV, CRO, SOL or DASH, the way a
- * character slot is bought: see supabase/functions/membership). The payment products are `mount_horse` and
- * `mount_alpha`; a paid mount belongs to the account, so every hunter on it owns it.
+ * character slot is bought: see supabase/functions/membership). The payment product is `mount_<id>`
+ * (`mount_horse`, `mount_alpha`, `mount_dash` ...); a paid mount belongs to the account, so every hunter on it
+ * owns it.
  *
  * speed: metres a second at a full run in the saddle (a hunter runs 4.7 on foot). A mount keeps its own
  * pace: agility and swiftness enchantments help the hunter on foot only. Both stay under World 1's movement
@@ -40,9 +44,54 @@ export const MOUNTS = {
     speed: 15,
     blurb: 'A black stallion a head taller than any horse in the stable, barded in gold-edged steel over crimson. Twice the pace of the bay.',
   },
+  dash: {
+    id: 'dash',
+    name: 'Dash Alpha Warhorse',
+    token: 'DASH',
+    logo: 'brand/dash-logo.png',
+    level: HUNTER_LEVEL_MAX,
+    gold: 200000,
+    usd: 15,
+    speed: 15,
+    blurb: 'A white stallion barded in Dash-blue plate edged in silver, a blue-dipped plume at his brow and the Dash mark on the boss of his chestplate. The alpha\'s size and pace.',
+  },
+  solana: {
+    id: 'solana',
+    name: 'Solana Alpha Warhorse',
+    token: 'SOL',
+    logo: 'brand/sol-logo.png',
+    level: HUNTER_LEVEL_MAX,
+    gold: 200000,
+    usd: 15,
+    speed: 15,
+    blurb: 'A jet-black stallion in obsidian plate whose edges burn from green at the chest to violet at the tail, the Solana mark alight on the boss of his chestplate. The alpha\'s size and pace.',
+  },
+  klever: {
+    id: 'klever',
+    name: 'Klever Alpha Warhorse',
+    token: 'KLV',
+    logo: 'brand/klv-logo.png',
+    level: HUNTER_LEVEL_MAX,
+    gold: 200000,
+    usd: 15,
+    speed: 15,
+    blurb: 'A plum-dark stallion in plate that runs from rose at the chest to violet over the quarters, edged in white, the Klever mark on the boss of his chestplate. The alpha\'s size and pace.',
+  },
+  cronos: {
+    id: 'cronos',
+    name: 'Cronos Alpha Warhorse',
+    token: 'CRO',
+    logo: 'brand/cro-logo.png',
+    level: HUNTER_LEVEL_MAX,
+    gold: 200000,
+    usd: 15,
+    speed: 15,
+    blurb: 'A slate roan stallion in navy plate etched with honeycomb and edged in silver, the Cronos mark on the boss of his chestplate. The alpha\'s size and pace.',
+  },
 };
 
-export const MOUNT_ORDER = ['horse', 'alpha'];
+/** The stable's order: the bay, the alpha, then the token warhorses. */
+export const MOUNT_ORDER = ['horse', 'alpha', 'dash', 'solana', 'klever', 'cronos'];
 
 /** The payment product that buys a mount with crypto, e.g. 'mount_horse'. */
 export const mountProduct = (id) => `mount_${id}`;
