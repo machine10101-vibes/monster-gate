@@ -9,7 +9,7 @@
  * - Payments can also be in CRO (18 decimals) or SOL (9 decimals). The KLV fields count KLV only; `chains`
  *   carries the total and this-month figure for every token.
  * - A payment's `product` is 'gatepass', 'slot' (a $5 character slot), 'mount_horse' ($5), 'mount_alpha' ($15) or a
- *   token warhorse ('mount_dash', 'mount_solana', 'mount_klever', 'mount_cronos': $15 each).
+ *   token warhorse ('mount_dash', 'mount_solana', 'mount_klever', 'mount_cronos': $10 each, in its own token only).
  *   Token totals count all of them; only Gate Pass payments make an account a paid member. `slots` counts character
  *   slot sales and `mounts` riding stable mount sales.
  * - Every purchase is also listed one by one (`purchases`) with its dollar price from its quote, and every account

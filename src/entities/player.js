@@ -1154,9 +1154,9 @@ export class Player {
     }
     g.audio.hoof?.();
     if (this.speed > 5) g.fx.dust(this.pos.x - Math.sin(this.yaw) * 0.8, this.pos.y, this.pos.z - Math.cos(this.yaw) * 0.8, 2, 0.9);
-    // A token warhorse at a gallop strikes motes of its token's colours from the ground, one colour to a hoof.
+    // A token warhorse at a run (the same pace that raises the dust, so every screen agrees) strikes motes of its token's colours from the ground, one colour to a hoof.
     const sparks = MOUNTS[this.mountKind]?.sparks;
-    if (sparks && this.speed > 9) {
+    if (sparks && this.speed > 5) {
       this.hoofN = ((this.hoofN || 0) + 1) % sparks.length;
       g.fx.dust(this.pos.x - Math.sin(this.yaw) * 1.1, this.pos.y + 0.05, this.pos.z - Math.cos(this.yaw) * 1.1, 3, 1.5, sparks[this.hoofN]);
     }

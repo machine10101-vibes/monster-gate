@@ -7130,6 +7130,10 @@ body.ios select {
 .rs-bars small{color:#e7d9b4;font-size:11px;white-space:nowrap}
 .rs-btn{align-self:stretch}
 .rs-crypto{margin-top:-2px}
+.rs-token-pay{display:flex;align-items:center;justify-content:center;gap:7px}
+.rs-token-pay img{display:block;width:16px;height:16px;border-radius:50%}
+.rs-horse.sold-out .rs-pic img{filter:grayscale(.55) brightness(.75)}
+.rs-horse.sold-out .trn-meta{color:#e08a7a}
 .rs-foot{margin:10px 0 0}
 @media (max-width: 720px) {
   .rs-horses{grid-template-columns:1fr}

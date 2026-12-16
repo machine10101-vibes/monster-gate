@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { MOUNTS, MOUNT_ORDER, RIDING_LEVEL } from '../data/mounts.js';
 import { animateHorse, buildHorseModel, disposeHorseModel, horseReady, layReins } from '../world/horseModels.js';
-import { tokenLogoSrc } from './tokenLogos.js';
 
 /**
  * The riding stable's panel: Garrow Halden's horses outside Gilantre's east gate. Each horse has its picture, the
  * level and gold it takes, its pace beside a hunter on foot, and a button to buy it or to make it the horse the
  * Mount key calls. A horse can also be paid for in crypto (a few dollars, in the same pay window as a character
- * slot): a second button under the gold one. The token warhorses (Dash, Solana, Klever, Cronos) are sold on the
- * alpha's terms and carry their token's logo in the corner of the picture.
+ * slot): a second button under the gold one. The token warhorses (Dash, Solana, Klever, Cronos) are a limited run
+ * of 100 each, sold for $10 in their own token only (no gold button), and carry the token's logo in the corner of
+ * the picture; the card says how many are left.
  */
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -106,8 +106,14 @@ function nextPortrait() {
   whenIdle(nextPortrait);
 }
 
-/** The chain whose logo a token warhorse wears, by the token it is named for. */
-const TOKEN_CHAIN = { DASH: 'dash', SOL: 'sol', KLV: 'klv', CRO: 'cro' };
+/**
+ * The token logo a warhorse wears (its `logo`, under the site's base path). Built here, not taken from tokenLogos.js,
+ * whose stylesheet import would keep this panel (and the HUD that loads it) out of the node tests.
+ */
+function mountLogoSrc(m) {
+  const base = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.BASE_URL) || '/';
+  return `${base.endsWith('/') ? base : `${base}/`}${m.logo}`;
+}
 
 /* --------------------------------- panel --------------------------------- */
 
@@ -137,20 +143,27 @@ export function mountRidingStable(body, game, opts = {}) {
       if (id === 'alpha') pic.appendChild(el('span', 'rs-badge', 'Barded'));
       if (m.token) {
         const badge = el('span', 'rs-badge rs-token', `<img alt="" width="14" height="14"><span>${esc(m.token)}</span>`);
-        badge.firstChild.src = tokenLogoSrc(TOKEN_CHAIN[m.token]);
+        badge.firstChild.src = mountLogoSrc(m);
         pic.appendChild(badge);
       }
       card.appendChild(pic);
       const pace = Math.min(1, m.speed / MOUNTS.alpha.speed);
       const foot = Math.min(1, FOOT_PACE / MOUNTS.alpha.speed);
       const times = (m.speed / FOOT_PACE).toFixed(1).replace(/\.0$/, '');
-      const status = owned ? (active ? 'Yours · the Mount key calls this one' : 'Yours') : `Level ${m.level} · ${m.gold.toLocaleString('en-US')} gold or $${m.usd} in crypto`;
+      // A token warhorse is a run of 100, sold only for its own token: the card says how many are left, when known.
+      const left = m.supply ? game.mountStock?.[id] : undefined;
+      const run = !m.supply ? '' : left === undefined || left === null ? `${m.supply} made` : left === 0 ? 'Sold out' : `${left} of ${m.supply} left`;
+      const price = m.supply ? `$${m.usd} in ${m.token} only · ${run}` : `${m.gold.toLocaleString('en-US')} gold or $${m.usd} in crypto`;
+      const status = owned ? (active ? 'Yours · the Mount key calls this one' : 'Yours') : `Level ${m.level} · ${price}`;
+      if (m.supply && !owned && left === 0) card.classList.add('sold-out');
       card.appendChild(el('div', 'rs-text', `<b>${esc(m.name)}</b><span class="trn-meta">${esc(status)}</span><span class="trn-desc">${esc(m.blurb)}</span>`
         + `<span class="rs-bars"><span>Pace</span><span class="rs-track"><em style="width:${Math.round(pace * 100)}%"></em></span><small>${m.speed} m/s · ${times}× on foot</small>`
         + `<span>On foot</span><span class="rs-track foot"><em style="width:${Math.round(foot * 100)}%"></em></span><small>${FOOT_PACE} m/s</small></span>`));
       const btn = el('button', 'cat-btn go trn-learn rs-btn');
       btn.type = 'button';
-      if (!owned) {
+      if (!owned && m.gold == null) {
+        // Not sold for gold: the token button below is the only way to buy it.
+      } else if (!owned) {
         const why = pr.buyMountBlock(id);
         btn.textContent = level < m.level ? `Level ${m.level}` : `Buy · ${m.gold.toLocaleString('en-US')}g`;
         btn.disabled = !!why;
@@ -165,14 +178,21 @@ export function mountRidingStable(body, game, opts = {}) {
           if (game.setActiveMount(id)) paint();
         });
       }
-      card.appendChild(btn);
+      if (owned || m.gold != null) card.appendChild(btn);
       if (!owned) {
         const pay = el('button', 'cat-btn trn-learn rs-btn rs-crypto');
         pay.type = 'button';
-        pay.textContent = level < m.level ? `Level ${m.level}` : `Pay $${m.usd} in crypto`;
-        const why = pr.buyMountBlock(id, { crypto: true });
+        const why = pr.buyMountBlock(id, { crypto: true, left });
+        if (m.supply) {
+          pay.classList.add('go', 'rs-token-pay');
+          pay.innerHTML = `<img alt="" width="16" height="16"><span></span>`;
+          pay.firstChild.src = mountLogoSrc(m);
+          pay.lastChild.textContent = left === 0 ? 'Sold out' : level < m.level ? `Level ${m.level}` : `Pay $${m.usd} in ${m.token}`;
+        } else pay.textContent = level < m.level ? `Level ${m.level}` : `Pay $${m.usd} in crypto`;
         pay.disabled = !!why || !!game.cryptoMountOpen;
-        pay.title = why || `Pay $${m.usd} in KLV, CRO, SOL or DASH. The ${m.name} is yours on every hunter of this account.`;
+        pay.title = why || (m.supply
+          ? `Pay $${m.usd} in ${m.token}: the only coin the ${m.name} is sold for. Only ${m.supply} were made; it is yours on every hunter of this account.`
+          : `Pay $${m.usd} in KLV, CRO, SOL or DASH. The ${m.name} is yours on every hunter of this account.`);
         pay.addEventListener('click', () => {
           game.buyMountWithCrypto(id).then(() => paint());
         });

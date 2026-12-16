@@ -4591,3 +4591,19 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Fix: renamed the 21 files to the live version numbers, contents unchanged except comments that name other migrations. Updated every reference: tests, docs, server code comments, and the manual-only deploy-support/deploy-traffic workflow headers.
 - Verification: `npm run build` ok; `npm test` 2027/2027; `npm run test:persistence` 62/62; `node server/scripts/smoke.mjs` ok. Local and live now list the same 54 versions.
 - Deployment: none needed. No SQL is applied and no function is deployed.
+
+## 2026-12-16 — Token warhorses (Dash, Solana, Klever, Cronos), rounds 1–3
+
+- Round 1 (commit f20a8365): four alpha-class warhorses in the token colours, each with its logo on a glowing chestplate boss (`src/world/horseCrests.js`, `horseModels.js` looks/HorseRig). Alpha and plain horse meshes are unchanged (same triangle counts).
+- Round 2: croup logo, swept neck blades, longer horn, plume, glowing hoof shoes, token-coloured motes from the hooves at a run, idle-queued stable portraits (panel open 4.2 s → 1.36 s).
+- Round 3 (the limited run): 100 of each, $10, payable only in the horse's own token (DASH/SOL/KLV/CRO), no gold price, level 99 kept.
+  - Client: `TOKEN_SUPPLY`, `mountBlock` gives 'Sold out.' / 'Sold only for X.'; stable cards show "$10 in DASH only · N of 100 left" or "Sold out", with only the token's pay button; the pay window offers only that token; Garrow's line names the run.
+  - Server (edge function `membership`): plan prices $10 with a fixed chain and supply 100; quotes for the wrong token are refused, sold-out returns 409; new op `mount-stock`.
+  - Database (`supabase/migrations/20261216090000_token_warhorses.sql`): price/chain/product constraints; `mount_left`/`mount_stock`; the trigger `membership_quotes_mount_supply` locks per mount and refuses wrong token, already owned and sold out. An open quote holds a unit for its 10 minutes plus 30 minutes after it lapses; a paid quote is always honoured.
+  - Motes threshold lowered from speed 9 to 5 (the dust pace) after the watcher saw the rider at 9.5 max and drew none.
+- Verification:
+  - Local Postgres 16 with the migration: wrong token refused; $15 refused; stock 99/100 with a hold; last unit race (two buyers, advisory lock) → exactly 100 sold; lapsed hold frees after 30 min; activation grants the horse; SOL quote activated as DASH refused; reapply idempotent.
+  - `npm test` 2036/2036 (after fixing 5 failures, see failures.md); `cd server && npm test` 274/274; `npm run test:persistence` 62/62; `npm run build` ok; `node server/scripts/smoke.mjs` ok.
+  - Two clients on a local World 1: Bea sees Ann on each token horse with both logos, same tris; at a gallop Ann's screen draws 15 Cronos motes, Bea's 3 (fewer footfalls under software rendering, but drawn). The swing-dismount takes seconds to show on the other screen for the existing alpha too (7.1 s alpha vs 4.5 s Cronos under swiftshader), so it is not new.
+  - Stable panel (guest, level forced to 99, stock stubbed 37/100/0/12): cards read as intended, logos load.
+- Deployment needs at publish: apply the migration through Supabase and rename the file to the version `list_migrations` reports; deploy the `membership` edge function; Pages (client) on merge. Not deployed yet.

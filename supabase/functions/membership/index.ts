@@ -367,11 +367,11 @@ async function chainQuote(db:Admin,id:string,chain:string,b:any):Promise<Respons
  if(!payer)return out({error:`Connect your ${c.name} wallet before requesting a ${c.symbol} quote.`},409);
  const product=productOf(b);
  const plan=planFor(product,b);if(!plan)return out({error:"Choose a valid membership term."},400);
- {const refused=await productRefusal(db,id,product);if(refused)return refused}
+ {const refused=await productRefusal(db,id,product,chain);if(refused)return refused}
  const p=await chainPrice(chain);if(!p)return out({error:`The live ${c.symbol} price feed is temporarily unavailable. Please refresh your quote.`},503);
  const atomic=quoteAtomic(plan.usd,p.price,c.decimals),expires=new Date(Date.now()+600000).toISOString();
  const {data,error}=await db.from("membership_quotes").insert({user_id:id,chain,product,payer_address:payer,usd_price:p.price,usd_amount:plan.usd,duration_days:plan.days,amount_atomic:atomic.toString(),source_time:p.sourceTime,expires_at:expires}).select("id").single();
- if(error||!data?.id)return out({error:"Could not prepare a membership quote."},503);
+ if(error||!data?.id)return quoteFailed(error);
  const memo=paymentMemo(data.id);
  return out({quoteId:data.id,product,chain,symbol:c.symbol,usdPrice:p.price,usdAmount:plan.usd,durationDays:plan.days,
   amount:decimalUnits(atomic,c.decimals,6),amountAtomic:atomic.toString(),decimals:c.decimals,expiresAt:expires,
@@ -417,12 +417,12 @@ async function dashQuote(db:Admin,id:string,b:any):Promise<Response>{
  const c=PAY_CHAINS.dash;
  const product=productOf(b);
  const plan=planFor(product,b);if(!plan)return out({error:"Choose a valid membership term."},400);
- {const refused=await productRefusal(db,id,product);if(refused)return refused}
+ {const refused=await productRefusal(db,id,product,"dash");if(refused)return refused}
  const p=await chainPrice("dash");if(!p)return out({error:"The live DASH price feed is temporarily unavailable. Please refresh your quote."},503);
  const base=dashQuoteAtomic(plan.usd,p.price,1)-1n,expires=new Date(Date.now()+600000).toISOString();
  const {data,error}=await db.rpc("create_dash_quote",{p_user_id:id,p_product:product,p_usd_price:p.price,p_usd_amount:plan.usd,
   p_duration_days:plan.days,p_base_atomic:base.toString(),p_source_time:p.sourceTime,p_expires_at:expires});
- if(error){console.error("DASH quote failed",error.message);return out({error:"Could not prepare a membership quote."},503)}
+ if(error){console.error("DASH quote failed",error.message);return quoteFailed(error)}
  if(!data?.id)return out({error:"Many DASH payments are being made right now. Please try again in a minute."},503);
  const atomic=BigInt(data.amount_atomic);
  return out({quoteId:data.id,product,chain:"dash",symbol:c.symbol,usdPrice:p.price,usdAmount:plan.usd,durationDays:plan.days,
@@ -644,10 +644,14 @@ async function slotRefusal(db:Admin,id:string):Promise<Response|null>{
  if(!slots.canBuy)return out({error:"This account already has every character slot.",slots},409);
  return null;
 }
-// Riding stable mounts, paid for like a character slot: a $5 Bay Riding Horse, a $15 Alpha Warhorse and the four
-// $15 token warhorses (see the mount_purchases and token_warhorses migrations). A paid mount belongs to the account;
-// the game gives it to every hunter on it.
-const MOUNT_PLANS:any={"mount_horse":{days:0,usd:5},"mount_alpha":{days:0,usd:15},"mount_dash":{days:0,usd:15},"mount_solana":{days:0,usd:15},"mount_klever":{days:0,usd:15},"mount_cronos":{days:0,usd:15}};
+// Riding stable mounts, paid for like a character slot: a $5 Bay Riding Horse and a $15 Alpha Warhorse (see the
+// mount_purchases migration), and the four token warhorses (token_warhorses migration): $10 each, a run of 100 of
+// each for the whole game, sold only for the token the horse is named for (`chain`). The database refuses a quote
+// for one once the run is gone or in another token; the checks here only give the player a plain answer first.
+// A paid mount belongs to the account; the game gives it to every hunter on it.
+const MOUNT_PLANS:any={"mount_horse":{days:0,usd:5},"mount_alpha":{days:0,usd:15},
+ "mount_dash":{days:0,usd:10,chain:"dash",supply:100},"mount_solana":{days:0,usd:10,chain:"sol",supply:100},
+ "mount_klever":{days:0,usd:10,chain:"klv",supply:100},"mount_cronos":{days:0,usd:10,chain:"cro",supply:100}};
 function isMountProduct(product:any):boolean{return typeof product==="string"&&Object.hasOwn(MOUNT_PLANS,product)}
 /** What a request buys: a mount, a character slot or (the default) a Gate Pass. */
 function productOf(b:any):string{const p=b?.product;return p==="slot"||isMountProduct(p)?p:"gatepass"}
@@ -660,17 +664,40 @@ async function mountsFor(db:Admin,id:string):Promise<string[]|null>{
  const {data,error}=await db.rpc("account_mounts_for",{p_user_id:id});
  return error||!Array.isArray(data)?null:data;
 }
-/** A mount the account already owns is not sold twice. */
-async function mountRefusal(db:Admin,id:string,product:string):Promise<Response|null>{
+/** How many of each token warhorse are still for sale ({dash:37,...}), not counting a quote `id` holds; null if unknown. */
+async function mountStock(db:Admin,id:string|null):Promise<Record<string,number>|null>{
+ const {data,error}=await db.rpc("mount_stock",{p_user_id:id});
+ return error||!data||typeof data!=="object"?null:data;
+}
+/**
+ * A mount the account already owns is not sold twice; a token warhorse is sold only for its own token, and only
+ * while some of its run is left.
+ */
+async function mountRefusal(db:Admin,id:string,product:string,chain:string):Promise<Response|null>{
+ const plan=MOUNT_PLANS[product];
+ if(plan.chain&&plan.chain!==chain)return out({error:`This mount is sold for ${(PAY_CHAINS as any)[plan.chain]?.symbol||plan.chain.toUpperCase()} only.`,chain:plan.chain},400);
  const mounts=await mountsFor(db,id);
  if(!mounts)return out({error:"Your mounts could not be checked. Please try again."},503);
  if(mounts.includes(product.slice(6)))return out({error:"This account already owns that mount.",mounts},409);
+ if(plan.supply){
+  const stock=await mountStock(db,id);
+  if(!stock)return out({error:"The stable's count could not be checked. Please try again."},503);
+  if(!(Number(stock[product.slice(6)])>0))return out({error:"Every one of these warhorses has been sold.",soldOut:true,stock},409);
+ }
  return null;
 }
-async function productRefusal(db:Admin,id:string,product:string):Promise<Response|null>{
+async function productRefusal(db:Admin,id:string,product:string,chain:string):Promise<Response|null>{
  if(product==="slot")return slotRefusal(db,id);
- if(isMountProduct(product))return mountRefusal(db,id,product);
+ if(isMountProduct(product))return mountRefusal(db,id,product,chain);
  return null;
+}
+/** A quote the database would not take: the last of a token warhorse went to someone else first, or a plain failure. */
+function quoteFailed(error:any):Response{
+ const m=String(error?.message||"");
+ if(m.includes("mount_sold_out"))return out({error:"Every one of these warhorses has been sold.",soldOut:true},409);
+ if(m.includes("mount_wrong_chain"))return out({error:"This mount is sold for its own token only."},400);
+ if(m.includes("mount_already_owned"))return out({error:"This account already owns that mount."},409);
+ return out({error:"Could not prepare a membership quote."},503);
 }
 async function handle(db:Admin,id:string,b:any){
  const chain=String(b.chain||"klv").toLowerCase();
@@ -684,6 +711,7 @@ async function handle(db:Admin,id:string,b:any){
  }
  if(b.op==="slots"){const slots=await slotsFor(db,id);return slots?out({slots}):out({error:"Your character slots could not be checked."},503)}
  if(b.op==="mounts"){const mounts=await mountsFor(db,id);return mounts?out({mounts}):out({error:"Your mounts could not be checked."},503)}
+ if(b.op==="mount-stock"){const stock=await mountStock(db,null);return stock?out({stock}):out({error:"The stable's count could not be checked."},503)}
  if(b.op==="referral")return referralPage(db,id);
  if(b.op==="referral-claim")return claimReferral(db,id,b.code);
  if(b.op==="referral-payout")return setReferralPayout(db,id,b);
@@ -699,11 +727,11 @@ async function handle(db:Admin,id:string,b:any){
  if(b.op==="quote"){const a=await walletFor(db,id);if(a instanceof Response)return a;if(!a)return out({error:"Connect your Klever wallet in character selection before paying."},409);
  const product=productOf(b);
  const plan=planFor(product,b);if(!plan)return out({error:"Choose a valid membership term."},400);
- {const refused=await productRefusal(db,id,product);if(refused)return refused}
+ {const refused=await productRefusal(db,id,product,"klv");if(refused)return refused}
  const p=await ticker();if(!p)return out({error:"Swopus live KLV/USDT price feed is temporarily unavailable. Please refresh your quote."},503);
  const atomic=BigInt(Math.ceil(plan.usd/p.price*1e6)),expires=new Date(Date.now()+600000).toISOString();
  const {data,error}=await db.from("membership_quotes").insert({user_id:id,chain:"klv",product,klever_address:a,usd_price:p.price,usd_amount:plan.usd,duration_days:plan.days,klv_amount_atomic:atomic.toString(),amount_atomic:atomic.toString(),source_time:p.sourceTime,expires_at:expires}).select("id").single();
- if(error||!data?.id)return out({error:"Could not prepare a membership quote."},503);
+ if(error||!data?.id)return quoteFailed(error);
  return out({quoteId:data.id,product,usdPrice:p.price,usdAmount:plan.usd,durationDays:plan.days,klvAmount:(Number(atomic)/1e6).toFixed(6),expiresAt:expires,sourceTime:p.sourceTime,priceSource:p.source,receiverAddress:RECEIVER})}
  if(b.op==="verify"){const qid=String(b.quoteId||""),hash=String(b.txHash||"").trim().toLowerCase();if(!UUID.test(qid)||!HASH.test(hash))return out({error:"Enter the 64-character transaction hash from Klever."},400);
  const {data:q,error:qe}=await db.from("membership_quotes").select("*").eq("id",qid).eq("user_id",id).maybeSingle();

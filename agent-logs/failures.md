@@ -2142,3 +2142,18 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Exact error: "Remote migration versions not found in local migrations directory."
 - Root cause: migrations applied via MCP apply_migration are stamped with the apply time, not the repo filename's version, and the repo files were never renamed to match.
 - Retry reason / outcome: fixed by renaming the 21 repo files to the live versions after a content-hash comparison. Proposed improvement (needs human approval): after any MCP `apply_migration`, rename the repo file to the version `list_migrations` reports, in the same PR.
+
+### 2026-12-16 UTC · Token warhorses (Dash, Solana, Klever, Cronos), rounds 1–3
+- Round 1, iteration 1. Probe after the horseModels refactor: alpha tris 158,830 vs baseline 158,822. Root cause: the ridge/keel colour now came from the shared plate painter. Retry: `ridgeOf()` keeps the old tone. Outcome: alpha and horse match baseline exactly.
+- Round 1, iteration 2. Render: chest logo was off centre. Root cause: `M.build` subtracts the origin passed in, so the face was offset. Retry: build around (n/2, n/2). Outcome: centred, not mirrored (test guards it).
+- Round 2, iteration 1. Render: croup logo invisible. Root cause: crupper plates were painted after the medallion boss and covered it. Retry: `medallion()` runs last in `barding()`. Outcome: visible.
+- Round 2, iteration 2. Cronos lit honeycomb looked noisy (185k tris). Reverted to unlit.
+- Round 2, iteration 3. Two-client run: Bea never saw Ann. Exact error on Ann: "That move was too far." Root cause: the harness teleport to (482,144) was refused by World 1. Retry: (72,74). Outcome: Bea saw all four kinds with both logos.
+- Round 2, iteration 4. Stable panel took 4.2 s to open. Root cause: four new horses sculpted synchronously for the portraits. Retry: portraits queued one per idle callback. Outcome: 1.36 s.
+- Round 3, iteration 1. Local Postgres: "syntax error at end of input" on the migration. Root cause: a `case … when … then` inside an IF condition; PL/pgSQL ends the condition at the first THEN. Retry: compute `v_chain` before the IF (test guards against it). Outcome: applies and reapplies cleanly.
+- Round 3, iteration 2. Local Postgres setup: initdb could not use the scratchpad path, and base.sql failed on rerun with "role anon already exists". Harness only. Retry: cluster in /tmp/pgmounts, roles in a DO block.
+- Round 3, iteration 3. Two-client run 4: after a swing, Bea saw Ann on foot 7.1 s (alpha) and 4.5 s (cronos) later; the remount then never showed (60 s timeout). Root cause: the remount was refused because Ann was still in the attack state under software rendering (rideBlock "Not while your hands are busy"); the delay is the same for the existing alpha, so it is not new. Retry: a gallop-only run that waits for idle before mounting.
+- Review (latest failures): no three similar failures. Lesson repeated from earlier runs: check that harness steps (teleport, remount) were accepted before reading what the other client sees.
+- Round 3, iteration 4. `npm test`: 2031/2036, 5 failures.
+  - 4 files (mg-hud, mg-hotbar-skill-picker, potions, world-map-zoom): `TypeError [ERR_UNKNOWN_FILE_EXTENSION]: Unknown file extension ".css" for src/ui/tokenLogos.css`. Root cause: ridingStable.js imported tokenLogoSrc from tokenLogos.js, which imports a stylesheet; the HUD loads the panel under node. Retry: build the logo path from the mount's own `logo` field; a test forbids the import. Outcome: pass.
+  - gatepass-multichain "Pay with" test: regex pinned the old chip loop. Root cause: the loop now offers only the mount's token when one is fixed. Retry: regex updated. Outcome: 2036/2036.

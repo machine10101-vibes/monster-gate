@@ -1,11 +1,17 @@
--- The token warhorses at the riding stable: four more mounts bought with crypto the way the Alpha Warhorse is, each
--- $15 and paid in KLV, CRO, SOL or DASH with the same quotes, on-chain checks and 5% referral reward. One each for
--- Dash, Solana, Klever and Cronos: the alpha's size, level and pace, barded in the token's colours with its logo on
--- the chestplate. A paid mount belongs to the account (every hunter on it owns it).
+-- The token warhorses at the riding stable: four mounts bought with crypto, one each for Dash, Solana, Klever and
+-- Cronos (the alpha's size, level and pace, barded in the token's colours with its logo on the chestplate).
+--   * $10 each, paid only in the token the horse is named for: mount_dash in DASH, mount_solana in SOL,
+--     mount_klever in KLV, mount_cronos in CRO.
+--   * A limited run: 100 of each for the whole game. A quote holds one for its buyer while it is open (and for
+--     half an hour after it lapses, while a payment made in time is still being confirmed); no quote is issued
+--     once every one is sold or held. A payment made for a quote is always honoured.
+--   * Same quotes, on-chain checks and 5% referral reward as every other purchase. A paid mount belongs to the
+--     account (every hunter on it owns it).
 --
--- Additive: four new payment products and four new mount kinds. account_mounts_for lists them after the alpha, and
--- activate_membership_payment (the version from mount_purchases) takes the new products in its mount branch.
--- Nothing existing changes shape and no row is rewritten.
+-- Additive: four new payment products and mount kinds, two read functions, one guard trigger on new quotes.
+-- account_mounts_for lists the new kinds after the alpha, and activate_membership_payment (the version from
+-- mount_purchases) takes the new products in its mount branch. Nothing existing changes shape and no row is
+-- rewritten.
 
 alter table public.membership_quotes drop constraint if exists membership_quotes_product_check;
 alter table public.membership_quotes add constraint membership_quotes_product_check
@@ -22,8 +28,16 @@ alter table public.membership_quotes add constraint membership_quotes_term_price
                           or (duration_days = 365 and usd_amount = 48.00)))
   or (product = 'slot' and duration_days = 0 and usd_amount in (3.00, 5.00))
   or (product = 'mount_horse' and duration_days = 0 and usd_amount = 5.00)
-  or (product in ('mount_alpha','mount_dash','mount_solana','mount_klever','mount_cronos')
-      and duration_days = 0 and usd_amount = 15.00));
+  or (product = 'mount_alpha' and duration_days = 0 and usd_amount = 15.00)
+  or (product in ('mount_dash','mount_solana','mount_klever','mount_cronos') and duration_days = 0 and usd_amount = 10.00));
+
+-- Each token warhorse is quoted (so paid, since a payment is checked against its quote's chain) in its own token only.
+alter table public.membership_quotes drop constraint if exists membership_quotes_mount_chain_check;
+alter table public.membership_quotes add constraint membership_quotes_mount_chain_check check (
+  (product <> 'mount_dash' or chain = 'dash')
+  and (product <> 'mount_solana' or chain = 'sol')
+  and (product <> 'mount_klever' or chain = 'klv')
+  and (product <> 'mount_cronos' or chain = 'cro'));
 
 alter table public.account_mounts drop constraint if exists account_mounts_mount_check;
 alter table public.account_mounts add constraint account_mounts_mount_check
@@ -40,6 +54,65 @@ as $$
 $$;
 revoke all on function public.account_mounts_for(uuid) from public, anon, authenticated;
 grant execute on function public.account_mounts_for(uuid) to service_role;
+
+-- How many of a token warhorse are left for p_user_id to buy: the run of 100, less the ones sold, less one for each
+-- other account holding a quote for it (open, or lapsed less than half an hour ago) that does not own one yet.
+-- Null for a mount that is not a limited run.
+create or replace function public.mount_left(p_mount text, p_user_id uuid)
+returns integer language sql stable security definer set search_path = ''
+as $$
+  select case when p_mount in ('dash','solana','klever','cronos') then greatest(0, 100
+    - (select count(*) from public.account_mounts a where a.mount = p_mount)
+    - (select count(distinct q.user_id) from public.membership_quotes q
+        where q.product = 'mount_' || p_mount and q.used_at is null
+          and q.expires_at > now() - interval '30 minutes'
+          and q.user_id is distinct from p_user_id
+          and not exists (select 1 from public.account_mounts o where o.user_id = q.user_id and o.mount = p_mount)))::integer
+  end
+$$;
+revoke all on function public.mount_left(text, uuid) from public, anon, authenticated;
+grant execute on function public.mount_left(text, uuid) to service_role;
+
+-- {"dash":37,"solana":100,"klever":0,"cronos":12}: what the stable can still sell (to p_user_id, when given).
+create or replace function public.mount_stock(p_user_id uuid default null)
+returns jsonb language sql stable security definer set search_path = ''
+as $$
+  select jsonb_build_object('dash', public.mount_left('dash', p_user_id), 'solana', public.mount_left('solana', p_user_id),
+                            'klever', public.mount_left('klever', p_user_id), 'cronos', public.mount_left('cronos', p_user_id))
+$$;
+revoke all on function public.mount_stock(uuid) from public, anon, authenticated;
+grant execute on function public.mount_stock(uuid) to service_role;
+
+-- The run is held here, whichever way a quote is made: one at a time per mount (an advisory lock), no quote once
+-- none is left, none in another token, none for an account that owns one already.
+create or replace function public.guard_mount_quote()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_mount text;
+  v_chain text;
+begin
+  if new.product in ('mount_dash','mount_solana','mount_klever','mount_cronos') then
+    v_mount := substr(new.product, 7);
+    -- (Worked out first: in plpgsql an IF's condition ends at its first THEN, a CASE's included.)
+    v_chain := case v_mount when 'dash' then 'dash' when 'solana' then 'sol' when 'klever' then 'klv' else 'cro' end;
+    perform pg_advisory_xact_lock(hashtext('mount_supply:' || v_mount));
+    if new.chain is distinct from v_chain then
+      raise exception 'mount_wrong_chain';
+    end if;
+    if exists (select 1 from public.account_mounts a where a.user_id = new.user_id and a.mount = v_mount) then
+      raise exception 'mount_already_owned';
+    end if;
+    if public.mount_left(v_mount, new.user_id) <= 0 then
+      raise exception 'mount_sold_out';
+    end if;
+  end if;
+  return new;
+end; $$;
+revoke all on function public.guard_mount_quote() from public, anon, authenticated;
+drop trigger if exists membership_quotes_mount_supply on public.membership_quotes;
+create trigger membership_quotes_mount_supply before insert on public.membership_quotes
+  for each row execute function public.guard_mount_quote();
 
 -- Same as the mount_purchases version, with the token warhorses added to the mount branch.
 create or replace function public.activate_membership_payment(
