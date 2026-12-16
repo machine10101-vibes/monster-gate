@@ -4614,4 +4614,5 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
     - Traffic 7 days
     - recent visits drawn on open
     - purchase log and payout rows drawn on open
+- Commit 6af1ec15 pushed to claude/admin-content-tab-1797426762 (on top of the Content tab, 4a292289). No PR.
 - Not merged or published; awaits the owner.
