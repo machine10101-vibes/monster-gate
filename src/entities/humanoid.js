@@ -752,8 +752,8 @@ export function buildHumanoid(o = {}) {
       backSlot.position.z = Math.min(backSlot.position.z, z + depth.min.z - 0.006);
     }
   }
+  // Placed against the hips and thigh once the legs are on (fitHipSlot).
   const hipSlot = new THREE.Group();
-  hipSlot.position.set(-0.34, -0.08, 0.04);
   hip.add(hipSlot);
   const shieldBack = new THREE.Group();
   shieldBack.position.y = 0.32;
@@ -796,6 +796,7 @@ export function buildHumanoid(o = {}) {
   kneeL.add(ankleL);
   kneeR.add(ankleR);
   hip.add(legL, legR);
+  fitHipSlot(hipSlot, hip, torso, legL);
 
   const handY = -(17.3 - (22 - WRIST_Y)) * S; // the fist is the same in both bodies
   const hand = new THREE.Group();
@@ -901,7 +902,7 @@ export function syncCarriedWeapon(model, kind) {
 
   const weapon = buildHeld(kind);
   weapon.traverse((object) => { object.castShadow = true; });
-  const bounds = placeSheath(weapon, kind);
+  const bounds = placeSheath(weapon, kind, hipSlot.userData.drop);
   (HIP_WEAPONS.has(kind) ? hipSlot : backSlot).add(weapon);
   if (bounds && DUAL_KINDS.has(kind)) {
     const twin = weapon.clone();
@@ -934,6 +935,46 @@ export function carriedGrip(model, kind) {
   // The hand and the hilt meet in front of the left hip, clear of whatever is worn on the chest.
   if (slot === model.hipSlot) grip.meet = new THREE.Vector3(-0.1, 0.08, model.torsoBounds.max.z + 0.11).sub(slot.position).sub(grip.pos);
   return grip;
+}
+
+/**
+ * Where a one-handed sword or mace hangs: from the belt on the left hip, a little in front of the hip joint so the
+ * hilt sits ahead of the hanging hand, and against whatever is worn there (belt, skirt, tassets or leg armor).
+ * The slot's x is that outer face; `userData.drop` is how far below the belt the ground is.
+ */
+const HIP_HANG = { y: 0.03, z: 0.18, belt: 0.12 };
+const HIP_TO_LOCAL = new THREE.Matrix4();
+const HIP_MESH = new THREE.Matrix4();
+const HIP_V = new THREE.Vector3();
+const HIP_BOX = new THREE.Box3();
+
+function fitHipSlot(slot, hip, torso, leg) {
+  hip.updateWorldMatrix(true, true);
+  HIP_TO_LOCAL.copy(hip.matrixWorld).invert();
+  let side = 0;
+  let ground = 0;
+  // The torso reaches the shoulders, so only what hangs below the belt counts.
+  torso.traverse((o) => {
+    const pos = o.isMesh && o.geometry?.attributes.position;
+    if (!pos) return;
+    HIP_MESH.multiplyMatrices(HIP_TO_LOCAL, o.matrixWorld);
+    if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+    HIP_BOX.copy(o.geometry.boundingBox).applyMatrix4(HIP_MESH);
+    if (HIP_BOX.min.y >= HIP_HANG.belt || HIP_BOX.min.x >= side) return;
+    for (let i = 0; i < pos.count; i++) {
+      HIP_V.fromBufferAttribute(pos, i).applyMatrix4(HIP_MESH);
+      if (HIP_V.y < HIP_HANG.belt && HIP_V.x < side) side = HIP_V.x;
+    }
+  });
+  leg.traverse((o) => {
+    if (!o.isMesh || !o.geometry) return;
+    if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+    HIP_BOX.copy(o.geometry.boundingBox).applyMatrix4(HIP_MESH.multiplyMatrices(HIP_TO_LOCAL, o.matrixWorld));
+    side = Math.min(side, HIP_BOX.min.x);
+    ground = Math.min(ground, HIP_BOX.min.y);
+  });
+  slot.position.set(side, HIP_HANG.y, HIP_HANG.z);
+  slot.userData.drop = HIP_HANG.y - ground;
 }
 
 function buildThemedShield(setId, mat) {

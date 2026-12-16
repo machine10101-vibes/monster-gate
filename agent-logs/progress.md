@@ -4582,3 +4582,12 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - GitHub Pages: the runs for c9e31bd1, 28fa11b4, 3562e7bf and 328ffa9a all succeeded. gh-pages = 2352b130 "Publish Monster Gate 328ffa9a…".
 - World 1 (Render srv-dbt3p35g1s2s738mel8g): before this it was still on 8a9790b5 (#609). Deploy dep-dcgn8cq9lscs73dd2r90 (API trigger, commit 328ffa9a) went live at 17:10:27Z. /healthz reports build 328ffa9ab7dc, ok:true.
 - Not checked live: a real stats_save from the guild master's account, and a World 1 balance frame round trip with a recipe or requirement override. Both were only checked locally.
+## 2026-12-16 — Hip carry: one-handed swords and maces sit against the body
+- Request: stowed one-handed swords and maces sat too far from the hunter body and too far back.
+- Change: `fitHipSlot` (humanoid.js) measures the belt and thigh of the built body and puts the hip slot at the outer edge of the hip, 0.18 in front of the hip joint and 0.03 above it. `placeSheath` (weaponModels.js) hangs the weapon from the grip, pointing down and back. Swords start at 0.45 rad lean and maces at 0.21 rad. A weapon leans further only when needed to clear the ground (bisection on its lowest point). The weapon lies flat against the thigh, 0.006 from the body. The Hellrend Greatsword (2.6 long) now goes on the back.
+- Measured, iron armor, before → after: grip z −0.27 → +0.18 (hilt in front of the hip); longest sword reach behind 1.61 → 1.10; ground clearance −0.114 (through the ground) → +0.070.
+- Remote hunters and camp NPCs use the same body and carry code, so every player sees the same carry.
+- New test: tests/hip-carry.test.js (all hip kinds × three armor sets; Hellrend on the back). It fails on the old code and passes on the new code.
+- Checks: `npm test` 2029/2029; `cd server && npm test` 274/274; `npm run build` ok; `node server/scripts/smoke.mjs` "smoke ok: two clients … /healthz ok"; `node tests/quest-check.mjs` exit 0.
+- Visual check in a harness with the real Player class and poses: orthographic views, game-like perspective, walking, draw and sheath, robe, bare body. Before/after: agent-logs/media/hip-carry-before-after.png. Not checked in a live browser session.
+- Not merged or deployed.
