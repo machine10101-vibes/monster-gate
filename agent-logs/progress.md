@@ -4574,3 +4574,11 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Checked 118 mixed boot and greave pairings. No missing rows. Pirate boots paint over three rear cuff cells of the Tidescale greaves on the combined grid, leaving one surface.
 - Reflection after reviewing recent failures. Keep a guard-pose check in the equipment tests that transforms the gauntlet into shield coordinates. A mount orientation test alone missed the pearl clipping. Repeating the check with the old wrist offset should expose the regression. No rule changes.
 - Visual review pending. No production deployment.
+
+### Admin Content tab · 2026-12-16 UTC
+
+- New Content tab in the guild ledger (rail button after Portals; open to guild master and moderators, read-only). Lists all 939 game entries from the game's own tables (`src/admin/contentCatalog.js`): 17 instances (12 boss dens incl. Darksycle, 3 Casindora instances, the Gate Rift, the fishing charter), 41 monsters, 261 weapons, 31 tools, 351 armor pieces, 105 materials, 128 resources, 2 mounts and 3 Ranger pets.
+- UI (`src/admin/content.js`): one bar of drop-downs (category, group, sort) and a search; collapsible groups of tiles, each the item's own 3D render (lazily drawn as it scrolls into view); a detail panel with a turning, drag-to-rotate 3D view, the numbers, and links (drops, rare gear drops, found in, recipe, dropped by, used in, monsters inside). Phones get a bottom sheet. Monsters have an "Edit in Balance" jump for the guild master. The account filters are hidden on this tab only.
+- Game renderer (`src/ui/catalog.js`): new `mount` and `pet` subject kinds; their views release only their own parts (shared geometry is kept).
+- Verification: tests/admin-content.test.js (7). `npm test` 2034/2034. `npm run build` ok. `node server/scripts/smoke.mjs` ok. Browser on the real admin.html (local Vite, stubbed admin function, no live calls): desktop 1360 px and phone 390 px, monsters, weapons by group, armor search, instances, link-following, tools, mounts, resources, materials, leave and return; no page errors, no sideways scroll. Three defects found and fixed (failures.md).
+- Not merged or published; awaits the owner.

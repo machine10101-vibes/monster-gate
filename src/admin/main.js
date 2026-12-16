@@ -17,7 +17,7 @@ import { decorateAllFrames } from '../ui/theme.js';
 
 if (typeof document !== 'undefined') document.documentElement.classList.add('ledger');
 
-const TABS = ['ledger', 'hunters', 'coffers', 'bestiary', 'paths', 'passes', 'accounts', 'subscriptions', 'balance', 'spawns', 'portals', 'traffic'];
+const TABS = ['ledger', 'hunters', 'coffers', 'bestiary', 'paths', 'passes', 'accounts', 'subscriptions', 'balance', 'spawns', 'portals', 'traffic', 'content'];
 const WINDOWS = ['all', '1', '7', '30'];
 const state = {
   tab: 'ledger',
@@ -87,6 +87,15 @@ function paint() {
         if (stage.dataset.portals === stamp) m.mountPortals(stage, session, stamp);
       });
     }
+  } else if (stage && state.tab === 'content') {
+    // Read-only and self-drawn like Spawns, so the ledger's refresh never resets the open group or the 3D view.
+    if (!stage.querySelector('.content-root')) {
+      const stamp = String(Date.now());
+      stage.dataset.content = stamp;
+      import('./content.js').then((m) => {
+        if (stage.dataset.content === stamp) m.mountContent(stage, session, stamp, { canBalance: () => state.canPromote });
+      });
+    }
   } else if (stage && state.tab === 'balance' && state.canPromote) {
     // The balance sheet draws itself and is never redrawn here, so an edit in progress survives live refreshes.
     const root = stage.querySelector('.balance-root');
@@ -103,6 +112,7 @@ function paint() {
     delete stage.dataset.spawns;
     delete stage.dataset.portals;
     delete stage.dataset.traffic;
+    delete stage.dataset.content;
     const top = stage.scrollTop;
     stage.innerHTML = view ? stageHtml(view, state) : '<p class="empty">Opening the guild record…</p>';
     stage.scrollTop = top;
@@ -115,7 +125,7 @@ function paint() {
   $('who').textContent = session?.email
     ? (state.role === 'moderator' ? `${session.email} · moderator` : session.email)
     : '';
-  const pageTitles = { ledger: 'Dashboard', hunters: 'Hunters', accounts: 'Accounts', coffers: 'Coffers', bestiary: 'Bestiary', paths: 'Paths', passes: 'Free passes', subscriptions: 'Subscriptions', balance: 'Balance', spawns: 'Spawns', portals: 'Portals', traffic: 'Traffic' };
+  const pageTitles = { ledger: 'Dashboard', hunters: 'Hunters', accounts: 'Accounts', coffers: 'Coffers', bestiary: 'Bestiary', paths: 'Paths', passes: 'Free passes', subscriptions: 'Subscriptions', balance: 'Balance', spawns: 'Spawns', portals: 'Portals', traffic: 'Traffic', content: 'Content' };
   const pageTitle = $('page-title');
   if (pageTitle) pageTitle.textContent = pageTitles[state.tab] || 'Dashboard';
   document.querySelectorAll('#rail button').forEach((button) => {
@@ -390,6 +400,7 @@ function onKey(event) {
   if (event.key === '/') {
     event.preventDefault();
     if (balance) document.getElementById('bal-q')?.focus();
+    else if (state.tab === 'content' && document.getElementById('ct-q')) document.getElementById('ct-q').focus();
     else $('q').focus();
     return;
   }
@@ -411,12 +422,12 @@ function onKey(event) {
   if (event.key === 'j' || event.key === 'J' || event.key === 'ArrowDown') {
     event.preventDefault();
     if (balance) balance.dispatchEvent(new CustomEvent('bal-key', { detail: event.key }));
-    else if (state.tab !== 'spawns' && state.tab !== 'portals') move(1);
+    else if (state.tab !== 'spawns' && state.tab !== 'portals' && state.tab !== 'content') move(1);
   }
   if (event.key === 'k' || event.key === 'K' || event.key === 'ArrowUp') {
     event.preventDefault();
     if (balance) balance.dispatchEvent(new CustomEvent('bal-key', { detail: event.key }));
-    else if (state.tab !== 'spawns' && state.tab !== 'portals') move(-1);
+    else if (state.tab !== 'spawns' && state.tab !== 'portals' && state.tab !== 'content') move(-1);
   }
 }
 
