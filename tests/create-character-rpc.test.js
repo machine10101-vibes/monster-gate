@@ -7,7 +7,7 @@ import { hunterNameProblem, RESERVED_HUNTER_NAMES as edgeReserved } from '../sup
 import { CHARACTER_CREATE_COPY } from '../src/content/characterCreate.js';
 import { nameProblem as rosterNameProblem, RESERVED_HUNTER_NAMES as rosterReserved } from '../src/systems/roster.js';
 
-const sql = readFileSync(new URL('../supabase/migrations/20261208100000_create_character_rpc.sql', import.meta.url), 'utf8');
+const sql = readFileSync(new URL('../supabase/migrations/20261208111700_create_character_rpc.sql', import.meta.url), 'utf8');
 const docs = readFileSync(new URL('../docs/character-api.md', import.meta.url), 'utf8');
 const world = readFileSync(new URL('../server/world.js', import.meta.url), 'utf8');
 const adapter = readFileSync(new URL('../server/persistence/adapters/supabase.js', import.meta.url), 'utf8');
@@ -107,7 +107,7 @@ test('docs tell World 1 to call the RPC with the account id and not to insert', 
   assert.match(docs, /Brandon must approve/);
   assert.match(docs, /Never pass the\s+hashed/);
   assert.match(docs, /only spawn a hunter the function returns/);
-  assert.match(docs, /20261208100000_create_character_rpc\.sql/);
+  assert.match(docs, /20261208111700_create_character_rpc\.sql/);
 });
 
 test('World 1 creates through the RPC with the account id, never a hashed id or a table insert', () => {

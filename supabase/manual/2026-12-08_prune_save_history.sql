@@ -3,7 +3,7 @@
 --
 -- Why: production is at ~375 MB of a 500 MB free database. ~359 MB is this table:
 --   22,423 refused-save copies, 475 checkpoints, 200 recent copies.
--- This DELETE keeps the same caps as 20261208120000_save_history_retention_and_rate_limit.sql:
+-- This DELETE keeps the same caps as 20261208111744_save_history_retention_and_rate_limit.sql:
 --   50 recent / account, checkpoints from the last 30 days, at most 20 refused / account
 --   from the last 7 days.
 -- Expected remaining live data: about 10–15 MB (checkpoints + recent + 20 refused/account).
@@ -13,7 +13,7 @@
 --
 -- Production order (owner):
 --   1. This DELETE, then VACUUM FULL (this file).
---   2. Apply migration 20261208120000_save_history_retention_and_rate_limit.sql.
+--   2. Apply migration 20261208111744_save_history_retention_and_rate_limit.sql.
 --   3. Deploy the changed edge functions (hunter, membership, wallet, signup, admin).
 --
 -- Standalone: this file does not call prune_hunter_save_history(), so it can run before

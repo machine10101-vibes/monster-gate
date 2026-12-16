@@ -2135,3 +2135,10 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - 16:34 UTC, iteration 2. The guard render showed fingers through the pearl. The fist reached 0.128 along the shield normal while the highest point of the shield was 0.105. The old offset followed the wrist, which tilts differently from the shield. Placed the swivel at the fist and offset the shield along its own normal. The repeated guard view and motion checks passed.
 - 16:35 UTC, iteration 2. The isolated grid test failed with “missing armor color” for four cells on gauntlet row 5. A three-color coral ramp continued one row into the cuff. Limited the tips to rows 2 through 4 and left the cuff teal. All five new tests and the 23 focused checks passed.
 - 16:37 UTC, iteration 3. The draft browser capture stopped on “Page.wait_for_function: Target crashed” while loading in headless Chromium. Root cause unknown. Started a separate clean guest session using the final source to verify the player and capture the village again.
+
+## 2026-12-16 — Supabase Preview: migration version drift
+- Task: Supabase Preview check failing on main. Iteration 1.
+- Attempted approach: n/a (diagnosis).
+- Exact error: "Remote migration versions not found in local migrations directory."
+- Root cause: migrations applied via MCP apply_migration are stamped with the apply time, not the repo filename's version, and the repo files were never renamed to match.
+- Retry reason / outcome: fixed by renaming the 21 repo files to the live versions after a content-hash comparison. Proposed improvement (needs human approval): after any MCP `apply_migration`, rename the repo file to the version `list_migrations` reports, in the same PR.

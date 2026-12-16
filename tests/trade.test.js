@@ -43,5 +43,5 @@ test('the trade window follows the layout: two offers, a notice box, Accept and 
   assert.match(src('../src/social/ui.js'), /act: 'trade'/);
   assert.match(src('../src/main.js'), /onTradeFrame\(msg\)/);
   assert.match(src('../server/world.js'), /this\.trade\.isTradeType\(msg\.type\)/);
-  assert.match(src('../supabase/migrations/20261203090000_player_trade.sql'), /create or replace function public\.market_trade/);
+  assert.match(src('../supabase/migrations/20261203011654_player_trade.sql'), /create or replace function public\.market_trade/);
 });

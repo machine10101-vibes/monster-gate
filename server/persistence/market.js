@@ -6,7 +6,7 @@ import { cryptoOfferProblem, cleanAddress, isTreasury, lotUsdCents } from '../..
 
 /**
  * The Gilantre Exchange store. The Supabase adapter calls the transactional SQL functions in
- * supabase/migrations/ (20261127124717_gilantre_exchange.sql, 20261204083000_market_dual_prices.sql and the
+ * supabase/migrations/ (20261127124717_gilantre_exchange.sql, 20261204084052_market_dual_prices.sql and the
  * crypto migrations 20261211120000 and 20261212120000); the memory adapter below mirrors
  * them step for step so the World 1 server and its tests behave the same without a database.
  */
