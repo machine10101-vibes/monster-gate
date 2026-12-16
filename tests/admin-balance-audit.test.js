@@ -80,9 +80,9 @@ test('the balance sheet shows the dossier, the drop quantity, and the gaps list'
   assert.match(bal, /data-bal="step"/);
   assert.match(bal, /id="bal-sort"/);
   assert.match(bal, /setTimeout\(\(\) => drawSelection\(\), 80\)/);
-  assert.match(bal, /data-bal="gear-tab"/);
+  assert.match(bal, /pick\('gear-tab', 'Gear'/, 'gear type is a drop-down');
   assert.match(bal, /Trinkets/);
-  assert.match(bal, /data-bal="band"/);
+  assert.match(bal, /pick\('band', 'Level'/, 'level band is a drop-down');
   assert.match(bal, /Gold min is above gold max/);
   assert.match(bal, /bal-focus/);
   assert.match(src('../src/admin/main.js'), /bal-key/);

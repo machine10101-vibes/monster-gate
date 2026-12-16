@@ -4582,3 +4582,36 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Game renderer (`src/ui/catalog.js`): new `mount` and `pet` subject kinds; their views release only their own parts (shared geometry is kept).
 - Verification: tests/admin-content.test.js (7). `npm test` 2034/2034. `npm run build` ok. `node server/scripts/smoke.mjs` ok. Browser on the real admin.html (local Vite, stubbed admin function, no live calls): desktop 1360 px and phone 390 px, monsters, weapons by group, armor search, instances, link-following, tools, mounts, resources, materials, leave and return; no page errors, no sideways scroll. Three defects found and fixed (failures.md).
 - Not merged or published; awaits the owner.
+
+### Admin drop-downs on every tab, and phone layout · 2026-12-16 UTC
+
+- Ask (owner): "make all the rest of the pages/tabs in the admin dashboard have drop-down option … this will help with its loading speed and clutter issue", and "Make sure all the pages work on mobile".
+- Drop-down sections (`src/admin/fold.js`): every panel on Dashboard, Coffers, Paths, Free passes (issued codes), Subscriptions (summary, purchase log, subscribers, referral payouts), Traffic (chart, 7 top lists, recent visits), and the point lists on Spawns and Portals. A closed section is one bar with a short summary (a count or total) and its body is not built at all. Open or closed is remembered per browser and survives the 30-second refresh. Wide screens start with all of them open. Phones start with only the first one open.
+- Chip rows became drop-downs: the time window (all ledger pages), the Traffic window, and Balance's Sheet / Level / Gear rows.
+- Hunters, Accounts and Bestiary get a Show 25/50/100/200 drop-down (50 by default; Accounts used to draw every row). Hunters also get Sort plus a reverse button, because the column headers are hidden on a phone.
+- Loading: the ledger skips rewriting the page when a refresh produced the same markup.
+- Phone (390 px): tables are compact cards (name on top, fields in a small grid) instead of sideways-scrolling tables. Stat tiles use 2 columns. Refresh, Live and Sign out sit in one row. The page subtitle is hidden. Recent visits become cards. The Traffic chart is drawn at a phone-friendly size. Balance drop-downs sit in a 2-column grid. The time-window row is hidden on pages it does not affect (Traffic, Passes, Subscriptions, Balance, Spawns, Portals, Content).
+- Verification:
+  - Tests: tests/admin-folds.test.js (3, new). tests/site-visits.test.js and tests/admin-balance-audit.test.js were updated for the drop-down markup. Full `npm test` rerun with the new file: 2037/2037.
+  - `npm run build` ok. `node server/scripts/smoke.mjs` ok.
+  - Browser, real admin.html (local Vite, stubbed admin/traffic functions with sample data, no live calls), all 13 tabs at 390 px and 1360 px: no page errors, no sideways scroll.
+  - Phone page heights (px) before → after:
+
+    | Tab | Before | After |
+    |---|---|---|
+    | Dashboard | 3554 | 2012 |
+    | Coffers | 1992 | 1152 |
+    | Paths | 1889 | 1066 |
+    | Spawns | 7702 | 1887 |
+
+  - Functional checks on phone and desktop, 15/15 each:
+    - fold defaults, toggle, kept after redraw and after reload
+    - window select
+    - Show 25
+    - sort by gold and reverse
+    - row opens the drawer
+    - filter row hidden on Traffic
+    - Traffic 7 days
+    - recent visits drawn on open
+    - purchase log and payout rows drawn on open
+- Not merged or published; awaits the owner.

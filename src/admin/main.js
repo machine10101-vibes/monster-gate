@@ -12,7 +12,8 @@ import { clearCloudToken } from '../wallet/cloud.js';
 import { clearRotationRecovery } from '../engine/rotationRecovery.js';
 import { changeStaff, issuePassCode, loadLedger, loadPassCodes, loadSubscriptions, markReferralPaid } from './api.js';
 import { present } from '../../supabase/functions/_shared/ledger.js';
-import { chipsHtml, drawerHtml, leadIndex, stageHtml, toolsNote, windowsHtml } from './view.js';
+import { DEFAULT_LIMIT, LIMITS, chipsHtml, drawerHtml, leadIndex, stageHtml, toolsNote, windowsHtml } from './view.js';
+import { bindFolds } from './fold.js';
 import { decorateAllFrames } from '../ui/theme.js';
 
 if (typeof document !== 'undefined') document.documentElement.classList.add('ledger');
@@ -31,6 +32,7 @@ const state = {
   bucket: '',
   sort: 'updated',
   dir: 'desc',
+  limit: DEFAULT_LIMIT,
   selected: '',
   char: 0,
   hold: false,
@@ -49,6 +51,7 @@ let session = null;
 let timer = 0;
 let seatTimer = 0;
 let painting = false;
+let lastStage = { html: '', node: null };
 
 const $ = (id) => document.getElementById(id);
 
@@ -113,19 +116,30 @@ function paint() {
     delete stage.dataset.portals;
     delete stage.dataset.traffic;
     delete stage.dataset.content;
-    const top = stage.scrollTop;
-    stage.innerHTML = view ? stageHtml(view, state) : '<p class="empty">Opening the guild record…</p>';
-    stage.scrollTop = top;
+    // Only rewritten when it changed, so a refresh with nothing new keeps an open drop-down and the focus.
+    const html = view ? stageHtml(view, state) : '<p class="empty">Opening the guild record…</p>';
+    if (html !== lastStage.html || stage.firstElementChild !== lastStage.node || !stage.firstElementChild) {
+      const top = stage.scrollTop;
+      stage.innerHTML = html;
+      stage.scrollTop = top;
+      lastStage = { html, node: stage.firstElementChild };
+    }
   }
   if (drawer) drawer.innerHTML = view ? drawerHtml(view, state) : '';
   board?.classList.toggle('open', !!view?.selected);
-  $('windows').innerHTML = windowsHtml(state);
+  const windows = windowsHtml(state);
+  if ($('windows').dataset.drawn !== windows) {
+    $('windows').innerHTML = windows;
+    $('windows').dataset.drawn = windows;
+  }
   $('chips').innerHTML = chipsHtml(state);
   $('note').textContent = view ? toolsNote(view) : '';
   $('who').textContent = session?.email
     ? (state.role === 'moderator' ? `${session.email} · moderator` : session.email)
     : '';
   const pageTitles = { ledger: 'Dashboard', hunters: 'Hunters', accounts: 'Accounts', coffers: 'Coffers', bestiary: 'Bestiary', paths: 'Paths', passes: 'Free passes', subscriptions: 'Subscriptions', balance: 'Balance', spawns: 'Spawns', portals: 'Portals', traffic: 'Traffic', content: 'Content' };
+  // Pages that the time window and filter chips do not apply to hide that row (admin.css keys on this).
+  document.body.dataset.tab = state.tab;
   const pageTitle = $('page-title');
   if (pageTitle) pageTitle.textContent = pageTitles[state.tab] || 'Dashboard';
   document.querySelectorAll('#rail button').forEach((button) => {
@@ -498,6 +512,20 @@ $('login').addEventListener('submit', async (event) => {
 });
 
 $('app').addEventListener('click', onClick);
+// The drop-downs that replaced chip rows: time window, rows to show, sort.
+$('app').addEventListener('change', (event) => {
+  const el = event.target;
+  if (!el?.matches?.('select.pick')) return;
+  if (el.dataset.windowPick !== undefined && WINDOWS.includes(el.value)) state.window = el.value;
+  else if (el.dataset.limitPick !== undefined && LIMITS.includes(Number(el.value))) state.limit = Number(el.value);
+  else if (el.dataset.sortPick !== undefined) {
+    state.sort = el.value;
+    state.dir = el.value === 'name' || el.value === 'class' ? 'asc' : 'desc';
+  } else return;
+  paint();
+});
+// A closed section is not drawn; opening one draws the page again with it open.
+bindFolds($('stage'), () => paint());
 document.addEventListener('keydown', onKey);
 $('q').addEventListener('input', () => {
   state.query = $('q').value;

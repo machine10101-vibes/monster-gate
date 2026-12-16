@@ -761,7 +761,7 @@ tr:hover { background:rgba(231,197,106,.055); }
 .keys kbd { font:9px var(--font-px); }
 .pass-admin { max-width:none; }
 .account-access { margin:14px 0; }
-.account-table { min-width:760px; }
+@media (min-width:981px) { .account-table { min-width:760px; } }
 @media (max-width:1100px) {
   .shell { grid-template-columns:210px minmax(0,1fr); }
   .sidebar { padding-inline:12px; }
@@ -787,16 +787,16 @@ tr:hover { background:rgba(231,197,106,.055); }
   .card { min-height:98px; padding:13px; }
   .card b { font-size:16px; }
   .split { grid-template-columns:minmax(0,1fr); }
-  .table-wrap { overflow-x:auto; }
-  .hunters,.hunters tbody,.hunters tr,.hunters th,.hunters td { display:table-cell; width:auto; }
-  .hunters thead { display:table-header-group; }
-  .hunters tr { display:table-row; margin:0; padding:0; border:0; }
-  .hunters td { display:table-cell; padding:9px 10px; }
-  .hunters td::before { content:none; }
-  .hunters td > * { display:block; }
+  /* Tables stay as one card per row (from the 980px rule): nothing scrolls sideways on a phone. */
+  .table-wrap { padding:8px; }
+  .hunters tr { border-radius:9px; }
+  .hunters td { padding:3px 0; }
 }
 @media (max-width:420px) {
-  .cards { grid-template-columns:minmax(0,1fr); }
+  .cards { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .card { min-height:84px; padding:11px 12px; }
+  .card b { margin-top:8px; font-size:14px; }
+  .card small { margin-top:6px; font-size:10px; }
   .page-heading h1 { font-size:16px; }
 }
 
@@ -1351,3 +1351,130 @@ button.ct-row:hover, button.ct-row:focus-visible { background: rgba(217,180,90,.
   .ct-grid { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 5px; padding: 0 6px 6px; }
   .ct-thumb { width: 56px; height: 56px; }
 }
+
+/* Drop-down sections on every ledger page: a closed one is a single bar and its body is not drawn. */
+.sheet.fold { padding:0; }
+.fold > details > summary {
+  display:flex; align-items:center; gap:10px; min-height:52px; padding:14px 18px; cursor:pointer;
+  list-style:none; user-select:none; -webkit-user-select:none; border-radius:12px;
+}
+.fold > details > summary::-webkit-details-marker { display:none; }
+.fold > details > summary::marker { content:''; }
+.fold > details > summary header { flex:1 1 auto; min-width:0; margin:0; }
+.fold > details > summary h2 { margin-top:5px; }
+.fold > details > summary::after {
+  content:''; flex:none; width:8px; height:8px; margin:0 4px 0 2px;
+  border-right:2px solid #e7c56a; border-bottom:2px solid #e7c56a; transform:rotate(45deg) translate(-2px,-2px);
+  transition:transform .16s;
+}
+.fold > details:not([open]) > summary::after { transform:rotate(-45deg); }
+.fold > details > summary:hover { background:rgba(231,197,106,.045); }
+.fold > details > summary:focus-visible { outline:2px solid var(--mg-gold-hi); outline-offset:-2px; }
+.fold-meta { flex:0 1 auto; min-width:0; max-width:52%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--mg-muted); font-size:12px; font-style:normal; text-align:right; }
+.fold > details > .fold-body { padding:0 18px 18px; min-width:0; }
+.fold > details > .fold-body > :first-child { margin-top:0; }
+.fold-cards > details > .fold-body .cards { margin-top:0; }
+.quick-cards { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.split > .fold { align-self:start; }
+.paths .fold h2 { color:var(--ink, #f0d48a); }
+.sub-sheet .fold-body h3 { margin:18px 0 8px; color:var(--mg-gold-title); font:11px var(--font-px); }
+@media (prefers-reduced-motion: reduce) { .fold > details > summary::after { transition:none; } }
+
+/* Drop-downs that replaced chip rows, and the Show / Sort row above long lists. */
+.pick-label { display:inline-flex; align-items:center; gap:7px; min-width:0; }
+.pick-label > span { color:var(--mg-muted); font:9px var(--font-px); letter-spacing:.4px; }
+select.pick {
+  min-height:36px; min-width:0; max-width:100%; padding:6px 30px 6px 10px; color:#f2f0ed; font:13px var(--font-body);
+  background:#131017 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23e7c56a' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 10px center;
+  border:1px solid rgba(124,114,102,.5); border-radius:8px; appearance:none; -webkit-appearance:none; cursor:pointer;
+}
+select.pick:focus-visible { outline:2px solid var(--mg-gold-hi); outline-offset:1px; }
+.list-bar { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; }
+.list-bar > em { margin-left:auto; color:var(--mg-muted); font-size:12px; font-style:normal; }
+.list-bar .seg.dir { min-height:36px; }
+@media (max-width:760px) {
+  .fold > details > summary { min-height:48px; padding:12px 14px; gap:8px; }
+  .fold > details > .fold-body { padding:0 12px 14px; }
+  .fold-meta { font-size:11px; max-width:46%; }
+  .quick-cards { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .list-bar > em { flex:1 0 100%; margin-left:0; }
+  #windows { width:auto; }
+}
+@media (max-width:980px) {
+  .tools .pick-label { width:100%; }
+  .tools select.pick { flex:1 1 auto; }
+}
+.traffic-lists > .fold { align-self:start; }
+.traffic-top .pick-label { flex:0 1 auto; }
+@media (max-width:760px) {
+  /* Recent visits: one card per page load instead of a five-column table that scrolls sideways. */
+  .traffic-root .recent-table { min-width:0; }
+  .traffic-root .recent-table thead { display:none; }
+  .traffic-root .recent-table, .traffic-root .recent-table tbody, .traffic-root .recent-table tr, .traffic-root .recent-table td { display:block; width:100%; }
+  .traffic-root .recent-table tr { margin:0 0 8px; padding:8px 10px; border:1px solid rgba(124,114,102,.35); border-radius:9px; background:#16131d; }
+  .traffic-root .recent-table td { display:grid; grid-template-columns:5.5em minmax(0,1fr); gap:2px 8px; padding:3px 0; border:0; white-space:normal; overflow-wrap:anywhere; }
+  .traffic-root .recent-table td::before { content:attr(data-label); font:8px var(--font-px); letter-spacing:.4px; color:var(--mg-gold-dim); padding-top:3px; }
+  .traffic-root .recent-table td > * { grid-column:2; }
+  .traffic-root .traffic-table:not(.recent-table) { min-width:0; }
+  .traffic-root .traffic-table:not(.recent-table) th, .traffic-root .traffic-table:not(.recent-table) td { padding:8px 6px; font-size:12px; white-space:normal; }
+}
+/* Balance: section, level band and gear type are drop-downs in one row. */
+.bal-seg .bal-pick { display:inline-flex; align-items:center; gap:7px; min-width:0; flex:0 1 auto; }
+.bal-pick > span { color:var(--mg-muted); font:9px var(--font-px); letter-spacing:.4px; }
+.bal-top .bal-pick select.pick { flex:0 1 auto; min-width:120px; min-height:40px; }
+@media (max-width:760px) {
+  .bal-seg { width:100%; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .bal-seg .bal-pick { display:grid; gap:4px; }
+  .bal-top .bal-pick select.pick { width:100%; min-width:0; }
+}
+/* Spawns and Portals: the point list is a drop-down beside (on a phone, under) the map. */
+.sp-list-fold > details > summary { min-height:46px; padding:10px 12px; }
+.sp-list-fold > details > .fold-body { padding:0 10px 10px; }
+@media (max-width:899px) { .sp-list-fold .sp-list { max-height:55vh; overflow:auto; overscroll-behavior:contain; } }
+/* Phone table cards: the name across the top, then the other fields in a small grid with the label over the value,
+   so a hunter is about 120px tall instead of a 300px column of label/value rows. */
+@media (max-width:760px) {
+  html.ledger .hunters tr {
+    display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px 10px;
+    margin:0 0 8px; padding:10px 12px; border:1px solid rgba(124,114,102,.35); border-radius:9px; background:#16131d;
+  }
+  html.ledger .hunters.account-table tr,
+  html.ledger .hunters.purchase-table tr,
+  html.ledger .hunters.subscriber-table tr { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  html.ledger .hunters tr.on { border-color:rgba(231,197,106,.65); background:#231d2c; }
+  html.ledger .hunters td { display:block; width:auto; min-width:0; padding:0; border:0; overflow-wrap:anywhere; }
+  html.ledger .hunters td::before { content:attr(data-label); display:block; margin-bottom:3px; font:8px var(--font-px); letter-spacing:.4px; color:var(--mg-gold-dim); }
+  html.ledger .hunters td:first-child { grid-column:1 / -1; }
+  html.ledger .hunters td:first-child::before { display:none; }
+  html.ledger .hunters td.empty { grid-column:1 / -1; }
+  html.ledger .hunters td.empty::before { display:none; }
+  html.ledger .hunters td > * { display:block; min-width:0; }
+  html.ledger .hunters td small { margin-top:2px; }
+  html.ledger .hunters td .badge { display:inline-block; margin-top:4px; }
+}
+/* Phone header: Refresh, Live and Sign out side by side instead of three full-width rows. */
+@media (max-width:760px) {
+  html.ledger .top-actions { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; width:100%; }
+  html.ledger .top-actions .who { grid-column:1 / -1; }
+  html.ledger .top .mini { width:100%; min-width:0; min-height:40px; padding:8px 6px; }
+  .fold > details > summary { min-height:44px; padding:8px 12px; }
+}
+/* The time window and filter chips only change the ledger pages; elsewhere the row is clutter. */
+html.ledger body:is([data-tab="passes"],[data-tab="subscriptions"],[data-tab="balance"],[data-tab="spawns"],[data-tab="portals"],[data-tab="traffic"],[data-tab="content"]) .tools { display:none; }
+@media (max-width:760px) {
+  html.ledger .page-heading p { display:none; }
+  .pt-save { flex-wrap:nowrap; font-size:12px; }
+  .pt-save .act { padding-left:10px; padding-right:10px; }
+}
+/* Section bars never break a title mid-word; on a phone the summary goes under the title, beside the arrow. */
+.fold > details > summary h2 { overflow-wrap:normal; word-break:normal; }
+.fold > details > summary header > span { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+@media (max-width:760px) {
+  .fold > details > summary { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; column-gap:10px; row-gap:3px; }
+  .fold > details > summary header { grid-column:1; grid-row:1; }
+  .fold > details > summary .fold-meta { grid-column:1; grid-row:2; max-width:none; text-align:left; font-size:11px; }
+  .fold > details > summary::after { grid-column:2; grid-row:1 / span 2; align-self:center; }
+  .tr-chart { min-height:0; }
+}
+/* The side column of Spawns/Portals is one shrinkable track, so a section bar's one-line kicker cannot widen it past the screen. */
+.sp-side { grid-template-columns:minmax(0,1fr); }

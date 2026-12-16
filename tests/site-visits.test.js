@@ -158,7 +158,8 @@ test('traffic tab shows totals, legend, chart, lists and recent visits', () => {
   }
   assert.ok(html.includes('45%'), 'bounce rate 9 of 20');
   assert.ok(html.includes(TRAFFIC_COLORS.fresh) && html.includes(TRAFFIC_COLORS.returning));
-  assert.ok(html.includes('class="seg on" data-tr-days="7"'));
+  assert.match(html, /<select class="pick" data-tr-days[^>]*>[\s\S]*?<option value="7" selected>7 days<\/option>/, 'the window is a drop-down on 7 days');
+  assert.match(html, /<details data-fold="tr-recent"[^>]* open>/, 'sections are drop-downs, open by default on a wide screen');
   assert.ok(!html.includes('<b>x</b>'), 'referrers are escaped');
   const table = trafficHtml(SAMPLE, { days: 7, table: true });
   assert.ok(table.includes('Day (UTC)') && table.includes('Show chart'));

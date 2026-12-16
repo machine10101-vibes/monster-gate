@@ -625,19 +625,24 @@ export async function mountBalance(stage, session) {
       <button type="button" class="act${on ? ' warn' : ''}" data-bal="xp-toggle" aria-pressed="${on ? 'true' : 'false'}" ${ui.saving ? 'disabled' : ''}>${on ? 'Turn 2× XP off' : 'Turn 2× XP on'}</button>`;
   }
 
+  /** A drop-down that does what a row of chips did: `act` is the same data-bal action the chips carried. */
+  function pick(act, label, options, value) {
+    return `<label class="bal-pick"><span>${esc(label)}</span><select class="pick" data-bal="${act}" aria-label="${esc(label)}">${options.map(([id, text]) => `<option value="${esc(id)}"${value === id ? ' selected' : ''}>${esc(text)}</option>`).join('')}</select></label>`;
+  }
+
   function topHtml() {
-    const tabs = SECTIONS.map(([id, label]) => `<button type="button" class="chip${ui.section === id ? ' on' : ''}" data-bal="section" data-v="${id}">${id === 'gaps' ? `Gaps (${cat.gaps.length})` : label}</button>`).join('');
+    const tabs = pick('section', 'Sheet', SECTIONS.map(([id, label]) => [id, id === 'gaps' ? `Gaps (${cat.gaps.length})` : label]), ui.section);
     const bandTabs = ui.section === 'monsters' || ui.section === 'drops'
-      ? `<div class="bal-seg bal-gear-tabs" role="tablist" aria-label="Level">${[['all', 'All levels'], ['1', '1–10'], ['11', '11–40'], ['41', '41–120'], ['121', '121+']].map(([id, label]) => {
+      ? pick('band', 'Level', [['all', 'All levels'], ['1', '1–10'], ['11', '11–40'], ['41', '41–120'], ['121', '121+']].map(([id, label]) => {
         const n = (cat[ui.section] || []).filter((c) => id === 'all' || bandOf(c) === id).length;
-        return `<button type="button" class="chip${ui.band === id ? ' on' : ''}" role="tab" aria-selected="${ui.band === id ? 'true' : 'false'}" data-bal="band" data-v="${id}">${label} (${n})</button>`;
-      }).join('')}</div>`
+        return [id, `${label} (${n})`];
+      }), ui.band)
       : '';
     const gearTabs = ui.section === 'gear'
-      ? `<div class="bal-seg bal-gear-tabs" role="tablist" aria-label="Gear">${[['all', 'All'], ['weapon', 'Weapons'], ['armor', 'Armor'], ['trinket', 'Trinkets']].map(([id, label]) => {
+      ? pick('gear-tab', 'Gear', [['all', 'All'], ['weapon', 'Weapons'], ['armor', 'Armor'], ['trinket', 'Trinkets']].map(([id, label]) => {
         const n = id === 'all' ? cat.gear.length : cat.gear.filter((g) => g.type === id).length;
-        return `<button type="button" class="chip${ui.type === id ? ' on' : ''}" role="tab" aria-selected="${ui.type === id ? 'true' : 'false'}" data-bal="gear-tab" data-v="${id}">${label} (${n})</button>`;
-      }).join('')}</div>`
+        return [id, `${label} (${n})`];
+      }), ui.type)
       : '';
     const pool = ui.section === 'gear' ? cat.gear.filter((g) => ui.type === 'all' || g.type === ui.type) : [];
     const kinds = pool.length
@@ -652,9 +657,7 @@ export async function mountBalance(stage, session) {
         : [['', 'Catalog order'], ['name', 'Name'], ['power', 'Power'], ['smith', 'Smithing'], ['req', 'Requirement level']]
       ).map(([id, label]) => `<option value="${id}"${ui.sort === id ? ' selected' : ''}>${label}</option>`).join('')}</select>`
       : '';
-    return `<div class="bal-seg">${tabs}</div>
-      ${bandTabs}
-      ${gearTabs}
+    return `<div class="bal-seg">${tabs}${bandTabs}${gearTabs}</div>
       <input id="bal-q" type="search" placeholder="Search name, part, habitat…" value="${esc(ui.q)}" autocomplete="off" spellcheck="false" aria-label="Search" />
       ${kind}
       ${sort}
@@ -720,8 +723,33 @@ export async function mountBalance(stage, session) {
   }
 
   /* --------------------------------- events --------------------------------- */
+  /** Section, level band or gear type, from its drop-down. */
+  function choose(act, value) {
+    if (act === 'band') {
+      if (!['all', '1', '11', '41', '121'].includes(value)) return;
+      ui.band = value;
+    } else if (act === 'gear-tab') {
+      if (!['all', 'weapon', 'armor', 'trinket'].includes(value)) return;
+      ui.type = value;
+      const still = ui.type === 'all' || cat.gear.some((g) => g.type === ui.type && g.sub === ui.kind);
+      if (!still) ui.kind = 'all';
+    } else if (act === 'section') {
+      if (!SECTIONS.some(([id]) => id === value)) return;
+      ui.section = value;
+      if (ui.section === 'monsters' && !['level', 'hp', 'dmg', 'gold', 'name'].includes(ui.sort)) ui.sort = 'level';
+      if (ui.section === 'gear' && !['', 'name', 'power', 'smith', 'req'].includes(ui.sort)) ui.sort = '';
+    } else return;
+    ui.shown = PAGE;
+    ui.pane = 'list';
+    draw();
+  }
+
   root.addEventListener('input', (event) => {
     const el = event.target;
+    if (el.tagName === 'SELECT' && el.dataset.bal) {
+      choose(el.dataset.bal, el.value);
+      return;
+    }
     if (el.id === 'bal-q') {
       ui.q = el.value;
       ui.shown = PAGE;
@@ -829,7 +857,7 @@ export async function mountBalance(stage, session) {
 
   root.addEventListener('click', async (event) => {
     const btn = event.target.closest('[data-bal]');
-    if (!btn) return;
+    if (!btn || btn.tagName === 'SELECT') return;
     event.stopPropagation();
     const act = btn.dataset.bal;
     if (act === 'xp-toggle') {
@@ -883,25 +911,8 @@ export async function mountBalance(stage, session) {
         ui.pane = 'list';
       }
       draw();
-    } else if (act === 'band') {
-      ui.band = btn.dataset.v;
-      ui.shown = PAGE;
-      ui.pane = 'list';
-      draw();
-    } else if (act === 'gear-tab') {
-      ui.type = btn.dataset.v;
-      const still = ui.type === 'all' || cat.gear.some((g) => g.type === ui.type && g.sub === ui.kind);
-      if (!still) ui.kind = 'all';
-      ui.shown = PAGE;
-      ui.pane = 'list';
-      draw();
-    } else if (act === 'section') {
-      ui.section = btn.dataset.v;
-      if (ui.section === 'monsters' && !['level', 'hp', 'dmg', 'gold', 'name'].includes(ui.sort)) ui.sort = 'level';
-      if (ui.section === 'gear' && !['', 'name', 'power', 'smith', 'req'].includes(ui.sort)) ui.sort = '';
-      ui.shown = PAGE;
-      ui.pane = 'list';
-      draw();
+    } else if (act === 'band' || act === 'gear-tab' || act === 'section') {
+      choose(act, btn.dataset.v);
     } else if (act === 'pick') {
       ui.sel[ui.section] = btn.dataset.id;
       ui.pane = 'detail';
