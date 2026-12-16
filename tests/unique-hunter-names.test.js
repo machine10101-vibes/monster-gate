@@ -26,7 +26,7 @@ test('name rules match World 1', () => {
 });
 
 test('World 1 names are unique, checked live and reserved when a hunter is made', () => {
-  const sql = src('../supabase/migrations/20261206000000_custom_referral_codes_unique_names.sql');
+  const sql = src('../supabase/migrations/20261205151923_custom_referral_codes_unique_names.sql');
   assert.match(sql, /create table if not exists public\.hunter_name_reservations/);
   assert.match(sql, /lower\(c\.name\) = v_key/);
   assert.match(sql, /r\.user_id <> p_user_id and r\.expires_at > now\(\)/);

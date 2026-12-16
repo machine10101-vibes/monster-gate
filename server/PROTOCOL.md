@@ -493,7 +493,7 @@ Codes: `market_item`, `market_qty`, `market_price`, `market_not_owned`, `market_
 
 A `welcome` with `market_dual_prices: true` advertises support for these quotes. Existing listings and older clients use the full-lot path. A quoted purchase fails with `market_quote` if the current quantity or price differs from the buyer's confirmation. Partial purchases leave the rest listed and prorate its bulk price from the original lot. Sellers can collect net partial-sale proceeds while the lot is still open.
 
-Storage: apply `supabase/migrations/20261127124717_gilantre_exchange.sql` then `supabase/migrations/20261204083000_market_dual_prices.sql` before deploying this World 1 build. The new RPCs use the same authenticated server-held escrow and the existing RPCs stay available for rollback.
+Storage: apply `supabase/migrations/20261127124717_gilantre_exchange.sql` then `supabase/migrations/20261204084052_market_dual_prices.sql` before deploying this World 1 build. The new RPCs use the same authenticated server-held escrow and the existing RPCs stay available for rollback.
 
 ## Limits
 
@@ -535,7 +535,7 @@ Storage: apply `supabase/migrations/20261127124717_gilantre_exchange.sql` then `
 
 Client to server: `trade_request {target_id}`, `trade_respond {from_id, accept}`, `trade_offer {trade_id, offer:{gold, items:[{kind,id,qty}]}, free}`, `trade_accept {trade_id, stage}`, `trade_cancel {trade_id}`.
 Server to client: `trade_request`, `trade_pending`, `trade_open`, `trade_state {stage, mine, theirs}`, `trade_done {gave, got}`, `trade_cancel {reason}`, `trade_error {code}`.
-Rules: within 14 units (cancelled beyond 24), neither hunter busy or in a Colosseum match, offers checked against World 1's record of what each holds, any offer change clears both accepts, two accepts (offer screen then confirm screen), then `persist.market.trade` swaps both offers in one transaction (SQL: `market_trade`, migration 20261203090000_player_trade.sql). All or nothing.
+Rules: within 14 units (cancelled beyond 24), neither hunter busy or in a Colosseum match, offers checked against World 1's record of what each holds, any offer change clears both accepts, two accepts (offer screen then confirm screen), then `persist.market.trade` swaps both offers in one transaction (SQL: `market_trade`, migration 20261203011654_player_trade.sql). All or nothing.
 
 ### logout_position
 
@@ -559,7 +559,7 @@ hunter who walks up later sees what still lies there.
   `{ ok, ground_id, shared }`; on refusal `code` is `ground_*`.
   - `shared: true` (anyone signed in may take it) only when the record held the whole stack and the item can be paid
     by `grant_world_reward` (goods, materials and the boss-drop gear list; any gear once migration
-    20261205210000_world_reward_ground_items.sql is applied and the server runs with `GROUND_GEAR_GRANTS=1`).
+    20261205123126_world_reward_ground_items.sql is applied and the server runs with `GROUND_GEAR_GRANTS=1`).
   - Otherwise (a guest, a potion World 1 keeps no count of, more than the record held) the stack is shown to everyone
     but only its dropper can pick it up, and what the record gave up is paid back to them.
 - `ground_take` `{ ground_id, request_id }`: within 4.5 units, after it has sat 1.5 s (its dropper may take it at

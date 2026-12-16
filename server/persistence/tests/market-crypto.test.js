@@ -162,7 +162,7 @@ function spyDb(results = {}) {
 }
 
 test('Supabase adapter calls the crypto SQL functions with their declared parameters', async () => {
-  const sql = readFileSync(new URL('../../../supabase/migrations/20261211120000_exchange_crypto_sales.sql', import.meta.url), 'utf8');
+  const sql = readFileSync(new URL('../../../supabase/migrations/20261211063024_exchange_crypto_sales.sql', import.meta.url), 'utf8');
   const params = (fn) => {
     const m = sql.match(new RegExp(`function public\\.${fn}\\(([^)]*)\\)`));
     return m[1].split(',').map((p) => p.trim().split(/\s+/)[0]).filter(Boolean).sort();
@@ -251,7 +251,7 @@ test('the dollar price of a lot is prorated after single-item gold sales', async
 });
 
 test('the crypto SQL fixes mirror the memory store', () => {
-  const sql = readFileSync(new URL('../../../supabase/migrations/20261212120000_exchange_crypto_fixes.sql', import.meta.url), 'utf8');
+  const sql = readFileSync(new URL('../../../supabase/migrations/20261212072318_exchange_crypto_fixes.sql', import.meta.url), 'utf8');
   const settle = sql.slice(sql.indexOf('function public.market_crypto_settle'));
   assert.doesNotMatch(settle, /pending_payout\s*=\s*0/, 'settle must not wipe uncollected gold');
   assert.match(settle, /l\.qty <> o\.qty/);

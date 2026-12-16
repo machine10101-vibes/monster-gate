@@ -1,10 +1,6 @@
--- Items dropped from a hunter's bag lie on World 1's ground (server/ground.js). A dropped stack leaves the dropper's
--- record when it is dropped (inventory_spend) and is paid into the record of whoever picks it up through
--- grant_world_reward, under the reward id ground:<stack id>, so it is paid once only. Goods and materials needed no
--- change; gear could only be paid out from the boss-drop list. This lets a ground reward id pay any gear id.
--- Nothing else changes (built on 20261205130000_world_reward_casindora_round2_drops.sql).
--- After applying, set GROUND_GEAR_GRANTS=1 on the World 1 server so any tradeable gear dropped is shared; until then
--- only the boss-drop gear is shared and other gear stays the dropper's alone.
+-- The rare drops of the round-two Casindora monsters (1% each) join the gear World 1 may grant: Skyrend
+-- (skyrendglaive, skyrendeye), Quagmaw (quagmawspear, quagmawlantern) and Grimthresh (grimthreshscythe,
+-- grimthreshlantern). Nothing else in grant_world_reward changes (built on 20261205001033_world_reward_casindora_drops.sql).
 CREATE OR REPLACE FUNCTION public.grant_world_reward(p_reward_id text, p_user_id uuid, p_kind text, p_item_id text, p_amount integer)
  RETURNS TABLE(granted boolean, version bigint)
  LANGUAGE plpgsql
@@ -62,9 +58,7 @@ begin
     state_doc := jsonb_set(state_doc, '{riftClearAt}',
       to_jsonb(floor(extract(epoch from now()) * 1000)::bigint), true);
   elsif p_kind='gear' then
-    -- A piece picked up off World 1's ground (server/ground.js) was taken out of the dropper's record when it was
-    -- dropped, so any gear id may be paid back out under a ground reward id.
-    if p_amount <> 1 or (p_item_id !~ '^[a-z0-9_]{1,48}$' or p_reward_id not like 'ground:%') and p_item_id not in (
+    if p_amount <> 1 or p_item_id not in (
       'demonhelm','demonchest','demonarms','demonlegs','demonboots','demonsword','demonshield',
       'holyhelm','holychest','holyarms','holylegs','holyboots','holyhammer','ashenbrand',
       'yetikingaxe','volcanumwing','volcanumheart','grandiosestaff','grandiosering',

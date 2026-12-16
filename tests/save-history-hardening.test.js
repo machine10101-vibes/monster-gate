@@ -5,9 +5,9 @@ import { CORS_HEADERS } from '../supabase/functions/_shared/cors.js';
 import { DB_TIMEOUT_MS, DbTimeoutError, isDbTimeout, withDbTimeout } from '../supabase/functions/_shared/dbTimeout.js';
 
 const src = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
-const MIGRATION = '../supabase/migrations/20261208120000_save_history_retention_and_rate_limit.sql';
+const MIGRATION = '../supabase/migrations/20261208111744_save_history_retention_and_rate_limit.sql';
 const MANUAL = '../supabase/manual/2026-12-08_prune_save_history.sql';
-const GUARD = '../supabase/migrations/20261205240000_save_guard_talent_rework.sql';
+const GUARD = '../supabase/migrations/20261205103949_save_guard_talent_rework.sql';
 
 function parseStamp(name) {
   const m = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})_/.exec(name);
@@ -28,14 +28,14 @@ function parseStamp(name) {
 
 test('the retention migration is timestamped after every earlier migration', () => {
   const files = readdirSync(new URL('../supabase/migrations', import.meta.url)).filter((f) => f.endsWith('.sql'));
-  const name = '20261208120000_save_history_retention_and_rate_limit.sql';
+  const name = '20261208111744_save_history_retention_and_rate_limit.sql';
   const stamp = parseStamp(name);
   assert.ok(stamp, 'YYYYMMDDHHMMSS must be a real datetime (hour 00-23)');
   assert.ok(files.includes(name));
   for (const file of files) {
     if (file === name) continue;
     const other = file.slice(0, 14);
-    if (other > stamp) continue; // later files such as 20261208130000_support_tickets.sql
+    if (other > stamp) continue; // later files such as 20261208123345_support_tickets.sql
     assert.ok(other < stamp, `${file} must sort before the retention migration`);
   }
 });

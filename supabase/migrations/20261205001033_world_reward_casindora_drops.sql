@@ -1,6 +1,6 @@
 -- The rare drops of the three Casindora monsters (1% each) join the gear World 1 may grant: Morrowgaunt
 -- (morrowgauntscythe, morrowgauntring), Velthra (velthrascythe, velthrabloom) and Bellwarden (bellwardenclaw,
--- bellwardenknell). Nothing else in grant_world_reward changes (built on 20261204180000_world_reward_varkarn_drops.sql).
+-- bellwardenknell). Nothing else in grant_world_reward changes (built on 20261204161126_world_reward_varkarn_drops.sql).
 CREATE OR REPLACE FUNCTION public.grant_world_reward(p_reward_id text, p_user_id uuid, p_kind text, p_item_id text, p_amount integer)
  RETURNS TABLE(granted boolean, version bigint)
  LANGUAGE plpgsql
