@@ -8,6 +8,7 @@ import { WATER_Y, ZONE } from '../world/terrain.js';
 import { INVENTORY_FULL } from './stacks.js';
 import { noteLoot } from '../ui/lootFeed.js';
 import { splitTraining } from '../data/combatStats.js';
+import { boostedXp } from '../data/statOverrides.js';
 import { voiceAt } from '../net/hunterSound.js';
 import { clockEvents, sparkDice } from '../engine/sparkDice.js';
 import { worldSeconds } from '../world/worldClock.js';
@@ -75,7 +76,7 @@ export class Gathering {
     const up = game.progress.addXp(id, xp);
     const hunterAfter = game.progress.hunterLevel;
     const d = this.drops[id] || (this.drops[id] = { xp: 0, t: 0 });
-    d.xp += xp;
+    d.xp += boostedXp(xp);
     if (now) d.t = 9;
     if (up) this.levelUp(id, up);
     if (hunterAfter > hunterBefore) {
@@ -1204,7 +1205,7 @@ export class Gathering {
     const z = Number(local?.z ?? msg.z);
     if (!Number.isFinite(x) || !Number.isFinite(z)) return;
     // A world tree's node on the server has no height of its own; this screen's world has.
-    const y = Number.isFinite(local?.y) ? local.y : (w?.heightAt?.(x, z) ?? Number(msg.y) ?? 0);
+    const y = Number.isFinite(local?.y) ? local.y : (w?.heightAt?.(x, z) ?? (Number.isFinite(Number(msg.y)) ? Number(msg.y) : 0));
     const kind = ['mine', 'chop', 'rod', 'net'].includes(msg.kind) ? msg.kind : 'mine';
     this.showGot(kind, { x, y, z, type: local?.type || msg.node_type }, actor, msg.id, msg.bonus || null);
   }

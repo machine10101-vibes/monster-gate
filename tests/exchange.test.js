@@ -163,3 +163,14 @@ test('dual pricing accepts a bulk discount but not a bulk surcharge or single-ge
   assert.equal(listingProblem({ kind: 'gear', id: 'budgehelm', qty: 1, price: 20, unitPrice: 22 }), 'market_unit_price');
   assert.equal(listingProblem({ ...offer, unitPrice: null }), null, 'legacy lot stays valid');
 });
+
+test('My listings names lots waiting on the account\'s other characters, and expired lots stay listed to collect', () => {
+  const ui = readFileSync(new URL('../src/ui/exchange.js', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8');
+  const server = readFileSync(new URL('../server/market.js', import.meta.url), 'utf8');
+  assert.match(server, /out\.others = await this\.otherCharacters\(session, sellerId\)\.catch/);
+  assert.match(ui, /const others = otherCharacters\(\);[\s\S]{0,400}if \(others\) wrap\.appendChild\(others\);/);
+  assert.match(ui, /Switch to that character and open My listings to collect\./);
+  assert.match(ui, /'Expired · collect to get it back'/);
+  assert.match(css, /\.ex-others \{/);
+});

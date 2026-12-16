@@ -9,9 +9,12 @@
  *                          reqSmith } }
  *   drops      { <type>: { <material id>: chance 0..1 } }
  *   gearDrops  { <type>: { <gear id>: chance 0..1 } }
+ *   recipes    { <gear id>: { <material or good id>: how many } }: a forged piece's whole recipe, replacing the
+ *              built-in one (cleanRecipes). Whether an id is a real material is checked where it is used.
  *   spawns     { remove, add }: World 1 monster posts taken away or added (cleanSpawns).
  *   resources  { remove, add }: ore rocks, trees and fishing spots taken away or added (cleanResources).
- *   defaults   { monsters, gear, drops, gearDrops }: the guild master's own defaults, the same shape. A value
+ *   xpRate     how many times the normal skill XP every hunter earns (2 = double XP), 1 to 5. Absent means 1.
+ *   defaults   { monsters, gear, drops, gearDrops, recipes }: the guild master's own defaults, the same shape. A value
  *              here replaces the built-in number as the default; an override above wins over both.
  * reqLevel is the Strength requirement (its name predates the other four). reqSmith is the Smithing level needed
  * to see and forge a piece at the forge; it is not a requirement to wear it.
@@ -111,6 +114,40 @@ function chances(raw) {
 }
 
 const SECTIONS = ['monsters', 'gear', 'drops', 'gearDrops'];
+
+/** How many of one item a recipe may ask for, and how many different items it may list. */
+export const RECIPE_QTY = { min: 1, max: 999, int: true };
+export const RECIPE_MAX_ITEMS = 12;
+const MAX_RECIPES = 1000;
+
+/**
+ * The guild master's recipes: { <gear id>: { <item id>: count } }. Each one is the whole recipe (an item left out is
+ * no longer needed). Counts are whole numbers from 1 to 999; an empty recipe is dropped, so a piece can never
+ * become free to forge by accident.
+ */
+export function cleanRecipes(raw) {
+  const out = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const [gearId, row] of Object.entries(raw)) {
+    if (!ID_RE.test(gearId) || !row || typeof row !== 'object' || Array.isArray(row)) continue;
+    const kept = {};
+    for (const [item, qty] of Object.entries(row)) {
+      if (!ID_RE.test(item) || Object.keys(kept).length >= RECIPE_MAX_ITEMS) continue;
+      const n = Number(qty);
+      if (qty === null || qty === '' || !Number.isFinite(n) || n < RECIPE_QTY.min) continue;
+      kept[item] = Math.min(RECIPE_QTY.max, Math.round(n));
+    }
+    if (Object.keys(kept).length) out[gearId] = kept;
+    if (Object.keys(out).length >= MAX_RECIPES) break;
+  }
+  return out;
+}
+
+/** A recipe as one short text for the change log: "budgescale×3, iron_bar×2", or "default". */
+export function recipeText(row) {
+  const list = Object.entries(row || {});
+  return list.length ? list.map(([id, n]) => `${id}×${n}`).join(', ') : 'default';
+}
 const CUSTOM_SPAWN = /^custom_[a-z0-9_]{1,40}$/;
 
 /** Added and removed World 1 spawn points. Unknown shapes are dropped. A custom id cannot hide a built-in post. */
@@ -198,16 +235,71 @@ export function cleanResources(raw) {
   return { remove, add };
 }
 
+/** A guild-placed teleport portal's id: tp_ and lowercase letters or digits. */
+export const PLACED_PORTAL_ID = /^tp_[a-z0-9]{4,24}$/;
+const PORTAL_TEXT = /^[A-Za-z0-9 '’,.&-]*$/;
+
+function portalText(value, max) {
+  if (typeof value !== 'string') return null;
+  const t = value.replace(/\s+/g, ' ').trim();
+  if (t.length > max || !PORTAL_TEXT.test(t)) return null;
+  return t;
+}
+
+/**
+ * The balance document's `portals`: teleport portals the guild master placed from the dashboard.
+ *   portals { add: [{ id: 'tp_…', name, place, x, z, yaw }] }
+ * A name is 1–32 plain characters, a place up to 48; yaw (radians, the way the arch faces) is kept to ±π. At most 40.
+ */
+export function cleanPortals(raw) {
+  const add = [];
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { add };
+  const seen = new Set();
+  for (const row of Array.isArray(raw.add) ? raw.add : []) {
+    if (!row || typeof row !== 'object' || Array.isArray(row)) continue;
+    const id = typeof row.id === 'string' ? row.id : '';
+    if (!PLACED_PORTAL_ID.test(id) || seen.has(id)) continue;
+    const name = portalText(row.name, 32);
+    const place = row.place == null ? '' : portalText(row.place, 48);
+    const x = spawnCoord(row.x, -800, 4500);
+    const z = spawnCoord(row.z, -800, 4500);
+    const yawN = row.yaw == null ? 0 : Number(row.yaw);
+    if (!name || place == null || x == null || z == null || !Number.isFinite(yawN) || Math.abs(yawN) > Math.PI + 1e-9) continue;
+    seen.add(id);
+    add.push({ id, name, place, x, z, yaw: Math.round(yawN * 100) / 100 });
+    if (add.length >= 40) break;
+  }
+  return { add };
+}
+
 function layer(raw) {
   return {
     monsters: table(raw?.monsters, MONSTER_FIELDS),
     gear: table(raw?.gear, GEAR_FIELDS),
     drops: chances(raw?.drops),
     gearDrops: chances(raw?.gearDrops),
+    recipes: cleanRecipes(raw?.recipes),
   };
 }
 
-const emptyLayer = () => ({ monsters: {}, gear: {}, drops: {}, gearDrops: {} });
+const emptyLayer = () => ({ monsters: {}, gear: {}, drops: {}, gearDrops: {}, recipes: {} });
+
+/** The skill XP multiplier the guild master can switch on (2 = a double XP event). */
+export const XP_RATE = { min: 1, max: 5 };
+
+/** A clean XP multiplier: 1 to 5, one decimal. Anything else is the normal rate, 1. */
+export function cleanXpRate(raw) {
+  const n = Number(raw);
+  if (raw == null || raw === '' || !Number.isFinite(n)) return 1;
+  return Math.min(XP_RATE.max, Math.max(XP_RATE.min, Math.round(n * 10) / 10));
+}
+
+/** XP after the guild master's multiplier, rounded to the tenth the game keeps. */
+export function boostXp(amount, rate) {
+  const n = Number(amount) || 0;
+  const r = cleanXpRate(rate);
+  return r === 1 ? n : Math.round(n * r * 10) / 10;
+}
 
 /** The clean document for anything a client or the ledger sends; unknown shapes become an empty override. */
 export function sanitizeStatOverrides(raw) {
@@ -216,6 +308,10 @@ export function sanitizeStatOverrides(raw) {
   if (spawns.remove.length || spawns.add.length) doc.spawns = spawns;
   const resources = cleanResources(raw?.resources);
   if (resources.remove.length || resources.add.length) doc.resources = resources;
+  const portals = cleanPortals(raw?.portals);
+  if (portals.add.length) doc.portals = portals;
+  const xpRate = cleanXpRate(raw?.xpRate);
+  if (xpRate !== 1) doc.xpRate = xpRate;
   if (countStatOverrides(doc) + countLayer(doc.defaults) > MAX_ENTRIES) return { ...emptyLayer(), defaults: emptyLayer() };
   return doc;
 }
@@ -223,13 +319,15 @@ export function sanitizeStatOverrides(raw) {
 function countLayer(doc) {
   let n = 0;
   for (const key of SECTIONS) for (const row of Object.values(doc?.[key] || {})) n += Object.keys(row).length;
-  return n;
+  // A changed recipe counts once, however many items it lists.
+  return n + Object.keys(doc?.recipes || {}).length;
 }
 
 /** How many values the overrides change (not counting the guild master's defaults). */
 export function countStatOverrides(doc) {
   return countLayer(doc) + (doc?.spawns?.remove?.length || 0) + (doc?.spawns?.add?.length || 0)
-    + (doc?.resources?.remove?.length || 0) + (doc?.resources?.add?.length || 0);
+    + (doc?.resources?.remove?.length || 0) + (doc?.resources?.add?.length || 0) + (doc?.portals?.add?.length || 0)
+    + (cleanXpRate(doc?.xpRate) !== 1 ? 1 : 0);
 }
 
 /** How many of the guild master's own defaults the document holds. */
@@ -246,12 +344,18 @@ export function effectiveStatLayer(raw) {
       for (const [id, row] of Object.entries(src)) out[key][id] = { ...(out[key][id] || {}), ...row };
     }
   }
+  // A recipe is replaced whole: the override's list, else the custom default's, else the built-in one.
+  out.recipes = { ...doc.defaults.recipes, ...doc.recipes };
   return out;
 }
 
 /** Short lines saying what changed between two documents, for the change log (at most 40). */
 export function describeStatChanges(before, after) {
   const lines = [];
+  // First, so the 40-line cap can never hide it.
+  const xa = cleanXpRate(before?.xpRate);
+  const xb = cleanXpRate(after?.xpRate);
+  if (xa !== xb) lines.push(`xpRate: ${xa}x -> ${xb}x`);
   const walk = (prefix, a0, b0) => {
     for (const key of SECTIONS) {
       const ids = new Set([...Object.keys(a0?.[key] || {}), ...Object.keys(b0?.[key] || {})]);
@@ -263,6 +367,13 @@ export function describeStatChanges(before, after) {
           lines.push(`${prefix}${key}.${id}.${field}: ${a[field] ?? 'default'} -> ${b[field] ?? 'default'}`);
         }
       }
+    }
+    const ra = cleanRecipes(a0?.recipes);
+    const rb = cleanRecipes(b0?.recipes);
+    for (const id of new Set([...Object.keys(ra), ...Object.keys(rb)])) {
+      const was = recipeText(ra[id]);
+      const now = recipeText(rb[id]);
+      if (was !== now) lines.push(`${prefix}recipes.${id}: ${was} -> ${now}`);
     }
   };
   walk('', before, after);
@@ -287,5 +398,13 @@ export function describeStatChanges(before, after) {
   const rbA = new Map(rb.add.map((row) => [row.id, row]));
   for (const [id, row] of rbA) if (!raA.has(id)) lines.push(`resources.add ${id} ${row.kind} ${row.type} at ${row.x},${row.z}`);
   for (const id of raA.keys()) if (!rbA.has(id)) lines.push(`resources.drop ${id}`);
+  const pa = new Map(cleanPortals(before?.portals).add.map((row) => [row.id, row]));
+  const pb = new Map(cleanPortals(after?.portals).add.map((row) => [row.id, row]));
+  for (const [id, row] of pb) {
+    const was = pa.get(id);
+    if (!was) lines.push(`portals.add ${id} "${row.name}" at ${row.x},${row.z}`);
+    else if (JSON.stringify(was) !== JSON.stringify(row)) lines.push(`portals.change ${id} "${row.name}" at ${row.x},${row.z}`);
+  }
+  for (const [id, row] of pa) if (!pb.has(id)) lines.push(`portals.drop ${id} "${row.name}"`);
   return lines.slice(0, 40);
 }

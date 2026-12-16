@@ -156,10 +156,10 @@ test('Grimthresh drops his Scythe and his Lantern, one kill in a hundred each, w
   assert.match(src('../src/systems/rareProcs.js'), /\n {2}grimthresh\(game, m, dmg, x, y, z\) \{/);
   assert.match(src('../src/ui/icons.js'), /ART\.grimthreshscythe = \[/);
   assert.match(src('../src/ui/icons.js'), /ART\.grimthreshlantern = \[/);
-  const sql = src('../supabase/migrations/20261205130000_world_reward_casindora_round2_drops.sql');
+  const sql = src('../supabase/migrations/20261205075714_world_reward_casindora_round2_drops.sql');
   for (const id of RARE) assert.ok(sql.includes(`'${id}'`), `World 1 may grant ${id}`);
   // The combined round-two migration adds only the three new monsters' rare drops to the list before it.
-  const prev = src('../supabase/migrations/20261204190000_world_reward_casindora_drops.sql');
+  const prev = src('../supabase/migrations/20261205001033_world_reward_casindora_drops.sql');
   const body = (s) => s.slice(s.search(/CREATE OR REPLACE FUNCTION/i));
   assert.equal(body(sql), body(prev).replace("'bellwardenclaw','bellwardenknell'\n", "'bellwardenclaw','bellwardenknell',\n      'skyrendglaive','skyrendeye',\n      'quagmawspear','quagmawlantern',\n      'grimthreshscythe','grimthreshlantern'\n"));
 });

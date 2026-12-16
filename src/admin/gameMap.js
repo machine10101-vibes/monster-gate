@@ -9,7 +9,8 @@
  */
 import { layoutPlaymapLabels } from '../ui/hudLayout.js';
 
-const MAX_ZOOM = 48;
+/** One step (×1.6) closer than the hunter's world map (48), for placing spawn points precisely. */
+const MAX_ZOOM = 80;
 /** The renderer only takes photos: one square at a time, up to this many pixels across. */
 const PHOTO_PX = 512;
 

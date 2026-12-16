@@ -182,7 +182,8 @@ test('the storage crate lid opens on every screen while any hunter nearby uses i
   const main = src('../src/main.js');
   assert.match(main, /if \(r\.act\?\.sc && Math\.hypot\(r\.x - crate\.x, r\.z - crate\.z\) < 4\.8\) open = true;/);
   assert.match(src('../src/net/worldView.js'), /crate: !!this\.game\?\.crateInUse/);
-  assert.match(src('../src/world/world.js'), /for \(const crate of \[this\.storage, this\.falenstine\?\.stations\?\.storage\]\)/);
+  assert.match(src('../src/world/world.js'), /for \(const crate of this\.storageCrates\(\)\)/);
+  assert.match(main, /for \(const crate of this\.world\.storageCrates\(\)\)/);
 });
 
 test('what spills from a full bag on World 1 lies on the shared ground, not on one screen', async () => {

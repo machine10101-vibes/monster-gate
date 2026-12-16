@@ -1,6 +1,7 @@
-import { DROPS, GEAR, GEAR_DROPS, MONSTERS } from './catalog.js';
+import { DROPS, GEAR, GEAR_DROPS, MATERIALS, MONSTERS } from './catalog.js';
+import { GOODS } from './gathering.js';
 import { refreshMonsterLevels } from './combatStats.js';
-import { sanitizeStatOverrides, countStatOverrides, effectiveStatLayer, GEAR_BONUS_FIELDS, GEAR_REQ_FIELDS } from '../../supabase/functions/_shared/statBounds.js';
+import { sanitizeStatOverrides, countStatOverrides, effectiveStatLayer, cleanXpRate, boostXp, GEAR_BONUS_FIELDS, GEAR_REQ_FIELDS } from '../../supabase/functions/_shared/statBounds.js';
 import { craftSkillLabel } from './bowyer.js';
 import { reqText } from './gearReq.js';
 
@@ -15,6 +16,7 @@ import { reqText } from './gearReq.js';
 const undo = [];
 let version = 0;
 let appliedCount = 0;
+let rate = 1;
 
 function setProp(obj, key, value) {
   if (!obj) return false;
@@ -27,6 +29,10 @@ function setProp(obj, key, value) {
   obj[key] = value;
   return true;
 }
+
+/** The raw materials a recipe may ask for: every monster part, and these kinds of bag good. */
+export const RECIPE_GOOD_KINDS = ['bar', 'ore', 'log', 'part', 'essence', 'bones'];
+export const isRecipeItem = (id) => !!(MATERIALS[id] || (GOODS[id] && RECIPE_GOOD_KINDS.includes(GOODS[id].kind) && !String(id).startsWith('__')));
 
 function revertAll() {
   while (undo.length) undo.pop()();
@@ -108,6 +114,14 @@ export function applyStatOverrides(raw, { defs = null, stats = null, version: v 
     if (row.reqSmith != null && Object.keys(g.recipe || {}).length && !g.found) setProp(g, 'reqSmith', row.reqSmith);
     syncGearStats(g);
   }
+  // A forged piece's recipe, replaced whole. Items the game does not know are left out; a recipe with nothing
+  // known left keeps the built-in one, so no piece becomes free to forge. Drops and starter pieces have no recipe.
+  for (const [id, row] of Object.entries(doc.recipes || {})) {
+    const g = GEAR.find((entry) => entry.id === id);
+    if (!g || g.found || !Object.keys(g.recipe || {}).length) continue;
+    const recipe = Object.fromEntries(Object.entries(row).filter(([item]) => isRecipeItem(item)));
+    if (Object.keys(recipe).length) setProp(g, 'recipe', recipe);
+  }
   for (const [type, row] of Object.entries(doc.drops)) {
     for (const [itemId, chance] of Object.entries(row)) {
       const entry = (DROPS[type] || []).find((d) => d.id === itemId);
@@ -120,6 +134,7 @@ export function applyStatOverrides(raw, { defs = null, stats = null, version: v 
       if (entry) setProp(entry, 'chance', chance);
     }
   }
+  rate = cleanXpRate(raw?.xpRate);
   refreshMonsterLevels();
   version = Number(v) || 0;
   appliedCount = countStatOverrides(sanitizeStatOverrides(raw));
@@ -129,10 +144,17 @@ export function applyStatOverrides(raw, { defs = null, stats = null, version: v 
 export const appliedStatVersion = () => version;
 export const appliedStatCount = () => appliedCount;
 
+/** The guild master's skill XP multiplier now in force (1 normally, 2 during double XP). */
+export const xpRate = () => rate;
+
+/** An XP amount with the multiplier in force applied. Every skill XP the game or World 1 hands out goes through it. */
+export const boostedXp = (amount) => boostXp(amount, rate);
+
 /** Put every built-in number back. */
 export function clearStatOverrides() {
   revertAll();
   refreshMonsterLevels();
+  rate = 1;
   version = 0;
   appliedCount = 0;
 }

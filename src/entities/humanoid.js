@@ -188,7 +188,7 @@ export const HERO = {
 export function buildHumanoid(o = {}) {
   const c = { ...HERO, ...o };
   const seed = c.seed;
-  // Hunters (the player, other players, the camp lineup) get the finer, rounded model.
+  // Hunters (the player, other players, the camp lineup) get the finer, rounded model; NPCs ask for it up close.
   const hd = c.hd ?? !!c.hero;
   const mat = toonMaterial({ vertexColors: true });
   const skinShade = shade(c.skin, 0.84);
@@ -297,8 +297,9 @@ export function buildHumanoid(o = {}) {
       return shade(J(c.skin, x, y, z, seed + 1, 0.05), 1 - cx * cx * 0.12 - (y < 3 ? 0.04 : 0));
     };
     H.box(4, rowY(0), 4, 16, rowY(12), 16, headSkin);
-    // Hunters get a sculpted human head (hunterHead.js) in place of the block's bare skin and painted-on face.
-    const sculpt = hd && real && !!c.hero && c.eyes !== 'one' && !c.tusks && c.ears !== 'elf';
+    // The hd realistic body (hunters, and NPCs up close) gets a sculpted human head (hunterHead.js) in place of the
+    // block's bare skin and painted-on face. A cyclops or tusks keep their own drawn head; elf ears stay on the sculpted one.
+    const sculpt = hd && real && c.eyes !== 'one' && !c.tusks;
     const skinSnap = sculpt ? H.data.slice() : null;
     if (!sculpt) {
       H.box(3, rowY(4), 9, 4, rowY(7), 11, (x, y, z) => shade(J(c.skin, x, y, z, 4, 0.05), 0.9));
@@ -756,7 +757,11 @@ export function buildHumanoid(o = {}) {
   hip.add(hipSlot);
   const shieldBack = new THREE.Group();
   shieldBack.position.y = 0.32;
+  // Keep the Ironhide and Tidescale crowns upright on the reversed back mount.
+  if (c.armor?.shield === 'varkarnset' || c.armor?.shield === 'grandioseset') shieldBack.rotation.y = Math.PI;
   shieldBack.rotation.x = -Math.PI / 2;
+  // The back mount faces the opposite way. Keep the scarab and the Rune inscription upright.
+  if (c.armor?.shield === 'adamite' || c.armor?.shield === 'rune') shieldBack.rotation.y = Math.PI;
   if (c.armor?.shield) {
     shieldBack.add(buildThemedShield(c.armor.shield, mat));
     const bounds = new THREE.Box3().setFromObject(shieldBack);
@@ -810,7 +815,18 @@ export function buildHumanoid(o = {}) {
   wristL.add(offhand);
   if (c.hero || c.armor?.shield) {
     shieldG.add(c.armor?.shield ? buildThemedShield(c.armor.shield, mat) : buildShield(mat));
+    if (c.armor?.shield === 'grandioseset') {
+      // Centre the swivel on the fist. The clearance must follow the shield
+      // normal as the wrist turns, or the claws pierce the pearl in guard.
+      shieldG.position.set(0, -0.096, 0);
+      shieldG.children[0].position.y += 0.18;
+    }
     shieldG.visible = false;
+    if (c.armor?.shield === 'rune') {
+      // Rotate about the fist and keep the engraved face clear as the wrist bends.
+      shieldG.position.set(0, -0.096, 0);
+      shieldG.children[0].position.y += 0.16;
+    }
   }
   const bookG = new THREE.Group();
   bookG.position.set(0, handY, 0);

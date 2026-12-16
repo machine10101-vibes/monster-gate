@@ -36,7 +36,7 @@ Because the memo ties the payment to one account, nobody else can claim it. A pl
 
 ## Database
 
-Migration `20261205200000_gate_pass_multichain_referrals.sql`:
+Migration `20261205090426_gate_pass_multichain_referrals.sql`:
 
 - adds `chain` and `payer_address` to quotes and payments
 - changes payment amounts to `numeric(40,0)`, because CRO has 18 decimals

@@ -1,5 +1,13 @@
 # Verification failures
 
+### 2026-12-16 11:17 UTC · Rune armor · iteration 1
+
+- Tried the first sculpt on the standard torso and the existing metal shield mount. The clearance test reported a minimum Y of -12 instead of -9 in hundredths of a world unit. The guard test reported `gauntlet reaches 0.020617158029042085`.
+- The middle of the hem used row -4 instead of -3. The original fixed wrist offset also left too little clearance as the guard tilted. Refit the hem, pivot at the fist and carry the offset along the shield normal to preserve the inscription.
+- 11:19 UTC, iteration 2. All six Rune checks passed, including the fitted guard, torso bounds and rim inscription.
+
+- 11:20 UTC, local verification. The Node options preflight returned `node: --test-concurrency= is not allowed in NODE_OPTIONS`. The environment flag is restricted. Passed the worker count directly to the test runner and confirmed that the full suite started.
+
 ### 2026-12-13 06:10 UTC · Volcanum armor · review notes
 
 - During the first notes commit, the pre-push check reported “agent-logs/progress.md hash mismatch”. The local assembly inserted entries at the top without removing the drafts at the end. Reassembled both logs from the unchanged source and one copy of the new notes. Verify the blob hashes and additive diff before updating the pull request.
@@ -17,6 +25,19 @@
 
 - npm test produced no new output for over two minutes after “a purse has no ceiling: gold past the old 1,000,000 limit trades in full”. No error was printed. The cause is unconfirmed. The next file, world-trees.test.js, has timing-sensitive checks and closes its socket only at the end. Its independent run with Node's --test-force-exit passed. Started the remaining files with the same flag to retrieve complete results.
 - 2026-12-13 06:09 UTC, tester iteration 2 outcome. Stopped the original local run after 219 passes and no further output. The separate remainder reached 714 passes before output stopped after “okFetch helper shape matches parseCloudJson”. Neither log printed a test failure. The cause remains unconfirmed. Stopped the redundant local run once GitHub Actions job 150956165443 verified 1,949/1,949 passing on the PR.
+
+### Adamite armor · 2026-12-14 UTC
+
+- 06:14 UTC, iteration 1. The assembled HD chest had three components. Two corners at the sides of the waist lost contact when rounded. Replaying the first draft against the new regression returned `detached rounded chest trim` with 31,030 connected cells of 31,034. Iteration 2 inset the plate edges on rows 5–8 to preserve contact. The rounded chest now has one component and all 32 focused checks pass.
+- 06:16 UTC, iteration 2, comparison rendering. `Error: Input file is missing: after-adamite-rear.png`. The layout step reached the rear view before rendering had finished. Waited for the renderer to finish and reran only outstanding layout jobs.
+
+### Adamite recovery · 2026-12-15 UTC
+
+- 11:14, recovery 1. The scratch mirror reported `could not read Username` during a read-only branch lookup. GitHub had no original branch at the start of this session. Found the implementation SHA in the original local handoff, verified it through GitHub and restored that branch. The five local file hashes match the original commit.
+- 11:16, build 1. The optional lookup for origin/main printed `fatal: Needed a single revision` on the local snapshot. The production build succeeded. A second build with an explicit VITE_BUILD_ID emitted the expected 735774b tag.
+- 11:17, browser 1. The Chromium launcher failed with `/usr/lib/chromium/chromium: not found`. Its target was absent in this environment. A temporary headless Chromium with SwiftShader started successfully without a game dependency change.
+- 11:18, browser 2. Vite reported `outside of Vite serving allow list` for two font requests because the snapshot shared its dependency folder with an earlier workspace. Retested with a private copy of the same dependencies.
+- 11:19, browser 2. The attack probe returned `[true, "attack", false, true]` for success, state, wrist visibility and back visibility. A newly created local hunter did not meet the Adamite hammer requirement, so the hotbar refused to draw it. At 11:22 UTC confirmed meetsReq was false at level 1 and true at level 70. The eligible hunter drew the hammer and shield correctly on attack. The second launch also loaded the fonts locally.
 
 ## 2026-12-08 UTC — join queue, iteration 4 (rebase #499)
 
@@ -2005,3 +2026,119 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Exact error (run 48987970679): the same `tests/landing-showcase.test.js:105`, `+ undefined - '/play/?embed=tour&try=2'`. So it failed on two of the last two push runs (and passed on a re-run), so it was not a rare flake.
 - Root cause: the test slept a real 40 ms for two chained 20 ms stall timers. The second stall comes due at the moment the sleep ends, so which fires first is a tie that a busy runner decides either way. When the stall wins, the tour is already "stuck" and `frames()[0]` is undefined.
 - Retry reason / outcome: fixed the test, not skipped: it now uses Node's mock timers and checks the boundaries exactly (19 ms: still try 1; 20 ms: try 2). Mutation check: doubling the stall time in tour.js makes it fail. Full suite 1924/1924, build and smoke ok. Replaces the proposal in the entry above.
+
+## 2026-12-13 — World Map would not zoom on desktop or phone
+- Task: owner report "The hunter world map is not allowing zoom on either desktop or mobile". Iteration 1.
+- Exact error (dev server, `hud.openPanel('map', game)`): `ReferenceError: landMapLabels is not defined at HUD.openPanel (src/ui/hud.js:917)`.
+- Root cause: commit 0b5ec4fc (2026-12-09, admin resource spawns) moved `landMapLabels` to src/ui/mapLabels.js and left `export { landMapLabels } from './mapLabels.js'` in hud.js. A re-export binds no local name, so building the map's labels threw part-way through openPanel('map'): the wheel, pinch, drag and +/- handlers below that line were never attached. No test opened the map panel, and the existing tests import `landMapLabels` from hud.js, which the re-export still satisfies.
+- Fix: import it in hud.js and re-export the local binding. Regression test in tests/world-map-zoom.test.js (fails on the old hud.js, passes now). A scan of src/ and server/ found no other re-exported name that is also called locally.
+- Outcome: fixed on the first attempt; verification is in progress.md.
+- Review: not similar to the recent failures. Proposal (needs the owner's approval, nothing changed): add a `no-undef` lint step to CI so a missing binding fails the build instead of the player.
+### 2026-12-13 21:37 UTC · Budge Dragon armor · iteration 1
+- Blank-grid probe of the original armor found detached details on 10 of 15 pieces and two out-of-bounds writes on the plate arms. Several isolated tips and trim bands relied on adjacent surfaces to appear connected. Replaced them with contiguous relief inside the grids. Rechecked all 15 isolated slots, one component each and zero out-of-bounds writes.
+
+### 2026-12-13 21:41 UTC · Budge Dragon armor · iteration 2
+- The first full HD front views showed isolated shoulder pixels even though the original grids passed connectivity. The rounded arm profile cut through the raised trim at its outside corners. Limited extra relief to the middle of the band and inset its edges. The next ranger preview shows an uninterrupted border and all 15 source grids still pass.
+
+### 2026-12-13 21:41 UTC · Budge Dragon armor · tester, iteration 2
+- At d58acd5, tests/monster-armor.test.js:50 reported `AssertionError [ERR_ASSERTION]: budgeleather and budgeset arm differ by 37 voxels`. Removing the outer relief reduced the difference below the existing minimum of 40. Widening the outer plate at b2f0565 produced a difference of 61. All nine focused tests passed on retry.
+
+### 2026-12-13 21:42 UTC · Budge Dragon armor · tester, iteration 3
+- At b2f0565 the isolated slot tests passed, but the HD upper-arm grid had three face-connected components on each side. Rounding separated two raised bands of 16 and 34–54 cells. Rechecked the actual player grids before meshing after the trim was inlaid at 68801fa. Both upper arms now have one component on all three sets. Plate and leather still differ by 54 cells.
+## 2026-12-13 UTC — Exchange listings "gone": not data loss
+- Task: Exchange listings missing. Iteration: 1.
+- Attempted approach: looked for deleted rows or a broken read path first.
+- Exact finding: no deletes (pg_stat n_tup_del 0). The listings belong to the character Coinkinng, while the owner checked as the character Machine (API log: `market_listings?seller_id=eq.07e800c9…`).
+- Root cause: listings are kept per character, and the panel said nothing about lots on the account's other characters. Also, World 1 does not log market errors that map to a code (marketCodeOf), so the server log alone could not rule out a failure; the Supabase API logs did.
+- Retry reason / outcome: the panel now names other characters' waiting lots.
+
+## 2026-12-14 UTC — Gilantre storage vault
+- Task: put a player storage vault in Gilantre.
+- Iteration 1. Attempted approach: chose a site by scanning world colliders inside the walls. Exact finding: the scan reported large "free" areas that hold benches, planters and NPCs, because those have no box or circle collider. Root cause: colliders are not a full prop map. Retry reason / outcome: chose the site from overhead screenshots instead (north-west of the plaza, between the town hall and the fountain).
+- Iteration 2. Attempted approach: door facing south toward the plaza. Exact finding: in the browser the doorway looked out onto the fountain and the back of the green house, so the vault could not be seen from the plaza. The vault's keep-out marks (r 1.6, one unit past the walls) would also make `drop()` silently skip the fountain and the garden arch (`canDress` → `world.free`). Root cause: siting and keep-out radius. Retry reason / outcome: turned the door east onto open ground, limited the marks to the floor and doorstep (r 0.9), moved the bell and the garden arch, and nudged Elara one step east of the door path. A test now checks those props stay clear of the vault's marks, and the browser shows the fountain, bell and arch placed.
+- Iteration 2, tests. Exact error: `the counter stands between keeper and hunter, turn 0` (tests/gilantre-vault.test.js). Root cause: the keeper stood 0.95 units behind the counter. Outcome: keeper moved to just behind it, and the probe moved to the middle of the counter. Then `not ok 603 - the storage crate lid opens on every screen while any hunter nearby uses it` (tests/gaps-sync.test.js) matched the old literal crate list in world.js. Outcome: updated it to `storageCrates()` and added the same check for main.js.
+- Iteration 3, browser harness. Exact finding: at about 1.5 fps (SwiftShader) a 1.4 s walk covered under half a unit, and the quest check broke on `status === 'active'`, which was already true at the start, so both checks proved nothing. Root cause: time-based harness. Outcome: condition-driven waits (talk until step > 0; hold W until the hunter stops). The quest step advanced 0 → 1, and the walk-in, back wall and walk-out all passed.
+### 2026-12-14 UTC · NPC hd visuals · iteration 1
+- Approach: unit test for npcDetail's slack (no change just past reach).
+- Exact error: `AssertionError: expected null, actual 'up'`.
+- Root cause: test bug. The hunter was put at x = near+8, which sat next to the NPC at near+5 and brought it into reach. Moved the hunter to x = -(near+8). The code was correct.
+- Iteration 2 (live browser check): after a 400 m jump, hd NPCs dropped back one per frame (8 still hd after 8 s at ~1 fps). Not a bug, but slow. Dropping is cheap, so every NPC out of reach now drops in the same frame. Retest: 0 hd after the jump.
+## 2026-12-13/14 — Teleport updates (portal tap fix, tome binding, admin-placed portals)
+- 1. Headless portal probe: a far-away guild master (Mira) stayed "near" after the hunter was moved to Gilantre, so the portal list never opened. Iteration 1–3.
+  - Exact observation: `nearestTalkNpc()` returned npc-guild at 70.6,70.5 with `near: true` while the hunter stood at 377.8,136, for 90 s; only 4 animation frames in 2 s.
+  - Root cause: the probe added `&mmo=1` but never got its own World 1 connection ("no self id"), so `worldHold.sync()` returned true and the game step never ran. A probe artifact, not a game bug.
+  - Retry / outcome: dropped the probe. Reproduced the real bug (touch ghost click) with a small Chromium touch page instead, and ran later game probes as a local guest without `mmo=1`.
+- 2. Gilantre spot search script: `TypeError: Cannot read properties of undefined (reading 'torch')` in `dressWall`.
+  - Root cause: the script dressed Gilantre without `w.makeModels()` first (the Gilantre test does this).
+  - Retry / outcome: added `makeModels()`; the search ran.
+- 3. Tome UI draft: `dest = bound` reassigned a `const` loop variable. Caught on reading before any run; the line was unneeded and removed.
+- 4. server/tests/placed-portals.test.js: `timeout waiting for welcome`.
+  - Root cause: a third client signed in with token 'cid', which the test helper does not know (it knows ann, bea, cal, dan, eve, fox).
+  - Retry / outcome: used 'cal'; 3/3 pass.
+- 5. Full suite after adding the Portals tab: tests/spawn-edits.test.js "the ledger rail opens Spawns for a guild master only" failed. It pins the list of master-only tabs.
+  - Root cause: an intended change (Portals joins the list).
+  - Retry / outcome: updated the pin to include portals and added checks for the new rail button and mount; 7/7 pass.
+- Review (latest failures): no three similar failures. Lesson: a browser probe that needs the game to step must either really join World 1 or play as a local guest; `mmo=1` without a connection freezes the game.
+
+## 2026-12-14T06:05Z — Save & Log Out blocked: "World 1 could not save your location"
+- Task: owner cannot log out; toast "World 1 could not save your location. Your progress is still on this device." Iteration 1.
+- Attempted approach: traced the toast to signOut's World 1 location step (code `logout_position_failed`), then to `confirmLogoutPosition` in server/world.js.
+- Exact error: client toast above; Render app logs show no `logout position save failed` warning since the 02:23 start, so the refusal came from the early guard (no user, guest, gone, session not in players, no persistence), which logged nothing.
+- Root cause: unknown which guard condition trips (no log). Design gap: a World 1 refusal had no way out, so the account save never ran and the hunter was trapped.
+- Retry reason / outcome: (1) server now logs `logout position refused <reason>`; (2) client arms a skip on refusal: the next press says "Log out anyway", skips only the location step and still runs the account save. Tests updated (source-match test pinned `if (online) {`).
+### 2026-12-14 UTC · Supabase `admin` redeploy · iterations 1–4
+- Task: redeploy the `admin` edge function so its bundled `_shared/statBounds.js` has the new `portals` section.
+- Iteration 1. Approach: deploy with placeholder file bodies. Exact error: `import map path does not exist`; nothing deployed. Root cause: the call listed no `admin/deno.json`. Outcome: retried with every file.
+- Iteration 2. Approach: deploy with real contents for six small files and the strings `PLACEHOLDER_INDEX`, `PLACEHOLDER_SUBSCRIPTIONS`, `PLACEHOLDER_PAYCHAINS` for `admin/index.ts`, `_shared/subscriptions.js`, `_shared/payChains.js`. Exact result: accepted as version 24 (`ezbr_sha256 fddee3bf…`), so the live admin function was broken (entrypoint was the literal text). Root cause: my error. The three big files were not copied in; the tool accepts any text, so nothing caught it. Retry reason: noticed after the deploy.
+- Iterations 3 and 4. Same repair upload sent twice; each was closed at the approval prompt before it ran ("Tool call not completed"), so nothing changed. Outcome: sent again on request.
+- Iteration 5. Approach: all nine files with full repo contents. Result: version 26 (`ezbr_sha256 0aeb45ea…`). Verification: `get_edge_function` output compared byte for byte with the repo: all nine IDENTICAL. An unauthenticated POST returns `401 MISSING_CREDENTIALS` from `@supabase/server`, so the function starts.
+- Lesson: after any edge function deploy, diff the live files against the repo before saying it is done. Never put placeholder text in a deploy call. Not checked: a real admin sign-in and stats save (needs the guild master's credentials).
+
+### 2026-12-15 UTC · Bury on bone parts · iteration 1 (browser check script)
+- Approach: Playwright right-click on the Pirate Scimitar cell after a burial.
+- Exact error: `page.click: Timeout 30000ms exceeded ... waiting for element to be visible, enabled and stable` (locator resolved to the pscimitar:0 cell).
+- Root cause: the check script, not the game. The burial toast / action bar sat over the bag cell, so Playwright's pointer click never landed. Retry: dispatched the contextmenu event straight to the cell. Outcome: Scimitar menu "× / Drop", as expected.
+
+### 2026-12-14 UTC · Worn gear takes no bag slot · iterations 1–2
+- Iteration 1. New test file: 4 failures (`expected: 40, actual: 1`). Root cause: test bug, the filler good id was `oak_log`; the real id is `oak_logs`, so `loadRaw` dropped it. Outcome: fixed the id; 9/9 pass.
+- Iteration 2. Browser probe: `TypeError: Cannot read properties of undefined (reading 'hour')` in CharacterSelect.open. Root cause: probe called `playAsGuest()` before the game finished loading (no `sky` yet). Outcome: waited for `__game.sky` and entered the world with a roster character, as the earlier portal probe does; the check ran.
+- Review: no three similar failures.
+
+### 2026-12-15 UTC · Admin gear stats and requirements · iterations 1–3
+- Iteration 1. Browser harness pointed the dashboard at `fake.supabase.test`. Exact error: config refused (acceptCloudUrl allows only `*.supabase.co` or localhost). Root cause: harness choice. Retry: `http://localhost:5999` stub.
+- Iteration 2. Vite restarted without the env var, so the dashboard baked in the real project URL. One stats request with the fake token "test" reached the live `admin` function and got 401; nothing changed. Root cause: my restart. Retry: restarted Vite with `VITE_SUPABASE_URL=http://localhost:5999`. Lesson: check the configured URL in the page before any admin action in a harness.
+- Iteration 3. Full runs after adding the World 1 requirement gate: `npm test` 1987/3 fail, `cd server && npm test` 271/2 fail.
+  - `server/tests/precious-deposits.test.js` "upgraded armor evades…": `expected 100, actual 94`. Root cause: test hunter wore Iron Chest/Helm (Strength 4) with no XP, so World 1 now ignores the armor. Retry: gave the hunter Strength 4.
+  - `server/tests/pvp.test.js` "Colosseum pairs solo hunters…": `pvp_range 'Move closer to your opponent.'`. Root cause: Shadow Bow needs Strength 16; the level-1 fighter now swings bare-handed with melee reach. Retry: Strength 16 before the bow strikes (the later low/high Strength check still compares 16 vs 50).
+  - `tests/mg-item-hotbar.test.js` "entering a character restores slot one…": `TypeError: this.takeOffUnmetGear is not a function`. Root cause: the test's game stub lacks the new load step. Retry: added a no-op stub.
+  - Outcome: all pass (1990/1990, 273/273).
+- Review (latest failures): no three similar failures. The iteration 3 failures share a cause (tests that wear gear their hunter doesn't meet), now fixed in the tests.
+
+### 2026-12-15 UTC · Admin recipe editing · iterations 1–2
+- Iteration 1. Browser check of the recipe editor. Result: item names nearly invisible and the ✕ remove buttons missing. Root cause: (a) the harness page loaded only admin.css, not theme/skin/glass as the real dashboard does (harness issue); (b) real bug: `.bal-undo { visibility: hidden }` hid the remove button. Retry: harness loads the same styles; `.bal-rec-row .bal-rec-del` made visible. Outcome: readable, buttons shown (desktop and 390 px).
+- Iteration 2. `npm test`: 1995/1 fail, `tests/stat-overrides.test.js` "a save keeps only known fields…": deep-equal diff `+ recipes: {}` in the empty document. Root cause: the test pins the empty shape; the document now has a `recipes` section. Retry: added `recipes: {}` to the expected shape. Outcome: 1996/1996.
+- Review (latest failures): no three similar failures. Lesson: a dashboard harness must load the same CSS as admin.html or visual checks mislead.
+
+### 2026-12-15 UTC · Admin 2x XP switch · iteration 1
+- Attempted: add `xpRate` to the Balance tab's `placedOf` so reset/restore keep the switch. `npm test`: 2000/2001, `tests/balance-reset-keeps-placements.test.js` failed: regex expects `['spawns', 'resources', 'portals']` exactly. Root cause: source-pinning test. Retry: test now expects `'xpRate'` too and `numbersIn` ignores it (otherwise 2x XP alone would enable the reset buttons). Outcome: pass.
+
+### 2026-12-15 UTC · Ironhide armor
+
+- 12:03 UTC, iteration 1, comparison setup. Copying the previous layout from jade/layout.cjs returned “No such file or directory”. The layout was in the workspace root. Reused it from there so that both models could be compared at the same scale. Studio comparisons rendered successfully.
+- 12:07 UTC, iteration 1, High detail inspection. The torso had two detached 39-cell patches at the belt and both shoulder caps had detached lining. The generic Varkarn cover extended beyond the narrowed plate. Replaced that cover for Ironhide only with the sculpted lining. The second iteration has one connected torso and one connected cap per side after rounding.
+- 12:10 UTC, iteration 2, shield dimensions. The candidate reported 50 × 13 × 58 and origin (25,3,31) instead of 50 × 13 × 59 and (25,3,32). The first row fell just outside the crown curve at half-cell centers. Extended the crown by one quarter cell to recover the original envelope. The grid and mount assertions passed.
+- 12:14 UTC, iteration 2, village captures. A timber post occluded the right half of the rear view in both versions. Moved the camera into the street for an unobstructed comparison with both weapons stowed. No game code change.
+
+### Tidescale Plate · 2026-12-15 UTC
+
+- 16:33 UTC, iteration 1. Checked the High render after the painted grids passed face connectivity. The rounded torso still had two detached four-cell groups and each shoulder had four isolated eight-cell groups. The chest recess and steep cap taper lost support during refinement. Removed the recess and used a continuous cap profile. Retested the finished meshes and isolated rounded parts. All three pieces held together.
+- 16:34 UTC, iteration 2. The guard render showed fingers through the pearl. The fist reached 0.128 along the shield normal while the highest point of the shield was 0.105. The old offset followed the wrist, which tilts differently from the shield. Placed the swivel at the fist and offset the shield along its own normal. The repeated guard view and motion checks passed.
+- 16:35 UTC, iteration 2. The isolated grid test failed with “missing armor color” for four cells on gauntlet row 5. A three-color coral ramp continued one row into the cuff. Limited the tips to rows 2 through 4 and left the cuff teal. All five new tests and the 23 focused checks passed.
+- 16:37 UTC, iteration 3. The draft browser capture stopped on “Page.wait_for_function: Target crashed” while loading in headless Chromium. Root cause unknown. Started a separate clean guest session using the final source to verify the player and capture the village again.
+
+## 2026-12-16 — Supabase Preview: migration version drift
+- Task: Supabase Preview check failing on main. Iteration 1.
+- Attempted approach: n/a (diagnosis).
+- Exact error: "Remote migration versions not found in local migrations directory."
+- Root cause: migrations applied via MCP apply_migration are stamped with the apply time, not the repo filename's version, and the repo files were never renamed to match.
+- Retry reason / outcome: fixed by renaming the 21 repo files to the live versions after a content-hash comparison. Proposed improvement (needs human approval): after any MCP `apply_migration`, rename the repo file to the version `list_migrations` reports, in the same PR.

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
-import { PORTALS } from '../src/data/portals.js';
+import { PORTALS, isPortalLanding, tomeTownById } from '../src/data/portals.js';
 import { mountPortalList, mountTeleport } from '../src/ui/teleport.js';
 import { readTabCamera, writeTabCamera, Input, LOOK_SWIPE_RAD, STRAFE_STORAGE_KEY, inStickZone, lookRadiansPerPixel, readStrafeSetting, writeStrafeSetting } from '../src/engine/input.js';
 
@@ -60,7 +60,7 @@ test('strafe preference persists and movement/facing use independent references'
 });
 
 
-test('the tome takes a hunter home to Oakhollow only, and a moderator to every portal, once per click', () => {
+test('the tome takes a hunter to its one bound town only, and a moderator to every portal, once per click', () => {
   const input = src('src/engine/input.js');
   assert.match(input, /!SKILL_ACTIONS\.has\(act\) && act !== 'talk'/);
   assert.match(input, /e\.type === 'pointerup' && act === 'talk'/);
@@ -71,7 +71,9 @@ test('the tome takes a hunter home to Oakhollow only, and a moderator to every p
     const body = element('div');
     const trips = [];
     // Even with portals attuned before this change, a hunter's tome lists Oakhollow alone.
-    mountTeleport(body, { progress: { knownPortals: () => ['oasis'] }, travelTo: d => trips.push(d) });
+    let bound = 'town';
+    const progress = { knownPortals: () => ['oasis'], tomeTown: () => tomeTownById(bound) };
+    mountTeleport(body, { progress, travelTo: d => trips.push(d) });
     const root = body.children[0];
     const list = root.children.find(c => c.className === 'tome-list');
     assert.equal(list.children.length, 1);
@@ -81,8 +83,23 @@ test('the tome takes a hunter home to Oakhollow only, and a moderator to every p
     list.children[0].onclick();
     assert.equal(trips.length, 1);
     assert.equal(trips[0].id, 'town');
+    // Bound to Gilantre by its guild master: the tome lists Gilantre alone, and lands where World 1 accepts it.
+    bound = 'gilantre-city';
+    const gBody = element('div');
+    mountTeleport(gBody, { progress, travelTo: d => trips.push(d) });
+    const gList = gBody.children[0].children.find(c => c.className === 'tome-list');
+    assert.deepEqual(gList.children.map(b => b.children[0].textContent), ['Gilantre']);
+    gList.children[0].onclick();
+    assert.equal(trips.length, 2);
+    assert.equal(trips[1].id, 'gilantre-city');
+    assert.ok(isPortalLanding(trips[1].x, trips[1].z), 'World 1 accepts the jump');
+    // A window left open after the tome was bound elsewhere cannot take the old town.
+    bound = 'town';
+    gList.children[0].onclick();
+    assert.equal(trips.length, 2);
+    trips.length = 1;
     const modBody = element('div');
-    const mod = { staffRole: 'moderator', progress: { knownPortals: () => [] }, travelTo: d => trips.push(d) };
+    const mod = { staffRole: 'moderator', progress: { knownPortals: () => [], tomeTown: () => tomeTownById('town') }, travelTo: d => trips.push(d) };
     mountTeleport(modBody, mod);
     const modList = modBody.children[0].children.find(c => c.className === 'tome-list');
     assert.equal(modList.children.length, PORTALS.length + 1);
@@ -203,4 +220,58 @@ test('a teleportation portal lists the portals this hunter attuned and asks befo
   }
   const main = src('src/main.js');
   assert.match(main, /const fresh = this\.progress\.rememberPortal\(site\.id\);[\s\S]*?this\.openPortalList\(site\);/, 'every hunter attunes, then sees the portal list');
+});
+
+test('the tap that opens a portal list does not pick a portal; every opening starts at a fresh list', () => {
+  const element = (tag) => ({
+    tag, children: [], disabled: false, classList: { add() {} }, setAttribute() {}, listeners: {},
+    addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn); },
+    appendChild(c) { this.children.push(c); }, append(...c) { this.children.push(...c); },
+    replaceChildren(...c) { this.children = [...c]; },
+  });
+  const previous = globalThis.document;
+  globalThis.document = { createElement: element };
+  try {
+    const trips = [];
+    const game = { staffRole: '', progress: { knownPortals: () => ['oasis', 'glimmerfrost', 'gilantre'] }, travelTo: (d) => trips.push(d) };
+    const open = () => {
+      const body = element('div');
+      mountPortalList(body, game, 'gilantre');
+      const root = body.children[0];
+      return {
+        root,
+        list: () => root.children.find((c) => c.className === 'tome-list'),
+        ask: () => root.children.find((c) => c.className === 'portal-confirm'),
+        press: () => root.listeners.pointerdown.forEach((fn) => fn()),
+      };
+    };
+    const pick = (v, name) => v.list().children.find((b) => b.children[0].textContent === name);
+    const yes = (v) => v.ask().children.find((c) => c.className === 'portal-confirm-row').children.find((b) => b.className.includes('portal-yes'));
+
+    // The touch use button fires on release; its click then lands on the new list. It must not ask.
+    let v = open();
+    pick(v, 'Oasis Portal').onclick({ detail: 1 });
+    assert.ok(v.list() && !v.ask(), 'the opening tap leaves the list showing');
+    // A real tap on the list asks, then Yes travels.
+    v.press();
+    pick(v, 'Oasis Portal').onclick({ detail: 1 });
+    assert.ok(v.ask(), 'a tap that started on the list asks');
+    v.press();
+    yes(v).onclick({ detail: 1 });
+    assert.equal(trips.length, 1);
+    assert.equal(trips[0].id, 'oasis');
+
+    // The next visit starts at the list again, and a stray click cannot repeat the last pick.
+    v = open();
+    assert.ok(v.list() && !v.ask(), 'fresh list each time');
+    pick(v, 'Oasis Portal').onclick({ detail: 1 });
+    assert.ok(!v.ask(), 'no confirm for the last place without a real tap');
+    // Keyboard (Enter or Space on a focused button) still works.
+    pick(v, 'Glimmerfrost Portal').onclick({ detail: 0 });
+    assert.match(v.ask().children[0].textContent, /Glimmerfrost Portal/);
+    assert.equal(trips.length, 1);
+  } finally {
+    if (previous === undefined) delete globalThis.document;
+    else globalThis.document = previous;
+  }
 });

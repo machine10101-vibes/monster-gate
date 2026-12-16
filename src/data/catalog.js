@@ -48,7 +48,7 @@ export const MATERIALS = {
   pirategold: { name: 'Pirate Gold', desc: 'A fistful of doubloons and gold buttons. Spends the same on land.' },
   holydust: { name: 'Holy Dust', desc: 'A pinch of pale gold dust that the Holy Knight sheds as it falls. It glows faintly in the dark.' },
   demonash: { name: 'Demon Ash', desc: 'Black ash that still smoulders, shaken from a Demon Knight as it falls apart.' },
-  piratebone: { name: 'Pirate Bones', desc: 'Yellowed bones from a pirate who never made port.' },
+  piratebone: { name: 'Pirate Bones', desc: 'Yellowed bones from a pirate who never made port.', bury: 30 },
   sandspine: { name: 'Sand Spine', desc: 'A pale bone spike from a sand worm\'s ridge. It is still warm from the dune.' },
   wormplate: { name: 'Worm Plate', desc: 'A curved plate of sand-coloured hide, ridged like a dune.' },
   scorpchitin: { name: 'Scorpion Chitin', desc: 'A plate of gold-brown shell. Light, and harder than it looks.' },
@@ -56,7 +56,7 @@ export const MATERIALS = {
   rexhide: { name: 'Rex Hide', desc: 'A slab of olive-green hide raked with dark red stripes. Thick as a door.' },
   rexfang: { name: 'Rex Fang', desc: 'A serrated cream fang as long as a forearm.' },
   rexclaw: { name: 'Rex Claw', desc: 'A heavy grey toe claw that has carried a mountain of meat.' },
-  rexbone: { name: 'Rex Bone', desc: 'A thick, dense bone from a Tyrant Rex. It rings like stone.' },
+  rexbone: { name: 'Rex Bone', desc: 'A thick, dense bone from a Tyrant Rex. It rings like stone.', bury: 120 },
   // Oasis Crocodile parts (level 80).
   crochide: { name: 'Oasis Croc Hide', desc: 'Olive hide tiled with square scales and blotched brown. It turns a blade like boiled leather twice over.' },
   croctooth: { name: 'Croc Tooth', desc: 'A pale conical tooth as long as a thumb. Crocodiles grow new ones all their lives; this one never got the chance.' },
@@ -74,7 +74,7 @@ export const MATERIALS = {
   beetletusk: { name: 'Beetle Tusk', desc: 'A short ivory tusk from a Tusk Beetle\'s jaw, hooked at the tip.' },
   // Morrowgaunt, the Barrow Stag (level 360) and the Gloamhounds that run the passage grave to it (level 170).
   morrowantler: { name: 'Barrow Antler', desc: 'A forked tine of Morrowgaunt\'s crown: old bone ringed with growth lines, with moss in the crotch. It is cold to hold, and it never warms.' },
-  gravebone: { name: 'Grave Bone', desc: 'A long bone from the Barrow Stag\'s frame, stained with peat and harder than iron.' },
+  gravebone: { name: 'Grave Bone', desc: 'A long bone from the Barrow Stag\'s frame, stained with peat and harder than iron.', bury: 90 },
   peathide: { name: 'Peat-Black Hide', desc: 'Hide stretched thin over Morrowgaunt\'s ribs, black as the bog it was buried in and greying where it has worn.' },
   barrowbronze: { name: 'Barrow Bronze', desc: 'A cracked plate of bronze from a burial hoof, green with verdigris. Grave-fire glows faintly in the cracks.' },
   shroudcloth: { name: 'Funeral Shroud', desc: 'A length of grey grave linen from the shrouds hung on its antlers, rotting at the hem, a green thread of corpse-light still in the weave.' },

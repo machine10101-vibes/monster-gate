@@ -1,5 +1,13 @@
 # Development loop progress
 
+### Silverleaf Rune armor · 2026-12-16 UTC
+
+- Implementation 4be7b05b48b758cecce5cb2a597e5a5231a56f0f and mesh optimization d6f82e637cbb30ab8c32ea341f8e619b64023e50 on codex/rune-plate, based on 328ffa9. Gave the five Rune pieces and shield a bespoke metal painter and aligned the shield on both mounts. No changes to recipes, stats, inventory or saved data.
+- The independent build, two-client smoke and 84 focused tests passed. All 354 other grids matched the baseline. The original sculpt passed 24 model checks, 118 boot pairings, item framing and 2,144 local and remote animation frames. All six Rune regression tests passed after fitting the torso and gauntlet.
+- Used the existing greedy mesher for the shield. It removed 9,266 triangles. The complete warrior with shield now has 64,302 triangles on standard and 131,358 on High, up from 62,452 and 124,040. Separate luminous surfaces raise visible meshes from 15 to 28. No physical device profile.
+- Reflection on recent verification failures. Add the guard-pose clearance check to the shared metal equipment tests. Reproduce the intersection at a 2.72 radian tilt with the old pivot and verify the new pivot keeps every fist vertex behind the face. No changes to project rules.
+- Visual review pending. No merge or production release.
+
 ### Volcanum armor · design · 2026-12-13 UTC
 
 - The three sets share separate trophy meshes. Keep these in place and distinguish the outfits with silhouettes and color on the underlying body pieces. Match lights, pose, camera and materials across comparison renders. The original HD figures include 118,308, 123,024 and 117,516 triangles respectively.
@@ -9,6 +17,21 @@
 - After reviewing recent timing and test setup failures, I suggest moving the server and socket cleanup in world-trees.test.js into a test teardown hook. Verify that the test process exits even if an assertion fails before the final close.
 - Final verification for source 0cae2c6. GitHub Actions run 49074783232, job 150956165443, passed npm test -- --test-force-exit and the production build. Raw logs show 1,949 tests passed, none skipped, cancelled or failed, including the new Volcanum armor check. Local full-suite runs were stopped after output stalled under load. The complete count comes from GitHub.
 - GitHub World 1 verification 49074783261 passed the complete suite without forced exit (1,949 passed) and the production build. PR #595 is for human review. No merge or production deployment.
+
+### Adamite armor · 2026-12-14 UTC
+
+- Design. Make Adamite distinct from the earlier tiers with a gilded scarab, shell plates and a faceted amber sun. Keep the ore colors and all gameplay data. See the adamite-armor handoff for acceptance criteria.
+- Implementation 735774b4c1f2657c2fb5c8954b96b9a3d7b589b4 corresponds to local df468f7. Replaced the shared metal shapes for Adamite alone. Preserved the metal boot seam, torso clearance and shield mount dimensions. Adjusted only the Adamite back rotation to keep the sun above the wings.
+- Iteration 2 passed 32 focused checks. The HD rigs exported in the same pose with a shield had 124,040 visible triangles before and 120,252 after. The nine armor tests also passed with #607 and #608 applied in an isolated copy. This branch has no dependency on either PR.
+- Recent failure review. For future metal sets, include the narrowed and rounded chest in connectivity tests. The draft was connected on the slot grid but the HD pass separated four cells. The new Adamite test reproduces the draft issue and passes after the bevel fix. No deployment.
+
+### Adamite recovery · 2026-12-15 UTC
+
+- Recovered the original source commit 735774b4 and integrated main 28fa11b in 9068e14e. All five game and test files have the original blob IDs. The reconstruction in #615 is separate.
+- Verified the matched armor, equipped and standalone shield exports against the earlier files. All twelve geometry and color buffers are byte-identical. Added a comparison from the Paladin guard pose using the same one-handed hammer on both sides.
+- Independent test pass. Production build, two-client server smoke and 68 focused tests passed. The full local suite passed 2,012/2,012 with no skips. All 354 unrelated grids matched the baseline. All 16 mixed greave and boot pairings, 24 assembled models, 1,072 local frames and 1,072 remote frames passed. See agent-logs/handoffs/adamite-armor.md.
+- Browser check at High quality using headless Chromium and SwiftShader. Confirmed the six equipped pieces, walked, rolled, attacked with the Adamite one-handed hammer and saw exactly one shield on the wrist. Speaking to Mira advanced Restless from step 0 to 1. No page errors. No physical-device performance test.
+- After reviewing the recent failures, I suggest starting browser equipment tests by checking meetsReq and the held item on a test character before asserting placement. Verify with one under-level character and one eligible character. No rules, accounts or live data changed. Awaiting visual review.
 
 ## 2026-12-09 UTC — High graphics stays on
 
@@ -4308,6 +4331,17 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Verification: the file passes 3/3 here; mutation check fails as it should; `npm test` 1924/1924; `npm run build` ok; `node server/scripts/smoke.mjs` ok.
 - Not merged: waiting for the owner.
 
+
+## 2026-12-13 — Fix: the World Map zooms again (wheel, pinch, +/-)
+- Report: "The hunter world map is not allowing zoom on either desktop or mobile". Branch `claude/fix-worldmap-zoom-1797230000`.
+- Cause: opening the map threw `landMapLabels is not defined` (a re-export left by 0b5ec4fc binds no local name), so none of the zoom or pan handlers were attached. Details in failures.md.
+- Change: src/ui/hud.js imports `landMapLabels` and re-exports it (still importable from hud.js); a test in tests/world-map-zoom.test.js guards it.
+- Verification: `npm test` 1950/1950; `npm run build` ok; `node server/scripts/smoke.mjs` ok.
+- Browser (dev server, guest, real input events, no page errors):
+  - Desktop 1280×800: five mouse-wheel steps over the map took it from scale 1 to 6.05; the + button to 9.68.
+  - Phone 844×390 with touch: a two-finger pinch took it from 1 to 6.8; a one-finger drag panned it; the − button zoomed out to 4.25. The map, place names and zoom buttons were drawn.
+- Not checked: a real phone, and movement, attack, evade, quests and the village by hand (the change touches only the map panel's import).
+- Not merged: waiting for the owner.
 ## 2026-12-13 — Missing Volcanum's Greatsword on Machine; inventory and vault display audit
 - Owner report: the character Machine "had the volcanums greatsword", and it is not in the inventory or the vault.
 - Checked live data (read-only SQL on Supabase; nothing changed):
@@ -4333,3 +4367,227 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - On 705ddd05: build-and-publish (GitHub Pages) and verify passed; Pages deployment created at 2026-12-13 19:59:59 UTC.
   - "Supabase Preview" fails, and already failed on 28e3e98e before this change.
   - World 1 server not redeployed (test-only change); /healthz ok.
+
+## 2026-12-14 — The Teleportation Tome is bound to one town, set by that town's guild master
+- Owner request: the tome "should only allow them to teleport to one place", and "that place can be changed by talking to the guild Master of that city or town".
+- Only Oakhollow had a guild master (Mira). I asked the owner which towns should get one; the request was re-sent without an answer, so I went with the recommended option: Mira binds Oakhollow, and Gilantre gets a new guild master, Corvina Ashgrove (plaza, west of the well, 425,144), who binds Gilantre. More towns are one line each in `TOME_TOWNS` (src/data/portals.js) plus their NPC.
+- What changed:
+  - src/data/portals.js: `TOME_TOWNS`, `tomeTownById`, `tomeTownOfNpc`. Every tome town is an accepted World 1 landing (`isPortalLanding`), so the server never refuses the jump.
+  - src/systems/progress.js: `tomeTown` saved per hunter (default Oakhollow; old saves and bad values fall back), `tomeTown()`, `bindTome(id)`.
+  - src/ui/teleport.js: a hunter's tome lists the bound town only, re-checked on the click. Moderators keep every portal (unchanged), with the bound town first.
+  - src/main.js: talking to a guild master whose town is not the bound one (and with no quest talk under way) offers "Bind my tome to X" / "Not now".
+  - src/world/gilantre.js: the new guild master.
+- Tests: tests/tome-binding.test.js (binding, save round trip, fallbacks, every town has a guild master and an accepted landing); a Gilantre world test (the guild master and landing are on open, walkable plaza ground); server/tests/tome-towns.test.js (applyMove accepts each tome town; two World 1 clients: Bea sees Ann land in Gilantre, no refusal). Mutation check: dropping the tome towns from `isPortalLanding` fails both server tests.
+- Browser check (dev server, local guest, nothing saved to the cloud): a new hunter's tome shows Oakhollow only. Corvina offers the binding, "Bind my tome to Gilantre" binds it, and the next talk is plain dialogue. The tome then shows Gilantre only, and travelling lands at 428,144.
+- Verification: `npm run build` ok; `npm test` 1957/1957 (run with PR #597's changes as well); tome tests re-run on this branch 22/22; `node server/scripts/smoke.mjs` ok.
+- Needs a Render redeploy after merge: World 1 must accept the new Gilantre landing.
+## 2026-12-13 — Teleport portals: the tap that opens the list no longer picks a portal; admin spawn map zooms closer
+- Owner report: a teleport portal "automatically asked me to teleport to the last place I selected". Wanted: every click shows a fresh list of attuned portals, then "are you sure?", then Yes teleports.
+- Cause: on touch the use button fires on release (src/engine/input.js), and the browser's click that follows lands on whichever list button now sits under the finger, usually the portal picked last time. So the list jumped straight to the confirm.
+  - Reproduced in Chromium with Pixel 7 touch emulation against the old src/ui/teleport.js: one tap opened the list *and* asked "Are you sure you want to teleport to Oasis Portal?".
+  - With the fix, the same tap leaves the list showing; a second, real tap asks.
+- Fix (src/ui/teleport.js `mountPortalList`): a pointer click counts only after a press started inside the list; keyboard clicks (detail 0) always count. The list was already rebuilt fresh on each opening.
+- The earlier headless-probe finding (a far-away guild master stayed "near") was a probe artifact: the probe never joined its local World 1, so the world hold stopped the game step and nothing refreshed. Not a game bug.
+- Admin spawn map (src/admin/gameMap.js): max zoom 48 → 80, one more ×1.6 step. The hunter's world map is unchanged.
+- Tests: new ghost-tap test in tests/mg-input.test.js (fails on the old code), and a MAX_ZOOM assertion in tests/admin-spawn-precision.test.js.
+- Verification: `npm run build` ok; `npm test` 1952/1952; `node server/scripts/smoke.mjs` ok.
+- Not checked: a real phone; the admin map at zoom 80 in a browser (needs a guild login).
+- Still to do from the same request: the tome bound to one town, set at that town's guild master; the admin dashboard placing portals.
+### 2026-12-13 · Budge Dragon armor
+- Designed and implemented dragon plate with a vented snout, a leaf-green cowl and hide harness, and a pointed flame hood with a scalloped embroidered hem. Compared matched HD renders against 705ddd05. Body pieces only. No changes to stats, animations or other sets.
+- Final source 20b639d36299c8080e36cb73bad008db4b3e047b (local 68801fa). The plate / leather / cloth HD rigs changed from 111,448 / 109,880 / 117,144 triangles to 102,912 / 101,624 / 112,646. No claim about hardware performance. No deployment. Full suite runs on the review branch through GitHub Actions.
+- Proposal after reviewing the recent failure history. Check connected surfaces after arm rounding as well as before meshing. Test by restoring the outer rim tips and confirming the rounded silhouette check detects the loose pixels seen on the second pass.
+- Independent tester, iteration 4 (68801fa). Production build, two-client smoke and all 9 armor and trophy tests passed. The HD upper arms, forearms and closed fists each form one component per side after rounding. Full HD sets now have 102,912 / 101,624 / 112,646 visible triangles in the player probe. All 285 unrelated slot grids matched the baseline, and all nine combinations of Budge legs and boots matched their expected rows. Six standard and six HD rigs passed the geometry and joint checks. The probe covered 912 local HD and 31 remote animation frames.
+- Suggested regression check from the failure review. Capture each upper-arm voxel grid just before meshing and count face-connected components. Replaying b2f0565 gives three components on each side and 68801fa gives one.
+- Published:
+  - PR #549 (stuck loader, old landing removed) merged as e7aadb9a; Pages run succeeded.
+  - PR #550 (bar keeps moving) merged as 72afc3dc; Pages run succeeded, and gh-pages 1714ec5e contains the new play/index.html.
+  - No server code changed, so World 1 was not redeployed.
+  - monstergate.online itself cannot be reached from the container, so the live domain was not loaded here.
+
+## 2026-12-13 UTC — Exchange: "my listings are gone" (Gilantre Exchange)
+- Owner: listings in the Exchange show nothing for sale and no listings. Even an expired listing should stay under the hunter's listings so they can collect their goods.
+- Investigation (live Supabase, read-only):
+  - market_listings has 4 rows in total and 0 deletes on record. All 4 are by the character Coinkinng (character id c61bf392…), made Dec 4: budgescale x160, budgemembrane x50 and budgehide x37 are active and expired on Dec 7 (not collected); one budgehide x37 was cancelled. Nothing was lost.
+  - Coinkinng is one of three characters on the owner's account (Machine, Coinkinng, Enforcer).
+  - Today (Dec 13, 19:34–19:54 UTC) World 1 asked for My listings with seller id 07e800c9…, which is the character Machine. Listings belong to the character that made them, so Machine correctly had none. Browse correctly had nothing for sale: the only listings on the Exchange are Coinkinng's three expired ones.
+  - No market_list calls in the last 24 h of API logs, and no market warnings in the World 1 logs.
+  - A local World 1 run confirmed that an expired listing stays in its character's My listings and comes back on Collect.
+- Fix: My listings now names the account's other characters with lots waiting (listed / expired to take back / gold to collect) and says to switch to that character to collect. Collection stays with the character that listed, so goods and gold return to where they came from.
+  - server/market.js: op_mine adds `others` from the account's character list. A failure here is logged and never blocks the hunter's own listings.
+  - src/ui/exchange.js, src/style.css: the "Your other characters" box.
+- Verification:
+  - New server test (an expired lot on Ann is not for sale; Alt on the same account is told "Ann: 1 expired"; back on Ann the lot is listed and Collect returns all 200).
+  - `npm test` 1951/1951; `cd server && npm test` 265/265; `npm run build` ok; smoke ok; quest-check exit 0.
+  - The panel was not opened in a browser against World 1. Persistence tests were not run: no persistence code changed.
+
+## 2026-12-14 UTC — Gilantre storage vault
+- Request: "We need to put a player storage vault in gilantre".
+- What was built:
+  - `src/world/gilantreVault.js`: a walk-in stone strongroom (6.4 × 5.2). It has ashlar walls with iron bands, barred windows, an iron-framed door with the leaves swung open, a gold key sign, shelves of lock boxes, the keeper's counter with a ledger and scales, and a slate roof with a gold finial. The roof lifts off inside, like the smithy and the riding stable (`world.walkIns`).
+  - The vault stands in Gilantre north-west of the plaza, between the town hall and the fountain, at (418.6, 126.4). Its door faces east.
+  - Inside are a storage crate (same model and lid as Oakhollow's) and the Vault Keeper Hesper Vane (`gtr_vault`, `service: 'storage'`) behind the counter.
+  - The crate and the keeper both open the one shared storage box (`hud.openPanel('storage')`). No new storage data.
+  - `World.storageCrates()` is now the single list of crates (Oakhollow, Falenstine Vault, Gilantre Vault). It is used by the lid animation in world.js and by `activeCrate()` / `updateStorage()` in main.js, so other hunters see the Gilantre lid open as well.
+  - Map roof entry added (the slate square shows on the minimap).
+  - The bell and garden arch were moved a few steps, and Elara stepped one unit east of the door path. Fountain, bell and arch are all still placed.
+- Server: World 1 does not check where storage is opened, and no server code changed, so no Render deploy is needed. No persistence or DB changes.
+- Verification:
+  - `npm test` 1958/1958 (new `tests/gilantre-vault.test.js`: walls, door, counter and crate colliders at all four turns; crate and keeper inside; props clear of the vault's marks; the crate list; the keeper's storage service).
+  - `npm run build` ok. `node server/scripts/smoke.mjs` ok.
+  - Browser (`?debug=1` guest, Vite):
+    - Pressing F at the crate opened the storage panel, and the lid opened.
+    - Talking to Hesper (`nearestTalkNpc` = `gtr_vault`) opened storage.
+    - Walking in from the east lifted the roof and put the hunter on the floor (y 3.15). The back wall stopped the hunter at x 416.62. Walking out restored the roof.
+    - Oakhollow's crate is still the active crate there. The map opens.
+    - Core loop: walk ok, a swing took a slime from 27 to 18, roll ok, the Mira talk advanced the quest from step 0 to 1, Q opens the quest panel.
+    - No page errors.
+  - Not checked: two clients watching each other's lid on World 1. The lid uses the existing `act.sc` path, now over `storageCrates()`, and is covered by the source test only.
+- Not merged or published.
+- Published (Exchange other-characters notice): PR #600 merged as fcf980a1. Pages run succeeded (gh-pages fa6f6f89). World 1 redeployed (dep-dcfjf28m7kps73eita4g): /healthz {"ok":true,"build":"fcf980a116d4"}. Checks on the merged code: `npm test` 1954/1954, `cd server && npm test` 265/265, build ok, smoke ok.
+
+## 2026-12-14 UTC — NPCs get the hunters' sculpted body (as in #561)
+- Ask: update all NPC visuals the way the hunters were done (#561: sculpted head, closed fists, rounded limbs and torso). Those apply only to the hd realistic body. NPCs used the realistic body without hd and without the sculpt.
+- Cost check (Node build): plain NPC 11 ms / 14,280 tris; hd NPC 56 ms / 56,668 tris. All ~137 NPCs on hd at load would add ~7.7 s and ~7.8M tris. So the hd body is worn by distance instead:
+  - src/entities/ambient.js: NPC.buildBody(hd) / setDetail(hd) swap the body and keep the pose; the plain body is kept for the way back. `npcDetail()` rebuilds the nearest plain NPC in reach, one per frame, within a budget per quality (high 30 m / 24, medium 22 m / 14, low 14 m / 6). Every hd NPC more than 12 m out of reach drops back in the same frame. A full budget trades its farthest NPC for a nearer one.
+  - src/entities/humanoid.js: the sculpted head applies to every hd realistic body, not only hunters. Elves are included (their ear voxels survive the carve); cyclops and tusked looks keep their drawn heads.
+  - src/main.js: npcDetail runs after the NPC update each frame.
+- Verification:
+  - New tests/npc-detail.test.js (3): hd > 2x triangles with the same joints; setDetail keeps the pose and reuses the plain body; npcDetail order, budget, slack, drop and trade.
+  - `npm test` 1957/1957; `cd server && npm test` 265/265; `npm run build` ok; smoke ok; quest-check exit 0.
+  - Browser (built dist, swiftshader): all 137 NPCs swap to hd and back without error. Before/after close-ups: Garrick, Old Tobin, Pip, Dalla, Lady Aelwen. Live loop: 5 hd at spawn (11 in reach); in the busiest crowd all 15 in reach reached hd (one per frame; swiftshader runs at ~1 fps); after a 400 m jump, 0 hd.
+  - Not measured on real GPU hardware. Persistence not affected.
+- Not merged or published.
+- Published (NPC hd body): PR #604 merged as 346972c4, after merging main (#601) and re-running checks: `npm test` 1958/1958, `cd server && npm test` 265/265, build ok, smoke ok, quest-check exit 0. PR CI test-and-build, verify and verify-xp-persistence all passed. Pages run 49189326813 succeeded (gh-pages a786f7f9 "Publish Monster Gate 346972c4"). Client-only change, so World 1 was not redeployed. The live domain was not loaded from the container.
+
+
+## 2026-12-14 — The admin dashboard places teleport portals
+- Owner request: "make it so admin dashboard can place teleporting portals".
+- How it works (follows the Spawns page's resource placement):
+  - New dashboard tab **Portals** (master only), src/admin/portals.js. It shows the game's world map with the six built-in portals; tap ground (or type X/Z), name it, add a place line, pick the side it opens to, Add, then "Save to World 1". Placed portals can be selected, dragged, edited or removed.
+  - The edit is saved in the balance document's `portals` section, cleaned by `cleanPortals` (supabase/functions/_shared/statBounds.js): id `tp_…`, name ≤ 32, place ≤ 48, coordinates in range, yaw within ±π, at most 40. The change list shows add, change and drop lines.
+  - World 1 (`reconcilePortals`, server/world.js) takes the section when the document changes, sets the shared placed list (src/data/portals.js `setPlacedPortals`) so long jumps to them are accepted, and sends `portals` to every hunter and in each welcome.
+  - The client (`applyPortalEdits`) builds or removes the arches on a running world (src/world/teleport.js `syncPlacedPortals`, colliders removed with them via `World.removeCollider`). Placed portals attune and appear in portal lists like built-in ones, and in the moderator tome. Attunement to a placed portal survives a save that loads before the list arrives.
+- Tests: tests/placed-portals.test.js (arches up/rename/move/down with colliders; attune, save round trip, list shows only while placed; client wiring) and server/tests/placed-portals.test.js (cleaning and change lines; landing accepted only while placed; World 1 with two hunters: both told the same list, one travels and the other sees her arrive, a later hunter told on arrival, removal tells everyone and closes the landing). tests/spawn-edits.test.js updated for the new master-only tab.
+- Browser checks:
+  - The Portals page on a scratch page with the two admin calls answered locally (no Supabase): map built, 6 built-in pins. Tap → X/Z filled; added "Ridge Portal", opens east. Save sent version 7 and kept the other sections (spawns); the confirm read `portals.add …`. Remove and save sent version 8 with no portals section.
+  - The real game (local guest): a placed portal's arch stands at its spot. F there attunes it and opens the list. From the Oasis portal it is offered; Yes lands in front of it. Removing it takes the arch down.
+- Verification: `npm run build` ok; `npm test` 1962 tests, 1961 then 1962/1962 after the tab-list test update; `node server/scripts/smoke.mjs` ok.
+- Needs after merge: a Render redeploy (World 1) **and** a redeploy of the Supabase `admin` edge function. Its copy of statBounds.js drops the new `portals` section until then; the page says so if that happens.
+- Not done: placed portals do not clear trees or props around them (built-in portals' ground is cleared at world build); the admin picks open ground.
+
+## 2026-12-14 — Logout no longer trapped by a World 1 location refusal
+- Client (src/main.js): after World 1 refuses or does not confirm the logout spot, the next press of the button ("Log out anyway") skips the spot and still makes the account save. World 1 keeps the place from its periodic saves and saves again on disconnect.
+- Server (server/world.js): the early refusal in confirmLogoutPosition logs its reason (`logout position refused no_user|guest|gone|no_persist|slot_held_by_other_session|not_in_players`).
+- Verification: `npm run build` ok; `npm test` 1974/1974 (one source-match test updated, one added); `node server/scripts/smoke.mjs` ok. Not browser-checked against live World 1 (needs the owner's account).
+- Needs to take effect: merge + Pages publish (client) and a Render redeploy (server log line). Not merged or deployed yet.
+
+## 2026-12-14 — Supabase `admin` function redeployed (portals section)
+- Request: redeploy the `admin` edge function and verify it (needed after the admin-placed portals change).
+- Result: live as version 26 (`ezbr_sha256 0aeb45ea…`, previous good version 23 was `ad0c05fd…`). Version 24 had placeholder text in three files and was broken until 26 replaced it; see failures.md.
+- Verification: all nine live files (`admin/index.ts`, `admin/deno.json`, `_shared/{accountSession,adminEdit,cors,dbTimeout,payChains,statBounds,subscriptions}.js`) are IDENTICAL to the repo. An unauthenticated POST to the function returns 401 `MISSING_CREDENTIALS` (the function boots).
+- Not run: a signed-in admin call (stats save with a placed portal) — needs the guild master to sign in.
+- Also: a redundant second Render deploy of the same commit (3392aea2) was started earlier; no code change.
+- Deployment status: Supabase `admin` v26 live. No site or World 1 change in this commit (logs only).
+
+## 2026-12-15 UTC — "Right-clicking bones in my inventory has no Bury option anymore"
+- Investigation:
+  - Code: plain Bones (GOODS.bones) still show Bury / Bury all / Drop in the bag on current main (browser check with 5 bones).
+  - Live data (Supabase, read-only): the character Machine holds no plain Bones and 2 **Pirate Bones** (`materials.piratebone`), plus feathers, iron ore and a Pirate Scimitar. It has no Spirit XP, so it has never buried anything. No World 1 character has Spirit XP yet.
+  - Pirate Bones (and Rex Bone, Grave Bone) are monster forge materials (since Dec 2–3). They never had a Bury action, so their menu offers only Drop. Nothing regressed. The item looks like bones and can't be buried.
+  - Plain Bones come from looting a monster's body (corpse loot). The server tests confirm every kill leaves Bones and looting pays them as a good. World 1 does not log loot, so Machine's own history cannot be checked from logs.
+- Fix: every item called bones can now be buried.
+  - src/data/bones.js `boneOf(id)`: plain Bones (good) or a bone part (`bury` on the material).
+  - src/data/catalog.js: Pirate Bones 30, Grave Bone 90, Rex Bone 120 Spirit XP each (plain Bones 20).
+  - src/main.js: buryBones / buryOneBone take the item id; parts leave through takePart (reported to World 1 like any spent part). The hotbar buries a bone part like plain bones.
+  - src/ui/bag.js: bone parts get Bury / Bury all, and their card says they are also forge materials.
+- Verification:
+  - tests/bones-spirit.test.js +2 tests; `npm test` 1976/1976; `cd server && npm test` 270/270; `npm run build` ok; smoke ok; quest-check exit 0.
+  - Browser (built dist, guest) with Machine's bag: Pirate Bones menu = Bury / Bury all / Drop; Bury kneels with the action bar, takes 1 (2 → 1), Spirit 0 → 30; Pirate Scimitar menu stays Drop only.
+  - Not checked against World 1 with a signed-in character. Persistence code is unchanged; the spend is the existing material path.
+- Not merged or published.
+
+## 2026-12-14 — Worn weapons and armor take no bag slot
+- Owner request: "Equipt armor and weapons should not take up inventory space."
+- Change:
+  - `bagSlotsFrom` (src/systems/stacks.js) takes a `worn` list and skips those pieces. `Progress.wornIds()` lists the weapon in use and every armor piece; `bagSlotsUsed()` and `wouldFit()` pass it.
+  - Taking a piece off puts it back in the bag, so it now needs a free slot: `Progress.wearFits(id)` checks the bag after the change (a swap is net zero; a two-handed weapon that also puts the shield away needs room for both). `toggleWear` refuses when it does not fit and now returns true/false; `force: true` skips the check where the piece leaves the bag anyway (tossing via `releaseCrafted`, storing in the crate).
+  - Game (src/main.js): `wearPiece` shows "Inventory full: make room in the bag to take that off / swap that in."; the hotbar weapon switch and the two-handed shield stow refuse the same way.
+  - Bag grid (src/ui/bag.js `slotList`, now exported): worn gear is left out of the 40 Bag cells; the Gear tab still lists it as Worn ("Equipped. Worn gear takes no bag slot.").
+  - Client only: World 1 does not count bag slots.
+- Tests: tests/worn-gear-bag.test.js (9): worn pieces take no slot; full bag; unequip needs a slot and refuses when full; wearing frees a slot; weapon swap into a full bag works; two-handed + shield into a full bag refused; toss/crate forced; Bag grid omits worn gear; game wiring. On the old code the file fails (slotList not exported).
+- Verification: `npm run build` ok; `npm test` 1983/1983; `node server/scripts/smoke.mjs` ok.
+- Browser check (local guest, vite dev, nothing saved to the cloud): wore a helm and chest → bag 2 → 0 slots; filled to "40 / 40 slots"; worn helm not in the Bag grid; unequip refused with the Inventory full toast and the helm stayed on; after one slot was freed, unequip worked and the bag read 40.
+- Published (bone parts can be buried): PR #612 merged as 803447b1, after merging main (#611, worn gear takes no bag slot) into the branch and re-running checks: `npm test` 1985/1985, `cd server && npm test` 270/270, build ok, smoke ok, quest-check exit 0, and the browser Bury check again on the merged build (Pirate Bones 2 → 1, Spirit 0 → 30). PR CI test-and-build, verify and verify-xp-persistence passed. Pages run 49432117236 succeeded (gh-pages 1fc5cb1d "Publish Monster Gate 803447b1"). Client-only change, so World 1 was not redeployed. The live domain was not loaded from the container.
+
+## 2026-12-15 UTC — Admin can adjust gear stats and requirements (easy to use, fully working)
+- Audit: the Balance tab already saved every gear field (damage, reach, arc, swing time, hit delay, stamina, knockback, defense, bonuses, the five requirements, Smithing level). Gaps found:
+  1. Hunters in the game picked a save up only every 10 minutes, and the held weapon and vitals kept old numbers until re-equipped.
+  2. Gear already worn kept working after its requirement was raised.
+  3. World 1 never checked requirements: combat used any worn weapon or armor.
+  4. Editor: the confirm and log showed raw ids ("gear.orcblade.reqLevel"); requirements had to be typed piece by piece; long recipe text pushed the fields down.
+- Changes:
+  - World 1 (server/gearGate.js, world.js, pvp.js): monster fights and the Colosseum count only gear the hunter meets (else bare hands / no armor). Spirit XP is now tracked for requirements. When a newer balance version loads (every 60 s), World 1 sends every player a `balance` frame.
+  - Game (src/net/mmo.js, statLoad.js, main.js, progress.js): on that frame the game reloads balance at once, re-applies the held weapon and vitals, takes off pieces whose requirements are no longer met (toast "<Gear> now needs Strength 60: taken off"; the piece stays in the bag) and refreshes an open bag/gear/forge panel. The same check runs when a character loads.
+  - Editor (src/admin/balance.js, admin.css): fields labelled with units; Requirements first with a live "Hunters see: Requires Strength 30, Defense 25" line; one button copies the requirements to the rest of the set; list shows "Needs Str 30 Def 25" and sorts by requirement; recipe and drops folded under "Where it comes from"; the save confirm and change log read "Budgescale Helm · Strength level: 0 → 30".
+- Live data (Supabase, read-only): no gear overrides today (version 59) and no character wears gear it does not meet, so the World 1 gate changes nobody's fights now.
+- Verification:
+  - New tests: server/tests/gear-requirements.test.js (3), tests/stat-overrides.test.js +2. Three existing tests updated (hunters given the levels their gear needs; a stub method).
+  - `npm test` 1990/1990; `cd server && npm test` 273/273; `npm run build` ok; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0.
+  - Browser, dashboard against a local stub (no live save): Budgescale set given Str 30 / Def 25 through the set button; saved payload had all 6 pieces; confirm and log readable.
+  - Browser, game (/play/?debug=1, guest): Cinderscale Cuirass requirement raised to 60 → taken off with the toast, still owned, re-wear refused; weapon damage override 96 → 200 applied to the held weapon at once; clearing restored 96. The REST refresh path with a stubbed newer version did the same.
+  - Not checked: a real admin save against the live `admin` function (needs the guild master's sign-in), and a live World 1 round trip.
+- Not merged or published. Publishing needs the PR merge, Pages, and a World 1 redeploy (server code changed). The `admin` edge function is unchanged.
+
+## 2026-12-15 UTC — Gear recipes: show only the ingredients, and let the admin edit them
+- Owner: "The recipe information for the items is not right it should only display the items needed to create it", then "the admin should be able to adjust how many of each of those items and even add new items … a drop-down of all available raw materials … with a mini search bar".
+- Cause of the first: the gear sheet's Recipe line listed, for each ingredient, every monster that drops it and every other recipe that uses it (Iron bar alone listed ~80 pieces).
+- Changes:
+  - Save format (supabase/functions/_shared/statBounds.js): new `recipes` section { gear id: { item id: count } } in the overrides and in the defaults layer. Whole recipe replaced; counts 1–999; at most 12 items; an empty recipe is dropped. Counted once per recipe; change log lines like `recipes.budgehelm: budgescale×3, … -> …`.
+  - Game (src/data/statOverrides.js): applies a recipe to forged pieces only; keeps only raw materials (`isRecipeItem`: every monster part, plus bars, ores, logs, fletching parts, essences, bones); a recipe with nothing valid keeps the built-in one; revertible. Forge, fletching, catalog and crafting read `g.recipe` live, and a live balance update refreshes an open forge panel. World 1 does not check recipes.
+  - Gear sheet (src/admin/balanceAudit.js): no Recipe text line; the recipe is a list of { id, name, qty }.
+  - Balance tab (src/admin/balance.js, admin.css): Recipe block under Forging: each item with its icon and a count box (changed rows show "was ×3" / "new"), ✕ to take it out (not the last one), "Taken out of the default recipe: …", "Back to the default recipe", and "+ Add new item", which opens a dropdown with a search box over 163 raw materials grouped (Monster parts, Bars, Ores, Logs, Fletching parts, Essences, Bones); Enter adds the first match, Escape closes. "Hunters need: …" preview. Recipes work with reset, make-default and restore. Save confirm and log read "Budgescale Helm · Recipe: … → …". Search finds gear by ingredient name. If the server does not keep a change it was sent (an older admin service), the save bar says so and the edit stays unsaved.
+- Verification:
+  - tests/recipe-overrides.test.js (6); one expectation in tests/stat-overrides.test.js updated. `npm test` 1996/1996; `cd server && npm test` 273/273; `npm run build` ok; smoke ok; quest-check exit 0.
+  - Browser, dashboard (local Vite, stubbed admin function, only localhost requests): Budgescale Helm, Budge Scale 3 → 5, Budge Fang removed, Mithril bar added via search "mithril" and set to 3, Frost Shard added with "frost sh" + Enter; saved payload `{"budgehelm":{"budgescale":5,"budgehorn":1,"giantbudgehorn":1,"iron_bar":2,"mithril_bar":3,"frostshard":1}}`; reset works; Orc Scout Blade (a drop) has no recipe editor. Phone width (390 px) checked. A stub that drops `recipes` produces the warning and keeps the edit.
+  - Browser, game (/play/?debug=1, stubbed REST balance): Iron Platebody recipe {iron_bar:2, copper_bar:1} applied at boot; the forge card read "Needs Iron bar 2/2 Copper bar 1/1"; forging spent exactly that; clearing restored Iron bar ×5.
+- Deployment needs: the `admin` edge function must be redeployed (its bundled statBounds.js), or recipe saves are dropped (the dashboard now says so). Plus Pages for the game and dashboard. World 1 needs no redeploy for recipes, but the earlier gear-requirement commit (2572f825) does.
+- Not merged or published.
+
+## 2026-12-15 UTC — Balance tab: resetting every number no longer drops placements
+- Bug (found during the recipe work, pre-existing): "Reset every override to its default" and "Restore every original built-in number" rebuilt the draft from monsters/gear/drops/gearDrops only, so the next save also removed admin-placed spawn points, resource nodes and portals.
+- Fix (src/admin/balance.js): both keep `spawns`, `resources` and `portals` (`placedOf`) and also clear recipes. The confirms say placements are kept. The buttons count numbers and recipes only (`numbersIn`), so a placement alone does not enable them.
+- Verification: tests/balance-reset-keeps-placements.test.js (1). Browser (local Vite, stubbed admin function): a document with gear, recipe, default, spawns, resources and portals: reset-all saved gear/recipes empty, the default kept, all placements kept; restore-all also cleared the defaults and kept all placements; both buttons then disabled. `npm test` 1997/1997; `cd server && npm test` 273/273; build ok; smoke ok; quest-check exit 0.
+
+## 2026-12-15 UTC — Admin switch for 2x XP
+- Ask (owner): let the admin turn 2x XP on and off for the beta, live, without a release.
+- Change: the balance document gets `xpRate` (1–5, absent = 1; statBounds.js sanitizes, counts and logs it as the first change line). `src/data/statOverrides.js` keeps the rate (`xpRate()`, `boostedXp()`). The game multiplies in `Progress.addXp` (every skill: gathering, crafting, combat, quests, bounties); XP that World 1 already multiplied comes in with `{ raw: true }` (`applyServerReward`). World 1 multiplies kill XP (`xpFor`) and shared-node gather XP before it saves and sends them. Toasts and float text show the boosted amount.
+- Admin: a "2× XP is ON/off" strip at the top of the Balance tab with one button. It saves only the switch at once (other edits in progress stay unsaved); reset/restore keep it. If the server drops it (old admin function), it says so.
+- Verification: tests/double-xp.test.js (3), server/tests/double-xp.test.js (1, World 1 mining saves and sends 2x); tests/balance-reset-keeps-placements.test.js updated. `npm test` 2001 run, 1 fail fixed (see failures.md), related tests rerun 15/15. `npm run build` ok; smoke ok. Browser (local Vite, stubbed admin function): switch on saved `xpRate: 2`, off removed it, no unsaved changes left.
+- Deployment needs: redeploy the `admin` edge function (bundled statBounds.js) or the switch is dropped on save (the tab says so). Pages + Render deploy on merge as usual.
+
+### Ironhide armor · 2026-12-15 UTC
+
+- Design and implementation on codex/ironhide-armor at 2a86a9c51eda56fee0d2332374dd059644b9031e, based on 28fa11b. Reworked the Ironhide helmet, chest, arms, legs, boots and Bulwark. Kept the joint-mounted Varkarn trophies, gear IDs, statistics and forge recipes. The Bulwark stays upright in hand and on the back.
+- Iteration 2. The production build passed with existing large chunk and mixed import warnings. The two-client server smoke passed movement, chat and health checks. All 16 focused checks passed. The full local npm test -- --test-force-exit run passed 2,013 tests with zero skipped. The final assignment order avoids a conflict with the pending Adamite mount edit and produced byte-identical equipped meshes.
+- Independent checks covered 24 rigs, 118 mixed leg combinations, inventory previews, 1,072 local and 1,072 remote simulation frames. All 354 grids for the other 59 sets were identical. Visible triangles in the shield-equipped High warrior comparison fell from 198,564 to 182,554.
+- Local Chromium checks on both versions with High graphics passed. The test guest equipped all six pieces, walked, rolled and attacked. During the attack the shield was on the arm and absent from the back. Talking to Mira advanced the quest with ID restless from step 0 to 1. No browser errors. Captured the same poses and camera settings on both versions.
+- Reflection after reviewing recent verification failures. Add a finished-rig connectivity check for plate shoulder caps to the existing torso check. The first design passed at the painter level but left loose lining after rounding. Verify by reproducing the isolated patches with the old cover and requiring one component on both arms with the fitted lining. No rules changed.
+- Awaiting visual review. No merge or deployment.
+
+### Tidescale Plate · 2026-12-15 UTC
+
+- Source acd734837138865018c64963db3980a3d7bb003c on codex/tidescale-plate, based on 3562e7b. Redesigned Grandiose's five pieces and shield around a three-point crown, scalloped scales and a nacre pearl. Retained the shared fins, shield dimensions, back clearance, old boot seam, item stats and recipes. Reduced the visible High warrior with shield from 48 meshes and 171,702 triangles to 36 meshes and 170,220 triangles.
+- Independent build, two-client movement, chat and health smoke and 23 focused checks passed on local cf5af16. The build reported existing large chunks and mixed imports. Compared all 60 sets. Only the six target grids changed. Verified inventory framing, 24 rigs and 2,144 local and remote pose frames.
+- Checked 118 mixed boot and greave pairings. No missing rows. Pirate boots paint over three rear cuff cells of the Tidescale greaves on the combined grid, leaving one surface.
+- Reflection after reviewing recent failures. Keep a guard-pose check in the equipment tests that transforms the gauntlet into shield coordinates. A mount orientation test alone missed the pearl clipping. Repeating the check with the old wrist offset should expose the regression. No rule changes.
+- Visual review pending. No production deployment.
+
+## 2026-12-16 — Supabase Preview check failing on main
+
+- Symptom: the Supabase Preview check on main failed with "Remote migration versions not found in local migrations directory" (it also failed on a4fd3242 and dbd4b4ae, so it was older than #611).
+- Root cause: 21 migrations were applied to xkytkzspqyqjpjsuscbb through the MCP `apply_migration` tool, which records the time it ran as the version. The repo files kept the hand-picked prefixes, so the live history and the repo disagreed for those 21. One prefix (20261205240000) also had an invalid hour of 24.
+- Content check: for each of the 21, the repo file and `supabase_migrations.schema_migrations.statements` give the same md5 once comments and whitespace are stripped (exchange_crypto_sales needed `/* */` comments stripped too). So the live database already holds exactly this SQL; nothing is re-run.
+- Fix: renamed the 21 files to the live version numbers, contents unchanged except comments that name other migrations. Updated every reference: tests, docs, server code comments, and the manual-only deploy-support/deploy-traffic workflow headers.
+- Verification: `npm run build` ok; `npm test` 2027/2027; `npm run test:persistence` 62/62; `node server/scripts/smoke.mjs` ok. Local and live now list the same 54 versions.
+- Deployment: none needed. No SQL is applied and no function is deployed.

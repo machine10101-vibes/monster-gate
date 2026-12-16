@@ -17,7 +17,7 @@ import { decorateAllFrames } from '../ui/theme.js';
 
 if (typeof document !== 'undefined') document.documentElement.classList.add('ledger');
 
-const TABS = ['ledger', 'hunters', 'coffers', 'bestiary', 'paths', 'passes', 'accounts', 'subscriptions', 'balance', 'spawns', 'traffic'];
+const TABS = ['ledger', 'hunters', 'coffers', 'bestiary', 'paths', 'passes', 'accounts', 'subscriptions', 'balance', 'spawns', 'portals', 'traffic'];
 const WINDOWS = ['all', '1', '7', '30'];
 const state = {
   tab: 'ledger',
@@ -78,6 +78,15 @@ function paint() {
         if (stage.dataset.spawns === stamp) m.mountSpawns(stage, session, stamp);
       });
     }
+  } else if (stage && state.tab === 'portals' && state.canPromote) {
+    // Like Spawns: draws itself on the game's world map and is never redrawn here, so an unsaved placement survives.
+    if (!stage.querySelector('.portals-root')) {
+      const stamp = String(Date.now());
+      stage.dataset.portals = stamp;
+      import('./portals.js').then((m) => {
+        if (stage.dataset.portals === stamp) m.mountPortals(stage, session, stamp);
+      });
+    }
   } else if (stage && state.tab === 'balance' && state.canPromote) {
     // The balance sheet draws itself and is never redrawn here, so an edit in progress survives live refreshes.
     const root = stage.querySelector('.balance-root');
@@ -92,6 +101,7 @@ function paint() {
     }
   } else if (stage) {
     delete stage.dataset.spawns;
+    delete stage.dataset.portals;
     delete stage.dataset.traffic;
     const top = stage.scrollTop;
     stage.innerHTML = view ? stageHtml(view, state) : '<p class="empty">Opening the guild record…</p>';
@@ -105,7 +115,7 @@ function paint() {
   $('who').textContent = session?.email
     ? (state.role === 'moderator' ? `${session.email} · moderator` : session.email)
     : '';
-  const pageTitles = { ledger: 'Dashboard', hunters: 'Hunters', accounts: 'Accounts', coffers: 'Coffers', bestiary: 'Bestiary', paths: 'Paths', passes: 'Free passes', subscriptions: 'Subscriptions', balance: 'Balance', spawns: 'Spawns', traffic: 'Traffic' };
+  const pageTitles = { ledger: 'Dashboard', hunters: 'Hunters', accounts: 'Accounts', coffers: 'Coffers', bestiary: 'Bestiary', paths: 'Paths', passes: 'Free passes', subscriptions: 'Subscriptions', balance: 'Balance', spawns: 'Spawns', portals: 'Portals', traffic: 'Traffic' };
   const pageTitle = $('page-title');
   if (pageTitle) pageTitle.textContent = pageTitles[state.tab] || 'Dashboard';
   document.querySelectorAll('#rail button').forEach((button) => {
@@ -143,7 +153,7 @@ async function refresh() {
     state.ledger = await loadLedger(session);
     state.role = state.ledger.role === 'moderator' ? 'moderator' : 'master';
     state.canPromote = state.role === 'master';
-    if (['balance', 'spawns', 'traffic'].includes(state.tab) && !state.canPromote) state.tab = 'ledger';
+    if (['balance', 'spawns', 'portals', 'traffic'].includes(state.tab) && !state.canPromote) state.tab = 'ledger';
     if (state.canPromote) {
       state.passCodes = await loadPassCodes(session);
       try {
@@ -215,7 +225,7 @@ function onClick(event) {
   const button = event.target.closest('button, tr');
   if (!button) return;
   if (button.dataset.tab) state.tab = button.dataset.tab;
-  if (['balance', 'spawns', 'traffic'].includes(state.tab) && !state.canPromote) state.tab = 'ledger';
+  if (['balance', 'spawns', 'portals', 'traffic'].includes(state.tab) && !state.canPromote) state.tab = 'ledger';
   if (button.dataset.window) state.window = button.dataset.window;
   if (button.dataset.class) {
     state.classId = state.classId === button.dataset.class ? '' : button.dataset.class;
@@ -401,12 +411,12 @@ function onKey(event) {
   if (event.key === 'j' || event.key === 'J' || event.key === 'ArrowDown') {
     event.preventDefault();
     if (balance) balance.dispatchEvent(new CustomEvent('bal-key', { detail: event.key }));
-    else if (state.tab !== 'spawns') move(1);
+    else if (state.tab !== 'spawns' && state.tab !== 'portals') move(1);
   }
   if (event.key === 'k' || event.key === 'K' || event.key === 'ArrowUp') {
     event.preventDefault();
     if (balance) balance.dispatchEvent(new CustomEvent('bal-key', { detail: event.key }));
-    else if (state.tab !== 'spawns') move(-1);
+    else if (state.tab !== 'spawns' && state.tab !== 'portals') move(-1);
   }
 }
 

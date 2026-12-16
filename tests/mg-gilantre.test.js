@@ -242,3 +242,23 @@ test('Gilantre quests point at the people who stand in the city', () => {
   assert.equal(isPortalLanding(arrival.x, arrival.z), true);
   route(w, [[arrival.x, arrival.z], [380, 144], [396, 144]]);
 });
+
+test('Gilantre\'s guild master stands on open plaza ground, with the tome landing clear beside her', async () => {
+  const { tomeTownById } = await import('../src/data/portals.js');
+  const w = world();
+  w.makeModels();
+  w.mats = { solid: {}, glow: {}, window: {}, cover: {} };
+  dressGilantre(w);
+  const spot = w.npcSpots.gtr_guild;
+  assert.ok(spot, 'placed with the townsfolk');
+  assert.equal(blocked(w, spot.x, spot.z), false, 'she is not inside a wall or a building');
+  const land = tomeTownById('gilantre-city');
+  assert.equal(blocked(w, land.x, land.z), false, 'the tome lands on open ground');
+  assert.ok(Math.hypot(land.x - spot.x, land.z - spot.z) < 4, 'beside her');
+  for (const [id, s] of Object.entries(w.npcSpots)) {
+    if (id !== 'gtr_guild') assert.ok(Math.hypot(s.x - spot.x, s.z - spot.z) > 3, `clear of ${id}`);
+  }
+  // Inside the walls, reachable on foot from the west gate.
+  assert.ok(Math.hypot(spot.x - 432, spot.z - 144) < 26);
+  assert.ok(press(w, GILANTRE_SPOTS.westgate.x + 4, GILANTRE_SPOTS.westgate.z, land.x, land.z), 'walkable from the west gate');
+});

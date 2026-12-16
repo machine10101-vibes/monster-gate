@@ -172,3 +172,61 @@ test('concurrent single purchases never oversell a dual-priced lot', async t => 
   assert.deepEqual([buyer.gold, buyer.goods.copper_ore], [473, 3]);
   assert.equal((await m.ask(m.a, m.am, 'market_collect')).gold, 27);
 });
+
+test('an expired listing stays with its character to collect, and the account\'s other characters are told where it is', async () => {
+  const srv = await startWorld();
+  await srv.persist.createCharacter(ANN, 'Ann', { state: { gold: 10, goods: {}, materials: { budgescale: 200 } } });
+  let n = 0;
+  const join = async (name) => {
+    const ws = await open(srv.url);
+    const box = [];
+    collect(ws, box);
+    await hello(ws, 'ann', { name });
+    const ask = async (type, body = {}) => {
+      const request_id = `x${++n}`;
+      ws.send(encode(type, { ...body, request_id }));
+      await waitUntil(() => box.some((m) => m.type === 'market_result' && m.request_id === request_id), 3000);
+      return box.find((m) => m.type === 'market_result' && m.request_id === request_id);
+    };
+    return { ws, ask };
+  };
+  const ann = await join('Ann');
+  const s = srv.world.byUser.get(ANN);
+  s.x = AT.x;
+  s.z = AT.z;
+  const listed = await ann.ask('market_list', { kind: 'material', itemId: 'budgescale', qty: 160, price: 1600 });
+  assert.equal(listed.ok, true, listed.code);
+  const id = (await ann.ask('market_mine')).listings[0].id;
+  srv.world.market.store._expire(id);
+  ann.ws.close();
+  await waitUntil(() => !srv.world.byUser.get(ANN));
+
+  // The same account on another character: no listings of its own, but it is told where the lot waits.
+  const alt = await join('Alt');
+  const altMine = await alt.ask('market_mine');
+  assert.equal(altMine.ok, true, altMine.code);
+  assert.equal(altMine.listings.length, 0);
+  assert.deepEqual(altMine.others, [{ name: 'Ann', open: 0, expired: 1, due: 0 }]);
+  const found = await alt.ask('market_search', {});
+  assert.equal(found.total, 0, 'an expired lot is not for sale');
+  alt.ws.close();
+  await waitUntil(() => !srv.world.byUser.get(ANN));
+
+  // Back on Ann: the expired lot is listed and comes back on collect.
+  const again = await join('Ann');
+  const mine = await again.ask('market_mine');
+  assert.equal(mine.listings.length, 1);
+  assert.equal(mine.listings[0].status, 'active');
+  assert.ok(mine.listings[0].expiresAt <= Date.now());
+  assert.equal(mine.expired, 1);
+  assert.deepEqual(mine.others, []);
+  const s2 = srv.world.byUser.get(ANN);
+  s2.x = AT.x;
+  s2.z = AT.z;
+  const got = await again.ask('market_collect');
+  assert.equal(got.ok, true, got.code);
+  const annRow = (await srv.persist.listCharacters(ANN)).find((c) => c.name === 'Ann');
+  assert.equal((await srv.persist.loadCharacter(annRow.userId)).state.materials.budgescale, 200);
+  again.ws.close();
+  await srv.close();
+});

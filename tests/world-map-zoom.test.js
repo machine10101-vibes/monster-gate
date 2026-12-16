@@ -161,3 +161,25 @@ test('close-up squares are laid out in screen pixels so neighbours meet at any z
   const css = src('../src/style.css');
   assert.match(css, /\.playmap-detail \{\s*position: absolute;\s*left: 0;\s*top: 0;\s*transform-origin: 0 0;/);
 });
+
+test('hud.js binds every re-exported name it also calls (openPanel("map") threw on landMapLabels)', () => {
+  // `export { x } from './m.js'` creates no local binding: calling x() in the same file throws a ReferenceError.
+  // The world map hit this and never wired its wheel, pinch or +/- zoom.
+  const hud = readFileSync(new URL('../src/ui/hud.js', import.meta.url), 'utf8');
+  const imported = new Set();
+  for (const m of hud.matchAll(/^import\s*\{([^}]*)\}\s*from/gm)) {
+    for (const part of m[1].split(',')) {
+      const name = part.trim().split(/\s+as\s+/).pop();
+      if (name) imported.add(name);
+    }
+  }
+  for (const m of hud.matchAll(/^export\s*\{([^}]*)\}\s*from/gm)) {
+    for (const part of m[1].split(',')) {
+      const name = part.trim().split(/\s+as\s+/)[0];
+      if (!name) continue;
+      const called = new RegExp(`(?<![.\\w])${name}\\s*\\(`).test(hud);
+      assert.ok(!called || imported.has(name), `${name} is called in hud.js but only re-exported, not imported`);
+    }
+  }
+  assert.ok(imported.has('landMapLabels'), 'the world map builds its labels with landMapLabels');
+});

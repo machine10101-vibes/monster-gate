@@ -285,7 +285,7 @@ test('the membership function sells mount_horse for $5 and mount_alpha for $15 l
 });
 
 test('the mount purchase migration adds the products at $5 and $15, a closed table and the activation branch', () => {
-  const sql = src('../supabase/migrations/20261212150000_mount_purchases.sql');
+  const sql = src('../supabase/migrations/20261213024508_mount_purchases.sql');
   assert.match(sql, /product in \('gatepass','slot','mount_horse','mount_alpha'\)/);
   assert.match(sql, /product = 'mount_horse' and duration_days = 0 and usd_amount = 5\.00/);
   assert.match(sql, /product = 'mount_alpha' and duration_days = 0 and usd_amount = 15\.00/);

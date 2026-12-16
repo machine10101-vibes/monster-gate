@@ -17,6 +17,8 @@ import { syncWorldClock } from '../world/worldClock.js';
 import { localOnlyMonster } from '../entities/monsters.js';
 import { PROTOCOL, TYPES, HELLO_CAPS, encode, parseFrame, parseWorldFlags, resolveWorldUrl } from './worldProtocol.js';
 import { characterCreateServerMessage } from '../content/characterCreate.js';
+import { refreshStatOverrides } from './statLoad.js';
+import { appliedStatVersion } from '../data/statOverrides.js';
 
 export { PROTOCOL, TYPES, HELLO_CAPS, encode, parseFrame, parseWorldFlags, resolveWorldUrl };
 
@@ -842,6 +844,11 @@ export class MmoClient {
       this.game?.marketNotice?.(msg);
       return;
     }
+    if (msg.type === 'balance') {
+      // The guild master saved new balance (gear stats, requirements, monsters): fetch it now, not at the next check.
+      if (Number(msg.version) !== appliedStatVersion()) void refreshStatOverrides();
+      return;
+    }
     if (msg.type === 'reward_update') {
       this.game?.applyServerReward?.(msg);
       return;
@@ -870,6 +877,10 @@ export class MmoClient {
     }
     if (msg.type === 'resources') {
       this.game?.applyResourceEdits?.(msg);
+      return;
+    }
+    if (msg.type === 'portals') {
+      this.game?.applyPortalEdits?.(msg);
       return;
     }
     if (msg.type === 'gather_fx') {
@@ -925,6 +936,8 @@ export class MmoClient {
       this.syncAuthoritativeMonsters();
       // The guild master's added and removed rocks, trees and fishing spots (server/world.js reconcileResources).
       if (msg.resources) this.game?.applyResourceEdits?.(msg.resources);
+      // The guild master's placed teleport portals (server/world.js reconcilePortals).
+      if (msg.portals) this.game?.applyPortalEdits?.(msg.portals);
       if (msg.resumeToken) this.resumeToken = msg.resumeToken;
       this.setStatus('online', { online: msg.online });
       this.view?.applySavedPose?.(msg.pose);
