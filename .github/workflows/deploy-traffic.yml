@@ -1,5 +1,5 @@
 # Deploy the track and traffic edge functions (admin Traffic tab) to Monster Gate production.
-# Manual only. Needs the SUPABASE_ACCESS_TOKEN repository secret. Apply supabase/migrations/20261209160000_site_visits.sql first.
+# Manual only. Needs the SUPABASE_ACCESS_TOKEN repository secret. Apply supabase/migrations/20261209122949_site_visits.sql first.
 # Deploys straight from the repo files, so nothing is retyped by hand.
 # Project: xkytkzspqyqjpjsuscbb. Do not point this workflow at any other project.
 name: Deploy traffic functions

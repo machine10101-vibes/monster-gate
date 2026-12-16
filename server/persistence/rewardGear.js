@@ -1,6 +1,6 @@
 // The gear World 1's grant_world_reward may hand out (supabase/migrations/..._world_reward_*.sql): the rare boss
 // drops. A piece picked up off the ground (a reward id starting `ground:`) may be any gear in the catalog once
-// supabase/migrations/20261205210000_world_reward_ground_items.sql is applied; see server/ground.js.
+// supabase/migrations/20261205123126_world_reward_ground_items.sql is applied; see server/ground.js.
 
 export const REWARD_GEAR = new Set([
   'demonhelm', 'demonchest', 'demonarms', 'demonlegs', 'demonboots', 'demonsword', 'demonshield',

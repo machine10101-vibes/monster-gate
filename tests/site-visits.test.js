@@ -186,7 +186,7 @@ test('wiring: beacon on landing, game (not the tour frame) and reset page; admin
   assert.match(src('../src/admin/api.js'), /op: 'analytics', days \}, 'traffic'\)/);
   assert.match(src('../supabase/config.toml'), /\[functions\.traffic\]\nenabled = true\n#[^\n]*\nverify_jwt = false/);
   assert.match(src('../supabase/config.toml'), /\[functions\.track\]\nenabled = true\n#[^\n]*\nverify_jwt = false/);
-  const sql = src('../supabase/migrations/20261209160000_site_visits.sql');
+  const sql = src('../supabase/migrations/20261209122949_site_visits.sql');
   assert.match(sql, /enable row level security/);
   assert.match(sql, /revoke all on function public\.site_analytics\(int\) from public, anon, authenticated/);
   assert.doesNotMatch(sql, /\b(ip|ip_address|user_agent)\s+(inet|text)/i);

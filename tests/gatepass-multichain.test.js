@@ -163,7 +163,7 @@ test('the edge function routes CRO and SOL through on-chain checks and one activ
   assert.match(edge, /transferPaysQuote\(transfer,q\)/);
   assert.match(edge, /\.eq\("id",transfer\.quoteId\)\.eq\("user_id",id\)/, 'the memo quote must belong to the signed-in account');
   for (const op of ['referral', 'referral-claim', 'referral-payout', 'blockhash']) assert.ok(edge.includes(`"${op}"`), op);
-  const sql = src('../supabase/migrations/20261205200000_gate_pass_multichain_referrals.sql');
+  const sql = src('../supabase/migrations/20261205090426_gate_pass_multichain_referrals.sql');
   assert.match(sql, /floor\(v_quoted \* 5 \/ 100\)/);
   assert.match(sql, /case when v_payout is null then 'forfeited' else 'pending' end/);
   assert.match(sql, /p_amount_atomic < v_quoted/);
@@ -274,7 +274,7 @@ test('the Gate Pass window has a referral code box for newcomers, under the free
   assert.match(gate, /if \(result\.data\?\.ok\) linkReferral = code;/);
   assert.match(gate, /if \(linkReferral\) lockReferral\(linkReferral,/);
   // Every refusal the server gives has its own message.
-  const sql = src('../supabase/migrations/20261205200000_gate_pass_multichain_referrals.sql');
+  const sql = src('../supabase/migrations/20261205090426_gate_pass_multichain_referrals.sql');
   const reasons = [...sql.matchAll(/'reason', '([a-z_]+)'/g)].map((m) => m[1]);
   assert.deepEqual([...new Set(reasons)].sort(), ['already_referred', 'already_subscribed', 'circular', 'invalid', 'self']);
   for (const reason of reasons) assert.ok(reason === 'invalid' || gate.includes(`case '${reason}':`), reason);
@@ -293,7 +293,7 @@ test('players can choose their own referral code, and every code is unique', asy
   assert.match(fn, /if\(b\.op==="referral-code"\)return setReferralCode\(db,id,b\);/);
   assert.match(fn, /reason:"taken"/);
   assert.match(fn, /error\.code==="23505"/, 'a code saved at the same moment by someone else is reported as taken');
-  const sql = src('../supabase/migrations/20261206000000_custom_referral_codes_unique_names.sql');
+  const sql = src('../supabase/migrations/20261205151923_custom_referral_codes_unique_names.sql');
   assert.match(sql, /add constraint referral_codes_code_check check \(code ~ '\^\[A-Z0-9\]\{4,16\}\$'\)/);
   assert.match(sql, /p_code !~ '\^\[A-Z0-9\]\{4,16\}\$'/);
   const page = src('../src/referral/page.js');

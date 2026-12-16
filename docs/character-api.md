@@ -32,7 +32,7 @@ closes is **unlimited World 1 `characters` rows**.
 
 ## Functions
 
-Migration: `supabase/migrations/20261208100000_create_character_rpc.sql`
+Migration: `supabase/migrations/20261208111700_create_character_rpc.sql`
 
 All of these are `SECURITY DEFINER`, `search_path` locked, **execute granted
 only to `service_role`**. Revoked from `public`, `anon`, and `authenticated`.
@@ -178,7 +178,7 @@ and `persist.listCharacters` calls `list_characters`. There is no remaining
 
 1. Read this document and the migration. Confirm duplicate-name policy (report,
    do not delete).
-2. Apply **only** `supabase/migrations/20261208100000_create_character_rpc.sql`
+2. Apply **only** `supabase/migrations/20261208111700_create_character_rpc.sql`
    to production project **`xkytkzspqyqjpjsuscbb`**. Do not touch
    `wyvhnchwxzviztthoagi`.
 3. `select * from public.character_name_duplicate_report;` — if any rows,

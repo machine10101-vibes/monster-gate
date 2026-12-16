@@ -155,6 +155,6 @@ test('Quagmaw drops her Jawspear and her Wisp-Lantern, one kill in a hundred eac
   assert.match(src('../src/systems/rareProcs.js'), /\n {2}quagmaw\(game, m, dmg, x, y, z\)/);
   assert.match(src('../src/ui/icons.js'), /ART\.quagmawspear = \[/);
   assert.match(src('../src/ui/icons.js'), /ART\.quagmawlantern = \[/);
-  const sql = src('../supabase/migrations/20261205130000_world_reward_casindora_round2_drops.sql');
+  const sql = src('../supabase/migrations/20261205075714_world_reward_casindora_round2_drops.sql');
   for (const id of RARE) assert.ok(sql.includes(`'${id}'`), `World 1 may grant ${id}`);
 });

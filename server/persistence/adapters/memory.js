@@ -65,7 +65,7 @@ export function createMemoryAdapter(options = {}) {
     market,
 
     /**
-     * grant_world_reward, step for step (supabase/migrations/20261205210000_world_reward_ground_items.sql): a reward id
+     * grant_world_reward, step for step (supabase/migrations/20261205123126_world_reward_ground_items.sql): a reward id
      * is paid once, into the character's record, in one step.
      */
     async grantOnce({ rewardId, userId, kind, id: itemId, amount }) {

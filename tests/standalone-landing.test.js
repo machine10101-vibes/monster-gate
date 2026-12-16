@@ -244,7 +244,7 @@ test('landing account form wears the game\'s sign-in panel', () => {
 });
 
 test('every new account gets a free 10-day Gate Pass that switches on at launch', async () => {
-  const sql = src('../supabase/migrations/20261209120000_welcome_passes.sql');
+  const sql = src('../supabase/migrations/20261209041428_welcome_passes.sql');
   assert.match(sql, /timestamptz '2027-01-01 08:00:00\+00'/);
   assert.match(sql, /v_starts timestamptz := greatest\(now\(\), public\.welcome_pass_launch\(\)\)/);
   assert.match(sql, /expires_at = greatest\(public\.memberships\.expires_at, now\(\)\) \+ interval '10 days'/);
