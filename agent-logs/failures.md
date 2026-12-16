@@ -1,5 +1,13 @@
 # Verification failures
 
+### 2026-12-16 11:17 UTC · Rune armor · iteration 1
+
+- Tried the first sculpt on the standard torso and the existing metal shield mount. The clearance test reported a minimum Y of -12 instead of -9 in hundredths of a world unit. The guard test reported `gauntlet reaches 0.020617158029042085`.
+- The middle of the hem used row -4 instead of -3. The original fixed wrist offset also left too little clearance as the guard tilted. Refit the hem, pivot at the fist and carry the offset along the shield normal to preserve the inscription.
+- 11:19 UTC, iteration 2. All six Rune checks passed, including the fitted guard, torso bounds and rim inscription.
+
+- 11:20 UTC, local verification. The Node options preflight returned `node: --test-concurrency= is not allowed in NODE_OPTIONS`. The environment flag is restricted. Passed the worker count directly to the test runner and confirmed that the full suite started.
+
 ### 2026-12-13 06:10 UTC · Volcanum armor · review notes
 
 - During the first notes commit, the pre-push check reported “agent-logs/progress.md hash mismatch”. The local assembly inserted entries at the top without removing the drafts at the end. Reassembled both logs from the unchanged source and one copy of the new notes. Verify the blob hashes and additive diff before updating the pull request.
