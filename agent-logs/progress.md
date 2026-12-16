@@ -1,5 +1,13 @@
 # Development loop progress
 
+### Silverleaf Rune armor · 2026-12-16 UTC
+
+- Implementation 4be7b05b48b758cecce5cb2a597e5a5231a56f0f and mesh optimization d6f82e637cbb30ab8c32ea341f8e619b64023e50 on codex/rune-plate, based on 328ffa9. Gave the five Rune pieces and shield a bespoke metal painter and aligned the shield on both mounts. No changes to recipes, stats, inventory or saved data.
+- The independent build, two-client smoke and 84 focused tests passed. All 354 other grids matched the baseline. The original sculpt passed 24 model checks, 118 boot pairings, item framing and 2,144 local and remote animation frames. All six Rune regression tests passed after fitting the torso and gauntlet.
+- Used the existing greedy mesher for the shield. It removed 9,266 triangles. The complete warrior with shield now has 64,302 triangles on standard and 131,358 on High, up from 62,452 and 124,040. Separate luminous surfaces raise visible meshes from 15 to 28. No physical device profile.
+- Reflection on recent verification failures. Add the guard-pose clearance check to the shared metal equipment tests. Reproduce the intersection at a 2.72 radian tilt with the old pivot and verify the new pivot keeps every fist vertex behind the face. No changes to project rules.
+- Visual review pending. No merge or production release.
+
 ### Volcanum armor · design · 2026-12-13 UTC
 
 - The three sets share separate trophy meshes. Keep these in place and distinguish the outfits with silhouettes and color on the underlying body pieces. Match lights, pose, camera and materials across comparison renders. The original HD figures include 118,308, 123,024 and 117,516 triangles respectively.
