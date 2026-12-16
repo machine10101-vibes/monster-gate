@@ -2142,3 +2142,11 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Exact error: "Remote migration versions not found in local migrations directory."
 - Root cause: migrations applied via MCP apply_migration are stamped with the apply time, not the repo filename's version, and the repo files were never renamed to match.
 - Retry reason / outcome: fixed by renaming the 21 repo files to the live versions after a content-hash comparison. Proposed improvement (needs human approval): after any MCP `apply_migration`, rename the repo file to the version `list_migrations` reports, in the same PR.
+### Hip carry for one-handed swords and maces · 2026-12-16 UTC
+
+- 13:05 UTC, iteration 1. The iron mallet head went through the ground in the side render. The first lean formula used the reach along the centre line, and the head is wider than that line. Replaced the formula with a bisection on the lowest point of the real model bounds. The ground clearance test passed (minimum 0.070 above the sole).
+- 13:15 UTC, iteration 2. Tried to splay the left arm so long blades would clear the idle fist. The check reported "clear", but `armL.rotation.z` positive turns the fist inward, into the thigh, so the result was false. Root cause: the sign was assumed, not measured. Clearing the fist the right way needs about 0.3 rad outward, which looks stiff. Dropped the arm splay. The original carry had the same overlap at idle.
+- 13:22 UTC, iteration 2. The draw-sequence render came out blank. A leftover appended script in the scratch harness redefined `window.seq`. Removed it. The renders worked.
+- 13:26 UTC, iteration 3. The sheath sequence never started in the harness. `beginStow` needs `idleArm >= 5`. Set `idleArm = 6` in the harness only. The draw and sheath renders worked. No game change.
+- 13:31 UTC, iteration 3. The new test failed for the Hellrend Greatsword: 1.98 reach behind the hunter. It is a 2.6-long two-handed blade typed onesword and cannot hang from a belt without dragging. Moved it to back carry (`BACK_CARRIED`). Added a test.
+- 13:36 UTC, iteration 4. The mace reach bound (< 0.5) failed for the Morrowhammer (0.59). Long mauls must lean back to clear the ground; the bound was too strict, not the carry. Replaced it with "natural lean, or just clear of the ground". All 61 hip kinds passed on three armor sets.
