@@ -1,5 +1,13 @@
 # Development loop progress
 
+### Silverleaf Rune armor · 2026-12-16 UTC
+
+- Implementation 4be7b05b48b758cecce5cb2a597e5a5231a56f0f and mesh optimization d6f82e637cbb30ab8c32ea341f8e619b64023e50 on codex/rune-plate, based on 328ffa9. Gave the five Rune pieces and shield a bespoke metal painter and aligned the shield on both mounts. No changes to recipes, stats, inventory or saved data.
+- The independent build, two-client smoke and 84 focused tests passed. All 354 other grids matched the baseline. The original sculpt passed 24 model checks, 118 boot pairings, item framing and 2,144 local and remote animation frames. All six Rune regression tests passed after fitting the torso and gauntlet.
+- Used the existing greedy mesher for the shield. It removed 9,266 triangles. The complete warrior with shield now has 64,302 triangles on standard and 131,358 on High, up from 62,452 and 124,040. Separate luminous surfaces raise visible meshes from 15 to 28. No physical device profile.
+- Reflection on recent verification failures. Add the guard-pose clearance check to the shared metal equipment tests. Reproduce the intersection at a 2.72 radian tilt with the old pivot and verify the new pivot keeps every fist vertex behind the face. No changes to project rules.
+- Visual review pending. No merge or production release.
+
 ### Volcanum armor · design · 2026-12-13 UTC
 
 - The three sets share separate trophy meshes. Keep these in place and distinguish the outfits with silhouettes and color on the underlying body pieces. Match lights, pose, camera and materials across comparison renders. The original HD figures include 118,308, 123,024 and 117,516 triangles respectively.
@@ -9,6 +17,21 @@
 - After reviewing recent timing and test setup failures, I suggest moving the server and socket cleanup in world-trees.test.js into a test teardown hook. Verify that the test process exits even if an assertion fails before the final close.
 - Final verification for source 0cae2c6. GitHub Actions run 49074783232, job 150956165443, passed npm test -- --test-force-exit and the production build. Raw logs show 1,949 tests passed, none skipped, cancelled or failed, including the new Volcanum armor check. Local full-suite runs were stopped after output stalled under load. The complete count comes from GitHub.
 - GitHub World 1 verification 49074783261 passed the complete suite without forced exit (1,949 passed) and the production build. PR #595 is for human review. No merge or production deployment.
+
+### Adamite armor · 2026-12-14 UTC
+
+- Design. Make Adamite distinct from the earlier tiers with a gilded scarab, shell plates and a faceted amber sun. Keep the ore colors and all gameplay data. See the adamite-armor handoff for acceptance criteria.
+- Implementation 735774b4c1f2657c2fb5c8954b96b9a3d7b589b4 corresponds to local df468f7. Replaced the shared metal shapes for Adamite alone. Preserved the metal boot seam, torso clearance and shield mount dimensions. Adjusted only the Adamite back rotation to keep the sun above the wings.
+- Iteration 2 passed 32 focused checks. The HD rigs exported in the same pose with a shield had 124,040 visible triangles before and 120,252 after. The nine armor tests also passed with #607 and #608 applied in an isolated copy. This branch has no dependency on either PR.
+- Recent failure review. For future metal sets, include the narrowed and rounded chest in connectivity tests. The draft was connected on the slot grid but the HD pass separated four cells. The new Adamite test reproduces the draft issue and passes after the bevel fix. No deployment.
+
+### Adamite recovery · 2026-12-15 UTC
+
+- Recovered the original source commit 735774b4 and integrated main 28fa11b in 9068e14e. All five game and test files have the original blob IDs. The reconstruction in #615 is separate.
+- Verified the matched armor, equipped and standalone shield exports against the earlier files. All twelve geometry and color buffers are byte-identical. Added a comparison from the Paladin guard pose using the same one-handed hammer on both sides.
+- Independent test pass. Production build, two-client server smoke and 68 focused tests passed. The full local suite passed 2,012/2,012 with no skips. All 354 unrelated grids matched the baseline. All 16 mixed greave and boot pairings, 24 assembled models, 1,072 local frames and 1,072 remote frames passed. See agent-logs/handoffs/adamite-armor.md.
+- Browser check at High quality using headless Chromium and SwiftShader. Confirmed the six equipped pieces, walked, rolled, attacked with the Adamite one-handed hammer and saw exactly one shield on the wrist. Speaking to Mira advanced Restless from step 0 to 1. No page errors. No physical-device performance test.
+- After reviewing the recent failures, I suggest starting browser equipment tests by checking meetsReq and the held item on a test character before asserting placement. Verify with one under-level character and one eligible character. No rules, accounts or live data changed. Awaiting visual review.
 
 ## 2026-12-09 UTC — High graphics stays on
 
@@ -4543,6 +4566,14 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Local Chromium checks on both versions with High graphics passed. The test guest equipped all six pieces, walked, rolled and attacked. During the attack the shield was on the arm and absent from the back. Talking to Mira advanced the quest with ID restless from step 0 to 1. No browser errors. Captured the same poses and camera settings on both versions.
 - Reflection after reviewing recent verification failures. Add a finished-rig connectivity check for plate shoulder caps to the existing torso check. The first design passed at the painter level but left loose lining after rounding. Verify by reproducing the isolated patches with the old cover and requiring one component on both arms with the fitted lining. No rules changed.
 - Awaiting visual review. No merge or deployment.
+
+### Tidescale Plate · 2026-12-15 UTC
+
+- Source acd734837138865018c64963db3980a3d7bb003c on codex/tidescale-plate, based on 3562e7b. Redesigned Grandiose's five pieces and shield around a three-point crown, scalloped scales and a nacre pearl. Retained the shared fins, shield dimensions, back clearance, old boot seam, item stats and recipes. Reduced the visible High warrior with shield from 48 meshes and 171,702 triangles to 36 meshes and 170,220 triangles.
+- Independent build, two-client movement, chat and health smoke and 23 focused checks passed on local cf5af16. The build reported existing large chunks and mixed imports. Compared all 60 sets. Only the six target grids changed. Verified inventory framing, 24 rigs and 2,144 local and remote pose frames.
+- Checked 118 mixed boot and greave pairings. No missing rows. Pirate boots paint over three rear cuff cells of the Tidescale greaves on the combined grid, leaving one surface.
+- Reflection after reviewing recent failures. Keep a guard-pose check in the equipment tests that transforms the gauntlet into shield coordinates. A mount orientation test alone missed the pearl clipping. Repeating the check with the old wrist offset should expose the regression. No rule changes.
+- Visual review pending. No production deployment.
 ## 2026-12-12 — One leveling pace for every skill
 - Request: "make sure the leveling of skills seems right and are equally challenging to level as well as incrementally increasing leveling difficulty". Branch `claude/project-thread-a65ovn`.
 - Audit: new `tools/progression-audit.mjs` costs every skill from the game's data (XP awards, action times, chances, node respawns, unlocks). Before: hours of efficient play to 99 ranged from 28 h (Fishing) and 42 h (Woodcutting) to 940 h (Smithing), 1,000 h (Agility) and 6,600 h (Spirit). Agility, Stamina and Spirit paid flat XP, so later levels took ~10% longer each, forever; Smithing and Fletching paid no more for high bars than for iron.

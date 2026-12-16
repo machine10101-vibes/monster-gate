@@ -1,5 +1,13 @@
 # Verification failures
 
+### 2026-12-16 11:17 UTC · Rune armor · iteration 1
+
+- Tried the first sculpt on the standard torso and the existing metal shield mount. The clearance test reported a minimum Y of -12 instead of -9 in hundredths of a world unit. The guard test reported `gauntlet reaches 0.020617158029042085`.
+- The middle of the hem used row -4 instead of -3. The original fixed wrist offset also left too little clearance as the guard tilted. Refit the hem, pivot at the fist and carry the offset along the shield normal to preserve the inscription.
+- 11:19 UTC, iteration 2. All six Rune checks passed, including the fitted guard, torso bounds and rim inscription.
+
+- 11:20 UTC, local verification. The Node options preflight returned `node: --test-concurrency= is not allowed in NODE_OPTIONS`. The environment flag is restricted. Passed the worker count directly to the test runner and confirmed that the full suite started.
+
 ### 2026-12-13 06:10 UTC · Volcanum armor · review notes
 
 - During the first notes commit, the pre-push check reported “agent-logs/progress.md hash mismatch”. The local assembly inserted entries at the top without removing the drafts at the end. Reassembled both logs from the unchanged source and one copy of the new notes. Verify the blob hashes and additive diff before updating the pull request.
@@ -17,6 +25,19 @@
 
 - npm test produced no new output for over two minutes after “a purse has no ceiling: gold past the old 1,000,000 limit trades in full”. No error was printed. The cause is unconfirmed. The next file, world-trees.test.js, has timing-sensitive checks and closes its socket only at the end. Its independent run with Node's --test-force-exit passed. Started the remaining files with the same flag to retrieve complete results.
 - 2026-12-13 06:09 UTC, tester iteration 2 outcome. Stopped the original local run after 219 passes and no further output. The separate remainder reached 714 passes before output stopped after “okFetch helper shape matches parseCloudJson”. Neither log printed a test failure. The cause remains unconfirmed. Stopped the redundant local run once GitHub Actions job 150956165443 verified 1,949/1,949 passing on the PR.
+
+### Adamite armor · 2026-12-14 UTC
+
+- 06:14 UTC, iteration 1. The assembled HD chest had three components. Two corners at the sides of the waist lost contact when rounded. Replaying the first draft against the new regression returned `detached rounded chest trim` with 31,030 connected cells of 31,034. Iteration 2 inset the plate edges on rows 5–8 to preserve contact. The rounded chest now has one component and all 32 focused checks pass.
+- 06:16 UTC, iteration 2, comparison rendering. `Error: Input file is missing: after-adamite-rear.png`. The layout step reached the rear view before rendering had finished. Waited for the renderer to finish and reran only outstanding layout jobs.
+
+### Adamite recovery · 2026-12-15 UTC
+
+- 11:14, recovery 1. The scratch mirror reported `could not read Username` during a read-only branch lookup. GitHub had no original branch at the start of this session. Found the implementation SHA in the original local handoff, verified it through GitHub and restored that branch. The five local file hashes match the original commit.
+- 11:16, build 1. The optional lookup for origin/main printed `fatal: Needed a single revision` on the local snapshot. The production build succeeded. A second build with an explicit VITE_BUILD_ID emitted the expected 735774b tag.
+- 11:17, browser 1. The Chromium launcher failed with `/usr/lib/chromium/chromium: not found`. Its target was absent in this environment. A temporary headless Chromium with SwiftShader started successfully without a game dependency change.
+- 11:18, browser 2. Vite reported `outside of Vite serving allow list` for two font requests because the snapshot shared its dependency folder with an earlier workspace. Retested with a private copy of the same dependencies.
+- 11:19, browser 2. The attack probe returned `[true, "attack", false, true]` for success, state, wrist visibility and back visibility. A newly created local hunter did not meet the Adamite hammer requirement, so the hotbar refused to draw it. At 11:22 UTC confirmed meetsReq was false at level 1 and true at level 70. The eligible hunter drew the hammer and shield correctly on attack. The second launch also loaded the fonts locally.
 
 ## 2026-12-08 UTC — join queue, iteration 4 (rebase #499)
 
@@ -2107,3 +2128,10 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - 12:07 UTC, iteration 1, High detail inspection. The torso had two detached 39-cell patches at the belt and both shoulder caps had detached lining. The generic Varkarn cover extended beyond the narrowed plate. Replaced that cover for Ironhide only with the sculpted lining. The second iteration has one connected torso and one connected cap per side after rounding.
 - 12:10 UTC, iteration 2, shield dimensions. The candidate reported 50 × 13 × 58 and origin (25,3,31) instead of 50 × 13 × 59 and (25,3,32). The first row fell just outside the crown curve at half-cell centers. Extended the crown by one quarter cell to recover the original envelope. The grid and mount assertions passed.
 - 12:14 UTC, iteration 2, village captures. A timber post occluded the right half of the rear view in both versions. Moved the camera into the street for an unobstructed comparison with both weapons stowed. No game code change.
+
+### Tidescale Plate · 2026-12-15 UTC
+
+- 16:33 UTC, iteration 1. Checked the High render after the painted grids passed face connectivity. The rounded torso still had two detached four-cell groups and each shoulder had four isolated eight-cell groups. The chest recess and steep cap taper lost support during refinement. Removed the recess and used a continuous cap profile. Retested the finished meshes and isolated rounded parts. All three pieces held together.
+- 16:34 UTC, iteration 2. The guard render showed fingers through the pearl. The fist reached 0.128 along the shield normal while the highest point of the shield was 0.105. The old offset followed the wrist, which tilts differently from the shield. Placed the swivel at the fist and offset the shield along its own normal. The repeated guard view and motion checks passed.
+- 16:35 UTC, iteration 2. The isolated grid test failed with “missing armor color” for four cells on gauntlet row 5. A three-color coral ramp continued one row into the cuff. Limited the tips to rows 2 through 4 and left the cuff teal. All five new tests and the 23 focused checks passed.
+- 16:37 UTC, iteration 3. The draft browser capture stopped on “Page.wait_for_function: Target crashed” while loading in headless Chromium. Root cause unknown. Started a separate clean guest session using the final source to verify the player and capture the village again.
