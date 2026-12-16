@@ -292,5 +292,7 @@ export function runeShield(grid) {
   }
   const shield = grid.done();
   shield.oy += 2;
+  // Merge coplanar cuts and omit the faces hidden below opaque inscriptions.
+  shield.greedy = true;
   return shield;
 }
