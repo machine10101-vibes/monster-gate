@@ -1,10 +1,6 @@
-import { hash3, jitter, shade } from '../engine/voxel.js';
+import { hash3, jitter } from '../engine/voxel.js';
 
-/**
- * Tidescale Plate (grandioseset): Grandiose's worn plate. Teal and deep-blue tide scale edged in silver, nacre spike
- * ridges, pink coral claws, sea-green fin membranes at the helm, wrists and ankles, and glowing abyssal pearls.
- * Built on the same frame as the Volcanum plate so it sits on the hunter the same way.
- */
+// Shared with the Abyssal and Deepweave outfits.
 export const GRAND = {
   scaleLo: 0x0c3a4a,
   scale: 0x14607a,
@@ -23,231 +19,262 @@ export const GRAND = {
   finHi: 0x9af0d0,
   pearl: 0xdff4ff,
 };
-const DARK = GRAND;
-const J = (c, x, y, z, s = 0, a = 0.05) => jitter(c, a, hash3(x, y, z, s));
 
-function scale(x, y, z, s = 40) {
-  const row = y >> 1;
-  const p = (x + z + (row & 1) * 2) % 4;
-  let base = DARK.scale;
-  if (p === 0) base = DARK.scaleLo;
-  else if (p === 3) base = DARK.scaleHi;
-  if (p !== 0 && (y & 1) === 0) base = shade(base, 0.88);
-  return J(base, x, y, z, s, 0.04);
+const abyss = 0x08152e, ink = 0x10254a, ocean = 0x0a4669, teal = 0x007e91;
+const jade = 0x15bfad, foam = 0x80ffe1, violet = 0x7067af, shell = 0xa8b5ef;
+const rose = 0xc33d64, coral = 0xff7391, blush = 0xffd3c6;
+const silver = 0xbbdfed, white = GRAND.edge;
+const grain = (c, x, y, z) => jitter(c, 0.028, hash3(x, y, z, 503));
+
+// Rows of scales with a raised, scalloped lip and a shadow under the overlap.
+function scales(u, y) {
+  const row = Math.floor(y / 4);
+  const col = Math.abs(((u + (row & 1) * 3 + 60) % 6) - 2.5);
+  const edge = (y + 12) % 4 - Math.floor(col);
+  if (edge < 0) return ink;
+  if (edge === 0) return col < 1 ? silver : jade;
+  return edge === 1 ? teal : ocean;
 }
-const plate = (x, y, z, s) => J(DARK.scale, x, y, z, s, 0.05);
-const trim = (x, y, z, s) => J(DARK.trim, x, y, z, s, 0.04);
-const trimDark = (x, y, z, s) => J(shade(DARK.trim, 0.7), x, y, z, s, 0.04);
-const blade = (x, y, z, s) => J(DARK.blade, x, y, z, s, 0.03);
-const bladeDark = (x, y, z, s) => J(DARK.bladeDark, x, y, z, s, 0.03);
-const claw = (x, y, z, s) => J(DARK.claw, x, y, z, s, 0.03);
 
-function basePaintHelm(H, rowY) {
-  const set = (x, y, z, c, g) => H.set(x, y, z, c, g);
-  for (let y = rowY(3); y <= rowY(14) + 3; y++)
-    for (let z = 3; z <= 16; z++)
-      for (let x = 3; x <= 16; x++) {
-        const dx = (x + 0.5 - 10) / 8.1;
-        const dz = (z + 0.5 - 10) / 8.1;
-        const d2 = dx * dx + dz * dz;
-        if (d2 > 1) continue;
-        const upper = y >= rowY(7);
-        const top = rowY(12) + Math.round(3.4 * (1 - d2 * 0.95) * (1 - d2 * 0.3));
-        if (upper && y > top) continue;
-        const side = Math.abs(x + 0.5 - 10) >= 5;
-        const back = z <= 6;
-        if (!upper && !(side || back)) continue;
-        if (!upper && y < rowY(3) + 1 && z > 11) continue;
-        if (z >= 14 && y < rowY(9)) continue;
-        const rim = y === rowY(7) || (y >= rowY(7) && y <= rowY(7) + 1 && z >= 13);
-        set(x, y, z, rim ? trimDark(x, y, z, 41) : scale(x, y, z, 42));
-      }
-  for (let x = 4; x <= 15; x++) {
-    set(x, rowY(9), 15, plate(x, 9, 15, 43));
-    set(x, rowY(9), 16, trim(x, 9, 16, 44));
-    set(x, rowY(10), 15, plate(x, 10, 15, 45));
-    if (Math.abs(x - 9.5) > 3.5) set(x, rowY(10), 16, bladeDark(x, 10, 16, 46));
-  }
-  for (let x = 6; x <= 13; x++) set(x, rowY(9) - 1, 16, DARK.eye, true);
-  for (const x of [4, 5, 14, 15]) set(x, rowY(11), 16, bladeDark(x, 11, 16, 47));
-  for (let y = rowY(5); y <= rowY(8); y++) for (const x of [9, 10]) set(x, y, 16, trimDark(x, y, 16, 49));
+// A cool lower rim and pink reflected light keep the pearl round in unlit previews.
+function pearl(x, y, r) {
+  if ((x + 0.3) ** 2 + (y - 0.36) ** 2 < 0.13) return white;
+  if (r > 0.8) return y < -0.25 ? violet : x > 0 ? shell : foam;
+  if (y < -0.28) return x > 0 ? GRAND.claw : shell;
+  return x - y > 0.36 ? 0x77d9ff : GRAND.pearl;
+}
 
-  for (const side of [-1, 1]) {
-    const bx = side < 0 ? 3 : 16;
-    for (let k = 0; k <= 12; k++) {
-      const out = k < 4 ? k * 0.8 : 3.2 - (k - 4) * 0.25;
-      const x = Math.round(bx + side * out);
-      const y = rowY(9) + Math.round(k * 0.95);
-      const z = 11 - Math.round(k * 0.8);
-      const wid = k < 5 ? 2 : k < 9 ? 2 : 1;
-      for (let a = 0; a < wid; a++)
-        for (let c = 0; c < 2; c++) {
-          const edge = c === 1;
-          set(x + (side < 0 ? a : -a), y + c, Math.max(0, z), edge ? J(DARK.edge, x, y, z, 50, 0.02) : blade(x, y, z, 51));
+export function paintHelm(H, row) {
+  for (let x = 1; x <= 18; x++) {
+    const d = Math.abs(x - 9.5) - 0.5;
+    // Round the skull under the dorsal sail. The nacre ridges sweep back to the ear fins.
+    for (let z = 1; z <= 16; z++) {
+      const rr = d * d + (z - 9) ** 2;
+      if (rr > 80) continue;
+      const top = 16 - Math.floor(rr / 14);
+      for (let y = d > 4 || z < 7 ? 1 : 8; y <= top; y++) {
+        let c = scales(d, y + Math.floor(z / 3));
+        if (y === 1 || y === 9) c = silver;
+        if (y > 9 && (d === 0 || d === 5)) c = y === top ? white : shell;
+        if (d > 5 && z >= 6 && z <= 13) {
+          const ray = y - Math.floor((13 - z) / 2);
+          c = ray === 4 || ray === 9 ? silver : ray > 4 && ray < 9 ? jade : ink;
         }
-    }
-    set(bx + side * 0, rowY(5), 15, claw(bx, 5, 15, 52));
-  }
-  for (let z = 4; z <= 15; z++) {
-    const h = z % 3 === 0 ? 3 : 2;
-    for (let k = 0; k < h; k++) for (const x of [9, 10]) set(x, rowY(14) + k, z, k === h - 1 ? blade(x, k, z, 55) : scale(x, rowY(14) + k, z, 56));
-  }
-  for (let z = 6; z <= 12; z += 3) set(9, rowY(14) + 1, z, DARK.glow, true);
-}
-
-function basePaintChest(T, ty) {
-  const set = (x, y, z, c, g) => T.set(x, ty(y), z, c, g);
-  for (let y = 5; y <= 18; y++) {
-    for (let x = 5; x <= 20; x++) {
-      set(x, y, 13, scale(x, y, 13, 60));
-      set(x, y, 4, scale(x, y, 4, 61));
-    }
-    if (y >= 6)
-      for (let x = 9; x <= 16; x++) {
-        const edge = x === 9 || x === 16;
-        set(x, y, 14, edge ? trimDark(x, y, 14, 62) : y % 2 ? trim(x, y, 14, 63) : trimDark(x, y, 14, 64));
+        H.set(x, row(y), z, grain(c, x, y, z));
       }
-    for (const x of [4, 21]) for (let z = 5; z <= 12; z++) set(x, y, z, scale(x, y, z, 65));
-  }
-  for (let y = 7; y <= 17; y += 2) for (const x of [10, 15]) set(x, y, 15, bladeDark(x, y, 15, 66));
-  for (let y = 11; y <= 14; y++)
-    for (let x = 11; x <= 14; x++) {
-      const core = y >= 12 && y <= 13 && x >= 12 && x <= 13;
-      set(x, y, 15, core ? DARK.glowHi : DARK.glow, true);
-      set(x, y, 14, core ? DARK.glowHi : DARK.glow, true);
     }
-  for (let y = 6; y <= 17; y++) {
-    if (y % 3 !== 0) continue;
-    for (const x of [12, 13]) {
-      set(x, y, 3, bladeDark(x, y, 3, 68));
-      set(x, y + 1, 2, blade(x, y, 2, 69));
-      set(x, y + 2, 1, J(DARK.edge, x, y, 1, 70, 0.02));
+    // A three-point crown frames the forehead pearl. The two lit eyes sit
+    // a voxel back from the bridge and the flared lower cheek plates.
+    const tip = Math.max(19 - 2 * d, 16 - Math.abs(d - 6) * 2, 12);
+    const brow = 8 + Math.floor(d * 0.55);
+    for (let y = Math.floor(d / 3); y <= tip; y++) {
+      const ridge = Math.floor(d / 5);
+      let z = 18 - ridge, c = ink, glow = false;
+      if (y >= brow) {
+        const h = y - brow;
+        c = h === 0 ? white : h === 1 ? jade : h === 2 ? ocean : teal;
+        if (h <= 1) z++;
+        if (tip - y <= 1 || d === 0) c = tip === y ? white : silver;
+        const r = d + Math.abs(y - 13);
+        if (r <= 4) {
+          z = r < 3 ? 19 : 18;
+          c = r === 4 ? abyss : r === 3 ? shell : r === 2 ? rose : blush;
+          if (r < 2) c = pearl((x - 9.5) / 2, (y - 13) / 2, r / 2);
+        }
+      } else if (d === 0) {
+        c = y < 4 ? jade : y < 7 ? shell : white;
+        z = 19;
+      } else if (y >= brow - 3) {
+        z--;
+        glow = y === brow - 2 && d >= 2 && d <= 5;
+        c = glow ? (d === 2 ? white : GRAND.glow) : abyss;
+      } else {
+        const slash = y - Math.floor(d * 0.68);
+        c = slash === 1 ? silver : slash === 2 ? jade : slash === 3 ? teal : ink;
+        if (d > 5) c = d === 6 ? violet : d === 7 ? silver : ocean;
+        if (slash === 1 || d === 7) z++;
+        if (d <= 3 && y < 5 && y > 0) c = d % 2 ? abyss : teal;
+      }
+      for (let k = 12; k < z; k++) H.set(x, row(y), k, ink);
+      H.set(x, row(y), z, grain(c, x, y, z), glow);
     }
   }
-  for (let x = 5; x <= 20; x++)
-    for (let z = 3; z <= 14; z++) {
-      const edge = x <= 6 || x >= 19 || z <= 4 || z >= 13;
-      if (edge) set(x, 19, z, hash3(x, 19, z, 71) > 0.5 ? scale(x, 19, z, 70) : trimDark(x, 19, z, 72));
+}
+
+export function paintChest(T, row) {
+  for (let x = 3; x <= 22; x++) {
+    const d = Math.abs(x - 12.5) - 0.5;
+    const hem = d < 2 ? -2 : d < 7 ? -3 : -1;
+    for (let y = hem; y <= 21; y++) {
+      const rise = Math.floor(d / 2);
+      const collar = 16 + rise;
+      if (y > 19 && (d < 3 || d > 7 || y > 21 - Math.abs(d - 5))) continue;
+      let z = 15, back = 3, glow = false;
+      let c = scales(d, y), rear = scales(d, y);
+      if (y < 0) {
+        c = y === hem ? silver : d <= 1 ? abyss : d === 6 ? jade : ocean;
+        rear = ink;
+      } else if (y <= 4) {
+        c = rear = y === 0 || y === 4 ? silver : d % 4 === 1 ? ocean : abyss;
+        const clasp = d + Math.abs(y - 2);
+        if (clasp <= 3) {
+          z = 16;
+          c = [foam, jade, violet, silver][clasp];
+        } else if (d === 5 && y === 2) c = coral;
+      } else {
+        const rib = (y - rise + 8) % 5;
+        if (rib < 2) {
+          c = rib === 0 ? ink : silver;
+        }
+        if (d < 3 && y < 18) {
+          back = d === 0 ? 1 : 2;
+          rear = d === 0 ? (y % 4 ? silver : jade) : ink;
+        }
+        // Paired nacre scrolls curl around a pearl held by four coral prongs.
+        const arc = y - 6 - Math.floor(d * d / 7);
+        if (d < 8 && arc >= 0 && arc <= 3) {
+          z = 16;
+          c = [violet, white, jade, ink][arc];
+        }
+        const r = Math.hypot((d + 0.5) * 0.92, y - 12);
+        if (r < 5.2) {
+          z = r < 4.2 ? 16 : 15;
+          c = r > 4.2 ? abyss : r > 3.5 ? silver : pearl((x - 12.5) / 3.5, (y - 12) / 3.5, r / 3.5);
+          glow = r < 1.6;
+        }
+        if ((d === 3 || d === 4) && Math.abs(y - 12) === 6 - d) {
+          c = d === 3 ? blush : coral;
+          z = 16;
+        }
+        if (y >= collar) {
+          z = 16;
+          c = rear = [ink, jade, silver, shell, white][Math.min(4, y - collar)];
+        }
+      }
+      const bevel = Math.max(0, d - (y >= 18 ? 4 : y < 9 ? 5 : 6));
+      z = Math.min(z, 16 - bevel);
+      back += bevel;
+      for (let k = back; k <= z; k++) {
+        const color = k === z ? c : k === back ? rear : y <= 4 ? ink : scales(k, y);
+        T.set(x, row(y), k, grain(color, x, y, k), glow && k === z);
+      }
     }
-  for (let x = 4; x <= 21; x++)
-    for (let z = 4; z <= 13; z++) {
-      if (x > 6 && x < 19) continue;
-      set(x, 19, z, scale(x, 19, z, 73));
+  }
+}
+
+export function paintArm(_, set) {
+  for (let y = 1; y <= 28; y++) {
+    const cap = y >= 19;
+    const radius = cap ? (y < 26 ? 6 : 4) : y >= 6 && y <= 14 ? 5 : 4;
+    for (let x = -radius; x <= radius; x++) for (let z = -radius; z <= radius; z++) {
+      const u = Math.abs(x), v = Math.abs(z);
+      if (u + v > radius * 2 - 2) continue;
+      const edge = Math.min(u, v);
+      let c = ink;
+      if (cap) {
+        // Follow the shoulder curve so the silver lips read at a distance.
+        const band = y - Math.floor((u + v) / 3);
+        c = [abyss, silver, teal, ocean, ink][band % 5];
+        if (y === 19) c = white;
+        if (y >= 26) c = y === 28 ? silver : jade;
+        if (z >= 4) {
+          const r = u + Math.abs(y - 23);
+          if (r <= 3) c = [white, foam, ocean, ink][r];
+        }
+      } else if (y > 14) {
+        c = (u + v + y) % 2 ? abyss : ink;
+      } else if (y >= 6) {
+        c = scales(u + v, y + 1);
+        const flute = y - edge;
+        if (flute >= 7 && edge <= 3) c = [silver, jade, ocean, ink][edge];
+        if (y === 6 || y === 14) c = silver;
+        if (y === 7 || y === 13) c = violet;
+      } else {
+        c = y === 5 ? teal : abyss;
+        if (z >= 3 && x % 3 === 0 && y >= 2 && y <= 4) c = [rose, coral, blush][y - 2];
+      }
+      set(x + 6, y, z + 6, grain(c, x, y, z));
     }
-  for (const x of [6, 19]) for (let z = 6; z <= 11; z += 2) {
-    set(x, 20, z, blade(x, 20, z, 74));
-    set(x, 21, z, J(DARK.edge, x, 21, z, 75, 0.02));
   }
 }
 
-function basePaintArm(A, set) {
-  const fill = (x0, y0, z0, x1, y1, z1, fn) => {
-    for (let z = z0; z < z1; z++) for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) set(x, y, z, fn(x, y, z));
-  };
-  fill(2, 5, 2, 11, 15, 12, (x, y, z) => (y === 14 || y === 5 ? trimDark(x, y, z, 80) : scale(x, y, z, 81)));
-  fill(3, 14, 3, 10, 16, 11, (x, y, z) => trimDark(x, y, z, 82));
-  fill(3, 3, 3, 10, 5, 11, (x, y, z) => plate(x, y, z, 84));
-  for (const x of [4, 6, 8]) {
-    set(x, 4, 11, bladeDark(x, 4, 11, 85));
-    set(x, 3, 11, claw(x, 3, 11, 86));
-    set(x, 2, 11, claw(x, 2, 11, 87));
-  }
-  for (let z = 4; z <= 9; z += 2) set(11, 10, z, DARK.glow, true);
-  for (let y = 7; y <= 12; y += 2) set(6, y, 12, DARK.glow, true);
-  const layers = [
-    [21, 2, 11, 2, 11],
-    [22, 2, 11, 2, 11],
-    [23, 2, 11, 2, 11],
-    [24, 2, 11, 2, 11],
-    [25, 3, 10, 3, 10],
-    [26, 3, 10, 3, 10],
-    [27, 4, 9, 4, 9],
-  ];
-  for (const [y, x0, x1, z0, z1] of layers) {
-    fill(x0, y, z0, x1 + 1, y + 1, z1 + 1, (x, yy, z) => {
-      const rim = (x === x0 || x === x1 || z === z0 || z === z1) && yy === 21;
-      return rim ? trimDark(x, yy, z, 91) : yy % 2 ? scale(x, yy, z, 89) : plate(x, yy, z, 90);
-    });
-  }
-  fill(12, 21, 3, 13, 26, 11, (x, y, z) => scale(x, y, z, 96));
-  const sickle = [[22, 12], [23, 12], [24, 13], [25, 13], [26, 13], [27, 13], [28, 12], [29, 11]];
-  sickle.forEach(([y, x], i) => {
-    for (const z of [5, 6, 7]) set(x, y, z, i === sickle.length - 1 ? J(DARK.edge, x, y, z, 92, 0.02) : z === 5 ? bladeDark(x, y, z, 93) : blade(x, y, z, 94));
-  });
-  set(12, 21, 4, DARK.glow, true);
-  set(12, 21, 8, DARK.glow, true);
-}
-
-function basePaintLeg(set, flags) {
-  const fill = (x0, y0, z0, x1, y1, z1, fn) => {
-    for (let z = z0; z < z1; z++) for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) set(x, y, z, fn(x, y, z));
-  };
-  if (flags.legs) {
-    fill(2, 12, 2, 11, 24, 11, (x, y, z) => (y % 5 === 0 ? trimDark(x, y, z, 100) : scale(x, y, z, 101)));
-    fill(2, 10, 2, 11, 12, 11, (x, y, z) => trimDark(x, y, z, 102));
-    for (const y of [10, 11]) for (let x = 5; x <= 7; x++) set(x, y, 12, y === 11 ? blade(x, y, 12, 103) : bladeDark(x, y, 12, 104));
-    set(6, 11, 13, J(DARK.edge, 6, 11, 13, 105, 0.02));
-    set(6, 10, 13, bladeDark(6, 10, 13, 106));
-    for (let y = 14; y < 24; y += 3) for (let x = 3; x <= 9; x++) set(x, y, 11, y % 2 ? trim(x, y, 11, 107) : trimDark(x, y, 11, 108));
-    for (let y = 15; y <= 21; y += 2) set(6, y, 11, DARK.glow, true);
-    for (let y = 14; y <= 22; y += 2) set(10, y, 6, DARK.glow, true);
-  }
-  if (flags.boots) {
-    fill(2, 3, 2, 11, 10, 11, (x, y, z) => (y === 9 ? trimDark(x, y, z, 110) : scale(x, y, z, 111)));
-    fill(2, 8, 2, 11, 10, 11, (x, y, z) => trimDark(x, y, z, 112));
-    fill(2, 0, 2, 11, 1, 13, (x, y, z) => J(0x14102a, x, y, z, 113, 0.03));
-    fill(2, 1, 3, 11, 4, 13, (x, y, z) => scale(x, y, z, 114));
-    fill(3, 4, 10, 10, 5, 12, (x, y, z) => plate(x, y, z, 115));
-    for (const x of [4, 6, 8]) {
-      set(x, 2, 13, claw(x, 2, 13, 116));
-      set(x, 1, 13, claw(x, 1, 13, 117));
-      set(x, 1, 14, claw(x, 1, 14, 118));
-      set(x, 0, 14, claw(x, 0, 14, 119));
+export function paintLeg(set, { legs, boots }) {
+  if (!legs && !boots) return;
+  // Grandiose greaves begin at 10. Keep the original boot seam for mixed outfits.
+  for (let y = boots ? 0 : 10; y < (legs ? 24 : 10); y++) {
+    const foot = y < 4;
+    const width = foot ? 6 : y === 10 || y === 17 ? 4 : 5;
+    for (let x = -width; x <= width; x++) {
+      const u = Math.abs(x), bevel = Math.max(0, u - 3);
+      const front = (foot ? 14 : y >= 11 && y <= 16 ? 13 : 11) - bevel;
+      for (let z = 1 + bevel; z <= front; z++) {
+        let c = scales(z < 5 ? z : u, y);
+        if (foot) {
+          const nail = Math.abs(x - 4 * Math.round(x / 4));
+          c = [abyss, violet, teal, silver][y];
+          if (u < 6 && nail <= Number(y === 2) && z >= front - 2 && y < 3) {
+            c = nail ? rose : y === 2 ? blush : coral;
+          }
+        } else if (y >= 10 && y < 18 && z > 8) {
+          const r = u + Math.abs(y - 14);
+          c = r > 5 ? ocean : [foam, jade, ink, white, shell, violet][r];
+        } else {
+          if (y === 4 || y === 9 || y === 18 || y === 22) c = silver;
+          if (y === 10 || y === 17) c = abyss;
+          if (z > 8 && u <= 1) c = u ? teal : jade;
+          if (z < 4 && y < 18) {
+            // Sweep the back plates into the sockets for the calf and heel fins.
+            const band = (y + Math.floor(u / 2)) % 5;
+            c = u === 0 ? silver : [ink, teal, ocean, ocean, ink][band];
+          }
+        }
+        set(x + 6, y, z, grain(c, x, y, z));
+      }
     }
-    for (let z = 3; z <= 12; z += 1) {
-      set(2, 1, z, DARK.glow, true);
-      set(10, 1, z, DARK.glow, true);
+  }
+}
+
+// Winding currents turn around a pearl in the centre of a round shield.
+// The three points above the disk repeat the crown on the helm.
+export function tidescaleShield(c) {
+  for (let x = -20; x <= 19; x++) for (let z = -34; z <= 22; z++) {
+    const u = x + 0.5, v = z - 2.5, d = Math.abs(u);
+    const r = Math.hypot(u, v);
+    const angle = Math.atan2(v, u);
+    const crown = Math.min(-35 + 1.5 * d, -28 + 0.7 * d, -28 + Math.abs(d - 12) * 1.9);
+    const fan = z >= crown && z < -9 && d < 16;
+    if (r > 20 && !fan) continue;
+    let color, depth, glow = false;
+    if (r > 19 && fan) {
+      const offset = z - crown;
+      const ray = Math.abs(d - Math.floor((-z - 10) * 0.42));
+      color = offset < 1 ? white : offset < 3 ? shell : ray < 1 ? silver : ray < 3 ? jade : teal;
+      depth = offset < 3 ? 4 : 2;
+      if (d < 1 || d > 14) {
+        color = white;
+        depth = 5;
+      }
+    } else if (r > 16) {
+      const notch = Math.abs(Math.sin(angle * 8));
+      depth = r > 18 ? 4 : 5;
+      color = r > 19 ? silver : r > 18 ? shell : r > 17 ? ink : jade;
+      if (notch < 0.27 && r < 19) {
+        color = notch < 0.16 ? blush : coral;
+        depth = 6;
+      }
+    } else {
+      // Three waves. Deepen each trough and lift a thin, curling lip of sea foam.
+      const wave = (3 * angle + 0.32 * r + 4 * Math.PI) % (2 * Math.PI);
+      const band = Math.floor(wave * 12 / (2 * Math.PI));
+      color = [white, foam, jade, teal, ocean, ink, abyss, ink, ocean, teal, jade, foam][band];
+      depth = band <= 1 || band === 11 ? 6 : band >= 4 && band <= 8 ? 2 : 4;
+      if (r < 9) {
+        color = r > 8 ? abyss : r > 7 ? silver : r > 5.8 ? violet : pearl(u / 6, -v / 6, r / 6);
+        depth = r > 8 ? 4 : r > 4 ? 6 : 8;
+        glow = (u + 1.5) ** 2 + (v + 2.5) ** 2 <= 2;
+      }
     }
-    for (let z = 3; z <= 8; z += 2) set(11, 6, z, DARK.glow, true);
+    for (let y = 0; y < depth; y++) c.set(x, y, z, y ? ocean : ink);
+    c.set(x, depth, z, grain(color, x, depth, z), glow);
   }
-}
-
-/* Fin membranes: translucent sea-green fans with silver spines. */
-const finCol = (k, n) => (k === n ? GRAND.edge : k % 2 ? GRAND.finHi : GRAND.fin);
-function fan(set, x0, y0, z0, dir, len, hgt) {
-  for (let k = 0; k <= len; k++) {
-    const h = Math.round(hgt * (1 - k / (len + 1)));
-    for (let j = 0; j <= h; j++) set(x0 + dir * (j >> 1), y0 + j, z0 - k, j === h || k % 3 === 0 ? GRAND.bladeDark : finCol(k, len));
-  }
-}
-const pearl = (set, x, y, z) => set(x, y, z, GRAND.pearl, true);
-
-export function paintHelm(H, rowY) {
-  basePaintHelm(H, rowY);
-  const set = (x, y, z, c, g) => H.set(x, y, z, c, g);
-  // Ear fins sweeping back from each temple.
-  fan(set, 2, rowY(8), 12, -1, 7, 5);
-  fan(set, 17, rowY(8), 12, 1, 7, 5);
-  // An abyssal pearl set in the brow.
-  pearl(set, 9, rowY(11), 17);
-  pearl(set, 10, rowY(11), 17);
-}
-
-export function paintChest(T, ty) {
-  basePaintChest(T, ty);
-  const set = (x, y, z, c, g) => T.set(x, ty(y), z, c, g);
-  // Coral claws gripping the breast pearl.
-  for (const [x, y] of [[10, 15], [15, 15], [10, 10], [15, 10]]) set(x, y, 16, J(GRAND.claw, x, y, 16, 200));
-  for (const x of [11, 14]) set(x, 16, 16, J(GRAND.claw, x, 16, 16, 201));
-}
-
-export function paintArm(A, set) {
-  basePaintArm(A, set);
-  // Wrist fin along the outer forearm.
-  fan(set, 11, 6, 10, 1, 6, 4);
-}
-
-export function paintLeg(set, flags) {
-  basePaintLeg(set, flags);
-  if (flags.boots) fan(set, 11, 3, 9, 1, 5, 4);
 }
