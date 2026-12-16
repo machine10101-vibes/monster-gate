@@ -10,6 +10,7 @@
 import { loadStats, saveStats } from './api.js';
 import { PORTALS } from '../data/portals.js';
 import { cleanPortals, describeStatChanges, sanitizeStatOverrides } from '../../supabase/functions/_shared/statBounds.js';
+import { bindFolds, foldHtml } from './fold.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const r1 = (n) => Math.round(n * 10) / 10;
@@ -41,8 +42,9 @@ export function newPortalId(taken = new Set()) {
 
 export async function mountPortals(stage, session, stamp) {
   const current = () => !stamp || stage.dataset.portals === stamp;
-  stage.innerHTML = '<div class="portals-root"><p class="empty">Opening teleport portals…</p></div>';
+  stage.innerHTML = '<div class="portals-root" data-own-folds><p class="empty">Opening teleport portals…</p></div>';
   const root = stage.querySelector('.portals-root');
+  bindFolds(root, () => draw());
   let server;
   try {
     server = await loadStats(session);
@@ -121,7 +123,7 @@ export async function mountPortals(stage, session, stamp) {
           <div class="sp-gm-slot" data-pt="gm-slot"></div>
         </div>
         <div class="sp-side">
-          <div class="sp-list">${listHtml()}</div>
+          ${foldHtml({ id: 'pt-list', title: 'Placed portals', kicker: 'Pick one to edit', meta: `${draft.length} placed`, cls: 'sp-list-fold', body: () => `<div class="sp-list">${listHtml()}</div>` })}
           <div class="mg-frame sp-panel">${formHtml()}</div>
         </div>
       </div>

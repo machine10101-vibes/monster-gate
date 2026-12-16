@@ -5,6 +5,7 @@
  */
 import { loadAnalytics } from './api.js';
 import { esc } from './view.js';
+import { bindFolds, foldHtml, isNarrow, pickHtml } from './fold.js';
 
 export const TRAFFIC_WINDOWS = [
   { days: 1, label: 'Today' },
@@ -108,14 +109,14 @@ function topList(key, rows) {
 
 function recentTable(recent, now) {
   if (!recent?.length) return '<p class="empty">No visits recorded yet.</p>';
-  return `<div class="table-wrap"><table class="traffic-table"><thead><tr><th>When</th><th>Visitor</th><th>Page</th><th>From</th><th>Device</th></tr></thead><tbody>${
+  return `<div class="table-wrap"><table class="traffic-table recent-table"><thead><tr><th>When</th><th>Visitor</th><th>Page</th><th>From</th><th>Device</th></tr></thead><tbody>${
     recent.map((r) => {
       const kind = r.newVisitor ? '<em class="tr-tag new">New</em>' : (r.newSession ? '<em class="tr-tag back">Return visit</em>' : '');
-      return `<tr><td>${esc(ago(r.seen, now))}<small>${esc(new Date(r.seen).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}</small></td>`
-        + `<td><code>${esc(r.visitor)}</code> ${kind}</td>`
-        + `<td>${esc(PAGE_NAMES[r.path] || r.path)}</td>`
-        + `<td>${esc(r.referrer || (r.newSession ? 'Direct' : '–'))}</td>`
-        + `<td>${esc(r.device)}<small>${esc(`${r.browser} · ${r.os}${r.lang ? ` · ${r.lang}` : ''}`)}</small></td></tr>`;
+      return `<tr><td data-label="When">${esc(ago(r.seen, now))}<small>${esc(new Date(r.seen).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}</small></td>`
+        + `<td data-label="Visitor"><code>${esc(r.visitor)}</code> ${kind}</td>`
+        + `<td data-label="Page">${esc(PAGE_NAMES[r.path] || r.path)}</td>`
+        + `<td data-label="From">${esc(r.referrer || (r.newSession ? 'Direct' : '–'))}</td>`
+        + `<td data-label="Device">${esc(r.device)}<small>${esc(`${r.browser} · ${r.os}${r.lang ? ` · ${r.lang}` : ''}`)}</small></td></tr>`;
     }).join('')
   }</tbody></table></div>`;
 }
@@ -123,8 +124,8 @@ function recentTable(recent, now) {
 /** The whole tab for one analytics result. */
 export function trafficHtml(data, ui = {}) {
   const days = ui.days || 30;
-  const seg = TRAFFIC_WINDOWS.map((w) => `<button type="button" class="seg${w.days === days ? ' on' : ''}" data-tr-days="${w.days}">${esc(w.label)}</button>`).join('');
-  const head = `<div class="traffic-top"><div class="seg-row">${seg}</div><span class="note">${
+  const seg = `<label class="pick-label"><span>Window</span>${pickHtml('data-tr-days', TRAFFIC_WINDOWS.map((w) => [w.days, w.label]), days, 'Traffic window')}</label>`;
+  const head = `<div class="traffic-top">${seg}<span class="note">${
     ui.error ? esc(ui.error) : data ? `Updated ${esc(ago(data.generatedAt, ui.now))} · days are UTC · bots are not counted` : 'Loading traffic…'
   }</span></div>`;
   if (!data) return head;
@@ -140,10 +141,28 @@ export function trafficHtml(data, ui = {}) {
   </div>`;
   const legend = `<div class="tr-legend"><span><i style="background:${TRAFFIC_COLORS.fresh}"></i>New visitors</span><span><i style="background:${TRAFFIC_COLORS.returning}"></i>Returning visitors</span>
     <button type="button" class="seg${ui.table ? ' on' : ''}" data-tr-table>${ui.table ? 'Show chart' : 'Show table'}</button></div>`;
-  const chart = `<section class="sheet mg-frame traffic-chart"><header><span>Per day</span><h2>Visitors</h2></header>${legend}
-    <div class="tr-plot">${ui.table ? dailyTable(data.daily) : dailyChartSvg(data.daily)}<div class="tr-tip" hidden></div></div></section>`;
-  const lists = `<div class="traffic-lists">${TOP_LISTS.map(([key, title, hint]) => `<section class="sheet mg-frame"><header><span>${esc(hint || 'Visitors')}</span><h2>${esc(title)}</h2></header>${topList(key, data.top?.[key])}</section>`).join('')}</div>`;
-  const recent = `<section class="sheet mg-frame"><header><span>Latest 50 page loads</span><h2>Recent visits</h2></header>${recentTable(data.recent, ui.now)}</section>`;
+  const chart = foldHtml({
+    id: 'tr-chart',
+    title: 'Visitors',
+    kicker: 'Per day',
+    meta: `${num((data.daily || []).length)} days`,
+    cls: 'traffic-chart',
+    phone: true,
+    // A phone gets a narrower drawing, so the bars and day labels are not shrunk to a sliver.
+    body: () => `${legend}<div class="tr-plot">${ui.table ? dailyTable(data.daily) : dailyChartSvg(data.daily, ui.narrow ? { width: 380, height: 240 } : undefined)}<div class="tr-tip" hidden></div></div>`,
+  });
+  const lists = `<div class="traffic-lists">${TOP_LISTS.map(([key, title, hint]) => {
+    const rows = data.top?.[key] || [];
+    const lead = rows[0] ? `${key === 'pages' ? (PAGE_NAMES[rows[0].label] || rows[0].label) : rows[0].label} · ${num(rows[0].visitors)}` : 'Nothing yet';
+    return foldHtml({ id: `tr-${key}`, title, kicker: hint || 'Visitors', meta: lead, body: () => topList(key, rows) });
+  }).join('')}</div>`;
+  const recent = foldHtml({
+    id: 'tr-recent',
+    title: 'Recent visits',
+    kicker: 'Latest 50 page loads',
+    meta: `${num((data.recent || []).length)} loads`,
+    body: () => recentTable(data.recent, ui.now),
+  });
   return `${head}${tiles}${chart}${lists}${recent}`;
 }
 
@@ -172,9 +191,10 @@ export function mountTraffic(stage, session, deps = {}) {
   let busy = false;
   const root = document.createElement('div');
   root.className = 'traffic-root';
+  root.dataset.ownFolds = '';
   stage.innerHTML = '';
   stage.appendChild(root);
-  const draw = () => { ui.now = Date.now(); root.innerHTML = trafficHtml(data, ui); };
+  const draw = () => { ui.now = Date.now(); ui.narrow = isNarrow(); root.innerHTML = trafficHtml(data, ui); };
   const fetchNow = async () => {
     if (busy || !root.isConnected) return;
     busy = true;
@@ -188,17 +208,20 @@ export function mountTraffic(stage, session, deps = {}) {
     }
     if (root.isConnected) draw();
   };
+  root.addEventListener('change', (event) => {
+    const pick = event.target.closest?.('select[data-tr-days]');
+    if (!pick) return;
+    const days = Number(pick.value);
+    ui.days = TRAFFIC_WINDOWS.some((w) => w.days === days) ? days : 30;
+    data = null;
+    draw();
+    void fetchNow();
+  });
   root.addEventListener('click', (event) => {
-    const dayBtn = event.target.closest('[data-tr-days]');
-    if (dayBtn) {
-      ui.days = Number(dayBtn.dataset.trDays) || 30;
-      data = null;
-      draw();
-      void fetchNow();
-      return;
-    }
     if (event.target.closest('[data-tr-table]')) { ui.table = !ui.table; draw(); }
   });
+  // A closed section is not drawn; opening one draws the tab again.
+  bindFolds(root, () => draw());
   const onMove = (event) => showTip(root, event.target.closest?.('.tr-hit'), event.clientX, event.clientY);
   root.addEventListener('pointermove', onMove);
   root.addEventListener('pointerdown', onMove);
