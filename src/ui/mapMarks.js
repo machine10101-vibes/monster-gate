@@ -1,6 +1,6 @@
 /**
  * The landmarks painted on the World Map picture: the Monster Gate and the Hunter Guild, the waygate, every
- * teleportation portal, the smithy, the mine and the lake. Shared by the hunter's map (src/ui/hud.js) and the guild
+ * teleportation portal, the smithy, the Deepwell Mining Camp, the mine and the lake. Shared by the hunter's map (src/ui/hud.js) and the guild
  * master's spawn map (src/admin/gameMap.js), so both show the same marks in the same places.
  */
 import { GATE, GUILD, LAKE, MINE } from '../world/terrain.js';
@@ -29,6 +29,12 @@ export function paintWorldMapMarks(ctx, world, ox, oz, mapScale = 1) {
   }
   if (world.smithy) {
     const [px, pz] = at(world.smithy.x, world.smithy.z);
+    ctx.fillStyle = '#e07030';
+    ctx.fillRect(px - 2, pz - 2, 5, 4);
+  }
+  // The Deepwell Mining Camp's forge and vault, beside the Great Dig.
+  if (world.deepwellCamp) {
+    const [px, pz] = at(world.deepwellCamp.x, world.deepwellCamp.z);
     ctx.fillStyle = '#e07030';
     ctx.fillRect(px - 2, pz - 2, 5, 4);
   }

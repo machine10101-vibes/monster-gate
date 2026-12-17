@@ -2193,3 +2193,10 @@ Improvement proposal: add a repository snapshot materialization command to the t
 ### 2026-12-17 UTC · Gold mining level 30 · iteration 1
 
 - Local dependency setup failed with `ENOENT: no such file or directory, mkdir '/home/agent/.npm'`. This environment cannot use the default npm cache. Retried in a writable temporary cache; the focused client and World 1 tests passed afterward.
+
+## 2026-12-17 — Deepwell camp browser probe reloaded the page
+- Task: Deepwell Mining Camp, iteration 1 (browser smoke check).
+- Attempted approach: the Playwright probe returned the forge spot object (with its Three.js group) from `page.evaluate`.
+- Exact error: "page.evaluate: Execution context was destroyed, most likely because of a navigation."
+- Root cause: the probe, not the game. Returning a live Three.js object from the page took the page down. With only plain numbers returned, the same steps ran clean. Evade and attack in Oakhollow were fine in the same run.
+- Retry reason / outcome: rewrote the probe step to return coordinates only; walk, evade and attack checks passed.

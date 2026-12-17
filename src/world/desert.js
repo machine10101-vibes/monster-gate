@@ -2,6 +2,7 @@ import { fbm, hash2, lerp, clamp, smoothstep } from '../engine/voxel.js';
 import { TILE } from '../engine/materials.js';
 import { W, ZONE } from './terrain.js';
 import { buildMineCart, buildMineFrame, buildOrePile } from './gatherModels.js';
+import { placeDeepwellCamp, reserveDeepwellCamp } from './deepwellCamp.js';
 
 /**
  * Tiles 74, 75, 84 and 85, south of Longacre and Southford.
@@ -408,6 +409,7 @@ export function dressDesert(world, land, spec) {
   };
 
   const count = spec.dress;
+  if (count.mine) reserveDeepwellCamp(world);
   let n = 0;
   const scatter = (total, rad, place) => {
     let put = 0;
@@ -531,4 +533,6 @@ function dressMine(world, land, D, m) {
   place(m.anvil, cx + 5.5, yardZ + 1.2, 0.6, 1.2, 0.5);
   world.lightSpots.push({ x: cx, y: world.heightAt(cx, yardZ) + 1.6, z: yardZ, color: 0xffa040 });
   world.sandMine = { x: cx, z: cz, r: rimR };
+  // The Deepwell Mining Camp past the yard: a storage vault and a smelting forge (src/world/deepwellCamp.js).
+  placeDeepwellCamp(world);
 }
