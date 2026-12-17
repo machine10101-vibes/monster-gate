@@ -4680,6 +4680,13 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - With a stowed shield the standard warrior went from 62,452 to 63,432 triangles and the HD warrior from 124,040 to 128,040. The glowing materials increased visible meshes from 15 to 26. No phone benchmark. Full suite and browser results will be recorded in the pull request.
 - Reflection after reviewing recent armor and gameplay failures. Adamite waist corners and Dragonite waist and shoulder trim lost support in the HD rounding pass. Propose a shared test that runs the isolated chest and upper arm through the real resampling pipeline and checks face contact for every metal set. Verify it on the first Dragonite draft and the corrected model before adoption. No rule change.
 - Awaiting visual review. No merge or production deployment.
+
+### 2026-12-17 UTC · Two-handed metal hammers
+
+- Implemented nine forged profiles in 3b3a290fda48bfe903eb1cc26b35658361955411 on codex/metal-mauls. The starter retains its previous iron template. Removed the duplicate iron override so the forge and hunter select the same new Iron Hammer. No changes to stats, inputs, crafting or character data.
+- Production build and two-client smoke passed. All nine profiles were unique and face-connected. All 57 other hammer models matched. The original model used 24,912 triangles. The new held models use 32,464 to 46,276 with the existing greedy mesher. Phone performance remains unmeasured.
+- Reflection on recent fitting and test failures. Add a shared model comparison helper that compares voxel buffers and placement data independently of the constructor. Verify against the original starter hammer and an intentionally changed cell. No policy change.
+- Full suite and village verification tracked in the review. Awaiting visual approval. No deployment.
 ## 2026-12-12 — One leveling pace for every skill
 - Request: "make sure the leveling of skills seems right and are equally challenging to level as well as incrementally increasing leveling difficulty". Branch `claude/project-thread-a65ovn`.
 - Audit: new `tools/progression-audit.mjs` costs every skill from the game's data (XP awards, action times, chances, node respawns, unlocks). Before: hours of efficient play to 99 ranged from 28 h (Fishing) and 42 h (Woodcutting) to 940 h (Smithing), 1,000 h (Agility) and 6,600 h (Spirit). Agility, Stamina and Spirit paid flat XP, so later levels took ~10% longer each, forever; Smithing and Fletching paid no more for high bars than for iron.
