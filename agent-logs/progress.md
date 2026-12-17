@@ -4672,3 +4672,10 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Migration applied through Supabase as version 20261216205253 (repo file renamed to match). Live: mount_stock() = 100 each, trigger membership_quotes_mount_supply present, mount_stock not callable by anon.
   - `membership` edge function v31 (verify_jwt false) and `admin` v31 (for the token-horse sales labels in subscriptions.js): every deployed file compared byte for byte with the repo, all identical (7 and 9 files). Both answer 401 to an unsigned POST, so they start. Live before the deploy matched origin/main exactly; #623 (merged meanwhile) changes no function code.
   - Not checked live: a real token-horse quote and payment (needs a funded wallet).
+
+### 2026-12-17 UTC · Two-handed metal hammers
+
+- Implemented nine forged profiles in 3b3a290fda48bfe903eb1cc26b35658361955411 on codex/metal-mauls. The starter retains its previous iron template. Removed the duplicate iron override so the forge and hunter select the same new Iron Hammer. No changes to stats, inputs, crafting or character data.
+- Production build and two-client smoke passed. All nine profiles were unique and face-connected. All 57 other hammer models matched. The original model used 24,912 triangles. The new held models use 32,464 to 46,276 with the existing greedy mesher. Phone performance remains unmeasured.
+- Reflection on recent fitting and test failures. Add a shared model comparison helper that compares voxel buffers and placement data independently of the constructor. Verify against the original starter hammer and an intentionally changed cell. No policy change.
+- Full suite and village verification tracked in the review. Awaiting visual approval. No deployment.

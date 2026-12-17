@@ -2179,3 +2179,7 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - 13:26 UTC, iteration 3. The sheath sequence never started in the harness. `beginStow` needs `idleArm >= 5`. Set `idleArm = 6` in the harness only. The draw and sheath renders worked. No game change.
 - 13:31 UTC, iteration 3. The new test failed for the Hellrend Greatsword: 1.98 reach behind the hunter. It is a 2.6-long two-handed blade typed onesword and cannot hang from a belt without dragging. Moved it to back carry (`BACK_CARRIED`). Added a test.
 - 13:36 UTC, iteration 4. The mace reach bound (< 0.5) failed for the Morrowhammer (0.59). Long mauls must lean back to clear the ground; the bound was too strict, not the carry. Replaced it with "natural lean, or just clear of the ground". All 61 hip kinds passed on three armor sets.
+
+### 2026-12-17 06:26 UTC · Metal mauls · iteration 1
+
+- The scratch comparison of the starter hammer reported "AssertionError [ERR_ASSERTION]: hammer". The two checkouts have different VoxelModel prototypes. Compared the model fields and complete typed arrays across the two checkouts to isolate data changes. All 57 non-target hammers matched.
