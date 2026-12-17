@@ -4692,3 +4692,17 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 
 - Changed the shared gold deposit Mining requirement from 40 to 30. Gold smelting and +3 upgrades still require Smithing 40; gold spawn odds and rewards are unchanged.
 - Ten focused tests passed, including a World 1 WebSocket check that refuses a level 29 hunter, then awards and saves gold ore at level 30. The client Mining and Smithing unlock tests cover the separate thresholds. Release checks are tracked in the pull request.
+
+## 2026-12-17 — Deepwell Mining Camp (storage vault + smelting forge)
+
+- Request: add a small mining camp to the Deepwell mining area with a player storage vault and a smelting forge.
+- Change: new `src/world/deepwellCamp.js` stands the camp on open sand north of the Great Dig's ramp (x -74, z 465.5), past the miners' yard. It has a tent, a campfire, supply crates, an ore heap, the **Deepwell Vault** and the **Deepwell Forge**.
+  - The vault is a storage crate added to `world.storageCrates()`, so it opens the same shared storage as Oakhollow, Falenstine and Gilantre.
+  - The forge is added to `world.smelters`, so F or a click opens the same smelting panel as Bram's Forge, with sparks and smoke.
+  - `desert.js` keeps the clearing before the cactus/scrub scatter and places the camp after the mine dressing. The world map marks the camp.
+  - Static scenery built the same way on every client: every World 1 player sees the same camp. No server or database change.
+- Verification:
+  - `npm run build` ok; `npm test` 2058/2058 (3 new in tests/deepwell-camp.test.js); `node server/scripts/smoke.mjs` ok.
+  - Browser (local guest, vite :4190, since stopped): the camp renders. F at the forge opened the smithy smelting panel (smithyNear true). F at the vault opened storage (activeCrate "Deepwell Vault").
+  - Walking W/A/S/D through the camp, evade and attack all worked; Oakhollow walking speed was the same.
+- Commit/deploy: on a PR branch; publishes with GitHub Pages after merge.
