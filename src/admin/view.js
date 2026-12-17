@@ -13,8 +13,12 @@ import {
   formatCount,
 } from '../../supabase/functions/_shared/ledger.js';
 import { klvLogoSrc } from '../ui/klvLogo.js';
+import { foldHtml, pickHtml } from './fold.js';
 
-const RENDER_CAP = 200;
+/** How many table rows a page draws at once; the viewer picks more with the Show drop-down. */
+export const LIMITS = [25, 50, 100, 200];
+export const DEFAULT_LIMIT = 50;
+const limitOf = (ui) => (LIMITS.includes(Number(ui?.limit)) ? Number(ui.limit) : DEFAULT_LIMIT);
 
 export function esc(value) {
   return String(value ?? '').replace(/[&<>"']/g, (ch) => ({
@@ -67,11 +71,32 @@ function sheet(title, kicker, body) {
   </section>`;
 }
 
+/** The time window as one drop-down instead of a row of buttons. */
 export function windowsHtml(ui) {
-  return WINDOWS.map((item) => {
-    const on = ui.window === item.id ? ' on' : '';
-    return `<button type="button" class="seg${on}" data-window="${esc(item.id)}">${esc(item.label)}</button>`;
-  }).join('');
+  return `<label class="pick-label"><span>Window</span>${pickHtml('data-window-pick', WINDOWS.map((item) => [item.id, item.label]), ui.window || 'all', 'Time window')}</label>`;
+}
+
+const SORTS = [
+  ['updated', 'Last written'],
+  ['name', 'Name'],
+  ['class', 'Path'],
+  ['level', 'Level'],
+  ['gold', 'Gold'],
+  ['kills', 'Slain'],
+];
+
+/** Show N and, for hunters, Sort by: the table header buttons are hidden on a phone, so this is the way to sort there. */
+function listBar(ui, shown, total, noun, { sort = false } = {}) {
+  const limit = pickHtml('data-limit-pick', LIMITS.map((n) => [n, String(n)]), limitOf(ui), `${noun} to show`);
+  const sorter = sort
+    ? `<label class="pick-label"><span>Sort</span>${pickHtml('data-sort-pick', SORTS, ui.sort || 'updated', 'Sort by')}</label>
+      <button type="button" class="seg dir" data-sort="${esc(ui.sort || 'updated')}" aria-label="Reverse the order">${ui.dir === 'asc' ? '↑ Low first' : '↓ High first'}</button>`
+    : '';
+  return `<div class="list-bar">
+    <label class="pick-label"><span>Show</span>${limit}</label>
+    ${sorter}
+    <em>${esc(formatCount(shown))} of ${esc(formatCount(total))} ${esc(noun)}</em>
+  </div>`;
 }
 
 export function chipsHtml(ui) {
@@ -176,19 +201,26 @@ function ledgerTab(model, ui) {
   const trafficCard = ui.canPromote
     ? '<button type="button" class="card" data-tab="traffic"><span>Traffic</span><b>Visits</b><small>Visitors, new vs returning, sources</small></button>'
     : '';
+  const tools = ui.canPromote
+    ? foldHtml({ id: 'dash-tools', title: 'Master tools', kicker: 'Shortcuts', meta: '3 pages', cls: 'fold-cards', body: () => `<div class="cards quick-cards">${trafficCard}${balanceCard}${spawnCard}</div>` })
+    : '';
+  const sub = ui.subscriptions;
+  const sales = sub
+    ? foldHtml({ id: 'dash-sales', title: 'Sales', kicker: 'Gate Pass', meta: `${formatCount(sub.active)} active · ${usd(sub.usdTotal)}`, cls: 'fold-cards', phone: true, body: () => `${subscriptionCards(ui.subscriptions)}` })
+    : '';
+  const realms = view.realms.filter((row) => row.n);
+  const first = !sub;
   return `${cards(model)}
-    ${trafficCard}
-    ${balanceCard}
-    ${spawnCard}
-    ${subscriptionCards(ui.subscriptions)}
+    ${tools}
+    ${sales}
     <div class="split">
-      ${sheet('Paths', 'Characters', barList(view.classes, 'n', 'data-class', ui.classId))}
-      ${sheet('Levels', 'Characters', barList(view.levels, 'n', 'data-band', ui.band))}
+      ${foldHtml({ id: 'dash-paths', title: 'Paths', kicker: 'Characters', meta: plural(view.classes.length, 'class', 'classes'), phone: first, body: () => barList(view.classes, 'n', 'data-class', ui.classId) })}
+      ${foldHtml({ id: 'dash-levels', title: 'Levels', kicker: 'Characters', meta: plural(view.levels.filter((row) => row.n).length, 'band'), body: () => barList(view.levels, 'n', 'data-band', ui.band) })}
     </div>
-    ${sheet('Account activity', 'Daily active accounts', activity)}
+    ${foldHtml({ id: 'dash-activity', title: 'Account activity', kicker: 'Daily active accounts', meta: `${formatCount((view.activity || []).reduce((sum, day) => sum + day.active, 0))} active days · 14d`, body: activity })}
     <div class="split">
-      ${sheet('Realms', 'Where a hunter stands', barList(view.realms.filter((row) => row.n), 'n', 'data-realm', ui.realm))}
-      ${sheet('Latest writing', 'Open a hunter', `<div class="recents">${rows}</div>`)}
+      ${foldHtml({ id: 'dash-realms', title: 'Realms', kicker: 'Where a hunter stands', meta: plural(realms.length, 'realm'), body: () => barList(realms, 'n', 'data-realm', ui.realm) })}
+      ${foldHtml({ id: 'dash-latest', title: 'Latest writing', kicker: 'Open a hunter', meta: latest[0] ? `${latest[0].name} · ${ago(latest[0].updatedAt, model.now)}` : 'None yet', body: `<div class="recents">${rows}</div>` })}
     </div>
     ${staffSheet(model, ui)}`;
 }
@@ -200,8 +232,9 @@ function staffBadge(player) {
 function staffSheet(model, ui) {
   if (!ui.canPromote) return '';
   const mods = (model.staff || []).filter((row) => row.role === 'moderator');
+  const fold = (body) => foldHtml({ id: 'dash-staff', title: 'Moderators', kicker: 'Staff', meta: plural(mods.length, 'moderator'), body });
   if (!mods.length) {
-    return sheet('Moderators', 'Staff', '<p class="empty">No moderators yet. Open a hunter and tap Make moderator.</p>');
+    return fold('<p class="empty">No moderators yet. Open a hunter and tap Make moderator.</p>');
   }
   const rows = mods.map((row) => {
     const player = model.players.find((item) => item.email === row.email);
@@ -214,7 +247,7 @@ function staffSheet(model, ui) {
     }
     return `<div class="recent"><b>${esc(row.email)}</b><span>Moderator</span></div>`;
   }).join('');
-  return sheet('Moderators', 'Staff', `<div class="recents">${rows}</div>`);
+  return fold(`<div class="recents">${rows}</div>`);
 }
 
 function sortHead(label, key, ui) {
@@ -246,8 +279,9 @@ function accessFacts(player, now = Date.now()) {
   </section>`;
 }
 
-function accountsTab(model) {
-  const rows = model.players.filter((player) => player.kind === 'account');
+function accountsTab(model, ui) {
+  const all = model.players.filter((player) => player.kind === 'account');
+  const rows = all.slice(0, limitOf(ui));
   const body = rows.length ? rows.map((player) => {
     const wallet = player.walletAddress ? 'Connected' : '—';
     const paid = player.paidExpiresAt > model.now ? 'Active' : '—';
@@ -261,15 +295,16 @@ function accountsTab(model) {
       <td data-label="Gate Pass">${esc(gate)}<small>${esc(dateLabel(player.membershipExpiresAt))}</small></td>
     </tr>`;
   }).join('') : '<tr><td colspan="5" class="empty">No email accounts in this slice.</td></tr>';
-  return `<div class="table-wrap mg-frame">
+  return `${listBar(ui, rows.length, all.length, 'accounts')}<div class="table-wrap mg-frame">
     <table class="hunters account-table"><thead><tr>
       <th>Account</th><th>Wallet</th><th>Paid subscription</th><th>10-day pass</th><th>Gate Pass</th>
     </tr></thead><tbody>${body}</tbody></table>
-  </div><p class="more">${rows.length.toLocaleString()} email accounts. Select a row for full account and hunter details.</p>`;
+  </div><p class="more">${all.length.toLocaleString()} email accounts${all.length > rows.length ? `, the first ${rows.length.toLocaleString()} shown (pick more with Show)` : ''}. Select a row for full account and hunter details.</p>`;
 }
 
 function huntersTab(model, ui) {
-  const rows = model.players.slice(0, RENDER_CAP);
+  const cap = limitOf(ui);
+  const rows = model.players.slice(0, cap);
   const body = rows.length
     ? rows.map((player) => `<tr class="${player.id === model.selected?.id ? 'on' : ''}" data-player="${esc(player.id)}">
         <td data-label="Hunter"><b>${esc(player.name)}</b><small>${esc(player.sub)}</small>${staffBadge(player)}</td>
@@ -280,10 +315,10 @@ function huntersTab(model, ui) {
         <td data-label="Wrote">${esc(ago(player.updatedAt, model.now))}</td>
       </tr>`).join('')
     : '<tr><td colspan="6" class="empty">No hunters in this slice.</td></tr>';
-  const more = model.players.length > RENDER_CAP
-    ? `<p class="more">Showing the first ${RENDER_CAP}. Narrow the slice to see the rest.</p>`
+  const more = model.players.length > cap
+    ? `<p class="more">Showing the first ${cap}. Pick more with Show, or narrow the slice.</p>`
     : '';
-  return `<div class="table-wrap mg-frame">
+  return `${listBar(ui, rows.length, model.players.length, 'hunters', { sort: true })}<div class="table-wrap mg-frame">
     <table class="hunters">
       <thead><tr>
         ${sortHead('Hunter', 'name', ui)}
@@ -314,16 +349,17 @@ function coffersTab(model, ui) {
       ${card('Median', view.median, 'data-tab="coffers"', 'per account')}
     </div>
     <div class="split">
-      ${sheet('Purses', 'Accounts', barList(view.buckets, 'n', 'data-bucket', ui.bucket))}
-      ${sheet('Heaviest purses', 'Open a hunter', `<div class="recents">${rows}</div>`)}
+      ${foldHtml({ id: 'coffers-purses', title: 'Purses', kicker: 'Accounts', meta: plural(view.buckets.filter((row) => row.n).length, 'size'), phone: true, body: () => barList(view.buckets, 'n', 'data-bucket', ui.bucket) })}
+      ${foldHtml({ id: 'coffers-rich', title: 'Heaviest purses', kicker: 'Open a hunter', meta: rich[0] ? `${rich[0].name} · ${formatCount(rich[0].gold)}` : 'None yet', body: `<div class="recents">${rows}</div>` })}
     </div>`;
 }
 
 function bestiaryTab(model, ui) {
   const q = String(ui.query || '').trim().toLowerCase();
-  const rows = model.view.creatures.filter((row) => !q || `${row.name} ${row.id}`.toLowerCase().includes(q));
+  const all = model.view.creatures.filter((row) => !q || `${row.name} ${row.id}`.toLowerCase().includes(q));
   if (!model.view.creatures.length) return sheet('Bestiary', 'Slain', '<p class="empty">No creatures have been slain in this slice.</p>');
-  if (!rows.length) return sheet('Bestiary', 'Slain', '<p class="empty">No slain creature matches that search.</p>');
+  if (!all.length) return sheet('Bestiary', 'Slain', '<p class="empty">No slain creature matches that search.</p>');
+  const rows = all.slice(0, limitOf(ui));
   const max = Math.max(...rows.map((row) => row.kills));
   const list = rows.map((row) => {
     const on = ui.creature === row.id ? ' on' : '';
@@ -334,14 +370,14 @@ function bestiaryTab(model, ui) {
       <i></i>
     </button>${open}</div>`;
   }).join('');
-  return sheet('Bestiary', 'Click a creature to keep only its hunters', `<div class="beasts">${list}</div>`);
+  return `${listBar(ui, rows.length, all.length, 'creatures')}${sheet('Bestiary', 'Click a creature to keep only its hunters', `<div class="beasts">${list}</div>`)}`;
 }
 
 function pathsTab(model, ui) {
-  const groups = ['warrior', 'ranger', 'mage'].map((classId) => {
+  const groups = ['warrior', 'ranger', 'mage'].map((classId, index) => {
     const paths = model.view.paths.filter((path) => path.classId === classId);
     const cls = CLASS_DEFS[classId];
-    const items = paths.map((path) => {
+    const items = () => paths.map((path) => {
       const on = ui.pathId === path.id ? ' on' : '';
       return `<button type="button" class="bar${on}" data-path="${esc(path.id)}" style="--p:${pct(path.n, Math.max(1, ...paths.map((item) => item.n)))}%">
         <span>${esc(path.name)}</span>
@@ -349,17 +385,24 @@ function pathsTab(model, ui) {
         <i></i>
       </button>`;
     }).join('');
-    return `<section class="sheet mg-frame" style="--ink:${esc(cls.color)}">
-      <header><span>${esc(cls.name)}</span><h2>${esc(cls.name)}</h2></header>
-      <div class="bars">${items}</div>
-    </section>`;
+    const hunters = paths.reduce((sum, path) => sum + (path.n || 0), 0);
+    return foldHtml({
+      id: `paths-${classId}`,
+      title: cls.name,
+      kicker: `${paths.length} paths`,
+      meta: `${formatCount(hunters)} sworn`,
+      style: `--ink:${cls.color}`,
+      phone: index === 0,
+      body: () => `<div class="bars">${items()}</div>`,
+    });
   }).join('');
-  const skills = sheet('Trades', 'Levels gained above 1', barList(
-    model.view.skills.map((skill) => ({ ...skill, name: skill.name })),
-    'gained',
-    'data-skill',
-    '',
-  ));
+  const skills = foldHtml({
+    id: 'paths-trades',
+    title: 'Trades',
+    kicker: 'Levels gained above 1',
+    meta: plural(model.view.skills.length, 'trade'),
+    body: () => barList(model.view.skills.map((skill) => ({ ...skill, name: skill.name })), 'gained', 'data-skill', ''),
+  });
   return `<div class="split paths">${groups}</div>${skills}`;
 }
 
@@ -414,38 +457,47 @@ export function subscriptionCards(sub) {
 
 /** Every real-money purchase, newest first. */
 export function purchaseLogHtml(sub) {
-  const rows = (sub.purchases || []).map((p) => `<tr>
+  const rows = () => (sub.purchases || []).map((p) => `<tr>
       <td data-label="When"><b>${esc(when(p.at))}</b></td>
       <td data-label="Bought"><b>${esc(p.label)}</b></td>
       <td data-label="Paid"><b>${tokenImg(p.symbol)}${esc(p.amount)} ${esc(p.symbol)}</b><small>${p.usd == null ? '—' : esc(usd(p.usd))}</small></td>
       <td data-label="Account"><b>${esc(p.hunter || '—')}</b><small>${esc(p.email || p.userId || '—')}</small></td>
       <td data-label="Transaction">${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer"><code>${esc(shortTx(p.tx))}</code></a>` : '—'}</td>
     </tr>`).join('');
-  return `<section class="sheet mg-frame purchase-sheet">
-    <header><span>In-game purchases</span><h2>Purchase log</h2></header>
-    <div class="table-wrap"><table class="hunters purchase-table"><thead><tr>
+  return foldHtml({
+    id: 'sub-log',
+    title: 'Purchase log',
+    kicker: 'In-game purchases',
+    meta: plural((sub.purchases || []).length, 'purchase'),
+    cls: 'purchase-sheet',
+    body: () => `<div class="table-wrap"><table class="hunters purchase-table"><thead><tr>
       <th>When</th><th>Bought</th><th>Paid</th><th>Account</th><th>Transaction</th>
-    </tr></thead><tbody>${rows || '<tr><td colspan="5" class="empty">No purchases yet.</td></tr>'}</tbody></table></div>
-    <p class="empty">Gate Pass terms and character slots paid in KLV, CRO, SOL or DASH, verified on-chain. The dollar price is the one quoted at checkout. Open a transaction to see it on the token's explorer.</p>
-  </section>`;
+    </tr></thead><tbody>${rows() || '<tr><td colspan="5" class="empty">No purchases yet.</td></tr>'}</tbody></table></div>
+    <p class="empty">Gate Pass terms and character slots paid in KLV, CRO, SOL or DASH, verified on-chain. The dollar price is the one quoted at checkout. Open a transaction to see it on the token's explorer.</p>`,
+  });
 }
 
 /** Every account with a Gate Pass (active or ended) or a purchase. */
 export function subscribersHtml(sub) {
   const status = (r) => (r.status === 'active' ? `Active · ${plural(r.daysLeft, 'day')} left` : r.status === 'ended' ? 'Ended' : 'No Gate Pass');
-  const rows = (sub.subscribers || []).map((r) => `<tr>
+  const list = sub.subscribers || [];
+  const rows = () => list.map((r) => `<tr>
       <td data-label="Account"><b>${esc(r.hunter || '—')}</b><small>${esc(r.email || r.userId)}</small></td>
       <td data-label="Gate Pass"><b>${esc(status(r))}</b><small>${r.expiresAt ? `${r.status === 'active' ? 'Ends' : 'Ended'} ${esc(when(r.expiresAt))}` : ''}</small></td>
       <td data-label="Kind"><b>${esc(r.kind === 'paid' ? 'Paid' : r.kind === 'free' ? 'Free pass' : '—')}</b></td>
       <td data-label="Spent"><b>${esc(usd(r.usd))}</b><small>${esc(formatCount(r.gatepassBuys))} Gate Pass · ${esc(plural(r.slotBuys, 'slot'))}${r.mountBuys ? ` · ${esc(plural(r.mountBuys, 'mount'))}` : ''}${r.tokens.length ? ` · ${esc(r.tokens.join(', '))}` : ''}</small></td>
       <td data-label="Last purchase">${r.lastBuy ? `<b>${esc(r.lastBuy.label)}</b><small>${esc(when(r.lastBuy.at))} · ${esc(r.lastBuy.symbol)}</small>` : '—'}</td>
     </tr>`).join('');
-  return `<section class="sheet mg-frame subscriber-sheet">
-    <header><span>Gate Pass</span><h2>Subscribers</h2></header>
-    <div class="table-wrap"><table class="hunters subscriber-table"><thead><tr>
+  return foldHtml({
+    id: 'sub-subs',
+    title: 'Subscribers',
+    kicker: 'Gate Pass',
+    meta: `${formatCount(list.filter((r) => r.status === 'active').length)} active · ${formatCount(list.length)} listed`,
+    cls: 'subscriber-sheet',
+    body: () => `<div class="table-wrap"><table class="hunters subscriber-table"><thead><tr>
       <th>Account</th><th>Gate Pass</th><th>Kind</th><th>Spent</th><th>Last purchase</th>
-    </tr></thead><tbody>${rows || '<tr><td colspan="5" class="empty">No subscribers yet.</td></tr>'}</tbody></table></div>
-  </section>`;
+    </tr></thead><tbody>${rows() || '<tr><td colspan="5" class="empty">No subscribers yet.</td></tr>'}</tbody></table></div>`,
+  });
 }
 
 export function subscriptionsHtml(ui) {
@@ -461,10 +513,7 @@ export function subscriptionsHtml(ui) {
     return `<div class="bar" style="--p:${w}%"><span>${esc(m.key)}</span><b>${esc(usd(m.usd))} · ${esc(plural(m.buys, 'buy'))}${tokens ? ` (${esc(tokens)})` : ''}</b><i></i></div>`;
   }).join('');
   const products = (sub.products || []).map((p) => `<div><dt>${esc(p.label)}</dt><dd>${esc(formatCount(p.buys))} sold · ${esc(usd(p.usd))} · ${esc(formatCount(p.month))} this month</dd></div>`).join('');
-  return `${subscriptionCards(sub)}
-    <section class="sheet mg-frame sub-sheet">
-      <header><span>Gate Pass</span><h2>Subscriptions</h2></header>
-      <dl class="facts">
+  const summary = () => `<dl class="facts">
         <div><dt>Active</dt><dd>${esc(formatCount(sub.active))} (${esc(formatCount(sub.activePaid))} paid, ${esc(formatCount(sub.activeFree))} on a free pass)</dd></div>
         <div><dt>Inactive</dt><dd>${esc(formatCount(sub.inactive))} expired</dd></div>
         <div><dt>Ending within 7 days</dt><dd>${esc(formatCount(sub.expiring7d))}</dd></div>
@@ -475,8 +524,9 @@ export function subscriptionsHtml(ui) {
       <div class="bars">${bars}</div>
       ${tokenTotalsHtml(sub)}
       ${products ? `<h3>Sold by product</h3><dl class="facts">${products}</dl>` : ''}
-      <p class="empty">Months are UTC calendar months. Active means the Gate Pass has not run out yet. Amounts come from the verified on-chain payments recorded in the account system.</p>
-    </section>
+      <p class="empty">Months are UTC calendar months. Active means the Gate Pass has not run out yet. Amounts come from the verified on-chain payments recorded in the account system.</p>`;
+  return `${subscriptionCards(sub)}
+    ${foldHtml({ id: 'sub-summary', title: 'Subscriptions', kicker: 'Gate Pass', meta: `${formatCount(sub.active)} active · ${usd(sub.usdMonth)} in ${sub.month}`, cls: 'sub-sheet', phone: true, body: summary })}
     ${purchaseLogHtml(sub)}
     ${subscribersHtml(sub)}
     ${referralPayoutsHtml(sub.referralPayouts)}`;
@@ -500,15 +550,19 @@ export function referralPayoutsHtml(owed) {
       <input type="text" data-payout-tx="${i}" placeholder="${esc(g.symbol)} payout transaction id" autocomplete="off" spellcheck="false" />
       <button type="button" class="act" data-payout-index="${i}">Mark paid</button>
     </div>`).join('');
-  return `<section class="sheet mg-frame payout-sheet">
-    <header><span>Referrals</span><h2>Referral payouts owed</h2></header>
-    <p class="empty">Send each line to the wallet shown (the referrer's current payout wallet for that token), then paste the transaction id and mark it paid. Players see it as received.</p>
-    <div class="recents">${rows || '<p class="empty">Nothing owed right now.</p>'}</div>
-  </section>`;
+  return foldHtml({
+    id: 'sub-payouts',
+    title: 'Referral payouts owed',
+    kicker: 'Referrals',
+    meta: owed.length ? `${formatCount(owed.length)} to pay` : 'Nothing owed',
+    cls: 'payout-sheet',
+    body: `<p class="empty">Send each line to the wallet shown (the referrer's current payout wallet for that token), then paste the transaction id and mark it paid. Players see it as received.</p>
+    <div class="recents">${rows || '<p class="empty">Nothing owed right now.</p>'}</div>`,
+  });
 }
 
 export function passCodesHtml(ui) {
-  const rows = (ui.passCodes || []).map((pass) => {
+  const rows = () => (ui.passCodes || []).map((pass) => {
     const status = pass.redeemed_at
       ? `Redeemed ${new Date(pass.redeemed_at).toLocaleString()}`
       : 'Ready to redeem';
@@ -521,19 +575,20 @@ export function passCodesHtml(ui) {
   const issued = ui.newPassCode
     ? `<div class="issued-pass"><span>New code — copy it now. It is only shown once.</span><code>${esc(ui.newPassCode)}</code><button type="button" class="act" data-copy="${esc(ui.newPassCode)}">Copy free pass code</button></div>`
     : '';
+  const codes = ui.passCodes || [];
+  const ready = codes.filter((pass) => !pass.redeemed_at).length;
   return `<section class="sheet mg-frame pass-admin">
     <header><span>Guild master tools</span><h2>10-day free passes</h2></header>
     <p class="empty">Issue a single-use code. Each code adds 10 days to the player's Gate Pass and can be redeemed by one game account.</p>
     <button type="button" class="act" data-issue-passcode ${ui.passCodeBusy ? 'disabled' : ''}>${ui.passCodeBusy ? 'Creating code…' : 'Issue 10-day free pass code'}</button>
     ${issued}
-    <h3>Issued codes</h3>
-    <div class="recents">${rows || '<p class="empty">No free pass codes have been issued yet.</p>'}</div>
-  </section>`;
+  </section>
+  ${foldHtml({ id: 'passes-codes', title: 'Issued codes', kicker: 'Free passes', meta: `${formatCount(ready)} ready · ${formatCount(codes.length - ready)} redeemed`, open: true, phone: true, body: () => `<div class="recents">${rows() || '<p class="empty">No free pass codes have been issued yet.</p>'}</div>` })}`;
 }
 
 export function stageHtml(model, ui) {
   if (!model) return '<p class="empty">Opening the guild record…</p>';
-  if (ui.tab === 'accounts') return accountsTab(model);
+  if (ui.tab === 'accounts') return accountsTab(model, ui);
   if (ui.tab === 'hunters') return huntersTab(model, ui);
   if (ui.tab === 'coffers') return coffersTab(model, ui);
   if (ui.tab === 'bestiary') return bestiaryTab(model, ui);

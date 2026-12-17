@@ -8,6 +8,8 @@ import { toonMaterial } from '../engine/materials.js';
 import { buildMaterialModel } from '../entities/gearModels.js';
 import { buildRingModel } from '../entities/ringModels.js';
 import { goodsVoxels } from '../world/gatherModels.js';
+import { animateHorse, buildHorseModel, disposeHorseModel, layReins } from '../world/horseModels.js';
+import { animatePet, buildPetModel } from '../world/petModels.js';
 import { GOODS, HEADS_PER_BAR, isFishGood } from '../data/gathering.js';
 import { headIdFor } from '../data/fletching.js';
 import { craftSkillLabel, craftSkillOf, isFletchedBow } from '../data/bowyer.js';
@@ -39,6 +41,8 @@ export function buildSubject(spec, silhouette) {
   let pitch = 0.26;
 
   let bustHead = null;
+  // Horses and pets share their geometry with every other copy in the game: a view of one frees only its own parts.
+  let release = null;
   if (spec.kind === 'monster' || spec.kind === 'monsterPortrait') {
     const built = MONSTER_BUILDERS[spec.id]();
     tilt.add(built.root);
@@ -190,6 +194,22 @@ export function buildSubject(spec, silhouette) {
     tilt.add(h.root);
     yaw = 0.55;
     pitch = 0.16;
+  } else if (spec.kind === 'mount') {
+    // The riding stable's horses, standing still (the admin Content tab).
+    const horse = buildHorseModel(spec.id);
+    animateHorse(horse, 2.2, 0, 0, { still: true });
+    layReins(horse, null);
+    tilt.add(horse.root);
+    release = () => disposeHorseModel(horse);
+    yaw = 0.95;
+    pitch = 0.16;
+  } else if (spec.kind === 'pet') {
+    const pet = buildPetModel(spec.id);
+    animatePet(pet, 0.6, { speed: 0 });
+    tilt.add(pet.root);
+    release = () => {};
+    yaw = 0.9;
+    pitch = 0.16;
   } else if (spec.kind === 'set') {
     const extra = setById(spec.id).tier === 'metal' ? 'shield' : setById(spec.id).tier === 'cloth' ? 'book' : null;
     const h = buildHumanoid({ armor: Object.fromEntries([...CORE_SLOTS, ...(extra ? [extra] : [])].map((s) => [s, spec.id])) });
@@ -231,10 +251,14 @@ export function buildSubject(spec, silhouette) {
     });
   }
   const fit = spec.kind === 'monster' ? (spec.id === 'volcanum' ? 0.52 : spec.id === 'grandiose' ? 0.5 : spec.id === 'darksycledragon' ? 0.78 : spec.id === 'snowyeti' ? 0.74 : spec.id === 'yetiking' ? 0.6 : spec.id === 'trex' ? 0.5 : spec.id === 'oasiscroc' ? 0.62 : spec.id === 'tiger' || spec.id === 'raptor' ? 0.78 : spec.id === 'demonknight' || spec.id === 'holyknight' ? 0.7 : 0.82) : spec.kind === 'set' || spec.kind === 'hunter' ? 0.9 : 1;
-  return { spin, radius: Math.max(0.1, sphere.radius * fit), yaw, pitch };
+  return { spin, radius: Math.max(0.1, sphere.radius * fit), yaw, pitch, release };
 }
 
 function disposeSubject(s) {
+  if (s.release) {
+    s.release();
+    return;
+  }
   s.spin.traverse((o) => {
     if (o.isMesh && o.geometry) o.geometry.dispose();
   });
