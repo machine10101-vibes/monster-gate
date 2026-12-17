@@ -290,9 +290,9 @@ test('the landing has no blank shots or placeholder notes: every figure shows a 
   // The trailer slot plays the game's teaser clip.
   assert.match(landing, /<video controls playsinline preload="none" poster="\.\/brand\/loading-poster\.jpg"[\s\S]*?<source src="\.\/brand\/loading\.mp4" type="video\/mp4" \/>/);
   assert.ok(existsSync(new URL('../public/brand/loading.mp4', import.meta.url)));
-  // Four classes, as in the game and the tour.
-  assert.match(landing, /<h2>Warrior, Ranger, Mage or Paladin<\/h2>/);
-  assert.equal(COPY.combat.heading, 'Warrior, Ranger, Mage or Paladin');
+  // Five classes, as in the game and the tour.
+  assert.match(landing, /<h2>Warrior, Ranger, Mage, Paladin or Rogue<\/h2>/);
+  assert.equal(COPY.combat.heading, 'Warrior, Ranger, Mage, Paladin or Rogue');
   assert.equal(COPY.crafting.mediaNote, undefined);
   assert.equal(COPY.multiplayer.mediaNote, undefined);
   assert.equal(COPY.crafting.media.src, './site/gather.jpg');

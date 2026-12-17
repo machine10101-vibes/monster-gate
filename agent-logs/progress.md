@@ -4672,6 +4672,9 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Migration applied through Supabase as version 20261216205253 (repo file renamed to match). Live: mount_stock() = 100 each, trigger membership_quotes_mount_supply present, mount_stock not callable by anon.
   - `membership` edge function v31 (verify_jwt false) and `admin` v31 (for the token-horse sales labels in subscriptions.js): every deployed file compared byte for byte with the repo, all identical (7 and 9 files). Both answer 401 to an unsigned POST, so they start. Live before the deploy matched origin/main exactly; #623 (merged meanwhile) changes no function code.
   - Not checked live: a real token-horse quote and payment (needs a funded wallet).
+  - PR #624 (head 2e556724): CI test-and-build, verify, verify-xp-persistence all success. Squash-merged as d0386ac4.
+  - Merge commit checks: build-and-publish success, verify success, Supabase Preview success (local and live migration versions now agree). GitHub Pages deployment of gh-pages f3e8a974 ("Publish Monster Gate d0386ac4"): success. World 1 (Render) not redeployed: no server/ changes.
+  - monstergate.online itself is not reachable from this sandbox, so the live page was not opened.
 
 ### Cinderfall Dragonite armor · 2026-12-17 UTC
 
@@ -4688,6 +4691,22 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Reflection on recent fitting and test failures. Add a shared model comparison helper that compares voxel buffers and placement data independently of the constructor. Verify against the original starter hammer and an intentionally changed cell. No policy change.
 - Full suite and village verification tracked in the review. Awaiting visual approval. No deployment.
 
+### Rogue class · 2026-12-17 UTC
+
+- Branch `claude/hunter-enchantment-system-dmd2ji`. Task list and shared ids: `agent-logs/handoffs/rogue-class.md`.
+- Built: a fifth class (stamina, leather, Backstab passive: double melee damage from behind with a dagger, one-handed sword or one-handed mace); 14 trainer skills and three 9-talent paths (Assassin, Swiftblade, Shadow) with capstones Death Mark, Thousand Cuts, Shadow Dance; Stealth (faded figure on every screen, monsters lose the hunter, broken by a blow given or taken); 33 daggers (9 metals, 23 monster lines, the starter) with models, icons, forge and catalog entries; footpad starter set and dagger; trainers in Oakhollow, Gilantre and Falenstine; the class quest line from level 1 to the late roads; 41 skill icons and cast poses; World 1 hit bounds, arena backstab, hidden hunters skipped by server-steered monsters; class lists on client, server and persistence; `create_character` migration; class picker, talent window, guide lines, landing and site copy.
+- Verification (all run on the final tree):
+  - `npm test`: 2094 pass, 0 fail (client and server).
+  - `npm run test:persistence`: 62 pass, 0 fail.
+  - `npm run build`: ok. `node server/scripts/smoke.mjs`: "smoke ok: two clients … move + chat in sync, /healthz ok". `node tests/quest-check.mjs`: exit 0.
+  - Two browser clients on a local World 1 (Ann a new Rogue, Bea a Warrior): Ann is created with the footpad set and dagger; Bea sees class rogue and the dagger; under Stealth both screens draw all 18 body meshes faded and Bea's copy carries the same timer; 16 of 17 active skills were cast and replayed on Bea with no page or console errors (Shadowstep needs a foe in reach and was refused, as designed); a blow of 10 from the front and 19 from behind on a World 1 slime, the server took both (27 health to 0) and Bea received the `stab` flourish.
+  - Pictures: `agent-logs/rogue-shots/` (class picker, talent window, both screens before and under Stealth, the Oakhollow camp, daggers, icons, poses).
+- Not checked: PvP backstab in a live arena match (unit test only); the Gilantre and Falenstine trainers in a browser (placement tests only); phone performance; anything on the live site.
+- Release (user: "Merge and publish"):
+  - Live `create_character` before: same as the repo body apart from comments and spacing (whitespace-free md5 67e34434… on both sides), only `rogue` new.
+  - Migration applied through Supabase as version 20261217113522; repo file renamed to match. Live body now byte-identical to the repo (md5 c022c038…); still security definer, search_path empty, executable by service_role only (not anon or authenticated).
+  - Mounts: the user confirmed they go by overall hunter level, which the code already does (Bay 50, Alpha and the four token warhorses 99). No change.
+- Known gap, left alone: the guild-master ledger (`supabase/functions/_shared/ledger.js`, `src/admin/view.js`) names only Warrior, Ranger and Mage; Paladins and Rogues show as Unsworn there.
 ### 2026-12-17 UTC · Gold mining level 30
 
 - Changed the shared gold deposit Mining requirement from 40 to 30. Gold smelting and +3 upgrades still require Smithing 40; gold spawn odds and rewards are unchanged.

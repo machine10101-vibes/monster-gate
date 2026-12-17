@@ -537,9 +537,9 @@ export const MONSTERS = [
 export const CORE_SLOTS = ['helm', 'chest', 'arms', 'legs', 'boots'];
 export const ARMOR_SLOTS = [...CORE_SLOTS, 'shield', 'book', 'quiver', 'neck', 'ring', 'cape'];
 export const SLOT_LABEL = { helm: 'Helm', chest: 'Chest', arms: 'Gloves', legs: 'Legs', boots: 'Boots', shield: 'Shield', book: 'Spell Book', quiver: 'Quiver', neck: 'Necklace', ring: 'Ring', cape: 'Cape', ammo: 'Arrows' };
-export const WEAPON_ORDER = ['onesword', 'twosword', 'dual', 'hammer', 'twohammer', 'twoaxe', 'spear', 'staff', 'wand', 'shortbow', 'longbow', 'crossbow', 'scythe'];
+export const WEAPON_ORDER = ['onesword', 'dagger', 'twosword', 'dual', 'hammer', 'twohammer', 'twoaxe', 'spear', 'staff', 'wand', 'shortbow', 'longbow', 'crossbow', 'scythe'];
 export const WEAPON_LABEL = {
-  onesword: 'One-Hand Sword', twosword: 'Two-Hand Sword', dual: 'Dual Swords', hammer: 'One-Handed Hammer', twohammer: 'Two-Handed Hammer', twoaxe: 'Two-Handed Axe', spear: 'Spear', staff: 'War Staff', wand: 'Wand',
+  onesword: 'One-Hand Sword', dagger: 'Dagger', twosword: 'Two-Hand Sword', dual: 'Dual Swords', hammer: 'One-Handed Hammer', twohammer: 'Two-Handed Hammer', twoaxe: 'Two-Handed Axe', spear: 'Spear', staff: 'War Staff', wand: 'Wand',
   shortbow: 'Short Bow', longbow: 'Long Bow', crossbow: 'Crossbow', scythe: 'Scythe', pickaxe: 'Pickaxe', hatchet: 'Hatchet',
 };
 export const TIER_LABEL = { metal: 'Metal', leather: 'Leather', cloth: 'Cloth' };
@@ -656,7 +656,8 @@ function weapon(id, wtype, name, monster, desc, recipe, it, extra = {}) {
   const ranged = it.kind === 'ranged';
   const third = ranged ? ['Shot', it.shotLabel || 'Arrow'] : ['Reach', it.reach.toFixed(1)];
   const { shotLabel: _shot, ...rest } = it;
-  const stats = [['Damage', it.dmg], third, ['Style', STYLE_LABEL[it.style]]];
+  // A dagger is held like a sword (shield or empty off hand) but its sheet reads as what it is.
+  const stats = [['Damage', it.dmg], third, ['Style', wtype === 'dagger' ? 'One-Handed' : STYLE_LABEL[it.style]]];
   if (extra.reqLevel) stats.push(['Requires', `Strength ${extra.reqLevel}`]);
   if (extra.reqSmith) stats.push(['Smithing', extra.reqSmith]);
   return {
@@ -1486,6 +1487,38 @@ for (const g of GEAR.filter(g => g.type === 'weapon' && g.wtype === 'hammer' && 
   g.name = g.item.name = 'Dawnspire Judgment';
   g.desc = 'The Holy Knight\'s own great hammer: a block of rune-cut stone in a gold frame on a banded bronze haft, every rune lit blue. The knight drops it one kill in two hundred, or a smith can copy it.';
 }
+/**
+ * Daggers, one for every monster line: the Rogue's blade, open to anyone who can hold a sword. Each is forged the
+ * way its line's one-handed hammer is (the same kinds of parts or bars and the same Strength), for a smaller
+ * recipe. Quick and short: about DAGGER_DAMAGE of the line's sword a blow, at a faster swing.
+ */
+const DG = (dmg, blurb) => M('swordshield', dmg, 2.0, 1.6, 0.3, 0.11, 5, 2, blurb);
+const BAR_DAGGER = { reqSmith: 30, forgeXp: 28 };
+GEAR.push(
+  weapon('orcdagger', 'dagger', 'Orc Gutting Knife', 'orcscout', 'A thick slab of notched iron ground to a single edge, with the tang wrapped in hide for a grip.', { iron_bar: 2 }, DG(8, 'One-handed. Crude iron, quick in the hand.'), { reqSmith: 15, forgeXp: 28 }),
+  weapon('budgedagger', 'dagger', 'Budgehorn Dirk', 'budgedragon', 'The tip of a budge horn, ivory and ridged, set in a collar of green scale with a hide-bound grip.', { budgehorn: 1, budgescale: 2, budgehide: 1 }, DG(12, 'One-handed. A quick spike of dragon horn.')),
+  weapon('darkdagger', 'dagger', 'Duskhook Dagger', 'darksycledragon', 'A short hooked blade of scythe horn, honed along the inner curve, with a gloom core burning in the guard.', { scythehorn: 1, duskscale: 3, gloomcore: 1 }, DG(23, 'One-handed. A hooked sliver of scythe horn.'), { reqLevel: 20 }),
+  weapon('yetidagger', 'dagger', 'Icicle Dagger', 'snowyeti', 'A single shard of glacier ice, blue at the heart and pale at the edges, frozen into a fur-bound grip with a frostheart in the pommel.', { frostshard: 2, rimefur: 3, frostheart: 1 }, DG(14, 'One-handed. A shard of glacier ice.')),
+  weapon('volcdagger', 'dagger', 'Cinderglass Dagger', VOLC, 'A leaf of knapped cinder scale, flaked along both edges, with a vein of lava down the middle and a hearth core for a pommel.', { cinderscale: 4, lavavein: 1, hearthcore: 1 }, DG(37, 'One-handed. Knapped obsidian with a lava vein.'), { reqLevel: 48 }),
+  weapon('varkdagger', 'dagger', 'Ironhide Gorer', VARK, 'A short, thick tusk, ringed and ivory, driven through a collar of gold-banded chitin, with a sliver of vein crystal in the pommel.', { ironhideplate: 4, varkarntusk: 1, veincrystal: 1 }, DG(43, 'One-handed. A short tusk that gores.'), { reqLevel: 52 }),
+  weapon('morrowdagger', 'dagger', 'Barrow Tine', MORROW, 'A single tine of antler with a short brow tine forking off it for a guard, grave-fire burning in a crack down its length.', { gravebone: 4, morrowantler: 1, gravelight: 1 }, DG(46, 'One-handed. A forked tine of antler.'), { reqLevel: 54 }),
+  weapon('belldagger', 'dagger', 'Tollpoint Dagger', BELLW, 'The last two joints of a crab\'s leg, coral red with a bone-white point, in a collar of barnacled bronze with a small bell for a pommel.', { coralplate: 4, bellclaw: 1, bellbronze: 1 }, DG(43, 'One-handed. The point of a crab\'s leg.'), { reqLevel: 54 }),
+  weapon('velthdagger', 'dagger', 'Rosethorn Stiletto', VELTH, 'One long blackthorn, needle-straight and red at the root, growing out of a crimson bloom on a grip of briar-wound bark.', { briarbark: 4, blackthorn: 1, heartsap: 1 }, DG(46, 'One-handed. A single long thorn.'), { reqLevel: 54 }),
+  weapon('skyrdagger', 'dagger', 'Stormquill Dagger', SKYR, 'A flight feather hardened to a blade, slate barred in white and edged in talon gold, with its copper quill for a grip and a storm eye in the pommel.', { tempesthide: 4, skyrtalon: 1, stormeye: 1 }, DG(48, 'One-handed. A feather with an edge.'), { reqLevel: 55 }),
+  weapon('quagdagger', 'dagger', 'Mirefang', QUAG, 'One yellowed gator tooth as long as a hand, rooted in a knot of moss-slick hide and bound in reed cord, with a bead of marsh gas glowing in the root.', { quaghide: 4, quagfang: 1, quagwisp: 1 }, DG(50, 'One-handed. One great gator tooth.'), { reqLevel: 56 }),
+  weapon('grimdagger', 'dagger', 'Harvester\'s Shear', GRIMH, 'One blade of a pair of sheep shears, a broad rusted triangle honed pale along its edge, on a twine-bound grip with a coal caged in wicker at the pommel.', { grimwicker: 4, grimiron: 1, grimember: 1 }, DG(52, 'One-handed. Half a pair of shears.'), { reqLevel: 56 }),
+  weapon('granddagger', 'dagger', 'Ebbtide Kris', GRAND, 'A wavy blade of nacre that runs like a ripple from guard to point, over a coral-claw guard and a tide-scale grip with an abyssal pearl in the pommel.', { tidescale: 4, coralclaw: 1, abyssalpearl: 1 }, DG(40, 'One-handed. A blade shaped like a ripple.'), { reqLevel: 50 }),
+  weapon('tigerdagger', 'dagger', 'Pouncer\'s Claws', TIGER, 'Two tiger claws bound side by side into one forked blade, on a grip wound in orange and black hide with a tuft of white fur at the collar.', { tigerclaw: 2, tigerskin: 2 }, DG(8, 'One-handed. A pair of claws on one grip.')),
+  weapon('raptordagger', 'dagger', 'Killing Claw', RAPTOR, 'The raptor\'s own killing claw, hooked and ground along the inside, on a scale-wrapped grip with a bone ring at the pommel for a finger.', { raptorclaw: 2, raptorskin: 2 }, DG(12, 'One-handed. A hooked claw with a finger ring.')),
+  weapon('piratedagger', 'dagger', 'Boarding Dirk', PIRATE, 'A straight, narrow steel dirk under a small gold shell guard, in a grip wrapped with brown leather.', { scimitar: 1, pirategold: 2 }, DG(12, 'One-handed. A narrow dirk for close work.')),
+  weapon('curseddagger', 'dagger', 'Deadman\'s Shiv', CURSED, 'A snapped cutlass blade, rusted and blood-stained, jammed into the end of a yellowed bone, with a faint green glow along the break.', { piratebone: 3, pirategold: 1, scimitar: 1 }, DG(12, 'One-handed. A broken blade in a bone grip.'), { reqLevel: 7 }),
+  weapon('sandwormdagger', 'dagger', 'Sandspine Dagger', 'sandworm', 'One slim horn-tusk from the worm\'s flank, tan banded in dark brown, on a grip of ringed worm plate like a length of the worm itself.', { wormplate: 2, sandspine: 2 }, DG(9, 'One-handed. A slim spine from the dunes.')),
+  weapon('scorpiondagger', 'dagger', 'Stingtail Dagger', 'scorpion', 'The scorpion\'s sting, gland and all: a curved barb growing out of the swollen bulb, on a grip of gold-brown tail segments.', { scorpchitin: 2, scorpsting: 1 }, DG(10, 'One-handed. The sting off a scorpion\'s tail.')),
+  weapon('demondagger', 'dagger', 'Hellforged Thorn', DEMON_K, 'A jagged spike of black plate, barbed down one edge, with a red crack glowing along the flat and two short horns for a guard.', { steel_bar: 3 }, DG(17, 'One-handed. A barbed spike of black plate.'), { ...BAR_DAGGER, reqLevel: 11 }),
+  weapon('wardendagger', 'dagger', 'Fieldwarden\'s Dagger', 'keepwarden', 'A straight dagger split down the middle, one half black iron edged in ember red and the other white steel marked in blue, with a guard that turns a different way on each side.', { steel_bar: 4 }, DG(14, 'One-handed. Half of it from each keep.'), { ...BAR_DAGGER, reqLevel: 12 }),
+  weapon('rexdagger', 'dagger', 'Tyrant\'s Toeclaw', REX, 'One grey toe claw of the Tyrant Rex, thick as a wrist at the root, lashed to a knuckle of rex bone with red-striped hide.', { rexbone: 2, rexclaw: 2, rexhide: 1 }, DG(32, 'One-handed. One heavy toe claw.'), { reqLevel: 38 }),
+  weapon('holydagger', 'dagger', 'Dawnspire Misericorde', HOLY_K, 'A slim white blade in a gold guard shaped like a cross, with a blue rune lit down the flat and a cross for a pommel.', { steel_bar: 4 }, DG(19, 'One-handed. A slim rune-lit blade.'), BAR_DAGGER),
+);
 // Every piece of Budge gear, weapon or armor, needs one Giant Budge Horn from the Giant Budge Dragon. The Green
 // Budge Dragons drop everything else. Added after the two-handed variants so each recipe needs exactly one.
 for (const g of GEAR) {
@@ -1512,11 +1545,12 @@ GEAR.push(
  * Issued, not forged, so they carry no recipe.
  */
 export const STARTER = 'starter';
-export const CLASS_STARTER_WEAPON = { paladin: 'squirehammer', mage: 'apprenticewand', ranger: 'hunterbow' };
+export const CLASS_STARTER_WEAPON = { paladin: 'squirehammer', mage: 'apprenticewand', ranger: 'hunterbow', rogue: 'footpaddagger' };
 for (const [id, type, name, held, item] of [
   ['squirehammer', 'hammer', 'Squire War Hammer', 'irononehammer', M('swordshield', 9, 2.4, 2.0, 0.5, 0.22, 9, 5, 'A basic one-handed war hammer, balanced for a shield.')],
   ['apprenticewand', 'wand', 'Apprentice Wand', 'wand', R('wand', 6, 0.38, 4, 'A basic magic wand.', { spell: true, proj: 'orb' })],
   ['hunterbow', 'shortbow', 'Hunter Bow', 'bow', R('shortbow', 7, 0.42, 5, 'A basic hunting bow.')],
+  ['footpaddagger', 'dagger', 'Footpad\'s Dagger', 'irondagger', DG(7, 'A basic one-handed dagger, quick and short.')],
 ]) {
   const g = weapon(id, type, name, STARTER, item.blurb, {}, item, { found: true, starter: true });
   g.held = held;
@@ -1555,12 +1589,20 @@ starterSet('novicecloth', [
   ['boots', 'apprenticeshoes', 'Apprentice Shoes', 0, 'Simple cloth shoes.'],
 ]);
 
+starterSet('footpad', [
+  ['chest', 'footpadjerkin', 'Footpad\'s Jerkin', 1, 'A close-cut jerkin of dark leather with a knife bandolier across it.'],
+  ['arms', 'footpadbracers', 'Footpad\'s Wraps', 1, 'Forearms bound in strips of dark cloth, to the knuckles.'],
+  ['legs', 'footpadleggings', 'Footpad\'s Leggings', 1, 'Dark, close trousers with a strap round the thigh.'],
+  ['boots', 'footpadboots', 'Footpad\'s Boots', 0, 'Soft-soled boots, bound at the ankle so nothing flaps.'],
+]);
+
 /** Starting armor ids by class. */
 export const CLASS_STARTER_ARMOR = {
   warrior: ['recruitbreastplate', 'recruitbracers', 'recruitkneeguards', 'recruitboots'],
   paladin: ['squiremail', 'squiregloves', 'squirechausses', 'squireboots'],
   ranger: ['rangerjerkin', 'rangerbracers', 'rangerleggings', 'rangerboots'],
   mage: ['apprenticerobe', 'apprenticesleeves', 'apprenticeskirt', 'apprenticeshoes'],
+  rogue: ['footpadjerkin', 'footpadbracers', 'footpadleggings', 'footpadboots'],
 };
 
 /** The look (slot to set id) a class starts in, for previews. */
@@ -1577,44 +1619,44 @@ const set = (id, name, monster, tier, role, stats, bonus) => ({ id, name, monste
 export const SETS = [
   ...METALS.map(metalSetDef),
   set('budgeset', 'Budgescale Plate', BUDGE_ARMOR, 'metal', 'Warrior', { hp: 40 }, 'Full set: +40 max health.'),
-  set('budgeleather', 'Budgehide Leathers', BUDGE_ARMOR, 'leather', 'Ranger', { stamina: 20, ranged: 0.06 }, 'Full set: +20 max stamina and +6% ranged damage.'),
+  set('budgeleather', 'Budgehide Leathers', BUDGE_ARMOR, 'leather', 'Ranger, Rogue', { stamina: 20, ranged: 0.06 }, 'Full set: +20 max stamina and +6% ranged damage.'),
   set('budgecloth', 'Emberweave Robes', BUDGE_ARMOR, 'cloth', 'Mage', { mana: 20, spell: 0.06 }, 'Full set: +20 max mana and +6% spell damage.'),
   set('darksyceset', 'Duskscale Plate', DARK_ARMOR, 'metal', 'Warrior', { hp: 40, mana: 40 }, 'Full set: +40 max health and +40 max mana.'),
-  set('darkleather', 'Duskhide Leathers', DARK_ARMOR, 'leather', 'Ranger', { stamina: 40, crit: 0.08 }, 'Full set: +40 max stamina and +8% critical chance.'),
+  set('darkleather', 'Duskhide Leathers', DARK_ARMOR, 'leather', 'Ranger, Rogue', { stamina: 40, crit: 0.08 }, 'Full set: +40 max stamina and +8% critical chance.'),
   set('darkcloth', 'Gloomweave Robes', DARK_ARMOR, 'cloth', 'Mage', { mana: 60, spell: 0.16 }, 'Full set: +60 max mana and +16% spell damage.'),
   set('grandioseset', 'Tidescale Plate', 'grandiose', 'metal', 'Warrior', { hp: 100, stamina: 18 }, 'Full set: +100 max health and +18 max stamina.'),
-  set('grandioseleather', 'Abyssal Leathers', 'grandiose', 'leather', 'Ranger', { stamina: 64, crit: 0.13 }, 'Full set: +64 max stamina and +13% critical chance.'),
+  set('grandioseleather', 'Abyssal Leathers', 'grandiose', 'leather', 'Ranger, Rogue', { stamina: 64, crit: 0.13 }, 'Full set: +64 max stamina and +13% critical chance.'),
   set('grandiosecloth', 'Deepweave Robes', 'grandiose', 'cloth', 'Mage', { mana: 96, spell: 0.24 }, 'Full set: +96 max mana and +24% spell damage.'),
   set('varkarnset', 'Ironhide Plate', 'varkarn', 'metal', 'Warrior', { hp: 120, stamina: 20 }, 'Full set: +120 max health and +20 max stamina.'),
-  set('varkarnleather', 'Tuskhide Leathers', 'varkarn', 'leather', 'Ranger', { stamina: 70, crit: 0.14 }, 'Full set: +70 max stamina and +14% critical chance.'),
+  set('varkarnleather', 'Tuskhide Leathers', 'varkarn', 'leather', 'Ranger, Rogue', { stamina: 70, crit: 0.14 }, 'Full set: +70 max stamina and +14% critical chance.'),
   set('varkarncloth', 'Veinweave Robes', 'varkarn', 'cloth', 'Mage', { mana: 104, spell: 0.26 }, 'Full set: +104 max mana and +26% spell damage.'),
   set('morrowgauntset', 'Barrowhorn Plate', 'morrowgaunt', 'metal', 'Warrior', { hp: 140, stamina: 22 }, 'Full set: +140 max health and +22 max stamina.'),
-  set('morrowgauntleather', 'Gloamhide Leathers', 'morrowgaunt', 'leather', 'Ranger', { stamina: 76, crit: 0.15 }, 'Full set: +76 max stamina and +15% critical chance.'),
+  set('morrowgauntleather', 'Gloamhide Leathers', 'morrowgaunt', 'leather', 'Ranger, Rogue', { stamina: 76, crit: 0.15 }, 'Full set: +76 max stamina and +15% critical chance.'),
   set('morrowgauntcloth', 'Shroudweave Robes', 'morrowgaunt', 'cloth', 'Mage', { mana: 112, spell: 0.28 }, 'Full set: +112 max mana and +28% spell damage.'),
   set('bellwardenset', 'Tidetoll Plate', 'bellwarden', 'metal', 'Warrior', { hp: 120, stamina: 20 }, 'Full set: +120 max health and +20 max stamina.'),
-  set('bellwardenleather', 'Scuttlehide Leathers', 'bellwarden', 'leather', 'Ranger', { stamina: 70, crit: 0.14 }, 'Full set: +70 max stamina and +14% critical chance.'),
+  set('bellwardenleather', 'Scuttlehide Leathers', 'bellwarden', 'leather', 'Ranger, Rogue', { stamina: 70, crit: 0.14 }, 'Full set: +70 max stamina and +14% critical chance.'),
   set('bellwardencloth', 'Brinebell Robes', 'bellwarden', 'cloth', 'Mage', { mana: 104, spell: 0.26 }, 'Full set: +104 max mana and +26% spell damage.'),
   set('velthraset', 'Briarheart Plate', 'velthra', 'metal', 'Warrior', { hp: 140, stamina: 24 }, 'Full set: +140 max health and +24 max stamina.'),
-  set('velthraleather', 'Thornling Leathers', 'velthra', 'leather', 'Ranger', { stamina: 80, crit: 0.15 }, 'Full set: +80 max stamina and +15% critical chance.'),
+  set('velthraleather', 'Thornling Leathers', 'velthra', 'leather', 'Ranger, Rogue', { stamina: 80, crit: 0.15 }, 'Full set: +80 max stamina and +15% critical chance.'),
   set('velthracloth', 'Bloomweave Robes', 'velthra', 'cloth', 'Mage', { mana: 116, spell: 0.28 }, 'Full set: +116 max mana and +28% spell damage.'),
   set('skyrendset', 'Tempest Plate', 'skyrend', 'metal', 'Warrior', { hp: 150, stamina: 25 }, 'Full set: +150 max health and +25 max stamina.'),
-  set('skyrendleather', 'Stormfledge Leathers', 'skyrend', 'leather', 'Ranger', { stamina: 84, crit: 0.16 }, 'Full set: +84 max stamina and +16% critical chance.'),
+  set('skyrendleather', 'Stormfledge Leathers', 'skyrend', 'leather', 'Ranger, Rogue', { stamina: 84, crit: 0.16 }, 'Full set: +84 max stamina and +16% critical chance.'),
   set('skyrendcloth', 'Stormweave Robes', 'skyrend', 'cloth', 'Mage', { mana: 121, spell: 0.3 }, 'Full set: +121 max mana and +30% spell damage.'),
   set('quagmawset', 'Mirehide Plate', 'quagmaw', 'metal', 'Warrior', { hp: 160, stamina: 26 }, 'Full set: +160 max health and +26 max stamina.'),
-  set('quagmawleather', 'Bogling Leathers', 'quagmaw', 'leather', 'Ranger', { stamina: 87, crit: 0.17 }, 'Full set: +87 max stamina and +17% critical chance.'),
+  set('quagmawleather', 'Bogling Leathers', 'quagmaw', 'leather', 'Ranger, Rogue', { stamina: 87, crit: 0.17 }, 'Full set: +87 max stamina and +17% critical chance.'),
   set('quagmawcloth', 'Wispweave Robes', 'quagmaw', 'cloth', 'Mage', { mana: 126, spell: 0.31 }, 'Full set: +126 max mana and +31% spell damage.'),
   set('grimthreshset', 'Wickerheart Plate', 'grimthresh', 'metal', 'Warrior', { hp: 160, stamina: 27 }, 'Full set: +160 max health and +27 max stamina.'),
-  set('grimthreshleather', 'Crowkeeper Leathers', 'grimthresh', 'leather', 'Ranger', { stamina: 90, crit: 0.17 }, 'Full set: +90 max stamina and +17% critical chance.'),
+  set('grimthreshleather', 'Crowkeeper Leathers', 'grimthresh', 'leather', 'Ranger, Rogue', { stamina: 90, crit: 0.17 }, 'Full set: +90 max stamina and +17% critical chance.'),
   set('grimthreshcloth', 'Harvestfire Robes', 'grimthresh', 'cloth', 'Mage', { mana: 130, spell: 0.32 }, 'Full set: +130 max mana and +32% spell damage.'),
   set('volcanumset', 'Cinderscale Plate', VOLC, 'metal', 'Warrior', { hp: 80, stamina: 16 }, 'Full set: +80 max health and +16 max stamina.'),
-  set('volcanumleather', 'Ashhide Leathers', VOLC, 'leather', 'Ranger', { stamina: 60, crit: 0.12 }, 'Full set: +60 max stamina and +12% critical chance.'),
+  set('volcanumleather', 'Ashhide Leathers', VOLC, 'leather', 'Ranger, Rogue', { stamina: 60, crit: 0.12 }, 'Full set: +60 max stamina and +12% critical chance.'),
   set('volcanumcloth', 'Magmaweave Robes', VOLC, 'cloth', 'Mage', { mana: 90, spell: 0.22 }, 'Full set: +90 max mana and +22% spell damage.'),
   set('yetiset', 'Glacierplate', YETI_ARMOR, 'metal', 'Warrior', { hp: 40, stamina: 10 }, 'Full set: +40 max health and +10 max stamina.'),
-  set('yetileather', 'Rimehide Leathers', YETI_ARMOR, 'leather', 'Ranger', { stamina: 30, ranged: 0.08 }, 'Full set: +30 max stamina and +8% ranged damage.'),
+  set('yetileather', 'Rimehide Leathers', YETI_ARMOR, 'leather', 'Ranger, Rogue', { stamina: 30, ranged: 0.08 }, 'Full set: +30 max stamina and +8% ranged damage.'),
   set('yeticloth', 'Frostweave Robes', YETI_ARMOR, 'cloth', 'Mage', { mana: 36, spell: 0.1 }, 'Full set: +36 max mana and +10% spell damage.'),
-  set('tigerleather', 'Tigerskin Leathers', TIGER, 'leather', 'Ranger', { stamina: 24, ranged: 0.07 }, 'Full set: +24 max stamina and +7% ranged damage.'),
+  set('tigerleather', 'Tigerskin Leathers', TIGER, 'leather', 'Ranger, Rogue', { stamina: 24, ranged: 0.07 }, 'Full set: +24 max stamina and +7% ranged damage.'),
   set('tigercloth', 'Stripeweave Robes', TIGER, 'cloth', 'Mage', { mana: 28, spell: 0.08 }, 'Full set: +28 max mana and +8% spell damage.'),
-  set('raptorleather', 'Raptorhide Leathers', RAPTOR, 'leather', 'Ranger', { stamina: 22, crit: 0.05 }, 'Full set: +22 max stamina and +5% critical chance.'),
+  set('raptorleather', 'Raptorhide Leathers', RAPTOR, 'leather', 'Ranger, Rogue', { stamina: 22, crit: 0.05 }, 'Full set: +22 max stamina and +5% critical chance.'),
   set('raptorcloth', 'Mosaicweave Robes', RAPTOR, 'cloth', 'Mage', { mana: 26, spell: 0.07 }, 'Full set: +26 max mana and +7% spell damage.'),
   set('pirateset', 'Buccaneer Plate', PIRATE, 'metal', 'Warrior', { hp: 40, stamina: 6 }, 'Full set: +40 max health and +6 max stamina.'),
   set('piratecloth', 'Deadman Robes', CURSED, 'cloth', 'Mage', { mana: 32, spell: 0.09 }, 'Full set: +32 max mana and +9% spell damage.'),
@@ -1695,7 +1737,8 @@ export const forgeable = (g) => !!g && !g.found && Object.keys(g.recipe || {}).l
   const power = (g) => wearReq(g) * 1000 + (g.item?.dmg || 0) + (g.def || 0) * 8;
   const byMonster = new Map();
   for (const g of GEAR) {
-    if (!forgeable(g) || g.reqSmith) continue;
+    // Daggers are left out of the ranking, so adding them moved no other piece's level; see below.
+    if (!forgeable(g) || g.reqSmith || g.wtype === 'dagger') continue;
     if (!byMonster.has(g.monster)) byMonster.set(g.monster, []);
     byMonster.get(g.monster).push(g);
   }
@@ -1706,6 +1749,11 @@ export const forgeable = (g) => !!g && !g.found && Object.keys(g.recipe || {}).l
     ranked.forEach((g, i) => {
       g.reqSmith = Math.min(99, Math.max(1, Math.round(base + (ranked.length > 1 ? (SMITH_SPREAD * i) / (ranked.length - 1) : 0))));
     });
+  }
+  // A monster's dagger is forged at the same Smithing level as its one-handed hammer.
+  for (const g of GEAR) {
+    if (g.wtype !== 'dagger' || !forgeable(g) || g.reqSmith) continue;
+    g.reqSmith = GEAR.find((x) => x.monster === g.monster && x.wtype === 'hammer' && forgeable(x))?.reqSmith || 1;
   }
 }
 
@@ -1724,7 +1772,7 @@ export const barMetalFor = (level) => [...METALS].reverse().find((m) => m.smith 
 
 const BARS_BY_SLOT = { chest: 3, legs: 2, helm: 2, shield: 2 };
 const TWO_HANDED = new Set(['twohand', 'longbow', 'crossbow', 'staff']);
-const LIGHT_WEAPONS = new Set(['wand']);
+const LIGHT_WEAPONS = new Set(['wand', 'dagger']);
 
 /** How many bars a piece of monster gear takes: more for a bigger piece. */
 export function monsterBarCount(g) {

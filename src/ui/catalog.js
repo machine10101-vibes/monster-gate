@@ -679,7 +679,7 @@ export class Catalog {
     const pr = this.progress;
     // A piece above the hunter's Smithing stays hidden, the same as at the forge.
     const smithOk = pr.smithKnown(g);
-    const known = smithOk && (pr.gearSeen(g) || (this.forge && ['hammer', 'twohammer'].includes(g.wtype)));
+    const known = smithOk && (pr.gearSeen(g) || (this.forge && ['hammer', 'twohammer', 'dagger'].includes(g.wtype)));
     const crafted = pr.crafted(g.id);
     let badge = '';
     let cls = known ? '' : 'locked';
@@ -732,7 +732,7 @@ export class Catalog {
       this.fillSet(info, set, known);
     } else {
       const g = gearById(view.id);
-      known = pr.smithKnown(g) && (pr.gearSeen(g) || (this.forge && ['hammer', 'twohammer'].includes(g.wtype)));
+      known = pr.smithKnown(g) && (pr.gearSeen(g) || (this.forge && ['hammer', 'twohammer', 'dagger'].includes(g.wtype)));
       spec = { kind: g.type === 'weapon' ? 'weapon' : 'armor', id: g.id };
       this.fillGear(info, g, known);
     }

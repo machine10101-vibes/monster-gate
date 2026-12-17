@@ -1,4 +1,5 @@
 import { SKILLS } from '../src/data/skills.js';
+import { ROGUE_HIT_ALLOWANCE } from '../src/systems/rogue.js';
 
 /**
  * World 1 hits use the damage the hunter's client worked out, exactly as in solo play (combo,
@@ -26,24 +27,29 @@ export const BUDGET_WINDOW_MS = 4000;
 export const BUDGET_HITS = 6;
 export const RANGE = { melee: 10, ranged: 34, spell: 34, dot: 64 };
 
-/** Largest single hit of this kind for a weapon with base damage weaponDmg. */
-export function hitCap(weaponDmg, kind) {
+/**
+ * Largest single hit of this kind for a weapon with base damage weaponDmg. A Rogue's melee blow may be a backstab
+ * (double, and more with Cold Blood), so their melee cap is that much higher (src/systems/rogue.js).
+ */
+export function hitCap(weaponDmg, kind, classId = null) {
   const w = Math.max(10, Number(weaponDmg) || 0);
   if (kind === 'dot') return DOT_CAP;
   const weaponHit = Math.round(w * HIT_MULT);
-  return Math.min(MAX_HIT, kind === 'melee' ? Math.max(90, weaponHit) : Math.max(SKILL_FLOOR, weaponHit));
+  if (kind !== 'melee') return Math.min(MAX_HIT, Math.max(SKILL_FLOOR, weaponHit));
+  const melee = Math.max(90, weaponHit);
+  return Math.min(MAX_HIT, classId === 'rogue' ? Math.round(melee * ROGUE_HIT_ALLOWANCE) : melee);
 }
 
 /** How much one hunter may take off one monster inside BUDGET_WINDOW_MS. */
-export function budgetFor(weaponDmg) {
-  return Math.max(hitCap(weaponDmg, 'melee'), hitCap(weaponDmg, 'spell')) * BUDGET_HITS;
+export function budgetFor(weaponDmg, classId = null) {
+  return Math.max(hitCap(weaponDmg, 'melee', classId), hitCap(weaponDmg, 'spell')) * BUDGET_HITS;
 }
 
 /**
  * Validates one client hit. learned is the hunter's learned skill map (or null when unknown);
- * recent is [{ t, dmg }] for this hunter and monster. Returns { ok, damage } or { ok: false, reason }.
+ * classId is the hunter's saved class (or null). recent is [{ t, dmg }] for this hunter and monster. Returns { ok, damage } or { ok: false, reason }.
  */
-export function checkClientHit({ kind, skill = null, damage, weaponDmg, learned = null, dist, recent = [], now = Date.now() }) {
+export function checkClientHit({ kind, skill = null, damage, weaponDmg, learned = null, classId = null, dist, recent = [], now = Date.now() }) {
   if (!KINDS.has(kind)) return { ok: false, reason: 'Unknown hit.' };
   const raw = Number(damage);
   if (!Number.isFinite(raw) || raw < 1) return { ok: false, reason: 'Invalid damage.' };
@@ -52,9 +58,9 @@ export function checkClientHit({ kind, skill = null, damage, weaponDmg, learned 
     if (learned && !learned[skill]) return { ok: false, reason: 'Skill not learned.' };
   }
   if (!(Number(dist) <= RANGE[kind])) return { ok: false, reason: 'Monster is out of range.' };
-  const cap = hitCap(weaponDmg, kind);
+  const cap = hitCap(weaponDmg, kind, classId);
   if (raw > cap) return { ok: false, reason: 'Hit is too strong.' };
   const spent = recent.filter((h) => now - h.t < BUDGET_WINDOW_MS).reduce((s, h) => s + h.dmg, 0);
-  if (spent + raw > budgetFor(weaponDmg)) return { ok: false, reason: 'Too much damage too fast.' };
+  if (spent + raw > budgetFor(weaponDmg, classId)) return { ok: false, reason: 'Too much damage too fast.' };
   return { ok: true, damage: Math.floor(raw) };
 }

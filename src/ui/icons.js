@@ -1551,6 +1551,63 @@ ART.potion_great = [
   '................',
 ];
 
+/** Daggers: one short blade on a stub guard, in each line's colours. */
+ART.dagger = [
+  '................',
+  '................',
+  '.............l..',
+  '............ld..',
+  '...........lgd..',
+  '..........lggd..',
+  '.........lggd...',
+  '.........ggd....',
+  '....y...lgd.....',
+  '....yyylgd......',
+  '.....yyyd.......',
+  '....bbyy........',
+  '...bbb.y........',
+  '..yb............',
+  '..y.............',
+  '................',
+];
+// A line whose sword is the Darksycle blade recoloured gives its dagger the same colours.
+const duskDagger = (m) => ({ l: m.q || 'q', g: m.v || 'v', d: m.V || 'V', y: m.m || 'm', b: m.n || 'n' });
+const DAGGER_ICONS = {
+  copperdagger: { l: 'U', g: 'O', d: 'W' },
+  irondagger: {},
+  steeldagger: { l: 'w', g: 'l', d: 'g' },
+  mithrildagger: { l: 'i', g: 'I', d: 'j', y: 'C' },
+  adamitedagger: { l: 'e', g: 'E', d: 'x', y: 'E' },
+  titaniumdagger: { l: 'w', g: 'L', d: 'T', y: 'S' },
+  platinumdagger: { l: 'u', g: 't', d: 'a', y: 'Y' },
+  runedagger: { l: 'q', g: 'v', d: 'V', y: 'c' },
+  dragonitedagger: { l: 'o', g: 'K', d: 'M', y: 'N' },
+  orcdagger: { l: 's', g: 'S', d: 'k', y: 't', b: 'B' },
+  budgedagger: { l: 'h', g: 't', d: 'Y', y: 'e', b: 'E' },
+  darkdagger: duskDagger({}),
+  yetidagger: { l: 'u', g: 'i', d: 'j', y: 'I', b: 'F' },
+  volcdagger: duskDagger(LAVA_ICON),
+  granddagger: duskDagger(TIDE_ICON),
+  varkdagger: duskDagger(VARK_ICON),
+  morrowdagger: duskDagger(MORROW_ICON),
+  belldagger: duskDagger(BELL_ICON),
+  velthdagger: duskDagger(VELTH_ICON),
+  skyrdagger: duskDagger(SKYR_ICON),
+  quagdagger: duskDagger(QUAG_ICON),
+  grimdagger: duskDagger(GRIM_ICON),
+  tigerdagger: { l: 'w', g: 'X', d: 'a', y: 'U', b: 'W' },
+  raptordagger: { l: 'X', g: 'a', d: 'Q', y: 'A', b: 'x' },
+  piratedagger: { l: 'l', g: 'L', d: 'T', y: 'N', b: 'Q' },
+  curseddagger: { l: 'D', g: 'Q', d: 'W', y: 'X', b: 'a' },
+  sandwormdagger: { l: 'h', g: 'a', d: 'Q', y: 'T', b: 'a' },
+  scorpiondagger: { l: 'Q', g: 'W', d: 'k', y: 'N', b: 'Y' },
+  demondagger: { l: 'G', g: 'd', d: 'k', y: 'R', b: 'B' },
+  wardendagger: { l: 'c', g: 'l', d: 'd', y: 'N', b: 'G' },
+  rexdagger: { l: 'l', g: 'T', d: 'G', y: 'X', b: 'A' },
+  holydagger: { l: 'w', g: 'l', d: 'c', y: 'y', b: 'Y' },
+};
+for (const [id, map] of Object.entries(DAGGER_ICONS)) ART[id] = recolor(ART.dagger, map);
+
 export function iconCanvas(name) {
   if (!cache[name]) cache[name] = make(ART[name] || ART.empty);
   return cache[name];

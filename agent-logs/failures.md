@@ -2190,6 +2190,17 @@ Improvement proposal: add a repository snapshot materialization command to the t
 
 - The scratch comparison of the starter hammer reported "AssertionError [ERR_ASSERTION]: hammer". The two checkouts have different VoxelModel prototypes. Compared the model fields and complete typed arrays across the two checkouts to isolate data changes. All 57 non-target hammers matched.
 
+### Rogue class · 2026-12-17 UTC
+
+- Before 10:20 UTC (time not recorded), iteration 1. Two-client browser run 1 died with "Execution context was destroyed, most likely because of a navigation". Root cause: a helper edited `midRoads.js` / `farRoads.js` while the page was open and vite reloaded it. Retry: vite started with `hmr: false, watch: null`. Outcome: no more reloads.
+- Before 10:20 UTC (time not recorded), iteration 1. Run 2 was moved to the background and ended with exit code 143 (killed) before printing a verdict. Root cause: unknown (the run was stopped from outside). Retry: run again in the foreground once nothing else was using the CPU.
+- Before 10:20 UTC (time not recorded), iteration 1. The three helper sessions (daggers, quests and trainers, icons and poses) each stopped on the 5-hour usage limit before reporting. Their files were on disk; their own tests plus mine ran 83/83. Retry: finished and reviewed their lanes in the main session instead of resuming them.
+- About 10:35 UTC, iteration 2. `npm test`: 2093/2094. `mg-paladin.test.js` pinned `Object.keys(SKILLS).length` at 164. Root cause: 41 new Rogue skills. Retry: 205. Outcome: 2094/2094.
+- About 10:40 UTC, iteration 3. Two-client run 3: Stealth refused ("cast stealth false") and the blow from behind was not doubled (`sent: [10,10]`). Root cause, harness only: with `?debug=1` saves are frozen, so `roster.create` kept no class and no starter kit; the hunter entered classless, holding the debug blade (`items[0].id === 'blade'`, no weapon type). The class id forced by the harness hid this. Retry: unfreeze saves in the page before creating the hunter. Outcome: the Rogue enters with `footpaddagger` and the footpad set.
+- About 10:55 UTC, iteration 4. Run 5: Ann was dead at the start and the backstab sent `[35,35]`. Root cause, harness only: a monster killed the level 1 hunter at 2 fps, and Vanish, smoke and timers from the cast loop were still on. Retry: invulnerable test hunter, all Rogue state cleared before the backstab step. Outcome: `sent: [10,19]`, the server's slime at 0 of 27 health, Bea received `stab`.
+- About 11:05 UTC, iteration 4. Found while reading run 3: masteries and backstab went by the selected hotbar slot only, so a Rogue with a potion slot selected would cast skills without them. Fix: `rogueWeapon()` falls back to the equipped weapon when the hand holds no weapon (test added).
+- Review of the latest failures: three of these were harness state passing for game state (debug saves frozen, leftover buffs, a forced class id). Same lesson as the token-horse run: check that each harness step took effect before reading the other client. Proposed improvement (needs approval): add a line to `agent-logs/team-workflow.md` that browser checks of a class must create the hunter with saves unfrozen and assert `progress.classId` and the equipped weapon before testing anything else.
+
 ### 2026-12-17 UTC · Gold mining level 30 · iteration 1
 
 - Local dependency setup failed with `ENOENT: no such file or directory, mkdir '/home/agent/.npm'`. This environment cannot use the default npm cache. Retried in a writable temporary cache; the focused client and World 1 tests passed afterward.
@@ -2200,3 +2211,7 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Exact error: "page.evaluate: Execution context was destroyed, most likely because of a navigation."
 - Root cause: the probe, not the game. Returning a live Three.js object from the page took the page down. With only plain numbers returned, the same steps ran clean. Evade and attack in Oakhollow were fine in the same run.
 - Retry reason / outcome: rewrote the probe step to return coordinates only; walk, evade and attack checks passed.
+
+### Rogue release merge · 2026-12-17 UTC
+
+- Merging origin/main: `failures.md` and `progress.md` conflicted. The resolver script's assertion failed on `failures.md` ("AssertionError", the regex did not match that block), but the next command in the same shell line committed the merge anyway, with the markers in the file. Root cause: the commit was chained with `;` after a failing step. Retry: removed the three marker lines by hand, keeping both sides, and checked with grep that no markers remain in either file. Outcome: fixed in the next commit, before any push.

@@ -146,6 +146,9 @@ function withHeavy(pose, heavy = null, grip = true) {
   return { ...pose, heavy: { release: pose.release, ...made } };
 }
 
+/** Rogue rest: everything a rogue timeline moves, put back. The off hand never takes the weapon, so no `two`. */
+const R_REST = { ...SETTLE, armRz: 0, armLz: 0, tilt: 0, headYaw: 0, hop: 0, lv: 0, wp: 0, wr: 0 };
+
 export const SKILL_POSES = {
   /* ------------------------------- warrior ------------------------------- */
   shieldbash: {
@@ -1012,6 +1015,207 @@ export const SKILL_POSES = {
       [1, P_REST2],
     ],
   }),
+
+  /* -------------------------------- rogue --------------------------------- */
+  /*
+   * One short weapon in the right hand (a dagger, a one-handed sword or a mace); the left is free, or behind a
+   * shield, and balances, guards or works the trick. One timeline each: nothing a rogue fights with is held in two
+   * hands. Blows land about a tenth of a second after the press, as a warrior's do, so they agree with the hit,
+   * which is dealt on the press. Death Mark alone marks its foe first; its plunge lands at `release`.
+   */
+  // Stealth: down into a crouch, the cloak drawn across the body and the blade tucked back out of the light.
+  stealth: {
+    dur: 0.6,
+    keys: [
+      [0, { crouch: 0.04, lean: 0.02, head: -0.05, armL: -0.9, eL: 0.6, armLz: -0.7, armR: -0.5, eR: 0.5, armRz: 0.3, yaw: 0.2, legL: 0.1, legR: -0.1 }],
+      [0.22, { crouch: 0.3, lean: 0.34, head: 0.3, armL: -1.35, eL: 1.9, armLz: 0.55, armR: 0.25, eR: 1.1, armRz: 0, yaw: -0.3, legL: -0.55, legR: 0.5 }],
+      [0.68, { crouch: 0.28, lean: 0.3, head: 0.24, armL: -1.3, eL: 1.85, armLz: 0.5, armR: 0.2, eR: 1.0, yaw: -0.24, legL: -0.5, legR: 0.46 }],
+      [1, R_REST],
+    ],
+  },
+  // Sinister Strike: the point cocked at the hip, then a straight lunge onto the front foot.
+  sinisterstrike: {
+    dur: 0.6,
+    keys: [
+      [0, { armR: 0.15, eR: 1.6, armRz: 0.1, armL: -1.0, eL: 1.3, armLz: 0.1, yaw: 0.5, lean: 0.04, crouch: 0.08, legL: -0.2, legR: 0.25, head: 0.04, lv: 1, wp: 0, wy: 0 }],
+      [0.16, { armR: -1.52, eR: 0.04, armRz: -0.08, armL: 0.45, eL: 0.5, armLz: -0.3, yaw: -0.58, lean: 0.32, crouch: 0.12, legL: 0.5, legR: -0.6, head: 0.06 }],
+      [0.34, { armR: -1.46, eR: 0.1, yaw: -0.5, lean: 0.27, crouch: 0.11, legL: 0.46, legR: -0.55, lv: 1 }],
+      [0.56, { armR: -0.8, eR: 1.1, armL: -0.3, eL: 0.6, armLz: -0.1, yaw: -0.15, lean: 0.12, crouch: 0.06, legL: 0.3, legR: -0.3, lv: 0.7 }],
+      [1, R_REST],
+    ],
+  },
+  // Gouge: the off hand, clawed, raked across at eye height; the blade waits behind.
+  gouge: {
+    dur: 0.6,
+    keys: [
+      [0, { armL: -1.9, eL: 1.9, armLz: -0.55, ...CLAW, armR: -0.2, eR: 1.0, armRz: 0.1, yaw: -0.4, lean: 0.02, crouch: 0.08, legL: 0.1, legR: -0.1, head: 0 }],
+      [0.15, { armL: -1.86, eL: 0.12, armLz: 0.3, xL: -0.75, armR: 0.3, eR: 0.9, yaw: 0.5, lean: 0.24, crouch: 0.1, legL: -0.55, legR: 0.45, head: 0.05 }],
+      [0.36, { armL: -1.6, eL: 0.5, armLz: 0.75, uL: -0.2, yaw: 0.62, lean: 0.2 }],
+      [0.6, { armL: -1.0, eL: 1.0, armLz: 0.3, armR: -0.4, eR: 0.8, yaw: 0.2, lean: 0.1, crouch: 0.06, legL: -0.3, legR: 0.25 }],
+      [1, R_REST],
+    ],
+  },
+  // Ambush: the blade reversed overhead, the off hand reaching for the foe, then the whole weight plunged down.
+  ambush: {
+    dur: 0.75,
+    keys: [
+      [0, { armR: -2.9, eR: 0.75, armRz: 0.1, armL: -1.35, eL: 0.5, armLz: 0, lean: -0.22, yaw: 0.35, hop: 0.12, crouch: 0, legL: 0.1, legR: -0.05, head: -0.12, lv: 1, wp: 0.9 }],
+      [0.14, { armR: -0.8, eR: 0.3, armRz: -0.1, armL: 0.2, eL: 0.9, lean: 0.52, yaw: -0.3, hop: 0, crouch: 0.2, legL: -0.62, legR: 0.52, head: 0.26, wp: 1.35 }],
+      [0.46, { armR: -0.76, eR: 0.36, lean: 0.46, yaw: -0.24, crouch: 0.18, legL: -0.58, legR: 0.5, head: 0.22, lv: 1, wp: 1.3 }],
+      [0.66, { armR: -0.8, eR: 0.8, armL: -0.3, eL: 0.7, lean: 0.2, crouch: 0.1, legL: -0.3, legR: 0.3, head: 0.08, lv: 0.6, wp: 0.6 }],
+      [1, R_REST],
+    ],
+  },
+  // Evasion: a sway off the line to one side and back through to the other, the arms out for balance.
+  evasion: {
+    dur: 0.8,
+    keys: [
+      [0, { tilt: 0.2, yaw: 0.3, lean: -0.06, crouch: 0.1, legL: -0.25, legR: 0.2, armR: -0.7, eR: 0.9, armRz: 0.3, armL: -0.7, eL: 0.9, armLz: -0.3, head: 0, headYaw: -0.15 }],
+      [0.18, { tilt: 0.42, yaw: 0.55, lean: -0.14, crouch: 0.2, legL: -0.5, legR: 0.4, armR: -0.4, eR: 0.7, armRz: 0.7, armL: -1.2, eL: 1.2, armLz: -0.15, head: -0.06, headYaw: -0.3 }],
+      [0.46, { tilt: -0.4, yaw: -0.5, lean: -0.1, crouch: 0.18, legL: 0.42, legR: -0.5, armR: -1.2, eR: 1.2, armRz: 0.15, armL: -0.4, eL: 0.7, armLz: -0.7, head: -0.04, headYaw: 0.3 }],
+      [0.7, { tilt: 0.14, yaw: 0.16, lean: 0, crouch: 0.1, legL: -0.2, legR: 0.18, armR: -0.7, eR: 0.8, armRz: 0.3, armL: -0.6, eL: 0.7, armLz: -0.3, headYaw: 0 }],
+      [1, R_REST],
+    ],
+  },
+  // Kidney Shot: sunk low, the weapon hooked in under the ribs from wide on the right.
+  kidneyshot: {
+    dur: 0.64,
+    keys: [
+      [0, { armR: 0.3, eR: 1.3, armRz: 0.65, armL: -1.1, eL: 1.4, armLz: 0.1, yaw: 0.62, lean: 0.08, crouch: 0.16, legL: -0.25, legR: 0.25, head: 0.1, lv: 1, wp: 0.1, wy: -0.3 }],
+      [0.15, { armR: -0.95, eR: 1.2, armRz: -0.45, armL: -0.5, eL: 1.0, armLz: -0.2, yaw: -0.66, lean: 0.3, crouch: 0.24, legL: -0.6, legR: 0.5, head: 0.16, wp: 0.05, wy: 0.75 }],
+      [0.38, { armR: -0.9, eR: 1.1, armRz: -0.55, yaw: -0.74, lean: 0.26, crouch: 0.22, lv: 1, wy: 0.85 }],
+      [0.6, { armR: -0.6, eR: 0.9, armRz: -0.1, armL: -0.5, eL: 0.7, yaw: -0.3, lean: 0.12, crouch: 0.1, legL: -0.3, legR: 0.3, head: 0.04, wy: 0.3, lv: 0.6 }],
+      [1, R_REST],
+    ],
+  },
+  // Shadowstep: arriving low with the arms swept back, then out of the crouch in a long lunge at the foe's back.
+  shadowstep: {
+    dur: 0.55,
+    keys: [
+      [0, { crouch: 0.32, lean: 0.4, head: 0.22, armR: 0.5, eR: 0.5, armRz: 0.1, armL: 0.5, eL: 0.4, armLz: -0.1, yaw: 0.2, legL: -0.5, legR: 0.5, lv: 0.6, wp: 0.3 }],
+      [0.32, { crouch: 0.14, lean: 0.3, head: 0.02, armR: -1.35, eR: 0.3, armRz: 0, armL: 0.7, eL: 0.3, armLz: -0.25, yaw: -0.45, legL: 0.65, legR: -0.75, lv: 1, wp: 0 }],
+      [0.62, { crouch: 0.12, lean: 0.24, armR: -1.25, eR: 0.4, yaw: -0.36, legL: 0.58, legR: -0.66, lv: 1 }],
+      [1, R_REST],
+    ],
+  },
+  // Fan of Knives: both hands crossed at the chest, then flung wide through one full turn.
+  fanofknives: {
+    dur: 0.66,
+    keys: [
+      [0, { armR: -1.25, eR: 1.9, armRz: -0.4, armL: -1.25, eL: 1.9, armLz: 0.4, oL: 0, crouch: 0.16, lean: 0.14, head: 0.08, spin: 0, hop: 0, legL: -0.2, legR: 0.2 }],
+      [0.14, { armR: -1.5, eR: 0.08, armRz: 1.1, armL: -1.5, eL: 0.08, armLz: -1.1, ...FLARE, crouch: 0.06, lean: 0.02, head: -0.06, hop: 0.1 }],
+      [0.62, { armR: -1.4, eR: 0.15, armRz: 1.0, armL: -1.4, eL: 0.15, armLz: -1.0, crouch: 0.12, lean: 0.08, spin: TAU, hop: 0 }],
+      [1, { ...R_REST, spin: TAU }],
+    ],
+  },
+  // Crippling Poison: the off hand cupped at the chest, the blade drawn across it, then flicked up to look at.
+  cripplingpoison: {
+    dur: 0.8,
+    keys: [
+      [0, { armL: -1.05, eL: 1.5, armLz: 0.3, ...CUP, armR: -1.15, eR: 1.7, armRz: -0.6, lean: 0.1, head: 0.3, yaw: 0.2, crouch: 0.05, legL: 0, legR: 0, lv: 1, wp: 0.1, wy: 1.3 }],
+      [0.38, { armR: -1.0, eR: 1.15, armRz: 0.5, armL: -1.05, eL: 1.5, armLz: 0.3, oL: 1, yaw: -0.25, head: 0.26, wy: 0.9, wp: 0 }],
+      [0.54, { armR: -1.95, eR: 0.6, armRz: 0.2, armL: -0.7, eL: 0.9, armLz: 0, oL: 0, lean: -0.04, head: -0.08, yaw: -0.1, wy: 0, wp: -1.25 }],
+      [0.72, { armR: -1.85, eR: 0.7, lv: 1, wp: -1.2 }],
+      [1, R_REST],
+    ],
+  },
+  // Sprint: coiled, then thrown forward into the run with the arms pumping. A moving hunter keeps their own legs.
+  sprint: {
+    dur: 0.8,
+    keys: [
+      [0, { crouch: 0.2, lean: 0.3, head: 0.1, armR: -0.9, eR: 1.4, armL: 0.5, eL: 1.3, yaw: 0.2, legL: -0.5, legR: 0.5 }],
+      [0.2, { crouch: 0.08, lean: 0.44, head: -0.14, armR: 0.6, eR: 1.4, armL: -1.1, eL: 1.5, yaw: -0.28, legL: 0.6, legR: -0.72 }],
+      [0.45, { crouch: 0.1, lean: 0.4, head: -0.12, armR: -1.1, eR: 1.5, armL: 0.6, eL: 1.4, yaw: 0.28, legL: -0.7, legR: 0.6 }],
+      [0.7, { crouch: 0.08, lean: 0.32, head: -0.08, armR: 0.4, eR: 1.3, armL: -0.9, eL: 1.4, yaw: -0.2, legL: 0.5, legR: -0.55 }],
+      [1, R_REST],
+    ],
+  },
+  // Eviscerate: from low across the body, the blade ripped up and out past the far shoulder, the legs driving it.
+  eviscerate: {
+    dur: 0.72,
+    keys: [
+      [0, { armR: -0.45, eR: 0.6, armRz: -0.65, armL: -0.9, eL: 1.3, armLz: 0.1, yaw: 0.55, lean: 0.4, crouch: 0.28, legL: -0.55, legR: 0.5, head: 0.2, hop: 0, lv: 1, wp: 0.55, wy: 0.5 }],
+      [0.14, { armR: -2.5, eR: 0.25, armRz: 0.4, armL: 0.3, eL: 0.6, armLz: -0.3, yaw: -0.52, lean: -0.14, crouch: 0.02, legL: -0.35, legR: 0.3, head: -0.16, hop: 0.14, wp: -1.1, wy: -0.2 }],
+      [0.4, { armR: -2.7, eR: 0.35, armRz: 0.5, yaw: -0.6, lean: -0.18, hop: 0, crouch: 0.04, lv: 1, wp: -1.3, wy: -0.3 }],
+      [0.62, { armR: -1.6, eR: 0.9, armRz: 0.2, armL: -0.4, eL: 0.7, armLz: 0, yaw: -0.25, lean: 0, head: 0, wp: -0.6, wy: 0, lv: 0.6 }],
+      [1, R_REST],
+    ],
+  },
+  // Smoke Bomb: swung underarm from behind the hip and let go at the feet, then the weapon arm thrown across the face.
+  smokebomb: {
+    dur: 0.72,
+    keys: [
+      [0, { armL: 0.7, eL: 0.35, armLz: -0.15, oL: 0, xL: 0, tL: 0.6, uL: 0, crouch: 0.14, lean: 0.2, yaw: -0.3, legL: 0.3, legR: -0.3, armR: -0.7, eR: 0.8, armRz: 0, head: 0.12 }],
+      [0.15, { armL: -0.62, eL: 0.12, armLz: 0, oL: 1, xL: 0.7, tL: 1.5, crouch: 0.22, lean: 0.34, yaw: 0.3, legL: -0.4, legR: 0.4, head: 0.3 }],
+      [0.36, { armL: -0.3, eL: 0.4, crouch: 0.1, lean: 0.04, yaw: 0.45, armR: -1.7, eR: 1.9, armRz: -0.35, head: 0.22, legL: -0.2, legR: 0.25 }],
+      [0.66, { armR: -1.6, eR: 1.8, armRz: -0.3, yaw: 0.36, crouch: 0.08, head: 0.16 }],
+      [1, R_REST],
+    ],
+  },
+  // Blade Flurry: four cuts, forehand and backhand by turns, then the point put through the middle of them.
+  bladeflurry: {
+    dur: 0.9,
+    keys: [
+      [0, { armR: -1.9, eR: 0.9, armRz: 0.6, armL: -0.8, eL: 1.5, armLz: 0.2, yaw: 0.5, lean: 0.06, crouch: 0.1, legL: -0.3, legR: 0.3, head: 0, lv: 1, wp: -0.3, wy: -0.6 }],
+      [0.12, { armR: -1.2, eR: 0.2, armRz: -0.6, armLz: -0.2, yaw: -0.55, lean: 0.2, wp: 0.3, wy: 0.8 }],
+      [0.24, { armR: -1.7, eR: 0.2, armRz: 0.7, armLz: 0.2, yaw: 0.5, lean: 0.14, legL: 0.25, legR: -0.3, wp: -0.2, wy: -0.8 }],
+      [0.36, { armR: -1.1, eR: 0.15, armRz: -0.65, armLz: -0.2, yaw: -0.6, lean: 0.26, wp: 0.35, wy: 0.85 }],
+      [0.48, { armR: -1.75, eR: 0.2, armRz: 0.75, armLz: 0.2, yaw: 0.55, lean: 0.16, legL: -0.3, legR: 0.3, wp: -0.25, wy: -0.85 }],
+      [0.62, { armR: -1.55, eR: 0.05, armRz: 0, armL: 0.3, eL: 0.6, armLz: -0.3, yaw: -0.45, lean: 0.3, crouch: 0.12, legL: 0.5, legR: -0.55, wp: 0, wy: 0 }],
+      [0.76, { armR: -1.4, eR: 0.3, yaw: -0.36, lean: 0.22, lv: 1 }],
+      [1, R_REST],
+    ],
+  },
+  // Vanish: the cloak arm swept wide and across the face, and the hunter dropped to a knee behind it.
+  vanish: {
+    dur: 0.6,
+    keys: [
+      [0, { armL: -1.6, eL: 0.4, armLz: -0.9, armR: -0.5, eR: 0.7, armRz: 0.1, yaw: -0.3, lean: -0.06, crouch: 0.02, legL: 0.1, legR: -0.1, head: -0.05 }],
+      [0.2, { armL: -1.55, eL: 1.6, armLz: 0.75, yaw: 0.5, lean: 0.1, crouch: 0.12, head: 0.2, legL: -0.3, legR: 0.3 }],
+      [0.42, { armL: -1.3, eL: 1.9, armLz: 0.6, armR: 0.3, eR: 0.9, yaw: 0.36, lean: 0.4, crouch: 0.36, head: 0.36, legL: -0.9, legR: 0.8 }],
+      [0.7, { armL: -1.25, eL: 1.85, crouch: 0.34, lean: 0.36, head: 0.32, legL: -0.88, legR: 0.78 }],
+      [1, R_REST],
+    ],
+  },
+  // Death Mark: the blade levelled at the foe to mark it, whipped up reversed, and driven down into the mark.
+  deathmark: {
+    dur: 0.9,
+    release: 0.17,
+    keys: [
+      [0, { armR: -1.6, eR: 0.05, armRz: 0, armL: 0.3, eL: 0.6, armLz: -0.2, yaw: -0.35, lean: 0.06, crouch: 0.04, legL: 0.25, legR: -0.3, head: 0.05, hop: 0, lv: 1, wp: 0 }],
+      [0.07, { armR: -1.62, eR: 0.04, yaw: -0.38, lean: 0.08, wp: 0 }],
+      [0.13, { armR: -2.9, eR: 0.7, armRz: 0.1, armL: -1.3, eL: 0.5, armLz: 0, yaw: 0.35, lean: -0.24, crouch: 0, legL: 0.1, legR: -0.05, head: -0.14, hop: 0.16, wp: 0.9 }],
+      [0.19, { armR: -0.75, eR: 0.3, armRz: -0.1, armL: 0.2, eL: 0.9, yaw: -0.32, lean: 0.56, crouch: 0.24, legL: -0.66, legR: 0.56, head: 0.28, hop: 0, wp: 1.4 }],
+      [0.52, { armR: -0.72, eR: 0.36, lean: 0.5, yaw: -0.26, crouch: 0.22, legL: -0.62, legR: 0.52, head: 0.24, lv: 1, wp: 1.35 }],
+      [0.7, { armR: -0.8, eR: 0.8, armL: -0.3, eL: 0.7, lean: 0.2, crouch: 0.1, legL: -0.3, legR: 0.3, head: 0.08, lv: 0.6, wp: 0.6 }],
+      [1, R_REST],
+    ],
+  },
+  // A Thousand Cuts: two turns, low, with the blade cutting high and low faster than the turn.
+  thousandcuts: {
+    dur: 0.9,
+    keys: [
+      [0, { armR: -2.2, eR: 0.5, armRz: 0.6, armL: -1.0, eL: 1.2, armLz: -0.5, crouch: 0.18, lean: 0.16, head: 0.04, hop: 0, spin: 0, legL: -0.3, legR: 0.3, lv: 1, wp: -0.5, wy: -0.5 }],
+      [0.1, { armR: -0.9, eR: 0.15, armRz: -0.5, armLz: -0.8, wp: 0.4, wy: 0.7 }],
+      [0.2, { armR: -2.1, eR: 0.3, armRz: 0.8, armLz: -0.4, wp: -0.5, wy: -0.7 }],
+      [0.3, { armR: -0.85, eR: 0.15, armRz: -0.55, armLz: -0.8, hop: 0.1, wp: 0.45, wy: 0.75 }],
+      [0.4, { armR: -2.15, eR: 0.3, armRz: 0.85, armLz: -0.4, hop: 0, wp: -0.5, wy: -0.75 }],
+      [0.5, { armR: -0.9, eR: 0.15, armRz: -0.5, armLz: -0.8, wp: 0.4, wy: 0.7 }],
+      [0.6, { armR: -2.0, eR: 0.3, armRz: 0.7, armLz: -0.4, wp: -0.4, wy: -0.6 }],
+      [0.7, { armR: -1.3, eR: 0.2, armRz: 0.2, armLz: -0.3, crouch: 0.2, lean: 0.2, spin: TAU * 2, lv: 1, wp: 0, wy: 0 }],
+      [1, { ...R_REST, spin: TAU * 2 }],
+    ],
+  },
+  // Shadow Dance: one slow turn sunk in a crouch, the cloak arm carried round and the blade held low and reversed.
+  shadowdance: {
+    dur: 0.75,
+    keys: [
+      [0, { armL: -1.4, eL: 0.5, armLz: -0.9, armR: -0.6, eR: 1.0, armRz: 0.2, crouch: 0.1, lean: 0.06, head: 0, spin: 0, legL: -0.2, legR: 0.2, lv: 0.6, wp: 0.3 }],
+      [0.3, { armL: -1.3, eL: 1.5, armLz: 0.5, armR: 0.2, eR: 0.8, armRz: 0.5, crouch: 0.34, lean: 0.3, head: 0.25, legL: -0.7, legR: 0.6, lv: 1, wp: 0.9 }],
+      [0.7, { armL: -1.2, eL: 1.3, armLz: 0.3, armR: 0.1, eR: 0.9, armRz: 0.4, crouch: 0.3, lean: 0.26, head: 0.2, legL: -0.64, legR: 0.56, spin: TAU, lv: 1, wp: 0.8 }],
+      [1, { ...R_REST, spin: TAU }],
+    ],
+  },
 };
 
 /**

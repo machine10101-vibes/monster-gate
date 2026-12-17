@@ -105,7 +105,7 @@ Open admin PR **#460** (balance holes on the dashboard) — do not touch. Open *
 | **Owner** | client · server (skill damage on World 1) |
 | **Severity** | P2 |
 
-Four classes (warrior, ranger, mage, paladin) with trainer skills, talent trees, hotbar of five skills (`src/data/skills.js`, `src/ui/skillHotbar.js`, `src/systems/skillcast.js`). Temporary client skill buffs are documented as outside server authority (combat-stat audit 2026-12-04). That is acceptable for beta if called out; a hunter’s screen can disagree with others on Shatter / Bloodthirst numbers. **P2, server**.
+Five classes (warrior, ranger, mage, paladin, rogue) with trainer skills, talent trees, hotbar of five skills (`src/data/skills.js`, `src/ui/skillHotbar.js`, `src/systems/skillcast.js`). Temporary client skill buffs are documented as outside server authority (combat-stat audit 2026-12-04). That is acceptable for beta if called out; a hunter’s screen can disagree with others on Shatter / Bloodthirst numbers. **P2, server**.
 
 ---
 

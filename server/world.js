@@ -150,6 +150,15 @@ function ownsToolKind(crafted, kind) {
   return !!crafted && typeof crafted === 'object' && METALS.some((m) => crafted[`${m.id}${kind}`] === true);
 }
 
+/**
+ * A Rogue out of sight (Stealth, Vanish, a Smoke Bomb's smoke, Shadow Dance), as their own screen tells it with
+ * each pose (src/net/hunterAct.js BUFFS st and sd): a monster the server is driving does not pick them out.
+ */
+export function hiddenRogue(player) {
+  const bf = player?.classId === 'rogue' ? player.act?.bf : null;
+  return !!bf && (bf.st > 0 || bf.sd > 0);
+}
+
 /** The saved hunter's learned skills of their own class, for the hit check. */
 function learnedSkills(skills) {
   if (!skills || typeof skills !== 'object' || !CLASSES[skills.classId]) return {};
@@ -368,7 +377,7 @@ export class World {
       },
       hitProfile: (player) => {
         const item = worldCombatItem(player);
-        return { weaponDmg: Number(item?.dmg) || 8, learned: player.skillsLearned || null };
+        return { weaponDmg: Number(item?.dmg) || 8, learned: player.skillsLearned || null, classId: player.classId || null };
       },
       rangeFor: (player) => {
         const item = worldCombatItem(player);
@@ -1072,6 +1081,8 @@ export class World {
         }
         if (visual.look) session.look = visual.look;
         session.skillsLearned = learnedSkills(selected?.hunt?.skills);
+        // The hunter's saved class: a Rogue's backstab is allowed a larger hit, and their stealth hides them.
+        session.classId = CLASSES[selected?.hunt?.skills?.classId] ? selected.hunt.skills.classId : null;
         // Which of Strength, Attack and Defense the hunter's kills train (split evenly).
         session.trainFocus = normalizeFocus(selected?.hunt?.trainFocus);
         // The roster includes locally trained XP. Do not roll back XP already awarded by World 1.
@@ -2056,7 +2067,7 @@ export class World {
         continue;
       }
       const target = [...this.players.values()]
-        .filter((player) => !player.gone && player.hp > 0 && inAoi(player, monster, monster.aggro || 12))
+        .filter((player) => !player.gone && player.hp > 0 && !hiddenRogue(player) && inAoi(player, monster, monster.aggro || 12))
         .sort((a, b) => Math.hypot(a.x - monster.x, a.z - monster.z) - Math.hypot(b.x - monster.x, b.z - monster.z))[0];
       const previous = { x: monster.x, z: monster.z, state: monster.state, hp: monster.hp, yaw: monster.yaw || 0 };
       const dx = target ? target.x - monster.x : (monster.homeX ?? monster.x) - monster.x;

@@ -7,14 +7,16 @@ const J = (c, x, y, z, s = 0, a = 0.06) => jitter(c, a, hash3(x, y, z, s));
 const wood = (s) => (x, y, z) => J(0x6b4325, x, y, z, s, 0.07);
 
 /**
- * Oakhollow's class trainers each keep a small camp on the outskirts of town, one to each quarter. Each camp
- * looks toward town. The trainer stands at the centre, in front of the tent.
+ * Oakhollow's class trainers each keep a small camp on the outskirts of town, one to each quarter, and the
+ * rogue's tucked out of sight on the slope behind Greyrock Pit. Each camp looks toward town. The trainer stands
+ * at the centre, in front of the tent.
  */
 export const OAK_TRAINER_CAMPS = [
   { id: 'otr_warrior', cls: 'warrior', x: 91.5, z: 54.5, main: 0x8a3428, accent: 0xd9c7a4, where: 'north-east of Oakhollow, beside the gate road' },
   { id: 'otr_mage', cls: 'mage', x: 61.5, z: 62.5, main: 0x34408a, accent: 0xc8b8f0, where: 'north-west of Oakhollow, off the forest road' },
   { id: 'otr_ranger', cls: 'ranger', x: 44.5, z: 75, main: 0x4a6a34, accent: 0xd8c89a, where: 'west of Oakhollow, between the two forest roads' },
   { id: 'otr_paladin', cls: 'paladin', x: 83, z: 94, main: 0xe8e2d0, accent: 0xd9b45a, where: 'south-east of Oakhollow, off the south road' },
+  { id: 'otr_rogue', cls: 'rogue', x: 105.5, z: 78.5, main: 0x2e2a3a, accent: 0xa98bff, where: "east of Oakhollow, behind Greyrock Pit, above Tobin's wheat" },
 ];
 
 /** The way a camp looks: toward the town well. Also the trainer's yaw. */
@@ -116,6 +118,30 @@ function buildShrine(seed) {
   return M.bundle([[m, 0.0625, 10, 0, 8]]);
 }
 
+/** A plank board on two posts, scarred from practice, with three knives left standing in it. */
+function buildKnifeBoard(seed) {
+  const m = new VoxelModel(22, 30, 12);
+  const w = wood(seed);
+  m.box(3, 0, 8, 4, 26, 9, w);
+  m.box(17, 0, 8, 18, 26, 9, w);
+  m.box(10, 0, 10, 11, 16, 11, w);
+  for (let y = 8; y < 26; y++)
+    for (let x = 2; x < 20; x++) {
+      const seam = y % 6 === 1;
+      m.set(x, y, 7, J(seam ? 0x4a301c : 0x8a6a42, x, y, 7, seed, 0.07));
+      // A chalked ring at chest height, mostly cut away.
+      const r = Math.hypot(x - 10.5, y - 17);
+      if (r > 3.4 && r < 4.6 && (x + y) % 3) m.set(x, y, 6, 0xe6dfc8);
+    }
+  for (const [x, y] of [[10, 17], [13, 20], [7, 13]]) {
+    m.box(x, y, 4, x, y, 6, 0xb7c0c8);
+    m.box(x, y, 2, x, y, 3, 0x3a2a1c);
+    m.set(x, y + 1, 4, 0x8a6a2a);
+    m.set(x, y - 1, 4, 0x8a6a2a);
+  }
+  return M.bundle([[m, 0.0625, 11, 0, 8]]);
+}
+
 /** A rolled bedroll and pack. */
 function buildBedroll(seed, main) {
   const m = new VoxelModel(22, 8, 12);
@@ -127,7 +153,7 @@ function buildBedroll(seed, main) {
 }
 
 /**
- * Builds the four camps and returns their trainer spots keyed by NPC id. Runs before the trees are scattered,
+ * Builds the camps and returns their trainer spots keyed by NPC id. Runs before the trees are scattered,
  * so each camp keeps its clearing.
  */
 export function buildTrainerCamps(world) {
@@ -186,6 +212,12 @@ export function buildTrainerCamps(world) {
       put(m.crystals[2], -0.9, 3.9, 2.1, 0.5, 0.3);
       for (const c of [c1, c2]) world.lightSpots.push({ x: c.x, y: world.heightAt(c.x, c.z) + 1, z: c.z, color: 0xb86bff });
       put(m.pots[1], -1.6, 0.4, 0.4, 1.1, 0.28);
+    } else if (camp.cls === 'rogue') {
+      // Everything sits on the uphill side: the downhill side is Tobin's fence.
+      put(buildKnifeBoard(seed), -2.9, 1.6, 0.35, 1.25, 0.6);
+      put(m.scarecrow, -1.4, 3.6, 0.3, 1.0, 0.35);
+      put(m.orcHide, -4.3, -1.2, 0.5, 1.0, 0.5);
+      put(m.pots[2], -1.6, 0.5, 0.4, 1.0, 0.28);
     } else {
       const s = put(buildShrine(seed), -2.9, 1.6, 0.35, 1.3, 0.8);
       world.lightSpots.push({ x: s.x, y: world.heightAt(s.x, s.z) + 1.6, z: s.z, color: 0xffe6a8 });

@@ -11,12 +11,12 @@ const ACTIVES = ['layhands', 'smite', 'consecration', 'crusader', 'judgment', 'd
 
 test('paladin can be created with holy, juggernaut, and defender trees', () => {
   const pal = CLASSES.paladin;
-  assert.equal(CLASS_LIST.length, 4);
+  assert.equal(CLASS_LIST.length, 5);
   assert.ok(CLASS_LIST.includes(pal));
   assert.equal(pal.name, 'Paladin');
   assert.equal(pal.resource, 'mana');
   assert.deepEqual(pal.paths.map((p) => p.name), ['Holy', 'Juggernaut', 'Defender']);
-  assert.equal(Object.keys(SKILLS).length, 164);
+  assert.equal(Object.keys(SKILLS).length, 205);
   assert.equal(pal.trainer.length, 14);
   for (const skill of pal.trainer) assert.equal(SKILLS[skill.id].source, 'trainer');
   for (const path of pal.paths) {

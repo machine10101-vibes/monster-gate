@@ -42,6 +42,7 @@ const CLASS_KIT = {
   ranger: { name: 'Ranger', armor: full('darkleather', { quiver: 'quiver' }), held: 'darkbow', skills: ['multishot', 'rainofarrows', 'poisonvolley', 'aimedshot', 'blightstorm'] },
   mage: { name: 'Mage', armor: full('grandiosecloth'), held: 'grandiosestaff', skills: ['fireball', 'meteor', 'chainlightning', 'blizzard', 'icenova', 'cataclysm'] },
   paladin: { name: 'Paladin', armor: full('holyset', { shield: 'dragonite' }), held: 'holyhammer', skills: ['smite', 'holynova', 'consecration', 'divinestorm', 'hammerofwrath'] },
+  rogue: { name: 'Rogue', armor: full('darkleather'), held: 'darkdagger', skills: ['fanofknives', 'eviscerate', 'smokebomb', 'bladeflurry', 'thousandcuts'] },
 };
 
 const GATE_BROOD = ['slime', 'voidslime', 'boar', 'wraith', 'timberwolf', 'orcscout', 'budgedragon', 'tiger', 'raptor', 'gloamhound', 'snowyeti'];
@@ -79,7 +80,7 @@ const TOOL_OF = { mine: 'pickaxe', chop: 'hatchet' };
 const RUN = 5.4;
 const STRAFE = 3.6;
 const ROLL = { len: 3.4, d: 0.42 };
-const MELEE = new Set(['warrior', 'paladin']);
+const MELEE = new Set(['warrior', 'paladin', 'rogue']);
 /** How the game's floating-text kinds read in the tour's own layer. */
 const FLOAT_CLS = { crit: 'warn', gold: 'gold', heal: 'soft', miss: 'soft' };
 const WIND_STATES = new Set(['windup', 'rakewind', 'slamwind', 'breathwind', 'sweepwind', 'gustwind']);

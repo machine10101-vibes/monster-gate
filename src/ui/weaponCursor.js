@@ -14,6 +14,7 @@ export const CURSOR_KINDS = [
 
 const WTYPE_TO_KIND = {
   onesword: 'sword',
+  dagger: 'dagger',
   twosword: 'sword',
   dual: 'dual',
   hammer: 'hammer',

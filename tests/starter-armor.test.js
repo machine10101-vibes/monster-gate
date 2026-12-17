@@ -18,7 +18,7 @@ const { painterFor } = await import('../src/entities/armorSets.js');
 
 test('each class starts dressed for its role', () => {
   const r = new Roster('starter-test', 'tester');
-  const want = { warrior: 'recruitplate', paladin: 'squiremail', ranger: 'noviceleather', mage: 'novicecloth' };
+  const want = { warrior: 'recruitplate', paladin: 'squiremail', ranger: 'noviceleather', mage: 'novicecloth', rogue: 'footpad' };
   for (const [classId, set] of Object.entries(want)) {
     const c = r.create({ name: `Hunter ${classId}`, look: {}, classId });
     const armor = r.summary(c.id).armor;

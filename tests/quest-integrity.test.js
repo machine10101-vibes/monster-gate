@@ -25,6 +25,7 @@ const SHIPPED = [
   'fish-cold-depths', 'fish-offshore', 'fish-abyss',
   ...CLASS_IDS.flatMap((c) => [`${c}-oak-letter`]),
   'warrior-oath', 'warrior-oathkept', 'ranger-path', 'ranger-mark', 'mage-spark', 'mage-gate', 'paladin-vow', 'paladin-vowkept',
+  'rogue-rules', 'rogue-noname',
 ];
 
 const steps = (list = QUESTS) => list.flatMap((q) => q.steps.map((s) => ({ q, s })));
@@ -105,7 +106,7 @@ test('the Far Milestones and the class roads lead hunters across both continents
   for (const id of pinned) assert.ok(spots.has(id), `the milestones stand in ${id}`);
   assert.ok(roads.filter((q) => q.steps.some((s) => s.choices)).length >= 4, 'the road keeps offering choices');
   const continent = (id) => (QUEST_PLACES[id].x >= 1100 ? 'cas' : 'nor');
-  for (const id of ['warrior-far-posts', 'ranger-unwalked', 'mage-three-heats', 'paladin-far-watches', 'warrior-two-flanks', 'ranger-side-halls', 'mage-side-drains', 'paladin-two-flocks']) {
+  for (const id of ['warrior-far-posts', 'ranger-unwalked', 'mage-three-heats', 'paladin-far-watches', 'rogue-long-way', 'warrior-two-flanks', 'ranger-side-halls', 'mage-side-drains', 'paladin-two-flocks', 'rogue-two-doors']) {
     const q = questById(id);
     assert.ok(q, id);
     const regs = new Set(q.steps.filter((s) => s.kind === 'visit').map((s) => continent(s.spot)));

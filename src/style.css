@@ -2889,6 +2889,8 @@ body.touch .how {
 }
 .sk-head b { display: block; font-size: 16px; }
 .sk-head span { color: #c9c3b4; font-size: 13px; }
+.sk-head .sk-passive { display: block; margin-top: 2px; }
+.sk-head .sk-passive b { display: inline; font-size: 13px; color: #e6dcc0; }
 .sk-head-acts { display: flex; gap: 6px; margin-left: auto; }
 .sk-btn {
   width: auto;

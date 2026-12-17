@@ -794,6 +794,36 @@ export function keepBuffAuras(game) {
   const store = game.vfxAuras || {};
   if (p?.warcryT > 0 && !store.warcry) aura(game, 'warcry', WARCRY_AURA, () => game.player.warcryT > 0);
   if (p?.packT > 0 && !store.pack) aura(game, 'pack', PACK_AURA, () => game.player.packT > 0);
+  for (const [key, field, colors, rate] of ROGUE_AURAS) {
+    if (p?.[field] > 0 && !store[key]) aura(game, key, colors, () => game.player[field] > 0, { rate });
+  }
+}
+
+/** The Rogue's short buffs that show on the hunter while they last: aura key, the timer that runs it, its colours. */
+const STEEL = [0xffffff, 0xe8ecff, 0xa98bff];
+const SHADE = [0xc9b8ff, 0x8a7bd8, 0x4a2c6a];
+const HASTE_GOLD = [0xfff6c4, 0xffd866, 0xe8a020];
+const BLOOD = [0xffd0c8, 0xe2495f, 0x8a1626];
+const ROGUE_AURAS = [
+  ['evasion', 'evasionT', SHADE, 20],
+  ['sprint', 'sprintT', HASTE_GOLD, 22],
+  ['flurry', 'flurryT', STEEL, 24],
+  ['crip', 'cripT', TOXIN, 14],
+  ['dance', 'danceT', SHADE, 16],
+  ['blur', 'blurT', HASTE_GOLD, 36],
+];
+function rogueAura(game, key) {
+  const [, field, colors, rate] = ROGUE_AURAS.find((a) => a[0] === key);
+  return aura(game, key, colors, () => game.player[field] > 0, { rate });
+}
+
+/** A hunter gone in a breath of dark smoke, or stepping out of one. */
+function shadowPuff(game, x, y, z, out = false, big = 1) {
+  const v = game.vfx;
+  v.plume(x, y + 0.2, z, { color: VOID_SMOKE, count: Math.round(7 * big), ring: true, spread: out ? 0.2 : 0.9 * big, out: out ? 1.5 * big : 0.25, up: 0.9, size: 0.7 * big, grow: 1.8, life: 1.1, alpha: 0.6, lift: 0.3, drag: 1.8, curl: 0.7 });
+  v.ring(x, y + 0.1, z, { color: 0x8a7bd8, r0: out ? 0.2 : 1.6 * big, r1: out ? 1.6 * big : 0.2, life: 0.32, thick: 0.09, fill: 0.15, ease: out ? undefined : 'in' });
+  v.glow(x, y + 1, z, 0x4a2c6a, 2.6 * big, 0.36, { grow: out ? 0.5 : -0.4, gain: 0.7 });
+  v.sparks(x, y + 1, z, SHADE, Math.round(10 * big), out ? 3.5 : 2, 0.06, 0.5, 0, 1);
 }
 
 function aura(game, key, color, active, o = {}) {
@@ -938,6 +968,7 @@ const CLASS_AURA = {
   paladin: { c: 0xffe08a, hot: 0xfffef0, dust: 0x5a4a2a },
   ranger: { c: 0x8fe35a, hot: 0xeaffc0, dust: 0x2e3a1e },
   mage: { c: 0x8f9cff, hot: 0xe6eaff, dust: 0x2a2a4a },
+  rogue: { c: 0xa98bff, hot: 0xf0e6ff, dust: 0x2a2238 },
 };
 function classAura(game) {
   return CLASS_AURA[game.progress?.classId] || CLASS_AURA.warrior;
@@ -1137,6 +1168,10 @@ const FLOURISH = {
   faithshield: [0x9fd8ff, 'L'], avengershield: [0xffe08a, 'L'], divineprotection: [0xfff6c4, 'B'],
   hammerofjustice: [0xffe08a, 'R'], hammerofwrath: [0xffb040, 'R'], holynova: [0xfff6c4, 'B'], retribution: [0xffb040, 'R'],
   blessingofmight: [0xffc04a, 'R'], divineascension: [0xfffef6, 'B'], lightbringer: [0xfff2c0, 'R'], guardianoflight: [0xffe9a0, 'B'],
+  stealth: [0x6a5a9c, 'B'], sinisterstrike: [0xc9b8ff, 'R'], gouge: [0xffd866, 'R'], ambush: [0xe2495f, 'R'],
+  evasion: [0xc9b8ff, 'B'], kidneyshot: [0xffb040, 'R'], shadowstep: [0x8a7bd8, 'B'], fanofknives: [0xe8ecff, 'B'],
+  cripplingpoison: [0x8fe35a, 'R'], sprint: [0xffd866, 'B'], eviscerate: [0xe2495f, 'R'], smokebomb: [0x6a5a9c, 'L'],
+  bladeflurry: [0xe8ecff, 'B'], vanish: [0x6a5a9c, 'B'], deathmark: [0xe2495f, 'R'], thousandcuts: [0xffd866, 'B'], shadowdance: [0x8a7bd8, 'B'],
 };
 
 /** World position of a hand: the right grip, or the left wrist. */
@@ -2342,6 +2377,256 @@ export const SKILLFX = {
         return true;
       },
     });
+  },
+
+  /* ------------------------------ rogue ------------------------------ */
+
+  stealth(game, p) {
+    shadowPuff(game, p.pos.x, p.pos.y, p.pos.z, false);
+  },
+
+  /** A backstab landing: two quick crossed cuts on the foe and a burst out of its back. */
+  stab(game, p, mon) {
+    const v = game.vfx;
+    const y = mon.y + (mon.hover || 0) + 1;
+    const dx = mon.x - p.pos.x;
+    const dz = mon.z - p.pos.z;
+    const d = Math.hypot(dx, dz) || 1;
+    const yaw = Math.atan2(dx, dz);
+    const r = (mon.radius || 0.5) + 0.5;
+    v.slashArc(mon.x, y, mon.z, yaw + Math.PI, { radius: r, thick: 0.5, sweep: 1.5, color: 0xe2495f, hot: 0xffffff, tilt: 0.9, life: 0.22, sweepT: 0.08, tail: 0.9 });
+    v.slashArc(mon.x, y, mon.z, yaw + Math.PI, { radius: r, thick: 0.4, sweep: 1.5, color: 0xa98bff, hot: 0xffffff, tilt: -0.9, flip: -1, life: 0.22, sweepT: 0.08, tail: 0.9 });
+    v.ring(mon.x, y, mon.z, { axis: 'cam', color: 0xe2495f, r0: 0.15, r1: 1.2, life: 0.22, thick: 0.14 });
+    v.glow(mon.x, y, mon.z, 0xffffff, 1.5, 0.1, { grow: 0.5 });
+    v.glow(mon.x, y, mon.z, 0xe2495f, 2.4, 0.26, { grow: 0.6 });
+    for (let i = 0; i < v.n(9); i++) v.spark(mon.x, y + R(-0.2, 0.3), mon.z, (dx / d) * R(2, 6) + R(-1, 1), R(0.5, 2.5), (dz / d) * R(2, 6) + R(-1, 1), D.pick(BLOOD), 0.07, 0.4, 7, 1);
+  },
+
+  sinisterstrike(game, p, hits, reach) {
+    const v = game.vfx;
+    const f = p.facing;
+    const y = p.pos.y + 1.1;
+    const a = { x: p.pos.x + f.x * 0.5, y, z: p.pos.z + f.z * 0.5 };
+    const b = { x: p.pos.x + f.x * (reach + 0.4), y, z: p.pos.z + f.z * (reach + 0.4) };
+    v.streak(a, b, { color: 0xffffff, width: 0.1, life: 0.16 });
+    v.streak(a, b, { color: 0xa98bff, width: 0.26, life: 0.24 });
+    v.slashArc(p.pos.x, y, p.pos.z, yawOf(f), { radius: reach * 0.85, thick: 0.6, sweep: 1.3, color: 0xc9b8ff, hot: 0xffffff, tilt: 0.5, life: 0.2, sweepT: 0.08, tail: 0.9 });
+    v.glow(b.x, y, b.z, 0xc9b8ff, 1.6, 0.2, { grow: 0.5 });
+    if (hits) {
+      v.sparks(b.x, y, b.z, STEEL, 8, 5, 0.06, 0.35, 6);
+      v.flash(b.x, y, b.z, 0xa98bff, 2, 0.16);
+    }
+  },
+
+  /** Gouge, and (low) the Kidney Shot: a short raking blow that leaves stars. */
+  gouge(game, p, hits, reach, low = false) {
+    const v = game.vfx;
+    const f = p.facing;
+    const y = p.pos.y + (low ? 0.75 : 1.45);
+    const col = low ? 0xffb040 : 0xffd866;
+    const cx = p.pos.x + f.x * reach * 0.7;
+    const cz = p.pos.z + f.z * reach * 0.7;
+    v.slashArc(p.pos.x, y, p.pos.z, yawOf(f), { radius: reach * 0.8, thick: 0.7, sweep: low ? 1.9 : 1.4, color: col, hot: 0xffffff, tilt: low ? -0.35 : 0.2, life: 0.22, sweepT: 0.09, tail: 0.9 });
+    v.ring(cx, y, cz, { axis: f, color: col, r0: 0.1, r1: low ? 1.3 : 0.9, life: 0.24, thick: 0.18, fill: 0.2 });
+    v.glow(cx, y, cz, 0xffffff, 1.4, 0.12, { grow: 0.5 });
+    if (hits) {
+      v.sparks(cx, y, cz, [0xffffff, col, 0xfff6c4], low ? 14 : 9, 5, 0.07, 0.4, 6);
+      v.flash(cx, y, cz, col, 2.5, 0.18);
+    }
+  },
+
+  ambush(game, p, prime, hits) {
+    const v = game.vfx;
+    const f = p.facing;
+    const yaw = yawOf(f);
+    const col = prime ? 0xe2495f : 0xa98bff;
+    v.slashArc(p.pos.x, p.pos.y + 1.3, p.pos.z, yaw, { radius: 2.4, thick: 1.2, sweep: 2.2, color: col, hot: 0xffffff, tilt: 1.25, life: 0.3, sweepT: 0.13, tail: 0.9, grow: 0.12 });
+    v.slashArc(p.pos.x, p.pos.y + 1.2, p.pos.z, yaw, { radius: 2.2, thick: 0.6, sweep: 2.0, color: 0x2a1c44, hot: col, tilt: 1.25, life: 0.36, sweepT: 0.16 });
+    const gx = p.pos.x + f.x * 2.1;
+    const gz = p.pos.z + f.z * 2.1;
+    const gy = game.world.heightAt(gx, gz);
+    v.plume(gx, gy + 0.15, gz, { color: VOID_SMOKE, count: 4, spread: 0.3, out: 0.7, up: 0.5, size: 0.5, grow: 2, life: 0.9, alpha: 0.5, lift: 0.15, drag: 2, dir: { x: f.x * 1.6, z: f.z * 1.6 } });
+    if (prime) {
+      v.ring(gx, gy + 1, gz, { axis: 'cam', color: 0xe2495f, r0: 0.2, r1: 2, life: 0.3, thick: 0.13 });
+      v.glow(gx, gy + 1, gz, 0xffffff, 2.8, 0.16, { grow: 0.7 });
+      v.sparks(gx, gy + 1, gz, BLOOD, 16, 6, 0.08, 0.5, 7);
+      v.flash(gx, gy + 1, gz, 0xe2495f, 4, 0.26);
+    } else if (hits) v.flash(gx, gy + 1, gz, 0xa98bff, 2.2, 0.18);
+  },
+
+  evasion(game, p, dur) {
+    const v = game.vfx;
+    for (let i = 0; i < 3; i++) v.ring(p.pos.x, p.pos.y + 0.5 + i * 0.55, p.pos.z, { color: i === 1 ? 0xffffff : 0xc9b8ff, r0: 1.3, r1: 0.5, life: 0.3, thick: 0.07, delay: i * 0.05, ease: 'in' });
+    v.glow(p.pos.x, p.pos.y + 1.1, p.pos.z, 0xc9b8ff, 2.8, 0.3, { grow: 0.5 });
+    v.sparks(p.pos.x, p.pos.y + 1, p.pos.z, SHADE, 12, 3, 0.06, 0.5, 0, 1);
+    rogueAura(game, 'evasion');
+    void dur;
+  },
+
+  /** Gone from one place in smoke, out of smoke at another, with a dark thread drawn between the two. */
+  shadowstep(game, p, from, to) {
+    const v = game.vfx;
+    shadowPuff(game, from.x, from.y, from.z, false);
+    shadowPuff(game, to.x, to.y, to.z, true);
+    for (const dy of [0.5, 1.0, 1.5]) v.streak({ x: from.x, y: from.y + dy, z: from.z }, { x: to.x, y: to.y + dy, z: to.z }, { color: dy === 1.0 ? 0xc9b8ff : 0x4a2c6a, width: dy === 1.0 ? 0.12 : 0.07, life: 0.26 });
+    v.flash(to.x, to.y + 1, to.z, 0x8a7bd8, 2.4, 0.22);
+  },
+
+  fanofknives(game, p, radius) {
+    const v = game.vfx;
+    const y = p.pos.y + 1.05;
+    const n = v.n(14);
+    const a0 = yawOf(p.facing);
+    for (let i = 0; i < n; i++) {
+      const a = a0 + (i / n) * TAU;
+      const sx = Math.sin(a);
+      const sz = Math.cos(a);
+      const from = { x: p.pos.x + sx * 0.5, y, z: p.pos.z + sz * 0.5 };
+      const to = { x: p.pos.x + sx * radius, y: y - 0.25, z: p.pos.z + sz * radius };
+      v.streak(from, to, { color: i % 2 ? 0xffffff : 0xe8ecff, width: 0.07, life: 0.2 });
+      v.glow(to.x, to.y, to.z, 0xe8ecff, 0.7, 0.2, { delay: 0.08, grow: 0.4 });
+      v.spark(to.x, to.y, to.z, sx * 2, R(0.5, 1.5), sz * 2, 0xffffff, 0.06, 0.3, 6, 1);
+    }
+    v.slashArc(p.pos.x, y, p.pos.z, a0, { radius: 1.3, thick: 0.5, sweep: 6, color: 0xa98bff, hot: 0xffffff, life: 0.26, sweepT: 0.16, tail: 0.9, follow: () => p.pos, lift: 1.05 });
+    v.ring(p.pos.x, p.pos.y + 0.12, p.pos.z, { color: 0xc9b8ff, r0: 0.4, r1: radius, life: 0.3, thick: 0.08 });
+  },
+
+  cripplingpoison(game, p, dur) {
+    const v = game.vfx;
+    const h = handPos(p);
+    v.glow(h.x, h.y, h.z, 0xd7ffb0, 1.2, 0.16, { grow: 0.5 });
+    v.glow(h.x, h.y, h.z, 0x8fe35a, 2.2, 0.4, { grow: 0.5 });
+    v.ring(h.x, h.y, h.z, { axis: 'cam', color: 0x8fe35a, r0: 0.1, r1: 0.9, life: 0.3, thick: 0.14 });
+    v.sparks(h.x, h.y, h.z, TOXIN, 12, 2.5, 0.06, 0.6, 2, 1);
+    v.plume(p.pos.x, p.pos.y + 0.2, p.pos.z, { color: [0x2f5a2a, 0x3f6a34], count: 4, ring: true, spread: 0.4, out: 0.6, up: 0.7, size: 0.4, grow: 1.8, life: 1, alpha: 0.4, lift: 0.3, drag: 1.6 });
+    rogueAura(game, 'crip');
+    void dur;
+  },
+
+  sprint(game, p, dur) {
+    const v = game.vfx;
+    const f = p.facing;
+    for (let i = 0; i < 4; i++) {
+      const side = (i - 1.5) * 0.3;
+      const ox = -f.z * side;
+      const oz = f.x * side;
+      v.streak({ x: p.pos.x + ox, y: p.pos.y + 0.5 + (i % 2) * 0.6, z: p.pos.z + oz }, { x: p.pos.x + ox - f.x * 2.2, y: p.pos.y + 0.5 + (i % 2) * 0.6, z: p.pos.z + oz - f.z * 2.2 }, { color: i % 2 ? 0xffffff : 0xffd866, width: 0.06, life: 0.3 });
+    }
+    v.ring(p.pos.x, p.pos.y + 0.12, p.pos.z, { color: 0xffd866, r0: 0.3, r1: 1.8, life: 0.3, thick: 0.09 });
+    v.plume(p.pos.x - f.x * 0.4, p.pos.y + 0.1, p.pos.z - f.z * 0.4, { color: DUST, count: 5, spread: 0.3, out: 0.8, up: 0.3, size: 0.4, grow: 2.4, life: 1, alpha: 0.4, lift: 0.08, drag: 2.2, dir: { x: -f.x * 2, z: -f.z * 2 } });
+    rogueAura(game, 'sprint');
+    void dur;
+  },
+
+  eviscerate(game, p, prime, hits) {
+    const v = game.vfx;
+    const f = p.facing;
+    const yaw = yawOf(f);
+    const col = prime ? 0xff3a4a : 0xe2495f;
+    v.slashArc(p.pos.x, p.pos.y + 1.1, p.pos.z, yaw, { radius: 2.4, thick: 1.1, sweep: 2.4, color: col, hot: 0xffffff, tilt: 0.7, life: 0.3, sweepT: 0.12, tail: 0.9, grow: 0.12 });
+    v.slashArc(p.pos.x, p.pos.y + 1.1, p.pos.z, yaw, { radius: 2.4, thick: 1.1, sweep: 2.4, color: col, hot: 0xffffff, tilt: -0.7, flip: -1, life: 0.3, sweepT: 0.12, tail: 0.9, grow: 0.12, delay: 0.05 });
+    const cx = p.pos.x + f.x * 2;
+    const cz = p.pos.z + f.z * 2;
+    const y = p.pos.y + 1.1;
+    v.glow(cx, y, cz, col, 2.2, 0.26, { grow: 0.6 });
+    if (hits) v.sparks(cx, y, cz, BLOOD, prime ? 20 : 10, 6, 0.08, 0.5, 8);
+    if (prime) {
+      v.ring(cx, y, cz, { axis: 'cam', color: 0xff3a4a, r0: 0.2, r1: 2.2, life: 0.32, thick: 0.14 });
+      v.glow(cx, y, cz, 0xffffff, 3, 0.16, { grow: 0.7 });
+      v.flash(cx, y, cz, 0xff3a4a, 4.5, 0.28);
+    }
+  },
+
+  smokebomb(game, p, radius) {
+    const v = game.vfx;
+    const x = p.pos.x;
+    const z = p.pos.z;
+    const y = game.world.heightAt(x, z);
+    v.glow(x, y + 0.4, z, 0xffffff, 1.6, 0.1, { grow: 0.6 });
+    v.flash(x, y + 0.5, z, 0x8a7bd8, 2.5, 0.2);
+    v.ring(x, y + 0.1, z, { color: 0x8a7bd8, r0: 0.3, r1: radius, life: 0.4, thick: 0.1, fill: 0.2 });
+    v.plume(x, y + 0.2, z, { color: [0x2a2630, 0x3a3444, 0x4c4658], count: 14, ring: true, spread: 0.4, out: radius * 1.1, up: 0.8, size: 1.0, grow: 2, life: 1.6, alpha: 0.65, lift: 0.25, drag: 1.8, curl: 0.8 });
+    v.plume(x, y + 0.3, z, { color: VOID_SMOKE, count: 8, spread: radius * 0.5, out: 0.5, up: 1.2, size: 1.1, grow: 1.6, life: 1.8, alpha: 0.6, lift: 0.3, drag: 1.4, curl: 0.6 });
+    v.sparks(x, y + 0.3, z, [0xffffff, 0xc9b8ff], 10, 4, 0.06, 0.4, 4);
+  },
+
+  bladeflurry(game, p, dur) {
+    const v = game.vfx;
+    const y = p.pos.y + 1.0;
+    const yaw = yawOf(p.facing);
+    v.slashArc(p.pos.x, y, p.pos.z, yaw - 1.2, { radius: 1.7, thick: 0.5, sweep: 4.6, color: 0xe8ecff, hot: 0xffffff, life: 0.3, sweepT: 0.16, tail: 0.9, follow: () => p.pos, lift: 1.0 });
+    v.slashArc(p.pos.x, y + 0.3, p.pos.z, yaw + 1.4, { radius: 1.4, thick: 0.4, sweep: 4.2, color: 0xa98bff, hot: 0xffffff, life: 0.3, sweepT: 0.16, flip: -1, tail: 0.9, tilt: 0.2, follow: () => p.pos, lift: 1.3 });
+    v.ring(p.pos.x, p.pos.y + 0.12, p.pos.z, { color: 0xe8ecff, r0: 0.3, r1: 2, life: 0.3, thick: 0.08 });
+    v.sparks(p.pos.x, y, p.pos.z, STEEL, 14, 5, 0.06, 0.4, 4, 0.6);
+    rogueAura(game, 'flurry');
+    void dur;
+  },
+
+  /** Blade Flurry carrying a cut from the foe struck into the one beside it. */
+  flurryCut(game, p, a, b) {
+    const v = game.vfx;
+    const ya = a.y + (a.hover || 0) + 1;
+    const yb = b.y + (b.hover || 0) + 1;
+    v.streak({ x: a.x, y: ya, z: a.z }, { x: b.x, y: yb, z: b.z }, { color: 0xffffff, width: 0.08, life: 0.16 });
+    v.streak({ x: a.x, y: ya, z: a.z }, { x: b.x, y: yb, z: b.z }, { color: 0xa98bff, width: 0.2, life: 0.24 });
+    v.slashArc(b.x, yb, b.z, Math.atan2(b.x - a.x, b.z - a.z) + Math.PI, { radius: (b.radius || 0.5) + 0.4, thick: 0.4, sweep: 1.6, color: 0xe8ecff, hot: 0xffffff, tilt: 0.6, life: 0.2, sweepT: 0.08 });
+    v.sparks(b.x, yb, b.z, STEEL, 6, 4, 0.06, 0.3, 6);
+  },
+
+  vanish(game, p) {
+    const v = game.vfx;
+    shadowPuff(game, p.pos.x, p.pos.y, p.pos.z, false, 1.5);
+    v.prism(p.pos.x, p.pos.y, p.pos.z, { w: 0.7, h: 2.6, segs: 5, color: 0x4a2c6a, core: 0xc9b8ff, rise: 0.04, hold: 0.05, fall: 0.3, taper: 0.3, alpha: 0.45 });
+    v.flash(p.pos.x, p.pos.y + 1, p.pos.z, 0x8a7bd8, 3, 0.2);
+  },
+
+  deathmark(game, p, mon, from, to) {
+    const v = game.vfx;
+    shadowPuff(game, from.x, from.y, from.z, false);
+    shadowPuff(game, to.x, to.y, to.z, true);
+    const y = mon.y + (mon.hover || 0) + 1;
+    for (let i = 0; i < 3; i++) v.ring(mon.x, y, mon.z, { axis: 'cam', color: i === 1 ? 0xffffff : 0xe2495f, r0: 2.6 - i * 0.4, r1: 0.5, life: 0.36, thick: 0.09, delay: i * 0.07, ease: 'lin' });
+    v.streak({ x: mon.x, y: y + 6, z: mon.z }, { x: mon.x, y: y - 0.6, z: mon.z }, { color: 0xe2495f, width: 0.3, life: 0.3 });
+    v.streak({ x: mon.x, y: y + 6, z: mon.z }, { x: mon.x, y: y - 0.6, z: mon.z }, { color: 0xffffff, width: 0.1, life: 0.2 });
+    v.slashArc(to.x, to.y + 1.2, to.z, Math.atan2(mon.x - to.x, mon.z - to.z), { radius: 2.2, thick: 1.2, sweep: 2.4, color: 0xe2495f, hot: 0xffffff, tilt: 1.1, life: 0.3, sweepT: 0.12, tail: 0.9 });
+    v.glow(mon.x, y, mon.z, 0xffffff, 3.2, 0.16, { grow: 0.7 });
+    v.glow(mon.x, y, mon.z, 0xe2495f, 4.4, 0.4, { grow: 0.6 });
+    v.sparks(mon.x, y, mon.z, BLOOD, 22, 6, 0.08, 0.6, 6);
+    v.flash(mon.x, y, mon.z, 0xe2495f, 5, 0.3);
+  },
+
+  thousandcuts(game, p, radius, dur) {
+    const v = game.vfx;
+    v.ring(p.pos.x, p.pos.y + 0.12, p.pos.z, { color: 0xffd866, r0: 0.3, r1: radius * 1.1, life: 0.35, thick: 0.1, fill: 0.15 });
+    v.glow(p.pos.x, p.pos.y + 1, p.pos.z, 0xffffff, 2.6, 0.14, { grow: 0.6 });
+    v.glow(p.pos.x, p.pos.y + 1, p.pos.z, 0xffd866, 4, 0.36, { grow: 0.6 });
+    v.plume(p.pos.x, p.pos.y + 0.1, p.pos.z, { color: DUST, count: 8, ring: true, spread: radius * 0.5, out: radius, up: 0.3, size: 0.4, grow: 2.4, life: 1.1, alpha: 0.38, lift: 0.1, drag: 2.2, curl: 0.9 });
+    rogueAura(game, 'blur');
+    void dur;
+  },
+
+  /** One beat of A Thousand Cuts: three cuts thrown from nowhere around the blur. */
+  thousandcutsTick(game, p, radius) {
+    const v = game.vfx;
+    for (let i = 0; i < 3; i++) {
+      const a = R(0, TAU);
+      const d = radius * R(0.35, 0.75);
+      const x = p.pos.x + Math.sin(a) * d;
+      const z = p.pos.z + Math.cos(a) * d;
+      const y = p.pos.y + R(0.6, 1.5);
+      v.slashArc(x, y, z, a + R(-1, 1), { radius: R(0.9, 1.4), thick: 0.45, sweep: R(1.6, 2.4), color: i === 1 ? 0xa98bff : 0xffd866, hot: 0xffffff, tilt: R(-1.2, 1.2), flip: i % 2 ? -1 : 1, life: 0.2, sweepT: 0.07, tail: 0.9, delay: i * 0.05 });
+      v.spark(x, y, z, R(-2, 2), R(0.5, 2), R(-2, 2), 0xffffff, 0.06, 0.3, 5, 1);
+    }
+  },
+
+  shadowdance(game, p, dur) {
+    const v = game.vfx;
+    shadowPuff(game, p.pos.x, p.pos.y, p.pos.z, true, 1.4);
+    v.prism(p.pos.x, p.pos.y, p.pos.z, { w: 1.0, h: 4.2, segs: 6, color: 0x4a2c6a, core: 0xc9b8ff, rise: 0.12, hold: 0.16, fall: 0.45, taper: 0.35, alpha: 0.4, flicker: true });
+    for (let i = 0; i < 3; i++) v.ring(p.pos.x, p.pos.y + 0.12, p.pos.z, { color: i === 1 ? 0xc9b8ff : 0x8a7bd8, r0: 0.3, r1: 1.6 + i * 0.7, life: 0.45, thick: 0.09, delay: i * 0.09 });
+    v.flash(p.pos.x, p.pos.y + 1, p.pos.z, 0x8a7bd8, 3.5, 0.3);
+    rogueAura(game, 'dance');
+    void dur;
   },
 };
 

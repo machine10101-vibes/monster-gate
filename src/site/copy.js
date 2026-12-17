@@ -25,8 +25,8 @@ export const COPY = {
     copy: 'From Gate Slimes to dragons, yetis and demon knights. Bring them down and take their parts.',
   },
   combat: {
-    heading: 'Warrior, Ranger, Mage or Paladin',
-    copy: 'Pick your class and build its skill tree. Strike, block and roll out of the way, then bring down Whirlwind, Aimed Shot, Fireball or Smite.',
+    heading: 'Warrior, Ranger, Mage, Paladin or Rogue',
+    copy: 'Pick your class and build its skill tree. Strike, block and roll out of the way, then bring down Whirlwind, Aimed Shot, Fireball, Smite or a Backstab.',
   },
   crafting: {
     heading: 'Gather it. Forge it. Wear it.',
