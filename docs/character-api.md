@@ -43,7 +43,7 @@ only to `service_role`**. Revoked from `public`, `anon`, and `authenticated`.
 public.create_character(
   p_user uuid,                  -- auth.users id of the account (never a hashed character record id)
   p_name text,                  -- hunter name; trimmed, collapsed inner space
-  p_class text default null,    -- warrior | ranger | mage | paladin, or null
+  p_class text default null,    -- warrior | ranger | mage | paladin | rogue, or null
   p_look jsonb default null,    -- { skin, hair, style, tunic, beard }
   p_zone text default 'over',   -- over | cave
   p_x double precision default 72,

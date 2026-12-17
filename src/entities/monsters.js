@@ -41,6 +41,7 @@ import { yetiThink, animateYeti, yetiHoldsWarn, YETI_BUSY, YETI_WIND } from './y
 import { FAMILY_DEFS, FAMILY_BY_TYPE, familyFx } from './mobFamilies.js';
 import { clamp, lerp, RNG } from '../engine/voxel.js';
 import { statusFx } from '../systems/skillfx.js';
+import { isHidden } from '../systems/rogue.js';
 import { clockPhase, monsterDice, monsterEvents } from './monsterDice.js';
 import { debugTankHpLabel } from '../debug/flags.js';
 import { ZONE, GATE, TOWN, WATER_Y, CENTER, MINE, LAKE } from '../world/terrain.js';
@@ -961,7 +962,10 @@ export class Monster {
     const dx = P.pos.x - this.x;
     const dz = P.pos.z - this.z;
     const dist = Math.hypot(dx, dz);
-    const sees = dist < this.def.aggro && !P.dead;
+    // A Rogue in stealth is not there to be seen: nothing notices them, and whatever was hunting them gives up.
+    const hidden = isHidden(P);
+    const sees = dist < this.def.aggro && !P.dead && !hidden;
+    if (hidden && this.state === 'chase') this.state = 'idle';
     const toP = Math.atan2(dx, dz);
 
     let mvx = 0;

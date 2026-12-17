@@ -674,6 +674,8 @@ export class CharacterSelect {
     const res = String(def.resource || '');
     if (res) fact('Resource', res.charAt(0).toUpperCase() + res.slice(1));
     if (def.weapons?.length) fact('Masteries', def.weapons.map((w) => w.name).join(' · '));
+    // What the class has from its first day, before any skill is bought (the Rogue's Backstab).
+    if (def.passive) fact(def.passive.name, def.passive.desc);
     host.append(facts);
     const list = el('ul', 'cs-path-list');
     for (const path of def.paths) {

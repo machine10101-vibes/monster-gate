@@ -28,6 +28,8 @@ const ARMOR_SLOTS = [
 
 const WEAPON_KINDS = [
   { kind: 'sword', wtype: 'onesword', noun: 'Sword', bars: 'swordBars', smithOff: 0, style: 'swordshield', reach: 2.4, arc: 2.0, dur: 0.4, hit: 0.16, stam: 8, knock: 4 },
+  // A dagger is the Rogue's blade: half a sword's length, a quicker swing and a lighter blow, for fewer bars.
+  { kind: 'dagger', wtype: 'dagger', noun: 'Dagger', bars: 'daggerBars', smithOff: 0, style: 'swordshield', reach: 2.0, arc: 1.6, dur: 0.3, hit: 0.11, stam: 5, knock: 2 },
   { kind: 'greatsword', wtype: 'twosword', noun: 'Greatsword', bars: 'greatBars', smithOff: 4, style: 'twohand', reach: 2.7, arc: 2.4, dur: 0.58, hit: 0.26, stam: 13, knock: 7 },
   { kind: 'spear', wtype: 'spear', noun: 'Spear', bars: 'spearBars', smithOff: 2, style: 'twohand', reach: 3.1, arc: 1.0, dur: 0.46, hit: 0.2, stam: 10, knock: 4 },
   { kind: 'hammer', wtype: 'twohammer', noun: 'Two-Handed Hammer', bars: 'hammerBars', smithOff: 5, style: 'twohand', reach: 2.7, arc: 2.3, dur: 0.7, hit: 0.34, stam: 15, knock: 8 },
@@ -37,6 +39,9 @@ const WEAPON_KINDS = [
   // A hatchet is the woodcutting tool: a hunter needs one to chop, and a better metal fells trees faster.
   { kind: 'hatchet', wtype: 'hatchet', noun: 'Hatchet', bars: 'hatchetBars', smithOff: 1, style: 'swordshield', reach: 2.3, arc: 1.8, dur: 0.46, hit: 0.2, stam: 9, knock: 5 },
 ];
+
+/** A dagger's damage against the same line's one-handed sword. */
+export const DAGGER_DAMAGE = 0.72;
 
 /** The gathering tools smithed in every metal, by the gather kind that needs one. */
 export const GATHER_TOOL_KIND = { mine: 'pickaxe', chop: 'hatchet' };
@@ -72,6 +77,8 @@ function metal(row) {
     barId,
     oreId,
     Name,
+    // One bar fewer than the sword, and never less than one.
+    daggerBars: Math.max(1, row.swordBars - 1),
     adj: row.id,
     bonus: `Full set: ${bonusBits.join(' and ')}.`,
     armorPal: {
@@ -354,9 +361,10 @@ export function metalArmorPieces(metal) {
 export function metalWeapons(metal) {
   const Name = metal.name;
   const bar = metal.barId;
-  const dmgOf = { pickaxe: Math.round(metal.swordDmg * 0.7), hatchet: Math.round(metal.swordDmg * 0.75), sword: metal.swordDmg, greatsword: metal.greatDmg, spear: metal.spearDmg, hammer: metal.hammerDmg, onehammer: Math.round(metal.hammerDmg * 0.8) };
+  const dmgOf = { pickaxe: Math.round(metal.swordDmg * 0.7), hatchet: Math.round(metal.swordDmg * 0.75), sword: metal.swordDmg, greatsword: metal.greatDmg, spear: metal.spearDmg, hammer: metal.hammerDmg, onehammer: Math.round(metal.hammerDmg * 0.8), dagger: Math.round(metal.swordDmg * DAGGER_DAMAGE) };
   const blurbOf = {
     sword: `Sword and shield. Forged ${metal.id}.`,
+    dagger: `One-handed. A quick ${metal.id} dagger.`,
     greatsword: `Two-handed. Heavy ${metal.id}.`,
     spear: `Two-handed. A long ${metal.id} thrust.`,
     hammer: `Two-handed. Heavy striking hammer.`,
@@ -366,6 +374,7 @@ export function metalWeapons(metal) {
   };
   const lookOf = {
     sword: `A plain ${metal.id} blade with a straight crossguard.`,
+    dagger: `A short double-edged ${metal.id} blade on a cord-bound grip, with a stub of a crossguard.`,
     greatsword: `A long ${metal.id} blade on a two-hand grip. Slow, and it cleaves.`,
     spear: `A leaf-shaped ${metal.id} head on an ash shaft. It reaches past a sword.`,
     hammer: `A heavy block of ${metal.id} on a long haft.`,

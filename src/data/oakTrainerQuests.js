@@ -358,3 +358,88 @@ export const OAK_PALADIN = [
     ],
   },
 ];
+
+/* ---------------------------------- rogue ---------------------------------- */
+
+export const OAK_ROGUE = [
+  {
+    id: 'rogue-oak-button', name: 'A Button Short', series: 'The Quiet Trade', kind: 'quest', classId: 'rogue',
+    points: 1, giver: 'Mira', giverNpc: 'otr_rogue', requires: [], level: 1, size: 1,
+    blurb: 'Mira says the Rogue Trainer in Oakhollow is Jory Latch, and that he is easier to find if you stop looking straight at things.',
+    opening: 'Mira looked at the dagger on my belt and lowered her voice, though nobody was near. "Jory Latch. Rogue Trainer. His camp is east of town, behind Greyrock Pit, above Tobin\'s wheat. Count your buttons before you go up. Count them again after."',
+    steps: [
+      { id: 'jory-first', kind: 'talk', npc: 'otr_rogue', objective: 'Find Jory Latch, the Rogue Trainer, at his camp behind Greyrock Pit, east of Oakhollow',
+        lines: [
+          'You walked up the front of the camp. Everyone does, the first time. Look at your coat. Third button down. It is in my hand.',
+          'I teach skills for gold, when your level can carry them. Talk to me any time to see what I have. Stealth is the first. Six seconds where nothing looks at you, until you strike or something strikes you.',
+          'A blow in the back lands twice as hard as one in the face. That is the whole trade. So: a thing is coming at you. What do you do?',
+        ],
+        choices: [
+          { id: 'wait', label: 'Wait for it to pass.',
+            reply: 'Good. Most people cannot stand still that long. Go out past the houses and let four things walk by you. Then show them why they should have looked.',
+            journal: 'Jory Latch cut a button off my coat before I knew he was there. I told him I would wait for a thing to pass me. He sent me out to let four creatures walk by and then show them why they should have looked.' },
+          { id: 'move', label: 'Get round behind it.',
+            reply: 'Quicker, and louder. It works if your feet are better than its ears. Go out past the houses and find out, four times. Come back with the same number of buttons.',
+            journal: 'Jory Latch cut a button off my coat before I knew he was there. I told him I would get round behind a thing. He says that works if my feet are better than its ears, and sent me to find out four times.' },
+        ] },
+      { id: 'jory-field', kind: 'kill', types: EARLY, count: 4, objective: 'Get behind 4 creatures around Oakhollow and slay them',
+        lines: [
+          'One. It was looking at the road. I was not on the road.',
+          'Two. The same blow lands twice as hard in the back. I can feel the difference in my wrist.',
+          'Four. None of them turned round in time. I still have all my buttons but the one.',
+        ] },
+      { id: 'jory-back', kind: 'talk', npc: 'otr_rogue', objective: 'Return to Jory at his camp',
+        lines: [
+          'Four, and you came in from the uphill side this time. I heard you, but I had to listen.',
+          'Look at what I teach before you go. And no, you do not get the button back. I keep one from everybody.',
+        ],
+        journal: 'Jory heard me come into camp, but he says he had to listen. He trains skills for gold whenever my level is ready. He is keeping the button. He keeps one from everybody.' },
+    ],
+  },
+  {
+    id: 'rogue-oak-boots', name: 'Soft Boots', series: 'The Quiet Trade', kind: 'quest', classId: 'rogue',
+    points: 1, giver: 'Jory Latch', giverNpc: 'otr_rogue', requires: ['rogue-oak-button'], minLevel: 2, level: 2, size: 1,
+    blurb: 'Jory says your feet are telling everyone where you are. He has loose stone for that, and boars for afterwards.',
+    opening: 'Jory listened to me cross the camp with his eyes shut and pointed at each foot as it landed. "Left. Right. Left. That one was a twig. The pit rim is all loose stone. Go and walk it."',
+    steps: [
+      { id: 'jory-boots', kind: 'talk', npc: 'otr_rogue', objective: 'Ask Jory about the next lesson',
+        lines: [
+          'Greyrock Pit is just over the rise. Walk the rim. If a stone goes down, stand still until whoever looks up stops looking.',
+          'Then boars. A boar charges straight and cannot stop. Step aside and it hands you its back. Three of them.',
+        ],
+        journal: 'Jory sent me to walk the loose stone on the rim of Greyrock Pit, and to stand still if anyone looks up. After that, three boars. A boar charges straight, and if I step aside it hands me its back.' },
+      { id: 'rim', kind: 'visit', spot: 'pit', radius: 12, objective: 'Walk the rim of Greyrock Pit as quietly as you can',
+        journal: 'I sent two stones down. Somebody at the smithy looked up at the second one. I stood still. He looked at the sky instead, and went back to work.' },
+      { id: 'boars', kind: 'kill', types: ['boar'], count: 3, objective: 'Let 3 boars charge past you, then strike from behind',
+        lines: [
+          'The first boar went by so close it took the nap off my sleeve. Then it was all back and no tusks.',
+          'Three. The boar does the walking. I do the last step.',
+        ] },
+      { id: 'jory-boots-back', kind: 'talk', npc: 'otr_rogue', objective: 'Report to Jory',
+        lines: [
+          'No hoof prints on your coat. Good. When you buy armour, buy leather. Plate rings, mail hisses, and leather keeps quiet as long as you keep it oiled.',
+        ],
+        journal: 'Jory says to wear leather. Plate rings and mail hisses, and leather keeps quiet as long as I keep it oiled.' },
+    ],
+  },
+  {
+    id: 'rogue-oak-letter', name: 'A Letter for Sabine', series: 'The Quiet Trade', kind: 'quest', classId: 'rogue',
+    points: 1, giver: 'Jory Latch', giverNpc: 'otr_rogue', requires: ['rogue-oak-boots'], minLevel: 3, level: 3, size: 1,
+    blurb: 'Jory has taught you the first cuts. Sabine Farrow in Gilantre teaches the rest, if you can find where she stands.',
+    opening: 'Jory folded a sheet of paper in three and handed it to me. I held it up to the fire. There was nothing written on it. "Sabine Farrow. Gilantre. She will know what it says."',
+    steps: [
+      { id: 'jory-letter', kind: 'talk', npc: 'otr_rogue', objective: 'Take Jory\'s letter',
+        lines: [
+          'East along the road to Gilantre. Sabine Farrow stands behind the stable, under the south-west wall, off both roads. After her there is Emmet Dunnock, across the sea in Falenstine.',
+          'People call it a guild. It is more of a habit. Somebody taught me, I teach you, and you owe the next one. Come back for skills when you pass.',
+        ],
+        journal: 'Jory gave me a blank letter for Sabine Farrow, who stands behind the stable in Gilantre. After her there is Emmet Dunnock in Falenstine. He says people call it a guild and it is more of a habit: somebody taught him, he teaches me, and I owe the next one.' },
+      { id: 'sabine-letter', kind: 'talk', npc: 'gtr_rogue', objective: 'Give Jory\'s letter to Sabine Farrow, the Rogue Trainer in Gilantre',
+        lines: [
+          'Blank. That is Jory. When one of his is no good he writes me a warning. He has sent me four warnings and two blank sheets.',
+          'Then I will train you. Talk to me again when you are ready to begin.',
+        ],
+        journal: 'Sabine Farrow unfolded the blank sheet and nodded. Jory writes a warning when a student is no good. A blank sheet means there was nothing to warn her about. She will train me now.' },
+    ],
+  },
+];

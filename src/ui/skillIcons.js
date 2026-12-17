@@ -502,6 +502,140 @@ function sparks(ctx, pts, color) {
   for (const [x, y, r] of pts) star(ctx, x, y, r, color);
 }
 
+/* ------------------------------ rogue glyphs ------------------------------ */
+
+const VENOM = [[0, '#f0ffd0'], [0.45, '#9fe35a'], [1, '#2f7a22']];
+const DUSK = [[0, '#ffffff'], [0.45, '#c8b8ff'], [1, '#5a4aa8']];
+const BLOODED = [[0, '#ffffff'], [0.5, '#ffd0d0'], [1, '#c83a4a']];
+
+/** A dagger in local space: pommel at (0, 16), tip at (0, -17). A short leaf blade on a dark stub guard. */
+function dagger(ctx, x, y, rot, s = 1, blade = STEEL) {
+  withXf(ctx, x, y, rot, s, () => {
+    shape(ctx, (c) => {
+      c.moveTo(0, -17);
+      c.quadraticCurveTo(6.5, -4, 2.8, 4);
+      c.lineTo(-2.8, 4);
+      c.quadraticCurveTo(-6.5, -4, 0, -17);
+    }, lin(ctx, -4, 0, 4, 0, blade), INK, 1.6);
+    stroke(ctx, [[0, 2], [0, -12]], 'rgba(255,255,255,0.55)', 0.9);
+    shape(ctx, (c) => c.rect(-6, 3.5, 12, 2.8), lin(ctx, 0, 3, 0, 7, [[0, '#a8a0c0'], [1, '#2a2438']]), INK, 1.3);
+    shape(ctx, (c) => c.rect(-1.8, 6.3, 3.6, 6.5), '#4a2e3a', INK, 1.2);
+    shape(ctx, (c) => c.arc(0, 14.2, 2.1, 0, Math.PI * 2), lin(ctx, 0, 12, 0, 16, [[0, '#d8d0f0'], [1, '#4a4460']]), INK, 1.2);
+  });
+}
+
+/** A hooded head and shoulders, the cowl's peak at (0, -16). `eyes` is the colour of the glints inside, or null. */
+function hood(ctx, x, y, s = 1, cloth = ['#8a7ad0', '#1a1230'], eyes = '#ffe9a0') {
+  withXf(ctx, x, y, 0, s, () => {
+    shape(ctx, (c) => {
+      c.moveTo(1, -16);
+      c.bezierCurveTo(10, -15, 11, -5, 9, 2);
+      c.quadraticCurveTo(16, 5, 17, 16);
+      c.lineTo(-17, 16);
+      c.quadraticCurveTo(-16, 5, -9, 2);
+      c.bezierCurveTo(-11, -5, -9, -15, 1, -16);
+    }, lin(ctx, -10, -16, 10, 16, [[0, cloth[0]], [1, cloth[1]]]), INK, 2);
+    shape(ctx, (c) => {
+      c.moveTo(0, -10);
+      c.bezierCurveTo(6, -10, 7, -2, 5, 4);
+      c.quadraticCurveTo(0, 9, -5, 4);
+      c.bezierCurveTo(-7, -2, -6, -10, 0, -10);
+    }, '#0b0712', null);
+    stroke(ctx, [[-6, -11], [-8.5, -3]], 'rgba(255,255,255,0.35)', 1.3);
+    if (eyes) for (const ex of [-2.5, 2.5]) shape(ctx, (c) => c.ellipse(ex, -1.5, 1.5, 0.9, ex * 0.12, 0, Math.PI * 2), eyes, null);
+  });
+}
+
+/** A bare footprint, toes toward local -y, the big toe on the right. */
+function footprint(ctx, x, y, rot, s = 1, col = '#e8dcff') {
+  withXf(ctx, x, y, rot, s, () => {
+    shape(ctx, (c) => {
+      c.moveTo(-4.6, -2);
+      c.bezierCurveTo(-5.6, -8.5, 4.6, -9.5, 4.9, -2);
+      c.bezierCurveTo(5, 3, 2.4, 4.5, 3, 9);
+      c.bezierCurveTo(3.3, 13.5, -3.5, 13.5, -3.1, 9);
+      c.bezierCurveTo(-2.8, 4.5, -4.2, 3, -4.6, -2);
+    }, col, INK, 1.6);
+    for (const [tx, ty, r] of [[3.3, -10.6, 2], [0.1, -11.9, 1.6], [-2.6, -11.3, 1.4], [-4.8, -9.8, 1.2], [-6.3, -7.6, 1.1]]) shape(ctx, (c) => c.arc(tx, ty, r, 0, Math.PI * 2), col, INK, 1);
+  });
+}
+
+/** A soft boot in profile, toe to the right, cuff at the top. */
+function boot(ctx, x, y, s = 1, leather = ['#b08858', '#4a2e18']) {
+  withXf(ctx, x, y, 0, s, () => {
+    shape(ctx, (c) => {
+      c.moveTo(-8, -13);
+      c.lineTo(1, -13);
+      c.lineTo(1, -1);
+      c.quadraticCurveTo(11, 0, 12, 7);
+      c.lineTo(12, 10);
+      c.lineTo(-8, 10);
+    }, lin(ctx, -8, -13, 10, 10, [[0, leather[0]], [1, leather[1]]]), INK, 2);
+    shape(ctx, (c) => c.rect(-9, 10, 22, 2.6), '#2a1a10', INK, 1.2);
+    shape(ctx, (c) => c.rect(-9.5, -16, 12, 4), leather[0], INK, 1.4);
+    stroke(ctx, [[-5, -9], [-5, 5]], 'rgba(255,255,255,0.3)', 1.3);
+  });
+}
+
+/** An eye `shut` of the way closed: the lid comes down over it, and at 1 only the lash line is left, in `lid`. */
+function lidded(ctx, x, y, s, shut, iris = '#b89aff', lid = '#4a3a78') {
+  if (shut < 1) eye(ctx, x, y, s, iris);
+  withXf(ctx, x, y, 0, s, () => {
+    if (shut < 1) {
+      shape(ctx, (c) => {
+        c.moveTo(-15, 0);
+        c.quadraticCurveTo(0, -12, 15, 0);
+        c.quadraticCurveTo(0, -12 + shut * 22, -15, 0);
+      }, lid, INK, 2);
+      return;
+    }
+    arc(ctx, 0, -14, 20, Math.PI * 0.27, Math.PI * 0.73, INK, 4.6);
+    for (const lx of [-9, -3.5, 3.5, 9]) {
+      const ly = -14 + Math.sqrt(400 - lx * lx);
+      stroke(ctx, [[lx, ly], [lx * 1.3, ly + 5]], INK, 3.4);
+      stroke(ctx, [[lx, ly], [lx * 1.3, ly + 5]], lid, 1.6);
+    }
+    arc(ctx, 0, -14, 20, Math.PI * 0.27, Math.PI * 0.73, lid, 2.4);
+  });
+}
+
+/** A cut hanging in the air: a crescent round (x, y) from a0 to a1, `t` thick at its middle and sharp at both ends. */
+function slash(ctx, x, y, r, a0, a1, t = 4, cols = ['#ffffff', '#ff6a5a']) {
+  const mid = (a0 + a1) / 2;
+  const k = 2 * (r - t) - r * Math.cos((a1 - a0) / 2);
+  const [x0, y0, x1, y1] = [x + Math.cos(a0) * r, y + Math.sin(a0) * r, x + Math.cos(a1) * r, y + Math.sin(a1) * r];
+  shape(ctx, (c) => {
+    c.arc(x, y, r, a0, a1);
+    c.quadraticCurveTo(x + Math.cos(mid) * k, y + Math.sin(mid) * k, x0, y0);
+  }, lin(ctx, x0, y0, x1, y1, [[0, cols[1]], [0.5, cols[0]], [1, cols[1]]]), INK, 1.4);
+}
+
+/** A crescent moon, horns to the right. */
+function moon(ctx, x, y, r, cols = ['#ffffff', '#b8a8f0']) {
+  const a = 0.9;
+  const d = r * 0.5;
+  const b = Math.atan2(r * Math.sin(a), r * Math.cos(a) - d);
+  shape(ctx, (c) => {
+    c.arc(x, y, r, a, Math.PI * 2 - a);
+    c.arc(x + d, y, Math.hypot(r * Math.cos(a) - d, r * Math.sin(a)), -b, b, true);
+  }, lin(ctx, x - r, y - r, x + r, y + r, [[0, cols[0]], [1, cols[1]]]), INK, 1.6);
+}
+
+/** A gust of wind: a streak to the right from (x, y) that curls back over itself (under, for a negative `r`). */
+function gust(ctx, x, y, len, r, color = '#ffffff') {
+  const up = r > 0;
+  for (const [col, w] of [[INK, 4.2], [color, 2.2]]) {
+    stroke(ctx, [[x, y], [x + len, y]], col, w);
+    arc(ctx, x + len, y - r, Math.abs(r), up ? -Math.PI * 0.8 : -Math.PI * 0.5, up ? Math.PI * 0.5 : Math.PI * 0.8, col, w);
+  }
+}
+
+/** A line with a dark edge, for a cut, a pulse or a streak that has to read on any backdrop. */
+function inked(ctx, pts, color, w = 2.2) {
+  stroke(ctx, pts, INK, w + 2.2);
+  stroke(ctx, pts, color, w);
+}
+
 /* ------------------------------- backdrops -------------------------------- */
 
 const BG = {
@@ -517,6 +651,9 @@ const BG = {
   holy: ['#c8a040', '#1c1406'],
   juggernaut: ['#b07a2a', '#1e0e06'],
   defender: ['#3a6aa8', '#0a1222'],
+  assassin: ['#9a1c34', '#19040a'],
+  swiftblade: ['#cfa82a', '#1f1705'],
+  shadow: ['#5a489c', '#0b0718'],
 };
 
 function backdrop(ctx, [mid, edge]) {
@@ -875,6 +1012,331 @@ const ICONS = {
     wing(x, C - 3, C - 1, 0.95, -1);
     wing(x, C + 3, C - 1, 0.95, 1);
     shield(x, C, C + 3, 0.72, ['#9fd8ff', '#2a5a9a'], GOLD, crossEmblem(x));
+  },
+
+  /* rogue · trainer */
+  stealth: (x) => {
+    glow(x, C, C - 2, 20, '#8a6aff', 0.55);
+    hood(x, C, C + 3, 1.2);
+    glow(x, C, C + 1, 7, '#ffe9a0', 0.55);
+  },
+  sinisterstrike: (x) => {
+    for (const [dx, dy] of [[-9, 3], [-3, 9]]) stroke(x, [[C + dx - 11, C + dy + 11], [C + dx - 2, C + dy + 2]], 'rgba(255,255,255,0.6)', 1.8);
+    glow(x, 39, 9, 9, '#ff5a6a', 0.8);
+    dagger(x, C + 1, C - 1, Math.PI / 4, 1.15);
+    star(x, 39, 9, 4.5, '#ffffff');
+  },
+  gouge: (x) => {
+    eye(x, C - 2, C + 3, 1.1, '#ff5a4a');
+    inked(x, [[8, 38], [31, 15]], '#ff4a4a', 3.4);
+    stroke(x, [[8, 38], [31, 15]], '#ffe0d8', 1.2);
+    dagger(x, 36, 11, Math.PI / 4, 0.62);
+    drop(x, 11, 42, 0.22, '#ff6a5a', '#7a0a12');
+  },
+  ambush: (x) => {
+    for (const dx of [-9, 9]) stroke(x, [[C + dx, 27], [C + dx, 37]], 'rgba(255,255,255,0.5)', 1.6);
+    glow(x, C, 43, 8, '#ff5a6a', 0.7);
+    dagger(x, C, C + 5, Math.PI, 0.88);
+    cloud(x, C, 16, 1.0, '#5a4a8a', '#140e24');
+    for (const ex of [-5, 5]) shape(x, (c) => c.ellipse(C + ex, 15, 2.4, 1.2, ex * 0.06, 0, Math.PI * 2), '#ffd24a', null);
+  },
+  evasion: (x) => {
+    ctx2(x, () => {
+      x.globalAlpha = 0.5;
+      x.setLineDash([3, 2.5]);
+      hood(x, 15, C + 3, 0.85, ['#d0c8ec', '#6a6488'], null);
+    });
+    slash(x, 36, 6, 30, Math.PI * 0.62, Math.PI * 0.95, 4);
+    hood(x, 32, C + 3, 0.85);
+  },
+  kidneyshot: (x) => {
+    glow(x, 34, 31, 11, '#ffd24a', 0.8);
+    rays(x, 34, 31, 5, 11, 8, '#ffe9a0', 2, 0.2);
+    dagger(x, 17, 31, Math.PI / 2, 1.0);
+    arc(x, C, 23, 15, Math.PI * 1.15, Math.PI * 1.85, 'rgba(255,242,160,0.6)', 1.4);
+    sparks(x, [[11, 14, 3.2], [C, 8, 3.8], [37, 14, 3.2]], '#fff2a0');
+  },
+  shadowstep: (x) => {
+    ctx2(x, () => {
+      x.globalAlpha = 0.55;
+      footprint(x, 12, 37, 0.5, 0.8, '#b8a8e0');
+    });
+    ctx2(x, () => {
+      x.setLineDash([3, 3]);
+      arc(x, C + 2, C + 12, 16, Math.PI * 1.05, Math.PI * 1.6, '#d8c8ff', 2);
+      x.setLineDash([]);
+    });
+    glow(x, 34, 19, 12, '#8a6aff', 0.8);
+    footprint(x, 34, 19, 0.5, 1.0);
+  },
+  fanofknives: (x) => {
+    glow(x, C, 40, 14, '#b89aff', 0.5);
+    for (const a of [-0.8, 0.8, -0.4, 0.4, 0]) dagger(x, C + Math.sin(a) * 17, 41 - Math.cos(a) * 17, a, 0.78);
+  },
+  cripplingpoison: (x) => {
+    glow(x, 15, 34, 12, '#8fe35a', 0.6);
+    dagger(x, C + 4, C - 5, -Math.PI * 0.75, 1.05, VENOM);
+    drop(x, 12, 40, 0.36, '#d8ffa0', '#2f7a22');
+    sparks(x, [[30, 34, 2], [36, 26, 1.6]], '#c8ff8a');
+  },
+  sprint: (x) => {
+    for (const [x0, yy] of [[4, 14], [2, 24], [6, 34]]) stroke(x, [[x0, yy], [x0 + 12, yy]], 'rgba(255,255,255,0.65)', 2);
+    withXf(x, C + 5, C + 1, -0.22, 1.05, () => boot(x, 0, 0));
+  },
+  eviscerate: (x) => {
+    glow(x, C, C, 18, '#ff3a3a', 0.5);
+    slash(x, 6, 42, 32, -Math.PI * 0.47, -Math.PI * 0.03, 6, ['#ffffff', '#ff4a4a']);
+    dagger(x, 15, 14, -1.0, 0.75);
+    drop(x, 33, 21, 0.26, '#ff6a5a', '#7a0a12');
+    drop(x, 23, 36, 0.2, '#ff6a5a', '#7a0a12');
+  },
+  smokebomb: (x) => {
+    cloud(x, C + 2, 15, 1.15, '#e0dcec', '#5a546c');
+    inked(x, [[C - 2, 26], [C + 3, 21]], '#c8a870', 1.6);
+    shape(x, (c) => c.arc(C - 3, 34, 9, 0, Math.PI * 2), rad(x, C - 6, 31, 12, [[0, '#8a8498'], [0.5, '#3a3644'], [1, '#121018']]), INK, 2);
+    shape(x, (c) => c.rect(C - 5.5, 23.5, 5, 3.4), '#5a5666', INK, 1.3);
+    glow(x, C + 4, 20, 6, '#ffb040', 0.9);
+    star(x, C + 4, 20, 3.6, '#ffe9a0');
+  },
+  bladeflurry: (x) => {
+    rays(x, C, C - 1, 15, 21, 10, 'rgba(255,255,255,0.6)', 1.6, 0.3);
+    dagger(x, C, C + 1, 0.7, 1.05);
+    dagger(x, C, C + 1, -0.7, 1.05);
+    star(x, C, C - 3, 3.4, '#ffffff');
+  },
+  vanish: (x) => {
+    glow(x, C, C - 2, 16, '#8a6aff', 0.45);
+    lidded(x, C, C - 6, 1.15, 1, null, '#e8dcff');
+    cloud(x, 13, 37, 0.62, '#d8d0ec', '#4a4264');
+    cloud(x, 35, 38, 0.7, '#d8d0ec', '#4a4264');
+    sparks(x, [[9, 10, 2.2], [40, 9, 2.6], [C, 33, 1.8]], '#e8dcff');
+  },
+
+  /* rogue · assassin */
+  coldblood: (x) => {
+    drop(x, C, C + 2, 1.1, '#ff7a6a', '#6a0814');
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI + Math.PI / 6;
+      inked(x, [[C - Math.cos(a) * 7.5, C + 7 - Math.sin(a) * 7.5], [C + Math.cos(a) * 7.5, C + 7 + Math.sin(a) * 7.5]], '#e8f8ff', 1.6);
+    }
+  },
+  honededge: (x) => {
+    withXf(x, C, C + 9, -0.5, 1, () => shape(x, (c) => c.rect(-16, -4, 32, 8), lin(x, 0, -4, 0, 4, [[0, '#b0a8a8'], [1, '#4a4448']]), INK, 1.8));
+    dagger(x, C, C + 0.5, 0, 1.12);
+    glow(x, C + 5, 13, 7, '#ffffff', 0.7);
+    star(x, C + 5, 13, 5, '#ffffff');
+    star(x, C - 7, 27, 2.6, '#ffe0d8');
+  },
+  opportunist: (x) => {
+    shield(x, C - 1, C + 1, 1.0, ['#b8bcc8', '#4a4e5a'], [[0, '#e8e0d0'], [1, '#6a6258']], () => withXf(x, 0, 1, 0, 0.6, () => cracks(x, 0, 0, '#ff5a4a')));
+    dagger(x, C + 9, C - 8, -Math.PI * 0.75, 0.8);
+  },
+  cutthroat: (x) => {
+    dagger(x, C + 1, 14, -Math.PI / 2, 1.0);
+    inked(x, [[8, 24], [40, 24]], '#ff4a4a', 2.6);
+    for (const [dx, s] of [[13, 0.3], [C, 0.44], [34, 0.26]]) drop(x, dx, 26 + 14 * s, s, '#ff8a7a', '#7a0a12');
+  },
+  murderousintent: (x) => {
+    dagger(x, C, C + 7, 0.95, 1.0);
+    dagger(x, C, C + 7, -0.95, 1.0);
+    skull(x, C, C - 3, 0.85);
+    for (const ex of [-3.4, 3.4]) glow(x, C + ex, C - 3, 3.6, '#ff2a2a', 0.95);
+  },
+  sealfate: (x) => {
+    withXf(x, C, C - 1, -0.12, 1, () => shape(x, (c) => c.rect(-17, -13, 34, 24), lin(x, 0, -13, 0, 11, [[0, '#f4e8c8'], [1, '#a89468']]), INK, 1.8));
+    for (const yy of [13, 17]) stroke(x, [[11, yy + 1], [30, yy - 1]], 'rgba(60,40,20,0.5)', 1.2);
+    for (const [dx, rot] of [[-4, 0.3], [4, -0.3]]) withXf(x, C + 3 + dx, C + 9, rot, 1, () => shape(x, (c) => {
+      c.moveTo(-3.5, 0);
+      c.lineTo(3.5, 0);
+      c.lineTo(3.5, 12);
+      c.lineTo(0, 8.5);
+      c.lineTo(-3.5, 12);
+    }, lin(x, 0, 0, 0, 12, [[0, '#d83a4a'], [1, '#6a0814']]), INK, 1.4));
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      shape(x, (c) => c.arc(C + 3 + Math.cos(a) * 8.5, C + 5 + Math.sin(a) * 8.5, 3, 0, Math.PI * 2), '#a01428', INK, 1.6);
+    }
+    shape(x, (c) => c.arc(C + 3, C + 5, 9, 0, Math.PI * 2), rad(x, C, C + 1, 12, [[0, '#ff6a5a'], [1, '#8a0e20']]), null);
+    dagger(x, C + 3, C + 5, 0, 0.42, [[0, '#ffe0d0'], [1, '#e86a5a']]);
+  },
+  viletoxins: (x) => {
+    glow(x, C - 5, C + 5, 14, '#8fe35a', 0.45);
+    dagger(x, C + 10, C, 0.25, 0.95, VENOM);
+    vial(x, C - 6, C + 6, 0.9);
+    for (const [bx, by, r] of [[C - 9, 9, 1.8], [C - 3, 5.5, 1.3]]) shape(x, (c) => c.arc(bx, by, r, 0, Math.PI * 2), '#c8ff8a', INK, 1);
+  },
+  ruthless: (x) => {
+    heart(x, C, C + 2, 1.15, '#ff8a8a', '#8a0e20');
+    dagger(x, C + 2, C - 1, -Math.PI * 0.72, 1.1);
+    drop(x, 10, 42, 0.22, '#ff8a7a', '#7a0a12');
+  },
+  deathmark: (x) => {
+    glow(x, C, C + 4, 20, '#ff2a3a', 0.7);
+    arc(x, C, C + 5, 13, 0, Math.PI * 2, INK, 4.4);
+    arc(x, C, C + 5, 13, 0, Math.PI * 2, '#ff4a4a', 2.4);
+    for (const d of [-1, 1]) inked(x, [[C - 8, C + 5 - d * 8], [C + 8, C + 5 + d * 8]], '#ff4a4a', 2.6);
+    dagger(x, C, C - 3, Math.PI, 1.05, BLOODED);
+    drop(x, C, 44, 0.2, '#ff8a7a', '#7a0a12');
+  },
+
+  /* rogue · swiftblade */
+  quickness: (x) => {
+    for (const [x0, yy] of [[4, 12], [7, 36]]) stroke(x, [[x0, yy], [x0 + 24, yy]], 'rgba(255,255,255,0.7)', 1.8);
+    for (const [k, a] of [[2, 0.2], [1, 0.42]]) ctx2(x, () => {
+      x.globalAlpha = a;
+      dagger(x, C + 3 - k * 7, C, Math.PI / 2, 1.0);
+    });
+    dagger(x, C + 3, C, Math.PI / 2, 1.0);
+  },
+  fleetfooted: (x) => {
+    wing(x, C - 3, C - 2, 0.95, -1);
+    boot(x, C + 5, C + 3, 1.0);
+  },
+  adrenaline: (x) => {
+    glow(x, C, C, 18, '#fff0a0', 0.5);
+    heart(x, C, C + 1, 1.2, '#ff9a7a', '#b0281e');
+    const beat = [[5, C + 2], [15, C + 2], [19, C - 7], [C, C + 10], [28, C - 3], [31, C + 2], [43, C + 2]];
+    inked(x, beat, '#ffffff', 2);
+  },
+  nimble: (x) => {
+    arc(x, C, C, 18, Math.PI * 0.95, Math.PI * 1.55, 'rgba(255,255,255,0.75)', 1.8);
+    arc(x, C, C, 18, -Math.PI * 0.05, Math.PI * 0.55, 'rgba(255,255,255,0.75)', 1.8);
+    for (const [rot, a] of [[-0.9, 0.2], [-0.15, 0.4]]) ctx2(x, () => {
+      x.globalAlpha = a;
+      dagger(x, C, C, rot, 0.95);
+    });
+    dagger(x, C, C, 0.6, 0.95);
+    star(x, 36, 9, 3.6, '#ffffff');
+  },
+  relentless: (x) => {
+    for (const [dx, hot] of [[-8, 0], [3, 0], [14, 1]]) {
+      if (hot) glow(x, C + dx - 2, C + 2, 12, '#fff2a0', 0.7);
+      slash(x, C + dx + 22, C + 4, 26, Math.PI * 0.82, Math.PI * 1.22, 4.5, hot ? ['#ffffff', '#ffe070'] : ['#f4efe2', '#8a6a1e']);
+    }
+    star(x, 40, 11, 4, '#ffffff');
+  },
+  acrobat: (x) => {
+    const end = Math.PI * 1.15;
+    arc(x, C, C, 16, -Math.PI * 0.35, end, INK, 5);
+    arc(x, C, C, 16, -Math.PI * 0.35, end, '#fff6c8', 2.6);
+    withXf(x, C + Math.cos(end) * 16, C + Math.sin(end) * 16, end + Math.PI / 2, 1, () => shape(x, (c) => {
+      c.moveTo(7, 0);
+      c.lineTo(-3, -5.5);
+      c.lineTo(-3, 5.5);
+    }, '#fff6c8', INK, 1.4));
+    withXf(x, C, C + 1, -0.6, 0.62, () => boot(x, -2, 0));
+  },
+  lightningreflexes: (x) => {
+    eye(x, C - 2, C + 5, 1.0, '#4ad0ff');
+    bolt(x, [[39, 4], [30, 14], [35, 16], [C - 1, C + 3]], '#fff6c0');
+  },
+  secondwind: (x) => {
+    gust(x, 5, 13, 25, 4.5);
+    gust(x, 9, 36, 25, -4.5);
+    stroke(x, [[31, C + 1], [43, C + 1]], 'rgba(255,255,255,0.7)', 2);
+    heart(x, C - 3, C + 1, 0.6, '#ff9a7a', '#b0281e');
+  },
+  thousandcuts: (x) => {
+    glow(x, C, C, 20, '#fff0a0', 0.6);
+    // Seven cuts across the middle, no two along the same line.
+    for (let i = 0; i < 7; i++) {
+      const a = 0.3 + i * 0.9;
+      const r = 26 + (i % 3) * 4;
+      slash(x, C + Math.cos(a) * 30, C + Math.sin(a) * 30, r, a + Math.PI - 0.5, a + Math.PI + 0.5, 2.6, i % 2 ? ['#ffffff', '#ffe070'] : ['#ffffff', '#f4efe2']);
+    }
+    dagger(x, C, C, 0, 0.72);
+  },
+
+  /* rogue · shadow */
+  shadowcloak: (x) => {
+    shape(x, (c) => {
+      c.moveTo(C, 11);
+      c.quadraticCurveTo(C + 21, 19, C + 19, 43);
+      c.lineTo(C - 19, 43);
+      c.quadraticCurveTo(C - 21, 19, C, 11);
+    }, lin(x, 0, 11, 0, 43, [[0, '#4a3a8a'], [1, '#120c24']]), INK, 2);
+    hood(x, C, C - 2, 0.85, ['#9a8ae0', '#2a1e54'], null);
+    moon(x, C - 1, C + 6, 3.4);
+    sparks(x, [[11, 38, 1.8], [36, 37, 2.2], [C, 40, 1.6]], '#d8ccff');
+  },
+  softstep: (x) => {
+    ctx2(x, () => {
+      x.setLineDash([2, 3]);
+      for (const r of [16, 21]) arc(x, C, C, r, Math.PI * 0.2, Math.PI * 0.8, 'rgba(216,200,255,0.55)', 1.4);
+      x.setLineDash([]);
+    });
+    glow(x, C, C, 14, '#b89aff', 0.5);
+    footprint(x, C, C - 1, 0.25, 1.5);
+  },
+  premeditation: (x) => {
+    crosshair(x, 13, 35, 6, '#ff6a7a');
+    ctx2(x, () => {
+      x.setLineDash([2.5, 2.5]);
+      stroke(x, [[22, 26], [16, 32]], '#e8dcff', 1.6, 'butt');
+      x.setLineDash([]);
+    });
+    dagger(x, 33, 14, -Math.PI * 0.75, 0.9, DUSK);
+  },
+  elusive: (x) => {
+    // A figure coming apart: four slices of it, each further adrift and fainter.
+    for (let i = 0; i < 4; i++) ctx2(x, () => {
+      x.beginPath();
+      x.rect(6 + i * 9, 0, 9, ICON_SIZE);
+      x.clip();
+      x.globalAlpha = 1 - i * 0.24;
+      hood(x, C - 4 + i * i * 1.3, C + 3 - i * 1.6, 1.05, ['#9a8ae0', '#241a48']);
+    });
+  },
+  nightstalker: (x) => {
+    moon(x, 33, 13, 8);
+    sparks(x, [[10, 9, 1.8], [19, 15, 1.3]], '#e8dcff');
+    glow(x, C - 2, C + 9, 15, '#6a4aff', 0.5);
+    for (const side of [-1, 1]) withXf(x, C - 2 + side * 8, C + 9, -side * 0.3, 1, () => {
+      shape(x, (c) => {
+        c.moveTo(-6.5, 0);
+        c.quadraticCurveTo(0, -6, 6.5, 0);
+        c.quadraticCurveTo(0, 6, -6.5, 0);
+      }, rad(x, 0, 0, 7, [[0, '#ffffff'], [1, '#ffd24a']]), INK, 1.6);
+      shape(x, (c) => c.ellipse(0, 0, 1, 2.6, 0, 0, Math.PI * 2), INK, null);
+    });
+  },
+  cheatdeath: (x) => {
+    glow(x, C, C, 18, '#d8a8ff', 0.45);
+    heart(x, C, C + 2, 1.25, '#e8b0ff', '#5a2a9a');
+    skull(x, C, C + 1, 0.55, '#e8e0f4');
+  },
+  dirtytricks: (x) => {
+    cloud(x, 30, 15, 0.8, '#d8cce8', '#5a4a78');
+    sparks(x, [[13, 9, 2], [41, 27, 1.8], [22, 19, 1.5]], '#f4e8c0');
+    shape(x, (c) => {
+      c.moveTo(11, 27);
+      c.quadraticCurveTo(2, 40, 12, 43);
+      c.lineTo(22, 43);
+      c.quadraticCurveTo(31, 40, 22, 27);
+    }, lin(x, 8, 27, 24, 43, [[0, '#c8a070'], [1, '#5a3a1e']]), INK, 2);
+    shape(x, (c) => {
+      c.moveTo(11.5, 25);
+      c.lineTo(9, 19);
+      c.lineTo(16.5, 22);
+      c.lineTo(24, 19);
+      c.lineTo(21.5, 25);
+    }, '#b08a5a', INK, 1.6);
+    shape(x, (c) => c.rect(10.5, 24.5, 12, 3.4), '#8a2a3a', INK, 1.4);
+  },
+  shadowveil: (x) => {
+    glow(x, C, C, 20, '#7a5aff', 0.45);
+    shield(x, C, C + 1, 1.05, ['#6a5ab8', '#161030'], [[0, '#d8ccff'], [0.5, '#8a7ad0'], [1, '#2a1e54']], () => moon(x, -1, -1, 6.5));
+    ctx2(x, () => {
+      x.globalAlpha = 0.75;
+      cloud(x, 12, 38, 0.55, '#c8bcf0', '#4a3a80');
+    });
+  },
+  shadowdance: (x) => {
+    glow(x, C, C, 20, '#8a6aff', 0.6);
+    slash(x, C, C, 20, Math.PI * 1.05, Math.PI * 1.8, 5, ['#ffffff', '#8a6aff']);
+    slash(x, C, C, 20, Math.PI * 0.05, Math.PI * 0.8, 5, ['#ffffff', '#8a6aff']);
+    dagger(x, C - 6, C, 0.45, 0.8, DUSK);
+    dagger(x, C + 6, C, 0.45 + Math.PI, 0.8, DUSK);
   },
 };
 

@@ -46,7 +46,7 @@ export function forgeGridIndex(index, count, cols, dir) {
 const LEGEND_FORGE_UNITS = 20;
 const CATEGORIES = [['all', 'All'], ['armor', 'Armor'], ['weapons', 'Weapons'], ['heads', 'Arrowheads'], ['upgrade', 'Upgrade']];
 const ARMOR_TYPES = [['helm', 'Helms'], ['chest', 'Chest'], ['arms', 'Gloves'], ['legs', 'Legs'], ['boots', 'Boots'], ['shield', 'Shields'], ['book', 'Spell Books'], ['cape', 'Capes'], ['quiver', 'Quivers']];
-const WEAPON_TYPES = [['onesword', 'One-Hand Swords'], ['twosword', 'Two-Hand Swords'], ['dual', 'Dual Swords'], ['hammer', 'One-Hand Hammers'], ['twohammer', 'Two-Hand Hammers'], ['twoaxe', 'Two-Hand Axes'], ['spear', 'Spears'], ['staff', 'Staves'], ['wand', 'Wands'], ['crossbow', 'Crossbows'], ['scythe', 'Scythes'], ['pickaxe', 'Pickaxes'], ['hatchet', 'Hatchets']];
+const WEAPON_TYPES = [['onesword', 'One-Hand Swords'], ['dagger', 'Daggers'], ['twosword', 'Two-Hand Swords'], ['dual', 'Dual Swords'], ['hammer', 'One-Hand Hammers'], ['twohammer', 'Two-Hand Hammers'], ['twoaxe', 'Two-Hand Axes'], ['spear', 'Spears'], ['staff', 'Staves'], ['wand', 'Wands'], ['crossbow', 'Crossbows'], ['scythe', 'Scythes'], ['pickaxe', 'Pickaxes'], ['hatchet', 'Hatchets']];
 const SOURCES = [['all', 'Any source'], ['metal', 'Metal bars'], ['monster', 'Monster Gear'], ['legend', 'Legendary']];
 const SHOWS = [['can', 'All I can make'], ['ready', 'Ready to forge'], ['new', 'Not forged yet']];
 const SORTS = [['best', 'Ready first'], ['level', 'Level: high to low'], ['levelUp', 'Level: low to high'], ['power', 'Damage / Defense'], ['name', 'Name']];

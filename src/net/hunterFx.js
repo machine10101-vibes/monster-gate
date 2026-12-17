@@ -1,7 +1,8 @@
 // One-off flourishes a hunter's own screen draws in the world, told to every other screen nearby so they draw the
 // same: an enchantment or rare-drop proc on a struck foe, an armor guard answering a blow, Regeneration's mending,
 // a Phoenix rebirth, a piece breaking into essence when disenchanted, the burst of a blow taken or blocked, the bare-handed bolt and fury, the status a hit leaves
-// on a shared monster (burning, poisoned, slowed, marked, stunned), and a spell's lightning jumping to the next foe.
+// on a shared monster (burning, poisoned, slowed, marked, stunned), a spell's lightning jumping to the next foe, and
+// a Rogue's backstab landing or their Blade Flurry carrying a cut into a second foe.
 //
 // The sender calls the same effect code it draws with and tells the world (mmo.sendHunterFx). The world server
 // checks the message with cleanHunterFx (shared by both sides), limits how often, and passes it on to hunters
@@ -11,7 +12,7 @@ import { ENCHANTS, ENCHANT_BY_ID } from '../data/enchanting.js';
 import { RARE_PROCS } from '../data/rareProcs.js';
 import { SKILLS } from '../data/skills.js';
 
-export const FX_KINDS = ['ench', 'rare', 'guard', 'regen', 'phoenix', 'hurt', 'bolt', 'fury', 'afflict', 'arc', 'disen'];
+export const FX_KINDS = ['ench', 'rare', 'guard', 'regen', 'phoenix', 'hurt', 'bolt', 'fury', 'afflict', 'arc', 'disen', 'stab', 'flurry'];
 const KIND_SET = new Set(FX_KINDS);
 const PROC_TYPES = new Set(ENCHANTS.map((e) => e.proc?.type).filter(Boolean));
 const GUARD_TYPES = new Set(ENCHANTS.map((e) => e.guard?.type).filter(Boolean));
@@ -60,6 +61,15 @@ export function cleanHunterFx(raw) {
     // A spell's lightning jumping from one foe to the next (Chain Lightning talent): from p to q.
     const q = point(raw.q);
     if (!p || !q || Math.hypot(p[0] - q[0], p[2] - q[2]) > 12) return null;
+    Object.assign(out, { p, q });
+  } else if (k === 'stab') {
+    // A Rogue's backstab landing on the foe at p (SKILLFX.stab).
+    if (!p) return null;
+    Object.assign(out, { p }, m ? { m } : {});
+  } else if (k === 'flurry') {
+    // Blade Flurry: the cut carried from the foe at p into the one at q (SKILLFX.flurryCut).
+    const q = point(raw.q);
+    if (!p || !q || Math.hypot(p[0] - q[0], p[2] - q[2]) > 8) return null;
     Object.assign(out, { p, q });
   } else if (k === 'disen') {
     // A piece breaking into essence in the hunter's hands (src/systems/disenchantFx.js): its essence grade, 1 to 5.

@@ -46,9 +46,9 @@ test('Grimthresh and the Strawlings drop parts with models', () => {
 test('a full weapon rack and three armour sets are forged from those parts and the bars for their level', () => {
   const types = new Set(weapons('grimthresh').map((g) => g.wtype));
   for (const t of WEAPON_ORDER.filter((w) => w !== 'twoaxe')) assert.ok(types.has(t), `a Grimthresh ${t}`);
-  assert.equal(forged.filter((g) => g.type === 'weapon' && g.wtype !== 'twohammer').length, 11, 'eleven weapons');
+  assert.equal(forged.filter((g) => g.type === 'weapon' && g.wtype !== 'twohammer').length, 12, 'twelve weapons');
   assert.ok(gearById('grimhammer_twohand'), 'and the two-handed maul');
-  assert.ok(forged.length >= 11 + 1 + 16 + 1);
+  assert.ok(forged.length >= 12 + 1 + 16 + 1);
   for (const g of forged) {
     assert.ok(g.id.startsWith('grim'), g.id);
     assert.ok(!g.found && Object.keys(g.recipe).length > 0, `${g.id} is crafted`);

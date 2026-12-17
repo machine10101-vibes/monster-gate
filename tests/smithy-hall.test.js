@@ -98,7 +98,7 @@ test('all three cities stand the walk-in smithy', () => {
 });
 
 test('each Oakhollow trainer keeps a camp outside town, apart from the others, facing home', () => {
-  assert.deepEqual(OAK_TRAINER_CAMPS.map((c) => c.id).sort(), ['otr_mage', 'otr_paladin', 'otr_ranger', 'otr_warrior']);
+  assert.deepEqual(OAK_TRAINER_CAMPS.map((c) => c.id).sort(), ['otr_mage', 'otr_paladin', 'otr_ranger', 'otr_rogue', 'otr_warrior']);
   for (const c of OAK_TRAINER_CAMPS) {
     // The town is the ellipse terrain.js flattens: 15 units, squeezed 0.85 east-west.
     const d = Math.hypot((c.x - TOWN.x) * 0.85, c.z - TOWN.z);

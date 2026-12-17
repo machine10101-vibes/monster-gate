@@ -30,7 +30,7 @@ export function weaponFamily(item = {}, heldKind = item.held || '') {
   if (has(held, /pick/)) return 'hammer';
   if (has(held, /hammer|maul/) && (style === 'swordshield' || ONE_HANDED_HAMMERS.has(held))) return 'hammer';
   if (has(held, /hammer|maul|greatsword|cleaver|axe/) || style === 'twohand') return 'heavy';
-  if (style === 'swordshield' || has(held, /sword|blade|cutlass|saber/)) return 'sword';
+  if (style === 'swordshield' || has(held, /sword|blade|dagger|cutlass|saber/)) return 'sword';
   if (item.kind === 'ranged') return 'magic';
   return item.kind === 'throw' ? 'throw' : 'tool';
 }

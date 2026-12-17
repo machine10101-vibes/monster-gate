@@ -110,7 +110,7 @@ import { ESSENCE_BY_ID, essenceGrade } from './data/enchanting.js';
 import { disenchantAnim, disenchantBurst, disenchantGradeOf } from './systems/disenchantFx.js';
 import { isWorkAnim, workAnim } from './systems/craftWork.js';
 import { wornEnchantIds } from './net/hunterFx.js';
-import { castSkill, clearSkillWorld, noteProjectileEnd, petSkill, petStatus, scaleDmg, setPetMode, skillMods, swapActivePet, skillOnHit, updateSkillWorld } from './systems/skillcast.js';
+import { castSkill, clearSkillWorld, noteProjectileEnd, petSkill, petStatus, rogueStrike, scaleDmg, setPetMode, skillMods, swapActivePet, skillOnHit, updateSkillWorld } from './systems/skillcast.js';
 import { PETS } from './data/pets.js';
 import { MOUNTS, rideLevelBlock } from './data/mounts.js';
 import { horseKind, horseReady } from './world/horseModels.js';
@@ -4768,6 +4768,8 @@ class Game {
       this.hud.floatText(...this.screenOf(m.x, m.y + 1.4 + (m.hover || 0), m.z), 'Miss', 'miss');
       return false;
     }
+    // A Rogue's blade: doubled into a foe's back, out of hiding, or onto their Death Mark (src/systems/rogue.js).
+    if (kind === 'melee') ({ dmg, crit } = rogueStrike(this, m, dmg, crit));
     // Strength/Attack/Defense XP only for a strike that actually lands its damage, split between the
     // selected stats. On World 1 a server monster's kill pays its XP instead.
     // Shatter: spells strike chilled and frozen foes harder.

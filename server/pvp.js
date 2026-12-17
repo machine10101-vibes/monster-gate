@@ -5,6 +5,7 @@ import { meetsGear, usableArmor } from './gearGate.js';
 import { ITEMS } from '../src/data/items.js';
 import { levelForXp } from '../src/data/gathering.js';
 import { bracketRating, normalizePvpLog, recordPvpKill, recordPvpResult } from '../src/data/pvpLog.js';
+import { BACKSTAB_MULT, backstabWeapon, isBehind } from '../src/systems/rogue.js';
 import { armorReduction, hitChance, hunterLevel, mitigatedDamage, strengthMultiplier } from '../src/data/combatStats.js';
 
 const MODES = new Set(['1v1', '2v2', '3v3']);
@@ -22,11 +23,20 @@ function arenaWeapon(player) {
 
 const statLevel = (player, id) => levelForXp(player[id + 'Xp'] || 0);
 
+/** A Rogue with a dagger, one-handed sword or mace who strikes from behind their opponent lands a backstab. */
+export function arenaBackstab(attacker, target) {
+  if (attacker?.classId !== 'rogue') return false;
+  const g = gearById(Object.hasOwn(attacker, 'combatWeapon') ? attacker.combatWeapon : attacker.weapon);
+  if (!g || !backstabWeapon(g.wtype) || !meetsGear(attacker, g)) return false;
+  return isBehind(target.x, target.z, target.yaw, attacker.x, attacker.z);
+}
+
 function arenaStrike(item, attacker, target) {
   // Compress PvE weapon power for the smaller arena health pool without flattening gear tiers.
   const ranged = item.kind === 'ranged';
   const base = (ranged ? 4 : 5) * Math.sqrt((item.dmg || 9) / (ranged ? 7 : 9));
-  const raw = Math.min(18, base * (ranged ? 1 : strengthMultiplier(statLevel(attacker, 'strength'))));
+  let raw = Math.min(18, base * (ranged ? 1 : strengthMultiplier(statLevel(attacker, 'strength'))));
+  if (!ranged && arenaBackstab(attacker, target)) raw *= BACKSTAB_MULT;
   return mitigatedDamage(raw, statLevel(target, 'defense'), armorReduction(usableArmor(target), arenaWeapon(target)));
 }
 const ARENA = { x: 1719.5, y: 2.2, z: 819.5 };

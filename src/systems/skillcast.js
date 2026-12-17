@@ -5,7 +5,9 @@ import { animatePet, buildPetModel, petStride } from '../world/petModels.js';
 import { sceneClock } from '../world/worldClock.js';
 import { attachPetFx } from '../world/petFx.js';
 import * as THREE from 'three';
-import { SKILLS } from '../data/skills.js';
+import { ROGUE_MASTERY_WTYPE, SKILLS } from '../data/skills.js';
+import { GEAR } from '../data/catalog.js';
+import { STEALTH_CALM, SURE_CRIT_MULT, backstabWeapon, isBehind, isHidden, rogueBlow } from './rogue.js';
 import { PETS } from '../data/pets.js';
 import { SKILLFX, arrowMuzzle, weaponMuzzle, atRelease, fireExplosion, focusPos, lightningArc, spellMuzzle, summonMeteor } from './skillfx.js';
 import { skillPose } from '../entities/skillPoses.js';
@@ -184,6 +186,9 @@ export function skillMods(game) {
     healMul: 1,
     volley: 3,
     splashBonus: 0,
+    run: 1,
+    staminaRegen: 1,
+    rollCost: 1,
   };
   if (!p || !pr) return mods;
   mods.melee *= strengthMultiplier(pr.level('strength'));
@@ -369,6 +374,34 @@ export function skillMods(game) {
     mods.haste += 0.12;
   }
   if (has('colossus')) mods.knock *= 1.25;
+  if (pr.classId === 'rogue') {
+    // A Rogue's masteries go by the one-handed weapon in the hand, not by fighting style.
+    const held = wtypeOf(rogueWeapon(game));
+    const rank = (id) => (ROGUE_MASTERY_WTYPE[id] === held ? pr.weaponRank(id) : 0);
+    const daggers = rank('daggers');
+    const blades = rank('blades');
+    const maces = rank('maces');
+    mods.melee *= (1 + daggers * 0.08) * (1 + blades * 0.08) * (1 + maces * 0.09);
+    mods.crit += daggers * 0.04;
+    mods.speed *= Math.max(0.8, 1 - blades * 0.05);
+    mods.knock *= 1 + maces * 0.1;
+    if (has('coldblood')) mods.crit += 0.03;
+    if (has('quickness')) {
+      mods.run *= 1.08;
+      mods.speed *= 0.92;
+    }
+    if (has('adrenaline')) {
+      mods.staminaRegen *= 1.3;
+      mods.rollCost *= 2 / 3;
+    }
+    if (has('acrobat')) mods.dr += 0.05;
+    if (has('murderousintent')) mods.hp += 60;
+    if (has('cheatdeath')) {
+      mods.hp += 100;
+      if (p.hp < p.maxHp * 0.3) mods.dr += 0.2;
+    }
+    if (p.flurryT > 0) mods.speed *= 0.8;
+  }
   applyTalentMods(mods, pr);
   mods.haste += ench.haste;
   // Capstone buffs while they last.
@@ -416,6 +449,9 @@ const CD_CUTS = {
   warlord: [['leap', 'earthquake'], 0.75],
   templar: [['crusader', 'divinestorm'], 0.75],
   radiance: [['layhands'], 0.75],
+  sealfate: [['ambush', 'eviscerate'], 0.75],
+  acrobat: [['sprint', 'shadowstep'], 0.75],
+  nightstalker: [['stealth', 'vanish'], 0.7],
 };
 
 export function cooldownMul(game, id) {
@@ -428,6 +464,27 @@ function heldItem(game) {
   const items = game?.items;
   if (!items || game.sel == null) return null;
   return items[game.sel] || null;
+}
+
+/**
+ * The Rogue's weapon: the one in the hand, or the one equipped when the hand holds something else (a potion, a
+ * tool, an empty slot). A skill cast from another hotbar slot still strikes with the hunter's own weapon.
+ */
+function rogueWeapon(game) {
+  const held = heldItem(game);
+  if (wtypeOf(held)) return held;
+  return game?.progress?.weaponItem || held;
+}
+
+let WTYPES = null;
+/** The catalog weapon type of an item in the hand ('dagger', 'onesword', 'hammer'...), or null. */
+export function wtypeOf(item) {
+  if (!item?.id) return null;
+  if (!WTYPES) {
+    WTYPES = new Map();
+    for (const g of GEAR) if (g.type === 'weapon' && g.wtype) WTYPES.set(g.id, g.wtype);
+  }
+  return WTYPES.get(item.id) || null;
 }
 
 export function scaleDmg(game, amount, kind) {
@@ -444,6 +501,7 @@ export function resourceCost(game, skill) {
   if (skill.res === 'fury' && game.progress.hasSkill('rampage') && (skill.id === 'whirlwind' || skill.id === 'execute')) cost = Math.max(10, cost - 6);
   if (game.progress.hasSkill('retaliation') && (skill.id === 'shieldbash' || skill.id === 'shieldslam')) cost = Math.max(8, cost - 6);
   if (game.progress.hasSkill('templar') && (skill.id === 'crusader' || skill.id === 'divinestorm')) cost = Math.max(6, Math.round(cost * 0.75));
+  if (skill.id === 'sinisterstrike' && game.progress.hasSkill('opportunist')) cost = Math.max(6, cost - 4);
   return cost;
 }
 
@@ -682,6 +740,40 @@ function effect(game, s) {
       return lightbringer(game, s);
     case 'guardianoflight':
       return guardianOfLight(game, s);
+    case 'stealth':
+      return stealth(game, s);
+    case 'sinisterstrike':
+      return sinisterStrike(game, s);
+    case 'gouge':
+      return gouge(game, s);
+    case 'ambush':
+      return ambush(game, s);
+    case 'evasion':
+      return evasion(game, s);
+    case 'kidneyshot':
+      return kidneyShot(game, s);
+    case 'shadowstep':
+      return shadowstep(game, s);
+    case 'fanofknives':
+      return fanOfKnives(game, s);
+    case 'cripplingpoison':
+      return cripplingPoison(game, s);
+    case 'sprint':
+      return sprint(game, s);
+    case 'eviscerate':
+      return eviscerate(game, s);
+    case 'smokebomb':
+      return smokeBomb(game, s);
+    case 'bladeflurry':
+      return bladeFlurry(game, s);
+    case 'vanish':
+      return vanish(game, s);
+    case 'deathmark':
+      return deathMark(game, s);
+    case 'thousandcuts':
+      return thousandCuts(game, s);
+    case 'shadowdance':
+      return shadowDance(game, s);
     default:
       return false;
   }
@@ -1914,6 +2006,351 @@ function guardianOfLight(game, s) {
   return true;
 }
 
+/* ------------------------------ rogue ------------------------------ */
+
+const behindOf = (p, mon) => isBehind(mon.x, mon.z, mon.yaw, p.pos.x, p.pos.z);
+const r2 = (v) => Math.round(v * 100) / 100;
+
+/**
+ * A Rogue's melee blow on one foe (Game.strikeMonster asks for every melee hit): doubled into its back, out of
+ * hiding, or onto the hunter's Death Mark, with the class's passives on top (src/systems/rogue.js). A blow from
+ * hiding gives the hunter away once this frame's blows have landed. Returns the damage and whether it is a critical.
+ */
+export function rogueStrike(game, m, dmg, crit) {
+  const p = game.player;
+  const pr = game.progress;
+  if (!p || pr?.classId !== 'rogue' || !backstabWeapon(wtypeOf(rogueWeapon(game)))) return { dmg, crit };
+  const hidden = isHidden(p);
+  const blow = rogueBlow({
+    behind: behindOf(p, m),
+    hidden,
+    opening: p.stealthT > 0 && !p.openerUsed,
+    marked: !!p.deathMark && p.deathMark.mon === m,
+    has: (id) => pr.hasSkill(id),
+    foe: { stunned: m.stun > 0, slowed: m.slowT > 0, low: m.hp < m.maxHp * 0.35 },
+  });
+  let out = (Number(dmg) || 1) * blow.mult;
+  if (hidden && p.sureCrit && !crit) {
+    out *= SURE_CRIT_MULT;
+    crit = true;
+  }
+  if (blow.opener) p.stamina = Math.min(p.maxStamina, p.stamina + 10);
+  if (p.stealthT > 0) {
+    // The first blow of this stealth is spent, and the hunter is seen once this frame's blows have landed.
+    p.openerUsed = true;
+    p.stealthBreak = true;
+  }
+  if (blow.backstab) {
+    const y = m.y + (m.hover || 0) + 1;
+    SKILLFX.stab(game, p, m);
+    game.mmo?.sendHunterFx?.({ k: 'stab', ...(m.serverId ? { m: String(m.serverId) } : {}), p: [r2(m.x), r2(y), r2(m.z)] });
+    game.hud?.floatText?.(...game.screenOf(m.x, y + 1.1, m.z), 'Backstab', 'crit');
+  }
+  return { dmg: Math.max(1, Math.round(out)), crit };
+}
+
+/** Out of sight for `dur` seconds: nothing sees the hunter, and the next blow comes from hiding. */
+function hide(p, dur) {
+  p.stealthT = Math.max(p.stealthT || 0, dur);
+  p.stealthBreak = false;
+  p.openerUsed = false;
+  p.revealT = 0;
+}
+
+/** One blow of a blade skill at each foe in front: `shape(mon)` gives that foe's { power, crit }. */
+function bladeHit(game, s, shape, after) {
+  const p = game.player;
+  const f = p.facing;
+  let n = 0;
+  eachMonster(game, (mon) => {
+    const dx = mon.x - p.pos.x;
+    const dz = mon.z - p.pos.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist > s.reach + (mon.radius || 0.5)) return;
+    const dot = (dx * f.x + dz * f.z) / (dist || 1);
+    if (dist > 0.45 && dot < s.dot) return;
+    const { power, crit = false } = shape(mon);
+    game.strikeMonster(mon, scaleDmg(game, power, 'melee'), f.x, f.z, s.knock ?? 3, crit, 'melee');
+    if (after) after(mon);
+    n++;
+  });
+  return n;
+}
+
+function stealth(game, s) {
+  const p = game.player;
+  // A foe's blow still ringing: there is no slipping away under its nose. Gouge, Kidney Shot or Vanish first.
+  if (p.attackedBy && p.attackedBy.t > 6 - STEALTH_CALM) {
+    game.hud.toast('Too close to a blow. Break away first.');
+    return false;
+  }
+  p.playCast('cast', 0.22);
+  hide(p, s.dur + (game.progress.hasSkill('shadowcloak') ? 3 : 0));
+  SKILLFX.stealth(game, p);
+  game.audio.tone(300, 0.18, 'sine', 0.06, -180);
+  return true;
+}
+
+function sinisterStrike(game, s) {
+  const p = game.player;
+  p.playCast('bash', 0.26);
+  const n = bladeHit(game, s, () => ({ power: s.power }));
+  SKILLFX.sinisterstrike(game, p, n, s.reach);
+  game.audio.tone(n ? 520 : 420, 0.08, 'triangle', 0.09, -260);
+  if (n) game.shake(0.1);
+  return true;
+}
+
+function gouge(game, s) {
+  const p = game.player;
+  p.playCast('bash', 0.28);
+  const n = bladeHit(game, s, () => ({ power: s.power }), (mon) => {
+    if (!mon.dead) mon.afflict('stun', s.stun);
+  });
+  SKILLFX.gouge(game, p, n, s.reach);
+  game.audio.tone(n ? 240 : 300, 0.1, 'square', 0.08, -90);
+  if (n) game.shake(0.12);
+  return true;
+}
+
+function ambush(game, s) {
+  const p = game.player;
+  p.playCast('bash', 0.34);
+  const base = s.power + (game.progress.hasSkill('sealfate') ? 6 : 0);
+  const hidden = isHidden(p);
+  let prime = false;
+  const n = bladeHit(game, s, (mon) => {
+    const on = hidden || behindOf(p, mon);
+    prime ||= on;
+    return { power: on ? Math.round(base * 1.5) : base, crit: on };
+  });
+  SKILLFX.ambush(game, p, prime, n);
+  game.audio.tone(150, 0.14, 'sawtooth', 0.1, -70);
+  if (n) game.shake(prime ? 0.24 : 0.14);
+  return true;
+}
+
+function evasion(game, s) {
+  const p = game.player;
+  p.playCast('cast', 0.24);
+  p.evasionT = s.dur;
+  SKILLFX.evasion(game, p, s.dur);
+  game.audio.tone(700, 0.1, 'triangle', 0.07, 260);
+  return true;
+}
+
+function kidneyShot(game, s) {
+  const p = game.player;
+  p.playCast('bash', 0.3);
+  const n = bladeHit(game, s, () => ({ power: s.power }), (mon) => {
+    if (!mon.dead) mon.afflict('stun', s.stun);
+  });
+  SKILLFX.gouge(game, p, n, s.reach, true);
+  game.audio.tone(n ? 130 : 200, 0.14, 'square', 0.1, -50);
+  if (n) game.shake(0.18);
+  return true;
+}
+
+/** Where a hunter stepping behind `mon` comes out: a stride off its back. */
+function backOf(mon) {
+  const off = (mon.radius || 0.5) + 1.05;
+  return { x: mon.x - Math.sin(mon.yaw || 0) * off, z: mon.z - Math.cos(mon.yaw || 0) * off };
+}
+
+/**
+ * Step to the back of `mon`, stopping short of anything the hunter could not walk through, and turn to face it.
+ * Returns where the step began and where it came out. On another hunter's stand-in the figure is moved by its own
+ * poses, so only the two places are worked out.
+ */
+function stepBehind(game, mon) {
+  const p = game.player;
+  const from = { x: p.pos.x, y: p.pos.y, z: p.pos.z };
+  const to = backOf(mon);
+  if (p.remote) return { from, to: { x: to.x, y: game.world.heightAt(to.x, to.z), z: to.z } };
+  for (let i = 0; i < 80; i++) {
+    const dx = to.x - p.pos.x;
+    const dz = to.z - p.pos.z;
+    const d = Math.hypot(dx, dz);
+    if (d < 0.08) break;
+    const bx = p.pos.x;
+    const bz = p.pos.z;
+    const step = Math.min(0.25, d);
+    p.moveBy((dx / d) * step, (dz / d) * step);
+    if (Math.hypot(p.pos.x - bx, p.pos.z - bz) < 0.04) break;
+  }
+  p.pos.y = Math.max(p.pos.y, game.world.heightAt(p.pos.x, p.pos.z));
+  p.yaw = Math.atan2(mon.x - p.pos.x, mon.z - p.pos.z);
+  p.invuln = Math.max(p.invuln || 0, 0.3);
+  return { from, to: { x: p.pos.x, y: p.pos.y, z: p.pos.z } };
+}
+
+function shadowstep(game, s) {
+  const p = game.player;
+  const mon = nearest(game, p.pos.x, p.pos.z, s.range);
+  if (!mon) {
+    game.hud.toast('No foe near enough.');
+    return false;
+  }
+  const { from, to } = stepBehind(game, mon);
+  p.playCast('cast', 0.2);
+  SKILLFX.shadowstep(game, p, from, to);
+  game.audio.tone(240, 0.12, 'sine', 0.08, 420);
+  return true;
+}
+
+function fanOfKnives(game, s) {
+  const p = game.player;
+  p.playCast('spin', 0.34);
+  const n = radiusHit(game, p.pos.x, p.pos.z, s.radius, s.power, 2);
+  SKILLFX.fanofknives(game, p, s.radius);
+  game.audio.tone(880, 0.1, 'triangle', 0.08, -500);
+  if (n) game.shake(0.14);
+  return true;
+}
+
+function cripplingPoison(game, s) {
+  const p = game.player;
+  p.playCast('cast', 0.3);
+  p.cripT = s.dur;
+  p.cripDps = s.dps;
+  p.cripSlow = s.slow;
+  SKILLFX.cripplingpoison(game, p, s.dur);
+  game.audio.tone(280, 0.16, 'sine', 0.07, -60);
+  return true;
+}
+
+function sprint(game, s) {
+  const p = game.player;
+  p.playCast('cast', 0.2);
+  p.sprintT = s.dur + (game.progress.hasSkill('acrobat') ? 3 : 0);
+  SKILLFX.sprint(game, p, p.sprintT);
+  game.audio.tone(460, 0.12, 'triangle', 0.08, 300);
+  return true;
+}
+
+function eviscerate(game, s) {
+  const p = game.player;
+  p.playCast('bash', 0.36);
+  const base = s.power + (game.progress.hasSkill('sealfate') ? 6 : 0);
+  let prime = false;
+  const n = bladeHit(game, s, (mon) => {
+    const on = mon.stun > 0 || mon.hp < mon.maxHp * 0.35;
+    prime ||= on;
+    return { power: on ? Math.round(base * 1.8) : base, crit: on };
+  });
+  SKILLFX.eviscerate(game, p, prime, n);
+  game.audio.tone(120, 0.16, 'sawtooth', 0.11, -60);
+  if (n) game.shake(prime ? 0.26 : 0.16);
+  return true;
+}
+
+function smokeBomb(game, s) {
+  const p = game.player;
+  p.playCast('slam', 0.3);
+  const x = p.pos.x;
+  const z = p.pos.z;
+  const y = game.world.heightAt(x, z);
+  const st = world(game);
+  st.clouds.push({ x, z, y, r: s.radius, t: s.dur, acc: 0.45, smoke: true, slow: s.slow });
+  if (st.clouds.length > 3) dropCloud(game, st.clouds.shift());
+  p.revealT = 0;
+  SKILLFX.smokebomb(game, p, s.radius);
+  game.audio.tone(90, 0.22, 'sawtooth', 0.09, -30);
+  return true;
+}
+
+function bladeFlurry(game, s) {
+  const p = game.player;
+  p.playCast('cast', 0.28);
+  p.flurryT = s.dur;
+  SKILLFX.bladeflurry(game, p, s.dur);
+  game.audio.tone(620, 0.12, 'square', 0.07, 200);
+  return true;
+}
+
+function vanish(game, s) {
+  const p = game.player;
+  p.playCast('cast', 0.2);
+  hide(p, s.dur);
+  p.sureCrit = true;
+  p.attackedBy = null;
+  SKILLFX.vanish(game, p);
+  game.audio.tone(200, 0.2, 'sine', 0.08, -150);
+  return true;
+}
+
+function deathMark(game, s) {
+  const p = game.player;
+  const mon = nearest(game, p.pos.x, p.pos.z, s.range);
+  if (!mon) {
+    game.hud.toast('No foe near enough.');
+    return false;
+  }
+  const { from, to } = stepBehind(game, mon);
+  p.playCast('bash', 0.34);
+  // The mark is on before the blade lands: this blow is already a backstab, and the foe takes more from now on.
+  p.deathMark = { mon, t: s.dur };
+  mon.afflict('mark', s.dur, s.amp);
+  const dx = mon.x - to.x;
+  const dz = mon.z - to.z;
+  const d = Math.hypot(dx, dz) || 1;
+  game.strikeMonster(mon, scaleDmg(game, s.power, 'melee'), dx / d, dz / d, 4, true, 'melee');
+  SKILLFX.deathmark(game, p, mon, from, to);
+  game.hud.floatText(...game.screenOf(mon.x, mon.y + 2.2, mon.z), 'Marked for death', 'crit');
+  game.audio.tone(96, 0.3, 'sawtooth', 0.12, -40);
+  game.shake(0.26);
+  return true;
+}
+
+function thousandCuts(game, s) {
+  const p = game.player;
+  p.playCast('spin', 0.4);
+  p.blurT = s.dur;
+  world(game).cuts = { t: s.dur, acc: 0.3, power: s.power, radius: s.radius };
+  SKILLFX.thousandcuts(game, p, s.radius, s.dur);
+  game.audio.tone(760, 0.2, 'triangle', 0.09, 300);
+  return true;
+}
+
+function shadowDance(game, s) {
+  const p = game.player;
+  p.playCast('cast', 0.34);
+  p.danceT = s.dur;
+  p.revealT = 0;
+  SKILLFX.shadowdance(game, p, s.dur);
+  game.audio.tone(150, 0.3, 'sine', 0.1, 120);
+  return true;
+}
+
+/** A Thousand Cuts while it lasts: a cut at everything near, a little over three times a second. */
+function tickCuts(game, st, dt) {
+  const c = st.cuts;
+  const p = game.player;
+  c.t -= dt;
+  c.acc += dt;
+  if (c.t <= 0 || p.dead) {
+    st.cuts = null;
+    return;
+  }
+  if (c.acc >= 0.3) {
+    c.acc = 0;
+    const n = radiusHit(game, p.pos.x, p.pos.z, c.radius, c.power, 1);
+    SKILLFX.thousandcutsTick(game, p, c.radius);
+    if (n) game.audio.tone(900, 0.05, 'triangle', 0.05, -300);
+  }
+}
+
+/** A Smoke Bomb's smoke, as World 1's clock rolls it: the same billows on every screen. */
+function smokeFx(game, c) {
+  const v = game.vfx;
+  D.each(zoneEvents(c, 'smoke', 16, v.density), () => {
+    const a = D.roll() * Math.PI * 2;
+    const d = Math.sqrt(D.roll()) * c.r;
+    v.plume(c.x + Math.cos(a) * d, c.y + 0.15, c.z + Math.sin(a) * d, { color: [0x2a2630, 0x3a3444, 0x4c4658], count: 1, spread: 0.3, out: 0.3, up: 0.5, size: 0.9, grow: 1.6, life: 1.5, alpha: 0.6, lift: 0.25, drag: 1.4, curl: 0.5 });
+  });
+  if (zoneEvents(c, 'ring', 2).length) v.ring(c.x, c.y + 0.08, c.z, { color: 0x6a5a8c, r0: c.r * 0.92, r1: c.r, life: 0.5, thick: 0.07 });
+}
+
 function applyPoison(game, mon, time, dps) {
   if (!mon || mon.dead) return;
   const mods = skillMods(game);
@@ -2284,6 +2721,7 @@ export function clearSkillWorld(game) {
   dropWolf(game);
   for (const c of st.clouds) dropCloud(game, c);
   st.clouds.length = 0;
+  st.cuts = null;
   for (const a of st.arcs) {
     game.scene.remove(a.line);
     a.line.geometry.dispose();
@@ -2306,6 +2744,7 @@ export function updateSkillWorld(game, dt) {
   }
   if ((p.guardianT > 0 || p.titanT > 0) && game.vfx) game.vfx.glowNow(p.pos.x, p.pos.y + 1, p.pos.z, p.titanT > 0 ? 0x9ec8ff : 0xffe9a0, 2.2, 0.35);
   if (p.ascendT > 0 && game.vfx) game.vfx.glowNow(p.pos.x, p.pos.y + 1.6, p.pos.z, 0xfff2c0, 2.6, 0.45);
+  if (st.cuts) tickCuts(game, st, dt);
   st.petCd = Math.max(0, (st.petCd || 0) - dt);
   if (st.wolf && !st.wolf.puppet) tickWolf(game, st.wolf, dt);
   for (let i = st.clouds.length - 1; i >= 0; i--) {
@@ -2313,7 +2752,16 @@ export function updateSkillWorld(game, dt) {
     c.t -= dt;
     c.acc += dt;
     if (c.mesh) cloudFx(game, c, dt);
-    else if (c.rain || c.frost || c.blight) zoneFx(game, c, dt);
+    else if (c.smoke) {
+      smokeFx(game, c);
+      // The hunter who threw it is hidden while they stand in the smoke; a blow struck shows them for a moment.
+      // (Another hunter's stand-in is hidden by the timers their own screen tells.)
+      // A blow struck this frame is still to be counted (Player.update), so it is not hidden away again here.
+      if (!p.remote && !p.dead && !p.stealthBreak && !(p.revealT > 0) && Math.hypot(p.pos.x - c.x, p.pos.z - c.z) <= c.r) {
+        if (!(p.stealthT > 0)) p.openerUsed = false;
+        p.stealthT = Math.max(p.stealthT || 0, 0.25);
+      }
+    } else if (c.rain || c.frost || c.blight) zoneFx(game, c, dt);
     if (c.acc >= 0.45) {
       c.acc = 0;
       if (c.rain) {
@@ -2324,6 +2772,10 @@ export function updateSkillWorld(game, dt) {
         radiusHit(game, c.x, c.z, c.r, c.dps, 2, null, 'spell');
         const hunter = game.player;
         if (hunter && !hunter.dead && Math.hypot(hunter.pos.x - c.x, hunter.pos.z - c.z) <= c.r + 0.35) holyHeal(game, c.heal || 0);
+      } else if (c.smoke) {
+        eachMonster(game, (mon) => {
+          if (Math.hypot(mon.x - c.x, mon.z - c.z) <= c.r + 0.2) mon.afflict('slow', 0.9, c.slow);
+        });
       } else {
         eachMonster(game, (mon) => {
           if (Math.hypot(mon.x - c.x, mon.z - c.z) <= c.r + 0.2) {

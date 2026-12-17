@@ -329,6 +329,11 @@ const COUNTRY = [
     'The light asks for nothing. The training asks for a great deal.',
     'Kneel if you like. Then stand up and lift the hammer.',
   ], { npcId: 'ftr_paladin', service: 'trainer', trainerClass: 'paladin', metal: 0xd8c890 }),
+  // The rogue trainer stands in the lane between The Drowned Anchor and the tannery, off the street.
+  person('ftr-rogue', 'Emmet Dunnock', 'Rogue Trainer', [67, 178.5], 0x2e2a3a, 428, [
+    'The tavern is loud and the tannery stinks. Nobody stops in this lane, which is why I am in it.',
+    'I teach the late lessons. Bring gold, and come by the back way next time.',
+  ], { npcId: 'ftr_rogue', service: 'trainer', trainerClass: 'rogue', hat: 'hood', hatColor: 0x242030 }),
 ];
 
 const CASTLE = [

@@ -9,6 +9,7 @@ import { hash3, jitter, shade } from '../engine/voxel.js';
  *   squiremail    paladin  plain chainmail under a faded linen tabard
  *   noviceleather ranger   simple laced brown leather
  *   novicecloth   mage     rough wool robe, patched, tied with rope
+ *   footpad       rogue    dark, close-cut leather with a knife bandolier and wrapped forearms
  */
 
 const J = (c, x, y, z, s = 0, a = 0.08) => jitter(c, a, hash3(x, y, z, s));
@@ -34,6 +35,10 @@ const GAMBESON = 0xb39d74;
 const WOOL = 0x52607a;
 const WOOL_LO = 0x47546c;
 const WOOL_EDGE = 0x343e50;
+const DUSK = 0x34303a;
+const DUSK_DK = 0x232028;
+const DUSK_WRAP = 0x4a4452;
+const DULL_STEEL = 0x8a8c92;
 
 function fill(set, x0, y0, z0, x1, y1, z1, fn) {
   for (let z = z0; z < z1; z++)
@@ -232,6 +237,60 @@ const STARTERS = {
         fill(set, 3, 0, 3, 10, 5, 13, (x, y, z) => worn(0x5a4a3a, x, y, z, 990));
         fill(set, 3, 0, 3, 10, 1, 13, (x, y, z) => J(0x2a2018, x, y, z, 991, 0.04));
         for (const y of [2, 4]) for (let x = 3; x <= 9; x++) set(x, y, 13, J(ROPE, x, y, 13, 996, 0.06));
+      }
+    },
+  },
+
+  footpad: {
+    paintHelm: noHelm,
+    paintChest(T, ty) {
+      const set = (x, y, z, c) => T.set(x, ty(y), z, c);
+      // A close-cut jerkin of dark leather, panelled so it does not creak, with a high collar.
+      const dusk = (x, y, z, sd) => shade(worn(DUSK, x, y, z, sd), x === 9 || x === 16 ? 0.8 : 1);
+      fill(set, 5, 2, 14, 21, 19, 15, (x, y, z) => dusk(x, y, z, 1010));
+      fill(set, 5, 2, 3, 21, 19, 4, (x, y, z) => dusk(x, y, z, 1011));
+      for (const x of [4, 21]) fill(set, x, 2, 4, x + 1, 19, 14, (xx, y, z) => (y % 4 === 0 ? J(DUSK_DK, xx, y, z, 1012, 0.05) : worn(DUSK, xx, y, z, 1013)));
+      for (let x = 8; x <= 17; x++) set(x, 19, 15, J(DUSK_DK, x, 19, 15, 1014, 0.05));
+      // A bandolier from the right shoulder to the left hip, with two small throwing knives sheathed on it.
+      for (let k = 0; k <= 14; k++) {
+        const x = 19 - k;
+        const y = 18 - k;
+        if (y < 4) break;
+        set(x, y, 15, leather(x, y, 15, 40));
+        set(x - 1, y, 15, J(LEATHER_DK, x, y, 15, 1015, 0.05));
+      }
+      for (const [x, y] of [[15, 13], [12, 10]]) {
+        set(x, y, 16, J(DULL_STEEL, x, y, 16, 1016, 0.04));
+        set(x, y + 1, 16, J(DULL_STEEL, x, y + 1, 16, 1017, 0.04));
+        set(x, y + 2, 16, J(LEATHER_DK, x, y + 2, 16, 1018, 0.05));
+      }
+      // A plain belt with a dull buckle and a coin pouch.
+      for (let x = 4; x <= 21; x++) {
+        set(x, 3, 15, J(LEATHER_DK, x, 3, 15, 1019, 0.06));
+        set(x, 3, 3, J(LEATHER_DK, x, 3, 3, 1020, 0.06));
+      }
+      set(12, 3, 16, J(DULL_STEEL, 12, 3, 16, 1021, 0.04));
+      set(13, 3, 16, J(DULL_STEEL, 13, 3, 16, 1022, 0.04));
+      fill(set, 17, 0, 15, 20, 3, 16, (x, y, z) => worn(0x4a3a2c, x, y, z, 1023));
+    },
+    paintArm(A, set) {
+      // Forearms wrapped in strips of dark cloth to the knuckles; a fitted leather sleeve above.
+      fill(set, 3, 6, 3, 10, 14, 11, (x, y, z) => (y % 2 === 0 ? J(DUSK_WRAP, x, y, z, 1024, 0.06) : J(DUSK_DK, x, y, z, 1025, 0.05)));
+      fill(set, 3, 14, 3, 10, 22, 11, (x, y, z) => worn(DUSK, x, y, z, 1026));
+      fill(set, 3, 22, 3, 10, 24, 11, (x, y, z) => J(DUSK_DK, x, y, z, 1027, 0.05));
+    },
+    paintLeg(set, flags) {
+      if (flags.legs) {
+        // Dark, close trousers with a strap round the thigh.
+        fill(set, 3, 11, 3, 10, 24, 10, (x, y, z) => worn(0x2c2a32, x, y, z, 1028));
+        for (let x = 3; x <= 9; x++) set(x, 20, 10, J(LEATHER_DK, x, 20, 10, 1029, 0.05));
+      }
+      if (flags.boots) {
+        // Soft-soled boots, bound at the ankle so nothing flaps.
+        fill(set, 3, 1, 3, 10, 9, 10, (x, y, z) => worn(DUSK_DK, x, y, z, 1030));
+        fill(set, 3, 1, 10, 10, 4, 13, (x, y, z) => worn(DUSK_DK, x, y, z, 1031));
+        fill(set, 3, 0, 3, 10, 1, 13, (x, y, z) => J(0x16141a, x, y, z, 1032, 0.04));
+        for (const y of [4, 6, 8]) for (let x = 3; x <= 9; x++) set(x, y, 10, J(DUSK_WRAP, x, y, 10, 1033, 0.05));
       }
     },
   },

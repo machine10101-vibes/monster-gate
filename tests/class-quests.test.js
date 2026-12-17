@@ -10,7 +10,7 @@ import { QUEST_ACTS } from '../src/data/questActs.js';
 import { npcIds } from './quest-check.mjs';
 import { Journal } from '../src/systems/journal.js';
 
-const CLASS_IDS = ['warrior', 'ranger', 'mage', 'paladin'];
+const CLASS_IDS = ['warrior', 'ranger', 'mage', 'paladin', 'rogue'];
 
 const questSpots = () => new Set([...Object.keys(QUEST_PLACES), ...WORLD_PLACE_IDS]);
 /** The class lines as the journal holds them, with rewards worked out. */
@@ -217,7 +217,7 @@ test('a class line is only for its own class', () => {
   const j = new Journal(p);
   assert.ok(['available', 'active'].includes(j.status('warrior-oak-yard')));
   assert.equal(j.status('warrior-oath'), 'locked', 'Gilantre waits for the Oakhollow letter');
-  for (const cls of ['ranger', 'mage', 'paladin']) {
+  for (const cls of ['ranger', 'mage', 'paladin', 'rogue']) {
     const first = chain(cls)[0];
     assert.equal(j.status(first.id), 'locked', `${first.id} stays hidden from a warrior`);
     assert.equal(j.start(first.id, false), null);

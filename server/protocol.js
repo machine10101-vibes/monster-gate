@@ -125,7 +125,7 @@ export function animOf(value) {
   return ANIM[key] ?? 0;
 }
 
-const LOOK_CLASSES = new Set(['warrior', 'ranger', 'mage', 'paladin']);
+const LOOK_CLASSES = new Set(['warrior', 'ranger', 'mage', 'paladin', 'rogue']);
 /** The hunter's class, so others draw the right class kit; dropped when unknown. */
 function cleanClass(raw) {
   return LOOK_CLASSES.has(raw.cls) ? { cls: raw.cls } : {};
