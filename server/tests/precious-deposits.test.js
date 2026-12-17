@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { xpForLevel } from '../../src/data/gathering.js';
-import { nodeView } from '../protocol.js';
-import { collect, hello, open, startWorld } from './lib/helpers.js';
+import { encode, nodeView } from '../protocol.js';
+import { ANN, collect, hello, open, startWorld, waitUntil } from './lib/helpers.js';
 
 /** World 1 rolls once when a mined ore rock grows back: everyone sees the same silver or gold deposit. */
 test('a mined rock above copper grows back as gold, silver or its own ore by one World 1 roll', async () => {
@@ -47,6 +47,42 @@ test('a mined rock above copper grows back as gold, silver or its own ore by one
       assert.equal(n.type, type);
     }
   } finally {
+    await srv.close();
+  }
+});
+
+test('World 1 rejects gold mining at level 29 and awards gold ore at level 30', async (t) => {
+  const gold = { id: 'ore_test_gold', kind: 'mine', type: 'gold', home: 'iron',
+    x: 72, z: 72, y: 1, zone: 'Oakhollow', ready: true, respawn: 30, respawnAt: 0 };
+  const srv = await startWorld({ monsters: [], nodes: [gold] });
+  let ws;
+  try {
+    let rosterXp = xpForLevel(29);
+    srv.persist.adapter.loadRoster = async () => ({ chars: [{ name: 'Ann', hunt: { xp: { mining: rosterXp } } }] });
+    ws = await open(srv.url);
+    const frames = [];
+    collect(ws, frames);
+    await hello(ws, 'ann', { name: 'Ann' });
+
+    ws.send(encode('gather', { node_id: gold.id, request_id: 'gold29' }));
+    const levelErr = () => frames.find((f) => f.type === 'error' && f.code === 'gather');
+    await waitUntil(levelErr);
+    assert.match(levelErr().message, /Requires mining level 30 \(your saved level is 29\)/);
+    assert.equal(srv.world.byNode.get(gold.id).ready, true);
+
+    rosterXp = xpForLevel(30);
+    const strike = t.mock.method(Math, 'random', () => 0);
+    try {
+      ws.send(encode('gather', { node_id: gold.id, request_id: 'gold30' }));
+      const result = () => frames.find((f) => f.type === 'gather_result' && f.request_id === 'gold30');
+      await waitUntil(result);
+      assert.equal(result().ok, true);
+    } finally {
+      strike.mock.restore();
+    }
+    assert.equal((await srv.persist.loadCharacter(ANN)).state.goods.gold_ore, 1);
+  } finally {
+    ws?.close();
     await srv.close();
   }
 });

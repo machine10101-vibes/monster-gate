@@ -32,7 +32,7 @@ export const PRECIOUS_METALS = {
     rockName: 'Gold deposit',
     ore: 'gold_ore',
     bar: 'gold_bar',
-    level: 40,
+    level: 30,
     smith: 40,
     xp: 59,
     barXp: 27,
