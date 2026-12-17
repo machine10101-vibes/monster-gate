@@ -1,3 +1,4 @@
+import { forgedMaul } from './twoHammersMetal.js';
 import * as THREE from 'three';
 import { VoxelModel, hash3, jitter, shade, mix } from '../engine/voxel.js';
 import { BUDGE } from '../data/budge.js';
@@ -1345,7 +1346,7 @@ const BUILDERS = {
       [`${m.id}sword`, () => sword(T, { guardHalf: 8, b: { z1: 86, w0: 9, tip: 0.82 } })],
       [`${m.id}greatsword`, () => metalGreatsword(KIT, m)],
       [`${m.id}spear`, () => spear(T, false)],
-      [`${m.id}hammer`, () => metalHammer(T)],
+      [`${m.id}hammer`, () => forgedMaul(KIT, m)],
       [`${m.id}onehammer`, () => metalHandHammer(KIT, T)],
       [`${m.id}pickaxe`, () => bigPick(metalPick(T, m.rank))],
       [`${m.id}hatchet`, () => metalHatchet(T, m.rank)],
@@ -1353,7 +1354,6 @@ const BUILDERS = {
   })),
   ironsword: () => sword(THEMES.iron, { guardHalf: 8, b: { z1: 86, w0: 9, tip: 0.82 } }),
   ironspear: () => spear(THEMES.iron, false),
-  ironhammer: ironHammer,
   pick: () => bigPick(ironPick()),
   fishrod: fishingPole,
   fishnet: fishingNet,
