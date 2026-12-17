@@ -4692,3 +4692,13 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 
 - Changed the shared gold deposit Mining requirement from 40 to 30. Gold smelting and +3 upgrades still require Smithing 40; gold spawn odds and rewards are unchanged.
 - Ten focused tests passed, including a World 1 WebSocket check that refuses a level 29 hunter, then awards and saves gold ore at level 30. The client Mining and Smithing unlock tests cover the separate thresholds. Release checks are tracked in the pull request.
+
+## 2026-12-16 UTC — Published: admin Content tab, drop-down sections, phone layout (#623)
+- The owner approved the merge and publish. Main had moved on (#621 migration renames, #622 hip carry), so I merged it into the branch first. The only conflicts were in the agent-logs, where both sides were kept.
+- Checks after merging main: `npm test` 2039/2039, `npm run build` ok, `node server/scripts/smoke.mjs` ok.
+- PR #623 checks: test-and-build success and verify success; Supabase Preview was skipped.
+- PR #623 squash-merged to main as 96c35bf3.
+- GitHub Pages: "Build and publish GitHub Pages" succeeded. gh-pages = 77ecbd83 "Publish Monster Gate 96c35bf3…" at 18:18:03Z.
+- "World 1 production verification" on 96c35bf3 succeeded.
+- No server, database or edge-function change, so no Render or Supabase deploy was needed.
+- Not checked live: the dashboard on monstergate.online with the guild master's real account. The proxy here blocks that site. The checks above used local Vite with stubbed data.
