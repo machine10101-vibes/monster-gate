@@ -4672,3 +4672,6 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Migration applied through Supabase as version 20261216205253 (repo file renamed to match). Live: mount_stock() = 100 each, trigger membership_quotes_mount_supply present, mount_stock not callable by anon.
   - `membership` edge function v31 (verify_jwt false) and `admin` v31 (for the token-horse sales labels in subscriptions.js): every deployed file compared byte for byte with the repo, all identical (7 and 9 files). Both answer 401 to an unsigned POST, so they start. Live before the deploy matched origin/main exactly; #623 (merged meanwhile) changes no function code.
   - Not checked live: a real token-horse quote and payment (needs a funded wallet).
+  - PR #624 (head 2e556724): CI test-and-build, verify, verify-xp-persistence all success. Squash-merged as d0386ac4.
+  - Merge commit checks: build-and-publish success, verify success, Supabase Preview success (local and live migration versions now agree). GitHub Pages deployment of gh-pages f3e8a974 ("Publish Monster Gate d0386ac4"): success. World 1 (Render) not redeployed: no server/ changes.
+  - monstergate.online itself is not reachable from this sandbox, so the live page was not opened.
