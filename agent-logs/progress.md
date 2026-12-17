@@ -4707,6 +4707,13 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Migration applied through Supabase as version 20261217113522; repo file renamed to match. Live body now byte-identical to the repo (md5 c022c038…); still security definer, search_path empty, executable by service_role only (not anon or authenticated).
   - Mounts: the user confirmed they go by overall hunter level, which the code already does (Bay 50, Alpha and the four token warhorses 99). No change.
 - Known gap, left alone: the guild-master ledger (`supabase/functions/_shared/ledger.js`, `src/admin/view.js`) names only Warrior, Ranger and Mage; Paladins and Rogues show as Unsworn there.
+### 2026-12-17 UTC · Volcanum Wing
+
+- Source c34a2414 on codex/volcanum-wing (local 671ba18). Reshaped the skull, wings, talons and haft, revised the inventory icon and tested connected geometry.
+- Production build, 14 Volcanum tests, two-client smoke, gear and necklace comparisons passed. See handoffs/volcanum-wing.md for costs. Full suite and browser results tracked in PR.
+- Reviewed the last ten failure entries. Recommend a face-connectivity check for future tapered voxel details.
+- Visual review pending, no deployment.
+
 ### 2026-12-17 UTC · Gold mining level 30
 
 - Changed the shared gold deposit Mining requirement from 40 to 30. Gold smelting and +3 upgrades still require Smithing 40; gold spawn odds and rewards are unchanged.
