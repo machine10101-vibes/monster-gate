@@ -4756,6 +4756,43 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - `npm test` 2056/2056; `cd server && npm test` 275/275; `npm run build` ok; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0.
 - Not checked: in a full live game session, or with the chat window moved or hidden (it falls back to the left edge, 190px up). Not merged or deployed.
 
+## 2026-12-17 — Deepwell Mining Camp merged and published
+
+- PR #632 squash-merged into main as 4e6a1f1e on the user's "Merge and publish".
+- Pre-merge, after merging main into the branch: CI test-and-build success, verify success. Supabase Preview skipped, because per-PR previews are off. Local build ok, `npm test` 2058/2058, smoke ok.
+- After merge on 4e6a1f1e: "Build and publish GitHub Pages" success; "World 1 production verification" success.
+- Not checked: the live page itself. monstergate.online is not on this session's network allowlist, so publish status rests on the two runs above.
+
+## 2026-12-17 — Full bag: gathered resources drop to the ground instead of vanishing
+
+- Request: when the bag is full and a hunter mines, chops (or fishes), the item must not disappear.
+  - It falls on the ground right under the hunter, shown as its real 3D model.
+  - Only that hunter sees it for 5 minutes; then every player sees it for 5 more; then it goes.
+- Before: World 1 saved the item to the record, but the full bag dropped it on the hunter's screen with only an "Inventory full" toast.
+- Change:
+  - The client sends `room` with each `gather`: how many of each possible yield the bag still takes, including a tree's rare (`Gathering.gatherRoom`).
+  - World 1 (`server/world.js` gather) saves XP and what fits, then lays the rest under the hunter with `WorldGround.spill`.
+    - If the hunter already has 30 stacks lying about, the overflow goes to the record instead.
+    - `gather_result` carries `spilled`. Pages without `room` keep the old behaviour.
+  - `server/ground.js` spills: private to the finder for `GROUND.spillPrivateMs` (5 min), then visible to all and takeable by anyone signed in for `GROUND.spillPublicMs` (5 min), then removed.
+    - A spill of the same item on the same spot stacks onto the first while still private.
+    - The pickup pays the whole stack once (`ground:<id>` via `grantOnce`).
+  - The client draws ground stacks as the item's model (`src/world/groundItemModel.js`: goodsVoxels or buildMaterialModel, scaled to 0.62).
+    - Each stack lies for the `ttl` World 1 sends.
+    - The owner is not toasted every 2 s while standing on their own spill.
+  - A spill toasts "Inventory full: X dropped at your feet. Only you can see it for 5 minutes." and still counts as gathered for the journal.
+- Verification:
+  - `npm run build` ok.
+  - `npm test` 2108/2108. The first full run had 1 failure in server/tests/social.test.js "friend request…" (waitUntil timeout under load); it passed 6/6 alone and the re-run was all green.
+  - `npm run test:persistence` 62/62; smoke ok.
+  - New tests: server/tests/gather-spill.test.js (4, run 12× clean; 2 fail on the old server code) and tests/gather-spill-client.test.js (5).
+  - Two-browser check on a local in-memory World 1 (agent-logs/online-only-shots/gather-spill-two-hunters.mjs), ALL PASS:
+    - Ann's full bag spilled a birch log under her as the birch log model; Bea beside her did not see it.
+    - After a 5-minute clock skip Bea saw it in the same place and could take it.
+    - Ann freed a slot and auto-picked it up; World 1 paid it to her record once and it left both screens.
+    - Walk, evade and attack still work.
+- Re-checked after merging main (#639 reconnect bag squaring, INVENTORY_FULL now "No inventory space"): build ok, `npm test` 2122/2122, smoke ok; the spill client test now reads the shared INVENTORY_FULL text.
+- Known limit: World 1 keeps ground stacks in memory, so a server restart clears spills that are lying about (as it already does for dropped stacks).
 ## 2026-12-17 — Full bag: corpse loot stays on the body, "No inventory space"
 - Report: harvesting Sand Worm parts with a full bag said "Loot received" but nothing arrived.
 - Root cause: on World 1, server/combat-loot.js `lootCorpse` granted the item and removed it from the body
@@ -4787,6 +4824,12 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Not done, as asked: the extra ore and coal already in the player's bag were left there.
 - Tests: new tests/reconnect-bag.test.js (the 12 → 38 case, bag room, and the record reduced), plus a new MmoClient test. `npm test` 2104/2104; `cd server && npm test` 275/275; `npm run build` ok; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0.
 - Not checked: a live reconnect in the browser. Not merged or deployed.
+- 2026-12-17, merging main before release: #638 (corpse loot, merged meanwhile by another session) had added two guards. A full bag refused to start mining or chopping, and `gatherOnline` never asked World 1. With those guards the user's spill could never happen (the two-hunter check failed: no gather sent).
+  - Resolution, following the user's explicit request in this session (a full bag's gather falls on the ground):
+    - Removed only those two gathering guards and `hasRoomFor`; the room report now uses #638's `yieldOf`.
+    - #638's corpse-loot room handling and #639's reconnect squaring are unchanged.
+    - Updated the two source-check tests (tests/loot-bag-room.test.js, tests/reconnect-bag.test.js) to the spill behaviour.
+  - Re-verified: build ok; `npm test` 2122/2122; smoke ok; two-hunter World 1 check ALL PASS.
 ## 2026-12-12 — One leveling pace for every skill
 - Request: "make sure the leveling of skills seems right and are equally challenging to level as well as incrementally increasing leveling difficulty". Branch `claude/project-thread-a65ovn`.
 - Audit: new `tools/progression-audit.mjs` costs every skill from the game's data (XP awards, action times, chances, node respawns, unlocks). Before: hours of efficient play to 99 ranged from 28 h (Fishing) and 42 h (Woodcutting) to 940 h (Smithing), 1,000 h (Agility) and 6,600 h (Spirit). Agility, Stamina and Spirit paid flat XP, so later levels took ~10% longer each, forever; Smithing and Fletching paid no more for high bars than for iron.

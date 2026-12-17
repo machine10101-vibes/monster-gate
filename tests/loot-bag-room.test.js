@@ -64,8 +64,8 @@ test('World 1 looting sends the bag room and stops at a full bag', () => {
   assert.match(mmo, /msg\.code === 'bag_full'/);
 });
 
-test('gathering with no room leaves the resource on the node', () => {
+test('gathering with a full bag still gathers: World 1 is told the room and drops the rest under the hunter', () => {
   const src = readFileSync(new URL('../src/systems/gather.js', import.meta.url), 'utf8');
-  assert.match(src, /if \(!this\.hasRoomFor\(spec\)\) \{\s*g\.hud\.toast\(INVENTORY_FULL/);
-  assert.match(src, /World 1 is not asked: the node keeps its resource/);
+  assert.doesNotMatch(src, /hasRoomFor/, 'a full bag no longer stops the swing');
+  assert.match(src, /\}, catchId, this\.gatherRoom\(s, catchId\)\)\) s\.serverPending = false;/);
 });
