@@ -9,6 +9,7 @@ import { gearById, GEAR, gearSalePrice } from '../data/catalog.js';
 import { GOODS } from '../data/gathering.js';
 import { isUnsellableGood } from '../debug/transient.js';
 import { mountStats } from './stats.js';
+import { mountToast } from './lootFeed.js';
 import { mountWorldMap } from './worldmap.js';
 import { clamp } from '../engine/voxel.js';
 import { edgeBearing, lowHealth, placeFloat, toastHold } from '../systems/huntFeel.js';
@@ -491,6 +492,7 @@ export class HUD {
   /** Help text that must be read (how to go fullscreen): the toast line, held long enough to read. */
   notice(msg, ms = 9000) {
     this.el.toast.textContent = msg;
+    mountToast();
     this.el.toast.classList.add('show');
     clearTimeout(this.toastT);
     this.toastT = setTimeout(() => this.el.toast.classList.remove('show'), Math.min(12000, Math.max(1500, Number(ms) || 9000)));
@@ -498,6 +500,7 @@ export class HUD {
 
   toast(msg, ms = 1500) {
     this.el.toast.textContent = msg;
+    mountToast();
     this.el.toast.classList.add('show');
     clearTimeout(this.toastT);
     this.toastT = setTimeout(() => this.el.toast.classList.remove('show'), toastHold(ms));
