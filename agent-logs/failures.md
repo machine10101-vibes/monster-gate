@@ -2234,3 +2234,11 @@ Improvement proposal: add a repository snapshot materialization command to the t
 
 - Iteration 1, diagnosis. Player report: after a brief connection drop, the bag held far more iron ore and coal than before, past its room. Account save history (hunter_account_save_history) shows iron ore 12 → 38 and coal 13 → 44 between the 12:22:15 and 12:22:45 UTC saves. World 1 redeployed at 12:24:30 (#635), after the jump, so the drop was the player's own connection. Root cause: on every (re)join World 1 sends its record of the hunter (reward_snapshot) and `syncServerRewardState` set each good to the larger of the bag and the record. It ignored spends still waiting to be sent (gold already accounted for them; goods did not). It also ignored bag room. And rewards the bag could not hold stayed on the record. The smelted ore and coal the record still counted came back past the bag's room. Which earlier smelt reports never reached the record is not proven: the inv_spend mirror is dropped silently when World 1's market bucket is empty, and a send into a socket that is dead but still open is lost. Outcome: fixed on the client (see progress.md). The silent server-side drop was not changed.
 - The session worker restarted mid-task (time not recorded). The working tree was intact. Re-checked `git status` and continued.
+
+## 2026-12-17 — Gather spill vs #638 full-bag guard
+- Task: merge and publish the gather spill (PR #636), iteration 5.
+- Attempted approach: merged origin/main (with #638 and #639) into the branch; unit tests green.
+- Exact error: two-hunter check "World 1 spilled the log" FAIL: `{"timeout":true,"room":{"birch_logs":0}}`. No gather reached World 1.
+- Root cause: #638 added `if (!this.hasRoomFor(...)) { toast; cancel; return; }` in `gatherOnline` and at gather start. Its source-check tests passed, so only the browser check caught the clash.
+- Retry reason / outcome: removed the two guards per the user's request in this session, updated the tests, and re-ran everything green.
+- Reflection: two sessions changed the same full-bag rule within an hour. Proposal (needs human approval): agent-logs/team-workflow.md should say "check open PRs touching the same file before merging main into a feature branch".

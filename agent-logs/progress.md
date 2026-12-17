@@ -4824,3 +4824,9 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Not done, as asked: the extra ore and coal already in the player's bag were left there.
 - Tests: new tests/reconnect-bag.test.js (the 12 → 38 case, bag room, and the record reduced), plus a new MmoClient test. `npm test` 2104/2104; `cd server && npm test` 275/275; `npm run build` ok; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0.
 - Not checked: a live reconnect in the browser. Not merged or deployed.
+- 2026-12-17, merging main before release: #638 (corpse loot, merged meanwhile by another session) had added two guards. A full bag refused to start mining or chopping, and `gatherOnline` never asked World 1. With those guards the user's spill could never happen (the two-hunter check failed: no gather sent).
+  - Resolution, following the user's explicit request in this session (a full bag's gather falls on the ground):
+    - Removed only those two gathering guards and `hasRoomFor`; the room report now uses #638's `yieldOf`.
+    - #638's corpse-loot room handling and #639's reconnect squaring are unchanged.
+    - Updated the two source-check tests (tests/loot-bag-room.test.js, tests/reconnect-bag.test.js) to the spill behaviour.
+  - Re-verified: build ok; `npm test` 2122/2122; smoke ok; two-hunter World 1 check ALL PASS.

@@ -261,11 +261,7 @@ export class Gathering {
       }
       spec = { kind: t.kind, node: s, fish, go: { x: s.standX, z: s.standZ }, face: Math.atan2(s.x - s.standX, s.z - s.standZ) };
     }
-    // A full bag leaves the rock, tree or fish where it is: nothing is gathered that has no room.
-    if (!this.hasRoomFor(spec)) {
-      g.hud.toast(INVENTORY_FULL, 1800);
-      return false;
-    }
+    // A full bag still gathers: what it cannot take lands on the ground under the hunter (gatherRoom, server/ground.js).
     spec.tool = spec.kind === 'mine' ? (bestPickaxe(pr)?.held || TOOL_HELD.mine) : spec.kind === 'chop' ? (bestHatchet(pr)?.held || TOOL_HELD.chop) : spec.fish ? this.fishingTool(spec.fish) : TOOL_HELD[spec.kind];
     spec.ready = false;
     spec.u = 0;
@@ -463,20 +459,9 @@ export class Gathering {
     return s?.fish?.id || null;
   }
 
-  hasRoomFor(s) {
-    const id = this.yieldOf(s);
-    return !id || this.game.progress.roomFor('good', id) >= 1;
-  }
-
   gatherOnline(s, catchId = null) {
     const g = this.game;
     const n = s.node;
-    if (!this.hasRoomFor(catchId && FISH[catchId] ? { fish: FISH[catchId] } : s)) {
-      // World 1 is not asked: the node keeps its resource for whoever has room.
-      g.hud.toast(INVENTORY_FULL, 1800);
-      if (this.session === s) this.cancel();
-      return;
-    }
     const nodeId = n.serverId || (g.mmo.entities?.nodes || []).find((entry) =>
       entry.type === n.type && Math.hypot(entry.x - n.x, entry.z - n.z) < 1.5)?.id;
     if (!nodeId || s.serverPending || (s.serverRetryAt || 0) > Date.now()) return;
@@ -516,9 +501,7 @@ export class Gathering {
     const p = this.game.progress;
     if (!p?.roomFor) return null;
     const n = s.node;
-    const main = s.kind === 'mine' ? ROCKS[n?.type]?.ore
-      : s.kind === 'chop' ? TREES[n?.type]?.log
-        : FISH[catchId || n?.type]?.id || null;
+    const main = catchId && FISH[catchId] ? catchId : this.yieldOf(s) || FISH[n?.type]?.id || null;
     if (!main || !GOODS[main]) return null;
     const room = { [main]: Math.max(0, p.roomFor('good', main) | 0) };
     const rare = s.kind === 'chop' ? TREE_RARES[n?.type]?.id : null;

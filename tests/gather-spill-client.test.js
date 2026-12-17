@@ -17,7 +17,7 @@ function bag(used) {
   p.loadRaw({ goods: used ? { oak_logs: used } : {}, materials: {}, crafted: {}, storage: Array.from({ length: STORAGE_SLOTS }, () => null) });
   return p;
 }
-const room = (p, s, catchId) => Gathering.prototype.gatherRoom.call({ game: { progress: p } }, s, catchId);
+const room = (p, s, catchId) => Gathering.prototype.gatherRoom.call({ game: { progress: p }, yieldOf: Gathering.prototype.yieldOf }, s, catchId);
 
 test('a spill lies 5 minutes for its finder alone, then 5 more for everyone', () => {
   assert.equal(GROUND.spillPrivateMs, 5 * 60_000);
