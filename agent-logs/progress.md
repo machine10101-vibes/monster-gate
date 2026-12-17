@@ -4692,6 +4692,17 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 
 - Changed the shared gold deposit Mining requirement from 40 to 30. Gold smelting and +3 upgrades still require Smithing 40; gold spawn odds and rewards are unchanged.
 - Ten focused tests passed, including a World 1 WebSocket check that refuses a level 29 hunter, then awards and saves gold ore at level 30. The client Mining and Smithing unlock tests cover the separate thresholds. Release checks are tracked in the pull request.
+
+## 2026-12-16 UTC — Published: admin Content tab, drop-down sections, phone layout (#623)
+- The owner approved the merge and publish. Main had moved on (#621 migration renames, #622 hip carry), so I merged it into the branch first. The only conflicts were in the agent-logs, where both sides were kept.
+- Checks after merging main: `npm test` 2039/2039, `npm run build` ok, `node server/scripts/smoke.mjs` ok.
+- PR #623 checks: test-and-build success and verify success; Supabase Preview was skipped.
+- PR #623 squash-merged to main as 96c35bf3.
+- GitHub Pages: "Build and publish GitHub Pages" succeeded. gh-pages = 77ecbd83 "Publish Monster Gate 96c35bf3…" at 18:18:03Z.
+- "World 1 production verification" on 96c35bf3 succeeded.
+- No server, database or edge-function change, so no Render or Supabase deploy was needed.
+- Not checked live: the dashboard on monstergate.online with the guild master's real account. The proxy here blocks that site. The checks above used local Vite with stubbed data.
+
 ## 2026-12-16 — Published: hip carry for one-handed swords and maces (#622)
 - Rebased onto main 3b38d98a (#621). The only conflicts were in the agent-logs files; both sides were kept. On the rebased branch: `npm test` 2029/2029; `cd server && npm test` 274/274; `npm run build` ok; `node server/scripts/smoke.mjs` "smoke ok: two clients … /healthz ok"; `node tests/quest-check.mjs` exit 0.
 - PR #622 checks: test-and-build success, verify success; Supabase Preview skipped (no migrations). Merged as squash 3ac152c7.
@@ -4699,6 +4710,12 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - World 1 server: no redeploy. The changed files (src/entities/humanoid.js, src/entities/weaponModels.js) are client-only; nothing under server/ imports them. /healthz returns 200.
 - The force push to replace the merged #613 history on ccr-80cef709-3xdis5 was refused, so the work went out on a new claude/hip-carry-* branch.
 - Not checked in a live browser session after publishing.
+## 2026-12-17 — Notice line moved to the lower left, text only
+- Request: the centre-screen notification box should be plain text, in the same lower-left spot as the received-item entries.
+- Change: `mountToast()` (src/ui/lootFeed.js) moves #toast into the #loot-feed column above the chat; hud.toast() and hud.notice() call it. `:root #loot-feed #toast` (src/style.css) removes the box, border, frame image and shadow, and uses the item-name type (12px, cream, dark outline). It is the lowest line, next to the chat.
+- Checked in headless Chromium on the real page CSS: parent is #loot-feed, background transparent, border 0, no border-image or shadow. A received-item entry and a notice sit in one column at left 8, the notice directly below.
+- `npm test` 2056/2056; `cd server && npm test` 275/275; `npm run build` ok; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0.
+- Not checked: in a full live game session, or with the chat window moved or hidden (it falls back to the left edge, 190px up). Not merged or deployed.
 ## 2026-12-12 — One leveling pace for every skill
 - Request: "make sure the leveling of skills seems right and are equally challenging to level as well as incrementally increasing leveling difficulty". Branch `claude/project-thread-a65ovn`.
 - Audit: new `tools/progression-audit.mjs` costs every skill from the game's data (XP awards, action times, chances, node respawns, unlocks). Before: hours of efficient play to 99 ranged from 28 h (Fishing) and 42 h (Woodcutting) to 940 h (Smithing), 1,000 h (Agility) and 6,600 h (Spirit). Agility, Stamina and Spirit paid flat XP, so later levels took ~10% longer each, forever; Smithing and Fletching paid no more for high bars than for iron.

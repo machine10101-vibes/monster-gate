@@ -30,3 +30,17 @@ test('the unboxed feed sits above the chat window, always shows x quantity, and 
   assert.match(lf, /el\.style\.bottom = `\$\{Math\.round\(window\.innerHeight - r\.top \+ 8\)\}px`/);
   assert.match(src('../src/style.css'), /#loot-feed \{/);
 });
+
+test('the notice line (#toast) is text only and shares the received-item column above the chat', () => {
+  const lf = src('../src/ui/lootFeed.js');
+  assert.match(lf, /export function mountToast\(\)/);
+  assert.match(lf, /document\.getElementById\('toast'\)/);
+  const hud = src('../src/ui/hud.js');
+  assert.equal((hud.match(/mountToast\(\);/g) || []).length, 2, 'toast() and notice() both move it into the column');
+  const css = src('../src/style.css');
+  const rule = css.match(/:root #loot-feed #toast \{([^}]*)\}/)?.[1] || '';
+  assert.match(rule, /background: none;/);
+  assert.match(rule, /border: 0;/);
+  assert.match(rule, /border-image: none;/);
+  assert.match(rule, /box-shadow: none;/);
+});
