@@ -803,9 +803,12 @@ export class Progress {
     return this.mounts.owned.includes(id);
   }
 
-  /** Why the riding stable cannot sell this mount yet, or null when it can. `crypto`: paid in dollars, not gold. */
-  buyMountBlock(id, { crypto = false } = {}) {
-    return mountBlock(id, { level: this.hunterLevel || 1, gold: this.gold, owned: this.mounts.owned, crypto });
+  /**
+   * Why the riding stable cannot sell this mount yet, or null when it can. `crypto`: paid in dollars, not gold.
+   * `left`: how many of a limited mount are still for sale, when the server has said.
+   */
+  buyMountBlock(id, { crypto = false, left } = {}) {
+    return mountBlock(id, { level: this.hunterLevel || 1, gold: this.gold, owned: this.mounts.owned, crypto, left });
   }
 
   /**

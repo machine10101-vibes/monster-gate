@@ -16,7 +16,7 @@ import { PADDOCK, ridingColliders, ridingFromWorld, ridingInside } from '../src/
 const src = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
 test('the stable sells a horse at level 50 and the alpha at the top level, twice as fast', () => {
-  assert.deepEqual(MOUNT_ORDER, ['horse', 'alpha']);
+  assert.deepEqual(MOUNT_ORDER.slice(0, 2), ['horse', 'alpha'], 'the bay and the alpha come first (the token warhorses follow: token-mounts.test.js)');
   assert.equal(RIDING_LEVEL, 50);
   assert.equal(MOUNTS.horse.level, 50);
   assert.equal(HUNTER_LEVEL_MAX, 99, 'level 100 cannot be reached, so the alpha asks for the top level there is');
@@ -25,7 +25,7 @@ test('the stable sells a horse at level 50 and the alpha at the top level, twice
   assert.ok(MOUNTS.horse.speed > 4.7, 'a horse is faster than a hunter on foot');
   for (const id of MOUNT_ORDER) {
     assert.ok(MOUNTS[id].speed < SPEED_MAX, `${id} stays under World 1's movement limit`);
-    assert.ok(MOUNTS[id].gold > 0 && MOUNTS[id].name && MOUNTS[id].blurb);
+    assert.ok((MOUNTS[id].gold > 0 || (MOUNTS[id].gold === null && MOUNTS[id].supply > 0)) && MOUNTS[id].name && MOUNTS[id].blurb, `${id}: a gold price, or a limited run sold for a token`);
   }
   assert.ok(MOUNTS.alpha.gold > MOUNTS.horse.gold);
   assert.ok(isMountKind('horse') && isMountKind('alpha'));
@@ -270,12 +270,12 @@ test('mounts the account paid for in crypto reach every hunter: no gold, no spen
 
 test('the membership function sells mount_horse for $5 and mount_alpha for $15 like a character slot', () => {
   const fn = src('../supabase/functions/membership/index.ts');
-  assert.match(fn, /const MOUNT_PLANS:any=\{"mount_horse":\{days:0,usd:5\},"mount_alpha":\{days:0,usd:15\}\};/);
+  assert.match(fn, /const MOUNT_PLANS:any=\{"mount_horse":\{days:0,usd:5\},"mount_alpha":\{days:0,usd:15\},/);
   assert.match(fn, /function isMountProduct\(product:any\):boolean\{return typeof product==="string"&&Object\.hasOwn\(MOUNT_PLANS,product\)\}/, 'inherited keys such as "constructor" are not products');
   assert.match(fn, /function productOf\(b:any\):string\{const p=b\?\.product;return p==="slot"\|\|isMountProduct\(p\)\?p:"gatepass"\}/);
   assert.doesNotMatch(fn, /b\.product==="slot"\?"slot":"gatepass"/, 'every quote reads its product through productOf');
   assert.equal((fn.match(/const product=productOf\(b\);/g) || []).length, 3, 'KLV, CRO/SOL and DASH quotes');
-  assert.equal((fn.match(/const refused=await productRefusal\(db,id,product\)/g) || []).length, 3, 'all three refuse a mount the account owns');
+  assert.equal((fn.match(/const refused=await productRefusal\(db,id,product,(chain|"dash"|"klv")\)/g) || []).length, 3, 'all three refuse a mount the account owns');
   assert.match(fn, /mounts\.includes\(product\.slice\(6\)\)\)return out\(\{error:"This account already owns that mount\."/);
   assert.match(fn, /if\(b\.op==="mounts"\)/);
   assert.match(fn, /mounts:activated\.mounts\|\|undefined/);
@@ -339,7 +339,7 @@ test('the pay window and the stable panel are wired for mounts', () => {
   const ui = src('../src/ui/ridingStable.js');
   assert.match(ui, /Pay \$\$\{m\.usd\} in crypto/);
   assert.match(ui, /game\.buyMountWithCrypto\(id\)\.then\(\(\) => paint\(\)\)/);
-  assert.match(ui, /buyMountBlock\(id, \{ crypto: true \}\)/);
+  assert.match(ui, /buyMountBlock\(id, \{ crypto: true(, left)? \}\)/);
   const main = src('../src/main.js');
   assert.match(main, /async buyMountWithCrypto\(id\)/);
   assert.match(main, /this\.rebindFromProgress\(\);\s*this\.syncAccountMounts\(\);/, 'every hunter who enters the world is given the account\'s mounts');

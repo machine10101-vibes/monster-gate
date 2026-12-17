@@ -4331,6 +4331,7 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Verification: the file passes 3/3 here; mutation check fails as it should; `npm test` 1924/1924; `npm run build` ok; `node server/scripts/smoke.mjs` ok.
 - Not merged: waiting for the owner.
 
+
 ## 2026-12-13 — Fix: the World Map zooms again (wheel, pinch, +/-)
 - Report: "The hunter world map is not allowing zoom on either desktop or mobile". Branch `claude/fix-worldmap-zoom-1797230000`.
 - Cause: opening the map threw `landMapLabels is not defined` (a re-export left by 0b5ec4fc binds no local name), so none of the zoom or pan handlers were attached. Details in failures.md.
@@ -4359,6 +4360,13 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Mutation checks: a retired id fails both tests; dropping Lavavein from the vault loader fails the round-trip test.
 - Verification: npm test 1926/1926; cd server && npm test 264/264; npx vite build ok; node server/scripts/smoke.mjs ok.
 - No game code changed; test-only commit. Not merged or published.
+- Release (owner: "Merge and publish"):
+  - Merged main (28e3e98e, including the Volcanum armour redesign #595) into the branch first. Every live item id still resolves.
+  - Checks on the merged branch: npm test 1951/1951; server 264/264; build ok; smoke ok.
+  - PR #596: CI test-and-build and verify passed. Squash-merged as 705ddd05.
+  - On 705ddd05: build-and-publish (GitHub Pages) and verify passed; Pages deployment created at 2026-12-13 19:59:59 UTC.
+  - "Supabase Preview" fails, and already failed on 28e3e98e before this change.
+  - World 1 server not redeployed (test-only change); /healthz ok.
 
 ## 2026-12-14 — The Teleportation Tome is bound to one town, set by that town's guild master
 - Owner request: the tome "should only allow them to teleport to one place", and "that place can be changed by talking to the guild Master of that city or town".
@@ -4575,6 +4583,48 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Reflection after reviewing recent failures. Keep a guard-pose check in the equipment tests that transforms the gauntlet into shield coordinates. A mount orientation test alone missed the pearl clipping. Repeating the check with the old wrist offset should expose the regression. No rule changes.
 - Visual review pending. No production deployment.
 
+### Admin Content tab · 2026-12-16 UTC
+
+- New Content tab in the guild ledger (rail button after Portals; open to guild master and moderators, read-only). Lists all 939 game entries from the game's own tables (`src/admin/contentCatalog.js`): 17 instances (12 boss dens incl. Darksycle, 3 Casindora instances, the Gate Rift, the fishing charter), 41 monsters, 261 weapons, 31 tools, 351 armor pieces, 105 materials, 128 resources, 2 mounts and 3 Ranger pets.
+- UI (`src/admin/content.js`): one bar of drop-downs (category, group, sort) and a search; collapsible groups of tiles, each the item's own 3D render (lazily drawn as it scrolls into view); a detail panel with a turning, drag-to-rotate 3D view, the numbers, and links (drops, rare gear drops, found in, recipe, dropped by, used in, monsters inside). Phones get a bottom sheet. Monsters have an "Edit in Balance" jump for the guild master. The account filters are hidden on this tab only.
+- Game renderer (`src/ui/catalog.js`): new `mount` and `pet` subject kinds; their views release only their own parts (shared geometry is kept).
+- Verification: tests/admin-content.test.js (7). `npm test` 2034/2034. `npm run build` ok. `node server/scripts/smoke.mjs` ok. Browser on the real admin.html (local Vite, stubbed admin function, no live calls): desktop 1360 px and phone 390 px, monsters, weapons by group, armor search, instances, link-following, tools, mounts, resources, materials, leave and return; no page errors, no sideways scroll. Three defects found and fixed (failures.md).
+- Not merged or published; awaits the owner.
+
+### Admin drop-downs on every tab, and phone layout · 2026-12-16 UTC
+
+- Ask (owner): "make all the rest of the pages/tabs in the admin dashboard have drop-down option … this will help with its loading speed and clutter issue", and "Make sure all the pages work on mobile".
+- Drop-down sections (`src/admin/fold.js`): every panel on Dashboard, Coffers, Paths, Free passes (issued codes), Subscriptions (summary, purchase log, subscribers, referral payouts), Traffic (chart, 7 top lists, recent visits), and the point lists on Spawns and Portals. A closed section is one bar with a short summary (a count or total) and its body is not built at all. Open or closed is remembered per browser and survives the 30-second refresh. Wide screens start with all of them open. Phones start with only the first one open.
+- Chip rows became drop-downs: the time window (all ledger pages), the Traffic window, and Balance's Sheet / Level / Gear rows.
+- Hunters, Accounts and Bestiary get a Show 25/50/100/200 drop-down (50 by default; Accounts used to draw every row). Hunters also get Sort plus a reverse button, because the column headers are hidden on a phone.
+- Loading: the ledger skips rewriting the page when a refresh produced the same markup.
+- Phone (390 px): tables are compact cards (name on top, fields in a small grid) instead of sideways-scrolling tables. Stat tiles use 2 columns. Refresh, Live and Sign out sit in one row. The page subtitle is hidden. Recent visits become cards. The Traffic chart is drawn at a phone-friendly size. Balance drop-downs sit in a 2-column grid. The time-window row is hidden on pages it does not affect (Traffic, Passes, Subscriptions, Balance, Spawns, Portals, Content).
+- Verification:
+  - Tests: tests/admin-folds.test.js (3, new). tests/site-visits.test.js and tests/admin-balance-audit.test.js were updated for the drop-down markup. Full `npm test` rerun with the new file: 2037/2037.
+  - `npm run build` ok. `node server/scripts/smoke.mjs` ok.
+  - Browser, real admin.html (local Vite, stubbed admin/traffic functions with sample data, no live calls), all 13 tabs at 390 px and 1360 px: no page errors, no sideways scroll.
+  - Phone page heights (px) before → after:
+
+    | Tab | Before | After |
+    |---|---|---|
+    | Dashboard | 3554 | 2012 |
+    | Coffers | 1992 | 1152 |
+    | Paths | 1889 | 1066 |
+    | Spawns | 7702 | 1887 |
+
+  - Functional checks on phone and desktop, 15/15 each:
+    - fold defaults, toggle, kept after redraw and after reload
+    - window select
+    - Show 25
+    - sort by gold and reverse
+    - row opens the drawer
+    - filter row hidden on Traffic
+    - Traffic 7 days
+    - recent visits drawn on open
+    - purchase log and payout rows drawn on open
+- Commit 6af1ec15 pushed to claude/admin-content-tab-1797426762 (on top of the Content tab, 4a292289). No PR.
+- Not merged or published; awaits the owner.
+
 ## 2026-12-16 — Supabase Preview check failing on main
 
 - Symptom: the Supabase Preview check on main failed with "Remote migration versions not found in local migrations directory" (it also failed on a4fd3242 and dbd4b4ae, so it was older than #611).
@@ -4583,6 +4633,23 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Fix: renamed the 21 files to the live version numbers, contents unchanged except comments that name other migrations. Updated every reference: tests, docs, server code comments, and the manual-only deploy-support/deploy-traffic workflow headers.
 - Verification: `npm run build` ok; `npm test` 2027/2027; `npm run test:persistence` 62/62; `node server/scripts/smoke.mjs` ok. Local and live now list the same 54 versions.
 - Deployment: none needed. No SQL is applied and no function is deployed.
+
+## 2026-12-16 — Token warhorses (Dash, Solana, Klever, Cronos), rounds 1–3
+
+- Round 1 (commit f20a8365): four alpha-class warhorses in the token colours, each with its logo on a glowing chestplate boss (`src/world/horseCrests.js`, `horseModels.js` looks/HorseRig). Alpha and plain horse meshes are unchanged (same triangle counts).
+- Round 2: croup logo, swept neck blades, longer horn, plume, glowing hoof shoes, token-coloured motes from the hooves at a run, idle-queued stable portraits (panel open 4.2 s → 1.36 s).
+- Round 3 (the limited run): 100 of each, $10, payable only in the horse's own token (DASH/SOL/KLV/CRO), no gold price, level 99 kept.
+  - Client: `TOKEN_SUPPLY`, `mountBlock` gives 'Sold out.' / 'Sold only for X.'; stable cards show "$10 in DASH only · N of 100 left" or "Sold out", with only the token's pay button; the pay window offers only that token; Garrow's line names the run.
+  - Server (edge function `membership`): plan prices $10 with a fixed chain and supply 100; quotes for the wrong token are refused, sold-out returns 409; new op `mount-stock`.
+  - Database (`supabase/migrations/20261216205253_token_warhorses.sql`): price/chain/product constraints; `mount_left`/`mount_stock`; the trigger `membership_quotes_mount_supply` locks per mount and refuses wrong token, already owned and sold out. An open quote holds a unit for its 10 minutes plus 30 minutes after it lapses; a paid quote is always honoured.
+  - Motes threshold lowered from speed 9 to 5 (the dust pace) after the watcher saw the rider at 9.5 max and drew none.
+- Verification:
+  - Local Postgres 16 with the migration: wrong token refused; $15 refused; stock 99/100 with a hold; last unit race (two buyers, advisory lock) → exactly 100 sold; lapsed hold frees after 30 min; activation grants the horse; SOL quote activated as DASH refused; reapply idempotent.
+  - `npm test` 2036/2036 (after fixing 5 failures, see failures.md); `cd server && npm test` 274/274; `npm run test:persistence` 62/62; `npm run build` ok; `node server/scripts/smoke.mjs` ok.
+  - Two clients on a local World 1: Bea sees Ann on each token horse with both logos, same tris; at a gallop Ann's screen draws 15 Cronos motes, Bea's 3 (fewer footfalls under software rendering, but drawn). The swing-dismount takes seconds to show on the other screen for the existing alpha too (7.1 s alpha vs 4.5 s Cronos under swiftshader), so it is not new.
+  - Stable panel (guest, level forced to 99, stock stubbed 37/100/0/12): cards read as intended, logos load.
+- Deployment needs at publish: apply the migration through Supabase and rename the file to the version `list_migrations` reports; deploy the `membership` edge function; Pages (client) on merge. Not deployed yet.
+
 ## 2026-12-15 — Published: gear stats/requirements, recipe editing, reset fix (#613)
 - PR #613 merged to main as c9e31bd1 (squash). PR checks were green: test-and-build, verify, verify-xp-persistence.
 - Main moved on after the merge: #582 (first-run tutorial), #614 (double XP; also changes `_shared/statBounds.js` and `server/world.js`) and Adamite armor commits up to #617 (328ffa9a). The later commits touch nothing under server/, supabase/ or src/data/.
@@ -4600,6 +4667,11 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Checks: `npm test` 2029/2029; `cd server && npm test` 274/274; `npm run build` ok; `node server/scripts/smoke.mjs` "smoke ok: two clients … /healthz ok"; `node tests/quest-check.mjs` exit 0.
 - Visual check in a harness with the real Player class and poses: orthographic views, game-like perspective, walking, draw and sheath, robe, bare body. Before/after: agent-logs/media/hip-carry-before-after.png. Not checked in a live browser session.
 - Not merged or deployed.
+- Release (user: "Merge and publish"), 2026-12-16/17 UTC:
+  - Read-only pre-check on live: every existing quote/payment/mount row passes the new checks; no name clashes; live activate_membership_payment = the mount_purchases body (md5 4bad7c24…).
+  - Migration applied through Supabase as version 20261216205253 (repo file renamed to match). Live: mount_stock() = 100 each, trigger membership_quotes_mount_supply present, mount_stock not callable by anon.
+  - `membership` edge function v31 (verify_jwt false) and `admin` v31 (for the token-horse sales labels in subscriptions.js): every deployed file compared byte for byte with the repo, all identical (7 and 9 files). Both answer 401 to an unsigned POST, so they start. Live before the deploy matched origin/main exactly; #623 (merged meanwhile) changes no function code.
+  - Not checked live: a real token-horse quote and payment (needs a funded wallet).
 ## 2026-12-12 — One leveling pace for every skill
 - Request: "make sure the leveling of skills seems right and are equally challenging to level as well as incrementally increasing leveling difficulty". Branch `claude/project-thread-a65ovn`.
 - Audit: new `tools/progression-audit.mjs` costs every skill from the game's data (XP awards, action times, chances, node respawns, unlocks). Before: hours of efficient play to 99 ranged from 28 h (Fishing) and 42 h (Woodcutting) to 940 h (Smithing), 1,000 h (Agility) and 6,600 h (Spirit). Agility, Stamina and Spirit paid flat XP, so later levels took ~10% longer each, forever; Smithing and Fletching paid no more for high bars than for iron.

@@ -2136,12 +2136,41 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - 16:35 UTC, iteration 2. The isolated grid test failed with “missing armor color” for four cells on gauntlet row 5. A three-color coral ramp continued one row into the cuff. Limited the tips to rows 2 through 4 and left the cuff teal. All five new tests and the 23 focused checks passed.
 - 16:37 UTC, iteration 3. The draft browser capture stopped on “Page.wait_for_function: Target crashed” while loading in headless Chromium. Root cause unknown. Started a separate clean guest session using the final source to verify the player and capture the village again.
 
+### Admin Content tab · 2026-12-16 UTC
+
+- Iteration 1, browser check (desktop). Mount thumbnails showed a plain brown cube in place of the horse's body. Root cause: `buildHorseModel` leaves the reins as an unplaced unit box until `layReins(horse, null)` is called (the stable screen calls it; the new renderer kind did not). Added the call. Retest: the bay and the alpha render whole.
+- Iteration 1, browser check (desktop). After clearing the search and changing the category at once, the box showed the old text while the list was unfiltered. Root cause: the search applies after a 120 ms pause; the category change redrew the bar from the stale query and the late timer then cleared it. Drop-downs now read the box and cancel the timer first. Retest: box and list agree.
+- Iteration 2, browser check (390 px). The harness could not click a tile after picking Volcanum: the detail sheet stayed open over the list when the category changed. Any filter change now closes the sheet, and a dimmed backdrop closes it on tap. Retest: no errors, no sideways scroll.
+
+### Admin drop-downs and phone layout · 2026-12-16 UTC
+
+- Iteration 1, design check, before writing the browser checks. A closed `<details>` hides every child except its summary, so the frame's corner ornaments (`decorateAllFrames` appends them inside `.mg-frame`) would vanish while a section is closed. Separately, browsers fire `toggle` for a details drawn already open, so saving every toggle would have turned wide-screen defaults into saved choices and broken the phone defaults. Fix: the frame is a `<section>` around the `<details>`. Each section carries `data-shown`, and a toggle that matches it is not saved. Outcome: the browser checks show the corners on closed bars, and phones keep their defaults.
+- Iteration 2, browser check (390 px). Spawns and Portals were 6 px wider than the screen once loaded. Root cause: `.sp-side` is a grid with an implicit `auto` column. The section bar's one-line kicker raised its min-content width to 382 px against 362 px available. Fix: `grid-template-columns: minmax(0,1fr)`. Retest: no overflow.
+- Iteration 2, harness. A survey reported "Failed to fetch dynamically imported module …/content.js" and Portals stuck on "Opening…". Root cause: the local Vite server (background task) hit its 30-minute background time limit and was stopped mid-run, so this was not a code fault. Retry: restarted it with a 2-hour limit and reran. Outcome: no errors.
+- Review (latest failures): no three similar failures. Lesson: give a dev server for browser checks a long background limit, and read any harness import error as a server problem first.
+
 ## 2026-12-16 — Supabase Preview: migration version drift
 - Task: Supabase Preview check failing on main. Iteration 1.
 - Attempted approach: n/a (diagnosis).
 - Exact error: "Remote migration versions not found in local migrations directory."
 - Root cause: migrations applied via MCP apply_migration are stamped with the apply time, not the repo filename's version, and the repo files were never renamed to match.
 - Retry reason / outcome: fixed by renaming the 21 repo files to the live versions after a content-hash comparison. Proposed improvement (needs human approval): after any MCP `apply_migration`, rename the repo file to the version `list_migrations` reports, in the same PR.
+
+### 2026-12-16 UTC · Token warhorses (Dash, Solana, Klever, Cronos), rounds 1–3
+- Round 1, iteration 1. Probe after the horseModels refactor: alpha tris 158,830 vs baseline 158,822. Root cause: the ridge/keel colour now came from the shared plate painter. Retry: `ridgeOf()` keeps the old tone. Outcome: alpha and horse match baseline exactly.
+- Round 1, iteration 2. Render: chest logo was off centre. Root cause: `M.build` subtracts the origin passed in, so the face was offset. Retry: build around (n/2, n/2). Outcome: centred, not mirrored (test guards it).
+- Round 2, iteration 1. Render: croup logo invisible. Root cause: crupper plates were painted after the medallion boss and covered it. Retry: `medallion()` runs last in `barding()`. Outcome: visible.
+- Round 2, iteration 2. Cronos lit honeycomb looked noisy (185k tris). Reverted to unlit.
+- Round 2, iteration 3. Two-client run: Bea never saw Ann. Exact error on Ann: "That move was too far." Root cause: the harness teleport to (482,144) was refused by World 1. Retry: (72,74). Outcome: Bea saw all four kinds with both logos.
+- Round 2, iteration 4. Stable panel took 4.2 s to open. Root cause: four new horses sculpted synchronously for the portraits. Retry: portraits queued one per idle callback. Outcome: 1.36 s.
+- Round 3, iteration 1. Local Postgres: "syntax error at end of input" on the migration. Root cause: a `case … when … then` inside an IF condition; PL/pgSQL ends the condition at the first THEN. Retry: compute `v_chain` before the IF (test guards against it). Outcome: applies and reapplies cleanly.
+- Round 3, iteration 2. Local Postgres setup: initdb could not use the scratchpad path, and base.sql failed on rerun with "role anon already exists". Harness only. Retry: cluster in /tmp/pgmounts, roles in a DO block.
+- Round 3, iteration 3. Two-client run 4: after a swing, Bea saw Ann on foot 7.1 s (alpha) and 4.5 s (cronos) later; the remount then never showed (60 s timeout). Root cause: the remount was refused because Ann was still in the attack state under software rendering (rideBlock "Not while your hands are busy"); the delay is the same for the existing alpha, so it is not new. Retry: a gallop-only run that waits for idle before mounting.
+- Review (latest failures): no three similar failures. Lesson repeated from earlier runs: check that harness steps (teleport, remount) were accepted before reading what the other client sees.
+- Round 3, iteration 4. `npm test`: 2031/2036, 5 failures.
+  - 4 files (mg-hud, mg-hotbar-skill-picker, potions, world-map-zoom): `TypeError [ERR_UNKNOWN_FILE_EXTENSION]: Unknown file extension ".css" for src/ui/tokenLogos.css`. Root cause: ridingStable.js imported tokenLogoSrc from tokenLogos.js, which imports a stylesheet; the HUD loads the panel under node. Retry: build the logo path from the mount's own `logo` field; a test forbids the import. Outcome: pass.
+  - gatepass-multichain "Pay with" test: regex pinned the old chip loop. Root cause: the loop now offers only the mount's token when one is fixed. Retry: regex updated. Outcome: 2036/2036.
+
 ### Hip carry for one-handed swords and maces · 2026-12-16 UTC
 
 - 13:05 UTC, iteration 1. The iron mallet head went through the ground in the side render. The first lean formula used the reach along the centre line, and the head is wider than that line. Replaced the formula with a bisection on the lowest point of the real model bounds. The ground clearance test passed (minimum 0.070 above the sole).

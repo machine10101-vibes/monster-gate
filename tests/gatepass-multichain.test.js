@@ -197,7 +197,7 @@ test('the guild ledger keeps KLV totals KLV-only and adds CRO and SOL, and group
 test('the Gate Pass window has KLV, CRO, SOL and DASH logo buttons under "Pay with" that switch the payment option', () => {
   const gate = src('../src/wallet/membership.js');
   assert.match(gate, /node\('span', 'mg-gatepass-sectionlabel', 'Pay with'\)/);
-  assert.match(gate, /for \(const id of \['klv', 'cro', 'sol', 'dash'\]\)/);
+  assert.match(gate, /for \(const id of onlyChain \? \[onlyChain\] : \['klv', 'cro', 'sol', 'dash'\]\)/);
   assert.match(gate, /tokenLogoImg\(id, 34, 'mg-gatepass-paylogo'\)/);
   assert.match(gate, /button\.addEventListener\('click', \(\) => switchChain\(id\)\)/);
   assert.match(gate, /paymentPanel\.append\([^)]*footnote, payWith, dashPanel\)/, 'Pay with sits at the bottom of the Gate Pass (the DASH panel is ordered above it in CSS)');

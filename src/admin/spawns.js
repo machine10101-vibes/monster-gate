@@ -8,6 +8,7 @@ import { cleanResources, cleanSpawns, describeStatChanges, sanitizeStatOverrides
 import { FISH_PRESETS, RESOURCE_KIND_NAMES, fishPreset, fishSiteAt, groundAt, loadCasWater, oreChoices, presetForWater, treeChoices } from './resourcePlace.js';
 import { esc } from './view.js';
 import { chartLabels, loadCasGround, loadSpawnChart, paintSpawnDetail } from './spawnChart.js';
+import { bindFolds, foldHtml } from './fold.js';
 
 const PAGE = 80;
 
@@ -164,7 +165,7 @@ export function spawnGridStep(width) {
 
 export async function mountSpawns(stage, session, stamp) {
   const current = () => !stamp || stage.dataset.spawns === stamp;
-  stage.innerHTML = '<div class="spawns-root"><p class="empty">Opening spawn points…</p></div>';
+  stage.innerHTML = '<div class="spawns-root" data-own-folds><p class="empty">Opening spawn points…</p></div>';
   const root = stage.querySelector('.spawns-root');
   let book;
   let server;
@@ -602,7 +603,7 @@ export async function mountSpawns(stage, session, stamp) {
           ${useGame ? '<div class="sp-gm-slot" data-sp="gm-slot"></div>' : mapHtml(rows)}
         </div>
         <div class="sp-side">
-          <div class="sp-list">${listHtml(rows)}</div>
+          ${foldHtml({ id: `sp-list-${ui.mode}`, title: res ? 'Resource points' : 'Spawn points', kicker: 'Pick one to edit', meta: `${rows.length} of ${live().length}`, cls: 'sp-list-fold', body: () => `<div class="sp-list">${listHtml(rows)}</div>` })}
           <div class="mg-frame sp-panel">${detailHtml()}${removedHtml()}</div>
         </div>
       </div>
@@ -1102,6 +1103,8 @@ export async function mountSpawns(stage, session, stamp) {
     requestAnimationFrame(() => { if (root.isConnected) matchPanel(); });
   };
   window.addEventListener('resize', onResize);
+  // The point list is a drop-down (closed on a phone); opening it draws the page again with the list.
+  bindFolds(root, () => draw());
 
   draw({ refit: true });
   void startGameMap();
