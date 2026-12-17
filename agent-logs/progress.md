@@ -4706,3 +4706,20 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Browser (local guest, vite :4190, since stopped): the camp renders. F at the forge opened the smithy smelting panel (smithyNear true). F at the vault opened storage (activeCrate "Deepwell Vault").
   - Walking W/A/S/D through the camp, evade and attack all worked; Oakhollow walking speed was the same.
 - Commit/deploy: on a PR branch; publishes with GitHub Pages after merge.
+## 2026-12-16 UTC — Published: admin Content tab, drop-down sections, phone layout (#623)
+- The owner approved the merge and publish. Main had moved on (#621 migration renames, #622 hip carry), so I merged it into the branch first. The only conflicts were in the agent-logs, where both sides were kept.
+- Checks after merging main: `npm test` 2039/2039, `npm run build` ok, `node server/scripts/smoke.mjs` ok.
+- PR #623 checks: test-and-build success and verify success; Supabase Preview was skipped.
+- PR #623 squash-merged to main as 96c35bf3.
+- GitHub Pages: "Build and publish GitHub Pages" succeeded. gh-pages = 77ecbd83 "Publish Monster Gate 96c35bf3…" at 18:18:03Z.
+- "World 1 production verification" on 96c35bf3 succeeded.
+- No server, database or edge-function change, so no Render or Supabase deploy was needed.
+- Not checked live: the dashboard on monstergate.online with the guild master's real account. The proxy here blocks that site. The checks above used local Vite with stubbed data.
+
+## 2026-12-16 — Published: hip carry for one-handed swords and maces (#622)
+- Rebased onto main 3b38d98a (#621). The only conflicts were in the agent-logs files; both sides were kept. On the rebased branch: `npm test` 2029/2029; `cd server && npm test` 274/274; `npm run build` ok; `node server/scripts/smoke.mjs` "smoke ok: two clients … /healthz ok"; `node tests/quest-check.mjs` exit 0.
+- PR #622 checks: test-and-build success, verify success; Supabase Preview skipped (no migrations). Merged as squash 3ac152c7.
+- GitHub Pages: run 49814777049 succeeded. gh-pages = 984412b2 "Publish Monster Gate 3ac152c7…". World 1 production verification run 49814777217 succeeded.
+- World 1 server: no redeploy. The changed files (src/entities/humanoid.js, src/entities/weaponModels.js) are client-only; nothing under server/ imports them. /healthz returns 200.
+- The force push to replace the merged #613 history on ccr-80cef709-3xdis5 was refused, so the work went out on a new claude/hip-carry-* branch.
+- Not checked in a live browser session after publishing.
