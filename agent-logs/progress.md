@@ -4748,3 +4748,10 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Checked in headless Chromium on the real page CSS: parent is #loot-feed, background transparent, border 0, no border-image or shadow. A received-item entry and a notice sit in one column at left 8, the notice directly below.
 - `npm test` 2056/2056; `cd server && npm test` 275/275; `npm run build` ok; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0.
 - Not checked: in a full live game session, or with the chat window moved or hidden (it falls back to the left edge, 190px up). Not merged or deployed.
+
+## 2026-12-17 — Deepwell Mining Camp merged and published
+
+- PR #632 squash-merged into main as 4e6a1f1e on the user's "Merge and publish".
+- Pre-merge, after merging main into the branch: CI test-and-build success, verify success. Supabase Preview skipped, because per-PR previews are off. Local build ok, `npm test` 2058/2058, smoke ok.
+- After merge on 4e6a1f1e: "Build and publish GitHub Pages" success; "World 1 production verification" success.
+- Not checked: the live page itself. monstergate.online is not on this session's network allowlist, so publish status rests on the two runs above.
