@@ -374,14 +374,14 @@ function bestiaryTab(model, ui) {
 }
 
 function pathsTab(model, ui) {
-  const groups = ['warrior', 'ranger', 'mage'].map((classId, index) => {
+  const groups = Object.keys(CLASS_DEFS).map((classId, index) => {
     const paths = model.view.paths.filter((path) => path.classId === classId);
     const cls = CLASS_DEFS[classId];
     const items = () => paths.map((path) => {
       const on = ui.pathId === path.id ? ' on' : '';
       return `<button type="button" class="bar${on}" data-path="${esc(path.id)}" style="--p:${pct(path.n, Math.max(1, ...paths.map((item) => item.n)))}%">
         <span>${esc(path.name)}</span>
-        <b>${esc(formatCount(path.n))}${path.n ? ` · ${esc(String(path.depth))}/5` : ''}</b>
+        <b>${esc(formatCount(path.n))}${path.n ? ` · ${esc(String(path.depth))}/${esc(String(path.size || 9))}` : ''}</b>
         <i></i>
       </button>`;
     }).join('');

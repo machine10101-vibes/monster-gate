@@ -4835,3 +4835,10 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
     - #638's corpse-loot room handling and #639's reconnect squaring are unchanged.
     - Updated the two source-check tests (tests/loot-bag-room.test.js, tests/reconnect-bag.test.js) to the spill behaviour.
   - Re-verified: build ok; `npm test` 2122/2122; smoke ok; two-hunter World 1 check ALL PASS.
+
+### Admin ledger: Paladins and Rogues · 2026-12-17 UTC
+
+- The guild ledger (`supabase/functions/_shared/ledger.js`, used by the admin page only; no edge function imports it) knew only Warrior, Ranger and Mage, and its path table still held the old five-skill paths from before the talent rework, so most hunters' paths were not recognised either.
+- Now: `CLASS_DEFS` has all five classes, `PATHS` has the 15 current paths with their nine talents each, the class counts come from `CLASS_DEFS`, and the admin Paths tab draws a section per class with depth out of the path's own talent count (was "/5").
+- Test: `tests/admin-ledger.test.js` checks that the ledger's classes and paths match `src/data/skills.js` exactly, and that a Paladin and a Rogue are counted under their own class and path (not Unsworn), filtered by class, and drawn on the Paths tab.
+- Verification: `npm test` 2124/2124; `npm run build` ok; `node server/scripts/smoke.mjs` ok. Admin Paths tab rendered with the real admin styles and sample data: `agent-logs/rogue-shots/admin-paths-tab.png`. Not checked on the live admin page (needs the guild master's sign-in).
