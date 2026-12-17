@@ -1063,6 +1063,43 @@ export class Progress {
     return roomForCount(current, remaining, kind === 'good' ? stackMaxOf(id) : undefined);
   }
 
+  /**
+   * How much of each body item the bag can take, by the item's index: { [i]: amount }.
+   * Items are counted in order against the same free slots, so "take all" never promises
+   * the last slot twice. World 1 takes no more than this and leaves the rest on the body.
+   */
+  roomForBody(items = []) {
+    let free = Math.max(0, BAG_SLOTS - this.bagSlotsUsed());
+    const totals = new Map();
+    const room = {};
+    for (const it of items) {
+      const i = Number(it?.i);
+      if (!Number.isInteger(i)) continue;
+      const amount = Math.max(0, Math.floor(Number(it.amount) || 0));
+      const id = String(it.id || '');
+      if (it.kind === 'gold' || it.kind === 'xp') { room[i] = amount; continue; }
+      if (it.kind === 'gear') {
+        const g = gearById(id);
+        // Already carried: the server's grant is a no-op, so the body may let it go.
+        if (!g || this.crafted(id) || isToolGear(g) || totals.has('gear:' + id)) room[i] = 1;
+        else if (free > 0) { free--; totals.set('gear:' + id, 1); room[i] = 1; }
+        else room[i] = 0;
+        continue;
+      }
+      const good = it.kind === 'good';
+      if (good && GOODS[id]?.session) { room[i] = amount; continue; }
+      if (good ? !GOODS[id] : !MATERIALS[id]) { room[i] = 0; continue; }
+      const key = (good ? 'good:' : 'part:') + id;
+      const max = good ? stackMaxOf(id) : undefined;
+      const current = totals.has(key) ? totals.get(key) : (good ? this.good(id) : this.count(id));
+      const fit = Math.min(amount, roomForCount(current, free, max));
+      free -= stackSlots(current + fit, max) - stackSlots(current, max);
+      totals.set(key, current + fit);
+      room[i] = fit;
+    }
+    return room;
+  }
+
   wouldFit({ goods = {}, materials = {}, gear = 0 } = {}) {
     const nextGoods = { ...this.data.goods };
     const nextMats = { ...this.data.materials };

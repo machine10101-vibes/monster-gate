@@ -726,7 +726,7 @@ export class MmoClient {
     if (msg.type === 'rift_left') return;
     if (msg.type === 'reward_snapshot') {
       // What this game has earned less spent that World 1 has not been told yet: the snapshot is read with it.
-      this.rewardSnapshot = { ...msg, pendingGold: this.unsentGold() };
+      this.rewardSnapshot = { ...msg, pendingGold: this.unsentGold(), pendingSpend: this.unsentSpend() };
       this.applyRewardSnapshot();
       return;
     }
@@ -794,7 +794,11 @@ export class MmoClient {
       this.game?.onServerCorpseGone?.(msg.corpse_id);
       return;
     }
-    if (msg.type === 'loot_corpse_result') return;
+    if (msg.type === 'loot_corpse_result') {
+      // World 1 left what did not fit on the body.
+      if (msg.code === 'bag_full') toast(this.game, msg.message || 'No inventory space');
+      return;
+    }
     // Items dropped from bags (server/ground.js): one list, shown on every screen nearby.
     if (msg.type === 'ground_item') {
       this.game?.onGroundItem?.(msg);
@@ -825,10 +829,11 @@ export class MmoClient {
       return;
     }
     if (msg.type === 'loot_awarded') {
-      this.game?.applyServerReward?.(msg);
-      toast(this.game, msg.winner === this.you?.id
-        ? `Loot received: ${msg.amount} ${msg.id}.`
-        : 'Party loot was awarded.');
+      const mine = msg.winner === this.you?.id;
+      const landed = this.game?.applyServerReward?.(msg);
+      // applyServerReward already said "No inventory space" when nothing fit: never claim it was received.
+      if (!mine) toast(this.game, 'Party loot was awarded.');
+      else if (landed !== false) toast(this.game, `Loot received: ${msg.amount} ${msg.id}.`);
       return;
     }
     if (msg.type === 'market_result') {
@@ -1388,11 +1393,12 @@ export class MmoClient {
     return true;
   }
 
-  gatherNode(nodeId, done, catchId = null) {
+  gatherNode(nodeId, done, catchId = null, room = null) {
     if (!this.ws || this.ws.readyState !== 1 || !nodeId) return false;
     const request_id = `gather_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     this.pendingGather.set(request_id, done || (() => {}));
-    this.ws.send(encode('gather', { node_id: String(nodeId), catch_id: catchId, request_id }));
+    // `room`: how many of each yield the bag still takes; World 1 lays the rest on the ground under the hunter.
+    this.ws.send(encode('gather', { node_id: String(nodeId), catch_id: catchId, request_id, ...(room ? { room } : {}) }));
     return true;
   }
 
@@ -1425,10 +1431,13 @@ export class MmoClient {
     return this.send('logout_position', { x: p.x, z: p.z });
   }
 
-  /** Asks the server to give this hunter one item (by index) or everything from a slain monster's body. */
-  lootCorpse(corpseId, which) {
+  /** Asks the server to give this hunter one item (by index) or everything from a slain monster's body, up to the bag's room. */
+  lootCorpse(corpseId, which, room = null) {
     if (!this.ws || this.ws.readyState !== 1 || !corpseId) return false;
-    this.ws.send(encode('loot_corpse', { corpse_id: String(corpseId), index: which === 'all' ? 'all' : Number(which) }));
+    const frame = { corpse_id: String(corpseId), index: which === 'all' ? 'all' : Number(which) };
+    // How much of each item the bag can take (Progress.roomForBody): World 1 leaves the rest on the body.
+    if (room && typeof room === 'object') frame.room = room;
+    this.ws.send(encode('loot_corpse', frame));
     return true;
   }
 
@@ -1525,6 +1534,12 @@ export class MmoClient {
   /** Earned less spent gold not yet sent to World 1. */
   unsentGold() {
     return (this.earnBatch || 0) - (this.spendBatch?.gold || 0);
+  }
+
+  /** Goods and materials used, sold or dropped in this game and not yet sent to World 1. */
+  unsentSpend() {
+    const b = this.spendBatch;
+    return { goods: { ...(b?.goods || {}) }, materials: { ...(b?.materials || {}) } };
   }
 
   queueFlush(ms = 1200) {

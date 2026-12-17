@@ -23,6 +23,7 @@ import { normalizePvpLog } from '../src/data/pvpLog.js';
 import { GEAR_DROPS, MATERIALS, dropsOf, gearById } from '../src/data/catalog.js';
 import { FISH, GOODS, LEVEL_SKILLS, ROCKS, TREES, TREE_RARES, levelForXp, oreStrikeSucceeds } from '../src/data/gathering.js';
 import { ITEMS } from '../src/data/items.js';
+import { gatherRoomFor } from '../src/data/groundItems.js';
 import { METALS } from '../src/data/metals.js';
 import { healCap } from '../src/data/healing.js';
 import { evadeFromUpgrades, normalizeUpgrades, rollDepositType } from '../src/data/preciousMetals.js';
@@ -1678,7 +1679,19 @@ export class World {
     if (typeof msg.corpse_id !== 'string' || msg.corpse_id.length > 64) throw new ProtocolError('loot', 'Invalid body.');
     const which = msg.index === 'all' || msg.all === true ? 'all' : Number(msg.index);
     if (which !== 'all' && !Number.isInteger(which)) throw new ProtocolError('loot', 'Invalid loot item.');
-    const result = await this.combatLoot.lootCorpse(session, msg.corpse_id, which);
+    // room: how much of each item (by index) the hunter's bag can take. Older clients send none and take it all.
+    let room = null;
+    if (msg.room !== undefined && msg.room !== null) {
+      if (typeof msg.room !== 'object' || Array.isArray(msg.room) || Object.keys(msg.room).length > 64) throw new ProtocolError('loot', 'Invalid bag room.');
+      room = {};
+      for (const [key, value] of Object.entries(msg.room)) {
+        const i = Number(key);
+        const n = Number(value);
+        if (!Number.isInteger(i) || i < 0 || !Number.isFinite(n)) throw new ProtocolError('loot', 'Invalid bag room.');
+        room[i] = Math.max(0, Math.min(1e6, Math.floor(n)));
+      }
+    }
+    const result = await this.combatLoot.lootCorpse(session, msg.corpse_id, which, room);
     send(session.ws, 'loot_corpse_result', { request_id: String(msg.request_id || ''), ...result });
   }
 
@@ -1753,6 +1766,9 @@ export class World {
     // Lock before the await: two same-frame requests must never double grant.
     node.busy = true;
     let bonus = null;
+    let kept = reward.amount;
+    let keptBonus = 0;
+    const spilled = [];
     try {
       const saved = await this.persist.loadCharacter(session.charId || session.userId);
       const requirement = node.kind === 'mine' ? ROCKS[node.type]?.level
@@ -1796,12 +1812,37 @@ export class World {
       }
       const rare = node.kind === 'chop' ? TREE_RARES[node.type] : null;
       bonus = rare && Math.random() < rare.chance ? rare.id : null;
+      // What the hunter's bag still takes (their client says, with the gather) goes to the bag; the rest lands on
+      // the ground under them (server/ground.js spill), once the bag's part is saved. If the ground cannot take it
+      // either (too much of theirs lies about), it goes to the record after all, as before.
+      kept = Math.min(reward.amount, gatherRoomFor(msg.room, reward.id));
+      keptBonus = bonus ? Math.min(1, gatherRoomFor(msg.room, bonus)) : 0;
+      const goods = {};
+      if (kept > 0) goods[reward.id] = kept;
+      if (keptBonus > 0) goods[bonus] = (goods[bonus] || 0) + keptBonus;
       // Add to what the character has: gather saves used to write over it, so the saved XP never grew.
       await this.persist.addProgress(session.charId || session.userId, {
-        goods: bonus ? { [reward.id]: reward.amount, [bonus]: 1 } : { [reward.id]: reward.amount },
+        goods,
         xp: { [reward.skill]: reward.xp },
       });
-      if (bonus) send(session.ws, 'reward_update', { kind: 'good', id: bonus, amount: 1, source: 'gather', node_id: node.id });
+      const unlaid = {};
+      for (const [id, qty] of [[reward.id, reward.amount - kept], [bonus, bonus ? 1 - keptBonus : 0]]) {
+        if (!(qty > 0)) continue;
+        if (this.ground.spill(session, 'good', id, qty)) spilled.push({ id, qty });
+        else unlaid[id] = (unlaid[id] || 0) + qty;
+      }
+      if (Object.keys(unlaid).length) {
+        // Caught here: what was spilled already lies on the ground, so the gather must still finish (the node is
+        // spent) and never be tried again for a second spill.
+        try {
+          await this.persist.addProgress(session.charId || session.userId, { goods: unlaid });
+          if (unlaid[reward.id]) kept += unlaid[reward.id];
+          if (bonus && unlaid[bonus]) keptBonus = 1;
+        } catch (err) {
+          console.warn('gather overflow', err?.message || err);
+        }
+      }
+      if (bonus && keptBonus > 0) send(session.ws, 'reward_update', { kind: 'good', id: bonus, amount: 1, source: 'gather', node_id: node.id });
       node.ready = false;
       const wait = node.respawn || 12;
       const longest = node.respawnMax > wait ? node.respawnMax : wait;
@@ -1810,13 +1851,16 @@ export class World {
     } finally {
       node.busy = false;
     }
-    send(session.ws, 'reward_update', {
-      kind: 'good', id: reward.id, amount: reward.amount, source: 'gather', node_id: node.id,
+    if (kept > 0) send(session.ws, 'reward_update', {
+      kind: 'good', id: reward.id, amount: kept, source: 'gather', node_id: node.id,
     });
     if (reward.xp > 0) send(session.ws, 'reward_update', {
       kind: 'xp', id: reward.skill, amount: reward.xp, source: 'gather', node_id: node.id,
     });
-    send(session.ws, 'gather_result', { request_id: String(msg.request_id || ''), ok: true, node_id: node.id, reward_id: reward.id });
+    send(session.ws, 'gather_result', {
+      request_id: String(msg.request_id || ''), ok: true, node_id: node.id, reward_id: reward.id,
+      ...(spilled.length ? { spilled } : {}),
+    });
     // The flourish (the rock breaking, the tree coming down, the fish out of the water) and the prize flying to
     // the hunter, on their screen and every screen nearby at once.
     const got = {

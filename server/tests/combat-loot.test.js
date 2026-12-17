@@ -403,3 +403,59 @@ test('a defeated hunter cannot need or greed', async () => {
   await assert.rejects(() => f.engine.choose(f.a, roll.roll_id, 'need'), /roll for loot while defeated/);
   assert.equal(f.messages.some((m) => m.type === 'loot_roll_progress'), false);
 });
+
+test('a full bag leaves corpse items on the body; a part-full bag takes only what fits', async () => {
+  let t = 10_000;
+  const a = { id: 'a', userId: 'ua', zone: 'Oakhollow', x: 0, z: 0 };
+  const monster = { id: 'm1', type: 'sandworm', name: 'Sand Worm', zone: 'Oakhollow', x: 2, z: 0, hp: 20, maxHp: 20, level: 1, respawn: 10,
+    drops: [{ kind: 'material', id: 'wormhide', amount: 5 }, { kind: 'good', id: 'bones', amount: 1 }] };
+  const grants = []; const messages = [];
+  const grantIds = new Set();
+  const engine = createCombatLoot({ monsters: [monster], players: new Map([['a', a]]), parties: { partyOf: () => null }, now: () => t,
+    damageFor: () => 50,
+    persist: { grantOnce: async (g) => {
+      if (grantIds.has(g.rewardId)) return { granted: false };
+      grantIds.add(g.rewardId); grants.push(g); return { granted: true };
+    } },
+    broadcast: (m) => messages.push(m) });
+  await engine.attack(a, 'm1');
+  const corpse = messages.find((m) => m.type === 'corpse');
+  const items = () => grants.filter((g) => g.kind === 'material' || g.kind === 'good');
+
+  // No room at all: nothing granted, nothing leaves the body, the hunter is told.
+  const none = await engine.lootCorpse(a, corpse.corpse_id, 'all', { 0: 0, 1: 0 });
+  assert.equal(none.ok, false);
+  assert.equal(none.code, 'bag_full');
+  assert.equal(none.message, 'No inventory space');
+  assert.equal(items().length, 0);
+  assert.equal(engine.openCorpses(), 1);
+  assert.equal(messages.some((m) => m.type === 'corpse_update'), false);
+
+  // Room for 2 of the 5 parts: 2 are granted, 3 stay on the body for everyone to see.
+  const some = await engine.lootCorpse(a, corpse.corpse_id, 0, { 0: 2 });
+  assert.equal(some.code, 'bag_full');
+  assert.deepEqual(items().map((g) => [g.id, g.amount]), [['wormhide', 2]]);
+  const update = messages.filter((m) => m.type === 'corpse_update').at(-1);
+  assert.deepEqual(update.items.map((i) => [i.id, i.amount]), [['wormhide', 3], ['bones', 1]]);
+
+  // With room again the rest comes, under a new reward id so the grant is not refused as a repeat.
+  const rest = await engine.lootCorpse(a, corpse.corpse_id, 'all', { 0: 3, 1: 1 });
+  assert.equal(rest.ok, true);
+  assert.equal(rest.code, undefined);
+  assert.deepEqual(items().map((g) => [g.id, g.amount]), [['wormhide', 2], ['wormhide', 3], ['bones', 1]]);
+  assert.equal(new Set(items().map((g) => g.rewardId)).size, 3);
+  assert.equal(engine.openCorpses(), 0);
+});
+
+test('an older client that sends no bag room still takes everything', async () => {
+  const f = fixture();
+  f.engine = createCombatLoot({
+    monsters: [f.monster], players: new Map([['a', f.a]]), parties: { partyOf: () => null }, now: () => 10_000,
+    damageFor: () => 50, persist: { grantOnce: async (g) => { f.grants.push(g); return { granted: true }; } },
+    broadcast: (m) => f.messages.push(m),
+  });
+  await f.engine.attack(f.a, 'm1');
+  const r = await takeAll(f);
+  assert.equal(r.ok, true);
+  assert.equal(f.grants.filter((g) => g.kind === 'good').length, 1);
+});

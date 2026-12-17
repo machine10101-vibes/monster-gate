@@ -4707,6 +4707,13 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Migration applied through Supabase as version 20261217113522; repo file renamed to match. Live body now byte-identical to the repo (md5 c022c038…); still security definer, search_path empty, executable by service_role only (not anon or authenticated).
   - Mounts: the user confirmed they go by overall hunter level, which the code already does (Bay 50, Alpha and the four token warhorses 99). No change.
 - Known gap, left alone: the guild-master ledger (`supabase/functions/_shared/ledger.js`, `src/admin/view.js`) names only Warrior, Ranger and Mage; Paladins and Rogues show as Unsworn there.
+### 2026-12-17 UTC · Volcanum Wing
+
+- Source c34a2414 on codex/volcanum-wing (local 671ba18). Reshaped the skull, wings, talons and haft, revised the inventory icon and tested connected geometry.
+- Production build, 14 Volcanum tests, two-client smoke, gear and necklace comparisons passed. See handoffs/volcanum-wing.md for costs. Full suite and browser results tracked in PR.
+- Reviewed the last ten failure entries. Recommend a face-connectivity check for future tapered voxel details.
+- Visual review pending, no deployment.
+
 ### 2026-12-17 UTC · Gold mining level 30
 
 - Changed the shared gold deposit Mining requirement from 40 to 30. Gold smelting and +3 upgrades still require Smithing 40; gold spawn odds and rewards are unchanged.
@@ -4752,3 +4759,79 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Merge commit checks: build-and-publish, verify and Supabase Preview all succeeded. gh-pages 32779a52 ("Publish Monster Gate 98dc2cec…") deployed at 11:45 UTC.
   - World 1 (Render): no workflow deploys it, so it was triggered by API. Deploy dep-dcht8c9ksfps73adjijg went live at 12:24:33 UTC. A second deploy of the same commit, started because the first looked stalled (the session's clock note after a worker restart was off), went live at 12:28:52 and caused a brief restart. `/healthz` reports build 98dc2cec5393, ok.
   - Not checked live: creating a Rogue on monstergate.online (the site cannot be reached from this sandbox).
+
+
+## 2026-12-17 — Deepwell Mining Camp merged and published
+
+- PR #632 squash-merged into main as 4e6a1f1e on the user's "Merge and publish".
+- Pre-merge, after merging main into the branch: CI test-and-build success, verify success. Supabase Preview skipped, because per-PR previews are off. Local build ok, `npm test` 2058/2058, smoke ok.
+- After merge on 4e6a1f1e: "Build and publish GitHub Pages" success; "World 1 production verification" success.
+- Not checked: the live page itself. monstergate.online is not on this session's network allowlist, so publish status rests on the two runs above.
+
+## 2026-12-17 — Full bag: gathered resources drop to the ground instead of vanishing
+
+- Request: when the bag is full and a hunter mines, chops (or fishes), the item must not disappear.
+  - It falls on the ground right under the hunter, shown as its real 3D model.
+  - Only that hunter sees it for 5 minutes; then every player sees it for 5 more; then it goes.
+- Before: World 1 saved the item to the record, but the full bag dropped it on the hunter's screen with only an "Inventory full" toast.
+- Change:
+  - The client sends `room` with each `gather`: how many of each possible yield the bag still takes, including a tree's rare (`Gathering.gatherRoom`).
+  - World 1 (`server/world.js` gather) saves XP and what fits, then lays the rest under the hunter with `WorldGround.spill`.
+    - If the hunter already has 30 stacks lying about, the overflow goes to the record instead.
+    - `gather_result` carries `spilled`. Pages without `room` keep the old behaviour.
+  - `server/ground.js` spills: private to the finder for `GROUND.spillPrivateMs` (5 min), then visible to all and takeable by anyone signed in for `GROUND.spillPublicMs` (5 min), then removed.
+    - A spill of the same item on the same spot stacks onto the first while still private.
+    - The pickup pays the whole stack once (`ground:<id>` via `grantOnce`).
+  - The client draws ground stacks as the item's model (`src/world/groundItemModel.js`: goodsVoxels or buildMaterialModel, scaled to 0.62).
+    - Each stack lies for the `ttl` World 1 sends.
+    - The owner is not toasted every 2 s while standing on their own spill.
+  - A spill toasts "Inventory full: X dropped at your feet. Only you can see it for 5 minutes." and still counts as gathered for the journal.
+- Verification:
+  - `npm run build` ok.
+  - `npm test` 2108/2108. The first full run had 1 failure in server/tests/social.test.js "friend request…" (waitUntil timeout under load); it passed 6/6 alone and the re-run was all green.
+  - `npm run test:persistence` 62/62; smoke ok.
+  - New tests: server/tests/gather-spill.test.js (4, run 12× clean; 2 fail on the old server code) and tests/gather-spill-client.test.js (5).
+  - Two-browser check on a local in-memory World 1 (agent-logs/online-only-shots/gather-spill-two-hunters.mjs), ALL PASS:
+    - Ann's full bag spilled a birch log under her as the birch log model; Bea beside her did not see it.
+    - After a 5-minute clock skip Bea saw it in the same place and could take it.
+    - Ann freed a slot and auto-picked it up; World 1 paid it to her record once and it left both screens.
+    - Walk, evade and attack still work.
+- Re-checked after merging main (#639 reconnect bag squaring, INVENTORY_FULL now "No inventory space"): build ok, `npm test` 2122/2122, smoke ok; the spill client test now reads the shared INVENTORY_FULL text.
+- Known limit: World 1 keeps ground stacks in memory, so a server restart clears spills that are lying about (as it already does for dropped stacks).
+## 2026-12-17 — Full bag: corpse loot stays on the body, "No inventory space"
+- Report: harvesting Sand Worm parts with a full bag said "Loot received" but nothing arrived.
+- Root cause: on World 1, server/combat-loot.js `lootCorpse` granted the item and removed it from the body
+  without knowing the bag was full. The client's `applyServerReward` could not add it (and toasted "Inventory full"),
+  then src/net/mmo.js toasted "Loot received" over it anyway. The item was gone from the body for everyone.
+  Solo play was already correct (claimBodyItem keeps what does not fit).
+- Fix:
+  - `Progress.roomForBody(items)` works out how much of each body item fits, in order, so take-all never promises
+    the last slot twice.
+  - The client sends that room with `loot_corpse`. With no room for anything it doesn't ask and shows "No inventory space".
+  - The server (world.js validates `room`; combat-loot.js) grants only what fits. The rest stays on the body, and every
+    owner sees it through corpse_update. Partial takes get their own reward id (grant stays exactly once). The reply is
+    `code: 'bag_full'`, which the client shows as "No inventory space". Older clients without `room` keep the old behaviour.
+  - "Loot received" is shown only when something reached the bag.
+  - Gathering (mine/chop/fish) won't start or ask World 1 when the yield has no room; the node keeps its resource.
+  - INVENTORY_FULL text is now "No inventory space" everywhere.
+- Tests: tests/loot-bag-room.test.js (new); tests/corpse-loot.test.js updated for the new frame;
+  server/tests/combat-loot.test.js got 2 new tests (full / partial / resume, and the old client without room).
+- Verification: npm test 2107/2107; npm run build exit 0; server npm test 277/277;
+  node server/scripts/smoke.mjs "smoke ok: two clients … /healthz ok".
+  Not run: a live browser check with a full bag on World 1 (needs a World 1 deploy of this server change).
+- Deploy: not done. Needs Pages publish (client) and a World 1 Render deploy (server), on the owner's say-so.
+## 2026-12-17 — Reconnect no longer gives back spent ore and coal or overfills the bag
+- Report: after a brief connection drop the player had far more iron ore and coal than before, past the bag's room. Evidence and root cause: agent-logs/failures.md (same date).
+- Fix:
+  - `squareBagWithRecord` (new src/systems/rewardSync.js), used by `syncServerRewardState`, reads World 1's record less the goods and materials still waiting to be sent (`pendingSpend`, from the new `MmoClient.unsentSpend()`). It adds back only what the bag has room for and reports the rest as spent, so the record comes down to the bag.
+  - `applyServerReward` reports as spent any World 1 reward the bag could not hold.
+  - Gathering with a full bag: already stopped by #638 (merged first); kept as is.
+- Not done, as asked: the extra ore and coal already in the player's bag were left there.
+- Tests: new tests/reconnect-bag.test.js (the 12 → 38 case, bag room, and the record reduced), plus a new MmoClient test. `npm test` 2104/2104; `cd server && npm test` 275/275; `npm run build` ok; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0.
+- Not checked: a live reconnect in the browser. Not merged or deployed.
+- 2026-12-17, merging main before release: #638 (corpse loot, merged meanwhile by another session) had added two guards. A full bag refused to start mining or chopping, and `gatherOnline` never asked World 1. With those guards the user's spill could never happen (the two-hunter check failed: no gather sent).
+  - Resolution, following the user's explicit request in this session (a full bag's gather falls on the ground):
+    - Removed only those two gathering guards and `hasRoomFor`; the room report now uses #638's `yieldOf`.
+    - #638's corpse-loot room handling and #639's reconnect squaring are unchanged.
+    - Updated the two source-check tests (tests/loot-bag-room.test.js, tests/reconnect-bag.test.js) to the spill behaviour.
+  - Re-verified: build ok; `npm test` 2122/2122; smoke ok; two-hunter World 1 check ALL PASS.

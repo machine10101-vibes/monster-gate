@@ -2212,7 +2212,35 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Root cause: the probe, not the game. Returning a live Three.js object from the page took the page down. With only plain numbers returned, the same steps ran clean. Evade and attack in Oakhollow were fine in the same run.
 - Retry reason / outcome: rewrote the probe step to return coordinates only; walk, evade and attack checks passed.
 
+### 2026-12-17 13:02 UTC · Volcanum Wing · iterations 1–2
+
+- First sculpt had 13 face-connected components. Diagonal tips tapered below a voxel. Adjusting radii and lengths left 3, then 5 components in intermediate probes. Shortened the fourth wing hook independently, keeping the others full length. One component verified, regression test added.
+- Browser baseline raised AssertionError on attack [true, attack, false, true]. The prior harness expected no shield on the back and used an invalid armor prefix. Switched to volc gear IDs and checked the actual held two-handed axe and free shield hand. Retry tracked in PR.
+- Comparison assembly reported Input file is missing: game-axe-skull.png. The detail render was still running. Waited for the renderer to finish before rebuilding the boards.
+- Concurrent baseline and modified browser sessions both reported Page.wait_for_function: Target crashed. Cause unconfirmed, possibly resource contention with the full suite and rendering. Retrying serially after rendering, with browser outcome in PR.
+
 ### Rogue release merge · 2026-12-17 UTC
 
 - Merging origin/main: `failures.md` and `progress.md` conflicted. The resolver script's assertion failed on `failures.md` ("AssertionError", the regex did not match that block), but the next command in the same shell line committed the merge anyway, with the markers in the file. Root cause: the commit was chained with `;` after a failing step. Retry: removed the three marker lines by hand, keeping both sides, and checked with grep that no markers remain in either file. Outcome: fixed in the next commit, before any push.
 - 12:27 UTC, release. Triggered a second World 1 deploy of the same commit, believing the first stalled after 30 minutes. Root cause: after a worker restart, a "32 minutes passed" note was wrong, and the first deploy was only four minutes old; it went live at 12:24:33. Effect: one extra redeploy and a brief restart, with one player online. Lesson: compare the deploy's createdAt with `date -u` before calling a deploy stalled.
+
+
+## 2026-12-17 — Gather spill: test and harness failures
+- Task: full-bag gather spill, iterations 1–4 (verification only; no product bug found).
+- 1. server/tests/gather-spill.test.js, first test: `waitUntil timeout`, 8 of 12 runs. Root cause: the test skipped the world clock 5 min and the real tick's idle kick (`t - p.last > IDLE_MS`, server/world.js) closed both sockets. Fix: the skip refreshes `session.last`. 12/12 clean after.
+- 2. Two-browser harness: the page stayed `held` with no worldView. Root cause: `clearAccount()` at boot (src/main.js:235, the no-auto-login rule) wipes the token set by `addInitScript`. Fix: set the session token after load, before `ensureOnlineClient()`.
+- 3. Two-browser harness: pickup refused `ground_dead`. Root cause: a World 1 monster killed Ann during the 5-minute clock skip and she respawned elsewhere. Fix: `startWorld({ monsters: [] })` for this check.
+- 4. Full `npm test`: social.test.js "friend request, accept, decline, remove, and presence" `waitUntil timeout` once. Unrelated to this change; passed 6/6 alone and on the full re-run. Probably a timing flake under load.
+- Reflection: failures 1 and 3 both come from skipping the server clock in tests. Proposal (needs human approval): a shared `skipClock(srv, ms)` test helper that also refreshes every session's `last` and pauses monster AI.
+### Extra iron ore and coal after a reconnect · 2026-12-17 UTC
+
+- Iteration 1, diagnosis. Player report: after a brief connection drop, the bag held far more iron ore and coal than before, past its room. Account save history (hunter_account_save_history) shows iron ore 12 → 38 and coal 13 → 44 between the 12:22:15 and 12:22:45 UTC saves. World 1 redeployed at 12:24:30 (#635), after the jump, so the drop was the player's own connection. Root cause: on every (re)join World 1 sends its record of the hunter (reward_snapshot) and `syncServerRewardState` set each good to the larger of the bag and the record. It ignored spends still waiting to be sent (gold already accounted for them; goods did not). It also ignored bag room. And rewards the bag could not hold stayed on the record. The smelted ore and coal the record still counted came back past the bag's room. Which earlier smelt reports never reached the record is not proven: the inv_spend mirror is dropped silently when World 1's market bucket is empty, and a send into a socket that is dead but still open is lost. Outcome: fixed on the client (see progress.md). The silent server-side drop was not changed.
+- The session worker restarted mid-task (time not recorded). The working tree was intact. Re-checked `git status` and continued.
+
+## 2026-12-17 — Gather spill vs #638 full-bag guard
+- Task: merge and publish the gather spill (PR #636), iteration 5.
+- Attempted approach: merged origin/main (with #638 and #639) into the branch; unit tests green.
+- Exact error: two-hunter check "World 1 spilled the log" FAIL: `{"timeout":true,"room":{"birch_logs":0}}`. No gather reached World 1.
+- Root cause: #638 added `if (!this.hasRoomFor(...)) { toast; cancel; return; }` in `gatherOnline` and at gather start. Its source-check tests passed, so only the browser check caught the clash.
+- Retry reason / outcome: removed the two guards per the user's request in this session, updated the tests, and re-ran everything green.
+- Reflection: two sessions changed the same full-bag rule within an hour. Proposal (needs human approval): agent-logs/team-workflow.md should say "check open PRs touching the same file before merging main into a feature branch".
