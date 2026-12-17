@@ -1348,7 +1348,7 @@ const BUILDERS = {
       [`${m.id}greatsword`, () => metalGreatsword(KIT, m)],
       [`${m.id}spear`, () => spear(T, false)],
       [`${m.id}hammer`, () => forgedMaul(KIT, m)],
-      [`${m.id}onehammer`, () => metalHandHammer(KIT, T)],
+      [`${m.id}onehammer`, () => metalHandHammer(KIT, m)],
       [`${m.id}pickaxe`, () => bigPick(metalPick(T, m.rank))],
       [`${m.id}hatchet`, () => metalHatchet(T, m.rank)],
     ];
