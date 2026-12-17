@@ -363,7 +363,11 @@ function sculptHorse(look) {
   };
   const coat = (x, y, z) => {
     let tone = 0.46 + clamp((y - 112) / 46, -0.7, 0.7) * 0.42;
-    tone += dapple(x, y, z) * 0.14;
+    // Curved light along the shoulder and haunch follows the muscle rather than the grid.
+    const sweep = z > 15 ? z - 42 + (y - 116) * 0.55 : z + 64 - (y - 100) * 0.35;
+    const muscle = clamp(1 - Math.abs(sweep) / 14, 0, 1);
+    tone += muscle * 0.18 - clamp(1 - Math.abs(sweep + 13) / 5, 0, 1) * 0.08;
+    tone += dapple(x, y, z) * 0.24;
     tone += (smooth2(x * 0.05 + z * 0.032, y * 0.05, 11) - 0.5) * 0.18;
     return coatTone(tone, x, y, z);
   };
@@ -519,6 +523,7 @@ function sculptHorse(look) {
   if (alpha) feathers(R, C);
   saddle(R, C, T, alpha);
   if (alpha) barding(R, C, T, look);
+  legGuards(R, T, alpha);
   if (look.crest) regalia(R, C, T);
   return R;
 }
@@ -572,8 +577,13 @@ function eyesAndMouth(R, C) {
     const c0 = hp(17.5, 1.5, 0);
     const c = surf(R, c0, [s, 0, 0]);
     R.stamp(c, [1.6, 3.2, 3.9], () => C.lid, true);
-    R.stamp(c, [1.4, 2.4, 3.1], (x, y, z, u) => (y < c[1] - 0.4 && z > c[2] - 1 ? C.iris : u < 0.5 ? C.eye : C.iris), true);
-    R.stamp([c[0], c[1] + 0.9, c[2] + 1.1], [1.2, 0.8, 0.8], () => C.glint, true);
+    // Horizontal pupil, amber lower iris and the reflected sky under the brow.
+    R.stamp(c, [1.55, 2.5, 3.25], (x, y, z) => {
+      const dy = y - c[1], dz = z - c[2];
+      if (Math.abs(dy + 0.12 * dz) < 0.92 && Math.abs(dz) < 2.5) return C.eye;
+      return dy < -0.6 ? C.irisHi : C.iris;
+    }, true);
+    R.stamp([c[0], c[1] + 0.9, c[2] + 1.1], [1.6, 1.05, 1.05], () => C.glint, true);
     // Lashes along the upper lid.
     for (let k = 0; k < 4; k++) R.set(c[0] + s * 0.6, c[1] + 2.9, c[2] - 1.6 + k * 1.2, C.lid);
     // Nostrils: a dark comma in each flare.
@@ -639,6 +649,19 @@ function mane(R, C, alpha) {
     // A short brush of mane standing on the crest itself.
     if (!alpha) R.cap(root, add(root, [0, 2.2, -0.6]), 1.8, 1.2, hair(false));
   }
+  // Short locks on the other side of the crest. Keep the roots on the
+  // neck so they travel with the neck joint while the rider turns.
+  R.own('neck');
+  for (let i = 0; i < 17; i++) {
+    const t = 0.14 + 0.048 * i;
+    const axis = add(NECK_A, add(NECK_B, NECK_A, -1), t);
+    const start = surf(R, axis, [0.93, 0.66, -0.54]);
+    const len = (alpha ? 23 : 17) + hash3(i, 1, 2, 54) * 10;
+    strand(R, start, [0.48, -0.8, -0.55], {
+      len, r: 2.6, r1: 0.85, seg: 3, seed: i + 200, wave: 0.55,
+      color: (x, y, z, u) => i % 4 === 1 && u > 0.2 ? bright(C, x, y, z) : C.mane,
+    });
+  }
   // Forelock: from the poll, between the ears, down over the forehead.
   R.own('head');
   // (A token warhorse wears a plume and a horn there instead.)
@@ -655,28 +678,40 @@ function mane(R, C, alpha) {
 
 /** The tail: hair streaming from the dock, falling to the hocks (to the pasterns on the alpha). */
 function tail(R, C, alpha) {
-  const N = alpha ? 64 : 50;
-  const end = alpha ? 30 : 54;
+  const N = alpha ? 56 : 46;
+  const end = alpha ? 24 : 38;
   const owner = (p) => (p[1] > 130 ? 'tail' : p[1] > 98 ? 'tail2' : 'tail3');
+  // A tapered underlayer keeps sky from showing between the long locks.
+  // Split it at the same two joints as the individual strands.
+  R.own('tail');
+  R.cap([0, 140, -98], [0, 130, -111], 4.5, 6, C.mane);
+  R.own('tail2');
+  R.cap([0, 130, -111], [0, 98, -120], 6, 7, C.mane);
+  R.own('tail3');
+  R.cap([0, 98, -120], [0, end + 12, -117], 7, 2, C.mane);
   for (let i = 0; i < N; i++) {
     const a = (i / N) * Math.PI * 2;
     const u = hash3(i, 2, 3, 60);
     const root = [Math.cos(a) * 3.2, 142 - u * 9 + Math.sin(a) * 2, -95 - u * 6];
-    const spread = Math.cos(a) * (0.12 + hash3(i, 3, 4, 61) * 0.1);
+    // Layer long central locks under a shorter, feathered outer fan.
+    const spread = Math.cos(a) * (0.055 + hash3(i, 3, 4, 61) * 0.12);
+    const tip = end + 13 * Math.abs(Math.cos(a)) + 8 * u;
+    const highlight = i % 7 === 0;
     const hair = (x, y, z, t) => {
       const s = hash3(fl(x * 1.6), fl(y * 0.45), fl(z * 1.6), 62 + (i % 5));
-      const c = s > streakOf(C, 0.88) ? bright(C, x, y, z) : s < 0.14 ? shade(C.mane, 0.68) : C.mane;
+      const c = highlight || s > streakOf(C, 0.91) ? bright(C, x, y, z) : s < 0.14 ? shade(C.mane, 0.68) : C.mane;
       return jitter(t > 0.8 ? shade(c, 1.12) : c, 0.05, hv(x, y, z, 63));
     };
     let p = root;
     let d = norm([spread, -0.35, -0.94]);
-    for (let s = 0; s < 40 && p[1] > end + u * 6; s++) {
+    for (let s = 0; s < 40 && p[1] > tip; s++) {
       d = norm([d[0] + spread * 0.04, d[1] - 0.11, d[2] + 0.02]);
       const q = add(p, d, 4.5);
+      q[2] += 0.52 * Math.sin(s * 0.37 + Math.sin(a));
       // Hair falls behind the hocks, never through the buttocks.
       if (q[2] > -96 - (140 - q[1]) * 0.05) q[2] = -96 - (140 - q[1]) * 0.05;
       R.own(owner(p));
-      const r = 1.5 + Math.min(1, s / 6) * 0.3 - Math.max(0, (end + 20 - p[1]) / 40);
+      const r = 2.3 - clamp((tip + 29 - p[1]) / 30, 0, 1) * 1.4;
       R.cap(p, q, Math.max(0.75, r), Math.max(0.7, r - 0.1), (x, y, z) => hair(x, y, z, (140 - y) / (140 - end)));
       p = q;
     }
@@ -723,7 +758,10 @@ function bridle(R, C, T, alpha) {
     // Browband across the forehead below the ears.
     if (t > 6.5 && t < 9 && h > 0) return strap(x, y, z, L);
     // Noseband round the face.
-    if (t > 37 && t < 40) return strap(x, y, z, L);
+    if (t > 36 && t < 41) {
+      if (t < 37.3 || t > 39.8) return T.brass;
+      return Math.abs(x) < 1.6 && h > 2 ? T.gem ?? T.brassHi : T.leatherDeep;
+    }
     // Cheekpieces down each side to the bit.
     if (ax > 5 && t > 1 && t < 53 && Math.abs(h - (-3.5 - t * 0.04)) < 1.5) return strap(x, y, z, L);
     return null;
@@ -731,7 +769,9 @@ function bridle(R, C, T, alpha) {
   // Brass rosettes at the browband ends, and the bit rings at the corners of the mouth.
   for (const s of [-1, 1]) {
     const b = surf(R, hp(7.8, 2, 0), [s, 0, 0]);
-    R.ell(add(b, [s * 0.8, 0, 0]), [1, 1.8, 1.8], (x, y, z) => (hv(x, y, z, 82) < 0.4 ? T.brassHi : T.brass));
+    R.own('head');
+    R.ell(b, [2.2, 3.5, 3.5], (x, y, z) =>
+      Math.hypot(y - b[1], z - b[2]) < 1.7 ? T.gem ?? T.clothHi : y > b[1] ? T.brassHi : T.brass);
     const m = surf(R, hp(53.5, -6.5, 0), [s, 0, 0]);
     const rc = add(m, [s * 1.2, 0, 0]);
     for (let a = 0; a < 16; a++) {
@@ -745,16 +785,23 @@ function bridle(R, C, T, alpha) {
 function saddle(R, C, T, alpha) {
   const leather = (x, y, z, L, lo) => jitter(lo ? T.leatherLo : L > 1 ? T.leatherHi : T.leather, 0.035, ht(x, y, z, 90));
   const edge = (d) => d < 1.6;
+  const hem = alpha ? 110 : 106;
   // Blanket: a shaped wool pad under the saddle with a cream border and a coloured stripe.
   shell(R, ['body'], 'body', 2, (x, y, z, L) => {
     const zz = z + 0;
-    if (zz < -25 || zz > 31 || y < 119) return null;
+    if (zz < -25 || zz > 31 || y < hem) return null;
     const corner = Math.max(0, Math.abs(zz - 3) - 22) ** 2 / 8;
-    if (y < 119 + corner) return null;
-    const d = Math.min(zz + 25, 31 - zz, y - 119 - corner);
+    if (y < hem + corner) return null;
+    const d = Math.min(zz + 25, 31 - zz, y - hem - corner);
     if (L === 2 && d < 0.8) return null;
     if (d < 2.2) return jitter(T.trim, 0.03, ht(x, y, z, 91));
     if (d < 3.4) return T.trim2;
+    // Woven lozenges with a contrasting thread and a dark inner border.
+    const repeat = Math.abs(z - 3 - Math.round((z - 3) / 13) * 13);
+    const diamond = repeat + Math.abs(y - hem - 8);
+    if (diamond < 1.8) return T.trim2;
+    if (Math.abs(diamond - 4) < 0.85) return T.trim;
+    if (d < 5) return T.clothLo;
     const weave = (fl(y * K) + fl(z * K)) % 2 ? 1 : 0.94;
     return jitter(shade(L > 1 ? T.clothHi : T.cloth, weave), 0.03, ht(x, y, z, 92));
   });
@@ -765,7 +812,9 @@ function saddle(R, C, T, alpha) {
     if (y < 123 + corner) return null;
     const d = Math.min(z + 19, 23 - z, y - 123 - corner);
     if (L === 2 && d < 0.8) return null;
-    if (Math.abs(d - 2.2) < 0.55 && hv(x, y, z, 93) < 0.7) return T.stitch;
+    if (Math.abs(d - 2.2) < 0.8 && (fl((z + y) / 2) & 1)) return T.stitch;
+    const stud = Math.hypot(Math.abs(z - 2) - 13, y - 130);
+    if (stud < 3.4) return stud < 1.8 ? T.brassHi : T.brassLo;
     return leather(x, y, z, L, d < 1);
   });
   // Girth: a broad band round the barrel just behind the elbows, buckled on each side.
@@ -781,12 +830,26 @@ function saddle(R, C, T, alpha) {
     const u = clamp((z - 22) / 48, 0, 1);
     const wantY = 134 - u * 26 - Math.sin(u * Math.PI) * 6;
     const wantX = 20 * (1 - u * u);
-    return Math.abs(y - wantY) < 2 && (ax > wantX - 7 || u > 0.85) && z > 22;
+    return Math.abs(y - wantY) < 3.3 && (ax > wantX - 7 || u > 0.85) && z > 22;
   };
-  shell(R, ['body'], 'body', 1, (x, y, z, L) => (breast(x, y, z) ? leather(x, y, z, L, false) : null));
+  shell(R, ['body'], 'body', 1, (x, y, z, L) => {
+    if (!breast(x, y, z)) return null;
+    if (!alpha && fl((Math.abs(x) + z) / 3) % 4 === 0) return T.brass;
+    return leather(x, y, z, L, false);
+  });
   const ring = surf(R, [0, 109, 60], [0, 0, 1]);
   R.own('body');
   R.ell(add(ring, [0, 0, 1.4]), [3, 3, 1.4], (x, y, z, t, u) => (u > 0.55 ? (alpha ? T.brassHi : T.brass) : T.leatherLo));
+
+  if (!alpha) {
+    // The bay wears a brass harness ornament and a green leather drop.
+    const drop = add(ring, [0, -6, 0]);
+    R.cap(ring, drop, 4, 2, T.leatherLo);
+    R.ell(ring, [6.4, 6.4, 3.6], (x, y) => {
+      const r = Math.hypot(x, y - ring[1]);
+      return r < 1.8 ? T.brassHi : r < 4.3 ? T.cloth : T.brass;
+    });
+  }
 
   // Seat, pommel and cantle, built up from the top of the back.
   const k = R.k;
@@ -840,12 +903,14 @@ function saddle(R, C, T, alpha) {
     for (const s of [-1, 1]) {
       const p = surf(R, [s * 10, 132, -26], [s, 0, 0]);
       const c = add(p, [s * 4, 0, 0]);
-      R.box(c[0] - 3.5, c[1] - 9, c[2] - 7, c[0] + 3.5, c[1] + 6, c[2] + 7, (x, y, z) => {
-        const flap = y > c[1] + 1 && Math.abs(x - c[0]) > 2.2;
-        const seam = Math.abs(z - c[2]) > 6.2 || y < c[1] - 8.2;
+      R.box(c[0] - 3.5, c[1] - 14, c[2] - 9, c[0] + 3.5, c[1] + 6, c[2] + 9, (x, y, z) => {
+        const offset = Math.abs(z - c[2]);
+        const flap = y > c[1] - 4 + 0.45 * offset;
+        if (offset < 1.9 && y < c[1] + 4) return T.leatherDeep;
+        const seam = offset > 7.4 || y < c[1] - 12.3;
         return jitter(seam ? T.leatherLo : flap ? T.bagHi : T.bag, 0.04, ht(x, y, z, 98));
       });
-      R.box(c[0] + s * 3.3, c[1] - 2, c[2] - 1, c[0] + s * 4.3, c[1] + 2, c[2] + 1, () => T.brass);
+      R.ell(add(c, [s * 3.5, -4, 0]), [1.6, 2.5, 2.5], T.brassHi);
     }
     R.cap([-16, SEAT.y + 4, -25.5], [16, SEAT.y + 4, -25.5], 5, 5, (x, y, z) => {
       const roll = Math.atan2(y - (SEAT.y + 4), z + 25.5);
@@ -948,6 +1013,12 @@ function warHead(R, C, T) {
     // A gold crest plate on the brow: a diamond round the ridge (a token plate sets a lit stone in it).
     if (L >= 1 && Math.abs(t - 13) + ax * 1.1 < 5.5) return Math.abs(t - 13) + ax * 1.1 < 2.2 ? T.gem ?? T.brassHi : trimOf(T, false, x, y, z);
     if (ax < 1.2 && d > 2.2) return ridgeOf(T, L === 2, x, y, z); // the ridge down the face
+    // Interlocking V-shaped nose plates above the leather noseband.
+    const cut = t - ax * 0.6;
+    if (d > 2.4 && t > 21 && t < 36) {
+      if (Math.abs(cut - 24) < 1.1) return trimOf(T, L === 2, x, y, z);
+      if (Math.abs(cut - 27) < 1.2) return T.steelDeep;
+    }
     const run = t + (x > 0 ? 0 : 50);
     return platePaint(T, L, 2, d, run, 0.82 - ax * 0.045 - Math.max(0, t - 30) * 0.012, false, [x, y, z]);
   });
@@ -979,10 +1050,11 @@ function barding(R, C, T, look = {}) {
     // Only the top of the neck: within about 65 degrees of straight up.
     if (up < 0.42) return null;
     const arc = r * (Math.acos(0.42) - Math.acos(clamp(up, -1, 1)));
-    const lameF = (s - 0.04) * LAMES;
+    const lameF = (s - 0.04) * LAMES + 0.16 * Math.abs(x) / 10;
     const u = lameF % 1;
     const d = Math.min(arc, (s - 0.04) * alen, (1.04 - s) * alen);
     const around = r * Math.acos(clamp(up, -1, 1)) * Math.sign(x || 1);
+    if (d > 2.3 && u < 0.19) return u < 0.08 ? T.steelDeep : trimOf(T, false, x, y, z);
     // Rivets run in a row across each lame's leading edge as well as round the border.
     if (d > 3.9 && u > 0.1 && u < 0.26 && ((around / 4.6) % 1 + 1) % 1 < 0.3 && L >= 1) return L === 2 ? T.brassHi : T.brass;
     return platePaint(T, L, 2, d, s * alen + around, 0.95 - u * 0.55, u < 0.07, [x, y, z]);
@@ -1005,6 +1077,13 @@ function barding(R, C, T, look = {}) {
       const r = Math.hypot(x - b[0], y - b[1], z - b[2]);
       if (r < 6.5) return r < 4.6 ? (L === 2 ? T.steelHi : T.steel) : L === 2 ? T.trim2 : T.trim;
     }
+    // Overlapping shoulder lames sweep down toward the centre boss.
+    if (d > 3 && a > 12) {
+      const fold = (y + (z - 42) * 0.46) % 12;
+      if (fold < 1.8) return L === 2 ? null : T.steelDeep;
+      if (fold < 3.7) return trimOf(T, false, x, y, z);
+      return steelTone(T, 0.86 - (fold - 4) * 0.072, x, y, z);
+    }
     if (a < 1.3 && d > 2.2) return ridgeOf(T, L === 2, x, y, z); // the keel
     if (d > 2.2 && Math.abs(y - 118) < 1.1) return L === 2 ? T.band ?? T.trim2 : T.trim; // the etched band
     return platePaint(T, L, 2, d, y + a * 0.6, 0.38 + (y - 94) / 46 * 0.5 - a * 0.008, Math.abs(a - 11) < 0.7, [x, y, z]);
@@ -1026,15 +1105,28 @@ function barding(R, C, T, look = {}) {
     if (d < 0) return null;
     const a = Math.abs(x);
     if (a < 1.4 && d > 2.2) return ridgeOf(T, L === 2, x, y, z);
+    // Keep the device forward of the moving thigh, on the fixed side plate.
+    const along = z + 46, up = y - 125;
     if (a > 18 && L >= 1 && T.motif) {
-      const m = T.motif(z + 64, y - 127);
+      const m = T.motif(along, up);
       if (m != null) return m;
     }
-    const r = Math.hypot(y - 127, z + 64);
+    const r = Math.hypot(up, along);
     if (a > 18 && r < 9.5 && L >= 1 && !T.motif) {
-      const ang = Math.atan2(y - 127, z + 64);
+      const ang = Math.atan2(up, along);
       const ray = Math.cos(ang * 8) > 0.3 ? 9.5 : 6;
       if (r < ray) return r < 3.2 ? T.brassHi : r < 4.4 ? T.brassLo : T.trim;
+    }
+    // Frame the original sun or token motif with a raised double border.
+    if (a > 17 && d > 2.5) {
+      if (r < 12.2) return steelTone(T, 0.18, x, y, z);
+      if (r < 14.3) return trimOf(T, L === 2, x, y, z);
+      if (r < 16.2) return T.steelDeep;
+      const fan = Math.abs(along) + Math.abs(up) * 0.45;
+      if (fan > 18 && fan < 31) {
+        if (fan % 8 < 1.6) return T.steelDeep;
+        if (fan % 8 < 3.2) return ridgeOf(T, true, x, y, z);
+      }
     }
     const top = a < 15;
     const rear = z < -88;
@@ -1045,10 +1137,14 @@ function barding(R, C, T, look = {}) {
 
   // The caparison hanging below the plates (crimson on the alpha), fringed in gold.
   shell(R, ['body'], 'body', 1, (x, y, z, L) => {
-    const underCrupper = z < -26 && y < 106 && y > 95 && !(Math.abs(x) < 7.5 && z < -84 && y > 128);
+    const scallop = Math.abs((Math.abs(z) + 6) % 14 - 7);
+    const hem = 88 + scallop;
+    const underCrupper = z < -26 && y < 106 && y > hem && !(Math.abs(x) < 7.5 && z < -84 && y > 128);
     const underPeytral = z > 52 - (Math.abs(x) / 26) ** 2 * 10 && y < 94 && y > 86;
     if (!underCrupper && !underPeytral) return null;
-    const bottom = underCrupper ? 95 : 86;
+    const bottom = underCrupper ? hem : 86;
+    if (underCrupper && Math.abs(y - bottom - 4) < 0.95) return T.trim;
+    if (underCrupper && scallop < 1.6 && y > 98 && y < 102) return T.gem ?? T.brassHi;
     if (y - bottom < 1.6) return hv(x, y, z, 112) < 0.5 ? T.fringe ?? T.trim : T.fringe2 ?? T.trim2;
     if (T.clothAt) return T.clothAt(x, y, z, Math.sin(z * 0.9 + x * 0.4) > 0.6 ? 2 : L);
     return Math.sin(z * 0.9 + x * 0.4) > 0.6 ? T.clothHi : L ? T.cloth : T.clothLo;
@@ -1060,25 +1156,34 @@ function barding(R, C, T, look = {}) {
   if (look.crest) medallion(R, T);
 }
 
-/**
- * What a token warhorse wears beyond the alpha's barding: a guard on each cannon, banded top and bottom with a
- * ridge down its front, and a plume of dyed horsehair from the brow that sweeps back over the poll.
- */
-function regalia(R, C, T) {
+/** Put the bandages or plate on the lower leg, clear of the knee and fetlock. */
+function legGuards(R, T, alpha) {
   for (const id of ['lowFL', 'lowFR', 'lowBL', 'lowBR']) {
     const hind = id[3] === 'B';
     const top = hind ? 47 : 46;
     const cz = hind ? -83.4 : 48.5;
     plate(R, [id], id, 1, (x, y, z, L) => {
-      if (y < 28 || y > top) return null;
-      const d = Math.min(y - 28, top - y);
+      if (y < 26 || y > top) return null;
+      if (!alpha) {
+        if (y < 29 || y > 43) return null;
+        if (y < 31 || y > 41) return T.leatherLo;
+        return fl((y + z * 0.45) / 3) % 2 ? T.cloth : T.clothHi;
+      }
+      const d = Math.min(y - 26, top - y);
+      const centre = Math.abs(x) - (hind ? BX : FX);
+      const badge = Math.abs(z - cz) + Math.abs(y - 36);
+      if (centre > 2 && badge < 5) return badge < 2.2 ? T.gem ?? T.clothHi : T.brass;
+      if (Math.abs(y - 36 - (z - cz) * 0.45) < 1.1) return T.steelDeep;
       if (d < 2.1) return trimOf(T, L === 1, x, y, z);
       const front = z - cz;
       if (L === 1 && front > 2.6 && Math.abs(Math.abs(x) - (hind ? 15.5 : 13)) < 1) return T.band ?? T.trim2; // the ridge
       return steelTone(T, 0.5 + front * 0.06 + (L === 1 ? 0.12 : 0), x, y, z);
     });
   }
+}
 
+/** Token warhorses keep their swept neck blades and dyed plumes. */
+function regalia(R, C, T) {
   // A ridge of blades down the crinet, one to a lame: each rises from the neck's top line and sweeps back.
   const axis = [NECK_B[0] - NECK_A[0], NECK_B[1] - NECK_A[1], NECK_B[2] - NECK_A[2]];
   const alen = Math.hypot(...axis);
