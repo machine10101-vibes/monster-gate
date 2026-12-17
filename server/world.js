@@ -1678,7 +1678,19 @@ export class World {
     if (typeof msg.corpse_id !== 'string' || msg.corpse_id.length > 64) throw new ProtocolError('loot', 'Invalid body.');
     const which = msg.index === 'all' || msg.all === true ? 'all' : Number(msg.index);
     if (which !== 'all' && !Number.isInteger(which)) throw new ProtocolError('loot', 'Invalid loot item.');
-    const result = await this.combatLoot.lootCorpse(session, msg.corpse_id, which);
+    // room: how much of each item (by index) the hunter's bag can take. Older clients send none and take it all.
+    let room = null;
+    if (msg.room !== undefined && msg.room !== null) {
+      if (typeof msg.room !== 'object' || Array.isArray(msg.room) || Object.keys(msg.room).length > 64) throw new ProtocolError('loot', 'Invalid bag room.');
+      room = {};
+      for (const [key, value] of Object.entries(msg.room)) {
+        const i = Number(key);
+        const n = Number(value);
+        if (!Number.isInteger(i) || i < 0 || !Number.isFinite(n)) throw new ProtocolError('loot', 'Invalid bag room.');
+        room[i] = Math.max(0, Math.min(1e6, Math.floor(n)));
+      }
+    }
+    const result = await this.combatLoot.lootCorpse(session, msg.corpse_id, which, room);
     send(session.ws, 'loot_corpse_result', { request_id: String(msg.request_id || ''), ...result });
   }
 

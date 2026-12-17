@@ -261,6 +261,11 @@ export class Gathering {
       }
       spec = { kind: t.kind, node: s, fish, go: { x: s.standX, z: s.standZ }, face: Math.atan2(s.x - s.standX, s.z - s.standZ) };
     }
+    // A full bag leaves the rock, tree or fish where it is: nothing is gathered that has no room.
+    if (!this.hasRoomFor(spec)) {
+      g.hud.toast(INVENTORY_FULL, 1800);
+      return false;
+    }
     spec.tool = spec.kind === 'mine' ? (bestPickaxe(pr)?.held || TOOL_HELD.mine) : spec.kind === 'chop' ? (bestHatchet(pr)?.held || TOOL_HELD.chop) : spec.fish ? this.fishingTool(spec.fish) : TOOL_HELD[spec.kind];
     spec.ready = false;
     spec.u = 0;
@@ -451,9 +456,27 @@ export class Gathering {
     return 'wait';
   }
 
+  /** The good a session yields: ore, log or the fish on the line. */
+  yieldOf(s) {
+    if (s?.kind === 'mine') return ROCKS[s.node?.type]?.ore || null;
+    if (s?.kind === 'chop') return s.tree?.log || TREES[s.node?.type]?.log || null;
+    return s?.fish?.id || null;
+  }
+
+  hasRoomFor(s) {
+    const id = this.yieldOf(s);
+    return !id || this.game.progress.roomFor('good', id) >= 1;
+  }
+
   gatherOnline(s, catchId = null) {
     const g = this.game;
     const n = s.node;
+    if (!this.hasRoomFor(catchId && FISH[catchId] ? { fish: FISH[catchId] } : s)) {
+      // World 1 is not asked: the node keeps its resource for whoever has room.
+      g.hud.toast(INVENTORY_FULL, 1800);
+      if (this.session === s) this.cancel();
+      return;
+    }
     const nodeId = n.serverId || (g.mmo.entities?.nodes || []).find((entry) =>
       entry.type === n.type && Math.hypot(entry.x - n.x, entry.z - n.z) < 1.5)?.id;
     if (!nodeId || s.serverPending || (s.serverRetryAt || 0) > Date.now()) return;

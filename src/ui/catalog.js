@@ -964,7 +964,7 @@ export class Catalog {
           : lock === 'parts'
             ? 'Missing parts'
             : lock === 'full'
-              ? 'Inventory full'
+              ? 'No inventory space'
               : 'Forge it';
       const b = el('button', 'cat-btn' + (can ? ' go' : ''), label);
       b.type = 'button';
