@@ -4599,7 +4599,7 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Round 3 (the limited run): 100 of each, $10, payable only in the horse's own token (DASH/SOL/KLV/CRO), no gold price, level 99 kept.
   - Client: `TOKEN_SUPPLY`, `mountBlock` gives 'Sold out.' / 'Sold only for X.'; stable cards show "$10 in DASH only · N of 100 left" or "Sold out", with only the token's pay button; the pay window offers only that token; Garrow's line names the run.
   - Server (edge function `membership`): plan prices $10 with a fixed chain and supply 100; quotes for the wrong token are refused, sold-out returns 409; new op `mount-stock`.
-  - Database (`supabase/migrations/20261216090000_token_warhorses.sql`): price/chain/product constraints; `mount_left`/`mount_stock`; the trigger `membership_quotes_mount_supply` locks per mount and refuses wrong token, already owned and sold out. An open quote holds a unit for its 10 minutes plus 30 minutes after it lapses; a paid quote is always honoured.
+  - Database (`supabase/migrations/20261216205253_token_warhorses.sql`): price/chain/product constraints; `mount_left`/`mount_stock`; the trigger `membership_quotes_mount_supply` locks per mount and refuses wrong token, already owned and sold out. An open quote holds a unit for its 10 minutes plus 30 minutes after it lapses; a paid quote is always honoured.
   - Motes threshold lowered from speed 9 to 5 (the dust pace) after the watcher saw the rider at 9.5 max and drew none.
 - Verification:
   - Local Postgres 16 with the migration: wrong token refused; $15 refused; stock 99/100 with a hold; last unit race (two buyers, advisory lock) → exactly 100 sold; lapsed hold frees after 30 min; activation grants the horse; SOL quote activated as DASH refused; reapply idempotent.
@@ -4625,3 +4625,8 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Checks: `npm test` 2029/2029; `cd server && npm test` 274/274; `npm run build` ok; `node server/scripts/smoke.mjs` "smoke ok: two clients … /healthz ok"; `node tests/quest-check.mjs` exit 0.
 - Visual check in a harness with the real Player class and poses: orthographic views, game-like perspective, walking, draw and sheath, robe, bare body. Before/after: agent-logs/media/hip-carry-before-after.png. Not checked in a live browser session.
 - Not merged or deployed.
+- Release (user: "Merge and publish"), 2026-12-16/17 UTC:
+  - Read-only pre-check on live: every existing quote/payment/mount row passes the new checks; no name clashes; live activate_membership_payment = the mount_purchases body (md5 4bad7c24…).
+  - Migration applied through Supabase as version 20261216205253 (repo file renamed to match). Live: mount_stock() = 100 each, trigger membership_quotes_mount_supply present, mount_stock not callable by anon.
+  - `membership` edge function v31 (verify_jwt false) and `admin` v31 (for the token-horse sales labels in subscriptions.js): every deployed file compared byte for byte with the repo, all identical (7 and 9 files). Both answer 401 to an unsigned POST, so they start. Live before the deploy matched origin/main exactly; #623 (merged meanwhile) changes no function code.
+  - Not checked live: a real token-horse quote and payment (needs a funded wallet).
