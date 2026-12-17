@@ -2190,10 +2190,10 @@ Improvement proposal: add a repository snapshot materialization command to the t
 
 - The scratch comparison of the starter hammer reported "AssertionError [ERR_ASSERTION]: hammer". The two checkouts have different VoxelModel prototypes. Compared the model fields and complete typed arrays across the two checkouts to isolate data changes. All 57 non-target hammers matched.
 
-### 2026-12-17 UTC · Gold mining level 30 · iteration 1
-
-- Local dependency setup failed with `ENOENT: no such file or directory, mkdir '/home/agent/.npm'`. This environment cannot use the default npm cache. Retried in a writable temporary cache; the focused client and World 1 tests passed afterward.
-
 ### 2026-12-17 11:05 UTC · Mount detail · iteration 1
 
 - Visual inspection of the Alpha with the new tack showed a sparse tail and a flank badge partially covered by the thigh. The new locks left gaps and the badge sat too far back. Iteration 2 added a continuous lower layer and moved the badge up and forward. Re-rendering the same pose confirmed a fuller tail and clearer badge.
+
+### 2026-12-17 UTC · Gold mining level 30 · iteration 1
+
+- Local dependency setup failed with `ENOENT: no such file or directory, mkdir '/home/agent/.npm'`. This environment cannot use the default npm cache. Retried in a writable temporary cache; the focused client and World 1 tests passed afterward.

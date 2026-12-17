@@ -4688,6 +4688,13 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Reflection on recent fitting and test failures. Add a shared model comparison helper that compares voxel buffers and placement data independently of the constructor. Verify against the original starter hammer and an intentionally changed cell. No policy change.
 - Full suite and village verification tracked in the review. Awaiting visual approval. No deployment.
 
+### 2026-12-17 UTC · All six mounts
+
+- Source 5d46abd4 (local bcd7c9d) on codex/mount-detail. Updated the horse sculpt, mane and tail, harness and cloth, leg wraps and guards, and layered armor using each existing palette. No game rules changed.
+- Independent tester passed the production build, 31 mount tests, two-client server smoke and 2,700 rig comparisons. See handoffs/mount-detail.md for mesh counts and motion checks. Full suite and browser results tracked in the PR.
+- Reviewed the last twelve failure entries. Proposed visual check for future barding work: compare the flank badge at both extremes of a gallop alongside the idle view.
+- Awaiting human review, no merge or deployment.
+
 ### 2026-12-17 UTC · Gold mining level 30
 
 - Changed the shared gold deposit Mining requirement from 40 to 30. Gold smelting and +3 upgrades still require Smithing 40; gold spawn odds and rewards are unchanged.
@@ -4716,10 +4723,3 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Checked in headless Chromium on the real page CSS: parent is #loot-feed, background transparent, border 0, no border-image or shadow. A received-item entry and a notice sit in one column at left 8, the notice directly below.
 - `npm test` 2056/2056; `cd server && npm test` 275/275; `npm run build` ok; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0.
 - Not checked: in a full live game session, or with the chat window moved or hidden (it falls back to the left edge, 190px up). Not merged or deployed.
-
-### 2026-12-17 UTC · All six mounts
-
-- Source 5d46abd4 (local bcd7c9d) on codex/mount-detail. Updated the horse sculpt, mane and tail, harness and cloth, leg wraps and guards, and layered armor using each existing palette. No game rules changed.
-- Independent tester passed the production build, 31 mount tests, two-client server smoke and 2,700 rig comparisons. See handoffs/mount-detail.md for mesh counts and motion checks. Full suite and browser results tracked in the PR.
-- Reviewed the last twelve failure entries. Proposed visual check for future barding work: compare the flank badge at both extremes of a gallop alongside the idle view.
-- Awaiting human review, no merge or deployment.
