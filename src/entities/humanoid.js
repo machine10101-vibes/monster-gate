@@ -760,8 +760,8 @@ export function buildHumanoid(o = {}) {
   // Keep the Ironhide and Tidescale crowns upright on the reversed back mount.
   if (c.armor?.shield === 'varkarnset' || c.armor?.shield === 'grandioseset') shieldBack.rotation.y = Math.PI;
   shieldBack.rotation.x = -Math.PI / 2;
-  // The back mount faces the opposite way. Keep the scarab and the Rune inscription upright.
-  if (c.armor?.shield === 'adamite' || c.armor?.shield === 'rune') shieldBack.rotation.y = Math.PI;
+  // The back mount faces the opposite way. Keep directional shield designs upright.
+  if (c.armor?.shield === 'adamite' || c.armor?.shield === 'rune' || c.armor?.shield === 'dragonite') shieldBack.rotation.y = Math.PI;
   if (c.armor?.shield) {
     shieldBack.add(buildThemedShield(c.armor.shield, mat));
     const bounds = new THREE.Box3().setFromObject(shieldBack);
@@ -823,7 +823,7 @@ export function buildHumanoid(o = {}) {
       shieldG.children[0].position.y += 0.18;
     }
     shieldG.visible = false;
-    if (c.armor?.shield === 'rune') {
+    if (c.armor?.shield === 'rune' || c.armor?.shield === 'dragonite') {
       // Rotate about the fist and keep the engraved face clear as the wrist bends.
       shieldG.position.set(0, -0.096, 0);
       shieldG.children[0].position.y += 0.16;
