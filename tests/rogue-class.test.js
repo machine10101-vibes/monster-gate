@@ -202,6 +202,13 @@ test('in the game a Rogue hits twice as hard from behind, and no other class doe
   game.progress.classId = 'rogue';
   game.items[0] = GEAR.find((g) => g.id === 'irongreatsword').item;
   assert.deepEqual(rogueStrike(game, back, 10, false), { dmg: 10, crit: false }, 'not with a two-hander');
+
+  // The hotbar on a potion: the blow still comes from the weapon the hunter has equipped.
+  game.items[0] = { id: 'potion', kind: 'use' };
+  game.progress.weaponItem = GEAR.find((g) => g.id === 'irondagger').item;
+  assert.deepEqual(rogueStrike(game, back, 10, false), { dmg: 20, crit: false }, 'the equipped dagger backstabs');
+  game.progress.weaponItem = GEAR.find((g) => g.id === 'irongreatsword').item;
+  assert.deepEqual(rogueStrike(game, back, 10, false), { dmg: 10, crit: false }, 'an equipped two-hander does not');
 });
 
 test('stealth: hidden, a backstab from any side, and gone once the blow has landed', () => {

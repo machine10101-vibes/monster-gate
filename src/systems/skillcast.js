@@ -376,7 +376,7 @@ export function skillMods(game) {
   if (has('colossus')) mods.knock *= 1.25;
   if (pr.classId === 'rogue') {
     // A Rogue's masteries go by the one-handed weapon in the hand, not by fighting style.
-    const held = wtypeOf(heldItem(game));
+    const held = wtypeOf(rogueWeapon(game));
     const rank = (id) => (ROGUE_MASTERY_WTYPE[id] === held ? pr.weaponRank(id) : 0);
     const daggers = rank('daggers');
     const blades = rank('blades');
@@ -464,6 +464,16 @@ function heldItem(game) {
   const items = game?.items;
   if (!items || game.sel == null) return null;
   return items[game.sel] || null;
+}
+
+/**
+ * The Rogue's weapon: the one in the hand, or the one equipped when the hand holds something else (a potion, a
+ * tool, an empty slot). A skill cast from another hotbar slot still strikes with the hunter's own weapon.
+ */
+function rogueWeapon(game) {
+  const held = heldItem(game);
+  if (wtypeOf(held)) return held;
+  return game?.progress?.weaponItem || held;
 }
 
 let WTYPES = null;
@@ -2009,7 +2019,7 @@ const r2 = (v) => Math.round(v * 100) / 100;
 export function rogueStrike(game, m, dmg, crit) {
   const p = game.player;
   const pr = game.progress;
-  if (!p || pr?.classId !== 'rogue' || !backstabWeapon(wtypeOf(heldItem(game)))) return { dmg, crit };
+  if (!p || pr?.classId !== 'rogue' || !backstabWeapon(wtypeOf(rogueWeapon(game)))) return { dmg, crit };
   const hidden = isHidden(p);
   const blow = rogueBlow({
     behind: behindOf(p, m),

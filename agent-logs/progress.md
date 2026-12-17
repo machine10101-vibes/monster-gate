@@ -4690,3 +4690,17 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Production build and two-client smoke passed. All nine profiles were unique and face-connected. All 57 other hammer models matched. The original model used 24,912 triangles. The new held models use 32,464 to 46,276 with the existing greedy mesher. Phone performance remains unmeasured.
 - Reflection on recent fitting and test failures. Add a shared model comparison helper that compares voxel buffers and placement data independently of the constructor. Verify against the original starter hammer and an intentionally changed cell. No policy change.
 - Full suite and village verification tracked in the review. Awaiting visual approval. No deployment.
+
+### Rogue class · 2026-12-17 UTC
+
+- Branch `claude/hunter-enchantment-system-dmd2ji`. Task list and shared ids: `agent-logs/handoffs/rogue-class.md`.
+- Built: a fifth class (stamina, leather, Backstab passive: double melee damage from behind with a dagger, one-handed sword or one-handed mace); 14 trainer skills and three 9-talent paths (Assassin, Swiftblade, Shadow) with capstones Death Mark, Thousand Cuts, Shadow Dance; Stealth (faded figure on every screen, monsters lose the hunter, broken by a blow given or taken); 33 daggers (9 metals, 23 monster lines, the starter) with models, icons, forge and catalog entries; footpad starter set and dagger; trainers in Oakhollow, Gilantre and Falenstine; the class quest line from level 1 to the late roads; 41 skill icons and cast poses; World 1 hit bounds, arena backstab, hidden hunters skipped by server-steered monsters; class lists on client, server and persistence; `create_character` migration; class picker, talent window, guide lines, landing and site copy.
+- Verification (all run on the final tree):
+  - `npm test`: 2094 pass, 0 fail (client and server).
+  - `npm run test:persistence`: 62 pass, 0 fail.
+  - `npm run build`: ok. `node server/scripts/smoke.mjs`: "smoke ok: two clients … move + chat in sync, /healthz ok". `node tests/quest-check.mjs`: exit 0.
+  - Two browser clients on a local World 1 (Ann a new Rogue, Bea a Warrior): Ann is created with the footpad set and dagger; Bea sees class rogue and the dagger; under Stealth both screens draw all 18 body meshes faded and Bea's copy carries the same timer; 16 of 17 active skills were cast and replayed on Bea with no page or console errors (Shadowstep needs a foe in reach and was refused, as designed); a blow of 10 from the front and 19 from behind on a World 1 slime, the server took both (27 health to 0) and Bea received the `stab` flourish.
+  - Pictures: `agent-logs/rogue-shots/` (class picker, talent window, both screens before and under Stealth, the Oakhollow camp, daggers, icons, poses).
+- Not checked: PvP backstab in a live arena match (unit test only); the Gilantre and Falenstine trainers in a browser (placement tests only); phone performance; anything on the live site.
+- Not released. At release: apply `supabase/migrations/20261217000000_rogue_class.sql` (compare with the live `create_character` first, rename the file to the live version), redeploy World 1 (server/ changed), publish Pages. Until the migration is live, creating a Rogue on the live database is refused.
+- Known gap, left alone: the guild-master ledger (`supabase/functions/_shared/ledger.js`, `src/admin/view.js`) names only Warrior, Ranger and Mage; Paladins and Rogues show as Unsworn there.
