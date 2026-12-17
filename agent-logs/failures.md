@@ -2217,6 +2217,7 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - First sculpt had 13 face-connected components. Diagonal tips tapered below a voxel. Adjusting radii and lengths left 3, then 5 components in intermediate probes. Shortened the fourth wing hook independently, keeping the others full length. One component verified, regression test added.
 - Browser baseline raised AssertionError on attack [true, attack, false, true]. The prior harness expected no shield on the back and used an invalid armor prefix. Switched to volc gear IDs and checked the actual held two-handed axe and free shield hand. Retry tracked in PR.
 - Comparison assembly reported Input file is missing: game-axe-skull.png. The detail render was still running. Waited for the renderer to finish before rebuilding the boards.
+- Concurrent baseline and modified browser sessions both reported Page.wait_for_function: Target crashed. Cause unconfirmed, possibly resource contention with the full suite and rendering. Retrying serially after rendering, with browser outcome in PR.
 
 ### Rogue release merge · 2026-12-17 UTC
 
