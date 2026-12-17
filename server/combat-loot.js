@@ -374,8 +374,9 @@ export function createCombatLoot({
     /**
      * Takes one item (by index) or everything ('all') from a body. Alone, the item goes to the looter.
      * In a party, every item taken goes to a need/greed/pass roll among the members near the body.
+     * room ({ [index]: amount }) is how much the looter's bag can take: the rest stays on the body.
      */
-    async lootCorpse(player, corpseId, which) {
+    async lootCorpse(player, corpseId, which, room = null) {
       const livePlayer = player?.id ? players.get(player.id) : null;
       if (!livePlayer?.userId || livePlayer !== player) throw new Error('Authenticated hunter required.');
       player = livePlayer;
@@ -389,14 +390,29 @@ export function createCombatLoot({
       const wanted = which === 'all' ? corpse.items.map((it) => it.i) : [Math.floor(Number(which))];
       const taken = corpse.items.filter((it) => wanted.includes(it.i) && !it.taking);
       if (!taken.length) throw new Error('That has already been looted.');
+      const fits = (item) => {
+        if (!room) return item.amount;
+        const n = Math.floor(Number(room[item.i]));
+        return Number.isFinite(n) ? Math.max(0, Math.min(item.amount, n)) : 0;
+      };
       // Reserve now and remove only after a successful grant or party roll.
       for (const item of taken) item.taking = true;
       let completed = 0;
+      let left = 0;
       try {
         for (const item of taken) {
-          const rewardId = 'corpse:' + corpse.id + ':' + item.i;
-          if (!startRoll(corpse, item, rewardId)) await deliver(item, player, rewardId);
-          corpse.items = corpse.items.filter((it) => it !== item);
+          const take = fits(item);
+          if (take < item.amount) left++;
+          if (take < 1) continue;
+          // Each part taken of a stack gets its own reward id, so every grant is still exactly once.
+          const rewardId = 'corpse:' + corpse.id + ':' + item.i + (item.splits ? ':' + item.splits : '');
+          const part = take < item.amount ? { ...item, amount: take } : item;
+          if (!startRoll(corpse, part, rewardId)) await deliver(part, player, rewardId);
+          if (part === item) corpse.items = corpse.items.filter((it) => it !== item);
+          else {
+            item.amount -= take;
+            item.splits = (item.splits || 0) + 1;
+          }
           completed++;
         }
       } finally {
@@ -404,6 +420,7 @@ export function createCombatLoot({
         if (!corpse.items.length) closeCorpse(corpse);
         else if (completed) broadcast({ type: 'corpse_update', corpse_id: corpse.id, items: corpseFrame(corpse).items }, corpseAudience(corpse));
       }
+      if (left) return { ok: completed > 0, taken: completed, code: 'bag_full', message: 'No inventory space' };
       return { ok: true, taken: completed };
     },
 
