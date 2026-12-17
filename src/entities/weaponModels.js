@@ -12,6 +12,7 @@ import { foeTwoHammers } from './twoHammersFoe.js';
 import { trophiesFor, trophyShield, trophyBookCover } from './monsterTrophies.js';
 import { adamiteShield } from './armorAdamite.js';
 import { runeShield } from './armorRune.js';
+import { dragoniteShield } from './armorDragonite.js';
 import { jungleWeapons, jungleShield, jungleBook, JUNGLE_DUAL, JUNGLE_TALL, JUNGLE_EDGE, JUNGLE_SHIELD_SETS, JUNGLE_BOOK_SETS } from './weaponsJungle.js';
 import { METALS, METAL_SET_IDS } from '../data/metals.js';
 import { GEAR } from '../data/catalog.js';
@@ -1464,6 +1465,7 @@ export function buildShieldModel(setId) {
   if (own) return own;
   if (setId === 'adamite') return adamiteShield(ctx());
   if (setId === 'rune') return runeShield(ctx());
+  if (setId === 'dragonite') return dragoniteShield(ctx());
   const T = themeOf(setId);
   const dark = T === THEMES.dark || T === THEMES.frost || T === THEMES.volcanum;
   const c = ctx();
