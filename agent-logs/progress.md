@@ -4791,6 +4791,7 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
     - After a 5-minute clock skip Bea saw it in the same place and could take it.
     - Ann freed a slot and auto-picked it up; World 1 paid it to her record once and it left both screens.
     - Walk, evade and attack still work.
+- Re-checked after merging main (#639 reconnect bag squaring, INVENTORY_FULL now "No inventory space"): build ok, `npm test` 2122/2122, smoke ok; the spill client test now reads the shared INVENTORY_FULL text.
 - Known limit: World 1 keeps ground stacks in memory, so a server restart clears spills that are lying about (as it already does for dropped stacks).
 ## 2026-12-17 — Full bag: corpse loot stays on the body, "No inventory space"
 - Report: harvesting Sand Worm parts with a full bag said "Loot received" but nothing arrived.

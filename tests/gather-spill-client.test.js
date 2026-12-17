@@ -6,6 +6,7 @@ import { Progress, BAG_SLOTS, STORAGE_SLOTS } from '../src/systems/progress.js';
 import { Gathering } from '../src/systems/gather.js';
 import { GROUND, gatherRoomFor, groundPrivate } from '../src/data/groundItems.js';
 import { GROUND_ITEM_SIZE, groundItemMesh } from '../src/world/groundItemModel.js';
+import { INVENTORY_FULL } from '../src/systems/stacks.js';
 
 const src = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
@@ -51,7 +52,7 @@ test('a spill is told to the hunter, and still counts as gathered for the journa
     applyJournal: (e) => counted.push(e),
   };
   Gathering.prototype.onSpilled.call({ game }, [{ id: 'birch_logs', qty: 1 }]);
-  assert.match(toasts[0], /Inventory full: Birch logs dropped at your feet\. Only you can see it for 5 minutes\./);
+  assert.equal(toasts[0], `${INVENTORY_FULL}: Birch logs dropped at your feet. Only you can see it for 5 minutes.`);
   assert.deepEqual(counted, [{ id: 'birch_logs', n: 1 }]);
 });
 
