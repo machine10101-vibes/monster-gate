@@ -318,6 +318,83 @@ const paladin = {
   ],
 };
 
+const rogue = {
+  id: 'rogue',
+  name: 'Rogue',
+  blurb: 'A blade in the back, a step too quick to follow, or no one there at all.',
+  resource: 'stamina',
+  color: '#a98bff',
+  /** Every Rogue has this from the first day: it is the class, not a talent. */
+  passive: { id: 'backstab', name: 'Backstab', desc: 'Your melee blows deal double damage when you strike a foe from behind.' },
+  /** Taught by the class trainers in Oakhollow, Gilantre and Falenstine, for gold, once the hunter is level enough. */
+  trainer: [
+    { id: 'stealth', name: 'Stealth', level: 1, gold: 13, kind: 'active', shape: 'eye', look: ['blink', 'eye'], resource: 10, cd: 14, dur: 6, desc: 'Slip out of sight for 6 seconds. Monsters lose track of you, and your first blow from hiding lands as a backstab. Striking, or being struck, ends it.' },
+    { id: 'sinisterstrike', name: 'Sinister Strike', level: 2, gold: 22, kind: 'active', shape: 'execute', look: ['execute', 'spark'], resource: 12, cd: 4, power: 12, reach: 2.4, dot: 0.45, desc: 'A quick, vicious stab at the foe in front of you.' },
+    { id: 'gouge', name: 'Gouge', level: 3, gold: 37, kind: 'active', shape: 'bash', look: ['shieldbash', 'eye'], resource: 14, cd: 10, power: 6, reach: 2.3, dot: 0.4, stun: 1.8, desc: 'Rake at the eyes of the foe in front of you. It is stunned long enough for you to get behind it.' },
+    { id: 'ambush', name: 'Ambush', level: 5, gold: 85, kind: 'special', shape: 'execute', look: ['execute', 'eye'], resource: 20, cd: 8, power: 18, reach: 2.5, dot: 0.4, desc: 'A heavy blow. From hiding or from behind it lands half again as hard, and is always a critical.' },
+    { id: 'evasion', name: 'Evasion', level: 6, gold: 118, kind: 'special', shape: 'wall', look: ['bulwark', 'leap'], resource: 16, cd: 16, dur: 4, desc: 'For 4 seconds you slip most of every blow: damage taken drops by half.' },
+    { id: 'kidneyshot', name: 'Kidney Shot', level: 8, gold: 202, kind: 'special', shape: 'bash', look: ['shieldbash', 'execute'], resource: 18, cd: 12, power: 9, reach: 2.4, dot: 0.4, stun: 2.4, desc: 'A low, cruel blow that stuns the foe in front of you for more than 2 seconds.' },
+    { id: 'shadowstep', name: 'Shadowstep', level: 10, gold: 310, kind: 'special', shape: 'leap', look: ['blink', 'leap'], resource: 14, cd: 10, range: 10, desc: 'Vanish and step out behind the nearest foe, facing its back.' },
+    { id: 'fanofknives', name: 'Fan of Knives', level: 12, gold: 442, kind: 'special', shape: 'whirl', look: ['whirlwind', 'arrow'], resource: 22, cd: 8, power: 10, radius: 4.2, desc: 'Spin and throw a ring of knives into everything around you.' },
+    { id: 'cripplingpoison', name: 'Crippling Poison', level: 14, gold: 598, kind: 'special', shape: 'poison', look: ['packtactics', 'poison'], resource: 16, cd: 18, dur: 10, dps: 5, slow: 0.6, desc: 'Coat your blades for 10 seconds. Every blow poisons its victim and slows it.' },
+    { id: 'sprint', name: 'Sprint', level: 16, gold: 778, kind: 'special', shape: 'leap', look: ['warcry', 'leap'], resource: 12, cd: 18, dur: 5, desc: 'Run half again as fast for 5 seconds.' },
+    { id: 'eviscerate', name: 'Eviscerate', level: 19, gold: 1093, kind: 'special', shape: 'execute', look: ['cleave', 'execute'], resource: 24, cd: 9, power: 20, reach: 2.5, dot: 0.35, desc: 'A finishing cut. Much harder, and a critical, on a foe that is stunned or under 35% health.' },
+    { id: 'smokebomb', name: 'Smoke Bomb', level: 22, gold: 1462, kind: 'special', shape: 'cloud', look: ['toxiccloud', 'eye'], resource: 22, cd: 22, radius: 3.6, dur: 5, slow: 0.5, desc: 'Break a smoke bomb at your feet. Foes in the smoke are slowed, and you are hidden for as long as you stay inside it.' },
+    { id: 'bladeflurry', name: 'Blade Flurry', level: 25, gold: 1885, kind: 'special', shape: 'whirl', look: ['warcry', 'whirl'], resource: 22, cd: 18, dur: 6, desc: 'For 6 seconds your blades swing a quarter faster, and each blow that lands also cuts a second foe beside the first.' },
+    { id: 'vanish', name: 'Vanish', level: 28, gold: 2362, kind: 'special', shape: 'eye', look: ['blink', 'cloud'], resource: 18, cd: 30, dur: 5, desc: 'Disappear in the middle of a fight. Every foe forgets you for 5 seconds, and your next blow is a critical backstab.' },
+  ],
+  paths: [
+    {
+      id: 'assassin',
+      name: 'Assassin',
+      color: '#e2495f',
+      skills: [
+        { id: 'coldblood', name: 'Cold Blood', tier: 1, max: 1, cost: 1, kind: 'passive', shape: 'execute', look: ['execute', 'drop'], desc: 'Backstabs deal 20% more damage. +3% critical chance.' },
+        { id: 'honededge', name: 'Honed Edge', tier: 1, max: 2, cost: 1, kind: 'passive', shape: 'execute', look: ['keenedge', 'spark'], mods: { melee: 0.04 }, desc: 'Each rank: melee +4%.' },
+        { id: 'opportunist', name: 'Opportunist', tier: 2, max: 1, cost: 1, kind: 'passive', shape: 'bash', look: ['shieldbash', 'execute'], desc: 'Stunned and slowed foes take 15% more from your blades. Sinister Strike costs less stamina.' },
+        { id: 'cutthroat', name: 'Cutthroat', tier: 2, max: 2, cost: 1, kind: 'passive', shape: 'execute', look: ['keenedge', 'drop'], mods: { crit: 0.03 }, desc: 'Each rank: +3% critical chance.' },
+        { id: 'murderousintent', name: 'Murderous Intent', tier: 3, max: 1, cost: 1, kind: 'passive', shape: 'drop', look: ['execute', 'fire'], desc: 'Foes under 35% health take 20% more from your blades. +60 health.' },
+        { id: 'sealfate', name: 'Seal Fate', tier: 3, max: 1, cost: 1, kind: 'passive', shape: 'execute', look: ['cleave', 'mark'], desc: 'Ambush and Eviscerate strike with 6 more power and recover 25% faster.' },
+        { id: 'viletoxins', name: 'Vile Toxins', tier: 4, max: 3, cost: 1, kind: 'passive', shape: 'poison', look: ['pandemic', 'drop'], mods: { poisonBonus: 1, melee: 0.03 }, desc: 'Each rank: your poison deals 1 more damage a second and melee +3%.' },
+        { id: 'ruthless', name: 'Ruthlessness', tier: 4, max: 2, cost: 1, kind: 'passive', shape: 'drop', look: ['ragingblood', 'spark'], mods: { crit: 0.03, stamina: 6 }, desc: 'Each rank: +3% critical chance and +6 stamina.' },
+        { id: 'deathmark', name: 'Death Mark', tier: 5, max: 1, cost: 1, capstone: true, kind: 'special', shape: 'mark', look: ['execute', 'mark'], resource: 30, cd: 40, power: 28, range: 11, dur: 8, amp: 0.3, desc: 'Step out of nowhere behind the nearest foe and strike. For 8 seconds it is marked for death: it takes 30% more damage, and every blow you land on it counts as a backstab.' },
+      ],
+    },
+    {
+      id: 'swiftblade',
+      name: 'Swiftblade',
+      color: '#ffd866',
+      skills: [
+        { id: 'quickness', name: 'Quickness', tier: 1, max: 1, cost: 1, kind: 'passive', shape: 'leap', look: ['blink', 'leap'], desc: 'You run 8% faster and your blades swing 8% faster.' },
+        { id: 'fleetfooted', name: 'Fleet Footed', tier: 1, max: 2, cost: 1, kind: 'passive', shape: 'leap', look: ['fieldcraft', 'leap'], mods: { stamina: 8 }, desc: 'Each rank: +8 stamina.' },
+        { id: 'adrenaline', name: 'Adrenaline', tier: 2, max: 1, cost: 1, kind: 'passive', shape: 'heart', look: ['ragingblood', 'heart'], desc: 'Stamina returns 30% faster, and a dodge roll costs a third less.' },
+        { id: 'nimble', name: 'Nimble Fingers', tier: 2, max: 2, cost: 1, kind: 'passive', shape: 'spark', look: ['quickcast', 'spark'], mods: { haste: 0.04 }, desc: 'Each rank: skills recover 4% faster.' },
+        { id: 'relentless', name: 'Relentless Strikes', tier: 3, max: 1, cost: 1, kind: 'passive', shape: 'whirl', look: ['unrelenting', 'spark'], desc: 'Every third blow that lands gives back 8 stamina.' },
+        { id: 'acrobat', name: 'Acrobat', tier: 3, max: 1, cost: 1, kind: 'passive', shape: 'leap', look: ['disengage', 'shield'], desc: 'Sprint lasts 3 seconds longer. Sprint and Shadowstep recover 25% faster, and you take 5% less damage.' },
+        { id: 'lightningreflexes', name: 'Lightning Reflexes', tier: 4, max: 3, cost: 1, kind: 'passive', shape: 'spark', look: ['quickcast', 'chain'], mods: { haste: 0.03, crit: 0.02 }, desc: 'Each rank: skills recover 3% faster and +2% critical chance.' },
+        { id: 'secondwind', name: 'Second Wind', tier: 4, max: 2, cost: 1, kind: 'passive', shape: 'heart', look: ['fieldcraft', 'heart'], mods: { hp: 50, stamina: 6 }, desc: 'Each rank: +50 health and +6 stamina.' },
+        { id: 'thousandcuts', name: 'A Thousand Cuts', tier: 5, max: 1, cost: 1, capstone: true, kind: 'special', shape: 'whirl', look: ['bloodstorm', 'spark'], resource: 30, cd: 36, power: 9, radius: 3.2, dur: 3, desc: 'Become a blur. For 3 seconds you cut every foe near you again and again, and you move too fast to be struck.' },
+      ],
+    },
+    {
+      id: 'shadow',
+      name: 'Shadow',
+      color: '#8a7bd8',
+      skills: [
+        { id: 'shadowcloak', name: 'Cloak of Shadows', tier: 1, max: 1, cost: 1, kind: 'passive', shape: 'eye', look: ['blink', 'shield'], desc: 'Stealth lasts 3 seconds longer, and you move at full speed while hidden.' },
+        { id: 'softstep', name: 'Soft Step', tier: 1, max: 2, cost: 1, kind: 'passive', shape: 'shield', look: ['fieldcraft', 'shield'], mods: { dr: 0.02, hp: 40 }, desc: 'Each rank: 2% less damage taken and +40 health.' },
+        { id: 'premeditation', name: 'Premeditation', tier: 2, max: 1, cost: 1, kind: 'passive', shape: 'eye', look: ['markedprey', 'eye'], desc: 'Your first blow from hiding deals 30% more damage and gives back 10 stamina.' },
+        { id: 'elusive', name: 'Elusive', tier: 2, max: 2, cost: 1, kind: 'passive', shape: 'eye', look: ['sharpsight', 'leap'], mods: { crit: 0.03 }, desc: 'Each rank: +3% critical chance.' },
+        { id: 'nightstalker', name: 'Nightstalker', tier: 3, max: 1, cost: 1, kind: 'passive', shape: 'eye', look: ['blink', 'mark'], desc: 'Stealth and Vanish recover 30% faster.' },
+        { id: 'cheatdeath', name: 'Cheat Death', tier: 3, max: 1, cost: 1, kind: 'passive', shape: 'heart', look: ['stalwart', 'heart'], desc: '+100 health. Below 30% health you take 20% less damage.' },
+        { id: 'dirtytricks', name: 'Dirty Tricks', tier: 4, max: 3, cost: 1, kind: 'passive', shape: 'bash', look: ['retaliation', 'eye'], mods: { melee: 0.03, haste: 0.03 }, desc: 'Each rank: melee +3% and skills recover 3% faster.' },
+        { id: 'shadowveil', name: 'Shadow Veil', tier: 4, max: 2, cost: 1, kind: 'passive', shape: 'shield', look: ['steadfast', 'eye'], mods: { dr: 0.03, stamina: 6 }, desc: 'Each rank: 3% less damage taken and +6 stamina.' },
+        { id: 'shadowdance', name: 'Shadow Dance', tier: 5, max: 1, cost: 1, capstone: true, kind: 'special', shape: 'eye', look: ['blink', 'whirl'], resource: 30, cd: 45, dur: 8, desc: 'For 8 seconds you fight from the shadows: you stay hidden while you strike, and every blow lands as a backstab.' },
+      ],
+    },
+  ],
+};
+
 warrior.attributes = [
   { id: 'vitality', name: 'Vitality', max: 3, blurb: '+40 health each rank.', rankText: (n) => `+${n * 40} health` },
   { id: 'might', name: 'Might', max: 3, blurb: '+6% melee damage each rank.', rankText: (n) => `+${n * 6}% melee damage` },
@@ -366,6 +443,24 @@ paladin.weapons = [
   { id: 'smitearm', name: 'Smite', max: 3, blurb: 'Smite, Judgment, and holy healing grow 8% stronger each rank.', rankText: (n) => `+${n * 8}% holy power` },
 ];
 
+// A Rogue's attributes are ones the other classes already train (same ids, same effect), in a Rogue's order.
+rogue.attributes = [
+  { id: 'might', name: 'Might', max: 3, blurb: '+6% melee damage each rank.', rankText: (n) => `+${n * 6}% melee damage` },
+  { id: 'agility', name: 'Agility', max: 3, blurb: '+3% critical chance each rank.', rankText: (n) => `+${n * 3}% critical chance` },
+  { id: 'endurance', name: 'Endurance', max: 3, blurb: '+8 stamina each rank.', rankText: (n) => `+${n * 8} stamina` },
+  { id: 'vitality', name: 'Vitality', max: 3, blurb: '+40 health each rank.', rankText: (n) => `+${n * 40} health` },
+];
+
+// A Rogue's masteries go by the kind of one-handed weapon in the hand (ROGUE_MASTERY_WTYPE), not by fighting style.
+rogue.weapons = [
+  { id: 'daggers', name: 'Daggers', max: 3, blurb: 'Daggers hit 8% harder and crit 4% more each rank.', rankText: (n) => `+${n * 8}% dagger damage, +${n * 4}% crit` },
+  { id: 'blades', name: 'Swords', max: 3, blurb: 'One-handed swords hit 8% harder and swing 5% faster each rank.', rankText: (n) => `+${n * 8}% sword damage, +${n * 5}% speed` },
+  { id: 'maces', name: 'Maces', max: 3, blurb: 'One-handed maces and hammers hit 9% harder and shove farther each rank.', rankText: (n) => `+${n * 9}% mace damage, +${n * 10}% knockback` },
+];
+
+/** The catalog weapon type (gear.wtype) each Rogue mastery trains. */
+export const ROGUE_MASTERY_WTYPE = { daggers: 'dagger', blades: 'onesword', maces: 'hammer' };
+
 export const STYLE_LABEL = {
   swordshield: 'Sword & Shield',
   twohand: 'Two-Handed',
@@ -378,7 +473,7 @@ export const STYLE_LABEL = {
   tome: 'Spell Book',
 };
 
-export const CLASSES = { warrior, ranger, mage, paladin };
+export const CLASSES = { warrior, ranger, mage, paladin, rogue };
 
 export function attrDef(classId, id) {
   return (CLASSES[classId]?.attributes || []).find((a) => a.id === id) || null;
@@ -413,7 +508,7 @@ for (const cls of Object.values(CLASSES)) {
   }
 }
 
-export const CLASS_LIST = [warrior, ranger, mage, paladin];
+export const CLASS_LIST = [warrior, ranger, mage, paladin, rogue];
 
 /** Talents and capstones no longer exclude each other; kept for older callers. */
 export function rivalOf() {
