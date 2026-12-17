@@ -4787,3 +4787,8 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Not done, as asked: the extra ore and coal already in the player's bag were left there.
 - Tests: new tests/reconnect-bag.test.js (the 12 → 38 case, bag room, and the record reduced), plus a new MmoClient test. `npm test` 2104/2104; `cd server && npm test` 275/275; `npm run build` ok; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0.
 - Not checked: a live reconnect in the browser. Not merged or deployed.
+## 2026-12-17 — Published: reconnect bag fix (#639)
+- Rebased twice onto main. The second rebase met #638 (corpse loot on a full bag), which had already added a full-bag gathering check and its own `yieldOf`. Dropped this branch's duplicate (it would have replaced #638's method), and kept #638's `applyServerReward` return value alongside the reported overflow.
+- On the rebased branch: `npm test` 2113/2113; `cd server && npm test` 277/277; build ok; smoke ok; quest check exit 0. PR checks: test-and-build, verify, verify-xp-persistence success; Supabase Preview skipped.
+- Merged as squash 976a9580. GitHub Pages run succeeded; gh-pages "Publish Monster Gate 976a9580…". World 1 production verification succeeded. World 1 server not redeployed: no server/ files changed.
+- Not checked: a live reconnect in the browser after publishing.
