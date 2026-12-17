@@ -4675,3 +4675,18 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - PR #624 (head 2e556724): CI test-and-build, verify, verify-xp-persistence all success. Squash-merged as d0386ac4.
   - Merge commit checks: build-and-publish success, verify success, Supabase Preview success (local and live migration versions now agree). GitHub Pages deployment of gh-pages f3e8a974 ("Publish Monster Gate d0386ac4"): success. World 1 (Render) not redeployed: no server/ changes.
   - monstergate.online itself is not reachable from this sandbox, so the live page was not opened.
+
+### Cinderfall Dragonite armor · 2026-12-17 UTC
+
+- Source 3988c39ea6ac3a81ac6a51a633821702cb17785a on codex/dragonite-plate, based on d0386ac. The helm and shield share the same gold horns, luminous eyes and ivory fangs. The winged plate, spiked shoulders, clawed hands, knees and boots use the same Cinderfall palette. Stats, recipes and saves are unchanged.
+- The independent tester passed both builds, 76 targeted tests, health and two-client movement and chat. Six grids changed and the other 354 were identical. Checked the six catalog previews, character framing, 24 rigs and 2,144 local and remote frames. All 16 mixed metal combinations had separate leg and boot rows. Of 118 mixed pairs, the same 40 non-metal combinations shared cells as before, with nine sharing more and 31 fewer.
+- With a stowed shield the standard warrior went from 62,452 to 63,432 triangles and the HD warrior from 124,040 to 128,040. The glowing materials increased visible meshes from 15 to 26. No phone benchmark. Full suite and browser results will be recorded in the pull request.
+- Reflection after reviewing recent armor and gameplay failures. Adamite waist corners and Dragonite waist and shoulder trim lost support in the HD rounding pass. Propose a shared test that runs the isolated chest and upper arm through the real resampling pipeline and checks face contact for every metal set. Verify it on the first Dragonite draft and the corrected model before adoption. No rule change.
+- Awaiting visual review. No merge or production deployment.
+
+### 2026-12-17 UTC · Two-handed metal hammers
+
+- Implemented nine forged profiles in 3b3a290fda48bfe903eb1cc26b35658361955411 on codex/metal-mauls. The starter retains its previous iron template. Removed the duplicate iron override so the forge and hunter select the same new Iron Hammer. No changes to stats, inputs, crafting or character data.
+- Production build and two-client smoke passed. All nine profiles were unique and face-connected. All 57 other hammer models matched. The original model used 24,912 triangles. The new held models use 32,464 to 46,276 with the existing greedy mesher. Phone performance remains unmeasured.
+- Reflection on recent fitting and test failures. Add a shared model comparison helper that compares voxel buffers and placement data independently of the constructor. Verify against the original starter hammer and an intentionally changed cell. No policy change.
+- Full suite and village verification tracked in the review. Awaiting visual approval. No deployment.

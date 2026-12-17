@@ -1,3 +1,4 @@
+import { forgedMaul } from './twoHammersMetal.js';
 import * as THREE from 'three';
 import { VoxelModel, hash3, jitter, shade, mix } from '../engine/voxel.js';
 import { BUDGE } from '../data/budge.js';
@@ -11,6 +12,7 @@ import { foeTwoHammers } from './twoHammersFoe.js';
 import { trophiesFor, trophyShield, trophyBookCover } from './monsterTrophies.js';
 import { adamiteShield } from './armorAdamite.js';
 import { runeShield } from './armorRune.js';
+import { dragoniteShield } from './armorDragonite.js';
 import { jungleWeapons, jungleShield, jungleBook, JUNGLE_DUAL, JUNGLE_TALL, JUNGLE_EDGE, JUNGLE_SHIELD_SETS, JUNGLE_BOOK_SETS } from './weaponsJungle.js';
 import { METALS, METAL_SET_IDS } from '../data/metals.js';
 import { GEAR } from '../data/catalog.js';
@@ -1345,7 +1347,7 @@ const BUILDERS = {
       [`${m.id}sword`, () => sword(T, { guardHalf: 8, b: { z1: 86, w0: 9, tip: 0.82 } })],
       [`${m.id}greatsword`, () => metalGreatsword(KIT, m)],
       [`${m.id}spear`, () => spear(T, false)],
-      [`${m.id}hammer`, () => metalHammer(T)],
+      [`${m.id}hammer`, () => forgedMaul(KIT, m)],
       [`${m.id}onehammer`, () => metalHandHammer(KIT, T)],
       [`${m.id}pickaxe`, () => bigPick(metalPick(T, m.rank))],
       [`${m.id}hatchet`, () => metalHatchet(T, m.rank)],
@@ -1353,7 +1355,6 @@ const BUILDERS = {
   })),
   ironsword: () => sword(THEMES.iron, { guardHalf: 8, b: { z1: 86, w0: 9, tip: 0.82 } }),
   ironspear: () => spear(THEMES.iron, false),
-  ironhammer: ironHammer,
   pick: () => bigPick(ironPick()),
   fishrod: fishingPole,
   fishnet: fishingNet,
@@ -1464,6 +1465,7 @@ export function buildShieldModel(setId) {
   if (own) return own;
   if (setId === 'adamite') return adamiteShield(ctx());
   if (setId === 'rune') return runeShield(ctx());
+  if (setId === 'dragonite') return dragoniteShield(ctx());
   const T = themeOf(setId);
   const dark = T === THEMES.dark || T === THEMES.frost || T === THEMES.volcanum;
   const c = ctx();
