@@ -726,7 +726,7 @@ export class MmoClient {
     if (msg.type === 'rift_left') return;
     if (msg.type === 'reward_snapshot') {
       // What this game has earned less spent that World 1 has not been told yet: the snapshot is read with it.
-      this.rewardSnapshot = { ...msg, pendingGold: this.unsentGold() };
+      this.rewardSnapshot = { ...msg, pendingGold: this.unsentGold(), pendingSpend: this.unsentSpend() };
       this.applyRewardSnapshot();
       return;
     }
@@ -1533,6 +1533,12 @@ export class MmoClient {
   /** Earned less spent gold not yet sent to World 1. */
   unsentGold() {
     return (this.earnBatch || 0) - (this.spendBatch?.gold || 0);
+  }
+
+  /** Goods and materials used, sold or dropped in this game and not yet sent to World 1. */
+  unsentSpend() {
+    const b = this.spendBatch;
+    return { goods: { ...(b?.goods || {}) }, materials: { ...(b?.materials || {}) } };
   }
 
   queueFlush(ms = 1200) {

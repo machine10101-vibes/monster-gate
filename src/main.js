@@ -118,6 +118,7 @@ import { Catalog } from './ui/catalog.js';
 import { Gathering } from './systems/gather.js';
 import { tickBuryGraves } from './systems/buryFx.js';
 import { GOODS, LEVEL_SKILLS } from './data/gathering.js';
+import { squareBagWithRecord } from './systems/rewardSync.js';
 import { boostedXp } from './data/statOverrides.js';
 import { applyResourcePoints, updateGatherSites } from './world/gatherSite.js';
 import { MONSTERS, MATERIALS, GEAR_DROPS, gearById, gearSalePrice } from './data/catalog.js';
@@ -4916,8 +4917,7 @@ class Game {
     if (snapshot.join && this.progress.gold > serverGold) this.mmo?.reportEarn?.(this.progress.gold - serverGold);
     this.progress.data.gold = Math.max(this.progress.gold, serverGold);
     this.progress.data.xp = mergeCounts(this.progress.data.xp, snapshot.xp);
-    this.progress.data.goods = mergeCounts(this.progress.data.goods, snapshot.goods);
-    this.progress.data.materials = mergeCounts(this.progress.data.materials, snapshot.materials);
+    squareBagWithRecord(this.progress, snapshot, (kind, id, n) => this.mmo?.reportSpend?.(kind, id, n));
     this.progress.data.riftClearAt = Math.max(Number(this.progress.data.riftClearAt) || 0, Number(snapshot.riftClearAt) || 0);
     this.progress.data.crafted = { ...(this.progress.data.crafted || {}) };
     for (const [id, owned] of Object.entries(snapshot.crafted || {})) if (owned) this.progress.data.crafted[id] = true;
@@ -4964,7 +4964,12 @@ class Game {
       if (reward.kind === 'good' && reward.source === 'gather') this.applyJournal(this.journal?.onGather(String(reward.id), added));
     }
     if (added > 0) noteLoot(reward.kind === 'material' ? 'material' : 'good', String(reward.id), added);
-    if (added < amount) this.hud.toast(INVENTORY_FULL, 1800);
+    if (added < amount) {
+      this.hud.toast(INVENTORY_FULL, 1800);
+      // World 1 has already put the whole reward on its record of this hunter. Take off what the bag could not
+      // hold, or it comes back past the bag's room on the next sign-in (src/systems/rewardSync.js).
+      if (reward.kind === 'good' || reward.kind === 'material') this.mmo?.reportSpend?.(reward.kind, String(reward.id), amount - added);
+    }
     return added > 0;
   }
 
