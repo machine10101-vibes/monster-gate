@@ -21,7 +21,7 @@ export function stackMaxOf(id) {
 }
 export const STORAGE_MAX_STACK = 99;
 export const BAG_SLOTS = 40;
-export const INVENTORY_FULL = 'Inventory full';
+export const INVENTORY_FULL = 'No inventory space';
 
 /** How many inventory slots a total occupies. Gear is always one. */
 export function stackSlots(n, max = MAX_STACK) {

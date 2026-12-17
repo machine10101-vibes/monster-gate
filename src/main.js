@@ -119,6 +119,7 @@ import { Catalog } from './ui/catalog.js';
 import { Gathering } from './systems/gather.js';
 import { tickBuryGraves } from './systems/buryFx.js';
 import { GOODS, LEVEL_SKILLS } from './data/gathering.js';
+import { squareBagWithRecord } from './systems/rewardSync.js';
 import { boostedXp } from './data/statOverrides.js';
 import { applyResourcePoints, updateGatherSites } from './world/gatherSite.js';
 import { MONSTERS, MATERIALS, GEAR_DROPS, gearById, gearSalePrice } from './data/catalog.js';
@@ -3516,7 +3517,7 @@ class Game {
       this.applyGear();
       if (gg) this.hud.toast(`Earned: ${gg.name}`, 2800);
     } else if (result === 'full' && announce) {
-      this.hud.toast(`${INVENTORY_FULL} Your quest reward waits for you.`, 3200);
+      this.hud.toast(`${INVENTORY_FULL}. Your quest reward waits for you.`, 3200);
     }
     return result;
   }
@@ -3899,7 +3900,14 @@ class Game {
   takeFromBody(c, which) {
     if (this.player?.dead || !c?.loot) return;
     if (c.loot.server) {
-      this.mmo?.lootCorpse?.(c.loot.corpseId, which);
+      // World 1 takes only what fits in the bag and leaves the rest on the body for everyone to see.
+      const wanted = which === 'all' ? c.loot.items : c.loot.items.filter((it) => it.i === which);
+      const room = this.progress.roomForBody(wanted);
+      if (wanted.length && !wanted.some((it) => room[it.i] > 0)) {
+        this.hud.toast(INVENTORY_FULL, 1800);
+        return;
+      }
+      this.mmo?.lootCorpse?.(c.loot.corpseId, which, room);
       return;
     }
     const items = c.loot.items;
@@ -4921,8 +4929,7 @@ class Game {
     if (snapshot.join && this.progress.gold > serverGold) this.mmo?.reportEarn?.(this.progress.gold - serverGold);
     this.progress.data.gold = Math.max(this.progress.gold, serverGold);
     this.progress.data.xp = mergeCounts(this.progress.data.xp, snapshot.xp);
-    this.progress.data.goods = mergeCounts(this.progress.data.goods, snapshot.goods);
-    this.progress.data.materials = mergeCounts(this.progress.data.materials, snapshot.materials);
+    squareBagWithRecord(this.progress, snapshot, (kind, id, n) => this.mmo?.reportSpend?.(kind, id, n));
     this.progress.data.riftClearAt = Math.max(Number(this.progress.data.riftClearAt) || 0, Number(snapshot.riftClearAt) || 0);
     this.progress.data.crafted = { ...(this.progress.data.crafted || {}) };
     for (const [id, owned] of Object.entries(snapshot.crafted || {})) if (owned) this.progress.data.crafted[id] = true;
@@ -4936,17 +4943,18 @@ class Game {
     }
   }
 
+  /** Applies a World 1 reward. Returns false when none of it reached the bag (no inventory space). */
   applyServerReward(reward) {
-    if (!reward || !this.progress || !(Number(reward.amount) > 0)) return;
+    if (!reward || !this.progress || !(Number(reward.amount) > 0)) return false;
     const amount = Math.floor(Number(reward.amount));
-    if (reward.kind === 'gold') { this.worldGold(amount); return; }
+    if (reward.kind === 'gold') { this.worldGold(amount); return true; }
     if (reward.kind === 'xp') {
       // World 1 already applied the double XP multiplier to what it saved and sent.
       const levelled = this.progress.addXp(String(reward.id), amount, { raw: true });
       // The same level-up as any other: banner, toast and the burst in the world that nearby hunters see too.
       if (levelled && this.gather?.levelUp && LEVEL_SKILLS[String(reward.id)]) this.gather.levelUp(String(reward.id), levelled);
       else if (levelled) this.hud.banner('Level up', `${reward.id} ${levelled}`, 2600);
-      return;
+      return true;
     }
     if (reward.kind === 'gear') {
       if (this.progress.grantFound(String(reward.id))) {
@@ -4954,8 +4962,11 @@ class Game {
         this.itemsChanged();
         noteLoot('gear', String(reward.id), 1);
         this.hud.toast(`Found ${String(reward.id)}!`, 2200);
-      } else if (!this.progress.crafted(String(reward.id))) this.hud.toast(INVENTORY_FULL, 1800);
-      return;
+        return true;
+      }
+      if (this.progress.crafted(String(reward.id))) return true;
+      this.hud.toast(INVENTORY_FULL, 1800);
+      return false;
     }
     let added = 0;
     if (reward.kind === 'good') added = this.progress.addGood(String(reward.id), amount);
@@ -4965,7 +4976,13 @@ class Game {
       if (reward.kind === 'good' && reward.source === 'gather') this.applyJournal(this.journal?.onGather(String(reward.id), added));
     }
     if (added > 0) noteLoot(reward.kind === 'material' ? 'material' : 'good', String(reward.id), added);
-    if (added < amount) this.hud.toast(INVENTORY_FULL, 1800);
+    if (added < amount) {
+      this.hud.toast(INVENTORY_FULL, 1800);
+      // World 1 has already put the whole reward on its record of this hunter. Take off what the bag could not
+      // hold, or it comes back past the bag's room on the next sign-in (src/systems/rewardSync.js).
+      if (reward.kind === 'good' || reward.kind === 'material') this.mmo?.reportSpend?.(reward.kind, String(reward.id), amount - added);
+    }
+    return added > 0;
   }
 
   ensureRemote(id, name) {

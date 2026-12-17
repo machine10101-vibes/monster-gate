@@ -730,3 +730,22 @@ test('gold earned and spent is mirrored to World 1, kept while out of reach, and
   assert.equal(client.unsentGold(), 0, 'nothing or less than nothing is never reported');
   client.dispose();
 });
+
+test('ore and coal used while World 1 is out of reach are read into the join snapshot', async () => {
+  const view = stubView();
+  const client = new MmoClient({ character: { name: 'Ann' }, wallet: { kind: 'account' } }, view, {
+    url: 'ws://world.test', WebSocket: FakeSocket, token: 'ann-token', guest: false, fetch: okFetch(),
+  });
+  client.reportSpend('good', 'iron_ore', 26);
+  client.reportSpend('good', 'coal', 31);
+  client.reportSpend('material', 'budgescale', 2);
+  client.connect();
+  await new Promise((r) => setTimeout(r, 20));
+  client.ws.push({ v: 1, type: 'welcome', protocol: 1, tickHz: 15, resumeToken: 'r1', you: { id: 'u_ann', name: 'Ann', guest: false } });
+  client.ws.push({ v: 1, type: 'reward_snapshot', join: true, gold: 0, xp: {}, goods: { iron_ore: 38, coal: 44 }, materials: {}, crafted: {} });
+  assert.deepEqual(client.rewardSnapshot.pendingSpend, { goods: { iron_ore: 26, coal: 31 }, materials: { budgescale: 2 } });
+  client.flushSpend();
+  const spend = client.ws.sent.map((f) => parseFrame(f)).find((m) => m.type === 'inv_spend');
+  assert.deepEqual(spend.goods, { iron_ore: 26, coal: 31 }, 'the waiting spend is still sent after the snapshot');
+  client.dispose();
+});

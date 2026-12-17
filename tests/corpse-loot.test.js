@@ -51,9 +51,10 @@ test('right-click opens a body\'s loot and otherwise still evades; F opens the n
 
 test('on World 1 the client asks the server and a party sees Roll instead of Take', () => {
   const main = src('../src/main.js');
-  assert.match(main, /if \(c\.loot\.server\) \{\s*this\.mmo\?\.lootCorpse\?\.\(c\.loot\.corpseId, which\);\s*return;/);
+  assert.match(main, /if \(c\.loot\.server\) \{[\s\S]*?this\.mmo\?\.lootCorpse\?\.\(c\.loot\.corpseId, which, room\);\s*return;/);
   for (const t of ['corpse', 'corpse_update', 'corpse_gone']) assert.match(src('../src/net/mmo.js'), new RegExp(`msg\\.type === '${t}'`));
-  assert.match(src('../src/net/mmo.js'), /encode\('loot_corpse', \{ corpse_id: String\(corpseId\), index: which === 'all' \? 'all' : Number\(which\) \}\)/);
+  assert.match(src('../src/net/mmo.js'), /const frame = \{ corpse_id: String\(corpseId\), index: which === 'all' \? 'all' : Number\(which\) \};/);
+  assert.match(src('../src/net/mmo.js'), /encode\('loot_corpse', frame\)/);
   const win = src('../src/ui/lootWindow.js');
   assert.match(win, /take\.textContent = loot\.party \? 'Roll' : 'Take';/);
   assert.match(win, /all\.textContent = loot\.party \? 'Roll for all' : 'Loot all';/);

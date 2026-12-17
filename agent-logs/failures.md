@@ -2212,6 +2212,13 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Root cause: the probe, not the game. Returning a live Three.js object from the page took the page down. With only plain numbers returned, the same steps ran clean. Evade and attack in Oakhollow were fine in the same run.
 - Retry reason / outcome: rewrote the probe step to return coordinates only; walk, evade and attack checks passed.
 
+### 2026-12-17 13:02 UTC · Volcanum Wing · iterations 1–2
+
+- First sculpt had 13 face-connected components. Diagonal tips tapered below a voxel. Adjusting radii and lengths left 3, then 5 components in intermediate probes. Shortened the fourth wing hook independently, keeping the others full length. One component verified, regression test added.
+- Browser baseline raised AssertionError on attack [true, attack, false, true]. The prior harness expected no shield on the back and used an invalid armor prefix. Switched to volc gear IDs and checked the actual held two-handed axe and free shield hand. Retry tracked in PR.
+- Comparison assembly reported Input file is missing: game-axe-skull.png. The detail render was still running. Waited for the renderer to finish before rebuilding the boards.
+- Concurrent baseline and modified browser sessions both reported Page.wait_for_function: Target crashed. Cause unconfirmed, possibly resource contention with the full suite and rendering. Retrying serially after rendering, with browser outcome in PR.
+
 ### Rogue release merge · 2026-12-17 UTC
 
 - Merging origin/main: `failures.md` and `progress.md` conflicted. The resolver script's assertion failed on `failures.md` ("AssertionError", the regex did not match that block), but the next command in the same shell line committed the merge anyway, with the markers in the file. Root cause: the commit was chained with `;` after a failing step. Retry: removed the three marker lines by hand, keeping both sides, and checked with grep that no markers remain in either file. Outcome: fixed in the next commit, before any push.
@@ -2223,3 +2230,7 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - 3. Two-browser harness: pickup refused `ground_dead`. Root cause: a World 1 monster killed Ann during the 5-minute clock skip and she respawned elsewhere. Fix: `startWorld({ monsters: [] })` for this check.
 - 4. Full `npm test`: social.test.js "friend request, accept, decline, remove, and presence" `waitUntil timeout` once. Unrelated to this change; passed 6/6 alone and on the full re-run. Probably a timing flake under load.
 - Reflection: failures 1 and 3 both come from skipping the server clock in tests. Proposal (needs human approval): a shared `skipClock(srv, ms)` test helper that also refreshes every session's `last` and pauses monster AI.
+### Extra iron ore and coal after a reconnect · 2026-12-17 UTC
+
+- Iteration 1, diagnosis. Player report: after a brief connection drop, the bag held far more iron ore and coal than before, past its room. Account save history (hunter_account_save_history) shows iron ore 12 → 38 and coal 13 → 44 between the 12:22:15 and 12:22:45 UTC saves. World 1 redeployed at 12:24:30 (#635), after the jump, so the drop was the player's own connection. Root cause: on every (re)join World 1 sends its record of the hunter (reward_snapshot) and `syncServerRewardState` set each good to the larger of the bag and the record. It ignored spends still waiting to be sent (gold already accounted for them; goods did not). It also ignored bag room. And rewards the bag could not hold stayed on the record. The smelted ore and coal the record still counted came back past the bag's room. Which earlier smelt reports never reached the record is not proven: the inv_spend mirror is dropped silently when World 1's market bucket is empty, and a send into a socket that is dead but still open is lost. Outcome: fixed on the client (see progress.md). The silent server-side drop was not changed.
+- The session worker restarted mid-task (time not recorded). The working tree was intact. Re-checked `git status` and continued.
