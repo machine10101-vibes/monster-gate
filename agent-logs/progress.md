@@ -4787,3 +4787,8 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Not done, as asked: the extra ore and coal already in the player's bag were left there.
 - Tests: new tests/reconnect-bag.test.js (the 12 → 38 case, bag room, and the record reduced), plus a new MmoClient test. `npm test` 2104/2104; `cd server && npm test` 275/275; `npm run build` ok; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0.
 - Not checked: a live reconnect in the browser. Not merged or deployed.
+
+## 2026-12-17 — Full-bag corpse loot: merged and live
+- PR #638 squash-merged as 4da659ba. Pages publish and World 1 production verification succeeded.
+- World 1 Render deploy dep-dci090k0916s73epei70 is live on 976a9580. That is main HEAD, which also carries #639
+  (another session's reconnect/bag fix). On combined main: npm test 2113/2113, server npm test 277/277.
