@@ -41,6 +41,18 @@ function ensureHost() {
   return host;
 }
 
+/**
+ * Puts the on-screen notice line (#toast) in the same lower-left column as the received items, so
+ * both read as plain text in one spot above the chat. Called whenever a notice is shown.
+ */
+export function mountToast() {
+  const el = ensureHost();
+  const toast = typeof document === 'undefined' ? null : document.getElementById('toast');
+  if (!el || !toast) return;
+  if (toast.parentElement !== el) el.appendChild(toast);
+  placeAboveChat();
+}
+
 /** Keeps the stack directly above the chat window, wherever the layout put it. */
 function placeAboveChat() {
   const el = ensureHost();
@@ -83,7 +95,7 @@ export function noteLoot(kind, id, amount = 1) {
   label.textContent = `${nameOf(kind, id)} x ${n}`;
   card.append(pic, label);
   el.appendChild(card);
-  while (el.children.length > MAX_CARDS) el.firstChild.remove();
+  while (el.querySelectorAll('.loot-card').length > MAX_CARDS) el.querySelector('.loot-card').remove();
   placeAboveChat();
   setTimeout(() => card.classList.add('out'), LIFE_MS - 500);
   setTimeout(() => card.remove(), LIFE_MS);

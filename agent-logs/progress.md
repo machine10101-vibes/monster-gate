@@ -4710,3 +4710,9 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - World 1 server: no redeploy. The changed files (src/entities/humanoid.js, src/entities/weaponModels.js) are client-only; nothing under server/ imports them. /healthz returns 200.
 - The force push to replace the merged #613 history on ccr-80cef709-3xdis5 was refused, so the work went out on a new claude/hip-carry-* branch.
 - Not checked in a live browser session after publishing.
+## 2026-12-17 — Notice line moved to the lower left, text only
+- Request: the centre-screen notification box should be plain text, in the same lower-left spot as the received-item entries.
+- Change: `mountToast()` (src/ui/lootFeed.js) moves #toast into the #loot-feed column above the chat; hud.toast() and hud.notice() call it. `:root #loot-feed #toast` (src/style.css) removes the box, border, frame image and shadow, and uses the item-name type (12px, cream, dark outline). It is the lowest line, next to the chat.
+- Checked in headless Chromium on the real page CSS: parent is #loot-feed, background transparent, border 0, no border-image or shadow. A received-item entry and a notice sit in one column at left 8, the notice directly below.
+- `npm test` 2056/2056; `cd server && npm test` 275/275; `npm run build` ok; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0.
+- Not checked: in a full live game session, or with the chat window moved or hidden (it falls back to the left edge, 190px up). Not merged or deployed.
