@@ -4692,6 +4692,13 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 
 - Changed the shared gold deposit Mining requirement from 40 to 30. Gold smelting and +3 upgrades still require Smithing 40; gold spawn odds and rewards are unchanged.
 - Ten focused tests passed, including a World 1 WebSocket check that refuses a level 29 hunter, then awards and saves gold ore at level 30. The client Mining and Smithing unlock tests cover the separate thresholds. Release checks are tracked in the pull request.
+## 2026-12-16 — Published: hip carry for one-handed swords and maces (#622)
+- Rebased onto main 3b38d98a (#621). The only conflicts were in the agent-logs files; both sides were kept. On the rebased branch: `npm test` 2029/2029; `cd server && npm test` 274/274; `npm run build` ok; `node server/scripts/smoke.mjs` "smoke ok: two clients … /healthz ok"; `node tests/quest-check.mjs` exit 0.
+- PR #622 checks: test-and-build success, verify success; Supabase Preview skipped (no migrations). Merged as squash 3ac152c7.
+- GitHub Pages: run 49814777049 succeeded. gh-pages = 984412b2 "Publish Monster Gate 3ac152c7…". World 1 production verification run 49814777217 succeeded.
+- World 1 server: no redeploy. The changed files (src/entities/humanoid.js, src/entities/weaponModels.js) are client-only; nothing under server/ imports them. /healthz returns 200.
+- The force push to replace the merged #613 history on ccr-80cef709-3xdis5 was refused, so the work went out on a new claude/hip-carry-* branch.
+- Not checked in a live browser session after publishing.
 ## 2026-12-12 — One leveling pace for every skill
 - Request: "make sure the leveling of skills seems right and are equally challenging to level as well as incrementally increasing leveling difficulty". Branch `claude/project-thread-a65ovn`.
 - Audit: new `tools/progression-audit.mjs` costs every skill from the game's data (XP awards, action times, chances, node respawns, unlocks). Before: hours of efficient play to 99 ranged from 28 h (Fishing) and 42 h (Woodcutting) to 940 h (Smithing), 1,000 h (Agility) and 6,600 h (Spirit). Agility, Stamina and Spirit paid flat XP, so later levels took ~10% longer each, forever; Smithing and Fletching paid no more for high bars than for iron.
