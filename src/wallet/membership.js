@@ -231,9 +231,10 @@ export async function buyCharacterSlot(session, game) {
 }
 
 /**
- * Buy a riding stable mount with crypto, the way a character slot is bought: $5 for the Bay Riding Horse, $15 for the
- * Alpha Warhorse, in KLV, CRO, SOL or DASH, in the same pay window. A paid mount belongs to the account. Resolves to
- * the account's mounts (['horse', 'alpha']) or false when the window is closed without a purchase.
+ * Buy a riding stable mount with crypto, the way a character slot is bought: $5 for the Bay Riding Horse or $15 for
+ * the Alpha Warhorse in KLV, CRO, SOL or DASH; $10 for a token warhorse, in its own token only (the window offers no
+ * other). A paid mount belongs to the account. Resolves to the account's mounts (['horse', 'alpha', 'dash'] ...) or false when the window is closed
+ * without a purchase.
  */
 export async function buyMountWithCrypto(session, game, mountId) {
   if (!MOUNTS[mountId]) return false;
@@ -250,7 +251,14 @@ export async function buyMountWithCrypto(session, game, mountId) {
   return openPayWindow(currentSession, game, status, mountProduct(mountId));
 }
 
-/** The mounts this account has paid for: ['horse', 'alpha'] in the order they were made, or null if unknown. */
+/** How many of each token warhorse the stable can still sell ({ dash: 37, ... }), or null if unknown. */
+export async function mountStock(session) {
+  const result = await post(session, { op: 'mount-stock' });
+  const stock = result.data?.stock;
+  return stock && typeof stock === 'object' ? stock : null;
+}
+
+/** The mounts this account has paid for (['horse', 'alpha', 'dash'] ...) in the stable's order, or null if unknown. */
 export async function accountMounts(session) {
   const result = await post(session, { op: 'mounts' });
   return Array.isArray(result.data?.mounts) ? result.data.mounts : null;
@@ -317,14 +325,16 @@ function openPayWindow(session, game, status, product) {
     let paymentInFlight = false;
     let paymentHash = '';
     let pollCount = 0;
-    let payChain = readPayChain();
+    /** A token warhorse is sold for its own token only: the window offers that one and no other. */
+    const onlyChain = mount?.chain && CHAIN_UI[mount.chain] ? mount.chain : null;
+    let payChain = onlyChain || readPayChain();
     const chainRates = {};
     const chainWallets = { cro: '', sol: '' };
     let chainQuoteLoading = false;
     /** DASH: the player opened DashPay (or showed the QR code) for the current quote, so the vault is watched. */
     let dashWatching = false;
     const pendingPayment = readPending(currentSession, product);
-    if (pendingPayment) {
+    if (pendingPayment && (!onlyChain || pendingPayment.chain === onlyChain)) {
       payChain = pendingPayment.chain;
       if (pendingPayment.chain === 'dash') {
         quote = pendingPayment.quote;
@@ -666,7 +676,7 @@ function openPayWindow(session, game, status, product) {
     payWithRow.setAttribute('role', 'radiogroup');
     payWithRow.setAttribute('aria-label', 'Payment token');
     const chainButtons = new Map();
-    for (const id of ['klv', 'cro', 'sol', 'dash']) {
+    for (const id of onlyChain ? [onlyChain] : ['klv', 'cro', 'sol', 'dash']) {
       const token = TOKENS[id];
       const button = node('button', `mg-gatepass-paychip mg-gatepass-paychip-${id}`);
       button.type = 'button';
@@ -1172,10 +1182,10 @@ function openPayWindow(session, game, status, product) {
       if (chainWallets[payChain]) loadChainQuote();
     };
     const switchChain = (id) => {
-      if (id === payChain || settled || paymentInFlight || !CHAIN_UI[id]) return;
+      if (id === payChain || settled || paymentInFlight || !CHAIN_UI[id] || (onlyChain && id !== onlyChain)) return;
       if (pollTimer) clearTimeout(pollTimer);
       payChain = id;
-      storePayChain(id);
+      if (!onlyChain) storePayChain(id);
       quote = null;
       paymentHash = '';
       dashWatching = false;

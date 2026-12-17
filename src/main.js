@@ -179,7 +179,7 @@ import { exitGameFullscreen, fullscreenSupported, guardTouchZoom, isFullscreen, 
 import { clearRotationRecovery, consumeRotationRecovery, isRotationRecoveryPending, rememberRotationRecovery, screenOrientation } from './engine/rotationRecovery.js';
 import { openLegacyBridge, runLegacySaveBridge } from './systems/savebridge.js';
 import { INVENTORY_FULL } from './systems/stacks.js';
-import { accountMounts, buyMountWithCrypto, ensureMembership } from './wallet/membership.js';
+import { accountMounts, buyMountWithCrypto, ensureMembership, mountStock } from './wallet/membership.js';
 import { captureReferralFromUrl } from './referral/capture.js';
 import { healCap, scaleHeal } from './data/healing.js';
 import './landing/portal.css';
@@ -5541,6 +5541,21 @@ class Game {
     this.stableMaster = { npcName: npc?.name || def.name, x: npc?.x, z: npc?.z };
     this.hud.openPanel('ridingStable', this, { stable: this.stableMaster });
     this.audio.select?.();
+    this.refreshMountStock();
+  }
+
+  /**
+   * How many of each token warhorse the stable can still sell, asked of the server for the panel (signed-in email
+   * accounts only: nobody else can pay in crypto). The panel repaints when the answer comes.
+   */
+  refreshMountStock() {
+    const session = readAccount();
+    if (!(session?.kind === 'email' && session.userId) || this.wallet?.kind === 'guest') return;
+    mountStock(session).then((stock) => {
+      if (!stock) return;
+      this.mountStock = stock;
+      this.repaintRidingStable?.();
+    }).catch(() => {});
   }
 
   /** Garrow Halden saddles a horse for gold. The new horse is the one the Mount key calls. */
@@ -5561,13 +5576,14 @@ class Game {
   }
 
   /**
-   * Pay for a mount in crypto (KLV, CRO, SOL or DASH) in the pay window, the way a character slot is bought: $5 for the
-   * Bay Riding Horse, $15 for the Alpha Warhorse. The hunter's level still decides when the stable sells it. A paid
-   * mount belongs to the account, so the hunter's other characters get it too (see syncAccountMounts).
+   * Pay for a mount in crypto in the pay window, the way a character slot is bought: $5 for the Bay Riding Horse or $15
+   * for the Alpha Warhorse in KLV, CRO, SOL or DASH; $10 for a token warhorse, in its own token only, while its run of
+   * 100 lasts. The hunter's level still decides when the stable sells it. A paid mount belongs to the account, so the
+   * hunter's other characters get it too (see syncAccountMounts).
    */
   async buyMountWithCrypto(id) {
     if (this.player?.dead || this.cryptoMountOpen) return false;
-    const why = this.progress.buyMountBlock(id, { crypto: true });
+    const why = this.progress.buyMountBlock(id, { crypto: true, left: this.mountStock?.[id] });
     if (why) {
       this.hud.toast(why, 1600);
       return false;
@@ -5592,6 +5608,7 @@ class Game {
       return false;
     } finally {
       this.cryptoMountOpen = false;
+      if (MOUNTS[id]?.supply) this.refreshMountStock();
     }
   }
 
