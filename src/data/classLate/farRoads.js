@@ -238,3 +238,68 @@ export const PALADIN_FAR = {
       journal: 'Ser Aldous listened to all six watches. He says I went to relieve them and found they were not waiting for me. That is the lesson under the lesson, and he wants it remembered when he hands me an order that is only paper.' },
   ],
 };
+
+export const ROGUE_FAR = {
+  id: 'rogue-long-way', name: 'The Long Way Round', series: 'The Quiet Trade', kind: 'quest', classId: 'rogue',
+  points: 3, giver: 'Sabine Farrow', giverNpc: 'gtr_rogue', requires: ['rogue-bones'], minLevel: 70, level: 72, size: 3,
+  blurb: 'An elf heard you coming, and told Sabine. There are others who watch without being seen, on both continents. Sabine wants them met, and she wants you to walk up to each one from the front.',
+  opening: 'Sabine had a letter from Thalindel, written on a leaf, which she said was showing off. Yaviel Softstep had heard my left boot. Sabine said she had been telling me about that boot for years, and that the elf had also sent a list.',
+  steps: [
+    { id: 'sabine-list', kind: 'talk', npc: 'gtr_rogue', objective: 'Ask Sabine about the list from Thalindel',
+      lines: [
+        'People who watch and are not seen. They are no pupils of ours. Same habit, different hands. A warden in a tower at Silverleaf. A scout in Thalindel. An elder in Elandor who says nothing walks her road unseen.',
+        'Go and be seen by them. On purpose, from the front. You have spent seventy levels learning to come up behind. I want to know whether you can still walk up to a person.',
+      ],
+      journal: 'Yaviel sent Sabine a list of people who watch without being seen: the warden at Silverleaf, Yaviel herself in Thalindel, an elder in Elandor. They are no pupils of ours. I am to be seen by each of them, on purpose, from the front.' },
+    { id: 'neck', kind: 'visit', spot: 'mistwood-neck', objective: 'Walk Mistwood Neck in the open, toward Silverleaf',
+      journal: 'I walked the middle of the Neck in daylight with my hood down. It was harder than the Canopy. I kept wanting the tree line. Somewhere ahead a warden in a tower was watching me the whole way, as he once watched Sabine.' },
+    { id: 'silverleaf', kind: 'visit', spot: 'silverleaf', objective: 'Come into Silverleaf by the front',
+      journal: 'Thalion was at the foot of his tower when I came in. He raised a hand. I raised mine. Neither of us said anything. I think that was the goodbye Sabine owes him, delivered.' },
+    { id: 'cats', kind: 'kill', types: ['tiger', 'raptor'], count: 6, objective: 'Slay 6 Bengal Tigers or Battle Raptors on Mistwood Neck',
+      lines: [
+        'The tigers on the Neck saw me in the open and came on anyway. Good. I have not forgotten how to be early.',
+        'Six. From behind, all of them. Walking in the open is for people. For the rest, the old rules hold.',
+      ] },
+    { id: 'merrow', kind: 'talk', npc: 'merrow-shore', objective: 'Ask Captain Merrow for a crossing to the west of Casindora',
+      lines: [
+        'Hood down. I can see your face. I have carried you all these years and I would have walked past you in the street.',
+        'I shall forget it again by Falenstine, if that suits. It is no trouble. I forget things for a living.',
+      ],
+      journal: 'Merrow saw my face for the first time and said he would have walked past me in the street. He has offered to forget it again by Falenstine. He says he forgets things for a living.' },
+    { id: 'hollow', kind: 'visit', spot: 'quagmire-hollow', objective: 'Cross the marsh at Quagmire Hollow on the way to Thalindel',
+      journal: 'Mud to the shin and reeds to the shoulder. Every step sucks and every bird goes up. There is no walking quietly here. I stopped trying, and went faster.' },
+    { id: 'thalindel', kind: 'visit', spot: 'thalindel', objective: 'Walk into Thalindel where Yaviel can hear you',
+      journal: 'I came in by the road and set both boots down evenly, on purpose. It took thought. I have walked on the left one harder all my life, and never knew.' },
+    { id: 'yaviel', kind: 'talk', npc: 'cas_thalindel_yaviel', objective: 'Speak with Yaviel Softstep in Thalindel',
+      lines: [
+        'Both boots the same. You practised. It will not last. In a month you will lean left again and I shall know you by it. I do not mind.',
+        'There are crocodiles in the marsh at Mirewatch that lie quieter than either of us. Go and be humbled by them. Then go north to Elandor. Caelith is expecting you. She is expecting everybody.',
+      ],
+      journal: 'Yaviel heard that I had practised setting both boots down evenly. She says it will not last and she will know me by the left one again in a month. She sent me to the marsh at Mirewatch, then north to Caelith in Elandor.' },
+    { id: 'marsh', kind: 'kill', types: ['oasiscroc', 'raptor'], count: 5, objective: 'Slay 5 Oasis Crocodiles or Battle Raptors in the marsh at Mirewatch',
+      journal: 'Five in the marsh. I stood on one crocodile before I saw it. It had been there longer than I have been alive, by the look of the moss. I have been quiet for some years. It has been quiet since before Sabine was born.' },
+    { id: 'elandor', kind: 'visit', spot: 'elandor', objective: 'Walk the road north into Elandor',
+      journal: 'I was greeted by name at the edge of Elandor. Only it was no name. "The hooded one from Thalindel, with the boot." They had known I was coming since the marsh.' },
+    { id: 'caelith', kind: 'talk', npc: 'cas_elandor_caelith', objective: 'Speak with Caelith Fernsong, Elder of Elandor',
+      lines: [
+        'Nothing walks the Greenway that we do not see. You walked it. We saw. We keep a record of who passes. It is a long record.',
+        'Shall we write that you passed?',
+      ],
+      choices: [
+        { id: 'write', label: 'Write it. You saw me fairly.',
+          reply: 'Then it is written. One human, hooded, quiet for her kind or his. We did not ask a name. A watcher who needs your name was not watching.',
+          journal: 'I told Caelith to write that I passed. The record says one human, hooded, quiet. They did not ask a name. She says a watcher who needs a name was not watching.' },
+        { id: 'blank', label: 'Leave me out of it.',
+          reply: 'We do not unsee. We can decline to say. That is the most any watcher gives, and it is more than most do. The line will stay empty.',
+          journal: 'I asked Caelith to leave me out of the record. She says they do not unsee, but they can decline to say, and that is the most any watcher gives. There is an empty line in Elandor now as well as Gilantre.' },
+      ] },
+    { id: 'clearing', kind: 'visit', spot: 'briarheart-clearing', objective: 'Stand in Briarheart Clearing, where the watch does not reach',
+      journal: 'Caelith told me, as a courtesy, of one clearing north-east of the town that her watch does not cover. It is ringed with briars and there is a gate standing in it. I stayed outside the gate. For the first time in a fortnight nothing was looking at me. I had expected to like it more than I did.' },
+    { id: 'sabine-list-back', kind: 'talk', npc: 'gtr_rogue', objective: 'Tell Sabine who saw you',
+      lines: [
+        'A warden, a scout and an elder. All three saw you, and not one will say so. You know now that those are different things.',
+        'And the clearing. Nobody watching, and you did not care for it. I never have either. Do not make more of that than it is. But do not make less of it.',
+      ],
+      journal: 'Thalion, Yaviel and Caelith all saw me, and not one of them will say so. Sabine says being seen and being told on are different things. She does not care for the unwatched clearing either. I am not to make more of that than it is, or less.' },
+  ],
+};

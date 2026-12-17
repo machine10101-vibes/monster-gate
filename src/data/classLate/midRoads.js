@@ -1,8 +1,9 @@
 /**
  * One detour each, after the Falenstine streets and before the Durnhal measure.
- * The four classes were all going sewer, then mountain. These send them apart:
+ * The classes were all going sewer, then mountain. These send them apart:
  * a warrior to two flanks, a ranger into side halls, a mage along the drains
- * the exam skipped, a paladin to flocks the cathedral does not count.
+ * the exam skipped, a paladin to flocks the cathedral does not count, a rogue
+ * to the beaches that serve two countries for back doors.
  */
 
 export const WARRIOR_MID = {
@@ -222,5 +223,64 @@ export const PALADIN_MID = {
         'You have looked at people who did not ask for you. Hold onto that. The dwarf at Durnhal did not ask either.',
       ],
       journal: 'Oriel will add the drum and the vine to the roll. She says humility will take longer. The dwarf at Durnhal did not ask for me either, and that is the next watch.' },
+  ],
+};
+
+export const ROGUE_MID = {
+  id: 'rogue-two-doors', name: 'Two Back Doors', series: 'The Quiet Trade', kind: 'quest', classId: 'rogue',
+  points: 3, giver: 'Emmet Dunnock', giverNpc: 'ftr_rogue', requires: ['rogue-drain'], minLevel: 46, level: 50, size: 3,
+  blurb: 'A harbour has a chain across the front and a beach round the back. Emmet wants both back doors looked at: Shellbeach at home, and Wreckers Strand across the sea.',
+  opening: 'Emmet said I had learned the back way into one warehouse and should not let it go to my head. A country has a back way too. Falenstine puts a chain across its harbour every dusk, he said, and every pirate on the coast knows which beach the chain does not reach.',
+  steps: [
+    { id: 'emmet-doors', kind: 'talk', npc: 'ftr_rogue', objective: 'Ask Emmet where the back doors are',
+      lines: [
+        'On your side, Shellbeach, west of the Pirate Shore. On this side, Wreckers Strand, on the east coast by Gullhaven. Nobody guards either, because guards are paid to stand at fronts.',
+        'Go and stand at both. Thin them. Then tell me which is easier to walk in by. I have a wager with Sabine and I should like to win it.',
+      ],
+      journal: 'Emmet says every country has a back door with a beach. Ours is Shellbeach, west of the Pirate Shore. Casindora\'s is Wreckers Strand, on the east coast by Gullhaven. I am to thin both and tell him which is easier to walk in by. He has a wager with Sabine.' },
+    { id: 'merrow', kind: 'talk', npc: 'merrow-shore', objective: 'Ask Captain Merrow for the crossing home',
+      lines: [
+        'Shellbeach. I land at the pier like an honest man and you can walk round to it. I know what comes ashore on that sand and I am careful not to know it well.',
+        'Do not tell me what you find. Pell asks me things, and I like being able to look surprised.',
+      ],
+      journal: 'Merrow will land me at the pier and let me walk round to Shellbeach. He is careful not to know what comes ashore there. I am not to tell him what I find, so that he can look surprised when Pell asks.' },
+    { id: 'shellbeach', kind: 'visit', spot: 'shellbeach', objective: 'Come down onto Shellbeach from the jungle side',
+      journal: 'Keel marks in the white sand above the tide line, and a fire pit that has been used this week. No watch on the jungle side. They post their lookouts toward the sea, since that is where they come from.' },
+    { id: 'pirates', kind: 'kill', types: ['pirate'], count: 6, objective: 'Get behind 6 Pirates at Shellbeach',
+      lines: [
+        'One. He was watching the water for a sail. I came out of the trees behind him.',
+        'Six. Every one of them was facing the sea. Nobody who uses a back door expects company from the landward side.',
+      ] },
+    { id: 'merrow-back', kind: 'talk', npc: 'merrow-shore', objective: 'Take Captain Merrow back across to Casindora',
+      lines: [
+        'You are back, and you have said nothing, and I am already practising my surprised face. Come aboard.',
+        'For Wreckers Strand you want the east coast, a long walk by way of Gullhaven. I do not put in there. The name is a fair description.',
+      ],
+      journal: 'Merrow is practising his surprised face. He will not put in at Wreckers Strand. It is a long walk up the east coast by way of Gullhaven, and he says the name is a fair description.' },
+    { id: 'strand', kind: 'visit', spot: 'wreckers-strand', objective: 'Cross the sea and come down onto Wreckers Strand',
+      journal: 'Ribs of old ships stand in the shingle. The fishermen will not put out from here, so nobody is about to see what lands. I came down from the landward side and met no watch at all.' },
+    { id: 'gullhaven', kind: 'visit', spot: 'gullhaven', objective: 'Look down on the cove at Gullhaven from the land side',
+      journal: 'A cove with a crane and a row of nets drying on poles. Every net is somebody else\'s. The lookouts sit on the dock and face the sea, the same as at home.' },
+    { id: 'gil', kind: 'talk', npc: 'cas_saltmere_gil', objective: 'Ask Old Gil, the net-mender at Saltmere, about the missing nets',
+      lines: [
+        'Forty years mending nets. Some go missing off this coast and turn up drying at Gullhaven. You learn not to see it. Everybody here has.',
+        'There are four of that lot on the shore below us this morning, counting our boats. If they were gone by tonight, what would you want the fishers told?',
+      ],
+      choices: [
+        { id: 'own', label: 'Tell them a hunter did it.',
+          reply: 'Then I shall say a hunter passed through, and no more. They will want a name. I shall not have one to give them, shall I.',
+          journal: 'I told Old Gil to say a hunter did it. He will tell the fishers a hunter passed through and no more. They will want a name, and he will not have one to give.' },
+        { id: 'tide', label: 'Tell them it was the tide.',
+          reply: 'Aye. The tide. Forty years and the tide never did that before. I shall tell them so, and I shall mend you a net you never asked for.',
+          journal: 'I told Old Gil to say it was the tide. In forty years the tide never did such a thing, he says, but he will tell the fishers so. He is mending me a net I never asked for.' },
+      ] },
+    { id: 'coast', kind: 'kill', types: ['pirate', 'cursedpirate'], count: 4, objective: 'Slay 4 Pirates or Cursed Pirates on the Saltmere coast',
+      journal: 'Four on the shore below Saltmere, counting the boats as they came in. From behind, like the rest. The nets at Gullhaven are still on their poles. That is a longer job than mine.' },
+    { id: 'emmet-doors-back', kind: 'talk', npc: 'ftr_rogue', objective: 'Tell Emmet which door is easier',
+      lines: [
+        'Both the same. Lookouts to the sea, nothing on the land side, and neighbours who have learned not to notice. Then Sabine wins. She said there would be no difference.',
+        'Remember it. A thing guards the side it thinks is the front. That is true of a boar, a keep and a kingdom. Next you are going somewhere with no back at all.',
+      ],
+      journal: 'Both back doors are the same: lookouts to the sea, nothing on the land side, and neighbours who have learned not to notice. Sabine wins the wager. Emmet says a boar, a keep and a kingdom all guard the side they think is the front. Next he is sending me somewhere with no back at all.' },
   ],
 };

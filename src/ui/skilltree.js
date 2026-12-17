@@ -165,7 +165,7 @@ export function mountSkillTree(body, game) {
     intro.className = 'sk-intro';
     const slain = Math.max(0, game.progress.totalKills() - game.progress.kills('chicken'));
     const banked = Math.floor(slain / SKILL_POINT_PER_KILLS);
-    intro.textContent = `Choose a class. Warrior, Ranger, Mage, and Paladin are all here. Class trainers in Oakhollow, Gilantre and Falenstine teach your skills for gold. The Talent Tree takes talent points: 2 to start, plus 1 for every ${SKILL_POINT_PER_KILLS} monsters slain (${slain} slain, ${banked} banked). Each path has four tiers of talents and ends in one capstone skill, the best that path has.`;
+    intro.textContent = `Choose a class. Warrior, Ranger, Mage, Paladin, and Rogue are all here. Class trainers in Oakhollow, Gilantre and Falenstine teach your skills for gold. The Talent Tree takes talent points: 2 to start, plus 1 for every ${SKILL_POINT_PER_KILLS} monsters slain (${slain} slain, ${banked} banked). Each path has four tiers of talents and ends in one capstone skill, the best that path has.`;
     root.appendChild(intro);
     const row = document.createElement('div');
     row.className = 'sk-pick';
@@ -217,7 +217,7 @@ export function mountSkillTree(body, game) {
     const attrRanks = pr.data.skills.attrs || {};
     const weaponRanks = pr.data.skills.weapons || {};
     const invested = learned || Object.values(attrRanks).some((n) => n > 0) || Object.values(weaponRanks).some((n) => n > 0);
-    head.innerHTML = `<div><b style="color:${cls.color}">${cls.name}</b><span>${pts.left} point${pts.left === 1 ? '' : 's'} ready · ${pts.spent} spent · ${game.gold} gold</span></div>`;
+    head.innerHTML = `<div><b style="color:${cls.color}">${cls.name}</b><span>${pts.left} point${pts.left === 1 ? '' : 's'} ready · ${pts.spent} spent · ${game.gold} gold</span>${cls.passive ? `<span class="sk-passive"><b>${cls.passive.name}.</b> ${cls.passive.desc}</span>` : ''}</div>`;
     const actions = document.createElement('div');
     actions.className = 'sk-head-acts';
     const respec = document.createElement('button');

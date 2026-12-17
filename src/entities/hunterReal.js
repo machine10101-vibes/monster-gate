@@ -29,6 +29,7 @@ const KIT = {
   gold: 0xd6a83a,
   paladin: { tabard: 0xd9d3c2, mail: 0x676b74, steel: 0x9a9da6, steelDk: 0x5c5f68 },
   ranger: { cowl: 0x2f4a30 },
+  rogue: { cowl: 0x26222e },
   mage: { sash: 0x5a3f86, gem: 0x7fe8ff },
 };
 const LEATHER = 0x3b2a20;
@@ -247,8 +248,8 @@ export function realTorso(T, ty, c, seed, armored) {
   }
 
   // Cowl round the neck, and the neck itself.
-  const cowl = folk ? shade(c.tunic, 0.78) : kit === 'ranger' ? KIT.ranger.cowl : kit === 'paladin' ? KIT.paladin.mail : mage ? shade(c.tunic, 0.62) : 0x2a211b;
-  const wide = folk ? -0.9 : kit === 'ranger' || mage ? 0.8 : 0;
+  const cowl = folk ? shade(c.tunic, 0.78) : kit === 'ranger' ? KIT.ranger.cowl : kit === 'rogue' ? KIT.rogue.cowl : kit === 'paladin' ? KIT.paladin.mail : mage ? shade(c.tunic, 0.62) : 0x2a211b;
+  const wide = folk ? -0.9 : kit === 'ranger' || mage ? 0.8 : kit === 'rogue' ? 0.6 : 0;
   for (let y = folk ? 16 : 15; y < (folk ? 19 : 21); y++) {
     const k = (y - 15) / 5;
     const hw = 5.6 + wide - k * 1.4;
@@ -398,7 +399,7 @@ export function realLeg(side, c, seed, armor) {
   if (!armor.legs && kit === 'paladin') {
     box(3, 13, 10, 10, 18, 11, (x, y, z) => J(KIT.paladin.steel, x, y, z, seed, 0.05));
     box(5, 15, 11, 8, 17, 12, (x, y, z) => J(shade(KIT.paladin.steel, 1.12), x, y, z, seed, 0.04));
-  } else if (!armor.legs && kit === 'ranger') {
+  } else if (!armor.legs && (kit === 'ranger' || kit === 'rogue')) {
     box(4, 14, 10, 9, 18, 11, (x, y, z) => J(LEATHER, x, y, z, seed, 0.08));
     box(2, 23, 2, 11, 25, 11, wrap);
     if (side > 0) box(10, 19, 5, 11, 26, 8, (x, y, z) => J(y > 23 ? 0x6a4a2c : LEATHER_DK, x, y, z, seed, 0.08)); // a knife on the thigh

@@ -46,7 +46,7 @@ export function remoteAttackU(state, attackU, dt = 0, clock = 0) {
   return { u: next, clock: next * REMOTE_ATTACK_S };
 }
 
-const KITS = new Set(['warrior', 'ranger', 'mage', 'paladin']);
+const KITS = new Set(['warrior', 'ranger', 'mage', 'paladin', 'rogue']);
 /** The class kit another hunter wears over the realistic body (older clients send none). */
 const kitOf = (look) => (KITS.has(look?.cls) ? look.cls : 'warrior');
 

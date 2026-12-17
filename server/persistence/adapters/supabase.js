@@ -358,7 +358,7 @@ async function deletePair(db, row) {
   if (error) throw wrap(error, { table: 'friendships' });
 }
 
-const KNOWN_CLASSES = new Set(['warrior', 'ranger', 'mage', 'paladin']);
+const KNOWN_CLASSES = new Set(['warrior', 'ranger', 'mage', 'paladin', 'rogue']);
 
 function createCharacterArgs(userId, name, extra = {}) {
   const hunter = extra.state?.hunter && typeof extra.state.hunter === 'object' ? extra.state.hunter : {};

@@ -26,6 +26,7 @@ import { BURY_AT, buryStage, tickBury } from '../systems/buryFx.js';
 import { STRIKE_AT, tickStation } from '../systems/stationFx.js';
 import { animateHorse, buildHorseModel, disposeHorseModel, hoofFalls, layReins } from '../world/horseModels.js';
 import { MOUNTS, isMountKind } from '../data/mounts.js';
+import { ROGUE_TIMERS, SMOKE_REVEAL, STEALTH_PACE, isHidden } from '../systems/rogue.js';
 
 const R = 0.32;
 /**
@@ -84,6 +85,21 @@ export function rollPose(u) {
     head: mix3(wr, wt, wo, -0.05, 0.65, 0.05),
     crouch: mix3(wr, wt, wo, 0.06, 0.3, 0.16),
   };
+}
+
+/** The see-through copy of a material that a hidden hunter's meshes wear (Player.veil), one per material. */
+const SHADES = new WeakMap();
+const SHADE_OPACITY = 0.3;
+function shadeOf(mat) {
+  let shade = SHADES.get(mat);
+  if (!shade) {
+    shade = mat.clone();
+    shade.transparent = true;
+    shade.opacity = (mat.transparent ? mat.opacity : 1) * SHADE_OPACITY;
+    shade.depthWrite = false;
+    SHADES.set(mat, shade);
+  }
+  return shade;
 }
 
 export class Player {
@@ -179,6 +195,13 @@ export class Player {
     this.faithT = 0;
     this.faithDr = 0;
     this.faithHeal = 0;
+    // The Rogue's short buffs (src/systems/rogue.js); stealthBreak ends hiding once this frame's blows have landed.
+    for (const key of ROGUE_TIMERS) this[key] = 0;
+    this.stealthBreak = false;
+    this.openerUsed = false;
+    this.sureCrit = false;
+    this.landed = 0;
+    this.deathMark = null;
     // The horse ridden (src/data/mounts.js), its model under this.obj, and how much higher the saddle sets the body.
     this.mountKind = null;
     this.mountModel = null;
@@ -481,8 +504,10 @@ export class Player {
 
   /** returns true if damage was applied; dir is from attacker toward player */
   hurt(dmg, fromX, fromZ, knock = 4) {
-    if (this.dead || this.invuln > 0 || this.state === 'roll') return false;
+    if (this.dead || this.invuln > 0 || this.state === 'roll' || this.blurT > 0) return false;
     const g = this.game;
+    // A blow that finds a hidden hunter shows them (Shadow Dance keeps its dancer hidden).
+    if (this.stealthT > 0) this.endStealth();
     // Silver and gold upgrades on the armor worn: 1% a step that the blow misses outright (World 1 rolls its own).
     const evade = g.progress?.gearBonus?.evade || 0;
     if (evade > 0 && Math.random() < evade) {
@@ -533,7 +558,7 @@ export class Player {
       const faith = this.faithT > 0 ? this.faithDr || 0 : 0;
       // Titan's Guard and Guardian of Light lift the usual ceiling on damage reduction.
       const cap = this.titanT > 0 || this.guardianT > 0 ? 0.82 : 0.72;
-      const dr = Math.min(cap, this.reduction + (mods.dr || 0) + (this.shielding ? mods.blockDr || 0 : 0) + (this.bulwarkT > 0 ? 0.45 : 0) + (this.enchBarrierT > 0 ? 0.3 : 0) + faith);
+      const dr = Math.min(cap, this.reduction + (mods.dr || 0) + (this.shielding ? mods.blockDr || 0 : 0) + (this.bulwarkT > 0 ? 0.45 : 0) + (this.evasionT > 0 ? 0.5 : 0) + (this.enchBarrierT > 0 ? 0.3 : 0) + faith);
       dmg = mitigatedDamage(dmg, g.progress?.level?.('defense') || 1, dr);
     }
     this.hp = Math.max(0, this.hp - dmg);
@@ -679,6 +704,42 @@ export class Player {
     if (bottle) {
       if (this.heldKind !== back) this.showHeld(back);
     } else this.syncSheath();
+  }
+
+  /** Step back into sight: a blow given or taken. Shadow Dance keeps its dancer hidden until it ends. */
+  endStealth() {
+    this.stealthBreak = false;
+    if (!(this.stealthT > 0)) return;
+    this.stealthT = 0;
+    this.sureCrit = false;
+  }
+
+  /** How fast this hunter runs just now, against their plain pace: Sprint, a creeping stealth, talents. */
+  paceMul(g) {
+    let mul = skillMods(g).run || 1;
+    if (this.sprintT > 0) mul *= 1.5;
+    if (this.stealthT > 0 && !(this.danceT > 0) && !g.progress?.hasSkill?.('shadowcloak')) mul *= STEALTH_PACE;
+    return mul;
+  }
+
+  /**
+   * A hidden hunter is drawn as a faint shade of themselves, on their own screen and on everyone else's: each mesh
+   * wears a see-through copy of its own material until they step back into sight.
+   */
+  veil(on) {
+    if (!on && !this._veiled) return;
+    this._veiled = on;
+    this.obj.traverse((o) => {
+      if (!o.isMesh || !o.material || Array.isArray(o.material)) return;
+      if (on) {
+        if (o.userData.unveiled) return;
+        o.userData.unveiled = o.material;
+        o.material = shadeOf(o.material);
+      } else if (o.userData.unveiled) {
+        o.material = o.userData.unveiled;
+        o.userData.unveiled = null;
+      }
+    });
   }
 
   spend(n) {
@@ -838,7 +899,7 @@ export class Player {
     if (this.dead || this.state === 'roll' || this.state === 'stagger') return false;
     if (this.stamina < 18) return this.tellNeed('evade') && false;
     if (this.game.mmo?.pvpMatchId && !this.game.mmo.sendPvp('pvp_roll')) return false;
-    this.spend(22);
+    this.spend(Math.round(22 * (skillMods(this.game).rollCost || 1)));
     this.game.gather.train('agility', 6);
     this.stamDelay = 0.8;
     this.rollDir.copy(dir.lengthSq() > 0.01 ? dir.clone().normalize() : this.facing);
@@ -883,6 +944,13 @@ export class Player {
     }
     this.warcryT = Math.max(0, this.warcryT - dt);
     this.packT = Math.max(0, this.packT - dt);
+    // Blows struck out of hiding this frame have all landed: now the hunter is seen.
+    if (this.stealthBreak) {
+      this.endStealth();
+      this.revealT = SMOKE_REVEAL;
+    }
+    for (const key of ROGUE_TIMERS) if (this[key] > 0) this[key] = Math.max(0, this[key] - dt);
+    if (this.deathMark && ((this.deathMark.t -= dt) <= 0 || this.deathMark.mon?.dead)) this.deathMark = null;
     this.retribT = Math.max(0, (this.retribT || 0) - dt);
     if (this.attackedBy && (this.attackedBy.t -= dt) <= 0) this.attackedBy = null;
     for (const k of Object.keys(this.cds)) {
@@ -894,7 +962,7 @@ export class Player {
     if (this.mountKind && (this.dead || (this.state !== 'idle' && this.state !== 'use') || this.castT > 0 || this.leapArm || this.leapT > 0 || (inp.shieldHeld && !g.uiBlocking))) g.dismount?.();
 
     if (!this.dead) {
-      if (this.stamDelay <= 0 && !(this.shielding && this.state === 'idle')) this.stamina = Math.min(this.maxStamina, this.stamina + 34 * dt);
+      if (this.stamDelay <= 0 && !(this.shielding && this.state === 'idle')) this.stamina = Math.min(this.maxStamina, this.stamina + 34 * (skillMods(g).staminaRegen || 1) * dt);
       this.mana = Math.min(this.maxMana, this.mana + 1.6 * (skillMods(g).manaRegen || 1) * dt);
       this.fury = Math.min(100, this.fury + (1.2 + (skillMods(g).furyRegen || 0)) * dt);
     }
@@ -1006,7 +1074,7 @@ export class Player {
         if (this.mountKind) speed = this.rideSpeed(want, inputMag, moveDir);
         else if (inputMag > 0.05) {
           moveDir.copy(want).normalize();
-          speed = 4.7 * agi * inputMag * (this.shielding ? 0.5 : 1);
+          speed = 4.7 * agi * inputMag * (this.shielding ? 0.5 : 1) * this.paceMul(g);
         }
       }
     }
@@ -1181,6 +1249,7 @@ export class Player {
     if (this.invuln > 0 && this.hurtT <= 0 && this.state !== 'roll') {
       this.obj.visible = Math.floor(this.invuln * 18) % 2 === 0 || this.invuln > 1.4;
     } else this.obj.visible = true;
+    this.veil(isHidden(this));
 
     this.torchLight.intensity = this.torchOn ? 2.4 + Math.sin(this.game.time * 14) * 0.25 : 0;
   }
@@ -1265,6 +1334,8 @@ export class Player {
     const g = this.game;
     const f = this.facing;
     const mods = skillMods(g);
+    // A swing or a shot gives a hidden hunter away, hit or miss, once this frame's blows have been counted.
+    if (this.stealthT > 0) this.stealthBreak = true;
     if (it.kind === 'melee') {
       const step = this.attackStep;
       const knockMult = step?.knock ?? (this.combo === 2 ? 1.5 : 1);
@@ -1272,6 +1343,7 @@ export class Player {
       const around = step?.arc === 'full';
       meleeSwing(g, this, it, this.combo, reach, step?.fx);
       let hits = 0;
+      let first = null;
       for (const m of g.monsters) {
         if (!swingReaches(m, this.pos, f, it, reach, around)) continue;
         const dx = m.x - this.pos.x;
@@ -1280,7 +1352,40 @@ export class Player {
         const { damage: dmgOut, crit } = rollMeleeDamage(it, this.combo, mods);
         g.strikeMonster(m, dmgOut, dx / (d || 1), dz / (d || 1), it.knock * (mods.knock || 1) * knockMult, crit);
         if (mods.poison && !m.dead) m.afflict('poison', 4 + (mods.poisonTime || 0), 4 + (mods.poisonBonus || 0));
+        // Crippling Poison on the blade: the wound festers and the foe drags.
+        if (this.cripT > 0 && !m.dead) {
+          m.afflict('poison', 4 + (mods.poisonTime || 0), (this.cripDps || 5) + (mods.poisonBonus || 0));
+          m.afflict('slow', 3, this.cripSlow || 0.6);
+        }
         hits++;
+        first ||= { m, dmgOut, crit };
+      }
+      // Blade Flurry: the same cut carries on into a second foe beside the first.
+      if (first && this.flurryT > 0) {
+        let near = null;
+        let nd = 3.2;
+        for (const m of g.monsters) {
+          if (!m || m.dead || m === first.m || swingReaches(m, this.pos, f, it, reach, around)) continue;
+          const d = Math.hypot(m.x - first.m.x, m.z - first.m.z);
+          if (d < nd) {
+            nd = d;
+            near = m;
+          }
+        }
+        if (near) {
+          const dx = near.x - this.pos.x;
+          const dz = near.z - this.pos.z;
+          const d = Math.hypot(dx, dz) || 1;
+          g.strikeMonster(near, Math.max(1, Math.round(first.dmgOut * 0.6)), dx / d, dz / d, it.knock * 0.5, false);
+          SKILLFX.flurryCut(g, this, first.m, near);
+          const at = (m) => [m.x, m.y + (m.hover || 0) + 1, m.z].map((v) => Math.round(v * 100) / 100);
+          g.mmo?.sendHunterFx?.({ k: 'flurry', p: at(first.m), q: at(near) });
+        }
+      }
+      // Relentless Strikes: every third blow that lands gives a little breath back.
+      if (hits && g.progress?.hasSkill?.('relentless')) {
+        this.landed = (this.landed || 0) + 1;
+        if (this.landed % 3 === 0) this.stamina = Math.min(this.maxStamina, this.stamina + 8);
       }
       if (this.combo === 2) {
         const sx = this.pos.x + f.x * reach * 0.75;

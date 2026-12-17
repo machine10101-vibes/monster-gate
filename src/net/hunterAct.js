@@ -30,6 +30,8 @@ const kind = (v) => (typeof v === 'string' && KIND.test(v) ? v : null);
 export const BUFFS = {
   wc: 'warcryT', bw: 'bulwarkT', pa: 'packT', ir: 'ironT', ih: 'ironHits', fa: 'faithT', rb: 'retribT',
   ti: 'titanT', av: 'avatarT', gu: 'guardianT', as: 'ascendT', mi: 'mightT', eb: 'enchBarrierT',
+  // The Rogue's (src/systems/rogue.js): stealth, evasion, sprint, blade flurry, crippling poison, shadow dance, the blur of A Thousand Cuts.
+  st: 'stealthT', ev: 'evasionT', sp: 'sprintT', fl: 'flurryT', cp: 'cripT', sd: 'danceT', bl: 'blurT',
 };
 const r1 = (v) => Math.round(v * 10) / 10;
 
@@ -220,6 +222,10 @@ export function applyAct(p, act, hooks = {}) {
     p.gAnim = null;
     p.gatherReady = false;
   }
+  // Hidden (Stealth, Vanish, a Smoke Bomb's smoke, Shadow Dance): the figure is the same faint shade here as on the
+  // hunter's own screen (Player.veil), for exactly as long.
+  p.stealthT = act.bf?.st || 0;
+  p.danceT = act.bf?.sd || 0;
   // A new hit flushes the figure red, as on the hunter's own screen.
   if ((act.h || 0) > (p.hurtT || 0) + 0.05) p.hurtT = act.h;
   if ((act.i || 0) > (p.invuln || 0) + 0.1 || (!act.i && p.invuln > 0.3)) p.invuln = act.i || 0;

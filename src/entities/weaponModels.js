@@ -28,6 +28,7 @@ import { varkWeapons, VARK_THEME } from './weaponsVark.js';
 import { morrowWeapons, MORROW_THEME, gravelightVoxels } from './weaponsMorrow.js';
 import { bellWeapons, BELL_THEME, bellwardenClawVoxels, bellwardenKnellVoxels } from './weaponsBell.js';
 import { metalHandHammer, monsterHandHammers } from './handHammers.js';
+import { metalDagger, monsterDaggers, MONSTER_DAGGERS } from './daggers.js';
 import { metalGreatsword } from './greatswordsMetal.js';
 import { legendGreatswords, LEGEND_GREATSWORDS } from './greatswordsLegend.js';
 import { rexWeapons } from './weaponsRex.js';
@@ -74,7 +75,8 @@ const EDGE_HOLD = new Set([
   'demonsword',
   'rexblade', 'rexgreatsword',
   'ironsword', 'irongreatsword',
-  ...METALS.flatMap((m) => [`${m.id}sword`, `${m.id}greatsword`]),
+  ...METALS.flatMap((m) => [`${m.id}sword`, `${m.id}greatsword`, `${m.id}dagger`]),
+  ...MONSTER_DAGGERS,
   ...LEGEND_GREATSWORDS,
   ...JUNGLE_EDGE,
 ]);
@@ -84,7 +86,7 @@ const EDGE_HOLD = new Set([
  * in one hand but is twice the length of any other one-handed blade: no belt can hang it, so it rides on the back.
  */
 const BACK_CARRIED = new Set(['demonsword']);
-export const HIP_WEAPONS = new Set(['blade', 'hammer', ...GEAR.filter(g => (g.wtype === 'onesword' || g.wtype === 'hammer') && !BACK_CARRIED.has(g.held)).map(g => g.held)]);
+export const HIP_WEAPONS = new Set(['blade', 'hammer', ...GEAR.filter(g => (g.wtype === 'onesword' || g.wtype === 'dagger' || g.wtype === 'hammer') && !BACK_CARRIED.has(g.held)).map(g => g.held)]);
 
 /**
  * Maul heads are widest across the grip, so the striking bar lies flat.
@@ -1349,6 +1351,7 @@ const BUILDERS = {
       [`${m.id}spear`, () => spear(T, false)],
       [`${m.id}hammer`, () => forgedMaul(KIT, m)],
       [`${m.id}onehammer`, () => metalHandHammer(KIT, T)],
+      [`${m.id}dagger`, () => metalDagger(KIT, T, m.rank)],
       [`${m.id}pickaxe`, () => bigPick(metalPick(T, m.rank))],
       [`${m.id}hatchet`, () => metalHatchet(T, m.rank)],
     ];
@@ -1425,6 +1428,7 @@ const BUILDERS = {
   // The ten legendary greatswords, each sculpted from the boss parts it is forged of.
   ...legendGreatswords(KIT),
   ...monsterHandHammers(KIT),
+  ...monsterDaggers(KIT),
   // Two-handed monster hammers: each one sculpted from its own monster.
   ...bossTwoHammers(KIT),
   ...beastTwoHammers(KIT),

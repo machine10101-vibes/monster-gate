@@ -1,10 +1,11 @@
-import { OAK_MAGE, OAK_PALADIN, OAK_RANGER, OAK_WARRIOR } from './oakTrainerQuests.js';
+import { OAK_MAGE, OAK_PALADIN, OAK_RANGER, OAK_ROGUE, OAK_WARRIOR } from './oakTrainerQuests.js';
 import { WARRIOR_LATE } from './classLate/warrior.js';
 import { RANGER_LATE } from './classLate/ranger.js';
 import { MAGE_LATE } from './classLate/mage.js';
 import { PALADIN_LATE } from './classLate/paladin.js';
-import { WARRIOR_FAR, RANGER_FAR, MAGE_FAR, PALADIN_FAR } from './classLate/farRoads.js';
-import { WARRIOR_MID, RANGER_MID, MAGE_MID, PALADIN_MID } from './classLate/midRoads.js';
+import { ROGUE_LATE } from './classLate/rogue.js';
+import { WARRIOR_FAR, RANGER_FAR, MAGE_FAR, PALADIN_FAR, ROGUE_FAR } from './classLate/farRoads.js';
+import { WARRIOR_MID, RANGER_MID, MAGE_MID, PALADIN_MID, ROGUE_MID } from './classLate/midRoads.js';
 
 /** Puts one far-road quest into a class line, immediately before the great hunt it leads to. */
 const withFar = (late, far, beforeId) => {
@@ -1132,11 +1133,310 @@ const PALADIN = [
   },
 ];
 
+/* ---------------------------------- rogue ---------------------------------- */
+
+const ROGUE = [
+  {
+    id: 'rogue-rules', name: 'Three Rules', series: 'The Quiet Trade', kind: 'quest', classId: 'rogue',
+    points: 2, giver: 'Sabine Farrow', giverNpc: 'gtr_rogue', requires: ['rogue-oak-letter'], minLevel: 3, level: 3, size: 2,
+    blurb: 'Sabine Farrow trains Gilantre\'s rogues from a corner behind the stable. She has three rules and a way of checking whether you kept them.',
+    opening: 'The rogue trainer in Gilantre stands behind the stable, under the south-west wall, where neither road goes. I walked past her twice before I saw her. She let me.',
+    steps: [
+      { id: 'sabine-first', kind: 'talk', npc: 'gtr_rogue', objective: 'Speak with Sabine Farrow, the Rogue Trainer in Gilantre',
+        lines: [
+          'Short blades, leather, and six seconds out of sight. I teach what goes with them, for gold, when your level can carry it. Your talents are your own business.',
+          'Three rules. Get close. Get behind. Get gone. A blow in the back lands twice as hard, so the middle one is where the pay is. Which do you think will be hard?',
+        ],
+        choices: [
+          { id: 'behind', label: 'Getting behind.',
+            reply: 'That one I can teach. Gouge rakes the eyes and the thing stands stunned for two breaths. Walk round it. There are orc scouts camped in Brookside. First see Lyra Swiftfoot, here in the city.',
+            journal: 'Sabine has three rules: get close, get behind, get gone. I said getting behind would be the hard one. She says Gouge stuns a thing for two breaths, long enough to walk round it. I am to see Lyra Swiftfoot, then the orc scouts in Brookside.' },
+          { id: 'gone', label: 'Getting gone.',
+            reply: 'Sharper than you look. We will come to it. First the middle rule: Gouge stuns a thing for two breaths, so walk round it. There are orc scouts camped in Brookside. See Lyra Swiftfoot before you go.',
+            journal: 'Sabine has three rules: get close, get behind, get gone. I said getting gone would be the hard one. She says we will come to it. First Gouge, which stuns a thing for two breaths. I am to see Lyra Swiftfoot, then the orc scouts in Brookside.' },
+        ] },
+      { id: 'lyra', kind: 'talk', npc: 'lyra', objective: 'See Lyra Swiftfoot, the potion seller in Gilantre',
+        lines: [
+          'One of Sabine\'s. She sends me every one of you, and none of you thinks you will need me.',
+          'Leather is quiet and it is light. It will not stop what plate stops. You will be hit, one day, by something you did not get behind. Carry a draught for that day.',
+        ],
+        journal: 'Lyra says leather is quiet and light and will not stop what plate stops. One day I will be hit by something I did not get behind. Sabine sends her every student, and none of us thinks we will need a draught.' },
+      { id: 'scouts', kind: 'kill', types: ['orcscout'], count: 5, objective: 'Get behind 5 Orc Scouts at the camp in Brookside',
+        lines: [
+          'One. A scout watches the road. Nobody watches the scout.',
+          'Three. The stun is short. If I stop to admire it, the scout turns round.',
+          'Five. The rest of the camp is still watching the road.',
+        ] },
+      { id: 'bones', kind: 'hold', goods: [{ id: 'bones', n: 5 }], objective: 'Gather 5 bones from what you killed',
+        journal: 'Sabine asked for bones and did not say why. I have five in a sack. They rattle. I have wrapped them in my spare shirt.' },
+      { id: 'sabine-back', kind: 'talk', npc: 'gtr_rogue', objective: 'Return to Sabine',
+        lines: [
+          'Bones keep the story. This one was struck from the back. So was this. This one you hit in the face first, look at the notch.',
+          'Three from behind and two from the front. That is two too many. The front is where the teeth are.',
+        ],
+        journal: 'Sabine read the bones. Three were struck from behind and two from the front, and she could tell which. She says two is too many. The front is where the teeth are.' },
+    ],
+  },
+  {
+    id: 'rogue-uncounted', name: 'Counted Out', series: 'The Quiet Trade', kind: 'quest', classId: 'rogue',
+    points: 2, giver: 'Sabine Farrow', giverNpc: 'gtr_rogue', requires: ['rogue-rules'], minLevel: 3, level: 3, size: 2,
+    blurb: 'Do a night\'s work at the Monster Gate and stay out of everybody\'s report, the way the city stays out of yours.',
+    opening: 'Sabine says the first two rules are for the fight and the third is for everything after it. She wants a night\'s work done at the Monster Gate, and she wants nobody able to say who did it.',
+    steps: [
+      { id: 'sabine-count', kind: 'talk', npc: 'gtr_rogue', objective: 'Ask Sabine about the third rule',
+        lines: [
+          'The guards on the bridges count everyone in and everyone out. Ask Thrain Blackwood what a count misses. He lives here and he has opinions.',
+          'Then the Monster Gate, north of Oakhollow. Thin what comes through. Eight. Leave, and ask Mira at the guild what her hunters saw.',
+        ],
+        journal: 'Sabine wants me to ask Thrain Blackwood what a guard\'s count misses, take eight creatures at the Monster Gate without being noticed, and then ask Mira what her hunters saw.' },
+      { id: 'thrain', kind: 'talk', npc: 'thrain', objective: 'Ask Thrain Blackwood in Gilantre what the guards miss',
+        lines: [
+          'They count heads. They do not look at faces. Pull a hood up and carry a sack and you are "one man, one sack" in every book in the city.',
+          'Nobody remembers who was there. They remember who was in the way.',
+        ],
+        journal: 'Thrain says the guards count heads and never look at faces. With a hood and a sack I am "one man, one sack" in every book in the city. People remember who was in the way.' },
+      { id: 'gate', kind: 'visit', spot: 'gate', radius: 14, objective: 'Come up to the Monster Gate without being hailed',
+        journal: 'Two hunters had a fire going by the gate. I came up through the trees on the dark side of it. They were looking at the gate. Everybody looks at the gate.' },
+      { id: 'thin', kind: 'kill', types: ['slime', 'voidslime', 'wraith', 'boar'], count: 8, objective: 'Thin the gate from behind: slay 8 creatures that come through',
+        lines: [
+          'Three. Things come out of the gate facing forward. I am standing to one side of it.',
+          'Eight. The hunters at the fire think it is a quiet night. I left the way I came.',
+        ] },
+      { id: 'mira', kind: 'talk', npc: 'guild', objective: 'Ask Mira at the Hunter Guild what her hunters saw',
+        lines: [
+          'A quiet night at the gate. My two up there counted eight fewer than they expected and cannot say why. One of them thinks he saw a hood.',
+          'That will be one of Sabine\'s. I shall write "weather". I usually do.',
+        ],
+        journal: 'Mira\'s hunters counted eight fewer creatures than they expected, and one thinks he saw a hood. She is writing it down as weather. She says she usually does.' },
+    ],
+  },
+  {
+    id: 'rogue-key', name: 'Received Nothing, With Thanks', series: 'The Quiet Trade', kind: 'quest', classId: 'rogue',
+    points: 3, giver: 'Sabine Farrow', giverNpc: 'gtr_rogue', requires: ['rogue-uncounted'], minLevel: 9, level: 9, size: 2,
+    blurb: 'A fishing captain has lost a key to the walking dead of the jungle oasis. She wants it fetched, and she wants never to have asked.',
+    opening: 'Sabine had a message from the fishing village and read it standing up. A captain there has lost something to the dead, and wrote to a rogue because she does not want the guild to know she is asking.',
+    steps: [
+      { id: 'sabine-key', kind: 'talk', npc: 'gtr_rogue', objective: 'Ask Sabine about the message',
+        lines: [
+          'Captain Mera at the fishing village. She wants a thing fetched and no talk afterwards, so she wrote to me.',
+          'If you have not bought Kidney Shot from me, buy it. It holds a thing longer than Gouge does. The dead turn round quickly.',
+        ],
+        journal: 'Captain Mera at the fishing village wants something fetched with no talk afterwards. Sabine says to bring Kidney Shot, which stuns for longer than Gouge. The dead turn round quickly.' },
+      { id: 'mera', kind: 'talk', npc: 'windwardCaptain', objective: 'Speak with Captain Mera at the fishing village',
+        lines: [
+          'My mate went over the side at the jungle gate with the strongbox key on a cord round his neck. He walks the jungle oasis now with the rest of the cursed dead.',
+          'I could not tell you which one he is any more. Check them all. And I never asked you.',
+        ],
+        journal: 'Mera\'s mate drowned at the jungle gate with her strongbox key on a cord round his neck. He walks the jungle oasis now with the cursed dead. She cannot tell which one he is. She never asked me.' },
+      { id: 'cursed', kind: 'kill', types: ['cursedpirate'], count: 6, objective: 'Put down 6 Cursed Pirates in the jungle oasis and search them',
+        lines: [
+          'The dead do not tire, and they do not look round until something strikes them. Easy backs. Hard to keep down.',
+          'Four. No key. Kidney Shot gives me time to get behind one and look at its collar before I cut.',
+          'Six. The sixth had a cord under its coat with a brass key on it, gone green from the salt.',
+        ] },
+      { id: 'mera-back', kind: 'talk', npc: 'windwardCaptain', objective: 'Bring the key to Captain Mera',
+        lines: [
+          'You have it. I can see the cord. How did you get it off him?',
+        ],
+        choices: [
+          { id: 'tell', label: 'From behind. He never saw me.',
+            reply: 'Good. He was a decent mate and I would not have wanted him to see it coming. There is your pay. The box was worth less than the asking.',
+            journal: 'I told Mera I took the key from behind and her mate never saw me. She said he was a decent mate and she would not have wanted him to see it coming. She paid me and looked at the key for a while.' },
+          { id: 'quiet', label: 'You never asked me, remember.',
+            reply: 'Ha. So I did not. Then nothing happened, and I have always had this key. There is your pay, for nothing. Sabine trains them right.',
+            journal: 'Mera asked how I got the key. I reminded her that she never asked me. She laughed and said that nothing happened, then, and she has always had this key. She paid me for nothing.' },
+        ] },
+      { id: 'sabine-key-back', kind: 'talk', npc: 'gtr_rogue', objective: 'Return to Sabine',
+        lines: [
+          'Mera has written to me again. One line. "Received nothing, with thanks." That is how a good job reads.',
+          'There is someone across the sea you should meet. Emmet Dunnock. He taught me. Go when you are ready.',
+        ],
+        journal: 'Mera\'s letter to Sabine says "Received nothing, with thanks." Sabine says that is how a good job reads. She wants me to meet Emmet Dunnock in Falenstine, who taught her.' },
+    ],
+  },
+  {
+    id: 'rogue-lane', name: 'The Lane by the Anchor', series: 'The Quiet Trade', kind: 'quest', classId: 'rogue',
+    points: 3, giver: 'Sabine Farrow', giverNpc: 'gtr_rogue', requires: ['rogue-key'], minLevel: 10, level: 10, size: 2,
+    blurb: 'Cross the sea to Emmet Dunnock, who taught Sabine. He keeps to a lane between a tavern and a tannery, and he has two errands for you.',
+    opening: 'Sabine says Emmet Dunnock taught her everything except how to stand in the rain, which she worked out herself. He has not left his lane in Falenstine in years and sees no reason to.',
+    steps: [
+      { id: 'sabine-sea', kind: 'talk', npc: 'gtr_rogue', objective: 'Ask Sabine about Emmet Dunnock',
+        lines: [
+          'Captain Merrow sails from the Pirate Shore. In Falenstine there is a tavern called The Drowned Anchor with a tannery beside it. Emmet is in the lane between. Tell him the stable roof still leaks.',
+        ],
+        journal: 'Sabine wants me to sail with Merrow and find Emmet Dunnock in the lane between The Drowned Anchor and the tannery in Falenstine. I am to tell him the stable roof still leaks.' },
+      { id: 'merrow', kind: 'talk', npc: 'merrow-shore', objective: 'Ask Captain Merrow for passage to Falenstine',
+        lines: [
+          'One passenger, no luggage, paid in advance. I have carried your sort before. I did not see them either. Come aboard.',
+        ],
+        journal: 'Merrow says he has carried my sort before and did not see them either. I am on the Tidecaller.' },
+      { id: 'emmet', kind: 'talk', npc: 'ftr_rogue', objective: 'Find Emmet Dunnock in the lane beside The Drowned Anchor in Falenstine',
+        lines: [
+          'The stable roof still leaks. Then she is still standing under the dry end of it. She was always sensible about weather.',
+          'I teach the late skills, for gold, when your level can carry them. Two errands first. Bodmin the tanner is next door. Let him look at your leathers.',
+          'Then there is a beggar on the corner by the Anchor. Tobias. Take him two large draughts for his chest. Sit if he tells you to.',
+        ],
+        journal: 'Emmet Dunnock stands in the lane between the tavern and the tannery. He sent me next door to Bodmin the tanner about my leathers, then to Tobias, a beggar on the corner by the Anchor, with two large draughts for his chest.' },
+      { id: 'bodmin', kind: 'talk', npc: 'falenstine_bodmin', objective: 'Show your leathers to Bodmin at the tannery',
+        lines: [
+          'Dunnock\'s. Stand still. Walk. Stop. Hear that? That is a buckle. You have four of them and every one talks.',
+          'Wrap the buckles in cloth. Oil the seams. Soft at the joints. Leather will not stop a great deal. What it does is let you move as if you had nothing on.',
+        ],
+        journal: 'Bodmin heard all four of my buckles. Wrap them in cloth, oil the seams, keep the joints soft. He says leather will not stop a great deal. What it does is let me move as if I had nothing on.' },
+      { id: 'tobias', kind: 'talk', npc: 'falenstine_tobias', objective: 'Bring 2 Large Health Potions to Tobias, the beggar by The Drowned Anchor',
+        deliver: { id: 'potion_large', n: 2 },
+        lack: 'A hood and empty hands. Emmet\'s, then. He said two of the large draughts, for the chest. I shall be here. I am always here.',
+        lines: [
+          'Two. He remembers. Sit down. Lower. On the step, as if you had nowhere to be.',
+          'Now watch the street. A hundred people an hour pass this corner, and not one of them could tell you what I look like.',
+        ],
+        journal: 'I gave Tobias two large draughts and he made me sit on the step beside him. A hundred people an hour pass that corner. None of them looked at either of us. He says not one could tell me what he looks like.' },
+      { id: 'emmet-back', kind: 'talk', npc: 'ftr_rogue', objective: 'Return to Emmet',
+        lines: [
+          'He made you sit. Good. Stealth lasts six seconds, and then you are a person in a street again. What Tobias does lasts all day.',
+        ],
+        journal: 'Emmet says Stealth lasts six seconds and then I am a person in a street again. What Tobias does on his corner lasts all day.' },
+    ],
+  },
+  {
+    id: 'rogue-tiger', name: 'The Better Rogue', series: 'The Quiet Trade', kind: 'quest', classId: 'rogue',
+    points: 3, giver: 'Emmet Dunnock', giverNpc: 'ftr_rogue', requires: ['rogue-lane'], minLevel: 15, level: 15, size: 2,
+    blurb: 'The tigers of the Silverrun Canopy do a rogue\'s work better than any rogue. Emmet wants you hunted by one, so you know how it feels.',
+    opening: 'Emmet says there is a thing in the Canopy on my side of the sea that gets behind people for a living and has never paid a trainer. He sent Sabine to it once. Now it is my turn.',
+    steps: [
+      { id: 'emmet-tiger', kind: 'talk', npc: 'ftr_rogue', objective: 'Ask Emmet about the Canopy',
+        lines: [
+          'Silverleaf. Ask Thalion, the warden, where the tigers come up. Then walk into the Canopy and find out what it is like to be the one in front.',
+        ],
+        journal: 'Emmet sent me back across the sea to Thalion, the warden at Silverleaf, and then into the Silverrun Canopy to learn what it is like to be the one in front.' },
+      { id: 'thalion', kind: 'talk', npc: 'silverleaf-warden', objective: 'Ask Thalion, the Silverleaf Warden, about the tigers',
+        lines: [
+          'Dunnock sent one here before. She sat in a tree for a week and left without a word.',
+          'A tiger does not chase. It goes where you are going and waits there with the wind in its face. You will not see the first one. Try to see the second.',
+        ],
+        journal: 'Thalion says a tiger does not chase. It goes where I am going and waits there with the wind in its face. I will not see the first one. Emmet\'s last student sat in a tree for a week and left without a word.' },
+      { id: 'tigers', kind: 'kill', types: ['tiger'], count: 6, objective: 'Hunt 6 Bengal Tigers in the Silverrun Canopy before they hunt you',
+        lines: [
+          'The first one was behind me before I knew there was a first one. Evasion took half of it off me.',
+          'Three. I have stopped walking in straight lines. I stop, and wait, and let them come round to look.',
+          'Six. The last one was watching the path where I should have been. I was behind it.',
+        ] },
+      { id: 'nimri', kind: 'talk', npc: 'silverleaf-child', objective: 'Speak with Nimri on your way back through Silverleaf',
+        lines: [
+          'I am hiding. You are not supposed to see me. Thalion never sees me.',
+          'It is easy. You stand where the tree already is, and you think about being a tree. Can round ears think about things? Try it.',
+        ],
+        journal: 'Nimri was hiding behind a root in plain view and was cross that I saw her. Her method is to stand where the tree already is and think about being a tree. I tried it. She said I was a bad tree.' },
+      { id: 'aelwen', kind: 'talk', npc: 'silverleaf-elder', objective: 'Tell Lady Aelwen what the tigers taught you',
+        lines: [
+          'Thalion says you went into the Canopy loud and came out quiet. The tigers do that to people. To the ones who come out.',
+          'What did they teach you?',
+        ],
+        choices: [
+          { id: 'wait', label: 'To be there first, and wait.',
+            reply: 'Yes. The tiger is early. It has no need to be fast. Tell your teacher the elves agree with her, and that we said it first.',
+            journal: 'I told Lady Aelwen the tigers taught me to be there first and wait. She says the tiger is early and has no need to be fast. The elves agree with Sabine and want it known that they said it first.' },
+          { id: 'leave', label: 'To be gone before anyone turns.',
+            reply: 'Then you watched the right end of the animal. A tiger that is seen leaving has made a mistake. Tell your teacher that.',
+            journal: 'I told Lady Aelwen the tigers taught me to be gone before anyone turns. She says I watched the right end of the animal. A tiger that is seen leaving has made a mistake.' },
+        ] },
+      { id: 'sabine-tiger', kind: 'talk', npc: 'gtr_rogue', objective: 'Tell Sabine what you learned in the Canopy',
+        lines: [
+          'I sat in a tree above those tigers for a week. Thalion still thinks I left without saying goodbye. I said it. He did not hear me.',
+          'Shadowstep puts you behind a thing in one step. The tiger gets there by being early. Learn both.',
+        ],
+        journal: 'Sabine was the student who sat in the tree for a week. She did say goodbye to Thalion. He did not hear her. Shadowstep puts me behind a thing in one step, and the tiger gets there by being early. She wants me to learn both.' },
+    ],
+  },
+  {
+    id: 'rogue-plate', name: 'Plate Rings', series: 'The Quiet Trade', kind: 'quest', classId: 'rogue',
+    points: 4, giver: 'Sabine Farrow', giverNpc: 'gtr_rogue', requires: ['rogue-tiger'], minLevel: 20, level: 20, size: 3,
+    blurb: 'Two keeps full of knights in plate are at war in the ash country. Walk between them, take some of each, and leave neither side a description.',
+    opening: 'Sabine says there are two castles in the ash country full of people in plate armour who can be heard from the next valley. She called it the best classroom on the continent and asked if my buckles were wrapped.',
+    steps: [
+      { id: 'sabine-plate', kind: 'talk', npc: 'gtr_rogue', objective: 'Ask Sabine about the two keeps',
+        lines: [
+          'Dawnspire is the white one. Hellspire is the black one. I can teach Eviscerate from your nineteenth level. It lands far harder on a thing that is stunned. Stun, get behind, finish.',
+          'Before you go, ask Odila Vane at the Exchange what the hunters say about the knights. Then ask Tama, the Leafmask carver, what he hears when the wind turns.',
+        ],
+        journal: 'Sabine is sending me to Dawnspire and Hellspire, the two keeps at war in the ash country. Eviscerate lands far harder on a stunned foe. First I am to ask Odila Vane at the Exchange and Tama, the Leafmask carver, about the knights.' },
+      { id: 'odila', kind: 'talk', npc: 'exchange_odila', objective: 'Ask Odila Vane at the Gilantre Exchange about the knights',
+        lines: [
+          'Parts from Dawnspire sell. Parts from Hellspire sell. The Exchange has no opinion on the war.',
+          'The hunters who bring them in all say one thing. You hear a knight a long time before you see one.',
+        ],
+        journal: 'Odila Vane says parts from both keeps sell and the Exchange has no opinion on the war. Every hunter who brings them in says the same thing: you hear a knight long before you see one.' },
+      { id: 'tama', kind: 'talk', npc: 'leafmask-carver', objective: 'Ask Tama, the Leafmask carver, what he hears from the ash country',
+        lines: [
+          'When the wind turns you can hear them from the ridge. Steel on steel, all day. It carries further than the smoke does.',
+          'Our scouts go barefoot. Nobody at Dawnspire has ever heard a Leafmask.',
+        ],
+        journal: 'Tama can hear the keeps from the ridge when the wind turns. Steel on steel, all day, further than the smoke carries. The Leafmask scouts go barefoot, and nobody at Dawnspire has ever heard one.' },
+      { id: 'dawnspire', kind: 'visit', spot: 'dawnspire', radius: 18, objective: 'Come up on Dawnspire without being seen',
+        journal: 'I heard the patrol before I saw the wall. Plate rings at every step. I sat behind a rock and counted four of them by ear.' },
+      { id: 'holies', kind: 'kill', types: ['holyknight'], count: 4, objective: 'Get behind 4 Holy Knights',
+        journal: 'A knight in plate turns like a cart. Gouge, two steps, and I was looking at the straps on his back. Four of them. None finished turning.' },
+      { id: 'hellspire', kind: 'visit', spot: 'hellspire', radius: 18, objective: 'Come up on Hellspire the same way',
+        journal: 'Black iron where the other was white stone. It rings the same. I came in from the side they were not fighting on.' },
+      { id: 'demons', kind: 'kill', types: ['demonknight'], count: 4, objective: 'Get behind 4 Demon Knights',
+        journal: 'The Demon Knights hit harder. My leather would not have turned one clean blow from the front. It did not have to. Four.' },
+      { id: 'sabine-plate-back', kind: 'talk', npc: 'gtr_rogue', objective: 'Return to Sabine',
+        lines: [
+          'Plate turns a blade and tells the whole field where you are. Leather turns very little and tells nobody. You chose your side of that bargain when you picked up a dagger.',
+          'You walked between two armies and neither has your description. That is worth more to me than the eight knights.',
+        ],
+        journal: 'Sabine says plate turns a blade and tells the whole field where you are, and leather turns very little and tells nobody. I walked between two armies and neither has my description. That matters more to her than the eight knights.' },
+    ],
+  },
+  {
+    id: 'rogue-noname', name: 'No Name in the Book', series: 'The Quiet Trade', kind: 'quest', classId: 'rogue',
+    points: 5, giver: 'Sabine Farrow', giverNpc: 'gtr_rogue', requires: ['rogue-plate'], minLevel: 25, level: 25, size: 4, reward: { gear: 'darkdagger' },
+    blurb: 'Kill the Darksycle Dragon three times in its own cave, and see to it that the arena\'s book of great deeds has no name beside it.',
+    opening: 'Sabine says there is a dragon with scythes for horns in a cave by Southford, and that hunters go in the front of it and come out in pieces. She wants it killed three times, and she wants nobody to be able to say who did it.',
+    steps: [
+      { id: 'sabine-last', kind: 'talk', npc: 'gtr_rogue', objective: 'Ask Sabine for the last task',
+        lines: [
+          'The Darksycle Dragon, in the cave by Southford. Three times. It comes back. Each time it will know a little more about hunters and nothing at all about you.',
+          'See Marcellus at the arena first. He keeps a book of names for hunters who do large things. Make sure yours is not in it.',
+        ],
+        journal: 'Sabine wants the Darksycle Dragon killed three times in its cave by Southford. First I am to see Marcellus at the arena, who keeps a book of names for hunters who do large things, and make sure mine is not in it.' },
+      { id: 'marcellus', kind: 'talk', npc: 'marcellus', objective: 'Ask Marcellus to leave your name out of the arena book',
+        lines: [
+          'They come to me to have a name put in. You are the first to come about leaving one out.',
+          'Very well. I shall write "Darksycle Dragon, Southford cave, three times" and leave the line beside it empty. People will ask me about that line for years.',
+        ],
+        journal: 'Marcellus says I am the first hunter to come about leaving a name out of the arena book. He will write the deed and leave the line beside it empty. He expects to be asked about it for years.' },
+      { id: 'cave', kind: 'visit', spot: 'darksycle-door', radius: 14, objective: 'Go to the Darksycle cave mouth near Southford',
+        journal: 'The cave mouth is wide enough for the dragon, so it is wide enough to hear me in. I went in along the wall, on the side away from the draught.' },
+      { id: 'dragon', kind: 'kill', types: ['darksycledragon'], count: 3, objective: 'Slay the Darksycle Dragon three times in the Southford cave',
+        lines: [
+          'One. Both scythes swing forward. There is nothing on the back of it but back.',
+          'Two. Kidney Shot holds it for two breaths. That is the walk round to the tail, if I do not waste any of it.',
+          'Three. It never saw what was cutting it. Marcellus has his empty line.',
+        ] },
+      { id: 'sabine-trade', kind: 'talk', npc: 'gtr_rogue', objective: 'Return to Sabine',
+        lines: [
+          'Three times. Marcellus tells me there is a line in his book with nothing on it. He is delighted. He thinks it is a mystery.',
+          'Take this dagger. It is cut from that dragon\'s own scythe horn. Now, the question from the first day. Which rule was the hard one?',
+        ],
+        choices: [
+          { id: 'behind', label: 'Getting behind.',
+            reply: 'Then you have been good at leaving without noticing it. It does not matter which you say. You did all three, and nobody has your name. The trade is yours.',
+            journal: 'Sabine gave me a hooked dagger cut from the dragon\'s scythe horn and asked the first question again. I said getting behind. She says I have been good at leaving without noticing it. I did all three, and nobody has my name. The trade is mine.' },
+          { id: 'gone', label: 'Getting gone.',
+            reply: 'Yes. Anyone with a knife gets close by accident. You left a dragon dead three times and an empty line in a book. The trade is yours.',
+            journal: 'Sabine gave me a hooked dagger cut from the dragon\'s scythe horn and asked the first question again. I said getting gone. She says anyone with a knife gets close by accident. I left a dragon dead three times and an empty line in a book. The trade is mine.' },
+        ] },
+    ],
+  },
+];
+
 export const CLASS_QUEST_SERIES = {
   warrior: "The Warrior's Oath",
   ranger: "The Ranger's Path",
   mage: 'The Arcane Road',
   paladin: "The Paladin's Vow",
+  rogue: 'The Quiet Trade',
 };
 
 export const CLASS_QUESTS = [
@@ -1144,4 +1444,5 @@ export const CLASS_QUESTS = [
   ...OAK_RANGER, ...RANGER, ...withFar(withFar(RANGER_LATE, RANGER_MID, 'ranger-stone-tracks'), RANGER_FAR, 'ranger-tyrant'),
   ...OAK_MAGE, ...MAGE, ...withFar(withFar(MAGE_LATE, MAGE_MID, 'mage-runes'), MAGE_FAR, 'mage-working'),
   ...OAK_PALADIN, ...PALADIN, ...withFar(withFar(PALADIN_LATE, PALADIN_MID, 'paladin-steps'), PALADIN_FAR, 'paladin-relief'),
+  ...OAK_ROGUE, ...ROGUE, ...withFar(withFar(ROGUE_LATE, ROGUE_MID, 'rogue-mountain'), ROGUE_FAR, 'rogue-throne'),
 ].map((q) => ({ ...q, line: 'class' }));
