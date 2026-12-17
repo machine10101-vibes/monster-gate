@@ -2215,3 +2215,11 @@ Improvement proposal: add a repository snapshot materialization command to the t
 ### Rogue release merge · 2026-12-17 UTC
 
 - Merging origin/main: `failures.md` and `progress.md` conflicted. The resolver script's assertion failed on `failures.md` ("AssertionError", the regex did not match that block), but the next command in the same shell line committed the merge anyway, with the markers in the file. Root cause: the commit was chained with `;` after a failing step. Retry: removed the three marker lines by hand, keeping both sides, and checked with grep that no markers remain in either file. Outcome: fixed in the next commit, before any push.
+
+## 2026-12-17 — Gather spill: test and harness failures
+- Task: full-bag gather spill, iterations 1–4 (verification only; no product bug found).
+- 1. server/tests/gather-spill.test.js, first test: `waitUntil timeout`, 8 of 12 runs. Root cause: the test skipped the world clock 5 min and the real tick's idle kick (`t - p.last > IDLE_MS`, server/world.js) closed both sockets. Fix: the skip refreshes `session.last`. 12/12 clean after.
+- 2. Two-browser harness: the page stayed `held` with no worldView. Root cause: `clearAccount()` at boot (src/main.js:235, the no-auto-login rule) wipes the token set by `addInitScript`. Fix: set the session token after load, before `ensureOnlineClient()`.
+- 3. Two-browser harness: pickup refused `ground_dead`. Root cause: a World 1 monster killed Ann during the 5-minute clock skip and she respawned elsewhere. Fix: `startWorld({ monsters: [] })` for this check.
+- 4. Full `npm test`: social.test.js "friend request, accept, decline, remove, and presence" `waitUntil timeout` once. Unrelated to this change; passed 6/6 alone and on the full re-run. Probably a timing flake under load.
+- Reflection: failures 1 and 3 both come from skipping the server clock in tests. Proposal (needs human approval): a shared `skipClock(srv, ms)` test helper that also refreshes every session's `last` and pauses monster AI.

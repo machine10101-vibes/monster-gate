@@ -4755,3 +4755,33 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Pre-merge, after merging main into the branch: CI test-and-build success, verify success. Supabase Preview skipped, because per-PR previews are off. Local build ok, `npm test` 2058/2058, smoke ok.
 - After merge on 4e6a1f1e: "Build and publish GitHub Pages" success; "World 1 production verification" success.
 - Not checked: the live page itself. monstergate.online is not on this session's network allowlist, so publish status rests on the two runs above.
+
+## 2026-12-17 — Full bag: gathered resources drop to the ground instead of vanishing
+
+- Request: when the bag is full and a hunter mines, chops (or fishes), the item must not disappear.
+  - It falls on the ground right under the hunter, shown as its real 3D model.
+  - Only that hunter sees it for 5 minutes; then every player sees it for 5 more; then it goes.
+- Before: World 1 saved the item to the record, but the full bag dropped it on the hunter's screen with only an "Inventory full" toast.
+- Change:
+  - The client sends `room` with each `gather`: how many of each possible yield the bag still takes, including a tree's rare (`Gathering.gatherRoom`).
+  - World 1 (`server/world.js` gather) saves XP and what fits, then lays the rest under the hunter with `WorldGround.spill`.
+    - If the hunter already has 30 stacks lying about, the overflow goes to the record instead.
+    - `gather_result` carries `spilled`. Pages without `room` keep the old behaviour.
+  - `server/ground.js` spills: private to the finder for `GROUND.spillPrivateMs` (5 min), then visible to all and takeable by anyone signed in for `GROUND.spillPublicMs` (5 min), then removed.
+    - A spill of the same item on the same spot stacks onto the first while still private.
+    - The pickup pays the whole stack once (`ground:<id>` via `grantOnce`).
+  - The client draws ground stacks as the item's model (`src/world/groundItemModel.js`: goodsVoxels or buildMaterialModel, scaled to 0.62).
+    - Each stack lies for the `ttl` World 1 sends.
+    - The owner is not toasted every 2 s while standing on their own spill.
+  - A spill toasts "Inventory full: X dropped at your feet. Only you can see it for 5 minutes." and still counts as gathered for the journal.
+- Verification:
+  - `npm run build` ok.
+  - `npm test` 2108/2108. The first full run had 1 failure in server/tests/social.test.js "friend request…" (waitUntil timeout under load); it passed 6/6 alone and the re-run was all green.
+  - `npm run test:persistence` 62/62; smoke ok.
+  - New tests: server/tests/gather-spill.test.js (4, run 12× clean; 2 fail on the old server code) and tests/gather-spill-client.test.js (5).
+  - Two-browser check on a local in-memory World 1 (agent-logs/online-only-shots/gather-spill-two-hunters.mjs), ALL PASS:
+    - Ann's full bag spilled a birch log under her as the birch log model; Bea beside her did not see it.
+    - After a 5-minute clock skip Bea saw it in the same place and could take it.
+    - Ann freed a slot and auto-picked it up; World 1 paid it to her record once and it left both screens.
+    - Walk, evade and attack still work.
+- Known limit: World 1 keeps ground stacks in memory, so a server restart clears spills that are lying about (as it already does for dropped stacks).

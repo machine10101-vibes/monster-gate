@@ -3,7 +3,7 @@ import { createBucket } from './limits.js';
 import { inAoi } from './protocol.js';
 import { vaultOf } from './market.js';
 import { tradeable } from '../src/data/market.js';
-import { GROUND, cleanGroundDrop } from '../src/data/groundItems.js';
+import { GROUND, cleanGroundDrop, groundPrivate } from '../src/data/groundItems.js';
 import { GROUND_REWARD_PREFIX, REWARD_GEAR } from './persistence/rewardGear.js';
 
 /**
@@ -20,6 +20,10 @@ import { GROUND_REWARD_PREFIX, REWARD_GEAR } from './persistence/rewardGear.js';
  * dropped it can pick it back up. Whatever part of it the record did hold is paid back to them when they do.
  *
  * Every hunter in view is told of every stack (ground_item) and of its going (ground_gone), late arrivals included.
+ *
+ * A gather that a full bag cannot take spills (spill()): the overflow lands under the hunter, seen by them alone for
+ * GROUND.spillPrivateMs, then by every hunter nearby for GROUND.spillPublicMs (any of them may take it), then it goes.
+ * World 1's record never held it, so whoever picks it up is paid the whole stack, once.
  */
 export class WorldGround {
   constructor(world) {
@@ -53,8 +57,19 @@ export class WorldGround {
     this.world.sendTo(session, 'social_result', { request_id: String(msg?.request_id || ''), ok, ...extra });
   }
 
+  /** Whether this hunter is shown the stack: a gather spill is its finder's alone until it goes public. */
+  visibleTo(item, p) {
+    return !groundPrivate(item, this.world.now()) || this.ownerKey(p) === item.owner;
+  }
+
+  /** Whether hunters other than the owner may take the stack now. */
+  sharedNow(item) {
+    return item.shared && !groundPrivate(item, this.world.now());
+  }
+
   /** A stack as one observer is told of it. */
   view(item, observer) {
+    const now = this.world.now();
     return {
       id: item.id,
       kind: item.kind,
@@ -62,11 +77,62 @@ export class WorldGround {
       qty: item.qty,
       x: item.x, y: item.y, z: item.z,
       fx: item.fx, fz: item.fz,
-      age: Math.max(0, this.world.now() - item.at),
-      shared: item.shared,
+      age: Math.max(0, now - item.at),
+      ttl: Math.max(0, item.expiresAt - now),
+      shared: this.sharedNow(item),
       mine: !!observer && this.ownerKey(observer) === item.owner,
       by: item.byName,
+      ...(item.spill ? { spill: true, public_in: Math.max(0, item.privateUntil - now) } : {}),
     };
+  }
+
+  /**
+   * What a full bag could not take from a gather lands under the hunter (World 1's own record of where they stand).
+   * A spill of the same item still lying there, and still theirs alone, takes the new ones on top. Returns false when
+   * nothing can be laid down (too much of theirs lies about already), and the caller pays the item to the record instead.
+   */
+  spill(session, kind, id, qty) {
+    const w = this.world;
+    qty = Math.min(GROUND.maxQty, Math.floor(Number(qty) || 0));
+    if (!(qty >= 1) || session.guest || !session.userId) return false;
+    const owner = this.ownerKey(session);
+    const now = w.now();
+    const x = Math.round((Number(session.x) || 0) * 100) / 100;
+    const z = Math.round((Number(session.z) || 0) * 100) / 100;
+    for (const it of this.items.values()) {
+      if (!it.spill || it.owner !== owner || it.item !== id || it.kind !== kind || it.taking) continue;
+      if (!groundPrivate(it, now) || it.zone !== session.zone || Math.hypot(it.x - x, it.z - z) > 1.2) continue;
+      if (it.qty + qty > GROUND.maxQty) continue;
+      it.qty += qty;
+      it.spent = it.qty;
+      for (const p of w.players.values()) if (p.groundSeen?.has(it.id) && !p.gone) w.sendTo(p, 'ground_item', this.view(it, p));
+      return true;
+    }
+    let mine = 0;
+    for (const it of this.items.values()) if (it.owner === owner) mine++;
+    if (mine >= GROUND.perHunter || this.items.size >= GROUND.world) return false;
+    const item = {
+      id: 'g' + randomUUID().replace(/-/g, '').slice(0, 20),
+      kind, item: id, qty,
+      x, y: Math.round((Number(session.y) || 0) * 100) / 100, z,
+      fx: x, fz: z,
+      zone: session.zone,
+      riftRunId: session.zone === 'rift' ? (session.riftRunId || null) : null,
+      owner,
+      ownerRecord: String(session.charId || session.userId),
+      byName: String(session.name || '').slice(0, 24),
+      // Never in the record: the owner is paid the whole stack when they pick it up, like anyone else.
+      spent: qty,
+      shared: !!tradeable(kind, id),
+      spill: true,
+      at: now,
+      privateUntil: now + GROUND.spillPrivateMs,
+      expiresAt: now + GROUND.spillPrivateMs + GROUND.spillPublicMs,
+      taking: false,
+    };
+    this.items.set(item.id, item);
+    this.showAll();
+    return true;
   }
 
   async drop(session, msg) {
@@ -152,7 +218,7 @@ export class WorldGround {
     }
     const owner = this.ownerKey(session) === item.owner;
     if (!owner && now - item.at < GROUND.sitMs) return this.reply(session, msg, false, { code: 'ground_wait', message: 'It has only just landed.' });
-    if (!owner && !item.shared) return this.reply(session, msg, false, { code: 'ground_not_yours', message: `Only ${item.byName || 'the hunter who dropped it'} can pick that up.` });
+    if (!owner && !this.sharedNow(item)) return this.reply(session, msg, false, { code: 'ground_not_yours', message: `Only ${item.byName || 'the hunter who dropped it'} can pick that up.` });
     if (!owner && (session.guest || !session.userId)) return this.reply(session, msg, false, { code: 'ground_sign_in', message: 'Sign in to pick up what others drop.' });
     item.taking = true;
     try {
@@ -197,7 +263,7 @@ export class WorldGround {
     if (p.gone || !p.ws) return;
     if (!p.groundSeen) p.groundSeen = new Set();
     for (const item of this.items.values()) {
-      const near = inAoi(p, item, this.world.aoi);
+      const near = inAoi(p, item, this.world.aoi) && this.visibleTo(item, p);
       if (near && !p.groundSeen.has(item.id)) {
         p.groundSeen.add(item.id);
         this.world.sendTo(p, 'ground_item', this.view(item, p));

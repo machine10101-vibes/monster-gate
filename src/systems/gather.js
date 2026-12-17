@@ -460,6 +460,7 @@ export class Gathering {
     s.serverPending = true;
     if (!g.mmo.gatherNode(nodeId, (result) => {
       s.serverPending = false;
+      if (result?.ok && Array.isArray(result.spilled) && result.spilled.length) this.onSpilled(result.spilled);
       if (result?.ok) {
         // The flourish and the prize flying home come with World 1's 'gathered' word, on every screen at once (onGathered).
         // A rock or a tree is gone. A fishing spot comes back, so the hunter stays and casts again.
@@ -481,7 +482,39 @@ export class Gathering {
         s.serverRetryAt = Date.now() + 1500;
         if (!n.ready) this.cancel();
       }
-    }, catchId)) s.serverPending = false;
+    }, catchId, this.gatherRoom(s, catchId))) s.serverPending = false;
+  }
+
+  /**
+   * How many of each thing this gather can yield the bag still takes, told to World 1 with the gather: what does
+   * not fit lands on the ground under the hunter (server/ground.js spill) instead of being lost.
+   */
+  gatherRoom(s, catchId = null) {
+    const p = this.game.progress;
+    if (!p?.roomFor) return null;
+    const n = s.node;
+    const main = s.kind === 'mine' ? ROCKS[n?.type]?.ore
+      : s.kind === 'chop' ? TREES[n?.type]?.log
+        : FISH[catchId || n?.type]?.id || null;
+    if (!main || !GOODS[main]) return null;
+    const room = { [main]: Math.max(0, p.roomFor('good', main) | 0) };
+    const rare = s.kind === 'chop' ? TREE_RARES[n?.type]?.id : null;
+    // The rare comes on top of the log: it fits only if both do.
+    if (rare && GOODS[rare] && rare !== main) {
+      const goods = { [rare]: 1 };
+      if (room[main] > 0) goods[main] = 1;
+      room[rare] = p.wouldFit({ goods }) ? 1 : 0;
+    }
+    return room;
+  }
+
+  /** World 1 laid what the full bag could not take on the ground under this hunter. */
+  onSpilled(spilled) {
+    const g = this.game;
+    const names = spilled.map(({ id, qty }) => `${(qty | 0) > 1 ? `${qty | 0} ` : ''}${GOODS[id]?.name || id}`).join(', ');
+    g.hud.toast(`${INVENTORY_FULL}: ${names} dropped at your feet. Only you can see it for 5 minutes.`, 3200);
+    // It was gathered all the same: quests that count gathering count it.
+    for (const { id, qty } of spilled) if (GOODS[id] && (qty | 0) > 0) g.applyJournal?.(g.journal?.onGather(id, qty | 0));
   }
 
   /** The server account save may be a little behind the local skill level. */

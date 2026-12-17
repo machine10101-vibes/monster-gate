@@ -1388,11 +1388,12 @@ export class MmoClient {
     return true;
   }
 
-  gatherNode(nodeId, done, catchId = null) {
+  gatherNode(nodeId, done, catchId = null, room = null) {
     if (!this.ws || this.ws.readyState !== 1 || !nodeId) return false;
     const request_id = `gather_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     this.pendingGather.set(request_id, done || (() => {}));
-    this.ws.send(encode('gather', { node_id: String(nodeId), catch_id: catchId, request_id }));
+    // `room`: how many of each yield the bag still takes; World 1 lays the rest on the ground under the hunter.
+    this.ws.send(encode('gather', { node_id: String(nodeId), catch_id: catchId, request_id, ...(room ? { room } : {}) }));
     return true;
   }
 

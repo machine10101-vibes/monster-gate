@@ -233,6 +233,18 @@ If persistence fails, the node remains ready and the client receives an error.
 { "v": 1, "type": "gather", "id": "ore_copper_0" }
 ```
 
+A full bag: the client may send `room` `{ <item id>: <how many the bag still takes> }` for what the gather can
+yield (the ore, the log and any tree rare, the fish). What does not fit is not put in the bag or the record: after
+the XP and the fitting part are saved, it lands on the ground under the hunter as a gather spill (see Ground items),
+`reward_update` is sent only for what fitted, and `gather_result` carries `spilled: [{ id, qty }]`. Without `room`
+(an older page) everything goes to the bag, as before. If the ground cannot take the spill (30 of the hunter's stacks
+already lie about) it goes to the record instead.
+
+```json
+{ "v": 1, "type": "gather", "id": "tree_birch_3", "room": { "birch_logs": 0 } }
+{ "v": 1, "type": "gather_result", "ok": true, "node_id": "tree_birch_3", "reward_id": "birch_logs", "spilled": [{ "id": "birch_logs", "qty": 1 }] }
+```
+
 Reward example:
 
 ```json
@@ -565,10 +577,16 @@ hunter who walks up later sees what still lies there.
 - `ground_take` `{ ground_id, request_id }`: within 4.5 units, after it has sat 1.5 s (its dropper may take it at
   once). Once only: the stack is marked while it is paid, then paid with `grantOnce` under reward id
   `ground:<id>` (unique, so a retry or a second taker can never be paid twice).
-- Server to client: `ground_item` `{ id, kind, item, qty, x, y, z, fx, fz, age, shared, mine, by }` when a stack comes
+- Gather spills (`gather` with `room`, above): what a full bag could not take lies where the hunter stands. For
+  `GROUND.spillPrivateMs` (5 minutes) only that hunter is shown it or may take it; then for `GROUND.spillPublicMs`
+  (5 minutes more) every hunter in view is shown it and anyone signed in may take it; then it goes. The record never
+  held it, so whoever takes it is paid the whole stack, once (`ground:<id>`). A new spill of the same item on the
+  same spot while it is still private stacks onto it (`ground_item` is sent again with the new `qty`).
+- Server to client: `ground_item` `{ id, kind, item, qty, x, y, z, fx, fz, age, ttl, shared, mine, by }`, plus
+  `spill: true, public_in` (ms until others see it) for a gather spill, when a stack comes
   into view (age in ms since the drop, so the toss and bob line up); `ground_gone` `{ id, taker }` when it is taken
   (`taker` absent when it crumbled away) or `{ id, away: true }` when it left view; `ground_taken`
-  `{ id, kind, item, qty }` to the hunter who got it. Stacks crumble after 3 minutes. World 1 keeps them in memory
+  `{ id, kind, item, qty }` to the hunter who got it. Dropped stacks crumble after 3 minutes, gather spills after 10 (`ttl`: ms left). World 1 keeps them in memory
   only: a restart clears the ground.
 
 ## Act additions (src/net/hunterAct.js)
