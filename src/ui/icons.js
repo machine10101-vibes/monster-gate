@@ -1135,22 +1135,22 @@ ART.yetikingaxe = [
 ];
 // Volcanum Wing: two dragon wings of purple membrane with molten edges, an obsidian haft, a gold-banded grip.
 ART.volcanumwing = [
-  '.....h..h.......',
-  '..h.oPHHPo.h....',
-  '.oUPmPHHPmPUo...',
-  'oUPmmPddPmmPUo..',
-  '.oPmmPddPmmPo...',
-  '..oUPmddmPUo....',
-  '....oUddUo......',
-  '.......dd.......',
-  '......dd........',
-  '.....Od.........',
-  '....dd..........',
-  '...NN...........',
-  '..dd............',
-  '.NN.............',
-  'oo..............',
-  '................',
+  '..w....HH....w..',
+  '..do.w.oo.w.od..',
+  '.HmPdgdNNdgdPmH.',
+  'woPndgOddOgdnPow',
+  '.hmdnkhoohkndmh.',
+  'wOPmPdGkkGdPmPOw',
+  '..hPmdkwwkdmPh..',
+  '...HoddNNddoH...',
+  '...w..dOd...w...',
+  '.....Ndd........',
+  '.....do.........',
+  '....Ndk.........',
+  '...dPd..........',
+  '..Ndk...........',
+  '.wOw............',
+  '.Hk.............',
 ];
 // Heart of Volcanum: a molten heart in black talons on a gold-and-ember chain.
 ART.volcanumheart = [

@@ -81,3 +81,18 @@ test('the World 1 migration only adds the two drops to the gear rewards', () => 
   assert.equal(fn(after), fn(before).replace("'yetikingaxe'\n", "'yetikingaxe','volcanumwing','volcanumheart'\n"));
   assert.ok(GEAR.filter((g) => g.monster === 'volcanum' && g.found).length === 2);
 });
+
+
+test('Volcanum Wing stays in one piece, including the talons and fangs', () => {
+  const { M, ox, oy, oz } = buildWeaponVoxels('volcanumwing');
+  // The weapon kit pads the grid with empty cells on all six sides.
+  const reach = new Set([M.idx(ox, oy, oz)]);
+  const layer = M.sx * M.sy;
+  for (const cell of reach) {
+    for (const step of [-1, 1, -M.sx, M.sx, -layer, layer]) {
+      if (M.data[cell + step]) reach.add(cell + step);
+    }
+  }
+  assert.ok(M.data[M.idx(ox, oy, oz)], 'grip meets hand pivot');
+  assert.equal(reach.size, M.data.filter(Boolean).length, 'no floating pieces');
+});
