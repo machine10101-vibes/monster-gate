@@ -43,9 +43,9 @@ test('every ore rock above copper can grow back as silver (2%) or gold (1%); cop
   assert.equal(silver, N * 0.02);
 });
 
-test('silver and gold deposits, ores and bars: Mining 20 and 40, smelted at the smithy, traded at the Exchange', () => {
+test('silver and gold deposits, ores and bars: Mining 20 and 30, smelted at the smithy, traded at the Exchange', () => {
   assert.equal(ROCKS.silver.level, 20);
-  assert.equal(ROCKS.gold.level, 40);
+  assert.equal(ROCKS.gold.level, 30);
   assert.equal(ROCKS.silver.ore, 'silver_ore');
   assert.equal(ROCKS.gold.ore, 'gold_ore');
   for (const id of ['silver_ore', 'gold_ore', 'silver_bar', 'gold_bar']) {
@@ -65,7 +65,7 @@ test('silver and gold deposits, ores and bars: Mining 20 and 40, smelted at the 
   const levels = Object.values(SMELTS).map((r) => r.level);
   assert.deepEqual(levels, [...levels].sort((a, b) => a - b));
   assert.ok(miningUnlocks().some(([lv, name]) => lv === 20 && /Silver/.test(name)));
-  assert.ok(miningUnlocks().some(([lv, name]) => lv === 40 && /Gold/.test(name)));
+  assert.ok(miningUnlocks().some(([lv, name]) => lv === 30 && /Gold/.test(name)));
   assert.ok(smithingUnlocks().some(([lv, name]) => lv === 20 && /Silver/.test(name)));
   assert.ok(smithingUnlocks().some(([lv, name]) => lv === 40 && /Gold/.test(name)));
   // World 1 grants the deposit's own ore.

@@ -4704,3 +4704,44 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Not checked: PvP backstab in a live arena match (unit test only); the Gilantre and Falenstine trainers in a browser (placement tests only); phone performance; anything on the live site.
 - Not released. At release: apply `supabase/migrations/20261217000000_rogue_class.sql` (compare with the live `create_character` first, rename the file to the live version), redeploy World 1 (server/ changed), publish Pages. Until the migration is live, creating a Rogue on the live database is refused.
 - Known gap, left alone: the guild-master ledger (`supabase/functions/_shared/ledger.js`, `src/admin/view.js`) names only Warrior, Ranger and Mage; Paladins and Rogues show as Unsworn there.
+### 2026-12-17 UTC · Gold mining level 30
+
+- Changed the shared gold deposit Mining requirement from 40 to 30. Gold smelting and +3 upgrades still require Smithing 40; gold spawn odds and rewards are unchanged.
+- Ten focused tests passed, including a World 1 WebSocket check that refuses a level 29 hunter, then awards and saves gold ore at level 30. The client Mining and Smithing unlock tests cover the separate thresholds. Release checks are tracked in the pull request.
+
+## 2026-12-17 — Deepwell Mining Camp (storage vault + smelting forge)
+
+- Request: add a small mining camp to the Deepwell mining area with a player storage vault and a smelting forge.
+- Change: new `src/world/deepwellCamp.js` stands the camp on open sand north of the Great Dig's ramp (x -74, z 465.5), past the miners' yard. It has a tent, a campfire, supply crates, an ore heap, the **Deepwell Vault** and the **Deepwell Forge**.
+  - The vault is a storage crate added to `world.storageCrates()`, so it opens the same shared storage as Oakhollow, Falenstine and Gilantre.
+  - The forge is added to `world.smelters`, so F or a click opens the same smelting panel as Bram's Forge, with sparks and smoke.
+  - `desert.js` keeps the clearing before the cactus/scrub scatter and places the camp after the mine dressing. The world map marks the camp.
+  - Static scenery built the same way on every client: every World 1 player sees the same camp. No server or database change.
+- Verification:
+  - `npm run build` ok; `npm test` 2058/2058 (3 new in tests/deepwell-camp.test.js); `node server/scripts/smoke.mjs` ok.
+  - Browser (local guest, vite :4190, since stopped): the camp renders. F at the forge opened the smithy smelting panel (smithyNear true). F at the vault opened storage (activeCrate "Deepwell Vault").
+  - Walking W/A/S/D through the camp, evade and attack all worked; Oakhollow walking speed was the same.
+- Commit/deploy: on a PR branch; publishes with GitHub Pages after merge.
+## 2026-12-16 UTC — Published: admin Content tab, drop-down sections, phone layout (#623)
+- The owner approved the merge and publish. Main had moved on (#621 migration renames, #622 hip carry), so I merged it into the branch first. The only conflicts were in the agent-logs, where both sides were kept.
+- Checks after merging main: `npm test` 2039/2039, `npm run build` ok, `node server/scripts/smoke.mjs` ok.
+- PR #623 checks: test-and-build success and verify success; Supabase Preview was skipped.
+- PR #623 squash-merged to main as 96c35bf3.
+- GitHub Pages: "Build and publish GitHub Pages" succeeded. gh-pages = 77ecbd83 "Publish Monster Gate 96c35bf3…" at 18:18:03Z.
+- "World 1 production verification" on 96c35bf3 succeeded.
+- No server, database or edge-function change, so no Render or Supabase deploy was needed.
+- Not checked live: the dashboard on monstergate.online with the guild master's real account. The proxy here blocks that site. The checks above used local Vite with stubbed data.
+
+## 2026-12-16 — Published: hip carry for one-handed swords and maces (#622)
+- Rebased onto main 3b38d98a (#621). The only conflicts were in the agent-logs files; both sides were kept. On the rebased branch: `npm test` 2029/2029; `cd server && npm test` 274/274; `npm run build` ok; `node server/scripts/smoke.mjs` "smoke ok: two clients … /healthz ok"; `node tests/quest-check.mjs` exit 0.
+- PR #622 checks: test-and-build success, verify success; Supabase Preview skipped (no migrations). Merged as squash 3ac152c7.
+- GitHub Pages: run 49814777049 succeeded. gh-pages = 984412b2 "Publish Monster Gate 3ac152c7…". World 1 production verification run 49814777217 succeeded.
+- World 1 server: no redeploy. The changed files (src/entities/humanoid.js, src/entities/weaponModels.js) are client-only; nothing under server/ imports them. /healthz returns 200.
+- The force push to replace the merged #613 history on ccr-80cef709-3xdis5 was refused, so the work went out on a new claude/hip-carry-* branch.
+- Not checked in a live browser session after publishing.
+## 2026-12-17 — Notice line moved to the lower left, text only
+- Request: the centre-screen notification box should be plain text, in the same lower-left spot as the received-item entries.
+- Change: `mountToast()` (src/ui/lootFeed.js) moves #toast into the #loot-feed column above the chat; hud.toast() and hud.notice() call it. `:root #loot-feed #toast` (src/style.css) removes the box, border, frame image and shadow, and uses the item-name type (12px, cream, dark outline). It is the lowest line, next to the chat.
+- Checked in headless Chromium on the real page CSS: parent is #loot-feed, background transparent, border 0, no border-image or shadow. A received-item entry and a notice sit in one column at left 8, the notice directly below.
+- `npm test` 2056/2056; `cd server && npm test` 275/275; `npm run build` ok; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0.
+- Not checked: in a full live game session, or with the chat window moved or hidden (it falls back to the left edge, 190px up). Not merged or deployed.

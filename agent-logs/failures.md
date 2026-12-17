@@ -2190,6 +2190,7 @@ Improvement proposal: add a repository snapshot materialization command to the t
 
 - The scratch comparison of the starter hammer reported "AssertionError [ERR_ASSERTION]: hammer". The two checkouts have different VoxelModel prototypes. Compared the model fields and complete typed arrays across the two checkouts to isolate data changes. All 57 non-target hammers matched.
 
+<<<<<<< HEAD
 ### Rogue class · 2026-12-17 UTC
 
 - Before 10:20 UTC (time not recorded), iteration 1. Two-client browser run 1 died with "Execution context was destroyed, most likely because of a navigation". Root cause: a helper edited `midRoads.js` / `farRoads.js` while the page was open and vite reloaded it. Retry: vite started with `hmr: false, watch: null`. Outcome: no more reloads.
@@ -2200,3 +2201,15 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - About 10:55 UTC, iteration 4. Run 5: Ann was dead at the start and the backstab sent `[35,35]`. Root cause, harness only: a monster killed the level 1 hunter at 2 fps, and Vanish, smoke and timers from the cast loop were still on. Retry: invulnerable test hunter, all Rogue state cleared before the backstab step. Outcome: `sent: [10,19]`, the server's slime at 0 of 27 health, Bea received `stab`.
 - About 11:05 UTC, iteration 4. Found while reading run 3: masteries and backstab went by the selected hotbar slot only, so a Rogue with a potion slot selected would cast skills without them. Fix: `rogueWeapon()` falls back to the equipped weapon when the hand holds no weapon (test added).
 - Review of the latest failures: three of these were harness state passing for game state (debug saves frozen, leftover buffs, a forced class id). Same lesson as the token-horse run: check that each harness step took effect before reading the other client. Proposed improvement (needs approval): add a line to `agent-logs/team-workflow.md` that browser checks of a class must create the hunter with saves unfrozen and assert `progress.classId` and the equipped weapon before testing anything else.
+=======
+### 2026-12-17 UTC · Gold mining level 30 · iteration 1
+
+- Local dependency setup failed with `ENOENT: no such file or directory, mkdir '/home/agent/.npm'`. This environment cannot use the default npm cache. Retried in a writable temporary cache; the focused client and World 1 tests passed afterward.
+
+## 2026-12-17 — Deepwell camp browser probe reloaded the page
+- Task: Deepwell Mining Camp, iteration 1 (browser smoke check).
+- Attempted approach: the Playwright probe returned the forge spot object (with its Three.js group) from `page.evaluate`.
+- Exact error: "page.evaluate: Execution context was destroyed, most likely because of a navigation."
+- Root cause: the probe, not the game. Returning a live Three.js object from the page took the page down. With only plain numbers returned, the same steps ran clean. Evade and attack in Oakhollow were fine in the same run.
+- Retry reason / outcome: rewrote the probe step to return coordinates only; walk, evade and attack checks passed.
+>>>>>>> origin/main

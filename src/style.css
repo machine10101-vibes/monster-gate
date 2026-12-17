@@ -6657,6 +6657,36 @@ html:has(#panel:not(.hidden)) #debug-badge {
   text-shadow: 0 1px 2px #000, 1px 1px 0 #000, -1px 0 0 #000;
 }
 
+/* The notice line shares the received-item column: text only, no box, same type as the item names.
+   It stays the lowest line, next to the chat. Specific enough to beat the themed #toast frames. */
+:root #loot-feed #toast {
+  position: static;
+  order: 99;
+  transform: none;
+  max-width: 100%;
+  max-height: 0;
+  padding: 0;
+  border: 0;
+  border-image: none;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.2;
+  text-align: left;
+  color: #f5e7c2;
+  text-shadow: 0 1px 2px #000, 1px 1px 0 #000, -1px 0 0 #000;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.3s ease, max-height 0s linear 0.3s;
+}
+:root #loot-feed #toast.show {
+  max-height: 8em;
+  opacity: 1;
+  transition: opacity 0.15s ease;
+}
+
 /* Loot window for a slain monster's body (src/ui/lootWindow.js). */
 #loot-window {
   position: fixed;
