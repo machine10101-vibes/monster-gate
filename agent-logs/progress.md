@@ -4687,3 +4687,10 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Production build and two-client smoke passed. All nine profiles were unique and face-connected. All 57 other hammer models matched. The original model used 24,912 triangles. The new held models use 32,464 to 46,276 with the existing greedy mesher. Phone performance remains unmeasured.
 - Reflection on recent fitting and test failures. Add a shared model comparison helper that compares voxel buffers and placement data independently of the constructor. Verify against the original starter hammer and an intentionally changed cell. No policy change.
 - Full suite and village verification tracked in the review. Awaiting visual approval. No deployment.
+
+### Metal maces · 2026-12-17 UTC
+
+- Source 211dd1147daa6afa2b67078e9f9956eda90e079a on codex/metal-maces, based on 30da988. Sculpted four flanges, recessed panels, nine inlays, a laced grip and a counterweight. Gear data is unchanged. The Squire War Hammer uses the same Iron model.
+- The independent tester passed the production build, two-client smoke, 30 targeted tests, all nine connectivity probes and 144 framing checks. All 57 other hammer models matched. Triangle counts dropped from 25,428 to 23,056–24,626. In local Chromium on High, both versions passed walking, evading, attacking with the shield in hand and advancing Mira's quest. Full suite results tracked in the pull request.
+- Reflection after reviewing recent fitting failures. Compare unique held IDs using compact voxel buffer comparisons and list all catalog aliases before checking unchanged items. Verify the helper against the Squire and Iron alias and an unrelated two-handed weapon. No rule changes.
+- Awaiting visual review. No deployment.

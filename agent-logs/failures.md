@@ -2189,3 +2189,8 @@ Improvement proposal: add a repository snapshot materialization command to the t
 ### 2026-12-17 06:26 UTC · Metal mauls · iteration 1
 
 - The scratch comparison of the starter hammer reported "AssertionError [ERR_ASSERTION]: hammer". The two checkouts have different VoxelModel prototypes. Compared the model fields and complete typed arrays across the two checkouts to isolate data changes. All 57 non-target hammers matched.
+
+### Metal maces · 2026-12-17 UTC
+
+- 07:01 UTC, iteration 1. Chromium reported “Page.wait_for_function: Target crashed” during local loading alongside the full test suite and rendering. Cause unknown. Retried in a fresh browser after the main image renders finished. The High graphics guest session passed movement, roll, attack with shield and Mira's quest.
+2026-12-17 07:01 UTC, implementation iteration 1. Two scratch probes returned “Killed” (137), including a retry with the build and test commands stopped. Exact process termination cause unknown. A compact buffer comparison exposed “AssertionError [ERR_ASSERTION]: irononehammer”. The scratch list counted the Squire alias in the unchanged group. Comparing distinct held IDs outside the nine targets resolved the misclassification. This passed with no product changes.
