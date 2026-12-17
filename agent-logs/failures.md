@@ -2189,3 +2189,7 @@ Improvement proposal: add a repository snapshot materialization command to the t
 ### 2026-12-17 06:26 UTC · Metal mauls · iteration 1
 
 - The scratch comparison of the starter hammer reported "AssertionError [ERR_ASSERTION]: hammer". The two checkouts have different VoxelModel prototypes. Compared the model fields and complete typed arrays across the two checkouts to isolate data changes. All 57 non-target hammers matched.
+
+### 2026-12-17 UTC · Gold mining level 30 · iteration 1
+
+- Local dependency setup failed with `ENOENT: no such file or directory, mkdir '/home/agent/.npm'`. This environment cannot use the default npm cache. Retried in a writable temporary cache; the focused client and World 1 tests passed afterward.
