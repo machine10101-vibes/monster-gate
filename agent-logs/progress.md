@@ -4707,6 +4707,13 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Migration applied through Supabase as version 20261217113522; repo file renamed to match. Live body now byte-identical to the repo (md5 c022c038…); still security definer, search_path empty, executable by service_role only (not anon or authenticated).
   - Mounts: the user confirmed they go by overall hunter level, which the code already does (Bay 50, Alpha and the four token warhorses 99). No change.
 - Known gap, left alone: the guild-master ledger (`supabase/functions/_shared/ledger.js`, `src/admin/view.js`) names only Warrior, Ranger and Mage; Paladins and Rogues show as Unsworn there.
+### 2026-12-17 UTC · Volcanum Wing
+
+- Source c34a2414 on codex/volcanum-wing (local 671ba18). Reshaped the skull, wings, talons and haft, revised the inventory icon and tested connected geometry.
+- Production build, 14 Volcanum tests, two-client smoke, gear and necklace comparisons passed. See handoffs/volcanum-wing.md for costs. Full suite and browser results tracked in PR.
+- Reviewed the last ten failure entries. Recommend a face-connectivity check for future tapered voxel details.
+- Visual review pending, no deployment.
+
 ### 2026-12-17 UTC · Gold mining level 30
 
 - Changed the shared gold deposit Mining requirement from 40 to 30. Gold smelting and +3 upgrades still require Smithing 40; gold spawn odds and rewards are unchanged.
@@ -4748,6 +4755,29 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Checked in headless Chromium on the real page CSS: parent is #loot-feed, background transparent, border 0, no border-image or shadow. A received-item entry and a notice sit in one column at left 8, the notice directly below.
 - `npm test` 2056/2056; `cd server && npm test` 275/275; `npm run build` ok; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0.
 - Not checked: in a full live game session, or with the chat window moved or hidden (it falls back to the left edge, 190px up). Not merged or deployed.
+
+## 2026-12-17 — Full bag: corpse loot stays on the body, "No inventory space"
+- Report: harvesting Sand Worm parts with a full bag said "Loot received" but nothing arrived.
+- Root cause: on World 1, server/combat-loot.js `lootCorpse` granted the item and removed it from the body
+  without knowing the bag was full. The client's `applyServerReward` could not add it (and toasted "Inventory full"),
+  then src/net/mmo.js toasted "Loot received" over it anyway. The item was gone from the body for everyone.
+  Solo play was already correct (claimBodyItem keeps what does not fit).
+- Fix:
+  - `Progress.roomForBody(items)` works out how much of each body item fits, in order, so take-all never promises
+    the last slot twice.
+  - The client sends that room with `loot_corpse`. With no room for anything it doesn't ask and shows "No inventory space".
+  - The server (world.js validates `room`; combat-loot.js) grants only what fits. The rest stays on the body, and every
+    owner sees it through corpse_update. Partial takes get their own reward id (grant stays exactly once). The reply is
+    `code: 'bag_full'`, which the client shows as "No inventory space". Older clients without `room` keep the old behaviour.
+  - "Loot received" is shown only when something reached the bag.
+  - Gathering (mine/chop/fish) won't start or ask World 1 when the yield has no room; the node keeps its resource.
+  - INVENTORY_FULL text is now "No inventory space" everywhere.
+- Tests: tests/loot-bag-room.test.js (new); tests/corpse-loot.test.js updated for the new frame;
+  server/tests/combat-loot.test.js got 2 new tests (full / partial / resume, and the old client without room).
+- Verification: npm test 2107/2107; npm run build exit 0; server npm test 277/277;
+  node server/scripts/smoke.mjs "smoke ok: two clients … /healthz ok".
+  Not run: a live browser check with a full bag on World 1 (needs a World 1 deploy of this server change).
+- Deploy: not done. Needs Pages publish (client) and a World 1 Render deploy (server), on the owner's say-so.
 ## 2026-12-12 — One leveling pace for every skill
 - Request: "make sure the leveling of skills seems right and are equally challenging to level as well as incrementally increasing leveling difficulty". Branch `claude/project-thread-a65ovn`.
 - Audit: new `tools/progression-audit.mjs` costs every skill from the game's data (XP awards, action times, chances, node respawns, unlocks). Before: hours of efficient play to 99 ranged from 28 h (Fishing) and 42 h (Woodcutting) to 940 h (Smithing), 1,000 h (Agility) and 6,600 h (Spirit). Agility, Stamina and Spirit paid flat XP, so later levels took ~10% longer each, forever; Smithing and Fletching paid no more for high bars than for iron.

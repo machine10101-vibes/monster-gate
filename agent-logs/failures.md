@@ -2212,6 +2212,13 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Root cause: the probe, not the game. Returning a live Three.js object from the page took the page down. With only plain numbers returned, the same steps ran clean. Evade and attack in Oakhollow were fine in the same run.
 - Retry reason / outcome: rewrote the probe step to return coordinates only; walk, evade and attack checks passed.
 
+### 2026-12-17 13:02 UTC · Volcanum Wing · iterations 1–2
+
+- First sculpt had 13 face-connected components. Diagonal tips tapered below a voxel. Adjusting radii and lengths left 3, then 5 components in intermediate probes. Shortened the fourth wing hook independently, keeping the others full length. One component verified, regression test added.
+- Browser baseline raised AssertionError on attack [true, attack, false, true]. The prior harness expected no shield on the back and used an invalid armor prefix. Switched to volc gear IDs and checked the actual held two-handed axe and free shield hand. Retry tracked in PR.
+- Comparison assembly reported Input file is missing: game-axe-skull.png. The detail render was still running. Waited for the renderer to finish before rebuilding the boards.
+- Concurrent baseline and modified browser sessions both reported Page.wait_for_function: Target crashed. Cause unconfirmed, possibly resource contention with the full suite and rendering. Retrying serially after rendering, with browser outcome in PR.
+
 ### Rogue release merge · 2026-12-17 UTC
 
 - Merging origin/main: `failures.md` and `progress.md` conflicted. The resolver script's assertion failed on `failures.md` ("AssertionError", the regex did not match that block), but the next command in the same shell line committed the merge anyway, with the markers in the file. Root cause: the commit was chained with `;` after a failing step. Retry: removed the three marker lines by hand, keeping both sides, and checked with grep that no markers remain in either file. Outcome: fixed in the next commit, before any push.

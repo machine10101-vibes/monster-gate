@@ -2,7 +2,7 @@
  * Volcanum's two rare drops, sculpted by hand. Neither can be forged; only Volcanum drops them.
  *
  *  - Volcanum Wing: a double-bitted greataxe whose two blades are dragon wings. Each wing has an obsidian arm
- *    to the wrist and three long finger bones with ember knuckles and white claws; the membrane between them
+ *    to the wrist and five long finger bones with ember knuckles and white claws; the membrane between them
  *    runs from deep purple at the wrist, through violet, to molten orange and a white-hot scalloped cutting
  *    edge, with veins of lava. The socket is a horned dragon skull with burning eyes; a horn crowns the head;
  *    the haft is obsidian split by a spiral of lava and banded in gold; a claw clutches a molten orb for the
@@ -131,7 +131,7 @@ function claw(put, a0, z0, da, dz, bendA, bendZ, len, r0, seed) {
  * molten cutting edge. The membrane shades from deep purple at the wrist to violet, then molten near the edge.
  */
 function wing(put, W, outline, o = {}) {
-  const { bone = 2.2, boneTip = 1.1, sag = 0.22, edge = 2.2, hot = 6, seed = 0, knuckles = true, veins = true, claws = true, scale = 1, clawLen = 7 } = o;
+  const { axe = false, bone = 2.2, boneTip = 1.1, sag = 0.22, edge = 2.2, hot = 6, seed = 0, knuckles = true, veins = true, claws = true, scale = 1, clawLen = 7 } = o;
   const tips = outline.slice(1, -1);
   const minA = Math.floor(Math.min(W[0], ...outline.map((p) => p[0])) - 2);
   const maxA = Math.ceil(Math.max(W[0], ...outline.map((p) => p[0])) + 2);
@@ -198,6 +198,11 @@ function wing(put, W, outline, o = {}) {
           }
         }
       }
+      // Shade the folds toward each rib, leaving a violet ridge beside the molten lip.
+      if (axe && !glow && edgeDist >= hot) {
+        const fold = Math.min(...tips.map(([x, y]) => seg2(pa, pz, ...W, x, y)[0]));
+        col = fold < 3.5 ? P.mem : fold < 5 ? P.memMid : edgeDist < hot + 2 ? P.memGlow : P.memHi;
+      }
       put(a, z, 0, J(col, a, z, 0, seed, glow ? 0.015 : 0.035), glow);
     }
   }
@@ -223,7 +228,7 @@ function wing(put, W, outline, o = {}) {
   };
   line(outline[0], W, bone * 1.35, bone * 1.15);
   for (const T of tips) line(W, T, bone, boneTip);
-  if (knuckles) {
+  if (knuckles && !axe) {
     for (const T of tips) {
       const m = [W[0] + (T[0] - W[0]) * 0.52, W[1] + (T[1] - W[1]) * 0.52];
       const r = bone * 0.9 + 0.5;
@@ -243,13 +248,31 @@ function wing(put, W, outline, o = {}) {
     const ring = Math.abs(d - wr * 0.75) < 0.5 && Math.abs(w) < 1;
     put(W[0] + u, W[1] + v, w, d < wr * 0.45 ? P.lavaWhite : ring ? P.gold : J(P.obsidHi, u, v, w, seed + 9), d < wr * 0.45);
   }
+  // Faceted ember rivets. Paint the exposed faces, not just the buried core.
+  if (axe) {
+    for (const [i, tip] of [W, ...tips].entries()) {
+      const reach = i ? 0.56 : 0;
+      const a = W[0] + (tip[0] - W[0]) * reach;
+      const z = W[1] + (tip[1] - W[1]) * reach;
+      const r = i ? 3 : 5;
+      for (let u = -r; u <= r; u++) for (let v = -r; v <= r; v++) {
+        const d = Math.abs(u) + Math.abs(v) * 0.8;
+        if (d > r) continue;
+        const lit = d < r * 0.55;
+        const col = lit ? (d < 1.1 ? P.lavaWhite : P.lava) : d < r * 0.78 ? P.obsid : P.gold;
+        const h = Math.round(r - d * 0.45);
+        for (let w = -h; w <= h; w++) put(a + u, z + v, w, col, lit);
+      }
+    }
+  }
   // White hooked claws past every finger tip, curling back toward the trailing edge.
   if (claws) {
     tips.forEach((T, k) => {
       const dx = T[0] - W[0];
       const dz = T[1] - W[1];
       const L = Math.hypot(dx, dz) || 1;
-      claw(put, T[0], T[1], dx / L, dz / L, (-dz / L) * 0.7, (dx / L) * 0.7, clawLen * scale, 1.5 * Math.max(0.6, scale), seed + k);
+      // Shorten the fourth hook slightly so its diagonal tip shares a face with the blade.
+      claw(put, T[0], T[1], dx / L, dz / L, (-dz / L) * 0.7, (dx / L) * 0.7, (axe && k === 3 ? 6.7 : clawLen) * scale, axe ? 2.3 : 1.5 * Math.max(0.6, scale), seed + k);
     });
   }
 }
@@ -276,11 +299,11 @@ export function volcanumWingVoxels(K) {
     for (let i = 0; i <= 12; i++) {
       const t = i / 12;
       const r = 3.4 + Math.sin(Math.PI * t) * 3.9;
-      pts.push([Math.cos(ang) * r, Math.sin(ang) * r, -9 - t * 17]);
+      pts.push([Math.cos(ang) * r, Math.sin(ang) * r, -9 - t * 16]);
     }
     for (let i = 0; i < pts.length - 1; i++) {
       const t = i / (pts.length - 1);
-      bone3(c, pts[i], pts[i + 1], 1.8 - t * 1.2, 1.8 - (t + 1 / 12) * 1.2, () => (t > 0.78 ? P.claw : t < 0.3 ? P.obsidHi : P.bone));
+      bone3(c, pts[i], pts[i + 1], 1.8 - t * 0.65, 1.8 - (t + 1 / 12) * 0.65, () => (t > 0.78 ? P.claw : t < 0.3 ? P.obsidHi : P.bone));
     }
   }
   for (let z = -11; z <= -7; z++) {
@@ -291,16 +314,25 @@ export function volcanumWingVoxels(K) {
     }
   }
 
+  // A window through the talons reveals the heart of the orb on both faces.
+  for (const side of [-1, 1]) for (let a = -3; a <= 3; a++) for (let z = -5; z <= 5; z++) {
+    const d = Math.abs(a) + Math.abs(z) * 0.65;
+    if (d <= 3.5) c.set(side * 6, a, z - 19, d < 1.6 ? P.lavaWhite : d < 3 ? P.ember : P.goldLo, d < 3);
+  }
+
   // Grip: Volcanum's black scale wound diagonally, with gold bands set with a lava gem.
   for (let z = -7; z < 36; z++) {
     const band = (z + 7) % 11 === 0 || (z + 7) % 11 === 1;
-    const r = band ? 3.5 : 3;
+    const r = band ? 4.2 : 3.25;
     for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) {
       const d = Math.hypot(x + 0.5, y + 0.5);
       if (d > r) continue;
       const ang = Math.atan2(y + 0.5, x + 0.5);
-      const wrap = Math.floor(z * 0.5 + ang * 1.9);
-      let col = band ? (d > r - 0.8 ? P.gold : P.goldLo) : wrap % 2 ? P.scaleHi : P.scale;
+      // Opposed leather winds cross at the centre of each gold-bound grip section.
+      const wrap = (z + 7) % 11 - 6;
+      const stitch = Math.abs(Math.abs(wrap) - 3 * Math.abs(Math.sin(ang)));
+      let col = stitch < 0.7 ? P.memHi : stitch < 1.7 ? P.scaleHi : P.scale;
+      if (band) col = d > r - 0.8 ? P.gold : P.goldLo;
       let glow = false;
       if (band && d > r - 0.9 && (z + 7) % 11 === 0 && Math.abs(Math.abs(ang) - Math.PI / 2) < 0.45) {
         col = P.lavaHi;
@@ -312,97 +344,101 @@ export function volcanumWingVoxels(K) {
 
   // Haft: obsidian split by a double spiral of lava, banded in gold.
   for (let z = 36; z <= HEAD0 + 6; z++) {
-    const band = (z - 36) % 18 === 0;
-    const r = band ? 3.1 : 2.6;
+    const ring = (z - 36) % 19;
+    const band = ring < 4;
+    const r = band ? 4.3 : 3.3;
     for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) {
       const d = Math.hypot(x + 0.5, y + 0.5);
       if (d > r) continue;
-      c.set(x, y, z, band ? J(P.gold, x, y, z, 47) : J(hash3(x, y >> 1, z >> 2, 47) > 0.6 ? P.obsidHi : P.obsidMid, x, y, z, 48));
+      c.set(x, y, z, band ? J(ring === 1 ? P.goldLo : P.gold, x, y, z, 47) : J(hash3(x, y >> 1, z >> 2, 47) > 0.6 ? P.obsidHi : P.obsidMid, x, y, z, 48));
     }
     if (band) continue;
     for (const off of [0, Math.PI]) {
       const a = z * 0.2 + off;
-      c.set(Math.cos(a) * 2.7, Math.sin(a) * 2.7, z, off ? P.lava : P.lavaHi, true);
-    }
-  }
-
-  // Socket: a horned dragon skull, snout up, burning eyes on both faces, fangs at the jaw.
-  const SK0 = HEAD0 - 4;
-  const SK1 = HEAD1 - 6;
-  for (let z = SK0; z <= SK1; z++) {
-    const t = (z - SK0) / (SK1 - SK0);
-    // Broad at the brow, narrowing to the snout at the top.
-    const rx = 4.6 + Math.sin(Math.PI * Math.min(1, t * 1.4)) * 2.4 - t * 1.6;
-    const ry = 5 + Math.sin(Math.PI * Math.min(1, t * 1.3)) * 4.5 - Math.max(0, t - 0.6) * 6;
-    for (let y = -11; y <= 11; y++) for (let x = -8; x <= 8; x++) {
-      const e = Math.hypot((x + 0.5) / rx, (y + 0.5) / ry);
-      if (e > 1) continue;
-      // A crest down the middle and scale plates across the brow only.
-      const plate = (Math.abs(y + 0.5) < 0.9 && e > 0.75) || (t > 0.3 && t < 0.55 && (z - SK0) % 5 === 0 && e > 0.8);
-      c.set(x, y, z, J(plate ? P.sheen : e > 0.85 ? P.obsidHi : P.obsidMid, x, y, z, 49));
-    }
-  }
-  const EZ = SK0 + Math.round((SK1 - SK0) * 0.42);
-  for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
-    // Eyes: a big slanted glowing slit with a white-hot pupil, set into a dark socket.
-    for (let dz = -5; dz <= 5; dz++) for (let dy = -2; dy <= 2; dy++) {
-      const e = Math.abs(dz) / 5.5 + Math.abs(dy) / 2.6;
-      if (e > 1.15) continue;
-      const yy = sy * 4.4 + dy + dz * 0.35 * sy;
-      if (e > 0.95) c.set(sx * 6.7, yy, EZ + dz, P.obsid);
-      else c.set(sx * 6.9, yy, EZ + dz, e < 0.3 ? P.lavaWhite : e < 0.6 ? P.lavaHi : P.eye, true);
-    }
-    // A brow ridge over each eye.
-    for (let dz = -4; dz <= 4; dz++) c.set(sx * 7.2, sy * (5.8 + Math.abs(dz) * 0.15), EZ + dz + 2, J(P.sheen, dz, sy, sx, 50));
-    // Nostrils glowing at the snout.
-    c.set(sx * 3, sy * 1.6, SK1 - 2, P.lavaHi, true);
-  }
-  // A mouth line of fire and fangs along the jaw.
-  for (let y = -7; y <= 7; y++) for (const sx of [-1, 1]) {
-    c.set(sx * 5.5, y, SK0 + 3, Math.abs(y) % 3 === 0 ? P.claw : P.lava, Math.abs(y) % 3 !== 0);
-    if (Math.abs(y) % 3 === 0) c.set(sx * 5.3, y, SK0 + 1, P.claw);
-  }
-  // Horns from the brow, sweeping out along the top of each wing and curling up.
-  for (const s of [-1, 1]) {
-    const pts = [];
-    for (let i = 0; i <= 18; i++) {
-      const t = i / 18;
-      pts.push([0, s * (7 + t * 18 + t * t * 6), EZ + 6 + t * 10 + Math.sin(t * Math.PI) * 6 + t * t * 8]);
-    }
-    for (let i = 0; i < pts.length - 1; i++) {
-      const t = i / (pts.length - 1);
-      bone3(c, pts[i], pts[i + 1], 2.8 - t * 2.3, 2.8 - (t + 1 / 18) * 2.3, () => (t > 0.82 ? P.claw : i % 4 === 0 ? P.gold : P.obsidHi));
-    }
-  }
-
-  // The crowning horn: obsidian ringed with gold, glowing at the point.
-  for (let z = SK1 - 2; z < SK1 + 26; z++) {
-    const t = (z - (SK1 - 2)) / 28;
-    const r = 3.2 * (1 - t) + 0.4;
-    const ring = Math.floor(t * 28) % 7 === 0 && t < 0.7;
-    for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) {
-      if (Math.hypot(x + 0.5, y + 0.5 - t * t * 2) > r) continue;
-      const tip = t > 0.8;
-      c.set(x, y, z, tip ? (t > 0.9 ? P.lavaWhite : P.lavaHi) : ring ? P.gold : J(t > 0.5 ? P.obsidHi : P.obsidMid, x, y, z, 51), tip);
+      for (const t of [a, a + 0.26]) c.set(Math.cos(t) * 3.2, Math.sin(t) * 3.2, z, off ? P.lava : P.lavaHi, true);
     }
   }
 
   // The two wings, one each side of the socket.
   for (const s of [-1, 1]) {
     const put = (a, z, depth, col, glow) => c.set(depth, s * a, z, col, glow);
-    const W = [22, HEAD1 - 14];
+    const W = [28, HEAD1 - 18];
     const outline = [
       [7, HEAD1 - 18],
-      [54, HEAD1 + 16],
-      [70, HEAD1 - 18],
-      [70, MID - 8],
-      [56, HEAD0 + 2],
-      [32, HEAD0 - 14],
+      [52, HEAD1 + 16],
+      [69, HEAD1 - 15],
+      [70, MID - 11],
+      [58, HEAD0 - 1],
+      [39, HEAD0 - 24],
       [8, HEAD0 + 4],
     ];
-    wing(put, W, outline, { seed: s > 0 ? 61 : 71 });
+    wing(put, W, outline, { axe: true, bone: 2.7, boneTip: 1.4, sag: 0.16, edge: 2.8, hot: 7.5, seed: s > 0 ? 61 : 71 });
     // The thumb: a hooked claw over the wrist.
     claw(put, W[0] - 1, W[1] + 3, -0.1, 1, -0.6, -0.25, 11, 2, s > 0 ? 81 : 91);
+  }
+
+  // The skull faces out on both sides. Positive depth is toward the viewer.
+  // Mirror about the centre of the haft, between voxel -1 and voxel 0.
+  for (let z = 81; z <= 189; z++) {
+    const collar = z < 94;
+    const spike = z >= 151;
+    const width = collar ? 5 + (z - 81) * 0.34
+      : spike ? Math.min(6, (190 - z) * 0.24 + 0.45)
+      : 8 + Math.min(7, (z - 94) * 0.28, (151 - z) * 0.56);
+    for (let a = 0; a < width; a++) {
+      const bevel = a / width;
+      const depth = Math.ceil((spike ? width * 0.65 : collar ? 5 : 9) * (1 - bevel * 0.52));
+      const jewel = a + Math.abs(z - 146) * 0.48;
+      for (let h = 0; h < depth; h++) {
+        let col = bevel > 0.78 ? P.sheen : P.obsidMid;
+        let glow = false;
+        if (collar) {
+          const band = (z - 81 + Math.floor(a / 2)) % 7;
+          col = band < 2 ? P.gold : band === 2 ? P.goldLo : P.obsid;
+        } else if (spike) {
+          const vein = Math.abs(z - 168) * 0.18 + a;
+          glow = vein < 2.7 || z >= 184;
+          col = glow ? (vein < 1.3 ? P.lavaWhite : P.lava) : bevel > 0.65 ? P.gold : P.sheen;
+        } else if (jewel < 6) {
+          glow = jewel < 3.5;
+          col = glow ? (jewel < 1.7 ? P.lavaWhite : P.lava) : jewel < 4.5 ? P.obsid : P.gold;
+        } else if (a < 2) {
+          col = P.sheen;
+        } else if (z < 119) {
+          const ridge = (z + Math.floor(a * 0.7)) % 7;
+          col = ridge < 2 ? P.sheen : ridge === 2 ? P.obsid : P.obsidHi;
+        }
+        for (const x of [-1 - h, h]) for (const y of [-1 - a, a]) c.set(x, y, z, col, glow);
+      }
+    }
+  }
+
+  for (const side of [-1, 1]) {
+    // Crown horns bow away from the central spear, then curl inward.
+    const horn = [[9, 135], [15, 145], [18, 157], [17, 168], [12, 177]];
+    const radii = [4.2, 3.9, 3.1, 2, 0.89];
+    const hornPoint = ([a, z]) => [-0.5, side * a - 0.5, z];
+    for (let i = 0; i < horn.length - 1; i++) {
+      bone3(c, hornPoint(horn[i]), hornPoint(horn[i + 1]), radii[i], radii[i + 1],
+        (t, x, y, z) => J(i >= 2 ? (i === 3 ? P.claw : P.bone) : t < 0.28 ? P.gold : P.obsidHi, x, y, z, 51));
+    }
+    for (const face of [-1, 1]) {
+      const point = (a, z, h) => [face * h - 0.5, side * a - 0.5, z];
+      // Cheek spurs, swept brows and paired ivory fangs.
+      bone3(c, point(8, 112, 5), point(20, 126, 2), 3.2, 0.5, t => t > 0.75 ? P.gold : P.sheen);
+      bone3(c, point(2, 127, 8), point(18, 139, 4), 2.7, 1, t => t < 0.22 ? P.gold : P.sheen);
+      bone3(c, point(8, 100, 6), point(11, 86, 6), 2.7, 0.88, t => t < 0.23 ? P.goldLo : P.claw);
+      bone3(c, point(4, 98, 8), point(5, 91, 7), 1.65, 0.45, () => P.bone);
+      // Sloping sockets and vertical pupils. Inset the ember under the brow.
+      for (let a = 1; a < 14; a++) for (let z = 115; z < 134; z++) {
+        const d = Math.abs(z - 118 - a * 0.76) + Math.abs(a - 7) * 0.86;
+        if (d > 6.5) continue;
+        const fire = d < 4.6 && a !== 7;
+        const col = fire ? (d < 2.6 ? P.lavaWhite : P.ember) : P.obsid;
+        for (let h = 5; h <= 10 - Math.floor(a / 4); h++) c.set(...point(a + 0.5, z, h + 0.5), col, fire);
+      }
+      bone3(c, point(4, 103, 8), point(6, 106, 8), 1, 1.4, () => P.lava, () => true);
+    }
   }
 
   // Sculpted with the wings along y: lay them flat (wings along x) so the catalog shows their faces.
@@ -552,3 +588,4 @@ export function volcanumHeartVoxels(K, { worn = false } = {}) {
   }
   return c.done();
 }
+
