@@ -27,6 +27,7 @@ import { Input } from './engine/input.js';
 import { hideRadiusPx, hideUniforms } from './engine/materials.js';
 import { Player } from './entities/player.js';
 import { buildHeld } from './entities/humanoid.js';
+import { groundItemMesh } from './world/groundItemModel.js';
 import { Spawner } from './entities/monsters.js';
 import { startStatOverrides } from './net/statLoad.js';
 import { RemoteHunter } from './entities/remote.js';
@@ -4081,8 +4082,13 @@ class Game {
     this.pickups.push({ holder, mesh: model, kind: 'orcblade', value: 0, vx: Math.cos(a) * s, vz: Math.sin(a) * s, vy: 4.2, age: 0, grounded: false });
   }
 
-  /** A bag stack lying on the ground: a small block, green for monster parts, blue for held things. */
-  stackMesh(k) {
+  /**
+   * A bag stack lying on the ground: the item itself (the ore, the log, the fish, the monster part), or, for what
+   * has no model, a small block, green for monster parts, blue for held things.
+   */
+  stackMesh(k, id = null) {
+    const model = id ? groundItemMesh(k, id) : null;
+    if (model) return model;
     const geo = new THREE.BoxGeometry(0.28, 0.28, 0.28);
     const mat = new THREE.MeshBasicMaterial({ color: k === 'part' || k === 'material' ? 0x6fd45a : k === 'held' ? 0x8ec4ff : 0xc6a15a });
     return new THREE.Mesh(geo, mat);
@@ -4107,7 +4113,7 @@ class Game {
   dropStack(k, id, n, x, y, z, sit = null) {
     n = n | 0;
     if (n < 1) return;
-    const mesh = this.stackMesh(k);
+    const mesh = this.stackMesh(k, id);
     const holder = new THREE.Group();
     holder.add(mesh);
     holder.position.set(x, y, z);
@@ -4250,7 +4256,10 @@ class Game {
     if (!msg?.id || !this.scene) return;
     let k = this.pickups.find((p) => p.serverGround === msg.id && !p.done);
     if (k) {
+      // Told again: a spill that took more on top, or a stack that is now anyone's to take.
       k.ground = msg;
+      k.n = msg.qty;
+      if (Number.isFinite(Number(msg.ttl))) k.expireAt = this.time + Number(msg.ttl) / 1000 + 5;
       return;
     }
     let mesh = null;
@@ -4258,7 +4267,7 @@ class Game {
       const gear = gearById(msg.item);
       if (!gear) return;
       mesh = this.gearMesh(gear);
-    } else mesh = this.stackMesh(msg.kind);
+    } else mesh = this.stackMesh(msg.kind, msg.item);
     const holder = new THREE.Group();
     holder.add(mesh);
     holder.position.set(msg.x, msg.y + 0.9, msg.z);
@@ -4267,6 +4276,8 @@ class Game {
       holder, mesh, kind: msg.kind === 'gear' ? 'gear' : 'stack', serverGround: msg.id, ground: msg,
       gearId: msg.kind === 'gear' ? msg.item : null, k: msg.kind === 'material' ? 'part' : msg.kind, id: msg.item, n: msg.qty,
       bornAt: this.time - (Number(msg.age) || 0) / 1000, phase: groundPhase(msg.id), age: 0, value: 0, grounded: true,
+      // World 1 says how long it still lies (a gather spill lies longer than a dropped stack).
+      expireAt: this.time + (Number.isFinite(Number(msg.ttl)) ? Number(msg.ttl) / 1000 : GROUND.ttlMs / 1000) + 5,
     };
     this.pickups.push(k);
     if ((Number(msg.age) || 0) < 600) {
@@ -4380,7 +4391,8 @@ class Game {
     if (k.asking || this.time < (k.askAgainAt || 0)) return;
     if (!this.groundFits(k)) {
       k.askAgainAt = this.time + 2;
-      this.hud.toast(INVENTORY_FULL, 1400);
+      // A gather spill lies right where the hunter stands to gather: no toast every two seconds while they work.
+      if (!g.spill) this.hud.toast(INVENTORY_FULL, 1400);
       return;
     }
     k.asking = true;
@@ -4397,7 +4409,7 @@ class Game {
     for (const k of this.pickups) {
       if (k.serverGround) {
         this.updateGroundPickup(k, P);
-        if (k.done || this.time - k.bornAt > GROUND.ttlMs / 1000 + 20) {
+        if (k.done || this.time > (k.expireAt ?? k.bornAt + GROUND.ttlMs / 1000 + 20)) {
           k.done = true;
           this.scene.remove(k.holder);
           k.holder.traverse((o) => { if (o.isMesh && o.geometry) o.geometry.dispose(); });

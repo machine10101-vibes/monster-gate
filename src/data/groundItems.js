@@ -22,7 +22,29 @@ export const GROUND = {
   perHunter: 30,
   world: 800,
   maxQty: 999,
+  /**
+   * What a full bag cannot take from a gather (mining, woodcutting, fishing) lands under the hunter instead. It lies
+   * this long seen by that hunter alone, then this long more seen by every hunter (and anyone may take it), then goes.
+   */
+  spillPrivateMs: 300_000,
+  spillPublicMs: 300_000,
 };
+
+/**
+ * How many of `id` the gatherer's bag still takes, as their client reported it with the gather (`room`: { id: n }).
+ * Infinity when the client did not say (an older page): everything goes to the bag, as it always did. The number only
+ * decides where a gathered item lands, the bag or the ground under the hunter, never whether it is paid.
+ */
+export function gatherRoomFor(room, id) {
+  if (!room || typeof room !== 'object' || !Object.prototype.hasOwnProperty.call(room, id)) return Infinity;
+  const n = Math.floor(Number(room[id]));
+  return Number.isFinite(n) ? Math.max(0, n) : Infinity;
+}
+
+/** Whether a stack is still its finder's alone: a gather spill in its first minutes. */
+export function groundPrivate(item, now) {
+  return !!item?.privateUntil && now < item.privateUntil;
+}
 
 const ID_RE = /^[a-z0-9_]{1,48}$/;
 /** The bag's names for its cells, as the world calls them. */

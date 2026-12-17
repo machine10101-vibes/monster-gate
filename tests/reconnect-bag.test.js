@@ -56,10 +56,11 @@ test('the join snapshot is read with the goods and materials still waiting to be
   assert.doesNotMatch(main, /data\.goods = mergeCounts\(/, 'goods are no longer merged by the larger count');
 });
 
-test('a World 1 reward the bag cannot hold comes off the record, and a full bag asks World 1 for nothing', () => {
+test('a World 1 reward the bag cannot hold comes off the record, and a full bag tells World 1 its room', () => {
   const main = src('../src/main.js');
   assert.match(main, /if \(added < amount\) \{[\s\S]{0,400}this\.mmo\?\.reportSpend\?\.\(reward\.kind, String\(reward\.id\), amount - added\)/);
   const gather = src('../src/systems/gather.js');
-  assert.match(gather, /if \(!this\.hasRoomFor\(/, 'a full bag asks World 1 for nothing (#638)');
+  // What a full bag cannot take World 1 lays on the ground under the hunter, never on the record (server/ground.js spill).
+  assert.match(gather, /this\.gatherRoom\(s, catchId\)/, 'a full bag tells World 1 how much it takes');
   assert.equal((gather.match(/^  yieldOf\(/gm) || []).length, 1, 'one yieldOf');
 });
