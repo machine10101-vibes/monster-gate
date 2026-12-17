@@ -4748,3 +4748,7 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Checked in headless Chromium on the real page CSS: parent is #loot-feed, background transparent, border 0, no border-image or shadow. A received-item entry and a notice sit in one column at left 8, the notice directly below.
 - `npm test` 2056/2056; `cd server && npm test` 275/275; `npm run build` ok; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0.
 - Not checked: in a full live game session, or with the chat window moved or hidden (it falls back to the left edge, 190px up). Not merged or deployed.
+  - PR #635 (head 9c8c86e5): CI test-and-build, verify and verify-xp-persistence all succeeded; Supabase Preview was skipped. Squash-merged as 98dc2cec.
+  - Merge commit checks: build-and-publish, verify and Supabase Preview all succeeded. gh-pages 32779a52 ("Publish Monster Gate 98dc2cec…") deployed at 11:45 UTC.
+  - World 1 (Render): no workflow deploys it, so it was triggered by API. Deploy dep-dcht8c9ksfps73adjijg went live at 12:24:33 UTC. A second deploy of the same commit, started because the first looked stalled (the session's clock note after a worker restart was off), went live at 12:28:52 and caused a brief restart. `/healthz` reports build 98dc2cec5393, ok.
+  - Not checked live: creating a Rogue on monstergate.online (the site cannot be reached from this sandbox).
