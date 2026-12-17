@@ -4778,6 +4778,15 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   node server/scripts/smoke.mjs "smoke ok: two clients … /healthz ok".
   Not run: a live browser check with a full bag on World 1 (needs a World 1 deploy of this server change).
 - Deploy: not done. Needs Pages publish (client) and a World 1 Render deploy (server), on the owner's say-so.
+## 2026-12-17 — Reconnect no longer gives back spent ore and coal or overfills the bag
+- Report: after a brief connection drop the player had far more iron ore and coal than before, past the bag's room. Evidence and root cause: agent-logs/failures.md (same date).
+- Fix:
+  - `squareBagWithRecord` (new src/systems/rewardSync.js), used by `syncServerRewardState`, reads World 1's record less the goods and materials still waiting to be sent (`pendingSpend`, from the new `MmoClient.unsentSpend()`). It adds back only what the bag has room for and reports the rest as spent, so the record comes down to the bag.
+  - `applyServerReward` reports as spent any World 1 reward the bag could not hold.
+  - Gathering with a full bag: already stopped by #638 (merged first); kept as is.
+- Not done, as asked: the extra ore and coal already in the player's bag were left there.
+- Tests: new tests/reconnect-bag.test.js (the 12 → 38 case, bag room, and the record reduced), plus a new MmoClient test. `npm test` 2104/2104; `cd server && npm test` 275/275; `npm run build` ok; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0.
+- Not checked: a live reconnect in the browser. Not merged or deployed.
 ## 2026-12-12 — One leveling pace for every skill
 - Request: "make sure the leveling of skills seems right and are equally challenging to level as well as incrementally increasing leveling difficulty". Branch `claude/project-thread-a65ovn`.
 - Audit: new `tools/progression-audit.mjs` costs every skill from the game's data (XP awards, action times, chances, node respawns, unlocks). Before: hours of efficient play to 99 ranged from 28 h (Fishing) and 42 h (Woodcutting) to 940 h (Smithing), 1,000 h (Agility) and 6,600 h (Spirit). Agility, Stamina and Spirit paid flat XP, so later levels took ~10% longer each, forever; Smithing and Fletching paid no more for high bars than for iron.
