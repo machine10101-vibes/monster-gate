@@ -50,6 +50,9 @@ export function serverAnimState(type, state) {
   if (type === 'grandiose') return s === 'windup' ? 'bitewind' : s === 'attack' ? 'bite' : s === 'chase' ? 'swim' : s;
   // The deep woods: the Grizzly Bear rears up on its hind legs and brings a paw down.
   if (type === 'grizzly') return s === 'windup' ? 'maulwind' : s === 'attack' ? 'maul' : s;
+  // The volcanic wastes: the Lesser Demon rakes with one clawed hand, the Greater Demon brings both arms down.
+  if (type === 'lesserdemon') return s === 'windup' ? 'clawwind' : s === 'attack' ? 'claw' : s;
+  if (type === 'greaterdemon') return s === 'windup' ? 'slamwind' : s === 'attack' ? 'slam' : s;
   // Slimes keep the server names; the hop itself is played by Monster.applyServerAnimState.
   return s;
 }

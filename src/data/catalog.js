@@ -48,6 +48,11 @@ export const MATERIALS = {
   pirategold: { name: 'Pirate Gold', desc: 'A fistful of doubloons and gold buttons. Spends the same on land.' },
   holydust: { name: 'Holy Dust', desc: 'A pinch of pale gold dust that the Holy Knight sheds as it falls. It glows faintly in the dark.' },
   demonash: { name: 'Demon Ash', desc: 'Black ash that still smoulders, shaken from a Demon Knight as it falls apart.' },
+  // Demon parts: the Lesser Demon (level 12) and the Greater Demon (level 160) of the volcanic wastes.
+  demonclaw: { name: 'Demon Claw', desc: 'A black claw as long as a hand, hooked and pale at the point. It is warm, and it stays warm.' },
+  demonfang: { name: 'Demon Fang', desc: 'A long ivory fang from a demon\'s upper jaw, the kind that hangs down over the lip. Hollow, like a viper\'s.' },
+  greaterhorn: { name: 'Greater Demon Horn', desc: 'A ridged black horn as long as an arm, pale toward the point, sawn from the skull of a Greater Demon.' },
+  hellshackle: { name: 'Hellforged Shackle', desc: 'A riveted iron wrist shackle with three links of broken chain still on the staple. Nobody knows who put the demons in irons, or what the other end of the chain was fixed to.' },
   piratebone: { name: 'Pirate Bones', desc: 'Yellowed bones from a pirate who never made port.', bury: 30 },
   sandspine: { name: 'Sand Spine', desc: 'A pale bone spike from a sand worm\'s ridge. It is still warm from the dune.' },
   wormplate: { name: 'Worm Plate', desc: 'A curved plate of sand-coloured hide, ridged like a dune.' },
@@ -127,7 +132,7 @@ export const MATERIALS = {
   wolffang: { name: 'Timberfang Fang', desc: 'A long cream fang, yellowed at the root. Packs leave these in the bark of trees they have marked.' },
 };
 
-export const MATERIAL_ORDER = ['budgescale', 'budgefang', 'budgeclaw', 'budgehorn', 'budgehide', 'budgemembrane', 'giantbudgehorn', 'duskscale', 'duskclaw', 'scythehorn', 'gloommembrane', 'duskhide', 'gloomcore', 'cinderscale', 'lavavein', 'ashmembrane', 'obsidianclaw', 'spirehorn', 'hearthcore', 'cinderhide', 'tidescale', 'abyssalhide', 'finmembrane', 'coralclaw', 'crownspike', 'abyssalpearl', 'rimefur', 'yetihide', 'glacierclaw', 'yetifang', 'frostshard', 'frostheart', 'tigerskin', 'tigerclaw', 'raptorskin', 'raptorclaw', 'scimitar', 'pirategold', 'piratebone', 'sandspine', 'wormplate', 'scorpchitin', 'scorpsting', 'rexhide', 'rexfang', 'rexclaw', 'rexbone', 'crochide', 'croctooth', 'crocscute', 'crocamber', 'wolfpelt', 'wolffang', 'bearpelt', 'bearclaw', 'ironhideplate', 'colossusfur', 'varkarntusk', 'rubyfacet', 'veincrystal', 'beetleshell', 'beetletusk', 'morrowantler', 'gravebone', 'peathide', 'barrowbronze', 'shroudcloth', 'gravelight', 'houndfang', 'gloamchain', 'coralplate', 'belfrystone', 'bellclaw', 'bellbronze', 'tidelight', 'scuttlershell', 'brinegland', 'briarbark', 'blackthorn', 'queenwing', 'crimsonbloom', 'heartsap', 'thornlingcane', 'thornlingseed', 'tempesthide', 'stormplume', 'skyrtalon', 'stormquill', 'stormeye', 'fledgedown', 'staticpin', 'quaghide', 'quagfang', 'quagreed', 'quaglantern', 'quagwisp', 'boglingclay', 'boglinglure', 'grimwicker', 'grimiron', 'grimrag', 'grimplume', 'grimember', 'grimsheaf', 'grimsack', 'holydust', 'demonash'];
+export const MATERIAL_ORDER = ['budgescale', 'budgefang', 'budgeclaw', 'budgehorn', 'budgehide', 'budgemembrane', 'giantbudgehorn', 'duskscale', 'duskclaw', 'scythehorn', 'gloommembrane', 'duskhide', 'gloomcore', 'cinderscale', 'lavavein', 'ashmembrane', 'obsidianclaw', 'spirehorn', 'hearthcore', 'cinderhide', 'tidescale', 'abyssalhide', 'finmembrane', 'coralclaw', 'crownspike', 'abyssalpearl', 'rimefur', 'yetihide', 'glacierclaw', 'yetifang', 'frostshard', 'frostheart', 'tigerskin', 'tigerclaw', 'raptorskin', 'raptorclaw', 'scimitar', 'pirategold', 'piratebone', 'sandspine', 'wormplate', 'scorpchitin', 'scorpsting', 'rexhide', 'rexfang', 'rexclaw', 'rexbone', 'crochide', 'croctooth', 'crocscute', 'crocamber', 'wolfpelt', 'wolffang', 'bearpelt', 'bearclaw', 'demonclaw', 'demonfang', 'greaterhorn', 'hellshackle', 'ironhideplate', 'colossusfur', 'varkarntusk', 'rubyfacet', 'veincrystal', 'beetleshell', 'beetletusk', 'morrowantler', 'gravebone', 'peathide', 'barrowbronze', 'shroudcloth', 'gravelight', 'houndfang', 'gloamchain', 'coralplate', 'belfrystone', 'bellclaw', 'bellbronze', 'tidelight', 'scuttlershell', 'brinegland', 'briarbark', 'blackthorn', 'queenwing', 'crimsonbloom', 'heartsap', 'thornlingcane', 'thornlingseed', 'tempesthide', 'stormplume', 'skyrtalon', 'stormquill', 'stormeye', 'fledgedown', 'staticpin', 'quaghide', 'quagfang', 'quagreed', 'quaglantern', 'quagwisp', 'boglingclay', 'boglinglure', 'grimwicker', 'grimiron', 'grimrag', 'grimplume', 'grimember', 'grimsheaf', 'grimsack', 'holydust', 'demonash'];
 
 /** chance is 0..1 per kill, qty is [min, max]. */
 export const DROPS = {
@@ -342,6 +347,15 @@ export const DROPS = {
     { id: 'bearpelt', chance: 1, qty: [1, 2], rate: 'Common' },
     { id: 'bearclaw', chance: 0.7, qty: [1, 3], rate: 'Common' },
   ],
+  lesserdemon: [
+    { id: 'demonclaw', chance: 0.8, qty: [1, 3], rate: 'Common' },
+    { id: 'demonfang', chance: 0.45, qty: [1, 2], rate: 'Uncommon' },
+  ],
+  greaterdemon: [
+    { id: 'demonclaw', chance: 1, qty: [2, 4], rate: 'Common' },
+    { id: 'greaterhorn', chance: 0.6, qty: [1, 2], rate: 'Common' },
+    { id: 'hellshackle', chance: 0.3, qty: [1, 1], rate: 'Uncommon' },
+  ],
   scorpion: [
     { id: 'scorpchitin', chance: 1, qty: [1, 3], rate: 'Common' },
     { id: 'scorpsting', chance: 0.55, qty: [1, 1], rate: 'Uncommon' },
@@ -491,6 +505,14 @@ export const MONSTERS = [
     id: 'demonknight', name: 'Demon Knight', level: 11, temper: 'Merciless', style: 'Brawler', habitat: 'The obsidian fortress on tile 14, in the volcanic wasteland',
     desc: 'A towering knight in jagged black plate, crowned with spikes, red-eyed and wreathed in smoke. It cleaves with a serrated greatsword, charges behind a spiked shield and drives its blade into the ground to send a line of hellfire. It drops no parts, only whole pieces of its own gear, and rarely.',
     lore: KNIGHT_LORE.demonknight,
+  },
+  {
+    id: 'lesserdemon', name: 'Lesser Demon', level: 12, temper: 'Vicious', style: 'Raker', habitat: 'The ash slopes of Cinderfall, west of Hellspire, and Cinderdeep in Casindora',
+    desc: 'A lean, man-shaped demon with red skin, short horns swept back over its skull, burning yellow eyes and two long fangs that hang over its lower lip. Its arms reach past its thighs and end in black claws as long as its hands. An iron shackle is locked on each wrist, and a length of broken chain drags behind each one, so you hear it before you see it. When it sees you it throws its arms wide and shrieks, then comes on at a loping run. In reach it draws one hand back over its shoulder and rakes it down across you, first one hand and then the other. Step out of the marked ground as the hand goes up and hit it while it recovers.',
+  },
+  {
+    id: 'greaterdemon', name: 'Greater Demon', level: 160, temper: 'Wrathful', style: 'Smiter', habitat: 'The Ashen Caldera and Cinderdeep, in the volcanic north of Casindora',
+    desc: 'Half as tall again as a Lesser Demon and far heavier: deep blood-red skin, great black horns that curve out and up, bone spurs through its shoulders and down its spine, the same long fangs and claws, and thicker chain on its shackles. It does not run. It roars and walks you down. In reach it swings both arms up over its head, chains and all, and brings them down together: the ground cracks where its fists and the chains land. It is slow to straighten up afterwards, and that is when to strike.',
   },
   {
     id: 'holyknight', name: 'Holy Knight', level: 11, temper: 'Righteous', style: 'Brawler', habitat: 'The white castle on tile 23, in the volcanic wasteland',
