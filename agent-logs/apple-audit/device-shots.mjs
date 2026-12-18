@@ -1,6 +1,7 @@
 import { createRequire } from 'node:module';
 const ROOT = '/home/user/monster-gate';
 const OUT = process.env.OUT || '/tmp/apple-shots';
+(await import('node:fs')).mkdirSync(OUT, { recursive: true });
 const PORT = 4341;
 const req = createRequire('/opt/node22/lib/node_modules/');
 const { chromium, devices } = req('playwright');
