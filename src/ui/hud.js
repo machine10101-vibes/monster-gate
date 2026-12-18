@@ -255,9 +255,15 @@ export class HUD {
       w: appSize().w || window.innerWidth || 1280,
       h: appSize().h || window.innerHeight || 800,
       touch,
+      // Below 1 only on landscape phones smaller than the Android reference (see phoneHudScale).
+      ui: parseFloat(document.documentElement.style.getPropertyValue('--ui')) || 1,
     });
     // The layout model sizes the hotbar at --ui 1; on a tall portrait iPad it is scaled up and runs
     // under the menu column. Measure the real boxes and lift the column clear of the hotbar.
+    // Lift it now, in the same pass: waiting a frame let the column drop and jump back each time the
+    // hotbar resized (a landscape iPhone SE flickered between two places and taps missed the buttons).
+    // The frame after checks again once fonts and slots have settled.
+    this.clearMenuOfHotbar();
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => this.clearMenuOfHotbar());
     // The hotbar grows when its slots fill in after the hunt starts: check again whenever it changes size.
     const bar = typeof document !== 'undefined' && document.getElementById('center-bottom');

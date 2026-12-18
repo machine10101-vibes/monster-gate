@@ -2265,6 +2265,15 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Harness, iteration 1: the first repro run was killed by `timeout 200` while piped through `tail`, so all output was lost (exit 143). Root cause: buffering through a pipe, with the run longer than the timeout. Retry: wrote output to a file with a longer timeout. Outcome: reproduced.
 - Not a Klever cause, noted only: with `localStorage` missing altogether, the Game constructor throws (`Cannot read properties of null (reading 'getItem')`). The loader then shows "Try again" / "Enter the Gate" in about 1.5 s; it does not hang. The game already runs in Klever, so storage is present there. Not changed.
 
+## 2026-12-18 — iPhone functional check: menu column flicker after taps
+- Task: "Double check functionality on iPhones", iterations 1–6.
+- 1. Harness check "Inventory opens from its button and fits the screen" FAIL on iPhone SE landscape, 3 runs out of 3: `open false card 0,0,0,0 screen 568,320`. The bag tap never reached the game (no `press panel:bag`).
+  - Root cause: a product bug. Each landscape tap runs `enterImmersive()`, then `scheduleResize()`, then four `resize()` passes, then `hud.layoutHud()`. `layoutHud` reset `--hud-menu-bottom` to 6px and lifted the column clear of the hotbar (71px) only on the next frame (`requestAnimationFrame(clearMenuOfHotbar)`). The trace showed 6px/71px alternating dozens of times in under a minute of play. On a 320px-tall screen the whole menu column jumped 65px for a frame after every tap, so a tap in that frame missed the bag.
+  - Fix: `layoutHud` lifts the column in the same pass and keeps the next-frame check. After the fix the column stayed at one position in every sample, and the check passed on all devices.
+- 2. Harness check "options search box is 16px" FAIL: `null`. Root cause: a harness error. The Settings button opens the Game Menu, and the search box is one tap further, under Options. Retry: the harness taps `#gm-options`. Outcome: pass, 16px.
+- 3. While diagnosing, runs with extra tracing passed when plain runs failed. Root cause: the trace's extra delay moved the tap out of the flicker frame. Retry: installed the hooks before the village step so tap timing stayed the same, then logged every `--hud-menu-bottom` write with its stack.
+- 4. The first full four-device run was moved to the background after the 600 s foreground limit. Not a failure; it finished with ALL PASS.
+- Reflection: AGENTS.md says "Manually smoke-check … village interactions". This was only caught by real touch input; calling the game API directly hid it. Proposal (needs human approval): run agent-logs/apple-audit/iphone-functional.mjs for any change to the HUD, input or layout.
 ### Forge and other menus showed the old armor · 2026-12-18 UTC
 
 - Report (owner): "Why does the forge menu still show the old armor and weapons renders … when I have you upgrade it you need to make sure it's upgraded everywhere it's used in the game".

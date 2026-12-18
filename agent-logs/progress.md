@@ -4886,6 +4886,26 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Top-level `/play/` still hops through the bridge, sets `mg_migrated` and shows the title card.
 - Not checked: the real Klever app on a phone (not available here); iOS WKWebView.
 - Deploy: not published. Client-only change (Pages); no World 1 deploy needed.
+## 2026-12-18 — iPhone functional double-check (after #641 was published)
+- Method: new agent-logs/apple-audit/iphone-functional.mjs. Emulated devices: iPhone SE, iPhone 15 Pro and iPhone 15 Pro Max in landscape, and iPad Pro 11 landscape (Mac user agent with touch). Each hunter signs in to a local World 1. Every action is a real touch event (CDP), not a game API call.
+- Checked on each device (69 checks, ALL PASS after the fix):
+  - The page runs as iOS with touch.
+  - The title card scrolls to "Create an account".
+  - Joins World 1 signed in.
+  - The stick walks the hunter 2.18 units, and World 1 sees the same move.
+  - The attack button swings; the evade button rolls.
+  - The quest tracker toggles.
+  - Village: the Talk button shows beside Mira; Talk opens her dialog; tapping through closes it.
+  - Quest progress: the journal moves on to "Ask Bram the blacksmith about a pickaxe".
+  - Bag opens from its button, fits the screen and closes with its X.
+  - Settings, then Options, fits the screen; the search box is 16px; it closes with its X.
+  - Sound comes back on the next touch after a suspend.
+  - No page errors.
+- Bug found and fixed: on landscape phones the right-hand menu column jumped 65px for a frame after every tap (4 resize passes per tap, with the hotbar lift a frame late). On iPhone SE a tap on Inventory missed 3 runs out of 3. `HUD.layoutHud` (src/ui/hud.js) now lifts the column in the same pass. Details in failures.md.
+- Tests: tests/apple-compat.test.js has a new check that the lift runs in the same pass.
+- Verification: `npm run build` ok; `npm test` 2131/2131; `node server/scripts/smoke.mjs` ok; iphone-functional.mjs ALL PASS (4 devices).
+- Limitation: Chromium device emulation only. There is no WebKit here and no real iPhone, so real Safari behaviour (toolbar, audio session, memory limits) is unverified.
+- Not merged or deployed.
 - Released 2026-12-18: PR #640 (also carries the admin ledger fix) passed test-and-build, verify and verify-xp-persistence, and was squash-merged as `a2a995c7`. On the merge commit, build-and-publish and verify passed. gh-pages `dce2163c` was published at 01:12 UTC, and its `/play/` bundle `index-B87Q9egp.js` contains the tour-frame guard. Client-only, so no World 1 deploy. Not checked: monstergate.online itself (not reachable from this sandbox) or a real Klever phone.
 
 ### Menu pictures use the hunters' real body · 2026-12-18 UTC
@@ -4937,6 +4957,17 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Verification: npm test 2124/2124; build exit 0; server npm test 281/281; smoke ok.
 - Note: reloading at character select means signing in again (no session restore, by design).
 - Deploy: not done. Client only (Pages); no server change.
+## 2026-12-18 — iPhone landscape HUD matches Android
+- Report: the iPhone landscape HUD looked cluttered next to Android's.
+- Finding: both draw the same HUD. Only the space differs: Android Chrome (Pixel 7) gives the game 863x360 CSS px, while iPhone Safari loses width to its toolbar and the notch (iPhone 15 Pro 734x343, SE 568x320). Same-size controls in less width crowded together: the action buttons sat against the menu column and the minimap. On SE the shield button ran under the minimap.
+- Fix: on landscape phones smaller than the Android reference, the HUD scales down as one piece instead of squeezing.
+  - `phoneHudScale` (src/ui/hudLayout.js) is min(1, w/863, h/360), never below 0.8. Android-size phones, iPads, portrait and desktop are unchanged.
+  - `resize()` (src/main.js) lets `--ui` go below 1 only for those phones. The hunter frame, hotbar, action buttons and stick already scale with `--ui`.
+  - The menu buttons follow it (`scaleMenu`, passed through `layoutHud` and `applyHudLayout`), and so does the minimap (src/ui/hunterHud.css).
+  - Result: iPhone 15 Pro at 0.85, with 34px menu buttons and a 59px attack button. iPhone SE at 0.8, with 32px and 55px.
+- Tests: new tests/phone-hud-scale.test.js covers scale values, tap sizes, CSS variables, and no overlap of the HUD pieces at iPhone sizes.
+- Verification: `npm run build` ok; `npm test` 2138/2138; `node server/scripts/smoke.mjs` ok. Screenshots at 2x, with the debug-only DEBUG badge hidden, in agent-logs/apple-audit/hud-compare/: Pixel 7, iPhone 15 Pro before and after, 15 Pro Max and SE after. agent-logs/apple-audit/iphone-functional.mjs ALL PASS on all 4 devices with the smaller HUD.
+- Limitation: Chromium device emulation; there is no real iPhone or WebKit here.
 
 ## 2026-12-18 — Realistic two-handed mining swing
 - Task: mining looked like both arms flung up with a one-handed strike. Wanted: pick pulled up over the right shoulder with both hands, slammed on the ore; every second swing swoops down and up the right side, over the shoulder, then strikes.
