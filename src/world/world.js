@@ -59,6 +59,7 @@ import { placeRuneGate } from './runeGate.js';
 import { FISH_SPOTS, WOOD_GROVES, buildGatherSites, registerCharterSpots } from './gatherSite.js';
 import { seedHash, spotSeed } from './ambientClock.js';
 import { blendLandBorders, drawnData } from './landBlend.js';
+import { blendFalenstineRaster, falenstineArea, falOverlayAlpha } from './falMapBlend.js';
 
 /** Landscape detail chunk size, and how far from the hunter it draws per graphics quality. */
 export const DETAIL_CHUNK = 48;
@@ -1829,14 +1830,42 @@ export class World {
     }
     // Casindora's built tiles are not on Noreldin's grid, so the raster above leaves them blank: lay the sea and each
     // painted land canvas straight onto the map at its own corner.
-    const casLands = this.lands.filter((l) => l.kind === 'falenstine');
-    if (casLands.length) {
-      for (const l of casLands) mctx.drawImage(this.tileCanvas[l.tileId], (l.x0 - minX) * px, (l.z0 - minZ) * px, W * px, W * px);
+    // Until the continent is painted (paintCasindoraMap), Falenstine shows faded at its edges, never as a square.
+    const falArea = falenstineArea(this.lands);
+    const falPic = this.falenstineMapOverlay(falArea);
+    if (falPic) {
+      mctx.imageSmoothingEnabled = true;
+      mctx.drawImage(falPic, (falArea.x0 - minX) * px, (falArea.z0 - minZ) * px, falPic.width * px, falPic.height * px);
+      mctx.imageSmoothingEnabled = false;
     }
     this.minimapCanvas = map;
     this.minimapOrigin = { x: minX, z: minZ };
     this.minimapScale = px;
     if (cas) this.paintCasindoraMap(cas, outline);
+  }
+
+  /**
+   * Falenstine's detailed picture (roofs, walls, fields) for the world map, as a canvas one pixel per unit: land
+   * only, fading out towards every edge along a wandering line, so it sits in the continent with no square
+   * (falMapBlend.js). Null without Falenstine.
+   */
+  falenstineMapOverlay(fal) {
+    if (!fal || typeof document === 'undefined') return null;
+    const fw = fal.x1 - fal.x0;
+    const fh = fal.z1 - fal.z0;
+    const tmp = document.createElement('canvas');
+    tmp.width = fw;
+    tmp.height = fh;
+    const tctx = tmp.getContext('2d');
+    for (const l of this.lands) if (l.kind === 'falenstine' && this.tileCanvas[l.tileId]) tctx.drawImage(this.tileCanvas[l.tileId], l.x0 - fal.x0, l.z0 - fal.z0);
+    const pix = tctx.getImageData(0, 0, fw, fh);
+    for (let lz = 0; lz < fh; lz++)
+      for (let lx = 0; lx < fw; lx++) {
+        const c = fal.cell(fal.x0 + lx + 0.5, fal.z0 + lz + 0.5);
+        pix.data[(lz * fw + lx) * 4 + 3] = c ? Math.round(255 * falOverlayAlpha(fal, lx, lz, c.H < WATER_Y)) : 0;
+      }
+    tctx.putImageData(pix, 0, 0);
+    return tmp;
   }
 
   /**
@@ -1852,6 +1881,9 @@ export class World {
     const finish = (r) => {
       const map = this.minimapCanvas;
       if (!map) return;
+      // Falenstine is worked into the continent's own painting, as the tiles round it are in the world.
+      const fal = falenstineArea(this.lands);
+      blendFalenstineRaster(r, casX0, casZ0, fal);
       const base = document.createElement('canvas');
       base.width = r.w;
       base.height = r.h;
@@ -1896,29 +1928,12 @@ export class World {
       stroke(plan.roads, 'rgb(150,160,92)', (r2) => Math.max(2, r2.half * 1.6));
       ctx.restore();
       ctx.imageSmoothingEnabled = false;
-      // Falenstine's country, with its west, north and east edges feathered into the ground round it.
-      const fal = this.lands.filter((l2) => l2.kind === 'falenstine');
-      if (fal.length) {
-        const fx0 = Math.min(...fal.map((l) => l.x0));
-        const fz0 = Math.min(...fal.map((l) => l.z0));
-        const fw = Math.max(...fal.map((l) => l.x0)) + W - fx0;
-        const fh = Math.max(...fal.map((l) => l.z0)) + W - fz0;
-        const tmp = document.createElement('canvas');
-        tmp.width = fw;
-        tmp.height = fh;
-        const tctx = tmp.getContext('2d');
-        for (const l of fal) tctx.drawImage(this.tileCanvas[l.tileId], l.x0 - fx0, l.z0 - fz0);
-        tctx.globalCompositeOperation = 'destination-out';
-        const band = 36;
-        for (const [gx0, gy0, gx1, gy1, rx, ry, rw, rh] of [[0, 0, band, 0, 0, 0, band, fh], [fw, 0, fw - band, 0, fw - band, 0, band, fh], [0, 0, 0, band, 0, 0, fw, band]]) {
-          const grad = tctx.createLinearGradient(gx0, gy0, gx1, gy1);
-          grad.addColorStop(0, 'rgba(0,0,0,1)');
-          grad.addColorStop(1, 'rgba(0,0,0,0)');
-          tctx.fillStyle = grad;
-          tctx.fillRect(rx, ry, rw, rh);
-        }
+      // Falenstine's detail (roofs, walls, fields) over the ground it was just blended into: land only, fading out
+      // towards every edge along a wandering line, so no square shows (falMapBlend.js).
+      const overlay = this.falenstineMapOverlay(fal);
+      if (overlay) {
         ctx.imageSmoothingEnabled = true;
-        ctx.drawImage(tmp, (fx0 - o.x) * px, (fz0 - o.z) * px, fw * px, fh * px);
+        ctx.drawImage(overlay, (fal.x0 - o.x) * px, (fal.z0 - o.z) * px, overlay.width * px, overlay.height * px);
         ctx.imageSmoothingEnabled = false;
       }
       for (const [id, at] of this.casMapTiles || []) if (this.tileCanvas[id]) ctx.drawImage(this.tileCanvas[id], (at.x0 - o.x) * px, (at.z0 - o.z) * px, W * px, W * px);

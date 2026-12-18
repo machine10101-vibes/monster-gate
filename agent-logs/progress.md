@@ -5068,6 +5068,26 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Change: merged the four redesign branches (Darksycle conflicts resolved against main's later Budge move; armor test now covers Budge and Darksycle); replaced Object.hasOwn in the new plate lookups (older-iPhone check). New `src/admin/buildWatch.js`: checks version.json on load, every 3 min and on focus; on the sign-in screen it loads the new build, when signed in it shows a Reload banner (a reload signs the admin out, and nobody is signed in automatically).
 - Verification: rendered all 660 GEAR items through the admin renderer (renderThumbNow, same spec as the Content tab): 0 errors, sheets reviewed; full outfits rendered for the new sets. `tests/admin-build-watch.test.js` 3/3; `npm test` 2154/2154; `npm run build` ok; server tests 281/281; smoke ok.
 - Not merged, not published. Open PRs #587, #598, #607, #608 would be superseded by this branch.
+
+## 2026-12-18 — Casindora world map: no square round Falenstine
+- Ask: remove the obvious square on the Casindora world map round Falenstine. The map should blend as smoothly as Noreldin's.
+- Root causes:
+  1. The map's continent painting ignored Falenstine. Its picture was pasted on top: an opaque sea strip, hard edges and no border blend, unlike the world, where blendIntoDrawn does this.
+  2. Falenstine's own terrain had a ruler-straight south shore across the whole region, square corners, and a straight 18-cell fall on every edge facing sea.
+- Changes:
+  - New `src/world/falMapBlend.js`. The continent raster takes Falenstine's ground and water inside it, so its sea joins the open sea. Within 64 units outside, dry ground shades into Falenstine's along a wandering line. Falenstine's detail is laid on with a per-pixel alpha that is clear over water and fades at every edge, including the early draw before the continent is painted (`World.falenstineMapOverlay`).
+  - `falenstineLand.js`: the south coast wanders in bays and points away from the city. Below the city wall the beach only widens, never at the harbour mouth. Corners facing sea round off. Shores facing sea wander 6–44 cells in. Shores keep clear of every yard and field (Saltwick) and of roads.
+  - The server is unaffected: it uses only rectangles.
+- Verification:
+  - Map captures (Playwright): before.png showed the square. after4.png (final) is described below.
+  - New `tests/fal-map-blend.test.js`: 5/5.
+  - Falenstine and den tests: 117/117.
+  - `npm test`: 2182/2182.
+  - `npm run build`: ok.
+  - Server tests: 281/281.
+  - `node server/scripts/smoke.mjs`: ok.
+  - Failures and retries are logged in failures.md.
+- Not merged, not published.
 ## 2026-12-18 — Admin Balance cards show current stats; no "original" layer
 - Request (admin dashboard, Balance → Gear): cards showed the built-in stat (e.g. "3 def") instead of the numbers in force. Drop the separate "original"; the default is the only number to go back to.
 - Change (src/admin/balance.js):
