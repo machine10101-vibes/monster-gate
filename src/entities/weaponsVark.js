@@ -5,7 +5,7 @@
  */
 import { VARK as P } from '../data/varkarn.js';
 import { J, lerp, shade, mix, hash3, sweep, curve, tube, horn, crystal, furRing, bowShape, crossbowShape, pathBlade } from './monsterKit.js';
-import { HILT, prof, outline, emboss } from './greatswordKit.js';
+import { HILT, prof, outline, emboss, grip, wraps, lathe, shape, both, poly, gem } from './greatswordKit.js';
 import { shaft, staffGrip, band, coil, cutGem, motes } from './staffKit.js';
 
 /** The Varkarn theme for the shared weapon builders (hammer grips, shield and book bases). */
@@ -139,90 +139,105 @@ function varkSword(K) {
   return c.done();
 }
 
-/**
- * Unbreakable Greatsword: a slab of chitin plates lapped like Varkarn's flank, each one standing proud of the
- * next with a lip of gold. An ivory tusk is let in for the cutting edge and runs on to make the point, the
- * amber vein burns in the fuller between them, and horn spikes stand down the back.
- */
+/** A beetle crest on both faces, framed by the colossus's swept tusks. */
+function greatswordCrest(c) {
+  const z = HILT.guard + 6;
+  for (const side of [-1, 1]) {
+    const arc = curve((t) => [
+      side * (5 + 16 * Math.sin(t * 2.18)), 0,
+      z - 1 + 20 * t * t - 3 * Math.sin(t * Math.PI),
+    ], 42);
+    tusk(c, arc, 4.5, 0.9, 7, 727);
+    // A raised gold cuff where each tusk leaves the carapace.
+    tube(c, arc.slice(12, 16), 3.9, (t, d, x, y, h) =>
+      J(t === 0 || t === 1 ? P.goldHi : P.goldLo, x, y, h, 728, 0.025));
+  }
+  // Short fur tufts peek out under the wings, clear of the eye.
+  ruff(c, z - 2, 4, 3.5, 739, 0.85);
+  const wings = both(poly([[0, z - 5], [10, z - 7], [16, z - 2], [12, z + 8], [7, z + 4], [0, z + 15]]));
+  emboss(c, shape([-16, 15, z - 7, z + 15], wings), {
+    layers: ({ d }) => d < 1 ? 6 : d < 2 ? 8 : 10,
+    paint: ({ x, y, z: h, d, px, pz }) => {
+      const line = Math.abs(px) + (pz - z) * 0.65;
+      const col = d < 1 ? P.goldLo : d < 2 ? P.goldHi : d < 3 ? P.plateLo
+        : line > 10 ? P.plateMid : line > 9 ? P.goldHi : line > 7 ? P.plateHi : P.plateLo;
+      return J(col, x, y, h, 729, 0.035);
+    },
+  });
+  gem(c, 0, z + 1, 5.1, { core: 0xff4050, mid: 0xc20b25, rim: 0x650c1b, glint: 0xffd19c },
+    { bezel: P.goldHi, pupil: 0x200e20, h: 3 });
+}
+
+/** Unbreakable Greatsword. The living vein swells into three amber diamonds under the lapped chitin. */
 function varkGreatsword(K) {
   const c = K.ctx();
-  const G = HILT.guard + 2;
-  furGrip(K, c, HILT.grip0, HILT.grip1, 2.3);
-  K.rod(c, HILT.riser, HILT.riser + 1, 2.75, (x, y, z) => J(z === HILT.riser ? P.goldLo : P.gold, x, y, z, 740, 0.04));
-  pommel(K, c, HILT.pommel, 3.4);
-  K.rod(c, HILT.guard, HILT.blade, 4.1, (x, y, z) => (z === HILT.guard || z === HILT.blade ? J(P.gold, x, y, z, 725, 0.04) : J(z === G ? P.plateHi : P.plate, x, y, z, 726, 0.04)));
-  // Varkarn's own tusks for a guard: out, then sweeping up alongside the blade, each in a gold collar.
-  for (const d of [-1, 1]) {
-    tusk(c, curve((t) => [d * (3.6 + Math.sin(t * 1.5) * 13.5), 0, G + t * t * 18 - Math.sin(t * Math.PI) * 2.5], 28), 3.2, 0.6, 7, 727);
-    tube(c, curve((t) => [d * (4.6 + t * 1.5), 0, G - 0.6 + t * 1.6], 3), 3.5, (t, q, x, y, z) => J(P.gold, x, y, z, 728, 0.04));
-  }
-  rubyEye(c, [0, 3.5, G + 0.5], 3, 1, 1, 729);
-  rubyEye(c, [0, -3.5, G + 0.5], 3, 1, -1, 730);
+  grip(K, c, { wrap: wraps.cross(P.gold, P.plate, 5, 740), ferrule: P.gold, riser: P.goldHi });
+  const end = HILT.pommel;
+  const ruby = { core: P.eyeHi, mid: P.eye, rim: P.plateLo, glint: P.crystalHi };
+  lathe(c, end - 8, end, prof([0, 1], [0.45, 5], [0.8, 4.4], [1, 3]), (x, y, z) =>
+    J(z === end - 1 || z === end - 5 ? P.goldHi : z < end - 5 ? P.gold : P.plate, x, y, z, 741, 0.04), 0.8);
+  gem(c, 0, end - 3.5, 2.1, ruby, { bezel: P.gold });
+  K.rod(c, HILT.guard, HILT.blade, 4, P.goldLo);
 
   const z0 = HILT.blade + 1;
   const z1 = 127;
-  const right = prof([0, 3.6], [0.05, 8.2], [0.6, 8.8], [0.8, 8.2], [0.92, 5], [1, 0.5]);
-  const left = prof([0, 3.6], [0.05, 6.8], [0.74, 7.2], [0.86, 4.6], [1, 0.2]);
+  const right = prof([0, 6], [0.12, 10], [0.25, 9], [0.66, 11], [0.8, 10], [0.92, 6], [1, 0.6]);
+  const left = prof([0, 6], [0.14, 10], [0.56, 11], [0.75, 9], [0.87, 5], [1, 0.5]);
   const bend = (t) => 1.6 * t ** 2;
-  const SIZE = 10;
-  /** The vein runs up the middle of the plates, and the tusk is let in from TUSK out to the edge. */
-  const VEIN = -1.4;
-  const TUSK = 4.6;
-  /** Where a cell sits in its plate: 0 and 1 are the gold lip, SIZE - 1 the seam under the next plate. */
-  const lap = (p) => (((p.z + Math.round(Math.abs(p.off - VEIN) * 0.8)) % SIZE) + SIZE) % SIZE;
-  const vw = prof([0.05, 0], [0.09, 1.3], [0.58, 1.3], [0.8, 0.6], [0.805, 0]);
-  const zone = (p) => {
-    if (p.t > 0.86 || p.off >= TUSK) return 'tusk';
-    const a = Math.abs(p.off - VEIN);
-    const w = vw(p.t);
-    return a < w ? 'vein' : (w > 0 && a < w + 0.9) || p.off > TUSK - 0.9 ? 'seam' : 'plate';
-  };
-  emboss(c, outline({ z0, z1, right, left, bend }), {
+  const cells = outline({ z0, z1, right, left, bend });
+  // Keep the vein on the same columns between gems. The gold rail and ivory converge toward its tip.
+  for (const p of cells.values()) {
+    const a = Math.abs(p.x + 1.5);
+    const dz = Math.min(Math.abs(p.z - 43), Math.abs(p.z - 69), Math.abs(p.z - 95));
+    const diamond = a + dz * 0.58;
+    const seam = Math.min(p.wr - 4.5, (112 - p.z) * 0.72);
+    p.ivory = p.off - seam;
+    p.lap = (p.z + Math.round(a * 0.85)) % 14;
+    p.gem = diamond;
+    p.channel = Math.max(1.15 - a, 3.7 - diamond);
+    if (p.z > 100) p.channel = (107 - p.z) * 0.22 - a;
+  }
+  emboss(c, cells, {
     layers: (p) => {
       if (p.d < 1.1) return 2;
-      const zn = zone(p);
-      if (zn === 'vein') return 4;
-      if (zn === 'tusk') return p.d < 2.6 ? 4 : 6;
-      if (zn === 'seam' || p.t > 0.835) return 6;
-      const v = lap(p);
-      return p.d < 2.2 ? 4 : v <= 1 ? 8 : v === SIZE - 1 ? 4 : 6;
+      if (p.ivory >= 0) return p.d < 2.4 ? 4 : 6;
+      if (p.d < 2.1) return 4;
+      if (p.channel >= 0) return p.gem < 2.5 ? 10 : p.gem < 3.7 ? 8 : 4;
+      if (p.channel > -1.1) return p.gem < 5 ? 8 : 6;
+      if (p.ivory > -1) return 6;
+      return p.lap < 2 ? 8 : p.lap < 11 ? 6 : 4;
     },
     paint: (p) => {
-      const { x, y, z, d, t, off } = p;
-      const zn = zone(p);
-      if (zn === 'tusk') {
-        if (d < 1.15) return J(P.tuskHi, x, y, z, 731, 0.02);
-        const ring = (((z + Math.round(off * 0.6)) % 7) + 7) % 7;
-        return J(ring === 0 ? shade(P.tuskLo, 0.84) : ring === 3 ? P.tusk : mix(P.tuskLo, P.tusk, 0.5), x, y, z, 733, 0.03);
+      const { x, y, z, off, d, lap } = p;
+      if (p.ivory >= 0) {
+        const grain = (z + Math.round(off * 0.7)) % 11;
+        const col = d < 1.1 ? 0xfff5d8 : d < 2.3 ? P.tuskHi : grain === 0 ? P.tuskLo : mix(P.tusk, P.tuskHi, grain / 13);
+        return J(col, x, y, z, 731, 0.025);
       }
-      if (d < 1.1) return J(P.gold, x, y, z, 735, 0.04);
-      if (zn === 'vein') {
-        if (!(p.top || p.bot)) return P.crystalLo;
-        // Gold clasps bridge the vein every so often.
-        if ((z - z0) % 13 === 6) return J(P.goldHi, x, y, z, 741, 0.03);
-        return { c: hash3(x, y, z, 734) < 0.14 ? P.crystalHi : Math.abs(off - VEIN) < 0.6 ? 0xff8a10 : 0xd86408, g: true };
+      if (p.channel >= 0) {
+        if (p.skin) return P.crystalLo;
+        const col = p.gem < 1.4 ? 0xfff9cc : p.gem < 3 ? (x < -1 ? P.crystalHi : P.crystal)
+          : p.channel < 0.45 ? 0xc24309 : x === -2 ? 0xff9a16 : 0xda4808;
+        return { c: col, g: true };
       }
-      if (zn === 'seam' || t > 0.835) return J(off > TUSK - 0.9 ? P.goldHi : P.gold, x, y, z, 732, 0.03);
-      const v = lap(p);
-      if (v === 0) return J(P.gold, x, y, z, 742, 0.04);
-      if (v === 1) return J(hash3(x >> 1, 0, z, 743) < 0.3 ? P.goldHi : P.goldLo, x, y, z, 744, 0.04);
-      if (v === SIZE - 1) return J(P.plateLo, x, y, z, 745, 0.04);
-      return J(v === 2 ? P.plateHi : hash3(x >> 1, 0, Math.floor(z / SIZE), 746) < 0.35 ? P.plateMid : P.plate, x, y, z, 747, 0.04);
+      if (d < 1.1 || p.ivory > -1 || p.channel > -1.1) return J(p.skin ? P.goldLo : P.goldHi, x, y, z, 732, 0.03);
+      if (lap < 2) return J(lap === 0 ? P.goldHi : P.goldLo, x, y, z, 742, 0.035);
+      const col = lap < 4 ? P.plateHi : lap < 8 ? P.plateMid : lap < 12 ? P.plate : P.plateLo;
+      return J(col, x, y, z, 747, 0.05);
     },
   });
-  // Shards of the vein break the surface, leaning toward the point.
-  for (const f of [0.17, 0.37, 0.56]) {
-    const z = Math.round(z0 + f * (z1 - z0));
-    for (const sy of [-1, 1]) shard(c, [bend(f) + VEIN, sy * 2.3, z], [0.15, sy * 0.75, 0.65], 3.5, 1.3, 748 + z);
-  }
-  // Horn spikes off the back edge, like the ridge of its carapace.
-  [7, 8.5, 10, 8.5, 7].forEach((len, i) => {
-    const z = z0 + 11 + i * 17;
+  // Each ivory hook grows out of a dark, gold-rimmed socket on the spine.
+  [9, 13, 11, 8].forEach((len, i) => {
+    const z = z0 + 27 + i * 20;
     const t = (z - z0) / (z1 - z0);
-    const bx = bend(t) - left(t) + 1.2;
-    tusk(c, curve((s) => [bx - s * len * 0.85, 0, z + s * len * 0.7], len), 2.4, 0.5, 3, 738);
+    const root = bend(t) - left(t) + 1.5;
+    const arc = curve((s) => [root - len * Math.sin(1.35 * s), 0, z + len * (0.4 * s + 0.8 * s * s)], len * 2);
+    tusk(c, arc, 3.15, 0.9, 4, 738 + i);
+    tube(c, arc.slice(0, 5), (s) => 3.9 - s * 0.9, (s, d, x, y, h) =>
+      J(s === 1 ? P.goldHi : s > 0.6 ? P.goldLo : P.plateMid, x, y, h, 749, 0.03));
+    gem(c, root - 1.5, z + 0.5, 1.55, ruby, { bezel: P.gold });
   });
-  ruff(c, HILT.blade + 2, 4.1, 6, 739, 0.3);
+  greatswordCrest(c);
   return c.done();
 }
 

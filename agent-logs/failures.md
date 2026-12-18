@@ -2275,3 +2275,9 @@ Improvement proposal: add a repository snapshot materialization command to the t
 
 - 07:01 UTC, iteration 1. Chromium reported “Page.wait_for_function: Target crashed” during local loading alongside the full test suite and rendering. Cause unknown. Retried in a fresh browser after the main image renders finished. The High graphics guest session passed movement, roll, attack with shield and Mira's quest.
 2026-12-17 07:01 UTC, implementation iteration 1. Two scratch probes returned “Killed” (137), including a retry with the build and test commands stopped. Exact process termination cause unknown. A compact buffer comparison exposed “AssertionError [ERR_ASSERTION]: irononehammer”. The scratch list counted the Squire alias in the unchanged group. Comparing distinct held IDs outside the nine targets resolved the misclassification. This passed with no product changes.
+### 2026-12-12 14:10 UTC · Unbreakable Greatsword · iteration 1
+
+- Loading the held mesh raised ERR_MODULE_NOT_FOUND for hunterHead.js. The cached project lacked newer hero files. Synced the source against a29e0b5 and exported the original and revised meshes with buildHeld.
+- The local build raised ERR_MODULE_NOT_FOUND for node_modules/vite/dist/node/cli.js. The scratch copy excluded nested dist folders. Restored the installed dependency files and the production build passed.
+- Baseline tests reported “video URL must change when the clip changes” and “public/site/worldmap.jpg exists”. The scratch copy had stale or missing media. Restored the original binary files by hash from a29e0b5, without changing the game assets. All 43 focused checks passed.
+- The render preview reported “Failed to denoise, build has no OpenImageDenoise support”. The renderer lacks the optional denoiser. Increased sampling instead and verified the preview. Spaced the top amber facet further from the tip after the initial silhouette review.
