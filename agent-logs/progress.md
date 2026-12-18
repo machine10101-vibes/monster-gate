@@ -4856,3 +4856,4 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Top-level `/play/` still hops through the bridge, sets `mg_migrated` and shows the title card.
 - Not checked: the real Klever app on a phone (not available here); iOS WKWebView.
 - Deploy: not published. Client-only change (Pages); no World 1 deploy needed.
+- Released 2026-12-18: PR #640 (also carries the admin ledger fix) passed test-and-build, verify and verify-xp-persistence, and was squash-merged as `a2a995c7`. On the merge commit, build-and-publish and verify passed. gh-pages `dce2163c` was published at 01:12 UTC, and its `/play/` bundle `index-B87Q9egp.js` contains the tour-frame guard. Client-only, so no World 1 deploy. Not checked: monstergate.online itself (not reachable from this sandbox) or a real Klever phone.
