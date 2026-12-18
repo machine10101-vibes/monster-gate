@@ -1,4 +1,5 @@
 import { DEFAULT_PVP_RATING, rankIndex, rankLetter } from './data/pvpRank.js';
+import { buryXp } from './data/skillXp.js';
 import '@fontsource/press-start-2p/400.css';
 import '@fontsource/pixelify-sans/400.css';
 import '@fontsource/pixelify-sans/600.css';
@@ -6046,7 +6047,7 @@ class Game {
     if (!bones || !this.player || this.player.dead) return false;
     if (!(bones.k === 'good' ? this.progress.takeGood(id, 1) : this.progress.takePart(id, 1))) return false;
     this.audio.pop?.();
-    this.gather.train('spirit', bones.xp, true);
+    this.gather.train('spirit', buryXp(this.progress?.level?.('spirit'), bones.xp), true);
     this.itemsChanged();
     this.hud.toast(id === 'bones' ? 'You bury the bones.' : `You bury the ${bones.name.toLowerCase()}.`, 1000);
     return true;

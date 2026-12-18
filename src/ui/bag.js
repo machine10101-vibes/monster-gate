@@ -1,4 +1,5 @@
 import { GEAR, MATERIAL_ORDER, MATERIALS, SLOT_LABEL, isToolGear, setById } from '../data/catalog.js';
+import { buryXp } from '../data/skillXp.js';
 import { STYLE_LABEL } from '../data/skills.js';
 import { iconCanvas } from './icons.js';
 import { FISH, GOODS, GOODS_ORDER, SHAFT_FROM_LOG, SHAFTS_PER_LOG, burnChance } from '../data/gathering.js';
@@ -528,7 +529,7 @@ function collect(game) {
         { label: 'Cook', run: (paint) => { if (game.cookFish(id)) game.hud.closePanel(); else paint(); } },
       ];
     } else if (g.bury) {
-      sub = `Bury bones to train Spirit: ${g.bury} experience each. You have ${total}.`;
+      sub = `Bury bones to train Spirit: ${buryXp(game.progress?.level?.('spirit'))} experience each at your Spirit level. You have ${total}.`;
       actions = [
         { label: 'Bury', run: (paint) => { game.buryBones(1, () => { if (game.hud.panelId === 'bag') paint(); }); } },
         { label: 'Bury all', run: (paint) => { game.buryBones(total, () => { if (game.hud.panelId === 'bag') paint(); }); } },
@@ -614,7 +615,7 @@ function collect(game) {
       { label: 'Bury all', run: (paint) => { game.buryBones(total, () => { if (game.hud.panelId === 'bag') paint(); }, id); } },
     ] : null;
     const sub = bone
-      ? `${MATERIALS[id].desc} Bury for ${bone.xp} Spirit experience each, or keep for the forge. You have ${total}.`
+      ? `${MATERIALS[id].desc} Bury for ${buryXp(game.progress?.level?.('spirit'), bone.xp)} Spirit experience each at your Spirit level, or keep for the forge. You have ${total}.`
       : `${MATERIALS[id].desc} You have ${total}.`;
     splitStacks(total).forEach((n, i) => {
       parts.push({

@@ -1,5 +1,5 @@
 import { GEAR } from './catalog.js';
-import { ESSENCE_GRADES, essenceGrade } from './enchanting.js';
+import { ENCHANT_XP_SCALE, ESSENCE_GRADES, essenceGrade } from './enchanting.js';
 
 /**
  * Disenchanting: the Enchanting window breaks a weapon or a piece of armor down into essence (the piece is gone).
@@ -58,7 +58,7 @@ export function rollDisenchant(level, rand = Math.random) {
 
 /** Enchanting experience for disenchanting one piece. */
 export function disenchantXp(level) {
-  return Math.round(4 + Math.max(1, Math.min(99, Number(level) || 1)) * 1.2);
+  return Math.max(1, Math.round((4 + Math.max(1, Math.min(99, Number(level) || 1)) * 1.2) * ENCHANT_XP_SCALE));
 }
 
 /** "1-3 Lesser Essence and 0-4 Faint Essence". */
