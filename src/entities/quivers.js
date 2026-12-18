@@ -1,6 +1,7 @@
 // Voxel quivers, worn on the back (src/entities/humanoid.js). The tube's axis runs along y with the mouth up and the
 // origin halfway along it: x runs across the back, and the outer face looks down -z, away from the body.
-import { hash3, jitter, shade } from '../engine/voxel.js';
+import { hash3, jitter, shade, mix } from '../engine/voxel.js';
+import { SOBEK } from '../data/sobekar.js';
 
 const J = (c, x, y, z, s = 0, a = 0.05) => jitter(c, a, hash3(x, y, z, s));
 
@@ -10,6 +11,72 @@ export const QUIVER_LOOK = {
     leather: 0x7a4a2a, dark: 0x4f2e19, stitch: 0xe2d2a8, iron: 0x9aa3ab, ironDark: 0x5f676f,
     birch: 0xe4ddcc, bark: 0x34302c, inside: 0x23170e,
     shaft: 0xc89a5c, band: 0x3a2414, feather: 0xe8e1cf, cock: 0xb8402e, nock: 0x2a2a30, strap: 0x5a3820,
+  },
+  // Sobekar's rare drop, the Riptide Quiver: banded river hide capped in spine bone, brimming with river water.
+  sobekarquiver: {
+    leather: SOBEK.hide, dark: SOBEK.band, stitch: SOBEK.tooth, iron: SOBEK.boneHi, ironDark: SOBEK.boneLo,
+    birch: SOBEK.bone, bark: SOBEK.boneLo, inside: SOBEK.waterLo,
+    shaft: SOBEK.bone, band: SOBEK.sailBar, feather: SOBEK.quill, cock: SOBEK.crest, nock: SOBEK.claw, strap: SOBEK.hideLo,
+  },
+};
+
+/** Sculpting a quiver carries beyond the plain tube, by id: called with the voxel canvas once the tube and arrows are in. */
+const QUIVER_DRESS = {
+  sobekarquiver(c) {
+    const P = SOBEK;
+    // Black bands across the hide all the way down, as on the River King's flanks.
+    for (let y = QUIVER_BOTTOM + 3; y <= QUIVER_TOP - 2; y++) {
+      if ((((y + 40) % 7) + 7) % 7 > 1) continue;
+      for (let x = -7; x <= 6; x++) for (let z = -6; z <= 5; z++) {
+        const col = c.get(x, y, z);
+        if (col == null || y === QUIVER_TOP - 5 || y === QUIVER_BOTTOM + 6) continue;
+        c.set(x, y, z, J((y + 40) % 7 === 0 ? P.band : P.bandHi, x, y, z, 80, 0.04));
+      }
+    }
+    // River water standing in the mouth to the brim, lit from within, a few drops caught on the shafts.
+    for (let x = -5; x <= 4; x++) for (let z = -4; z <= 3; z++) {
+      if (!inside(x, z, QUIVER_RX, QUIVER_RZ, -0.6)) continue;
+      const lit = hash3(x, 0, z, 81);
+      c.set(x, QUIVER_TOP, z, lit > 0.75 ? P.foam : lit > 0.4 ? P.waterHi : P.water, true);
+    }
+    for (const [x, y, z] of [[-1, QUIVER_TOP + 4, -2], [2, QUIVER_TOP + 6, 0], [-3, QUIVER_TOP + 3, 1], [1, QUIVER_TOP + 8, -1]]) c.set(x, y, z, P.waterHi, true);
+    // A ring of fangs round the mouth, leaning out.
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 + 0.26;
+      for (let k = 0; k < 5; k++) {
+        const r = 1 + k * 0.13;
+        c.set(Math.cos(a) * (QUIVER_RX + 0.4) * r, QUIVER_TOP + k, Math.sin(a) * (QUIVER_RZ + 0.4) * r, k > 2 ? P.toothHi : k ? P.tooth : P.toothLo);
+        if (k < 2) c.set(Math.cos(a) * (QUIVER_RX + 0.4) * r + (Math.cos(a) > 0 ? -1 : 1), QUIVER_TOP + k, Math.sin(a) * (QUIVER_RZ + 0.4) * r, P.tooth);
+      }
+    }
+    // The sail down the outer face: five bone spines, the membrane between them flushed orange to red and barred blue.
+    const y0 = QUIVER_BOTTOM + 5, y1 = QUIVER_TOP - 4;
+    for (let y = y0; y <= y1; y++) {
+      const s = (y - y0) / (y1 - y0);
+      const fr = (s * 4) % 1;
+      const full = 2.5 + 4.5 * Math.sin(Math.PI * s) ** 0.8;
+      const H = full * (1 - 0.2 * Math.sin(fr * Math.PI));
+      for (let k = 0; k <= H; k++) {
+        const u = k / full;
+        let col;
+        if (u < 0.1) col = P.sailRoot;
+        else if (u > 0.9) col = P.sailRim;
+        else if (Math.abs(u - 0.4) < 0.07 || Math.abs(u - 0.7) < 0.06) col = P.sailBar;
+        else col = u < 0.4 ? mix(P.sailHi, P.sailMid, u / 0.4) : mix(P.sailMid, P.sail, (u - 0.4) / 0.5);
+        for (const x of [-1, 0]) c.set(x, y, -4 - k, J(x ? shade(col, 0.92) : col, x, y, k, 82, 0.04), u > 0.12 && u < 0.9 && col !== P.sailBar);
+      }
+    }
+    for (let j = 0; j < 5; j++) {
+      const y = Math.round(y0 + ((y1 - y0) * j) / 4);
+      const L = 2.5 + 4.5 * Math.sin(Math.PI * (j / 4)) ** 0.8 + 1.5;
+      for (let k = 0; k <= L; k++) for (const x of [-1, 0]) c.set(x, y, -4 - k, k > L - 2 ? P.boneHi : k < 2 ? P.boneLo : P.bone);
+    }
+    // A hooked thumb claw for a hanger at the foot, and an amber eye set in the upper band.
+    for (let k = 0; k < 9; k++) {
+      const a = k * 0.3;
+      for (const x of [-1, 0]) c.set(x, QUIVER_BOTTOM - 1 - Math.sin(a) * 4, -3 - (1 - Math.cos(a)) * 4, k > 6 ? P.clawHi : P.claw);
+    }
+    for (const [x, col] of [[-5, P.eye], [4, P.eye]]) for (const y of [QUIVER_TOP - 6, QUIVER_TOP - 5, QUIVER_TOP - 4]) c.set(x + (x < 0 ? -1 : 1), y, -1, y === QUIVER_TOP - 5 ? P.eyeHi : col, true);
   },
 };
 
@@ -112,5 +179,6 @@ export function quiverVoxels(ctx, id) {
       } else c.set(x, y, z, J(L.shaft, x, y, z, 77, 0.05));
     }
   }
+  if (QUIVER_DRESS[id]) QUIVER_DRESS[id](c);
   return c.done();
 }

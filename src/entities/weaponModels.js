@@ -40,6 +40,7 @@ import { velthWeapons, velthraBloomVoxels, VELTH_THEME } from './weaponsVelthra.
 import { skyrWeapons, skyrendEyeVoxels, SKYR_THEME } from './weaponsSkyrend.js';
 import { quagWeapons, quagmawLanternVoxels, QUAG_THEME } from './weaponsQuag.js';
 import { grimWeapons, grimthreshLanternVoxels, GRIM_THEME } from './weaponsGrim.js';
+import { sobekWeapons, sailcrestAegisVoxels, SOBEK_THEME } from './weaponsSobek.js';
 
 /** Weapons, shields and books are sculpted at half the character voxel size for finer detail. */
 export const WEAPON_SIZE = 0.015;
@@ -51,9 +52,9 @@ const J = (c, x, y, z, s = 0, a = 0.04) => jitter(c, a, hash3(x, y, z, s));
 const lerp = (a, b, t) => a + (b - a) * t;
 
 /** Held kinds that wield a matching blade in each hand. */
-export const DUAL_KINDS = new Set(['dual', 'budgedual', 'darkdual', 'yetidual', 'volcdual', 'granddual', 'varkdual', 'morrowdual', 'belldual', 'velthdual', 'skyrdual', 'quagdual', 'grimdual', ...JUNGLE_DUAL]);
+export const DUAL_KINDS = new Set(['dual', 'budgedual', 'darkdual', 'yetidual', 'volcdual', 'granddual', 'varkdual', 'morrowdual', 'belldual', 'velthdual', 'skyrdual', 'quagdual', 'grimdual', 'sobekdual', ...JUNGLE_DUAL]);
 /** Held kinds whose model is taller than wide (bows). */
-export const TALL_KINDS = new Set(['rexbow', 'bow', 'budgebow', 'darkbow', 'budgeshortbow', 'darkshortbow', 'yetilongbow', 'yetishortbow', 'volcbow', 'volcshortbow', 'grandbow', 'grandshortbow', 'varkbow', 'varkshortbow', 'morrowbow', 'morrowshortbow', 'bellbow', 'bellshortbow', 'velthbow', 'velthshortbow', 'skyrbow', 'skyrshortbow', 'quagbow', 'quagshortbow', 'grimbow', 'grimshortbow', ...JUNGLE_TALL]);
+export const TALL_KINDS = new Set(['rexbow', 'bow', 'budgebow', 'darkbow', 'budgeshortbow', 'darkshortbow', 'yetilongbow', 'yetishortbow', 'volcbow', 'volcshortbow', 'grandbow', 'grandshortbow', 'varkbow', 'varkshortbow', 'morrowbow', 'morrowshortbow', 'bellbow', 'bellshortbow', 'velthbow', 'velthshortbow', 'skyrbow', 'skyrshortbow', 'quagbow', 'quagshortbow', 'grimbow', 'grimshortbow', 'sobekbow', 'sobekshortbow', 'sobekarbow', ...JUNGLE_TALL]);
 
 /**
  * Swords are sculpted flat in the horizontal plane. Rolled a quarter turn,
@@ -72,6 +73,7 @@ const EDGE_HOLD = new Set([
   'skyrsword', 'skyrgreatsword', 'skyrdual',
   'quagsword', 'quaggreatsword', 'quagdual',
   'grimsword', 'grimgreatsword', 'grimdual',
+  'sobeksword', 'sobekgreatsword', 'sobekdual', 'sobekarfangdagger',
   'orcblade',
   'yetisword', 'yetigreatsword', 'yetidual', 'yetikingaxe', 'volcanumwing',
   'demonsword',
@@ -95,7 +97,7 @@ export const HIP_WEAPONS = new Set(['blade', 'hammer', ...GEAR.filter(g => (g.wt
  * The same quarter roll that stands a sword on its edge stands that bar
  * up and down. The iron mallet's face is already taller than it is wide.
  */
-const HAMMER_HOLD = new Set([...METALS.map(m => `${m.id}onehammer`),'rexhammer', 'budgemaul', 'darkhammer', 'yetihammer', 'holyhammer', 'volchammer', 'grandhammer', 'varkhammer', 'morrowhammer', 'bellhammer', 'velthhammer', 'skyrhammer', 'grimhammer', 'varkarnhammer', 'quaghammer', 'tigerhammer', 'raptorhammer', 'piratehammer', 'cursedhammer', 'sandwormhammer', 'scorpionhammer', 'orcwarhammer', 'demonhammer', 'wardenhammer']);
+const HAMMER_HOLD = new Set([...METALS.map(m => `${m.id}onehammer`),'rexhammer', 'budgemaul', 'darkhammer', 'yetihammer', 'holyhammer', 'volchammer', 'grandhammer', 'varkhammer', 'morrowhammer', 'bellhammer', 'velthhammer', 'skyrhammer', 'grimhammer', 'sobekhammer', 'varkarnhammer', 'quaghammer', 'tigerhammer', 'raptorhammer', 'piratehammer', 'cursedhammer', 'sandwormhammer', 'scorpionhammer', 'orcwarhammer', 'demonhammer', 'wardenhammer']);
 
 /**
  * Resting roll of a weapon in the hand, around the grip.
@@ -241,6 +243,7 @@ const THEMES = {
   quag: QUAG_THEME,
   // Grimthresh: rusted scythe iron honed pale, ash wood bound in harvest twine, woven wicker and burning coals.
   grim: GRIM_THEME,
+  sobek: SOBEK_THEME,
   frost: {
     wrap: 0x8fb0cf, wrapLo: 0x5d84ac, wrapHi: 0xcfe6f6, blade: 0xa9dcff, edge: 0xf2fbff, dark: 0x5d84ac,
     guard: YETI.skin, guardHi: YETI.claw, glow: YETI.glow, glow2: YETI.glowHi, wood: YETI.leather, string: 0xdfeaf4,
@@ -1415,6 +1418,7 @@ const BUILDERS = {
   ...quagWeapons(KIT),
   // Grimthresh's set, his two-handed maul and his own scythe (a rare drop).
   ...grimWeapons(KIT),
+  ...sobekWeapons(KIT),
   ...rexWeapons(KIT),
   // The Ravenous Snow Yeti King's greataxe: the same model he carries.
   // A hunter's arms are shorter than his: the same axe, drawn smaller in the hand.
@@ -1458,6 +1462,7 @@ const themeOf = (setId) => {
   if (setId.startsWith('skyr')) return THEMES.skyr;
   if (setId.startsWith('quag')) return THEMES.quag;
   if (setId.startsWith('grim')) return THEMES.grim;
+  if (setId.startsWith('sobek')) return THEMES.sobek;
   if (setId.startsWith('grand')) return THEMES.grandiose;
   if (setId.startsWith('yeti')) return THEMES.frost;
   return THEMES.budge;
@@ -1469,6 +1474,7 @@ export function buildShieldModel(setId) {
   if (setId === 'demonset') return demonShieldVoxels();
   if (Object.prototype.hasOwnProperty.call(alloyArmor, setId)) return alloyShield(ctx(), setId);
   if (JUNGLE_SHIELD_SETS.has(setId)) return jungleShield(KIT, setId);
+  if (setId === 'sobekaraegis') return sailcrestAegisVoxels(KIT);
   const own = trophyShield(KIT, setId);
   if (own) return own;
   if (setId === 'adamite') return adamiteShield(ctx());

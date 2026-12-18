@@ -5,7 +5,7 @@ import { monsterHitDamage, monsterLevel } from '../data/combatStats.js';
 import { buildHeld, buildHumanoid, meshFrom, meshGear } from '../entities/humanoid.js';
 import { BOW_CARRY_DIP, carryBow } from '../entities/hunterArms.js';
 import { weaponFamily } from '../entities/weaponCombat.js';
-import { TALL_KINDS, buildBookModel, buildNecklaceModel, buildCapeModel, buildShieldModel, gripRoll } from '../entities/weaponModels.js';
+import { TALL_KINDS, buildBookModel, buildNecklaceModel, buildCapeModel, buildQuiverModel, buildShieldModel, gripRoll } from '../entities/weaponModels.js';
 import { toonMaterial } from '../engine/materials.js';
 import { buildMaterialModel } from '../entities/gearModels.js';
 import { buildRingModel } from '../entities/ringModels.js';
@@ -121,8 +121,16 @@ export function buildSubject(spec, silhouette) {
     yaw = 0.45;
     pitch = 0.15;
   } else if (spec.kind === 'armor' && gearById(spec.id)?.slot === 'quiver') {
-    const [gm, size, ox, oy, oz] = goodsVoxels('quiver');
-    tilt.add(meshFrom(gm, ox, oy, oz, toonMaterial({ vertexColors: true }), size));
+    // A quiver with a sculpt of its own (a rare drop) is shown as it is worn, its outer face to the viewer.
+    const qm = spec.id !== 'quiver' ? buildQuiverModel(spec.id) : null;
+    if (qm) {
+      const mesh = meshGear(qm, toonMaterial({ vertexColors: true }));
+      mesh.rotation.y = Math.PI;
+      tilt.add(mesh);
+    } else {
+      const [gm, size, ox, oy, oz] = goodsVoxels('quiver');
+      tilt.add(meshFrom(gm, ox, oy, oz, toonMaterial({ vertexColors: true }), size));
+    }
     yaw = 0.5;
     pitch = 0.2;
   } else if (spec.kind === 'armor' && (gearById(spec.id).slot === 'shield' || gearById(spec.id).slot === 'book')) {
