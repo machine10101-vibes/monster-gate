@@ -110,11 +110,12 @@ class HorseRig extends LeanRig {
 
 /** Body cross-sections along z: [z, top, bottom, half width, squareness]. */
 const BODY_KEYS = [
-  [-99, 133, 114, 8, 2.0],
-  [-94, 141, 106, 15, 2.1],
-  [-86, 147.5, 101, 21, 2.3],
-  [-74, 151.5, 98, 25, 2.4],
-  [-60, 153, 96, 26.5, 2.5],
+  [-101, 126, 122, 3, 2.0],
+  [-98, 136, 109, 13, 2.1],
+  [-91, 144, 100, 20, 2.2],
+  [-81, 150, 95, 25, 2.25],
+  [-69, 153, 93, 27, 2.25],
+  [-58, 153, 93, 27, 2.3],
   [-46, 150.5, 92, 26.5, 2.5],
   [-32, 147.5, 85, 27.5, 2.5],
   [-16, 146, 80, 28.5, 2.5],
@@ -122,10 +123,10 @@ const BODY_KEYS = [
   [16, 146, 78.5, 27.5, 2.4],
   [30, 147, 80, 25.5, 2.3],
   [44, 146.5, 83, 23.5, 2.2],
-  [56, 142, 88, 22, 2.2],
-  [66, 134, 94, 19, 2.1],
-  [73, 124, 101, 13, 2.0],
-  [76, 114, 106, 6, 2.0],
+  [56, 142, 86, 22.5, 2.2],
+  [66, 134, 90, 19, 2.1],
+  [73, 124, 96, 13, 2.0],
+  [76, 113, 105, 5, 2.0],
 ];
 
 /** The head's frame: the poll, the axis down the face to the muzzle, and the forward-facing normal. */
@@ -193,7 +194,15 @@ function loft(R, fn) {
       const ady = Math.abs(dy);
       if (ady > 1) continue;
       const taper = dy > 0 ? 1 - 0.3 * dy * dy : 1 - 0.08 * dy * dy;
-      const wx = p.w * taper * Math.pow(1 - Math.pow(ady, p.n), 1 / p.n);
+      // Shape the skin in the section itself. Relief fades to zero at
+      // the spine and belly so no muscle ends in a separate cap.
+      const shoulder = z > 16;
+      const axis = shoulder ? 55 - (y - 117) * .66 : -73 - (y - 120) * .28;
+      const along = (y - (shoulder ? 124 : 121)) / (shoulder ? 25 : 26);
+      const across = (z - axis) / (shoulder ? 15 : 21);
+      const swell = Math.exp(-along * along - across * across);
+      const wx = (p.w * taper + (shoulder ? 3.5 : 2.2) * swell)
+        * Math.pow(1 - Math.pow(ady, p.n), 1 / p.n);
       for (let gx = fl(-wx * k); gx <= Math.ceil(wx * k); gx++) {
         const x = (gx + 0.5) / k;
         if (Math.abs(x) > wx) continue;
@@ -364,9 +373,9 @@ function sculptHorse(look) {
   const coat = (x, y, z) => {
     let tone = 0.46 + clamp((y - 112) / 46, -0.7, 0.7) * 0.42;
     // Curved light along the shoulder and haunch follows the muscle rather than the grid.
-    const sweep = z > 15 ? z - 42 + (y - 116) * 0.55 : z + 64 - (y - 100) * 0.35;
-    const muscle = clamp(1 - Math.abs(sweep) / 14, 0, 1);
-    tone += muscle * 0.18 - clamp(1 - Math.abs(sweep + 13) / 5, 0, 1) * 0.08;
+    const offset = z > 15 ? z - 55 + (y - 117) * .66 : z + 73 + (y - 120) * .28;
+    const light = Math.exp(-((offset / 13) ** 2) - ((y - 120) / 26) ** 2);
+    tone += .13 * light;
     tone += dapple(x, y, z) * 0.24;
     tone += (smooth2(x * 0.05 + z * 0.032, y * 0.05, 11) - 0.5) * 0.18;
     return coatTone(tone, x, y, z);
@@ -410,27 +419,10 @@ function sculptHorse(look) {
   /* ---------------- body ---------------- */
   R.own('body');
   loft(R, coat);
-  // Withers: the ridge over the shoulder blades, in front of the saddle.
-  R.ell([0, 150, 34], [9, 7.2, 16], coat);
-  for (const s of [-1, 1]) {
-    // Shoulder blades laid back from the withers to the point of the shoulder.
-    R.cap([s * 12, 148, 30], [s * 18, 114, 62], 9, 11, coat, [0.62, 1, 1]);
-    R.ell([s * 17, 113, 63], [7, 8, 7.5], coat);
-    // Triceps over the elbow, and the pectorals between the forelegs.
-    R.ell([s * 16, 106, 47], [8.5, 13, 11], coat);
-    R.ell([s * 8, 101, 66], [9, 12, 9], coat);
-    // Point of the hip, the gluteal swell of the croup and the hamstrings behind the thigh.
-    R.ell([s * 19, 141, -46], [4.2, 4.6, 7.5], coat);
-    R.ell([s * 11, 144, -64], [12, 9, 20], coat);
-    R.cap([s * 12, 132, -92], [s * 16, 106, -86], 10, 8.5, coat, [1, 1, 0.9]);
-  }
 
   /* ---------------- neck ---------------- */
   R.own('neck');
   R.cap(NECK_A, NECK_B, alpha ? 24 : 23, 12.5, coat, [alpha ? 0.68 : 0.64, 1, 1]);
-  // The crest: the arch of the top line, under the mane (a stallion carries more of it).
-  R.cap([0, 150, 44], [0, 178, 90], alpha ? 10 : 9, 7.5, coat, [0.85, 1, 1]);
-  R.ell([0, 170, 70], [alpha ? 9 : 8, 7, 16], coat);
   // Windpipe and throat.
   R.cap([0, 122, 66], [0, 156, 98], 7, 7.5, coat, [0.9, 1, 1]);
   for (const s of [-1, 1]) R.cap([s * 6, 124, 60], [s * 5, 152, 92], 3, 2.6, coat); // jugular groove ridge
@@ -490,8 +482,25 @@ function sculptHorse(look) {
 
     // Hind leg: thigh and stifle, gaskin and hamstring, hock and cannon, then the foot.
     R.own('legB' + nm);
-    R.cap([s * 17.5, 120, -64], [s * 20, 99, -56], 12, 9.5, coat);
-    R.ell([s * 21.5, 98, -54.5], [6, 7.5, 6.5], coat); // stifle
+    // The thigh fans back into the croup and narrows into the stifle.
+    // Keep its top inside the hip through the stride.
+    for (let gy = fl(83 * K); gy < 129 * K; gy++) {
+      const y = (gy + .5) / K;
+      const t = clamp((y - 83) / 46, 0, 1);
+      const radius = Math.sqrt(4 * t * (1 - t));
+      if (!radius) continue;
+      const cx = 18 - 4 * t;
+      const cz = -63 - 5 * t + 3 * Math.sin(2 * Math.PI * t);
+      // Bury the rotating root under the flank above the stifle.
+      const width = (10 - 4 * t) * radius;
+      const length = (13 + 9 * t) * radius;
+      for (let gz = fl((cz - length) * K); gz < (cz + length) * K; gz++) {
+        const dz = ((gz + .5) / K - cz) / length;
+        const span = width * Math.sqrt(Math.max(0, 1 - dz * dz));
+        for (let gx = Math.ceil((cx - span) * K - .5); gx + .5 <= (cx + span) * K; gx++)
+          R.putG(s > 0 ? gx : -gx - 1, gy, gz, coat);
+      }
+    }
     R.cap([s * 19.5, 98, -58], [s * 15.8, 60, -83], 9.2, 5.2, hindCoat, [0.86, 1, 1.1]);
     R.ell([s * 17, 82, -74], [6.2, 12, 6.8], hindCoat); // gaskin muscle
     R.cap([s * 15.8, 80, -79], [s * 15.6, 61, -89.5], 2.6, 2.4, hindCoat); // hamstring tendon
@@ -518,12 +527,13 @@ function sculptHorse(look) {
   eyesAndMouth(R, C);
   if (alpha) warHead(R, C, T);
   bridle(R, C, T, alpha);
-  mane(R, C, alpha);
+  forelock(R, C, alpha);
   tail(R, C, alpha);
   if (alpha) feathers(R, C);
   saddle(R, C, T, alpha);
   if (alpha) barding(R, C, T, look);
   legGuards(R, T, alpha);
+  mane(R, C, alpha, look.crest);
   if (look.crest) regalia(R, C, T);
   return R;
 }
@@ -610,58 +620,33 @@ const bright = (C, x, y, z) => (C.strandAt ? C.strandAt(x, y, z) : C.maneHi);
 /** How rare a bright strand is (0..1): each kind of hair has its own, and a token coat's streak shifts them all. */
 const streakOf = (C, base) => (C.streak == null ? base : C.streak + base - 0.86);
 
-/** The mane down the right side of the neck, and the forelock over the forehead. */
-function mane(R, C, alpha) {
+/** A single narrow mane swept back along the neck's centre plane. */
+function mane(R, C, alpha, bladed) {
+  const axis = add(NECK_B, NECK_A, -1);
+  const along = norm(axis);
+  const up = [0, along[2], -along[1]];
+  // Sample the whole crest before adding hair so each lock starts on
+  // skin or armour, never on the tip of the previous lock.
+  const roots = Array.from({ length: 48 }, (_, i) =>
+    surf(R, add(NECK_A, axis, .035 + .965 * i / 47), up));
+  R.own('neck');
+  for (let i = 0; i < roots.length; i++) {
+    const t = i / (roots.length - 1);
+    const taper = .35 + .65 * Math.sin(Math.PI * t);
+    const height = (bladed ? 3 : alpha ? 8 : 7) * taper + hash3(i, 0, 0, 52) * 1.7;
+    const tip = add(add(roots[i], up, height), along, -height * .84);
+    const color = hash3(i, 1, 0, 53) > streakOf(C, .80) ? bright(C, ...roots[i]) : C.mane;
+    R.cap(add(roots[i], up, -.8), tip, 2.8, 1.15, (x, y, z, u) =>
+      jitter(shade(color, .78 + .32 * u), .05, hv(x, y, z, 54)));
+  }
+}
+
+function forelock(R, C, alpha) {
   const hair = (lo) => (x, y, z, u) => {
     const s = hash3(fl(x * 1.6), fl(y * 0.4), fl(z * 1.6), 50);
     const c = s > streakOf(C, 0.86) ? bright(C, x, y, z) : s < 0.12 ? shade(C.mane, 0.7) : C.mane;
     return jitter(lo ? shade(c, 0.85) : c, 0.05, hv(x, y, z, 51 + fl(u * 3)));
   };
-  // Roots along the crest; an alpha's mane comes from under the crinet's lower edge.
-  const N = alpha ? 46 : 40;
-  for (let i = 0; i < N; i++) {
-    const s = 0.04 + (i / (N - 1)) * 0.93;
-    const ax = add(NECK_A, [NECK_B[0] - NECK_A[0], NECK_B[1] - NECK_A[1], NECK_B[2] - NECK_A[2]], s);
-    const side = alpha ? -0.95 : -0.25;
-    const root = surf(R, ax, [side, 0.72, -0.62]);
-    const len = (alpha ? 34 + hash3(i, 1, 2, 52) * 16 : 18 + hash3(i, 1, 2, 52) * 9) * (0.75 + s * 0.35);
-    // Hair hugs the side of the neck: never inside it.
-    const keepOut = (q) => {
-      const g = [fl(q[0] * R.k), fl(q[1] * R.k), fl(q[2] * R.k)];
-      if (!R.has(g[0], g[1], g[2])) return q;
-      return add(surf(R, [0, q[1], q[2]], [-1, 0, 0]), [-1.4, 0, 0]);
-    };
-    R.own('neck');
-    for (let j = 0; j < (alpha ? 3 : 2); j++) {
-      const off = [(-0.6 - j * 0.8) * (alpha ? 1 : 0.6), 0.6 - j * 0.6, (hash3(i, j, 3, 53) - 0.5) * 2];
-      strand(R, add(root, off), [-0.5 - hash3(i, j, 4, 54) * 0.3, -0.55, -0.15], {
-        len: len * (1 - j * 0.12),
-        seg: 4,
-        r: 1.5,
-        r1: 0.9,
-        droop: 0.12,
-        wave: alpha ? 1 : 0.6,
-        seed: i * 7 + j,
-        color: hair(j > 0),
-        keepOut,
-      });
-    }
-    // A short brush of mane standing on the crest itself.
-    if (!alpha) R.cap(root, add(root, [0, 2.2, -0.6]), 1.8, 1.2, hair(false));
-  }
-  // Short locks on the other side of the crest. Keep the roots on the
-  // neck so they travel with the neck joint while the rider turns.
-  R.own('neck');
-  for (let i = 0; i < 17; i++) {
-    const t = 0.14 + 0.048 * i;
-    const axis = add(NECK_A, add(NECK_B, NECK_A, -1), t);
-    const start = surf(R, axis, [0.93, 0.66, -0.54]);
-    const len = (alpha ? 23 : 17) + hash3(i, 1, 2, 54) * 10;
-    strand(R, start, [0.48, -0.8, -0.55], {
-      len, r: 2.6, r1: 0.85, seg: 3, seed: i + 200, wave: 0.55,
-      color: (x, y, z, u) => i % 4 === 1 && u > 0.2 ? bright(C, x, y, z) : C.mane,
-    });
-  }
   // Forelock: from the poll, between the ears, down over the forehead.
   R.own('head');
   // (A token warhorse wears a plume and a horn there instead.)
