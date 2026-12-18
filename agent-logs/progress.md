@@ -5219,6 +5219,21 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Forged weapon icons and the redrawn Riverfang icon as rendered in the bag.
   - Scythe top is 1.67 m against a 1.7 m test limit.
 
+## 2026-12-18 — Release: the Primeval Basin and its gear (#661)
+- Approval: the owner's "merge and publish" on the second visual pass. This publishes both entries above.
+- PR #661, squash-merged into main as `9f9f4c15da7b19055738bceda62a0ad557f0bd48` (branch head `865c4497`).
+- CI:
+  - On the PR before merge: test-and-build success, verify success, Supabase Preview skipped.
+  - On the merge commit: build-and-publish success, verify success, Supabase Preview success; workflows "Build and publish GitHub Pages" and "World 1 production verification" success.
+- Pages: `gh-pages` commit `40ef97f4` ("Publish Monster Gate 9f9f4c15… 2026-12-18T15:38:35Z"); its `version.json` reads `{"build":"9f9f4c1"}`. Read from the branch, not from monstergate.online (that host is not reachable from this session).
+- World 1 (Render `srv-dbt3p35g1s2s738mel8g`): deploy `dep-dcilcllg1s2s73eavokg` started 15:50:46Z, live 15:52:22Z. `/healthz` at 15:52:39Z: `ok:true`, build `9f9f4c15da7b` (was `fd1f27dd5a7b`), 0 players.
+- Supabase production (`xkytkzspqyqjpjsuscbb`): migration `20261218150000 world_reward_sobekar_gear` was already in the migration list when checked after the merge, and the live `grant_world_reward` lists `sobekaraegis`, `sobekarfang`, `sobekarbow`, `sobekarquiver`. Not applied by hand in this session.
+- Not checked after release:
+  - The live site in a browser (gate, den, the boss fight, the new gear on a hunter).
+  - Two players in the den on live World 1; a real 1% drop; the items listed as not checked in the two entries above.
+- Later the same day: main moved to `02d33f42` (the Battle Raptor merge below, from another session, not deployed by this one). Checked at 16:46Z: Pages `version.json` reads `02d33f4` and World 1 `/healthz` reports build `02d33f429406`.
+
+
 ## 2026-12-18 — Battle Raptor
 
 - 7d76b0587 on codex/sobekar-battle-raptor targets the Saurian Gate branch. Awaiting review, no production deployment.
