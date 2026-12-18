@@ -5172,3 +5172,49 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
     - The Y key behaves the same.
     - A phone client keeps `#mb-mount` hidden.
 - Client only: no World 1 or admin function deploy needed.
+
+
+## 2026-12-18 — The Primeval Basin: dinosaur Monster Gate (Sobekar and Sickleclaw Raptors)
+- Request: a dinosaur-themed gate by the T-Rex in the Noreldin jungle, raptor defenders at level 55, a giant spinosaurus boss at level 120 with several special attacks, crafted weapons and armor, and four rare drops (shield, dagger, bow, quiver) with chance-on-hit procs.
+- Built:
+  - Gate: a rune gate by the Tyrant Rex spawn (rib arches, amber, a nest, cycads) leading to the Primeval Basin, a fern gorge that opens into a flooded hall. Portals `basin-in` / `basin-out`.
+  - Defenders: 15 Sickleclaw Raptors, level 55 (call, flank, wind up, pounce). 69,892 triangles.
+  - Boss: Sobekar, the River King, level 120, 172,314 triangles. Seven attacks, each with its own telegraph, pose and effects: snap, claw rake, tail sweep, rush, water torrent (lane beam), quake and roar. Below half health the sail burns and the pool turns amber.
+  - World 1: stats, den places, spawn posts, the boss kit (`SOBEKAR_KIT`, `tickSobekar`), motion and loot, so every hunter sees the same fight.
+  - Quest: "The Primeval Gate" (`primevalbasin`, level 62) from Mira.
+  - Gear (monster `sobekar`): 7 materials; 14 forged pieces (sword, greatsword, dual, hammer, spear, scythe, staff, wand, shortbow, longbow, crossbow, dagger, shield, book); three armor sets (Riverking Plate, Sickleclaw Leathers, Sailweave Robes). Tier sits just under Tyrant Rex gear.
+  - Rare drops, 1% each from Sobekar: Sailcrest Aegis (Sailguard, 8%), Riverfang dagger (Death Roll, 12%), Spinebow of the River King (Spine Volley, 12%), Riptide Quiver (Riptide, 8%). Each has its own effect, sent to nearby hunters through the existing hunter-effect path.
+  - `server/persistence/rewardGear.js` and migration file `supabase/migrations/20261218150000_world_reward_sobekar_gear.sql` list the four rare ids.
+- Verification (merged tree):
+  - `npm test` 2224/2225 on the first merged run; the one failure was `tests/budge-nest.test.js` pinning the den list. After adding the new den to that list the file passes A final full run on the committed tree: 2225/2225.
+  - `cd server && npm test` 282/282; `npm run test:persistence` 62/62; `npm run build` ok; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0.
+  - New tests: `tests/sobekar-den.test.js` (9), `tests/sobekar-gear.test.js` (8).
+  - Browser, solo dev guest: gate outside reads well; the den shows nests, amber, ferns, 15 raptors and the boss; raptors pounce; the boss used rush, torrent, roar, quake and rake with damage; water animates and turns amber on enrage; Riverking Plate, the Aegis and Riverfang show on the hunter; all four procs fired on the boss with effects and no page errors.
+  - Pictures: `agent-logs/basin-shots/`, `agent-logs/sobekar-shots/`.
+- Not checked:
+  - Two players on a live World 1 in the den (only the server smoke and unit tests cover the shared fight).
+  - New gear on remote hunters and in the character-select camp; item icons; swing-trail fit by eye.
+  - Admin Content tab for the new monsters and gear.
+  - A real 1% drop from a kill.
+- Status: on branch `claude/saurian-gate-1797601153`, pushed. Not published. The migration is not applied to production; World 1 and Pages are unchanged.
+
+
+## 2026-12-18 — Primeval Basin gear: second visual pass on weapons and armor
+- Request: "take another run at improving the visuals and detail on the weapons and armor then merge and publish".
+- Armor (`src/entities/armorSobekar.js`, `src/entities/monsterTrophies.js`):
+  - Riverking Plate: the per-voxel speckle is replaced by lapped keeled scales (four wide, four tall, brick-laid) with dark saddle bands; lapped scute pauldrons and tassets; an amber-eye belt buckle; a tongue of sail between the tassets front and back; bone ribs round the flanks. The knee eyes and toe claws were sculpted but buried inside the leg, and the eye's socket covered its own front; both now stand clear. Taller sail crest on the helm.
+  - Sickleclaw Leathers: finer lapped hide; mantle, pauldrons and a new kilt in tiers of barred russet feathers with cream tips; fang-studded harness straps; raptor-skin bracers; raptor-eye buckle.
+  - Sailweave Robes: the horizontal barrel stripes are replaced by the sail's pattern (dark spine ribs every sixth column, staggered dark blue bars, gold to red toward the hem); red-hemmed sleeves over a blue cuff; eyespot buckle; taller crest on the hood.
+- Weapons and off-hands (`weaponsSobek.js`, `handHammers.js`, `quivers.js`, `daggers.js`, `src/ui/icons.js`), done in a parallel worktree and merged:
+  - Resculpted: sword, dual hooks, spear, scythe, staff, wand, shortbow, crossbow (rewritten), one-hand maul (now the snout head), dagger, the Riverfang rare dagger (rewritten, icon redrawn) and the Riptide Quiver.
+  - Left as they were by choice: greatsword, longbow, Spinebow, Sailcrest Aegis, forged shield, codex.
+  - No stat, recipe or name changes.
+- Verification (merged tree `f950741e` plus logs):
+  - `npm test` 2225/2225; `cd server && npm test` 282/282; `npm run build` ok; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0. `npm run test:persistence` not re-run (no persistence change since its 62/62 earlier today).
+  - Render sheets viewed before and after: rack, rares, three sets front/side/back, single pieces, four worn loadouts (`agent-logs/sobekar-shots/`).
+  - Browser, solo dev guest in the den: each of the three sets dressed on the hunter with shield, quiver, bow, staff and book; no page errors.
+- Not checked:
+  - Swing trails against the new blade shapes by eye (the one-hand maul head changed most).
+  - The new gear on other players' hunters and in the character-select camp (same builder, not viewed).
+  - Forged weapon icons and the redrawn Riverfang icon as rendered in the bag.
+  - Scythe top is 1.67 m against a 1.7 m test limit.

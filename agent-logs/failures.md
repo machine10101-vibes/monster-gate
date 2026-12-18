@@ -2372,3 +2372,60 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Root cause: the commands were chained with `&&` after the Python step only partly; `git add` ran in a separate statement after the failed script.
 - Retry reason: deleted the three marker lines in each file (keeping both sides), checked none remained, amended the commit.
 - Outcome: logs clean before any push; all checks re-run on the amended commit.
+
+### 2026-12-18 — Primeval Basin: raptor posts off the gorge path
+- Task: Primeval Basin gate (Sobekar and Sickleclaw Raptors).
+- Iteration: 1/6.
+- Attempted approach: hand-placed guard posts along the gorge in `src/data/sobekarDen.js`.
+- Exact error: `tests/sobekar-den.test.js`: "a raptor post at 2093,1355 is on open ground".
+- Root cause: the posts were laid out by eye and did not follow the carved path.
+- Retry reason: recompute every post against `planSobekarDen().open`.
+- Outcome: all 15 posts sit on open cells; test passes.
+
+### 2026-12-18 — Primeval Basin: quest wording limits
+- Task: Primeval Basin gate quest (`primevalbasin`).
+- Iteration: 2/6.
+- Attempted approach: one long spoken line and a long visit objective.
+- Exact error: `tests/quest-integrity.test.js` failed (a spoken line over 60 words; an objective over 16 words). `tests/dens.test.js` also failed until `basin-in`/`basin-out` were added to its landing list.
+- Root cause: did not check the house limits before writing.
+- Retry reason: split the line, shortened the objective, added the two landing ids.
+- Outcome: both files pass.
+
+### 2026-12-18 — Primeval Basin: flat water, sand-coloured when enraged
+- Task: Primeval Basin den visuals.
+- Iteration: 3/6.
+- Attempted approach: fed `worldSeconds()` straight into the water, falls and light-shaft shader `uTime`.
+- Exact error: no error; browser shots showed a still pool that turned flat tan under the rage tint.
+- Root cause: `worldSeconds()` is about 1.8e9, beyond 32-bit float precision, so the caustic term never changed.
+- Retry reason: wrap the clock to one hour before it reaches the shader and soften the rage tint.
+- Outcome: browser shots show moving caustics, amber when enraged.
+
+### 2026-12-18 — Primeval Basin: wrong `vfx.ring` option
+- Task: Sobekar attack effects.
+- Iteration: 1/6.
+- Attempted approach: `g.vfx.ring(..., { width })`.
+- Exact error: none; rings drew at default thickness.
+- Root cause: the option is `thick`.
+- Retry reason: renamed.
+- Outcome: rings draw as intended.
+
+### 2026-12-18 — Primeval Basin: pinned den list and a shared test log
+- Task: Primeval Basin gate, merged-tree checks.
+- Iteration: 4/6.
+- Attempted approach: full `npm test` while the gear agent ran its own suite.
+- Exact error: first log showed "fail 2" but six `not ok` lines, with locations inside `.claude/worktrees/`. On the clean rerun: `not ok 379 - Oakhollow's Monster Gate is now a rune gate…` (regex over the den list in `world.js`).
+- Root cause: both runs wrote to the same scratch log file, so the first result was mixed. The real failure was a test that pins the den list, which now includes `this.sobekarDen`.
+- Retry reason: rerun with its own log name after the merge; add the new den to the pinned list.
+- Outcome: merged run 2224/2225, then `tests/budge-nest.test.js` passes with the list updated.
+- Reflection (last 10–20 entries): pinned lists in older tests (den list, landing ids, greatsword and trophy counts) have now tripped new-content work several times. Suggestion, for owner approval: add a note to AGENTS.md that new dens, monsters or gear need a grep of `tests/` for pinned lists and counts in the same change.
+
+### 2026-12-18 — Sobekar gear visual pass: details that were built but never seen
+- Task: second visual pass on the Sobekar weapons and armor.
+- Iteration: 1/6 to 3/6.
+- Attempted approach: recolour and retexture the armor, then compare render sheets.
+- Exact error: none thrown. In the renders the knee eyes and toe claws did not appear, and my first new scute texture brought the speckle back on the belt.
+- Root cause: (1) trophy sculpts use 0.01 units against the body's 0.03, so the knee eye at z 12 and the toe claws at z 12–24 sat inside the leg; (2) `riverEye` painted its socket in front of the eye as well as behind it; (3) my scute texture alternated per voxel (a checkerboard).
+- Retry reason: move the sculpts out past the leg surface, keep the socket behind the eye, make the scute lapped rows.
+- Outcome: eyes and claws show; belt and scutes read as lapped plates.
+- Reported by the weapons worktree (fixed there before commit): quiver rim pass repainted the arrow fletchings bone white (limited to the two rim rows); two crossed grip strands read as a checkerboard (one strand); claws and quills read pale because the light colour covered most of the surface (coloured by position along the claw; russet shafts).
+- Reflection (last 10–20 entries): three of the recent entries are "a detail was built but not visible, or a texture read as noise". Suggestion, for owner approval: add to the team workflow that new gear is judged from close-up render sheets (front, side, back) before the first commit, not from small catalogue tiles.

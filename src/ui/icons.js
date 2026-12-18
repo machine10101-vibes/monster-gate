@@ -8,6 +8,7 @@ const PAL = {
   v: '#8a7ad0', V: '#4b3f8c', m: '#b25cff', n: '#2b2450', q: '#f0c8ff',
   i: '#dff4ff', I: '#8fd0ff', j: '#4f8fc8', J: '#2d5a8c', u: '#f6fbff', f: '#b4d0e6', F: '#7fa6c8',
   U: '#f08a22', a: '#c9b27a', A: '#7d8438', x: '#555c26', X: '#efe4c8', z: '#2c3a66', Z: '#1b2444',
+  1: '#2e5f5a', 2: '#1a3936', 3: '#e0623a',
   D: '#4cf08a', K: '#a82424', M: '#6a1616', Q: '#8c6c52', W: '#5a3d28', N: '#d2a22c', H: '#ffd95a', L: '#c6ccd6', T: '#8d939c',
 };
 
@@ -1045,6 +1046,86 @@ ART.grimwand = recolor(ART.darkwand, GRIM_ICON);
 ART.grimshortbow = recolor(ART.darkshortbow, GRIM_ICON);
 ART.grimbow = recolor(ART.darkbow, GRIM_ICON);
 ART.grimcrossbow = recolor(ART.darkcrossbow, GRIM_ICON);
+// Sobekar: pale spine bone and fangs, slate river hide, and the orange and navy of his sail.
+const SOBEK_ICON = { q: 'X', l: 'X', g: 'a', G: 'Q', v: '1', V: '2', m: '3', n: '2', y: 'N', b: '1', e: '3', E: 'O', t: 'X', h: 'h', o: '3', O: 'O' };
+for (const t of ['sword', 'greatsword', 'dual', 'hammer', 'spear', 'scythe', 'staff', 'wand', 'shortbow', 'bow', 'crossbow']) ART['sobek' + t] = recolor(ART['dark' + t], SOBEK_ICON);
+// Sailcrest Aegis: the river king's sail fanned open over a boss of his hide, an amber eye in the middle.
+ART.sobekaraegis = [
+  '.......X........',
+  '...X..X3X..X....',
+  '..X3X.X3X.X3X...',
+  '.X33zX3z3Xz33X..',
+  '.X3zz3XzX3zz3X..',
+  'X33z33X3X33z33X.',
+  'X3zz3zX3Xz3zz3X.',
+  'X33z33X3X33z33X.',
+  '.X33z3XXX3z33X..',
+  '.X333X111X333X..',
+  '..XXX1NkN1XXX...',
+  '....21NkN12.....',
+  '....2111112.....',
+  '.....22222......',
+  '................',
+  '................',
+];
+// Riverfang: one long tooth of the river king with water running down its flat, his sail on its back and his
+// jaws thrown wide for a guard.
+ART.sobekarfangdagger = [
+  '..............c.',
+  '.............Xc.',
+  '............XcX.',
+  '...........XcX..',
+  '......3...XcX...',
+  '.....3z3.XcX....',
+  '.....z33XcX.....',
+  '......3XcXa.....',
+  '..11..XXXa......',
+  '...1NKKXa.11....',
+  '....1KK11N1.....',
+  '....121..X......',
+  '...121..........',
+  '..121...........',
+  '.N2.............',
+  '................',
+];
+// Spinebow of the River King: two sail spines for limbs, the sail still stretched between them.
+ART.sobekarbow = [
+  '.......Xa.......',
+  '......X3aL......',
+  '.....X3z.L......',
+  '....X3z3.L......',
+  '....Xz3..L......',
+  '...X3z...L......',
+  '...1N....L......',
+  '...1N....L......',
+  '...12....L......',
+  '...X3z...L......',
+  '....Xz3..L......',
+  '....X3z3.L......',
+  '.....X3z.L......',
+  '......X3aL......',
+  '.......Xa.......',
+  '................',
+];
+// Riptide Quiver: a tube of river hide ringed with fangs, a strip of sail down its side, water in the mouth.
+ART.sobekarquiver = [
+  '.....3.c.3......',
+  '....3c3c3c......',
+  '....cIcIcI......',
+  '...XXXXXXXX.....',
+  '...X.X.X.X.3....',
+  '....111112.33...',
+  '....NNNNNN.3z...',
+  '....111112.33...',
+  '....121112.3z...',
+  '....111212.33...',
+  '....NNNNNN.3....',
+  '....111112......',
+  '....XXXXXX......',
+  '.....2222.......',
+  '......aa........',
+  '......a.........',
+];
 // The legendary greatswords: one slab cleaver (back S, body B, channel C, edge E, guard U, grip W), drawn in
 // each sword's own colours (src/data/legendSwords.js).
 const CLEAVER_ICON = [
@@ -1595,6 +1676,7 @@ const DAGGER_ICONS = {
   skyrdagger: duskDagger(SKYR_ICON),
   quagdagger: duskDagger(QUAG_ICON),
   grimdagger: duskDagger(GRIM_ICON),
+  sobekdagger: duskDagger(SOBEK_ICON),
   tigerdagger: { l: 'w', g: 'X', d: 'a', y: 'U', b: 'W' },
   raptordagger: { l: 'X', g: 'a', d: 'Q', y: 'A', b: 'x' },
   piratedagger: { l: 'l', g: 'L', d: 'T', y: 'N', b: 'Q' },
