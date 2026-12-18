@@ -48,6 +48,8 @@ export function serverAnimState(type, state) {
   if (type === 'strawling') return s === 'windup' ? 'slashwind' : s === 'attack' ? 'slash' : s;
   // The Drowned Grotto: Grandiose rears and bites from the water.
   if (type === 'grandiose') return s === 'windup' ? 'bitewind' : s === 'attack' ? 'bite' : s === 'chase' ? 'swim' : s;
+  // The deep woods: the Grizzly Bear rears up on its hind legs and brings a paw down.
+  if (type === 'grizzly') return s === 'windup' ? 'maulwind' : s === 'attack' ? 'maul' : s;
   // Slimes keep the server names; the hop itself is played by Monster.applyServerAnimState.
   return s;
 }

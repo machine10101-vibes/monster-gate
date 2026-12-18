@@ -87,6 +87,7 @@ export const STATS = {
   cursedpirate: { name: 'Cursed Pirate', level: 7, hp: 110, dmg: 6, speed: 3.1, aggro: 13, respawn: 30 },
   timberwolf: { name: 'Timberfang Wolf', level: 8, hp: 80, dmg: 4, speed: 5, aggro: 14, respawn: 30 },
   snowyeti: { name: 'Ravenous Snow Yeti', level: 9, hp: 210, dmg: 5, speed: 3, aggro: 13, respawn: 40 },
+  grizzly: { name: 'Grizzly Bear', level: 10, hp: 260, dmg: 6, speed: 4.2, aggro: 15, respawn: 60 },
   oasiscroc: { name: 'Oasis Crocodile', level: 80, hp: 900, dmg: 8, speed: 4.6, aggro: 14, respawn: 60 },
   sandworm: { name: 'Sand Spine Worm', level: 125, hp: 1500, dmg: 9, speed: 4.6, aggro: 16, respawn: 90 },
   trex: { name: 'Tyrant Rex', level: 200, hp: 1800, dmg: 11, speed: 3.6, aggro: 18, respawn: 120 },

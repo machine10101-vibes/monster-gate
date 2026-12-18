@@ -1,21 +1,27 @@
 import { buildTimberWolf, buildGiantSnowWolf } from './wolfModel.js';
 import * as timberwolf from './wolfAI.js';
+import { buildGrizzly } from './bearModel.js';
+import * as grizzly from './bearAI.js';
 
 /**
- * Wolves: the Timberfang Wolf, a pack hunter of the six forest tiles north of the Arctic, and the Giant
- * Snow Wolf that guards the Yeti King's ice cave. Both run the same pack brain.
+ * The beasts of the deep woods. Wolves: the Timberfang Wolf, a pack hunter of the six forest tiles north of the
+ * Arctic, and the Giant Snow Wolf that guards the Yeti King's ice cave; both run the same pack brain. And the
+ * Grizzly Bear, which hunts the same woods alone (bearAI.js).
  */
-const BY_TYPE = { timberwolf, giantsnowwolf: timberwolf };
+const BY_TYPE = { timberwolf, giantsnowwolf: timberwolf, grizzly };
 
-export const TYPES = new Set(['timberwolf', 'giantsnowwolf']);
+export const TYPES = new Set(['timberwolf', 'giantsnowwolf', 'grizzly']);
 export const DEFS = {
   // Level 8: between the jungle beasts (6) and the Snow Yeti (9). Fragile alone, dangerous as a pack.
   timberwolf: { name: 'Timberfang Wolf', hp: 80, radius: 0.75, speed: 5.0, dmg: 4, gold: [18, 32], aggro: 16, build: buildTimberWolf },
   // Level 150 (see the catalog): the Frozen Throne's guards, the size of a horse.
   giantsnowwolf: { name: 'Giant Snow Wolf', hp: 480, radius: 1.3, speed: 4.6, dmg: 7, gold: [120, 200], aggro: 16, build: buildGiantSnowWolf },
+  // Level 10: one grizzly is worth a whole wolf pack, and hits harder than anything else in the forest.
+  grizzly: { name: 'Grizzly Bear', hp: 260, radius: 1.3, speed: 4.2, dmg: 6, gold: [60, 95], aggro: 15, build: buildGrizzly },
 };
 export const FX = {
   timberwolf: timberwolf.FX,
+  grizzly: grizzly.FX,
   giantsnowwolf: {
     ...timberwolf.FX,
     spark: [0xe6f9ff, 0xbfeaff, 0xffffff],
