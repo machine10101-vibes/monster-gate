@@ -4739,6 +4739,12 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Production build, 14 Volcanum tests, two-client smoke, gear and necklace comparisons passed. See handoffs/volcanum-wing.md for costs. Full suite and browser results tracked in PR.
 - Reviewed the last ten failure entries. Recommend a face-connectivity check for future tapered voxel details.
 - Visual review pending, no deployment.
+### 2026-12-17 UTC · All six mounts
+
+- Source 5d46abd4 (local bcd7c9d) on codex/mount-detail. Updated the horse sculpt, mane and tail, harness and cloth, leg wraps and guards, and layered armor using each existing palette. No game rules changed.
+- Independent tester passed the production build, 31 mount tests, two-client server smoke and 2,700 rig comparisons. See handoffs/mount-detail.md for mesh counts and motion checks. Full suite and browser results tracked in the PR.
+- Reviewed the last twelve failure entries. Proposed visual check for future barding work: compare the flank badge at both extremes of a gallop alongside the idle view.
+- Awaiting human review, no merge or deployment.
 
 ### 2026-12-17 UTC · Gold mining level 30
 

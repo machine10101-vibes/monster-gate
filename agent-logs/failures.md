@@ -2216,6 +2216,9 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - About 10:55 UTC, iteration 4. Run 5: Ann was dead at the start and the backstab sent `[35,35]`. Root cause, harness only: a monster killed the level 1 hunter at 2 fps, and Vanish, smoke and timers from the cast loop were still on. Retry: invulnerable test hunter, all Rogue state cleared before the backstab step. Outcome: `sent: [10,19]`, the server's slime at 0 of 27 health, Bea received `stab`.
 - About 11:05 UTC, iteration 4. Found while reading run 3: masteries and backstab went by the selected hotbar slot only, so a Rogue with a potion slot selected would cast skills without them. Fix: `rogueWeapon()` falls back to the equipped weapon when the hand holds no weapon (test added).
 - Review of the latest failures: three of these were harness state passing for game state (debug saves frozen, leftover buffs, a forced class id). Same lesson as the token-horse run: check that each harness step took effect before reading the other client. Proposed improvement (needs approval): add a line to `agent-logs/team-workflow.md` that browser checks of a class must create the hunter with saves unfrozen and assert `progress.classId` and the equipped weapon before testing anything else.
+### 2026-12-17 11:05 UTC · Mount detail · iteration 1
+
+- Visual inspection of the Alpha with the new tack showed a sparse tail and a flank badge partially covered by the thigh. The new locks left gaps and the badge sat too far back. Iteration 2 added a continuous lower layer and moved the badge up and forward. Re-rendering the same pose confirmed a fuller tail and clearer badge.
 
 ### 2026-12-17 UTC · Gold mining level 30 · iteration 1
 
