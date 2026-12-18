@@ -125,8 +125,8 @@ export async function openHunterEditor(session, userId, { onSaved } = {}) {
     const world = st.world[c.id];
 
     const skills = d.skills.map((id) => {
-      const level = d.levelForXp(num(hunt.xp?.[id]));
-      const was = d.levelForXp(num(original().xp?.[id]));
+      const level = d.levelForXp(num(hunt.xp?.[id]), id);
+      const was = d.levelForXp(num(original().xp?.[id]), id);
       return `<label class="ed-row${level !== was ? ' changed' : ''}"><span>${esc(title(id))}</span>
         <input class="ed-in" type="number" inputmode="numeric" min="1" max="${d.maxLevel}" value="${level}" data-ed-skill="${id}" aria-label="${esc(title(id))} level" /></label>`;
     }).join('');
@@ -216,11 +216,11 @@ export async function openHunterEditor(session, userId, { onSaved } = {}) {
     if (t.dataset.edGold !== undefined) st.edit.gold = t.value;
     else if (t.dataset.edSkill) {
       const level = Math.min(st.data.maxLevel, Math.max(1, Math.floor(num(t.value)) || 1));
-      const was = st.data.levelForXp(num(original().xp?.[t.dataset.edSkill]));
+      const was = st.data.levelForXp(num(original().xp?.[t.dataset.edSkill]), t.dataset.edSkill);
       st.edit.xp = { ...(st.edit.xp || {}) };
       // Putting a level back to what it was keeps the exact XP rather than rounding it down to the level's start.
       if (level === was) delete st.edit.xp[t.dataset.edSkill];
-      else st.edit.xp[t.dataset.edSkill] = st.data.xpForLevel(level);
+      else st.edit.xp[t.dataset.edSkill] = st.data.xpForLevel(level, t.dataset.edSkill);
     } else if (t.dataset.edCount) st.edit[t.dataset.edCount] = { ...(st.edit[t.dataset.edCount] || {}), [t.dataset.id]: t.value };
     else if (t.dataset.edWeapon !== undefined) st.edit.weapon = t.value || null;
     else if (t.dataset.edSlot) st.edit.armor = { ...(st.edit.armor || {}), [t.dataset.edSlot]: t.value || null };

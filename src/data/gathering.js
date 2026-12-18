@@ -1,120 +1,115 @@
 /** Skill levels, rocks, trees, fishing spots and the goods they yield. */
-import { COAL_ROCK, METALS, metalBarGood, metalOreGood, metalRock, metalSmelt, miningUnlocks, smithingUnlocks } from './metals.js';
+import { COAL_ROCK, METALS, metalBarGood, metalOreGood, metalRock, metalSmelt } from './metals.js';
 import { SPECIAL_ORE_LIST, specialOreGood, specialRock } from './specialOres.js';
 import { PRECIOUS_LIST, preciousBarGood, preciousOreGood, preciousRock, preciousSmelt } from './preciousMetals.js';
-import { defenseReduction, hitChance } from './combatStats.js';
-import { ARROW_IDS, HEAD_IDS, fletchingGoods, topArrowMetal } from './fletching.js';
+import { SKILL_RATES, defenseReduction, hitChance, spiritMana, staminaHp, staminaPool, strengthMultiplier } from './combatStats.js';
+import { ARROW_IDS, HEAD_IDS, arrowLevel, fletchingGoods, topArrowMetal } from './fletching.js';
 import { ENCHANTS, ESSENCE_GRADES, enchantUnlocks, topEnchant } from './enchanting.js';
+import { BUILT_IN_XP } from '../../supabase/functions/_shared/statBounds.js';
 
 export const MAX_LEVEL = 99;
 
-const XP_AT = [0];
-{
-  let points = 0;
-  for (let l = 1; l < MAX_LEVEL; l++) {
-    points += Math.floor(l + 300 * Math.pow(2, l / 7));
-    // A modest 15% increase applies uniformly to every skill's level thresholds.
-    XP_AT[l] = Math.ceil(Math.floor(points / 4) * 1.15);
-  }
+// The built-in curve lives with the balance bounds, so the ledger works out levels by the very same numbers.
+const XP_AT = BUILT_IN_XP;
+
+/** The built-in XP table every skill starts from: total XP to reach each level, level 1 first. */
+export const BUILT_IN_XP_TABLE = BUILT_IN_XP;
+
+/** Tables the guild master set for one skill (src/data/statOverrides.js); a skill without one uses the built-in. */
+const SKILL_XP = new Map();
+
+/** Use `table` (total XP for each level, level 1 first) for one skill, or the built-in table again with null. */
+export function setSkillXpTable(skill, table) {
+  if (Array.isArray(table) && table.length === MAX_LEVEL) SKILL_XP.set(skill, table);
+  else SKILL_XP.delete(skill);
 }
 
-/** Total XP needed to reach `level` (level 1 needs 0). */
-export function xpForLevel(level) {
-  return XP_AT[Math.max(0, Math.min(MAX_LEVEL, level) - 1)];
+const tableOf = (skill) => (skill && SKILL_XP.get(skill)) || XP_AT;
+
+/** Total XP needed to reach `level` (level 1 needs 0) in `skill`; without a skill, the built-in table. */
+export function xpForLevel(level, skill) {
+  return tableOf(skill)[Math.max(0, Math.min(MAX_LEVEL, level) - 1)];
 }
 
-export function levelForXp(xp) {
+/** The level `xp` reaches in `skill`; without a skill, by the built-in table. */
+export function levelForXp(xp, skill) {
+  const table = tableOf(skill);
   let lvl = 1;
-  while (lvl < MAX_LEVEL && xp >= XP_AT[lvl]) lvl++;
+  while (lvl < MAX_LEVEL && xp >= table[lvl]) lvl++;
   return lvl;
 }
 
 export const SKILL_ORDER = ['strength', 'agility', 'stamina', 'attack', 'defense', 'spirit', 'mining', 'smithing', 'fishing', 'cooking', 'woodcutting', 'firemaking', 'fletching', 'enchanting'];
+
+/** A share as a percent for the skill pages: 0.003 -> "0.3", 0.01 -> "1". */
+const pct = (share) => String(Math.round(share * 1000) / 10);
+const num = (n) => String(Math.round(n * 100) / 100);
+/** A combat skill's page: what level 1 is called, then what it gives at 10, 25, 50 and 99. */
+const milestones = (first, at) => [[1, first], ...[10, 25, 50, 99].map((l) => [l, at(l)])];
+
+/** The ore each mining level opens, from the rocks as they stand (the guild master may have moved them). */
+function rockUnlocks() {
+  const rows = Object.values(ROCKS).map((r) => [r.level, r.precious ? r.name.replace(/ (rock|deposit)s?$/i, '') + ' deposits' : (GOODS[r.ore]?.name || r.name)]);
+  return rows.sort((a, b) => a[0] - b[0] || a[1].localeCompare(b[1]));
+}
+
+/** The bars each Smithing level opens, from the smelting recipes as they stand. */
+function smeltUnlocks() {
+  const rows = Object.values(SMELTS).map((r) => [r.level, `${r.name}s${r.id === 'gold' ? ' and +3 upgrades' : r.id === 'silver' ? ' and +1 and +2 upgrades' : ''}`]);
+  return rows.sort((a, b) => a[0] - b[0] || a[1].localeCompare(b[1]));
+}
+
+/** The Cooking level a catch needs: 1 (any) unless the guild master set one. */
+export const cookLevel = (fish) => Math.max(1, Number(fish?.cookLevel) || 1);
 
 export const LEVEL_SKILLS = {
   strength: {
     id: 'strength',
     name: 'Strength',
     color: '#ff6a5a',
-    blurb: 'Trained by attacking monsters while selected for training. Every level adds 1% to melee damage.',
-    effect: (lvl) => `+${lvl - 1}% melee damage`,
-    unlocks: [
-      [1, 'Hunter strength'],
-      [10, '+9% melee damage'],
-      [25, '+24% melee damage'],
-      [50, '+49% melee damage'],
-      [99, '+98% melee damage'],
-    ],
+    get blurb() { return `Trained by attacking monsters while selected for training. Every level adds ${pct(SKILL_RATES.strength.meleePerLevel)}% to melee damage.`; },
+    effect: (lvl) => `+${pct(strengthMultiplier(lvl) - 1)}% melee damage`,
+    get unlocks() { return milestones('Hunter strength', (l) => `+${pct(strengthMultiplier(l) - 1)}% melee damage`); },
   },
   agility: {
     id: 'agility',
     name: 'Agility',
     color: '#7cdc6a',
-    blurb: 'Trained by running and evading. Every level adds 0.3% to move speed.',
-    effect: (lvl) => `+${((lvl - 1) * 0.3).toFixed(1)}% move speed`,
-    unlocks: [
-      [1, 'Light feet'],
-      [10, '+2.7% move speed'],
-      [25, '+7.2% move speed'],
-      [50, '+14.7% move speed'],
-      [99, '+29.4% move speed'],
-    ],
+    get blurb() { return `Trained by running and evading. Every level adds ${pct(SKILL_RATES.agility.speedPerLevel)}% to move speed.`; },
+    effect: (lvl) => `+${pct((lvl - 1) * SKILL_RATES.agility.speedPerLevel)}% move speed`,
+    get unlocks() { return milestones('Light feet', (l) => `+${pct((l - 1) * SKILL_RATES.agility.speedPerLevel)}% move speed`); },
   },
   stamina: {
     id: 'stamina',
     name: 'Stamina',
     color: '#f2c542',
-    blurb: 'Trained by spending stamina in fights. Every level adds 10 maximum health.',
-    effect: (lvl) => `+${(lvl - 1) * 10} max health`,
-    unlocks: [
-      [1, 'Steady lungs'],
-      [10, '+9 max stamina'],
-      [25, '+24 max stamina'],
-      [50, '+49 max stamina'],
-      [99, '+98 max stamina'],
-    ],
+    get blurb() { return `Trained by spending stamina in fights. Every level adds ${num(SKILL_RATES.stamina.hpPerLevel)} maximum health and ${num(SKILL_RATES.stamina.staminaPerLevel)} maximum stamina.`; },
+    effect: (lvl) => `+${staminaHp(lvl)} max health`,
+    get unlocks() { return milestones('Steady lungs', (l) => `+${staminaHp(l)} max health, +${staminaPool(l)} max stamina`); },
   },
   attack: {
     id: 'attack',
     name: 'Attack',
     color: '#ff9f43',
-    blurb: 'Trained by attacking monsters while selected for training. Sets how often your weapon hits land: 78% at level 1, up to 97%. Monsters above your Attack level are harder to hit.',
+    get blurb() { return `Trained by attacking monsters while selected for training. Sets how often your weapon hits land: ${Math.round(hitChance(1, 1) * 100)}% at level 1, up to ${Math.round(SKILL_RATES.attack.hitMax * 100)}%. Monsters above your Attack level are harder to hit.`; },
     effect: (lvl) => `${Math.round(hitChance(lvl, lvl) * 100)}% hit chance against a monster of your level`,
-    unlocks: [
-      [1, '78% hit chance'],
-      [10, '80% hit chance'],
-      [25, '83% hit chance'],
-      [50, '88% hit chance'],
-      [99, '97% hit chance'],
-    ],
+    get unlocks() { return [1, 10, 25, 50, 99].map((l) => [l, `${Math.round(hitChance(l, l) * 100)}% hit chance`]); },
   },
   defense: {
     id: 'defense',
     name: 'Defense',
     color: '#6aa8ff',
-    blurb: 'Trained by attacking monsters while selected for training. Every level cuts the damage you take by 0.4%, up to 40%.',
+    get blurb() { return `Trained by attacking monsters while selected for training. Every level cuts the damage you take by ${pct(SKILL_RATES.defense.reductionPerLevel)}%, up to ${pct(SKILL_RATES.defense.reductionMax)}%.`; },
     effect: (lvl) => `${(defenseReduction(lvl) * 100).toFixed(1)}% less damage taken`,
-    unlocks: [
-      [1, 'Hunter hide'],
-      [10, '3.6% less damage taken'],
-      [25, '9.6% less damage taken'],
-      [50, '19.6% less damage taken'],
-      [99, '39.2% less damage taken'],
-    ],
+    get unlocks() { return milestones('Hunter hide', (l) => `${(defenseReduction(l) * 100).toFixed(1)}% less damage taken`); },
   },
   spirit: {
     id: 'spirit',
     name: 'Spirit',
     color: '#6fd6ff',
-    blurb: 'Trained by burying bones from the monsters you slay. Every level adds 1 maximum spirit, the pool your spells and bolts draw on.',
-    effect: (lvl) => `+${lvl - 1} max spirit`,
-    unlocks: [
-      [1, 'A quiet mind'],
-      [10, '+9 max spirit'],
-      [25, '+24 max spirit'],
-      [50, '+49 max spirit'],
-      [99, '+98 max spirit'],
-    ],
+    get blurb() { return `Trained by burying bones from the monsters you slay. Every level adds ${num(SKILL_RATES.spirit.manaPerLevel)} maximum spirit, the pool your spells and bolts draw on.`; },
+    effect: (lvl) => `+${spiritMana(lvl)} max spirit`,
+    get unlocks() { return milestones('A quiet mind', (l) => `+${spiritMana(l)} max spirit`); },
   },
   mining: {
     id: 'mining',
@@ -122,7 +117,8 @@ export const LEVEL_SKILLS = {
     color: '#d98a3d',
     blurb: 'Swing a pickaxe in Greyrock, Deepwell, the Silverleaf Rune Pit, Cinderfall and Glimmerfrost. Higher levels open iron, coal, mithril, adamite, rune, titanium, platinum and Dragonite, and find ore faster.',
     effect: (lvl) => `${Math.round(mineChance(ROCKS.copper.base, lvl) * 100)}% ore strike chance`,
-    unlocks: miningUnlocks(),
+    // Getters from here down: the guild master can move any of these levels (src/data/statOverrides.js).
+    get unlocks() { return rockUnlocks(); },
   },
   smithing: {
     id: 'smithing',
@@ -130,7 +126,7 @@ export const LEVEL_SKILLS = {
     color: '#c8b070',
     blurb: 'Smelt ore into bars at a smithy\'s forge, then smith armor and weapons on its anvils. Steel is iron plus coal. Each metal wants a higher Smithing level and more bars.',
     effect: (lvl) => `Smelt and forge up to ${METALS.filter((m) => m.smith <= lvl).slice(-1)[0]?.name || 'Copper'}`,
-    unlocks: smithingUnlocks(),
+    get unlocks() { return smeltUnlocks(); },
   },
   fletching: {
     id: 'fletching',
@@ -138,7 +134,7 @@ export const LEVEL_SKILLS = {
     color: '#e8d7a0',
     blurb: 'Open the Fletching menu to make arrows. An arrowhead of any metal, a carved shaft and a feather make one arrow. Each metal needs its Smithing level here too, and every arrow adds experience.',
     effect: (lvl) => `Arrows up to ${topArrowMetal(lvl).name}`,
-    unlocks: METALS.map((m) => [m.smith, `${m.name} arrows`]),
+    get unlocks() { return METALS.map((m) => [arrowLevel(m), `${m.name} arrows`]).sort((a, b) => a[0] - b[0]); },
   },
   enchanting: {
     id: 'enchanting',
@@ -146,7 +142,7 @@ export const LEVEL_SKILLS = {
     color: '#c27bff',
     blurb: 'Open the Enchanting window to bind enchantments to your weapons and armor. The Enchanting Trainer in Oakhollow teaches a new enchantment every few levels, for gold. Every enchantment you bind adds experience.',
     effect: (lvl) => `${ENCHANTS.filter((e) => e.level <= lvl).length} of ${ENCHANTS.length} enchantments open · best: ${topEnchant(lvl).name}`,
-    unlocks: enchantUnlocks(),
+    get unlocks() { return enchantUnlocks(); },
   },
   fishing: {
     id: 'fishing',
@@ -162,12 +158,10 @@ export const LEVEL_SKILLS = {
     color: '#f0a04a',
     blurb: 'Cook a raw catch on a campfire. A cooked fish heals more than it did raw. Higher Cooking burns less and finishes sooner. Lower-level fish burn least, though a little chance always remains.',
     effect: (lvl) => `${Math.round(burnChance(FISH.shrimp, lvl) * 100)}% chance to burn a shrimp`,
-    unlocks: [
-      [1, 'Cook any catch on a fire'],
-      [10, 'Quicker cooking'],
-      [25, 'Fewer burnt fish'],
-      [50, 'A steady hand at the fire'],
-    ],
+    get unlocks() {
+      const own = Object.values(FISH).filter((f) => f.cooked && cookLevel(f) > 1).map((f) => [cookLevel(f), `Cook ${f.name.toLowerCase()}`]);
+      return [[1, own.length ? 'Cook a catch on a fire' : 'Cook any catch on a fire'], [10, 'Quicker cooking'], [25, 'Fewer burnt fish'], [50, 'A steady hand at the fire'], ...own].sort((a, b) => a[0] - b[0]);
+    },
   },
   woodcutting: {
     id: 'woodcutting',
@@ -186,12 +180,7 @@ export const LEVEL_SKILLS = {
     color: '#ff7a22',
     blurb: 'A tinderbox and logs make a campfire. Light logs from the inventory. Higher levels catch more often.',
     effect: (lvl) => `${Math.round(lightChance(TREES.birch, lvl) * 100)}% birch light chance`,
-    unlocks: [
-      [1, 'Birch fires'],
-      [1, 'Oak fires'],
-      [10, 'Maple fires'],
-      [25, 'Surer flames'],
-    ],
+    get unlocks() { return [...TREE_LIST.map((t) => [t.fireLevel, `${t.name} fires`]), [25, 'Surer flames']].sort((a, b) => a[0] - b[0]); },
   },
 };
 

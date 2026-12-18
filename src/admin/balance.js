@@ -189,8 +189,8 @@ export async function mountBalance(stage, session) {
    * document but are not numbers, so resetting or restoring the numbers here must keep them.
    */
   /** How many numbers and recipes a document overrides, leaving placements out. */
-  const numbersIn = (doc) => countStatOverrides({ ...sanitizeStatOverrides(doc), spawns: null, resources: null, portals: null, xpRate: null });
-  const placedOf = (doc) => Object.fromEntries(['spawns', 'resources', 'portals', 'xpRate'].filter((k) => doc?.[k]).map((k) => [k, clone(doc[k])]));
+  const numbersIn = (doc) => countStatOverrides({ ...sanitizeStatOverrides(doc), spawns: null, resources: null, portals: null, xpRate: null, skills: null });
+  const placedOf = (doc) => Object.fromEntries(['spawns', 'resources', 'portals', 'xpRate', 'skills'].filter((k) => doc?.[k]).map((k) => [k, clone(doc[k])]));
 
   /* -------------------------------- recipes -------------------------------- */
   const itemName = (id) => cat.itemNames[id] || cat.drops.flatMap((d) => d.rows).find((r) => r.item === id)?.name || id;

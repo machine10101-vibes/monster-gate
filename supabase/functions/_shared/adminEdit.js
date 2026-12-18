@@ -16,7 +16,8 @@
  * This file is shared by the edge function and the browser, so it must not import game data.
  */
 
-export const EDIT_LIMITS = { gold: 1_000_000, stack: 99_999, xp: 14_989_596, entries: 400 };
+// xp: the most XP a skill can hold (statBounds.js XP_CEILING), as the guild master may make levels take more than the built-in 14,989,596.
+export const EDIT_LIMITS = { gold: 1_000_000, stack: 99_999, xp: 200_000_000, entries: 400 };
 const ID_RE = /^[A-Za-z0-9_]{1,48}$/;
 const SLOT_RE = /^[a-z]{2,12}$/;
 const CHAR_ID_RE = /^[A-Za-z0-9_-]{1,32}$/;

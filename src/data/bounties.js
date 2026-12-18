@@ -38,7 +38,7 @@ function mix(n) {
 
 export function bountyXp(skill, level) {
   const lvl = Math.max(1, Math.min(98, level | 0));
-  const span = xpForLevel(lvl + 1) - xpForLevel(lvl);
+  const span = xpForLevel(lvl + 1, skill) - xpForLevel(lvl, skill);
   return Math.max(12, Math.min(220, Math.round(span * 0.04)));
 }
 

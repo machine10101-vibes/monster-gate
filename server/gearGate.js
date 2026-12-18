@@ -13,7 +13,7 @@ import { unmetReqs } from '../src/data/gearReq.js';
  */
 export const GEAR_REQ_STATS = ['strength', 'attack', 'defense', 'agility', 'spirit'];
 
-export const statLevel = (player, stat) => levelForXp(Number(player?.[stat + 'Xp']) || 0);
+export const statLevel = (player, stat) => levelForXp(Number(player?.[stat + 'Xp']) || 0, stat);
 
 /** True when the hunter meets every requirement on the piece (an unknown or missing piece asks for nothing). */
 export function meetsGear(player, gear) {

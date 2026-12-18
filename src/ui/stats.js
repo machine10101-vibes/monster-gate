@@ -59,8 +59,8 @@ export function mountStats(body, game, initial = null) {
       l.innerHTML = `<b>${lvl}</b><i>/${MAX_LEVEL}</i>`;
       const bar = document.createElement('span');
       bar.className = 'st-mini';
-      const cur = xpForLevel(lvl);
-      const next = xpForLevel(Math.min(MAX_LEVEL, lvl + 1));
+      const cur = xpForLevel(lvl, id);
+      const next = xpForLevel(Math.min(MAX_LEVEL, lvl + 1), id);
       const frac = lvl >= MAX_LEVEL ? 1 : (pr.xp(id) - cur) / Math.max(1, next - cur);
       const fill = document.createElement('i');
       fill.style.width = Math.round(Math.max(0, Math.min(1, frac)) * 100) + '%';
@@ -133,8 +133,8 @@ export function mountStats(body, game, initial = null) {
     const def = LEVEL_SKILLS[id];
     const lvl = pr.level(id);
     const xp = pr.xp(id);
-    const next = lvl >= MAX_LEVEL ? null : xpForLevel(lvl + 1);
-    const cur = xpForLevel(lvl);
+    const next = lvl >= MAX_LEVEL ? null : xpForLevel(lvl + 1, id);
+    const cur = xpForLevel(lvl, id);
     const card = document.createElement('div');
     card.className = 'st-detail';
     card.style.setProperty('--sk', def.color);

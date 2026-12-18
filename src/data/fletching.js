@@ -22,13 +22,16 @@ export const ARROW_IDS = METALS.map((m) => arrowIdFor(m.id));
 export const ARROW_XP = { copper: 2, iron: 3, steel: 6.5, mithril: 18, adamite: 37, titanium: 75, platinum: 135, rune: 135, dragonite: 275 };
 export const arrowXp = (metal) => ARROW_XP[metal?.id] ?? 2 + (metal?.rank | 0) * 3;
 
-/** Fletching needs the same level as the metal's smithing, so each metal's arrows unlock with its forge. */
-export const arrowLevel = (metal) => metal.smith;
+/**
+ * Fletching needs the same level as the metal's smithing, so each metal's arrows unlock with its forge, unless the
+ * guild master gave a metal its own Fletching level (`fletch`, set by src/data/statOverrides.js).
+ */
+export const arrowLevel = (metal) => Number(metal.fletch) || metal.smith;
 
-/** The highest metal the given Fletching level can make arrows from. */
+/** The highest metal the given Fletching level can make arrows from (the lowest level wins a tie for "first"). */
 export function topArrowMetal(level) {
   let top = METALS[0];
-  for (const m of METALS) if (m.smith <= level) top = m;
+  for (const m of METALS) if (arrowLevel(m) <= level && arrowLevel(m) >= arrowLevel(top)) top = m;
   return top;
 }
 

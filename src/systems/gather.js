@@ -1,6 +1,6 @@
 import { METALS, hatchetPower, pickaxePower } from '../data/metals.js';
 import * as THREE from 'three';
-import { FISH, GOODS, LEVEL_SKILLS, ROCKS, TREES, TREE_RARES, burnChance, burnXp, burntGoodId, chopChance, chopSwingTime, cookTime, fishChance, fishTickTime, isFishGood, lightChance, lightTime, mineChance, mineSwingTime, oreStrikeSucceeds, pickFish, treeByLog } from '../data/gathering.js';
+import { FISH, GOODS, LEVEL_SKILLS, ROCKS, TREES, TREE_RARES, burnChance, burnXp, burntGoodId, chopChance, cookLevel, chopSwingTime, cookTime, fishChance, fishTickTime, isFishGood, lightChance, lightTime, mineChance, mineSwingTime, oreStrikeSucceeds, pickFish, treeByLog } from '../data/gathering.js';
 import { buildCampfire, goodsVoxels, poseFishingCatch } from '../world/gatherModels.js';
 import { meshFrom } from '../entities/humanoid.js';
 import { toonMaterial } from '../engine/materials.js';
@@ -932,6 +932,11 @@ export class Gathering {
     if (p.dead || ['roll', 'stagger', 'attack', 'use', 'dead'].includes(p.state)) return false;
     if (g.progress.good(id) < 1) {
       g.hud.toast(`You have no ${fish.name.toLowerCase()} to cook.`, 1600);
+      return false;
+    }
+    // Every catch cooks from level 1 unless the guild master set a Cooking level for it (ledger Skills tab).
+    if (g.progress.level('cooking') < cookLevel(fish)) {
+      g.hud.toast(`You need Cooking level ${cookLevel(fish)} to cook ${fish.name.toLowerCase()}.`, 2200);
       return false;
     }
     const fire = this.nearestFire();
