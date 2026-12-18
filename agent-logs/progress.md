@@ -32,6 +32,14 @@
 - Independent test pass. Production build, two-client server smoke and 68 focused tests passed. The full local suite passed 2,012/2,012 with no skips. All 354 unrelated grids matched the baseline. All 16 mixed greave and boot pairings, 24 assembled models, 1,072 local frames and 1,072 remote frames passed. See agent-logs/handoffs/adamite-armor.md.
 - Browser check at High quality using headless Chromium and SwiftShader. Confirmed the six equipped pieces, walked, rolled, attacked with the Adamite one-handed hammer and saw exactly one shield on the wrist. Speaking to Mira advanced Restless from step 0 to 1. No page errors. No physical-device performance test.
 - After reviewing the recent failures, I suggest starting browser equipment tests by checking meetsReq and the held item on a test character before asserting placement. Verify with one under-level character and one eligible character. No rules, accounts or live data changed. Awaiting visual review.
+### 2026-12-12 · Volcanum’s Greatsword
+
+- Design on codex/volcanum-greatsword from d4e0e8f. The original exported model has 8,506 cells, four disconnected cells in two horn tips, and 68,278 triangles. Preserve the original tip and grip while giving Volcanum a distinctive volcanic silhouette.
+- Implementation. Added wing-shaped guard, faceted hearth, split lava channel and integrated spires. Enabled the existing greedy mesh path on this item only. Eleven greatsword and Volcanum checks passed. The new HD mesh has 59,762 triangles and two mesh parts. All 13,498 cells are connected. The tip remains at 1.89 m. The ten other Volcanum models retained identical grid hashes.
+- Independent verification of the source in 2ab699f. The production build, two-client movement, chat and health smoke, and 25 equipment and rig checks passed. The armored character carried one greatsword on the back and retained one held group with finite arm transforms through 256 sampled frames of motion, all three combo poses, evade and recovery. No live browser or phone playthrough.
+- Checked the optimized mesh against the same refined model with standard opaque face culling. All 28,408 solid and 10,006 luminous unit faces matched in position, orientation and corner colors. Verified the ten sibling grids and unchanged reach against the baseline. After reviewing recent failures, I suggest adding a pose probe that reads the equipped model after changing armor and checks for distinct transforms over time. The corrected probe produced 252 distinct transforms in 256 frames.
+- Full npm test passed 1,926/1,926, with no skipped tests.
+- Verified the matched studio views of the two game models, with close-ups and a comparison on the same armored character. Code commit 2ab699f awaits owner review. No deployment.
 
 ## 2026-12-09 UTC — High graphics stays on
 

@@ -2290,3 +2290,10 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - The local build raised ERR_MODULE_NOT_FOUND for node_modules/vite/dist/node/cli.js. The scratch copy excluded nested dist folders. Restored the installed dependency files and the production build passed.
 - Baseline tests reported “video URL must change when the clip changes” and “public/site/worldmap.jpg exists”. The scratch copy had stale or missing media. Restored the original binary files by hash from a29e0b5, without changing the game assets. All 43 focused checks passed.
 - The render preview reported “Failed to denoise, build has no OpenImageDenoise support”. The renderer lacks the optional denoiser. Increased sampling instead and verified the preview. Spaced the top amber facet further from the tip after the initial silhouette review.
+### 2026-12-12 14:36 UTC · Volcanum’s Greatsword · design iteration 1
+
+- The original mesh had three connected components of 8,502, 2 and 2 cells. Two horn tips only touched the rest diagonally. Integrated spires restored a single connected component of 13,498 cells. The first detailed draft used 111,124 triangles, above the baseline of 68,278. The existing greedy mesher removes buried faces and combines flat regions with identical shading. With that opt-in and the revised sculpt the model uses 59,762 triangles.
+
+### 2026-12-12 14:44 UTC · Volcanum’s Greatsword · tester iteration 1
+
+- The local pose probe reported “AssertionError [ERR_ASSERTION]: 0 !== 1” while counting back slot children. It held a reference to the old model that setArmor replaced. The retry read player.model after the armor change and checked its identity each frame. One carried sword was present. The corrected probe passed all 256 frames with 252 distinct transforms. No game code changed.
