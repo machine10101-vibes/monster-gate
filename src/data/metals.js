@@ -374,7 +374,17 @@ export function metalWeapons(metal) {
   };
   const lookOf = {
     sword: `A plain ${metal.id} blade with a straight crossguard.`,
-    dagger: `A short double-edged ${metal.id} blade on a cord-bound grip, with a stub of a crossguard.`,
+    dagger: {
+      copper: 'A broad copper leaf blade with a small straight guard.',
+      iron: 'A clipped iron point above a guard swept back toward the hand.',
+      steel: 'A slender steel stiletto with long straight quillons.',
+      mithril: 'A crescent of mithril with a flowing S-shaped guard.',
+      adamite: 'A heavy green spade blade flares above a narrow waist.',
+      titanium: 'A spear-point titanium blade with cyan inlays along the spine.',
+      platinum: 'A hooked platinum point balanced by a broad faceted pommel.',
+      rune: 'A rippling violet blade with a glowing channel on each face.',
+      dragonite: 'A curved red fang with a sawtooth spine and a fiery groove.',
+    }[metal.id],
     greatsword: `A long ${metal.id} blade on a two-hand grip. Slow, and it cleaves.`,
     spear: `A leaf-shaped ${metal.id} head on an ash shaft. It reaches past a sword.`,
     hammer: `A heavy block of ${metal.id} on a long haft.`,
