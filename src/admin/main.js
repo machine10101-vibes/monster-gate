@@ -19,7 +19,7 @@ import { watchBuild } from './buildWatch.js';
 
 if (typeof document !== 'undefined') document.documentElement.classList.add('ledger');
 
-const TABS = ['ledger', 'hunters', 'coffers', 'bestiary', 'paths', 'passes', 'accounts', 'subscriptions', 'balance', 'spawns', 'portals', 'traffic', 'content'];
+const TABS = ['ledger', 'hunters', 'coffers', 'bestiary', 'paths', 'passes', 'accounts', 'subscriptions', 'balance', 'skills', 'spawns', 'portals', 'traffic', 'content'];
 const WINDOWS = ['all', '1', '7', '30'];
 const state = {
   tab: 'ledger',
@@ -91,6 +91,15 @@ function paint() {
         if (stage.dataset.portals === stamp) m.mountPortals(stage, session, stamp);
       });
     }
+  } else if (stage && state.tab === 'skills' && state.canPromote) {
+    // Draws itself and is never redrawn here, so a number being typed survives live refreshes.
+    if (!stage.querySelector('.skills-root')) {
+      const stamp = String(Date.now());
+      stage.dataset.skills = stamp;
+      import('./skills.js').then((m) => {
+        if (stage.dataset.skills === stamp) m.mountSkills(stage, session, stamp);
+      });
+    }
   } else if (stage && state.tab === 'content') {
     // Read-only and self-drawn like Spawns, so the ledger's refresh never resets the open group or the 3D view.
     if (!stage.querySelector('.content-root')) {
@@ -115,6 +124,7 @@ function paint() {
   } else if (stage) {
     delete stage.dataset.spawns;
     delete stage.dataset.portals;
+    delete stage.dataset.skills;
     delete stage.dataset.traffic;
     delete stage.dataset.content;
     // Only rewritten when it changed, so a refresh with nothing new keeps an open drop-down and the focus.
@@ -138,7 +148,7 @@ function paint() {
   $('who').textContent = session?.email
     ? (state.role === 'moderator' ? `${session.email} · moderator` : session.email)
     : '';
-  const pageTitles = { ledger: 'Dashboard', hunters: 'Hunters', accounts: 'Accounts', coffers: 'Coffers', bestiary: 'Bestiary', paths: 'Paths', passes: 'Free passes', subscriptions: 'Subscriptions', balance: 'Balance', spawns: 'Spawns', portals: 'Portals', traffic: 'Traffic', content: 'Content' };
+  const pageTitles = { ledger: 'Dashboard', hunters: 'Hunters', accounts: 'Accounts', coffers: 'Coffers', bestiary: 'Bestiary', paths: 'Paths', passes: 'Free passes', subscriptions: 'Subscriptions', balance: 'Balance', skills: 'Skills', spawns: 'Spawns', portals: 'Portals', traffic: 'Traffic', content: 'Content' };
   // Pages that the time window and filter chips do not apply to hide that row (admin.css keys on this).
   document.body.dataset.tab = state.tab;
   const pageTitle = $('page-title');
@@ -178,7 +188,7 @@ async function refresh() {
     state.ledger = await loadLedger(session);
     state.role = state.ledger.role === 'moderator' ? 'moderator' : 'master';
     state.canPromote = state.role === 'master';
-    if (['balance', 'spawns', 'portals', 'traffic'].includes(state.tab) && !state.canPromote) state.tab = 'ledger';
+    if (['balance', 'skills', 'spawns', 'portals', 'traffic'].includes(state.tab) && !state.canPromote) state.tab = 'ledger';
     if (state.canPromote) {
       state.passCodes = await loadPassCodes(session);
       try {
@@ -250,7 +260,7 @@ function onClick(event) {
   const button = event.target.closest('button, tr');
   if (!button) return;
   if (button.dataset.tab) state.tab = button.dataset.tab;
-  if (['balance', 'spawns', 'portals', 'traffic'].includes(state.tab) && !state.canPromote) state.tab = 'ledger';
+  if (['balance', 'skills', 'spawns', 'portals', 'traffic'].includes(state.tab) && !state.canPromote) state.tab = 'ledger';
   if (button.dataset.window) state.window = button.dataset.window;
   if (button.dataset.class) {
     state.classId = state.classId === button.dataset.class ? '' : button.dataset.class;
@@ -437,12 +447,12 @@ function onKey(event) {
   if (event.key === 'j' || event.key === 'J' || event.key === 'ArrowDown') {
     event.preventDefault();
     if (balance) balance.dispatchEvent(new CustomEvent('bal-key', { detail: event.key }));
-    else if (state.tab !== 'spawns' && state.tab !== 'portals' && state.tab !== 'content') move(1);
+    else if (state.tab !== 'spawns' && state.tab !== 'portals' && state.tab !== 'skills' && state.tab !== 'content') move(1);
   }
   if (event.key === 'k' || event.key === 'K' || event.key === 'ArrowUp') {
     event.preventDefault();
     if (balance) balance.dispatchEvent(new CustomEvent('bal-key', { detail: event.key }));
-    else if (state.tab !== 'spawns' && state.tab !== 'portals' && state.tab !== 'content') move(-1);
+    else if (state.tab !== 'spawns' && state.tab !== 'portals' && state.tab !== 'skills' && state.tab !== 'content') move(-1);
   }
 }
 

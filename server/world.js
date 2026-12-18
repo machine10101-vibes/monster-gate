@@ -367,7 +367,7 @@ export class World {
       damageFor: (player, combo) => {
         const item = worldCombatItem(player);
         const base = Number(item?.dmg) || 8;
-        const strength = strengthMultiplier(levelForXp(player.strengthXp || 0));
+        const strength = strengthMultiplier(levelForXp(player.strengthXp || 0, 'strength'));
         if (item?.kind === 'melee') return rollMeleeDamage(item, combo, { melee: strength }, opts.combatRandom || Math.random);
         return { damage: Math.round(base * (0.9 + (opts.combatRandom || Math.random)() * 0.25)), crit: false };
       },
@@ -1774,11 +1774,11 @@ export class World {
       const saved = await this.persist.loadCharacter(session.charId || session.userId);
       const requirement = node.kind === 'mine' ? ROCKS[node.type]?.level
         : node.kind === 'chop' ? TREES[node.type]?.level : FISH[reward.id]?.level;
-      let level = levelForXp(Number(saved?.state?.xp?.[reward.skill]) || 0);
+      let level = levelForXp(Number(saved?.state?.xp?.[reward.skill]) || 0, reward.skill);
       if (level < (requirement || 1)) {
         // The World 1 record only counts XP earned by gathering online. The hunter's real skill level lives in
         // their account save (the roster), where solo play, combat and every client save put it: read that too.
-        level = Math.max(level, levelForXp(await this.rosterSkillXp(session, reward.skill)));
+        level = Math.max(level, levelForXp(await this.rosterSkillXp(session, reward.skill), reward.skill));
       }
       if (level < (requirement || 1)) {
         // A hunter's own screen can be ahead of the account save until their next save reaches it, so say which
@@ -2598,7 +2598,7 @@ export class World {
     const reduction = Math.min(0.72, armorReduction(armor, weapon) + barrier);
     // Every blow (ordinary, special, falling spike) grows with the monster's level (monsterHitDamage).
     const blow = monsterHitDamage(Math.max(1, damage || 2), monster?.level);
-    target.hp = Math.max(0, oldHp - mitigatedDamage(blow, levelForXp(target.defenseXp || 0), reduction));
+    target.hp = Math.max(0, oldHp - mitigatedDamage(blow, levelForXp(target.defenseXp || 0, 'defense'), reduction));
     target.lastMonsterHitAt = t;
     // Each blow earns the worn chance of each armor guard (claimGuard).
     if (target.liveVisual?.ench?.a?.length) {

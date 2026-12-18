@@ -114,7 +114,7 @@ test('the ledger rail opens Spawns and Portals for a guild master only', () => {
   const main = readFileSync(new URL('../src/admin/main.js', import.meta.url), 'utf8');
   assert.match(html, /data-tab="spawns"/);
   assert.match(main, /import\('\.\/spawns\.js'\)/);
-  assert.match(main, /\['balance', 'spawns', 'portals', 'traffic'\]\.includes\(state\.tab\) && !state\.canPromote/);
+  assert.match(main, /\['balance', 'skills', 'spawns', 'portals', 'traffic'\]\.includes\(state\.tab\) && !state\.canPromote/);
   assert.match(html, /data-tab="portals"/);
   assert.match(main, /state\.tab === 'portals' && state\.canPromote/);
   assert.match(main, /import\('\.\/portals\.js'\)/);

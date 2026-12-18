@@ -3,7 +3,7 @@
  * The signed-in access token rides in the body, and the function checks the admins table.
  */
 
-import { buildLedger } from '../../supabase/functions/_shared/ledger.js';
+import { buildLedger, setLedgerSkills } from '../../supabase/functions/_shared/ledger.js';
 import { saveAccount, SESSION_TAKEN } from '../wallet/account.js';
 import { loadCloudConfig } from '../wallet/cloud.js';
 
@@ -35,6 +35,20 @@ function fail(code, message) {
   const err = new Error(message);
   err.code = code;
   return err;
+}
+
+/**
+ * Hunters' levels in the ledger follow the guild master's skill tables (the Skills tab), read from the public balance
+ * row as the game reads it. Without it the built-in tables are used.
+ */
+async function loadLedgerSkills(cfg) {
+  try {
+    const res = await fetch(`${cfg.url}/rest/v1/stat_overrides?id=eq.1&select=data`, { headers: { apikey: cfg.key, authorization: `Bearer ${cfg.key}` } });
+    const rows = res.ok ? await res.json().catch(() => null) : null;
+    if (Array.isArray(rows)) setLedgerSkills(rows[0]?.data?.skills);
+  } catch {
+    /* the levels keep the last tables seen */
+  }
 }
 
 function packLedger(json) {
@@ -79,6 +93,7 @@ async function postAdmin(session, body) {
   if (res.status === 409 && json.taken) throw fail('taken', json.error || SESSION_TAKEN);
   if (res.status === 403) throw fail('denied', json.error || 'This gate is for the guild master.');
   if (!res.ok) throw fail('fail', json.error || 'The ledger could not be opened.');
+  await loadLedgerSkills(cfg);
   const ledger = packLedger(json);
   if (!ledger) throw fail('fail', json.error || 'The ledger could not be opened.');
   return ledger;

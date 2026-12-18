@@ -247,7 +247,7 @@ export const ACT_09 = [
         journal: "Brontes, forgemaster of the Cindereye cyclopes, took Zugra's knucklebone and looked at the keystone. Good cut, he says, and dead cold. The first stone was lit in the mountain-fire of the Ashen Caldera, and his father's father held the tongs. Lava Budge Dragons sit in the lighting place now and drink the heat. Eight of them, and then I ask Ashka about the burning river." },
       { id: 'caldera-go', kind: 'visit', spot: 'ashen-caldera', objective: 'Climb to the Ashen Caldera',
         journal: 'The Ashen Caldera is the inside of a mountain with the lid off. A river of fire crosses the floor from one crack to another, slowly, and beside it there is a flat black stone with a square worn into its top. Something loaf-sized has sat there before. The dragons lie all round it like dogs at a hearth.' },
-      { id: 'caldera-dragons', kind: 'kill', types: ['lavabudgedragon'], count: 8, objective: 'Slay 8 Lava Budge Dragons in the Ashen Caldera',
+      { id: 'caldera-dragons', kind: 'kill', types: ['lavabudgedragon', 'greaterdemon'], count: 8, objective: 'Slay 8 Lava Budge Dragons or Greater Demons in the Ashen Caldera',
         lines: [
           'The first Lava Budge Dragon did not get up to fight. It made me come to it, across the hot ground.',
           'They are drinking the heat. The rock is black where each one lay, and glows again when it is gone.',

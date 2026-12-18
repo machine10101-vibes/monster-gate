@@ -5032,6 +5032,7 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Not checked in a browser: walking, attacking and evading by hand against it at normal speed. The software-rendered test browser runs at about 3 frames a second, so the fight was watched in slow motion with the local server's clock slowed to match. No in-world photo of the rear itself was captured (it is in the attack-sequence render).
 - Known gaps: the pelt and claw have no recipe yet (no bear gear set). The landing-page showcase does not include the bear.
 - Commit: on `claude/hunter-enchantment-system-dmd2ji`. Not merged, not published. Publishing will need a World 1 (Render) deploy as well as Pages, because server data changed.
+- Released 2026-12-18: main was merged into the branch first (70 commits; the two log conflicts kept both sides) and the checks re-run on the result: `npm test` 2174/2174, build exit 0, smoke ok. PR #652 passed test-and-build and verify and was squash-merged as `ab4d54e2`. On the merge commit build-and-publish and verify passed; gh-pages `5abe9767` was published at 10:06 UTC with version.json `ab4d54e`, and its `assets/monsters-*.js` and `assets/catalog-*.js` contain the Grizzly Bear. World 1 was deployed by hand (Render deploy `dep-dcigb6q9lscs73dlp4vg`); `/healthz` reported build `ab4d54e2f466` at 10:12 UTC. Not checked: the bear seen in the live game itself (the live site is not reachable from the agent's sandbox).
 
 ## 2026-12-12 — One leveling pace for every skill
 - Request: "make sure the leveling of skills seems right and are equally challenging to level as well as incrementally increasing leveling difficulty". Branch `claude/project-thread-a65ovn`.
@@ -5087,3 +5088,45 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - `node server/scripts/smoke.mjs`: ok.
   - Failures and retries are logged in failures.md.
 - Not merged, not published.
+## 2026-12-18 — Admin Balance cards show current stats; no "original" layer
+- Request (admin dashboard, Balance → Gear): cards showed the built-in stat (e.g. "3 def") instead of the numbers in force. Drop the separate "original"; the default is the only number to go back to.
+- Change (src/admin/balance.js):
+  - Each card's stat line now comes from `scanOf`. For gear that is current damage or defense; for monsters it is hp, damage and gold. "Current" means the edit, else the default, else the built-in number. The line also updates while typing.
+  - Field hints read "default N" only.
+  - Removed "Restore original", "Restore every original built-in number" and `restoreOriginal`. "Reset to default", "Reset every override to its default" and "Make these the new default" stay.
+- Tests: updated tests/stat-overrides.test.js and tests/balance-reset-keeps-placements.test.js, and added a test for the card stat line. `npm test` 2151/2151; `cd server && npm test` 281/281; `npm run build` ok; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0.
+- Not checked: the admin page in a browser (it needs a guild master sign-in). Not merged or deployed.
+
+
+## 2026-12-18 — Admin dashboard Skills page (XP per level, what each level opens, what each combat level gives)
+- Ask: the admin dashboard edits everything about every skill: the XP each level takes, and what each level opens (e.g. which ores open at which Mining level), for all 14 skills.
+- Data: new `skills` section in the balance document (`supabase/functions/_shared/statBounds.js` `cleanSkills`): per skill `xp` (XP from the level before, levels 2–99), `unlocks` (thing id → level) and, for the six combat skills, `rates` (per-level numbers: melee %, move speed, health/stamina, hit chance, damage reduction, spirit). Applied by `applySkills` in `src/data/statOverrides.js` on every game and on World 1, undone on clear.
+  - Per-skill XP tables (`levelForXp(xp, skill)` / `xpForLevel(level, skill)`); every caller passes its skill. Quest-reward XP stays on the built-in table.
+  - Unlocks: rocks (Mining), bars (Smithing; also moves that metal's forged gear and arrowheads by the same amount, a Balance-tab piece level still wins), fish (Fishing), new cooking gate per catch (default 1 = no gate; enforced in `cook()` and shown in the bag), trees (Woodcutting), logs (Firemaking), arrows (Fletching, follow Smithing unless set), enchantments (Enchanting).
+  - Combat skills read `SKILL_RATES` (`src/data/combatStats.js`); in-game skill pages are generated from it.
+  - Guild ledger now counts levels on the game's own curve (its old copy lacked the +15%) and follows the saved curves.
+  - Stored XP: persistence caps at each skill's own level-99 XP, never below the built-in one (cheats still clamp; a dearer curve keeps real XP). Admin XP edits allow up to 200,000,000.
+- Admin UI: `src/admin/skills.js` (Skills rail item, guild master only): skill list with change counts; per skill "What every level gives" with a level 1/10/25/50/99 preview, "What each level opens" grouped tables, "XP for each level" table with live totals, a scale-every-step tool and resets; Save shows the change lines and warns if the admin service drops the section. Balance resets keep the `skills` section.
+- Verification:
+  - New tests `tests/skill-settings.test.js` (8) and `server/tests/skill-settings.test.js` (World 1 refuses copper at a raised level, accepts it on a cheaper curve, restores on clear).
+  - `npm test` 2186/2186; `npm run build` ok; `node server/scripts/smoke.mjs` ok; `npm run test:persistence` 62/62 (first run failed on the 200M cap, see failures.md; fixed with the per-skill cap).
+  - Browser, admin page (stub service): edits, focus kept while typing, live totals, save payload and phone layout. Screenshots in `agent-logs/skills-shots/`.
+  - Browser, two clients on local World 1 with iron moved to Mining 1 and copper to 5: both games show the same levels and Mining page; World 1 refused copper ("Requires mining level 5"), the game refused it first with a toast; Ann mined iron at Mining 1 (+17 XP) and both Ann and Bea saw the same rock emptied.
+- Not merged, not published. Release needs: Pages, a World 1 deploy, and a redeploy of the admin edge function (it sanitizes the document; the live one would drop `skills` on save).
+## 2026-12-18 — New monsters: Lesser Demon and Greater Demon
+- Request (owner): "add two new monsters to the game lesser demons and greater demons these will be humanoid type demons with red skin and horns long claw and vampire like fangs with shackles around their wrists and dragging chains". Only the look was given; levels, stats, places and drops below are my choices.
+- Look (`src/entities/demonModel.js`): one sculpt at two builds. Red skin shaded from its own shape, horns, pointed ears, burning eyes, two long fangs over the lower lip, black claws as long as the hand, an iron shackle on each wrist and a five-length chain on each that hangs from the wrist and drags on the ground. Lesser: lean, horns swept back, 59,620 triangles. Greater: 1.5 times the size, darker red, heavier, great horns curving out and up, bone spurs on shoulders and spine, thicker chain, 79,090 triangles.
+- Behaviour (`src/entities/demonAI.js`): Lesser screams, lopes in and rakes with one hand, hands alternating (chosen from the server's state count so every screen agrees). Greater roars, walks in, lifts both arms and smites the ground. World 1 runs its plain attack cycle; `serverAnim.js` maps windup/attack to `clawwind`/`claw` and `slamwind`/`slam`. No server AI change, only data.
+- Chains: `hangChain` hangs each length straight down while there is air under it, tips it as it meets the ground and lays the rest flat, from the wrist's real height each frame.
+- Numbers: Lesser Demon level 12, 340 health (510 as World 1 spawns it), damage 6, speed 3.6, gold 95-150. Greater Demon level 160, 900 health (1,350 on World 1), damage 9, speed 3.4, gold 420-640.
+- Where (posts appended last in each tile's list, so no existing monster id changed; roam spots generated): Lesser x3 at Cinderfall, x2 in Cinderdeep; Greater x2 in the Ashen Caldera, x1 in Cinderdeep. No Greater Demon at Cinderfall, because a level 11 story step sends hunters there.
+- Drops (new materials with bag models, `materialsDemons.js`): Lesser: Demon Claw, Demon Fang. Greater: Demon Claw, Greater Demon Horn, Hellforged Shackle. Plus bones. No recipe uses them yet.
+- Quests: story step `squatters` (Act 3, level 11) counts Lesser Demons; `caldera-dragons` (Act 9, level 68) counts Greater Demons, so the "story hunts every World 1 monster" rule holds.
+- Verification:
+  - `npm test` 2189/2189 (new `tests/demons.test.js`, 11 tests); `cd server && npm test` 281/281; `npm run build` exit 0; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0. Persistence not affected (no save or schema change), so `test:persistence` was not run.
+  - Browser (vite dev, guest hunter at Cinderfall, both demons spawned beside him): both screamed, chased, and the Lesser Demon went through `clawwind` → `claw` and took health off the hunter. No page errors.
+  - Pictures in `agent-logs/demon-shots/`: both models, the Lesser's face, walk and run, the claw and smite sequences, and the two in Cinderfall.
+- Not checked: two players watching one demon on a live World 1 (the alternating hand is covered by a unit test only); the Greater Demon's blow landing in the browser (the run ended while it was still walking in); the admin Content tab.
+- `scripts/gen-roam-spots.mjs` also rewrote four `field_slime_*` rows that have nothing to do with this change. I kept the old rows and added only the eight demon rows.
+- Release: rebased onto #653 (d93ac42d). Re-run there: `npm test` 2198/2198, server 282/282, build, smoke and quest check ok.
+- Commit: on `claude/demons-1797590993`. Not merged, not published. Publishing needs a World 1 (Render) deploy as well as Pages, because server data changed.

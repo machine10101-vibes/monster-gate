@@ -4,6 +4,8 @@
  * Guest hunts stay on the device and never arrive here.
  */
 
+import { BUILT_IN_XP, cleanSkills, skillXpTable } from './statBounds.js';
+
 export const ADMIN_EMAIL = 'monstergateonline@gmail.com';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -102,13 +104,13 @@ export const GOLD_BUCKETS = [
 const RANK = ['F', 'E', 'D', 'C', 'B', 'A', 'S'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-const XP_AT = [0];
-{
-  let points = 0;
-  for (let level = 1; level < MAX_LEVEL; level++) {
-    points += Math.floor(level + 300 * Math.pow(2, level / 7));
-    XP_AT[level] = Math.floor(points / 4);
-  }
+// The game's own curve, and any table the guild master set for a skill (the Skills tab): setLedgerSkills.
+let TABLES = {};
+
+/** Work out hunters' levels with the guild master's skill tables (the balance document's `skills`). */
+export function setLedgerSkills(skills) {
+  TABLES = {};
+  for (const [id, row] of Object.entries(cleanSkills(skills))) if (row.xp) TABLES[id] = skillXpTable(BUILT_IN_XP, row.xp);
 }
 
 export function isAdminEmail(email) {
@@ -145,17 +147,18 @@ function countOf(value) {
   return Math.min(CAP, Math.floor(n));
 }
 
-function levelForXp(xp) {
+function levelForXp(xp, skill) {
   const n = Number(xp);
   if (!Number.isFinite(n) || n <= 0) return 1;
+  const table = TABLES[skill] || BUILT_IN_XP;
   let level = 1;
-  while (level < MAX_LEVEL && n >= XP_AT[level]) level++;
+  while (level < MAX_LEVEL && n >= table[level]) level++;
   return level;
 }
 
 function hunterLevel(xp) {
   let total = 0;
-  for (const [id] of SKILL_DEFS) total += levelForXp(xp?.[id]);
+  for (const [id] of SKILL_DEFS) total += levelForXp(xp?.[id], id);
   return Math.max(1, total - SKILL_DEFS.length + 1);
 }
 
@@ -225,7 +228,7 @@ function slainOf(raw) {
 }
 
 function skillsOf(xp) {
-  return SKILL_DEFS.map(([id, name]) => ({ id, name, level: levelForXp(xp?.[id]) }));
+  return SKILL_DEFS.map(([id, name]) => ({ id, name, level: levelForXp(xp?.[id], id) }));
 }
 
 function stamp(value) {

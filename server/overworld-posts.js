@@ -2,6 +2,7 @@
  * Where the overworld packs stand on World 1: [type, x, z, ground height], grouped by region.
  * The posts were sampled from the built world (dry, level, walkable ground, clear of people and buildings), so the
  * server can place them without knowing the terrain. Brookside's Orc Scouts stand in their camp (src/world/ring.js). Regenerate rather than hand-edit when the land changes.
+ * The demons stand at the end of the volcanic tiles' lists: Lesser Demons at Cinderfall and Cinderdeep, Greater Demons in the Ashen Caldera and Cinderdeep.
  * A Grizzly Bear stands alone at the end of each forest tile's list, well away from the wolf packs (a new post goes last: a post's id is its place in the list).
  */
 export const OVERWORLD_POSTS = {
@@ -46,7 +47,7 @@ export const OVERWORLD_POSTS = {
   "silverruncrossing": [["boar",366.9,507.2,4],["boar",336.3,488,1.5],["boar",348.3,455,2.5],["timberwolf",392.4,542.8,4],["timberwolf",397.3,526.8,3.5]],
   "greystone": [["budgedragon",524.9,465,3.5],["budgedragon",471.2,450.4,4],["budgedragon",510,455.2,4],["timberwolf",473.7,470.9,3.5],["timberwolf",504,444.8,4.5]],
   "ashenroad": [["voidslime",-45.8,-198.9,4.5],["voidslime",-27.7,-156.3,3],["voidslime",-88.7,-254.3,3],["wraith",-47.6,-269.5,4],["wraith",-58.4,-235,3.5],["wraith",-46.8,-244.9,3.5]],
-  "cinderfall": [["voidslime",-186.9,-476.5,4],["voidslime",-218.6,-522.8,13],["wraith",-238.3,-445.7,4],["wraith",-158,-518.8,4]],
+  "cinderfall": [["voidslime",-186.9,-476.5,4],["voidslime",-218.6,-522.8,13],["wraith",-238.3,-445.7,4],["wraith",-158,-518.8,4],["lesserdemon",-180.7,-503.5,3.5],["lesserdemon",-131.9,-473.4,3.5],["lesserdemon",-156,-453.1,4]],
   "cas-vine": [["tiger",1651.4,-224.6,5.4],["tiger",1629.2,-196.9,4.4],["tiger",1654.4,-251.9,5.2],["raptor",1666.4,-261.5,5.4],["raptor",1674.9,-139.8,6.7],["raptor",1682.5,-171.5,7.2],["raptor",1651.4,-199,5]],
   "cas-emerald": [["tiger",1605.7,58.5,5.4],["tiger",1582.5,93.1,5.4],["tiger",1654.2,101.8,5.4],["raptor",1650.2,-15.5,5.4],["raptor",1633.3,85.5,5.4],["raptor",1687.4,17.1,3.6]],
   "cas-mirewatch": [["raptor",1903.5,337.5,3.2],["raptor",1833.8,374.8,1.4],["raptor",1879.8,345.1,1.7],["raptor",1895,303.8,3],["oasiscroc",1853.5,297.2,3.5],["oasiscroc",1876.5,291.2,4.5]],
@@ -54,8 +55,8 @@ export const OVERWORLD_POSTS = {
   "cas-ashfang": [["orcscout",1958.5,-384.8,5],["orcscout",1947,-388.8,5],["orcscout",1960.2,-420.6,5],["orcscout",1941.6,-399.4,5],["orcscout",1944,-412.7,5]],
   "cas-emberjaw": [["orcscout",2189.8,-372.7,5.6],["orcscout",2169.5,-365.7,6.2],["orcscout",2182.5,-360.7,6.2],["orcscout",2152.3,-362.8,6.8],["orcscout",2178.8,-371.9,6.2]],
   "cas-sandtusk": [["orcscout",3376.5,242.5,3.4],["orcscout",3391.7,276.1,3.5],["orcscout",3358.4,256.6,2],["orcscout",3385.5,255.8,1.7],["orcscout",3377.5,274.7,2]],
-  "cas-caldera": [["lavabudgedragon",2101.3,-512.2,5],["lavabudgedragon",2124.3,-504.6,5.5],["lavabudgedragon",2081.3,-490.8,5.2],["lavabudgedragon",2135.3,-491.8,7.5],["voidslime",2041.4,-503.7,12.5],["voidslime",2078.6,-514.6,5],["voidslime",2080.6,-527.4,7.5]],
-  "cas-cinderdeep": [["wraith",2059.1,-306.5,5],["wraith",2034.6,-294.7,6.9],["wraith",2001.5,-375.7,2.2],["voidslime",1984.1,-346.7,5],["voidslime",2023.1,-344.1,4.4],["voidslime",1992.7,-303.7,6.1]],
+  "cas-caldera": [["lavabudgedragon",2101.3,-512.2,5],["lavabudgedragon",2124.3,-504.6,5.5],["lavabudgedragon",2081.3,-490.8,5.2],["lavabudgedragon",2135.3,-491.8,7.5],["voidslime",2041.4,-503.7,12.5],["voidslime",2078.6,-514.6,5],["voidslime",2080.6,-527.4,7.5],["greaterdemon",2150.8,-533.6,10],["greaterdemon",2120.2,-438.7,12.5]],
+  "cas-cinderdeep": [["wraith",2059.1,-306.5,5],["wraith",2034.6,-294.7,6.9],["wraith",2001.5,-375.7,2.2],["voidslime",1984.1,-346.7,5],["voidslime",2023.1,-344.1,4.4],["voidslime",1992.7,-303.7,6.1],["lesserdemon",1978,-327.6,5],["lesserdemon",2060.6,-330.3,5],["greaterdemon",1968.8,-290.4,6]],
   "cas-highmead": [["boar",2508.3,13.4,4.2],["boar",2503,-54.3,3.4],["boar",2451.6,34.2,4],["boar",2438,-10,4.5],["boar",2498.5,23.5,4.1],["budgedragon",2542,5.5,4.3],["budgedragon",2480.7,-55.4,4.4],["budgedragon",2489.9,-34.2,3.4]],
   "cas-kragmor": [["boar",2354,-46.3,4.5],["boar",2339.7,11.6,8.1],["boar",2381.2,5.4,5.3],["slime",2343.6,-65.5,3.8],["slime",2341.8,-42.5,4.2],["slime",2368.4,-22.8,5.2]],
   "cas-glasmere": [["timberwolf",2713.2,-155.4,3.6],["timberwolf",2672.5,-134,3.3],["timberwolf",2769.6,-128,4],["timberwolf",2716.5,-130.4,3.3],["boar",2742.8,-142.4,3.7],["boar",2744.2,-112.7,3.3],["grizzly",2626.4,-181.3,3.8]],

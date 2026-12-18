@@ -2347,3 +2347,28 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Iteration 2 (wandering south coast with corner rounding). `node --test tests/falenstine-country.test.js` failed: "not ok 6 - the country people stand on dry land, clear of every building" (AssertionError, expected true, actual false). Root cause: corner rounding pulled the shore north over Saltwick (yard rect -108,184 to -34,226); salt-corwin, salt-hobb, salt-pip and salt-wick stood at height 0.68 down to -2.32. Retried with a floor that keeps the coast 26 units south of every yard and field. Outcome: the test passed.
 - Iteration 3 (edge shores wander up to 40 cells in). "not ok 34 - roads are gentle: no step steeper than a hunter can walk" with `east is smooth at 406,49`. Root cause: the east shore's wander cut across the east road's end. Retried by fading the wander out within 24 cells of a road. Outcome: all 117 Falenstine and den tests passed.
 - Harness: the first after2 capture failed with "page.evaluate: Execution context was destroyed". Root cause: my world.js edit hot-reloaded the Vite dev server mid-run. Re-ran it unchanged and it passed.
+## 2026-12-18 — Admin Skills page (XP curves, unlock levels, per-level rates)
+- **Iteration 1, new test file.** Approach: imported `hunterLevel`/`skillsOf` from `supabase/functions/_shared/ledger.js`. Exact error: `SyntaxError: The requested module '../supabase/functions/_shared/ledger.js' does not provide an export named 'hunterLevel'`. Root cause: both are private helpers. Retry reason: test through the public `buildLedger` (`players[0].roster[0].skills`). Outcome: passes.
+- **Iteration 2, new test file.** Approach: read `LEVEL_SKILLS.mining.unlocks` as `{level, text}`. Exact error: `AssertionError [ERR_ASSERTION]: the skill page lists iron at 5`. Root cause: unlock entries are `[level, text]` pairs. Retry reason: destructure the pairs. Outcome: passes.
+- **Caught before running:** the new page first reused the `balance-root` class, but `src/admin/main.js` uses `.balance-root` to decide whether Balance is already mounted, so Skills → Balance would have kept showing Skills. Root cause: shared class doubles as a mount marker. Fix: own `.skills-root` class with its own CSS.
+- **Iteration 3, `npm run test:persistence`.** Approach: raised the stored-XP cap in `server/persistence/schema.js` to the 200,000,000 ceiling so a dearer guild-master curve could not trim XP. Exact error: `persistence.test.js:130` "import clamps inflated xp…": `+ 200000000 - 14989596`. Root cause: a flat ceiling let a cheated save keep an inflated number. Retry reason: cap at each skill's own level-99 XP, never below the built-in level 99. Outcome: 62/62 pass; a dearer Mining curve keeps 30M XP while Strength still clamps to 14,989,596.
+- **Iteration 3, `npm test`.** Exact error: `tests/balance-reset-keeps-placements.test.js` regex for `numbersIn` no longer matched. Root cause: expected; the Balance reset now also keeps `skills`. Retry reason: updated the pinned line. Outcome: pass.
+- Reflection (last 10–20 entries): no three similar failures in this task. Suggestion, for owner approval: when a new section is added to the balance document, grep every place that lists the existing sections (`placedOf`, `numbersIn`, the edge-function sanitizer) in the same change.
+- **Release merge, 2026-12-18.** Merging `origin/main` (fecac06e, #650) gave conflicts in `agent-logs/progress.md` (both added entries) and `tests/balance-reset-keeps-placements.test.js` (main dropped "restore-all", this branch added `skills`). Root cause: parallel edits to the same test. Resolution: kept both sides (main's single reset plus the `skills` lists). Outcome: `npm test` 2187/2187, build ok, smoke ok.
+### 2026-12-18 — Demon spawn-point search died twice
+- Task: Lesser and Greater Demons (finding clear ground for the posts).
+- Iteration: 1/6 and 2/6.
+- Attempted approach: a scratch script that loads the world in headless Chromium through a vite dev server and samples dry, level, clear ground near each volcanic tile's posts.
+- Exact error: `page.evaluate: Execution context was destroyed, most likely because of a navigation.`
+- Root cause: I edited source files while the search ran. The vite dev server saw the change and reloaded the page under the script.
+- Retry reason: the script itself was sound; run it again without touching files until it finishes.
+- Outcome: the rerun returned posts for Cinderfall, the Ashen Caldera and Cinderdeep. Cinderdeep needed looser limits (16 units from other posts instead of 25) to find any.
+
+### 2026-12-18 — Rebase left conflict markers in the logs
+- Task: Lesser and Greater Demons (release rebase onto #653).
+- Iteration: 1/6 (release).
+- Attempted approach: resolve the progress.md / failures.md conflicts with a Python regex that keeps both sides, then `git add` and `git rebase --continue` in the same command.
+- Exact error: `AssertionError` from the script (the regex did not match the conflict blocks), but the shell went on to `git add` and continue, so the markers were committed.
+- Root cause: the commands were chained with `&&` after the Python step only partly; `git add` ran in a separate statement after the failed script.
+- Retry reason: deleted the three marker lines in each file (keeping both sides), checked none remained, amended the commit.
+- Outcome: logs clean before any push; all checks re-run on the amended commit.

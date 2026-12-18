@@ -2,7 +2,7 @@ import { GEAR, MATERIAL_ORDER, MATERIALS, SLOT_LABEL, isToolGear, setById } from
 import { buryXp } from '../data/skillXp.js';
 import { STYLE_LABEL } from '../data/skills.js';
 import { iconCanvas } from './icons.js';
-import { FISH, GOODS, GOODS_ORDER, SHAFT_FROM_LOG, SHAFTS_PER_LOG, burnChance } from '../data/gathering.js';
+import { FISH, GOODS, GOODS_ORDER, SHAFT_FROM_LOG, SHAFTS_PER_LOG, burnChance, cookLevel } from '../data/gathering.js';
 import { bagTools, carriedKit } from '../systems/bagKit.js';
 import { BAG_SLOTS } from '../systems/progress.js';
 import { scaleHeal } from '../data/healing.js';
@@ -523,7 +523,8 @@ function collect(game) {
       const cooked = GOODS[fish.cooked];
       const burn = Math.round(burnChance(fish, game.progress.level('cooking')) * 100);
       const maxHp = game.player?.maxHp;
-      sub = `Eat for ${scaleHeal(g.heal, maxHp)} health. Cook on a fire for ${scaleHeal(cooked.heal, maxHp)} health, with a ${burn}% chance to burn. You have ${total}.`;
+      const needs = cookLevel(fish) > game.progress.level('cooking') ? ` Cooking it needs Cooking level ${cookLevel(fish)}.` : '';
+      sub = `Eat for ${scaleHeal(g.heal, maxHp)} health. Cook on a fire for ${scaleHeal(cooked.heal, maxHp)} health, with a ${burn}% chance to burn.${needs} You have ${total}.`;
       actions = [
         { label: 'Eat', run: (paint) => { if (game.eatGood(id)) paint(); } },
         { label: 'Cook', run: (paint) => { if (game.cookFish(id)) game.hud.closePanel(); else paint(); } },

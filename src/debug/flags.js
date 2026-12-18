@@ -380,8 +380,7 @@ export function grantDebugUnlock(progress, journal) {
   };
   progress.data.weapon = 'ashenbrand';
   progress.data.xp = { ...progress.data.xp };
-  const xp = xpForLevel(40);
-  for (const id of SKILL_ORDER) progress.data.xp[id] = Math.max(progress.data.xp[id] || 0, xp);
+  for (const id of SKILL_ORDER) progress.data.xp[id] = Math.max(progress.data.xp[id] || 0, xpForLevel(40, id));
   progress.data.gold = Math.max(progress.data.gold | 0, 8000);
   progress.data.portals = [...new Set([...(progress.data.portals || []), ...PORTAL_IDS])];
   if (journal?.state) {
@@ -423,7 +422,7 @@ const ZONE_MOBS = {
   silverrun: ['tiger', 'raptor'],
   runmouth: ['cursedpirate', 'pirate'],
   longacre: ['boar', 'slime'],
-  cinderfall: ['volcanum'],
+  cinderfall: ['volcanum', 'lesserdemon', 'greaterdemon'],
   hellspire: ['demonknight'],
   glimmerfrost: ['snowyeti'],
   dawnspire: ['holyknight'],

@@ -1,5 +1,5 @@
 import { enchantMods } from '../data/enchanting.js';
-import { strengthMultiplier } from '../data/combatStats.js';
+import { staminaPool, strengthMultiplier } from '../data/combatStats.js';
 import { healCap, scaleHeal } from '../data/healing.js';
 import { animatePet, buildPetModel, petStride } from '../world/petModels.js';
 import { sceneClock } from '../world/worldClock.js';
@@ -192,7 +192,7 @@ export function skillMods(game) {
   };
   if (!p || !pr) return mods;
   mods.melee *= strengthMultiplier(pr.level('strength'));
-  mods.stamina += pr.level('stamina') - 1;
+  mods.stamina += staminaPool(pr.level('stamina'));
   if (has('fortify')) {
     mods.dr += p.shielding ? 0.22 : 0.1;
     mods.hp += 100;

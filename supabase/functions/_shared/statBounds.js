@@ -14,6 +14,8 @@
  *   spawns     { remove, add }: World 1 monster posts taken away or added (cleanSpawns).
  *   resources  { remove, add }: ore rocks, trees and fishing spots taken away or added (cleanResources).
  *   xpRate     how many times the normal skill XP every hunter earns (2 = double XP), 1 to 5. Absent means 1.
+ *   skills     { <skill>: { xp, unlocks, rates } } (cleanSkills): the XP each level takes, the level each ore, tree,
+ *              fish, bar, arrow or enchantment opens at, and what every combat level gives.
  *   defaults   { monsters, gear, drops, gearDrops, recipes }: the guild master's own defaults, the same shape. A value
  *              here replaces the built-in number as the default; an override above wins over both.
  * reqLevel is the Strength requirement (its name predates the other four). reqSmith is the Smithing level needed
@@ -272,6 +274,124 @@ export function cleanPortals(raw) {
   return { add };
 }
 
+/** Every skill a hunter levels, in the game's order (src/data/gathering.js SKILL_ORDER). */
+export const SKILL_IDS = ['strength', 'agility', 'stamina', 'attack', 'defense', 'spirit', 'mining', 'smithing', 'fishing', 'cooking', 'woodcutting', 'firemaking', 'fletching', 'enchanting'];
+export const SKILL_MAX_LEVEL = 99;
+/** The XP one level may take (from the level below it), and the most XP a skill can ever hold. */
+export const XP_STEP = { min: 1, max: 2_000_000, int: true };
+export const XP_CEILING = 200_000_000;
+export const UNLOCK_LEVEL = { min: 1, max: SKILL_MAX_LEVEL, int: true };
+
+/** The built-in XP table every skill starts from: total XP to reach each level, level 1 first (index 0). */
+export const BUILT_IN_XP = (() => {
+  const at = [0];
+  let points = 0;
+  for (let l = 1; l < SKILL_MAX_LEVEL; l++) {
+    points += Math.floor(l + 300 * Math.pow(2, l / 7));
+    // A modest 15% increase applies uniformly to every skill's level thresholds.
+    at[l] = Math.ceil(Math.floor(points / 4) * 1.15);
+  }
+  return Object.freeze(at);
+})();
+
+/**
+ * What each level of a combat skill gives, and the bounds the guild master may set. The game's own numbers are in
+ * src/data/combatStats.js SKILL_RATES; the keys here are the same.
+ */
+export const SKILL_RATE_FIELDS = {
+  strength: {
+    meleePerLevel: { label: 'Melee damage per level (0.01 = +1%)', min: 0, max: 0.1, step: 0.001, places: 4 },
+  },
+  agility: {
+    speedPerLevel: { label: 'Move speed per level (0.003 = +0.3%)', min: 0, max: 0.02, step: 0.0005, places: 4 },
+  },
+  stamina: {
+    hpPerLevel: { label: 'Max health per level', min: 0, max: 100, step: 1, places: 2 },
+    staminaPerLevel: { label: 'Max stamina per level', min: 0, max: 20, step: 0.5, places: 2 },
+  },
+  attack: {
+    hitBase: { label: 'Hit chance at level 1 (0.78 = 78%)', min: 0.3, max: 1, step: 0.01, places: 3 },
+    hitPerLevel: { label: 'Hit chance per level (0.002 = +0.2%)', min: 0, max: 0.02, step: 0.0005, places: 4 },
+    hitMax: { label: 'Highest hit chance (0.97 = 97%)', min: 0.3, max: 1, step: 0.01, places: 3 },
+    hitGap: { label: 'Hit chance lost per level a monster is above you', min: 0, max: 0.05, step: 0.0005, places: 4 },
+  },
+  defense: {
+    reductionPerLevel: { label: 'Damage cut per level (0.004 = 0.4%)', min: 0, max: 0.02, step: 0.0005, places: 4 },
+    reductionMax: { label: 'Most damage Defense can cut (0.4 = 40%)', min: 0, max: 0.9, step: 0.01, places: 3 },
+  },
+  spirit: {
+    manaPerLevel: { label: 'Max spirit per level', min: 0, max: 20, step: 0.5, places: 2 },
+  },
+};
+const MAX_SKILL_UNLOCKS = 300;
+
+/**
+ * The guild master's skill settings: { <skill>: { xp, unlocks, rates } }.
+ *   xp       { <level 2-99>: XP }  the XP it takes to reach that level from the one below it (a missing level keeps
+ *            the built-in amount). Whole numbers from 1 to 2,000,000, so the curve only ever climbs.
+ *   unlocks  { <thing id>: level } the level an ore, tree, fish, bar, arrow metal or enchantment opens at (1-99).
+ *            Which ids a skill has is checked where they are used (the game and World 1), so this stays pure.
+ *   rates    { <key>: number }    what every level of a combat skill gives (SKILL_RATE_FIELDS).
+ */
+export function cleanSkills(raw) {
+  const out = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const id of SKILL_IDS) {
+    const row = raw[id];
+    if (!row || typeof row !== 'object' || Array.isArray(row)) continue;
+    const kept = {};
+    const xp = {};
+    if (row.xp && typeof row.xp === 'object' && !Array.isArray(row.xp)) {
+      for (const [lv, value] of Object.entries(row.xp)) {
+        const level = Number(lv);
+        if (!Number.isInteger(level) || level < 2 || level > SKILL_MAX_LEVEL || String(level) !== lv) continue;
+        const v = clean(value, XP_STEP);
+        if (v !== null) xp[level] = v;
+      }
+    }
+    if (Object.keys(xp).length) kept.xp = xp;
+    const unlocks = {};
+    if (row.unlocks && typeof row.unlocks === 'object' && !Array.isArray(row.unlocks)) {
+      for (const [thing, value] of Object.entries(row.unlocks)) {
+        if (!ID_RE.test(thing) || Object.keys(unlocks).length >= MAX_SKILL_UNLOCKS) continue;
+        const v = clean(value, UNLOCK_LEVEL);
+        if (v !== null) unlocks[thing] = v;
+      }
+    }
+    if (Object.keys(unlocks).length) kept.unlocks = unlocks;
+    const fields = SKILL_RATE_FIELDS[id];
+    const rates = {};
+    if (fields && row.rates && typeof row.rates === 'object' && !Array.isArray(row.rates)) {
+      for (const [key, spec] of Object.entries(fields)) {
+        if (!(key in row.rates)) continue;
+        const v = clean(row.rates[key], spec);
+        if (v !== null) rates[key] = v;
+      }
+    }
+    if (Object.keys(rates).length) kept.rates = rates;
+    if (Object.keys(kept).length) out[id] = kept;
+  }
+  return out;
+}
+
+/** How many values the skill settings change. */
+export function countSkills(skills) {
+  let n = 0;
+  for (const row of Object.values(skills || {})) n += Object.keys(row.xp || {}).length + Object.keys(row.unlocks || {}).length + Object.keys(row.rates || {}).length;
+  return n;
+}
+
+/** The built-in XP table (total XP to reach each level) with the guild master's steps laid over it. */
+export function skillXpTable(builtIn, steps) {
+  const out = [0];
+  for (let level = 2; level <= SKILL_MAX_LEVEL; level++) {
+    const own = Number(builtIn[level - 1]) - Number(builtIn[level - 2]);
+    const step = steps?.[level] ?? own;
+    out[level - 1] = Math.min(XP_CEILING, out[level - 2] + Math.max(1, Math.round(step)));
+  }
+  return out;
+}
+
 function layer(raw) {
   return {
     monsters: table(raw?.monsters, MONSTER_FIELDS),
@@ -312,6 +432,8 @@ export function sanitizeStatOverrides(raw) {
   if (portals.add.length) doc.portals = portals;
   const xpRate = cleanXpRate(raw?.xpRate);
   if (xpRate !== 1) doc.xpRate = xpRate;
+  const skills = cleanSkills(raw?.skills);
+  if (Object.keys(skills).length) doc.skills = skills;
   if (countStatOverrides(doc) + countLayer(doc.defaults) > MAX_ENTRIES) return { ...emptyLayer(), defaults: emptyLayer() };
   return doc;
 }
@@ -327,7 +449,7 @@ function countLayer(doc) {
 export function countStatOverrides(doc) {
   return countLayer(doc) + (doc?.spawns?.remove?.length || 0) + (doc?.spawns?.add?.length || 0)
     + (doc?.resources?.remove?.length || 0) + (doc?.resources?.add?.length || 0) + (doc?.portals?.add?.length || 0)
-    + (cleanXpRate(doc?.xpRate) !== 1 ? 1 : 0);
+    + (cleanXpRate(doc?.xpRate) !== 1 ? 1 : 0) + countSkills(doc?.skills);
 }
 
 /** How many of the guild master's own defaults the document holds. */
@@ -406,5 +528,18 @@ export function describeStatChanges(before, after) {
     else if (JSON.stringify(was) !== JSON.stringify(row)) lines.push(`portals.change ${id} "${row.name}" at ${row.x},${row.z}`);
   }
   for (const [id, row] of pa) if (!pb.has(id)) lines.push(`portals.drop ${id} "${row.name}"`);
+  const sa = cleanSkills(before?.skills);
+  const sb = cleanSkills(after?.skills);
+  for (const id of SKILL_IDS) {
+    for (const part of ['xp', 'unlocks', 'rates']) {
+      const a = sa[id]?.[part] || {};
+      const b = sb[id]?.[part] || {};
+      const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => a[k] !== b[k]);
+      if (!keys.length) continue;
+      // A whole XP curve can change at once: one line per skill says how many levels, with the first few.
+      const shown = keys.slice(0, 4).map((k) => `${part === 'xp' ? 'lv' : ''}${k} ${a[k] ?? 'default'} -> ${b[k] ?? 'default'}`).join(', ');
+      lines.push(`skills.${id}.${part}: ${shown}${keys.length > 4 ? ` and ${keys.length - 4} more` : ''}`);
+    }
+  }
   return lines.slice(0, 40);
 }

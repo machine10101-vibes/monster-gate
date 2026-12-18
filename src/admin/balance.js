@@ -9,8 +9,8 @@
  * Drops are grouped under the monster that drops them. A save bar stays at the bottom.
  *
  * Every piece of gear can ask for a level in Attack, Strength, Defense, Agility and Spirit. The guild master can
- * also make the current numbers the new defaults: they are kept in the document's `defaults` layer, a reset goes
- * back to them, and "Restore original" goes back to the built-in numbers.
+ * also make the current numbers the new defaults: they are kept in the document's `defaults` layer and a reset goes
+ * back to them. There is no separate "original": the default is the only number to go back to.
  *
  * This screen owns its own DOM (it is never redrawn behind the master's back), so an edit in progress survives
  * the ledger's live refresh.
@@ -189,8 +189,8 @@ export async function mountBalance(stage, session) {
    * document but are not numbers, so resetting or restoring the numbers here must keep them.
    */
   /** How many numbers and recipes a document overrides, leaving placements out. */
-  const numbersIn = (doc) => countStatOverrides({ ...sanitizeStatOverrides(doc), spawns: null, resources: null, portals: null, xpRate: null });
-  const placedOf = (doc) => Object.fromEntries(['spawns', 'resources', 'portals', 'xpRate'].filter((k) => doc?.[k]).map((k) => [k, clone(doc[k])]));
+  const numbersIn = (doc) => countStatOverrides({ ...sanitizeStatOverrides(doc), spawns: null, resources: null, portals: null, xpRate: null, skills: null });
+  const placedOf = (doc) => Object.fromEntries(['spawns', 'resources', 'portals', 'xpRate', 'skills'].filter((k) => doc?.[k]).map((k) => [k, clone(doc[k])]));
 
   /* -------------------------------- recipes -------------------------------- */
   const itemName = (id) => cat.itemNames[id] || cat.drops.flatMap((d) => d.rows).find((r) => r.item === id)?.name || id;
@@ -230,16 +230,6 @@ export async function mountBalance(stage, session) {
       delete draft[sec][card.id];
     }
   }
-  function restoreOriginal(card) {
-    if (ui.section === 'gear') {
-      if (draft.recipes) delete draft.recipes[card.id];
-      if (draft.defaults?.recipes) delete draft.defaults.recipes[card.id];
-    }
-    for (const sec of sectionsOf()) {
-      if (draft.defaults?.[sec]) delete draft.defaults[sec][card.id];
-      if (draft[sec]) delete draft[sec][card.id];
-    }
-  }
 
   /** How many numbers of this card are edited right now. */
   function editsOf(card) {
@@ -267,6 +257,25 @@ export async function mountBalance(stage, session) {
     return list.length
       ? `Hunters see: Requires ${list.map((r) => `${r.label} ${r.level}`).join(', ')}`
       : 'Hunters see: no requirements. Anyone can use it.';
+  };
+  /** A monster value as the game will use it: the edit, else its custom default, else the built-in number. */
+  const monsterNow = (c, f) => rowDraft('monsters', c.id)[f] ?? rowDefault('monsters', c.id)[f] ?? c.base[f];
+  /** The card's stat line, from the numbers in force now (edit, else default), never the built-in ones. */
+  const scanOf = (c) => {
+    if (ui.section === 'gear') {
+      if (c.base.dmg != null) return `${fmt(gearNow(c, 'dmg'))} dmg`;
+      if (c.base.def != null) return `${fmt(gearNow(c, 'def'))} def`;
+      return '';
+    }
+    if (ui.section === 'monsters') {
+      if (c.base.hp == null) return c.dossier?.scan || '';
+      const lo = monsterNow(c, 'goldMin');
+      const hi = monsterNow(c, 'goldMax');
+      const parts = c.dossier?.parts?.length || 0;
+      return [`${fmt(monsterNow(c, 'hp'))} hp`, `${fmt(monsterNow(c, 'dmg'))} dmg`, lo != null ? `${fmt(lo)}–${fmt(hi)} gold` : '',
+        `${parts} part${parts === 1 ? '' : 's'}`].filter(Boolean).join(' · ');
+    }
+    return c.dossier?.scan || '';
   };
   const setPeers = (c) => (c?.set ? cat.gear.filter((g) => g.set === c.set && g.id !== c.id) : []);
   const subOf = (c) => {
@@ -389,7 +398,7 @@ export async function mountBalance(stage, session) {
       const n = editsOf(c);
       return `<button type="button" class="bal-card${c.id === sel.id ? ' on' : ''}" data-bal="pick" data-id="${esc(c.id)}">
         ${thumbHtml(c.thumb, c.name, 96)}
-        <span class="bal-card-text"><b>${esc(c.name)}</b><small>${esc(subOf(c))}</small>${c.dossier?.scan ? `<small class="bal-scan">${esc(c.dossier.scan)}</small>` : ''}</span>
+        <span class="bal-card-text"><b>${esc(c.name)}</b><small>${esc(subOf(c))}</small>${scanOf(c) ? `<small class="bal-scan">${esc(scanOf(c))}</small>` : ''}</span>
         <span class="bal-badge" ${n ? '' : 'hidden'}>${n ? `${n} edited` : ''}</span>
         ${defaultsOf(c) ? '<span class="bal-def" title="Has its own defaults">default set</span>' : ''}
       </button>`;
@@ -401,8 +410,7 @@ export async function mountBalance(stage, session) {
   /* --------------------------------- editor --------------------------------- */
   /** The default a value goes back to: the guild master's own default if there is one, else the built-in number. */
   function defaultLine(def, base, unit = '') {
-    if (def != null && def !== base) return `default ${esc(fmt(def))}${unit} · original ${esc(fmt(base))}${unit}`;
-    return `default ${esc(fmt(base))}${unit}`;
+    return `default ${esc(fmt(def ?? base))}${unit}`;
   }
 
   function fieldHtml(sec, id, f, spec, base) {
@@ -432,7 +440,7 @@ export async function mountBalance(stage, session) {
       <span class="bal-field-row">
         <input class="bal-in${changed ? ' changed' : ''}" type="number" inputmode="decimal" min="0" max="100" step="0.1" data-sec="${r.section}" data-id="${esc(card.id)}" data-f="${esc(r.item)}" data-pct="1" data-base="${dflt}" value="${v == null ? '' : esc(fmt(v * 100))}" placeholder="${esc(fmt(dflt * 100))}" aria-label="${esc(r.name)} drop chance percent" />
         <span class="bal-unit">%</span>
-        <button type="button" class="bal-undo" data-bal="reset-field" data-sec="${r.section}" data-id="${esc(card.id)}" data-f="${esc(r.item)}" title="Back to the built-in value" aria-label="Reset ${esc(r.name)}">↺</button>
+        <button type="button" class="bal-undo" data-bal="reset-field" data-sec="${r.section}" data-id="${esc(card.id)}" data-f="${esc(r.item)}" title="Back to the default" aria-label="Reset ${esc(r.name)}">↺</button>
       </span>
       ${(r.uses || []).slice(0, 3).map((u) => `<button type="button" class="chip" data-bal="goto" data-v="gear" data-id="${esc(u.id)}">${esc(u.name)}</button>`).join('')}
     </div>`;
@@ -512,7 +520,6 @@ export async function mountBalance(stage, session) {
     const card = (cat[ui.section] || []).find((c) => c.id === ui.sel[ui.section]);
     if (!card) return '<p class="empty">Pick one from the list.</p>';
     const n = editsOf(card);
-    const d = defaultsOf(card);
     const order = cards();
     const at = order.findIndex((c) => c.id === card.id);
     const head = `<div class="bal-hero">
@@ -524,7 +531,6 @@ export async function mountBalance(stage, session) {
             <button type="button" class="act quiet" data-bal="step" data-v="1" ${at < 0 || at >= order.length - 1 ? 'disabled' : ''}>Next</button>
             <button type="button" class="act" data-bal="make-default" ${n ? '' : 'disabled'} title="Keep these numbers as this ${NOUN[ui.section]}'s defaults">Make these the new default</button>
             <button type="button" class="act quiet" data-bal="reset-row" ${n ? '' : 'disabled'}>Reset to default</button>
-            <button type="button" class="act quiet" data-bal="restore-row" ${d || n ? '' : 'disabled'}>Restore original</button>
           </div></div>
       </div>`;
     if (ui.section === 'drops') {
@@ -675,11 +681,10 @@ export async function mountBalance(stage, session) {
       </div>
       <div class="bal-save mg-frame" id="bal-save">${saveBarHtml()}</div>
       <details class="bal-extra mg-frame"><summary>More: audit log and reset</summary>
-        <p class="empty">Change a number to override its default; clear the box (or tap ↺) to go back to the default. "Make these the new default" keeps the current numbers as the defaults, so a reset comes back to them; "Restore original" goes back to the game's built-in numbers. Saved changes reach World 1 and every hunter in the game within about a minute. Right now: ${countStatOverrides(sanitizeStatOverrides(saved))} overrides and ${countStatDefaults(sanitizeStatOverrides(saved))} custom defaults (version ${version}).</p>
+        <p class="empty">Change a number to override its default; clear the box (or tap ↺) to go back to the default. "Make these the new default" keeps the current numbers as the defaults, so a reset comes back to them. Saved changes reach World 1 and every hunter in the game within about a minute. Right now: ${countStatOverrides(sanitizeStatOverrides(saved))} overrides and ${countStatDefaults(sanitizeStatOverrides(saved))} custom defaults (version ${version}).</p>
         <div class="bal-extra-acts">
           <button type="button" class="act" data-bal="make-default-all" ${numbersIn(draft) ? '' : 'disabled'}>Make all current numbers the new defaults</button>
           <button type="button" class="act quiet" data-bal="reset-all" ${numbersIn(draft) ? '' : 'disabled'}>Reset every override to its default</button>
-          <button type="button" class="act warn" data-bal="restore-all" ${numbersIn(draft) + countStatDefaults(sanitizeStatOverrides(draft)) ? '' : 'disabled'}>Restore every original built-in number</button>
         </div>
         <div class="recents">${logHtml()}</div>
       </details>`;
@@ -719,7 +724,6 @@ export async function mountBalance(stage, session) {
       badge.textContent = n ? `${n} edited` : '';
     }
     for (const key of ['reset-row', 'make-default']) root.querySelector(`[data-bal="${key}"]`)?.toggleAttribute('disabled', !editsOf(card));
-    root.querySelector('[data-bal="restore-row"]')?.toggleAttribute('disabled', !(editsOf(card) || defaultsOf(card)));
   }
 
   /* --------------------------------- events --------------------------------- */
@@ -838,6 +842,9 @@ export async function mountBalance(stage, session) {
       badge.hidden = !n;
       badge.textContent = n ? `${n} edited` : '';
     }
+    // The card's stat line follows the box too.
+    const scan = card && root.querySelector(`.bal-card[data-id="${cssId(id)}"] .bal-scan`);
+    if (scan) scan.textContent = scanOf(card);
     // The level (or a piece's Smithing level) in the card and the header follows the box; the list re-sorts on its next redraw.
     if (card && (ui.section === 'monsters' || (ui.section === 'gear' && f === 'reqSmith'))) {
       const sub = root.querySelector(`.bal-card[data-id="${cssId(id)}"] .bal-card-text small`);
@@ -852,7 +859,6 @@ export async function mountBalance(stage, session) {
       if (sub) sub.textContent = subOf(card);
     }
     for (const key of ['reset-row', 'make-default']) root.querySelector(`[data-bal="${key}"]`)?.toggleAttribute('disabled', !(card && editsOf(card)));
-    root.querySelector('[data-bal="restore-row"]')?.toggleAttribute('disabled', !(card && (editsOf(card) || defaultsOf(card))));
   });
 
   root.addEventListener('click', async (event) => {
@@ -979,12 +985,11 @@ export async function mountBalance(stage, session) {
       drawList();
       drawDetail();
       drawSave();
-    } else if (act === 'make-default' || act === 'restore-row') {
+    } else if (act === 'make-default') {
       const card = cat[ui.section].find((c) => c.id === ui.sel[ui.section]);
       if (!card) return;
-      if (act === 'make-default') makeDefault(card);
-      else restoreOriginal(card);
-      ui.message = act === 'make-default' ? 'Kept as the new default. Save to make it live.' : 'Back to the original numbers. Save to make it live.';
+      makeDefault(card);
+      ui.message = 'Kept as the new default. Save to make it live.';
       drawList();
       drawDetail();
       drawSave();
@@ -997,10 +1002,6 @@ export async function mountBalance(stage, session) {
       }
       ui.section = keep;
       ui.message = 'All current numbers kept as the new defaults. Save to make it live.';
-      draw();
-    } else if (act === 'restore-all') {
-      if (!confirm('Put every monster, gear, recipe and drop number back to the game\'s original built-in value, and forget the custom defaults? Placed spawn points, resource nodes and portals are kept. Save to make it live.')) return;
-      draft = { ...placedOf(draft), monsters: {}, gear: {}, drops: {}, gearDrops: {}, recipes: {}, defaults: { monsters: {}, gear: {}, drops: {}, gearDrops: {}, recipes: {} } };
       draw();
     } else if (act === 'discard') {
       draft = clone(saved);

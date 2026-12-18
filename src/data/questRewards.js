@@ -30,7 +30,7 @@ export function statLevelAt(hunterLevel) {
   return clampLevel(1 + ((l - 1) * STAT_LEVELS_PER_HUNTER_LEVEL) / COMBAT_STATS.length, MAX_LEVEL - 1);
 }
 
-/** XP one level costs at `skillLevel`. */
+/** XP one level costs at `skillLevel`, by the built-in table: quest rewards stay as written whatever a skill's own table. */
 export function levelCost(skillLevel) {
   const l = clampLevel(skillLevel, MAX_LEVEL - 1);
   return Math.max(1, xpForLevel(l + 1) - xpForLevel(l));

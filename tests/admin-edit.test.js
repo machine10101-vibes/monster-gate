@@ -6,6 +6,7 @@ import { EDIT_LIMITS, applyAccountEdit, applyHuntEdit, capWorldState, describeHu
 import { characterRecordId } from '../server/persistence/ids.js';
 import { mergeAccountProgress } from '../supabase/functions/hunter/huntMerge.js';
 import { MAX_LEVEL, xpForLevel } from '../src/data/gathering.js';
+import { XP_CEILING } from '../supabase/functions/_shared/statBounds.js';
 
 const src = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const NOW = 1_800_000_000_000;
@@ -32,7 +33,9 @@ test('an edit is cleaned: bounded numbers, plain ids, nothing else', () => {
     gold: EDIT_LIMITS.gold, xp: { strength: 0, mining: 12 }, goods: { copper_ore: EDIT_LIMITS.stack },
     crafted: { budgeblade: false, ironhelm: true }, weapon: null, armor: { helm: null, cape: 'yeticape' },
   });
-  assert.equal(EDIT_LIMITS.xp, xpForLevel(MAX_LEVEL), 'the XP ceiling is level 99');
+  // The guild master can make levels take more XP than the built-in table, up to the hard ceiling.
+  assert.equal(EDIT_LIMITS.xp, XP_CEILING, 'the XP ceiling is the most a skill can hold');
+  assert.ok(EDIT_LIMITS.xp >= xpForLevel(MAX_LEVEL), 'the built-in level 99 fits under it');
 });
 
 test('gold, counts and gear are set; taken gear comes off the hunter and out of storage', () => {

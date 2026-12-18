@@ -166,7 +166,10 @@ test('the guild master can make the current numbers the new defaults; overrides 
   }
   assert.equal(defs.slime.hp, 18, 'and restoring brings back the original');
   const bal = src('../src/admin/balance.js');
-  for (const act of ['make-default', 'make-default-all', 'restore-row', 'restore-all', 'reset-row']) assert.ok(bal.includes(`data-bal="${act}"`), act);
+  for (const act of ['make-default', 'make-default-all', 'reset-row', 'reset-all']) assert.ok(bal.includes(`data-bal="${act}"`), act);
+  // There is no separate "original": the default is the only number a value goes back to.
+  for (const act of ['restore-row', 'restore-all']) assert.ok(!bal.includes(`data-bal="${act}"`), act);
+  assert.doesNotMatch(bal, /· original /);
 });
 
 test('the balance list shows each monster at its current level (edit, else default, else built-in) and runs lowest to highest', () => {
@@ -210,4 +213,14 @@ test('a new balance reaches a hunter already playing: World 1 says so, the game 
   assert.equal((main.match(/this\.takeOffUnmetGear\(\);\s*this\.applyGear\(true\);/g) || []).length, 2);
   const world = src('../server/world.js');
   assert.match(world, /this\._send\(p\.ws, 'balance', \{ version \}\)/);
+});
+
+test('balance cards show the stats in force now (edit, else default), not the built-in numbers', () => {
+  const bal = src('../src/admin/balance.js');
+  assert.match(bal, /const gearNow = \(c, f\) => Number\(rowDraft\('gear', c\.id\)\[f\] \?\? rowDefault\('gear', c\.id\)\[f\] \?\? c\.base\[f\]\)/);
+  assert.match(bal, /if \(c\.base\.def != null\) return `\$\{fmt\(gearNow\(c, 'def'\)\)\} def`;/);
+  assert.match(bal, /if \(c\.base\.dmg != null\) return `\$\{fmt\(gearNow\(c, 'dmg'\)\)\} dmg`;/);
+  assert.match(bal, /<small class="bal-scan">\$\{esc\(scanOf\(c\)\)\}<\/small>/);
+  assert.doesNotMatch(bal, /esc\(c\.dossier\.scan\)/, 'the built-in line is no longer drawn on the card');
+  assert.match(bal, /scan\.textContent = scanOf\(card\)/, 'the line follows the box while typing');
 });

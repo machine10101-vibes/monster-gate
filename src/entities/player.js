@@ -19,7 +19,7 @@ import { WORK_HOLD_S, WORK_REFRESH_S, aimWork, isWorkAnim, tickWorkFx } from '..
 import { disenchantGradeOf, tickDisenchantFx } from '../systems/disenchantFx.js';
 import { gait, gaitRate } from './hunterGait.js';
 import { READY_ELBOW, RELAXED_ELBOW, standingCrouch, swingElbowFloor, swingExtension, supportReach } from './hunterElbows.js';
-import { mitigatedDamage } from '../data/combatStats.js';
+import { agilitySpeed, mitigatedDamage } from '../data/combatStats.js';
 import { scaleHeal } from '../data/healing.js';
 import { chainAttack, landPunch, staminaDeny, swingBufferReady } from '../systems/huntFeel.js';
 import { LEGEND_SWORDS } from '../data/legendSwords.js';
@@ -988,7 +988,7 @@ export class Player {
     let speed = 0;
     const moveDir = new THREE.Vector3();
     // Agility, and enchantments of swiftness (src/systems/enchanting.js keeps g.enchantState fresh).
-    const agi = (1 + (g.progress.level('agility') - 1) * 0.003) * (1 + (g.enchantState?.mods?.speed || 0));
+    const agi = agilitySpeed(g.progress.level('agility')) * (1 + (g.enchantState?.mods?.speed || 0));
     switch (this.state) {
       case 'roll': {
         const t = this.stateT / this.stateDur;

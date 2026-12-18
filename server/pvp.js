@@ -21,7 +21,7 @@ function arenaWeapon(player) {
   return g && meetsGear(player, g) ? g.item : ITEMS[0];
 }
 
-const statLevel = (player, id) => levelForXp(player[id + 'Xp'] || 0);
+const statLevel = (player, id) => levelForXp(player[id + 'Xp'] || 0, id);
 
 /** A Rogue with a dagger, one-handed sword or mace who strikes from behind their opponent lands a backstab. */
 export function arenaBackstab(attacker, target) {
