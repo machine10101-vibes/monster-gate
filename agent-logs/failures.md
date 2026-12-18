@@ -19,6 +19,10 @@
 ### 2026-12-13 20:43 UTC · Darksycle armor · iteration 2 · optional catalog preview
 
 - Tried a supplemental local WebGL thumbnail sheet after rendering the full outfits. Playwright reported "/usr/bin/chromium: 153: exec: /usr/lib/chromium/chromium: not found" (exit 127). The launcher exists but its browser directory is empty. Checked for a separate installed browser to retry, none found. No browser claim. The 11 matched studio comparisons and rig tests use the actual game geometry.
+### 2026-12-14 UTC · Steel and mithril armor
+
+- 05:55 UTC, iteration 1. Counting shared faces after the HD rounding pass found 5 components in the steel chest, 9 in the mithril chest and 5 in each mithril upper arm. Sharp corners on broad plates and a narrow connection at the raised shoulder tips left exposed edges. The narrow mithril wrist also left 6 components on the open hand, compared with 3 on the original. To keep the new trim attached, bevel the plates before rounding and widen the shoulder and cuff bases.
+- 05:56 UTC, iteration 2. After the changes every body piece, closed gauntlet and shield had a single component. The open hands of both sets now match the original sculpt with two diagonal joins along the thumb. Verified the same thumb positions on the baseline. Left the shared hand model unchanged.
 
 ### 2026-12-13 06:10 UTC · Volcanum armor · review notes
 
