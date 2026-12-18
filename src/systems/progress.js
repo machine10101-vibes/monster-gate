@@ -1,4 +1,5 @@
 import { emptySkillSlots, SKILL_SLOTS } from '../data/skillSlots.js';
+import { CARVING_XP } from '../data/skillXp.js';
 import { ARMOR_SLOTS, GEAR, MATERIALS, SETS, corePieces, dropsOf, gearById, isToolGear } from '../data/catalog.js';
 import { CLASSES, SKILLS, TIER_POINTS, attrDef, weaponDef } from '../data/skills.js';
 import { blankSkills, holdsSkill, normalizeSkillState, pathPoints, talentSpent, tierOpen } from '../data/talents.js';
@@ -30,8 +31,8 @@ import {
 } from './stacks.js';
 
 export const ANON_KEY = 'monster-gate-hunter-v1';
-/** Each carved log awards this much XP to both Woodcutting and Fletching. */
-export const CARVING_XP_PER_SKILL = SHAFTS_PER_LOG;
+/** Each carved log awards this much XP to both Woodcutting and Fletching (src/data/skillXp.js). */
+export const CARVING_XP_PER_SKILL = CARVING_XP;
 
 /** The storage box: up to ten tabs of 40 slots each. A tab is a page; the slot array runs tab after tab. */
 export const STORAGE_TABS = 10;
@@ -1283,8 +1284,8 @@ export class Progress {
     if (n < 1) return 0;
     this.takeGood(logId, n);
     this.addGood(shaftId, n * SHAFTS_PER_LOG);
-    // Carving trains both parts of the work evenly: preparing timber and
-    // shaping ammunition. Each log awards half to each skill.
+    // Carving trains both parts of the work evenly: preparing timber and shaping ammunition. It is a small
+    // award: the shafts are worth their XP when they are fletched into arrows.
     this.addXp('woodcutting', n * CARVING_XP_PER_SKILL);
     this.addXp('fletching', n * CARVING_XP_PER_SKILL);
     this.act('carve', n * SHAFTS_PER_LOG, logId);

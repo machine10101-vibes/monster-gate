@@ -1,4 +1,5 @@
 import { onEnchantHurt, phoenixRebirth } from '../systems/enchanting.js';
+import { ROLL_STAMINA, rollXp, runXp, staminaXp } from '../data/skillXp.js';
 import * as THREE from 'three';
 import { buildHumanoid, buildHeld, buildOffhand, syncCarriedWeapon, carriedGrip, POTION_HELD, S } from './humanoid.js';
 import { BOW_READY_PITCH, DUAL_KINDS, gripRoll, swingRoll, bendBowString } from './weaponModels.js';
@@ -746,7 +747,7 @@ export class Player {
   spend(n) {
     const used = Math.min(this.stamina, n);
     this.stamina = Math.max(0, this.stamina - n);
-    if (used > 0) this.game.gather.train('stamina', used * 0.5);
+    if (used > 0) this.game.gather.train('stamina', staminaXp(used, this.game.progress?.level?.('stamina')));
   }
 
   beginGather(kind, x, z, face) {
@@ -900,8 +901,8 @@ export class Player {
     if (this.dead || this.state === 'roll' || this.state === 'stagger') return false;
     if (this.stamina < 18) return this.tellNeed('evade') && false;
     if (this.game.mmo?.pvpMatchId && !this.game.mmo.sendPvp('pvp_roll')) return false;
-    this.spend(Math.round(22 * (skillMods(this.game).rollCost || 1)));
-    this.game.gather.train('agility', 6);
+    this.spend(Math.round(ROLL_STAMINA * (skillMods(this.game).rollCost || 1)));
+    this.game.gather.train('agility', rollXp(this.game.progress?.level?.('agility')).agility);
     this.stamDelay = 0.8;
     this.rollDir.copy(dir.lengthSq() > 0.01 ? dir.clone().normalize() : this.facing);
     this.yaw = Math.atan2(this.rollDir.x, this.rollDir.z);
@@ -1137,7 +1138,7 @@ export class Player {
       this.runAcc = (this.runAcc || 0) + this.speed * dt;
       if (this.runAcc >= 12) {
         this.runAcc -= 12;
-        g.gather.train('agility', 2);
+        g.gather.train('agility', runXp(g.progress?.level?.('agility')));
       }
     }
     this.stride(dt);

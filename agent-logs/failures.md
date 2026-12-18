@@ -23,6 +23,10 @@
 ### 2026-12-13 20:43 UTC · Darksycle armor · iteration 2 · optional catalog preview
 
 - Tried a supplemental local WebGL thumbnail sheet after rendering the full outfits. Playwright reported "/usr/bin/chromium: 153: exec: /usr/lib/chromium/chromium: not found" (exit 127). The launcher exists but its browser directory is empty. Checked for a separate installed browser to retry, none found. No browser claim. The 11 matched studio comparisons and rig tests use the actual game geometry.
+### 2026-12-14 UTC · Steel and mithril armor
+
+- 05:55 UTC, iteration 1. Counting shared faces after the HD rounding pass found 5 components in the steel chest, 9 in the mithril chest and 5 in each mithril upper arm. Sharp corners on broad plates and a narrow connection at the raised shoulder tips left exposed edges. The narrow mithril wrist also left 6 components on the open hand, compared with 3 on the original. To keep the new trim attached, bevel the plates before rounding and widen the shoulder and cuff bases.
+- 05:56 UTC, iteration 2. After the changes every body piece, closed gauntlet and shield had a single component. The open hands of both sets now match the original sculpt with two diagonal joins along the thumb. Verified the same thumb positions on the baseline. Left the shared hand model unchanged.
 
 ### 2026-12-13 06:10 UTC · Volcanum armor · review notes
 
@@ -2216,6 +2220,9 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - About 10:55 UTC, iteration 4. Run 5: Ann was dead at the start and the backstab sent `[35,35]`. Root cause, harness only: a monster killed the level 1 hunter at 2 fps, and Vanish, smoke and timers from the cast loop were still on. Retry: invulnerable test hunter, all Rogue state cleared before the backstab step. Outcome: `sent: [10,19]`, the server's slime at 0 of 27 health, Bea received `stab`.
 - About 11:05 UTC, iteration 4. Found while reading run 3: masteries and backstab went by the selected hotbar slot only, so a Rogue with a potion slot selected would cast skills without them. Fix: `rogueWeapon()` falls back to the equipped weapon when the hand holds no weapon (test added).
 - Review of the latest failures: three of these were harness state passing for game state (debug saves frozen, leftover buffs, a forced class id). Same lesson as the token-horse run: check that each harness step took effect before reading the other client. Proposed improvement (needs approval): add a line to `agent-logs/team-workflow.md` that browser checks of a class must create the hunter with saves unfrozen and assert `progress.classId` and the equipped weapon before testing anything else.
+### 2026-12-17 11:05 UTC · Mount detail · iteration 1
+
+- Visual inspection of the Alpha with the new tack showed a sparse tail and a flank badge partially covered by the thigh. The new locks left gaps and the badge sat too far back. Iteration 2 added a continuous lower layer and moved the badge up and forward. Re-rendering the same pose confirmed a fuller tail and clearer badge.
 
 ### 2026-12-17 UTC · Gold mining level 30 · iteration 1
 
@@ -2281,6 +2288,15 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Harness, iteration 1: the first repro run was killed by `timeout 200` while piped through `tail`, so all output was lost (exit 143). Root cause: buffering through a pipe, with the run longer than the timeout. Retry: wrote output to a file with a longer timeout. Outcome: reproduced.
 - Not a Klever cause, noted only: with `localStorage` missing altogether, the Game constructor throws (`Cannot read properties of null (reading 'getItem')`). The loader then shows "Try again" / "Enter the Gate" in about 1.5 s; it does not hang. The game already runs in Klever, so storage is present there. Not changed.
 
+## 2026-12-18 — iPhone functional check: menu column flicker after taps
+- Task: "Double check functionality on iPhones", iterations 1–6.
+- 1. Harness check "Inventory opens from its button and fits the screen" FAIL on iPhone SE landscape, 3 runs out of 3: `open false card 0,0,0,0 screen 568,320`. The bag tap never reached the game (no `press panel:bag`).
+  - Root cause: a product bug. Each landscape tap runs `enterImmersive()`, then `scheduleResize()`, then four `resize()` passes, then `hud.layoutHud()`. `layoutHud` reset `--hud-menu-bottom` to 6px and lifted the column clear of the hotbar (71px) only on the next frame (`requestAnimationFrame(clearMenuOfHotbar)`). The trace showed 6px/71px alternating dozens of times in under a minute of play. On a 320px-tall screen the whole menu column jumped 65px for a frame after every tap, so a tap in that frame missed the bag.
+  - Fix: `layoutHud` lifts the column in the same pass and keeps the next-frame check. After the fix the column stayed at one position in every sample, and the check passed on all devices.
+- 2. Harness check "options search box is 16px" FAIL: `null`. Root cause: a harness error. The Settings button opens the Game Menu, and the search box is one tap further, under Options. Retry: the harness taps `#gm-options`. Outcome: pass, 16px.
+- 3. While diagnosing, runs with extra tracing passed when plain runs failed. Root cause: the trace's extra delay moved the tap out of the flicker frame. Retry: installed the hooks before the village step so tap timing stayed the same, then logged every `--hud-menu-bottom` write with its stack.
+- 4. The first full four-device run was moved to the background after the 600 s foreground limit. Not a failure; it finished with ALL PASS.
+- Reflection: AGENTS.md says "Manually smoke-check … village interactions". This was only caught by real touch input; calling the game API directly hid it. Proposal (needs human approval): run agent-logs/apple-audit/iphone-functional.mjs for any change to the HUD, input or layout.
 ### Forge and other menus showed the old armor · 2026-12-18 UTC
 
 - Report (owner): "Why does the forge menu still show the old armor and weapons renders … when I have you upgrade it you need to make sure it's upgraded everywhere it's used in the game".
@@ -2297,6 +2313,13 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - The local build raised ERR_MODULE_NOT_FOUND for node_modules/vite/dist/node/cli.js. The scratch copy excluded nested dist folders. Restored the installed dependency files and the production build passed.
 - Baseline tests reported “video URL must change when the clip changes” and “public/site/worldmap.jpg exists”. The scratch copy had stale or missing media. Restored the original binary files by hash from a29e0b5, without changing the game assets. All 43 focused checks passed.
 - The render preview reported “Failed to denoise, build has no OpenImageDenoise support”. The renderer lacks the optional denoiser. Increased sampling instead and verified the preview. Spaced the top amber facet further from the tip after the initial silhouette review.
+### 2026-12-12 14:36 UTC · Volcanum’s Greatsword · design iteration 1
+
+- The original mesh had three connected components of 8,502, 2 and 2 cells. Two horn tips only touched the rest diagonally. Integrated spires restored a single connected component of 13,498 cells. The first detailed draft used 111,124 triangles, above the baseline of 68,278. The existing greedy mesher removes buried faces and combines flat regions with identical shading. With that opt-in and the revised sculpt the model uses 59,762 triangles.
+
+### 2026-12-12 14:44 UTC · Volcanum’s Greatsword · tester iteration 1
+
+- The local pose probe reported “AssertionError [ERR_ASSERTION]: 0 !== 1” while counting back slot children. It held a reference to the old model that setArmor replaced. The retry read player.model after the armor change and checked its identity each frame. One carried sword was present. The corrected probe passed all 256 frames with 252 distinct transforms. No game code changed.
 ## 2026-12-14 · Copper and iron armor
 - 04:58 UTC, iteration 1. Compared the raised shield relief to the original grid. Expected 8 occupied layers, measured 9. The boss was a layer too high. Lowered the relief and inset the rays to keep both shields within their existing mounts. Both now measure 44 × 8 × 46 occupied cells.
 - 05:02 UTC, iteration 1. The focused suite returned 29/30 with `raptorsaber step 1 frame 0: primary grip enters chest` in weapon-rig.test.js. The iron hem extended to −0.24 instead of −0.09 and both breastplates projected to 0.27 instead of 0.21. Iteration 2 moved the trim and hem inside the original bounds for animation clearance. All 30 checks passed on rerun, followed by the new standard and HD torso regression. No rig or animation changes.

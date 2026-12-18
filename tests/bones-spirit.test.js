@@ -35,7 +35,7 @@ test('bones are a bag item that trains Spirit when buried', () => {
   assert.ok(SKILL_ORDER.includes('spirit'));
   assert.match(LEVEL_SKILLS.spirit.blurb, /bury|bones/i);
   const main = src('../src/main.js');
-  assert.match(main, /buryOneBone\(id = 'bones'\) \{[\s\S]{0,500}this\.gather\.train\('spirit', bones\.xp, true\);/);
+  assert.match(main, /buryOneBone\(id = 'bones'\) \{[\s\S]{0,500}this\.gather\.train\('spirit', buryXp\(this\.progress\?\.level\?\.\('spirit'\), bones\.xp\), true\);/);
   assert.match(src('../src/ui/bag.js'), /label: 'Bury', run: \(paint\) => \{ game\.buryBones\(1, /);
   assert.match(src('../src/ui/bag.js'), /label: 'Bury all', run: \(paint\) => \{ game\.buryBones\(total, /);
 });

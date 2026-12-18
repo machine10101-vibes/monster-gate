@@ -106,9 +106,9 @@ test('every dagger has a model of its own, about half a sword long', () => {
   }
 });
 
-test('every part-crafted dagger is connected to the hand, including its smallest details', () => {
-  for (const id of MONSTER_DAGGERS) {
-    if (Object.keys(byId(id).recipe).every(key => key.endsWith('_bar'))) continue;
+test('every metal and part-crafted dagger is connected to the hand, including its smallest details', () => {
+  const parts = MONSTER_DAGGERS.filter(id => Object.keys(byId(id).recipe).some(key => !key.endsWith('_bar')));
+  for (const id of [...METALS.map(m => m.id + 'dagger'), ...parts]) {
     const { M, ox, oy, oz } = model(id);
     const grip = M.idx(ox, oy, oz);
     assert.ok(M.data[grip], id + ' grip');
@@ -123,15 +123,15 @@ test('every part-crafted dagger is connected to the hand, including its smallest
   }
 });
 
-test('no two monster daggers are the same shape', () => {
-  const ids = Object.keys(LINES);
+test('metal and monster daggers have distinct silhouettes', () => {
+  const ids = [...METALS.map(m => m.id + 'dagger'), ...Object.keys(LINES)];
   const shapes = new Map();
   for (const id of ids) {
     const s = shape(model(byId(id).held));
     assert.ok(!shapes.has(s), `${id} is the same shape as ${shapes.get(s)}`);
     shapes.set(s, id);
   }
-  // Nor near copies. Two tiers of the metal dagger, which differ by a fuller and a guard, share 87% of their cells.
+  // Compare occupied cells relative to the grip, ignoring palette differences.
   const cellsOf = (id) => {
     const m = model(byId(id).held);
     const set = new Set();
@@ -149,9 +149,6 @@ test('no two monster daggers are the same shape', () => {
       const overlap = both / (a.size + b.size - both);
       assert.ok(overlap < 0.8, `${ids[i]} and ${ids[j]} share ${(overlap * 100).toFixed(0)}% of their cells`);
     }
-  // And none is the metal dagger in another colour.
-  const metal = shape(model('irondagger'));
-  for (const id of ids) assert.notEqual(shape(model(byId(id).held)), metal, id);
 });
 
 test('the Rogue starts with a dagger of their own', () => {
