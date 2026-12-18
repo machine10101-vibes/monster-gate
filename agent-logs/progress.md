@@ -5075,3 +5075,7 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Removed "Restore original", "Restore every original built-in number" and `restoreOriginal`. "Reset to default", "Reset every override to its default" and "Make these the new default" stay.
 - Tests: updated tests/stat-overrides.test.js and tests/balance-reset-keeps-placements.test.js, and added a test for the card stat line. `npm test` 2151/2151; `cd server && npm test` 281/281; `npm run build` ok; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0.
 - Not checked: the admin page in a browser (it needs a guild master sign-in). Not merged or deployed.
+## 2026-12-18 — Published: Balance cards show current stats (#650)
+- Rebased twice. Main moved on during the first PR checks (#651, #652), so the first merge attempt was refused for conflicts. Both rebases conflicted only in agent-logs/progress.md, and both sides were kept. On the final rebase: `npm test` 2178/2178; `cd server && npm test` 281/281; build ok; smoke ok; quest check exit 0. PR checks: test-and-build and verify success; Supabase Preview skipped.
+- Merged as squash fecac06e. GitHub Pages run succeeded; gh-pages "Publish Monster Gate fecac06e…". World 1 production verification succeeded. The World 1 server was not redeployed: no server/ files changed.
+- Not checked: the admin Balance tab in a browser (it needs a guild master sign-in).
