@@ -11,10 +11,13 @@ const MAX_LEVEL = 99;
 const DAY = 86_400_000;
 const CAP = 1_000_000_000;
 
+/** Every class a hunter can swear to, in the order the game lists them (src/data/skills.js CLASS_LIST). */
 export const CLASS_DEFS = {
   warrior: { name: 'Warrior', color: '#e23b3b' },
   ranger: { name: 'Ranger', color: '#7dce4a' },
   mage: { name: 'Mage', color: '#4aa0ff' },
+  paladin: { name: 'Paladin', color: '#f0d48a' },
+  rogue: { name: 'Rogue', color: '#a98bff' },
 };
 
 export const SKILL_DEFS = [
@@ -29,16 +32,26 @@ export const SKILL_DEFS = [
   ['firemaking', 'Firemaking'],
 ];
 
+/**
+ * Each class's three talent paths and the talents in them, as src/data/skills.js has them
+ * (tests/admin-ledger.test.js keeps the two in step). A hunter's path is the one holding most of their talents.
+ */
 export const PATHS = [
-  { classId: 'warrior', id: 'tank', name: 'Tank', skills: ['fortify', 'shieldbash', 'bulwark', 'brace', 'ironcitadel'] },
-  { classId: 'warrior', id: 'fury', name: 'Fury', skills: ['bloodlust', 'whirlwind', 'execute', 'rampage', 'bloodstorm'] },
-  { classId: 'warrior', id: 'barbarian', name: 'Barbarian', skills: ['savage', 'leap', 'warcry', 'thickhide', 'earthquake'] },
-  { classId: 'ranger', id: 'companion', name: 'Companion', skills: ['bond', 'callwolf', 'packtactics', 'alpha', 'howl'] },
-  { classId: 'ranger', id: 'poison', name: 'Poison', skills: ['venom', 'poisonvolley', 'toxiccloud', 'concentrated', 'plaguearrow'] },
-  { classId: 'ranger', id: 'sniper', name: 'Sniper', skills: ['deadeye', 'aimedshot', 'markedprey', 'killshot', 'snipe'] },
-  { classId: 'mage', id: 'fire', name: 'Fire', skills: ['kindle', 'fireball', 'flamewave', 'immolate', 'meteor'] },
-  { classId: 'mage', id: 'ice', name: 'Ice', skills: ['hoarfrost', 'frostbolt', 'icenova', 'deepfreeze', 'glacier'] },
-  { classId: 'mage', id: 'lightning', name: 'Lightning', skills: ['static', 'spark', 'chainlightning', 'overcharge', 'thunderclap'] },
+  { classId: 'warrior', id: 'tank', name: 'Tank', skills: ['fortify', 'ironskin', 'brace', 'stalwart', 'unbreakable', 'retaliation', 'bedrock', 'vengefulguard', 'titansguard'] },
+  { classId: 'warrior', id: 'fury', name: 'Fury', skills: ['bloodlust', 'keenedge', 'rampage', 'ferocity', 'berserker', 'bloodthirst', 'unrelenting', 'ragingblood', 'avatarofrage'] },
+  { classId: 'warrior', id: 'barbarian', name: 'Barbarian', skills: ['savage', 'brawn', 'thickhide', 'crushingblows', 'warlord', 'colossus', 'primal', 'wartorn', 'worldsplitter'] },
+  { classId: 'ranger', id: 'companion', name: 'Companion', skills: ['bond', 'beastlore', 'alpha', 'thickfur', 'packleader', 'loyalcompanion', 'feralbond', 'kinship', 'wildhunt'] },
+  { classId: 'ranger', id: 'poison', name: 'Poison', skills: ['venom', 'envenom', 'concentrated', 'noxious', 'virulence', 'paralytic', 'pandemic', 'antidote', 'blightstorm'] },
+  { classId: 'ranger', id: 'sniper', name: 'Sniper', skills: ['deadeye', 'steadyhand', 'killshot', 'sharpsight', 'eagleeye', 'piercingshots', 'lethality', 'fieldcraft', 'heartseeker'] },
+  { classId: 'mage', id: 'fire', name: 'Fire', skills: ['kindle', 'searing', 'immolate', 'pyromania', 'combustion', 'phoenixheart', 'wildfire', 'emberward', 'cataclysm'] },
+  { classId: 'mage', id: 'ice', name: 'Ice', skills: ['hoarfrost', 'wintersbite', 'deepfreeze', 'frostfocus', 'shatter', 'icebarrier', 'permafrost', 'glacialskin', 'absolutezero'] },
+  { classId: 'mage', id: 'lightning', name: 'Lightning', skills: ['static', 'quickcast', 'overcharge', 'voltage', 'conductor', 'surge', 'stormborn', 'grounding', 'tempest'] },
+  { classId: 'paladin', id: 'holy', name: 'Holy', skills: ['devotion', 'purity', 'beacon', 'mercy', 'radiance', 'wrathoflight', 'sanctified', 'martyr', 'divineascension'] },
+  { classId: 'paladin', id: 'juggernaut', name: 'Juggernaut', skills: ['zeal', 'heavyhand', 'reckoning', 'crusade', 'righteousfury', 'templar', 'vindication', 'steadfast', 'lightbringer'] },
+  { classId: 'paladin', id: 'defender', name: 'Defender', skills: ['aegis', 'plate', 'sanctuary', 'ward', 'bastion', 'lightsward', 'bulwarkoffaith', 'zealotsward', 'guardianoflight'] },
+  { classId: 'rogue', id: 'assassin', name: 'Assassin', skills: ['coldblood', 'honededge', 'opportunist', 'cutthroat', 'murderousintent', 'sealfate', 'viletoxins', 'ruthless', 'deathmark'] },
+  { classId: 'rogue', id: 'swiftblade', name: 'Swiftblade', skills: ['quickness', 'fleetfooted', 'adrenaline', 'nimble', 'relentless', 'acrobat', 'lightningreflexes', 'secondwind', 'thousandcuts'] },
+  { classId: 'rogue', id: 'shadow', name: 'Shadow', skills: ['shadowcloak', 'softstep', 'premeditation', 'elusive', 'nightstalker', 'cheatdeath', 'dirtytricks', 'shadowveil', 'shadowdance'] },
 ];
 
 export const CREATURES = {
@@ -406,9 +419,7 @@ export function derive(players, now = Date.now()) {
   const characters = [];
   for (const player of list) for (const character of player.roster) characters.push(character);
   const classRows = [
-    { id: 'warrior', name: 'Warrior', color: CLASS_DEFS.warrior.color },
-    { id: 'ranger', name: 'Ranger', color: CLASS_DEFS.ranger.color },
-    { id: 'mage', name: 'Mage', color: CLASS_DEFS.mage.color },
+    ...Object.entries(CLASS_DEFS).map(([id, def]) => ({ id, name: def.name, color: def.color })),
     { id: 'unsworn', name: 'Unsworn', color: '#8ea0b5' },
   ].map((row) => ({
     ...row,
@@ -460,6 +471,7 @@ export function derive(players, now = Date.now()) {
       color: CLASS_DEFS[path.classId].color,
       n: members.length,
       depth: members.length ? Math.round((depth / members.length) * 10) / 10 : 0,
+      size: path.skills.length,
     };
   });
   const today = dayKey(now);

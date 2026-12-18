@@ -4755,6 +4755,11 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Checked in headless Chromium on the real page CSS: parent is #loot-feed, background transparent, border 0, no border-image or shadow. A received-item entry and a notice sit in one column at left 8, the notice directly below.
 - `npm test` 2056/2056; `cd server && npm test` 275/275; `npm run build` ok; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0.
 - Not checked: in a full live game session, or with the chat window moved or hidden (it falls back to the left edge, 190px up). Not merged or deployed.
+  - PR #635 (head 9c8c86e5): CI test-and-build, verify and verify-xp-persistence all succeeded; Supabase Preview was skipped. Squash-merged as 98dc2cec.
+  - Merge commit checks: build-and-publish, verify and Supabase Preview all succeeded. gh-pages 32779a52 ("Publish Monster Gate 98dc2cec…") deployed at 11:45 UTC.
+  - World 1 (Render): no workflow deploys it, so it was triggered by API. Deploy dep-dcht8c9ksfps73adjijg went live at 12:24:33 UTC. A second deploy of the same commit, started because the first looked stalled (the session's clock note after a worker restart was off), went live at 12:28:52 and caused a brief restart. `/healthz` reports build 98dc2cec5393, ok.
+  - Not checked live: creating a Rogue on monstergate.online (the site cannot be reached from this sandbox).
+
 
 ## 2026-12-17 — Deepwell Mining Camp merged and published
 
@@ -4830,6 +4835,27 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
     - #638's corpse-loot room handling and #639's reconnect squaring are unchanged.
     - Updated the two source-check tests (tests/loot-bag-room.test.js, tests/reconnect-bag.test.js) to the spill behaviour.
   - Re-verified: build ok; `npm test` 2122/2122; smoke ok; two-hunter World 1 check ALL PASS.
+
+### Admin ledger: Paladins and Rogues · 2026-12-17 UTC
+
+- The guild ledger (`supabase/functions/_shared/ledger.js`, used by the admin page only; no edge function imports it) knew only Warrior, Ranger and Mage, and its path table still held the old five-skill paths from before the talent rework, so most hunters' paths were not recognised either.
+- Now: `CLASS_DEFS` has all five classes, `PATHS` has the 15 current paths with their nine talents each, the class counts come from `CLASS_DEFS`, and the admin Paths tab draws a section per class with depth out of the path's own talent count (was "/5").
+- Test: `tests/admin-ledger.test.js` checks that the ledger's classes and paths match `src/data/skills.js` exactly, and that a Paladin and a Rogue are counted under their own class and path (not Unsworn), filtered by class, and drawn on the Paths tab.
+- Verification: `npm test` 2124/2124; `npm run build` ok; `node server/scripts/smoke.mjs` ok. Admin Paths tab rendered with the real admin styles and sample data: `agent-logs/rogue-shots/admin-paths-tab.png`. Not checked on the live admin page (needs the guild master's sign-in).
+
+### Landing Gate loader finishes in Klever's in-app browser · 2026-12-18 UTC
+
+- Cause: the landing tour frame did the one-time hop to the old-site save bridge, which brings a fresh visitor back to the plain game page, not the tour, so the loader waited on a ready message that never came. Details: agent-logs/failures.md (same date).
+- Fix: `src/main.js` boots through `bootSaveBridge(inTourFrame)`. The tour frame skips the hop and starts at once; the game's own `/play/` page still offers the old-site restore as before. `savebridge.js` and the bridge page are unchanged.
+- Test: new `tests/tour-save-bridge.test.js`. It fails on the old code and passes now.
+- Verification:
+  - `npm test`: 2126/2126.
+  - `npm run build`: ok.
+  - `node server/scripts/smoke.mjs`: ok.
+  - Browser check: the built site was served as monstergate.online to an Android WebView user agent, with a fresh profile and swiftshader. Before the fix, the frame hopped to github.io in 0.5 s and the loader stalled at 22%. After the fix, the frame stays on `/play/?embed=tour` and the loader reaches "Ready", 100%, `has-tour` at 31.8 s.
+  - Top-level `/play/` still hops through the bridge, sets `mg_migrated` and shows the title card.
+- Not checked: the real Klever app on a phone (not available here); iOS WKWebView.
+- Deploy: not published. Client-only change (Pages); no World 1 deploy needed.
 ## 2026-12-12 — One leveling pace for every skill
 - Request: "make sure the leveling of skills seems right and are equally challenging to level as well as incrementally increasing leveling difficulty". Branch `claude/project-thread-a65ovn`.
 - Audit: new `tools/progression-audit.mjs` costs every skill from the game's data (XP awards, action times, chances, node respawns, unlocks). Before: hours of efficient play to 99 ranged from 28 h (Fishing) and 42 h (Woodcutting) to 940 h (Smithing), 1,000 h (Agility) and 6,600 h (Spirit). Agility, Stamina and Spirit paid flat XP, so later levels took ~10% longer each, forever; Smithing and Fletching paid no more for high bars than for iron.
