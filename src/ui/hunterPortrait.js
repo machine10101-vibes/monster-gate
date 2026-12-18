@@ -1,7 +1,8 @@
 import { renderThumbNow } from './catalog.js';
 
-export function paintHunterPortrait(element, name, look, armor) {
-  const key = JSON.stringify([name, look, armor?.helm, armor?.chest]);
+/** kit: the class outfit worn on the realistic body (a remote hunter's look carries it as `cls`). */
+export function paintHunterPortrait(element, name, look, armor, kit = look?.cls) {
+  const key = JSON.stringify([name, look, armor?.helm, armor?.chest, kit]);
   if (element.dataset.portrait === key) return;
   element.dataset.portrait = key;
   const initials = document.createElement('span');
@@ -9,7 +10,7 @@ export function paintHunterPortrait(element, name, look, armor) {
   element.replaceChildren(initials);
   if (!look) return;
   try {
-    const portrait = renderThumbNow({ kind: 'portrait', id: JSON.stringify([look, armor?.helm, armor?.chest]), look, armor }, 96);
+    const portrait = renderThumbNow({ kind: 'portrait', id: JSON.stringify([look, armor?.helm, armor?.chest, kit]), look, armor, kit }, 96);
     element.replaceChildren(portrait);
   } catch {
     // Keep initials when the catalog's offscreen renderer is unavailable.

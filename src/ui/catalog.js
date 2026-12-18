@@ -31,6 +31,16 @@ function dropLine(g, m) {
 
 const silhouetteMat = () => new THREE.MeshBasicMaterial({ color: 0x0d0f14 });
 
+/**
+ * Menus draw armor and hunters on the body hunters wear in the world: the realistic body (hunterReal.js) in a class
+ * outfit, as Player.setArmor builds it. The old block body is gone from the game, so no picture may use it.
+ */
+const KITS = new Set(['warrior', 'ranger', 'mage', 'paladin', 'rogue', 'folk']);
+const TIER_KIT = { metal: 'warrior', leather: 'ranger', cloth: 'mage' };
+export const kitOf = (kit) => (KITS.has(kit) ? kit : 'warrior');
+/** The class a set is made for, so a lone piece is shown as that class wears it. */
+export const kitOfSet = (setId) => TIER_KIT[setById(setId)?.tier] || 'warrior';
+
 function removePart(node) {
   node?.parent?.remove(node);
 }
@@ -141,7 +151,7 @@ export function buildSubject(spec, silhouette) {
       legs: ['legL', 'legR'],
       boots: ['legL', 'legR'],
     }[g.slot];
-    const h = buildHumanoid({ armor: { [g.slot]: g.set }, parts: keep, ...(g.slot === 'helm' ? {} : { hero: false }), hd: true });
+    const h = buildHumanoid({ armor: { [g.slot]: g.set }, parts: keep, ...(g.slot === 'helm' ? {} : { hero: false }), hd: true, style: 'real', kit: kitOfSet(g.set) });
     for (const part of ['head', 'torso', 'armL', 'armR', 'legL', 'legR']) if (!keep.includes(part)) removePart(h[part]);
     h.shieldG?.parent?.remove(h.shieldG);
     tilt.add(h.root);
@@ -171,13 +181,13 @@ export function buildSubject(spec, silhouette) {
       tilt.add(held);
     }
   } else if (spec.kind === 'portrait') {
-    const h = buildHumanoid({ ...spec.look, armor: spec.armor, parts: ['head', 'torso', 'armL', 'armR'], hd: true });
+    const h = buildHumanoid({ ...spec.look, armor: spec.armor, parts: ['head', 'torso', 'armL', 'armR'], hd: true, style: 'real', kit: kitOf(spec.kit ?? spec.look?.cls) });
     tilt.add(h.root);
     bustHead = h.head;
     yaw = -0.24;
     pitch = 0.06;
   } else if (spec.kind === 'hunter') {
-    const h = buildHumanoid({ armor: spec.armor || {} });
+    const h = buildHumanoid({ ...(spec.look || {}), armor: spec.armor || {}, hd: true, style: 'real', kit: kitOf(spec.kit ?? spec.look?.cls) });
     if (spec.armor?.shield) {
       // Shown on the arm, so not on the back as well.
       h.shieldG.visible = true;
@@ -212,7 +222,7 @@ export function buildSubject(spec, silhouette) {
     pitch = 0.16;
   } else if (spec.kind === 'set') {
     const extra = setById(spec.id).tier === 'metal' ? 'shield' : setById(spec.id).tier === 'cloth' ? 'book' : null;
-    const h = buildHumanoid({ armor: Object.fromEntries([...CORE_SLOTS, ...(extra ? [extra] : [])].map((s) => [s, spec.id])) });
+    const h = buildHumanoid({ armor: Object.fromEntries([...CORE_SLOTS, ...(extra ? [extra] : [])].map((s) => [s, spec.id])), hd: true, style: 'real', kit: kitOfSet(spec.id) });
     h.armR.rotation.x = -0.9;
     h.heldSlot.rotation.z = gripRoll(SET_HELD[spec.id]);
     if (extra === 'shield') {
