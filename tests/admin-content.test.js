@@ -44,6 +44,15 @@ test('content: the titanium armor set is exposed to the admin dashboard with arm
   }
 });
 
+test('content: every forged metal dagger is exposed to the admin dashboard', () => {
+  for (const id of ['copper', 'iron', 'steel', 'mithril', 'adamite', 'titanium', 'platinum', 'rune', 'dragonite']) {
+    const entry = cat.byKey.get(`weapons:${id}dagger`);
+    assert.ok(entry, `admin catalog missing ${id} dagger`);
+    assert.deepEqual(entry.thumb, { kind: 'weapon', id: `${id}dagger` });
+    assert.match(entry.text, new RegExp(`${id}.*dagger`));
+  }
+});
+
 test('content: every den and instance World 1 spawns monsters in is an instance, with its monsters linked', () => {
   const places = new Set(createMonsters().map((m) => activityPlace(m)));
   const dens = [...places].filter((p) => p !== 'cave' && /^(cas:|[a-z]+$)/.test(p) && !/^[A-Z]/.test(p));
