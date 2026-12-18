@@ -53,3 +53,14 @@ test('the options card fits the height Safari actually shows', () => {
   const css = readFileSync(new URL('../src/ui/options.css', import.meta.url), 'utf8');
   assert.match(css, /max-height: min\(720px, calc\(100dvh - 24px/);
 });
+
+test('the menu column is lifted clear of the hotbar in the same pass, not a frame later', () => {
+  // Every landscape tap runs four resize passes. Lifting on the next frame let the column drop and jump
+  // back each time, and a tap in that frame missed the bag on a landscape iPhone SE.
+  const hud = readFileSync(new URL('../src/ui/hud.js', import.meta.url), 'utf8');
+  const body = hud.slice(hud.indexOf('  layoutHud() {'), hud.indexOf('  clearMenuOfHotbar() {'));
+  const sync = body.search(/\n\s*this\.clearMenuOfHotbar\(\);/);
+  const raf = body.indexOf('requestAnimationFrame');
+  assert.ok(sync > 0, 'layoutHud lifts the column directly');
+  assert.ok(raf > sync, 'the next-frame check comes after the direct lift');
+});

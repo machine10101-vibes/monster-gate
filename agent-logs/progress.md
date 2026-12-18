@@ -4879,3 +4879,23 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Top-level `/play/` still hops through the bridge, sets `mg_migrated` and shows the title card.
 - Not checked: the real Klever app on a phone (not available here); iOS WKWebView.
 - Deploy: not published. Client-only change (Pages); no World 1 deploy needed.
+## 2026-12-18 — iPhone functional double-check (after #641 was published)
+- Method: new agent-logs/apple-audit/iphone-functional.mjs. Emulated devices: iPhone SE, iPhone 15 Pro and iPhone 15 Pro Max in landscape, and iPad Pro 11 landscape (Mac user agent with touch). Each hunter signs in to a local World 1. Every action is a real touch event (CDP), not a game API call.
+- Checked on each device (69 checks, ALL PASS after the fix):
+  - The page runs as iOS with touch.
+  - The title card scrolls to "Create an account".
+  - Joins World 1 signed in.
+  - The stick walks the hunter 2.18 units, and World 1 sees the same move.
+  - The attack button swings; the evade button rolls.
+  - The quest tracker toggles.
+  - Village: the Talk button shows beside Mira; Talk opens her dialog; tapping through closes it.
+  - Quest progress: the journal moves on to "Ask Bram the blacksmith about a pickaxe".
+  - Bag opens from its button, fits the screen and closes with its X.
+  - Settings, then Options, fits the screen; the search box is 16px; it closes with its X.
+  - Sound comes back on the next touch after a suspend.
+  - No page errors.
+- Bug found and fixed: on landscape phones the right-hand menu column jumped 65px for a frame after every tap (4 resize passes per tap, with the hotbar lift a frame late). On iPhone SE a tap on Inventory missed 3 runs out of 3. `HUD.layoutHud` (src/ui/hud.js) now lifts the column in the same pass. Details in failures.md.
+- Tests: tests/apple-compat.test.js has a new check that the lift runs in the same pass.
+- Verification: `npm run build` ok; `npm test` 2131/2131; `node server/scripts/smoke.mjs` ok; iphone-functional.mjs ALL PASS (4 devices).
+- Limitation: Chromium device emulation only. There is no WebKit here and no real iPhone, so real Safari behaviour (toolbar, audio session, memory limits) is unverified.
+- Not merged or deployed.
