@@ -5197,3 +5197,9 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Admin Content tab for the new monsters and gear.
   - A real 1% drop from a kill.
 - Status: on branch `claude/saurian-gate-1797601153`, pushed. Not published. The migration is not applied to production; World 1 and Pages are unchanged.
+
+## 2026-12-18 — Battle Raptor
+
+- 7d76b0587 on codex/sobekar-battle-raptor targets the Saurian Gate branch. Awaiting review, no production deployment.
+- Sobekar alone rolls a Battle Raptor Whistle (0.005) using existing solo and World 1 corpse loot. Use in the bag for a permanent hunter unlock. Includes moving saddle, armor, two-legged gait, stable and admin preview.
+- Vite build, two-client smoke and 62 persistence tests passed. Initial suite 2216/2221. All five failures passed on targeted reruns (107 focused checks including three new mount tests, plus five progression checks). Local Chromium passed movement, evade, attack, whistle redemption, direct mount and dismount, rider pose and village quest progress with Mira from step 0 to 1.
