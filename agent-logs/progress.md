@@ -4879,3 +4879,23 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Top-level `/play/` still hops through the bridge, sets `mg_migrated` and shows the title card.
 - Not checked: the real Klever app on a phone (not available here); iOS WKWebView.
 - Deploy: not published. Client-only change (Pages); no World 1 deploy needed.
+
+## 2026-12-18 — Character select kept showing old armor
+- Report: the character select page still showed the old armor renders.
+- Findings: select and game build hunters the same way (camp.js CampFigure and player.setArmor both call
+  buildHumanoid({ armor: armorLook(), hd: true, style: 'real' })). A browser check on current main showed the new
+  Cinderfall Dragonite design in the lineup. Production Pages was on main (version.json 67fca8e).
+- Root cause: an open page asked for the published build only once, at load (syncPublishedBuild in the
+  constructor). A tab or installed app left open kept drawing with the old bundle. Also, after one automatic
+  update the URL kept ?mgb=, and any ?mgb= blocked every later update (only the "stale" notice showed).
+- Fix: the page checks again every 3 minutes, on returning to the tab/app (throttled to once per 30 s), and on
+  returning to character select. At title or select it loads the new build by itself, after saving the roster and
+  flushing the cloud push. While typing or creating a character it retries in 20 s. A hunt is never reloaded: it
+  gets the reload button. ?mgb= now blocks only a repeat for the same build (boot script and main.js).
+- Tests: tests/mg-pages.test.js updated (same-build guard) plus 2 new tests (next build still loads; watch and
+  select wiring).
+- Browser check (dev, fake version.json): while hunting, no navigation, pending build set, reload button shown.
+  After returnToCharacterSelect the page went to ?mgb=newsha9.
+- Verification: npm test 2124/2124; build exit 0; server npm test 281/281; smoke ok.
+- Note: reloading at character select means signing in again (no session restore, by design).
+- Deploy: not done. Client only (Pages); no server change.

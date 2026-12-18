@@ -54,12 +54,12 @@ test('Pages index.html cache-busts the build tag via version.json', () => {
   assert.match(html, /version\.json\?t=/);
   assert.match(html, /cache: 'no-store'/);
   assert.match(html, /'__MG_' \+ 'BUILD__'/);
-  assert.match(html, /searchParams\.has\('mgb'\)/);
+  assert.match(html, /searchParams\.get\('mgb'\) === build/);
   assert.match(html, /id="build-stale"/);
   assert.match(html, /New version available, it'll load in a few minutes/);
   assert.match(html, /__mgForceBuildReload/);
   assert.match(main, /showStaleBuildNotice/);
-  assert.match(main, /searchParams\.has\('mgb'\)/);
+  assert.match(main, /searchParams\.get\('mgb'\) === remote/);
   assert.match(main, /__mgForceBuildReload/);
   assert.doesNotMatch(html, /cache: 'reload'/);
   assert.match(html, /__mgHuntStarted/);
@@ -123,7 +123,7 @@ test('MG-SYS-10: stamping index.html leaves the version.json guard and fetch int
   assert.equal(hit.cache, 'no-store');
 });
 
-test('MG-SYS-11: a stale ?mgb= does not replace again; title shows a wait notice', async () => {
+test('MG-SYS-11: a stale ?mgb= for the same build does not replace again; title shows a wait notice', async () => {
   const stamp = 'oldsha1';
   const html = stampIndexHtml(src('../play/index.html'), stamp);
   const boot = html.match(/<script>\s*(\(function \(\) \{[\s\S]*?\}\)\(\);)/)?.[1];
@@ -146,8 +146,8 @@ test('MG-SYS-11: a stale ?mgb= does not replace again; title shows a wait notice
       body: { classList: { contains: () => false } },
     },
     location: {
-      href: 'https://monstergate.online/?mgb=oldsha1',
-      search: '?mgb=oldsha1',
+      href: 'https://monstergate.online/?mgb=newsha2',
+      search: '?mgb=newsha2',
       replace(url) { replaced = String(url); },
       reload() { reloaded += 1; },
     },
@@ -215,4 +215,52 @@ test('Pages publishes a root landing and a /play/ game entry', () => {
   assert.doesNotMatch(landing, /id="game"/);
   assert.match(game, /id="game"/);
   assert.match(game, /fetch\('\/version\.json\?t='/);
+});
+
+test('a page already updated once (?mgb=) still loads the next published build', async () => {
+  const stamp = 'newsha2';
+  const html = stampIndexHtml(src('../play/index.html'), stamp);
+  const boot = html.match(/<script>\s*(\(function \(\) \{[\s\S]*?\}\)\(\);)/)?.[1];
+  let replaced = null;
+  const sandbox = {
+    Date,
+    URL,
+    document: {
+      readyState: 'complete',
+      addEventListener() {},
+      querySelector: (sel) => (String(sel).includes('mg-build') ? { getAttribute: () => stamp } : null),
+      getElementById: () => null,
+      body: { classList: { contains: () => false } },
+    },
+    location: {
+      href: 'https://monstergate.online/play/?mgb=newsha2',
+      search: '?mgb=newsha2',
+      replace(url) { replaced = String(url); },
+    },
+    window: {},
+    fetch() {
+      return Promise.resolve({ ok: true, json: async () => ({ build: 'newsha3' }) });
+    },
+  };
+  sandbox.window = sandbox;
+  const ctx = createContext(sandbox);
+  runInContext(boot, ctx);
+  ctx.__mgApplyBuildReload('newsha3');
+  assert.match(String(replaced), /[?&]mgb=newsha3/);
+});
+
+test('an open page keeps checking for a new build, and character select loads it', () => {
+  const main = src('../src/main.js');
+  assert.match(main, /const BUILD_CHECK_MS = 3 \* 60 \* 1000;/);
+  assert.match(main, /this\.syncPublishedBuild\(\);\s*this\.watchPublishedBuild\(\);/);
+  assert.match(main, /setInterval\(\(\) => check\(0\), BUILD_CHECK_MS\)/);
+  assert.match(main, /addEventListener\('visibilitychange', \(\) => check\(30_000\)\)/);
+  // Returning from a hunt to character select picks up a build published meanwhile.
+  assert.match(main, /this\.charSelect\?\.open\?\.\(\);\s*\/\/[^\n]*\n\s*this\.syncPublishedBuild\(\);/);
+  // The roster is saved and sent before the reload; typing or making a character waits.
+  assert.match(main, /Promise\.resolve\(flushCloud\(\)\)\.catch\(\(\) => \{\}\)\.finally\(go\)/);
+  assert.match(main, /this\.charSelect\.mode === 'create'\) return false;/);
+  assert.match(main, /el\.tagName === 'INPUT'/);
+  // A hunt is never reloaded by itself: it is offered the button.
+  assert.match(main, /if \(hunting\) \{\s*window\.__mgPendingBuild = remote;\s*this\.offerBuildReload\(remote\);/);
 });
