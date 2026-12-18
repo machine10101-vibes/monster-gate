@@ -2372,3 +2372,39 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Root cause: the commands were chained with `&&` after the Python step only partly; `git add` ran in a separate statement after the failed script.
 - Retry reason: deleted the three marker lines in each file (keeping both sides), checked none remained, amended the commit.
 - Outcome: logs clean before any push; all checks re-run on the amended commit.
+
+### 2026-12-18 — Primeval Basin: raptor posts off the gorge path
+- Task: Primeval Basin gate (Sobekar and Sickleclaw Raptors).
+- Iteration: 1/6.
+- Attempted approach: hand-placed guard posts along the gorge in `src/data/sobekarDen.js`.
+- Exact error: `tests/sobekar-den.test.js`: "a raptor post at 2093,1355 is on open ground".
+- Root cause: the posts were laid out by eye and did not follow the carved path.
+- Retry reason: recompute every post against `planSobekarDen().open`.
+- Outcome: all 15 posts sit on open cells; test passes.
+
+### 2026-12-18 — Primeval Basin: quest wording limits
+- Task: Primeval Basin gate quest (`primevalbasin`).
+- Iteration: 2/6.
+- Attempted approach: one long spoken line and a long visit objective.
+- Exact error: `tests/quest-integrity.test.js` failed (a spoken line over 60 words; an objective over 16 words). `tests/dens.test.js` also failed until `basin-in`/`basin-out` were added to its landing list.
+- Root cause: did not check the house limits before writing.
+- Retry reason: split the line, shortened the objective, added the two landing ids.
+- Outcome: both files pass.
+
+### 2026-12-18 — Primeval Basin: flat water, sand-coloured when enraged
+- Task: Primeval Basin den visuals.
+- Iteration: 3/6.
+- Attempted approach: fed `worldSeconds()` straight into the water, falls and light-shaft shader `uTime`.
+- Exact error: no error; browser shots showed a still pool that turned flat tan under the rage tint.
+- Root cause: `worldSeconds()` is about 1.8e9, beyond 32-bit float precision, so the caustic term never changed.
+- Retry reason: wrap the clock to one hour before it reaches the shader and soften the rage tint.
+- Outcome: browser shots show moving caustics, amber when enraged.
+
+### 2026-12-18 — Primeval Basin: wrong `vfx.ring` option
+- Task: Sobekar attack effects.
+- Iteration: 1/6.
+- Attempted approach: `g.vfx.ring(..., { width })`.
+- Exact error: none; rings drew at default thickness.
+- Root cause: the option is `thick`.
+- Retry reason: renamed.
+- Outcome: rings draw as intended.
