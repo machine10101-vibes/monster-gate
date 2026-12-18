@@ -17,7 +17,7 @@ export function areaIsolated(zone) {
   return name === 'cave' || name === 'rift' || name.startsWith('colosseum');
 }
 /** Monsters that keep their attack through a hit (solo: Monster.takeHit heavy types). */
-const HEAVY = new Set(['budgedragon', 'giantbudgedragon', 'varkarn', 'tuskbeetle', 'morrowgaunt', 'gloamhound', 'bellwarden', 'shellscuttler', 'velthra', 'thornling', 'skyrend', 'stormfledgling', 'quagmaw', 'bogling', 'grimthresh', 'strawling', 'lavabudgedragon', 'darksycledragon', 'volcanum', 'snowyeti', 'yetiking', 'giantsnowwolf', 'demonknight', 'holyknight', 'keepwarden', 'trex', 'sandworm']);
+const HEAVY = new Set(['budgedragon', 'giantbudgedragon', 'varkarn', 'tuskbeetle', 'morrowgaunt', 'gloamhound', 'bellwarden', 'shellscuttler', 'velthra', 'thornling', 'skyrend', 'stormfledgling', 'quagmaw', 'bogling', 'grimthresh', 'strawling', 'sobekar', 'sickleraptor', 'lavabudgedragon', 'darksycledragon', 'volcanum', 'snowyeti', 'yetiking', 'giantsnowwolf', 'demonknight', 'holyknight', 'keepwarden', 'trex', 'sandworm']);
 
 function distance(a, b) { return Math.hypot((a.x || 0) - (b.x || 0), (a.z || 0) - (b.z || 0)); }
 function orderedMembers(party, players, zone, runId = null) {
