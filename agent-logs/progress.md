@@ -5172,3 +5172,11 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
     - The Y key behaves the same.
     - A phone client keeps `#mb-mount` hidden.
 - Client only: no World 1 or admin function deploy needed.
+## 2026-12-18 — Release log: Apple audit, iPhone HUD and bow carry
+- #641 Apple audit (Safari, iPhone, iPad fixes): merged as f7701ce0.
+- #643 iPhone same landscape HUD as Android, and a steady menu column: merged as ca4bb13b after merging main into the branch twice. Re-verified before merge: build ok, `npm test` 2150/2150, smoke ok. CI test-and-build, verify and verify-xp-persistence passed.
+- #656 Bows carried string up in one hand in character select and menus: merged as 763e8b94. CI test-and-build and verify passed.
+- For all three, after the merge, "Build and publish GitHub Pages" and "World 1 production verification" passed on main.
+- World 1 (Render): not redeployed. None of the three changed server/. World 1 serves 67fca8e3 from the earlier deploy.
+- Not checked: the live site itself (monstergate.online is not reachable from this session's network) and a real iPhone or Safari (only Chromium device emulation here). Open pages pick up the new build on reload.
+- Memory: a note was sent that weapon-pose changes must also reach the character-select camp and the menu pictures. Its save was still being checked when this was written.
