@@ -7,6 +7,24 @@
 - Used the existing greedy mesher for the shield. It removed 9,266 triangles. The complete warrior with shield now has 64,302 triangles on standard and 131,358 on High, up from 62,452 and 124,040. Separate luminous surfaces raise visible meshes from 15 to 28. No physical device profile.
 - Reflection on recent verification failures. Add the guard-pose clearance check to the shared metal equipment tests. Reproduce the intersection at a 2.72 radian tilt with the old pivot and verify the new pivot keeps every fist vertex behind the face. No changes to project rules.
 - Visual review pending. No merge or production release.
+### 2026-12-13 · Darksycle armor
+
+- Captured Duskscale, Duskhide and Gloomweave on the original HD rigs. The small crest on the leather cowl stops short of the trophy crystal. The plate still shows base brown sleeves. Improve these transitions and distinguish the three outfits while keeping the original rig, slot IDs and silver dragon trophies.
+- Implemented three class-specific silhouettes at 3644014c4cac0c7bbd6cc3202bf032ca71857db7. Layered skull plate and silver fangs, masked crest and cross-body leather sash, pleated robes and crescent clasp. Kept the silver horns and tail attachments. A regression test checks placement and connectivity for every slot on blank grids, including separate leg and boot regions.
+- After correcting the robe buckle, all 16 focused checks passed. Matched studio views use the same HD humanoid geometry, poses, lighting and cameras. Visible colored meshes total 104 in both sets of three characters. Triangle counts totaled 354,812 before and 350,420 after. No claim about device frame rates.
+- Independent tester, local 60ab3b6. The production build, two-client movement, chat and health smoke and all 16 armor, trophy and Volcanum tests passed. Hashes against the baseline changed for all 15 Darksycle pieces. All 285 slot grids from the other 57 sets matched. All nine combinations of Darksycle legwear and boots preserved their selected pieces.
+- Checked three full and three mixed outfits on both standard and HD rigs. All 912 HD frames of movement, attack, evade and recovery retained finite transforms and one equipped weapon. A remote hunter with mixed armor passed 31 frames. No browser playthrough or device performance measurements. Full-suite verification is separate in GitHub Actions.
+- Suggested follow-up after reviewing recent failures. Keep the nine mixed leg and boot combinations as a regression check. Compare each row with the corresponding full set, then verify that changing one boot color makes the check fail for that pairing.
+- Review package contains 11 studio images. The optional Chromium inventory capture was unavailable, as recorded in failures. No changes to gameplay data. Awaiting human approval to merge and deploy after pull request verification.
+### Steel and mithril armor · 2026-12-14 UTC
+
+- Steel and mithril share the base metal shapes. Use separate profiles on the six slots of each set, with a muted red quartered cross for steel and a blue star for mithril. Keep the original torso, boot and shield limits. Design and test criteria are in the steel-mithril-armor handoff.
+- Implementation 55816addd91f1c7de28011799e3fe0643bb0168b matches local verification f9db3a1. The isolated slots and standard and HD torso bounds passed. Verified mixed legs and boots across all nine metals. All 32 targeted tests passed after beveling the sides and strengthening the mithril shoulder tips.
+- Rendered matched HD poses from the original and revised player models. The full characters carrying shields went from 124,040 visible triangles each to 122,196 for steel and 120,068 for mithril. No claim about runtime speed.
+- Reviewed recent failures including detached trim after HD rounding. Proposed check for future armor changes — count connected components on the final rounded limbs, comparing open hands to the original thumb geometry. This detected gaps in the draft shoulder trim that isolated slot tests missed. No deployment.
+- Independent tester, iteration 2, local f9db3a1. Production build, two-client smoke and 32/32 focused tests passed. Tested 32 metal leg and boot pairings, confirmed the 348 unrelated grid hashes stayed unchanged and checked both shield mounts. After HD rounding each helmet, chest, closed limb segment and shield formed one connected component. Open-hand thumb joins matched the original. Six standard and six HD rigs passed, including 1,032 local and 62 remote animation frames. Full suite assigned to GitHub Actions. No deployment.
+- Suggested regression test after reviewing the failure log. Verify the rounded chest and both shoulder grids on a fully equipped player before meshing. The original model has four separate components on each chest and upper arm. The revised steel and mithril models have one each.
+- In an isolated copy, combined both registries with the pending copper and iron edits in #607. The six armor regression tests passed together. This task branch remains independent of #607.
 
 ### Volcanum armor · design · 2026-12-13 UTC
 
@@ -32,6 +50,14 @@
 - Independent test pass. Production build, two-client server smoke and 68 focused tests passed. The full local suite passed 2,012/2,012 with no skips. All 354 unrelated grids matched the baseline. All 16 mixed greave and boot pairings, 24 assembled models, 1,072 local frames and 1,072 remote frames passed. See agent-logs/handoffs/adamite-armor.md.
 - Browser check at High quality using headless Chromium and SwiftShader. Confirmed the six equipped pieces, walked, rolled, attacked with the Adamite one-handed hammer and saw exactly one shield on the wrist. Speaking to Mira advanced Restless from step 0 to 1. No page errors. No physical-device performance test.
 - After reviewing the recent failures, I suggest starting browser equipment tests by checking meetsReq and the held item on a test character before asserting placement. Verify with one under-level character and one eligible character. No rules, accounts or live data changed. Awaiting visual review.
+### 2026-12-12 · Volcanum’s Greatsword
+
+- Design on codex/volcanum-greatsword from d4e0e8f. The original exported model has 8,506 cells, four disconnected cells in two horn tips, and 68,278 triangles. Preserve the original tip and grip while giving Volcanum a distinctive volcanic silhouette.
+- Implementation. Added wing-shaped guard, faceted hearth, split lava channel and integrated spires. Enabled the existing greedy mesh path on this item only. Eleven greatsword and Volcanum checks passed. The new HD mesh has 59,762 triangles and two mesh parts. All 13,498 cells are connected. The tip remains at 1.89 m. The ten other Volcanum models retained identical grid hashes.
+- Independent verification of the source in 2ab699f. The production build, two-client movement, chat and health smoke, and 25 equipment and rig checks passed. The armored character carried one greatsword on the back and retained one held group with finite arm transforms through 256 sampled frames of motion, all three combo poses, evade and recovery. No live browser or phone playthrough.
+- Checked the optimized mesh against the same refined model with standard opaque face culling. All 28,408 solid and 10,006 luminous unit faces matched in position, orientation and corner colors. Verified the ten sibling grids and unchanged reach against the baseline. After reviewing recent failures, I suggest adding a pose probe that reads the equipped model after changing armor and checks for distinct transforms over time. The corrected probe produced 252 distinct transforms in 256 frames.
+- Full npm test passed 1,926/1,926, with no skipped tests.
+- Verified the matched studio views of the two game models, with close-ups and a comparison on the same armored character. Code commit 2ab699f awaits owner review. No deployment.
 
 ## 2026-12-09 UTC — High graphics stays on
 
@@ -4713,6 +4739,12 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Production build, 14 Volcanum tests, two-client smoke, gear and necklace comparisons passed. See handoffs/volcanum-wing.md for costs. Full suite and browser results tracked in PR.
 - Reviewed the last ten failure entries. Recommend a face-connectivity check for future tapered voxel details.
 - Visual review pending, no deployment.
+### 2026-12-17 UTC · All six mounts
+
+- Source 5d46abd4 (local bcd7c9d) on codex/mount-detail. Updated the horse sculpt, mane and tail, harness and cloth, leg wraps and guards, and layered armor using each existing palette. No game rules changed.
+- Independent tester passed the production build, 31 mount tests, two-client server smoke and 2,700 rig comparisons. See handoffs/mount-detail.md for mesh counts and motion checks. Full suite and browser results tracked in the PR.
+- Reviewed the last twelve failure entries. Proposed visual check for future barding work: compare the flank badge at both extremes of a gallop alongside the idle view.
+- Awaiting human review, no merge or deployment.
 
 ### 2026-12-17 UTC · Gold mining level 30
 
@@ -4886,6 +4918,26 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Top-level `/play/` still hops through the bridge, sets `mg_migrated` and shows the title card.
 - Not checked: the real Klever app on a phone (not available here); iOS WKWebView.
 - Deploy: not published. Client-only change (Pages); no World 1 deploy needed.
+## 2026-12-18 — iPhone functional double-check (after #641 was published)
+- Method: new agent-logs/apple-audit/iphone-functional.mjs. Emulated devices: iPhone SE, iPhone 15 Pro and iPhone 15 Pro Max in landscape, and iPad Pro 11 landscape (Mac user agent with touch). Each hunter signs in to a local World 1. Every action is a real touch event (CDP), not a game API call.
+- Checked on each device (69 checks, ALL PASS after the fix):
+  - The page runs as iOS with touch.
+  - The title card scrolls to "Create an account".
+  - Joins World 1 signed in.
+  - The stick walks the hunter 2.18 units, and World 1 sees the same move.
+  - The attack button swings; the evade button rolls.
+  - The quest tracker toggles.
+  - Village: the Talk button shows beside Mira; Talk opens her dialog; tapping through closes it.
+  - Quest progress: the journal moves on to "Ask Bram the blacksmith about a pickaxe".
+  - Bag opens from its button, fits the screen and closes with its X.
+  - Settings, then Options, fits the screen; the search box is 16px; it closes with its X.
+  - Sound comes back on the next touch after a suspend.
+  - No page errors.
+- Bug found and fixed: on landscape phones the right-hand menu column jumped 65px for a frame after every tap (4 resize passes per tap, with the hotbar lift a frame late). On iPhone SE a tap on Inventory missed 3 runs out of 3. `HUD.layoutHud` (src/ui/hud.js) now lifts the column in the same pass. Details in failures.md.
+- Tests: tests/apple-compat.test.js has a new check that the lift runs in the same pass.
+- Verification: `npm run build` ok; `npm test` 2131/2131; `node server/scripts/smoke.mjs` ok; iphone-functional.mjs ALL PASS (4 devices).
+- Limitation: Chromium device emulation only. There is no WebKit here and no real iPhone, so real Safari behaviour (toolbar, audio session, memory limits) is unverified.
+- Not merged or deployed.
 - Released 2026-12-18: PR #640 (also carries the admin ledger fix) passed test-and-build, verify and verify-xp-persistence, and was squash-merged as `a2a995c7`. On the merge commit, build-and-publish and verify passed. gh-pages `dce2163c` was published at 01:12 UTC, and its `/play/` bundle `index-B87Q9egp.js` contains the tour-frame guard. Client-only, so no World 1 deploy. Not checked: monstergate.online itself (not reachable from this sandbox) or a real Klever phone.
 
 ### Menu pictures use the hunters' real body · 2026-12-18 UTC
@@ -4937,6 +4989,17 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Verification: npm test 2124/2124; build exit 0; server npm test 281/281; smoke ok.
 - Note: reloading at character select means signing in again (no session restore, by design).
 - Deploy: not done. Client only (Pages); no server change.
+## 2026-12-18 — iPhone landscape HUD matches Android
+- Report: the iPhone landscape HUD looked cluttered next to Android's.
+- Finding: both draw the same HUD. Only the space differs: Android Chrome (Pixel 7) gives the game 863x360 CSS px, while iPhone Safari loses width to its toolbar and the notch (iPhone 15 Pro 734x343, SE 568x320). Same-size controls in less width crowded together: the action buttons sat against the menu column and the minimap. On SE the shield button ran under the minimap.
+- Fix: on landscape phones smaller than the Android reference, the HUD scales down as one piece instead of squeezing.
+  - `phoneHudScale` (src/ui/hudLayout.js) is min(1, w/863, h/360), never below 0.8. Android-size phones, iPads, portrait and desktop are unchanged.
+  - `resize()` (src/main.js) lets `--ui` go below 1 only for those phones. The hunter frame, hotbar, action buttons and stick already scale with `--ui`.
+  - The menu buttons follow it (`scaleMenu`, passed through `layoutHud` and `applyHudLayout`), and so does the minimap (src/ui/hunterHud.css).
+  - Result: iPhone 15 Pro at 0.85, with 34px menu buttons and a 59px attack button. iPhone SE at 0.8, with 32px and 55px.
+- Tests: new tests/phone-hud-scale.test.js covers scale values, tap sizes, CSS variables, and no overlap of the HUD pieces at iPhone sizes.
+- Verification: `npm run build` ok; `npm test` 2138/2138; `node server/scripts/smoke.mjs` ok. Screenshots at 2x, with the debug-only DEBUG badge hidden, in agent-logs/apple-audit/hud-compare/: Pixel 7, iPhone 15 Pro before and after, 15 Pro Max and SE after. agent-logs/apple-audit/iphone-functional.mjs ALL PASS on all 4 devices with the smaller HUD.
+- Limitation: Chromium device emulation; there is no real iPhone or WebKit here.
 
 ## 2026-12-18 — Realistic two-handed mining swing
 - Task: mining looked like both arms flung up with a one-handed strike. Wanted: pick pulled up over the right shoulder with both hands, slammed on the ore; every second swing swoops down and up the right side, over the shoulder, then strikes.
@@ -4962,3 +5025,30 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Not checked in a browser: walking, attacking and evading by hand against it at normal speed. The software-rendered test browser runs at about 3 frames a second, so the fight was watched in slow motion with the local server's clock slowed to match. No in-world photo of the rear itself was captured (it is in the attack-sequence render).
 - Known gaps: the pelt and claw have no recipe yet (no bear gear set). The landing-page showcase does not include the bear.
 - Commit: on `claude/hunter-enchantment-system-dmd2ji`. Not merged, not published. Publishing will need a World 1 (Render) deploy as well as Pages, because server data changed.
+
+## 2026-12-12 — One leveling pace for every skill
+- Request: "make sure the leveling of skills seems right and are equally challenging to level as well as incrementally increasing leveling difficulty". Branch `claude/project-thread-a65ovn`.
+- Audit: new `tools/progression-audit.mjs` costs every skill from the game's data (XP awards, action times, chances, node respawns, unlocks). Before: hours of efficient play to 99 ranged from 28 h (Fishing) and 42 h (Woodcutting) to 940 h (Smithing), 1,000 h (Agility) and 6,600 h (Spirit). Agility, Stamina and Spirit paid flat XP, so later levels took ~10% longer each, forever; Smithing and Fletching paid no more for high bars than for iron.
+- Change: one pace (XP/hour grows 3.5% a level, 99 in 200 h) for every non-combat skill.
+  - Rock, tree, fish, cook, fire, bar and arrow XP recalibrated (data files); Enchanting scaled by `ENCHANT_XP_SCALE` 0.39; precious ores/bars and silver/gold upgrades halved.
+  - `src/data/skillXp.js`: roll/run (Agility), stamina spent (Stamina) and burying (Spirit) now grow with the skill's level. Carving pays 1 XP each to Woodcutting and Fletching per log (was 15, which out-earned chopping).
+  - Combat kill XP 18 → 7.2 per monster level (`killXp`, used by server/world.js); owner chose "Slow combat to match". Owner chose crafting "Ride along with gathering" (no cap on bought-materials crafting).
+- Tests: tests/skill-progression.test.js (every skill within 10% of 200 h at 99, near the target at 30/50/70/90, each ten levels slower than the last, tables on the calibrated pace). Updated world.test.js (copper XP), bones-spirit.test.js, mg-metals ordering (rune bar 1050).
+- Verification: `npm test` 1929/1929 (after the combat change: tests/ 1665 + server/tests 264); `npm run build` ok; `node server/scripts/smoke.mjs` ok. Not played in-game: XP numbers only, no flow changed.
+### 2026-12-12 · Unbreakable Greatsword
+
+- Design and implementation on codex/unbreakable-greatsword from a29e0b5. Resculpted the Varkarn greatsword and added a visibility check for the crest and three amber facets on both faces. No item data, rig, effects or gameplay changes.
+- Exported the original and revised buildHeld meshes under identical studio conditions. The new model has one connected body, 16,341 filled cells including 694 luminous cells, and a tip at 1.92 m. All ten other Varkarn weapon grid hashes match. Six greatsword tests passed.
+- Independent tester, code d51891a. The production build, two-client movement, chat and health smoke, and all 19 focused equipment and rig tests passed. A 256-frame Three.js probe with Varkarn armor kept one held model and finite arm transforms through movement, all three combo poses, evade and recovery. No browser playthrough or device performance test.
+- Both tips reach 1.92 m. The new mesh has 102,574 triangles across two parts compared with 75,650 originally. All ten sibling weapon hashes matched the baseline. Suggested follow-up after reviewing recent failures is a preview check that reports disconnected cells and triangle counts for each changed model. Verify it against this pair, with 49 disconnected cells before and zero after.
+- Full npm test passed 1,921/1,921 with zero skipped. No deployment from the test session.
+- GitHub code commit d51891a. Synced with e3783f1 for the pickaxe change. The production build, two-client smoke and 23 focused checks passed on the combined source. The full suite above ran before the pickaxe sync. Both exported greatsword mesh buffers match the final studio renders byte for byte. Pending owner review, no production deployment.
+## 2026-12-14 · Copper and iron armor
+- Designed distinct silhouettes for both Greyrock metals and matching shields. Eight of the ten original isolated body pieces had loose voxels. Replaced the shared cuts on these two tiers only. The designs use a crested copper helm, green patina and a sun disc, and a closed iron visor, folded plate and blue cloth.
+- Source b7cb1ace9e09166545a8eb0a48a5731466d2f2c3 on 3392aea2. The same four files are in local verification commit cf9b363. Checked 30/30 targeted tests on iteration 2, then both geometry tests including the added torso bounds check. Confirmed original shield mount and extents. Comparisons use HD meshes with identical pose, lights and camera for each pair.
+- Reviewed recent failures. Propose including an assembled torso bounds comparison alongside the isolated slot checks in future metal armor passes. The iron hem passed the isolated check but failed the draw test. The new test reproduces the first model's bounds mismatch and passes for the adjusted models.
+- Independent verification and full PR checks pending. No deployment or game data changes.
+- 05:05 UTC, iteration 3. Confirmed the tapered shield now sits point down in an assembled rear view. Added a wrist and back orientation check. Source c5bdfd2b4b8fa8c9cd0d2673a3a3431806187ad7 corresponds to local commit 42b2ea7. The extra two lines in humanoid.js apply exclusively to the iron shield on the back.
+- 05:06 UTC, iteration 4. Restored original mixed-metal slot coverage after the independent tester identified a two-row seam with higher-tier boots. Source 76f47c5390f95f16c8f0a655c9b6b9bb222e4a93 corresponds to local 6cd80cf. Full outfits retain the same geometry.
+- Independent tester, iteration 4, local 6cd80cf. Production build, two-client smoke and all 32 focused tests passed. All 32 metal leg and boot combinations involving copper or iron matched the expected rows. All 348 slot grids for the 58 other sets retained their SHA-256 hashes. Each HD upper arm, forearm and closed fist formed one connected component per side. The iron shield tapered down on both mounts. Six standard and six HD builds covered full sets and mixed outfits. Local animation checks covered 1,032 HD frames and remote checks covered 62. No deployment. Full suite assigned to GitHub Actions.
+- Suggested test after reviewing recent failures. Compare the rows of mixed metal leg and boot grids with the corresponding complete sets across all nine tiers. The seam regression in 42b2ea7 affected 28 combinations, although same-tier tests passed. On 6cd80cf every affected pairing matched.

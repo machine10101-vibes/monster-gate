@@ -159,6 +159,8 @@ body.touch #center-bottom #cast-buttons { display: none; }
   #hunter-name { font-size: 13px; }
   .hunter-meter { height: 14px; font-size: 10px; padding-inline: 3px; }
   #hud-corner-right #minimap-wrap { width: min(105px, 28vw); height: min(105px, 28vw); }
+  /* A landscape phone smaller than the Android reference scales the HUD (--ui below 1): the map follows. */
+  body.touch #hud-corner-right #minimap-wrap { width: min(calc(105px * min(var(--ui, 1), 1)), 28vw); height: min(calc(105px * min(var(--ui, 1), 1)), 28vw); }
   #party-frame .mg-party-list { gap: 3px; max-height: 114px; }
   #party-frame .mg-party-list li { grid-template-columns: 28px minmax(0, 1fr); }
 }

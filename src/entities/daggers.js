@@ -1,5 +1,5 @@
 /**
- * Daggers: one forged shape for the nine metals, and one for every monster line, each sculpted from its own
+ * Daggers: a forged shape for each metal, and one for every monster line, each sculpted from its own
  * monster's parts. A dagger's blade is about half a sword's.
  *
  * Coordinates match the other held weapons: the grip sits at the origin and the weapon runs along +z. Flat blades
@@ -52,40 +52,59 @@ function seam(c, xOf, z0, z1, col, skip = 0) {
   }
 }
 
-/**
- * The metal dagger: a short double-edged blade, broad at the heel and tapering all the way, over a stub of a crossguard, a cord-bound grip and a wheel pommel.
- * Mithril and better carry a fuller and a longer, turned guard; platinum and better a stone in the pommel; rune
- * and dragonite light the fuller.
- */
+// Indexed by metal rank. Width at heel, waist and belly, tip offset,
+// guard span and sweep, pommel radius and blade end (in grip coordinates).
+const FORGED = [
+  [3, 4, 5, 0, 5, 0, 3, 44],     // Copper leaf
+  [5, 4, 3, -3, 6, -3, 2, 46],   // Iron clip point
+  [4, 3, 2, 0, 9, 0, 3, 50],     // Steel stiletto
+  [3, 3, 4, 7, 7, 4, 2, 49],     // Mithril crescent
+  [6, 4, 6, 0, 8, -4, 4, 46],    // Adamite spade
+  [5, 4, 4, 0, 7, 3, 3, 49],     // Titanium lance
+  [4, 3, 5, -5, 9, 4, 4, 48],    // Platinum falcon
+  [5, 3, 4, 0, 8, 5, 3, 50],     // Rune wave
+  [6, 5, 4, 5, 9, 6, 4, 49],     // Dragonite fang
+];
+
 export function metalDagger(K, T, rank = 0) {
   const c = K.ctx();
-  const fine = rank >= 3;
+  const [heel, waist, belly, tip, span, turn, cap, end] = FORGED[rank];
+  const bright = rank >= 7;
   K.wrapRod(c, T, G0, G1, 1.9);
-  K.ringAt(c, G0, 1.9, T.guard, 1);
-  K.ringAt(c, G1, 1.9, T.guard, 2);
-  K.ball(c, 0, 0, G0 - 2.5, 3, (x, y, z) => J(T.guardHi, x, y, z, 14, 0.04), false, 0.7);
-  if (rank >= 6) K.ball(c, 0, 0, G0 - 5, 1.3, T.glow, rank >= 7);
-  const half = fine ? 7 : 6;
-  const turn = fine ? 2 : 0;
-  for (let x = -half; x < half; x++) {
-    const u = Math.abs(x + 0.5) / half;
-    const mid = u < 0.34;
-    const z = G1 + 1 + Math.round(turn * u * u);
-    for (let y = mid ? -2 : -1; y < (mid ? 2 : 1); y++)
-      for (let d = 0; d < (mid ? 3 : 2); d++) c.set(x, y, z + d, J(u > 0.8 ? T.guardHi : y >= 0 ? shade(T.guardHi, 0.95) : T.guard, x, y, z + d, 5, 0.04));
+  for (const z of [G0, G1]) K.ringAt(c, z, 2, T.guardHi, 1);
+  // Faceted end caps and inset pins on both faces.
+  for (let z = -11; z < G0; z++) {
+    const d = Math.abs(z + 8);
+    const radius = Math.max(1, cap - (rank % 2 ? d : Math.floor(d / 2)));
+    for (let x = -radius; x < radius; x++) for (let y = -2; y < 2; y++) {
+      const pin = Math.abs(x + .5) + d < 2;
+      c.set(x, y, z, pin ? T.glow : d === 2 ? T.edge : T.guard, pin && bright);
+    }
   }
-  for (const d of [-1, 1]) K.ball(c, d * (half - 0.2), 0, G1 + 2 + turn, 1.7, (x, y, z) => J(T.guardHi, x, y, z, 16, 0.05));
-  const w = (t) => 0.5 + 4.1 * (1 - t ** 1.5);
-  const grooved = (t, u) => fine && u * w(t) < 1 && t > 0.08 && t < 0.56;
+  for (let x = -span; x < span; x++) {
+    const d = Math.floor(Math.abs(x + .5));
+    const u = d / (span - 1);
+    const sweepDir = rank === 3 || rank === 6 ? Math.sign(x + .5) : 1;
+    const base = 9 + Math.round(turn * sweepDir * u * u);
+    const depth = d < 3 ? 3 : 2;
+    for (let y = -depth; y < depth; y++) for (let h = -1; h <= 2; h++) {
+      const jewel = d + Math.abs(h) <= 1;
+      c.set(x, y, base + h, jewel ? T.glow : h === 2 || u > .85 ? T.guardHi : T.guard, jewel && bright);
+    }
+  }
+  const width = prof([0, heel], [.30, waist], [.63, belly], [1, .55]);
+  const bend = t => rank === 7 ? 2 * Math.sin(t * Math.PI * 3) : tip * t * t;
   sweep(c, {
-    // The two edges step in at different heights, so the taper narrows a voxel at a time.
-    z0: B0, z1: 48, right: w, left: (t) => w(t) - 0.5,
-    thick: (t, u) => (grooved(t, u) || t > 0.8 ? 2 : 4),
-    paint: (p) => {
-      if (grooved(p.t, p.u)) return rank >= 7 && p.z % 4 !== 3 ? { c: T.glow, g: true } : J(shade(T.dark, 0.88), p.x, p.y, p.z, 13, 0.03);
-      if (p.ed < 1.1) return J(T.edge, p.x, p.y, p.z, 7, 0.02);
-      const base = !fine && p.u * w(p.t) < 1 ? mix(T.blade, T.edge, 0.45) : T.blade;
-      return J(shade(base, (p.side < 0 ? 0.88 : 1.05) * (p.y < 0 ? 0.94 : 1)), p.x, p.y, p.z, 9, 0.03);
+    z0: B0, z1: end, bend, right: width,
+    left: t => rank === 8 && t < .65 ? width(t) + (Math.floor(t * 36) % 6) * .48 : width(t),
+    thick: (t, u) => t > .83 || (rank >= 3 && u < .24 && t < .66) ? 2 : 4,
+    paint: ({ x, y, z, t, u, ed, side }) => {
+      if (ed < .95) return J(T.edge, x, y, z, 7, .02);
+      if (rank >= 3 && u < .24 && t < .66) {
+        if (bright && z % 6 !== 0) return { c: T.glow, g: true };
+        return rank === 5 && z % 8 < 5 ? 0x56e5ff : T.dark;
+      }
+      return J(shade(T.blade, side < 0 ? .76 : 1.06), x, y, z, 9, .035);
     },
   });
   return c.done();

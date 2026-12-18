@@ -33,6 +33,26 @@ test('content: every monster, piece of gear, material, good, mount and pet is li
   assert.ok(cat.byKey.has('tools:dragonitepickaxe') && !cat.byKey.has('weapons:dragonitepickaxe'));
 });
 
+test('content: the titanium armor set is exposed to the admin dashboard with armor renders', () => {
+  const pieces = ['helm', 'chest', 'arms', 'legs', 'boots', 'shield'];
+  for (const slot of pieces) {
+    const id = `titanium${slot}`;
+    const entry = cat.byKey.get(`armor:${id}`);
+    assert.ok(entry, `admin catalog missing ${id}`);
+    assert.deepEqual(entry.thumb, { kind: 'armor', id });
+    assert.match(entry.text, /titanium/);
+  }
+});
+
+test('content: every forged metal dagger is exposed to the admin dashboard', () => {
+  for (const id of ['copper', 'iron', 'steel', 'mithril', 'adamite', 'titanium', 'platinum', 'rune', 'dragonite']) {
+    const entry = cat.byKey.get(`weapons:${id}dagger`);
+    assert.ok(entry, `admin catalog missing ${id} dagger`);
+    assert.deepEqual(entry.thumb, { kind: 'weapon', id: `${id}dagger` });
+    assert.match(entry.text, new RegExp(`${id}.*dagger`));
+  }
+});
+
 test('content: every den and instance World 1 spawns monsters in is an instance, with its monsters linked', () => {
   const places = new Set(createMonsters().map((m) => activityPlace(m)));
   const dens = [...places].filter((p) => p !== 'cave' && /^(cas:|[a-z]+$)/.test(p) && !/^[A-Z]/.test(p));

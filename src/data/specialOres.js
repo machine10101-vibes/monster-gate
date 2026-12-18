@@ -9,7 +9,7 @@ export const SPECIAL_ORES = {
     rockName: 'Rune rock',
     ore: 'rune_ore',
     level: 70,
-    xp: 135,
+    xp: 200,
     base: 0.28,
     respawn: 50,
     price: 76,
@@ -24,7 +24,7 @@ export const SPECIAL_ORES = {
     rockName: 'Dragonite rock',
     ore: 'dragonite_ore',
     level: 95,
-    xp: 280,
+    xp: 1570,
     base: 0.18,
     // World 1 holds a mined dragonite rock for 3 to 5 minutes, picked fresh each time.
     respawn: 180,

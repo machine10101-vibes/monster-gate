@@ -1,5 +1,6 @@
 import * as budgeMetal from './armor.js';
 import { makeMetalArmor } from './armorIron.js';
+import { greyrockArmor } from './armorGreyrock.js';
 import * as darkMetal from './armorDark.js';
 import * as volcanumMetal from './armorVolcanum.js';
 import * as grandioseMetal from './armorGrandiose.js';
@@ -7,16 +8,18 @@ import * as frostMetal from './armorFrost.js';
 import * as adamite from './armorAdamite.js';
 import * as rune from './armorRune.js';
 import * as dragonite from './armorDragonite.js';
+import * as titanium from './armorTitanium.js';
 import { makeSoftArmor } from './armorSoft.js';
 import { withDetail } from './armorDetail.js';
 import { demonPlate, holyPlate } from './armorKnights.js';
 import { JUNGLE_SETS, makeJungleArmor } from './armorJungle.js';
 import { STARTER_SETS, makeStarterArmor } from './armorStarter.js';
 import { BEAST_SETS, makeBeastArmor, withSignature } from './armorBeasts.js';
+import { alloyArmor } from './armorAlloys.js';
 import { METALS } from '../data/metals.js';
 
 // These sculpted plates already contain their own relief and trim.
-const CACHE = { adamite, rune, dragonite };
+const CACHE = { adamite, rune, dragonite, titanium };
 const BUILD = {
   ...Object.fromEntries(METALS.map((m) => [m.setId, () => makeMetalArmor(m.armorPal)])),
   budgeset: () => budgeMetal,
@@ -46,7 +49,9 @@ const BUILD = {
 
 /** Painter module {paintHelm, paintChest, paintArm, paintLeg} for a set id. */
 export function painterFor(setId) {
+  if (Object.prototype.hasOwnProperty.call(alloyArmor, setId)) return alloyArmor[setId];
   if (!BUILD[setId]) return null;
+  if (Object.prototype.hasOwnProperty.call(greyrockArmor, setId)) return greyrockArmor[setId];
   // Bespoke sets carry their own detail; the others get the shared detail pass and any plate signature.
   return (CACHE[setId] ||= BEAST_SETS.includes(setId) ? BUILD[setId]() : withSignature(setId, withDetail(setId, BUILD[setId]())));
 }
