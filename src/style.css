@@ -1517,6 +1517,9 @@ body.touch #top-right {
   position: relative;
   --mw: var(--map-w, 1);
   --mh: var(--map-h, 1);
+  /* Safari before 16 has no container units: it keeps these and fills the frame. */
+  width: 100%;
+  height: 100%;
   width: min(100cqw, calc(100cqh * (var(--mw) / var(--mh))));
   height: min(100cqh, calc(100cqw * (var(--mh) / var(--mw))));
   max-width: 100%;
@@ -7096,9 +7099,9 @@ body.voyaging #world-chat { display: none !important; }
 }
 
 /* iOS zooms the page into any text field under 16px and leaves it zoomed. */
-body.ios input,
-body.ios textarea,
-body.ios select {
+:root body.ios input,
+:root body.ios textarea,
+:root body.ios select {
   font-size: max(16px, 1em);
 }
 

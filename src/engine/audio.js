@@ -36,7 +36,9 @@ export class Audio8 {
 
   unlock() {
     if (this.ctx) {
-      if (this.ctx.state === 'suspended') this.ctx.resume();
+      // iOS Safari leaves the context 'suspended' or 'interrupted' after a lock,
+      // a call or an app switch, and only a later touch can wake it again.
+      if (this.ctx.state !== 'running' && this.ctx.state !== 'closed') this.ctx.resume?.().catch?.(() => {});
       return;
     }
     const AC = window.AudioContext || window.webkitAudioContext;

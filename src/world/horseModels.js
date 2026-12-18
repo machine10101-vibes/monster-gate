@@ -91,7 +91,7 @@ const LOOKS = {
 };
 for (const id of CREST_KINDS) LOOKS[id] = { id, alpha: true, crest: true, ...CREST_LOOKS[id] };
 /** The look of a kind; anything unknown is the riding horse. */
-const lookOf = (kind) => (Object.hasOwn(LOOKS, kind) ? LOOKS[kind] : LOOKS.horse);
+const lookOf = (kind) => (Object.prototype.hasOwnProperty.call(LOOKS, kind) ? LOOKS[kind] : LOOKS.horse);
 
 /** A rig whose painters may flag a colour GLOW: that voxel is drawn unlit. */
 class HorseRig extends LeanRig {
