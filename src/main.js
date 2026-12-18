@@ -362,6 +362,10 @@ function faultWhere(err) {
   return m ? ` (${m[1]}:${m[2]}${m[3] ? ':' + m[3] : ''})` : '';
 }
 
+/** How often an open page asks Pages for a newer build, and how soon it retries while the hunter is typing. */
+const BUILD_CHECK_MS = 3 * 60 * 1000;
+const BUILD_RETRY_MS = 20 * 1000;
+
 class Game {
   constructor() {
     this.canvas = document.getElementById('game');
@@ -396,6 +400,7 @@ class Game {
     this.input.onPrimary = (x, y) => { if (this.started && !this.uiBlocking) this.targeting.clickSelect(x, y); };
     this.hud.layoutHud();
     this.syncPublishedBuild();
+    this.watchPublishedBuild();
     this.time = 0;
     this.hitstopT = 0;
     this.worldHold = new WorldHold(this);
@@ -1777,6 +1782,8 @@ class Game {
     this.hideWorldAuth();
     this.character = null;
     this.charSelect?.open?.();
+    // A build published during the hunt loads now, so the lineup is drawn with the newest armor.
+    this.syncPublishedBuild();
     return !!this.charSelect?.active;
   }
 
@@ -2312,31 +2319,80 @@ class Game {
     document.getElementById('wallet-unlinked-email')?.focus();
   }
 
+  /**
+   * Asks Pages which build is published. A page left open (a tab, the installed app) checks again every few
+   * minutes and whenever it comes back into view, so title and character select never keep drawing the
+   * hunters, armor and world with an older build's code. A hunt is never interrupted: it gets the reload button.
+   */
   syncPublishedBuild() {
+    if (this.buildCheckBusy) return;
+    this.buildCheckBusy = true;
     const href = new URL('version.json', new URL(import.meta.env.BASE_URL || '/', location.origin));
     href.searchParams.set('t', String(Date.now()));
     fetch(href.toString(), { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((v) => {
       const remote = String(v?.build || '').trim();
       if (!remote || remote === BUILD_ID) return;
-      const u = new URL(location.href);
       const hunting = !!(window.__mgHuntStarted || document.body?.classList.contains('hunting') || this.started);
       if (hunting) {
         window.__mgPendingBuild = remote;
         this.offerBuildReload(remote);
         return;
       }
-      // Fastly ignores ?mgb=, so a replace after the first one is the same
-      // stale object. Stay on the title screen and wait (MG-SYS-11).
-      if (u.searchParams.has('mgb')) {
-        this.showStaleBuildNotice();
-        return;
-      }
+      this.applyPublishedBuild(remote);
+    }).catch(() => {}).finally(() => { this.buildCheckBusy = false; });
+  }
+
+  /** Title or character select: load the published build now, unless the hunter is typing or making a character. */
+  applyPublishedBuild(remote) {
+    if (!this.canAutoUpdateBuild()) {
+      // Try again shortly rather than throw away what is being typed.
+      clearTimeout(this.buildRetryTimer);
+      this.buildRetryTimer = setTimeout(() => this.syncPublishedBuild(), BUILD_RETRY_MS);
+      return;
+    }
+    const u = new URL(location.href);
+    // Fastly ignores ?mgb=, so a replace for this same build may land on the same stale page.
+    // Stay put and wait (MG-SYS-11). A newer build than the one already asked for still loads.
+    if (u.searchParams.get('mgb') === remote) {
+      this.showStaleBuildNotice();
+      return;
+    }
+    const go = () => {
       if (typeof window.__mgApplyBuildReload === 'function') window.__mgApplyBuildReload(remote);
       else {
         u.searchParams.set('mgb', remote);
         location.replace(u.toString());
       }
-    }).catch(() => {});
+    };
+    if (this.charSelect?.active && this.roster) {
+      // Every hunter on the roster is kept on this device and sent to the account first.
+      try { this.roster.save(); } catch { /* the local copy is already saved */ }
+      Promise.resolve(flushCloud()).catch(() => {}).finally(go);
+      return;
+    }
+    go();
+  }
+
+  canAutoUpdateBuild() {
+    if (this.charSelect?.active && this.charSelect.mode === 'create') return false;
+    const el = typeof document !== 'undefined' ? document.activeElement : null;
+    if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return false;
+    return true;
+  }
+
+  /** Re-check the published build while the page stays open. */
+  watchPublishedBuild() {
+    if (this.buildWatchTimer || typeof window === 'undefined') return;
+    let last = Date.now();
+    const check = (minGap) => {
+      if (document.visibilityState === 'hidden' || Date.now() - last < minGap) return;
+      last = Date.now();
+      this.syncPublishedBuild();
+    };
+    this.buildWatchTimer = setInterval(() => check(0), BUILD_CHECK_MS);
+    // Coming back to the tab or the installed app asks at once (at most every 30 seconds).
+    document.addEventListener('visibilitychange', () => check(30_000));
+    window.addEventListener('focus', () => check(30_000));
   }
 
   showStaleBuildNotice() {
