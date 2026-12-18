@@ -15,6 +15,7 @@ import { runeShield } from './armorRune.js';
 import { dragoniteShield } from './armorDragonite.js';
 import { jungleWeapons, jungleShield, jungleBook, JUNGLE_DUAL, JUNGLE_TALL, JUNGLE_EDGE, JUNGLE_SHIELD_SETS, JUNGLE_BOOK_SETS } from './weaponsJungle.js';
 import { METALS, METAL_SET_IDS } from '../data/metals.js';
+import { alloyArmor, alloyShield } from './armorAlloys.js';
 import { GEAR } from '../data/catalog.js';
 import { budgeWeapons } from './weaponsBudge.js';
 import { duskWeapons } from './weaponsDusk.js';
@@ -30,6 +31,7 @@ import { bellWeapons, BELL_THEME, bellwardenClawVoxels, bellwardenKnellVoxels } 
 import { metalHandHammer, monsterHandHammers } from './handHammers.js';
 import { metalDagger, monsterDaggers, MONSTER_DAGGERS } from './daggers.js';
 import { metalGreatsword } from './greatswordsMetal.js';
+import { greyrockArmor, greyrockShield } from './armorGreyrock.js';
 import { legendGreatswords, LEGEND_GREATSWORDS } from './greatswordsLegend.js';
 import { rexWeapons } from './weaponsRex.js';
 import { kingAxeVoxels } from './weaponsKing.js';
@@ -1463,7 +1465,9 @@ const themeOf = (setId) => {
 
 /** Flat shield (face up on +y), 48 wide and deep with raised rim, boss and relief. */
 export function buildShieldModel(setId) {
+  if (Object.prototype.hasOwnProperty.call(greyrockArmor, setId)) return greyrockShield(ctx(), setId);
   if (setId === 'demonset') return demonShieldVoxels();
+  if (Object.prototype.hasOwnProperty.call(alloyArmor, setId)) return alloyShield(ctx(), setId);
   if (JUNGLE_SHIELD_SETS.has(setId)) return jungleShield(KIT, setId);
   const own = trophyShield(KIT, setId);
   if (own) return own;

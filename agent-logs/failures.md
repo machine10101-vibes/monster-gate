@@ -7,6 +7,22 @@
 - 11:19 UTC, iteration 2. All six Rune checks passed, including the fitted guard, torso bounds and rim inscription.
 
 - 11:20 UTC, local verification. The Node options preflight returned `node: --test-concurrency= is not allowed in NODE_OPTIONS`. The environment flag is restricted. Passed the worker count directly to the test runner and confirmed that the full suite started.
+### 2026-12-13 20:37 UTC · Darksycle armor · baseline / iteration 1
+
+- Probed each original piece on an empty slot grid. Face-connected components exceeded one for Duskscale head/arms/legs (9/4/2), Duskhide head/arms/legs (6/4/3) and Gloomweave head/chest (5/6). One hood write was outside the grid. Isolated tips and bands relied on neighboring equipment or diagonal contact.
+- Rebuilt the trim with continuous bases and fitted the hood to the grid. All 15 pieces now paint a single component each with no out-of-bounds writes.
+
+### 2026-12-13 20:40 UTC · Darksycle armor · iteration 1 → 2
+
+- Focused armor tests, 15/16. AssertionError [ERR_ASSERTION]: darkcloth covers the belt buckle (tests/monster-armor.test.js:67). A recessed center pleat at z=14 left four cells empty behind the clasp at z=16. Filled z=15 under the clasp to cover the underlying belt. Reran the same three files, 16/16 pass. Connectivity, slot boundaries and grid bounds remain valid.
+
+### 2026-12-13 20:43 UTC · Darksycle armor · iteration 2 · optional catalog preview
+
+- Tried a supplemental local WebGL thumbnail sheet after rendering the full outfits. Playwright reported "/usr/bin/chromium: 153: exec: /usr/lib/chromium/chromium: not found" (exit 127). The launcher exists but its browser directory is empty. Checked for a separate installed browser to retry, none found. No browser claim. The 11 matched studio comparisons and rig tests use the actual game geometry.
+### 2026-12-14 UTC · Steel and mithril armor
+
+- 05:55 UTC, iteration 1. Counting shared faces after the HD rounding pass found 5 components in the steel chest, 9 in the mithril chest and 5 in each mithril upper arm. Sharp corners on broad plates and a narrow connection at the raised shoulder tips left exposed edges. The narrow mithril wrist also left 6 components on the open hand, compared with 3 on the original. To keep the new trim attached, bevel the plates before rounding and widen the shoulder and cuff bases.
+- 05:56 UTC, iteration 2. After the changes every body piece, closed gauntlet and shield had a single component. The open hands of both sets now match the original sculpt with two diagonal joins along the thumb. Verified the same thumb positions on the baseline. Left the shared hand model unchanged.
 
 ### 2026-12-13 06:10 UTC · Volcanum armor · review notes
 
@@ -2200,6 +2216,9 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - About 10:55 UTC, iteration 4. Run 5: Ann was dead at the start and the backstab sent `[35,35]`. Root cause, harness only: a monster killed the level 1 hunter at 2 fps, and Vanish, smoke and timers from the cast loop were still on. Retry: invulnerable test hunter, all Rogue state cleared before the backstab step. Outcome: `sent: [10,19]`, the server's slime at 0 of 27 health, Bea received `stab`.
 - About 11:05 UTC, iteration 4. Found while reading run 3: masteries and backstab went by the selected hotbar slot only, so a Rogue with a potion slot selected would cast skills without them. Fix: `rogueWeapon()` falls back to the equipped weapon when the hand holds no weapon (test added).
 - Review of the latest failures: three of these were harness state passing for game state (debug saves frozen, leftover buffs, a forced class id). Same lesson as the token-horse run: check that each harness step took effect before reading the other client. Proposed improvement (needs approval): add a line to `agent-logs/team-workflow.md` that browser checks of a class must create the hunter with saves unfrozen and assert `progress.classId` and the equipped weapon before testing anything else.
+### 2026-12-17 11:05 UTC · Mount detail · iteration 1
+
+- Visual inspection of the Alpha with the new tack showed a sparse tail and a flank badge partially covered by the thigh. The new locks left gaps and the badge sat too far back. Iteration 2 added a continuous lower layer and moved the badge up and forward. Re-rendering the same pose confirmed a fuller tail and clearer badge.
 
 ### 2026-12-17 UTC · Gold mining level 30 · iteration 1
 
@@ -2284,3 +2303,22 @@ Improvement proposal: add a repository snapshot materialization command to the t
 
 - 07:01 UTC, iteration 1. Chromium reported “Page.wait_for_function: Target crashed” during local loading alongside the full test suite and rendering. Cause unknown. Retried in a fresh browser after the main image renders finished. The High graphics guest session passed movement, roll, attack with shield and Mira's quest.
 2026-12-17 07:01 UTC, implementation iteration 1. Two scratch probes returned “Killed” (137), including a retry with the build and test commands stopped. Exact process termination cause unknown. A compact buffer comparison exposed “AssertionError [ERR_ASSERTION]: irononehammer”. The scratch list counted the Squire alias in the unchanged group. Comparing distinct held IDs outside the nine targets resolved the misclassification. This passed with no product changes.
+### 2026-12-12 14:10 UTC · Unbreakable Greatsword · iteration 1
+
+- Loading the held mesh raised ERR_MODULE_NOT_FOUND for hunterHead.js. The cached project lacked newer hero files. Synced the source against a29e0b5 and exported the original and revised meshes with buildHeld.
+- The local build raised ERR_MODULE_NOT_FOUND for node_modules/vite/dist/node/cli.js. The scratch copy excluded nested dist folders. Restored the installed dependency files and the production build passed.
+- Baseline tests reported “video URL must change when the clip changes” and “public/site/worldmap.jpg exists”. The scratch copy had stale or missing media. Restored the original binary files by hash from a29e0b5, without changing the game assets. All 43 focused checks passed.
+- The render preview reported “Failed to denoise, build has no OpenImageDenoise support”. The renderer lacks the optional denoiser. Increased sampling instead and verified the preview. Spaced the top amber facet further from the tip after the initial silhouette review.
+### 2026-12-12 14:36 UTC · Volcanum’s Greatsword · design iteration 1
+
+- The original mesh had three connected components of 8,502, 2 and 2 cells. Two horn tips only touched the rest diagonally. Integrated spires restored a single connected component of 13,498 cells. The first detailed draft used 111,124 triangles, above the baseline of 68,278. The existing greedy mesher removes buried faces and combines flat regions with identical shading. With that opt-in and the revised sculpt the model uses 59,762 triangles.
+
+### 2026-12-12 14:44 UTC · Volcanum’s Greatsword · tester iteration 1
+
+- The local pose probe reported “AssertionError [ERR_ASSERTION]: 0 !== 1” while counting back slot children. It held a reference to the old model that setArmor replaced. The retry read player.model after the armor change and checked its identity each frame. One carried sword was present. The corrected probe passed all 256 frames with 252 distinct transforms. No game code changed.
+## 2026-12-14 · Copper and iron armor
+- 04:58 UTC, iteration 1. Compared the raised shield relief to the original grid. Expected 8 occupied layers, measured 9. The boss was a layer too high. Lowered the relief and inset the rays to keep both shields within their existing mounts. Both now measure 44 × 8 × 46 occupied cells.
+- 05:02 UTC, iteration 1. The focused suite returned 29/30 with `raptorsaber step 1 frame 0: primary grip enters chest` in weapon-rig.test.js. The iron hem extended to −0.24 instead of −0.09 and both breastplates projected to 0.27 instead of 0.21. Iteration 2 moved the trim and hem inside the original bounds for animation clearance. All 30 checks passed on rerun, followed by the new standard and HD torso regression. No rig or animation changes.
+- 05:04 UTC, iteration 2. In the assembled rear preview the tapered end of the iron shield pointed up at the head. The back and wrist mounts transform local +Z to opposite directions, which was invisible on the old round shield. Iteration 3 rolls just the iron back mount a half turn about its local normal. Both previews and the three Greyrock tests now show the point facing down.
+- 05:05 UTC, iteration 3. Mixed-tier check found that copper and iron legs started at row 12 but other metal boots end at row 9. The two missing rows showed trousers and the reciprocal combination overlapped. The split followed the knee joint instead of the original smithable metal boundary. Iteration 4 restores the boundary at row 10 and tests the seam. All three Greyrock checks pass.
+- 05:07 UTC, tester retry for iteration 3 on iteration 4. The row-12 probe found 169 differing cells in each of the 28 combinations of copper or iron with a higher metal. The higher metal painters assign rows 10–11 to the legs. Rechecked against the original row-10 split after 6cd80cf. All 32 pairings involving copper or iron matched the intended leg and boot rows exactly.

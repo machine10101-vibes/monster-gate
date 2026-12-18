@@ -315,7 +315,7 @@ test('online gathering grants an authoritative item and skill XP before depletin
 
   const row = await srv.persist.loadCharacter(ANN);
   assert.equal(row.state.goods.copper_ore, 1);
-  assert.equal(row.state.xp.mining, 17.5);
+  assert.equal(row.state.xp.mining, 11);
   assert.equal(srv.world.byNode.get(node.id).ready, false);
 
   ws.send(encode('gather', { id: node.id }));
@@ -369,7 +369,7 @@ test('gathering adds to what is saved: three ores are three ores and three times
   }
   const row = await srv.persist.loadCharacter(ANN);
   assert.equal(row.state.goods.copper_ore, 3);
-  assert.equal(row.state.xp.mining, 52.5);
+  assert.equal(row.state.xp.mining, 33);
   ws.close();
   await srv.close();
 });
@@ -406,11 +406,11 @@ test('every character of an account has its own World 1 record', async () => {
   const first = await srv.persist.loadCharacter(ANN);
   assert.equal(first.name, 'Ann');
   assert.equal(first.state.goods.copper_ore, 2);
-  assert.equal(first.state.xp.mining, 35);
+  assert.equal(first.state.xp.mining, 22);
   const second = await srv.persist.loadCharacter(characterRecordId(ANN, 'Bea', 'Ann'));
   assert.equal(second.name, 'Bea');
   assert.equal(second.state.goods.copper_ore, 1);
-  assert.equal(second.state.xp.mining, 17.5);
+  assert.equal(second.state.xp.mining, 11);
   await srv.close();
 });
 

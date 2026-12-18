@@ -127,9 +127,15 @@ export function essenceText(list) {
   return list.map((c) => `${c.n} ${c.name}`).join(', ');
 }
 
+/**
+ * Scales every Enchanting award (binding here, disenchanting in disenchant.js) onto the shared skill pace
+ * (src/data/skillXp.js, tools/progression-audit.mjs).
+ */
+export const ENCHANT_XP_SCALE = 0.39;
+
 /** Enchanting experience for binding an enchantment once. */
 export function applyXp(e) {
-  return Math.round(12 + e.level * 4 + e.level * e.level * 0.35);
+  return Math.max(1, Math.round((12 + e.level * 4 + e.level * e.level * 0.35) * ENCHANT_XP_SCALE));
 }
 
 /** Whether an enchantment can go on a catalog gear piece. */

@@ -71,14 +71,14 @@ test('bespoke sets never paint black holes and cover the hunter belt, sleeves an
 });
 
 // Paint on empty grids so the body, an adjoining slot or a trophy cannot hide loose trim.
-test('Budge Dragon pieces fit their own slots and form one face-connected shape', () => {
+test('Budge Dragon and Darksycle pieces fit their own slots and form one face-connected shape', () => {
   class CheckedModel extends VoxelModel {
     set(x, y, z, color, glow) {
       assert.ok(this.inside(x, y, z), `outside grid at ${x},${y},${z}`);
       super.set(x, y, z, color, glow);
     }
   }
-  for (const id of ['budgeset', 'budgeleather', 'budgecloth']) {
+  for (const id of ['budgeset', 'budgeleather', 'budgecloth', 'darksyceset', 'darkleather', 'darkcloth']) {
     const p = painterFor(id);
     const helm = new CheckedModel(20, 24, 20);
     const chest = new CheckedModel(26, 56, 18);
