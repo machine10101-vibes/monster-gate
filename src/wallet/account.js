@@ -9,6 +9,7 @@
 import { readStaffRole } from '../admin/gate.js';
 import { ACCOUNT_SESSION_TAKEN } from '../../supabase/functions/_shared/accountSession.js';
 import { pendingReferralCode } from '../referral/capture.js';
+import { uuid } from '../engine/uuid.js';
 
 const BOOK_KEY = 'monster-gate-accounts-v1';
 const SESSION_KEY = 'monster-gate-account-session';
@@ -203,7 +204,7 @@ async function createLocal(email, password) {
   if (book[email]) throw fail('exists', 'That email already has an account. Sign in instead.');
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const hash = await hashPassword(password, salt, HASH_ITERS);
-  const userId = crypto.randomUUID();
+  const userId = uuid();
   book[email] = { userId, salt: bytesToHex(salt), hash: bytesToHex(hash), iter: HASH_ITERS };
   writeBook(book);
   return saveAccount({ kind: 'email', email, userId, at: Date.now() });

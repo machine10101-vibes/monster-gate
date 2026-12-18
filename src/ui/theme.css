@@ -382,7 +382,10 @@ h1 em,
   #title .title-inner {
     max-height: calc(100dvh - 16px);
     padding: 16px 18px 16px;
-    overflow: hidden;
+    /* A landscape iPhone SE is 320px tall: the card scrolls so Create an account stays reachable. */
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
   #title h1 {
     margin: 2px 0 6px;
@@ -921,6 +924,15 @@ body.touch #top-left:has(#quest.open) {
   cursor: pointer;
   pointer-events: auto;
   text-align: left;
+}
+/* The header is 14px tall; on a phone it gets a taller invisible hit area, not a taller look. */
+body.touch #quest .q-head {
+  position: relative;
+}
+body.touch #quest .q-head::after {
+  content: '';
+  position: absolute;
+  inset: -8px 0;
 }
 #quest .q-title {
   margin: 0;

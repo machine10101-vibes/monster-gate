@@ -2478,6 +2478,7 @@ class Game {
     document.addEventListener('visibilitychange', () => {
       this.last = performance.now();
       if (document.hidden) this.checkpointTabClose();
+      else if (this.audio.ctx) this.audio.unlock();
     });
     window.addEventListener('online', () => {
       this.autosaveCloud();
@@ -2492,7 +2493,10 @@ class Game {
     window.addEventListener('pagehide', () => {
       this.checkpointTabClose();
     });
-    document.addEventListener('pointerdown', () => this.audio.unlock(), { once: true });
+    // Every touch, not only the first: iOS suspends sound on lock and app switch, and only a gesture resumes it.
+    for (const ev of ['pointerdown', 'touchend', 'keydown']) {
+      document.addEventListener(ev, () => this.audio.unlock(), { passive: true });
+    }
   }
 
   toggleFullscreen() {

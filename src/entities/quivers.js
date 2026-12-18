@@ -15,7 +15,7 @@ export const QUIVER_LOOK = {
 
 /** The look of a quiver id, or null: ids arrive from other hunters, so only the table's own entries count. */
 export function quiverLook(id) {
-  return typeof id === 'string' && Object.hasOwn(QUIVER_LOOK, id) ? QUIVER_LOOK[id] : null;
+  return typeof id === 'string' && Object.prototype.hasOwnProperty.call(QUIVER_LOOK, id) ? QUIVER_LOOK[id] : null;
 }
 
 /** The mouth's rim and the foot of the birch base, in voxels from the middle of the tube. */
