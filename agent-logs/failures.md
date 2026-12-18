@@ -2372,3 +2372,12 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Root cause: the commands were chained with `&&` after the Python step only partly; `git add` ran in a separate statement after the failed script.
 - Retry reason: deleted the three marker lines in each file (keeping both sides), checked none remained, amended the commit.
 - Outcome: logs clean before any push; all checks re-run on the amended commit.
+
+### 2026-12-18 — PR #657 CI never started: main moved after my merge
+- Task: mount button on desktop (release).
+- Iteration: 1/6 (release).
+- Attempted approach: merged origin/main (#655), pushed, opened PR #657 and polled check-runs for `test-and-build` and `verify`.
+- Exact error: after 10 minutes only `Supabase Preview=completed/skipped`; the PR showed `mergeable_state: dirty`, `mergeable: false`.
+- Root cause: #656 landed on main between my merge and the PR. It also appended to `agent-logs/progress.md`, so the PR conflicted, and the pull_request workflows do not run on a conflicting PR.
+- Retry reason: merged origin/main again, keeping both log entries; re-ran `npm test` (2208/2208), the build and smoke; pushed.
+- Outcome: CI started on `a5355c01`. Lesson: check the PR's `mergeable_state` right after opening it, not only check-runs.

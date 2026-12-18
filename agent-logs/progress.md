@@ -5172,3 +5172,10 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
     - The Y key behaves the same.
     - A phone client keeps `#mb-mount` hidden.
 - Client only: no World 1 or admin function deploy needed.
+- Released 2026-12-18:
+  - PR #657 squash-merged as `721e8b9d`. CI before merge: test-and-build and verify passed on `a5355c01`. The first push stalled because the PR conflicted with #656; see failures.md.
+  - On the merge commit: build-and-publish, verify and Supabase Preview passed.
+  - Pages: gh-pages `0a109365` published at 12:37 UTC; version.json shows `721e8b9`.
+  - The published `play/index.html` has `#mb-mount`, and `assets/index-DWKRTvv6.css` has the touch rule.
+  - No World 1 or admin function deploy (client only).
+  - Not checked on the live site: the sandbox cannot reach monstergate.online.
