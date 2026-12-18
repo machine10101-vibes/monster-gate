@@ -17,7 +17,7 @@ import { SKY } from '../data/skyrend.js';
 import { QUAG } from '../data/quagmaw.js';
 import { GRIM } from '../data/grimthresh.js';
 import { SOBEK } from '../data/sobekar.js';
-import { slateHide, spineBone, scute } from './weaponsSobek.js';
+import { slateHide, spineBone, scute, sailFin } from './weaponsSobek.js';
 import { HOLY, DEMON } from '../data/knights.js';
 import { TIDE } from './weaponsGrand.js';
 import { J, lerp, shade, mix, hash3, vnoise, sweep, curve, tube, horn, crystal, eyeGem, pathBlade, scaleCol, spiralGrip, scaleGrip } from './monsterKit.js';
@@ -588,12 +588,11 @@ function gaffDagger(K) {
     if (x + 0.5 > p[0] + rad(t) * 0.45) return J(SOBEK.clawHi, x, y, z, 476, 0.03);
     return J(Math.floor(t * 18) % 5 === 0 ? SOBEK.clawLo : SOBEK.claw, x, y, z, 477, 0.035);
   }, false, 0.55);
-  // A fin of sail down the back of the claw: three bone spines and the membrane between, barred in blue.
-  for (let i = 0; i < 3; i++) {
-    const t = 0.12 + i * 0.16;
-    const p = path(t);
-    spur(c, [p[0] - rad(t) + 1, p[2]], [p[0] - rad(t) - 3, p[2] - 0.5], [p[0] - rad(t) - 5.5 + i * 0.6, p[2] - 2.5], 1.5, SOBEK.sailBar, i === 1 ? SOBEK.sail : SOBEK.sailMid, SOBEK.boneHi);
-  }
+  // A fin of sail down the back of the claw: bone spines and the membrane between, barred in blue.
+  sailFin(c, {
+    base: (s) => { const t = 0.08 + s * 0.44; const p = path(t); return [p[0] - rad(t) + 1.2, 0, p[2]]; },
+    up: [-1, 0, 0.12], h: (s) => 2.5 + 4.8 * Math.sin(Math.PI * (0.12 + s * 0.88)) ** 0.8, n: 4, len: 17, thick: [0, -1, 0], spots: false, over: 0.6, r: 0.9, seed: 479,
+  });
   // Teal crest feathers bound at the guard.
   ruff(c, G1 + 1, 2.2, 3.2, [SOBEK.crestLo, SOBEK.crest, SOBEK.crest, SOBEK.crestHi], 478);
   K.ringAt(c, G1 + 1, 2.2, SOBEK.boneHi, 3);

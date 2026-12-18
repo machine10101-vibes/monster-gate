@@ -2419,6 +2419,17 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Outcome: merged run 2224/2225, then `tests/budge-nest.test.js` passes with the list updated.
 - Reflection (last 10–20 entries): pinned lists in older tests (den list, landing ids, greatsword and trophy counts) have now tripped new-content work several times. Suggestion, for owner approval: add a note to AGENTS.md that new dens, monsters or gear need a grep of `tests/` for pinned lists and counts in the same change.
 
+### 2026-12-18 — Sobekar gear visual pass: details that were built but never seen
+- Task: second visual pass on the Sobekar weapons and armor.
+- Iteration: 1/6 to 3/6.
+- Attempted approach: recolour and retexture the armor, then compare render sheets.
+- Exact error: none thrown. In the renders the knee eyes and toe claws did not appear, and my first new scute texture brought the speckle back on the belt.
+- Root cause: (1) trophy sculpts use 0.01 units against the body's 0.03, so the knee eye at z 12 and the toe claws at z 12–24 sat inside the leg; (2) `riverEye` painted its socket in front of the eye as well as behind it; (3) my scute texture alternated per voxel (a checkerboard).
+- Retry reason: move the sculpts out past the leg surface, keep the socket behind the eye, make the scute lapped rows.
+- Outcome: eyes and claws show; belt and scutes read as lapped plates.
+- Reported by the weapons worktree (fixed there before commit): quiver rim pass repainted the arrow fletchings bone white (limited to the two rim rows); two crossed grip strands read as a checkerboard (one strand); claws and quills read pale because the light colour covered most of the surface (coloured by position along the claw; russet shafts).
+- Reflection (last 10–20 entries): three of the recent entries are "a detail was built but not visible, or a texture read as noise". Suggestion, for owner approval: add to the team workflow that new gear is judged from close-up render sheets (front, side, back) before the first commit, not from small catalogue tiles.
+
 ## 2026-12-18 15:33 UTC — Battle Raptor checks
 
 - Iteration 1. Partial workspace refresh returned "Cannot read properties of undefined (reading 'replace')" and Vite reported "setLedgerSkills is not exported" from the older ledger. Restored source and shared modules from the Saurian Gate branch. Build passed.
