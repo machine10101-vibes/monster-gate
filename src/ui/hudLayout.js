@@ -48,6 +48,35 @@ export function fitMenuButtons(h, { touch = false, count = MENU_COUNT, pad = 12 
   return { size, gap: Math.max(0, gap), colW, height, cols, rows };
 }
 
+/**
+ * Landscape phones smaller than a typical Android phone in Chrome (863x360 CSS px, the screen the HUD
+ * was tuned on) get the same HUD, scaled down, instead of the same-size controls squeezed together.
+ * iPhone Safari loses width to its toolbar and the notch: an iPhone 15 Pro gets 734x343.
+ * Never below 0.8, so buttons stay easy to tap.
+ */
+export const PHONE_REF = { w: 863, h: 360 };
+export const PHONE_MIN_SCALE = 0.8;
+export function phoneHudScale({ w, h, touch }) {
+  if (!touch || h > 500 || w <= h) return 1;
+  const s = Math.min(1, w / PHONE_REF.w, h / PHONE_REF.h);
+  return Math.round(Math.max(PHONE_MIN_SCALE, s) * 1000) / 1000;
+}
+
+/** Menu button sizes at a HUD scale below 1. */
+export function scaleMenu(menu, ui = 1) {
+  if (!(ui < 1)) return menu;
+  const size = Math.round(menu.size * ui);
+  const gap = Math.max(0, Math.round(menu.gap * ui));
+  const gaps = Math.max(0, menu.rows - 1);
+  return {
+    ...menu,
+    size,
+    gap,
+    colW: size * menu.cols + (menu.cols > 1 ? gap : 0),
+    height: size * menu.rows + gap * gaps,
+  };
+}
+
 export function rect(id, x, y, w, h) {
   return { id, x, y, w, h };
 }
@@ -303,7 +332,8 @@ export function hudRects(vp, { questOpen = false } = {}) {
   const h = vp.h;
   const touch = !!vp.touch;
   const short = h <= 500;
-  const menu = fitMenuButtons(h, { touch });
+  const s = vp.ui > 0 && vp.ui < 1 ? vp.ui : 1;
+  const menu = scaleMenu(fitMenuButtons(h, { touch }), s);
   const colX = w - MENU_INSET - menu.colW;
 
   const mmScale = touch ? 0.78 : 1;
@@ -317,7 +347,7 @@ export function hudRects(vp, { questOpen = false } = {}) {
   const hunter = rect('hunter', 12, 10, touch ? 200 : 266, touch ? 72 : 94);
   const quest = rect('quest', hunter.x, hunter.y + hunter.h + 8, questW, questH);
 
-  const hotScale = touch ? (short ? 0.78 : 0.86) : 1;
+  const hotScale = (touch ? (short ? 0.78 : 0.86) : 1) * s;
   const clusterW = (short && touch ? 460 : 520) * hotScale;
   const clusterH = touch ? 86 * hotScale : 190;
   const hotShift = short && touch ? 36 : 0;
@@ -386,8 +416,9 @@ export function dialogClearance(vp) {
 }
 
 export function applyHudLayout(el, vp) {
-  if (!el?.style) return fitMenuButtons(vp.h, { touch: vp.touch });
-  const menu = fitMenuButtons(vp.h, { touch: vp.touch });
+  const ui = vp.ui > 0 && vp.ui < 1 ? vp.ui : 1;
+  if (!el?.style) return scaleMenu(fitMenuButtons(vp.h, { touch: vp.touch }), ui);
+  const menu = scaleMenu(fitMenuButtons(vp.h, { touch: vp.touch }), ui);
   const rects = hudRects(vp);
   const clear = dialogClearance(vp);
   const menuBottom = Math.max(6, vp.h - (rects.menu.y + rects.menu.h));

@@ -45,6 +45,7 @@ import { exchangeAreaName } from './world/exchange.js';
 import { attachSocial } from './social/index.js';
 import { createAmbient, npcDetail } from './entities/ambient.js';
 import { HUD, ITEMS, POTION_SHOP } from './ui/hud.js';
+import { phoneHudScale } from './ui/hudLayout.js';
 import { FirstRun } from './ui/firstRun.js';
 import { installRuntimeFaults } from './net/runtimeFaults.js';
 import { UNOWNED_STARTER, startingHotbar } from './data/items.js';
@@ -2880,7 +2881,10 @@ class Game {
     const cw = this.renderer.domElement.width;
     const ch = this.renderer.domElement.height;
     hideUniforms.uHideRadius.value = hideRadiusPx(cw, ch);
-    const ui = Math.max(1, Math.min(1.5, h / 820));
+    // Big screens scale the HUD up; a landscape phone smaller than a typical Android phone scales it
+    // down, so an iPhone in Safari shows the same HUD as Android instead of a squeezed one.
+    const phone = phoneHudScale({ w, h, touch: !!this.input?.touch });
+    const ui = phone < 1 ? phone : Math.max(1, Math.min(1.5, h / 820));
     document.documentElement.style.setProperty('--ui', ui.toFixed(3));
     this.hud?.layoutHud?.();
   }

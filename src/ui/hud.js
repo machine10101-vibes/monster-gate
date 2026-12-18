@@ -255,6 +255,8 @@ export class HUD {
       w: appSize().w || window.innerWidth || 1280,
       h: appSize().h || window.innerHeight || 800,
       touch,
+      // Below 1 only on landscape phones smaller than the Android reference (see phoneHudScale).
+      ui: parseFloat(document.documentElement.style.getPropertyValue('--ui')) || 1,
     });
     // The layout model sizes the hotbar at --ui 1; on a tall portrait iPad it is scaled up and runs
     // under the menu column. Measure the real boxes and lift the column clear of the hotbar.
