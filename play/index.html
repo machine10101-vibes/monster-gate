@@ -40,9 +40,10 @@
         function go(build) {
           if (mine === build) return;
           var u = new URL(location.href);
-          // Fastly ignores ?t= and ?mgb=, so a second replace can land on the
-          // same stale index. One shot only; then a title-screen notice (MG-SYS-11).
-          if (u.searchParams.has('mgb')) {
+          // Fastly ignores ?t= and ?mgb=, so a second replace for the same build can
+          // land on the same stale index. One shot per build; then a title-screen notice
+          // (MG-SYS-11). A newer build than the one already asked for still loads.
+          if (u.searchParams.get('mgb') === build) {
             notice();
             return;
           }
@@ -51,7 +52,7 @@
         }
         function force(build) {
           var u = new URL(location.href);
-          if (u.searchParams.has('mgb')) {
+          if (u.searchParams.get('mgb') === build) {
             location.reload();
             return;
           }
