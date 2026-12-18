@@ -4873,3 +4873,17 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - `npm test` 2129/2129; `npm run build` ok; `node server/scripts/smoke.mjs` ok.
   - Browser (dev guest, `?debug=1`): six redesigned sets drawn before and after (`agent-logs/menu-pictures/armor-before.png`, `armor-after.png`), and the Ironhide set worn in the world for comparison. The forge with Ironhide shows the new pieces and the turning preview. The character sheet shows the hunter's own face on the real body (`character-sheet-before.png`, `character-sheet-after.png`). No page errors.
 - Not checked: the inspect window on World 1 with a second client (it uses the same viewer). Not merged or published.
+### Metal maces · 2026-12-17 UTC
+
+- Source 211dd1147daa6afa2b67078e9f9956eda90e079a on codex/metal-maces, based on 30da988. Sculpted four flanges, recessed panels, nine inlays, a laced grip and a counterweight. Gear data is unchanged. The Squire War Hammer uses the same Iron model.
+- The independent tester passed the production build, two-client smoke, 30 targeted tests, all nine connectivity probes and 144 framing checks. All 57 other hammer models matched. Triangle counts dropped from 25,428 to 23,056–24,626. In local Chromium on High, both versions passed walking, evading, attacking with the shield in hand and advancing Mira's quest. Full suite results tracked in the pull request.
+- Reflection after reviewing recent fitting failures. Compare unique held IDs using compact voxel buffer comparisons and list all catalog aliases before checking unchanged items. Verify the helper against the Squire and Iron alias and an unrelated two-handed weapon. No rule changes.
+- Awaiting visual review. No deployment.
+
+### One-handed metal hammers (PR #627) brought in · 2026-12-18 UTC
+
+- The owner pointed out the one-handed hammers were already redesigned in PR #627 (codex/metal-maces). It was never merged: still open, with a conflict against main (`mergeable_state: dirty`), so the game kept the old shared shape.
+- Merged codex/metal-maces into this branch. Conflict in `src/entities/weaponModels.js`: the Rogue's `${m.id}dagger` line sat next to #627's `metalHandHammer(KIT, m)`, so both were kept. The log conflicts kept both sides.
+- Verification:
+  - `npm test` 2130/2130 (includes `tests/metal-maces.test.js`); `npm run build` ok; smoke ok.
+  - Browser: the nine one-handed metal hammers now have #627's flanged heads and per-tier inlays (`agent-logs/menu-pictures/metal-hammers-after-627.png`). The forge shows them (`forge-one-handed-hammers-after-627.png`), and the hunter holds the same Adamite model.
