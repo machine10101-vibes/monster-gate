@@ -5130,3 +5130,9 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - `scripts/gen-roam-spots.mjs` also rewrote four `field_slime_*` rows that have nothing to do with this change. I kept the old rows and added only the eight demon rows.
 - Release: rebased onto #653 (d93ac42d). Re-run there: `npm test` 2198/2198, server 282/282, build, smoke and quest check ok.
 - Commit: on `claude/demons-1797590993`. Not merged, not published. Publishing needs a World 1 (Render) deploy as well as Pages, because server data changed.
+- 2026-12-18 merge and publish (owner said "Merge and publish"):
+  - Merged latest main (#650, #653, #654) into the branch first. Then `npm test` 2203/2203, build ok, server tests 282/282, smoke ok.
+  - PR #655, squash-merged as 43ab6792.
+  - "Build and publish GitHub Pages" run 50291051576: success.
+  - "World 1 production verification" run 50291051566: success.
+  - Live version.json was not fetched: this session's network does not allow monstergate.online.
