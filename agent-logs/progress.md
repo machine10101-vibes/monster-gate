@@ -5197,3 +5197,24 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Admin Content tab for the new monsters and gear.
   - A real 1% drop from a kill.
 - Status: on branch `claude/saurian-gate-1797601153`, pushed. Not published. The migration is not applied to production; World 1 and Pages are unchanged.
+
+
+## 2026-12-18 — Primeval Basin gear: second visual pass on weapons and armor
+- Request: "take another run at improving the visuals and detail on the weapons and armor then merge and publish".
+- Armor (`src/entities/armorSobekar.js`, `src/entities/monsterTrophies.js`):
+  - Riverking Plate: the per-voxel speckle is replaced by lapped keeled scales (four wide, four tall, brick-laid) with dark saddle bands; lapped scute pauldrons and tassets; an amber-eye belt buckle; a tongue of sail between the tassets front and back; bone ribs round the flanks. The knee eyes and toe claws were sculpted but buried inside the leg, and the eye's socket covered its own front; both now stand clear. Taller sail crest on the helm.
+  - Sickleclaw Leathers: finer lapped hide; mantle, pauldrons and a new kilt in tiers of barred russet feathers with cream tips; fang-studded harness straps; raptor-skin bracers; raptor-eye buckle.
+  - Sailweave Robes: the horizontal barrel stripes are replaced by the sail's pattern (dark spine ribs every sixth column, staggered dark blue bars, gold to red toward the hem); red-hemmed sleeves over a blue cuff; eyespot buckle; taller crest on the hood.
+- Weapons and off-hands (`weaponsSobek.js`, `handHammers.js`, `quivers.js`, `daggers.js`, `src/ui/icons.js`), done in a parallel worktree and merged:
+  - Resculpted: sword, dual hooks, spear, scythe, staff, wand, shortbow, crossbow (rewritten), one-hand maul (now the snout head), dagger, the Riverfang rare dagger (rewritten, icon redrawn) and the Riptide Quiver.
+  - Left as they were by choice: greatsword, longbow, Spinebow, Sailcrest Aegis, forged shield, codex.
+  - No stat, recipe or name changes.
+- Verification (merged tree `f950741e` plus logs):
+  - `npm test` 2225/2225; `cd server && npm test` 282/282; `npm run build` ok; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0. `npm run test:persistence` not re-run (no persistence change since its 62/62 earlier today).
+  - Render sheets viewed before and after: rack, rares, three sets front/side/back, single pieces, four worn loadouts (`agent-logs/sobekar-shots/`).
+  - Browser, solo dev guest in the den: each of the three sets dressed on the hunter with shield, quiver, bow, staff and book; no page errors.
+- Not checked:
+  - Swing trails against the new blade shapes by eye (the one-hand maul head changed most).
+  - The new gear on other players' hunters and in the character-select camp (same builder, not viewed).
+  - Forged weapon icons and the redrawn Riverfang icon as rendered in the bag.
+  - Scythe top is 1.67 m against a 1.7 m test limit.
