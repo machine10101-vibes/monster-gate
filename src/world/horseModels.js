@@ -110,11 +110,12 @@ class HorseRig extends LeanRig {
 
 /** Body cross-sections along z: [z, top, bottom, half width, squareness]. */
 const BODY_KEYS = [
-  [-99, 133, 114, 8, 2.0],
-  [-94, 141, 106, 15, 2.1],
-  [-86, 147.5, 101, 21, 2.3],
-  [-74, 151.5, 98, 25, 2.4],
-  [-60, 153, 96, 26.5, 2.5],
+  [-101, 126, 122, 3, 2.0],
+  [-98, 136, 109, 13, 2.1],
+  [-91, 144, 100, 20, 2.2],
+  [-81, 150, 95, 25, 2.25],
+  [-69, 153, 93, 27, 2.25],
+  [-58, 153, 93, 27, 2.3],
   [-46, 150.5, 92, 26.5, 2.5],
   [-32, 147.5, 85, 27.5, 2.5],
   [-16, 146, 80, 28.5, 2.5],
@@ -122,10 +123,10 @@ const BODY_KEYS = [
   [16, 146, 78.5, 27.5, 2.4],
   [30, 147, 80, 25.5, 2.3],
   [44, 146.5, 83, 23.5, 2.2],
-  [56, 142, 88, 22, 2.2],
-  [66, 134, 94, 19, 2.1],
-  [73, 124, 101, 13, 2.0],
-  [76, 114, 106, 6, 2.0],
+  [56, 142, 86, 22.5, 2.2],
+  [66, 134, 90, 19, 2.1],
+  [73, 124, 96, 13, 2.0],
+  [76, 113, 105, 5, 2.0],
 ];
 
 /** The head's frame: the poll, the axis down the face to the muzzle, and the forward-facing normal. */
@@ -193,7 +194,15 @@ function loft(R, fn) {
       const ady = Math.abs(dy);
       if (ady > 1) continue;
       const taper = dy > 0 ? 1 - 0.3 * dy * dy : 1 - 0.08 * dy * dy;
-      const wx = p.w * taper * Math.pow(1 - Math.pow(ady, p.n), 1 / p.n);
+      // Shape the skin in the section itself. Relief fades to zero at
+      // the spine and belly so no muscle ends in a separate cap.
+      const shoulder = z > 16;
+      const axis = shoulder ? 55 - (y - 117) * .66 : -73 - (y - 120) * .28;
+      const along = (y - (shoulder ? 124 : 121)) / (shoulder ? 25 : 26);
+      const across = (z - axis) / (shoulder ? 15 : 21);
+      const swell = Math.exp(-along * along - across * across);
+      const wx = (p.w * taper + (shoulder ? 3.5 : 2.2) * swell)
+        * Math.pow(1 - Math.pow(ady, p.n), 1 / p.n);
       for (let gx = fl(-wx * k); gx <= Math.ceil(wx * k); gx++) {
         const x = (gx + 0.5) / k;
         if (Math.abs(x) > wx) continue;
@@ -364,9 +373,9 @@ function sculptHorse(look) {
   const coat = (x, y, z) => {
     let tone = 0.46 + clamp((y - 112) / 46, -0.7, 0.7) * 0.42;
     // Curved light along the shoulder and haunch follows the muscle rather than the grid.
-    const sweep = z > 15 ? z - 42 + (y - 116) * 0.55 : z + 64 - (y - 100) * 0.35;
-    const muscle = clamp(1 - Math.abs(sweep) / 14, 0, 1);
-    tone += muscle * 0.18 - clamp(1 - Math.abs(sweep + 13) / 5, 0, 1) * 0.08;
+    const offset = z > 15 ? z - 55 + (y - 117) * .66 : z + 73 + (y - 120) * .28;
+    const light = Math.exp(-((offset / 13) ** 2) - ((y - 120) / 26) ** 2);
+    tone += .13 * light;
     tone += dapple(x, y, z) * 0.24;
     tone += (smooth2(x * 0.05 + z * 0.032, y * 0.05, 11) - 0.5) * 0.18;
     return coatTone(tone, x, y, z);
@@ -412,18 +421,6 @@ function sculptHorse(look) {
   loft(R, coat);
   // Withers: the ridge over the shoulder blades, in front of the saddle.
   R.ell([0, 150, 34], [9, 7.2, 16], coat);
-  for (const s of [-1, 1]) {
-    // Shoulder blades laid back from the withers to the point of the shoulder.
-    R.cap([s * 12, 148, 30], [s * 18, 114, 62], 9, 11, coat, [0.62, 1, 1]);
-    R.ell([s * 17, 113, 63], [7, 8, 7.5], coat);
-    // Triceps over the elbow, and the pectorals between the forelegs.
-    R.ell([s * 16, 106, 47], [8.5, 13, 11], coat);
-    R.ell([s * 8, 101, 66], [9, 12, 9], coat);
-    // Point of the hip, the gluteal swell of the croup and the hamstrings behind the thigh.
-    R.ell([s * 19, 141, -46], [4.2, 4.6, 7.5], coat);
-    R.ell([s * 11, 144, -64], [12, 9, 20], coat);
-    R.cap([s * 12, 132, -92], [s * 16, 106, -86], 10, 8.5, coat, [1, 1, 0.9]);
-  }
 
   /* ---------------- neck ---------------- */
   R.own('neck');
@@ -490,8 +487,25 @@ function sculptHorse(look) {
 
     // Hind leg: thigh and stifle, gaskin and hamstring, hock and cannon, then the foot.
     R.own('legB' + nm);
-    R.cap([s * 17.5, 120, -64], [s * 20, 99, -56], 12, 9.5, coat);
-    R.ell([s * 21.5, 98, -54.5], [6, 7.5, 6.5], coat); // stifle
+    // The thigh fans back into the croup and narrows into the stifle.
+    // Keep its top inside the hip through the stride.
+    for (let gy = fl(83 * K); gy < 129 * K; gy++) {
+      const y = (gy + .5) / K;
+      const t = clamp((y - 83) / 46, 0, 1);
+      const radius = Math.sqrt(4 * t * (1 - t));
+      if (!radius) continue;
+      const cx = 18 - 4 * t;
+      const cz = -63 - 5 * t + 3 * Math.sin(2 * Math.PI * t);
+      // Bury the rotating root under the flank above the stifle.
+      const width = (10 - 4 * t) * radius;
+      const length = (13 + 9 * t) * radius;
+      for (let gz = fl((cz - length) * K); gz < (cz + length) * K; gz++) {
+        const dz = ((gz + .5) / K - cz) / length;
+        const span = width * Math.sqrt(Math.max(0, 1 - dz * dz));
+        for (let gx = Math.ceil((cx - span) * K - .5); gx + .5 <= (cx + span) * K; gx++)
+          R.putG(s > 0 ? gx : -gx - 1, gy, gz, coat);
+      }
+    }
     R.cap([s * 19.5, 98, -58], [s * 15.8, 60, -83], 9.2, 5.2, hindCoat, [0.86, 1, 1.1]);
     R.ell([s * 17, 82, -74], [6.2, 12, 6.8], hindCoat); // gaskin muscle
     R.cap([s * 15.8, 80, -79], [s * 15.6, 61, -89.5], 2.6, 2.4, hindCoat); // hamstring tendon
