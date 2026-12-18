@@ -1010,7 +1010,8 @@ function riverEye(c, p, r, fangs = 8, seed = 900) {
       for (let x = Math.floor(p[0] - r - 2); x <= p[0] + r + 2; x++) {
         const d = Math.hypot(x + 0.5 - p[0], y + 0.5 - p[1], (z + 0.5 - p[2]) * 1.5);
         if (d > r + 1.6) continue;
-        if (d > r) c.set(x, y, z, scute(x, y, z, seed));
+        // The socket is a ring round and behind the eye; nothing stands in front of it.
+        if (d > r) { if (z + 0.5 <= p[2] + 0.6) c.set(x, y, z, scute(x, y, z, seed)); }
         else if (Math.abs(x + 0.5 - p[0]) < 0.8 && Math.abs(y + 0.5 - p[1]) < r * 0.75) c.set(x, y, z, SB.pupil);
         else c.set(x, y, z, d < r * 0.5 ? SB.eyeHi : SB.eye, true);
       }
@@ -1023,7 +1024,7 @@ function riverEye(c, p, r, fangs = 8, seed = 900) {
 FAMILY.sobek = {
   head(c) {
     // The sail over the crown from brow to nape, leaning back, and a fang at each temple.
-    sailFin(c, { base: (s) => [0, 25 + Math.sin(Math.PI * s) * 3, 13 - s * 28], up: [0, 1, 0], shear: [0, 0, -0.22], h: (s) => 5 + 12 * Math.sin(Math.PI * (0.1 + s * 0.9)) ** 0.8, n: 6, len: 28, thick: [-1, 0, 0], r: 1.1, seed: 910 });
+    sailFin(c, { base: (s) => [0, 25 + Math.sin(Math.PI * s) * 3, 13 - s * 28], up: [0, 1, 0], shear: [0, 0, -0.22], h: (s) => 7 + 15 * Math.sin(Math.PI * (0.1 + s * 0.9)) ** 0.8, n: 7, len: 28, thick: [-1, 0, 0], r: 1.1, seed: 910 });
     for (const s of [-1, 1]) spike(c, [s * 13, 22, 6], [s * 17, 26, 4], [s * 16, 32, -2], 1.8, S_TOOTH, { ridges: 0, seed: 915 });
   },
   back(c) {
@@ -1045,11 +1046,12 @@ FAMILY.sobek = {
     for (const y of [3, -5]) for (let a = 0; a < 16; a++) c.set(10 + Math.cos((a / 16) * Math.PI * 2) * 3, y, Math.sin((a / 16) * Math.PI * 2) * 3, a % 4 ? SB.band : SB.tooth);
   },
   knee(c) {
-    riverEye(c, [0, 0, 12], 3.4, 8, 950);
+    // Set proud of the knee cop so the eye and its fangs stand clear of the plate.
+    riverEye(c, [0, 11, 19.5], 4.4, 9, 950);
   },
   foot(c) {
     // Three black toe claws and a little fin at the heel.
-    for (const [x, l] of [[-5, 7], [0, 10], [5, 7]]) spike(c, [x, 3, 12], [x * 1.2, 5, 14 + l * 0.6], [x * 1.3, 0, 14 + l], 2, S_CLAW, { ridges: 2, seed: 960 + x });
+    for (const [x, l] of [[-14, 8], [0, 11], [14, 8]]) spike(c, [x, -8, 21], [x * 1.05, -3, 25 + l * 0.6], [x * 1.1, -11, 27 + l], 2.6, { root: SB.boneLo, body: SB.claw, tip: SB.clawLo }, { ridges: 3, seed: 960 + x, tipFrom: 0.7 });
     sailFin(c, { base: (s) => [0, 3 + s * 9, -12], up: [0, 0, -1], h: (s) => 3 + 4 * Math.sin(Math.PI * s), n: 3, len: 9, thick: [-1, 0, 0], spots: false, over: 1.5, seed: 965 });
   },
 };
@@ -1087,7 +1089,7 @@ const SET_TROPHY = {
   sobekarcloth: {
     head(c) {
       // A small fin of the sail over the crown of the hood.
-      sailFin(c, { base: (s) => [0, 26 + Math.sin(Math.PI * s) * 3, 11 - s * 24], up: [0, 1, 0], shear: [0, 0, -0.2], h: (s) => 3 + 7 * Math.sin(Math.PI * (0.1 + s * 0.9)) ** 0.8, n: 5, len: 24, thick: [-1, 0, 0], seed: 1050 });
+      sailFin(c, { base: (s) => [0, 26 + Math.sin(Math.PI * s) * 3, 11 - s * 24], up: [0, 1, 0], shear: [0, 0, -0.2], h: (s) => 5 + 11 * Math.sin(Math.PI * (0.1 + s * 0.9)) ** 0.8, n: 6, len: 24, thick: [-1, 0, 0], seed: 1050 });
     },
     back(c) {
       // A short sail between the shoulders, over the robe.

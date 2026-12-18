@@ -23,40 +23,100 @@ import { SOBEK } from '../data/sobekar.js';
 const J = (c, x, y, z, s = 0, a = 0.05) => jitter(c, a, hash3(x, y, z, s));
 const P = SOBEK;
 
-/** Slate scale plate: rows of keeled scales, a black band every seventh row. */
+const mod = (n, m) => ((n % m) + m) % m;
+
+/**
+ * Lapped river scale for the plate: rows of keeled scutes four wide and four tall, laid like brickwork. Each is
+ * shadowed along its foot where the row below tucks under it, lit along its top edge and brightest down its keel,
+ * and every fourth row is one of the dark saddle bands of his back.
+ */
 function plate(x, y, z, seed = 5000) {
-  const row = (((y + 70) % 7) + 7) % 7;
-  if (row === 0) return J(hash3(x, y, z, seed) > 0.7 ? P.bandHi : P.band, x, y, z, seed + 1, 0.04);
-  const off = y & 1 ? 1 : 0;
-  const k = (((x + z + off) % 3) + 3) % 3;
-  return J(k === 0 ? P.hideLo : k === 1 ? P.hide : hash3(x, y, z, seed + 2) > 0.6 ? P.hideHi : P.hideMid, x, y, z, seed + 3, 0.045);
+  const row = Math.floor((y + 96) / 4);
+  const v = mod(y + 96, 4);
+  const u = mod(x + z + (row & 1) * 2, 4);
+  const dark = mod(row, 4) === 0;
+  const keel = u === 2;
+  let c;
+  if (v === 0) c = dark ? P.scuteLo : u === 0 ? P.band : P.hideLo;
+  else if (u === 0) c = dark ? P.scuteLo : P.hideLo;
+  else if (v === 3) c = dark ? (keel ? P.hide : P.scuteHi) : keel ? P.hidePale : P.hideHi;
+  else if (v === 2) c = dark ? (keel ? P.scuteHi : P.scute) : keel ? P.hideHi : P.hideMid;
+  else c = dark ? P.scute : keel ? P.hideMid : P.hide;
+  return J(c, x, y, z, seed, 0.02);
 }
-/** Softer river hide for the leathers: the same banding, finer grain. */
+/** One big lapped scute on a pauldron, cuff or tasset: k is the row within the lap (0 at its foot), n its height. */
+function lap(k, n, x, y, z, seed = 5005) {
+  const c = k <= 0 ? P.scuteLo : k >= n - 1 ? P.hideHi : k === n - 2 ? P.hideMid : mod(x + z, 5) === 0 ? P.hideLo : P.hide;
+  return J(c, x, y, z, seed, 0.02);
+}
+/**
+ * Supple river hide for the leathers: the same lapped scales as the plate but finer (three wide, three tall), paler
+ * and soft-edged, with a dark saddle band every fourth row of them.
+ */
 function hide(x, y, z, seed = 5010) {
-  const row = (((y + 70) % 8) + 8) % 8;
-  if (row < 2) return J(row ? P.bandHi : P.band, x, y, z, seed, 0.04);
-  const h = hash3(x >> 1, y, z >> 1, seed + 1);
-  return J(h > 0.8 ? P.hideHi : h < 0.25 ? P.hideLo : ((x + z) & 3) === 0 ? P.hideMid : P.hide, x, y, z, seed + 2, 0.045);
+  const row = Math.floor((y + 96) / 3);
+  const v = mod(y + 96, 3);
+  const u = mod(x + z + (row & 1) * 2, 3);
+  const dark = mod(row, 4) === 0;
+  let c;
+  if (dark) c = v === 0 ? P.hideLo : v === 2 && u === 1 ? P.hideMid : P.hide;
+  else if (v === 0) c = u === 0 ? P.hide : mix(P.hide, P.hideMid, 0.55);
+  else if (v === 2) c = u === 1 ? mix(P.hideHi, P.hidePale, 0.5) : P.hideHi;
+  else c = u === 0 ? mix(P.hide, P.hideMid, 0.55) : u === 1 ? P.hideHi : P.hideMid;
+  return J(c, x, y, z, seed, 0.02);
 }
-const belly = (x, y, z, seed = 5020) => J((((y + 60) % 3) + 3) % 3 === 0 ? P.bellyLo : hash3(x >> 1, y, z, seed) > 0.7 ? P.bellyHi : P.belly, x, y, z, seed + 1, 0.04);
-const bone = (x, y, z, seed = 5030) => J(hash3(x, y >> 1, z, seed) > 0.72 ? P.boneHi : hash3(x, y, z, seed + 1) < 0.2 ? P.boneLo : P.bone, x, y, z, seed + 2, 0.035);
-const scute = (x, y, z, seed = 5040) => J(hash3(x >> 1, y >> 1, z >> 1, seed) > 0.75 ? P.scuteHi : hash3(x, y, z, seed + 1) < 0.3 ? P.scuteLo : P.scute, x, y, z, seed + 2, 0.04);
+/** Belly plates: broad bands three rows tall, lit at the top and shadowed where the next one laps. */
+const belly = (x, y, z, seed = 5020) => {
+  const v = mod(y + 96, 3);
+  return J(v === 0 ? P.bellyLo : v === 2 ? P.bellyHi : mod(x, 4) === 0 ? P.bellyLo : P.belly, x, y, z, seed + 1, 0.022);
+};
+const bone = (x, y, z, seed = 5030) => J(hash3(x, y >> 1, z, seed) > 0.72 ? P.boneHi : hash3(x, y, z, seed + 1) < 0.2 ? P.boneLo : P.bone, x, y, z, seed + 2, 0.03);
+/** Black back-scutes, lapped like the plate but smaller: three rows tall, a grey sheen along each top edge. */
+const scute = (x, y, z, seed = 5040) => {
+  const row = Math.floor((y + 96) / 3);
+  const v = mod(y + 96, 3);
+  const u = mod(x + z + (row & 1) * 2, 4);
+  return J(v === 0 || u === 0 ? P.scuteLo : v === 2 ? (u === 2 ? P.hide : P.scuteHi) : P.scute, x, y, z, seed + 2, 0.02);
+};
 const tooth = (t) => (t > 0.6 ? P.toothHi : t < 0.2 ? P.toothLo : P.tooth);
 const claw = (t) => (t > 0.8 ? P.clawHi : t < 0.15 ? P.boneLo : P.claw);
 /** A quill: russet barred in black, cream at the tip; k runs along it. */
 const quill = (k, n, seed = 0) => (k >= n - 1 ? P.quillTip : (k + seed) % 3 === 2 ? P.quillBar : (k + seed) & 1 ? P.quill : P.quillMid);
-const crest = (x, y, z, seed = 5050) => J(hash3(x, y, z, seed) > 0.7 ? P.crestHi : hash3(x, y, z, seed + 1) < 0.25 ? P.crestLo : P.crest, x, y, z, seed + 2, 0.04);
+/**
+ * A coat of raptor feathers in lapped tiers four rows deep: bright russet at the top of each tier with a paler shaft
+ * down every feather, a black bar across near its foot, and a scalloped edge of cream tips over the tier below.
+ */
+function feathers(x, y, z, seed = 5045) {
+  const shaft = mod(x + z, 2) === 0;
+  const k = mod(y + 96, 4);
+  if (k === 0) return J(shaft ? P.quillTip : P.quillBar, x, y, z, seed, 0.02);
+  if (k === 1) return J(P.quillBar, x, y, z, seed, 0.02);
+  return J(k === 2 ? (shaft ? P.quillMid : P.quill) : shaft ? P.quillHi : P.quillMid, x, y, z, seed + 1, 0.022);
+}
+/** Teal crest plumage: feathers two wide, a bright shaft and tip, deep teal between. */
+const crest = (x, y, z, seed = 5050) => {
+  const shaft = mod(x + z, 2) === 0;
+  const k = mod(y + 96 + ((x + z) >> 1), 3);
+  return J(k === 0 ? P.crestLo : shaft && k === 2 ? P.crestHi : P.crest, x, y, z, seed + 2, 0.025);
+};
 
 /**
- * Cloth cut from the sail: t runs 0 at the shoulder to 1 at the hem, flushing yellow-orange through orange to blood
- * red, with a dark blue bar every seventh row.
+ * Cloth cut from the sail: t runs 0 at the shoulder to 1 at the hem, flushing gold through orange to blood red. The
+ * dark ribs of the spines run down it every sixth column, and between them sit his dark blue bars, one across each
+ * panel with its shadow under it, staggered panel to panel as they are on the living sail.
  */
 function sail(x, y, z, t, seed = 5060) {
-  const row = (((y + 70) % 7) + 7) % 7;
-  if (row < 2) return J(hash3(x, y, z, seed) > 0.65 ? P.sailBarHi : P.sailBar, x, y, z, seed + 1, 0.03);
   const u = Math.max(0, Math.min(1, t));
   const col = u < 0.35 ? mix(P.sailHi, P.sailMid, u / 0.35) : u < 0.75 ? mix(P.sailMid, P.sail, (u - 0.35) / 0.4) : mix(P.sail, P.sailRim, (u - 0.75) / 0.25);
-  return J(col, x, y, z, seed + 2, 0.045);
+  const h = x + z;
+  const rib = mod(h, 6);
+  if (rib === 0) return J(mix(col, P.sailLo, 0.75), x, y, z, seed, 0.02);
+  const panel = Math.floor(h / 6);
+  const by = mod(y + 96 + mod(panel, 2) * 5, 10);
+  if (by === 0) return J(rib === 3 ? P.sailBarHi : P.sailBar, x, y, z, seed + 1, 0.02);
+  if (by === 1 && rib >= 2 && rib <= 4) return J(mix(col, P.sailBar, 0.55), x, y, z, seed + 1, 0.02);
+  // The membrane is lighter in the middle of each panel, where the light comes through it.
+  return J(rib === 3 ? mix(col, P.sailHi, 0.22) : col, x, y, z, seed + 2, 0.022);
 }
 /** A pale eyespot ringed in dark blue on a face of constant x (n = 0) or constant z (n = 2). */
 function eyespot(set, n, at, a0, b0, r = 1) {
@@ -138,15 +198,44 @@ function riverkingPlate(K) {
         }
         if (y % 2 === 0) for (const x of [9, 10, 15, 16]) set(x, y, 3, scute(x, y, 3, 5118));
       }
-      // Tassets: a skirt of lapped scale below the belt, front and back.
-      for (const z of [3, 15]) for (let x = 6; x <= 19; x++) for (let y = -4; y <= -1; y++) {
-        if (y === -4 && x % 3 === 0) continue;
-        set(x, y, z, plate(x, y + 1, z, 5119));
+      // Tassets: two lapped rows of scute below the belt, front and back, each hung with fangs along its foot.
+      for (const z of [3, 15]) for (let x = 6; x <= 19; x++) {
+        if (z === 15 && x >= 11 && x <= 14) continue;
+        for (let y = -6; y <= -1; y++) {
+          const k = (y + 6) % 3;
+          if (y < -3 && (x < 8 || x > 17)) continue;
+          set(x, y, z, lap(k, 3, x, y, z, 5119));
+        }
+        if (x % 2 === 0 && x >= 8 && x <= 17) set(x, -7, z, x % 4 === 0 ? P.toothHi : P.tooth);
       }
+      // A tongue of the sail hangs between the tassets: gold flushing to red, one dark bar, an eyespot, a fang at its point.
+      for (let y = -11; y <= -1; y++) {
+        const half = y < -9 ? (y + 12) * 0.5 : 2;
+        for (let x = 11; x <= 14; x++) {
+          if (Math.abs(x - 12.5) > half) continue;
+          const t = (-1 - y) / 10;
+          const c = y === -4 ? (x === 12 || x === 13 ? P.sailBarHi : P.sailBar) : mix(P.sailHi, P.sailRim, t * t);
+          set(x, y, 16, J(x === 11 || x === 14 ? mix(c, P.sailLo, 0.45) : c, x, y, 16, 5121, 0.02));
+        }
+      }
+      for (const x of [12, 13]) { set(x, -7, 17, P.sailSpot); set(x, -12, 16, P.toothHi); }
+      // The tail of the back sail runs on below the belt between the rear tassets.
+      for (let y = -9; y <= -1; y++) for (const x of [12, 13]) for (const z of [2, 1]) {
+        if (z === 1 && y < -6) continue;
+        set(x, y, z, y % 4 === 0 ? bone(x, y, z, 5123) : sail(x, y * 2 + z, z, 0.45 + (-1 - y) * 0.06, 5124));
+      }
+      // Ribs of spine bone curve round the flanks from the back plate to the belly.
+      for (const y of [8, 11, 14]) for (const x of [4, 21]) for (let z = 6; z <= 12; z++) set(x === 4 ? 3 : 22, y + (z > 10 ? -1 : 0), z, bone(x, y, z, 5122));
       shoulderTop(set, 19, (x, y, z) => scute(x, y, z, 5120));
     },
     paintArm(A, set) {
-      limb(set, 6, 17, (x, y, z) => (y === 6 || y === 16 ? bone(x, y, z, 5130) : plate(x, y, z, 5131)), 1, 12, 1, 12);
+      limb(set, 6, 17, (x, y, z) => (y === 16 ? scute(x, 2, z, 5130) : plate(x, y, z, 5131)), 1, 12, 1, 12);
+      // The wrist: a cuff of black scute with a row of fangs standing up out of it along the forearm.
+      for (let x = 1; x <= 11; x++) for (let z = 1; z <= 11; z++) {
+        if (x > 1 && x < 11 && z > 1 && z < 11) continue;
+        set(x, 6, z, scute(x, 1, z, 5129));
+        if (x === 11 && z % 3 === 0) set(12, 7, z, P.tooth);
+      }
       box(set, 1, 1, 1, 12, 6, 12, (x, y, z) => (y === 5 ? scute(x, y, z, 5132) : J(P.hideLo, x, y, z, 5133)));
       // The thumb claw: hooked out and down over the fist.
       hornCurve(set, [6.5, 7, 12.5], [6.5, 4, 16], [6.5, -1, 13.5], 1.5, claw, 10);
@@ -158,8 +247,9 @@ function riverkingPlate(K) {
         for (let z = 0; z <= 13; z++) for (let x = 0; x <= 13; x++) {
           const d = Math.hypot(x - 6.5, z - 6.5);
           if (d > r || (d < r - 2 && y < 27)) continue;
-          const lap = (y - 18) % 4;
-          set(x, y, z, y === 18 ? bone(x, y, z, 5136) : lap === 0 ? J(P.scuteLo, x, y, z, 5137) : lap === 3 ? J(P.scuteHi, x, y, z, 5138) : scute(x, y, z, 5139));
+          // Three lapped rows of scute, each lit along its top edge, over a rim of bone.
+          if (y === 18) { set(x, y, z, bone(x, y, z, 5136)); continue; }
+          set(x, y, z, lap((y - 19) % 3, 3, x, y, z, 5137));
         }
       }
       for (let x = 3; x <= 10; x++) {
@@ -170,21 +260,22 @@ function riverkingPlate(K) {
     },
     paintLeg(set, flags) {
       if (flags.legs) {
-        limb(set, 12, 24, (x, y, z) => (y === 12 || y === 23 ? bone(x, y, z, 5150) : plate(x, y + 2, z, 5151)), 1, 12, 1, 12);
-        // The knee cop: bone ringed in fangs.
+        limb(set, 12, 24, (x, y, z) => (y === 12 || y === 23 ? scute(x, y === 12 ? 1 : 2, z, 5150) : plate(x, y + 2, z, 5151)), 1, 12, 1, 12);
+        // The knee cop: a boss of black scute ringed in fangs, for the eye that rides on it (see the trophies).
         for (let y = 11; y <= 16; y++) for (let x = 3; x <= 9; x++) {
           const d = Math.hypot(x - 6, y - 13.5);
           if (d > 3.2) continue;
-          set(x, y, 12, d > 2.2 ? ((x + y) & 1 ? P.tooth : P.toothHi) : bone(x, y, 12, 5152));
+          set(x, y, 12, d > 2.2 ? ((x + y) % 2 === 0 ? P.tooth : P.boneLo) : J(P.scuteLo, x, y, 12, 5152, 0.02));
         }
       }
       if (flags.boots) {
-        limb(set, 3, 11, (x, y, z) => (y === 10 ? bone(x, y, z, 5153) : plate(x, y + 4, z, 5154)), 1, 12, 1, 12);
+        limb(set, 3, 11, (x, y, z) => (y === 10 ? scute(x, 2, z, 5153) : plate(x, y + 5, z, 5154)), 1, 12, 1, 12);
+        // A row of fangs hangs from the top of the greave down its front.
+        for (let x = 3; x <= 9; x += 3) { set(x, 9, 12, P.tooth); set(x, 8, 12, P.toothLo); }
         box(set, 0, 0, 0, 13, 3, 14, (x, y, z) => (y === 0 ? J(P.hideLo, x, y, z, 5155) : plate(x, y, z, 5156)));
-        // Three toes with black claws.
+        // Three toes; their black claws are sculpted over them (see the trophies).
         for (const x of [1, 6, 11]) {
           for (let z = 14; z <= 15; z++) for (const xx of [x, x + 1]) set(xx, 1, z, scute(xx, 1, z, 5157));
-          hornCurve(set, [x + 0.5, 1.5, 15], [x + 0.5, 2.5, 17], [x + 0.5, 0, 18], 1, claw, 6);
         }
         // A fin of sail at the heel.
         for (let y = 2; y <= 8; y++) for (const x of [6, 7]) set(x, y, 0, y % 3 === 0 ? bone(x, y, 0, 5158) : sail(x, y, 0, 0.5, 5159));
@@ -224,7 +315,13 @@ function sickleclawLeather(K) {
       bodyShell(set, 5, 18, (x, y, z) => (z >= 13 && x >= 10 && x <= 15 && y <= 15 ? belly(x, y, z, 5210) : hide(x, y, z, 5211)), 14);
       // The belly panel laced down both sides with sinew.
       for (let y = 5; y <= 15; y++) for (const x of [9, 16]) set(x, y, 15, y & 1 ? P.toothLo : J(P.hideLo, x, y, 15, 5212));
-      // A mantle of russet quills barred in black over the shoulders, longer down the back.
+      // The harness: a strap of raptor skin from each shoulder down to the belt, studded with fangs.
+      for (let y = 5; y <= 13; y++) for (const s of [-1, 1]) {
+        const x = Math.round(12.5 + s * (5.5 - (13 - y) * 0.2) - 0.5);
+        for (const xx of [x, x - s]) set(xx, y, 15, J(xx === x ? P.rapSkin : P.rapSkinLo, xx, y, 15, 5216, 0.02));
+        if (y % 3 === 0) set(x, y, 16, y % 6 === 0 ? P.toothHi : P.tooth);
+      }
+      // A mantle of russet feathers barred in black over the shoulders, longer down the back.
       for (let y = 13; y <= 21; y++)
         for (let x = 3; x <= 22; x++)
           for (let z = 1; z <= 16; z++) {
@@ -232,9 +329,17 @@ function sickleclawLeather(K) {
             const low = z < 6 ? 13 : 16;
             if (y < low || d > 1 || d < 0.55 - (y - 17) * 0.05) continue;
             if (y < 18 && ((x + z) % 3) === 0) continue;
-            const col = y === low ? P.quillTip : (y + ((x + z) >> 1)) % 3 === 0 ? P.quillBar : (x + z) & 1 ? P.quill : P.quillMid;
-            set(x, y, z, J(col, x, y, z, 5213, 0.04));
+            set(x, y, z, y === low ? J(P.quillTip, x, y, z, 5213, 0.02) : feathers(x, y, z, 5213));
           }
+      // A kilt of barred feathers hangs from the belt in two tiers, parted at the front, cream tips along its hem.
+      for (let y = -9; y <= -1; y++) {
+        const paint = (x, z) => set(x, y, z, y === -9 ? ((x + z) % 2 === 0 ? J(P.quillTip, x, y, z, 5217, 0.02) : null) : feathers(x, y + 1, z, 5217));
+        for (let x = 5; x <= 20; x++) {
+          if (!(x >= 11 && x <= 14)) paint(x, 15);
+          paint(x, 3);
+        }
+        for (const x of [4, 21]) for (let z = 4; z <= 14; z++) paint(x, z);
+      }
       // A sickle claw for a clasp at the throat, and a few teal feathers either side of it.
       hornCurve(set, [10, 17, 16], [13, 15, 17], [15, 18, 16], 1.1, (t) => (t > 0.7 ? P.sickleHi : P.sickle), 8);
       for (const x of [8, 9, 16, 17]) for (const y of [15, 16]) set(x, y, 16, crest(x, y, 16, 5214));
@@ -243,6 +348,9 @@ function sickleclawLeather(K) {
     paintArm(A, set) {
       box(set, 1, 4, 1, 12, 21, 12, (x, y, z) => (y === 4 || y === 12 ? J(P.hideLo, x, y, z, 5220) : hide(x, y, z, 5221)));
       box(set, 2, 1, 2, 11, 4, 11, (x, y, z) => J(P.rapSkinLo, x, y, z, 5222));
+      // A bracer of raptor skin over the forearm, banded top and bottom and laced with sinew down the inside.
+      box(set, 1, 5, 1, 12, 12, 12, (x, y, z) => J(y === 5 || y === 11 ? P.rapSkinLo : mod(x + z, 4) === 0 ? mix(P.rapSkin, P.rapSkinLo, 0.5) : P.rapSkin, x, y, z, 5224, 0.02));
+      for (let y = 6; y <= 10; y += 2) for (const z of [5, 7]) set(1, y, z, P.toothLo);
       // A sickle claw bound along the outside of the bracer.
       hornCurve(set, [12.5, 5, 6.5], [14, 11, 6.5], [12, 16, 8.5], 1.2, (t) => (t > 0.7 ? P.sickleHi : P.sickle), 10);
       for (const y of [6, 10]) for (let z = 5; z <= 8; z++) set(12, y, z, P.toothLo);
@@ -253,8 +361,7 @@ function sickleclawLeather(K) {
         const r = 7.2 - (y - 21) * 0.7;
         for (let z = 0; z <= 13; z++) for (let x = 0; x <= 13; x++) {
           if (Math.hypot(x - 6.5, z - 6.5) > r) continue;
-          const col = (y - 21) % 3 === 0 ? P.quillBar : (y - 21) % 3 === 1 ? P.quill : P.quillHi;
-          set(x, y, z, J(col, x, y, z, 5223, 0.04));
+          set(x, y, z, feathers(x, y, z, 5223));
         }
       }
       for (let a = 0; a < 12; a++) set(6.5 + Math.cos((a / 12) * Math.PI * 2) * 7.3, 20, 6.5 + Math.sin((a / 12) * Math.PI * 2) * 7.3, P.quillTip);
@@ -268,8 +375,8 @@ function sickleclawLeather(K) {
         for (let y = 15; y <= 23; y += 2) set(11, y, 6, y % 4 === 3 ? P.toothHi : P.tooth);
       }
       if (flags.boots) {
-        limb(set, 2, 11, (x, y, z) => (y === 10 ? J(P.quillTip, x, y, z, 5232) : hide(x, y + 3, z, 5233)), 1, 12, 1, 12);
-        box(set, 2, 0, 2, 11, 3, 14, (x, y, z) => (y === 0 ? J(P.hideLo, x, y, z, 5234) : J(P.rapSkin, x, y, z, 5235)));
+        limb(set, 2, 11, (x, y, z) => (y === 10 ? J((x + z) % 3 === 0 ? P.rapSkin : P.rapSkinLo, x, y, z, 5232, 0.02) : hide(x, y + 3, z, 5233)), 1, 12, 1, 12);
+        box(set, 2, 0, 2, 11, 3, 14, (x, y, z) => (y === 0 ? J(P.hideLo, x, y, z, 5234, 0.02) : J(y === 2 ? P.rapSkin : (x + z) % 4 === 0 ? P.rapSkinLo : mix(P.rapSkin, P.rapSkinLo, 0.4), x, y, z, 5235, 0.02)));
         // The raised sickle claw on the inner toe, and a cuff of quills.
         hornCurve(set, [3.5, 2.5, 13], [3.5, 6, 15.5], [3.5, 2, 17], 1.2, (t) => (t > 0.7 ? P.sickleHi : P.sickle), 8);
         for (let x = 1; x <= 11; x += 2) for (const z of [1, 11]) { set(x, 11, z, P.quill); set(x, 12, z + (z > 5 ? 1 : -1), P.quillBar); }
@@ -323,8 +430,8 @@ function sailweaveCloth(K) {
     },
     paintArm(A, set) {
       limb(set, 10, 21, (x, y, z) => sail(x, y, z, 0.2 + (21 - y) / 24, 5320), 3, 10, 3, 10);
-      // Wide sleeves, barred, with fang-cream cuffs.
-      box(set, 1, 5, 1, 12, 11, 12, (x, y, z) => (y === 5 ? J(P.tooth, x, y, z, 5321, 0.03) : y === 6 ? J(P.toothLo, x, y, z, 5322, 0.03) : sail(x, y, z, 0.6, 5323)));
+      // Wide sleeves with a red hem over a dark blue cuff.
+      box(set, 1, 5, 1, 12, 11, 12, (x, y, z) => (y === 5 ? J(P.sailBar, x, y, z, 5321, 0.02) : y === 6 ? J(P.sailRim, x, y, z, 5322, 0.02) : sail(x, y, z, 0.6, 5323)));
       box(set, 2, 1, 2, 11, 5, 11, (x, y, z) => J(P.hideLo, x, y, z, 5324));
       // A shoulder of teal feathers with a barred quill standing from it.
       for (let y = 20; y <= 25; y++) {
@@ -333,7 +440,7 @@ function sailweaveCloth(K) {
       }
       for (let k = 0; k < 6; k++) for (const x of [6, 7]) set(x, 25 + k * 0.8, 5 - k * 0.5, quill(k, 6, x));
       // A row of fangs hangs from each cuff, and a small sail fin runs down the back of the sleeve.
-      for (let k = 1; k <= 12; k += 2) for (const [x, z] of [[k, 1], [k, 12], [1, k], [12, k]]) set(x, 4, z, J(P.tooth, x, 4, z, 5327, 0.03));
+      for (let k = 2; k <= 11; k += 3) for (const [x, z] of [[k, 1], [k, 12], [1, k], [12, k]]) set(x, 4, z, J(P.tooth, x, 4, z, 5327, 0.02));
       for (let y = 7; y <= 16; y++) {
         const w = y < 9 || y > 14 ? 1 : 2;
         for (let x = 7 - w; x <= 6 + w; x++) set(x, y, 13, sail(x, y, 13, (16 - y) / 10, 5328));
@@ -363,7 +470,7 @@ export const sobekArmor = (K) => ({
 
 /** Each set's own upper-arm and thigh material and belt, painted under the pieces (see COVER in armorBeasts.js). */
 export const SOBEK_COVER = {
-  sobekarset: { skin: (x, y, z) => plate(x, y, z, 5400), belt: (x, y, z, b) => (b ? P.eye : scute(x, y, z, 5401)) },
-  sobekarleather: { skin: (x, y, z) => hide(x, y, z, 5402), belt: (x, y, z, b) => (b ? J(P.tooth, x, y, z, 5403, 0.03) : J(P.rapSkinLo, x, y, z, 5404)) },
-  sobekarcloth: { skin: (x, y, z) => sail(x, y, z, 0.35, 5405), belt: (x, y, z, b) => (b ? P.sailSpot : J(P.hideLo, x, y, z, 5406)) },
+  sobekarset: { skin: (x, y, z) => plate(x, y, z, 5400), belt: (x, y, z, b) => (b ? ((x === 11 || x === 14) && (y === 1 || y === 4) ? P.bone : x === 12 || x === 13 ? (y === 1 || y === 4 ? P.eye : P.pupil) : y === 2 || y === 3 ? P.eyeHi : P.eye) : y === 0 || y === 5 ? J(P.boneLo, x, y, z, 5401, 0.02) : scute(x, y - 1, z, 5401)) },
+  sobekarleather: { skin: (x, y, z) => hide(x, y, z, 5402), belt: (x, y, z, b) => (b ? ((x === 11 || x === 14) && (y === 1 || y === 4) ? P.tooth : x === 12 || x === 13 ? (y === 1 || y === 4 ? P.rapEye : P.pupil) : P.rapEye) : y === 0 || y === 5 ? J(P.rapSkinLo, x, y, z, 5404, 0.02) : J(mod(x + z, 4) === 0 ? P.rapSkinLo : P.rapSkin, x, y, z, 5404, 0.02)) },
+  sobekarcloth: { skin: (x, y, z) => sail(x, y, z, 0.35, 5405), belt: (x, y, z, b) => (b ? ((x === 12 || x === 13) && (y === 2 || y === 3) ? P.sailSpot : P.sailBar) : y === 0 || y === 5 ? J(P.scuteLo, x, y, z, 5406, 0.02) : hide(x, y, z, 5406)) },
 };
