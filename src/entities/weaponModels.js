@@ -1465,9 +1465,9 @@ const themeOf = (setId) => {
 
 /** Flat shield (face up on +y), 48 wide and deep with raised rim, boss and relief. */
 export function buildShieldModel(setId) {
-  if (Object.hasOwn(greyrockArmor, setId)) return greyrockShield(ctx(), setId);
+  if (Object.prototype.hasOwnProperty.call(greyrockArmor, setId)) return greyrockShield(ctx(), setId);
   if (setId === 'demonset') return demonShieldVoxels();
-  if (Object.hasOwn(alloyArmor, setId)) return alloyShield(ctx(), setId);
+  if (Object.prototype.hasOwnProperty.call(alloyArmor, setId)) return alloyShield(ctx(), setId);
   if (JUNGLE_SHIELD_SETS.has(setId)) return jungleShield(KIT, setId);
   const own = trophyShield(KIT, setId);
   if (own) return own;
