@@ -4899,3 +4899,4 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Verification: npm test 2124/2124; build exit 0; server npm test 281/281; smoke ok.
 - Note: reloading at character select means signing in again (no session restore, by design).
 - Deploy: not done. Client only (Pages); no server change.
+- Published 2026-12-18: PR #644 squash-merged as 701b0ff2. Pages build succeeded; gh-pages version.json = 701b0ff. World 1 production verification run 50223835962 succeeded. No World 1 deploy (client-only).
