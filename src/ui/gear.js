@@ -124,7 +124,8 @@ export function mountGear(body, game) {
     body.appendChild(root);
     flushThumbs(200);
     const look = pr.armorLook();
-    game.catalog.startViewer(cv, { kind: 'hunter', armor: look, held: wornWeapon?.held || held?.held || null });
+    // The hunter as the world shows them: their own face, hair and class outfit (Player.setArmor).
+    game.catalog.startViewer(cv, { kind: 'hunter', look: game.player?.lookOpts, kit: game.progress?.classId, armor: look, held: wornWeapon?.held || held?.held || null });
 
     function column(slots) {
       const col = document.createElement('div');

@@ -88,7 +88,8 @@ export function mountTargetFrame(game) {
     } else {
       nameEl.textContent = t.ref.name;
       subEl.textContent = t.ref.def?.title || 'Villager';
-      paintHunterPortrait(portrait, t.ref.name || 'Villager', t.ref.def?.look, null);
+      // Villagers wear the realistic body without a hunter's straps, in their trade's outfit (as ambient.js builds them).
+      paintHunterPortrait(portrait, t.ref.name || 'Villager', t.ref.def?.look ? { ...t.ref.def.look, hero: false } : null, null, t.ref.def?.trainerClass || 'folk');
     }
   };
 
