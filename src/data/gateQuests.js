@@ -444,4 +444,79 @@ export const GATE_QUESTS = [
       },
     ],
   },
+  {
+    id: 'primevalbasin',
+    line: 'gate',
+    giverNpc: 'guild',
+    level: 62,
+    size: 4,
+    name: 'The River King',
+    series: 'The Primeval Gate',
+    kind: 'quest',
+    points: 6,
+    giver: 'Mira',
+    requires: [],
+    minLevel: 60,
+    blurb: 'A black gate has opened in the Southmead jungle, right on the ground the Tyrant Rex walks. Even the Rex gives it a wide berth.',
+    opening:
+      'The rangers who watch the Tyrant Rex say he has changed his path. He used to walk straight down through Southmead; now he swings wide round one clearing, where ribs taller than a house stand out of the ferns and a black gate hums between them.',
+    steps: [
+      {
+        id: 'primevalbasin-ask',
+        kind: 'talk',
+        npc: 'guild',
+        objective: 'Speak with Mira about the gate in the Southmead jungle',
+        lines: [
+          'A Monster Gate has opened in the jungle of Southmead, beside the ground where the Tyrant Rex comes out of the trees. You will know it by the ribs: something very large died there a very long time ago, and the gate stands between its bones.',
+          'It lets out at the top of a sinkhole. The Primeval Basin, the rangers call it: a gorge of ferns and cycads older than any forest up here, with amber weeping out of the walls. Sickleclaw Raptors nest all the way down it. They hunt as a pack, they come at you from both sides, and they jump.',
+          'At the bottom the gorge opens into a flooded hall under a waterfall, and that is where he lies. Sobekar. The River King. A jaw like a crocodile, a claw like a sword on each thumb and a sail down his back taller than you are.',
+          'He snaps, he rakes with both claws, he swings his tail right round him and he charges the length of the pool. Stand well off and he drinks the river and spits it down a lane at you.',
+          'When he rears up on his hind legs, get in close under his chest or get right out: the wave goes out in a ring.',
+          'Hurt him enough and his sail lights up like a forge. Then he roars, and everything near him goes flying. Bring back his hide, his spines and his teeth, and we will see what the forge makes of a river king.',
+        ],
+        journal:
+          'Mira says a Monster Gate has opened in the Southmead jungle, among giant ribs beside the Tyrant Rex\'s ground. Beyond it is the Primeval Basin, a sinkhole full of Sickleclaw Raptors, and at the bottom of it Sobekar, the River King.',
+      },
+      {
+        id: 'primevalbasin-descend',
+        kind: 'visit',
+        spot: 'primevalbasin',
+        radius: 32,
+        objective: 'Go through the Southmead gate and reach the flooded hall below',
+        journal:
+          'The gate let me out high on the rim of a sinkhole. I went down a gorge of tree ferns and cycads under arches of ribs, past nests of eggs as big as helmets and amber glowing in the rock, until it opened into a great drowned hall with a waterfall coming down the back wall and light falling through the roof.',
+      },
+      {
+        id: 'primevalbasin-raptors',
+        kind: 'kill',
+        types: ['sickleraptor'],
+        count: 6,
+        objective: 'Slay 6 Sickleclaw Raptors',
+        journal:
+          'They stand quite still with their heads cocked, watching with one eye. Then one screams, the rest answer, and they come in low from both sides. When one drops onto its haunches with that great claw cocked up, it is about to jump: I learned to step off the line.',
+      },
+      {
+        id: 'primevalbasin-sobekar',
+        kind: 'kill',
+        types: ['sobekar'],
+        count: 1,
+        objective: 'Defeat Sobekar, the River King',
+        journal:
+          'He came up out of the pool with water pouring off his sail. I kept off the marks on the water: the jaws, the claws, the tail, the long charge, the jet he spat the length of the hall. When his sail caught fire he roared the whole pool into the air. He went over on his side in the end, and the waterfall kept falling.',
+      },
+      {
+        id: 'primevalbasin-back',
+        kind: 'talk',
+        npc: 'guild',
+        objective: 'Return to Mira',
+        lines: [
+          'The rangers say the Tyrant Rex walked straight through that clearing this morning. First time in a month.',
+          'He will be back, mind. Something that old does not stay dead; the river will carry him up again. But you know his tricks now.',
+          'Take his hide, spines, sail and teeth to the forge. And keep your eyes open down there: hunters have come back with things the forge cannot make. A shield cut from his sail. One of his teeth for a dagger. A bow of two spines, and a quiver to go with it.',
+        ],
+        journal:
+          'Mira wrote my name on the board beside the Primeval Basin gate. The River King will rise from the pool again. The forge can work his hide, spines, sail and teeth into weapons and armour, and he sometimes carries rarer things: a shield, a dagger, a bow and a quiver.',
+      },
+    ],
+  },
 ];

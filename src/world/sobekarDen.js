@@ -498,7 +498,7 @@ function basinWaterMaterial() {
         col = mix(col, col * 1.25, a * 0.4);
         col += vec3(0.7, 0.95, 0.8) * caustic * 0.22;
         col += vec3(0.85, 1.0, 0.95) * rings * 0.2;
-        col = mix(col, vec3(1.0, 0.42, 0.12), uRage * (caustic * 0.5 + 0.12));
+        col = mix(col, vec3(1.0, 0.45, 0.14), uRage * (caustic * 0.55 + 0.07));
         float edge = smoothstep(0.45, 0.0, vEdge);
         float foam = edge * smoothstep(0.35, 0.75, n(vP * 2.4 + vec2(uTime * 0.3, 0.0)));
         col = mix(col, vec3(0.92, 0.99, 0.96), foam * 0.7);
@@ -1049,9 +1049,11 @@ export function buildSobekarDen(world) {
       if (!group.visible) return;
       if (at) for (const a of archGroups) a.visible = Math.hypot(a.position.x - at.x, a.position.z - at.z) > 9;
       const T = worldSeconds();
-      shaftMat.uniforms.uTime.value = T;
-      waterMat.uniforms.uTime.value = T;
-      fallsMat.uniforms.uTime.value = T;
+      // The shaders get the shared clock wrapped to an hour: a float cannot hold the whole of it and still move.
+      const ST = T % 3600;
+      shaftMat.uniforms.uTime.value = ST;
+      waterMat.uniforms.uTime.value = ST;
+      fallsMat.uniforms.uTime.value = ST;
       waterMat.uniforms.uRage.value += (rage - waterMat.uniforms.uRage.value) * Math.min(1, dt * 3);
       const move = (s, dt) => {
         s.age += dt;

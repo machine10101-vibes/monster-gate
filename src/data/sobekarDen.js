@@ -47,11 +47,11 @@ export const SOBEKAR_DEN = {
   posts: [[21, 30, 1.7], [69, 30, 1.7], [23, 54, 1.7], [67, 54, 1.7]],
   /** Where the Sickleclaw Raptors stand guard, in world coordinates: four packs along the gorge and two at the basin's mouth. */
   guards: [
-    [2096, 1358], [2093, 1355], [2098, 1353],
-    [2110, 1341], [2114, 1337], [2108, 1335], [2113, 1332],
-    [2081, 1313], [2077, 1309], [2083, 1307],
-    [2087, 1287], [2091, 1283], [2085, 1281],
-    [2093, 1271], [2098, 1270],
+    [2100, 1357], [2103, 1354], [2105, 1351],
+    [2110, 1341], [2114, 1337], [2108, 1336], [2115, 1342],
+    [2081, 1313], [2077, 1309], [2083, 1308],
+    [2087, 1287], [2091, 1283], [2085, 1282],
+    [2093, 1272], [2098, 1271],
   ],
   /**
    * The rune gate in the Southmead jungle (Noreldin), a short walk south-west of the Tyrant Rex's post, facing it. A
