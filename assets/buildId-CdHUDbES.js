@@ -1,1 +1,0 @@
-var e=`9830023`;export{e as t};
