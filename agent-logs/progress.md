@@ -5131,7 +5131,7 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Not checked: two players watching one demon on a live World 1 (the alternating hand is covered by a unit test only); the Greater Demon's blow landing in the browser (the run ended while it was still walking in); the admin Content tab.
 - `scripts/gen-roam-spots.mjs` also rewrote four `field_slime_*` rows that have nothing to do with this change. I kept the old rows and added only the eight demon rows.
 - Release: rebased onto #653 (d93ac42d). Re-run there: `npm test` 2198/2198, server 282/282, build, smoke and quest check ok.
-- Commit: on `claude/demons-1797590993`. Not merged, not published. Publishing needs a World 1 (Render) deploy as well as Pages, because server data changed.
+- Published 2026-12-18: PR #654 squash-merged as fd1f27dd after its checks (test-and-build, verify) passed. "Build and publish GitHub Pages" and "World 1 production verification" succeeded on fd1f27dd. World 1 deploy dep-dcihprbncjis73b8s750 (triggered by API); `/healthz` reports build fd1f27dd5a7b.
 ## 2026-12-18 — Bows carried correctly in character select and menu pictures
 - Report (with a character-select screenshot): "hunters are still not holding their bows correctly". The bow hung diagonally across the leg like a walking stick, not as asked in #580 ("facing down string up carried in one hand when not firing").
 - Cause: #580 put the carry (`carryBow`) only on the hunter in the world (`Player.carryBowAtRest`, which other hunters also use). Two other places pose hunters themselves and never got it:
