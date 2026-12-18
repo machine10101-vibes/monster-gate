@@ -2,6 +2,7 @@ import { SLOT_LABEL, TIER_LABEL, WEAPON_LABEL, gearById, setById } from '../data
 import { gearReqs } from '../data/gearReq.js';
 import { STYLE_LABEL } from '../data/skills.js';
 import { flushThumbs, renderThumb, spinViewer } from './catalog.js';
+import { lookFrom } from '../entities/remote.js';
 import { bindItemTip, gearTip, tipCard } from './itemTip.js';
 
 /**
@@ -119,7 +120,9 @@ export function mountInspect(body, game, data) {
     }
     requestAnimationFrame(() => {
       if (!cv.isConnected) return;
-      stopView = spinViewer(cv, { kind: 'hunter', armor: look, held: weapon?.held || null }, false);
+      // The other hunter as the world draws them: their face, hair and class outfit (remote.js lookFrom).
+      const seen = game.remotes?.get?.(data?.id)?.look || (data?.look ? lookFrom(data.id, data.look) : null);
+      stopView = spinViewer(cv, { kind: 'hunter', look: seen, armor: look, held: weapon?.held || null }, false);
     });
 
     function slotButton(slot) {

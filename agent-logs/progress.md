@@ -4866,6 +4866,13 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Test: `tests/admin-ledger.test.js` checks that the ledger's classes and paths match `src/data/skills.js` exactly, and that a Paladin and a Rogue are counted under their own class and path (not Unsworn), filtered by class, and drawn on the Paths tab.
 - Verification: `npm test` 2124/2124; `npm run build` ok; `node server/scripts/smoke.mjs` ok. Admin Paths tab rendered with the real admin styles and sample data: `agent-logs/rogue-shots/admin-paths-tab.png`. Not checked on the live admin page (needs the guild master's sign-in).
 
+### 2026-12-18 UTC · Monster-part daggers
+
+- Source 329a490e, local 6d0cc8a, codex/monster-dagger-detail. Sculpted 19 part-crafted daggers, preserved all 14 other daggers and added a geometry test.
+- Independent production build, 43 focused checks and local two-client smoke passed. See handoffs/monster-daggers.md for model comparisons. Browser and full suite results tracked in PR.
+- Reviewed eleven recent failure entries. Both Volcanum Wing and these daggers had disconnected tapers. Recommend testing component counts alongside existing shape tests for new weapon sets.
+- Awaiting review. No deployment.
+
 ### Landing Gate loader finishes in Klever's in-app browser · 2026-12-18 UTC
 
 - Cause: the landing tour frame did the one-time hop to the old-site save bridge, which brings a fresh visitor back to the plain game page, not the tour, so the loader waited on a ready message that never came. Details: agent-logs/failures.md (same date).
@@ -4899,6 +4906,37 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Verification: `npm run build` ok; `npm test` 2131/2131; `node server/scripts/smoke.mjs` ok; iphone-functional.mjs ALL PASS (4 devices).
 - Limitation: Chromium device emulation only. There is no WebKit here and no real iPhone, so real Safari behaviour (toolbar, audio session, memory limits) is unverified.
 - Not merged or deployed.
+- Released 2026-12-18: PR #640 (also carries the admin ledger fix) passed test-and-build, verify and verify-xp-persistence, and was squash-merged as `a2a995c7`. On the merge commit, build-and-publish and verify passed. gh-pages `dce2163c` was published at 01:12 UTC, and its `/play/` bundle `index-B87Q9egp.js` contains the tour-frame guard. Client-only, so no World 1 deploy. Not checked: monstergate.online itself (not reachable from this sandbox) or a real Klever phone.
+
+### Menu pictures use the hunters' real body · 2026-12-18 UTC
+
+- Ask (owner): the forge shows the old armor and weapon renders; upgrades must show everywhere.
+- Fix: `buildSubject` (src/ui/catalog.js), which draws every menu picture, now builds the realistic HD body in a class outfit, as Player.setArmor does, for:
+  - armor pieces (the set's own class: plate warrior, leather ranger, cloth mage);
+  - full sets (codex);
+  - the character-sheet and inspect figures (with the hunter's own face, hair and class);
+  - portraits (HUD, PvP, party, target frame; villagers in their trade's outfit).
+- Callers updated: gear.js, inspect.js, hud.js, pvp.js, targetFrame.js, hunterPortrait.js (the cache key now includes the class).
+- Weapons unchanged: menus already used the in-hand model. The one-handed metal hammers' redesign (#627) had never been merged; see below.
+- Test: new `tests/menu-pictures-real-body.test.js` (2 of its 3 fail on the old code).
+- Verification:
+  - `npm test` 2129/2129; `npm run build` ok; `node server/scripts/smoke.mjs` ok.
+  - Browser (dev guest, `?debug=1`): six redesigned sets drawn before and after (`agent-logs/menu-pictures/armor-before.png`, `armor-after.png`), and the Ironhide set worn in the world for comparison. The forge with Ironhide shows the new pieces and the turning preview. The character sheet shows the hunter's own face on the real body (`character-sheet-before.png`, `character-sheet-after.png`). No page errors.
+- Not checked: the inspect window on World 1 with a second client (it uses the same viewer). Not merged or published.
+### Metal maces · 2026-12-17 UTC
+
+- Source 211dd1147daa6afa2b67078e9f9956eda90e079a on codex/metal-maces, based on 30da988. Sculpted four flanges, recessed panels, nine inlays, a laced grip and a counterweight. Gear data is unchanged. The Squire War Hammer uses the same Iron model.
+- The independent tester passed the production build, two-client smoke, 30 targeted tests, all nine connectivity probes and 144 framing checks. All 57 other hammer models matched. Triangle counts dropped from 25,428 to 23,056–24,626. In local Chromium on High, both versions passed walking, evading, attacking with the shield in hand and advancing Mira's quest. Full suite results tracked in the pull request.
+- Reflection after reviewing recent fitting failures. Compare unique held IDs using compact voxel buffer comparisons and list all catalog aliases before checking unchanged items. Verify the helper against the Squire and Iron alias and an unrelated two-handed weapon. No rule changes.
+- Awaiting visual review. No deployment.
+
+### One-handed metal hammers (PR #627) brought in · 2026-12-18 UTC
+
+- The owner pointed out the one-handed hammers were already redesigned in PR #627 (codex/metal-maces). It was never merged: still open, with a conflict against main (`mergeable_state: dirty`), so the game kept the old shared shape.
+- Merged codex/metal-maces into this branch. Conflict in `src/entities/weaponModels.js`: the Rogue's `${m.id}dagger` line sat next to #627's `metalHandHammer(KIT, m)`, so both were kept. The log conflicts kept both sides.
+- Verification:
+  - `npm test` 2130/2130 (includes `tests/metal-maces.test.js`); `npm run build` ok; smoke ok.
+  - Browser: the nine one-handed metal hammers now have #627's flanged heads and per-tier inlays (`agent-logs/menu-pictures/metal-hammers-after-627.png`). The forge shows them (`forge-one-handed-hammers-after-627.png`), and the hunter holds the same Adamite model.
 
 ## 2026-12-18 — Character select kept showing old armor
 - Report: the character select page still showed the old armor renders.
@@ -4937,3 +4975,4 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Change: new `src/entities/minePose.js` (on-ore, over-shoulder, low-back, side-high keys; lift vs swoop wind-up; accelerating slam to STRIKE_AT; small pry after). `player.js` uses it for `mine` (elbow + pick pitch too) and pins the left hand on the haft while mining with a pick. `gather.js` `runMine` alternates swings and sends the swing in `gAnim.dip`, so World 1 players see the same swing (remote picks the swing at dip >= 0.5, since dip is blended between snapshots).
 - Verification: browser screenshots (Playwright, dev server) of ore, lift top, swoop low/side, strike, pry from three angles — both hands on haft, pick behind right shoulder at the top. `tests/mine-swing.test.js` 7/7 (grip test confirmed failing with ikW=0 when the fix is removed). `npm test` 2139/2139, `npm run build` ok, server tests 281/281, smoke ok.
 - Commit: branch `claude/mining-swing-1797565761`. Not merged, not published, no World 1 deploy (client-only change; World 1 relays `act.g` unchanged).
+- 2026-12-18, admin dashboard (owner: still old armor there): the admin Content and Balance tabs draw through the game's `renderThumb`/`buildSubject`, so this fix covers them; the dashboard was still old only because the fix was not yet published. Checked the admin Content tab locally (armor, Ironhide): pieces drawn on the real body (`agent-logs/menu-pictures/admin-content-armor-after.png`). After merging main (#641, #642, #644): `npm test` 2143/2143, build ok, smoke ok.

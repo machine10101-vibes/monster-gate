@@ -59,7 +59,7 @@ export function mountPvp(body, game) {
     const portrait = document.createElement('div');
     portrait.className = 'pvp-portrait';
     try {
-      paintHunterPortrait(portrait, name, game.player?.lookOpts || null, game.player?.armorWorn);
+      paintHunterPortrait(portrait, name, game.player?.lookOpts || null, game.player?.armorWorn, game.progress?.classId);
     } catch {
       portrait.textContent = name.slice(0, 1).toUpperCase();
     }

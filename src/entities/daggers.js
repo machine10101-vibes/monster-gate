@@ -18,7 +18,7 @@ import { QUAG } from '../data/quagmaw.js';
 import { GRIM } from '../data/grimthresh.js';
 import { HOLY, DEMON } from '../data/knights.js';
 import { TIDE } from './weaponsGrand.js';
-import { J, lerp, shade, mix, hash3, vnoise, sweep, curve, tube, horn, crystal, furRing, eyeGem, pathBlade, scaleCol, spiralGrip, scaleGrip } from './monsterKit.js';
+import { J, lerp, shade, mix, hash3, vnoise, sweep, curve, tube, horn, crystal, eyeGem, pathBlade, scaleCol, spiralGrip, scaleGrip } from './monsterKit.js';
 import { prof } from './greatswordKit.js';
 
 /** The butt and the top of the grip, and where a blade starts, in voxels along the weapon. */
@@ -126,6 +126,49 @@ function orcDagger(K) {
   return c.done();
 }
 
+// Sweep a tapered horn, feather or spur in the plane of the blade.
+function spur(c, [x0, z0], [cx, cz], [x1, z1], radius, root, mid, tip) {
+  const length = Math.hypot(cx - x0, cz - z0) + Math.hypot(x1 - cx, z1 - cz);
+  const path = curve(t => [
+    lerp(lerp(x0, cx, t), lerp(cx, x1, t), t), 0,
+    lerp(lerp(z0, cz, t), lerp(cz, z1, t), t),
+  ], length);
+  tube(c, path, t => lerp(radius, 0.96, t ** 1.5),
+    (t, d) => t > 0.74 ? tip : t < 0.22 || d > 0.92 ? root : mid);
+}
+
+// A raised setting on both faces. Anchor each tier into the collar beneath it.
+function bezel(c, cx, cz, rx, rz, rim, recess, stone, lit) {
+  for (let x = cx - rx; x < cx + rx; x++) for (let z = cz - rz; z < cz + rz; z++) {
+    const d = Math.abs(x + 0.5 - cx) / rx + Math.abs(z + 0.5 - cz) / rz;
+    if (d > 1) continue;
+    const h = d < 0.5 ? 5 : 4;
+    const col = d > 0.72 ? rim : d > 0.5 ? recess : shade(stone, z >= cz ? 1.22 : 0.88);
+    for (let y = -h; y < h; y++) c.set(x, y, z, col, lit && d <= 0.5);
+  }
+}
+
+// Short overlapping tufts stay attached even at the dagger's small scale.
+function ruff(c, z, radius, length, colors, seed) {
+  for (let i = 0; i < 14; i++) {
+    const angle = i * Math.PI / 7;
+    const reach = length * (0.58 + 0.45 * hash3(i, 0, 0, seed));
+    const path = curve(t => {
+      const r = radius - 1 + reach * t;
+      return [r * Math.cos(angle), r * Math.sin(angle), z + 1 - t * t * 2];
+    }, reach + 2);
+    tube(c, path, t => 1.45 - 0.42 * t, t => colors[Math.floor(3.99 * t)]);
+  }
+}
+
+function binding(K, c, metal, cord) {
+  for (const z of [G0, G1 - 1]) K.rod(c, z, z + 1, 2.65, (x, y, h) => h === z ? shade(metal, 0.63) : metal);
+  for (let z = G0 + 2; z < G1 - 1; z++) {
+    const a = (z - G0) * Math.PI / 4;
+    for (const side of [-1, 1]) c.set(side * Math.cos(a) * 2, side * Math.sin(a) * 2, z, cord);
+  }
+}
+
 /** Budge Dragon: the ridged tip of one horn in a collar of green scale, an ember-green vein winding up it. */
 function budgeDagger(K) {
   const T = K.THEMES.budge;
@@ -147,6 +190,14 @@ function budgeDagger(K) {
     const y = Math.floor(Math.sin(a) * r);
     if (c.has(x, y, z)) c.set(x, y, z, T.glow, true);
   }
+  seam(c, z => path((z - B0) / 36), 15, 39, T.glow, 7);
+  // A ridged emerald brow between two swept horns.
+  for (const s of [-1, 1]) {
+    spur(c, [s * 2, 12], [s * 8, 13], [s * 9, 22], 2.3, BUDGE.scaleLo, BUDGE.scaleHi, BUDGE.claw);
+    spur(c, [s * 1, 10], [s * 5, 8], [s * 7, 9], 1.7, BUDGE.scale, BUDGE.scaleHi, T.guardHi);
+  }
+  bezel(c, 0, 13, 4, 5, T.guard, BUDGE.scaleLo, T.glow, true);
+  binding(K, c, T.guard, BUDGE.scaleHi);
   return c.done();
 }
 
@@ -160,14 +211,25 @@ function duskDagger(K) {
   K.orb(c, 0, 0, G1 + 2.5, 3, DARK.glowHi, DARK.glow, 0x7a2ad8);
   pathBlade(c, {
     x0: -2, z0: B0 - 1, a0: -0.25, len: 44, turn: 1.55, side: 1, thick: 4,
-    width: (f) => 1 + 5.4 * Math.sin(Math.PI * Math.min(1, f * 1.2 + 0.12)) ** 0.7 * (1 - f * 0.5),
+    width: (f) => 1 + 6.6 * Math.sin(Math.PI * Math.min(1, f * 1.2 + 0.12)) ** 0.7 * (1 - f * 0.5),
     paint: (p) => {
-      if (p.u > 0.76) return J(DARK.edge, p.x, p.y, p.z, 322, 0.02);
+      if (p.u > 0.81) return J(DARK.edge, p.x, p.y, p.z, 322, 0.02);
       if (p.u < 0.2) return J(DARK.bladeDark, p.x, p.y, p.z, 323, 0.03);
       if ((p.top || p.bot) && p.u > 0.3 && p.u < 0.46 && p.f > 0.08 && p.f < 0.82 && Math.floor(p.f * 26) % 3 !== 2) return { c: DARK.glow, g: true };
       return J(shade(DARK.blade, p.top ? 1.03 : 0.93), p.x, p.y, p.z, 324, 0.03);
     },
   });
+  // Chipped hooks on the spine of the sickle.
+  for (const [x, z] of [[-2, 20], [-2, 26], [0, 32]]) {
+    spur(c, [x, z], [x - 3, z], [x - 4, z - 3], 1.6, DARK.bladeDark, DARK.trim, DARK.glowHi);
+  }
+  // A pair of hooked bat wings enclosing the gloom core.
+  for (const s of [-1, 1]) {
+    spur(c, [s * 2, 11], [s * 9, 16], [s * 10, 8], 2.3, DARK.bladeDark, DARK.trim, DARK.edge);
+    spur(c, [s * 3, 11], [s * 6, 12], [s * 7, 7], 1.7, DARK.membrane, DARK.membraneHi, DARK.glow);
+  }
+  bezel(c, 0, 11, 4, 5, DARK.edge, DARK.scaleLo, DARK.glow, true);
+  binding(K, c, DARK.trim, DARK.membraneHi);
   return c.done();
 }
 
@@ -176,7 +238,6 @@ function frostDagger(K) {
   const c = K.ctx();
   spiralGrip(K, c, G0, G1, 2, YETI.leather, YETI.leatherLo, YETI.trimLo);
   K.orb(c, 0, 0, G0 - 3, 2.7, YETI.glowHi, YETI.glow, YETI.iceDeep);
-  for (const [x, ax, len, r] of [[-3.4, -0.55, 8, 2], [3.2, 0.7, 6, 1.7]]) crystal(c, [x, 0, B0 + 3], [ax, 0, 1], len, r, ICE, { seed: 331 });
   sweep(c, {
     z0: B0 - 1, z1: 50,
     right: prof([0, 2.4], [0.22, 4.6], [0.4, 3.8], [1, 0.3]),
@@ -189,7 +250,15 @@ function frostDagger(K) {
       return J(shade(facet, p.top ? 1.04 : 0.95), p.x, p.y, p.z, 333, 0.025);
     },
   });
-  furRing(c, G1 + 1, 2.2, 4.5, [YETI.furLo, YETI.fur, YETI.furHi, YETI.furWhite], 334, 1, 0.4);
+  ruff(c, G1 + 1, 2.2, 4.5, [YETI.furLo, YETI.fur, YETI.furHi, YETI.furWhite], 334);
+  // A fan of broken ice with a frostheart inside its fur collar.
+  for (const s of [-1, 1]) {
+    spur(c, [s * 2, 13], [s * 5, 15], [s * 6, 24], 1.8, YETI.iceDeep, YETI.ice, YETI.frost);
+    spur(c, [s * 2, 12], [s * 6, 14], [s * 9, 18], 2.3, YETI.iceDeep, YETI.glow, YETI.iceHi);
+    crystal(c, [s * 3, 0, 14], [s * 0.35, 0, 1], 13, 1.9, ICE, { seed: 336 });
+  }
+  bezel(c, 0, 14, 4, 6, YETI.trim, YETI.iceDeep, YETI.glowHi, true);
+  binding(K, c, YETI.trim, YETI.leatherHi);
   return c.done();
 }
 
@@ -212,11 +281,21 @@ function cinderDagger(K) {
     paint: (p) => {
       const dx = p.x + 0.5 - p.xc;
       if (p.t > 0.05 && p.t < 0.84 && Math.abs(dx - 1.1 * Math.sin(p.z * 0.45)) < 0.75) return { c: hash3(p.x, p.y, p.z, 342) < 0.3 ? VOLC.glowHi : VOLC.glow, g: true };
-      if (p.ed < 1.2) return J(0x6a6a7a, p.x, p.y, p.z, 343, 0.03);
+      if (p.ed < 0.85 && p.t > 0.22) return { c: VOLC.glow, g: true };
+      if (p.ed < 1.5) return J(0x6a6a7a, p.x, p.y, p.z, 343, 0.03);
       const facet = hash3((p.x + (p.z >> 2)) >> 1, 0, p.z >> 2, 344);
       return J(facet < 0.3 ? VOLC.scaleHi : facet < 0.75 ? VOLC.blade : VOLC.scale, p.x, p.y, p.z, 345, 0.03);
     },
   });
+  // A miniature pair of Volcanum's wings around the hearth.
+  for (const s of [-1, 1]) {
+    spur(c, [s * 2, 11], [s * 10, 11], [s * 11, 21], 2.6, VOLC.bladeDark, VOLC.membraneHi, VOLC.claw);
+    spur(c, [s * 3, 11], [s * 10, 10], [s * 10, 6], 1.9, VOLC.scaleHi, VOLC.trim, VOLC.glowHi);
+    seam(c, z => s * (z - 19) * 0.66, 20, 26, VOLC.glow);
+    seam(c, z => s * (z - 30) * 0.53, 31, 37, VOLC.glowHi);
+  }
+  bezel(c, 0, 13, 5, 6, VOLC.trim, VOLC.bladeDark, VOLC.glow, true);
+  binding(K, c, VOLC.trim, VOLC.membraneHi);
   return c.done();
 }
 
@@ -224,15 +303,29 @@ function cinderDagger(K) {
 function tuskDagger(K) {
   const c = K.ctx();
   spiralGrip(K, c, G0, G1, 2.1, VARK.hide, VARK.hideLo, VARK.gold);
+  K.rod(c, G0 - 3, G0, 2.1, VARK.goldLo);
   crystal(c, [0, 0, G0 - 4], [0, 0, 1], 5.5, 2.4, { core: 0xfff6d8, mid: VARK.crystalHi, skin: VARK.crystal }, { seed: 350 });
-  horn(c, curve((t) => [-10 * t ** 1.7, 0, B0 + 1 + t * 34], 38), 4, 0.6, TUSK, { ridges: 6, seed: 351 });
+  horn(c, curve((t) => [-10 * t ** 1.7, 0, B0 + 1 + t * 33], 38), 4.6, 0.96, TUSK, { ridges: 6, seed: 351 });
   K.rod(c, G1 + 1, G1 + 2, 4.7, (x, y, z) => J(hash3(x >> 1, y >> 1, 0, 352) < 0.3 ? VARK.plateMid : VARK.plate, x, y, z, 353, 0.04));
   K.ringAt(c, G1 + 1, 4.7, VARK.gold, 3);
   K.rod(c, G1 + 3, B0 + 1, 3.9, (x, y, z) => J(x + y > 1 ? VARK.plateHi : VARK.plateMid, x, y, z, 354, 0.04));
   K.ringAt(c, G1 + 3, 3.9, VARK.goldHi, 4);
   // A ruby eye in each flat of the collar.
   for (const y of [3, -4]) for (const x of [-1, 0]) for (const z of [G1 + 4, G1 + 5]) c.set(x, y, z, z === G1 + 5 ? VARK.eyeHi : VARK.eye, true);
-  furRing(c, G1, 2.4, 3.6, [VARK.furLo, VARK.fur, VARK.furHi, VARK.furHi], 355, 0.8, 0.4);
+  ruff(c, G1, 2.4, 3.6, [VARK.furLo, VARK.fur, VARK.furHi, VARK.furHi], 355);
+  // Gold staples follow the bend of the tusk.
+  for (const z of [19, 24, 28]) K.ball(c, -10 * ((z - 13) / 34) ** 1.7, 0, z, 4.2 - (z - 19) * 0.12,
+    (x, y, h, d) => d > 0.78 ? VARK.goldHi : VARK.goldLo, false, 0.31);
+  // Overlapping cheek plates and two smaller tusks of the same ivory.
+  for (const s of [-1, 1]) {
+    spur(c, [s * 4, 11], [s * 10, 12], [s * 9, 20], 2.2, VARK.tuskLo, VARK.tusk, VARK.tuskHi);
+    for (let i = 0; i < 3; i++) {
+      const x = s * (4 - i);
+      K.ball(c, x, 0, 11 + i * 2, 3, (a, b, z, d) => d > 0.78 ? VARK.gold : VARK.plateMid, false, 0.8);
+    }
+  }
+  bezel(c, 0, 13, 4, 4, VARK.goldHi, VARK.plateLo, VARK.eye, true);
+  binding(K, c, VARK.gold, VARK.hideHi);
   return c.done();
 }
 
@@ -247,12 +340,18 @@ function tineDagger(K) {
   K.ringAt(c, B0, 3.2, MORROW.boneLo, 5);
   const beam = (t) => 1.5 * Math.sin(Math.PI * t) - 4.5 * t ** 2;
   horn(c, curve((t) => [beam(t), 0, B0 + t * 37], 40), 3, 0.5, ANTLER, { ridges: 5, seed: 362 });
-  horn(c, curve((t) => [1.5 + t * 8.5, 0, B0 + 3 + t * 4 + t * t * 9], 17), 2.1, 0.45, ANTLER, { ridges: 3, seed: 363 });
+  horn(c, curve((t) => [1.5 + t * 8.5, 0, B0 + 3 + t * 4 + t * t * 9], 17), 2.1, 0.96, ANTLER, { ridges: 3, seed: 363 });
   // Moss where the antler meets the bronze.
   c.each((x, y, z, col, g) => {
     if (!g && z >= B0 && z <= B0 + 9 && hash3(x, y, z, 364) < 0.2 - (z - B0) * 0.018) c.set(x, y, z, hash3(x, y, z, 365) < 0.4 ? MORROW.mossHi : MORROW.moss);
   });
   seam(c, (z) => beam((z - B0) / 37) + Math.sin(z * 0.7) * 0.7, B0 + 5, B0 + 29, MORROW.fire, 7);
+  // Staggered tines branch out of the bronze socket.
+  horn(c, curve(t => [-2 - 7 * t, 0, 13 + 8 * t * t], 12), 2.2, 0.65, ANTLER, { ridges: 3, seed: 366 });
+  horn(c, curve(t => [5 + 7 * t, 0, 18 + 3 * t + 3 * t * t], 10), 1.6, 0.65, ANTLER, { ridges: 2, seed: 367 });
+  for (const s of [-1, 1]) spur(c, [s * 2, 11], [s * 5, 9], [s * 6, 6], 1.7, MORROW.bronze, MORROW.verdigris, MORROW.mossHi);
+  bezel(c, 0, 12, 4, 5, MORROW.bronzeHi, MORROW.verdigris, MORROW.fire, true);
+  binding(K, c, MORROW.bronze, MORROW.mossHi);
   return c.done();
 }
 
@@ -274,8 +373,16 @@ function legDagger(K) {
   // Bone spurs along the inside of the last joint.
   for (const t of [0.14, 0.3, 0.45]) {
     const x = 1 + 7 * t ** 1.5 + lerp(2.9, 0.45, t ** 0.8) - 0.5;
-    tube(c, curve((s) => [x + s * 3, 0, B0 + 18 + t * 21 + s * 1.5], 4), (s) => lerp(1.1, 0.4, s), (s, d, xx, y, z) => J(BELL.boneHi, xx, y, z, 378, 0.02));
+    tube(c, curve((s) => [x + s * 3, 0, B0 + 18 + t * 21 + s * 1.5], 4), (s) => lerp(1.25, 0.95, s), (s, d, xx, y, z) => J(BELL.boneHi, xx, y, z, 378, 0.02));
   }
+  // A sea-bronze claw cradles the first red joint.
+  for (const s of [-1, 1]) {
+    spur(c, [s * 2, 11], [s * 10, 12], [s * 7, 20], 2.3, BELL.bronzeLo, BELL.verdiHi, BELL.boneHi);
+    K.ball(c, s * 5, 0, 12, 2, BELL.bronzeHi);
+  }
+  for (const z of [17, 23]) K.ringAt(c, z, z === 17 ? 4 : 3.6, BELL.coralHi, 2);
+  bezel(c, 0, 12, 4, 4, BELL.bronzeHi, BELL.verdiLo, BELL.glow, true);
+  binding(K, c, BELL.bronzeHi, BELL.verdi);
   return c.done();
 }
 
@@ -291,7 +398,7 @@ function thornDagger(K) {
   // Sepals under the bloom.
   for (let a = 0; a < 5; a++) {
     const ang = (a / 5) * Math.PI * 2;
-    tube(c, curve((t) => [Math.cos(ang) * (2 + t * 4), Math.sin(ang) * (2 + t * 4), G1 + 1 - t * 1.5], 5), (t) => lerp(1.1, 0.45, t), (t, d, x, y, z) => J(t > 0.6 ? VEL.leafHi : VEL.leaf, x, y, z, 383, 0.04));
+    tube(c, curve((t) => [Math.cos(ang) * (2 + t * 4), Math.sin(ang) * (2 + t * 4), G1 + 1 - t * 1.5], 5), (t) => lerp(1.2, 0.94, t), (t, d, x, y, z) => J(t > 0.6 ? VEL.leafHi : VEL.leaf, x, y, z, 383, 0.04));
   }
   // The bloom: five petals round three, pale at the lip.
   const petal = (x, y, z, d) => J(d > 0.78 ? VEL.petalLip : d > 0.5 ? VEL.petalHi : VEL.petal, x, y, z, 384, 0.04);
@@ -304,7 +411,7 @@ function thornDagger(K) {
     K.ball(c, Math.cos(ang) * 1.9, Math.sin(ang) * 1.9, G1 + 4.3, 2.2, (x, y, z, d) => J(d > 0.7 ? VEL.petalHi : VEL.petalLo, x, y, z, 385, 0.04), false, 0.8);
   }
   K.rod(c, G1 + 5, G1 + 6, 2.2, VEL.sap, true);
-  tube(c, curve((t) => [0, 0, G1 + 5 + t * 45], 46), (t) => lerp(2.4, 0.5, t ** 0.85), (t, d, x, y, z) => {
+  tube(c, curve((t) => [0, 0, G1 + 5 + t * 37], 40), (t) => lerp(3, 1, t ** 0.85), (t, d, x, y, z) => {
     if (t < 0.13) return J(VEL.rose, x, y, z, 386, 0.03);
     if (t < 0.2) return J(VEL.roseLo, x, y, z, 387, 0.03);
     if (t > 0.92) return J(VEL.roseHi, x, y, z, 388, 0.02);
@@ -314,6 +421,14 @@ function thornDagger(K) {
   for (const [d, z] of [[1, G1 + 12], [-1, G1 + 16]]) {
     tube(c, curve((t) => [d * (1 + t * 4.2), 0, z + t * 1.5 - t * t * 3.5], 6), (t) => lerp(1.3, 0.35, t), (t, dd, x, y, zz) => J(t > 0.6 ? VEL.roseHi : VEL.thornHi, x, y, zz, 390, 0.03));
   }
+  // Long hooked sepals behind the rose and a vein of luminous sap.
+  for (const s of [-1, 1]) {
+    spur(c, [s * 3, 10], [s * 11, 11], [s * 9, 19], 2.1, VEL.leafLo, VEL.leafHi, VEL.rose);
+    spur(c, [s * 1, 12], [s * 5, 17], [s * 5, 21], 2, VEL.petalLo, VEL.petal, VEL.petalLip);
+  }
+  for (const s of [-1, 1]) K.ball(c, 0, s * 5, 12, 2.3, (x, y, z, d) => d < 0.7 ? VEL.sapHi : VEL.petalLo, true);
+  seam(c, z => 0.8 * Math.sin(z * 0.35), 17, 46, VEL.roseHi, 6);
+  binding(K, c, VEL.barkSilver, VEL.rose);
   return c.done();
 }
 
@@ -349,7 +464,14 @@ function quillDagger(K) {
     },
   });
   seam(c, (z) => bend((z - z0) / (z1 - z0)), z0 + 8, z1 - 8, SKY.bolt, 3);
-  furRing(c, G1 + 1, 1.8, 3, [SKY.cloud, SKY.cloudHi, SKY.white, SKY.whiteHi], 405, 0.7, 0.3);
+  ruff(c, G1 + 1, 1.8, 3, [SKY.cloud, SKY.cloudHi, SKY.white, SKY.whiteHi], 405);
+  // Two short flight feathers at each side of the storm eye.
+  for (const s of [-1, 1]) {
+    spur(c, [0, 10], [s * 7, 12], [s * 10, 20], 2.25, SKY.slateLo, SKY.slateHi, SKY.whiteHi);
+    spur(c, [0, 9], [s * 6, 9], [s * 9, 13], 1.8, SKY.copper, SKY.gold, SKY.goldHi);
+  }
+  bezel(c, 0, 12, 4, 4, SKY.gold, SKY.slateLo, SKY.bolt, true);
+  binding(K, c, SKY.copperHi, SKY.verdigris);
   return c.done();
 }
 
@@ -369,6 +491,16 @@ function fangDagger(K) {
   K.ball(c, 0, 0, G1 + 3.5, 5.2, (x, y, z) => scaleCol(QUAG.hideLo, QUAG.hide, QUAG.slick, x + 8, y + 8, z, 3, 415), false, 0.6);
   K.ringAt(c, G1 + 1, 2.7, QUAG.reedHi, 2);
   for (const s of [-1, 1]) K.ball(c, 0, s * 3.9, G1 + 3.5, 1.9, (x, y, z, d) => (d < 0.5 ? QUAG.wispHi : QUAG.wisp), true);
+  for (const s of [-1, 1]) {
+    spur(c, [s * 2, 18], [s * 6, 22], [s * 5, 26], 1.9, QUAG.toothLo, QUAG.tooth, QUAG.toothHi);
+  }
+  // A split lower jaw and nesting rows of short crocodile teeth.
+  for (const s of [-1, 1]) {
+    spur(c, [s * 2, 10], [s * 9, 11], [s * 9, 16], 2.4, QUAG.hideLo, QUAG.slick, QUAG.toothHi);
+    spur(c, [s * 4, 11], [s * 6, 10], [s * 7, 7], 1.7, QUAG.moss, QUAG.tooth, QUAG.toothHi);
+  }
+  for (const y of [-5, 5]) eyeGem(c, [0, y, 12], 3.4, QUAG.wisp, QUAG.pupil, QUAG.brass);
+  binding(K, c, QUAG.reedHi, QUAG.moss);
   return c.done();
 }
 
@@ -399,8 +531,16 @@ function shearDagger(K) {
     if (d > 1.9) continue;
     for (const y of [2, -3]) c.set(x, y, z, d < 0.9 ? GRIM.ironLo : GRIM.ironHi);
   }
-  furRing(c, G1 + 1, 2.2, 3.5, [GRIM.strawLo, GRIM.straw, GRIM.strawHi, GRIM.strawPale], 425, 0.7, 0.3);
+  ruff(c, G1 + 1, 2.2, 3.5, [GRIM.strawLo, GRIM.straw, GRIM.strawHi, GRIM.strawPale], 425);
   K.ringAt(c, G1 + 1, 2.2, GRIM.twineHi, 3);
+  // The iron finger bow of the shears, wrapped in straw at its shoulder.
+  tube(c, curve(t => [-1 - 7 * Math.sin(Math.PI * t), 0, 13 - 19 * t], 30), 1.4,
+    (t, d) => t < 0.2 ? GRIM.strawHi : d > 0.68 ? GRIM.ironHi : GRIM.ironLo);
+  for (let i = 0; i < 3; i++) {
+    spur(c, [-1, 10], [-5, 12 + i], [-8 + 2 * i, 13 + 3 * i], 1.4, GRIM.wicker, GRIM.straw, GRIM.strawPale);
+  }
+  bezel(c, 3, z0 + 7, 3, 3, GRIM.ironHi, GRIM.ironLo, GRIM.ember, true);
+  seam(c, () => -1, 20, 38, GRIM.emberLo, 5);
   return c.done();
 }
 
@@ -415,7 +555,7 @@ function krisDagger(K) {
   const w = (t) => 0.5 + 3.9 * (1 - t ** 1.5);
   sweep(c, {
     z0, z1,
-    bend: (t) => 2.4 * Math.sin(t * Math.PI * 4.5) * (1 - t * 0.7),
+    bend: (t) => 3.6 * Math.sin(t * Math.PI * 4.5) * (1 - t * 0.7),
     right: (t) => w(t) + (t < 0.12 ? 3 * (1 - t / 0.12) : 0),
     left: w,
     thick: 4,
@@ -430,6 +570,14 @@ function krisDagger(K) {
   K.rod(c, G1 + 1, G1 + 3, 2.8, (x, y, z) => J(TIDE.coral, x, y, z, 433, 0.04));
   horn(c, curve((t) => [2 + t * 8, 0, G1 + 2 + t * t * 7], 12), 1.9, 0.45, CORAL, { ridges: 3, seed: 434 });
   horn(c, curve((t) => [-2 - t * 4.5, 0, G1 + 2 + t * t * 3.5], 7), 1.7, 0.45, CORAL, { ridges: 2, seed: 435 });
+  // Branches of coral grow around a pearl at the hilt.
+  for (const s of [-1, 1]) {
+    spur(c, [s * 3, 11], [s * 10, 10], [s * 12, 14], 1.8, TIDE.coralLo, TIDE.coral, TIDE.coralHi);
+    spur(c, [s * 5, 11], [s * 8, 9], [s * 7, 6], 1.65, TIDE.coralLo, TIDE.coralHi, TIDE.pearl);
+  }
+  K.ball(c, 0, 0, 12, 4.2, TIDE.silver);
+  for (const y of [-3.5, 3.5]) K.orb(c, 0, y, 12, 2.7, 0xffffff, TIDE.pearl, TIDE.glow);
+  binding(K, c, TIDE.silver, TIDE.glow);
   return c.done();
 }
 
@@ -445,9 +593,22 @@ function clawsDagger(K) {
     if (t < 0.1) return J(TIGER.clawLo, x, y, z, 443, 0.04);
     return J(Math.floor(t * 14) % 4 === 0 ? shade(TIGER.claw, 0.9) : TIGER.claw, x, y, z, 444, 0.03);
   };
-  for (const [x0, len, hook] of [[-2.7, 36, 8], [2.7, 29, 9]]) tube(c, curve((t) => [x0 + hook * t ** 2, 0, G1 + 4 + t * len], len + 4), (t) => lerp(2.7, 0.7, t ** 0.8), claw, false, 0.7);
+  for (const [x0, len, hook] of [[-3, 34, 8], [3, 28, 11]]) tube(c, curve((t) => [x0 + hook * t ** 2, 0, G1 + 4 + t * len], len + 4), (t) => lerp(3.2, 1.1, t ** 0.8), claw, false, 0.7);
   K.ball(c, 0, 0, G1 + 3.5, 5.2, stripe, false, 0.62, 0.62);
-  furRing(c, G1 + 1, 2.6, 4, TIGER.fur, 445, 0.9, 0.5);
+  ruff(c, G1 + 1, 2.6, 4, TIGER.fur, 445);
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 3; i++) {
+      const z = 16 + i * 3;
+      K.ball(c, s * 3 + i * 0.35, 0, z, 3.1 - i * 0.22, i === 1 ? TIGER.orange : TIGER.blackHi, false, 0.38);
+    }
+  }
+  // Twin striped knuckles above a white whisker fan.
+  for (const s of [-1, 1]) {
+    spur(c, [s * 3, 10], [s * 8, 10], [s * 10, 14], 2, TIGER.blackHi, TIGER.fur[0], TIGER.fur[3]);
+    K.ball(c, s * 3, 0, 13, 3.4, stripe, false, 1.15);
+    bezel(c, s * 3, 13, 2, 3, TIGER.black, TIGER.orange, TIGER.orangeHi, false);
+  }
+  binding(K, c, TIGER.clawLo, TIGER.orangeHi);
   return c.done();
 }
 
@@ -464,6 +625,7 @@ function killingClaw(K) {
     const ang = (a / 40) * Math.PI * 2;
     K.ball(c, Math.cos(ang) * 3.7, 0, G0 - 5.4 + Math.sin(ang) * 3.7, 1.3, (x, y, z) => J(RAPTOR.claw, x, y, z, 452, 0.03));
   }
+  K.rod(c, G0 - 2, G0, 2.2, RAPTOR.scuteHi);
   const R = 25;
   const zc = G1 + 4;
   tube(c, curve((t) => [R * (1 - Math.cos(t * 1.45)) - 0.5, 0, zc + R * Math.sin(t * 1.45)], 40), (t) => lerp(3.8, 0.45, t ** 0.85), (t, d, x, y, z) => {
@@ -474,6 +636,14 @@ function killingClaw(K) {
   }, false, 0.6);
   K.rod(c, G1 + 1, G1 + 3, 3.1, (x, y, z) => J((x + z) & 1 ? RAPTOR.scute : RAPTOR.scuteHi, x, y, z, 456, 0.04));
   for (const y of [3, -4]) for (const x of [-1, 0]) c.set(x, y, G1 + 2, RAPTOR.eye, true);
+  // A row of olive scutes follows the outside of the sickle.
+  for (let i = 0; i < 4; i++) {
+    const x = R * (1 - Math.cos(i * 0.21)) - 2;
+    const z = zc + i * 5;
+    spur(c, [x, z], [x - 4, z], [x - 6 + i, z - 3], 2 - i * 0.2, RAPTOR.oliveLo, RAPTOR.olive, RAPTOR.clawHi);
+  }
+  for (const y of [-3, 3]) eyeGem(c, [0, y, 13], 3.4, RAPTOR.eye, RAPTOR.oliveLo, RAPTOR.scuteHi);
+  binding(K, c, RAPTOR.scuteHi, RAPTOR.tan);
   return c.done();
 }
 
@@ -487,6 +657,7 @@ function dirkDagger(K) {
   for (let k = 0; k < 7; k++) {
     const x = 2 + Math.round(k * 0.5);
     c.set(x, 0, G0 - 3 - k, k % 3 === 2 ? PIRATE.redHi : PIRATE.red);
+    c.set(x - 1, 0, G0 - 3 - k, PIRATE.red);
     if (k > 3) c.set(x + 1, 0, G0 - 3 - k, PIRATE.red);
   }
   // The shell, cupped over the hand.
@@ -501,6 +672,16 @@ function dirkDagger(K) {
   // A knuckle bow from the shell to the pommel, as on the crew's cutlasses.
   tube(c, curve((t) => [3 + 3.8 * Math.sin(Math.PI * t) ** 0.8, 0, lerp(G1 + 2, G0 - 2, t)], 22), 0.95, (t, d, x, y, z) => J(Math.floor(t * 22) % 5 === 0 ? PIRATE.guardHi : PIRATE.guard, x, y, z, 462, 0.04));
   K.blade(c, PIRATE, { z0: G1 + 4, z1: 51, w0: 6, tip: 0.6, fuller: 'groove', fz: [0.05, 0.6] });
+  // Gilded ribs radiate from the ruby on the shell.
+  for (const d of [-1, 1]) for (let i = 0; i < 3; i++) {
+    const x = d * (10 - 2 * i);
+    spur(c, [0, 11], [x * 0.7, 9 + i * 2], [x, 11 + i * 3], 1.55, PIRATE.guard, PIRATE.guardHi, PIRATE.guard);
+  }
+  bezel(c, 0, 11, 4, 4, PIRATE.guardHi, PIRATE.wrapLo, PIRATE.redHi, false);
+  // Gold wire laid into the fuller.
+  for (let z = 16; z < 34; z++) for (const y of [-1, 0]) {
+    if (c.has(0, y, z)) c.set(0, y, z, z % 5 ? PIRATE.guard : PIRATE.guardHi);
+  }
   return c.done();
 }
 
@@ -533,6 +714,18 @@ function shivDagger(K) {
       return J(n < 0.34 ? CURSED.rustLo : CURSED.rust, p.x, p.y, p.z, 476, 0.05);
     },
   });
+  // Broken crossbones behind a skull with two green eye sockets.
+  for (const s of [-1, 1]) {
+    spur(c, [0, 11], [s * 4, 13], [s * 8, 16], 1.9, CURSED.boneLo, CURSED.bone, CURSED.boneHi);
+    spur(c, [0, 12], [s * 4, 10], [s * 7, 8], 1.6, CURSED.boneLo, CURSED.bone, CURSED.boneHi);
+    K.ball(c, s * 7, 0, 15, 1.9, CURSED.bone);
+  }
+  for (const y of [-3, 3]) {
+    K.ball(c, 0, y, 12, 4.1, CURSED.boneHi, false, 1, 0.56);
+    K.ball(c, 0, y, 9, 2.7, CURSED.boneLo, false, 1, 0.75);
+  }
+  for (const y of [-5, 5]) for (const s of [-1, 1]) K.ball(c, s * 2, y, 12, 1.5, CURSED.glow, true);
+  binding(K, c, CURSED.gold, CURSED.blood);
   return c.done();
 }
 
@@ -546,8 +739,14 @@ function spineDagger(K) {
   K.ball(c, 0, 0, G0 - 2.5, 3.1, (x, y, z) => J(hash3(x >> 1, y >> 1, z >> 1, 482) < 0.3 ? WORM.brown : WORM.tan, x, y, z, 483, 0.04));
   K.rod(c, G0 - 6, G0 - 5, 1.7, WORM.throat);
   for (let a = 0; a < 6; a++) c.set(Math.round(Math.cos(a * 1.047) * 2.1 - 0.5), Math.round(Math.sin(a * 1.047) * 2.1 - 0.5), G0 - 6, WORM.fang);
-  tube(c, curve((t) => [2.6 * Math.sin(Math.PI * t) - 5 * t * t, 0, G1 + 5 + t * 38], 40), (t) => lerp(3, 0.55, t ** 0.9), (t, d, x, y, z) => J(t > 0.9 ? WORM.pale : Math.floor(t * 11) & 1 ? WORM.brown : d > 0.75 ? WORM.tanHi : WORM.tan, x, y, z, 484, 0.03));
+  tube(c, curve((t) => [2.6 * Math.sin(Math.PI * t) - 5 * t * t, 0, G1 + 5 + t * 38], 40), (t) => lerp(3.8, 1, t ** 0.9), (t, d, x, y, z) => J(t > 0.9 ? WORM.pale : Math.floor(t * 11) & 1 ? WORM.brown : d > 0.75 ? WORM.tanHi : WORM.tan, x, y, z, 484, 0.03));
   K.rod(c, G1 + 1, G1 + 4, 3.3, (x, y, z) => J(z === G1 + 4 ? WORM.socketHi : WORM.socket, x, y, z, 485, 0.05));
+  // The worm's plated maw flares into alternating paired teeth.
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) {
+    const a = s * (8 - 1.5 * i);
+    spur(c, [0, 10 + i * 3], [a, 10 + i * 3], [a, 15 + i * 4], 2.1, WORM.brown, WORM.tanHi, WORM.fang);
+  }
+  bezel(c, 0, 12, 4, 4, WORM.socketHi, WORM.brown, WORM.throat, false);
   return c.done();
 }
 
@@ -560,12 +759,19 @@ function stingDagger(K) {
   }
   K.ball(c, 0, 0, G0 - 2, 2.6, (x, y, z) => J(SCORP.seam, x, y, z, 491, 0.05));
   const barb = (t) => [12 * t ** 1.8, 0, G1 + 10 + 30 * t - 6 * t * t];
-  tube(c, curve(barb, 36), (t) => lerp(2.9, 0.6, t ** 0.85), (t, d, x, y, z) => J(t > 0.72 ? SCORP.barbTip : t > 0.4 ? SCORP.barb : SCORP.seam, x, y, z, 492, 0.03));
+  tube(c, curve(barb, 36), (t) => lerp(3.2, 1, t ** 0.85), (t, d, x, y, z) => J(t > 0.72 ? SCORP.barbTip : t > 0.4 ? SCORP.barb : SCORP.seam, x, y, z, 492, 0.03));
   K.ball(c, 0, 0, G1 + 6.5, 4.8, (x, y, z, d) => J(d > 0.8 && y > 0 ? SCORP.chitinHi : z > G1 + 8 ? SCORP.gland : SCORP.chitin, x, y, z, 493, 0.04), false, 1.25, 0.85);
   K.ringAt(c, G1 + 1, 2.4, SCORP.seam, 3);
   // A bead of venom at the point.
   const [tx, , tz] = barb(0.985);
   K.ball(c, tx, 0, tz, 1.2, SCORP.venom, true);
+  // Opposed pincers surround a translucent venom sac.
+  for (const s of [-1, 1]) {
+    spur(c, [s * 2, 12], [s * 13, 13], [s * 8, 23], 2.5, SCORP.seam, SCORP.chitinHi, SCORP.barbTip);
+    spur(c, [s * 7, 16], [s * 5, 16], [s * 5, 20], 1.7, SCORP.chitin, SCORP.chitinHi, SCORP.barb);
+  }
+  bezel(c, 0, 15, 4, 6, SCORP.chitinHi, SCORP.seam, SCORP.venom, true);
+  seam(c, z => 12 * ((z - 18) / 26) ** 1.8, 19, 35, SCORP.venom, 5);
   return c.done();
 }
 
@@ -656,6 +862,14 @@ function toeclawDagger(K) {
   for (const d of [-1, 1]) K.ball(c, d * 3, 0, G1 + 2.5, 3.3, bone);
   // The lashing round the root of the claw.
   for (const z of [G1 + 6, G1 + 7, G1 + 9, G1 + 10]) K.rod(c, z, z, 4.9, (x, y, zz) => (Math.abs(y + 0.5) < 3.6 ? hide(x, y, zz) : null));
+  // A serrated jaw of bone against the broad grey claw.
+  for (let i = 0; i < 4; i++) {
+    const a = i * 0.95;
+    spur(c, [a - 1, 16 + i * 5], [a - 6, 17 + i * 5], [a - 9 + i, 13 + i * 5], 2.1 - i * 0.2, REX.clawLo, REX.boneLo, REX.bone);
+  }
+  for (const s of [-1, 1]) spur(c, [s * 2, 10], [s * 9, 12], [s * 9, 7], 2.4, REX.boneLo, REX.bone, REX.clawTip);
+  bezel(c, 0, 11, 4, 4, REX.bone, REX.grnLo, REX.red, false);
+  binding(K, c, REX.boneLo, REX.red);
   return c.done();
 }
 

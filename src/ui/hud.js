@@ -415,12 +415,14 @@ export class HUD {
 
   updateHunter(player, name) {
     const frame = this.el.hunterFrame;
-    if (this.hunterLook !== player.lookOpts || this.hunterArmor !== player.armorWorn || this.hunterName !== name) {
+    const kit = player.game?.progress?.classId || 'warrior';
+    if (this.hunterLook !== player.lookOpts || this.hunterArmor !== player.armorWorn || this.hunterName !== name || this.hunterKit !== kit) {
       this.hunterLook = player.lookOpts;
       this.hunterArmor = player.armorWorn;
       this.hunterName = name;
+      this.hunterKit = kit;
       this.el.hunterName.textContent = name;
-      paintHunterPortrait(this.el.hunterPortrait, name, player.lookOpts || {}, player.armorWorn);
+      paintHunterPortrait(this.el.hunterPortrait, name, player.lookOpts || {}, player.armorWorn, kit);
     }
     for (const [kind, value, max] of [
       ['health', player.hp, player.maxHp],
