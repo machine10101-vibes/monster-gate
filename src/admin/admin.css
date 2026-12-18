@@ -1487,3 +1487,29 @@ html.ledger body:is([data-tab="passes"],[data-tab="subscriptions"],[data-tab="ba
     font-size: max(16px, 1em);
   }
 }
+
+/* A newer published build (buildWatch.js): pinned to the bottom, clear of the side rail. */
+.build-new {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 10px 14px;
+  border: 1px solid rgba(255, 214, 120, 0.55);
+  border-radius: 8px;
+  background: rgba(24, 18, 12, 0.94);
+  color: #f4e6c4;
+  font-size: 13px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+}
+.build-new[hidden] { display: none; }
+.build-new button { flex: none; }
+@media (max-width: 560px) {
+  .build-new { flex-direction: column; align-items: stretch; text-align: center; }
+}
