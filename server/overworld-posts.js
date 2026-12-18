@@ -2,6 +2,7 @@
  * Where the overworld packs stand on World 1: [type, x, z, ground height], grouped by region.
  * The posts were sampled from the built world (dry, level, walkable ground, clear of people and buildings), so the
  * server can place them without knowing the terrain. Brookside's Orc Scouts stand in their camp (src/world/ring.js). Regenerate rather than hand-edit when the land changes.
+ * A Grizzly Bear stands alone at the end of each forest tile's list, well away from the wolf packs (a new post goes last: a post's id is its place in the list).
  */
 export const OVERWORLD_POSTS = {
   "harefield": [["boar",-64,-94.7,4],["boar",-86,-79,3.5],["boar",-70.5,-130.6,3],["slime",-35.3,-91.4,3],["slime",-50.3,-80.7,3.5]],
@@ -28,11 +29,11 @@ export const OVERWORLD_POSTS = {
   "glassroad": [["scorpion",86.3,299.5,3.3],["scorpion",72.5,316.2,1.9],["scorpion",128.7,318.7,2.9],["scorpion",23.9,364.1,1.7],["scorpion",77.7,354.3,1.6]],
   "deepwell": [["scorpion",-71.1,507.7,1],["scorpion",-96,449.6,1.5],["scorpion",-38.7,487.3,3.8],["scorpion",-37.5,466.6,4.7],["scorpion",-59.5,500.9,3.3],["sandworm",-94.4,497.5,2.1]],
   "oasis": [["oasiscroc",31.7,490.2,5.6],["oasiscroc",25.1,462.6,1],["oasiscroc",37.2,455.2,1.5],["oasiscroc",12.2,477.1,2.6],["oasiscroc",108.1,446.6,1.1],["oasiscroc",52,456.8,4.7],["scorpion",75.8,462.4,6.7],["scorpion",46,445.5,3]],
-  "pinestrand": [["timberwolf",326.6,-495,2],["timberwolf",369.7,-512.4,2],["timberwolf",343.5,-489.4,4],["timberwolf",377.1,-472.2,4]],
-  "elmshade": [["timberwolf",541.9,-445.1,3.5],["timberwolf",509.8,-469.3,3.5],["timberwolf",540.9,-462.3,1.5],["timberwolf",530.4,-505,3.5]],
-  "darkbough": [["timberwolf",400.7,-356.3,3.5],["timberwolf",302.5,-350.1,3.5],["timberwolf",310.9,-357.4,4],["timberwolf",356.8,-419.9,3.5],["wraith",361,-314.5,4],["wraith",367.7,-298.8,4]],
-  "mossmere": [["timberwolf",468,-370.7,3],["timberwolf",443.8,-303.4,3.5],["timberwolf",497.5,-352.2,3.5],["timberwolf",501.5,-373.3,3.5]],
-  "rimewood": [["timberwolf",649,-415.3,4],["timberwolf",610.8,-309.9,3],["timberwolf",595.7,-361.2,3.5],["snowyeti",671.2,-366,2.5]],
+  "pinestrand": [["timberwolf",326.6,-495,2],["timberwolf",369.7,-512.4,2],["timberwolf",343.5,-489.4,4],["timberwolf",377.1,-472.2,4],["grizzly",319.4,-454.3,2.5]],
+  "elmshade": [["timberwolf",541.9,-445.1,3.5],["timberwolf",509.8,-469.3,3.5],["timberwolf",540.9,-462.3,1.5],["timberwolf",530.4,-505,3.5],["grizzly",460.4,-484.3,4]],
+  "darkbough": [["timberwolf",400.7,-356.3,3.5],["timberwolf",302.5,-350.1,3.5],["timberwolf",310.9,-357.4,4],["timberwolf",356.8,-419.9,3.5],["wraith",361,-314.5,4],["wraith",367.7,-298.8,4],["grizzly",358.4,-364.3,4]],
+  "mossmere": [["timberwolf",468,-370.7,3],["timberwolf",443.8,-303.4,3.5],["timberwolf",497.5,-352.2,3.5],["timberwolf",501.5,-373.3,3.5],["grizzly",514.4,-313.3,3.5]],
+  "rimewood": [["timberwolf",649,-415.3,4],["timberwolf",610.8,-309.9,3],["timberwolf",595.7,-361.2,3.5],["snowyeti",671.2,-366,2.5],["grizzly",652.4,-328.3,4.5]],
   "rimefang": [["snowyeti",352,-244.8,4],["snowyeti",358.7,-169.2,4.5],["snowyeti",392.3,-192.8,4.5],["snowyeti",409.8,-274.9,4],["snowyeti",372.9,-253,4.5]],
   "glimmerfrost": [["snowyeti",475.5,-158.6,4],["snowyeti",447.6,-250.6,4],["snowyeti",509.8,-249.6,3.5]],
   "glacierbay": [["snowyeti",651.4,-198.9,3],["snowyeti",632.2,-239.6,3.5]],
@@ -41,7 +42,7 @@ export const OVERWORLD_POSTS = {
   "frostshore": [["snowyeti",604.4,-113.5,6],["snowyeti",656,-30.2,3],["timberwolf",636.6,-80.2,4.5],["timberwolf",624.7,-10.8,3]],
   "reedford": [["boar",187.9,339.1,4],["boar",198.5,380,3.5],["boar",234.2,396.5,2],["timberwolf",200.2,369,3],["timberwolf",259.9,311.5,3.5]],
   "silverrunreach": [["timberwolf",359.4,368.6,4],["timberwolf",305.4,358.1,2.5],["timberwolf",378.1,379.2,3.5],["boar",372.1,365.3,3],["boar",365.1,298.2,3.6]],
-  "elderwood": [["timberwolf",501.5,322.1,1.5],["timberwolf",555.9,359.2,3],["timberwolf",505.9,309,1.5],["timberwolf",521.5,338.2,1],["wraith",502.6,368,3.5],["wraith",484.1,389.9,3.5]],
+  "elderwood": [["timberwolf",501.5,322.1,1.5],["timberwolf",555.9,359.2,3],["timberwolf",505.9,309,1.5],["timberwolf",521.5,338.2,1],["wraith",502.6,368,3.5],["wraith",484.1,389.9,3.5],["grizzly",454.4,343.7,4]],
   "silverruncrossing": [["boar",366.9,507.2,4],["boar",336.3,488,1.5],["boar",348.3,455,2.5],["timberwolf",392.4,542.8,4],["timberwolf",397.3,526.8,3.5]],
   "greystone": [["budgedragon",524.9,465,3.5],["budgedragon",471.2,450.4,4],["budgedragon",510,455.2,4],["timberwolf",473.7,470.9,3.5],["timberwolf",504,444.8,4.5]],
   "ashenroad": [["voidslime",-45.8,-198.9,4.5],["voidslime",-27.7,-156.3,3],["voidslime",-88.7,-254.3,3],["wraith",-47.6,-269.5,4],["wraith",-58.4,-235,3.5],["wraith",-46.8,-244.9,3.5]],
@@ -57,12 +58,12 @@ export const OVERWORLD_POSTS = {
   "cas-cinderdeep": [["wraith",2059.1,-306.5,5],["wraith",2034.6,-294.7,6.9],["wraith",2001.5,-375.7,2.2],["voidslime",1984.1,-346.7,5],["voidslime",2023.1,-344.1,4.4],["voidslime",1992.7,-303.7,6.1]],
   "cas-highmead": [["boar",2508.3,13.4,4.2],["boar",2503,-54.3,3.4],["boar",2451.6,34.2,4],["boar",2438,-10,4.5],["boar",2498.5,23.5,4.1],["budgedragon",2542,5.5,4.3],["budgedragon",2480.7,-55.4,4.4],["budgedragon",2489.9,-34.2,3.4]],
   "cas-kragmor": [["boar",2354,-46.3,4.5],["boar",2339.7,11.6,8.1],["boar",2381.2,5.4,5.3],["slime",2343.6,-65.5,3.8],["slime",2341.8,-42.5,4.2],["slime",2368.4,-22.8,5.2]],
-  "cas-glasmere": [["timberwolf",2713.2,-155.4,3.6],["timberwolf",2672.5,-134,3.3],["timberwolf",2769.6,-128,4],["timberwolf",2716.5,-130.4,3.3],["boar",2742.8,-142.4,3.7],["boar",2744.2,-112.7,3.3]],
+  "cas-glasmere": [["timberwolf",2713.2,-155.4,3.6],["timberwolf",2672.5,-134,3.3],["timberwolf",2769.6,-128,4],["timberwolf",2716.5,-130.4,3.3],["boar",2742.8,-142.4,3.7],["boar",2744.2,-112.7,3.3],["grizzly",2626.4,-181.3,3.8]],
   "cas-durnhal": [["tuskbeetle",2429.1,-260.6,6.7],["tuskbeetle",2430.3,-247.5,6.6],["tuskbeetle",2462.9,-267.4,3.6],["timberwolf",2414.5,-252.5,8.3],["timberwolf",2451.8,-254.4,2.6],["timberwolf",2402.6,-259.1,12.4]],
   "cas-frostmere": [["snowyeti",3372,-501.9,6.5],["snowyeti",3328.9,-473.5,3.4],["snowyeti",3325.5,-536.1,6.6],["snowyeti",3363.7,-453.4,3.4],["timberwolf",3347.2,-440.1,3.4],["timberwolf",3332.3,-505.9,6.5]],
   "cas-frostvein": [["snowyeti",3547.4,-433.2,2.6],["snowyeti",3510.1,-360.8,6.6],["snowyeti",3504,-429.3,4.4],["snowyeti",3556.5,-377.9,5.5],["giantsnowwolf",3508.4,-451.7,2.6],["giantsnowwolf",3519.5,-426.3,4.4]],
-  "cas-hollowmere": [["timberwolf",3116.7,-134.8,7.9],["timberwolf",3044.2,-152.9,6.8],["timberwolf",3126.5,-190.9,5.4],["timberwolf",3112.2,-169.6,6.6],["timberwolf",3041,-163.5,9.8]],
-  "cas-sylvaranth": [["timberwolf",3273.4,-214,4.5],["timberwolf",3270.1,-145.5,5.2],["timberwolf",3340.6,-155,4],["boar",3301.5,-138,5.7],["boar",3353.5,-191.4,5.3]],
+  "cas-hollowmere": [["timberwolf",3116.7,-134.8,7.9],["timberwolf",3044.2,-152.9,6.8],["timberwolf",3126.5,-190.9,5.4],["timberwolf",3112.2,-169.6,6.6],["timberwolf",3041,-163.5,9.8],["grizzly",3046.4,-103.3,3.9]],
+  "cas-sylvaranth": [["timberwolf",3273.4,-214,4.5],["timberwolf",3270.1,-145.5,5.2],["timberwolf",3340.6,-155,4],["boar",3301.5,-138,5.7],["boar",3353.5,-191.4,5.3],["grizzly",3190.4,-238.3,6.4]],
   "cas-redgorge": [["scorpion",3345.7,2.4,6],["scorpion",3369.3,14,6],["scorpion",3283.2,30,9.6],["scorpion",3335.5,112.5,10.4],["scorpion",3313,115.9,10.4],["scorpion",3358.7,126.6,10.4],["sandworm",3293,20.3,8.4]],
   "cas-sunwell": [["oasiscroc",3208.9,259,2.7],["oasiscroc",3222.3,255.8,3.8],["oasiscroc",3226.4,336,2.7],["scorpion",3162.1,314.1,3.2],["scorpion",3217,274.4,3.6],["scorpion",3220.9,289.7,2.8]],
   "cas-copperbluff": [["scorpion",2966.1,254.4,2.7],["scorpion",2957.4,238,6.1],["scorpion",2955.5,300.7,1.8],["scorpion",2927.5,276.6,3.4],["boar",2994.2,264.1,7.3],["boar",2966.3,270.5,3.2]],

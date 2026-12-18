@@ -139,7 +139,7 @@ export const ACT_05 = [
         journal: 'Elara has forty trees marked in the south-east woods and no cutters who will go there. Timberfang Wolves sit on the trail at Reedford in full daylight and watch the men work. She wants her marks checked and eight wolves taken out of Reedford, Silverrun Reach or the Elderwood.' },
       { id: 'see-reedford', kind: 'visit', spot: 'reedford', objective: 'Travel to Reedford in the south-east woods',
         journal: 'Reedford is a wooded bend of the Silverrun with moss on everything that holds still. Elara\'s cut is in the bark of the first big tree on the trail, clean and fresh. Under it there is an axe, left standing in the trunk, and a hat. The owner took neither with him.' },
-      { id: 'ford-wolves', kind: 'kill', types: ['timberwolf'], count: 8, objective: 'Slay 8 Timberfang Wolves in Reedford, Silverrun Reach or the Elderwood',
+      { id: 'ford-wolves', kind: 'kill', types: ['timberwolf', 'grizzly'], count: 8, objective: 'Slay 8 Timberfang Wolves or Grizzly Bears in Reedford, Silverrun Reach or the Elderwood',
         lines: [
           'One Timberfang Wolf. It had been sitting on the trail watching me read Elara\'s mark. It seemed surprised to be interrupted.',
           'Four. They are lean. These are not wolves that have found good hunting, they are wolves that have lost it.',

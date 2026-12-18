@@ -64,6 +64,9 @@ export const MATERIALS = {
   crocamber: { name: 'Amber Croc Eye', desc: 'A crocodile\'s eye gone hard and clear as amber. It still seems to follow you.' },
   // Timberfang Wolf parts (level 8).
   wolfpelt: { name: 'Timberfang Pelt', desc: 'A grey wolf pelt with a charcoal saddle and a cream belly. Thick enough to sleep on snow.' },
+  // Grizzly Bear parts (level 10).
+  bearpelt: { name: 'Grizzly Pelt', desc: 'A heavy brown bearskin, the long hairs over the shoulders tipped silver. It takes two hunters to carry one out of the woods.' },
+  bearclaw: { name: 'Grizzly Claw', desc: 'A pale curved claw as long as a finger, worn blunt from digging. One blow from the paw it came off can break a neck.' },
   // Varkarn the Unbreakable (level 340) and the Tusk Beetles that guard its burrow (level 160).
   ironhideplate: { name: 'Ironhide Plate', desc: 'A slab of deep maroon chitin as thick as a shield, edged all round in a band of old gold. Blades skate off it.' },
   colossusfur: { name: 'Colossus Fur', desc: 'Shaggy tan mammoth fur from under Varkarn\'s plates, coarse as rope and warm as a hearth.' },
@@ -124,7 +127,7 @@ export const MATERIALS = {
   wolffang: { name: 'Timberfang Fang', desc: 'A long cream fang, yellowed at the root. Packs leave these in the bark of trees they have marked.' },
 };
 
-export const MATERIAL_ORDER = ['budgescale', 'budgefang', 'budgeclaw', 'budgehorn', 'budgehide', 'budgemembrane', 'giantbudgehorn', 'duskscale', 'duskclaw', 'scythehorn', 'gloommembrane', 'duskhide', 'gloomcore', 'cinderscale', 'lavavein', 'ashmembrane', 'obsidianclaw', 'spirehorn', 'hearthcore', 'cinderhide', 'tidescale', 'abyssalhide', 'finmembrane', 'coralclaw', 'crownspike', 'abyssalpearl', 'rimefur', 'yetihide', 'glacierclaw', 'yetifang', 'frostshard', 'frostheart', 'tigerskin', 'tigerclaw', 'raptorskin', 'raptorclaw', 'scimitar', 'pirategold', 'piratebone', 'sandspine', 'wormplate', 'scorpchitin', 'scorpsting', 'rexhide', 'rexfang', 'rexclaw', 'rexbone', 'crochide', 'croctooth', 'crocscute', 'crocamber', 'wolfpelt', 'wolffang', 'ironhideplate', 'colossusfur', 'varkarntusk', 'rubyfacet', 'veincrystal', 'beetleshell', 'beetletusk', 'morrowantler', 'gravebone', 'peathide', 'barrowbronze', 'shroudcloth', 'gravelight', 'houndfang', 'gloamchain', 'coralplate', 'belfrystone', 'bellclaw', 'bellbronze', 'tidelight', 'scuttlershell', 'brinegland', 'briarbark', 'blackthorn', 'queenwing', 'crimsonbloom', 'heartsap', 'thornlingcane', 'thornlingseed', 'tempesthide', 'stormplume', 'skyrtalon', 'stormquill', 'stormeye', 'fledgedown', 'staticpin', 'quaghide', 'quagfang', 'quagreed', 'quaglantern', 'quagwisp', 'boglingclay', 'boglinglure', 'grimwicker', 'grimiron', 'grimrag', 'grimplume', 'grimember', 'grimsheaf', 'grimsack', 'holydust', 'demonash'];
+export const MATERIAL_ORDER = ['budgescale', 'budgefang', 'budgeclaw', 'budgehorn', 'budgehide', 'budgemembrane', 'giantbudgehorn', 'duskscale', 'duskclaw', 'scythehorn', 'gloommembrane', 'duskhide', 'gloomcore', 'cinderscale', 'lavavein', 'ashmembrane', 'obsidianclaw', 'spirehorn', 'hearthcore', 'cinderhide', 'tidescale', 'abyssalhide', 'finmembrane', 'coralclaw', 'crownspike', 'abyssalpearl', 'rimefur', 'yetihide', 'glacierclaw', 'yetifang', 'frostshard', 'frostheart', 'tigerskin', 'tigerclaw', 'raptorskin', 'raptorclaw', 'scimitar', 'pirategold', 'piratebone', 'sandspine', 'wormplate', 'scorpchitin', 'scorpsting', 'rexhide', 'rexfang', 'rexclaw', 'rexbone', 'crochide', 'croctooth', 'crocscute', 'crocamber', 'wolfpelt', 'wolffang', 'bearpelt', 'bearclaw', 'ironhideplate', 'colossusfur', 'varkarntusk', 'rubyfacet', 'veincrystal', 'beetleshell', 'beetletusk', 'morrowantler', 'gravebone', 'peathide', 'barrowbronze', 'shroudcloth', 'gravelight', 'houndfang', 'gloamchain', 'coralplate', 'belfrystone', 'bellclaw', 'bellbronze', 'tidelight', 'scuttlershell', 'brinegland', 'briarbark', 'blackthorn', 'queenwing', 'crimsonbloom', 'heartsap', 'thornlingcane', 'thornlingseed', 'tempesthide', 'stormplume', 'skyrtalon', 'stormquill', 'stormeye', 'fledgedown', 'staticpin', 'quaghide', 'quagfang', 'quagreed', 'quaglantern', 'quagwisp', 'boglingclay', 'boglinglure', 'grimwicker', 'grimiron', 'grimrag', 'grimplume', 'grimember', 'grimsheaf', 'grimsack', 'holydust', 'demonash'];
 
 /** chance is 0..1 per kill, qty is [min, max]. */
 export const DROPS = {
@@ -335,6 +338,10 @@ export const DROPS = {
     { id: 'wolfpelt', chance: 1, qty: [1, 2], rate: 'Common' },
     { id: 'wolffang', chance: 0.6, qty: [1, 2], rate: 'Common' },
   ],
+  grizzly: [
+    { id: 'bearpelt', chance: 1, qty: [1, 2], rate: 'Common' },
+    { id: 'bearclaw', chance: 0.7, qty: [1, 3], rate: 'Common' },
+  ],
   scorpion: [
     { id: 'scorpchitin', chance: 1, qty: [1, 3], rate: 'Common' },
     { id: 'scorpsting', chance: 0.55, qty: [1, 1], rate: 'Uncommon' },
@@ -522,6 +529,10 @@ export const MONSTERS = [
   {
     id: 'timberwolf', name: 'Timberfang Wolf', level: 8, temper: 'Cunning', style: 'Pack Hunter', habitat: 'The Northern Forest: Darkbough, Mossmere, Rimewood, Pinestrand, Elmshade and Coldridge',
     desc: 'A grey timber wolf with a charcoal saddle, a shaggy ruff and amber eyes. Packs of three or four den in the Northern Forest, led by a larger alpha. The first to see you howls and the rest come running. They ring you and work round behind you, then take turns darting in to bite and falling back. A bite from behind or beside lands harder, so keep turning to face them, and hit one during its crouch to knock it off the lunge.',
+  },
+  {
+    id: 'grizzly', name: 'Grizzly Bear', level: 10, temper: 'Furious', style: 'Man-eater', habitat: 'The deep woods: Darkbough, Mossmere, Rimewood, Pinestrand, Elmshade and Elderwood, and the forests of Casindora',
+    desc: 'A huge brown bear with a hump of muscle over its shoulders, silver-tipped fur down its back, a tan muzzle and claws as long as a man\'s fingers. It hunts alone and it has eaten hunters before. The moment it sees you it roars and comes on at a gallop, faster than it looks. In reach it rears up on its hind legs, taller than you are, and brings its whole weight down behind one paw: the paw it raises is the one that falls. Step out from under it while it is up, and strike while it gets its breath back.',
   },
   {
     id: 'scorpion', name: 'Desert Scorpion', level: 6, temper: 'Wary', style: 'Skirmisher', habitat: 'The dunes around the oasis south of Southford',
