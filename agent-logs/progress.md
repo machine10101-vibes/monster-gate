@@ -5067,3 +5067,11 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Change: merged the four redesign branches (Darksycle conflicts resolved against main's later Budge move; armor test now covers Budge and Darksycle); replaced Object.hasOwn in the new plate lookups (older-iPhone check). New `src/admin/buildWatch.js`: checks version.json on load, every 3 min and on focus; on the sign-in screen it loads the new build, when signed in it shows a Reload banner (a reload signs the admin out, and nobody is signed in automatically).
 - Verification: rendered all 660 GEAR items through the admin renderer (renderThumbNow, same spec as the Content tab): 0 errors, sheets reviewed; full outfits rendered for the new sets. `tests/admin-build-watch.test.js` 3/3; `npm test` 2154/2154; `npm run build` ok; server tests 281/281; smoke ok.
 - Not merged, not published. Open PRs #587, #598, #607, #608 would be superseded by this branch.
+## 2026-12-18 — Admin Balance cards show current stats; no "original" layer
+- Request (admin dashboard, Balance → Gear): cards showed the built-in stat (e.g. "3 def") instead of the numbers in force. Drop the separate "original"; the default is the only number to go back to.
+- Change (src/admin/balance.js):
+  - Each card's stat line now comes from `scanOf`. For gear that is current damage or defense; for monsters it is hp, damage and gold. "Current" means the edit, else the default, else the built-in number. The line also updates while typing.
+  - Field hints read "default N" only.
+  - Removed "Restore original", "Restore every original built-in number" and `restoreOriginal`. "Reset to default", "Reset every override to its default" and "Make these the new default" stay.
+- Tests: updated tests/stat-overrides.test.js and tests/balance-reset-keeps-placements.test.js, and added a test for the card stat line. `npm test` 2151/2151; `cd server && npm test` 281/281; `npm run build` ok; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0.
+- Not checked: the admin page in a browser (it needs a guild master sign-in). Not merged or deployed.
