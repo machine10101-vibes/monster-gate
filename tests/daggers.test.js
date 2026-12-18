@@ -106,6 +106,23 @@ test('every dagger has a model of its own, about half a sword long', () => {
   }
 });
 
+test('every part-crafted dagger is connected to the hand, including its smallest details', () => {
+  for (const id of MONSTER_DAGGERS) {
+    if (Object.keys(byId(id).recipe).every(key => key.endsWith('_bar'))) continue;
+    const { M, ox, oy, oz } = model(id);
+    const grip = M.idx(ox, oy, oz);
+    assert.ok(M.data[grip], id + ' grip');
+    // The weapon kit leaves a one-cell empty border around each model.
+    const layer = M.sx * M.sy;
+    const offsets = [-1, 1, -M.sx, M.sx, -layer, layer];
+    const connected = new Set([grip]);
+    for (const cell of connected) {
+      for (const step of offsets) if (M.data[cell + step]) connected.add(cell + step);
+    }
+    assert.equal(connected.size, M.data.filter(Boolean).length, id + ' has detached voxels');
+  }
+});
+
 test('no two monster daggers are the same shape', () => {
   const ids = Object.keys(LINES);
   const shapes = new Map();

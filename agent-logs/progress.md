@@ -4866,6 +4866,13 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Test: `tests/admin-ledger.test.js` checks that the ledger's classes and paths match `src/data/skills.js` exactly, and that a Paladin and a Rogue are counted under their own class and path (not Unsworn), filtered by class, and drawn on the Paths tab.
 - Verification: `npm test` 2124/2124; `npm run build` ok; `node server/scripts/smoke.mjs` ok. Admin Paths tab rendered with the real admin styles and sample data: `agent-logs/rogue-shots/admin-paths-tab.png`. Not checked on the live admin page (needs the guild master's sign-in).
 
+### 2026-12-18 UTC · Monster-part daggers
+
+- Source 329a490e, local 6d0cc8a, codex/monster-dagger-detail. Sculpted 19 part-crafted daggers, preserved all 14 other daggers and added a geometry test.
+- Independent production build, 43 focused checks and local two-client smoke passed. See handoffs/monster-daggers.md for model comparisons. Browser and full suite results tracked in PR.
+- Reviewed eleven recent failure entries. Both Volcanum Wing and these daggers had disconnected tapers. Recommend testing component counts alongside existing shape tests for new weapon sets.
+- Awaiting review. No deployment.
+
 ### Landing Gate loader finishes in Klever's in-app browser · 2026-12-18 UTC
 
 - Cause: the landing tour frame did the one-time hop to the old-site save bridge, which brings a fresh visitor back to the plain game page, not the tour, so the loader waited on a ready message that never came. Details: agent-logs/failures.md (same date).
