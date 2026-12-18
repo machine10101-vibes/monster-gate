@@ -344,9 +344,9 @@ function build() {
     const m = MOUNTS[id];
     add({
       cat: 'mounts', id, name: m.name, group: 'Mounts', thumb: { kind: 'mount', id }, level: m.level ?? null,
-      sub: `Riding ${m.level} · ${Number(m.gold).toLocaleString('en-US')} gold`,
+      sub: m.drop || `Riding ${m.level} · ${Number(m.gold).toLocaleString('en-US')} gold`,
       desc: m.blurb || '',
-      facts: [['Riding level', m.level], ['Speed', m.speed], ['Gold', Number(m.gold).toLocaleString('en-US')], ['Crypto price', m.usd != null ? `$${m.usd}` : '']],
+      facts: [['Riding level', m.level], ['Speed', m.speed], m.drop ? ['Drop', m.drop] : ['Gold', Number(m.gold).toLocaleString('en-US')], ['Crypto price', m.usd != null ? `$${m.usd}` : '']],
     });
   }
   for (const id of PET_ORDER) {

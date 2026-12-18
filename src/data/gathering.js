@@ -517,6 +517,8 @@ export const GOODS = {
   potion_medium: { id: 'potion_medium', name: 'Medium Health Potion', desc: 'A stronger draught. Drink to restore 35% of your health (at least 35).', price: 9, heal: 35, kind: 'potion', drink: true },
   potion_large: { id: 'potion_large', name: 'Large Health Potion', desc: 'A rich, potent brew. Drink to restore 50% of your health (at least 50).', price: 24, heal: 50, kind: 'potion', drink: true },
   potion_great: { id: 'potion_great', name: 'Great Health Potion', desc: 'The alchemist\'s finest. Drink to restore 75% of your health (at least 75).', price: 60, heal: 75, kind: 'potion', drink: true },
+  raptorwhistle: { id: 'raptorwhistle', name: 'Battle Raptor Whistle', kind: 'mount', mount: 'battleraptor', price: 0,
+    desc: 'A gold-bound fang from Sobekar. Use it to unlock the Battle Raptor permanently for this hunter. Ride at level 50.' },
   bones: { id: 'bones', name: 'Bones', desc: 'Bones from a slain monster. Bury them to gain Spirit experience.', price: 1, kind: 'bones', bury: 20 },
   burnt_fish: { id: 'burnt_fish', name: 'Burnt fish', desc: 'Left on the fire too long. It sells for a coin, and nobody will eat it.', price: 1, kind: 'fish' },
 };
@@ -569,7 +571,7 @@ export const GOODS_ORDER = [
   ...ORE_IDS, 'coal', ...PRECIOUS_LIST.map((p) => p.ore),
   ...BAR_IDS, ...PRECIOUS_LIST.map((p) => p.bar),
   'feather', 'birch_shaft', 'oak_shaft', 'maple_shaft', ...HEAD_IDS, ...ARROW_IDS,
-  ...FISH_GOODS, 'burnt_fish', 'bones', 'potion_medium', 'potion_large', 'potion_great', ...TREE_LIST.map((t) => t.log), 'bloodthorn_sap',
+  ...FISH_GOODS, 'burnt_fish', 'bones', 'raptorwhistle', 'potion_medium', 'potion_large', 'potion_great', ...TREE_LIST.map((t) => t.log), 'bloodthorn_sap',
   ...ESSENCE_GRADES.map((e) => e.id),
 ];
 

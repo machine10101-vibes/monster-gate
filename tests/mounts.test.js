@@ -25,7 +25,7 @@ test('the stable sells a horse at level 50 and the alpha at the top level, twice
   assert.ok(MOUNTS.horse.speed > 4.7, 'a horse is faster than a hunter on foot');
   for (const id of MOUNT_ORDER) {
     assert.ok(MOUNTS[id].speed < SPEED_MAX, `${id} stays under World 1's movement limit`);
-    assert.ok((MOUNTS[id].gold > 0 || (MOUNTS[id].gold === null && MOUNTS[id].supply > 0)) && MOUNTS[id].name && MOUNTS[id].blurb, `${id}: a gold price, or a limited run sold for a token`);
+    assert.ok((MOUNTS[id].drop || MOUNTS[id].gold > 0 || (MOUNTS[id].gold === null && MOUNTS[id].supply > 0)) && MOUNTS[id].name && MOUNTS[id].blurb, `${id}: a drop, a gold price, or a limited run sold for a token`);
   }
   assert.ok(MOUNTS.alpha.gold > MOUNTS.horse.gold);
   assert.ok(isMountKind('horse') && isMountKind('alpha'));

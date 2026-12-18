@@ -5218,3 +5218,9 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - The new gear on other players' hunters and in the character-select camp (same builder, not viewed).
   - Forged weapon icons and the redrawn Riverfang icon as rendered in the bag.
   - Scythe top is 1.67 m against a 1.7 m test limit.
+
+## 2026-12-18 — Battle Raptor
+
+- 7d76b0587 on codex/sobekar-battle-raptor targets the Saurian Gate branch. Awaiting review, no production deployment.
+- Sobekar alone rolls a Battle Raptor Whistle (0.005) using existing solo and World 1 corpse loot. Use in the bag for a permanent hunter unlock. Includes moving saddle, armor, two-legged gait, stable and admin preview.
+- Vite build, two-client smoke and 62 persistence tests passed. Initial suite 2216/2221. All five failures passed on targeted reruns (107 focused checks including three new mount tests, plus five progression checks). Local Chromium passed movement, evade, attack, whistle redemption, direct mount and dismount, rider pose and village quest progress with Mira from step 0 to 1.

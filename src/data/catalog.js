@@ -337,6 +337,7 @@ export const DROPS = {
     { id: 'rexbone', chance: 0.35, qty: [1, 2], rate: 'Rare' },
   ],
   sobekar: [
+    { id: 'raptorwhistle', chance: 0.005, qty: [1, 1], rate: 'Mount · 0.5%' },
     { id: 'sobekhide', chance: 1, qty: [3, 5], rate: 'Common' },
     { id: 'sobekfang', chance: 0.8, qty: [2, 4], rate: 'Common' },
     { id: 'sobekspine', chance: 0.6, qty: [1, 2], rate: 'Uncommon' },

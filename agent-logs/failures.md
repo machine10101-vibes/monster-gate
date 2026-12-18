@@ -2429,3 +2429,13 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Outcome: eyes and claws show; belt and scutes read as lapped plates.
 - Reported by the weapons worktree (fixed there before commit): quiver rim pass repainted the arrow fletchings bone white (limited to the two rim rows); two crossed grip strands read as a checkerboard (one strand); claws and quills read pale because the light colour covered most of the surface (coloured by position along the claw; russet shafts).
 - Reflection (last 10–20 entries): three of the recent entries are "a detail was built but not visible, or a texture read as noise". Suggestion, for owner approval: add to the team workflow that new gear is judged from close-up render sheets (front, side, back) before the first commit, not from small catalogue tiles.
+
+## 2026-12-18 15:33 UTC — Battle Raptor checks
+
+- Iteration 1. Partial workspace refresh returned "Cannot read properties of undefined (reading 'replace')" and Vite reported "setLedgerSkills is not exported" from the older ledger. Restored source and shared modules from the Saurian Gate branch. Build passed.
+- Iteration 2. World test reported "World persist must expose listFriends / requestFriend / acceptFriend / declineFriend / removeFriend". Isolated the loot test from social services with a stub. The 0.5% boundary and grant passed. Render inspection found floating reins, fixed by attaching them at the raptor pommel.
+- Iteration 3. "the card names the one token and the count left" failed after reordering the price expression. Kept the token condition first. ENOENT for README.md and PROTOCOL.md and ERR_MODULE_NOT_FOUND for tools/progression-audit.mjs were incomplete local checkout issues. Restored all three for verification. All affected files passed on rerun.
+- Iteration 4. "Cannot find package '@supabase/supabase-js'" in persistence tests. Installed locked persistence dependencies locally and all 62 passed.
+- Iteration 5. "/usr/lib/chromium/chromium: not found" from the system launcher. Used a temporary standalone Chromium. Local Vite rejected two font requests from the linked dependency folder.
+- Reflection after reviewing recent failures. Before the next partial checkout run, check the presence of protocol docs, audit tools, shared functions, and test dependencies in one preflight.
+- Iteration 6. The reused local probe stopped on an unrelated heldKind === titaniumdagger assertion after the attack succeeded. Retested with the starter kit. Local Chromium passed movement, evade, attack, whistle redemption, direct mount and dismount, rider pose and village quest progress with Mira from step 0 to 1.

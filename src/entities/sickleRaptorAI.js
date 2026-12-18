@@ -222,7 +222,7 @@ export function animate(m, dt, ctx) {
       tx[i] = -0.03 * run;
     }
     const foot = Math.sin(ph) > 0 ? 1 : -1;
-    if (foot !== m.lastFoot) {
+    if (!ctx.mounted && foot !== m.lastFoot) {
       m.lastFoot = foot;
       try {
         const den = g.world?.sobekarDen;
