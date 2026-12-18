@@ -8,6 +8,7 @@ import * as frostMetal from './armorFrost.js';
 import * as adamite from './armorAdamite.js';
 import * as rune from './armorRune.js';
 import * as dragonite from './armorDragonite.js';
+import * as titanium from './armorTitanium.js';
 import { makeSoftArmor } from './armorSoft.js';
 import { withDetail } from './armorDetail.js';
 import { demonPlate, holyPlate } from './armorKnights.js';
@@ -18,7 +19,7 @@ import { alloyArmor } from './armorAlloys.js';
 import { METALS } from '../data/metals.js';
 
 // These sculpted plates already contain their own relief and trim.
-const CACHE = { adamite, rune, dragonite };
+const CACHE = { adamite, rune, dragonite, titanium };
 const BUILD = {
   ...Object.fromEntries(METALS.map((m) => [m.setId, () => makeMetalArmor(m.armorPal)])),
   budgeset: () => budgeMetal,
