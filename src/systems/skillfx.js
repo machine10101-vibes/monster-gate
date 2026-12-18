@@ -869,6 +869,7 @@ const SWING = {
   skyrgreatsword: { c: 0x8ac8ff, h: 0xeaf6ff },
   quaggreatsword: { c: 0x4af0c4, h: 0xe8fff6 },
   grimgreatsword: { c: 0xff7a1e, h: 0xffe6a0 },
+  sobekgreatsword: { c: 0xe0623a, h: 0xffe2c0 },
   coppergreatsword: { c: 0xffc890, h: 0xffe8c8 },
   irongreatsword: { c: 0xe6edf5, h: 0xffffff },
   steelgreatsword: { c: 0xdde8f5, h: 0xffffff },

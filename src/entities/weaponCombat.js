@@ -5,7 +5,7 @@ import { LEGEND_SWORD_IDS } from '../data/legendSwords.js';
 const has = (value, pattern) => pattern.test(String(value || '').toLowerCase());
 const ONE_HANDED_HAMMERS = new Set([
   'squirehammer',
-  'budgemaul', 'darkhammer', 'yetihammer', 'volchammer', 'grandhammer', 'varkhammer', 'morrowhammer', 'bellhammer', 'velthhammer', 'skyrhammer', 'grimhammer', 'varkarnhammer', 'quaghammer', 'rexhammer', 'holyhammer',
+  'budgemaul', 'darkhammer', 'yetihammer', 'volchammer', 'grandhammer', 'varkhammer', 'morrowhammer', 'bellhammer', 'velthhammer', 'skyrhammer', 'grimhammer', 'sobekhammer', 'varkarnhammer', 'quaghammer', 'rexhammer', 'holyhammer',
   'tigerhammer', 'raptorhammer', 'piratehammer', 'cursedhammer',
   'sandwormhammer', 'scorpionhammer', 'orcwarhammer', 'demonhammer', 'wardenhammer',
   ...METALS.map((metal) => `${metal.id}onehammer`),

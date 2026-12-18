@@ -6,10 +6,12 @@ import { PROC_CHANCE, PROC_MONSTER, RARE_PROCS, procChances, procLine } from '..
 
 test('every rare drop carries its monster\'s proc and says so', () => {
   for (const [monster, drops] of Object.entries(GEAR_DROPS)) {
-    assert.ok(RARE_PROCS[monster], `${monster} has a proc`);
     for (const d of drops) {
-      assert.equal(PROC_MONSTER[d.id], monster);
-      assert.ok(gearById(d.id).desc.includes(`chance of ${RARE_PROCS[monster].name}`), `${d.id} describes its proc`);
+      // A drop carries its monster's proc, or (Sobekar's four pieces) one of its own, keyed by the item.
+      const key = RARE_PROCS[d.id] ? d.id : monster;
+      assert.ok(RARE_PROCS[key], `${d.id} has a proc`);
+      assert.equal(PROC_MONSTER[d.id], key);
+      assert.ok(gearById(d.id).desc.includes(`chance of ${RARE_PROCS[key].name}`), `${d.id} describes its proc`);
     }
   }
   assert.equal(procLine('ironsword', true), '');

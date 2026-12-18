@@ -433,6 +433,111 @@ Object.assign(FIRE, {
   },
 });
 
+/**
+ * Sobekar's four rare drops, each with a proc of its own (keyed by the item, as the legendary swords are).
+ * River water, sail colours and scalding steam: none of them looks like another boss's.
+ */
+const SOBEK_FX = { water: 0x3aa8c8, waterHi: 0x9ae4f0, waterLo: 0x1c6a8c, foam: 0xeafcff, sail: 0xe87a26, sailHi: 0xf8a83c, rim: 0xb81e1a, bar: 0x2e4470, bone: 0xf0e8d0, boneLo: 0xb8a884, blood: 0x8e2a34, steam: 0xf4ece0 };
+Object.assign(FIRE, {
+  // Sailcrest Aegis. The sail flares on the hunter's arm: steam bursts in a ring round THEM, not round the foe.
+  sobekaraegis(game, m, dmg, x, y, z) {
+    const v = game.vfx, S = SOBEK_FX, p = game.player;
+    const px = p?.pos?.x ?? x, pz = p?.pos?.z ?? z;
+    const gy = game.world.heightAt(px, pz), py = p?.pos?.y ?? gy;
+    // The sail's colours go out along the ground, then the steam follows.
+    v.ring(px, gy + 0.12, pz, { color: S.sail, r0: 0.4, r1: 3.6, life: 0.4, thick: 0.2, fill: 0.12 });
+    v.ring(px, gy + 0.15, pz, { color: S.bar, r0: 0.3, r1: 3.1, life: 0.45, thick: 0.1, delay: 0.05 });
+    v.ring(px, gy + 0.18, pz, { color: S.steam, r0: 0.6, r1: 3.8, life: 0.6, thick: 0.34, delay: 0.1 });
+    // Seven spines of light stand up round the hunter like the fan of the sail, steam boiling up between them.
+    for (let i = 0; i < v.n(7); i++) {
+      const a = (i / 7) * TAU + 0.2;
+      v.prism(px + Math.cos(a) * 1.5, gy, pz + Math.sin(a) * 1.5, { w: 0.16, h: 2.2 + (i % 3) * 0.5, segs: 3, color: i % 2 ? S.sailHi : S.rim, core: S.bone, rise: 0.05 + i * 0.012, hold: 0.2, fall: 0.4, taper: 0.2, tilt: 0.35, alpha: 0.8 });
+    }
+    for (let i = 0; i < v.n(16); i++) {
+      const a = (i / 16) * TAU, r = 1.2 + (i % 4) * 0.6;
+      v.spark(px + Math.cos(a) * r, gy + 0.2, pz + Math.sin(a) * r, Math.cos(a) * 1.6, 2.6 + (i % 3), Math.sin(a) * 1.6, i % 3 ? S.steam : S.sailHi, 0.26, 0.9, -1.5, 0.9);
+    }
+    v.plume(px, gy + 0.3, pz, { color: [S.steam, 0xd8cfc0], count: 12, spread: 2.2, out: 1.8, up: 1.6, size: 0.9, life: 1.3, ring: true });
+    v.glow(px, py + 1, pz, S.sailHi, 2.6, 0.4, { grow: 0.7 });
+    game.audio?.tone?.(180, 0.5, 'sawtooth', 0.05, 3);
+    m.afflict('burn', 4, Math.max(1, dmg * 0.14));
+    const hit = (game.monsters || []).filter((o) => o !== m && !o.dead && Math.hypot(o.x - px, o.z - pz) <= 3.8);
+    for (const o of hit) { o.afflict('burn', 4, Math.max(1, dmg * 0.12)); bonusHit(game, o, dmg * 0.4); }
+    mend(game, 0.05);
+  },
+  // Riverfang. The fang bites and rolls: a spiral of water and blood winds round the foe, as Sobekar rolls his catch.
+  sobekarfang(game, m, dmg, x, y, z) {
+    const v = game.vfx, S = SOBEK_FX, gy = game.world.heightAt(x, z);
+    // Two jaws of fangs snap shut on the foe from either side.
+    for (const s of [-1, 1]) for (let i = 0; i < v.n(5); i++) {
+      const off = (i - 2) * 0.32;
+      if (s < 0) v.prism(x + off, y - 1.1, z, { w: 0.13, h: 0.9, segs: 3, color: S.bone, core: 0xffffff, solid: true, kind: 'rock', rise: 0.04, hold: 0.16, fall: 0.25, taper: 0.1 });
+      v.spark(x + off, y + s * 0.9, z, 0, -s * 5, 0, S.bone, 0.14, 0.3, 0, 0.9);
+    }
+    // The roll: three rings turning on different axes, and a helix of water and blood thrown off it.
+    v.ring(x, y, z, { axis: 'cam', color: S.waterHi, r0: 0.3, r1: 1.7, life: 0.4, thick: 0.14 });
+    v.ring(x, y, z, { axis: 'cam', color: S.blood, r0: 0.2, r1: 1.3, life: 0.5, thick: 0.1, delay: 0.08 });
+    v.ring(x, gy + 0.12, z, { color: S.water, r0: 0.3, r1: 2.2, life: 0.45, thick: 0.16, fill: 0.14 });
+    for (let i = 0; i < v.n(18); i++) {
+      const a = (i / 18) * TAU * 2, h = -0.8 + (i / 18) * 2;
+      v.spark(x + Math.cos(a) * 0.9, y + h, z + Math.sin(a) * 0.9, -Math.sin(a) * 5, 0.6, Math.cos(a) * 5, i % 3 === 0 ? S.blood : i % 3 === 1 ? S.waterHi : S.water, 0.16, 0.6, 3, 0.9);
+    }
+    v.glow(x, y, z, S.waterHi, 1.6, 0.26, { grow: 0.6 });
+    game.audio?.tone?.(130, 0.35, 'square', 0.05, 6);
+    // A bleed (the game's poison: damage over time) and a brief slow while it reels.
+    m.afflict('poison', 6, Math.max(1, dmg * 0.2));
+    m.afflict('slow', 1.5, 0.5);
+  },
+  // Spinebow. A fan of bone spines flies out past the arrow and goes through everything round the foe.
+  sobekarbow(game, m, dmg, x, y, z) {
+    const v = game.vfx, S = SOBEK_FX, p = game.player;
+    const dx = x - (p?.pos?.x ?? x), dz = z - (p?.pos?.z ?? z + 1), d = Math.hypot(dx, dz) || 1;
+    const fx = dx / d, fz = dz / d;
+    // Seven spines in a fan, tallest in the middle like the sail, each trailing a streak of its membrane.
+    for (let i = 0; i < 7; i++) {
+      const a = (i - 3) * 0.2, ca = Math.cos(a), sa = Math.sin(a);
+      const ux = fx * ca - fz * sa, uz = fx * sa + fz * ca;
+      const sx = x - ux * 2.6, sz = z - uz * 2.6, sy = y + 0.2 + (3 - Math.abs(i - 3)) * 0.12;
+      v.streak({ x: sx, y: sy, z: sz }, { x: x + ux * 2.4, y, z: z + uz * 2.4 }, { color: i % 2 ? S.bone : S.sailHi, width: 0.09, life: 0.26 });
+      v.spark(sx, sy, sz, ux * 22, 0.4, uz * 22, S.bone, 0.2, 0.24, 0, 0.95);
+      v.spark(sx, sy, sz, ux * 17, 0.6, uz * 17, i % 2 ? S.sailHi : S.bar, 0.16, 0.3, 0, 0.8);
+    }
+    // Where they land: a sail-coloured flash and splinters of bone.
+    v.ring(x, y, z, { axis: 'cam', color: S.sailHi, r0: 0.2, r1: 1.5, life: 0.3, thick: 0.12 });
+    v.ring(x, game.world.heightAt(x, z) + 0.12, z, { color: S.bone, r0: 0.3, r1: 3.4, life: 0.4, thick: 0.1, fill: 0.08 });
+    for (let i = 0; i < v.n(10); i++) {
+      const a = (i / 10) * TAU;
+      v.spark(x, y, z, Math.cos(a) * 4 + fx * 3, 2 + (i % 3), Math.sin(a) * 4 + fz * 3, i % 2 ? S.bone : S.boneLo, 0.12, 0.6, 12, 0.9);
+    }
+    v.glow(x, y, z, S.sail, 1.8, 0.24, { grow: 0.5 });
+    game.audio?.tone?.(520, 0.18, 'triangle', 0.05, 8);
+    for (const o of near(game, m, 3.6)) {
+      v.prism(o.x, o.y + 0.2, o.z, { w: 0.12, h: 1.8, segs: 3, color: S.bone, core: 0xffffff, solid: true, kind: 'rock', rise: 0.04, hold: 0.14, fall: 0.3, taper: 0.1, tilt: 0.5 });
+      bonusHit(game, o, dmg * 0.5);
+    }
+  },
+  // Riptide Quiver. The arrow carries the river: a wave breaks over the foe and drags at everything near it.
+  sobekarquiver(game, m, dmg, x, y, z) {
+    const v = game.vfx, S = SOBEK_FX, gy = game.world.heightAt(x, z);
+    // The wave: a column of water thrown up under the foe, rings of current running out and back.
+    v.prism(x, gy, z, { w: 0.9, h: 3.2, segs: 5, color: S.water, core: S.foam, rise: 0.08, hold: 0.16, fall: 0.45, taper: 0.5, alpha: 0.6 });
+    for (let i = 0; i < 3; i++) v.ring(x, gy + 0.12 + i * 0.02, z, { color: i === 1 ? S.foam : i ? S.waterLo : S.water, r0: 0.3, r1: 3.6 - i * 0.7, life: 0.5, thick: 0.2 - i * 0.04, delay: i * 0.07, fill: i ? 0 : 0.16 });
+    // The undertow: droplets pulled in a spiral toward the foe.
+    for (let i = 0; i < v.n(16); i++) {
+      const a = (i / 16) * TAU, r = 3.2;
+      v.spark(x + Math.cos(a) * r, gy + 0.3 + (i % 3) * 0.3, z + Math.sin(a) * r, -Math.cos(a) * 6 - Math.sin(a) * 3, 1.5, -Math.sin(a) * 6 + Math.cos(a) * 3, i % 2 ? S.waterHi : S.foam, 0.16, 0.5, 4, 0.9);
+    }
+    for (let i = 0; i < v.n(8); i++) {
+      const a = (i / 8) * TAU + 0.4;
+      v.spark(x, gy + 0.4, z, Math.cos(a) * 2.5, 6 + (i % 3) * 1.5, Math.sin(a) * 2.5, S.foam, 0.2, 0.8, 14, 0.9);
+    }
+    v.glow(x, y, z, S.waterHi, 2.2, 0.3, { grow: 0.7 });
+    game.audio?.tone?.(90, 0.5, 'sine', 0.07, 4);
+    m.afflict('slow', 3.5, 0.5);
+    for (const o of near(game, m, 3.6)) { o.afflict('slow', 2.5, 0.6); bonusHit(game, o, dmg * 0.35); }
+  },
+});
+
 /** Fires one monster's proc on m. Returns false if there is no such proc. */
 export function fireRareProc(game, monster, m, dmg) {
   const def = RARE_PROCS[monster];
