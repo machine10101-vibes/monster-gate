@@ -8,6 +8,7 @@ import { MOUNTS, MOUNT_ORDER, mountBlock, normalizeMounts, isMountKind } from '.
 import { bowXp, craftSkillOf, isFletchedBow } from '../data/bowyer.js';
 import { arrowIdFor, arrowLevel, arrowXp, headIdFor } from '../data/fletching.js';
 import { ARROW_TYPES, GOODS, HEADS_PER_BAR, LEVEL_SKILLS, MAX_LEVEL, QUIVER_MAX, SHAFTS_PER_LOG, SHAFT_FROM_LOG, SHAFT_IDS, SKILL_ORDER, SMELTS, levelForXp, xpForLevel } from '../data/gathering.js';
+import { XP_CEILING } from '../../supabase/functions/_shared/statBounds.js';
 import { METALS, aliasGearId, aliasGoodId } from '../data/metals.js';
 import { MAX_UPGRADE, UPGRADES, critFromUpgrade, evadeFromUpgrades, normalizeUpgrades, upgradeLevel, upgradeable } from '../data/preciousMetals.js';
 import { DEFAULT_TOME_TOWN, isPortalId, portalById, tomeTownById } from '../data/portals.js';
@@ -15,7 +16,7 @@ import { ENCHANT_BY_ID, applyXp, enchantById, essenceCost, fitsGear, learnGold }
 import { disenchantXp, gearLevel, rollDisenchant } from '../data/disenchant.js';
 import { readJson, savesFrozen } from './saveio.js';
 import { huntSavePayload, stripDebugGrantedInPlace } from '../debug/transient.js';
-import { TRAINABLE, armorDefense, armorReduction, hunterLevel, normalizeFocus } from '../data/combatStats.js';
+import { TRAINABLE, armorDefense, armorReduction, hunterLevel, normalizeFocus, spiritMana, staminaHp } from '../data/combatStats.js';
 import { unmetReqs } from '../data/gearReq.js';
 import { boostedXp } from '../data/statOverrides.js';
 import { blocksShield } from '../entities/weaponCombat.js';
@@ -37,7 +38,7 @@ export const CARVING_XP_PER_SKILL = CARVING_XP;
 /** The storage box: up to ten tabs of 40 slots each. A tab is a page; the slot array runs tab after tab. */
 export const STORAGE_TABS = 10;
 export const STORAGE_PAGE_SLOTS = 100;
-/** Max health each Stamina level adds. */
+/** Max health each Stamina level adds by default (the guild master can change it: combatStats.js SKILL_RATES). */
 export const STAMINA_HP_PER_LEVEL = 10;
 export const STORAGE_SLOTS = STORAGE_TABS * STORAGE_PAGE_SLOTS;
 export const STORAGE_TAB_NAME_MAX = 14;
@@ -592,14 +593,14 @@ export class Progress {
     return { upgrade: step.level, level };
   }
 
-  /** Health from gear, plus 10 for every Stamina level above 1. */
+  /** Health from gear, plus 10 (by default) for every Stamina level above 1. */
   get bonusHp() {
-    return this.gearBonus.hp + (this.level('stamina') - 1) * STAMINA_HP_PER_LEVEL;
+    return this.gearBonus.hp + staminaHp(this.level('stamina'));
   }
 
-  /** Gear spirit plus one point for every Spirit level above 1. */
+  /** Gear spirit plus one point (by default) for every Spirit level above 1. */
   get bonusMana() {
-    return this.gearBonus.mana + (this.level('spirit') - 1);
+    return this.gearBonus.mana + spiritMana(this.level('spirit'));
   }
 
   get weaponItem() {
@@ -964,7 +965,7 @@ export class Progress {
   }
 
   level(id) {
-    return levelForXp(this.xp(id));
+    return levelForXp(this.xp(id), id);
   }
 
   /**
@@ -976,7 +977,8 @@ export class Progress {
     if (!LEVEL_SKILLS[id] || !(amount > 0)) return 0;
     if (!raw) amount = boostedXp(amount);
     const before = this.level(id);
-    const total = Math.min(xpForLevel(MAX_LEVEL), this.xp(id) + amount);
+    // Up to the top of this skill's table, or what the hunter already holds if the guild master has since lowered it.
+    const total = Math.min(Math.max(xpForLevel(MAX_LEVEL, id), this.xp(id)), this.xp(id) + amount);
     this.data.xp[id] = Math.round(total * 10) / 10;
     this.save();
     const after = this.level(id);
@@ -1607,7 +1609,8 @@ function normalizeXp(raw) {
   if (raw && typeof raw === 'object') {
     for (const id of SKILL_ORDER) {
       const n = Number(raw[id]);
-      if (n > 0 && isFinite(n)) out[id] = Math.min(xpForLevel(MAX_LEVEL), n);
+      // The hard ceiling, not this skill's table: a save may load before the guild master's tables arrive.
+      if (n > 0 && isFinite(n)) out[id] = Math.min(XP_CEILING, n);
     }
   }
   return out;

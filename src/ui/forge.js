@@ -176,8 +176,8 @@ export function mountForge(body, game) {
     const root = el('div', 'cf cf-forge');
     const lvl = pr.level('smithing');
     const xp = pr.xp('smithing');
-    const lo = xpForLevel(lvl);
-    const hi = xpForLevel(lvl + 1);
+    const lo = xpForLevel(lvl, 'smithing');
+    const hi = xpForLevel(lvl + 1, 'smithing');
     const pct = hi > lo ? Math.max(0, Math.min(100, ((xp - lo) / (hi - lo)) * 100)) : 100;
     const canAll = PIECES.filter(visible);
     const readyAll = canAll.filter((p) => status(p.g).cls === 'ready').length;

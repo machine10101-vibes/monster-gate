@@ -942,6 +942,7 @@ html.ledger body:has(.balance-root) { overflow: visible; }
   .bal-main { grid-template-columns: minmax(0, 1fr); }
   .bal-list { max-height: none; }
   .balance-root.pane-detail .bal-list-col, .balance-root.pane-list .bal-detail-col { display: none; }
+  .skills-root.pane-detail .bal-list-col, .skills-root.pane-list .bal-detail-col { display: none; }
   .bal-back { display: inline-flex; }
   .bal-thumb { width: 56px; height: 56px; }
   .bal-top input[type=search] { flex-basis: 100%; order: 3; }
@@ -1460,7 +1461,7 @@ select.pick:focus-visible { outline:2px solid var(--mg-gold-hi); outline-offset:
   .fold > details > summary { min-height:44px; padding:8px 12px; }
 }
 /* The time window and filter chips only change the ledger pages; elsewhere the row is clutter. */
-html.ledger body:is([data-tab="passes"],[data-tab="subscriptions"],[data-tab="balance"],[data-tab="spawns"],[data-tab="portals"],[data-tab="traffic"],[data-tab="content"]) .tools { display:none; }
+html.ledger body:is([data-tab="passes"],[data-tab="subscriptions"],[data-tab="balance"],[data-tab="skills"],[data-tab="spawns"],[data-tab="portals"],[data-tab="traffic"],[data-tab="content"]) .tools { display:none; }
 @media (max-width:760px) {
   html.ledger .page-heading p { display:none; }
   .pt-save { flex-wrap:nowrap; font-size:12px; }
@@ -1512,4 +1513,38 @@ html.ledger body:is([data-tab="passes"],[data-tab="subscriptions"],[data-tab="ba
 .build-new button { flex: none; }
 @media (max-width: 560px) {
   .build-new { flex-direction: column; align-items: stretch; text-align: center; }
+}
+
+/* Skills page (src/admin/skills.js): each skill's XP curve, what its levels open and what every combat level gives. */
+.skills-root { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+html.ledger body:has(.skills-root) { overflow: visible; }
+.sk-dot { flex: none; width: 14px; height: 14px; border-radius: 50%; box-shadow: 0 0 0 2px rgba(0,0,0,.4); }
+.sk-dot.big { width: 34px; height: 34px; }
+.sk-card { min-height: 56px; }
+.sk-pending { color: #f0d48a !important; }
+.sk-sec { margin-top: 14px; padding-top: 4px; border-top: 1px solid rgba(124,114,102,.25); }
+.sk-sec h5 { margin: 12px 0 4px; color: #d7cfc4; font-size: 13px; font-weight: 600; }
+.sk-note { margin: 0 0 8px; color: var(--mg-muted); font-size: 13px; line-height: 1.45; }
+.sk-sum { margin: 6px 0; color: #f2f0ed; font-size: 13px; }
+.sk-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }
+.sk-tools label { display: inline-flex; gap: 6px; align-items: center; color: #b5aea5; font-size: 13px; }
+.sk-tools .act { width: auto; flex: none; min-height: 40px; padding-left: 12px; padding-right: 12px; }
+.sk-tools .bal-rec-in { width: 76px; }
+.sk-table { width: 100%; border-collapse: separate; border-spacing: 0 3px; font-size: 13px; }
+.sk-table th { position: sticky; top: 0; z-index: 1; padding: 6px; text-align: left; color: #b5aea5; font-weight: 600; background: #17131b; }
+.sk-table td { padding: 2px 6px; vertical-align: middle; }
+.sk-table tr.bal-rec-row { display: table-row; }
+.sk-table tr.bal-rec-row.changed td { background: rgba(240,212,138,.06); }
+.sk-table tr.bal-rec-row.bad .bal-rec-in { border-color: #d9605a; }
+.sk-table tr.changed td:nth-child(2) { color: #fff2c4; }
+.sk-table td:first-child { color: #f2f0ed; }
+.sk-in { width: 110px; min-height: 38px; padding: 6px 8px; }
+.sk-in.sk-rate { width: 96px; }
+.sk-muted { color: var(--mg-muted); }
+.sk-xp-wrap { max-height: 460px; overflow-y: auto; border: 1px solid rgba(124,114,102,.25); border-radius: 10px; }
+.sk-preview { margin-top: 8px; }
+@media (max-width: 899px) {
+  .sk-in { width: 88px; }
+  .sk-dot.big { display: none; }
+  .sk-table th:nth-child(4), .sk-table td.sk-muted:nth-child(4) { display: none; }
 }

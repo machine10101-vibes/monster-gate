@@ -61,8 +61,8 @@ export function mountFletching(body, game) {
   const fletchHead = (pr) => {
     const lvl = pr.level('fletching');
     const xp = pr.xp('fletching');
-    const lo = xpForLevel(lvl);
-    const hi = xpForLevel(lvl + 1);
+    const lo = xpForLevel(lvl, 'fletching');
+    const hi = xpForLevel(lvl + 1, 'fletching');
     const pct = hi > lo ? Math.max(0, Math.min(100, ((xp - lo) / (hi - lo)) * 100)) : 100;
     return el('div', 'cf-head', `<div><b>Fletching</b><span>Arrows and bows. Level ${lvl} fletches arrows up to ${esc(topArrowMetal(lvl).name)}.</span></div>`
       + `<div class="cf-lvl"><small>Fletching</small><b>${lvl}</b><i class="cf-xp" title="${Math.floor(xp - lo)} / ${Math.floor(hi - lo)} XP to level ${lvl + 1}"><i style="width:${pct.toFixed(1)}%"></i></i></div>`);

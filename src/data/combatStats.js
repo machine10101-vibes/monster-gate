@@ -23,20 +23,43 @@ export function hunterLevel(levelOf) {
   return 1 + Math.floor((sum - COMBAT_STATS.length) / STAT_LEVELS_PER_HUNTER_LEVEL);
 }
 
+/**
+ * What every level of a combat skill gives. The guild master can change these from the ledger's Skills tab
+ * (src/data/statOverrides.js sets them; supabase/functions/_shared/statBounds.js SKILL_RATE_FIELDS bounds them), and
+ * the game and World 1 both read them here, so every screen and the server agree.
+ */
+export const SKILL_RATES = {
+  strength: { meleePerLevel: 0.01 },
+  agility: { speedPerLevel: 0.003 },
+  stamina: { hpPerLevel: 10, staminaPerLevel: 1 },
+  attack: { hitBase: 0.78, hitPerLevel: 0.002, hitMax: 0.97, hitGap: 0.002 },
+  defense: { reductionPerLevel: 0.004, reductionMax: 0.4 },
+  spirit: { manaPerLevel: 1 },
+};
+
 /** Chance a weapon hit lands: Attack against the monster's level. */
 export function hitChance(attackLevel, monsterLevel = 1) {
+  const r = SKILL_RATES.attack;
   const a = Math.max(1, Number(attackLevel) || 1);
   const m = Math.max(1, Number(monsterLevel) || 1);
-  const base = 0.78 + (a - 1) * 0.002;
-  const gap = Math.max(0, m - a) * 0.002;
-  return Math.min(0.97, Math.max(0.45, base - gap));
+  const base = r.hitBase + (a - 1) * r.hitPerLevel;
+  const gap = Math.max(0, m - a) * r.hitGap;
+  return Math.min(r.hitMax, Math.max(Math.min(0.45, r.hitMax), base - gap));
 }
 
 /** Share of incoming damage Defense removes (0 at level 1, 40% at most). */
 export function defenseReduction(defenseLevel) {
+  const r = SKILL_RATES.defense;
   const d = Math.max(1, Number(defenseLevel) || 1);
-  return Math.min(0.4, (d - 1) * 0.004);
+  return Math.min(r.reductionMax, (d - 1) * r.reductionPerLevel);
 }
+
+/** Move speed multiplier from Agility. */
+export const agilitySpeed = (level) => 1 + (Math.max(1, Number(level) || 1) - 1) * SKILL_RATES.agility.speedPerLevel;
+/** Health, stamina and spirit a level of Stamina or Spirit adds above level 1. */
+export const staminaHp = (level) => Math.round((Math.max(1, Number(level) || 1) - 1) * SKILL_RATES.stamina.hpPerLevel);
+export const staminaPool = (level) => Math.round((Math.max(1, Number(level) || 1) - 1) * SKILL_RATES.stamina.staminaPerLevel);
+export const spiritMana = (level) => Math.round((Math.max(1, Number(level) || 1) - 1) * SKILL_RATES.spirit.manaPerLevel);
 
 /** Damage after Defense; a hit always does at least 1. */
 export function defendedDamage(damage, defenseLevel) {
@@ -47,7 +70,7 @@ export function defendedDamage(damage, defenseLevel) {
 
 /** Strength adds one percent per level to melee damage, not to every weapon. */
 export function strengthMultiplier(level) {
-  return 1 + (Math.max(1, Number(level) || 1) - 1) * 0.01;
+  return 1 + (Math.max(1, Number(level) || 1) - 1) * SKILL_RATES.strength.meleePerLevel;
 }
 
 /** Sum actual catalog defense, not cosmetic set IDs or the number of pieces. */

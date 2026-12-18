@@ -1,7 +1,9 @@
 import { DROPS, GEAR, GEAR_DROPS, MATERIALS, MONSTERS } from './catalog.js';
-import { GOODS } from './gathering.js';
-import { refreshMonsterLevels } from './combatStats.js';
-import { sanitizeStatOverrides, countStatOverrides, effectiveStatLayer, cleanXpRate, boostXp, GEAR_BONUS_FIELDS, GEAR_REQ_FIELDS } from '../../supabase/functions/_shared/statBounds.js';
+import { BUILT_IN_XP_TABLE, FISH, GOODS, ROCKS, SMELTS, TREES, setSkillXpTable } from './gathering.js';
+import { SKILL_RATES, refreshMonsterLevels } from './combatStats.js';
+import { METALS } from './metals.js';
+import { ENCHANTS, ENCHANT_TARGET } from './enchanting.js';
+import { sanitizeStatOverrides, countStatOverrides, effectiveStatLayer, cleanXpRate, boostXp, skillXpTable, GEAR_BONUS_FIELDS, GEAR_REQ_FIELDS, SKILL_IDS } from '../../supabase/functions/_shared/statBounds.js';
 import { craftSkillLabel } from './bowyer.js';
 import { reqText } from './gearReq.js';
 
@@ -66,11 +68,91 @@ function syncGearStats(g) {
   });
 }
 
+/**
+ * The things each skill opens, and where the game keeps the level each one opens at: { id, name, group, obj, field }.
+ * The ledger's Skills tab lists these; applying a document writes `obj[field]`. A skill with none (the combat
+ * skills) gives what every level adds instead (combatStats.js SKILL_RATES).
+ */
+export function skillUnlockTargets(skill) {
+  const label = (r) => (r.precious ? r.name.replace(/ (rock|deposit)s?$/i, '') + ' deposits' : (GOODS[r.ore]?.name || r.name));
+  switch (skill) {
+    case 'mining':
+      return Object.entries(ROCKS).map(([id, r]) => ({ id, name: label(r), group: r.precious ? 'Deposits' : 'Rocks', obj: r, field: 'level' }));
+    case 'smithing':
+      return Object.entries(SMELTS).map(([id, r]) => ({ id, name: `${r.name}s`, group: 'Bars (and the gear forged from them)', obj: r, field: 'level' }));
+    case 'fishing':
+      return Object.entries(FISH).map(([id, f]) => ({ id, name: f.name, group: f.toolName ? `With a ${f.toolName}` : 'Catches', obj: f, field: 'level' }));
+    case 'cooking':
+      return Object.entries(FISH).filter(([, f]) => f.cooked).map(([id, f]) => ({ id, name: `Cook ${f.name.toLowerCase()}`, group: 'Catches', obj: f, field: 'cookLevel', base: 1 }));
+    case 'woodcutting':
+      return Object.entries(TREES).map(([id, t]) => ({ id, name: `${t.name} logs`, group: 'Trees', obj: t, field: 'level' }));
+    case 'firemaking':
+      return Object.entries(TREES).map(([id, t]) => ({ id, name: `${t.name} fires`, group: 'Logs', obj: t, field: 'fireLevel' }));
+    case 'fletching':
+      // A metal's arrows follow its Smithing level unless given their own.
+      return METALS.map((m) => ({ id: m.id, name: `${m.name} arrows`, group: 'Arrows', obj: m, field: 'fletch', follows: 'smith' }));
+    case 'enchanting':
+      return ENCHANTS.map((e) => ({ id: e.id, name: e.name, group: ENCHANT_TARGET[e.target] ? `${ENCHANT_TARGET[e.target]} enchantments` : 'Enchantments', obj: e, field: 'level' }));
+    default:
+      return [];
+  }
+}
+
+/** The level a target opens at now: its own field, what it follows, or 1. */
+export const unlockLevelOf = (t) => Number(t.obj[t.field]) || Number(t.follows && t.obj[t.follows]) || t.base || 1;
+
+/**
+ * The guild master's skill settings: each skill's XP table, the level every ore, tree, fish, bar, arrow and
+ * enchantment opens at, and what every combat level gives. The World 1 server checks gathering levels and works out
+ * combat with the same objects, so it applies the same document (server/world.js syncStatOverrides).
+ */
+function applySkills(skills) {
+  for (const id of SKILL_IDS) {
+    const row = skills?.[id];
+    if (!row) continue;
+    if (row.xp && Object.keys(row.xp).length) {
+      setSkillXpTable(id, skillXpTable(BUILT_IN_XP_TABLE, row.xp));
+      undo.push(() => setSkillXpTable(id, null));
+    }
+    for (const [key, value] of Object.entries(row.rates || {})) {
+      if (SKILL_RATES[id] && key in SKILL_RATES[id]) setProp(SKILL_RATES[id], key, value);
+    }
+    if (!row.unlocks) continue;
+    const targets = new Map(skillUnlockTargets(id).map((t) => [t.id, t]));
+    for (const [thing, level] of Object.entries(row.unlocks)) {
+      const t = targets.get(thing);
+      if (!t) continue;
+      if (id === 'smithing') moveMetalSmithing(thing, level);
+      setProp(t.obj, t.field, level);
+    }
+  }
+}
+
+/**
+ * A metal's Smithing level opens its bars, its arrowheads and every piece forged from it: each piece keeps its
+ * place above the metal (a platebody a few levels later than a helm). A piece's own level in the Balance tab is
+ * applied after this and wins.
+ */
+function moveMetalSmithing(metalId, level) {
+  const metal = METALS.find((m) => m.id === metalId);
+  if (!metal) return;
+  const delta = level - metal.smith;
+  if (!delta) return;
+  setProp(metal, 'smith', level);
+  for (const g of GEAR) {
+    if (g.metal !== metalId || g.found || !Object.keys(g.recipe || {}).length || !g.reqSmith) continue;
+    setProp(g, 'reqSmith', Math.min(99, Math.max(1, g.reqSmith + delta)));
+    syncGearStats(g);
+  }
+}
+
 /** Apply a document (sanitized again here, so a hand-edited row cannot break anything). Returns how many values changed. */
 export function applyStatOverrides(raw, { defs = null, stats = null, version: v = 0 } = {}) {
   revertAll();
   // The guild master's own defaults first, then the overrides on top of them.
   const doc = effectiveStatLayer(raw);
+  // Skills first: a metal's Smithing level moves the pieces forged from it, and a piece's own level then wins.
+  applySkills(sanitizeStatOverrides(raw).skills);
   const monsterRows = new Map(MONSTERS.map((m) => [m.id, m]));
   for (const [id, row] of Object.entries(doc.monsters)) {
     for (const field of ['hp', 'dmg', 'speed', 'aggro']) {

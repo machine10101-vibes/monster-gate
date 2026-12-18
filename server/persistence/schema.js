@@ -25,6 +25,7 @@ import { QUESTS } from '../../src/data/quests.js';
 import { blankSkills, clampTalents, normalizeSkillState } from '../../src/data/talents.js';
 import { normalizePets } from '../../src/data/pets.js';
 import { normalizeFocus } from '../../src/data/combatStats.js';
+import { XP_CEILING } from '../../supabase/functions/_shared/statBounds.js';
 import { invalid } from './errors.js';
 import { cleanName, nameProblem, requireName } from './names.js';
 
@@ -50,7 +51,9 @@ const GEAR_IDS = new Set(GEAR.map((g) => g.id));
 const MONSTER_IDS = new Set(MONSTERS.map((m) => m.id));
 const MATERIAL_IDS = new Set(Object.keys(MATERIALS));
 const GOOD_IDS = new Set(Object.keys(GOODS));
-const XP_CAP = xpForLevel(MAX_LEVEL);
+// Level 99's XP on the skill's own table (the guild master can make a skill's levels take more XP on the Skills tab),
+// never below the built-in level 99: a cheaper curve does not trim XP hunters already earned.
+const xpCap = (id) => Math.min(XP_CEILING, Math.max(xpForLevel(MAX_LEVEL), xpForLevel(MAX_LEVEL, id)));
 
 const clampNum = (n, lo, hi, fallback = 0) => {
   const v = Number(n);
@@ -351,7 +354,7 @@ function normalizeXp(raw) {
   if (raw && typeof raw === 'object') {
     for (const id of SKILL_ORDER) {
       const n = Number(raw[id]);
-      if (n > 0 && Number.isFinite(n)) out[id] = Math.min(XP_CAP, Math.round(n * 10) / 10);
+      if (n > 0 && Number.isFinite(n)) out[id] = Math.min(xpCap(id), Math.round(n * 10) / 10);
     }
   }
   return out;
