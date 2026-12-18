@@ -10,9 +10,12 @@ import {
   creatureName,
   filterPlayers,
   isAdminEmail,
+  CLASS_DEFS,
+  PATHS,
   present,
   sortPlayers,
 } from '../supabase/functions/_shared/ledger.js';
+import { CLASS_LIST } from '../src/data/skills.js';
 
 const NOW = Date.UTC(2026, 10, 15, 12, 0, 0);
 const BRAM = '11111111-1111-4111-8111-111111111111';
@@ -58,7 +61,7 @@ test('a roster becomes hunters, gold, slain, path, and level', () => {
                 hunt: {
                   gold: 120,
                   kills: { slime: 6, budgedragon: 2, chicken: 3 },
-                  skills: { classId: 'warrior', learned: { fortify: true, shieldbash: true } },
+                  skills: { classId: 'warrior', learned: { fortify: 1, ironskin: 1 } },
                   xp: { strength: 5000 },
                   hunter: { rank: 2, realm: 'over', quest: { text: 'Slay the gate' } },
                 },
@@ -195,4 +198,45 @@ test('filters, sort, and the screen escape hunter names', () => {
   const demote = drawerHtml(present(staffed, { now: NOW, selected: staffed.players[0].id }), { char: 0, canPromote: true });
   assert.match(demote, /Remove moderator/);
   assert.match(stageHtml(present(staffed, { now: NOW }), { tab: 'ledger', canPromote: true }), /Moderators/);
+});
+
+test('the ledger knows every class and talent path the game has', () => {
+  assert.deepEqual(Object.keys(CLASS_DEFS), CLASS_LIST.map((c) => c.id), 'every class, in the game\'s order');
+  for (const c of CLASS_LIST) {
+    assert.equal(CLASS_DEFS[c.id].name, c.name, c.id);
+    const mine = PATHS.filter((p) => p.classId === c.id);
+    assert.deepEqual(mine.map((p) => p.id), c.paths.map((p) => p.id), `${c.id} paths`);
+    for (const path of c.paths) {
+      const row = mine.find((p) => p.id === path.id);
+      assert.equal(row.name, path.name, path.id);
+      assert.deepEqual(row.skills, path.skills.map((s) => s.id), `${path.id} talents`);
+    }
+  }
+});
+
+test('Paladins and Rogues are counted under their own class and path, not Unsworn', () => {
+  const hunt = (classId, learned) => ({ gold: 5, kills: { slime: 1 }, skills: { classId, learned }, hunter: { realm: 'over' } });
+  const ledger = buildLedger({
+    accounts: [{
+      user_id: BRAM,
+      email: 'bram@hunt.test',
+      updated_at: new Date(NOW - 1000).toISOString(),
+      progress: { roster: { chars: [
+        { id: 'p', name: 'Maren', hunt: hunt('paladin', { aegis: 1, plate: 2, ward: 1 }) },
+        { id: 'r', name: 'Jory', hunt: hunt('rogue', { coldblood: 1, honededge: 2, shadowcloak: 1 }) },
+      ] } },
+    }],
+  }, NOW);
+  const bram = ledger.players[0];
+  assert.deepEqual(bram.roster.map((c) => [c.className, c.pathName, c.pathDepth]), [['Paladin', 'Defender', 3], ['Rogue', 'Assassin', 2]]);
+  const screen = present(ledger, { now: NOW });
+  const n = (id) => screen.pulse.classes.find((row) => row.id === id)?.n;
+  assert.equal(n('paladin'), 1);
+  assert.equal(n('rogue'), 1);
+  assert.equal(n('unsworn'), 0);
+  assert.equal(screen.pulse.paths.find((row) => row.id === 'assassin').n, 1);
+  assert.equal(filterPlayers(ledger.players, { classId: 'rogue', now: NOW }).length, 1);
+  const tab = stageHtml(screen, { tab: 'paths' });
+  for (const name of ['Warrior', 'Ranger', 'Mage', 'Paladin', 'Rogue']) assert.match(tab, new RegExp(`>${name}<`), name);
+  assert.match(tab, /Defender[\s\S]*?3\/9/, 'depth out of the path\'s nine talents');
 });
