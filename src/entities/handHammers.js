@@ -1,6 +1,7 @@
 // Coordinates are in grip space. The handle points along +Z. Each head is
 // drawn in X/Z so its profile reads both in the forge and at character scale.
 import { hash3, jitter } from '../engine/voxel.js';
+import { snoutHead } from './weaponsSobek.js';
 
 const SOCKET_Z = 35;
 
@@ -44,7 +45,7 @@ function drawHammer(kit, theme, sculpt) {
     plate(c, points, depth, color, edge, glow);
   const oval = (x, z, width, height, depth, color, glow = false) =>
     kit.ball(c, x, 0, SOCKET_Z + z, width, color, glow, height / width, depth / width);
-  sculpt(form, oval, theme);
+  sculpt(form, oval, theme, c, kit);
   return c.done();
 }
 
@@ -296,30 +297,10 @@ const heads = {
   },
   // Sobekar: the River King's snout carved from spine bone, slate hide over the skull, fangs down the jaw, an amber
   // eye on the cheek, the sail standing on the crown between its spines and a thumb claw hooked off the back.
-  sobekhammer(form, oval, t) {
-    // The sail first, so the skull laps over its root: orange membrane, a blue bar, a red rim, five bone spines.
-    form([[-13,6],[-12,17],[-7,22],[-1,23],[5,19],[9,6]], 2, t.membrane, t.membraneHi);
-    form([[-12,13],[-8,16],[-1,17],[5,14],[5,16],[-1,19],[-8,18],[-12,15]], 2.4, 0x1c2a44, 0x2e4470);
-    form([[-12,17],[-7,22],[-1,23],[5,19],[5,20.5],[-1,24.5],[-8,23.5],[-13,18]], 2.4, 0xb81e1a, 0xb81e1a);
-    for (const [x, h, lean] of [[-12, 19, -1], [-7, 25, -0.5], [-1, 27, 0], [4, 23, 0.6], [8, 16, 1]]) form([[x - 0.8,7],[x + lean - 0.5,h],[x + lean + 0.5,h],[x + 0.8,7]], 3, t.horn, t.guardHi);
-    // The skull: deep at the back, tapering to a snout with a bulb at its end.
-    form([[-17,-5],[-18,2],[-15,8],[-4,9],[8,7],[15,5],[19,6],[22,3],[22,-2],[19,-5],[12,-6],[2,-7],[-8,-8]], 7, t.wrap, t.wrapHi);
-    // Black bands across the hide and a row of scutes along the brow.
-    for (const x of [-12, -5, 2, 9, 15]) form([[x,-6.5],[x + 2,-6.5],[x + 2,8 - Math.max(0, x) * 0.2],[x,8 - Math.max(0, x) * 0.2]], 7.4, t.wrapLo, t.wrapLo);
-    form([[-16,7],[-4,8.5],[8,6.5],[8,8.5],[-4,10.5],[-16,9]], 5, t.dark, t.guard);
-    // The pale lower jaw and its fangs, meshing with the ones above.
-    form([[-15,-9],[-16,-5],[2,-6],[12,-5],[20,-4],[19,-7],[10,-9],[-4,-11]], 5.5, 0xb8a674, 0xd8caa0);
-    for (let x = -12; x <= 18; x += 4) {
-      form([[x - 1.2,-5],[x,-10],[x + 1.2,-5]], 6.6, t.edge, t.edge);
-      form([[x + 0.8,-7],[x + 2,-2.5],[x + 3.2,-7]], 6.2, t.horn, t.edge);
-    }
-    // An amber eye on each face and the nostril.
-    oval(-9, 3.5, 3.2, 3.2, 8.2, t.dark);
-    oval(-9, 3.5, 2.3, 2.3, 8.9, t.glow, true);
-    oval(-9, 3.5, 0.9, 2, 9.4, 0x0c0a08);
-    oval(19, 3, 1.1, 1.1, 5.4, 0x0c0a08);
-    // The thumb claw off the back of the skull.
-    form([[-17,3],[-23,2],[-28,-3],[-30,-10],[-27,-8],[-23,-4],[-17,-3]], 3.4, t.claw, 0x6a6456);
+  sobekhammer(form, oval, t, c, kit) {
+    // The same sculpt as the two-handed maul, at a hand's scale: see snoutHead in weaponsSobek.js.
+    snoutHead(kit, c, SOCKET_Z + 6, 0.72, 4450);
+    void form; void oval; void t;
   },
   // Varkarn's own rare drop: a burning shard of the living vein clamped between gold-banded chitin plates,
   // a tusk sweeping off each face, horn spikes over the crystal and a ruby eye on either cheek.

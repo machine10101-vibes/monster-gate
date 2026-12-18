@@ -1068,20 +1068,21 @@ ART.sobekaraegis = [
   '................',
   '................',
 ];
-// Riverfang: one long tooth of the river king, wet along the edge, on a grip of his hide.
+// Riverfang: one long tooth of the river king with water running down its flat, his sail on its back and his
+// jaws thrown wide for a guard.
 ART.sobekarfangdagger = [
   '..............c.',
   '.............Xc.',
-  '............XXc.',
-  '...........XXI..',
-  '..........XXa...',
-  '.........XXa....',
-  '........XXa.....',
-  '.......XXa......',
-  '....3.XXa.......',
-  '...3z1Ka........',
-  '....11K1........',
-  '....121.3.......',
+  '............XcX.',
+  '...........XcX..',
+  '......3...XcX...',
+  '.....3z3.XcX....',
+  '.....z33XcX.....',
+  '......3XcXa.....',
+  '..11..XXXa......',
+  '...1NKKXa.11....',
+  '....1KK11N1.....',
+  '....121..X......',
   '...121..........',
   '..121...........',
   '.N2.............',
