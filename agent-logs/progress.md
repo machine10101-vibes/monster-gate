@@ -4879,3 +4879,6 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Top-level `/play/` still hops through the bridge, sets `mg_migrated` and shows the title card.
 - Not checked: the real Klever app on a phone (not available here); iOS WKWebView.
 - Deploy: not published. Client-only change (Pages); no World 1 deploy needed.
+
+## 2026-12-18 — Build watch released
+- PR #642 squash-merged as 47b4f0fe. Pages publish and World 1 production verification succeeded; gh-pages version.json is 47b4f0f. No server deploy needed (client only).
