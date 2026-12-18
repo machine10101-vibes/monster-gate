@@ -5093,3 +5093,9 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Browser, admin page (stub service): edits, focus kept while typing, live totals, save payload and phone layout. Screenshots in `agent-logs/skills-shots/`.
   - Browser, two clients on local World 1 with iron moved to Mining 1 and copper to 5: both games show the same levels and Mining page; World 1 refused copper ("Requires mining level 5"), the game refused it first with a toast; Ann mined iron at Mining 1 (+17 XP) and both Ann and Bea saw the same rock emptied.
 - Not merged, not published. Release needs: Pages, a World 1 deploy, and a redeploy of the admin edge function (it sanitizes the document; the live one would drop `skills` on save).
+- Released 2026-12-18:
+  - PR #653 squash-merged as `d93ac42d`. CI before merge: test-and-build and verify passed. On the merge commit: build-and-publish, verify and Supabase Preview passed.
+  - Pages: gh-pages `834bb5e9` published at 11:24 UTC; version.json shows `d93ac42`.
+  - World 1: Render deploy `dep-dcihjlrncjis73b8b5f0`; at 11:34 UTC healthz showed build `d93ac42dba23`.
+  - Admin edge function: before the deploy, the live version 32 matched main file for file. Deployed from main as version 34. All 9 fetched files are byte-identical to main and include `cleanSkills`. An unsigned call returned 401 "Sign in again.", so the function boots.
+  - Not checked live: a guild-master save from the Skills page (needs a sign-in).
