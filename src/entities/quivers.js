@@ -16,7 +16,7 @@ export const QUIVER_LOOK = {
   sobekarquiver: {
     leather: SOBEK.hide, dark: SOBEK.band, stitch: SOBEK.tooth, iron: SOBEK.boneHi, ironDark: SOBEK.boneLo,
     birch: SOBEK.bone, bark: SOBEK.boneLo, inside: SOBEK.waterLo,
-    shaft: SOBEK.bone, band: SOBEK.sailBar, feather: SOBEK.quill, cock: SOBEK.crest, nock: SOBEK.claw, strap: SOBEK.hideLo,
+    shaft: SOBEK.claw, band: SOBEK.bone, feather: SOBEK.quillMid, cock: SOBEK.crestHi, nock: SOBEK.tooth, strap: SOBEK.hideLo,
   },
 };
 
@@ -24,59 +24,110 @@ export const QUIVER_LOOK = {
 const QUIVER_DRESS = {
   sobekarquiver(c) {
     const P = SOBEK;
-    // Black bands across the hide all the way down, as on the River King's flanks.
-    for (let y = QUIVER_BOTTOM + 3; y <= QUIVER_TOP - 2; y++) {
-      if ((((y + 40) % 7) + 7) % 7 > 1) continue;
-      for (let x = -7; x <= 6; x++) for (let z = -6; z <= 5; z++) {
-        const col = c.get(x, y, z);
-        if (col == null || y === QUIVER_TOP - 5 || y === QUIVER_BOTTOM + 6) continue;
-        c.set(x, y, z, J((y + 40) % 7 === 0 ? P.band : P.bandHi, x, y, z, 80, 0.04));
+    const span = QUIVER_TOP - QUIVER_BOTTOM;
+    const radii = (y) => { const k = 0.84 + 0.16 * ((y - QUIVER_BOTTOM) / span); return [QUIVER_RX * k, QUIVER_RZ * k]; };
+    const bandHi = QUIVER_TOP - 5, bandLo = QUIVER_BOTTOM + 6;
+    // Re-skin the tube in his hide: rows of lapped scales, each lit along its upper lip and dark under the one
+    // above, with a black band across them every seventh row as on the River King's flanks.
+    c.each((x, y, z) => {
+      if (y < QUIVER_BOTTOM + 3 || y > QUIVER_TOP - 2 || y === bandHi || y === bandLo) return;
+      if (Math.abs(x + 0.5) > QUIVER_RX + 1.2 || Math.abs(z + 0.5) > QUIVER_RZ + 1.2) return;
+      const band = (((y + 40) % 7) + 7) % 7;
+      if (band < 2) { c.set(x, y, z, J(band === 0 ? P.band : P.bandHi, x, y, z, 80, 0.03)); return; }
+      const row = (((y + 41) % 3) + 3) % 3;
+      const turn = (Math.atan2(z + 0.5, x + 0.5) / (Math.PI * 2)) * 16 + (Math.floor((y + 41) / 3) & 1 ? 0.5 : 0);
+      const seam = turn - Math.floor(turn) < 0.2;
+      const col = row === 2 ? (seam ? P.hideMid : P.hideHi) : row === 1 ? (seam ? P.hideLo : P.hideMid) : seam ? P.band : P.hideLo;
+      c.set(x, y, z, J(col, x, y, z, 80, 0.03));
+    });
+    // The bands and the rim are spine bone; a collar of black scutes laps down from each, standing proud of the hide.
+    c.each((x, y, z) => {
+      if (y >= QUIVER_TOP - 1 && y <= QUIVER_TOP && Math.abs(x + 0.5) <= QUIVER_RX + 1.5 && c.get(x, y, z) !== P.waterLo) {
+        const [rx, rz] = radii(y);
+        if (!inside(x, z, rx, rz, -0.6)) c.set(x, y, z, J(y === QUIVER_TOP ? P.boneHi : P.bone, x, y, z, 83, 0.03));
+      }
+    });
+    for (const [y0, dir] of [[bandHi - 1, -1], [bandLo + 1, 1], [QUIVER_TOP - 2, -1]]) {
+      for (let r = 0; r < 2; r++) {
+        const y = y0 + dir * r;
+        const [rx, rz] = radii(y);
+        for (let i = 0; i < 20; i++) {
+          const a = ((i + (r ? 0.5 : 0)) / 20) * Math.PI * 2;
+          // Flat against the hunter's back: no scutes on the body side.
+          if (Math.sin(a) > 0.45) continue;
+          const lit = dir < 0 ? r === 0 : r === 1;
+          c.set(Math.cos(a) * (rx + 0.95) - 0.5 + 0.5, y, Math.sin(a) * (rz + 0.95), J(lit ? P.scuteHi : r ? P.scuteLo : P.scute, i, y, r, 84, 0.03));
+        }
       }
     }
-    // River water standing in the mouth to the brim, lit from within, a few drops caught on the shafts.
+    // River water standing in the mouth to the brim, lit from within.
     for (let x = -5; x <= 4; x++) for (let z = -4; z <= 3; z++) {
       if (!inside(x, z, QUIVER_RX, QUIVER_RZ, -0.6)) continue;
       const lit = hash3(x, 0, z, 81);
       c.set(x, QUIVER_TOP, z, lit > 0.75 ? P.foam : lit > 0.4 ? P.waterHi : P.water, true);
     }
-    for (const [x, y, z] of [[-1, QUIVER_TOP + 4, -2], [2, QUIVER_TOP + 6, 0], [-3, QUIVER_TOP + 3, 1], [1, QUIVER_TOP + 8, -1]]) c.set(x, y, z, P.waterHi, true);
-    // A ring of fangs round the mouth, leaning out.
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2 + 0.26;
-      for (let k = 0; k < 5; k++) {
-        const r = 1 + k * 0.13;
-        c.set(Math.cos(a) * (QUIVER_RX + 0.4) * r, QUIVER_TOP + k, Math.sin(a) * (QUIVER_RZ + 0.4) * r, k > 2 ? P.toothHi : k ? P.tooth : P.toothLo);
-        if (k < 2) c.set(Math.cos(a) * (QUIVER_RX + 0.4) * r + (Math.cos(a) > 0 ? -1 : 1), QUIVER_TOP + k, Math.sin(a) * (QUIVER_RZ + 0.4) * r, P.tooth);
+    // Drops of it hang in the air over the mouth, and it spills over the rim in a thread down each side.
+    for (const [x, y, z] of [[-1, QUIVER_TOP + 3, -2], [2, QUIVER_TOP + 5, 0], [-3, QUIVER_TOP + 2, 1], [1, QUIVER_TOP + 7, -2], [-2, QUIVER_TOP + 9, -1], [3, QUIVER_TOP + 2, -2]]) c.set(x, y, z, P.waterHi, true);
+    for (const s of [-1, 1]) {
+      for (let k = 0; k <= 15; k++) {
+        const y = QUIVER_TOP - k;
+        const [rx] = radii(y);
+        const z = -1.5 + Math.sin(k * 0.55 + s) * 1.3;
+        c.set(s > 0 ? rx + 0.9 : -rx - 1.9, y, z, k % 5 === 0 ? P.foam : k % 2 ? P.waterHi : P.water, true);
+        if (k === 15) for (const dy of [1, 2]) c.set(s > 0 ? rx + 0.9 : -rx - 1.9, y - dy, z, dy === 2 ? P.foam : P.waterHi, true);
       }
     }
-    // The sail down the outer face: five bone spines, the membrane between them flushed orange to red and barred blue.
-    const y0 = QUIVER_BOTTOM + 5, y1 = QUIVER_TOP - 4;
+    // A ring of fangs round the mouth, long and short by turns, leaning out; none against the back.
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2 + 0.22;
+      if (Math.sin(a) > 0.55) continue;
+      const len = i % 2 ? 2 : 4;
+      for (let k = 0; k < len; k++) {
+        const r = 1 + k * 0.1;
+        c.set(Math.cos(a) * (QUIVER_RX + 0.5) * r, QUIVER_TOP + 1 + k, Math.sin(a) * (QUIVER_RZ + 0.5) * r, k === len - 1 ? P.toothHi : k ? P.tooth : P.toothLo);
+      }
+    }
+    // The sail down the outer face: five bone spines, the membrane between them flushed orange to red, barred in
+    // blue and lit, a pale eyespot in every panel.
+    const y0 = QUIVER_BOTTOM + 8, y1 = QUIVER_TOP - 8;
+    const N = 4;
+    const panel = (y1 - y0) / N;
+    const full = (s) => 3.5 + 6 * Math.sin(Math.PI * (0.08 + s * 0.84)) ** 0.8;
     for (let y = y0; y <= y1; y++) {
       const s = (y - y0) / (y1 - y0);
-      const fr = (s * 4) % 1;
-      const full = 2.5 + 4.5 * Math.sin(Math.PI * s) ** 0.8;
-      const H = full * (1 - 0.2 * Math.sin(fr * Math.PI));
+      const fr = (s * N) % 1;
+      const F = full(s);
+      const H = F * (1 - 0.2 * Math.sin(fr * Math.PI));
+      const [, rz] = radii(y);
       for (let k = 0; k <= H; k++) {
-        const u = k / full;
+        const u = k / F;
         let col;
-        if (u < 0.1) col = P.sailRoot;
-        else if (u > 0.9) col = P.sailRim;
+        let lit = false;
+        const spot = Math.hypot((fr - 0.5) * panel, k - 0.55 * F);
+        if (F >= 7 && spot < 1.1) { col = P.sailSpot; lit = true; }
+        else if (F >= 7 && spot < 2.2) col = P.sailBar;
+        else if (u < 0.1) col = P.sailRoot;
+        else if (u > 0.88) col = P.sailRim;
         else if (Math.abs(u - 0.4) < 0.07 || Math.abs(u - 0.7) < 0.06) col = P.sailBar;
-        else col = u < 0.4 ? mix(P.sailHi, P.sailMid, u / 0.4) : mix(P.sailMid, P.sail, (u - 0.4) / 0.5);
-        for (const x of [-1, 0]) c.set(x, y, -4 - k, J(x ? shade(col, 0.92) : col, x, y, k, 82, 0.04), u > 0.12 && u < 0.9 && col !== P.sailBar);
+        else { col = u < 0.4 ? mix(P.sailHi, P.sailMid, u / 0.4) : mix(P.sailMid, P.sail, (u - 0.4) / 0.48); lit = true; }
+        for (const x of [-1, 0]) c.set(x, y, -Math.floor(rz) - 1 - k, J(x ? shade(col, 0.92) : col, x, y, k, 82, 0.03), lit);
       }
     }
-    for (let j = 0; j < 5; j++) {
-      const y = Math.round(y0 + ((y1 - y0) * j) / 4);
-      const L = 2.5 + 4.5 * Math.sin(Math.PI * (j / 4)) ** 0.8 + 1.5;
-      for (let k = 0; k <= L; k++) for (const x of [-1, 0]) c.set(x, y, -4 - k, k > L - 2 ? P.boneHi : k < 2 ? P.boneLo : P.bone);
+    for (let j = 0; j <= N; j++) {
+      const y = Math.round(y0 + ((y1 - y0) * j) / N);
+      const L = full(j / N) + 1.6;
+      const [, rz] = radii(y);
+      for (let k = 0; k <= L; k++) for (const x of [-1, 0]) c.set(x, y, -Math.floor(rz) - 1 - k, k > L - 2 ? P.boneHi : k < 2 ? P.boneLo : P.bone);
     }
-    // A hooked thumb claw for a hanger at the foot, and an amber eye set in the upper band.
-    for (let k = 0; k < 9; k++) {
+    // A hooked thumb claw for a hanger at the foot, an amber eye each side of the upper band and one over the sail.
+    for (let k = 0; k < 10; k++) {
       const a = k * 0.3;
-      for (const x of [-1, 0]) c.set(x, QUIVER_BOTTOM - 1 - Math.sin(a) * 4, -3 - (1 - Math.cos(a)) * 4, k > 6 ? P.clawHi : P.claw);
+      for (const x of [-1, 0]) c.set(x, QUIVER_BOTTOM - 1 - Math.sin(a) * 4.5, -3 - (1 - Math.cos(a)) * 4.5, k > 7 ? P.clawHi : k % 3 === 0 ? P.clawLo : P.claw);
     }
-    for (const [x, col] of [[-5, P.eye], [4, P.eye]]) for (const y of [QUIVER_TOP - 6, QUIVER_TOP - 5, QUIVER_TOP - 4]) c.set(x + (x < 0 ? -1 : 1), y, -1, y === QUIVER_TOP - 5 ? P.eyeHi : col, true);
+    for (const x of [-6, 5]) for (const y of [bandHi - 1, bandHi, bandHi + 1]) for (const z of [-2, -1, 0]) {
+      c.set(x, y, z, z === -1 && y !== bandHi + 1 && y !== bandHi - 1 ? P.eyeHi : z === -1 ? P.pupil : P.eye, !(z === -1 && y !== bandHi));
+    }
+    for (const x of [-1, 0]) for (const y of [bandHi + 1, bandHi + 2]) c.set(x, y, -5, y === bandHi + 2 ? P.eyeHi : P.eye, true);
   },
 };
 
