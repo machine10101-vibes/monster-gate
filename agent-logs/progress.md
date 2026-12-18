@@ -4835,6 +4835,29 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
     - #638's corpse-loot room handling and #639's reconnect squaring are unchanged.
     - Updated the two source-check tests (tests/loot-bag-room.test.js, tests/reconnect-bag.test.js) to the spill behaviour.
   - Re-verified: build ok; `npm test` 2122/2122; smoke ok; two-hunter World 1 check ALL PASS.
+## 2026-12-18 — Apple audit: Safari, iPhone and iPad
+- Method: a code audit of Safari/iOS APIs and CSS, plus a device sweep (agent-logs/apple-audit/device-shots.mjs). Devices: iPhone SE (portrait and landscape), iPhone 15 (portrait and landscape), iPhone 15 Pro Max, iPad mini, iPad Pro 11 landscape (Mac user agent with touch, as iPadOS sends), and Mac Safari at 1440x820. Each covers the landing page, title, character create, HUD, bag, map and options. It records page errors, off-screen controls, small tap targets, inputs under 16px and horizontal overflow.
+  - Only Chromium with device emulation was available. Real WebKit and real devices were not tested.
+- Result: no page errors on any device, no horizontal overflow, and the landscape HUD fits on every phone and iPad. Portrait phones show the "rotate your device" screen by design.
+- Fixed:
+  - Title screen on short landscape phones (iPhone SE, 320px tall): the card was `overflow: hidden`, so "Create an account" sat below the edge and could not be reached. It now scrolls (src/ui/theme.css). Checked with a touch swipe: the card scrolled 125px and the button came into view.
+  - iOS zoom on focus: the options search box was 14px on iOS because `:root .opt-search` outranked the `body.ios input` 16px rule. The rule is now `:root body.ios …` and the box measures 16px (src/style.css).
+  - Sound after locking the phone, a call, or an app switch: it stayed silent because the unlock listener ran only once and only resumed a 'suspended' context. iOS also uses 'interrupted'. It now resumes any context that is not running, on every pointerdown, touchend or keydown, and when the tab becomes visible (src/engine/audio.js, src/main.js).
+  - Options card: added a `100dvh` height so Safari's toolbars don't cut off the bottom; the `vh` value stays as a fallback (src/ui/options.css).
+  - Quest tracker header: 14px tall on touch screens. It got a taller invisible tap area, with no visual change (src/ui/theme.css).
+  - Safari before 15.4: `Object.hasOwn` was replaced with `hasOwnProperty.call` in 4 files; `crypto.randomUUID` goes through a new `src/engine/uuid.js` fallback (wallet account and link).
+  - Safari before 16: the map frame keeps a 100% size where container units (`cqw`/`cqh`) are not supported.
+  - Admin page on iOS: inputs are 16px on iOS only, so they don't zoom.
+- Found, not changed (product decisions or low value):
+  - iOS boots at High quality, also after a memory kill (quality.js: "killed is ignored on purpose"). The landing page's tour iframe also forces High. On older iPhones this may cause reloads; lowering it is the owner's call.
+  - The silent switch mutes the game (no `navigator.audioSession`).
+  - `color-mix()` (Safari 16.2) and `:has()` (Safari 15.4) have no fallbacks. Older Safari loses some tints and the login-card compaction.
+  - Save import uses DecompressionStream (Safari 16.4). It is already caught with an error message.
+  - Trainer, stable and catalog previews never dispose their WebGL renderers. iOS caps live WebGL contexts, so this is worth a later look.
+  - Portrait iPhone at 320px wide: the landing layout is 350px wide (1st-gen SE only).
+- Tests: new tests/apple-compat.test.js covers the uuid fallback, no `Object.hasOwn` or bare `randomUUID` in src, audio resume for suspended and interrupted contexts, and the options dvh rule. tests/ipad-browser.test.js was updated for the new selector.
+- Verification: `npm run build` ok; `npm test` 2126/2126; `node server/scripts/smoke.mjs` "smoke ok: two clients … /healthz ok". The device sweep re-run after the fixes had no errors. Persistence tests not run (no persistence change).
+- Not merged or deployed.
 
 ### Admin ledger: Paladins and Rogues · 2026-12-17 UTC
 
@@ -4887,3 +4910,31 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Verification:
   - `npm test` 2130/2130 (includes `tests/metal-maces.test.js`); `npm run build` ok; smoke ok.
   - Browser: the nine one-handed metal hammers now have #627's flanged heads and per-tier inlays (`agent-logs/menu-pictures/metal-hammers-after-627.png`). The forge shows them (`forge-one-handed-hammers-after-627.png`), and the hunter holds the same Adamite model.
+
+## 2026-12-18 — Character select kept showing old armor
+- Report: the character select page still showed the old armor renders.
+- Findings: select and game build hunters the same way (camp.js CampFigure and player.setArmor both call
+  buildHumanoid({ armor: armorLook(), hd: true, style: 'real' })). A browser check on current main showed the new
+  Cinderfall Dragonite design in the lineup. Production Pages was on main (version.json 67fca8e).
+- Root cause: an open page asked for the published build only once, at load (syncPublishedBuild in the
+  constructor). A tab or installed app left open kept drawing with the old bundle. Also, after one automatic
+  update the URL kept ?mgb=, and any ?mgb= blocked every later update (only the "stale" notice showed).
+- Fix: the page checks again every 3 minutes, on returning to the tab/app (throttled to once per 30 s), and on
+  returning to character select. At title or select it loads the new build by itself, after saving the roster and
+  flushing the cloud push. While typing or creating a character it retries in 20 s. A hunt is never reloaded: it
+  gets the reload button. ?mgb= now blocks only a repeat for the same build (boot script and main.js).
+- Tests: tests/mg-pages.test.js updated (same-build guard) plus 2 new tests (next build still loads; watch and
+  select wiring).
+- Browser check (dev, fake version.json): while hunting, no navigation, pending build set, reload button shown.
+  After returnToCharacterSelect the page went to ?mgb=newsha9.
+- Verification: npm test 2124/2124; build exit 0; server npm test 281/281; smoke ok.
+- Note: reloading at character select means signing in again (no session restore, by design).
+- Deploy: not done. Client only (Pages); no server change.
+
+## 2026-12-18 — Realistic two-handed mining swing
+- Task: mining looked like both arms flung up with a one-handed strike. Wanted: pick pulled up over the right shoulder with both hands, slammed on the ore; every second swing swoops down and up the right side, over the shoulder, then strikes.
+- Root cause: the support-hand IK was off during `gather`, so only the right hand held the pick; mine shared chop's generic raise/strike pose.
+- Change: new `src/entities/minePose.js` (on-ore, over-shoulder, low-back, side-high keys; lift vs swoop wind-up; accelerating slam to STRIKE_AT; small pry after). `player.js` uses it for `mine` (elbow + pick pitch too) and pins the left hand on the haft while mining with a pick. `gather.js` `runMine` alternates swings and sends the swing in `gAnim.dip`, so World 1 players see the same swing (remote picks the swing at dip >= 0.5, since dip is blended between snapshots).
+- Verification: browser screenshots (Playwright, dev server) of ore, lift top, swoop low/side, strike, pry from three angles — both hands on haft, pick behind right shoulder at the top. `tests/mine-swing.test.js` 7/7 (grip test confirmed failing with ikW=0 when the fix is removed). `npm test` 2139/2139, `npm run build` ok, server tests 281/281, smoke ok.
+- Commit: branch `claude/mining-swing-1797565761`. Not merged, not published, no World 1 deploy (client-only change; World 1 relays `act.g` unchanged).
+- 2026-12-18, admin dashboard (owner: still old armor there): the admin Content and Balance tabs draw through the game's `renderThumb`/`buildSubject`, so this fix covers them; the dashboard was still old only because the fix was not yet published. Checked the admin Content tab locally (armor, Ironhide): pieces drawn on the real body (`agent-logs/menu-pictures/admin-content-armor-after.png`). After merging main (#641, #642, #644): `npm test` 2143/2143, build ok, smoke ok.

@@ -1478,3 +1478,12 @@ html.ledger body:is([data-tab="passes"],[data-tab="subscriptions"],[data-tab="ba
 }
 /* The side column of Spawns/Portals is one shrinkable track, so a section bar's one-line kicker cannot widen it past the screen. */
 .sp-side { grid-template-columns:minmax(0,1fr); }
+
+/* iOS zooms the page into a text field under 16px and leaves it zoomed. Only iOS has -webkit-touch-callout. */
+@supports (-webkit-touch-callout: none) {
+  :root input:not([type='checkbox']):not([type='radio']),
+  :root textarea,
+  :root select {
+    font-size: max(16px, 1em);
+  }
+}

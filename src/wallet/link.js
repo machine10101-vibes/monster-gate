@@ -15,6 +15,7 @@ import {
   mockSignatureFor,
   signedMessage,
 } from '../../supabase/functions/_shared/linkAuth.js';
+import { uuid } from '../engine/uuid.js';
 
 function authHeaders(cfg, accessToken) {
   const headers = {
@@ -185,7 +186,7 @@ function randomHex(bytes = 32) {
 }
 
 export async function startKleverHandoff() {
-  const id = crypto.randomUUID();
+  const id = uuid();
   const pollToken = randomHex(32);
   const res = await walletPost({ op: 'handoff_start', id, pollToken });
   if (res.status !== 200) throw fail(res.json?.code || 'unavailable', res.json?.error || 'Could not start Klever sign-in.');

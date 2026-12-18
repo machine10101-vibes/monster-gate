@@ -24,6 +24,7 @@ import { chainAttack, landPunch, staminaDeny, swingBufferReady } from '../system
 import { LEGEND_SWORDS } from '../data/legendSwords.js';
 import { BURY_AT, buryStage, tickBury } from '../systems/buryFx.js';
 import { STRIKE_AT, tickStation } from '../systems/stationFx.js';
+import { minePose } from './minePose.js';
 import { animateHorse, buildHorseModel, disposeHorseModel, hoofFalls, layReins } from '../world/horseModels.js';
 import { MOUNTS, isMountKind } from '../data/mounts.js';
 import { ROGUE_TIMERS, SMOKE_REVEAL, STEALTH_PACE, isHidden } from '../systems/rogue.js';
@@ -1650,6 +1651,8 @@ export class Player {
       else if (oneHandCarry) want = this.state === 'attack' && this.attackItem?.kind === 'melee' ? 1 : 0;
       else if (SUPPORT_FAMILIES.has(fam) && (this.state !== 'attack' || this.attackItem?.kind === 'melee')) want = 1;
     }
+    // Mining: both hands work the pickaxe, the left pinned to the haft below the right.
+    if (this.state === 'gather' && this.gatherReady && this.gAnim?.name === 'mine' && /pick/.test(this.heldKind || '')) want = 1;
     // A skill keyed for two hands keeps the support hand on the staff or two-hander through the cast.
     const cast = this.castT > 0 && this.state !== 'roll' && this.state !== 'dead' && this.state !== 'stagger' && skillPose(this.castAnim, this.heldKind) ? this.castPose : null;
     if (cast && (fam === 'staff' || fam === 'heavy' || fam === 'scythe') && !this.shielding && !(this.stow?.w > 0.05)) want = clamp((cast.two || 0) * cast.w, 0, 1);
@@ -1908,6 +1911,8 @@ export class Player {
     let legLz = 0;
     let legRz = 0;
     let rate = 22;
+    // The mining stroke's elbow and pick angle (minePose.js), applied with the joints below.
+    let mineKeys = null;
 
     const idle = 1 - Math.min(1, mv * 2);
     // A carried scythe or staff leaves the other arm free until the swing (or, for a staff, the spell).
@@ -2263,7 +2268,23 @@ export class Player {
           }
           armR *= 0.6 + 0.4 * kneel;
           armL *= 0.6 + 0.4 * kneel;
-        } else if (a.name === 'mine' || a.name === 'chop') {
+        } else if (a.name === 'mine') {
+          // Both hands on the haft: up over the right shoulder and slammed onto the ore; every other swing
+          // swoops down and up the right side first (minePose.js). The swing parity rides in `dip`, so every
+          // screen shows the same stroke.
+          const k = minePose(u, (a.dip || 0) >= 0.5 ? 1 : 0);
+          mineKeys = k;
+          armR = k.armR;
+          armRz = k.armRz;
+          armL = k.armR * 0.92;
+          armLz = -0.1;
+          torsoYaw = k.torsoYaw;
+          lean = k.lean;
+          crouch = k.crouch;
+          headPitch = k.headPitch;
+          legL = k.legL;
+          legR = k.legR;
+        } else if (a.name === 'chop') {
           if (u < 0.5) {
             const p = ease(u / 0.5);
             armR = lerp(-0.7, -3.0, p);
@@ -2502,6 +2523,7 @@ export class Player {
 
     const flexOf = (total) => 0.14 + clamp(-total - 0.5, 0, 2.6) * 0.3;
     let eR = flexOf(armR) + (this.state === 'attack' ? 0 : idleElbowR);
+    if (mineKeys) eR = mineKeys.eR;
     let eL = flexOf(armL) + (this.state === 'attack' ? 0 : idleElbowL);
     const cp = this.castT > 0 && skillPose(this.castAnim, this.heldKind) ? this.castPose : null;
     if (cp) {
@@ -2695,6 +2717,7 @@ export class Player {
       sp.get('weaponLevel').snap(level);
       this.levelW = level;
     }
+    if (mineKeys) weaponPitch = mineKeys.wp;
     this.levelPitch = weaponPitch;
     m.heldSlot.rotation.x = aimed ? -(m.armR.rotation.x + m.elbowR.rotation.x) : jointPose('weaponPitch', weaponPitch, rate * 0.72, 0.8);
     m.heldSlot.rotation.y = jointPose('weaponYaw', weaponYaw, rate * 0.68, 0.8);
