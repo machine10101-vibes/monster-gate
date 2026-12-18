@@ -30,6 +30,7 @@ import { bellWeapons, BELL_THEME, bellwardenClawVoxels, bellwardenKnellVoxels } 
 import { metalHandHammer, monsterHandHammers } from './handHammers.js';
 import { metalDagger, monsterDaggers, MONSTER_DAGGERS } from './daggers.js';
 import { metalGreatsword } from './greatswordsMetal.js';
+import { greyrockArmor, greyrockShield } from './armorGreyrock.js';
 import { legendGreatswords, LEGEND_GREATSWORDS } from './greatswordsLegend.js';
 import { rexWeapons } from './weaponsRex.js';
 import { kingAxeVoxels } from './weaponsKing.js';
@@ -1463,6 +1464,7 @@ const themeOf = (setId) => {
 
 /** Flat shield (face up on +y), 48 wide and deep with raised rim, boss and relief. */
 export function buildShieldModel(setId) {
+  if (Object.hasOwn(greyrockArmor, setId)) return greyrockShield(ctx(), setId);
   if (setId === 'demonset') return demonShieldVoxels();
   if (JUNGLE_SHIELD_SETS.has(setId)) return jungleShield(KIT, setId);
   const own = trophyShield(KIT, setId);
