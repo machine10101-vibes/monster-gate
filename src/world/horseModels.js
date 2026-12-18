@@ -419,15 +419,10 @@ function sculptHorse(look) {
   /* ---------------- body ---------------- */
   R.own('body');
   loft(R, coat);
-  // Withers: the ridge over the shoulder blades, in front of the saddle.
-  R.ell([0, 150, 34], [9, 7.2, 16], coat);
 
   /* ---------------- neck ---------------- */
   R.own('neck');
   R.cap(NECK_A, NECK_B, alpha ? 24 : 23, 12.5, coat, [alpha ? 0.68 : 0.64, 1, 1]);
-  // The crest: the arch of the top line, under the mane (a stallion carries more of it).
-  R.cap([0, 150, 44], [0, 178, 90], alpha ? 10 : 9, 7.5, coat, [0.85, 1, 1]);
-  R.ell([0, 170, 70], [alpha ? 9 : 8, 7, 16], coat);
   // Windpipe and throat.
   R.cap([0, 122, 66], [0, 156, 98], 7, 7.5, coat, [0.9, 1, 1]);
   for (const s of [-1, 1]) R.cap([s * 6, 124, 60], [s * 5, 152, 92], 3, 2.6, coat); // jugular groove ridge
@@ -532,12 +527,13 @@ function sculptHorse(look) {
   eyesAndMouth(R, C);
   if (alpha) warHead(R, C, T);
   bridle(R, C, T, alpha);
-  mane(R, C, alpha);
+  forelock(R, C, alpha);
   tail(R, C, alpha);
   if (alpha) feathers(R, C);
   saddle(R, C, T, alpha);
   if (alpha) barding(R, C, T, look);
   legGuards(R, T, alpha);
+  mane(R, C, alpha, look.crest);
   if (look.crest) regalia(R, C, T);
   return R;
 }
@@ -624,58 +620,33 @@ const bright = (C, x, y, z) => (C.strandAt ? C.strandAt(x, y, z) : C.maneHi);
 /** How rare a bright strand is (0..1): each kind of hair has its own, and a token coat's streak shifts them all. */
 const streakOf = (C, base) => (C.streak == null ? base : C.streak + base - 0.86);
 
-/** The mane down the right side of the neck, and the forelock over the forehead. */
-function mane(R, C, alpha) {
+/** A single narrow mane swept back along the neck's centre plane. */
+function mane(R, C, alpha, bladed) {
+  const axis = add(NECK_B, NECK_A, -1);
+  const along = norm(axis);
+  const up = [0, along[2], -along[1]];
+  // Sample the whole crest before adding hair so each lock starts on
+  // skin or armour, never on the tip of the previous lock.
+  const roots = Array.from({ length: 48 }, (_, i) =>
+    surf(R, add(NECK_A, axis, .035 + .965 * i / 47), up));
+  R.own('neck');
+  for (let i = 0; i < roots.length; i++) {
+    const t = i / (roots.length - 1);
+    const taper = .35 + .65 * Math.sin(Math.PI * t);
+    const height = (bladed ? 3 : alpha ? 8 : 7) * taper + hash3(i, 0, 0, 52) * 1.7;
+    const tip = add(add(roots[i], up, height), along, -height * .84);
+    const color = hash3(i, 1, 0, 53) > streakOf(C, .80) ? bright(C, ...roots[i]) : C.mane;
+    R.cap(add(roots[i], up, -.8), tip, 2.8, 1.15, (x, y, z, u) =>
+      jitter(shade(color, .78 + .32 * u), .05, hv(x, y, z, 54)));
+  }
+}
+
+function forelock(R, C, alpha) {
   const hair = (lo) => (x, y, z, u) => {
     const s = hash3(fl(x * 1.6), fl(y * 0.4), fl(z * 1.6), 50);
     const c = s > streakOf(C, 0.86) ? bright(C, x, y, z) : s < 0.12 ? shade(C.mane, 0.7) : C.mane;
     return jitter(lo ? shade(c, 0.85) : c, 0.05, hv(x, y, z, 51 + fl(u * 3)));
   };
-  // Roots along the crest; an alpha's mane comes from under the crinet's lower edge.
-  const N = alpha ? 46 : 40;
-  for (let i = 0; i < N; i++) {
-    const s = 0.04 + (i / (N - 1)) * 0.93;
-    const ax = add(NECK_A, [NECK_B[0] - NECK_A[0], NECK_B[1] - NECK_A[1], NECK_B[2] - NECK_A[2]], s);
-    const side = alpha ? -0.95 : -0.25;
-    const root = surf(R, ax, [side, 0.72, -0.62]);
-    const len = (alpha ? 34 + hash3(i, 1, 2, 52) * 16 : 18 + hash3(i, 1, 2, 52) * 9) * (0.75 + s * 0.35);
-    // Hair hugs the side of the neck: never inside it.
-    const keepOut = (q) => {
-      const g = [fl(q[0] * R.k), fl(q[1] * R.k), fl(q[2] * R.k)];
-      if (!R.has(g[0], g[1], g[2])) return q;
-      return add(surf(R, [0, q[1], q[2]], [-1, 0, 0]), [-1.4, 0, 0]);
-    };
-    R.own('neck');
-    for (let j = 0; j < (alpha ? 3 : 2); j++) {
-      const off = [(-0.6 - j * 0.8) * (alpha ? 1 : 0.6), 0.6 - j * 0.6, (hash3(i, j, 3, 53) - 0.5) * 2];
-      strand(R, add(root, off), [-0.5 - hash3(i, j, 4, 54) * 0.3, -0.55, -0.15], {
-        len: len * (1 - j * 0.12),
-        seg: 4,
-        r: 1.5,
-        r1: 0.9,
-        droop: 0.12,
-        wave: alpha ? 1 : 0.6,
-        seed: i * 7 + j,
-        color: hair(j > 0),
-        keepOut,
-      });
-    }
-    // A short brush of mane standing on the crest itself.
-    if (!alpha) R.cap(root, add(root, [0, 2.2, -0.6]), 1.8, 1.2, hair(false));
-  }
-  // Short locks on the other side of the crest. Keep the roots on the
-  // neck so they travel with the neck joint while the rider turns.
-  R.own('neck');
-  for (let i = 0; i < 17; i++) {
-    const t = 0.14 + 0.048 * i;
-    const axis = add(NECK_A, add(NECK_B, NECK_A, -1), t);
-    const start = surf(R, axis, [0.93, 0.66, -0.54]);
-    const len = (alpha ? 23 : 17) + hash3(i, 1, 2, 54) * 10;
-    strand(R, start, [0.48, -0.8, -0.55], {
-      len, r: 2.6, r1: 0.85, seg: 3, seed: i + 200, wave: 0.55,
-      color: (x, y, z, u) => i % 4 === 1 && u > 0.2 ? bright(C, x, y, z) : C.mane,
-    });
-  }
   // Forelock: from the poll, between the ears, down over the forehead.
   R.own('head');
   // (A token warhorse wears a plume and a horn there instead.)
