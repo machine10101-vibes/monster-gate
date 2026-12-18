@@ -15,6 +15,7 @@ import { present } from '../../supabase/functions/_shared/ledger.js';
 import { DEFAULT_LIMIT, LIMITS, chipsHtml, drawerHtml, leadIndex, stageHtml, toolsNote, windowsHtml } from './view.js';
 import { bindFolds } from './fold.js';
 import { decorateAllFrames } from '../ui/theme.js';
+import { watchBuild } from './buildWatch.js';
 
 if (typeof document !== 'undefined') document.documentElement.classList.add('ledger');
 
@@ -486,6 +487,8 @@ async function boot() {
     clearAccount();
   }
   arm();
+  // A dashboard left open picks up newly published armor and weapon models (buildWatch.js).
+  watchBuild(() => !!session);
 }
 
 $('login').addEventListener('submit', async (event) => {
