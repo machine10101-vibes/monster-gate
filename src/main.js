@@ -7537,8 +7537,18 @@ async function startGame() {
   });
 }
 
+/**
+ * The one-time hop to the old-site save bridge belongs to the game's own page. In the landing page's tour frame it
+ * would send the frame to github.io, which always returns to a plain /play/ (no ?embed=tour): the frame then
+ * becomes the full game, never says the tour is ready, and the landing's Gate loader never finishes. Where saved
+ * flags do not last (Klever's in-app browser), that happened on every attempt.
+ */
+function bootSaveBridge(inFrame, run = runLegacySaveBridge) {
+  return inFrame ? Promise.resolve('go') : run();
+}
+
 if (!sendingToLedger && !glDeadAtBoot) {
-  runLegacySaveBridge().then((result) => {
+  bootSaveBridge(inTourFrame).then((result) => {
     if (result === 'away') return;
     startGame();
   }).catch((e) => {
