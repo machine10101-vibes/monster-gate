@@ -363,6 +363,14 @@ export class Input {
         this.press('panel:' + b.dataset.panel);
       })
     );
+    // Desktop: the horseshoe in the menu column rides or dismounts, as the Mount key does (touch has #tb-mount).
+    document.querySelectorAll('[data-action="mount"]').forEach((b) =>
+      b.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.press('mount');
+      })
+    );
     document.querySelectorAll('[data-action="rotate"]').forEach((b) =>
       b.addEventListener('pointerdown', (e) => {
         e.preventDefault();

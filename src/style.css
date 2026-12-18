@@ -830,6 +830,10 @@ body.touch #cast-buttons {
   height: 42px;
   border-color: #c9a24a;
 }
+/* The desktop horseshoe sits in the menu column; a touch screen has its own by the fight buttons. */
+body.touch #mb-mount { display: none; }
+#mb-mount { box-shadow: inset 0 0 0 1px rgba(201, 162, 74, 0.55); }
+#mb-mount.riding { box-shadow: inset 0 0 0 2px #ffd27a, 0 0 8px rgba(255, 210, 122, 0.55); }
 #tb-mount.riding {
   background: radial-gradient(circle at 35% 30%, rgba(255, 226, 122, 0.55), rgba(60, 40, 14, 0.7) 70%);
 }

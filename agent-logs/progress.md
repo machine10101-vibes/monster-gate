@@ -5099,3 +5099,24 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - World 1: Render deploy `dep-dcihjlrncjis73b8b5f0`; at 11:34 UTC healthz showed build `d93ac42dba23`.
   - Admin edge function: before the deploy, the live version 32 matched main file for file. Deployed from main as version 34. All 9 fetched files are byte-identical to main and include `cleanSkills`. An unsigned call returned 401 "Sign in again.", so the function boots.
   - Not checked live: a guild-master save from the Skills page (needs a sign-in).
+
+
+## 2026-12-18 — Mount button on desktop
+- Report: the mount (horseshoe) button showed on mobile but not on desktop.
+- Cause: the only button, `#tb-mount`, lives in `#touch-controls`, which desktop hides. On desktop only the Y key mounted.
+- Change:
+  - `play/index.html`: new `#mb-mount` horseshoe in the desktop menu column (`#menu-col`), above Settings, with `data-action="mount"`.
+  - `src/engine/input.js`: a click presses the same `mount` action the Y key fires.
+  - `src/ui/hud.js`: `setMountButton` drives both buttons (hidden until a horse is owned, lit while riding, `aria-pressed`). `paintKeyLabels` labels it with the bound Mount key.
+  - `src/style.css`: hidden on touch screens (they keep `#tb-mount`), with a gold ring and a glow while riding.
+- Verification:
+  - New `tests/mount-button-desktop.test.js` (4).
+  - `npm test` 2191/2191; `npm run build` ok; `node server/scripts/smoke.mjs` ok.
+  - Browser, two desktop clients on local World 1:
+    - Without a horse, Ann's button is hidden.
+    - Once she owns a horse it shows at the top of the menu column, labelled Y.
+    - A mouse click mounts her (the button lights, `aria-pressed` true); World 1 and Bea's screen show her on the horse.
+    - A second click dismounts her, and World 1 and Bea follow.
+    - The Y key behaves the same.
+    - A phone client keeps `#mb-mount` hidden.
+- Client only: no World 1 or admin function deploy needed.
