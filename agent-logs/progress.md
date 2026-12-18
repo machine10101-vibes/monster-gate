@@ -5068,6 +5068,26 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Change: merged the four redesign branches (Darksycle conflicts resolved against main's later Budge move; armor test now covers Budge and Darksycle); replaced Object.hasOwn in the new plate lookups (older-iPhone check). New `src/admin/buildWatch.js`: checks version.json on load, every 3 min and on focus; on the sign-in screen it loads the new build, when signed in it shows a Reload banner (a reload signs the admin out, and nobody is signed in automatically).
 - Verification: rendered all 660 GEAR items through the admin renderer (renderThumbNow, same spec as the Content tab): 0 errors, sheets reviewed; full outfits rendered for the new sets. `tests/admin-build-watch.test.js` 3/3; `npm test` 2154/2154; `npm run build` ok; server tests 281/281; smoke ok.
 - Not merged, not published. Open PRs #587, #598, #607, #608 would be superseded by this branch.
+
+## 2026-12-18 — Casindora world map: no square round Falenstine
+- Ask: remove the obvious square on the Casindora world map round Falenstine. The map should blend as smoothly as Noreldin's.
+- Root causes:
+  1. The map's continent painting ignored Falenstine. Its picture was pasted on top: an opaque sea strip, hard edges and no border blend, unlike the world, where blendIntoDrawn does this.
+  2. Falenstine's own terrain had a ruler-straight south shore across the whole region, square corners, and a straight 18-cell fall on every edge facing sea.
+- Changes:
+  - New `src/world/falMapBlend.js`. The continent raster takes Falenstine's ground and water inside it, so its sea joins the open sea. Within 64 units outside, dry ground shades into Falenstine's along a wandering line. Falenstine's detail is laid on with a per-pixel alpha that is clear over water and fades at every edge, including the early draw before the continent is painted (`World.falenstineMapOverlay`).
+  - `falenstineLand.js`: the south coast wanders in bays and points away from the city. Below the city wall the beach only widens, never at the harbour mouth. Corners facing sea round off. Shores facing sea wander 6–44 cells in. Shores keep clear of every yard and field (Saltwick) and of roads.
+  - The server is unaffected: it uses only rectangles.
+- Verification:
+  - Map captures (Playwright): before.png showed the square. after4.png (final) is described below.
+  - New `tests/fal-map-blend.test.js`: 5/5.
+  - Falenstine and den tests: 117/117.
+  - `npm test`: 2182/2182.
+  - `npm run build`: ok.
+  - Server tests: 281/281.
+  - `node server/scripts/smoke.mjs`: ok.
+  - Failures and retries are logged in failures.md.
+- Not merged, not published.
 ## 2026-12-18 — Admin Balance cards show current stats; no "original" layer
 - Request (admin dashboard, Balance → Gear): cards showed the built-in stat (e.g. "3 def") instead of the numbers in force. Drop the separate "original"; the default is the only number to go back to.
 - Change (src/admin/balance.js):
@@ -5093,6 +5113,25 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Browser, admin page (stub service): edits, focus kept while typing, live totals, save payload and phone layout. Screenshots in `agent-logs/skills-shots/`.
   - Browser, two clients on local World 1 with iron moved to Mining 1 and copper to 5: both games show the same levels and Mining page; World 1 refused copper ("Requires mining level 5"), the game refused it first with a toast; Ann mined iron at Mining 1 (+17 XP) and both Ann and Bea saw the same rock emptied.
 - Not merged, not published. Release needs: Pages, a World 1 deploy, and a redeploy of the admin edge function (it sanitizes the document; the live one would drop `skills` on save).
+## 2026-12-18 — New monsters: Lesser Demon and Greater Demon
+- Request (owner): "add two new monsters to the game lesser demons and greater demons these will be humanoid type demons with red skin and horns long claw and vampire like fangs with shackles around their wrists and dragging chains". Only the look was given; levels, stats, places and drops below are my choices.
+- Look (`src/entities/demonModel.js`): one sculpt at two builds. Red skin shaded from its own shape, horns, pointed ears, burning eyes, two long fangs over the lower lip, black claws as long as the hand, an iron shackle on each wrist and a five-length chain on each that hangs from the wrist and drags on the ground. Lesser: lean, horns swept back, 59,620 triangles. Greater: 1.5 times the size, darker red, heavier, great horns curving out and up, bone spurs on shoulders and spine, thicker chain, 79,090 triangles.
+- Behaviour (`src/entities/demonAI.js`): Lesser screams, lopes in and rakes with one hand, hands alternating (chosen from the server's state count so every screen agrees). Greater roars, walks in, lifts both arms and smites the ground. World 1 runs its plain attack cycle; `serverAnim.js` maps windup/attack to `clawwind`/`claw` and `slamwind`/`slam`. No server AI change, only data.
+- Chains: `hangChain` hangs each length straight down while there is air under it, tips it as it meets the ground and lays the rest flat, from the wrist's real height each frame.
+- Numbers: Lesser Demon level 12, 340 health (510 as World 1 spawns it), damage 6, speed 3.6, gold 95-150. Greater Demon level 160, 900 health (1,350 on World 1), damage 9, speed 3.4, gold 420-640.
+- Where (posts appended last in each tile's list, so no existing monster id changed; roam spots generated): Lesser x3 at Cinderfall, x2 in Cinderdeep; Greater x2 in the Ashen Caldera, x1 in Cinderdeep. No Greater Demon at Cinderfall, because a level 11 story step sends hunters there.
+- Drops (new materials with bag models, `materialsDemons.js`): Lesser: Demon Claw, Demon Fang. Greater: Demon Claw, Greater Demon Horn, Hellforged Shackle. Plus bones. No recipe uses them yet.
+- Quests: story step `squatters` (Act 3, level 11) counts Lesser Demons; `caldera-dragons` (Act 9, level 68) counts Greater Demons, so the "story hunts every World 1 monster" rule holds.
+- Verification:
+  - `npm test` 2189/2189 (new `tests/demons.test.js`, 11 tests); `cd server && npm test` 281/281; `npm run build` exit 0; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0. Persistence not affected (no save or schema change), so `test:persistence` was not run.
+  - Browser (vite dev, guest hunter at Cinderfall, both demons spawned beside him): both screamed, chased, and the Lesser Demon went through `clawwind` → `claw` and took health off the hunter. No page errors.
+  - Pictures in `agent-logs/demon-shots/`: both models, the Lesser's face, walk and run, the claw and smite sequences, and the two in Cinderfall.
+- Not checked: two players watching one demon on a live World 1 (the alternating hand is covered by a unit test only); the Greater Demon's blow landing in the browser (the run ended while it was still walking in); the admin Content tab.
+- `scripts/gen-roam-spots.mjs` also rewrote four `field_slime_*` rows that have nothing to do with this change. I kept the old rows and added only the eight demon rows.
+- Release: rebased onto #653 (d93ac42d). Re-run there: `npm test` 2198/2198, server 282/282, build, smoke and quest check ok.
+- Commit: on `claude/demons-1797590993`. Not merged, not published. Publishing needs a World 1 (Render) deploy as well as Pages, because server data changed.
+
+
 - Released 2026-12-18:
   - PR #653 squash-merged as `d93ac42d`. CI before merge: test-and-build and verify passed. On the merge commit: build-and-publish, verify and Supabase Preview passed.
   - Pages: gh-pages `834bb5e9` published at 11:24 UTC; version.json shows `d93ac42`.

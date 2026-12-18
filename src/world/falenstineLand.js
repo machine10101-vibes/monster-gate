@@ -118,6 +118,38 @@ function outerSea(side, along) {
 
 const inRect = (r, x, z) => x >= r[0] && x < r[2] && z >= r[1] && z < r[3];
 
+/**
+ * Where the south coast's waterline runs at city-local `lx`. Along the city's own frontage and harbour it stays on
+ * the sea wall's line (V.seaZ); away from it the shore wanders in bays and points, and where a side of the country
+ * faces open sea it curves north round the corner, so the country has no ruler-straight shore or square corner.
+ */
+function coastZ(lx, westSea, eastSea) {
+  const C = V.city;
+  const out = Math.max(C.x0 - 8 - lx, lx - (C.x1 + 8), 0);
+  const k = smoothstep(0, 24, out);
+  const n = (fbm(lx * 0.012, 3.7, 41, 3) - 0.5) * 2 + (vnoise(lx * 0.06, 9.1, 43) - 0.5) * 0.5;
+  let z = V.seaZ + k * (n * 75 - 8);
+  // Below the city's own wall the beach only widens (never reaching the wall), and not by the harbour mouth.
+  const hx = Math.max(V.channel.x0 - 28 - lx, lx - (V.channel.x1 + 28), 0);
+  z += (1 - k) * Math.max(0, n + 0.15) * 40 * smoothstep(4, 30, hx);
+  const rx = lx + OFX;
+  const corner = (d, sea) => (d < 120 ? sea * (1 - d / 120) ** 2 * 95 : 0);
+  z -= Math.max(corner(rx, westSea), corner(R - 1 - rx, eastSea));
+  // The shore never climbs onto a yard or field (Saltwick sits by the sea): keep a beach's width south of each.
+  for (const { rect } of [...YARDS, ...FIELDS]) {
+    const off = Math.max(rect[0] - lx, lx - rect[2], 0);
+    if (off < 24) z = Math.max(z, rect[3] + 26 - off * 1.5);
+  }
+  return Math.min(z, R - OFZ - 4);
+}
+
+/** How far in from the country's outer edge its shore runs at `along` cells down that edge (6 to EDGE_WANDER). */
+const EDGE_WANDER = 44;
+function edgeWander(along, seed) {
+  const n = vnoise(along * 0.018, seed * 0.37, seed) * 0.7 + vnoise(along * 0.06, 2.3, seed + 1) * 0.3;
+  return 6 + (EDGE_WANDER - 6) * smoothstep(0.3, 0.7, n);
+}
+
 /** The whole region's terrain arrays (R by R), memoised: the lands, the minimap and the dressing share them. */
 export function regionTerrain() {
   if (cache) return cache;
@@ -133,13 +165,19 @@ export function regionTerrain() {
   const pathMask = new Float32Array(N);
   const forest = new Float32Array(N);
   const C = V.city;
+  const westSea = outerSea('w', R - 40);
+  const eastSea = outerSea('e', R - 40);
+  const coastAt = new Float32Array(R);
+  for (let rx = 0; rx < R; rx++) coastAt[rx] = coastZ(rx - OFX, westSea, eastSea);
   for (let rz = 0; rz < R; rz++) {
     for (let rx = 0; rx < R; rx++) {
       const i = rz * R + rx;
       const lx = rx - OFX;
       const lz = rz - OFZ;
       const inPlan = lx >= 0 && lz >= 0 && lx < V.w && lz < V.d;
-      const c = inPlan ? plan.cls[lz * V.w + lx] : CELL.VOID;
+      let c = inPlan ? plan.cls[lz * V.w + lx] : CELL.VOID;
+      // The plan's open sea off the coast, away from the harbour channel, follows the wandering shore instead.
+      if (c === CELL.WATER && lz >= V.seaZ && (lx < V.channel.x0 - 6 || lx >= V.channel.x1 + 6)) c = CELL.VOID;
       const n = noise(lx, lz, 6);
       const p = vnoise(lx * 0.2, lz * 0.2, 31);
       let h = V.ground + n * 0.04;
@@ -161,13 +199,15 @@ export function regionTerrain() {
         const rd = road.d[i];
         const fl = flat[i];
         const north = Math.max(0, -lz) / 260;
-        if (lz >= V.seaZ) {
+        const coast = coastAt[rx];
+        const beach0 = coast - 18;
+        if (lz >= coast) {
           h = -2.4 + n * 0.1;
           tile = TILE.SAND;
           zn = ZONE.WATER;
-        } else if (lz >= C.z1) {
-          // The beach south of the wall slopes down into the sea.
-          const t = (lz - C.z1) / (V.seaZ - C.z1);
+        } else if (lz >= beach0) {
+          // The beach slopes down into the sea.
+          const t = (lz - beach0) / (coast - beach0);
           h = V.ground - 0.2 - t * 2.6 + n * 0.1;
           tile = TILE.SAND;
         } else {
@@ -238,8 +278,13 @@ export function regionTerrain() {
         }
         // Where the country's outer edge faces the sea it slopes into it; where Casindora's land goes on beyond it,
         // the ground runs on and the continent's own terrain meets it at the edge (src/world/casindoraTerrain.js).
-        const fall = (d, sea) => (d < 18 ? sea * (1 - d / 18) ** 2 * 6 : 0);
-        const drop = Math.max(fall(rx, outerSea('w', rz)), fall(R - 1 - rx, outerSea('e', rz)), fall(rz, outerSea('n', rx)));
+        // The shoreline wanders up to EDGE_WANDER cells in from the edge in coves and headlands, never a ruled line.
+        const fall = (d, sea, along, seed) => {
+          if (sea <= 0) return 0;
+          const dd = d - edgeWander(along, seed) * sea * smoothstep(4, 24, rd);
+          return dd < 18 ? sea * Math.min(1.6, 1 - dd / 18) ** 2 * 6 : 0;
+        };
+        const drop = Math.max(fall(rx, outerSea('w', rz), rz, 61), fall(R - 1 - rx, outerSea('e', rz), rz, 67), fall(rz, outerSea('n', rx), rx, 71));
         if (drop > 0) {
           h -= drop;
           if (h < 0.7) {

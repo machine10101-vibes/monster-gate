@@ -144,7 +144,7 @@ export const ACT_03 = [
         journal: 'Thrain\'s grandmother was nine when Cinderfall burned. It was a town under the mountain west of Hellspire. She said the Gate opened wide that year and the mountain split. Nobody counted the dead. Thrain wants it looked at, and whatever is squatting there put down.' },
       { id: 'see-cinderfall', kind: 'visit', spot: 'cinderfall', objective: 'Travel past Ashen Road to Cinderfall',
         journal: 'Cinderfall is a smoking cone of black basalt and nothing else. If there was a town, the mountain kept it. I found one flat stone that might have been a doorstep, worn in the middle. I stood on it and it faced the right way for a street. Higher up, the cone rumbled, like something large turning over in its sleep.' },
-      { id: 'squatters', kind: 'kill', types: ['voidslime', 'wraith'], count: 8, objective: 'Slay 8 Void Slimes or Gate Wraiths at Cinderfall',
+      { id: 'squatters', kind: 'kill', types: ['voidslime', 'wraith', 'lesserdemon'], count: 8, objective: 'Slay 8 Void Slimes, Gate Wraiths or Lesser Demons at Cinderfall',
         lines: [
           'One down, on the stone I have decided was a doorstep.',
           'The wraiths here keep to straight rows with gaps between. I think they are drifting along streets that are not there any more.',
