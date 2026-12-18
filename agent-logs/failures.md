@@ -2408,3 +2408,13 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Root cause: the option is `thick`.
 - Retry reason: renamed.
 - Outcome: rings draw as intended.
+
+### 2026-12-18 — Primeval Basin: pinned den list and a shared test log
+- Task: Primeval Basin gate, merged-tree checks.
+- Iteration: 4/6.
+- Attempted approach: full `npm test` while the gear agent ran its own suite.
+- Exact error: first log showed "fail 2" but six `not ok` lines, with locations inside `.claude/worktrees/`. On the clean rerun: `not ok 379 - Oakhollow's Monster Gate is now a rune gate…` (regex over the den list in `world.js`).
+- Root cause: both runs wrote to the same scratch log file, so the first result was mixed. The real failure was a test that pins the den list, which now includes `this.sobekarDen`.
+- Retry reason: rerun with its own log name after the merge; add the new den to the pinned list.
+- Outcome: merged run 2224/2225, then `tests/budge-nest.test.js` passes with the list updated.
+- Reflection (last 10–20 entries): pinned lists in older tests (den list, landing ids, greatsword and trophy counts) have now tripped new-content work several times. Suggestion, for owner approval: add a note to AGENTS.md that new dens, monsters or gear need a grep of `tests/` for pinned lists and counts in the same change.

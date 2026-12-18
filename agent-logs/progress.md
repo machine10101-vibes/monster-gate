@@ -5172,3 +5172,28 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
     - The Y key behaves the same.
     - A phone client keeps `#mb-mount` hidden.
 - Client only: no World 1 or admin function deploy needed.
+
+
+## 2026-12-18 — The Primeval Basin: dinosaur Monster Gate (Sobekar and Sickleclaw Raptors)
+- Request: a dinosaur-themed gate by the T-Rex in the Noreldin jungle, raptor defenders at level 55, a giant spinosaurus boss at level 120 with several special attacks, crafted weapons and armor, and four rare drops (shield, dagger, bow, quiver) with chance-on-hit procs.
+- Built:
+  - Gate: a rune gate by the Tyrant Rex spawn (rib arches, amber, a nest, cycads) leading to the Primeval Basin, a fern gorge that opens into a flooded hall. Portals `basin-in` / `basin-out`.
+  - Defenders: 15 Sickleclaw Raptors, level 55 (call, flank, wind up, pounce). 69,892 triangles.
+  - Boss: Sobekar, the River King, level 120, 172,314 triangles. Seven attacks, each with its own telegraph, pose and effects: snap, claw rake, tail sweep, rush, water torrent (lane beam), quake and roar. Below half health the sail burns and the pool turns amber.
+  - World 1: stats, den places, spawn posts, the boss kit (`SOBEKAR_KIT`, `tickSobekar`), motion and loot, so every hunter sees the same fight.
+  - Quest: "The Primeval Gate" (`primevalbasin`, level 62) from Mira.
+  - Gear (monster `sobekar`): 7 materials; 14 forged pieces (sword, greatsword, dual, hammer, spear, scythe, staff, wand, shortbow, longbow, crossbow, dagger, shield, book); three armor sets (Riverking Plate, Sickleclaw Leathers, Sailweave Robes). Tier sits just under Tyrant Rex gear.
+  - Rare drops, 1% each from Sobekar: Sailcrest Aegis (Sailguard, 8%), Riverfang dagger (Death Roll, 12%), Spinebow of the River King (Spine Volley, 12%), Riptide Quiver (Riptide, 8%). Each has its own effect, sent to nearby hunters through the existing hunter-effect path.
+  - `server/persistence/rewardGear.js` and migration file `supabase/migrations/20261218150000_world_reward_sobekar_gear.sql` list the four rare ids.
+- Verification (merged tree):
+  - `npm test` 2224/2225 on the first merged run; the one failure was `tests/budge-nest.test.js` pinning the den list. After adding the new den to that list the file passes (the full suite was not run again after this one-line test edit).
+  - `cd server && npm test` 282/282; `npm run test:persistence` 62/62; `npm run build` ok; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0.
+  - New tests: `tests/sobekar-den.test.js` (9), `tests/sobekar-gear.test.js` (8).
+  - Browser, solo dev guest: gate outside reads well; the den shows nests, amber, ferns, 15 raptors and the boss; raptors pounce; the boss used rush, torrent, roar, quake and rake with damage; water animates and turns amber on enrage; Riverking Plate, the Aegis and Riverfang show on the hunter; all four procs fired on the boss with effects and no page errors.
+  - Pictures: `agent-logs/basin-shots/`, `agent-logs/sobekar-shots/`.
+- Not checked:
+  - Two players on a live World 1 in the den (only the server smoke and unit tests cover the shared fight).
+  - New gear on remote hunters and in the character-select camp; item icons; swing-trail fit by eye.
+  - Admin Content tab for the new monsters and gear.
+  - A real 1% drop from a kill.
+- Status: on branch `claude/saurian-gate-1797601153`, pushed. Not published. The migration is not applied to production; World 1 and Pages are unchanged.
