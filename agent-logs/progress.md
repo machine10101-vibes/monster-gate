@@ -4830,3 +4830,26 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
     - #638's corpse-loot room handling and #639's reconnect squaring are unchanged.
     - Updated the two source-check tests (tests/loot-bag-room.test.js, tests/reconnect-bag.test.js) to the spill behaviour.
   - Re-verified: build ok; `npm test` 2122/2122; smoke ok; two-hunter World 1 check ALL PASS.
+## 2026-12-18 — Apple audit: Safari, iPhone and iPad
+- Method: a code audit of Safari/iOS APIs and CSS, plus a device sweep (agent-logs/apple-audit/device-shots.mjs). Devices: iPhone SE (portrait and landscape), iPhone 15 (portrait and landscape), iPhone 15 Pro Max, iPad mini, iPad Pro 11 landscape (Mac user agent with touch, as iPadOS sends), and Mac Safari at 1440x820. Each covers the landing page, title, character create, HUD, bag, map and options. It records page errors, off-screen controls, small tap targets, inputs under 16px and horizontal overflow.
+  - Only Chromium with device emulation was available. Real WebKit and real devices were not tested.
+- Result: no page errors on any device, no horizontal overflow, and the landscape HUD fits on every phone and iPad. Portrait phones show the "rotate your device" screen by design.
+- Fixed:
+  - Title screen on short landscape phones (iPhone SE, 320px tall): the card was `overflow: hidden`, so "Create an account" sat below the edge and could not be reached. It now scrolls (src/ui/theme.css). Checked with a touch swipe: the card scrolled 125px and the button came into view.
+  - iOS zoom on focus: the options search box was 14px on iOS because `:root .opt-search` outranked the `body.ios input` 16px rule. The rule is now `:root body.ios …` and the box measures 16px (src/style.css).
+  - Sound after locking the phone, a call, or an app switch: it stayed silent because the unlock listener ran only once and only resumed a 'suspended' context. iOS also uses 'interrupted'. It now resumes any context that is not running, on every pointerdown, touchend or keydown, and when the tab becomes visible (src/engine/audio.js, src/main.js).
+  - Options card: added a `100dvh` height so Safari's toolbars don't cut off the bottom; the `vh` value stays as a fallback (src/ui/options.css).
+  - Quest tracker header: 14px tall on touch screens. It got a taller invisible tap area, with no visual change (src/ui/theme.css).
+  - Safari before 15.4: `Object.hasOwn` was replaced with `hasOwnProperty.call` in 4 files; `crypto.randomUUID` goes through a new `src/engine/uuid.js` fallback (wallet account and link).
+  - Safari before 16: the map frame keeps a 100% size where container units (`cqw`/`cqh`) are not supported.
+  - Admin page on iOS: inputs are 16px on iOS only, so they don't zoom.
+- Found, not changed (product decisions or low value):
+  - iOS boots at High quality, also after a memory kill (quality.js: "killed is ignored on purpose"). The landing page's tour iframe also forces High. On older iPhones this may cause reloads; lowering it is the owner's call.
+  - The silent switch mutes the game (no `navigator.audioSession`).
+  - `color-mix()` (Safari 16.2) and `:has()` (Safari 15.4) have no fallbacks. Older Safari loses some tints and the login-card compaction.
+  - Save import uses DecompressionStream (Safari 16.4). It is already caught with an error message.
+  - Trainer, stable and catalog previews never dispose their WebGL renderers. iOS caps live WebGL contexts, so this is worth a later look.
+  - Portrait iPhone at 320px wide: the landing layout is 350px wide (1st-gen SE only).
+- Tests: new tests/apple-compat.test.js covers the uuid fallback, no `Object.hasOwn` or bare `randomUUID` in src, audio resume for suspended and interrupted contexts, and the options dvh rule. tests/ipad-browser.test.js was updated for the new selector.
+- Verification: `npm run build` ok; `npm test` 2126/2126; `node server/scripts/smoke.mjs` "smoke ok: two clients … /healthz ok". The device sweep re-run after the fixes had no errors. Persistence tests not run (no persistence change).
+- Not merged or deployed.

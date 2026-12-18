@@ -125,7 +125,7 @@ export function productMount(product) {
 export const isLimitedMount = (id) => isMountKind(id) && !!MOUNTS[id].supply;
 
 /** True for a mount kind the game knows. */
-export const isMountKind = (id) => typeof id === 'string' && Object.hasOwn(MOUNTS, id);
+export const isMountKind = (id) => typeof id === 'string' && Object.prototype.hasOwnProperty.call(MOUNTS, id);
 
 /** The hunter's mounts as saved: the kinds they own and the one they ride (null when they own none). */
 export function normalizeMounts(raw) {

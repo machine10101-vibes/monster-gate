@@ -2242,3 +2242,12 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Root cause: #638 added `if (!this.hasRoomFor(...)) { toast; cancel; return; }` in `gatherOnline` and at gather start. Its source-check tests passed, so only the browser check caught the clash.
 - Retry reason / outcome: removed the two guards per the user's request in this session, updated the tests, and re-ran everything green.
 - Reflection: two sessions changed the same full-bag rule within an hour. Proposal (needs human approval): agent-logs/team-workflow.md should say "check open PRs touching the same file before merging main into a feature branch".
+
+## 2026-12-18 01:18 UTC — Apple / Safari audit: test and harness failures
+- Task: Safari, iPhone and iPad compatibility and layout audit, iterations 1–3.
+- 1. `npm test`: tests/ipad-browser.test.js "…iOS text fields do not zoom" failed: `The input did not match the regular expression /body\.ios input,\s*body\.ios textarea,…/`. Root cause: intended. The iOS 16px rule became `:root body.ios input` so it beats `:root .opt-search { font-size: 14px }` (the options search box was 14px on iOS, so Safari zoomed in on focus). Retry: updated the regex to the new selector. Outcome: 2126/2126.
+- 2. Device harness: iphone-15 (portrait) and iphone-15-land stopped after the landing page: `page.evaluate: Execution context was destroyed, most likely because of a navigation`. Root cause: the Vite dev server reloaded the page when I edited src files mid-run. Retry: re-ran iphone-15-land after the edits were done. Outcome: all steps captured.
+- 3. Device harness: `page.screenshot: Timeout 30000ms exceeded … waiting for fonts to load`. Root cause: SwiftShader (software WebGL) is slow under load; not a game bug. Retry: the same re-run passed.
+- 4. Probe script: `TypeError: Cannot read properties of undefined (reading 'launch')`. Root cause: imported Playwright's index.js as ESM; it is CommonJS. Retry: `createRequire('/opt/node22/lib/node_modules/')('playwright')`. Outcome: fixed.
+- Limitation, not a failure: only Chromium is installed here (no WebKit), so every check is Chromium with iPhone/iPad device emulation and an iOS user agent, not real Safari.
+- Reflection: failure 2 is the second time a dev server reload broke a long browser run while files were edited. Proposal (needs human approval): run long device sweeps against `vite preview` of a build, not the dev server.
