@@ -5113,6 +5113,8 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Browser, admin page (stub service): edits, focus kept while typing, live totals, save payload and phone layout. Screenshots in `agent-logs/skills-shots/`.
   - Browser, two clients on local World 1 with iron moved to Mining 1 and copper to 5: both games show the same levels and Mining page; World 1 refused copper ("Requires mining level 5"), the game refused it first with a toast; Ann mined iron at Mining 1 (+17 XP) and both Ann and Bea saw the same rock emptied.
 - Not merged, not published. Release needs: Pages, a World 1 deploy, and a redeploy of the admin edge function (it sanitizes the document; the live one would drop `skills` on save).
+
+
 ## 2026-12-18 — New monsters: Lesser Demon and Greater Demon
 - Request (owner): "add two new monsters to the game lesser demons and greater demons these will be humanoid type demons with red skin and horns long claw and vampire like fangs with shackles around their wrists and dragging chains". Only the look was given; levels, stats, places and drops below are my choices.
 - Look (`src/entities/demonModel.js`): one sculpt at two builds. Red skin shaded from its own shape, horns, pointed ears, burning eyes, two long fangs over the lower lip, black claws as long as the hand, an iron shackle on each wrist and a five-length chain on each that hangs from the wrist and drags on the ground. Lesser: lean, horns swept back, 59,620 triangles. Greater: 1.5 times the size, darker red, heavier, great horns curving out and up, bone spurs on shoulders and spine, thicker chain, 79,090 triangles.
@@ -5141,3 +5143,32 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Crossbows are unchanged (their own family).
 - Checked in a browser (Chromium, high quality), budgebow: character select from 4 angles, the character-sheet picture and the world idle carry. All show one hand at the side, limbs front and back, face down, string up. Screenshots: agent-logs/bow-carry/.
 - Tests: tests/camp-carry.test.js updated (bows carried in the camp; menu pictures carry bows). `npm run build` ok; `npm test` 2198/2198; `node server/scripts/smoke.mjs` ok.
+
+
+- Released 2026-12-18:
+  - PR #653 squash-merged as `d93ac42d`. CI before merge: test-and-build and verify passed. On the merge commit: build-and-publish, verify and Supabase Preview passed.
+  - Pages: gh-pages `834bb5e9` published at 11:24 UTC; version.json shows `d93ac42`.
+  - World 1: Render deploy `dep-dcihjlrncjis73b8b5f0`; at 11:34 UTC healthz showed build `d93ac42dba23`.
+  - Admin edge function: before the deploy, the live version 32 matched main file for file. Deployed from main as version 34. All 9 fetched files are byte-identical to main and include `cleanSkills`. An unsigned call returned 401 "Sign in again.", so the function boots.
+  - Not checked live: a guild-master save from the Skills page (needs a sign-in).
+
+
+## 2026-12-18 — Mount button on desktop
+- Report: the mount (horseshoe) button showed on mobile but not on desktop.
+- Cause: the only button, `#tb-mount`, lives in `#touch-controls`, which desktop hides. On desktop only the Y key mounted.
+- Change:
+  - `play/index.html`: new `#mb-mount` horseshoe in the desktop menu column (`#menu-col`), above Settings, with `data-action="mount"`.
+  - `src/engine/input.js`: a click presses the same `mount` action the Y key fires.
+  - `src/ui/hud.js`: `setMountButton` drives both buttons (hidden until a horse is owned, lit while riding, `aria-pressed`). `paintKeyLabels` labels it with the bound Mount key.
+  - `src/style.css`: hidden on touch screens (they keep `#tb-mount`), with a gold ring and a glow while riding.
+- Verification:
+  - New `tests/mount-button-desktop.test.js` (4).
+  - `npm test` 2191/2191; `npm run build` ok; `node server/scripts/smoke.mjs` ok.
+  - Browser, two desktop clients on local World 1:
+    - Without a horse, Ann's button is hidden.
+    - Once she owns a horse it shows at the top of the menu column, labelled Y.
+    - A mouse click mounts her (the button lights, `aria-pressed` true); World 1 and Bea's screen show her on the horse.
+    - A second click dismounts her, and World 1 and Bea follow.
+    - The Y key behaves the same.
+    - A phone client keeps `#mb-mount` hidden.
+- Client only: no World 1 or admin function deploy needed.
