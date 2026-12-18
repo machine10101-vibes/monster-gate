@@ -15,6 +15,7 @@ import { runeShield } from './armorRune.js';
 import { dragoniteShield } from './armorDragonite.js';
 import { jungleWeapons, jungleShield, jungleBook, JUNGLE_DUAL, JUNGLE_TALL, JUNGLE_EDGE, JUNGLE_SHIELD_SETS, JUNGLE_BOOK_SETS } from './weaponsJungle.js';
 import { METALS, METAL_SET_IDS } from '../data/metals.js';
+import { alloyArmor, alloyShield } from './armorAlloys.js';
 import { GEAR } from '../data/catalog.js';
 import { budgeWeapons } from './weaponsBudge.js';
 import { duskWeapons } from './weaponsDusk.js';
@@ -1466,6 +1467,7 @@ const themeOf = (setId) => {
 export function buildShieldModel(setId) {
   if (Object.hasOwn(greyrockArmor, setId)) return greyrockShield(ctx(), setId);
   if (setId === 'demonset') return demonShieldVoxels();
+  if (Object.hasOwn(alloyArmor, setId)) return alloyShield(ctx(), setId);
   if (JUNGLE_SHIELD_SETS.has(setId)) return jungleShield(KIT, setId);
   const own = trophyShield(KIT, setId);
   if (own) return own;

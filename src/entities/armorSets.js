@@ -14,6 +14,7 @@ import { demonPlate, holyPlate } from './armorKnights.js';
 import { JUNGLE_SETS, makeJungleArmor } from './armorJungle.js';
 import { STARTER_SETS, makeStarterArmor } from './armorStarter.js';
 import { BEAST_SETS, makeBeastArmor, withSignature } from './armorBeasts.js';
+import { alloyArmor } from './armorAlloys.js';
 import { METALS } from '../data/metals.js';
 
 // These sculpted plates already contain their own relief and trim.
@@ -47,6 +48,7 @@ const BUILD = {
 
 /** Painter module {paintHelm, paintChest, paintArm, paintLeg} for a set id. */
 export function painterFor(setId) {
+  if (Object.hasOwn(alloyArmor, setId)) return alloyArmor[setId];
   if (!BUILD[setId]) return null;
   if (Object.hasOwn(greyrockArmor, setId)) return greyrockArmor[setId];
   // Bespoke sets carry their own detail; the others get the shared detail pass and any plate signature.

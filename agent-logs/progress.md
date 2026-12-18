@@ -7,6 +7,15 @@
 - Used the existing greedy mesher for the shield. It removed 9,266 triangles. The complete warrior with shield now has 64,302 triangles on standard and 131,358 on High, up from 62,452 and 124,040. Separate luminous surfaces raise visible meshes from 15 to 28. No physical device profile.
 - Reflection on recent verification failures. Add the guard-pose clearance check to the shared metal equipment tests. Reproduce the intersection at a 2.72 radian tilt with the old pivot and verify the new pivot keeps every fist vertex behind the face. No changes to project rules.
 - Visual review pending. No merge or production release.
+### Steel and mithril armor · 2026-12-14 UTC
+
+- Steel and mithril share the base metal shapes. Use separate profiles on the six slots of each set, with a muted red quartered cross for steel and a blue star for mithril. Keep the original torso, boot and shield limits. Design and test criteria are in the steel-mithril-armor handoff.
+- Implementation 55816addd91f1c7de28011799e3fe0643bb0168b matches local verification f9db3a1. The isolated slots and standard and HD torso bounds passed. Verified mixed legs and boots across all nine metals. All 32 targeted tests passed after beveling the sides and strengthening the mithril shoulder tips.
+- Rendered matched HD poses from the original and revised player models. The full characters carrying shields went from 124,040 visible triangles each to 122,196 for steel and 120,068 for mithril. No claim about runtime speed.
+- Reviewed recent failures including detached trim after HD rounding. Proposed check for future armor changes — count connected components on the final rounded limbs, comparing open hands to the original thumb geometry. This detected gaps in the draft shoulder trim that isolated slot tests missed. No deployment.
+- Independent tester, iteration 2, local f9db3a1. Production build, two-client smoke and 32/32 focused tests passed. Tested 32 metal leg and boot pairings, confirmed the 348 unrelated grid hashes stayed unchanged and checked both shield mounts. After HD rounding each helmet, chest, closed limb segment and shield formed one connected component. Open-hand thumb joins matched the original. Six standard and six HD rigs passed, including 1,032 local and 62 remote animation frames. Full suite assigned to GitHub Actions. No deployment.
+- Suggested regression test after reviewing the failure log. Verify the rounded chest and both shoulder grids on a fully equipped player before meshing. The original model has four separate components on each chest and upper arm. The revised steel and mithril models have one each.
+- In an isolated copy, combined both registries with the pending copper and iron edits in #607. The six armor regression tests passed together. This task branch remains independent of #607.
 
 ### Volcanum armor · design · 2026-12-13 UTC
 

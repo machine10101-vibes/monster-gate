@@ -7,6 +7,10 @@
 - 11:19 UTC, iteration 2. All six Rune checks passed, including the fitted guard, torso bounds and rim inscription.
 
 - 11:20 UTC, local verification. The Node options preflight returned `node: --test-concurrency= is not allowed in NODE_OPTIONS`. The environment flag is restricted. Passed the worker count directly to the test runner and confirmed that the full suite started.
+### 2026-12-14 UTC · Steel and mithril armor
+
+- 05:55 UTC, iteration 1. Counting shared faces after the HD rounding pass found 5 components in the steel chest, 9 in the mithril chest and 5 in each mithril upper arm. Sharp corners on broad plates and a narrow connection at the raised shoulder tips left exposed edges. The narrow mithril wrist also left 6 components on the open hand, compared with 3 on the original. To keep the new trim attached, bevel the plates before rounding and widen the shoulder and cuff bases.
+- 05:56 UTC, iteration 2. After the changes every body piece, closed gauntlet and shield had a single component. The open hands of both sets now match the original sculpt with two diagonal joins along the thumb. Verified the same thumb positions on the baseline. Left the shared hand model unchanged.
 
 ### 2026-12-13 06:10 UTC · Volcanum armor · review notes
 
