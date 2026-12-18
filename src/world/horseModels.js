@@ -1,3 +1,5 @@
+import { buildSickleRaptor, raptorKind } from '../entities/sobekarModel.js';
+import { animate as animateSickle } from '../entities/sickleRaptorAI.js';
 import * as THREE from 'three';
 import { hash3, jitter, mix, shade, clamp } from '../engine/voxel.js';
 import { toonMaterial } from '../engine/materials.js';
@@ -18,7 +20,7 @@ import { CREST, CREST_KINDS, CREST_LOOKS, GLOW, crestGeometry } from './horseCre
  * Design space: +z forward, +y up, x > 0 is the horse's left, hooves on y = 0. The saddle's seat sits at z = 0, so a
  * hunter standing at the horse's origin is sitting in the saddle.
  */
-export const HORSE_KINDS = ['horse', 'alpha', ...CREST_KINDS];
+export const HORSE_KINDS = ['horse', 'alpha', ...CREST_KINDS, 'battleraptor'];
 
 /** World units per design unit (1 cm), and voxels per design unit. */
 const S = 0.01;
@@ -1305,6 +1307,7 @@ const CROUP_TURN = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix
 
 /** The horse's geometry, built once per kind and shared by every horse of that kind. */
 export function horseKind(kind) {
+  if (kind === 'battleraptor') return kinds.battleraptor ??= raptorKind(true);
   const look = lookOf(kind);
   if (!kinds[look.id]) {
     const rig = sculptHorse(look);
@@ -1326,7 +1329,7 @@ export function horseKind(kind) {
 }
 
 /** True once a kind's geometry has been built (so it can be shown without a hitch). */
-export const horseReady = (kind) => !!kinds[lookOf(kind).id];
+export const horseReady = (kind) => !!kinds[kind === 'battleraptor' ? kind : lookOf(kind).id];
 
 const REIN_SEGS = 5;
 const reinGeo = new THREE.BoxGeometry(1, 1, 1);
@@ -1337,6 +1340,19 @@ const reinGeo = new THREE.BoxGeometry(1, 1, 1);
  */
 export function buildHorseModel(kind = 'horse', opts = {}) {
   const k = horseKind(kind);
+  if (kind === 'battleraptor') {
+    const m = buildSickleRaptor(true);
+    m.kind = kind;
+    m.root.name = kind;
+    m.scale = 1.19 * (opts.scale || 1);
+    m.root.scale.setScalar(m.scale);
+    m.seat = new THREE.Vector3(0, 1.31, 0.12);
+    m.seatLocal = m.seat.clone().sub(m.parts.body.position);
+    m.stirrups = [-1, 1].map(s => new THREE.Vector3(s * 0.24, 0.78, 0.24));
+    m.phase = 0;
+    m.motion = { model: { parts: m.parts }, state: 'idle' };
+    return Object.assign(m, makeReins(m.root, 0x502622, s => new THREE.Vector3(s * 0.135, -0.03, 0.09)));
+  }
   if (!sharedMat) sharedMat = toonMaterial({ vertexColors: true });
   const { root, groups: g } = instantiate(k, opts.material || sharedMat);
   const look = lookOf(kind);
@@ -1371,19 +1387,10 @@ export function buildHorseModel(kind = 'horse', opts = {}) {
   ];
   const parts = { body: g.body, neck: g.neck, head: g.head, earL: g.earL, earR: g.earR, tail: g.tail, tail2: g.tail2, tail3: g.tail3, legs };
   // Reins: two leather straps from the bit rings to the rider's hands (or over the withers), re-laid every frame.
-  const reinMat = new THREE.MeshLambertMaterial({ color: look.T.leather });
-  const reins = [-1, 1].map((s) => {
-    const segs = [];
-    for (let i = 0; i < REIN_SEGS; i++) {
-      const m = new THREE.Mesh(reinGeo, reinMat);
-      m.castShadow = false;
-      m.userData.sharedGeo = true;
-      root.add(m);
-      segs.push(m);
-    }
+  const { reinMat, reins } = makeReins(root, look.T.leather, (s) => {
     const hp0 = k.spec.find((p) => p.id === 'head').pivot;
     const bit = hp(53.5, -6.5, s * 7.4);
-    return { side: s, segs, bit: new THREE.Vector3((bit[0] - hp0[0]) * S, (bit[1] - hp0[1]) * S, (bit[2] - hp0[2]) * S) };
+    return new THREE.Vector3((bit[0] - hp0[0]) * S, (bit[1] - hp0[1]) * S, (bit[2] - hp0[2]) * S);
   });
   const bodyPivot = k.spec[0].pivot;
   return {
@@ -1403,10 +1410,27 @@ export function buildHorseModel(kind = 'horse', opts = {}) {
   };
 }
 
+function makeReins(root, color, bit) {
+  const reinMat = new THREE.MeshLambertMaterial({ color });
+  const reins = [-1, 1].map((s) => {
+    const segs = [];
+    for (let i = 0; i < REIN_SEGS; i++) {
+      const m = new THREE.Mesh(reinGeo, reinMat);
+      m.castShadow = false;
+      m.userData.sharedGeo = true;
+      root.add(m);
+      segs.push(m);
+    }
+    return { side: s, segs, bit: bit(s) };
+  });
+  return { reinMat, reins };
+}
+
 /** Frees what a horse owns outright (its rein material); geometry is shared and stays. */
 export function disposeHorseModel(model) {
   model?.root?.parent?.remove(model.root);
   model?.reinMat?.dispose?.();
+  model?.mat?.dispose?.();
 }
 
 /* ------------------------------------------------------------------ */
@@ -1452,6 +1476,7 @@ export function gaitWeights(speed) {
  * horse is mostly in: the beat for hoof sounds and the dust a running horse throws.
  */
 export function hoofFalls(model, from, to) {
+  if (model.kind === 'battleraptor') return Number(to < from || (from < 0.5 && to >= 0.5));
   const gw = model.gait;
   let gait = null;
   let most = 0.25;
@@ -1498,6 +1523,17 @@ function legPose(u, g, front) {
  * Returns the seat for the rider: { y, z, pitch, roll } in root space before the root's scale.
  */
 export function animateHorse(model, t, dt, speed, opts = {}) {
+  if (model.kind === 'battleraptor') {
+    const body = model.parts.body;
+    const { rootY } = animateSickle(model.motion, dt, { t, spd: speed, mounted: true });
+    body.position.y = model.seat.y - model.seatLocal.y + rootY;
+    model.phase = (model.motion.step / (2 * Math.PI)) % 1;
+    const seat = (model.seatOut ??= new THREE.Vector3());
+    seat.copy(model.seatLocal).applyQuaternion(body.quaternion).add(body.position);
+    seat.pitch = body.rotation.x;
+    seat.roll = body.rotation.z;
+    return seat;
+  }
   const p = model.parts;
   const rest = model.rest;
   const v = Math.max(0, speed);
@@ -1636,7 +1672,7 @@ export function layReins(model, hands = null) {
     root.worldToLocal(a);
     // A rein with no hand on it drapes over the withers to the pommel.
     const hand = hands?.[rein.side > 0 ? 0 : 1];
-    const b = root.worldToLocal(hand ? V2.copy(hand) : model.parts.body.localToWorld(V2.set(rein.side * 0.05, (SEAT.y + 9 - 118) * S, (20 + 8) * S)));
+    const b = root.worldToLocal(hand ? V2.copy(hand) : model.parts.body.localToWorld(model.kind === 'battleraptor' ? V2.set(rein.side * 0.08, 0.35, 0.30) : V2.set(rein.side * 0.05, (SEAT.y + 9 - 118) * S, (20 + 8) * S)));
     const span = a.distanceTo(b);
     const sag = Math.max(0.02, 0.62 - span) * 0.35 + 0.03;
     const prev = V5.copy(a);

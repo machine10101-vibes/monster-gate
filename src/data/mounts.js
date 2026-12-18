@@ -108,17 +108,22 @@ export const MOUNTS = {
     speed: 15,
     blurb: 'A slate roan stallion in navy plate etched with honeycomb and edged in silver, the Cronos mark on the boss of his chestplate. The alpha\'s size and pace; one of only a hundred.',
   },
+  battleraptor: {
+    id: 'battleraptor', name: 'Battle Raptor', level: RIDING_LEVEL, speed: 15,
+    gold: null, usd: null, drop: 'Sobekar · 0.5%',
+    blurb: 'A Sickleclaw in gold-edged river steel. Use the Battle Raptor Whistle from Sobekar in the Primeval Basin to call it to your stable.',
+  },
 };
 
 /** The stable's order: the bay, the alpha, then the token warhorses. */
-export const MOUNT_ORDER = ['horse', 'alpha', 'dash', 'solana', 'klever', 'cronos'];
+export const MOUNT_ORDER = ['horse', 'alpha', 'dash', 'solana', 'klever', 'cronos', 'battleraptor'];
 
 /** The payment product that buys a mount with crypto, e.g. 'mount_horse'. */
 export const mountProduct = (id) => `mount_${id}`;
 /** The mount a payment product buys ('mount_alpha' -> 'alpha'), or null for any other product. */
 export function productMount(product) {
   const id = typeof product === 'string' && product.startsWith('mount_') ? product.slice(6) : '';
-  return isMountKind(id) ? id : null;
+  return isMountKind(id) && !MOUNTS[id].drop ? id : null;
 }
 
 /** True for a mount sold in a limited run, for one token only (the token warhorses). */
@@ -146,6 +151,7 @@ export function mountBlock(id, { level = 1, gold = 0, owned = [], crypto = false
   if (!isMountKind(id)) return 'No such mount.';
   const m = MOUNTS[id];
   if (owned.includes(id)) return 'Already yours.';
+  if (m.drop) return m.drop;
   if (m.supply && left === 0) return 'Sold out.';
   if ((level || 1) < m.level) return `Requires level ${m.level}.`;
   if (!crypto && m.gold == null) return `Sold only for ${m.token}.`;

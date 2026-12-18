@@ -280,7 +280,7 @@ export class Progress {
   rollDrops(type) {
     const out = [];
     for (const d of dropsOf(type)) {
-      if (Math.random() > d.chance) continue;
+      if (Math.random() >= d.chance) continue;
       const n = d.qty[0] + Math.floor(Math.random() * (d.qty[1] - d.qty[0] + 1));
       out.push({ kind: GOODS[d.id] ? 'good' : 'material', id: d.id, amount: n });
     }
@@ -294,7 +294,7 @@ export class Progress {
     const got = [];
     const leftover = [];
     for (const d of dropsOf(type)) {
-      if (Math.random() > d.chance) continue;
+      if (Math.random() >= d.chance) continue;
       const n = d.qty[0] + Math.floor(Math.random() * (d.qty[1] - d.qty[0] + 1));
       const added = GOODS[d.id] ? this.addGood(d.id, n, false) : this.addPart(d.id, n, false);
       if (added) got.push({ id: d.id, n: added });
@@ -828,6 +828,15 @@ export class Progress {
     this.data.mounts = normalizeMounts({ owned, active });
     this.save();
     return true;
+  }
+
+  // Spend the whistle and save ownership together. A duplicate stays in the bag.
+  unlockMount(id) {
+    const mount = GOODS[id]?.mount;
+    if (!isMountKind(mount) || !MOUNTS[mount].drop || this.ownsMount(mount) || !this.good(id)) return false;
+    this.onSpend?.('good', id, 1);
+    if (!--this.data.goods[id]) delete this.data.goods[id];
+    return this.claimMounts([mount]);
   }
 
   buyMount(id) {

@@ -33,7 +33,7 @@ test('Sobekar and the Sickleclaws drop parts with models and codex entries', () 
     assert.ok(MATERIAL_ORDER.includes(id), `${id} is ordered`);
     assert.ok(buildMaterialModel(id), `${id} has a model`);
   }
-  assert.deepEqual(DROPS.sobekar.map((d) => d.id).sort(), [...BOSS_PARTS].sort());
+  assert.deepEqual(DROPS.sobekar.map((d) => d.id).sort(), [...BOSS_PARTS, 'raptorwhistle'].sort());
   assert.deepEqual(DROPS.sickleraptor.map((d) => d.id).sort(), [...GUARD_PARTS].sort());
   for (const type of ['sobekar', 'sickleraptor']) for (const d of dropsOf(type)) assert.ok(d.chance > 0 && d.chance <= 1 && d.qty[0] <= d.qty[1], `${type} ${d.id}`);
   assert.equal(GEAR_DROPS.sickleraptor, undefined, 'the raptors drop no finished gear');

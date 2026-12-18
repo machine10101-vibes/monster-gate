@@ -430,7 +430,7 @@ function plume(R, a, b, w, nrm, cols = null) {
   }
 }
 
-function sculptRaptor(K, headOnly) {
+function sculptRaptor(K, headOnly, mounted) {
   const R = headOnly ? new Rig(-9, 40, 18, 9, 66, 46, K) : new Rig(-20, -1, -72, 20, 68, 46, K);
   if (!headOnly) {
     R.own('body');
@@ -552,7 +552,54 @@ function sculptRaptor(K, headOnly) {
     if (id === 'head' && y > 53.4) return at(CREST, clamp(lvl, 0, 1));
     return at(QUILL, clamp(lvl, 0, 1));
   });
+  if (mounted) bardRaptor(R, headOnly);
   return R;
+}
+
+// Draw tack on the same grids as the animal so hidden feathers are culled.
+// Each scale moves with its own joint, including the brow, gorget and tail guards.
+function bardRaptor(R, headOnly) {
+  const gold = 0xeab554, steel = 0x244359, rim = 0x7097a4, leather = 0x502622;
+  const enamel = 0x149c99, ruby = 0xa52630;
+  if (headOnly) {
+    R.own('head');
+    R.cap([0, 55, 30], [0, 52.5, 39], 2.5, 1, steel, [1, 0.44, 1]);
+    for (const s of [-1, 1]) {
+      R.cap([3.6*s, 54.5, 28], [2*s, 53.5, 35], 0.65, 0.4, gold);
+      R.cap([3.6*s, 54.5, 28], [3.8*s, 50, 31], 1.1, 0.7, steel);
+      R.cap([3.8*s, 50, 31], [2.6*s, 50, 38], 0.43, 0.38, leather);
+      R.ell([4*s, 50, 31], 0.93, gold);
+      R.ell([4.7*s, 50, 31], 0.48, enamel);
+    }
+    R.ell([0, 54.5, 34], [1, 0.7, 1.4], gold);
+    R.ell([0, 55, 34], 0.65, 0x4affdb, true);
+    return;
+  }
+  R.own('body');
+  R.ell([0, 39, 4], [7.5, 3.6, 10], ruby);
+  R.ell([0, 41, 4], [6.8, 2.6, 8], leather);
+  for (const z of [-2, 10]) {
+    R.ell([0, 43, z], [6.2, 2, 1.8], leather);
+    R.cap([-5, 44.6, z], [5, 44.6, z], 0.47, 0.47, gold);
+  }
+  for (const s of [-1, 1]) {
+    // Overlapping shoulder lames and a turquoise boss.
+    for (let i = 0; i < 3; i++) {
+      const y = 34 + i * 2.3;
+      R.ell([6*s, y, 15-i], [2.8, 2.9, 4.6], (x, h) => h < y-1.6 ? gold : h > y+1 ? rim : steel);
+    }
+    R.ell([8.6*s, 37, 14], [0.9, 2, 2], gold);
+    R.ell([9.2*s, 37, 14], [0.7, 1.3, 1.3], enamel);
+    R.cap([5*s, 42, 4], [8*s, 26, 8], 0.72, 0.52, leather);
+    R.cap([8*s, 26, 6], [8*s, 26, 10], 0.6, 0.6, gold);
+  }
+  R.own('neck1');
+  R.ell([0, 40, 19], [5, 4.1, 5], (x, y) => Math.abs(y-40) > 2.65 ? gold : steel);
+  for (let i = 0; i < 3; i++) {
+    R.own('tail' + i);
+    const z = RAPTOR_TAIL_Z[i] - 3;
+    R.ell([0, 35.4-i*0.55, z], [5.2-i, 3.7-i*0.65, 5], (x, y, q) => q < z-3 ? gold : Math.abs(x) < 0.8 ? enamel : steel);
+  }
 }
 
 function raptorSpec() {
@@ -580,16 +627,21 @@ function raptorSpec() {
 
 export const RAPTOR_HIP = RHIP[0] * SAUR_UNIT;
 
-export function buildSickleRaptor() {
-  if (!kinds.raptor) {
+export function raptorKind(mounted = false) {
+  const key = mounted ? 'battleraptor' : 'raptor';
+  if (!kinds[key]) {
     const SPEC = raptorSpec();
     const opts = { greedy: true, innerDepth: 3, inner: C.quillLo };
     const fine = (p) => FINE.includes(p.id);
-    const body = makeKind(sculptRaptor(R_BODY_K, false), SPEC.filter((p) => !fine(p)), SAUR_UNIT, opts);
-    const face = makeKind(sculptRaptor(R_HEAD_K, true), SPEC.filter(fine), SAUR_UNIT, opts);
-    kinds.raptor = { spec: SPEC, geos: { ...body.geos, ...face.geos }, size: SAUR_UNIT, tris: body.tris + face.tris };
+    const body = makeKind(sculptRaptor(R_BODY_K, false, mounted), SPEC.filter((p) => !fine(p)), SAUR_UNIT, opts);
+    const face = makeKind(sculptRaptor(R_HEAD_K, true, mounted), SPEC.filter(fine), SAUR_UNIT, opts);
+    kinds[key] = { spec: SPEC, geos: { ...body.geos, ...face.geos }, size: SAUR_UNIT, tris: body.tris + face.tris };
   }
-  const kind = kinds.raptor;
+  return kinds[key];
+}
+
+export function buildSickleRaptor(mounted = false) {
+  const kind = raptorKind(mounted);
   const mat = toonMaterial({ vertexColors: true, emissive: new THREE.Color(0x000000), side: THREE.DoubleSide });
   const { root, groups: g } = instantiate(kind, mat);
   const limb = (nm, side) => ({

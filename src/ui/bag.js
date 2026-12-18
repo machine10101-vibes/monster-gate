@@ -529,6 +529,16 @@ function collect(game) {
         { label: 'Eat', run: (paint) => { if (game.eatGood(id)) paint(); } },
         { label: 'Cook', run: (paint) => { if (game.cookFish(id)) game.hud.closePanel(); else paint(); } },
       ];
+    } else if (g.mount) {
+      sub = game.progress.ownsMount(g.mount) ? 'Already in your stable.' : g.desc;
+      if (!game.progress.ownsMount(g.mount)) {
+        action = 'Unlock mount';
+        run = (paint) => {
+          if (!game.progress.unlockMount(id)) return;
+          game.hud.toast('Battle Raptor unlocked! Choose it at the Gilantre stable.', 3200);
+          paint();
+        };
+      }
     } else if (g.bury) {
       sub = `Bury bones to train Spirit: ${buryXp(game.progress?.level?.('spirit'))} experience each at your Spirit level. You have ${total}.`;
       actions = [

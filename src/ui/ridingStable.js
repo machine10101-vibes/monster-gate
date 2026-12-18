@@ -125,7 +125,7 @@ export function mountRidingStable(body, game, opts = {}) {
     const touch = !!game.input?.touch;
     const key = touch ? 'the horseshoe button' : `<kbd>${esc(game.mountKeyName?.() || 'Y')}</kbd>`;
     const press = touch ? 'tap' : 'press';
-    body.appendChild(el('div', 'trn-intro rs-intro', `<b>${esc(opts.npcName || 'Garrow Halden')} · Stable Master</b>Hunters of level ${RIDING_LEVEL} and up can ride. Lead your horse out of the stable and ${press} ${key} to mount; ${press} it again to get down. Swing, roll, cast or raise a shield and you get down first.`));
+    body.appendChild(el('div', 'trn-intro rs-intro', `<b>${esc(opts.npcName || 'Garrow Halden')} · Stable Master</b>Hunters of level ${RIDING_LEVEL} and up can ride. Leave the stable and ${press} ${key} to mount; ${press} it again to get down. Swing, roll, cast or raise a shield and you get down first.`));
     const grid = el('div', 'rs-horses');
     body.appendChild(grid);
     const mounts = pr.mounts;
@@ -153,7 +153,7 @@ export function mountRidingStable(body, game, opts = {}) {
       // A token warhorse is a run of 100, sold only for its own token: the card says how many are left, when known.
       const left = m.supply ? game.mountStock?.[id] : undefined;
       const run = !m.supply ? '' : left === undefined || left === null ? `${m.supply} made` : left === 0 ? 'Sold out' : `${left} of ${m.supply} left`;
-      const price = m.supply ? `$${m.usd} in ${m.token} only · ${run}` : `${m.gold.toLocaleString('en-US')} gold or $${m.usd} in crypto`;
+      const price = m.supply ? `$${m.usd} in ${m.token} only · ${run}` : m.drop || `${m.gold.toLocaleString('en-US')} gold or $${m.usd} in crypto`;
       const status = owned ? (active ? 'Yours · the Mount key calls this one' : 'Yours') : `Level ${m.level} · ${price}`;
       if (m.supply && !owned && left === 0) card.classList.add('sold-out');
       card.appendChild(el('div', 'rs-text', `<b>${esc(m.name)}</b><span class="trn-meta">${esc(status)}</span><span class="trn-desc">${esc(m.blurb)}</span>`
@@ -179,7 +179,7 @@ export function mountRidingStable(body, game, opts = {}) {
         });
       }
       if (owned || m.gold != null) card.appendChild(btn);
-      if (!owned) {
+      if (!owned && !m.drop) {
         const pay = el('button', 'cat-btn trn-learn rs-btn rs-crypto');
         pay.type = 'button';
         const why = pr.buyMountBlock(id, { crypto: true, left });
