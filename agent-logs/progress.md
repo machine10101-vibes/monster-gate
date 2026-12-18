@@ -4867,7 +4867,7 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - the character-sheet and inspect figures (with the hunter's own face, hair and class);
   - portraits (HUD, PvP, party, target frame; villagers in their trade's outfit).
 - Callers updated: gear.js, inspect.js, hud.js, pvp.js, targetFrame.js, hunterPortrait.js (the cache key now includes the class).
-- Weapons unchanged: menus already used the in-hand model. The one-handed metal hammers were never redesigned; see failures.md.
+- Weapons unchanged: menus already used the in-hand model. The one-handed metal hammers' redesign (#627) had never been merged; see below.
 - Test: new `tests/menu-pictures-real-body.test.js` (2 of its 3 fail on the old code).
 - Verification:
   - `npm test` 2129/2129; `npm run build` ok; `node server/scripts/smoke.mjs` ok.
