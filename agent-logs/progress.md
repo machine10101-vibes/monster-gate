@@ -5186,7 +5186,7 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Rare drops, 1% each from Sobekar: Sailcrest Aegis (Sailguard, 8%), Riverfang dagger (Death Roll, 12%), Spinebow of the River King (Spine Volley, 12%), Riptide Quiver (Riptide, 8%). Each has its own effect, sent to nearby hunters through the existing hunter-effect path.
   - `server/persistence/rewardGear.js` and migration file `supabase/migrations/20261218150000_world_reward_sobekar_gear.sql` list the four rare ids.
 - Verification (merged tree):
-  - `npm test` 2224/2225 on the first merged run; the one failure was `tests/budge-nest.test.js` pinning the den list. After adding the new den to that list the file passes (the full suite was not run again after this one-line test edit).
+  - `npm test` 2224/2225 on the first merged run; the one failure was `tests/budge-nest.test.js` pinning the den list. After adding the new den to that list the file passes A final full run on the committed tree: 2225/2225.
   - `cd server && npm test` 282/282; `npm run test:persistence` 62/62; `npm run build` ok; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0.
   - New tests: `tests/sobekar-den.test.js` (9), `tests/sobekar-gear.test.js` (8).
   - Browser, solo dev guest: gate outside reads well; the den shows nests, amber, ferns, 15 raptors and the boss; raptors pounce; the boss used rush, torrent, roar, quake and rake with damage; water animates and turns amber on enrage; Riverking Plate, the Aegis and Riverfang show on the hunter; all four procs fired on the boss with effects and no page errors.
