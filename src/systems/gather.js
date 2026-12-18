@@ -404,8 +404,11 @@ export class Gathering {
     if (s.u >= 1) {
       s.u -= 1;
       s.prevU = 0;
+      // Swings alternate: straight up over the shoulder, then a swoop up the right side (minePose.js).
+      s.swing = ((s.swing || 0) + 1) % 2;
     }
-    p.gAnim = { name: 'mine', u: s.u };
+    // `dip` carries which swing this is, so other screens draw the same one (hunterAct.js sends it).
+    p.gAnim = { name: 'mine', u: s.u, dip: s.swing || 0 };
   }
 
   strike(s, lvl) {

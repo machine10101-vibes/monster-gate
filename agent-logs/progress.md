@@ -4899,3 +4899,10 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Verification: npm test 2124/2124; build exit 0; server npm test 281/281; smoke ok.
 - Note: reloading at character select means signing in again (no session restore, by design).
 - Deploy: not done. Client only (Pages); no server change.
+
+## 2026-12-18 — Realistic two-handed mining swing
+- Task: mining looked like both arms flung up with a one-handed strike. Wanted: pick pulled up over the right shoulder with both hands, slammed on the ore; every second swing swoops down and up the right side, over the shoulder, then strikes.
+- Root cause: the support-hand IK was off during `gather`, so only the right hand held the pick; mine shared chop's generic raise/strike pose.
+- Change: new `src/entities/minePose.js` (on-ore, over-shoulder, low-back, side-high keys; lift vs swoop wind-up; accelerating slam to STRIKE_AT; small pry after). `player.js` uses it for `mine` (elbow + pick pitch too) and pins the left hand on the haft while mining with a pick. `gather.js` `runMine` alternates swings and sends the swing in `gAnim.dip`, so World 1 players see the same swing (remote picks the swing at dip >= 0.5, since dip is blended between snapshots).
+- Verification: browser screenshots (Playwright, dev server) of ore, lift top, swoop low/side, strike, pry from three angles — both hands on haft, pick behind right shoulder at the top. `tests/mine-swing.test.js` 7/7 (grip test confirmed failing with ikW=0 when the fix is removed). `npm test` 2139/2139, `npm run build` ok, server tests 281/281, smoke ok.
+- Commit: branch `claude/mining-swing-1797565761`. Not merged, not published, no World 1 deploy (client-only change; World 1 relays `act.g` unchanged).
