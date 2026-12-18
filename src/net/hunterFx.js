@@ -44,7 +44,7 @@ export function cleanHunterFx(raw) {
     if (!PROC_TYPES.has(raw.a) || !p) return null;
     Object.assign(out, { a: raw.a, p }, m ? { m } : {});
   } else if (k === 'rare') {
-    if (typeof raw.a !== 'string' || !Object.hasOwn(RARE_PROCS, raw.a) || !p) return null;
+    if (typeof raw.a !== 'string' || !Object.prototype.hasOwnProperty.call(RARE_PROCS, raw.a) || !p) return null;
     Object.assign(out, { a: raw.a, p }, m ? { m } : {});
   } else if (k === 'guard') {
     const e = ENCHANT_BY_ID[raw.e];
@@ -116,7 +116,7 @@ export function cleanTalents(raw) {
   if (!Array.isArray(raw)) return [];
   const out = [];
   for (const id of raw) {
-    if (typeof id === 'string' && Object.hasOwn(SKILLS, id) && !out.includes(id)) out.push(id);
+    if (typeof id === 'string' && Object.prototype.hasOwnProperty.call(SKILLS, id) && !out.includes(id)) out.push(id);
     if (out.length >= 80) break;
   }
   return out;

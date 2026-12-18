@@ -2222,6 +2222,8 @@ Improvement proposal: add a repository snapshot materialization command to the t
 ### Rogue release merge · 2026-12-17 UTC
 
 - Merging origin/main: `failures.md` and `progress.md` conflicted. The resolver script's assertion failed on `failures.md` ("AssertionError", the regex did not match that block), but the next command in the same shell line committed the merge anyway, with the markers in the file. Root cause: the commit was chained with `;` after a failing step. Retry: removed the three marker lines by hand, keeping both sides, and checked with grep that no markers remain in either file. Outcome: fixed in the next commit, before any push.
+- 12:27 UTC, release. Triggered a second World 1 deploy of the same commit, believing the first stalled after 30 minutes. Root cause: after a worker restart, a "32 minutes passed" note was wrong, and the first deploy was only four minutes old; it went live at 12:24:33. Effect: one extra redeploy and a brief restart, with one player online. Lesson: compare the deploy's createdAt with `date -u` before calling a deploy stalled.
+
 
 ## 2026-12-17 — Gather spill: test and harness failures
 - Task: full-bag gather spill, iterations 1–4 (verification only; no product bug found).
@@ -2242,3 +2244,17 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Root cause: #638 added `if (!this.hasRoomFor(...)) { toast; cancel; return; }` in `gatherOnline` and at gather start. Its source-check tests passed, so only the browser check caught the clash.
 - Retry reason / outcome: removed the two guards per the user's request in this session, updated the tests, and re-ran everything green.
 - Reflection: two sessions changed the same full-bag rule within an hour. Proposal (needs human approval): agent-logs/team-workflow.md should say "check open PRs touching the same file before merging main into a feature branch".
+
+## 2026-12-18 01:18 UTC — Apple / Safari audit: test and harness failures
+- Task: Safari, iPhone and iPad compatibility and layout audit, iterations 1–3.
+- 1. `npm test`: tests/ipad-browser.test.js "…iOS text fields do not zoom" failed: `The input did not match the regular expression /body\.ios input,\s*body\.ios textarea,…/`. Root cause: intended. The iOS 16px rule became `:root body.ios input` so it beats `:root .opt-search { font-size: 14px }` (the options search box was 14px on iOS, so Safari zoomed in on focus). Retry: updated the regex to the new selector. Outcome: 2126/2126.
+- 2. Device harness: iphone-15 (portrait) and iphone-15-land stopped after the landing page: `page.evaluate: Execution context was destroyed, most likely because of a navigation`. Root cause: the Vite dev server reloaded the page when I edited src files mid-run. Retry: re-ran iphone-15-land after the edits were done. Outcome: all steps captured.
+- 3. Device harness: `page.screenshot: Timeout 30000ms exceeded … waiting for fonts to load`. Root cause: SwiftShader (software WebGL) is slow under load; not a game bug. Retry: the same re-run passed.
+- 4. Probe script: `TypeError: Cannot read properties of undefined (reading 'launch')`. Root cause: imported Playwright's index.js as ESM; it is CommonJS. Retry: `createRequire('/opt/node22/lib/node_modules/')('playwright')`. Outcome: fixed.
+- Limitation, not a failure: only Chromium is installed here (no WebKit), so every check is Chromium with iPhone/iPad device emulation and an iOS user agent, not real Safari.
+- Reflection: failure 2 is the second time a dev server reload broke a long browser run while files were edited. Proposal (needs human approval): run long device sweeps against `vite preview` of a build, not the dev server.
+### Landing Gate loader stuck in Klever's in-app browser · 2026-12-18 UTC
+
+- Iteration 1, diagnosis (product bug, not an agent failure). Report: in the Klever wallet browser the landing page's "Opening the Gate" loader never finishes. Reproduced in Chromium with the built site served as monstergate.online and an Android WebView user agent. The tour frame (`/play/?embed=tour`) ran `runLegacySaveBridge()` at boot. For a visitor with no hunter save and no `mg_migrated` flag on monstergate.online, that sent the frame to the github.io save bridge, and the bridge always returns to a plain `/play/#mgimport=none` with no `?embed=tour`. The frame became the full game, never posted `mg-tour-ready`, and the loader stalled at about 22% ("Waking the world"). In an ordinary browser the stall-retry (90 s later) recovered, because `mg_migrated` was now saved. Where the flag did not last or the cross-origin hop misbehaved (Klever's WebView), every attempt did the same. Root cause: the save-bridge hop was not limited to the game's own page. Outcome: fixed (see progress.md).
+- Harness, iteration 1: the first repro run was killed by `timeout 200` while piped through `tail`, so all output was lost (exit 143). Root cause: buffering through a pipe, with the run longer than the timeout. Retry: wrote output to a file with a longer timeout. Outcome: reproduced.
+- Not a Klever cause, noted only: with `localStorage` missing altogether, the Game constructor throws (`Cannot read properties of null (reading 'getItem')`). The loader then shows "Try again" / "Enter the Gate" in about 1.5 s; it does not hang. The game already runs in Klever, so storage is present there. Not changed.

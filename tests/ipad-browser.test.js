@@ -58,7 +58,8 @@ test('pinch and ctrl-wheel zoom are cancelled; a zoom that slips through trigger
 test('the game never asks a big portrait touch screen to rotate, and iOS text fields do not zoom', () => {
   const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8');
   assert.match(css, /@media \(orientation: portrait\) and \(min-width: 700px\)\s*{\s*body\.touch\.hunting #rotate-overlay\s*{\s*display: none;/);
-  assert.match(css, /body\.ios input,\s*body\.ios textarea,\s*body\.ios select\s*{\s*font-size: max\(16px, 1em\);/);
+  // :root lifts it above panel rules such as `:root .opt-search { font-size: 14px }`.
+  assert.match(css, /:root body\.ios input,\s*:root body\.ios textarea,\s*:root body\.ios select\s*{\s*font-size: max\(16px, 1em\);/);
   assert.doesNotMatch(css, /touch-action: auto/);
 });
 
