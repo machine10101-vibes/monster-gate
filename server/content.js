@@ -88,6 +88,9 @@ export const STATS = {
   timberwolf: { name: 'Timberfang Wolf', level: 8, hp: 80, dmg: 4, speed: 5, aggro: 14, respawn: 30 },
   snowyeti: { name: 'Ravenous Snow Yeti', level: 9, hp: 210, dmg: 5, speed: 3, aggro: 13, respawn: 40 },
   grizzly: { name: 'Grizzly Bear', level: 10, hp: 260, dmg: 6, speed: 4.2, aggro: 15, respawn: 60 },
+  // The demons of the volcanic wastes: Cinderfall, and Cinderdeep and the Ashen Caldera in Casindora.
+  lesserdemon: { name: 'Lesser Demon', level: 12, hp: 340, dmg: 6, speed: 3.6, aggro: 14, respawn: 45 },
+  greaterdemon: { name: 'Greater Demon', level: 160, hp: 900, dmg: 9, speed: 3.4, aggro: 16, respawn: 90 },
   oasiscroc: { name: 'Oasis Crocodile', level: 80, hp: 900, dmg: 8, speed: 4.6, aggro: 14, respawn: 60 },
   sandworm: { name: 'Sand Spine Worm', level: 125, hp: 1500, dmg: 9, speed: 4.6, aggro: 16, respawn: 90 },
   trex: { name: 'Tyrant Rex', level: 200, hp: 1800, dmg: 11, speed: 3.6, aggro: 18, respawn: 120 },

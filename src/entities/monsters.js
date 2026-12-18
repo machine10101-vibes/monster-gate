@@ -8,6 +8,7 @@ import { armoredDamage, monsterArmor, monsterHp, monsterLevel } from '../data/co
 
 import { CROC_ZONE } from './oasiscrocAI.js';
 import { WOLF_SCALE, ALPHA_SCALE, WOLF_PACKS, WOLF_PACK_SIZE } from './wolfAI.js';
+import { GREATER_DEMON_SCALE } from './demonModel.js';
 import { NORTH_FOREST_KINDS } from '../world/northForest.js';
 import { REGIONS, landsNear, nextRegionType, inLands, REGION_MIN_FROM_PLAYER, REGION_NPC_CLEAR, REGION_CULL } from './regionMobs.js';
 import { OASIS } from '../world/desert.js';
@@ -138,7 +139,7 @@ export const MONSTER_STATS = Object.fromEntries(Object.entries(DEFS).map(([k, v]
 /** Region / biome packs the World 1 server does not own. Do not spawn these while mmo is live. */
 export const LOCAL_ONLY_ONLINE = new Set([
   'tiger', 'raptor', 'cursedpirate', 'pirate', 'sandworm', 'scorpion',
-  'oasiscroc', 'timberwolf', 'grizzly', 'trex', 'orcscout', 'snowyeti', 'volcanum',
+  'oasiscroc', 'timberwolf', 'grizzly', 'trex', 'orcscout', 'snowyeti', 'volcanum', 'lesserdemon', 'greaterdemon',
 ]);
 
 /** A monster World 1 does not run: made by this browser alone (not a debug spawn, not one already dying). */
@@ -232,7 +233,7 @@ export class Monster {
     this.obj.add(built.root);
     game.scene.add(this.obj);
     this.obj.position.set(x, this.y, z);
-    this.baseScale = type === 'voidslime' ? 1.15 : type === 'lavabudgedragon' ? 1.45 : type === 'giantbudgedragon' ? 2.7 : type === 'darksycledragon' ? 2 : type === 'volcanum' ? 2.7 : type === 'trex' ? 3 : type === 'sandworm' ? 2.6 : type === 'oasiscroc' ? 1.1 : type === 'timberwolf' ? WOLF_SCALE : type === 'giantsnowwolf' ? WOLF_SCALE * 2.1 : type === 'yetiking' ? 3.2 : type === 'snowyeti' ? 2 : type === 'keepwarden' ? 1.12 : type === 'grandiose' ? TIDE_DEN.scale : type === 'varkarn' ? VARKARN_SCALE : type === 'tuskbeetle' ? TUSKBEETLE_SCALE : type === 'morrowgaunt' ? MORROW_SCALE : type === 'gloamhound' ? GLOAMHOUND_SCALE : type === 'bellwarden' ? BELLWARDEN_SCALE : type === 'shellscuttler' ? SHELLSCUTTLER_SCALE : type === 'velthra' ? VELTHRA_SCALE : type === 'thornling' ? THORNLING_SCALE : type === 'skyrend' ? SKYREND_SCALE : type === 'stormfledgling' ? STORMFLEDGLING_SCALE : type === 'quagmaw' ? QUAGMAW_SCALE : type === 'bogling' ? BOGLING_SCALE : type === 'grimthresh' ? GRIMTHRESH_SCALE : type === 'strawling' ? STRAWLING_SCALE : 1;
+    this.baseScale = type === 'voidslime' ? 1.15 : type === 'lavabudgedragon' ? 1.45 : type === 'giantbudgedragon' ? 2.7 : type === 'darksycledragon' ? 2 : type === 'volcanum' ? 2.7 : type === 'trex' ? 3 : type === 'sandworm' ? 2.6 : type === 'oasiscroc' ? 1.1 : type === 'timberwolf' ? WOLF_SCALE : type === 'giantsnowwolf' ? WOLF_SCALE * 2.1 : type === 'yetiking' ? 3.2 : type === 'snowyeti' ? 2 : type === 'keepwarden' ? 1.12 : type === 'grandiose' ? TIDE_DEN.scale : type === 'varkarn' ? VARKARN_SCALE : type === 'tuskbeetle' ? TUSKBEETLE_SCALE : type === 'morrowgaunt' ? MORROW_SCALE : type === 'gloamhound' ? GLOAMHOUND_SCALE : type === 'bellwarden' ? BELLWARDEN_SCALE : type === 'shellscuttler' ? SHELLSCUTTLER_SCALE : type === 'velthra' ? VELTHRA_SCALE : type === 'thornling' ? THORNLING_SCALE : type === 'skyrend' ? SKYREND_SCALE : type === 'stormfledgling' ? STORMFLEDGLING_SCALE : type === 'quagmaw' ? QUAGMAW_SCALE : type === 'bogling' ? BOGLING_SCALE : type === 'grimthresh' ? GRIMTHRESH_SCALE : type === 'strawling' ? STRAWLING_SCALE : type === 'greaterdemon' ? GREATER_DEMON_SCALE : 1;
     this.air = false;
     this.attacking = false;
     this.chargeDir = new THREE.Vector3();
@@ -2031,7 +2032,7 @@ export class Monster {
     m.root.position.y = rootY;
     m.root.scale.set(rootSXY, rootSXY, rootSZ);
     if (this.flash > 0) this.model.mat.emissive.setRGB(0.38, 0.32, 0.22);
-    else if (!(this.type !== 'slime' && this.type !== 'voidslime' && this.state === 'windup') && !(this.type === 'scorpion' && this.state === 'stingwind') && !(this.type === 'sandworm' && this.state.endsWith('wind')) && !((this.type === 'varkarn' || this.type === 'tuskbeetle' || this.type === 'velthra' || this.type === 'thornling' || this.type === 'skyrend' || this.type === 'stormfledgling') && this.state.endsWith('wind')) && !((this.type === 'quagmaw' || this.type === 'bogling' || this.type === 'grizzly') && this.state.endsWith('wind')) && !((this.type === 'grimthresh' || this.type === 'strawling') && this.state.endsWith('wind')) && !(this.type === 'grimthresh' && this.hp < this.maxHp / 2) && !((this.type === 'morrowgaunt' || this.type === 'gloamhound') && this.state.endsWith('wind')) && !(this.type === 'morrowgaunt' && this.hp < this.maxHp / 2) && !((this.type === 'bellwarden' || this.type === 'shellscuttler') && this.state.endsWith('wind')) && !(this.type === 'darksycledragon' && this.airCharge) && !(this.type === 'volcanum' && (this.state === 'breath' || this.state === 'air' || this.state === 'ascend')) && !(yeti && (this.state === 'hurlwind' || this.state === 'breathwind'))) this.model.mat.emissive.setRGB(0, 0, 0);
+    else if (!(this.type !== 'slime' && this.type !== 'voidslime' && this.state === 'windup') && !(this.type === 'scorpion' && this.state === 'stingwind') && !(this.type === 'sandworm' && this.state.endsWith('wind')) && !((this.type === 'varkarn' || this.type === 'tuskbeetle' || this.type === 'velthra' || this.type === 'thornling' || this.type === 'skyrend' || this.type === 'stormfledgling') && this.state.endsWith('wind')) && !((this.type === 'quagmaw' || this.type === 'bogling' || this.type === 'grizzly' || this.type === 'lesserdemon' || this.type === 'greaterdemon') && this.state.endsWith('wind')) && !((this.type === 'grimthresh' || this.type === 'strawling') && this.state.endsWith('wind')) && !(this.type === 'grimthresh' && this.hp < this.maxHp / 2) && !((this.type === 'morrowgaunt' || this.type === 'gloamhound') && this.state.endsWith('wind')) && !(this.type === 'morrowgaunt' && this.hp < this.maxHp / 2) && !((this.type === 'bellwarden' || this.type === 'shellscuttler') && this.state.endsWith('wind')) && !(this.type === 'darksycledragon' && this.airCharge) && !(this.type === 'volcanum' && (this.state === 'breath' || this.state === 'air' || this.state === 'ascend')) && !(yeti && (this.state === 'hurlwind' || this.state === 'breathwind'))) this.model.mat.emissive.setRGB(0, 0, 0);
 
     if ((this.debugTank && !this.dead) || (dist < 14 && this.hp < this.maxHp)) {
       const [sx2, sy2, vis] = g.screenOf(this.x, this.y + this.hover + (this.type === 'chicken' ? 0.9 : this.type === 'boar' ? 1.5 : this.type === 'wraith' ? 2.5 : this.type === 'budgedragon' ? 2.1 : this.type === 'giantbudgedragon' ? 6.2 : this.type === 'darksycledragon' || this.type === 'volcanum' ? 7.2 : this.type === 'orcscout' ? 2.55 : fam ? fam.FX[this.type].plateY : yeti ? (this.type === 'yetiking' ? 13.8 : 8.8) : knight ? 3.9 : 1.25), this.z, true);

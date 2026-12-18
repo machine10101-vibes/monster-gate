@@ -9,6 +9,7 @@ import { JUNGLE_MATERIALS } from './materialsJungle.js';
 import { FIRE_SAND_MATERIALS } from './materialsFireSand.js';
 import { TIDE_MATERIALS } from './materialsTide.js';
 import { FOREST_MATERIALS } from './materialsForest.js';
+import { DEMON_MATERIALS } from './materialsDemons.js';
 import { VARK_MATERIALS } from './materialsVarkarn.js';
 import { MORROW_MATERIALS } from './materialsMorrowgaunt.js';
 import { BELL_MATERIALS } from './materialsBellwarden.js';
@@ -354,6 +355,7 @@ const BUILDERS = {
   ...FIRE_SAND_MATERIALS,
   ...TIDE_MATERIALS,
   ...FOREST_MATERIALS,
+  ...DEMON_MATERIALS,
   ...VARK_MATERIALS,
   ...MORROW_MATERIALS,
   ...BELL_MATERIALS,

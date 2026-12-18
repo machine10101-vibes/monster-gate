@@ -2350,3 +2350,20 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - **Iteration 3, `npm test`.** Exact error: `tests/balance-reset-keeps-placements.test.js` regex for `numbersIn` no longer matched. Root cause: expected; the Balance reset now also keeps `skills`. Retry reason: updated the pinned line. Outcome: pass.
 - Reflection (last 10–20 entries): no three similar failures in this task. Suggestion, for owner approval: when a new section is added to the balance document, grep every place that lists the existing sections (`placedOf`, `numbersIn`, the edge-function sanitizer) in the same change.
 - **Release merge, 2026-12-18.** Merging `origin/main` (fecac06e, #650) gave conflicts in `agent-logs/progress.md` (both added entries) and `tests/balance-reset-keeps-placements.test.js` (main dropped "restore-all", this branch added `skills`). Root cause: parallel edits to the same test. Resolution: kept both sides (main's single reset plus the `skills` lists). Outcome: `npm test` 2187/2187, build ok, smoke ok.
+### 2026-12-18 — Demon spawn-point search died twice
+- Task: Lesser and Greater Demons (finding clear ground for the posts).
+- Iteration: 1/6 and 2/6.
+- Attempted approach: a scratch script that loads the world in headless Chromium through a vite dev server and samples dry, level, clear ground near each volcanic tile's posts.
+- Exact error: `page.evaluate: Execution context was destroyed, most likely because of a navigation.`
+- Root cause: I edited source files while the search ran. The vite dev server saw the change and reloaded the page under the script.
+- Retry reason: the script itself was sound; run it again without touching files until it finishes.
+- Outcome: the rerun returned posts for Cinderfall, the Ashen Caldera and Cinderdeep. Cinderdeep needed looser limits (16 units from other posts instead of 25) to find any.
+
+### 2026-12-18 — Rebase left conflict markers in the logs
+- Task: Lesser and Greater Demons (release rebase onto #653).
+- Iteration: 1/6 (release).
+- Attempted approach: resolve the progress.md / failures.md conflicts with a Python regex that keeps both sides, then `git add` and `git rebase --continue` in the same command.
+- Exact error: `AssertionError` from the script (the regex did not match the conflict blocks), but the shell went on to `git add` and continue, so the markers were committed.
+- Root cause: the commands were chained with `&&` after the Python step only partly; `git add` ran in a separate statement after the failed script.
+- Retry reason: deleted the three marker lines in each file (keeping both sides), checked none remained, amended the commit.
+- Outcome: logs clean before any push; all checks re-run on the amended commit.
