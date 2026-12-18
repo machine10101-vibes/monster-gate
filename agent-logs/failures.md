@@ -7,6 +7,18 @@
 - 11:19 UTC, iteration 2. All six Rune checks passed, including the fitted guard, torso bounds and rim inscription.
 
 - 11:20 UTC, local verification. The Node options preflight returned `node: --test-concurrency= is not allowed in NODE_OPTIONS`. The environment flag is restricted. Passed the worker count directly to the test runner and confirmed that the full suite started.
+### 2026-12-13 20:37 UTC · Darksycle armor · baseline / iteration 1
+
+- Probed each original piece on an empty slot grid. Face-connected components exceeded one for Duskscale head/arms/legs (9/4/2), Duskhide head/arms/legs (6/4/3) and Gloomweave head/chest (5/6). One hood write was outside the grid. Isolated tips and bands relied on neighboring equipment or diagonal contact.
+- Rebuilt the trim with continuous bases and fitted the hood to the grid. All 15 pieces now paint a single component each with no out-of-bounds writes.
+
+### 2026-12-13 20:40 UTC · Darksycle armor · iteration 1 → 2
+
+- Focused armor tests, 15/16. AssertionError [ERR_ASSERTION]: darkcloth covers the belt buckle (tests/monster-armor.test.js:67). A recessed center pleat at z=14 left four cells empty behind the clasp at z=16. Filled z=15 under the clasp to cover the underlying belt. Reran the same three files, 16/16 pass. Connectivity, slot boundaries and grid bounds remain valid.
+
+### 2026-12-13 20:43 UTC · Darksycle armor · iteration 2 · optional catalog preview
+
+- Tried a supplemental local WebGL thumbnail sheet after rendering the full outfits. Playwright reported "/usr/bin/chromium: 153: exec: /usr/lib/chromium/chromium: not found" (exit 127). The launcher exists but its browser directory is empty. Checked for a separate installed browser to retry, none found. No browser claim. The 11 matched studio comparisons and rig tests use the actual game geometry.
 
 ### 2026-12-13 06:10 UTC · Volcanum armor · review notes
 

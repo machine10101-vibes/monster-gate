@@ -7,6 +7,15 @@
 - Used the existing greedy mesher for the shield. It removed 9,266 triangles. The complete warrior with shield now has 64,302 triangles on standard and 131,358 on High, up from 62,452 and 124,040. Separate luminous surfaces raise visible meshes from 15 to 28. No physical device profile.
 - Reflection on recent verification failures. Add the guard-pose clearance check to the shared metal equipment tests. Reproduce the intersection at a 2.72 radian tilt with the old pivot and verify the new pivot keeps every fist vertex behind the face. No changes to project rules.
 - Visual review pending. No merge or production release.
+### 2026-12-13 · Darksycle armor
+
+- Captured Duskscale, Duskhide and Gloomweave on the original HD rigs. The small crest on the leather cowl stops short of the trophy crystal. The plate still shows base brown sleeves. Improve these transitions and distinguish the three outfits while keeping the original rig, slot IDs and silver dragon trophies.
+- Implemented three class-specific silhouettes at 3644014c4cac0c7bbd6cc3202bf032ca71857db7. Layered skull plate and silver fangs, masked crest and cross-body leather sash, pleated robes and crescent clasp. Kept the silver horns and tail attachments. A regression test checks placement and connectivity for every slot on blank grids, including separate leg and boot regions.
+- After correcting the robe buckle, all 16 focused checks passed. Matched studio views use the same HD humanoid geometry, poses, lighting and cameras. Visible colored meshes total 104 in both sets of three characters. Triangle counts totaled 354,812 before and 350,420 after. No claim about device frame rates.
+- Independent tester, local 60ab3b6. The production build, two-client movement, chat and health smoke and all 16 armor, trophy and Volcanum tests passed. Hashes against the baseline changed for all 15 Darksycle pieces. All 285 slot grids from the other 57 sets matched. All nine combinations of Darksycle legwear and boots preserved their selected pieces.
+- Checked three full and three mixed outfits on both standard and HD rigs. All 912 HD frames of movement, attack, evade and recovery retained finite transforms and one equipped weapon. A remote hunter with mixed armor passed 31 frames. No browser playthrough or device performance measurements. Full-suite verification is separate in GitHub Actions.
+- Suggested follow-up after reviewing recent failures. Keep the nine mixed leg and boot combinations as a regression check. Compare each row with the corresponding full set, then verify that changing one boot color makes the check fail for that pairing.
+- Review package contains 11 studio images. The optional Chromium inventory capture was unavailable, as recorded in failures. No changes to gameplay data. Awaiting human approval to merge and deploy after pull request verification.
 
 ### Volcanum armor · design · 2026-12-13 UTC
 
