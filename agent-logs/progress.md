@@ -5130,3 +5130,14 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - `scripts/gen-roam-spots.mjs` also rewrote four `field_slime_*` rows that have nothing to do with this change. I kept the old rows and added only the eight demon rows.
 - Release: rebased onto #653 (d93ac42d). Re-run there: `npm test` 2198/2198, server 282/282, build, smoke and quest check ok.
 - Commit: on `claude/demons-1797590993`. Not merged, not published. Publishing needs a World 1 (Render) deploy as well as Pages, because server data changed.
+## 2026-12-18 — Bows carried correctly in character select and menu pictures
+- Report (with a character-select screenshot): "hunters are still not holding their bows correctly". The bow hung diagonally across the leg like a walking stick, not as asked in #580 ("facing down string up carried in one hand when not firing").
+- Cause: #580 put the carry (`carryBow`) only on the hunter in the world (`Player.carryBowAtRest`, which other hunters also use). Two other places pose hunters themselves and never got it:
+  - The character-select camp (`CampFigure`, src/world/camp.js). `campCarry` carried only staves, scythes and two-handed axes; a test even asserted a bow got no carry. A bow fell back to the default grip, the diagonal in the screenshot.
+  - The menu pictures (`buildSubject` in src/ui/catalog.js: character sheet, inspect). Any weapon was held out at -0.85 rad, so a bow was held like a sword.
+- Fix:
+  - `campCarry` returns `bow` for bows, and `CampFigure` calls `carryBow` with the same ground-clearing dip as the world (`bowCarryDip`, measured from the bow's limbs and the fist height).
+  - `buildSubject` drops the arm and applies `carryBow` when the weapon is a bow.
+  - Crossbows are unchanged (their own family).
+- Checked in a browser (Chromium, high quality), budgebow: character select from 4 angles, the character-sheet picture and the world idle carry. All show one hand at the side, limbs front and back, face down, string up. Screenshots: agent-logs/bow-carry/.
+- Tests: tests/camp-carry.test.js updated (bows carried in the camp; menu pictures carry bows). `npm run build` ok; `npm test` 2198/2198; `node server/scripts/smoke.mjs` ok.
