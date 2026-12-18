@@ -5113,6 +5113,8 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Browser, admin page (stub service): edits, focus kept while typing, live totals, save payload and phone layout. Screenshots in `agent-logs/skills-shots/`.
   - Browser, two clients on local World 1 with iron moved to Mining 1 and copper to 5: both games show the same levels and Mining page; World 1 refused copper ("Requires mining level 5"), the game refused it first with a toast; Ann mined iron at Mining 1 (+17 XP) and both Ann and Bea saw the same rock emptied.
 - Not merged, not published. Release needs: Pages, a World 1 deploy, and a redeploy of the admin edge function (it sanitizes the document; the live one would drop `skills` on save).
+
+
 ## 2026-12-18 — New monsters: Lesser Demon and Greater Demon
 - Request (owner): "add two new monsters to the game lesser demons and greater demons these will be humanoid type demons with red skin and horns long claw and vampire like fangs with shackles around their wrists and dragging chains". Only the look was given; levels, stats, places and drops below are my choices.
 - Look (`src/entities/demonModel.js`): one sculpt at two builds. Red skin shaded from its own shape, horns, pointed ears, burning eyes, two long fangs over the lower lip, black claws as long as the hand, an iron shackle on each wrist and a five-length chain on each that hangs from the wrist and drags on the ground. Lesser: lean, horns swept back, 59,620 triangles. Greater: 1.5 times the size, darker red, heavier, great horns curving out and up, bone spurs on shoulders and spine, thicker chain, 79,090 triangles.
@@ -5130,6 +5132,17 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - `scripts/gen-roam-spots.mjs` also rewrote four `field_slime_*` rows that have nothing to do with this change. I kept the old rows and added only the eight demon rows.
 - Release: rebased onto #653 (d93ac42d). Re-run there: `npm test` 2198/2198, server 282/282, build, smoke and quest check ok.
 - Commit: on `claude/demons-1797590993`. Not merged, not published. Publishing needs a World 1 (Render) deploy as well as Pages, because server data changed.
+## 2026-12-18 — Bows carried correctly in character select and menu pictures
+- Report (with a character-select screenshot): "hunters are still not holding their bows correctly". The bow hung diagonally across the leg like a walking stick, not as asked in #580 ("facing down string up carried in one hand when not firing").
+- Cause: #580 put the carry (`carryBow`) only on the hunter in the world (`Player.carryBowAtRest`, which other hunters also use). Two other places pose hunters themselves and never got it:
+  - The character-select camp (`CampFigure`, src/world/camp.js). `campCarry` carried only staves, scythes and two-handed axes; a test even asserted a bow got no carry. A bow fell back to the default grip, the diagonal in the screenshot.
+  - The menu pictures (`buildSubject` in src/ui/catalog.js: character sheet, inspect). Any weapon was held out at -0.85 rad, so a bow was held like a sword.
+- Fix:
+  - `campCarry` returns `bow` for bows, and `CampFigure` calls `carryBow` with the same ground-clearing dip as the world (`bowCarryDip`, measured from the bow's limbs and the fist height).
+  - `buildSubject` drops the arm and applies `carryBow` when the weapon is a bow.
+  - Crossbows are unchanged (their own family).
+- Checked in a browser (Chromium, high quality), budgebow: character select from 4 angles, the character-sheet picture and the world idle carry. All show one hand at the side, limbs front and back, face down, string up. Screenshots: agent-logs/bow-carry/.
+- Tests: tests/camp-carry.test.js updated (bows carried in the camp; menu pictures carry bows). `npm run build` ok; `npm test` 2198/2198; `node server/scripts/smoke.mjs` ok.
 
 
 - Released 2026-12-18:
