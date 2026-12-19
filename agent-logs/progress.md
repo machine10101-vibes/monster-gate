@@ -5247,3 +5247,11 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - `agent-logs/team-workflow.md` (new "Gear and visual work"): judge new or reworked gear from close-up render sheets (front, side, back) before the first commit, not from catalogue tiles.
 - `agent-logs/failures.md`: the PR #663 merge conflict (main moved during local checks; CI never queued), with the owner's approval of both suggestions recorded.
 - Docs and logs only: no game, server or database change, so no World 1 deploy.
+## 2026-12-18 — Release log: Apple audit, iPhone HUD and bow carry
+- #641 Apple audit (Safari, iPhone, iPad fixes): merged as f7701ce0.
+- #643 iPhone same landscape HUD as Android, and a steady menu column: merged as ca4bb13b after merging main into the branch twice. Re-verified before merge: build ok, `npm test` 2150/2150, smoke ok. CI test-and-build, verify and verify-xp-persistence passed.
+- #656 Bows carried string up in one hand in character select and menus: merged as 763e8b94. CI test-and-build and verify passed.
+- For all three, after the merge, "Build and publish GitHub Pages" and "World 1 production verification" passed on main.
+- World 1 (Render): not redeployed by me. None of the three changed server/. At the time of writing, /healthz reports build fd1f27dd5a7b (a later deploy, not from this session).
+- Not checked: the live site itself (monstergate.online is not reachable from this session's network) and a real iPhone or Safari (only Chromium device emulation here). Open pages pick up the new build on reload.
+- Memory: a note was sent that weapon-pose changes must also reach the character-select camp and the menu pictures. Its save was still being checked when this was written.
