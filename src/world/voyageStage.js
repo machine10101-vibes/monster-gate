@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { toonMaterial } from '../engine/materials.js';
 import { hash3 } from '../engine/voxel.js';
 import { RemoteHunter } from '../entities/remote.js';
-import { makeFishingVessel } from './fishingVillage.js';
+import { buildPierPiece, fishingCutter } from './windwardModels.js';
 import { buildHarborArm, buildKeep, buildTower, buildWallPiece } from './falenstineModels.js';
 import { SWELL, cameraShot, hullMotion, planOf, sailSpeed, sailed, swellAt } from './voyageTrack.js';
 
@@ -326,48 +326,10 @@ export class VoyageStage {
   buildVessel(cutter) {
     const jungle = this.game.world?.models?.jungle;
     if (cutter) {
-      // A voxel fishing cutter built for the crossing: bow along +x, 19 m long, deck at y 1.6.
-      const b = new Boxes();
-      const half = (x) => {
-        const bow = Math.max(0, (x - 1.5) / 8);
-        const stern = Math.max(0, (-x - 6) / 6);
-        return 2.6 * (1 - bow * bow) * (1 - stern * stern * 0.45);
-      };
-      for (let x = -9; x <= 9; x += 1) {
-        const hb = half(x);
-        if (hb < 0.2) continue;
-        b.add(x, -0.5, 0, 1, 1, hb * 1.5, 0x3a2a1c);
-        b.add(x, 0.3, 0, 1, 0.6, hb * 1.85, 0x1d4e63);
-        b.add(x, 0.75, 0, 1, 0.3, hb * 2, 0xe9e2d0);
-        b.add(x, 1.2, 0, 1, 0.6, hb * 2, 0x6b4a2c);
-        b.add(x, 1.55, 0, 1, 0.1, hb * 2 - 0.3, x % 2 ? 0xc9a56c : 0xbb9760);
-        for (const s of [-1, 1]) b.add(x, 1.9, s * (hb - 0.12), 1, 0.6, 0.22, 0x4d3520).add(x, 2.24, s * (hb - 0.12), 1, 0.1, 0.32, 0xd8b25a);
-      }
-      b.add(9.6, 1.5, 0, 1.4, 0.9, 0.5, 0x4d3520).add(11.6, 2.2, 0, 4.2, 0.22, 0.22, 0x5a3b22);
-      // Wheelhouse aft, with windows and a lantern.
-      b.add(-5.6, 2.7, 0, 3.4, 2.2, 3, 0x8a6a48).add(-5.6, 3.9, 0, 3.9, 0.3, 3.5, 0x2f5f6e);
-      for (const s of [-1, 1]) b.add(-5.6, 3, s * 1.52, 1.6, 0.7, 0.06, 0x9fd3e6);
-      b.add(-3.88, 3, 0, 0.06, 0.7, 1.6, 0x9fd3e6).add(-3.6, 4.4, 1.2, 0.3, 0.5, 0.3, 0xffd36b);
-      // Mast, boom, gaff, gaff mainsail and jib.
-      b.add(1.5, 7.2, 0, 0.42, 11.4, 0.42, 0x5a3b22).add(-1.9, 3.4, 0, 6.6, 0.26, 0.26, 0x5a3b22);
-      for (let i = 0; i < 9; i++) {
-        const y = 3.9 + i * 0.9;
-        const w = 6.2 - i * 0.42;
-        b.add(1.2 - w / 2, y, 0.05 + Math.sin(i * 0.7) * 0.12, w, 0.9, 0.12, i % 3 === 1 ? 0xe6dcc4 : 0xf2ecdc);
-      }
-      for (let i = 0; i < 9; i++) {
-        const w = 7.6 * (1 - i / 9.5);
-        b.add(2.3 + w / 2, 3.1 + i * 0.95, -0.12, w, 0.95, 0.1, 0xece4d0);
-      }
-      for (let i = 0; i <= 16; i++) b.add(1.7 + i * 0.7, 12.6 - i * 0.62, 0, 0.16, 0.16, 0.16, 0x7a6a50);
-      // Deck gear: fish crates, a net heap, coiled line, a barrel.
-      b.add(4.2, 1.95, -1.1, 1.1, 0.7, 1.1, 0x8b6b43).add(4.2, 2.34, -1.1, 0.9, 0.1, 0.9, 0x9fb6c4);
-      b.add(-1.4, 1.9, 1.3, 1.2, 0.6, 1, 0x8b6b43).add(-1.4, 2.25, 1.3, 1, 0.1, 0.8, 0xb9c8d2);
-      b.add(-0.6, 1.8, -1.3, 1.7, 0.4, 1.2, 0x3f6f5a).add(-0.9, 2.05, -1.2, 0.9, 0.2, 0.7, 0x4d8068);
-      b.add(6.3, 1.72, 0.9, 0.8, 0.24, 0.8, 0xcbb98a).add(-3, 2.1, -1.5, 0.8, 1, 0.8, 0x6b4a2c);
-      this.ship.add(this.boxes(b));
-      // A pennant at the masthead.
-      this.ship.add(this.boxes(new Boxes().add(0.3, 13.2, 0, 2.2, 0.7, 0.08, 0xb02a2a), false));
+      // The fleet's own cutter under sail: bow along +x, 19 m long, deck at y 1.6.
+      const parts = cached('cutterSet', () => fishingCutter('blue', 'set'));
+      if (parts) this.ship.add(this.model(parts));
+      else this.ship.add(this.boxes(new Boxes().add(0, 0.6, 0, 18, 2, 5, 0x1f5468).add(0, 1.55, 0, 17, 0.1, 4.6, 0xc09a62).add(1.5, 7.2, 0, 0.42, 11.4, 0.42, 0x5a3b22)));
       this.deck = { hunter: [6.6, 1.62, -0.5], captain: [-2.9, 1.62, 0.4], crew: [[2.6, 1.62, 1.2]] };
       return;
     }
@@ -582,7 +544,10 @@ export class VoyageStage {
       };
       land({ x0: -130, x1: 130, z0: -150, z1: -12, height,
         color: (x, z, y) => (y < 1.4 ? 0x9a9a94 : y < 7 ? 0x5f9358 : y < 13 ? 0x6f7a78 : 0xe9eef2) });
-      pier(0, -26, -4.5, 1.1);
+      // Windward's own pier, laid in the same 6 m lengths as the village's: landward arch, two lengths, the lamp head.
+      const lengths = cached('windwardPier', () => [{ shore: true, waterline: -1.1 }, { waterline: -1.1 }, { waterline: -1.1, seed: 2 }, { head: true, waterline: -1.1 }].map((o) => buildPierPiece(o)));
+      if (lengths) lengths.forEach((parts, i) => g.add(this.model(parts, 0, 1.1, -25.5 + i * 6, -Math.PI / 2)));
+      else pier(0, -26, -4.5, 1.1);
       const b = new Boxes();
       [[-16, -30], [-5, -34], [9, -31], [21, -35], [34, -30]].forEach(([x, z], i) => house(b, x, height(x, z) ?? 1.6, z, 6, 5, 3, i % 2 ? 0xa0784a : 0x8f6a40, 0x52727a));
       g.add(this.boxes(b));
@@ -596,10 +561,7 @@ export class VoyageStage {
         if (parts) g.add(this.model(parts, px, h, pz, rnd(x, 8, z) * 6.28, 1 + rnd(x, 9, z) * 0.4));
         else g.add(this.boxes(new Boxes().add(px, h + 2.6, pz, 0.5, 5, 0.5, 0x5a3b22).add(px, h + 5, pz, 3, 4, 3, 0x2f6a44)));
       }
-      const moored = makeFishingVessel(10);
-      moored.position.set(A(26), 0.5, -8);
-      moored.rotation.y = Math.PI / 2;
-      g.add(moored);
+      g.add(this.model(cached('cutterRed', () => fishingCutter('red')), A(26), 0, -9, Math.PI));
       return g;
     }
 
@@ -623,10 +585,7 @@ export class VoyageStage {
       this.buoys.push(m);
     });
     g.add(this.boxes(b));
-    const other = makeFishingVessel(11);
-    other.position.set(A(-46), 0.5, 36);
-    other.rotation.y = 0.5;
-    g.add(other);
+    g.add(this.model(cached('cutterGreen', () => fishingCutter('green')), A(-46), 0, 36, 0.5));
     return g;
   }
 
