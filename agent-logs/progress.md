@@ -5799,6 +5799,7 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - Cost: about 450k more vertices in the jungle kit (four pier pieces ~60k each, the stage 144k, two rowboats ~35k each). The stage was first built at 0.1 m voxels (218k) and cut to 0.125 m for that reason. Not measured on a tablet.
 - Verification (2026-12-19, this branch):
   - `npm run build` ok. `npm test` 2304/2304 (run before the stage was coarsened and one plain pier variant dropped; after that only `tests/windward-fleet.test.js` was rerun: 9/9, three new tests). `node server/scripts/smoke.mjs` "smoke ok". `node tests/quest-check.mjs` exit 0.
+  - After merging main (`5262d79e`): `npm run build` ok, `npm test` 2312/2312, smoke ok, quest-check exit 0.
   - Browser screenshots before/after in `agent-logs/shore-shots/` (dev guest, `shots.mjs`): both Pirate Shore piers, the fishing stage, both shore rowboats.
 - Not checked:
   - Casindora's and Falenstine's boats in the browser (sizes pinned by unit test only).
