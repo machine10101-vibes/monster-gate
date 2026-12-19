@@ -1,5 +1,7 @@
 import { VoxelModel, RNG, hash3, jitter, mix, shade, hex, clamp, lerp } from '../engine/voxel.js';
 import { shelfPotionCell } from './potionModels.js';
+import { fieldRock } from './rockSculpt.js';
+import * as K from './treeKit.js';
 
 export const J = (c, x, y, z, s = 0, a = 0.07) => jitter(c, a, hash3(x, y, z, s));
 
@@ -70,139 +72,170 @@ export function leafColor(pal, x, y, z, seed, t, d = 0) {
 }
 
 const PINE_G = [0x1f6a43, 0x287a4a, 0x226040, 0x2f8a52];
+const PINE_BARK = { base: 0x5b3b25, dark: 0x3f2717, light: 0x74502f };
 
+/**
+ * A pine: a straight, tapering trunk with the bark showing below the crown and between the whorls,
+ * a couple of dead stubs where old boughs broke off, and tier on tier of drooping boughs, each tier a
+ * star of separate boughs, dark at the heart and bright with new growth at the tips.
+ */
 export function buildPine(seed, snow = false) {
   const rng = new RNG(seed * 97 + 5);
-  const T = new VoxelModel(6, 18, 6);
-  T.box(1, 0, 1, 5, 18, 5, (x, y, z) => {
-    const streak = hash3(x, 0, z, seed) > 0.6 ? 0.82 : 1;
-    return shade(J(0x5b3b25, x, y, z, seed, 0.1), streak);
-  });
-  T.box(0, 0, 1, 1, 2, 5, (x, y, z) => J(0x4d321f, x, y, z, seed));
-  T.box(5, 0, 1, 6, 2, 5, (x, y, z) => J(0x4d321f, x, y, z, seed));
-  T.box(1, 0, 0, 5, 2, 1, (x, y, z) => J(0x4d321f, x, y, z, seed));
-  T.box(1, 0, 5, 5, 2, 6, (x, y, z) => J(0x4d321f, x, y, z, seed));
-
-  const R0 = rng.int(6, 7);
-  const radii = [];
-  for (let t = 0; t < 5; t++) {
-    const base = R0 - t * 1.2;
-    radii.push(base, base - 1);
+  const R0 = rng.int(6, 7) * 0.25;
+  const H = 3.8;
+  const T = K.layer(0.125, -0.75, 0.75, 0, 1.75, -0.75, 0.75);
+  // The crown's grid sits half a voxel off, so the trunk runs up the middle of a column and the tree ends in one tip.
+  const F = K.layer(0.25, -R0 - 0.625, R0 + 0.625, 0.25, H, -R0 - 0.625, R0 + 0.625);
+  const bark = K.barkOf({ ...PINE_BARK, seed, run: 6, furrow: 0.38, foot: 4 });
+  // The stem is modelled finely where it shows; inside the crown one column of the coarse grid carries it on.
+  K.tube(T, [[0, 0, 0], [0, 1.75, 0]], (t) => 0.225 - 0.09 * t + Math.max(0, 0.2 - t) * 0.45, bark);
+  K.tube(F, [[0, 1.5, 0], [0, H - 0.5, 0]], 0.1, (x, y, z) => J(PINE_BARK.dark, x, y, z, seed, 0.06));
+  K.roots(T, rng, { n: rng.int(4, 5), r: 0.24, reach: 0.5, rise: 0.26, col: bark });
+  // Dead stubs under the crown, where the lowest boughs were shaded out and snapped.
+  for (let i = 0; i < 2; i++) {
+    const a = rng.range(0, Math.PI * 2);
+    const y = 0.5 + i * 0.28 + rng.range(0, 0.1);
+    K.tube(T, [[Math.cos(a) * 0.1, y, Math.sin(a) * 0.1], [Math.cos(a) * 0.42, y + 0.06, Math.sin(a) * 0.42]], 0.05, shade(PINE_BARK.dark, 0.9));
   }
-  radii.push(1.4, 0.9);
-  const F = new VoxelModel(R0 * 2 + 4, radii.length + 1, R0 * 2 + 4);
-  const c = R0 + 2;
+
+  const n = 7;
+  const tiers = [];
+  for (let k = 0; k < n; k++) {
+    const f = k / (n - 1);
+    const r = (R0 - 0.3) * (1 - f) ** 0.9 * rng.range(0.94, 1.05) + 0.3;
+    tiers.push({ y: 1.3 + (H - 0.36 - 1.3) * f ** 0.86, r, droop: 0.12 + r * 0.2 });
+  }
+  tiers.push({ y: H - 0.1, r: 0.1, droop: 0 });
   const palette = PINE_G.map((p) => (rng.chance(0.5) ? p : shade(p, 0.95)));
-  radii.forEach((r, ly) => {
-    const t = ly / radii.length;
-    for (let z = 0; z < F.sz; z++)
-      for (let x = 0; x < F.sx; x++) {
-        const dx = x + 0.5 - c;
-        const dz = z + 0.5 - c;
-        const d = Math.sqrt(dx * dx + dz * dz);
-        const ang = Math.atan2(dz, dx);
-        const edgeNoise = hash3(x, ly, z, seed) * 0.9 + Math.sin(ang * 5 + ly) * 0.35;
-        if (d <= r + edgeNoise * 0.55 - (ly % 2 === 1 ? 0.2 : 0)) {
-          let col = palette[Math.floor(hash3(x, ly, z, seed + 3) * palette.length)];
-          col = mix(col, 0x3fa05a, t * 0.45);
-          col = shade(col, ly % 2 === 0 ? 0.82 : 1.0);
-          // Bough tips catch the light, the heart of each tier is in its own shade.
-          if (d > r - 1.1) col = mix(shade(col, 1.12), 0x9ad06a, 0.12);
-          else if (d < r - 2.6) col = shade(col, 0.86);
-          if (hash3(x >> 1, ly, z >> 1, seed + 9) > 0.82) col = shade(col, 0.88);
-          if (snow && (ly % 2 === 1 || t > 0.55) && d < r - 0.4) col = mix(col, 0xf2f8ff, 0.88);
-          F.set(x, ly, z, J(col, x, ly, z, seed, 0.06));
-        }
-      }
-  });
-  return bundle([
-    [T, 0.125, 3, 0, 3],
-    [F, 0.25, c, -3.2, c],
-  ]);
+  K.whorls(
+    F, tiers,
+    (x, y, z, k, e, top) => {
+      const t = k / n;
+      let col = palette[Math.floor(hash3(x >> 1, k, z >> 1, seed + 3) * palette.length)];
+      col = mix(col, 0x3fa05a, t * 0.4);
+      // Each bough is lit along its top, shaded underneath and darkest where it leaves the trunk.
+      col = shade(col, (top ? 1.04 : 0.7) * (0.8 + e * 0.24));
+      if (e > 0.8) col = mix(col, 0x9ad06a, 0.2);
+      if (hash3(x, y, z, seed + 9) > 0.9) col = shade(col, 1.12);
+      if (snow && top && e < 0.93 && hash3(x, y, z, seed + 5) > 0.16) col = mix(col, 0xf2f8ff, 0.9);
+      return J(col, x, y, z, seed, 0.05);
+    },
+    { seed, lobes: 7, notch: 0.3, thick: 1.0, rag: 0.25 }
+  );
+  return bundle([K.entry(T), K.entry(F)]);
 }
 
+const OAK_KINDS = {
+  green: { pal: [0x2f8a3f, 0x3f9f47, 0x57b650, 0x76cc5c], bark: { base: 0x6a4529, dark: 0x4b2f1a, light: 0x85593a } },
+  blossom: { pal: [0xf49ac1, 0xffb7d3, 0xe87fb0, 0xffd3e4], bark: { base: 0x5e4034, dark: 0x432b23, light: 0x7a5646 } },
+  autumn: { pal: [0xa8662c, 0xc48432, 0xd69c3c, 0xe6b84e], bark: { base: 0x6a4529, dark: 0x4b2f1a, light: 0x85593a } },
+  teal: { pal: [0x2a8a6a, 0x38a07a, 0x4fb88a, 0x7bd9a6], bark: { base: 0x5f4a36, dark: 0x443323, light: 0x7a624a } },
+  birch: { pal: [0x8fb84a, 0xc6dc62, 0x6a9a38, 0xd2e878], bark: { base: 0xf3eee4, dark: 0xddd6c6, light: 0xffffff } },
+  maple: { pal: [0x8e3526, 0xae4428, 0xc6602e, 0xd88438], bark: { base: 0x6e3824, dark: 0x4c2414, light: 0x8a4a30 } },
+};
+
+/**
+ * A broadleaf tree: `green` oak, `birch`, `maple`, and the `blossom`, `autumn` and `teal` oaks.
+ * Each has a trunk that flares into surface roots, boughs that fork off it and carry the leaves in
+ * separate masses (lit on top, shaded underneath, with sky between them), and its own habit: the oak
+ * broad and heavy-limbed, the maple a full round dome, the birch a slim white stem under an airy crown.
+ */
 export function buildOak(seed, kind = 'green') {
   const rng = new RNG(seed * 31 + 7);
+  const spec = OAK_KINDS[kind] || OAK_KINDS.green;
   const birch = kind === 'birch';
   const maple = kind === 'maple';
-  const bark = birch ? 0xf3eee4 : maple ? 0x6e3824 : 0x6a4529;
-  const barkDark = birch ? 0xddd6c6 : maple ? 0x542818 : 0x5a3a22;
-  const limb = birch ? 0xe7e0d0 : maple ? 0x62301e : 0x5f3d24;
-  const T = new VoxelModel(9, 16, 9);
-  T.box(2, 0, 2, 6, 16, 6, (x, y, z) => {
-    if (birch && (y % 4 === 0 || (y % 4 === 1 && hash3(x, y, z, seed) > 0.55))) return 0x2a2622;
-    return shade(J(bark, x, y, z, seed, 0.08), hash3(x, 0, z, seed) > 0.62 ? 0.86 : 1);
+  const blossom = kind === 'blossom';
+  const pal = spec.pal;
+  const bark = K.barkOf({
+    ...spec.bark, seed,
+    run: birch ? 9 : 7,
+    furrow: birch ? 0.1 : 0.36,
+    foot: birch ? 3 : 5,
+    // Birch: dark lenticel dashes across the white bark, and a rough black foot on the old stem.
+    mark: birch
+      ? (c, x, y, z) => {
+          if (y < 5 && hash3(x, y, z, seed + 21) > 0.35 + y * 0.12) return 0x3a332c;
+          const row = hash3(0, y, 0, seed + 22);
+          if (row > 0.62 && hash3(x >> 1, y, z >> 1, seed + 23) > 0.42) return 0x2a2622;
+          if (hash3(x >> 1, y >> 1, z >> 1, seed + 24) > 0.93) return 0x4a4038;
+          return c;
+        }
+      : null,
   });
-  T.box(1, 0, 2, 2, 3, 6, (x, y, z) => J(barkDark, x, y, z, seed));
-  T.box(6, 0, 2, 7, 3, 6, (x, y, z) => J(barkDark, x, y, z, seed));
-  T.box(2, 0, 1, 6, 3, 2, (x, y, z) => J(barkDark, x, y, z, seed));
-  T.box(2, 0, 6, 6, 3, 7, (x, y, z) => J(barkDark, x, y, z, seed));
-  T.line(4, 11, 4, 8, 15, 4, (x, y, z) => J(limb, x, y, z, seed), 2);
-  T.line(4, 10, 4, 0, 14, 5, (x, y, z) => J(limb, x, y, z, seed), 2);
-
-  const F = new VoxelModel(22, 16, 22);
-  const palettes = {
-    green: [0x2f8a3f, 0x3f9f47, 0x57b650, 0x76cc5c],
-    blossom: [0xf49ac1, 0xffb7d3, 0xe87fb0, 0xffd3e4],
-    autumn: [0xa8662c, 0xc48432, 0xd69c3c, 0xe6b84e],
-    teal: [0x2a8a6a, 0x38a07a, 0x4fb88a, 0x7bd9a6],
-    birch: [0x8fb84a, 0xc6dc62, 0x6a9a38, 0xd2e878],
-    maple: [0x8e3526, 0xae4428, 0xc6602e, 0xd88438],
+  const limb = (x, y, z) => J(birch ? 0xd9d2c2 : spec.bark.dark, x, y, z, seed, 0.06);
+  const leaf = (x, y, z, v, d, g, i) => {
+    const t = K.leafLight(v, g);
+    if (blossom && hash3(x >> 1, y, z >> 1, seed + 8) > 0.76) return J(shade(0x4aa84a, 0.7 + t * 0.34), x, y, z, seed, 0.05);
+    return shade(leafColor(pal, x, y, z, seed, t, d * 0.5), 0.95 + hash3(i, seed, 2, 41) * 0.1);
   };
-  const pal = palettes[kind];
-  const colorFn = (x, y, z, d) => {
-    const t = clamp(y / 14, 0, 1);
-    if (kind === 'blossom' && hash3(x >> 1, y, z >> 1, seed + 8) > 0.74) return J(shade(0x4aa84a, 0.74 + t * 0.3), x, y, z, seed, 0.05);
-    return leafColor(pal, x, y, z, seed, t, d || 0);
-  };
-  blob(F, 11, 7.5, 11, 7.5, 5, 7.5, colorFn, seed, 0.5);
-  for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * Math.PI * 2 + rng.range(0, 1);
-    blob(F, 11 + Math.cos(a) * 5.5, 5 + rng.range(-1, 2.5), 11 + Math.sin(a) * 5.5, rng.range(3.2, 4.5), rng.range(2.6, 3.4), rng.range(3.2, 4.5), colorFn, seed + i, 0.5);
+  const H = 4.88;
+  let o;
+  if (birch) {
+    o = { H, trunkH: 2.35, trunkR: 0.19, crownR: 1.9, crownY: 2.0, lean: 0.3, flat: 0.78, topR: 0.4, heartR: 0.34, taper: 0.4, flare: 0.3, rootN: 4, rootReach: 0.42, noise: 0.4, plan: K.columnPlan(rng, 8, { reach: 0.78, size: 0.4, lo: 0.18, hi: 0.74 }) };
+  } else if (maple) {
+    o = { H, trunkH: 1.55, trunkR: 0.25, crownR: 2.25, crownY: 1.7, lean: 0.18, flat: 0.8, topR: 0.62, heartR: 0.56, rootN: 5, rootReach: 0.52, plan: K.spreadPlan(rng, 6, { low: 0.3, high: 0.6, reach: 0.64, size: 0.45 }) };
+  } else if (blossom) {
+    o = { H, trunkH: 1.6, trunkR: 0.23, crownR: 2.35, crownY: 1.9, lean: 0.32, flat: 0.52, topR: 0.5, rootN: 5, rootReach: 0.5, noise: 0.42, plan: K.spreadPlan(rng, 6, { low: 0.3, high: 0.64, reach: 0.72, size: 0.4 }) };
+  } else {
+    o = { H, trunkH: 1.75, trunkR: 0.27, crownR: 2.35, crownY: 1.8, lean: 0.24, flat: 0.72, topR: 0.62, heartR: 0.58, rootN: 5, rootReach: 0.56, plan: K.spreadPlan(rng, 6, { low: 0.26, high: 0.6, reach: 0.7, size: 0.47 }) };
   }
-  blob(F, 11 + rng.range(-2, 2), 11, 11 + rng.range(-2, 2), 4.6, 3.2, 4.6, colorFn, seed + 9, 0.5);
-  return bundle([
-    [T, 0.125, 4.5, 0, 4.5],
-    [F, 0.25, 11, -5.5, 11],
-  ]);
+  const tree = K.broadleaf(rng, { ...o, seed, bark, limb, leaf });
+  const { T, F } = tree;
+  // A knot and a snapped stub on the trunk.
+  const ka = rng.range(0, Math.PI * 2);
+  const kp = tree.stemAt(o.trunkH * rng.range(0.4, 0.6));
+  K.tube(T, [kp, [kp[0] + Math.cos(ka) * (o.trunkR + 0.14), kp[1] + 0.08, kp[2] + Math.sin(ka) * (o.trunkR + 0.14)]], 0.06, birch ? 0x2a2622 : shade(spec.bark.dark, 0.9));
+  if (birch) {
+    // Fine twigs weep from the tips of a birch's boughs.
+    for (const tp of tree.tips) {
+      for (let k = 0; k < 2; k++) {
+        const a = tp.a + rng.range(-0.9, 0.9);
+        const r = tp.rx * rng.range(0.5, 0.95);
+        const x = tp.tip[0] + Math.cos(a) * r;
+        const z = tp.tip[2] + Math.sin(a) * r;
+        const len = rng.int(1, 2);
+        for (let j = 0; j < len; j++) {
+          const y = tp.tip[1] - tp.rx * 0.2 - j * 0.25;
+          K.put(F, x, y, z, leaf(K.vx(F, x), K.vy(F, y), K.vz(F, z), -0.3 - j * 0.15, 0.9, 0.3, 0));
+        }
+      }
+    }
+  }
+  return bundle([K.entry(T), K.entry(F)]);
 }
 
+/**
+ * The redwood: a fluted red column on buttress roots, bare for half its height but for the stubs of
+ * boughs long gone and the moss on its weather side, then a deep crown of heavy boughs, each carrying
+ * its own flat pad of needles, widest low down and drawing in to the leader.
+ */
 export function buildGiant(seed) {
   const rng = new RNG(seed * 13 + 3);
-  const R = 3.4;
-  const T = new VoxelModel(16, 30, 16);
-  const c = 8;
-  const bark = (x, y, z) => {
-    const ang = Math.atan2(z + 0.5 - c, x + 0.5 - c);
-    const streak = Math.sin(ang * 9 + hash3(x >> 1, 0, z >> 1, seed) * 3) > 0.35 ? 0.78 : 1;
-    let col = shade(J(0x7a3e28, x, y, z, seed, 0.1), streak);
-    const side = Math.cos(ang - 0.6);
-    if (hash3(x, y >> 1, z, seed + 4) * 0.7 + side * 0.3 + (y < 6 ? 0.1 : 0) > 0.74) col = J(mix(0x3d8a3c, 0x59a04a, hash3(x, y, z, 1)), x, y, z, seed, 0.1);
-    return col;
-  };
-  for (let y = 0; y < 30; y++) {
-    const flare = y < 4 ? (4 - y) * 0.55 : 0;
-    const taper = y > 24 ? (y - 24) * 0.08 : 0;
-    cyl(T, c, c, y, y + 1, R + flare - taper, bark);
-  }
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * Math.PI * 2 + rng.range(0, 1);
-    T.line(c + Math.cos(a) * R, 3, c + Math.sin(a) * R, c + Math.cos(a) * (R + 3.4), 0, c + Math.sin(a) * (R + 3.4), bark, 3);
-  }
-  // The crown is the widest thing in the woods: at the old 0.5 wu voxels it was a heap of flat teal slabs
-  // from above. Same shape and reach at a third of a unit: fine enough to read as leaves, and still about
-  // half the triangles a 0.25 wu crown this size would cost.
-  const F = new VoxelModel(33, 21, 33);
+  const H = 13.3;
   const pal = [0x1f7a58, 0x2a9068, 0x3fae7a, 0x66cf90];
-  const colorFn = (x, y, z, d) => leafColor(pal, x, y, z, seed, clamp(y / 16, 0, 1), d || 0);
-  blob(F, 16.5, 9, 16.5, 13.5, 6.75, 13.5, colorFn, seed, 0.5);
-  blob(F, 9, 7.5, 12, 8.25, 6, 8.25, colorFn, seed + 1, 0.5);
-  blob(F, 24, 7.5, 21, 8.25, 6, 8.25, colorFn, seed + 2, 0.5);
-  blob(F, 16.5, 13.5, 16.5, 9, 5.1, 9, colorFn, seed + 3, 0.5);
-  return bundle([
-    [T, 0.25, c, 0, c],
-    [F, 1 / 3, 16.5, -21, 16.5],
-  ]);
+  const raw = K.barkOf({ base: 0x7a3e28, dark: 0x532718, light: 0x95553a, seed, run: 9, furrow: 0.4, foot: 4 });
+  const bark = (x, y, z) => {
+    // Moss climbs the weather side of the trunk and sits thick on the roots.
+    const side = hash3(x >> 1, y >> 2, z >> 1, seed + 4) * 0.7 + (x > 15 ? 0.2 : 0) + (y < 6 ? 0.16 : 0) - y * 0.006;
+    if (side > 0.72) return J(mix(0x3d8a3c, 0x59a04a, hash3(x, y, z, 1)), x, y, z, seed, 0.1);
+    return raw(x, y, z);
+  };
+  const leaf = (x, y, z, v, d, g, i) => shade(leafColor(pal, x, y, z, seed, K.leafLight(v, g, 0.6), d * 0.5), 0.94 + hash3(i, seed, 2, 41) * 0.12);
+  const plan = K.columnPlan(rng, 10, { reach: 0.92, size: 0.44, lo: 0.06, hi: 0.78 });
+  const tree = K.broadleaf(rng, {
+    H, trunkH: 7.4, trunkR: 0.86, crownR: 5.1, crownY: 6.7, lean: 0.35, flat: 0.5, topR: 0.4, heartR: 0.4,
+    fine: 0.25, coarse: 1 / 3, fineHalf: 3.2, leaderR: 0.22, taper: 0.32, flare: 0.5, boughR: 0.4,
+    rootN: 6, rootReach: 2.05, rootRise: 1.3, flute: { n: 9, depth: 0.1, fade: 9, phase: seed },
+    plan, seed, bark, limb: (x, y, z) => J(0x532718, x, y, z, seed, 0.07), leaf, noise: 0.4, hang: 1,
+  });
+  // Stubs of the boughs it shed on the way up.
+  for (let i = 0; i < 4; i++) {
+    const a = rng.range(0, Math.PI * 2);
+    const p = tree.stemAt(2.4 + i * 1.1 + rng.range(0, 0.5));
+    K.tube(tree.T, [p, [p[0] + Math.cos(a) * 1.25, p[1] + 0.25, p[2] + Math.sin(a) * 1.25]], (t) => 0.2 - t * 0.08, raw);
+  }
+  return bundle([K.entry(tree.T), K.entry(tree.F)]);
 }
 
 export function buildGrassTuft(seed, palette = 'green') {
@@ -328,53 +361,66 @@ export function buildBigMushroom(seed, kind = 'red') {
   return bundle([[M, 0.125, 12, 0, 12]]);
 }
 
-/** `tone` 'sand' is desert sandstone: warm, banded and bare (no moss or lichen grows on it). */
+/**
+ * A scattered rock, or with `big` a boulder-sized outcrop: faceted stone sculpted like the ore rocks, in a shape
+ * chosen by its seed (rockSculpt.js). `tone` 'sand' is desert sandstone: warm, banded and bare (no moss or
+ * lichen grows on it).
+ */
 export function buildRock(seed, big = false, tone = 'grey') {
   const rng = new RNG(seed * 17 + 2);
-  const M = new VoxelModel(16, 12, 16);
   const rx = rng.range(3.5, big ? 7 : 5);
   const rz = rng.range(3.5, big ? 7 : 5);
   const ry = rng.range(2.4, big ? 5.4 : 3.6);
-  blob(
-    M, 8, ry * 0.8, 8, rx, ry, rz,
-    (x, y, z) => {
-      const top = y > ry * 1.4;
-      // Weathered stone: broad warm and cool faces, a bedding seam or two, a damp dark foot, lichen, and
-      // moss in tufts on the crown.
-      const face = hash3(x >> 2, y >> 1, z >> 2, seed + 1);
-      let c = mix(0x7d838a, 0x9aa0a6, hash3(x >> 1, y >> 1, z >> 1, seed));
-      c = mix(c, face > 0.5 ? 0x9c9484 : 0x74808c, Math.abs(face - 0.5) * 0.5);
-      c = shade(c, 0.8 + clamp(y / (ry * 1.6), 0, 1) * 0.28);
-      const seam = Math.floor(ry * 0.7 + hash3(x >> 2, 0, z >> 2, seed + 2) * 2);
-      if (y === seam && hash3(x, y, z, seed + 3) > 0.25) c = shade(c, 0.72);
-      if (tone === 'sand') {
-        const band = [0xc98a52, 0xd9a468, 0xb8733f, 0xe0b47c][(y + (face > 0.5 ? 1 : 0)) % 4];
-        c = shade(mix(band, 0xd8b56a, 0.35), 0.84 + clamp(y / (ry * 1.6), 0, 1) * 0.26);
-        if (y === seam && hash3(x, y, z, seed + 3) > 0.25) c = shade(c, 0.76);
-        return J(c, x, y, z, seed, 0.06);
-      }
-      const lichen = hash3(x >> 1, y, z >> 1, seed + 4);
-      if (!top && lichen > 0.9) c = mix(c, lichen > 0.95 ? 0xc8c27a : 0xd6dad2, 0.55);
-      if (top && hash3(x >> 1, y, z >> 1, seed + 5) > 0.4) c = mix(0x3f7f36, 0x5c9c44, hash3(x, y, z, seed + 6));
-      return J(c, x, y, z, seed, 0.06);
-    },
-    seed, 0.4
-  );
-  return bundle([[M, 0.125, 8, 0, 8]]);
+  return fieldRock(seed, big, tone === 'sand' ? 'sand' : 'grey', rx * 0.25 + 0.06, rz * 0.25 + 0.06, ry * 0.225 + 0.05);
 }
 
+/** An old stump: furrowed bark over spreading roots, a ringed cut with a splintered hinge left standing on one side, moss creeping up it and a toadstool or two in the damp. */
 export function buildStump(seed) {
-  const M = new VoxelModel(14, 8, 14);
-  cyl(M, 7, 7, 0, 5, 4.2, (x, y, z) => {
-    if (y === 4) {
-      const d = Math.hypot(x + 0.5 - 7, z + 0.5 - 7);
-      return Math.floor(d) % 2 === 0 ? 0xd9b27a : 0xc19559;
+  const rng = new RNG(seed * 19 + 4);
+  const L = K.layer(0.125, -0.875, 0.875, 0, 1, -0.875, 0.875);
+  const bark = K.barkOf({ base: 0x6a4529, dark: 0x4b2f1a, light: 0x85593a, seed, run: 4, furrow: 0.4, foot: 2 });
+  const top = 0.56;
+  K.tube(L, [[0, 0, 0], [0, top - 0.06, 0]], (t) => 0.5 - t * 0.05 + Math.max(0, 0.3 - t) * 0.3, bark, { flute: { n: 6, depth: 0.07, phase: seed } });
+  K.roots(L, rng, { n: 5, r: 0.5, reach: 0.82, rise: 0.3, col: bark, thick: 0.34 });
+  // The cut: growth rings round a dark heart, weathered grey toward the rim.
+  const m = L.m;
+  const ty = K.vy(L, top - 0.01);
+  m.carve(0, ty, 0, m.sx, m.sy, m.sz);
+  const ha = rng.range(0, Math.PI * 2);
+  for (let z = 0; z < m.sz; z++)
+    for (let x = 0; x < m.sx; x++) {
+      if (!m.has(x, ty - 1, z)) continue;
+      const dx = K.wx(L, x);
+      const dz = K.wz(L, z);
+      const d = Math.hypot(dx, dz);
+      const edge = !m.has(x + 1, ty - 1, z) || !m.has(x - 1, ty - 1, z) || !m.has(x, ty - 1, z + 1) || !m.has(x, ty - 1, z - 1);
+      let c = edge ? bark(x, ty, z) : Math.floor(d / 0.125 + 0.4) % 2 === 0 ? 0xd9b27a : 0xc19559;
+      if (!edge && d < 0.1) c = 0x9a6c3c;
+      if (!edge && hash3(x >> 1, 1, z >> 1, seed + 3) > 0.8) c = mix(c, 0x9a9488, 0.4);
+      m.set(x, ty, z, J(c, x, ty, z, seed, 0.03));
+      // The hinge: splinters standing where the trunk tore as it fell.
+      const side = dx * Math.cos(ha) + dz * Math.sin(ha);
+      if (side > 0.3 && hash3(x, 2, z, seed + 5) > 0.35) {
+        const h = 1 + Math.floor(hash3(x, 3, z, seed + 6) * 2.4);
+        for (let k = 1; k <= h; k++) m.set(x, ty + k, z, J(k === h ? 0xe0c08a : 0xc19559, x, ty + k, z, seed, 0.04));
+      }
     }
-    return shade(J(0x6a4529, x, y, z, seed, 0.1), hash3(x, 0, z, seed) > 0.6 ? 0.8 : 1);
+  // Moss on the weather side.
+  K.dress(L, (x, y, z) => {
+    const side = K.wx(L, x) * Math.cos(ha + 2.4) + K.wz(L, z) * Math.sin(ha + 2.4);
+    return side > 0.1 && hash3(x >> 1, y >> 1, z >> 1, seed + 7) > 0.5 && hash3(x, y, z, seed + 8) > 0.25 ? J(mix(0x3f7f36, 0x5c9c44, hash3(x, y, z, seed + 9)), x, y, z, seed, 0.06) : null;
   });
-  cyl(M, 7, 7, 0, 2, 5.4, (x, y, z) => J(0x5a3a22, x, y, z, seed, 0.1));
-  cyl(M, 7, 7, 4, 6, 1.6, (x, y, z) => (hash3(x, y, z, seed) > 0.4 ? 0xe74c3c : 0xffd7b0));
-  return bundle([[M, 0.125, 7, 0, 7]]);
+  // Toadstools at the foot.
+  for (let i = 0; i < 2; i++) {
+    const a = ha + 3.6 + i * 0.9;
+    const d = 0.62 + i * 0.08;
+    const bx = Math.cos(a) * d;
+    const bz = Math.sin(a) * d;
+    const h = 0.2 + i * 0.1;
+    K.tube(L, [[bx, 0, bz], [bx, h, bz]], 0.05, 0xf0e6d0);
+    K.leafMass(L, bx, h, bz, 0.15, 0.11, 0.15, (x, y, z) => (hash3(x, y, z, seed + 10) > 0.8 ? 0xfff4e0 : 0xe74c3c), seed + i, { noise: 0.05, under: 0.2 });
+  }
+  return bundle([K.entry(L)]);
 }
 
 /** Heavy timber span with a plank deck, cross-beams, stone-height piles and raised rails. */
@@ -409,21 +455,36 @@ export function buildForestBridge(seed = 1) {
   return bundle([[B, 0.375, 28, 0, 12]]);
 }
 
+/** A fallen log: bark furrowed along its length, ringed cut ends, a snapped branch stub, moss along the top and a patch where the bark has dropped off. */
 export function buildLog(seed) {
-  const M = new VoxelModel(24, 9, 9);
+  const M = new VoxelModel(24, 10, 9);
+  const cy = 4;
+  const bare = 6 + Math.floor(hash3(seed, 1, 2, 3) * 10);
   for (let x = 0; x < 24; x++) {
-    const cy = 3.8;
     for (let y = 0; y < 8; y++)
       for (let z = 0; z < 8; z++) {
-        const d = Math.hypot(y + 0.5 - cy - 0.2, z + 0.5 - 4);
-        if (d <= 3.6) {
-          let c = shade(J(0x6a4529, x, y, z, seed, 0.1), hash3(x, y, z, seed + 1) > 0.65 ? 0.8 : 1);
-          if (y > 5 && hash3(x, y, z, seed + 2) > 0.45) c = J(0x4e8f3c, x, y, z, seed, 0.1);
-          if (x === 0 || x === 23) c = d < 2.6 ? 0xd2a96e : c;
-          M.set(x, y, z, c);
-        }
+        const d = Math.hypot(y + 0.5 - cy, z + 0.5 - 4);
+        if (d > 3.6) continue;
+        // Furrows run with the grain: a dark line holds for several voxels along the log before it breaks.
+        const run = hash3((x + Math.floor(hash3(0, y, z, seed + 4) * 6)) >> 3, y, z, seed + 1);
+        let c = run < 0.36 ? 0x4b2f1a : run > 0.86 ? 0x85593a : 0x6a4529;
+        c = shade(c, 0.93 + hash3(x >> 2, y >> 1, z >> 1, seed + 5) * 0.14);
+        if (y < 2) c = shade(c, 0.82);
+        // Bark gone: pale, weathered sapwood.
+        if (d > 2.6 && y > 2 && Math.abs(x - bare) < 3 && hash3(x, y, z, seed + 6) > 0.2) c = mix(0xb89a6a, 0x9a9488, hash3(x >> 1, y, z, seed + 7) * 0.6);
+        if (y > 5 && hash3(x >> 1, y, z >> 1, seed + 2) > 0.42 && hash3(x, y, z, seed + 8) > 0.2) c = mix(0x3f7f36, 0x5c9c44, hash3(x, y, z, seed + 9));
+        if (x === 0 || x === 23) c = d > 2.7 ? c : d < 0.8 ? 0x9a6c3c : Math.floor(d + 0.3) % 2 === 0 ? 0xd9b27a : 0xc19559;
+        M.set(x, y, z, J(c, x, y, z, seed, 0.04));
       }
   }
+  // A branch stub, snapped short, and a knot.
+  const sx = 15 - Math.floor(hash3(seed, 2, 2, 3) * 8);
+  M.box(sx, 7, 3, sx + 2, 9, 5, (x, y, z) => J(y === 8 ? 0xc19559 : 0x4b2f1a, x, y, z, seed, 0.05));
+  M.set(sx + 1, 9, 4, 0xd9b27a);
+  const kx = (sx + 9) % 20 + 2;
+  M.set(kx, 4, 0, 0x3a2414);
+  M.set(kx + 1, 4, 0, 0x3a2414);
+  M.set(kx, 5, 0, 0x85593a);
   return bundle([[M, 0.125, 12, 0, 4.5]]);
 }
 

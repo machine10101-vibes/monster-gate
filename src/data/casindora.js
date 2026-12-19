@@ -56,6 +56,8 @@ export const RIVERS = [
     id: 'saltwash',
     name: 'The Saltwash',
     w: [1.4, 4.2],
+    // It runs down Redgorge Canyon, whose floor is cut along this line: gentle bends only.
+    meander: 0.3,
     source: 12.4,
     pts: [[12.62, 3.42], [12.5, 3.82], [12.36, 4.22], [12.3, 4.62], [12.42, 5.0], [12.74, 5.28], [13.2, 5.38], [13.7, 5.36], [14.2, 5.42], [14.75, 5.46], [15.3, 5.42], [15.85, 5.5], [16.4, 5.56], [16.92, 5.62], [17.4, 5.66], [17.85, 5.7], [18.06, 5.72], [18.22, 5.74]],
   },

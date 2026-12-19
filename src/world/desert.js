@@ -1,4 +1,5 @@
 import { fbm, hash2, lerp, clamp, smoothstep } from '../engine/voxel.js';
+import { ROAD_HALF, TRAIL_HALF, rampRoads, valeRoadX } from './trailShape.js';
 import { TILE } from '../engine/materials.js';
 import { W, ZONE } from './terrain.js';
 import { buildMineCart, buildMineFrame, buildOrePile } from './gatherModels.js';
@@ -131,7 +132,7 @@ export function openSouthfordDesert(data) {
     const fade = smoothstep(W - 48, W - 20, z);
     const floor = 3.6;
     const want = bank <= 8 ? floor : floor + (bank - 8) * 0.42;
-    return { h: lerp(h, Math.min(h, want), fade), path: bank <= 6 };
+    return { h: lerp(h, Math.min(h, want), fade), path: Math.abs(x - valeRoadX(z)) <= ROAD_HALF };
   });
 }
 
@@ -145,7 +146,7 @@ export function openLongacreSouth(data) {
     const fade = smoothstep(W - 40, W - 16, z);
     const floor = 4.0;
     const want = bank <= 5 ? floor : floor + (bank - 5) * 0.55;
-    return { h: lerp(h, want, fade), path: bank <= 5 };
+    return { h: lerp(h, want, fade), path: bank <= TRAIL_HALF };
   });
 }
 
@@ -159,7 +160,7 @@ export function openDunesEast(data) {
     const fade = smoothstep(W - 40, W - 16, x);
     const floor = 3.2;
     const want = bank <= 5 ? floor : floor + (bank - 5) * 0.5;
-    return { h: lerp(h, want, fade), path: bank <= 5 };
+    return { h: lerp(h, want, fade), path: bank <= TRAIL_HALF };
   });
 }
 
@@ -245,6 +246,10 @@ export function carveDesert(lands) {
         paintDesertCell({ zone, top, tint, forest }, H, x, z, 0, pathMask[i] > 0, n, spec, i);
       }
     }
+    // The pool's bowl and the mine's pit are cut after the roads were laid, and can leave a road stepping over
+    // their rims: ramp it through. Water under a road is not roadway, so a road is never dug down to the pool.
+    rampRoads(H, W, (x, z) => x >= 0 && z >= 0 && x < W && z < W && pathMask[z * W + x] > 0 && H[z * W + x] >= 0.7,
+      (x, z) => locked(land.kind, x, z) || x === W - 1 || z === W - 1);
     reslopeBand(H, slope, 0, W - 1, 0, W - 1);
   }
   // The pool, the beach and the dry-wash lift are carved after the edges were

@@ -1,5 +1,6 @@
 import { VoxelModel, hash3, jitter, shade } from '../engine/voxel.js';
 import { bundle } from './models.js';
+import { buildSculptedRock } from './rockSculpt.js';
 import { cyl, cone, masonry } from './keepKit.js';
 
 /**
@@ -137,14 +138,7 @@ export function buildBoneArch(seed = 1) {
 
 /** A heap of boulders a cyclops sits on, or piles for throwing. */
 export function buildBoulders(seed = 1) {
-  const m = new VoxelModel(30, 20, 30);
-  for (let k = 0; k < 5; k++) {
-    const x = 8 + hash3(k, seed, 1) * 14;
-    const z = 8 + hash3(k, seed, 2) * 14;
-    const r = 4 + hash3(k, seed, 3) * 3;
-    m.ellipsoid(x, r * 0.7, z, r, r * 0.8, r, (xx, yy, zz) => J(0x847e74, xx, yy, zz, seed + k, 0.12));
-  }
-  return bundle([[m, S, 15, 0, 15]]);
+  return buildSculptedRock({ seed, shape: 'heap', w: seed % 2 ? 6 : 4.6, d: 5.4, h: seed % 2 ? 2.5 : 2.25, vox: 0.16, look: 'cyclops' });
 }
 
 /* ------------------------------------------------------------ fisherfolk ------------------------------------------------------------ */

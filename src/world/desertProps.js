@@ -1,12 +1,12 @@
 import { VoxelModel, hash3, shade } from '../engine/voxel.js';
 import { bundle, buildTent, buildRock } from './models.js';
+import { buildSculptedRock } from './rockSculpt.js';
 import { buildDeadTree } from './arcticModels.js';
 import { tagTrees } from './treeModels.js';
 
 const SAND = [0xd8b56a, 0xc9a45c, 0xe6c67a, 0xb48c48];
 const GREEN = [0x3f7a3a, 0x4e8c42, 0x2f6630, 0x6aa356];
 const WOOD = [0x8a5a32, 0x6e4424, 0xa06a3c, 0x5c381c];
-const STRATA = [0xc98a52, 0xb8733f, 0xd9a468, 0xa8643a, 0xe0b47c, 0x96583a];
 
 // hash3 gives 0..1. The old pick took `hash % length`, a fraction, so every lookup missed and the cactus
 // trunks, the scrub and the buttes were never drawn: only a few stray accent voxels hung in the air.
@@ -90,35 +90,9 @@ function scrub(seed) {
 }
 
 /** A sandstone butte: banded strata, ledges where the soft layers have worn back, scree at its foot. */
+/** A butte: a tower of banded sandstone beds over its own scree, sculpted like the rocks around it. */
 function butte(seed) {
-  const M = new VoxelModel(22, 28, 22);
-  const c = 11;
-  const rock = (x, y, z) => {
-    const band = STRATA[(Math.floor((y + seed * 3 + Math.floor(hash3(x >> 2, 0, z >> 2, seed) * 2)) / 2)) % STRATA.length];
-    let col = shade(band, 0.9 + hash3(x, y, z, seed + 2) * 0.18);
-    if (hash3(x, y >> 2, z, seed + 6) > 0.9) col = shade(col, 0.72);
-    return col;
-  };
-  for (let y = 0; y < 19; y++) {
-    const ledge = Math.floor((y + seed) / 4) % 2 ? 0.55 : 0;
-    const ang0 = hash3(y >> 2, seed, 1, 2) * 6.28;
-    const r = (y < 16 ? 6.9 - y * 0.2 : 3.4 - (y - 16) * 0.3) - ledge;
-    for (let z = 0; z < 22; z++)
-      for (let x = 0; x < 22; x++) {
-        const dx = x + 0.5 - c;
-        const dz = z + 0.5 - c;
-        const wob = Math.sin(Math.atan2(dz, dx) * 3 + ang0) * 0.7 + hash3(x >> 1, y >> 1, z >> 1, seed + 4) * 0.8;
-        if (dx * dx + dz * dz <= (r + wob) * (r + wob)) M.set(x, y, z, rock(x, y, z));
-      }
-  }
-  for (let i = 0; i < 10; i++) {
-    const a = hash3(i, seed, 0, 9) * 6.28;
-    const d = 7.2 + hash3(i, seed, 1, 9) * 2.4;
-    const x = Math.floor(c + Math.cos(a) * d);
-    const z = Math.floor(c + Math.sin(a) * d);
-    M.box(x, 0, z, x + 2, 1 + (i % 2), z + 2, rock);
-  }
-  return bundle([[M, 0.22, c, 0, c]]);
+  return buildSculptedRock({ seed, shape: 'butte', w: 4.2, d: 4.2, h: 4.2, vox: 0.16, look: 'butte' });
 }
 
 export function buildDesertModels() {

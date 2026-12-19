@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { VoxelModel, fbm, hash2, hash3, mix, shade, smoothstep, valueNoise } from '../engine/voxel.js';
 import { toonMaterial } from '../engine/materials.js';
 import { J, blob, bundle, cyl } from './models.js';
+import { buildSculptedRock } from './rockSculpt.js';
 
 /**
  * The land and set pieces of the character camp: a sculpted voxel clearing with a
@@ -645,17 +646,10 @@ export function buildLogBench(seed = 1) {
   return bundle([[M, 0.0625, 22, 0, 6]]);
 }
 
-/** A mossy boulder for the pond's edge and the foot of the cliff. */
+/** A mossy boulder for the pond's edge and the foot of the cliff: faceted stone, wet at the waterline. */
 export function buildPondRock(seed = 1) {
-  const M = new VoxelModel(28, 18, 28);
-  const rx = 6 + hash2(seed, 1, 3) * 5;
-  const rz = 6 + hash2(seed, 2, 3) * 5;
-  const ry = 4 + hash2(seed, 3, 3) * 4.5;
-  blob(M, 14, ry * 0.7, 14, rx, ry, rz, (x, y, z) => {
-    let c = J(mix(0x5a606a, 0x7c828a, hash3(x >> 1, y >> 1, z >> 1, seed)), x, y, z, seed, 0.08);
-    if (y < 2) c = shade(c, 0.7); // wet line
-    if (y > ry * 1.15 && hash3(x, y, z, seed + 5) > 0.4) c = J(0x4e8f3c, x, y, z, seed, 0.1);
-    return c;
-  }, seed, 0.4);
-  return bundle([[M, 0.0625, 14, 0, 14]]);
+  const w = (6 + hash2(seed, 1, 3) * 5) * 0.125 + 0.1;
+  const d = (6 + hash2(seed, 2, 3) * 5) * 0.125 + 0.1;
+  const h = (4 + hash2(seed, 3, 3) * 4.5) * 0.106;
+  return buildSculptedRock({ seed, shape: ['split', 'boulder', 'slab', 'cluster'][Math.abs(seed | 0) % 4], w, d, h, vox: 0.0625, look: 'pond' });
 }

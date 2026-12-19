@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { VoxelModel, RNG, hash3, jitter, mix, shade, clamp } from '../engine/voxel.js';
 import { J } from './models.js';
+import * as K from './treeKit.js';
+import { buildSculptedRock, rockParts, sculptRock } from './rockSculpt.js';
 import { buildShips } from './jungleShips.js';
 import { buildTribeModels, TRIBE_LODS } from './tribeModels.js';
 import { buildElvenModels, ELVEN_LODS } from './elvenModels.js';
@@ -25,11 +27,12 @@ export const LODS = {
   palms: { k: 1 },
   palmsLean: { k: 1 },
   palmsShort: { k: 1 },
-  jungleGiants: { k: 2.5, thr: 0.15 },
-  broadleaf: { k: 2, thr: 0.15 },
+  // The trees below are modelled at the size they are drawn, so nothing is averaged away.
+  jungleGiants: { k: 1 },
+  broadleaf: { k: 1 },
   bananas: { k: 2.5, thr: 0.15 },
-  bamboo: { k: 2.5, thr: 0.2 },
-  mangrove: [{ k: 2, thr: 0.2 }, { k: 2, thr: 0.2 }, { k: 2.12, thr: 0.2 }],
+  bamboo: { k: 1 },
+  mangrove: { k: 1 },
   bigLeaves: { k: 4, thr: 0.1 },
   ferns: { k: 3, thr: 0.1 },
   heliconia: [{ k: 2.25, thr: 0.1 }, { k: 2, thr: 0.1 }, { k: 2, thr: 0.1 }],
@@ -592,9 +595,8 @@ function vines(m, seed, count, minLen, maxLen, y0 = 0, region = null) {
 
 const PALM_RING = [0x7d6c55, 0xc4a87c, 0xb69a6c, 0xaa8e62];
 
-function palm(seed, { h, dx = 0, dz = 0, vox = 0.3, nf = 8, wobble = 0.07, crownDark = 1, wid = 3 }) {
+function palm(seed, { h, dx = 0, dz = 0, vox = 0.29, nf = 8, wobble = 0.07, crownDark = 1, wid = 3.2 }) {
   const rng = new RNG(seed * 41 + 9);
-  const sc = 0.125 / vox;
   const H = Math.round(h / vox);
   const fl = Math.round((h * 0.42 + 0.5) / vox);
   const R = fl + 3;
@@ -610,16 +612,25 @@ function palm(seed, { h, dx = 0, dz = 0, vox = 0.3, nf = 8, wobble = 0.07, crown
   const p1 = [bx + ox * 0.14 + wx, H * 0.58, bz + oz * 0.14 + wz];
   const rb = Math.max(1.0, H * 0.04);
   const rt = Math.max(0.75, H * 0.022);
+  // The trunk: ringed with the scars of old fronds, swollen at the foot where the roots break out, and
+  // wrapped under the crown in the fibrous boots the last fronds left behind.
   tube(
     M, p0, p1, top, rb + 0.7, rt,
     (x, y, z, t) => {
-      let c = PALM_RING[y % 2];
-      if (t > 0.94) c = 0xa6c04a;
-      else if (hash3(x, 0, z, seed) > 0.78) c = shade(c, 0.86);
+      let c = PALM_RING[y % 3 === 0 ? 0 : 1 + ((y + (hash3(x, 0, z, seed + 1) > 0.5 ? 1 : 0)) % 3)];
+      if (t > 0.95) c = 0xa6c04a;
+      else if (t > 0.86) c = hash3(x, y, z, seed + 2) > 0.45 ? 0x6e5236 : 0x8a6a44;
+      else if (hash3(x, 0, z, seed) > 0.72) c = shade(c, 0.84);
+      if (y < 2) c = shade(c, 0.8);
       return J(c, x, y, z, seed, 0.04);
     },
     (y) => Math.max(0, 0.9 - y * 0.4)
   );
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + rng.range(-0.3, 0.3);
+    const d = rb + 1.4 + rng.range(0, 0.8);
+    M.set(flo(bx + Math.cos(a) * d), 0, flo(bz + Math.sin(a) * d), J(0x7d6c55, i, 0, 0, seed, 0.06));
+  }
   const nut = rng.int(4, 6);
   for (let i = 0; i < nut; i++) {
     const a = rng.range(0, Math.PI * 2);
@@ -642,18 +653,30 @@ function palm(seed, { h, dx = 0, dz = 0, vox = 0.3, nf = 8, wobble = 0.07, crown
     });
   }
   fr.push({ a: rng.range(0, 6.28), len: fl * 0.55, pitch: 1.35, curl: 0.5, tone: 1.25 });
+  // Each frond is a rib that arches out of the crown and bows over, with leaflets hanging in pairs along it.
   for (const f of fr) {
     leaf(M, top[0], top[1] - 0.3, top[2], f.a, f.len, f.pitch, f.curl, {
       width: wid,
-      vdepth: 0.55,
+      leaflets: true,
+      spacing: 1.5,
+      lthick: 2,
+      ldroop: 0.75,
+      sweep: 0.3,
       seed,
-      holes: (x, y, z, t, e) => e > 0.3 && (flo(t * f.len * 1.1) & 1) === 0 && t < 0.97,
+      shape: (t) => Math.sin(Math.PI * Math.min(1, t * 0.86 + 0.14)) ** 0.6,
       mid: (x, y, z, t) => J(shade(mix(0xd6e07a, 0x9ab84a, t), crownDark), x, y, z, seed, 0.04),
       col: (x, y, z, t, e) => {
-        const hi = hash3(x, y, z, seed + 7) > 0.82 ? 0.25 : 0;
-        const c = mix(mix(0x137a3a, 0x3cb048, e * 0.8 + hi), 0x9ad04a, Math.max(0, t - 0.55) * 0.9 + hi);
-        return J(shade(c, f.tone * crownDark), x, y, z, seed, 0.05);
+        const c = mix(mix(0x137a3a, 0x3cb048, e * 0.8), 0x9ad04a, Math.max(0, t - 0.5) * 0.8 + (e > 0.9 ? 0.2 : 0));
+        return J(shade(c, f.tone * crownDark), x, y, z, seed, 0.04);
       },
+    });
+  }
+  // Dead fronds, brown and folded down against the trunk under the crown.
+  for (let i = 0; i < 2; i++) {
+    leaf(M, top[0], top[1] - 1.2, top[2], rng.range(0, 6.28), fl * rng.range(0.45, 0.6), -0.5, 0.9, {
+      width: 1.6, leaflets: true, spacing: 1, lthick: 1, ldroop: 0.9, sweep: 0.2, seed: seed + 9,
+      mid: (x, y, z) => J(0x9a7a46, x, y, z, seed, 0.05),
+      col: (x, y, z, t) => J(mix(0xa8884a, 0x7a5a30, t), x, y, z, seed, 0.06),
     });
   }
   return bundle([[M, vox, bx, 0, bz]]);
@@ -678,8 +701,8 @@ export function buildPalmsLean() {
 
 export function buildPalmsShort() {
   return [
-    palm(21, { h: 2.3, vox: 0.22, nf: 6, wobble: 0.05, wid: 2.4 }),
-    palm(22, { h: 2.7, vox: 0.22, nf: 6, dx: 0.5, dz: 0.3, wobble: 0.06, wid: 2.4 }),
+    palm(21, { h: 2.3, vox: 0.2, nf: 6, wobble: 0.05, wid: 2.4 }),
+    palm(22, { h: 2.7, vox: 0.2, nf: 6, dx: 0.5, dz: 0.3, wobble: 0.06, wid: 2.4 }),
   ];
 }
 
@@ -722,155 +745,122 @@ function bromeliad(m, x, y, z, ang, col, seed) {
   m.set(flo(cx + Math.cos(ang) * 2), flo(y), flo(cz + Math.sin(ang) * 2), 0xffe070);
 }
 
+/** A jungle leaf's colour: `pal` runs dark to bright; `lit` is 0 in shade, 1 in the sun. Leaves gather in clumps of one tone. */
+function jLeaf(pal, x, y, z, seed, lit) {
+  const idx = clamp(flo(lit * 3.5 + (hash3(x >> 1, y >> 1, z >> 1, seed + 5) - 0.5) * 1.5), 0, 3);
+  return J(pal[idx], x, y, z, seed, 0.03);
+}
+
+/** A bromeliad sat on a trunk or bough: a rosette of stiff leaves round a bright heart. */
+function perch(L, p, a, col, seed) {
+  const s = L.s;
+  const cx = p[0] + Math.cos(a) * s;
+  const cz = p[2] + Math.sin(a) * s;
+  for (let i = 0; i < 4; i++) {
+    const b = a + (i - 1.5) * 0.9;
+    K.put(L, cx + Math.cos(b) * s, p[1] + (i % 2) * s, cz + Math.sin(b) * s, J(i % 2 ? 0x6ad850 : 0x239a46, i, 1, 2, seed, 0.08));
+  }
+  K.put(L, cx, p[1] + s, cz, col);
+  K.put(L, cx + Math.cos(a) * s, p[1] + s * 2, cz + Math.sin(a) * s, 0xffe070);
+}
+
+/**
+ * A rainforest emergent: a grey column standing on thin buttress fins taller than a hunter, mossed and
+ * hung with bromeliads, that carries a wide, flat-topped crown on heavy boughs far above the rest of
+ * the canopy, each bough with its own pad of leaves, and lianas let down from the crown.
+ */
 function giant(seed, total) {
   const rng = new RNG(seed * 61 + 5);
-  const vox = 0.125;
-  const cbV = Math.round((total - 4.9) / vox);
-  const trunkTop = cbV + 18;
-  const Rc = 50;
-  const T = new VoxelModel(Rc * 2, trunkTop + 24, Rc * 2);
-  const cx = Rc;
-  const cz = Rc;
-  const rT = 6;
-  const nb = rng.int(5, 7);
-  buttress(T, cx, cz, rT, 26, 30, nb * 2, seed, (x, y, z, d, fins) => {
+  const cb = total - 4.9;
+  const tiers = [LEAF_PALS.deep, LEAF_PALS.jade, LEAF_PALS.emerald, LEAF_PALS.teal, LEAF_PALS.lime];
+  const bark = (x, y, z) => {
     let c = pickC(BARK, x >> 1, y >> 1, z >> 1, seed);
-    if (hash3(x >> 1, flo(y / 5), z >> 1, seed + 3) > 0.9) c = shade(c, 0.78);
-    const moss = hash3(x >> 2, y >> 2, z >> 2, seed + 9) > 0.62 && fins * 1 + d > rT * 0.9;
-    return J(moss ? MOSS[flo(hash3(x, y, z, seed) * 3)] : c, x, y, z, seed, 0.07);
-  }, rng.range(0, 2));
-  for (let y = 30; y < trunkTop; y++) {
-    const r = lerp(rT, rT * 0.8, (y - 30) / (trunkTop - 30));
-    cyl(T, cx + Math.sin(y * 0.05 + seed) * 1.2, cz + Math.cos(y * 0.043) * 1.2, y, y + 1, r + (hash3(y, 0, 0, seed) > 0.8 ? 0.6 : 0), (x, yy, z) => {
-      const moss = hash3(x >> 2, yy >> 2, z >> 2, seed + 9) > 0.7;
-      let c = pickC(BARK, x >> 1, yy >> 1, z >> 1, seed + 1);
-      if (hash3(x, flo(yy / 3), z, seed + 11) > 0.85) c = shade(c, 0.75);
-      return J(moss ? MOSS[flo(hash3(x, yy, z, seed) * 3)] : c, x, yy, z, seed, 0.07);
-    });
-  }
-  for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * Math.PI * 2 + rng.range(0, 1);
-    const len = rng.range(18, 26);
-    tube(T, [cx, cbV - 12, cz], [cx + Math.cos(a) * len * 0.5, cbV - 6, cz + Math.sin(a) * len * 0.5], [cx + Math.cos(a) * len, cbV + 2 + rng.range(0, 5), cz + Math.sin(a) * len], 3.2, 1.8, (x, y, z) => J(pickC(BARK, x, y, z, seed + 20), x, y, z, seed, 0.07));
-  }
+    if (hash3(x, flo((y + flo(hash3(x, 0, z, seed + 2) * 5)) / 5), z, seed + 3) > 0.72) c = shade(c, 0.76);
+    if (y < 3) c = shade(c, 0.84);
+    const moss = hash3(x >> 1, y >> 1, z >> 1, seed + 9) > 0.7 - (y < 14 ? 0.1 : 0);
+    return J(moss ? MOSS[flo(hash3(x, y, z, seed) * 3)] : c, x, y, z, seed, 0.05);
+  };
+  const leaf = (x, y, z, v, d, g, i) => jLeaf(tiers[clamp(flo(g * 4.4 + hash3(i, seed, 1, 3) * 1.1), 0, 4)], x, y, z, seed, K.leafLight(v, g, 0.85));
+  const nb = rng.int(5, 7);
+  const tree = K.broadleaf(rng, {
+    H: total, trunkH: cb + 0.5, trunkR: 0.78, crownR: 5.6, crownY: cb + 0.2, lean: 0.5, flat: 0.7, topR: 0.56, heartR: 0.62, under: 0.6,
+    fine: 0.3, coarse: 0.5, fineHalf: 5.4, taper: 0.2, flare: 0, rootN: 0, boughR: 0.5, leaderR: 0.3, hang: 0.5, noise: 0.4,
+    flute: { n: nb, depth: 2.9, pow: 3.2, fade: 4.4, curve: 1.5, phase: rng.range(0, 6) },
+    plan: K.spreadPlan(rng, 8, { low: 0.22, high: 0.6, reach: 0.74, size: 0.42 }),
+    seed, bark, limb: (x, y, z) => J(pickC(BARK, x, y, z, seed + 20), x, y, z, seed, 0.05), leaf,
+  });
+  const { T, F } = tree;
   const orchCols = [0xff5fa8, 0xff8a2a, 0xb050ee, 0xff6a50, 0xffd04a];
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < 6; i++) {
     const a = rng.range(0, Math.PI * 2);
-    const y = rng.int(36, cbV - 14);
-    bromeliad(T, cx + Math.cos(a) * (rT + 0.5), y, cz + Math.sin(a) * (rT + 0.5), a, orchCols[i % 5], seed + i);
+    const p = tree.stemAt(rng.range(4.4, cb - 0.6));
+    perch(T, [p[0] + Math.cos(a) * 0.62, p[1], p[2] + Math.sin(a) * 0.62], a, orchCols[i % 5], seed + i);
   }
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * 6.28 + 0.4;
-    const len = [rng.range(18, 24), 0][0];
-    bromeliad(T, cx + Math.cos(a) * len * 0.8, cbV - 2 + Math.round(len * 0.25), cz + Math.sin(a) * len * 0.8, a + 1.5, orchCols[(i + 2) % 5], seed + 30 + i);
-  }
-  const C = new VoxelModel(50, 24, 50);
-  const cc = 25;
-  const layers = [
-    { y: 2, r: 22, pal: LEAF_PALS.deep, n: 28 },
-    { y: 6, r: 20, pal: LEAF_PALS.jade, n: 26 },
-    { y: 10, r: 17, pal: LEAF_PALS.emerald, n: 20 },
-    { y: 14, r: 13, pal: LEAF_PALS.teal, n: 14 },
-    { y: 17.5, r: 8, pal: LEAF_PALS.lime, n: 8 },
-  ];
-  for (const L of layers) {
-    for (let i = 0; i < L.n; i++) {
-      const a = rng.range(0, Math.PI * 2);
-      const d = L.r * (0.3 + 0.7 * Math.sqrt(rng.next())) * 0.85;
-      clump(C, cc + Math.cos(a) * d, L.y + rng.range(-0.5, 1.2), cc + Math.sin(a) * d, rng.range(4, 6), rng.range(1.7, 2.5), rng.range(4, 6), L.pal, seed + i * 3 + flo(L.y));
+  tree.tips.forEach((tp, i) => {
+    if (i % 2 === 0) perch(T, K.along(tp.pts, 0.3), tp.a + 1.5, orchCols[(i + 2) % 5], seed + 30 + i);
+  });
+  // Lianas, from the underside of the crown toward the ground.
+  const vr = new RNG(seed * 5);
+  for (let i = 0; i < 16; i++) {
+    const a = vr.range(0, Math.PI * 2);
+    const d = 5.2 * vr.range(0.35, 1);
+    const px = Math.cos(a) * d;
+    const pz = Math.sin(a) * d;
+    const fx = K.vx(F, px);
+    const fz = K.vz(F, pz);
+    let fy = 0;
+    while (fy < F.m.sy && !F.m.has(fx, fy, fz)) fy++;
+    if (fy >= F.m.sy) continue;
+    const y0 = K.wy(F, fy);
+    const len = vr.range(1.6, Math.min(7, y0 - 0.6));
+    for (let k = 0; k * T.s < len; k++) {
+      const y = y0 - k * T.s;
+      K.put(T, px, y, pz, J(k % 7 === 6 ? 0x3eaa4c : 0x1b5a2e, k, i, 0, seed, 0.1));
+      if (k % 6 === 4) K.put(T, px + (vr.chance(0.5) ? T.s : -T.s), y, pz, J(0x4cc050, k, i, 1, seed, 0.1));
     }
   }
-  const cs = 0.25;
-  const vineRng = new RNG(seed * 5);
-  for (let i = 0; i < 30; i++) {
-    const a = vineRng.range(0, Math.PI * 2);
-    const d = (20 * cs * vineRng.range(0.45, 1.0)) / vox;
-    const vx = flo(cx + Math.cos(a) * d);
-    const vz = flo(cz + Math.sin(a) * d);
-    const len = vineRng.int(14, 54);
-    for (let k = 0; k < len; k++) {
-      const yy = cbV + 1 - k;
-      if (yy < 4) break;
-      T.set(vx, yy, vz, J(k % 9 === 8 ? 0x3eaa4c : 0x1b5a2e, vx, yy, vz, seed, 0.1));
-      if (k % 6 === 4) {
-        const sd = vineRng.chance(0.5) ? 1 : -1;
-        T.set(vx + sd, yy, vz, J(0x4cc050, vx, yy, vz, seed, 0.1));
-        T.set(vx + sd, yy + 1, vz, J(0x2fa046, vx, yy, vz, seed, 0.1));
-      }
-    }
-  }
-  return bundle([
-    [T, vox, cx, 0, cz],
-    [C, cs, cc, -(cbV * vox) / cs, cc],
-  ]);
+  return bundle([K.entry(T), K.entry(F)]);
 }
 
 export function buildJungleGiants() {
   return [giant(1, 12), giant(2, 13.4), giant(3, 11.4)];
 }
 
+/** A canopy tree: a buttressed, vine-wound trunk that forks into boughs under a deep, layered crown, shaded below and bright where it meets the sun. */
 function broadleaf(seed) {
   const rng = new RNG(seed * 71 + 3);
-  const vox = 0.125;
-  const T = new VoxelModel(30, 62, 30);
-  const cx = 15;
-  const cz = 15;
-  const H = 30 + rng.int(0, 8);
-  buttress(T, cx, cz, 4, 10, 12, 8, seed, (x, y, z, d) => {
-    const c = pickC([0x6a5a48, 0x5c4e3e, 0x76664f], x >> 1, y >> 1, z >> 1, seed);
-    return J(c, x, y, z, seed, 0.08);
-  }, rng.range(0, 2));
-  for (let y = 10; y < H - 3; y++) {
-    const bendx = Math.sin(y * 0.09 + seed) * 2;
-    cyl(T, cx + bendx, cz, y, y + 1, 4.2 - (y / H) * 0.9, (x, yy, z) => J(pickC([0x6a5a48, 0x5c4e3e, 0x76664f], x >> 1, yy >> 1, z >> 1, seed), x, yy, z, seed, 0.08));
-  }
-  for (let k = 0; k < 3; k++) {
-    const ph = k * 2.1;
-    for (let y = 3; y < H - 2; y++) {
-      const a = y * 0.35 + ph;
-      const r = (y < 10 ? 4.6 : 4.2 - (y / H) * 0.9) + 0.5;
-      const bendx = y < 10 ? 0 : Math.sin(y * 0.09 + seed) * 2;
-      const x = flo(cx + bendx + Math.cos(a) * r);
-      const z = flo(cz + Math.sin(a) * r);
-      T.set(x, y, z, J(0x1f6a34, x, y, z, seed, 0.12));
-      T.set(x, y + 1, z, J(0x2a8040, x, y, z, seed, 0.12));
-      if (y % 7 === 0) {
-        T.set(x + (Math.cos(a) > 0 ? 1 : -1), y, z, 0x4cc050);
-        T.set(x, y + 1, z + (Math.sin(a) > 0 ? 1 : -1), 0x3aa046);
-      }
-    }
-  }
-  for (let i = 0; i < 3; i++) {
-    const a = rng.range(0, 6.28);
-    tube(T, [cx, H - 8, cz], [cx + Math.cos(a) * 6, H - 4, cz + Math.sin(a) * 6], [cx + Math.cos(a) * 11, H + 1, cz + Math.sin(a) * 11], 2, 1.2, (x, y, z) => J(0x5c4e3e, x, y, z, seed, 0.08));
-  }
-  const C = new VoxelModel(30, 18, 30);
+  const H = 6.6 + rng.int(0, 8) * 0.125;
   const g1 = [LEAF_PALS.jade, LEAF_PALS.teal, LEAF_PALS.emerald, LEAF_PALS.deep][seed % 4];
   const g2 = [LEAF_PALS.lime, LEAF_PALS.emerald, LEAF_PALS.lime, LEAF_PALS.jade][seed % 4];
-  const cc = 15;
-  const lay = [
-    { y: 2, r: 11, n: 14, p: g1 },
-    { y: 5.5, r: 10, n: 13, p: g2 },
-    { y: 9, r: 8, n: 10, p: g1 },
-    { y: 12, r: 5.5, n: 6, p: g2 },
-  ];
-  for (const L of lay)
-    for (let i = 0; i < L.n; i++) {
-      const a = rng.range(0, 6.28);
-      const d = i === 0 ? 0 : L.r * Math.sqrt(rng.next()) * 0.8;
-      clump(C, cc + Math.cos(a) * d, L.y + rng.range(-0.4, 1), cc + Math.sin(a) * d, rng.range(3, 4.4), rng.range(1.7, 2.5), rng.range(3, 4.4), L.p, seed + i * 7 + flo(L.y));
-    }
-  for (let i = 0; i < 4; i++) {
-    const a = rng.range(0, 6.28);
-    const d = rng.range(5, 9);
-    const px = cc + Math.cos(a) * d;
-    const pz = cc + Math.sin(a) * d;
-    for (let k = 0; k < rng.int(2, 4); k++) C.set(flo(px), 1 - k, flo(pz), 0x2a7a3c);
+  const wood = [0x6a5a48, 0x5c4e3e, 0x76664f];
+  const bark = (x, y, z) => {
+    let c = pickC(wood, x >> 1, y >> 1, z >> 1, seed);
+    if (hash3(x, flo((y + flo(hash3(x, 0, z, seed + 2) * 4)) / 4), z, seed + 3) > 0.74) c = shade(c, 0.78);
+    if (hash3(x >> 1, y >> 1, z >> 1, seed + 9) > 0.8) c = MOSS[flo(hash3(x, y, z, seed) * 3)];
+    return J(c, x, y, z, seed, 0.05);
+  };
+  const th = H * 0.5;
+  const leaf = (x, y, z, v, d, g, i) => jLeaf(g + hash3(i, seed, 1, 3) * 0.5 > 0.62 ? g2 : g1, x, y, z, seed, K.leafLight(v, g, 0.7));
+  const tree = K.broadleaf(rng, {
+    H, trunkH: th, trunkR: 0.5, crownR: 2.85, crownY: th + 0.1, lean: 0.4, flat: 0.66, topR: 0.56, heartR: 0.56,
+    fine: 0.25, coarse: 0.4, fineHalf: 1.8, taper: 0.24, flare: 0, rootN: 0, boughR: 0.46, hang: 0.9, noise: 0.42,
+    flute: { n: 5, depth: 1.6, pow: 3, fade: 1.8, curve: 1.4, phase: rng.range(0, 6) },
+    plan: K.spreadPlan(rng, 5, { low: 0.28, high: 0.62, reach: 0.68, size: 0.46 }),
+    seed, bark, limb: (x, y, z) => J(0x5c4e3e, x, y, z, seed, 0.05), leaf,
+  });
+  const { T, F } = tree;
+  // A liana wound round the trunk, in leaf here and there.
+  for (let y = 0.4; y < th; y += T.s * 0.5) {
+    const p = tree.stemAt(y);
+    const a = y * 2.8 + seed;
+    const r = 0.5 * (1 - 0.24 * (y / th)) + (y < 1.2 ? 0.25 * (1 - y / 1.2) : 0) + 0.1;
+    K.put(T, p[0] + Math.cos(a) * r, y, p[2] + Math.sin(a) * r, J(Math.floor(y * 8) % 7 === 0 ? 0x4cc050 : 0x1f6a34, Math.round(y * 16), 0, 0, seed, 0.1));
   }
-  return bundle([
-    [T, vox, cx, 0, cz],
-    [C, 0.25, cc, -(H - 8) * vox / 0.25, cc],
-  ]);
+  K.curtains(F, rng, {
+    count: 5, rMin: 1.2, rMax: 2.6, yMin: th - 1, len: () => rng.range(1, 3),
+    col: (x, y, z) => J(0x2a7a3c, x, y, z, seed, 0.08),
+  });
+  return bundle([K.entry(T), K.entry(F)]);
 }
 
 export function buildBroadleaf() {
@@ -1023,55 +1013,69 @@ export function buildFerns() {
 
 /* --------------------------------- bamboo --------------------------------- */
 
+/** A stand of bamboo: jointed culms leaning out of one clump, a dark ring at every node, thin side shoots with drooping blades of leaf high up, and each culm bowing over at its tip. */
 function bambooCluster(seed) {
   const rng = new RNG(seed * 29 + 8);
-  const vox = 0.125;
-  const M = new VoxelModel(54, 76, 54);
-  const cx = 27;
-  const cz = 27;
-  const n = 6 + (seed % 3);
+  const vox = 0.2;
+  const L = K.layer(vox, -2.6, 2.6, 0, 9.2, -2.6, 2.6);
+  const n = seed === 1 ? 6 : 7;
   for (let i = 0; i < n; i++) {
     const a = rng.range(0, 6.28);
-    const d = i === 0 ? 0 : rng.range(2, 8);
-    const x0 = cx + Math.cos(a) * d;
-    const z0 = cz + Math.sin(a) * d;
-    const h = Math.round(rng.range(5, 8) / vox * (i === 0 ? 1 : 0.85));
+    const d = i === 0 ? 0 : rng.range(0.25, 1);
+    const x0 = Math.cos(a) * d;
+    const z0 = Math.sin(a) * d;
+    const h = rng.range(5, 8) * (i === 0 ? 1 : 0.85);
     const la = rng.range(0, 6.28);
-    const lean = rng.range(1, 5);
+    const lean = rng.range(0.15, 0.7);
     const yellow = rng.chance(0.35);
-    const seg = rng.int(8, 10);
-    const seam = rng.range(0, 6);
-    const tipx = x0 + Math.cos(la) * lean;
-    const tipz = z0 + Math.sin(la) * lean;
-    tube(
-      M, [x0, 0, z0], [x0 + Math.cos(la) * lean * 0.1, h * 0.55, z0 + Math.sin(la) * lean * 0.1], [tipx, h, tipz], 1.7, 1.15,
-      (x, y) => {
-        const node = (y + flo(seam)) % seg;
-        const base = yellow ? mix(0xe0c84a, 0xc8b040, hash3(x, y, 1, seed)) : mix(0x6ab83e, 0x3a9a40, hash3(x, 0, y, seed));
-        if (node === 0) return J(shade(yellow ? 0x9a8a30 : 0x2f6a2a, 1.0), x, y, 0, seed, 0.06);
-        return J(shade(base, node === 1 ? 1.1 : 1), x, y, 0, seed, 0.05);
-      }
-    );
-    for (let k = 3; k < h - 3; k += seg) {
-      if (k < h * 0.4) continue;
-      const f = k / h;
-      const [px, py, pz] = bez([x0, 0, z0], [x0 + Math.cos(la) * lean * 0.1, h * 0.55, z0 + Math.sin(la) * lean * 0.1], [tipx, h, tipz], f);
-      for (let b = 0; b < 3; b++) {
-        const ba = rng.range(0, 6.28);
-        const bl = rng.range(4, 8);
-        for (let q = 1; q <= bl; q++) M.set(flo(px + Math.cos(ba) * q * 0.7), flo(py + q * 0.5), flo(pz + Math.sin(ba) * q * 0.7), 0x4a8a3a);
-        leaf(M, px + Math.cos(ba) * bl * 0.7, py + bl * 0.5, pz + Math.sin(ba) * bl * 0.7, ba, rng.range(5, 8), 0.1, 0.9, {
-          width: 1.4,
-          shape: (t) => Math.sin(Math.PI * Math.min(1, t * 0.8 + 0.1)) ** 0.8,
-          vdepth: 0.1,
-          seed,
-          col: (x, y, z, t, e) => J(mix(0x2a9a40, 0x9ad850, t * 0.6 + e * 0.2), x, y, z, seed, 0.08),
-        });
-      }
+    const seg = rng.range(0.7, 0.95);
+    const seam = rng.range(0, seg);
+    const r0 = i === 0 ? 0.17 : rng.range(0.09, 0.14);
+    const tip = [x0 + Math.cos(la) * lean, h, z0 + Math.sin(la) * lean];
+    const pts = K.curve([x0, 0, z0], [x0 + Math.cos(la) * lean * 0.1, h * 0.6, z0 + Math.sin(la) * lean * 0.1], tip, 12);
+    const tone = rng.range(0.92, 1.08);
+    K.tube(L, pts, (t) => (t > 0.72 ? 0.09 : r0), (x, y) => {
+      const wy = K.wy(L, y);
+      const k = flo(((wy + seam) % seg) / vox);
+      const base = yellow ? 0xd6bc46 : wy > h * 0.7 ? 0x62b440 : 0x4aa23e;
+      if (k === 0) return yellow ? 0x8a7a2c : 0x2a5f28;
+      return shade(base, tone);
+    });
+    // Side shoots from the upper nodes, each ending in a spray of blades that hangs from it.
+    const spray = (p, ba, g) => {
+      const ux = Math.cos(ba) * vox;
+      const uz = Math.sin(ba) * vox;
+      K.put(L, p[0], p[1], p[2], g);
+      K.put(L, p[0] + ux, p[1], p[2] + uz, g);
+      K.put(L, p[0] + ux * 2, p[1] - vox, p[2] + uz * 2, shade(g, 1.14));
+      K.put(L, p[0] + ux - uz, p[1], p[2] + uz + ux, shade(g, 0.9));
+      K.put(L, p[0] + ux + uz, p[1] - vox, p[2] + uz - ux, shade(g, 1.06));
+    };
+    let node = 0;
+    for (let y = seg - seam + seg * 2; y < h - 0.3; y += seg) {
+      if (y < h * 0.5) continue;
+      const p = K.along(pts, y / h);
+      const ba = la + node * 2.4 + rng.range(-0.4, 0.4);
+      const bl = rng.range(0.4, 0.75);
+      const end = [p[0] + Math.cos(ba) * bl, p[1] + bl * 0.5, p[2] + Math.sin(ba) * bl];
+      K.tube(L, [p, end], 0.05, 0x4a8a3a);
+      spray(end, ba, node % 3 === 0 ? 0x8ad04c : node % 3 === 1 ? 0x3aa644 : 0x5cba46);
+      node++;
+      if (i > 2) y += seg;
     }
-    leaf(M, tipx, h, tipz, la, 7, 1.0, 1.0, { width: 1.5, vdepth: 0.1, seed, col: (x, y, z, t) => J(mix(0x30a040, 0xa0e050, t), x, y, z, seed, 0.08) });
+    // The bowed tip and its plume.
+    const end = [tip[0] + Math.cos(la) * 0.6, h - 0.2, tip[2] + Math.sin(la) * 0.6];
+    K.tube(L, K.curve(tip, [tip[0] + Math.cos(la) * 0.4, h + 0.2, tip[2] + Math.sin(la) * 0.4], end, 4), 0.05, 0x6ab83e);
+    spray(end, la, 0x9ad850);
+    spray([tip[0], h + 0.1, tip[2]], la + 2.6, 0x62b440);
   }
-  return bundle([[M, vox, cx, 0, cz]]);
+  // Dry sheaths and leaf litter round the foot of the clump.
+  for (let i = 0; i < 10; i++) {
+    const a = rng.range(0, 6.28);
+    const d = rng.range(0.3, 1.3);
+    K.put(L, Math.cos(a) * d, 0.05, Math.sin(a) * d, rng.chance(0.5) ? 0xb8a060 : 0x8a7a3c);
+  }
+  return bundle([K.entry(L)]);
 }
 
 export function buildBamboo() {
@@ -1261,49 +1265,72 @@ export function buildTropBush() {
 
 /* ------------------------------ water / shore ------------------------------ */
 
+/** A mangrove: a short trunk held clear of the water on arching prop roots, wet and dark where the tide reaches, a low spreading crown, and aerial roots let down from the boughs. */
 function mangrove(seed) {
   const rng = new RNG(seed * 37 + 2);
-  const vox = 0.125;
-  const M = new VoxelModel(60, 48, 60);
-  const gy = 4;
-  const cx = 30;
-  const cz = 30;
-  const th = Math.round((2.9 + seed * 0.4) / vox);
-  tube(M, [cx, gy + 10, cz], [cx + 1, gy + 14, cz], [cx, th - 3, cz + 1], 3, 2.2, (x, y, z) => J(pickC([0x5a4030, 0x6a4a36, 0x4a3628], x >> 1, y >> 1, z, seed), x, y, z, seed, 0.08));
+  const gy = 0.5;
+  const th = 2.9 + seed * 0.4 - gy;
+  const T = K.layer(0.2, -3, 3, -gy, th + 0.8, -3, 3);
+  const F = K.layer(1 / 3, -3, 3, th - 1.4, th + 1.5, -3, 3);
+  const wood = [0x6b3f26, 0x7a4a2e, 0x5a3420];
+  const bark = (x, y, z) => {
+    const wy = K.wy(T, y);
+    if (wy < 0.3) return J(wy < 0 ? 0x2c3a22 : 0x3c4a2a, x, y, z, seed, 0.08);
+    let c = pickC(wood, x, y >> 1, z, seed);
+    if (hash3(x, y >> 2, z, seed + 3) > 0.78) c = shade(c, 0.8);
+    // A tide line of pale barnacles.
+    if (wy < 0.55 && hash3(x, y, z, seed + 4) > 0.7) c = 0xb8b4a0;
+    return J(c, x, y, z, seed, 0.07);
+  };
+  const lean = [rng.range(-0.3, 0.3), 0, rng.range(-0.3, 0.3)];
+  const base = [0, 0.95, 0];
+  const fork = [lean[0], th, lean[2]];
+  K.tube(T, K.curve(base, [lean[0] * -0.5, (th + 0.95) / 2, lean[2] * -0.5], fork, 6), (t) => 0.36 - t * 0.1, bark);
   const n = 7 + seed;
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2 + rng.range(-0.3, 0.3);
-    const d = rng.range(11, 19);
-    const hy = rng.range(14, 24) + gy;
-    const sx = cx + Math.cos(a) * 2;
-    const sz = cz + Math.sin(a) * 2;
-    tube(
-      M, [sx, hy, sz], [cx + Math.cos(a) * d * 0.7, hy + 7, cz + Math.sin(a) * d * 0.7], [cx + Math.cos(a) * d, 0, cz + Math.sin(a) * d], 2.2, 1.0,
-      (x, y, z, t) => {
-        const wet = y < gy + 3;
-        return J(wet ? 0x3c4a2a : pickC([0x6b3f26, 0x7a4a2e, 0x5a3420], x, y, z, seed), x, y, z, seed, 0.1);
-      }
-    );
+    const d = rng.range(1.35, 2.35);
+    const hy = rng.range(1.0, 2.2);
+    const p0 = [Math.cos(a) * 0.2, hy, Math.sin(a) * 0.2];
+    const pts = K.curve(p0, [Math.cos(a) * d * 0.75, hy + 0.55, Math.sin(a) * d * 0.75], [Math.cos(a) * d, -gy, Math.sin(a) * d], 8);
+    K.tube(T, pts, (t) => 0.2 - t * 0.09, bark);
+    // A root off the root, as they branch on their way down.
     if (i % 2 === 0) {
-      const a2 = a + 0.5;
-      tube(M, [cx + Math.cos(a2) * 3, hy + 6, cz + Math.sin(a2) * 3], [cx + Math.cos(a2) * 6, hy + 8, cz + Math.sin(a2) * 6], [cx + Math.cos(a2) * 8, hy - 4, cz + Math.sin(a2) * 8], 0.9, 0.5, 0x5a3a28);
+      const q = K.along(pts, 0.45);
+      const a2 = a + (i % 4 ? 0.7 : -0.7);
+      K.tube(T, K.curve(q, [q[0] + Math.cos(a2) * 0.5, q[1], q[2] + Math.sin(a2) * 0.5], [q[0] + Math.cos(a2) * 0.8, -gy, q[2] + Math.sin(a2) * 0.8], 5), 0.09, bark);
     }
   }
-  const crownY = th;
-  const pal = [LEAF_PALS.emerald, LEAF_PALS.jade, LEAF_PALS.lime][seed - 1];
-  for (let i = 0; i < 6; i++) {
+  // Breathing roots standing out of the mud.
+  for (let i = 0; i < 9; i++) {
     const a = rng.range(0, 6.28);
-    const d = i === 0 ? 0 : rng.range(3, 8);
-    clump(M, cx + Math.cos(a) * d, crownY + rng.range(-1, 3), cz + Math.sin(a) * d, rng.range(5, 8), rng.range(2.4, 3.6), rng.range(5, 8), pal, seed + i * 3, 0.6);
+    const d = rng.range(0.9, 2.6);
+    K.tube(T, [[Math.cos(a) * d, -gy, Math.sin(a) * d], [Math.cos(a) * d, rng.range(0.1, 0.45), Math.sin(a) * d]], 0.05, bark);
   }
-  for (let i = 0; i < 8; i++) {
-    const a = rng.range(0, 6.28);
-    const d = rng.range(4, 9);
-    const x = flo(cx + Math.cos(a) * d);
-    const z = flo(cz + Math.sin(a) * d);
-    for (let k = 0; k < rng.int(6, 12); k++) M.set(x, crownY - 1 - k, z, 0x5a3a28);
+  const pal = [LEAF_PALS.emerald, LEAF_PALS.jade, LEAF_PALS.lime][seed - 1] || LEAF_PALS.emerald;
+  const limb = (x, y, z) => J(0x5a3a28, x, y, z, seed, 0.06);
+  const masses = [{ c: [fork[0], th + 0.5, fork[2]], r: 1.15 }];
+  const nbough = 5;
+  const a0 = rng.range(0, 6.28);
+  for (let i = 0; i < nbough; i++) {
+    const a = a0 + (i / nbough) * Math.PI * 2 + rng.range(-0.25, 0.25);
+    const reach = rng.range(1.15, 1.75);
+    const tip = [fork[0] + Math.cos(a) * reach, th + rng.range(-0.2, 0.3), fork[2] + Math.sin(a) * reach];
+    const pts = K.curve([fork[0], th - 0.3, fork[2]], [fork[0] + Math.cos(a) * reach * 0.5, th - 0.2, fork[2] + Math.sin(a) * reach * 0.5], tip, 6);
+    K.tube(T, pts, (t) => 0.16 - t * 0.08, bark, { t1: 0.7 });
+    K.tube(F, pts, 0.1, limb, { t0: 0.4 });
+    masses.push({ c: [tip[0], tip[1] + 0.2, tip[2]], r: rng.range(0.85, 1.15) });
+    // An aerial root dropping from the bough toward the water.
+    if (i % 2 === 0) {
+      const q = K.along(pts, 0.7);
+      K.tube(T, [q, [q[0] + rng.range(-0.1, 0.1), rng.range(-gy, 0.6), q[2] + rng.range(-0.1, 0.1)]], 0.05, 0x5a3a28);
+    }
   }
-  return bundle([[M, vox, cx, gy, cz]]);
+  masses.sort((p, q) => p.c[1] - q.c[1]);
+  masses.forEach((M, i) => {
+    K.leafMass(F, M.c[0], M.c[1], M.c[2], M.r, M.r * 0.6, M.r, (x, y, z, v) => jLeaf(pal, x, y, z, seed + i, K.leafLight(v, (K.wy(F, y) - th + 0.3) / 1.9, 0.7)), seed + i * 3, { noise: 0.42, under: 0.6 });
+  });
+  return bundle([K.entry(T), K.entry(F)]);
 }
 
 export function buildMangrove() {
@@ -1638,46 +1665,24 @@ export function buildAltar() {
   return [bundle([[M, 0.1, c, 0, c]])];
 }
 
-function mossRock(seed, size, vox) {
+/** A jungle rock: faceted green-grey stone half under moss, sized as the old round ones were. */
+function mossRock(seed, size, vox, shape) {
   const rng = new RNG(seed * 9 + 1);
-  const g = Math.round(size / vox) + 10;
-  const M = new VoxelModel(g, g, g);
-  const c = g / 2;
-  const rx = (size / vox) * rng.range(0.55, 0.75);
-  const rz = (size / vox) * rng.range(0.5, 0.7);
-  const ry = (size / vox) * rng.range(0.35, 0.5);
-  blob(M, c, ry * 0.9, c, rx, ry, rz, (x, y, z) => stoneC(x, y, z, seed, 0.9), seed, 0.5);
-  blob(M, c + rx * 0.5, ry * 0.6, c - rz * 0.3, rx * 0.55, ry * 0.7, rz * 0.6, (x, y, z) => stoneC(x, y, z, seed + 1, 0.9), seed + 1, 0.5);
-  mossify(M, seed, 0.85, 0.3);
-  for (let i = 0; i < 4; i++) {
-    const x = flo(c + rng.range(-rx * 0.6, rx * 0.6));
-    const z = flo(c + rng.range(-rz * 0.6, rz * 0.6));
-    for (let y = g - 1; y > 0; y--)
-      if (M.has(x, y, z)) {
-        M.set(x, y + 1, z, J(0x58c050, x, y, z, seed, 0.1));
-        if (i % 2) M.set(x + 1, y + 1, z, 0x3aa046);
-        break;
-      }
-  }
-  return M;
+  const w = size * rng.range(0.55, 0.75) * 2;
+  const d = size * rng.range(0.5, 0.7) * 2;
+  const h = size * rng.range(0.35, 0.5) * 1.9;
+  return sculptRock({ seed, shape, w, d, h, vox, look: 'jungle' });
 }
 
 export function buildMossRocks() {
-  const r = (seed, size) => bundle([[mossRock(seed, size, 0.0625), 0.0625, 0, 0, 0]]);
-  return [r(1, 0.8), r(2, 1.0), r(3, 1.2), r(4, 0.75)].map((_, i) => {
-    const size = [0.9, 1.1, 1.3, 0.85][i];
-    const vox = 0.0625;
-    const M = mossRock(i + 1, size, vox);
-    return bundle([[M, vox, M.sx / 2, 0, M.sz / 2]]);
-  });
+  return [0.9, 1.1, 1.3, 0.85].map((size, i) => rockParts(mossRock(i + 1, size, 1 / 12, ['boulder', 'split', 'cluster', 'slab'][i])));
 }
 
 export function buildMossBoulders() {
   return [2.4, 2.9].map((size, i) => {
-    const vox = 0.125;
-    const M = mossRock(10 + i, size, vox);
-    vines(M, 20 + i, 4, 4, 12, 0);
-    return bundle([[M, vox, M.sx / 2, 0, M.sz / 2]]);
+    const rock = mossRock(10 + i, size, 0.125, ['outcrop', 'ledges'][i]);
+    vines(rock.M, 20 + i, 4, 4, 12, 0);
+    return rockParts(rock);
   });
 }
 
@@ -1823,46 +1828,16 @@ export function buildStarfish() {
   return [starfish(1), starfish(2)];
 }
 
-function beachRock(seed, size) {
+/** A shore rock: dark sea-worn stone with a tide line, barnacles and weed at its foot. */
+function beachRock(seed, size, shape) {
   const rng = new RNG(seed * 13 + 5);
-  const vox = 0.0625;
-  const g = Math.round(size / vox) + 10;
-  const M = new VoxelModel(g, g, g);
-  const c = g / 2;
-  const rx = (size / vox) * 0.5;
-  const ry = (size / vox) * rng.range(0.28, 0.4);
-  const rz = (size / vox) * rng.range(0.38, 0.48);
-  blob(M, c, ry * 0.8, c, rx, ry, rz, (x, y, z, d) => {
-    const wet = y < ry * 0.75;
-    let col = mix(0x353b44, 0x58626c, hash3(x >> 1, y >> 1, z >> 1, seed));
-    if (wet) col = shade(col, 1.15);
-    return J(col, x, y, z, seed, 0.06);
-  }, seed, 0.5);
-  blob(M, c - rx * 0.6, ry * 0.5, c + rz * 0.5, rx * 0.5, ry * 0.7, rz * 0.5, (x, y, z) => J(mix(0x30363f, 0x4c5660, hash3(x >> 1, y >> 1, z >> 1, seed + 1)), x, y, z, seed, 0.06), seed + 1, 0.5);
-  for (let i = 0; i < 40; i++) {
-    const x = flo(c + rng.range(-rx, rx));
-    const z = flo(c + rng.range(-rz, rz));
-    for (let y = Math.floor(ry * 1.2); y > 0; y--)
-      if (M.has(x, y, z)) {
-        if (y < ry * 1.1) {
-          const bc = i % 3 ? 0xe4e0d0 : 0xb8b4a4;
-          M.set(x, y + 1, z, bc);
-          if (i % 2) M.set(x + 1, y + 1, z, bc);
-        }
-        break;
-      }
-  }
-  for (let i = 0; i < 12; i++) {
-    const a = rng.range(0, 6.28);
-    const x = flo(c + Math.cos(a) * rx * 0.85);
-    const z = flo(c + Math.sin(a) * rz * 0.85);
-    for (let k = 0; k < rng.int(2, 5); k++) M.set(x, 1 + k, z, J(0x3a7a3a, x, k, z, seed, 0.1));
-  }
-  return bundle([[M, vox, c, 0, c]]);
+  const h = size * rng.range(0.28, 0.4) * 1.8;
+  const d = size * rng.range(0.38, 0.48) * 2;
+  return buildSculptedRock({ seed, shape, w: size + 0.1, d, h, vox: 1 / 12, look: 'beach' });
 }
 
 export function buildBeachRocks() {
-  return [beachRock(1, 1.4), beachRock(2, 1.9), beachRock(3, 1.1)];
+  return [beachRock(1, 1.4, 'boulder'), beachRock(2, 1.9, 'slab'), beachRock(3, 1.1, 'cluster')];
 }
 
 function crab(seed) {

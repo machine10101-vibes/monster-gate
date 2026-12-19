@@ -7,6 +7,7 @@ import { buildTerrainMeshes } from './terrain.js';
 import { placeRuneGate } from './runeGate.js';
 import { markGateDressing } from './gateClearing.js';
 import { bundle } from './models.js';
+import { buildSculptedRock } from './rockSculpt.js';
 import { noise, vnoise, segDist } from './volcanoDen.js';
 import { SOBEKAR_DEN as V } from '../data/sobekarDen.js';
 import { SOBEK as C } from '../data/sobekar.js';
@@ -452,20 +453,11 @@ function buildGreatRib(seed) {
 }
 
 /** A flat-topped boulder standing out of the shallows, wet and dark at the waterline and furred with moss on top. */
-function buildBasinRock(seed) {
-  const S = 34;
-  const H = 20;
-  const M = new VoxelModel(S, H, S);
-  const c = S / 2;
+export function buildBasinRock(seed) {
   const h = 9 + (seed % 3) * 4;
-  M.ellipsoid(c, h * 0.35, c, 13 - (seed % 2) * 2, h, 11 + (seed % 3), (x, y, z) => {
-    if (y < 3) return J(0x2c3430, x, y, z, 400 + seed);
-    const top = !M.has(x, y + 1, z);
-    const n = vnoise(x * 0.3, z * 0.3, seed + y * 0.2);
-    if (y > h * 0.6 && n > 0.4) return J(pick([MOSS.lo, MOSS.mid, MOSS.hi, MOSS.pale], hash3(x, y, z, 401)), x, y, z, 402);
-    return J(top ? 0x8a8474 : n > 0.5 ? 0x74705f : 0x5c584c, x, y, z, 403);
-  });
-  return bundle([[M, 0.16, c, 1, c]]);
+  const w = (13 - (seed % 2) * 2) * 0.32 + 0.1;
+  const d = (11 + (seed % 3)) * 0.32 + 0.1;
+  return buildSculptedRock({ seed, shape: ['ledges', 'slab', 'slab'][seed % 3], w, d, h: Math.min(3.04, h * 0.216 - 0.16), vox: 0.125, look: 'basin' });
 }
 
 /* ------------------------------- shaders ------------------------------- */

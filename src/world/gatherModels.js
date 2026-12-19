@@ -1,5 +1,6 @@
 import { VoxelModel, hash3, jitter, mix, shade } from '../engine/voxel.js';
 import { bundle } from './models.js';
+import { DULL, STONE, carveCrags, cragPlanes, creaseCrags, norm, rnd, scatter, surfaceOf } from './rockSculpt.js';
 import { METALS } from '../data/metals.js';
 import { SPECIAL_ORE_LIST } from '../data/specialOres.js';
 import { PRECIOUS_LIST } from '../data/preciousMetals.js';
@@ -33,123 +34,11 @@ const ORES = {
   ...Object.fromEntries(PRECIOUS_LIST.map((p) => [p.id, oreLook(p.look)])),
 };
 
-const NEIGHBORS = [
-  [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1],
-];
-
 /* ------------------------------------------------------------------ */
 /* Ore rocks                                                           */
 /* ------------------------------------------------------------------ */
 
-const rnd = (a, b, seed) => hash3(a, b, 0, seed);
-const norm = (x, y, z) => { const l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; };
-
-/**
- * A crag: a faceted lump cut by random planes, the way real rock breaks. Each plane is [nx, ny, nz, dist];
- * a point is inside when it is behind every one. `face(x, y, z)` says which plane a point lies nearest, so
- * each facet can be lit as one flat face.
- */
-function cragPlanes(cx, cy, cz, rx, ry, rz, seed, count = 11) {
-  const planes = [];
-  for (let k = 0; k < count; k++) {
-    const a = rnd(k, 1, seed) * Math.PI * 2;
-    // Mostly sides and shoulders, a couple of near-flat tops.
-    const up = k < 2 ? 0.75 + rnd(k, 2, seed) * 0.25 : -0.15 + rnd(k, 2, seed) * 0.8;
-    const h = Math.sqrt(Math.max(0, 1 - up * up));
-    const n = [Math.cos(a) * h, up, Math.sin(a) * h];
-    const reach = Math.hypot(n[0] * rx, n[1] * ry, n[2] * rz) * (0.72 + rnd(k, 3, seed) * 0.3);
-    planes.push([n[0], n[1], n[2], reach]);
-  }
-  return { cx, cy, cz, planes };
-}
-
-/** How deep (x, y, z) sits inside a crag (negative: outside) and the facet it is nearest. */
-function cragAt(crag, x, y, z) {
-  let depth = Infinity, face = 0;
-  const px = x + 0.5 - crag.cx, py = y + 0.5 - crag.cy, pz = z + 0.5 - crag.cz;
-  for (let k = 0; k < crag.planes.length; k++) {
-    const [nx, ny, nz, r] = crag.planes[k];
-    const d = r - (px * nx + py * ny + pz * nz);
-    if (d < depth) { depth = d; face = k; }
-  }
-  return [depth, face];
-}
-
-const STONE = { lo: 0x565a62, mid: 0x777c85, hi: 0x9a9fa8, dust: 0x6a6660 };
-const DULL = { lo: 0x4e4c4a, mid: 0x686563, hi: 0x827f7c, dust: 0x5c5a57 };
-
-/** Fills every crag into M with flat-lit facets, bedding lines, cracks along the facet edges and grit. */
-function carveCrags(M, crags, pal, seed) {
-  for (let ci = 0; ci < crags.length; ci++) {
-    const crag = crags[ci];
-    const R = Math.ceil(Math.max(...crag.planes.map((p) => p[3]))) + 1;
-    const lo = (c) => Math.max(0, Math.floor(c - R)), hi = (c, n) => Math.min(n, Math.ceil(c + R) + 1);
-    for (let z = lo(crag.cz); z < hi(crag.cz, M.sz); z++)
-      for (let y = lo(crag.cy); y < hi(crag.cy, M.sy); y++)
-        for (let x = lo(crag.cx); x < hi(crag.cx, M.sx); x++) {
-          const [depth, face] = cragAt(crag, x, y, z);
-          if (depth < 0) continue;
-          const [nx, ny, nz] = crag.planes[face];
-          // Light from above and one side: every facet takes one tone.
-          const lit = 0.5 + ny * 0.34 + nx * 0.12 - nz * 0.1 + (rnd(face, ci, seed + 5) - 0.5) * 0.16;
-          let c = lit > 0.62 ? mix(pal.mid, pal.hi, Math.min(1, (lit - 0.62) * 2.6)) : mix(pal.lo, pal.mid, Math.max(0, lit / 0.62));
-          // Bedding: faint tilted layers through the whole rock.
-          const bed = Math.floor((y + x * 0.22 + z * 0.12 + ci * 3) / 3);
-          if (bed % 3 === 0) c = shade(c, 0.9);
-          // Grit and the odd pale fleck.
-          const g = hash3(x, y, z, seed + 9);
-          if (g > 0.965) c = shade(c, 1.22);
-          else if (g < 0.05) c = shade(c, 0.78);
-          // Weathered foot.
-          if (y < 4) c = mix(c, pal.dust, 0.45 - y * 0.08);
-          M.set(x, y, z, J(c, x >> 1, y >> 1, z >> 1, seed, 0.05));
-        }
-  }
-}
-
-/** Darkens the creases where two facets or two crags meet, so the rock reads as broken, not moulded. */
-function creaseCrags(M, crags, seed) {
-  for (let z = 1; z < M.sz - 1; z++)
-    for (let y = 2; y < M.sy - 1; y++)
-      for (let x = 1; x < M.sx - 1; x++) {
-        if (!M.has(x, y, z)) continue;
-        let open = 0;
-        for (const [a, b, c] of NEIGHBORS) if (!M.has(x + a, y + b, z + c)) open++;
-        if (!open) continue;
-        // A surface voxel boxed in on most sides sits in a crease.
-        let around = 0;
-        for (let dz = -1; dz <= 1; dz++) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (M.has(x + dx, y + dy, z + dz)) around++;
-        if (around >= 21) M.set(x, y, z, shade(M.get(x, y, z) & 0xffffff, 0.66));
-        else if (around <= 11 && hash3(x, y, z, seed + 12) > 0.4) M.set(x, y, z, shade(M.get(x, y, z) & 0xffffff, 1.14));
-      }
-}
-
-function surfaceOf(M, minY = 2) {
-  const out = [];
-  for (let z = 0; z < M.sz; z++)
-    for (let y = minY; y < M.sy; y++)
-      for (let x = 0; x < M.sx; x++) {
-        if (!M.has(x, y, z)) continue;
-        if (NEIGHBORS.some(([a, b, c]) => !M.has(x + a, y + b, z + c))) out.push([x, y, z]);
-      }
-  return out;
-}
-
-/** Well-spaced surface points, the same for a given seed. */
-function scatter(surface, count, gap, seed, ok = () => true, used = []) {
-  const out = [];
-  for (let k = 0; k < count; k++) {
-    for (let tries = 0; tries < 40; tries++) {
-      const cand = surface[Math.floor(hash3(k, tries, seed, 77) * surface.length)];
-      if (!cand || !ok(cand)) continue;
-      if (used.some((u) => Math.hypot(u[0] - cand[0], u[1] - cand[1], u[2] - cand[2]) < gap)) continue;
-      used.push(cand);
-      out.push(cand);
-      break;
-    }
-  }
-  return out;
-}
+// The crag sculpting itself (planes, flat-lit facets, creases) lives in rockSculpt.js, shared with the scenery rocks.
 
 /** A lump of raw metal bedded in the stone: it bulges out of the face, lit on top, dark below. */
 function nugget(M, ore, bx, by, bz, r, out, seed, stain = true) {

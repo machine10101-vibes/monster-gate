@@ -5273,6 +5273,25 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - World 1 (Render): not redeployed by me. None of the three changed server/. At the time of writing, /healthz reports build fd1f27dd5a7b (a later deploy, not from this session).
 - Not checked: the live site itself (monstergate.online is not reachable from this session's network) and a real iPhone or Safari (only Chromium device emulation here). Open pages pick up the new build on reload.
 - Memory: a note was sent that weapon-pose changes must also reach the character-select camp and the menu pictures. Its save was still being checked when this was written.
+## 2026-12-19 — Environment and terrain audit and fix pass, both continents
+Owner's list, each item's status:
+1. Roads and trails that meet at the wrong width or height: done. Noreldin: 0 unwalkable road steps (was 21 clusters). Root cause found: a ring road read its own last stamp as the ground, so it held its starting height across the whole tile (Brookside's road sat 2 below its fields; 36 trench or dyke runs, now 4, all beside ponds or the oasis bowl). Roads now follow the lie of the land, ramp through banks and ledges, and never rise above the walkable cap. Trails cut by the passes are one width (3 cells), made roads 4, and they drift instead of running ruler-straight. Casindora: junctions take the other road's height at both ends, and bridge ramps are no longer cut away by the river bank.
+2. Roads that do not connect: done. New links: Northleas to Goldmead, Brookside to Harefield, Cinderfall to Dawnspire's east gate, Seawind to Gilantre's Exchange, Elderwood through Silverrun's north wood to the river village, Southford's west and east lanes and cave lane. Gilantre's west road had a strip of grass across it at the tile seam: fixed. Greystone's trail was a slot cut at one height that ended in a 20-block wall under the summit (the summit could not be reached on foot; the reachability test had an allowance for it): it is now a graded climb to the top.
+3. Lakes and rivers: done for what the audit found. Southford's river has wandering banks and a second ford; ring brooks meander and taper at their springs; pond shores are irregular; Casindora's rivers bend (held at fishing spots, gentle in Redgorge); Oakhollow's river and lake no longer draw green on the world map. The Silverrun and Gilantre seam had one-cell ridges and grooves up to 2 blocks high: removed. Not changed: Casindora's small round ponds and Noreldin's Silverrun river edges.
+4. Trees: done. Every open-world tree type rebuilt on a shared kit (`src/world/treeKit.js`): limbs, roots, bark, whorled conifers, separate leaf masses. Before and after sheets in `agent-logs/tree-shots/`. Not changed: cactus, banana plants, two den-specific trees.
+5. Rocks: done. Every placed rock and boulder rebuilt in the ore-rock style with 11 shape families (`src/world/rockSculpt.js`); ore rocks are byte-identical (hash checked). Sheets in `agent-logs/rock-shots/`. Field rocks are 1.6 to 3.6 times their old vertex count (a small rock is 2.6k to 5k vertices; an ore rock is about 29k); `FIELD_VOX` in rockSculpt.js lowers it.
+6. Audit tool: `node tools/terrain-audit.mjs [outDir] [--no-cas] [--crop=...]` builds both continents headless and reports road steps, trenches, roads stopping at borders, seam faults and water stopping on borders, with pictures.
+
+Verification (run on the final tree):
+- `npm run build`: ok.
+- `npm test`: 2228 pass, 0 fail. Two tests (`east-coast`, `north-forest`) changed to walk the road itself instead of the straight line between its points (`tools/road-walk.mjs`).
+- `node server/scripts/smoke.mjs`: ok.
+- Audit, both continents: Noreldin 0 road steps, 0 roads stopping at a border, 0 seam faults, 0 water faults. Casindora: 8 small flags left, all at bridge decks (the deck is walked, not the bed under it), and 3 one-to-three-cell flags where a road crosses a tile border at a slant.
+- Browser (headless Chromium, dev guest, vite dev): boots, enters the world, no page errors; movement and the evade roll confirmed; the changed areas were visited and photographed (`agent-logs/terrain-shots/`).
+- Not checked: attack (the key was pressed during the roll, so the reading is inconclusive), quest progress and village talk in the browser; a real phone; `npm run test:persistence` (persistence not touched); frame rate with the heavier rocks.
+
+Server: `server/roam-spots.js` regenerated with `node scripts/gen-roam-spots.mjs` (371 posts, 2123 spots) because the land changed. World 1 was not deployed: until it is, monsters on the live world roam the old spots, a few of which may now sit on changed ground.
+Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request opened.
 
 ## 2026-12-19 — Admin airdrop released
 
