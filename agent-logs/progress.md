@@ -5642,6 +5642,14 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
   - The lamps at night after the last changes (an earlier dusk run showed them lit).
 - Deployment: not published. No World 1 deploy needed.
 
+## 2026-12-19 — Inventory window layout on phones
+- Task: give the Inventory (bag) window the same phone layout fix as the character window.
+- Change (src/style.css, src/ui/bag.js):
+  - Phone on its side (`max-height: 520px`, touch): small gold line and a thin capacity bar; the "Click an item…" hint is hidden (it spoke of hovering), but the hotbar "Choose an item to place in slot N" hint stays (new `assign` class); the five bag tabs sit in one row of small 7px tabs with the sort select beside them; slots are packed 46px cells instead of six stretched columns. Under 720px wide the tabs wrap into rows of three.
+  - Portrait: gold line and sort select share the top row, tabs wrap in two rows sized to their labels, packed 52px slots, the hover hint is hidden on touch.
+- Verification (touch Android emulation, DPR 2, full bag of 40 items): no overlaps and nothing outside the card at 1000×450, 844×390, 740×360, 667×375, 390×844 and 360×740. At 1000×450 all 40 slots show in two rows plus three without scrolling (was about four rows visible and the body scrolled 621 vs 364). Screenshots checked by eye.
+- `npm test` 2296/2296, `npm run build` ok, server tests 283/283, `node server/scripts/smoke.mjs` ok.
+- Not merged or published yet: waiting for the owner's say-so.
 ## 2026-12-19 — Release: bound or tradeable toggle (#694)
 
 - PR #694 squash-merged as `769d8185` after `test-and-build`, `verify` and `verify-xp-persistence` passed on head `11345e48`. The branch had main (`e7323116`) merged in first; after that merge: `npm test` 2290/2290, build ok, persistence 62/62, smoke ok.
@@ -5659,7 +5667,7 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
   - No World 1 deploy: no server change.
   - Not checked after release: the live site in a browser (monstergate.online is not reachable from this session).
 
-## 2026-12-19 — iPad: landing remembers the full-tour crash; game reports restarts and offers Low (not yet published)
+## 2026-12-19 — iPad: landing remembers the full-tour crash; game reports restarts and offers Low (published as #697, release below)
 - Requests: "Yes, make it remember and start light, then merge and publish" and "Also now when I go to enter world 1 it crashes and starts the monster gate play page loading screen again".
 - Evidence read first (World 1 client-error log, owner's iPad, Brave, iPadOS 18.7, portrait 834x1194, pixel ratio 2):
   - `landing-tour-restart` at 11:48:50 and 11:49:57: stage `live`, full tour, 3 s after it went live.
@@ -5685,6 +5693,101 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
   - Whether Low keeps World 1 running on the owner's iPad.
 - Deployment: not published yet. No server change.
 
+## 2026-12-19 — Release: Inventory window layout on phones (#700)
+- Merged #700 (squash 4c58191f) to main after merging the latest main into the branch and re-running checks: `npm test` 2301/2301, `npm run build` ok, server tests 283/283, `node server/scripts/smoke.mjs` ok.
+- What players get: on phones the Inventory window has a small gold line, one row of small tabs with the sort menu beside them (two rows when upright or narrow), and packed slots so a full bag shows without scrolling on a phone on its side. The hover hint is hidden on touch; the hotbar placing hint still shows.
+- Publishing: watched the "Build and publish GitHub Pages" and "World 1 production verification" runs for 4c58191f: Pages run 50491147197 success, World 1 run 50491147194 success.
+## 2026-12-19 — Release: iPad crash memory, game restart report and Low offer (#697)
+- Request: "Yes, make it remember and start light, then merge and publish".
+- Rebased onto main `cf12f8d6` (#693, #694, #695; the log files conflicted, both sides kept).
+  - Re-verified: build ok, `npm test` 2301/2301, `cd server && npm test` 283/283, smoke ok, quest check exit 0.
+  - CI test-and-build, verify and verify-xp-persistence passed on `0e03cbfe`.
+- Squash-merged as `ec807423`.
+- On main: "Build and publish GitHub Pages" run 50490280996 and "World 1 production verification" run 50490281012 passed.
+- Read from `gh-pages` commit `884f6636`:
+  - `version.json` is `ec80742`.
+  - `play/index.html` has the `crash-note` offer.
+  - The game entry carries `mg-play-run`, and `landing-classic.js` carries `mg-tour-heavy`.
+- No World 1 deploy: no server change in #697. World 1 `/healthz` at 13:05 UTC: `ok:true`, build `769d81856bd7`, 0 players.
+- Not checked after release:
+  - The owner's iPad. The next restart on entering World 1 should send a `play-restart` line to World 1's log and show the Low offer on the title screen.
+
+## 2026-12-19 — Orc Warrior and Orc Warlock
+- Request: "We need to add a orc warrior and a orc warlock to the game use the orc scout as reference".
+- Branch `claude/orc-warrior-warlock-1797676484` (from main `da3fcdd6`, main `769d8185` merged in). Not merged, not published, not deployed.
+- What was added:
+  - Models (`src/entities/orc.js`), on the scout's rig and parts. The scout's meshes are unchanged (same geometry fingerprint before and after).
+    - Warrior: horned iron helm, spiked pauldrons, breastplate with red claw marks, greaves, a war horn and a great axe held in both hands.
+    - Warlock: hooded violet robe, beast-skull shoulders with fel-lit eyes, a lit fel rune, and a ram-skull staff with a fel flame. The fel fire grows in the free hand while it casts.
+    - Both stand with their weapon held when still: in the codex, on the landing page and at rest.
+  - World 1 (`server/content.js`):
+    - Warrior: level 6, 70 hp, 6 dmg, speed 2.5.
+    - Warlock: level 6, 46 hp, 5 dmg, speed 2.4.
+    - Posts at the end of the camp lists: Brookside 1 warrior and 1 warlock; Ashfang, Emberjaw and Sandtusk 2 warriors and 1 warlock each. Ground sampled from the built world; `server/roam-spots.js` regenerated (11 new entries, nothing else changed).
+  - The warlock's ranged attack (`src/data/orcWarband.js`, `server/world.js`):
+    - It casts from 9 lengths: 0.8 s windup, then rest.
+    - World 1 aims at where the hunter stood and sends the point to every screen (`aim` in monsterView while it throws).
+    - The bolt lands after its flight time, only on a hunter still in its path, so a step aside or a roll dodges it.
+    - Every screen draws the same look-only `felbolt` (`src/systems/skillfx.js`) to that point.
+  - The warrior's attack plays as the scout's (`serverAnim.js`).
+  - Solo play: both have their own fight and pose (`src/entities/monsters.js`) and join the Brookside and Casindora solo camps.
+  - Content:
+    - Codex entries, and ledger names (`supabase/functions/_shared/ledger.js`).
+    - `MONSTER_MIN_LEVEL` 5 for both.
+    - The act 9 Sandtusk step now counts any orc ("Defeat 15 orcs at the raider camps"). The step id and count are unchanged, so hunters already on it keep their count.
+  - Loot: bones, gold and XP by level only. No gear drops yet.
+- Tests:
+  - New `tests/orc-warband.test.js` (4): models, codex and World 1 wiring, the bolt's path, and the look-only bolt on a World 1 screen.
+  - New `server/tests/orc-warlock.test.js` (3): it throws from range with the aim sent, hits a hunter who stays, misses one who steps aside, and the camps' posts and roam spots.
+  - `tests/casindora-settlements.test.js` updated for the camp spawn list.
+- Verification on the merged tree (12:40 UTC):
+  - `npm test` 2303/2303.
+  - `npm run build` ok.
+  - `node server/scripts/smoke.mjs` ok.
+  - `node tests/quest-check.mjs` exit 0.
+  - Persistence not affected, so `npm run test:persistence` not run.
+- Browser check, two clients (Ann, Bea) on a local World 1 (`w1play.mjs` in the session scratchpad):
+  - The world ran in the script's own process. Cloud and Gate Pass calls were answered inside the browser, so nothing reached the live service.
+  - Both screens showed the same warrior and warlock (same server ids, `orcHand` weapons) and 6 scouts at Brookside.
+  - Both screens drew the same 13 fel bolts, look-only, aimed at the same points (Ann's spot first, then Bea's).
+  - World 1 landed warlock (13), warrior (16) and scout (8) hits on both hunters. A screenshot shows the bolt bursting on Bea.
+  - Core loop on World 1 at 2.5 fps (software rendering, so the game runs slowly): W moved Ann, Space rolled her, J started an attack.
+  - Solo debug play: the warlock went chase, windup, cast and recover, and its real bolt hurt the hunter. The warrior went chase, windup, bite and recover, and knocked the hunter back.
+  - Model renders checked in rest, windup and strike poses.
+- Deviation from "Long browser checks": the runs served the working tree on Vite with HMR on, not a frozen copy. No source was edited during a run and runs went one at a time; no reload happened.
+- Not checked: quest progress and the village by hand (the quest walk test covers the act 9 step), real GPU browsers, phones, live World 1.
+- Publish needs, when asked: Pages, a World 1 Render deploy (server and shared `src/data` changed), and the admin edge functions for the ledger names.
+
+## 2026-12-19 — Orc weapons held the right way round
+- Request: "It looks like the orcs are holding their weapons facing the wrong direction make sure all the weapon types are being held properly".
+- Branch `claude/orc-warrior-warlock-1797676484`. Not merged, not published, not deployed.
+- What was wrong, from side renders:
+  - The scout's cleaver lay flat to the front, so it struck with its flat, not its edge.
+  - The warrior's great axe hung head-down under his fist and was held out like a spear, so it read as upside down.
+  - The warlock's staff was already upright, with the skull facing forward.
+- Fix:
+  - `GRIP` in `src/entities/orc.js` sets each weapon in the fist (`turn`) and the fist's bend at rest (`wrist`).
+  - The cleaver is turned edge to the front. The axe is turned head up out of the top of the fist, bit forward. The staff is unchanged.
+  - The warrior's wrist now moves with the chop (`monsters.js`): upright at rest, cocked back over the shoulder in the windup, thrown out in line with the arm as it comes down, so the bit lands in front of him.
+  - Every screen runs the same animation, so World 1 players all see the same grip.
+- New test in `tests/orc-warband.test.js`: the cleaver's edge faces forward and its point down; the axe head is above the fist with the bit forward, and low in front at the end of the chop; the staff stands upright.
+- Verification:
+  - `npm test` 2304/2304.
+  - `npm run build` ok.
+  - `node server/scripts/smoke.mjs` ok.
+  - Renders at rest, windup and strike: axe behind the head with the bit up, then down in front bit first; cleaver overhead point up, then forward-down edge first.
+  - Solo browser check on a dev server with HMR and file watching off: the warrior's wrist ran 1.5 (chase), 1.26 (windup), 2.85 (bite), back to 1.5 (recover). The hunter was hit twice. No page errors.
+- Not checked: live World 1, real GPU, phones.
+
+## 2026-12-19 — Release: Orc Warrior and Orc Warlock, and the orcs' weapon grip (#699)
+- Owner said "Merge and publish".
+- Merged main twice into the branch, as #697, #698 and #700 landed. Both times only the logs conflicted (new entries at the end, both kept). After the last merge: `npm test` 2309/2309, build ok, smoke ok, quest-check exit 0.
+- PR #699: `test-and-build`, `verify` and `verify-xp-persistence` passed on `9a04a854`. Squash-merged as `ec2ccc78`.
+- On main: "Build and publish GitHub Pages" run 50492621389 and "World 1 production verification" run 50492621316 passed.
+- Not yet deployed (waiting for the owner):
+  - World 1 on Render. Until then the live server spawns no warriors or warlocks. Players all see the same camps with scouts only, and the act 9 step still counts the scouts.
+  - The `admin` edge function (live version 39, updated 12:27 UTC, before this merge). Its ledger names are for display only; until it is redeployed, the admin page shows new orc kills as "Orcwarrior" and "Orcwarlock".
+- Not checked live: monstergate.online (not reachable from this session).
 ## 2026-12-19 — Rowboats and Pirate Shore piers rebuilt at full detail (not yet published)
 - Request: "Improve the rowboats and Pirate Shore docks too".
 - Cause of the old look: the jungle kit averaged these models down (`LODS`: piers by 3.2, the platform by 2, rowboats by 1.7), so rails were slabs and hulls were mush. Casindora's and Falenstine's boats were coarse 0.2–0.25 m voxel shells.
