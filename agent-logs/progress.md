@@ -5358,3 +5358,21 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
   - A real iPad or Safari (no WebKit here). The cause is inferred from the publish history and reproduced in Chromium.
   - The publish step on GitHub itself: its first real run is the merge of this change.
   - Copies of the page already stored before this ships have no guard, and their files are already gone: they still need one manual reload.
+
+## 2026-12-19 — Other hunters' attacks, arrows, spells and skills on every screen
+- Request: "if I'm able to see another player I should be able to see their arrow spells and attacks as well as skills visualizations and animations make sure all of this is happening appropriately".
+- Branch `claude/remote-combat-fx-1797655572` (from main `4bb60afa`). Not merged, not deployed.
+- Two-client browser check (`agent-logs/remote-combat/`, README there): every class's swings and all 17 skills per class were drawn on the watching hunter's screen, with the same kinds of effect and the same projectile counts. Two gaps found and fixed:
+  1. A hunter who comes into view while a lasting ground zone burns (Toxic Cloud, Consecration, Rain of Arrows, Blizzard, Blightstorm, Smoke Bomb) did not see it: the cast had been told only to those already in view. Each pose now carries up to 4 live zones (kind, spot, time left, radius; `src/net/hunterAct.js`, cleaned the same way on World 1 through `server/protocol.js`), and the watching screen lays down, moves or ends the stand-in's zones to match (`keepZones` in `src/systems/skillcast.js`, called from `src/net/remoteFx.js`). Toxic Cloud and Consecration now also draw a ground disc and rim.
+  2. Venom Burst spends the foe's poison on the caster's screen, but other screens kept drawing poison on that boar until it ran out. The caster's screen now tells the end (`Monster.endAffliction`, `afflict` with time 0 in `src/net/hunterFx.js`), and other screens end it after 0.5 s, so the burst told just after still finds the poison (`ENDED_LINGER` in `src/entities/monsters.js`). Stand-in effects never change real monsters.
+- Tests: new `tests/remote-zones.test.js` (8 tests); `tests/remote-flourish.test.js` now covers the rogue's skills too.
+- Verification (07:30 UTC): `npm run build` ok; `npm test` 2236/2236; `cd server && npm test` 282/282; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0. Persistence not affected, so `npm run test:persistence` not run.
+- Browser evidence on the branch: late-arrival check all passed (on main: 3 FAILED, Bea saw Ann but no zone); Venom Burst drawn on the watching screen and the boar's poison 0 on both screens after it.
+- Core loop: move, attack and skills exercised by the two-client runs; evade, quest progress and village not touched by this change and not checked by hand.
+- Publish needs: Pages build, and a World 1 Render deploy (server cleans the new pose field and the status-end message through shared code).
+- Not checked:
+  - Real GPU browsers and live World 1.
+  - Hunters 32–96 m apart, where poses arrive at 4 per second.
+  - Short effects already running when a hunter walks into view (for example Thousand Cuts): they are not replayed, only lasting zones are.
+  - The pet's pounce start ring is still drawn only on the owner's screen.
+- Rule change approved by the owner ("Yes", 2026-12-19): `agent-logs/team-workflow.md` has a new "Long browser checks" section (frozen copy or build, HMR off, no source edits during a run, one browser check at a time). Recorded under the matching entry in `agent-logs/failures.md`.
