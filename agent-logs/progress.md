@@ -5641,3 +5641,11 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
   - Frame rate or memory on a tablet. The three cutters and the charter vessel add about 0.5 million vertices to the world's models.
   - The lamps at night after the last changes (an earlier dusk run showed them lit).
 - Deployment: not published. No World 1 deploy needed.
+
+## 2026-12-19 — Release: bound or tradeable toggle (#694)
+
+- PR #694 squash-merged as `769d8185` after `test-and-build`, `verify` and `verify-xp-persistence` passed on head `11345e48`. The branch had main (`e7323116`) merged in first; after that merge: `npm test` 2290/2290, build ok, persistence 62/62, smoke ok.
+- Pages: `build-and-publish` and `verify` passed on `769d8185`; gh-pages `ed673216`; `version.json` reads `769d818`.
+- World 1: Render deploy `dep-dcj7ggjl550s73bujff0` triggered; `/healthz` reports build `769d81856bd7`.
+- Admin edge function: live version 39 (updated 12:27:17 UTC, a minute after the merge, not by this session) matches the repo byte for byte in all nine files, `statBounds.js` with `cleanBound` included. No redeploy was needed.
+- Not checked live: monstergate.online itself, and a save through the live admin page (both not reachable from the sandbox).
