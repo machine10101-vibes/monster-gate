@@ -979,34 +979,41 @@ body.touch #top-right {
 #build-stale.hidden {
   display: none;
 }
-/* After the page restarted while entering or in the world (systems/playRun.js). */
-#crash-note {
-  margin: 8px auto 10px;
-  max-width: 30em;
-  padding: 8px 10px;
-  font-family: var(--font-px);
-  font-size: 8px;
-  line-height: 1.5;
-  color: #fff8e8;
-  background: rgba(18, 22, 32, 0.82);
-  border: 1px solid var(--gold);
-  border-radius: 4px;
-  text-align: center;
+/* The Low graphics pop-up after a restart, shown before the world loads (ui/lowGraphicsPrompt.js). */
+#low-gfx {
+  position: fixed;
+  inset: 0;
+  z-index: 100001;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(5, 3, 8, 0.8);
 }
-#crash-note p { margin: 0 0 8px; }
-#crash-note button { margin: 2px 4px; }
-#crash-note #crash-keep {
+#low-gfx .low-gfx-card {
+  max-width: 30em;
+  padding: 16px 18px;
   font-family: var(--font-px);
-  font-size: 8px;
+  font-size: 9px;
+  line-height: 1.6;
+  color: #fff8e8;
+  text-align: center;
+  background: rgba(18, 22, 32, 0.96);
+  border: 2px solid var(--gold);
+  border-radius: 6px;
+}
+#low-gfx b { display: block; margin-bottom: 8px; font-size: 11px; }
+#low-gfx p { margin: 0 0 12px; }
+#low-gfx button { display: block; width: 100%; margin: 6px 0; }
+#low-gfx #low-gfx-keep {
+  font-family: var(--font-px);
+  font-size: 9px;
   color: #fff8e8;
   background: none;
   border: 0;
   text-decoration: underline;
   cursor: pointer;
 }
-#crash-note.hidden {
-  display: none;
-}
+#low-gfx small { display: block; margin-top: 8px; opacity: 0.75; }
 #banner {
   position: absolute;
   left: 0;

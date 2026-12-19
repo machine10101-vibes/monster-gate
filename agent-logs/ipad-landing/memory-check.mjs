@@ -1,5 +1,5 @@
 // iPad memory check: the landing starts light on a device that remembers a full-tour restart; the game page marks
-// what it does, reports a restart, and offers Low graphics on its title screen (only the player's tap lowers them).
+// what it does, reports a restart, and asks in a pop-up before loading whether to use Low (only the tap lowers them).
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 const require = createRequire('/home/user/monster-gate/');
@@ -39,28 +39,59 @@ console.log('\n== game page: normal load');
   check('leaving the page clears the mark', await page.evaluate(() => sessionStorage.getItem('mg-play-run') === null));
   await ctx.close();
 }
-console.log('\n== game page after a restart while entering the world');
+async function game(seed, offer) {
+  const ctx = await browser.newContext({ ...devices['iPad Pro 11'] });
+  await ctx.addInitScript(({ seed, offer }) => {
+    if (sessionStorage.getItem('seeded')) return;
+    sessionStorage.setItem('seeded', '1');
+    if (seed) sessionStorage.setItem('mg-play-run', JSON.stringify({ ...seed, t: Date.now() - 20000 }));
+    if (offer) localStorage.setItem('mg-low-offer', JSON.stringify(offer));
+  }, { seed, offer });
+  const page = await ctx.newPage();
+  await page.goto('http://127.0.0.1:4402/play/', { waitUntil: 'domcontentloaded' });
+  return { ctx, page };
+}
+const popup = (page) => until(page, () => !!document.getElementById('low-gfx'), 60000);
+console.log('\n== game page after a restart while it was still loading');
+{
+  const { ctx, page } = await game({ stage: 'boot' });
+  check('the pop-up asks before anything is built', await popup(page) && await page.evaluate(() => !window.__game));
+  check('the offer waits on the device until answered', await page.evaluate(() => !!localStorage.getItem('mg-low-offer')));
+  if (!process.env.NO_SHOT) await page.screenshot({ path: `${S}/ipad/low-popup.png`, timeout: 120000 }).catch((e) => console.log('screenshot:', e.message));
+  await page.evaluate(() => document.getElementById('low-gfx-low').click());
+  const booted = await until(page, () => !!window.__game?.quality);
+  const after = await page.evaluate(() => ({ q: window.__game?.quality?.id, light: !!window.__game?.lightBoot, saved: localStorage.getItem('mg-quality'), offer: localStorage.getItem('mg-low-offer'), popup: !!document.getElementById('low-gfx') }));
+  check('Use Low graphics: the game is built at Low, saved as the player\'s choice, and the pop-up goes', booted && after.q === 'low' && after.saved === 'low' && after.offer === null && !after.popup, JSON.stringify(after));
+  const reps = await reports();
+  const restart = reps.find((x) => x.note === 'play-restart' && x.stage === 'boot');
+  const answer = reps.find((x) => x.note === 'low-offer');
+  check('World 1 is told of the restart and of the answer', !!restart && !!answer && answer.pick === 'low' && answer.stage === 'boot', JSON.stringify(answer));
+  await ctx.close();
+}
+console.log('\n== an offer still waiting after its mark was written over');
+{
+  const { ctx, page } = await game(null, { stage: 'entering', t: Date.now() - 60000 });
+  check('the pop-up still asks', await popup(page));
+  await page.evaluate(() => document.getElementById('low-gfx-keep').click());
+  const booted = await until(page, () => !!window.__game?.quality);
+  const after = await page.evaluate(() => ({ q: window.__game?.quality?.id, offer: localStorage.getItem('mg-low-offer') }));
+  check('Keep my graphics: High stays and the question is answered', booted && after.q === 'high' && after.offer === null, JSON.stringify(after));
+  await ctx.close();
+}
+console.log('\n== an already-Low player is not asked');
 {
   const ctx = await browser.newContext({ ...devices['iPad Pro 11'] });
   await ctx.addInitScript(() => {
     if (sessionStorage.getItem('seeded')) return;
     sessionStorage.setItem('seeded', '1');
-    sessionStorage.setItem('mg-play-run', JSON.stringify({ stage: 'entering', t: Date.now() - 4000, q: 'high', dpr: 2, px: '1668x2388', tex: 180, geo: 820, calls: 300 }));
+    localStorage.setItem('mg-quality', 'low');
+    localStorage.setItem('mg-quality-choice-v2', '1');
+    sessionStorage.setItem('mg-play-run', JSON.stringify({ stage: 'world', t: Date.now() - 5000, q: 'low' }));
   });
   const page = await ctx.newPage();
   await page.goto('http://127.0.0.1:4402/play/', { waitUntil: 'domcontentloaded' });
-  const shown = await until(page, () => { const el = document.getElementById('crash-note'); return !!el && !el.classList.contains('hidden') && el.offsetHeight > 0; });
-  check('the title screen offers Low graphics', shown);
-  const r = (await reports()).find((x) => x.note === 'play-restart');
-  check('World 1 is told what the page was doing', !!r && r.stage === 'entering' && r.q === 'high' && r.secs >= 4 && r.build === 'abc1234' && r.px === '1668x2388', JSON.stringify(r));
-  const before = await page.evaluate(() => window.__game?.quality?.id);
-  check('nothing is lowered until the player taps', before === 'high', before);
-  if (!process.env.NO_SHOT) await page.screenshot({ path: `${S}/ipad/crash-offer.png`, timeout: 120000 }).catch((e) => console.log('screenshot:', e.message));
-  // A script click: Playwright's own click waits on the software-rendered page's frames for minutes here.
-  await page.evaluate(() => document.getElementById('crash-low').click());
-  await sleep(800);
-  const after = await page.evaluate(() => ({ q: window.__game?.quality?.id, saved: localStorage.getItem('mg-quality'), hidden: document.getElementById('crash-note').classList.contains('hidden') }));
-  check('Use Low graphics sets and keeps Low, and the offer goes', after.q === 'low' && after.saved === 'low' && after.hidden, JSON.stringify(after));
+  const booted = await until(page, () => !!window.__game?.quality);
+  check('no pop-up, the game boots at Low', booted && !(await page.evaluate(() => !!document.getElementById('low-gfx'))) && (await page.evaluate(() => window.__game.quality.id)) === 'low');
   await ctx.close();
 }
 await browser.close();
