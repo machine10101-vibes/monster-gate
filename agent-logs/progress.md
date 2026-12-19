@@ -5619,7 +5619,7 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - `agent-logs/failures.md`: the owner's approval recorded under that entry.
 - Docs and logs only: no game, server or database change, so no World 1 deploy.
 
-## 2026-12-19 — Windward fishing vessels and piers rebuilt in detail (not yet published)
+## 2026-12-19 — Windward fishing vessels and piers rebuilt in detail (#693, Pages published)
 - Request: "Improve on the fishing vessels 3D render details as well as the docks next to them".
 - Before: the two boats at Windward Haven were a brown cylinder under a flat sail, the three piers were one plank-coloured box each on square posts, and the charter vessel at the fishing grounds was the same cylinder stretched 2.2 times under a bare deck box.
 - Change (branch `claude/gifted-ptolemy-eb2tua`):
@@ -5640,4 +5640,11 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
   - Two clients side by side: these are world models built the same on every client, with no per-player state.
   - Frame rate or memory on a tablet. The three cutters and the charter vessel add about 0.5 million vertices to the world's models.
   - The lamps at night after the last changes (an earlier dusk run showed them lit).
-- Deployment: not published. No World 1 deploy needed.
+- Release (2026-12-19):
+  - Branch merged with main first (both logs only had new entries at the end; both kept). After the merge: `npm test` 2290/2290, `npm run build` ok.
+  - PR #693: CI test-and-build and verify passed on `92f1ce14`. Squash-merged as `47c2f666`.
+  - On main: "Build and publish GitHub Pages" run 50487046657 and "World 1 production verification" run 50487046878 passed.
+  - #694 (Admin Balance page) merged right after, so the live build is `769d818`, which includes `47c2f666`.
+  - Checked on `gh-pages` commit `ed673216`: `version.json` is `769d818`; `play/index.html` loads `assets/index-DGg0-0sf.js`, which holds the new cutter and pier code (`cutterSet`, `windwardPier`).
+  - No World 1 deploy: no server change.
+  - Not checked after release: the live site in a browser (monstergate.online is not reachable from this session).
