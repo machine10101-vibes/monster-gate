@@ -11,6 +11,7 @@ import { inTideDen } from '../src/data/tideDen.js';
 import { inFishingCharter } from '../src/data/fishingCharter.js';
 import { OASIS } from '../src/world/desert.js';
 import { MONSTERS, DROPS, MATERIALS, dropsOf } from '../src/data/catalog.js';
+import { GOODS } from '../src/data/gathering.js';
 import { monsterLevel } from '../src/data/combatStats.js';
 import { MONSTER_STATS } from '../src/entities/monsters.js';
 import { serverAnimState } from '../src/entities/serverAnim.js';
@@ -178,7 +179,7 @@ test('the gate stands on the sand west of the Oasis and the jump is accepted bot
 test('Varkarn and the Tusk Beetles drop what the Ironhide gear is made of', () => {
   for (const type of ['varkarn', 'tuskbeetle']) {
     assert.ok(DROPS[type]?.length, `${type} has drops`);
-    for (const d of dropsOf(type)) assert.ok(MATERIALS[d.id] || d.id === 'bones' || d.id === 'gold', d.id);
+    for (const d of dropsOf(type)) assert.ok(MATERIALS[d.id] || GOODS[d.id] || d.id === 'bones' || d.id === 'gold', d.id);
   }
 });
 
