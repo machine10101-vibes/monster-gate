@@ -1,4 +1,5 @@
-// Static server for the built site. MODE=fresh | stale-once (plain / is an old copy; /?fresh= is current) | stale-always.
+// Static server for the built site. MODE=fresh | stale-once (plain / is an old copy; /?fresh= is current) | stale-always
+// | refuse-base (the bundler's helper file is refused, as on the iPad) | refuse-scripts (every script file is refused).
 import http from 'node:http';
 import { readFileSync, existsSync, statSync } from 'node:fs';
 import { join, extname } from 'node:path';
@@ -19,6 +20,8 @@ http.createServer((req, res) => {
     res.writeHead(200, { 'content-type': 'text/html', 'cache-control': 'max-age=600' });
     res.end(old ? stale : current); return;
   }
+  if ((MODE === 'refuse-base' && /^\/assets\/base-/.test(u.pathname)) || (MODE === 'refuse-scripts' && /\.js$/.test(u.pathname))) { log.push(`REFUSED ${u.pathname}`); req.socket.destroy(); return; }
+  if (u.pathname === '/landing-classic.js') log.push(`CLASSIC ${req.url}`);
   let file = join(root, decodeURIComponent(u.pathname));
   if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html');
   if (!existsSync(file)) { log.push(`404 ${u.pathname}`); res.writeHead(404); res.end('not found'); return; }
