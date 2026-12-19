@@ -5375,3 +5375,4 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
   - Hunters 32–96 m apart, where poses arrive at 4 per second.
   - Short effects already running when a hunter walks into view (for example Thousand Cuts): they are not replayed, only lasting zones are.
   - The pet's pounce start ring is still drawn only on the owner's screen.
+- Rule change approved by the owner ("Yes", 2026-12-19): `agent-logs/team-workflow.md` has a new "Long browser checks" section (frozen copy or build, HMR off, no source edits during a run, one browser check at a time). Recorded under the matching entry in `agent-logs/failures.md`.
