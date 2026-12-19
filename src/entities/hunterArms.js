@@ -553,6 +553,166 @@ export function clearAttackGrip(model, gripZ, twoHanded) {
   heldSlot.quaternion.copy(hand.getWorldQuaternion(HAND_ROT).invert().multiply(SHAFT_ROT));
 }
 
+const FREE_POINT = new THREE.Vector3();
+
+/**
+ * Keep a free fist (the off hand working a trick, guarding or drawing the cloak across) out of the chest: the keyed
+ * arm stands unless the fist would sink into the body, and then the arm reaches to the nearest point clear of it,
+ * in front of the chest or out past its side, with the elbow bent to suit.
+ */
+export function clearFreeHand(model) {
+  const { armL, elbowL, offhand, upper, torsoBounds } = model;
+  upper.updateWorldMatrix(true, false);
+  upper.worldToLocal(offhand.getWorldPosition(FREE_POINT));
+  if (!clearTorso(FREE_POINT, torsoBounds, -1)) return false;
+  limitReach(FREE_POINT, armL.position, (Math.abs(elbowL.position.y) + armGripOffset(offhand).length()) * 0.99);
+  clearTorso(FREE_POINT, torsoBounds, -1);
+  solveArm(armL, elbowL, offhand, FREE_POINT.sub(armL.position), 1, -1);
+  return true;
+}
+
+const SHAFT_ORIGIN = new THREE.Vector3();
+const SHAFT_DIR = new THREE.Vector3();
+const SHAFT_TRY = new THREE.Vector3();
+const SHAFT_BEST = new THREE.Vector3();
+const SHAFT_PICK = new THREE.Vector3();
+const SHAFT_AT = new THREE.Vector3();
+const SHAFT_PICK_AT = new THREE.Vector3();
+const SHAFT_GUIDE = new THREE.Vector3();
+const SHAFT_U = new THREE.Vector3();
+const SHAFT_V = new THREE.Vector3();
+const SHAFT_AXIS = new THREE.Vector3();
+const SHAFT_LO = new THREE.Vector3();
+const SHAFT_HI = new THREE.Vector3();
+const SHAFT_TURN = new THREE.Quaternion();
+const SHAFT_UPPER = new THREE.Quaternion();
+const SHAFT_HAND = new THREE.Quaternion();
+const SHAFT_CLEAR = 0.04;
+// The few centimetres of shaft at the fist go where the hand goes (clearAttackGrip).
+const SHAFT_FIST = 0.1;
+const SHAFT_AXES = 16;
+const SHAFT_STEP = 0.035;
+const SHAFT_MAX_TURN = 1.4;
+const SHAFT_MIN_RISE = 0.3;
+// From the chest's frame to the hunter's, upright whatever the lean (set by clearStaffShaft).
+const SHAFT_LIFT = new THREE.Quaternion();
+const SHAFT_RISE = new THREE.Vector3();
+const riseOf = (d) => SHAFT_RISE.copy(d).applyQuaternion(SHAFT_LIFT).y;
+
+const AXIS_KEYS = ['x', 'y', 'z'];
+
+/** Whether the shaft from `t0` to `t1` along `d` from `o` passes through the box from `lo` to `hi` (slab test). */
+function shaftCrosses(o, d, t0, t1, lo, hi) {
+  let a = t0;
+  let b = t1;
+  for (const k of AXIS_KEYS) {
+    if (Math.abs(d[k]) < 1e-9) {
+      if (o[k] < lo[k] || o[k] > hi[k]) return false;
+      continue;
+    }
+    const p = (lo[k] - o[k]) / d[k];
+    const q = (hi[k] - o[k]) / d[k];
+    a = Math.max(a, Math.min(p, q));
+    b = Math.min(b, Math.max(p, q));
+    if (a > b) return false;
+  }
+  return true;
+}
+const shaftBlocked = (o, d, footLen, tipLen, lo, hi) =>
+  (footLen > SHAFT_FIST && shaftCrosses(o, d, -footLen, -SHAFT_FIST, lo, hi)) || (tipLen > SHAFT_FIST && shaftCrosses(o, d, SHAFT_FIST, tipLen, lo, hi));
+
+/**
+ * The smallest turn of `d` about the fist at `o` that clears the body box, if it is less than `limit`
+ * (Infinity when there is none). The clear line found is left in SHAFT_BEST.
+ */
+function nearestClearTurn(o, d, footLen, tipLen, lo, hi, limit, guide) {
+  if (!shaftBlocked(o, d, footLen, tipLen, lo, hi) && guide(o, d)) {
+    SHAFT_BEST.copy(d);
+    return 0;
+  }
+  // Two directions square to the shaft; each try turns it by `turn` about an axis between them.
+  SHAFT_U.set(Math.abs(d.x) < 0.9 ? 1 : 0, Math.abs(d.x) < 0.9 ? 0 : 1, 0).cross(d).normalize();
+  SHAFT_V.crossVectors(d, SHAFT_U);
+  // A raised head is not brought down level to clear the body: a staff is worked head up, never couched like a spear.
+  const rise = Math.min(riseOf(d), SHAFT_MIN_RISE);
+  for (let turn = SHAFT_STEP; turn <= SHAFT_MAX_TURN && turn < limit; turn += SHAFT_STEP) {
+    const c = Math.cos(turn);
+    const s = Math.sin(turn);
+    let bestX = Infinity;
+    for (let i = 0; i < SHAFT_AXES; i++) {
+      const a = (i / SHAFT_AXES) * Math.PI * 2;
+      SHAFT_AXIS.copy(SHAFT_U).multiplyScalar(Math.cos(a)).addScaledVector(SHAFT_V, Math.sin(a));
+      SHAFT_TRY.crossVectors(SHAFT_AXIS, d).multiplyScalar(s).addScaledVector(d, c);
+      if (riseOf(SHAFT_TRY) < rise || shaftBlocked(o, SHAFT_TRY, footLen, tipLen, lo, hi) || !guide(o, SHAFT_TRY)) continue;
+      // Of the clear lines this far round, the one with the foot furthest out on the staff side.
+      if (SHAFT_TRY.x < bestX) {
+        bestX = SHAFT_TRY.x;
+        SHAFT_BEST.copy(SHAFT_TRY);
+      }
+    }
+    if (bestX < Infinity) return turn;
+  }
+  return Infinity;
+}
+
+// What carrying the fist out to the side costs against turning the shaft, in radians per metre.
+const SHAFT_SHIFT_COST = 1.4;
+const SHAFT_SHIFTS = [0, 0.03, 0.06, 0.09, 0.12, 0.15, 0.18, 0.21, 0.24, 0.27, 0.3];
+
+/**
+ * Keep a staff's shaft out of the body. With the grip low on the shaft for a cast, a head pitched out at the target
+ * sends the length below the fist back through the belly. As a hunter would, the fist is carried out toward the
+ * staff-hand hip so the shaft runs past it, and the shaft is turned about the fist, as little as both together take,
+ * onto the nearest line that misses the body: past a hip or below the robe, the foot preferring the staff side.
+ * `footZ` and `tipZ` are the shaft's ends in the held slot's frame, which is centred on the fist; with the second hand
+ * on the shaft at `guideZ`, only a line it can still reach will do.
+ */
+export function clearStaffShaft(model, footZ, tipZ, guideZ = null) {
+  const { upper, armR, elbowR, armL, elbowL, heldSlot, hand, offhand, torsoBounds: tb } = model;
+  heldSlot.updateWorldMatrix(true, false);
+  upper.updateWorldMatrix(true, false);
+  upper.worldToLocal(heldSlot.getWorldPosition(SHAFT_ORIGIN));
+  upper.getWorldQuaternion(SHAFT_UPPER);
+  model.root.getWorldQuaternion(SHAFT_LIFT).invert().multiply(SHAFT_UPPER);
+  heldSlot.getWorldQuaternion(SHAFT_HAND);
+  SHAFT_DIR.copy(LOCAL_FORWARD).applyQuaternion(SHAFT_HAND).applyQuaternion(BODY_ROT.copy(SHAFT_UPPER).invert());
+  SHAFT_LO.set(tb.min.x - SHAFT_CLEAR, tb.min.y - 0.02, tb.min.z - SHAFT_CLEAR);
+  SHAFT_HI.set(tb.max.x + SHAFT_CLEAR, tb.max.y + 0.03, tb.max.z + SHAFT_CLEAR);
+  const footLen = -footZ;
+  if (!shaftBlocked(SHAFT_ORIGIN, SHAFT_DIR, footLen, tipZ, SHAFT_LO, SHAFT_HI)) return false;
+  const reach = (Math.abs(elbowR.position.y) + armGripOffset(hand).length()) * 0.98;
+  const guideReach = (Math.abs(elbowL.position.y) + armGripOffset(offhand).length()) * 0.97;
+  const guide = guideZ === null ? () => true : (o, d) => SHAFT_GUIDE.copy(d).multiplyScalar(guideZ).add(o).distanceTo(armL.position) <= guideReach;
+  let bestCost = Infinity;
+  let bestShift = 0;
+  for (const shift of SHAFT_SHIFTS) {
+    const spent = shift * SHAFT_SHIFT_COST;
+    if (spent >= bestCost) break;
+    SHAFT_AT.copy(SHAFT_ORIGIN);
+    SHAFT_AT.x += shift;
+    if (shift > 0) limitReach(SHAFT_AT, armR.position, reach);
+    // A fist still inside the body (it is cleared first) leaves no line to find.
+    if (SHAFT_AT.x > SHAFT_LO.x && SHAFT_AT.x < SHAFT_HI.x && SHAFT_AT.y > SHAFT_LO.y && SHAFT_AT.y < SHAFT_HI.y && SHAFT_AT.z > SHAFT_LO.z && SHAFT_AT.z < SHAFT_HI.z) continue;
+    const turn = nearestClearTurn(SHAFT_AT, SHAFT_DIR, footLen, tipZ, SHAFT_LO, SHAFT_HI, bestCost - spent, guide);
+    if (turn + spent < bestCost) {
+      bestCost = turn + spent;
+      bestShift = shift;
+      SHAFT_PICK.copy(SHAFT_BEST);
+      SHAFT_PICK_AT.copy(SHAFT_AT);
+    }
+  }
+  // Better the second hand short of the shaft than the shaft through the body.
+  if (bestCost === Infinity) return guideZ !== null && clearStaffShaft(model, footZ, tipZ, null);
+  if (bestShift > 0) solveArm(armR, elbowR, hand, SHAFT_PICK_AT.sub(armR.position), 1, 1);
+  // Turn the slot in the world by the body-frame turn, then hand it back in the fist's frame.
+  SHAFT_TURN.setFromUnitVectors(SHAFT_DIR, SHAFT_PICK.normalize());
+  SHAFT_TURN.premultiply(SHAFT_UPPER).multiply(BODY_ROT.copy(SHAFT_UPPER).invert());
+  SHAFT_HAND.premultiply(SHAFT_TURN);
+  heldSlot.quaternion.copy(hand.getWorldQuaternion(HAND_ROT).invert().multiply(SHAFT_HAND));
+  heldSlot.updateMatrixWorld(true);
+  return true;
+}
+
 const CARRY_TARGET = new THREE.Vector3();
 const CARRY_ROT = new THREE.Quaternion();
 const CARRY_HAND = new THREE.Quaternion();

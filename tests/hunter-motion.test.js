@@ -71,6 +71,26 @@ test('a planted foot keeps pace with the ground at a walk and at a run', () => {
   }
 });
 
+test('at a walk and at a run the lower foot stays on the floor: a heel strike or a toe-off does not dip it under', () => {
+  const box = new THREE.Box3();
+  for (const speed of [1.41, 2.35, 4.7, 6.2]) {
+    const player = newPlayer();
+    run(player, 1, speed);
+    let sink = 0;
+    let highest = -1;
+    for (let i = 0; i < 180; i++) {
+      run(player, DT, speed);
+      player.obj.updateMatrixWorld(true);
+      const floor = player.obj.position.y;
+      const low = Math.min(box.setFromObject(player.model.ankleL).min.y, box.setFromObject(player.model.ankleR).min.y) - floor;
+      sink = Math.min(sink, low);
+      highest = Math.max(highest, low);
+    }
+    assert.ok(sink > -0.015, `the lower foot sinks ${sink.toFixed(3)} into the floor at speed ${speed}`);
+    assert.ok(highest < 0.03, `the lower foot floats ${highest.toFixed(3)} above the floor at speed ${speed}`);
+  }
+});
+
 test('the hunter stands with a narrow gap between the legs, armoured or not', () => {
   for (const armor of [{}, { legs: 'iron', boots: 'iron' }]) {
     const player = newPlayer();

@@ -5859,3 +5859,56 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - Merged #711 (squash 5142f6a6) to main after merging the latest main into the branch and re-running checks: `npm test` 2314/2314, `npm run build` ok, server tests 286/286, `node server/scripts/smoke.mjs` ok.
 - What players get: on touch phones the Storage Crate window is compact (smaller help, search, chips and tabs, packed items, each side scrolls on its own, side by side when the phone is on its side, storage box visible below carried items when upright). Fixes the #700 regression that stacked carried items in one column in the vault on touch phones.
 - Publishing: Pages run 50499317378 success, World 1 verification run 50499317418 success. CSS only (src/style.css and agent-logs): no World 1 Render deploy or Supabase edge function redeploy needed.
+
+
+## 2026-12-19 — Mage and rogue animation pass: feet, knees, arms, hands and weapons in every skill and chain
+- Request: "go over all of the movement animations and skills for the mage and the rouge … arms are bending correctly legs are bending correctly torsos are leaning … hands and feet are also moving correctly".
+- How it was reviewed:
+  - `agent-logs/mage-rogue-anim/poses.mjs` played all 17 mage skills × wand, tome and dark staff, all 17 rogue skills, and the basic chain with each weapon. That makes 54 mage and 20 rogue moves, each frame-stepped in the real game. Each move got a front and a side contact sheet, plus joint, foot and weapon numbers for main and this branch.
+  - `live.mjs` played the core loop with real key presses.
+  - Evidence: `agent-logs/mage-rogue-anim/README.md` (per-move table) and `compare/` (10 before/after images).
+- What was wrong on main:
+  - Feet went through the floor in every rogue move (worst 22 cm, Vanish) and in 44 of 54 mage moves (worst 17 cm, Thunderclap's kneel).
+  - Fists sat inside the chest: worst 14 cm (Kidney Shot), and in 19 mage and 9 rogue moves by more than 3 cm.
+  - Once the feet were planted, the staff shaft went through the body in 15 mage moves, and weapons went under the floor (Ambush's dagger, the sword chain's finisher, Thunderclap's wand).
+  - Feet also sank 6–10 cm at a walk and at a run (older than this branch).
+- Changes (shared hunter rig, so remote hunters get the same fixes; camp figures and catalog portraits are static poses, so they are unchanged):
+  - New `src/entities/hunterFeet.js`. Standing, casting or swinging, both feet stay on the floor whatever the stance. The hip rests on the longer leg and each knee bends or straightens until its foot is down. A knee raised on purpose, about 30 cm short of the floor, stays up. A thigh comes no higher than level with the hip. The ankle sits flat.
+  - `player.js`:
+    - On every grounded frame, the lower sole cannot pass through the floor, at a walk and at a run too. A hop, a leap and a roll still leave the ground.
+    - The free hand is moved out of the chest (`clearFreeHand`).
+    - The staff shaft is turned, by the smallest angle, so it misses the body, with the fist allowed out toward the hip (`clearStaffShaft`).
+    - A held weapon stops at the ground instead of passing into it (`keepHeldOffFloor`).
+  - Poses:
+    - Stealth: cloak arm up, blade reversed and tucked back.
+    - Vanish: cloak arm raised across the face, then the kneel.
+    - Ambush and Death Mark: the plunge kept low, with the body behind it, stopping above the ground.
+    - Kidney Shot: the hook kept out of the chest.
+    - Crippling Poison: both hands up off the chest.
+    - Thunderclap: the wand is not driven into the floor.
+    - Sword and hammer chain finishers stop at the floor. These chains are shared with warriors and paladins; their spot check (Execute, Earthquake, Whirlwind, Avenger's Shield, Disenchant, greatsword chain) was clean.
+- Results (worst frame, main → branch):
+
+  | Class | Measure | main | branch |
+  |---|---|---|---|
+  | Mage | foot sink | 17.3 cm | 0.2 cm |
+  | Mage | fist in chest | 11.2 cm | 6.0 cm |
+  | Mage | shaft through body (main with feet fixed) | 14.7 cm | 0 |
+  | Rogue | foot sink | 22.3 cm | 1.5 cm |
+  | Rogue | fist in chest | 13.9 cm | 1.6 cm |
+  | Rogue | weapon under floor (main with feet fixed) | 31.1 cm | 0 |
+  | Walk / run | lower foot sink | 5.7–10.1 cm | 0.3–0.6 cm |
+
+  - The mage's 6 cm is the left fist holding the staff in front of the chest.
+  - The rogue's remaining 5 cm blade is the sword chain's backhand, shared with warriors.
+- Tests: new `tests/hunter-feet.test.js` (6), `tests/hunter-clearance.test.js` (3) and a gait test in `tests/hunter-motion.test.js`, which fails on main (`sinks -0.056 … at speed 1.41`).
+- Verification (this branch, 2026-12-19):
+  - `npm run build`: ok.
+  - `npm test`: 2322/2322 after merging main `76aad7fb` (2319/2319 on `08099bbf`, 2287/2287 before the first rebase).
+  - `node server/scripts/smoke.mjs`: smoke ok, before and after the rebase.
+  - Live check (`live.mjs`) as a mage and as a rogue in Oakhollow: idle, walk, turn, stop, sword chain, roll and first skill ran with no page errors, and the lower foot stayed within 1 cm of the floor. The chain finisher's leap leaves the ground on purpose. The same numbers on main showed the walk and attack sinks.
+  - Not run: `npm run test:persistence` (no persistence change).
+  - Not checked by hand: quest progress and village interactions. This change touches only pose code (`player.js` pose and arm rig, `hunterArms.js`, `hunterFeet.js`, `skillPoses.js`, `attackCombos.js`); the unit suite covers those systems.
+  - Not checked: other classes' every skill, mounted riding, a real phone.
+- Failures and retries: `agent-logs/failures.md`, "Mage and rogue animation pass" (9 iterations). Its reflection proposes one rule for owner approval; not applied.
+- Commit and PR: branch `claude/mage-rogue-anim-1797679011`, see `git log`. Deployment: not published (waiting for "merge and publish"). Client only; no World 1 or admin change.

@@ -757,7 +757,7 @@ export const SKILL_POSES = {
     // Both hands high and open, palms facing; then brought down together and struck flat on the ground.
     keys: [
       [0, { armR: -2.85, eR: 0.5, armRz: -0.25, armL: -2.85, eL: 0.5, armLz: 0.25, oL: 1, xL: 0.2, tL: 0, head: -0.35, lean: -0.15, hop: 0.1, lv: 1, wp: -1.5, oR: 1, xR: 0.2, tR: 0 }],
-      [0.13, { armR: -0.55, eR: 0.15, armL: -0.55, eL: 0.15, armLz: 0, ...PRESS, crouch: 0.26, lean: 0.34, legL: -0.6, legR: 0.55, head: 0.25, hop: 0, wp: 0.9, ...PRESS_R }],
+      [0.13, { armR: -0.55, eR: 0.15, armL: -0.55, eL: 0.15, armLz: 0, ...PRESS, crouch: 0.26, lean: 0.34, legL: -0.6, legR: 0.55, head: 0.25, hop: 0, wp: 0.12, ...PRESS_R }],
       [0.5, { armR: -0.5, eR: 0.2, armL: -0.5, eL: 0.2, crouch: 0.24, lean: 0.3, legL: -0.58, legR: 0.52 }],
       [1, { ...SETTLE, armRz: 0, armLz: 0 }],
     ],
@@ -1028,8 +1028,8 @@ export const SKILL_POSES = {
     dur: 0.6,
     keys: [
       [0, { crouch: 0.04, lean: 0.02, head: -0.05, armL: -0.9, eL: 0.6, armLz: -0.7, armR: -0.5, eR: 0.5, armRz: 0.3, yaw: 0.2, legL: 0.1, legR: -0.1 }],
-      [0.22, { crouch: 0.3, lean: 0.34, head: 0.3, armL: -1.35, eL: 1.9, armLz: 0.55, armR: 0.25, eR: 1.1, armRz: 0, yaw: -0.3, legL: -0.55, legR: 0.5 }],
-      [0.68, { crouch: 0.28, lean: 0.3, head: 0.24, armL: -1.3, eL: 1.85, armLz: 0.5, armR: 0.2, eR: 1.0, yaw: -0.24, legL: -0.5, legR: 0.46 }],
+      [0.22, { crouch: 0.3, lean: 0.34, head: 0.3, armL: -1.7, eL: 1.2, armLz: 0.55, armR: 0.25, eR: 1.1, armRz: 0, yaw: -0.3, legL: -0.55, legR: 0.5, lv: 1, wp: 2.95 }],
+      [0.68, { crouch: 0.28, lean: 0.3, head: 0.24, armL: -1.65, eL: 1.2, armLz: 0.5, armR: 0.2, eR: 1.0, yaw: -0.24, legL: -0.5, legR: 0.46, lv: 1, wp: 2.95 }],
       [1, R_REST],
     ],
   },
@@ -1060,8 +1060,8 @@ export const SKILL_POSES = {
     dur: 0.75,
     keys: [
       [0, { armR: -2.9, eR: 0.75, armRz: 0.1, armL: -1.35, eL: 0.5, armLz: 0, lean: -0.22, yaw: 0.35, hop: 0.12, crouch: 0, legL: 0.1, legR: -0.05, head: -0.12, lv: 1, wp: 0.9 }],
-      [0.14, { armR: -0.8, eR: 0.3, armRz: -0.1, armL: 0.2, eL: 0.9, lean: 0.52, yaw: -0.3, hop: 0, crouch: 0.2, legL: -0.62, legR: 0.52, head: 0.26, wp: 1.35 }],
-      [0.46, { armR: -0.76, eR: 0.36, lean: 0.46, yaw: -0.24, crouch: 0.18, legL: -0.58, legR: 0.5, head: 0.22, lv: 1, wp: 1.3 }],
+      [0.14, { armR: -0.9, eR: 0.3, armRz: -0.1, armL: 0.2, eL: 0.9, lean: 0.49, yaw: -0.3, hop: 0, crouch: 0.17, legL: -0.62, legR: 0.52, head: 0.24, wp: 1.26 }],
+      [0.46, { armR: -0.88, eR: 0.36, lean: 0.46, yaw: -0.24, crouch: 0.16, legL: -0.58, legR: 0.5, head: 0.22, lv: 1, wp: 1.22 }],
       [0.66, { armR: -0.8, eR: 0.8, armL: -0.3, eL: 0.7, lean: 0.2, crouch: 0.1, legL: -0.3, legR: 0.3, head: 0.08, lv: 0.6, wp: 0.6 }],
       [1, R_REST],
     ],
@@ -1082,8 +1082,8 @@ export const SKILL_POSES = {
     dur: 0.64,
     keys: [
       [0, { armR: 0.3, eR: 1.3, armRz: 0.65, armL: -1.1, eL: 1.4, armLz: 0.1, yaw: 0.62, lean: 0.08, crouch: 0.16, legL: -0.25, legR: 0.25, head: 0.1, lv: 1, wp: 0.1, wy: -0.3 }],
-      [0.15, { armR: -0.95, eR: 1.2, armRz: -0.45, armL: -0.5, eL: 1.0, armLz: -0.2, yaw: -0.66, lean: 0.3, crouch: 0.24, legL: -0.6, legR: 0.5, head: 0.16, wp: 0.05, wy: 0.75 }],
-      [0.38, { armR: -0.9, eR: 1.1, armRz: -0.55, yaw: -0.74, lean: 0.26, crouch: 0.22, lv: 1, wy: 0.85 }],
+      [0.15, { armR: -1.05, eR: 1.04, armRz: -0.4, armL: -0.5, eL: 1.0, armLz: -0.2, yaw: -0.66, lean: 0.3, crouch: 0.24, legL: -0.6, legR: 0.5, head: 0.16, wp: 0.05, wy: 0.62 }],
+      [0.38, { armR: -1.0, eR: 1.0, armRz: -0.45, yaw: -0.74, lean: 0.26, crouch: 0.22, lv: 1, wy: 0.68 }],
       [0.6, { armR: -0.6, eR: 0.9, armRz: -0.1, armL: -0.5, eL: 0.7, yaw: -0.3, lean: 0.12, crouch: 0.1, legL: -0.3, legR: 0.3, head: 0.04, wy: 0.3, lv: 0.6 }],
       [1, R_REST],
     ],
@@ -1112,8 +1112,8 @@ export const SKILL_POSES = {
   cripplingpoison: {
     dur: 0.8,
     keys: [
-      [0, { armL: -1.05, eL: 1.5, armLz: 0.3, ...CUP, armR: -1.15, eR: 1.7, armRz: -0.6, lean: 0.1, head: 0.3, yaw: 0.2, crouch: 0.05, legL: 0, legR: 0, lv: 1, wp: 0.1, wy: 1.3 }],
-      [0.38, { armR: -1.0, eR: 1.15, armRz: 0.5, armL: -1.05, eL: 1.5, armLz: 0.3, oL: 1, yaw: -0.25, head: 0.26, wy: 0.9, wp: 0 }],
+      [0, { armL: -1.35, eL: 1.3, armLz: 0.3, ...CUP, armR: -1.35, eR: 1.4, armRz: -0.6, lean: 0.1, head: 0.3, yaw: 0.2, crouch: 0.05, legL: 0, legR: 0, lv: 1, wp: 0.1, wy: 1.3 }],
+      [0.38, { armR: -1.15, eR: 1.0, armRz: 0.5, armL: -1.35, eL: 1.3, armLz: 0.3, oL: 1, yaw: -0.25, head: 0.26, wy: 0.9, wp: 0 }],
       [0.54, { armR: -1.95, eR: 0.6, armRz: 0.2, armL: -0.7, eL: 0.9, armLz: 0, oL: 0, lean: -0.04, head: -0.08, yaw: -0.1, wy: 0, wp: -1.25 }],
       [0.72, { armR: -1.85, eR: 0.7, lv: 1, wp: -1.2 }],
       [1, R_REST],
@@ -1171,9 +1171,9 @@ export const SKILL_POSES = {
     dur: 0.6,
     keys: [
       [0, { armL: -1.6, eL: 0.4, armLz: -0.9, armR: -0.5, eR: 0.7, armRz: 0.1, yaw: -0.3, lean: -0.06, crouch: 0.02, legL: 0.1, legR: -0.1, head: -0.05 }],
-      [0.2, { armL: -1.55, eL: 1.6, armLz: 0.75, yaw: 0.5, lean: 0.1, crouch: 0.12, head: 0.2, legL: -0.3, legR: 0.3 }],
-      [0.42, { armL: -1.3, eL: 1.9, armLz: 0.6, armR: 0.3, eR: 0.9, yaw: 0.36, lean: 0.4, crouch: 0.36, head: 0.36, legL: -0.9, legR: 0.8 }],
-      [0.7, { armL: -1.25, eL: 1.85, crouch: 0.34, lean: 0.36, head: 0.32, legL: -0.88, legR: 0.78 }],
+      [0.2, { armL: -2.7, eL: 1.4, armLz: 0.75, yaw: 0.5, lean: 0.1, crouch: 0.12, head: 0.2, legL: -0.3, legR: 0.3 }],
+      [0.42, { armL: -2.5, eL: 1.55, armLz: 0.6, armR: 0.3, eR: 0.9, yaw: 0.36, lean: 0.4, crouch: 0.36, head: 0.36, legL: -0.9, legR: 0.8 }],
+      [0.7, { armL: -2.45, eL: 1.55, crouch: 0.34, lean: 0.36, head: 0.32, legL: -0.88, legR: 0.78 }],
       [1, R_REST],
     ],
   },
@@ -1185,8 +1185,8 @@ export const SKILL_POSES = {
       [0, { armR: -1.6, eR: 0.05, armRz: 0, armL: 0.3, eL: 0.6, armLz: -0.2, yaw: -0.35, lean: 0.06, crouch: 0.04, legL: 0.25, legR: -0.3, head: 0.05, hop: 0, lv: 1, wp: 0 }],
       [0.07, { armR: -1.62, eR: 0.04, yaw: -0.38, lean: 0.08, wp: 0 }],
       [0.13, { armR: -2.9, eR: 0.7, armRz: 0.1, armL: -1.3, eL: 0.5, armLz: 0, yaw: 0.35, lean: -0.24, crouch: 0, legL: 0.1, legR: -0.05, head: -0.14, hop: 0.16, wp: 0.9 }],
-      [0.19, { armR: -0.75, eR: 0.3, armRz: -0.1, armL: 0.2, eL: 0.9, yaw: -0.32, lean: 0.56, crouch: 0.24, legL: -0.66, legR: 0.56, head: 0.28, hop: 0, wp: 1.4 }],
-      [0.52, { armR: -0.72, eR: 0.36, lean: 0.5, yaw: -0.26, crouch: 0.22, legL: -0.62, legR: 0.52, head: 0.24, lv: 1, wp: 1.35 }],
+      [0.19, { armR: -0.9, eR: 0.3, armRz: -0.1, armL: 0.2, eL: 0.9, yaw: -0.32, lean: 0.5, crouch: 0.17, legL: -0.66, legR: 0.56, head: 0.26, hop: 0, wp: 1.26 }],
+      [0.52, { armR: -0.88, eR: 0.36, lean: 0.47, yaw: -0.26, crouch: 0.16, legL: -0.62, legR: 0.52, head: 0.24, lv: 1, wp: 1.22 }],
       [0.7, { armR: -0.8, eR: 0.8, armL: -0.3, eL: 0.7, lean: 0.2, crouch: 0.1, legL: -0.3, legR: 0.3, head: 0.08, lv: 0.6, wp: 0.6 }],
       [1, R_REST],
     ],
