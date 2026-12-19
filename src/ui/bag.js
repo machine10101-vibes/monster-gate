@@ -1,3 +1,4 @@
+import { MOUNTS } from '../data/mounts.js';
 import { GEAR, MATERIAL_ORDER, MATERIALS, SLOT_LABEL, isToolGear, setById } from '../data/catalog.js';
 import { buryXp } from '../data/skillXp.js';
 import { STYLE_LABEL } from '../data/skills.js';
@@ -535,7 +536,7 @@ function collect(game) {
         action = 'Unlock mount';
         run = (paint) => {
           if (!game.progress.unlockMount(id)) return;
-          game.hud.toast('Battle Raptor unlocked! Choose it at the Gilantre stable.', 3200);
+          game.hud.toast(`${MOUNTS[g.mount].name} unlocked! Choose it at the Gilantre stable.`, 3200);
           paint();
         };
       }

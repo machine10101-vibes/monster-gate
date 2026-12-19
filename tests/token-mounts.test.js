@@ -20,7 +20,7 @@ const src = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const TOKENS = ['dash', 'solana', 'klever', 'cronos'];
 
 test('the stable sells four token warhorses after the bay and the alpha: 100 of each, $10, in its own token only', () => {
-  assert.deepEqual(MOUNT_ORDER, ['horse', 'alpha', ...TOKENS, 'battleraptor']);
+  assert.deepEqual(MOUNT_ORDER, ['horse', 'alpha', ...TOKENS, 'battleraptor', 'battlebeetle']);
   assert.deepEqual(Object.keys(MOUNTS), MOUNT_ORDER, 'every mount is listed once');
   for (const id of TOKENS) {
     const m = MOUNTS[id];

@@ -229,6 +229,7 @@ export const DROPS = {
     { id: 'varkarntusk', chance: 0.65, qty: [1, 2], rate: 'Uncommon' },
     { id: 'rubyfacet', chance: 0.45, qty: [1, 2], rate: 'Rare' },
     { id: 'veincrystal', chance: 0.16, qty: [1, 1], rate: 'Very rare' },
+    { id: 'beetlewhistle', chance: 0.005, qty: [1, 1], rate: 'Mount · 0.5%' },
   ],
   tuskbeetle: [
     { id: 'beetleshell', chance: 0.85, qty: [1, 3], rate: 'Common' },
