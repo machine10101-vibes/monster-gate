@@ -5817,6 +5817,25 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
   - No World 1 deploy: no server change.
   - Not checked after release: the live site in a browser.
 
+- Deployment: not published. No server change.
+
+## 2026-12-19 — iPad: Low graphics offered in a pop-up, chosen by the player
+- Request: "No the switch should always be done manually with a pop-up option fix this then merge and publish". Before that: "I did not have to tap low graphics button it is still looping once I hit world 1".
+- Evidence (World 1 `[client-error]` reports, builds ec80742/ec2ccc7/08099bb, all High, dpr 2, 2388x1426):
+  - `play-restart` at stage `entering` about 2 s after the World 1 tap (13:06, 13:26, 13:39 UTC).
+  - `play-restart` at stage `boot`, during loading, after 19–45 s (13:25, 13:27, 13:35, 13:38).
+  - `play-restart` at stage `title` after about 75 s (13:31, 13:34).
+  - The #697 title-screen offer was never shown: it only followed `entering`/`world` restarts, and the next load's `boot` mark overwrote that stage.
+- Change (branch `claude/low-graphics-popup-1797687938`):
+  - Any restart of the game page now leaves an offer waiting on the device (localStorage `mg-low-offer`), unless the player is already on Low.
+  - Before the game loads, a pop-up asks: "Use Low graphics" or "Keep my graphics" (`src/ui/lowGraphicsPrompt.js`). Nothing changes until the player taps. Low is saved as the player's own choice; Keep leaves graphics as they were. The offer is cleared either way.
+  - Each answer sends a `low-offer` report (pick, stage, build) to World 1's log.
+  - The title-screen `#crash-note` is removed. `chooseBootQuality` still never lowers graphics by itself.
+- Verification:
+  - `npm run build` ok. `npm test` 2311/2311. `cd server && npm test` 286/286. `node server/scripts/smoke.mjs` ok. `node tests/quest-check.mjs` exit 0.
+  - Browser check (`agent-logs/ipad-landing/memory-check.mjs`, output `memory-check-run.txt`, picture `low-popup.png`), 12 checks passed: remembered light tour; normal load with no pop-up; restart while loading shows the pop-up before the game starts, Low tap gives quality low and saves it, both reports sent; a waiting offer answered Keep stays High; a Low player sees no pop-up.
+- Not checked: a real iPad. Low is not yet proven to keep World 1 running there; the next `low-offer` and `play-restart` reports will tell.
+
 
 ## 2026-12-19 — Item drops for the Orc Warrior and the Orc Warlock (not yet published)
 - Request: "Add item drops for the orc warrior and warlock any weapons or armor should be a very low chance".
