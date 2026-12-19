@@ -401,6 +401,21 @@ function potionBottle(kind) {
   return [M, 0.035, half, 0, half];
 }
 
+function tuskWhistle(band, gem) {
+  const M = new VoxelModel(18, 19, 10);
+  for (let y = 0; y < 18; y++) {
+    const r = Math.min(3.6, 0.6 + y * 0.29);
+    const cx = 5 + 7 * (1 - y / 17) ** 3;
+    for (let x = 0; x < 18; x++) for (let z = 0; z < 10; z++) {
+      if (Math.hypot(x - cx, z - 5) > r) continue;
+      const c = [8, 9, 14, 16].includes(y) ? 0xf8b648 : y > 9 ? band : 0xf9ddb1;
+      M.set(x, y, z, J(c, x, y, z, 17, 0.08));
+    }
+  }
+  M.set(5, 12, 9, gem);
+  return [M, 0.07, 8, 0, 5];
+}
+
 /** Two crossed bones: what every monster leaves behind. */
 function bonesModel() {
   const M = new VoxelModel(20, 8, 16);
@@ -1147,20 +1162,8 @@ const GOODS_MODELS = {
   ...Object.fromEntries(SPECIAL_ORE_LIST.map((ore) => [ore.ore, () => oreChunk(ore.id)])),
   ...Object.fromEntries(PRECIOUS_LIST.map((p) => [p.ore, () => oreChunk(p.id)])),
   coal: () => oreChunk('coal'),
-  raptorwhistle: () => {
-    const M = new VoxelModel(18, 19, 10);
-    for (let y = 0; y < 18; y++) {
-      const r = Math.min(3.6, 0.6 + y * 0.29);
-      const cx = 5 + 7 * (1 - y / 17) ** 3;
-      for (let x = 0; x < 18; x++) for (let z = 0; z < 10; z++) {
-        if (Math.hypot(x - cx, z - 5) > r) continue;
-        const c = [8, 9, 14, 16].includes(y) ? 0xf8b648 : y > 9 ? 0x125253 : 0xf9ddb1;
-        M.set(x, y, z, J(c, x, y, z, 17, 0.08));
-      }
-    }
-    M.set(5, 12, 9, 0x61ffde);
-    return [M, 0.07, 8, 0, 5];
-  },
+  beetlewhistle: () => tuskWhistle(0x681c36, 0xff3456),
+  raptorwhistle: () => tuskWhistle(0x125253, 0x61ffde),
   bones: bonesModel,
   potion_medium: () => potionBottle('potion_medium'),
   potion_large: () => potionBottle('potion_large'),
@@ -1509,3 +1512,4 @@ export function goodsVoxels(id) {
   const out = fn();
   return Array.isArray(out) ? out : GOODS_MODELS.__debug_pouch();
 }
+

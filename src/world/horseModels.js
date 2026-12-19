@@ -1,3 +1,5 @@
+import { buildTuskBeetle, tuskBeetleKind } from '../entities/varkarnModel.js';
+import { animate as animateBeetle } from '../entities/tuskbeetleAI.js';
 import { buildSickleRaptor, raptorKind } from '../entities/sobekarModel.js';
 import { animate as animateSickle } from '../entities/sickleRaptorAI.js';
 import * as THREE from 'three';
@@ -20,7 +22,7 @@ import { CREST, CREST_KINDS, CREST_LOOKS, GLOW, crestGeometry } from './horseCre
  * Design space: +z forward, +y up, x > 0 is the horse's left, hooves on y = 0. The saddle's seat sits at z = 0, so a
  * hunter standing at the horse's origin is sitting in the saddle.
  */
-export const HORSE_KINDS = ['horse', 'alpha', ...CREST_KINDS, 'battleraptor'];
+export const HORSE_KINDS = ['horse', 'alpha', ...CREST_KINDS, 'battleraptor', 'battlebeetle'];
 
 /** World units per design unit (1 cm), and voxels per design unit. */
 const S = 0.01;
@@ -1307,6 +1309,7 @@ const CROUP_TURN = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix
 
 /** The horse's geometry, built once per kind and shared by every horse of that kind. */
 export function horseKind(kind) {
+  if (kind === 'battlebeetle') return kinds.battlebeetle ??= tuskBeetleKind(true);
   if (kind === 'battleraptor') return kinds.battleraptor ??= raptorKind(true);
   const look = lookOf(kind);
   if (!kinds[look.id]) {
@@ -1329,7 +1332,7 @@ export function horseKind(kind) {
 }
 
 /** True once a kind's geometry has been built (so it can be shown without a hitch). */
-export const horseReady = (kind) => !!kinds[kind === 'battleraptor' ? kind : lookOf(kind).id];
+export const horseReady = (kind) => !!kinds[HORSE_KINDS.includes(kind) ? kind : lookOf(kind).id];
 
 const REIN_SEGS = 5;
 const reinGeo = new THREE.BoxGeometry(1, 1, 1);
@@ -1340,18 +1343,20 @@ const reinGeo = new THREE.BoxGeometry(1, 1, 1);
  */
 export function buildHorseModel(kind = 'horse', opts = {}) {
   const k = horseKind(kind);
-  if (kind === 'battleraptor') {
-    const m = buildSickleRaptor(true);
+  if (kind === 'battleraptor' || kind === 'battlebeetle') {
+    const beetle = kind === 'battlebeetle';
+    const m = beetle ? buildTuskBeetle(true) : buildSickleRaptor(true);
+    m.animateMount = beetle ? animateBeetle : animateSickle;
     m.kind = kind;
     m.root.name = kind;
-    m.scale = 1.19 * (opts.scale || 1);
+    m.scale = (beetle ? 1 : 1.19) * (opts.scale || 1);
     m.root.scale.setScalar(m.scale);
-    m.seat = new THREE.Vector3(0, 1.31, 0.12);
+    m.seat = beetle ? new THREE.Vector3(0, 1.3, 0) : new THREE.Vector3(0, 1.31, 0.12);
     m.seatLocal = m.seat.clone().sub(m.parts.body.position);
-    m.stirrups = [-1, 1].map(s => new THREE.Vector3(s * 0.24, 0.78, 0.24));
+    m.stirrups = [-1, 1].map(s => beetle ? new THREE.Vector3(s * 0.60, 0.65, 0.2) : new THREE.Vector3(s * 0.24, 0.78, 0.24));
     m.phase = 0;
     m.motion = { model: { parts: m.parts }, state: 'idle' };
-    return Object.assign(m, makeReins(m.root, 0x502622, s => new THREE.Vector3(s * 0.135, -0.03, 0.09)));
+    return Object.assign(m, makeReins(m.root, 0x502622, s => beetle ? new THREE.Vector3(s * 0.31, -0.1, 0.36) : new THREE.Vector3(s * 0.135, -0.03, 0.09)));
   }
   if (!sharedMat) sharedMat = toonMaterial({ vertexColors: true });
   const { root, groups: g } = instantiate(k, opts.material || sharedMat);
@@ -1476,7 +1481,7 @@ export function gaitWeights(speed) {
  * horse is mostly in: the beat for hoof sounds and the dust a running horse throws.
  */
 export function hoofFalls(model, from, to) {
-  if (model.kind === 'battleraptor') return Number(to < from || (from < 0.5 && to >= 0.5));
+  if (model.animateMount) return Number(to < from || (from < 0.5 && to >= 0.5));
   const gw = model.gait;
   let gait = null;
   let most = 0.25;
@@ -1523,9 +1528,9 @@ function legPose(u, g, front) {
  * Returns the seat for the rider: { y, z, pitch, roll } in root space before the root's scale.
  */
 export function animateHorse(model, t, dt, speed, opts = {}) {
-  if (model.kind === 'battleraptor') {
+  if (model.animateMount) {
     const body = model.parts.body;
-    const { rootY } = animateSickle(model.motion, dt, { t, spd: speed, mounted: true });
+    const { rootY } = model.animateMount(model.motion, dt, { t, spd: speed, mounted: true });
     body.position.y = model.seat.y - model.seatLocal.y + rootY;
     model.phase = (model.motion.step / (2 * Math.PI)) % 1;
     const seat = (model.seatOut ??= new THREE.Vector3());
@@ -1672,7 +1677,7 @@ export function layReins(model, hands = null) {
     root.worldToLocal(a);
     // A rein with no hand on it drapes over the withers to the pommel.
     const hand = hands?.[rein.side > 0 ? 0 : 1];
-    const b = root.worldToLocal(hand ? V2.copy(hand) : model.parts.body.localToWorld(model.kind === 'battleraptor' ? V2.set(rein.side * 0.08, 0.35, 0.30) : V2.set(rein.side * 0.05, (SEAT.y + 9 - 118) * S, (20 + 8) * S)));
+    const b = root.worldToLocal(hand ? V2.copy(hand) : model.parts.body.localToWorld(model.kind === 'battlebeetle' ? V2.set(rein.side * 0.14, 0.81, 0.30) : model.kind === 'battleraptor' ? V2.set(rein.side * 0.08, 0.35, 0.30) : V2.set(rein.side * 0.05, (SEAT.y + 9 - 118) * S, (20 + 8) * S)));
     const span = a.distanceTo(b);
     const sag = Math.max(0.02, 0.62 - span) * 0.35 + 0.03;
     const prev = V5.copy(a);
@@ -1690,3 +1695,4 @@ export function layReins(model, hands = null) {
     }
   }
 }
+

@@ -55,14 +55,19 @@ export function mountTour(root, {
   let live = false;
   let stopped = false;
 
-  const loader = root.createElement('div');
-  loader.className = 'hero-tour-load';
-  loader.setAttribute('role', 'status');
-  loader.innerHTML = '<b>Opening the Gate</b><i><u></u></i><small>Loading the 3D tour</small>'
-    + '<span class="hero-tour-actions" hidden>'
-    + '<button type="button" class="btn play hero-tour-retry">Try again</button>'
-    + '<a class="btn ghost hero-tour-enter" href="/play/">Enter the Gate</a>'
-    + '</span>';
+  // The page carries the loader itself (index.html), so it shows before this script arrives; take that one over.
+  // A page without it gets one made here.
+  let loader = root.getElementById?.('hero-tour-load') || null;
+  if (!loader) {
+    loader = root.createElement('div');
+    loader.className = 'hero-tour-load';
+    loader.setAttribute('role', 'status');
+    loader.innerHTML = '<b>Opening the Gate</b><i><u></u></i><small>Loading the 3D tour</small>'
+      + '<span class="hero-tour-actions" hidden>'
+      + '<button type="button" class="btn play hero-tour-retry">Try again</button>'
+      + '<a class="btn ghost hero-tour-enter" href="/play/">Enter the Gate</a>'
+      + '</span>';
+  }
   const fill = loader.querySelector('u');
   const title = loader.querySelector('b');
   const note = loader.querySelector('small');
@@ -192,7 +197,7 @@ export function mountTour(root, {
     io.observe(hero);
   }
 
-  stage.appendChild(loader);
+  if (loader.parentNode !== stage) stage.appendChild(loader);
   start();
 
   const stop = () => {
