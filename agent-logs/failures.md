@@ -2450,3 +2450,11 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Outcome: build ok; `npm test` 2228/2228; `cd server && npm test` 282/282; smoke ok; quest check exit 0. PR checks test-and-build and verify succeeded; squash-merged as `82852579`; Pages and World 1 production verification succeeded on the merge commit.
 - Reflection (last 10–20 entries): this is the second time parallel sessions collided on main (see the full-bag rule entry of the same week). The habit to keep: fetch main again just before opening a PR, and when a PR's checks have not appeared within a minute or two, read its `mergeable_state` before waiting longer. Not three similar failures yet, so no new rule is proposed.
 - Owner decision, 2026-12-19: both suggestions from the two entries above (grep `tests/` for pinned lists when adding content; judge new gear from close-up render sheets before the first commit) were approved and applied to `AGENTS.md` and `agent-logs/team-workflow.md`.
+
+## 2026-12-19 05:49 UTC — Battle Beetle verification
+
+- 1. Git mirror returned "SSL certificate problem" and "could not read Username". Used the GitHub connector at the main SHA. Retried the missing yetiAI.js and read PNG assets as base64 after the text decoder rejected them.
+- 2. Model test failed with "fn is not a function" in chain. Supplied a color callback for the leather strap and the six-leg test passed.
+- 3. Missing styles, membership files and logo fixtures caused ENOENT and logo assertions in the partial checkout. Restored these files from the same revision. All 53 selected tests passed.
+- 4. Preview renderer reported "build has no OpenImageDenoise support". Disabled denoising and updated mesh transforms before export to eliminate a stray rein box. Inspected the final render.
+- Reflection after reviewing recent failures. A checkout check for non-JavaScript test fixtures would save repeated retries.

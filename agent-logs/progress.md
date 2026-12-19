@@ -5255,3 +5255,8 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - World 1 (Render): not redeployed by me. None of the three changed server/. At the time of writing, /healthz reports build fd1f27dd5a7b (a later deploy, not from this session).
 - Not checked: the live site itself (monstergate.online is not reachable from this session's network) and a real iPhone or Safari (only Chromium device emulation here). Open pages pick up the new build on reload.
 - Memory: a note was sent that weapon-pose changes must also reach the character-select camp and the menu pictures. Its save was still being checked when this was written.
+
+## 2026-12-19 05:49 UTC — Battle Beetle
+
+- a55978fa3 on codex/varkarn-battle-beetle. Varkarn rolls one Battle Beetle Whistle at 0.005 with existing party distribution. Uses the Tusk Beetle rig and gait, fitted tack, level 50 riding and 15 m/s speed.
+- Build, 53 focused tests and two-client smoke passed. Inspected a render of the actual mesh. Full suite, in-game rider fit and production were not verified. Pending review.
