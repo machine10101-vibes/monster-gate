@@ -5580,7 +5580,10 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
   - The live site in a browser: monstergate.online is not reachable from this session.
 - The rule suggestion in `agent-logs/failures.md` (11:25 entry, report line first for a bug on one device we cannot test) is waiting for the owner's answer; `agent-logs/team-workflow.md` is unchanged.
 
-- 2026-12-19 merge and publish (owner said "Merge and publis[h]"):
+
+## 2026-12-19 — Release: character window layout on phones (#688)
+
+- Owner said "Merge and publis[h]":
   - Merged latest main (#686, #687) into the branch first. Then `npm test` 2284/2284, build ok, server tests 282/282, smoke ok.
   - PR #688, squash-merged as 56c026af.
   - "Build and publish GitHub Pages" run 50483602502: success.
