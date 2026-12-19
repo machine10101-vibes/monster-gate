@@ -110,7 +110,7 @@ export function mountBag(body, game, options = {}) {
       root.appendChild(note);
     }
     const hint = document.createElement('p');
-    hint.className = 'bag-hint';
+    hint.className = 'bag-hint' + (assignSlot == null ? '' : ' assign');
     hint.textContent = assignSlot == null ? 'Click an item to use, equip or drop it. Hover over it to read its details.' : `Choose an item to place in hotbar slot ${assignSlot + 1}.`;
     root.appendChild(hint);
 

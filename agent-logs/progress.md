@@ -5642,6 +5642,14 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
   - The lamps at night after the last changes (an earlier dusk run showed them lit).
 - Deployment: not published. No World 1 deploy needed.
 
+## 2026-12-19 — Inventory window layout on phones
+- Task: give the Inventory (bag) window the same phone layout fix as the character window.
+- Change (src/style.css, src/ui/bag.js):
+  - Phone on its side (`max-height: 520px`, touch): small gold line and a thin capacity bar; the "Click an item…" hint is hidden (it spoke of hovering), but the hotbar "Choose an item to place in slot N" hint stays (new `assign` class); the five bag tabs sit in one row of small 7px tabs with the sort select beside them; slots are packed 46px cells instead of six stretched columns. Under 720px wide the tabs wrap into rows of three.
+  - Portrait: gold line and sort select share the top row, tabs wrap in two rows sized to their labels, packed 52px slots, the hover hint is hidden on touch.
+- Verification (touch Android emulation, DPR 2, full bag of 40 items): no overlaps and nothing outside the card at 1000×450, 844×390, 740×360, 667×375, 390×844 and 360×740. At 1000×450 all 40 slots show in two rows plus three without scrolling (was about four rows visible and the body scrolled 621 vs 364). Screenshots checked by eye.
+- `npm test` 2296/2296, `npm run build` ok, server tests 283/283, `node server/scripts/smoke.mjs` ok.
+- Not merged or published yet: waiting for the owner's say-so.
 ## 2026-12-19 — Release: bound or tradeable toggle (#694)
 
 - PR #694 squash-merged as `769d8185` after `test-and-build`, `verify` and `verify-xp-persistence` passed on head `11345e48`. The branch had main (`e7323116`) merged in first; after that merge: `npm test` 2290/2290, build ok, persistence 62/62, smoke ok.
@@ -5659,7 +5667,7 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
   - No World 1 deploy: no server change.
   - Not checked after release: the live site in a browser (monstergate.online is not reachable from this session).
 
-## 2026-12-19 — iPad: landing remembers the full-tour crash; game reports restarts and offers Low (not yet published)
+## 2026-12-19 — iPad: landing remembers the full-tour crash; game reports restarts and offers Low (published as #697, release below)
 - Requests: "Yes, make it remember and start light, then merge and publish" and "Also now when I go to enter world 1 it crashes and starts the monster gate play page loading screen again".
 - Evidence read first (World 1 client-error log, owner's iPad, Brave, iPadOS 18.7, portrait 834x1194, pixel ratio 2):
   - `landing-tour-restart` at 11:48:50 and 11:49:57: stage `live`, full tour, 3 s after it went live.
@@ -5684,6 +5692,21 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
   - Entering World 1 in the browser check (it needs a signed-in member account). The `entering` and `world` marks are pinned by unit tests only.
   - Whether Low keeps World 1 running on the owner's iPad.
 - Deployment: not published yet. No server change.
+
+## 2026-12-19 — Release: iPad crash memory, game restart report and Low offer (#697)
+- Request: "Yes, make it remember and start light, then merge and publish".
+- Rebased onto main `cf12f8d6` (#693, #694, #695; the log files conflicted, both sides kept).
+  - Re-verified: build ok, `npm test` 2301/2301, `cd server && npm test` 283/283, smoke ok, quest check exit 0.
+  - CI test-and-build, verify and verify-xp-persistence passed on `0e03cbfe`.
+- Squash-merged as `ec807423`.
+- On main: "Build and publish GitHub Pages" run 50490280996 and "World 1 production verification" run 50490281012 passed.
+- Read from `gh-pages` commit `884f6636`:
+  - `version.json` is `ec80742`.
+  - `play/index.html` has the `crash-note` offer.
+  - The game entry carries `mg-play-run`, and `landing-classic.js` carries `mg-tour-heavy`.
+- No World 1 deploy: no server change in #697. World 1 `/healthz` at 13:05 UTC: `ok:true`, build `769d81856bd7`, 0 players.
+- Not checked after release:
+  - The owner's iPad. The next restart on entering World 1 should send a `play-restart` line to World 1's log and show the Low offer on the title screen.
 
 ## 2026-12-19 — Orc Warrior and Orc Warlock
 - Request: "We need to add a orc warrior and a orc warlock to the game use the orc scout as reference".
