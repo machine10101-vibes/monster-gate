@@ -13,6 +13,8 @@ const MONSTERS = {
   skyr: { onesword: 'skyrsword', twosword: 'skyrgreatsword', dual: 'skyrdual', hammer: 'skyrhammer', spear: 'skyrspear', staff: 'skyrstaff', wand: 'skyrwand', shortbow: 'skyrshortbow', longbow: 'skyrbow', crossbow: 'skyrcrossbow', scythe: 'skyrscythe' },
   quag: { onesword: 'quagsword', twosword: 'quaggreatsword', dual: 'quagdual', hammer: 'quaghammer', spear: 'quagspear', staff: 'quagstaff', wand: 'quagwand', shortbow: 'quagshortbow', longbow: 'quagbow', crossbow: 'quagcrossbow', scythe: 'quagscythe' },
   grim: { onesword: 'grimsword', twosword: 'grimgreatsword', dual: 'grimdual', hammer: 'grimhammer', spear: 'grimspear', staff: 'grimstaff', wand: 'grimwand', shortbow: 'grimshortbow', longbow: 'grimbow', crossbow: 'grimcrossbow', scythe: 'grimscythe' },
+
+  sobek: { onesword: 'sobeksword', twosword: 'sobekgreatsword', dual: 'sobekdual', hammer: 'sobekhammer', spear: 'sobekspear', staff: 'sobekstaff', wand: 'sobekwand', shortbow: 'sobekshortbow', longbow: 'sobekbow', crossbow: 'sobekcrossbow', scythe: 'sobekscythe' },
   volc: { onesword: 'volcsword', twosword: 'volcgreatsword', dual: 'volcdual', hammer: 'volchammer', spear: 'volcspear', staff: 'volcstaff', wand: 'volcwand', shortbow: 'volcshortbow', longbow: 'volcbow', crossbow: 'volccrossbow', scythe: 'volcscythe' },
 };
 

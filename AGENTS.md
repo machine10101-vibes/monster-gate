@@ -16,6 +16,7 @@
 - Never delete core player progress systems or auth without explicit instruction
 - Follow existing code style and architecture
 - Log every failure and retry reason in `agent-logs/`
+- When adding dens, monsters or gear, grep `tests/` in the same change for lists and counts that pin the existing content (den lists, landing ids, gear and trophy counts) and update them
 
 ## Tools you can use
 - Read/write files

@@ -5113,6 +5113,8 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Browser, admin page (stub service): edits, focus kept while typing, live totals, save payload and phone layout. Screenshots in `agent-logs/skills-shots/`.
   - Browser, two clients on local World 1 with iron moved to Mining 1 and copper to 5: both games show the same levels and Mining page; World 1 refused copper ("Requires mining level 5"), the game refused it first with a toast; Ann mined iron at Mining 1 (+17 XP) and both Ann and Bea saw the same rock emptied.
 - Not merged, not published. Release needs: Pages, a World 1 deploy, and a redeploy of the admin edge function (it sanitizes the document; the live one would drop `skills` on save).
+
+
 ## 2026-12-18 — New monsters: Lesser Demon and Greater Demon
 - Request (owner): "add two new monsters to the game lesser demons and greater demons these will be humanoid type demons with red skin and horns long claw and vampire like fangs with shackles around their wrists and dragging chains". Only the look was given; levels, stats, places and drops below are my choices.
 - Look (`src/entities/demonModel.js`): one sculpt at two builds. Red skin shaded from its own shape, horns, pointed ears, burning eyes, two long fangs over the lower lip, black claws as long as the hand, an iron shackle on each wrist and a five-length chain on each that hangs from the wrist and drags on the ground. Lesser: lean, horns swept back, 59,620 triangles. Greater: 1.5 times the size, darker red, heavier, great horns curving out and up, bone spurs on shoulders and spine, thicker chain, 79,090 triangles.
@@ -5147,3 +5149,127 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Playwright run of the panel against a stubbed admin function at 1280 and 390 wide: no page errors, no sideways scroll.
   - `npm test` 2210/2210, build ok, server tests 282/282, smoke ok.
 - Not merged or published. The `admin` edge function needs a redeploy for the new op.
+- Published 2026-12-18: PR #654 squash-merged as fd1f27dd after its checks (test-and-build, verify) passed. "Build and publish GitHub Pages" and "World 1 production verification" succeeded on fd1f27dd. World 1 deploy dep-dcihprbncjis73b8s750 (triggered by API); `/healthz` reports build fd1f27dd5a7b.
+## 2026-12-18 — Bows carried correctly in character select and menu pictures
+- Report (with a character-select screenshot): "hunters are still not holding their bows correctly". The bow hung diagonally across the leg like a walking stick, not as asked in #580 ("facing down string up carried in one hand when not firing").
+- Cause: #580 put the carry (`carryBow`) only on the hunter in the world (`Player.carryBowAtRest`, which other hunters also use). Two other places pose hunters themselves and never got it:
+  - The character-select camp (`CampFigure`, src/world/camp.js). `campCarry` carried only staves, scythes and two-handed axes; a test even asserted a bow got no carry. A bow fell back to the default grip, the diagonal in the screenshot.
+  - The menu pictures (`buildSubject` in src/ui/catalog.js: character sheet, inspect). Any weapon was held out at -0.85 rad, so a bow was held like a sword.
+- Fix:
+  - `campCarry` returns `bow` for bows, and `CampFigure` calls `carryBow` with the same ground-clearing dip as the world (`bowCarryDip`, measured from the bow's limbs and the fist height).
+  - `buildSubject` drops the arm and applies `carryBow` when the weapon is a bow.
+  - Crossbows are unchanged (their own family).
+- Checked in a browser (Chromium, high quality), budgebow: character select from 4 angles, the character-sheet picture and the world idle carry. All show one hand at the side, limbs front and back, face down, string up. Screenshots: agent-logs/bow-carry/.
+- Tests: tests/camp-carry.test.js updated (bows carried in the camp; menu pictures carry bows). `npm run build` ok; `npm test` 2198/2198; `node server/scripts/smoke.mjs` ok.
+
+
+- Released 2026-12-18:
+  - PR #653 squash-merged as `d93ac42d`. CI before merge: test-and-build and verify passed. On the merge commit: build-and-publish, verify and Supabase Preview passed.
+  - Pages: gh-pages `834bb5e9` published at 11:24 UTC; version.json shows `d93ac42`.
+  - World 1: Render deploy `dep-dcihjlrncjis73b8b5f0`; at 11:34 UTC healthz showed build `d93ac42dba23`.
+  - Admin edge function: before the deploy, the live version 32 matched main file for file. Deployed from main as version 34. All 9 fetched files are byte-identical to main and include `cleanSkills`. An unsigned call returned 401 "Sign in again.", so the function boots.
+  - Not checked live: a guild-master save from the Skills page (needs a sign-in).
+
+
+## 2026-12-18 — Mount button on desktop
+- Report: the mount (horseshoe) button showed on mobile but not on desktop.
+- Cause: the only button, `#tb-mount`, lives in `#touch-controls`, which desktop hides. On desktop only the Y key mounted.
+- Change:
+  - `play/index.html`: new `#mb-mount` horseshoe in the desktop menu column (`#menu-col`), above Settings, with `data-action="mount"`.
+  - `src/engine/input.js`: a click presses the same `mount` action the Y key fires.
+  - `src/ui/hud.js`: `setMountButton` drives both buttons (hidden until a horse is owned, lit while riding, `aria-pressed`). `paintKeyLabels` labels it with the bound Mount key.
+  - `src/style.css`: hidden on touch screens (they keep `#tb-mount`), with a gold ring and a glow while riding.
+- Verification:
+  - New `tests/mount-button-desktop.test.js` (4).
+  - `npm test` 2191/2191; `npm run build` ok; `node server/scripts/smoke.mjs` ok.
+  - Browser, two desktop clients on local World 1:
+    - Without a horse, Ann's button is hidden.
+    - Once she owns a horse it shows at the top of the menu column, labelled Y.
+    - A mouse click mounts her (the button lights, `aria-pressed` true); World 1 and Bea's screen show her on the horse.
+    - A second click dismounts her, and World 1 and Bea follow.
+    - The Y key behaves the same.
+    - A phone client keeps `#mb-mount` hidden.
+- Client only: no World 1 or admin function deploy needed.
+
+
+## 2026-12-18 — The Primeval Basin: dinosaur Monster Gate (Sobekar and Sickleclaw Raptors)
+- Request: a dinosaur-themed gate by the T-Rex in the Noreldin jungle, raptor defenders at level 55, a giant spinosaurus boss at level 120 with several special attacks, crafted weapons and armor, and four rare drops (shield, dagger, bow, quiver) with chance-on-hit procs.
+- Built:
+  - Gate: a rune gate by the Tyrant Rex spawn (rib arches, amber, a nest, cycads) leading to the Primeval Basin, a fern gorge that opens into a flooded hall. Portals `basin-in` / `basin-out`.
+  - Defenders: 15 Sickleclaw Raptors, level 55 (call, flank, wind up, pounce). 69,892 triangles.
+  - Boss: Sobekar, the River King, level 120, 172,314 triangles. Seven attacks, each with its own telegraph, pose and effects: snap, claw rake, tail sweep, rush, water torrent (lane beam), quake and roar. Below half health the sail burns and the pool turns amber.
+  - World 1: stats, den places, spawn posts, the boss kit (`SOBEKAR_KIT`, `tickSobekar`), motion and loot, so every hunter sees the same fight.
+  - Quest: "The Primeval Gate" (`primevalbasin`, level 62) from Mira.
+  - Gear (monster `sobekar`): 7 materials; 14 forged pieces (sword, greatsword, dual, hammer, spear, scythe, staff, wand, shortbow, longbow, crossbow, dagger, shield, book); three armor sets (Riverking Plate, Sickleclaw Leathers, Sailweave Robes). Tier sits just under Tyrant Rex gear.
+  - Rare drops, 1% each from Sobekar: Sailcrest Aegis (Sailguard, 8%), Riverfang dagger (Death Roll, 12%), Spinebow of the River King (Spine Volley, 12%), Riptide Quiver (Riptide, 8%). Each has its own effect, sent to nearby hunters through the existing hunter-effect path.
+  - `server/persistence/rewardGear.js` and migration file `supabase/migrations/20261218150000_world_reward_sobekar_gear.sql` list the four rare ids.
+- Verification (merged tree):
+  - `npm test` 2224/2225 on the first merged run; the one failure was `tests/budge-nest.test.js` pinning the den list. After adding the new den to that list the file passes A final full run on the committed tree: 2225/2225.
+  - `cd server && npm test` 282/282; `npm run test:persistence` 62/62; `npm run build` ok; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0.
+  - New tests: `tests/sobekar-den.test.js` (9), `tests/sobekar-gear.test.js` (8).
+  - Browser, solo dev guest: gate outside reads well; the den shows nests, amber, ferns, 15 raptors and the boss; raptors pounce; the boss used rush, torrent, roar, quake and rake with damage; water animates and turns amber on enrage; Riverking Plate, the Aegis and Riverfang show on the hunter; all four procs fired on the boss with effects and no page errors.
+  - Pictures: `agent-logs/basin-shots/`, `agent-logs/sobekar-shots/`.
+- Not checked:
+  - Two players on a live World 1 in the den (only the server smoke and unit tests cover the shared fight).
+  - New gear on remote hunters and in the character-select camp; item icons; swing-trail fit by eye.
+  - Admin Content tab for the new monsters and gear.
+  - A real 1% drop from a kill.
+- Status: on branch `claude/saurian-gate-1797601153`, pushed. Not published. The migration is not applied to production; World 1 and Pages are unchanged.
+
+
+## 2026-12-18 — Primeval Basin gear: second visual pass on weapons and armor
+- Request: "take another run at improving the visuals and detail on the weapons and armor then merge and publish".
+- Armor (`src/entities/armorSobekar.js`, `src/entities/monsterTrophies.js`):
+  - Riverking Plate: the per-voxel speckle is replaced by lapped keeled scales (four wide, four tall, brick-laid) with dark saddle bands; lapped scute pauldrons and tassets; an amber-eye belt buckle; a tongue of sail between the tassets front and back; bone ribs round the flanks. The knee eyes and toe claws were sculpted but buried inside the leg, and the eye's socket covered its own front; both now stand clear. Taller sail crest on the helm.
+  - Sickleclaw Leathers: finer lapped hide; mantle, pauldrons and a new kilt in tiers of barred russet feathers with cream tips; fang-studded harness straps; raptor-skin bracers; raptor-eye buckle.
+  - Sailweave Robes: the horizontal barrel stripes are replaced by the sail's pattern (dark spine ribs every sixth column, staggered dark blue bars, gold to red toward the hem); red-hemmed sleeves over a blue cuff; eyespot buckle; taller crest on the hood.
+- Weapons and off-hands (`weaponsSobek.js`, `handHammers.js`, `quivers.js`, `daggers.js`, `src/ui/icons.js`), done in a parallel worktree and merged:
+  - Resculpted: sword, dual hooks, spear, scythe, staff, wand, shortbow, crossbow (rewritten), one-hand maul (now the snout head), dagger, the Riverfang rare dagger (rewritten, icon redrawn) and the Riptide Quiver.
+  - Left as they were by choice: greatsword, longbow, Spinebow, Sailcrest Aegis, forged shield, codex.
+  - No stat, recipe or name changes.
+- Verification (merged tree `f950741e` plus logs):
+  - `npm test` 2225/2225; `cd server && npm test` 282/282; `npm run build` ok; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0. `npm run test:persistence` not re-run (no persistence change since its 62/62 earlier today).
+  - Render sheets viewed before and after: rack, rares, three sets front/side/back, single pieces, four worn loadouts (`agent-logs/sobekar-shots/`).
+  - Browser, solo dev guest in the den: each of the three sets dressed on the hunter with shield, quiver, bow, staff and book; no page errors.
+- Not checked:
+  - Swing trails against the new blade shapes by eye (the one-hand maul head changed most).
+  - The new gear on other players' hunters and in the character-select camp (same builder, not viewed).
+  - Forged weapon icons and the redrawn Riverfang icon as rendered in the bag.
+  - Scythe top is 1.67 m against a 1.7 m test limit.
+
+## 2026-12-18 — Release: the Primeval Basin and its gear (#661)
+- Approval: the owner's "merge and publish" on the second visual pass. This publishes both entries above.
+- PR #661, squash-merged into main as `9f9f4c15da7b19055738bceda62a0ad557f0bd48` (branch head `865c4497`).
+- CI:
+  - On the PR before merge: test-and-build success, verify success, Supabase Preview skipped.
+  - On the merge commit: build-and-publish success, verify success, Supabase Preview success; workflows "Build and publish GitHub Pages" and "World 1 production verification" success.
+- Pages: `gh-pages` commit `40ef97f4` ("Publish Monster Gate 9f9f4c15… 2026-12-18T15:38:35Z"); its `version.json` reads `{"build":"9f9f4c1"}`. Read from the branch, not from monstergate.online (that host is not reachable from this session).
+- World 1 (Render `srv-dbt3p35g1s2s738mel8g`): deploy `dep-dcilcllg1s2s73eavokg` started 15:50:46Z, live 15:52:22Z. `/healthz` at 15:52:39Z: `ok:true`, build `9f9f4c15da7b` (was `fd1f27dd5a7b`), 0 players.
+- Supabase production (`xkytkzspqyqjpjsuscbb`): migration `20261218150000 world_reward_sobekar_gear` was already in the migration list when checked after the merge, and the live `grant_world_reward` lists `sobekaraegis`, `sobekarfang`, `sobekarbow`, `sobekarquiver`. Not applied by hand in this session.
+- Not checked after release:
+  - The live site in a browser (gate, den, the boss fight, the new gear on a hunter).
+  - Two players in the den on live World 1; a real 1% drop; the items listed as not checked in the two entries above.
+- Later the same day: main moved to `02d33f42` (the Battle Raptor merge below, from another session, not deployed by this one). Checked at 16:46Z: Pages `version.json` reads `02d33f4` and World 1 `/healthz` reports build `02d33f429406`.
+
+
+## 2026-12-18 — Battle Raptor
+
+- 7d76b0587 on codex/sobekar-battle-raptor targets the Saurian Gate branch. Awaiting review, no production deployment.
+- Sobekar alone rolls a Battle Raptor Whistle (0.005) using existing solo and World 1 corpse loot. Use in the bag for a permanent hunter unlock. Includes moving saddle, armor, two-legged gait, stable and admin preview.
+- Vite build, two-client smoke and 62 persistence tests passed. Initial suite 2216/2221. All five failures passed on targeted reruns (107 focused checks including three new mount tests, plus five progression checks). Local Chromium passed movement, evade, attack, whistle redemption, direct mount and dismount, rider pose and village quest progress with Mira from step 0 to 1.
+
+
+## 2026-12-19 — Two approved rule changes; release-log conflict logged
+- Request: "Approve both rule suggestions" and "add the conflict to agent-logs/failures.md".
+- `AGENTS.md` (Constraints): when adding dens, monsters or gear, grep `tests/` in the same change for lists and counts that pin existing content, and update them.
+- `agent-logs/team-workflow.md` (new "Gear and visual work"): judge new or reworked gear from close-up render sheets (front, side, back) before the first commit, not from catalogue tiles.
+- `agent-logs/failures.md`: the PR #663 merge conflict (main moved during local checks; CI never queued), with the owner's approval of both suggestions recorded.
+- Docs and logs only: no game, server or database change, so no World 1 deploy.
+## 2026-12-18 — Release log: Apple audit, iPhone HUD and bow carry
+- #641 Apple audit (Safari, iPhone, iPad fixes): merged as f7701ce0.
+- #643 iPhone same landscape HUD as Android, and a steady menu column: merged as ca4bb13b after merging main into the branch twice. Re-verified before merge: build ok, `npm test` 2150/2150, smoke ok. CI test-and-build, verify and verify-xp-persistence passed.
+- #656 Bows carried string up in one hand in character select and menus: merged as 763e8b94. CI test-and-build and verify passed.
+- For all three, after the merge, "Build and publish GitHub Pages" and "World 1 production verification" passed on main.
+- World 1 (Render): not redeployed by me. None of the three changed server/. At the time of writing, /healthz reports build fd1f27dd5a7b (a later deploy, not from this session).
+- Not checked: the live site itself (monstergate.online is not reachable from this session's network) and a real iPhone or Safari (only Chromium device emulation here). Open pages pick up the new build on reload.
+- Memory: a note was sent that weapon-pose changes must also reach the character-select camp and the menu pictures. Its save was still being checked when this was written.

@@ -12,6 +12,7 @@ import { velthArmor, VELTH_COVER } from './armorVelthra.js';
 import { skyrArmor, SKYR_COVER } from './armorSkyrend.js';
 import { quagArmor, QUAG_COVER } from './armorQuagmaw.js';
 import { grimArmor, GRIM_COVER } from './armorGrimthresh.js';
+import { sobekArmor, SOBEK_COVER } from './armorSobekar.js';
 
 /**
  * Bespoke monster-part armor. Every set here has its own silhouette, built from the
@@ -764,6 +765,7 @@ const BEAST_BUILD = {
   ...skyrArmor({ box, capShell, hoodShell, sweep, hornCurve, bodyShell, shoulderTop, skirt, limb }),
   ...quagArmor({ box, capShell, hoodShell, sweep, hornCurve, bodyShell, shoulderTop, skirt, limb }),
   ...grimArmor({ box, capShell, hoodShell, sweep, hornCurve, bodyShell, shoulderTop, skirt, limb }),
+  ...sobekArmor({ box, capShell, hoodShell, sweep, hornCurve, bodyShell, shoulderTop, skirt, limb }),
 };
 
 /** Painters may return null for "no voxel here"; never let that reach a model as black. */
@@ -797,6 +799,7 @@ const COVER = {
   ...SKYR_COVER,
   ...QUAG_COVER,
   ...GRIM_COVER,
+  ...SOBEK_COVER,
 };
 
 function coverArm(set, cover) {

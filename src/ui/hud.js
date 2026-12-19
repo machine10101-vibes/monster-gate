@@ -136,6 +136,12 @@ function caveMapLabels(cave) {
       { name: 'The Last Sheaf', x: cave.origin.x + cave.w / 2, z: cave.origin.z + cave.d * 0.9, city: true },
     ];
   }
+  if (cave.kind === 'sobekar') {
+    return [
+      { name: 'Sobekar, the River King', x: cave.nest.x, z: cave.nest.z - 3 },
+      { name: 'The Primeval Basin', x: cave.origin.x + cave.w / 2, z: cave.origin.z + cave.d * 0.9, city: true },
+    ];
+  }
   if (cave.kind === 'budge') {
     return [
       { name: 'Giant Budge Dragon', x: cave.nest.x, z: cave.nest.z - 3 },
@@ -590,15 +596,22 @@ export class HUD {
     this.el.talk.classList.toggle('hidden', !v);
   }
 
-  /** The horseshoe button on a touch screen: shown once the hunter owns a horse, lit while they ride. */
+  /**
+   * The horseshoe buttons: #tb-mount on a touch screen, #mb-mount in the desktop menu column. Shown once the
+   * hunter owns a horse, lit while they ride.
+   */
   setMountButton(owned, riding) {
-    const b = this.mountBtn || (this.mountBtn = document.getElementById('tb-mount'));
-    if (!b) return;
     const key = (owned ? 1 : 0) + (riding ? 2 : 0);
     if (this.mountBtnKey === key) return;
     this.mountBtnKey = key;
-    b.classList.toggle('hidden', !owned);
-    b.classList.toggle('riding', !!riding);
+    for (const id of ['tb-mount', 'mb-mount']) {
+      const b = document.getElementById(id);
+      if (!b) continue;
+      b.classList.toggle('hidden', !owned);
+      b.classList.toggle('riding', !!riding);
+      if (id === 'mb-mount') b.setAttribute('aria-pressed', riding ? 'true' : 'false');
+    }
+    this.clearMenuOfHotbar?.();
   }
 
   plate(id, html, cls = '') {
@@ -1424,8 +1437,8 @@ export class HUD {
   paintKeyLabels(game) {
     const binds = game?.input?.binds;
     if (!binds || typeof document === 'undefined') return;
-    document.querySelectorAll('#menu-col .mbtn[data-panel]').forEach((btn) => {
-      const code = binds.keysFor('panel:' + btn.dataset.panel)[0];
+    document.querySelectorAll('#menu-col .mbtn[data-panel], #menu-col .mbtn[data-action="mount"]').forEach((btn) => {
+      const code = binds.keysFor(btn.dataset.panel ? 'panel:' + btn.dataset.panel : 'mount')[0];
       let kbd = btn.querySelector('kbd');
       if (!code) {
         kbd?.remove();

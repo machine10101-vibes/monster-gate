@@ -2372,3 +2372,81 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Root cause: the commands were chained with `&&` after the Python step only partly; `git add` ran in a separate statement after the failed script.
 - Retry reason: deleted the three marker lines in each file (keeping both sides), checked none remained, amended the commit.
 - Outcome: logs clean before any push; all checks re-run on the amended commit.
+
+### 2026-12-18 — Primeval Basin: raptor posts off the gorge path
+- Task: Primeval Basin gate (Sobekar and Sickleclaw Raptors).
+- Iteration: 1/6.
+- Attempted approach: hand-placed guard posts along the gorge in `src/data/sobekarDen.js`.
+- Exact error: `tests/sobekar-den.test.js`: "a raptor post at 2093,1355 is on open ground".
+- Root cause: the posts were laid out by eye and did not follow the carved path.
+- Retry reason: recompute every post against `planSobekarDen().open`.
+- Outcome: all 15 posts sit on open cells; test passes.
+
+### 2026-12-18 — Primeval Basin: quest wording limits
+- Task: Primeval Basin gate quest (`primevalbasin`).
+- Iteration: 2/6.
+- Attempted approach: one long spoken line and a long visit objective.
+- Exact error: `tests/quest-integrity.test.js` failed (a spoken line over 60 words; an objective over 16 words). `tests/dens.test.js` also failed until `basin-in`/`basin-out` were added to its landing list.
+- Root cause: did not check the house limits before writing.
+- Retry reason: split the line, shortened the objective, added the two landing ids.
+- Outcome: both files pass.
+
+### 2026-12-18 — Primeval Basin: flat water, sand-coloured when enraged
+- Task: Primeval Basin den visuals.
+- Iteration: 3/6.
+- Attempted approach: fed `worldSeconds()` straight into the water, falls and light-shaft shader `uTime`.
+- Exact error: no error; browser shots showed a still pool that turned flat tan under the rage tint.
+- Root cause: `worldSeconds()` is about 1.8e9, beyond 32-bit float precision, so the caustic term never changed.
+- Retry reason: wrap the clock to one hour before it reaches the shader and soften the rage tint.
+- Outcome: browser shots show moving caustics, amber when enraged.
+
+### 2026-12-18 — Primeval Basin: wrong `vfx.ring` option
+- Task: Sobekar attack effects.
+- Iteration: 1/6.
+- Attempted approach: `g.vfx.ring(..., { width })`.
+- Exact error: none; rings drew at default thickness.
+- Root cause: the option is `thick`.
+- Retry reason: renamed.
+- Outcome: rings draw as intended.
+
+### 2026-12-18 — Primeval Basin: pinned den list and a shared test log
+- Task: Primeval Basin gate, merged-tree checks.
+- Iteration: 4/6.
+- Attempted approach: full `npm test` while the gear agent ran its own suite.
+- Exact error: first log showed "fail 2" but six `not ok` lines, with locations inside `.claude/worktrees/`. On the clean rerun: `not ok 379 - Oakhollow's Monster Gate is now a rune gate…` (regex over the den list in `world.js`).
+- Root cause: both runs wrote to the same scratch log file, so the first result was mixed. The real failure was a test that pins the den list, which now includes `this.sobekarDen`.
+- Retry reason: rerun with its own log name after the merge; add the new den to the pinned list.
+- Outcome: merged run 2224/2225, then `tests/budge-nest.test.js` passes with the list updated.
+- Reflection (last 10–20 entries): pinned lists in older tests (den list, landing ids, greatsword and trophy counts) have now tripped new-content work several times. Suggestion, for owner approval: add a note to AGENTS.md that new dens, monsters or gear need a grep of `tests/` for pinned lists and counts in the same change.
+
+### 2026-12-18 — Sobekar gear visual pass: details that were built but never seen
+- Task: second visual pass on the Sobekar weapons and armor.
+- Iteration: 1/6 to 3/6.
+- Attempted approach: recolour and retexture the armor, then compare render sheets.
+- Exact error: none thrown. In the renders the knee eyes and toe claws did not appear, and my first new scute texture brought the speckle back on the belt.
+- Root cause: (1) trophy sculpts use 0.01 units against the body's 0.03, so the knee eye at z 12 and the toe claws at z 12–24 sat inside the leg; (2) `riverEye` painted its socket in front of the eye as well as behind it; (3) my scute texture alternated per voxel (a checkerboard).
+- Retry reason: move the sculpts out past the leg surface, keep the socket behind the eye, make the scute lapped rows.
+- Outcome: eyes and claws show; belt and scutes read as lapped plates.
+- Reported by the weapons worktree (fixed there before commit): quiver rim pass repainted the arrow fletchings bone white (limited to the two rim rows); two crossed grip strands read as a checkerboard (one strand); claws and quills read pale because the light colour covered most of the surface (coloured by position along the claw; russet shafts).
+- Reflection (last 10–20 entries): three of the recent entries are "a detail was built but not visible, or a texture read as noise". Suggestion, for owner approval: add to the team workflow that new gear is judged from close-up render sheets (front, side, back) before the first commit, not from small catalogue tiles.
+
+## 2026-12-18 15:33 UTC — Battle Raptor checks
+
+- Iteration 1. Partial workspace refresh returned "Cannot read properties of undefined (reading 'replace')" and Vite reported "setLedgerSkills is not exported" from the older ledger. Restored source and shared modules from the Saurian Gate branch. Build passed.
+- Iteration 2. World test reported "World persist must expose listFriends / requestFriend / acceptFriend / declineFriend / removeFriend". Isolated the loot test from social services with a stub. The 0.5% boundary and grant passed. Render inspection found floating reins, fixed by attaching them at the raptor pommel.
+- Iteration 3. "the card names the one token and the count left" failed after reordering the price expression. Kept the token condition first. ENOENT for README.md and PROTOCOL.md and ERR_MODULE_NOT_FOUND for tools/progression-audit.mjs were incomplete local checkout issues. Restored all three for verification. All affected files passed on rerun.
+- Iteration 4. "Cannot find package '@supabase/supabase-js'" in persistence tests. Installed locked persistence dependencies locally and all 62 passed.
+- Iteration 5. "/usr/lib/chromium/chromium: not found" from the system launcher. Used a temporary standalone Chromium. Local Vite rejected two font requests from the linked dependency folder.
+- Reflection after reviewing recent failures. Before the next partial checkout run, check the presence of protocol docs, audit tools, shared functions, and test dependencies in one preflight.
+- Iteration 6. The reused local probe stopped on an unrelated heldKind === titaniumdagger assertion after the attack succeeded. Retested with the starter kit. Local Chromium passed movement, evade, attack, whistle redemption, direct mount and dismount, rider pose and village quest progress with Mira from step 0 to 1.
+
+### 2026-12-18 16:47 UTC — Release log PR #663: merge conflict, CI never started
+- Task: merge and publish the Primeval Basin release log (PR #663).
+- Iteration: 1/6 (opened), 2/6 (rebased and merged).
+- Attempted approach: fetch main, rebase the log branch (up to date at `9f9f4c15`), run build, client and server tests, smoke and quest check, then open the PR at 16:35:15 UTC and poll its check runs.
+- Exact error: for about 10 minutes the PR's only check run was `Supabase Preview=completed/skipped`; `test-and-build` and `verify` never appeared. `gh api repos/machine10101-vibes/monster-gate/pulls/663` then gave `mergeable: false`, `mergeable_state: dirty`. Rebasing onto the new main: `CONFLICT (content): Merge conflict in agent-logs/progress.md` (`Could not apply 5d3a9e26... Log the Primeval Basin release`).
+- Root cause: another session pushed the Battle Raptor merge (`02d33f42`) to main at 16:32:28 UTC, while my local checks were running between the fetch and opening the PR. Both changes appended an entry at the end of `agent-logs/progress.md`. "Verify pull requests" runs on `pull_request`, and GitHub does not run it for a PR that cannot be merged, so no check was ever queued. My wait loop only looked for check names, not for `mergeable_state`, so it took 10 minutes to notice.
+- Retry reason: the conflict was only two appended log entries. Rebased onto `02d33f42`, kept both entries (mine first, since it came first and refers to the entries above it), added one line that the Battle Raptor build is live. Main's code had changed, so I re-ran all the checks.
+- Outcome: build ok; `npm test` 2228/2228; `cd server && npm test` 282/282; smoke ok; quest check exit 0. PR checks test-and-build and verify succeeded; squash-merged as `82852579`; Pages and World 1 production verification succeeded on the merge commit.
+- Reflection (last 10–20 entries): this is the second time parallel sessions collided on main (see the full-bag rule entry of the same week). The habit to keep: fetch main again just before opening a PR, and when a PR's checks have not appeared within a minute or two, read its `mergeable_state` before waiting longer. Not three similar failures yet, so no new rule is proposed.
+- Owner decision, 2026-12-19: both suggestions from the two entries above (grep `tests/` for pinned lists when adding content; judge new gear from close-up render sheets before the first commit) were approved and applied to `AGENTS.md` and `agent-logs/team-workflow.md`.

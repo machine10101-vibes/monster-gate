@@ -8,6 +8,9 @@ import { LEGEND_SWORDS } from './legendSwords.js';
  *
  * The legendary greatswords (src/data/legendSwords.js) each carry a proc of their own in the same way, kept
  * under the sword's id where a rare drop's is kept under its monster.
+ *
+ * Sobekar's four rare drops each carry a proc of their own, too, kept under the item's id: a hunter wearing the
+ * shield and the quiver with the bow in hand rolls three different procs on every hit.
  */
 export const PROC_CHANCE = { weapon: 0.12, piece: 0.03, cap: 0.3 };
 
@@ -25,17 +28,27 @@ export const RARE_PROCS = {
   grandiose: { name: 'Maelstrom', bonus: 0.6, text: 'a whirlpool opens under the foe: bonus damage, a slow, and lightning leaps to another' },
   morrowgaunt: { name: 'Grave Toll', bonus: 0.65, text: 'grasping hands of grave-fire tear up round the foe: bonus damage, a slow and a burn, and a ghost stag tramples the next foe' },
   bellwarden: { name: 'Tidetoll', bonus: 0.6, text: 'the drowned bell tolls: bonus damage, a ring of sound that stuns the foe and throws back everything close' },
+  // Sobekar, the River King: one proc for each of his four rare drops, keyed by the item.
+  sobekaraegis: { name: 'Sailguard', bonus: 0.4, chance: 0.08, text: 'the sail flares and a ring of scalding steam bursts round you: bonus damage, a burn on every foe close to you, and it mends you' },
+  sobekarfang: { name: 'Death Roll', bonus: 0.9, text: 'the fang bites deep and rolls like the River King with his catch: heavy bonus damage, a bleed that poisons and a brief slow' },
+  sobekarbow: { name: 'Spine Volley', bonus: 0.6, text: 'a fan of sail spines flies with the arrow: bonus damage to the foe and to every foe close to it' },
+  sobekarquiver: { name: 'Riptide', bonus: 0.5, chance: 0.08, text: 'the arrow carries the river with it: bonus water damage and a slow, and the wave breaks over the foes close by' },
   ...Object.fromEntries(LEGEND_SWORDS.map((s) => [s.id, { ...s.proc, ...(s.chance ? { chance: s.chance } : {}), legend: true }])),
 };
 
-/** Item id -> the proc it carries: the monster that drops a rare drop, a legendary sword's own id. */
+/**
+ * Item id -> the proc it carries: the monster that drops a rare drop, a legendary sword's own id, or the item's
+ * own id where a rare drop has a proc to itself.
+ */
 export const PROC_MONSTER = Object.fromEntries([
-  ...Object.entries(GEAR_DROPS).flatMap(([monster, drops]) => (RARE_PROCS[monster] ? drops.map((d) => [d.id, monster]) : [])),
+  ...Object.entries(GEAR_DROPS).flatMap(([monster, drops]) => drops.filter((d) => RARE_PROCS[d.id] || RARE_PROCS[monster]).map((d) => [d.id, RARE_PROCS[d.id] ? d.id : monster])),
   ...LEGEND_SWORDS.map((s) => [s.id, s.id]),
 ]);
 
 /** The chance a weapon's own proc fires on a hit: its proc's own, or the usual one. */
 const weaponChance = (key) => RARE_PROCS[key]?.chance || PROC_CHANCE.weapon;
+/** The chance a worn piece adds: its proc's own where the proc belongs to that one item, or the usual one. */
+const pieceChance = (id) => (PROC_MONSTER[id] === id && RARE_PROCS[id]?.chance) || PROC_CHANCE.piece;
 
 /** Chance per monster for a weapon id in hand and the armor/accessory ids worn. */
 export function procChances(weaponId, wornIds = []) {
@@ -45,7 +58,7 @@ export function procChances(weaponId, wornIds = []) {
     if (mon) out[mon] = Math.min(PROC_CHANCE.cap, (out[mon] || 0) + n);
   };
   add(weaponId, weaponChance(PROC_MONSTER[weaponId]));
-  for (const id of wornIds) add(id, PROC_CHANCE.piece);
+  for (const id of wornIds) add(id, pieceChance(id));
   return out;
 }
 
@@ -53,6 +66,6 @@ export function procChances(weaponId, wornIds = []) {
 export function procLine(id, isWeapon) {
   const p = RARE_PROCS[PROC_MONSTER[id]];
   if (!p) return '';
-  const pct = Math.round((isWeapon ? weaponChance(PROC_MONSTER[id]) : PROC_CHANCE.piece) * 100);
+  const pct = Math.round((isWeapon ? weaponChance(PROC_MONSTER[id]) : pieceChance(id)) * 100);
   return ` On hit, ${pct}% chance of ${p.name}: ${p.text}.`;
 }

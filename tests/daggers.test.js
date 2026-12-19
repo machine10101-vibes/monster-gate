@@ -10,11 +10,13 @@ import { weaponFamily, blocksShield } from '../src/entities/weaponCombat.js';
 const LINES = {
   orcdagger: 'orcscout', budgedagger: 'budgedragon', darkdagger: 'darksycledragon', yetidagger: 'snowyeti', volcdagger: 'volcanum',
   varkdagger: 'varkarn', morrowdagger: 'morrowgaunt', belldagger: 'bellwarden', velthdagger: 'velthra', skyrdagger: 'skyrend',
-  quagdagger: 'quagmaw', grimdagger: 'grimthresh', granddagger: 'grandiose', tigerdagger: 'tiger', raptordagger: 'raptor',
+  quagdagger: 'quagmaw', grimdagger: 'grimthresh', sobekdagger: 'sobekar', granddagger: 'grandiose', tigerdagger: 'tiger', raptordagger: 'raptor',
   piratedagger: 'pirate', curseddagger: 'cursedpirate', sandwormdagger: 'sandworm', scorpiondagger: 'scorpion',
   demondagger: 'demonknight', wardendagger: 'keepwarden', rexdagger: 'trex', holydagger: 'holyknight',
 };
 
+/** Daggers a boss drops whole: outside the forged lines, with stats and a model of their own. */
+const RARE_DAGGERS = ['sobekarfang'];
 const DAGGERS = GEAR.filter((g) => g.wtype === 'dagger');
 const byId = (id) => GEAR.find((g) => g.id === id);
 const lineWeapon = (monster, wtype) => GEAR.find((g) => g.monster === monster && g.wtype === wtype && !g.found);
@@ -37,7 +39,7 @@ test('the dagger is a weapon type of its own, listed beside the one-handed sword
   assert.equal(WEAPON_LABEL.dagger, 'Dagger');
   assert.equal(WEAPON_ORDER.indexOf('dagger'), WEAPON_ORDER.indexOf('onesword') + 1);
   assert.equal(new Set(DAGGERS.map((g) => g.id)).size, DAGGERS.length);
-  assert.equal(DAGGERS.length, METALS.length + Object.keys(LINES).length + 1);
+  assert.equal(DAGGERS.length, METALS.length + Object.keys(LINES).length + 1 + RARE_DAGGERS.length);
 });
 
 test('every metal has exactly one dagger, forged of fewer bars than its sword', () => {
@@ -58,7 +60,7 @@ test('every metal has exactly one dagger, forged of fewer bars than its sword', 
 test('every monster line has exactly one dagger, obtained the way its one-handed hammer is', () => {
   assert.deepEqual([...MONSTER_DAGGERS].sort(), Object.keys(LINES).sort());
   for (const [id, monster] of Object.entries(LINES)) {
-    const made = DAGGERS.filter((g) => g.monster === monster);
+    const made = DAGGERS.filter((g) => g.monster === monster && !RARE_DAGGERS.includes(g.id));
     assert.equal(made.length, 1, `${monster} daggers: ${made.map((g) => g.id).join(', ')}`);
     const dagger = made[0];
     const hammer = lineWeapon(monster, 'hammer');

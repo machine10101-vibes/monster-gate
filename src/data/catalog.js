@@ -129,10 +129,17 @@ export const MATERIALS = {
   grimember: { name: 'Wickerheart Ember', desc: 'A coal from the fire in Grimthresh\'s ribcage. It never quite goes out: under its skin of ash it glows like the last evening of harvest.' },
   grimsheaf: { name: 'Strawling Sheaf', desc: 'A bound sheaf of straw from a Strawling\'s body, ears of grain still at its head and twine knotted round its waist.' },
   grimsack: { name: 'Sackcloth Face', desc: 'The stitched sackcloth face of a Strawling, two bone buttons for eyes and a grin sewn shut. It is warm, as if something were still behind it.' },
+  sobekhide: { name: 'River King\'s Hide', desc: 'A slab of Sobekar\'s hide as thick as a thumb: river-slate scales banded in black, each one keeled like a pebble worn by current, going to pale ochre where it ran under the belly. Water beads on it and runs off.' },
+  sobekspine: { name: 'Sail Spine', desc: 'One of the long spines that held up the River King\'s sail, a blade of grey bone taller than a hunter, flat as an oar and still ragged along one edge where the membrane tore away.' },
+  sobekfang: { name: 'River Fang', desc: 'A conical tooth from Sobekar\'s long snout, bone-white and smooth, with no saw edge at all: a fish hook, not a knife. He grew new ones all his life and shed the old in the shallows.' },
+  sobeksail: { name: 'Sail Membrane', desc: 'A sheet of skin cut from between two spines of the sail. It flushes from orange to blood red at the rim, barred in dark blue, with a pale eyespot the size of a palm. Held to the sun it glows like a lantern.' },
+  sobekclaw: { name: 'Hooked Thumb Claw', desc: 'The great black claw from Sobekar\'s thumb, hooked like a gaff and as long as a short sword. He hauled fish as big as boats out of the river with it.' },
+  sickleclaw: { name: 'Sickle Claw', desc: 'The raised killing claw from a Sickleclaw Raptor\'s second toe, a dark crescent with a pale edge. It never touched the ground, so it never dulled.' },
+  sicklequill: { name: 'Barred Quill', desc: 'A stiff russet feather barred in black from a Sickleclaw Raptor\'s arm, tipped cream. A few teal crest feathers come away in the same handful.' },
   wolffang: { name: 'Timberfang Fang', desc: 'A long cream fang, yellowed at the root. Packs leave these in the bark of trees they have marked.' },
 };
 
-export const MATERIAL_ORDER = ['budgescale', 'budgefang', 'budgeclaw', 'budgehorn', 'budgehide', 'budgemembrane', 'giantbudgehorn', 'duskscale', 'duskclaw', 'scythehorn', 'gloommembrane', 'duskhide', 'gloomcore', 'cinderscale', 'lavavein', 'ashmembrane', 'obsidianclaw', 'spirehorn', 'hearthcore', 'cinderhide', 'tidescale', 'abyssalhide', 'finmembrane', 'coralclaw', 'crownspike', 'abyssalpearl', 'rimefur', 'yetihide', 'glacierclaw', 'yetifang', 'frostshard', 'frostheart', 'tigerskin', 'tigerclaw', 'raptorskin', 'raptorclaw', 'scimitar', 'pirategold', 'piratebone', 'sandspine', 'wormplate', 'scorpchitin', 'scorpsting', 'rexhide', 'rexfang', 'rexclaw', 'rexbone', 'crochide', 'croctooth', 'crocscute', 'crocamber', 'wolfpelt', 'wolffang', 'bearpelt', 'bearclaw', 'demonclaw', 'demonfang', 'greaterhorn', 'hellshackle', 'ironhideplate', 'colossusfur', 'varkarntusk', 'rubyfacet', 'veincrystal', 'beetleshell', 'beetletusk', 'morrowantler', 'gravebone', 'peathide', 'barrowbronze', 'shroudcloth', 'gravelight', 'houndfang', 'gloamchain', 'coralplate', 'belfrystone', 'bellclaw', 'bellbronze', 'tidelight', 'scuttlershell', 'brinegland', 'briarbark', 'blackthorn', 'queenwing', 'crimsonbloom', 'heartsap', 'thornlingcane', 'thornlingseed', 'tempesthide', 'stormplume', 'skyrtalon', 'stormquill', 'stormeye', 'fledgedown', 'staticpin', 'quaghide', 'quagfang', 'quagreed', 'quaglantern', 'quagwisp', 'boglingclay', 'boglinglure', 'grimwicker', 'grimiron', 'grimrag', 'grimplume', 'grimember', 'grimsheaf', 'grimsack', 'holydust', 'demonash'];
+export const MATERIAL_ORDER = ['budgescale', 'budgefang', 'budgeclaw', 'budgehorn', 'budgehide', 'budgemembrane', 'giantbudgehorn', 'duskscale', 'duskclaw', 'scythehorn', 'gloommembrane', 'duskhide', 'gloomcore', 'cinderscale', 'lavavein', 'ashmembrane', 'obsidianclaw', 'spirehorn', 'hearthcore', 'cinderhide', 'tidescale', 'abyssalhide', 'finmembrane', 'coralclaw', 'crownspike', 'abyssalpearl', 'rimefur', 'yetihide', 'glacierclaw', 'yetifang', 'frostshard', 'frostheart', 'tigerskin', 'tigerclaw', 'raptorskin', 'raptorclaw', 'scimitar', 'pirategold', 'piratebone', 'sandspine', 'wormplate', 'scorpchitin', 'scorpsting', 'rexhide', 'rexfang', 'rexclaw', 'rexbone', 'sobekhide', 'sobekfang', 'sobekspine', 'sobeksail', 'sobekclaw', 'sicklequill', 'sickleclaw', 'crochide', 'croctooth', 'crocscute', 'crocamber', 'wolfpelt', 'wolffang', 'bearpelt', 'bearclaw', 'demonclaw', 'demonfang', 'greaterhorn', 'hellshackle', 'ironhideplate', 'colossusfur', 'varkarntusk', 'rubyfacet', 'veincrystal', 'beetleshell', 'beetletusk', 'morrowantler', 'gravebone', 'peathide', 'barrowbronze', 'shroudcloth', 'gravelight', 'houndfang', 'gloamchain', 'coralplate', 'belfrystone', 'bellclaw', 'bellbronze', 'tidelight', 'scuttlershell', 'brinegland', 'briarbark', 'blackthorn', 'queenwing', 'crimsonbloom', 'heartsap', 'thornlingcane', 'thornlingseed', 'tempesthide', 'stormplume', 'skyrtalon', 'stormquill', 'stormeye', 'fledgedown', 'staticpin', 'quaghide', 'quagfang', 'quagreed', 'quaglantern', 'quagwisp', 'boglingclay', 'boglinglure', 'grimwicker', 'grimiron', 'grimrag', 'grimplume', 'grimember', 'grimsheaf', 'grimsack', 'holydust', 'demonash'];
 
 /** chance is 0..1 per kill, qty is [min, max]. */
 export const DROPS = {
@@ -328,6 +335,18 @@ export const DROPS = {
     { id: 'rexfang', chance: 0.7, qty: [1, 3], rate: 'Uncommon' },
     { id: 'rexclaw', chance: 0.6, qty: [1, 2], rate: 'Uncommon' },
     { id: 'rexbone', chance: 0.35, qty: [1, 2], rate: 'Rare' },
+  ],
+  sobekar: [
+    { id: 'raptorwhistle', chance: 0.005, qty: [1, 1], rate: 'Mount · 0.5%' },
+    { id: 'sobekhide', chance: 1, qty: [3, 5], rate: 'Common' },
+    { id: 'sobekfang', chance: 0.8, qty: [2, 4], rate: 'Common' },
+    { id: 'sobekspine', chance: 0.6, qty: [1, 2], rate: 'Uncommon' },
+    { id: 'sobeksail', chance: 0.45, qty: [1, 2], rate: 'Rare' },
+    { id: 'sobekclaw', chance: 0.2, qty: [1, 1], rate: 'Very rare' },
+  ],
+  sickleraptor: [
+    { id: 'sicklequill', chance: 0.85, qty: [1, 3], rate: 'Common' },
+    { id: 'sickleclaw', chance: 0.45, qty: [1, 2], rate: 'Uncommon' },
   ],
   sandworm: [
     { id: 'wormplate', chance: 1, qty: [1, 3], rate: 'Common' },
@@ -535,6 +554,16 @@ export const MONSTERS = [
   {
     id: 'trex', name: 'Tyrant Rex', level: 200, temper: 'Insatiable', style: 'Apex Predator', habitat: 'Roams from the Lagoon through the Sunken jungle to Pirate Shore',
     desc: 'A colossal olive-green rex striped in dark red, with one blazing amber eye and a jaw full of cream fangs. It walks the jungle from the Lagoon down to Pirate Shore and eats anything in its way: raptors, tigers, pirates and hunters alike. It roars, bites, stomps, sweeps with its tail and charges. Watch the ground for its tells.',
+  },
+  {
+    id: 'sickleraptor', name: 'Sickleclaw Raptor', level: 55, temper: 'Cunning', style: 'Pack Hunter', habitat: 'The gorge that winds down into the Primeval Basin, through the monster gate beside the Tyrant Rex\'s ground in the Southmead jungle of Noreldin',
+    desc: 'A feathered raptor as tall as a hunter at the hip, russet barred in black with a cream throat and a crest of teal feathers it raises when it has seen you. One toe on each foot carries a sickle claw held clear of the ground. They nest on the ledges of the gorge and hunt it in packs: one shows itself and screams while the others come round the side. They pounce from a distance, rake with both feet and dart away before the answer lands. They do not leave the Primeval Basin.',
+    lore: 'The Tyrant Rex keeps the jungle above, and nothing that fears him goes near the sinkhole at the edge of his ground. The Sickleclaws do not fear him; they are too quick, and they have somewhere to go that he cannot follow. They nest in the gorge because the River King\'s leavings wash up there: fish heads the size of carts, and whatever else came down to the water to drink. In return they keep the way down. Hunters who have fought them say the pack never once looked back toward the basin, as if what lay there needed no watching.',
+  },
+  {
+    id: 'sobekar', name: 'Sobekar, the River King', level: 120, temper: 'Territorial', style: 'Ambusher', habitat: 'The Primeval Basin, a flooded sinkhole at the foot of a gorge, reached by the monster gate beside the Tyrant Rex\'s ground in the Southmead jungle of Noreldin',
+    desc: 'A giant spinosaurus, eighteen strides from snout to tail: a long crocodile snout full of conical teeth, a hooked black claw as long as a sword on each thumb, a sail of skin stretched over spines taller than a hunter down the whole of his back, and a deep paddle of a tail. His hide is river slate banded in black; the sail flushes orange to blood red, barred dark blue, with pale eyespots. He lies in the water with only the sail showing and comes out of it all at once. He snaps, hooks with his thumb claws, sweeps the shallows with his tail, rolls like a crocodile with whatever he has caught, and throws the river itself in a wave. Wounded past half, the sail lights like a furnace and he does all of it faster. Very rarely he leaves behind a shield, a dagger, a bow or a quiver made of himself.',
+    lore: 'There was a river here before there was a jungle, and Sobekar was already old in it. When the ground fell in and the river went under the earth he went down with it, and the basin at the bottom of the sinkhole is all that is left of that water: warm, amber-lit, and his. The raptors came later and learned to live on what he leaves. The Tyrant Rex walks the jungle above and has never once come down the gorge. The guild found the gate beside the Rex\'s ground and thought it led to another of his haunts. It does not. It leads to the only thing in Noreldin that the Rex walks around.',
   },
   {
     id: 'pirate', name: 'Pirate', level: 5, temper: 'Greedy', style: 'Melee', habitat: 'The shipyard docks and the jungle gate on the western coast',
@@ -872,6 +901,23 @@ GEAR.push(
   weapon('grimcrossbow', 'crossbow', 'Harrow Arbalest', GRIMH, 'An ash stock banded in rusted iron, two sickle blades for a prod and a carved gourd lantern burning over the trigger.', { grimiron: 1, grimwicker: 4, grimsheaf: 2, grimrag: 1 }, R('crossbow', 74, 0.64, 8, 'A crossbow. Slow, heavy bolts.'), { reqLevel: 52 }),
 );
 
+// Sobekar, the River King (the Primeval Basin). One tier under the Tyrant Rex: river-slate hide, conical bone
+// fangs, hooked black thumb claws, sail spines and membrane, trimmed with Sickleclaw Raptor quills.
+const SOBEKAR = 'sobekar';
+GEAR.push(
+  weapon('sobeksword', 'onesword', 'Gharial Sabre', SOBEKAR, 'A long, narrow blade of sail spine with a row of conical river fangs set along its edge like a gharial\'s jaw, on a grip of banded slate hide with a hooked claw for a guard and two barred quills bound under it.', { sobekfang: 3, sobekhide: 2, sobekspine: 1 }, M('swordshield', 40, 2.7, 2.1, 0.36, 0.15, 9, 6, 'Sword and shield. A jaw full of river fangs.'), { reqLevel: 30 }),
+  weapon('sobekgreatsword', 'twosword', 'Sailback Greatblade', SOBEKAR, 'A broad cleaver of grey spine bone with the River King\'s sail rising from its back: five spines webbed in orange membrane barred dark blue, an eyespot in each panel. Fangs line the cutting edge and a thumb claw hooks off each end of the guard.', { sobekspine: 3, sobekfang: 3, sobekhide: 2, sobeksail: 1 }, M('twohand', 60, 3.1, 2.6, 0.62, 0.28, 14, 9, 'Two-handed. The whole sail comes down with it.'), { reqLevel: 34 }),
+  weapon('sobekdual', 'dual', 'Twin Thumb Hooks', SOBEKAR, 'A matched pair of hooked black claws, each on a short grip of banded hide with a collar of teal crest feathers and a small fang for a pommel.', { sobekclaw: 1, sickleclaw: 2, sobekhide: 2 }, M('dual', 28, 2.3, 1.9, 0.27, 0.11, 6, 4, 'Dual hooks. Gaff with both hands.'), { reqLevel: 30 }),
+  weapon('sobekhammer', 'hammer', 'Snoutbreaker Maul', SOBEKAR, 'A block of spine bone bound in banded hide and carved into a blunt crocodile snout, fangs along its jaw line, an amber eye on each cheek, a sail fin on the crown and a thumb claw hooked off the back.', { sobekspine: 3, sobekhide: 2, sobekclaw: 1 }, M('swordshield', 54, 2.5, 2.0, 0.53, 0.24, 12, 7, 'One-handed. A snout that does not open.'), { reqLevel: 34 }),
+  weapon('sobekspear', 'spear', 'Fisher\'s Pike', SOBEKAR, 'A sail spine ground to a long leaf point, two back-hooked fangs under it for barbs, on a haft of slate hide with a ruff of barred quills and a strip of sail membrane streaming below.', { sobekspine: 2, sobekfang: 2, sicklequill: 2 }, M('twohand', 45, 3.5, 1.0, 0.44, 0.19, 10, 5, 'Two-handed. Barbed like a fish spear.'), { reqLevel: 30 }),
+  weapon('sobekscythe', 'scythe', 'Sailreaper', SOBEKAR, 'The River King\'s thumb claw mounted crosswise on a long spine-bone snath, a fan of sail membrane spread behind the hook, barred quills and a fang hanging from the collar.', { sobekclaw: 1, sobekspine: 2, sobeksail: 1, sobekhide: 1 }, M('twohand', 43, 2.9, 2.7, 0.56, 0.24, 12, 8, 'Two-handed. A gaff with a sail behind it.'), { reqLevel: 32 }),
+  weapon('sobekstaff', 'staff', 'Floodcaller Staff', SOBEKAR, 'A staff of spine bone that opens at the head into a little sail of three spines and barred membrane curling round a bead of river water that never falls. It throws that water.', { sobekspine: 2, sobeksail: 2, sobekfang: 1 }, R('staff', 29, 0.6, 6, 'A war staff. Throws the river.', { spell: true, proj: 'waterbolt', shotLabel: 'Brine' }), { reqLevel: 30 }),
+  weapon('sobekwand', 'wand', 'Brinetooth Wand', SOBEKAR, 'One river fang on a short grip of banded hide, a drop of water held at its point, with a teal crest feather and a barred quill tied under it.', { sobekfang: 1, sicklequill: 2, sobeksail: 1 }, R('wand', 20, 0.32, 4, 'A wand. Quick darts of brine.', { spell: true, proj: 'waterbolt', shotLabel: 'Brine' }), { reqLevel: 30 }),
+  weapon('sobekshortbow', 'shortbow', 'Sicklequill Shortbow', SOBEKAR, 'Two short limbs of slate hide over bone, a raptor\'s sickle claw at each nock and barred russet quills fletched along the back, with a teal crest at the grip.', { sickleclaw: 2, sicklequill: 2, sobekhide: 1 }, R('shortbow', 26, 0.36, 5, 'A short bow. Quick as the pack.'), { reqLevel: 30 }),
+  weapon('sobekbow', 'longbow', 'Sailspine Longbow', SOBEKAR, 'A longbow of two sail spines joined at a hide grip, a web of orange membrane barred in blue stretched along the back of each limb and a fang at each tip.', { sobekspine: 2, sobeksail: 1, sobekhide: 2 }, R('longbow', 36, 0.5, 7, 'A longbow. Limbs that were a sail.'), { reqLevel: 30 }),
+  weapon('sobekcrossbow', 'crossbow', 'Gharial Arbalest', SOBEKAR, 'A stock shaped like the River King\'s long snout, fangs down both sides of the rail and an amber eye over the trigger, with a prod of two sickle claws and a sail fin standing on its back.', { sobekspine: 1, sobekfang: 2, sobekhide: 3, sickleclaw: 1 }, R('crossbow', 42, 0.64, 8, 'A crossbow. The bolt leaves like a snap of the jaw.'), { reqLevel: 32 }),
+);
+
 const GRAND = 'grandiose';
 GEAR.push(
   weapon('grandsword', 'onesword', 'Tidecutter', GRAND, 'A curved nacre saber with a tide-scale grip and a fuller that ripples like running water.', { crownspike: 2, tidescale: 2, coralclaw: 1 }, M('swordshield', 56, 2.6, 2.1, 0.36, 0.15, 9, 6, 'Sword and shield. A blade that runs like water.'), { reqLevel: 44 }),
@@ -908,6 +954,7 @@ GEAR.push(
   { id: 'skyrshield', type: 'armor', slot: 'shield', name: 'Tempest Aegis', monster: 'skyrend', set: 'skyrendset', def: 10, reqLevel: 47, desc: 'A heater shield of slate-blue pinions laid over tempest hide and rimmed in talon gold, with a pair of spread wings across its face and a storm eye for a boss under a fan of copper quills.', recipe: { tempesthide: 6, skyrtalon: 1, stormquill: 1 } },
   { id: 'quagshield', type: 'armor', slot: 'shield', name: 'Mirehide Bulwark', monster: 'quagmaw', set: 'quagmawset', def: 11, reqLevel: 48, desc: 'A broad shield of lapped mirehide scales on a rim of rusted bog iron, barnacled at the edge, with a drowned lantern burning wisp-green at its boss and a gator\'s teeth along its foot.', recipe: { quaghide: 6, quagfang: 1, quaglantern: 1 } },
   { id: 'grimshield', type: 'armor', slot: 'shield', name: 'Wickerheart Pavise', monster: 'grimthresh', set: 'grimthreshset', def: 12, reqLevel: 48, desc: 'A tall pavise of woven wicker bound in hoops of rusted iron, a carved gourd for a boss with flame in its eyes and grin, and a sickle hooked down each flank.', recipe: { grimwicker: 6, grimiron: 1, grimplume: 1 } },
+  { id: 'sobekshield', type: 'armor', slot: 'shield', name: 'Riverhide Bulwark', monster: 'sobekar', set: 'sobekarset', def: 5, reqLevel: 34, desc: 'A long shield of banded river-slate hide on a frame of spine bone, a ring of fangs round an amber eye for a boss, a crest of sail spines webbed in orange membrane along the top and a hooked claw down each flank.', recipe: { sobekhide: 5, sobekfang: 2, sobekspine: 1 } },
   { id: 'yetishield', type: 'armor', slot: 'shield', name: 'Glacierplate Shield', monster: YETI_ARMOR, set: 'yetiset', def: 3, desc: 'A slab of frost-shard plate in a rime-fur rim, with a frostheart blue boss and a claw fin on each side.', recipe: { frostshard: 4, rimefur: 3, frostheart: 1 } },
 );
 
@@ -1122,6 +1169,28 @@ armorSetReq('grimthresh', 'grimthreshcloth', 44, [
   ['legs', 'grimclothlegs', 'Harvestfire Trousers', 8, 'Soft coat-cloth trousers tied at the knee with twine.', { grimrag: 4, grimsheaf: 1 }],
   ['boots', 'grimclothboots', 'Harvestfire Slippers', 6, 'Slippers of plaited straw with an ember glowing at the heel.', { grimrag: 2, grimsack: 1 }],
   ['book', 'grimbook', 'Almanac of the Last Sheaf', 0, 'A farmer\'s almanac bound in wicker and coat-cloth, its pages stained with smoke. A carved gourd burns on its cover between two crow feathers, and the last page is a calendar that ends at harvest.', { grimember: 1, grimplume: 1, grimwicker: 2, grimrag: 1 }, { mana: 104, spell: 0.27 }],
+]);
+armorSetReq('sobekar', 'sobekarset', 34, [
+  ['helm', 'sobekhelm', 'River King\'s Helm', 3, 'A helm shaped like Sobekar\'s long skull, the snout a visor lined with conical fangs and an amber eye on each cheek, with a sail of five spines and barred membrane down the crown.', { sobekhide: 3, sobekfang: 2, sobekspine: 1 }],
+  ['chest', 'sobekchest', 'Sailback Cuirass', 8, 'Banded slate scale plate over an ochre belly panel, a collar of fangs at the throat and the River King\'s sail standing down the back between two rows of black scutes.', { sobekhide: 7, sobekspine: 2, sobeksail: 1, sobekclaw: 1 }],
+  ['arms', 'sobekarms', 'Thumbclaw Gauntlets', 3, 'Scaled gauntlets with a hooked black claw over each fist, under pauldrons of lapped scute with a fin of sail membrane.', { sobekhide: 3, sickleclaw: 2 }],
+  ['legs', 'sobeklegs', 'River King\'s Greaves', 5, 'Thick banded greaves with a bone knee cop ringed in fangs.', { sobekhide: 5, sobekspine: 1, sobekfang: 1 }],
+  ['boots', 'sobekboots', 'River King\'s Sabatons', 3, 'Broad three-toed sabatons of slate scale with black claws and a sail fin at the heel.', { sobekhide: 3, sickleclaw: 2 }],
+]);
+armorSetReq('sobekar', 'sobekarleather', 30, [
+  ['helm', 'sobekleatherhelm', 'Sickleclaw Cowl', 2, 'A cowl of slate hide with a raptor\'s upper jaw for a brow, a crest of teal feathers raised along the crown and barred quills swept back behind each ear.', { sobekhide: 2, sicklequill: 2, sickleclaw: 1 }],
+  ['chest', 'sobekleatherchest', 'Sickleclaw Jerkin', 4, 'Banded river hide laced over an ochre belly panel, under a mantle of russet quills barred in black, with a sickle claw for a clasp.', { sobekhide: 5, sicklequill: 3, sickleclaw: 1 }],
+  ['arms', 'sobekleathergloves', 'Sickleclaw Gloves', 2, 'Hide gloves with a sickle claw along each bracer and a fan of barred quills at the elbow.', { sobekhide: 2, sickleclaw: 1, sicklequill: 1 }],
+  ['legs', 'sobekleatherlegs', 'Sickleclaw Leggings', 3, 'Banded hide leggings strapped at the knee, a row of fangs down the outside seam.', { sobekhide: 4, sobekfang: 1 }],
+  ['boots', 'sobekleatherboots', 'Sickleclaw Boots', 2, 'Soft hide boots with a raised sickle claw on the inner toe and a quill cuff.', { sobekhide: 2, sickleclaw: 1 }],
+]);
+armorSetReq('sobekar', 'sobekarcloth', 30, [
+  ['helm', 'sobekclothhood', 'Sailweave Hood', 1, 'A hood of sail membrane, orange barred in dark blue, with a pale eyespot on each side, a fin of spines over the crown and a fang at the brow.', { sobeksail: 2, sobekfang: 1 }],
+  ['chest', 'sobekclothrobe', 'Sailweave Robe', 2, 'Robes cut from the River King\'s sail: orange flushing to blood red at the hem, barred in dark blue, eyespots down the front, under a collar of teal crest feathers.', { sobeksail: 4, sobekhide: 2, sicklequill: 2 }],
+  ['arms', 'sobekclothgloves', 'Sailweave Gloves', 1, 'Wide sleeves of barred membrane with fang-cream cuffs and a quill at each shoulder.', { sobeksail: 1, sicklequill: 2 }],
+  ['legs', 'sobekclothlegs', 'Sailweave Trousers', 2, 'Soft slate trousers barred in blue and tied at the knee with sinew.', { sobekhide: 3, sobeksail: 1 }],
+  ['boots', 'sobekclothboots', 'Sailweave Slippers', 1, 'Slate slippers with a small fang at each toe and a red rim.', { sobekhide: 2, sobekfang: 1 }],
+  ['book', 'sobekbook', 'Floodplain Codex', 0, 'A book bound in banded river hide with a ring of fangs round an amber eye on the cover, a sail fin of barred membrane down the spine and a hooked claw for a clasp. The pages are always faintly damp.', { sobekhide: 2, sobeksail: 1, sobekfang: 2, sobekclaw: 1 }, { mana: 36, spell: 0.11 }],
 ]);
 armorSetReq(VOLC, 'volcanumset', 40, [
   ['helm', 'volchelm', 'Cinderscale Helm', 4, 'An obsidian helm with purple spines and eyes that glow like vents.', { cinderscale: 4, spirehorn: 1, lavavein: 1 }],
@@ -1438,6 +1507,36 @@ GEAR.push(
     desc: 'A little carved gourd burning from inside, caged in woven wicker with straw bound round its waist, on a cord of braided harvest twine strung with grains of gold and two crow feathers. It was the first coal ever set in the Harvester\'s chest, and it is still warm.',
   },
 );
+GEAR.push(
+  {
+    // Sobekar's four rare drops: a shield, a dagger, a longbow and a quiver, each with a proc of its own
+    // (src/data/rareProcs.js). None can be forged; only he drops them.
+    id: 'sobekaraegis', type: 'armor', slot: 'shield', name: 'Sailcrest Aegis', monster: 'sobekar', set: 'sobekaraegis', found: true, recipe: {},
+    def: 9, reqDefense: 36, reqLevel: 30,
+    bonus: { hp: 60, stamina: 20 },
+    desc: 'A shield made of the River King\'s own sail: seven spines fanned from a boss of black scute, the membrane between them flushed orange to blood red and barred in dark blue, a pale eyespot in every panel, on a rim of slate scale set with fangs. An amber eye burns in the boss, and the membrane is always warm.',
+  },
+  {
+    id: 'sobekarfang', type: 'weapon', wtype: 'dagger', name: 'Riverfang', monster: 'sobekar', held: 'sobekarfangdagger', found: true, reqLevel: 34, reqAttack: 32,
+    desc: 'The longest tooth in Sobekar\'s snout, bone-white and smooth as a fish hook, its root sunk in a gum of dark red and gripped by a small jaw of slate scale with its own row of fangs. A drop of river water runs down the blade and never falls; a fin of sail membrane stands on the back of the grip.',
+    recipe: {},
+    item: { id: 'sobekarfang', icon: 'sobekarfangdagger', name: 'Riverfang', kind: 'melee', style: 'swordshield', dmg: 36, reach: 2.0, arc: 1.6, dur: 0.3, hit: 0.11, stam: 5, knock: 2, held: 'sobekarfangdagger', desc: 'One-handed. His longest tooth; it bites and then it rolls.' },
+    stats: [['Damage', 36], ['Reach', '2.0'], ['Style', 'One-Handed'], ['Requires', 'Attack 32, Strength 34']],
+  },
+  {
+    id: 'sobekarbow', type: 'weapon', wtype: 'longbow', name: 'Spinebow of the River King', monster: 'sobekar', held: 'sobekarbow', found: true, reqLevel: 30, reqAgility: 36,
+    desc: 'A great bow whose limbs are the two tallest spines of Sobekar\'s sail, the whole sail still webbed along its back: orange membrane barred in dark blue with an eyespot in every panel, lesser spines standing through it like a row of arrows. A hooked thumb claw curls at each tip and an amber eye is set in the grip.',
+    recipe: {},
+    item: { id: 'sobekarbow', icon: 'sobekarbow', name: 'Spinebow of the River King', kind: 'ranged', style: 'longbow', dmg: 46, dur: 0.5, stam: 7, held: 'sobekarbow', desc: 'A longbow. Every spine of the sail wants to fly.' },
+    stats: [['Damage', 46], ['Shot', 'Arrow'], ['Style', 'Longbow'], ['Requires', 'Agility 36, Strength 30']],
+  },
+  {
+    id: 'sobekarquiver', type: 'armor', slot: 'quiver', name: 'Riptide Quiver', monster: 'sobekar', found: true, recipe: {},
+    def: 2, reqAgility: 34, reqDefense: 28,
+    bonus: { ranged: 0.08, crit: 0.05, stamina: 20 },
+    desc: 'A quiver of banded river hide capped in spine bone, a sail fin of orange membrane barred in blue down its back and a ring of fangs round its mouth. River water stands in it to the brim and never spills; every arrow drawn from it comes out wet. Once worn, it fills itself from the arrows in your bag, 99 at a time.',
+  },
+);
 GEAR.push({
   // Volcanum's other rare drop, a necklace. It cannot be forged; only he drops it.
   id: 'volcanumheart', type: 'armor', slot: 'neck', name: 'Heart of Volcanum', monster: 'volcanum', found: true, recipe: {},
@@ -1550,6 +1649,7 @@ GEAR.push(
   weapon('demondagger', 'dagger', 'Hellforged Thorn', DEMON_K, 'A jagged spike of black plate, barbed down one edge, with a red crack glowing along the flat and two short horns for a guard.', { steel_bar: 3 }, DG(17, 'One-handed. A barbed spike of black plate.'), { ...BAR_DAGGER, reqLevel: 11 }),
   weapon('wardendagger', 'dagger', 'Fieldwarden\'s Dagger', 'keepwarden', 'A straight dagger split down the middle, one half black iron edged in ember red and the other white steel marked in blue, with a guard that turns a different way on each side.', { steel_bar: 4 }, DG(14, 'One-handed. Half of it from each keep.'), { ...BAR_DAGGER, reqLevel: 12 }),
   weapon('rexdagger', 'dagger', 'Tyrant\'s Toeclaw', REX, 'One grey toe claw of the Tyrant Rex, thick as a wrist at the root, lashed to a knuckle of rex bone with red-striped hide.', { rexbone: 2, rexclaw: 2, rexhide: 1 }, DG(32, 'One-handed. One heavy toe claw.'), { reqLevel: 38 }),
+  weapon('sobekdagger', 'dagger', 'Gaffclaw Dirk', SOBEKAR, 'A hooked black claw from the River King\'s hand, short and thick, set in a knuckle of spine bone on a grip of banded hide with a teal crest feather tied at the pommel.', { sobekfang: 2, sobekhide: 2, sickleclaw: 1 }, DG(29, 'One-handed. A gaff for close work.'), { reqLevel: 34 }),
   weapon('holydagger', 'dagger', 'Dawnspire Misericorde', HOLY_K, 'A slim white blade in a gold guard shaped like a cross, with a blue rune lit down the flat and a cross for a pommel.', { steel_bar: 4 }, DG(19, 'One-handed. A slim rune-lit blade.'), BAR_DAGGER),
 );
 // Every piece of Budge gear, weapon or armor, needs one Giant Budge Horn from the Giant Budge Dragon. The Green
@@ -1681,6 +1781,9 @@ export const SETS = [
   set('grimthreshset', 'Wickerheart Plate', 'grimthresh', 'metal', 'Warrior', { hp: 160, stamina: 27 }, 'Full set: +160 max health and +27 max stamina.'),
   set('grimthreshleather', 'Crowkeeper Leathers', 'grimthresh', 'leather', 'Ranger, Rogue', { stamina: 90, crit: 0.17 }, 'Full set: +90 max stamina and +17% critical chance.'),
   set('grimthreshcloth', 'Harvestfire Robes', 'grimthresh', 'cloth', 'Mage', { mana: 130, spell: 0.32 }, 'Full set: +130 max mana and +32% spell damage.'),
+  set('sobekarset', 'Riverking Plate', 'sobekar', 'metal', 'Warrior', { hp: 70, stamina: 14 }, 'Full set: +70 max health and +14 max stamina.'),
+  set('sobekarleather', 'Sickleclaw Leathers', 'sobekar', 'leather', 'Ranger, Rogue', { stamina: 52, crit: 0.1 }, 'Full set: +52 max stamina and +10% critical chance.'),
+  set('sobekarcloth', 'Sailweave Robes', 'sobekar', 'cloth', 'Mage', { mana: 78, spell: 0.19 }, 'Full set: +78 max mana and +19% spell damage.'),
   set('volcanumset', 'Cinderscale Plate', VOLC, 'metal', 'Warrior', { hp: 80, stamina: 16 }, 'Full set: +80 max health and +16 max stamina.'),
   set('volcanumleather', 'Ashhide Leathers', VOLC, 'leather', 'Ranger, Rogue', { stamina: 60, crit: 0.12 }, 'Full set: +60 max stamina and +12% critical chance.'),
   set('volcanumcloth', 'Magmaweave Robes', VOLC, 'cloth', 'Mage', { mana: 90, spell: 0.22 }, 'Full set: +90 max mana and +22% spell damage.'),
@@ -1758,7 +1861,7 @@ for (const id of [...Object.values(GEAR_DROPS).flatMap((drops) => drops.map((d) 
  */
 export const MONSTER_SMITH = {
   tiger: 8, pirate: 8, raptor: 10, scorpion: 12, sandworm: 14, cursedpirate: 16, budgedragon: 20, timberwolf: 24,
-  snowyeti: 36, darksycledragon: 42, trex: 78, volcanum: 84, grandiose: 86, varkarn: 88,
+  snowyeti: 36, darksycledragon: 42, sobekar: 70, trex: 78, volcanum: 84, grandiose: 86, varkarn: 88,
 };
 export const SMITH_SPREAD = 8;
 

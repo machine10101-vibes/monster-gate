@@ -3,7 +3,9 @@ import { GEAR_DROPS, CORE_SLOTS, dropsOf, GEAR, MATERIALS, MATERIAL_ORDER, MONST
 import { MONSTER_BUILDERS, MONSTER_STATS } from '../entities/monsters.js';
 import { monsterHitDamage, monsterLevel } from '../data/combatStats.js';
 import { buildHeld, buildHumanoid, meshFrom, meshGear } from '../entities/humanoid.js';
-import { TALL_KINDS, buildBookModel, buildNecklaceModel, buildCapeModel, buildShieldModel, gripRoll } from '../entities/weaponModels.js';
+import { BOW_CARRY_DIP, carryBow } from '../entities/hunterArms.js';
+import { weaponFamily } from '../entities/weaponCombat.js';
+import { TALL_KINDS, buildBookModel, buildNecklaceModel, buildCapeModel, buildQuiverModel, buildShieldModel, gripRoll } from '../entities/weaponModels.js';
 import { toonMaterial } from '../engine/materials.js';
 import { buildMaterialModel } from '../entities/gearModels.js';
 import { buildRingModel } from '../entities/ringModels.js';
@@ -119,8 +121,16 @@ export function buildSubject(spec, silhouette) {
     yaw = 0.45;
     pitch = 0.15;
   } else if (spec.kind === 'armor' && gearById(spec.id)?.slot === 'quiver') {
-    const [gm, size, ox, oy, oz] = goodsVoxels('quiver');
-    tilt.add(meshFrom(gm, ox, oy, oz, toonMaterial({ vertexColors: true }), size));
+    // A quiver with a sculpt of its own (a rare drop) is shown as it is worn, its outer face to the viewer.
+    const qm = spec.id !== 'quiver' ? buildQuiverModel(spec.id) : null;
+    if (qm) {
+      const mesh = meshGear(qm, toonMaterial({ vertexColors: true }));
+      mesh.rotation.y = Math.PI;
+      tilt.add(mesh);
+    } else {
+      const [gm, size, ox, oy, oz] = goodsVoxels('quiver');
+      tilt.add(meshFrom(gm, ox, oy, oz, toonMaterial({ vertexColors: true }), size));
+    }
     yaw = 0.5;
     pitch = 0.2;
   } else if (spec.kind === 'armor' && (gearById(spec.id).slot === 'shield' || gearById(spec.id).slot === 'book')) {
@@ -196,12 +206,19 @@ export function buildSubject(spec, silhouette) {
     } else if (spec.armor?.book) {
       h.armL.rotation.set(-0.55, 0.15, 0.2);
     }
+    const bowHeld = spec.held && weaponFamily({ kind: 'melee' }, spec.held) === 'bow';
     if (spec.held) {
-      h.armR.rotation.x = -0.85;
+      h.armR.rotation.x = bowHeld ? 0 : -0.85;
       h.heldSlot.rotation.z = gripRoll(spec.held);
       h.heldSlot.add(buildHeld(spec.held));
     }
     tilt.add(h.root);
+    // A bow is carried as in the world and the character-select camp: in the bow hand at the side,
+    // string up and facing the ground (carryBow), not held out like a sword.
+    if (bowHeld) {
+      h.root.updateMatrixWorld(true);
+      carryBow(h, BOW_CARRY_DIP, 0, 1);
+    }
     yaw = 0.55;
     pitch = 0.16;
   } else if (spec.kind === 'mount') {

@@ -16,6 +16,8 @@ import { VEL } from '../data/velthra.js';
 import { SKY } from '../data/skyrend.js';
 import { QUAG } from '../data/quagmaw.js';
 import { GRIM } from '../data/grimthresh.js';
+import { SOBEK } from '../data/sobekar.js';
+import { slateHide, spineBone, scute, sailFin } from './weaponsSobek.js';
 import { HOLY, DEMON } from '../data/knights.js';
 import { TIDE } from './weaponsGrand.js';
 import { J, lerp, shade, mix, hash3, vnoise, sweep, curve, tube, horn, crystal, eyeGem, pathBlade, scaleCol, spiralGrip, scaleGrip } from './monsterKit.js';
@@ -563,6 +565,41 @@ function shearDagger(K) {
   return c.done();
 }
 
+/** Sobekar: one hooked thumb claw, short and thick, in a knuckle of spine bone with a fin of his sail down its back. */
+function gaffDagger(K) {
+  const c = K.ctx();
+  K.rod(c, G0, G1, 2.1, (x, y, z) => slateHide(x, y, z, 470));
+  K.ringAt(c, G0, 2.1, SOBEK.boneHi, 1);
+  K.ringAt(c, G1, 2.1, SOBEK.boneHi, 2);
+  // Pommel: a knob of black scute and a small fang.
+  K.ball(c, 0, 0, G0 - 2, 2.9, (x, y, z) => scute(x, y, z, 471), false, 0.85);
+  tube(c, curve((t) => [-t * 1.5, 0, G0 - 4 - t * 5], 6), (t) => lerp(1.5, 0.96, t), (t, d, x, y, z) => J(t > 0.6 ? SOBEK.toothHi : SOBEK.tooth, x, y, z, 472, 0.02));
+  // The knuckle the claw grew from.
+  K.ball(c, 0, 0, G1 + 3.5, 4.8, (x, y, z) => spineBone(x, y, z, 473), false, 0.75, 0.8);
+  for (const y of [3, -4]) for (const x of [-1, 0]) c.set(x, y, G1 + 3, SOBEK.eye, true);
+  // The claw: straight and heavy for most of its length, then it comes round to a gaff point.
+  const path = (t) => [-1.5 + 10 * t ** 3.2 + Math.sin(t * Math.PI) * -2.2, 0, G1 + 5 + t * 37];
+  const rad = (t) => lerp(4.9, 0.96, t ** 0.9);
+  tube(c, curve(path, 42), rad, (t, d, x, y, z) => {
+    if (t > 0.88) return J(SOBEK.clawHi, x, y, z, 474, 0.03);
+    if (t < 0.1) return J(SOBEK.boneLo, x, y, z, 475, 0.04);
+    const p = path(t);
+    // Pale along the inside of the hook, growth rings across the back.
+    if (x + 0.5 > p[0] + rad(t) * 0.45) return J(SOBEK.clawHi, x, y, z, 476, 0.03);
+    return J(Math.floor(t * 18) % 5 === 0 ? SOBEK.clawLo : SOBEK.claw, x, y, z, 477, 0.035);
+  }, false, 0.55);
+  // A fin of sail down the back of the claw: bone spines and the membrane between, barred in blue.
+  sailFin(c, {
+    base: (s) => { const t = 0.08 + s * 0.44; const p = path(t); return [p[0] - rad(t) + 1.2, 0, p[2]]; },
+    up: [-1, 0, 0.12], h: (s) => 2.5 + 4.8 * Math.sin(Math.PI * (0.12 + s * 0.88)) ** 0.8, n: 4, len: 17, thick: [0, -1, 0], spots: false, over: 0.6, r: 0.9, seed: 479,
+  });
+  // Teal crest feathers bound at the guard.
+  ruff(c, G1 + 1, 2.2, 3.2, [SOBEK.crestLo, SOBEK.crest, SOBEK.crest, SOBEK.crestHi], 478);
+  K.ringAt(c, G1 + 1, 2.2, SOBEK.boneHi, 3);
+  binding(K, c, SOBEK.boneHi, SOBEK.band);
+  return c.done();
+}
+
 /** Grandiose: a kris of nacre, the blade a ripple running out to the point, coral claws for a guard and a pearl below. */
 function krisDagger(K) {
   const c = K.ctx();
@@ -943,6 +980,7 @@ const SCULPTS = {
   skyrdagger: quillDagger,
   quagdagger: fangDagger,
   grimdagger: shearDagger,
+  sobekdagger: gaffDagger,
   granddagger: krisDagger,
   tigerdagger: clawsDagger,
   raptordagger: killingClaw,

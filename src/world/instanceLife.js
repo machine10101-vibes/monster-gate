@@ -132,6 +132,15 @@ export const INSTANCE_THEMES = {
     wallRate: 0.22, clutterRate: 0.04, hoard: true,
     motes: { style: FALL, color: 0xb9aea2, density: 0.35, size: 0.08, span: 7, speed: 0.22, additive: false },
   },
+  sobekar: {
+    sigil: { r: 3.4, color: 0x7ae8c8 },
+    // The basin is already thick with fern, bone and water: a lighter hand here.
+    rock: [0x4a4034, 0x9a8a6a],
+    wall: ['mush:brown', 'rock', 'bones'],
+    clutter: ['bones', 'pebbles'],
+    wallRate: 0.07, clutterRate: 0.012, hoard: true,
+    motes: { style: DRIFT, color: 0xd8ffb0, density: 0.25, size: 0.1, span: 4, speed: 0.3, additive: true },
+  },
   deeps: {
     life: [['bat', 16]],
     rock: [0x2a2a30, 0x6c6c78],

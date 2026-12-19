@@ -43,6 +43,8 @@ import { QUAG } from '../data/quagmaw.js';
 import { hideCol as quagHide, Q_TOOTH, Q_WISP } from './weaponsQuag.js';
 import { GRIM } from '../data/grimthresh.js';
 import { rustIron, gourdLantern, wickerCage, G_TINE } from './weaponsGrim.js';
+import { SOBEK } from '../data/sobekar.js';
+import { slateHide, bellyHide, spineBone, scute, fang, hookClaw, sailFin, quill } from './weaponsSobek.js';
 import { J, shade, mix, hash3, curve, tube, horn, crystal, eyeGem, scaleCol, vnoise } from './monsterKit.js';
 
 export const TROPHY_SIZE = 0.01;
@@ -62,6 +64,7 @@ export function trophyFamily(setId) {
   if (id.startsWith('skyr')) return 'skyr';
   if (id.startsWith('quag')) return 'quag';
   if (id.startsWith('grimthresh')) return 'grim';
+  if (id.startsWith('sobekar')) return 'sobek';
   return null;
 }
 
@@ -995,6 +998,109 @@ FAMILY.grim = {
   },
 };
 
+/* Sobekar, the River King: his sail, his thumb claws, his fangs and an amber eye. */
+const SB = SOBEK;
+const S_CLAW = { root: SB.boneLo, body: SB.claw, tip: SB.clawHi };
+const S_TOOTH = { root: SB.toothLo, body: SB.tooth, tip: SB.toothHi };
+
+/** An amber eye in a socket of black scute, looking along +z, ringed with small fangs pointing out. */
+function riverEye(c, p, r, fangs = 8, seed = 900) {
+  for (let z = Math.floor(p[2] - r); z <= p[2] + r * 0.6; z++)
+    for (let y = Math.floor(p[1] - r - 2); y <= p[1] + r + 2; y++)
+      for (let x = Math.floor(p[0] - r - 2); x <= p[0] + r + 2; x++) {
+        const d = Math.hypot(x + 0.5 - p[0], y + 0.5 - p[1], (z + 0.5 - p[2]) * 1.5);
+        if (d > r + 1.6) continue;
+        // The socket is a ring round and behind the eye; nothing stands in front of it.
+        if (d > r) { if (z + 0.5 <= p[2] + 0.6) c.set(x, y, z, scute(x, y, z, seed)); }
+        else if (Math.abs(x + 0.5 - p[0]) < 0.8 && Math.abs(y + 0.5 - p[1]) < r * 0.75) c.set(x, y, z, SB.pupil);
+        else c.set(x, y, z, d < r * 0.5 ? SB.eyeHi : SB.eye, true);
+      }
+  for (let i = 0; i < fangs; i++) {
+    const a = (i / fangs) * Math.PI * 2 + 0.2;
+    fang(c, [p[0] + Math.cos(a) * (r + 1), p[1] + Math.sin(a) * (r + 1), p[2] - 0.5], [Math.cos(a), Math.sin(a), 0.25], r * 0.9, 1.1, seed + 1 + i);
+  }
+}
+
+FAMILY.sobek = {
+  head(c) {
+    // The sail over the crown from brow to nape, leaning back, and a fang at each temple.
+    sailFin(c, { base: (s) => [0, 25 + Math.sin(Math.PI * s) * 3, 13 - s * 28], up: [0, 1, 0], shear: [0, 0, -0.22], h: (s) => 7 + 15 * Math.sin(Math.PI * (0.1 + s * 0.9)) ** 0.8, n: 7, len: 28, thick: [-1, 0, 0], r: 1.1, seed: 910 });
+    for (const s of [-1, 1]) spike(c, [s * 13, 22, 6], [s * 17, 26, 4], [s * 16, 32, -2], 1.8, S_TOOTH, { ridges: 0, seed: 915 });
+  },
+  back(c) {
+    // The River King's sail down the spine, a row of black scutes either side of its root.
+    sailFin(c, { base: (s) => [0, 8 + s * 54, -17], up: [0, 0, -1], shear: [0, -0.1, 0], h: (s) => 7 + 17 * Math.sin(Math.PI * (0.06 + s * 0.9)) ** 0.75, n: 8, len: 54, thick: [-1, 0, 0], r: 1.3, over: 3.5, seed: 920 });
+    for (let y = 10; y <= 60; y += 6) for (const s of [-1, 1]) {
+      for (let k = 0; k < 4; k++) for (let q = -1; q <= 1; q++) c.set(s * 5 + q, y + k, -17 - (k === 1 || k === 2 ? 2 : 1), scute(q, y + k, s, 925));
+    }
+    for (const s of [-1, 1]) hookClaw(c, bez([s * 8, 58, -16], [s * 20, 62, -20], [s * 22, 48, -22]), 2.6, 926 + s);
+  },
+  shoulder(c) {
+    // A thumb claw hooked up and over the pauldron, a small fin of sail behind it.
+    hookClaw(c, bez([6, 8, 2], [20, 22, 3], [8, 34, 1]), 3.4, 930, 0.8);
+    sailFin(c, { base: (s) => [6 + s * 3, 8, -3 - s * 10], up: [0.35, 1, 0], h: (s) => 4 + 8 * Math.sin(Math.PI * (0.2 + s * 0.8)) ** 0.8, n: 4, len: 11, thick: [-1, 0, 0], spots: false, seed: 932 });
+  },
+  forearm(c) {
+    // A sickle claw bound along the outside of the forearm, a fan of barred quill-coloured spines at the elbow.
+    hookClaw(c, bez([10, 5, 0], [18, -8, -1], [9, -25, 4]), 3, 940, 0.6);
+    for (const y of [3, -5]) for (let a = 0; a < 16; a++) c.set(10 + Math.cos((a / 16) * Math.PI * 2) * 3, y, Math.sin((a / 16) * Math.PI * 2) * 3, a % 4 ? SB.band : SB.tooth);
+  },
+  knee(c) {
+    // Set proud of the knee cop so the eye and its fangs stand clear of the plate.
+    riverEye(c, [0, 11, 19.5], 4.4, 9, 950);
+  },
+  foot(c) {
+    // Three black toe claws and a little fin at the heel.
+    for (const [x, l] of [[-14, 8], [0, 11], [14, 8]]) spike(c, [x, -8, 21], [x * 1.05, -3, 25 + l * 0.6], [x * 1.1, -11, 27 + l], 2.6, { root: SB.boneLo, body: SB.claw, tip: SB.clawLo }, { ridges: 3, seed: 960 + x, tipFrom: 0.7 });
+    sailFin(c, { base: (s) => [0, 3 + s * 9, -12], up: [0, 0, -1], h: (s) => 3 + 4 * Math.sin(Math.PI * s), n: 3, len: 9, thick: [-1, 0, 0], spots: false, over: 1.5, seed: 965 });
+  },
+};
+
+/**
+ * The Sickleclaw Leathers and the Sailweave Robes wear the raptors' feathers where the plate wears the River King's
+ * sail: a set listed here takes these sculpts in place of its family's (a missing joint carries nothing).
+ */
+const SET_TROPHY = {
+  sobekarleather: {
+    head(c) {
+      // The crest raised: a fan of teal feathers from brow to nape, barred quills swept back behind each ear.
+      for (let i = 0; i < 9; i++) {
+        const z = 13 - i * 3.2;
+        quill(c, [0, 25 + Math.sin((i / 8) * Math.PI) * 3, z], [0, 1, -0.35 - i * 0.05], [0, 0.3, 1], 13 - Math.abs(i - 3) * 1.1, 2.2, 1000 + i, true);
+      }
+      for (const s of [-1, 1]) for (let k = 0; k < 3; k++) quill(c, [s * 13, 20 - k * 3, -2], [s * 0.35, 0.25 - k * 0.1, -1], [0, 1, 0], 14 - k * 2, 2, 1010 + k);
+    },
+    back(c) {
+      // A fan of long barred quills from between the shoulder blades, a teal one at its heart.
+      for (let i = 0; i < 7; i++) {
+        const a = (i - 3) * 0.3;
+        quill(c, [Math.sin(a) * 4, 50, -17], [Math.sin(a), -0.75 - Math.cos(a) * 0.4, -0.5], [Math.cos(a), Math.sin(a) * 0.5, 0], 30 - Math.abs(i - 3) * 3, 3, 1020 + i, i === 3);
+      }
+    },
+    shoulder(c) {
+      for (let i = 0; i < 4; i++) quill(c, [7 + i, 8, -4 + i * 3], [0.55, 1, -0.3 + i * 0.2], [0, 0.2, 1], 15 - i, 2.2, 1030 + i, i === 1);
+    },
+    forearm: (c) => FAMILY.sobek.forearm(c),
+    foot(c) {
+      // The raised sickle claw of the inner toe.
+      hookClaw(c, bez([-4, 4, 12], [-4, 14, 18], [-4, 3, 24]), 2.4, 1040, 0.6);
+    },
+  },
+  sobekarcloth: {
+    head(c) {
+      // A small fin of the sail over the crown of the hood.
+      sailFin(c, { base: (s) => [0, 26 + Math.sin(Math.PI * s) * 3, 11 - s * 24], up: [0, 1, 0], shear: [0, 0, -0.2], h: (s) => 5 + 11 * Math.sin(Math.PI * (0.1 + s * 0.9)) ** 0.8, n: 6, len: 24, thick: [-1, 0, 0], seed: 1050 });
+    },
+    back(c) {
+      // A short sail between the shoulders, over the robe.
+      sailFin(c, { base: (s) => [0, 30 + s * 30, -17], up: [0, 0, -1], shear: [0, -0.1, 0], h: (s) => 4 + 9 * Math.sin(Math.PI * s) ** 0.8, n: 5, len: 30, thick: [-1, 0, 0], r: 1.1, seed: 1055 });
+    },
+    shoulder(c) {
+      for (let i = 0; i < 2; i++) quill(c, [7 + i * 2, 8, -2 + i * 4], [0.5, 1, -0.2 + i * 0.3], [0, 0.2, 1], 13 - i * 2, 2, 1060 + i, i === 1);
+    },
+  },
+};
+
 /** Which trophies each worn slot carries: [sculpt, joint, mirrored]. */
 const SLOT_TROPHIES = {
   helm: [['head', 'head', false]],
@@ -1014,11 +1120,13 @@ export function trophiesFor(K, setId, slot) {
   const fam = trophyFamily(setId);
   const list = fam && SLOT_TROPHIES[slot];
   if (!list) return [];
-  return list.filter(([name]) => FAMILY[fam][name]).map(([name, at, mirror]) => {
-    const key = fam + name;
+  const own = SET_TROPHY[setId];
+  const sculpts = own || FAMILY[fam];
+  return list.filter(([name]) => sculpts[name]).map(([name, at, mirror]) => {
+    const key = (own ? setId : fam) + name;
     if (!cache[key]) {
       const c = K.ctx();
-      FAMILY[fam][name](c);
+      sculpts[name](c);
       cache[key] = { ...c.done(), size: TROPHY_SIZE };
     }
     return { at, mirror, r: cache[key] };
@@ -1270,6 +1378,24 @@ SHIELD.grim = (K, c) => {
   for (let i = 0; i < 14; i++) spike(c, [-14 + i * 2.2, 4, 25], [-14 + i * 2.2 + (i % 3 - 1), 5, 30], [-14 + i * 2.2 + (i % 3 - 1) * 2, 4, 34], 0.9, G_STALK, { ridges: 0, r1: 0.4, seed: 795 + i });
 };
 
+// A long shield of banded river hide on a frame of spine bone: a ring of fangs round an amber eye for a boss, a crest of
+// sail spines webbed in barred membrane along the top and a hooked thumb claw down each flank.
+SHIELD.sobek = (K, c) => {
+  slab(c, 27, (x, z) => ((Math.abs(x) / 19) ** 3 + (Math.abs(z) / (z > 0 ? 26 : 22)) ** 3) ** (1 / 3), (x, z, m) => {
+    if (m > 0.88) return spineBone(z, 4, x, 970);
+    if (Math.abs(x) < 3.5 && m < 0.8) return bellyHide(x, 4, z, 971);
+    return slateHide(x, 4, z, 972);
+  }, SB.hideLo);
+  K.ball(c, 0, 4, 1, 8.4, (x, y, z) => scute(x, y, z, 973), false, 1, 0.5);
+  K.ball(c, 0, 7.4, 1, 4.2, (x, y, z, d) => (Math.abs(x + 0.5) < 0.9 && Math.abs(z - 0.5) < 3.2 ? SB.pupil : d < 0.5 ? SB.eyeHi : d < 0.86 ? SB.eye : SB.amberLo), true, 1, 0.7);
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2 + 0.26;
+    fang(c, [Math.cos(a) * 7.6, 5.4, 1 + Math.sin(a) * 7.6], [Math.cos(a), 0.12, Math.sin(a)], 5.2, 1.4, 974 + i);
+  }
+  sailFin(c, { base: (s) => [-14 + s * 28, 4.5, -19 - Math.sin(Math.PI * s) * 3], up: [0, 0.12, -1], h: (s) => 3 + 9 * Math.sin(Math.PI * s) ** 0.8, n: 6, len: 28, thick: [0, -1, 0], r: 1.2, seed: 980 });
+  for (const s of [-1, 1]) hookClaw(c, bez([s * 15, 5.5, -14], [s * 26, 6.5, 4], [s * 12, 6, 23]), 2.8, 985 + s, 0.7);
+};
+
 /** A family's own shield, or null to use the shared round shield. */
 export function trophyShield(K, setId) {
   const fam = trophyFamily(setId);
@@ -1382,6 +1508,18 @@ export function trophyBookCover(K, c, setId) {
     for (const [x, z] of [[-8, 3], [8, 3], [-8, 28], [8, 28]]) spike(c, [x, 6, z], [x, 8, z], [x * 0.8, 10, z + (z < 16 ? 2 : -2)], 1.3, G_TINE, { ridges: 0 });
     for (const s of [-1, 1]) spike(c, [s * 6, 7, 26], [s * 9, 8, 18], [s * 7, 7, 8], 1.3, { root: GR.crowLo, body: GR.crow, tip: GR.crowSheen }, { ridges: 0, r1: 0.5 });
     for (const z of [8, 24]) spike(c, [12, 2, z], [13, 9, z], [4, 8, z + (z < 16 ? 2 : -2)], 1.9, G_SICKLE, { ridges: 0, seed: 804 });
+  } else if (fam === 'sobek') {
+    face((x, z) => (Math.abs(x) > 7 || z < 4 || z > 27 ? spineBone(z, 6, x, 990) : slateHide(x, 6, z, 991)));
+    // The eye on the cover, ringed with fangs.
+    K.ball(c, 1, 6.6, 16, 4.6, (x, y, z) => scute(x, y, z, 992), false, 1, 0.5);
+    K.ball(c, 1, 8.2, 16, 3, (x, y, z, d) => (Math.abs(x - 0.5) < 0.9 && Math.abs(z - 15.5) < 2.2 ? SB.pupil : d < 0.5 ? SB.eyeHi : SB.eye), true, 1, 0.7);
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2 + 0.3;
+      fang(c, [1 + Math.cos(a) * 4.4, 7.2, 16 + Math.sin(a) * 4.4], [Math.cos(a), 0.15, Math.sin(a)], 3.4, 1.1, 993 + i);
+    }
+    // A fin of his sail standing down the spine of the book, and a hooked claw for each clasp.
+    sailFin(c, { base: (s) => [-10, 6, 4 + s * 24], up: [-0.25, 1, 0], h: (s) => 3 + 5 * Math.sin(Math.PI * s) ** 0.8, n: 5, len: 24, thick: [1, 0, 0], spots: false, over: 1.8, r: 0.8, seed: 996 });
+    for (const z of [8, 24]) spike(c, [12, 2, z], [13, 9, z], [4, 8, z + (z < 16 ? 2 : -2)], 1.9, S_CLAW, { ridges: 0, seed: 998 });
   } else {
     face((x, z) => (Math.abs(vnoise(x * 0.3, 3, z * 0.3, 438) - 0.5) < 0.03 ? { c: YETI.glow } : J(hash3((x + z) >> 2, (z - x) >> 2, 0, 439) < 0.5 ? YETI.leather : YETI.hide, x, 6, z, 440, 0.05)));
     crystal(c, [1, 9, 16], [0, 1, 0], 6, 4, Y_ICE, { sides: 6 });

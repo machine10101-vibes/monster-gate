@@ -93,6 +93,14 @@ export const GEAR_DROPS = {
     { id: 'varkarnhammer', chance: 0.01 },
     { id: 'varkarncape', chance: 0.01 },
   ],
+  // Sobekar's four rare drops: his Aegis (a shield), Riverfang (a dagger), his Spinebow (a longbow) and the
+  // Riptide Quiver, one kill in a hundred each.
+  sobekar: [
+    { id: 'sobekaraegis', chance: 0.01 },
+    { id: 'sobekarfang', chance: 0.01 },
+    { id: 'sobekarbow', chance: 0.01 },
+    { id: 'sobekarquiver', chance: 0.01 },
+  ],
   // Grandiose's two rare drops: his Maelstrom (a staff) and his Ring, one kill in a hundred each.
   grandiose: [
     { id: 'grandiosestaff', chance: 0.01 },
