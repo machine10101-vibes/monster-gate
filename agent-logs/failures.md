@@ -2569,3 +2569,32 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Iteration 1. Attempted approach: the pier goods used `world.models.barrel`. Exact error: none reached a run; caught by reading `world.js` (the village is built at line 589, `this.models` is set at line 644, so it would have been `undefined`). Root cause: assumed the shared prop models exist when the village is built. Retry: the village builds its own barrels with `buildBarrel`. Outcome: fixed before the first browser run.
 - Iteration 2. Attempted approach: a scripted edit replaced a block of `buildCharterVessel` between two comments. Exact error: `SyntaxError: Unexpected token 'export'` at `src/world/windwardModels.js:816`. Root cause: the replacement dropped the block's closing brace. Retry: restored the brace. Outcome: models build; the screenshot run that had failed was run again.
 - Reflection (last 10–20 entries): no three similar failures.
+
+### 2026-12-19 12:40 UTC — Orc Warrior and Orc Warlock
+- Task: add an Orc Warrior and an Orc Warlock modelled on the Orc Scout.
+- Iteration 1. Attempted approach: render the new models with no arm pose. Exact error (visual): the warlock's staff stuck out sideways and the warrior's axe went into the ground. Root cause: both weapons are tilted for a held pose, and the rig rests at zero. Retry reason: give both a rest pose in the rig (`REST` in `orc.js`), used by the codex and as the animation's start. Outcome: renders correct at rest, windup and strike.
+- Iteration 2. Attempted approach: new `tests/orc-warband.test.js`. Exact errors:
+  - `expected: 0, actual: -0`.
+  - "the fel fire shows in its hand while it gathers it".
+  - `Expected "actual" to be reference-equal` on materials.
+  Root cause: test errors, not game errors.
+  - Strict equality treats -0 and 0 as different.
+  - The fake screen had no World 1 entry for the monster, so `update` returned early.
+  - Fel-lit parts are drawn with their own unlit material.
+  Retry reason: fix the test. Outcome: 4/4.
+- Iteration 3. Attempted approach: two-client browser check on a local World 1. Exact errors, in order:
+  1. The test sign-in was gone after load. This is deliberate: the game drops saved sessions at boot.
+  2. "We couldn't load this account's saved character list". The cloud calls were blocked.
+  3. World 1 showed "Coming soon" with `?mmo=1&world=`. `worldServerConfigured` reads only `?server=` or the build's `MG_WORLD_URL`.
+  4. `?server=` opened the marketing page, where there is no `__game`.
+  5. "Failed to fetch" on World 1: the Gate Pass check was blocked.
+  Retry reason:
+  - Set the session after load and call `applyWallet`.
+  - Answer the `hunter` and `membership` calls inside the browser with Playwright routes. The live service is never called.
+  - Set `MG_WORLD_URL` on the dev server and open `/play/`.
+  - Run World 1 in the script's own process, so hunters can be placed without the 40 m move limit.
+  Outcome: both hunters in, bolts and hits recorded.
+- Iteration 4. Attempted approach: solo warrior check at (72, 84). Exact error: it stayed in `chase` and never moved. A scout did the same there. Root cause: that spot is Oakhollow town ground, where monsters do not walk. Retry reason: open ground by the Brookside camp. Outcome: chase, windup, bite, recover, and the hunter was knocked back.
+- Reflection (last 10–20 entries): getting a browser onto a local World 1 has now cost several retries in at least two tasks (this one, and "Two-client remote combat check" iteration 6: session token). Both times the harness work was the same: sign in, keep cloud calls local, place hunters in the server.
+  - Suggestion, for owner approval: keep that harness as a script in the repo (for example `tools/w1-two-clients.mjs`, with in-process World 1, local cloud and Gate Pass answers, and a `place` helper), and name it in `agent-logs/team-workflow.md`.
+  - Verification plan: the next two-client check starts from it without retries.
