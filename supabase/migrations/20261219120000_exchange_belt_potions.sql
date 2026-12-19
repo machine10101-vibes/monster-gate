@@ -112,7 +112,7 @@ begin
     state_doc := jsonb_set(state_doc, array[bag, l.item_id], to_jsonb(have + l.qty), true);
   end if;
 
-  update public.characters as c set state = state_doc, gold = (state_doc->>'gold')::integer,
+  update public.characters as c set state = state_doc, gold = (state_doc->>'gold')::bigint,
     version = c.version + 1, updated_at = now()
   where c.user_id = p_buyer returning c.version into current_version;
 
@@ -179,7 +179,7 @@ begin
     state_doc := jsonb_set(state_doc, array[bag, l.item_id], to_jsonb(have + buy_qty), true);
   end if;
 
-  update public.characters as c set state = state_doc, gold = (state_doc->>'gold')::integer,
+  update public.characters as c set state = state_doc, gold = (state_doc->>'gold')::bigint,
     version = c.version + 1, updated_at = now()
   where c.user_id = p_buyer returning c.version into current_version;
 
@@ -253,7 +253,7 @@ begin
   from public.characters c where c.user_id = p_seller for update;
   if state_doc is null then raise exception 'character_not_found'; end if;
 
-  gold_room := greatest(0, 1000000 - coalesce((state_doc->>'gold')::bigint, 0));
+  gold_room := 9007199254740991;
   for l in select * from public.market_listings m
     where m.seller_id = p_seller and (m.pending_payout > 0
       or (m.status = 'sold' and not m.settled) or (m.status = 'active' and m.expires_at <= now()))
@@ -283,10 +283,10 @@ begin
   end loop;
 
   if earned > 0 then
-    state_doc := jsonb_set(state_doc, '{gold}', to_jsonb(least(1000000, coalesce((state_doc->>'gold')::bigint, 0) + earned)), true);
+    state_doc := jsonb_set(state_doc, '{gold}', to_jsonb(coalesce((state_doc->>'gold')::bigint, 0) + earned), true);
   end if;
   if earned > 0 or jsonb_array_length(returned) > 0 then
-    update public.characters as c set state = state_doc, gold = (state_doc->>'gold')::integer,
+    update public.characters as c set state = state_doc, gold = (state_doc->>'gold')::bigint,
       version = c.version + 1, updated_at = now()
     where c.user_id = p_seller returning c.version into current_version;
   end if;
@@ -370,11 +370,10 @@ declare
   in_gold bigint := coalesce((p_in->>'gold')::bigint, 0);
   bag text;
 begin
-  if out_gold < 0 or out_gold > 1000000 or in_gold < 0 or in_gold > 1000000 then raise exception 'trade_invalid'; end if;
+  if out_gold < 0 or in_gold < 0 then raise exception 'trade_invalid'; end if;
   gold_now := coalesce((s->>'gold')::bigint, 0);
   if gold_now < out_gold then raise exception 'market_gold'; end if;
   gold_now := gold_now - out_gold + in_gold;
-  if gold_now > 1000000 then raise exception 'market_full'; end if;
   s := jsonb_set(s, '{gold}', to_jsonb(gold_now), true);
 
   -- What this hunter gives.
