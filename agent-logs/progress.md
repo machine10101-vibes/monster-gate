@@ -5590,3 +5590,9 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
   - "World 1 production verification" run 50483602476: success.
   - CSS only: no edge function or World 1 (Render) deploy needed.
   - Live site not fetched (this session's network blocks monstergate.online). Open pages pick up the new build on reload.
+
+## 2026-12-19 — Approved rule: bugs on one device we cannot test
+- Request: "Add the rule", answering the suggestion in `agent-logs/failures.md` (11:25 UTC entry), made after three failed fixes for the owner's iPad landing.
+- `agent-logs/team-workflow.md` has a new section, "Bugs on one device we cannot test": the first fix sends a report line to World 1's log saying what that device did, and no cause is named until that report has been read.
+- `agent-logs/failures.md`: the owner's approval recorded under that entry.
+- Docs and logs only: no game, server or database change, so no World 1 deploy.
