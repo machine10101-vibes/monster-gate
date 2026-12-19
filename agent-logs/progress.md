@@ -5239,3 +5239,11 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - 7d76b0587 on codex/sobekar-battle-raptor targets the Saurian Gate branch. Awaiting review, no production deployment.
 - Sobekar alone rolls a Battle Raptor Whistle (0.005) using existing solo and World 1 corpse loot. Use in the bag for a permanent hunter unlock. Includes moving saddle, armor, two-legged gait, stable and admin preview.
 - Vite build, two-client smoke and 62 persistence tests passed. Initial suite 2216/2221. All five failures passed on targeted reruns (107 focused checks including three new mount tests, plus five progression checks). Local Chromium passed movement, evade, attack, whistle redemption, direct mount and dismount, rider pose and village quest progress with Mira from step 0 to 1.
+
+
+## 2026-12-19 — Two approved rule changes; release-log conflict logged
+- Request: "Approve both rule suggestions" and "add the conflict to agent-logs/failures.md".
+- `AGENTS.md` (Constraints): when adding dens, monsters or gear, grep `tests/` in the same change for lists and counts that pin existing content, and update them.
+- `agent-logs/team-workflow.md` (new "Gear and visual work"): judge new or reworked gear from close-up render sheets (front, side, back) before the first commit, not from catalogue tiles.
+- `agent-logs/failures.md`: the PR #663 merge conflict (main moved during local checks; CI never queued), with the owner's approval of both suggestions recorded.
+- Docs and logs only: no game, server or database change, so no World 1 deploy.
