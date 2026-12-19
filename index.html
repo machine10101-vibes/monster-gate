@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#070308" />
+    <meta name="mg-build" content="71c2cb0" />
     <meta name="description" content="Monster Gate — a 3D pixel monster-hunting adventure, played online in your browser." />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://monstergate.online/" />
@@ -23,7 +24,7 @@
     <link rel="apple-touch-icon" href="./brand/dragon/apple-touch-icon.png" />
     <link rel="preload" as="image" href="./site/hellspire.jpg" />
     <link rel="preload" as="image" href="./site/gate-loading.webp" />
-    <style>html,body{background:#070308;margin:0}.hero-copy{visibility:hidden}.hero-loadgate{display:none}</style>
+    <style>html,body{background:#070308;margin:0}.hero-copy{visibility:hidden}.hero-loadgate,.hero-tour-load{display:none}</style>
     <script>
       (function () {
         var path = location.pathname || '/';
@@ -38,15 +39,129 @@
         if (gameHash || gameQuery) location.replace('/play/' + search + hash);
       })();
     </script>
-    <script type="module" crossorigin src="/assets/index-D_ZB6Gra.js"></script>
+    <script>
+      // Landing guard. Inline, so it is here even when the page's own scripts are not: every publish renames them
+      // and removes the old files, so a copy of this page from before the last publish (a browser that kept it,
+      // a restored tab, the CDN) asks for scripts that no longer exist. The Gate then pulsed with no loader and
+      // nothing loading. The guard notices, fetches the page again (twice at most), and after that says so and
+      // offers the way in. It also tells World 1's log, once, so a device we cannot test on can be traced.
+      (function () {
+        var w = window, d = document, loc = w.location;
+        var MAX_RELOADS = 2, BOOT_MS = 25000, WORLD = 'wss://monster-gate-world-1.onrender.com';
+        var meta = d.querySelector('meta[name="mg-build"]');
+        var mine = (meta && meta.getAttribute('content')) || 'dev';
+        if (mine === '__MG_' + 'BUILD__') mine = 'dev';
+        var acting = false, reported = false, lastError = '';
+        function booted() { return !!w.__mgLandingBooted; }
+        function attempt() {
+          var m = /[?&]fresh=(\d+)\./.exec(loc.search || '');
+          return m ? Number(m[1]) || 0 : 0;
+        }
+        function freshUrl(n, build) {
+          var keep = (loc.search || '').replace(/^\?/, '').split('&').filter(function (part) {
+            return part && part.indexOf('fresh=') !== 0;
+          });
+          keep.push('fresh=' + n + '.' + encodeURIComponent(String(build || 'x')));
+          return (loc.pathname || '/') + '?' + keep.join('&') + (loc.hash || '');
+        }
+        function latest(then) {
+          var told = false;
+          function once(build) { if (!told) { told = true; then(build); } }
+          try {
+            w.fetch('/version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+              return r.ok ? r.json() : null;
+            }).then(function (v) { once(v && v.build ? String(v.build) : ''); }).catch(function () { once(''); });
+          } catch (e) { once(''); }
+          w.setTimeout(function () { once(''); }, 6000);
+        }
+        function report(why, what, build) {
+          if (reported) return;
+          reported = true;
+          try {
+            if (!/^wss?:\/\//.test(WORLD)) return;
+            var url = WORLD.replace(/^ws/, 'http').replace(/\/+$/, '') + '/client-error';
+            var body = JSON.stringify({
+              note: 'landing-' + why, what: String(what || '').slice(0, 300), error: lastError.slice(0, 300),
+              build: mine, latest: build || '', attempt: attempt(), ua: String(w.navigator && w.navigator.userAgent || ''),
+            });
+            w.fetch(url, { method: 'POST', mode: 'cors', keepalive: true, body: body }).catch(function () {});
+          } catch (e) { /* reporting must never break the page */ }
+        }
+        function loader() { return d.getElementById('hero-tour-load'); }
+        function say(title, note) {
+          var el = loader();
+          if (!el) return;
+          var b = el.querySelector('b'), small = el.querySelector('small');
+          if (b && title) b.textContent = title;
+          if (small && note) small.textContent = note;
+        }
+        function stuck() {
+          if (booted()) return;
+          var hero = d.getElementById('hero'), el = loader();
+          if (!hero || !el) return;
+          hero.classList.add('tour-loading');
+          hero.classList.add('tour-stuck');
+          say('The Gate is not opening', 'This page could not finish loading.');
+          var actions = el.querySelector('.hero-tour-actions'), retry = el.querySelector('.hero-tour-retry');
+          if (actions) actions.hidden = false;
+          if (retry && !retry.__mgGuard) {
+            retry.__mgGuard = true;
+            retry.addEventListener('click', function () {
+              // Once the page's own script is running, this button is its: it reloads the tour, not the page.
+              if (!booted()) loc.replace(freshUrl(0, Date.now()));
+            });
+          }
+        }
+        function reload(n, build) {
+          var gone = false;
+          function go() { if (!gone && !booted()) { gone = true; loc.replace(freshUrl(n + 1, build || mine)); } }
+          // Fetch this page past the browser's stored copy first, so the next plain visit is not stale again.
+          try { w.fetch(loc.pathname || '/', { cache: 'reload' }).then(go, go); } catch (e) { /* older browsers */ }
+          w.setTimeout(go, n ? 4000 : 2500);
+        }
+        function recover(why, what) {
+          if (acting || booted()) return;
+          acting = true;
+          latest(function (build) {
+            if (booted()) return;
+            report(why, what, build);
+            var n = attempt();
+            var stale = !!build && mine !== 'dev' && build !== mine;
+            // A page that only timed out, and is the current build, is not helped by loading it again.
+            if (n >= MAX_RELOADS || (why === 'slow' && !stale)) { stuck(); return; }
+            say('', stale ? 'Fetching the latest version' : 'Trying again');
+            reload(n, build);
+          });
+        }
+        w.__mgLandingGuard = { recover: recover, attempt: attempt, freshUrl: freshUrl };
+        // A script, style or preload of this page that will not load. (These events do not bubble: capture.)
+        w.addEventListener('error', function (e) {
+          var t = e && e.target;
+          if (!t || t === w || !t.tagName) {
+            if (e && e.message && !lastError) lastError = e.message + ' ' + (e.filename || '') + ':' + (e.lineno || 0);
+            return;
+          }
+          var url = String(t.src || t.href || '');
+          var mineToLoad = (t.tagName === 'SCRIPT' && t.type === 'module')
+            || (t.tagName === 'LINK' && /stylesheet|modulepreload/.test(t.rel || ''));
+          if (mineToLoad && url.indexOf(loc.origin + '/') === 0 && !/\/site\/|\/brand\//.test(url)) recover('missing', url);
+        }, true);
+        // Restored whole from the back/forward cache while still broken: start over.
+        w.addEventListener('pageshow', function (e) { if (e && e.persisted && !booted()) loc.reload(); });
+        // Nothing failed outright, but the page's script never started.
+        function watch() { w.setTimeout(function () { if (!booted()) recover('slow', lastError); }, BOOT_MS); }
+        if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', watch); else watch();
+      })();
+    </script>
+    <script type="module" crossorigin src="/assets/index-Z8aoDyCs.js"></script>
     <link rel="modulepreload" crossorigin href="/assets/rolldown-runtime-4tVxZq34.js">
-    <link rel="modulepreload" crossorigin href="/assets/cloud-LvFVCBOS.js">
-    <link rel="modulepreload" crossorigin href="/assets/visit-CeyoGKk5.js">
+    <link rel="modulepreload" crossorigin href="/assets/cloud-tCfCjY51.js">
+    <link rel="modulepreload" crossorigin href="/assets/visit-Bhe8GJGh.js">
     <link rel="stylesheet" crossorigin href="/assets/cloud-DPVRlMjo.css">
     <link rel="stylesheet" crossorigin href="/assets/index-Dytc_5L3.css">
   </head>
   <body class="site">
-    <header class="hero" id="hero">
+    <header class="hero tour-loading" id="hero">
       <div class="hero-stage" id="hero-stage">
         <!-- Shown while the 3D tour loads (html.tour-pending): the game's own Gate, giant and straight on, on black.
              The Gate holds still; a red light behind it pulses and lights it at the peak, and its whirlpool turns. -->
@@ -60,6 +175,15 @@
               <img class="hero-loadgate-swirl back" src="./site/gate-rift-2.webp" width="1024" height="1024" alt="" decoding="async" />
             </div>
           </div>
+        </div>
+        <!-- The loader under the Gate. In the page itself, so it shows with the Gate, before any script has
+             arrived; src/site/tour.js then takes it over and feeds it the game's real load progress. -->
+        <div class="hero-tour-load" id="hero-tour-load" role="status">
+          <b>Opening the Gate</b><i><u></u></i><small>Loading the 3D tour</small>
+          <span class="hero-tour-actions" hidden>
+            <button type="button" class="btn play hero-tour-retry">Try again</button>
+            <a class="btn ghost hero-tour-enter" href="/play/">Enter the Gate</a>
+          </span>
         </div>
         <!-- Over the tour: the two launch offers. (An upright swipe, the wheel or the page keys over the tour scroll this page.) -->
         <aside class="hero-promo" aria-label="Launch offers">
