@@ -5797,7 +5797,7 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
   - Admin sheet (`agent-logs/belt-potions/admin.mjs`, stubbed admin function): Potions (2) tab, both tradeable by default; binding the Spirit Philter saved `{stock:{manapotion:true}}`; no sideways scroll at 390 wide.
   - Not checked: a crypto purchase of a potion lot end to end (covered only by the shared helper in SQL and the memory store).
 - Publish needs: the migration applied to Supabase before the World 1 deploy, Pages, a World 1 deploy, and an admin edge function redeploy (`statBounds.js` changed).
-- Commit and deploy status: committed and pushed to `claude/hunter-enchantment-system-dmd2ji`; not merged or deployed.
+- Commit and deploy status: squash-merged to main as `ad208dc1` (PR #708); Pages published (version.json `ad208dc`); World 1 deployed (`dep-dcj9o9btqb8s73bp7f90`, healthz build `ad208dc1a24d`); migration `exchange_belt_potions` applied live; admin edge function redeployed as v40 and all 10 files confirmed identical to the repo. Not tested end to end: a crypto purchase of a potion lot.
 ## 2026-12-19 — Release: Orc Warrior and Orc Warlock, and the orcs' weapon grip (#699)
 - Owner said "Merge and publish".
 - Merged main twice into the branch, as #697, #698 and #700 landed. Both times only the logs conflicted (new entries at the end, both kept). After the last merge: `npm test` 2309/2309, build ok, smoke ok, quest-check exit 0.
