@@ -5778,3 +5778,13 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
   - Renders at rest, windup and strike: axe behind the head with the bit up, then down in front bit first; cleaver overhead point up, then forward-down edge first.
   - Solo browser check on a dev server with HMR and file watching off: the warrior's wrist ran 1.5 (chase), 1.26 (windup), 2.85 (bite), back to 1.5 (recover). The hunter was hit twice. No page errors.
 - Not checked: live World 1, real GPU, phones.
+
+## 2026-12-19 — Release: Orc Warrior and Orc Warlock, and the orcs' weapon grip (#699)
+- Owner said "Merge and publish".
+- Merged main twice into the branch, as #697, #698 and #700 landed. Both times only the logs conflicted (new entries at the end, both kept). After the last merge: `npm test` 2309/2309, build ok, smoke ok, quest-check exit 0.
+- PR #699: `test-and-build`, `verify` and `verify-xp-persistence` passed on `9a04a854`. Squash-merged as `ec2ccc78`.
+- On main: "Build and publish GitHub Pages" run 50492621389 and "World 1 production verification" run 50492621316 passed.
+- Not yet deployed (waiting for the owner):
+  - World 1 on Render. Until then the live server spawns no warriors or warlocks. Players all see the same camps with scouts only, and the act 9 step still counts the scouts.
+  - The `admin` edge function (live version 39, updated 12:27 UTC, before this merge). Its ledger names are for display only; until it is redeployed, the admin page shows new orc kills as "Orcwarrior" and "Orcwarlock".
+- Not checked live: monstergate.online (not reachable from this session).
