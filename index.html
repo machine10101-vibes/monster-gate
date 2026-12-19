@@ -40,19 +40,25 @@
       })();
     </script>
     <script>
-      // Landing guard. Inline, so it is here even when the page's own scripts are not: every publish renames them
-      // and removes the old files, so a copy of this page from before the last publish (a browser that kept it,
-      // a restored tab, the CDN) asks for scripts that no longer exist. The Gate then pulsed with no loader and
-      // nothing loading. The guard notices, fetches the page again (twice at most), and after that says so and
-      // offers the way in. It also tells World 1's log, once, so a device we cannot test on can be traced.
+      // Landing guard. Inline, so it is here even when the page's own script is not.
+      // The page's script is a module (/src/site/boot.js). When it will not start, the Gate used to pulse with no
+      // loader and nothing loading. Two causes are known: a copy of this page from before the last publish asks
+      // for script files that are no longer there; and on one iPad a module file of the current build was refused
+      // on every load. So, when the module script fails (or has not started in 25 s):
+      //   - a stale copy of the page is fetched again (twice at most);
+      //   - a current page loads /landing-classic.js instead: the same script as one plain file, no modules;
+      //   - if neither starts the page, the loader says so and offers Try again and Enter the Gate.
+      // One line goes to World 1's log with what each script file returned here, so a device we cannot test on
+      // can be traced. A failed preload alone is only noted: a preload is a hint, not the script.
       (function () {
         var w = window, d = document, loc = w.location;
-        var MAX_RELOADS = 2, BOOT_MS = 25000, WORLD = '%VITE_WORLD_URL%';
+        var MAX_RELOADS = 2, BOOT_MS = 25000, WORLD = '%VITE_WORLD_URL%', CLASSIC = '/landing-classic.js';
         var meta = d.querySelector('meta[name="mg-build"]');
         var mine = (meta && meta.getAttribute('content')) || 'dev';
         if (mine === '__MG_' + 'BUILD__') mine = 'dev';
-        var acting = false, reported = false, lastError = '';
+        var acting = false, reported = false, lastError = '', seen = [];
         function booted() { return !!w.__mgLandingBooted; }
+        function short(url) { return String(url || '').replace(loc.origin, '').slice(0, 70); }
         function attempt() {
           var m = /[?&]fresh=(\d+)\./.exec(loc.search || '');
           return m ? Number(m[1]) || 0 : 0;
@@ -74,18 +80,55 @@
           } catch (e) { once(''); }
           w.setTimeout(function () { once(''); }, 6000);
         }
-        function report(why, what, build) {
+        function report(why, what, build, more) {
           if (reported) return;
           reported = true;
           try {
             if (!/^wss?:\/\//.test(WORLD)) return;
             var url = WORLD.replace(/^ws/, 'http').replace(/\/+$/, '') + '/client-error';
-            var body = JSON.stringify({
-              note: 'landing-' + why, what: String(what || '').slice(0, 300), error: lastError.slice(0, 300),
-              build: mine, latest: build || '', attempt: attempt(), ua: String(w.navigator && w.navigator.userAgent || ''),
-            });
-            w.fetch(url, { method: 'POST', mode: 'cors', keepalive: true, body: body }).catch(function () {});
+            var body = {
+              note: 'landing-' + why, what: short(what), error: lastError.slice(0, 200),
+              build: mine, latest: build || '', attempt: attempt(), seen: seen.slice(0, 6),
+            };
+            for (var key in (more || {})) body[key] = more[key];
+            body.ua = String(w.navigator && w.navigator.userAgent || '').slice(0, 200);
+            w.fetch(url, { method: 'POST', mode: 'cors', keepalive: true, body: JSON.stringify(body).slice(0, 4000) }).catch(function () {});
           } catch (e) { /* reporting must never break the page */ }
+        }
+        // What each of the page's script files returns here: fresh from the network (s, t, n) and as the browser's
+        // own stored copy gives it (c, cn), then whether the browser will import the entry at all.
+        function probe(done) {
+          var info = { files: [], imp: '' }, pending = 0, over = false, known = {};
+          function end() { if (!over) { over = true; done(info); } }
+          function settle() { pending -= 1; if (pending <= 0) end(); }
+          function text(e) { return String((e && e.message) || e).slice(0, 80); }
+          function check(url, depth) {
+            if (!url || known[url] || info.files.length >= 6) return;
+            known[url] = true;
+            var row = { u: short(url) };
+            info.files.push(row);
+            pending += 1;
+            w.fetch(url, { cache: 'no-store' }).then(function (r) {
+              row.s = r.status;
+              row.t = String(r.headers.get('content-type') || '').slice(0, 24);
+              return r.text();
+            }).then(function (body) {
+              row.n = body.length;
+              var re = /(?:from|import)\s*"(\.\/[\w.\-]+\.js)"/g, m;
+              while (depth < 2 && (m = re.exec(body))) check(new w.URL(m[1], url).href, depth + 1);
+            }).catch(function (e) { row.e = text(e); }).then(function () {
+              return w.fetch(url).then(function (r) { row.c = r.status; return r.text(); }).then(function (body) { row.cn = body.length; });
+            }).catch(function (e) { row.ce = text(e); }).then(settle);
+          }
+          try {
+            var entry = d.querySelector('script[type="module"][src]');
+            var src = entry ? String(entry.src) : '';
+            pending += 1;
+            check(src, 0);
+            // In a Function, so a browser without import() still parses this guard.
+            new w.Function('u', 'return import(u)')(src).then(function () { info.imp = 'ok'; }, function (e) { info.imp = text(e); }).then(settle);
+          } catch (e) { info.imp = text(e); settle(); }
+          w.setTimeout(end, 4000);
         }
         function loader() { return d.getElementById('hero-tour-load'); }
         function say(title, note) {
@@ -119,32 +162,85 @@
           try { w.fetch(loc.pathname || '/', { cache: 'reload' }).then(go, go); } catch (e) { /* older browsers */ }
           w.setTimeout(go, n ? 4000 : 2500);
         }
+        // The page's script as one plain file. Tells whether it started the page, and how the load went.
+        function classic(then) {
+          var told = false;
+          function once(how) { if (!told) { told = true; then(booted(), how); } }
+          try {
+            var el = d.createElement('script');
+            el.src = CLASSIC + '?b=' + encodeURIComponent(mine);
+            // Like any script it may wait for the document, so it gets a moment before this is called a no-start.
+            el.onload = function () {
+              var tries = 0;
+              (function wait() {
+                if (booted()) once('ok'); else if (++tries > 30) once('no-start'); else w.setTimeout(wait, 100);
+              })();
+            };
+            el.onerror = function () { once('refused'); };
+            d.head.appendChild(el);
+          } catch (e) { once('error'); }
+          w.setTimeout(function () { once('slow'); }, 12000);
+        }
         function recover(why, what) {
           if (acting || booted()) return;
           acting = true;
           latest(function (build) {
             if (booted()) return;
-            report(why, what, build);
             var n = attempt();
             var stale = !!build && mine !== 'dev' && build !== mine;
-            // A page that only timed out, and is the current build, is not helped by loading it again.
-            if (n >= MAX_RELOADS || (why === 'slow' && !stale)) { stuck(); return; }
-            say('', stale ? 'Fetching the latest version' : 'Trying again');
-            reload(n, build);
+            if (stale && n < MAX_RELOADS) {
+              report(why, what, build);
+              say('', 'Fetching the latest version');
+              reload(n, build);
+              return;
+            }
+            // The current page, and its module script will not start: find out why, and start the page without it.
+            var found = null, plain = '', left = 2;
+            function both() {
+              left -= 1;
+              if (left > 0) return;
+              found = found || {};
+              found.classic = plain;
+              report(why, what, build, found);
+              if (booted()) return;
+              if (n >= MAX_RELOADS || why === 'slow') { stuck(); return; }
+              say('', 'Trying again');
+              reload(n, build);
+            }
+            probe(function (info) { found = info; both(); });
+            classic(function (ok, how) { plain = how; both(); });
           });
         }
-        w.__mgLandingGuard = { recover: recover, attempt: attempt, freshUrl: freshUrl };
-        // A script, style or preload of this page that will not load. (These events do not bubble: capture.)
+        // A note from the page's own script to World 1's log (the tour's restart, for example), once per kind.
+        var noted = {};
+        function note(kind, data) {
+          try {
+            if (noted[kind] || !/^wss?:\/\//.test(WORLD)) return;
+            noted[kind] = true;
+            var body = { note: 'landing-' + kind, build: mine };
+            for (var key in (data || {})) body[key] = data[key];
+            body.dpr = w.devicePixelRatio || 0;
+            body.screen = (w.screen ? w.screen.width + 'x' + w.screen.height : '');
+            body.ua = String(w.navigator && w.navigator.userAgent || '').slice(0, 200);
+            w.fetch(WORLD.replace(/^ws/, 'http').replace(/\/+$/, '') + '/client-error', { method: 'POST', mode: 'cors', keepalive: true, body: JSON.stringify(body).slice(0, 2000) }).catch(function () {});
+          } catch (e) { /* notes must never break the page */ }
+        }
+        w.__mgLandingGuard = { recover: recover, attempt: attempt, freshUrl: freshUrl, note: note };
+        // A script or stylesheet of this page that will not load. (These events do not bubble: capture.)
         w.addEventListener('error', function (e) {
           var t = e && e.target;
           if (!t || t === w || !t.tagName) {
-            if (e && e.message && !lastError) lastError = e.message + ' ' + (e.filename || '') + ':' + (e.lineno || 0);
+            if (e && e.message && !lastError) lastError = e.message + ' ' + short(e.filename) + ':' + (e.lineno || 0);
             return;
           }
           var url = String(t.src || t.href || '');
-          var mineToLoad = (t.tagName === 'SCRIPT' && t.type === 'module')
-            || (t.tagName === 'LINK' && /stylesheet|modulepreload/.test(t.rel || ''));
-          if (mineToLoad && url.indexOf(loc.origin + '/') === 0 && !/\/site\/|\/brand\//.test(url)) recover('missing', url);
+          if (url.indexOf(loc.origin + '/') !== 0 || /\/site\/|\/brand\//.test(url) || url.indexOf(CLASSIC) > 0) return;
+          var module = t.tagName === 'SCRIPT' && t.type === 'module';
+          var sheet = t.tagName === 'LINK' && /stylesheet/.test(t.rel || '');
+          var hint = t.tagName === 'LINK' && /modulepreload/.test(t.rel || '');
+          if (!module && !sheet && !hint) return;
+          if (seen.length < 6) seen.push((module ? 'script ' : sheet ? 'style ' : 'preload ') + short(url));
+          if (module || sheet) recover('missing', url);
         }, true);
         // Restored whole from the back/forward cache while still broken: start over.
         w.addEventListener('pageshow', function (e) { if (e && e.persisted && !booted()) loc.reload(); });

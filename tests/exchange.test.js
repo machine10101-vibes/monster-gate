@@ -6,7 +6,7 @@ import { generateSouthford, openSouthPass } from '../src/world/southford.js';
 import { openSouthfordDesert } from '../src/world/desert.js';
 import { generateRing, openRingPasses, openValeSides } from '../src/world/ring.js';
 import { EXCHANGE, exchangeEdge, exchangeShape, exchangeAreaName } from '../src/world/exchange.js';
-import { MARKET, TRADEABLE, tradeable, matchItems, listingProblem, feeFor, payoutFor } from '../src/data/market.js';
+import { MARKET, TRADE_ITEMS, tradeable, matchItems, listingProblem, feeFor, payoutFor } from '../src/data/market.js';
 import { atExchange, exchangeStatus, sellable } from '../src/ui/exchange.js';
 import { Progress } from '../src/systems/progress.js';
 import { DEBUG_SPOTS } from '../src/debug/flags.js';
@@ -96,7 +96,7 @@ test('atExchange matches the server reach', () => {
 test('sellable lists only what both the hunter and World 1 hold, never more than either', () => {
   const p = new Progress();
   p.addGood('copper_ore', 10);
-  const mat = TRADEABLE.find((t) => t.kind === 'material');
+  const mat = TRADE_ITEMS.find((t) => t.kind === 'material');
   p.addPart(mat.id, 3);
   const rows = sellable({ progress: p }, { goods: { copper_ore: 4 }, materials: {}, gear: [] });
   const ore = rows.find((r) => r.t.id === 'copper_ore');
@@ -112,7 +112,7 @@ test('spending in the hunter\'s own game is reported so World 1 never sells what
   p.onSpend = (kind, id, n) => seen.push([kind, id, n]);
   p.addGood('copper_ore', 5);
   p.takeGood('copper_ore', 2);
-  const mat = TRADEABLE.find((t) => t.kind === 'material');
+  const mat = TRADE_ITEMS.find((t) => t.kind === 'material');
   p.addPart(mat.id, 4);
   p.takePart(mat.id, 1);
   p.setGold(100);

@@ -16,6 +16,9 @@
  *   xpRate     how many times the normal skill XP every hunter earns (2 = double XP), 1 to 5. Absent means 1.
  *   skills     { <skill>: { xp, unlocks, rates } } (cleanSkills): the XP each level takes, the level each ore, tree,
  *              fish, bar, arrow or enchantment opens at, and what every combat level gives.
+ *   bound      { gear, material, good: { <id>: true | false } } (cleanBound): an item the guild master made bound to
+ *              its hunter (true: never traded, listed on the Exchange or shared on the ground) or tradeable (false).
+ *              An item not listed keeps the game's own rule (mounts and starter gear are bound, the rest tradeable).
  *   defaults   { monsters, gear, drops, gearDrops, recipes }: the guild master's own defaults, the same shape. A value
  *              here replaces the built-in number as the default; an override above wins over both.
  * reqLevel is the Strength requirement (its name predates the other four). reqSmith is the Smithing level needed
@@ -374,6 +377,34 @@ export function cleanSkills(raw) {
   return out;
 }
 
+/** The kinds of item the guild master can bind to a hunter or make tradeable. */
+export const BOUND_KINDS = ['gear', 'material', 'good'];
+const MAX_BOUND = 4000;
+
+/** A clean bound list: { gear, material, good } of id -> true (bound) or false (tradeable). Anything else is dropped. */
+export function cleanBound(raw) {
+  const out = {};
+  let n = 0;
+  for (const kind of BOUND_KINDS) {
+    const src = raw?.[kind];
+    if (!src || typeof src !== 'object' || Array.isArray(src)) continue;
+    const row = {};
+    for (const [id, on] of Object.entries(src)) {
+      if (n >= MAX_BOUND) break;
+      if (!ID_RE.test(id) || typeof on !== 'boolean') continue;
+      row[id] = on;
+      n++;
+    }
+    if (Object.keys(row).length) out[kind] = row;
+  }
+  return out;
+}
+
+/** How many items the bound list sets. */
+export function countBound(bound) {
+  return BOUND_KINDS.reduce((n, kind) => n + Object.keys(bound?.[kind] || {}).length, 0);
+}
+
 /** How many values the skill settings change. */
 export function countSkills(skills) {
   let n = 0;
@@ -434,6 +465,8 @@ export function sanitizeStatOverrides(raw) {
   if (xpRate !== 1) doc.xpRate = xpRate;
   const skills = cleanSkills(raw?.skills);
   if (Object.keys(skills).length) doc.skills = skills;
+  const bound = cleanBound(raw?.bound);
+  if (countBound(bound)) doc.bound = bound;
   if (countStatOverrides(doc) + countLayer(doc.defaults) > MAX_ENTRIES) return { ...emptyLayer(), defaults: emptyLayer() };
   return doc;
 }
@@ -449,7 +482,7 @@ function countLayer(doc) {
 export function countStatOverrides(doc) {
   return countLayer(doc) + (doc?.spawns?.remove?.length || 0) + (doc?.spawns?.add?.length || 0)
     + (doc?.resources?.remove?.length || 0) + (doc?.resources?.add?.length || 0) + (doc?.portals?.add?.length || 0)
-    + (cleanXpRate(doc?.xpRate) !== 1 ? 1 : 0) + countSkills(doc?.skills);
+    + (cleanXpRate(doc?.xpRate) !== 1 ? 1 : 0) + countSkills(doc?.skills) + countBound(cleanBound(doc?.bound));
 }
 
 /** How many of the guild master's own defaults the document holds. */
@@ -478,6 +511,16 @@ export function describeStatChanges(before, after) {
   const xa = cleanXpRate(before?.xpRate);
   const xb = cleanXpRate(after?.xpRate);
   if (xa !== xb) lines.push(`xpRate: ${xa}x -> ${xb}x`);
+  const ba = cleanBound(before?.bound);
+  const bb = cleanBound(after?.bound);
+  const word = (v) => (v === true ? 'bound' : v === false ? 'tradeable' : 'default');
+  for (const kind of BOUND_KINDS) {
+    for (const id of new Set([...Object.keys(ba[kind] || {}), ...Object.keys(bb[kind] || {})])) {
+      const a = ba[kind]?.[id];
+      const b = bb[kind]?.[id];
+      if (a !== b) lines.push(`bound.${kind}.${id}: ${word(a)} -> ${word(b)}`);
+    }
+  }
   const walk = (prefix, a0, b0) => {
     for (const key of SECTIONS) {
       const ids = new Set([...Object.keys(a0?.[key] || {}), ...Object.keys(b0?.[key] || {})]);

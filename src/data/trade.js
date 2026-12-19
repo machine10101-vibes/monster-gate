@@ -1,4 +1,4 @@
-import { tradeable } from './market.js';
+import { tradeable, tradeInfo } from './market.js';
 
 /**
  * Hunter-to-hunter trading: the rules shared by the World 1 server (which enforces them) and the trade window
@@ -80,7 +80,7 @@ export function offerText(offer) {
   const parts = [];
   if (offer.gold) parts.push(`${offer.gold.toLocaleString('en-US')} gold`);
   for (const it of offer.items) {
-    const t = tradeable(it.kind, it.id);
+    const t = tradeInfo(it.kind, it.id);
     parts.push(`${t?.name || it.id}${it.qty > 1 ? ' x' + it.qty : ''}`);
   }
   return parts.length ? parts.join(', ') : 'Nothing';

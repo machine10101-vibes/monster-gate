@@ -5456,3 +5456,188 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
   - Two hunters on live World 1 seeing each other's zones.
   - Any `landing-` line in World 1's client-error log: none expected until a visitor hits a missing file.
 
+
+## 2026-12-19 — Release: mounts are gear (#681)
+
+- PR #681 squash-merged as `da3fcdd6` after `test-and-build`, `verify` and `verify-xp-persistence` passed on head `94cdc259` (branch merged with main at `b87648e4` first; re-checked after that merge: `npm test` 2272/2272, build ok, persistence 62/62, smoke ok).
+- Pages: `build-and-publish` and `verify` passed on `da3fcdd6`; gh-pages `ae9d4530`; `version.json` reads `da3fcdd`.
+- World 1: Render deploy `dep-dcj5q96gekts738ru3dg` triggered; `/healthz` reports build `da3fcdd6dff6`.
+- Admin edge function: not redeployed (no change under `supabase/`).
+- Not checked live: monstergate.online itself (not reachable from the sandbox).
+
+## 2026-12-19 — Character window layout on phones
+
+- Owner's screenshot (landscape phone, about 1000×450): the bottom slots (Gloves, Mount) sat on top of the tab row, the tabs were too large, and the close button covered the window title.
+- Cause:
+  - The landscape rule gave the slot columns a fixed height of `min(40vh, 132px)`, but five 46px slots need about 230px, so they spilled down over the tabs.
+  - Portrait and narrow non-touch screens had the same kind of fixed height.
+  - The close button relies on `float: right`, but in landscape the card is a flex column, where floats do nothing, so it sat on the left over the title.
+- Fix (`src/style.css` only):
+  - Slot columns take the height their slots need. The doll canvas has zero base height and fills whatever is left, so it can no longer push the hand slots or tabs off the window.
+  - Smaller slots on phones: 40px in landscape, 36px on screens under 380px tall.
+  - Smaller tabs (7px text, thinner frame) that share one row. Below 800px wide in landscape they form two rows of three, so no name is cut off.
+  - In landscape the close button is pinned right inside a taller title bar. In portrait the title bar is tall enough that the button no longer covers the first row.
+  - In portrait, smaller hand slots so they never reach Gloves or Mount on 360px-wide phones.
+- Verified with a Playwright harness on a touch device that measured overlaps between every slot, tab and the close button, plus anything outside the card:
+  - Sizes: 1000×450, 844×390, 740×360, 667×375, 640×360, 390×844, 360×740 and 1280×800. All show 0 overlaps and nothing outside the card.
+  - Screenshots looked at. Inventory, Stats, Talent Tree, Skills, PvP and Quests windows checked at 1000×450.
+- Checks: `npm test` 2272/2272, `npm run build` ok, server tests 282/282, `node server/scripts/smoke.mjs` ok.
+- Not checked: a real phone (Chromium emulation only).
+- Not merged or published.
+## 2026-12-19 — Landing on the owner's iPad, second fix: start without module scripts (published as #683, release below)
+- Report after #675 went live: "I'm still getting the gate is not opening this page could not finish loading try again error".
+- What the first fix got wrong: I had concluded the iPad held a stale copy of the page. World 1's client-error log (Render, 09:40–10:08 UTC, seven `landing-missing` lines) shows otherwise:
+  - Browser: Brave on iPadOS 18.7.
+  - `build` equals `latest` on every line (`b3a31e8`, later `b87648e`): the page was current, not stale.
+  - `what` is always `/assets/rolldown-runtime-4tVxZq34.js`, the bundler's 237-byte helper file, at attempts 0 and 2.
+  - That file is on `gh-pages`, correct and complete. No rule in EasyList, EasyPrivacy, uBlock or Brave's lists (88,793 rules checked) matches its address, and the site has never registered a service worker.
+  - Why the iPad refuses it: unknown.
+  - The first guard also made things worse there: the failing element was a `<link rel="modulepreload">` (a hint), and the guard reloaded the page for it and then showed "The Gate is not opening", whether or not the page's script would have started.
+- Change (branch `claude/landing-classic-fallback-179767532631325`):
+  - `vite.config.js`: the build now also writes `/landing-classic.js`, the landing's script (`src/site/boot.js`) as one plain file with no imports (the build fails if module syntax is left in it). The landing page links no module preloads any more (the game page keeps its 52). The helper file is named `assets/base-<hash>.js` instead of `rolldown-runtime-<hash>.js`.
+  - `index.html` guard, rewritten:
+    - A failed preload is only noted, never acted on.
+    - Stale page (build differs from `version.json`): fetched again, twice at most, as before.
+    - Current page whose module script fails or has not started in 25 s: the guard loads `/landing-classic.js`. If that starts the page, nothing is reloaded.
+    - If it does not: two reloads, then "The Gate is not opening" with Try again and Enter the Gate.
+    - The line sent to World 1 now carries, for the entry script and the files it imports: status, type and size fetched fresh, the same from the browser's stored copy, the text of the `import()` error, how the plain script fared, and which elements failed.
+  - `src/site/boot.js`: runs once per page (`__mgLandingStarted`), whichever copy arrives first.
+- Verification (all on this branch, 2026-12-19):
+  - `npm run build`: ok. `dist/landing-classic.js` 41 kB; `dist/index.html` has 0 modulepreload links, `dist/play/index.html` 52.
+  - `npm test`: 2267/2267 (17 in `tests/landing-guard.test.js`).
+  - `cd server && npm test`: 282/282. `node server/scripts/smoke.mjs`: smoke ok. `node tests/quest-check.mjs`: exit 0.
+  - Browser (Chromium as an iPad, frozen build, `agent-logs/ipad-landing/guard-check.mjs`, output in `guard-check-classic-run.txt`), all passed:
+    - Fresh page: boots from the module, no reload, no plain script, no report; adding the plain script on top changes nothing (one tour frame).
+    - Stale once: replaced by the current page, boots, address clean, one report.
+    - Stale always: two reloads, then the plain script starts the page.
+    - The helper file refused on every request (the iPad's case): no reload, the plain script starts the page, the report names the refused file and says `classic: ok`.
+    - Every script refused: two reloads, then the stuck message with both buttons; reports say `classic: refused`.
+    - Scripts off: the bar is in the page under the Gate.
+- Not checked / unknown:
+  - A real iPad, Brave or Safari. Whether the plain script loads on the owner's iPad is not known until it is published and the owner loads the page; the report line will say.
+  - In the "helper file refused" case the 3D tour inside the hero (it is the game page, `/play/?embed=tour`) cannot load either: it needs the same file. If the iPad refuses the renamed file too, the landing will show its bar and the tour's own "Try again", and the game will not load there; the report will show that.
+- Commit: see `git log` on the branch. Deployment: not published (waiting for "merge and publish"). No server change.
+
+## 2026-12-19 — Release: landing starts from a plain script when its module script will not (#683)
+- Request: "Merge and publish".
+- Rebased onto main `da3fcdd6` (#681). Re-verified: build ok, `npm test` 2277/2277, `cd server && npm test` 282/282, smoke ok, quest check exit 0.
+- PR #683 opened. CI test-and-build and verify passed on `8d5dc1c3`, but main had moved to `76f69783` (#682, a log entry only) and the PR could not be merged ("Pull Request has merge conflicts").
+  - Rebased again. The conflict was in `agent-logs/progress.md` only; both sides kept. `git diff da3fcdd6 76f69783` touches only that file, so the full suite was not rerun; build ok and `tests/landing-guard.test.js` 17/17.
+  - CI test-and-build and verify passed on `f30baa20`.
+- Squash-merged as `008894f0`.
+- On main: "Build and publish GitHub Pages" run 50478209228 and "World 1 production verification" run 50478209259 passed.
+- Read from `gh-pages` commit `8c924ef5`:
+  - `version.json` is `008894f`.
+  - `landing-classic.js` is there (41,290 bytes) with no module syntax.
+  - `index.html` has no modulepreload links, has the guard with `/landing-classic.js`, and points at World 1 `wss://monster-gate-world-1.onrender.com`.
+  - `assets/base-*.js` is there. The old `rolldown-runtime-4tVxZq34.js` is still kept, for pages from the previous build.
+- No World 1 deploy: no server change.
+- Not checked after release:
+  - The owner's iPad. Its next load should either start the page or send a `landing-missing` line with per-file results to World 1's log.
+  - The live site in a browser: monstergate.online is not reachable from this session.
+
+
+## 2026-12-19 — Admin Balance page: bound or tradeable, per item, with a check box
+
+- Request: "make it so the admin can make items bound to the hunter or tradeable with the toggle of a check mark box … add this function to the balance page for now".
+- Branch `claude/hunter-enchantment-system-dmd2ji`. Not merged, not published.
+- What changed:
+  1. `supabase/functions/_shared/statBounds.js`: a new `bound` section of the balance document, `{ gear, material, good: { <id>: true | false } }` (`cleanBound`, counted and described in the change log).
+  2. `src/data/market.js`: `tradeable(kind, id)` now reads the bound rule when asked (`itemBound`): the guild master's choice, else the game's own rule (mounts and starter gear bound, everything else tradeable). The knife, session goods and debug ids never change hands. `TRADE_ITEMS` lists everything that could; `tradeableItems()` what may now; `tradeInfo` keeps names for old listings.
+  3. `src/data/statOverrides.js`: `applyBound` marks each chosen item (`boundSet`), undone with every other override. Every game and World 1 apply the same document, so trade, the Exchange and shared ground drops follow one list.
+  4. `server/market.js`: a listing bound after it was made cannot be bought (`market_bound`, also for crypto quotes); its seller can cancel it. Listings carry `bound`.
+  5. `src/admin/balance.js`: a "Bound or tradeable" sheet. Every item (948: 702 gear, 118 parts, 128 goods) has a Bound check box in its row and in its editor, and filters for kind and Bound only / Tradeable only. "Bind all shown" and "Make all shown tradeable" apply to the filtered list. Each item has a reset to its default. A full reset keeps these choices.
+  6. Mount-only rules now key on the Mount slot, not on "bound": a mount is never sold to a merchant, dropped or disenchanted, whatever its trade setting. Gear the admin binds can still be sold to a merchant, dropped (only its owner sees it on the ground) and disenchanted. A mount made tradeable leaves its hunter only through a trade or listing World 1 accepted (`releaseCrafted(id, { transfer: true })`).
+  7. Account-paid mounts are recorded once given (`mounts.claimed`, kept by World 1's save check). A paid mount traded away is not handed back at the next login; one bought again in the pay window is.
+  8. Tooltips and the bag say "Bound to this hunter: it cannot be traded or listed on the Exchange." from the live rule.
+- Tests: new `tests/item-bound.test.js` (5) and `server/tests/item-bound.test.js` (1: a real World 1 refuses to list, buy or trade a bound helm and trades a tradeable horse). Tests updated for renamed exports and the reset list: `tests/exchange.test.js`, `tests/mount-gear.test.js`, `tests/balance-reset-keeps-placements.test.js`, `tests/skill-settings.test.js`.
+- Verification (12:05 UTC, final tree): `npm test` 2283/2283 (client and server); `npm run build` ok; `npm run test:persistence` 62/62; `node server/scripts/smoke.mjs` ok.
+- Browser checks (`agent-logs/item-bound/`):
+  - Admin sheet against a stubbed admin function, 1280 and 390 wide. No page errors and no sideways scroll on either. Unticking the Alpha Warhorse, ticking Budgescale Helm in the editor and "Bind all shown" on copper ore gave 3 unsaved changes. The confirm read them in plain words, and the save sent `{ gear: { alphamount: false, budgehelm: true }, good: { copper_ore: true } }`. Bound only then lists 33 items.
+  - Two hunters on a local World 1 with the bay horse made tradeable and Budgescale Helm bound. World 1 and both games applied the list. Ann's trade window offered only the horse, and Bea saw it. After both accepted twice, the horse left Ann (her Mount slot is empty; the mount button says she has none) and arrived with Bea, who rode it. Ann's screen shows Bea on the horse. A helm sent by hand was dropped by World 1.
+- Not checked: the live admin page behind sign-in; a real save through the deployed admin function; the Exchange window in a browser (covered by the server test).
+- Publish needs when asked: Pages, a World 1 deploy (`server/market.js` and shared `src/data` changed), and a redeploy of the `admin` edge function. That function sanitizes saves with `statBounds.js`, so until it is redeployed a save drops the `bound` section, and the page says the admin service needs updating.
+
+## 2026-12-19 — Landing on the owner's iPad, third fix: a tour that restarts the page (published as #686, release below)
+- Report after #683 went live: "The landing page seems to load all the way then entering the landing page for a second but it just flashes back to the gate loading".
+- Evidence:
+  - World 1's log has no report from the iPad since #683 (none from 10:45 to 11:07 UTC). The page now starts, and nothing it catches fails.
+  - Once the tour reports ready, `src/site/tour.js` never goes back to its loader. So the flash is either the whole landing page restarting, or the game frame reloading itself.
+  - `src/main.js` notes that "iPad Safari and Brave reload the tab when the framebuffer peaks at the end of loading", and its boot marker treats a leftover mark as "the iPad crash-restart". The tour frame skips those cuts: it always draws at High with multisampling, inside the landing page.
+  - The game frame also re-checks the published build every 3 minutes and on focus or return, and reloads itself when it changed. Two publishes went out at about 10:50 and 11:03, around the owner's load.
+  - Which of the two the owner saw: not known.
+- Change (branch `claude/tour-crash-lite-1797678618`):
+  - `src/site/tour.js`: while the tour loads or runs, sessionStorage `mg-tour-run` holds `{stage, lite, t}`; leaving the page (`pagehide`) clears it. A landing that finds it set ended without being left:
+    - it reports `landing-tour-restart` (stage, light or not, seconds since the mark, screen, pixel ratio, browser);
+    - and starts the light tour (`/play/?embed=tour&lite=1`).
+    - If the light tour went the same way, no tour starts by itself: "The 3D tour is too heavy for this device." with Try again and Enter the Gate.
+  - `src/landing/showcase.js` / `src/main.js`: the light tour is Low quality with the light renderer (no multisampling, default power) and the showcase's lighter cast. The full tour stays High.
+  - `src/main.js`: the tour frame never reloads itself for a newer build.
+  - `index.html`: the guard has `note(kind, data)` for the page's own script to write to World 1's log.
+- Verification (2026-12-19, this branch):
+  - `npm run build`: ok. `npm test`: 2284/2284 (new `tests/tour-restart.test.js`, 7 tests; pinned lines updated in `tests/quality.test.js`, `tests/landing-guard.test.js`, `tests/landing-showcase.test.js`). `cd server && npm test`: 282/282. `node server/scripts/smoke.mjs`: smoke ok. `node tests/quest-check.mjs`: exit 0.
+  - Browser (Chromium as an iPad, frozen build; `agent-logs/ipad-landing/restart-check.mjs`, output in `restart-check-run.txt`), 11/11 passed:
+    - Normal load: full tour at High, marked while loading and live, no report.
+    - After a page that ended while its tour ran: light tour framed, live at Low with the light renderer, one `landing-tour-restart` report.
+    - After the light tour went the same way: no frame, "too heavy" message with both buttons, and Try again frames the light tour.
+  - Screenshots: `light-tour-live.jpg`, `too-heavy.jpg`.
+- Not checked / unknown:
+  - A real iPad. Whether the light tour fits in the iPad's memory is not known; the next restart report will say.
+  - A real WebKit restart: the browser check seeds the mark instead of crashing a tab.
+- Deployment: not published (waiting for "merge and publish"). No server change.
+
+## 2026-12-19 — Release: the tour starts light after a page restart, and the tour frame never reloads itself (#686)
+- Request: "Merge and publish".
+- Main had not moved since the branch was made (`0288c430`), so no rebase. Local checks ran on this code before the log commit: build ok, `npm test` 2284/2284, `cd server && npm test` 282/282, smoke ok, quest check exit 0. The log commit only added files under `agent-logs/`.
+- PR #686: CI test-and-build, verify and verify-xp-persistence passed on `67a30c2d`. Squash-merged as `67cf0674`.
+- On main: "Build and publish GitHub Pages" run 50482254572 and "World 1 production verification" run 50482254628 passed.
+- Read from `gh-pages` commit `6d1f9710`:
+  - `version.json` is `67cf067`.
+  - `index.html` has the guard's `note()`.
+  - The landing entry and `landing-classic.js` both carry the `mg-tour-run` mark.
+  - The game entry (`assets/index-BniFTZ7A.js`) carries the light tour (`liteTour`).
+- No World 1 deploy: no server or shared file changed. World 1 `/healthz` at 11:40 UTC: `ok:true`, build `da3fcdd6dff6`, 0 players.
+- Not checked after release:
+  - The owner's iPad. Its next landing after a restart should frame the light tour and send a `landing-tour-restart` line to World 1's log.
+  - The live site in a browser: monstergate.online is not reachable from this session.
+- The rule suggestion in `agent-logs/failures.md` (11:25 entry, report line first for a bug on one device we cannot test) is waiting for the owner's answer; `agent-logs/team-workflow.md` is unchanged.
+
+
+## 2026-12-19 — Release: character window layout on phones (#688)
+
+- Owner said "Merge and publis[h]":
+  - Merged latest main (#686, #687) into the branch first. Then `npm test` 2284/2284, build ok, server tests 282/282, smoke ok.
+  - PR #688, squash-merged as 56c026af.
+  - "Build and publish GitHub Pages" run 50483602502: success.
+  - "World 1 production verification" run 50483602476: success.
+  - CSS only: no edge function or World 1 (Render) deploy needed.
+  - Live site not fetched (this session's network blocks monstergate.online). Open pages pick up the new build on reload.
+
+## 2026-12-19 — Approved rule: bugs on one device we cannot test
+- Request: "Add the rule", answering the suggestion in `agent-logs/failures.md` (11:25 UTC entry), made after three failed fixes for the owner's iPad landing.
+- `agent-logs/team-workflow.md` has a new section, "Bugs on one device we cannot test": the first fix sends a report line to World 1's log saying what that device did, and no cause is named until that report has been read.
+- `agent-logs/failures.md`: the owner's approval recorded under that entry.
+- Docs and logs only: no game, server or database change, so no World 1 deploy.
+
+## 2026-12-19 — Windward fishing vessels and piers rebuilt in detail (not yet published)
+- Request: "Improve on the fishing vessels 3D render details as well as the docks next to them".
+- Before: the two boats at Windward Haven were a brown cylinder under a flat sail, the three piers were one plank-coloured box each on square posts, and the charter vessel at the fishing grounds was the same cylinder stretched 2.2 times under a bare deck box.
+- Change (branch `claude/gifted-ptolemy-eb2tua`):
+  - New `src/world/windwardModels.js`: voxel models built like the rest of the world's.
+    - Fishing cutter: planked hull with sheer, boot stripe, rubbing strake, bulwark, cap rail and scuppers; planked deck; wheelhouse with lit windows, door, stove pipe, life ring and side lights; mast, boom, gaff, shrouds and forestay; hatch, windlass, anchor, fish crates, lobster pots, net heap, keg, marker buoys, fenders. Moored (sail furled, a net drying from the forestay) or under sail. Three paint schemes.
+    - Charter vessel: 47 m hull with a level working deck, raised foredeck and quarterdeck, cabin bulkhead with door, windows and stairways, wheel and binnacle, two masts with furled sails, ratlines and a crow's nest, hold hatch with the catch on it, net winch, rod racks, buckets and lanterns along the rails.
+    - Pier lengths (6 m): uneven planks with nail heads and gaps, stringers, piles with weed and barnacles at the waterline, cross braces, rope rails; berth lengths with bollards, a ladder and fenders; a lamp head at the seaward end and a lamp arch at the landward end.
+    - Mooring lines, a tender, lobster pot stacks, fish crates, net racks, rope coils.
+  - `src/world/fishingVillage.js`: each pier is laid from seven lengths over the same three walkable rectangles; three cutters lie alongside their berths with lines to the bollards; two tenders; goods on the planks (solid) and two net racks on the strand; six lamp lights.
+  - `src/world/fishingCharterDen.js`: the den stands the charter vessel so her working deck is the walkable rectangle at the same height. The hatch, winch, crate stack and mainmast are solid. The den's lights are her rail lanterns. Its map shows the hull.
+  - `src/world/voyageStage.js`: the crossing sails the same blue cutter (sails set); the moored boat at Windward and the boat at the grounds are the fleet's cutters; Windward's pier in the scene is laid from the same pier lengths.
+  - No server change: pier rectangles, the charter deck, fishing stands, the arrival spot and Captain Mera's spot are where they were.
+- Verification (2026-12-19, this branch):
+  - `npm run build`: ok. `npm test`: 2290/2290 (new `tests/windward-fleet.test.js`, 6 tests). `node server/scripts/smoke.mjs`: smoke ok. `node tests/quest-check.mjs`: exit 0.
+  - Browser (Chromium, dev guest, High quality; `agent-logs/windward-shots/shots.mjs`): the village, the booked crossing (`startVoyage` returned true, the hunter arrived on the charter deck at y 1.40) and the charter deck were photographed at noon. Pictures in `agent-logs/windward-shots/`: `before-*.jpg` and `day-*.jpg`.
+- Not checked:
+  - Walking round the goods on the piers and the gear on the charter deck by hand (the rectangles are tested, the walk was not driven in a browser).
+  - Two clients side by side: these are world models built the same on every client, with no per-player state.
+  - Frame rate or memory on a tablet. The three cutters and the charter vessel add about 0.5 million vertices to the world's models.
+  - The lamps at night after the last changes (an earlier dusk run showed them lit).
+- Deployment: not published. No World 1 deploy needed.

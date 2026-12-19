@@ -1,5 +1,5 @@
 import { createBucket } from './limits.js';
-import { MARKET, listingProblem, matchItems, tradeable, CATEGORIES, SORTS } from '../src/data/market.js';
+import { MARKET, listingProblem, matchItems, tradeable, tradeInfo, CATEGORIES, SORTS } from '../src/data/market.js';
 import { marketCodeOf } from './persistence/market.js';
 import {
   CRYPTO, TREASURY, cleanAddress, coinById, coinDecimal, cryptoOfferProblem, exchangeMemo, splitAtomic, lotUsdCents,
@@ -42,12 +42,14 @@ const int = (v, lo, hi, d = 0) => {
 
 /** What a client may see of a listing. */
 function publicListing(l, userId) {
-  const t = tradeable(l.kind, l.itemId);
+  const t = tradeInfo(l.kind, l.itemId);
   return {
     id: l.id,
     kind: l.kind,
     itemId: l.itemId,
     name: t?.name || l.itemId,
+    // Bound to its hunter since it was listed: it cannot be bought, and the seller can cancel to take it back.
+    bound: !tradeable(l.kind, l.itemId),
     qty: l.qty,
     price: l.price,
     unitPrice: l.unitPrice,
@@ -73,7 +75,7 @@ export function publicOrder(o) {
   const coin = coinById(o.chain);
   const total = BigInt(o.sellerAtomic) + BigInt(o.feeAtomic);
   const memo = exchangeMemo(o.id);
-  const t = tradeable(o.kind, o.itemId);
+  const t = tradeInfo(o.kind, o.itemId);
   return {
     orderId: o.id,
     listingId: o.listingId,
@@ -305,6 +307,9 @@ export class WorldMarket {
     if (purchase != null && (!['one', 'lot'].includes(purchase)
       || !Number.isInteger(expectedQty) || expectedQty < 1 || expectedQty > MARKET.maxQty
       || !Number.isInteger(expectedPrice) || expectedPrice < 1 || expectedPrice > MARKET.maxPrice)) throw new MarketError('market_quote');
+    // An item the guild master bound to its hunter after it was listed no longer changes hands.
+    const listing = await this.store.listing({ listingId: id });
+    if (listing && !tradeable(listing.kind, listing.itemId)) throw new MarketError('market_bound');
     const r = await this.serial(() => this.store.buy({ listingId: id, buyerId: session.charId || session.userId,
       buyerName: String(session.name || 'Hunter').slice(0, 24), purchase, expectedQty, expectedPrice }));
     this.notifySeller(id, r);
@@ -388,6 +393,7 @@ export class WorldMarket {
     if (!coin) throw new MarketError('crypto_not_accepted');
     const listing = await this.store.listing({ listingId: id });
     if (!listing || listing.status !== 'active' || listing.expiresAt <= Date.now()) throw new MarketError('market_gone');
+    if (!tradeable(listing.kind, listing.itemId)) throw new MarketError('market_bound');
     if (!listing.cryptoUsdCents || !listing.cryptoChains.includes(chain)) throw new MarketError('crypto_not_accepted');
     // KLV, SOL and CRO payments are matched to the wallet that sends them; DASH by its exact amounts.
     const payer = chain === 'dash' ? '' : cleanAddress(chain, msg.payerAddress);
@@ -529,7 +535,7 @@ export class WorldMarket {
   }
 
   noticeItem(o) {
-    const t = tradeable(o.kind, o.itemId);
+    const t = tradeInfo(o.kind, o.itemId);
     return { itemKind: o.kind, itemId: o.itemId, name: t?.name || o.itemId, qty: o.qty, chain: o.chain, symbol: coinById(o.chain)?.symbol || '' };
   }
 
@@ -593,7 +599,7 @@ export class WorldMarket {
     if (!sellerId) return;
     const s = [...(this.world.players?.values() || [])].find((p) => (p.charId || p.userId) === sellerId);
     if (!s) return;
-    const t = tradeable(r.kind, r.itemId);
+    const t = tradeInfo(r.kind, r.itemId);
     this.world.sendTo(s, 'market_notice', { kind: 'sold', listingId, itemId: r.itemId, name: t?.name || r.itemId, qty: r.qty, price: r.price, payout: r.payout ?? r.price - Math.floor((r.price * MARKET.feeBp) / 10000) });
   }
 }

@@ -1,4 +1,4 @@
-import { MARKET, CATEGORIES, FAMILIES, SORTS, feeFor, payoutFor, subsFor, tradeable, marketMessage, listingProblem, TRADEABLE } from '../data/market.js';
+import { MARKET, CATEGORIES, FAMILIES, SORTS, feeFor, payoutFor, subsFor, tradeInfo, marketMessage, listingProblem, tradeableItems } from '../data/market.js';
 import { flushThumbs, renderThumb } from './catalog.js';
 import { isWorldOnline } from '../net/worldPlay.js';
 import { createCryptoUi } from './exchangeCrypto.js';
@@ -59,7 +59,7 @@ export function atExchange(game) {
 export function sellable(game, vault) {
   const pr = game.progress;
   const out = [];
-  for (const t of TRADEABLE) {
+  for (const t of tradeableItems()) {
     let local = 0;
     let server = 0;
     if (t.kind === 'good') {
@@ -410,7 +410,7 @@ export function mountExchange(body, game) {
    * buy buttons on the right, so a long name or seller never gets squeezed by the buttons.
    */
   function card(l, now, gold) {
-    const t = tradeable(l.kind, l.itemId);
+    const t = tradeInfo(l.kind, l.itemId);
     const c = el('div', 'ex-card' + (l.mine ? ' mine' : ''));
     const pic = el('div', 'ex-pic');
     if (t) pic.appendChild(renderThumb(thumbSpec(t), 64));
@@ -759,7 +759,7 @@ export function mountExchange(body, game) {
     if (others) wrap.appendChild(others);
     const now = Date.now();
     for (const l of rows) {
-      const t = tradeable(l.kind, l.itemId);
+      const t = tradeInfo(l.kind, l.itemId);
       const expired = l.status === 'active' && l.expiresAt <= now;
       const row = el('div', 'ex-mine-row ' + (expired ? 'expired' : l.status));
       const pic = el('div', 'ex-pic sm');

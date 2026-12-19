@@ -120,6 +120,15 @@ export class Showcase {
     return q.get('embed') === 'tour' && !!win && win.parent !== win;
   }
 
+  /**
+   * The light tour (/play/?embed=tour&lite=1): the landing asks for it after its last load ended while the tour ran,
+   * which is how iPad Safari and Brave restart a tab whose memory peaks. Low quality, no multisampling, fewer extras.
+   */
+  static liteTour(loc = globalThis.location, win = globalThis.window) {
+    const q = new URLSearchParams(String(loc?.search || '').replace(/^\?/, ''));
+    return Showcase.embedded(loc, win) && q.get('lite') === '1';
+  }
+
   /** Whether the tour opens on this load (see shouldShowShowcase). */
   static wanted(loc = globalThis.location) {
     return shouldShowShowcase({ search: loc?.search || '', embedded: Showcase.embedded(loc) });
@@ -128,7 +137,7 @@ export class Showcase {
   get lite() {
     // On the landing page the tour always runs at full quality on every device (the glow is the one exception on
     // phones and tablets: see loadPost).
-    if (Showcase.embedded()) return false;
+    if (Showcase.embedded()) return Showcase.liteTour();
     return !!(this.game.input?.touch || this.game.quality?.id === 'low');
   }
 

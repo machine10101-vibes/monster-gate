@@ -3689,7 +3689,8 @@ body.touch .stash-slot.holding {
 @media (max-width: 800px) and (max-aspect-ratio: 1/1) {
   .cg { grid-template-columns: 1fr; }
   .cg-stage { grid-template-columns: 52px minmax(0, 1fr) 52px; }
-  .cg-col, .cg-view { height: min(36vh, 240px); }
+  .cg-col { height: auto; gap: 6px; justify-content: flex-start; }
+  .cg-view { height: 0; flex: 1 1 auto; min-height: min(36vh, 240px); }
   .cg-slot { width: 52px; height: 52px; }
   .bag-stage { grid-template-columns: 1fr; }
   .bag-detail {
@@ -4716,14 +4717,25 @@ body.touch .stash-ask input { min-height: 40px; }
       max(3px, var(--safe-b))
       max(3px, var(--safe-l));
   }
-  body.touch .panel-card h2 { padding: 6px 34px 4px 8px; }
+  body.touch .panel-card h2 { display: flex; align-items: center; min-height: 44px; padding: 4px 52px 4px 8px; }
+  /* The card is a flex column here, so the close button's float does nothing: pin it to the right of the title. */
+  body.touch .panel-card:not(.adventures) #panel-close { align-self: flex-end; margin: 2px 2px -42px 0; }
   body.touch #panel-body { padding: 6px 6px 2px; }
   body.touch .cg { grid-template-columns: minmax(0, 1fr) minmax(148px, 210px); align-items: stretch; }
-  body.touch .cg-stage { grid-template-columns: 46px minmax(0, 1fr) 46px; gap: 6px; }
-  body.touch .cg-col, body.touch .cg-view { height: min(40vh, 132px); }
+  body.touch .cg-title { margin-bottom: 4px; padding: 3px 8px; }
+  body.touch .cg-title b, body.touch .cg-title span { font-size: 12px; }
+  /* Five slots a side: the columns take the height they need and the doll fills the rest, so no slot spills onto the tabs. */
+  body.touch .cg-stage { grid-template-columns: 40px minmax(0, 1fr) 40px; gap: 6px; }
+  body.touch .cg-col { height: auto; gap: 4px; justify-content: flex-start; }
+  body.touch .cg-mid { gap: 4px; }
+  body.touch .cg-view { height: 0; flex: 1 1 auto; min-height: 96px; }
+  body.touch .cg-weapons { gap: 6px; }
   body.touch .cg-info { max-height: none; min-height: 0; overflow: auto; }
-  body.touch .cg-slot { width: 46px; height: 46px; }
-  body.touch .cg-slot canvas { width: 36px; height: 36px; }
+  body.touch .cg-slot { width: 40px; height: 40px; border-width: 2px; }
+  body.touch .cg-slot canvas { width: 32px; height: 32px; }
+  body.touch .cg-slot span { font-size: 7px; letter-spacing: 0; text-align: center; line-height: 1.1; }
+  body.touch .cg-tabs { gap: 4px; margin-top: 6px; }
+  body.touch .cg-tab { flex: 1 1 0; min-width: 0; padding: 1px 2px; border-width: 4px; border-image-width: 4px; font-size: 7px; line-height: 1.25; letter-spacing: 0; white-space: nowrap; }
   body.touch .bag-stage { grid-template-columns: minmax(0, 1fr) minmax(136px, 190px); gap: 6px; }
   body.touch .bag-detail { position: sticky; top: 0; bottom: auto; max-height: none; }
   body.touch .bag-detail canvas { width: 44px; height: 44px; }
@@ -4784,15 +4796,41 @@ body.touch .stash-ask input { min-height: 40px; }
   body.touch .cs-confirm-box p { margin-bottom: 8px; font-size: 14px; }
 }
 
+/* A narrow landscape phone has no room for six names in a row: two rows of three, every name whole. */
+@media (max-height: 520px) and (max-width: 800px) {
+  body.touch .cg-tabs { flex-wrap: wrap; }
+  body.touch .cg-tab { flex: 1 1 30%; }
+}
+
+/* The shortest phones: slightly smaller slots so the doll, the hand slots and both tab rows all fit. */
+@media (max-height: 380px) {
+  body.touch .cg-stage { grid-template-columns: 36px minmax(0, 1fr) 36px; }
+  body.touch .cg-slot { width: 36px; height: 36px; }
+  body.touch .cg-slot canvas { width: 28px; height: 28px; }
+  body.touch .cg-slot span { font-size: 6px; }
+  body.touch .panel-card h2 { min-height: 40px; }
+  body.touch .panel-card:not(.adventures) #panel-close { margin-bottom: -40px; }
+}
+
 @media (max-height: 520px) and (min-width: 720px) {
   body.touch .set-jumps { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
 /* Portrait: the talk box sits above the fight buttons, and the doll stays short. */
 @media (max-aspect-ratio: 1/1) {
-  body.touch .cg-col, body.touch .cg-view { height: min(34vh, 220px); }
+  /* Tall enough that the close button sits inside the title bar, not over the first row of the panel. */
+  body.touch .panel-card h2 { display: flex; align-items: center; min-height: 54px; }
+  body.touch .cg-col { height: auto; gap: 6px; justify-content: flex-start; }
+  body.touch .cg-view { height: 0; flex: 1 1 auto; min-height: min(34vh, 220px); }
   body.touch .cg-slot { width: 48px; height: 48px; }
   body.touch .cg-stage { grid-template-columns: 48px minmax(0, 1fr) 48px; gap: 6px; }
+  body.touch .cg-slot span { font-size: 8px; letter-spacing: 0; text-align: center; }
+  /* The hand slots sit between the two slot columns: smaller, so the row never reaches Gloves or Mount. */
+  body.touch .cg-weapons { gap: 4px; }
+  body.touch .cg-weapons .cg-slot { width: 42px; height: 42px; }
+  body.touch .cg-weapons .cg-slot canvas { width: 34px; height: 34px; }
+  body.touch .cg-tabs { flex-wrap: wrap; gap: 4px; }
+  body.touch .cg-tab { flex: 1 1 30%; min-width: 0; padding: 3px 4px; border-width: 4px; border-image-width: 4px; font-size: 7px; white-space: nowrap; }
   body.touch #dialog {
     width: min(460px, calc(100vw - 16px - var(--safe-l) - var(--safe-r)));
     bottom: max(16px, calc(var(--hud-clear-bottom, 200px) + var(--safe-b)));

@@ -3,7 +3,7 @@ import { BUILT_IN_XP_TABLE, FISH, GOODS, ROCKS, SMELTS, TREES, setSkillXpTable }
 import { SKILL_RATES, refreshMonsterLevels } from './combatStats.js';
 import { METALS } from './metals.js';
 import { ENCHANTS, ENCHANT_TARGET } from './enchanting.js';
-import { sanitizeStatOverrides, countStatOverrides, effectiveStatLayer, cleanXpRate, boostXp, skillXpTable, GEAR_BONUS_FIELDS, GEAR_REQ_FIELDS, SKILL_IDS } from '../../supabase/functions/_shared/statBounds.js';
+import { sanitizeStatOverrides, countStatOverrides, effectiveStatLayer, cleanXpRate, boostXp, skillXpTable, GEAR_BONUS_FIELDS, GEAR_REQ_FIELDS, SKILL_IDS, BOUND_KINDS } from '../../supabase/functions/_shared/statBounds.js';
 import { craftSkillLabel } from './bowyer.js';
 import { reqText } from './gearReq.js';
 
@@ -146,6 +146,21 @@ function moveMetalSmithing(metalId, level) {
   }
 }
 
+/**
+ * The guild master's bound list: each item they made bound to its hunter or tradeable carries `boundSet` on its
+ * catalog entry, which src/data/market.js itemBound reads. World 1 applies the same document, so its trade,
+ * Exchange and ground checks follow the same list.
+ */
+function applyBound(bound) {
+  const tables = { gear: (id) => GEAR.find((g) => g.id === id), material: (id) => MATERIALS[id], good: (id) => GOODS[id] };
+  for (const kind of BOUND_KINDS) {
+    for (const [id, on] of Object.entries(bound?.[kind] || {})) {
+      const item = tables[kind](id);
+      if (item && id !== 'knife' && !id.startsWith('__')) setProp(item, 'boundSet', on);
+    }
+  }
+}
+
 /** Apply a document (sanitized again here, so a hand-edited row cannot break anything). Returns how many values changed. */
 export function applyStatOverrides(raw, { defs = null, stats = null, version: v = 0 } = {}) {
   revertAll();
@@ -216,6 +231,7 @@ export function applyStatOverrides(raw, { defs = null, stats = null, version: v 
       if (entry) setProp(entry, 'chance', chance);
     }
   }
+  applyBound(sanitizeStatOverrides(raw).bound);
   rate = cleanXpRate(raw?.xpRate);
   refreshMonsterLevels();
   version = Number(v) || 0;

@@ -852,6 +852,15 @@ tr:hover { background:rgba(231,197,106,.055); }
 .bal-card-text, .bal-drop-text, .bal-hero-text { overflow-wrap: break-word; word-break: normal; }
 .bal-card-text b, .bal-drop-text b { font-weight: 600; }
 .bal-card-text small, .bal-drop-text small, .bal-hero-text small { color: var(--mg-muted); }
+.bal-bulk { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.bal-top .bal-bulk .act { width: auto; flex: none; min-height: 40px; padding: 0 12px; }
+.bal-bound-row { display: flex; gap: 8px; align-items: stretch; }
+.bal-bound-row .bal-card { flex: 1; min-width: 0; }
+.bal-bound-wrap { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; min-height: 44px; border-radius: 10px; border: 1px solid rgba(124,114,102,.35); background: #131017; color: #b5aea5; font-size: 13px; cursor: pointer; }
+.bal-bound-row.is-bound .bal-bound-wrap { border-color: rgba(240,212,138,.6); color: #f0d48a; }
+.bal-bound-wrap input, .bal-bound-big input { width: 20px; height: 20px; accent-color: #f0d48a; cursor: pointer; }
+.bal-bound-big { display: flex; align-items: center; gap: 10px; margin: 14px 0 6px; padding: 12px 14px; min-height: 48px; border-radius: 10px; border: 1px solid rgba(124,114,102,.45); background: #131017; cursor: pointer; }
+.bal-bound-big.is-bound { border-color: rgba(240,212,138,.7); background: rgba(240,212,138,.08); }
 .bal-badge { flex: none; font-size: 12px; color: #f0d48a; background: rgba(240,212,138,.12); border-radius: 999px; padding: 2px 8px; }
 .bal-badge[hidden] { display: none; }
 .bal-def { flex: none; font-size: 11px; color: #9fd8a8; border: 1px solid rgba(143,214,164,.4); border-radius: 999px; padding: 1px 7px; }

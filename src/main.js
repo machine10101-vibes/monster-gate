@@ -124,7 +124,7 @@ import { GOODS, LEVEL_SKILLS } from './data/gathering.js';
 import { squareBagWithRecord } from './systems/rewardSync.js';
 import { boostedXp } from './data/statOverrides.js';
 import { applyResourcePoints, updateGatherSites } from './world/gatherSite.js';
-import { MONSTERS, MATERIALS, GEAR_DROPS, gearById, gearSalePrice, isBoundGear } from './data/catalog.js';
+import { MONSTERS, MATERIALS, GEAR_DROPS, gearById, gearSalePrice, isMountGear } from './data/catalog.js';
 import { boneOf } from './data/bones.js';
 import { questSpots } from './data/questPlaces.js';
 import { LOOT_MAGNET, PICKUP_REACH, cameraClearDist, objectiveMark } from './systems/huntFeel.js';
@@ -384,10 +384,12 @@ class Game {
     });
     // The landing page's 3D tour is the site's showcase: it always draws at full High quality.
     // Gameplay stays on the player's preset, or High, and never drops the picture on its own.
-    this.showcaseHigh = Showcase.embedded();
-    this.heavyBoot = this.showcaseHigh ? false : bootQuality.light;
-    this.lightBoot = this.showcaseHigh ? false : bootQuality.light;
-    this.quality = this.showcaseHigh ? defaultQuality() : bootQuality.quality;
+    // The light tour (see Showcase.liteTour) is the one exception: Low, and the light renderer.
+    this.tourLite = Showcase.liteTour();
+    this.showcaseHigh = Showcase.embedded() && !this.tourLite;
+    this.heavyBoot = this.showcaseHigh ? false : (this.tourLite || bootQuality.light);
+    this.lightBoot = this.showcaseHigh ? false : (this.tourLite || bootQuality.light);
+    this.quality = this.showcaseHigh ? defaultQuality() : (this.tourLite ? { ...qualityById('low') } : bootQuality.quality);
     this.bootFrames = 0;
     this.hud = new HUD();
     this.audio = new Audio8();
@@ -2327,7 +2329,9 @@ class Game {
    * hunters, armor and world with an older build's code. A hunt is never interrupted: it gets the reload button.
    */
   syncPublishedBuild() {
-    if (this.buildCheckBusy) return;
+    // The landing's tour frame never reloads itself: it would show a blank world in the hero. The landing's next
+    // visit brings the new build.
+    if (this.buildCheckBusy || inTourFrame) return;
     this.buildCheckBusy = true;
     const href = new URL('version.json', new URL(import.meta.env.BASE_URL || '/', location.origin));
     href.searchParams.set('t', String(Date.now()));
@@ -2384,7 +2388,7 @@ class Game {
 
   /** Re-check the published build while the page stays open. */
   watchPublishedBuild() {
-    if (this.buildWatchTimer || typeof window === 'undefined') return;
+    if (this.buildWatchTimer || typeof window === 'undefined' || inTourFrame) return;
     let last = Date.now();
     const check = (minGap) => {
       if (document.visibilityState === 'hidden' || Date.now() - last < minGap) return;
@@ -4232,9 +4236,9 @@ class Game {
   /** Toss a bag stack in front of the hunter. Returns false if it could not leave the bag. */
   dropBagItem(spec) {
     if (!spec || !this.player || this.player.dead || !this.started) return false;
-    // A bound piece (a mount) stays with its hunter.
-    if (spec.k === 'gear' && isBoundGear(gearById(spec.id))) {
-      this.hud.toast(`${gearById(spec.id).name} is bound to you: it cannot be dropped.`, 2000);
+    // A mount is never dropped.
+    if (spec.k === 'gear' && isMountGear(gearById(spec.id))) {
+      this.hud.toast(`${gearById(spec.id).name} is a mount: it cannot be dropped.`, 2000);
       return false;
     }
     if (this.mmo?.groundReady) return this.dropToWorld(spec);
@@ -6424,7 +6428,7 @@ class Game {
     this.applyMarket(() => {
       if (kind === 'good') this.progress.takeGood(id, Math.min(qty, this.progress.good(id)));
       else if (kind === 'material') this.progress.takePart(id, Math.min(qty, this.progress.count(id)));
-      else if (kind === 'gear') this.progress.releaseCrafted(id);
+      else if (kind === 'gear') this.progress.releaseCrafted(id, { transfer: true });
     });
   }
 

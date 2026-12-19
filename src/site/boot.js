@@ -15,6 +15,13 @@ import { trackVisit } from './visit.js';
 import { mountTour } from './tour.js';
 
 export async function bootLanding(root = typeof document !== 'undefined' ? document : null, deps = {}) {
+  // This script reaches the page twice: as the page's module script, and as one plain file (/landing-classic.js)
+  // that the page's guard loads when the module will not start. Whichever comes first runs; the other does nothing.
+  const host = deps.window || (typeof window !== 'undefined' ? window : null);
+  if (host) {
+    if (host.__mgLandingStarted) return { forwarded: false, tour: false, already: true };
+    host.__mgLandingStarted = true;
+  }
   if (forwardRootToPlay(deps.location || (typeof location !== 'undefined' ? location : null))) {
     return { forwarded: true };
   }
@@ -43,7 +50,11 @@ export async function bootLanding(root = typeof document !== 'undefined' ? docum
   // stalls, the Gate loader reloads it, then offers "Try again" and "Enter the Gate".
   const win = deps.window || (typeof window !== 'undefined' ? window : null);
   if (deps.tour === false || !win) return { forwarded: false, tour: false };
-  const tour = mountTour(root, { win });
+  const tour = mountTour(root, {
+    win,
+    // The last landing on this tab ended while its tour ran (the iPad's restart): say so in World 1's log.
+    onRestart: (run) => win.__mgLandingGuard?.note?.('tour-restart', { stage: run.stage, lite: !!run.lite, secs: run.secs }),
+  });
   // Tell the page's guard (index.html) that this script arrived and runs: the loader is ours from here.
   win.__mgLandingBooted = true;
   // The guard's own mark on the address (it reloaded a stale copy of this page) has done its work.

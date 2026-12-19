@@ -1,5 +1,6 @@
 import { MOUNTS, mountFacts } from '../data/mounts.js';
-import { GEAR, MATERIAL_ORDER, MATERIALS, SLOT_LABEL, isBoundGear, isToolGear, setById } from '../data/catalog.js';
+import { boundLine } from '../data/market.js';
+import { GEAR, MATERIAL_ORDER, MATERIALS, SLOT_LABEL, isMountGear, isToolGear, setById } from '../data/catalog.js';
 import { buryXp } from '../data/skillXp.js';
 import { STYLE_LABEL } from '../data/skills.js';
 import { iconCanvas } from './icons.js';
@@ -417,7 +418,7 @@ function pieceStats(g, progress) {
     if (up) rows.push(['Upgrade', `+${up} (+${(up * UPGRADE_CRIT * 100).toFixed(1)}% crit)`]);
     return { rows, note: null };
   }
-  if (g.mount) return { rows: [['Slot', SLOT_LABEL[g.slot]], ...mountFacts(g.mount)], note: 'Bound to this hunter: it cannot be traded, sold or dropped.' };
+  if (g.mount) return { rows: [['Slot', SLOT_LABEL[g.slot]], ...mountFacts(g.mount)], note: [boundLine('gear', g.id), 'A mount is never sold or dropped.'].filter(Boolean).join(' ') };
   const rows = [
     ['Slot', SLOT_LABEL[g.slot] || g.slot],
     ['Defense', '+' + (g.def || 0)],
@@ -614,8 +615,8 @@ function collect(game) {
       setNote: sheet.note,
       canvas: () => renderThumb({ kind: g.type === 'weapon' ? 'weapon' : 'armor', id: g.id }, 96),
       drop: { k: 'gear', id: g.id, n: 1, name: g.name },
-      // A bound piece (a mount) cannot be dropped: the hold menu offers no Drop for it.
-      keep: isBoundGear(g),
+      // A mount cannot be dropped: the hold menu offers no Drop for it.
+      keep: isMountGear(g),
       actions: [
         {
           label: worn ? 'Unequip' : 'Equip',

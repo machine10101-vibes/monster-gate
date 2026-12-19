@@ -1,6 +1,6 @@
 import { emptySkillSlots, SKILL_SLOTS } from '../data/skillSlots.js';
 import { CARVING_XP } from '../data/skillXp.js';
-import { ARMOR_SLOTS, GEAR, MATERIALS, SETS, corePieces, dropsOf, gearById, isBoundGear, isToolGear } from '../data/catalog.js';
+import { ARMOR_SLOTS, GEAR, MATERIALS, SETS, corePieces, dropsOf, gearById, isMountGear, isToolGear } from '../data/catalog.js';
 import { CLASSES, SKILLS, TIER_POINTS, attrDef, weaponDef } from '../data/skills.js';
 import { blankSkills, holdsSkill, normalizeSkillState, pathPoints, talentSpent, tierOpen } from '../data/talents.js';
 import { PETS, normalizePets } from '../data/pets.js';
@@ -489,11 +489,12 @@ export class Progress {
    * Unequip a crafted piece and take it out of the bag so it can be tossed.
    * The carving knife is a starting tool and cannot leave the hunt.
    */
-  releaseCrafted(id) {
+  releaseCrafted(id, { transfer = false } = {}) {
     if (!id || id === 'knife' || !this.crafted(id) || this.storedGear(id)) return false;
     const g = gearById(id);
-    // A bound piece (a mount) stays with its hunter: it is never sold, dropped, traded or broken down.
-    if (!g || isBoundGear(g)) return false;
+    // A mount is never sold, dropped or broken down. It leaves only in a trade or an Exchange listing World 1
+    // allowed (`transfer`: World 1 checked that it is tradeable, src/data/market.js).
+    if (!g || (isMountGear(g) && !transfer)) return false;
     if (this.worn(id)) this.toggleWear(id, { force: true });
     this.onSpend?.('gear', id, 1);
     delete this.data.crafted[id];
@@ -501,6 +502,7 @@ export class Progress {
     if (this.data.enchants) delete this.data.enchants[id];
     // So is a silver or gold upgrade.
     if (this.data.upgrades) delete this.data.upgrades[id];
+    if (isMountGear(g)) this.noteMounts();
     this.save();
     return true;
   }
@@ -818,7 +820,8 @@ export class Progress {
 
   /** Keep the saved record of the mounts in step with the gear. */
   noteMounts() {
-    this.data.mounts = { ...this.mounts, gear: true };
+    const claimed = normalizeMounts(this.data.mounts).claimed;
+    this.data.mounts = { ...this.mounts, gear: true, ...(claimed ? { claimed } : {}) };
   }
 
   /** The mount in the Mount slot (the one the Mount key calls), or null with the slot empty. */
@@ -861,8 +864,19 @@ export class Progress {
    * one of them, puts that one in the Mount slot. True when anything was added.
    */
   claimMounts(ids, activate = null) {
-    const added = (Array.isArray(ids) ? ids : []).filter((id, i, all) => isMountKind(id) && !this.ownsMount(id) && all.indexOf(id) === i);
-    if (!added.length) return false;
+    // Each account-paid mount is handed to a hunter once: one they traded away is not given back. The mount just
+    // bought (`activate`, from the pay window) is handed over whatever the record says.
+    const claimed = new Set(normalizeMounts(this.data.mounts).claimed || []);
+    const fresh = (Array.isArray(ids) ? ids : []).filter((id, i, all) => isMountKind(id) && (id === activate || !claimed.has(id)) && all.indexOf(id) === i);
+    const added = fresh.filter((id) => !this.ownsMount(id));
+    const unmarked = fresh.filter((id) => !claimed.has(id));
+    if (unmarked.length) {
+      this.data.mounts = { ...normalizeMounts(this.data.mounts), gear: true, claimed: MOUNT_ORDER.filter((id) => claimed.has(id) || unmarked.includes(id)) };
+    }
+    if (!added.length) {
+      if (unmarked.length) this.save();
+      return false;
+    }
     // With the slot empty and no choice made, the best one this hunter's level lets them ride goes into it.
     const rideable = [...MOUNT_ORDER].reverse().find((id) => added.includes(id) && (this.hunterLevel || 1) >= MOUNTS[id].level);
     const first = added.includes(activate) ? activate : !this.data.armor?.mount ? rideable || null : null;
@@ -945,7 +959,7 @@ export class Progress {
 
   /** Gear the hunter can enchant: everything owned and not in the storage box. */
   enchantableGear() {
-    return GEAR.filter((g) => this.crafted(g.id) && !this.storedGear(g.id) && !isBoundGear(g));
+    return GEAR.filter((g) => this.crafted(g.id) && !this.storedGear(g.id) && !isMountGear(g));
   }
 
   /** Why an enchantment cannot be bound to a piece, or '' when it can. */
@@ -981,7 +995,7 @@ export class Progress {
   disenchantBlock(gearId) {
     const g = gearById(gearId);
     if (!g || !this.crafted(gearId) || this.storedGear(gearId)) return 'Choose gear from your bag.';
-    if (gearId === 'knife' || gearId.startsWith('__') || isBoundGear(g)) return 'That cannot be disenchanted.';
+    if (gearId === 'knife' || gearId.startsWith('__') || isMountGear(g)) return 'That cannot be disenchanted.';
     const granted = this.data.debugGranted;
     if (granted?.items?.includes(gearId) || granted?.weapon === gearId) return 'That cannot be disenchanted.';
     if (this.worn(gearId)) return 'Take it off first.';
