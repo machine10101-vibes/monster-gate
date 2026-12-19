@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { toonMaterial } from '../engine/materials.js';
 import { hash3 } from '../engine/voxel.js';
 import { RemoteHunter } from '../entities/remote.js';
+import { Boxes } from './boxes.js';
 import { makeFishingVessel } from './fishingVillage.js';
 import { buildHarborArm, buildKeep, buildTower, buildWallPiece } from './falenstineModels.js';
 import { SWELL, cameraShot, hullMotion, planOf, sailSpeed, sailed, swellAt } from './voyageTrack.js';
@@ -12,6 +13,9 @@ import { SWELL, cameraShot, hullMotion, planOf, sailSpeed, sailed, swellAt } fro
  * the haze. It is a stage set out on empty sea far from the built world; the game's own sky, sun, fog and hour
  * light it. The numbers (distance, swell, camera) are in src/world/voyageTrack.js.
  */
+
+/** The fishing vessel's length on the charter crossing (the wake is drawn for a hull of this size). */
+const CROSSING_LENGTH = 20;
 
 /** Where the stage stands: open sea, far from every continent. */
 export const STAGE_AT = { x: -9000, y: 0, z: -9000 };
@@ -37,43 +41,6 @@ const cached = (key, fn) => {
 /* ------------------------------------------------------------------ */
 /* Small builders                                                      */
 /* ------------------------------------------------------------------ */
-
-/** Collects coloured boxes into one mesh. */
-class Boxes {
-  constructor() {
-    this.pos = [];
-    this.nor = [];
-    this.col = [];
-  }
-
-  /** A box from its centre and size; `c` is a colour number. */
-  add(cx, cy, cz, w, h, d, c) {
-    const x0 = cx - w / 2, x1 = cx + w / 2, y0 = cy - h / 2, y1 = cy + h / 2, z0 = cz - d / 2, z1 = cz + d / 2;
-    const col = new THREE.Color(c);
-    const quad = (a, b, cc, dd, n) => {
-      for (const p of [a, b, cc, a, cc, dd]) {
-        this.pos.push(p[0], p[1], p[2]);
-        this.nor.push(n[0], n[1], n[2]);
-        this.col.push(col.r, col.g, col.b);
-      }
-    };
-    quad([x0, y1, z0], [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [0, 1, 0]);
-    quad([x0, y0, z1], [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [0, -1, 0]);
-    quad([x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1], [1, 0, 0]);
-    quad([x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [x0, y0, z0], [-1, 0, 0]);
-    quad([x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [x0, y0, z1], [0, 0, 1]);
-    quad([x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [x1, y0, z0], [0, 0, -1]);
-    return this;
-  }
-
-  geometry() {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
-    return g;
-  }
-}
 
 /**
  * A piece of land as stepped blocks: `height(x, z)` gives the ground in metres (null for sea), `color(x, z, y)`
@@ -326,49 +293,14 @@ export class VoyageStage {
   buildVessel(cutter) {
     const jungle = this.game.world?.models?.jungle;
     if (cutter) {
-      // A voxel fishing cutter built for the crossing: bow along +x, 19 m long, deck at y 1.6.
-      const b = new Boxes();
-      const half = (x) => {
-        const bow = Math.max(0, (x - 1.5) / 8);
-        const stern = Math.max(0, (-x - 6) / 6);
-        return 2.6 * (1 - bow * bow) * (1 - stern * stern * 0.45);
-      };
-      for (let x = -9; x <= 9; x += 1) {
-        const hb = half(x);
-        if (hb < 0.2) continue;
-        b.add(x, -0.5, 0, 1, 1, hb * 1.5, 0x3a2a1c);
-        b.add(x, 0.3, 0, 1, 0.6, hb * 1.85, 0x1d4e63);
-        b.add(x, 0.75, 0, 1, 0.3, hb * 2, 0xe9e2d0);
-        b.add(x, 1.2, 0, 1, 0.6, hb * 2, 0x6b4a2c);
-        b.add(x, 1.55, 0, 1, 0.1, hb * 2 - 0.3, x % 2 ? 0xc9a56c : 0xbb9760);
-        for (const s of [-1, 1]) b.add(x, 1.9, s * (hb - 0.12), 1, 0.6, 0.22, 0x4d3520).add(x, 2.24, s * (hb - 0.12), 1, 0.1, 0.32, 0xd8b25a);
-      }
-      b.add(9.6, 1.5, 0, 1.4, 0.9, 0.5, 0x4d3520).add(11.6, 2.2, 0, 4.2, 0.22, 0.22, 0x5a3b22);
-      // Wheelhouse aft, with windows and a lantern.
-      b.add(-5.6, 2.7, 0, 3.4, 2.2, 3, 0x8a6a48).add(-5.6, 3.9, 0, 3.9, 0.3, 3.5, 0x2f5f6e);
-      for (const s of [-1, 1]) b.add(-5.6, 3, s * 1.52, 1.6, 0.7, 0.06, 0x9fd3e6);
-      b.add(-3.88, 3, 0, 0.06, 0.7, 1.6, 0x9fd3e6).add(-3.6, 4.4, 1.2, 0.3, 0.5, 0.3, 0xffd36b);
-      // Mast, boom, gaff, gaff mainsail and jib.
-      b.add(1.5, 7.2, 0, 0.42, 11.4, 0.42, 0x5a3b22).add(-1.9, 3.4, 0, 6.6, 0.26, 0.26, 0x5a3b22);
-      for (let i = 0; i < 9; i++) {
-        const y = 3.9 + i * 0.9;
-        const w = 6.2 - i * 0.42;
-        b.add(1.2 - w / 2, y, 0.05 + Math.sin(i * 0.7) * 0.12, w, 0.9, 0.12, i % 3 === 1 ? 0xe6dcc4 : 0xf2ecdc);
-      }
-      for (let i = 0; i < 9; i++) {
-        const w = 7.6 * (1 - i / 9.5);
-        b.add(2.3 + w / 2, 3.1 + i * 0.95, -0.12, w, 0.95, 0.1, 0xece4d0);
-      }
-      for (let i = 0; i <= 16; i++) b.add(1.7 + i * 0.7, 12.6 - i * 0.62, 0, 0.16, 0.16, 0.16, 0x7a6a50);
-      // Deck gear: fish crates, a net heap, coiled line, a barrel.
-      b.add(4.2, 1.95, -1.1, 1.1, 0.7, 1.1, 0x8b6b43).add(4.2, 2.34, -1.1, 0.9, 0.1, 0.9, 0x9fb6c4);
-      b.add(-1.4, 1.9, 1.3, 1.2, 0.6, 1, 0x8b6b43).add(-1.4, 2.25, 1.3, 1, 0.1, 0.8, 0xb9c8d2);
-      b.add(-0.6, 1.8, -1.3, 1.7, 0.4, 1.2, 0x3f6f5a).add(-0.9, 2.05, -1.2, 0.9, 0.2, 0.7, 0x4d8068);
-      b.add(6.3, 1.72, 0.9, 0.8, 0.24, 0.8, 0xcbb98a).add(-3, 2.1, -1.5, 0.8, 1, 0.8, 0x6b4a2c);
-      this.ship.add(this.boxes(b));
-      // A pennant at the masthead.
-      this.ship.add(this.boxes(new Boxes().add(0.3, 13.2, 0, 2.2, 0.7, 0.08, 0xb02a2a), false));
-      this.deck = { hunter: [6.6, 1.62, -0.5], captain: [-2.9, 1.62, 0.4], crew: [[2.6, 1.62, 1.2]] };
+      // The charter's own fishing vessel (src/world/fishingVessel.js), 20 m long, turned so its bow is along +x.
+      const boat = makeFishingVessel(CROSSING_LENGTH, { beam: this.hull.beam });
+      boat.rotation.y = Math.PI / 2;
+      this.ship.add(boat);
+      // Along the hull its z is the stage's x. The hunter stands forward, the captain at the wheelhouse door.
+      const d = boat.userData.deck;
+      const y = d.y + 0.02;
+      this.deck = { hunter: [d.z1 - 0.35, y, -0.5], captain: [d.z0 + 0.6, y, 0.6], crew: [[(d.z0 + d.z1) / 2 + 2.1, y, 1.2]] };
       return;
     }
     const parts = first(jungle?.shipRoyal);
