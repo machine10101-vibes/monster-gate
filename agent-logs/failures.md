@@ -1,5 +1,9 @@
 # Verification failures
 
+### 2026-12-19 09:51 UTC · Orc Scout · iteration 1
+
+- Focused test and npm test failed at `assert.ok(blade.getWorldPosition(new Vector3()).distanceTo(start) > 0.1)`. Both the forearm and cleaver use nested groups, so the first nested mesh was the forearm at the elbow pivot. Named the existing hand pivot to target the cleaver unambiguously. Iteration 2 focused test and available suite passed.
+
 ### 2026-12-19 08:31 UTC · Volcanum dragon · iteration 2
 
 - Local WebGL smoke via Playwright failed with exit 127, `exec: /usr/lib/chromium/chromium: not found`. The installed launcher pointed to a missing binary. Retried with the available portable Chromium and SwiftShader to verify the actual Three.js materials. The browser drew all 209,656 triangles with no shader or page errors.
