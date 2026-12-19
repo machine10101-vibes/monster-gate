@@ -5619,7 +5619,7 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - `agent-logs/failures.md`: the owner's approval recorded under that entry.
 - Docs and logs only: no game, server or database change, so no World 1 deploy.
 
-## 2026-12-19 — Windward fishing vessels and piers rebuilt in detail (not yet published)
+## 2026-12-19 — Windward fishing vessels and piers rebuilt in detail (#693, Pages published)
 - Request: "Improve on the fishing vessels 3D render details as well as the docks next to them".
 - Before: the two boats at Windward Haven were a brown cylinder under a flat sail, the three piers were one plank-coloured box each on square posts, and the charter vessel at the fishing grounds was the same cylinder stretched 2.2 times under a bare deck box.
 - Change (branch `claude/gifted-ptolemy-eb2tua`):
@@ -5650,3 +5650,45 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - Verification (touch Android emulation, DPR 2, full bag of 40 items): no overlaps and nothing outside the card at 1000×450, 844×390, 740×360, 667×375, 390×844 and 360×740. At 1000×450 all 40 slots show in two rows plus three without scrolling (was about four rows visible and the body scrolled 621 vs 364). Screenshots checked by eye.
 - `npm test` 2296/2296, `npm run build` ok, server tests 283/283, `node server/scripts/smoke.mjs` ok.
 - Not merged or published yet: waiting for the owner's say-so.
+## 2026-12-19 — Release: bound or tradeable toggle (#694)
+
+- PR #694 squash-merged as `769d8185` after `test-and-build`, `verify` and `verify-xp-persistence` passed on head `11345e48`. The branch had main (`e7323116`) merged in first; after that merge: `npm test` 2290/2290, build ok, persistence 62/62, smoke ok.
+- Pages: `build-and-publish` and `verify` passed on `769d8185`; gh-pages `ed673216`; `version.json` reads `769d818`.
+- World 1: Render deploy `dep-dcj7ggjl550s73bujff0` triggered; `/healthz` reports build `769d81856bd7`.
+- Admin edge function: live version 39 (updated 12:27:17 UTC, a minute after the merge, not by this session) matches the repo byte for byte in all nine files, `statBounds.js` with `cleanBound` included. No redeploy was needed.
+- Not checked live: monstergate.online itself, and a save through the live admin page (both not reachable from the sandbox).
+
+- Release (2026-12-19):
+  - Branch merged with main first (both logs only had new entries at the end; both kept). After the merge: `npm test` 2290/2290, `npm run build` ok.
+  - PR #693: CI test-and-build and verify passed on `92f1ce14`. Squash-merged as `47c2f666`.
+  - On main: "Build and publish GitHub Pages" run 50487046657 and "World 1 production verification" run 50487046878 passed.
+  - #694 (Admin Balance page) merged right after, so the live build is `769d818`, which includes `47c2f666`.
+  - Checked on `gh-pages` commit `ed673216`: `version.json` is `769d818`; `play/index.html` loads `assets/index-DGg0-0sf.js`, which holds the new cutter and pier code (`cutterSet`, `windwardPier`).
+  - No World 1 deploy: no server change.
+  - Not checked after release: the live site in a browser (monstergate.online is not reachable from this session).
+
+## 2026-12-19 — iPad: landing remembers the full-tour crash; game reports restarts and offers Low (not yet published)
+- Requests: "Yes, make it remember and start light, then merge and publish" and "Also now when I go to enter world 1 it crashes and starts the monster gate play page loading screen again".
+- Evidence read first (World 1 client-error log, owner's iPad, Brave, iPadOS 18.7, portrait 834x1194, pixel ratio 2):
+  - `landing-tour-restart` at 11:48:50 and 11:49:57: stage `live`, full tour, 3 s after it went live.
+  - 12:03:44: `live`, 2 s.
+  - 12:09:45: `loading`, 56 s.
+  - No light-tour restart reported.
+  - Cause for the landing: the full tour at High restarts the tab on this iPad (confirmed by those reports).
+  - The game page: no report at all. Its boot marker is cleared at the first title frame, so a restart while entering the world was never seen. Cause there: unknown, not named (rule "Bugs on one device we cannot test").
+- Change (branch `claude/ipad-crash-memory-1797682417`):
+  - `src/site/tour.js`: a full-tour restart is remembered in localStorage (`mg-tour-heavy`, for 30 days), so later visits start the light tour from the first load.
+  - New `src/systems/playRun.js` and `src/main.js`: the game page marks its stage in sessionStorage (`mg-play-run`: boot, title, entering, world every 10 s) with quality, pixel ratio, canvas size and the renderer's texture, geometry and draw-call counts. `pagehide` clears it.
+  - A page that finds the mark reports `play-restart` to World 1.
+  - After a restart while entering or in the world, the title screen offers "Use Low graphics" or "Keep my graphics". Only the player's tap changes the preset (chooseBootQuality's rule that a crash never lowers graphics by itself is kept).
+- Verification (2026-12-19, this branch):
+  - `npm run build` ok. `npm test` 2289/2289 (new `tests/play-run.test.js` 3, `tests/tour-restart.test.js` now 9). `cd server && npm test` 282/282. `node server/scripts/smoke.mjs` ok. `node tests/quest-check.mjs` exit 0.
+  - Browser (Chromium as an iPad, frozen build; `agent-logs/ipad-landing/memory-check.mjs`, output `memory-check-run.txt`), 9/9 passed:
+    - Remembered device: light tour from the first load, no report.
+    - Normal game load: title marked with renderer counts, no offer, no report; pagehide clears the mark.
+    - After a restart while entering: offer shown (`crash-offer.jpg`), `play-restart` report with stage and counts, quality still High until the tap; the tap sets and saves Low.
+- Not checked:
+  - A real iPad.
+  - Entering World 1 in the browser check (it needs a signed-in member account). The `entering` and `world` marks are pinned by unit tests only.
+  - Whether Low keeps World 1 running on the owner's iPad.
+- Deployment: not published yet. No server change.
