@@ -29,6 +29,9 @@ Judge new or reworked gear from close-up render sheets (front, side and back, on
 ## Long browser checks
 Serve a frozen copy of the tree (or a build) with HMR off and the file watcher ignoring all files, and edit no source while a browser check runs: a dev-server reload destroys the page mid-run. Run one browser check at a time.
 
+## Bugs on one device we cannot test
+When a bug is seen only on a device or browser we cannot run here (the owner's iPad, for example), the first fix sends a report line to World 1's log (`POST /client-error`) that says what that device did: which step or file failed, the build and the browser. Name a cause only once that report has been read; until then call the cause unknown, in the reply and in the logs. A reproduction here shows that a cause can happen, not that it is the device's cause.
+
 ## Reflection
 Append each failure with UTC timestamp, task, iteration, attempted approach, exact error, root cause (or unknown), retry reason and outcome. After each task, or after three similar failures, Critic reviews the latest 10–20 entries and proposes one concrete improvement with evidence and a verification plan. Human approval is required before applying proposed rule or skill changes. Keep proposals in the progress log; do not silently rewrite rules.
 
