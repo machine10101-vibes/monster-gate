@@ -301,6 +301,14 @@ function onClick(event) {
   if (button.dataset.char != null) state.char = Number(button.dataset.char) || 0;
   if (button.dataset.clear) clearFilter(button.dataset.clear);
   if (button.dataset.copy) navigator.clipboard?.writeText(button.dataset.copy).catch(() => {});
+  if (button.dataset.airdrop !== undefined) {
+    if (session && state.canPromote) {
+      const accounts = (state.ledger?.players || []).filter((row) => row.kind === 'account' && row.userId)
+        .map((row) => ({ userId: row.userId, email: row.email || row.name }));
+      import('./airdrop.js').then((m) => m.openAirdrop(session, accounts, { onSent: () => refresh() }));
+    }
+    return;
+  }
   if (button.dataset.inspect) {
     if (session && state.canPromote) {
       const id = button.dataset.inspect;

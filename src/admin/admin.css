@@ -1129,6 +1129,32 @@ select.ed-in { appearance: auto; }
   .ed { height: 100%; }
 }
 
+/* Airdrop (accounts tab): accounts, their characters, items, then send. */
+.airdrop-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; padding: 12px 14px; }
+.airdrop-bar b { display: block; color: var(--rs-gold-pale); font: 12px var(--font-px); }
+.airdrop-bar small { color: var(--mg-muted); font-size: 13px; }
+.airdrop-bar .act { width: auto; flex: none; min-height: 40px; padding: 0 16px; }
+.ad .ed-body { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ad-search { margin-bottom: 8px; }
+.ad-accts { max-height: 46vh; overflow-y: auto; display: grid; gap: 2px; }
+.ad-acct { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 6px; border-radius: 6px; font-size: 14px; overflow-wrap: anywhere; cursor: pointer; }
+.ad-acct.on { background: rgba(237, 200, 116, 0.12); }
+.ad-acct input, .ad-char input { width: 20px; height: 20px; flex: none; accent-color: var(--gl-gold, #e7c56a); }
+.ad-picked { margin-bottom: 10px; border: 1px solid rgba(237, 200, 116, 0.18); border-radius: 6px; padding: 6px; }
+.ad-picked header { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; overflow-wrap: anywhere; }
+.ad-picked header b { color: var(--rs-bone); }
+.ad-char { grid-template-columns: minmax(0, 1fr); gap: 2px; cursor: pointer; }
+.ad-char span { display: flex; align-items: center; gap: 8px; }
+.ad-char small { color: var(--mg-muted); font-size: 12px; padding-left: 28px; }
+.ad-char small.ad-over { color: #f0c060; }
+.ad .ed-row:not(.ad-char) { grid-template-columns: minmax(0, 1fr) 96px 36px; }
+.ad-add { flex-wrap: wrap; }
+.ad-add select.ed-in { flex: 0 0 auto; width: auto; }
+.ad-add input[data-ad-name] { flex: 1 1 140px; }
+.ad-add .ad-n { flex: 0 0 84px; width: 84px; }
+.ad-result p { margin: 0 0 6px; }
+@media (max-width: 1000px) { .ad .ed-body { grid-template-columns: minmax(0, 1fr); } }
+
 /* Referral payouts owed (subscriptions tab) */
 .payout-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; align-items: center; }
 .payout-row span { grid-column: 1 / -1; overflow-wrap: anywhere; }

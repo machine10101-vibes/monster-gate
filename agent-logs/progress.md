@@ -5130,3 +5130,20 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - `scripts/gen-roam-spots.mjs` also rewrote four `field_slime_*` rows that have nothing to do with this change. I kept the old rows and added only the eight demon rows.
 - Release: rebased onto #653 (d93ac42d). Re-run there: `npm test` 2198/2198, server 282/282, build, smoke and quest check ok.
 - Commit: on `claude/demons-1797590993`. Not merged, not published. Publishing needs a World 1 (Render) deploy as well as Pages, because server data changed.
+
+## 2026-12-19 — Superseded gear PRs closed; admin Airdrop on the Accounts page
+- Closed PRs #587, #598, #607 and #608 at the owner's word. Their work went to main in #651.
+- Ask: on the Accounts page, select accounts, then specific characters, and airdrop items into their bags. A full bag still holds the item, and the airdrop must not change the bag's capacity.
+- Findings:
+  - The game already tolerates an over-full bag. `Progress.fitsBag` refuses only changes that would use more slots than are already in use, and nothing trims a save. BAG_SLOTS is a constant (40).
+  - The account save is the bag. The World 1 record is a floor and is what the Exchange draws on.
+- Changes:
+  - `supabase/functions/_shared/airdrop.js` (new): shared rules used by both the edge function and the panel preview. Items and targets are sanitized. Counts add up to the stack limit; gear the hunter already owns is skipped. The account save gets a fresh savedAt so it beats a device's older copy. The World 1 record is raised by what was given and never lowered.
+  - Admin edge op `airdrop` (master only). For each account it gives up the player's seat first, as an edit does, then writes against the revision it read and re-reads on a clash. It then raises each character's World 1 record with a version check. A failed account does not stop the rest.
+  - `src/admin/airdrop.js` (new): the panel, opened from an Airdrop bar on the Accounts tab. Steps: search and tick accounts, tick characters (bag preview, e.g. "40 → 42 / 40 · 2 over, held until room is made"), add gear, goods or parts with amounts, confirm, send. Results are shown per character.
+  - The game's bag shows a note when it is over 40.
+- Verification:
+  - `tests/admin-airdrop.test.js` 7/7, including the real `Progress` with a full bag taking an airdrop: 42/40, new pickups refused, putting items down allowed, back to 40 with no extra room.
+  - Playwright run of the panel against a stubbed admin function at 1280 and 390 wide: no page errors, no sideways scroll.
+  - `npm test` 2210/2210, build ok, server tests 282/282, smoke ok.
+- Not merged or published. The `admin` edge function needs a redeploy for the new op.

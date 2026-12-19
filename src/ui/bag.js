@@ -98,6 +98,15 @@ export function mountBag(body, game, options = {}) {
     capacity.setAttribute('aria-label', 'Bag capacity');
     capacity.style.width = '100%';
     root.appendChild(capacity);
+    const over = game.progress.bagSlotsUsed() - BAG_SLOTS;
+    if (over > 0) {
+      // An airdrop from the guild master lands even in a full bag; the bag stays 40 slots and fills again as room is made.
+      const note = document.createElement('p');
+      note.className = 'bag-over';
+      note.setAttribute('role', 'status');
+      note.textContent = `${over} slot${over === 1 ? '' : 's'} over the bag's ${BAG_SLOTS}. Nothing is lost: put items away or use them to pick up anything new.`;
+      root.appendChild(note);
+    }
     const hint = document.createElement('p');
     hint.className = 'bag-hint';
     hint.textContent = assignSlot == null ? 'Click an item to use, equip or drop it. Hover over it to read its details.' : `Choose an item to place in hotbar slot ${assignSlot + 1}.`;
