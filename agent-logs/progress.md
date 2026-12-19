@@ -5856,7 +5856,7 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - Tests: new `tests/hunter-feet.test.js` (6), `tests/hunter-clearance.test.js` (3) and a gait test in `tests/hunter-motion.test.js`, which fails on main (`sinks -0.056 … at speed 1.41`).
 - Verification (this branch, 2026-12-19):
   - `npm run build`: ok.
-  - `npm test`: 2319/2319 after rebasing onto main `08099bbf` (2287/2287 before the rebase).
+  - `npm test`: 2322/2322 after merging main `76aad7fb` (2319/2319 on `08099bbf`, 2287/2287 before the first rebase).
   - `node server/scripts/smoke.mjs`: smoke ok, before and after the rebase.
   - Live check (`live.mjs`) as a mage and as a rogue in Oakhollow: idle, walk, turn, stop, sword chain, roll and first skill ran with no page errors, and the lower foot stayed within 1 cm of the floor. The chain finisher's leap leaves the ground on purpose. The same numbers on main showed the walk and attack sinks.
   - Not run: `npm run test:persistence` (no persistence change).
