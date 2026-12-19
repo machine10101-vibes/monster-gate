@@ -111,3 +111,55 @@ test("Windward Haven's piers keep their walkways and are laid from pier lengths"
     if (c.pier === 1) assert.ok(Math.abs(673 + c.along - C.departure.x) > 3, 'the boarding spot is clear');
   }
 });
+
+test('the shared rowboat floats on her waterline, turns keel-up on the ground, and resizes for other shores', async () => {
+  const { buildRowboat } = await import('../src/world/windwardModels.js');
+  const up = box(buildRowboat());
+  assert.ok(up.x1 - up.x0 > 4 && up.x1 - up.x0 < 4.6, `length ${up.x1 - up.x0}`);
+  assert.ok(up.z1 - up.z0 > 1.5 && up.z1 - up.z0 < 2, `beam ${up.z1 - up.z0}`);
+  assert.ok(up.y0 < -0.2 && up.y0 > -0.4 && up.y1 > 0.5, `keel ${up.y0}, sheer ${up.y1}`);
+  const over = box(buildRowboat({ upturned: true, scheme: 'sky' }));
+  // Keel-up she rests on the ground, with the oars laid on the sand outside her beam.
+  assert.ok(Math.abs(over.y0) < 0.07 && over.y1 > 0.8, `rests at ${over.y0}, keel ${over.y1}`);
+  assert.ok(over.z1 - over.z0 > up.z1 - up.z0);
+  const big = box(buildRowboat({ scale: 1.6, lift: 0.3, alongZ: true }));
+  assert.ok(big.z1 - big.z0 > 6.4 && big.x1 - big.x0 < 3.4, 'turned along z and scaled');
+  assert.ok(Math.abs(big.y0 - (up.y0 * 1.6 + 0.3)) < 0.01);
+  assert.ok(up.verts < 60000, `${up.verts} vertices`);
+});
+
+test('every shore draws the shared rowboat, at full detail', async () => {
+  const { buildRowboats } = await import('../src/world/jungleModels.js');
+  const [beached, upturned] = buildRowboats();
+  assert.ok(box(beached).verts > 20000 && box(upturned).verts > 20000, 'not averaged down');
+  assert.doesNotMatch(src('src/world/jungleModels.js'), /setLod\('rowboat'/);
+  const town = await import('../src/world/casindoraTownModels.js');
+  const tb = box(town.buildRowboat(1));
+  assert.ok(tb.z1 - tb.z0 > 5.2 && tb.z1 - tb.z0 < 6.2, 'Casindora boats lie along z');
+  const fal = await import('../src/world/falenstineModels.js');
+  const fb = box(fal.buildBoat());
+  assert.ok(fb.x1 - fb.x0 > 6.4 && fb.x1 - fb.x0 < 7.4, `Falenstine boat ${fb.x1 - fb.x0}`);
+});
+
+test('Pirate Shore piers are full-detail lengths with lamps where the lights burn, and a railed fishing stage', async () => {
+  const { buildPierStage } = await import('../src/world/windwardModels.js');
+  const { PIER_PIECE } = await import('../src/world/jungleShips.js');
+  assert.deepEqual([PIER_PIECE.len, PIER_PIECE.wid], [8, 3.4]);
+  const plain = buildPierPiece({ ...PIER_PIECE });
+  const lamp = buildPierPiece({ ...PIER_PIECE, lamp: 1 });
+  assert.ok(!kinds(plain).has('glow') && kinds(lamp).has('glow'));
+  const pb = box(plain);
+  assert.ok(Math.abs(pb.x1 - pb.x0 - 8) < 0.3 && pb.y0 < -3.4);
+  // The lamp's light sits on its glowing panes.
+  const [[lx, ly, lz]] = pierLamps({ ...PIER_PIECE, lamp: 1 });
+  const g = box(lamp.filter((p) => p.kind === 'glow'));
+  assert.ok(lx > g.x0 - 0.3 && lx < g.x1 + 0.3 && ly > g.y0 - 0.3 && ly < g.y1 + 0.3 && lz > g.z0 - 0.5 && lz < g.z1 + 0.5, 'lamp light at the lantern');
+  const stage = buildPierStage({ size: 10, gate: 3.4, drop: 3.6, waterline: -0.65 });
+  const sb = box(stage);
+  assert.ok(sb.x1 - sb.x0 > 10 && sb.x1 - sb.x0 < 11.6 && sb.z1 - sb.z0 > 10 && sb.z1 - sb.z0 < 11.6);
+  assert.ok(kinds(stage).has('glow'));
+  assert.ok(sb.verts < 180000, `${sb.verts} vertices`);
+  const jungle = src('src/world/jungle.js');
+  assert.match(jungle, /pierLamps\(\{ \.\.\.PIER_PIECE/);
+  assert.doesNotMatch(src('src/world/jungleShips.js'), /L\('pier/);
+});

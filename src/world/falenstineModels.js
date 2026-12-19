@@ -1,5 +1,6 @@
 import { VoxelModel, hash3, jitter, shade } from '../engine/voxel.js';
 import { bundle } from './models.js';
+import { buildRowboat } from './windwardModels.js';
 import { KS, cyl, ringV, cone, masonry } from './keepKit.js';
 
 /**
@@ -601,25 +602,9 @@ export function buildBench() {
   return bundle([[m, 0.2, 13, 0, 5]]);
 }
 
-/** A fishing rowboat hauled up on the beach: 8 units long, with thwarts and a pair of oars. */
+/** A fishing boat hauled up on the beach: the coast's shared rowboat at 6.7 m, settled a little into the sand. */
 export function buildBoat() {
-  const m = new VoxelModel(48, 18, 22);
-  const plank = (x, y, z) => J(0x8a6238, x, y, z, 61, 0.07);
-  for (let x = 2; x < 46; x++) {
-    const t = (x - 24) / 22;
-    const half = Math.round(8 * Math.sqrt(Math.max(0, 1 - t * t * t * t)));
-    for (let z = 11 - half; z <= 11 + half; z++) {
-      m.set(x, 0, z, plank(x, 0, z));
-      const edge = Math.abs(z - 11) >= half - 1;
-      if (edge) for (let y = 1; y < 5 + Math.round(Math.abs(t) * 2); y++) m.set(x, y, z, plank(x, y, z));
-    }
-  }
-  for (const tx of [14, 24, 33]) m.box(tx, 2, 4, tx + 2, 3, 19, 0xa57a46);
-  m.box(4, 5, 10, 12, 6, 12, 0x5a3b22);
-  m.box(15, 3, 3, 16, 10, 4, 0x6a4a28);
-  m.box(15, 3, 19, 16, 10, 20, 0x6a4a28);
-  m.box(8, 1, 9, 14, 2, 13, 0xd8c890);
-  return bundle([[m, 0.2, 24, 0, 11]]);
+  return buildRowboat({ scale: 1.6, lift: 0.3, seed: 61 });
 }
 
 /* ----------------------------------- castle interiors ----------------------------------- */
