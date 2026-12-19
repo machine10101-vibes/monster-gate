@@ -1,0 +1,12 @@
+wide SHEET {"rows":60,"count":"60 of 950","picks":[["Monsters","Gear","Drops","Bound or tradeable","Gaps (29)"],["All (950)","Gear (702)","Monster parts (118)","Bag goods (128)","Potions (2)"],["Bound and tradeable","Bound only","Tradeable only"]],"sideways":false}
+THUMBS gear ["canvas","canvas","canvas","canvas"]
+wide POTIONS [{"name":"Small Health Potion","sub":"Belt potion · Potion","bound":false},{"name":"Spirit Philter","sub":"Belt potion · Potion","bound":false}]
+wide DIALOG Save 1 change(s) to the live game?
+
+Spirit Philter (Belt potion) · Tradeable (default) → Bound to the hunter
+
+World 1 and every hunter in the game pick it up within about a minute.
+SAVED {"stock":{"manapotion":true}} msg Saved as version 5. World 1 and every hunter in the game pick it up within about a minute. after [{"name":"Small Health Potion","sub":"Belt potion · Potion","bound":false},{"name":"Spirit Philter","sub":"Belt potion · Potion","bound":true}]
+phone SHEET {"rows":60,"count":"60 of 950","picks":[["Monsters","Gear","Drops","Bound or tradeable","Gaps (29)"],["All (950)","Gear (702)","Monster parts (118)","Bag goods (128)","Potions (2)"],["Bound and tradeable","Bound only","Tradeable only"]],"sideways":false}
+phone POTIONS [{"name":"Small Health Potion","sub":"Belt potion · Potion","bound":false},{"name":"Spirit Philter","sub":"Belt potion · Potion","bound":true}]
+PROBLEMS 0 []

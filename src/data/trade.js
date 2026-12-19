@@ -28,7 +28,7 @@ export const emptyOffer = () => ({ gold: 0, items: [] });
 
 /**
  * Cleans an offer from the wire: known tradeable items only, merged duplicates, sane quantities. Items are
- * { kind: 'good' | 'material' | 'gear', id, qty }. Never throws.
+ * { kind: 'good' | 'material' | 'stock' | 'gear', id, qty }. Never throws.
  */
 export function cleanOffer(raw) {
   const out = emptyOffer();
@@ -38,30 +38,33 @@ export function cleanOffer(raw) {
   for (const row of Array.isArray(raw.items) ? raw.items.slice(0, TRADE.maxRows * 2) : []) {
     const kind = String(row?.kind || '');
     const id = String(row?.id || '');
-    if (!['good', 'material', 'gear'].includes(kind) || !ID_RE.test(id)) continue;
+    if (!['good', 'material', 'stock', 'gear'].includes(kind) || !ID_RE.test(id)) continue;
     const t = tradeable(kind, id);
     if (!t) continue;
     const key = `${kind}:${id}`;
-    const qty = t.stack ? int(row.qty, 1, TRADE.maxQty) : 1;
+    const cap = t.max || TRADE.maxQty;
+    const qty = t.stack ? int(row.qty, 1, cap) : 1;
     const prev = seen.get(key);
-    if (prev) prev.qty = Math.min(TRADE.maxQty, t.stack ? prev.qty + qty : 1);
+    if (prev) prev.qty = Math.min(cap, t.stack ? prev.qty + qty : 1);
     else seen.set(key, { kind, id, qty });
   }
   out.items = [...seen.values()].slice(0, TRADE.maxRows);
   return out;
 }
 
-/** The offer in the shape the persistence layer takes: { gold, goods, materials, gear }. */
+/** The offer in the shape the persistence layer takes: { gold, goods, materials, stock, gear }. */
 export function offerForStore(offer) {
   const goods = {};
   const materials = {};
+  const stock = {};
   const gear = [];
   for (const it of offer.items) {
     if (it.kind === 'good') goods[it.id] = it.qty;
     else if (it.kind === 'material') materials[it.id] = it.qty;
+    else if (it.kind === 'stock') stock[it.id] = it.qty;
     else gear.push(it.id);
   }
-  return { gold: offer.gold, goods, materials, gear };
+  return { gold: offer.gold, goods, materials, stock, gear };
 }
 
 /** Why an offer cannot be made from a World 1 vault ({ gold, goods, materials, gear[] }), or null. */
@@ -70,6 +73,7 @@ export function offerProblem(offer, vault) {
   for (const it of offer.items) {
     if (it.kind === 'good' && (vault?.goods?.[it.id] || 0) < it.qty) return 'trade_not_owned';
     if (it.kind === 'material' && (vault?.materials?.[it.id] || 0) < it.qty) return 'trade_not_owned';
+    if (it.kind === 'stock' && (vault?.stock?.[it.id] || 0) < it.qty) return 'trade_not_owned';
     if (it.kind === 'gear' && !vault?.gear?.includes(it.id)) return 'trade_not_owned';
   }
   return null;

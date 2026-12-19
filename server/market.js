@@ -1,5 +1,5 @@
 import { createBucket } from './limits.js';
-import { MARKET, listingProblem, matchItems, tradeable, tradeInfo, CATEGORIES, SORTS } from '../src/data/market.js';
+import { MARKET, listingProblem, matchItems, tradeable, tradeInfo, CATEGORIES, SORTS, STOCK_IDS } from '../src/data/market.js';
 import { marketCodeOf } from './persistence/market.js';
 import {
   CRYPTO, TREASURY, cleanAddress, coinById, coinDecimal, cryptoOfferProblem, exchangeMemo, splitAtomic, lotUsdCents,
@@ -119,6 +119,7 @@ export function vaultOf(state = {}) {
     gold: Number(state.gold) || 0,
     goods: pick(state.goods),
     materials: pick(state.materials),
+    stock: Object.fromEntries(Object.entries(pick(state.stock)).filter(([id]) => STOCK_IDS.includes(id))),
     gear: Object.entries(state.crafted || {}).filter(([id, on]) => on === true && tradeable('gear', id)).map(([id]) => id),
   };
 }

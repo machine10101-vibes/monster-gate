@@ -2614,6 +2614,18 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Outcome: fixed. Side renders and the in-game check show edge and bit first; a new test covers it.
 - Reflection: when adding a held weapon, render a side view at rest, windup and strike, and check that the edge or head leads the swing.
 
+### 2026-12-19 — Belt potions on the Exchange
+- Task: "Anything that is not so bound should be tradeable on the exchange".
+- Iteration 1. Attempted approach: run the new migration's cases in a scratch Postgres.
+  - Exact error: `null value in column "name" of relation "characters" violates not-null constraint` while seeding. Root cause: test seed left out `name`. Retry reason: seed with names. Outcome: list, buy, the 99 cap, cancel, collect and trade all correct.
+  - Exact error: `market_quote` from `market_buy_quoted`. Root cause: my test call passed `market_list_dual` arguments in the wrong order, so the quote did not match. No game error: the function body is the same substitution the passing cases use. Outcome: not retried in SQL; World 1's own store passed a bulk buy in `server/tests/belt-potions-exchange.test.js`.
+- Iteration 2. Attempted approach: `npm test`. Exact error: `not ok - an offer is checked against what World 1 holds and shaped for the store` (tests/trade.test.js:33). Root cause: the test pinned the old offer shape, which now carries `stock: {}`. Retry reason: update the pin. Outcome: 2316/2316.
+- Iteration 3. Attempted approach: World 1 socket test. Exact error: `market_quote` where `market_full` was expected. Root cause: the test sent `qty`/`price` instead of `expectedQty`/`expectedPrice`. Outcome: passes.
+- Iteration 4. Attempted approach: two-client browser Exchange check. Exact errors, in order:
+  1. The List button stayed disabled. Root cause: the harness set a 40 gold bulk total over a 5 gold per-item price, which the existing rule refuses ("Set a valid price per item"). Retry reason: set 10 each first.
+  2. "Visit the Gilantre Exchange" and "That move was too far". Root cause: World 1 refuses a long client jump, so the server still had Ann at spawn. Retry reason: move the hunter on World 1 too.
+  Outcome: Ann listed 4, Bea bought them, both records and belts right.
+- Reflection: placing hunters for a two-client check has again cost a retry (see the 2026-12-19 orc entry). The suggestion there (a shared harness with a `place` helper that moves the World 1 record and the game together) still stands for owner approval.
 ### 2026-12-19 — Inventory phone rules also hit the vault's carried grid (#700)
 - Task: storage vault window phone layout. Iteration 1.
 - Attempted approach (in #700): the Inventory phone rules targeted `.bag` and `.bag > *`, and were checked only in the Inventory window.

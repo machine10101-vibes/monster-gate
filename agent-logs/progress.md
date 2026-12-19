@@ -5779,6 +5779,25 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
   - Solo browser check on a dev server with HMR and file watching off: the warrior's wrist ran 1.5 (chase), 1.26 (windup), 2.85 (bite), back to 1.5 (recover). The hunter was hit twice. No page errors.
 - Not checked: live World 1, real GPU, phones.
 
+## 2026-12-19 — Belt potions tradeable on the Exchange and in trades
+- Request: "Anything that is not so bound should be tradeable on the exchange".
+- Audit: gear, monster parts and bag goods already follow the Bound or tradeable sheet. The only unbound items that could not change hands were the two belt potions (Small Health Potion, Spirit Philter), kept in the save's `stock` map rather than goods. The knife, Teleportation Tome, journal tools, the session hotbar kit (stones, torches) and debug or session goods stay never-tradeable, as before.
+- Change:
+  - New Exchange and trade kind `stock` (`src/data/market.js`: `STOCK_IDS`, `STOCK_MAX` 99; a Potions category). A lot or trade row holds at most 99, a full belt.
+  - World 1: `vaultOf` shows the belt; the memory store, trade swap and crypto delivery handle the `stock` bag with a 99 cap.
+  - Database: `supabase/migrations/20261219120000_exchange_belt_potions.sql` adds `market_bag`, `market_bag_cap` and `market_cap`, widens `market_listings_kind_check`, and redefines `market_list`, `market_buy`, `market_buy_quoted`, `market_cancel`, `market_collect`, `market_crypto_settle` and `trade_apply` from their live bodies to use them. Not applied to the live database yet.
+  - Client: `marketTake`/`marketGive` move belt potions (`marketBelt`); the Exchange Sell list, trade window and pictures include them.
+  - Admin Balance, Bound or tradeable: a Potions tab; `bound.stock` is kept by `cleanBound` (`statBounds.js`, shared with the admin edge function) and applied by `applyBound`.
+  - Fix found on the way: World 1's save rules dropped a potion count of 0, so a hunter who emptied the belt was handed the 10 starting potions again on the next load. With selling that would mint potions. Zero counts are now kept (`normalizeStock` in `server/persistence/schema.js`).
+- Verification:
+  - `npm test`: 2316/2316 (one pinned offer shape in tests/trade.test.js updated). New: `tests/belt-potions-exchange.test.js` (6) and `server/tests/belt-potions-exchange.test.js` (1).
+  - `npm run build`: ok. `npm run test:persistence`: 62/62. `node server/scripts/smoke.mjs`: ok.
+  - Migration applied on a scratch Postgres over the Exchange migrations: listing, buying, the 99 cap (`market_full`, `market_invalid` for 100), cancel, expiry returns and a potion trade behave correctly; goods still list.
+  - Two-client World 1 browser check (`agent-logs/belt-potions/exchange.mjs`): Ann listed 4 potions in the Exchange window (belt 10 → 6, record 6); Bea saw the lot under Potions and bought it (belt 3 → 7, gold 500 → 460, record the same); Ann's My listings shows 38 gold to collect. No page errors. Screenshots in `agent-logs/belt-potions/`.
+  - Admin sheet (`agent-logs/belt-potions/admin.mjs`, stubbed admin function): Potions (2) tab, both tradeable by default; binding the Spirit Philter saved `{stock:{manapotion:true}}`; no sideways scroll at 390 wide.
+  - Not checked: a crypto purchase of a potion lot end to end (covered only by the shared helper in SQL and the memory store).
+- Publish needs: the migration applied to Supabase before the World 1 deploy, Pages, a World 1 deploy, and an admin edge function redeploy (`statBounds.js` changed).
+- Commit and deploy status: committed and pushed to `claude/hunter-enchantment-system-dmd2ji`; not merged or deployed.
 ## 2026-12-19 — Release: Orc Warrior and Orc Warlock, and the orcs' weapon grip (#699)
 - Owner said "Merge and publish".
 - Merged main twice into the branch, as #697, #698 and #700 landed. Both times only the logs conflicted (new entries at the end, both kept). After the last merge: `npm test` 2309/2309, build ok, smoke ok, quest-check exit 0.

@@ -1,5 +1,6 @@
 import { GEAR, MATERIALS, DROPS, MONSTERS, SLOT_LABEL, WEAPON_LABEL, gearById } from './catalog.js';
 import { GOODS } from './gathering.js';
+import { ITEMS } from './items.js';
 import { CRYPTO_ERRORS } from './cryptoMarket.js';
 
 /**
@@ -29,6 +30,7 @@ export const CATEGORIES = [
   { id: 'armor', label: 'Armor' },
   { id: 'material', label: 'Monster parts' },
   { id: 'good', label: 'Goods' },
+  { id: 'potion', label: 'Potions' },
 ];
 
 export const GOOD_KIND_LABEL = { ore: 'Ore', bar: 'Bars', fish: 'Fish', log: 'Logs', part: 'Fletching', arrow: 'Arrows', loot: 'Treasure' };
@@ -41,8 +43,16 @@ FAMILY_NAME.legend = 'Legendary';
 const MATERIAL_FAMILY = {};
 for (const [monster, drops] of Object.entries(DROPS)) for (const d of drops) if (MATERIALS[d.id] && !MATERIAL_FAMILY[d.id]) MATERIAL_FAMILY[d.id] = monster;
 
+/**
+ * Belt potions (kind 'stock'): counted on the hunter's belt (`stock` in the save), not in the goods bag. A belt holds
+ * at most STOCK_MAX of each, so a lot never holds more.
+ */
+export const STOCK_IDS = ['potion', 'manapotion'];
+export const STOCK_MAX = 99;
+
 /** The catalog entry behind an item, or null. */
 function itemOf(kind, id) {
+  if (kind === 'stock') return STOCK_IDS.includes(id) ? ITEMS.find((i) => i.id === id) || null : null;
   if (kind === 'gear') return gearById(id) || null;
   if (kind === 'material') return MATERIALS[id] || null;
   if (kind === 'good') return GOODS[id] || null;
@@ -107,6 +117,11 @@ function describe(kind, id) {
     if (!g || g.session || id.startsWith('__')) return null;
     return { kind, id, name: g.name, category: 'good', sub: g.kind, subLabel: GOOD_KIND_LABEL[g.kind] || g.kind, family: '', familyLabel: '', level: 1, value: g.price || 1, desc: g.desc || '', stack: true };
   }
+  if (kind === 'stock') {
+    const it = itemOf(kind, id);
+    if (!it) return null;
+    return { kind, id, name: it.name, category: 'potion', sub: 'potion', subLabel: 'Potion', family: '', familyLabel: '', level: 1, value: 5, desc: it.desc || '', stack: true, max: STOCK_MAX };
+  }
   return null;
 }
 
@@ -115,6 +130,7 @@ export const TRADE_ITEMS = [
   ...GEAR.map((g) => describe('gear', g.id)),
   ...Object.keys(MATERIALS).map((id) => describe('material', id)),
   ...Object.keys(GOODS).map((id) => describe('good', id)),
+  ...STOCK_IDS.map((id) => describe('stock', id)),
 ].filter(Boolean);
 
 const BY_KEY = new Map(TRADE_ITEMS.map((t) => [t.kind + ':' + t.id, t]));
@@ -175,7 +191,7 @@ export const SORTS = [
 export function listingProblem({ kind, id, qty, price, unitPrice = null } = {}) {
   const t = tradeable(kind, id);
   if (!t) return 'market_item';
-  if (!Number.isInteger(qty) || qty < 1 || qty > MARKET.maxQty || (!t.stack && qty !== 1)) return 'market_qty';
+  if (!Number.isInteger(qty) || qty < 1 || qty > (t.max || MARKET.maxQty) || (!t.stack && qty !== 1)) return 'market_qty';
   if (!Number.isInteger(price) || price < 1 || price > MARKET.maxPrice) return 'market_price';
   if (unitPrice != null && (qty < 2 || !Number.isInteger(unitPrice) || unitPrice < 1
     || unitPrice > MARKET.maxPrice || price > unitPrice * qty)) return 'market_unit_price';

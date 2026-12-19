@@ -1,0 +1,12 @@
+START ann {"hotbar":10,"save":10,"gold":0} {"stock":{"potion":10,"manapotion":2},"gold":0} bea {"hotbar":3,"save":3,"gold":500} {"stock":{"potion":3},"gold":500}
+ANN sell tab true
+ANN rows ["Small Health Potion10 you can list","Spirit Philter2 you can list"]
+ANN picks true
+ANN list enabled true
+ANN after list {"hotbar":6,"save":6,"gold":0} {"stock":{"potion":6,"manapotion":2},"gold":0} note 
+BEA browse tab true
+BEA card x4Small Health PotionPotionAnn2d 23h left10g each40g for all 4Buy 1Buy all
+BEA confirm true
+BEA after buy {"hotbar":7,"save":7,"gold":460} {"stock":{"potion":7},"gold":460}
+ANN after sale {"hotbar":6,"save":6,"gold":0} {"stock":{"potion":6,"manapotion":2},"gold":0}
+PROBLEMS 0 []

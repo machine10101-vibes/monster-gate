@@ -30,7 +30,7 @@ test('an offer is checked against what World 1 holds and shaped for the store', 
   assert.equal(offerProblem({ gold: 60, items: [] }, vault), 'trade_gold');
   assert.equal(offerProblem({ gold: 0, items: [{ kind: 'good', id: 'copper_ore', qty: 4 }] }, vault), 'trade_not_owned');
   assert.equal(offerProblem({ gold: 50, items: [{ kind: 'good', id: 'copper_ore', qty: 3 }, { kind: 'gear', id: 'budgehelm', qty: 1 }] }, vault), null);
-  assert.deepEqual(offerForStore({ gold: 5, items: [{ kind: 'good', id: 'copper_ore', qty: 2 }, { kind: 'gear', id: 'budgehelm', qty: 1 }] }), { gold: 5, goods: { copper_ore: 2 }, materials: {}, gear: ['budgehelm'] });
+  assert.deepEqual(offerForStore({ gold: 5, items: [{ kind: 'good', id: 'copper_ore', qty: 2 }, { kind: 'gear', id: 'budgehelm', qty: 1 }] }), { gold: 5, goods: { copper_ore: 2 }, materials: {}, stock: {}, gear: ['budgehelm'] });
   assert.match(offerText({ gold: 1500, items: [{ kind: 'good', id: 'copper_ore', qty: 2 }] }), /1,500 gold, Copper ore x2/);
   assert.equal(offerText({ gold: 0, items: [] }), 'Nothing');
   assert.ok(tradeMessage('trade_far').length > 5 && tradeMessage('nope') === tradeMessage('trade_failed'));

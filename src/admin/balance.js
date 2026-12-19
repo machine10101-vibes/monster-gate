@@ -36,7 +36,7 @@ const SECTIONS = [
 ];
 const NOUN = { monsters: 'monster', gear: 'gear', drops: 'monster', trade: 'item' };
 /** The kinds of item on the Bound or tradeable sheet, as the guild master reads them. */
-const TRADE_KIND = { gear: 'Gear', material: 'Monster part', good: 'Bag good' };
+const TRADE_KIND = { gear: 'Gear', material: 'Monster part', good: 'Bag good', stock: 'Belt potion' };
 
 let catalogPromise = null;
 function loadCatalog() {
@@ -134,7 +134,7 @@ function loadCatalog() {
         name: t.name,
         sub: [TRADE_KIND[t.kind], t.subLabel].filter(Boolean).join(' · '),
         mount: t.kind === 'gear' && cat.gearById(t.id)?.slot === 'mount',
-        thumb: t.kind === 'gear' ? thumbOfGear(cat.gearById(t.id)) : { kind: t.kind, id: t.id },
+        thumb: t.kind === 'gear' ? thumbOfGear(cat.gearById(t.id)) : t.kind === 'stock' ? { kind: 'held', id: t.id } : { kind: t.kind, id: t.id },
         base: market.boundByDefault(t.kind, t.id),
       }));
       return { monsters, gear, drops, trade, gaps: sheet.gaps, thumbs, setNames, rawItems, itemNames };
@@ -661,7 +661,7 @@ export async function mountBalance(stage, session) {
    * "gear.orcblade.reqLevel: default -> 30". Lines it does not know (spawns, resources, portals) stay as they are.
    */
   function readable(line) {
-    const bd = /^bound\.(gear|material|good)\.([a-z0-9_]+): (\w+) -> (\w+)$/.exec(String(line));
+    const bd = /^bound\.(gear|material|good|stock)\.([a-z0-9_]+): (\w+) -> (\w+)$/.exec(String(line));
     if (bd) {
       const card = tradeCard(`${bd[1]}:${bd[2]}`);
       const word = (w) => (w === 'default' ? `${boundWord(card?.base ?? false)} (default)` : w === 'bound' ? 'Bound to the hunter' : 'Tradeable');
@@ -747,7 +747,7 @@ export async function mountBalance(stage, session) {
       ? `<select id="bal-kind" aria-label="Gear kind"><option value="all"${ui.kind === 'all' ? ' selected' : ''}>All kinds</option>${kinds.map((k) => `<option value="${esc(k)}"${ui.kind === k ? ' selected' : ''}>${esc(k)}</option>`).join('')}</select>`
       : '';
     const tradeTabs = ui.section === 'trade'
-      ? pick('trade-kind', 'Items', [['all', 'All'], ['gear', 'Gear'], ['material', 'Monster parts'], ['good', 'Bag goods']].map(([id, label]) => {
+      ? pick('trade-kind', 'Items', [['all', 'All'], ['gear', 'Gear'], ['material', 'Monster parts'], ['good', 'Bag goods'], ['stock', 'Potions']].map(([id, label]) => {
         const n = id === 'all' ? cat.trade.length : cat.trade.filter((c) => c.kind === id).length;
         return [id, `${label} (${n})`];
       }), ui.tradeKind)
@@ -838,7 +838,7 @@ export async function mountBalance(stage, session) {
       const still = ui.type === 'all' || cat.gear.some((g) => g.type === ui.type && g.sub === ui.kind);
       if (!still) ui.kind = 'all';
     } else if (act === 'trade-kind') {
-      if (!['all', 'gear', 'material', 'good'].includes(value)) return;
+      if (!['all', 'gear', 'material', 'good', 'stock'].includes(value)) return;
       ui.tradeKind = value;
     } else if (act === 'trade-show') {
       if (!['all', 'bound', 'tradeable'].includes(value)) return;

@@ -134,7 +134,7 @@ import { reqText, unmetReqs } from './data/gearReq.js';
 import { ZONE, GATE, GUILD, MINE, TOWN } from './world/terrain.js';
 import { OASIS } from './world/desert.js';
 import { FALENSTINE } from './data/falenstine.js';
-import { MARKET } from './data/market.js';
+import { MARKET, STOCK_MAX } from './data/market.js';
 import { updateCaveTravel, tendCaveDragon, restoreOverworld, enterCave } from './world/cave.js';
 import { updateFalenstine } from './world/falenstineTravel.js';
 import { offerVoyage } from './ui/voyage.js';
@@ -6460,8 +6460,18 @@ class Game {
     this.applyMarket(() => {
       if (kind === 'good') this.progress.takeGood(id, Math.min(qty, this.progress.good(id)));
       else if (kind === 'material') this.progress.takePart(id, Math.min(qty, this.progress.count(id)));
+      else if (kind === 'stock') this.marketBelt(id, -qty);
       else if (kind === 'gear') this.progress.releaseCrafted(id, { transfer: true });
     });
+  }
+
+  /** Belt potions moved by the Exchange or a trade: the belt count changes and is saved, never below 0 or above 99. */
+  marketBelt(id, delta) {
+    const it = this.baseItems.find((i) => i.id === id && i.kind === 'use');
+    const now = it ? it.count | 0 : this.progress.stock(id);
+    const next = Math.max(0, Math.min(STOCK_MAX, now + delta));
+    if (it) it.count = next;
+    this.progress.setStock(id, next);
   }
 
   /** Items bought, cancelled back or returned after expiry arrive in the local bag. */
@@ -6469,6 +6479,7 @@ class Game {
     this.applyMarket(() => {
       if (kind === 'good') this.progress.addGood(id, qty);
       else if (kind === 'material') this.progress.addPart(id, qty);
+      else if (kind === 'stock') this.marketBelt(id, qty);
       else if (kind === 'gear') this.progress.grantFound(id);
     });
   }
