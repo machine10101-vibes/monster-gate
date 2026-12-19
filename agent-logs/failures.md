@@ -2613,3 +2613,12 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Retry reason: set each weapon's grip on its own (`GRIP`), animate the warrior's wrist, and pin the facing in a test.
 - Outcome: fixed. Side renders and the in-game check show edge and bit first; a new test covers it.
 - Reflection: when adding a held weapon, render a side view at rest, windup and strike, and check that the edge or head leads the swing.
+
+### 2026-12-19 — Inventory phone rules also hit the vault's carried grid (#700)
+- Task: storage vault window phone layout. Iteration 1.
+- Attempted approach (in #700): the Inventory phone rules targeted `.bag` and `.bag > *`, and were checked only in the Inventory window.
+- Exact error: in the storage vault on a touch phone, the "Carried" grid (`div.fl-grid.bag`) became a two-track grid with every cell spanning the full width, so carried items stood in one column (panel body scroll height 2638 vs 364 at 1000×450).
+- Root cause: the vault's carried grid also carries the `bag` class; the new selectors were too broad and no other window using `.bag` was checked.
+- Retry reason: scope the Inventory rules to `.bag:not(.fl-grid)` and check the vault and Inventory again.
+- Outcome: fixed in the vault layout change; carried items pack in rows again and the Inventory window is unchanged.
+- Reflection: before styling a shared class name, grep the UI for every element that carries it and screenshot each window that uses it.
