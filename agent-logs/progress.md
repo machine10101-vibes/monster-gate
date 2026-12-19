@@ -6006,3 +6006,8 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - Left in place: the branch on GitHub, with the model and `agent-logs/vessel-shots/`, in case a piece is wanted later.
 - Not done: the comparison images were shown in chat and are not committed.
 - Also checked at the same time: #705 (animation pass) changed only `src/entities/{attackCombos,hunterArms,hunterFeet,player,skillPoses}.js`, and nothing under `server/` or `supabase/` imports them, so no World 1 or edge function deploy was due for it.
+
+## 2026-12-19 — Release: Forge window layout on phones (#716)
+- Merged #716 (squash ce4b14cf) to main after merging the latest main into the branch and re-running checks: `npm test` 2339/2339, `npm run build` ok, server tests 291/291, `node server/scripts/smoke.mjs` ok.
+- What players get: on touch phones the Forge window is compact (short blacksmith header, small category tabs in one row on a phone on its side, filters in one row, smaller cards, list and detail scroll on their own side by side). The Smithy and Fletching windows are unchanged.
+- Publishing: Pages run 50505572221 success, World 1 verification run 50505572180 success. CSS only (src/style.css and agent-logs): no World 1 Render deploy or Supabase edge function redeploy needed.
