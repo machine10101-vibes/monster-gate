@@ -7541,3 +7541,54 @@ body.touch #first-run { top: calc(env(safe-area-inset-top, 0px) + 18% + 64px); }
 @media (max-aspect-ratio: 1/1) {
   body.touch .stash.fl .fl-grid, body.touch .stash.fl .fl-grid.box { max-height: 30vh; }
 }
+
+/* The Forge on a phone: a short blacksmith header, small category tabs in one row, filters in one row without labels, and the list and detail each scroll on their own. */
+@media (max-height: 520px), (max-aspect-ratio: 1/1) {
+  body.touch .panel-card .cf-forge { gap: 4px; }
+  body.touch .panel-card .cf-forge .cf-head { gap: 6px; padding: 3px 8px; }
+  body.touch .panel-card .cf-forge .cf-head b { margin: 0 0 1px; font-size: 9px; }
+  body.touch .panel-card .cf-forge .cf-head span { font-size: 11px; line-height: 1.25; }
+  body.touch .panel-card .cf-forge .cf-lvl { min-width: 0; padding: 2px 6px; }
+  body.touch .panel-card .cf-forge .cf-lvl small { font-size: 8px; }
+  body.touch .panel-card .cf-forge .cf-lvl b { margin: 0; font-size: 14px; }
+  body.touch .panel-card .cf-forge .cf-cats { gap: 4px; padding-right: 0; }
+  body.touch .panel-card .cf-forge .cf-cat { flex: 1 1 0; min-width: 0; min-height: 28px; padding: 2px 4px; font-size: 7px; letter-spacing: 0; white-space: nowrap; }
+  body.touch .panel-card .cf-forge .cf-kind .cf-cat { flex: 0 1 auto; padding: 2px 6px; }
+  body.touch .panel-card .cf-forge .cf-cat .cf-dot { top: -6px; right: -4px; font-size: 8px; }
+  body.touch .panel-card .cf-forge .cf-filters { gap: 4px; padding: 4px; }
+  body.touch .panel-card .cf-forge .cf-filter { gap: 0; }
+  body.touch .panel-card .cf-forge .cf-filter small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  body.touch .panel-card .cf-forge .cf-filter select, body.touch .panel-card .cf-forge .cf-filter input { min-height: 30px; padding: 2px 6px; font-size: 12px; }
+  body.touch .panel-card .cf-forge .cf-filters .cf-clear { min-height: 30px; padding: 2px 10px; }
+  body.touch .panel-card .cf-forge .cf-main { gap: 6px; }
+  body.touch .panel-card .cf-forge .cf-count { flex: none; font-size: 11px; min-height: 0; }
+  body.touch .panel-card .cf-forge .cf-listcol > .cf-grid { flex: none; }
+  body.touch .panel-card .cf-forge .cf-grid { gap: 4px; }
+  body.touch .panel-card .cf-forge .cf-card { padding: 3px 3px 4px; gap: 1px; }
+  body.touch .panel-card .cf-forge .cf-card b { font-size: 11px; }
+  body.touch .panel-card .cf-forge .cf-card small { font-size: 10px; }
+  body.touch .panel-card .cf-forge .cf-state { margin-top: 1px; padding: 1px 5px; font-size: 10px; }
+  body.touch .panel-card .cf-forge .cf-card-lvl { top: 2px; left: 2px; min-width: 18px; padding: 0 4px; font-size: 10px; }
+  body.touch .panel-card .cf-forge .cf-detail { gap: 6px; padding: 6px; }
+  body.touch .panel-card .cf-forge .cf-info h3 { margin: 0 0 4px; font-size: 11px; }
+}
+@media (max-height: 520px) {
+  body.touch .panel-card .cf-forge .cf-cats { flex-wrap: nowrap; }
+  body.touch .panel-card .cf-forge .cf-filters { flex-wrap: nowrap; }
+  body.touch .panel-card .cf-forge .cf-filter { flex: 1 1 0; }
+  body.touch .panel-card .cf-forge .cf-search { flex: 1.6 1 0; }
+  body.touch .panel-card .cf-forge .cf-main { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  body.touch .panel-card .cf-forge .cf-listcol { max-height: max(150px, calc(100dvh - 222px)); }
+  body.touch .panel-card .cf-forge .cf-grid { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
+  body.touch .panel-card .cf-forge .cf-detail { position: static; max-height: max(150px, calc(100dvh - 222px)); overflow-y: auto; overscroll-behavior: contain; }
+  body.touch .panel-card .cf-forge .cf-view { max-height: 32vh; }
+}
+@media (max-aspect-ratio: 1/1) {
+  body.touch .panel-card .cf-forge .cf-cat { flex: 1 1 30%; }
+  body.touch .panel-card .cf-forge .cf-filter { flex: 1 1 30%; }
+  body.touch .panel-card .cf-forge .cf-search { flex: 1 1 100%; }
+  body.touch .panel-card .cf-forge .cf-filter select { padding-right: 2px; font-size: 11px; }
+  body.touch .panel-card .cf-forge .cf-listcol { max-height: 36vh; }
+  body.touch .panel-card .cf-forge .cf-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+  body.touch .panel-card .cf-forge .cf-view { max-height: 24vh; }
+}
