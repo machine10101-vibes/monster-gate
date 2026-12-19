@@ -5596,3 +5596,26 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - `agent-logs/team-workflow.md` has a new section, "Bugs on one device we cannot test": the first fix sends a report line to World 1's log saying what that device did, and no cause is named until that report has been read.
 - `agent-logs/failures.md`: the owner's approval recorded under that entry.
 - Docs and logs only: no game, server or database change, so no World 1 deploy.
+
+## 2026-12-19 — Windward fishing vessels and piers rebuilt in detail (not yet published)
+- Request: "Improve on the fishing vessels 3D render details as well as the docks next to them".
+- Before: the two boats at Windward Haven were a brown cylinder under a flat sail, the three piers were one plank-coloured box each on square posts, and the charter vessel at the fishing grounds was the same cylinder stretched 2.2 times under a bare deck box.
+- Change (branch `claude/gifted-ptolemy-eb2tua`):
+  - New `src/world/windwardModels.js`: voxel models built like the rest of the world's.
+    - Fishing cutter: planked hull with sheer, boot stripe, rubbing strake, bulwark, cap rail and scuppers; planked deck; wheelhouse with lit windows, door, stove pipe, life ring and side lights; mast, boom, gaff, shrouds and forestay; hatch, windlass, anchor, fish crates, lobster pots, net heap, keg, marker buoys, fenders. Moored (sail furled, a net drying from the forestay) or under sail. Three paint schemes.
+    - Charter vessel: 47 m hull with a level working deck, raised foredeck and quarterdeck, cabin bulkhead with door, windows and stairways, wheel and binnacle, two masts with furled sails, ratlines and a crow's nest, hold hatch with the catch on it, net winch, rod racks, buckets and lanterns along the rails.
+    - Pier lengths (6 m): uneven planks with nail heads and gaps, stringers, piles with weed and barnacles at the waterline, cross braces, rope rails; berth lengths with bollards, a ladder and fenders; a lamp head at the seaward end and a lamp arch at the landward end.
+    - Mooring lines, a tender, lobster pot stacks, fish crates, net racks, rope coils.
+  - `src/world/fishingVillage.js`: each pier is laid from seven lengths over the same three walkable rectangles; three cutters lie alongside their berths with lines to the bollards; two tenders; goods on the planks (solid) and two net racks on the strand; six lamp lights.
+  - `src/world/fishingCharterDen.js`: the den stands the charter vessel so her working deck is the walkable rectangle at the same height. The hatch, winch, crate stack and mainmast are solid. The den's lights are her rail lanterns. Its map shows the hull.
+  - `src/world/voyageStage.js`: the crossing sails the same blue cutter (sails set); the moored boat at Windward and the boat at the grounds are the fleet's cutters; Windward's pier in the scene is laid from the same pier lengths.
+  - No server change: pier rectangles, the charter deck, fishing stands, the arrival spot and Captain Mera's spot are where they were.
+- Verification (2026-12-19, this branch):
+  - `npm run build`: ok. `npm test`: 2290/2290 (new `tests/windward-fleet.test.js`, 6 tests). `node server/scripts/smoke.mjs`: smoke ok. `node tests/quest-check.mjs`: exit 0.
+  - Browser (Chromium, dev guest, High quality; `agent-logs/windward-shots/shots.mjs`): the village, the booked crossing (`startVoyage` returned true, the hunter arrived on the charter deck at y 1.40) and the charter deck were photographed at noon. Pictures in `agent-logs/windward-shots/`: `before-*.jpg` and `day-*.jpg`.
+- Not checked:
+  - Walking round the goods on the piers and the gear on the charter deck by hand (the rectangles are tested, the walk was not driven in a browser).
+  - Two clients side by side: these are world models built the same on every client, with no per-player state.
+  - Frame rate or memory on a tablet. The three cutters and the charter vessel add about 0.5 million vertices to the world's models.
+  - The lamps at night after the last changes (an earlier dusk run showed them lit).
+- Deployment: not published. No World 1 deploy needed.

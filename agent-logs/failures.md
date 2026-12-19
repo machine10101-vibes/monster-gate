@@ -2555,3 +2555,10 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Root cause: a bare bullet list appended to the end of a shared log attaches to whatever heading is last. Other sessions keep adding entries to main.
 - Retry: #691 gave the bullets their own "## … Release: … (#688)" heading. Pages and World 1 runs passed for both merges.
 - Outcome: fixed. From now on, every release note starts with its own `## <date> — Release: … (#PR)` heading, never as bullets under an earlier section.
+
+
+### 2026-12-19 12:10 UTC — Windward fishing vessels and piers: small build failures
+- Task: improve the 3D detail of the fishing vessels and the docks beside them.
+- Iteration 1. Attempted approach: the pier goods used `world.models.barrel`. Exact error: none reached a run; caught by reading `world.js` (the village is built at line 589, `this.models` is set at line 644, so it would have been `undefined`). Root cause: assumed the shared prop models exist when the village is built. Retry: the village builds its own barrels with `buildBarrel`. Outcome: fixed before the first browser run.
+- Iteration 2. Attempted approach: a scripted edit replaced a block of `buildCharterVessel` between two comments. Exact error: `SyntaxError: Unexpected token 'export'` at `src/world/windwardModels.js:816`. Root cause: the replacement dropped the block's closing brace. Retry: restored the brace. Outcome: models build; the screenshot run that had failed was run again.
+- Reflection (last 10–20 entries): no three similar failures.
