@@ -5365,3 +5365,28 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
   - A real iPad or Safari (no WebKit here). The cause is inferred from the publish history and reproduced in Chromium.
   - The publish step on GitHub itself: its first real run is the merge of this change.
   - Copies of the page already stored before this ships have no guard, and their files are already gone: they still need one manual reload.
+
+## 2026-12-19 — Mounts are gear: a piece per mount, a Mount slot, whistles make the piece
+
+- Request: mounts must be physical items with 3D icons under Gear; blowing a whistle creates the mount item in the inventory; the character equipment page gets a Mount slot; the mount in that slot is the one the mount button calls.
+- Branch `claude/hunter-enchantment-system-dmd2ji`, commits `3cc23bb8` and this one. Not merged, not published.
+- What changed:
+  1. `src/data/catalog.js`: eight gear pieces `<kind>mount` (slot `mount`, `bound: true`), `ARMOR_SLOTS` ends with `mount`. `src/data/mounts.js`: `settleMountGear` turns an old stable record into pieces once (`mounts.gear` marks it); owning a mount is now having its piece.
+  2. `src/systems/progress.js`: a new mount goes to the Mount slot when that is empty, else to the bag (a free bag slot is needed for whistles and gold purchases; crypto claims and the migration are never refused). `activeMount` is the piece in the slot.
+  3. `src/main.js`: the bag's whistle action is "Blow whistle"; the mount button rides the slot's mount; changing or emptying the slot while riding swaps or dismounts; an empty slot gives a toast that says where to equip one.
+  4. UI: Mount slot on the character page (`src/ui/gear.js`) and in inspect (`src/ui/inspect.js`); mount pictures are the animal's 3D model through `buildSubject` (`src/ui/catalog.js`), so bag, slot, slot list, inspect, tooltips and the admin Content tab share it; the stable says where each owned mount is.
+  5. `server/world.js`: `GEAR_SLOTS` includes `mount`, so inspect shows it.
+- Decisions made without the owner (to confirm): mount pieces are bound (no trade, sale, ground drop, disenchant or enchant; the storage crate is allowed), because paid and limited warhorses are granted to every hunter on an account. Whistles stay tradeable. Buying a second mount no longer switches to it when the slot is taken.
+- Tests: new `tests/mount-gear.test.js` (10 tests); `tests/mounts.test.js` updated for the bag rule.
+- Verification (final tree): `npm test` 2260/2260; `npm run build` ok; `npm run test:persistence` 62/62; `node server/scripts/smoke.mjs` ok.
+- Browser check, two clients on a local World 1 (`gear.mjs` in the session scratchpad):
+  - An old save (`owned: horse, alpha; active: alpha`) became pieces `horsemount`, `alphamount` with the alpha in the slot.
+  - Bag Gear tab shows 3D pictures; "Blow whistle" spent the whistle, added `battleraptormount` and the Gear count went 6 → 7.
+  - Mount slot list showed all three; equipping the Battle Raptor, then the mount button: Ann rode `battleraptor`, the server and Bea saw `battleraptor`.
+  - Swapping to the bay while riding: `horse` on Ann, server and Bea. Unequipping while riding: dismounted on all three.
+  - Mount button with an empty slot: "No mount equipped. Put one in the Mount slot of your character page."
+  - Bea's inspect of Ann shows "Mount: Alpha Warhorse". The stable shows "in your Mount slot" / "in your bag".
+- Not checked in a browser: the storage crate step (the run hit its time limit; unit-tested), the admin Content tab picture, a phone layout, crypto claims.
+- Failure logged: the bag crashed on a missing `mountFacts` import in run 1 (`agent-logs/failures.md`).
+- Core loop: two-client smoke passed; movement and riding seen in the browser run. Attack, evade, quests and village not checked by hand.
+- Publish needs when asked: Pages and a World 1 deploy (`server/world.js` and shared `src/data` changed). No admin edge function redeploy.
