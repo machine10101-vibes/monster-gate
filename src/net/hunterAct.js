@@ -10,6 +10,9 @@ export const ACT_STATES = ['idle', 'attack', 'roll', 'dead', 'stagger', 'use', '
 /** Farther than a hunter can run between two poses (sprint, leap and knock-back included): a jump, not a run. */
 export const WARP_JUMP = 16;
 const STATE_SET = new Set(ACT_STATES);
+/** Lasting ground zones, by one letter (src/systems/skillcast.js ZONE_KINDS): toxic, holy, rain, frost, blight, smoke. */
+export const ZONE_LETTERS = ['t', 'h', 'r', 'f', 'b', 's'];
+const ZONES = new Set(ZONE_LETTERS);
 const KIND = /^[a-z0-9_-]{1,24}$/;
 const GATHER_ANIMS = new Set(['mine', 'chop', 'light', 'cook', 'net', 'cast', 'wait', 'bite', 'bury', 'smith', 'smelt']);
 
@@ -84,6 +87,8 @@ export function captureAct(p, extra = {}) {
   if (extra.pet) a.pe = [extra.pet[0], ...extra.pet.slice(1, 7).map(r2), extra.pet[7] ? 1 : 0, extra.pet[8] | 0, extra.pet[9] | 0];
   // ...and where its legs are in their stride, so every screen steps it alike.
   if (a.pe && Number.isFinite(extra.pet[10])) a.pe.push(r2(extra.pet[10]));
+  // The ground zones the hunter has down (src/systems/skillcast.js shareZones): [kind, x, z, seconds left, radius].
+  if (extra.zones?.length) a.zn = extra.zones.slice(0, 4).map(([k, x, z, t, r]) => [k, r2(x), r2(z), r1(t), r1(r)]);
   // The storage crate this hunter has open: its lid stands open on every screen nearby.
   if (extra.crate) a.sc = 1;
   // The horse under them (src/data/mounts.js), drawn under them on every screen.
@@ -138,6 +143,11 @@ export function cleanAct(raw) {
     a.pe = [e[0], num(e[1], -4000, 4000), num(e[2], -200, 400), num(e[3], -4000, 4000), num(e[4], -Math.PI * 8, Math.PI * 8),
       num(e[5], 0, 30), num(e[6], 0, 1), e[7] ? 1 : 0, Math.round(num(e[8], 0, 1e6)), Math.round(num(e[9], 0, 1e6))];
     if (e.length === 11) a.pe.push(num(e[10], 0, Math.PI * 2));
+  }
+  if (Array.isArray(raw.zn)) {
+    const zn = raw.zn.slice(0, 4).filter((e) => Array.isArray(e) && e.length === 5 && ZONES.has(e[0]))
+      .map((e) => [e[0], num(e[1], -4000, 4000), num(e[2], -4000, 4000), num(e[3], 0, 20), num(e[4], 0.5, 10, 3)]);
+    if (zn.length) a.zn = zn;
   }
   if (raw.sc) a.sc = 1;
   if (isMountKind(raw.mt)) a.mt = raw.mt;

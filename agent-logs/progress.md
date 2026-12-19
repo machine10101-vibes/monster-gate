@@ -1,5 +1,14 @@
 # Development loop progress
 
+### Orc Scout visual update · 2026-12-19 UTC
+
+- Branch `codex/orc-scout-detail`, iteration 2. Implementation 149f85311fb5f782c92b73958b5b038156f49c4d.
+- Target — distinguish a lightly equipped melee scout from the front and rear. Keep combat, joints, drops and stats intact.
+- Added a swept crest, paint, amber eyes, curved tusks, ear hoop, scarf, shoulder guard, bracers and a strapped field pack. Matched full, portrait and back comparisons rendered from both meshes. The model grew from 38,956 to 41,964 triangles with the same 12 meshes.
+- npm run build passed. npm test passed 67/67 tests available in this partial workspace. node server/scripts/smoke.mjs passed two-client movement, chat and health. Local Chromium WebGL drew 41,964 triangles using the game material in windup, mid-swing and idle pose checks. No live gameplay session.
+- Initial blade attachment test selected the forearm. See failures log for the corrected selector. After reviewing the latest 12 entries, propose using named attachment pivots in pose checks. Verify by reordering sibling meshes and checking the same blade still moves. No workflow rules changed.
+- Risk low, visual only. Awaiting human review. No merge or deployment.
+
 ### Volcanum dragon visual update · 2026-12-19 UTC
 
 - Branch `codex/volcanum-dragon-detail`, iteration 2, implementation 0131fd17c6dfbcde53ea67d3bec0087aee3dac78, based on b660b64e.
@@ -5346,6 +5355,21 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - Verification: `npm run build` ok; `npm test` 2235 pass / 0 fail; `node server/scripts/smoke.mjs` ok. Playwright mobile mode on admin.html with all EasyList generic hide rules (raw.githubusercontent.com easylist_general_hide.txt) injected: old code had 1 airdrop element hidden, new code 0; at 300/315/412 px the box is 234/249/346 × 44 px and "iron dag" → Iron Dagger chosen and added. Not checked on the owner's phone.
 - Deploy: admin page only; Pages publish on merge, no World 1 deploy needed.
 
+## 2026-12-19 — Hunter camp in phone landscape: fills the screen, fullscreen button, list clear of the lineup
+- Owner report (Android Brave, landscape, character select): black band under the game, browser toolbar showing, folded CHARACTERS tab on top of a nameplate, and no fullscreen button outside the hunt.
+- Cause of the band: before a hunt starts, `syncImmersive` and the visual-viewport listener did nothing, so `#app` kept the height it had when the toolbar last changed. Reproduced on unchanged main (Chromium, 800×360 landscape touch): toolbar shown → visible height 304 px, `#app` stayed 360 px; the reverse leaves the black band.
+- Fixes:
+  - `src/main.js`: on the camp screen (`charSelect.active`) the viewport and rotation events resize the stage, without any fullscreen prompt; `#cs-fs` click → `toggleFullscreen()`; the "can't go fullscreen" help shows as a camp note there.
+  - `play/index.html`, `src/ui/charselect.css`, `src/ui/hud.js`: new `#cs-fs` button (same icon as the HUD one) at the top left of the camp and of Create Hunter; 44 px on touch.
+  - `src/ui/charselect.js`, `src/world/camp.js`: in landscape the camera frames the lineup in the space left of the character list (open or folded), measured every 0.25 s; the old 74 % framing stays the limit, so desktop is unchanged. The chosen hunter's plate sits a little higher; `charselect.open()` resizes once.
+  - Short landscape (≤520 px tall): smaller nameplates so neighbours don't run together.
+- Verification:
+  - `npm run build` ok; `npm test` 2238 pass / 0 fail (new `tests/charselect-landscape.test.js`, 3 tests); `node server/scripts/smoke.mjs` ok.
+  - Headless Chromium, touch emulation (`agent-logs/charselect-landscape/charselect-shots.mjs`): toolbar shown → `#app` 304 px, hidden → 360 px; on Android 800×360 and iPhone 15 Pro 734×343 the list starts at x 528 / 483 and the rightmost nameplate ends at 457 / 421, open or folded; portrait Pixel 7 unchanged. No page errors.
+  - `agent-logs/charselect-landscape/fullscreen-check.mjs` (Pixel 7 landscape, CDP touches): a plain tap on the camp does not go fullscreen; tapping the button does, a second tap leaves; entering the world keeps fullscreen, the camp button hides and the HUD one shows.
+  - Screenshots: `agent-logs/charselect-landscape/*.jpg` (`before-android-s21.jpg` is unchanged main).
+  - Not checked: a real Android or iPhone browser (no device here; WebKit is not installed). iPhone Safari has no fullscreen API, so there the button shows the add-to-home-screen help, as the HUD one does.
+- Deploy: client only (Pages on merge); no World 1 deploy needed.
 ## 2026-12-19 — iPad landing: pulsing Gate, no loading bar, nothing loading
 - Request: "my iPad when loading the landing page doesn't show the loading bar under the pulsing gate and doesn't seem to be actually loading".
 - Branch `claude/ipad-landing-loader-17976694595971` (from main `b660b64e`). Not merged, not deployed.
@@ -5390,3 +5414,45 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - Failure logged: the bag crashed on a missing `mountFacts` import in run 1 (`agent-logs/failures.md`).
 - Core loop: two-client smoke passed; movement and riding seen in the browser run. Attack, evade, quests and village not checked by hand.
 - Publish needs when asked: Pages and a World 1 deploy (`server/world.js` and shared `src/data` changed). No admin edge function redeploy.
+
+## 2026-12-19 — Other hunters' attacks, arrows, spells and skills on every screen
+- Request: "if I'm able to see another player I should be able to see their arrow spells and attacks as well as skills visualizations and animations make sure all of this is happening appropriately".
+- Branch `claude/remote-combat-fx-1797655572` (from main `4bb60afa`). Not merged, not deployed.
+- Two-client browser check (`agent-logs/remote-combat/`, README there): every class's swings and all 17 skills per class were drawn on the watching hunter's screen, with the same kinds of effect and the same projectile counts. Two gaps found and fixed:
+  1. A hunter who comes into view while a lasting ground zone burns (Toxic Cloud, Consecration, Rain of Arrows, Blizzard, Blightstorm, Smoke Bomb) did not see it: the cast had been told only to those already in view. Each pose now carries up to 4 live zones (kind, spot, time left, radius; `src/net/hunterAct.js`, cleaned the same way on World 1 through `server/protocol.js`), and the watching screen lays down, moves or ends the stand-in's zones to match (`keepZones` in `src/systems/skillcast.js`, called from `src/net/remoteFx.js`). Toxic Cloud and Consecration now also draw a ground disc and rim.
+  2. Venom Burst spends the foe's poison on the caster's screen, but other screens kept drawing poison on that boar until it ran out. The caster's screen now tells the end (`Monster.endAffliction`, `afflict` with time 0 in `src/net/hunterFx.js`), and other screens end it after 0.5 s, so the burst told just after still finds the poison (`ENDED_LINGER` in `src/entities/monsters.js`). Stand-in effects never change real monsters.
+- Tests: new `tests/remote-zones.test.js` (8 tests); `tests/remote-flourish.test.js` now covers the rogue's skills too.
+- Verification (07:30 UTC): `npm run build` ok; `npm test` 2236/2236; `cd server && npm test` 282/282; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0. Persistence not affected, so `npm run test:persistence` not run.
+- Browser evidence on the branch: late-arrival check all passed (on main: 3 FAILED, Bea saw Ann but no zone); Venom Burst drawn on the watching screen and the boar's poison 0 on both screens after it.
+- Core loop: move, attack and skills exercised by the two-client runs; evade, quest progress and village not touched by this change and not checked by hand.
+- Publish needs: Pages build, and a World 1 Render deploy (server cleans the new pose field and the status-end message through shared code).
+- Not checked:
+  - Real GPU browsers and live World 1.
+  - Hunters 32–96 m apart, where poses arrive at 4 per second.
+  - Short effects already running when a hunter walks into view (for example Thousand Cuts): they are not replayed, only lasting zones are.
+  - The pet's pounce start ring is still drawn only on the owner's screen.
+- Rule change approved by the owner ("Yes", 2026-12-19): `agent-logs/team-workflow.md` has a new "Long browser checks" section (frozen copy or build, HMR off, no source edits during a run, one browser check at a time). Recorded under the matching entry in `agent-logs/failures.md`.
+
+## 2026-12-19 — Hunter camp landscape fix released (#676)
+- Merge and publish (owner said "Merge and publish"):
+  - Merged main into the branch first (through #675). After that, `npm test` 2253/2253, build ok, and CI test-and-build, verify and verify-xp-persistence all passed.
+  - PR #676 squash-merged as 3f1c0be3.
+  - "Build and publish GitHub Pages" run 50472194126: success.
+  - "World 1 production verification" run 50472194083: success.
+  - No World 1 deploy: client-only change.
+  - Live monstergate.online was not fetched: this session's network does not allow it.
+## 2026-12-19 — Release: landing guard (#675) and other hunters' zones and spent poison (#677)
+- Request: "Merge and publish". Both branches that were waiting were published, the landing fix first.
+- #675 Landing: never a pulsing Gate with no loader and nothing loading. Rebased onto main `5ac4a84b` (log files conflicted; both sides kept). Re-verified: build ok, `npm test` 2250/2250, `cd server && npm test` 282/282, smoke ok, quest check exit 0. CI test-and-build and verify passed. Squash-merged as `71c2cb08`.
+  - On main: "Build and publish GitHub Pages" (run 50469847263) and "World 1 production verification" (run 50469847260) passed.
+  - First real run of the new publish step, read from `gh-pages` commit `ed745b0e`: `version.json` `71c2cb0`; `assets/.build-files` lists 102 files and `assets/` holds 129, so 27 files of the previous build were kept (two `cloud-*.js` and two `visit-*.js` are there). The published `index.html` has `id="hero-tour-load"`, `mg-build` `71c2cb0` and the World 1 address in the guard.
+  - No server change: World 1 not deployed for this one.
+- #677 Show other hunters' lasting zones and spent poison on every screen (with the approved "Long browser checks" rule). Rebased onto `71c2cb08` (log files conflicted again; both kept). Re-verified: build ok, `npm test` 2258/2258, server 282/282, smoke ok, quest check exit 0. CI test-and-build and verify passed. Squash-merged as `b3a31e8a`.
+  - On main: Pages (run 50470909461) and World 1 production verification (run 50470909446) passed.
+  - World 1 (Render `srv-dbt3p35g1s2s738mel8g`): deploy `dep-dcj53bugekts738poo3g` started 09:43:11Z, live 09:45:12Z. `/healthz` at 09:45:17Z: `ok:true`, build `b3a31e8a0c66` (was `abd4a4c86b6a`), 0 players before and after.
+- Later the same hour main moved to `3f1c0be3` (#676, another session). `gh-pages` commit `42ea271c` reads `version.json` `3f1c0be`, which contains both merges; its `assets/` holds 130 files for 102 listed.
+- Not checked after release:
+  - The live site in a browser (monstergate.online is not reachable from this session) and a real iPad or Safari.
+  - Two hunters on live World 1 seeing each other's zones.
+  - Any `landing-` line in World 1's client-error log: none expected until a visitor hits a missing file.
+

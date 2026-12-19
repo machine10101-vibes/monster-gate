@@ -28,7 +28,7 @@ import { applyWeaponCursor } from '../ui/weaponCursor.js';
 import { playRemoteFlourish, playRemoteSkillFx } from './remoteFx.js';
 import { blendAct, captureAct, cleanAct, WARP_JUMP } from './hunterAct.js';
 import { cleanTalents, cleanWornEnchants } from './hunterFx.js';
-import { sharePet } from '../systems/skillcast.js';
+import { sharePet, shareZones } from '../systems/skillcast.js';
 import { MAX_HUNTER_HP } from '../data/healing.js';
 
 export const AUTH_SIGNIN_TITLE = 'Sign in to hunt online';
@@ -1503,7 +1503,7 @@ export class WorldView {
       attack_u: p.state === 'attack' ? Math.min(1, p.stateT / Math.max(0.01, p.stateDur)) : 0,
       // Untrusted shield-up INTENT only. Remotes must not treat this as a confirmed block.
       block: !!p.shielding,
-      act: captureAct(p, { line: this.game?.gather?.shareLine?.(), pet: sharePet(this.game), crate: !!this.game?.crateInUse }),
+      act: captureAct(p, { line: this.game?.gather?.shareLine?.(), pet: sharePet(this.game), zones: shareZones(this.game), crate: !!this.game?.crateInUse }),
       move: p.moveAmt || 0,
       held: p.heldKind || 'blade',
       sheath: p.sheathKind || null,

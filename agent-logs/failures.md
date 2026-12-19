@@ -1,5 +1,9 @@
 # Verification failures
 
+### 2026-12-19 09:51 UTC · Orc Scout · iteration 1
+
+- Focused test and npm test failed at `assert.ok(blade.getWorldPosition(new Vector3()).distanceTo(start) > 0.1)`. Both the forearm and cleaver use nested groups, so the first nested mesh was the forearm at the elbow pivot. Named the existing hand pivot to target the cleaver unambiguously. Iteration 2 focused test and available suite passed.
+
 ### 2026-12-19 08:31 UTC · Volcanum dragon · iteration 2
 
 - Local WebGL smoke via Playwright failed with exit 127, `exec: /usr/lib/chromium/chromium: not found`. The installed launcher pointed to a missing binary. Retried with the available portable Chromium and SwiftShader to verify the actual Three.js materials. The browser drew all 209,656 triangles with no shader or page errors.
@@ -2492,6 +2496,13 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Outcome: all airdrop `ad-` classes and `data-ad-*` attributes renamed to `drop-` / `data-drop-*`.
 - Lesson: in admin and game UI, never name classes, ids or data attributes with an `ad`/`ads` prefix (e.g. `ad-`, `data-ad-`); ad blockers hide them.
 
+## 2026-12-19 — Hunter camp landscape repro, iteration 1
+- Task: character select in phone landscape (black band, overlap, fullscreen button).
+- Approach: Playwright repro creating 5 guest hunters, then measuring the list and the header.
+- Exact error: `#cs-panel` and `.cs-top` measured "hidden" on every device; the screenshot showed Create Hunter.
+- Root cause: harness. A guest with no hunters opens the creation form, and `roster.create` from the console does not close it.
+- Retry reason: call `charSelect.hideForm()` after creating, then shrink and grow the viewport after the camp is up to copy the toolbar.
+- Outcome: the list measured; the stale `#app` height then reproduced on main.
 ### 2026-12-19 09:01 UTC — iPad landing: Gate with no loader
 - Task: find and fix why the landing page on an iPad shows the pulsing Gate with no loading bar and does not load.
 - Iteration 1. Attempted approach: look for Safari-only failures (syntax in the landing bundle, content-blocker rules, World 1 client errors). Exact result: none found (no lookbehind, no newer methods; 0 of 106 URLs matched three blocker lists; no log lines). Root cause of the dead end: the fault is not in the browser but in what the page asks for. Retry reason: compare the page's file names across the last 10 publishes. Outcome: styles keep their names, scripts change every publish and old files are deleted; reproduced with the previous publish's `index.html` on the current files: `404 /assets/index-C0_SXg5S.js`, `cloud-C9H4IlUD.js`, `visit-DD8mi3EG.js`, Gate drawn, no loader.
@@ -2508,3 +2519,14 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Root cause: bag.js imported only `MOUNTS` from `src/data/mounts.js`. No node test opens the bag, and the build does not check undefined names.
 - Retry reason: imported `mountFacts`; added a test that every UI file calling it imports it; ran ESLint `no-undef` over every changed file (clean).
 - Outcome: fixed before any commit. Found only by the two-client browser check.
+
+### 2026-12-19 07:33 UTC — Two-client remote combat check
+- Task: check that other hunters' attacks, arrows, spells and skills are seen by every hunter who can see them.
+- Iteration 1. Attempted approach: one mage run, waits in wall-clock time. Exact error: many GAP rows, and Ann's swings stopped being relayed. Root cause: the game clock is capped at 0.05 s per frame, so slow software-rendered pages run game time slower than wall time; and the boar's type stats killed Ann on World 1, which stops relaying swings of a dead hunter. Retry reason: wait on game time (`g.time`), heal Ann's server session every 100 ms. Outcome: mage all ok.
+- Iteration 2. Attempted approach: four class runs in parallel. Exact error: every run ended in `TimeoutError`; the container ran out of memory. A later run alongside unit tests was killed after 44 rows. Root cause: each run is two Chromium pages plus a dev server. Retry reason: one browser run at a time. Outcome: runs finish.
+- Iteration 3. Exact error: `page.evaluate: Execution context was destroyed, most likely because of a navigation`. Root cause: I edited `src/` during a run and Vite reloaded both pages. Retry reason: serve a frozen copy of the tree with `hmr: false` and the watcher ignoring all files. Outcome: no more reloads.
+- Iteration 4. Exact error: one paladin `budgegreatsword#1` swing not received on the watching screen in a loaded run. Root cause: unknown; 12/12 repeats sent and received. Outcome: recorded, not reproduced.
+- Iteration 5. Exact error: Venom Burst refused ("no poisoned foe") even after a poison volley; then, once poisoned directly, Bea's boar showed about four times more poison puffs after the burst than Ann's. Root cause: the harness could not poison reliably (fixed with `afflict` before the cast); the puffs were a real gap (spent poison was never told). After the fix, the burst itself was missing on Bea's screen: the "poison ended" message is sent before the cast, so the stand-in found no poisoned foe. Retry reason: the end now lingers 0.5 s on other screens. Outcome: burst drawn and poison 0 on both screens.
+- Iteration 6. Exact errors: the new zone unit test saw no zone sparkle (fake vfx did not run timers on `Date.now`), the late-zone check timed out going online (no session token written), then its first check failed ("Bea, 140 m away, does not see Ann"). Root cause: test clock, a missing harness step, and Bea's jump of 140 m in one pose was refused by World 1 (`TELEPORT_MAX` 40 m), so the server still had her beside Ann. Retry reason: mock timers; write the token; walk Bea in 2 m steps under the 16 m/s speed cap. Outcome: all late-zone checks pass on the branch; on main the zone is missing (3 FAILED), as expected.
+- Reflection (last 10–20 entries and older ones at lines ~513, ~676, ~997): a dev-server reload breaking a long browser check has now happened at least four times. Suggestion, for owner approval: add to `agent-logs/team-workflow.md` that long browser checks serve a frozen copy of the tree (or a build) with HMR off, and that no source is edited while one runs.
+- Owner decision, 2026-12-19: the suggestion above was approved and added to `agent-logs/team-workflow.md` ("Long browser checks").

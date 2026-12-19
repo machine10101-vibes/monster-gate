@@ -53,6 +53,8 @@ import { blowHeard, monsterVoice } from '../net/hunterSound.js';
 
 /** Damage numbers further than this from the hunter are not shown. */
 export const DAMAGE_TEXT_RANGE = 45;
+/** How long a status another hunter spent early keeps running here: the cast that spent it is told just after. */
+export const ENDED_LINGER = 0.5;
 
 /** The Budge Dragon and its lava cousin share one brain and one set of animations. */
 const isBudge = (type) => type === 'budgedragon' || type === 'lavabudgedragon' || type === 'giantbudgedragon';
@@ -327,9 +329,33 @@ export class Monster {
     this.game?.mmo?.sendHunterFx?.({ k: 'afflict', a: kind, m: String(this.serverId), t: Math.round(left * 100) / 100, s: Math.round((v || 0) * 100) / 100 });
   }
 
+  /**
+   * A status spent before its time on this screen (Venom Burst bursting the poison): it ends here, and on every
+   * screen that was shown it, at once.
+   */
+  endAffliction(kind) {
+    const key = kind === 'poison' ? 'poisonT' : kind === 'burn' ? 'burnT' : kind === 'slow' ? 'slowT' : kind === 'mark' ? 'markT' : kind === 'stun' ? 'stun' : null;
+    if (!key || !(this[key] > 0)) return;
+    this[key] = 0;
+    if (this.toldFx) this.toldFx[kind] = 0;
+    if (this.serverAuthoritative && this.serverId) this.game?.mmo?.sendHunterFx?.({ k: 'afflict', a: kind, m: String(this.serverId), t: 0, s: 0 });
+  }
+
   /** An affliction another hunter's hit left on this monster: the same look, never the damage (that is theirs). */
   showAffliction(kind, time, power) {
-    if (this.dead || !(time > 0)) return;
+    if (this.dead) return;
+    // Spent early on the other hunter's screen: it ends here too, after a short beat. The skill that spent it
+    // (Venom Burst) is told just after this, and its stand-in must still find the poisoned foe to burst.
+    if (time === 0) {
+      const end = (t) => Math.min(t || 0, ENDED_LINGER);
+      if (kind === 'poison') this.poisonT = end(this.poisonT);
+      else if (kind === 'burn') this.burnT = end(this.burnT);
+      else if (kind === 'slow') this.slowT = end(this.slowT);
+      else if (kind === 'mark') this.markT = end(this.markT);
+      else if (kind === 'stun') this.stun = end(this.stun);
+      return;
+    }
+    if (!(time > 0)) return;
     if (kind === 'poison') this.poisonT = Math.max(this.poisonT || 0, time);
     else if (kind === 'burn') this.burnT = Math.max(this.burnT || 0, time);
     else if (kind === 'slow') {

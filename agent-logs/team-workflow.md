@@ -26,6 +26,9 @@ Use a task-specific branch and a handoff file based on `agent-logs/handoff-templ
 ## Gear and visual work
 Judge new or reworked gear from close-up render sheets (front, side and back, on the hunter and on its own) before the first commit, not from small catalogue tiles. Check that each built detail is visible and that textures do not read as noise.
 
+## Long browser checks
+Serve a frozen copy of the tree (or a build) with HMR off and the file watcher ignoring all files, and edit no source while a browser check runs: a dev-server reload destroys the page mid-run. Run one browser check at a time.
+
 ## Reflection
 Append each failure with UTC timestamp, task, iteration, attempted approach, exact error, root cause (or unknown), retry reason and outcome. After each task, or after three similar failures, Critic reviews the latest 10–20 entries and proposes one concrete improvement with evidence and a verification plan. Human approval is required before applying proposed rule or skill changes. Keep proposals in the progress log; do not silently rewrite rules.
 

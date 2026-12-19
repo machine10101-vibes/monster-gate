@@ -79,6 +79,8 @@ export class CharacterSelect {
     this.root.classList.remove('hidden');
     document.body.classList.add('selecting');
     this.active = true;
+    // Size the camp to the screen as it is now: a rotation or toolbar change on the title page went unseen.
+    g.scheduleResize?.();
     this.mode = 'list';
     this.draft = null;
     g.hud?.clearPlates?.();
@@ -373,7 +375,14 @@ export class CharacterSelect {
     this.stage.update(dt, t);
     this.stage.placeCamera(dt);
     if (this.mode === 'list') {
-      for (const [id, p] of this.plates) this.place(p, this.stage.screenAt(id, 2.3));
+      // Landscape keeps the list at the right: the camera frames the lineup in the space left of it.
+      this.listAt = (this.listAt || 0) - dt;
+      if (this.listAt <= 0) {
+        this.listAt = 0.25;
+        this.stage.listLeft = this.measureListLeft();
+      }
+      // The chosen hunter stands nearer and larger: lift its plate clear of its neighbours' names.
+      for (const [id, p] of this.plates) this.place(p, this.stage.screenAt(id, id === this.selectedId ? 2.5 : 2.3));
       this.place($('cs-rotate'), this.stage.screenAt(this.selectedId, 0.05));
     } else if (this.stage.preview) {
       this.frameAt = (this.frameAt || 0) - dt;
@@ -713,6 +722,16 @@ export class CharacterSelect {
     if (!open.length) return;
     input.value = open[Math.floor(Math.random() * open.length)];
     this.onName();
+  }
+
+  /** Left edge of the character list when it stands at the right of the screen, open or folded; else null. */
+  measureListLeft() {
+    const panel = $('cs-panel');
+    if (!panel || panel.offsetParent === null) return null;
+    const r = panel.getBoundingClientRect();
+    const W = window.innerWidth;
+    if (r.width < 4 || r.height < 4 || r.left < W * 0.45 || r.top > window.innerHeight * 0.5) return null;
+    return r.left;
   }
 
   /** The part of the screen the panels leave open, so the camera can stand the hunter there. */
