@@ -5974,3 +5974,13 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - Owner follow-ups:
   - AGENTS.md rule proposed in `failures.md` ("grep `tests/` for a skill id before changing a pose"): waiting for approval, not applied.
   - PR #684 (fishing vessel) is still open and unmerged; main gained related Windward fleet work (#693, #704), so it may need updating first.
+
+## 2026-12-19 — Forge window layout on phones
+- Task: give the Forge window the same phone layout fix as the character, Inventory and vault windows.
+- Change (src/style.css), touch phones, scoped to `.cf-forge` so the Smithy and Fletching windows (which share the `cf` styles) are untouched:
+  - short blacksmith header and Smithing badge; the six category tabs small (7px) and in one row on a phone on its side, rows of three upright;
+  - search and the Source / Show / Order selects in one row on its side without the small labels (the labels stay for screen readers), two rows upright;
+  - smaller cards; on its side the list and the detail sit side by side and each scrolls on its own, so the header, tabs and filters stay in view.
+- Verification (touch Android emulation, DPR 2): nothing spills out of the window sideways at 1000×450, 844×390, 740×360, 667×375, 390×844 and 360×740. On its side the panel body scrolls at most 13px (was 723 vs 364 at 1000×450, with the list and detail cut off below the filters). Screenshots checked by eye.
+- `npm test` 2339/2339, `npm run build` ok, server tests 291/291, `node server/scripts/smoke.mjs` ok.
+- Not merged or published yet: waiting for the owner's say-so.
