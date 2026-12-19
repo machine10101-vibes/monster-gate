@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { mountTour, readTourRun, TOUR_RUN_KEY } from '../src/site/tour.js';
+import { mountTour, readTourRun, TOUR_HEAVY_DAYS, TOUR_HEAVY_KEY, TOUR_RUN_KEY, tourTooHeavy } from '../src/site/tour.js';
 
 const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
 
@@ -141,4 +141,43 @@ test('the tour frame never reloads itself for a newer build', () => {
   const main = read('src/main.js');
   assert.match(main, /syncPublishedBuild\(\) \{[\s\S]{0,260}if \(this\.buildCheckBusy \|\| inTourFrame\) return;/);
   assert.match(main, /watchPublishedBuild\(\) \{\s*if \(this\.buildWatchTimer \|\| typeof window === 'undefined' \|\| inTourFrame\) return;/);
+});
+
+test('the device remembers that the full tour restarted a page, so later visits start light from the first', () => {
+  const store = storage({ [TOUR_RUN_KEY]: JSON.stringify({ stage: 'live', lite: false, t: 97000 }) });
+  const memory = storage();
+  const p = page(store);
+  const tour = mountTour(p.root, opts(p, { memory }));
+  assert.deepEqual(JSON.parse(memory.data.get(TOUR_HEAVY_KEY)), { t: 100000 });
+  p.fire('pagehide');
+  tour.stop();
+
+  // A later visit, in a new tab: no restart mark, but the device remembers.
+  const fresh = storage();
+  const later = page(fresh);
+  let told = null;
+  const again = mountTour(later.root, opts(later, { memory, onRestart: (r) => { told = r; }, now: () => 100000 + 86400000 }));
+  assert.equal(later.frames()[0].src, '/play/?embed=tour&lite=1');
+  assert.equal(told, null, 'nothing restarted this time: nothing to report');
+  again.stop();
+
+  // A restart under the light tour is not remembered as more than that.
+  const lightStore = storage({ [TOUR_RUN_KEY]: JSON.stringify({ stage: 'live', lite: true, t: 99000 }) });
+  const other = storage();
+  const q = page(lightStore);
+  const t3 = mountTour(q.root, opts(q, { memory: other }));
+  assert.equal(other.data.has(TOUR_HEAVY_KEY), false);
+  t3.stop();
+});
+
+test('the memory lasts TOUR_HEAVY_DAYS, then the full tour is tried again', () => {
+  const memory = storage({ [TOUR_HEAVY_KEY]: JSON.stringify({ t: 1000 }) });
+  assert.equal(tourTooHeavy(memory, 1000 + (TOUR_HEAVY_DAYS * 86400000) - 1), true);
+  assert.equal(tourTooHeavy(memory, 1000 + TOUR_HEAVY_DAYS * 86400000), false);
+  assert.equal(tourTooHeavy(storage({ [TOUR_HEAVY_KEY]: 'nope' }), 5), false);
+  assert.equal(tourTooHeavy(null, 5), false);
+  const p = page(storage());
+  const tour = mountTour(p.root, opts(p, { memory, now: () => 1000 + TOUR_HEAVY_DAYS * 86400000 }));
+  assert.equal(p.frames()[0].src, '/play/?embed=tour');
+  tour.stop();
 });
