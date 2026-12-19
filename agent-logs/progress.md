@@ -5641,3 +5641,12 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
   - Frame rate or memory on a tablet. The three cutters and the charter vessel add about 0.5 million vertices to the world's models.
   - The lamps at night after the last changes (an earlier dusk run showed them lit).
 - Deployment: not published. No World 1 deploy needed.
+
+## 2026-12-19 — Inventory window layout on phones
+- Task: give the Inventory (bag) window the same phone layout fix as the character window.
+- Change (src/style.css, src/ui/bag.js):
+  - Phone on its side (`max-height: 520px`, touch): small gold line and a thin capacity bar; the "Click an item…" hint is hidden (it spoke of hovering), but the hotbar "Choose an item to place in slot N" hint stays (new `assign` class); the five bag tabs sit in one row of small 7px tabs with the sort select beside them; slots are packed 46px cells instead of six stretched columns. Under 720px wide the tabs wrap into rows of three.
+  - Portrait: gold line and sort select share the top row, tabs wrap in two rows sized to their labels, packed 52px slots, the hover hint is hidden on touch.
+- Verification (touch Android emulation, DPR 2, full bag of 40 items): no overlaps and nothing outside the card at 1000×450, 844×390, 740×360, 667×375, 390×844 and 360×740. At 1000×450 all 40 slots show in two rows plus three without scrolling (was about four rows visible and the body scrolled 621 vs 364). Screenshots checked by eye.
+- `npm test` 2296/2296, `npm run build` ok, server tests 283/283, `node server/scripts/smoke.mjs` ok.
+- Not merged or published yet: waiting for the owner's say-so.
