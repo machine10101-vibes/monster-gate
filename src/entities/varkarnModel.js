@@ -327,7 +327,7 @@ const BLEGS = [
   { id: 'R3', s: -1, z: -9, dz: -5 },
 ];
 
-function sculptTuskBeetle() {
+function sculptTuskBeetle(mounted) {
   const R = new Rig(-25, -1, -26, 25, 32, 46, 1);
   R.own('body');
   // Underside: dark hide with a tan fringe.
@@ -356,13 +356,31 @@ function sculptTuskBeetle() {
   });
   // Horn spikes down the seam and on the shoulders.
   const horn = ivory(0.25, 0.2);
-  for (const [z, len] of [[-16, 4.5], [-9, 6], [-2, 6.5], [4.5, 5]]) {
+  for (const [z, len] of mounted ? [[-16, 4.5]] : [[-16, 4.5], [-9, 6], [-2, 6.5], [4.5, 5]]) {
     const top = 13.5 + 10 * Math.sqrt(Math.max(0, 1 - ((z + 6) / 17) ** 2)) - 1;
     R.cap([0, top, z], [0, top + len, z - len * 0.55], 1.7, 0.3, horn);
   }
   for (const s of [1, -1]) {
     R.cap([s * 7.5, 18, 11], [s * 12.5, 23, 8], 1.8, 0.3, horn);
     for (let z = -16; z <= 12; z += 3.5) R.cap([s * (8.5 - Math.abs(z + 2) * 0.12), 9.5, z], [s * (9.5 - Math.abs(z + 2) * 0.12), 5.2 + h(z * 3, s + 2, 1, 86) * 2, z - 0.8], 1.1, 0.4, fur);
+  }
+
+  if (mounted) {
+    // Replace the dorsal spikes beneath the rider with a padded seat.
+    R.ell([0, 22, 0], [9, 2.8, 10], (x, y, z) => Math.hypot(x / 9, z / 10) > 0.82 ? gold(x, y, z) : 0x731833);
+    R.ell([0, 24, 0], [6, 1.7, 7], 0x562f29);
+    for (const z of [-6, 6]) {
+      R.cap([-4, 25, z], [4, 25, z], 1.6, 1.6, 0x351d21);
+      R.cap([-4, 26, z], [4, 26, z], 0.8, 0.8, gold);
+    }
+    for (const s of [-1, 1]) {
+      chain(R, [[s*4, 25, 1], [s*10, 21, 2], [s*12, 13, 4]], [1, 1, 0.7], () => 0x391e22);
+      R.cap([s*12, 13, 2], [s*12, 13, 6], 0.8, 0.8, gold);
+      R.ell([s*10, 20, 2], 2, gold);
+      R.ell([s*11, 20, 2], 1.3, facet);
+      R.ell([s*7, 20, -12], [2.5, 1.7, 3], gold);
+      R.ell([s*7, 21, -12], [1.6, 1.4, 2], facet);
+    }
   }
 
   // Head: horned, with the two forward tusks its kind is named for.
@@ -403,9 +421,14 @@ const BEETLE_SPEC = [
   ]),
 ];
 
-let beetleKind = null;
-export function buildTuskBeetle() {
-  if (!beetleKind) beetleKind = makeKind(sculptTuskBeetle(), BEETLE_SPEC, S, { cullGlow: true });
+const beetles = new Map();
+export function tuskBeetleKind(mounted = false) {
+  if (!beetles.has(mounted)) beetles.set(mounted, makeKind(sculptTuskBeetle(mounted), BEETLE_SPEC, S, { cullGlow: true }));
+  return beetles.get(mounted);
+}
+
+export function buildTuskBeetle(mounted = false) {
+  const beetleKind = tuskBeetleKind(mounted);
   const mat = toonMaterial({ vertexColors: true, emissive: new THREE.Color(0x000000) });
   const { root, groups: g } = instantiate(beetleKind, mat);
   const parts = {
@@ -415,3 +438,4 @@ export function buildTuskBeetle() {
   };
   return { root, mat, parts, tris: beetleKind.tris };
 }
+

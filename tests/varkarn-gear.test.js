@@ -15,7 +15,7 @@ test('Varkarn and the Tusk Beetles drop parts with models, and no finished gear'
     assert.ok(MATERIAL_ORDER.includes(id), `${id} is ordered`);
     assert.ok(buildMaterialModel(id), `${id} has a model`);
   }
-  assert.deepEqual(DROPS.varkarn.map((d) => d.id), ['ironhideplate', 'colossusfur', 'varkarntusk', 'rubyfacet', 'veincrystal']);
+  assert.deepEqual(DROPS.varkarn.map((d) => d.id), ['ironhideplate', 'colossusfur', 'varkarntusk', 'rubyfacet', 'veincrystal', 'beetlewhistle']);
   assert.deepEqual(DROPS.tuskbeetle.map((d) => d.id), ['beetleshell', 'beetletusk', 'ironhideplate']);
   for (const type of ['varkarn', 'tuskbeetle']) {
     for (const d of dropsOf(type)) assert.ok(d.chance > 0 && d.chance <= 1 && d.qty[0] <= d.qty[1], `${type} ${d.id}`);
@@ -68,3 +68,4 @@ test('Varkarn gear outranks the gear of every other den boss', () => {
     for (const r of rivals) assert.ok(g.item.dmg >= r.item.dmg, `${g.id} (${g.item.dmg}) against ${r.id} (${r.item.dmg})`);
   }
 });
+

@@ -113,10 +113,15 @@ export const MOUNTS = {
     gold: null, usd: null, drop: 'Sobekar · 0.5%',
     blurb: 'A Sickleclaw in gold-edged river steel. Use the Battle Raptor Whistle from Sobekar in the Primeval Basin to call it to your stable.',
   },
+  battlebeetle: {
+    id: 'battlebeetle', name: 'Battle Beetle', level: RIDING_LEVEL, speed: 15,
+    gold: null, usd: null, drop: 'Varkarn the Unbreakable · 0.5%',
+    blurb: 'A Tusk Beetle with a gold-banded shell and ruby harness. Use the Battle Beetle Whistle from Varkarn in Ironhide Hollow to unlock it.',
+  },
 };
 
 /** The stable's order: the bay, the alpha, then the token warhorses. */
-export const MOUNT_ORDER = ['horse', 'alpha', 'dash', 'solana', 'klever', 'cronos', 'battleraptor'];
+export const MOUNT_ORDER = ['horse', 'alpha', 'dash', 'solana', 'klever', 'cronos', 'battleraptor', 'battlebeetle'];
 
 /** The payment product that buys a mount with crypto, e.g. 'mount_horse'. */
 export const mountProduct = (id) => `mount_${id}`;
@@ -164,3 +169,4 @@ export function rideLevelBlock(id, level = 1) {
   const m = MOUNTS[id];
   return m && (level || 1) < m.level ? `You need level ${m.level} to ride the ${m.name}.` : '';
 }
+
