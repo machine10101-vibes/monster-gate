@@ -979,6 +979,34 @@ body.touch #top-right {
 #build-stale.hidden {
   display: none;
 }
+/* After the page restarted while entering or in the world (systems/playRun.js). */
+#crash-note {
+  margin: 8px auto 10px;
+  max-width: 30em;
+  padding: 8px 10px;
+  font-family: var(--font-px);
+  font-size: 8px;
+  line-height: 1.5;
+  color: #fff8e8;
+  background: rgba(18, 22, 32, 0.82);
+  border: 1px solid var(--gold);
+  border-radius: 4px;
+  text-align: center;
+}
+#crash-note p { margin: 0 0 8px; }
+#crash-note button { margin: 2px 4px; }
+#crash-note #crash-keep {
+  font-family: var(--font-px);
+  font-size: 8px;
+  color: #fff8e8;
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  cursor: pointer;
+}
+#crash-note.hidden {
+  display: none;
+}
 #banner {
   position: absolute;
   left: 0;

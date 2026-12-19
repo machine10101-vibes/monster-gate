@@ -23,6 +23,24 @@ export const TOUR_RETRIES = 2;
 export const TOUR_RUN_KEY = 'mg-tour-run';
 /** The light tour: Low quality, no multisampling (see Showcase.liteTour). */
 export const TOUR_LITE = 'lite=1';
+/**
+ * Kept on the device (localStorage) once the full tour has restarted a page there, so later visits start light
+ * and do not crash once first. Forgotten after TOUR_HEAVY_DAYS, so a browser update gets the full tour again.
+ */
+export const TOUR_HEAVY_KEY = 'mg-tour-heavy';
+export const TOUR_HEAVY_DAYS = 30;
+
+/** Whether this device has restarted a page under the full tour, recently enough to still count. */
+export function tourTooHeavy(memory, now = Date.now()) {
+  try {
+    const raw = memory?.getItem?.(TOUR_HEAVY_KEY);
+    if (!raw) return false;
+    const t = Number(JSON.parse(raw)?.t) || 0;
+    return t > 0 && now - t < TOUR_HEAVY_DAYS * 86400000;
+  } catch {
+    return false;
+  }
+}
 
 /** What the last landing's tour was doing when that page ended without being left, or null. */
 export function readTourRun(storage) {
@@ -38,6 +56,10 @@ export function readTourRun(storage) {
 
 function sessionOf(win) {
   try { return win.sessionStorage || null; } catch { return null; }
+}
+
+function localOf(win) {
+  try { return win.localStorage || null; } catch { return null; }
 }
 
 /**
@@ -68,6 +90,7 @@ export function mountTour(root, {
   retries = TOUR_RETRIES,
   creepMs = TOUR_CREEP_MS,
   storage = sessionOf(win),
+  memory = localOf(win),
   onRestart,
   now = () => Date.now(),
 } = {}) {
@@ -84,7 +107,11 @@ export function mountTour(root, {
   // The last landing on this tab ended while its tour loaded or ran: start this one light, and if the light one
   // went the same way, do not start it by itself again (the buttons still offer it).
   const restart = readTourRun(storage);
-  let lite = !!restart;
+  // The full tour restarted this page: remember it on the device, so the next visits start light from the first.
+  if (restart && !restart.lite) {
+    try { memory?.setItem?.(TOUR_HEAVY_KEY, JSON.stringify({ t: now() })); } catch { /* private mode */ }
+  }
+  let lite = !!restart || tourTooHeavy(memory, now());
   const heavyEvenLight = !!restart?.lite;
   const mark = (stage) => {
     try { storage?.setItem?.(TOUR_RUN_KEY, JSON.stringify({ stage, lite, t: now() })); } catch { /* private mode */ }

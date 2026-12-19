@@ -2570,6 +2570,12 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Iteration 2. Attempted approach: a scripted edit replaced a block of `buildCharterVessel` between two comments. Exact error: `SyntaxError: Unexpected token 'export'` at `src/world/windwardModels.js:816`. Root cause: the replacement dropped the block's closing brace. Retry: restored the brace. Outcome: models build; the screenshot run that had failed was run again.
 - Reflection (last 10–20 entries): no three similar failures.
 
+### 2026-12-19 12:45 UTC — iPad memory check: Playwright click and pipe hangs
+- Task: browser check for the remembered light tour and the game's restart offer.
+- Iteration 1. Attempted approach: run the check piped through grep and tee. Exact error: no output after the 15-minute timeout. Root cause: the check's server child process kept the pipe open after the timeout killed the check, so grep never flushed. Retry reason: write output straight to a file and stop the server by process. Outcome: output readable.
+- Iteration 2. Exact error: `page.click: Timeout 30000ms exceeded ... scrolling into view if needed` on "Use Low graphics". Root cause: the software-rendered game page keeps Playwright's click waiting on frames; the screenshot shows the button on screen. Retry reason: click by script, which runs the same handler. Outcome: 9/9 passed.
+- Reflection (last 10–20 entries): browser checks against the running 3D game under the software renderer have stalled Playwright's screenshot and click several times. No rule change proposed now; the "Long browser checks" rule covers reloads, not this.
+
 ### 2026-12-19 12:40 UTC — Orc Warrior and Orc Warlock
 - Task: add an Orc Warrior and an Orc Warlock modelled on the Orc Scout.
 - Iteration 1. Attempted approach: render the new models with no arm pose. Exact error (visual): the warlock's staff stuck out sideways and the warrior's axe went into the ground. Root cause: both weapons are tilted for a held pose, and the rig rests at zero. Retry reason: give both a rest pose in the rig (`REST` in `orc.js`), used by the codex and as the animation's start. Outcome: renders correct at rest, windup and strike.
