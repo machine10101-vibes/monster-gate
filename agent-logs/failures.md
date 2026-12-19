@@ -1,5 +1,10 @@
 # Verification failures
 
+### 2026-12-19 08:31 UTC · Volcanum dragon · iteration 2
+
+- Local WebGL smoke via Playwright failed with exit 127, `exec: /usr/lib/chromium/chromium: not found`. The installed launcher pointed to a missing binary. Retried with the available portable Chromium and SwiftShader to verify the actual Three.js materials. The browser drew all 209,656 triangles with no shader or page errors.
+- A preview read raced an unfinished render (`unable to open image 'after-front.png'`). Waited for the renderer to exit, then reviewed the completed image. Check that the render process has finished before reading comparison outputs.
+
 ### 2026-12-16 11:17 UTC · Rune armor · iteration 1
 
 - Tried the first sculpt on the standard torso and the existing metal shield mount. The clearance test reported a minimum Y of -12 instead of -9 in hundredths of a world unit. The guard test reported `gauntlet reaches 0.020617158029042085`.
