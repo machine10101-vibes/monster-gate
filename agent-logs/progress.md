@@ -5974,3 +5974,13 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - Owner follow-ups:
   - AGENTS.md rule proposed in `failures.md` ("grep `tests/` for a skill id before changing a pose"): waiting for approval, not applied.
   - PR #684 (fishing vessel) is still open and unmerged; main gained related Windward fleet work (#693, #704), so it may need updating first.
+
+## 2026-12-19 — Release: Orc Warrior and Orc Warlock item drops (#709)
+- Owner said "Merge publish and deploy if necessary".
+- Main moved three times while the checks ran (#704/#706, #707/#710, #705/#711/#712), so the branch was merged with main four times; each time only `agent-logs/progress.md` conflicted (new entries at the end, both kept). After the last merge: `npm test` 2322/2322 on the earlier round and 2332 pass on the last, build ok, smoke ok.
+- PR #709: `test-and-build` and `verify` passed on the final head. Squash-merged as `1551eca4`.
+- On main: "Build and publish GitHub Pages" run 50501005133 and "World 1 production verification" run 50501005167 passed.
+- Database: migration `world_reward_orc_warband_gear` applied to the Supabase project (no newer migration touched `grant_world_reward`; the only newer one applied was `exchange_belt_potions`, unrelated). It adds `orcgreataxe` and `felskullstaff` to the gear World 1 may grant.
+- World 1: Render deploy `dep-dcj9n7uq1p3s73fng9b0` on `d9ad4a37` (includes `1551eca4`) is live; `/healthz` reports build `d9ad4a3776b6`.
+- No edge function change.
+- Not checked live: a real drop on World 1 (1% weapon rolls, so a live check needs many kills), and monstergate.online itself (not reachable from this session).
