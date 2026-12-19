@@ -15,6 +15,13 @@ import { trackVisit } from './visit.js';
 import { mountTour } from './tour.js';
 
 export async function bootLanding(root = typeof document !== 'undefined' ? document : null, deps = {}) {
+  // This script reaches the page twice: as the page's module script, and as one plain file (/landing-classic.js)
+  // that the page's guard loads when the module will not start. Whichever comes first runs; the other does nothing.
+  const host = deps.window || (typeof window !== 'undefined' ? window : null);
+  if (host) {
+    if (host.__mgLandingStarted) return { forwarded: false, tour: false, already: true };
+    host.__mgLandingStarted = true;
+  }
   if (forwardRootToPlay(deps.location || (typeof location !== 'undefined' ? location : null))) {
     return { forwarded: true };
   }
