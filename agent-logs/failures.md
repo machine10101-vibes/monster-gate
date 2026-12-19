@@ -2545,3 +2545,13 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Small failure while building it: my new test left one tour unstopped, its timers kept Node running, and the test run hung (killed; the test now stops it).
 - Reflection (last 10–20 entries): three similar failures, all the same device: the iPad landing (stale copy, refused module file, restart). Common cause: fixing from a reproduction here before the device itself had said what went wrong. Suggestion for owner approval: add to `agent-logs/team-workflow.md` that a bug seen on one real device we cannot test gets a report line to World 1's log in the first fix, and the fix is named a cause only once that report has been read.
 - Owner decision, 2026-12-19: approved ("Add the rule") and added to `agent-logs/team-workflow.md` ("Bugs on one device we cannot test").
+
+## 2026-12-19T12:04Z — Release note appended under another entry's heading (second time)
+
+- Task: "Merge and publish" for #688 (character window on phones), release-note step.
+- Iteration: 1.
+- Approach: appended the release bullets to the end of `agent-logs/progress.md` on a fresh branch from main.
+- Exact error: no error. After merging (#690), the bullets sat under "Release: the tour starts light after a page restart… (#686)", because main had gained other entries after this task's own section. The same thing happened earlier today with the #655 note.
+- Root cause: a bare bullet list appended to the end of a shared log attaches to whatever heading is last. Other sessions keep adding entries to main.
+- Retry: #691 gave the bullets their own "## … Release: … (#688)" heading. Pages and World 1 runs passed for both merges.
+- Outcome: fixed. From now on, every release note starts with its own `## <date> — Release: … (#PR)` heading, never as bullets under an earlier section.
