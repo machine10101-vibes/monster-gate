@@ -1816,7 +1816,8 @@ GEAR.push(...LEGEND_SWORDS.map((s) => ({
 /**
  * Mounts as gear. Each riding mount (src/data/mounts.js holds its level, pace and price) is a piece the hunter
  * carries in the bag and wears in the Mount slot; the one in the slot is the one the Mount key calls. A mount is
- * bound to its hunter: it cannot be traded, sold, dropped or disenchanted (`bound`). It gives no defense.
+ * bound to its hunter by default (`bound`: never traded or listed; the guild master can change that in the Balance tab,
+ * src/data/market.js itemBound). A mount is never sold to a merchant, dropped or disenchanted. It gives no defense.
  */
 const mountPiece = (mount, name, desc) => ({ id: `${mount}mount`, type: 'armor', slot: 'mount', mount, name, monster: 'stable', found: true, bound: true, recipe: {}, desc });
 GEAR.push(
@@ -1835,7 +1836,6 @@ export const gearById = (id) => GEAR.find((g) => g.id === id);
 /** A riding mount carried as gear: worn in the Mount slot. */
 export const isMountGear = (g) => g?.type === 'armor' && g.slot === 'mount';
 /** Gear that stays with its hunter: it cannot be traded, sold, dropped or disenchanted. */
-export const isBoundGear = (g) => !!g?.bound;
 
 /**
  * Gathering tools forged as gear (every metal's pickaxe and hatchet). They live in the bag's Tools tab with the

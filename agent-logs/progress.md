@@ -5536,6 +5536,28 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
   - The owner's iPad. Its next load should either start the page or send a `landing-missing` line with per-file results to World 1's log.
   - The live site in a browser: monstergate.online is not reachable from this session.
 
+
+## 2026-12-19 — Admin Balance page: bound or tradeable, per item, with a check box
+
+- Request: "make it so the admin can make items bound to the hunter or tradeable with the toggle of a check mark box … add this function to the balance page for now".
+- Branch `claude/hunter-enchantment-system-dmd2ji`. Not merged, not published.
+- What changed:
+  1. `supabase/functions/_shared/statBounds.js`: a new `bound` section of the balance document, `{ gear, material, good: { <id>: true | false } }` (`cleanBound`, counted and described in the change log).
+  2. `src/data/market.js`: `tradeable(kind, id)` now reads the bound rule when asked (`itemBound`): the guild master's choice, else the game's own rule (mounts and starter gear bound, everything else tradeable). The knife, session goods and debug ids never change hands. `TRADE_ITEMS` lists everything that could; `tradeableItems()` what may now; `tradeInfo` keeps names for old listings.
+  3. `src/data/statOverrides.js`: `applyBound` marks each chosen item (`boundSet`), undone with every other override. Every game and World 1 apply the same document, so trade, the Exchange and shared ground drops follow one list.
+  4. `server/market.js`: a listing bound after it was made cannot be bought (`market_bound`, also for crypto quotes); its seller can cancel it. Listings carry `bound`.
+  5. `src/admin/balance.js`: a "Bound or tradeable" sheet. Every item (948: 702 gear, 118 parts, 128 goods) has a Bound check box in its row and in its editor, and filters for kind and Bound only / Tradeable only. "Bind all shown" and "Make all shown tradeable" apply to the filtered list. Each item has a reset to its default. A full reset keeps these choices.
+  6. Mount-only rules now key on the Mount slot, not on "bound": a mount is never sold to a merchant, dropped or disenchanted, whatever its trade setting. Gear the admin binds can still be sold to a merchant, dropped (only its owner sees it on the ground) and disenchanted. A mount made tradeable leaves its hunter only through a trade or listing World 1 accepted (`releaseCrafted(id, { transfer: true })`).
+  7. Account-paid mounts are recorded once given (`mounts.claimed`, kept by World 1's save check). A paid mount traded away is not handed back at the next login; one bought again in the pay window is.
+  8. Tooltips and the bag say "Bound to this hunter: it cannot be traded or listed on the Exchange." from the live rule.
+- Tests: new `tests/item-bound.test.js` (5) and `server/tests/item-bound.test.js` (1: a real World 1 refuses to list, buy or trade a bound helm and trades a tradeable horse). Tests updated for renamed exports and the reset list: `tests/exchange.test.js`, `tests/mount-gear.test.js`, `tests/balance-reset-keeps-placements.test.js`, `tests/skill-settings.test.js`.
+- Verification (12:05 UTC, final tree): `npm test` 2283/2283 (client and server); `npm run build` ok; `npm run test:persistence` 62/62; `node server/scripts/smoke.mjs` ok.
+- Browser checks (`agent-logs/item-bound/`):
+  - Admin sheet against a stubbed admin function, 1280 and 390 wide. No page errors and no sideways scroll on either. Unticking the Alpha Warhorse, ticking Budgescale Helm in the editor and "Bind all shown" on copper ore gave 3 unsaved changes. The confirm read them in plain words, and the save sent `{ gear: { alphamount: false, budgehelm: true }, good: { copper_ore: true } }`. Bound only then lists 33 items.
+  - Two hunters on a local World 1 with the bay horse made tradeable and Budgescale Helm bound. World 1 and both games applied the list. Ann's trade window offered only the horse, and Bea saw it. After both accepted twice, the horse left Ann (her Mount slot is empty; the mount button says she has none) and arrived with Bea, who rode it. Ann's screen shows Bea on the horse. A helm sent by hand was dropped by World 1.
+- Not checked: the live admin page behind sign-in; a real save through the deployed admin function; the Exchange window in a browser (covered by the server test).
+- Publish needs when asked: Pages, a World 1 deploy (`server/market.js` and shared `src/data` changed), and a redeploy of the `admin` edge function. That function sanitizes saves with `statBounds.js`, so until it is redeployed a save drops the `bound` section, and the page says the admin service needs updating.
+
 ## 2026-12-19 — Landing on the owner's iPad, third fix: a tour that restarts the page (published as #686, release below)
 - Report after #683 went live: "The landing page seems to load all the way then entering the landing page for a second but it just flashes back to the gate loading".
 - Evidence:

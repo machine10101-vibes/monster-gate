@@ -12,6 +12,12 @@
  * also make the current numbers the new defaults: they are kept in the document's `defaults` layer and a reset goes
  * back to them. There is no separate "original": the default is the only number to go back to.
  *
+ * The "Bound or tradeable" sheet lists every item that could change hands (gear, monster parts, bag goods) with a
+ * check box: ticked, the item is bound to its hunter (never traded, listed on the Exchange or shared on the ground);
+ * clear, it is tradeable. An item left alone keeps the game's own rule (mounts and starter gear bound, the rest
+ * tradeable). The choice is saved in the document's `bound` section (statBounds.js cleanBound) and applied by the game
+ * and World 1 (src/data/statOverrides.js, src/data/market.js itemBound).
+ *
  * This screen owns its own DOM (it is never redrawn behind the master's back), so an edit in progress survives
  * the ledger's live refresh.
  */
@@ -25,9 +31,12 @@ const SECTIONS = [
   ['monsters', 'Monsters'],
   ['gear', 'Gear'],
   ['drops', 'Drops'],
+  ['trade', 'Bound or tradeable'],
   ['gaps', 'Gaps'],
 ];
-const NOUN = { monsters: 'monster', gear: 'gear', drops: 'monster' };
+const NOUN = { monsters: 'monster', gear: 'gear', drops: 'monster', trade: 'item' };
+/** The kinds of item on the Bound or tradeable sheet, as the guild master reads them. */
+const TRADE_KIND = { gear: 'Gear', material: 'Monster part', good: 'Bag good' };
 
 let catalogPromise = null;
 function loadCatalog() {
@@ -38,12 +47,13 @@ function loadCatalog() {
       import('../../server/content.js'),
       import('../data/gathering.js'),
       import('../data/statOverrides.js'),
+      import('../data/market.js'),
       // The game's own thumbnails. Without them the cards keep a letter, so the sheet still works.
       import('../ui/catalog.js').catch((err) => {
         console.warn('balance: 3D thumbnails unavailable', err);
         return null;
       }),
-    ]).then(([cat, mon, srv, gathering, overrides, thumbs]) => {
+    ]).then(([cat, mon, srv, gathering, overrides, market, thumbs]) => {
       const defs = mon.DEFS;
       const sheet = describeBalance(defs);
       const monsters = cat.MONSTERS.map((m) => {
@@ -116,7 +126,18 @@ function loadCatalog() {
         for (const [id, g] of list) rawItems.push({ id, name: g.name || id, group: GOOD_GROUP[kind] || kind, thumb: { kind: 'good', id } });
       }
       const itemNames = Object.fromEntries(rawItems.map((r) => [r.id, r.name]));
-      return { monsters, gear, drops, gaps: sheet.gaps, thumbs, setNames, rawItems, itemNames };
+      // Everything that could change hands. `base` is the game's own rule: true = bound to its hunter.
+      const trade = market.TRADE_ITEMS.map((t) => ({
+        id: `${t.kind}:${t.id}`,
+        kind: t.kind,
+        item: t.id,
+        name: t.name,
+        sub: [TRADE_KIND[t.kind], t.subLabel].filter(Boolean).join(' · '),
+        mount: t.kind === 'gear' && cat.gearById(t.id)?.slot === 'mount',
+        thumb: t.kind === 'gear' ? thumbOfGear(cat.gearById(t.id)) : { kind: t.kind, id: t.id },
+        base: market.boundByDefault(t.kind, t.id),
+      }));
+      return { monsters, gear, drops, trade, gaps: sheet.gaps, thumbs, setNames, rawItems, itemNames };
     });
   }
   return catalogPromise;
@@ -165,7 +186,7 @@ export async function mountBalance(stage, session) {
   }
   const focusId = stage.dataset.balanceFocus || '';
   delete stage.dataset.balanceFocus;
-  const ui = { section: 'monsters', q: '', type: 'all', kind: 'all', sort: 'level', band: 'all', changedOnly: false, gapsOnly: false, shown: PAGE, sel: {}, pane: 'list', saving: false, message: '', error: '', recPick: '', recQ: '' };
+  const ui = { section: 'monsters', tradeKind: 'all', tradeShow: 'all', q: '', type: 'all', kind: 'all', sort: 'level', band: 'all', changedOnly: false, gapsOnly: false, shown: PAGE, sel: {}, pane: 'list', saving: false, message: '', error: '', recPick: '', recQ: '' };
   let saved = sanitizeStatOverrides(server.overrides);
   let version = Number(server.version) || 0;
   let log = server.log || [];
@@ -189,8 +210,23 @@ export async function mountBalance(stage, session) {
    * document but are not numbers, so resetting or restoring the numbers here must keep them.
    */
   /** How many numbers and recipes a document overrides, leaving placements out. */
-  const numbersIn = (doc) => countStatOverrides({ ...sanitizeStatOverrides(doc), spawns: null, resources: null, portals: null, xpRate: null, skills: null });
-  const placedOf = (doc) => Object.fromEntries(['spawns', 'resources', 'portals', 'xpRate', 'skills'].filter((k) => doc?.[k]).map((k) => [k, clone(doc[k])]));
+  const numbersIn = (doc) => countStatOverrides({ ...sanitizeStatOverrides(doc), spawns: null, resources: null, portals: null, xpRate: null, skills: null, bound: null });
+  const placedOf = (doc) => Object.fromEntries(['spawns', 'resources', 'portals', 'xpRate', 'skills', 'bound'].filter((k) => doc?.[k]).map((k) => [k, clone(doc[k])]));
+
+  /* ---------------------------- bound or tradeable ---------------------------- */
+  /** Whether an item will be bound after a save: the guild master's choice, else the game's own rule. */
+  const boundNow = (c) => draft.bound?.[c.kind]?.[c.item] ?? c.base;
+  const boundEdited = (c) => typeof draft.bound?.[c.kind]?.[c.item] === 'boolean';
+  const boundWord = (on) => (on ? 'Bound to the hunter' : 'Tradeable');
+  /** Bind an item or make it tradeable. A choice equal to the game's own rule is no edit. */
+  function setBound(c, on) {
+    draft.bound = draft.bound || {};
+    const row = (draft.bound[c.kind] = draft.bound[c.kind] || {});
+    if (on === c.base) delete row[c.item];
+    else row[c.item] = on;
+    if (!Object.keys(row).length) delete draft.bound[c.kind];
+  }
+  const tradeCard = (key) => cat.trade.find((c) => c.id === key);
 
   /* -------------------------------- recipes -------------------------------- */
   const itemName = (id) => cat.itemNames[id] || cat.drops.flatMap((d) => d.rows).find((r) => r.item === id)?.name || id;
@@ -233,6 +269,7 @@ export async function mountBalance(stage, session) {
 
   /** How many numbers of this card are edited right now. */
   function editsOf(card) {
+    if (ui.section === 'trade') return boundEdited(card) ? 1 : 0;
     if (ui.section === 'drops') return Object.keys(draft.drops?.[card.id] || {}).length + Object.keys(draft.gearDrops?.[card.id] || {}).length;
     const recipe = ui.section === 'gear' && draft.recipes?.[card.id] ? 1 : 0;
     return Object.keys(rowDraft(ui.section, card.id)).length + recipe;
@@ -262,6 +299,7 @@ export async function mountBalance(stage, session) {
   const monsterNow = (c, f) => rowDraft('monsters', c.id)[f] ?? rowDefault('monsters', c.id)[f] ?? c.base[f];
   /** The card's stat line, from the numbers in force now (edit, else default), never the built-in ones. */
   const scanOf = (c) => {
+    if (ui.section === 'trade') return `${boundWord(boundNow(c))}${boundEdited(c) ? '' : ' (default)'}`;
     if (ui.section === 'gear') {
       if (c.base.dmg != null) return `${fmt(gearNow(c, 'dmg'))} dmg`;
       if (c.base.def != null) return `${fmt(gearNow(c, 'def'))} def`;
@@ -318,6 +356,8 @@ export async function mountBalance(stage, session) {
     const list = (cat[ui.section] || []).filter((c) => {
       if (ui.section === 'gear' && ui.type !== 'all' && c.type !== ui.type) return false;
       if (ui.section === 'gear' && ui.kind !== 'all' && c.sub !== ui.kind) return false;
+      if (ui.section === 'trade' && ui.tradeKind !== 'all' && c.kind !== ui.tradeKind) return false;
+      if (ui.section === 'trade' && ui.tradeShow !== 'all' && boundNow(c) !== (ui.tradeShow === 'bound')) return false;
       if ((ui.section === 'monsters' || ui.section === 'drops') && ui.band !== 'all' && bandOf(c) !== ui.band) return false;
       if (q && !blobOf(c).toLowerCase().includes(q)) return false;
       if (ui.changedOnly && !editsOf(c) && !defaultsOf(c)) return false;
@@ -396,6 +436,7 @@ export async function mountBalance(stage, session) {
     if (!list.length) return `<p class="empty">${ui.changedOnly ? 'Nothing is changed here yet.' : 'Nothing matches.'}</p>`;
     const body = list.slice(0, ui.shown).map((c) => {
       const n = editsOf(c);
+      if (ui.section === 'trade') return tradeRowHtml(c, c.id === sel.id, n);
       return `<button type="button" class="bal-card${c.id === sel.id ? ' on' : ''}" data-bal="pick" data-id="${esc(c.id)}">
         ${thumbHtml(c.thumb, c.name, 96)}
         <span class="bal-card-text"><b>${esc(c.name)}</b><small>${esc(subOf(c))}</small>${scanOf(c) ? `<small class="bal-scan">${esc(scanOf(c))}</small>` : ''}</span>
@@ -405,6 +446,34 @@ export async function mountBalance(stage, session) {
     }).join('');
     const more = list.length > ui.shown ? `<button type="button" class="act bal-more-btn" data-bal="more">Show more (${list.length - ui.shown} left)</button>` : '';
     return `${body}${more}<p class="bal-count">${Math.min(ui.shown, list.length)} of ${list.length}</p>`;
+  }
+
+  /** A row of the Bound or tradeable sheet: the card, and its check box beside it (ticked = bound). */
+  function tradeRowHtml(c, on, n) {
+    const bound = boundNow(c);
+    return `<div class="bal-bound-row${bound ? ' is-bound' : ''}">
+        <button type="button" class="bal-card${on ? ' on' : ''}" data-bal="pick" data-id="${esc(c.id)}">
+          ${thumbHtml(c.thumb, c.name, 96)}
+          <span class="bal-card-text"><b>${esc(c.name)}</b><small>${esc(c.sub)}</small><small class="bal-scan">${esc(scanOf(c))}</small></span>
+          <span class="bal-badge" ${n ? '' : 'hidden'}>${n ? 'edited' : ''}</span>
+        </button>
+        <label class="bal-bound-wrap" title="Ticked: bound to the hunter. Clear: tradeable."><input type="checkbox" class="bal-bound" data-id="${esc(c.id)}" ${bound ? 'checked' : ''} aria-label="${esc(c.name)} bound to the hunter" /><span>Bound</span></label>
+      </div>`;
+  }
+
+  /** After a check box changes: that item's row, the editor if it is open on it, and the save bar. */
+  function refreshTrade(c) {
+    const box = root.querySelector(`.bal-bound[data-id="${cssId(c.id)}"]`);
+    const row = box?.closest('.bal-bound-row');
+    if (row) {
+      row.classList.toggle('is-bound', boundNow(c));
+      const scan = row.querySelector('.bal-scan');
+      if (scan) scan.textContent = scanOf(c);
+    }
+    for (const el of root.querySelectorAll(`.bal-bound[data-id="${cssId(c.id)}"]`)) el.checked = boundNow(c);
+    if (ui.sel.trade === c.id) drawDetail();
+    refreshBadges(c);
+    drawSave();
   }
 
   /* --------------------------------- editor --------------------------------- */
@@ -515,6 +584,19 @@ export async function mountBalance(stage, session) {
     }).join('');
   }
 
+  function tradeDetailHtml(card, head) {
+    const bound = boundNow(card);
+    const mountNote = card.mount ? '<p class="bal-lore">A mount is never sold to a merchant, dropped or disenchanted, whichever you choose here.</p>' : '';
+    return `${head}
+      <label class="bal-bound-big${bound ? ' is-bound' : ''}"><input type="checkbox" class="bal-bound" data-id="${esc(card.id)}" ${bound ? 'checked' : ''} /> <b>Bound to the hunter</b></label>
+      <p class="bal-reqline">${esc(bound
+        ? 'Bound: it stays with the hunter who has it. It cannot be traded, listed on the Exchange, or picked up by another hunter when dropped.'
+        : 'Tradeable: hunters can trade it, list it on the Exchange, and drop it for another hunter to pick up.')}</p>
+      <p class="bal-built">Default: ${esc(boundWord(card.base))} (the game's own rule).${boundEdited(card) ? ' Changed here.' : ''}</p>
+      ${mountNote}
+      <p class="empty">Saved changes reach World 1 and every game within about a minute. Listings already on the Exchange for an item you bind can no longer be bought; their sellers can cancel them to take the item back.</p>`;
+  }
+
   function detailHtml() {
     if (ui.section === 'gaps') return '<p class="empty">Each line is something the catalog does not finish. Open it to see that creature, drop, or piece.</p>';
     const card = (cat[ui.section] || []).find((c) => c.id === ui.sel[ui.section]);
@@ -529,10 +611,11 @@ export async function mountBalance(stage, session) {
           <div class="bal-hero-acts">
             <button type="button" class="act quiet" data-bal="step" data-v="-1" ${at <= 0 ? 'disabled' : ''}>Previous</button>
             <button type="button" class="act quiet" data-bal="step" data-v="1" ${at < 0 || at >= order.length - 1 ? 'disabled' : ''}>Next</button>
-            <button type="button" class="act" data-bal="make-default" ${n ? '' : 'disabled'} title="Keep these numbers as this ${NOUN[ui.section]}'s defaults">Make these the new default</button>
+            ${ui.section === 'trade' ? '' : `<button type="button" class="act" data-bal="make-default" ${n ? '' : 'disabled'} title="Keep these numbers as this ${NOUN[ui.section]}'s defaults">Make these the new default</button>`}
             <button type="button" class="act quiet" data-bal="reset-row" ${n ? '' : 'disabled'}>Reset to default</button>
           </div></div>
       </div>`;
+    if (ui.section === 'trade') return tradeDetailHtml(card, head);
     if (ui.section === 'drops') {
       const parts = card.rows.filter((r) => r.section === 'drops');
       const gearRows = card.rows.filter((r) => r.section === 'gearDrops');
@@ -578,6 +661,12 @@ export async function mountBalance(stage, session) {
    * "gear.orcblade.reqLevel: default -> 30". Lines it does not know (spawns, resources, portals) stay as they are.
    */
   function readable(line) {
+    const bd = /^bound\.(gear|material|good)\.([a-z0-9_]+): (\w+) -> (\w+)$/.exec(String(line));
+    if (bd) {
+      const card = tradeCard(`${bd[1]}:${bd[2]}`);
+      const word = (w) => (w === 'default' ? `${boundWord(card?.base ?? false)} (default)` : w === 'bound' ? 'Bound to the hunter' : 'Tradeable');
+      return `${card?.name || bd[2]} (${TRADE_KIND[bd[1]]}) · ${word(bd[3])} → ${word(bd[4])}`;
+    }
     const x = /^xpRate: (.+)x -> (.+)x$/.exec(String(line));
     if (x) return `Skill XP rate: ${x[1]}× → ${x[2]}×${Number(x[2]) > 1 ? ' (double XP on)' : ' (double XP off)'}`;
     const r = /^(defaults\.)?recipes\.([a-z0-9_]+): (.+) -> (.+)$/.exec(String(line));
@@ -657,18 +746,29 @@ export async function mountBalance(stage, session) {
     const kind = kinds.length
       ? `<select id="bal-kind" aria-label="Gear kind"><option value="all"${ui.kind === 'all' ? ' selected' : ''}>All kinds</option>${kinds.map((k) => `<option value="${esc(k)}"${ui.kind === k ? ' selected' : ''}>${esc(k)}</option>`).join('')}</select>`
       : '';
+    const tradeTabs = ui.section === 'trade'
+      ? pick('trade-kind', 'Items', [['all', 'All'], ['gear', 'Gear'], ['material', 'Monster parts'], ['good', 'Bag goods']].map(([id, label]) => {
+        const n = id === 'all' ? cat.trade.length : cat.trade.filter((c) => c.kind === id).length;
+        return [id, `${label} (${n})`];
+      }), ui.tradeKind)
+        + pick('trade-show', 'Show', [['all', 'Bound and tradeable'], ['bound', 'Bound only'], ['tradeable', 'Tradeable only']], ui.tradeShow)
+      : '';
+    const tradeBulk = ui.section === 'trade'
+      ? `<span class="bal-bulk"><button type="button" class="act quiet" data-bal="bound-all" data-v="1">Bind all shown</button>
+        <button type="button" class="act quiet" data-bal="bound-all" data-v="0">Make all shown tradeable</button></span>`
+      : '';
     const sort = ui.section === 'monsters' || ui.section === 'gear'
       ? `<select id="bal-sort" aria-label="Sort">${(ui.section === 'monsters'
         ? [['level', 'Level'], ['hp', 'Health'], ['dmg', 'Damage'], ['gold', 'Gold'], ['name', 'Name']]
         : [['', 'Catalog order'], ['name', 'Name'], ['power', 'Power'], ['smith', 'Smithing'], ['req', 'Requirement level']]
       ).map(([id, label]) => `<option value="${id}"${ui.sort === id ? ' selected' : ''}>${label}</option>`).join('')}</select>`
       : '';
-    return `<div class="bal-seg">${tabs}${bandTabs}${gearTabs}</div>
+    return `<div class="bal-seg">${tabs}${bandTabs}${gearTabs}${tradeTabs}</div>
       <input id="bal-q" type="search" placeholder="Search name, part, habitat…" value="${esc(ui.q)}" autocomplete="off" spellcheck="false" aria-label="Search" />
       ${kind}
       ${sort}
       <label class="bal-check"><input id="bal-changed" type="checkbox" ${ui.changedOnly ? 'checked' : ''} /> Changed only</label>
-      <label class="bal-check"><input id="bal-gaps" type="checkbox" ${ui.gapsOnly ? 'checked' : ''} /> Missing only</label>`;
+      ${ui.section === 'trade' ? tradeBulk : `<label class="bal-check"><input id="bal-gaps" type="checkbox" ${ui.gapsOnly ? 'checked' : ''} /> Missing only</label>`}`;
   }
 
   function draw() {
@@ -737,6 +837,12 @@ export async function mountBalance(stage, session) {
       ui.type = value;
       const still = ui.type === 'all' || cat.gear.some((g) => g.type === ui.type && g.sub === ui.kind);
       if (!still) ui.kind = 'all';
+    } else if (act === 'trade-kind') {
+      if (!['all', 'gear', 'material', 'good'].includes(value)) return;
+      ui.tradeKind = value;
+    } else if (act === 'trade-show') {
+      if (!['all', 'bound', 'tradeable'].includes(value)) return;
+      ui.tradeShow = value;
     } else if (act === 'section') {
       if (!SECTIONS.some(([id]) => id === value)) return;
       ui.section = value;
@@ -752,6 +858,15 @@ export async function mountBalance(stage, session) {
     const el = event.target;
     if (el.tagName === 'SELECT' && el.dataset.bal) {
       choose(el.dataset.bal, el.value);
+      return;
+    }
+    if (el.classList.contains('bal-bound')) {
+      const card = tradeCard(el.dataset.id);
+      if (!card) return;
+      setBound(card, el.checked);
+      ui.message = '';
+      ui.error = '';
+      refreshTrade(card);
       return;
     }
     if (el.id === 'bal-q') {
@@ -862,6 +977,8 @@ export async function mountBalance(stage, session) {
   });
 
   root.addEventListener('click', async (event) => {
+    // A Bound check box toggles on its own (the input handler keeps the draft); it never opens the card.
+    if (event.target.closest('.bal-bound-wrap, .bal-bound-big')) return;
     const btn = event.target.closest('[data-bal]');
     if (!btn || btn.tagName === 'SELECT') return;
     event.stopPropagation();
@@ -939,6 +1056,23 @@ export async function mountBalance(stage, session) {
       drawList();
       drawDetail();
       drawSave();
+    } else if (act === 'bound-all') {
+      const on = btn.dataset.v === '1';
+      const list = cards();
+      if (!list.length) return;
+      if (!confirm(`${on ? 'Bind' : 'Make tradeable'} all ${list.length} item${list.length === 1 ? '' : 's'} shown? Save to make it live.`)) return;
+      for (const c of list) setBound(c, on);
+      ui.message = `${list.length} item${list.length === 1 ? '' : 's'} ${on ? 'bound to the hunter' : 'made tradeable'}. Save to make it live.`;
+      ui.error = '';
+      drawList();
+      drawDetail();
+      drawSave();
+    } else if (act === 'reset-row' && ui.section === 'trade') {
+      const card = tradeCard(ui.sel.trade);
+      if (!card) return;
+      setBound(card, card.base);
+      refreshTrade(card);
+      drawList();
     } else if (act === 'reset-row') {
       const id = ui.sel[ui.section];
       for (const sec of sectionsOf()) if (draft[sec]) delete draft[sec][id];
@@ -1008,7 +1142,7 @@ export async function mountBalance(stage, session) {
       ui.message = '';
       draw();
     } else if (act === 'reset-all') {
-      if (!confirm('Clear every override, so each number and recipe goes back to its default? Placed spawn points, resource nodes and portals are kept. Save to make it live.')) return;
+      if (!confirm('Clear every override, so each number and recipe goes back to its default? Placed spawn points, resource nodes, portals and the bound or tradeable choices are kept. Save to make it live.')) return;
       draft = { ...placedOf(draft), monsters: {}, gear: {}, drops: {}, gearDrops: {}, recipes: {}, defaults: draft.defaults || {} };
       draw();
     } else if (act === 'save') {

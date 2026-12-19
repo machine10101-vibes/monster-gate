@@ -6,6 +6,7 @@ import { gearReqs } from '../data/gearReq.js';
 import { PROC_MONSTER, procLine } from '../data/rareProcs.js';
 import { enchantLine } from '../data/enchanting.js';
 import { mountFacts } from '../data/mounts.js';
+import { boundLine } from '../data/market.js';
 
 /**
  * The hover card for an item: name in its quality colour, then one fact per line, the way a
@@ -69,8 +70,10 @@ export function gearTipLines(g, progress = null) {
   }
   if (g.bosses) out.push(line(`Forged from: ${g.bosses.map((id) => monsterName(id) || id).join(', ')}`, 'src'));
   else if (Object.keys(g.recipe || {}).length) out.push(line(from ? `Forged from: ${from}` : 'Forged by a smith', 'src'));
-  if (g.bound) {
-    out.push(line('Bound to this hunter: it cannot be traded, sold or dropped.', 'src'));
+  const bound = boundLine('gear', g.id);
+  if (bound) out.push(line(bound, 'src'));
+  if (g.slot === 'mount') {
+    out.push(line('A mount is never sold, dropped or disenchanted.', 'src'));
     return out;
   }
   const price = gearSalePrice(g);
@@ -123,6 +126,8 @@ export function specTip(spec, name, n = 1, progress = null) {
   if (spec?.kind === 'material') lines.push(line('Monster part'));
   if (info?.heal) lines.push(line(`Restores ${healText(info.heal)}`, 'good'));
   if (info?.desc) lines.push(line(`"${info.desc}"`, 'lore'));
+  const bound = spec?.kind === 'material' || spec?.kind === 'good' ? boundLine(spec.kind, spec.id) : '';
+  if (bound) lines.push(line(bound, 'src'));
   if (n > 1) lines.push(line(`You have ${n}`, 'dim'));
   if (info?.price) lines.push(line(`Sell Price: ${info.price} gold`));
   return { name: name || info?.name || 'Item', quality: 'plain', lines };
