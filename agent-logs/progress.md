@@ -5391,3 +5391,19 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
   - Short effects already running when a hunter walks into view (for example Thousand Cuts): they are not replayed, only lasting zones are.
   - The pet's pounce start ring is still drawn only on the owner's screen.
 - Rule change approved by the owner ("Yes", 2026-12-19): `agent-logs/team-workflow.md` has a new "Long browser checks" section (frozen copy or build, HMR off, no source edits during a run, one browser check at a time). Recorded under the matching entry in `agent-logs/failures.md`.
+
+## 2026-12-19 — Release: landing guard (#675) and other hunters' zones and spent poison (#677)
+- Request: "Merge and publish". Both branches that were waiting were published, the landing fix first.
+- #675 Landing: never a pulsing Gate with no loader and nothing loading. Rebased onto main `5ac4a84b` (log files conflicted; both sides kept). Re-verified: build ok, `npm test` 2250/2250, `cd server && npm test` 282/282, smoke ok, quest check exit 0. CI test-and-build and verify passed. Squash-merged as `71c2cb08`.
+  - On main: "Build and publish GitHub Pages" (run 50469847263) and "World 1 production verification" (run 50469847260) passed.
+  - First real run of the new publish step, read from `gh-pages` commit `ed745b0e`: `version.json` `71c2cb0`; `assets/.build-files` lists 102 files and `assets/` holds 129, so 27 files of the previous build were kept (two `cloud-*.js` and two `visit-*.js` are there). The published `index.html` has `id="hero-tour-load"`, `mg-build` `71c2cb0` and the World 1 address in the guard.
+  - No server change: World 1 not deployed for this one.
+- #677 Show other hunters' lasting zones and spent poison on every screen (with the approved "Long browser checks" rule). Rebased onto `71c2cb08` (log files conflicted again; both kept). Re-verified: build ok, `npm test` 2258/2258, server 282/282, smoke ok, quest check exit 0. CI test-and-build and verify passed. Squash-merged as `b3a31e8a`.
+  - On main: Pages (run 50470909461) and World 1 production verification (run 50470909446) passed.
+  - World 1 (Render `srv-dbt3p35g1s2s738mel8g`): deploy `dep-dcj53bugekts738poo3g` started 09:43:11Z, live 09:45:12Z. `/healthz` at 09:45:17Z: `ok:true`, build `b3a31e8a0c66` (was `abd4a4c86b6a`), 0 players before and after.
+- Later the same hour main moved to `3f1c0be3` (#676, another session). `gh-pages` commit `42ea271c` reads `version.json` `3f1c0be`, which contains both merges; its `assets/` holds 130 files for 102 listed.
+- Not checked after release:
+  - The live site in a browser (monstergate.online is not reachable from this session) and a real iPad or Safari.
+  - Two hunters on live World 1 seeing each other's zones.
+  - Any `landing-` line in World 1's client-error log: none expected until a visitor hits a missing file.
+
