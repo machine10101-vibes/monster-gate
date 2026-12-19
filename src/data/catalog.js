@@ -438,6 +438,14 @@ export const MONSTERS = [
     desc: 'A tusked scout in hide and fur. They keep to their camp and the ground around it, and they swing a notched blade.',
   },
   {
+    id: 'orcwarrior', name: 'Orc Warrior', level: 6, temper: 'Brutal', style: 'Melee', habitat: 'The orc camps: northwest Brookside, and Ashfang, Emberjaw and Sandtusk in Casindora',
+    desc: 'The biggest orc in the camp, in a horned iron helm, spiked pauldrons and a breastplate scored with red claw marks. He hefts a great axe in both hands, brings it right up over his head and down in one heavy chop that knocks hunters back. He is slow to swing, so step out of the marked line.',
+  },
+  {
+    id: 'orcwarlock', name: 'Orc Warlock', level: 6, temper: 'Cunning', style: 'Ranged', habitat: 'The orc camps: northwest Brookside, and Ashfang, Emberjaw and Sandtusk in Casindora',
+    desc: 'A hooded orc in a violet robe, beast skulls on his shoulders and a ram-skull staff burning with fel fire. He keeps behind the scouts, gathers green fire in his free hand and throws it. The bolt flies where you stood when he let it go, so a step to the side or a roll dodges it.',
+  },
+  {
     id: 'darksycledragon', name: 'Darksycle Dragon', level: 7, temper: 'Calculating', style: 'Ranged', habitat: 'The cave in Southford, south of Oakhollow',
     desc: 'A graphite-scaled dragon with violet wings, a blue crystal crest and a glowing chest core. It hovers out of reach and hurls spinning crescents, then follows up with a homing gloom orb. Every so often it beats its wings and climbs high for about four seconds, raining crescents, gloom and crystal strikes from the air before diving at your position. Melee cannot reach it up there, so dodge the marked circles and use ranged attacks. Hit its wind-up hard to stagger it.',
   },

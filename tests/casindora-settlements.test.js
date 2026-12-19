@@ -49,9 +49,12 @@ test('every settlement sits inside one tile, clear of the other places, with a r
 });
 
 test('every settlement has its own people, each standing on the settlement and with something to say', () => {
-  // The orc war camps are hostile: orc scouts hold them (solo play), not townsfolk.
+  // The orc war camps are hostile: orc scouts, a warrior and a warlock hold them (solo play), not townsfolk.
   for (const p of ofKind('orc-camp')) assert.ok(!SETTLEMENT_FOLK[p.id], `${p.id} is a war camp`);
-  assert.match(src('../src/world/casindoraTowns.js'), /game\.spawner\.spawn\('orcscout'/);
+  const camps = src('../src/world/casindoraTowns.js');
+  assert.match(camps, /type = 'orcscout'/);
+  for (const type of ['orcwarrior', 'orcwarlock']) assert.match(camps, new RegExp(`'${type}'`));
+  assert.match(camps, /game\.spawner\.spawn\(posts\[k\]\.type/);
   for (const p of towns) {
     if (p.town === 'orc-camp') continue;
     const folk = SETTLEMENT_FOLK[p.id];

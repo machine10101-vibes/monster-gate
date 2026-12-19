@@ -202,10 +202,10 @@ export const ACT_09 = [
         journal: "Zugra Bonereader had a seat ready for me. Before she gives her word to the cyclopes she wants me to see what it is about: Sandtusk Camp, east of the village, where orcs who were Gor'Thrak folk three summers ago 'began to listen'. They will not talk. Fifteen, she says, before the rest fall back. Then I am to ask Krag Two-Axes what it cost." },
       { id: 'sandtusk-go', kind: 'visit', spot: 'sandtusk-camp', objective: 'Go east to Sandtusk Camp',
         journal: "Sandtusk Camp has the same hide roofs as Gor'Thrak, pitched in the same order. But nobody is cooking, nobody is mending anything, and every tent door faces west. The scouts on the palisade were not watching the dunes. They were listening to them." },
-      { id: 'sandtusk-scouts', kind: 'kill', types: ['orcscout'], count: 15, objective: 'Defeat 15 Orc Scouts at the raider camps',
+      { id: 'sandtusk-scouts', kind: 'kill', types: ['orcscout', 'orcwarrior', 'orcwarlock'], count: 15, objective: 'Defeat 15 orcs at the raider camps',
         lines: [
-          'The first scout came at me without a shout. Orcs shout. This one did not.',
-          'These are the same scouts as the camp at Brookside, at home. Same silence. Same way of looking past me.',
+          'The first of them came at me without a shout. Orcs shout. This one did not.',
+          'These are the same orcs as the camp at Brookside, at home: scouts, a warrior, a warlock. Same silence. Same way of looking past me.',
           'Another one down. He had Gor\'Thrak ironwork on his belt, well made, and not oiled in years.',
         ] },
       { id: 'krag-cousins', kind: 'talk', npc: 'cas_gorthrak_krag', objective: "Speak with Krag Two-Axes in Gor'Thrak",

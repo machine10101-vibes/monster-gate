@@ -1,0 +1,124 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import * as THREE from 'three';
+import { buildOrcScout, buildOrcWarrior, buildOrcWarlock } from '../src/entities/orc.js';
+import { Monster, LOCAL_ONLY_ONLINE, MONSTER_STATS } from '../src/entities/monsters.js';
+import { serverAnimState } from '../src/entities/serverAnim.js';
+import { FX } from '../src/engine/fx.js';
+import { FEL_BOLT, felBoltMs, felBoltStrikes } from '../src/data/orcWarband.js';
+import { MONSTERS } from '../src/data/catalog.js';
+import { STATS } from '../server/content.js';
+
+const meshes = (root) => {
+  const list = [];
+  root.traverse((o) => { if (o.isMesh) list.push(o); });
+  return list;
+};
+
+test('the warrior and the warlock are built on the scout\'s body, each with its own gear and poses', () => {
+  for (const [build, count] of [[buildOrcWarrior, 12], [buildOrcWarlock, 17]]) {
+    const a = build();
+    const b = build();
+    assert.notEqual(a.mat, b.mat);
+    const first = meshes(a.root);
+    const second = meshes(b.root);
+    assert.equal(first.length, count);
+    first.forEach((mesh, i) => {
+      assert.equal(mesh.geometry, second[i].geometry, 'copies share their meshes');
+      // The fel-lit parts (the warlock's eyes, rune, staff fire and orb) are drawn unlit; the rest takes the hit flash.
+      assert.ok(mesh.material === a.mat || mesh.material.isMeshBasicMaterial);
+      const box = new THREE.Box3().setFromObject(mesh, true);
+      assert.ok(!box.isEmpty() && [...box.min, ...box.max].every(Number.isFinite));
+    });
+    const lit = first.filter((mesh) => mesh.material !== a.mat).length;
+    assert.ok(build === buildOrcWarlock ? lit >= 4 : lit === 0, `fel-lit parts (${lit})`);
+    for (const k of ['body', 'head', 'cloth', 'armL', 'armR', 'elbowL', 'elbowR', 'legL', 'legR', 'kneeL', 'kneeR']) assert.ok(a.parts[k], k);
+    const weapon = a.parts.elbowR.getObjectByName('orcHand');
+    assert.ok(weapon && meshes(weapon).length, 'the weapon is in the right fist');
+    const rest = b.parts.elbowR.rotation.x;
+    assert.ok(rest < -0.5, 'it stands with its weapon held, not hanging straight down');
+    a.parts.elbowR.rotation.x = -0.1;
+    a.parts.head.rotation.y = 0.35;
+    assert.ok(b.parts.elbowR.rotation.x === rest && b.parts.head.rotation.y === 0, 'a pose stays on its own copy');
+  }
+  // The scout keeps its own blade, the others share one hand name for their great axe and staff.
+  assert.ok(buildOrcScout().parts.elbowR.getObjectByName('scoutHand'));
+  const lock = buildOrcWarlock();
+  assert.equal(lock.parts.orb.name, 'castOrb');
+  assert.equal(lock.parts.orb.parent, lock.parts.elbowL, 'the fel fire gathers in the free hand');
+  assert.equal(lock.parts.orb.visible, false);
+  assert.equal(buildOrcWarrior().parts.orb, null);
+});
+
+test('both new orcs are in the codex, on World 1, and drawn the same way as the scout there', () => {
+  for (const type of ['orcwarrior', 'orcwarlock']) {
+    const entry = MONSTERS.find((m) => m.id === type);
+    assert.ok(entry, `${type} is in the codex`);
+    assert.equal(entry.level, STATS[type].level);
+    assert.equal(MONSTER_STATS[type].hp, STATS[type].hp);
+    assert.equal(MONSTER_STATS[type].dmg, STATS[type].dmg);
+    assert.ok(LOCAL_ONLY_ONLINE.has(type), 'only World 1 spawns them online');
+    assert.equal(serverAnimState(type, 'windup'), 'windup');
+  }
+  assert.equal(serverAnimState('orcwarrior', 'attack'), 'bite');
+  assert.equal(serverAnimState('orcwarlock', 'attack'), 'cast');
+});
+
+test('the fel bolt strikes along its line and misses a hunter who stepped aside', () => {
+  assert.equal(felBoltMs(FEL_BOLT.speed), 1000);
+  assert.ok(felBoltStrikes(0, 0, 0, 8, 0, 8));
+  assert.ok(felBoltStrikes(0, 0, 0, 8, 0.8, 5), 'close to the line, on the way');
+  assert.ok(felBoltStrikes(0, 0, 0, 8, 0, 8 + FEL_BOLT.carry - 0.1), 'just past the point it was aimed at');
+  assert.ok(!felBoltStrikes(0, 0, 0, 8, FEL_BOLT.width + 0.3, 8), 'a step aside');
+  assert.ok(!felBoltStrikes(0, 0, 0, 8, 0, -1), 'behind the warlock');
+  assert.ok(!felBoltStrikes(0, 0, 0, 8, 0, 8 + FEL_BOLT.carry + 0.5), 'well past it');
+});
+
+const quiet = () => new Proxy({}, { get: () => () => {} });
+function screen() {
+  const fx = Object.assign(Object.create(FX.prototype), { particles: [] });
+  fx.telegraph = () => ({ mesh: new THREE.Object3D(), active: true });
+  fx.cancelTelegraph = () => {};
+  const vfx = new Proxy({}, { get: () => () => {} });
+  fx.vfx = vfx;
+  const shots = [];
+  return {
+    shots,
+    scene: new THREE.Scene(),
+    world: { heightAt: () => 0, realm: 'over', playable: () => true, zoneAt: () => 0, onDock: () => false, resolve() {} },
+    fx, vfx, audio: quiet(), hud: quiet(),
+    screenOf: () => [0, 0, false], shake() {}, punch() {}, slowmo() {}, onMonsterKilled() {}, strikeMonster() {},
+    spawnProjectile: (o) => shots.push(o),
+    player: { pos: { x: 400, y: 0, z: 400 }, dead: false },
+    mmo: { entities: { monsters: [] } },
+    time: 0,
+  };
+}
+
+test('on World 1 the warlock gathers its fire and throws a bolt that only shows, at the point World 1 aimed it', () => {
+  const game = screen();
+  const m = new Monster(game, 'orcwarlock', 10, 10);
+  m.serverId = 7;
+  game.monsters = [m];
+  const row = { id: 7, type: 'orcwarlock', x: 10, y: 0, z: 10, yaw: 0, hp: m.maxHp, maxHp: m.maxHp };
+  game.mmo.entities.monsters = [row];
+  m.applyServerState({ ...row, state: 'windup', sq: 1 });
+  for (let i = 0; i < 30; i++) m.update(1 / 60);
+  assert.equal(m.state, 'windup');
+  assert.ok(m.model.parts.orb.visible, 'the fel fire shows in its hand while it gathers it');
+  assert.equal(game.shots.length, 0);
+  m.applyServerState({ ...row, state: 'attack', sq: 2, aim: [10, 1, 18] });
+  assert.equal(m.state, 'cast');
+  assert.equal(game.shots.length, 1);
+  const [shot] = game.shots;
+  assert.equal(shot.kind, 'felbolt');
+  assert.ok(shot.cosmetic && shot.pierce && shot.dmg === 0, 'looks only: World 1 decides whether it lands');
+  const end = [shot.x + shot.vx * shot.life, shot.y + shot.vy * shot.life, shot.z + shot.vz * shot.life];
+  end.forEach((v, i) => assert.ok(Math.abs(v - [10, 1, 18][i]) < 0.05, `it bursts where it was aimed (${end})`));
+  assert.ok(Math.abs(shot.life - felBoltMs(8) / 1000) < 0.05, 'it flies as long as World 1 waits');
+  // The same throw told again (a late copy of the message) does not throw twice.
+  m.applyServerState({ ...row, state: 'attack', sq: 2 });
+  assert.equal(game.shots.length, 1);
+  for (let i = 0; i < 12; i++) m.update(1 / 60);
+  assert.equal(m.model.parts.orb.visible, false, 'the fire left its hand');
+});
