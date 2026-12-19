@@ -5465,7 +5465,7 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - Admin edge function: not redeployed (no change under `supabase/`).
 - Not checked live: monstergate.online itself (not reachable from the sandbox).
 
-## 2026-12-19 — Landing on the owner's iPad, second fix: start without module scripts (not yet published)
+## 2026-12-19 — Landing on the owner's iPad, second fix: start without module scripts (published as #683, release below)
 - Report after #675 went live: "I'm still getting the gate is not opening this page could not finish loading try again error".
 - What the first fix got wrong: I had concluded the iPad held a stale copy of the page. World 1's client-error log (Render, 09:40–10:08 UTC, seven `landing-missing` lines) shows otherwise:
   - Browser: Brave on iPadOS 18.7.
@@ -5498,3 +5498,22 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
   - A real iPad, Brave or Safari. Whether the plain script loads on the owner's iPad is not known until it is published and the owner loads the page; the report line will say.
   - In the "helper file refused" case the 3D tour inside the hero (it is the game page, `/play/?embed=tour`) cannot load either: it needs the same file. If the iPad refuses the renamed file too, the landing will show its bar and the tour's own "Try again", and the game will not load there; the report will show that.
 - Commit: see `git log` on the branch. Deployment: not published (waiting for "merge and publish"). No server change.
+
+## 2026-12-19 — Release: landing starts from a plain script when its module script will not (#683)
+- Request: "Merge and publish".
+- Rebased onto main `da3fcdd6` (#681). Re-verified: build ok, `npm test` 2277/2277, `cd server && npm test` 282/282, smoke ok, quest check exit 0.
+- PR #683 opened. CI test-and-build and verify passed on `8d5dc1c3`, but main had moved to `76f69783` (#682, a log entry only) and the PR could not be merged ("Pull Request has merge conflicts").
+  - Rebased again. The conflict was in `agent-logs/progress.md` only; both sides kept. `git diff da3fcdd6 76f69783` touches only that file, so the full suite was not rerun; build ok and `tests/landing-guard.test.js` 17/17.
+  - CI test-and-build and verify passed on `f30baa20`.
+- Squash-merged as `008894f0`.
+- On main: "Build and publish GitHub Pages" run 50478209228 and "World 1 production verification" run 50478209259 passed.
+- Read from `gh-pages` commit `8c924ef5`:
+  - `version.json` is `008894f`.
+  - `landing-classic.js` is there (41,290 bytes) with no module syntax.
+  - `index.html` has no modulepreload links, has the guard with `/landing-classic.js`, and points at World 1 `wss://monster-gate-world-1.onrender.com`.
+  - `assets/base-*.js` is there. The old `rolldown-runtime-4tVxZq34.js` is still kept, for pages from the previous build.
+- No World 1 deploy: no server change.
+- Not checked after release:
+  - The owner's iPad. Its next load should either start the page or send a `landing-missing` line with per-file results to World 1's log.
+  - The live site in a browser: monstergate.online is not reachable from this session.
+
