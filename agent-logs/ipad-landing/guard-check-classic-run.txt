@@ -1,0 +1,38 @@
+
+== fresh
+   end: {"url":"/","booted":true,"hero":"hero tour-loading","bar":{"shown":true,"top":634,"bottom":733,"vh":834,"text":"OPENING THE GATE Growing the fairy forest","buttons":false},"frames":1}
+PASS  the page boots from its module script and frames the tour
+PASS  no reload, no plain script, no report
+PASS  the plain script on top of a running page changes nothing  {"url":"/","booted":true,"hero":"hero tour-loading","bar":{"shown":true,"top":634,"bottom":733,"vh":834,"text":"OPENING THE GATE Scattering flowers and mushrooms","buttons":false},"frames":1}
+
+== stale-once
+   end: {"url":"/","booted":true,"hero":"hero tour-loading","bar":{"shown":true,"top":634,"bottom":733,"vh":834,"text":"OPENING THE GATE Building the village","buttons":false},"frames":1}
+   report: {"note":"landing-missing","what":"/assets/index-GONE0000.js","error":"","build":"0ld0000","latest":"abc1234","attempt":0,"seen":["script /assets/index-GONE0000.js"],"ua":"Mozilla/5.0 (iPad; CPU OS 12_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.6 Mobile/15E148 Safari/604.1"}
+PASS  the stale copy is replaced by the current page
+PASS  which boots and frames the tour
+PASS  and the address is clean again  /
+PASS  World 1 is told once
+
+== stale-always
+   end: {"url":"/","booted":true,"hero":"hero tour-loading","bar":{"shown":true,"top":634,"bottom":733,"vh":834,"text":"OPENING THE GATE Painting the final touches","buttons":false},"frames":1}
+   report: {"note":"landing-missing","what":"/assets/index-GONE0000.js","error":"","build":"0ld0000","latest":"abc1234","attempt":0,"seen":["script /assets/index-GONE0000.js"],"ua":"Mozilla/5.0 (iPad; CPU OS 12_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.6 Mobile/15E148 Safari/604.1"}
+PASS  two reloads, no more  STALE /?fresh=1.abc1234 , STALE /?fresh=2.abc1234
+PASS  then the plain script starts the page all the same  hero tour-loading
+
+== refuse-base
+   end: {"url":"/","booted":true,"hero":"hero tour-loading","bar":{"shown":true,"top":634,"bottom":733,"vh":834,"text":"OPENING THE GATE Loading the 3D tour","buttons":false},"frames":1}
+   report: {"note":"landing-missing","what":"/assets/index-CVILcFni.js","error":"","build":"abc1234","latest":"abc1234","attempt":0,"seen":["script /assets/index-CVILcFni.js"],"files":[{"u":"/assets/index-CVILcFni.js","s":200,"t":"text/javascript","n":11664,"c":200,"cn":11664},{"u":"/assets/cloud-BLLn2_vO.js","s":200,"t":"text/javascript","n":12091,"c":200,"cn":12091},{"u":"/assets/visit-DJgIDFUU.js","s":200,"t":"text/javascript","n":1919,"c":200,"cn":1919},{"u":"/assets/base-4tVxZq34.js","e":"Failed to fetch","ce":"Failed to fetch"}],"imp":"Failed to fetch dynamically imported module: http://
+PASS  no reload: the plain script starts the page  hero tour-loading | OPENING THE GATE Loading the 3D tour
+PASS  the report names the refused file and says the plain script worked  {"classic":"ok","imp":"Failed to fetch dynamically imported module: http://127.0.0.1:4402/assets/index-","base":{"u":"/assets/base-4tVxZq34.js","e":"Failed to fetch","ce":"Failed to fetch"}}
+
+== refuse-scripts
+   end: {"url":"/?fresh=2.abc1234","booted":false,"hero":"hero tour-loading tour-stuck","bar":{"shown":true,"top":567,"bottom":800,"vh":834,"text":"THE GATE IS NOT OPENING This page could not finish loading. Try again Enter the Gate","buttons":true},"frames":0}
+   report: {"note":"landing-missing","what":"/assets/index-CVILcFni.js","error":"","build":"abc1234","latest":"abc1234","attempt":0,"seen":["script /assets/index-CVILcFni.js"],"files":[{"u":"/assets/index-CVILcFni.js","e":"Failed to fetch","ce":"Failed to fetch"}],"imp":"Failed to fetch dynamically imported module: http://127.0.0.1:4402/assets/index-","classic":"refused","ua":"Mozilla/5.0 (iPad; CPU OS 12_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.6 Mobile/15E148 Safari/604.1"}
+PASS  two reloads, no more  CURRENT /?fresh=1.abc1234 , CURRENT /?fresh=2.abc1234
+PASS  then it says so and offers the way in  {"shown":true,"top":567,"bottom":800,"vh":834,"text":"THE GATE IS NOT OPENING This page could not finish loading. Try again Enter the Gate","buttons":true}
+PASS  the last report says the plain script was refused too  [[0,"refused"],[1,"refused"],[2,"refused"]]
+
+== no script at all
+PASS  the bar is in the page itself, under the Gate, before any script  {"x":409,"y":634.375,"width":376,"height":99}
+
+all passed

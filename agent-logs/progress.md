@@ -5456,3 +5456,64 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
   - Two hunters on live World 1 seeing each other's zones.
   - Any `landing-` line in World 1's client-error log: none expected until a visitor hits a missing file.
 
+
+## 2026-12-19 — Release: mounts are gear (#681)
+
+- PR #681 squash-merged as `da3fcdd6` after `test-and-build`, `verify` and `verify-xp-persistence` passed on head `94cdc259` (branch merged with main at `b87648e4` first; re-checked after that merge: `npm test` 2272/2272, build ok, persistence 62/62, smoke ok).
+- Pages: `build-and-publish` and `verify` passed on `da3fcdd6`; gh-pages `ae9d4530`; `version.json` reads `da3fcdd`.
+- World 1: Render deploy `dep-dcj5q96gekts738ru3dg` triggered; `/healthz` reports build `da3fcdd6dff6`.
+- Admin edge function: not redeployed (no change under `supabase/`).
+- Not checked live: monstergate.online itself (not reachable from the sandbox).
+
+## 2026-12-19 — Landing on the owner's iPad, second fix: start without module scripts (published as #683, release below)
+- Report after #675 went live: "I'm still getting the gate is not opening this page could not finish loading try again error".
+- What the first fix got wrong: I had concluded the iPad held a stale copy of the page. World 1's client-error log (Render, 09:40–10:08 UTC, seven `landing-missing` lines) shows otherwise:
+  - Browser: Brave on iPadOS 18.7.
+  - `build` equals `latest` on every line (`b3a31e8`, later `b87648e`): the page was current, not stale.
+  - `what` is always `/assets/rolldown-runtime-4tVxZq34.js`, the bundler's 237-byte helper file, at attempts 0 and 2.
+  - That file is on `gh-pages`, correct and complete. No rule in EasyList, EasyPrivacy, uBlock or Brave's lists (88,793 rules checked) matches its address, and the site has never registered a service worker.
+  - Why the iPad refuses it: unknown.
+  - The first guard also made things worse there: the failing element was a `<link rel="modulepreload">` (a hint), and the guard reloaded the page for it and then showed "The Gate is not opening", whether or not the page's script would have started.
+- Change (branch `claude/landing-classic-fallback-179767532631325`):
+  - `vite.config.js`: the build now also writes `/landing-classic.js`, the landing's script (`src/site/boot.js`) as one plain file with no imports (the build fails if module syntax is left in it). The landing page links no module preloads any more (the game page keeps its 52). The helper file is named `assets/base-<hash>.js` instead of `rolldown-runtime-<hash>.js`.
+  - `index.html` guard, rewritten:
+    - A failed preload is only noted, never acted on.
+    - Stale page (build differs from `version.json`): fetched again, twice at most, as before.
+    - Current page whose module script fails or has not started in 25 s: the guard loads `/landing-classic.js`. If that starts the page, nothing is reloaded.
+    - If it does not: two reloads, then "The Gate is not opening" with Try again and Enter the Gate.
+    - The line sent to World 1 now carries, for the entry script and the files it imports: status, type and size fetched fresh, the same from the browser's stored copy, the text of the `import()` error, how the plain script fared, and which elements failed.
+  - `src/site/boot.js`: runs once per page (`__mgLandingStarted`), whichever copy arrives first.
+- Verification (all on this branch, 2026-12-19):
+  - `npm run build`: ok. `dist/landing-classic.js` 41 kB; `dist/index.html` has 0 modulepreload links, `dist/play/index.html` 52.
+  - `npm test`: 2267/2267 (17 in `tests/landing-guard.test.js`).
+  - `cd server && npm test`: 282/282. `node server/scripts/smoke.mjs`: smoke ok. `node tests/quest-check.mjs`: exit 0.
+  - Browser (Chromium as an iPad, frozen build, `agent-logs/ipad-landing/guard-check.mjs`, output in `guard-check-classic-run.txt`), all passed:
+    - Fresh page: boots from the module, no reload, no plain script, no report; adding the plain script on top changes nothing (one tour frame).
+    - Stale once: replaced by the current page, boots, address clean, one report.
+    - Stale always: two reloads, then the plain script starts the page.
+    - The helper file refused on every request (the iPad's case): no reload, the plain script starts the page, the report names the refused file and says `classic: ok`.
+    - Every script refused: two reloads, then the stuck message with both buttons; reports say `classic: refused`.
+    - Scripts off: the bar is in the page under the Gate.
+- Not checked / unknown:
+  - A real iPad, Brave or Safari. Whether the plain script loads on the owner's iPad is not known until it is published and the owner loads the page; the report line will say.
+  - In the "helper file refused" case the 3D tour inside the hero (it is the game page, `/play/?embed=tour`) cannot load either: it needs the same file. If the iPad refuses the renamed file too, the landing will show its bar and the tour's own "Try again", and the game will not load there; the report will show that.
+- Commit: see `git log` on the branch. Deployment: not published (waiting for "merge and publish"). No server change.
+
+## 2026-12-19 — Release: landing starts from a plain script when its module script will not (#683)
+- Request: "Merge and publish".
+- Rebased onto main `da3fcdd6` (#681). Re-verified: build ok, `npm test` 2277/2277, `cd server && npm test` 282/282, smoke ok, quest check exit 0.
+- PR #683 opened. CI test-and-build and verify passed on `8d5dc1c3`, but main had moved to `76f69783` (#682, a log entry only) and the PR could not be merged ("Pull Request has merge conflicts").
+  - Rebased again. The conflict was in `agent-logs/progress.md` only; both sides kept. `git diff da3fcdd6 76f69783` touches only that file, so the full suite was not rerun; build ok and `tests/landing-guard.test.js` 17/17.
+  - CI test-and-build and verify passed on `f30baa20`.
+- Squash-merged as `008894f0`.
+- On main: "Build and publish GitHub Pages" run 50478209228 and "World 1 production verification" run 50478209259 passed.
+- Read from `gh-pages` commit `8c924ef5`:
+  - `version.json` is `008894f`.
+  - `landing-classic.js` is there (41,290 bytes) with no module syntax.
+  - `index.html` has no modulepreload links, has the guard with `/landing-classic.js`, and points at World 1 `wss://monster-gate-world-1.onrender.com`.
+  - `assets/base-*.js` is there. The old `rolldown-runtime-4tVxZq34.js` is still kept, for pages from the previous build.
+- No World 1 deploy: no server change.
+- Not checked after release:
+  - The owner's iPad. Its next load should either start the page or send a `landing-missing` line with per-file results to World 1's log.
+  - The live site in a browser: monstergate.online is not reachable from this session.
+
