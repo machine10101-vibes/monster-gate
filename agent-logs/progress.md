@@ -5292,3 +5292,26 @@ Verification (run on the final tree):
 
 Server: `server/roam-spots.js` regenerated with `node scripts/gen-roam-spots.mjs` (371 posts, 2123 spots) because the land changed. World 1 was not deployed: until it is, monsters on the live world roam the old spots, a few of which may now sit on changed ground.
 Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request opened.
+
+## 2026-12-19 — Admin airdrop released
+
+- PR #667 squash-merged to main as 82c372fc.
+- Pages run 50455134334 ("Build and publish GitHub Pages"): success.
+- World 1 verification run 50455134320: success.
+- `admin` edge function redeployed (owner approved) as version 37: `verify_jwt` false and the same files as main, plus `_shared/airdrop.js`.
+  - Unsigned `overview` and `airdrop` calls both answer 401 "Sign in again.", so the function boots and the new op is routed through the staff check.
+- Not checked live: a signed-in airdrop to a real account. The guild master can test it from Accounts → Open airdrop.
+
+## 2026-12-18 — Casindora map blend released (#655)
+
+- 2026-12-18 merge and publish (owner said "Merge and publish"):
+  - Merged latest main (#650, #653, #654) into the branch first. Then `npm test` 2203/2203, build ok, server tests 282/282, smoke ok.
+  - PR #655, squash-merged as 43ab6792.
+  - "Build and publish GitHub Pages" run 50291051576: success.
+  - "World 1 production verification" run 50291051566: success.
+  - Live version.json was not fetched: this session's network does not allow monstergate.online.
+
+## 2026-12-19 — Release notes merged too
+
+- The owner asked that release notes be merged and published as part of every "merge and publish", not left on a side branch.
+- This change merges the two notes that were left unmerged: the Casindora map blend (#655) and the admin airdrop (#667).
