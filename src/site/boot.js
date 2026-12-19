@@ -50,7 +50,11 @@ export async function bootLanding(root = typeof document !== 'undefined' ? docum
   // stalls, the Gate loader reloads it, then offers "Try again" and "Enter the Gate".
   const win = deps.window || (typeof window !== 'undefined' ? window : null);
   if (deps.tour === false || !win) return { forwarded: false, tour: false };
-  const tour = mountTour(root, { win });
+  const tour = mountTour(root, {
+    win,
+    // The last landing on this tab ended while its tour ran (the iPad's restart): say so in World 1's log.
+    onRestart: (run) => win.__mgLandingGuard?.note?.('tour-restart', { stage: run.stage, lite: !!run.lite, secs: run.secs }),
+  });
   // Tell the page's guard (index.html) that this script arrived and runs: the loader is ours from here.
   win.__mgLandingBooted = true;
   // The guard's own mark on the address (it reloaded a stale copy of this page) has done its work.

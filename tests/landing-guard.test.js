@@ -148,7 +148,7 @@ test('the page script takes over the page\'s loader, and tells the guard it runs
   tour.stop();
 
   const boot = read('src/site/boot.js');
-  assert.match(boot, /const tour = mountTour\(root, \{ win \}\);\s*\/\/[^\n]*\n\s*win\.__mgLandingBooted = true;/);
+  assert.match(boot, /const tour = mountTour\(root, \{[\s\S]{0,400}?\}\);\s*\/\/[^\n]*\n\s*win\.__mgLandingBooted = true;/);
   assert.match(boot, /searchParams\.delete\('fresh'\)/, 'the guard\'s mark leaves the address once the page runs');
   assert.match(boot, /safely\(\(\) => mountCountdown\(/, 'the countdown cannot stop the tour from mounting');
   assert.match(boot, /safely\(\(\) => mountSignup\(/, 'nor can the account form');

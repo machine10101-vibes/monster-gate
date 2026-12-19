@@ -384,10 +384,12 @@ class Game {
     });
     // The landing page's 3D tour is the site's showcase: it always draws at full High quality.
     // Gameplay stays on the player's preset, or High, and never drops the picture on its own.
-    this.showcaseHigh = Showcase.embedded();
-    this.heavyBoot = this.showcaseHigh ? false : bootQuality.light;
-    this.lightBoot = this.showcaseHigh ? false : bootQuality.light;
-    this.quality = this.showcaseHigh ? defaultQuality() : bootQuality.quality;
+    // The light tour (see Showcase.liteTour) is the one exception: Low, and the light renderer.
+    this.tourLite = Showcase.liteTour();
+    this.showcaseHigh = Showcase.embedded() && !this.tourLite;
+    this.heavyBoot = this.showcaseHigh ? false : (this.tourLite || bootQuality.light);
+    this.lightBoot = this.showcaseHigh ? false : (this.tourLite || bootQuality.light);
+    this.quality = this.showcaseHigh ? defaultQuality() : (this.tourLite ? { ...qualityById('low') } : bootQuality.quality);
     this.bootFrames = 0;
     this.hud = new HUD();
     this.audio = new Audio8();
@@ -2327,7 +2329,9 @@ class Game {
    * hunters, armor and world with an older build's code. A hunt is never interrupted: it gets the reload button.
    */
   syncPublishedBuild() {
-    if (this.buildCheckBusy) return;
+    // The landing's tour frame never reloads itself: it would show a blank world in the hero. The landing's next
+    // visit brings the new build.
+    if (this.buildCheckBusy || inTourFrame) return;
     this.buildCheckBusy = true;
     const href = new URL('version.json', new URL(import.meta.env.BASE_URL || '/', location.origin));
     href.searchParams.set('t', String(Date.now()));
@@ -2384,7 +2388,7 @@ class Game {
 
   /** Re-check the published build while the page stays open. */
   watchPublishedBuild() {
-    if (this.buildWatchTimer || typeof window === 'undefined') return;
+    if (this.buildWatchTimer || typeof window === 'undefined' || inTourFrame) return;
     let last = Date.now();
     const check = (minGap) => {
       if (document.visibilityState === 'hidden' || Date.now() - last < minGap) return;

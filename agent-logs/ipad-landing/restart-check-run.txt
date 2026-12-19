@@ -1,0 +1,19 @@
+
+== normal load
+PASS  the full tour is framed  /play/?embed=tour
+PASS  marked while it loads  {"stage":"loading","lite":false,"t":1797679373527}
+PASS  it goes live at High  {"src":"/play/?embed=tour","hero":"hero has-tour","note":"Ready","run":"{\"stage\":\"live\",\"lite\":false,\"t\":1797679419675}","inner":{"quality":"high","light":false,"high":true,"lite":false}}
+PASS  marked while it runs  {"stage":"live","lite":false,"t":1797679419675}
+PASS  no report for a normal load
+
+== after a page that ended while its tour ran
+PASS  the light tour is framed  /play/?embed=tour&lite=1
+PASS  it goes live at Low with the light renderer  {"quality":"low","light":true,"high":false,"lite":true}
+PASS  World 1 is told, with the stage and the device  {"note":"landing-tour-restart","build":"abc1234","stage":"live","lite":false,"secs":8,"dpr":2,"screen":"1194x834","ua":"Mozilla/5.0 (iPad; CPU OS 12_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.6 Mobile/15E148 Safari/604.1"}
+
+== after the light tour went the same way
+PASS  no tour by itself  {"src":null,"hero":"hero tour-loading tour-stuck","note":"The 3D tour is too heavy for this device.","run":null,"inner":null}
+PASS  it says why and offers the way in  The 3D tour is too heavy for this device.
+PASS  Try again frames the light tour
+
+all passed

@@ -2544,3 +2544,21 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Iteration 2: the trade window said "Nothing to offer. Only items World 1 holds for you can be traded." Root cause: the harness granted the horse and helm only in Ann's browser save; trades draw on the World 1 record, not the browser save (as designed). Retry: also write them into Ann's World 1 record (`persist.saveCharacter`). Outcome: iteration 3 passed (the horse traded; the bound helm was neither listed nor accepted).
 - The data probe for "Ann sees Bea riding" looked the remote up by the wrong key (`remotes.get(id)` instead of `'wv:' + id`) and read `found: false`; the screenshot `t3-ann-sees-bea-riding.png` shows Bea on the bay horse. Not a game failure.
 - Earlier in this task, `npm test` failed in 4 files that pin old names or lists (`TRADEABLE`, `isBoundGear`, the Balance reset key list). The new names were intended; the tests were updated with the change.
+
+### 2026-12-19 11:25 UTC — iPad landing: page flashes back to the Gate loader after loading
+- Task: the landing page on the owner's iPad (Brave, iPadOS 18.7).
+- Iteration 3. Attempted approach (#683): start the landing from a plain script when its module will not start. Exact error (owner): "The landing page seems to load all the way then entering the landing page for a second but it just flashes back to the gate loading". Root cause: unknown. Either iOS restarts the tab when memory peaks (the tour frame runs at High with multisampling, inside the landing page, and the code already records this restart on iPad Safari and Brave), or the tour frame reloaded itself for a newer build (two publishes about 10:50 and 11:03). Neither leaves an error for World 1's log, and none arrived.
+- Retry reason: the page must not loop on either cause, and the next restart must leave a report. Attempted approach: mark the tour in sessionStorage, treat a mark left by a page that was not left as a restart, report it, retry light, stop after a light restart; never reload the tour frame for a build. Outcome: all checks and the browser check pass here; not yet published or confirmed on the iPad.
+- Small failure while building it: my new test left one tour unstopped, its timers kept Node running, and the test run hung (killed; the test now stops it).
+- Reflection (last 10–20 entries): three similar failures, all the same device: the iPad landing (stale copy, refused module file, restart). Common cause: fixing from a reproduction here before the device itself had said what went wrong. Suggestion for owner approval: add to `agent-logs/team-workflow.md` that a bug seen on one real device we cannot test gets a report line to World 1's log in the first fix, and the fix is named a cause only once that report has been read.
+- Owner decision, 2026-12-19: approved ("Add the rule") and added to `agent-logs/team-workflow.md` ("Bugs on one device we cannot test").
+
+## 2026-12-19T12:04Z — Release note appended under another entry's heading (second time)
+
+- Task: "Merge and publish" for #688 (character window on phones), release-note step.
+- Iteration: 1.
+- Approach: appended the release bullets to the end of `agent-logs/progress.md` on a fresh branch from main.
+- Exact error: no error. After merging (#690), the bullets sat under "Release: the tour starts light after a page restart… (#686)", because main had gained other entries after this task's own section. The same thing happened earlier today with the #655 note.
+- Root cause: a bare bullet list appended to the end of a shared log attaches to whatever heading is last. Other sessions keep adding entries to main.
+- Retry: #691 gave the bullets their own "## … Release: … (#688)" heading. Pages and World 1 runs passed for both merges.
+- Outcome: fixed. From now on, every release note starts with its own `## <date> — Release: … (#PR)` heading, never as bullets under an earlier section.
