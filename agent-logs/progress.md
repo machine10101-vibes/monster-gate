@@ -5517,7 +5517,7 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
   - The owner's iPad. Its next load should either start the page or send a `landing-missing` line with per-file results to World 1's log.
   - The live site in a browser: monstergate.online is not reachable from this session.
 
-## 2026-12-19 — Landing on the owner's iPad, third fix: a tour that restarts the page (not yet published)
+## 2026-12-19 — Landing on the owner's iPad, third fix: a tour that restarts the page (published as #686, release below)
 - Report after #683 went live: "The landing page seems to load all the way then entering the landing page for a second but it just flashes back to the gate loading".
 - Evidence:
   - World 1's log has no report from the iPad since #683 (none from 10:45 to 11:07 UTC). The page now starts, and nothing it catches fails.
@@ -5544,3 +5544,20 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
   - A real iPad. Whether the light tour fits in the iPad's memory is not known; the next restart report will say.
   - A real WebKit restart: the browser check seeds the mark instead of crashing a tab.
 - Deployment: not published (waiting for "merge and publish"). No server change.
+
+## 2026-12-19 — Release: the tour starts light after a page restart, and the tour frame never reloads itself (#686)
+- Request: "Merge and publish".
+- Main had not moved since the branch was made (`0288c430`), so no rebase. Local checks ran on this code before the log commit: build ok, `npm test` 2284/2284, `cd server && npm test` 282/282, smoke ok, quest check exit 0. The log commit only added files under `agent-logs/`.
+- PR #686: CI test-and-build, verify and verify-xp-persistence passed on `67a30c2d`. Squash-merged as `67cf0674`.
+- On main: "Build and publish GitHub Pages" run 50482254572 and "World 1 production verification" run 50482254628 passed.
+- Read from `gh-pages` commit `6d1f9710`:
+  - `version.json` is `67cf067`.
+  - `index.html` has the guard's `note()`.
+  - The landing entry and `landing-classic.js` both carry the `mg-tour-run` mark.
+  - The game entry (`assets/index-BniFTZ7A.js`) carries the light tour (`liteTour`).
+- No World 1 deploy: no server or shared file changed. World 1 `/healthz` at 11:40 UTC: `ok:true`, build `da3fcdd6dff6`, 0 players.
+- Not checked after release:
+  - The owner's iPad. Its next landing after a restart should frame the light tour and send a `landing-tour-restart` line to World 1's log.
+  - The live site in a browser: monstergate.online is not reachable from this session.
+- The rule suggestion in `agent-logs/failures.md` (11:25 entry, report line first for a bug on one device we cannot test) is waiting for the owner's answer; `agent-logs/team-workflow.md` is unchanged.
+
