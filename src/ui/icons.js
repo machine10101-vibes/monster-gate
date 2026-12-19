@@ -1214,6 +1214,43 @@ ART.yetikingaxe = [
   'uf..............',
   '................',
 ];
+// The orc warband's rare drops: a one-bitted iron great axe, and a ram-skull staff burning with fel fire.
+ART.orcgreataxe = [
+  '................',
+  '.........l......',
+  '.....GsslLl.....',
+  '....GsSsslLl....',
+  '...GsSSssBlLl...',
+  '...GsSSsbBsll...',
+  '....GsSsbB.Gs...',
+  '.....Gsbb...G...',
+  '......bb........',
+  '.....bb.........',
+  '....bb..........',
+  '...WW...........',
+  '..WW............',
+  '.WW.............',
+  'GW..............',
+  '................',
+];
+ART.felskullstaff = [
+  '.......DD.......',
+  '......DeDD......',
+  '..a..DeDDe..a...',
+  '.aQ...DeD..Qa...',
+  '.aQQtXXXXtQQa...',
+  '..aQXkXXkXQa....',
+  '...tXDXXDXt.....',
+  '....tXXXXt......',
+  '.....tkkt.......',
+  '......yY........',
+  '.....dn.........',
+  '....dn..........',
+  '...WW...........',
+  '..WW............',
+  '.dn.............',
+  'G...............',
+];
 // Volcanum Wing: two dragon wings of purple membrane with molten edges, an obsidian haft, a gold-banded grip.
 ART.volcanumwing = [
   '..w....HH....w..',
