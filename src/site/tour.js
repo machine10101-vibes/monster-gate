@@ -15,6 +15,30 @@ export const TOUR_CREEP_AHEAD = 0.14;
 export const TOUR_CREEP_MS = 200;
 /** Reloads of the frame before the loader offers its buttons. */
 export const TOUR_RETRIES = 2;
+/**
+ * Set while the tour loads or runs, cleared when the visitor leaves the page (pagehide). Found still set when the
+ * landing starts, it means the last landing ended without being left: iPad Safari and Brave restart a tab whose
+ * memory peaks, with no error to catch, and the tour (the game's world, in a frame) is the landing's heaviest part.
+ */
+export const TOUR_RUN_KEY = 'mg-tour-run';
+/** The light tour: Low quality, no multisampling (see Showcase.liteTour). */
+export const TOUR_LITE = 'lite=1';
+
+/** What the last landing's tour was doing when that page ended without being left, or null. */
+export function readTourRun(storage) {
+  try {
+    const raw = storage?.getItem?.(TOUR_RUN_KEY);
+    if (!raw) return null;
+    const run = JSON.parse(raw);
+    return run && typeof run === 'object' ? run : null;
+  } catch {
+    return null;
+  }
+}
+
+function sessionOf(win) {
+  try { return win.sessionStorage || null; } catch { return null; }
+}
 
 /**
  * Frame the tour in the hero. Returns { frame, stop, retry } or null when there is nothing to mount on.
@@ -43,6 +67,9 @@ export function mountTour(root, {
   firstWordMs = TOUR_FIRST_WORD_MS,
   retries = TOUR_RETRIES,
   creepMs = TOUR_CREEP_MS,
+  storage = sessionOf(win),
+  onRestart,
+  now = () => Date.now(),
 } = {}) {
   const hero = root?.getElementById?.('hero');
   const stage = root?.getElementById?.('hero-stage');
@@ -54,6 +81,17 @@ export function mountTour(root, {
   let attempt = 0;
   let live = false;
   let stopped = false;
+  // The last landing on this tab ended while its tour loaded or ran: start this one light, and if the light one
+  // went the same way, do not start it by itself again (the buttons still offer it).
+  const restart = readTourRun(storage);
+  let lite = !!restart;
+  const heavyEvenLight = !!restart?.lite;
+  const mark = (stage) => {
+    try { storage?.setItem?.(TOUR_RUN_KEY, JSON.stringify({ stage, lite, t: now() })); } catch { /* private mode */ }
+  };
+  const unmark = () => {
+    try { storage?.removeItem?.(TOUR_RUN_KEY); } catch { /* private mode */ }
+  };
 
   // The page carries the loader itself (index.html), so it shows before this script arrives; take that one over.
   // A page without it gets one made here.
@@ -113,6 +151,7 @@ export function mountTour(root, {
     if (title) title.textContent = 'The Gate is not opening';
     if (note) note.textContent = 'The 3D tour could not load here.';
     if (actions) actions.hidden = false;
+    unmark();
     onStuck?.();
   };
 
@@ -134,8 +173,9 @@ export function mountTour(root, {
     frame.title = 'Monster Gate: an interactive 3D tour of the game';
     frame.setAttribute('allow', 'fullscreen');
     frame.setAttribute('loading', 'eager');
-    frame.src = attempt ? `${TOUR_SRC}&try=${attempt}` : TOUR_SRC;
+    frame.src = `${TOUR_SRC}${lite ? `&${TOUR_LITE}` : ''}${attempt ? `&try=${attempt}` : ''}`;
     stage.insertBefore(frame, loader.parentNode === stage ? loader : null);
+    mark('loading');
     arm();
   };
 
@@ -160,6 +200,7 @@ export function mountTour(root, {
       frame.classList.add('is-ready');
       hero.classList.add('has-tour');
       hero.classList.remove('tour-loading');
+      mark('live');
       onLive?.();
     } else if (type === 'mg-tour-progress') {
       heard = true;
@@ -180,6 +221,8 @@ export function mountTour(root, {
     }
   };
   win.addEventListener('message', onMessage);
+  // Leaving the page (a link, a reload, the back/forward cache) is not a restart.
+  win.addEventListener('pagehide', unmark);
 
   loader.querySelector('.hero-tour-retry')?.addEventListener('click', () => {
     attempt = 0;
@@ -198,7 +241,16 @@ export function mountTour(root, {
   }
 
   if (loader.parentNode !== stage) stage.appendChild(loader);
-  start();
+  if (restart) {
+    try { onRestart?.({ ...restart, secs: Math.round((now() - (Number(restart.t) || now())) / 1000) }); } catch { /* reporting only */ }
+  }
+  if (heavyEvenLight) {
+    attempt = retries;
+    showStuck();
+    if (note) note.textContent = 'The 3D tour is too heavy for this device.';
+  } else {
+    start();
+  }
 
   const stop = () => {
     stopped = true;
@@ -206,9 +258,11 @@ export function mountTour(root, {
     clearInterval(creep);
     io?.disconnect?.();
     win.removeEventListener('message', onMessage);
+    win.removeEventListener('pagehide', unmark);
   };
   return {
     get frame() { return frame; },
+    get lite() { return lite; },
     stop,
     retry: () => { attempt = 0; start(); },
   };

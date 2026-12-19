@@ -39,7 +39,7 @@ test('the landing frames the tour lazily and never loads the game itself', () =>
   const boot = read('src/site/boot.js');
   assert.match(site, /TOUR_SRC = '\/play\/\?embed=tour'/);
   assert.doesNotMatch(site + boot, /from '\.\.\/main\.js'|new WebSocket|landing\/showcase/);
-  assert.match(boot, /mountTour\(root, \{ win \}\)/);
+  assert.match(boot, /mountTour\(root, \{\s*win,/);
   assert.doesNotMatch(boot, /canShowTour|startGate|paintPoster/);
 });
 

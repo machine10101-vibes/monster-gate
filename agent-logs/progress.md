@@ -5517,3 +5517,30 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
   - The owner's iPad. Its next load should either start the page or send a `landing-missing` line with per-file results to World 1's log.
   - The live site in a browser: monstergate.online is not reachable from this session.
 
+## 2026-12-19 — Landing on the owner's iPad, third fix: a tour that restarts the page (not yet published)
+- Report after #683 went live: "The landing page seems to load all the way then entering the landing page for a second but it just flashes back to the gate loading".
+- Evidence:
+  - World 1's log has no report from the iPad since #683 (none from 10:45 to 11:07 UTC). The page now starts, and nothing it catches fails.
+  - Once the tour reports ready, `src/site/tour.js` never goes back to its loader. So the flash is either the whole landing page restarting, or the game frame reloading itself.
+  - `src/main.js` notes that "iPad Safari and Brave reload the tab when the framebuffer peaks at the end of loading", and its boot marker treats a leftover mark as "the iPad crash-restart". The tour frame skips those cuts: it always draws at High with multisampling, inside the landing page.
+  - The game frame also re-checks the published build every 3 minutes and on focus or return, and reloads itself when it changed. Two publishes went out at about 10:50 and 11:03, around the owner's load.
+  - Which of the two the owner saw: not known.
+- Change (branch `claude/tour-crash-lite-1797678618`):
+  - `src/site/tour.js`: while the tour loads or runs, sessionStorage `mg-tour-run` holds `{stage, lite, t}`; leaving the page (`pagehide`) clears it. A landing that finds it set ended without being left:
+    - it reports `landing-tour-restart` (stage, light or not, seconds since the mark, screen, pixel ratio, browser);
+    - and starts the light tour (`/play/?embed=tour&lite=1`).
+    - If the light tour went the same way, no tour starts by itself: "The 3D tour is too heavy for this device." with Try again and Enter the Gate.
+  - `src/landing/showcase.js` / `src/main.js`: the light tour is Low quality with the light renderer (no multisampling, default power) and the showcase's lighter cast. The full tour stays High.
+  - `src/main.js`: the tour frame never reloads itself for a newer build.
+  - `index.html`: the guard has `note(kind, data)` for the page's own script to write to World 1's log.
+- Verification (2026-12-19, this branch):
+  - `npm run build`: ok. `npm test`: 2284/2284 (new `tests/tour-restart.test.js`, 7 tests; pinned lines updated in `tests/quality.test.js`, `tests/landing-guard.test.js`, `tests/landing-showcase.test.js`). `cd server && npm test`: 282/282. `node server/scripts/smoke.mjs`: smoke ok. `node tests/quest-check.mjs`: exit 0.
+  - Browser (Chromium as an iPad, frozen build; `agent-logs/ipad-landing/restart-check.mjs`, output in `restart-check-run.txt`), 11/11 passed:
+    - Normal load: full tour at High, marked while loading and live, no report.
+    - After a page that ended while its tour ran: light tour framed, live at Low with the light renderer, one `landing-tour-restart` report.
+    - After the light tour went the same way: no frame, "too heavy" message with both buttons, and Try again frames the light tour.
+  - Screenshots: `light-tour-live.jpg`, `too-heavy.jpg`.
+- Not checked / unknown:
+  - A real iPad. Whether the light tour fits in the iPad's memory is not known; the next restart report will say.
+  - A real WebKit restart: the browser check seeds the mark instead of crashing a tab.
+- Deployment: not published (waiting for "merge and publish"). No server change.
