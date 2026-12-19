@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { FISHING_CHARTER as C } from '../data/fishingCharter.js';
 import { buildHouse } from './models.js';
+import { makeFishingVessel } from './fishingVessel.js';
 
 /** Windward Haven is tucked just behind Coldridge's eastern shore, on tile 19. */
 const mat = (color) => new THREE.MeshLambertMaterial({ color, flatShading: true });
-const timber = mat(0x765135), dark = mat(0x48362e), plank = mat(0xa0784a);
-const roof = mat(0x627d80), sail = new THREE.MeshBasicMaterial({ color: 0xece2c5, side: THREE.DoubleSide });
+const dark = mat(0x48362e), plank = mat(0xa0784a);
 
 function box(group, x, y, z, w, h, d, material) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
@@ -20,22 +20,8 @@ function box(group, x, y, z, w, h, d, material) {
 const SLATE = [0x52727a, 0x5f8188, 0x48666e, 0x6c9096, 0x7a5a44];
 const COTTAGE_WALLS = [0xa0784a, 0x8f6a40, 0xa88458, 0x96703f];
 
-export function makeFishingVessel(length = 12) {
-  const group = new THREE.Group();
-  const hull = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 1.55, length, 8), timber);
-  hull.rotation.x = Math.PI / 2;
-  hull.position.y = -0.08;
-  hull.castShadow = true;
-  group.add(hull);
-  box(group, 0, 0.8, 0, 3.7, 0.45, length - 1.5, plank);
-  box(group, 0, 3.2, 0.8, 0.24, 4.8, 0.24, dark);
-  const canvas = new THREE.Mesh(new THREE.PlaneGeometry(3, 3.5), sail);
-  canvas.position.set(0, 3.5, 0.7);
-  canvas.castShadow = true;
-  group.add(canvas);
-  box(group, 0, 1.3, -length * 0.28, 2.7, 1, 2.8, roof);
-  return group;
-}
+// The vessel itself lives in fishingVessel.js; the charter and the sea crossing import it from here.
+export { makeFishingVessel };
 
 /** Three usable piers and a pair of moored fishing cutters; the road ends at the quay. */
 export function buildFishingVillage(world) {
@@ -62,8 +48,10 @@ export function buildFishingVillage(world) {
     world.box(p.x, p.z, 2.6, 2.3);
   }
   for (const p of [{ x: 698, z: -486 }, { x: 701, z: -469 }]) {
+    // Moored alongside the piers, bow to the sea, not jammed across the gap between two of them.
     const boat = makeFishingVessel(12);
-    boat.position.set(p.x, 0.55, p.z);
+    boat.position.set(p.x, 0.45, p.z);
+    boat.rotation.y = Math.PI / 2;
     group.add(boat);
   }
   world.npcSpots = world.npcSpots || {};

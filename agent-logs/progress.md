@@ -5456,3 +5456,28 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
   - Two hunters on live World 1 seeing each other's zones.
   - Any `landing-` line in World 1's client-error log: none expected until a visitor hits a missing file.
 
+
+## 2026-12-19 — Fishing vessel rebuilt as a detailed voxel trawler
+- Owner: "the 3D render of the fishing vessel ship needs major improvement".
+- Before: `makeFishingVessel` was an 8-sided cylinder for a hull, one flat plank box, a pole, a flat white plane for a sail and a box cabin (`agent-logs/vessel-shots/before-model.jpg`). The charter stretched it 2.2× sideways and drew a separate flat deck and two rails over it.
+- Now `src/world/fishingVessel.js`, one vertex-coloured voxel mesh (plus a small glow mesh for the running lights and searchlight), shared per size:
+  - Hull built in slices with a fine bow, sheer and transom: keel, red antifouling, waterline boot-top, teal topsides with a white stripe, bulwarks with a cap rail and scuppers, a planked deck, a stem post and a rudder.
+  - Raised forecastle with a door, windlass and anchors.
+  - Wheelhouse with windows, door, lifebuoy, overhanging roof, funnel, searchlight, radio mast and red/green running lights.
+  - Mast with a tan-bark steadying sail, spreaders, stays, derrick boom and hook, and a pennant.
+  - Stern A-frame gantry over a net drum with floats.
+  - Fenders, a name board, crates of fish, barrels, coiled line and a hatch.
+- Everywhere it appears:
+  - Charter boat (`fishingCharterDen.js`): 44 m and 11.8 m beam. The wheelhouse front and forecastle bulkhead bound exactly the walkable 10 × 29 m deck: open deck z -730.3 to -700.3 against walkable -730 to -701; bulwarks 5.25 m out against the 4.6 m walkable half-width. The mast stands on the forecastle there, so nothing stands in the walking space. The deck height (1.4) and the walkable data are unchanged.
+  - Windward Haven: the two moored boats now lie alongside the piers instead of across the gap.
+  - Sea crossing (`voyageStage.js`): the charter crossing sails the same vessel instead of its separate cutter, and the background boats use it.
+  - `src/world/boxes.js`: the voyage stage's box builder, moved out so both use it.
+- Verification:
+  - `npm run build` ok.
+  - `npm test` 2275 pass / 0 fail, including new `tests/fishing-vessel.test.js` (3 tests).
+  - `node server/scripts/smoke.mjs` ok.
+  - Model renders from 4 angles (`vessel.html` + `shoot.mjs`).
+  - Real game in headless Chromium, guest `?debug=1` (`ingame.mjs`): Windward Haven boats; charter booked through `startVoyage` (crossing scene at 55 % and 99 %, then landed on the charter deck, realm cave, player at 1477, 1.4, -715); charter deck from four angles. No page errors.
+  - Screenshots in `agent-logs/vessel-shots/*.jpg`.
+- Not checked: a real phone GPU. The 44 m charter mesh is about 97k vertices in one draw call.
+- Deploy: client only (Pages on merge). The charter's server data is unchanged, so no World 1 deploy is needed.

@@ -1,0 +1,26 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>html,body{margin:0;background:#7fb6d6;overflow:hidden}</style></head>
+<body><script type="module">
+// Harness: the fishing vessel alone on calm water, from a few angles (window.shoot(i)).
+import * as THREE from 'three';
+import { makeFishingVessel } from '/src/world/fishingVillage.js';
+const W = innerWidth, H = innerHeight;
+const r = new THREE.WebGLRenderer({ antialias: true });
+r.setSize(W, H); r.shadowMap.enabled = true; document.body.append(r.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9cc8e0); scene.fog = new THREE.Fog(0x9cc8e0, 80, 220);
+scene.add(new THREE.HemisphereLight(0xdfefff, 0x3a5a6a, 1.1));
+const sun = new THREE.DirectionalLight(0xfff2dc, 2.2); sun.position.set(30, 50, 20); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30 }); scene.add(sun);
+const sea = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshPhongMaterial({ color: 0x236586, transparent: true, opacity: 0.9, shininess: 90 }));
+sea.rotation.x = -Math.PI / 2; sea.position.y = -0.3; sea.receiveShadow = true; scene.add(sea);
+const params = new URLSearchParams(location.search);
+const len = +(params.get('len') || 12);
+const boat = makeFishingVessel(len);
+scene.add(boat);
+const cam = new THREE.PerspectiveCamera(42, W / H, 0.1, 500);
+const k = len / 12;
+const views = [[14, 7, 12], [-13, 6, 10], [0, 18, 1], [16, 2.5, 0], [6, 4.5, -14]];
+window.shoot = (i) => { const v = views[i]; cam.position.set(v[0] * k, v[1] * k, v[2] * k); cam.lookAt(0, 2 * k, 0); r.render(scene, cam); };
+window.shoot(0); window.ready = true;
+</script></body></html>

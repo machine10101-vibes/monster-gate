@@ -2,6 +2,10 @@ import * as THREE from 'three';
 import { FISHING_CHARTER as C, inFishingCharter } from '../data/fishingCharter.js';
 import { makeFishingVessel } from './fishingVillage.js';
 
+/** The charter vessel's size: its open deck spans the 10 x 29 m walkable deck in FISHING_CHARTER.deck. */
+export const CHARTER_LENGTH = 44;
+export const CHARTER_HULL = { beam: 11.8, sternDeck: 4, cabinDepth: 5, foreDepth: 5, bowTaper: 0.72, openDeck: true };
+
 function mapCanvas() {
   const canvas = document.createElement('canvas');
   canvas.width = C.w;
@@ -27,33 +31,13 @@ export function buildFishingCharterDen(world) {
   sea.position.set(C.ox + C.w / 2, C.waterY, C.oz + C.d / 2);
   sea.name = 'charter-sea';
   group.add(sea);
-  const boat = makeFishingVessel(31);
+  // The charter boat is the vessel built long and wide, with an open main deck that is exactly the walkable
+  // rectangle: the wheelhouse front closes it astern (z0) and the forecastle bulkhead ahead (z1).
+  const boat = makeFishingVessel(CHARTER_LENGTH, CHARTER_HULL);
   boat.name = 'charter-vessel';
-  boat.scale.set(2.2, 1, 1);
-  boat.position.set((C.deck.x0 + C.deck.x1) / 2, C.deckY - 0.8, (C.deck.z0 + C.deck.z1) / 2);
+  const deck = boat.userData.deck;
+  boat.position.set((C.deck.x0 + C.deck.x1) / 2, C.deckY - deck.y, C.deck.z0 - 0.3 - deck.z0);
   group.add(boat);
-
-  // The actual walkable rectangle is explicit, independent of the decorative hull.
-  const deck = new THREE.Mesh(
-    new THREE.BoxGeometry(C.deck.x1 - C.deck.x0, 0.3, C.deck.z1 - C.deck.z0),
-    new THREE.MeshLambertMaterial({ color: 0x9c7650 }),
-  );
-  deck.position.set((C.deck.x0 + C.deck.x1) / 2, C.deckY - 0.15, (C.deck.z0 + C.deck.z1) / 2);
-  deck.receiveShadow = true;
-  group.add(deck);
-  const edge = new THREE.MeshLambertMaterial({ color: 0x59412f });
-  for (const z of [C.deck.z0 + 0.4, C.deck.z1 - 0.4]) {
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.45, 0.22), edge);
-    rail.position.set((C.deck.x0 + C.deck.x1) / 2, C.deckY + 0.7, z);
-    group.add(rail);
-  }
-  for (const x of [C.deck.x0 + 0.3, C.deck.x1 - 0.3]) {
-    for (const z of [C.deck.z0 + 1.2, C.deck.z1 - 1.2]) {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.7, 1.8), edge);
-      rail.position.set(x, C.deckY + 0.5, z);
-      group.add(rail);
-    }
-  }
 
   world.npcSpots = world.npcSpots || {};
   world.npcSpots.windwardReturn = { ...C.returnCaptain };
