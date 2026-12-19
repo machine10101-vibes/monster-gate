@@ -55,6 +55,10 @@ export function buildSubject(spec, silhouette) {
   let bustHead = null;
   // Horses and pets share their geometry with every other copy in the game: a view of one frees only its own parts.
   let release = null;
+  // A mount carried as gear (the bag, the Mount slot, the storage crate, the inspect window) is pictured as the
+  // animal itself, in its tack.
+  const mountPiece = spec.kind === 'armor' ? gearById(spec.id) : null;
+  if (mountPiece?.slot === 'mount') spec = { ...spec, kind: 'mount', id: mountPiece.mount };
   if (spec.kind === 'monster' || spec.kind === 'monsterPortrait') {
     const built = MONSTER_BUILDERS[spec.id]();
     tilt.add(built.root);
@@ -222,7 +226,7 @@ export function buildSubject(spec, silhouette) {
     yaw = 0.55;
     pitch = 0.16;
   } else if (spec.kind === 'mount') {
-    // The riding stable's horses, standing still (the admin Content tab).
+    // A riding mount standing still in its tack: a mount piece's picture (see above), and the admin Content tab.
     const horse = buildHorseModel(spec.id);
     animateHorse(horse, 2.2, 0, 0, { still: true });
     layReins(horse, null);
@@ -277,7 +281,7 @@ export function buildSubject(spec, silhouette) {
       }
     });
   }
-  const fit = spec.kind === 'monster' ? (spec.id === 'volcanum' ? 0.52 : spec.id === 'grandiose' ? 0.5 : spec.id === 'darksycledragon' ? 0.78 : spec.id === 'snowyeti' ? 0.74 : spec.id === 'yetiking' ? 0.6 : spec.id === 'trex' ? 0.5 : spec.id === 'oasiscroc' ? 0.62 : spec.id === 'tiger' || spec.id === 'raptor' ? 0.78 : spec.id === 'demonknight' || spec.id === 'holyknight' ? 0.7 : 0.82) : spec.kind === 'set' || spec.kind === 'hunter' ? 0.9 : 1;
+  const fit = spec.kind === 'monster' ? (spec.id === 'volcanum' ? 0.52 : spec.id === 'grandiose' ? 0.5 : spec.id === 'darksycledragon' ? 0.78 : spec.id === 'snowyeti' ? 0.74 : spec.id === 'yetiking' ? 0.6 : spec.id === 'trex' ? 0.5 : spec.id === 'oasiscroc' ? 0.62 : spec.id === 'tiger' || spec.id === 'raptor' ? 0.78 : spec.id === 'demonknight' || spec.id === 'holyknight' ? 0.7 : 0.82) : spec.kind === 'set' || spec.kind === 'hunter' ? 0.9 : spec.kind === 'mount' ? 0.72 : 1;
   return { spin, radius: Math.max(0.1, sphere.radius * fit), yaw, pitch, release };
 }
 

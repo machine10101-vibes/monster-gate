@@ -17,6 +17,7 @@ export function tossFrom(pos, yaw, dist = BAG_TOSS_DIST) {
 export function bagHoldChoices(item) {
   const actions = item?.actions || (item?.action ? [{ label: item.action, run: item.run }] : []);
   const use = actions.find((a) => a && a.label && a.run) || null;
-  const drop = item?.drop && item.drop.k ? item.drop : null;
+  // A cell marked `keep` (a bound piece, such as a mount) has no Drop.
+  const drop = item?.drop && item.drop.k && !item.keep ? item.drop : null;
   return { use, drop };
 }

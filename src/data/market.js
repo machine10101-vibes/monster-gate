@@ -44,7 +44,8 @@ for (const [monster, drops] of Object.entries(DROPS)) for (const d of drops) if 
 function describe(kind, id) {
   if (kind === 'gear') {
     const g = gearById(id);
-    if (!g || g.starter || g.monster === 'starter' || id === 'knife') return null;
+    // Bound gear (a mount) stays with its hunter: it is never listed, traded or shared on the ground.
+    if (!g || g.starter || g.monster === 'starter' || id === 'knife' || g.bound) return null;
     const weapon = g.type === 'weapon';
     return {
       kind,

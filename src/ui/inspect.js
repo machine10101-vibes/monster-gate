@@ -4,6 +4,7 @@ import { STYLE_LABEL } from '../data/skills.js';
 import { flushThumbs, renderThumb, spinViewer } from './catalog.js';
 import { lookFrom } from '../entities/remote.js';
 import { bindItemTip, gearTip, tipCard } from './itemTip.js';
+import { mountFacts } from '../data/mounts.js';
 
 /**
  * Inspecting another hunter: their character window with equipment only, no stats. Every slot can be hovered or
@@ -11,7 +12,7 @@ import { bindItemTip, gearTip, tipCard } from './itemTip.js';
  */
 
 const LEFT = ['helm', 'neck', 'cape', 'chest', 'arms'];
-const RIGHT = ['legs', 'boots', 'ring', 'quiver'];
+const RIGHT = ['legs', 'boots', 'ring', 'quiver', 'mount'];
 const BOTTOM = ['weapon', 'shield', 'book'];
 const TIER_COLOR = { metal: '#aab4c4', leather: '#c88a4a', cloth: '#b98aff' };
 const slotLabel = (slot) => (slot === 'weapon' ? 'Weapon' : SLOT_LABEL[slot]);
@@ -23,6 +24,7 @@ function colorOf(gear) {
   if (gear.slot === 'neck') return '#ff8a24';
   if (gear.slot === 'ring') return '#5ad8e6';
   if (gear.slot === 'cape') return '#d0607a';
+  if (gear.slot === 'mount') return '#e0b25a';
   return TIER_COLOR[setById(gear.set)?.tier] || '#aab4c4';
 }
 
@@ -42,6 +44,7 @@ function bonusText(gear) {
 /** A short line for the hover tooltip. */
 export function tooltipLine(gear) {
   if (gear.type === 'weapon') return `${WEAPON_LABEL[gear.wtype] || 'Weapon'} · Damage ${gear.item?.dmg ?? '?'}`;
+  if (gear.slot === 'mount') return ['Mount', ...mountFacts(gear.mount).map(([k, v]) => `${k} ${v}`)].join(' · ');
   const bonus = bonusText(gear);
   return [`${SLOT_LABEL[gear.slot]}`, gear.def != null ? `Defense ${gear.def}` : '', bonus].filter(Boolean).join(' · ');
 }
@@ -55,6 +58,7 @@ export function statRows(gear) {
     if (gear.item?.style) rows.push(['Style', STYLE_LABEL[gear.item.style] || gear.item.style]);
   } else {
     rows.push(['Slot', SLOT_LABEL[gear.slot]]);
+    if (gear.mount) rows.push(...mountFacts(gear.mount));
     if (gear.def != null) rows.push(['Defense', `+${gear.def}`]);
     const bonus = bonusText(gear);
     if (bonus) rows.push(['Bonus', bonus]);
@@ -115,7 +119,8 @@ export function mountInspect(body, game, data) {
     const look = {};
     for (const [slot, id] of Object.entries(gear.armor || {})) {
       const g = gearById(id);
-      if (!g || slot === 'ring') continue;
+      // A ring is too small to see and a mount is not on the body.
+      if (!g || slot === 'ring' || slot === 'mount') continue;
       look[slot] = slot === 'neck' || slot === 'cape' || slot === 'quiver' ? g.id : g.set;
     }
     requestAnimationFrame(() => {

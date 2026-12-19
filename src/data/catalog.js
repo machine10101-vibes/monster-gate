@@ -598,8 +598,9 @@ export const MONSTERS = [
 
 /** Core slots make up a set; shield and book are extras worn alongside any set. */
 export const CORE_SLOTS = ['helm', 'chest', 'arms', 'legs', 'boots'];
-export const ARMOR_SLOTS = [...CORE_SLOTS, 'shield', 'book', 'quiver', 'neck', 'ring', 'cape'];
-export const SLOT_LABEL = { helm: 'Helm', chest: 'Chest', arms: 'Gloves', legs: 'Legs', boots: 'Boots', shield: 'Shield', book: 'Spell Book', quiver: 'Quiver', neck: 'Necklace', ring: 'Ring', cape: 'Cape', ammo: 'Arrows' };
+// 'mount' is the hunter's riding mount: a piece like any other, worn in its own slot (see the mount pieces below).
+export const ARMOR_SLOTS = [...CORE_SLOTS, 'shield', 'book', 'quiver', 'neck', 'ring', 'cape', 'mount'];
+export const SLOT_LABEL = { helm: 'Helm', chest: 'Chest', arms: 'Gloves', legs: 'Legs', boots: 'Boots', shield: 'Shield', book: 'Spell Book', quiver: 'Quiver', neck: 'Necklace', ring: 'Ring', cape: 'Cape', mount: 'Mount', ammo: 'Arrows' };
 export const WEAPON_ORDER = ['onesword', 'dagger', 'twosword', 'dual', 'hammer', 'twohammer', 'twoaxe', 'spear', 'staff', 'wand', 'shortbow', 'longbow', 'crossbow', 'scythe'];
 export const WEAPON_LABEL = {
   onesword: 'One-Hand Sword', dagger: 'Dagger', twosword: 'Two-Hand Sword', dual: 'Dual Swords', hammer: 'One-Handed Hammer', twohammer: 'Two-Handed Hammer', twoaxe: 'Two-Handed Axe', spear: 'Spear', staff: 'War Staff', wand: 'Wand',
@@ -1812,7 +1813,29 @@ GEAR.push(...LEGEND_SWORDS.map((s) => ({
   stats: [['Damage', s.dmg], ['Reach', s.reach.toFixed(1)], ['Style', 'Two-Handed'], ['Requires', `Attack ${s.reqAttack}, Strength ${s.reqLevel}`], ['Smithing', s.reqSmith]],
 })));
 
+/**
+ * Mounts as gear. Each riding mount (src/data/mounts.js holds its level, pace and price) is a piece the hunter
+ * carries in the bag and wears in the Mount slot; the one in the slot is the one the Mount key calls. A mount is
+ * bound to its hunter: it cannot be traded, sold, dropped or disenchanted (`bound`). It gives no defense.
+ */
+const mountPiece = (mount, name, desc) => ({ id: `${mount}mount`, type: 'armor', slot: 'mount', mount, name, monster: 'stable', found: true, bound: true, recipe: {}, desc });
+GEAR.push(
+  mountPiece('horse', 'Bay Riding Horse', 'A sound, even-tempered bay in a tooled saddle with a green wool blanket, saddlebags and a bedroll.'),
+  mountPiece('alpha', 'Alpha Warhorse', 'A black stallion a head taller than any horse in the stable, barded in gold-edged steel over crimson.'),
+  mountPiece('dash', 'Dash Alpha Warhorse', 'A white stallion barded in Dash-blue plate edged in silver, the Dash mark on the boss of his chestplate. One of only a hundred.'),
+  mountPiece('solana', 'Solana Alpha Warhorse', 'A jet-black stallion in obsidian plate whose edges burn from green to violet, the Solana mark alight on his chestplate. One of only a hundred.'),
+  mountPiece('klever', 'Klever Alpha Warhorse', 'A plum-dark stallion in plate that runs from rose to violet, edged in white, the Klever mark on his chestplate. One of only a hundred.'),
+  mountPiece('cronos', 'Cronos Alpha Warhorse', 'A slate roan stallion in navy plate etched with honeycomb and edged in silver, the Cronos mark on his chestplate. One of only a hundred.'),
+  mountPiece('battleraptor', 'Battle Raptor', 'A Sickleclaw in gold-edged river steel, called by the Battle Raptor Whistle from Sobekar.'),
+  mountPiece('battlebeetle', 'Battle Beetle', 'A Tusk Beetle with a gold-banded shell and a ruby harness, called by the Battle Beetle Whistle from Varkarn the Unbreakable.'),
+);
+
 export const gearById = (id) => GEAR.find((g) => g.id === id);
+
+/** A riding mount carried as gear: worn in the Mount slot. */
+export const isMountGear = (g) => g?.type === 'armor' && g.slot === 'mount';
+/** Gear that stays with its hunter: it cannot be traded, sold, dropped or disenchanted. */
+export const isBoundGear = (g) => !!g?.bound;
 
 /**
  * Gathering tools forged as gear (every metal's pickaxe and hatchet). They live in the bag's Tools tab with the
@@ -1821,7 +1844,8 @@ export const gearById = (id) => GEAR.find((g) => g.id === id);
 export const isToolGear = (g) => g?.type === 'weapon' && (g.wtype === 'pickaxe' || g.wtype === 'hatchet');
 export const monsterById = (id) => MONSTERS.find((m) => m.id === id);
 export const setById = (id) => SETS.find((x) => x.id === id);
-export const armorPieces = (setId) => GEAR.filter((g) => g.type === 'armor' && (!setId || g.set === setId));
+/** Armor a hunter wears on the body (a mount is carried as gear too, but it is not armor: see isMountGear). */
+export const armorPieces = (setId) => GEAR.filter((g) => g.type === 'armor' && g.slot !== 'mount' && (!setId || g.set === setId));
 export const corePieces = (setId) => armorPieces(setId).filter((g) => CORE_SLOTS.includes(g.slot));
 export const weapons = (monster) =>
   GEAR.filter((g) => g.type === 'weapon' && (!monster || g.monster === monster)).sort((a, b) => WEAPON_ORDER.indexOf(a.wtype) - WEAPON_ORDER.indexOf(b.wtype));

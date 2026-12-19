@@ -1,10 +1,10 @@
 import { emptySkillSlots, SKILL_SLOTS } from '../data/skillSlots.js';
 import { CARVING_XP } from '../data/skillXp.js';
-import { ARMOR_SLOTS, GEAR, MATERIALS, SETS, corePieces, dropsOf, gearById, isToolGear } from '../data/catalog.js';
+import { ARMOR_SLOTS, GEAR, MATERIALS, SETS, corePieces, dropsOf, gearById, isBoundGear, isToolGear } from '../data/catalog.js';
 import { CLASSES, SKILLS, TIER_POINTS, attrDef, weaponDef } from '../data/skills.js';
 import { blankSkills, holdsSkill, normalizeSkillState, pathPoints, talentSpent, tierOpen } from '../data/talents.js';
 import { PETS, normalizePets } from '../data/pets.js';
-import { MOUNTS, MOUNT_ORDER, mountBlock, normalizeMounts, isMountKind } from '../data/mounts.js';
+import { MOUNTS, MOUNT_ORDER, mountBlock, normalizeMounts, isMountKind, mountGearId, mountOfGear, ownedMounts, settleMountGear } from '../data/mounts.js';
 import { bowXp, craftSkillOf, isFletchedBow } from '../data/bowyer.js';
 import { arrowIdFor, arrowLevel, arrowXp, headIdFor } from '../data/fletching.js';
 import { ARROW_TYPES, GOODS, HEADS_PER_BAR, LEVEL_SKILLS, MAX_LEVEL, QUIVER_MAX, SHAFTS_PER_LOG, SHAFT_FROM_LOG, SHAFT_IDS, SKILL_ORDER, SMELTS, levelForXp, xpForLevel } from '../data/gathering.js';
@@ -22,6 +22,7 @@ import { boostedXp } from '../data/statOverrides.js';
 import { blocksShield } from '../entities/weaponCombat.js';
 import {
   BAG_SLOTS,
+  INVENTORY_FULL,
   bagSlotsFrom,
   roomForCount,
   stackSlots,
@@ -149,6 +150,8 @@ export class Progress {
     migrateGearIds(this.data);
     if (!this.data.crafted || typeof this.data.crafted !== 'object') this.data.crafted = {};
     this.data.crafted.knife = true;
+    // Mounts are gear: an older save's stable becomes pieces, the one it rode in the Mount slot.
+    settleMountGear(this.data);
     this.data.hunter = normalizeHunter(this.data.hunter);
     this.data.storage = normalizeStorage(this.data.storage);
     this.data.storageTabs = normalizeStorageTabs(this.data.storageTabs, this.data.storage);
@@ -374,6 +377,7 @@ export class Progress {
       if (g.type === 'armor' && !this.data.armor[g.slot] && !(g.slot === 'shield' && this.weaponBlocksShield())) this.data.armor[g.slot] = id;
       this.enforceShieldRule();
     }
+    if (g.slot === 'mount') this.noteMounts();
     this.save();
     return true;
   }
@@ -468,6 +472,7 @@ export class Progress {
     if (g.type === 'armor') this.data.armor[g.slot] = off ? null : id;
     else this.data.weapon = off ? null : id;
     if (!off && g.type === 'weapon') this.enforceShieldRule();
+    if (g.slot === 'mount') this.noteMounts();
     this.save();
     if (!off) this.act('equip', 1, g.type);
     if (g.slot === 'quiver') {
@@ -487,7 +492,8 @@ export class Progress {
   releaseCrafted(id) {
     if (!id || id === 'knife' || !this.crafted(id) || this.storedGear(id)) return false;
     const g = gearById(id);
-    if (!g) return false;
+    // A bound piece (a mount) stays with its hunter: it is never sold, dropped, traded or broken down.
+    if (!g || isBoundGear(g)) return false;
     if (this.worn(id)) this.toggleWear(id, { force: true });
     this.onSpend?.('gear', id, 1);
     delete this.data.crafted[id];
@@ -503,7 +509,8 @@ export class Progress {
   armorLook() {
     const look = {};
     for (const s of ARMOR_SLOTS) {
-      if (s === 'ring') continue;
+      // A ring is too small to see; a mount is not on the hunter's body (it shows when they ride it).
+      if (s === 'ring' || s === 'mount') continue;
       const g = gearById(this.data.armor[s]);
       // A necklace, a cape or a quiver is its own piece, not part of a set: the look names the piece.
       if (g) look[s] = s === 'neck' || s === 'cape' || s === 'quiver' ? g.id : g.set;
@@ -796,12 +803,46 @@ export class Progress {
   }
 
   /* ------------------------------- mounts ------------------------------- */
+  /**
+   * A mount is a gear piece (src/data/catalog.js): owning one is having its piece, and the one worn in the Mount
+   * slot is the one the Mount key calls. `data.mounts` is a plain record of the same thing, kept in step.
+   */
+  /** The mounts this hunter has, and the one in the Mount slot (null with the slot empty). */
   get mounts() {
-    return this.data.mounts || normalizeMounts(null);
+    return { owned: ownedMounts(this.data.crafted), active: this.activeMount };
   }
 
   ownsMount(id) {
-    return this.mounts.owned.includes(id);
+    return isMountKind(id) && this.crafted(mountGearId(id));
+  }
+
+  /** Keep the saved record of the mounts in step with the gear. */
+  noteMounts() {
+    this.data.mounts = { ...this.mounts, gear: true };
+  }
+
+  /** The mount in the Mount slot (the one the Mount key calls), or null with the slot empty. */
+  get activeMount() {
+    return mountOfGear(this.data.armor?.mount);
+  }
+
+  /** True when a new mount piece has somewhere to go: the empty Mount slot, or a free bag slot. */
+  mountRoom(goods = {}) {
+    return !this.data.armor?.mount || this.wouldFit({ goods, gear: 1 });
+  }
+
+  /**
+   * Put a mount's piece in the hunter's gear: into the Mount slot when that is empty (or when `equip` asks for this
+   * one, the mount ridden until now going back to the bag), otherwise into the bag. False when they have it already.
+   */
+  grantMount(id, { equip = false } = {}) {
+    if (!isMountKind(id) || this.ownsMount(id)) return false;
+    const piece = mountGearId(id);
+    this.data.crafted[piece] = true;
+    if (!this.data.armor) this.data.armor = {};
+    if (equip || !this.data.armor.mount) this.data.armor.mount = piece;
+    this.noteMounts();
+    return true;
   }
 
   /**
@@ -809,56 +850,66 @@ export class Progress {
    * `left`: how many of a limited mount are still for sale, when the server has said.
    */
   buyMountBlock(id, { crypto = false, left } = {}) {
-    return mountBlock(id, { level: this.hunterLevel || 1, gold: this.gold, owned: this.mounts.owned, crypto, left });
+    const why = mountBlock(id, { level: this.hunterLevel || 1, gold: this.gold, owned: this.mounts.owned, crypto, left });
+    if (why || crypto) return why;
+    return this.mountRoom() ? null : `${INVENTORY_FULL}: your Mount slot is taken, so make room in the bag.`;
   }
 
   /**
-   * Mounts the account paid for in crypto belong to every hunter on it. Adds the kinds this hunter does not have
-   * (no gold, no level check: the payment is on the server's record) and, when `activate` is one of them, makes
-   * that one the ride. True when anything was added.
+   * Mounts the account paid for in crypto belong to every hunter on it. Adds the pieces this hunter does not have
+   * (no gold, no level check and no bag-room check: the payment is on the server's record) and, when `activate` is
+   * one of them, puts that one in the Mount slot. True when anything was added.
    */
   claimMounts(ids, activate = null) {
-    const have = this.mounts;
-    const added = (Array.isArray(ids) ? ids : []).filter((id, i, all) => isMountKind(id) && !have.owned.includes(id) && all.indexOf(id) === i);
+    const added = (Array.isArray(ids) ? ids : []).filter((id, i, all) => isMountKind(id) && !this.ownsMount(id) && all.indexOf(id) === i);
     if (!added.length) return false;
-    const owned = [...have.owned, ...added];
-    // Without a choice, keep the mount already ridden; else the best one this hunter's level lets them ride.
-    const rideable = [...MOUNT_ORDER].reverse().find((id) => owned.includes(id) && (this.hunterLevel || 1) >= MOUNTS[id].level);
-    const active = added.includes(activate) ? activate : have.active || rideable || null;
-    this.data.mounts = normalizeMounts({ owned, active });
+    // With the slot empty and no choice made, the best one this hunter's level lets them ride goes into it.
+    const rideable = [...MOUNT_ORDER].reverse().find((id) => added.includes(id) && (this.hunterLevel || 1) >= MOUNTS[id].level);
+    const first = added.includes(activate) ? activate : !this.data.armor?.mount ? rideable || null : null;
+    if (first) this.grantMount(first, { equip: true });
+    for (const id of added) this.grantMount(id);
     this.save();
     return true;
   }
 
-  // Spend the whistle and save ownership together. A duplicate stays in the bag.
-  unlockMount(id) {
+  /** Why a mount whistle cannot be blown, or '' when it can. */
+  unlockMountBlock(id) {
     const mount = GOODS[id]?.mount;
-    if (!isMountKind(mount) || !MOUNTS[mount].drop || this.ownsMount(mount) || !this.good(id)) return false;
-    this.onSpend?.('good', id, 1);
-    if (!--this.data.goods[id]) delete this.data.goods[id];
-    return this.claimMounts([mount]);
+    if (!isMountKind(mount) || !MOUNTS[mount].drop || !this.good(id)) return 'That is not a mount whistle.';
+    if (this.ownsMount(mount)) return `You have the ${MOUNTS[mount].name} already.`;
+    return this.mountRoom({ [id]: -1 }) ? '' : `${INVENTORY_FULL}: your Mount slot is taken, so make room in the bag.`;
   }
 
+  /**
+   * Blow a mount whistle: it is spent, and the mount it calls joins the hunter's gear (the Mount slot when that is
+   * empty, else the bag). A second whistle for a mount they have stays in the bag.
+   */
+  unlockMount(id) {
+    if (this.unlockMountBlock(id)) return false;
+    const mount = GOODS[id].mount;
+    this.onSpend?.('good', id, 1);
+    if (!--this.data.goods[id]) delete this.data.goods[id];
+    this.grantMount(mount);
+    this.save();
+    return true;
+  }
+
+  /** Buy a mount for gold: its piece goes into the Mount slot when that is empty, else into the bag. */
   buyMount(id) {
     if (this.buyMountBlock(id)) return false;
     this.data.gold = this.gold - MOUNTS[id].gold;
     this.onSpend?.('gold', 'gold', MOUNTS[id].gold);
-    this.data.mounts = normalizeMounts({ owned: [...this.mounts.owned, id], active: id });
+    this.grantMount(id);
     this.save();
     this.act('mount', 1, id);
     return true;
   }
 
+  /** Put a mount the hunter carries into the Mount slot. False when it is there already, stored away or not theirs. */
   setActiveMount(id) {
-    if (!this.ownsMount(id)) return false;
-    this.data.mounts = normalizeMounts({ ...this.mounts, active: id });
-    this.save();
-    return true;
-  }
-
-  /** The mount the ride key calls, or null with none bought. */
-  get activeMount() {
-    return this.mounts.active;
+    const piece = mountGearId(id);
+    if (!this.ownsMount(id) || this.worn(piece) || this.storedGear(piece)) return false;
+    return this.toggleWear(piece);
   }
 
   /* ------------------------------- enchanting ------------------------------- */
@@ -894,7 +945,7 @@ export class Progress {
 
   /** Gear the hunter can enchant: everything owned and not in the storage box. */
   enchantableGear() {
-    return GEAR.filter((g) => this.crafted(g.id) && !this.storedGear(g.id));
+    return GEAR.filter((g) => this.crafted(g.id) && !this.storedGear(g.id) && !isBoundGear(g));
   }
 
   /** Why an enchantment cannot be bound to a piece, or '' when it can. */
@@ -930,7 +981,7 @@ export class Progress {
   disenchantBlock(gearId) {
     const g = gearById(gearId);
     if (!g || !this.crafted(gearId) || this.storedGear(gearId)) return 'Choose gear from your bag.';
-    if (gearId === 'knife' || gearId.startsWith('__')) return 'That cannot be disenchanted.';
+    if (gearId === 'knife' || gearId.startsWith('__') || isBoundGear(g)) return 'That cannot be disenchanted.';
     const granted = this.data.debugGranted;
     if (granted?.items?.includes(gearId) || granted?.weapon === gearId) return 'That cannot be disenchanted.';
     if (this.worn(gearId)) return 'Take it off first.';

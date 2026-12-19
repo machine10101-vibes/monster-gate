@@ -518,9 +518,9 @@ export const GOODS = {
   potion_large: { id: 'potion_large', name: 'Large Health Potion', desc: 'A rich, potent brew. Drink to restore 50% of your health (at least 50).', price: 24, heal: 50, kind: 'potion', drink: true },
   potion_great: { id: 'potion_great', name: 'Great Health Potion', desc: 'The alchemist\'s finest. Drink to restore 75% of your health (at least 75).', price: 60, heal: 75, kind: 'potion', drink: true },
   beetlewhistle: { id: 'beetlewhistle', name: 'Battle Beetle Whistle', kind: 'mount', mount: 'battlebeetle', price: 0,
-    desc: 'A ruby-set tusk from Varkarn the Unbreakable. Use it to unlock the Battle Beetle permanently for this hunter. Ride at level 50.' },
+    desc: 'A ruby-set tusk from Varkarn the Unbreakable. Blow it and the Battle Beetle joins your gear: equip it in the Mount slot to ride it. Ride at level 50.' },
   raptorwhistle: { id: 'raptorwhistle', name: 'Battle Raptor Whistle', kind: 'mount', mount: 'battleraptor', price: 0,
-    desc: 'A gold-bound fang from Sobekar. Use it to unlock the Battle Raptor permanently for this hunter. Ride at level 50.' },
+    desc: 'A gold-bound fang from Sobekar. Blow it and the Battle Raptor joins your gear: equip it in the Mount slot to ride it. Ride at level 50.' },
   bones: { id: 'bones', name: 'Bones', desc: 'Bones from a slain monster. Bury them to gain Spirit experience.', price: 1, kind: 'bones', bury: 20 },
   burnt_fish: { id: 'burnt_fish', name: 'Burnt fish', desc: 'Left on the fire too long. It sells for a coin, and nobody will eat it.', price: 1, kind: 'fish' },
 };

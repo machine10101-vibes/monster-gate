@@ -124,7 +124,11 @@ test('the alpha at the top level; either owned horse can be made the one the Mou
   const { p } = hunter({ level: 99, gold: 220000, mounts: { owned: ['horse'], active: 'horse' } });
   assert.equal(p.buyMount('alpha'), true);
   assert.equal(p.gold, 20000);
-  assert.deepEqual(p.mounts, { owned: ['horse', 'alpha'], active: 'alpha' });
+  // The Mount slot is taken by the bay, so the alpha goes into the bag: the hunter equips the one they want.
+  assert.deepEqual(p.mounts, { owned: ['horse', 'alpha'], active: 'horse' });
+  assert.equal(p.setActiveMount('alpha'), true);
+  assert.equal(p.activeMount, 'alpha');
+  assert.equal(p.setActiveMount('alpha'), false, 'already in the slot');
   assert.equal(p.setActiveMount('horse'), true);
   assert.equal(p.activeMount, 'horse');
   assert.equal(p.setActiveMount('unicorn'), false);

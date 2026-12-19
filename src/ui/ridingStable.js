@@ -1,19 +1,18 @@
 import * as THREE from 'three';
-import { MOUNTS, MOUNT_ORDER, RIDING_LEVEL } from '../data/mounts.js';
+import { FOOT_PACE, MOUNTS, MOUNT_ORDER, RIDING_LEVEL, mountGearId } from '../data/mounts.js';
 import { animateHorse, buildHorseModel, disposeHorseModel, horseReady, layReins } from '../world/horseModels.js';
 
 /**
  * The riding stable's panel: Garrow Halden's horses outside Gilantre's east gate. Each horse has its picture, the
- * level and gold it takes, its pace beside a hunter on foot, and a button to buy it or to make it the horse the
- * Mount key calls. A horse can also be paid for in crypto (a few dollars, in the same pay window as a character
+ * level and gold it takes, its pace beside a hunter on foot, and a button to buy it. A mount is a gear piece: buying
+ * one puts it in the hunter's gear (the Mount slot when that is empty, else the bag), and a mount they carry has a
+ * button to equip it, the same as equipping it from the bag or the character page. A horse can also be paid for in crypto (a few dollars, in the same pay window as a character
  * slot): a second button under the gold one. The token warhorses (Dash, Solana, Klever, Cronos) are a limited run
  * of 100 each, sold for $10 in their own token only (no gold button), and carry the token's logo in the corner of
  * the picture; the card says how many are left.
  */
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-/** A hunter's running pace on foot (Player.update), for the pace bars. */
-const FOOT_PACE = 4.7;
 
 function el(tag, cls, html) {
   const n = document.createElement(tag);
@@ -125,7 +124,7 @@ export function mountRidingStable(body, game, opts = {}) {
     const touch = !!game.input?.touch;
     const key = touch ? 'the horseshoe button' : `<kbd>${esc(game.mountKeyName?.() || 'Y')}</kbd>`;
     const press = touch ? 'tap' : 'press';
-    body.appendChild(el('div', 'trn-intro rs-intro', `<b>${esc(opts.npcName || 'Garrow Halden')} · Stable Master</b>Hunters of level ${RIDING_LEVEL} and up can ride. Leave the stable and ${press} ${key} to mount; ${press} it again to get down. Swing, roll, cast or raise a shield and you get down first.`));
+    body.appendChild(el('div', 'trn-intro rs-intro', `<b>${esc(opts.npcName || 'Garrow Halden')} · Stable Master</b>Hunters of level ${RIDING_LEVEL} and up can ride. A mount is carried as gear: the one in the Mount slot of your character page is the one you ride. Leave the stable and ${press} ${key} to mount; ${press} it again to get down. Swing, roll, cast or raise a shield and you get down first.`));
     const grid = el('div', 'rs-horses');
     body.appendChild(grid);
     const mounts = pr.mounts;
@@ -133,6 +132,7 @@ export function mountRidingStable(body, game, opts = {}) {
       const m = MOUNTS[id];
       const owned = pr.ownsMount(id);
       const active = owned && mounts.active === id;
+      const stored = owned && !!pr.storedGear?.(mountGearId(id));
       const card = el('div', `rs-horse rs-kind-${id}${active ? ' active' : owned ? ' owned' : ''}`);
       const pic = el('div', 'rs-pic');
       const img = document.createElement('img');
@@ -154,7 +154,7 @@ export function mountRidingStable(body, game, opts = {}) {
       const left = m.supply ? game.mountStock?.[id] : undefined;
       const run = !m.supply ? '' : left === undefined || left === null ? `${m.supply} made` : left === 0 ? 'Sold out' : `${left} of ${m.supply} left`;
       const price = m.supply ? `$${m.usd} in ${m.token} only · ${run}` : m.drop || `${m.gold.toLocaleString('en-US')} gold or $${m.usd} in crypto`;
-      const status = owned ? (active ? 'Yours · the Mount key calls this one' : 'Yours') : `Level ${m.level} · ${price}`;
+      const status = owned ? (active ? 'Yours · in your Mount slot' : stored ? 'Yours · in your storage crate' : 'Yours · in your bag') : `Level ${m.level} · ${price}`;
       if (m.supply && !owned && left === 0) card.classList.add('sold-out');
       card.appendChild(el('div', 'rs-text', `<b>${esc(m.name)}</b><span class="trn-meta">${esc(status)}</span><span class="trn-desc">${esc(m.blurb)}</span>`
         + `<span class="rs-bars"><span>Pace</span><span class="rs-track"><em style="width:${Math.round(pace * 100)}%"></em></span><small>${m.speed} m/s · ${times}× on foot</small>`
@@ -172,8 +172,9 @@ export function mountRidingStable(body, game, opts = {}) {
           if (game.buyMount(id)) paint();
         });
       } else {
-        btn.textContent = active ? 'Chosen' : 'Ride this one';
-        btn.disabled = active;
+        btn.textContent = active ? 'Equipped' : stored ? 'In storage' : 'Equip';
+        btn.disabled = active || stored;
+        if (stored) btn.title = 'Take it out of your storage crate to equip it.';
         btn.addEventListener('click', () => {
           if (game.setActiveMount(id)) paint();
         });

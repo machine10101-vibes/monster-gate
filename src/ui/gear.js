@@ -6,9 +6,10 @@ import { flushThumbs, renderThumb } from './catalog.js';
 import { gearReqs, reqShort, reqText, unmetReqs } from '../data/gearReq.js';
 import { bindItemTip, gearTip } from './itemTip.js';
 import { characterTabs } from './charTabs.js';
+import { mountFacts } from '../data/mounts.js';
 
 const LEFT = ['helm', 'neck', 'cape', 'chest', 'arms'];
-const RIGHT = ['legs', 'boots', 'ring', 'quiver'];
+const RIGHT = ['legs', 'boots', 'ring', 'quiver', 'mount'];
 const BOTTOM = ['weapon', 'shield', 'book', 'ammo'];
 const TIER_COLOR = { metal: '#aab4c4', leather: '#c88a4a', cloth: '#b98aff' };
 
@@ -26,6 +27,7 @@ function colorOf(gear) {
   if (gear.slot === 'neck') return '#ff8a24';
   if (gear.slot === 'ring') return '#5ad8e6';
   if (gear.slot === 'cape') return '#d0607a';
+  if (gear.slot === 'mount') return '#e0b25a';
   return TIER_COLOR[setById(gear.set)?.tier] || '#aab4c4';
 }
 
@@ -48,6 +50,7 @@ function statLine(gear) {
     const need = gearReqs(gear).length ? ` · ${reqShort(gearReqs(gear))}` : '';
     return `Damage ${gear.item.dmg} · ${STYLE_LABEL[gear.item.style] || 'Weapon'}${need}`;
   }
+  if (gear.slot === 'mount') return mountFacts(gear.mount).map(([k, v]) => `${k} ${v}`).join(' · ');
   if (gear.slot === 'book') return bonusText(gear) || 'Spell book';
   if (gear.slot === 'neck' || gear.slot === 'ring' || gear.slot === 'cape') return [`Defense ${gear.def || 0}`, bonusText(gear)].filter(Boolean).join(' · ');
   const tier = TIER_LABEL[setById(gear.set)?.tier] || '';
@@ -224,6 +227,13 @@ export function mountGear(body, game) {
       return;
     }
     const list = ownedFor(slot).sort((a, b) => (pr.worn(b.id) ? 1 : 0) - (pr.worn(a.id) ? 1 : 0) || (b.def || 0) - (a.def || 0));
+    // The Mount slot: the one worn here is the one the Mount key calls.
+    if (slot === 'mount' && list.length) {
+      const note = document.createElement('p');
+      note.className = 'cg-pop-empty cg-pop-note';
+      note.textContent = `The mount in this slot is the one ${game.mountKeyName?.() || 'the Mount key'} calls.`;
+      pop.appendChild(note);
+    }
     const wrap = document.createElement('div');
     wrap.className = 'cg-pop-list';
     if (!list.length) {
@@ -233,6 +243,8 @@ export function mountGear(body, game) {
         ? 'No weapons yet. Forge one from monster parts, or iron bars at Bram\'s.'
         : slot === 'quiver'
           ? 'No quiver yet. Forge one at Bram\'s from an iron bar and two birch logs.'
+          : slot === 'mount'
+            ? 'No mount in your bag. Garrow Halden sells horses at the riding stable outside Gilantre\'s east gate, and a boss\'s whistle calls a rarer one.'
           : `No ${slotLabel(slot).toLowerCase()} in your bag. Forge one from monster parts, or iron bars at Bram\'s.`;
       wrap.appendChild(p);
     }
@@ -250,7 +262,7 @@ export function mountGear(body, game) {
       const line = document.createElement('small');
       line.textContent = statLine(gear);
       info.append(name, line);
-      if (!isWorn && gear.type === 'armor' && gear.slot !== 'book') {
+      if (!isWorn && gear.type === 'armor' && gear.slot !== 'book' && gear.slot !== 'mount') {
         const diff = gear.def - (worn?.def || 0);
         const d = document.createElement('em');
         d.className = diff > 0 ? 'up' : diff < 0 ? 'down' : '';

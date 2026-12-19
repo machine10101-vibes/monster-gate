@@ -5,6 +5,7 @@ import { STYLE_LABEL } from '../data/skills.js';
 import { gearReqs } from '../data/gearReq.js';
 import { PROC_MONSTER, procLine } from '../data/rareProcs.js';
 import { enchantLine } from '../data/enchanting.js';
+import { mountFacts } from '../data/mounts.js';
 
 /**
  * The hover card for an item: name in its quality colour, then one fact per line, the way a
@@ -39,6 +40,8 @@ export function gearTipLines(g, progress = null) {
   } else {
     out.push(line(SLOT_LABEL[g.slot] || g.slot || 'Armor', '', g.set ? setById(g.set)?.name || null : null));
     if (g.def) out.push(line(`${g.def} Defense`));
+    // A mount: how fast it carries its rider, and the level it takes to ride.
+    for (const [k, v] of g.mount ? mountFacts(g.mount) : []) out.push(line(`${k}: ${v}`, k === 'Pace' ? 'good' : ''));
   }
   // Stat bonuses, in green like a WoW card: flat ones as numbers, the rest as percentages.
   const b = g.bonus || {};
@@ -66,6 +69,10 @@ export function gearTipLines(g, progress = null) {
   }
   if (g.bosses) out.push(line(`Forged from: ${g.bosses.map((id) => monsterName(id) || id).join(', ')}`, 'src'));
   else if (Object.keys(g.recipe || {}).length) out.push(line(from ? `Forged from: ${from}` : 'Forged by a smith', 'src'));
+  if (g.bound) {
+    out.push(line('Bound to this hunter: it cannot be traded, sold or dropped.', 'src'));
+    return out;
+  }
   const price = gearSalePrice(g);
   if (price > 0) out.push(line(`Sell Price: ${price} gold`));
   return out;
