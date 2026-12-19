@@ -76,13 +76,14 @@ test('landing tour always renders at full High quality', () => {
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
   const tour = readFileSync(new URL('../src/landing/showcase.js', import.meta.url), 'utf8');
   // The embedded tour ignores saved presets and stays on High. Gameplay never drops resolution on its own.
-  assert.match(main, /this\.showcaseHigh = Showcase\.embedded\(\);/);
-  assert.match(main, /this\.quality = this\.showcaseHigh \? defaultQuality\(\) : bootQuality\.quality;/);
-  assert.match(main, /this\.lightBoot = this\.showcaseHigh \? false : bootQuality\.light;/);
+  // Except the light tour, which the landing asks for after a load that ended while the tour ran (tour-restart test).
+  assert.match(main, /this\.showcaseHigh = Showcase\.embedded\(\) && !this\.tourLite;/);
+  assert.match(main, /this\.quality = this\.showcaseHigh \? defaultQuality\(\) : \(this\.tourLite \? \{ \.\.\.qualityById\('low'\) \} : bootQuality\.quality\);/);
+  assert.match(main, /this\.lightBoot = this\.showcaseHigh \? false : \(this\.tourLite \|\| bootQuality\.light\);/);
   assert.doesNotMatch(main, /adaptResolution/);
   // The full cast on every device inside the landing frame; the glow stays off on touch devices (black flashes).
   assert.match(tour, /loadPost\(\) \{\n    if \(this\.post \|\| this\.lite \|\| this\.game\.input\?\.touch \|\|/);
-  assert.match(tour, /get lite\(\) \{[\s\S]{0,240}if \(Showcase\.embedded\(\)\) return false;/);
+  assert.match(tour, /get lite\(\) \{[\s\S]{0,240}if \(Showcase\.embedded\(\)\) return Showcase\.liteTour\(\);/);
   const high = defaultQuality();
   assert.equal(high.id, 'high');
   assert.equal(high.dpr, 2);
