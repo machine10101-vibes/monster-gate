@@ -10,6 +10,7 @@ import {
 import { summarizeSubscriptions, groupReferralPayouts, referralPayoutProblem } from "../_shared/subscriptions.js";
 import { countStatOverrides, describeStatChanges, sanitizeStatOverrides } from "../_shared/statBounds.js";
 import { applyAccountEdit, capWorldState, describeHuntEdit, sanitizeHuntEdit, worldRecordId } from "../_shared/adminEdit.js";
+import { applyAccountAirdrop, raiseWorldState, sanitizeAirdropItems, sanitizeAirdropTargets } from "../_shared/airdrop.js";
 import { CORS_HEADERS } from "../_shared/cors.js";
 import { isDbTimeout, timedAdmin, withDbTimeout } from "../_shared/dbTimeout.js";
 
@@ -348,6 +349,74 @@ async function hunterEdit(admin: Admin, userId: string, body: Record<string, unk
   return hunterGet(admin, userId, { changes, worldCapped });
 }
 
+/**
+ * Send items into chosen characters' bags (see _shared/airdrop.js). Each account is done on its own: its seat is
+ * given up, the account save is written against the revision read (read again on a clash, since an airdrop only
+ * adds), then each character's World 1 record is raised by what was given. One account failing does not stop the rest.
+ */
+async function airdrop(admin: Admin, body: Record<string, unknown>): Promise<Response> {
+  const items = sanitizeAirdropItems(body.items);
+  if (!items) return json({ error: "Choose at least one item to send." }, 400);
+  const targets = sanitizeAirdropTargets(body.targets);
+  if (!targets) return json({ error: "Choose at least one character." }, 400);
+  const accounts: Record<string, unknown>[] = [];
+  for (const target of targets) {
+    accounts.push(await airdropAccount(admin, target.userId, target.charIds, items));
+  }
+  return json({ items, accounts });
+}
+
+async function airdropAccount(admin: Admin, userId: string, charIds: string[], items: { kind: string; id: string; n: number }[]): Promise<Record<string, unknown>> {
+  let seatCleared = false;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const { data: hunt, error } = await admin.from("hunter_accounts")
+      .select("email, progress, revision").eq("user_id", userId).maybeSingle();
+    if (error) return { userId, error: "The ledger could not be opened." };
+    if (!hunt) return { userId, error: "That hunter is not on the record." };
+    if (String(hunt.email || "").trim().toLowerCase() === ADMIN_EMAIL) return { userId, error: "The guild master keeps no hunter." };
+    const done = applyAccountAirdrop(hunt.progress, charIds, items, Date.now());
+    if (!done) return { userId, email: hunt.email, error: "This account has not made a hunter." };
+    if (!done.changed) return { userId, email: hunt.email, results: done.results, revision: Number(hunt.revision) || 0 };
+    if (!seatCleared) {
+      // As with an edit: a device still in the hunt is turned away on its next save instead of writing over the airdrop.
+      const seatError = await writeAccountSession(admin, userId, crypto.randomUUID());
+      if (seatError) return { userId, email: hunt.email, error: "The hunter's seat could not be cleared. Nothing was sent." };
+      seatCleared = true;
+    }
+    const revision = Number(hunt.revision) || 0;
+    const { data: saved, error: writeError } = await admin.from("hunter_accounts")
+      .update({ progress: done.progress, revision: revision + 1, updated_at: new Date().toISOString() })
+      .eq("user_id", userId).eq("revision", revision).select("revision").maybeSingle();
+    if (writeError) return { userId, email: hunt.email, error: "The airdrop could not be saved." };
+    if (!saved) continue;
+    // Raise each character's World 1 record by what it was given.
+    const ids = await worldRecordIds(admin, userId, rosterChars(done.progress));
+    for (const r of done.results as Record<string, unknown>[]) {
+      const given = r.given as { kind: string; id: string; n: number }[];
+      if (!given.length) continue;
+      const recordId = ids?.[String(r.charId)];
+      if (!ids) { r.worldRaised = false; continue; }
+      if (!recordId) { r.worldRaised = true; continue; }
+      r.worldRaised = false;
+      for (let tries = 0; tries < 3 && !r.worldRaised; tries++) {
+        const { data: row, error: rowError } = await admin.from("characters").select("state, version").eq("user_id", recordId).maybeSingle();
+        if (rowError) break;
+        if (!row) { r.worldRaised = true; break; }
+        const raised = raiseWorldState(row.state, given);
+        if (!raised.changed) { r.worldRaised = true; break; }
+        const version = Number(row.version) || 0;
+        const { data: wrote, error: raiseError } = await admin.from("characters")
+          .update({ state: raised.state, version: version + 1 })
+          .eq("user_id", recordId).eq("version", version).select("version").maybeSingle();
+        if (raiseError) break;
+        if (wrote) r.worldRaised = true;
+      }
+    }
+    return { userId, email: hunt.email, results: done.results, revision: Number(saved.revision) || revision + 1, signedOut: true };
+  }
+  return { userId, error: "This hunter kept saving while the airdrop was sent. Try again." };
+}
+
 async function overview(admin: Admin, role: "master" | "moderator", sessionId = ""): Promise<Response> {
   const accounts = await admin.rpc("admin_account_facts");
   const wallets = await admin.rpc("admin_wallet_facts");
@@ -444,6 +513,12 @@ export default {
       const userId = hunterId(body.userId);
       if (!userId) return json({ error: "That hunter is not on the record." }, 400);
       return body.op === "hunter_get" ? hunterGet(admin, userId) : hunterEdit(admin, userId, body);
+    }
+    if (body.op === "airdrop") {
+      const user = await seatStaff(admin, body);
+      if (user instanceof Response) return user;
+      if (user.role !== "master") return json({ error: "Only the guild master can send airdrops." }, 403);
+      return airdrop(admin, body);
     }
     if (body.op === "promote" || body.op === "demote") {
       const user = await seatStaff(admin, body);
