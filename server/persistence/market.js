@@ -26,7 +26,10 @@ const ATOMIC_RE = /^[1-9][0-9]{0,39}$/;
 /** A crypto offer as the store keeps it: { usdCents, chains, wallets } that pass the shared rules. */
 const cryptoOfferOk = (c) => !!c && cryptoOfferProblem({ usdCents: c.usdCents, coins: c.chains, wallets: c.wallets }) === null
   && Object.keys(c.wallets || {}).every((k) => c.chains.includes(k));
-const BAG = { good: 'goods', material: 'materials' };
+const BAG = { good: 'goods', material: 'materials', stock: 'stock' };
+/** The most of one item a save holds in each bag: a belt holds 99 of each potion (public.market_cap in SQL). */
+const CAP = { goods: 99999, materials: 99999, stock: 99 };
+const capOf = (kind) => CAP[BAG[kind]] || 99999;
 
 /** A listing as the server and client see it (snake_case columns to camelCase). */
 export function listingView(r) {
@@ -145,13 +148,13 @@ export function createMemoryMarket({ getRow, writeState, now = () => Date.now() 
     }
     const bag = BAG[kind];
     state[bag] = { ...(state[bag] || {}) };
-    state[bag][id] = Math.min(99999, (Number(state[bag][id]) || 0) + qty);
+    state[bag][id] = Math.min(CAP[bag], (Number(state[bag][id]) || 0) + qty);
   };
 
   return {
     async list({ sellerId, sellerName, kind, itemId, qty, price, hours, maxActive, feeBp, unitPrice = null, crypto = null }) {
       if (crypto && !cryptoOfferOk(crypto)) throw marketError('crypto_coins');
-      if (!['good', 'material', 'gear'].includes(kind) || !ID_RE.test(itemId || '') || !(qty >= 1 && qty <= 9999) || (kind === 'gear' && qty !== 1)
+      if (!['good', 'material', 'stock', 'gear'].includes(kind) || !ID_RE.test(itemId || '') || !(qty >= 1 && qty <= 9999) || (kind === 'gear' && qty !== 1)
         || !(price >= 1 && price <= 1_000_000) || !(hours >= 1 && hours <= 168) || !(feeBp >= 0 && feeBp <= 2000) || !(maxActive >= 1 && maxActive <= 100)) throw marketError('market_invalid');
       if (unitPrice != null && (qty < 2 || kind === 'gear' || !Number.isInteger(unitPrice) || unitPrice < 1
         || unitPrice > 1_000_000 || price > unitPrice * qty)) throw marketError('market_unit_price');
@@ -195,7 +198,7 @@ export function createMemoryMarket({ getRow, writeState, now = () => Date.now() 
       const gold = Number(state.gold) || 0;
       if (gold < price) throw marketError('market_gold');
       if (l.kind === 'gear' && state.crafted?.[l.item_id] === true) throw marketError('market_have_gear');
-      if (l.kind !== 'gear' && (Number(state[BAG[l.kind]]?.[l.item_id]) || 0) + qty > 99999) throw marketError('market_full');
+      if (l.kind !== 'gear' && (Number(state[BAG[l.kind]]?.[l.item_id]) || 0) + qty > capOf(l.kind)) throw marketError('market_full');
       state.gold = gold - price;
       credit(state, l.kind, l.item_id, qty);
       const version = writeState(buyerId, state);
@@ -216,7 +219,7 @@ export function createMemoryMarket({ getRow, writeState, now = () => Date.now() 
       if (!l || l.seller_id !== sellerId || l.status !== 'active') throw marketError('market_gone');
       if (held(l)) throw marketError('market_reserved');
       const state = stateOf(sellerId);
-      if (l.kind !== 'gear' && (Number(state[BAG[l.kind]]?.[l.item_id]) || 0) + l.qty > 99999) throw marketError('market_full');
+      if (l.kind !== 'gear' && (Number(state[BAG[l.kind]]?.[l.item_id]) || 0) + l.qty > capOf(l.kind)) throw marketError('market_full');
       credit(state, l.kind, l.item_id, l.qty);
       const version = writeState(sellerId, state);
       Object.assign(l, { status: 'cancelled', settled: true });
@@ -236,7 +239,7 @@ export function createMemoryMarket({ getRow, writeState, now = () => Date.now() 
           if (l.status === 'sold') l.settled = true;
         }
         if (l.status === 'active' && Date.parse(l.expires_at) <= now()) {
-          if (l.kind !== 'gear' && (Number(state[BAG[l.kind]]?.[l.item_id]) || 0) + l.qty > 99999) continue;
+          if (l.kind !== 'gear' && (Number(state[BAG[l.kind]]?.[l.item_id]) || 0) + l.qty > capOf(l.kind)) continue;
           credit(state, l.kind, l.item_id, l.qty);
           items.push({ kind: l.kind, id: l.item_id, qty: l.qty });
           Object.assign(l, { status: 'expired', settled: true });
@@ -283,9 +286,8 @@ export function createMemoryMarket({ getRow, writeState, now = () => Date.now() 
       if (!aId || !bId || aId === bId) throw marketError('trade_invalid');
       const check = (o) => {
         if (!o || !(Number.isSafeInteger(o.gold) && o.gold >= 0)) throw marketError('trade_invalid');
-        for (const [bag, map] of [['goods', o.goods], ['materials', o.materials]]) {
-          for (const [k, v] of Object.entries(map || {})) if (!ID_RE.test(k) || !(Number(v) >= 1 && Number(v) <= 99999)) throw marketError('trade_invalid');
-          void bag;
+        for (const [bag, map] of [['goods', o.goods], ['materials', o.materials], ['stock', o.stock]]) {
+          for (const [k, v] of Object.entries(map || {})) if (!ID_RE.test(k) || !(Number(v) >= 1 && Number(v) <= CAP[bag])) throw marketError('trade_invalid');
         }
         for (const g of o.gear || []) if (!ID_RE.test(g)) throw marketError('trade_invalid');
       };
@@ -297,7 +299,7 @@ export function createMemoryMarket({ getRow, writeState, now = () => Date.now() 
         const gold = Number(state.gold) || 0;
         if (gold < out.gold) throw marketError('market_gold');
         state.gold = gold - out.gold + inn.gold;
-        for (const [kind, bag] of [['goods', 'goods'], ['materials', 'materials']]) {
+        for (const [kind, bag] of [['goods', 'goods'], ['materials', 'materials'], ['stock', 'stock']]) {
           for (const [k, v] of Object.entries(out[kind] || {})) {
             const have = Number(state[bag]?.[k]) || 0;
             if (have < v) throw marketError('market_not_owned');
@@ -309,10 +311,10 @@ export function createMemoryMarket({ getRow, writeState, now = () => Date.now() 
           state.crafted = { ...state.crafted };
           delete state.crafted[g];
         }
-        for (const [kind, bag] of [['goods', 'goods'], ['materials', 'materials']]) {
+        for (const [kind, bag] of [['goods', 'goods'], ['materials', 'materials'], ['stock', 'stock']]) {
           for (const [k, v] of Object.entries(inn[kind] || {})) {
             const have = Number(state[bag]?.[k]) || 0;
-            if (have + v > 99999) throw marketError('market_full');
+            if (have + v > CAP[bag]) throw marketError('market_full');
             state[bag] = { ...(state[bag] || {}), [k]: have + v };
           }
         }
@@ -454,7 +456,7 @@ export function createMemoryMarket({ getRow, writeState, now = () => Date.now() 
       else {
         const bag = BAG[o.kind];
         state[bag] = { ...(state[bag] || {}) };
-        state[bag][o.item_id] = Math.min(99999, (Number(state[bag][o.item_id]) || 0) + o.qty);
+        state[bag][o.item_id] = Math.min(CAP[bag] || 99999, (Number(state[bag][o.item_id]) || 0) + o.qty);
       }
       const version = writeState(o.buyer_id, state);
       Object.assign(l, { status: 'sold', buyer_id: o.buyer_id, buyer_name: o.buyer_name, sold_at: iso(now()), settled: true, crypto_order: o.id });

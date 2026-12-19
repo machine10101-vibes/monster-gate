@@ -307,7 +307,7 @@ function readInventory(raw) {
   return {
     goods: normalizeGoods(bag.goods),
     materials: normalizeCountMap(bag.materials, MATERIAL_IDS),
-    stock: normalizeCountMap(bag.stock, POTION_IDS, 99),
+    stock: normalizeStock(bag.stock),
   };
 }
 
@@ -369,6 +369,21 @@ function normalizeGoods(raw) {
     for (const id of GOOD_IDS) {
       const n = clampInt(src[id], 0, MAX_STACK, 0);
       if (n > 0) out[id] = n;
+    }
+  }
+  return out;
+}
+
+/**
+ * Belt potions. A potion the hunter has run out of keeps its 0: with no entry at all the game hands out the starting
+ * belt again, so a hunter could empty it (drink, sell or trade the potions) and be given it back on the next load.
+ */
+function normalizeStock(raw) {
+  const out = {};
+  if (raw && typeof raw === 'object') {
+    for (const id of POTION_IDS) {
+      if (!Object.prototype.hasOwnProperty.call(raw, id)) continue;
+      out[id] = clampInt(raw[id], 0, 99, 0);
     }
   }
   return out;

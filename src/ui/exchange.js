@@ -25,7 +25,7 @@ const showsFamily = (category) => category !== 'good';
 const showsLevel = (category) => category === 'all' || category === 'weapon' || category === 'armor';
 
 const fmt = (n) => Math.max(0, Math.round(Number(n) || 0)).toLocaleString('en-US');
-const thumbSpec = (t) => (t.kind === 'gear' ? { kind: t.category === 'weapon' ? 'weapon' : 'armor', id: t.id } : { kind: t.kind, id: t.id });
+const thumbSpec = (t) => (t.kind === 'gear' ? { kind: t.category === 'weapon' ? 'weapon' : 'armor', id: t.id } : t.kind === 'stock' ? { kind: 'held', id: t.id } : { kind: t.kind, id: t.id });
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -68,6 +68,10 @@ export function sellable(game, vault) {
     } else if (t.kind === 'material') {
       local = pr.count(t.id);
       server = vault?.materials?.[t.id] || 0;
+    } else if (t.kind === 'stock') {
+      // Belt potions: what the hotbar shows, which is what the save holds once one has been drunk, bought or sold.
+      local = (game.baseItems || []).find((i) => i.id === t.id && i.kind === 'use')?.count ?? pr.stock(t.id);
+      server = vault?.stock?.[t.id] || 0;
     } else {
       local = pr.crafted(t.id) && !pr.storedGear?.(t.id) ? 1 : 0;
       server = vault?.gear?.includes(t.id) ? 1 : 0;

@@ -12,7 +12,7 @@ import { sellable } from './exchange.js';
 
 const SLOTS = TRADE.maxRows;
 const fmt = (n) => Math.max(0, Math.round(Number(n) || 0)).toLocaleString('en-US');
-const thumbSpec = (t) => (t.kind === 'gear' ? { kind: t.category === 'weapon' ? 'weapon' : 'armor', id: t.id } : { kind: t.kind, id: t.id });
+const thumbSpec = (t) => (t.kind === 'gear' ? { kind: t.category === 'weapon' ? 'weapon' : 'armor', id: t.id } : t.kind === 'stock' ? { kind: 'held', id: t.id } : { kind: t.kind, id: t.id });
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);

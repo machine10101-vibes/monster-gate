@@ -378,10 +378,10 @@ export function cleanSkills(raw) {
 }
 
 /** The kinds of item the guild master can bind to a hunter or make tradeable. */
-export const BOUND_KINDS = ['gear', 'material', 'good'];
+export const BOUND_KINDS = ['gear', 'material', 'good', 'stock'];
 const MAX_BOUND = 4000;
 
-/** A clean bound list: { gear, material, good } of id -> true (bound) or false (tradeable). Anything else is dropped. */
+/** A clean bound list: { gear, material, good, stock } of id -> true (bound) or false (tradeable). Anything else is dropped. */
 export function cleanBound(raw) {
   const out = {};
   let n = 0;

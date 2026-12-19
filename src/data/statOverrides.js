@@ -6,6 +6,8 @@ import { ENCHANTS, ENCHANT_TARGET } from './enchanting.js';
 import { sanitizeStatOverrides, countStatOverrides, effectiveStatLayer, cleanXpRate, boostXp, skillXpTable, GEAR_BONUS_FIELDS, GEAR_REQ_FIELDS, SKILL_IDS, BOUND_KINDS } from '../../supabase/functions/_shared/statBounds.js';
 import { craftSkillLabel } from './bowyer.js';
 import { reqText } from './gearReq.js';
+import { ITEMS } from './items.js';
+import { STOCK_IDS } from './market.js';
 
 /**
  * The guild master's balance overrides, applied over the built-in numbers. The game, the World 1 server and
@@ -152,7 +154,7 @@ function moveMetalSmithing(metalId, level) {
  * Exchange and ground checks follow the same list.
  */
 function applyBound(bound) {
-  const tables = { gear: (id) => GEAR.find((g) => g.id === id), material: (id) => MATERIALS[id], good: (id) => GOODS[id] };
+  const tables = { gear: (id) => GEAR.find((g) => g.id === id), material: (id) => MATERIALS[id], good: (id) => GOODS[id], stock: (id) => (STOCK_IDS.includes(id) ? ITEMS.find((i) => i.id === id) : null) };
   for (const kind of BOUND_KINDS) {
     for (const [id, on] of Object.entries(bound?.[kind] || {})) {
       const item = tables[kind](id);
