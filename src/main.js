@@ -2529,6 +2529,8 @@ class Game {
     });
     this.hud.bindPanelClose();
     document.getElementById('btn-fs').addEventListener('click', () => this.toggleFullscreen());
+    // The hunter camp has its own fullscreen button: the HUD one is hidden until the hunt starts.
+    document.getElementById('cs-fs')?.addEventListener('click', () => this.toggleFullscreen());
     document.getElementById('btn-snd').addEventListener('click', () => {
       this.audio.unlock();
       this.audio.toggle();
@@ -2572,7 +2574,8 @@ class Game {
         return;
       }
       // The browser would not go fullscreen. Say how to get there instead of doing nothing.
-      this.hud?.notice?.(fullscreenHelp(), 9000);
+      if (this.charSelect?.active) this.charSelect.note(fullscreenHelp());
+      else this.hud?.notice?.(fullscreenHelp(), 9000);
       sendClientNote('fullscreen', { supported, standalone: isStandalone(), fsEnabled: document.fullscreenEnabled, webkitEnabled: document.webkitFullscreenEnabled, hasReq: !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen) });
     };
     setTimeout(check, supported ? 300 : 0);
@@ -2625,7 +2628,8 @@ class Game {
     window.visualViewport?.addEventListener?.('resize', syncViewport);
     const onViewport = () => {
       // A Klever confirm sheet resizes the page. Resizing back dismisses that sheet.
-      if (!this.started || this.walletBusy) return;
+      // The hunter camp also follows the toolbar, or a black band stays where it was.
+      if (this.walletBusy || !(this.started || this.charSelect?.active)) return;
       this.scheduleResize();
     };
     window.visualViewport?.addEventListener('resize', onViewport);
@@ -2635,7 +2639,7 @@ class Game {
     // Safari counts a tap as touchend or click. pointerdown is too early, so iPad keeps its toolbar.
     const ask = (e) => {
       if (!this.started || this.walletBusy || this.fsPending) return;
-      if (e.target.closest?.('input, textarea, select, #btn-fs, #title, #wallet-help, #loading, #account-panel')) return;
+      if (e.target.closest?.('input, textarea, select, #btn-fs, #cs-fs, #title, #wallet-help, #loading, #account-panel')) return;
       const tablet = isTablet();
       if (!this.input.touch && !tablet) return;
       if (this.isLandscape() || tablet) this.enterImmersive({ gesture: true, lock: false });
@@ -2651,7 +2655,12 @@ class Game {
   }
 
   syncImmersive() {
-    if (this.walletBusy || !this.started) return;
+    if (this.walletBusy) return;
+    if (!this.started) {
+      // Before the hunt only the stage size follows rotation and the toolbar: no fullscreen prompt.
+      if (this.charSelect?.active) this.scheduleResize();
+      return;
+    }
     if (!this.input.touch) {
       this.scheduleResize();
       return;

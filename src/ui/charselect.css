@@ -555,3 +555,34 @@
   background: linear-gradient(180deg, #9fe3c9, #3fae8a);
   border-color: rgba(159, 227, 201, 0.75);
 }
+
+/* Fullscreen from the hunter camp: the HUD button only exists once the hunt starts. Top left is clear
+   in every layout (the list sits right in landscape and low in portrait). */
+:root #charselect .cs-fs {
+  position: absolute;
+  top: max(10px, var(--safe-t, 0px));
+  left: max(10px, var(--safe-l, 0px));
+  z-index: 7;
+  width: 40px;
+  height: 40px;
+  background-size: 22px 22px;
+  border-radius: 6px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+body.touch #charselect .cs-fs { width: 44px; height: 44px; }
+:root #charselect .cs-fs:hover { filter: brightness(1.2); }
+:root:fullscreen #charselect .cs-fs,
+:root:-webkit-full-screen #charselect .cs-fs { opacity: 0.75; }
+
+/* Short landscape phones: smaller nameplates, so neighbours in the lineup do not run into each other.
+   The chosen hunter's full name and rank also stand large under the lineup. */
+@media (max-height: 520px) and (min-aspect-ratio: 5/4) {
+  :root #charselect .cs-plate { gap: 2px; padding: 1px 4px; }
+  :root #charselect .cs-plate b { font-size: 9px; letter-spacing: 0; }
+  :root #charselect .cs-plate span { font-size: 7px; }
+  :root #charselect .cs-plate.selected b { font-size: 11px; }
+  :root #charselect .cs-plate.selected span { font-size: 8px; }
+}

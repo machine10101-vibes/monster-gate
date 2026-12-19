@@ -2483,6 +2483,13 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Outcome: all airdrop `ad-` classes and `data-ad-*` attributes renamed to `drop-` / `data-drop-*`.
 - Lesson: in admin and game UI, never name classes, ids or data attributes with an `ad`/`ads` prefix (e.g. `ad-`, `data-ad-`); ad blockers hide them.
 
+## 2026-12-19 — Hunter camp landscape repro, iteration 1
+- Task: character select in phone landscape (black band, overlap, fullscreen button).
+- Approach: Playwright repro creating 5 guest hunters, then measuring the list and the header.
+- Exact error: `#cs-panel` and `.cs-top` measured "hidden" on every device; the screenshot showed Create Hunter.
+- Root cause: harness. A guest with no hunters opens the creation form, and `roster.create` from the console does not close it.
+- Retry reason: call `charSelect.hideForm()` after creating, then shrink and grow the viewport after the camp is up to copy the toolbar.
+- Outcome: the list measured; the stale `#app` height then reproduced on main.
 ### 2026-12-19 09:01 UTC — iPad landing: Gate with no loader
 - Task: find and fix why the landing page on an iPad shows the pulsing Gate with no loading bar and does not load.
 - Iteration 1. Attempted approach: look for Safari-only failures (syntax in the landing bundle, content-blocker rules, World 1 client errors). Exact result: none found (no lookbehind, no newer methods; 0 of 106 URLs matched three blocker lists; no log lines). Root cause of the dead end: the fault is not in the browser but in what the page asks for. Retry reason: compare the page's file names across the last 10 publishes. Outcome: styles keep their names, scripts change every publish and old files are deleted; reproduced with the previous publish's `index.html` on the current files: `404 /assets/index-C0_SXg5S.js`, `cloud-C9H4IlUD.js`, `visit-DD8mi3EG.js`, Gate drawn, no loader.

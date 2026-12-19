@@ -992,7 +992,11 @@ export class CampStage {
       const n = Math.max(1, this.order.length);
       const span = (n - 1) * SPACING * 0.92 + 3.6;
       const narrow = asp < 0.8;
-      const usable = asp > 1.15 ? 0.74 : 1;
+      // Wide screens keep the right quarter for the list. A phone's list is wider than that: frame the
+      // hunters in what it leaves, so neither the open list nor its folded tab covers a hunter or a name.
+      const W = Math.max(1, window.innerWidth);
+      const listFrac = this.listLeft > 0 ? Math.max(0.5, Math.min(1, this.listLeft / W - 0.03)) : 1;
+      const usable = asp > 1.15 ? Math.min(0.74, listFrac) : 1;
       const want = narrow ? Math.min(span, 5.8) : span;
       const dist = Math.max(7.4, Math.min(want / (2 * tanH * usable), 30));
       const sel = this.figures.get(this.selectedId);
@@ -1000,7 +1004,7 @@ export class CampStage {
       const free = Math.max(0, span - visible * usable) / 2;
       const focus = sel ? Math.max(-free, Math.min(free, sel.tx)) : 0;
       const drop = (narrow ? 0.24 : window.innerHeight < 470 ? 0.14 : 0.06) * 2 * tanV * dist;
-      lx = focus + (asp > 1.15 ? 0.14 * visible : 0);
+      lx = focus + (asp > 1.15 ? (0.51 - usable / 2) * visible : 0);
       ly = 1.45 - drop;
       lz = -5.2;
       tx = lx;
