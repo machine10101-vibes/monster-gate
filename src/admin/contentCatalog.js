@@ -61,7 +61,7 @@ const BOSS_DENS = [
   ['grimthresh', GRIMTHRESH_DEN, 'Casindora'],
 ];
 
-const ARMOR_SLOT_ORDER = ['helm', 'chest', 'arms', 'legs', 'boots', 'shield', 'book', 'quiver', 'neck', 'ring', 'cape'];
+const ARMOR_SLOT_ORDER = ['helm', 'chest', 'arms', 'legs', 'boots', 'shield', 'book', 'quiver', 'neck', 'ring', 'cape', 'mount'];
 const GOODS_GROUPS = [
   ['ore', 'Ores'], ['bar', 'Bars'], ['log', 'Logs'], ['fish', 'Fish'], ['arrow', 'Arrows'], ['part', 'Fletching parts'],
   ['potion', 'Potions'], ['essence', 'Essences'], ['bones', 'Bones'],
@@ -346,7 +346,7 @@ function build() {
       cat: 'mounts', id, name: m.name, group: 'Mounts', thumb: { kind: 'mount', id }, level: m.level ?? null,
       sub: m.drop || `Riding ${m.level} · ${Number(m.gold).toLocaleString('en-US')} gold`,
       desc: m.blurb || '',
-      facts: [['Riding level', m.level], ['Speed', m.speed], m.drop ? ['Drop', m.drop] : ['Gold', Number(m.gold).toLocaleString('en-US')], ['Crypto price', m.usd != null ? `$${m.usd}` : '']],
+      facts: [['Gear piece', `${id}mount (Mount slot)`], ['Riding level', m.level], ['Speed', m.speed], m.drop ? ['Drop', m.drop] : ['Gold', Number(m.gold).toLocaleString('en-US')], ['Crypto price', m.usd != null ? `$${m.usd}` : '']],
     });
   }
   for (const id of PET_ORDER) {

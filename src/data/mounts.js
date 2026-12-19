@@ -1,8 +1,8 @@
 /**
  * Mounts: what the riding stable in Gilantre sells. The stable master saddles a bay riding horse for hunters
  * of level 50, and the alpha warhorse (bigger, barded in steel plate, twice the horse's pace) for hunters at
- * the top level there is. A hunter rides the one they have made active: the Mount key puts them in the
- * saddle and takes them out of it again.
+ * the top level there is. A mount is a gear piece (src/data/catalog.js `mountPiece`): it is carried in the bag and
+ * worn in the Mount slot of the character page, and the Mount key puts the hunter in the saddle of the one worn.
  *
  * The token warhorses are the alpha's equals in size, level and pace: one each for Dash, Solana, Klever and Cronos,
  * barded in that token's colours with its logo on the boss of the chestplate (src/world/horseCrests.js). They are a
@@ -23,6 +23,7 @@
  */
 import { MAX_LEVEL } from './gathering.js';
 import { hunterLevel } from './combatStats.js';
+import { gearById, isMountGear } from './catalog.js';
 
 /** The highest hunter level there is: every combat stat at its cap. */
 export const HUNTER_LEVEL_MAX = hunterLevel(() => MAX_LEVEL);
@@ -111,12 +112,12 @@ export const MOUNTS = {
   battleraptor: {
     id: 'battleraptor', name: 'Battle Raptor', level: RIDING_LEVEL, speed: 15,
     gold: null, usd: null, drop: 'Sobekar · 0.5%',
-    blurb: 'A Sickleclaw in gold-edged river steel. Use the Battle Raptor Whistle from Sobekar in the Primeval Basin to call it to your stable.',
+    blurb: 'A Sickleclaw in gold-edged river steel. Blow the Battle Raptor Whistle from Sobekar in the Primeval Basin and it joins your gear.',
   },
   battlebeetle: {
     id: 'battlebeetle', name: 'Battle Beetle', level: RIDING_LEVEL, speed: 15,
     gold: null, usd: null, drop: 'Varkarn the Unbreakable · 0.5%',
-    blurb: 'A Tusk Beetle with a gold-banded shell and ruby harness. Use the Battle Beetle Whistle from Varkarn in Ironhide Hollow to unlock it.',
+    blurb: 'A Tusk Beetle with a gold-banded shell and ruby harness. Blow the Battle Beetle Whistle from Varkarn in Ironhide Hollow and it joins your gear.',
   },
 };
 
@@ -137,13 +138,65 @@ export const isLimitedMount = (id) => isMountKind(id) && !!MOUNTS[id].supply;
 /** True for a mount kind the game knows. */
 export const isMountKind = (id) => typeof id === 'string' && Object.prototype.hasOwnProperty.call(MOUNTS, id);
 
-/** The hunter's mounts as saved: the kinds they own and the one they ride (null when they own none). */
+/**
+ * The hunter's mounts as saved: the kinds they own and the one they ride. `gear: true` marks a save whose mounts
+ * are carried as gear already (settleMountGear): there `active` is the mount in the Mount slot, null with the slot
+ * empty. An older save does not have the mark, and always rode one of the mounts it owned (the last, by default).
+ */
 export function normalizeMounts(raw) {
   const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
   const list = Array.isArray(src.owned) ? src.owned : [];
   const owned = MOUNT_ORDER.filter((id) => list.includes(id));
-  const active = owned.includes(src.active) ? src.active : owned[owned.length - 1] || null;
-  return { owned, active };
+  if (src.gear === true) return { owned, active: owned.includes(src.active) ? src.active : null, gear: true };
+  return { owned, active: owned.includes(src.active) ? src.active : owned[owned.length - 1] || null };
+}
+
+/* ------------------------------ mounts as gear ------------------------------ */
+
+/** The gear piece a mount is carried as ('horse' -> 'horsemount'); src/data/catalog.js lists them. */
+export const mountGearId = (kind) => `${kind}mount`;
+
+/** The mount a gear piece is (by id or by the piece itself), or null for any other gear. */
+export function mountOfGear(gear) {
+  const g = typeof gear === 'string' ? gearById(gear) : gear;
+  return isMountGear(g) && isMountKind(g.mount) ? g.mount : null;
+}
+
+/** A hunter's running pace on foot (Player.update), to set a mount's pace beside. */
+export const FOOT_PACE = 4.7;
+
+/** What a mount piece's card says about it: [['Pace', '7.5 m/s · 1.6× on foot'], ['Ride at', 'Level 50']]. */
+export function mountFacts(kind) {
+  const m = MOUNTS[kind];
+  if (!m) return [];
+  const times = (m.speed / FOOT_PACE).toFixed(1).replace(/\.0$/, '');
+  return [['Pace', `${m.speed} m/s · ${times}× on foot`], ['Ride at', `Level ${m.level}`]];
+}
+
+/** The mount kinds a hunter owns: the ones whose piece is in their gear. */
+export const ownedMounts = (crafted) => MOUNT_ORDER.filter((id) => !!crafted?.[mountGearId(id)]);
+
+/**
+ * Brings a saved hunt's mounts in line with its gear, in place. A mount is a gear piece: owning it is having the
+ * piece (`crafted`), and riding it is wearing it in the Mount slot (`armor.mount`). `mounts` is kept beside them as
+ * a plain record of the same thing.
+ *
+ * A save from before mounts were gear (no `mounts.gear`) is brought over once: every mount it owns becomes a piece,
+ * and the one it rode goes into the Mount slot, so the hunter mounts the same animal as before.
+ */
+export function settleMountGear(data) {
+  if (!data || typeof data !== 'object') return data;
+  const was = normalizeMounts(data.mounts);
+  if (!data.crafted || typeof data.crafted !== 'object') data.crafted = {};
+  if (!data.armor || typeof data.armor !== 'object') data.armor = {};
+  if (!was.gear) {
+    for (const id of was.owned) data.crafted[mountGearId(id)] = true;
+    if (was.active && !mountOfGear(data.armor.mount)) data.armor.mount = mountGearId(was.active);
+  }
+  // Only a mount the hunter has can be in the slot.
+  if (data.armor.mount && !(mountOfGear(data.armor.mount) && data.crafted[data.armor.mount])) delete data.armor.mount;
+  data.mounts = normalizeMounts({ owned: ownedMounts(data.crafted), active: mountOfGear(data.armor.mount), gear: true });
+  return data;
 }
 
 /**

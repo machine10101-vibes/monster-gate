@@ -114,7 +114,7 @@ import { isWorkAnim, workAnim } from './systems/craftWork.js';
 import { wornEnchantIds } from './net/hunterFx.js';
 import { castSkill, clearSkillWorld, noteProjectileEnd, petSkill, petStatus, rogueStrike, scaleDmg, setPetMode, skillMods, swapActivePet, skillOnHit, updateSkillWorld } from './systems/skillcast.js';
 import { PETS } from './data/pets.js';
-import { MOUNTS, rideLevelBlock } from './data/mounts.js';
+import { MOUNTS, mountGearId, rideLevelBlock } from './data/mounts.js';
 import { horseKind, horseReady } from './world/horseModels.js';
 import { keyLabel } from './engine/keybinds.js';
 import { Catalog } from './ui/catalog.js';
@@ -124,7 +124,7 @@ import { GOODS, LEVEL_SKILLS } from './data/gathering.js';
 import { squareBagWithRecord } from './systems/rewardSync.js';
 import { boostedXp } from './data/statOverrides.js';
 import { applyResourcePoints, updateGatherSites } from './world/gatherSite.js';
-import { MONSTERS, MATERIALS, GEAR_DROPS, gearById, gearSalePrice } from './data/catalog.js';
+import { MONSTERS, MATERIALS, GEAR_DROPS, gearById, gearSalePrice, isBoundGear } from './data/catalog.js';
 import { boneOf } from './data/bones.js';
 import { questSpots } from './data/questPlaces.js';
 import { LOOT_MAGNET, PICKUP_REACH, cameraClearDist, objectiveMark } from './systems/huntFeel.js';
@@ -3468,6 +3468,8 @@ class Game {
     const shielded = !!this.progress.data.armor.shield;
     this.progress.toggleWear(id);
     this.applyGear();
+    // A rider whose Mount slot changes is on the new mount at once, or down on foot with the slot empty.
+    if (g.slot === 'mount') this.syncRiddenMount();
     if (shielded && g.type === 'weapon' && !this.progress.data.armor.shield) this.hud.toast('Shield put away: two-handed weapons need both hands.', 2600);
     if (g.type === 'weapon') this.selectSlot(this.sel, true);
     this.audio.select();
@@ -4230,6 +4232,11 @@ class Game {
   /** Toss a bag stack in front of the hunter. Returns false if it could not leave the bag. */
   dropBagItem(spec) {
     if (!spec || !this.player || this.player.dead || !this.started) return false;
+    // A bound piece (a mount) stays with its hunter.
+    if (spec.k === 'gear' && isBoundGear(gearById(spec.id))) {
+      this.hud.toast(`${gearById(spec.id).name} is bound to you: it cannot be dropped.`, 2000);
+      return false;
+    }
     if (this.mmo?.groundReady) return this.dropToWorld(spec);
     const n = Math.max(1, spec.n | 0);
     const P = this.player.pos;
@@ -5663,20 +5670,41 @@ class Game {
     }).catch(() => {});
   }
 
-  /** Garrow Halden saddles a horse for gold. The new horse is the one the Mount key calls. */
+  /** What to say when a mount joins the hunter's gear: it is in the Mount slot, or waiting in the bag. */
+  mountGainedLine(id) {
+    const name = MOUNTS[id]?.name || 'Your mount';
+    return this.progress.activeMount === id
+      ? `${name} is yours, and in your Mount slot. Press ${this.mountKeyName()} to ride.`
+      : `${name} is yours, and in your bag. Equip it in the Mount slot of your character page to ride it.`;
+  }
+
+  /** Garrow Halden saddles a horse for gold. It goes into the Mount slot when that is empty, else into the bag. */
   buyMount(id) {
     if (this.player?.dead) return false;
     const why = this.progress.buyMountBlock(id);
     if (why) {
-      this.hud.toast(why, 1600);
+      this.hud.toast(why, 2200);
       return false;
     }
     if (!this.progress.buyMount(id)) return false;
     this.syncGoldFromProgress();
-    // A horse already under the hunter is swapped for the new one.
-    if (this.player?.mountKind) this.player.setMount(id);
     this.audio.coin?.();
-    this.hud.toast(`${MOUNTS[id].name} is yours. Press ${this.mountKeyName()} to ride.`, 2400);
+    this.hud.toast(this.mountGainedLine(id), 3200);
+    return true;
+  }
+
+  /** Blow a mount whistle from the bag: the mount it calls joins the hunter's gear. */
+  blowMountWhistle(goodId) {
+    if (this.player?.dead) return false;
+    const why = this.progress.unlockMountBlock(goodId);
+    if (why) {
+      this.hud.toast(why, 2200);
+      return false;
+    }
+    const mount = GOODS[goodId].mount;
+    if (!this.progress.unlockMount(goodId)) return false;
+    this.audio.hoof?.();
+    this.hud.toast(this.mountGainedLine(mount), 3400);
     return true;
   }
 
@@ -5706,7 +5734,7 @@ class Game {
       if (this.character?.id !== who) return false;
       this.claimAccountMounts(Array.isArray(paid) ? paid : [id], id);
       this.audio.coin?.();
-      this.hud.toast(`${MOUNTS[id].name} is yours. Press ${this.mountKeyName()} to ride.`, 2600);
+      this.hud.toast(this.mountGainedLine(id), 3200);
       return true;
     } catch (err) {
       this.hud.toast(err?.message || 'The mount purchase did not finish. Nothing was lost: open it again to check the payment.', 3200);
@@ -5720,7 +5748,7 @@ class Game {
   /** Give this hunter the mounts the account paid for; the stable's panel repaints if it is open. */
   claimAccountMounts(ids, activate = null) {
     if (!this.progress.claimMounts(ids, activate)) return false;
-    if (this.player?.mountKind && activate) this.player.setMount(activate);
+    this.syncRiddenMount();
     this.repaintRidingStable?.();
     return true;
   }
@@ -5740,12 +5768,28 @@ class Game {
     }).catch(() => {});
   }
 
+  /** Put a mount the hunter carries into the Mount slot (the stable's "Equip" button): the same as equipping it from the bag. */
   setActiveMount(id) {
-    if (this.player?.dead) return false;
-    if (!this.progress.setActiveMount(id)) return false;
-    if (this.player?.mountKind) this.player.setMount(id);
-    this.hud.toast(`${MOUNTS[id].name} answers the Mount key now.`, 1600);
-    return true;
+    const piece = mountGearId(id);
+    if (!this.progress.ownsMount(id) || this.progress.worn(piece)) return false;
+    return this.wearPiece(piece);
+  }
+
+  /**
+   * The mount under a rider is always the one in their Mount slot: with another one equipped they are on that one
+   * at once, and with the slot empty (unequipped, or put in the storage crate) they are down on foot.
+   */
+  syncRiddenMount() {
+    const P = this.player;
+    if (!P?.mountKind) return;
+    const kind = this.progress?.activeMount || null;
+    if (kind === P.mountKind) return;
+    if (!kind) {
+      this.dismount();
+      return;
+    }
+    P.setMount(kind);
+    this.mmo?.sendCombatPose?.();
   }
 
   /** The key bound to Mount, for hints ("Y"); on a touch screen, the horseshoe button. */
@@ -5768,14 +5812,16 @@ class Game {
     return '';
   }
 
-  /** Mount key: up into the saddle of the active mount, or down out of it. */
+  /** Mount key: up into the saddle of the mount in the Mount slot, or down out of it. */
   toggleMount() {
     const P = this.player;
     if (!P || !this.started) return false;
     if (P.mountKind) return this.dismount();
     const kind = this.progress?.activeMount;
     if (!kind) {
-      this.hud.toast('You have no horse. Garrow Halden sells them at the riding stable outside Gilantre\'s east gate.', 2600);
+      this.hud.toast(this.progress?.mounts?.owned?.length
+        ? 'No mount equipped. Put one in the Mount slot of your character page.'
+        : 'You have no mount. Garrow Halden sells horses at the riding stable outside Gilantre\'s east gate.', 2800);
       return false;
     }
     const why = this.rideBlock();
@@ -5820,8 +5866,10 @@ class Game {
       if (P.dead) this.dismount();
       else if ((this.world?.realm && this.world.realm !== 'over') || this.voyage) this.dismount();
       else if (this.insideWalkIn(P.pos.x, P.pos.z)) this.dismount('You lead your horse in on foot.');
+      else this.syncRiddenMount();
     }
-    this.hud.setMountButton?.(!!this.progress?.activeMount, !!P.mountKind);
+    // The button shows for any hunter with a mount: with none in the Mount slot, pressing it says where to equip one.
+    this.hud.setMountButton?.(!!this.progress?.activeMount || !!this.progress?.mounts?.owned?.length, !!P.mountKind);
     const sm = this.stableMaster;
     if (sm && this.hud.panelOpen && this.hud.panelId === 'ridingStable' && Number.isFinite(sm.x) && Math.hypot(P.pos.x - sm.x, P.pos.z - sm.z) > 5) this.hud.closePanel();
     const kind = this.progress?.activeMount;

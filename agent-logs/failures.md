@@ -2382,6 +2382,15 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Retry reason: deleted the three marker lines in each file (keeping both sides), checked none remained, amended the commit.
 - Outcome: logs clean before any push; all checks re-run on the amended commit.
 
+### 2026-12-18 — PR #657 CI never started: main moved after my merge
+- Task: mount button on desktop (release).
+- Iteration: 1/6 (release).
+- Attempted approach: merged origin/main (#655), pushed, opened PR #657 and polled check-runs for `test-and-build` and `verify`.
+- Exact error: after 10 minutes only `Supabase Preview=completed/skipped`; the PR showed `mergeable_state: dirty`, `mergeable: false`.
+- Root cause: #656 landed on main between my merge and the PR. It also appended to `agent-logs/progress.md`, so the PR conflicted, and the pull_request workflows do not run on a conflicting PR.
+- Retry reason: merged origin/main again, keeping both log entries; re-ran `npm test` (2208/2208), the build and smoke; pushed.
+- Outcome: CI started on `a5355c01`. Lesson: check the PR's `mergeable_state` right after opening it, not only check-runs.
+
 ### 2026-12-18 — Primeval Basin: raptor posts off the gorge path
 - Task: Primeval Basin gate (Sobekar and Sickleclaw Raptors).
 - Iteration: 1/6.
@@ -2501,6 +2510,15 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Iteration 3. Exact error: publish sandbox `fatal: '../origin.git' does not appear to be a git repository`; then republishing the same build dropped the previous build's files. Root cause: a relative remote path seen from the worktree (sandbox only); the step treated "same build again" as a new build. Retry reason: absolute path; when the build's file list equals the published one, keep what is there. Outcome: four publishes keep two builds each; a repeat makes no commit.
 - Iteration 4. Exact error: `not ok 962 - while the tour loads, the Gate holds still on black…`: `The input did not match the regular expression /\.hero-loadgate\{display:none\}/`. Root cause: I merged the loader into the Gate's inline style rule, which an existing test pins. Retry reason: keep the rule as it was and add the loader's own beside it. Outcome: 2247/2247.
 - Reflection (last 10–20 entries): no three similar failures. One habit worth keeping: when a page "does not load" on one device, check what the stored copy of the page asks for against what the server still has, before looking for browser differences.
+
+### 2026-12-19 — Mounts as gear: the bag crashed on a missing import
+- Task: mounts as gear pieces with a Mount slot.
+- Iteration: 1/6.
+- Attempted approach: added `mountFacts(...)` to `pieceStats` in `src/ui/bag.js` for the mount piece's stat rows.
+- Exact error: in the browser, `ReferenceError: mountFacts is not defined at pieceStats (src/ui/bag.js:420)` when the bag opened. `npm test` (2260/2260) and `npm run build` had both passed.
+- Root cause: bag.js imported only `MOUNTS` from `src/data/mounts.js`. No node test opens the bag, and the build does not check undefined names.
+- Retry reason: imported `mountFacts`; added a test that every UI file calling it imports it; ran ESLint `no-undef` over every changed file (clean).
+- Outcome: fixed before any commit. Found only by the two-client browser check.
 
 ### 2026-12-19 07:33 UTC — Two-client remote combat check
 - Task: check that other hunters' attacks, arrows, spells and skills are seen by every hunter who can see them.

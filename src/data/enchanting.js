@@ -141,7 +141,8 @@ export function applyXp(e) {
 /** Whether an enchantment can go on a catalog gear piece. */
 export function fitsGear(e, gear) {
   if (!e || !gear) return false;
-  return e.target === W ? gear.type === 'weapon' : gear.type === 'armor';
+  // A mount is carried as gear but is not armor: no enchantment binds to it.
+  return e.target === W ? gear.type === 'weapon' : gear.type === 'armor' && gear.slot !== 'mount';
 }
 
 /** The highest enchantment the given level can learn. */

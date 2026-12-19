@@ -1,5 +1,5 @@
-import { MOUNTS } from '../data/mounts.js';
-import { GEAR, MATERIAL_ORDER, MATERIALS, SLOT_LABEL, isToolGear, setById } from '../data/catalog.js';
+import { MOUNTS, mountFacts } from '../data/mounts.js';
+import { GEAR, MATERIAL_ORDER, MATERIALS, SLOT_LABEL, isBoundGear, isToolGear, setById } from '../data/catalog.js';
 import { buryXp } from '../data/skillXp.js';
 import { STYLE_LABEL } from '../data/skills.js';
 import { iconCanvas } from './icons.js';
@@ -417,6 +417,7 @@ function pieceStats(g, progress) {
     if (up) rows.push(['Upgrade', `+${up} (+${(up * UPGRADE_CRIT * 100).toFixed(1)}% crit)`]);
     return { rows, note: null };
   }
+  if (g.mount) return { rows: [['Slot', SLOT_LABEL[g.slot]], ...mountFacts(g.mount)], note: 'Bound to this hunter: it cannot be traded, sold or dropped.' };
   const rows = [
     ['Slot', SLOT_LABEL[g.slot] || g.slot],
     ['Defense', '+' + (g.def || 0)],
@@ -540,13 +541,12 @@ function collect(game) {
         { label: 'Cook', run: (paint) => { if (game.cookFish(id)) game.hud.closePanel(); else paint(); } },
       ];
     } else if (g.mount) {
-      sub = game.progress.ownsMount(g.mount) ? 'Already in your stable.' : g.desc;
+      // A mount whistle: blowing it spends it and puts the mount it calls in the hunter's gear.
+      sub = game.progress.ownsMount(g.mount) ? `You have the ${MOUNTS[g.mount].name} already. This whistle can go to another hunter.` : g.desc;
       if (!game.progress.ownsMount(g.mount)) {
-        action = 'Unlock mount';
+        action = 'Blow whistle';
         run = (paint) => {
-          if (!game.progress.unlockMount(id)) return;
-          game.hud.toast(`${MOUNTS[g.mount].name} unlocked! Choose it at the Gilantre stable.`, 3200);
-          paint();
+          if (game.blowMountWhistle(id)) paint();
         };
       }
     } else if (g.bury) {
@@ -605,13 +605,17 @@ function collect(game) {
       gear: g,
       item: g.type === 'weapon' ? { ...g.item } : null,
       name: upgradedName(g.name, game.progress.upgradeOf?.(g.id)),
-      sub: worn ? 'Equipped. Worn gear takes no bag slot.' : 'In the bag.',
+      sub: g.mount
+        ? (worn ? 'In your Mount slot: the Mount key calls this one. Worn gear takes no bag slot.' : 'In the bag. Equip it to ride it.')
+        : worn ? 'Equipped. Worn gear takes no bag slot.' : 'In the bag.',
       badge: worn ? 'Worn' : null,
       worn,
       stats: sheet.rows,
       setNote: sheet.note,
       canvas: () => renderThumb({ kind: g.type === 'weapon' ? 'weapon' : 'armor', id: g.id }, 96),
       drop: { k: 'gear', id: g.id, n: 1, name: g.name },
+      // A bound piece (a mount) cannot be dropped: the hold menu offers no Drop for it.
+      keep: isBoundGear(g),
       actions: [
         {
           label: worn ? 'Unequip' : 'Equip',

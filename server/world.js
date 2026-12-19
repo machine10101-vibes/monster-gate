@@ -226,7 +226,8 @@ function sameRiftRun(a, b) {
   if (!rift(a) && !rift(b)) return true;
   return rift(a) && rift(b) && !!a.riftRunId && a.riftRunId === b.riftRunId;
 }
-const GEAR_SLOTS = ['helm', 'chest', 'arms', 'legs', 'boots', 'shield', 'neck', 'ring', 'book', 'quiver', 'cape'];
+// 'mount': the riding mount in the hunter's Mount slot, so another hunter's inspect window shows it.
+const GEAR_SLOTS = ['helm', 'chest', 'arms', 'legs', 'boots', 'shield', 'neck', 'ring', 'book', 'quiver', 'cape', 'mount'];
 
 /** A gear report cut down to catalog ids that fit their slots. */
 export function cleanGear(msg) {
