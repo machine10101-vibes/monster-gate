@@ -5835,3 +5835,12 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
   - `npm run build` ok. `npm test` 2311/2311. `cd server && npm test` 286/286. `node server/scripts/smoke.mjs` ok. `node tests/quest-check.mjs` exit 0.
   - Browser check (`agent-logs/ipad-landing/memory-check.mjs`, output `memory-check-run.txt`, picture `low-popup.png`), 12 checks passed: remembered light tour; normal load with no pop-up; restart while loading shows the pop-up before the game starts, Low tap gives quality low and saves it, both reports sent; a waiting offer answered Keep stays High; a Low player sees no pop-up.
 - Not checked: a real iPad. Low is not yet proven to keep World 1 running there; the next `low-offer` and `play-restart` reports will tell.
+
+## 2026-12-19 — Release: Low graphics pop-up after a restart (#707)
+- Owner said "fix this then merge and publish".
+- Rebased on main twice; both times only `agent-logs/progress.md` conflicted (both sides kept). After the first rebase: build ok, `npm test` 2314/2314, server 286/286, smoke ok, quest-check exit 0. The second rebase brought only a log commit.
+- PR #707: `test-and-build`, `verify` and `verify-xp-persistence` passed on `2423bdf1`. Squash-merged as `7c545fb5`.
+- On main: "Build and publish GitHub Pages" run 50498059001 and "World 1 production verification" run 50498058973 passed.
+- gh-pages `1da53078`: `play/index.html` has no `crash-note`; the game entry `assets/index-BrF65UWE.js` has `mg-low-offer`. World 1 `/healthz` 200.
+- No changes under `server/`, `src/data` or `supabase/functions/`: no World 1 Render deploy and no edge function redeploy needed.
+- Not checked live: monstergate.online on a real iPad. Next: read the `low-offer` and `play-restart` reports after the owner tries again.
