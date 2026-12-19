@@ -5315,3 +5315,6 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 
 - The owner asked that release notes be merged and published as part of every "merge and publish", not left on a side branch.
 - This change merges the two notes that were left unmerged: the Casindora map blend (#655) and the admin airdrop (#667).
+## 2026-12-19 — Airdrop: one searchable list of every item
+- The airdrop's item picker no longer asks for Gear, Goods or Monster parts first. One box searches every item in the game (gear, gathered goods and monster parts) by name or id, each result tagged with what it is; tap a result (or press Enter on an exact or single match) and Add. The kind is still kept underneath, so the server and the bag rules are unchanged (`src/admin/airdrop.js`, `src/admin/admin.css`).
+- Verified: `npm run build` ok; `tests/admin-airdrop.test.js` 7/7; real browser (phone width) on a harness page: the list shows 60 of all items, "iron" finds goods and gear together, picking fills the box, Add and Enter both add, no match says so. Not checked: the live admin page behind sign-in, and a real send.
