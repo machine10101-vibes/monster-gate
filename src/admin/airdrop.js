@@ -39,7 +39,7 @@ export async function openAirdrop(session, accounts, { onSent } = {}) {
   document.body.append(overlay);
   const root = overlay.firstElementChild;
   const st = {
-    data: null, query: '', picked: new Map(), items: [], add: { kind: 'goods', name: '', n: 1 },
+    data: null, query: '', picked: new Map(), items: [], add: { name: '', pick: null, n: 1 },
     busy: false, msg: '', bad: false, sent: null,
   };
   const dirty = () => !st.sent && (st.items.length > 0 || st.picked.size > 0);
@@ -62,13 +62,29 @@ export async function openAirdrop(session, accounts, { onSent } = {}) {
   const list = (accounts || []).filter((a) => a && a.userId).sort((a, b) => String(a.email).localeCompare(String(b.email)));
 
   const nameOf = (kind, id) => (kind === 'gear' ? d.gear.get(id)?.name : kind === 'goods' ? d.goods[id]?.name : d.materials[id]?.name) || title(id);
-  const pool = (kind) => (kind === 'gear' ? [...d.gear.values()].map((g) => [g.id, g.name])
-    : kind === 'goods' ? Object.values(d.goods).map((g) => [g.id, g.name])
-      : Object.entries(d.materials).map(([id, m]) => [id, m.name]));
-  const idFromName = (kind, text) => {
-    const want = String(text || '').trim().toLowerCase();
-    if (!want) return '';
-    return (pool(kind).find(([id, name]) => String(name).toLowerCase() === want || id.toLowerCase() === want) || [''])[0];
+  // Every item in the game in one list, whatever it is: gear, gathered goods and monster parts. Each keeps its
+  // kind underneath, because that is how the server files it, but the admin never has to choose one.
+  const everything = [
+    ...[...d.gear.values()].map((g) => ({ kind: 'gear', id: g.id, name: g.name })),
+    ...Object.values(d.goods).map((g) => ({ kind: 'goods', id: g.id, name: g.name })),
+    ...Object.entries(d.materials).map(([id, m]) => ({ kind: 'materials', id, name: m.name })),
+  ].filter((e) => e.id && e.name).sort((x, y) => String(x.name).localeCompare(String(y.name)));
+  const RESULT_LIMIT = 60;
+  /** Items whose name or id contains every word typed, names that start with the text first. */
+  const matches = (text) => {
+    const words = String(text || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const hit = everything.filter((e) => {
+      const hay = `${e.name} ${e.id.replace(/_/g, ' ')}`.toLowerCase();
+      return words.every((w) => hay.includes(w));
+    });
+    const first = words[0] || '';
+    return first ? [...hit.filter((e) => e.name.toLowerCase().startsWith(first)), ...hit.filter((e) => !e.name.toLowerCase().startsWith(first))] : hit;
+  };
+  const resultsHtml = () => {
+    const hit = matches(st.add.name);
+    if (!hit.length) return '<p class="empty">No item matches.</p>';
+    return hit.slice(0, RESULT_LIMIT).map((e) => `<button type="button" class="ad-opt${st.add.pick && st.add.pick.kind === e.kind && st.add.pick.id === e.id ? ' on' : ''}" data-ad-opt="${esc(e.kind)}:${esc(e.id)}"><span>${esc(e.name)}</span><small>${esc(KIND_LABEL[e.kind])}</small></button>`).join('')
+      + (hit.length > RESULT_LIMIT ? `<p class="ed-note">${RESULT_LIMIT} of ${hit.length} shown: keep typing to narrow.</p>` : '');
   };
   const bagUsed = (hunt) => {
     const h = hunt || {};
@@ -132,7 +148,6 @@ export async function openAirdrop(session, accounts, { onSent } = {}) {
           ${it.kind === 'gear' ? '<small>1</small>' : `<input class="ed-in" type="number" inputmode="numeric" min="1" max="${EDIT_LIMITS.stack}" value="${it.n}" data-ad-n="${i}" aria-label="Amount of ${esc(nameOf(it.kind, it.id))}" />`}
           <button type="button" class="icon" data-ad-unitem="${i}" aria-label="Remove ${esc(nameOf(it.kind, it.id))}">×</button></div>`).join('')
       : '<p class="empty">No items yet.</p>';
-    const options = pool(st.add.kind).map(([, name]) => `<option value="${esc(name)}"></option>`).join('');
     const n = charCount();
     const ready = n > 0 && items().length > 0 && !st.busy;
     const sent = st.sent ? `<section class="ed-sec wide ad-result"><h3>Sent</h3>${st.sent.map((a) => {
@@ -161,11 +176,10 @@ export async function openAirdrop(session, accounts, { onSent } = {}) {
         <section class="ed-sec"><h3>3 · Items <small>${st.items.length}</small></h3>
           ${itemRows}
           <div class="ed-add ad-add">
-            <select class="ed-in" data-ad-kind aria-label="Kind of item">${Object.entries(KIND_LABEL).map(([k, label]) => `<option value="${k}"${k === st.add.kind ? ' selected' : ''}>${label}</option>`).join('')}</select>
-            <input class="ed-in" list="ad-list" placeholder="Item name…" value="${esc(st.add.name)}" data-ad-name autocomplete="off" spellcheck="false" aria-label="Item name" />
-            <datalist id="ad-list">${options}</datalist>
-            ${st.add.kind === 'gear' ? '' : `<input class="ed-in ad-n" type="number" inputmode="numeric" min="1" max="${EDIT_LIMITS.stack}" value="${st.add.n}" data-ad-addn aria-label="Amount" />`}
+            <input class="ed-in" type="search" placeholder="Type to find any item…" value="${esc(st.add.name)}" data-ad-name autocomplete="off" spellcheck="false" aria-label="Item name" />
+            ${st.add.pick && st.add.pick.kind === 'gear' ? '' : `<input class="ed-in ad-n" type="number" inputmode="numeric" min="1" max="${EDIT_LIMITS.stack}" value="${st.add.n}" data-ad-addn aria-label="Amount" />`}
             <button type="button" class="act" data-ad-add>Add</button>
+            <div class="ad-opts" data-ad-results role="listbox" aria-label="Items">${resultsHtml()}</div>
           </div>
           <p class="ed-note">Counts are added to what each character has. A hunter owns one of each gear piece, so gear they already own is skipped. The bag stays ${d.bagSlots} slots: an airdrop can fill it past that, and it is back to normal once the hunter puts items away.</p>
         </section>
@@ -189,7 +203,20 @@ export async function openAirdrop(session, accounts, { onSent } = {}) {
       const again = root.querySelector('[data-ad-q]');
       again?.focus();
       try { again?.setSelectionRange(at, at); } catch { /* search inputs in some browsers */ }
-    } else if (t.dataset.adName !== undefined) st.add.name = t.value;
+    } else if (t.dataset.adName !== undefined) {
+      st.add.name = t.value;
+      // Typing again drops the item chosen before; only the list below redraws, so the cursor stays put.
+      if (st.add.pick && st.add.pick.name !== t.value) st.add.pick = null;
+      const box = root.querySelector('[data-ad-results]');
+      if (box) box.innerHTML = resultsHtml();
+    }
+  });
+
+  root.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.dataset?.adName !== undefined) {
+      e.preventDefault();
+      root.querySelector('[data-ad-add]')?.click();
+    }
   });
 
   root.addEventListener('change', (e) => {
@@ -199,8 +226,7 @@ export async function openAirdrop(session, accounts, { onSent } = {}) {
     if (t.dataset.adChar) {
       const p = st.picked.get(t.dataset.user);
       if (p) { if (t.checked) p.on.add(t.dataset.adChar); else p.on.delete(t.dataset.adChar); }
-    } else if (t.dataset.adKind !== undefined) { st.add.kind = t.value; st.add.name = ''; }
-    else if (t.dataset.adAddn !== undefined) st.add.n = Math.min(EDIT_LIMITS.stack, Math.max(1, Math.floor(Number(t.value)) || 1));
+    } else if (t.dataset.adAddn !== undefined) st.add.n = Math.min(EDIT_LIMITS.stack, Math.max(1, Math.floor(Number(t.value)) || 1));
     else if (t.dataset.adN != null) {
       const it = st.items[Number(t.dataset.adN)];
       if (it) it.n = Math.min(EDIT_LIMITS.stack, Math.max(1, Math.floor(Number(t.value)) || 1));
@@ -218,15 +244,25 @@ export async function openAirdrop(session, accounts, { onSent } = {}) {
     st.msg = '';
     if (b.dataset.adDrop) st.picked.delete(b.dataset.adDrop);
     else if (b.dataset.adUnitem != null) st.items.splice(Number(b.dataset.adUnitem), 1);
-    else if (b.dataset.adAdd !== undefined) {
-      const id = idFromName(st.add.kind, root.querySelector('[data-ad-name]')?.value);
-      if (!id) { st.msg = 'Pick a name from the list.'; st.bad = true; }
-      else if (st.items.length >= AIRDROP_LIMITS.items && !st.items.some((it) => it.kind === st.add.kind && it.id === id)) { st.msg = `Up to ${AIRDROP_LIMITS.items} items at a time.`; st.bad = true; }
+    else if (b.dataset.adOpt) {
+      const [kind, ...rest] = b.dataset.adOpt.split(':');
+      const hit = everything.find((e) => e.kind === kind && e.id === rest.join(':'));
+      if (hit) { st.add.pick = hit; st.add.name = hit.name; }
+    } else if (b.dataset.adAdd !== undefined) {
+      // The item picked from the list, or else the one the typed text names exactly (or the only match).
+      const text = String(root.querySelector('[data-ad-name]')?.value || '').trim().toLowerCase();
+      const found = matches(text);
+      const hit = st.add.pick || found.find((e) => e.name.toLowerCase() === text || e.id === text) || (found.length === 1 ? found[0] : null);
+      const id = hit?.id;
+      const kind = hit?.kind;
+      if (!id) { st.msg = 'Pick an item from the list.'; st.bad = true; }
+      else if (st.items.length >= AIRDROP_LIMITS.items && !st.items.some((it) => it.kind === kind && it.id === id)) { st.msg = `Up to ${AIRDROP_LIMITS.items} items at a time.`; st.bad = true; }
       else {
-        const same = st.items.find((it) => it.kind === st.add.kind && it.id === id);
-        if (same) same.n = st.add.kind === 'gear' ? 1 : Math.min(EDIT_LIMITS.stack, same.n + st.add.n);
-        else st.items.push({ kind: st.add.kind, id, n: st.add.kind === 'gear' ? 1 : st.add.n });
+        const same = st.items.find((it) => it.kind === kind && it.id === id);
+        if (same) same.n = kind === 'gear' ? 1 : Math.min(EDIT_LIMITS.stack, same.n + st.add.n);
+        else st.items.push({ kind, id, n: kind === 'gear' ? 1 : st.add.n });
         st.add.name = '';
+        st.add.pick = null;
         st.sent = null;
       }
     } else if (b.dataset.adSend !== undefined) {
