@@ -17,6 +17,8 @@ export const PROC_CHANCE = { weapon: 0.12, piece: 0.03, cap: 0.3 };
 export const RARE_PROCS = {
   demonknight: { name: 'Hellfire', bonus: 0.6, text: 'hellfire erupts from the wound: bonus damage and a burn' },
   holyknight: { name: 'Judgment', bonus: 0.6, text: 'a pillar of holy light falls: bonus damage, a brief stun, and it mends you' },
+  orcwarrior: { name: 'Warcry', bonus: 0.4, text: 'the axe bites deep with an orc warcry: bonus damage and a brief stun' },
+  orcwarlock: { name: 'Fel Burn', bonus: 0.4, text: 'fel fire bursts from the wound: bonus damage and a burn' },
   keepwarden: { name: 'Ashen Balance', bonus: 0.5, text: 'ember and light strike together: bonus damage, a burn, and it mends you' },
   yetiking: { name: 'Avalanche', bonus: 0.6, text: 'ice crashes down: bonus damage and a deep chill on everything close' },
   volcanum: { name: 'Eruption', bonus: 0.7, text: 'the ground erupts: bonus damage and a burn on everything close' },

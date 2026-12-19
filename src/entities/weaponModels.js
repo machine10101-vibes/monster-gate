@@ -35,6 +35,7 @@ import { greyrockArmor, greyrockShield } from './armorGreyrock.js';
 import { legendGreatswords, LEGEND_GREATSWORDS } from './greatswordsLegend.js';
 import { rexWeapons } from './weaponsRex.js';
 import { kingAxeVoxels } from './weaponsKing.js';
+import { orcGreataxeVoxels, felStaffVoxels } from './weaponsOrc.js';
 import { volcanumWingVoxels, volcanumHeartVoxels } from './weaponsVolcanum.js';
 import { velthWeapons, velthraBloomVoxels, VELTH_THEME } from './weaponsVelthra.js';
 import { skyrWeapons, skyrendEyeVoxels, SKYR_THEME } from './weaponsSkyrend.js';
@@ -74,7 +75,7 @@ const EDGE_HOLD = new Set([
   'quagsword', 'quaggreatsword', 'quagdual',
   'grimsword', 'grimgreatsword', 'grimdual',
   'sobeksword', 'sobekgreatsword', 'sobekdual', 'sobekarfangdagger',
-  'orcblade',
+  'orcblade', 'orcgreataxe',
   'yetisword', 'yetigreatsword', 'yetidual', 'yetikingaxe', 'volcanumwing',
   'demonsword',
   'rexblade', 'rexgreatsword',
@@ -1423,6 +1424,9 @@ const BUILDERS = {
   // The Ravenous Snow Yeti King's greataxe: the same model he carries.
   // A hunter's arms are shorter than his: the same axe, drawn smaller in the hand.
   yetikingaxe: () => ({ ...kingAxeVoxels(KIT), size: WEAPON_SIZE * 0.72 }),
+  // The orc warband's rare drops: the warrior's great axe and the warlock's skull staff.
+  orcgreataxe: () => ({ ...orcGreataxeVoxels(KIT), size: WEAPON_SIZE * 0.8 }),
+  felskullstaff: () => felStaffVoxels(KIT),
   // Volcanum's own rare drop: a greataxe whose two blades are dragon wings.
   volcanumwing: () => ({ ...volcanumWingVoxels(KIT), size: WEAPON_SIZE * 0.66 }),
   // Grandiose's rare drop: a staff of his spine, fins cupping a whirlpool round an abyssal pearl.

@@ -146,6 +146,18 @@ export const DROPS = {
   chicken: [
     { id: 'feather', chance: 1, qty: [5, 12], rate: 'Common' },
   ],
+  // The orc warband carries what a raiding camp would: the warrior iron and forge coal, the warlock bottled essence.
+  // The warrior's great axe and the warlock's staff are separate 1% drops (GEAR_DROPS).
+  orcwarrior: [
+    { id: 'iron_ore', chance: 0.55, qty: [1, 2], rate: 'Common' },
+    { id: 'coal', chance: 0.3, qty: [1, 2], rate: 'Uncommon' },
+    { id: 'iron_bar', chance: 0.1, qty: [1, 1], rate: 'Rare' },
+  ],
+  orcwarlock: [
+    { id: 'essence_faint', chance: 0.5, qty: [1, 2], rate: 'Common' },
+    { id: 'coal', chance: 0.25, qty: [1, 1], rate: 'Uncommon' },
+    { id: 'essence_lesser', chance: 0.08, qty: [1, 1], rate: 'Rare' },
+  ],
   budgedragon: [
     { id: 'budgescale', chance: 1, qty: [2, 4], rate: 'Common' },
     { id: 'budgehide', chance: 0.6, qty: [1, 1], rate: 'Common' },
@@ -1880,6 +1892,24 @@ export function monsterForgeGroups() {
 export function gearSalePrice(g) {
   return Math.max(10, 10 + 3 * Object.values(g.recipe || {}).reduce((a,n)=>a+(Number(n)||0),0) + 2 * (g.reqLevel || 0));
 }
+
+// The orc warband's rare drops. Neither can be forged; each falls one kill in a hundred.
+GEAR.push(
+  {
+    id: 'orcgreataxe', type: 'weapon', wtype: 'twoaxe', name: 'Warband Greataxe', monster: 'orcwarrior', held: 'orcgreataxe', found: true, reqLevel: 6,
+    desc: 'An Orc Warrior\'s great axe: one bearded crescent of notched iron and a drooping beak behind it, in a brass-ringed socket on a long haft bound in leather.',
+    recipe: {},
+    item: { id: 'orcgreataxe', icon: 'orcgreataxe', name: 'Warband Greataxe', kind: 'melee', style: 'twohand', dmg: 20, reach: 3.0, arc: 2.5, dur: 0.64, hit: 0.3, stam: 15, knock: 10, held: 'orcgreataxe', desc: 'Two-handed. An orc warrior\'s axe, heavy and notched.' },
+    stats: [['Damage', 20], ['Reach', '3.0'], ['Style', 'Two-Handed'], ['Requires', 'Strength 6']],
+  },
+  {
+    id: 'felskullstaff', type: 'weapon', wtype: 'staff', name: 'Fel Skull Staff', monster: 'orcwarlock', held: 'felskullstaff', found: true, reqLevel: 6,
+    desc: 'An Orc Warlock\'s staff: gnarled black wood capped with a ram\'s skull, fel fire in its eyes and between its horns, bone charms hanging on cords.',
+    recipe: {},
+    item: { id: 'felskullstaff', icon: 'felskullstaff', name: 'Fel Skull Staff', kind: 'ranged', style: 'staff', dmg: 14, dur: 0.6, stam: 6, spell: true, proj: 'felbolt', shotLabel: 'Fel Bolt', held: 'felskullstaff', desc: 'A war staff. Throws bolts of fel fire.' },
+    stats: [['Damage', 14], ['Style', 'War Staff'], ['Shot', 'Fel Bolt'], ['Requires', 'Strength 6']],
+  },
+);
 
 // Every rare drop and every legendary sword says what it can call down on a hit (src/data/rareProcs.js).
 for (const id of [...Object.values(GEAR_DROPS).flatMap((drops) => drops.map((d) => d.id)), ...LEGEND_SWORDS.map((s) => s.id)]) {

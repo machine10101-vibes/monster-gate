@@ -14,6 +14,7 @@ export const REWARD_GEAR = new Set([
   'quagmawspear', 'quagmawlantern',
   'grimthreshscythe', 'grimthreshlantern',
   'sobekaraegis', 'sobekarfang', 'sobekarbow', 'sobekarquiver',
+  'orcgreataxe', 'felskullstaff',
 ]);
 
 export const GROUND_REWARD_PREFIX = 'ground:';
