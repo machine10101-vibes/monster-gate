@@ -5323,3 +5323,9 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - Now a labelled "Search items" box at full width on its own row (plain text input, 16px, 44px tall), then the chosen item with the amount and Add, then the list (`src/admin/airdrop.js`, `src/admin/admin.css`).
 - Verified: build ok; `npm test` all pass; headless Chromium in mobile mode on the real admin page at 300, 315 and 412 px wide: the box is full width and 44px tall, tapping it and typing "iron dag" lists Iron Dagger first, tapping it shows it as chosen, Add adds it. Not checked: the owner's own phone (Brave on Android).
 - Failure: 2026-12-19, airdrop item picker, iteration 1. The first version passed a desktop-width and Pixel-width check, but on the owner's phone the box was not there to type in. Root cause not proven (the live bundle has the box); most likely the box was squeezed out of the shared row on their screen. Retry: give it its own full-width row.
+
+## 2026-12-19 — Airdrop: the item search box was hidden by ad blockers
+- Cause: EasyList (used by Brave Shields and most ad blockers) hides every `[data-ad-name]` element, which was the item search box; it also hides `.ad-result`, which held the "Sent" results.
+- Fix: every airdrop class and data attribute renamed from `ad-`/`data-ad-` to `drop-`/`data-drop-` (`src/admin/airdrop.js`, `src/admin/admin.css`).
+- Verification: `npm run build` ok; `npm test` 2235 pass / 0 fail; `node server/scripts/smoke.mjs` ok. Playwright mobile mode on admin.html with all EasyList generic hide rules (raw.githubusercontent.com easylist_general_hide.txt) injected: old code had 1 airdrop element hidden, new code 0; at 300/315/412 px the box is 234/249/346 × 44 px and "iron dag" → Iron Dagger chosen and added. Not checked on the owner's phone.
+- Deploy: admin page only; Pages publish on merge, no World 1 deploy needed.

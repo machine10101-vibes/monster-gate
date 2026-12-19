@@ -35,7 +35,7 @@ export async function openAirdrop(session, accounts, { onSent } = {}) {
   document.querySelector('.ed-overlay')?.remove();
   const overlay = document.createElement('div');
   overlay.className = 'ed-overlay';
-  overlay.innerHTML = '<div class="ed ad mg-frame" role="dialog" aria-modal="true" aria-label="Airdrop"><p class="empty">Opening the airdrop…</p></div>';
+  overlay.innerHTML = '<div class="ed drop mg-frame" role="dialog" aria-modal="true" aria-label="Airdrop"><p class="empty">Opening the airdrop…</p></div>';
   document.body.append(overlay);
   const root = overlay.firstElementChild;
   const st = {
@@ -83,7 +83,7 @@ export async function openAirdrop(session, accounts, { onSent } = {}) {
   const resultsHtml = () => {
     const hit = matches(st.add.name);
     if (!hit.length) return '<p class="empty">No item matches.</p>';
-    return hit.slice(0, RESULT_LIMIT).map((e) => `<button type="button" class="ad-opt${st.add.pick && st.add.pick.kind === e.kind && st.add.pick.id === e.id ? ' on' : ''}" data-ad-opt="${esc(e.kind)}:${esc(e.id)}"><span>${esc(e.name)}</span><small>${esc(KIND_LABEL[e.kind])}</small></button>`).join('')
+    return hit.slice(0, RESULT_LIMIT).map((e) => `<button type="button" class="drop-opt${st.add.pick && st.add.pick.kind === e.kind && st.add.pick.id === e.id ? ' on' : ''}" data-drop-opt="${esc(e.kind)}:${esc(e.id)}"><span>${esc(e.name)}</span><small>${esc(KIND_LABEL[e.kind])}</small></button>`).join('')
       + (hit.length > RESULT_LIMIT ? `<p class="ed-note">${RESULT_LIMIT} of ${hit.length} shown: keep typing to narrow.</p>` : '');
   };
   const bagUsed = (hunt) => {
@@ -124,33 +124,33 @@ export async function openAirdrop(session, accounts, { onSent } = {}) {
     const after = bagUsed(done.hunt);
     const over = after - d.bagSlots;
     const skip = done.skipped.length ? ` · already owns ${esc(describeAirdrop(done.skipped, nameOf).join(', '))}` : '';
-    return `<small class="${over > 0 ? 'ad-over' : ''}">Bag ${before} → ${after} / ${d.bagSlots}${over > 0 ? ` · ${over} over, held until room is made` : ''}${skip}</small>`;
+    return `<small class="${over > 0 ? 'drop-over' : ''}">Bag ${before} → ${after} / ${d.bagSlots}${over > 0 ? ` · ${over} over, held until room is made` : ''}${skip}</small>`;
   };
 
   function render() {
     const q = st.query.trim().toLowerCase();
     const shown = list.filter((a) => !q || String(a.email || '').toLowerCase().includes(q)).slice(0, 60);
     const accountRows = shown.length
-      ? shown.map((a) => `<label class="ad-acct${st.picked.has(a.userId) ? ' on' : ''}"><input type="checkbox" data-ad-acct="${esc(a.userId)}"${st.picked.has(a.userId) ? ' checked' : ''} /> <span>${esc(a.email || a.userId)}</span></label>`).join('')
+      ? shown.map((a) => `<label class="drop-acct${st.picked.has(a.userId) ? ' on' : ''}"><input type="checkbox" data-drop-acct="${esc(a.userId)}"${st.picked.has(a.userId) ? ' checked' : ''} /> <span>${esc(a.email || a.userId)}</span></label>`).join('')
       : '<p class="empty">No account matches.</p>';
     const pickedHtml = st.picked.size
       ? [...st.picked].map(([userId, p]) => {
         const email = list.find((a) => a.userId === userId)?.email || userId;
         const body = p.loading ? '<p class="empty">Opening…</p>'
           : p.error ? `<p class="empty">${esc(p.error)}</p>`
-            : p.chars.length ? p.chars.map((c) => `<label class="ed-row ad-char"><span><input type="checkbox" data-ad-char="${esc(c.id)}" data-user="${esc(userId)}"${p.on.has(c.id) ? ' checked' : ''} /> <b>${esc(c.name)}</b></span>${preview(c.hunt)}</label>`).join('')
+            : p.chars.length ? p.chars.map((c) => `<label class="ed-row drop-char"><span><input type="checkbox" data-drop-char="${esc(c.id)}" data-user="${esc(userId)}"${p.on.has(c.id) ? ' checked' : ''} /> <b>${esc(c.name)}</b></span>${preview(c.hunt)}</label>`).join('')
               : '<p class="empty">This account has not made a hunter.</p>';
-        return `<div class="ad-picked"><header><b>${esc(email)}</b><button type="button" class="icon" data-ad-drop="${esc(userId)}" aria-label="Remove ${esc(email)}">×</button></header>${body}</div>`;
+        return `<div class="drop-picked"><header><b>${esc(email)}</b><button type="button" class="icon" data-drop-drop="${esc(userId)}" aria-label="Remove ${esc(email)}">×</button></header>${body}</div>`;
       }).join('')
       : '<p class="empty">Tick accounts on the left to choose their characters.</p>';
     const itemRows = st.items.length
       ? st.items.map((it, i) => `<div class="ed-row"><span>${esc(nameOf(it.kind, it.id))} <small>${esc(KIND_LABEL[it.kind])}</small></span>
-          ${it.kind === 'gear' ? '<small>1</small>' : `<input class="ed-in" type="number" inputmode="numeric" min="1" max="${EDIT_LIMITS.stack}" value="${it.n}" data-ad-n="${i}" aria-label="Amount of ${esc(nameOf(it.kind, it.id))}" />`}
-          <button type="button" class="icon" data-ad-unitem="${i}" aria-label="Remove ${esc(nameOf(it.kind, it.id))}">×</button></div>`).join('')
+          ${it.kind === 'gear' ? '<small>1</small>' : `<input class="ed-in" type="number" inputmode="numeric" min="1" max="${EDIT_LIMITS.stack}" value="${it.n}" data-drop-n="${i}" aria-label="Amount of ${esc(nameOf(it.kind, it.id))}" />`}
+          <button type="button" class="icon" data-drop-unitem="${i}" aria-label="Remove ${esc(nameOf(it.kind, it.id))}">×</button></div>`).join('')
       : '<p class="empty">No items yet.</p>';
     const n = charCount();
     const ready = n > 0 && items().length > 0 && !st.busy;
-    const sent = st.sent ? `<section class="ed-sec wide ad-result"><h3>Sent</h3>${st.sent.map((a) => {
+    const sent = st.sent ? `<section class="ed-sec wide drop-result"><h3>Sent</h3>${st.sent.map((a) => {
       const email = a.email || list.find((x) => x.userId === a.userId)?.email || a.userId;
       if (a.error) return `<p class="ed-msg bad"><b>${esc(email)}</b>: ${esc(a.error)}</p>`;
       return (a.results || []).map((r) => {
@@ -164,27 +164,27 @@ export async function openAirdrop(session, accounts, { onSent } = {}) {
 
     root.innerHTML = `<header class="ed-head">
         <div><b>Airdrop</b><small>Send items straight into hunters' bags. A full bag still takes them.</small></div>
-        <button type="button" class="icon" data-ad-close aria-label="Close">×</button>
+        <button type="button" class="icon" data-drop-close aria-label="Close">×</button>
       </header>
       <div class="ed-body">
         <section class="ed-sec"><h3>1 · Accounts <small>${st.picked.size}</small></h3>
-          <input class="ed-in ad-search" type="search" placeholder="Search by email" value="${esc(st.query)}" data-ad-q autocomplete="off" spellcheck="false" aria-label="Search accounts" />
-          <div class="ad-accts">${accountRows}</div>
+          <input class="ed-in drop-search" type="search" placeholder="Search by email" value="${esc(st.query)}" data-drop-q autocomplete="off" spellcheck="false" aria-label="Search accounts" />
+          <div class="drop-accts">${accountRows}</div>
           ${list.length > shown.length ? `<p class="ed-note">${shown.length} of ${list.length} shown: search to narrow.</p>` : ''}
         </section>
         <section class="ed-sec"><h3>2 · Characters <small>${n}</small></h3>${pickedHtml}</section>
         <section class="ed-sec"><h3>3 · Items <small>${st.items.length}</small></h3>
           ${itemRows}
-          <div class="ed-add ad-add">
-            <label class="ad-find"><span>Search items</span>
-              <input class="ed-in" type="text" inputmode="search" enterkeyhint="search" placeholder="Type an item name, e.g. iron" value="${esc(st.add.name)}" data-ad-name autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />
+          <div class="ed-add drop-add">
+            <label class="drop-find"><span>Search items</span>
+              <input class="ed-in" type="text" inputmode="search" enterkeyhint="search" placeholder="Type an item name, e.g. iron" value="${esc(st.add.name)}" data-drop-name autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />
             </label>
-            <div class="ad-addrow">
-              <span class="ad-picked-name">${st.add.pick ? `<b>${esc(st.add.pick.name)}</b> <small>${esc(KIND_LABEL[st.add.pick.kind])}</small>` : '<small>Tap an item below, then Add.</small>'}</span>
-              ${st.add.pick && st.add.pick.kind === 'gear' ? '' : `<input class="ed-in ad-n" type="number" inputmode="numeric" min="1" max="${EDIT_LIMITS.stack}" value="${st.add.n}" data-ad-addn aria-label="Amount" />`}
-              <button type="button" class="act" data-ad-add>Add</button>
+            <div class="drop-addrow">
+              <span class="drop-picked-name">${st.add.pick ? `<b>${esc(st.add.pick.name)}</b> <small>${esc(KIND_LABEL[st.add.pick.kind])}</small>` : '<small>Tap an item below, then Add.</small>'}</span>
+              ${st.add.pick && st.add.pick.kind === 'gear' ? '' : `<input class="ed-in drop-n" type="number" inputmode="numeric" min="1" max="${EDIT_LIMITS.stack}" value="${st.add.n}" data-drop-addn aria-label="Amount" />`}
+              <button type="button" class="act" data-drop-add>Add</button>
             </div>
-            <div class="ad-opts" data-ad-results role="listbox" aria-label="Items">${resultsHtml()}</div>
+            <div class="drop-opts" data-drop-results role="listbox" aria-label="Items">${resultsHtml()}</div>
           </div>
           <p class="ed-note">Counts are added to what each character has. A hunter owns one of each gear piece, so gear they already own is skipped. The bag stays ${d.bagSlots} slots: an airdrop can fill it past that, and it is back to normal once the hunter puts items away.</p>
         </section>
@@ -195,26 +195,26 @@ export async function openAirdrop(session, accounts, { onSent } = {}) {
           ? `<b>${items().length} item${items().length === 1 ? '' : 's'}</b> to <b>${n} character${n === 1 ? '' : 's'}</b> on ${targets().length} account${targets().length === 1 ? '' : 's'}.`
           : 'Choose characters and items.'}</div>
         ${st.msg ? `<p class="ed-msg${st.bad ? ' bad' : ''}" role="status">${esc(st.msg)}</p>` : ''}
-        <button type="button" class="act primary" data-ad-send ${ready ? '' : 'disabled'}>${st.busy ? 'Sending…' : 'Send airdrop'}</button>
+        <button type="button" class="act primary" data-drop-send ${ready ? '' : 'disabled'}>${st.busy ? 'Sending…' : 'Send airdrop'}</button>
       </footer>`;
   }
 
   root.addEventListener('input', (e) => {
     const t = e.target;
-    if (t.dataset.adQ !== undefined) {
+    if (t.dataset.dropQ !== undefined) {
       st.query = t.value;
       const at = t.selectionStart;
       render();
-      const again = root.querySelector('[data-ad-q]');
+      const again = root.querySelector('[data-drop-q]');
       again?.focus();
       try { again?.setSelectionRange(at, at); } catch { /* search inputs in some browsers */ }
-    } else if (t.dataset.adName !== undefined) {
+    } else if (t.dataset.dropName !== undefined) {
       st.add.name = t.value;
       // Typing again drops the item chosen before; only the list below redraws, so the cursor stays put.
       if (st.add.pick && st.add.pick.name !== t.value) st.add.pick = null;
-      const box = root.querySelector('[data-ad-results]');
+      const box = root.querySelector('[data-drop-results]');
       if (box) box.innerHTML = resultsHtml();
-      const chosen = root.querySelector('.ad-picked-name');
+      const chosen = root.querySelector('.drop-picked-name');
       if (chosen && !st.add.pick) chosen.innerHTML = '<small>Tap an item below, then Add.</small>';
     }
   });
@@ -222,20 +222,20 @@ export async function openAirdrop(session, accounts, { onSent } = {}) {
   root.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && e.target.dataset?.adName !== undefined) {
       e.preventDefault();
-      root.querySelector('[data-ad-add]')?.click();
+      root.querySelector('[data-drop-add]')?.click();
     }
   });
 
   root.addEventListener('change', (e) => {
     const t = e.target;
     st.msg = '';
-    if (t.dataset.adAcct) { pick(t.dataset.adAcct); return; }
-    if (t.dataset.adChar) {
+    if (t.dataset.dropAcct) { pick(t.dataset.dropAcct); return; }
+    if (t.dataset.dropChar) {
       const p = st.picked.get(t.dataset.user);
-      if (p) { if (t.checked) p.on.add(t.dataset.adChar); else p.on.delete(t.dataset.adChar); }
-    } else if (t.dataset.adAddn !== undefined) st.add.n = Math.min(EDIT_LIMITS.stack, Math.max(1, Math.floor(Number(t.value)) || 1));
-    else if (t.dataset.adN != null) {
-      const it = st.items[Number(t.dataset.adN)];
+      if (p) { if (t.checked) p.on.add(t.dataset.dropChar); else p.on.delete(t.dataset.dropChar); }
+    } else if (t.dataset.dropAddn !== undefined) st.add.n = Math.min(EDIT_LIMITS.stack, Math.max(1, Math.floor(Number(t.value)) || 1));
+    else if (t.dataset.dropN != null) {
+      const it = st.items[Number(t.dataset.dropN)];
       if (it) it.n = Math.min(EDIT_LIMITS.stack, Math.max(1, Math.floor(Number(t.value)) || 1));
     } else return;
     render();
@@ -244,20 +244,20 @@ export async function openAirdrop(session, accounts, { onSent } = {}) {
   root.addEventListener('click', async (e) => {
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.dataset.adClose !== undefined) {
+    if (b.dataset.dropClose !== undefined) {
       if (!dirty() || confirm('Close the airdrop without sending it?')) close();
       return;
     }
     st.msg = '';
-    if (b.dataset.adDrop) st.picked.delete(b.dataset.adDrop);
-    else if (b.dataset.adUnitem != null) st.items.splice(Number(b.dataset.adUnitem), 1);
-    else if (b.dataset.adOpt) {
-      const [kind, ...rest] = b.dataset.adOpt.split(':');
+    if (b.dataset.dropDrop) st.picked.delete(b.dataset.dropDrop);
+    else if (b.dataset.dropUnitem != null) st.items.splice(Number(b.dataset.dropUnitem), 1);
+    else if (b.dataset.dropOpt) {
+      const [kind, ...rest] = b.dataset.dropOpt.split(':');
       const hit = everything.find((e) => e.kind === kind && e.id === rest.join(':'));
       if (hit) { st.add.pick = hit; st.add.name = hit.name; }
-    } else if (b.dataset.adAdd !== undefined) {
+    } else if (b.dataset.dropAdd !== undefined) {
       // The item picked from the list, or else the one the typed text names exactly (or the only match).
-      const text = String(root.querySelector('[data-ad-name]')?.value || '').trim().toLowerCase();
+      const text = String(root.querySelector('[data-drop-name]')?.value || '').trim().toLowerCase();
       const found = matches(text);
       const hit = st.add.pick || found.find((e) => e.name.toLowerCase() === text || e.id === text) || (found.length === 1 ? found[0] : null);
       const id = hit?.id;
@@ -272,7 +272,7 @@ export async function openAirdrop(session, accounts, { onSent } = {}) {
         st.add.pick = null;
         st.sent = null;
       }
-    } else if (b.dataset.adSend !== undefined) {
+    } else if (b.dataset.dropSend !== undefined) {
       const it = items();
       const t = targets();
       if (!it.length || !t.length || st.busy) return;

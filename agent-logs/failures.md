@@ -2468,3 +2468,12 @@ Improvement proposal: add a repository snapshot materialization command to the t
   - Outcome: `npm test` 2228/2228.
 - Iteration 4. Casindora river bends moved river water off `fish_cas_13`'s bank (`standY 16.76 vs ground 17.18`). Root cause: fishing spots are fixed world points found from the old river lines. Retry: rivers keep their drawn course within 14 cells of a river or estuary fishing spot and ease into their bends by 64. Outcome: Casindora tests 27/27.
 - Reflection (latest 20 entries): three of this pass's faults (a road that never left its starting height, a seam blend drawing ridges, a climb trail walled off at the summit) had shipped because no check looked at whole-land terrain; the tests pinned sampled points. Suggestion for approval, not applied: add `node tools/terrain-audit.mjs --json` to the verification commands in `AGENTS.md` for any change under `src/world/`, failing on unwalkable road steps, roads that stop at a border and ground that does not meet.
+
+## 2026-12-19 — Airdrop item search box missing on the owner's phone (second report)
+- Task: admin airdrop item search box. Iteration: 2.
+- Attempted approach (iteration 1, PR #671): gave the box its own full-width row, on the guess that it was squeezed out of the shared row.
+- Exact error: owner's screenshot (Brave, Android) after #671 shows the "Search items" label with no input under it.
+- Root cause: Brave's built-in ad blocker uses EasyList, whose generic hide list has `##[data-ad-name]` (and `##.ad-result`). The search box carried `data-ad-name`, so it was hidden on any browser with EasyList. Headless Chromium has no ad blocker, so every earlier check showed the box.
+- Retry reason: the first fix treated layout, not the cause; reproduced by applying EasyList's generic hide rules in Playwright (old code: 1 element hidden; renamed code: 0).
+- Outcome: all airdrop `ad-` classes and `data-ad-*` attributes renamed to `drop-` / `data-drop-*`.
+- Lesson: in admin and game UI, never name classes, ids or data attributes with an `ad`/`ads` prefix (e.g. `ad-`, `data-ad-`); ad blockers hide them.
