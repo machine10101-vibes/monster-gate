@@ -4,6 +4,7 @@ import { J } from './models.js';
 import * as K from './treeKit.js';
 import { buildSculptedRock, rockParts, sculptRock } from './rockSculpt.js';
 import { buildShips } from './jungleShips.js';
+import { buildRowboat } from './windwardModels.js';
 import { buildTribeModels, TRIBE_LODS } from './tribeModels.js';
 import { buildElvenModels, ELVEN_LODS } from './elvenModels.js';
 
@@ -57,7 +58,6 @@ export const LODS = {
   ropeCoil: { k: 1.5, thr: 0.3 },
   anchor: { k: 2, thr: 0.25 },
   netRack: { k: 2, thr: 0.2 },
-  rowboat: [{ k: 1.69, thr: 0.3 }, { k: 1.79, thr: 0.3 }],
   tikiTorch: { k: 1.5, thr: 0.25 },
   lanternPost: { k: 1.3, thr: 0.25 },
   pirateFlag: { k: 1.79, thr: 0.25 },
@@ -70,9 +70,6 @@ export const LODS = {
   shipBrown: { k: 2, thr: 0.25 },
   shipRoyal: { k: 2, thr: 0.25 },
   shipWreck: { k: 2, thr: 0.25 },
-  pierSegment: { k: 3.2, thr: 0.12 },
-  pierEnd: { k: 3.2, thr: 0.12 },
-  pierPlatform: { k: 2, thr: 0.12 },
   ...TRIBE_LODS,
   ...ELVEN_LODS,
 };
@@ -2099,74 +2096,9 @@ export function buildNetRack() {
   return [bundle([[M, vox, 38, 0, 6]])];
 }
 
-function rowboat(seed, flip) {
-  const vox = 0.0625;
-  const L = 64;
-  const D = 12;
-  const M = new VoxelModel(72, 40, 34);
-  const cz = 17;
-  const x0 = 4;
-  const hullHalf = (x, y) => {
-    const u = ((x - x0) / L) * 2 - 1;
-    let W = u > 0 ? Math.max(0, 1 - u ** 2.4) ** 0.6 : 1 - 0.2 * u * u;
-    W *= 10.5;
-    return W * (0.45 + 0.55 * (y / (D - 1)));
-  };
-  const planks = [0x8a5a32, 0x9a6a3e];
-  const paint = seed === 2 ? [0x2a6aa8, 0x3a82c4] : planks;
-  const inner = (x, y, z) => J(0xb08a58, x, y, z, seed, 0.06);
-  const oy = flip ? 4 : 3;
-  for (let x = x0; x < x0 + L; x++)
-    for (let y = 0; y < D; y++) {
-      const hw = hullHalf(x, y);
-      if (hw < 0.6) continue;
-      const bow = ((x - x0) / L) * 2 - 1;
-      const rise = bow > 0 ? flo(bow ** 3 * 5) : 0;
-      const rise2 = bow < 0 ? flo(bow * bow * 1.5) : 0;
-      const yy = (flip ? D - 1 - y : y) + oy + (flip ? -rise : rise);
-      for (let z = -flo(hw + 0.5); z <= flo(hw + 0.5); z++) {
-        const edge = Math.abs(z) > hw - 1.5;
-        const hollow = !edge && y >= 1 && hw > 2;
-        if (hollow && y > 0 && !flip) {
-          if (y === 1) M.set(x, yy, cz + z, inner(x, y, z));
-          continue;
-        }
-        if (hollow && flip) {
-          if (y === 1) M.set(x, yy, cz + z, inner(x, y, z));
-          continue;
-        }
-        let c = J(paint[y % 2], x, y, z + Math.floor(x / 5), seed, 0.06);
-        if (y >= D - 2) c = seed === 2 ? 0xf0ece0 : 0xb88a58;
-        if (!flip && y === 0) c = shade(c, 0.8);
-        M.set(x, yy, cz + z, c);
-      }
-      void rise2;
-    }
-  if (!flip) {
-    for (const tx of [18, 34, 50]) M.box(tx, oy + 7, cz - flo(hullHalf(tx, 7)), tx + 3, oy + 8, cz + flo(hullHalf(tx, 7)) + 1, (x, y, z) => J(0xb08a58, x, y, z, 3, 0.06));
-    M.box(x0 + 3, oy + 3, cz - 2, x0 + 8, oy + 5, cz + 3, 0x5a3e28);
-    for (const sd of [-1, 1]) {
-      const z = cz + sd * 7;
-      M.line(10, oy + 9, z, 54, oy + 12, z + sd * 3, 0x9a6c3f, 1);
-      M.box(54, oy + 11, z + sd * 3 - 1, 62, oy + 13, z + sd * 3 + 1, 0xb88a58);
-      M.line(6, oy + 8, z + sd * 0, 18, oy + 9, z, 0x6a4a2c, 2);
-    }
-  } else {
-    for (const sd of [-1, 1]) {
-      M.line(12, 1, cz + sd * 14, 52, 1, cz + sd * 15, 0x9a6c3f, 2);
-      M.box(52, 1, cz + sd * 15 - 2, 62, 2, cz + sd * 15 + 2, 0xb88a58);
-    }
-    M.box(x0 + 2, oy + D, cz - 1, x0 + L - 4, oy + D + 2, cz + 1, (x, y, z) => J(0x4a3420, x, y, z, 4, 0.08));
-  }
-  if (!flip) {
-    M.box(x0 - 1, oy + 9, cz - 1, x0 + 2, oy + 11, cz + 2, 0x4a4036);
-    for (let k = 0; k < 14; k++) M.set(x0 + 4 + k, oy + 1, cz + 2 + Math.round(Math.sin(k * 0.5) * 2), J(0xd6c394, k, 0, 0, 3, 0.06));
-  }
-  return bundle([[M, vox, 36, 0, cz]]);
-}
-
 export function buildRowboats() {
-  return [rowboat(1, false), rowboat(2, true)];
+  // Hauled up on the sand: one upright, settled a little into it, and a blue one turned keel-up for the season.
+  return [buildRowboat({ seed: 11, lift: 0.2 }), buildRowboat({ seed: 12, scheme: 'sky', upturned: true })];
 }
 
 export function buildTikiTorch() {
@@ -2568,7 +2500,7 @@ export function buildJungleModels() {
     ropeCoil: setLod('ropeCoil', buildRopeCoil),
     anchor: setLod('anchor', buildAnchors),
     netRack: setLod('netRack', buildNetRack),
-    rowboat: setLod('rowboat', buildRowboats),
+    rowboat: buildRowboats(),
     tikiTorch: setLod('tikiTorch', buildTikiTorch),
     lanternPost: setLod('lanternPost', buildLanternPost),
     pirateFlag: setLod('pirateFlag', buildPirateFlags),

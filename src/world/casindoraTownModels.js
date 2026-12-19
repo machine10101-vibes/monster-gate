@@ -1,5 +1,6 @@
 import { VoxelModel, hash3, jitter, shade } from '../engine/voxel.js';
 import { bundle } from './models.js';
+import { buildRowboat as sharedRowboat } from './windwardModels.js';
 import { buildSculptedRock } from './rockSculpt.js';
 import { cyl, cone, masonry } from './keepKit.js';
 
@@ -184,23 +185,12 @@ export function buildFishRack() {
   return bundle([[m, S, 16, 0, 6]]);
 }
 
-/** A rowboat, pulled up or moored: clinker planks, two thwarts and the oars. */
+/**
+ * A rowboat, pulled up or moored: the coast's shared boat at 5.6 m, bow to +z. The towns set her 0.1 under the
+ * water when she is afloat, and on the sand when beached; her waterline sits 0.2 over the origin to suit both.
+ */
 export function buildRowboat(v = 0) {
-  const m = new VoxelModel(14, 8, 30);
-  for (let z = 0; z < 30; z++) {
-    const t = Math.abs(z - 15) / 15;
-    const half = Math.max(1, Math.round(6 * Math.sqrt(1 - t * t)));
-    for (let y = 0; y < 5; y++) {
-      const hw = Math.max(1, half - (y === 0 ? 2 : y === 1 ? 1 : 0));
-      for (let x = 7 - hw; x < 7 + hw; x++) {
-        const edge = x === 7 - hw || x === 7 + hw - 1 || y === 0 || t > 0.86;
-        if (edge) m.set(x, y, z, J(v % 2 ? 0x5a7a8a : 0x8a5a3a, x, y, z, 21, 0.05));
-      }
-    }
-  }
-  for (const z of [10, 19]) m.box(3, 3, z, 11, 4, z + 2, plank);
-  m.line(2, 4, 8, 12, 4, 24, 0xc8a878, 1);
-  return bundle([[m, S, 7, 0, 15]]);
+  return sharedRowboat({ scale: 1.33, alongZ: true, lift: 0.2, seed: 21 + v, scheme: v % 2 ? 'sky' : 'plain' });
 }
 
 /* ------------------------------------------------------------ the mining town ------------------------------------------------------------ */
