@@ -168,5 +168,5 @@ test('the admin dashboard has a Skills page for the guild master only', () => {
   assert.match(main, /\['balance', 'skills', 'spawns', 'portals', 'traffic'\]\.includes\(state\.tab\) && !state\.canPromote/);
   assert.match(html, /data-tab="skills"/);
   const balance = readFileSync(new URL('../src/admin/balance.js', import.meta.url), 'utf8');
-  assert.match(balance, /'xpRate', 'skills'\]/, 'resetting the Balance page keeps the skill settings');
+  assert.match(balance, /'xpRate', 'skills', 'bound'\]/, 'resetting the Balance page keeps the skill settings');
 });

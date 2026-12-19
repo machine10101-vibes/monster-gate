@@ -147,7 +147,10 @@ export function normalizeMounts(raw) {
   const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
   const list = Array.isArray(src.owned) ? src.owned : [];
   const owned = MOUNT_ORDER.filter((id) => list.includes(id));
-  if (src.gear === true) return { owned, active: owned.includes(src.active) ? src.active : null, gear: true };
+  // The account-paid mounts this hunter has already been given once (progress.claimMounts), so one traded away
+  // is not handed back for free.
+  const claimed = Array.isArray(src.claimed) ? MOUNT_ORDER.filter((id) => src.claimed.includes(id)) : [];
+  if (src.gear === true) return { owned, active: owned.includes(src.active) ? src.active : null, gear: true, ...(claimed.length ? { claimed } : {}) };
   return { owned, active: owned.includes(src.active) ? src.active : owned[owned.length - 1] || null };
 }
 
@@ -195,7 +198,7 @@ export function settleMountGear(data) {
   }
   // Only a mount the hunter has can be in the slot.
   if (data.armor.mount && !(mountOfGear(data.armor.mount) && data.crafted[data.armor.mount])) delete data.armor.mount;
-  data.mounts = normalizeMounts({ owned: ownedMounts(data.crafted), active: mountOfGear(data.armor.mount), gear: true });
+  data.mounts = normalizeMounts({ owned: ownedMounts(data.crafted), active: mountOfGear(data.armor.mount), gear: true, claimed: was.claimed });
   return data;
 }
 

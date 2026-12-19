@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { ARMOR_SLOTS, GEAR, SLOT_LABEL, armorPieces, gearById, isBoundGear, isMountGear } from '../src/data/catalog.js';
+import { ARMOR_SLOTS, GEAR, SLOT_LABEL, armorPieces, gearById, isMountGear } from '../src/data/catalog.js';
 import { MOUNTS, MOUNT_ORDER, mountFacts, mountGearId, mountOfGear, normalizeMounts, settleMountGear } from '../src/data/mounts.js';
 import { armorDefense } from '../src/data/combatStats.js';
 import { fitsGear, ENCHANTS } from '../src/data/enchanting.js';
@@ -42,7 +42,7 @@ test('every mount is a gear piece worn in the Mount slot, bound to its hunter', 
     assert.equal(g.slot, 'mount');
     assert.equal(g.name, MOUNTS[id].name, 'the piece is named as the mount is');
     assert.equal(mountOfGear(g.id), id);
-    assert.ok(isBoundGear(g) && g.found, 'never forged, never leaves its hunter');
+    assert.ok(g.bound === true && g.found, 'never forged; bound to its hunter by default');
     assert.equal(tradeable('gear', g.id), null, 'not for trade, the Exchange or a shared drop');
     assert.equal(mountFacts(id).length, 2);
   }
@@ -158,18 +158,24 @@ test('the mount in the Mount slot is the one ridden; it is equipped and taken of
   assert.equal(p.setActiveMount('dash'), false);
 });
 
-test('a mount stays with its hunter: no drop, sale, trade or disenchanting', () => {
+test('a mount stays with its hunter: no drop, sale or disenchanting; it leaves only in a trade World 1 allowed', () => {
   const p = hunter({ mounts: { owned: ['horse', 'alpha'], active: 'horse' } });
   assert.equal(p.releaseCrafted('alphamount'), false);
   assert.equal(p.releaseCrafted('horsemount'), false);
   assert.ok(p.crafted('alphamount') && p.crafted('horsemount'));
+  // A trade or listing World 1 accepted takes it (worn or not), and the mount record follows.
+  assert.equal(p.releaseCrafted('horsemount', { transfer: true }), true);
+  assert.equal(p.crafted('horsemount'), false);
+  assert.equal(p.activeMount, null, 'the slot it was worn in is empty');
+  assert.deepEqual(p.data.mounts.owned, ['alpha']);
   assert.equal(p.disenchantBlock('alphamount'), 'That cannot be disenchanted.');
   assert.equal(p.disenchant('alphamount'), null);
   assert.ok(!p.enchantableGear().some(isMountGear));
   assert.equal(bagHoldChoices({ drop: { k: 'gear', id: 'alphamount' }, keep: true }).drop, null, 'the bag offers no Drop');
   assert.ok(bagHoldChoices({ drop: { k: 'gear', id: 'budgehelm' } }).drop);
-  assert.match(src('../src/main.js'), /spec\.k === 'gear' && isBoundGear\(gearById\(spec\.id\)\)/, 'dropBagItem refuses a bound piece');
-  assert.match(src('../src/ui/hud.js'), /g\.id !== 'knife' && !g\.bound/, 'the merchant does not offer to buy one');
+  assert.match(src('../src/main.js'), /spec\.k === 'gear' && isMountGear\(gearById\(spec\.id\)\)/, 'dropBagItem refuses a mount');
+  assert.match(src('../src/ui/hud.js'), /g\.id !== 'knife' && g\.slot !== 'mount'/, 'the merchant does not offer to buy one');
+  assert.match(src('../src/main.js'), /releaseCrafted\(id, \{ transfer: true \}\)/, 'trades and listings World 1 made take the piece');
 });
 
 test('World 1 keeps the mount piece and the Mount slot, shows it on inspect, and never dresses a hunter in it', () => {
@@ -196,7 +202,7 @@ test('the Mount slot is on the character page and the inspect window, with the m
   }
   assert.match(bag, /action = 'Blow whistle';/);
   assert.match(bag, /game\.blowMountWhistle\(id\)/);
-  assert.match(bag, /keep: isBoundGear\(g\)/);
+  assert.match(bag, /keep: isMountGear\(g\)/);
 });
 
 test('the Mount key calls the mount in the slot, and a rider follows a change of slot', () => {

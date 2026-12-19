@@ -41,11 +41,45 @@ FAMILY_NAME.legend = 'Legendary';
 const MATERIAL_FAMILY = {};
 for (const [monster, drops] of Object.entries(DROPS)) for (const d of drops) if (MATERIALS[d.id] && !MATERIAL_FAMILY[d.id]) MATERIAL_FAMILY[d.id] = monster;
 
+/** The catalog entry behind an item, or null. */
+function itemOf(kind, id) {
+  if (kind === 'gear') return gearById(id) || null;
+  if (kind === 'material') return MATERIALS[id] || null;
+  if (kind === 'good') return GOODS[id] || null;
+  return null;
+}
+
+/**
+ * The game's own rule, before the guild master's: mounts (`bound: true` in the catalog) and starter gear stay with
+ * their hunter; everything else may change hands.
+ */
+export function boundByDefault(kind, id) {
+  const item = itemOf(kind, id);
+  if (!item) return true;
+  if (kind !== 'gear') return false;
+  return item.bound === true || !!item.starter || item.monster === 'starter';
+}
+
+/**
+ * Whether an item is bound to its hunter now: the guild master's choice in the Balance tab when there is one
+ * (src/data/statOverrides.js sets `boundSet` on the catalog entry), else the game's own rule. A bound item is never
+ * traded, listed on the Exchange or shared on the ground.
+ */
+export function itemBound(kind, id) {
+  const item = itemOf(kind, id);
+  if (!item) return true;
+  if (typeof item.boundSet === 'boolean') return item.boundSet;
+  return boundByDefault(kind, id);
+}
+
+/**
+ * Everything that could ever change hands, whatever the bound rule says: the knife every hunter keeps, session
+ * goods and debug ids never can.
+ */
 function describe(kind, id) {
   if (kind === 'gear') {
     const g = gearById(id);
-    // Bound gear (a mount) stays with its hunter: it is never listed, traded or shared on the ground.
-    if (!g || g.starter || g.monster === 'starter' || id === 'knife' || g.bound) return null;
+    if (!g || id === 'knife' || id.startsWith('__')) return null;
     const weapon = g.type === 'weapon';
     return {
       kind,
@@ -76,23 +110,37 @@ function describe(kind, id) {
   return null;
 }
 
-/** Every item that may be listed, built once. */
-export const TRADEABLE = [
+/** Every item that could be listed, built once. Whether it may be right now is `tradeable`. */
+export const TRADE_ITEMS = [
   ...GEAR.map((g) => describe('gear', g.id)),
   ...Object.keys(MATERIALS).map((id) => describe('material', id)),
   ...Object.keys(GOODS).map((id) => describe('good', id)),
 ].filter(Boolean);
 
-const BY_KEY = new Map(TRADEABLE.map((t) => [t.kind + ':' + t.id, t]));
-export const tradeable = (kind, id) => BY_KEY.get(kind + ':' + id) || null;
+const BY_KEY = new Map(TRADE_ITEMS.map((t) => [t.kind + ':' + t.id, t]));
 
-/** Families that actually have something tradeable, for the filter list. */
-export const FAMILIES = [...new Set(TRADEABLE.map((t) => t.family).filter(Boolean))].map((id) => ({ id, label: FAMILY_NAME[id] || id })).sort((a, b) => a.label.localeCompare(b.label));
+/** An item's trade entry (name, category...) whether or not it is bound now: for names on old listings. */
+export const tradeInfo = (kind, id) => BY_KEY.get(kind + ':' + id) || null;
+
+/** The item's trade entry if it may change hands now, else null (unknown, or bound to its hunter). */
+export const tradeable = (kind, id) => {
+  const t = BY_KEY.get(kind + ':' + id);
+  return t && !itemBound(kind, id) ? t : null;
+};
+
+/** The line a tooltip shows for an item bound to its hunter, or '' when it may change hands (or never could). */
+export const boundLine = (kind, id) => (tradeInfo(kind, id) && itemBound(kind, id) ? 'Bound to this hunter: it cannot be traded or listed on the Exchange.' : '');
+
+/** Every item that may be listed now. */
+export const tradeableItems = () => TRADE_ITEMS.filter((t) => !itemBound(t.kind, t.id));
+
+/** Families that have something that could be traded, for the filter list. */
+export const FAMILIES = [...new Set(TRADE_ITEMS.map((t) => t.family).filter(Boolean))].map((id) => ({ id, label: FAMILY_NAME[id] || id })).sort((a, b) => a.label.localeCompare(b.label));
 
 /** Sub-filters for each category (weapon type, armor slot, part family, goods kind). */
 export function subsFor(category) {
   const seen = new Map();
-  for (const t of TRADEABLE) if (t.category === category && t.sub && !seen.has(t.sub)) seen.set(t.sub, t.subLabel);
+  for (const t of TRADE_ITEMS) if (t.category === category && t.sub && !seen.has(t.sub)) seen.set(t.sub, t.subLabel);
   return [...seen].map(([id, label]) => ({ id, label }));
 }
 
@@ -104,7 +152,7 @@ const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').r
  */
 export function matchItems({ q = '', category = 'all', sub = '', family = '', minLevel = 0, maxLevel = 0 } = {}) {
   const words = norm(q).split(' ').filter(Boolean).slice(0, 6);
-  return TRADEABLE.filter((t) => {
+  return tradeableItems().filter((t) => {
     if (category && category !== 'all' && t.category !== category) return false;
     if (sub && t.sub !== sub) return false;
     if (family && t.family !== family) return false;
@@ -146,6 +194,7 @@ export const MARKET_ERRORS = {
   market_not_owned: 'Your World 1 inventory does not hold that many. Items earned in solo play stay in your own save.',
   market_limit: `You already have ${MARKET.maxActive} listings open. Collect or cancel one first.`,
   market_gone: 'That listing has already sold or expired.',
+  market_bound: 'That item is now bound to its hunter, so it cannot be bought. The seller can cancel the listing to take it back.',
   market_own: 'That is your own listing.',
   market_unit_price: 'Set a valid price per item. The bulk total cannot be higher than buying each item separately.',
   market_quote: 'The listing changed. Review the new quantity and price before buying.',
