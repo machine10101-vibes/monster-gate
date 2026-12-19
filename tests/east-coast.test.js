@@ -1,3 +1,4 @@
+import { walkRoad } from '../tools/road-walk.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
@@ -112,30 +113,9 @@ test('Frostshore thaws to grass toward Seawind Leas and Seawind Leas is frosted 
   assert.equal(mid.s, 0, 'no snow in the middle of the leas');
 });
 
-/** Walks a polyline of local cells across tiles: steepest step and highest point. */
+/** Walks the road between waypoints (local cells, across tiles) as a hunter would: see tools/road-walk.mjs. */
 function walk(path) {
-  let worst = 0;
-  let high = 0;
-  let prev = null;
-  for (let i = 0; i < path.length - 1; i++) {
-    const A = land(path[i][0]);
-    const B = land(path[i + 1][0]);
-    const ax = A.x0 + path[i][1];
-    const az = A.z0 + path[i][2];
-    const bx = B.x0 + path[i + 1][1];
-    const bz = B.z0 + path[i + 1][2];
-    const n = Math.ceil(Math.hypot(bx - ax, bz - az));
-    for (let s = 0; s <= n; s++) {
-      const gx = Math.round(ax + ((bx - ax) * s) / n);
-      const gz = Math.round(az + ((bz - az) * s) / n);
-      const L = ring().find((l) => gx >= l.x0 && gz >= l.z0 && gx < l.x0 + W && gz < l.z0 + W);
-      const h = H(L, gx - L.x0, gz - L.z0);
-      if (prev !== null) worst = Math.max(worst, Math.abs(h - prev));
-      high = Math.max(high, h);
-      prev = h;
-    }
-  }
-  return { worst, high };
+  return walkRoad(ring(), W, path);
 }
 
 test('passes from Glimmerfrost and Icewind Reach, and the roads between the coast tiles, are walkable', () => {

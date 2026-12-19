@@ -2,6 +2,7 @@ import { placeRuneGate } from './runeGate.js';
 import { fbm, hash2, lerp, clamp, smoothstep } from '../engine/voxel.js';
 import { TILE } from '../engine/materials.js';
 import { W, ZONE } from './terrain.js';
+import { ROAD_HALF, TRAIL_HALF, drift, lineDist, roundCorners, valeRoadX } from './trailShape.js';
 
 /** Southford sits on the south edge of Oakhollow. World z = local z + SOUTH_Z. */
 export const SOUTH_Z = W;
@@ -41,7 +42,11 @@ export function openSouthPass(data) {
       const next = lerp(H[i], Math.min(H[i], want), fade);
       H[i] = Math.round(next * 2) / 2;
       const south = z >= 128;
-      if (bank <= 5) {
+      // The road itself is a made road's width down the middle of the cut, swaying a little; it ends square on
+      // the vale road at the border.
+      const onRoad = Math.abs(x - ROAD_X - drift(z - 114, 5.3, 1.4, W - 1 - 114)) <= ROAD_HALF;
+      if (!onRoad) pathMask[i] = 0;
+      if (onRoad) {
         pathMask[i] = 1;
         top[i] = TILE.PATH;
         zone[i] = south ? ZONE.SOUTH : ZONE.FIELD;
@@ -126,38 +131,75 @@ function wildHeight(x, z) {
   return Math.max(0.2, h);
 }
 
+/** The two fords: the old one below the pass, and one where the lane from Longacre comes to the river. */
+const FORDS = [[24, 40], [79, 93]];
+const fordAt = (z) => FORDS.find(([a, b]) => z >= a && z <= b);
+
 function riverHeight(z) {
-  if (z >= 24 && z <= 40) {
-    const edge = Math.min(z - 24, 40 - z) / 4;
+  const f = fordAt(z);
+  if (f) {
+    const edge = Math.min(z - f[0], f[1] - z) / 4;
     return lerp(0, 1.2, clamp(edge, 0, 1));
   }
   return 0;
 }
 
+/** The river's banks at row z: [west, east]. They wander a cell or two, so the river is not a ruled canal. */
+function riverBanks(z) {
+  const sway = Math.sin(z * 0.11 + 0.8) * 1.6 + Math.sin(z * 0.27 + 2.1) * 0.8;
+  const girth = Math.sin(z * 0.19 + 4.0) * 0.9;
+  // The first rows hold Oakhollow's river mouth, and the fords keep their full width.
+  const k = smoothstep(4, 16, z) * (fordAt(z) ? 0.35 : 1);
+  // It comes out of Oakhollow's pass at that river's own width and opens out over the first rows.
+  const half = lerp(2.4, 4, smoothstep(2, 22, z));
+  return [38 - half + (sway - girth) * k, 38 + half + (sway + girth) * k];
+}
+
+/** The lanes that leave the vale road: to the cave, west over the lower ford to Longacre, east to Hayfield. */
+const CAVE_LANE = roundCorners([[60, 36], [74, 37], [88, 41], [100, 42]]);
+const WEST_LANE = roundCorners([[0, 86], [22, 86], [30, 85.5], [46, 86], [54, 85], [60, 84]]);
+const EAST_LANE = roundCorners([[143, 92], [121, 92], [104, 90.5], [84, 88.5], [70, 89], [60, 90]]);
+const onLane = (x, z) => lineDist(x, z, WEST_LANE) <= TRAIL_HALF || lineDist(x, z, EAST_LANE) <= TRAIL_HALF;
+
 /** Local Southford height and surface, before it is blended into Oakhollow's edge. */
 function valley(x, z) {
   const inCut = x >= 88 && x <= 106 && z >= 37 && z <= 48;
   const cavePath = distToSeg(x, z, 60, 36, 100, 42) <= 4.6;
-  const onRoad = Math.abs(x - ROAD_X) <= 5 && z <= 82;
-  const ford = z >= 24 && z <= 40;
+  // The cut the vale road runs in: level ground from the pass down to the south rim.
+  const onRoad = Math.abs(x - ROAD_X) <= 5 && z <= 100;
+  const ford = !!fordAt(z);
+  const [bw, be] = riverBanks(z);
 
-  if (x >= 34 && x <= 42) {
+  if (x >= bw && x <= be) {
     const h = riverHeight(z);
-    return { h, kind: h < 0.35 ? 'water' : 'ford' };
+    if (h < 0.35) return { h, kind: 'water' };
+    // Only the lane's own line over the lower ford is shingle road; the rest of that bar is bare shingle.
+    return { h, kind: lineDist(x, z, WEST_LANE) <= TRAIL_HALF + 1 ? 'ford' : 'shingle' };
   }
-  if (inCut || cavePath || onRoad) return { h: 3.2, kind: 'path' };
-  if (ford && x >= 28 && x < 34) {
-    const u = (34 - x) / 6;
-    return { h: lerp(1.2, wildHeight(x, z), u), kind: 'grass' };
+  if (inCut || cavePath || onRoad) {
+    // The level floor stays; the road and lanes drawn on it are their own width, and the yard at the cave
+    // mouth is a worn oval rather than the whole cut.
+    const road = onRoad && Math.abs(x - valeRoadX(z)) <= ROAD_HALF;
+    const lane = lineDist(x, z, CAVE_LANE) <= TRAIL_HALF;
+    const yard = ((x - 97) / 9.5) ** 2 + ((z - 42.5) / 6) ** 2 <= 1;
+    return { h: 3.2, kind: road || lane || yard || onLane(x, z) ? 'path' : 'verge' };
   }
-  if (x > 42 && x < 52) {
+  let out;
+  if (ford && x >= bw - 6 && x < bw) {
+    const u = (bw - x) / 6;
+    out = { h: lerp(1.2, wildHeight(x, z), u), kind: 'grass' };
+  } else if (x > be && x < be + 10) {
     const wet = riverHeight(z);
     const land = wildHeight(x, z);
-    const capped = Math.min(land, wet + (x - 42) * 0.7);
-    return { h: lerp(wet, capped, (x - 42) / 10), kind: 'grass' };
+    const capped = Math.min(land, wet + (x - be) * 0.7);
+    out = { h: lerp(wet, capped, (x - be) / 10), kind: 'grass' };
+  } else {
+    const h = wildHeight(x, z);
+    out = { h, kind: h >= 8 ? 'stone' : h < 0.35 ? 'water' : 'grass' };
   }
-  const h = wildHeight(x, z);
-  return { h, kind: h >= 8 ? 'stone' : h < 0.35 ? 'water' : 'grass' };
+  // The side lanes follow the ground they cross (graded afterwards so no step is too high to walk).
+  if (out.kind !== 'water' && onLane(x, z)) out.kind = 'lane';
+  return out;
 }
 
 function paintCell(data, i, h, kind, x, z) {
@@ -170,6 +212,17 @@ function paintCell(data, i, h, kind, x, z) {
     tint[i * 3 + 2] = 1;
     return;
   }
+  if (kind === 'shingle') {
+    zone[i] = ZONE.SOUTH;
+    top[i] = TILE.GRAVEL;
+    forest[i] = 0;
+    tint[i * 3] = 0.98;
+    tint[i * 3 + 1] = 0.94;
+    tint[i * 3 + 2] = 0.86;
+    return;
+  }
+  if (kind === 'lane') kind = 'path';
+  if (kind === 'verge') kind = 'grass';
   if (kind === 'path' || kind === 'ford') {
     pathMask[i] = 1;
     zone[i] = ZONE.SOUTH;
@@ -227,18 +280,43 @@ export function generateSouthford(northRow) {
   for (let z = 10; z < W; z++) {
     for (let x = 0; x < W; x++) {
       const spec = valley(x, z);
-      if (spec.kind !== 'path' && spec.kind !== 'ford') continue;
+      if (spec.kind !== 'path' && spec.kind !== 'ford' && spec.kind !== 'verge' && spec.kind !== 'shingle') continue;
       const i = z * W + x;
       data.H[i] = Math.round(spec.h * 2) / 2;
       paintCell(data, i, data.H[i], spec.kind, x, z);
     }
   }
+  gradeLanes(data);
   reslope(data.H, data.slope, 0, W - 1, 0, W - 1);
   return data;
 }
 
+/**
+ * The side lanes cross open ground, so they take its height; this eases each lane cell toward the middle height
+ * of the lane cells round it until nothing on a lane is too high a step to walk.
+ */
+function gradeLanes(data) {
+  const { H, pathMask } = data;
+  const on = (x, z) => x > 0 && z > 0 && x < W - 1 && z < W - 1 && pathMask[z * W + x] > 0 && onLane(x, z);
+  for (let pass = 0; pass < 4; pass++) {
+    const next = Float32Array.from(H);
+    for (let z = 1; z < W - 1; z++) {
+      for (let x = 1; x < W - 1; x++) {
+        if (!on(x, z)) continue;
+        const v = [];
+        for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if ((dx || dz) && pathMask[(z + dz) * W + x + dx] > 0) v.push(H[(z + dz) * W + x + dx]);
+        if (!v.length) continue;
+        v.sort((a, b) => a - b);
+        next[z * W + x] = Math.round(lerp(H[z * W + x], v[(v.length / 2) | 0], 0.7) * 2) / 2;
+      }
+    }
+    H.set(next);
+  }
+}
+
 function kindFromEdge(h, want) {
   if (h < 0.35) return 'water';
+  if (want === 'verge' || want === 'lane' || want === 'shingle') return 'grass';
   if (want === 'path' || want === 'ford') return want;
   if (h >= 8) return 'stone';
   return 'grass';

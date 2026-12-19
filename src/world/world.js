@@ -2200,7 +2200,8 @@ export function landMapRgb(t, h, forest = 0) {
       const fo = forest;
       [r, g, b] = [105 - fo * 28, 175 - fo * 30, 75 - fo * 8];
     }
-    if (t === TILE.FLAGSTONE || t === TILE.COBBLE || t === TILE.PATH || t === TILE.GRAVEL) {
+    // (Under water a gravel bed is not ground: mixing grass into it turned Oakhollow's river and lake green.)
+    if (h >= WATER_Y && (t === TILE.FLAGSTONE || t === TILE.COBBLE || t === TILE.PATH || t === TILE.GRAVEL)) {
       const k = 0.62;
       r = r * (1 - k) + GRASS_MAP[0] * k;
       g = g * (1 - k) + GRASS_MAP[1] * k;

@@ -15,6 +15,7 @@ import { EAST_COAST_SPECS, coastFeature, paintCoastCell, coastChill, dressFrozen
 import { NORTH_FOREST_SPECS, NORTH_FOREST_KINDS, forestFeature, paintForestCell, forestChill, forestDetailBiome, dressNorthForest } from './northForest.js';
 import { GILANTRE_SPECS, openGilantreWest, carveGilantre, dressGilantre } from './gilantre.js';
 import { penBounds, penSpots } from '../data/chickens.js';
+import { TRAIL_HALF, drift, flowLine, lineDist, pondEdge, rampRoads } from './trailShape.js';
 
 /**
  * The seven tiles around Oakhollow (44, 45, 46, 54, 56, 64, 66).
@@ -134,7 +135,9 @@ export function openRingPasses(data) {
     if (bank > 38) return null;
     const floor = lerp(4.5, 3, clamp(z / 22, 0, 1));
     const want = bank <= 5 ? floor : floor + (bank - 5) * 0.85;
-    return { h: lerp(h, Math.min(h, want), fade), tag: bank <= 5 && z <= 26 ? PATH : 0 };
+    // A trail down the floor of the pass to the back of the gate's ring, not the whole floor.
+    const trail = Math.abs(x - 72 - drift(z, 1.7, 1.2, 30)) <= TRAIL_HALF && z <= 30;
+    return { h: lerp(h, Math.min(h, want), fade), tag: trail ? PATH : 0 };
   });
 
   digBand(H, mark, (x, z, h) => {
@@ -144,11 +147,14 @@ export function openRingPasses(data) {
     if (fade <= 0) return null;
     const floor = lerp(4.2, 1.4, clamp(x / 30, 0, 1));
     const want = bank <= 4 ? floor : floor + (bank - 4) * 0.85;
-    return { h: lerp(h, Math.min(h, want), fade), tag: bank <= 4 && x <= 40 ? PATH : 0 };
+    const trail = Math.abs(z - 64 - drift(x, 0.6, 1.1, 46)) <= TRAIL_HALF;
+    return { h: lerp(h, Math.min(h, want), fade), tag: trail ? PATH : 0 };
   });
 
-  for (let z = 60; z <= 68; z++) {
-    for (let x = 28; x <= 38; x++) {
+  // The ford: a shingle bar across the river, rounded like one.
+  for (let z = 59; z <= 69; z++) {
+    for (let x = 26; x <= 40; x++) {
+      if (((x - 33) / 6.6) ** 2 + ((z - 64) / 4.6) ** 2 > 1) continue;
       H[z * W + x] = 1;
       mark[z * W + x] = 2;
     }
@@ -161,7 +167,8 @@ export function openRingPasses(data) {
     if (fade <= 0) return null;
     const floor = lerp(4.5, 1.5, clamp((W - 1 - x) / 28, 0, 1));
     const want = bank <= 4 ? floor : floor + (bank - 4) * 0.9;
-    return { h: lerp(h, Math.min(h, want), fade), tag: bank <= 4 ? PATH : 0 };
+    const trail = Math.abs(z - 94 - drift(W - 1 - x, 2.9, 1.1, 33)) <= TRAIL_HALF;
+    return { h: lerp(h, Math.min(h, want), fade), tag: trail ? PATH : 0 };
   });
 
   for (let x = 0; x < W; x++) H[(W - 1) * W + x] = south[x];
@@ -181,7 +188,7 @@ function openHarefieldNorth(data) {
     if (bank > 38) return null;
     const floor = lerp(4.5, 3.6, clamp(z / 22, 0, 1));
     const want = bank <= 5 ? floor : floor + (bank - 5) * 0.85;
-    return { h: lerp(h, Math.min(h, want), fade), tag: bank <= 5 && z <= 26 ? PATH : 0 };
+    return { h: lerp(h, Math.min(h, want), fade), tag: bank <= TRAIL_HALF && z <= 26 ? PATH : 0 };
   });
   paintChanged(data, before, mark);
 }
@@ -199,7 +206,7 @@ function openNorthPass(data, xc, toZ, maxBank = 40) {
     if (bank > maxBank) return null;
     const floor = lerp(4.4, 3.6, clamp(z / 24, 0, 1));
     const want = bank <= 5 ? floor : floor + (bank - 5) * 0.8;
-    return { h: lerp(h, Math.min(h, want), fade), tag: bank <= 2 && z <= 28 ? PATH : 0 };
+    return { h: lerp(h, Math.min(h, want), fade), tag: bank <= TRAIL_HALF && z <= 28 ? PATH : 0 };
   });
   // Grade the path from the pass floor down to the road as an even ramp, easing the banks into it.
   const h0 = H[26 * W + xc];
@@ -211,7 +218,7 @@ function openNorthPass(data, xc, toZ, maxBank = 40) {
       const bank = Math.abs(x - xc);
       const k = bank <= 2 ? 1 : 1 - (bank - 2) / 5;
       H[i] = Math.round(lerp(H[i], want, k) * 2) / 2;
-      if (bank <= 2) mark[i] = PATH;
+      if (bank <= TRAIL_HALF) mark[i] = PATH;
     }
   }
   paintChanged(data, before, mark);
@@ -232,7 +239,7 @@ function openEastPass(data, zc, fromX) {
     if (bank > 40) return null;
     const floor = lerp(4.4, 3.6, clamp(dx / 24, 0, 1));
     const want = bank <= 5 ? floor : floor + (bank - 5) * 0.8;
-    return { h: lerp(h, Math.min(h, want), fade), tag: bank <= 2 && dx <= 28 ? PATH : 0 };
+    return { h: lerp(h, Math.min(h, want), fade), tag: bank <= TRAIL_HALF && dx <= 28 ? PATH : 0 };
   });
   const x1 = W - 1 - 26;
   const h0 = H[zc * W + fromX];
@@ -244,7 +251,7 @@ function openEastPass(data, zc, fromX) {
       const bank = Math.abs(z - zc);
       const k = bank <= 2 ? 1 : 1 - (bank - 2) / 5;
       H[i] = Math.round(lerp(H[i], want, k) * 2) / 2;
-      if (bank <= 2) mark[i] = PATH;
+      if (bank <= TRAIL_HALF) mark[i] = PATH;
     }
   }
   paintChanged(data, before, mark);
@@ -262,7 +269,7 @@ function openWestPass(data, zc) {
     if (fade <= 0) return null;
     const floor = lerp(3, 4.2, clamp(x / 30, 0, 1));
     const want = bank <= 4 ? floor : floor + (bank - 4) * 0.85;
-    return { h: lerp(h, Math.min(h, want), fade), tag: bank <= 4 && x <= 40 ? PATH : 0 };
+    return { h: lerp(h, Math.min(h, want), fade), tag: bank <= TRAIL_HALF && x <= 40 ? PATH : 0 };
   });
   paintChanged(data, before, mark);
 }
@@ -282,7 +289,7 @@ export function openValeSides(data) {
     const inner = H[z * W + 24];
     const floor = lerp(4.2, Math.min(inner, 5.5), clamp(x / 18, 0, 1));
     const want = bank <= 5 ? floor : floor + (bank - 5) * 0.9;
-    return { h: lerp(h, Math.min(h, want), fade), tag: bank <= 5 && x <= 16 ? PATH : 0 };
+    return { h: lerp(h, Math.min(h, want), fade), tag: bank <= TRAIL_HALF ? PATH : 0 };
   });
 
   digBand(H, mark, (x, z, h) => {
@@ -293,7 +300,7 @@ export function openValeSides(data) {
     const inner = H[z * W + (W - 25)];
     const floor = lerp(4.2, Math.min(inner, 5.5), clamp((W - 1 - x) / 18, 0, 1));
     const want = bank <= 5 ? floor : floor + (bank - 5) * 0.9;
-    return { h: lerp(h, Math.min(h, want), fade), tag: bank <= 5 ? PATH : 0 };
+    return { h: lerp(h, Math.min(h, want), fade), tag: bank <= TRAIL_HALF ? PATH : 0 };
   });
 
   for (let x = 0; x < W; x++) H[x] = north[x];
@@ -365,6 +372,7 @@ function gradeRoads(H, kind, mask, edges) {
     }
     H.set(next);
   }
+  rampRoads(H, W, road, (x, z) => onBorder(x, z, edges));
 }
 
 /** 
@@ -402,8 +410,13 @@ function sealRoadBorders(H, kind, mask, edges, climb = null) {
   }
 }
 
+/** The highest a ring road is laid: under the height where the overworld stops being walkable. */
+const ROAD_CEILING = 8;
+
 /** Stamp a continuous, terrain-following road through a tile. */
 function stampRoad(H, kind, mask, pts, edges, climb = null) {
+  // A road bends through its points instead of turning at them.
+  pts = flowLine(pts, 6);
   const samples = [];
   for (let i = 0; i < pts.length - 1; i++) {
     const [ax, az] = pts[i];
@@ -418,11 +431,28 @@ function stampRoad(H, kind, mask, pts, edges, climb = null) {
   const sx = clamp(Math.round(samples[0][0]), 0, W - 1);
   const sz = clamp(Math.round(samples[0][1]), 0, W - 1);
   let h = H[sz * W + sx];
-  for (const [x, z] of samples) {
+  // The ground the road is laid on, read before any of it is stamped: reading it afterwards returns the road's
+  // own last step, and the road then holds its starting height across the whole tile, in a trench or on a dyke.
+  const lie = samples.map(([x, z]) => H[clamp(Math.round(z), 0, W - 1) * W + clamp(Math.round(x), 0, W - 1)]);
+  for (let n = 0; n < samples.length; n++) {
+    const [x, z] = samples[n];
     const ix = clamp(Math.round(x), 0, W - 1);
     const iz = clamp(Math.round(z), 0, W - 1);
-    h += clamp(H[iz * W + ix] - h, -0.5, 0.5);
-    h = Math.round(h * 2) / 2;
+    let want = H[iz * W + ix];
+    if (lie) {
+      // Averaged a few steps each way, so the road rides the lie of the land and not every bump in it.
+      let sum = 0;
+      let count = 0;
+      for (let k = Math.max(0, n - 4); k <= Math.min(samples.length - 1, n + 4); k++) {
+        sum += lie[k];
+        count++;
+      }
+      // Ground above 8.6 is closed to hunters, so a road never rides over it: it cuts through.
+      want = Math.min(sum / count, ROAD_CEILING);
+    }
+    h += clamp(want - h, -0.5, 0.5);
+    // Where a road meets a brook it fords it: a low bar a hunter can walk, never a road that ends in the water.
+    h = Math.max(0.5, Math.round(h * 2) / 2);
     for (let dz = -2; dz <= 2; dz++) {
       for (let dx = -2; dx <= 2; dx++) {
         if (dx * dx + dz * dz > 2.6) continue;
@@ -437,6 +467,95 @@ function stampRoad(H, kind, mask, pts, edges, climb = null) {
         kind[i] = PATH;
       }
     }
+  }
+}
+
+/**
+ * Greystone's trail: a road that climbs. It rides the mountainside where it can, never steeper than a hunter
+ * walks, and is held to arrive exactly at `goal` (the shared border, or the summit's height where `stop` first
+ * holds). The slope beside it is eased into the trail so it is a ledge on the hill and not a slot cut in it.
+ */
+function stampClimb(H, kind, mask, climb, pts, edges, goal, stop = null) {
+  const samples = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [ax, az] = pts[i];
+    const [bx, bz] = pts[i + 1];
+    const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az)));
+    for (let s = 0; s < n; s++) samples.push([ax + (bx - ax) * (s / n), az + (bz - az) * (s / n)]);
+  }
+  samples.push(pts[pts.length - 1]);
+  const cellOf = ([x, z]) => clamp(Math.round(z), 0, W - 1) * W + clamp(Math.round(x), 0, W - 1);
+  let end = samples.length - 1;
+  if (stop) {
+    const first = samples.findIndex(([x, z]) => stop(Math.round(x), Math.round(z)));
+    if (first >= 0) end = first;
+  }
+  const lie = samples.map((p) => H[cellOf(p)]);
+  const start = lie[0];
+  const grade = Math.min(0.34, Math.max(0.2, (Math.abs(goal - start) / Math.max(1, end)) * 1.35));
+  const heights = [];
+  let h = start;
+  for (let n = 0; n < samples.length; n++) {
+    if (n >= end) {
+      heights.push(goal);
+      continue;
+    }
+    let sum = 0;
+    let count = 0;
+    for (let k = Math.max(0, n - 4); k <= Math.min(end, n + 4); k++) {
+      sum += lie[k];
+      count++;
+    }
+    const left = end - n;
+    const want = clamp(sum / count, goal - left * grade, goal + left * grade);
+    h += clamp(want - h, -0.34, 0.34);
+    h = clamp(h, goal - left * 0.34, goal + left * 0.34);
+    heights.push(Math.round(h * 2) / 2);
+  }
+  // Shoulders first, then the roadway on top, so one leg of the trail never buries the next.
+  const near = new Float32Array(W * W).fill(Infinity);
+  const level = new Float32Array(W * W);
+  for (let n = 0; n < samples.length; n++) {
+    const [x, z] = samples[n];
+    const ix = clamp(Math.round(x), 0, W - 1);
+    const iz = clamp(Math.round(z), 0, W - 1);
+    for (let dz = -6; dz <= 6; dz++) {
+      for (let dx = -6; dx <= 6; dx++) {
+        const xx = ix + dx;
+        const zz = iz + dz;
+        if (xx < 0 || zz < 0 || xx >= W || zz >= W) continue;
+        const d = Math.hypot(dx, dz);
+        const i = zz * W + xx;
+        if (d < near[i]) {
+          near[i] = d;
+          level[i] = heights[n];
+        }
+      }
+    }
+  }
+  for (let i = 0; i < W * W; i++) {
+    const d = near[i];
+    if (d > 6) continue;
+    if (onBorder(i % W, (i / W) | 0, edges)) {
+      if (d * d <= 2.6) {
+        mask[i] = 1;
+        climb[i] = 1;
+      }
+      continue;
+    }
+    if (d * d <= 2.6) {
+      H[i] = level[i];
+      kind[i] = PATH;
+      mask[i] = 1;
+      climb[i] = 1;
+    } else if (kind[i] !== WATER && kind[i] !== PATH) {
+      H[i] = Math.round(lerp(level[i], H[i], smoothstep(1.4, 6, d)) * 2) / 2;
+    }
+  }
+  for (const p of samples) {
+    const i = cellOf(p);
+    mask[i] = 1;
+    climb[i] = 1;
   }
 }
 
@@ -461,7 +580,8 @@ const SPECS = {
     ponds: [[116, 30, 9.5, 6.8]],
     brooks: [[[78, 46], [92, 40], [104, 34], [116, 30]]],
     crags: [[26, 112, 14.5, 6.0]],
-    roads: [[[72, 143], [72, 90], [64, 55]]],
+    // The second road runs east to meet Goldmead's, which used to stop dead at the border.
+    roads: [[[72, 143], [72, 90], [64, 55]], [[72, 90], [104, 86], [143, 80]]],
   },
   goldmead: {
     banner: ['Gold Wood', 'Goldmead'], shade: 0.4, forest: 0.7, amp: 3.4, base: 4, seed: 46,
@@ -482,7 +602,8 @@ const SPECS = {
     pond: [34, 86, 6.5, 5],
     ponds: [[112, 78, 9, 7]],
     crags: [[112, 112, 13.0, 6.0]],
-    roads: [[[143, 64], [90, 64], [55, 78], [20, 78], [0, 78]]],
+    // The second road runs north to meet Harefield's.
+    roads: [[[143, 64], [90, 64], [55, 78], [20, 78], [0, 78]], [[100, 0], [97, 30], [90, 64]]],
   },
   eastleas: {
     banner: ['East Fields', 'Eastleas'], shade: 0, forest: 0.18, amp: 2.6, base: 3.2, seed: 56,
@@ -518,7 +639,9 @@ const SPECS = {
   silverrunNorth: {
     banner: ['Silverrun Forest', 'The Upper Canopy'], silverrun: true, silverrunRiver: true,
     shade: 0.03, forest: 0.96, amp: 2.5, base: 3.4, seed: 77,
-    rim: {}, knolls: [[38, 42, 12, 2.2], [98, 76, 14, 2.6], [70, 116, 10, 1.8]], roads: [],
+    rim: {}, knolls: [[38, 42, 12, 2.2], [98, 76, 14, 2.6], [70, 116, 10, 1.8]],
+    // Elderwood's road carries on through the forest and down to the river village.
+    roads: [[[143, 104], [112, 118], [84, 134], [70, 143]]],
   },
   silverrunEast: {
     banner: ['The Elderwood', 'Elderwood Glade'], silverrun: true,
@@ -533,6 +656,7 @@ const SPECS = {
     roads: [
       [[30, 72], [23, 72], [17, 68], [13, 60], [12, 50]],
       [[53, 72], [72, 82], [92, 96], [112, 108], [132, 118], [143, 122]],
+      [[70, 0], [64, 30], [58, 54], [53, 72]],
     ],
     climbRoads: [
       [[30, 72], [23, 72], [17, 68], [13, 60], [12, 50]],
@@ -677,9 +801,17 @@ function silverrunMountainHeight(gx, gz) {
   return Math.max(3.1, mass + (strata + fracture + ridge) * fade);
 }
 
+/** Where Greystone's trail crosses from the river tile onto the mountain. */
+const GREYSTONE_GATE_Z = 122;
+
 function silverrunRidgeEdge() {
   const edge = new Float32Array(W);
   for (let z = 0; z < W; z++) edge[z] = silverrunMountainHeight(432, 432 + z);
+  // The trail crosses here: a level gateway the width of the road, eased back into the ridge either side.
+  const gate = Math.round(edge[GREYSTONE_GATE_Z] * 2) / 2;
+  for (let z = GREYSTONE_GATE_Z - 6; z <= GREYSTONE_GATE_Z + 6; z++) {
+    edge[z] = lerp(gate, edge[z], smoothstep(2, 6.5, Math.abs(z - GREYSTONE_GATE_Z)));
+  }
   return edge;
 }
 
@@ -761,7 +893,7 @@ function authoredFeature(h, x, z, spec) {
   }
   if (spec.pond) {
     const [cx, cz, rx, rz] = spec.pond;
-    const d = Math.hypot((x - cx) / rx, (z - cz) / rz);
+    const d = Math.hypot((x - cx) / rx, (z - cz) / rz) / pondEdge(x - cx, z - cz, cx + cz);
     if (d < 1.4 && h < 10) {
       if (d < 0.72) return { h: lerp(-1.6, -0.2, (d / 0.72) ** 2), kind: WATER };
       return { h: lerp(0.3, Math.min(h, 3.4), (d - 0.72) / 0.68), kind: AUTO };
@@ -769,18 +901,22 @@ function authoredFeature(h, x, z, spec) {
   }
   // Authored landscape (as on Oakhollow): extra ponds, winding brooks between them, rocky crags.
   for (const [cx, cz, rx, rz] of spec.ponds || []) {
-    const d = Math.hypot((x - cx) / rx, (z - cz) / rz);
+    // The shore bulges and pinches round the pond, so no two are the same oval.
+    const d = Math.hypot((x - cx) / rx, (z - cz) / rz) / pondEdge(x - cx, z - cz, cx + cz);
     // Deep beds read deep blue under the water plane, as Oakhollow's do.
     if (d < 1.4 && h < 10) {
       if (d < 0.72) return { h: lerp(-1.6, -0.2, (d / 0.72) ** 2), kind: WATER };
       return { h: lerp(0.3, Math.min(h, 3.4), (d - 0.72) / 0.68), kind: AUTO };
     }
   }
-  for (const pts of spec.brooks || []) {
-    const d = polylineDist(x, z, pts);
-    if (d < 5.8 && h < 9) {
-      if (d < 2.3) return { h: lerp(-1.2, -0.15, (d / 2.3) ** 2), kind: WATER };
-      return { h: lerp(0.4, Math.min(h, 3.3), (d - 2.3) / 3.5), kind: AUTO };
+  for (const brook of brookLines(spec)) {
+    const d = lineDist(x, z, brook.line);
+    if (d < 6.6 && h < 9) {
+      // Pools and narrows along its length, and an end that is not in a pond thins away to a spring.
+      let wide = 2.3 * (0.72 + 0.6 * fbm(x * 0.11, z * 0.11, spec.seed + 71, 2));
+      for (const [ex, ez] of brook.springs) wide *= smoothstep(0, 9, Math.hypot(x - ex, z - ez));
+      if (d < wide) return { h: lerp(-1.2, -0.15, (d / wide) ** 2), kind: WATER };
+      if (d < wide + 3.5) return { h: lerp(0.4, Math.min(h, 3.3), (d - wide) / 3.5), kind: AUTO };
     }
   }
   for (const [cx, cz, r, amp] of spec.crags || []) {
@@ -789,14 +925,45 @@ function authoredFeature(h, x, z, spec) {
     if (d < 1) return { h: h + amp * (1 - d * d), kind: d < 0.86 ? STONE : AUTO };
   }
   if (spec.brook && x > 22 && x < 118 && h < 8) {
-    const cz = 84 + Math.sin(x * 0.045) * 7;
+    const cz = 84 + Math.sin(x * 0.045) * 7 + Math.sin(x * 0.19 + 1.3) * 1.1;
     const d = Math.abs(z - cz);
-    if (d < 5) {
-      if (d < 1.5) return { h: lerp(-1.1, -0.15, (d / 1.5) ** 2), kind: WATER };
-      return { h: lerp(0.4, Math.min(h, 3.2), (d - 1.5) / 3.5), kind: AUTO };
+    // It runs from pond to pond: fuller in the middle, thinning into each, never a strip with squared ends.
+    const wide = 1.5 * (0.75 + 0.55 * fbm(x * 0.11, z * 0.11, spec.seed + 71, 2)) * smoothstep(22, 31, x) * smoothstep(118, 109, x);
+    if (d < wide + 3.5 && wide > 0.2) {
+      if (d < wide) return { h: lerp(-1.1, -0.15, (d / wide) ** 2), kind: WATER };
+      return { h: lerp(0.4, Math.min(h, 3.2), (d - wide) / 3.5), kind: AUTO };
     }
   }
   return null;
+}
+
+/**
+ * A tile's brooks as flowing lines, made once: each bends through its points with a small meander on top, and
+ * records which of its ends are springs (not in one of the tile's ponds).
+ */
+function brookLines(spec) {
+  if (spec.brookLines) return spec.brookLines;
+  const ponds = [...(spec.ponds || []), ...(spec.pond ? [spec.pond] : [])];
+  const inPond = ([x, z]) => ponds.some(([cx, cz, rx, rz]) => Math.hypot((x - cx) / rx, (z - cz) / rz) < 1.2);
+  spec.brookLines = (spec.brooks || []).map((pts, n) => {
+    const src = flowLine(pts, 10);
+    const line = src.map((p) => [p[0], p[1]]);
+    const last = src.length - 1;
+    const along = [0];
+    for (let i = 1; i <= last; i++) along.push(along[i - 1] + Math.hypot(src[i][0] - src[i - 1][0], src[i][1] - src[i - 1][1]));
+    for (let i = 1; i < last; i++) {
+      const [ax, az] = src[i - 1];
+      const [bx, bz] = src[i + 1];
+      const l = Math.hypot(bx - ax, bz - az) || 1;
+      const s = along[i];
+      // Bends a few cells either side of the drawn course, by distance along it; both ends stay where they are.
+      const ease = Math.min(1, s / 10, (along[last] - s) / 10);
+      const off = (Math.sin(s * 0.12 + spec.seed + n * 1.9) * 2.8 + Math.sin(s * 0.29 + spec.seed * 0.7) * 1.2) * ease;
+      line[i] = [src[i][0] - ((bz - az) / l) * off, src[i][1] + ((bx - ax) / l) * off];
+    }
+    return { line, springs: [pts[0], pts[pts.length - 1]].filter((e) => !inPond(e)) };
+  });
+  return spec.brookLines;
 }
 
 function makeTile(spec, edges) {
@@ -848,7 +1015,18 @@ function makeTile(spec, edges) {
       }
     }
   }
-  for (const road of spec.roads) stampRoad(H, kind, mask, road, edges, spec.silverrunMountain ? climb : null);
+  for (const road of spec.roads) {
+    const [lx, lz] = road[road.length - 1];
+    const [fx, fz] = road[0];
+    if (spec.silverrunRiver && lx === W - 1) {
+      // The trail leaves the village for the mountain: it climbs to the height Greystone has at the shared border.
+      stampClimb(H, kind, mask, climb, road, edges, H[lz * W + lx]);
+    } else if (spec.silverrunMountain && !spec.silverrunRiver && fx === 0) {
+      stampClimb(H, kind, mask, climb, road, edges, 29, (x, z) => silverrunSummit(spec.ox + x, spec.oz + z));
+    } else {
+      stampRoad(H, kind, mask, road, edges, spec.silverrunMountain ? climb : null);
+    }
+  }
   if (spec.silverrunMountain) {
     for (let z = 0; z < W; z++) for (let x = 0; x < W; x++) {
       if (!silverrunSummit(spec.ox + x, spec.oz + z)) continue;
@@ -1100,6 +1278,8 @@ function stitchSilverrunRiver(lands) {
 
 function blendEcotonePair(a, b, orientation, band = 28, transitionTop = TILE.DIRT) {
   if (!a || !b) return;
+  // Desert ground is smooth; everywhere else heights sit on the half-block grid.
+  const snapHeights = !a.data.smooth && !b.data.smooth;
   const ad = a.data;
   const bd = b.data;
   const edgeA = (along) => orientation === 'ew' ? (W - 1) * 0 + along * W + (W - 1) : (W - 1) * W + along;
@@ -1126,12 +1306,21 @@ function blendEcotonePair(a, b, orientation, band = 28, transitionTop = TILE.DIR
     for (let depth = 0; depth <= band; depth++) {
       const ia = indexA(along, depth);
       const ib = indexB(along, depth);
-      const blend = 1 - alongFade * (1 - smoothstep(1, band, depth));
       const surfaceBlend = 1 - alongFade * (1 - smoothstep(0, band, depth));
-      const targetA = edgeHeight - sharedSlope * depth;
-      const targetB = edgeHeight + sharedSlope * depth;
-      ad.H[ia] = lerp(targetA, ad.H[ia], blend);
-      bd.H[ib] = lerp(targetB, bd.H[ib], blend);
+      // The ground eases to the shared edge over a few cells only. Carrying each column's own border slope the
+      // whole depth of the band, as this once did, drew a one-cell ridge or groove up to two blocks high out of
+      // every small step on the border.
+      const lift = 1 - alongFade * (1 - smoothstep(1, 6, depth));
+      // On the half-block grid the shared slope is a whole step or none, so both sides leave the edge alike.
+      const run = snapHeights ? (Math.round(sharedSlope * 2) / 2) * Math.min(depth, 1) : sharedSlope * Math.min(depth, 3);
+      const settle = (h, target) => {
+        const v = lerp(target, h, lift);
+        return snapHeights ? Math.round(v * 2) / 2 : v;
+      };
+      if (depth > 0 && depth <= 6) {
+        if (ad.zone[ia] !== ZONE.WATER) ad.H[ia] = settle(ad.H[ia], edgeHeight - run);
+        if (bd.zone[ib] !== ZONE.WATER) bd.H[ib] = settle(bd.H[ib], edgeHeight + run);
+      }
       for (let k = 0; k < 3; k++) {
         ad.tint[ia * 3 + k] = lerp(sharedTint[k], ad.tint[ia * 3 + k], surfaceBlend);
         bd.tint[ib * 3 + k] = lerp(sharedTint[k], bd.tint[ib * 3 + k], surfaceBlend);

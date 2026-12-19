@@ -1,5 +1,7 @@
 import { VoxelModel, RNG, hash3, jitter, mix, shade } from '../engine/voxel.js';
 import { bundle, J } from './models.js';
+import * as K from './treeKit.js';
+import { fieldRock } from './rockSculpt.js';
 
 /** Props for the four Arctic tiles: frosted pines, ice, drifts, igloos, bones and the yeti nest. */
 
@@ -49,79 +51,86 @@ function prism(m, bx, by, bz, dx, dy, dz, len, r0, colorFn, glowTip = true) {
 
 /* -------------------------------- trees -------------------------------- */
 
+const FROST_BARK = { base: 0x4c3524, dark: 0x33221a, light: 0x6a4c34 };
+
+/**
+ * A frost pine: a tall bare stem with snapped stubs, then whorls of drooping boughs with snow lying
+ * along the top of every one and icicles let down from their tips.
+ */
 export function buildFrostPine(seed, tiers = 5, r0 = 6) {
   const rng = new RNG(seed * 131 + 7);
-  const trunkH = 10 + tiers * 2;
-  const T = new VoxelModel(6, trunkH, 6);
-  T.box(1, 0, 1, 5, trunkH, 5, (x, y, z) => shade(J(0x4c3524, x, y, z, seed, 0.1), hash3(x, 0, z, seed) > 0.6 ? 0.82 : 1));
-  T.box(0, 0, 1, 1, 2, 5, (x, y, z) => J(0x42301f, x, y, z, seed));
-  T.box(5, 0, 1, 6, 2, 5, (x, y, z) => J(0x42301f, x, y, z, seed));
-  const layers = tiers * 2 + 3;
-  const F = new VoxelModel(r0 * 2 + 5, layers + 3, r0 * 2 + 5);
-  const c = r0 + 2.5;
-  const droop = rng.range(0.1, 0.35);
-  for (let ly = 0; ly < layers; ly++) {
-    const tier = Math.floor(ly / 2);
-    const inTier = ly % 2;
-    const base = r0 - tier * ((r0 - 1) / tiers);
-    const r = inTier === 0 ? base : base - 1.3;
-    if (r < 0.5) continue;
-    for (let z = 0; z < F.sz; z++)
-      for (let x = 0; x < F.sx; x++) {
-        const dx = x + 0.5 - c;
-        const dz = z + 0.5 - c;
-        const d = Math.hypot(dx, dz);
-        const ang = Math.atan2(dz, dx);
-        const edge = hash3(x, ly, z, seed) * 0.9 + Math.sin(ang * 6 + ly) * 0.4;
-        if (d > r + edge * 0.5) continue;
-        let col = FROST_G[Math.floor(hash3(x, ly, z, seed + 3) * FROST_G.length)];
-        col = shade(col, inTier === 0 ? 0.8 : 1.0);
-        const snowy = inTier === 1 || d < r - 1.2 - tier * 0.15;
-        if (snowy && d < r - 0.2 + droop) col = snowCol(x, ly, z, seed);
-        F.set(x, ly + 1, z, J(col, x, ly, z, seed, 0.05));
-        if (inTier === 0 && d > r - 0.6 && hash3(x, ly, z, seed + 9) > 0.62) F.set(x, ly, z, J(ICE[Math.floor(hash3(x, ly, z, seed + 10) * 3)], x, ly, z, seed, 0.04));
-      }
+  const trunkH = (10 + tiers * 2) * 0.125;
+  const y0 = (trunkH * 2 + 0.9) * 0.25;
+  const H = y0 + (tiers * 2 + 5) * 0.25;
+  const R0 = (r0 + 0.5) * 0.25;
+  const T = K.layer(0.125, -0.75, 0.75, 0, y0 + 0.75, -0.75, 0.75);
+  const F = K.layer(0.25, -R0 - 0.625, R0 + 0.625, 0.5, H, -R0 - 0.625, R0 + 0.625);
+  const bark = K.barkOf({ ...FROST_BARK, seed, run: 6, furrow: 0.38, foot: 4 });
+  // The stem is modelled finely where it shows; inside the crown one column of the coarse grid carries it on.
+  K.tube(T, [[0, 0, 0], [0, y0 + 0.75, 0]], (t) => 0.235 - 0.09 * t + Math.max(0, 0.1 - t) * 0.9, bark);
+  K.tube(F, [[0, y0 + 0.5, 0], [0, H - 0.5, 0]], 0.1, (x, y, z) => J(FROST_BARK.dark, x, y, z, seed, 0.06));
+  K.roots(T, rng, { n: rng.int(4, 5), r: 0.24, reach: 0.5, rise: 0.26, col: bark });
+  for (let i = 0; i < 3; i++) {
+    const a = rng.range(0, Math.PI * 2);
+    const y = 0.5 + (i / 3) * (y0 - 0.5) + rng.range(0, 0.1);
+    K.tube(T, [[Math.cos(a) * 0.1, y, Math.sin(a) * 0.1], [Math.cos(a) * 0.44, y + 0.07, Math.sin(a) * 0.44]], 0.05, shade(FROST_BARK.dark, 0.9));
   }
-  F.set(Math.floor(c), layers + 1, Math.floor(c), 0xffffff);
-  return bundle([
-    [T, 0.125, 3, 0, 3],
-    [F, 0.25, c, -trunkH * 0.5 * 0.5 - 0.9, c],
-  ]);
+  // Snow banked against the foot of the stem and lying on the stubs.
+  K.cap(T, (x, y, z) => snowCol(x, y, z, seed), (x, y, z) => y < 3 || (Math.abs(K.wx(T, x)) > 0.2 || Math.abs(K.wz(T, z)) > 0.2 ? hash3(x, y, z, seed + 4) > 0.3 : false), { raise: true });
+  const n = tiers + 1;
+  const list = [];
+  for (let k = 0; k < n; k++) {
+    const f = k / (n - 1);
+    const r = (R0 - 0.3) * (1 - f) ** 0.9 * rng.range(0.94, 1.05) + 0.3;
+    list.push({ y: y0 + 0.45 + (H - 0.36 - y0 - 0.45) * f ** 0.88, r, droop: 0.14 + r * 0.24 });
+  }
+  list.push({ y: H - 0.1, r: 0.1, droop: 0 });
+  K.whorls(
+    F, list,
+    (x, y, z, k, e, top) => {
+      let col = FROST_G[Math.floor(hash3(x >> 1, k, z >> 1, seed + 3) * FROST_G.length)];
+      col = shade(col, (top ? 1.02 : 0.72) * (0.82 + e * 0.22));
+      // Snow lies in drifts along the boughs, thinning to bare needles at their tips.
+      if (top && e < 0.96 && hash3(x >> 1, k, z >> 1, seed + 5) > 0.16 + e * 0.3) col = snowCol(x, y, z, seed);
+      return J(col, x, y, z, seed, 0.04);
+    },
+    { seed, lobes: 6, notch: 0.26, thick: 1.0, rag: 0.1 }
+  );
+  // Icicles under the bough tips.
+  K.curtains(F, rng, {
+    count: 4 + tiers, rMin: R0 * 0.3, rMax: R0, yMin: y0 - 0.3, len: () => rng.range(1, 2.4),
+    col: (x, y, z) => J(ICE[Math.floor(hash3(x, y, z, seed + 10) * 3)], x, y, z, seed, 0.04),
+  });
+  return bundle([K.entry(T), K.entry(F)]);
 }
 
 /** A bare snag. `snow` caps its limbs (the arctic); without it `wood` sets the bark, e.g. sun-bleached in the desert. */
 export function buildDeadTree(seed, snow = true, wood = 0x5a4a42) {
   const rng = new RNG(seed * 53 + 3);
-  const M = new VoxelModel(30, 38, 30);
-  const bark = (x, y, z) => shade(J(wood, x, y, z, seed, 0.08), hash3(x, y, z, seed + 1) > 0.7 ? 0.8 : 1);
-  M.box(13, 0, 13, 17, 26, 17, bark);
-  M.box(12, 0, 13, 13, 3, 17, bark);
-  M.box(17, 0, 13, 18, 3, 17, bark);
-  M.box(13, 0, 12, 17, 3, 13, bark);
-  M.box(13, 0, 17, 17, 3, 18, bark);
-  M.box(14, 26, 14, 16, 33, 16, bark);
-  const limbs = 5;
-  for (let i = 0; i < limbs; i++) {
-    const a = (i / limbs) * Math.PI * 2 + rng.range(0, 1);
-    const y0 = 12 + i * 3;
-    const len = rng.range(7, 12);
-    const tx = 15 + Math.cos(a) * len;
-    const tz = 15 + Math.sin(a) * len;
-    M.line(15, y0, 15, tx, y0 + rng.range(4, 8), tz, bark, 2);
-    const mx = 15 + Math.cos(a) * len * 0.6;
-    const mz = 15 + Math.sin(a) * len * 0.6;
-    M.line(mx, y0 + 3, mz, mx + Math.cos(a + 0.7) * 4, y0 + 8, mz + Math.sin(a + 0.7) * 4, bark, 1);
-  }
-  for (let z = 0; snow && z < 30; z++)
-    for (let x = 0; x < 30; x++) {
-      for (let y = 37; y > 3; y--) {
-        if (M.has(x, y, z) && !M.has(x, y + 1, z)) {
-          if (hash3(x, y, z, seed + 4) > 0.3) M.set(x, y + 1, z, snowCol(x, y, z, seed));
-          break;
-        }
-      }
+  const bark = K.barkOf({
+    base: wood, dark: shade(wood, 0.68), light: shade(wood, 1.16), seed, run: 9, furrow: 0.36, foot: 4,
+    // Where the bark has fallen away the wood underneath has weathered silver.
+    mark: (c, x, y, z) => (hash3(x >> 1, y >> 3, z >> 1, seed + 6) > 0.8 ? mix(c, 0xb8b0a4, 0.45) : c),
+  });
+  const tree = K.snag(rng, {
+    H: 3.55, trunkR: 0.27, half: 1.75, top: 4.5, lean: 0.34, limbs: 5, len: [0.85, 1.4], rise: [0.5, 1.0], from: 0.42, to: 0.9,
+    limbR: 0.13, bark, rootN: 5, rootReach: 0.55, twigs: 1,
+  });
+  const { L } = tree;
+  // A hollow where a limb rotted out.
+  const hp = tree.stemAt(1.3 + rng.range(0, 0.5));
+  const ha = rng.range(0, Math.PI * 2);
+  for (const [dy, w] of [[0, 1], [0.125, 1], [0.25, 0]]) {
+    for (let k = -w; k <= w; k++) {
+      const a = ha + k * 0.35;
+      const x = K.vx(L, hp[0] + Math.cos(a) * 0.24);
+      const z = K.vz(L, hp[2] + Math.sin(a) * 0.24);
+      const y = K.vy(L, hp[1] + dy);
+      if (L.m.has(x, y, z)) L.m.set(x, y, z, 0x1c1512);
     }
-  return bundle([[M, 0.125, 15, 0, 15]]);
+  }
+  if (snow) K.cap(L, (x, y, z) => snowCol(x, y, z, seed), (x, y, z) => y > 3 && hash3(x, y, z, seed + 4) > 0.3, { raise: true });
+  return bundle([K.entry(L)]);
 }
 
 export function buildFrostBush(seed) {
@@ -205,21 +214,13 @@ export function buildIcicleRow(seed) {
 
 /* ------------------------------ rocks & drifts ---------------------------- */
 
+/** A snow-capped rock, or with `big` an outcrop: blue-grey faceted stone under a crust of snow, ice at its edge. */
 export function buildSnowRock(seed, big = false) {
   const rng = new RNG(seed * 17 + 2);
-  const M = new VoxelModel(18, 14, 18);
   const rx = rng.range(3.5, big ? 7.5 : 5.2);
   const rz = rng.range(3.5, big ? 7.5 : 5.2);
   const ry = rng.range(2.6, big ? 6 : 3.8);
-  blob(
-    M, 9, ry * 0.8, 9, rx, ry, rz,
-    (x, y, z) => {
-      if (y > ry * 1.25 && hash3(x, y, z, seed + 5) > 0.22) return snowCol(x, y, z, seed);
-      return J(mix(0x6f7b8a, 0x93a1b2, hash3(x >> 1, y >> 1, z >> 1, seed)), x, y, z, seed, 0.08);
-    },
-    seed, 0.45
-  );
-  return bundle([[M, 0.125, 9, 0, 9]]);
+  return fieldRock(seed, big, 'snow', rx * 0.25 + 0.06, rz * 0.25 + 0.06, ry * 0.225 + 0.05);
 }
 
 export function buildSnowMound(seed) {

@@ -20,11 +20,15 @@ export const LAKE = { x: 54, z: 101, rx: 8.5, rz: 6.2 };
 export const DOCK = { x0: 54.9, x1: 66, z: 101, hw: 1.2, y: 1 };
 
 export const PATHS = {
-  south: [[72, 82], [72, 90], [75, 100], [70, 112], [72, 125], [72, 140]],
+  // The south road bends down into the pass beside the river (x 60), where the vale road takes it on.
+  south: [[72, 82], [72, 90], [75, 100], [70, 108], [63, 114], [60, 122]],
   gate: [[80, 72], [85, 66], [85, 57], [80, 49], [75, 42], [72, 37]],
-  east: [[80, 78], [92, 82], [99, 88], [112, 94], [128, 92]],
+  // Round the north side of Tobin's fence to the east pass, with a spur to the farm gate.
+  east: [[80, 78], [90, 80.4], [104, 81], [113.5, 83], [116, 89], [118, 94]],
+  farm: [[83, 78.8], [84.5, 85], [88.6, 89.3]],
   west: [[64, 78], [54, 80], [46, 84]],
-  forestWest: [[64, 72], [55, 66], [48, 60]],
+  // On to the ford and the west pass.
+  forestWest: [[64, 72], [55, 66], [48, 61], [44, 63.5]],
   mine: [[85, 66], [88.5, 66]],
   lake: [[74.5, 97], [70, 99.5], [66.5, 101]],
 };

@@ -3,7 +3,8 @@ import { fbm, hash2, smoothstep, clamp, lerp } from '../engine/voxel.js';
 import { ZONE } from './terrain.js';
 import { CONTINENTS } from './continents.js';
 import { regionHeight } from './falenstineLand.js';
-import { CANYONS, CAS_COLS, CAS_REGION, CAS_ROWS, CAS_TILE, LAKES, LAVA_FLOWS, PADS, RIVERS, ROADS, SEA_LEVEL } from '../data/casindora.js';
+import { CAS_FISH_SPOTS } from '../data/casindoraFishing.js';
+import { CANYONS, CAS_COLS, CAS_ORIGIN, CAS_REGION, CAS_ROWS, CAS_TILE, LAKES, LAVA_FLOWS, PADS, RIVERS, ROADS, SEA_LEVEL } from '../data/casindora.js';
 
 /**
  * Casindora's ground, as a pure function of position. Every cell's height and surface come from the same inputs
@@ -107,6 +108,42 @@ function makeLine(src, rounds = 3, step = 1) {
   return { pts, s, len: s[s.length - 1], box: [x0, z0, x1, z1] };
 }
 
+/**
+ * A river's course with its bends put in: the authored line swings from side to side as running water does,
+ * wider swings on a wider river, and not at all at its two ends, so it still leaves its lake or spring and
+ * reaches its mouth where it was drawn. `seed` keeps every river's bends its own; the same for every player.
+ */
+function wander(line, amp, seed) {
+  const n = line.pts.length;
+  if (n < 8 || amp <= 0) return line;
+  // A fishing spot marks the water and the bank at a fixed place: the river keeps its drawn course past each.
+  const held = CAS_FISH_SPOTS.filter((f) => f.water === 'river' || f.water === 'estuary').map((f) => [f.x - CAS_ORIGIN.x, f.z - CAS_ORIGIN.z]);
+  const pts = line.pts.map(([x, z], i) => {
+    const a = line.pts[Math.max(0, i - 3)];
+    const b = line.pts[Math.min(n - 1, i + 3)];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const s = line.s[i];
+    let ease = smoothstep(0, 46, s) * smoothstep(0, 46, line.len - s);
+    for (const [fx, fz] of held) ease = Math.min(ease, smoothstep(14, 64, Math.hypot(x - fx, z - fz)));
+    const swing = Math.sin(s * 0.062 + seed) + 0.45 * Math.sin(s * 0.151 + seed * 2.7) + 0.25 * Math.sin(s * 0.023 + seed * 0.6);
+    const off = swing * amp * ease;
+    return [x - ((b[1] - a[1]) / l) * off, z + ((b[0] - a[0]) / l) * off];
+  });
+  const s = new Float32Array(n);
+  let x0 = Infinity;
+  let z0 = Infinity;
+  let x1 = -Infinity;
+  let z1 = -Infinity;
+  for (let i = 0; i < n; i++) {
+    if (i) s[i] = s[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    x0 = Math.min(x0, pts[i][0]);
+    z0 = Math.min(z0, pts[i][1]);
+    x1 = Math.max(x1, pts[i][0]);
+    z1 = Math.max(z1, pts[i][1]);
+  }
+  return { pts, s, len: s[n - 1], box: [x0, z0, x1, z1] };
+}
+
 /** Nearest point on a line to (x, z): distance, distance along, and the segment index. */
 function nearestOn(line, x, z, reach) {
   const [bx0, bz0, bx1, bz1] = line.box;
@@ -172,8 +209,9 @@ export function casPlan() {
     falls: [],
   };
   // Rivers: the level follows the ground down, never rising, from the source to the sea.
-  for (const r of RIVERS) {
-    const line = makeLine(r.pts, 3, 1);
+  RIVERS.forEach((r, index) => {
+    // `meander` in the river's data scales its bends (0 keeps the drawn line, as a river held in a gorge needs).
+    const line = wander(makeLine(r.pts, 3, 1), (2.4 + r.w[1] * 0.7) * (r.meander ?? 1), 1.3 + index * 2.17);
     const n = line.pts.length;
     const raw = new Float32Array(n);
     for (let i = 0; i < n; i++) raw[i] = groundAt(line.pts[i][0], line.pts[i][1]).h;
@@ -235,7 +273,7 @@ export function casPlan() {
       plan.falls.push(fall);
     }
     plan.rivers.push(river);
-  }
+  });
   for (const r of LAVA_FLOWS) {
     const line = makeLine(r.pts, 3, 1);
     const width = new Float32Array(line.pts.length);
@@ -248,7 +286,14 @@ export function casPlan() {
     plan.roads.push({ ...r, line });
   }
   findBridges();
-  for (const road of plan.roads) road.prof = roadProfile(road);
+  // Three rounds: the first lays every road on its ground, the next two settle the junctions against roads
+  // that were not laid yet when their neighbour was.
+  for (let round = 0; round < 3; round++) {
+    const next = plan.roads.map((road) => roadProfile(road));
+    plan.roads.forEach((road, i) => {
+      road.prof = next[i];
+    });
+  }
   return plan;
 }
 
@@ -330,15 +375,31 @@ function roadProfile(road) {
     raw[0] = regionHeight(clamp(sx, RX0, RX1 - 1) - CITY_DX, clamp(sz, RZ0, RZ1 - 1) - CITY_DZ);
     fixed[0] = 1;
   }
-  // A junction starts at the height the other road has there.
-  for (const other of plan.roads) {
-    if (other === road || !other.prof) continue;
-    const near = nearestOn(other.line, sx, sz, 3);
-    if (near) {
-      raw[0] = profileAt(other.line, other.prof, near.s);
-      fixed[0] = 1;
+  // A junction takes the height the other road has there, at whichever end of this road it is, and holds it
+  // across the other road's width, so neither road steps up onto the other. Where two roads meet end to end
+  // they settle on the height between them. (This is run more than once: see casPlan.)
+  const joinEnd = (atStart) => {
+    const [ex, ez] = atStart ? line.pts[0] : line.pts[n - 1];
+    for (const other of plan.roads) {
+      if (other === road || !other.prof) continue;
+      const near = nearestOn(other.line, ex, ez, Math.max(3, other.half));
+      if (!near) continue;
+      const theirs = profileAt(other.line, other.prof, near.s);
+      const endToEnd = near.s < 4 || near.s > other.line.len - 4;
+      const mine = road.prof ? road.prof[atStart ? 0 : n - 1] : theirs;
+      const level = endToEnd ? (theirs + mine) / 2 : theirs;
+      const hold = endToEnd ? 1 : other.half + 2;
+      for (let i = 0; i < n; i++) {
+        const along = atStart ? line.s[i] : line.len - line.s[i];
+        if (along > hold) continue;
+        raw[i] = level;
+        fixed[i] = 1;
+      }
+      return;
     }
-  }
+  };
+  joinEnd(true);
+  joinEnd(false);
   // Over a ridge the road cuts through rather than climbing it: no higher than an easy grade from its fixed points.
   const GRADE = 0.08;
   const anchors = [];
@@ -703,8 +764,9 @@ function composeCell(X, Z, g, fx, out) {
       const t = smoothstep(w, w + bank, d);
       const edge = L + 0.3;
       // Lower high banks toward the water; raise a low bank into a levee so the water never spills.
-      if (bridge) {
-        // The road keeps its height up to the bridge's abutments.
+      if (bridge || road === 1) {
+        // The road keeps its height up to the bridge's abutments and along the ramp that climbs to them: cutting
+        // the bank down under the roadway left a wall at each end of the deck.
       } else if (h > edge) h = lerp(edge, h, t);
       else if (d < w + 2.5 && g.coast > 6 && L > SEA_LEVEL + 0.05) h = edge;
     }
