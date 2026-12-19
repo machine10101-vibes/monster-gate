@@ -81,6 +81,8 @@ export const STATS = {
   varkarn: { name: 'Varkarn the Unbreakable', level: 340, hp: 4800, dmg: 16, speed: 2.6, aggro: 32, respawn: 120 },
   // Overworld packs on both continents (posts in server/overworld-posts.js). Stats match the client's models (src/entities/monsters.js).
   orcscout: { name: 'Orc Scout', level: 4, hp: 36, dmg: 4, speed: 2.7, aggro: 11, respawn: 20 },
+  orcwarrior: { name: 'Orc Warrior', level: 6, hp: 70, dmg: 6, speed: 2.5, aggro: 11, respawn: 25 },
+  orcwarlock: { name: 'Orc Warlock', level: 6, hp: 46, dmg: 5, speed: 2.4, aggro: 13, respawn: 25 },
   pirate: { name: 'Pirate', level: 5, hp: 70, dmg: 4, speed: 3, aggro: 12, respawn: 25 },
   tiger: { name: 'Bengal Tiger', level: 6, hp: 120, dmg: 5, speed: 4.4, aggro: 13, respawn: 30 },
   raptor: { name: 'Battle Raptor', level: 6, hp: 90, dmg: 4, speed: 4.8, aggro: 13, respawn: 30 },

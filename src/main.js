@@ -96,6 +96,7 @@ import { BAG_SLOTS, Progress, goldAmount } from './systems/progress.js';
 import { BAG_TOSS_SIT, tossFrom } from './systems/bagDrop.js';
 import { GROUND, groundPhase, groundToss } from './data/groundItems.js';
 import { Journal } from './systems/journal.js';
+import { PLAY_RUN_REFRESH_MS, clearPlayRun, markPlayRun, offerLowerGraphics, playRestartNote, readPlayRun } from './systems/playRun.js';
 import { killCreditsHunter } from './systems/killCredit.js';
 import { Bounties } from './systems/bounties.js';
 import { Roster, lookOptions } from './systems/roster.js';
@@ -249,6 +250,11 @@ const glDeadAtBoot = !sendingToLedger && typeof document !== 'undefined' && show
 });
 if (glDeadAtBoot) tellTourFailed();
 
+/** sessionStorage, or null where it cannot be used. */
+function tabStorage() {
+  try { return sessionStorage; } catch { return null; }
+}
+
 /** Set while a boot is in progress. A reload that finds it still set is the iPad crash-restart. */
 const BOOT_KEY = 'mg-boot-v2';
 function bootWasKilled() {
@@ -373,6 +379,14 @@ class Game {
     this.canvas = document.getElementById('game');
     const killed = bootWasKilled();
     markBoot();
+    // The last game page on this tab ended without being left (see systems/playRun.js). Not in the landing's frame.
+    this.lastRun = inTourFrame ? null : readPlayRun(tabStorage());
+    this.runMarkAt = 0;
+    if (!inTourFrame) {
+      markPlayRun(tabStorage(), 'boot');
+      window.addEventListener('pagehide', () => clearPlayRun(tabStorage()));
+      if (this.lastRun) sendClientNote('play-restart', { ...playRestartNote(this.lastRun), build: BUILD_ID });
+    }
     // High until the player picks another preset. A reload does not drop to Low.
     this.safeBoot = isIOS() || isTablet() || !isDesktopGraphics() || killed;
     const savedQuality = readSavedQuality(typeof localStorage !== 'undefined' ? localStorage : null);
@@ -405,6 +419,7 @@ class Game {
     this.hud.layoutHud();
     this.syncPublishedBuild();
     this.watchPublishedBuild();
+    this.offerLowerGraphicsAfterRestart();
     this.time = 0;
     this.hitstopT = 0;
     this.worldHold = new WorldHold(this);
@@ -1812,6 +1827,7 @@ class Game {
     }
     }
     if (!this.requireWorldOne()) return;
+    this.markRun('entering');
     rememberRotationRecovery(
       localStorage,
       char.id,
@@ -2399,6 +2415,37 @@ class Game {
     // Coming back to the tab or the installed app asks at once (at most every 30 seconds).
     document.addEventListener('visibilitychange', () => check(30_000));
     window.addEventListener('focus', () => check(30_000));
+  }
+
+  /** Note in sessionStorage what the page is doing, with the renderer's size and counts (see systems/playRun.js). */
+  markRun(stage) {
+    if (inTourFrame) return;
+    this.runMarkAt = performance.now();
+    const r = this.renderer;
+    const info = r?.info;
+    markPlayRun(tabStorage(), stage, {
+      q: this.quality?.id || '',
+      dpr: r?.getPixelRatio?.() || 0,
+      px: r?.domElement ? `${r.domElement.width}x${r.domElement.height}` : '',
+      tex: info?.memory?.textures || 0,
+      geo: info?.memory?.geometries || 0,
+      calls: info?.render?.calls || 0,
+    });
+  }
+
+  /** After a restart while entering or in the world: offer Low graphics on the title screen, once. */
+  offerLowerGraphicsAfterRestart() {
+    const el = document.getElementById('crash-note');
+    if (!el || !offerLowerGraphics(this.lastRun, this.quality?.id)) return;
+    el.classList.remove('hidden');
+    const btn = document.getElementById('crash-low');
+    if (btn) btn.onclick = () => {
+      this.setQuality('low');
+      el.classList.add('hidden');
+      this.hud?.toast?.('Graphics set to Low. Change it any time in Settings.', 3600);
+    };
+    const hide = document.getElementById('crash-keep');
+    if (hide) hide.onclick = () => el.classList.add('hidden');
   }
 
   showStaleBuildNotice() {
@@ -3721,7 +3768,7 @@ class Game {
       if (p.kind === 'holybolt') m.rotation.y += dt * 9;
       if (p.kind === 'holyshield') m.rotation.z += dt * 11;
       if (p.kind === 'gloom') m.rotation.y += dt * 5;
-      if (p.kind === 'lavabolt' || p.kind === 'waterbolt' || p.kind === 'sapbolt' || p.kind === 'wickerbolt') m.rotation.x += dt * 6;
+      if (p.kind === 'lavabolt' || p.kind === 'waterbolt' || p.kind === 'sapbolt' || p.kind === 'wickerbolt' || p.kind === 'felbolt') m.rotation.x += dt * 6;
       if (p.homing && p.age > 0.25) this.steerProjectile(p, dt);
       tickProjectile(this, p, dt);
       if (p.age > p.life) {
@@ -7372,8 +7419,10 @@ class Game {
         if (this.bootFrames === 1) {
           clearBoot();
           this.bootFrames = -1;
+          if (!this.started) this.markRun('title');
         }
       }
+      if (this.started && performance.now() - this.runMarkAt > PLAY_RUN_REFRESH_MS) this.markRun('world');
 
     } catch (err) {
       this.reportFault(err);

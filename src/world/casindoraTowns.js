@@ -378,14 +378,15 @@ export function dressTown(p, o) {
         place(M.forge, lx + 8, lz - 1, -Math.PI / 2, 1, 1.2);
         place(M.anvil, lx + 6.5, lz + 1.5, 0, 1, 0.5);
       } else {
-        // The war camps keep their scouts close (solo play only: World 1 runs only server monsters).
-        const posts = [[-3, 2], [3, -2], [0, 5], [-5, -3]].map(([dx, dz]) => ({ x: o.WX + lx + dx, z: o.WZ + lz + dz }));
+        // The war camps keep their scouts close, with a warrior and a warlock among them
+        // (solo play only: World 1 runs only server monsters).
+        const posts = [[-3, 2], [3, -2], [0, 5], [-5, -3], [4, 4, 'orcwarrior'], [-4, 5, 'orcwarlock']].map(([dx, dz, type = 'orcscout']) => ({ x: o.WX + lx + dx, z: o.WZ + lz + dz, type }));
         const id = p.id;
         o.after.push((game) => {
           if (!game.spawner || (game.mmo?.ws?.readyState === 1 && game.mmo.you?.guest === false)) return;
           const alive = game.monsters.filter((m) => m.casCamp === id && !m.dead && !m.remove).length;
           for (let k = alive; k < posts.length; k++) {
-            const m = game.spawner.spawn('orcscout', posts[k].x, posts[k].z, false);
+            const m = game.spawner.spawn(posts[k].type, posts[k].x, posts[k].z, false);
             m.casCamp = id;
             m.region = 'casindora';
           }

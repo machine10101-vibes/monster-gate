@@ -5618,3 +5618,163 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - `agent-logs/team-workflow.md` has a new section, "Bugs on one device we cannot test": the first fix sends a report line to World 1's log saying what that device did, and no cause is named until that report has been read.
 - `agent-logs/failures.md`: the owner's approval recorded under that entry.
 - Docs and logs only: no game, server or database change, so no World 1 deploy.
+
+## 2026-12-19 — Windward fishing vessels and piers rebuilt in detail (#693, Pages published)
+- Request: "Improve on the fishing vessels 3D render details as well as the docks next to them".
+- Before: the two boats at Windward Haven were a brown cylinder under a flat sail, the three piers were one plank-coloured box each on square posts, and the charter vessel at the fishing grounds was the same cylinder stretched 2.2 times under a bare deck box.
+- Change (branch `claude/gifted-ptolemy-eb2tua`):
+  - New `src/world/windwardModels.js`: voxel models built like the rest of the world's.
+    - Fishing cutter: planked hull with sheer, boot stripe, rubbing strake, bulwark, cap rail and scuppers; planked deck; wheelhouse with lit windows, door, stove pipe, life ring and side lights; mast, boom, gaff, shrouds and forestay; hatch, windlass, anchor, fish crates, lobster pots, net heap, keg, marker buoys, fenders. Moored (sail furled, a net drying from the forestay) or under sail. Three paint schemes.
+    - Charter vessel: 47 m hull with a level working deck, raised foredeck and quarterdeck, cabin bulkhead with door, windows and stairways, wheel and binnacle, two masts with furled sails, ratlines and a crow's nest, hold hatch with the catch on it, net winch, rod racks, buckets and lanterns along the rails.
+    - Pier lengths (6 m): uneven planks with nail heads and gaps, stringers, piles with weed and barnacles at the waterline, cross braces, rope rails; berth lengths with bollards, a ladder and fenders; a lamp head at the seaward end and a lamp arch at the landward end.
+    - Mooring lines, a tender, lobster pot stacks, fish crates, net racks, rope coils.
+  - `src/world/fishingVillage.js`: each pier is laid from seven lengths over the same three walkable rectangles; three cutters lie alongside their berths with lines to the bollards; two tenders; goods on the planks (solid) and two net racks on the strand; six lamp lights.
+  - `src/world/fishingCharterDen.js`: the den stands the charter vessel so her working deck is the walkable rectangle at the same height. The hatch, winch, crate stack and mainmast are solid. The den's lights are her rail lanterns. Its map shows the hull.
+  - `src/world/voyageStage.js`: the crossing sails the same blue cutter (sails set); the moored boat at Windward and the boat at the grounds are the fleet's cutters; Windward's pier in the scene is laid from the same pier lengths.
+  - No server change: pier rectangles, the charter deck, fishing stands, the arrival spot and Captain Mera's spot are where they were.
+- Verification (2026-12-19, this branch):
+  - `npm run build`: ok. `npm test`: 2290/2290 (new `tests/windward-fleet.test.js`, 6 tests). `node server/scripts/smoke.mjs`: smoke ok. `node tests/quest-check.mjs`: exit 0.
+  - Browser (Chromium, dev guest, High quality; `agent-logs/windward-shots/shots.mjs`): the village, the booked crossing (`startVoyage` returned true, the hunter arrived on the charter deck at y 1.40) and the charter deck were photographed at noon. Pictures in `agent-logs/windward-shots/`: `before-*.jpg` and `day-*.jpg`.
+- Not checked:
+  - Walking round the goods on the piers and the gear on the charter deck by hand (the rectangles are tested, the walk was not driven in a browser).
+  - Two clients side by side: these are world models built the same on every client, with no per-player state.
+  - Frame rate or memory on a tablet. The three cutters and the charter vessel add about 0.5 million vertices to the world's models.
+  - The lamps at night after the last changes (an earlier dusk run showed them lit).
+- Deployment: not published. No World 1 deploy needed.
+
+## 2026-12-19 — Inventory window layout on phones
+- Task: give the Inventory (bag) window the same phone layout fix as the character window.
+- Change (src/style.css, src/ui/bag.js):
+  - Phone on its side (`max-height: 520px`, touch): small gold line and a thin capacity bar; the "Click an item…" hint is hidden (it spoke of hovering), but the hotbar "Choose an item to place in slot N" hint stays (new `assign` class); the five bag tabs sit in one row of small 7px tabs with the sort select beside them; slots are packed 46px cells instead of six stretched columns. Under 720px wide the tabs wrap into rows of three.
+  - Portrait: gold line and sort select share the top row, tabs wrap in two rows sized to their labels, packed 52px slots, the hover hint is hidden on touch.
+- Verification (touch Android emulation, DPR 2, full bag of 40 items): no overlaps and nothing outside the card at 1000×450, 844×390, 740×360, 667×375, 390×844 and 360×740. At 1000×450 all 40 slots show in two rows plus three without scrolling (was about four rows visible and the body scrolled 621 vs 364). Screenshots checked by eye.
+- `npm test` 2296/2296, `npm run build` ok, server tests 283/283, `node server/scripts/smoke.mjs` ok.
+- Not merged or published yet: waiting for the owner's say-so.
+## 2026-12-19 — Release: bound or tradeable toggle (#694)
+
+- PR #694 squash-merged as `769d8185` after `test-and-build`, `verify` and `verify-xp-persistence` passed on head `11345e48`. The branch had main (`e7323116`) merged in first; after that merge: `npm test` 2290/2290, build ok, persistence 62/62, smoke ok.
+- Pages: `build-and-publish` and `verify` passed on `769d8185`; gh-pages `ed673216`; `version.json` reads `769d818`.
+- World 1: Render deploy `dep-dcj7ggjl550s73bujff0` triggered; `/healthz` reports build `769d81856bd7`.
+- Admin edge function: live version 39 (updated 12:27:17 UTC, a minute after the merge, not by this session) matches the repo byte for byte in all nine files, `statBounds.js` with `cleanBound` included. No redeploy was needed.
+- Not checked live: monstergate.online itself, and a save through the live admin page (both not reachable from the sandbox).
+
+- Release (2026-12-19):
+  - Branch merged with main first (both logs only had new entries at the end; both kept). After the merge: `npm test` 2290/2290, `npm run build` ok.
+  - PR #693: CI test-and-build and verify passed on `92f1ce14`. Squash-merged as `47c2f666`.
+  - On main: "Build and publish GitHub Pages" run 50487046657 and "World 1 production verification" run 50487046878 passed.
+  - #694 (Admin Balance page) merged right after, so the live build is `769d818`, which includes `47c2f666`.
+  - Checked on `gh-pages` commit `ed673216`: `version.json` is `769d818`; `play/index.html` loads `assets/index-DGg0-0sf.js`, which holds the new cutter and pier code (`cutterSet`, `windwardPier`).
+  - No World 1 deploy: no server change.
+  - Not checked after release: the live site in a browser (monstergate.online is not reachable from this session).
+
+## 2026-12-19 — iPad: landing remembers the full-tour crash; game reports restarts and offers Low (published as #697, release below)
+- Requests: "Yes, make it remember and start light, then merge and publish" and "Also now when I go to enter world 1 it crashes and starts the monster gate play page loading screen again".
+- Evidence read first (World 1 client-error log, owner's iPad, Brave, iPadOS 18.7, portrait 834x1194, pixel ratio 2):
+  - `landing-tour-restart` at 11:48:50 and 11:49:57: stage `live`, full tour, 3 s after it went live.
+  - 12:03:44: `live`, 2 s.
+  - 12:09:45: `loading`, 56 s.
+  - No light-tour restart reported.
+  - Cause for the landing: the full tour at High restarts the tab on this iPad (confirmed by those reports).
+  - The game page: no report at all. Its boot marker is cleared at the first title frame, so a restart while entering the world was never seen. Cause there: unknown, not named (rule "Bugs on one device we cannot test").
+- Change (branch `claude/ipad-crash-memory-1797682417`):
+  - `src/site/tour.js`: a full-tour restart is remembered in localStorage (`mg-tour-heavy`, for 30 days), so later visits start the light tour from the first load.
+  - New `src/systems/playRun.js` and `src/main.js`: the game page marks its stage in sessionStorage (`mg-play-run`: boot, title, entering, world every 10 s) with quality, pixel ratio, canvas size and the renderer's texture, geometry and draw-call counts. `pagehide` clears it.
+  - A page that finds the mark reports `play-restart` to World 1.
+  - After a restart while entering or in the world, the title screen offers "Use Low graphics" or "Keep my graphics". Only the player's tap changes the preset (chooseBootQuality's rule that a crash never lowers graphics by itself is kept).
+- Verification (2026-12-19, this branch):
+  - `npm run build` ok. `npm test` 2289/2289 (new `tests/play-run.test.js` 3, `tests/tour-restart.test.js` now 9). `cd server && npm test` 282/282. `node server/scripts/smoke.mjs` ok. `node tests/quest-check.mjs` exit 0.
+  - Browser (Chromium as an iPad, frozen build; `agent-logs/ipad-landing/memory-check.mjs`, output `memory-check-run.txt`), 9/9 passed:
+    - Remembered device: light tour from the first load, no report.
+    - Normal game load: title marked with renderer counts, no offer, no report; pagehide clears the mark.
+    - After a restart while entering: offer shown (`crash-offer.jpg`), `play-restart` report with stage and counts, quality still High until the tap; the tap sets and saves Low.
+- Not checked:
+  - A real iPad.
+  - Entering World 1 in the browser check (it needs a signed-in member account). The `entering` and `world` marks are pinned by unit tests only.
+  - Whether Low keeps World 1 running on the owner's iPad.
+- Deployment: not published yet. No server change.
+
+## 2026-12-19 — Release: Inventory window layout on phones (#700)
+- Merged #700 (squash 4c58191f) to main after merging the latest main into the branch and re-running checks: `npm test` 2301/2301, `npm run build` ok, server tests 283/283, `node server/scripts/smoke.mjs` ok.
+- What players get: on phones the Inventory window has a small gold line, one row of small tabs with the sort menu beside them (two rows when upright or narrow), and packed slots so a full bag shows without scrolling on a phone on its side. The hover hint is hidden on touch; the hotbar placing hint still shows.
+- Publishing: watched the "Build and publish GitHub Pages" and "World 1 production verification" runs for 4c58191f: Pages run 50491147197 success, World 1 run 50491147194 success.
+## 2026-12-19 — Release: iPad crash memory, game restart report and Low offer (#697)
+- Request: "Yes, make it remember and start light, then merge and publish".
+- Rebased onto main `cf12f8d6` (#693, #694, #695; the log files conflicted, both sides kept).
+  - Re-verified: build ok, `npm test` 2301/2301, `cd server && npm test` 283/283, smoke ok, quest check exit 0.
+  - CI test-and-build, verify and verify-xp-persistence passed on `0e03cbfe`.
+- Squash-merged as `ec807423`.
+- On main: "Build and publish GitHub Pages" run 50490280996 and "World 1 production verification" run 50490281012 passed.
+- Read from `gh-pages` commit `884f6636`:
+  - `version.json` is `ec80742`.
+  - `play/index.html` has the `crash-note` offer.
+  - The game entry carries `mg-play-run`, and `landing-classic.js` carries `mg-tour-heavy`.
+- No World 1 deploy: no server change in #697. World 1 `/healthz` at 13:05 UTC: `ok:true`, build `769d81856bd7`, 0 players.
+- Not checked after release:
+  - The owner's iPad. The next restart on entering World 1 should send a `play-restart` line to World 1's log and show the Low offer on the title screen.
+
+## 2026-12-19 — Orc Warrior and Orc Warlock
+- Request: "We need to add a orc warrior and a orc warlock to the game use the orc scout as reference".
+- Branch `claude/orc-warrior-warlock-1797676484` (from main `da3fcdd6`, main `769d8185` merged in). Not merged, not published, not deployed.
+- What was added:
+  - Models (`src/entities/orc.js`), on the scout's rig and parts. The scout's meshes are unchanged (same geometry fingerprint before and after).
+    - Warrior: horned iron helm, spiked pauldrons, breastplate with red claw marks, greaves, a war horn and a great axe held in both hands.
+    - Warlock: hooded violet robe, beast-skull shoulders with fel-lit eyes, a lit fel rune, and a ram-skull staff with a fel flame. The fel fire grows in the free hand while it casts.
+    - Both stand with their weapon held when still: in the codex, on the landing page and at rest.
+  - World 1 (`server/content.js`):
+    - Warrior: level 6, 70 hp, 6 dmg, speed 2.5.
+    - Warlock: level 6, 46 hp, 5 dmg, speed 2.4.
+    - Posts at the end of the camp lists: Brookside 1 warrior and 1 warlock; Ashfang, Emberjaw and Sandtusk 2 warriors and 1 warlock each. Ground sampled from the built world; `server/roam-spots.js` regenerated (11 new entries, nothing else changed).
+  - The warlock's ranged attack (`src/data/orcWarband.js`, `server/world.js`):
+    - It casts from 9 lengths: 0.8 s windup, then rest.
+    - World 1 aims at where the hunter stood and sends the point to every screen (`aim` in monsterView while it throws).
+    - The bolt lands after its flight time, only on a hunter still in its path, so a step aside or a roll dodges it.
+    - Every screen draws the same look-only `felbolt` (`src/systems/skillfx.js`) to that point.
+  - The warrior's attack plays as the scout's (`serverAnim.js`).
+  - Solo play: both have their own fight and pose (`src/entities/monsters.js`) and join the Brookside and Casindora solo camps.
+  - Content:
+    - Codex entries, and ledger names (`supabase/functions/_shared/ledger.js`).
+    - `MONSTER_MIN_LEVEL` 5 for both.
+    - The act 9 Sandtusk step now counts any orc ("Defeat 15 orcs at the raider camps"). The step id and count are unchanged, so hunters already on it keep their count.
+  - Loot: bones, gold and XP by level only. No gear drops yet.
+- Tests:
+  - New `tests/orc-warband.test.js` (4): models, codex and World 1 wiring, the bolt's path, and the look-only bolt on a World 1 screen.
+  - New `server/tests/orc-warlock.test.js` (3): it throws from range with the aim sent, hits a hunter who stays, misses one who steps aside, and the camps' posts and roam spots.
+  - `tests/casindora-settlements.test.js` updated for the camp spawn list.
+- Verification on the merged tree (12:40 UTC):
+  - `npm test` 2303/2303.
+  - `npm run build` ok.
+  - `node server/scripts/smoke.mjs` ok.
+  - `node tests/quest-check.mjs` exit 0.
+  - Persistence not affected, so `npm run test:persistence` not run.
+- Browser check, two clients (Ann, Bea) on a local World 1 (`w1play.mjs` in the session scratchpad):
+  - The world ran in the script's own process. Cloud and Gate Pass calls were answered inside the browser, so nothing reached the live service.
+  - Both screens showed the same warrior and warlock (same server ids, `orcHand` weapons) and 6 scouts at Brookside.
+  - Both screens drew the same 13 fel bolts, look-only, aimed at the same points (Ann's spot first, then Bea's).
+  - World 1 landed warlock (13), warrior (16) and scout (8) hits on both hunters. A screenshot shows the bolt bursting on Bea.
+  - Core loop on World 1 at 2.5 fps (software rendering, so the game runs slowly): W moved Ann, Space rolled her, J started an attack.
+  - Solo debug play: the warlock went chase, windup, cast and recover, and its real bolt hurt the hunter. The warrior went chase, windup, bite and recover, and knocked the hunter back.
+  - Model renders checked in rest, windup and strike poses.
+- Deviation from "Long browser checks": the runs served the working tree on Vite with HMR on, not a frozen copy. No source was edited during a run and runs went one at a time; no reload happened.
+- Not checked: quest progress and the village by hand (the quest walk test covers the act 9 step), real GPU browsers, phones, live World 1.
+- Publish needs, when asked: Pages, a World 1 Render deploy (server and shared `src/data` changed), and the admin edge functions for the ledger names.
+
+## 2026-12-19 — Orc weapons held the right way round
+- Request: "It looks like the orcs are holding their weapons facing the wrong direction make sure all the weapon types are being held properly".
+- Branch `claude/orc-warrior-warlock-1797676484`. Not merged, not published, not deployed.
+- What was wrong, from side renders:
+  - The scout's cleaver lay flat to the front, so it struck with its flat, not its edge.
+  - The warrior's great axe hung head-down under his fist and was held out like a spear, so it read as upside down.
+  - The warlock's staff was already upright, with the skull facing forward.
+- Fix:
+  - `GRIP` in `src/entities/orc.js` sets each weapon in the fist (`turn`) and the fist's bend at rest (`wrist`).
+  - The cleaver is turned edge to the front. The axe is turned head up out of the top of the fist, bit forward. The staff is unchanged.
+  - The warrior's wrist now moves with the chop (`monsters.js`): upright at rest, cocked back over the shoulder in the windup, thrown out in line with the arm as it comes down, so the bit lands in front of him.
+  - Every screen runs the same animation, so World 1 players all see the same grip.
+- New test in `tests/orc-warband.test.js`: the cleaver's edge faces forward and its point down; the axe head is above the fist with the bit forward, and low in front at the end of the chop; the staff stands upright.
+- Verification:
+  - `npm test` 2304/2304.
+  - `npm run build` ok.
+  - `node server/scripts/smoke.mjs` ok.
+  - Renders at rest, windup and strike: axe behind the head with the bit up, then down in front bit first; cleaver overhead point up, then forward-down edge first.
+  - Solo browser check on a dev server with HMR and file watching off: the warrior's wrist ran 1.5 (chase), 1.26 (windup), 2.85 (bite), back to 1.5 (recover). The hunter was hit twice. No page errors.
+- Not checked: live World 1, real GPU, phones.

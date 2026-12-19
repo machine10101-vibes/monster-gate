@@ -2562,3 +2562,54 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Root cause: a bare bullet list appended to the end of a shared log attaches to whatever heading is last. Other sessions keep adding entries to main.
 - Retry: #691 gave the bullets their own "## … Release: … (#688)" heading. Pages and World 1 runs passed for both merges.
 - Outcome: fixed. From now on, every release note starts with its own `## <date> — Release: … (#PR)` heading, never as bullets under an earlier section.
+
+
+### 2026-12-19 12:10 UTC — Windward fishing vessels and piers: small build failures
+- Task: improve the 3D detail of the fishing vessels and the docks beside them.
+- Iteration 1. Attempted approach: the pier goods used `world.models.barrel`. Exact error: none reached a run; caught by reading `world.js` (the village is built at line 589, `this.models` is set at line 644, so it would have been `undefined`). Root cause: assumed the shared prop models exist when the village is built. Retry: the village builds its own barrels with `buildBarrel`. Outcome: fixed before the first browser run.
+- Iteration 2. Attempted approach: a scripted edit replaced a block of `buildCharterVessel` between two comments. Exact error: `SyntaxError: Unexpected token 'export'` at `src/world/windwardModels.js:816`. Root cause: the replacement dropped the block's closing brace. Retry: restored the brace. Outcome: models build; the screenshot run that had failed was run again.
+- Reflection (last 10–20 entries): no three similar failures.
+
+### 2026-12-19 12:45 UTC — iPad memory check: Playwright click and pipe hangs
+- Task: browser check for the remembered light tour and the game's restart offer.
+- Iteration 1. Attempted approach: run the check piped through grep and tee. Exact error: no output after the 15-minute timeout. Root cause: the check's server child process kept the pipe open after the timeout killed the check, so grep never flushed. Retry reason: write output straight to a file and stop the server by process. Outcome: output readable.
+- Iteration 2. Exact error: `page.click: Timeout 30000ms exceeded ... scrolling into view if needed` on "Use Low graphics". Root cause: the software-rendered game page keeps Playwright's click waiting on frames; the screenshot shows the button on screen. Retry reason: click by script, which runs the same handler. Outcome: 9/9 passed.
+- Reflection (last 10–20 entries): browser checks against the running 3D game under the software renderer have stalled Playwright's screenshot and click several times. No rule change proposed now; the "Long browser checks" rule covers reloads, not this.
+
+### 2026-12-19 12:40 UTC — Orc Warrior and Orc Warlock
+- Task: add an Orc Warrior and an Orc Warlock modelled on the Orc Scout.
+- Iteration 1. Attempted approach: render the new models with no arm pose. Exact error (visual): the warlock's staff stuck out sideways and the warrior's axe went into the ground. Root cause: both weapons are tilted for a held pose, and the rig rests at zero. Retry reason: give both a rest pose in the rig (`REST` in `orc.js`), used by the codex and as the animation's start. Outcome: renders correct at rest, windup and strike.
+- Iteration 2. Attempted approach: new `tests/orc-warband.test.js`. Exact errors:
+  - `expected: 0, actual: -0`.
+  - "the fel fire shows in its hand while it gathers it".
+  - `Expected "actual" to be reference-equal` on materials.
+  Root cause: test errors, not game errors.
+  - Strict equality treats -0 and 0 as different.
+  - The fake screen had no World 1 entry for the monster, so `update` returned early.
+  - Fel-lit parts are drawn with their own unlit material.
+  Retry reason: fix the test. Outcome: 4/4.
+- Iteration 3. Attempted approach: two-client browser check on a local World 1. Exact errors, in order:
+  1. The test sign-in was gone after load. This is deliberate: the game drops saved sessions at boot.
+  2. "We couldn't load this account's saved character list". The cloud calls were blocked.
+  3. World 1 showed "Coming soon" with `?mmo=1&world=`. `worldServerConfigured` reads only `?server=` or the build's `MG_WORLD_URL`.
+  4. `?server=` opened the marketing page, where there is no `__game`.
+  5. "Failed to fetch" on World 1: the Gate Pass check was blocked.
+  Retry reason:
+  - Set the session after load and call `applyWallet`.
+  - Answer the `hunter` and `membership` calls inside the browser with Playwright routes. The live service is never called.
+  - Set `MG_WORLD_URL` on the dev server and open `/play/`.
+  - Run World 1 in the script's own process, so hunters can be placed without the 40 m move limit.
+  Outcome: both hunters in, bolts and hits recorded.
+- Iteration 4. Attempted approach: solo warrior check at (72, 84). Exact error: it stayed in `chase` and never moved. A scout did the same there. Root cause: that spot is Oakhollow town ground, where monsters do not walk. Retry reason: open ground by the Brookside camp. Outcome: chase, windup, bite, recover, and the hunter was knocked back.
+- Reflection (last 10–20 entries): getting a browser onto a local World 1 has now cost several retries in at least two tasks (this one, and "Two-client remote combat check" iteration 6: session token). Both times the harness work was the same: sign in, keep cloud calls local, place hunters in the server.
+  - Suggestion, for owner approval: keep that harness as a script in the repo (for example `tools/w1-two-clients.mjs`, with in-process World 1, local cloud and Gate Pass answers, and a `place` helper), and name it in `agent-logs/team-workflow.md`.
+  - Verification plan: the next two-client check starts from it without retries.
+
+### 2026-12-19 — Orc weapons held the wrong way round (reported by the owner)
+- Task: Orc Warrior and Orc Warlock (follow-up). Iteration 1 of the fix.
+- Attempted approach (earlier): the weapon renders were checked only for weapons poking out of the body or into the ground, from the front and back.
+- Exact error, reported by the owner: "the orcs are holding their weapons facing the wrong direction". Side renders showed the scout's cleaver flat to the front and the warrior's axe hanging head-down.
+- Root cause: each weapon was placed in the fist with no turn of its own, painted point or head down like the scout's cleaver. No side view and no check of which way an edge faces.
+- Retry reason: set each weapon's grip on its own (`GRIP`), animate the warrior's wrist, and pin the facing in a test.
+- Outcome: fixed. Side renders and the in-game check show edge and bit first; a new test covers it.
+- Reflection: when adding a held weapon, render a side view at rest, windup and strike, and check that the edge or head leads the swing.

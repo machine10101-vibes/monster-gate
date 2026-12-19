@@ -35,7 +35,8 @@ import { GRIMTHRESH_SCALE, STRAWLING_SCALE } from './grimthreshModel.js';
 import { buildDarksycleDragon } from './darksycle.js';
 import { buildVolcanumDragon } from './volcanum.js';
 import { volcanumThink, volcanumPose } from './volcanumAI.js';
-import { buildOrcScout } from './orc.js';
+import { buildOrcScout, buildOrcWarrior, buildOrcWarlock, GRIP } from './orc.js';
+import { FEL_BOLT, felBoltMs } from '../data/orcWarband.js';
 import { buildSnowYeti, buildYetiKing } from './yeti.js';
 import { buildHolyKnight, buildDemonKnight } from './knights.js';
 import { knightThink, animateKnight, knightHoldsWarn, KNIGHT_BUSY } from './knightAI.js';
@@ -60,6 +61,73 @@ export const ENDED_LINGER = 0.5;
 const isBudge = (type) => type === 'budgedragon' || type === 'lavabudgedragon' || type === 'giantbudgedragon';
 /** The Ravenous Snow Yeti King is a Snow Yeti grown huge: the same brain, body and death. */
 const isYeti = (type) => type === 'snowyeti' || type === 'yetiking';
+/** The raider-camp orcs: the scout, the warrior and the warlock share one body (src/entities/orc.js). */
+const ORC_TYPES = new Set(['orcscout', 'orcwarrior', 'orcwarlock']);
+const isOrc = (type) => ORC_TYPES.has(type);
+/**
+ * The melee orcs' fight, in solo play: how fast they amble, where they stop and start the swing, the marked line, the
+ * windup, the window the blow lands in and how far it reaches, the knockback, and the rest after. The scout hacks
+ * quickly; the warrior's great axe comes down slower and harder. On World 1 the server times both.
+ */
+const ORC_MELEE = {
+  orcscout: { wander: 1.05, stop: 1.65, start: 2.35, tele: [1.2, 2.6], wind: 0.42, hit: [0.1, 0.22], reach: 1.15, knock: 5, strike: 0.48, rest: 0.42, cd: [0.85, 0.4], tone: [90, 70] },
+  orcwarrior: { wander: 0.95, stop: 1.85, start: 2.6, tele: [1.6, 3], wind: 0.55, hit: [0.12, 0.26], reach: 1.45, knock: 7, strike: 0.55, rest: 0.55, cd: [1.1, 0.4], tone: [70, 52] },
+};
+/** How each orc walks and swings: stride, pace of the gait, and its windup and strike times for the pose. */
+const ORC_GAIT = {
+  orcscout: { stride: 0.62, pace: 1, wind: 0.42, strike: 0.2 },
+  orcwarrior: { stride: 0.55, pace: 0.88, wind: 0.55, strike: 0.22 },
+  orcwarlock: { stride: 0.42, pace: 0.92, wind: FEL_BOLT.windMs / 1000, strike: 0.14 },
+};
+const _felHand = new THREE.Vector3();
+/** What a fallen orc crumbles into: green skin and its own gear (the scout's leather, the warrior's iron, the warlock's robe). */
+const ORC_DUST = {
+  orcscout: [0x6a9a48, 0x5a4030, 0xe6dcc4],
+  orcwarrior: [0x6a9a48, 0x5d6b7a, 0xe6dcc4],
+  orcwarlock: [0x7a9a6a, 0x4a2a6a, 0x86ff4e],
+};
+
+/** An orc ambling round its camp between fights: a new spot every few seconds, walked to at `pace`. */
+function orcAmble(m, dt, pace) {
+  m.wanderT -= dt;
+  if (m.wanderT <= 0) {
+    m.wanderT = 2 + Math.random() * 2.4;
+    const a = Math.random() * TAU;
+    const rr = 2 + Math.random() * 7;
+    m.target = { x: m.home.x + Math.cos(a) * rr, z: m.home.z + Math.sin(a) * rr };
+  }
+  const tx = m.target.x - m.x;
+  const tz = m.target.z - m.z;
+  const td = Math.hypot(tx, tz);
+  if (td <= 0.6) return [0, 0];
+  m.yaw += angDiff(m.yaw, Math.atan2(tx, tz)) * Math.min(1, dt * 5);
+  return [(tx / td) * pace, (tz / td) * pace];
+}
+
+/**
+ * The warlock lets go of the fel fire in its hand, at the point (ax, ay, az). In solo play the bolt is real and
+ * strikes the hunter it meets. On World 1 it only shows: the server decides whether it lands, and the bolt flies the
+ * same time the server waits (felBoltMs), bursting where it was aimed.
+ */
+function throwFelBolt(m, ax, ay, az, looksOnly) {
+  const g = m.game;
+  const orb = m.model?.parts?.orb;
+  if (orb) orb.getWorldPosition(_felHand);
+  else _felHand.set(m.x + Math.sin(m.yaw) * 0.7, m.y + 1.5, m.z + Math.cos(m.yaw) * 0.7);
+  const hx = _felHand.x;
+  const hy = _felHand.y;
+  const hz = _felHand.z;
+  const dist = Math.hypot(ax - m.x, az - m.z);
+  const T = looksOnly ? Math.max(0.12, felBoltMs(dist) / 1000 - (m.t || 0)) : Math.max(0.12, dist / FEL_BOLT.speed);
+  const vx = (ax - hx) / T;
+  const vz = (az - hz) / T;
+  const vy = (ay - hy) / T;
+  const life = looksOnly ? T : T + (FEL_BOLT.carry + 2) / FEL_BOLT.speed;
+  g.spawnProjectile({ owner: 'enemy', kind: 'felbolt', x: hx, y: hy, z: hz, vx, vz, vy, dmg: looksOnly ? 0 : m.def.dmg, life, r: 0.45, ...(looksOnly ? { cosmetic: true, pierce: true } : {}) });
+  g.fx.burst(hx, hy, hz, [0xdcffb4, 0x86ff4e, 0x3cc624], 10, 3, 0.09, 0.4);
+  g.vfx?.flash?.(hx, hy, hz, 0x5ee82c, 2.4, 0.16);
+  g.audio.tone(330, 0.2, 'sawtooth', 0.05, -220);
+}
 
 const TAU = Math.PI * 2;
 function angDiff(a, b) {
@@ -92,8 +160,8 @@ function easeOutBack(x) {
   return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
 }
 
-const DEATH_DUR = { slime: 0.6, voidslime: 0.65, boar: 1.3, wraith: 0.9, budgedragon: 1.8, lavabudgedragon: 2.0, giantbudgedragon: 2.6, darksycledragon: 2.1, volcanum: 2.6, orcscout: 1.25, snowyeti: 2.3, yetiking: 2.9, demonknight: 2.2, holyknight: 2.2, chicken: 0.65 };
-const TELE_COL = { boar: 0xff5a3a, budgedragon: 0xff7a2a, lavabudgedragon: 0xff4a10, giantbudgedragon: 0xff6a2a, darksycledragon: 0xb25cff, volcanum: 0xff5a12, wraith: 0xc27bff, orcscout: 0xc45a2a, snowyeti: 0x7fd0ff, yetiking: 0x7fd0ff, demonknight: 0xff3a1a, holyknight: 0x6fb8ff };
+const DEATH_DUR = { slime: 0.6, voidslime: 0.65, boar: 1.3, wraith: 0.9, budgedragon: 1.8, lavabudgedragon: 2.0, giantbudgedragon: 2.6, darksycledragon: 2.1, volcanum: 2.6, orcscout: 1.25, orcwarrior: 1.4, orcwarlock: 1.35, snowyeti: 2.3, yetiking: 2.9, demonknight: 2.2, holyknight: 2.2, chicken: 0.65 };
+const TELE_COL = { boar: 0xff5a3a, budgedragon: 0xff7a2a, lavabudgedragon: 0xff4a10, giantbudgedragon: 0xff6a2a, darksycledragon: 0xb25cff, volcanum: 0xff5a12, wraith: 0xc27bff, orcscout: 0xc45a2a, orcwarrior: 0xd0402a, orcwarlock: 0x5ee82c, snowyeti: 0x7fd0ff, yetiking: 0x7fd0ff, demonknight: 0xff3a1a, holyknight: 0x6fb8ff };
 
 const DRAGON_HOVER = 1.0;
 const DRAGON_AIR_H = 5.2;
@@ -129,6 +197,9 @@ export const DEFS = {
   holyknight: { name: 'Holy Knight', hp: 300, radius: 1.05, speed: 3.0, dmg: 5, gold: [90, 140], aggro: 14, build: buildHolyKnight },
   keepwarden: { name: 'Keep Warden', hp: 420, radius: 1.12, speed: 3.05, dmg: 7, gold: [110, 160], aggro: 16, build: buildDemonKnight },
   orcscout: { name: 'Orc Scout', hp: 36, radius: 0.6, speed: 2.7, dmg: 4, gold: [2, 8], aggro: 12, build: buildOrcScout },
+  // The scouts' camp-mates: the armoured warrior with his great axe, and the warlock who throws fel bolts (src/data/orcWarband.js).
+  orcwarrior: { name: 'Orc Warrior', hp: 70, radius: 0.75, speed: 2.5, dmg: 6, gold: [5, 12], aggro: 12, build: buildOrcWarrior },
+  orcwarlock: { name: 'Orc Warlock', hp: 46, radius: 0.6, speed: 2.4, dmg: 5, gold: [5, 12], aggro: 14, build: buildOrcWarlock },
 };
 
 Object.assign(DEFS, FAMILY_DEFS);
@@ -143,7 +214,7 @@ export const MONSTER_STATS = Object.fromEntries(Object.entries(DEFS).map(([k, v]
 /** Region / biome packs the World 1 server does not own. Do not spawn these while mmo is live. */
 export const LOCAL_ONLY_ONLINE = new Set([
   'tiger', 'raptor', 'cursedpirate', 'pirate', 'sandworm', 'scorpion',
-  'oasiscroc', 'timberwolf', 'grizzly', 'trex', 'orcscout', 'snowyeti', 'volcanum', 'lesserdemon', 'greaterdemon',
+  'oasiscroc', 'timberwolf', 'grizzly', 'trex', 'orcscout', 'orcwarrior', 'orcwarlock', 'snowyeti', 'volcanum', 'lesserdemon', 'greaterdemon',
 ]);
 
 /** A monster World 1 does not run: made by this browser alone (not a debug spawn, not one already dying). */
@@ -237,7 +308,7 @@ export class Monster {
     this.obj.add(built.root);
     game.scene.add(this.obj);
     this.obj.position.set(x, this.y, z);
-    this.baseScale = type === 'voidslime' ? 1.15 : type === 'lavabudgedragon' ? 1.45 : type === 'giantbudgedragon' ? 2.7 : type === 'darksycledragon' ? 2 : type === 'volcanum' ? 2.7 : type === 'trex' ? 3 : type === 'sandworm' ? 2.6 : type === 'oasiscroc' ? 1.1 : type === 'timberwolf' ? WOLF_SCALE : type === 'giantsnowwolf' ? WOLF_SCALE * 2.1 : type === 'yetiking' ? 3.2 : type === 'snowyeti' ? 2 : type === 'keepwarden' ? 1.12 : type === 'grandiose' ? TIDE_DEN.scale : type === 'varkarn' ? VARKARN_SCALE : type === 'tuskbeetle' ? TUSKBEETLE_SCALE : type === 'morrowgaunt' ? MORROW_SCALE : type === 'gloamhound' ? GLOAMHOUND_SCALE : type === 'bellwarden' ? BELLWARDEN_SCALE : type === 'shellscuttler' ? SHELLSCUTTLER_SCALE : type === 'velthra' ? VELTHRA_SCALE : type === 'thornling' ? THORNLING_SCALE : type === 'skyrend' ? SKYREND_SCALE : type === 'stormfledgling' ? STORMFLEDGLING_SCALE : type === 'quagmaw' ? QUAGMAW_SCALE : type === 'bogling' ? BOGLING_SCALE : type === 'grimthresh' ? GRIMTHRESH_SCALE : type === 'strawling' ? STRAWLING_SCALE : type === 'sobekar' ? SOBEKAR_SCALE : type === 'sickleraptor' ? SICKLERAPTOR_SCALE : type === 'greaterdemon' ? GREATER_DEMON_SCALE : 1;
+    this.baseScale = type === 'voidslime' ? 1.15 : type === 'lavabudgedragon' ? 1.45 : type === 'giantbudgedragon' ? 2.7 : type === 'darksycledragon' ? 2 : type === 'volcanum' ? 2.7 : type === 'trex' ? 3 : type === 'sandworm' ? 2.6 : type === 'oasiscroc' ? 1.1 : type === 'timberwolf' ? WOLF_SCALE : type === 'giantsnowwolf' ? WOLF_SCALE * 2.1 : type === 'yetiking' ? 3.2 : type === 'snowyeti' ? 2 : type === 'keepwarden' ? 1.12 : type === 'grandiose' ? TIDE_DEN.scale : type === 'varkarn' ? VARKARN_SCALE : type === 'tuskbeetle' ? TUSKBEETLE_SCALE : type === 'morrowgaunt' ? MORROW_SCALE : type === 'gloamhound' ? GLOAMHOUND_SCALE : type === 'bellwarden' ? BELLWARDEN_SCALE : type === 'shellscuttler' ? SHELLSCUTTLER_SCALE : type === 'velthra' ? VELTHRA_SCALE : type === 'thornling' ? THORNLING_SCALE : type === 'skyrend' ? SKYREND_SCALE : type === 'stormfledgling' ? STORMFLEDGLING_SCALE : type === 'quagmaw' ? QUAGMAW_SCALE : type === 'bogling' ? BOGLING_SCALE : type === 'grimthresh' ? GRIMTHRESH_SCALE : type === 'strawling' ? STRAWLING_SCALE : type === 'sobekar' ? SOBEKAR_SCALE : type === 'sickleraptor' ? SICKLERAPTOR_SCALE : type === 'greaterdemon' ? GREATER_DEMON_SCALE : type === 'orcwarrior' ? 1.16 : type === 'orcwarlock' ? 1.04 : 1;
     this.air = false;
     this.attacking = false;
     this.chargeDir = new THREE.Vector3();
@@ -559,6 +630,12 @@ export class Monster {
     if (this.type === 'quagmaw') quagmawState(this, next);
     if (this.type === 'grimthresh') grimthreshState(this, next);
     if (this.type === 'sobekar') sobekarState(this, next);
+    // The warlock lets the bolt go the moment World 1 says it did, at the point World 1 aimed it; the server decides
+    // whether it strikes (src/data/orcWarband.js).
+    if (this.type === 'orcwarlock' && next === 'cast' && this.serverAim && this.game?.spawnProjectile) {
+      throwFelBolt(this, this.serverAim[0], this.serverAim[1], this.serverAim[2], true);
+      this.serverAim = null;
+    }
     if (next === 'wind' || next === 'strike' || this.type === 'darksycledragon') this.atk ||= 'slash';
     if (!hopsToAttack(this.type)) return;
     if (serverState === 'windup') {
@@ -617,6 +694,8 @@ export class Monster {
     }
     // A fallen monster keeps falling: the server's last state (its last strike) must not play again on the corpse
     // when a later message about it arrives.
+    // Where World 1 aimed a thrown attack (the Orc Warlock's fel bolt): every screen throws it at the same point.
+    if (Array.isArray(state.aim) && state.aim.length === 3 && state.aim.every((v) => Number.isFinite(Number(v)))) this.serverAim = state.aim.map(Number);
     if (typeof state.state === 'string' && !this.dead) this.applyServerAnimState(state.state, state.sa);
     this.hp = Math.max(0, Math.min(this.maxHp, Number(state.hp)));
     const freshHit = state.hit_id != null && state.hit_id !== this.lastServerHitId;
@@ -1385,65 +1464,101 @@ export class Monster {
           [mvx, mvz] = knightThink(this, dt, { g, P, dx, dz, dist, sees, toP });
           break;
         }
-        case 'orcscout': {
-          const campD = Math.hypot(this.x - this.home.x, this.z - this.home.z);
-          const leashed = campD > 18;
+        case 'orcscout':
+        case 'orcwarrior': {
+          // The scout's quick hack and the warrior's two-handed chop: one camp brain, timed per orc (ORC_MELEE).
+          const O = ORC_MELEE[this.type];
+          const leashed = Math.hypot(this.x - this.home.x, this.z - this.home.z) > 18;
           if (this.state === 'idle' || this.state === 'wander') {
             if (sees && !leashed) this.state = 'chase';
-            else {
-              this.wanderT -= dt;
-              if (this.wanderT <= 0) {
-                this.wanderT = 2 + Math.random() * 2.4;
-                const a = Math.random() * TAU;
-                const rr = 2 + Math.random() * 7;
-                this.target = { x: this.home.x + Math.cos(a) * rr, z: this.home.z + Math.sin(a) * rr };
-              }
-              const tx = this.target.x - this.x;
-              const tz = this.target.z - this.z;
-              const td = Math.hypot(tx, tz);
-              if (td > 0.6) {
-                mvx = (tx / td) * 1.05;
-                mvz = (tz / td) * 1.05;
-                this.yaw += angDiff(this.yaw, Math.atan2(tx, tz)) * Math.min(1, dt * 5);
-              }
-            }
+            else [mvx, mvz] = orcAmble(this, dt, O.wander);
           } else if (this.state === 'chase') {
             if ((!sees && dist > this.def.aggro * 1.4) || leashed) this.state = 'idle';
             this.yaw += angDiff(this.yaw, toP) * Math.min(1, dt * 7);
-            if (dist > 1.65) {
+            if (dist > O.stop) {
               mvx = (dx / dist) * this.def.speed;
               mvz = (dz / dist) * this.def.speed;
             }
-            if (dist < 2.35 && this.cd <= 0) {
+            if (dist < O.start && this.cd <= 0) {
               this.state = 'windup';
               this.t = 0;
-              this.warn('line', 1.2, 2.6, 0.42);
-              g.audio.tone(90, 0.18, 'sawtooth', 0.08, -40);
+              this.warn('line', O.tele[0], O.tele[1], O.wind);
+              g.audio.tone(O.tone[0], 0.18, 'sawtooth', 0.08, -40);
             }
           } else if (this.state === 'windup') {
             this.yaw += angDiff(this.yaw, toP) * Math.min(1, dt * 8);
-            if (this.t > 0.42) {
+            if (this.t > O.wind) {
               this.clearWarn();
               this.state = 'bite';
               this.t = 0;
               this.hitDone = false;
               this.kick = 1;
-              g.audio.tone(70, 0.16, 'square', 0.1, -20);
+              g.audio.tone(O.tone[1], 0.16, 'square', 0.1, -20);
             }
           } else if (this.state === 'bite') {
-            if (!this.hitDone && this.t > 0.1 && this.t < 0.22 && dist < this.radius + 1.15) {
+            if (!this.hitDone && this.t > O.hit[0] && this.t < O.hit[1] && dist < this.radius + O.reach) {
               this.hitDone = true;
-              P.hurt(this.def.dmg, this.x, this.z, 5);
+              P.hurt(this.def.dmg, this.x, this.z, O.knock);
               g.fx.burst(this.x + Math.sin(this.yaw) * 0.8, this.y + 1.1, this.z + Math.cos(this.yaw) * 0.8, [0xd5d8de, 0x6a9a48, 0xffffff], 8, 2.4, 0.08, 0.35);
+              if (this.type === 'orcwarrior') g.shake(0.08);
             }
-            if (this.t > 0.48) {
+            if (this.t > O.strike) {
               this.state = 'recover';
               this.t = 0;
             }
           } else if (this.state === 'recover') {
-            if (this.t > 0.42) {
+            if (this.t > O.rest) {
               this.state = 'chase';
-              this.cd = 0.85 + Math.random() * 0.4;
+              this.cd = O.cd[0] + Math.random() * O.cd[1];
+            }
+          }
+          break;
+        }
+        case 'orcwarlock': {
+          // It keeps its distance, gathers fel fire in its free hand and throws it (src/data/orcWarband.js).
+          const B = FEL_BOLT;
+          const leashed = Math.hypot(this.x - this.home.x, this.z - this.home.z) > 20;
+          if (this.state === 'idle' || this.state === 'wander') {
+            if (sees && !leashed) this.state = 'chase';
+            else [mvx, mvz] = orcAmble(this, dt, 0.95);
+          } else if (this.state === 'chase') {
+            if ((!sees && dist > this.def.aggro * 1.4) || leashed) this.state = 'idle';
+            this.yaw += angDiff(this.yaw, toP) * Math.min(1, dt * 7);
+            if (dist > B.reach - 0.6) {
+              mvx = (dx / dist) * this.def.speed;
+              mvz = (dz / dist) * this.def.speed;
+            } else if (dist < B.near) {
+              mvx = (-dx / dist) * this.def.speed * 0.7;
+              mvz = (-dz / dist) * this.def.speed * 0.7;
+            }
+            if (dist < B.reach && this.cd <= 0) {
+              this.state = 'windup';
+              this.t = 0;
+              this.warn('line', 1, Math.min(B.reach, dist + 1), B.windMs / 1000);
+              g.audio.tone(210, 0.3, 'triangle', 0.06, 260);
+            }
+          } else if (this.state === 'windup') {
+            this.yaw += angDiff(this.yaw, toP) * Math.min(1, dt * 8);
+            if (dist < B.near) {
+              mvx = (-dx / dist) * this.def.speed * 0.4;
+              mvz = (-dz / dist) * this.def.speed * 0.4;
+            }
+            if (this.t > B.windMs / 1000) {
+              this.clearWarn();
+              this.state = 'cast';
+              this.t = 0;
+              this.kick = 0.6;
+              throwFelBolt(this, P.pos.x, P.pos.y + 1, P.pos.z, false);
+            }
+          } else if (this.state === 'cast') {
+            if (this.t > B.releaseMs / 1000) {
+              this.state = 'recover';
+              this.t = 0;
+            }
+          } else if (this.state === 'recover') {
+            if (this.t > B.restMs / 1000) {
+              this.state = 'chase';
+              this.cd = 0.5 + Math.random() * 0.6;
             }
           }
           break;
@@ -1518,7 +1633,7 @@ export class Monster {
       mvx *= slow;
       mvz *= slow;
     }
-    const accel = this.type === 'boar' ? (this.state === 'charge' ? 24 : 9) : isBudge(this.type) ? 8 : this.type === 'darksycledragon' ? 5 : this.type === 'wraith' ? 4 : this.type === 'orcscout' ? 11 : isYeti(this.type) ? 7 : KNIGHT_TYPES.has(this.type) ? (this.state === 'dash' ? 30 : 8) : familyFx(this.type) ? (familyFx(this.type).accelFn ? familyFx(this.type).accelFn(this) : familyFx(this.type).accel ?? 10) : 30;
+    const accel = this.type === 'boar' ? (this.state === 'charge' ? 24 : 9) : isBudge(this.type) ? 8 : this.type === 'darksycledragon' ? 5 : this.type === 'wraith' ? 4 : isOrc(this.type) ? (this.type === 'orcwarrior' ? 9 : 11) : isYeti(this.type) ? 7 : KNIGHT_TYPES.has(this.type) ? (this.state === 'dash' ? 30 : 8) : familyFx(this.type) ? (familyFx(this.type).accelFn ? familyFx(this.type).accelFn(this) : familyFx(this.type).accel ?? 10) : 30;
     const ak = 1 - Math.exp(-accel * dt);
     this.smx = (this.smx || 0) + (mvx - (this.smx || 0)) * ak;
     this.smz = (this.smz || 0) + (mvz - (this.smz || 0)) * ak;
@@ -1715,24 +1830,72 @@ export class Monster {
       const r = animateYeti(this, dt, { spd, t, hk, spawnS, dist, lookSm: this.lookSm });
       rootY = r.rootY;
       rootX += r.rootX;
-    } else if (this.type === 'orcscout') {
+    } else if (isOrc(this.type)) {
       const p = m.parts;
+      const G = ORC_GAIT[this.type];
+      const warrior = this.type === 'orcwarrior';
+      const warlock = this.type === 'orcwarlock';
       const gait = Math.min(1, spd / 2.3);
-      this.gaitC = (this.gaitC || 0) + dt * (3.2 + spd * 2.1);
+      this.gaitC = (this.gaitC || 0) + dt * (3.2 + spd * 2.1) * G.pace;
       const c = this.gaitC;
       const lk = Math.min(1, dt * 14);
-      const stepL = Math.sin(c) * 0.62 * gait;
-      const stepR = Math.sin(c + Math.PI) * 0.62 * gait;
+      const stepL = Math.sin(c) * G.stride * gait;
+      const stepR = Math.sin(c + Math.PI) * G.stride * gait;
       p.legL.rotation.x += (stepL - p.legL.rotation.x) * lk;
       p.legR.rotation.x += (stepR - p.legR.rotation.x) * lk;
       p.kneeL.rotation.x += (Math.max(0, stepL) * 1.25 - p.kneeL.rotation.x) * lk;
       p.kneeR.rotation.x += (Math.max(0, stepR) * 1.25 - p.kneeR.rotation.x) * lk;
-      p.armL.rotation.x += (0.06 - stepL * 0.5 - p.armL.rotation.x) * lk;
-      p.armL.rotation.z += (0.1 - p.armL.rotation.z) * lk;
-      p.elbowL.rotation.x += (-0.28 - Math.max(0, -stepL) * 0.5 - p.elbowL.rotation.x) * lk;
-      let chop = -0.25 + Math.sin(c) * 0.08 * gait;
-      let flex = -0.38;
-      if (this.state === 'windup') {
+      // The free arm swings with the stride; the warrior brings it up to the haft for the chop, the warlock lifts
+      // its open hand and gathers the fel fire in it.
+      let armL = 0.06 - stepL * 0.5;
+      let armLZ = 0.1;
+      let flexL = -0.28 - Math.max(0, -stepL) * 0.5;
+      // The weapon arm: the scout's blade low, the warrior's axe held out before him, the warlock's staff upright.
+      let chop = warrior ? -0.4 + Math.sin(c) * 0.06 * gait : warlock ? -0.12 + Math.sin(c) * 0.05 * gait : -0.25 + Math.sin(c) * 0.08 * gait;
+      let flex = warrior ? -1 : warlock ? -0.95 : -0.38;
+      let chopZ = warrior ? -0.08 : warlock ? -0.06 : -0.1;
+      let orbS = 0;
+      // The warrior's wrist: the axe upright in his fist, cocked back over the shoulder, then thrown out in line with
+      // the arm as it comes down, so the bit lands in front of him.
+      let wrist = GRIP.warrior.wrist;
+      const wk = this.state === 'windup' ? ease(Math.min(1, this.t / G.wind)) : 0;
+      const sk = this.state === 'bite' || this.state === 'cast' ? ease(clamp(this.t / G.strike, 0, 1)) : 0;
+      if (warrior) {
+        if (this.state === 'windup') {
+          chop = -0.4 - wk * 2.35;
+          flex = -1 + wk * 0.65;
+          wrist = GRIP.warrior.wrist - wk * 0.25;
+          armL = 0.06 - wk * 2.56;
+          armLZ = 0.1 - wk * 0.42;
+          flexL = -0.28 - wk * 0.22;
+        } else if (this.state === 'bite') {
+          chop = -2.75 + sk * 1.8;
+          flex = -0.35 + sk * 0.2;
+          wrist = GRIP.warrior.wrist - 0.25 + sk * 1.6;
+          armL = -2.5 + sk * 1.65;
+          armLZ = -0.32 - sk * 0.04;
+          flexL = -0.5 + sk * 0.2;
+        }
+      } else if (warlock) {
+        if (this.state === 'windup') {
+          armL = 0.06 - wk * 1.96;
+          armLZ = 0.1 + wk * 0.1;
+          flexL = -0.28 - wk * 0.62;
+          chop = -0.12 - wk * 0.18;
+          flex = -0.95 + wk * 0.1;
+          orbS = wk;
+        } else if (this.state === 'cast') {
+          armL = -1.9 + sk * 0.45;
+          armLZ = 0.2;
+          flexL = -0.9 + sk * 0.85;
+          chop = -0.3;
+          flex = -0.85;
+          orbS = this.t < 0.06 ? 1.4 : 0;
+        } else if (this.state === 'recover') {
+          armL = -1.2;
+          flexL = -0.4;
+        }
+      } else if (this.state === 'windup') {
         const w = ease(Math.min(1, this.t / 0.42));
         chop = -0.25 - w * 2.25;
         flex = -0.38 - w * 0.5;
@@ -1744,16 +1907,38 @@ export class Monster {
         chop = -0.25;
         flex = -0.38;
       }
-      p.armR.rotation.x += (chop - p.armR.rotation.x) * Math.min(1, dt * (this.state === 'bite' ? 26 : 12));
-      p.armR.rotation.z += (-0.1 - p.armR.rotation.z) * lk;
-      p.elbowR.rotation.x += (flex - p.elbowR.rotation.x) * Math.min(1, dt * (this.state === 'bite' ? 26 : 12));
-      const lean = (this.state === 'windup' ? 0.02 : this.state === 'bite' ? 0.3 : 0.12) + gait * 0.05;
+      const swing = this.state === 'bite' || this.state === 'cast' ? 26 : 12;
+      const ak = warrior || warlock ? Math.min(1, dt * swing) : lk;
+      p.armL.rotation.x += (armL - p.armL.rotation.x) * ak;
+      p.armL.rotation.z += (armLZ - p.armL.rotation.z) * ak;
+      p.elbowL.rotation.x += (flexL - p.elbowL.rotation.x) * ak;
+      p.armR.rotation.x += (chop - p.armR.rotation.x) * Math.min(1, dt * swing);
+      p.armR.rotation.z += (chopZ - p.armR.rotation.z) * lk;
+      p.elbowR.rotation.x += (flex - p.elbowR.rotation.x) * Math.min(1, dt * swing);
+      if (warrior) p.hand.rotation.x += (wrist - p.hand.rotation.x) * Math.min(1, dt * swing);
+      if (p.orb) {
+        p.orb.visible = orbS > 0.01;
+        if (p.orb.visible) {
+          const flick = 1 + Math.sin(t * 31) * 0.08;
+          p.orb.scale.setScalar(Math.max(0.001, orbS * flick));
+          p.orb.getWorldPosition(_felHand);
+          g.vfx.glowNow(_felHand.x, _felHand.y, _felHand.z, 0x5ee82c, 0.8 + orbS * 1.6, 0.85);
+        }
+      }
+      const lean = warrior
+        ? (this.state === 'windup' ? -0.12 * wk + 0.1 * (1 - wk) : this.state === 'bite' ? 0.34 : 0.1) + gait * 0.05
+        : warlock
+          ? (this.state === 'windup' ? -0.04 : this.state === 'cast' ? 0.12 : 0.06) + gait * 0.04
+          : (this.state === 'windup' ? 0.02 : this.state === 'bite' ? 0.3 : 0.12) + gait * 0.05;
       p.body.rotation.x += (lean - p.body.rotation.x) * lk;
-      p.body.rotation.z = Math.sin(c) * 0.035 * gait;
+      p.body.rotation.z = Math.sin(c) * (warrior ? 0.045 : 0.035) * gait;
       p.head.rotation.y += (this.lookSm * 0.7 - p.head.rotation.y) * Math.min(1, dt * 8);
       p.head.rotation.x += ((this.state === 'chase' ? 0.04 : -0.1) - p.head.rotation.x) * lk;
-      p.cloth.rotation.x = Math.sin(c * 2) * 0.05 * gait + Math.sin(t * 2) * 0.02;
+      p.cloth.rotation.x = Math.sin(c * 2) * (warlock ? 0.03 : 0.05) * gait + Math.sin(t * 2) * 0.02;
       rootY = Math.abs(Math.sin(c)) * 0.04 * gait;
+      // The windup shows in the body as well: the warrior reddens with the effort, the warlock glows fel green.
+      if (this.state === 'windup' && warrior) this.model.mat.emissive.setRGB(0.18 * wk + Math.sin(t * 24) * 0.04 * wk, 0.02, 0);
+      else if (this.state === 'windup' && warlock) this.model.mat.emissive.setRGB(0.02, 0.16 * wk + Math.sin(t * 20) * 0.04 * wk, 0.02);
       o.scale.setScalar(spawnS * this.baseScale);
     } else if (isBudge(this.type)) {
       const p = m.parts;
@@ -2064,7 +2249,7 @@ export class Monster {
     else if (!(this.type !== 'slime' && this.type !== 'voidslime' && this.state === 'windup') && !(this.type === 'scorpion' && this.state === 'stingwind') && !(this.type === 'sandworm' && this.state.endsWith('wind')) && !((this.type === 'varkarn' || this.type === 'tuskbeetle' || this.type === 'velthra' || this.type === 'thornling' || this.type === 'skyrend' || this.type === 'stormfledgling') && this.state.endsWith('wind')) && !((this.type === 'quagmaw' || this.type === 'bogling' || this.type === 'grizzly' || this.type === 'lesserdemon' || this.type === 'greaterdemon') && this.state.endsWith('wind')) && !((this.type === 'grimthresh' || this.type === 'strawling') && this.state.endsWith('wind')) && !(this.type === 'sobekar' || (this.type === 'sickleraptor' && this.state.endsWith('wind'))) && !(this.type === 'grimthresh' && this.hp < this.maxHp / 2) && !((this.type === 'morrowgaunt' || this.type === 'gloamhound') && this.state.endsWith('wind')) && !(this.type === 'morrowgaunt' && this.hp < this.maxHp / 2) && !((this.type === 'bellwarden' || this.type === 'shellscuttler') && this.state.endsWith('wind')) && !(this.type === 'darksycledragon' && this.airCharge) && !(this.type === 'volcanum' && (this.state === 'breath' || this.state === 'air' || this.state === 'ascend')) && !(yeti && (this.state === 'hurlwind' || this.state === 'breathwind'))) this.model.mat.emissive.setRGB(0, 0, 0);
 
     if ((this.debugTank && !this.dead) || (dist < 14 && this.hp < this.maxHp)) {
-      const [sx2, sy2, vis] = g.screenOf(this.x, this.y + this.hover + (this.type === 'chicken' ? 0.9 : this.type === 'boar' ? 1.5 : this.type === 'wraith' ? 2.5 : this.type === 'budgedragon' ? 2.1 : this.type === 'giantbudgedragon' ? 6.2 : this.type === 'darksycledragon' || this.type === 'volcanum' ? 7.2 : this.type === 'orcscout' ? 2.55 : fam ? fam.FX[this.type].plateY : yeti ? (this.type === 'yetiking' ? 13.8 : 8.8) : knight ? 3.9 : 1.25), this.z, true);
+      const [sx2, sy2, vis] = g.screenOf(this.x, this.y + this.hover + (this.type === 'chicken' ? 0.9 : this.type === 'boar' ? 1.5 : this.type === 'wraith' ? 2.5 : this.type === 'budgedragon' ? 2.1 : this.type === 'giantbudgedragon' ? 6.2 : this.type === 'darksycledragon' || this.type === 'volcanum' ? 7.2 : isOrc(this.type) ? (this.type === 'orcwarrior' ? 2.95 : this.type === 'orcwarlock' ? 2.85 : 2.55) : fam ? fam.FX[this.type].plateY : yeti ? (this.type === 'yetiking' ? 13.8 : 8.8) : knight ? 3.9 : 1.25), this.z, true);
       g.hud.monsterPlate(this, this.debugTank ? debugTankHpLabel(this) : '');
       g.hud.placePlate(this.id, sx2, sy2, vis, { dist });
     } else g.hud.removePlate(this.id);
@@ -2217,9 +2402,10 @@ export class Monster {
       }
       const k2 = dissolve(1.2, 0.9, demon ? [0x3a3a42, 0xff3a1a, 0xff8a2a, 0xffffff] : [0xdfe1e6, 0xffd27a, 0x6fb8ff, 0xffffff], 5);
       o.scale.setScalar(bs * (1 - k2 * k2));
-    } else if (this.type === 'orcscout') {
+    } else if (isOrc(this.type)) {
       const p = m.parts;
       const k = ease(clamp(u / 0.28, 0, 1));
+      if (p.orb) p.orb.visible = false;
       o.position.set(this.x, this.y, this.z);
       o.rotation.set(0, this.yaw, side * (k * 1.45));
       m.root.position.y = 0.15 * k;
@@ -2229,7 +2415,7 @@ export class Monster {
       p.armL.rotation.z = 0.9 * k;
       p.kneeL.rotation.x = 0.5 * k;
       p.head.rotation.x = 0.4 * k;
-      const k2 = dissolve(0.7, 0.5, [0x6a9a48, 0x5a4030, 0xe6dcc4]);
+      const k2 = dissolve(0.7, 0.5, ORC_DUST[this.type]);
       o.scale.setScalar(bs * (1 - k2 * k2));
     } else if (isBudge(this.type)) {
       const p = m.parts;
@@ -2367,8 +2553,9 @@ export class Spawner {
     }
     const camp = w.orcCamp;
     if (camp) {
-      const pack = [[-2.2, 0.6], [1.8, -1.1], [0.3, 2.5], [8.2, 4.8], [-6.4, 6.6], [2.4, -9.2]];
-      for (const [ox, oz] of pack) this.spawn('orcscout', camp.x + ox, camp.z + oz, false);
+      // Six scouts, a warrior and a warlock, as World 1's camp has (server/overworld-posts.js).
+      const pack = [[-2.2, 0.6], [1.8, -1.1], [0.3, 2.5], [8.2, 4.8], [-6.4, 6.6], [2.4, -9.2], [-1.4, -3.8, 'orcwarrior'], [4.6, 1.6, 'orcwarlock']];
+      for (const [ox, oz, type = 'orcscout'] of pack) this.spawn(type, camp.x + ox, camp.z + oz, false);
     }
     if (w.yetiPeak) {
       for (const [ox, oz] of [[0, 0], [-7.5, 5.5], [8, -4.5], [-3, -9.5]]) this.spawn('snowyeti', w.yetiPeak.x + ox, w.yetiPeak.z + oz, false);
@@ -2521,7 +2708,7 @@ export class Spawner {
     this.fillOasis();
     this.fillWolves();
     this.fillRegions();
-    const alive = g.monsters.filter((m) => !m.dead && !m.region && m.type !== 'chicken' && m.type !== 'orcscout' && m.type !== 'snowyeti' && m.type !== 'volcanum' && !KNIGHT_TYPES.has(m.type) && !FAMILY_BY_TYPE.has(m.type)).length;
+    const alive = g.monsters.filter((m) => !m.dead && !m.region && m.type !== 'chicken' && !isOrc(m.type) && m.type !== 'snowyeti' && m.type !== 'volcanum' && !KNIGHT_TYPES.has(m.type) && !FAMILY_BY_TYPE.has(m.type)).length;
     if (alive >= this.max) return;
     const spot = this.pickSpot();
     if (!spot) return;

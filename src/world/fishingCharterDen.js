@@ -1,6 +1,12 @@
 import * as THREE from 'three';
 import { FISHING_CHARTER as C, inFishingCharter } from '../data/fishingCharter.js';
-import { makeFishingVessel } from './fishingVillage.js';
+import { CHARTER_LAMPS, CHARTER_VESSEL as V, buildCharterVessel } from './windwardModels.js';
+
+/** The vessel's own space (bow on +x) laid on the charter's deck: her bow points north, towards -z. */
+const MID_X = (C.deck.x0 + C.deck.x1) / 2;
+const ORIGIN_Z = (C.deck.z0 + C.deck.z1) / 2 + (V.work.x0 + V.work.x1) / 2;
+/** What stands on the working deck (hatch, winch, crates, mainmast), as rectangles in the world. */
+export const CHARTER_SOLID = V.solid.map((r) => ({ x0: MID_X + r.z0, x1: MID_X + r.z1, z0: ORIGIN_Z - r.x1, z1: ORIGIN_Z - r.x0 }));
 
 function mapCanvas() {
   const canvas = document.createElement('canvas');
@@ -9,8 +15,23 @@ function mapCanvas() {
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = '#195474';
   ctx.fillRect(0, 0, C.w, C.d);
+  // The hull from above: pointed bow to the north, square stern.
+  const cx = MID_X - C.ox, bow = ORIGIN_Z - V.L / 2 - C.oz, stern = ORIGIN_Z + V.L / 2 - C.oz, hb = V.B / 2;
+  ctx.fillStyle = '#1f5468';
+  ctx.beginPath();
+  ctx.moveTo(cx, bow);
+  ctx.quadraticCurveTo(cx + hb, bow + 3, cx + hb, C.deck.z0 - C.oz);
+  ctx.lineTo(cx + hb, stern - 4);
+  ctx.lineTo(cx + hb * 0.82, stern);
+  ctx.lineTo(cx - hb * 0.82, stern);
+  ctx.lineTo(cx - hb, stern - 4);
+  ctx.lineTo(cx - hb, C.deck.z0 - C.oz);
+  ctx.quadraticCurveTo(cx - hb, bow + 3, cx, bow);
+  ctx.fill();
   ctx.fillStyle = '#b49462';
   ctx.fillRect(C.deck.x0 - C.ox, C.deck.z0 - C.oz, C.deck.x1 - C.deck.x0, C.deck.z1 - C.deck.z0);
+  ctx.fillStyle = '#6a4526';
+  for (const r of CHARTER_SOLID) ctx.fillRect(r.x0 - C.ox, r.z0 - C.oz, r.x1 - r.x0, r.z1 - r.z0);
   return canvas;
 }
 
@@ -27,33 +48,21 @@ export function buildFishingCharterDen(world) {
   sea.position.set(C.ox + C.w / 2, C.waterY, C.oz + C.d / 2);
   sea.name = 'charter-sea';
   group.add(sea);
-  const boat = makeFishingVessel(31);
+  // The charter vessel: her working deck is the walkable rectangle, level with C.deckY.
+  const boat = new THREE.Group();
   boat.name = 'charter-vessel';
-  boat.scale.set(2.2, 1, 1);
-  boat.position.set((C.deck.x0 + C.deck.x1) / 2, C.deckY - 0.8, (C.deck.z0 + C.deck.z1) / 2);
+  const hull = new THREE.Group();
+  for (const p of buildCharterVessel()) {
+    const mesh = new THREE.Mesh(p.geo, p.kind === 'glow' ? world.mats.glow : p.kind === 'window' ? world.mats.window : world.mats.solid);
+    mesh.castShadow = p.kind === 'solid';
+    mesh.receiveShadow = p.kind === 'solid';
+    hull.add(mesh);
+  }
+  hull.rotation.y = Math.PI / 2;
+  boat.add(hull);
+  boat.position.set(MID_X, C.deckY - V.deck, ORIGIN_Z);
   group.add(boat);
-
-  // The actual walkable rectangle is explicit, independent of the decorative hull.
-  const deck = new THREE.Mesh(
-    new THREE.BoxGeometry(C.deck.x1 - C.deck.x0, 0.3, C.deck.z1 - C.deck.z0),
-    new THREE.MeshLambertMaterial({ color: 0x9c7650 }),
-  );
-  deck.position.set((C.deck.x0 + C.deck.x1) / 2, C.deckY - 0.15, (C.deck.z0 + C.deck.z1) / 2);
-  deck.receiveShadow = true;
-  group.add(deck);
-  const edge = new THREE.MeshLambertMaterial({ color: 0x59412f });
-  for (const z of [C.deck.z0 + 0.4, C.deck.z1 - 0.4]) {
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.45, 0.22), edge);
-    rail.position.set((C.deck.x0 + C.deck.x1) / 2, C.deckY + 0.7, z);
-    group.add(rail);
-  }
-  for (const x of [C.deck.x0 + 0.3, C.deck.x1 - 0.3]) {
-    for (const z of [C.deck.z0 + 1.2, C.deck.z1 - 1.2]) {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.7, 1.8), edge);
-      rail.position.set(x, C.deckY + 0.5, z);
-      group.add(rail);
-    }
-  }
+  const lights = CHARTER_LAMPS.map(([x, y, z]) => ({ x: MID_X + z, y: C.deckY + y, z: ORIGIN_Z - x, color: 0xffc766 }));
 
   world.npcSpots = world.npcSpots || {};
   world.npcSpots.windwardReturn = { ...C.returnCaptain };
@@ -70,20 +79,24 @@ export function buildFishingCharterDen(world) {
   return {
     name: C.name, origin: { x: C.ox, z: C.oz }, w: C.w, d: C.d, interior: true, banner: ['Windward Sea', C.name], area: C.village,
     areaBanner: ['Windward Haven', C.village], enterNote: 'Cast from the charter vessel. Ask Captain Mera to return to Windward Haven.',
-    outdoor: true, group, minimap: mapCanvas(), lights: [],
+    outdoor: true, group, minimap: mapCanvas(), lights,
     spawn: C.spawn, outside: C.return, posts: [], state: [], cool: 0,
     contains: inFishingCharter,
     heightAt(x, z) {
-      return this.walkable(x, z) ? C.deckY : C.bedY;
+      return x > C.deck.x0 + 0.4 && x < C.deck.x1 - 0.4 && z > C.deck.z0 + 0.5 && z < C.deck.z1 - 0.5 ? C.deckY : C.bedY;
     },
     walkable(x, z) {
-      return x > C.deck.x0 + 0.4 && x < C.deck.x1 - 0.4 && z > C.deck.z0 + 0.5 && z < C.deck.z1 - 0.5;
+      if (!(x > C.deck.x0 + 0.4 && x < C.deck.x1 - 0.4 && z > C.deck.z0 + 0.5 && z < C.deck.z1 - 0.5)) return false;
+      // Deck gear is solid: the hatch, the net winch, the crate stack and the mainmast.
+      for (const r of CHARTER_SOLID) if (x > r.x0 - 0.25 && x < r.x1 + 0.25 && z > r.z0 - 0.25 && z < r.z1 + 0.25) return false;
+      return true;
     },
     update(dt) {
       if (!group.visible) return;
       elapsed += dt;
       sea.material.opacity = 0.9 + Math.sin(elapsed * 1.8) * 0.035;
-      boat.rotation.z = Math.sin(elapsed * 0.9) * 0.012;
+      // She rolls a little at anchor; too little to lift the deck from under a hunter's feet.
+      boat.rotation.z = Math.sin(elapsed * 0.9) * 0.004;
     },
   };
 }
