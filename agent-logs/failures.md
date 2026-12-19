@@ -2598,3 +2598,12 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Reflection (last 10–20 entries): getting a browser onto a local World 1 has now cost several retries in at least two tasks (this one, and "Two-client remote combat check" iteration 6: session token). Both times the harness work was the same: sign in, keep cloud calls local, place hunters in the server.
   - Suggestion, for owner approval: keep that harness as a script in the repo (for example `tools/w1-two-clients.mjs`, with in-process World 1, local cloud and Gate Pass answers, and a `place` helper), and name it in `agent-logs/team-workflow.md`.
   - Verification plan: the next two-client check starts from it without retries.
+
+### 2026-12-19 — Orc weapons held the wrong way round (reported by the owner)
+- Task: Orc Warrior and Orc Warlock (follow-up). Iteration 1 of the fix.
+- Attempted approach (earlier): the weapon renders were checked only for weapons poking out of the body or into the ground, from the front and back.
+- Exact error, reported by the owner: "the orcs are holding their weapons facing the wrong direction". Side renders showed the scout's cleaver flat to the front and the warrior's axe hanging head-down.
+- Root cause: each weapon was placed in the fist with no turn of its own, painted point or head down like the scout's cleaver. No side view and no check of which way an edge faces.
+- Retry reason: set each weapon's grip on its own (`GRIP`), animate the warrior's wrist, and pin the facing in a test.
+- Outcome: fixed. Side renders and the in-game check show edge and bit first; a new test covers it.
+- Reflection: when adding a held weapon, render a side view at rest, windup and strike, and check that the edge or head leads the swing.

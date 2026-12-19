@@ -122,3 +122,38 @@ test('on World 1 the warlock gathers its fire and throws a bolt that only shows,
   for (let i = 0; i < 12; i++) m.update(1 / 60);
   assert.equal(m.model.parts.orb.visible, false, 'the fire left its hand');
 });
+
+test('each orc holds its weapon the right way round: cleaver edge first, axe and staff head up, axe bit forward', () => {
+  const box = (o) => new THREE.Box3().setFromObject(o, true);
+  const fistOf = (o) => o.parts.hand.getWorldPosition(new THREE.Vector3());
+  const settle = (o) => o.root.updateMatrixWorld(true);
+  // The scout's cleaver hangs point down beside its leg, its edge to the front (+z) and its flat to the side.
+  const scout = buildOrcScout();
+  settle(scout);
+  const blade = box(scout.parts.hand);
+  const bs = blade.getSize(new THREE.Vector3());
+  assert.ok(bs.z > bs.x * 2, `cleaver edge faces forward (${bs.x.toFixed(2)} wide across, ${bs.z.toFixed(2)} front to back)`);
+  assert.ok(blade.getCenter(new THREE.Vector3()).y < fistOf(scout).y, 'the cleaver hangs point down');
+  // The warrior holds his axe upright before him, head above his fist and the bit facing forward.
+  const war = buildOrcWarrior();
+  settle(war);
+  const fist = fistOf(war);
+  const axe = box(war.parts.hand);
+  assert.ok(axe.max.y - fist.y > (fist.y - axe.min.y) * 3, 'the axe head stands above the fist');
+  assert.ok(axe.getCenter(new THREE.Vector3()).z > fist.z, 'the axe bit faces the way he faces');
+  // At the end of the chop the head has come down in front of him.
+  const p = war.parts;
+  p.armR.rotation.x = -0.95;
+  p.elbowR.rotation.x = -0.15;
+  p.hand.rotation.x = 2.85;
+  settle(war);
+  const hit = box(p.hand).getCenter(new THREE.Vector3());
+  const f2 = fistOf(war);
+  assert.ok(hit.z > f2.z + 0.3 && hit.y < f2.y + 0.2, 'the chop lands in front of him, head low');
+  // The warlock's staff stands upright out of its fist, the skull high above it.
+  const lock = buildOrcWarlock();
+  settle(lock);
+  const staff = box(lock.parts.hand);
+  const ss = staff.getSize(new THREE.Vector3());
+  assert.ok(ss.y > ss.z * 3 && staff.max.y - fistOf(lock).y > ss.y * 0.5, 'the staff stands upright, skull up');
+});

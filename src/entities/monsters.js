@@ -35,7 +35,7 @@ import { GRIMTHRESH_SCALE, STRAWLING_SCALE } from './grimthreshModel.js';
 import { buildDarksycleDragon } from './darksycle.js';
 import { buildVolcanumDragon } from './volcanum.js';
 import { volcanumThink, volcanumPose } from './volcanumAI.js';
-import { buildOrcScout, buildOrcWarrior, buildOrcWarlock } from './orc.js';
+import { buildOrcScout, buildOrcWarrior, buildOrcWarlock, GRIP } from './orc.js';
 import { FEL_BOLT, felBoltMs } from '../data/orcWarband.js';
 import { buildSnowYeti, buildYetiKing } from './yeti.js';
 import { buildHolyKnight, buildDemonKnight } from './knights.js';
@@ -1855,18 +1855,23 @@ export class Monster {
       let flex = warrior ? -1 : warlock ? -0.95 : -0.38;
       let chopZ = warrior ? -0.08 : warlock ? -0.06 : -0.1;
       let orbS = 0;
+      // The warrior's wrist: the axe upright in his fist, cocked back over the shoulder, then thrown out in line with
+      // the arm as it comes down, so the bit lands in front of him.
+      let wrist = GRIP.warrior.wrist;
       const wk = this.state === 'windup' ? ease(Math.min(1, this.t / G.wind)) : 0;
       const sk = this.state === 'bite' || this.state === 'cast' ? ease(clamp(this.t / G.strike, 0, 1)) : 0;
       if (warrior) {
         if (this.state === 'windup') {
           chop = -0.4 - wk * 2.35;
           flex = -1 + wk * 0.65;
+          wrist = GRIP.warrior.wrist - wk * 0.25;
           armL = 0.06 - wk * 2.56;
           armLZ = 0.1 - wk * 0.42;
           flexL = -0.28 - wk * 0.22;
         } else if (this.state === 'bite') {
           chop = -2.75 + sk * 1.8;
           flex = -0.35 + sk * 0.2;
+          wrist = GRIP.warrior.wrist - 0.25 + sk * 1.6;
           armL = -2.5 + sk * 1.65;
           armLZ = -0.32 - sk * 0.04;
           flexL = -0.5 + sk * 0.2;
@@ -1910,6 +1915,7 @@ export class Monster {
       p.armR.rotation.x += (chop - p.armR.rotation.x) * Math.min(1, dt * swing);
       p.armR.rotation.z += (chopZ - p.armR.rotation.z) * lk;
       p.elbowR.rotation.x += (flex - p.elbowR.rotation.x) * Math.min(1, dt * swing);
+      if (warrior) p.hand.rotation.x += (wrist - p.hand.rotation.x) * Math.min(1, dt * swing);
       if (p.orb) {
         p.orb.visible = orbS > 0.01;
         if (p.orb.visible) {

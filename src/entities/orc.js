@@ -936,8 +936,7 @@ function paintWarSkirt() {
 const AXE = { x: 5, y: 40, z: 12 };
 
 /**
- * The warrior's great axe, held at the end of a long haft as the scout holds its blade, so it hangs head-down at
- * rest and comes over the shoulder in the chop: a bearded crescent bit, notched, a beak behind, a socket ringed
+ * The warrior's great axe, painted head-down from the end of its haft (GRIP turns it head up in the fist): a bearded crescent bit, notched, a beak behind, a socket ringed
  * in brass, and leather at the grip.
  */
 function paintAxe() {
@@ -1157,8 +1156,6 @@ function paintRobe() {
 }
 
 const STAFF = { x: 10, y: 24, z: 10 };
-/** The warlock's hand is turned back so its staff stands upright while the arm hangs bent at rest. */
-const STAFF_TILT = 1.07;
 
 /** A gnarled staff of black wood capped with a ram's skull, fel fire between its horns and bone charms on cords. */
 function paintStaff() {
@@ -1212,11 +1209,25 @@ function paintOrb() {
 }
 
 /* --------------------------------- rig -------------------------------- */
+/**
+ * How each weapon sits in the right fist. `turn` sets the weapon in the fist once; `wrist` is the fist's own bend
+ * at rest (the warrior's is animated through the chop, see ORC_WRIST in monsters.js).
+ * - The scout's cleaver hangs point down with its edge to the front, so its hack lands edge first, not flat.
+ * - The warrior's axe stands head up out of the top of the fist, its bit to the front; the haft runs across the
+ *   fist, so at rest it is held upright before him, goes back over his shoulder in the windup and comes down bit first.
+ * - The warlock's staff stands upright out of the fist, the skull looking forward.
+ */
+export const GRIP = {
+  scout: { turn: [0, -Math.PI / 2, 0], wrist: 0 },
+  warrior: { turn: [0, 0, Math.PI], wrist: 1.5 },
+  warlock: { turn: [0, 0, 0], wrist: 1.07 },
+};
+
 /** What each orc is painted from: its skin, its parts, and what its right fist holds. */
 const KINDS = {
-  scout: { skin: SKIN, torso: paintTorso, head: () => paintHead(), skirt: [paintSkirt, KY, KZ], arm: paintArm, leg: paintLeg, hand: ['scoutHand', paintBlade, BLADE, 0] },
-  warrior: { skin: SKIN_WAR, torso: paintWarTorso, head: paintWarHead, skirt: [paintWarSkirt, KY, KZ], arm: paintWarArm, leg: paintWarLeg, hand: ['orcHand', paintAxe, AXE, 0] },
-  warlock: { skin: SKIN_LOCK, torso: paintLockTorso, head: paintLockHead, skirt: [paintRobe, RKY, RKZ], arm: paintLockArm, leg: paintLockLeg, hand: ['orcHand', paintStaff, STAFF, STAFF_TILT], orb: true },
+  scout: { skin: SKIN, torso: paintTorso, head: () => paintHead(), skirt: [paintSkirt, KY, KZ], arm: paintArm, leg: paintLeg, hand: ['scoutHand', paintBlade, BLADE, GRIP.scout] },
+  warrior: { skin: SKIN_WAR, torso: paintWarTorso, head: paintWarHead, skirt: [paintWarSkirt, KY, KZ], arm: paintWarArm, leg: paintWarLeg, hand: ['orcHand', paintAxe, AXE, GRIP.warrior] },
+  warlock: { skin: SKIN_LOCK, torso: paintLockTorso, head: paintLockHead, skirt: [paintRobe, RKY, RKZ], arm: paintLockArm, leg: paintLockLeg, hand: ['orcHand', paintStaff, STAFF, GRIP.warlock], orb: true },
 };
 const TEMPLATES = {};
 
@@ -1270,13 +1281,17 @@ function assemble(o) {
     shoulder.add(pieces.upper, elbow);
     upper.add(shoulder);
     if (side > 0) {
-      // The scout's blade and the warrior's axe hang from the right fist; the warlock's staff stands up out of it.
-      const [name, paintHeld, at, tilt] = o.hand;
+      // The scout's blade hangs from the right fist; the warrior's axe and the warlock's staff stand up out of it.
+      const [name, paintHeld, at, grip] = o.hand;
       const hand = new THREE.Group();
       hand.name = name;
       hand.position.set(0, -(ARM.elbow - 3) * U, 0.3 * U);
-      if (tilt) hand.rotation.x = tilt;
-      hand.add(mesh(paintHeld(), at.x, at.y, at.z, mat));
+      hand.rotation.x = grip.wrist;
+      const held = new THREE.Group();
+      held.name = 'held';
+      held.rotation.set(...grip.turn);
+      held.add(mesh(paintHeld(), at.x, at.y, at.z, mat));
+      hand.add(held);
       elbow.add(hand);
     } else if (o.orb) {
       // The fel fire a warlock gathers in its left hand, hidden until it casts.
