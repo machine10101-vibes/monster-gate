@@ -54,9 +54,36 @@ jobs:
           publish_dir="$RUNNER_TEMP/monster-gate-gh-pages"
           git worktree add "$publish_dir" origin/gh-pages
 
+          # Keep the last publish's hashed files for one more publish. Every publish renames the scripts that
+          # changed and used to remove the old ones at once, while a copy of a page from just before it (the CDN
+          # keeps pages for ten minutes, a browser or an open tab for longer) still asks for the old names. That
+          # copy then drew the landing's Gate with no loader and loaded nothing.
+          previous_dir="$RUNNER_TEMP/monster-gate-previous-assets"
+          rm -rf "$previous_dir"
+          mkdir -p "$previous_dir"
+          build_files="$RUNNER_TEMP/monster-gate-build-files"
+          find dist/assets -maxdepth 1 -type f ! -name '.*' -printf '%f\n' | sort > "$build_files"
+          if [ -f "$publish_dir/assets/.build-files" ] && ! cmp -s "$build_files" "$publish_dir/assets/.build-files"; then
+            while IFS= read -r name; do
+              case "$name" in ''|*/*|.*) continue ;; esac
+              if [ -f "$publish_dir/assets/$name" ]; then cp -a "$publish_dir/assets/$name" "$previous_dir/"; fi
+            done < "$publish_dir/assets/.build-files"
+          elif [ -d "$publish_dir/assets" ]; then
+            # No list yet (the first publish with this step), or the same build published again: keep what is there.
+            find "$publish_dir/assets" -maxdepth 1 -type f ! -name '.*' -exec cp -a {} "$previous_dir/" \;
+          fi
+
           # Replace generated site files only; keep the custom-domain and Jekyll markers.
           find "$publish_dir" -mindepth 1 -maxdepth 1 ! -name .git ! -name CNAME ! -name .nojekyll -exec rm -rf {} +
           cp -a dist/. "$publish_dir"/
+
+          # List this build's own files (the next publish keeps exactly these), then put back the last
+          # publish's files where this build has none of that name. Older ones are gone: two builds at most.
+          cp "$build_files" "$publish_dir/assets/.build-files"
+          find "$previous_dir" -maxdepth 1 -type f -print0 | while IFS= read -r -d '' file; do
+            name="$(basename "$file")"
+            if [ ! -e "$publish_dir/assets/$name" ]; then cp -a "$file" "$publish_dir/assets/$name"; fi
+          done
 
           # Tester previews must not publish under the production domain.
           test ! -e "$publish_dir/landing-portal-preview"
