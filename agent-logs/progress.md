@@ -1,5 +1,14 @@
 # Development loop progress
 
+### Volcanum dragon visual update · 2026-12-19 UTC
+
+- Branch `codex/volcanum-dragon-detail`, iteration 2, implementation 0131fd17c6dfbcde53ea67d3bec0087aee3dac78, based on b660b64e.
+- Goal — make the dragon's face, heat and wing shape readable at boss and portrait scale. Keep the same pivots, AI, hit detection, drops and wearable equipment.
+- Changed the horn and cheek silhouettes, eye sockets, fangs, overlapping chest and shin plates, recessed lava and violet wing panels. Compared original and updated meshes in matched studio views. Added finite mesh bounds and a triangle budget check. The rig grew from 194,176 to 209,656 triangles (+8.0%).
+- Verification — npm run build passed, npm test passed all 66 available tests in the partial workspace, and the 13 Volcanum tests passed again. The two-client World 1 smoke passed movement, chat and health. Checked 240 pose frames for finite transforms and glow across idle, roar, windup, breath, slash preparation, tail recovery, dive and landing. Rendered the updated mesh in local Chromium using the game's WebGL material. Verified the two edited files and their shared model helpers against the GitHub commit.
+- Scope — visual change only. The local checkout is partial. Full CI and an interactive playthrough of unrelated quest and village systems were outside these checks. No production data or infrastructure changes.
+- Review — keep the mesh cost check alongside the rig test and compare same-camera renders for future boss revisions. Awaiting human review. Unmerged and unpublished.
+
 ### Silverleaf Rune armor · 2026-12-16 UTC
 
 - Implementation 4be7b05b48b758cecce5cb2a597e5a5231a56f0f and mesh optimization d6f82e637cbb30ab8c32ea341f8e619b64023e50 on codex/rune-plate, based on 328ffa9. Gave the five Rune pieces and shield a bespoke metal painter and aligned the shield on both mounts. No changes to recipes, stats, inventory or saved data.
@@ -5132,6 +5141,24 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - `scripts/gen-roam-spots.mjs` also rewrote four `field_slime_*` rows that have nothing to do with this change. I kept the old rows and added only the eight demon rows.
 - Release: rebased onto #653 (d93ac42d). Re-run there: `npm test` 2198/2198, server 282/282, build, smoke and quest check ok.
 - Commit: on `claude/demons-1797590993`. Not merged, not published. Publishing needs a World 1 (Render) deploy as well as Pages, because server data changed.
+
+## 2026-12-19 — Superseded gear PRs closed; admin Airdrop on the Accounts page
+- Closed PRs #587, #598, #607 and #608 at the owner's word. Their work went to main in #651.
+- Ask: on the Accounts page, select accounts, then specific characters, and airdrop items into their bags. A full bag still holds the item, and the airdrop must not change the bag's capacity.
+- Findings:
+  - The game already tolerates an over-full bag. `Progress.fitsBag` refuses only changes that would use more slots than are already in use, and nothing trims a save. BAG_SLOTS is a constant (40).
+  - The account save is the bag. The World 1 record is a floor and is what the Exchange draws on.
+- Changes:
+  - `supabase/functions/_shared/airdrop.js` (new): shared rules used by both the edge function and the panel preview. Items and targets are sanitized. Counts add up to the stack limit; gear the hunter already owns is skipped. The account save gets a fresh savedAt so it beats a device's older copy. The World 1 record is raised by what was given and never lowered.
+  - Admin edge op `airdrop` (master only). For each account it gives up the player's seat first, as an edit does, then writes against the revision it read and re-reads on a clash. It then raises each character's World 1 record with a version check. A failed account does not stop the rest.
+  - `src/admin/airdrop.js` (new): the panel, opened from an Airdrop bar on the Accounts tab. Steps: search and tick accounts, tick characters (bag preview, e.g. "40 → 42 / 40 · 2 over, held until room is made"), add gear, goods or parts with amounts, confirm, send. Results are shown per character.
+  - The game's bag shows a note when it is over 40.
+- Verification:
+  - `tests/admin-airdrop.test.js` 7/7, including the real `Progress` with a full bag taking an airdrop: 42/40, new pickups refused, putting items down allowed, back to 40 with no extra room.
+  - Playwright run of the panel against a stubbed admin function at 1280 and 390 wide: no page errors, no sideways scroll.
+  - `npm test` 2210/2210, build ok, server tests 282/282, smoke ok.
+- Not merged or published. The `admin` edge function needs a redeploy for the new op.
+- Published 2026-12-18: PR #654 squash-merged as fd1f27dd after its checks (test-and-build, verify) passed. "Build and publish GitHub Pages" and "World 1 production verification" succeeded on fd1f27dd. World 1 deploy dep-dcihprbncjis73b8s750 (triggered by API); `/healthz` reports build fd1f27dd5a7b.
 ## 2026-12-18 — Bows carried correctly in character select and menu pictures
 - Report (with a character-select screenshot): "hunters are still not holding their bows correctly". The bow hung diagonally across the leg like a walking stick, not as asked in #580 ("facing down string up carried in one hand when not firing").
 - Cause: #580 put the carry (`carryBow`) only on the hunter in the world (`Player.carryBowAtRest`, which other hunters also use). Two other places pose hunters themselves and never got it:
@@ -5179,3 +5206,162 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - The published `play/index.html` has `#mb-mount`, and `assets/index-DWKRTvv6.css` has the touch rule.
   - No World 1 or admin function deploy (client only).
   - Not checked on the live site: the sandbox cannot reach monstergate.online.
+
+
+## 2026-12-18 — The Primeval Basin: dinosaur Monster Gate (Sobekar and Sickleclaw Raptors)
+- Request: a dinosaur-themed gate by the T-Rex in the Noreldin jungle, raptor defenders at level 55, a giant spinosaurus boss at level 120 with several special attacks, crafted weapons and armor, and four rare drops (shield, dagger, bow, quiver) with chance-on-hit procs.
+- Built:
+  - Gate: a rune gate by the Tyrant Rex spawn (rib arches, amber, a nest, cycads) leading to the Primeval Basin, a fern gorge that opens into a flooded hall. Portals `basin-in` / `basin-out`.
+  - Defenders: 15 Sickleclaw Raptors, level 55 (call, flank, wind up, pounce). 69,892 triangles.
+  - Boss: Sobekar, the River King, level 120, 172,314 triangles. Seven attacks, each with its own telegraph, pose and effects: snap, claw rake, tail sweep, rush, water torrent (lane beam), quake and roar. Below half health the sail burns and the pool turns amber.
+  - World 1: stats, den places, spawn posts, the boss kit (`SOBEKAR_KIT`, `tickSobekar`), motion and loot, so every hunter sees the same fight.
+  - Quest: "The Primeval Gate" (`primevalbasin`, level 62) from Mira.
+  - Gear (monster `sobekar`): 7 materials; 14 forged pieces (sword, greatsword, dual, hammer, spear, scythe, staff, wand, shortbow, longbow, crossbow, dagger, shield, book); three armor sets (Riverking Plate, Sickleclaw Leathers, Sailweave Robes). Tier sits just under Tyrant Rex gear.
+  - Rare drops, 1% each from Sobekar: Sailcrest Aegis (Sailguard, 8%), Riverfang dagger (Death Roll, 12%), Spinebow of the River King (Spine Volley, 12%), Riptide Quiver (Riptide, 8%). Each has its own effect, sent to nearby hunters through the existing hunter-effect path.
+  - `server/persistence/rewardGear.js` and migration file `supabase/migrations/20261218150000_world_reward_sobekar_gear.sql` list the four rare ids.
+- Verification (merged tree):
+  - `npm test` 2224/2225 on the first merged run; the one failure was `tests/budge-nest.test.js` pinning the den list. After adding the new den to that list the file passes A final full run on the committed tree: 2225/2225.
+  - `cd server && npm test` 282/282; `npm run test:persistence` 62/62; `npm run build` ok; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0.
+  - New tests: `tests/sobekar-den.test.js` (9), `tests/sobekar-gear.test.js` (8).
+  - Browser, solo dev guest: gate outside reads well; the den shows nests, amber, ferns, 15 raptors and the boss; raptors pounce; the boss used rush, torrent, roar, quake and rake with damage; water animates and turns amber on enrage; Riverking Plate, the Aegis and Riverfang show on the hunter; all four procs fired on the boss with effects and no page errors.
+  - Pictures: `agent-logs/basin-shots/`, `agent-logs/sobekar-shots/`.
+- Not checked:
+  - Two players on a live World 1 in the den (only the server smoke and unit tests cover the shared fight).
+  - New gear on remote hunters and in the character-select camp; item icons; swing-trail fit by eye.
+  - Admin Content tab for the new monsters and gear.
+  - A real 1% drop from a kill.
+- Status: on branch `claude/saurian-gate-1797601153`, pushed. Not published. The migration is not applied to production; World 1 and Pages are unchanged.
+
+
+## 2026-12-18 — Primeval Basin gear: second visual pass on weapons and armor
+- Request: "take another run at improving the visuals and detail on the weapons and armor then merge and publish".
+- Armor (`src/entities/armorSobekar.js`, `src/entities/monsterTrophies.js`):
+  - Riverking Plate: the per-voxel speckle is replaced by lapped keeled scales (four wide, four tall, brick-laid) with dark saddle bands; lapped scute pauldrons and tassets; an amber-eye belt buckle; a tongue of sail between the tassets front and back; bone ribs round the flanks. The knee eyes and toe claws were sculpted but buried inside the leg, and the eye's socket covered its own front; both now stand clear. Taller sail crest on the helm.
+  - Sickleclaw Leathers: finer lapped hide; mantle, pauldrons and a new kilt in tiers of barred russet feathers with cream tips; fang-studded harness straps; raptor-skin bracers; raptor-eye buckle.
+  - Sailweave Robes: the horizontal barrel stripes are replaced by the sail's pattern (dark spine ribs every sixth column, staggered dark blue bars, gold to red toward the hem); red-hemmed sleeves over a blue cuff; eyespot buckle; taller crest on the hood.
+- Weapons and off-hands (`weaponsSobek.js`, `handHammers.js`, `quivers.js`, `daggers.js`, `src/ui/icons.js`), done in a parallel worktree and merged:
+  - Resculpted: sword, dual hooks, spear, scythe, staff, wand, shortbow, crossbow (rewritten), one-hand maul (now the snout head), dagger, the Riverfang rare dagger (rewritten, icon redrawn) and the Riptide Quiver.
+  - Left as they were by choice: greatsword, longbow, Spinebow, Sailcrest Aegis, forged shield, codex.
+  - No stat, recipe or name changes.
+- Verification (merged tree `f950741e` plus logs):
+  - `npm test` 2225/2225; `cd server && npm test` 282/282; `npm run build` ok; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0. `npm run test:persistence` not re-run (no persistence change since its 62/62 earlier today).
+  - Render sheets viewed before and after: rack, rares, three sets front/side/back, single pieces, four worn loadouts (`agent-logs/sobekar-shots/`).
+  - Browser, solo dev guest in the den: each of the three sets dressed on the hunter with shield, quiver, bow, staff and book; no page errors.
+- Not checked:
+  - Swing trails against the new blade shapes by eye (the one-hand maul head changed most).
+  - The new gear on other players' hunters and in the character-select camp (same builder, not viewed).
+  - Forged weapon icons and the redrawn Riverfang icon as rendered in the bag.
+  - Scythe top is 1.67 m against a 1.7 m test limit.
+
+## 2026-12-18 — Release: the Primeval Basin and its gear (#661)
+- Approval: the owner's "merge and publish" on the second visual pass. This publishes both entries above.
+- PR #661, squash-merged into main as `9f9f4c15da7b19055738bceda62a0ad557f0bd48` (branch head `865c4497`).
+- CI:
+  - On the PR before merge: test-and-build success, verify success, Supabase Preview skipped.
+  - On the merge commit: build-and-publish success, verify success, Supabase Preview success; workflows "Build and publish GitHub Pages" and "World 1 production verification" success.
+- Pages: `gh-pages` commit `40ef97f4` ("Publish Monster Gate 9f9f4c15… 2026-12-18T15:38:35Z"); its `version.json` reads `{"build":"9f9f4c1"}`. Read from the branch, not from monstergate.online (that host is not reachable from this session).
+- World 1 (Render `srv-dbt3p35g1s2s738mel8g`): deploy `dep-dcilcllg1s2s73eavokg` started 15:50:46Z, live 15:52:22Z. `/healthz` at 15:52:39Z: `ok:true`, build `9f9f4c15da7b` (was `fd1f27dd5a7b`), 0 players.
+- Supabase production (`xkytkzspqyqjpjsuscbb`): migration `20261218150000 world_reward_sobekar_gear` was already in the migration list when checked after the merge, and the live `grant_world_reward` lists `sobekaraegis`, `sobekarfang`, `sobekarbow`, `sobekarquiver`. Not applied by hand in this session.
+- Not checked after release:
+  - The live site in a browser (gate, den, the boss fight, the new gear on a hunter).
+  - Two players in the den on live World 1; a real 1% drop; the items listed as not checked in the two entries above.
+- Later the same day: main moved to `02d33f42` (the Battle Raptor merge below, from another session, not deployed by this one). Checked at 16:46Z: Pages `version.json` reads `02d33f4` and World 1 `/healthz` reports build `02d33f429406`.
+
+
+## 2026-12-18 — Battle Raptor
+
+- 7d76b0587 on codex/sobekar-battle-raptor targets the Saurian Gate branch. Awaiting review, no production deployment.
+- Sobekar alone rolls a Battle Raptor Whistle (0.005) using existing solo and World 1 corpse loot. Use in the bag for a permanent hunter unlock. Includes moving saddle, armor, two-legged gait, stable and admin preview.
+- Vite build, two-client smoke and 62 persistence tests passed. Initial suite 2216/2221. All five failures passed on targeted reruns (107 focused checks including three new mount tests, plus five progression checks). Local Chromium passed movement, evade, attack, whistle redemption, direct mount and dismount, rider pose and village quest progress with Mira from step 0 to 1.
+
+
+## 2026-12-19 — Two approved rule changes; release-log conflict logged
+- Request: "Approve both rule suggestions" and "add the conflict to agent-logs/failures.md".
+- `AGENTS.md` (Constraints): when adding dens, monsters or gear, grep `tests/` in the same change for lists and counts that pin existing content, and update them.
+- `agent-logs/team-workflow.md` (new "Gear and visual work"): judge new or reworked gear from close-up render sheets (front, side, back) before the first commit, not from catalogue tiles.
+- `agent-logs/failures.md`: the PR #663 merge conflict (main moved during local checks; CI never queued), with the owner's approval of both suggestions recorded.
+- Docs and logs only: no game, server or database change, so no World 1 deploy.
+## 2026-12-18 — Release log: Apple audit, iPhone HUD and bow carry
+- #641 Apple audit (Safari, iPhone, iPad fixes): merged as f7701ce0.
+- #643 iPhone same landscape HUD as Android, and a steady menu column: merged as ca4bb13b after merging main into the branch twice. Re-verified before merge: build ok, `npm test` 2150/2150, smoke ok. CI test-and-build, verify and verify-xp-persistence passed.
+- #656 Bows carried string up in one hand in character select and menus: merged as 763e8b94. CI test-and-build and verify passed.
+- For all three, after the merge, "Build and publish GitHub Pages" and "World 1 production verification" passed on main.
+- World 1 (Render): not redeployed by me. None of the three changed server/. At the time of writing, /healthz reports build fd1f27dd5a7b (a later deploy, not from this session).
+- Not checked: the live site itself (monstergate.online is not reachable from this session's network) and a real iPhone or Safari (only Chromium device emulation here). Open pages pick up the new build on reload.
+- Memory: a note was sent that weapon-pose changes must also reach the character-select camp and the menu pictures. Its save was still being checked when this was written.
+## 2026-12-19 — Environment and terrain audit and fix pass, both continents
+Owner's list, each item's status:
+1. Roads and trails that meet at the wrong width or height: done. Noreldin: 0 unwalkable road steps (was 21 clusters). Root cause found: a ring road read its own last stamp as the ground, so it held its starting height across the whole tile (Brookside's road sat 2 below its fields; 36 trench or dyke runs, now 4, all beside ponds or the oasis bowl). Roads now follow the lie of the land, ramp through banks and ledges, and never rise above the walkable cap. Trails cut by the passes are one width (3 cells), made roads 4, and they drift instead of running ruler-straight. Casindora: junctions take the other road's height at both ends, and bridge ramps are no longer cut away by the river bank.
+2. Roads that do not connect: done. New links: Northleas to Goldmead, Brookside to Harefield, Cinderfall to Dawnspire's east gate, Seawind to Gilantre's Exchange, Elderwood through Silverrun's north wood to the river village, Southford's west and east lanes and cave lane. Gilantre's west road had a strip of grass across it at the tile seam: fixed. Greystone's trail was a slot cut at one height that ended in a 20-block wall under the summit (the summit could not be reached on foot; the reachability test had an allowance for it): it is now a graded climb to the top.
+3. Lakes and rivers: done for what the audit found. Southford's river has wandering banks and a second ford; ring brooks meander and taper at their springs; pond shores are irregular; Casindora's rivers bend (held at fishing spots, gentle in Redgorge); Oakhollow's river and lake no longer draw green on the world map. The Silverrun and Gilantre seam had one-cell ridges and grooves up to 2 blocks high: removed. Not changed: Casindora's small round ponds and Noreldin's Silverrun river edges.
+4. Trees: done. Every open-world tree type rebuilt on a shared kit (`src/world/treeKit.js`): limbs, roots, bark, whorled conifers, separate leaf masses. Before and after sheets in `agent-logs/tree-shots/`. Not changed: cactus, banana plants, two den-specific trees.
+5. Rocks: done. Every placed rock and boulder rebuilt in the ore-rock style with 11 shape families (`src/world/rockSculpt.js`); ore rocks are byte-identical (hash checked). Sheets in `agent-logs/rock-shots/`. Field rocks are 1.6 to 3.6 times their old vertex count (a small rock is 2.6k to 5k vertices; an ore rock is about 29k); `FIELD_VOX` in rockSculpt.js lowers it.
+6. Audit tool: `node tools/terrain-audit.mjs [outDir] [--no-cas] [--crop=...]` builds both continents headless and reports road steps, trenches, roads stopping at borders, seam faults and water stopping on borders, with pictures.
+
+Verification (run on the final tree):
+- `npm run build`: ok.
+- `npm test`: 2228 pass, 0 fail. Two tests (`east-coast`, `north-forest`) changed to walk the road itself instead of the straight line between its points (`tools/road-walk.mjs`).
+- `node server/scripts/smoke.mjs`: ok.
+- Audit, both continents: Noreldin 0 road steps, 0 roads stopping at a border, 0 seam faults, 0 water faults. Casindora: 8 small flags left, all at bridge decks (the deck is walked, not the bed under it), and 3 one-to-three-cell flags where a road crosses a tile border at a slant.
+- Browser (headless Chromium, dev guest, vite dev): boots, enters the world, no page errors; movement and the evade roll confirmed; the changed areas were visited and photographed (`agent-logs/terrain-shots/`).
+- Not checked: attack (the key was pressed during the roll, so the reading is inconclusive), quest progress and village talk in the browser; a real phone; `npm run test:persistence` (persistence not touched); frame rate with the heavier rocks.
+
+Server: `server/roam-spots.js` regenerated with `node scripts/gen-roam-spots.mjs` (371 posts, 2123 spots) because the land changed. World 1 was not deployed: until it is, monsters on the live world roam the old spots, a few of which may now sit on changed ground.
+Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request opened.
+
+## 2026-12-19 — Admin airdrop released
+
+- PR #667 squash-merged to main as 82c372fc.
+- Pages run 50455134334 ("Build and publish GitHub Pages"): success.
+- World 1 verification run 50455134320: success.
+- `admin` edge function redeployed (owner approved) as version 37: `verify_jwt` false and the same files as main, plus `_shared/airdrop.js`.
+  - Unsigned `overview` and `airdrop` calls both answer 401 "Sign in again.", so the function boots and the new op is routed through the staff check.
+- Not checked live: a signed-in airdrop to a real account. The guild master can test it from Accounts → Open airdrop.
+
+## 2026-12-18 — Casindora map blend released (#655)
+
+- 2026-12-18 merge and publish (owner said "Merge and publish"):
+  - Merged latest main (#650, #653, #654) into the branch first. Then `npm test` 2203/2203, build ok, server tests 282/282, smoke ok.
+  - PR #655, squash-merged as 43ab6792.
+  - "Build and publish GitHub Pages" run 50291051576: success.
+  - "World 1 production verification" run 50291051566: success.
+  - Live version.json was not fetched: this session's network does not allow monstergate.online.
+
+## 2026-12-19 — Release notes merged too
+
+- The owner asked that release notes be merged and published as part of every "merge and publish", not left on a side branch.
+- This change merges the two notes that were left unmerged: the Casindora map blend (#655) and the admin airdrop (#667).
+## 2026-12-19 — Airdrop: one searchable list of every item
+- The airdrop's item picker no longer asks for Gear, Goods or Monster parts first. One box searches every item in the game (gear, gathered goods and monster parts) by name or id, each result tagged with what it is; tap a result (or press Enter on an exact or single match) and Add. The kind is still kept underneath, so the server and the bag rules are unchanged (`src/admin/airdrop.js`, `src/admin/admin.css`).
+- Verified: `npm run build` ok; `tests/admin-airdrop.test.js` 7/7; real browser (phone width) on a harness page: the list shows 60 of all items, "iron" finds goods and gear together, picking fills the box, Add and Enter both add, no match says so. Not checked: the live admin page behind sign-in, and a real send.
+## 2026-12-19 — Airdrop: the item search box gets a row of its own
+- Owner report: on their phone there was nowhere to type the item name. The live bundle did have the box; on their screen it was not visible (their earlier screenshot shows the old name box missing in the same row too). It shared a wrapping row with the amount and Add, at a shrinkable width.
+- Now a labelled "Search items" box at full width on its own row (plain text input, 16px, 44px tall), then the chosen item with the amount and Add, then the list (`src/admin/airdrop.js`, `src/admin/admin.css`).
+- Verified: build ok; `npm test` all pass; headless Chromium in mobile mode on the real admin page at 300, 315 and 412 px wide: the box is full width and 44px tall, tapping it and typing "iron dag" lists Iron Dagger first, tapping it shows it as chosen, Add adds it. Not checked: the owner's own phone (Brave on Android).
+- Failure: 2026-12-19, airdrop item picker, iteration 1. The first version passed a desktop-width and Pixel-width check, but on the owner's phone the box was not there to type in. Root cause not proven (the live bundle has the box); most likely the box was squeezed out of the shared row on their screen. Retry: give it its own full-width row.
+
+## 2026-12-19 — Airdrop: the item search box was hidden by ad blockers
+- Cause: EasyList (used by Brave Shields and most ad blockers) hides every `[data-ad-name]` element, which was the item search box; it also hides `.ad-result`, which held the "Sent" results.
+- Fix: every airdrop class and data attribute renamed from `ad-`/`data-ad-` to `drop-`/`data-drop-` (`src/admin/airdrop.js`, `src/admin/admin.css`).
+- Verification: `npm run build` ok; `npm test` 2235 pass / 0 fail; `node server/scripts/smoke.mjs` ok. Playwright mobile mode on admin.html with all EasyList generic hide rules (raw.githubusercontent.com easylist_general_hide.txt) injected: old code had 1 airdrop element hidden, new code 0; at 300/315/412 px the box is 234/249/346 × 44 px and "iron dag" → Iron Dagger chosen and added. Not checked on the owner's phone.
+- Deploy: admin page only; Pages publish on merge, no World 1 deploy needed.
+
+## 2026-12-19 — iPad landing: pulsing Gate, no loading bar, nothing loading
+- Request: "my iPad when loading the landing page doesn't show the loading bar under the pulsing gate and doesn't seem to be actually loading".
+- Branch `claude/ipad-landing-loader-17976694595971` (from main `b660b64e`). Not merged, not deployed.
+- Cause found (reproduced in Chromium at iPad size, `agent-logs/ipad-landing/stale-copy-before.png`): a copy of the landing page from before the latest publish. Over the last 10 publishes (16 hours) the page's two stylesheets kept their names, while its three scripts (`index-*.js`, `cloud-*.js`, `visit-*.js`) were renamed by every publish, and the publish step removed the old files at once. The old copy therefore drew the Gate (styles found) and ran no script (three 404s): no loader, no tour, no retry. The loader existed only once the script ran. GitHub Pages lets pages be kept for 10 minutes, and Safari reuses a stored page for a restored tab or a back swipe for much longer, which fits this being seen on Apple devices. Not confirmed on the iPad itself.
+- Ruled out: the landing scripts use no syntax newer than Safari 13.4 needs; EasyList and EasyPrivacy (general and specific) block none of the 102 asset URLs; World 1's log holds no client error since 12-16.
+- Changes:
+  1. `index.html`: the loader ("Opening the Gate", bar, note, hidden Try again / Enter the Gate) is in the page itself, so it shows with the Gate before any script. `src/site/tour.js` takes that element over instead of making one.
+  2. `index.html`: an inline guard. When a script, stylesheet or preload of the page will not load, it asks `/version.json` for the latest build, fetches the page past the browser's stored copy and reloads it (`?fresh=<n>.<build>`, twice at most). After that, or when the script has not started in 25 s on a current page, the loader reads "The Gate is not opening" with Try again and Enter the Gate. It posts one line to World 1's `/client-error` (build, latest build, file, browser), so the next report from a device can be traced. `src/site/boot.js` marks `__mgLandingBooted`, drops `fresh` from the address, and no longer lets the countdown or account form stop the tour from mounting.
+  3. `.github/workflows/publish-pages.yml`: a publish keeps the previous build's files in `assets/` for one more publish (`assets/.build-files` lists a build's own files), so a page copy one publish old still finds its scripts. Two builds at most. This also covers the game page in the minutes after a publish.
+- Tests: new `tests/landing-guard.test.js` (12 tests; the guard runs in a `vm` page).
+- Verification (09:00 UTC): `npm run build` ok; `npm test` 2247/2247; `cd server && npm test` 282/282; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0. Persistence not affected.
+- Browser check (`agent-logs/ipad-landing/guard-check.mjs`, Chromium as iPad Pro 11 landscape, all passed): current page boots and frames the tour with no reload; a stale copy is replaced by the current page, boots, the address is clean again and one report is sent; a server that only ever serves the stale copy gets two reloads, then the message and buttons, and Try again reloads; with scripts off the bar is already under the Gate (`bar-before-script.png`, `cannot-recover-after.png`).
+- Publish step: run in a local sandbox over four publishes (`agent-logs/ipad-landing/publish-sim.sh`): each keeps exactly its own and the previous build's files; publishing the same build again makes no commit.
+- Core loop: no game code changed; the two-client smoke passed. Movement, attack, evade, quests and village not checked by hand.
+- Publish needs: Pages only (no server change; the guard uses World 1's existing `/client-error`).
+- Not checked:
+  - A real iPad or Safari (no WebKit here). The cause is inferred from the publish history and reproduced in Chromium.
+  - The publish step on GitHub itself: its first real run is the merge of this change.
+  - Copies of the page already stored before this ships have no guard, and their files are already gone: they still need one manual reload.

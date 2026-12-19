@@ -1,6 +1,7 @@
 // Coordinates are in grip space. The handle points along +Z. Each head is
 // drawn in X/Z so its profile reads both in the forge and at character scale.
 import { hash3, jitter } from '../engine/voxel.js';
+import { snoutHead } from './weaponsSobek.js';
 
 const SOCKET_Z = 35;
 
@@ -44,7 +45,7 @@ function drawHammer(kit, theme, sculpt) {
     plate(c, points, depth, color, edge, glow);
   const oval = (x, z, width, height, depth, color, glow = false) =>
     kit.ball(c, x, 0, SOCKET_Z + z, width, color, glow, height / width, depth / width);
-  sculpt(form, oval, theme);
+  sculpt(form, oval, theme, c, kit);
   return c.done();
 }
 
@@ -294,6 +295,13 @@ const heads = {
     oval(0, 1, 3.8, 3.8, 9.0, t.guardHi);
     oval(0, 1, 2.2, 2.2, 9.6, t.glow2, true);
   },
+  // Sobekar: the River King's snout carved from spine bone, slate hide over the skull, fangs down the jaw, an amber
+  // eye on the cheek, the sail standing on the crown between its spines and a thumb claw hooked off the back.
+  sobekhammer(form, oval, t, c, kit) {
+    // The same sculpt as the two-handed maul, at a hand's scale: see snoutHead in weaponsSobek.js.
+    snoutHead(kit, c, SOCKET_Z + 6, 0.72, 4450);
+    void form; void oval; void t;
+  },
   // Varkarn's own rare drop: a burning shard of the living vein clamped between gold-banded chitin plates,
   // a tusk sweeping off each face, horn spikes over the crystal and a ruby eye on either cheek.
   varkarnhammer(form, oval, t) {
@@ -407,9 +415,9 @@ const heads = {
 
 export function monsterHandHammers(kit) {
   const { budge, dark, frost, volcanum, iron, orc, tide, vark, morrow, bell, velth, skyr } = kit.THEMES;
-  const { quag, grim } = kit.THEMES;
+  const { quag, grim, sobek } = kit.THEMES;
   const grips = {
-    budgemaul: budge, darkhammer: dark, yetihammer: frost, volchammer: volcanum, grandhammer: tide, varkhammer: vark, morrowhammer: morrow, bellhammer: bell, velthhammer: velth, skyrhammer: skyr, grimhammer: grim, varkarnhammer: vark,
+    budgemaul: budge, darkhammer: dark, yetihammer: frost, volchammer: volcanum, grandhammer: tide, varkhammer: vark, morrowhammer: morrow, bellhammer: bell, velthhammer: velth, skyrhammer: skyr, grimhammer: grim, sobekhammer: sobek, varkarnhammer: vark,
     quaghammer: quag,
     rexhammer: orc, holyhammer: iron, tigerhammer: budge, raptorhammer: orc,
     piratehammer: iron, cursedhammer: orc, sandwormhammer: orc,

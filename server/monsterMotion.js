@@ -16,14 +16,14 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const HEAVY = new Set([
   'trex', 'snowyeti', 'yetiking', 'giantbudgedragon', 'lavabudgedragon', 'budgedragon', 'varkarn', 'morrowgaunt',
   'bellwarden', 'quagmaw', 'grimthresh', 'velthra', 'skyrend', 'sandworm', 'darksycledragon', 'volcanum',
-  'demonknight', 'holyknight', 'keepwarden', 'grandiose', 'grizzly', 'greaterdemon',
+  'demonknight', 'holyknight', 'keepwarden', 'grandiose', 'grizzly', 'greaterdemon', 'sobekar',
 ]);
 
 /** How far apart two monsters keep (each one's share of it), by kind; 0.7 for the rest. */
 const BODY = {
   trex: 2.2, snowyeti: 1.4, yetiking: 3, budgedragon: 1.2, lavabudgedragon: 1.2, giantbudgedragon: 3, sandworm: 1.4,
   varkarn: 2.4, morrowgaunt: 2.2, bellwarden: 2.4, quagmaw: 2.4, grimthresh: 2, velthra: 2, skyrend: 2.2,
-  tiger: 0.9, oasiscroc: 1, giantsnowwolf: 1, demonknight: 0.9, holyknight: 0.9, keepwarden: 1, grizzly: 1.3, lesserdemon: 0.8, greaterdemon: 1.3,
+  tiger: 0.9, oasiscroc: 1, giantsnowwolf: 1, demonknight: 0.9, holyknight: 0.9, keepwarden: 1, grizzly: 1.3, lesserdemon: 0.8, greaterdemon: 1.3, sobekar: 2.6, sickleraptor: 0.9,
 };
 
 /** Share of full speed for an amble round the post, and for the walk home after a hunt. */

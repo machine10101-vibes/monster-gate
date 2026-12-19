@@ -15,9 +15,16 @@ test('Volcanum exposes independent neck, skull, jaw and articulated limb pivots'
   assert.equal(wingsOuter.length, 2, 'each wing should have an independently moving wrist section');
   assert.ok(tail.length >= 4, 'the tail should remain segmented');
 
+  let triangles = 0;
   model.root.traverse((object) => {
     if (object.isMesh) {
-      assert.ok(object.geometry, 'all voxel mesh parts should have geometry');
+      const geometry = object.geometry;
+      assert.ok(geometry, 'all voxel mesh parts should have geometry');
+      geometry.computeBoundingSphere();
+      assert.ok(Number.isFinite(geometry.boundingSphere.radius) && geometry.boundingSphere.radius > 0);
+      triangles += (geometry.index?.count ?? geometry.attributes.position.count) / 3;
     }
   });
+  // Keep the additional relief within 10% of the original 194,176 triangles.
+  assert.ok(triangles <= 194176 * 1.1, `Volcanum has ${triangles} triangles`);
 });

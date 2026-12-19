@@ -46,6 +46,10 @@ export function serverAnimState(type, state) {
   // The Strawlings slash.
   if (type === 'grimthresh') return s === 'windup' ? 'reapwind' : s === 'attack' ? 'reap' : s;
   if (type === 'strawling') return s === 'windup' ? 'slashwind' : s === 'attack' ? 'slash' : s;
+  // The Primeval Basin: the server sends Sobekar's own attack states; a plain windup/attack plays the snap.
+  // The Sickleclaw Raptors pounce.
+  if (type === 'sobekar') return s === 'windup' ? 'snapwind' : s === 'attack' ? 'snap' : s;
+  if (type === 'sickleraptor') return s === 'windup' ? 'pouncewind' : s === 'attack' ? 'pounce' : s;
   // The Drowned Grotto: Grandiose rears and bites from the water.
   if (type === 'grandiose') return s === 'windup' ? 'bitewind' : s === 'attack' ? 'bite' : s === 'chase' ? 'swim' : s;
   // The deep woods: the Grizzly Bear rears up on its hind legs and brings a paw down.

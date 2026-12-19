@@ -28,6 +28,7 @@ import { VELTHRA_DEN, inVelthraDen } from '../src/data/velthraDen.js';
 import { SKYREND_DEN, inSkyrendDen } from '../src/data/skyrendDen.js';
 import { QUAGMAW_DEN, inQuagmawDen } from '../src/data/quagmawDen.js';
 import { GRIMTHRESH_DEN, inGrimthreshDen } from '../src/data/grimthreshDen.js';
+import { SOBEKAR_DEN, inSobekarDen } from '../src/data/sobekarDen.js';
 import { TIDE_DEN, inTideDen, tideGuardPosts } from '../src/data/tideDen.js';
 import { darksycleFloorAt, darksycleGuardPosts } from '../src/data/darksycleDen.js';
 import { CAS_DENS, inCasDen, casDenFloor, denPosts, deepMineOres } from '../src/data/casindoraDens.js';
@@ -111,6 +112,9 @@ export const STATS = {
   // The Last Sheaf, through the Monster Gate in the burned tithe barn in Hollin Fields.
   strawling: { name: 'Strawling', level: 210, hp: 720, dmg: 9, speed: 4.4, aggro: 16, respawn: 45 },
   grimthresh: { name: 'Grimthresh, the Wicker Harvester', level: 440, hp: 6000, dmg: 19, speed: 2.5, aggro: 32, respawn: 120 },
+  // The Primeval Basin, through the Monster Gate by the Tyrant Rex's ground in the Southmead jungle.
+  sickleraptor: { name: 'Sickleclaw Raptor', level: 55, hp: 420, dmg: 6, speed: 5.0, aggro: 15, respawn: 45 },
+  sobekar: { name: 'Sobekar, the River King', level: 120, hp: 2800, dmg: 12, speed: 3.0, aggro: 32, respawn: 120 },
 };
 
 /** Rocks whose wait is a range: World 1 picks from `respawn` to this many seconds each time one is mined (dragonite 3-5 min). */
@@ -151,7 +155,7 @@ function keepPosts(tx, tz, localCx, localCz, theta) {
 export function zoneAt(x, z, realm) {
   if (inFishingCharter(x, z)) return 'cave';
   if (realm === 'rift' || (x >= 1600 && x < 1636 && z >= 800 && z < 836)) return 'rift';
-  if (realm === 'cave' || (x >= 800 && x < 840 && z >= 800 && z < 832) || inVolcanoDen(x, z) || inIceDen(x, z) || inBudgeNest(x, z) || inVarkarnDen(x, z) || inMorrowDen(x, z) || inBellwardenDen(x, z) || inVelthraDen(x, z) || inSkyrendDen(x, z) || inQuagmawDen(x, z) || inGrimthreshDen(x, z) || inTideDen(x, z) || inKeep(x, z) || Object.values(CAS_DENS).some((d) => inCasDen(d, x, z))) return 'cave';
+  if (realm === 'cave' || (x >= 800 && x < 840 && z >= 800 && z < 832) || inVolcanoDen(x, z) || inIceDen(x, z) || inBudgeNest(x, z) || inVarkarnDen(x, z) || inMorrowDen(x, z) || inBellwardenDen(x, z) || inVelthraDen(x, z) || inSkyrendDen(x, z) || inQuagmawDen(x, z) || inGrimthreshDen(x, z) || inSobekarDen(x, z) || inTideDen(x, z) || inKeep(x, z) || Object.values(CAS_DENS).some((d) => inCasDen(d, x, z))) return 'cave';
   // Falenstine is open world: its streets are one zone, not a den.
   if (inRegion(x, z)) return 'Falenstine';
   const tx = STARTER_TX + Math.floor(Number(x) / TILE_SIZE);
@@ -264,6 +268,7 @@ const DEN_PLACES = [
   ['skyrend', inSkyrendDen],
   ['quagmaw', inQuagmawDen],
   ['grimthresh', inGrimthreshDen],
+  ['sobekar', inSobekarDen],
   ['tide', inTideDen],
 ];
 
@@ -444,6 +449,9 @@ export function createMonsters() {
   // Grimthresh, the Wicker Harvester, stands in the harvest hall of the Last Sheaf; Strawlings guard the way down.
   GRIMTHRESH_DEN.guards.forEach(([x, z], i) => list.push(monster(`strawling_${i}`, 'strawling', x, z, GRIMTHRESH_DEN.floor, 'cave')));
   list.push(monster('grimthresh_0', 'grimthresh', GRIMTHRESH_DEN.nest.x, GRIMTHRESH_DEN.nest.z, GRIMTHRESH_DEN.floor, 'cave'));
+  // Sobekar, the River King, lies in the flooded floor of the Primeval Basin; Sickleclaw Raptors nest along the gorge to him.
+  SOBEKAR_DEN.guards.forEach(([x, z], i) => list.push(monster(`sickleraptor_${i}`, 'sickleraptor', x, z, SOBEKAR_DEN.floor, 'cave')));
+  list.push(monster('sobekar_0', 'sobekar', SOBEKAR_DEN.nest.x, SOBEKAR_DEN.nest.z, SOBEKAR_DEN.floor, 'cave'));
   // Grandiose swims the pool at the end of the Drowned Grotto.
   // Shellscuttlers hold the trail to him.
   tideGuardPosts().forEach(([x, z], i) => list.push(monster(`tidescuttler_${i}`, 'shellscuttler', x, z, TIDE_DEN.floor, 'cave')));

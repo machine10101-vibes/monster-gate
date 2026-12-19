@@ -1,5 +1,7 @@
 import { VoxelModel, RNG, hash3, jitter, mix, shade } from '../engine/voxel.js';
 import { bundle, J } from './models.js';
+import * as K from './treeKit.js';
+import { fieldRock } from './rockSculpt.js';
 
 /** Props for the volcanic wasteland: charred trees, obsidian, vents, bones and the battlefield between the two keeps. */
 
@@ -59,33 +61,26 @@ function shard(m, bx, by, bz, dx, dy, dz, len, r0, colorFn, glowTip = false) {
 
 export function buildAshTree(seed) {
   const rng = new RNG(seed * 61 + 5);
-  const M = new VoxelModel(40, 52, 40);
-  const bark = (x, y, z) => shade(charred(x, y, z, seed), hash3(x, y, z, seed + 2) > 0.7 ? 1.5 : 1);
-  const c = 20;
-  for (let y = 0; y < 22; y++) {
-    const r = 3.4 - y * 0.08 + (y < 3 ? 1.6 - y * 0.5 : 0);
-    for (let z = -4; z <= 4; z++)
-      for (let x = -4; x <= 4; x++) if (Math.hypot(x, z) <= r) M.set(c + x + Math.round(Math.sin(y * 0.2 + seed) * 1.2), y, c + z, bark(c + x, y, c + z));
-  }
-  const limbs = 6;
-  for (let i = 0; i < limbs; i++) {
-    const a = (i / limbs) * Math.PI * 2 + rng.range(0, 1);
-    const y0 = 14 + i * 3;
-    const len = rng.range(9, 16);
-    const tx = c + Math.cos(a) * len;
-    const tz = c + Math.sin(a) * len;
-    const ty = y0 + rng.range(5, 12);
-    M.line(c, y0, c, tx, ty, tz, bark, 3);
-    const mx = c + Math.cos(a) * len * 0.62;
-    const mz = c + Math.sin(a) * len * 0.62;
-    const my = y0 + (ty - y0) * 0.6;
-    M.line(mx, my, mz, mx + Math.cos(a + 0.8) * 7, my + 7, mz + Math.sin(a + 0.8) * 7, bark, 2);
-    M.line(mx, my, mz, mx + Math.cos(a - 0.8) * 6, my + 6, mz + Math.sin(a - 0.8) * 6, bark, 2);
-    M.line(tx, ty, tz, tx + Math.cos(a) * 4, ty + 5, tz + Math.sin(a) * 4, bark, 1);
-    if (i % 3 === 0) M.set(Math.round(tx + Math.cos(a) * 4), Math.round(ty + 5), Math.round(tz + Math.sin(a) * 4), 0xff7a2a, true);
-  }
-  for (let y = 4; y < 20; y += 3) if (hash3(y, seed, 1, 8) > 0.4) M.set(c + 3, y, c, 0xff5a14, true);
-  return bundle([[M, 0.125, c, 0, c]]);
+  // Burnt through: bark charred to scales, grey ash in the furrows' lee, and fire still alive deep in the cracks.
+  const bark = (x, y, z) => {
+    let c = charred(x, y, z, seed);
+    const run = hash3(x, (y + Math.floor(hash3(x, 0, z, seed + 3) * 6)) >> 3, z, seed + 2);
+    if (run > 0.72) c = shade(c, 1.55);
+    else if (run < 0.2) c = shade(c, 0.7);
+    if (hash3(x >> 1, y >> 2, z >> 1, seed + 5) > 0.86) c = mix(c, 0x6a6a70, 0.5);
+    return c;
+  };
+  const tree = K.snag(rng, {
+    H: 3.7, trunkR: 0.42, half: 2.5, top: 6.5, lean: 0.4, limbs: 6, len: [1.15, 1.9], rise: [1.0, 1.9], from: 0.5, to: 1, taper: 0.42,
+    limbR: 0.2, bark, rootN: 6, rootReach: 0.95, twigs: 2, splinter: 0.6, flute: { n: 5, depth: 0.12, fade: 2.2, phase: seed },
+  });
+  const { L } = tree;
+  // Embers: a seam of them up the trunk, and a live one on a twig end here and there.
+  K.dress(L, (x, y, z) => (K.wy(L, y) < 3 && y > 1 && hash3(x >> 1, y >> 2, z >> 1, seed + 8) > 0.9 && hash3(x, y, z, seed + 9) > 0.45 ? (hash3(x, y, z, 3) > 0.5 ? 0xff5a14 : 0xff7a2a) : null), true);
+  tree.tips.forEach((p, i) => {
+    if (hash3(i, seed, 0, 12) > 0.6) K.put(L, p[0], p[1], p[2], 0xff7a2a, true);
+  });
+  return bundle([K.entry(L)]);
 }
 
 export function buildThornBush(seed) {
@@ -135,25 +130,13 @@ export function buildObsidianSpire(seed) {
   return bundle([[M, 0.125, 20, 0, 20]]);
 }
 
+/** A basalt rock, or with `big` an outcrop: black faceted stone or columns, ash on top, a crack still glowing. */
 export function buildBasaltRock(seed, big = false) {
   const rng = new RNG(seed * 17 + 2);
-  const M = new VoxelModel(24, 18, 24);
   const rx = rng.range(3.5, big ? 9 : 5.4);
   const rz = rng.range(3.5, big ? 9 : 5.4);
   const ry = rng.range(2.6, big ? 7 : 4);
-  blob(M, 12, ry * 0.8, 12, rx, ry, rz, (x, y, z) => {
-    if (hash3(x, y, z, seed + 5) > 0.965) return 0xff6a1a;
-    return mix(basalt(x, y, z, seed), ash(x, y, z, seed), y > ry * 1.3 ? 0.5 : 0);
-  }, seed, 0.5);
-  M.data.forEach((v, i) => {
-    if (!v) return;
-    const x = i % M.sx;
-    const y = Math.floor(i / M.sx) % M.sy;
-    const z = Math.floor(i / (M.sx * M.sy));
-    const c = v & 0xffffff;
-    if (c === 0xff6a1a) M.set(x, y, z, c, true);
-  });
-  return bundle([[M, 0.125, 12, 0, 12]]);
+  return fieldRock(seed, big, 'basalt', rx * 0.25 + 0.06, rz * 0.25 + 0.06, ry * 0.225 + 0.05);
 }
 
 export function buildAshMound(seed) {

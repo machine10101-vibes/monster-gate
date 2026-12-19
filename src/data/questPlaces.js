@@ -22,6 +22,7 @@ import { VELTHRA_DEN } from './velthraDen.js';
 import { SKYREND_DEN } from './skyrendDen.js';
 import { QUAGMAW_DEN } from './quagmawDen.js';
 import { GRIMTHRESH_DEN } from './grimthreshDen.js';
+import { SOBEKAR_DEN } from './sobekarDen.js';
 import { PORTALS } from './portals.js';
 
 export const placeSlug = (name) => String(name).toLowerCase().replace(/^the\s+/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -59,6 +60,8 @@ add('frozen-throne', ICE_DEN.hall.x, ICE_DEN.hall.z, ICE_DEN.hall.r || 23, 'The 
 add('tide-door', TIDE_DEN.outer.landing.x, TIDE_DEN.outer.landing.z, 12, 'The Drowned Grotto door');
 add('drowned-grotto', TIDE_DEN.lair.x, TIDE_DEN.lair.z, 26, "Grandiose's pool");
 add('ironhide-door', VARKARN_DEN.outer.landing.x, VARKARN_DEN.outer.landing.z, 12, 'The Ironhide Hollow door');
+add('primevalbasin', SOBEKAR_DEN.hall.x, SOBEKAR_DEN.hall.z, SOBEKAR_DEN.hall.r, 'The Primeval Basin');
+add('basin-door', SOBEKAR_DEN.outer.landing.x, SOBEKAR_DEN.outer.landing.z, 12, 'The Primeval Basin door');
 add('darksycle-door', 96, 188, 12, 'The Darksycle cave mouth');
 /* The six Monster Gate barrows of the Falenstine Marches: each quest's visit is the boss hall. */
 for (const [id, den, name] of [

@@ -295,7 +295,11 @@ function accountsTab(model, ui) {
       <td data-label="Gate Pass">${esc(gate)}<small>${esc(dateLabel(player.membershipExpiresAt))}</small></td>
     </tr>`;
   }).join('') : '<tr><td colspan="5" class="empty">No email accounts in this slice.</td></tr>';
-  return `${listBar(ui, rows.length, all.length, 'accounts')}<div class="table-wrap mg-frame">
+  const airdrop = ui.canPromote ? `<section class="airdrop-bar mg-frame">
+      <div><b>Airdrop</b><small>Choose accounts and their characters, then send items straight into their bags, even a full one.</small></div>
+      <button type="button" class="act primary" data-airdrop>Open airdrop</button>
+    </section>` : '';
+  return `${airdrop}${listBar(ui, rows.length, all.length, 'accounts')}<div class="table-wrap mg-frame">
     <table class="hunters account-table"><thead><tr>
       <th>Account</th><th>Wallet</th><th>Paid subscription</th><th>10-day pass</th><th>Gate Pass</th>
     </tr></thead><tbody>${body}</tbody></table>

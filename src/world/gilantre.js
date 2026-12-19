@@ -10,6 +10,7 @@ import { GILANTRE_VAULT, VAULT_SIZE, placeVault, vaultKeeperSpot } from './gilan
 import { exchangeShape, exchangeLevel, exchangeEdge, dressExchange, EXCHANGE } from './exchange.js';
 import { placeRidingStable, ridingFromWorld, ridingToWorld, RIDING, RIDING_SPOTS } from './ridingStable.js';
 import { MOUNTS } from '../data/mounts.js';
+import { ROAD_HALF, lineDist, roundCorners } from './trailShape.js';
 
 /**
  * Gilantre sits on the shared corner of tiles 57, 58, 67 and 68.
@@ -78,7 +79,8 @@ function quarter(seed, forest, line) {
 
 export const GILANTRE_SPECS = {
   gilantreNw: quarter(57, 0.62, 'West Gate'),
-  gilantreNe: quarter(58, 0.32, 'The Arena'),
+  // Seawind's road comes in over the east border and runs down to the Exchange plaza.
+  gilantreNe: { ...quarter(58, 0.32, 'The Arena'), roads: [[[143, 72], [134, 82], [124, 94], [113, 107]]] },
   gilantreSw: quarter(67, 0.56, 'Ironhaven'),
   gilantreSe: quarter(68, 0.28, 'East Gate'),
 };
@@ -586,9 +588,16 @@ function cutRoad(data, pin, pts, half, endH) {
         const i = zz * W + xx;
         H[i] = h;
         pin[i] = 1;
-        data.pathMask[i] = 1;
       }
     }
+  }
+}
+
+/** Draw a made road's width along `pts`, on ground cutRoad and fillPad have already levelled. */
+function markRoad(data, pts, half = ROAD_HALF) {
+  const line = roundCorners(pts);
+  for (let z = 1; z < W; z++) {
+    for (let x = 1; x < W; x++) if (lineDist(x, z, line) <= half) data.pathMask[z * W + x] = 1;
   }
 }
 
@@ -599,7 +608,6 @@ function fillPad(data, pin, x0, x1, z0, z1) {
       const i = z * W + x;
       data.H[i] = FLOOR;
       pin[i] = 1;
-      data.pathMask[i] = 1;
     }
   }
 }
@@ -612,8 +620,11 @@ export function openGilantreWest(eastleas, hayfield) {
   const pinH = new Uint8Array(W * W);
   borderPin(pinE);
   borderPin(pinH);
+  // The cut and the levelled ground before the bridge are as wide as they were; the road drawn on them is a
+  // road's width, and the two arms run together into the bridge road instead of ending in a square of dirt.
   cutRoad(eastleas, pinE, [[70, 70], [98, 102], [122, 122], [136, 132]], 6, FLOOR);
   fillPad(eastleas, pinE, 116, W - 1, 122, W - 1);
+  markRoad(eastleas, [[70, 70], [98, 102], [120, 123], [131, 137], [138, 141.5], [W - 1, 141.5]]);
   shaveNear(eastleas, pinE);
   for (let x = 0; x < W; x++) {
     hayfield.H[x] = eastleas.H[(W - 1) * W + x];
@@ -622,6 +633,7 @@ export function openGilantreWest(eastleas, hayfield) {
   }
   cutRoad(hayfield, pinH, [[70, 60], [102, 36], [124, 18], [136, 10]], 6, FLOOR);
   fillPad(hayfield, pinH, 116, W - 1, 0, 18);
+  markRoad(hayfield, [[70, 60], [102, 36], [120, 19.5], [131, 6], [138, 2], [W - 1, 2]]);
   shaveNear(hayfield, pinH);
   for (let x = 0; x < W; x++) {
     hayfield.H[x] = eastleas.H[(W - 1) * W + x];
@@ -752,14 +764,20 @@ export function carveGilantre(lands) {
     const base = original.get(land);
     for (let lz = 0; lz < W; lz++) {
       for (let lx = 0; lx < W; lx++) {
-        if (locked(land.kind, lx, lz)) continue;
         const dx = land.x0 + lx + 0.5 - CX;
         const dz = land.z0 + lz + 0.5 - CZ;
         const hit = tagAt(dx, dz, Math.hypot(dx, dz), base[lz * W + lx]);
         if (!hit) continue;
         const i = lz * W + lx;
+        if (locked(land.kind, lx, lz)) {
+          // A stitched border keeps its height, but the road still crosses it: without this the west road has
+          // a strip of grass across it at the tile seam.
+          if (hit.tag === 'path') paintCell(data, i, 'path');
+          continue;
+        }
         data.H[i] = hit.h;
-        paintCell(data, i, hit.tag);
+        // A road laid across the plaza's grass verge stays a road.
+        paintCell(data, i, hit.tag === 'grass' && data.pathMask[i] ? 'path' : hit.tag);
         touched.get(land)[i] = hit.tag === 'water' ? 2 : 1;
       }
     }

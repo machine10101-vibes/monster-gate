@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { VoxelModel, RNG, hash3, mix } from '../engine/voxel.js';
 import { bundle, cyl, blob, J, buildCrystal, buildRock, buildMushroom, buildOrcBones, buildPot } from './models.js';
 import { worldSeconds, CLOUD_WRAP_S } from './worldClock.js';
+import { buildSculptedRock } from './rockSculpt.js';
 
 /*
  * The life of the instances: what makes a den feel lived in, besides its own build. Every den gets, in its own
@@ -132,6 +133,15 @@ export const INSTANCE_THEMES = {
     wallRate: 0.22, clutterRate: 0.04, hoard: true,
     motes: { style: FALL, color: 0xb9aea2, density: 0.35, size: 0.08, span: 7, speed: 0.22, additive: false },
   },
+  sobekar: {
+    sigil: { r: 3.4, color: 0x7ae8c8 },
+    // The basin is already thick with fern, bone and water: a lighter hand here.
+    rock: [0x4a4034, 0x9a8a6a],
+    wall: ['mush:brown', 'rock', 'bones'],
+    clutter: ['bones', 'pebbles'],
+    wallRate: 0.07, clutterRate: 0.012, hoard: true,
+    motes: { style: DRIFT, color: 0xd8ffb0, density: 0.25, size: 0.1, span: 4, speed: 0.3, additive: true },
+  },
   deeps: {
     life: [['bat', 16]],
     rock: [0x2a2a30, 0x6c6c78],
@@ -233,16 +243,9 @@ function buildCandles(seed) {
   return bundle([[M, 0.07, 5, 0, 5]]);
 }
 
-/** A rock with glowing cracks: cooling lava. */
-function buildMagmaRock(seed) {
-  const M = new VoxelModel(16, 10, 16);
-  blob(M, 8, 2.5, 8, 6, 3.6, 6, (x, y, z) => {
-    const crack = hash3(x >> 1, y, z >> 1, seed + 3) > 0.78;
-    return crack ? null : J(mix(0x1a1412, 0x3a2a24, hash3(x, y, z, seed)), x, y, z, seed, 0.05);
-  }, seed, 0.4);
-  // The cracks glow from inside.
-  blob(M, 8, 2.2, 8, 4.6, 2.6, 4.6, (x, y, z) => (M.has(x, y, z) ? null : mix(0xff5a1a, 0xffb347, hash3(x, y, z, seed + 1))), seed + 1, 0.3, true);
-  return bundle([[M, 0.08, 8, 0, 8]]);
+/** A rock with glowing cracks: cooling lava, its black crust broken into blocks. */
+export function buildMagmaRock(seed) {
+  return buildSculptedRock({ seed, shape: ['slab', 'boulder', 'rubble'][Math.abs(seed | 0) % 3], w: 0.96, d: 0.96, h: 0.48, vox: 0.0625, look: 'magma' });
 }
 
 /** Branching coral, pink, orange or sea-green. */

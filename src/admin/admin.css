@@ -1129,6 +1129,42 @@ select.ed-in { appearance: auto; }
   .ed { height: 100%; }
 }
 
+/* Airdrop (accounts tab): accounts, their characters, items, then send. */
+.airdrop-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; padding: 12px 14px; }
+.airdrop-bar b { display: block; color: var(--rs-gold-pale); font: 12px var(--font-px); }
+.airdrop-bar small { color: var(--mg-muted); font-size: 13px; }
+.airdrop-bar .act { width: auto; flex: none; min-height: 40px; padding: 0 16px; }
+.drop .ed-body { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.drop-search { margin-bottom: 8px; }
+.drop-accts { max-height: 46vh; overflow-y: auto; display: grid; gap: 2px; }
+.drop-acct { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 6px; border-radius: 6px; font-size: 14px; overflow-wrap: anywhere; cursor: pointer; }
+.drop-acct.on { background: rgba(237, 200, 116, 0.12); }
+.drop-acct input, .drop-char input { width: 20px; height: 20px; flex: none; accent-color: var(--gl-gold, #e7c56a); }
+.drop-picked { margin-bottom: 10px; border: 1px solid rgba(237, 200, 116, 0.18); border-radius: 6px; padding: 6px; }
+.drop-picked header { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; overflow-wrap: anywhere; }
+.drop-picked header b { color: var(--rs-bone); }
+.drop-char { grid-template-columns: minmax(0, 1fr); gap: 2px; cursor: pointer; }
+.drop-char span { display: flex; align-items: center; gap: 8px; }
+.drop-char small { color: var(--mg-muted); font-size: 12px; padding-left: 28px; }
+.drop-char small.drop-over { color: #f0c060; }
+.drop .ed-row:not(.drop-char) { grid-template-columns: minmax(0, 1fr) 96px 36px; }
+.drop-add { flex-wrap: wrap; }
+.drop-opts { flex: none; width: 100%; max-height: 240px; overflow-y: auto; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 6px; -webkit-overflow-scrolling: touch; }
+.drop-opt { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 6px 12px; text-align: left; background: transparent; border: 0; border-bottom: 1px solid rgba(255, 255, 255, 0.06); color: inherit; font: inherit; cursor: pointer; }
+.drop-opt small { opacity: 0.6; flex: none; }
+.drop-opt:hover, .drop-opt.on { background: rgba(232, 193, 90, 0.16); }
+.drop-opts .empty, .drop-opts .ed-note { padding: 8px 12px; margin: 0; }
+.drop-add { flex-direction: column; align-items: stretch; }
+/* The search box has a row of its own at full width: it can never be squeezed out beside the other controls. */
+.drop-find { display: flex; flex-direction: column; gap: 4px; width: 100%; font-size: 12px; color: var(--rs-gold-pale, #f3dc9c); }
+.drop-find input[data-drop-name] { display: block; width: 100%; min-height: 44px; font-size: 16px; }
+.drop-addrow { display: flex; align-items: center; gap: 8px; width: 100%; }
+.drop-picked-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; font-size: 13px; }
+.drop-picked-name small { opacity: 0.7; }
+.drop-add .drop-n { flex: 0 0 84px; width: 84px; }
+.drop-result p { margin: 0 0 6px; }
+@media (max-width: 1000px) { .drop .ed-body { grid-template-columns: minmax(0, 1fr); } }
+
 /* Referral payouts owed (subscriptions tab) */
 .payout-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; align-items: center; }
 .payout-row span { grid-column: 1 / -1; overflow-wrap: anywhere; }

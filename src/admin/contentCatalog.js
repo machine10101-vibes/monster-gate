@@ -30,6 +30,7 @@ import { VELTHRA_DEN } from '../data/velthraDen.js';
 import { SKYREND_DEN } from '../data/skyrendDen.js';
 import { QUAGMAW_DEN } from '../data/quagmawDen.js';
 import { GRIMTHRESH_DEN } from '../data/grimthreshDen.js';
+import { SOBEKAR_DEN } from '../data/sobekarDen.js';
 import { TIDE_DEN } from '../data/tideDen.js';
 
 export const CATEGORIES = [
@@ -50,6 +51,7 @@ const BOSS_DENS = [
   ['budge', BUDGE_NEST, 'Noreldin'],
   ['varkarn', VARKARN_DEN, 'Noreldin'],
   ['tide', TIDE_DEN, 'Noreldin'],
+  ['sobekar', SOBEKAR_DEN, 'Noreldin'],
   ['darksycle', { name: 'The Darksycle Den', banner: ['Southford', 'The Darksycle Den'] }, 'Noreldin'],
   ['morrow', MORROW_DEN, 'Casindora'],
   ['bellwarden', BELLWARDEN_DEN, 'Casindora'],
@@ -342,9 +344,9 @@ function build() {
     const m = MOUNTS[id];
     add({
       cat: 'mounts', id, name: m.name, group: 'Mounts', thumb: { kind: 'mount', id }, level: m.level ?? null,
-      sub: `Riding ${m.level} · ${Number(m.gold).toLocaleString('en-US')} gold`,
+      sub: m.drop || `Riding ${m.level} · ${Number(m.gold).toLocaleString('en-US')} gold`,
       desc: m.blurb || '',
-      facts: [['Riding level', m.level], ['Speed', m.speed], ['Gold', Number(m.gold).toLocaleString('en-US')], ['Crypto price', m.usd != null ? `$${m.usd}` : '']],
+      facts: [['Riding level', m.level], ['Speed', m.speed], m.drop ? ['Drop', m.drop] : ['Gold', Number(m.gold).toLocaleString('en-US')], ['Crypto price', m.usd != null ? `$${m.usd}` : '']],
     });
   }
   for (const id of PET_ORDER) {

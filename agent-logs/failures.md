@@ -1,5 +1,10 @@
 # Verification failures
 
+### 2026-12-19 08:31 UTC · Volcanum dragon · iteration 2
+
+- Local WebGL smoke via Playwright failed with exit 127, `exec: /usr/lib/chromium/chromium: not found`. The installed launcher pointed to a missing binary. Retried with the available portable Chromium and SwiftShader to verify the actual Three.js materials. The browser drew all 209,656 triangles with no shader or page errors.
+- A preview read raced an unfinished render (`unable to open image 'after-front.png'`). Waited for the renderer to exit, then reviewed the completed image. Check that the render process has finished before reading comparison outputs.
+
 ### 2026-12-16 11:17 UTC · Rune armor · iteration 1
 
 - Tried the first sculpt on the standard torso and the existing metal shield mount. The clearance test reported a minimum Y of -12 instead of -9 in hundredths of a world unit. The guard test reported `gauntlet reaches 0.020617158029042085`.
@@ -2381,3 +2386,116 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Root cause: #656 landed on main between my merge and the PR. It also appended to `agent-logs/progress.md`, so the PR conflicted, and the pull_request workflows do not run on a conflicting PR.
 - Retry reason: merged origin/main again, keeping both log entries; re-ran `npm test` (2208/2208), the build and smoke; pushed.
 - Outcome: CI started on `a5355c01`. Lesson: check the PR's `mergeable_state` right after opening it, not only check-runs.
+
+### 2026-12-18 — Primeval Basin: raptor posts off the gorge path
+- Task: Primeval Basin gate (Sobekar and Sickleclaw Raptors).
+- Iteration: 1/6.
+- Attempted approach: hand-placed guard posts along the gorge in `src/data/sobekarDen.js`.
+- Exact error: `tests/sobekar-den.test.js`: "a raptor post at 2093,1355 is on open ground".
+- Root cause: the posts were laid out by eye and did not follow the carved path.
+- Retry reason: recompute every post against `planSobekarDen().open`.
+- Outcome: all 15 posts sit on open cells; test passes.
+
+### 2026-12-18 — Primeval Basin: quest wording limits
+- Task: Primeval Basin gate quest (`primevalbasin`).
+- Iteration: 2/6.
+- Attempted approach: one long spoken line and a long visit objective.
+- Exact error: `tests/quest-integrity.test.js` failed (a spoken line over 60 words; an objective over 16 words). `tests/dens.test.js` also failed until `basin-in`/`basin-out` were added to its landing list.
+- Root cause: did not check the house limits before writing.
+- Retry reason: split the line, shortened the objective, added the two landing ids.
+- Outcome: both files pass.
+
+### 2026-12-18 — Primeval Basin: flat water, sand-coloured when enraged
+- Task: Primeval Basin den visuals.
+- Iteration: 3/6.
+- Attempted approach: fed `worldSeconds()` straight into the water, falls and light-shaft shader `uTime`.
+- Exact error: no error; browser shots showed a still pool that turned flat tan under the rage tint.
+- Root cause: `worldSeconds()` is about 1.8e9, beyond 32-bit float precision, so the caustic term never changed.
+- Retry reason: wrap the clock to one hour before it reaches the shader and soften the rage tint.
+- Outcome: browser shots show moving caustics, amber when enraged.
+
+### 2026-12-18 — Primeval Basin: wrong `vfx.ring` option
+- Task: Sobekar attack effects.
+- Iteration: 1/6.
+- Attempted approach: `g.vfx.ring(..., { width })`.
+- Exact error: none; rings drew at default thickness.
+- Root cause: the option is `thick`.
+- Retry reason: renamed.
+- Outcome: rings draw as intended.
+
+### 2026-12-18 — Primeval Basin: pinned den list and a shared test log
+- Task: Primeval Basin gate, merged-tree checks.
+- Iteration: 4/6.
+- Attempted approach: full `npm test` while the gear agent ran its own suite.
+- Exact error: first log showed "fail 2" but six `not ok` lines, with locations inside `.claude/worktrees/`. On the clean rerun: `not ok 379 - Oakhollow's Monster Gate is now a rune gate…` (regex over the den list in `world.js`).
+- Root cause: both runs wrote to the same scratch log file, so the first result was mixed. The real failure was a test that pins the den list, which now includes `this.sobekarDen`.
+- Retry reason: rerun with its own log name after the merge; add the new den to the pinned list.
+- Outcome: merged run 2224/2225, then `tests/budge-nest.test.js` passes with the list updated.
+- Reflection (last 10–20 entries): pinned lists in older tests (den list, landing ids, greatsword and trophy counts) have now tripped new-content work several times. Suggestion, for owner approval: add a note to AGENTS.md that new dens, monsters or gear need a grep of `tests/` for pinned lists and counts in the same change.
+
+### 2026-12-18 — Sobekar gear visual pass: details that were built but never seen
+- Task: second visual pass on the Sobekar weapons and armor.
+- Iteration: 1/6 to 3/6.
+- Attempted approach: recolour and retexture the armor, then compare render sheets.
+- Exact error: none thrown. In the renders the knee eyes and toe claws did not appear, and my first new scute texture brought the speckle back on the belt.
+- Root cause: (1) trophy sculpts use 0.01 units against the body's 0.03, so the knee eye at z 12 and the toe claws at z 12–24 sat inside the leg; (2) `riverEye` painted its socket in front of the eye as well as behind it; (3) my scute texture alternated per voxel (a checkerboard).
+- Retry reason: move the sculpts out past the leg surface, keep the socket behind the eye, make the scute lapped rows.
+- Outcome: eyes and claws show; belt and scutes read as lapped plates.
+- Reported by the weapons worktree (fixed there before commit): quiver rim pass repainted the arrow fletchings bone white (limited to the two rim rows); two crossed grip strands read as a checkerboard (one strand); claws and quills read pale because the light colour covered most of the surface (coloured by position along the claw; russet shafts).
+- Reflection (last 10–20 entries): three of the recent entries are "a detail was built but not visible, or a texture read as noise". Suggestion, for owner approval: add to the team workflow that new gear is judged from close-up render sheets (front, side, back) before the first commit, not from small catalogue tiles.
+
+## 2026-12-18 15:33 UTC — Battle Raptor checks
+
+- Iteration 1. Partial workspace refresh returned "Cannot read properties of undefined (reading 'replace')" and Vite reported "setLedgerSkills is not exported" from the older ledger. Restored source and shared modules from the Saurian Gate branch. Build passed.
+- Iteration 2. World test reported "World persist must expose listFriends / requestFriend / acceptFriend / declineFriend / removeFriend". Isolated the loot test from social services with a stub. The 0.5% boundary and grant passed. Render inspection found floating reins, fixed by attaching them at the raptor pommel.
+- Iteration 3. "the card names the one token and the count left" failed after reordering the price expression. Kept the token condition first. ENOENT for README.md and PROTOCOL.md and ERR_MODULE_NOT_FOUND for tools/progression-audit.mjs were incomplete local checkout issues. Restored all three for verification. All affected files passed on rerun.
+- Iteration 4. "Cannot find package '@supabase/supabase-js'" in persistence tests. Installed locked persistence dependencies locally and all 62 passed.
+- Iteration 5. "/usr/lib/chromium/chromium: not found" from the system launcher. Used a temporary standalone Chromium. Local Vite rejected two font requests from the linked dependency folder.
+- Reflection after reviewing recent failures. Before the next partial checkout run, check the presence of protocol docs, audit tools, shared functions, and test dependencies in one preflight.
+- Iteration 6. The reused local probe stopped on an unrelated heldKind === titaniumdagger assertion after the attack succeeded. Retested with the starter kit. Local Chromium passed movement, evade, attack, whistle redemption, direct mount and dismount, rider pose and village quest progress with Mira from step 0 to 1.
+
+### 2026-12-18 16:47 UTC — Release log PR #663: merge conflict, CI never started
+- Task: merge and publish the Primeval Basin release log (PR #663).
+- Iteration: 1/6 (opened), 2/6 (rebased and merged).
+- Attempted approach: fetch main, rebase the log branch (up to date at `9f9f4c15`), run build, client and server tests, smoke and quest check, then open the PR at 16:35:15 UTC and poll its check runs.
+- Exact error: for about 10 minutes the PR's only check run was `Supabase Preview=completed/skipped`; `test-and-build` and `verify` never appeared. `gh api repos/machine10101-vibes/monster-gate/pulls/663` then gave `mergeable: false`, `mergeable_state: dirty`. Rebasing onto the new main: `CONFLICT (content): Merge conflict in agent-logs/progress.md` (`Could not apply 5d3a9e26... Log the Primeval Basin release`).
+- Root cause: another session pushed the Battle Raptor merge (`02d33f42`) to main at 16:32:28 UTC, while my local checks were running between the fetch and opening the PR. Both changes appended an entry at the end of `agent-logs/progress.md`. "Verify pull requests" runs on `pull_request`, and GitHub does not run it for a PR that cannot be merged, so no check was ever queued. My wait loop only looked for check names, not for `mergeable_state`, so it took 10 minutes to notice.
+- Retry reason: the conflict was only two appended log entries. Rebased onto `02d33f42`, kept both entries (mine first, since it came first and refers to the entries above it), added one line that the Battle Raptor build is live. Main's code had changed, so I re-ran all the checks.
+- Outcome: build ok; `npm test` 2228/2228; `cd server && npm test` 282/282; smoke ok; quest check exit 0. PR checks test-and-build and verify succeeded; squash-merged as `82852579`; Pages and World 1 production verification succeeded on the merge commit.
+- Reflection (last 10–20 entries): this is the second time parallel sessions collided on main (see the full-bag rule entry of the same week). The habit to keep: fetch main again just before opening a PR, and when a PR's checks have not appeared within a minute or two, read its `mergeable_state` before waiting longer. Not three similar failures yet, so no new rule is proposed.
+- Owner decision, 2026-12-19: both suggestions from the two entries above (grep `tests/` for pinned lists when adding content; judge new gear from close-up render sheets before the first commit) were approved and applied to `AGENTS.md` and `agent-logs/team-workflow.md`.
+
+### 2026-12-19 — Scenery rocks rebuilt in the ore-rock style (rockSculpt.js)
+- Task: rework every placed rock and boulder to the detail and style of the mining ore rocks, in several shapes.
+- Iteration 2. Attempted approach: a fitting pass that lays a shape's crags out, measures how far they reach, and rescales to the old rock's width, depth and height. Exact error (seen in the render sheet, no exception): the standing stone of `buildRock(11, true)` and `buildSnowRock(11, true)` came out as a stick three voxels wide on a flat mound. Root cause: the pillar's lean was a fixed slope, so its tip moved out with the height, not the footprint; the measured width never came down when the width was scaled, and three passes of the fit shrank the width to the floor of the clamp. Retry reason: make every offset in a shape a fraction of the footprint (lean = 0.3 of the half-width), and hold the fit to 0.8–1.7 of the size asked for. Outcome: the stone stands 0.79 × 1.21 × 1.29 m (old boulder 1.00 × 1.25 × 1.13).
+- Iteration 3. Snow and moss were put on every voxel with open air above; on a stepped slope that is every step, so the caps hid the facets and the moss read as speckle. Now they lie only where at least two (moss, snow dusting) or three (deep snow, tufts) of the four neighbours are tops at the same height. Sandstone "wind ledges" with gaps left in the groove read as pock marks; the groove is now unbroken and only cut on the massive shapes.
+- Iteration 4. The first `npm test` was started with a shell `&` inside a tool call and its log stopped at test 1831 with no summary (the job did not survive the call). Rerun as a tracked background task.
+- Reflection: all three visual faults were caught only in close-up sheets from two angles, as the new render-sheet rule expects. No new rule proposed.
+
+### 2026-12-19 — Terrain audit and fix pass (both continents)
+- Task: audit and fix roads, water, trees and rocks on Noreldin and Casindora.
+- Iteration 1 (2026-12-19T03:10Z). `node tools/terrain-audit.mjs` failed: `Cannot find package 'three'`. Root cause: `node_modules` absent in a fresh container. Retry: `npm ci`, then rerun. Outcome: passed.
+- Iteration 2. Brook meander applied per sample at ±1.5 was invisible in the render; the trail drift read as jagged. Root cause: displacement tied to sample index, and too high a frequency. Retry: meander by distance along the brook (±2.8), lower drift frequencies. Outcome: fixed, seen in the audit picture.
+- Iteration 3 (2026-12-19T05:40Z). After ring roads were made to follow their ground and bend through their points, `npm test` gave 2224/2228. Exact errors: `icewind steepest step 1.5` (east-coast), `rimewood→rimewood: road at 624,-366` (north-forest), `greenbowl: 189 road cells cut off` (peninsula-coast), `glassroad/silverrunWest first terrain gradients match` (silverrun-terrain).
+  - Root causes: (a) two tests sampled the straight line between a road's authored points, which the bending road no longer lies on; (b) Greenbowl's road, no longer held at its starting height, climbed onto a mesa above the 8.6 walkable cap; (c) my first rewrite of the seam blend eased the first cell by a different weight each side after rounding.
+  - Retry: (a) the tests now walk the road itself over paved cells with `tools/road-walk.mjs` (a stricter check: paved, walkable, no long way round); (b) ring roads are capped at height 8 and cut through higher ground; (c) the shared slope is a whole half-block step or none.
+  - Outcome: `npm test` 2228/2228.
+- Iteration 4. Casindora river bends moved river water off `fish_cas_13`'s bank (`standY 16.76 vs ground 17.18`). Root cause: fishing spots are fixed world points found from the old river lines. Retry: rivers keep their drawn course within 14 cells of a river or estuary fishing spot and ease into their bends by 64. Outcome: Casindora tests 27/27.
+- Reflection (latest 20 entries): three of this pass's faults (a road that never left its starting height, a seam blend drawing ridges, a climb trail walled off at the summit) had shipped because no check looked at whole-land terrain; the tests pinned sampled points. Suggestion for approval, not applied: add `node tools/terrain-audit.mjs --json` to the verification commands in `AGENTS.md` for any change under `src/world/`, failing on unwalkable road steps, roads that stop at a border and ground that does not meet.
+
+## 2026-12-19 — Airdrop item search box missing on the owner's phone (second report)
+- Task: admin airdrop item search box. Iteration: 2.
+- Attempted approach (iteration 1, PR #671): gave the box its own full-width row, on the guess that it was squeezed out of the shared row.
+- Exact error: owner's screenshot (Brave, Android) after #671 shows the "Search items" label with no input under it.
+- Root cause: Brave's built-in ad blocker uses EasyList, whose generic hide list has `##[data-ad-name]` (and `##.ad-result`). The search box carried `data-ad-name`, so it was hidden on any browser with EasyList. Headless Chromium has no ad blocker, so every earlier check showed the box.
+- Retry reason: the first fix treated layout, not the cause; reproduced by applying EasyList's generic hide rules in Playwright (old code: 1 element hidden; renamed code: 0).
+- Outcome: all airdrop `ad-` classes and `data-ad-*` attributes renamed to `drop-` / `data-drop-*`.
+- Lesson: in admin and game UI, never name classes, ids or data attributes with an `ad`/`ads` prefix (e.g. `ad-`, `data-ad-`); ad blockers hide them.
+
+### 2026-12-19 09:01 UTC — iPad landing: Gate with no loader
+- Task: find and fix why the landing page on an iPad shows the pulsing Gate with no loading bar and does not load.
+- Iteration 1. Attempted approach: look for Safari-only failures (syntax in the landing bundle, content-blocker rules, World 1 client errors). Exact result: none found (no lookbehind, no newer methods; 0 of 106 URLs matched three blocker lists; no log lines). Root cause of the dead end: the fault is not in the browser but in what the page asks for. Retry reason: compare the page's file names across the last 10 publishes. Outcome: styles keep their names, scripts change every publish and old files are deleted; reproduced with the previous publish's `index.html` on the current files: `404 /assets/index-C0_SXg5S.js`, `cloud-C9H4IlUD.js`, `visit-DD8mi3EG.js`, Gate drawn, no loader.
+- Iteration 2. Exact error: `page.screenshot: Timeout 30000ms exceeded` in the browser check, and two failing checks. Root cause: software rendering of the 3D tour makes screenshots slow; my check counted the guard's own page refetch as a reload, and expected a route delay to hold the script back (it did not). Retry reason: 120 s screenshot timeout, count `?fresh=` loads, prove "bar before script" with scripts off. Outcome: all passed.
+- Iteration 3. Exact error: publish sandbox `fatal: '../origin.git' does not appear to be a git repository`; then republishing the same build dropped the previous build's files. Root cause: a relative remote path seen from the worktree (sandbox only); the step treated "same build again" as a new build. Retry reason: absolute path; when the build's file list equals the published one, keep what is there. Outcome: four publishes keep two builds each; a repeat makes no commit.
+- Iteration 4. Exact error: `not ok 962 - while the tour loads, the Gate holds still on black…`: `The input did not match the regular expression /\.hero-loadgate\{display:none\}/`. Root cause: I merged the loader into the Gate's inline style rule, which an existing test pins. Retry reason: keep the rule as it was and add the loader's own beside it. Outcome: 2247/2247.
+- Reflection (last 10–20 entries): no three similar failures. One habit worth keeping: when a page "does not load" on one device, check what the stored copy of the page asks for against what the server still has, before looking for browser differences.

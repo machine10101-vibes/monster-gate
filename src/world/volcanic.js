@@ -37,7 +37,8 @@ export const VOLCANIC_SPECS = {
     keep: { kind: 'holy', cx: 72, cz: 72, theta: Math.PI / 2 },
     knolls: [[24, 24, 8, 3], [120, 22, 8, 3.2], [124, 124, 7, 2.4]],
     lava: [[18, 114, 6]],
-    roads: [[[143, 72], [112, 72]]],
+    // The north road comes down from Cinderfall and round the castle's corner to the east gate.
+    roads: [[[143, 72], [112, 72]], [[72, 0], [98, 14], [118, 38], [119, 60], [112, 72]]],
     dress: { ash: 10, thorns: 8, blooms: 10, spires: 3, rocks: 18, boulders: 5, mounds: 12, vents: 0, logs: 2, bones: 0 },
     avenue: { kind: 'holy' },
   },

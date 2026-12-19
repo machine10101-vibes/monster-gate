@@ -1,3 +1,4 @@
+import { MOUNTS } from '../data/mounts.js';
 import { GEAR, MATERIAL_ORDER, MATERIALS, SLOT_LABEL, isToolGear, setById } from '../data/catalog.js';
 import { buryXp } from '../data/skillXp.js';
 import { STYLE_LABEL } from '../data/skills.js';
@@ -98,6 +99,15 @@ export function mountBag(body, game, options = {}) {
     capacity.setAttribute('aria-label', 'Bag capacity');
     capacity.style.width = '100%';
     root.appendChild(capacity);
+    const over = game.progress.bagSlotsUsed() - BAG_SLOTS;
+    if (over > 0) {
+      // An airdrop from the guild master lands even in a full bag; the bag stays 40 slots and fills again as room is made.
+      const note = document.createElement('p');
+      note.className = 'bag-over';
+      note.setAttribute('role', 'status');
+      note.textContent = `${over} slot${over === 1 ? '' : 's'} over the bag's ${BAG_SLOTS}. Nothing is lost: put items away or use them to pick up anything new.`;
+      root.appendChild(note);
+    }
     const hint = document.createElement('p');
     hint.className = 'bag-hint';
     hint.textContent = assignSlot == null ? 'Click an item to use, equip or drop it. Hover over it to read its details.' : `Choose an item to place in hotbar slot ${assignSlot + 1}.`;
@@ -529,6 +539,16 @@ function collect(game) {
         { label: 'Eat', run: (paint) => { if (game.eatGood(id)) paint(); } },
         { label: 'Cook', run: (paint) => { if (game.cookFish(id)) game.hud.closePanel(); else paint(); } },
       ];
+    } else if (g.mount) {
+      sub = game.progress.ownsMount(g.mount) ? 'Already in your stable.' : g.desc;
+      if (!game.progress.ownsMount(g.mount)) {
+        action = 'Unlock mount';
+        run = (paint) => {
+          if (!game.progress.unlockMount(id)) return;
+          game.hud.toast(`${MOUNTS[g.mount].name} unlocked! Choose it at the Gilantre stable.`, 3200);
+          paint();
+        };
+      }
     } else if (g.bury) {
       sub = `Bury bones to train Spirit: ${buryXp(game.progress?.level?.('spirit'))} experience each at your Spirit level. You have ${total}.`;
       actions = [
@@ -634,3 +654,4 @@ function collect(game) {
 
   return { carried, tools, goods, gear, parts };
 }
+
