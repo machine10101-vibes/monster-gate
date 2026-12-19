@@ -5984,3 +5984,25 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - Verification (touch Android emulation, DPR 2): nothing spills out of the window sideways at 1000×450, 844×390, 740×360, 667×375, 390×844 and 360×740. On its side the panel body scrolls at most 13px (was 723 vs 364 at 1000×450, with the list and detail cut off below the filters). Screenshots checked by eye.
 - `npm test` 2339/2339, `npm run build` ok, server tests 291/291, `node server/scripts/smoke.mjs` ok.
 - Not merged or published yet: waiting for the owner's say-so.
+## 2026-12-19 — Release: Orc Warrior and Orc Warlock item drops (#709)
+- Owner said "Merge publish and deploy if necessary".
+- Main moved three times while the checks ran (#704/#706, #707/#710, #705/#711/#712), so the branch was merged with main four times; each time only `agent-logs/progress.md` conflicted (new entries at the end, both kept). After the last merge: `npm test` 2322/2322 on the earlier round and 2332 pass on the last, build ok, smoke ok.
+- PR #709: `test-and-build` and `verify` passed on the final head. Squash-merged as `1551eca4`.
+- On main: "Build and publish GitHub Pages" run 50501005133 and "World 1 production verification" run 50501005167 passed.
+- Database: migration `world_reward_orc_warband_gear` applied to the Supabase project (no newer migration touched `grant_world_reward`; the only newer one applied was `exchange_belt_potions`, unrelated). It adds `orcgreataxe` and `felskullstaff` to the gear World 1 may grant.
+- World 1: Render deploy `dep-dcj9n7uq1p3s73fng9b0` on `d9ad4a37` (includes `1551eca4`) is live; `/healthz` reports build `d9ad4a3776b6`.
+- No edge function change.
+- Not checked live: a real drop on World 1 (1% weapon rolls, so a live check needs many kills), and monstergate.online itself (not reachable from this session).
+
+## 2026-12-19 — Fishing vessel PR #684 closed without merging
+- Request: "Merge and publish the fishing vessel PR updated if necessary". Outcome: closed, not merged, at the owner's decision. Supersedes the "#684 is still open" follow-up in the release note for #705.
+- What #684 was: a voxel trawler (`src/world/fishingVessel.js`) for the charter boat, the Windward Haven moored boats and the crossing, written before #693 and #704 were on main (branch `claude/fishing-vessel-model-1797677517`, last head `978c09ec`; CI had been green, 2275/2275 tests, build and smoke ok).
+- Why it was not merged:
+  - Main had since gained its own fleet for the same three places: #693 (Windward fishing cutters, charter vessel, piers; `src/world/windwardModels.js`, `tests/windward-fleet.test.js`) and #704 (rowboats and Pirate Shore piers at full detail).
+  - A trial merge of main into the branch conflicted in `src/world/fishingCharterDen.js` (1 block), `src/world/fishingVillage.js` (3) and `src/world/voyageStage.js` (2). The two designs differ (main: a 47 m vessel with its own walkable-deck data and lamps; #684: a 44 m trawler with a 10 × 29 m deck), so either side winning would have replaced the other's work. `agent-logs/progress.md` merged without a conflict that time.
+  - Side-by-side screenshots (main's `agent-logs/windward-shots/` against #684's `agent-logs/vessel-shots/`; different camera angles, shot by different sessions) showed main's boats as the more detailed: rigging, nets, ladders and full piers, where #684's boats sat on the old plain piers.
+  - The question went to the owner, with the images, with three options: close #684, merge it over main's boats, or leave it open. The owner chose to close it.
+- Done: a comment on the PR saying why, then the PR closed. The merge was aborted with nothing committed. No code change, no deploy, no World 1 or edge function change.
+- Left in place: the branch on GitHub, with the model and `agent-logs/vessel-shots/`, in case a piece is wanted later.
+- Not done: the comparison images were shown in chat and are not committed.
+- Also checked at the same time: #705 (animation pass) changed only `src/entities/{attackCombos,hunterArms,hunterFeet,player,skillPoses}.js`, and nothing under `server/` or `supabase/` imports them, so no World 1 or edge function deploy was due for it.
