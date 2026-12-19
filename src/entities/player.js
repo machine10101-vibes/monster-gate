@@ -10,7 +10,7 @@ import { SpringSet, smooth01 } from '../engine/motion.js';
 import { skillMods } from '../systems/skillcast.js';
 import { SKILLFX, meleeSwing } from '../systems/skillfx.js';
 import { actorEvents } from '../engine/sparkDice.js';
-import { armGripOffset, bowCarryDip, braceCrossbow, braceSpear, carryAxe, carryBow, carryScythe, carryStaff, clearAttackGrip, guardLongWeapon, pullLeadGrip, reachCarried, seatCarried, settleCarried, solveArm, supportGripZ, bladeProfile, trailGreatsword, AXE_CARRY_GRIP, CROSSBOW_STANCE_YAW, SCYTHE_CARRY_GRIP, STAFF_CARRY_GRIP, STAFF_CAST_GRIP, GREATSWORD_STANCE_YAW, SPEAR_STANCE_YAW, SUPPORT_FAMILIES } from './hunterArms.js';
+import { armGripOffset, bowCarryDip, braceCrossbow, braceSpear, carryAxe, carryBow, carryScythe, carryStaff, clearAttackGrip, clearFreeHand, clearStaffShaft, guardLongWeapon, pullLeadGrip, reachCarried, seatCarried, settleCarried, solveArm, supportGripZ, bladeProfile, trailGreatsword, AXE_CARRY_GRIP, CROSSBOW_STANCE_YAW, SCYTHE_CARRY_GRIP, STAFF_CARRY_GRIP, STAFF_CAST_GRIP, GREATSWORD_STANCE_YAW, SPEAR_STANCE_YAW, SUPPORT_FAMILIES } from './hunterArms.js';
 import { weaponFamily, isTwoHandedFamily, swingReaches } from './weaponCombat.js';
 import { rollMeleeDamage } from './combatMath.js';
 import { comboStyle, comboStep, sampleStep, stepLunge } from './attackCombos.js';
@@ -18,6 +18,7 @@ import { skillPose, samplePose, sampleCycle } from './skillPoses.js';
 import { WORK_HOLD_S, WORK_REFRESH_S, aimWork, isWorkAnim, tickWorkFx } from '../systems/craftWork.js';
 import { disenchantGradeOf, tickDisenchantFx } from '../systems/disenchantFx.js';
 import { gait, gaitRate } from './hunterGait.js';
+import { THIGH_LEVEL, footBox, legDrop, plantFeet, standAnkle } from './hunterFeet.js';
 import { READY_ELBOW, RELAXED_ELBOW, standingCrouch, swingElbowFloor, swingExtension, supportReach } from './hunterElbows.js';
 import { agilitySpeed, mitigatedDamage } from '../data/combatStats.js';
 import { scaleHeal } from '../data/healing.js';
@@ -402,6 +403,7 @@ export class Player {
       g.traverse((o) => (o.castShadow = !o.userData.noShadow));
       // Measure in the model's own frame, before it joins the hand.
       gripBox.setFromObject(g);
+      this.heldBox = gripBox.clone();
       this.gripZ = supportGripZ(weaponFamily({ kind: 'melee' }, kind), gripBox);
       this.heldTipZ = gripBox.max.z;
       this.heldFootZ = gripBox.min.z;
@@ -1561,12 +1563,17 @@ export class Player {
     if (!m.wristR || !m.ankleL) return;
     const sp = this.sp;
     const busy = this.state === 'roll' || this.state === 'dead';
+    const plantW = this.plantW || 0;
     const foot = (leg, knee, key) => {
       if (busy) return sp.step(key, this.state === 'roll' ? 0.45 : 0.2, dt, 18, 0.8);
       const flat = -(leg.rotation.x + knee.rotation.x);
       const lift = Math.max(0, knee.rotation.x - 0.25);
       const reach = moving ? Math.max(0, -leg.rotation.x) : 0;
-      return sp.step(key, clamp(flat + lift * 0.45 - reach * 0.35, -0.75, 0.9), dt, 26, 0.8);
+      const stride = clamp(flat + lift * 0.45 - reach * 0.35, -0.75, 0.9);
+      // Planted, the sole stays flat on the floor and only a shin leaning far over the foot lifts the heel. The thigh
+      // and knee are already smoothed, so a planted ankle follows them exactly and the sole never lags off the floor.
+      const stand = standAnkle(leg.rotation.x, knee.rotation.x);
+      return lerp(sp.step(key, lerp(stride, stand, plantW), dt, 26, 0.8), stand, plantW);
     };
     m.ankleL.rotation.x = foot(m.legL, m.kneeL, 'ankleL');
     m.ankleR.rotation.x = foot(m.legR, m.kneeR, 'ankleR');
@@ -1669,6 +1676,8 @@ export class Player {
     const drawW = shot ? clamp((shot.dw || 0) * shot.w, 0, 1) : free && ranged ? clamp(k.dw || 0, 0, 1) : 0;
     this.pivot.updateMatrixWorld(true);
     if (aimW > 0.01 && fam !== 'crossbow') this.aimArm(bowStep, aimW);
+    // A skill worked with anything but a bow or crossbow (which keep their own line, above).
+    const castWork = !!cast && !shot && fam !== 'bow' && fam !== 'crossbow';
     if (fam === 'spear' && free) {
       const extension = k ? clamp((-k.aR - 0.65) / 0.93, 0, 1) : 0;
       braceSpear(m, this.levelPitch + (k ? 0 : 0.27), extension, this.ikW);
@@ -1697,18 +1706,29 @@ export class Player {
         } else {
           this.levelWeapon();
           if (this.ikW > 0.01) this.pullLeadArm();
-          if (free && step) {
-            clearAttackGrip(m, this.gripZ ?? -0.18, this.ikW > 0.6);
+          // A spell is worked out in front of the body, so the weapon fist is kept out of the chest as in a swing.
+          const staffWork = fam === 'staff' && (castWork || (free && step)) && m.heldSlot.children[0];
+          if ((free && step) || castWork) {
+            // For a spell the staff's line is kept by clearStaffShaft below, which holds its head up; only the fist is moved here.
+            const twoGrips = this.ikW > 0.6 && !(staffWork && castWork);
+            clearAttackGrip(m, this.gripZ ?? -0.18, twoGrips);
             // Clearing the chest can carry the second grip back out of reach; draw it in again so the support elbow stays bent.
             if (this.ikW > 0.01) {
               this.pullLeadArm();
-              clearAttackGrip(m, this.gripZ ?? -0.18, this.ikW > 0.6);
+              clearAttackGrip(m, this.gripZ ?? -0.18, twoGrips);
             }
+          }
+          // ...and the shaft below the fist goes past the hip, not back through the body.
+          if (staffWork) {
+            const slid = staffWork.position.z;
+            clearStaffShaft(m, (this.heldFootZ ?? 0) + slid, (this.heldTipZ || 1.9) + slid, this.ikW > 0.6 ? this.gripZ ?? null : null);
           }
         }
       }
       if (fam === 'bow') this.carryBowAtRest(dt, free);
       if (!trailing && this.ikW > 0.01) this.placeSupportHand(this.ikW);
+      // The off hand, free through a cast or a swing (guarding, working a trick, drawing the cloak), keeps out of it too.
+      if ((castWork || (free && step)) && this.ikW < 0.05 && fam !== 'bow' && fam !== 'crossbow' && !this.shielding) clearFreeHand(m);
     }
     // A carried scythe slides through the fist to its middle; for a swing the hands go back to the foot of the haft.
     const scythe = fam === 'scythe' ? m.heldSlot.children[0] : null;
@@ -1732,6 +1752,8 @@ export class Player {
       const floor = this.obj.position.y + STAFF_FOOT_CLEAR;
       if (footAt.y < floor && rise > 0.2) staff.position.z = Math.min(-foot, staff.position.z + (floor - footAt.y) / rise);
     }
+    // Any other weapon swung or worked through a skill meets the ground instead of sinking into it.
+    if ((step || castWork) && !staff && fam !== 'bow' && fam !== 'crossbow' && !this.mountModel && this.keepHeldOffFloor() && this.ikW > 0.01) this.placeSupportHand(this.ikW);
     if (drawW > 0.01) this.placeDrawHand(bowK, bowStep, drawW);
     this.updateBowRig(shot || (ranged ? k : null), bowStep, drawW);
     if (this.stow) reachCarried(m, this.stow.grip, this.stow.w);
@@ -1809,6 +1831,45 @@ export class Player {
     const want = this.pivot.getWorldQuaternion(LV_Q2).multiply(LV_Q3.setFromEuler(LV_E.set(this.levelPitch || 0, this.levelYaw || 0, gripRoll(this.heldKind) + (this.levelRoll || 0), 'YXZ')));
     m.heldSlot.quaternion.slerp(parent.multiply(want), Math.min(1, w));
     m.heldSlot.updateMatrixWorld(true);
+  }
+
+  /**
+   * Turn the held weapon up at the wrist, as little as it takes, so its lowest corner stays above the ground under
+   * the hunter: a blade or hammer driven down stops on the ground. Returns whether it turned.
+   */
+  keepHeldOffFloor() {
+    const box = this.heldBox;
+    const m = this.model;
+    if (!box || !m.heldSlot.children.length) return false;
+    const floor = this.obj.position.y + HELD_FLOOR_CLEAR;
+    let turned = false;
+    for (let pass = 0; pass < 3; pass++) {
+      m.heldSlot.updateWorldMatrix(true, false);
+      const grip = m.heldSlot.getWorldPosition(FLOOR_GRIP);
+      let low = floor;
+      for (let i = 0; i < 8; i++) {
+        const c = m.heldSlot.localToWorld(FLOOR_CORNER.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z));
+        if (c.y < low) {
+          low = c.y;
+          FLOOR_LOW.copy(c);
+        }
+      }
+      if (low >= floor) break;
+      const r = FLOOR_LOW.sub(grip);
+      const len = r.length();
+      if (len < 1e-4) break;
+      const lift = Math.asin(clamp((floor - grip.y) / len, -1, 1)) - Math.asin(clamp(r.y / len, -1, 1));
+      if (lift <= 0) break;
+      // About the level line square to the low end, which turns that end straight up.
+      FLOOR_AXIS.set(-r.z, 0, r.x);
+      if (FLOOR_AXIS.lengthSq() < 1e-8) FLOOR_AXIS.set(1, 0, 0).applyQuaternion(this.pivot.quaternion);
+      FLOOR_TURN.setFromAxisAngle(FLOOR_AXIS.normalize(), lift + 0.005);
+      m.heldSlot.getWorldQuaternion(FLOOR_ROT).premultiply(FLOOR_TURN);
+      m.heldSlot.quaternion.copy(m.hand.getWorldQuaternion(LV_Q1).invert().multiply(FLOOR_ROT));
+      turned = true;
+    }
+    if (turned) m.heldSlot.updateMatrixWorld(true);
+    return turned;
   }
 
   /** Pin the left hand to the weapon's second grip. */
@@ -2760,6 +2821,30 @@ export class Player {
     m.legR.rotation.z = sp.step('legRz', legRz, dt, legW * 0.7, 0.8);
     m.legL.position.y = 0;
     m.legR.position.y = 0;
+    // Standing, casting or swinging, both feet stay on the floor whatever the stance (hunterFeet.js): the hip stands on
+    // the longer leg and the other knee straightens or bends until its foot is down too. Walking keeps its gait; a
+    // hop, a leap or a roll leaves the ground.
+    const bodyRoll = this.pivot.rotation.z + (tilt * 0.4 - this.pivot.rotation.z) * Math.min(1, dt * 10);
+    const hopNow = pivotY - 0.55 + atkHop;
+    const grounded = !riding && !airborne && this.state !== 'roll' && this.state !== 'dead';
+    const plantW = grounded ? (this.state === 'attack' ? 1 : 1 - Math.min(1, mv * 1.5)) * (1 - smooth01(clamp((hopNow - 0.015) / 0.08, 0, 1))) : 0;
+    const rollTan = Math.tan(bodyRoll);
+    const floorOff = (leg) => (leg.position.x + m.hip.position.x) * rollTan;
+    if (plantW > 0.001) {
+      // A deep crouch on top of a lunge would swing the front thigh up past level, the knee at the chest: standing,
+      // a thigh comes no higher than level with the hip, and the knees are worked out from the floor.
+      m.legL.rotation.x = lerp(m.legL.rotation.x, Math.max(m.legL.rotation.x, THIGH_LEVEL), plantW);
+      m.legR.rotation.x = lerp(m.legR.rotation.x, Math.max(m.legR.rotation.x, THIGH_LEVEL), plantW);
+      // The idle breath is taken in the knees, not by lifting the feet off the floor.
+      const dip = Math.max(0, 0.012 * idle - bobExtra) * 0.5;
+      const sol = plantFeet(m, [
+        { th: m.legL.rotation.x, k: m.kneeL.rotation.x, z: m.legL.rotation.z, off: floorOff(m.legL) },
+        { th: m.legR.rotation.x, k: m.kneeR.rotation.x, z: m.legR.rotation.z, off: floorOff(m.legR) },
+      ], dip);
+      m.kneeL.rotation.x = lerp(m.kneeL.rotation.x, sol.kL, plantW);
+      m.kneeR.rotation.x = lerp(m.kneeR.rotation.x, sol.kR, plantW);
+    }
+    this.plantW = plantW;
     this.poseHandsAndFeet(dt, locomoting);
     // Articulate the wrist without applying the keyed weapon rotation twice.
     m.heldSlot.quaternion.premultiply(WRIST_Q.copy(m.wristR.quaternion).invert());
@@ -2790,13 +2875,22 @@ export class Player {
       m.hip.position.y = m.hipY - crouch + bobExtra;
     } else {
       const d = Math.max(depth(m.legL.rotation.x, m.kneeL.rotation.x), depth(m.legR.rotation.x, m.kneeR.rotation.x));
-      m.hip.position.y = d + bobExtra + (locomoting ? step.flight : 0);
+      let hipY = d + bobExtra + (locomoting ? step.flight : 0);
+      // The planted height from the feet as they now are, ankles and all: the lower foot's sole on the floor.
+      const reach = (leg, knee, ankle, side) => legDrop(footBox(m, side), leg.rotation.x, knee.rotation.x, ankle.rotation.x, leg.rotation.z) - floorOff(leg);
+      const planted = grounded ? Math.max(reach(m.legL, m.kneeL, m.ankleL, -1), reach(m.legR, m.kneeR, m.ankleR, 1)) - 0.55 * (1 - Math.cos(bodyRoll)) / Math.cos(bodyRoll) : 0;
+      if (plantW > 0.001) hipY = lerp(hipY, planted, plantW);
+      // On the ground, standing, casting, swinging or walking, no sole goes through the floor: the leg depth above
+      // stops at the ankle, so a heel strike or a toe-off would dip the foot under it. A run's flight phase and a
+      // hop only raise the hip, and coming down out of a hop the feet meet the floor rather than pass through it.
+      if (grounded) hipY = Math.max(hipY, planted - Math.max(0, hopNow));
+      m.hip.position.y = hipY;
     }
     m.hip.position.x += (hipX - m.hip.position.x) * Math.min(1, dt * 14);
     this.pivot.rotation.x = pivotX;
     // Spinning steps turn the whole body; the turn ends on a full circle so it hands back cleanly.
     this.pivot.rotation.y = this.state === 'attack' && this.attackStep ? this.atkPose.spin || 0 : cp?.spin || 0;
-    this.pivot.rotation.z += (tilt * 0.4 - this.pivot.rotation.z) * Math.min(1, dt * 10);
+    this.pivot.rotation.z = bodyRoll;
     this.pivot.position.y = pivotY + atkHop;
     if (m.capeG) {
       // The cape flares out behind a running hunter and settles when they stop. Under a quiver it stays strapped
@@ -2985,6 +3079,14 @@ const LV_E = new THREE.Euler();
 
 /** A staff's foot stays at least this far above the ground under the hunter's feet. */
 const STAFF_FOOT_CLEAR = 0.02;
+/** ...and so does any weapon struck down in a swing or a skill (keepHeldOffFloor). */
+const HELD_FLOOR_CLEAR = 0.015;
+const FLOOR_GRIP = new THREE.Vector3();
+const FLOOR_CORNER = new THREE.Vector3();
+const FLOOR_LOW = new THREE.Vector3();
+const FLOOR_AXIS = new THREE.Vector3();
+const FLOOR_TURN = new THREE.Quaternion();
+const FLOOR_ROT = new THREE.Quaternion();
 const BLADES = new Set(['rexblade', 'rexgreatsword', 'rexhammer', 'rexspear', 'blade', 'axe', 'pick', 'hammer', 'budgeblade', 'budgemaul', 'darkscythe', 'darksword', 'budgegreatsword', 'darkgreatsword', 'budgedual', 'darkdual', 'darkhammer', 'budgespear', 'darkspear', 'volcsword', 'volcgreatsword', 'volcdual', 'volchammer', 'volcspear', 'volcscythe', 'yetisword', 'yetigreatsword', 'yetidual', 'yetihammer', 'yetispear', 'yetiscythe', 'yetikingaxe', 'volcanumwing', 'grandsword', 'grandgreatsword', 'granddual', 'grandhammer', 'grandspear', 'grandscythe', 'varksword', 'varkgreatsword', 'varkdual', 'varkhammer', 'varkarnhammer', 'varkspear', 'varkscythe', 'morrowsword', 'morrowgreatsword', 'morrowdual', 'morrowhammer', 'morrowspear', 'morrowscythe', 'morrowgauntscythe', 'bellsword', 'bellgreatsword', 'belldual', 'bellhammer', 'bellspear', 'bellscythe', 'bellwardenclaw', 'velthsword', 'velthgreatsword', 'velthdual', 'velthhammer', 'velthspear', 'velthscythe', 'velthrascythe', 'skyrsword', 'skyrgreatsword', 'skyrdual', 'skyrhammer', 'skyrspear', 'skyrscythe', 'skyrendglaive', 'quagsword', 'quaggreatsword', 'quagdual', 'quaghammer', 'quagspear', 'quagscythe', 'quagmawspear', 'grimsword', 'grimgreatsword', 'grimdual', 'grimhammer', 'grimspear', 'grimscythe', 'grimthreshscythe', 'sobeksword', 'sobekgreatsword', 'sobekdual', 'sobekhammer', 'sobekspear', 'sobekscythe', 'sobekarfangdagger', 'sobekdagger', 'demonsword', 'holyhammer', 'tigerclaws', 'tigerspear', 'raptorsaber', 'raptorscythe', 'piratecutlass', 'piratedual', 'piratecleaver', 'cursedblade', ...LEGEND_SWORDS.map((w) => w.id)]);
 
 const TRAIL_SPEC = {

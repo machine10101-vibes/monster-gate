@@ -5811,6 +5811,16 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
   - World 1: Render deploy `dep-dcj8h7uk1f9s73aefom0` is live (13:39 UTC); `/healthz` reports build `08099bbfdebc`, which includes #699.
   - Admin edge function: no redeploy was needed. The note above was wrong: `supabase/functions/_shared/ledger.js` is imported only by the admin page (`src/admin/*`), which went out with Pages, not by any edge function. All nine files of live admin version 39 match main byte for byte.
   - Not checked live: the new orcs in a live World 1 session (needs a real sign-in).
+
+## 2026-12-19 — Storage vault window layout on phones
+- Task: give the storage vault (Storage Crate) window the same phone layout fix as the character and Inventory windows.
+- Found and fixed a regression from #700: the Inventory phone rules also matched the vault's "Carried" grid (`fl-grid bag`), stacking carried items in a single column on touch phones. The rules are now scoped to `.bag:not(.fl-grid)` (logged in failures.md).
+- Change (src/style.css), touch phones on their side (`max-height: 520px`) and upright:
+  - help line 11px, compact search box, small 8px section titles, smaller type chips and storage tabs (46px), packed 44px item cells;
+  - each side's items scroll on their own, so the search, chips and tabs stay in view; on a phone on its side the carried and storage columns stay side by side even under 760px wide; upright, each grid is capped at 30% of the screen so the storage box shows below the carried items.
+- Verification (touch Android emulation, DPR 2, 44 carried items, 2 stored stacks, 2 tabs): nothing spills out of the window sideways at 1000×450, 844×390, 740×360, 667×375, 390×844 and 360×740; panel body fits at 1000×450 (364/364) and scrolls at most 15px on the other side-on sizes. The Inventory window re-checked at 1000×450 and 360×740: unchanged. Screenshots checked by eye.
+- `npm test` 2309/2309, `npm run build` ok, server tests 286/286, `node server/scripts/smoke.mjs` ok.
+- Not merged or published yet: waiting for the owner's say-so.
 ## 2026-12-19 — Rowboats and Pirate Shore piers rebuilt at full detail
 - Request: "Improve the rowboats and Pirate Shore docks too".
 - Cause of the old look: the jungle kit averaged these models down (`LODS`: piers by 3.2, the platform by 2, rowboats by 1.7), so rails were slabs and hulls were mush. Casindora's and Falenstine's boats were coarse 0.2–0.25 m voxel shells.
@@ -5854,3 +5864,70 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
   - `npm run build` ok. `npm test` 2311/2311. `cd server && npm test` 286/286. `node server/scripts/smoke.mjs` ok. `node tests/quest-check.mjs` exit 0.
   - Browser check (`agent-logs/ipad-landing/memory-check.mjs`, output `memory-check-run.txt`, picture `low-popup.png`), 12 checks passed: remembered light tour; normal load with no pop-up; restart while loading shows the pop-up before the game starts, Low tap gives quality low and saves it, both reports sent; a waiting offer answered Keep stays High; a Low player sees no pop-up.
 - Not checked: a real iPad. Low is not yet proven to keep World 1 running there; the next `low-offer` and `play-restart` reports will tell.
+
+## 2026-12-19 — Release: Low graphics pop-up after a restart (#707)
+- Owner said "fix this then merge and publish".
+- Rebased on main twice; both times only `agent-logs/progress.md` conflicted (both sides kept). After the first rebase: build ok, `npm test` 2314/2314, server 286/286, smoke ok, quest-check exit 0. The second rebase brought only a log commit.
+- PR #707: `test-and-build`, `verify` and `verify-xp-persistence` passed on `2423bdf1`. Squash-merged as `7c545fb5`.
+- On main: "Build and publish GitHub Pages" run 50498059001 and "World 1 production verification" run 50498058973 passed.
+- gh-pages `1da53078`: `play/index.html` has no `crash-note`; the game entry `assets/index-BrF65UWE.js` has `mg-low-offer`. World 1 `/healthz` 200.
+- No changes under `server/`, `src/data` or `supabase/functions/`: no World 1 Render deploy and no edge function redeploy needed.
+- Not checked live: monstergate.online on a real iPad. Next: read the `low-offer` and `play-restart` reports after the owner tries again.
+
+## 2026-12-19 — Release: storage vault layout on phones, carried grid fix (#711)
+- Merged #711 (squash 5142f6a6) to main after merging the latest main into the branch and re-running checks: `npm test` 2314/2314, `npm run build` ok, server tests 286/286, `node server/scripts/smoke.mjs` ok.
+- What players get: on touch phones the Storage Crate window is compact (smaller help, search, chips and tabs, packed items, each side scrolls on its own, side by side when the phone is on its side, storage box visible below carried items when upright). Fixes the #700 regression that stacked carried items in one column in the vault on touch phones.
+- Publishing: Pages run 50499317378 success, World 1 verification run 50499317418 success. CSS only (src/style.css and agent-logs): no World 1 Render deploy or Supabase edge function redeploy needed.
+
+
+## 2026-12-19 — Mage and rogue animation pass: feet, knees, arms, hands and weapons in every skill and chain
+- Request: "go over all of the movement animations and skills for the mage and the rouge … arms are bending correctly legs are bending correctly torsos are leaning … hands and feet are also moving correctly".
+- How it was reviewed:
+  - `agent-logs/mage-rogue-anim/poses.mjs` played all 17 mage skills × wand, tome and dark staff, all 17 rogue skills, and the basic chain with each weapon. That makes 54 mage and 20 rogue moves, each frame-stepped in the real game. Each move got a front and a side contact sheet, plus joint, foot and weapon numbers for main and this branch.
+  - `live.mjs` played the core loop with real key presses.
+  - Evidence: `agent-logs/mage-rogue-anim/README.md` (per-move table) and `compare/` (10 before/after images).
+- What was wrong on main:
+  - Feet went through the floor in every rogue move (worst 22 cm, Vanish) and in 44 of 54 mage moves (worst 17 cm, Thunderclap's kneel).
+  - Fists sat inside the chest: worst 14 cm (Kidney Shot), and in 19 mage and 9 rogue moves by more than 3 cm.
+  - Once the feet were planted, the staff shaft went through the body in 15 mage moves, and weapons went under the floor (Ambush's dagger, the sword chain's finisher, Thunderclap's wand).
+  - Feet also sank 6–10 cm at a walk and at a run (older than this branch).
+- Changes (shared hunter rig, so remote hunters get the same fixes; camp figures and catalog portraits are static poses, so they are unchanged):
+  - New `src/entities/hunterFeet.js`. Standing, casting or swinging, both feet stay on the floor whatever the stance. The hip rests on the longer leg and each knee bends or straightens until its foot is down. A knee raised on purpose, about 30 cm short of the floor, stays up. A thigh comes no higher than level with the hip. The ankle sits flat.
+  - `player.js`:
+    - On every grounded frame, the lower sole cannot pass through the floor, at a walk and at a run too. A hop, a leap and a roll still leave the ground.
+    - The free hand is moved out of the chest (`clearFreeHand`).
+    - The staff shaft is turned, by the smallest angle, so it misses the body, with the fist allowed out toward the hip (`clearStaffShaft`).
+    - A held weapon stops at the ground instead of passing into it (`keepHeldOffFloor`).
+  - Poses:
+    - Stealth: cloak arm up, blade reversed and tucked back.
+    - Vanish: cloak arm raised across the face, then the kneel.
+    - Ambush and Death Mark: the plunge kept low, with the body behind it, stopping above the ground.
+    - Kidney Shot: the hook kept out of the chest.
+    - Crippling Poison: both hands up off the chest.
+    - Thunderclap: the wand is not driven into the floor.
+    - Sword and hammer chain finishers stop at the floor. These chains are shared with warriors and paladins; their spot check (Execute, Earthquake, Whirlwind, Avenger's Shield, Disenchant, greatsword chain) was clean.
+- Results (worst frame, main → branch):
+
+  | Class | Measure | main | branch |
+  |---|---|---|---|
+  | Mage | foot sink | 17.3 cm | 0.2 cm |
+  | Mage | fist in chest | 11.2 cm | 6.0 cm |
+  | Mage | shaft through body (main with feet fixed) | 14.7 cm | 0 |
+  | Rogue | foot sink | 22.3 cm | 1.5 cm |
+  | Rogue | fist in chest | 13.9 cm | 1.6 cm |
+  | Rogue | weapon under floor (main with feet fixed) | 31.1 cm | 0 |
+  | Walk / run | lower foot sink | 5.7–10.1 cm | 0.3–0.6 cm |
+
+  - The mage's 6 cm is the left fist holding the staff in front of the chest.
+  - The rogue's remaining 5 cm blade is the sword chain's backhand, shared with warriors.
+- Tests: new `tests/hunter-feet.test.js` (6), `tests/hunter-clearance.test.js` (3) and a gait test in `tests/hunter-motion.test.js`, which fails on main (`sinks -0.056 … at speed 1.41`).
+- Verification (this branch, 2026-12-19):
+  - `npm run build`: ok.
+  - `npm test`: 2322/2322 after merging main `76aad7fb` (2319/2319 on `08099bbf`, 2287/2287 before the first rebase).
+  - `node server/scripts/smoke.mjs`: smoke ok, before and after the rebase.
+  - Live check (`live.mjs`) as a mage and as a rogue in Oakhollow: idle, walk, turn, stop, sword chain, roll and first skill ran with no page errors, and the lower foot stayed within 1 cm of the floor. The chain finisher's leap leaves the ground on purpose. The same numbers on main showed the walk and attack sinks.
+  - Not run: `npm run test:persistence` (no persistence change).
+  - Not checked by hand: quest progress and village interactions. This change touches only pose code (`player.js` pose and arm rig, `hunterArms.js`, `hunterFeet.js`, `skillPoses.js`, `attackCombos.js`); the unit suite covers those systems.
+  - Not checked: other classes' every skill, mounted riding, a real phone.
+- Failures and retries: `agent-logs/failures.md`, "Mage and rogue animation pass" (9 iterations). Its reflection proposes one rule for owner approval; not applied.
+- Commit and PR: branch `claude/mage-rogue-anim-1797679011`, see `git log`. Deployment: not published (waiting for "merge and publish"). Client only; no World 1 or admin change.
