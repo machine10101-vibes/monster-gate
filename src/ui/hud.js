@@ -242,6 +242,8 @@ export class HUD {
       if (cls) n.style.backgroundImage = `url(${iconURL(cls)})`;
     });
     $('btn-fs').style.backgroundImage = `url(${uiIconURL('fs')})`;
+    const campFs = $('cs-fs');
+    if (campFs) campFs.style.backgroundImage = `url(${uiIconURL('fs')})`;
     $('btn-snd').style.backgroundImage = `url(${uiIconURL('snd')})`;
     decorateAllFrames();
     this.bindQuestToggle();

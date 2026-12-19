@@ -5338,3 +5338,19 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - Fix: every airdrop class and data attribute renamed from `ad-`/`data-ad-` to `drop-`/`data-drop-` (`src/admin/airdrop.js`, `src/admin/admin.css`).
 - Verification: `npm run build` ok; `npm test` 2235 pass / 0 fail; `node server/scripts/smoke.mjs` ok. Playwright mobile mode on admin.html with all EasyList generic hide rules (raw.githubusercontent.com easylist_general_hide.txt) injected: old code had 1 airdrop element hidden, new code 0; at 300/315/412 px the box is 234/249/346 × 44 px and "iron dag" → Iron Dagger chosen and added. Not checked on the owner's phone.
 - Deploy: admin page only; Pages publish on merge, no World 1 deploy needed.
+
+## 2026-12-19 — Hunter camp in phone landscape: fills the screen, fullscreen button, list clear of the lineup
+- Owner report (Android Brave, landscape, character select): black band under the game, browser toolbar showing, folded CHARACTERS tab on top of a nameplate, and no fullscreen button outside the hunt.
+- Cause of the band: before a hunt starts, `syncImmersive` and the visual-viewport listener did nothing, so `#app` kept the height it had when the toolbar last changed. Reproduced on unchanged main (Chromium, 800×360 landscape touch): toolbar shown → visible height 304 px, `#app` stayed 360 px; the reverse leaves the black band.
+- Fixes:
+  - `src/main.js`: on the camp screen (`charSelect.active`) the viewport and rotation events resize the stage, without any fullscreen prompt; `#cs-fs` click → `toggleFullscreen()`; the "can't go fullscreen" help shows as a camp note there.
+  - `play/index.html`, `src/ui/charselect.css`, `src/ui/hud.js`: new `#cs-fs` button (same icon as the HUD one) at the top left of the camp and of Create Hunter; 44 px on touch.
+  - `src/ui/charselect.js`, `src/world/camp.js`: in landscape the camera frames the lineup in the space left of the character list (open or folded), measured every 0.25 s; the old 74 % framing stays the limit, so desktop is unchanged. The chosen hunter's plate sits a little higher; `charselect.open()` resizes once.
+  - Short landscape (≤520 px tall): smaller nameplates so neighbours don't run together.
+- Verification:
+  - `npm run build` ok; `npm test` 2238 pass / 0 fail (new `tests/charselect-landscape.test.js`, 3 tests); `node server/scripts/smoke.mjs` ok.
+  - Headless Chromium, touch emulation (`agent-logs/charselect-landscape/charselect-shots.mjs`): toolbar shown → `#app` 304 px, hidden → 360 px; on Android 800×360 and iPhone 15 Pro 734×343 the list starts at x 528 / 483 and the rightmost nameplate ends at 457 / 421, open or folded; portrait Pixel 7 unchanged. No page errors.
+  - `agent-logs/charselect-landscape/fullscreen-check.mjs` (Pixel 7 landscape, CDP touches): a plain tap on the camp does not go fullscreen; tapping the button does, a second tap leaves; entering the world keeps fullscreen, the camp button hides and the HUD one shows.
+  - Screenshots: `agent-logs/charselect-landscape/*.jpg` (`before-android-s21.jpg` is unchanged main).
+  - Not checked: a real Android or iPhone browser (no device here; WebKit is not installed). iPhone Safari has no fullscreen API, so there the button shows the add-to-home-screen help, as the HUD one does.
+- Deploy: client only (Pages on merge); no World 1 deploy needed.
