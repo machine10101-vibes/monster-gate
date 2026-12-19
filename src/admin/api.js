@@ -183,6 +183,11 @@ export async function editHunter(session, userId, charId, edit, revision) {
   return postAdminData(session, { op: 'hunter_edit', userId, charId, edit, revision });
 }
 
+/** Send items to characters' bags: targets [{ userId, charIds }], items [{ kind, id, n }]. Signs those players out. */
+export async function sendAirdrop(session, targets, items) {
+  return postAdminData(session, { op: 'airdrop', targets, items });
+}
+
 /** Web traffic for the Traffic tab: totals, per-day new/returning, top lists, recent visits. */
 export async function loadAnalytics(session, days = 30) {
   const result = await postAdminData(session, { op: 'analytics', days }, 'traffic');

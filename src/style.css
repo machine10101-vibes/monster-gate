@@ -3151,6 +3151,11 @@ body.touch .how {
   text-transform: uppercase;
   color: #ffd23f;
 }
+.bag-over {
+  margin: 0 0 6px;
+  color: #f0c060;
+  font-size: 12px;
+}
 .bag-hint {
   margin: -4px 0 8px;
   color: #b7c0b4;
