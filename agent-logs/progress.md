@@ -5792,3 +5792,22 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
   - World 1: Render deploy `dep-dcj8h7uk1f9s73aefom0` is live (13:39 UTC); `/healthz` reports build `08099bbfdebc`, which includes #699.
   - Admin edge function: no redeploy was needed. The note above was wrong: `supabase/functions/_shared/ledger.js` is imported only by the admin page (`src/admin/*`), which went out with Pages, not by any edge function. All nine files of live admin version 39 match main byte for byte.
   - Not checked live: the new orcs in a live World 1 session (needs a real sign-in).
+## 2026-12-19 — Rowboats and Pirate Shore piers rebuilt at full detail (not yet published)
+- Request: "Improve the rowboats and Pirate Shore docks too".
+- Cause of the old look: the jungle kit averaged these models down (`LODS`: piers by 3.2, the platform by 2, rowboats by 1.7), so rails were slabs and hulls were mush. Casindora's and Falenstine's boats were coarse 0.2–0.25 m voxel shells.
+- Change (branch `claude/gifted-ptolemy-eb2tua`):
+  - `src/world/windwardModels.js`: one shared `buildRowboat` (planked hull with a sheer strake, ribs, thwarts, stern sheets, rowlocks, shipped oars, coiled painter, bailer; `upturned`, `scale`, `lift`, `alongZ` options). `buildSkiff` now wraps it. `buildPierPiece` takes `lamp: ±1` (a lamp post on one side's pile). New `buildPierStage` (10 m railed fishing stage: nine piles, corner lamps, gutting table with the catch, crates and keg, rod rack, coil, pots).
+  - `src/world/jungleShips.js`: `pierSegment` / `pierEnd` / `pierPlatform` are built from those at full detail, no longer through `setLod`. The old pier builders are removed (only `jungle.js` used them).
+  - `src/world/jungle.js`: every other pier length carries a lamp on the side away from the berthed ship; light spots sit on the real lanterns (pier, pier head, stage corners). Colliders added for the stage's landward rails, table, crates, rod rack and pots. Dock rectangles, edge colliders and fishing stands are unchanged.
+  - Rowboats everywhere: jungle coast and Pirate Shore (`buildRowboats`: one upright, one blue keel-up), Casindora fishing towns (`buildRowboat`, 5.6 m, along z), Falenstine strand (`buildBoat`, 6.7 m), Windward tenders.
+- Cost: about 450k more vertices in the jungle kit (four pier pieces ~60k each, the stage 144k, two rowboats ~35k each). The stage was first built at 0.1 m voxels (218k) and cut to 0.125 m for that reason. Not measured on a tablet.
+- Verification (2026-12-19, this branch):
+  - `npm run build` ok. `npm test` 2304/2304 (run before the stage was coarsened and one plain pier variant dropped; after that only `tests/windward-fleet.test.js` was rerun: 9/9, three new tests). `node server/scripts/smoke.mjs` "smoke ok". `node tests/quest-check.mjs` exit 0.
+  - After merging main (`5262d79e`): `npm run build` ok, `npm test` 2312/2312, smoke ok, quest-check exit 0.
+  - Browser screenshots before/after in `agent-logs/shore-shots/` (dev guest, `shots.mjs`): both Pirate Shore piers, the fishing stage, both shore rowboats.
+- Not checked:
+  - Casindora's and Falenstine's boats in the browser (sizes pinned by unit test only).
+  - The jungle-coast pier with the black ship (same code path as Pirate Shore).
+  - Walking into the new stage colliders by hand; fishing from the stage.
+  - Lamps at night. Tablet frame rate and memory.
+- Deployment: not published. No server change.
