@@ -5391,3 +5391,12 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
   - Short effects already running when a hunter walks into view (for example Thousand Cuts): they are not replayed, only lasting zones are.
   - The pet's pounce start ring is still drawn only on the owner's screen.
 - Rule change approved by the owner ("Yes", 2026-12-19): `agent-logs/team-workflow.md` has a new "Long browser checks" section (frozen copy or build, HMR off, no source edits during a run, one browser check at a time). Recorded under the matching entry in `agent-logs/failures.md`.
+
+## 2026-12-19 — Hunter camp landscape fix released (#676)
+- Merge and publish (owner said "Merge and publish"):
+  - Merged main into the branch first (through #675). After that, `npm test` 2253/2253, build ok, and CI test-and-build, verify and verify-xp-persistence all passed.
+  - PR #676 squash-merged as 3f1c0be3.
+  - "Build and publish GitHub Pages" run 50472194126: success.
+  - "World 1 production verification" run 50472194083: success.
+  - No World 1 deploy: client-only change.
+  - Live monstergate.online was not fetched: this session's network does not allow it.
