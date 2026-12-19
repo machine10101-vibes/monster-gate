@@ -5667,7 +5667,7 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
   - No World 1 deploy: no server change.
   - Not checked after release: the live site in a browser (monstergate.online is not reachable from this session).
 
-## 2026-12-19 — iPad: landing remembers the full-tour crash; game reports restarts and offers Low (not yet published)
+## 2026-12-19 — iPad: landing remembers the full-tour crash; game reports restarts and offers Low (published as #697, release below)
 - Requests: "Yes, make it remember and start light, then merge and publish" and "Also now when I go to enter world 1 it crashes and starts the monster gate play page loading screen again".
 - Evidence read first (World 1 client-error log, owner's iPad, Brave, iPadOS 18.7, portrait 834x1194, pixel ratio 2):
   - `landing-tour-restart` at 11:48:50 and 11:49:57: stage `live`, full tour, 3 s after it went live.
@@ -5692,3 +5692,19 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
   - Entering World 1 in the browser check (it needs a signed-in member account). The `entering` and `world` marks are pinned by unit tests only.
   - Whether Low keeps World 1 running on the owner's iPad.
 - Deployment: not published yet. No server change.
+
+## 2026-12-19 — Release: iPad crash memory, game restart report and Low offer (#697)
+- Request: "Yes, make it remember and start light, then merge and publish".
+- Rebased onto main `cf12f8d6` (#693, #694, #695; the log files conflicted, both sides kept).
+  - Re-verified: build ok, `npm test` 2301/2301, `cd server && npm test` 283/283, smoke ok, quest check exit 0.
+  - CI test-and-build, verify and verify-xp-persistence passed on `0e03cbfe`.
+- Squash-merged as `ec807423`.
+- On main: "Build and publish GitHub Pages" run 50490280996 and "World 1 production verification" run 50490281012 passed.
+- Read from `gh-pages` commit `884f6636`:
+  - `version.json` is `ec80742`.
+  - `play/index.html` has the `crash-note` offer.
+  - The game entry carries `mg-play-run`, and `landing-classic.js` carries `mg-tour-heavy`.
+- No World 1 deploy: no server change in #697. World 1 `/healthz` at 13:05 UTC: `ok:true`, build `769d81856bd7`, 0 players.
+- Not checked after release:
+  - The owner's iPad. The next restart on entering World 1 should send a `play-restart` line to World 1's log and show the Low offer on the title screen.
+
