@@ -5693,6 +5693,10 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
   - Whether Low keeps World 1 running on the owner's iPad.
 - Deployment: not published yet. No server change.
 
+## 2026-12-19 — Release: Inventory window layout on phones (#700)
+- Merged #700 (squash 4c58191f) to main after merging the latest main into the branch and re-running checks: `npm test` 2301/2301, `npm run build` ok, server tests 283/283, `node server/scripts/smoke.mjs` ok.
+- What players get: on phones the Inventory window has a small gold line, one row of small tabs with the sort menu beside them (two rows when upright or narrow), and packed slots so a full bag shows without scrolling on a phone on its side. The hover hint is hidden on touch; the hotbar placing hint still shows.
+- Publishing: watched the "Build and publish GitHub Pages" and "World 1 production verification" runs for 4c58191f: Pages run 50491147197 success, World 1 run 50491147194 success.
 ## 2026-12-19 — Release: iPad crash memory, game restart report and Low offer (#697)
 - Request: "Yes, make it remember and start light, then merge and publish".
 - Rebased onto main `cf12f8d6` (#693, #694, #695; the log files conflicted, both sides kept).
