@@ -33,15 +33,26 @@ export async function bootLanding(root = typeof document !== 'undefined' ? docum
     if (event?.persisted) (deps.reload || (() => pageWin.location.reload()))();
   });
 
+  // None of these may stop the tour from mounting.
+  const safely = (fn) => { try { return fn(); } catch { return null; } };
   if (!deps.skipVisit) void trackVisit(deps.visit);
-  mountCountdown(root, { nowFn: deps.nowFn });
-  mountSignup(root, { submit: deps.createAccount });
+  safely(() => mountCountdown(root, { nowFn: deps.nowFn }));
+  safely(() => mountSignup(root, { submit: deps.createAccount }));
 
   // The 3D tour is the hero, on every device: there is no poster page to fall back to. If the tour fails or
   // stalls, the Gate loader reloads it, then offers "Try again" and "Enter the Gate".
   const win = deps.window || (typeof window !== 'undefined' ? window : null);
   if (deps.tour === false || !win) return { forwarded: false, tour: false };
   const tour = mountTour(root, { win });
+  // Tell the page's guard (index.html) that this script arrived and runs: the loader is ours from here.
+  win.__mgLandingBooted = true;
+  // The guard's own mark on the address (it reloaded a stale copy of this page) has done its work.
+  safely(() => {
+    const u = new URL(win.location.href);
+    if (!u.searchParams.has('fresh')) return;
+    u.searchParams.delete('fresh');
+    win.history.replaceState(win.history.state, '', `${u.pathname}${u.search}${u.hash}`);
+  });
   return { forwarded: false, tour: !!tour, stop: tour?.stop };
 }
 
