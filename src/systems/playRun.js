@@ -34,7 +34,35 @@ export function playRestartNote(run, now = Date.now()) {
   return { ...run, secs: Math.max(0, Math.round((now - (Number(run.t) || now)) / 1000)) };
 }
 
-/** Offer Low graphics after a restart while entering or in the world, unless the game already runs on Low. */
+/**
+ * Offer Low graphics after a restart at any stage (loading, title, World 1, entering, in the world), unless the game
+ * already runs on Low. On the owner's iPad most restarts came while loading or before entering, not only on entry.
+ */
 export function offerLowerGraphics(run, qualityId) {
-  return !!run && (run.stage === 'entering' || run.stage === 'world') && qualityId !== 'low';
+  return !!run && qualityId !== 'low';
+}
+
+/**
+ * The offer waits on the device (localStorage) until the player answers it. A page restarting again before the
+ * question is shown would otherwise erase it: each load writes its own mark over the last one.
+ */
+export const LOW_OFFER_KEY = 'mg-low-offer';
+
+export function rememberLowOffer(memory, run, now = Date.now()) {
+  try { memory?.setItem?.(LOW_OFFER_KEY, JSON.stringify({ stage: String(run?.stage || ''), t: now })); } catch { /* private mode */ }
+}
+
+export function pendingLowOffer(memory) {
+  try {
+    const raw = memory?.getItem?.(LOW_OFFER_KEY);
+    if (!raw) return null;
+    const offer = JSON.parse(raw);
+    return offer && typeof offer === 'object' ? offer : null;
+  } catch {
+    return null;
+  }
+}
+
+export function clearLowOffer(memory) {
+  try { memory?.removeItem?.(LOW_OFFER_KEY); } catch { /* private mode */ }
 }

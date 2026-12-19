@@ -21,7 +21,7 @@ import { Snowfall } from './world/snowfall.js';
 import { Ashfall } from './world/ashfall.js';
 import { FX } from './engine/fx.js';
 import { clockEvents } from './engine/sparkDice.js';
-import { QUALITIES, QUALITY_CHOICE_KEY, chooseBootQuality, defaultQuality, qualityById, readSavedQuality } from './engine/quality.js';
+import { QUALITIES, QUALITY_CHOICE_KEY, QUALITY_KEY, chooseBootQuality, defaultQuality, qualityById, readSavedQuality } from './engine/quality.js';
 import { VFX } from './engine/vfx.js';
 import { Audio8 } from './engine/audio.js';
 import { Input } from './engine/input.js';
@@ -96,7 +96,8 @@ import { BAG_SLOTS, Progress, goldAmount } from './systems/progress.js';
 import { BAG_TOSS_SIT, tossFrom } from './systems/bagDrop.js';
 import { GROUND, groundPhase, groundToss } from './data/groundItems.js';
 import { Journal } from './systems/journal.js';
-import { PLAY_RUN_REFRESH_MS, clearPlayRun, markPlayRun, offerLowerGraphics, playRestartNote, readPlayRun } from './systems/playRun.js';
+import { PLAY_RUN_REFRESH_MS, clearLowOffer, clearPlayRun, markPlayRun, offerLowerGraphics, pendingLowOffer, playRestartNote, readPlayRun, rememberLowOffer } from './systems/playRun.js';
+import { askLowGraphics } from './ui/lowGraphicsPrompt.js';
 import { killCreditsHunter } from './systems/killCredit.js';
 import { Bounties } from './systems/bounties.js';
 import { Roster, lookOptions } from './systems/roster.js';
@@ -419,7 +420,6 @@ class Game {
     this.hud.layoutHud();
     this.syncPublishedBuild();
     this.watchPublishedBuild();
-    this.offerLowerGraphicsAfterRestart();
     this.time = 0;
     this.hitstopT = 0;
     this.worldHold = new WorldHold(this);
@@ -2431,21 +2431,6 @@ class Game {
       geo: info?.memory?.geometries || 0,
       calls: info?.render?.calls || 0,
     });
-  }
-
-  /** After a restart while entering or in the world: offer Low graphics on the title screen, once. */
-  offerLowerGraphicsAfterRestart() {
-    const el = document.getElementById('crash-note');
-    if (!el || !offerLowerGraphics(this.lastRun, this.quality?.id)) return;
-    el.classList.remove('hidden');
-    const btn = document.getElementById('crash-low');
-    if (btn) btn.onclick = () => {
-      this.setQuality('low');
-      el.classList.add('hidden');
-      this.hud?.toast?.('Graphics set to Low. Change it any time in Settings.', 3600);
-    };
-    const hide = document.getElementById('crash-keep');
-    if (hide) hide.onclick = () => el.classList.add('hidden');
   }
 
   showStaleBuildNotice() {
@@ -7622,6 +7607,30 @@ function showBootGlFail() {
   });
 }
 
+/**
+ * The last game page on this tab restarted (systems/playRun.js), or an earlier offer is still unanswered: ask
+ * before anything is built. Low is saved as the player's own choice, exactly as picking it in Settings does.
+ */
+async function offerLowGraphicsBeforeLoad() {
+  if (inTourFrame) return;
+  let memory = null;
+  try { memory = localStorage; } catch { return; }
+  const saved = readSavedQuality(memory)?.id || 'high';
+  const run = readPlayRun(tabStorage());
+  if (offerLowerGraphics(run, saved)) rememberLowOffer(memory, run);
+  if (!pendingLowOffer(memory)) return;
+  if (saved === 'low') { clearLowOffer(memory); return; }
+  const offer = pendingLowOffer(memory);
+  const pick = await askLowGraphics(document);
+  clearLowOffer(memory);
+  sendClientNote('low-offer', { pick, stage: offer?.stage || '', build: BUILD_ID });
+  if (pick !== 'low') return;
+  try {
+    memory.setItem(QUALITY_KEY, 'low');
+    memory.setItem(QUALITY_CHOICE_KEY, '1');
+  } catch { /* storage refused: nothing can be saved */ }
+}
+
 async function startGame() {
   // One traffic beacon per load; the landing's tour frame is part of the landing page, not a visit.
   if (!Showcase.embedded()) void trackVisit();
@@ -7640,6 +7649,7 @@ async function startGame() {
   // The intro clip waits on its poster until the bar is halfway, so this returns at once at boot;
   // it only waits (briefly) once the clip has been asked to play.
   if (loadingScreen?.waitForStart) await loadingScreen.waitForStart();
+  await offerLowGraphicsBeforeLoad();
   let game;
   try {
     game = new Game();

@@ -2626,3 +2626,11 @@ Improvement proposal: add a repository snapshot materialization command to the t
   2. "Visit the Gilantre Exchange" and "That move was too far". Root cause: World 1 refuses a long client jump, so the server still had Ann at spawn. Retry reason: move the hunter on World 1 too.
   Outcome: Ann listed 4, Bea bought them, both records and belts right.
 - Reflection: placing hunters for a two-client check has again cost a retry (see the 2026-12-19 orc entry). The suggestion there (a shared harness with a `place` helper that moves the World 1 record and the game together) still stands for owner approval.
+### 2026-12-19 — iPad: the Low graphics offer never appeared, and the game still restarts at World 1
+- Task: iPad game restarts. Iteration 5 of the iPad work.
+- Attempted approach (#697): after a restart at `entering` or `world`, offer Low on the title screen.
+- Exact error, from the owner: "I did not have to tap low graphics button it is still looping once I hit world 1 and bring me back to the loading screen with the monster gate logo video". World 1 logs show `play-restart` at `boot`, `title` and `entering`, all at High.
+- Root cause: the offer depended on the restart stage, and the next load's `boot` mark replaced that stage, so the offer never showed. The iPad also restarts during loading, before the title screen.
+- Retry reason: I proposed switching to Low by itself after a restart. The owner refused: "the switch should always be done manually with a pop-up option". So: remember the offer on the device after any restart and ask in a pop-up before loading.
+- Outcome: pop-up built and checked in the browser; waiting on the owner's iPad.
+- Reflection: an offer that waits for a later screen can be lost when that device restarts first. Ask at the earliest point the page can show it.
