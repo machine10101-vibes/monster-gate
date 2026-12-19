@@ -5788,3 +5788,7 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
   - World 1 on Render. Until then the live server spawns no warriors or warlocks. Players all see the same camps with scouts only, and the act 9 step still counts the scouts.
   - The `admin` edge function (live version 39, updated 12:27 UTC, before this merge). Its ledger names are for display only; until it is redeployed, the admin page shows new orc kills as "Orcwarrior" and "Orcwarlock".
 - Not checked live: monstergate.online (not reachable from this session).
+- Deploys, 2026-12-19, after the owner said "Yes deploy world one and the admin function" (and that these should be done automatically with "merge and publish/deploy" when needed):
+  - World 1: Render deploy `dep-dcj8h7uk1f9s73aefom0` is live (13:39 UTC); `/healthz` reports build `08099bbfdebc`, which includes #699.
+  - Admin edge function: no redeploy was needed. The note above was wrong: `supabase/functions/_shared/ledger.js` is imported only by the admin page (`src/admin/*`), which went out with Pages, not by any edge function. All nine files of live admin version 39 match main byte for byte.
+  - Not checked live: the new orcs in a live World 1 session (needs a real sign-in).
