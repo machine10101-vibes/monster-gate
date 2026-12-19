@@ -64,6 +64,7 @@ import { CHICKEN_FLEE_RANGE, CHICKEN_LEASH, CHICKEN_RUN, CHICKEN_WALK } from '..
 import { CEILING_DENS, CEILING_SPIKES, ceilingCooldown, ceilingOf, inCeilingChamber, packVolley, rollVolley, spikeImpactAt, underSpike } from '../src/data/ceilingSpikes.js';
 import { casDenCell, casDenStep } from '../src/data/casindoraDens.js';
 import { FACE_TO_STRIKE, angDiff, brake, idleStep, motionProfile, noticing, spaceApart, steer, turnToward } from './monsterMotion.js';
+import { FEL_BOLT, felBoltMs, felBoltStrikes } from '../src/data/orcWarband.js';
 
 /** An armor guard is claimed this soon after the blow that fired it (claimGuard), and no more are banked than this. */
 const GUARD_CLAIM_MS = 1500;
@@ -2100,6 +2101,8 @@ export class World {
     const moving = [];
     for (const monster of this.monsters) {
       if (monster.dead || monster.hp <= 0) continue;
+      // A fel bolt the warlock threw lands once it has flown (src/data/orcWarband.js).
+      if (monster.felBolt && t >= monster.felBolt.at) this.landFelBolt(monster, t);
       const controller = this.players.get(monster.controllerId);
       if (controller && !controller.gone && inAoi(controller, monster, (monster.aggro || 12) + 14)
         && t - (monster.lastMoveAt || 0) < 1200) {
@@ -2178,7 +2181,9 @@ export class World {
       }
       // Grandiose bites from the water: his jaws reach far past his body's centre, and he never leaves his pool.
       const swimmer = monster.type === 'grandiose';
-      const reach = swimmer ? TIDE_DEN.biteReach + 2.6 * TIDE_DEN.scale : 2.5;
+      // The Orc Warlock throws fel bolts: it stops at bolt range and strikes from there.
+      const bolt = monster.type === 'orcwarlock';
+      const reach = swimmer ? TIDE_DEN.biteReach + 2.6 * TIDE_DEN.scale : bolt ? FEL_BOLT.reach : 2.5;
       const motion = motionProfile(monster);
       const toTarget = target ? Math.atan2(dx, dz) : monster.yaw || 0;
       // A step lands in the pool for Grandiose, inside its leash for the rest, and on a den's floor; else it stops.
@@ -2190,13 +2195,16 @@ export class World {
       };
       if (monster.state === 'windup' && t >= (monster.attackAt || 0)) {
         monster.state = 'attack';
-        monster.recoverAt = t + 350;
-        if (target && distance <= reach + 0.7) {
+        monster.recoverAt = t + (bolt ? FEL_BOLT.releaseMs : 350);
+        if (bolt) {
+          if (target && distance <= reach + 2) this.throwFelBolt(monster, target, t);
+        } else if (target && distance <= reach + 0.7) {
           this.hurtByMonster(monster, target, monster.dmg, t);
         }
       } else if (monster.state === 'attack' && t >= (monster.recoverAt || 0)) {
         monster.state = 'recover';
-        monster.recoverAt = t + 550;
+        monster.recoverAt = t + (bolt ? FEL_BOLT.restMs : 550);
+        monster.aim = null;
       } else if (monster.state === 'recover' && t >= (monster.recoverAt || 0)) {
         monster.state = target ? 'chase' : 'idle';
       } else if (!['windup', 'attack', 'recover'].includes(monster.state)) {
@@ -2210,7 +2218,7 @@ export class World {
           // It squares up to the hunter before it strikes.
           if (turnToward(monster, toTarget, motion.turn, dt) <= FACE_TO_STRIKE) {
             monster.state = 'windup';
-            monster.attackAt = t + 550;
+            monster.attackAt = t + (bolt ? FEL_BOLT.windMs : 550);
             monster.mv = 0;
           } else monster.state = 'chase';
         } else if (target) {
@@ -2597,6 +2605,30 @@ export class World {
    * Ordinary and special monster strikes share the solo armor and Defense calculation. `from` (optional, a
    * point and a strength) knocks the hunter back from it on their own screen, as a falling spike does.
    */
+  /**
+   * The warlock throws its fel bolt at where the hunter stands now. Every screen is told the point (monsterView's
+   * `aim`) and draws the bolt flying there; it lands after the flight (landFelBolt).
+   */
+  throwFelBolt(monster, target, t) {
+    const r = (v) => Math.round(v * 100) / 100;
+    const ax = r(target.x);
+    const az = r(target.z);
+    const ay = r((Number.isFinite(target.y) ? target.y : monster.y) + 1);
+    monster.aim = [ax, ay, az];
+    monster.felBolt = { id: target.id, ox: monster.x, oz: monster.z, ax, ay, az, at: t + felBoltMs(Math.hypot(ax - monster.x, az - monster.z)) };
+  }
+
+  /** The bolt lands: it strikes its hunter only if they still stand in its path (a step aside or a roll dodges it). */
+  landFelBolt(monster, t) {
+    const b = monster.felBolt;
+    monster.felBolt = null;
+    const p = this.players.get(b.id);
+    if (!p || p.gone || p.hp <= 0) return;
+    if (Number.isFinite(p.y) && Math.abs(p.y + 1 - b.ay) > 3) return;
+    if (!felBoltStrikes(b.ox, b.oz, b.ax, b.az, p.x, p.z)) return;
+    this.hurtByMonster(monster, p, monster.dmg, t);
+  }
+
   hurtByMonster(monster, target, damage, t, from = null) {
     // Phantom: faded from the world, as invulnerable as on the hunter's own screen.
     if (t < (target.phaseUntil || 0)) return;

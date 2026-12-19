@@ -354,6 +354,8 @@ export function monsterView(m, now = null) {
     controller_id: m.controllerId || null,
     zone: m.zone,
     alive: m.hp > 0,
+    // Where a thrown attack was aimed, while it is being thrown (the Orc Warlock's fel bolt, src/data/orcWarband.js).
+    ...(Array.isArray(m.aim) && m.state === 'attack' ? { aim: m.aim } : {}),
   };
 }
 

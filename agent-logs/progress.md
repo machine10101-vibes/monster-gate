@@ -5712,3 +5712,69 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - Not checked after release:
   - The owner's iPad. The next restart on entering World 1 should send a `play-restart` line to World 1's log and show the Low offer on the title screen.
 
+## 2026-12-19 — Orc Warrior and Orc Warlock
+- Request: "We need to add a orc warrior and a orc warlock to the game use the orc scout as reference".
+- Branch `claude/orc-warrior-warlock-1797676484` (from main `da3fcdd6`, main `769d8185` merged in). Not merged, not published, not deployed.
+- What was added:
+  - Models (`src/entities/orc.js`), on the scout's rig and parts. The scout's meshes are unchanged (same geometry fingerprint before and after).
+    - Warrior: horned iron helm, spiked pauldrons, breastplate with red claw marks, greaves, a war horn and a great axe held in both hands.
+    - Warlock: hooded violet robe, beast-skull shoulders with fel-lit eyes, a lit fel rune, and a ram-skull staff with a fel flame. The fel fire grows in the free hand while it casts.
+    - Both stand with their weapon held when still: in the codex, on the landing page and at rest.
+  - World 1 (`server/content.js`):
+    - Warrior: level 6, 70 hp, 6 dmg, speed 2.5.
+    - Warlock: level 6, 46 hp, 5 dmg, speed 2.4.
+    - Posts at the end of the camp lists: Brookside 1 warrior and 1 warlock; Ashfang, Emberjaw and Sandtusk 2 warriors and 1 warlock each. Ground sampled from the built world; `server/roam-spots.js` regenerated (11 new entries, nothing else changed).
+  - The warlock's ranged attack (`src/data/orcWarband.js`, `server/world.js`):
+    - It casts from 9 lengths: 0.8 s windup, then rest.
+    - World 1 aims at where the hunter stood and sends the point to every screen (`aim` in monsterView while it throws).
+    - The bolt lands after its flight time, only on a hunter still in its path, so a step aside or a roll dodges it.
+    - Every screen draws the same look-only `felbolt` (`src/systems/skillfx.js`) to that point.
+  - The warrior's attack plays as the scout's (`serverAnim.js`).
+  - Solo play: both have their own fight and pose (`src/entities/monsters.js`) and join the Brookside and Casindora solo camps.
+  - Content:
+    - Codex entries, and ledger names (`supabase/functions/_shared/ledger.js`).
+    - `MONSTER_MIN_LEVEL` 5 for both.
+    - The act 9 Sandtusk step now counts any orc ("Defeat 15 orcs at the raider camps"). The step id and count are unchanged, so hunters already on it keep their count.
+  - Loot: bones, gold and XP by level only. No gear drops yet.
+- Tests:
+  - New `tests/orc-warband.test.js` (4): models, codex and World 1 wiring, the bolt's path, and the look-only bolt on a World 1 screen.
+  - New `server/tests/orc-warlock.test.js` (3): it throws from range with the aim sent, hits a hunter who stays, misses one who steps aside, and the camps' posts and roam spots.
+  - `tests/casindora-settlements.test.js` updated for the camp spawn list.
+- Verification on the merged tree (12:40 UTC):
+  - `npm test` 2303/2303.
+  - `npm run build` ok.
+  - `node server/scripts/smoke.mjs` ok.
+  - `node tests/quest-check.mjs` exit 0.
+  - Persistence not affected, so `npm run test:persistence` not run.
+- Browser check, two clients (Ann, Bea) on a local World 1 (`w1play.mjs` in the session scratchpad):
+  - The world ran in the script's own process. Cloud and Gate Pass calls were answered inside the browser, so nothing reached the live service.
+  - Both screens showed the same warrior and warlock (same server ids, `orcHand` weapons) and 6 scouts at Brookside.
+  - Both screens drew the same 13 fel bolts, look-only, aimed at the same points (Ann's spot first, then Bea's).
+  - World 1 landed warlock (13), warrior (16) and scout (8) hits on both hunters. A screenshot shows the bolt bursting on Bea.
+  - Core loop on World 1 at 2.5 fps (software rendering, so the game runs slowly): W moved Ann, Space rolled her, J started an attack.
+  - Solo debug play: the warlock went chase, windup, cast and recover, and its real bolt hurt the hunter. The warrior went chase, windup, bite and recover, and knocked the hunter back.
+  - Model renders checked in rest, windup and strike poses.
+- Deviation from "Long browser checks": the runs served the working tree on Vite with HMR on, not a frozen copy. No source was edited during a run and runs went one at a time; no reload happened.
+- Not checked: quest progress and the village by hand (the quest walk test covers the act 9 step), real GPU browsers, phones, live World 1.
+- Publish needs, when asked: Pages, a World 1 Render deploy (server and shared `src/data` changed), and the admin edge functions for the ledger names.
+
+## 2026-12-19 — Orc weapons held the right way round
+- Request: "It looks like the orcs are holding their weapons facing the wrong direction make sure all the weapon types are being held properly".
+- Branch `claude/orc-warrior-warlock-1797676484`. Not merged, not published, not deployed.
+- What was wrong, from side renders:
+  - The scout's cleaver lay flat to the front, so it struck with its flat, not its edge.
+  - The warrior's great axe hung head-down under his fist and was held out like a spear, so it read as upside down.
+  - The warlock's staff was already upright, with the skull facing forward.
+- Fix:
+  - `GRIP` in `src/entities/orc.js` sets each weapon in the fist (`turn`) and the fist's bend at rest (`wrist`).
+  - The cleaver is turned edge to the front. The axe is turned head up out of the top of the fist, bit forward. The staff is unchanged.
+  - The warrior's wrist now moves with the chop (`monsters.js`): upright at rest, cocked back over the shoulder in the windup, thrown out in line with the arm as it comes down, so the bit lands in front of him.
+  - Every screen runs the same animation, so World 1 players all see the same grip.
+- New test in `tests/orc-warband.test.js`: the cleaver's edge faces forward and its point down; the axe head is above the fist with the bit forward, and low in front at the end of the chop; the staff stands upright.
+- Verification:
+  - `npm test` 2304/2304.
+  - `npm run build` ok.
+  - `node server/scripts/smoke.mjs` ok.
+  - Renders at rest, windup and strike: axe behind the head with the bit up, then down in front bit first; cleaver overhead point up, then forward-down edge first.
+  - Solo browser check on a dev server with HMR and file watching off: the warrior's wrist ran 1.5 (chase), 1.26 (windup), 2.85 (bite), back to 1.5 (recover). The hunter was hit twice. No page errors.
+- Not checked: live World 1, real GPU, phones.

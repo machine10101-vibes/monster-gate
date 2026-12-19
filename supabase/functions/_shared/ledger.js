@@ -64,6 +64,8 @@ export const CREATURES = {
   wraith: 'Gate Wraith',
   budgedragon: 'Green Budge Dragon',
   orcscout: 'Orc Scout',
+  orcwarrior: 'Orc Warrior',
+  orcwarlock: 'Orc Warlock',
   darksycledragon: 'Darksycle Dragon',
   snowyeti: 'Ravenous Snow Yeti',
   demonknight: 'Demon Knight',

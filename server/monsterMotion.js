@@ -24,6 +24,7 @@ const BODY = {
   trex: 2.2, snowyeti: 1.4, yetiking: 3, budgedragon: 1.2, lavabudgedragon: 1.2, giantbudgedragon: 3, sandworm: 1.4,
   varkarn: 2.4, morrowgaunt: 2.2, bellwarden: 2.4, quagmaw: 2.4, grimthresh: 2, velthra: 2, skyrend: 2.2,
   tiger: 0.9, oasiscroc: 1, giantsnowwolf: 1, demonknight: 0.9, holyknight: 0.9, keepwarden: 1, grizzly: 1.3, lesserdemon: 0.8, greaterdemon: 1.3, sobekar: 2.6, sickleraptor: 0.9,
+  orcwarrior: 0.85,
 };
 
 /** Share of full speed for an amble round the post, and for the walk home after a hunt. */
