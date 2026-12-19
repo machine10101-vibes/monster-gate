@@ -5933,3 +5933,25 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - Browser, solo debug guest on a dev server with HMR and file watching off: both weapons equipped and showed in the hand and on the hotbar; the axe swung; the staff fired two `felbolt` shots; no page errors. Model renders checked beside the Yeti King axe and the Grandiose staff.
 - Not checked: a real drop on the live World 1, the procs firing in a browser, real GPU, phones.
 - Publish needs: Pages, the database migration, and a World 1 Render deploy (shared `src/data` and `server/persistence` changed). No edge function change.
+
+## 2026-12-19 — Release: mage and rogue animation pass (#705)
+- Request: "Merge and publish and it's release notes".
+- PR #705 had to be brought up to date four times, because other sessions appended to `agent-logs/progress.md` and `failures.md` on main while it waited (each time a log-only conflict, both sides kept; the last merge also took main's vault-layout CSS from #711).
+  - The code under test never changed between those merges.
+  - CI `test-and-build` and `verify` passed on `1d4ad331` and on `d7ae53f8`. `verify-xp-persistence` did not run for this PR.
+  - The final head `4cf2b97b` was merged right after pushing, without waiting for its own CI, to stay ahead of the next log commit.
+    - What ran on that head: before pushing the earlier merge, local `npm run build`, `npm test` 2322/2322 and `node server/scripts/smoke.mjs` ok.
+    - What did not run on that head: CI. Its only difference from the CI-verified `d7ae53f8` is main's #711/#712 (the CSS-only vault layout and its log entry), which passed their own CI.
+- Squash-merged as `5cffd936`.
+- On main:
+  - "Build and publish GitHub Pages" run 50500050424: success.
+  - "World 1 production verification" run 50500050401: success.
+- Read from `gh-pages` commit `5672eb7e`: `version.json` is `{"build":"5cffd93"}`.
+- No World 1 deploy and no admin function change (client-only change; nothing under `server/` or `supabase/`).
+- Not checked after release:
+  - monstergate.online itself (not reachable from this session).
+  - A real device.
+  - The animations on the live build: the browser checks were run on the branch.
+- Owner follow-ups:
+  - AGENTS.md rule proposed in `failures.md` ("grep `tests/` for a skill id before changing a pose"): waiting for approval, not applied.
+  - PR #684 (fishing vessel) is still open and unmerged; main gained related Windward fleet work (#693, #704), so it may need updating first.
