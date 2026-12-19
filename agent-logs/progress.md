@@ -5854,3 +5854,8 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - gh-pages `1da53078`: `play/index.html` has no `crash-note`; the game entry `assets/index-BrF65UWE.js` has `mg-low-offer`. World 1 `/healthz` 200.
 - No changes under `server/`, `src/data` or `supabase/functions/`: no World 1 Render deploy and no edge function redeploy needed.
 - Not checked live: monstergate.online on a real iPad. Next: read the `low-offer` and `play-restart` reports after the owner tries again.
+
+## 2026-12-19 — Release: storage vault layout on phones, carried grid fix (#711)
+- Merged #711 (squash 5142f6a6) to main after merging the latest main into the branch and re-running checks: `npm test` 2314/2314, `npm run build` ok, server tests 286/286, `node server/scripts/smoke.mjs` ok.
+- What players get: on touch phones the Storage Crate window is compact (smaller help, search, chips and tabs, packed items, each side scrolls on its own, side by side when the phone is on its side, storage box visible below carried items when upright). Fixes the #700 regression that stacked carried items in one column in the vault on touch phones.
+- Publishing: Pages run 50499317378 success, World 1 verification run 50499317418 success. CSS only (src/style.css and agent-logs): no World 1 Render deploy or Supabase edge function redeploy needed.
