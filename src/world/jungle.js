@@ -4,6 +4,8 @@ import { shoreCaptain } from '../data/falenstineFolk.js';
 import { TILE } from '../engine/materials.js';
 import { W, ZONE, WATER_Y } from './terrain.js';
 import { markGateDressing } from './gateClearing.js';
+import { PIER_PIECE } from './jungleShips.js';
+import { pierLamps } from './windwardModels.js';
 
 /**
  * The jungle block west of Brookside and Longacre: Mirrormere Oasis (53), Silverrun Canopy (52),
@@ -605,8 +607,15 @@ function buildPier(world, land, spec, J, p, place, jun) {
   const platform = p.fishing ? pick(J.pierPlatform, 0) : null;
   const run = platform ? n - 1 : n;
   for (let k = 0; k < run; k++) {
-    const parts = k === run - 1 && !platform ? end || seg : seg;
-    world.place(parts, px, PIER_Y, zs + 4 + k * 8, -Math.PI / 2, 1);
+    // Every other length carries a lamp, on the side away from the berthed ship; the last one is the pier head.
+    const last = k === run - 1 && !platform && end;
+    const lamp = !last && k % 2 === 1 ? (p.side > 0 ? 1 : 2) : 0;
+    const parts = last ? end : pick(J.pierSegment, lamp);
+    const zc = zs + 4 + k * 8;
+    world.place(parts, px, PIER_Y, zc, -Math.PI / 2, 1);
+    // The pier runs out along +z, so a lamp at the model's (x, z) burns at world (px - z, zc + x).
+    const lit = last ? pierLamps({ ...PIER_PIECE, head: true }) : lamp > 0 ? pierLamps({ ...PIER_PIECE, lamp: p.side > 0 ? 1 : -1 }) : [];
+    for (const [lx, ly, lz] of lit) world.lightSpots.push({ x: px - lz, y: PIER_Y + ly, z: zc + lx, color: 0xffc766 });
     // A pier is a walkway, not clutter: the gate clearing keeps it.
     markGateDressing(world, px, zs + 4 + k * 8);
   }
@@ -617,9 +626,6 @@ function buildPier(world, land, spec, J, p, place, jun) {
   if (!platform) world.box(px, zEnd + 0.1, 1.8, 0.12);
   // The whole walkway is claimed, root to end, so no palm or prop grows through the planks.
   for (let z = zs - 2; z <= zEnd + (platform ? 10 : 0); z += 3) world.occupy(px, z, platform && z > zEnd ? 6 : 2);
-  for (const dz of [2.2, 14]) {
-    if (zs + dz < zEnd - 2) world.lightSpots.push({ x: px + 1.6, y: PIER_Y + 2.6, z: zs + dz, color: 0xffc766 });
-  }
   const info = { x: px, z0: zs, z1: zEnd, fishing: !!p.fishing };
   jun.piers.push(info);
   jun.yards.push({ x: px, z: zs - 6, r: 12 });
@@ -653,6 +659,14 @@ function buildPier(world, land, spec, J, p, place, jun) {
     world.box(px - 5.1, cz, 0.12, 5);
     world.box(px + 5.1, cz, 0.12, 5);
     world.box(px, zEnd + 10.1, 5, 0.12);
+    // The stage's landward rails either side of the pier, and what stands on its planks: the gutting table, the
+    // crates and keg, the rod rack and the pots at the seaward rail.
+    for (const s of [-1, 1]) world.box(px + s * 3.45, zEnd - 0.1, 1.6, 0.12);
+    world.circle(px, cz, 0.85);
+    world.box(px + 4.05, zEnd + 1.3, 0.75, 1.1);
+    world.box(px - 4.5, zEnd + 1.2, 0.4, 0.9);
+    world.circle(px, zEnd + 9.3, 0.6);
+    for (const s of [-1, 1]) world.lightSpots.push({ x: px + s * 5.3, y: PIER_Y + 2.2, z: zEnd + 9.9, color: 0xffc766 });
     info.z1 = zEnd + 10;
     addPierFishing(world, px, zEnd, info);
   }

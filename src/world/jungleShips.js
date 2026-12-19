@@ -1,5 +1,10 @@
 import { VoxelModel, RNG, hash3, mix, shade, clamp } from '../engine/voxel.js';
 import { J } from './models.js';
+import { buildPierPiece, buildPierStage } from './windwardModels.js';
+
+/** One 8 m length of a jungle-coast pier: 3.4 m of planks a metre over the tide (the sea is 0.65 m under the deck). */
+export const PIER_PIECE = { len: 8, wid: 3.4, drop: 3.6, waterline: -0.65 };
+const PIER = (o) => buildPierPiece({ ...PIER_PIECE, ...o });
 
 /**
  * Pirate shipyard hero props: two galleons, a jungle wreck, pier sections and beach shacks.
@@ -774,263 +779,9 @@ function wreck() {
 
 /* ------------------------------------ piers -------------------------------- */
 
-function pierBase(opts = {}) {
-  const vox = opts.vox ?? 0.0625;
-  const len = opts.len ?? 8;
-  const wid = opts.wid ?? 3.4;
-  const sx = Math.round(len / vox);
-  const sz = Math.round(wid / vox);
-  const oy = Math.round(3.6 / vox);
-  const M = new VoxelModel(sx, oy + Math.round(2.6 / vox), sz);
-  const ox = sx / 2;
-  const oz = sz / 2;
-  return { M, vox, sx, sz, ox, oy, oz, hz: wid / 2 };
-}
-
 const PLANK = [0x9a6c3f, 0x8a5e35, 0xa5774a, 0x7f5530, 0xb08050];
-
-function deckPlanks(P, o = {}) {
-  const { M, vox, sx, sz, oy } = P;
-  const pitch = Math.round(0.5 / vox);
-  const edge = Math.round(0.26 / vox);
-  const x0 = o.x0 ?? 0;
-  const x1 = o.x1 ?? sx;
-  const z0 = o.z0 ?? 0;
-  const z1 = o.z1 ?? sz;
-  for (let x = x0; x < x1; x++) {
-    const pi = flo((x - x0) / pitch);
-    const gap = (x - x0) % pitch === pitch - 1;
-    const tone = PLANK[flo(hash3(pi, 0, 1, 9) * 5)];
-    for (let z = z0 + edge; z < z1 - edge; z++) {
-      if (gap) {
-        M.set(x, oy - 2, z, 0x2a1c12);
-        continue;
-      }
-      const grain = (z + pi * 5) % 9 === 0 ? 0.9 : 1;
-      M.set(x, oy - 1, z, J(shade(tone, grain), x, oy, z, 4, 0.06));
-      M.set(x, oy - 2, z, J(shade(tone, 0.85), x, oy, z, 5, 0.06));
-      if (!gap && (x - x0) % pitch === 2 && (z === z0 + edge + 2 || z === z1 - edge - 3)) M.set(x, oy - 1, z, 0x2a2420);
-      if ((x - x0) % pitch === pitch - 3 && (z === z0 + edge + 2 || z === z1 - edge - 3)) M.set(x, oy - 1, z, 0x2a2420);
-    }
-  }
-}
-
-function pierFrame(P, o = {}) {
-  const { M, vox, sx, sz, oy, ox } = P;
-  const x0 = o.x0 ?? 0;
-  const x1 = o.x1 ?? sx;
-  const z0 = o.z0 ?? 0;
-  const z1 = o.z1 ?? sz;
-  const edge = Math.round(0.26 / vox);
-  for (const zf of o.stringers ?? [0.22, 0.5, 0.78]) {
-    const zz = Math.round(z0 + (z1 - z0) * zf) - 2;
-    M.box(x0, oy - 8, zz, x1, oy - 3, zz + 4, (x, y, z) => J(pickC([0x4f3220, 0x5a3a24], x >> 3, y, z, 3), x, y, z, 3, 0.1));
-  }
-  for (const [za, zb] of [[z0, z0 + edge], [z1 - edge, z1]]) {
-    M.box(x0, oy - 4, za, x1, oy, zb, (x, y, z) => J(pickC([0x7a4e2c, 0x6a4424], x >> 4, 0, z, 7), x, y, z, 7, 0.07));
-    for (let x = x0 + 5; x < x1; x += 12) M.set(x, oy - 1, (za + zb) >> 1, 0x2a2420);
-  }
-}
-
-function piling(M, x, z, oy, vox, top, seed, r = 2.7) {
-  const bottom = 0;
-  for (let y = bottom; y < top; y++) {
-    const depth = (oy - y) * vox;
-    const wet = depth > 1.2;
-    K.cyl(M, x + 0.5, z + 0.5, y, y + 1, r + (depth > 2.6 ? 0.4 : 0), (xx, yy, zz) => {
-      if (depth > 0.9 && depth < 1.4 && (yy & 1)) return J(0x3a7a44, xx, yy, zz, seed, 0.1);
-      if (wet) return J(mix(0x5a5a40, 0x4a6a46, hash3(xx, yy >> 2, zz, seed)), xx, yy, zz, seed, 0.1);
-      return J(mix(0x6a4a2c, 0x8a6238, hash3(xx >> 1, yy >> 2, zz >> 1, seed)), xx, yy, zz, seed, 0.07);
-    });
-  }
-  for (let y = oy - 14; y < oy - 8; y++) K.cyl(M, x + 0.5, z + 0.5, y, y + 1, r + 0.8, (xx, yy, zz) => J(ROPEC[(yy + xx) & 1], xx, yy, zz, seed, 0.06));
-}
-
 const ROPEC = [0xd6c394, 0xb59f6e];
 const pickC = (arr, x, y, z, s) => arr[flo(hash3(x, y, z, s) * arr.length) % arr.length];
-
-function railPost(M, x, z, y0, y1, vox, seed) {
-  M.box(x - 1, y0, z - 1, x + 2, y1, z + 2, (xx, y, zz) => J(pickC([0x6a4a2c, 0x7a5632], xx, y >> 3, zz, seed), xx, y, zz, seed, 0.08));
-  M.box(x - 2, y1, z - 2, x + 3, y1 + 1, z + 3, 0x8a6238);
-  for (let k = 0; k < 4; k++) M.box(x - 2, y0 + 8 + k * 1, z - 2, x + 3, y0 + 9 + k * 1, z + 3, (xx, y, zz) => J(ROPEC[(xx + zz) & 1], xx, y, zz, seed, 0.06));
-}
-
-function ropeRun(M, xa, za, xb, zb, ya, yb, sag, th, seed) {
-  const n = Math.max(Math.abs(xb - xa), Math.abs(zb - za));
-  for (let i = 0; i <= n; i++) {
-    const t = i / n;
-    const x = xa + (xb - xa) * t;
-    const z = za + (zb - za) * t;
-    const y = lerp(ya, yb, t) - Math.sin(t * Math.PI) * sag;
-    for (let k = 0; k < th; k++) M.set(flo(x), flo(y) + k, flo(z), J(ROPEC[(i >> 1) & 1], i, k, 1, seed, 0.06));
-  }
-}
-
-function pierSegmentBuild(kind) {
-  const P = pierBase();
-  const { M, vox, sx, sz, ox, oy, oz } = P;
-  deckPlanks(P);
-  pierFrame(P);
-  const edge = Math.round(0.26 / vox);
-  const postZ = [edge >> 1, sz - 1 - (edge >> 1)];
-  const pilX = [ox - 2 / vox, ox + 2 / vox];
-  for (const px of pilX) {
-    for (const pz of [Math.round(0.22 / vox + 2), sz - Math.round(0.22 / vox + 2)]) piling(M, px, pz, oy, vox, oy - 6, 3 + px);
-    M.box(px - 3, oy - 20, 3, px + 4, oy - 15, sz - 3, (x, y, z) => J(0x4f3220, x, y, z, 8, 0.1));
-    for (const pz of [Math.round(0.22 / vox + 2), sz - Math.round(0.22 / vox + 2)]) {
-      M.line(px - 6, oy - 24, pz, px + 6, oy - 14, pz, 0x4a3420, 2);
-      M.line(px + 6, oy - 24, pz, px - 6, oy - 14, pz, 0x4a3420, 2);
-    }
-  }
-  const postY1 = oy + Math.round(1.0 / vox);
-  for (const px of pilX) for (const pz of postZ) railPost(M, flo(px), pz + 0, oy, postY1 - 1, vox, 12 + px);
-  const ropeY = (Y) => oy + Math.round(Y / vox);
-  for (const pz of postZ) {
-    const period = Math.round(4 / vox);
-    for (let x = 0; x < sx; x++) {
-      const t = (((x + 0.5 - (ox - period / 2)) % period) + period) % period / period;
-      const sg = Math.sin(t * Math.PI);
-      for (const [Y, drop] of [[0.84, 0.16], [0.44, 0.08]]) {
-        const y = ropeY(Y) - Math.round(sg * drop / vox) ;
-        const zz = pz + 0;
-        M.set(x, y, zz, J(ROPEC[(x >> 1) & 1], x, y, zz, 5, 0.06));
-        M.set(x, y + 1, zz, J(ROPEC[(x >> 1) & 1], x, y, zz, 6, 0.06));
-        M.set(x, y, zz + 1, J(ROPEC[(x >> 1) & 1], x, y, zz, 7, 0.06));
-      }
-    }
-  }
-  void kind;
-  return { P };
-}
-
-export function buildPierSegment() {
-  const { P } = pierSegmentBuild('seg');
-  return bundle([[P.M, P.vox, P.ox, P.oy, P.oz]]);
-}
-
-function bollard(M, x, z, y0, seed) {
-  for (let y = 0; y < 9; y++) K.cyl(M, x, z, y0 + y, y0 + y + 1, y > 6 ? 3.8 : 2.8, (xx, yy, zz) => J(mix(0x24272d, 0x3c4048, hash3(xx, yy, zz, seed)), xx, yy, zz, seed, 0.06));
-  for (let k = 0; k < 6; k++) K.cyl(M, x, z, y0 + 3 + (k >> 1), y0 + 4 + (k >> 1), 3.4, J(ROPEC[k & 1], k, 1, 1, seed, 0.06));
-}
-
-function lampPost(M, x, z, y0, seed) {
-  M.box(x - 1, y0, z - 1, x + 2, y0 + 30, z + 2, (xx, y, zz) => J(pickC([0x4f3220, 0x5e3d22], xx, y >> 3, zz, seed), xx, y, zz, seed, 0.08));
-  M.box(x - 2, y0, z - 2, x + 3, y0 + 2, z + 3, 0x3a2818);
-  M.box(x - 2, y0 + 28, z - 2, x + 3, y0 + 30, z + 3, 0x2c2f36);
-  const cx = x;
-  const cy = y0 + 30;
-  M.box(cx - 3, cy, z - 3, cx + 4, cy + 1, z + 4, 0xc9a23a);
-  M.box(cx - 2, cy + 1, z - 2, cx + 3, cy + 9, z + 3, 0xffc860, true);
-  M.box(cx - 1, cy + 2, z - 1, cx + 2, cy + 7, z + 2, 0xfff0b0, true);
-  for (const dx of [-3, 3]) for (const dz of [-3, 3]) M.box(cx + dx, cy + 1, z + dz, cx + dx + 1, cy + 9, z + dz + 1, 0xc9a23a);
-  M.box(cx - 3, cy + 9, z - 3, cx + 4, cy + 10, z + 4, 0xc9a23a);
-  M.box(cx - 1, cy + 10, z - 1, cx + 2, cy + 12, z + 2, 0xc9a23a);
-}
-
-export function buildPierEnd() {
-  const { P } = pierSegmentBuild('end');
-  const { M, vox, sx, sz, ox, oy } = P;
-  const edge = Math.round(0.26 / vox);
-  M.box(sx - 4, oy, 0, sx, oy + 1, sz, (x, y, z) => null);
-  for (let x = sx - 5; x < sx; x++) for (let z = 0; z < sz; z++) for (let y = oy; y < oy + 20; y++) M.clear(x, y, z);
-  const endX = sx - 5;
-  M.box(endX, oy - 4, edge, endX + 5, oy, sz - edge, (x, y, z) => J(0x7a4e2c, x, y, z, 7, 0.07));
-  for (const z of [3, sz - 4]) railPost(M, sx - 3, z, oy, oy + Math.round(1.0 / vox) - 1, vox, 31);
-  for (const [Y, drop] of [[0.84, 0.14], [0.44, 0.08]]) ropeRun(M, sx - 3, 3, sx - 3, sz - 4, oy + Math.round(Y / vox), oy + Math.round(Y / vox), Math.round(drop / vox), 2, 5);
-  for (let x = sx - 20; x < sx - 4; x++) for (let y = oy; y < oy + Math.round(1.0 / vox); y++) for (const z of [0, 1, 2, 3, 4, sz - 5, sz - 4, sz - 3, sz - 2, sz - 1]) if (y > oy + 18) M.clear(x, y, z);
-  bollard(M, ox + 8, 14, oy, 1);
-  bollard(M, ox + 8, sz - 15, oy, 2);
-  bollard(M, ox + 36, 14, oy, 3);
-  bollard(M, ox + 36, sz - 15, oy, 4);
-  lampPost(M, sx - 7, 6, oy, 21);
-  lampPost(M, sx - 7, sz - 7, oy, 22);
-  const cx = ox + 22;
-  const cz = sz >> 1;
-  for (let l = 0; l < 3; l++)
-    for (const rr of [7.2 - l * 0.9, 5.2 - l * 0.9, 3.2 - l * 0.9]) {
-      if (rr < 1) continue;
-      for (let a = 0; a < 90; a++) {
-        const ang = (a / 90) * Math.PI * 2;
-        const tw = Math.sin(ang * 14 + rr) > 0;
-        for (let h = 0; h < 2; h++) M.set(flo(cx + Math.cos(ang) * rr), oy + l * 2 + h, flo(cz + Math.sin(ang) * rr), J(tw ? 0xd6c394 : 0xb59f6e, a, h, l, 3, 0.06));
-      }
-    }
-  for (let k = 0; k < 10; k++) M.set(flo(cx + 7 + k * 0.7), oy, flo(cz + 2 + Math.sin(k) * 1.5), 0xc4ae7a);
-  for (let k = 0; k < 4; k++) M.box(ox - 30 + k * 4, oy, sz - 14, ox - 27 + k * 4, oy + 4 + (k % 2), sz - 11, (x, y, z) => J(0xa87848, x, y, z, 4, 0.08));
-  M.box(ox - 12, oy, 8, ox - 4, oy + 5, 14, (x, y, z) => J(y % 2 ? 0x8a5a30 : 0x764a28, x, y, z, 4, 0.08));
-  M.box(ox - 12, oy + 5, 8, ox - 4, oy + 6, 14, 0x3a3d44);
-  return bundle([[M, vox, ox, oy, P.oz]]);
-}
-
-export function buildPierPlatform() {
-  const vox = 0.1;
-  const N = Math.round(10 / vox);
-  const oy = Math.round(3.6 / vox);
-  const M = new VoxelModel(N, oy + Math.round(2.4 / vox), N);
-  const P = { M, vox, sx: N, sz: N, ox: N / 2, oy, oz: N / 2 };
-  deckPlanks(P);
-  pierFrame(P, { stringers: [0.12, 0.3, 0.5, 0.7, 0.88] });
-  for (let a = 0; a < 5; a++) {
-    const px = Math.round((0.1 + a * 0.2) * N);
-    for (const pzf of [0.04, 0.5, 0.96]) {
-      const pz = Math.round(pzf * N) - (pzf > 0.9 ? 3 : pzf < 0.1 ? -3 : 0);
-      piling(M, px, pz, oy, vox, oy - 5, 40 + a, 3);
-    }
-    M.box(px - 3, oy - 22, 4, px + 4, oy - 17, N - 4, (x, y, z) => J(0x4f3220, x, y, z, 8, 0.1));
-  }
-  const ropeY = (Y) => oy + Math.round(Y / vox);
-  const rail = (xa, za, xb, zb) => {
-    const len = Math.hypot(xb - xa, zb - za);
-    const nPost = Math.round(len / Math.round(2.5 / vox));
-    for (let i = 0; i <= nPost; i++) {
-      const t = i / nPost;
-      railPost(M, flo(xa + (xb - xa) * t), flo(za + (zb - za) * t), oy, oy + Math.round(1.0 / vox) - 1, vox, 50 + i);
-    }
-    for (const [Y, drop] of [[0.84, 0.14], [0.44, 0.08]])
-      for (let i = 0; i < nPost; i++) {
-        const t0 = i / nPost;
-        const t1 = (i + 1) / nPost;
-        ropeRun(M, xa + (xb - xa) * t0, za + (zb - za) * t0, xa + (xb - xa) * t1, za + (zb - za) * t1, ropeY(Y), ropeY(Y), Math.round(drop / vox), 2, 5 + i);
-      }
-  };
-  rail(3, 3, N - 4, 3);
-  rail(3, N - 4, N - 4, N - 4);
-  rail(N - 4, 3, N - 4, N - 4);
-  for (const zf of [0.28, 0.72]) {
-    const z = Math.round(zf * N);
-    M.box(Math.round(N * 0.82), oy, z - 5, Math.round(N * 0.82) + 6, oy + 6, z + 5, (x, y, zz) => J(pickC([0x9a6b3d, 0xa87848], x >> 1, y >> 1, zz >> 2, 3), x, y, zz, 3, 0.07));
-    M.box(Math.round(N * 0.82) - 1, oy + 6, z - 6, Math.round(N * 0.82) + 7, oy + 7, z + 6, 0x7a5632);
-    for (const dz of [-4, 3]) M.box(Math.round(N * 0.82) + 1, oy, z + dz, Math.round(N * 0.82) + 4, oy - 0, z + dz + 1, 0x4a3420);
-  }
-  const bx0 = Math.round(N * 0.38);
-  const bz0 = Math.round(N * 0.2);
-  for (let y = 0; y < 8; y++) K.cyl(M, bx0, bz0, oy + y, oy + y + 1, 3.6 - y * 0.05, (x, yy, z) => (yy === oy + 1 || yy === oy + 5 ? J(0x4a4e58, x, yy, z, 17, 0.07) : J(0x6b4a2c, x, yy, z, 17, 0.07)));
-  K.cyl(M, bx0, bz0, oy + 6, oy + 7, 2.8, 0x4fa8d8);
-  M.line(bx0 - 3, oy + 8, bz0, bx0 + 3, oy + 8, bz0, 0x2c2f36, 1);
-  const rkx = Math.round(N * 0.7);
-  const rkz = Math.round(N * 0.88);
-  M.box(rkx - 14, oy, rkz - 2, rkx - 12, oy + 22, rkz + 2, (x, y, z) => J(0x6a4a2c, x, y, z, 5, 0.08));
-  M.box(rkx + 12, oy, rkz - 2, rkx + 14, oy + 22, rkz + 2, (x, y, z) => J(0x6a4a2c, x, y, z, 5, 0.08));
-  M.box(rkx - 14, oy + 14, rkz - 1, rkx + 14, oy + 16, rkz + 1, 0x7a5632);
-  M.box(rkx - 14, oy + 20, rkz - 1, rkx + 14, oy + 22, rkz + 1, 0x7a5632);
-  for (let k = 0; k < 6; k++) {
-    const x = rkx - 10 + k * 4;
-    const lean = k % 2 ? 4 : -2;
-    M.line(x, oy + 2, rkz - 6, x + lean * 0.3, oy + 22, rkz, (xx, y, zz) => J(k % 3 ? 0x8a6a3a : 0x6a8a4a, xx, y, zz, 3, 0.08), 1);
-    M.line(x + lean * 0.3, oy + 23, rkz, x + lean * 0.3 + 3, oy + 20, rkz - 2, 0xd6c394, 1);
-    M.set(x + lean * 0.3 + 3, oy + 19, rkz - 2, 0xd8302a);
-    M.box(x - 1, oy + 12, rkz - 3, x + 1, oy + 14, rkz - 1, 0x2c2f36);
-  }
-  for (let k = 0; k < 3; k++) M.box(Math.round(N * 0.3) + k * 9, oy, Math.round(N * 0.7), Math.round(N * 0.3) + 7 + k * 9, oy + 7, Math.round(N * 0.7) + 7, (x, y, z) => J(pickC([0x9a6b3d, 0x8a5a30], x >> 2, y >> 2, z >> 2, 6), x, y, z, 6, 0.07));
-  for (let a = 0; a < 60; a++) {
-    const ang = a * 0.45;
-    const r = 3 + a * 0.05;
-    M.set(Math.round(N * 0.55 + Math.cos(ang) * r), oy + (a >> 4), Math.round(N * 0.45 + Math.sin(ang) * r), J(0xd6c394, a, 0, 0, 22, 0.06));
-  }
-  lampPost(M, 6, 6, oy, 77);
-  lampPost(M, 6, N - 7, oy, 78);
-  return bundle([[M, vox, N / 2, oy, N / 2]]);
-}
 
 /* ------------------------------------ shacks ------------------------------- */
 
@@ -1208,9 +959,11 @@ export function buildShips(kit) {
     shipBrown: L('shipBrown', () => galleon(cfgBrown())),
     shipRoyal: L('shipRoyal', () => galleon(cfgRoyal())),
     shipWreck: L('shipWreck', wreck),
-    pierSegment: L('pierSegment', buildPierSegment),
-    pierEnd: L('pierEnd', buildPierEnd),
-    pierPlatform: L('pierPlatform', buildPierPlatform),
+    // The piers are built at full detail, not averaged down like the kit around them.
+    // One plain length and one with a lamp on either side.
+    pierSegment: [PIER({ seed: 3 }), PIER({ seed: 5, lamp: 1 }), PIER({ seed: 6, lamp: -1 })],
+    pierEnd: [PIER({ seed: 7, head: true })],
+    pierPlatform: [buildPierStage({ size: 10, gate: PIER_PIECE.wid, drop: PIER_PIECE.drop, waterline: PIER_PIECE.waterline })],
     shack: L('shack', buildShacks),
   };
 }
