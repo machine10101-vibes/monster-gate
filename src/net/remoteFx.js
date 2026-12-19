@@ -7,7 +7,7 @@
 // are the hunter's voice: the same calls their own screen makes, heard here by distance (src/net/hunterSound.js).
 import * as THREE from 'three';
 import { GEAR } from '../data/catalog.js';
-import { castSkillVisual, clearSkillWorld, posePet, updateSkillWorld } from '../systems/skillcast.js';
+import { castSkillVisual, clearSkillWorld, keepZones, posePet, updateSkillWorld } from '../systems/skillcast.js';
 import { SKILLFX, keepBuffAuras, lightningArc, meleeSwing } from '../systems/skillfx.js';
 import { ENCHANT_BY_ID } from '../data/enchanting.js';
 import { enchantProcFx, fireGuard, phoenixFx, regenFx } from '../systems/enchanting.js';
@@ -53,6 +53,11 @@ function ghostMonster(mon) {
   if (!g) {
     g = Object.create(mon);
     g.afflict = NOOP;
+    // Spending a status on the stand-in changes only its own copy: the hunter's screen tells the real end itself.
+    g.endAffliction = function endAffliction(kind) {
+      const key = { poison: 'poisonT', burn: 'burnT', slow: 'slowT', mark: 'markT', stun: 'stun' }[kind];
+      if (key) this[key] = 0;
+    };
     GHOSTS.set(mon, g);
   }
   return g;
@@ -219,8 +224,8 @@ function auraGame(remote) {
 /** Keep a remote hunter's lasting effects (buff glows, pet, clouds, a leap about to land, enchantment aura) moving. */
 export function tickRemoteFx(remote, dt) {
   const act = remote.act;
-  // A pet or a buff already going when this hunter came into view still needs its stand-in game.
-  if (!remote.fxGame && (act?.pe || act?.bf) && remote.game?.vfx && remote.model) remoteFxGame(remote.game, remote);
+  // A pet, a buff or a ground zone already going when this hunter came into view still needs its stand-in game.
+  if (!remote.fxGame && (act?.pe || act?.bf || act?.zn) && remote.game?.vfx && remote.model) remoteFxGame(remote.game, remote);
   const g = remote.fxGame;
   if (g) {
     guard(remote, 'tick', () => {
@@ -245,6 +250,8 @@ export function tickRemoteFx(remote, dt) {
       keepBuffAuras(g);
       if (act?.pe) remote.petKind = act.pe[0];
       posePet(g, act?.pe || null, dt);
+      // Their ground zones where theirs lie, a zone cast before this hunter came into view included.
+      keepZones(g, act?.zn, !grace);
       updateSkillWorld(g, dt);
     });
   }

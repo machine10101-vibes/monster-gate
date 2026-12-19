@@ -140,7 +140,7 @@ test('buffs on another hunter last exactly as long as on their own screen', () =
 });
 
 test('every class skill plays its own effects on another hunter\'s screen', () => {
-  for (const cls of ['warrior', 'ranger', 'mage', 'paladin']) {
+  for (const cls of ['warrior', 'ranger', 'mage', 'paladin', 'rogue']) {
     // Some skills need a foe in reach (Marked Prey, Chain Lightning): on the caster's screen too, or nothing is cast.
     const foe = { x: 12, y: 0, z: 12, hover: 0, radius: 0.5, hp: 30, maxHp: 40, poisonT: 3, dead: false, afflict() {} };
     const { remote, rec } = setup({ monsters: [foe] });

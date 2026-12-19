@@ -1018,22 +1018,7 @@ function toxicCloud(game, s) {
   const x = p.pos.x + f.x * 3;
   const z = p.pos.z + f.z * 3;
   const y = game.world.heightAt(x, z);
-  const mesh = new THREE.Group();
-  const disc = new THREE.Mesh(
-    new THREE.CircleGeometry(s.radius, 18),
-    new THREE.MeshBasicMaterial({ color: 0x4aa83a, transparent: true, opacity: 0.2, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
-  );
-  disc.rotation.x = -Math.PI / 2;
-  disc.position.y = 0.06;
-  const rim = new THREE.Mesh(
-    new THREE.RingGeometry(s.radius * 0.9, s.radius, 24),
-    new THREE.MeshBasicMaterial({ color: 0x9aff6a, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })
-  );
-  rim.rotation.x = -Math.PI / 2;
-  rim.position.y = 0.07;
-  mesh.add(disc, rim);
-  mesh.position.set(x, y, z);
-  game.scene.add(mesh);
+  const mesh = zoneMesh(game, false, x, y, z, s.radius);
   game.vfx.ring(x, y + 0.1, z, { color: 0x8fe35a, r0: 0.3, r1: s.radius * 1.3, life: 0.45, thick: 0.1, fill: 0.2 });
   game.vfx.glow(x, y + 0.7, z, 0x8fe35a, s.radius * 2.4, 0.5, { grow: 0.5, gain: 0.7 });
   game.vfx.sparks(x, y + 0.3, z, [0xd7ffb0, 0x8fe35a, 0x4aa83a], 16, 3, 0.08, 0.8, -0.5, 1, 0.8);
@@ -1349,22 +1334,7 @@ function consecration(game, s) {
   const x = p.pos.x;
   const z = p.pos.z;
   const y = game.world.heightAt(x, z);
-  const mesh = new THREE.Group();
-  const disc = new THREE.Mesh(
-    new THREE.CircleGeometry(s.radius, 22),
-    new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
-  );
-  disc.rotation.x = -Math.PI / 2;
-  disc.position.y = 0.06;
-  const rim = new THREE.Mesh(
-    new THREE.RingGeometry(s.radius * 0.86, s.radius, 28),
-    new THREE.MeshBasicMaterial({ color: 0xfff6c4, transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })
-  );
-  rim.rotation.x = -Math.PI / 2;
-  rim.position.y = 0.08;
-  mesh.add(disc, rim);
-  mesh.position.set(x, y, z);
-  game.scene.add(mesh);
+  const mesh = zoneMesh(game, true, x, y, z, s.radius);
   const st = world(game);
   const heal = (s.heal || 4) + (game.progress.hasSkill('beacon') ? 2 : 0);
   st.clouds.push({ x, z, y, r: s.radius, t: s.dur, acc: 0, dps: s.dps, heal, holy: true, mesh });
@@ -1538,7 +1508,9 @@ function venomBurst(game, s) {
     const dz = mon.z - p.pos.z;
     const d = Math.hypot(dx, dz) || 1;
     game.strikeMonster(mon, scaleDmg(game, s.power + extra, 'ranged'), dx / d, dz / d, 3, extra > s.power * 0.6, 'spell');
-    mon.poisonT = 0;
+    // The poison is spent: it stops bubbling on every screen (a stand-in's ghost only forgets its own copy).
+    if (mon.endAffliction) mon.endAffliction('poison');
+    else mon.poisonT = 0;
   }
   SKILLFX.venomburst(game, p, hit);
   game.audio.tone(320, 0.16, 'sine', 0.1, -120);
@@ -2714,6 +2686,91 @@ function dropCloud(game, c) {
     }
   });
   c.mesh = null;
+}
+
+/**
+ * The glowing ground of a lasting zone: the toxic cloud's green pool or Consecration's holy light, a soft disc with
+ * a brighter rim, laid on the ground at (x, y, z).
+ */
+function zoneMesh(game, holy, x, y, z, r) {
+  const ground = (geo, color, opacity, offset, lift) => {
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: offset, polygonOffsetUnits: offset }));
+    m.rotation.x = -Math.PI / 2;
+    m.position.y = lift;
+    return m;
+  };
+  const mesh = new THREE.Group();
+  mesh.add(
+    holy ? ground(new THREE.CircleGeometry(r, 22), 0xffe08a, 0.22, -2, 0.06) : ground(new THREE.CircleGeometry(r, 18), 0x4aa83a, 0.2, -2, 0.06),
+    holy ? ground(new THREE.RingGeometry(r * 0.86, r, 28), 0xfff6c4, 0.7, -3, 0.08) : ground(new THREE.RingGeometry(r * 0.9, r, 24), 0x9aff6a, 0.55, -3, 0.07),
+  );
+  mesh.position.set(x, y, z);
+  game.scene.add(mesh);
+  return mesh;
+}
+
+/* ---------------------------- zones on other screens ---------------------------- */
+
+/** A lasting ground zone by one letter (src/net/hunterAct.js ZONE_LETTERS): toxic cloud, Consecration, Rain of Arrows, Blizzard, Blightstorm, Smoke Bomb. */
+export const zoneKind = (c) => (c.holy ? 'h' : c.smoke ? 's' : c.rain ? 'r' : c.frost ? 'f' : c.blight ? 'b' : 't');
+
+/**
+ * The ground zones this hunter has down, told with each pose so every screen keeps them, a hunter who only comes
+ * into view after the cast included: [kind, x, z, seconds left, radius].
+ */
+export function shareZones(game) {
+  const out = (game?.skillState?.clouds || []).filter((c) => c.t > 0).slice(-4).map((c) => [zoneKind(c), c.x, c.z, c.t, c.r]);
+  return out.length ? out : null;
+}
+
+/**
+ * Another hunter's ground zones, as their act tells them, on their stand-in game (src/net/remoteFx.js). A zone this
+ * screen made from the cast is moved onto their spot and runs out with theirs; one it never saw (it came into view
+ * after the cast) is laid down there with the time it has left. `add` is false just after a cast, while that cast's
+ * own zone may still be on its way. Looks only: the stand-in hurts and heals nothing.
+ */
+export function keepZones(game, told, add = true) {
+  if (!Array.isArray(told) || !told.length) return;
+  const st = world(game);
+  const used = new Set();
+  for (const [k, x, z, t, r] of told) {
+    let best = null;
+    let bd = 4;
+    for (const c of st.clouds) {
+      if (used.has(c) || zoneKind(c) !== k) continue;
+      const d = Math.hypot(c.x - x, c.z - z);
+      if (d < bd) {
+        bd = d;
+        best = c;
+      }
+    }
+    if (best) {
+      used.add(best);
+      if (bd > 0.05) {
+        best.x = x;
+        best.z = z;
+        best.y = game.world.heightAt(x, z);
+        best.mesh?.position.set(x, best.y, z);
+      }
+      // Runs down on its own between poses; set again only when it has drifted.
+      if (Math.abs(best.t - t) > 0.5) best.t = t;
+      continue;
+    }
+    // Nothing worth starting for the last moment of a zone.
+    if (!add || t < 0.4) continue;
+    const y = game.world.heightAt(x, z);
+    const c = { x, z, y, r, t, acc: 0 };
+    if (k === 'h' || k === 't') {
+      c.holy = k === 'h';
+      c.mesh = zoneMesh(game, c.holy, x, y, z, r);
+    } else if (k === 'r') c.rain = true;
+    else if (k === 'f') c.frost = true;
+    else if (k === 'b') c.blight = true;
+    else c.smoke = true;
+    st.clouds.push(c);
+    used.add(c);
+    if (st.clouds.length > 4) dropCloud(game, st.clouds.shift());
+  }
 }
 
 export function clearSkillWorld(game) {

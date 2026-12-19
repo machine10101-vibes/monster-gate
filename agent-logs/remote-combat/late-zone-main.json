@@ -1,0 +1,19 @@
+{
+ "own": [
+  {
+   "x": 47,
+   "z": 44,
+   "t": 6,
+   "holy": true,
+   "mesh": true
+  }
+ ],
+ "seen": {
+  "inView": true,
+  "zones": []
+ },
+ "after": {
+  "inView": true,
+  "zones": []
+ }
+}

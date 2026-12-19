@@ -79,7 +79,8 @@ export function cleanHunterFx(raw) {
     if (!AFFLICT_SET.has(raw.a) || !m) return null;
     // Its strength goes as `s`: a field named `v` would overwrite the protocol version every message carries.
     Object.assign(out, { a: raw.a, m, t: r2(num(raw.t, 0, 30)), s: r2(num(raw.s, 0, 5)) });
-    if (!(out.t > 0)) return null;
+    // t 0: the status ended early on the hunter's screen (Venom Burst spends the poison), so it ends everywhere.
+    if (!(out.t >= 0)) return null;
   }
   return out;
 }
