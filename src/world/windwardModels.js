@@ -2,7 +2,9 @@ import { VoxelModel, clamp, hash3, mix, shade } from '../engine/voxel.js';
 import { J, bundle, cyl } from './models.js';
 
 /**
- * Windward Haven's boats and piers: planked fishing cutters (moored with the sail furled, or under sail for the
+ * The coast's boats and piers. Rowboats (afloat, beached or turned keel-up) and pier lengths are shared by every
+ * shore: Windward Haven, Pirate Shore and the jungle coast, Casindora's fishing towns and Falenstine's strand.
+ * Windward Haven's own: planked fishing cutters (moored with the sail furled, or under sail for the
  * charter crossing), the long charter vessel that lies at the fishing grounds, pier pieces on weed-grown piles,
  * mooring lines and the quay's clutter (lobster pots, fish crates, a net rack, marker buoys).
  * Every builder works in metres from the model's own origin and returns a list of parts, like the other models.
@@ -98,6 +100,9 @@ const SCHEMES = {
   // The charter's own colours: the cutter that sails the crossing, her berth at the quay and the long vessel offshore.
   blue: { top: 0x1f5468, band: 0x2a6a80, boot: 0xe9e2d0, bottom: 0x6e2c26, wale: 0xd8b25a, inner: 0xcbb98a, cap: 0x8a5a30, wall: 0xe9dfc6, trim: 0x1f5468, roof: 0x2f5f6e, sail: 0xe9e0c8, sailLo: 0xd6cbae, pennant: 0xb02a2a },
   red: { top: 0x9c3a2e, band: 0xb24a38, boot: 0xefe8d4, bottom: 0x26343c, wale: 0xefe8d4, inner: 0xc9b891, cap: 0x7a4e2c, wall: 0xe4d6b4, trim: 0x9c3a2e, roof: 0x4a3a30, sail: 0x9a4a34, sailLo: 0x843c2a, pennant: 0xe6b73c },
+  // Rowboats: bare tarred boards, and sky blue under a white sheer strake.
+  plain: { top: 0x8a5a32, band: 0xb88a58, boot: 0x7a4e2c, bottom: 0x4a3420, wale: 0x6a4526, inner: 0xb08a58, cap: 0xb88a58 },
+  sky: { top: 0x2a6aa8, band: 0xf0ece0, boot: 0xf0ece0, bottom: 0x7a3028, wale: 0xf0ece0, inner: 0xb9a57c, cap: 0x9a6c3f },
   green: { top: 0x2f6a4c, band: 0x3c7d5a, boot: 0xe9e2d0, bottom: 0x5a2a24, wale: 0x2a2420, inner: 0xcfc4a4, cap: 0x8a5a30, wall: 0xd9cfae, trim: 0x2f6a4c, roof: 0x3d4a52, sail: 0xb0683c, sailLo: 0x96562f, pennant: 0xf2f2ee },
 };
 
@@ -142,6 +147,7 @@ function buildHull(cfg) {
         if (ym < -0.04) c = J(mix(P.bottom, 0x3d5a3c, ym > -0.3 ? 0.35 * hash3(x >> 1, y, z >> 1, seed) : 0), x, y, z, seed, 0.08);
         else if (ym < (cfg.boot ?? 0.14)) c = J(P.boot, x, y, z, seed, 0.04);
         else if (wale) c = J(P.wale, x, y, z, seed, 0.05);
+        else if (cfg.sheerStrake && ym > cfg.sheer(u, xm) - cfg.sheerStrake) c = J(P.band, x, y, z, seed, 0.05);
         else if (ym > dk + 0.08 && ym < dk + 0.08 + Math.max(s, 0.16) && cfg.bandStripe !== false) c = J(P.band, x, y, z, seed, 0.05);
         else {
           const row = flo(y / strake);
@@ -171,7 +177,7 @@ function buildHull(cfg) {
     }
     for (const [x, z, depth] of keep) {
       if (depth >= wall) M.clear(x, y, z);
-      else if (depth >= 1) M.set(x, y, z, x % Math.round(1.25 / s) === 0 ? J(shade(P.cap, 0.8), x, y, z, seed + 2, 0.06) : J(P.inner, x, y >> 1, z, seed + 2, 0.06));
+      else if (depth >= 1) M.set(x, y, z, x % Math.round((cfg.ribs ?? 1.25) / s) === 0 ? J(shade(P.cap, 0.8), x, y, z, seed + 2, 0.06) : J(P.inner, x, y >> 1, z, seed + 2, 0.06));
     }
   }
   // Cap rail on the bulwark, and the deck's planking under the open sky.
@@ -558,30 +564,88 @@ export function fishingCutter(scheme = 'blue', sails = 'furled') {
   return cutters.get(key);
 }
 
-/** A tender: an open rowing skiff with two thwarts, shipped oars, a bailer and a hand net. Bow along +x, afloat at y 0. */
-export function buildSkiff(scheme = 'green', seed = 5) {
-  const P = SCHEMES[scheme] || SCHEMES.green;
-  const L = 4.2, B = 1.6, s = 0.0625, deck = 0.12;
+/**
+ * A rowboat: clinker strakes, ribs, floor boards, three thwarts and stern sheets, rowlocks, a pair of oars, the
+ * painter coiled in the bow. Bow along +x. Upright, y 0 is her waterline (the keel 0.3 below it, so on a beach she
+ * settles into the sand). `scale` sizes her, `lift` raises her, `alongZ` turns her bow to +z. `upturned`: laid keel-up for the winter, gunwales on the ground at y 0, oars beside her.
+ */
+export function buildRowboat(opts = {}) {
+  const { scale = 1, lift = 0, alongZ = false } = opts;
+  const parts = rowboatParts(opts);
+  for (const p of parts) {
+    if (scale !== 1) p.geo.scale(scale, scale, scale);
+    if (alongZ) p.geo.rotateY(Math.PI / 2);
+    if (lift) p.geo.translate(0, lift, 0);
+    p.geo.computeBoundingBox();
+    p.geo.computeBoundingSphere();
+  }
+  return parts;
+}
+
+function rowboatParts({ L = 4.2, B = 1.6, scheme = 'plain', seed = 5, upturned = false, gear = true }) {
+  const P = SCHEMES[scheme] || SCHEMES.plain;
+  const s = 0.0625, deck = 0.12;
+  const k = L / 4.2;
   const h = L / 2;
+  const sheer = (u) => deck + 0.36 * k + 0.2 * k * Math.max(0, u) ** 2 + 0.06 * k * Math.max(0, -u) ** 2;
+  const plan = (u) => (u > 0 ? Math.max(0, 1 - u ** 2.2) ** 0.7 : 1 - 0.25 * u * u);
   const R = buildHull({
-    s, L, B, P, seed, deck, keel: -0.3, top: 0.9, fore: 0.3, aft: 0.3, side: 0.5, rake: 0.5, sternRake: 0.1, bilge: 0.5, boot: 0.06, bandStripe: false,
-    plan: (u) => (u > 0 ? Math.max(0, 1 - u ** 2.2) ** 0.7 : 1 - 0.25 * u * u),
-    sheer: (u) => deck + 0.36 + 0.16 * Math.max(0, u) ** 2 + 0.05 * Math.max(0, -u) ** 2,
-    keelY: (u) => -0.3 * (1 - 0.9 * Math.max(0, (u - 0.4) / 0.6) ** 2),
+    s, L, B, P, seed, deck, keel: -0.3 * k, top: 1.0 * k, fore: 0.4, aft: 0.3, side: 0.7, rake: 0.5, sternRake: 0.1, bilge: 0.5, boot: 0.05, bandStripe: false,
+    sheerStrake: 0.13, ribs: 0.42, plan, sheer,
+    keelY: (u) => -0.3 * k * (1 - 0.9 * Math.max(0, (u - 0.4) / 0.6) ** 2),
     deckTones: [0x9a7446, 0x8a6238, 0xa58050],
   });
-  for (const x of [-0.75, 0.45]) R.fill(x - 0.13, x + 0.13, deck + 0.2, deck + 0.26, -B / 2 + 0.1, B / 2 - 0.1, wood(0x8a6238, seed));
-  R.fill(-h + 0.1, -h + 0.5, deck + 0.2, deck + 0.26, -B / 2 + 0.16, B / 2 - 0.16, wood(0x8a6238, seed));
-  // Oars shipped along the thwarts, blades forward.
-  for (const side of [-1, 1]) {
-    R.line(-1.5, deck + 0.3, side * 0.3, 1.3, deck + 0.36, side * 0.42, 0xc8a878);
-    R.fill(1.0, 1.5, deck + 0.34, deck + 0.4, side * 0.42 - 0.07, side * 0.42 + 0.07, 0xb89460);
-    R.fill(-0.2, -0.1, deck + 0.42, deck + 0.56, side * (B / 2 - 0.06) - 0.03, side * (B / 2 - 0.06) + 0.03, IRON);
+  const M = R.M;
+  const hb = (x) => (B / 2) * plan(x / h);
+  if (upturned) {
+    // Turn her over: the gunwale's lowest point comes to rest on the ground.
+    let top = 0;
+    for (let y = M.sy - 1; y > 0 && !top; y--) for (let i = 0; i < M.sx * M.sz && !top; i++) if (M.has(i % M.sx, y, flo(i / M.sx))) top = y;
+    const flipped = new Int32Array(M.data.length);
+    for (let z = 0; z < M.sz; z++) for (let y = 0; y <= top; y++) for (let x = 0; x < M.sx; x++) flipped[M.idx(x, top - y, z)] = M.data[M.idx(x, y, z)];
+    M.data.set(flipped);
+    R.oy = 0;
+    // Keel and bilge runners along her bottom, a patch where a plank was let in, and the oars on the sand.
+    for (let x = 0; x < M.sx; x++) for (const [dz, c] of [[0, 0x3a2a1c], [-1, 0x3a2a1c], [R.n(0.34), 0x5a3b22], [-R.n(0.34) - 1, 0x5a3b22]]) {
+      const z = R.oz + dz;
+      for (let y = M.sy - 1; y >= 0; y--) if (M.has(x, y, z)) { if (dz === 0 || dz === -1 || Math.abs(R.xm(x)) < h * 0.55) M.set(x, y + (dz === 0 || dz === -1 ? 1 : 0), z, J(c, x, y, z, seed, 0.08)); break; }
+    }
+    for (const side of [-1, 1]) {
+      const z = side * (B / 2 + 0.3);
+      R.line(-h * 0.7, s * 1.5, z, h * 0.5, s * 1.5, z + side * 0.12, (x, y, zz) => J(0x9a6c3f, x, y, zz, seed, 0.06), 2);
+      R.fill(h * 0.5, h * 0.5 + 0.55, 0, s * 2, z + side * 0.12 - 0.1, z + side * 0.12 + 0.1, (x, y, zz) => J(0xb88a58, x, y, zz, seed, 0.06));
+    }
+    return bundle([R.entry()]);
   }
-  R.post(-1.2, 0.2, deck, deck + 0.24, 0.13, wood(0x7a5632, seed));
-  netHeap(R, 1.2, deck, 0, 0.36, 0.2, 0.3, seed + 1);
-  coil(R, -0.2, deck, -0.2, 0.22, seed + 2);
+  // Thwarts on their risers, stern sheets and a breasthook in the bow.
+  const seatY = deck + 0.2 * k;
+  for (const x of [-0.18 * h, 0.3 * h]) R.fill(x - 0.13, x + 0.13, seatY, seatY + s, -hb(x) + 0.1, hb(x) - 0.1, wood(0xa57a46, seed));
+  R.fill(-h + 0.12, -h + 0.62, seatY, seatY + s, -hb(-h + 0.3) + 0.12, hb(-h + 0.3) - 0.12, wood(0xa57a46, seed));
+  for (let x = 0.7 * h; x < 0.9 * h; x += s) R.fill(x, x + s, sheer(x / h) - s * 2, sheer(x / h) - s, -hb(x) + s * 2, hb(x) - s * 2, wood(0x8a6238, seed));
+  // Rowlocks, and a ring in the stem for the painter.
+  for (const side of [-1, 1]) {
+    const z = side * (hb(0.05 * h) - 0.06);
+    for (const dx of [-0.05, 0.05]) R.fill(0.05 * h + dx - s / 2, 0.05 * h + dx + s / 2, sheer(0) , sheer(0) + 0.12, z - s / 2, z + s / 2, IRON);
+  }
+  if (gear) {
+    // Oars shipped along the thwarts, blades forward; the painter coiled in the bow; a bailer and a small anchor aft.
+    for (const side of [-1, 1]) {
+      R.line(-0.72 * h, seatY + s * 2, side * 0.26, 0.62 * h, seatY + s * 3, side * 0.36, (x, y, z) => J(0xc8a878, x, y, z, seed, 0.05), 1);
+      R.fill(0.42 * h, 0.42 * h + 0.5, seatY + s * 2, seatY + s * 3, side * 0.36 - 0.08, side * 0.36 + 0.08, (x, y, z) => J(0xb89460, x, y, z, seed, 0.05));
+    }
+    coil(R, 0.58 * h, deck, 0, 0.2, seed + 2);
+    R.rope(0.6 * h, deck + s, 0.1, 0.9 * h, sheer(0.9) - s * 2, 0, 0.02);
+    R.post(-0.5 * h, 0.22, deck, deck + 0.22, 0.12, wood(0x7a5632, seed));
+    R.post(-0.5 * h, 0.22, deck + 0.16, deck + 0.22, 0.07, 0x4f8fb0);
+    R.fill(-0.62 * h, -0.62 * h + s, deck, deck + 0.3, -0.3, -0.3 + s, IRON);
+    R.fill(-0.62 * h - 0.14, -0.62 * h + 0.14 + s, deck, deck + s, -0.3, -0.3 + s, IRON);
+  }
   return bundle([R.entry()]);
+}
+
+/** Windward's tenders are the same rowboat, with a hand net aboard. */
+export function buildSkiff(scheme = 'green', seed = 5) {
+  return buildRowboat({ scheme, seed });
 }
 
 /* ------------------------------------------------------------------ */
@@ -847,10 +911,10 @@ function pile(R, x, z, bottom, top, seed, waterline, wrap = false) {
  * neighbouring rail's ropes). `head`: the seaward end, with lamps on its
  * corner piles and a rail across. `shore`: the landward end, with a lamp arch over the walkway.
  */
-export function buildPierPiece({ len = 6, wid = 4, drop = 3.9, waterline = -1.05, rope = [true, true], berth = 0, tie = [false, false], head = false, shore = false, seed = 1 } = {}) {
+export function buildPierPiece({ len = 6, wid = 4, drop = 3.9, waterline = -1.05, rope = [true, true], berth = 0, tie = [false, false], head = false, shore = false, lamp = 0, seed = 1 } = {}) {
   const s = 0.1;
   const hz = wid / 2;
-  const R = new Rig(s, -len / 2, -drop, -hz - 0.7, len / 2, head || shore ? 3.5 : 1.3, hz + 0.7);
+  const R = new Rig(s, -len / 2, -drop, -hz - 0.7, len / 2, head || shore || lamp ? 3.5 : 1.3, hz + 0.7);
   const M = R.M;
   const x0 = -len / 2, x1 = len / 2;
   // Stringers under the planks and a fascia along each edge.
@@ -900,6 +964,14 @@ export function buildPierPiece({ len = 6, wid = 4, drop = 3.9, waterline = -1.05
         M.set(x, y + 1, R.Z(z), J(ROPE[((x >> 1) + 1) & 1], x, y, 1, seed, 0.06));
       }
     }
+  }
+  if (lamp) {
+    // A lamp on a tall post stepped on this side's pile.
+    const z = lamp * (hz + 0.3);
+    R.fill(-0.05, 0.05, postTop[lamp], 2.6, z - 0.05, z + 0.05, wood(0x4f3220, seed + 23));
+    R.fill(-0.05, 0.05, 2.5, 2.6, z - lamp * 0.4, z, wood(0x4f3220, seed + 23));
+    R.fill(-s / 2, s / 2, 2.38, 2.5, z - lamp * 0.36, z - lamp * 0.36 + s, IRON);
+    lantern(R, 0, 2.0, z - lamp * 0.36 + s / 2, 0.3);
   }
   if (berth) {
     const z = berth * hz;
@@ -955,10 +1027,109 @@ export function buildPierPiece({ len = 6, wid = 4, drop = 3.9, waterline = -1.05
 }
 
 /** Lamp positions of a pier piece in its own space (for the world's light spots). */
-export function pierLamps({ len = 6, wid = 4, head = false, shore = false } = {}) {
+export function pierLamps({ len = 6, wid = 4, head = false, shore = false, lamp = 0 } = {}) {
+  if (lamp) return [[0, 2.2, lamp * (wid / 2 - 0.06)]];
   if (head) return [-1, 1].map((side) => [len / 2 - 0.45, 2.2, side * (wid / 2 - 0.06)]);
   if (shore) return [-1, 1].map((z) => [-len / 2 + 0.6, 2.35, z]);
   return [];
+}
+
+/**
+ * A square fishing stage at a pier's end: `size` m of planks on nine piles, its deck top at y 0 and the origin at
+ * its centre. The pier joins it on the -x side, which stays open over the pier's width (`gate`); rope rails run
+ * round the rest. Lamps stand on the two seaward corner piles; a gutting table stands in the middle, crates and
+ * a keg in one landward corner and a rod rack in the other.
+ */
+export function buildPierStage({ size = 10, gate = 3.4, drop = 3.6, waterline = -0.65, seed = 1, s = 0.125 } = {}) {
+  const hs = size / 2;
+  const R = new Rig(s, -hs - 0.7, -drop, -hs - 0.7, hs + 0.7, 3.5, hs + 0.7);
+  const M = R.M;
+  for (const zf of [-0.8, -0.4, 0, 0.4, 0.8]) R.fill(-hs, hs, -0.62, -0.2, zf * hs - 0.14, zf * hs + 0.14, (x, y, z) => J(pickC([0x4f3220, 0x5a3a24], x >> 3, y, z, seed), x, y, z, seed, 0.1));
+  for (const side of [-1, 1]) {
+    R.fill(-hs, hs, -0.5, -0.2, side * hs - 0.1, side * hs + 0.1, (x, y, z) => J(pickC([0x7a4e2c, 0x6a4424], x >> 4, 0, z, seed + 1), x, y, z, seed + 1, 0.07));
+    R.fill(side * hs - 0.1, side * hs + 0.1, -0.5, -0.2, -hs, hs, (x, y, z) => J(pickC([0x7a4e2c, 0x6a4424], z >> 4, 0, x, seed + 1), x, y, z, seed + 1, 0.07));
+  }
+  const pitch = Math.round(0.5 / s);
+  const X0 = R.X(-hs), X1 = R.X(hs), Z0 = R.Z(-hs), Z1 = R.Z(hs), top = R.Y(0);
+  for (let x = X0; x < X1; x++) {
+    const pi = flo((x - X0) / pitch);
+    const gap = (x - X0) % pitch === pitch - 1;
+    const r = hash3(pi, 2, 7, seed);
+    const tone = r > 0.93 ? 0xc79a64 : r < 0.07 ? 0x6a4a30 : PLANK[flo(hash3(pi, 0, 1, seed) * PLANK.length)];
+    // Two boards to the width, butted on the middle stringer.
+    const butt = R.Z(0) + (pi % 2 ? 2 : -3);
+    for (let z = Z0 - (hash3(pi, 1, 1, seed) > 0.6 ? 1 : 0); z < Z1 + (hash3(pi, 1, 2, seed) > 0.6 ? 1 : 0); z++) {
+      if (gap) { M.set(x, top - 2, z, 0x2a1c12); continue; }
+      const far = z >= butt;
+      const t2 = far ? shade(tone, 0.93 + 0.14 * hash3(pi, 9, 1, seed)) : tone;
+      const grain = (z + pi * 5) % 9 === 0 || hash3(x, z, pi, seed) > 0.96 || z === butt ? 0.86 : 1;
+      M.set(x, top - 1, z, J(shade(t2, grain), x, top, z, seed + 4, 0.06));
+      M.set(x, top - 2, z, J(shade(t2, 0.82), x, top, z, seed + 5, 0.06));
+      if ((x - X0) % pitch === 1 && (z === Z0 + 2 || z === Z1 - 3 || z === butt - 2 || z === butt + 2)) M.set(x, top - 1, z, 0x2a2420);
+    }
+  }
+  // Piles: the outer ring stands clear of the planks and carries the rails; cap beams and braces under.
+  const at = [-hs - 0.3, 0, hs + 0.3];
+  const tops = {};
+  for (const px of at) {
+    R.fill(px === 0 ? -0.16 : px - Math.sign(px) * 0.5 - 0.16, px === 0 ? 0.16 : px - Math.sign(px) * 0.5 + 0.16, -1.0, -0.62, -hs - 0.3, hs + 0.3, (x, y, z) => J(0x4f3220, x, y, z, seed + 8, 0.1));
+    for (const pz of at) {
+      const outer = px !== 0 || pz !== 0;
+      const t = outer ? 0.8 + 0.2 * hash3(px + 9, pz + 9, 3, seed) : -0.65;
+      tops[`${px},${pz}`] = t;
+      pile(R, px, pz, -drop, t, seed + 10 + Math.round(px + pz * 3), waterline, outer);
+    }
+    for (const dir of [-1, 1]) R.line(px, -1.1, dir * hs, px, -drop + 0.9, 0, (x, y, z) => J(0x4a3420, x, y, z, seed + 9, 0.1), 2);
+  }
+  const rail = (ax, az, bx, bz) => {
+    for (const [yy, sagM] of [[0.62, 0.26], [0.3, 0.14]]) R.rope(ax, yy, az, bx, yy, bz, sagM, null, 2);
+  };
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 2; i++) {
+      rail(at[i], side * (hs + 0.3), at[i + 1], side * (hs + 0.3));
+      rail(hs + 0.3, at[i], hs + 0.3, at[i + 1]);
+    }
+    // Landward side: railed from the corner in to a post at the pier's edge.
+    const gz = side * (gate / 2 + 0.3);
+    R.fill(-hs - 0.36, -hs - 0.24, -0.4, 0.8, gz - 0.06, gz + 0.06, wood(0x5a3b22, seed + 26));
+    R.fill(-hs - 0.38, -hs - 0.22, 0.8, 0.86, gz - 0.08, gz + 0.08, 0x8a6238);
+    rail(-hs - 0.3, side * (hs + 0.3), -hs - 0.3, gz);
+    // Lamps on the seaward corners.
+    const z = side * (hs + 0.3), px = hs + 0.3;
+    R.fill(px - 0.05, px + 0.05, tops[`${px},${z}`], 2.6, z - 0.05, z + 0.05, wood(0x4f3220, seed + 23));
+    R.fill(px - 0.4, px, 2.5, 2.6, z - 0.05, z + 0.05, wood(0x4f3220, seed + 23));
+    R.fill(px - 0.36, px - 0.36 + s, 2.38, 2.5, z - s / 2, z + s / 2, IRON);
+    lantern(R, px - 0.36 + s / 2, 2.0, z, 0.3);
+  }
+  // The gutting table: a catch laid out, a knife, a bucket under it.
+  R.fill(-0.7, 0.7, 0.74, 0.82, -0.45, 0.45, wood(0x8a6238, seed + 30));
+  for (const tx of [-0.62, 0.56]) for (const tz of [-0.38, 0.32]) R.fill(tx, tx + 0.08, 0, 0.74, tz, tz + 0.08, wood(0x5a3b22, seed + 30));
+  for (const [fx, fz, len] of [[-0.45, -0.2, 0.5], [-0.1, 0.1, 0.6], [0.15, -0.25, 0.4]]) {
+    R.fill(fx, fx + len, 0.82, 0.9, fz, fz + 0.14, (x, y, z) => J(x % 3 ? 0x9fb6c4 : 0x7f98a8, x, y, z, seed, 0.06));
+    R.fill(fx - 0.08, fx, 0.82, 0.9, fz - 0.04, fz + 0.18, 0x5a7486);
+  }
+  R.fill(0.3, 0.55, 0.82, 0.86, 0.22, 0.26, 0xc8ccd4);
+  R.fill(0.55, 0.66, 0.82, 0.86, 0.22, 0.26, 0x4a3018);
+  R.post(0.1, 0.05, 0, 0.3, 0.15, wood(0x7a5632, seed));
+  R.post(0.1, 0.05, 0.24, 0.3, 0.1, 0x8a3a34);
+  // Landward corners: crates of the catch and a keg; rods in a rack, a coil and marker buoys.
+  fishCrate(R, -hs + 0.7, 0, -hs + 0.75, 0.9, 0.7, seed + 31);
+  fishCrate(R, -hs + 0.72, 0.36, -hs + 0.8, 0.9, 0.7, seed + 32, false);
+  fishCrate(R, -hs + 1.75, 0, -hs + 0.7, 0.9, 0.7, seed + 33);
+  keg(R, -hs + 0.6, 0, -hs + 1.75, 0.3, 0.8, seed + 34);
+  const rz = hs - 0.5;
+  for (const rx of [-hs + 0.5, -hs + 1.9]) R.fill(rx, rx + 0.1, 0, 1.3, rz, rz + 0.1, wood(0x5a3b22, seed + 35));
+  R.fill(-hs + 0.5, -hs + 2.0, 1.2, 1.3, rz, rz + 0.1, wood(0x7a5632, seed + 35));
+  for (let i = 0; i < 4; i++) {
+    const rx = -hs + 0.75 + i * 0.32;
+    R.line(rx, 0, rz - 0.5, rx + 0.05, 2.3, rz + 0.05, i % 2 ? 0x8a6238 : 0x6a4a2c);
+    R.fill(rx, rx + s, 0.5, 0.62, rz - 0.42, rz - 0.3, 0xc9a23a);
+  }
+  coil(R, -hs + 2.6, 0, hs - 0.8, 0.4, seed + 36);
+  markerBuoy(R, -hs + 0.4, 0, hs - 1.6, 0.06, 0xe07a2a, seed);
+  lobsterPot(R, hs - 0.7, 0, 0, 0.85, seed + 37, 'z');
+  lobsterPot(R, hs - 0.7, 0.42, 0.1, 0.85, seed + 38, 'z');
+  return bundle([R.entry()]);
 }
 
 /** A mooring line: a rope along +x from the origin, `len` long, rising `rise` and sagging between. */

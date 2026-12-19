@@ -5802,3 +5802,46 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - Verification (touch Android emulation, DPR 2, 44 carried items, 2 stored stacks, 2 tabs): nothing spills out of the window sideways at 1000×450, 844×390, 740×360, 667×375, 390×844 and 360×740; panel body fits at 1000×450 (364/364) and scrolls at most 15px on the other side-on sizes. The Inventory window re-checked at 1000×450 and 360×740: unchanged. Screenshots checked by eye.
 - `npm test` 2309/2309, `npm run build` ok, server tests 286/286, `node server/scripts/smoke.mjs` ok.
 - Not merged or published yet: waiting for the owner's say-so.
+## 2026-12-19 — Rowboats and Pirate Shore piers rebuilt at full detail
+- Request: "Improve the rowboats and Pirate Shore docks too".
+- Cause of the old look: the jungle kit averaged these models down (`LODS`: piers by 3.2, the platform by 2, rowboats by 1.7), so rails were slabs and hulls were mush. Casindora's and Falenstine's boats were coarse 0.2–0.25 m voxel shells.
+- Change (branch `claude/gifted-ptolemy-eb2tua`):
+  - `src/world/windwardModels.js`: one shared `buildRowboat` (planked hull with a sheer strake, ribs, thwarts, stern sheets, rowlocks, shipped oars, coiled painter, bailer; `upturned`, `scale`, `lift`, `alongZ` options). `buildSkiff` now wraps it. `buildPierPiece` takes `lamp: ±1` (a lamp post on one side's pile). New `buildPierStage` (10 m railed fishing stage: nine piles, corner lamps, gutting table with the catch, crates and keg, rod rack, coil, pots).
+  - `src/world/jungleShips.js`: `pierSegment` / `pierEnd` / `pierPlatform` are built from those at full detail, no longer through `setLod`. The old pier builders are removed (only `jungle.js` used them).
+  - `src/world/jungle.js`: every other pier length carries a lamp on the side away from the berthed ship; light spots sit on the real lanterns (pier, pier head, stage corners). Colliders added for the stage's landward rails, table, crates, rod rack and pots. Dock rectangles, edge colliders and fishing stands are unchanged.
+  - Rowboats everywhere: jungle coast and Pirate Shore (`buildRowboats`: one upright, one blue keel-up), Casindora fishing towns (`buildRowboat`, 5.6 m, along z), Falenstine strand (`buildBoat`, 6.7 m), Windward tenders.
+- Cost: about 450k more vertices in the jungle kit (four pier pieces ~60k each, the stage 144k, two rowboats ~35k each). The stage was first built at 0.1 m voxels (218k) and cut to 0.125 m for that reason. Not measured on a tablet.
+- Verification (2026-12-19, this branch):
+  - `npm run build` ok. `npm test` 2304/2304 (run before the stage was coarsened and one plain pier variant dropped; after that only `tests/windward-fleet.test.js` was rerun: 9/9, three new tests). `node server/scripts/smoke.mjs` "smoke ok". `node tests/quest-check.mjs` exit 0.
+  - After merging main (`5262d79e`): `npm run build` ok, `npm test` 2312/2312, smoke ok, quest-check exit 0.
+  - Browser screenshots before/after in `agent-logs/shore-shots/` (dev guest, `shots.mjs`): both Pirate Shore piers, the fishing stage, both shore rowboats.
+- Not checked:
+  - Casindora's and Falenstine's boats in the browser (sizes pinned by unit test only).
+  - The jungle-coast pier with the black ship (same code path as Pirate Shore).
+  - Walking into the new stage colliders by hand; fishing from the stage.
+  - Lamps at night. Tablet frame rate and memory.
+- Release:
+  - PR #704 CI (test-and-build, verify) passed on `6e4617c3`; squash-merged as `76aad7fb`.
+  - Pages run 50495733499 and World 1 production verification run 50495733569 passed.
+  - `gh-pages` commit `4f017d07`: `version.json` is `76aad7f`; the built chunk `assets/casindoraStream-DBHN97mE.js` holds the shared rowboat and pier code.
+  - No World 1 deploy: no server change.
+  - Not checked after release: the live site in a browser.
+
+- Deployment: not published. No server change.
+
+## 2026-12-19 — iPad: Low graphics offered in a pop-up, chosen by the player
+- Request: "No the switch should always be done manually with a pop-up option fix this then merge and publish". Before that: "I did not have to tap low graphics button it is still looping once I hit world 1".
+- Evidence (World 1 `[client-error]` reports, builds ec80742/ec2ccc7/08099bb, all High, dpr 2, 2388x1426):
+  - `play-restart` at stage `entering` about 2 s after the World 1 tap (13:06, 13:26, 13:39 UTC).
+  - `play-restart` at stage `boot`, during loading, after 19–45 s (13:25, 13:27, 13:35, 13:38).
+  - `play-restart` at stage `title` after about 75 s (13:31, 13:34).
+  - The #697 title-screen offer was never shown: it only followed `entering`/`world` restarts, and the next load's `boot` mark overwrote that stage.
+- Change (branch `claude/low-graphics-popup-1797687938`):
+  - Any restart of the game page now leaves an offer waiting on the device (localStorage `mg-low-offer`), unless the player is already on Low.
+  - Before the game loads, a pop-up asks: "Use Low graphics" or "Keep my graphics" (`src/ui/lowGraphicsPrompt.js`). Nothing changes until the player taps. Low is saved as the player's own choice; Keep leaves graphics as they were. The offer is cleared either way.
+  - Each answer sends a `low-offer` report (pick, stage, build) to World 1's log.
+  - The title-screen `#crash-note` is removed. `chooseBootQuality` still never lowers graphics by itself.
+- Verification:
+  - `npm run build` ok. `npm test` 2311/2311. `cd server && npm test` 286/286. `node server/scripts/smoke.mjs` ok. `node tests/quest-check.mjs` exit 0.
+  - Browser check (`agent-logs/ipad-landing/memory-check.mjs`, output `memory-check-run.txt`, picture `low-popup.png`), 12 checks passed: remembered light tour; normal load with no pop-up; restart while loading shows the pop-up before the game starts, Low tap gives quality low and saves it, both reports sent; a waiting offer answered Keep stays High; a Low player sees no pop-up.
+- Not checked: a real iPad. Low is not yet proven to keep World 1 running there; the next `low-offer` and `play-restart` reports will tell.
