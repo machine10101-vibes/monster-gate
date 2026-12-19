@@ -12,6 +12,8 @@ import { dumpRaw, dropKey, importRaw } from './saveio.js';
 import { decorateFrame } from '../ui/theme.js';
 
 export const MIGRATED_KEY = 'mg_migrated';
+/** Boot no longer probes or hops to the old-site bridge on its own (see runLegacySaveBridge). */
+export const LEGACY_AUTO_HOP = false;
 export const BRIDGE_URL = 'https://machine10101-vibes.github.io/mg-save-bridge/';
 export const HOME_ORIGIN = 'https://monstergate.online';
 
@@ -243,7 +245,10 @@ export async function runLegacySaveBridge() {
     await showPrompt(bundle);
     return 'go';
   }
-  if (!shouldAutoHop({ hash: location.hash, host: location.hostname, migrated: readMigrated() })) {
+  // The automatic hop is retired: hunters live in the account's cloud roster now, and probing the old github.io
+  // bridge on every load of /play/ only filled the console with a CORS/404 error. The import still runs when a
+  // #mgimport= hash arrives (above) and from Settings → Import old saves (openLegacyBridge).
+  if (!LEGACY_AUTO_HOP || !shouldAutoHop({ hash: location.hash, host: location.hostname, migrated: readMigrated() })) {
     return 'go';
   }
   if (!(await bridgeReachable())) return 'go';

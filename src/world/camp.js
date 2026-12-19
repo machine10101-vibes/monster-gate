@@ -215,6 +215,14 @@ const BOW_GROUND = new THREE.Vector3();
  * scythe or a two-handed axe (not a pickaxe) rides in one hand by the middle of its haft, and a bow hangs in
  * the bow hand at the side, string up and facing the ground (carryBow). Null for the rest.
  */
+/** How far the creation preview turns from face-on for a carried bow (radians; bow side toward the camera). */
+export const PREVIEW_BOW_YAW = -0.8;
+
+/** The creation preview's resting yaw for what it carries: a quarter turn of a bow, face-on for the rest. */
+export function previewYaw(carry) {
+  return carry === 'bow' ? PREVIEW_BOW_YAW : 0;
+}
+
 export function campCarry(held) {
   const fam = weaponFamily({ kind: 'melee' }, held);
   if (fam === 'staff' || fam === 'scythe' || fam === 'bow') return fam;
@@ -910,6 +918,9 @@ export class CampStage {
     } else {
       this.preview.rebuild(look, armor, held, kit);
     }
+    // A carried bow's limbs run fore and aft, so face-on it is a thin edge: turn a bow-carrying preview a little
+    // toward its bow side so the whole bow reads. Every other weapon is shown straight on.
+    this.preview.tyaw = previewYaw(this.preview.carry);
   }
 
   setCreateZoom(value) {

@@ -861,10 +861,7 @@ export class World {
           await this.persist.flush?.(charId);
           row = await this.persist.loadCharacter(charId) || match;
         } else if (!slot) {
-          row = await this.persist.createCharacter(ident.userId, ident.name, {
-            look: hello.look,
-            class: hello.look?.cls || null,
-          });
+          row = await this.createJoining(ident, hello);
           charId = row.userId;
         }
         // Resume never creates from hello.name: load the resume slot / listed row instead.
@@ -1062,6 +1059,48 @@ export class World {
       nodes: this.nearbyNodes(session).map(nodeView),
       fires: this.nearbyFires(session).map((f) => fireView(f, this.now())),
     };
+  }
+
+  /**
+   * Create the joining hunter's World 1 row. When the account is out of slots, World 1 rows whose hunters are no
+   * longer on the account's saved roster are retired (kept whole, just not counted) and the create is tried once
+   * more: deleting a hunter from the camp frees its World 1 slot, and the player is never stuck with a slot they
+   * cannot see. A hunter restored to the roster later gets its row back through create_character's slot check.
+   */
+  async createJoining(ident, hello) {
+    const create = () => this.persist.createCharacter(ident.userId, ident.name, {
+      look: hello.look,
+      class: hello.look?.cls || null,
+    });
+    try {
+      return await create();
+    } catch (err) {
+      if (err?.code !== 'slot_limit' || !(await this.retireOrphanHunters(ident))) throw err;
+      return create();
+    }
+  }
+
+  /** Retire this account's World 1 rows that are not on its cloud roster. Resolves to how many were retired. */
+  async retireOrphanHunters(ident) {
+    const adapter = this.persist?.adapter;
+    if (!adapter?.loadRoster || !this.persist.retireCharacters) return 0;
+    try {
+      const roster = await adapter.loadRoster(ident.userId);
+      // No readable roster: nothing can be called an orphan, so nothing is touched.
+      if (!Array.isArray(roster?.chars)) return 0;
+      const keep = roster.chars.map((c) => String(c?.name || '')).filter(Boolean);
+      keep.push(String(ident.name || ''));
+      // A hunter of this account that is in the world right now always keeps its row.
+      for (const other of this.players.values()) {
+        if (other?.userId === ident.userId && other.authed && other.name) keep.push(String(other.name));
+      }
+      const retired = await this.persist.retireCharacters(ident.userId, keep);
+      if (retired.length) console.info(`World 1 freed ${retired.length} slot(s) held by hunters no longer on the roster`);
+      return retired.length;
+    } catch (err) {
+      console.warn('retire orphan hunters', err?.message || err);
+      return 0;
+    }
   }
 
   async refreshAppearance(session) {
