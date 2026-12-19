@@ -5,11 +5,9 @@ import { sculptKit } from './sculptKit.js';
 import { greedyMesh } from './greedyMesh.js';
 
 /**
- * Orc scout, sculpted to the reference: a hulking olive brute with blocked-out
- * muscle, a bald head with pointed ears, a heavy brow and an underbite full of
- * tusks, a shaggy fur mantle, crossed straps on an iron buckle, fur and
- * leather bracers, a hide loincloth under a fur belt, wrapped fur boots with
- * bare toes, and a crude jagged blade in the right fist.
+ * Orc scout with a swept crest, ochre markings, a fur mantle and a
+ * bedroll strapped over a field pack. All gear is carved directly into
+ * its parent mesh so it follows the pose without extra draw calls.
  *
  * Painted in the old rig's units (0.032) on the same skeleton: a torso, a
  * head, and arms and legs that split at the elbow and knee. DETAIL is how many
@@ -25,11 +23,13 @@ const VS = U / K;
 /** A length in units as a whole number of voxels, never less than `min`. */
 const vx = (u, min = 1) => Math.max(min, Math.round(u * K));
 
-const SKIN = [0x2b3019, 0x383e20, 0x464d28, 0x565d30, 0x676f3a, 0x798246];
-const FUR = [0x2b2622, 0x3d3530, 0x51463f, 0x675b52, 0x7f7268, 0x978a7e];
-const LEATHER = [0x24160f, 0x342117, 0x452d1f, 0x573a28];
-const HIDE = [0x3e2a1c, 0x4c3524, 0x5b402c];
-const IRON = [0x3c3e42, 0x55585d, 0x70747a, 0x8e9298];
+const SKIN = [0x182921, 0x254334, 0x396141, 0x52844c, 0x79a655, 0xa1bc68];
+const FUR = [0x221919, 0x3a2721, 0x5e4030, 0x906644, 0xbe965f, 0xe4c18c];
+const LEATHER = [0x201417, 0x42221a, 0x74391f, 0xa85c32];
+const HIDE = [0x592415, 0x854021, 0xb36532];
+const IRON = [0x1d2530, 0x35465b, 0x7592a6, 0xd4edf1];
+const BRASS = [0x693714, 0xb77123, 0xe8ab49, 0xffdb84];
+const RED = [0x491520, 0x842024, 0xb62b22, 0xe4512d];
 const IVORY = [0xb3a383, 0xd3c5a3, 0xe8ddc0, 0xf5edd9];
 const MOUTH = 0x1a0c09;
 
@@ -284,7 +284,7 @@ function paintTorso() {
     const uy = (y + 0.5) / K - TY;
     return leatherC(x, y, z, uy < 5.2 + 0.8 / K || uy > 7.2 - 0.8 / K ? 0.3 : 2);
   });
-  // An iron buckle where they cross: a square ring with a stud.
+  // A brass buckle where they cross: a square ring with a stud.
   const hv = vx(2.5);
   const by = Math.round(ty(14.2) * K);
   const bz = frontZ(T, cxv, by);
@@ -293,7 +293,7 @@ function paintTorso() {
       const m = Math.max(Math.abs(dx + 0.5), Math.abs(dy + 0.5));
       const rim = m > hv - vx(0.9);
       const stud = m < vx(0.7);
-      const c = rim ? IRON[dy >= hv - vx(0.9) ? 3 : dy < -hv + vx(0.9) ? 1 : 2] : stud ? IRON[3] : IRON[0];
+      const c = rim ? BRASS[dy >= hv - vx(0.9) ? 3 : dy < -hv + vx(0.9) ? 1 : 2] : stud ? IRON[3] : IRON[0];
       for (let k = 0; k <= (rim || stud ? vx(1.4) : vx(0.7)); k++) put(T, cxv + dx, by + dy, bz + k, c);
     }
 
@@ -308,6 +308,37 @@ function paintTorso() {
   }
   furBlob(F, TX, ty(23.6), TZ - 4.8, 8.2, 2.7, 3.5);
   drape(T, F, [1.6, 5.2], 211);
+  // A single overlapping shoulder guard, riveted over the pelt.
+  for (const layer of [0, 1]) {
+    slab(T, TX - 14 + layer, ty(24.4 + layer * 2), TZ, 7.1, 2.75, 8.6,
+      (x, y, z, dx, dy) => dy < -0.32 ? LEATHER[0] : dy < -0.06 ? BRASS[1] : ironC(x, y, z, 0.85 + dy));
+    for (const off of [-3, 0, 3])
+      blob(T, TX - 14 + layer + off, ty(25 + layer * 2), TZ + 8.3, 0.73, 0.73, 0.73, BRASS[2]);
+  }
+
+  // Folded neckerchief, with the low fold dipping between the straps.
+  for (const fold of [0, 1])
+    slab(T, TX, ty(21.4 + fold * 2), TZ + 2, 9.4, 2.1, 7.8 - fold * 0.5,
+      (x, y, z, dx, dy) => RED[dy < -0.45 ? 0 : dy < dx * 0.45 ? 1 : dy < 0.55 ? 2 : 3]);
+
+  // Field pack and flap under the bedroll. Bindings continue down the pack.
+  slab(T, TX, ty(12), TZ - 9, 8, 6, 4, (x, y, z, dx, dy) =>
+    leatherC(x, y, z, Math.abs(dx) > 0.8 || dy < -0.75 ? 0.5 : 2), 5);
+  slab(T, TX, ty(14), TZ - 12.4, 7.8, 2.8, 1.3,
+    (x, y, z, dx, dy) => dy < -0.65 ? LEATHER[0] : hideC(x, y, z, 1), 4);
+  slab(T, TX, ty(20), TZ - 11, 10.6, 3.7, 3.7, (x, y, z, dx, dy, dz) => {
+    const r = Math.hypot(dy, dz);
+    if (r > 1) return null;
+    if (Math.abs(dx) > 0.94) return Math.floor(r * 5) % 2 ? FUR[2] : FUR[5];
+    return FUR[dy > 0.5 ? 5 : dy < -0.55 ? 2 : 4];
+  }, 6);
+  for (const s of [-1, 1]) {
+    const x = TX + s * 5.6;
+    slab(T, x, ty(20), TZ - 11, 1, 4, 4, () => LEATHER[1], 5);
+    slab(T, x, ty(12.4), TZ - 13, 1, 4.9, 1.2, () => LEATHER[1], 5);
+    slab(T, x, ty(11.8), TZ - 14, 1.55, 1.4, 0.8,
+      (_, y, z, dx, dy) => Math.max(Math.abs(dx), Math.abs(dy)) > 0.5 ? BRASS[2] : LEATHER[0], 6);
+  }
   return T;
 }
 
@@ -344,7 +375,7 @@ function paintSkirt() {
         M.set(x, y, z, FUR[k > 0.8 ? (v > 0.5 ? 5 : 4) : k > 0.5 ? 3 : k > 0.25 ? (v > 0.6 ? 2 : 1) : v > 0.3 ? 2 : 3]);
       }
     }
-  // A hide apron in front, stitched round its edge and torn to a point.
+  // A red apron in front, stitched round its edge and torn to a point.
   for (let y = 0; y <= KY * K; y++) {
     const uy = (y + 0.5) / K - KY;
     if (uy < -16.5) continue;
@@ -355,7 +386,8 @@ function paintSkirt() {
       const edge = dx > half - 1;
       const stitch = Math.abs(dx - (half - 2.2)) < 0.5 / K + 0.05 && half > 3.2;
       const zv = Math.round((KZ + RZ + 1.4 + -uy * 0.12) * K);
-      const c = edge ? LEATHER[0] : stitch ? HIDE[2] : hideC(x, y, zv, uy > -3 ? 0.4 : 1);
+      const chevron = Math.abs(uy + 10 - dx) < 0.7;
+      const c = edge ? RED[0] : chevron ? IVORY[2] : stitch ? BRASS[2] : RED[dx < 1 ? 2 : 1];
       M.set(x, y, zv, c);
       M.set(x, y, zv + 1, c);
     }
@@ -373,6 +405,11 @@ function paintSkirt() {
       }
   fringe(F, [KX, KY + 0.8, KZ], RX + 2.6, RZ + 2.6, 9, [1.2, 2.2], 253, (ca, sa) => [ca, 0.25, sa], null, THIN);
   drape(M, F, [0.8, 3.6], 251);
+  slab(M, KX, KY, KZ + 10, 10, 1.8, 1.6, (x, y, z, dx, dy) =>
+    Math.abs(dy) > 0.7 ? LEATHER[0] : leatherC(x, y, z, 2), 4);
+  slab(M, KX, KY, KZ + 11.7, 3, 2.2, 1, (x, y, z, dx, dy) =>
+    Math.max(Math.abs(dx), Math.abs(dy)) > 0.6 ? BRASS[2] : IRON[0], 5);
+  for (const s of [-1, 1]) blob(M, KX + s * 6, KY, KZ + 11.5, 0.86, 0.86, 0.75, BRASS[2]);
   return M;
 }
 
@@ -419,25 +456,35 @@ function paintHead() {
   }
   // Two great tusks rise from the jaw outside the lip.
   for (const s of [-1, 1])
-    tube(H, curve([HX + s * 4.5, hy(4), HZ + 6.8], [HX + s * 6, hy(5.8), HZ + 8.8], [HX + s * 5.5, hy(9), HZ + 8.4], 7), 1.45, 0.6, (t) => IVORY[t < 0.22 ? 0 : t < 0.5 ? 1 : t < 0.8 ? 2 : 3], 0.9);
+    tube(H, curve([HX + s * 4.5, hy(4), HZ + 6.8], [HX + s * 7.4, hy(6.3), HZ + 10], [HX + s * 5.2, hy(10), HZ + 8.4], 7), 1.65, 0.34, (t) => t > 0.21 && t < 0.36 ? BRASS[2] : IVORY[t < 0.22 ? 0 : t < 0.5 ? 1 : t < 0.8 ? 2 : 3], 0.9);
 
-  // The brow: one heavy ridge dipping to a scowl, with small pale eyes in its shadow.
+  // The brow: one heavy ridge dipping to a scowl, with amber eyes in its shadow.
   tube(H, [[HX - 6.5, hy(12.9), HZ + 3.2], [HX - 3.2, hy(12.1), HZ + 5.2], [HX, hy(11.2), HZ + 5.8], [HX + 3.2, hy(12.1), HZ + 5.2], [HX + 6.5, hy(12.9), HZ + 3.2]], 1.5, 1.5, (t, x, y, z) => skinC(x, y, z, 1.4));
+  // Paint across the contours of the temple and brow, leaving the tusk bare.
+  for (let y = vx(hy(7)); y < vx(hy(16)); y++)
+    for (let x = cxv; x < cxv + vx(7); x++) {
+      const z = frontZ(H, x, y);
+      const stripe = (x + 0.5) / K - HX + 0.46 * ((y + 0.5) / K - hy(11)) - 3.6;
+      if (z < 0 || z > (HZ + 7) * K) continue;
+      if (Math.abs(stripe) < 1.3) H.set(x, y, z, stripe > 0.6 ? RED[3] : RED[2]);
+      else if (stripe > 1.8 && stripe < 2.6) H.set(x, y, z, IVORY[1]);
+    }
   const e0 = vx(1.5);
-  const ew = vx(2.6, 3);
+  const ew = vx(3.7, 5);
   const ey = Math.round(hy(9.7) * K);
   for (let i = 0; i < ew; i++)
     for (const x of sym(e0 + i)) {
       const y = ey + (i >= ew - 1 ? 1 : 0);
       const fz = frontZ(H, x, y);
       if (fz < 0) continue;
-      for (let dy = 0; dy < vx(1, 1); dy++) H.set(x, y + dy, fz, i === 1 ? 0x15100a : 0xe9e2c6);
-      H.set(x, y - 1, fz, SKIN[0]);
-      H.set(x, y + vx(1, 1), fz, SKIN[0]);
+      for (let dy = -1; dy <= 2; dy++) {
+        const lid = dy < 0 || dy > 1 || (i === 0 && dy === 1);
+        H.set(x, y + dy, Math.max(fz, frontZ(H, x, y + dy)), lid || (i === 2 && !dy) ? MOUTH : dy ? 0xffef98 : 0xffaa1b);
+      }
     }
   // Nostrils.
-  for (const x of sym(vx(0.7) - 1)) {
-    const y = Math.round(hy(6.9) * K);
+  for (const x of sym(vx(0.8))) {
+    const y = Math.round(hy(7.6) * K);
     const fz = frontZ(H, x, y);
     if (fz >= 0) H.set(x, y, fz, 0x1c2610);
   }
@@ -455,6 +502,23 @@ function paintHead() {
         for (let z = ez0; z < ez1; z++) H.set(x, y, z, skinC(x, y, z, 2.4 + t));
         H.set(x, y, ez1, rim ? skinC(x, y, 0, 3.4) : t < 0.4 ? 0x7c5140 : 0x95654f);
       }
+  }
+  // A pierced ear and a broken comb of dark, swept locks.
+  const hoop = [];
+  for (let i = 0; i <= 16; i++) {
+    const a = i * Math.PI / 8;
+    hoop.push([HX + 9 + 1.25 * Math.cos(a), hy(10) + 1.65 * Math.sin(a), HZ - 0.5]);
+  }
+  tube(H, hoop, 0.57, 0.57, (t) => BRASS[t > 0.5 ? 2 : 3]);
+  const hair = [0x16141c, 0x27212a, 0x49313a, 0x754032];
+  for (let i = 0; i < 6; i++) {
+    const z = HZ + 3 - i * 2;
+    const y = hy(16 - 0.38 * (i - 2) ** 2);
+    for (const s of [-1, 0, 1]) {
+      const x = HX + s * 1.55;
+      tube(H, curve([x, y - 1, z], [x, y + 5, z - 1], [x + s * 0.6, y + 6 - Math.abs(s) * 2, z - 5]),
+        1.65, 0.28, (t) => hair[Math.floor(t * 3)]);
+    }
   }
   return H;
 }
@@ -500,6 +564,9 @@ function paintArm(side, seed) {
   furBlob(G, CX + side * 0.6, 27.8, CZ, 6.6, 2.9, 6.4);
   fringe(G, [CX + side * 0.6, 28.4, CZ], 6.7, 6.5, 7, [1.4, 2.8], seed + 10, (ca, sa) => [ca, 0.2, sa], (ca) => ca * side > -0.2, THIN);
   drape(A, G, [2.4, 6.2], seed + 9);
+  slab(A, CX, 9, CZ + 6, 4.3, 2.5, 1.15, (x, y, z, dx, dy) =>
+    Math.abs(dy) > 0.68 ? IRON[2] : IRON[1], 4);
+  for (const off of [-2.7, 2.7]) blob(A, CX + off, 9, CZ + 7, 0.8, 0.8, 0.65, BRASS[2]);
   return A;
 }
 
@@ -629,6 +696,7 @@ function template() {
     if (side > 0) {
       // The blade hangs point down from the right fist.
       const hand = new THREE.Group();
+      hand.name = 'scoutHand';
       hand.position.set(0, -(ARM.elbow - 3) * U, 0.3 * U);
       hand.add(mesh(paintBlade(), BLADE.x, BLADE.y, BLADE.z, mat));
       elbow.add(hand);
