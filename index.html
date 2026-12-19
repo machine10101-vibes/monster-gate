@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#070308" />
-    <meta name="mg-build" content="0288c43" />
+    <meta name="mg-build" content="67cf067" />
     <meta name="description" content="Monster Gate — a 3D pixel monster-hunting adventure, played online in your browser." />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://monstergate.online/" />
@@ -211,7 +211,21 @@
             classic(function (ok, how) { plain = how; both(); });
           });
         }
-        w.__mgLandingGuard = { recover: recover, attempt: attempt, freshUrl: freshUrl };
+        // A note from the page's own script to World 1's log (the tour's restart, for example), once per kind.
+        var noted = {};
+        function note(kind, data) {
+          try {
+            if (noted[kind] || !/^wss?:\/\//.test(WORLD)) return;
+            noted[kind] = true;
+            var body = { note: 'landing-' + kind, build: mine };
+            for (var key in (data || {})) body[key] = data[key];
+            body.dpr = w.devicePixelRatio || 0;
+            body.screen = (w.screen ? w.screen.width + 'x' + w.screen.height : '');
+            body.ua = String(w.navigator && w.navigator.userAgent || '').slice(0, 200);
+            w.fetch(WORLD.replace(/^ws/, 'http').replace(/\/+$/, '') + '/client-error', { method: 'POST', mode: 'cors', keepalive: true, body: JSON.stringify(body).slice(0, 2000) }).catch(function () {});
+          } catch (e) { /* notes must never break the page */ }
+        }
+        w.__mgLandingGuard = { recover: recover, attempt: attempt, freshUrl: freshUrl, note: note };
         // A script or stylesheet of this page that will not load. (These events do not bubble: capture.)
         w.addEventListener('error', function (e) {
           var t = e && e.target;
@@ -235,7 +249,7 @@
         if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', watch); else watch();
       })();
     </script>
-    <script type="module" crossorigin src="/assets/index-BOejGc9t.js"></script>
+    <script type="module" crossorigin src="/assets/index-CFZeFtxm.js"></script>
     <link rel="stylesheet" crossorigin href="/assets/cloud-DPVRlMjo.css">
     <link rel="stylesheet" crossorigin href="/assets/index-Dytc_5L3.css">
   </head>
