@@ -5456,3 +5456,11 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
   - Two hunters on live World 1 seeing each other's zones.
   - Any `landing-` line in World 1's client-error log: none expected until a visitor hits a missing file.
 
+
+## 2026-12-19 — Release: mounts are gear (#681)
+
+- PR #681 squash-merged as `da3fcdd6` after `test-and-build`, `verify` and `verify-xp-persistence` passed on head `94cdc259` (branch merged with main at `b87648e4` first; re-checked after that merge: `npm test` 2272/2272, build ok, persistence 62/62, smoke ok).
+- Pages: `build-and-publish` and `verify` passed on `da3fcdd6`; gh-pages `ae9d4530`; `version.json` reads `da3fcdd`.
+- World 1: Render deploy `dep-dcj5q96gekts738ru3dg` triggered; `/healthz` reports build `da3fcdd6dff6`.
+- Admin edge function: not redeployed (no change under `supabase/`).
+- Not checked live: monstergate.online itself (not reachable from the sandbox).
