@@ -176,9 +176,14 @@ export async function openAirdrop(session, accounts, { onSent } = {}) {
         <section class="ed-sec"><h3>3 · Items <small>${st.items.length}</small></h3>
           ${itemRows}
           <div class="ed-add ad-add">
-            <input class="ed-in" type="search" placeholder="Type to find any item…" value="${esc(st.add.name)}" data-ad-name autocomplete="off" spellcheck="false" aria-label="Item name" />
-            ${st.add.pick && st.add.pick.kind === 'gear' ? '' : `<input class="ed-in ad-n" type="number" inputmode="numeric" min="1" max="${EDIT_LIMITS.stack}" value="${st.add.n}" data-ad-addn aria-label="Amount" />`}
-            <button type="button" class="act" data-ad-add>Add</button>
+            <label class="ad-find"><span>Search items</span>
+              <input class="ed-in" type="text" inputmode="search" enterkeyhint="search" placeholder="Type an item name, e.g. iron" value="${esc(st.add.name)}" data-ad-name autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />
+            </label>
+            <div class="ad-addrow">
+              <span class="ad-picked-name">${st.add.pick ? `<b>${esc(st.add.pick.name)}</b> <small>${esc(KIND_LABEL[st.add.pick.kind])}</small>` : '<small>Tap an item below, then Add.</small>'}</span>
+              ${st.add.pick && st.add.pick.kind === 'gear' ? '' : `<input class="ed-in ad-n" type="number" inputmode="numeric" min="1" max="${EDIT_LIMITS.stack}" value="${st.add.n}" data-ad-addn aria-label="Amount" />`}
+              <button type="button" class="act" data-ad-add>Add</button>
+            </div>
             <div class="ad-opts" data-ad-results role="listbox" aria-label="Items">${resultsHtml()}</div>
           </div>
           <p class="ed-note">Counts are added to what each character has. A hunter owns one of each gear piece, so gear they already own is skipped. The bag stays ${d.bagSlots} slots: an airdrop can fill it past that, and it is back to normal once the hunter puts items away.</p>
@@ -209,6 +214,8 @@ export async function openAirdrop(session, accounts, { onSent } = {}) {
       if (st.add.pick && st.add.pick.name !== t.value) st.add.pick = null;
       const box = root.querySelector('[data-ad-results]');
       if (box) box.innerHTML = resultsHtml();
+      const chosen = root.querySelector('.ad-picked-name');
+      if (chosen && !st.add.pick) chosen.innerHTML = '<small>Tap an item below, then Add.</small>';
     }
   });
 

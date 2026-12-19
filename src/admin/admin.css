@@ -1149,12 +1149,18 @@ select.ed-in { appearance: auto; }
 .ad-char small.ad-over { color: #f0c060; }
 .ad .ed-row:not(.ad-char) { grid-template-columns: minmax(0, 1fr) 96px 36px; }
 .ad-add { flex-wrap: wrap; }
-.ad-opts { flex: 1 1 100%; order: 9; max-height: 240px; overflow-y: auto; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 6px; -webkit-overflow-scrolling: touch; }
+.ad-opts { flex: none; width: 100%; max-height: 240px; overflow-y: auto; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 6px; -webkit-overflow-scrolling: touch; }
 .ad-opt { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 6px 12px; text-align: left; background: transparent; border: 0; border-bottom: 1px solid rgba(255, 255, 255, 0.06); color: inherit; font: inherit; cursor: pointer; }
 .ad-opt small { opacity: 0.6; flex: none; }
 .ad-opt:hover, .ad-opt.on { background: rgba(232, 193, 90, 0.16); }
 .ad-opts .empty, .ad-opts .ed-note { padding: 8px 12px; margin: 0; }
-.ad-add input[data-ad-name] { flex: 1 1 140px; }
+.ad-add { flex-direction: column; align-items: stretch; }
+/* The search box has a row of its own at full width: it can never be squeezed out beside the other controls. */
+.ad-find { display: flex; flex-direction: column; gap: 4px; width: 100%; font-size: 12px; color: var(--rs-gold-pale, #f3dc9c); }
+.ad-find input[data-ad-name] { display: block; width: 100%; min-height: 44px; font-size: 16px; }
+.ad-addrow { display: flex; align-items: center; gap: 8px; width: 100%; }
+.ad-picked-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; font-size: 13px; }
+.ad-picked-name small { opacity: 0.7; }
 .ad-add .ad-n { flex: 0 0 84px; width: 84px; }
 .ad-result p { margin: 0 0 6px; }
 @media (max-width: 1000px) { .ad .ed-body { grid-template-columns: minmax(0, 1fr); } }
