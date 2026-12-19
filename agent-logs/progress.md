@@ -5792,6 +5792,16 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
   - World 1: Render deploy `dep-dcj8h7uk1f9s73aefom0` is live (13:39 UTC); `/healthz` reports build `08099bbfdebc`, which includes #699.
   - Admin edge function: no redeploy was needed. The note above was wrong: `supabase/functions/_shared/ledger.js` is imported only by the admin page (`src/admin/*`), which went out with Pages, not by any edge function. All nine files of live admin version 39 match main byte for byte.
   - Not checked live: the new orcs in a live World 1 session (needs a real sign-in).
+
+## 2026-12-19 — Storage vault window layout on phones
+- Task: give the storage vault (Storage Crate) window the same phone layout fix as the character and Inventory windows.
+- Found and fixed a regression from #700: the Inventory phone rules also matched the vault's "Carried" grid (`fl-grid bag`), stacking carried items in a single column on touch phones. The rules are now scoped to `.bag:not(.fl-grid)` (logged in failures.md).
+- Change (src/style.css), touch phones on their side (`max-height: 520px`) and upright:
+  - help line 11px, compact search box, small 8px section titles, smaller type chips and storage tabs (46px), packed 44px item cells;
+  - each side's items scroll on their own, so the search, chips and tabs stay in view; on a phone on its side the carried and storage columns stay side by side even under 760px wide; upright, each grid is capped at 30% of the screen so the storage box shows below the carried items.
+- Verification (touch Android emulation, DPR 2, 44 carried items, 2 stored stacks, 2 tabs): nothing spills out of the window sideways at 1000×450, 844×390, 740×360, 667×375, 390×844 and 360×740; panel body fits at 1000×450 (364/364) and scrolls at most 15px on the other side-on sizes. The Inventory window re-checked at 1000×450 and 360×740: unchanged. Screenshots checked by eye.
+- `npm test` 2309/2309, `npm run build` ok, server tests 286/286, `node server/scripts/smoke.mjs` ok.
+- Not merged or published yet: waiting for the owner's say-so.
 ## 2026-12-19 — Rowboats and Pirate Shore piers rebuilt at full detail
 - Request: "Improve the rowboats and Pirate Shore docks too".
 - Cause of the old look: the jungle kit averaged these models down (`LODS`: piers by 3.2, the platform by 2, rowboats by 1.7), so rails were slabs and hulls were mush. Casindora's and Falenstine's boats were coarse 0.2–0.25 m voxel shells.
