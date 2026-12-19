@@ -5648,3 +5648,29 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
   - Checked on `gh-pages` commit `ed673216`: `version.json` is `769d818`; `play/index.html` loads `assets/index-DGg0-0sf.js`, which holds the new cutter and pier code (`cutterSet`, `windwardPier`).
   - No World 1 deploy: no server change.
   - Not checked after release: the live site in a browser (monstergate.online is not reachable from this session).
+
+## 2026-12-19 — iPad: landing remembers the full-tour crash; game reports restarts and offers Low (not yet published)
+- Requests: "Yes, make it remember and start light, then merge and publish" and "Also now when I go to enter world 1 it crashes and starts the monster gate play page loading screen again".
+- Evidence read first (World 1 client-error log, owner's iPad, Brave, iPadOS 18.7, portrait 834x1194, pixel ratio 2):
+  - `landing-tour-restart` at 11:48:50 and 11:49:57: stage `live`, full tour, 3 s after it went live.
+  - 12:03:44: `live`, 2 s.
+  - 12:09:45: `loading`, 56 s.
+  - No light-tour restart reported.
+  - Cause for the landing: the full tour at High restarts the tab on this iPad (confirmed by those reports).
+  - The game page: no report at all. Its boot marker is cleared at the first title frame, so a restart while entering the world was never seen. Cause there: unknown, not named (rule "Bugs on one device we cannot test").
+- Change (branch `claude/ipad-crash-memory-1797682417`):
+  - `src/site/tour.js`: a full-tour restart is remembered in localStorage (`mg-tour-heavy`, for 30 days), so later visits start the light tour from the first load.
+  - New `src/systems/playRun.js` and `src/main.js`: the game page marks its stage in sessionStorage (`mg-play-run`: boot, title, entering, world every 10 s) with quality, pixel ratio, canvas size and the renderer's texture, geometry and draw-call counts. `pagehide` clears it.
+  - A page that finds the mark reports `play-restart` to World 1.
+  - After a restart while entering or in the world, the title screen offers "Use Low graphics" or "Keep my graphics". Only the player's tap changes the preset (chooseBootQuality's rule that a crash never lowers graphics by itself is kept).
+- Verification (2026-12-19, this branch):
+  - `npm run build` ok. `npm test` 2289/2289 (new `tests/play-run.test.js` 3, `tests/tour-restart.test.js` now 9). `cd server && npm test` 282/282. `node server/scripts/smoke.mjs` ok. `node tests/quest-check.mjs` exit 0.
+  - Browser (Chromium as an iPad, frozen build; `agent-logs/ipad-landing/memory-check.mjs`, output `memory-check-run.txt`), 9/9 passed:
+    - Remembered device: light tour from the first load, no report.
+    - Normal game load: title marked with renderer counts, no offer, no report; pagehide clears the mark.
+    - After a restart while entering: offer shown (`crash-offer.jpg`), `play-restart` report with stage and counts, quality still High until the tap; the tap sets and saves Low.
+- Not checked:
+  - A real iPad.
+  - Entering World 1 in the browser check (it needs a signed-in member account). The `entering` and `world` marks are pinned by unit tests only.
+  - Whether Low keeps World 1 running on the owner's iPad.
+- Deployment: not published yet. No server change.

@@ -1,0 +1,17 @@
+
+== landing on a device that remembers a full-tour restart
+PASS  a new visit starts the light tour from the first  /play/?embed=tour&lite=1
+PASS  no restart report: nothing restarted
+
+== game page: normal load
+PASS  the title screen marks its stage with the renderer's size and counts  {"stage":"title","t":1797684262405,"q":"high","dpr":2,"px":"1668x2388","tex":6,"geo":257,"calls":461}
+PASS  no offer and no report on a normal load
+PASS  leaving the page clears the mark
+
+== game page after a restart while entering the world
+PASS  the title screen offers Low graphics
+PASS  World 1 is told what the page was doing  {"note":"play-restart","stage":"entering","t":1797684288946,"q":"high","dpr":2,"px":"1668x2388","tex":180,"geo":820,"calls":300,"secs":4,"build":"abc1234","ua":"Mozilla/5.0 (iPad; CPU OS 12_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.6 Mobile/15E148 Safari/604.1"}
+PASS  nothing is lowered until the player taps  high
+PASS  Use Low graphics sets and keeps Low, and the offer goes  {"q":"low","saved":"low","hidden":true}
+
+all passed
