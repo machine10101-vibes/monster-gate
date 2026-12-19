@@ -5465,6 +5465,25 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - Admin edge function: not redeployed (no change under `supabase/`).
 - Not checked live: monstergate.online itself (not reachable from the sandbox).
 
+## 2026-12-19 — Character window layout on phones
+
+- Owner's screenshot (landscape phone, about 1000×450): the bottom slots (Gloves, Mount) sat on top of the tab row, the tabs were too large, and the close button covered the window title.
+- Cause:
+  - The landscape rule gave the slot columns a fixed height of `min(40vh, 132px)`, but five 46px slots need about 230px, so they spilled down over the tabs.
+  - Portrait and narrow non-touch screens had the same kind of fixed height.
+  - The close button relies on `float: right`, but in landscape the card is a flex column, where floats do nothing, so it sat on the left over the title.
+- Fix (`src/style.css` only):
+  - Slot columns take the height their slots need. The doll canvas has zero base height and fills whatever is left, so it can no longer push the hand slots or tabs off the window.
+  - Smaller slots on phones: 40px in landscape, 36px on screens under 380px tall.
+  - Smaller tabs (7px text, thinner frame) that share one row. Below 800px wide in landscape they form two rows of three, so no name is cut off.
+  - In landscape the close button is pinned right inside a taller title bar. In portrait the title bar is tall enough that the button no longer covers the first row.
+  - In portrait, smaller hand slots so they never reach Gloves or Mount on 360px-wide phones.
+- Verified with a Playwright harness on a touch device that measured overlaps between every slot, tab and the close button, plus anything outside the card:
+  - Sizes: 1000×450, 844×390, 740×360, 667×375, 640×360, 390×844, 360×740 and 1280×800. All show 0 overlaps and nothing outside the card.
+  - Screenshots looked at. Inventory, Stats, Talent Tree, Skills, PvP and Quests windows checked at 1000×450.
+- Checks: `npm test` 2272/2272, `npm run build` ok, server tests 282/282, `node server/scripts/smoke.mjs` ok.
+- Not checked: a real phone (Chromium emulation only).
+- Not merged or published.
 ## 2026-12-19 — Landing on the owner's iPad, second fix: start without module scripts (published as #683, release below)
 - Report after #675 went live: "I'm still getting the gate is not opening this page could not finish loading try again error".
 - What the first fix got wrong: I had concluded the iPad held a stale copy of the page. World 1's client-error log (Render, 09:40–10:08 UTC, seven `landing-missing` lines) shows otherwise:
