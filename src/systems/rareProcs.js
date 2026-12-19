@@ -29,6 +29,28 @@ const FIRE = {
     m.afflict('stun', 0.6, 0);
     mend(game, 0.04);
   },
+  orcwarrior(game, m, dmg, x, y, z) {
+    const v = game.vfx;
+    // The axe bites: a red shock ring and iron sparks thrown up from the blow.
+    v.ring(x, y, z, { axis: 'cam', color: 0xd0402a, r0: 0.1, r1: 1.5, life: 0.3, thick: 0.12 });
+    v.ring(x, game.world.heightAt(x, z) + 0.12, z, { color: 0xc9d4de, r0: 0.2, r1: 1.8, life: 0.35, thick: 0.1 });
+    for (let i = 0; i < v.n(7); i++) {
+      const a = (i / 7) * TAU;
+      v.spark(x, y, z, Math.cos(a) * 3.5, 3 + (i % 3) * 1.5, Math.sin(a) * 3.5, i % 2 ? 0xc9d4de : 0xffb060, 0.14, 0.4, 16, 0.9);
+    }
+    m.afflict('stun', 0.4, 0);
+  },
+  orcwarlock(game, m, dmg, x, y, z) {
+    const v = game.vfx;
+    // Fel fire bursts from the wound and licks upward.
+    voidBurst(game, x, y, z, 0.9, 0x5ee82c);
+    v.prism(x, y - 0.8, z, { w: 0.3, h: 2.2, segs: 4, color: 0x5ee82c, core: 0xdcffb4, rise: 0.06, hold: 0.12, fall: 0.35, taper: 0.8, alpha: 0.6 });
+    for (let i = 0; i < v.n(6); i++) {
+      const a = (i / 6) * TAU;
+      v.spark(x + Math.cos(a) * 0.3, y, z + Math.sin(a) * 0.3, Math.cos(a) * 1.5, 4 + (i % 2) * 2, Math.sin(a) * 1.5, i % 2 ? 0x5ee82c : 0xc8ff9a, 0.14, 0.6, 6, 0.9);
+    }
+    m.afflict('burn', 3, Math.max(1, dmg * 0.12));
+  },
   keepwarden(game, m, dmg, x, y, z) {
     // Both keep armies at once: ember on one side, light on the other.
     fireExplosion(game, x - 0.4, y, z, 0.8);

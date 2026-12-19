@@ -3118,6 +3118,7 @@ const TRAIL_SPEC = {
   yetispear: { b: [0, 0, 1.6], t: [0, 0, 2.23], col: 0x9fdcff, hot: 0xf2fbff },
   yetiscythe: { b: [-0.1, 0, 1.4], t: [-0.72, 0, 1.05], col: 0x9fdcff, hot: 0xf2fbff },
   yetikingaxe: { b: [0, 0, 1.15], t: [0, 0.4, 1.6], col: 0x9fdcff, hot: 0xf2fbff },
+  orcgreataxe: { b: [0, 0, 1.05], t: [0, 0.42, 1.5], col: 0xfff2c0, hot: 0xffd27a },
   volcanumwing: { b: [0, 0, 1.1], t: [0, 0.45, 1.62], col: 0xff5a12, hot: 0xffe08a },
   grandsword: { b: [0.02, 0, 0.41], t: [0.14, 0, 1.46], col: 0x28e0ff, hot: 0xd8fdff },
   grandgreatsword: { b: [0, 0, 0.24], t: [0.07, 0, 1.89], col: 0x28e0ff, hot: 0xd8fdff },

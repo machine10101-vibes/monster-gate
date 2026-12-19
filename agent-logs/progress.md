@@ -5912,3 +5912,24 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
   - Not checked: other classes' every skill, mounted riding, a real phone.
 - Failures and retries: `agent-logs/failures.md`, "Mage and rogue animation pass" (9 iterations). Its reflection proposes one rule for owner approval; not applied.
 - Commit and PR: branch `claude/mage-rogue-anim-1797679011`, see `git log`. Deployment: not published (waiting for "merge and publish"). Client only; no World 1 or admin change.
+
+
+## 2026-12-19 — Item drops for the Orc Warrior and the Orc Warlock (not yet published)
+- Request: "Add item drops for the orc warrior and warlock any weapons or armor should be a very low chance".
+- Branch `claude/orc-drops-1797688381`. Not merged, not published, not deployed.
+- Drops (`src/data/catalog.js`), all items the game already has, plus the bones every monster leaves:
+  - Orc Warrior: Iron ore 55% (1 to 2), Coal 30% (1 to 2), Iron bar 10% (1).
+  - Orc Warlock: Faint Essence 50% (1 to 2), Coal 25% (1), Lesser Essence 8% (1).
+- Rare weapons, 1% each (`GEAR_DROPS` in `src/data/knights.js`). Found only, not forged. No armor drops.
+  - Warband Greataxe (`orcgreataxe`): two-handed axe, 20 damage, Strength 6. Proc "Warcry": bonus damage and a brief stun.
+  - Fel Skull Staff (`felskullstaff`): war staff, 14 damage, Strength 6, throws fel bolts. Proc "Fel Burn": bonus damage and a burn.
+  - Models in `src/entities/weaponsOrc.js`, made to match what the orcs carry; icons in `src/ui/icons.js`; swing trail for the axe.
+- World 1 rolls these from the same tables, so nothing in `server/world.js` changed. `server/persistence/rewardGear.js` and a new migration (`20261219140000_world_reward_orc_warband_gear.sql`) add the two ids to the gear World 1 may grant. The migration changes nothing else in `grant_world_reward`.
+- Tests:
+  - `tests/orc-drops.test.js` (4): drop tables, the two weapons, models, and the migration diff.
+  - `server/tests/orc-drops.test.js` (4): on a local World 1, a lucky kill leaves the goods and the weapon and looting grants them; an unlucky kill leaves only bones; a roll just over 1% pays goods but no weapon.
+  - `tests/ice-den.test.js` now reads the new migration as the newest grant list.
+- Verification: `npm test` 2317/2317, `npm run build` ok, `node server/scripts/smoke.mjs` ok, quest-check exit 0.
+- Browser, solo debug guest on a dev server with HMR and file watching off: both weapons equipped and showed in the hand and on the hotbar; the axe swung; the staff fired two `felbolt` shots; no page errors. Model renders checked beside the Yeti King axe and the Grandiose staff.
+- Not checked: a real drop on the live World 1, the procs firing in a browser, real GPU, phones.
+- Publish needs: Pages, the database migration, and a World 1 Render deploy (shared `src/data` and `server/persistence` changed). No edge function change.

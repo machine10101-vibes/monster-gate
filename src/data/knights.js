@@ -79,6 +79,13 @@ export const GEAR_DROPS = {
   keepwarden: [
     { id: 'ashenbrand', chance: 0.12 },
   ],
+  // The orc warband: the warrior's great axe and the warlock's skull staff, one kill in a hundred each.
+  orcwarrior: [
+    { id: 'orcgreataxe', chance: 0.01 },
+  ],
+  orcwarlock: [
+    { id: 'felskullstaff', chance: 0.01 },
+  ],
   // The Ravenous Snow Yeti King drops his axe one kill in a hundred.
   yetiking: [
     { id: 'yetikingaxe', chance: 0.01 },
