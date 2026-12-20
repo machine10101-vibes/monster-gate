@@ -1,263 +1,305 @@
 import * as THREE from 'three';
-import { VoxelModel } from '../engine/voxel.js';
-import { toonMaterial } from '../engine/materials.js';
-import { greedyMesh } from './greedyMesh.js';
+import { warband } from './orc.js';
+import { lit } from './sculptKit.js';
 
-// Each part uses its joint as the origin. Only the templates own geometry.
-const scale = 0.04;
-const templates = new Map();
-const edge = 0x9caec7, black = 0x181525, gold = 0xe9a34d;
-const leather = 0x693421, ember = 0xffc13d, jade = 0x50ffda;
+const { U, kit, slab, mesh, tone, IRON, BRASS, RED, FUR, LEATHER, WOOD } = warband;
+const { K, newModel, blob, tube, curve } = kit;
+const ash = [0x251b31, 0x40304b, 0x594565, 0x80628c, 0xa786b2, 0xcbabcf];
+const shale = [0x201c28, 0x362f3f, 0x544650, 0x705863, 0x92737a, 0xbd928e];
+const silver = [0x313041, 0x5a617c, 0x8596b0, 0xb6cad4, 0xe9f5f2];
+const rust = [0x200f14, 0x431d17, 0x732f1b, 0xb35325, 0xe79042];
+const sable = [0x17121e, 0x2d2024, 0x503333, 0x875244, 0xb47a57];
+const violet = [0x171326, 0x302143, 0x553475, 0x905ba3];
+const pine = [0x101c21, 0x1c3839, 0x2c6154, 0x609876];
+const wine = [0x1d101e, 0x401a31, 0x852442, 0xcb4760];
+const soot = 0x130e1a;
+// Angles shared by the idle preview and the moving combat rig.
+export const dwarfGrip = { armL: -0.5, armLZ: 0.55, flexL: -0.5, chop: -0.1, chopZ: 0, flex: -1.35 };
+const sides = [-1, 1];
+const shade = (pal, level) => (x, y, z, dx, dy) => tone(pal, level + dy * 0.85, x, y, z, 71);
+const line = (m, a, b, r, c) => tube(m, [a, b], r, r, c);
 
-function sculpt(dwarf, specialist) {
-  const hunter = dwarf && specialist;
-  const rogue = !dwarf && specialist;
-  const fur = 0xb69a76, pine = 0x175649, wine = 0x982346, violet = 0xe099ff;
-  const steel = hunter ? 0x35494b : rogue ? 0x34304c : 0x49546b;
-  const copper = hunter ? 0x632f22 : 0xb55728;
-  const root = new THREE.Group();
-  const mat = toonMaterial({ vertexColors: true });
-  const trim = hunter ? 0x9cfc8a : rogue ? violet : dwarf ? gold : jade;
-  const coat = hunter ? pine : rogue ? 0x241a38 : dwarf ? 0x522627 : 0x402769;
-  const skin = dwarf ? 0x93645b : 0x76619b;
-  function joint(parent, name, x, y, z) {
-    const j = new THREE.Group();
-    j.name = name;
-    j.position.set(x * scale, y * scale, z * scale);
-    parent.add(j);
-    return j;
-  }
-  // Inclusive voxel ranges in local space. Rounded layers bevel the corners of armour and cloth.
-  function paint(parent, draw) {
-    const grid = new VoxelModel(48, 64, 56);
-    function box(cx, y, cz, w, h, d, color, bevel = 0) {
-      for (let i = -w; i <= w; i++) for (let k = -d; k <= d; k++) {
-        if (Math.abs(i) + Math.abs(k) > w + d - bevel) continue;
-        for (let j = 0; j < h; j++) grid.set(24 + cx + i, 36 + y + j, 24 + cz + k, color);
-      }
-    }
-    draw(box);
-    parent.add(greedyMesh(grid, 24.5, 36, 24.5, mat, scale));
-  }
-  const hip = dwarf ? 13 : 21;
-  const shoulder = dwarf ? 11 : 15;
-  const width = dwarf ? 9 : 6;
-  const body = joint(root, 'body', 0, hip, 0);
-  paint(body, b => {
-    b(0, -1, 0, width - 1, shoulder, 4, coat, 2);
-    for (let i = 0; i < 3; i++) {
-      b(0, 4 + i * 3, 0, width - 1 + i, 3, 5, i === 1 ? steel : 0x303148, 3);
-      b(0, 4 + i * 3, 5, width - 4 + i, 1, 0, dwarf ? copper : edge);
-    }
-    b(0, 0, 0, width, 3, 5, leather, 2);
-    b(0, 0, 6, 2, 3, 0, gold);
-    b(0, 1, 6, 1, 1, 0, black);
+// The head pivot is (18, 1, 16), with positive Z facing the player.
+function face({ dwarf, rogue, hunter, gem }) {
+  let m = newModel(38, 36, 36);
+  const skin = dwarf ? shale : ash;
+  const hair = dwarf ? (hunter ? sable : rust) : silver;
+  const w = dwarf ? 9 : 7;
+  slab(m, 18, 10, 16, w, 9, 7.3, shade(skin, 2.9), 2.5);
+  slab(m, 18, 5.6, 18.3, w - 1.6, 4.8, 5.2, shade(skin, 2.3), 2.6);
+  for (const s of sides) {
+    const x = 18 + s * 3.3;
+    blob(m, x, 8, 21.6, 3, 1.85, 1.45, shade(skin, 3.2));
+    slab(m, x, 10, 22.4, 2.85, 1.9, 1.2, () => soot);
+    line(m, [18 + s * 2, 9.7, 23.65], [18 + s * 4.6, 10.45, 23.5], dwarf ? 0.96 : 0.74, lit(gem));
+    tube(m, [[18 + s, 11, 23.6], [x, 12, 23.5], [18 + s * 6, 12.6, 22]], 1.18, 0.65, dwarf ? hair[2] : ash[1]);
     if (!dwarf) {
-      for (let i = 0; i < 12; i++) b(i - 5, i + 3, 6, 1, 1, 0, black);
-      b(0, 13, 0, 8, 4, 6, coat, 4);
-      b(0, 13, 7, 1, 2, 0, trim);
-      if (rogue) {
-        for (let i = 0; i < 10; i++) {
-          b(4-i, 4+i, 6, 1, 1, 0, wine);
-          b(4-i, 4+i, 7, 0, 1, 0, i % 3 ? leather : gold);
+      // Swept ears with a recessed inner rim and brass ear cuffs.
+      const tip = [18 + 17 * s, 17, 11];
+      tube(m, [[18 + 5 * s, 9, 16], [18 + 10 * s, 11, 15], tip], 3.25, 0.32, (t) => ash[t > 0.65 ? 4 : 3]);
+      tube(m, [[18 + 8 * s, 9.6, 18], [18 + 11 * s, 11.6, 16.6], tip], 1.3, 0.2, ash[1]);
+      line(m, [18 + 9 * s, 8.2, 16.7], [18 + 9 * s, 10, 17.6], 0.6, BRASS[2]);
+      blob(m, 18 + 9 * s, 7.4, 17, 0.7, 1, 0.8, gem);
+    }
+  }
+  slab(m, 18, 8.9, 23.4, dwarf ? 2.65 : 1.2, 2.6, dwarf ? 2.8 : 1.45, shade(skin, 3.6));
+  if (dwarf) {
+    const skull = m;
+    m = newModel(38, 20, 36);
+    // Braided forked beard, with independent rope strands and hammered clasps.
+    for (let i = -2; i <= 2; i++) {
+      const end = 1 + Math.abs(i) * 2;
+      for (let j = 0; j < 3; j++) {
+        const points = [];
+        for (let k = 0; k <= 14; k++) {
+          const a = j * 2.094 + k * 0.91;
+          points.push([18 + i * (3.1 - k * 0.06) + Math.cos(a), 12 - (12 - end) * k / 14, 22.5 + k * 0.34 - Math.abs(i) + Math.sin(a)]);
         }
-        for (const x of [-6,6]) b(x, -1, 5, 1, 4, 1, leather);
-        b(0, 13, 0, 8, 3, 6, wine, 3);
-        b(0, 14, 7, 2, 2, 0, gold);
-        b(0, 14, 8, 1, 2, 0, violet);
+        tube(m, points, 1.45, 0.72, hair[j + 1]);
       }
-      for (let i = 0; i < 23; i++) {
-        const w = 6 + Math.floor(i / 6);
-        if (rogue) {
-          for (const sign of [-1,1]) {
-            const spread = Math.max(0, Math.floor((i-9)/3));
-            b(sign*(4+spread), 13-i, -7-Math.floor(i/6), 4, 1, 1, i===20 ? gold : wine);
-            b(sign*(6+spread), 13-i, -8-Math.floor(i/6), 0, 1, 0, 0x591b3e);
-          }
-          continue;
-        }
-        b(0, 13 - i, -6 - Math.floor(i / 8), w, 1, 1, i === 21 ? trim : coat);
-      }
-    } else {
+      slab(m, 18 + i * 2.4, end + 2, 26.5 - Math.abs(i), 1.65, 1, 1.8, shade(BRASS, 1.9));
+    }
+    for (const s of sides) {
+      tube(m, [[18, 12.3, 26], [18 + s * 4, 12.2, 27], [18 + s * 8, 10, 24]], 1.9, 0.8, hair[3]);
+      blob(m, 18 + s * 7, 12, 20, 2.5, 4.1, 3, shade(hair, 2));
+    }
+    // Offset the whole face up in its grid to leave room for the beard.
+    const beard = m;
+    m = newModel(38, 44, 36);
+    for (const [layer, offset] of [[skull, 8], [beard, 1]]) {
+      for (let z = 0; z < layer.sz; z++)
+        for (let y = 0; y < layer.sy; y++)
+          for (let x = 0; x < layer.sx; x++)
+            if (layer.has(x, y, z)) m.data[m.idx(x, y + Math.round(offset * K), z)] = layer.get(x, y, z);
+    }
+    // Domed iron cap with inset panels, a riveted brow and cheek guards.
+    const cap = hunter ? pine : IRON;
+    slab(m, 18, 22, 16, 10.2, 7.4, 9, shade(cap, 1.5), 2.4);
+    slab(m, 18, 22, 16, 10.7, 1.6, 9.6, shade(BRASS, 1.5));
+    for (const s of sides) {
+      for (let i = 1; i < 5; i++) blob(m, 18 + s * i * 2, 22, 25.6 - i * i * 0.14, 0.6, 0.67, 0.67, BRASS[3]);
+      slab(m, 18 + s * 8.3, 18.8, 19.7, 2, 4.2, 3.6, shade(cap, 1.5));
       if (hunter) {
-        for (let x = -8; x <= 8; x++) b(x, 8+Math.abs(x)%3, 0, 0, 5, 6, fur, 0);
-        for (let i=0;i<11;i++) b(i-6, i+1, 6, 1, 1, 0, i%3 ? leather : gold);
-        b(-6, 0, -7, 4, 13, 3, leather, 2);
-        for (const y of [1,10]) b(-6, y, -7, 4, 2, 3, gold, 1);
-        for (let i=0;i<4;i++) {
-          const x = -9+i*2, y = 19+i%2*3;
-          b(x, 12, -7, 0, y-12, 0, edge);
-          b(x, y-3, -7, 0, 4, 1, i%2 ? pine : trim);
+        const x = 18 + s * 4.4;
+        for (const [r, z, c] of [[4, 23, LEATHER[0]], [3.55, 24, BRASS[2]], [2.8, 25, IRON[0]], [2.1, 25.5, 0x318576]]) {
+          blob(m, x, 24.3, z, r, r, 1.2, c);
         }
-        return;
+        blob(m, x - 0.7, 25.2, 26.6, 0.9, 0.65, 0.55, 0xb9ffcb);
+      } else {
+        tube(m, [[18 + s * 8, 22, 15], [18 + s * 12, 24, 14], [18 + s * 13, 29, 11]], 2.4, 0.28, t => t < 0.25 ? BRASS[2] : IRON[t < 0.7 ? 1 : 2]);
       }
-      b(0, 2, -6, 7, 11, 3, leather, 2);
-      for (const x of [-5, 0, 5]) {
-        b(x, 3, -9, 1, 11, 1, steel);
-        for (const y of [4, 11]) b(x, y, -9, 2, 1, 2, gold, 1);
-      }
-    }
-  });
-  paint(joint(body, 'cloth', 0, 0, 0), b => {
-    for (let i = 0; i < 8; i++) b(0, -i - 1, 5, 4 - Math.floor(i / 2), 1, 0, i === 5 ? trim : coat);
-  });
-  paint(joint(body, 'head', 0, shoulder + 1, 1), b => {
-    b(0, 0, 0, 6, 11, 5, skin, 2);
-    if (dwarf) {
-      b(0, 8, 0, 8, 4, 7, steel, 3);
-      b(0, 12, 0, 6, 2, 5, steel, 2);
-      b(0, 8, 0, 8, 1, 7, gold, 3);
-      b(0, 9, 0, 1, 5, 7, copper);
-      b(0, -4, 5, 6, 8, 2, 0x421e20, 2);
-      for (const x of [-4, 0, 4]) {
-        const y = x ? -7 : -10;
-        b(x, y, 7, 1, 3 - y, 1, copper);
-        b(x, y + 1, 7, 1, 2, 1, gold);
-      }
-      b(0, 3, 7, 1, 2, 1, skin);
-    } else {
-      b(0, 1, -3, 7, 12, 4, edge, 2);
-      b(0, 9, 0, 7, 4, 6, 0xe9e1ff, 3);
-      b(0, 13, 0, 5, 1, 4, edge, 2);
-      for (let i = 0; i < 10; i++) b(i - 5, 10 - Math.floor(i / 3), 6, 1, 2, 0, 0xe9e1ff);
-      b(0, -1, 4, 5, 6, 2, black, 1);
-      b(0, 3, 6, 4, 1, 0, coat);
-    }
-    if (rogue) {
-      // Folded hood with a pointed brow and an open eye line.
-      for (let i=0;i<10;i++) {
-        const w = 8-Math.floor(i*.72);
-        b(0, 9+i, -Math.floor(i*.64), w, 1, w, coat, Math.min(3,w));
-      }
-      for (let x=-8;x<=8;x++) {
-        const y=7+Math.floor(Math.abs(x)*.45);
-        b(x,y,7,0,4,1,coat);
-        b(x,y,8,0,1,0,Math.abs(x)<2 ? gold : wine);
-      }
-      for (const x of [-7,7]) b(x,0,5,1,11,2,coat);
-      for (let i=0;i<6;i++) b(0,i-1,7,4,1,0,i===4 ? wine : black);
-      b(0,8,9,0,2,0,violet);
     }
     if (hunter) {
-      for (let i=0;i<6;i++) b(0,9+i,-i,8-i,1,6-i,pine,2);
-      b(0,8,0,8,2,7,leather,3);
-      for (const x of [-3,3]) {
-        b(x,8,7,2,4,1,gold,1);
-        b(x,9,8,1,2,0,0x268989);
-        b(x-1,10,8,0,1,0,trim);
-      }
-      for (let i=0;i<10;i++) {
-        b(-8-Math.floor(i/3),10+i,-i,1,1,1,i%3 ? fur : 0xeee2c6);
-        b(0,1-i,8,1,1,0,i%3 ? 0x8f4c29 : gold);
-      }
+      for (let i = 0; i < 3; i++)
+        tube(m, [[10, 23, 14], [6, 28, 10 + i], [4 + i * 2, 31 + i * 2, 4]], 1.58, 0.25, t => t > 0.6 ? FUR[5] : FUR[2 + i]);
+    } else {
+      tube(m, [[18, 20, 25], [18, 27, 23], [18, 30, 16], [18, 26, 8]], 1.6, 1.3, BRASS[2]);
+      blob(m, 18, 23, 26.3, 1, 1.55, 0.9, lit(gem));
     }
-    for (const s of [-1, 1]) {
-      if (!dwarf) {
-        for (let i = 0; i < 7; i++) b(s * (6 + i), 4 + i, 1, 0, 5 - Math.floor(i * 0.65), 1, skin);
-        b(s * 7, 3, 2, 0, 3, 0, gold);
-        b(s * 6, 0, 4, 0, 9, 1, edge);
+  } else {
+    const crown = rogue ? [soot, 0x24182e, 0x39274b, 0x4b345a] : silver;
+    slab(m, 18, 15.5, 15, 8.35, 5.65, 8.9, shade(crown, 1.9), 2.4);
+    slab(m, 18, 10, 11.5, 8, 8.5, 5.6, shade(crown, 1.5));
+    for (const s of sides) {
+      for (let i = 0; i < 5; i++) {
+        const start = [18 + s * i * 1.5, 15 + i * 0.23, 23 - i * 0.7];
+        tube(m, curve(start, [18 + s * 10, 23 - i, 14], [18 + s * (6 + i), 5 + i, 5]), 1.52, 0.48, crown[1 + i % 3]);
       }
-      b(s * 3, 5, 5, 2, 3, 1, black);
-      b(s * 3, 6, 6, 1, 1, 0, specialist ? trim : dwarf ? ember : jade);
-      if (dwarf) b(s * 3, 2, 8, 1, 2, 0, 0xd77936);
+      tube(m, [[18 + s * 5.8, 14, 21], [18 + s * 7, 10, 21], [18 + s * 6.5, 2, 23]], 1.44, 0.31, silver[3]);
     }
-  });
-  for (const s of [-1, 1]) {
-    const side = s < 0 ? 'L' : 'R';
-    const half = Math.floor(hip / 2);
-    const leg = joint(root, 'leg' + side, s * (dwarf ? 5 : 3), hip, 0);
-    const r = dwarf ? 4 : 2;
-    paint(leg, b => b(0, -half, 0, r, half + 1, 3, black, 1));
-    paint(joint(leg, 'knee' + side, 0, -half, 0), b => {
-      b(0, half - hip, 0, r, hip - half + 1, 3, steel, 1);
-      b(0, half - hip, 1, r, 3, 4, black, 1);
-      b(0, -2, 0, r, 1, 3, trim, 1);
-    });
-    const arm = joint(body, 'arm' + side, s * (width + 3), shoulder, 0);
-    const length = dwarf ? 6 : 9;
-    paint(arm, b => {
-      b(0, -length, 0, r, length, 3, coat, 1);
-      b(0, -3, 0, r + 1, 5, 5, steel, 2);
-      b(0, -3, 0, r + 1, 1, 5, dwarf ? gold : edge, 2);
-      b(0, -1, 5, 1, 1, 0, trim);
-      if (hunter) {
-        for (let x=-5;x<=5;x++) b(x, -2-Math.abs(x)%3, 0, 0, 6, 5, Math.abs(x)%2 ? fur : 0xdac6a0);
+    if (rogue) {
+      // Deep hood with two stitched seams sweeping back from the brow.
+      slab(m, 18, 17, 14, 8.7, 5.7, 9, shade(crown, 1.45), 2.3);
+      for (const s of sides) {
+        tube(m, [[18 + s * 7, 13, 21], [18 + s * 5, 19, 22], [18 + s * 3, 22, 16], [18, 22, 10]], 0.7, 0.45, wine[2]);
+        tube(m, [[18 + s * 6, 14, 20], [18 + s * 8, 8, 19], [18 + s * 7, 3, 18]], 2.2, 2.9, crown[1]);
       }
-      if (rogue) for (let i=0;i<3;i++) b(s*i,-4+i*2,0,3,1,5,i===2 ? gold : edge,2);
-    });
-    const elbow = joint(arm, 'elbow' + side, 0, -length, 0);
-    paint(elbow, b => {
-      b(0, -length, 0, r, length + 1, 3, black, 1);
-      b(0, -length + 3, 0, r, 4, 3, leather, 1);
-      b(0, -length + 4, 0, r, 1, 3, gold, 1);
-      if (rogue) {
-        b(0,-12,0,0,5,0,leather);
-        b(0,-12,0,1,1,3,gold,1);
-        for (let i=0;i<11;i++) {
-          const z=Math.floor(i*i/26);
-          b(0,-13-i,z,0,1,i<8 ? 2 : 1,edge);
-          b(0,-13-i,z+1,0,1,0,violet);
-          b(0,-13-i,z-1,0,1,0,steel);
-        }
-      } else if (!dwarf && s > 0) {
-        b(0, -14, 0, 0, 6, 0, leather);
-        b(0, -14, 0, 1, 1, 4, gold, 1);
-        for (let i = 0; i < 14; i++) {
-          const z = Math.floor(i * i / 40);
-          b(0, -15 - i, z, 0, 1, i < 10 ? 2 : 1, edge);
-          b(0, -15 - i, z + (i < 10 ? 2 : 1), 0, 1, 0, jade);
-        }
+      slab(m, 18, 5.3, 20, 7.1, 4, 5.2, shade(wine, 1.35));
+      for (const s of sides) {
+        tube(m, [[18, 8.1, 25], [18 + 5 * s, 7, 24.2], [18 + 7 * s, 8, 21]], 0.86, 0.55, wine[3]);
+        tube(m, [[18, 13.1, 25], [18 + 6 * s, 15, 22], [18 + 8 * s, 10, 20], [18 + 8 * s, 3, 20]], 1.78, 1.1, violet[1]);
+        line(m, [18, 13, 26], [18 + 6 * s, 15, 23.8], 0.55, BRASS[2]);
       }
-    });
+      blob(m, 18, 14, 26, 1, 1.4, 0.7, gem);
+    } else {
+      line(m, [15, 5, 23.5], [21, 5, 23.5], 0.48, soot);
+      for (let i = -2; i <= 2; i++) {
+        tube(m, [[18 + i, 19, 14], [18 + i, 24, 10], [18 + i * 2, 22, 5], [18 + i * 2, 12, 1]], 1.9, 0.3, silver[2 + Math.abs(i)]);
+      }
+      slab(m, 18, 21.5, 12.5, 3.8, 1.3, 3.4, shade(BRASS, 2));
+      for (const s of sides) line(m, [18, 12.8, 24], [18 + 7 * s, 15, 20], 0.78, IRON[2]);
+      blob(m, 18, 13.4, 24.7, 1.1, 1.6, 0.7, gem);
+    }
   }
-  if (dwarf) {
-    const gun = joint(body, 'gun', hunter ? 8 : 10, 6, 3);
-    paint(gun, b => {
-      if (hunter) {
-        b(0,-2,8,2,4,13,leather,1);
-        b(0,2,10,1,1,11,steel);
-        b(0,3,13,0,1,10,edge);
-        for (const z of [0,10,19]) b(0,-2,z,2,5,1,gold,1);
-        for (const sign of [-1,1]) for(let x=1;x<=14;x++) {
-          const z=17-Math.floor(x*x/25);
-          b(sign*x,0,z,0,2,1,x>11 ? gold : steel);
-          b(sign*x,2,z,0,1,1,pine);
-          b(sign*x,2,2+Math.floor(x*.55),0,1,0,edge);
-        }
-        for (let i=0;i<4;i++) b(0,3,21+i,Math.floor((3-i)/2),1,0,trim);
-        return;
-      }
-      for (let z = -5; z <= 22; z++) {
-        const ring = z === -4 || z === 6 || z >= 19;
-        const radius = ring ? 5 : 4;
-        for (let x = -radius; x <= radius; x++) for (let y = -radius; y <= radius; y++) {
-          const d = Math.hypot(x, y);
-          if (d <= radius + 0.3 && (z < 17 || d >= 3)) b(x, y, z, 0, 1, 0, ring ? gold : z >= 16 ? black : steel);
-        }
-      }
-      b(0, 5, 16, 0, 2, 1, ember);
-    });
-    joint(gun, 'muzzle', 0, 0, 23);
-  }
-  root.traverse(o => { if (o.isMesh) o.userData.sharedGeo = true; });
-  return root;
+  return m;
 }
 
-function build(dwarf, specialist = false) {
-  const key = Number(dwarf) + 2 * Number(specialist);
-  if (!templates.has(key)) templates.set(key, sculpt(dwarf, specialist));
-  const root = templates.get(key).clone(true);
-  const mat = toonMaterial({ vertexColors: true });
-  const parts = {};
-  root.traverse(o => {
-    if (o.name) parts[o.name] = o;
-    if (o.isMesh) o.material = mat;
-  });
-  return { root, mat, parts };
+// The blade curves forward in the plane of the swing. A raised spine
+// separates the tempered edge from the inset channel.
+function blade({ rogue, gem }, elbow, mat) {
+  const m = newModel(14, 46, 26);
+  const length = rogue ? 18 : 23;
+  const h = length + 9;
+  line(m, [7, h - 6, 9], [7, h + 6, 9], 1.4, LEATHER[1]);
+  blob(m, 7, h + 6, 9, 1.85, 1.6, 1.85, BRASS[2]);
+  tube(m, [[7, h - 4, 3], [7, h - 6, 9], [7, h - 8, 15]], 1.18, 0.65, BRASS[2]);
+  for (let i = 0; i <= length * K; i++) {
+    const t = i / (length * K);
+    const z = 9 + 7 * t ** 3;
+    const width = (rogue ? 2.4 : 3.35) * (1 - t ** 3);
+    for (let j = -Math.round(width * K); j <= width * K; j++) {
+      const rim = Math.abs(j) >= width * K - 1;
+      const color = rim ? IRON[3] : j === 0 && t < 0.7 ? gem : j > 0 ? IRON[2] : IRON[1];
+      for (let x = -1; x <= 1; x++) m.set(Math.round(7 * K) + x, Math.round((h - 6) * K) - i, Math.round(z * K) + j, color);
+    }
+  }
+  const hand = new THREE.Group();
+  hand.name = 'dagger';
+  hand.position.set(0, -13 * U, 0.3 * U);
+  hand.rotation.y = 0.77;
+  hand.add(mesh(m, 7, h, 9, mat));
+  elbow.add(hand);
 }
 
-export const buildDarkElfScout = () => build(false);
-export const buildDarkDwarfCannoneer = () => build(true);
+function rangedWeapon({ hunter, gem }, upper, mat) {
+  const m = newModel(54, 28, 54);
+  if (hunter) {
+    slab(m, 27, 11, 21, 2.45, 2.6, 19, shade(WOOD, 2));
+    slab(m, 27, 14, 25, 2.6, 1, 16, shade(IRON, 1));
+    for (const z of [10, 19, 32, 39]) slab(m, 27, 12, z, 2.9, 3.2, 1, shade(BRASS, 1.6));
+    for (const s of sides) {
+      const tip = [27 + s * 23, 15, 25];
+      const arc = curve([27, 14, 36], [27 + s * 17, 15, 37], tip, 16);
+      tube(m, arc, 2.65, 0.98, t => t > 0.88 || t < 0.18 ? BRASS[2] : IRON[1]);
+      tube(m, arc.map(([x, y, z]) => [x, y + 1.55, z]), 1.1, 0.41, pine[3]);
+      line(m, tip, [27, 15, 12], 0.45, FUR[4]);
+    }
+    line(m, [27, 16, 12], [27, 16, 43], 0.79, IRON[3]);
+    tube(m, [[27, 16, 40], [27, 16, 46]], 2.2, 0.22, gem);
+  } else {
+    slab(m, 27, 10, 12, 4, 3.7, 10, shade(WOOD, 2));
+    for (let z = Math.round(7 * K); z < 45 * K; z++) {
+      const u = z / K;
+      const band = [11, 18, 31, 42].some(v => Math.abs(v - u) < 1.4);
+      const radius = band ? 7.6 : u < 18 ? 6.8 : 6.1;
+      for (let x = -11; x <= 11; x++) for (let y = -11; y <= 11; y++) {
+        const d = Math.hypot(x, y) / K;
+        if (d > radius || (u > 27 && d < 4.2)) continue;
+        const c = d < 5.15 ? soot : tone(band ? BRASS : IRON, 1.35 + y / 9, x, y, z, 15);
+        m.set(Math.round(27 * K) + x, Math.round(14 * K) + y, z, c);
+      }
+    }
+    for (const s of sides) for (const z of [11, 18, 31, 42])
+      blob(m, 27 + s * 7.5, 14, z, 0.8, 1.1, 1.1, IRON[3]);
+    line(m, [27, 20, 12], [27, 24, 9], 0.87, LEATHER[2]);
+    blob(m, 27, 24, 9, 1.1, 1.3, 1, lit(gem));
+  }
+  const gun = new THREE.Group();
+  gun.name = 'gun';
+  gun.position.set(6 * U, 12 * U, 0.12);
+  gun.rotation.x = -0.08;
+  gun.add(mesh(m, 27, 14, 0, mat));
+  const muzzle = new THREE.Group();
+  muzzle.name = 'muzzle';
+  muzzle.position.set(0, hunter ? 2 * U : 0, 46 * U);
+  gun.add(muzzle);
+  upper.add(gun);
+}
 
-export const buildDarkElfRogue = () => build(false, true);
-export const buildDarkDwarfHunter = () => build(true, true);
+// Reuse the same hammered metal, fur and strap painters as the orcs.
+// Replace only the dye and sleeve colours, preserving voxel flags and shading.
+function raider(kind, cloth, gem) {
+  const hunter = kind === 'darkdwarfhunter';
+  const rogue = kind === 'darkelfrogue';
+  const dwarf = kind.startsWith('darkdwarf');
+  const spec = { dwarf, hunter, rogue, gem };
+  const gear = hunter || kind === 'darkelfscout' ? warband.light : warband.heavy;
+  const dyes = new Map();
+  for (const [from, to] of [[RED, cloth], [FUR, dwarf ? FUR : silver]]) {
+    from.forEach((c, i) => dyes.set(c, to[Math.min(i, to.length - 1)]));
+  }
+  const fabric = rogue ? [0x12101c, 0x201729, 0x2e2539, 0x413349, 0x61465b, 0x776080]
+    : dwarf ? shale : ash;
+  function dye(m) {
+    for (let i = 0; i < m.data.length; i++) {
+      const v = m.data[i];
+      const c = dyes.get(v & 0xffffff);
+      if (c !== undefined) m.data[i] = (v & ~0xffffff) | c;
+    }
+    return m;
+  }
+  const build = warband.create({
+    kind, skin: fabric,
+    head: () => face(spec), headPivot: dwarf ? 9 : 1,
+    torso() {
+      const m = dye(gear.torso());
+      for (const s of sides) {
+        tube(m, [[32 + s * 8, 32, 25], [32 + s * 5, 29, 29], [32, 26, 30]], 1.9, 1.1, cloth[2]);
+        if (hunter) for (let i = 0; i < 3; i++) {
+          const x = 32 + s * (10 + i * 1.7);
+          line(m, [32 + s * 8, 25, 11], [x, 40 + i, 7], 0.7, WOOD[3]);
+          blob(m, x, 39 + i, 7, 1, 2.4, 1, pine[3]);
+        }
+      }
+      blob(m, 32, 26, 30.5, 2.1, 2.5, 1.1, BRASS[2]);
+      blob(m, 32, 26, 31.5, 1.2, 1.5, 0.7, gem);
+      return m;
+    },
+    skirt: [() => dye(gear.skirt[0]()), ...gear.skirt.slice(1)],
+    arm(s, seed) {
+      const m = dye(gear.arm(s, seed));
+      // Gloves and cuffs follow the knuckles of the warband fist.
+      for (let z = 0; z < m.sz; z++) for (let y = 0; y < 6 * K; y++)
+        for (let x = 0; x < m.sx; x++) {
+          const index = fabric.indexOf(m.get(x, y, z) & 0xffffff);
+          if (index >= 0) m.set(x, y, z, LEATHER[Math.max(0, index - 2)]);
+        }
+      return m;
+    },
+    leg(s, seed) {
+      const m = dye(gear.leg(s, seed));
+      // Quilted breeches beneath the tassets.
+      for (let i = 0; i < m.data.length; i++) {
+        const index = fabric.indexOf(m.data[i] & 0xffffff);
+        if (index >= 0) m.data[i] = (m.data[i] & ~0xffffff) | LEATHER[Math.max(0, index - 2)];
+      }
+      slab(m, 16, 2.5, 17, 5.95, 2.55, 9.7, shade(LEATHER, 1.55));
+      slab(m, 16, 2.2, 23, 5.9, 2.2, 4.3, shade(IRON, 1.4));
+      return m;
+    },
+    equip(upper, elbow, side, mat) {
+      if (dwarf) {
+        if (side > 0) rangedWeapon(spec, upper, mat);
+      } else if (rogue || side > 0) blade(spec, elbow, mat);
+    },
+  });
+  return () => {
+    const model = build();
+    const p = model.parts;
+    const hip = p.body.parent;
+    hip.scale.set(dwarf ? 1.04 : 0.76, 1, dwarf ? 1 : 0.84);
+    hip.position.y = (dwarf ? 17 : 28) * U;
+    p.body.scale.y = dwarf ? 0.87 : 1;
+    p.head.scale.y = dwarf ? 1.12 : 1;
+    for (const side of ['L', 'R']) {
+      p['leg' + side].scale.y = dwarf ? 17 / 28 : 1;
+      if (dwarf) continue;
+      const arm = p['arm' + side];
+      arm.rotation.z = side === 'L' ? -0.13 : 0.13;
+      arm.rotation.x = side === 'L' && !rogue ? 0.06 : -0.3;
+      p['elbow' + side].rotation.x = rogue ? -0.5 : -0.35;
+    }
+    if (dwarf) {
+      p.armL.rotation.set(dwarfGrip.armL, 0, dwarfGrip.armLZ);
+      p.armR.rotation.set(dwarfGrip.chop, 0, dwarfGrip.chopZ);
+      p.elbowL.rotation.set(dwarfGrip.flexL, 0, 0.25);
+      p.elbowR.rotation.set(dwarfGrip.flex, 0, -0.35);
+    }
+    return model;
+  };
+}
+
+export const buildDarkElfScout = raider('darkelfscout', violet, 0x57ffde);
+export const buildDarkElfRogue = raider('darkelfrogue', wine, 0xd696ff);
+export const buildDarkDwarfCannoneer = raider('darkdwarfcannoneer', rust, 0xff9f23);
+export const buildDarkDwarfHunter = raider('darkdwarfhunter', pine, 0x9cfc8a);

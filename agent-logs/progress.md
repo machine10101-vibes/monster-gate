@@ -6177,3 +6177,7 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - Added the level 7 Rogue and level 8 Hunter to the same three Casindora camps, replacing two more scout slots. Both count for the existing hunts. Reused gear materials, geometry caching and the server dodge check. No account or schema edits.
 - Production build, 118 available tests and two-client movement/chat smoke passed. Verified both models in WebGL. Review combined camp difficulty before release. Emberjaw's two new sentries keep their existing stationary posts until alerted.
 - Proposed check for partial workspaces after the missing admin page and earlier boot failures. Verify every Vite entry and dependency path before launching browser tests. Handoff for human merge review after CI.
+
+## 2026-12-20 21:19 UTC — Casindora visual revision, PR #727
+- Rebuilt the Dark Elf Scout and Rogue and the Dark Dwarf Cannoneer and Hunter on the orc rig, with distinct heads, weapons and gear. Recorded orcs as the visual standard for new enemies in AGENTS.md. Combat stats, posts and rewards unchanged.
+- Reviewed WebGL lineup and paired views. Production build, 119 available tests, server two-client smoke and High graphics guest walk, evade, attack and Mira quest step 0 to 1 passed. This visual revision is on the PR branch for human review before publishing.

@@ -1259,7 +1259,7 @@ function assemble(o) {
   const headG = new THREE.Group();
   headG.name = 'head';
   headG.position.set(0, 23.4 * U, 1.6 * U);
-  headG.add(mesh(o.head(), HX, HY, HZ, mat));
+  headG.add(mesh(o.head(), HX, o.headPivot ?? HY, HZ, mat));
   upper.add(headG);
 
   const cloth = new THREE.Group();
@@ -1280,7 +1280,9 @@ function assemble(o) {
     elbow.add(pieces.lower);
     shoulder.add(pieces.upper, elbow);
     upper.add(shoulder);
-    if (side > 0) {
+    if (o.equip) {
+      o.equip(upper, elbow, side, mat);
+    } else if (side > 0) {
       // The scout's blade hangs from the right fist; the warrior's axe and the warlock's staff stand up out of it.
       const [name, paintHeld, at, grip] = o.hand;
       const hand = new THREE.Group();
@@ -1327,8 +1329,7 @@ function assemble(o) {
   return { root, mat };
 }
 
-function rigged(kind) {
-  const src = template(kind);
+function rigged(kind, src = template(kind)) {
   const mat = toonMaterial({ vertexColors: true, emissive: new THREE.Color(0x000000) });
   const root = src.root.clone(true);
   const named = {};
@@ -1357,6 +1358,7 @@ function rigged(kind) {
       kneeR: named.kneeR,
       hand: named.scoutHand || named.orcHand,
       orb: named.castOrb || null,
+      ...(named.gun ? { gun: named.gun, muzzle: named.muzzle } : {}),
     },
   };
 }
@@ -1381,3 +1383,24 @@ export function buildOrcWarrior() {
 export function buildOrcWarlock() {
   return rigged('warlock');
 }
+
+// Other camp enemies share the warband's voxel density, equipment painters,
+// joint splits, ambient occlusion and per-instance damage material.
+export const warband = {
+  U, kit, slab, mesh, tone, IRON, BRASS, RED, FUR, LEATHER, WOOD,
+  light: KINDS.scout, heavy: KINDS.warrior,
+  create(painters) {
+    let source;
+    return () => {
+      if (!source) {
+        SKIN_NOW = painters.skin;
+        try {
+          source = assemble(painters);
+        } finally {
+          SKIN_NOW = SKIN;
+        }
+      }
+      return rigged(painters.kind, source);
+    };
+  },
+};

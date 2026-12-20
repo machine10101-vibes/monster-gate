@@ -1,4 +1,4 @@
-import { buildDarkElfScout, buildDarkDwarfCannoneer, buildDarkElfRogue, buildDarkDwarfHunter } from './darkRaiders.js';
+import { buildDarkElfScout, buildDarkDwarfCannoneer, buildDarkElfRogue, buildDarkDwarfHunter, dwarfGrip } from './darkRaiders.js';
 import { TIDE_DEN, inGrandiosePool } from '../data/tideDen.js';
 import { worldClockSynced, worldMs } from '../world/worldClock.js';
 import * as THREE from 'three';
@@ -1892,14 +1892,20 @@ export class Monster {
       let wrist = GRIP.warrior.wrist;
       const wk = this.state === 'windup' ? ease(Math.min(1, this.t / G.wind)) : 0;
       const sk = this.state === 'bite' || this.state === 'cast' ? ease(clamp(this.t / G.strike, 0, 1)) : 0;
+      if (this.type === 'darkelfscout') {
+        chopZ = 0.13;
+        armLZ = -0.13;
+      }
       if (this.type === 'darkelfrogue') {
         // Draw both blades apart, then cross them in one strike.
         const draw = this.state === 'bite' ? 1 - sk : wk;
         const slash = Math.sin(Math.PI * sk);
         chop = -0.35 - 1.6 * draw - 0.65 * slash;
         armL = -0.35 - 1.15 * draw - 0.85 * slash;
-        chopZ = -0.16 - 0.65 * draw + 0.58 * slash;
+        chopZ = 0.13 + 0.65 * draw - 0.78 * slash;
         armLZ = -chopZ;
+        p.elbowR.rotation.z = -1.08 * slash;
+        p.elbowL.rotation.z = 1.08 * slash;
         flex = -0.55 + 0.38 * slash;
         flexL = -0.48 + 0.31 * slash;
       } else if (p.gun) {
@@ -1907,8 +1913,7 @@ export class Monster {
         const kick = this.state === 'cast' ? 1 - sk : 0;
         p.gun.position.z = 0.12 - kick * (hunter ? 0.06 : 0.18);
         p.gun.rotation.x = -0.08 - kick * (hunter ? 0.07 : 0.24);
-        chop = -0.3;
-        flex = -1.22;
+        ({ chop, chopZ, flex, armL, armLZ, flexL } = dwarfGrip);
         if (wk) {
           p.muzzle.getWorldPosition(_felHand);
           g.vfx.glowNow(_felHand.x, _felHand.y, _felHand.z, hunter ? 0x9cfc8a : 0xff9422, 1.5 * wk, 0.9);

@@ -203,3 +203,22 @@ test('solo camp raiders land one blade hit or fire one damaging projectile per a
     assert.deepEqual(game.shots.map(s => [s.kind, s.dmg]), melee ? [] : [[type === 'darkdwarfhunter' ? 'hunterbolt' : 'cannonball', STATS[type].dmg]]);
   }
 });
+
+test('dark raiders use the articulated warband rig and carry their weapons on the right joints', () => {
+  for (const type of ['darkelfscout', 'darkelfrogue', 'darkdwarfcannoneer', 'darkdwarfhunter']) {
+    const { root, parts } = new Monster(screen(), type, 10, 10).model;
+    for (const side of ['L', 'R']) {
+      assert.equal(parts['elbow' + side].parent, parts['arm' + side]);
+      assert.equal(parts['knee' + side].parent, parts['leg' + side]);
+    }
+    assert.equal(parts.cloth.parent, parts.body.parent);
+    assert.ok(meshes(root).every(mesh => mesh.userData.sharedGeo));
+    if (type.startsWith('darkelf')) {
+      assert.ok(parts.elbowR.getObjectByName('dagger'));
+      assert.equal(!!parts.elbowL.getObjectByName('dagger'), type === 'darkelfrogue');
+    } else {
+      assert.equal(parts.muzzle.parent, parts.gun);
+      assert.ok(parts.muzzle.position.z > 0);
+    }
+  }
+});

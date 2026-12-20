@@ -2683,3 +2683,6 @@ Improvement proposal: add a repository snapshot materialization command to the t
 
 ## 2026-12-20 20:41 UTC — Dark Elf Rogue and Dark Dwarf Hunter
 - The local partial copy omitted support-admin/index.html, blocking the production build. Restored the entry and copied dependencies locally after Vite denied fonts from a symlink. Build and both character renders succeeded. The first offline mesh export also needed a missing fs import in the preview script.
+
+## 2026-12-20 21:19 UTC — Casindora visual revision, PR #727
+- Art review rejected the four coarse box models. Their independent 0.04 grid missed the orc sculpting and equipment detail. Rebuilt all four with the warband painters. The first lineup showed facial hair hiding dwarf eyes and a loose grip. Lowered the beard and adjusted both elbows and the weapon mounts. Inspected the revised WebGL lineup with the Scout as reference.
