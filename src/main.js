@@ -1799,11 +1799,30 @@ class Game {
     document.getElementById('hud')?.classList.add('hidden');
     this.hideWorldPicker();
     this.hideWorldAuth();
+    this.clearHuntWorld();
     this.character = null;
     this.charSelect?.open?.();
     // A build published during the hunt loads now, so the lineup is drawn with the newest armor.
     this.syncPublishedBuild();
     return !!this.charSelect?.active;
+  }
+
+  /**
+   * Takes down what the leaving hunter's skills left in the scene: companion pets, toxic clouds, Blightstorm,
+   * Rain of Arrows and other ground zones, arrows still in flight and casts waiting on their release beat.
+   */
+  clearHuntWorld() {
+    // A cast queued on its release beat belongs to this hunt: bump the epoch so it never fires on the next hunter.
+    this.huntEpoch = (this.huntEpoch || 0) + 1;
+    clearSkillWorld(this);
+    for (const p of this.projectiles || []) {
+      if (p.dead) continue;
+      // Leaving is not an impact: no splash damage, no burst.
+      p.splashed = true;
+      this.killProjectile(p, false);
+    }
+    this.projectiles = [];
+    this.dropTarget();
   }
 
   /** Put the chosen character in the world. Runs inside the tap so phones can go fullscreen. */
@@ -4686,6 +4705,7 @@ class Game {
     this.cancelDisenchant();
     this.stopWork();
     this.clearFaint();
+    this.dropTarget();
     // Let the hunter be seen falling first, then fade the world behind the faint card.
     this.faintShowT = setTimeout(() => this.showFaint(), FAINT_FALL_MS);
   }
@@ -4733,9 +4753,17 @@ class Game {
     document.body.classList.remove('fainted');
   }
 
+  /** Lets go of the clicked target (and any hunter being followed): the frame leaves the HUD at once. */
+  dropTarget() {
+    this.targeting?.stopFollow?.(true);
+    this.targeting?.clear?.();
+    this.targetFrame?.paint?.();
+  }
+
   respawnPlayer() {
     this.clearFaint();
     if (!this.player?.dead) return;
+    this.dropTarget();
     if (this.world.realm === 'rift' && this.net?.role === 'guest') {
       const r = this.world.rift;
       this.player.respawn(r.spawn.x, r.spawn.z);
@@ -4897,7 +4925,8 @@ class Game {
   strikeMonster(m, dmg, dx, dz, knock, crit = false, kind = 'melee') {
     if (!m || m.dead) return false;
     if (this.player?.dead && kind !== 'dot') return false;
-    this.targeting?.autoAcquire(m);
+    // A poison still ticking on a fainted hunter's foe must not pin it back on the target frame.
+    if (!this.player?.dead) this.targeting?.autoAcquire(m);
     // Attack decides whether a weapon hit lands; skills, spells and damage over time always land.
     const weapon = kind === 'melee' || kind === 'ranged';
     if (weapon && Math.random() >= hitChance(this.progress?.level?.('attack') || 1, m.level || 1)) {

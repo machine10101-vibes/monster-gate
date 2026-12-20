@@ -90,6 +90,11 @@ export function worldHoldState({
   return { held: true, kind: 'down', card: true, title: HOLD_DOWN_TITLE, message: detail ? `${detail} ${HOLD_DOWN_MSG}` : HOLD_DOWN_MSG, retry: true };
 }
 
+/** True while something is still working behind the hold card: joining, reconnecting or waiting for a seat. */
+export function holdSpins(state) {
+  return !!state?.held && (state.kind === 'joining' || state.kind === 'reconnecting' || state.kind === 'full');
+}
+
 export function fullRetryWait(attempt, table = FULL_BACKOFF_MS) {
   const n = Math.max(0, Math.floor(Number(attempt) || 0));
   return table[Math.min(n, table.length - 1)];
@@ -236,6 +241,9 @@ export class WorldHold {
       this.ui.tip.textContent = WORLD_FULL.tip || '';
       this.ui.solo.textContent = WORLD_FULL.playSolo || '';
     }
+    // The spinner means "still trying". A card nothing is retrying behind (no hunter slots, World 1 down) must
+    // never spin forever.
+    this.ui.spin.style.display = holdSpins(state) ? '' : 'none';
     this.ui.root.dataset.kind = state.kind;
   }
 
@@ -279,6 +287,7 @@ export class WorldHold {
     this.ui = {
       root,
       title: root.querySelector('.wh-title'),
+      spin: root.querySelector('.wh-spin'),
       msg: root.querySelector('.wh-msg'),
       status: root.querySelector('.wh-status'),
       tip: root.querySelector('.wh-tip'),

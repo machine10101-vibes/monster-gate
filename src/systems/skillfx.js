@@ -1143,9 +1143,11 @@ function muzzleAt(p, h, ahead, height) {
  * world's clock so it lands on the same frame of the animation on every screen. A dead caster releases nothing.
  */
 export function atRelease(game, p, delay, fn) {
+  const epoch = game.huntEpoch || 0;
   game.vfx.add({
     update: (dt, self) => {
-      if (p.dead) return false;
+      // Back at camp (or on another hunter) before the release: the cast is dropped.
+      if (p.dead || (game.huntEpoch || 0) !== epoch) return false;
       if (self.t < delay) return true;
       fn();
       return false;

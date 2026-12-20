@@ -7,7 +7,7 @@ import { clamp, lerp } from '../engine/voxel.js';
 import { WATER_Y, ZONE } from '../world/terrain.js';
 import { WeaponTrail } from '../engine/trail.js';
 import { SpringSet, smooth01 } from '../engine/motion.js';
-import { skillMods } from '../systems/skillcast.js';
+import { applyPoison, skillMods } from '../systems/skillcast.js';
 import { SKILLFX, meleeSwing } from '../systems/skillfx.js';
 import { actorEvents } from '../engine/sparkDice.js';
 import { armGripOffset, bowCarryDip, braceCrossbow, braceSpear, carryAxe, carryBow, carryScythe, carryStaff, clearAttackGrip, clearFreeHand, clearStaffShaft, guardLongWeapon, pullLeadGrip, reachCarried, seatCarried, settleCarried, solveArm, supportGripZ, bladeProfile, trailGreatsword, AXE_CARRY_GRIP, CROSSBOW_STANCE_YAW, SCYTHE_CARRY_GRIP, STAFF_CARRY_GRIP, STAFF_CAST_GRIP, GREATSWORD_STANCE_YAW, SPEAR_STANCE_YAW, SUPPORT_FAMILIES } from './hunterArms.js';
@@ -1355,7 +1355,8 @@ export class Player {
         const d = Math.hypot(dx, dz);
         const { damage: dmgOut, crit } = rollMeleeDamage(it, this.combo, mods);
         g.strikeMonster(m, dmgOut, dx / (d || 1), dz / (d || 1), it.knock * (mods.knock || 1) * knockMult, crit);
-        if (mods.poison && !m.dead) m.afflict('poison', 4 + (mods.poisonTime || 0), 4 + (mods.poisonBonus || 0));
+        // Venom Coating goes through applyPoison, so Paralytic Toxin slows on blade hits too.
+        if (mods.poison && !m.dead) applyPoison(g, m, 4, 4);
         // Crippling Poison on the blade: the wound festers and the foe drags.
         if (this.cripT > 0 && !m.dead) {
           m.afflict('poison', 4 + (mods.poisonTime || 0), (this.cripDps || 5) + (mods.poisonBonus || 0));
