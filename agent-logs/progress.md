@@ -6125,6 +6125,13 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - Not covered: a duplicated tab copies the running tab's sessionStorage and can still show the pop-up once.
 - Verification: `npm test` 2366/2366 pass; `npm run build` ok; `node server/scripts/smoke.mjs` ok; browser check `agent-logs/restart-prompt/check.mjs` on the dev server's `/play/`: a mark left by a visible page shows the pop-up, a mark left by a hidden page does not, no mark shows nothing, no page errors (`agent-logs/restart-prompt/log.txt`, `visible-crash.png`). Not checked in a browser: the mark flipping to hidden on a real tab switch (headless Chromium does not hide pages); covered by the unit test.
 - Commit and deploy status: squash-merged to main as `a2ee7154` (PR #729); Pages published (version.json `a2ee715`). Client-only change: no World 1 deploy and no edge function change needed.
+
+## 2026-12-20 — Release: Cooking window like the Smithy (#731)
+
+- Merged #731 (squash 98936ab9) into main, after merging the latest main into the branch and re-running the checks: `npm test` 2370 pass, 0 fail; `npm run build` ok; server tests 295 pass, 0 fail; smoke ok.
+- "Build and publish GitHub Pages" on 98936ab9: success.
+- "World 1 production verification" on 98936ab9: success.
+- Deploys: none needed. Client only (src/ui, src/systems/gather.js, src/main.js, src/style.css); no `server/`, shared `src/data` or Supabase edge function changed.
 ## 2026-12-20 — Paladin beta-test fixes (10 items)
 - Request: check whether each issue in the Paladin live beta report (builds ad208dc → ce4b14c, hunter PaladinBeta) exists and fix it.
 - Branch `claude/nifty-mayer-e2xfgg`. Not merged, not published, not deployed.
