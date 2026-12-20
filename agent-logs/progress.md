@@ -6028,6 +6028,10 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - Verification: `npm test` 2339 pass, 0 fail; `npm run build` ok; `cd server && npm test` 0 fail; `node server/scripts/smoke.mjs` ok (two clients, move + chat in sync, /healthz ok). Screenshots reviewed at 1000×450, 844×390, 667×375, 390×844 and 360×740.
 - Deploy: none needed (CSS only). Not merged yet.
 
+## 2026-12-20 — Migration file versions renamed to match the live database
+- Cause: the Supabase Preview check failed with "Remote migration versions not found in local migrations directory". The MCP `apply_migration` tool stamps the apply time as the version, so the live database recorded `exchange_belt_potions` as `20261219142736` and `world_reward_orc_warband_gear` as `20261219145836`, while the repo files carried `20261219120000` and `20261219140000`.
+- Change: renamed the two files to the live versions and pointed the two tests that read the Orc warband file at the new name. No SQL changed. The two entries above that name the old file names are left as written.
+- Verification: `npm test` 2339 of 2339 pass. Deploy status: nothing to deploy (filenames and tests only).
 ## 2026-12-20 — Release: Smithy and Fletching windows on phones (#720)
 
 - Merged #720 (squash 482273a5) into main.
