@@ -1,8 +1,9 @@
-import { RESOURCE_NAME, SKILLS } from '../data/skills.js';
+import { RESOURCE_NAME, SKILLS, trainerSkills } from '../data/skills.js';
+import { trainerHint } from '../data/classTrainers.js';
 import { resourceCost } from '../systems/skillcast.js';
 import { paintSkillIcon } from './skilltree.js';
 
-import { SKILL_SLOTS } from '../data/skillSlots.js';
+import { SKILL_SLOTS, slotFallback, slotLabel } from '../data/skillSlots.js';
 
 const BARS = SKILL_SLOTS.map(({ key }, index) => ({ n: String(index + 1), key }));
 
@@ -37,7 +38,10 @@ export function mountSpellbook(body, game) {
 
     const note = document.createElement('p');
     note.className = 'book-note';
-    note.textContent = 'Tap 1, 2, or 3 on a skill to place it on the round action buttons beside your health. Z, X, and V cast those buttons. An empty 1 is Spirit Bolt and an empty 3 is Fury. You can also drag a skill onto a slot or onto a button.';
+    const empties = slotFallback(0, pr.classId)
+      ? ' An empty 1 is Spirit Bolt and an empty 3 is Fury.'
+      : ' An empty slot does nothing until you place a skill on it.';
+    note.textContent = `Tap a number on a skill to place it on the round action buttons beside your health. ${SKILL_SLOTS.map((s) => s.key).join(', ')} cast those buttons.${empties} You can also drag a skill onto a slot or onto a button.`;
     root.appendChild(note);
 
     const bar = document.createElement('div');
@@ -59,7 +63,7 @@ export function mountSpellbook(body, game) {
         b.title = `Clear slot ${slot.n}`;
       } else {
         const name = document.createElement('span');
-        name.textContent = 'Empty';
+        name.textContent = slotLabel(i, pr.classId);
         b.appendChild(name);
       }
       const key = document.createElement('small');
@@ -91,7 +95,7 @@ export function mountSpellbook(body, game) {
     const actives = Object.values(SKILLS).filter((s) => pr.hasSkill(s.id) && s.kind !== 'passive');
     const passives = Object.values(SKILLS).filter((s) => pr.hasSkill(s.id) && s.kind === 'passive');
     root.appendChild(section(game, 'Spells', actives.filter((s) => s.classId === 'mage'), eq, paint, 'Mages learn spells from the Mage trainers in Oakhollow, Gilantre and Falenstine.', (id) => (dragId = id)));
-    root.appendChild(section(game, 'Skills', actives.filter((s) => s.classId !== 'mage'), eq, paint, 'Skills your class trainer teaches show up here.', (id) => (dragId = id)));
+    root.appendChild(section(game, 'Skills', actives.filter((s) => s.classId !== 'mage'), eq, paint, trainerHint(pr.classId, trainerSkills(pr.classId).filter(Boolean)[0]) || 'Skills your class trainer teaches show up here.', (id) => (dragId = id)));
 
     const always = document.createElement('section');
     const h = document.createElement('h3');
