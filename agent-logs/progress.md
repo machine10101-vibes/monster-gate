@@ -6011,3 +6011,19 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - Merged #716 (squash ce4b14cf) to main after merging the latest main into the branch and re-running checks: `npm test` 2339/2339, `npm run build` ok, server tests 291/291, `node server/scripts/smoke.mjs` ok.
 - What players get: on touch phones the Forge window is compact (short blacksmith header, small category tabs in one row on a phone on its side, filters in one row, smaller cards, list and detail scroll on their own side by side). The Smithy and Fletching windows are unchanged.
 - Publishing: Pages run 50505572221 success, World 1 verification run 50505572180 success. CSS only (src/style.css and agent-logs): no World 1 Render deploy or Supabase edge function redeploy needed.
+
+## 2026-12-20 — Smithy and Fletching windows layout on phones
+
+- Task: "The smithy and fletching windows need the same phone layout fix".
+- Change (src/style.css only): new block "The Smithy and Fletching on a phone", scoped to `body.touch .panel-card :is(.cf-smelt, .cf-fletch)` under `(max-height: 520px), (max-aspect-ratio: 1/1)`.
+  - Compact header, tabs, stock chips, metal/arrow type cards, wood picker and recipe chips (recipe chips laid out in a row).
+  - On phones the Smelt/Make buttons are no longer sticky. Before, they sat on top of the recipe chips; now they come after them.
+  - Bows filters in one row with visually hidden labels (still read by screen readers). The "Clear filters" button gets `flex: none`, because a shared button rule had stretched it to 140px tall.
+  - Narrow landscape keeps the picture and details in two columns.
+- Body scroll (scrollHeight/clientHeight), before → after:
+  - smithy 1000×450: 658/364 → 364/364 (fits); 390×844: 975 → 647; 844×390 367/304; 667×375 382/291.
+  - fletching 1000×450: 710/364 → 386/364; 390×844: 1308 → 839; 844×390 389/304; 667×375 456/291.
+  - bows 844×390 331/304; 667×375 316/291 (Clear filters button 140px → 32px).
+  - No sideways spill except the smithy ore row, which is meant to scroll sideways.
+- Verification: `npm test` 2339 pass, 0 fail; `npm run build` ok; `cd server && npm test` 0 fail; `node server/scripts/smoke.mjs` ok (two clients, move + chat in sync, /healthz ok). Screenshots reviewed at 1000×450, 844×390, 667×375, 390×844 and 360×740.
+- Deploy: none needed (CSS only). Not merged yet.
