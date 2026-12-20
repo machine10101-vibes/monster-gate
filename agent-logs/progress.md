@@ -6065,3 +6065,8 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
   - Production build in `vite preview`: one font request, no failed requests, no bridge request.
 - Not checked: the migration on the real database, a real slot_limit join on live World 1, a real GPU, phones, monstergate.online itself.
 - Deploy needs: Pages (client), the database migration (apply before or with the World 1 deploy; without it the server's retire call fails softly and joins behave as before), and a World 1 Render deploy (`server/` changed). No edge function change.
+
+## 2026-12-20 — Third migration file renamed to its live version
+- The Supabase Preview check still failed after the first rename because `world1_retire_orphan_hunters` (another change, applied through the MCP tool) is recorded live as `20261220061807` while its repo file was `20261219160000`. Renamed the file and the test that reads it. No SQL changed.
+- Why it keeps happening: the MCP `apply_migration` tool ignores the version in the filename and stamps the apply time. Applying a migration that way means renaming its repo file to the version `list_migrations` then shows, in the same change.
+- Verification: `npm test` 2357 of 2357 pass; nothing to deploy.
