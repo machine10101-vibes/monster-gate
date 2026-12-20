@@ -6097,3 +6097,11 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
   - Browser combat smoke (warrior): move, evade, attack, death, respawn, Mira quest step: pass.
 - Not checked: monstergate.online itself, real devices. Not changed: the Rogue (also stamina) still gets the Spirit Bolt / Fury empty-slot defaults.
 - Deploy needs: Pages only (client). No server, database or edge function change.
+
+## 2026-12-20 — Release: Ranger quest tracker and skill-unlock fixes (#726)
+- Request: "Merge publish and deploy".
+- PR #726: main (#725, AGENTS.md only) merged into the branch first; CI `test-and-build`, `verify`, `verify-xp-persistence` passed on `7d62786`. Squash-merged as `e5dbaaf`.
+- Pages run 50638923397 and World 1 production verification run 50638923475 passed on `e5dbaaf`.
+- World 1 Render deploy `dep-dcjv35gm7kps73bii620` (manual, shared `src/data` changed): live; `/healthz` build `e5dbaafbe1e1`.
+- No database migration or edge function change.
+- Not checked after release: monstergate.online itself (not reachable from this session), real devices.
