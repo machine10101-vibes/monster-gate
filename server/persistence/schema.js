@@ -18,19 +18,19 @@ import {
   MAX_LEVEL,
   QUIVER_MAX,
   SKILL_ORDER,
+  levelForXp,
   xpForLevel,
 } from '../../src/data/gathering.js';
 import { PORTAL_IDS } from '../../src/data/portals.js';
 import { QUESTS } from '../../src/data/quests.js';
-import { blankSkills, clampTalents, normalizeSkillState } from '../../src/data/talents.js';
+import { blankSkills, clampTalents, normalizeSkillState, skillPointsEarned } from '../../src/data/talents.js';
 import { normalizePets } from '../../src/data/pets.js';
-import { normalizeFocus } from '../../src/data/combatStats.js';
+import { hunterLevel, normalizeFocus } from '../../src/data/combatStats.js';
 import { XP_CEILING } from '../../supabase/functions/_shared/statBounds.js';
 import { invalid } from './errors.js';
 import { cleanName, nameProblem, requireName } from './names.js';
 
 export const STORAGE_SLOTS = 30;
-export const SKILL_POINT_PER_KILLS = 8;
 /** A purse has no ceiling: a hunter keeps every coin they earn (bounded only by what a number can hold exactly). */
 export const MAX_GOLD = Number.MAX_SAFE_INTEGER;
 export const MAX_STACK = 99_999;
@@ -63,10 +63,7 @@ const clampNum = (n, lo, hi, fallback = 0) => {
 
 const clampInt = (n, lo, hi, fallback = 0) => Math.round(clampNum(n, lo, hi, fallback));
 
-export function skillPointsEarned(classId, kills, chicken) {
-  if (!classId) return 0;
-  return 2 + Math.floor(Math.max(0, (kills | 0) - (chicken | 0)) / SKILL_POINT_PER_KILLS);
-}
+export { skillPointsEarned };
 
 export function blankState(name = 'Hunter', look = DEFAULT_LOOK) {
   const pos = { ...DEFAULT_POS };
@@ -153,7 +150,8 @@ export function sanitizeState(raw, { importMode = false } = {}) {
   const inv = readInventory(hunt);
   const name = readName(hunt.name, importMode);
   const kills = normalizeKills(hunt.kills);
-  const skills = clampSkills(hunt.skills, kills);
+  const xp = normalizeXp(hunt.xp);
+  const skills = clampSkills(hunt.skills, xp);
   const crafted = normalizeCrafted(hunt.crafted);
   const equipment = readEquipment(hunt, crafted);
   const journal = normalizeJournal(hunt.journal || hunt, importMode);
@@ -163,7 +161,7 @@ export function sanitizeState(raw, { importMode = false } = {}) {
     name,
     look: cleanLook(hunt.look),
     gold: clampInt(hunt.gold, 0, MAX_GOLD, 0),
-    xp: normalizeXp(hunt.xp),
+    xp,
     goods: inv.goods,
     materials: inv.materials,
     stock: inv.stock,
@@ -433,12 +431,12 @@ function normalizeCrafted(raw) {
   return out;
 }
 
-/** Talent points are earned by kills: talents beyond what the kills pay for are dropped (src/data/talents.js). */
-function clampSkills(raw, kills) {
+/** Talent points are earned by Hunter level: talents beyond what the level pays for are dropped (src/data/talents.js). */
+function clampSkills(raw, xp) {
   const skills = normalizeSkillState(raw);
   if (!skills.classId) return skills;
-  const total = Object.values(kills).reduce((n, v) => n + (v | 0), 0);
-  return clampTalents(skills, skillPointsEarned(skills.classId, total, kills.chicken | 0));
+  const level = hunterLevel((id) => levelForXp(xp[id] || 0, id));
+  return clampTalents(skills, skillPointsEarned(skills.classId, level));
 }
 
 function normalizeJournal(raw, importMode = false) {

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { OAK_CLASS_TRAINERS, killsToNextPoint, trainerHint } from '../src/data/classTrainers.js';
+import { OAK_CLASS_TRAINERS, trainerHint } from '../src/data/classTrainers.js';
+import { nextPointLevel } from '../src/data/talents.js';
 import { SKILL_SLOTS, slotFallback, slotLabel } from '../src/data/skillSlots.js';
 import { CLASS_LIST, trainerSkills } from '../src/data/skills.js';
 import { OAK_TRAINER_CAMPS } from '../src/world/trainerCamps.js';
@@ -78,13 +79,11 @@ test('new Rangers are told Wren Halloway teaches Call Pet, and when their next p
   assert.match(hint, /west of Oakhollow/);
   assert.match(hint, /Call Pet, costs 13 gold at level 1/);
   assert.equal(trainerHint(null), null);
-  assert.equal(killsToNextPoint(0, 0, 8), 8);
-  assert.equal(killsToNextPoint(3, 1, 8), 6);
-  assert.equal(killsToNextPoint(8, 0, 8), 8);
-  assert.equal(killsToNextPoint(2, 5, 8), 8);
+  assert.equal(nextPointLevel(1), 2);
+  assert.equal(nextPointLevel(7), 8);
   const tree = src('src/ui/skilltree.js');
   assert.match(tree, /2 starting/);
-  assert.match(tree, /next point in/);
+  assert.match(tree, /next point at Hunter level/);
   assert.match(tree, /trainerLine\(pr\)/);
   assert.match(src('src/ui/spellbook.js'), /trainerHint\(pr\.classId/);
 });

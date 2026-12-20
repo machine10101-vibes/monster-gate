@@ -197,7 +197,7 @@ Lira (alchemy), Dalla (market), exchange, player trade, corpse loot, ground stac
 | **Owner** | client · persist · server (kill XP on World 1) |
 | **Severity** | P2 |
 
-Nine gathering skills + five combat stats; hunter level derived (`hunterLevel`). Skill-point grant: 2 on class pick + 1 per 8 non-chicken kills (`SKILL_POINT_PER_KILLS`). Party kill XP splits with 8% group bonus. Cloud rollback guard compares XP (`huntGuardPrint`) but **ignores gold, inventory, and gear** — see Saves.
+Nine gathering skills + five combat stats; hunter level derived (`hunterLevel`). Talent-point grant: 2 on class pick + 1 per Hunter level past 1 (`skillPointsEarned` in `src/data/talents.js`); kills grant none. Party kill XP splits with 8% group bonus. Cloud rollback guard compares XP (`huntGuardPrint`) but **ignores gold, inventory, and gear** — see Saves.
 
 ---
 
