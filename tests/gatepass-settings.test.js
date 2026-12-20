@@ -18,6 +18,6 @@ test('settings renders active account membership and days remaining', () => {
 test('settings paints membership responses and does not require a linked wallet for access', () => {
   const source = readFileSync(new URL('../src/wallet/settings.js', import.meta.url), 'utf8');
   assert.match(source, /passStatus\.textContent = membershipError \|\| gatePassStatusText\(membership\)/);
-  assert.match(source, /membership = status;[\s\S]*?paint\(\)/);
+  assert.match(source, /membership = status && typeof status === 'object' \? status : null;[\s\S]*?paint\(\)/);
   assert.doesNotMatch(source, /if \(busy \|\| !address\) return/);
 });

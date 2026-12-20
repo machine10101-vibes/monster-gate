@@ -249,7 +249,7 @@ test('a page already updated once (?mgb=) still loads the next published build',
   assert.match(String(replaced), /[?&]mgb=newsha3/);
 });
 
-test('an open page keeps checking for a new build, and character select loads it', () => {
+test('an open page keeps checking for a new build, and a signed-out character select loads it', () => {
   const main = src('../src/main.js');
   assert.match(main, /const BUILD_CHECK_MS = 3 \* 60 \* 1000;/);
   assert.match(main, /this\.syncPublishedBuild\(\);\s*this\.watchPublishedBuild\(\);/);
@@ -261,6 +261,7 @@ test('an open page keeps checking for a new build, and character select loads it
   assert.match(main, /Promise\.resolve\(flushCloud\(\)\)\.catch\(\(\) => \{\}\)\.finally\(go\)/);
   assert.match(main, /this\.charSelect\.mode === 'create'\) return false;/);
   assert.match(main, /el\.tagName === 'INPUT'/);
-  // A hunt is never reloaded by itself: it is offered the button.
-  assert.match(main, /if \(hunting\) \{\s*window\.__mgPendingBuild = remote;\s*this\.offerBuildReload\(remote\);/);
+  // A hunt, or a signed-in title or character select, is never reloaded by itself: it is offered the button
+  // (every load of /play/ signs out, so a reload there dropped the hunter back to the title screen).
+  assert.match(main, /if \(hunting \|\| this\.signedInForBuild\(\)\) \{\s*window\.__mgPendingBuild = remote;\s*this\.offerBuildReload\(remote\);/);
 });

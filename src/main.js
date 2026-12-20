@@ -34,6 +34,7 @@ import { startStatOverrides } from './net/statLoad.js';
 import { RemoteHunter } from './entities/remote.js';
 import { Session } from './net/session.js';
 import { WorldHold } from './net/worldHold.js';
+import { placeReloadBanner } from './ui/buildReload.js';
 // World 1 is the game: its view and socket client ship inside the main bundle. Loaded on demand
 // they were two more files a join had to wait for (and could fail to fetch after a new publish),
 // and until they arrived the hunt read as "World 1 is not connected".
@@ -2076,6 +2077,8 @@ class Game {
       this.closeAccount();
       await this.applyWallet(session);
       this.watchAccount();
+      // Say that it worked: the camp opening on its own read as if nothing had happened.
+      if (mode === 'create') this.hud?.toast?.(`Account created. Signed in as ${session.email || email}.`, 4200);
     } catch (err) {
       if (error) error.textContent = err.message || 'The account could not be created.';
       document.getElementById('account-retry')?.classList.toggle('hidden', err.code !== 'unavailable');
@@ -2374,7 +2377,10 @@ class Game {
       const remote = String(v?.build || '').trim();
       if (!remote || remote === BUILD_ID) return;
       const hunting = !!(window.__mgHuntStarted || document.body?.classList.contains('hunting') || this.started);
-      if (hunting) {
+      // A signed-in hunter is offered the reload, never sent through one: every load of /play/ signs out (nobody is
+      // signed back in automatically), so a reload by itself dropped a new account or a fresh hunter back to the
+      // title screen with no word of what had happened.
+      if (hunting || this.signedInForBuild()) {
         window.__mgPendingBuild = remote;
         this.offerBuildReload(remote);
         return;
@@ -2414,7 +2420,15 @@ class Game {
     go();
   }
 
+  /** An account is signed in on this page (email or wallet), or a sign-in or account creation is under way. */
+  signedInForBuild() {
+    if (this.walletBusy) return true;
+    const kind = this.wallet?.kind;
+    return !!this.wallet && kind !== 'guest';
+  }
+
   canAutoUpdateBuild() {
+    if (this.walletBusy || this.signedInForBuild()) return false;
     if (this.charSelect?.active && this.charSelect.mode === 'create') return false;
     const el = typeof document !== 'undefined' ? document.activeElement : null;
     if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return false;
@@ -2463,12 +2477,29 @@ class Game {
     const btn = document.getElementById('build-reload');
     if (!btn) return;
     btn.classList.remove('hidden');
-    btn.onclick = () => {
-      this.captureHunter();
-      this.progress?.save?.(false);
-      if (typeof window.__mgForceBuildReload === 'function') window.__mgForceBuildReload(tag);
-      else if (typeof window.__mgApplyBuildReload === 'function') window.__mgApplyBuildReload(tag);
-      else location.reload();
+    btn.disabled = false;
+    const place = () => placeReloadBanner(btn, document, window, { hunting: !!this.started });
+    place();
+    if (!this.reloadBannerPlaced) {
+      this.reloadBannerPlaced = true;
+      window.addEventListener('resize', place);
+      // The bar under it changes with the HUD layout (touch controls, skill buttons): keep it clear.
+      setInterval(() => { if (!btn.classList.contains('hidden')) place(); }, 2000);
+    }
+    btn.onclick = (e) => {
+      e?.preventDefault?.();
+      btn.disabled = true;
+      btn.textContent = 'Reloading…';
+      // Saving first is best effort: a fault in a save must never stop the reload the hunter asked for.
+      try { this.captureHunter(); } catch (err) { this.reportFault?.(err); }
+      try { this.progress?.save?.(false); } catch (err) { this.reportFault?.(err); }
+      try {
+        if (typeof window.__mgForceBuildReload === 'function') window.__mgForceBuildReload(tag);
+        else if (typeof window.__mgApplyBuildReload === 'function') window.__mgApplyBuildReload(tag);
+        else location.reload();
+      } catch {
+        location.reload();
+      }
     };
   }
 

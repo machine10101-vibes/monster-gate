@@ -6080,3 +6080,25 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - World 1 Render deploy `dep-dcjtrkl9el5s73asbiqg` (manual trigger, built main at `1a3aa08`, which added only the migration file renames #722/#723): live; `/healthz` `{"ok":true,"build":"1a3aa08d0055"}`. Pages for `1a3aa08` (run 50594055187) and World 1 verification (50594055096) passed; `version.json` `{"build":"1a3aa08"}`.
 - No edge function change.
 - Not checked after release: a real slot_limit join on live World 1 (no account in that state was used), monstergate.online itself (not reachable from this session), real devices.
+
+## 2026-12-20 — Paladin beta-test fixes (10 items)
+- Request: check whether each issue in the Paladin live beta report (builds ad208dc → ce4b14c, hunter PaladinBeta) exists and fix it.
+- Branch `claude/nifty-mayer-e2xfgg`. Not merged, not published, not deployed.
+- Evidence gathered (read only): Render World 1 ran ad208dc from 2026-12-19 15:02 to 2026-12-20 13:54 with no restart; it logs nothing when it refuses a join. PaladinBeta's `characters` row was created 15:12 and last seen 15:25 (ordinary state, 1.7 kB). Its Gate Pass row is valid until 2026-12-29. Supabase logged every `membership` call from that session as 200.
+- 1. World 1 stuck on "Waking World 1": not reproduced (no live account used). Found and fixed what made it endless and silent:
+  - A join World 1 refused with an error frame (for example `persist`, `protocol`) was overwritten by the reconnect's `reconnecting` status, which the hold card reads as "World 1 is starting up". The client now keeps the refusal (`joinRefusalOf`) on the card through the retries until a `welcome` (`src/net/mmo.js`).
+  - World 1 now logs each refused join by stage and code, with no account id, name or token (`logJoinRefusal` in `server/world.js`), so the next one can be traced in Render's logs.
+  - Client/server mismatch ruled out: ad208dc → ce4b14c changed only logs and the Forge CSS.
+- 2. Freeze after "I then C": not reproduced. I is skill slot 5 and C opens the Hunter Catalog (not camera keys). With swiftshader the Catalog opened and closed with no errors; it shares one WebGL renderer across opens (no context leak). No change. A real GPU was not available.
+- 3. Gate Pass stuck on "Checking subscription…": the server answered, so the panel's own load is now bounded (15 s, then "Your Gate Pass could not be checked right now." and "Check again"). "Get 30-day access" is shown only once the server has said there is no active pass (`src/wallet/settings.js`). The exact production stall was not reproduced.
+- 4. Reload banner ignored clicks: cause found. While World 1 holds the hunt, every `#app` child but a short list is `inert`, and the banner is one. `build-reload` is now in `HOLD_LIVE_IDS`. Saving before the reload is best effort, and the button says "Reloading…".
+- 5. Banner over the hotbar: in a hunt it sits above the hotbar, skill buttons and tutorial card (`src/ui/buildReload.js`). On the title and camp it sits top right.
+- 6. "Resource Mana" vs "Spirit": the creation screen now uses `RESOURCE_NAME` (Spirit), as the HUD, trainer and skill book do.
+- 7, 8, 9. Right-edge icon, first click, Esc on the Catalog: on a connected hunt every right-edge button (the helmet is Character, E) opened on the first click and Esc closed the Catalog. On a held hunt none of them work, by design of the hold. Esc also did nothing, and keys pressed during the hold fired together when it lifted. A held hunt now closes a window on Esc and drops other queued keys. A click on the held game shakes the hold card, so the click gets visible feedback.
+- 10. Account creation: a published build reloaded the title and camp by itself, and every load of /play/ signs out (no auto login, kept). A signed-in title or camp, or a sign-in in progress, is now offered the banner instead of being reloaded. Creating an account shows "Account created. Signed in as …".
+- Tests: `tests/paladin-beta-fixes.test.js` (11). Updated `tests/gatepass-settings.test.js` and `tests/mg-pages.test.js` for the two lines they pin.
+- Verification:
+  - `npm run build` ok; `npm test` 2368/2368; `cd server && npm test` 295/295; `npm run test:persistence` 62/62; `node server/scripts/smoke.mjs` ok.
+  - Browser (dev server, debug guest Paladin, swiftshader): move, evade and attack pass. Banner placement checked by screenshot in a hunt and on the camp. On a held hunt: the banner clicks through to the reload, Esc closes the Catalog, a queued C is dropped and the card shakes. Gate Pass panel (stubbed membership) shows "Active Gate Pass · 9 days remaining" with no buy button. Creation detail reads "Resource Spirit".
+- Not checked: a live World 1 join with PaladinBeta, a real GPU, phones, monstergate.online itself.
+- Deploy needs when released: Pages (client) and a World 1 Render deploy (`server/world.js` changed). No migration, no edge function change.
