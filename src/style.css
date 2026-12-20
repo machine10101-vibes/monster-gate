@@ -966,6 +966,18 @@ body.touch #top-right {
 #build-reload.hidden {
   display: none;
 }
+#build-reload.at-camp {
+  left: auto;
+  right: calc(12px + var(--safe-r));
+  top: calc(12px + var(--safe-t));
+  bottom: auto;
+  transform: none;
+  z-index: 120;
+}
+#build-reload:disabled {
+  cursor: progress;
+  opacity: 0.8;
+}
 #build-stale {
   margin: 8px auto 10px;
   max-width: 28em;
@@ -5745,6 +5757,20 @@ body.touch #world-chat .wc-log {
   width: min(420px, 88vw);
   padding: 22px 24px 18px;
   text-align: center;
+}
+/* A click on the held game behind the card: the card answers, so the click is not met with silence. */
+#world-hold .wh-card.wh-nudge {
+  animation: wh-nudge 0.45s ease-out;
+}
+@keyframes wh-nudge {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-8px); }
+  40% { transform: translateX(7px); }
+  60% { transform: translateX(-5px); }
+  80% { transform: translateX(3px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #world-hold .wh-card.wh-nudge { animation: none; outline: 2px solid var(--gold); }
 }
 #world-hold small {
   font-family: var(--font-px);

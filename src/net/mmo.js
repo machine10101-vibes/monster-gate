@@ -115,6 +115,16 @@ function localLook(game) {
 
 export { localOnlyMonster };
 
+/**
+ * A join World 1 answered but refused, as the hold card shows it. The connection keeps retrying behind it, so the
+ * card says so instead of "World 1 is starting up".
+ */
+export function joinRefusalOf(msg) {
+  const code = String(msg?.code || 'error');
+  const why = String(msg?.message || '').trim() || 'World 1 could not let your hunter in.';
+  return { code, message: `${why} (${code}) Trying again…` };
+}
+
 function toast(game, text, ms = 3200) {
   game?.hud?.toast?.(text, ms);
 }
@@ -465,7 +475,7 @@ export class MmoClient {
     if (gen !== this.wakeGen || this.closed || this.fatal) return;
     // Choosing World 1 starts the hunt on the socket. A health probe must not
     // hold the player on the login-queue screen.
-    this.setStatus(this.attempt ? 'reconnecting' : 'connecting');
+    if (!this.joinRefusal) this.setStatus(this.attempt ? 'reconnecting' : 'connecting');
     // A sign-in token lasts about an hour. Reconnecting after a server restart or a network drop
     // with an expired token was refused as signed out, so refresh it first when it is near expiry.
     await this.freshenToken();
@@ -517,7 +527,7 @@ export class MmoClient {
     }
     this.you = null;
     this.forgetWorldMonsters();
-    this.setStatus(this.attempt ? 'reconnecting' : 'connecting');
+    if (!this.joinRefusal) this.setStatus(this.attempt ? 'reconnecting' : 'connecting');
     let ws;
     try {
       ws = new this.Socket(this.url);
@@ -920,6 +930,7 @@ export class MmoClient {
     }
     if (msg.type === TYPES.welcome) {
       syncWorldClock(msg.world_ms);
+      this.joinRefusal = null;
       this.authRetried = false;
       this.attempt = 0;
       this.queue = null;
@@ -1050,7 +1061,10 @@ export class MmoClient {
         toast(this.game, msg.message || 'That action could not be completed.');
         return;
       }
-      this.setStatus('error', { code: msg.code || 'error', message: msg.message || msg.code });
+      // World 1 answered and refused the join (it could not load the hunter, or did not take the hello). It is up,
+      // so the hold must say why, not "Waking World 1… starting up", while the reconnects keep trying.
+      this.joinRefusal = joinRefusalOf(msg);
+      this.setStatus('error', this.joinRefusal);
     }
   }
 
@@ -1633,7 +1647,8 @@ export class MmoClient {
 
   schedule() {
     if (this.closed || this.fatal) return;
-    this.setStatus('reconnecting');
+    if (this.joinRefusal) this.setStatus('error', this.joinRefusal);
+    else this.setStatus('reconnecting');
     const wait = BACKOFF[Math.min(this.attempt, BACKOFF.length - 1)];
     this.attempt += 1;
     clearTimeout(this.timer);

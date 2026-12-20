@@ -27,7 +27,8 @@ export const HOLD_LEAVE_BTN = 'Leave hunt';
 /** Auto-retry waits while World 1 is at the player cap. */
 export const FULL_BACKOFF_MS = [4000, 8000, 15000, 30000, 60000];
 /** Screens that keep working on a held hunt: sign-in, the hunter camp and World 1's own windows. */
-export const HOLD_LIVE_IDS = ['world-hold', 'title', 'charselect', 'world-auth', 'world-name', 'world-wake', 'loading', 'gl-fail', 'rotate-overlay'];
+/** The new-version banner stays live too: reloading is a way out of a held hunt, never a hunt action. */
+export const HOLD_LIVE_IDS = ['world-hold', 'title', 'charselect', 'world-auth', 'world-name', 'world-wake', 'loading', 'gl-fail', 'rotate-overlay', 'build-reload'];
 /** A healthy join takes well under this, so the card does not flash on every entry. */
 export const HOLD_CARD_DELAY_MS = 1200;
 export const HOLD_STUCK_MSG = 'The game could not start its World 1 connection.';
@@ -154,6 +155,7 @@ export class WorldHold {
     else this.resetFullQueue();
     // A held hunt must always have a connection trying to reach World 1; never wait for a click.
     if (state.held && !client && state.kind !== 'full') this.mount();
+    if (state.held) this.drainInput();
     // The rule above decides the hold. A fault while painting it must not release the hunt.
     try {
       if (state.held && !this.held) this.begin();
@@ -163,6 +165,24 @@ export class WorldHold {
       g?.reportFault?.(err);
     }
     return state.held;
+  }
+
+  /**
+   * The hunt does not step while held, so nothing reads the keys. Escape still closes a window (a panel left open
+   * would otherwise ignore it), and every other press is dropped: a key pressed during the hold must not fire all at
+   * once when World 1 answers (a Catalog toggled open and shut, a skill cast).
+   */
+  drainInput() {
+    const g = this.game;
+    const inp = g?.input;
+    if (!inp?.pressed) return;
+    try {
+      if (inp.pressed.has('escape') && g.hud?.panelOpen) g.hud.closePanel();
+    } catch (err) {
+      g?.reportFault?.(err);
+    }
+    inp.pressed.clear();
+    inp.slotSelect = -1;
   }
 
   resetFullQueue() {
@@ -283,6 +303,15 @@ export class WorldHold {
     leave.addEventListener('click', (e) => {
       e.preventDefault();
       this.leave();
+    });
+    // The game behind the card is held (its buttons do nothing). A click there nudges the card instead.
+    root.addEventListener('pointerdown', (e) => {
+      if (e.target !== root) return;
+      const card = root.querySelector('.wh-card');
+      if (!card) return;
+      card.classList.remove('wh-nudge');
+      void card.offsetWidth;
+      card.classList.add('wh-nudge');
     });
     this.ui = {
       root,
