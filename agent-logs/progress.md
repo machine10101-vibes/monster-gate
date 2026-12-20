@@ -6071,6 +6071,9 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - Why it keeps happening: the MCP `apply_migration` tool ignores the version in the filename and stamps the apply time. Applying a migration that way means renaming its repo file to the version `list_migrations` then shows, in the same change.
 - Verification: `npm test` 2357 of 2357 pass; nothing to deploy.
 
+## 2026-12-20 — AGENTS.md: rule for migration file versions
+- Added one line to the Constraints in `AGENTS.md`: after applying a migration through the MCP `apply_migration` tool, rename its repo file to the version `list_migrations` shows, in the same change. Added at the user's request, after the Supabase Preview check failed three times for this reason (PRs #722 and #723).
+- Verification: documentation only; no code or tests changed. Nothing to deploy.
 ## 2026-12-20 — Release: Ranger beta-test fixes (#718)
 - Request: "Merge publish and deploy is need be".
 - Database first: checked that the live `create_character`, `list_characters` and `character_world1_count` matched the repo (whitespace-stripped md5 of each body), then applied `world1_retire_orphan_hunters` on project `xkytkzspqyqjpjsuscbb` (recorded as version `20261220061807`; #723 later renamed the repo file to match). After: 10 `characters` rows, 0 retired, the new function on the service role only (anon cannot run it).
