@@ -11,7 +11,7 @@ import './ui/charselect.css';
 import './ui/hunterHud.css';
 import './ui/options.css';
 import './ui/loginCard.css';
-import { SKILL_SLOTS } from './data/skillSlots.js';
+import { SKILL_SLOTS, slotFallback } from './data/skillSlots.js';
 import { setPlacedPortals, tomeTownOfNpc } from './data/portals.js';
 import { syncPlacedPortals } from './world/teleport.js';
 import * as THREE from 'three';
@@ -3419,12 +3419,14 @@ class Game {
     if (!p || p.dead) return false;
     const id = this.progress.equipped()[i];
     if (!id) {
-      if (i === 0) {
+      // The same rule the panels use to label an empty slot (a Ranger's empty slots cast nothing).
+      const fallback = slotFallback(i, this.progress.classId);
+      if (fallback && i === 0) {
         this.faceForAction();
         p.castBolt();
         return true;
       }
-      if (i === 2) {
+      if (fallback && i === 2) {
         p.castFury();
         return true;
       }

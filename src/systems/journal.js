@@ -265,13 +265,20 @@ export class Journal {
     return { text: step.objective, n, total, quest: q.name };
   }
 
+  /**
+   * The order the HUD tracker looks through quests: the pinned one, then the main story, then the rest (the
+   * Hunter's Kit errands come first in QUESTS and must not hide the story's next step).
+   */
+  trackOrder() {
+    const pinned = this.trackedQuest();
+    const story = QUESTS.filter((q) => q.line === 'story' && q.id !== pinned);
+    const rest = QUESTS.filter((q) => q.line !== 'story' && q.id !== pinned);
+    return pinned ? [questById(pinned), ...story, ...rest] : [...story, ...rest];
+  }
+
   /** The line under the minimap. The guild board shows when no story step is open. */
   tracker(board) {
-    const pinned = this.trackedQuest();
-    const ordered = pinned
-      ? [questById(pinned), ...QUESTS.filter((q) => q.id !== pinned)]
-      : QUESTS;
-    for (const q of ordered) {
+    for (const q of this.trackOrder()) {
       const obj = this.objective(q.id);
       if (obj) return { text: obj.text, n: obj.n, total: obj.total, questId: q.id };
     }
@@ -280,11 +287,7 @@ export class Journal {
 
   /** The step the tracker is showing, so the minimap can point at it. */
   focusStep() {
-    const pinned = this.trackedQuest();
-    const ordered = pinned
-      ? [questById(pinned), ...QUESTS.filter((q) => q.id !== pinned)]
-      : QUESTS;
-    for (const q of ordered) {
+    for (const q of this.trackOrder()) {
       if (!q) continue;
       const st = this.row(q.id);
       if (!st?.started || st.done) continue;
@@ -480,7 +483,11 @@ export class Journal {
     if (page) this.addPage(id, page);
     const tool = q.steps[st.step]?.toolReward;
     if (tool) this.grantTool(tool);
+    // Taking the quest from its giver (its opening talk) puts it on the HUD tracker, so a new hunter is pointed
+    // at what they just agreed to. TRACK QUEST in the journal still picks any other one.
+    const accepted = st.step === 0 && q.steps[0]?.kind === 'talk' && q.steps.length > 1;
     st.step += 1;
+    if (accepted) this.state.tracked = id;
     st.n = 0;
     st.unseen = true;
     if (st.step >= q.steps.length) {

@@ -6083,3 +6083,17 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - World 1 Render deploy `dep-dcjtrkl9el5s73asbiqg` (manual trigger, built main at `1a3aa08`, which added only the migration file renames #722/#723): live; `/healthz` `{"ok":true,"build":"1a3aa08d0055"}`. Pages for `1a3aa08` (run 50594055187) and World 1 verification (50594055096) passed; `version.json` `{"build":"1a3aa08"}`.
 - No edge function change.
 - Not checked after release: a real slot_limit join on live World 1 (no account in that state was used), monstergate.online itself (not reachable from this session), real devices.
+
+## 2026-12-20 — Ranger quest tracker and skill-unlock fixes (World 1 build dc12916)
+- Request: four issues found live; no change to player saves or inventories (no save field added, renamed or migrated; all fixes read existing data).
+- 1. Quest tracker: the HUD tracker looks through the pinned quest, then the main story, then the rest (`Journal.trackOrder`); the Hunter's Kit errands come first in `QUESTS` and hid the story. Finishing a quest's opening talk with its giver (Mira for The Restless Gate) pins that quest. TRACK QUEST still pins any other active quest.
+- 2. Slots: `slotFallback` / `slotLabel` in `src/data/skillSlots.js` are the one source for the Talent Tree bubbles, the Skill & Spell Book, the round skill buttons and `castSlot`. A Ranger's empty slots read Empty everywhere and cast nothing ("No skill equipped. Press K."). Other classes keep the Spirit Bolt (1) and Fury (3) defaults on empty slots, as before.
+- 3. Onboarding: the tree header reads e.g. "2 points ready · 0 spent of 2 earned (2 starting) · next point in 8 kills · 0 gold" (kill points shown once earned), and, until the hunter knows a trainer skill, a line naming their class trainer and camp (`src/data/classTrainers.js`; for the Ranger: Wren Halloway, west of Oakhollow between the two forest roads; Call Pet, 13 gold at level 1). The Skill Book's empty Skills section shows the same line. Call Pet is not given free (hotbar/starter rule: no free items).
+- 4. "New version available, reload?" moved to the top centre (below the player frame on screens ≤ 700 px), clear of the hotbar, the stamina bar and the tutorial card.
+- Tests added: `tests/skill-onboarding.test.js` (7).
+- Verification:
+  - `npm run build` ok; `npm test` 2364/2364; `node server/scripts/smoke.mjs` ok.
+  - Browser (dev server, debug guest Ranger, swiftshader): tracker showed "Ask Bram the blacksmith about a pickaxe" with the kit quest pinned, then "Walk up to the Monster Gate" (restless pinned) after Mira's talk. K and G both show slots 1–5 Empty, and the trainer hint. Banner rect at 1440×900 [569,12,871,46] vs stamina top 811; at 390×844 [98,132,293,179] vs stamina top 761, below the player frame.
+  - Browser combat smoke (warrior): move, evade, attack, death, respawn, Mira quest step: pass.
+- Not checked: monstergate.online itself, real devices. Not changed: the Rogue (also stamina) still gets the Spirit Bolt / Fury empty-slot defaults.
+- Deploy needs: Pages only (client). No server, database or edge function change.
