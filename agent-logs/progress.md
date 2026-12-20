@@ -6027,3 +6027,10 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
   - No sideways spill except the smithy ore row, which is meant to scroll sideways.
 - Verification: `npm test` 2339 pass, 0 fail; `npm run build` ok; `cd server && npm test` 0 fail; `node server/scripts/smoke.mjs` ok (two clients, move + chat in sync, /healthz ok). Screenshots reviewed at 1000×450, 844×390, 667×375, 390×844 and 360×740.
 - Deploy: none needed (CSS only). Not merged yet.
+
+## 2026-12-20 — Release: Smithy and Fletching windows on phones (#720)
+
+- Merged #720 (squash 482273a5) into main.
+- "Build and publish GitHub Pages" on 482273a5: success.
+- "World 1 production verification" on 482273a5: success.
+- Deploys: none needed. The change is CSS only (src/style.css); no `server/`, shared `src/data` or Supabase edge function changed.
