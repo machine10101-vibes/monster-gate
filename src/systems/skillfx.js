@@ -320,6 +320,7 @@ const STYLES = {
   // Morrowgaunt's grave-fire: a green spirit flame trailing pale mist.
   gravefire: { core: 0xe6fff0, c1: 0x3cff8a, size: 2.4, trail: [0x2ad874, 0.5, 0.36], sparks: [0xc8ffd8, 0x3cff8a, 0x14a85a], rate: 55, smoke: true, smokeCol: 0x9ad8bc, light: 0x3cff8a, coreSize: 0.32 },
   // An Orc Warlock's fel bolt: a knot of sickly green fire trailing black smoke.
+  cannonball: { core: 0x332b2b, c1: 0xff8924, size: 1.8, trail: [0xe88037, 0.38, 0.24], sparks: FIRE, rate: 32, smoke: true, smokeCol: 0x483833, light: 0xff8424, coreSize: 0.4 },
   felbolt: { core: 0xdcffb4, c1: 0x5ee82c, size: 2.4, trail: [0x3cc624, 0.5, 0.34], sparks: FEL, rate: 58, smoke: true, smokeCol: 0x1c2a14, light: 0x5ee82c, coreSize: 0.34 },
   // Velthra's staff and wand: a lobbed bead of glowing amber sap trailing pollen.
   sapbolt: { core: 0xfff6c8, c1: 0xffa21e, size: 2.5, trail: [0xffc23a, 0.6, 0.32], sparks: SAP, rate: 64, light: 0xffb02a, coreSize: 0.38 },
@@ -599,6 +600,7 @@ export function endProjectile(game, p, ground) {
       vfx.debris(x, y, z, { color: [0x3a3020, 0x4a4028, 0x5a4a2c], count: 5, speed: 3, up: 3, size: [0.05, 0.11], life: 1.4, bounce: 0.1 });
       vfx.ring(x, Math.max(y - 0.4, 0.05), z, { color: 0x8ed636, r0: 0.1, r1: 0.9, life: 0.3, thick: 0.14 });
       break;
+    case 'cannonball':
     case 'lavabolt':
       vfx.glow(x, y, z, 0xffe08a, 1.3, 0.14, { grow: 0.5 });
       vfx.glow(x, y, z, 0xff5a12, 2.1, 0.28, { grow: 0.45, gain: 0.65 });

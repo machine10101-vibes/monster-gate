@@ -11,9 +11,9 @@ const warlock = () => ({ id: 'wild_test_orcwarlock_0', type: 'orcwarlock', x: 72
   dmg: STATS.orcwarlock.dmg, speed: STATS.orcwarlock.speed, aggro: STATS.orcwarlock.aggro, respawn: 25, state: 'idle' });
 
 /** Runs World 1 until the warlock lets its bolt go at a hunter 7 lengths off; returns what is needed to go on. */
-async function untilThrow() {
+async function untilThrow(type = 'orcwarlock') {
   let clock = 10_000;
-  const monster = warlock();
+  const monster = { ...warlock(), ...STATS[type], type, id: 'wild_test_' + type + '_0', maxHp: STATS[type].hp };
   const srv = await startWorld({ monsters: [monster], now: () => clock });
   const ws = await open(srv.url);
   const you = await hello(ws, 'ann', { name: 'Ann' });
@@ -62,4 +62,27 @@ test('the camps hold warriors and warlocks among the scouts, and World 1 knows b
     posts.forEach(([type], i) => { if (type === 'orcwarrior' || type === 'orcwarlock') assert.ok(ROAM_SPOTS[`wild_${region}_${type}_${i}`], `${region} ${type} ${i} has roam spots`); });
   }
   for (const type of ['orcwarrior', 'orcwarlock']) assert.ok(STATS[type].level > STATS.orcscout.level && STATS[type].hp > STATS.orcscout.hp);
+});
+
+test('Casindora raiders have roaming posts and cannon fire can be dodged', async () => {
+  const { OVERWORLD_POSTS } = await import('../overworld-posts.js');
+  const { ROAM_SPOTS } = await import('../roam-spots.js');
+  for (const camp of ['cas-ashfang', 'cas-emberjaw', 'cas-sandtusk']) {
+    for (const type of ['darkelfscout', 'darkdwarfcannoneer']) {
+      const i = OVERWORLD_POSTS[camp].findIndex(post => post[0] === type);
+      assert.ok(ROAM_SPOTS['wild_' + camp + '_' + type + '_' + i]);
+    }
+  }
+  for (const dodge of [true, false]) {
+    const { srv, ws, monster, hunter, tick } = await untilThrow('darkdwarfcannoneer');
+    try {
+      assert.deepEqual(monsterView(monster).aim, [79, 4.2, 72]);
+      if (dodge) hunter.z += 4;
+      tick(felBoltMs(9) + 50);
+      assert.equal(hunter.hp, dodge ? 40 : 40 - monsterHitDamage(monster.dmg, monster.level));
+    } finally {
+      ws.close();
+      await srv.close();
+    }
+  }
 });

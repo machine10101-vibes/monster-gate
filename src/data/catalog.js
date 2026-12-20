@@ -143,6 +143,14 @@ export const MATERIAL_ORDER = ['budgescale', 'budgefang', 'budgeclaw', 'budgehor
 
 /** chance is 0..1 per kill, qty is [min, max]. */
 export const DROPS = {
+  darkelfscout: [
+    { id: 'essence_faint', chance: 0.5, qty: [1, 2], rate: 'Common' },
+    { id: 'essence_lesser', chance: 0.08, qty: [1, 1], rate: 'Rare' },
+  ],
+  darkdwarfcannoneer: [
+    { id: 'coal', chance: 0.6, qty: [1, 2], rate: 'Common' },
+    { id: 'iron_bar', chance: 0.12, qty: [1, 1], rate: 'Rare' },
+  ],
   chicken: [
     { id: 'feather', chance: 1, qty: [5, 12], rate: 'Common' },
   ],
@@ -444,6 +452,14 @@ export const MONSTERS = [
   {
     id: 'lavabudgedragon', name: 'Lava Budge Dragon', level: 150, temper: 'Furious', style: 'Brawler', habitat: 'The long cave of the Volcano Den, deep inside Cinderfall',
     desc: 'A Budge Dragon that grew up in the lava: black-red scale, white-hot veins and a belly that smoulders. It bites hard, spits lines of fire when you back off, and flies into a rage when hurt. They crowd the pockets of the long cave that leads to Volcanum, and they do not leave it.',
+  },
+  {
+    id: 'darkelfscout', name: 'Dark Elf Scout', level: 6, temper: 'Cunning', style: 'Melee', habitat: 'Ashfang, Emberjaw and Sandtusk camps in Casindora',
+    desc: 'A silver-haired scout in a violet cloak. Watch the jade edge of the blade rise and dodge sideways before the downward cut.',
+  },
+  {
+    id: 'darkdwarfcannoneer', name: 'Dark Dwarf Cannoneer', level: 7, temper: 'Mean', style: 'Ranged', habitat: 'Ashfang, Emberjaw and Sandtusk camps in Casindora',
+    desc: 'A powder runner carrying a brass-banded hand cannon. When the muzzle glows, step across the line of fire and close in during recoil.',
   },
   {
     id: 'orcscout', name: 'Orc Scout', level: 4, temper: 'Mean', style: 'Melee', habitat: 'The spiked camp in northwest Brookside, west of Oakhollow',
@@ -1991,4 +2007,3 @@ for (const g of GEAR) {
   const bars = monsterBars(g);
   if (bars && !Object.keys(g.recipe).some((id) => /_bar$/.test(id))) g.recipe = { ...g.recipe, ...bars };
 }
-
