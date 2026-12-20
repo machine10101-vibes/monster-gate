@@ -6164,3 +6164,12 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - World 1: Render deploy `dep-dck3f53ncjis73bm3vhg` (API trigger) live; `/healthz` `{"ok":true,"build":"0929d46618f0"}`. World 1 production verification run 50650746492 passed.
 - No migration and no edge function change.
 - Not checked after release: a live World 1 join with PaladinBeta, monstergate.online on a real device or GPU. The next refused join is logged on Render as "World 1 join refused at <stage>: <code>".
+
+## 2026-12-20 — Talent points come from Hunter level, not kills
+
+- Task: talent points were earned at 2 + 1 per 8 non-chicken kills. They are now 2 for the class pick + 1 per overall Hunter level past 1. Kills grant none.
+- One formula, `skillPointsEarned(classId, hunterLevel)` in `src/data/talents.js`, used by the game (`Progress.skillPoints`) and World 1 (`server/persistence/schema.js` `clampSkills`, which now works out the Hunter level from the saved combat XP instead of counting kills).
+- Talent Tree text: "2 to start, plus 1 for every Hunter level past 1" and "next point at Hunter level N". The "Talent point earned. Press K." toast fires on a Hunter level-up (combat training and quest XP), no longer on a kill. `killsToNextPoint` and `SKILL_POINT_PER_KILLS` removed.
+- Live saves checked read-only before the change: Alm (paladin, the only hunter with a large tree) is Hunter level 46, so 47 points, which covers the full 42-point tree. Betaprobe (level 1) keeps its 2. World 1 `characters` rows have no talents spent. Nobody loses talents.
+- Verification: `npm run build` ok; `npm test` 2385/2385; `npm run test:persistence` 62/62; `node server/scripts/smoke.mjs` ok. New tests/talent-points-hunter-level.test.js; updated tests/mg-sys.test.js BAL-4 and tests/skill-onboarding.test.js.
+- Not done: manual browser smoke of the Talent Tree panel. Not merged or deployed (World 1 needs a Render deploy for the server rule once merged).

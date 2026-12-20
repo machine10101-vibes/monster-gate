@@ -2,7 +2,7 @@ import { emptySkillSlots, SKILL_SLOTS } from '../data/skillSlots.js';
 import { CARVING_XP } from '../data/skillXp.js';
 import { ARMOR_SLOTS, GEAR, MATERIALS, SETS, corePieces, dropsOf, gearById, isMountGear, isToolGear } from '../data/catalog.js';
 import { CLASSES, SKILLS, TIER_POINTS, attrDef, weaponDef } from '../data/skills.js';
-import { blankSkills, holdsSkill, normalizeSkillState, pathPoints, talentSpent, tierOpen } from '../data/talents.js';
+import { blankSkills, holdsSkill, normalizeSkillState, pathPoints, skillPointsEarned, talentSpent, tierOpen } from '../data/talents.js';
 import { PETS, normalizePets } from '../data/pets.js';
 import { MOUNTS, MOUNT_ORDER, mountBlock, normalizeMounts, isMountKind, mountGearId, mountOfGear, ownedMounts, settleMountGear } from '../data/mounts.js';
 import { bowXp, craftSkillOf, isFletchedBow } from '../data/bowyer.js';
@@ -65,13 +65,8 @@ function readRaw(key, into) {
   return got.data;
 }
 
-/** Class pick grants 2 points. One more every 8 slayer kills. Chickens do not count. */
-export const SKILL_POINT_PER_KILLS = 8;
-
-export function skillPointsEarned(classId, kills, chicken) {
-  if (!classId) return 0;
-  return 2 + Math.floor(Math.max(0, (kills | 0) - (chicken | 0)) / SKILL_POINT_PER_KILLS);
-}
+/** Class pick grants 2 points, then 1 per Hunter level past 1 (src/data/talents.js). Kills do not grant points. */
+export { skillPointsEarned };
 
 const blank = () => ({
   seen: {},
@@ -636,7 +631,7 @@ export class Progress {
   }
 
   skillPoints() {
-    const earned = skillPointsEarned(this.classId, this.totalKills(), this.kills('chicken'));
+    const earned = skillPointsEarned(this.classId, this.hunterLevel);
     const spent = talentSpent(this.data.skills, this.classId);
     return { earned, spent, left: Math.max(0, earned - spent) };
   }

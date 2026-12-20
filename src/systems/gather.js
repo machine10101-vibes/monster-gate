@@ -82,6 +82,8 @@ export class Gathering {
     if (hunterAfter > hunterBefore) {
       game.hud.banner('Hunter level', `Level ${hunterAfter}`, 3000);
       game.hud.toast(`Your hunter is now level ${hunterAfter}.`, 3200);
+      // Talent points come from Hunter levels (src/data/talents.js skillPointsEarned).
+      if (game.progress.classId) game.hud.toast('Talent point earned. Press K.', 2600);
     }
     if (game.hud.panelId === 'stats') game.onStatsChange?.();
   }

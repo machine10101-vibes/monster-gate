@@ -12,6 +12,27 @@ import { SKILL_SLOTS, emptySkillSlots } from './skillSlots.js';
  */
 export const SKILLS_VERSION = 2;
 
+/** Talent points the class pick grants. */
+export const STARTING_TALENT_POINTS = 2;
+/** Talent points each overall Hunter level past 1 grants. */
+export const TALENT_POINTS_PER_HUNTER_LEVEL = 1;
+
+/**
+ * Talent points earned, shared by the game and the World 1 server: 2 for picking a class, then 1 for every Hunter level
+ * past 1 (the overall level from the combat stats, src/data/combatStats.js). Kills do not grant points.
+ */
+export function skillPointsEarned(classId, hunterLevel) {
+  if (!classId) return 0;
+  const lv = Math.max(1, Math.floor(Number(hunterLevel) || 1));
+  return STARTING_TALENT_POINTS + (lv - 1) * TALENT_POINTS_PER_HUNTER_LEVEL;
+}
+
+/** The Hunter level that grants the next talent point. */
+export function nextPointLevel(hunterLevel) {
+  const lv = Math.max(1, Math.floor(Number(hunterLevel) || 1));
+  return lv + 1;
+}
+
 export function blankSkills(classId = null) {
   return { v: SKILLS_VERSION, classId: CLASSES[classId] ? classId : null, learned: {}, trained: {}, equipped: emptySkillSlots(), attrs: {}, weapons: {} };
 }
