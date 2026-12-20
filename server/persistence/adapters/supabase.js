@@ -77,6 +77,14 @@ export function createSupabaseAdapter({ url, serviceRoleKey, client } = {}) {
       return (data?.characters || []).map(characterView);
     },
 
+    /** Retire the account's live World 1 rows whose names are not in `keep`; resolves to the names retired. */
+    async retire(userId, keep = []) {
+      const id = requireUserId(userId);
+      const { data, error } = await db.rpc('retire_world_characters', { p_user: id, p_keep: keep.map(String) });
+      if (error) throw wrap(error, { userId: id });
+      return Array.isArray(data?.retired) ? data.retired.map(String) : [];
+    },
+
     async create(userId, name, extra = {}) {
       const id = requireUserId(userId);
       const args = createCharacterArgs(id, name, extra);

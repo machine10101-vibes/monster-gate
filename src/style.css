@@ -5767,7 +5767,8 @@ body.touch #world-chat .wc-log {
   border-radius: 50%;
   animation: ww-spin 0.8s linear infinite;
 }
-#world-hold[data-kind="down"] .wh-spin { display: none; }
+#world-hold[data-kind="down"] .wh-spin,
+#world-hold[data-kind="slots"] .wh-spin { display: none; }
 #world-hold[data-kind="full"] .wh-spin { animation-duration: 1.2s; }
 #world-hold .wh-status {
   margin: 0 0 12px;
@@ -7462,6 +7463,11 @@ body.voyaging #world-chat { display: none !important; }
 }
 #first-run .fr-skip:hover { background: rgba(237, 200, 116, 0.12); }
 body:not(.hunting) #first-run { display: none; }
+/* The card must not cover the zone banner (top 18%) or the nameplates of the townsfolk ahead of the hunter.
+   With a mouse and keyboard it sits low, just above the hotbar; on a touch screen (joystick and buttons at the
+   bottom) it sits under the banner instead. */
+body:not(.touch) #first-run { top: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 112px); }
+body.touch #first-run { top: calc(env(safe-area-inset-top, 0px) + 18% + 64px); }
 
 /* Inventory on a phone: a short header, one row of small tabs with the sort beside them, and packed slots. */
 @media (max-height: 520px) {

@@ -218,7 +218,11 @@ export function skillMods(game) {
   if (has('hoarfrost')) mods.slow = true;
   if (has('static')) mods.chain = 0.25;
   if (p.warcryT > 0) mods.melee *= 1.3;
-  if (p.packT > 0) mods.melee *= 1.4;
+  if (p.packT > 0) {
+    // Pack Tactics rallies the hunter too, whatever they fight with.
+    mods.melee *= 1.4;
+    mods.ranged *= 1.4;
+  }
   if (has('brace')) mods.hp += 60;
   if (has('thickhide')) mods.hp += 120;
   if (has('rampage')) mods.melee *= 1.1;
@@ -1806,7 +1810,8 @@ function wildHunt(game, s) {
   const p = game.player;
   p.playCast('cast', 0.34);
   const st = world(game);
-  const full = 60;
+  // Loyal Companion keeps every summoned pet out for 90 s, the Wild Hunt's pack included.
+  const full = game.progress.hasSkill('loyalcompanion') ? 90 : 60;
   if (!st.wolf) summonWolf(game, full);
   else st.wolf.life = Math.max(st.wolf.life, full);
   st.wolf.frenzyT = s.dur;
@@ -1832,12 +1837,15 @@ function blightstorm(game, s) {
   return true;
 }
 
+/** Heartseeker always crits: the multiplier goes on here, since a shot that arrives as a crit is not rolled again. */
+export const HEARTSEEKER_CRIT = 1.8;
+
 function heartseeker(game, s) {
   const p = game.player;
   p.playCast('cast', 0.34);
   atRelease(game, p, looseAt(p, 'heartseeker'), () => {
     const mz = arrowMuzzle(p, 0.55, 1.25);
-    game.spawnProjectile({ owner: 'player', kind: 'arrow', skill: 'heartseeker', x: mz.x, y: mz.y, z: mz.z, vx: mz.dx * 36, vz: mz.dz * 36, dmg: s.power, crit: true, life: 1.6, r: 0.32, pierce: true });
+    game.spawnProjectile({ owner: 'player', kind: 'arrow', skill: 'heartseeker', x: mz.x, y: mz.y, z: mz.z, vx: mz.dx * 36, vz: mz.dz * 36, dmg: Math.round(s.power * HEARTSEEKER_CRIT), crit: true, life: 1.6, r: 0.32, pierce: true });
     SKILLFX.heartseeker(game, p);
     game.audio.tone(1200, 0.1, 'triangle', 0.11, -600);
     game.audio.tone(90, 0.2, 'sine', 0.1, -30);
@@ -2323,11 +2331,13 @@ function smokeFx(game, c) {
   if (zoneEvents(c, 'ring', 2).length) v.ring(c.x, c.y + 0.08, c.z, { color: 0x6a5a8c, r0: c.r * 0.92, r1: c.r, life: 0.5, thick: 0.07 });
 }
 
-function applyPoison(game, mon, time, dps) {
+export function applyPoison(game, mon, time, dps) {
   if (!mon || mon.dead) return;
   const mods = skillMods(game);
-  mon.afflict('poison', time + (mods.poisonTime || 0), dps + (mods.poisonBonus || 0));
-  if (game.progress.hasSkill('paralytic')) mon.afflict('slow', time, 0.5);
+  const lasts = time + (mods.poisonTime || 0);
+  mon.afflict('poison', lasts, dps + (mods.poisonBonus || 0));
+  // Paralytic Toxin's slow lasts as long as the poison, Concentrated Venom's extra seconds included.
+  if (game.progress.hasSkill('paralytic')) mon.afflict('slow', lasts, 0.5);
 }
 
 function applyBurn(game, mon, time) {
@@ -2369,7 +2379,7 @@ export function skillOnHit(game, proj, mon) {
     game.hud.floatText(...game.screenOf(mon.x, mon.y + 2, mon.z), 'Wrath!', 'crit');
   }
   if (id === 'hammerofjustice' && !mon.dead) mon.afflict('stun', proj.stun || 2);
-  if (id === 'heartseeker' && !mon.dead) mon.afflict('mark', 6, 0.5);
+  if (id === 'heartseeker' && !mon.dead) mon.afflict('mark', 6, game.progress.hasSkill('killshot') ? 0.7 : 0.5);
   if (id === 'avengershield' && !mon.dead) mon.afflict('stun', game.progress.hasSkill('sanctuary') ? 1.7 : 1.15);
   const mods = skillMods(game);
   if (proj.spell && mods.burn) applyBurn(game, mon, 4);

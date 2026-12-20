@@ -6034,3 +6034,30 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - "Build and publish GitHub Pages" on 482273a5: success.
 - "World 1 production verification" on 482273a5: success.
 - Deploys: none needed. The change is CSS only (src/style.css); no `server/`, shared `src/data` or Supabase edge function changed.
+## 2026-12-19 — Ranger beta-test fixes (12 items)
+- Request: fix the Ranger beta report without altering player saves or inventories; verify each fix and run build/tests before deploying.
+- Branch `claude/nice-gates-cvllk8`. Not merged, not published, not deployed.
+- 1. World 1 "No hunter slots" with a new hunter, and the card's endless spinner:
+  - Cause: a World 1 `characters` row whose hunter was deleted from the cloud roster kept its slot, and nothing showed or freed it.
+  - Fix: when a join would fail with `slot_limit`, World 1 reads the account's roster (`hunter_accounts.progress.roster`, as it already does for gear), retires the rows whose names are not on it (plus any hunter of the account online now), and tries the create once more (`createJoining` / `retireOrphanHunters` in `server/world.js`).
+  - Retiring only sets `retired_at` (new nullable column, migration `20261219160000_world1_retire_orphan_hunters.sql`): name, state, gold and items are untouched; retired rows are not counted or listed. A hunter restored to the roster later is revived by `create_character`, under the same slot check as a new hunter, so a slot cannot be gained by cycling the roster. No readable roster: nothing is retired.
+  - The hold card's spinner now shows only while something is retrying (joining, reconnecting, the full queue); hidden on "No hunter slots" and "World 1 down" (`holdSpins` in `src/net/worldHold.js`, plus CSS).
+- 2. Heartseeker: the arrow carries `power × 1.8` with `crit: true` (the projectile handler does not roll or multiply a crit again); its mark is 0.7 with Kill Shot, else 0.5.
+- 3. Pack Tactics multiplies `mods.ranged` as well as `mods.melee` (×1.4).
+- 4. `returnToCharacterSelect()` calls the new `clearHuntWorld()`: `clearSkillWorld` (pets, Toxic Cloud, Blightstorm, Rain of Arrows, arcs), arrows in flight removed without splash, the target dropped, and a hunt epoch so a cast waiting on its release beat (`atRelease`) never fires on the next hunter.
+- 5. Target frame: cleared on death and on respawn; a damage-over-time tick on a fainted hunter's foe no longer re-acquires it.
+- 6. Venom Coating melee hits go through `applyPoison()`; Paralytic Toxin's slow lasts as long as the poison, Concentrated Venom's +2 s included.
+- 7. The Wild Hunt: 90 s with Loyal Companion, 60 s without.
+- 8. First-run tutorial card: bottom centre above the hotbar with a mouse and keyboard, under the zone banner on touch screens.
+- 9. "Unlock Slot · $5" stays on one line (was two squashed lines at 1440×900).
+- 10. The creation sheet's fold button ("−") is hidden in the wide desktop layout; the title is centred.
+- 11. Creation preview: a bow-carrying hunter turns 0.8 rad toward the bow side so the bow's curve and string show (it was edge-on). Other weapons stay face-on.
+- 12. `/play/` no longer probes the old github.io save bridge on every load (`LEGACY_AUTO_HOP = false`; the `#mgimport=` path and Settings → Import old saves remain). The latin Press Start 2P woff2 is preloaded from `play/index.html` (same hashed asset the CSS uses).
+- Tests added: `server/tests/slot-reconcile.test.js` (4), `tests/world-hold-spinner.test.js` (2), `tests/ranger-beta-fixes.test.js` (8), `tests/ranger-beta-ui.test.js` (4).
+- Verification:
+  - `npm run build` ok; `npm test` 2357/2357; `npm run test:persistence` 62/62; `node server/scripts/smoke.mjs` ok.
+  - Browser (dev server, debug guest, swiftshader): `tools/combat-browser-smoke.mjs` ported to Playwright: movement, evade, attack, death (target cleared), respawn in Oakhollow (target frame hidden), Mira dialogue and quest step: pass.
+  - Browser: Companion wolf and Toxic Cloud out of the scene after Character Select. Screenshots at 1440×900 of the camp (one-line button), creation title (no stray button), Ranger preview (bow readable) and Oakhollow (card clear of banner and Mira's plate).
+  - Production build in `vite preview`: one font request, no failed requests, no bridge request.
+- Not checked: the migration on the real database, a real slot_limit join on live World 1, a real GPU, phones, monstergate.online itself.
+- Deploy needs: Pages (client), the database migration (apply before or with the World 1 deploy; without it the server's retire call fails softly and joins behave as before), and a World 1 Render deploy (`server/` changed). No edge function change.

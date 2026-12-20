@@ -119,19 +119,37 @@ export function createMemoryAdapter(options = {}) {
       return row ? characterView(row) : null;
     },
 
-    async list(accountId) {
+    /** Every row of the account, retired ones included (as public.characters holds them). */
+    ownedRows(accountId) {
       const id = requireUserId(accountId);
       const primary = rowOf(id);
       const out = [];
-      if (primary) out.push(characterView(primary));
+      if (primary) out.push(primary);
       const primaryName = primary?.name;
       if (!primaryName) return out;
       for (const [uid, row] of byUser) {
         if (uid === id) continue;
         if (characterKey(row.name) === characterKey(primaryName)) continue;
-        if (uid === characterRecordId(id, row.name, primaryName)) out.push(characterView(row));
+        if (uid === characterRecordId(id, row.name, primaryName)) out.push(row);
       }
       return out;
+    },
+
+    /** The account's live World 1 rows: a retired row is neither listed nor counted toward slots. */
+    async list(accountId) {
+      return this.ownedRows(accountId).filter((row) => !row.retired_at).map(characterView);
+    },
+
+    /** Mirrors public.retire_world_characters: retire live rows whose names are not in `keep`. */
+    async retire(accountId, keep = []) {
+      const keys = new Set(keep.map((n) => characterKey(n)));
+      const retired = [];
+      for (const row of this.ownedRows(accountId)) {
+        if (row.retired_at || keys.has(characterKey(row.name))) continue;
+        row.retired_at = new Date().toISOString();
+        retired.push(row.name);
+      }
+      return retired;
     },
 
     async create(userId, name, extra = {}) {
@@ -139,9 +157,17 @@ export function createMemoryAdapter(options = {}) {
       const clean = requireName(name);
       const primary = rowOf(account);
       const recordId = characterRecordId(account, clean, primary?.name);
+      const revive = async (row) => {
+        if (row.retired_at) {
+          // A retired hunter back on the roster takes a slot again, so it must fit (as create_character).
+          if (Number.isFinite(this.slotLimit) && (await this.list(account)).length >= this.slotLimit) throw slotLimit({ userId: account });
+          row.retired_at = null;
+        }
+        return characterView(row);
+      };
       const existing = rowOf(recordId);
-      if (existing) return characterView(existing);
-      if (primary && characterKey(primary.name) === characterKey(clean)) return characterView(primary);
+      if (existing) return revive(existing);
+      if (primary && characterKey(primary.name) === characterKey(clean)) return revive(primary);
       if (names.has(clean.toLowerCase())) throw nameTaken(clean);
       if (Number.isFinite(this.slotLimit)) {
         const owned = await this.list(account);

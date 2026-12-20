@@ -115,6 +115,17 @@ export function createPersistence(options = {}) {
       throw lastError;
     },
 
+    /**
+     * Free the slots of World 1 rows whose hunters are no longer on the account's roster: rows whose names are not
+     * in `keep` are retired (kept whole, not counted, not listed). Resolves to the names retired; [] when the
+     * adapter cannot retire.
+     */
+    async retireCharacters(userId, keep = []) {
+      const id = requireUserId(userId);
+      if (typeof adapter.retire !== 'function') return [];
+      return adapter.retire(id, keep);
+    },
+
     async createCharacter(userId, name, extra = {}) {
       return remember(await adapter.create(userId, name, extra));
     },

@@ -586,3 +586,20 @@ body.touch #charselect .cs-fs { width: 44px; height: 44px; }
   :root #charselect .cs-plate.selected b { font-size: 11px; }
   :root #charselect .cs-plate.selected span { font-size: 8px; }
 }
+
+/* "Unlock Slot · $5" is longer than "Create Character": keep it on one line at the list's width instead of
+   wrapping into a squashed two-line button (Ranger beta, 1440x900). */
+:root #charselect #cs-create.buy-slot {
+  white-space: nowrap;
+  letter-spacing: 1px;
+  padding-left: 8px;
+  padding-right: 8px;
+  font-size: 11px;
+}
+
+/* The creation sheet only folds away in the phone/narrow layout; on a wide desktop the form is laid out as
+   side panels round the preview and the fold button was a stray "−" beside the centred title. */
+@media (min-width: 900px) and (min-height: 560px) and (min-aspect-ratio: 21/20) {
+  :root #charselect #cs-form-minimize { display: none; }
+  :root #charselect .cs-form-title { justify-content: center; }
+}
