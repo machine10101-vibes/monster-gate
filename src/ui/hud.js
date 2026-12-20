@@ -1,7 +1,7 @@
 import { mountTrainer } from './trainer.js';
 import { mountRidingStable } from './ridingStable.js';
 import { mountMapDetail } from './mapDetail.js';
-import { SKILL_SLOTS } from '../data/skillSlots.js';
+import { SKILL_SLOTS, slotFallback, slotLabel } from '../data/skillSlots.js';
 import { paintHunterPortrait, paintMonsterPortrait } from './hunterPortrait.js';
 import { MATERIALS } from '../data/catalog.js';
 import { iconCanvas, iconURL, uiIconURL } from './icons.js';
@@ -1559,7 +1559,8 @@ export class HUD {
     const eq = game.progress.equipped();
     const locked = this.hotbarLocked;
     const keys = SKILL_SLOTS.map(({ key }) => key);
-    const fallback = SKILL_SLOTS.map(({ fallback }) => fallback);
+    const classId = game.progress.classId;
+    const fallback = SKILL_SLOTS.map((_, i) => slotLabel(i, classId));
     const rightIds = SKILL_SLOTS.map(({ action }) => 'tb-' + action);
     const casts = [...document.querySelectorAll('#cast-buttons .cast')];
     // Keep handlers bound once, but refresh their references when the game/HUD is recreated.
@@ -1653,7 +1654,8 @@ export class HUD {
     }
     const paintCanvas = (canvas, skill, i) => {
       if (!canvas) return;
-      const id = eq[i] || '';
+      const fb = skill ? '' : slotFallback(i, classId) ? (i === 0 ? 'bolt' : i === 2 ? 'fury' : '') : '';
+      const id = eq[i] || (fb ? `fallback:${fb}` : '');
       if (canvas.dataset.sid === id) return;
       canvas.dataset.sid = id;
       if (skill) paintSkillIcon(canvas, skill.shape, skill.color, skill);
@@ -1663,7 +1665,6 @@ export class HUD {
         canvas.style.imageRendering = '';
         const ctx = canvas.getContext('2d');
         ctx.clearRect(0, 0, 16, 16);
-        const fb = i === 0 ? 'bolt' : i === 2 ? 'fury' : '';
         if (fb) ctx.drawImage(iconCanvas(fb), 0, 0);
       }
     };
