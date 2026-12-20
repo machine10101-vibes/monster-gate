@@ -159,8 +159,8 @@ test('each orc holds its weapon the right way round: cleaver edge first, axe and
 });
 
 test('Casindora raiders share geometry and use the correct World 1 attacks', () => {
-  for (const type of ['darkelfscout', 'darkdwarfcannoneer']) {
-    const gunner = type === 'darkdwarfcannoneer';
+  for (const type of ['darkelfscout', 'darkdwarfcannoneer', 'darkelfrogue', 'darkdwarfhunter']) {
+    const gunner = type === 'darkdwarfcannoneer' || type === 'darkdwarfhunter';
     const game = screen();
     const m = new Monster(game, type, 10, 10);
     const other = new Monster(game, type, 10, 10);
@@ -179,17 +179,17 @@ test('Casindora raiders share geometry and use the correct World 1 attacks', () 
     assert.equal(m.state, gunner ? 'cast' : 'bite');
     assert.equal(game.shots.length, gunner ? 1 : 0);
     if (gunner) {
-      assert.equal(game.shots[0].kind, 'cannonball');
+      assert.equal(game.shots[0].kind, type === 'darkdwarfhunter' ? 'hunterbolt' : 'cannonball');
       assert.equal(game.shots[0].dmg, 0);
       assert.ok(m.model.parts.gun.position.z < 0.12);
     }
   }
 });
 
-test('solo camp raiders land one blade hit or fire one damaging cannonball per attack', () => {
-  for (const type of ['darkelfscout', 'darkdwarfcannoneer']) {
+test('solo camp raiders land one blade hit or fire one damaging projectile per attack', () => {
+  for (const type of ['darkelfscout', 'darkdwarfcannoneer', 'darkelfrogue', 'darkdwarfhunter']) {
     const game = screen();
-    const melee = type === 'darkelfscout';
+    const melee = type === 'darkelfscout' || type === 'darkelfrogue';
     const hits = [];
     game.player.pos = new THREE.Vector3(10, 0, melee ? 11.3 : 17);
     game.player.hurt = damage => hits.push(damage);
@@ -200,6 +200,6 @@ test('solo camp raiders land one blade hit or fire one damaging cannonball per a
     for (let i = 0; i < 150 && m.state !== 'recover'; i++) m.update(1 / 60);
     assert.equal(m.state, 'recover');
     assert.deepEqual(hits, melee ? [STATS[type].dmg] : []);
-    assert.deepEqual(game.shots.map(s => [s.kind, s.dmg]), melee ? [] : [['cannonball', STATS[type].dmg]]);
+    assert.deepEqual(game.shots.map(s => [s.kind, s.dmg]), melee ? [] : [[type === 'darkdwarfhunter' ? 'hunterbolt' : 'cannonball', STATS[type].dmg]]);
   }
 });

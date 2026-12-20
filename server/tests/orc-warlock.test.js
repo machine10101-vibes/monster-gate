@@ -64,17 +64,20 @@ test('the camps hold warriors and warlocks among the scouts, and World 1 knows b
   for (const type of ['orcwarrior', 'orcwarlock']) assert.ok(STATS[type].level > STATS.orcscout.level && STATS[type].hp > STATS.orcscout.hp);
 });
 
-test('Casindora raiders have roaming posts and cannon fire can be dodged', async () => {
+test('Casindora raiders have roaming posts and ranged fire can be dodged', async () => {
   const { OVERWORLD_POSTS } = await import('../overworld-posts.js');
   const { ROAM_SPOTS } = await import('../roam-spots.js');
   for (const camp of ['cas-ashfang', 'cas-emberjaw', 'cas-sandtusk']) {
-    for (const type of ['darkelfscout', 'darkdwarfcannoneer']) {
+    for (const type of ['darkelfscout', 'darkdwarfcannoneer', 'darkelfrogue', 'darkdwarfhunter']) {
       const i = OVERWORLD_POSTS[camp].findIndex(post => post[0] === type);
+      assert.ok(i >= 0);
+      // Emberjaw's two central sentries have no sampled patrol routes.
+      if (camp === 'cas-emberjaw' && (type === 'darkelfrogue' || type === 'darkdwarfhunter')) continue;
       assert.ok(ROAM_SPOTS['wild_' + camp + '_' + type + '_' + i]);
     }
   }
-  for (const dodge of [true, false]) {
-    const { srv, ws, monster, hunter, tick } = await untilThrow('darkdwarfcannoneer');
+  for (const ranged of ['darkdwarfcannoneer', 'darkdwarfhunter']) for (const dodge of [true, false]) {
+    const { srv, ws, monster, hunter, tick } = await untilThrow(ranged);
     try {
       assert.deepEqual(monsterView(monster).aim, [79, 4.2, 72]);
       if (dodge) hunter.z += 4;

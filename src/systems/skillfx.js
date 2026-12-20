@@ -335,6 +335,7 @@ const STYLES = {
   crescent: { core: 0xe9e4ff, c1: 0xb25cff, size: 2.2, trail: [0xb25cff, 0.6, 0.3], sparks: VOID, rate: 50, coreSize: 0 },
   poisonvolley: { c1: 0x6dce4a, size: 1.0, trail: [0x7fe05a, 0.14, 0.3], sparks: TOXIN, rate: 22, arrow: { tip: 0x7fe05a, fletch: 0x4aa83a } },
   plaguearrow: { c1: 0x8a4ad0, size: 1.7, trail: [0x7a3ac8, 0.28, 0.5], sparks: [0xd7ffb0, 0x9a5ae0, 0x6dce4a], rate: 48, smoke: true, smokeCol: 0x2c4a2a, arrow: { tip: 0xb8ff7a, fletch: 0x8a4ad0, thick: 1.5 } },
+  hunterbolt: { c1: 0x9cfc8a, size: 1, trail: [0x9cfc8a, 0.14, 0.24], rate: 0, arrow: { tip: 0xdfe6ee, fletch: 0x56bd68 } },
   aimedshot: { c1: 0xffd23f, size: 1.5, trail: [0xffd23f, 0.2, 0.28], sparks: [0xffffff, 0xffd23f], rate: 28, arrow: { tip: 0xfff0b0, fletch: 0xffd23f, thick: 1.2 } },
   snipe: { c1: 0x8fe4ff, size: 1.8, trail: [0xaee9ff, 0.26, 0.5], sparks: [0xffffff, 0x8fe4ff], rate: 36, arrow: { tip: 0xffffff, fletch: 0x8fe4ff, thick: 1.3 } },
   multishot: { c1: 0xffe9b0, size: 1.1, trail: [0xffe9b0, 0.16, 0.26], sparks: [0xffffff, 0xffe9b0], rate: 20, arrow: { tip: 0xffffff, fletch: 0xffc04a } },

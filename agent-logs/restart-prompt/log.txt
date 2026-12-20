@@ -1,0 +1,5 @@
+visible-crash {"popup":true,"expected":true,"ok":true,"markNow":{"stage":"world","t":1797781591433,"q":"high","hidden":false}}
+hidden-end {"popup":false,"expected":false,"ok":true,"markNow":{"stage":"boot","t":1797781602784,"hidden":false}}
+no-mark {"popup":false,"expected":false,"ok":true,"markNow":{"stage":"boot","t":1797781648632,"hidden":false}}
+problems []
+all ok true

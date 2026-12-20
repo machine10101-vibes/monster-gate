@@ -966,6 +966,18 @@ body.touch #top-right {
 #build-reload.hidden {
   display: none;
 }
+#build-reload.at-camp {
+  left: auto;
+  right: calc(12px + var(--safe-r));
+  top: calc(12px + var(--safe-t));
+  bottom: auto;
+  transform: none;
+  z-index: 120;
+}
+#build-reload:disabled {
+  cursor: progress;
+  opacity: 0.8;
+}
 #build-stale {
   margin: 8px auto 10px;
   max-width: 28em;
@@ -5746,6 +5758,20 @@ body.touch #world-chat .wc-log {
   padding: 22px 24px 18px;
   text-align: center;
 }
+/* A click on the held game behind the card: the card answers, so the click is not met with silence. */
+#world-hold .wh-card.wh-nudge {
+  animation: wh-nudge 0.45s ease-out;
+}
+@keyframes wh-nudge {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-8px); }
+  40% { transform: translateX(7px); }
+  60% { transform: translateX(-5px); }
+  80% { transform: translateX(3px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #world-hold .wh-card.wh-nudge { animation: none; outline: 2px solid var(--gold); }
+}
 #world-hold small {
   font-family: var(--font-px);
   font-size: clamp(7px, 1.4vw, 10px);
@@ -7045,6 +7071,7 @@ body.voyaging #world-chat { display: none !important; }
 .cf-pill.met { border-color: #3f8f3a; color: #b9f5a8; background: #16301a; }
 .cf-pill.unmet { border-color: #a04a3f; color: #ffb3a6; background: #3a1c18; }
 .cf-desc { margin: 0 0 8px; font-size: 14px; line-height: 1.35; color: #cfc6b4; }
+.cf-desc.cf-warn { color: #e8a060; }
 .cf-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 6px; }
 .cf-stats > div { padding: 6px 8px; border-radius: 6px; background: #120e16; border: 1px solid #3a3140; }
 .cf-stats small { display: block; font-size: 10px; letter-spacing: .5px; color: #a99f8c; text-transform: uppercase; }

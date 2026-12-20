@@ -1,4 +1,4 @@
-import { CLASS_LIST, CLASSES } from '../data/skills.js';
+import { CLASS_LIST, CLASSES, RESOURCE_NAME } from '../data/skills.js';
 import {
   DEFAULT_LOOK,
   HAIR_COLORS,
@@ -637,7 +637,8 @@ export class CharacterSelect {
       facts.append(row);
     };
     const res = String(def.resource || '');
-    if (res) fact('Resource', res.charAt(0).toUpperCase() + res.slice(1));
+    // The same name the HUD bar, trainer and skill book use (mana is shown as Spirit).
+    if (res) fact('Resource', RESOURCE_NAME[res] || res.charAt(0).toUpperCase() + res.slice(1));
     if (def.weapons?.length) fact('Masteries', def.weapons.map((w) => w.name).join(' · '));
     // What the class has from its first day, before any skill is bought (the Rogue's Backstab).
     if (def.passive) fact(def.passive.name, def.passive.desc);

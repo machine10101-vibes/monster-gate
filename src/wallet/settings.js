@@ -20,6 +20,18 @@ export function gatePassStatusText(status, now = Date.now()) {
   return 'No active Gate Pass.';
 }
 
+/** The Gate Pass line never stays on "Checking subscription…": after this long it says so and offers a retry. */
+export const GATE_PASS_STATUS_MS = 15000;
+export const GATE_PASS_STATUS_FAILED = 'Your Gate Pass could not be checked right now.';
+
+export function withTimeout(promise, ms) {
+  let timer;
+  return Promise.race([
+    Promise.resolve(promise),
+    new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), ms); }),
+  ]).finally(() => clearTimeout(timer));
+}
+
 export function mountWalletSettings(body, game) {
   if (game.wallet?.kind !== 'email') return;
   const card = el('div', 'wallet-link-card mg-frame');
@@ -55,9 +67,17 @@ export function mountWalletSettings(body, game) {
   let membership = null;
   let membershipError = '';
 
+  const passRetry = el('button', 'mg-btn quiet', 'Check again');
+  passRetry.type = 'button';
+  passRetry.hidden = true;
+  pass.appendChild(passRetry);
+
   const paint = () => {
     passStatus.textContent = membershipError || gatePassStatusText(membership);
-    passAction.hidden = !!membership?.active;
+    // Offer to buy only once the server has said there is no active pass: while the status is unknown (still
+    // checking, or the check failed) a hunter who already holds one must not be asked to pay again.
+    passAction.hidden = !membership || !!membership.active;
+    passRetry.hidden = !membershipError || !!membership;
     err.textContent = '';
     confirm.classList.add('hidden');
     actions.replaceChildren();
@@ -143,15 +163,22 @@ export function mountWalletSettings(body, game) {
     confirm.classList.add('hidden');
   };
 
-  paint();
-  import('./membership.js').then(({ membershipStatus }) => membershipStatus(game.wallet)).then((status) => {
-    membership = status;
+  const loadStatus = () => {
     membershipError = '';
     paint();
-  }).catch(() => {
-    membershipError = 'Subscription status is temporarily unavailable.';
-    paint();
-  });
+    const ask = import('./membership.js').then(({ membershipStatus }) => membershipStatus(game.wallet));
+    withTimeout(ask, GATE_PASS_STATUS_MS).then((status) => {
+      membership = status && typeof status === 'object' ? status : null;
+      membershipError = membership ? '' : GATE_PASS_STATUS_FAILED;
+      paint();
+    }).catch(() => {
+      membershipError = GATE_PASS_STATUS_FAILED;
+      paint();
+    });
+  };
+  passRetry.onclick = () => loadStatus();
+  paint();
+  loadStatus();
   linkedWalletStatus(game.wallet).then((status) => {
     if (status.address !== undefined) {
       address = status.address || '';

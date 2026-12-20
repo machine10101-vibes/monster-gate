@@ -147,7 +147,15 @@ export const DROPS = {
     { id: 'essence_faint', chance: 0.5, qty: [1, 2], rate: 'Common' },
     { id: 'essence_lesser', chance: 0.08, qty: [1, 1], rate: 'Rare' },
   ],
+  darkelfrogue: [
+    { id: 'essence_faint', chance: 0.5, qty: [1, 2], rate: 'Common' },
+    { id: 'essence_lesser', chance: 0.08, qty: [1, 1], rate: 'Rare' },
+  ],
   darkdwarfcannoneer: [
+    { id: 'coal', chance: 0.6, qty: [1, 2], rate: 'Common' },
+    { id: 'iron_bar', chance: 0.12, qty: [1, 1], rate: 'Rare' },
+  ],
+  darkdwarfhunter: [
     { id: 'coal', chance: 0.6, qty: [1, 2], rate: 'Common' },
     { id: 'iron_bar', chance: 0.12, qty: [1, 1], rate: 'Rare' },
   ],
@@ -458,8 +466,16 @@ export const MONSTERS = [
     desc: 'A silver-haired scout in a violet cloak. Watch the jade edge of the blade rise and dodge sideways before the downward cut.',
   },
   {
+    id: 'darkelfrogue', name: 'Dark Elf Rogue', level: 7, temper: 'Cunning', style: 'Melee', habitat: 'Ashfang, Emberjaw and Sandtusk camps in Casindora',
+    desc: 'A masked ambusher with twin daggers. Back away when the blades spread wide to avoid the crossing slash.',
+  },
+  {
     id: 'darkdwarfcannoneer', name: 'Dark Dwarf Cannoneer', level: 7, temper: 'Mean', style: 'Ranged', habitat: 'Ashfang, Emberjaw and Sandtusk camps in Casindora',
     desc: 'A powder runner carrying a brass-banded hand cannon. When the muzzle glows, step across the line of fire and close in during recoil.',
+  },
+  {
+    id: 'darkdwarfhunter', name: 'Dark Dwarf Hunter', level: 8, temper: 'Mean', style: 'Ranged', habitat: 'Ashfang, Emberjaw and Sandtusk camps in Casindora',
+    desc: 'A fur-clad tracker with a heavy crossbow. Sidestep when the bolt glows green, then rush in while the hunter reloads.',
   },
   {
     id: 'orcscout', name: 'Orc Scout', level: 4, temper: 'Mean', style: 'Melee', habitat: 'The spiked camp in northwest Brookside, west of Oakhollow',

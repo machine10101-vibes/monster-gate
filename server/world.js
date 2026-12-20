@@ -316,6 +316,14 @@ export function fxSeqOf(v) {
   return Number.isInteger(v) && v >= 0 && v <= 0xffff ? v : null;
 }
 
+/**
+ * A join World 1 refused. Logged by stage and code only (no account id, name or token), so a hunter stuck on the
+ * join card can be traced in the server log.
+ */
+function logJoinRefusal(stage, code, err) {
+  console.warn(`World 1 join refused at ${stage}: ${code}`, String(err?.message || err || '').slice(0, 160));
+}
+
 export class World {
   constructor(opts = {}) {
     this.persist = opts.persist;
@@ -720,6 +728,7 @@ export class World {
       else if (msg.type === TYPES.ping) send(session.ws, TYPES.pong, { t: msg.t ?? this.now(), world_ms: this.now() });
     } catch (err) {
       const code = err instanceof ProtocolError ? err.code : 'protocol';
+      if (!session.authed) logJoinRefusal('hello', code, err);
       send(session.ws, errorFrame(code, err.message));
       if ((code === 'auth' || code === 'debug') && !session.authed) session.ws.close();
     }
@@ -768,6 +777,7 @@ export class World {
     } catch (err) {
       if (session.helloTimer) clearTimeout(session.helloTimer);
       const code = err instanceof ProtocolError ? err.code : 'auth';
+      logJoinRefusal('sign-in', code, err);
       send(session.ws, errorFrame(code, err.message || 'Sign in to hunt online.'));
       session.ws.close();
       return;
@@ -868,11 +878,13 @@ export class World {
       } catch (err) {
         const mapped = protocolCreateError(err);
         if (mapped) {
+          logJoinRefusal('create', mapped.code, err);
           send(session.ws, errorFrame(mapped.code, mapped.message));
           session.ws.close();
           return;
         }
         if (!slot) {
+          logJoinRefusal('load', 'persist', err);
           send(session.ws, errorFrame('persist', err.message || 'Could not load your hunter.'));
           session.ws.close();
           return;
@@ -2221,7 +2233,7 @@ export class World {
       // Grandiose bites from the water: his jaws reach far past his body's centre, and he never leaves his pool.
       const swimmer = monster.type === 'grandiose';
       // The Orc Warlock throws fel bolts: it stops at bolt range and strikes from there.
-      const bolt = monster.type === 'orcwarlock' || monster.type === 'darkdwarfcannoneer';
+      const bolt = monster.type === 'orcwarlock' || monster.type === 'darkdwarfcannoneer' || monster.type === 'darkdwarfhunter';
       const reach = swimmer ? TIDE_DEN.biteReach + 2.6 * TIDE_DEN.scale : bolt ? FEL_BOLT.reach : 2.5;
       const motion = motionProfile(monster);
       const toTarget = target ? Math.atan2(dx, dz) : monster.yaw || 0;
