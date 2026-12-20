@@ -6032,5 +6032,5 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 
 - Merged #720 (squash 482273a5) into main.
 - "Build and publish GitHub Pages" on 482273a5: success.
-- "World 1 production verification" on 482273a5: see the run on that commit (watched until it passed before this note was merged).
+- "World 1 production verification" on 482273a5: success.
 - Deploys: none needed. The change is CSS only (src/style.css); no `server/`, shared `src/data` or Supabase edge function changed.
