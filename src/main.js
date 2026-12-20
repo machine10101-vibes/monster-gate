@@ -3725,6 +3725,7 @@ class Game {
    */
   grantQuestXp(xp = 0, skillXp = null) {
     const ups = [];
+    const hunterBefore = this.progress.hunterLevel;
     const give = (id, n) => {
       if (!(n > 0)) return;
       const level = this.progress.addXp(id, n);
@@ -3739,6 +3740,12 @@ class Game {
       this.hud.toast(`+${Math.round(boostedXp(n))} ${LEVEL_SKILLS[id]?.name || id} XP`, 2200);
     }
     for (const [id, level] of ups) this.hud.banner('Level up', `${LEVEL_SKILLS[id]?.name || id} ${level}`, 2600);
+    const hunterAfter = this.progress.hunterLevel;
+    if (hunterAfter > hunterBefore) {
+      this.hud.banner('Hunter level', `Level ${hunterAfter}`, 3000);
+      // Talent points come from Hunter levels (src/data/talents.js skillPointsEarned).
+      if (this.progress.classId) this.hud.toast('Talent point earned. Press K.', 2600);
+    }
     if (ups.length) this.syncVitals?.();
   }
 
@@ -3920,13 +3927,9 @@ class Game {
       }
       if (m.type !== 'chicken' && Math.random() < 0.18) this.dropCoin(m.x, m.y + 0.6, m.z, 0, 'heart');
       for (const d of GEAR_DROPS[m.type] || []) if (Math.random() < d.chance) loot.push({ kind: 'gear', id: d.id, amount: 1 });
-      const hadPoints = this.progress.classId ? this.progress.skillPoints().earned : 0;
       const fresh = !this.progress.seen(m.type);
       this.progress.recordKill(m.type);
       loot.push(...this.progress.rollDrops(m.type));
-      if (this.progress.classId && this.progress.skillPoints().earned > hadPoints) {
-        this.hud.toast('Skill point earned. Press K.', 2200);
-      }
       if (fresh) this.hud.banner('Catalog updated', m.name, 3000);
       m.loot = loot.length && !m.debugTank ? { items: loot.map((it, i) => ({ i, ...it })) } : null;
       if (m.debugTank) grantDebugTankLoot(this, m);

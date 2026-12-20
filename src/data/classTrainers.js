@@ -22,8 +22,3 @@ export function trainerHint(classId, firstSkill = null) {
   return `Active skills are taught for gold by ${t.name}, the ${t.title}, whose camp is ${t.where}.${first}`;
 }
 
-/** Kills (chickens do not count) still needed for the next talent point, and the step between points. */
-export function killsToNextPoint(kills, chicken, every) {
-  const counted = Math.max(0, (kills | 0) - (chicken | 0));
-  return every - (counted % every);
-}

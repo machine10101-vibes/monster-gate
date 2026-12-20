@@ -1,7 +1,8 @@
 import { SKILL_SLOTS, slotLabel } from '../data/skillSlots.js';
 import { CLASS_LIST, CLASSES, RESOURCE_NAME, SKILLS, TIER_POINTS, trainerSkills } from '../data/skills.js';
-import { killsToNextPoint, trainerHint } from '../data/classTrainers.js';
-import { SKILL_POINT_PER_KILLS } from '../systems/progress.js';
+import { trainerHint } from '../data/classTrainers.js';
+import { nextPointLevel } from '../data/talents.js';
+import { HUNTER_LEVEL_MAX } from '../data/mounts.js';
 import { resourceCost } from '../systems/skillcast.js';
 import { paintSkillArt } from './skillIcons.js';
 
@@ -163,9 +164,9 @@ export function mountSkillTree(body, game) {
   const paintPicker = () => {
     const intro = document.createElement('p');
     intro.className = 'sk-intro';
-    const slain = Math.max(0, game.progress.totalKills() - game.progress.kills('chicken'));
-    const banked = Math.floor(slain / SKILL_POINT_PER_KILLS);
-    intro.textContent = `Choose a class. Warrior, Ranger, Mage, Paladin, and Rogue are all here. Class trainers in Oakhollow, Gilantre and Falenstine teach your skills for gold. The Talent Tree takes talent points: 2 to start, plus 1 for every ${SKILL_POINT_PER_KILLS} monsters slain (${slain} slain, ${banked} banked). Each path has four tiers of talents and ends in one capstone skill, the best that path has.`;
+    const level = game.progress.hunterLevel;
+    const banked = Math.max(0, level - 1);
+    intro.textContent = `Choose a class. Warrior, Ranger, Mage, Paladin, and Rogue are all here. Class trainers in Oakhollow, Gilantre and Falenstine teach your skills for gold. The Talent Tree takes talent points: 2 to start, plus 1 for every Hunter level past 1 (Hunter level ${level}, ${banked} banked). Each path has four tiers of talents and ends in one capstone skill, the best that path has.`;
     root.appendChild(intro);
     const row = document.createElement('div');
     row.className = 'sk-pick';
@@ -475,12 +476,13 @@ export function mountSkillTree(body, game) {
   return () => root.remove();
 }
 
-/** Starting points from the class pick, points from kills, and how many kills until the next one. */
+/** Starting points from the class pick, points from Hunter levels, and the Hunter level that grants the next one. */
 export function pointsLine(pr, pts = pr.skillPoints()) {
-  const fromKills = Math.max(0, pts.earned - 2);
-  const next = killsToNextPoint(pr.totalKills(), pr.kills('chicken'), SKILL_POINT_PER_KILLS);
-  const earned = `${pts.earned} earned (2 starting${fromKills ? ` + ${fromKills} from kills` : ''})`;
-  return `${pts.left} point${pts.left === 1 ? '' : 's'} ready · ${pts.spent} spent of ${earned} · next point in ${next} kill${next === 1 ? '' : 's'}`;
+  const fromLevels = Math.max(0, pts.earned - 2);
+  const level = pr.hunterLevel;
+  const earned = `${pts.earned} earned (2 starting${fromLevels ? ` + ${fromLevels} from Hunter levels` : ''})`;
+  const next = level >= HUNTER_LEVEL_MAX ? 'Hunter level max reached' : `next point at Hunter level ${nextPointLevel(level)}`;
+  return `${pts.left} point${pts.left === 1 ? '' : 's'} ready · ${pts.spent} spent of ${earned} · ${next}`;
 }
 
 /** Where a hunter who knows no trainer skill yet can learn one. Empty once they know one. */

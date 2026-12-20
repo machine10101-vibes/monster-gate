@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { FISH, ROCKS, SMELTS, burnChance, burnXp } from '../src/data/gathering.js';
 import { GEAR, MONSTERS, gearById } from '../src/data/catalog.js';
-import { skillPointsEarned, SKILL_POINT_PER_KILLS } from '../src/systems/progress.js';
+import { skillPointsEarned } from '../src/systems/progress.js';
 import { QUESTS, questById } from '../src/data/quests.js';
 import { mergeAccountProgress } from '../supabase/functions/hunter/huntMerge.js';
 
@@ -36,11 +36,12 @@ test('BAL-3 weapon tiers: starter hammer no longer beats iron or budge swords', 
   assert.ok(iron.item.dmg < budge.item.dmg);
 });
 
-test('BAL-4 a full 7-point path takes far more than 10 kills', () => {
-  assert.equal(SKILL_POINT_PER_KILLS, 8);
-  assert.equal(skillPointsEarned('warrior', 10, 0), 3);
-  assert.ok(skillPointsEarned('warrior', 10, 0) < 7);
-  assert.equal(skillPointsEarned('warrior', 40, 0), 7);
+test('BAL-4 talent points come from Hunter level: 2 to start, then 1 per level', () => {
+  assert.equal(skillPointsEarned(null, 50), 0);
+  assert.equal(skillPointsEarned('warrior', 1), 2);
+  assert.equal(skillPointsEarned('warrior', 2), 3);
+  assert.equal(skillPointsEarned('warrior', 6), 7);
+  assert.equal(skillPointsEarned('warrior', 0), 2);
 });
 
 test('BAL-5 knights hit 5 and dusk hammer needs Strength 20', () => {
