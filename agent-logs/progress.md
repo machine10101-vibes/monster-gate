@@ -6070,3 +6070,13 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - The Supabase Preview check still failed after the first rename because `world1_retire_orphan_hunters` (another change, applied through the MCP tool) is recorded live as `20261220061807` while its repo file was `20261219160000`. Renamed the file and the test that reads it. No SQL changed.
 - Why it keeps happening: the MCP `apply_migration` tool ignores the version in the filename and stamps the apply time. Applying a migration that way means renaming its repo file to the version `list_migrations` then shows, in the same change.
 - Verification: `npm test` 2357 of 2357 pass; nothing to deploy.
+
+## 2026-12-20 — Release: Ranger beta-test fixes (#718)
+- Request: "Merge publish and deploy is need be".
+- Database first: checked that the live `create_character`, `list_characters` and `character_world1_count` matched the repo (whitespace-stripped md5 of each body), then applied `world1_retire_orphan_hunters` on project `xkytkzspqyqjpjsuscbb` (recorded as version `20261220061807`; #723 later renamed the repo file to match). After: 10 `characters` rows, 0 retired, the new function on the service role only (anon cannot run it).
+- PR #718: main was merged into the branch twice while it waited (log-only conflicts in `progress.md`, both sides kept; main's CSS for the Forge, Smithy and Fletching windows merged cleanly). CI `test-and-build`, `verify` and `verify-xp-persistence` passed on `b7cd943`. Its last merge brought in only main's release-note commit #721 (log file only), and that head was merged without waiting for its own CI.
+  - Local on `b7cd943`: `npm run build` ok, `npm test` 2357/2357, `node server/scripts/smoke.mjs` ok.
+- Squash-merged as `3ea6cdb`. Pages run 50591291093 and World 1 production verification run 50591291065 both passed; `gh-pages` `version.json` was `{"build":"3ea6cdb"}`.
+- World 1 Render deploy `dep-dcjtrkl9el5s73asbiqg` (manual trigger, built main at `1a3aa08`, which added only the migration file renames #722/#723): live; `/healthz` `{"ok":true,"build":"1a3aa08d0055"}`. Pages for `1a3aa08` (run 50594055187) and World 1 verification (50594055096) passed; `version.json` `{"build":"1a3aa08"}`.
+- No edge function change.
+- Not checked after release: a real slot_limit join on live World 1 (no account in that state was used), monstergate.online itself (not reachable from this session), real devices.
