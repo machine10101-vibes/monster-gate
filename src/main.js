@@ -6816,6 +6816,14 @@ class Game {
     if (s) this.fx.burst(s.x, s.y + 1.2, s.z, [0xff8a1e, 0xffd27a, 0xffffff], 10, 2.2, 0.08, 0.7, -1, 1.2);
   }
 
+  /** The Cooking window: raw catches onto the campfire beside the hunter. */
+  openCooking() {
+    if (this.player?.dead) return;
+    this.hud.openPanel('cooking', this);
+    this.hud.panelId = 'cooking';
+    this.audio.select();
+  }
+
   /** A walk-in hall's roof lifts off while the hunter is inside it. */
   updateWalkIns() {
     const P = this.player?.pos;

@@ -6097,3 +6097,16 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
   - Browser combat smoke (warrior): move, evade, attack, death, respawn, Mira quest step: pass.
 - Not checked: monstergate.online itself, real devices. Not changed: the Rogue (also stamina) still gets the Spirit Bolt / Fury empty-slot defaults.
 - Deploy needs: Pages only (client). No server, database or edge function change.
+
+## 2026-12-20 — Cooking window like the Smithy
+
+- Task: "Build a Cooking window like the Smithy". Before this there was no cooking window; cooking only started from the bag's "Cook" on a raw fish.
+- New `src/ui/cooking.js` (`mountCooking`), panel `cooking` in hud.js, `Game.openCooking()` in main.js.
+  - A strip of every catch that cooks (cooked render, "N to cook" or "Cooking N" when locked), a spinning 3D view of the cooked fish, Cooking level, XP, burn chance, heal cooked vs raw, and raw → cooked or burnt chips.
+  - Cook 1 / Cook all (N). While cooking, the buttons show "Cooking shrimp…" and a Stop button. With no lit campfire close by, the buttons say "Need a lit fire".
+  - Uses the Smithy's `cf cf-smelt` layout, so the phone rules from #720 apply.
+- Ways to open it: F beside a lit campfire (new `fire` gather target, plate "Campfire · F · cook"), and the Cooking tile on the Skill Tree (like Fletching and Enchanting). The bag's "Cook" still cooks the whole stack, unchanged.
+- `Gather.cook(id, count = Infinity)`: the session stops after `count` fish, so Cook 1 cooks exactly one. The cooking itself is the same gather session, so animation, fx and World 1 sync are as before.
+- Browser check (harness fast-forwards the cook timer, since the headless software renderer runs the game at a few percent speed): F at a fire opens the window; Cook 1 took shrimp 5 → 4 with 1 cooked; Cook all on 3 trout left 0 raw and 3 cooked or burnt; no page errors. Fits with no scroll at 1280×800 (566/566), 1000×450 touch (364/364) and 390×844 touch (640/640).
+- Verification: `npm test` 2368 pass, 0 fail (new tests/cooking-window.test.js); `npm run build` ok; `cd server && npm test` 295 pass, 0 fail; `node server/scripts/smoke.mjs` ok.
+- Deploy: none needed when published (client only: no `server/`, `src/data` or edge function change). Not merged yet.
