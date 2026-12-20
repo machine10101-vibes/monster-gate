@@ -74,7 +74,7 @@ test('both weapons have a model, gripped at the origin, and their procs an effec
 
 test('the database migration only adds the two orc weapons to the gear World 1 may grant', () => {
   const before = src('../supabase/migrations/20261218150000_world_reward_sobekar_gear.sql');
-  const after = src('../supabase/migrations/20261219140000_world_reward_orc_warband_gear.sql');
+  const after = src('../supabase/migrations/20261219145836_world_reward_orc_warband_gear.sql');
   const fn = (s) => s.slice(s.indexOf('CREATE OR REPLACE FUNCTION public.grant_world_reward('));
   const list = "'sobekaraegis','sobekarfang','sobekarbow','sobekarquiver'\n";
   assert.ok(fn(before).includes(list));
