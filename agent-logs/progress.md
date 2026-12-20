@@ -6070,3 +6070,7 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - The Supabase Preview check still failed after the first rename because `world1_retire_orphan_hunters` (another change, applied through the MCP tool) is recorded live as `20261220061807` while its repo file was `20261219160000`. Renamed the file and the test that reads it. No SQL changed.
 - Why it keeps happening: the MCP `apply_migration` tool ignores the version in the filename and stamps the apply time. Applying a migration that way means renaming its repo file to the version `list_migrations` then shows, in the same change.
 - Verification: `npm test` 2357 of 2357 pass; nothing to deploy.
+
+## 2026-12-20 — AGENTS.md: rule for migration file versions
+- Added one line to the Constraints in `AGENTS.md`: after applying a migration through the MCP `apply_migration` tool, rename its repo file to the version `list_migrations` shows, in the same change. Added at the user's request, after the Supabase Preview check failed three times for this reason (PRs #722 and #723).
+- Verification: documentation only; no code or tests changed. Nothing to deploy.
