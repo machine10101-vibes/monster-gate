@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { MmoClient, joinRefusalOf } from '../src/net/mmo.js';
 import { HOLD_LIVE_IDS, WorldHold, worldHoldState } from '../src/net/worldHold.js';
-import { placeReloadBanner, reloadBannerBottom, RELOAD_GAP } from '../src/ui/buildReload.js';
+import { placeReloadBanner } from '../src/ui/buildReload.js';
 import { GATE_PASS_STATUS_FAILED, gatePassStatusText, withTimeout } from '../src/wallet/settings.js';
 import { CLASSES, RESOURCE_NAME } from '../src/data/skills.js';
 
@@ -105,20 +105,18 @@ test('7: a click on the held game nudges the hold card', () => {
   assert.match(read('src/style.css'), /#world-hold \.wh-card\.wh-nudge/);
 });
 
-test('5: the reload banner sits above the highest bottom-bar element', () => {
-  assert.equal(reloadBannerBottom(720, [650, 626, 0]), 720 - 626 + RELOAD_GAP);
-  assert.equal(reloadBannerBottom(720, []), RELOAD_GAP);
-  assert.equal(reloadBannerBottom(720, [900, NaN]), RELOAD_GAP, 'off-screen and hidden bars are ignored');
-  // On the title and camp (no hotbar, Back and Create Hunter at the bottom) it goes to the top-right corner.
+test('5: the reload banner is off the hotbar in a hunt (top centre, #726) and top right on the title and camp', () => {
   const classes = new Set();
-  const btn = { style: { bottom: '40px' }, classList: { toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)) } };
-  placeReloadBanner(btn, null, { innerHeight: 720 }, { hunting: false });
+  const btn = { classList: { toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)) } };
+  placeReloadBanner(btn, { hunting: false });
   assert.ok(classes.has('at-camp'));
-  assert.equal(btn.style.bottom, '');
+  placeReloadBanner(btn, { hunting: true });
+  assert.ok(!classes.has('at-camp'));
   const css = read('src/style.css');
   assert.match(css, /#build-reload\.at-camp \{[^}]*top: calc\(12px \+ var\(--safe-t\)\)/);
   const rule = css.slice(css.indexOf('#build-reload {'), css.indexOf('}', css.indexOf('#build-reload {')));
-  assert.doesNotMatch(rule, /bottom: calc\(18px/);
+  assert.match(rule, /top: calc\(12px/);
+  assert.doesNotMatch(rule, /bottom:/);
 });
 
 test('4: the reload button saves best effort and always reloads', () => {
@@ -127,7 +125,7 @@ test('4: the reload button saves best effort and always reloads', () => {
   assert.match(body, /try \{ this\.captureHunter\(\); \} catch/);
   assert.match(body, /try \{ this\.progress\?\.save\?\.\(false\); \} catch/);
   assert.match(body, /Reloading…/);
-  assert.match(body, /placeReloadBanner\(btn, document, window, \{ hunting: !!this\.started \}\)/);
+  assert.match(body, /placeReloadBanner\(btn, \{ hunting: !!this\.started \}\)/);
 });
 
 test('6: character creation names each class resource as the HUD does (Paladin: Spirit)', () => {

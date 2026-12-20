@@ -6071,6 +6071,9 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - Why it keeps happening: the MCP `apply_migration` tool ignores the version in the filename and stamps the apply time. Applying a migration that way means renaming its repo file to the version `list_migrations` then shows, in the same change.
 - Verification: `npm test` 2357 of 2357 pass; nothing to deploy.
 
+## 2026-12-20 — AGENTS.md: rule for migration file versions
+- Added one line to the Constraints in `AGENTS.md`: after applying a migration through the MCP `apply_migration` tool, rename its repo file to the version `list_migrations` shows, in the same change. Added at the user's request, after the Supabase Preview check failed three times for this reason (PRs #722 and #723).
+- Verification: documentation only; no code or tests changed. Nothing to deploy.
 ## 2026-12-20 — Release: Ranger beta-test fixes (#718)
 - Request: "Merge publish and deploy is need be".
 - Database first: checked that the live `create_character`, `list_characters` and `character_world1_count` matched the repo (whitespace-stripped md5 of each body), then applied `world1_retire_orphan_hunters` on project `xkytkzspqyqjpjsuscbb` (recorded as version `20261220061807`; #723 later renamed the repo file to match). After: 10 `characters` rows, 0 retired, the new function on the service role only (anon cannot run it).
@@ -6081,6 +6084,34 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - No edge function change.
 - Not checked after release: a real slot_limit join on live World 1 (no account in that state was used), monstergate.online itself (not reachable from this session), real devices.
 
+## 2026-12-20 — Ranger quest tracker and skill-unlock fixes (World 1 build dc12916)
+- Request: four issues found live; no change to player saves or inventories (no save field added, renamed or migrated; all fixes read existing data).
+- 1. Quest tracker: the HUD tracker looks through the pinned quest, then the main story, then the rest (`Journal.trackOrder`); the Hunter's Kit errands come first in `QUESTS` and hid the story. Finishing a quest's opening talk with its giver (Mira for The Restless Gate) pins that quest. TRACK QUEST still pins any other active quest.
+- 2. Slots: `slotFallback` / `slotLabel` in `src/data/skillSlots.js` are the one source for the Talent Tree bubbles, the Skill & Spell Book, the round skill buttons and `castSlot`. A Ranger's empty slots read Empty everywhere and cast nothing ("No skill equipped. Press K."). Other classes keep the Spirit Bolt (1) and Fury (3) defaults on empty slots, as before.
+- 3. Onboarding: the tree header reads e.g. "2 points ready · 0 spent of 2 earned (2 starting) · next point in 8 kills · 0 gold" (kill points shown once earned), and, until the hunter knows a trainer skill, a line naming their class trainer and camp (`src/data/classTrainers.js`; for the Ranger: Wren Halloway, west of Oakhollow between the two forest roads; Call Pet, 13 gold at level 1). The Skill Book's empty Skills section shows the same line. Call Pet is not given free (hotbar/starter rule: no free items).
+- 4. "New version available, reload?" moved to the top centre (below the player frame on screens ≤ 700 px), clear of the hotbar, the stamina bar and the tutorial card.
+- Tests added: `tests/skill-onboarding.test.js` (7).
+- Verification:
+  - `npm run build` ok; `npm test` 2364/2364; `node server/scripts/smoke.mjs` ok.
+  - Browser (dev server, debug guest Ranger, swiftshader): tracker showed "Ask Bram the blacksmith about a pickaxe" with the kit quest pinned, then "Walk up to the Monster Gate" (restless pinned) after Mira's talk. K and G both show slots 1–5 Empty, and the trainer hint. Banner rect at 1440×900 [569,12,871,46] vs stamina top 811; at 390×844 [98,132,293,179] vs stamina top 761, below the player frame.
+  - Browser combat smoke (warrior): move, evade, attack, death, respawn, Mira quest step: pass.
+- Not checked: monstergate.online itself, real devices. Not changed: the Rogue (also stamina) still gets the Spirit Bolt / Fury empty-slot defaults.
+- Deploy needs: Pages only (client). No server, database or edge function change.
+
+## 2026-12-20 — Release: Ranger quest tracker and skill-unlock fixes (#726)
+- Request: "Merge publish and deploy".
+- PR #726: main (#725, AGENTS.md only) merged into the branch first; CI `test-and-build`, `verify`, `verify-xp-persistence` passed on `7d62786`. Squash-merged as `e5dbaaf`.
+- Pages run 50638923397 and World 1 production verification run 50638923475 passed on `e5dbaaf`.
+- World 1 Render deploy `dep-dcjv35gm7kps73bii620` (manual, shared `src/data` changed): live; `/healthz` build `e5dbaafbe1e1`.
+- No database migration or edge function change.
+- Not checked after release: monstergate.online itself (not reachable from this session), real devices.
+
+## 2026-12-20 — The Low graphics pop-up no longer calls a background unload a crash
+- Report: the "Monster Gate restarted on this device … ran out of memory" pop-up came up on the owner's desktop PC, which had not run out of memory.
+- Cause: the pop-up (PR #707) fires whenever the tab's play mark survives to the next load, and the mark is cleared only on `pagehide`. Chrome's Memory Saver unloads a background tab without a `pagehide` and reloads it later; a browser closed with the game in the background restores the tab with its sessionStorage. Both left the mark behind and were taken for a crash. World 1's log had no play-restart note from a Windows PC (the note is sent only after the pop-up is answered).
+- Change (`src/systems/playRun.js`, `src/main.js`): the mark records whether the page is hidden (updated on `visibilitychange`); `restartCause` names a restart `discarded` (`document.wasDiscarded`), `background` (the page was hidden when it ended) or `crash`; only a crash offers Low graphics. A page restored from the back/forward cache marks itself again. The play-restart note now carries `cause` and the navigation type, so the next unexplained one can be told apart.
+- Not covered: a duplicated tab copies the running tab's sessionStorage and can still show the pop-up once.
+- Verification: `npm test` 2366/2366 pass; `npm run build` ok; `node server/scripts/smoke.mjs` ok; browser check `agent-logs/restart-prompt/check.mjs` on the dev server's `/play/`: a mark left by a visible page shows the pop-up, a mark left by a hidden page does not, no mark shows nothing, no page errors (`agent-logs/restart-prompt/log.txt`, `visible-crash.png`). Not checked in a browser: the mark flipping to hidden on a real tab switch (headless Chromium does not hide pages); covered by the unit test.
 ## 2026-12-20 — Paladin beta-test fixes (10 items)
 - Request: check whether each issue in the Paladin live beta report (builds ad208dc → ce4b14c, hunter PaladinBeta) exists and fix it.
 - Branch `claude/nifty-mayer-e2xfgg`. Not merged, not published, not deployed.
@@ -6092,7 +6123,7 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - 2. Freeze after "I then C": not reproduced. I is skill slot 5 and C opens the Hunter Catalog (not camera keys). With swiftshader the Catalog opened and closed with no errors; it shares one WebGL renderer across opens (no context leak). No change. A real GPU was not available.
 - 3. Gate Pass stuck on "Checking subscription…": the server answered, so the panel's own load is now bounded (15 s, then "Your Gate Pass could not be checked right now." and "Check again"). "Get 30-day access" is shown only once the server has said there is no active pass (`src/wallet/settings.js`). The exact production stall was not reproduced.
 - 4. Reload banner ignored clicks: cause found. While World 1 holds the hunt, every `#app` child but a short list is `inert`, and the banner is one. `build-reload` is now in `HOLD_LIVE_IDS`. Saving before the reload is best effort, and the button says "Reloading…".
-- 5. Banner over the hotbar: in a hunt it sits above the hotbar, skill buttons and tutorial card (`src/ui/buildReload.js`). On the title and camp it sits top right.
+- 5. Banner over the hotbar: #726 (merged meanwhile) moved it to the top centre in a hunt; that is kept. On the title and camp, where the top centre holds the game's title, it goes to the top-right corner (`src/ui/buildReload.js`). My first version, placed above the bottom bar, was dropped in the merge with main.
 - 6. "Resource Mana" vs "Spirit": the creation screen now uses `RESOURCE_NAME` (Spirit), as the HUD, trainer and skill book do.
 - 7, 8, 9. Right-edge icon, first click, Esc on the Catalog: on a connected hunt every right-edge button (the helmet is Character, E) opened on the first click and Esc closed the Catalog. On a held hunt none of them work, by design of the hold. Esc also did nothing, and keys pressed during the hold fired together when it lifted. A held hunt now closes a window on Esc and drops other queued keys. A click on the held game shakes the hold card, so the click gets visible feedback.
 - 10. Account creation: a published build reloaded the title and camp by itself, and every load of /play/ signs out (no auto login, kept). A signed-in title or camp, or a sign-in in progress, is now offered the banner instead of being reloaded. Creating an account shows "Account created. Signed in as …".

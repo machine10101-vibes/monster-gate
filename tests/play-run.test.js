@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
-  LOW_OFFER_KEY, PLAY_RUN_KEY, clearLowOffer, clearPlayRun, markPlayRun, offerLowerGraphics, pendingLowOffer, playRestartNote, readPlayRun, rememberLowOffer,
+  LOW_OFFER_KEY, PLAY_RUN_KEY, clearLowOffer, clearPlayRun, markPlayRun, notePlayRunHidden, offerLowerGraphics, pendingLowOffer, playRestartNote, readPlayRun, rememberLowOffer, restartCause,
 } from '../src/systems/playRun.js';
 import { askLowGraphics } from '../src/ui/lowGraphicsPrompt.js';
 
@@ -33,11 +33,39 @@ test('a mark is written, read back and cleared', () => {
   clearPlayRun({ removeItem() { throw new Error('private mode'); } });
 });
 
-test('Low graphics are offered after a restart at any stage, unless already Low', () => {
+test('Low graphics are offered after a crash at any stage, unless already Low', () => {
   for (const stage of ['boot', 'title', 'entering', 'world']) assert.equal(offerLowerGraphics({ stage }, 'high'), true, stage);
   assert.equal(offerLowerGraphics({ stage: 'world' }, 'medium'), true);
   assert.equal(offerLowerGraphics({ stage: 'world' }, 'low'), false);
   assert.equal(offerLowerGraphics(null, 'high'), false);
+});
+
+// Owner, 2026-12-20: the pop-up came up on a desktop PC that had not run out of memory. A tab Chrome unloads
+// itself (Memory Saver) or a browser closed with the game in the background also leaves the mark behind.
+test('a page the browser unloaded, or that ended in the background, is not called a crash', () => {
+  assert.equal(restartCause(null), null);
+  assert.equal(restartCause({ stage: 'world' }), 'crash');
+  assert.equal(restartCause({ stage: 'world', hidden: false }), 'crash');
+  assert.equal(restartCause({ stage: 'world', hidden: true }), 'background');
+  assert.equal(restartCause({ stage: 'world' }, { discarded: true }), 'discarded');
+  assert.equal(offerLowerGraphics({ stage: 'world', hidden: true }, 'high'), false);
+  assert.equal(offerLowerGraphics({ stage: 'title' }, 'high', { discarded: true }), false);
+  assert.equal(offerLowerGraphics({ stage: 'entering', hidden: false }, 'high', { discarded: false }), true);
+});
+
+test('the mark follows the page into and out of the background, and is not brought back after it is left', () => {
+  const s = store();
+  notePlayRunHidden(s, true, 10);
+  assert.equal(readPlayRun(s), null, 'no mark, nothing written');
+  markPlayRun(s, 'world', { hidden: false }, 5);
+  notePlayRunHidden(s, true, 20);
+  assert.deepEqual(readPlayRun(s), { stage: 'world', t: 5, hidden: true, ht: 20 });
+  notePlayRunHidden(s, false, 30);
+  assert.equal(readPlayRun(s).hidden, false);
+  // Leaving the page: pagehide clears the mark, then the browser hides the page.
+  clearPlayRun(s);
+  notePlayRunHidden(s, true, 40);
+  assert.equal(readPlayRun(s), null);
 });
 
 test('an unanswered offer waits on the device until it is answered', () => {
@@ -81,15 +109,16 @@ test('the pop-up asks and answers with the player\'s tap', async () => {
 test('the game marks each stage, reports a restart, and asks before the world is built', () => {
   const main = read('src/main.js');
   assert.match(main, /this\.lastRun = inTourFrame \? null : readPlayRun\(tabStorage\(\)\);/);
-  assert.match(main, /markPlayRun\(tabStorage\(\), 'boot'\);\s*window\.addEventListener\('pagehide', \(\) => clearPlayRun\(tabStorage\(\)\)\);/);
-  assert.match(main, /if \(this\.lastRun\) sendClientNote\('play-restart', \{ \.\.\.playRestartNote\(this\.lastRun\), build: BUILD_ID \}\);/);
+  assert.match(main, /markPlayRun\(tabStorage\(\), 'boot', \{ hidden: document\.hidden \}\);\s*window\.addEventListener\('pagehide', \(\) => clearPlayRun\(tabStorage\(\)\)\);/);
+  assert.match(main, /document\.addEventListener\('visibilitychange', \(\) => notePlayRunHidden\(tabStorage\(\), document\.hidden\)\);/);
+  assert.match(main, /sendClientNote\('play-restart', \{ \.\.\.playRestartNote\(this\.lastRun\), cause, nav: navigationType\(\), build: BUILD_ID \}\);/);
   assert.match(main, /if \(!this\.started\) this\.markRun\('title'\);/);
   assert.match(main, /if \(!this\.requireWorldOne\(\)\) return;\s*this\.markRun\('entering'\);\s*rememberRotationRecovery\(/);
   assert.match(main, /if \(this\.started && performance\.now\(\) - this\.runMarkAt > PLAY_RUN_REFRESH_MS\) this\.markRun\('world'\);/);
   // Before `new Game()`: the world is built at whatever the player picked.
   assert.match(main, /await offerLowGraphicsBeforeLoad\(\);\s*let game;\s*try \{\s*game = new Game\(\);/);
   const ask = main.slice(main.indexOf('async function offerLowGraphicsBeforeLoad() {'), main.indexOf('async function startGame() {'));
-  assert.match(ask, /if \(offerLowerGraphics\(run, saved\)\) rememberLowOffer\(memory, run\);/);
+  assert.match(ask, /if \(offerLowerGraphics\(run, saved, \{ discarded: pageWasDiscarded\(\) \}\)\) rememberLowOffer\(memory, run\);/);
   assert.match(ask, /const pick = await askLowGraphics\(document\);\s*clearLowOffer\(memory\);/);
   assert.match(ask, /if \(pick !== 'low'\) return;\s*try \{\s*memory\.setItem\(QUALITY_KEY, 'low'\);\s*memory\.setItem\(QUALITY_CHOICE_KEY, '1'\);/);
   assert.match(ask, /sendClientNote\('low-offer', \{ pick, stage: offer\?\.stage \|\| '', build: BUILD_ID \}\);/);

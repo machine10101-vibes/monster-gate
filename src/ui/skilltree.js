@@ -1,5 +1,6 @@
-import { SKILL_SLOTS } from '../data/skillSlots.js';
-import { CLASS_LIST, CLASSES, RESOURCE_NAME, SKILLS, TIER_POINTS } from '../data/skills.js';
+import { SKILL_SLOTS, slotLabel } from '../data/skillSlots.js';
+import { CLASS_LIST, CLASSES, RESOURCE_NAME, SKILLS, TIER_POINTS, trainerSkills } from '../data/skills.js';
+import { killsToNextPoint, trainerHint } from '../data/classTrainers.js';
 import { SKILL_POINT_PER_KILLS } from '../systems/progress.js';
 import { resourceCost } from '../systems/skillcast.js';
 import { paintSkillArt } from './skillIcons.js';
@@ -99,7 +100,6 @@ function paintEmblem(canvas, shape, tint, choice) {
 }
 
 const KIND_LABEL = { passive: 'Passive', active: 'Active', special: 'Special' };
-const BUBBLE_EMPTY = ['Spirit Bolt', 'Empty', 'Fury'];
 
 /** Node positions in a path: two talents per tier, side by side, and the capstone alone in the middle at the end. */
 function nodePos(path) {
@@ -141,7 +141,7 @@ function equippedBubbles(game) {
     const num = document.createElement('b');
     num.textContent = String(i + 1);
     const name = document.createElement('span');
-    name.textContent = skill ? skill.name : BUBBLE_EMPTY[i];
+    name.textContent = skill ? skill.name : slotLabel(i, game.progress.classId);
     b.append(cv, num, name);
     row.appendChild(b);
   });
@@ -217,7 +217,7 @@ export function mountSkillTree(body, game) {
     const attrRanks = pr.data.skills.attrs || {};
     const weaponRanks = pr.data.skills.weapons || {};
     const invested = learned || Object.values(attrRanks).some((n) => n > 0) || Object.values(weaponRanks).some((n) => n > 0);
-    head.innerHTML = `<div><b style="color:${cls.color}">${cls.name}</b><span>${pts.left} point${pts.left === 1 ? '' : 's'} ready · ${pts.spent} spent · ${game.gold} gold</span>${cls.passive ? `<span class="sk-passive"><b>${cls.passive.name}.</b> ${cls.passive.desc}</span>` : ''}</div>`;
+    head.innerHTML = `<div><b style="color:${cls.color}">${cls.name}</b><span>${pointsLine(pr, pts)} · ${game.gold} gold</span>${trainerLine(pr)}${cls.passive ? `<span class="sk-passive"><b>${cls.passive.name}.</b> ${cls.passive.desc}</span>` : ''}</div>`;
     const actions = document.createElement('div');
     actions.className = 'sk-head-acts';
     const respec = document.createElement('button');
@@ -473,4 +473,20 @@ export function mountSkillTree(body, game) {
 
   paint();
   return () => root.remove();
+}
+
+/** Starting points from the class pick, points from kills, and how many kills until the next one. */
+export function pointsLine(pr, pts = pr.skillPoints()) {
+  const fromKills = Math.max(0, pts.earned - 2);
+  const next = killsToNextPoint(pr.totalKills(), pr.kills('chicken'), SKILL_POINT_PER_KILLS);
+  const earned = `${pts.earned} earned (2 starting${fromKills ? ` + ${fromKills} from kills` : ''})`;
+  return `${pts.left} point${pts.left === 1 ? '' : 's'} ready · ${pts.spent} spent of ${earned} · next point in ${next} kill${next === 1 ? '' : 's'}`;
+}
+
+/** Where a hunter who knows no trainer skill yet can learn one. Empty once they know one. */
+export function trainerLine(pr) {
+  const list = trainerSkills(pr.classId).filter(Boolean);
+  if (!list.length || list.some((s) => pr.hasSkill(s.id))) return '';
+  const hint = trainerHint(pr.classId, list[0]);
+  return hint ? `<span class="sk-trainer-hint">${hint}</span>` : '';
 }

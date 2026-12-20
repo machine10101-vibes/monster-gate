@@ -11,7 +11,7 @@ import './ui/charselect.css';
 import './ui/hunterHud.css';
 import './ui/options.css';
 import './ui/loginCard.css';
-import { SKILL_SLOTS } from './data/skillSlots.js';
+import { SKILL_SLOTS, slotFallback } from './data/skillSlots.js';
 import { setPlacedPortals, tomeTownOfNpc } from './data/portals.js';
 import { syncPlacedPortals } from './world/teleport.js';
 import * as THREE from 'three';
@@ -97,7 +97,7 @@ import { BAG_SLOTS, Progress, goldAmount } from './systems/progress.js';
 import { BAG_TOSS_SIT, tossFrom } from './systems/bagDrop.js';
 import { GROUND, groundPhase, groundToss } from './data/groundItems.js';
 import { Journal } from './systems/journal.js';
-import { PLAY_RUN_REFRESH_MS, clearLowOffer, clearPlayRun, markPlayRun, offerLowerGraphics, pendingLowOffer, playRestartNote, readPlayRun, rememberLowOffer } from './systems/playRun.js';
+import { PLAY_RUN_REFRESH_MS, clearLowOffer, clearPlayRun, markPlayRun, notePlayRunHidden, offerLowerGraphics, pendingLowOffer, playRestartNote, readPlayRun, rememberLowOffer, restartCause } from './systems/playRun.js';
 import { askLowGraphics } from './ui/lowGraphicsPrompt.js';
 import { killCreditsHunter } from './systems/killCredit.js';
 import { Bounties } from './systems/bounties.js';
@@ -257,6 +257,16 @@ function tabStorage() {
   try { return sessionStorage; } catch { return null; }
 }
 
+/** Chrome unloaded this tab itself (Memory Saver) and reloaded it now: not a crash. */
+function pageWasDiscarded() {
+  try { return document.wasDiscarded === true; } catch { return false; }
+}
+
+/** How this page was loaded: navigate, reload, back_forward or prerender ('' where the browser does not say). */
+function navigationType() {
+  try { return String(performance.getEntriesByType('navigation')?.[0]?.type || ''); } catch { return ''; }
+}
+
 /** Set while a boot is in progress. A reload that finds it still set is the iPad crash-restart. */
 const BOOT_KEY = 'mg-boot-v2';
 function bootWasKilled() {
@@ -385,9 +395,15 @@ class Game {
     this.lastRun = inTourFrame ? null : readPlayRun(tabStorage());
     this.runMarkAt = 0;
     if (!inTourFrame) {
-      markPlayRun(tabStorage(), 'boot');
+      markPlayRun(tabStorage(), 'boot', { hidden: document.hidden });
       window.addEventListener('pagehide', () => clearPlayRun(tabStorage()));
-      if (this.lastRun) sendClientNote('play-restart', { ...playRestartNote(this.lastRun), build: BUILD_ID });
+      document.addEventListener('visibilitychange', () => notePlayRunHidden(tabStorage(), document.hidden));
+      // Back from the back/forward cache: pagehide cleared the mark, so set it again.
+      window.addEventListener('pageshow', (e) => { if (e.persisted) this.markRun(this.started ? 'world' : 'title'); });
+      if (this.lastRun) {
+        const cause = restartCause(this.lastRun, { discarded: pageWasDiscarded() });
+        sendClientNote('play-restart', { ...playRestartNote(this.lastRun), cause, nav: navigationType(), build: BUILD_ID });
+      }
     }
     // High until the player picks another preset. A reload does not drop to Low.
     this.safeBoot = isIOS() || isTablet() || !isDesktopGraphics() || killed;
@@ -2463,6 +2479,7 @@ class Game {
       tex: info?.memory?.textures || 0,
       geo: info?.memory?.geometries || 0,
       calls: info?.render?.calls || 0,
+      hidden: document.hidden,
     });
   }
 
@@ -2478,12 +2495,11 @@ class Game {
     if (!btn) return;
     btn.classList.remove('hidden');
     btn.disabled = false;
-    const place = () => placeReloadBanner(btn, document, window, { hunting: !!this.started });
+    const place = () => placeReloadBanner(btn, { hunting: !!this.started });
     place();
     if (!this.reloadBannerPlaced) {
       this.reloadBannerPlaced = true;
-      window.addEventListener('resize', place);
-      // The bar under it changes with the HUD layout (touch controls, skill buttons): keep it clear.
+      // A hunt that returns to the camp (or the camp that enters a hunt) moves the banner with it.
       setInterval(() => { if (!btn.classList.contains('hidden')) place(); }, 2000);
     }
     btn.onclick = (e) => {
@@ -3450,12 +3466,14 @@ class Game {
     if (!p || p.dead) return false;
     const id = this.progress.equipped()[i];
     if (!id) {
-      if (i === 0) {
+      // The same rule the panels use to label an empty slot (a Ranger's empty slots cast nothing).
+      const fallback = slotFallback(i, this.progress.classId);
+      if (fallback && i === 0) {
         this.faceForAction();
         p.castBolt();
         return true;
       }
-      if (i === 2) {
+      if (fallback && i === 2) {
         p.castFury();
         return true;
       }
@@ -7677,7 +7695,7 @@ async function offerLowGraphicsBeforeLoad() {
   try { memory = localStorage; } catch { return; }
   const saved = readSavedQuality(memory)?.id || 'high';
   const run = readPlayRun(tabStorage());
-  if (offerLowerGraphics(run, saved)) rememberLowOffer(memory, run);
+  if (offerLowerGraphics(run, saved, { discarded: pageWasDiscarded() })) rememberLowOffer(memory, run);
   if (!pendingLowOffer(memory)) return;
   if (saved === 'low') { clearLowOffer(memory); return; }
   const offer = pendingLowOffer(memory);
