@@ -6110,3 +6110,17 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - Browser check (harness fast-forwards the cook timer, since the headless software renderer runs the game at a few percent speed): F at a fire opens the window; Cook 1 took shrimp 5 → 4 with 1 cooked; Cook all on 3 trout left 0 raw and 3 cooked or burnt; no page errors. Fits with no scroll at 1280×800 (566/566), 1000×450 touch (364/364) and 390×844 touch (640/640).
 - Verification: `npm test` 2368 pass, 0 fail (new tests/cooking-window.test.js); `npm run build` ok; `cd server && npm test` 295 pass, 0 fail; `node server/scripts/smoke.mjs` ok.
 - Deploy: none needed when published (client only: no `server/`, `src/data` or edge function change). Not merged yet.
+## 2026-12-20 — Release: Ranger quest tracker and skill-unlock fixes (#726)
+- Request: "Merge publish and deploy".
+- PR #726: main (#725, AGENTS.md only) merged into the branch first; CI `test-and-build`, `verify`, `verify-xp-persistence` passed on `7d62786`. Squash-merged as `e5dbaaf`.
+- Pages run 50638923397 and World 1 production verification run 50638923475 passed on `e5dbaaf`.
+- World 1 Render deploy `dep-dcjv35gm7kps73bii620` (manual, shared `src/data` changed): live; `/healthz` build `e5dbaafbe1e1`.
+- No database migration or edge function change.
+- Not checked after release: monstergate.online itself (not reachable from this session), real devices.
+
+## 2026-12-20 — The Low graphics pop-up no longer calls a background unload a crash
+- Report: the "Monster Gate restarted on this device … ran out of memory" pop-up came up on the owner's desktop PC, which had not run out of memory.
+- Cause: the pop-up (PR #707) fires whenever the tab's play mark survives to the next load, and the mark is cleared only on `pagehide`. Chrome's Memory Saver unloads a background tab without a `pagehide` and reloads it later; a browser closed with the game in the background restores the tab with its sessionStorage. Both left the mark behind and were taken for a crash. World 1's log had no play-restart note from a Windows PC (the note is sent only after the pop-up is answered).
+- Change (`src/systems/playRun.js`, `src/main.js`): the mark records whether the page is hidden (updated on `visibilitychange`); `restartCause` names a restart `discarded` (`document.wasDiscarded`), `background` (the page was hidden when it ended) or `crash`; only a crash offers Low graphics. A page restored from the back/forward cache marks itself again. The play-restart note now carries `cause` and the navigation type, so the next unexplained one can be told apart.
+- Not covered: a duplicated tab copies the running tab's sessionStorage and can still show the pop-up once.
+- Verification: `npm test` 2366/2366 pass; `npm run build` ok; `node server/scripts/smoke.mjs` ok; browser check `agent-logs/restart-prompt/check.mjs` on the dev server's `/play/`: a mark left by a visible page shows the pop-up, a mark left by a hidden page does not, no mark shows nothing, no page errors (`agent-logs/restart-prompt/log.txt`, `visible-crash.png`). Not checked in a browser: the mark flipping to hidden on a real tab switch (headless Chromium does not hide pages); covered by the unit test.
