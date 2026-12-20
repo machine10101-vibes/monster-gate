@@ -6153,3 +6153,14 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
   - Browser (dev server, debug guest Paladin, swiftshader): move, evade and attack pass. Banner placement checked by screenshot in a hunt and on the camp. On a held hunt: the banner clicks through to the reload, Esc closes the Catalog, a queued C is dropped and the card shakes. Gate Pass panel (stubbed membership) shows "Active Gate Pass · 9 days remaining" with no buy button. Creation detail reads "Resource Spirit".
 - Not checked: a live World 1 join with PaladinBeta, a real GPU, phones, monstergate.online itself.
 - Deploy needs when released: Pages (client) and a World 1 Render deploy (`server/world.js` changed). No migration, no edge function change.
+
+## 2026-12-20 — Release: Paladin beta-test fixes (#732)
+- Request: "Yes" to merging and doing the Pages publish and the World 1 Render deploy.
+- PR #732: main was merged into the branch three times while it waited. The first merge brought #726's reload banner at the top centre; that is kept in a hunt and my above-the-hotbar placement was dropped (top right stays on the title and camp). The other two merges touched only this log.
+  - Local on the final head: `npm run build` ok, `npm test` 2381/2381, server 295/295, `npm run test:persistence` 62/62, `node server/scripts/smoke.mjs` ok.
+  - CI on the PR: `test-and-build`, `verify`, `verify-xp-persistence` passed.
+- Squash-merged as `0929d46`. The squash message still describes the first banner placement ("above the hotbar"); the code puts it at the top centre in a hunt, as above.
+- Pages: run 50650746239 passed; `gh-pages` `version.json` `{"build":"0929d46"}`.
+- World 1: Render deploy `dep-dck3f53ncjis73bm3vhg` (API trigger) live; `/healthz` `{"ok":true,"build":"0929d46618f0"}`. World 1 production verification run 50650746492 passed.
+- No migration and no edge function change.
+- Not checked after release: a live World 1 join with PaladinBeta, monstergate.online on a real device or GPU. The next refused join is logged on Render as "World 1 join refused at <stage>: <code>".
