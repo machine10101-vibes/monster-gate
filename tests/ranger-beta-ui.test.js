@@ -7,7 +7,7 @@ import { LEGACY_AUTO_HOP } from '../src/systems/savebridge.js';
 const src = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 
 test('World 1 retires roster orphans without touching their data, and revives them under the slot check', () => {
-  const sql = src('../supabase/migrations/20261219160000_world1_retire_orphan_hunters.sql');
+  const sql = src('../supabase/migrations/20261220061807_world1_retire_orphan_hunters.sql');
   assert.match(sql, /add column if not exists retired_at timestamptz/);
   assert.doesNotMatch(sql, /delete from public\.characters/i);
   assert.match(sql, /create or replace function public\.retire_world_characters\(p_user uuid, p_keep text\[\]\)/);
