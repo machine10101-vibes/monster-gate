@@ -27,6 +27,7 @@ import { mountPet } from './pet.js';
 import { mountPortalList, mountTeleport } from './teleport.js';
 import { mountCarve, mountSmithy } from './smithy.js';
 import { mountFletching } from './fletching.js';
+import { mountCooking } from './cooking.js';
 import { mountEnchanting, mountEnchantTrainer } from './enchanting.js';
 import { mountForge } from './forge.js';
 import { mountInspect } from './inspect.js';
@@ -876,7 +877,7 @@ export class HUD {
     this.el.panel.classList.toggle('map-open', name === 'map');
     this.el.panel.classList.toggle('labels-off', name === 'map' && !this.mapLabels);
     const card = this.el.panel.querySelector('.panel-card');
-    const wide = name === 'catalog' || name === 'forge' || name === 'skills' || name === 'gear' || name === 'pvp' || name === 'pet' || name === 'bag' || name === 'spellbook' || name === 'stats' || name === 'market' || name === 'world' || name === 'map' || name === 'storage' || name === 'smithy' || name === 'carve' || name === 'fletching' || name === 'quest' || name === 'exchange' || name === 'inspect' || name === 'trade' || name === 'trainer' || name === 'ridingStable' || name === 'enchanting' || name === 'enchantTrainer' || name === 'options' || name === 'support';
+    const wide = name === 'catalog' || name === 'forge' || name === 'skills' || name === 'gear' || name === 'pvp' || name === 'pet' || name === 'bag' || name === 'spellbook' || name === 'stats' || name === 'market' || name === 'world' || name === 'map' || name === 'storage' || name === 'smithy' || name === 'carve' || name === 'fletching' || name === 'cooking' || name === 'quest' || name === 'exchange' || name === 'inspect' || name === 'trade' || name === 'trainer' || name === 'ridingStable' || name === 'enchanting' || name === 'enchantTrainer' || name === 'options' || name === 'support';
     card?.classList.toggle('wide', wide);
     card?.classList.toggle('adventures', name === 'quest');
     card?.classList.toggle('game-menu', name === 'settings');
@@ -1265,6 +1266,9 @@ export class HUD {
     } else if (name === 'fletching') {
       title.textContent = 'Fletching';
       this.cleanup = mountFletching(body, game);
+    } else if (name === 'cooking') {
+      title.textContent = 'Cooking';
+      this.cleanup = mountCooking(body, game);
     } else if (name === 'enchanting') {
       title.textContent = 'Enchanting';
       this.cleanup = mountEnchanting(body, game);
