@@ -5797,7 +5797,7 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
   - Admin sheet (`agent-logs/belt-potions/admin.mjs`, stubbed admin function): Potions (2) tab, both tradeable by default; binding the Spirit Philter saved `{stock:{manapotion:true}}`; no sideways scroll at 390 wide.
   - Not checked: a crypto purchase of a potion lot end to end (covered only by the shared helper in SQL and the memory store).
 - Publish needs: the migration applied to Supabase before the World 1 deploy, Pages, a World 1 deploy, and an admin edge function redeploy (`statBounds.js` changed).
-- Commit and deploy status: committed and pushed to `claude/hunter-enchantment-system-dmd2ji`; not merged or deployed.
+- Commit and deploy status: squash-merged to main as `ad208dc1` (PR #708); Pages published (version.json `ad208dc`); World 1 deployed (`dep-dcj9o9btqb8s73bp7f90`, healthz build `ad208dc1a24d`); migration `exchange_belt_potions` applied live; admin edge function redeployed as v40 and all 10 files confirmed identical to the repo. Not tested end to end: a crypto purchase of a potion lot.
 ## 2026-12-19 — Release: Orc Warrior and Orc Warlock, and the orcs' weapon grip (#699)
 - Owner said "Merge and publish".
 - Merged main twice into the branch, as #697, #698 and #700 landed. Both times only the logs conflicted (new entries at the end, both kept). After the last merge: `npm test` 2309/2309, build ok, smoke ok, quest-check exit 0.
@@ -6011,6 +6011,22 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - Merged #716 (squash ce4b14cf) to main after merging the latest main into the branch and re-running checks: `npm test` 2339/2339, `npm run build` ok, server tests 291/291, `node server/scripts/smoke.mjs` ok.
 - What players get: on touch phones the Forge window is compact (short blacksmith header, small category tabs in one row on a phone on its side, filters in one row, smaller cards, list and detail scroll on their own side by side). The Smithy and Fletching windows are unchanged.
 - Publishing: Pages run 50505572221 success, World 1 verification run 50505572180 success. CSS only (src/style.css and agent-logs): no World 1 Render deploy or Supabase edge function redeploy needed.
+
+## 2026-12-20 — Smithy and Fletching windows layout on phones
+
+- Task: "The smithy and fletching windows need the same phone layout fix".
+- Change (src/style.css only): new block "The Smithy and Fletching on a phone", scoped to `body.touch .panel-card :is(.cf-smelt, .cf-fletch)` under `(max-height: 520px), (max-aspect-ratio: 1/1)`.
+  - Compact header, tabs, stock chips, metal/arrow type cards, wood picker and recipe chips (recipe chips laid out in a row).
+  - On phones the Smelt/Make buttons are no longer sticky. Before, they sat on top of the recipe chips; now they come after them.
+  - Bows filters in one row with visually hidden labels (still read by screen readers). The "Clear filters" button gets `flex: none`, because a shared button rule had stretched it to 140px tall.
+  - Narrow landscape keeps the picture and details in two columns.
+- Body scroll (scrollHeight/clientHeight), before → after:
+  - smithy 1000×450: 658/364 → 364/364 (fits); 390×844: 975 → 647; 844×390 367/304; 667×375 382/291.
+  - fletching 1000×450: 710/364 → 386/364; 390×844: 1308 → 839; 844×390 389/304; 667×375 456/291.
+  - bows 844×390 331/304; 667×375 316/291 (Clear filters button 140px → 32px).
+  - No sideways spill except the smithy ore row, which is meant to scroll sideways.
+- Verification: `npm test` 2339 pass, 0 fail; `npm run build` ok; `cd server && npm test` 0 fail; `node server/scripts/smoke.mjs` ok (two clients, move + chat in sync, /healthz ok). Screenshots reviewed at 1000×450, 844×390, 667×375, 390×844 and 360×740.
+- Deploy: none needed (CSS only). Not merged yet.
 ## 2026-12-19 — Ranger beta-test fixes (12 items)
 - Request: fix the Ranger beta report without altering player saves or inventories; verify each fix and run build/tests before deploying.
 - Branch `claude/nice-gates-cvllk8`. Not merged, not published, not deployed.
