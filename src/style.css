@@ -7586,3 +7586,79 @@ body:not(.hunting) #first-run { display: none; }
   body.touch .panel-card .cf-forge .cf-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
   body.touch .panel-card .cf-forge .cf-view { max-height: 24vh; }
 }
+
+/* The Smithy and Fletching on a phone: the same short header, small tabs and cards as the Forge, and a smaller turning view so the smelt or fletch buttons show. */
+@media (max-height: 520px), (max-aspect-ratio: 1/1) {
+  body.touch .panel-card :is(.cf-smelt, .cf-fletch) { gap: 4px; }
+  body.touch .panel-card :is(.cf-smelt, .cf-fletch) .cf-head { gap: 6px; padding: 3px 8px; }
+  body.touch .panel-card :is(.cf-smelt, .cf-fletch) .cf-head b { margin: 0 0 1px; font-size: 9px; }
+  body.touch .panel-card :is(.cf-smelt, .cf-fletch) .cf-head span { font-size: 11px; line-height: 1.25; }
+  body.touch .panel-card :is(.cf-smelt, .cf-fletch) .cf-lvl { min-width: 0; padding: 2px 6px; }
+  body.touch .panel-card :is(.cf-smelt, .cf-fletch) .cf-lvl small { font-size: 8px; }
+  body.touch .panel-card :is(.cf-smelt, .cf-fletch) .cf-lvl b { margin: 0; font-size: 14px; }
+  body.touch .panel-card .cf-fletch .cf-tabs { gap: 4px; margin: 0; padding-right: 0; }
+  body.touch .panel-card .cf-fletch .cf-tab { padding: 3px 6px; }
+  body.touch .panel-card .cf-fletch .cf-tab b { font-size: 8px; letter-spacing: 0; }
+  body.touch .panel-card .cf-fletch .cf-tab small { margin-top: 1px; font-size: 10px; }
+  body.touch .panel-card .cf-smelt .cf-stock { gap: 4px; }
+  body.touch .panel-card .cf-smelt .cf-stock .cf-chip { width: 50px; padding: 2px 2px 3px; }
+  body.touch .panel-card .cf-smelt .cf-stock .cf-chip b { font-size: 9px; }
+  body.touch .panel-card .cf-smelt .cf-stock .cf-chip em { font-size: 10px; }
+  body.touch .panel-card :is(.cf-smelt, .cf-fletch) .cf-types { gap: 4px; padding: 2px 2px 4px; }
+  body.touch .panel-card :is(.cf-smelt, .cf-fletch) .cf-type { width: 66px; padding: 2px 2px 3px; }
+  body.touch .panel-card :is(.cf-smelt, .cf-fletch) .cf-type b { margin-top: 1px; font-size: 10px; }
+  body.touch .panel-card :is(.cf-smelt, .cf-fletch) .cf-type small.cf-sub { margin-top: 0; font-size: 9px; }
+  body.touch .panel-card :is(.cf-smelt, .cf-fletch) .cf-type .cf-dot { font-size: 9px; }
+  body.touch .panel-card .cf-fletch .cf-grid { gap: 4px; }
+  body.touch .panel-card .cf-fletch .cf-shelf, body.touch .panel-card .cf-fletch .cf-bows { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); }
+  body.touch .panel-card .cf-fletch .cf-card { padding: 3px 3px 4px; gap: 1px; }
+  body.touch .panel-card .cf-fletch .cf-card b { font-size: 11px; }
+  body.touch .panel-card .cf-fletch .cf-card small { font-size: 10px; }
+  body.touch .panel-card .cf-fletch .cf-state { margin-top: 1px; padding: 1px 5px; font-size: 10px; }
+  body.touch .panel-card .cf-fletch .cf-woods { gap: 4px; }
+  body.touch .panel-card .cf-fletch .cf-wood { gap: 4px; padding: 2px 6px 2px 2px; }
+  body.touch .panel-card .cf-fletch .cf-wood-img { width: 32px; height: 32px; }
+  body.touch .panel-card .cf-fletch .cf-wood span { font-size: 11px; }
+  body.touch .panel-card .cf-fletch .cf-wood small { font-size: 10px; }
+  body.touch .panel-card :is(.cf-smelt, .cf-fletch) .cf-detail { gap: 6px; padding: 6px; }
+  body.touch .panel-card :is(.cf-smelt, .cf-fletch) .cf-info h3 { margin: 0 0 4px; font-size: 11px; }
+  body.touch .panel-card :is(.cf-smelt, .cf-fletch) .cf-view { max-height: 24vh; }
+  body.touch .panel-card :is(.cf-smelt, .cf-fletch) .cf-info h4 { margin: 4px 0 2px; font-size: 8px; }
+  body.touch .panel-card :is(.cf-smelt, .cf-fletch) .cf-desc { margin: 2px 0; font-size: 12px; }
+  body.touch .panel-card :is(.cf-smelt, .cf-fletch) :is(.cf-flow, .cf-recipe) { gap: 4px; }
+  body.touch .panel-card :is(.cf-smelt, .cf-fletch) :is(.cf-flow, .cf-recipe) .cf-chip { flex-direction: row; gap: 3px; width: auto; padding: 2px 6px 2px 2px; }
+  body.touch .panel-card :is(.cf-smelt, .cf-fletch) :is(.cf-flow, .cf-recipe) .cf-chip-img { flex: none; width: 30px; }
+  body.touch .panel-card :is(.cf-smelt, .cf-fletch) :is(.cf-flow, .cf-recipe) .cf-chip b { margin: 0; font-size: 10px; }
+  body.touch .panel-card :is(.cf-smelt, .cf-fletch) :is(.cf-flow, .cf-recipe) .cf-chip em { margin: 0; font-size: 11px; }
+  body.touch .panel-card :is(.cf-smelt, .cf-fletch) :is(.cf-plus, .cf-arrow) { font-size: 16px; }
+  body.touch .panel-card .cf-fletch .cf-filters { gap: 4px; padding: 4px; }
+  body.touch .panel-card .cf-fletch .cf-filter { flex: 1 1 0; gap: 0; }
+  body.touch .panel-card .cf-fletch .cf-filter small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  body.touch .panel-card .cf-fletch .cf-filter select { min-height: 30px; padding: 2px 6px; font-size: 12px; }
+  body.touch .panel-card .cf-fletch .cf-empty { padding: 6px 8px; font-size: 12px; }
+  body.touch .panel-card .cf-fletch .cf-empty button { min-height: 32px; height: auto; padding: 4px 12px; flex: none; }
+  body.touch .panel-card .cf-fletch .cf-type-img, body.touch .panel-card .cf-fletch .cf-shelf .cf-card-img { aspect-ratio: 2 / 1; }
+  body.touch .panel-card .cf-smelt .cf-stock .cf-chip { flex-direction: row; gap: 3px; width: auto; padding: 2px 6px 2px 2px; }
+  body.touch .panel-card .cf-smelt .cf-stock .cf-chip-img { flex: none; width: 26px; }
+  body.touch .panel-card .cf-smelt .cf-stock .cf-chip b { margin: 0; white-space: nowrap; }
+  body.touch .panel-card .cf-smelt .cf-stock .cf-chip em { margin: 0; }
+  /* The buttons sit after what they use, not on top of it. */
+  body.touch .panel-card :is(.cf-smelt, .cf-fletch) .cf-detail .cf-acts { position: static; margin: 6px 0 0; padding: 0; background: none; }
+}
+@media (max-height: 520px) {
+  body.touch .panel-card :is(.cf-smelt, .cf-fletch) .cf-view { max-height: 30vh; }
+  body.touch .panel-card .cf-smelt .cf-stock .cf-chip { flex-direction: row; gap: 3px; width: auto; padding: 2px 6px 2px 2px; }
+  body.touch .panel-card .cf-smelt .cf-stock .cf-chip-img { flex: none; width: 26px; }
+  body.touch .panel-card .cf-smelt .cf-stock .cf-chip b { margin: 0; white-space: nowrap; }
+  body.touch .panel-card .cf-smelt .cf-stock .cf-chip em { margin: 0; }
+  body.touch .panel-card :is(.cf-smelt, .cf-fletch) .cf-type { width: 60px; }
+  body.touch .panel-card :is(.cf-smelt, .cf-fletch) .cf-type-img { aspect-ratio: 4 / 3; }
+  body.touch .panel-card .cf-fletch .cf-type-img, body.touch .panel-card .cf-fletch .cf-shelf .cf-card-img { aspect-ratio: 2 / 1; }
+  body.touch .panel-card .cf-fletch .cf-wood-img { width: 26px; height: 26px; }
+  body.touch .panel-card .cf-fletch .cf-wood span { line-height: 1.05; }
+  /* Narrow phones on their side keep the view beside the recipe, and the bow list beside its detail. */
+  body.touch .panel-card .cf-smelt .cf-smelt-detail, body.touch .panel-card .cf-fletch > .cf-detail { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); }
+  body.touch .panel-card .cf-fletch .cf-main { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  body.touch .panel-card .cf-fletch .cf-listcol { max-height: max(150px, calc(100dvh - 200px)); }
+  body.touch .panel-card .cf-fletch .cf-shelf { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); }
+}
