@@ -155,6 +155,15 @@ export class Gathering {
         }
       }
     }
+    // A lit campfire: F opens the Cooking window beside it.
+    for (const f of this.fires) {
+      if (f.life < 2) continue;
+      const d = Math.hypot(f.x - P.x, f.z - P.z);
+      if (d < 2.6 && d < bd) {
+        bd = d;
+        best = { kind: 'fire', fire: f, x: f.x, y: f.y + 1.6, z: f.z };
+      }
+    }
     const onDock = w.onDock(P.x, P.z, 0.5);
     for (const s of w.fishSpots || []) {
       if (s.ready === false || (s.site === 'charter' && w.den !== w.fishingCharter)) continue;
@@ -189,6 +198,7 @@ export class Gathering {
       if (!bestHatchet(pr)) return `${tree.name} tree<small>Needs a hatchet</small>`;
       return `${tree.name} tree<small>${ok ? 'F · chop' : `Needs Woodcutting Lv ${tree.level}`}</small>`;
     }
+    if (t.kind === 'fire') return 'Campfire<small>F · cook</small>';
     const line = spotLine(t.node.catches, pr.level('fishing'), (id) => FISH[id], (fish) => this.canUseFishingTool(fish));
     return `${t.node.title}<small>${line.text}</small>`;
   }
@@ -216,6 +226,10 @@ export class Gathering {
     const p = g.player;
     if (!t || p.dead || this.session) return false;
     if (['roll', 'stagger', 'attack', 'use', 'dead'].includes(p.state)) return false;
+    if (t.kind === 'fire') {
+      g.openCooking?.();
+      return true;
+    }
     const pr = g.progress;
     let spec;
     if (t.kind === 'mine') {
@@ -923,8 +937,8 @@ export class Gathering {
     return null;
   }
 
-  /** Cook a raw fish on the nearest campfire. Keeps going until the fish, or the fire, runs out. */
-  cook(id) {
+  /** Cook a raw fish on the nearest campfire. Keeps going until `count` are done, or the fish or the fire runs out. */
+  cook(id, count = Infinity) {
     const g = this.game;
     const p = g.player;
     const fish = FISH[id];
@@ -963,6 +977,7 @@ export class Gathering {
       prevU: 0,
       phase: 'work',
       t: 0,
+      left: Math.max(1, count),
     };
     p.setHeld(null);
     p.beginGather('cook', stand.x, stand.z, stand.face);
@@ -998,6 +1013,7 @@ export class Gathering {
       this.cancel(true);
       return;
     }
+    s.left -= 1;
     const burnt = Math.random() < burnChance(fish, lvl);
     const made = burnt ? burntGoodId(fish.id) : fish.cooked;
     const added = this.bagGood(made, 1, s.fire.x, s.fire.y + 0.6, s.fire.z);
@@ -1019,7 +1035,7 @@ export class Gathering {
       g.mmo?.sendGatherFx?.('cook', { id: made, b: burnt ? 1 : 0 });
     } else gatherSound(g.audio, burnt ? 'burnt' : 'cooked');
     g.bagDirty = true;
-    if (g.progress.good(s.raw) < 1) this.cancel(true);
+    if (g.progress.good(s.raw) < 1 || s.left <= 0) this.cancel(true);
   }
 
   /* -------------------------------- fishing -------------------------------- */
