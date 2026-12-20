@@ -6105,3 +6105,10 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - World 1 Render deploy `dep-dcjv35gm7kps73bii620` (manual, shared `src/data` changed): live; `/healthz` build `e5dbaafbe1e1`.
 - No database migration or edge function change.
 - Not checked after release: monstergate.online itself (not reachable from this session), real devices.
+
+## 2026-12-20 — The Low graphics pop-up no longer calls a background unload a crash
+- Report: the "Monster Gate restarted on this device … ran out of memory" pop-up came up on the owner's desktop PC, which had not run out of memory.
+- Cause: the pop-up (PR #707) fires whenever the tab's play mark survives to the next load, and the mark is cleared only on `pagehide`. Chrome's Memory Saver unloads a background tab without a `pagehide` and reloads it later; a browser closed with the game in the background restores the tab with its sessionStorage. Both left the mark behind and were taken for a crash. World 1's log had no play-restart note from a Windows PC (the note is sent only after the pop-up is answered).
+- Change (`src/systems/playRun.js`, `src/main.js`): the mark records whether the page is hidden (updated on `visibilitychange`); `restartCause` names a restart `discarded` (`document.wasDiscarded`), `background` (the page was hidden when it ended) or `crash`; only a crash offers Low graphics. A page restored from the back/forward cache marks itself again. The play-restart note now carries `cause` and the navigation type, so the next unexplained one can be told apart.
+- Not covered: a duplicated tab copies the running tab's sessionStorage and can still show the pop-up once.
+- Verification: `npm test` 2366/2366 pass; `npm run build` ok; `node server/scripts/smoke.mjs` ok; browser check `agent-logs/restart-prompt/check.mjs` on the dev server's `/play/`: a mark left by a visible page shows the pop-up, a mark left by a hidden page does not, no mark shows nothing, no page errors (`agent-logs/restart-prompt/log.txt`, `visible-crash.png`). Not checked in a browser: the mark flipping to hidden on a real tab switch (headless Chromium does not hide pages); covered by the unit test.
