@@ -6102,3 +6102,6 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - Tested da889cf018c531b32116daf674ce1872e0e7e2ef. Added melee and ranged enemies to Ashfang, Emberjaw and Sandtusk. Existing posts, material rewards and server authority retained.
 - Local production build, 107 client tests available in the checkout, 8 server orc tests, two-client smoke, WebGL preview, movement, roll, attack and village quest passed. Full GitHub checks pending at handoff. No production deploy.
 - Reflection after reviewing recent failures. Before reusing a partial checkout, check the hashes of boot imports against the same commit and stage any replacements before starting Vite. Verify by booting a fresh local guest.
+
+## 2026-12-20 — PR #727 hunt coverage
+- Updated Sandtusk and ash-camp kill lists, quest minimum levels and ledger display names. Kept step IDs and counts. All 11 quest-integrity checks passed locally. Recheck full CI before merging.

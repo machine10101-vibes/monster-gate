@@ -2668,3 +2668,6 @@ Improvement proposal: add a repository snapshot materialization command to the t
 ## 2026-12-20 14:41 UTC — Casindora raiders, local verification
 - Iteration 1. Browser boot reported `TypeError: Showcase.liteTour is not a function`. The recovered checkout had a stale showcase module. Restored the matching main.js and showcase.js from 4ed0276. Vite reloaded during the copy and reported `Failed to parse source for import analysis`. Restarted with complete files to avoid partial reads.
 - Iteration 2. Clean boot on High passed, including walking, roll, attack and Mira's quest. No showcase or boot changes in this PR.
+
+## 2026-12-20 14:50 UTC — Casindora raiders, iteration 3
+- World 1 run 50639027675 failed with `some quest hunts darkelfscout`. The partial checkout omitted tests/quest-integrity.test.js and the first change missed the campaign hunt. The restored test initially reported ERR_MODULE_NOT_FOUND for questActs.js. Restored quest modules and added both types to the existing Act 9 and ash-camp steps. All 11 quest-integrity tests passed locally.

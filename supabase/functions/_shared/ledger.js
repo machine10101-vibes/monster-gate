@@ -66,6 +66,8 @@ export const CREATURES = {
   orcscout: 'Orc Scout',
   orcwarrior: 'Orc Warrior',
   orcwarlock: 'Orc Warlock',
+  darkelfscout: 'Dark Elf Scout',
+  darkdwarfcannoneer: 'Dark Dwarf Cannoneer',
   darksycledragon: 'Darksycle Dragon',
   snowyeti: 'Ravenous Snow Yeti',
   demonknight: 'Demon Knight',
