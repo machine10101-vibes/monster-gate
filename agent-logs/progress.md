@@ -6083,3 +6083,8 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - World 1 Render deploy `dep-dcjtrkl9el5s73asbiqg` (manual trigger, built main at `1a3aa08`, which added only the migration file renames #722/#723): live; `/healthz` `{"ok":true,"build":"1a3aa08d0055"}`. Pages for `1a3aa08` (run 50594055187) and World 1 verification (50594055096) passed; `version.json` `{"build":"1a3aa08"}`.
 - No edge function change.
 - Not checked after release: a real slot_limit join on live World 1 (no account in that state was used), monstergate.online itself (not reachable from this session), real devices.
+
+## 2026-12-20 — Casindora raiders, PR #727
+- Tested da889cf018c531b32116daf674ce1872e0e7e2ef. Added melee and ranged enemies to Ashfang, Emberjaw and Sandtusk. Existing posts, material rewards and server authority retained.
+- Local production build, 107 client tests available in the checkout, 8 server orc tests, two-client smoke, WebGL preview, movement, roll, attack and village quest passed. Full GitHub checks pending at handoff. No production deploy.
+- Reflection after reviewing recent failures. Before reusing a partial checkout, check the hashes of boot imports against the same commit and stage any replacements before starting Vite. Verify by booting a fresh local guest.
