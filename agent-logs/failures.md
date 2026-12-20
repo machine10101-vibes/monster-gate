@@ -2686,3 +2686,6 @@ Improvement proposal: add a repository snapshot materialization command to the t
 
 ## 2026-12-20 21:19 UTC — Casindora visual revision, PR #727
 - Art review rejected the four coarse box models. Their independent 0.04 grid missed the orc sculpting and equipment detail. Rebuilt all four with the warband painters. The first lineup showed facial hair hiding dwarf eyes and a loose grip. Lowered the beard and adjusted both elbows and the weapon mounts. Inspected the revised WebGL lineup with the Scout as reference.
+
+## 2026-12-20 22:40 UTC — Casindora camp guards, PR #727
+- Visual check found the hammer obscured the dwarf's face and the shared casting pose retained green warlock light. Moved the grip out, lifted the hammer through the windup, gave the Mage a violet charge and inspected both poses in WebGL. No test failures.

@@ -68,7 +68,8 @@ test('Casindora raiders have roaming posts and ranged fire can be dodged', async
   const { OVERWORLD_POSTS } = await import('../overworld-posts.js');
   const { ROAM_SPOTS } = await import('../roam-spots.js');
   for (const camp of ['cas-ashfang', 'cas-emberjaw', 'cas-sandtusk']) {
-    for (const type of ['darkelfscout', 'darkdwarfcannoneer', 'darkelfrogue', 'darkdwarfhunter']) {
+    const guard = camp === 'cas-emberjaw' ? 'darkelfmage' : 'darkdwarfwarrior';
+    for (const type of [guard, 'darkelfscout', 'darkdwarfcannoneer', 'darkelfrogue', 'darkdwarfhunter']) {
       const i = OVERWORLD_POSTS[camp].findIndex(post => post[0] === type);
       assert.ok(i >= 0);
       // Emberjaw's two central sentries have no sampled patrol routes.
@@ -76,7 +77,7 @@ test('Casindora raiders have roaming posts and ranged fire can be dodged', async
       assert.ok(ROAM_SPOTS['wild_' + camp + '_' + type + '_' + i]);
     }
   }
-  for (const ranged of ['darkdwarfcannoneer', 'darkdwarfhunter']) for (const dodge of [true, false]) {
+  for (const ranged of ['darkdwarfcannoneer', 'darkdwarfhunter', 'darkelfmage']) for (const dodge of [true, false]) {
     const { srv, ws, monster, hunter, tick } = await untilThrow(ranged);
     try {
       assert.deepEqual(monsterView(monster).aim, [79, 4.2, 72]);

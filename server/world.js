@@ -2233,7 +2233,7 @@ export class World {
       // Grandiose bites from the water: his jaws reach far past his body's centre, and he never leaves his pool.
       const swimmer = monster.type === 'grandiose';
       // The Orc Warlock throws fel bolts: it stops at bolt range and strikes from there.
-      const bolt = monster.type === 'orcwarlock' || monster.type === 'darkdwarfcannoneer' || monster.type === 'darkdwarfhunter';
+      const bolt = monster.type === 'orcwarlock' || monster.type === 'darkelfmage' || monster.type === 'darkdwarfcannoneer' || monster.type === 'darkdwarfhunter';
       const reach = swimmer ? TIDE_DEN.biteReach + 2.6 * TIDE_DEN.scale : bolt ? FEL_BOLT.reach : 2.5;
       const motion = motionProfile(monster);
       const toTarget = target ? Math.atan2(dx, dz) : monster.yaw || 0;

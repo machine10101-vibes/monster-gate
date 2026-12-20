@@ -321,6 +321,7 @@ const STYLES = {
   gravefire: { core: 0xe6fff0, c1: 0x3cff8a, size: 2.4, trail: [0x2ad874, 0.5, 0.36], sparks: [0xc8ffd8, 0x3cff8a, 0x14a85a], rate: 55, smoke: true, smokeCol: 0x9ad8bc, light: 0x3cff8a, coreSize: 0.32 },
   // An Orc Warlock's fel bolt: a knot of sickly green fire trailing black smoke.
   cannonball: { core: 0x332b2b, c1: 0xff8924, size: 1.8, trail: [0xe88037, 0.38, 0.24], sparks: FIRE, rate: 32, smoke: true, smokeCol: 0x483833, light: 0xff8424, coreSize: 0.4 },
+  moonbolt: { core: 0xffedff, c1: 0xcc84ff, size: 2.4, trail: [0x8d45ea, 0.46, 0.34], sparks: [0xcc84ff, 0xffedff], rate: 46, light: 0xc584ff, coreSize: 0.34 },
   felbolt: { core: 0xdcffb4, c1: 0x5ee82c, size: 2.4, trail: [0x3cc624, 0.5, 0.34], sparks: FEL, rate: 58, smoke: true, smokeCol: 0x1c2a14, light: 0x5ee82c, coreSize: 0.34 },
   // Velthra's staff and wand: a lobbed bead of glowing amber sap trailing pollen.
   sapbolt: { core: 0xfff6c8, c1: 0xffa21e, size: 2.5, trail: [0xffc23a, 0.6, 0.32], sparks: SAP, rate: 64, light: 0xffb02a, coreSize: 0.38 },
@@ -569,6 +570,11 @@ export function endProjectile(game, p, ground) {
       vfx.glow(x, y, z, 0x3cff8a, 2, 0.3, { grow: 0.45, gain: 0.6 });
       vfx.sparks(x, y, z, [0xc8ffd8, 0x3cff8a, 0x14a85a], 10, 4, 0.08, 0.45, -2);
       vfx.ring(x, y, z, { axis: 'cam', color: 0x3cff8a, r0: 0.1, r1: 0.95, life: 0.24, thick: 0.12 });
+      break;
+    case 'moonbolt':
+      vfx.glow(x, y, z, 0xcc84ff, 2.2, 0.25);
+      vfx.sparks(x, y, z, [0x8d45ea, 0xffedff], 16, 5, 0.08, 0.45, 4);
+      vfx.ring(x, y, z, { axis: 'cam', color: 0xcc84ff, r0: 0.1, r1: 1, life: 0.24, thick: 0.12 });
       break;
     case 'felbolt':
       vfx.glow(x, y, z, 0xdcffb4, 1.3, 0.14, { grow: 0.5 });

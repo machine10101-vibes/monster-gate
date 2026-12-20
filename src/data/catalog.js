@@ -147,6 +147,14 @@ export const DROPS = {
     { id: 'essence_faint', chance: 0.5, qty: [1, 2], rate: 'Common' },
     { id: 'essence_lesser', chance: 0.08, qty: [1, 1], rate: 'Rare' },
   ],
+  darkelfmage: [
+    { id: 'essence_faint', chance: 0.55, qty: [1, 2], rate: 'Common' },
+    { id: 'essence_lesser', chance: 0.12, qty: [1, 1], rate: 'Rare' },
+  ],
+  darkdwarfwarrior: [
+    { id: 'coal', chance: 0.55, qty: [1, 2], rate: 'Common' },
+    { id: 'iron_bar', chance: 0.15, qty: [1, 1], rate: 'Rare' },
+  ],
   darkelfrogue: [
     { id: 'essence_faint', chance: 0.5, qty: [1, 2], rate: 'Common' },
     { id: 'essence_lesser', chance: 0.08, qty: [1, 1], rate: 'Rare' },
@@ -464,6 +472,14 @@ export const MONSTERS = [
   {
     id: 'darkelfscout', name: 'Dark Elf Scout', level: 6, temper: 'Cunning', style: 'Melee', habitat: 'Ashfang, Emberjaw and Sandtusk camps in Casindora',
     desc: 'A silver-haired scout in a violet cloak. Watch the jade edge of the blade rise and dodge sideways before the downward cut.',
+  },
+  {
+    id: 'darkelfmage', name: 'Dark Elf Mage', level: 8, temper: 'Cunning', style: 'Ranged', habitat: 'Emberjaw Camp in Casindora',
+    desc: 'A silver-haired spellcaster with a crescent staff. Step sideways when the violet light gathers in the open palm.',
+  },
+  {
+    id: 'darkdwarfwarrior', name: 'Dark Dwarf Warrior', level: 8, temper: 'Mean', style: 'Melee', habitat: 'Ashfang and Sandtusk camps in Casindora',
+    desc: 'A red-crested veteran in riveted plate. Dodge the overhead hammer blow and strike while the warrior recovers.',
   },
   {
     id: 'darkelfrogue', name: 'Dark Elf Rogue', level: 7, temper: 'Cunning', style: 'Melee', habitat: 'Ashfang, Emberjaw and Sandtusk camps in Casindora',

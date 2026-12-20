@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { warband } from './orc.js';
+import { warband, GRIP } from './orc.js';
 import { lit } from './sculptKit.js';
 
 const { U, kit, slab, mesh, tone, IRON, BRASS, RED, FUR, LEATHER, WOOD } = warband;
@@ -20,10 +20,10 @@ const shade = (pal, level) => (x, y, z, dx, dy) => tone(pal, level + dy * 0.85, 
 const line = (m, a, b, r, c) => tube(m, [a, b], r, r, c);
 
 // The head pivot is (18, 1, 16), with positive Z facing the player.
-function face({ dwarf, rogue, hunter, gem }) {
+function face({ dwarf, rogue, hunter, mage, warrior, gem }) {
   let m = newModel(38, 36, 36);
   const skin = dwarf ? shale : ash;
-  const hair = dwarf ? (hunter ? sable : rust) : silver;
+  const hair = dwarf ? (warrior ? silver : hunter ? sable : rust) : silver;
   const w = dwarf ? 9 : 7;
   slab(m, 18, 10, 16, w, 9, 7.3, shade(skin, 2.9), 2.5);
   slab(m, 18, 5.6, 18.3, w - 1.6, 4.8, 5.2, shade(skin, 2.3), 2.6);
@@ -89,7 +89,18 @@ function face({ dwarf, rogue, hunter, gem }) {
         tube(m, [[18 + s * 8, 22, 15], [18 + s * 12, 24, 14], [18 + s * 13, 29, 11]], 2.4, 0.28, t => t < 0.25 ? BRASS[2] : IRON[t < 0.7 ? 1 : 2]);
       }
     }
-    if (hunter) {
+    if (warrior) {
+      // A swept oxblood crest and broad hinged cheek plates.
+      for (let i = 0; i < 8; i++) {
+        tube(m, [[18, 28, 20 - i], [18, 35 - i * 0.35, 18 - i], [18, 36 - i, 9 - i]],
+          2.2, 0.5, t => RED[t < 0.3 ? 0 : 1 + i % 3]);
+      }
+      for (const s of sides) {
+        slab(m, 18 + s * 7, 17, 22, 2, 4, 2.4, shade(IRON, 1.45));
+        line(m, [18 + s * 6, 20, 24], [18 + s * 6, 14, 24], 0.61, BRASS[2]);
+      }
+      line(m, [18, 20, 25], [18, 30, 19], 1.3, BRASS[2]);
+    } else if (hunter) {
       for (let i = 0; i < 3; i++)
         tube(m, [[10, 23, 14], [6, 28, 10 + i], [4 + i * 2, 31 + i * 2, 4]], 1.58, 0.25, t => t > 0.6 ? FUR[5] : FUR[2 + i]);
     } else {
@@ -123,10 +134,19 @@ function face({ dwarf, rogue, hunter, gem }) {
       blob(m, 18, 14, 26, 1, 1.4, 0.7, gem);
     } else {
       line(m, [15, 5, 23.5], [21, 5, 23.5], 0.48, soot);
-      for (let i = -2; i <= 2; i++) {
-        tube(m, [[18 + i, 19, 14], [18 + i, 24, 10], [18 + i * 2, 22, 5], [18 + i * 2, 12, 1]], 1.9, 0.3, silver[2 + Math.abs(i)]);
+      if (mage) {
+        for (const s of sides) {
+          tube(m, [[18, 14, 24], [18 + s * 7, 17, 21], [18 + s * 10, 25, 13]], 1.7, 0.4, BRASS[2]);
+          tube(m, [[18 + s * 5, 16, 22], [18 + s * 4, 20, 22], [18, 24, 20]], 1, 0.4, BRASS[3]);
+          tube(m, [[18 + s * 5, 18, 12], [18 + s * 7, 11, 8], [18 + s * 6, 1, 6]], 3, 1, silver[3]);
+        }
+        blob(m, 18, 18, 24, 1.8, 3.6, 1.3, lit(gem));
+      } else {
+        for (let i = -2; i <= 2; i++) {
+          tube(m, [[18 + i, 19, 14], [18 + i, 24, 10], [18 + i * 2, 22, 5], [18 + i * 2, 12, 1]], 1.9, 0.3, silver[2 + Math.abs(i)]);
+        }
+        slab(m, 18, 21.5, 12.5, 3.8, 1.3, 3.4, shade(BRASS, 2));
       }
-      slab(m, 18, 21.5, 12.5, 3.8, 1.3, 3.4, shade(BRASS, 2));
       for (const s of sides) line(m, [18, 12.8, 24], [18 + 7 * s, 15, 20], 0.78, IRON[2]);
       blob(m, 18, 13.4, 24.7, 1.1, 1.6, 0.7, gem);
     }
@@ -206,18 +226,52 @@ function rangedWeapon({ hunter, gem }, upper, mat) {
   upper.add(gun);
 }
 
+const arcane = [0x4d2384, 0x8d45ea, 0xcc84ff, 0xffedff];
+
+function moonStaff() {
+  const m = newModel(24, 68, 16);
+  line(m, [12, 2, 8], [12, 50, 8], 1.35, IRON[1]);
+  for (const y of [3, 14, 28, 39, 45, 48]) blob(m, 12, y, 8, 2, 1.2, 2, shade(BRASS, 2));
+  for (const s of sides) {
+    tube(m, [[12, 47, 8], [12 + s * 7, 51, 8], [12 + s * 8, 57, 8], [12 + s * 4, 64, 8]],
+      2, 0.3, t => BRASS[t < 0.35 ? 1 : t < 0.74 ? 2 : 3]);
+    tube(m, [[12 + s * 2, 49, 9], [12 + s * 6, 53, 9], [12 + s * 6, 58, 9]], 0.95, 0.25, lit(arcane[1]));
+  }
+  for (const s of sides) tube(m, [[12, 56, 8], [12, 56 + s * 6, 8]], 3.45, 0.25, t => lit(arcane[t < 0.36 ? 2 : 1]));
+  line(m, [12, 54, 11], [12, 58, 11], 0.65, lit(arcane[3]));
+  return m;
+}
+
+function runeHammer() {
+  const m = newModel(18, 44, 32);
+  line(m, [9, 2, 16], [9, 38, 16], 1.7, WOOD[2]);
+  for (const y of [3, 14, 22, 28]) blob(m, 9, y, 16, 2.3, 1.25, 2.3, shade(BRASS, 1.8));
+  slab(m, 9, 35, 16, 5, 5.8, 11, shade(IRON, 1.25), 4);
+  for (const s of sides) {
+    slab(m, 9, 35, 16 + s * 8, 5.65, 6.5, 1.2, shade(BRASS, 1.8));
+    slab(m, 9, 35, 16 + s * 11, 6.3, 6.8, 2.2, shade(IRON, 1.8), 4);
+    const x = 9 + 5 * s;
+    tube(m, [[x, 30, 16], [x, 35, 12], [x, 40, 16], [x, 35, 20], [x, 30, 16]], 0.85, 0.85, BRASS[2]);
+    line(m, [x, 33, 16], [x, 37, 16], 0.95, lit(0xff6932));
+  }
+  return m;
+}
+
 // Reuse the same hammered metal, fur and strap painters as the orcs.
 // Replace only the dye and sleeve colours, preserving voxel flags and shading.
 function raider(kind, cloth, gem) {
   const hunter = kind === 'darkdwarfhunter';
   const rogue = kind === 'darkelfrogue';
   const dwarf = kind.startsWith('darkdwarf');
-  const spec = { dwarf, hunter, rogue, gem };
-  const gear = hunter || kind === 'darkelfscout' ? warband.light : warband.heavy;
+  const mage = kind === 'darkelfmage';
+  const warrior = kind === 'darkdwarfwarrior';
+  const spec = { dwarf, hunter, rogue, mage, warrior, gem };
+  const gear = mage ? warband.caster : hunter || kind === 'darkelfscout' ? warband.light : warband.heavy;
   const dyes = new Map();
   for (const [from, to] of [[RED, cloth], [FUR, dwarf ? FUR : silver]]) {
     from.forEach((c, i) => dyes.set(c, to[Math.min(i, to.length - 1)]));
   }
+  if (mage) warband.FEL.forEach((c, i) => dyes.set(c, arcane[i]));
   const fabric = rogue ? [0x12101c, 0x201729, 0x2e2539, 0x413349, 0x61465b, 0x776080]
     : dwarf ? shale : ash;
   function dye(m) {
@@ -267,11 +321,18 @@ function raider(kind, cloth, gem) {
       slab(m, 16, 2.2, 23, 5.9, 2.2, 4.3, shade(IRON, 1.4));
       return m;
     },
-    equip(upper, elbow, side, mat) {
-      if (dwarf) {
-        if (side > 0) rangedWeapon(spec, upper, mat);
-      } else if (rogue || side > 0) blade(spec, elbow, mat);
-    },
+    ...(mage ? {
+      hand: ['orcHand', moonStaff, { x: 12, y: 22, z: 8 }, GRIP.warlock],
+      orb: true, orbPalette: arcane,
+    } : warrior ? {
+      hand: ['orcHand', runeHammer, { x: 9, y: 9, z: 16 }, { turn: [0, 0, 0], wrist: GRIP.warrior.wrist }],
+    } : {
+      equip(upper, elbow, side, mat) {
+        if (dwarf) {
+          if (side > 0) rangedWeapon(spec, upper, mat);
+        } else if (rogue || side > 0) blade(spec, elbow, mat);
+      },
+    }),
   });
   return () => {
     const model = build();
@@ -289,7 +350,13 @@ function raider(kind, cloth, gem) {
       arm.rotation.x = side === 'L' && !rogue ? 0.06 : -0.3;
       p['elbow' + side].rotation.x = rogue ? -0.5 : -0.35;
     }
-    if (dwarf) {
+    if (mage) p.orb.position.set(0, -15 * U, 8 * U);
+    if (mage || warrior) {
+      p.armR.rotation.set(warrior ? -0.4 : -0.12, 0, warrior ? 0.29 : 0.1);
+      p.elbowR.rotation.x = warrior ? -1 : -0.95;
+      p.armL.rotation.z = 0.1;
+      p.elbowL.rotation.x = warrior ? -0.28 : -0.5;
+    } else if (dwarf) {
       p.armL.rotation.set(dwarfGrip.armL, 0, dwarfGrip.armLZ);
       p.armR.rotation.set(dwarfGrip.chop, 0, dwarfGrip.chopZ);
       p.elbowL.rotation.set(dwarfGrip.flexL, 0, 0.25);
@@ -303,3 +370,5 @@ export const buildDarkElfScout = raider('darkelfscout', violet, 0x57ffde);
 export const buildDarkElfRogue = raider('darkelfrogue', wine, 0xd696ff);
 export const buildDarkDwarfCannoneer = raider('darkdwarfcannoneer', rust, 0xff9f23);
 export const buildDarkDwarfHunter = raider('darkdwarfhunter', pine, 0x9cfc8a);
+export const buildDarkElfMage = raider('darkelfmage', violet, arcane[2]);
+export const buildDarkDwarfWarrior = raider('darkdwarfwarrior', RED, 0xff7934);

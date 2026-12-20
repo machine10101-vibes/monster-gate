@@ -1202,9 +1202,9 @@ function paintStaff() {
 }
 
 /** The fel fire the warlock gathers in its free hand before it throws a bolt (shown only while it casts). */
-function paintOrb() {
+function paintOrb(palette = FEL) {
   const M = newModel(8, 8, 8);
-  blob(M, 4, 4, 4, 2.2, 2.2, 2.2, (x, y, z, dx, dy, dz) => lit(FEL[dx * dx + dy * dy + dz * dz < 0.3 ? 3 : 2]), 70, 0.35);
+  blob(M, 4, 4, 4, 2.2, 2.2, 2.2, (x, y, z, dx, dy, dz) => lit(palette[dx * dx + dy * dy + dz * dz < 0.3 ? 3 : 2]), 70, 0.35);
   return M;
 }
 
@@ -1300,7 +1300,7 @@ function assemble(o) {
       const orb = new THREE.Group();
       orb.name = 'castOrb';
       orb.position.set(0, -(ARM.elbow - 2) * U, 4.4 * U);
-      orb.add(mesh(paintOrb(), 4, 4, 4, mat));
+      orb.add(mesh(paintOrb(o.orbPalette), 4, 4, 4, mat));
       orb.scale.setScalar(0.001);
       orb.visible = false;
       elbow.add(orb);
@@ -1388,7 +1388,7 @@ export function buildOrcWarlock() {
 // joint splits, ambient occlusion and per-instance damage material.
 export const warband = {
   U, kit, slab, mesh, tone, IRON, BRASS, RED, FUR, LEATHER, WOOD,
-  light: KINDS.scout, heavy: KINDS.warrior,
+  light: KINDS.scout, heavy: KINDS.warrior, caster: KINDS.warlock, FEL,
   create(painters) {
     let source;
     return () => {

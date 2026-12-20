@@ -1,4 +1,4 @@
-import { buildDarkElfScout, buildDarkDwarfCannoneer, buildDarkElfRogue, buildDarkDwarfHunter, dwarfGrip } from './darkRaiders.js';
+import { buildDarkElfScout, buildDarkDwarfCannoneer, buildDarkElfRogue, buildDarkDwarfHunter, buildDarkElfMage, buildDarkDwarfWarrior, dwarfGrip } from './darkRaiders.js';
 import { TIDE_DEN, inGrandiosePool } from '../data/tideDen.js';
 import { worldClockSynced, worldMs } from '../world/worldClock.js';
 import * as THREE from 'three';
@@ -63,7 +63,7 @@ const isBudge = (type) => type === 'budgedragon' || type === 'lavabudgedragon' |
 /** The Ravenous Snow Yeti King is a Snow Yeti grown huge: the same brain, body and death. */
 const isYeti = (type) => type === 'snowyeti' || type === 'yetiking';
 /** The raider-camp orcs: the scout, the warrior and the warlock share one body (src/entities/orc.js). */
-const CAMP_TYPES = new Set(['orcscout', 'orcwarrior', 'orcwarlock', 'darkelfscout', 'darkdwarfcannoneer', 'darkelfrogue', 'darkdwarfhunter']);
+const CAMP_TYPES = new Set(['orcscout', 'orcwarrior', 'orcwarlock', 'darkelfscout', 'darkdwarfcannoneer', 'darkelfrogue', 'darkdwarfhunter', 'darkelfmage', 'darkdwarfwarrior']);
 const isCampFighter = (type) => CAMP_TYPES.has(type);
 /**
  * The melee orcs' fight, in solo play: how fast they amble, where they stop and start the swing, the marked line, the
@@ -74,6 +74,7 @@ const ORC_MELEE = {
   darkelfscout: { wander: 1.4, stop: 1.5, start: 2.4, tele: [1.1, 2.7], wind: 0.42, hit: [0.1, 0.22], reach: 1.2, knock: 4, strike: 0.4, rest: 0.35, cd: [0.7, 0.3], tone: [230, 120] },
   darkelfrogue: { wander: 1.4, stop: 1.5, start: 2.4, tele: [1.1, 2.7], wind: 0.34, hit: [0.1, 0.22], reach: 1.2, knock: 4, strike: 0.4, rest: 0.35, cd: [0.55, 0.25], tone: [230, 120] },
   orcscout: { wander: 1.05, stop: 1.65, start: 2.35, tele: [1.2, 2.6], wind: 0.42, hit: [0.1, 0.22], reach: 1.15, knock: 5, strike: 0.48, rest: 0.42, cd: [0.85, 0.4], tone: [90, 70] },
+  darkdwarfwarrior: { wander: 0.9, stop: 1.75, start: 2.6, tele: [1.6, 3], wind: 0.65, hit: [0.12, 0.26], reach: 1.45, knock: 8, strike: 0.55, rest: 0.6, cd: [1.2, 0.4], tone: [82, 42] },
   orcwarrior: { wander: 0.95, stop: 1.85, start: 2.6, tele: [1.6, 3], wind: 0.55, hit: [0.12, 0.26], reach: 1.45, knock: 7, strike: 0.55, rest: 0.55, cd: [1.1, 0.4], tone: [70, 52] },
 };
 /** How each orc walks and swings: stride, pace of the gait, and its windup and strike times for the pose. */
@@ -83,6 +84,8 @@ const ORC_GAIT = {
   darkdwarfcannoneer: { stride: 0.5, pace: 0.9, wind: FEL_BOLT.windMs / 1000, strike: 0.2 },
   darkdwarfhunter: { stride: 0.5, pace: 1.05, wind: FEL_BOLT.windMs / 1000, strike: 0.2 },
   orcscout: { stride: 0.62, pace: 1, wind: 0.42, strike: 0.2 },
+  darkdwarfwarrior: { stride: 0.53, pace: 0.98, wind: 0.65, strike: 0.22 },
+  darkelfmage: { stride: 0.42, pace: 0.94, wind: FEL_BOLT.windMs / 1000, strike: 0.14 },
   orcwarrior: { stride: 0.55, pace: 0.88, wind: 0.55, strike: 0.22 },
   orcwarlock: { stride: 0.42, pace: 0.92, wind: FEL_BOLT.windMs / 1000, strike: 0.14 },
 };
@@ -94,6 +97,8 @@ const ORC_DUST = {
   darkdwarfcannoneer: [0x49546b, 0xe9a34d, 0xb55728],
   darkdwarfhunter: [0x175649, 0x9cfc8a, 0xb69a76],
   orcscout: [0x6a9a48, 0x5a4030, 0xe6dcc4],
+  darkdwarfwarrior: [0xb62b22, 0x7592a6, 0xff7934],
+  darkelfmage: [0x4d2384, 0xcc84ff, 0xffedff],
   orcwarrior: [0x6a9a48, 0x5d6b7a, 0xe6dcc4],
   orcwarlock: [0x7a9a6a, 0x4a2a6a, 0x86ff4e],
 };
@@ -122,6 +127,7 @@ function orcAmble(m, dt, pace) {
  */
 function fireCampProjectile(m, ax, ay, az, looksOnly) {
   const g = m.game;
+  const mage = m.type === 'darkelfmage';
   const cannon = m.type === 'darkdwarfcannoneer';
   const hunter = m.type === 'darkdwarfhunter';
   const orb = (hunter || cannon) ? m.model?.parts?.muzzle : m.model?.parts?.orb;
@@ -136,7 +142,13 @@ function fireCampProjectile(m, ax, ay, az, looksOnly) {
   const vz = (az - hz) / T;
   const vy = (ay - hy) / T;
   const life = looksOnly ? T : T + (FEL_BOLT.carry + 2) / FEL_BOLT.speed;
-  g.spawnProjectile({ owner: 'enemy', kind: hunter ? 'hunterbolt' : cannon ? 'cannonball' : 'felbolt', x: hx, y: hy, z: hz, vx, vz, vy, dmg: looksOnly ? 0 : m.def.dmg, life, r: 0.45, ...(looksOnly ? { cosmetic: true, pierce: true } : {}) });
+  g.spawnProjectile({ owner: 'enemy', kind: mage ? 'moonbolt' : hunter ? 'hunterbolt' : cannon ? 'cannonball' : 'felbolt', x: hx, y: hy, z: hz, vx, vz, vy, dmg: looksOnly ? 0 : m.def.dmg, life, r: 0.45, ...(looksOnly ? { cosmetic: true, pierce: true } : {}) });
+  if (mage) {
+    g.fx.burst(hx, hy, hz, [0xffedff, 0xcc84ff, 0x8d45ea], 12, 3, 0.09, 0.4);
+    g.vfx?.flash?.(hx, hy, hz, 0xcc84ff, 2.4, 0.16);
+    g.audio.tone(610, 0.23, 'sine', 0.07, -330);
+    return;
+  }
   if (hunter) {
     g.fx.burst(hx, hy, hz, [0xc6ffbe, 0x73bd68], 6, 2, 0.05, 0.2);
     g.audio.tone(510, 0.13, 'triangle', 0.09, -300);
@@ -184,8 +196,8 @@ function easeOutBack(x) {
   return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
 }
 
-const DEATH_DUR = { slime: 0.6, voidslime: 0.65, boar: 1.3, wraith: 0.9, budgedragon: 1.8, lavabudgedragon: 2.0, giantbudgedragon: 2.6, darksycledragon: 2.1, volcanum: 2.6, darkelfrogue: 1.25, darkdwarfhunter: 1.35, darkelfscout: 1.25, darkdwarfcannoneer: 1.35, orcscout: 1.25, orcwarrior: 1.4, orcwarlock: 1.35, snowyeti: 2.3, yetiking: 2.9, demonknight: 2.2, holyknight: 2.2, chicken: 0.65 };
-const TELE_COL = { boar: 0xff5a3a, budgedragon: 0xff7a2a, lavabudgedragon: 0xff4a10, giantbudgedragon: 0xff6a2a, darksycledragon: 0xb25cff, volcanum: 0xff5a12, wraith: 0xc27bff, darkelfrogue: 0xe099ff, darkdwarfhunter: 0x9cfc8a, darkelfscout: 0x50ffda, darkdwarfcannoneer: 0xff9526, orcscout: 0xc45a2a, orcwarrior: 0xd0402a, orcwarlock: 0x5ee82c, snowyeti: 0x7fd0ff, yetiking: 0x7fd0ff, demonknight: 0xff3a1a, holyknight: 0x6fb8ff };
+const DEATH_DUR = { slime: 0.6, voidslime: 0.65, boar: 1.3, wraith: 0.9, budgedragon: 1.8, lavabudgedragon: 2.0, giantbudgedragon: 2.6, darksycledragon: 2.1, volcanum: 2.6, darkelfmage: 1.35, darkdwarfwarrior: 1.4, darkelfrogue: 1.25, darkdwarfhunter: 1.35, darkelfscout: 1.25, darkdwarfcannoneer: 1.35, orcscout: 1.25, orcwarrior: 1.4, orcwarlock: 1.35, snowyeti: 2.3, yetiking: 2.9, demonknight: 2.2, holyknight: 2.2, chicken: 0.65 };
+const TELE_COL = { boar: 0xff5a3a, budgedragon: 0xff7a2a, lavabudgedragon: 0xff4a10, giantbudgedragon: 0xff6a2a, darksycledragon: 0xb25cff, volcanum: 0xff5a12, wraith: 0xc27bff, darkelfmage: 0xc584ff, darkdwarfwarrior: 0xff7934, darkelfrogue: 0xe099ff, darkdwarfhunter: 0x9cfc8a, darkelfscout: 0x50ffda, darkdwarfcannoneer: 0xff9526, orcscout: 0xc45a2a, orcwarrior: 0xd0402a, orcwarlock: 0x5ee82c, snowyeti: 0x7fd0ff, yetiking: 0x7fd0ff, demonknight: 0xff3a1a, holyknight: 0x6fb8ff };
 
 const DRAGON_HOVER = 1.0;
 const DRAGON_AIR_H = 5.2;
@@ -221,6 +233,8 @@ export const DEFS = {
   holyknight: { name: 'Holy Knight', hp: 300, radius: 1.05, speed: 3.0, dmg: 5, gold: [90, 140], aggro: 14, build: buildHolyKnight },
   keepwarden: { name: 'Keep Warden', hp: 420, radius: 1.12, speed: 3.05, dmg: 7, gold: [110, 160], aggro: 16, build: buildDemonKnight },
   darkelfscout: { name: 'Dark Elf Scout', hp: 58, radius: 0.52, speed: 3.8, dmg: 5, gold: [5, 11], aggro: 13, build: buildDarkElfScout },
+  darkelfmage: { name: 'Dark Elf Mage', hp: 62, radius: 0.55, speed: 2.6, dmg: 8, gold: [7, 14], aggro: 14, build: buildDarkElfMage },
+  darkdwarfwarrior: { name: 'Dark Dwarf Warrior', hp: 98, radius: 0.74, speed: 2.45, dmg: 8, gold: [7, 14], aggro: 12, build: buildDarkDwarfWarrior },
   darkelfrogue: { name: 'Dark Elf Rogue', hp: 54, radius: 0.52, speed: 4.1, dmg: 6, gold: [5, 11], aggro: 13, build: buildDarkElfRogue },
   darkdwarfcannoneer: { name: 'Dark Dwarf Cannoneer', hp: 86, radius: 0.7, speed: 2.1, dmg: 7, gold: [6, 13], aggro: 14, build: buildDarkDwarfCannoneer },
   darkdwarfhunter: { name: 'Dark Dwarf Hunter', hp: 76, radius: 0.7, speed: 2.7, dmg: 7, gold: [6, 13], aggro: 14, build: buildDarkDwarfHunter },
@@ -242,7 +256,7 @@ export const MONSTER_STATS = Object.fromEntries(Object.entries(DEFS).map(([k, v]
 /** Region / biome packs the World 1 server does not own. Do not spawn these while mmo is live. */
 export const LOCAL_ONLY_ONLINE = new Set([
   'tiger', 'raptor', 'cursedpirate', 'pirate', 'sandworm', 'scorpion',
-  'oasiscroc', 'timberwolf', 'grizzly', 'trex', 'orcscout', 'orcwarrior', 'orcwarlock', 'darkelfscout', 'darkdwarfcannoneer', 'darkelfrogue', 'darkdwarfhunter', 'snowyeti', 'volcanum', 'lesserdemon', 'greaterdemon',
+  'oasiscroc', 'timberwolf', 'grizzly', 'trex', 'orcscout', 'orcwarrior', 'orcwarlock', 'darkelfscout', 'darkdwarfcannoneer', 'darkelfrogue', 'darkdwarfhunter', 'darkelfmage', 'darkdwarfwarrior', 'snowyeti', 'volcanum', 'lesserdemon', 'greaterdemon',
 ]);
 
 /** A monster World 1 does not run: made by this browser alone (not a debug spawn, not one already dying). */
@@ -660,7 +674,7 @@ export class Monster {
     if (this.type === 'sobekar') sobekarState(this, next);
     // The warlock lets the bolt go the moment World 1 says it did, at the point World 1 aimed it; the server decides
     // whether it strikes (src/data/orcWarband.js).
-    if ((this.type === 'orcwarlock' || this.type === 'darkdwarfcannoneer' || this.type === 'darkdwarfhunter') && next === 'cast' && this.serverAim && this.game?.spawnProjectile) {
+    if ((this.type === 'orcwarlock' || this.type === 'darkelfmage' || this.type === 'darkdwarfcannoneer' || this.type === 'darkdwarfhunter') && next === 'cast' && this.serverAim && this.game?.spawnProjectile) {
       fireCampProjectile(this, this.serverAim[0], this.serverAim[1], this.serverAim[2], true);
       this.serverAim = null;
     }
@@ -1492,6 +1506,7 @@ export class Monster {
           [mvx, mvz] = knightThink(this, dt, { g, P, dx, dz, dist, sees, toP });
           break;
         }
+        case 'darkdwarfwarrior':
         case 'darkelfrogue':
         case 'darkelfscout':
         case 'orcscout':
@@ -1530,7 +1545,7 @@ export class Monster {
               this.hitDone = true;
               P.hurt(this.def.dmg, this.x, this.z, O.knock);
               g.fx.burst(this.x + Math.sin(this.yaw) * 0.8, this.y + 1.1, this.z + Math.cos(this.yaw) * 0.8, [0xd5d8de, 0x6a9a48, 0xffffff], 8, 2.4, 0.08, 0.35);
-              if (this.type === 'orcwarrior') g.shake(0.08);
+              if (this.type === 'orcwarrior' || this.type === 'darkdwarfwarrior') g.shake(0.08);
             }
             if (this.t > O.strike) {
               this.state = 'recover';
@@ -1544,10 +1559,11 @@ export class Monster {
           }
           break;
         }
+        case 'darkelfmage':
         case 'darkdwarfhunter':
         case 'darkdwarfcannoneer':
         case 'orcwarlock': {
-          // The warlock and cannoneer share the same dodge window and projectile timing.
+          // Ranged camp enemies share the same dodge window and projectile timing.
           const B = FEL_BOLT;
           const leashed = Math.hypot(this.x - this.home.x, this.z - this.home.z) > 20;
           if (this.state === 'idle' || this.state === 'wander') {
@@ -1865,8 +1881,10 @@ export class Monster {
     } else if (isCampFighter(this.type)) {
       const p = m.parts;
       const G = ORC_GAIT[this.type];
-      const warrior = this.type === 'orcwarrior';
-      const warlock = this.type === 'orcwarlock';
+      const hammer = this.type === 'darkdwarfwarrior';
+      const warrior = hammer || this.type === 'orcwarrior';
+      const mage = this.type === 'darkelfmage';
+      const warlock = mage || this.type === 'orcwarlock';
       const gait = Math.min(1, spd / 2.3);
       this.gaitC = (this.gaitC || 0) + dt * (3.2 + spd * 2.1) * G.pace;
       const c = this.gaitC;
@@ -1892,6 +1910,8 @@ export class Monster {
       let wrist = GRIP.warrior.wrist;
       const wk = this.state === 'windup' ? ease(Math.min(1, this.t / G.wind)) : 0;
       const sk = this.state === 'bite' || this.state === 'cast' ? ease(clamp(this.t / G.strike, 0, 1)) : 0;
+      if (hammer) chopZ = 0.29;
+      if (mage) chopZ = 0.1;
       if (this.type === 'darkelfscout') {
         chopZ = 0.13;
         armLZ = -0.13;
@@ -1926,6 +1946,12 @@ export class Monster {
           armL = 0.06 - wk * 2.56;
           armLZ = 0.1 - wk * 0.42;
           flexL = -0.28 - wk * 0.22;
+          if (hammer) {
+            // Keep the hammer head above the crest and gather both hands to the haft.
+            wrist = 1.5 + wk;
+            chopZ = 0.29 - 0.67 * wk;
+            armLZ = 0.1 + 0.55 * wk;
+          }
         } else if (this.state === 'bite') {
           chop = -2.75 + sk * 1.8;
           flex = -0.35 + sk * 0.2;
@@ -1933,11 +1959,16 @@ export class Monster {
           armL = -2.5 + sk * 1.65;
           armLZ = -0.32 - sk * 0.04;
           flexL = -0.5 + sk * 0.2;
+          if (hammer) {
+            wrist = 2.5 + 0.35 * sk;
+            chopZ = -0.38 + 0.26 * sk;
+            armLZ = 0.65 - 0.45 * sk;
+          }
         }
       } else if (warlock) {
         if (this.state === 'windup') {
           armL = 0.06 - wk * 1.96;
-          armLZ = 0.1 + wk * 0.1;
+          armLZ = mage ? 0.1 - wk * 0.62 : 0.1 + wk * 0.1;
           flexL = -0.28 - wk * 0.62;
           chop = -0.12 - wk * 0.18;
           flex = -0.95 + wk * 0.1;
@@ -1980,7 +2011,7 @@ export class Monster {
           const flick = 1 + Math.sin(t * 31) * 0.08;
           p.orb.scale.setScalar(Math.max(0.001, orbS * flick));
           p.orb.getWorldPosition(_felHand);
-          g.vfx.glowNow(_felHand.x, _felHand.y, _felHand.z, 0x5ee82c, 0.8 + orbS * 1.6, 0.85);
+          g.vfx.glowNow(_felHand.x, _felHand.y, _felHand.z, mage ? 0xcc84ff : 0x5ee82c, 0.8 + orbS * 1.6, 0.85);
         }
       }
       const lean = warrior
@@ -1996,6 +2027,7 @@ export class Monster {
       rootY = Math.abs(Math.sin(c)) * 0.04 * gait;
       // The windup shows in the body as well: the warrior reddens with the effort, the warlock glows fel green.
       if (this.state === 'windup' && warrior) this.model.mat.emissive.setRGB(0.18 * wk + Math.sin(t * 24) * 0.04 * wk, 0.02, 0);
+      else if (this.state === 'windup' && mage) this.model.mat.emissive.setRGB(0.09 * wk, 0.01, 0.2 * wk);
       else if (this.state === 'windup' && warlock) this.model.mat.emissive.setRGB(0.02, 0.16 * wk + Math.sin(t * 20) * 0.04 * wk, 0.02);
       o.scale.setScalar(spawnS * this.baseScale);
     } else if (isBudge(this.type)) {

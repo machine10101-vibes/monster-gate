@@ -13,3 +13,7 @@
 ## 2026-12-20 21:19 UTC — Casindora visual revision, PR #727
 - Rebuilt the Dark Elf Scout and Rogue and the Dark Dwarf Cannoneer and Hunter on the orc rig, with distinct heads, weapons and gear. Recorded orcs as the visual standard for new enemies in AGENTS.md. Combat stats, posts and rewards unchanged.
 - Reviewed WebGL lineup and paired views. Production build, 119 available tests, server two-client smoke and High graphics guest walk, evade, attack and Mira quest step 0 to 1 passed. This visual revision is on the PR branch for human review before publishing.
+
+## 2026-12-20 22:40 UTC — Casindora camp guards, PR #727
+- Added level 8 Dark Elf Mage at Emberjaw and level 8 Dark Dwarf Warrior at Ashfang and Sandtusk. Solo adds one guard to the six existing posts. World 1 reuses the second warrior post and its sampled patrol. Included drops, quests, bestiary and ledger. No migrations.
+- Compared with the Orc Scout in WebGL and checked windups. Production build, 119 available tests including ranged dodges, server smoke and High graphics guest walk, evade, attack and Mira quest step 0 to 1 passed. Review the added solo guard for encounter balance before release. PR branch only.
