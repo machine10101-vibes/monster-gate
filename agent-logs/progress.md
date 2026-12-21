@@ -6210,3 +6210,9 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - "Build and publish GitHub Pages" on 84ca8b16: success.
 - "World 1 production verification" on 84ca8b16: success.
 - Deploys: none needed. CSS only (src/style.css); no `server/`, shared `src/data` or Supabase edge function changed.
+
+## 2026-12-21 — Release: duplicated tab is not a restart (#738)
+
+- Merged PR #738 as `70c3a928` (CI on head `d5512c0e`: test-and-build, verify, verify-xp-persistence success; on main: build-and-publish, verify, Supabase Preview success).
+- GitHub Pages `version.json` serves `70c3a92`.
+- Client-only change: no World 1 Render deploy and no Supabase edge function deploy needed.
