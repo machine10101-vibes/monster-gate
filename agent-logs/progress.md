@@ -6197,3 +6197,10 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - World 1 Render deploy dep-dckbkmafngtc738bv1k0; /healthz reports build "145b30bd4057". World 1 production verification run 50689651321 succeeded.
 - No Supabase edge function or migration changed, so nothing redeployed there.
 - Not done: manual browser smoke of the Talent Tree panel.
+
+## 2026-12-21 — Release: Enchanting window on phones (#737)
+
+- Merged #737 (squash 84ca8b16) into main, after merging the latest main into the branch and re-running the checks: `npm test` 2385 pass, 0 fail; `npm run build` ok; server tests 295 pass, 0 fail; smoke ok.
+- "Build and publish GitHub Pages" on 84ca8b16: success.
+- "World 1 production verification" on 84ca8b16: success.
+- Deploys: none needed. CSS only (src/style.css); no `server/`, shared `src/data` or Supabase edge function changed.
