@@ -3,7 +3,7 @@ import { toonMaterial } from '../engine/materials.js';
 import { S } from '../data/pirates.js';
 import { VoxelModel } from '../engine/voxel.js';
 import { greedyMesh } from './greedyMesh.js';
-import { DETAIL, ARM, LEG, paintTorso, paintHead, paintJaw, paintHat, paintKnot, paintArm, paintFingers, paintLeg, paintCloth, paintSword } from './piratePaint.js';
+import { DETAIL, ARM, LEG, usePirateVariant, paintTorso, paintHead, paintJaw, paintHat, paintKnot, paintArm, paintFingers, paintLeg, paintCloth, paintSword } from './piratePaint.js';
 
 /**
  * Pirate rig. Painted grids are meshed once per variant and cloned for every spawn, so a crowd of
@@ -67,8 +67,21 @@ function limbPieces(key, make, joint) {
   return { upper: p.upper.clone(true), lower: p.lower.clone(true) };
 }
 
-export function buildPirateRig(undead) {
-  const tag = undead ? 'u' : 'l';
+/**
+ * `variant` dresses the same rig differently: `tag` keys its meshes, `pal` lays its tones over the pirate's own, and
+ * `extras(parts, piece)` may hang more pieces on the rig (the Pirate King's beard, plume, cape and blunderbuss).
+ */
+export function buildPirateRig(undead, variant = null) {
+  usePirateVariant(variant?.pal);
+  try {
+    return rig(undead, variant);
+  } finally {
+    usePirateVariant(null);
+  }
+}
+
+function rig(undead, variant) {
+  const tag = (undead ? 'u' : 'l') + (variant?.tag || '');
   const mat = toonMaterial({ vertexColors: true, emissive: new THREE.Color(0x000000) });
   const root = new THREE.Group();
   const hip = new THREE.Group();
@@ -88,7 +101,7 @@ export function buildPirateRig(undead) {
   if (undead) {
     jaw = new THREE.Group();
     jaw.position.set(0, 1.5 * S, -3.4 * S);
-    jaw.add(piece('jaw', () => paintJaw()));
+    jaw.add(piece('jaw' + tag, () => paintJaw()));
     head.add(jaw);
   }
 
@@ -121,7 +134,7 @@ export function buildPirateRig(undead) {
     if (undead && !grip) {
       fingers = new THREE.Group();
       fingers.position.set(0, -(ARM.hand + 0.1 - ARM.elbow) * S, 0);
-      fingers.add(piece('fingers' + side, () => paintFingers(side)));
+      fingers.add(piece('fingers' + tag + side, () => paintFingers(side)));
       elbow.add(fingers);
     }
     upper.add(shoulder);
@@ -157,37 +170,36 @@ export function buildPirateRig(undead) {
     cloths.push(g);
   }
 
+  const parts = {
+    hip,
+    body: upper,
+    head,
+    jaw,
+    hat,
+    knot,
+    armL: armL.shoulder,
+    armR: armR.shoulder,
+    elbowL: armL.elbow,
+    elbowR: armR.elbow,
+    handL: armL.hand,
+    handR: armR.hand,
+    fingersL: armL.fingers,
+    sword,
+    legL: legL.thigh,
+    legR: legR.thigh,
+    kneeL: legL.knee,
+    kneeR: legR.knee,
+    clothL: cloths[0],
+    clothR: cloths[1],
+  };
+  variant?.extras?.(parts, (key, make) => piece(key + tag, make));
+
   root.traverse((o) => {
     if (o.isMesh && o.material === templ) o.material = mat;
   });
   root.scale.setScalar(1);
 
-  return {
-    root,
-    mat,
-    parts: {
-      hip,
-      body: upper,
-      head,
-      jaw,
-      hat,
-      knot,
-      armL: armL.shoulder,
-      armR: armR.shoulder,
-      elbowL: armL.elbow,
-      elbowR: armR.elbow,
-      handL: armL.hand,
-      handR: armR.hand,
-      fingersL: armL.fingers,
-      sword,
-      legL: legL.thigh,
-      legR: legR.thigh,
-      kneeL: legL.knee,
-      kneeR: legR.knee,
-      clothL: cloths[0],
-      clothR: cloths[1],
-    },
-  };
+  return { root, mat, parts };
 }
 
 export const buildPirate = () => buildPirateRig(false);

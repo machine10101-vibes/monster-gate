@@ -7561,7 +7561,7 @@ class Game {
     updateFalenstine(this, dt);
     this.world.casindora?.update(this, dt, this.time);
     tendCaveDragon(this, dt);
-    if (this.world.realm === 'cave') this.world.den.update?.(dt, this.player?.pos);
+    if (this.world.realm === 'cave') this.world.den.update?.(dt, this.player?.pos, this);
     updateCeilingSpikes(this, dt);
     updateRift(this, dt);
     if (this.player) updateSkillWorld(this, dt);

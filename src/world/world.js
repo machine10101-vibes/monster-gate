@@ -25,6 +25,7 @@ import { buildSkyrendDen, placeAerieGate } from './skyrendDen.js';
 import { buildQuagmawDen, placeFenGate } from './quagmawDen.js';
 import { buildGrimthreshDen, placeTitheBarn } from './grimthreshDen.js';
 import { buildSobekarDen, placeBasinGate } from './sobekarDen.js';
+import { buildPirateCove, placeCoveGate } from './pirateCove.js';
 import { buildTideDen } from './tideDen.js';
 import { buildCasindoraDens } from './casindoraDens.js';
 import { attachInstanceLife } from './instanceLife.js';
@@ -153,6 +154,7 @@ export class World {
     if (this.quagmawDen?.contains(x, z)) return this.quagmawDen.heightAt(x, z);
     if (this.grimthreshDen?.contains(x, z)) return this.grimthreshDen.heightAt(x, z);
     if (this.sobekarDen?.contains(x, z)) return this.sobekarDen.heightAt(x, z);
+    if (this.pirateCove?.contains(x, z)) return this.pirateCove.heightAt(x, z);
     if (this.tideDen?.contains(x, z)) return this.tideDen.heightAt(x, z);
     if (this.casDens) for (const den of this.casDens) if (den.contains(x, z)) return den.heightAt(x, z);
     if (this.fishingCharter?.contains(x, z)) return this.fishingCharter.heightAt(x, z);
@@ -196,7 +198,7 @@ export class World {
     return this.heightAt(x, z) < WATER_Y;
   }
   zoneAt(x, z) {
-    if (this.colosseum?.contains(x, z) || this.rift?.contains(x, z) || this.cave?.contains(x, z) || this.volcano?.contains(x, z) || this.iceDen?.contains(x, z) || this.budgeNest?.contains(x, z) || this.varkarnDen?.contains(x, z) || this.morrowDen?.contains(x, z) || this.bellwardenDen?.contains(x, z) || this.velthraDen?.contains(x, z) || this.skyrendDen?.contains(x, z) || this.quagmawDen?.contains(x, z) || this.grimthreshDen?.contains(x, z) || this.sobekarDen?.contains(x, z) || this.tideDen?.contains(x, z) || this.fishingCharter?.contains(x, z) || this.falenstineKeep?.contains(x, z) || this.forestBridge?.contains(x, z) || this.casDens?.some((d) => d.contains(x, z))) return ZONE.FIELD;
+    if (this.colosseum?.contains(x, z) || this.rift?.contains(x, z) || this.cave?.contains(x, z) || this.volcano?.contains(x, z) || this.iceDen?.contains(x, z) || this.budgeNest?.contains(x, z) || this.varkarnDen?.contains(x, z) || this.morrowDen?.contains(x, z) || this.bellwardenDen?.contains(x, z) || this.velthraDen?.contains(x, z) || this.skyrendDen?.contains(x, z) || this.quagmawDen?.contains(x, z) || this.grimthreshDen?.contains(x, z) || this.sobekarDen?.contains(x, z) || this.pirateCove?.contains(x, z) || this.tideDen?.contains(x, z) || this.fishingCharter?.contains(x, z) || this.falenstineKeep?.contains(x, z) || this.forestBridge?.contains(x, z) || this.casDens?.some((d) => d.contains(x, z))) return ZONE.FIELD;
     const land = this.landAt(x, z);
     if (!land) return ZONE.MOUNTAIN;
     const lx = Math.floor(x) - land.x0;
@@ -223,6 +225,7 @@ export class World {
     if (this.quagmawDen?.contains(x, z)) return this.quagmawDen.walkable(x, z);
     if (this.grimthreshDen?.contains(x, z)) return this.grimthreshDen.walkable(x, z);
     if (this.sobekarDen?.contains(x, z)) return this.sobekarDen.walkable(x, z);
+    if (this.pirateCove?.contains(x, z)) return this.pirateCove.walkable(x, z);
     if (this.tideDen?.contains(x, z)) return this.tideDen.walkable(x, z);
     if (this.casDens) for (const den of this.casDens) if (den.contains(x, z)) return den.walkable(x, z);
     if (this.fishingCharter?.contains(x, z)) return this.fishingCharter.walkable(x, z);
@@ -599,6 +602,7 @@ export class World {
     this.quagmawDen = buildQuagmawDen(this);
     this.grimthreshDen = buildGrimthreshDen(this);
     this.sobekarDen = buildSobekarDen(this);
+    this.pirateCove = buildPirateCove(this);
     this.tideDen = buildTideDen(this);
     // Casindora's three underground instances: the Durnhal Deeps, the Falenstine Sewers and the Copperhold Deep Mine.
     const cas = buildCasindoraDens(this);
@@ -613,6 +617,7 @@ export class World {
     this.placeGrottoGate();
     this.placeIronhideGate();
     this.placeBasinGate();
+    this.placeCoveGate();
     this.falenstine = dressFalenstine(this);
     this.placeBriarheartGate();
     this.placeFenGate();
@@ -1572,7 +1577,7 @@ export class World {
     this.streamRadius = radius;
     const pull = (obj) => {
       if (!obj) return;
-      if (obj === this.group || obj === this.cave?.group || obj === this.volcano?.group || obj === this.iceDen?.group || obj === this.budgeNest?.group || obj === this.varkarnDen?.group || obj === this.morrowDen?.group || obj === this.bellwardenDen?.group || obj === this.velthraDen?.group || obj === this.skyrendDen?.group || obj === this.quagmawDen?.group || obj === this.grimthreshDen?.group || obj === this.sobekarDen?.group || obj === this.tideDen?.group || this.casDens?.some((d) => d.group === obj) || obj === this.fishingCharter?.group || obj === this.falenstineKeep?.group || obj === this.rift?.group) {
+      if (obj === this.group || obj === this.cave?.group || obj === this.volcano?.group || obj === this.iceDen?.group || obj === this.budgeNest?.group || obj === this.varkarnDen?.group || obj === this.morrowDen?.group || obj === this.bellwardenDen?.group || obj === this.velthraDen?.group || obj === this.skyrendDen?.group || obj === this.quagmawDen?.group || obj === this.grimthreshDen?.group || obj === this.sobekarDen?.group || obj === this.pirateCove?.group || obj === this.tideDen?.group || this.casDens?.some((d) => d.group === obj) || obj === this.fishingCharter?.group || obj === this.falenstineKeep?.group || obj === this.rift?.group) {
         for (const child of [...obj.children]) pull(child);
         return;
       }
@@ -1996,7 +2001,7 @@ export class World {
 
   /** The dens, each its own small map: the Darksycle cave, the Volcano Den, the Frozen Throne, the Budge Nest and the castle of Falenstine (the city itself is open world). */
   get dens() {
-    return [this.cave, this.volcano, this.iceDen, this.budgeNest, this.tideDen, this.fishingCharter, this.falenstineKeep, this.varkarnDen, this.morrowDen, this.bellwardenDen, this.velthraDen, this.skyrendDen, this.quagmawDen, this.grimthreshDen, this.sobekarDen, ...(this.casDens || [])].filter(Boolean);
+    return [this.cave, this.volcano, this.iceDen, this.budgeNest, this.tideDen, this.fishingCharter, this.falenstineKeep, this.varkarnDen, this.morrowDen, this.bellwardenDen, this.velthraDen, this.skyrendDen, this.quagmawDen, this.grimthreshDen, this.sobekarDen, this.pirateCove, ...(this.casDens || [])].filter(Boolean);
   }
 
   /** The den whose map holds this position, if any. */
@@ -2062,6 +2067,12 @@ export class World {
   placeBasinGate() {
     if (!this.sobekarDen || !this.jungle?.lands?.length) return;
     placeBasinGate(this);
+  }
+
+  /** The rune gate in the cave mouth of Blacktide Rock, on the Shellbeach coast: the way down into Blacktide Cove, the Pirate King's lair. */
+  placeCoveGate() {
+    if (!this.pirateCove || !this.lands?.some((l) => l.kind === 'shellbeach')) return;
+    placeCoveGate(this);
   }
 
   /** The rune gate on Wyndmere Moor in the Falenstine Marches: the way into the Antlered Barrow, Morrowgaunt's lair. */

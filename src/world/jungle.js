@@ -1,5 +1,6 @@
-import { fbm, hash2, lerp, smoothstep } from '../engine/voxel.js';
+import { clamp, fbm, hash2, lerp, smoothstep } from '../engine/voxel.js';
 import { SHORE_DOCK } from '../data/falenstine.js';
+import { PIRATE_COVE, coveRockAt } from '../data/pirateCove.js';
 import { shoreCaptain } from '../data/falenstineFolk.js';
 import { TILE } from '../engine/materials.js';
 import { W, ZONE, WATER_Y } from './terrain.js';
@@ -71,6 +72,8 @@ export const JUNGLE_SPECS = {
     knolls: [[110, 40, 8, 2.4], [30, 34, 9, 2.6], [70, 50, 6, 1.8]],
     roads: [[[74, 0], [74, 70], [96, 98]], [[96, 98], [120, 100], [143, 100]]],
     piers: [{ x: 96, z0: 100, z1: 138, ship: 'black', side: -1 }],
+    // Blacktide Rock, the way into the Pirate King's cove, stands in the sea on the west coast (src/data/pirateCove.js).
+    seaRock: true,
     dress: { giants: 3, broadleaf: 14, palms: 14, bananas: 3, bamboo: 4, bigLeaves: 22, ferns: 22, heliconia: 6, orchids: 8, hibiscus: 8, bushes: 12, mangrove: 0, rocks: 8, boulders: 3, beachPalms: 22, driftwood: 12, shells: 44, starfish: 14, beachRocks: 14, crabs: 12 },
   },
 };
@@ -182,6 +185,56 @@ export function jungleFeature(h, x, z, spec) {
     }
   }
   return out;
+}
+
+/**
+ * Blacktide Rock, the hill the Pirate King's gate stands under (src/data/pirateCove.js). It is raised after the
+ * coasts are shaped: the coast pass only ever lowers ground, and half the rock stands in the sea that pass cut.
+ * Dark sea-worn stone up the cliff, moss on the ledges and the crown, sand in the cave mouth.
+ */
+export function raiseSeaRock(lands, reslope) {
+  const kind = Object.keys(JUNGLE_SPECS).find((k) => JUNGLE_SPECS[k].seaRock);
+  const land = kind && lands.find((l) => l.kind === kind);
+  if (!land?.data) return;
+  const { H, top, tint, zone, pathMask, forest, slope, coastBeach } = land.data;
+  const R = PIRATE_COVE.outer.rock;
+  const reach = Math.ceil(R.r * 1.2) + 14;
+  const x0 = Math.max(1, Math.floor(R.x - reach - land.x0));
+  const z0 = Math.max(1, Math.floor(R.z - reach - land.z0));
+  const x1 = Math.min(W - 2, Math.ceil(R.x + reach - land.x0));
+  const z1 = Math.min(W - 2, Math.ceil(R.z + reach - land.z0));
+  for (let lz = z0; lz <= z1; lz++) {
+    for (let lx = x0; lx <= x1; lx++) {
+      const i = lz * W + lx;
+      const gx = land.x0 + lx;
+      const gz = land.z0 + lz;
+      const rock = coveRockAt(gx + 0.5, gz + 0.5, H[i]);
+      if (!rock) continue;
+      const h = Math.round(rock.h * 2) / 2;
+      H[i] = h;
+      if (forest) forest[i] = 0;
+      if (pathMask) pathMask[i] = 0;
+      if (coastBeach) coastBeach[i] = 0;
+      const n = fbm(gx * 0.17, gz * 0.17 + 4, 82, 2);
+      if (rock.stone) {
+        // How far up the rock this cell is: the wet cliff is near black, the top weathers paler and greener.
+        const up = clamp((h - 6) / (R.h - 6), 0, 1);
+        const mossy = up > 0.25 && n > 0.62 - up * 0.2;
+        zone[i] = ZONE.MOUNTAIN;
+        top[i] = mossy ? TILE.MOSS_STONE : TILE.STONE;
+        tint[i * 3] = mossy ? 0.6 : lerp(0.36, 0.54, up) + n * 0.06;
+        tint[i * 3 + 1] = mossy ? 0.82 : lerp(0.4, 0.58, up) + n * 0.06;
+        tint[i * 3 + 2] = mossy ? 0.6 : lerp(0.48, 0.6, up) + n * 0.05;
+      } else {
+        zone[i] = ZONE.FIELD;
+        top[i] = TILE.SAND;
+        tint[i * 3] = 0.94 + n * 0.05;
+        tint[i * 3 + 1] = 0.88 + n * 0.04;
+        tint[i * 3 + 2] = 0.74;
+      }
+    }
+  }
+  if (reslope) reslope(H, slope);
 }
 
 function localSlope(H, x, z) {
@@ -349,6 +402,17 @@ export function dressJungle(world, land, spec) {
     if (spec.ruin && Math.hypot(lx - spec.ruin.cx, lz - spec.ruin.cz) < spec.ruin.r + 1) return true;
     if (spec.clearing && Math.hypot(lx - spec.clearing.cx, lz - spec.clearing.cz) < spec.clearing.r) return true;
     if (spec.piers) for (const p of spec.piers) if (Math.abs(lx - p.x) < 14 && lz > 92) return true;
+    // Nothing grows on Blacktide Rock or across the way to its cave mouth; the cove's own builder dresses both.
+    if (spec.seaRock) {
+      const R = PIRATE_COVE.outer.rock;
+      const g = PIRATE_COVE.outer.gate;
+      if (Math.hypot(land.x0 + lx - R.x, land.z0 + lz - R.z) < R.r + 3) return true;
+      const dx = land.x0 + lx - g.x;
+      const dz = land.z0 + lz - g.z;
+      const along = dx * Math.sin(g.yaw) + dz * Math.cos(g.yaw);
+      const across = dx * Math.cos(g.yaw) - dz * Math.sin(g.yaw);
+      if (along > -R.mouth.back && along < R.mouth.inset + 18 && Math.abs(across) < R.mouth.half + 5) return true;
+    }
     if (spec.gate && Math.abs(lx - spec.gate.x) < 10 && Math.abs(lz - spec.gate.z) < 8) return true;
     if (spec.village && Math.hypot(lx - spec.village.cx, lz - spec.village.cz) < spec.village.r + 4) return true;
     if (land.kind === 'lagoon' && lz > 54 && lz < 82 && Math.abs(lx - 62) < 14) return true;
