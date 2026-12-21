@@ -6180,3 +6180,10 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - Each play mark now carries the page's id (`pid`, from `src/engine/uuid.js`). A page that finds a mark asks over BroadcastChannel `mg-page-alive` whether that page is still running; a running page answers for its own id (`answerPageAlive`, kept on the game). An answer within 1.5 s means `restartCause` is `duplicate`: no pop-up. A busy original can answer late, so the copy keeps listening for 30 s and withdraws the pop-up if it does (`askLowGraphics(..., { withdraw })` resolves `withdrawn`, sent in the `low-offer` note). A copied mark whose page is gone still offers it.
 - Verification: `node --test tests/play-run.test.js` 8/8 (real Node BroadcastChannel, late-answer and withdraw cases); `npm test` 2386/2386; `npm run build` ok; `node server/scripts/smoke.mjs` ok. Browser check `agent-logs/restart-prompt/check.mjs` (dev server `/play/`, Swiftshader) 5/5: visible crash → pop-up; hidden end → none; no mark → none; duplicate of a running tab → shown while the original was slow, withdrawn when it answered, copy's game started with a new id; copied mark of a gone page → pop-up.
 - Not covered: a real Chrome "Duplicate" on a PC with a GPU (the harness seeds the copied mark into a second tab of the same browser). Persistence not affected, so `test:persistence` not run. Client-only: no World 1 or edge function deploy needed.
+## 2026-12-21 — Release: talent points from Hunter level (#735)
+
+- PR #735 squash-merged as 145b30b. CI on the PR: test-and-build, verify, verify-xp-persistence passed (Supabase Preview skipped, no migration).
+- GitHub Pages run 50689651346 succeeded; gh-pages version.json reads {"build":"145b30b"}.
+- World 1 Render deploy dep-dckbkmafngtc738bv1k0; /healthz reports build "145b30bd4057". World 1 production verification run 50689651321 succeeded.
+- No Supabase edge function or migration changed, so nothing redeployed there.
+- Not done: manual browser smoke of the Talent Tree panel.
