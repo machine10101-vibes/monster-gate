@@ -6190,3 +6190,10 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
   - No sideways spill.
 - Seen but not changed: in portrait every window scrolls as a whole card, so scrolled content shows under the window title. This is shared by all panels, not Enchanting only.
 - Verification: `npm test` 2385 pass, 0 fail; `npm run build` ok; `cd server && npm test` 295 pass, 0 fail; `node server/scripts/smoke.mjs` ok. Deploy: none needed (CSS only). Not merged yet.
+## 2026-12-21 — Release: talent points from Hunter level (#735)
+
+- PR #735 squash-merged as 145b30b. CI on the PR: test-and-build, verify, verify-xp-persistence passed (Supabase Preview skipped, no migration).
+- GitHub Pages run 50689651346 succeeded; gh-pages version.json reads {"build":"145b30b"}.
+- World 1 Render deploy dep-dckbkmafngtc738bv1k0; /healthz reports build "145b30bd4057". World 1 production verification run 50689651321 succeeded.
+- No Supabase edge function or migration changed, so nothing redeployed there.
+- Not done: manual browser smoke of the Talent Tree panel.
