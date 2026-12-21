@@ -51,10 +51,15 @@ const OUTSIDE = {
   'gate-outside': [[g0.x + f[0] * 9, g0.z + f[1] * 9], [g0.x + f[0] * 15 + 3, 5.5, g0.z + f[1] * 15], [g0.x, 2.6, g0.z]],
 };
 const INSIDE = {
-  'entry': [L(45, 165), C(45, 6.5, 172.5), C(45, 3, 150)],
-  'camp-1': [L(31, 147), C(39, 11, 151), C(26, 2, 138)],
-  'camp-2': [L(55, 124), C(48, 11, 128), C(60, 2, 114)],
-  'camp-3': [L(48, 99), C(43, 11, 103), C(53, 2, 91)],
+  'entry': [L(45, 219), C(45, 6.5, 226.5), C(38, 3, 204)],
+  'powder-store': [L(33, 198), C(42, 11, 203), C(25, 1.5, 184)],
+  'powder-lobe': [L(29, 188), C(34, 7, 194), C(20, 2, 181)],
+  'ward-1': [L(36, 181), C(35, 5.5, 183), C(45, 3, 172)],
+  'quarters': [L(52, 166), C(49, 11, 170), C(64, 1.5, 152)],
+  'quarters-lobe': [L(61, 156), C(58, 7, 156), C(71, 2, 164)],
+  'hoard': [L(40, 134), C(43, 11, 138), C(27, 1.5, 120)],
+  'hoard-low': [L(31, 124), C(38, 4.5, 130), C(24, 2, 118)],
+  'ward-3': [L(41, 101), C(40, 5.5, 104), C(45, 3, 90)],
   'beach': [L(45, 76), C(45, 11, 84), C(45, 6, 40)],
   'ship-sw': [L(30, 66), C(20, 9, 68), C(45, 6, 30)],
   'ship-se': [L(60, 66), C(72, 10, 66), C(45, 6, 30)],
@@ -88,10 +93,14 @@ const info = await page.evaluate(async () => {
   enterCave(g, g.world.pirateCove);
   await new Promise((r) => setTimeout(r, 1500));
   const den = g.world.pirateCove;
+  // The hunter is set down past the wards for the pictures: the den keeps its curtains but does not hold them.
+  const tend = den.update.bind(den);
+  den.update = (dt, at, game) => tend(dt, null, game);
   return {
     realm: g.world.realm,
     area: den.name,
     lights: den.lights.length,
+    wards: den.wards.map((w) => `${w.crew}:${w.shut ? 'shut' : 'open'}:${w.left}`),
     monsters: g.monsters.filter((m) => den.contains(m.x, m.z)).map((m) => `${m.type}@${m.x.toFixed(0)},${m.y.toFixed(1)},${m.z.toFixed(0)}`),
   };
 });

@@ -4,13 +4,16 @@
  * by the client's den builder and the World 1 server, which needs the region, the landing spots, the monster posts
  * and the floor (so its pirates keep to the ground a hunter walks on) but cannot import the world builder.
  *
- * Layout (local cells, x across, z along; the hunter enters at the high-z end and walks north): a winding tunnel
- * of wet black rock with three smugglers' camps where Blacktide Corsairs keep watch, opening onto a sand beach at
- * the edge of a great flooded grotto. The Sovereign Tide lies wrecked in the shallows there, her back broken: the
- * bow is gone, the stern half sits upright on the rocks, and the sprung planks of her waist make a ramp up to the
- * main deck. The Pirate King stands on that deck before the doors of his cabin.
+ * Layout (local cells, x across, z along; the hunter enters at the high-z end and walks north): three caves of wet
+ * black rock, one after another, joined by narrow passages. The Powder Store, the Crew's Quarters and the Hoard each
+ * hold a crew of Blacktide Corsairs and Gunners, and across the passage out of each hangs a ward that stands while
+ * any of that crew does: a hunter has to fight through every cave to go on. The last passage opens onto a sand beach
+ * at the edge of a great flooded grotto. The Sovereign Tide lies wrecked in the shallows there, her back broken: the
+ * bow is gone, the stern half sits upright on the rocks, and the sprung planks of her waist make a gangway up to the
+ * main deck. The First Mate and two gunners hold the foot of it, and a last ward hangs across it while they stand.
+ * The Pirate King waits on the deck before the doors of his cabin.
  *
- * The map sits at x 2200..2290 and z 1200..1380, clear of every other den.
+ * The map sits at x 2200..2290 and z 1200..1430, clear of every other den.
  */
 const YAW = -0.5;
 const GATE = { x: -162, z: 372 };
@@ -24,12 +27,12 @@ export const PIRATE_COVE = {
   ox: 2200,
   oz: 1200,
   w: 90,
-  d: 180,
+  d: 230,
   floor: FLOOR,
   wall: 7.5,
   /** The exit gate across the entry hall, and where a hunter first stands. */
-  gate: { x: 2245, z: 1376.8 },
-  spawn: { x: 2245, z: 1370 },
+  gate: { x: 2245, z: 1426.8 },
+  spawn: { x: 2245, z: 1420 },
   /** The Pirate King's post, in the middle of the main deck. */
   nest: { x: 2245, z: 1233 },
   /** The deck he keeps to: centred on his post, so the World 1 server's lunges agree with the solo ones. */
@@ -50,26 +53,50 @@ export const PIRATE_COVE = {
   deck: { x0: 36, x1: 54, z0: 22, z1: 46, y: DECK },
   castle: { x0: 35, x1: 55, z0: 10, z1: 22 },
   ramp: { x0: 41, x1: 49, z0: 46, z1: 57 },
-  /** Centre line of the tunnel, entry first, in local cells. */
-  path: [[45, 175], [45, 163], [34, 152], [28, 138], [38, 126], [56, 120], [62, 106], [54, 94], [45, 86], [45, 76]],
-  halfWidth: 4.6,
-  /** The smugglers' camps along the way: [x, z, radius] in local cells. */
-  hollows: [[27, 140, 9.5], [59, 115, 10], [52, 92, 9]],
+  /** Centre line of the way through, entry first, in local cells: it runs through the middle of each cave. */
+  path: [[45, 225], [45, 212], [36, 201], [29, 188], [45, 172], [61, 156], [46, 140], [31, 124], [37, 106], [45, 95], [45, 86], [45, 76]],
+  halfWidth: 3.5,
+  /**
+   * The three caves, in the order a hunter meets them: `crew` is the number that keys its guards and its ward,
+   * `x, z, r` its main chamber in local cells, `lobes` the side chambers that give it its shape.
+   */
+  caves: [
+    { crew: 1, id: 'powder', name: 'The Powder Store', x: 29, z: 188, r: 12.5, lobes: [[20, 181, 7], [24, 198, 6]] },
+    { crew: 2, id: 'quarters', name: "The Crew's Quarters", x: 61, z: 156, r: 13, lobes: [[71, 164, 7], [68, 146, 6.5]] },
+    { crew: 3, id: 'hoard', name: 'The Hoard', x: 31, z: 124, r: 13, lobes: [[21, 116, 7.5], [23, 134, 6.5]] },
+  ],
   /** Rock stacks standing out of the shallows, and the broken bow and fallen mainmast: [x, z, radius]. Not walkable. */
   posts: [[19, 50, 2.2], [71, 47, 2.4], [22, 27, 2], [68, 25, 2.2], [12, 38, 1.8], [78, 36, 1.8], [64, 59, 4.2], [27, 61, 2.6]],
   /**
-   * Where the crew stands guard, in world coordinates: [type, x, z]. Blacktide Corsairs hold the tunnel and its
-   * camps; Drowned Deckhands walk the beach and the shallows round the wreck; two corsairs keep the foot of the ramp.
+   * Where the crew stands guard, in world coordinates: [type, x, z, crew]. Crews 1 to 3 hold the three caves and
+   * crew 4 the foot of the gangway (the First Mate and his two gunners); crew 0 are the drowned who walk the beach
+   * and the shallows, whom nobody has to fight. A crew falls and returns together (server/combat-loot.js).
    */
   guards: [
-    ['corsair', 2238.5, 1353.5], ['corsair', 2236.5, 1350.5],
-    ['corsair', 2225.5, 1341.5], ['corsair', 2230.5, 1337.5], ['corsair', 2224.5, 1335.5],
-    ['corsair', 2256.5, 1318.5], ['corsair', 2262.5, 1313.5], ['corsair', 2255.5, 1311.5], ['corsair', 2263.5, 1319.5],
-    ['corsair', 2250.5, 1294.5], ['corsair', 2255.5, 1290.5], ['drownedpirate', 2249.5, 1288.5],
-    ['drownedpirate', 2240.5, 1270.5], ['drownedpirate', 2250.5, 1269.5], ['corsair', 2245.5, 1266.5],
-    ['drownedpirate', 2231.5, 1254.5], ['drownedpirate', 2257.5, 1251.5],
-    ['corsair', 2242.5, 1260.5], ['corsair', 2247.5, 1260.5],
+    // The Powder Store.
+    ['corsair', 2236.5, 1399.5, 1], ['corsair', 2233.5, 1396.5, 1], ['corsair', 2225.5, 1386.5, 1], ['gunner', 2221.5, 1382.5, 1], ['gunner', 2230.5, 1380.5, 1],
+    // The Crew's Quarters.
+    ['corsair', 2257.5, 1360.5, 2], ['corsair', 2263.5, 1358.5, 2], ['corsair', 2260.5, 1351.5, 2], ['corsair', 2266.5, 1352.5, 2], ['gunner', 2270.5, 1362.5, 2], ['gunner', 2267.5, 1346.5, 2],
+    // The Hoard.
+    ['corsair', 2234.5, 1329.5, 3], ['corsair', 2228.5, 1327.5, 3], ['drownedpirate', 2226.5, 1320.5, 3], ['drownedpirate', 2233.5, 1318.5, 3], ['gunner', 2221.5, 1316.5, 3], ['gunner', 2224.5, 1333.5, 3],
+    // The beach and the shallows.
+    ['drownedpirate', 2240.5, 1270.5, 0], ['drownedpirate', 2250.5, 1269.5, 0], ['drownedpirate', 2231.5, 1254.5, 0], ['drownedpirate', 2257.5, 1251.5, 0], ['drownedpirate', 2245.5, 1266.5, 0],
+    // The foot of the gangway.
+    ['firstmate', 2245.5, 1260.5, 4], ['gunner', 2241.5, 1259.5, 4], ['gunner', 2249.5, 1259.5, 4],
   ],
+  /**
+   * The wards: a curtain of black tide across the way on, standing while any of its crew does. `x, z` is the middle
+   * of it in world coordinates, `nx, nz` the way a hunter is walking when they go through it toward the King, and
+   * `half` how far it reaches to either side. A ward only stops a hunter going in; nobody is ever shut inside.
+   */
+  wards: [
+    { crew: 1, x: 2245, z: 1372, nx: Math.SQRT1_2, nz: -Math.SQRT1_2, half: 6.5, name: 'The Powder Store' },
+    { crew: 2, x: 2246, z: 1340, nx: -Math.SQRT1_2, nz: -Math.SQRT1_2, half: 6.5, name: "The Crew's Quarters" },
+    { crew: 3, x: 2245, z: 1290, nx: 0, nz: -1, half: 6.5, name: 'The Hoard' },
+    { crew: 4, x: 2245, z: 1251, nx: 0, nz: -1, half: 4.5, name: 'The gangway' },
+  ],
+  /** How long a crew stays down once the last of it has fallen (seconds). */
+  crewRespawn: 150,
   /**
    * The rune gate on Pirate Shore (Noreldin), on the sand at the east end of the beach, a short walk from the pier,
    * facing it. A hunter lands in front of it when they leave the cove.
@@ -108,7 +135,7 @@ function segDist(px, pz, ax, az, bx, bz) {
 }
 
 /** The entry hall, as wide as the rune gate across it (local cells). */
-export const coveEntryHall = (x, z) => x >= 39 && x < 52 && z >= 166 && z < V.d;
+export const coveEntryHall = (x, z) => x >= 39 && x < 52 && z >= V.d - 14 && z < V.d;
 /** How far inside the grotto's outline a local point is: under 1 inside, 1 on the wall. */
 export const coveGrottoShape = (x, z) => (Math.abs(x - V.grotto.cx) / V.grotto.rx) ** V.grotto.power + (Math.abs(z - V.grotto.cz) / V.grotto.rz) ** V.grotto.power;
 
@@ -152,7 +179,10 @@ export function planPirateCove() {
         dPath = Math.min(dPath, segDist(cx, cz, ax, az, bx, bz));
       }
       let isOpen = dPath < V.halfWidth + n * 1.1;
-      for (const [px, pz, pr] of V.hollows) if (Math.hypot(cx - px, cz - pz) < pr + n * 1.1) isOpen = true;
+      for (const c of V.caves) {
+        if (Math.hypot(cx - c.x, cz - c.z) < c.r + n * 1.1) isOpen = true;
+        for (const [px, pz, pr] of c.lobes) if (Math.hypot(cx - px, cz - pz) < pr + n * 1.1) isOpen = true;
+      }
       if (coveEntryHall(x, z)) isOpen = true;
       if (coveGrottoShape(cx, cz) < 1 + (n - 0.5) * 0.1) {
         isOpen = true;
@@ -198,4 +228,47 @@ export function pirateCoveFloorAt(x, z) {
   if (P.deck[i]) return V.deck.y;
   if (P.ramp[i]) return coveRampY(z - V.oz);
   return P.wet[i] ? V.shallows : V.floor;
+}
+
+/** The id World 1 gives the guard at `index` of `PIRATE_COVE.guards`. */
+export const coveGuardId = (index) => `cove${V.guards[index][0]}_${index}`;
+
+/** The guards of a crew, as their indexes in `PIRATE_COVE.guards`. */
+export function coveCrew(crew) {
+  const out = [];
+  V.guards.forEach((g, i) => { if (g[3] === crew) out.push(i); });
+  return out;
+}
+
+/** Which cave a world position is in: the cave, or null on the way between them, on the beach and in the grotto. */
+export function coveCaveAt(x, z) {
+  const lx = x - V.ox;
+  const lz = z - V.oz;
+  for (const c of V.caves) {
+    if (Math.hypot(lx - c.x, lz - c.z) < c.r + 1.2) return c;
+    for (const [px, pz, pr] of c.lobes) if (Math.hypot(lx - px, lz - pz) < pr + 1.2) return c;
+  }
+  return null;
+}
+
+/** How far past a ward a point is, along the way in: negative on the entry side, positive on the King's side. */
+export const coveWardDepth = (ward, x, z) => (x - ward.x) * ward.nx + (z - ward.z) * ward.nz;
+/** How far to the side of a ward's middle a point is. */
+export const coveWardSide = (ward, x, z) => (x - ward.x) * -ward.nz + (z - ward.z) * ward.nx;
+/** A hunter held at a ward stands this far short of it. */
+export const WARD_STANDOFF = 0.7;
+
+/**
+ * A standing ward and a hunter's step from (fx, fz) to (tx, tz): where the hunter ends up. A step that would carry
+ * them through it from the entry side is cut short at the curtain; any other step stands. The hunter may always
+ * walk out, and may always walk along it.
+ */
+export function coveWardStep(ward, fx, fz, tx, tz) {
+  const before = coveWardDepth(ward, fx, fz);
+  const after = coveWardDepth(ward, tx, tz);
+  if (before >= 0) return null;
+  if (after <= -WARD_STANDOFF) return null;
+  if (Math.abs(coveWardSide(ward, tx, tz)) > ward.half) return null;
+  const back = after + WARD_STANDOFF;
+  return { x: tx - ward.nx * back, z: tz - ward.nz * back };
 }

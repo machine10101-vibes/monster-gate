@@ -7,6 +7,8 @@
 export const PIRATE_KING_SCALE = 1.75;
 export const CORSAIR_SCALE = 1.08;
 export const DROWNED_SCALE = 1.1;
+export const GUNNER_SCALE = 1.04;
+export const FIRST_MATE_SCALE = 1.42;
 
 /** The King: a crimson greatcoat faced in black and heavy with gold, over a pirate's rig (src/data/pirates.js PAL). */
 export const PAL_KING = {
@@ -37,6 +39,31 @@ export const PAL_CORSAIR = {
   red: [0x8e1218, 0xa8181f, 0xc21f27, 0xd82a32],
   hat: [0x1a1214, 0x22181a, 0x2c1f22, 0x36272a],
   shirt: [0xa89e8a, 0xb6ac98, 0xc4baa6, 0x968c78],
+};
+
+/** The Blacktide Gunner: a powder-grey coat, a mustard sash and a brace of pistols. */
+export const PAL_GUNNER = {
+  navy: [0x3a3c42, 0x44464e, 0x4e515a, 0x595c66, 0x646872],
+  navyDark: [0x1c1d21, 0x232429, 0x2a2c32],
+  gold: [0x7a6226, 0x90742e, 0xa88838, 0xbe9c44],
+  goldDark: [0x574619, 0x66521e],
+  pants: [0x2a2622, 0x332e29, 0x3c3630, 0x463f38],
+  red: [0xa8801a, 0xc49620, 0xdcae2c, 0xf0c440],
+  hat: [0x1a1a1e, 0x212126, 0x2a2a30, 0x34343c],
+  shirt: [0xb0a690, 0xbeb49e, 0xcabfa8, 0x9c927c],
+};
+
+/** First Mate Ironjaw: a sea-blue greatcoat faced in black, steel where a pirate wears brass, and a white sash. */
+export const PAL_MATE = {
+  navy: [0x12283e, 0x17324c, 0x1d3d5c, 0x24496c, 0x2c567e],
+  navyDark: [0x0a1420, 0x0e1a2a, 0x122234],
+  gold: [0x7e8690, 0x929aa4, 0xa8b0ba, 0xc0c8d2],
+  goldDark: [0x565c64, 0x646a74],
+  leather: [0x18161a, 0x211e23, 0x2b272d, 0x353037],
+  leatherDark: [0x0c0b0d, 0x131114],
+  pants: [0x18181c, 0x1f1f24, 0x26262c, 0x2e2e36],
+  red: [0xc8c8cc, 0xd8d8dc, 0xe6e6ea, 0xf2f2f6],
+  hat: [0x0e1218, 0x141a22, 0x1a222c, 0x222c38],
 };
 
 /** Drowned Deckhands: sea-rotted green cloth, verdigris, weed-stained bone and a cold blue glow. */
@@ -138,3 +165,10 @@ export function pirateKingSkillHits(skill, x, z, yaw, px, pz, pad = 0.4) {
   const across = Math.abs(dx * fz - dz * fx);
   return along >= -1 && along <= s.l + pad && across <= s.w / 2 + pad;
 }
+
+/**
+ * The Blacktide Gunner's pistol. World 1 runs it on the fel bolt's clock (src/data/orcWarband.js: the reach, the
+ * wind-up, the ball's speed and the width of its path), so the server's one ranged brain serves both; these are the
+ * marks a screen draws for it.
+ */
+export const GUNNER_SHOT = { markWidth: 1.2, markLength: 10 };

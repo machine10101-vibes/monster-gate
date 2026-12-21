@@ -1,6 +1,7 @@
 // Two hunters on a local World 1 go through the Pirate Shore gate into Blacktide Cove. The check is that both
 // screens show the same thing: the same crew in the same places, the same strokes, the same Pirate King doing the
-// same attack at the same time, and that the walk in and the walk out are accepted by the server.
+// same attack at the same time, the same wards standing and falling, and that the walk in and the walk out are
+// accepted by the server. The hunters fight their way in cave by cave, as players must.
 // Run: node agent-logs/pirate-cove/world1.mjs   (OUT=dir for screenshots and the json; ROOT=tree to serve)
 import { createRequire } from 'node:module';
 import { writeFileSync } from 'node:fs';
@@ -12,7 +13,7 @@ const { chromium } = req('playwright');
 const { createServer } = await import(`${ROOT}/node_modules/vite/dist/node/index.js`);
 const { startWorld } = await import(`${ROOT}/server/tests/lib/helpers.js`);
 const { createMonsters } = await import(`${ROOT}/server/content.js`);
-const { PIRATE_COVE: V, inPirateCove } = await import(`${ROOT}/src/data/pirateCove.js`);
+const { PIRATE_COVE: V, inPirateCove, coveCrew, coveGuardId, coveWardDepth } = await import(`${ROOT}/src/data/pirateCove.js`);
 
 // Only the cove's own monsters: the check is about them, and a short list keeps the software-rendered pages quick.
 const monsters = createMonsters().filter((m) => inPirateCove(m.homeX ?? m.x, m.homeZ ?? m.z));
@@ -184,7 +185,69 @@ for (const a of sa) {
 step('crew-apart', { maxMetres: +apart.toFixed(2) });
 if (apart > 1.5) problem(`a monster stands ${apart.toFixed(1)} m apart on the two screens`);
 
-// 4. Ann walks up to the first corsairs; Bea stands back and watches. Both screens must show the strokes.
+// What each screen says of the wards, and what the server knows of their crews.
+const wardsOn = (h) => h.page.evaluate(() => window.__game.world.pirateCove.wards.map((w) => ({ crew: w.crew, shut: w.shut, left: w.left, drawn: +w.mat.uniforms.uShut.value.toFixed(2) })));
+const live = (id) => srv.world.monsters.find((m) => m.id === id);
+const standing = (crew) => coveCrew(crew).filter((i) => !live(coveGuardId(i)).dead).length;
+const ward = (crew) => V.wards.find((w) => w.crew === crew);
+const beside = (w, depth, side = 0) => [w.x + w.nx * depth - w.nz * side, w.z + w.nz * depth + w.nx * side];
+/** Both screens must say of ward `crew` what the server's crew says. */
+async function wardsAgree(label, crew) {
+  const [a, b] = await Promise.all(both.map(wardsOn));
+  const wa = a.find((w) => w.crew === crew);
+  const wb = b.find((w) => w.crew === crew);
+  const left = standing(crew);
+  step(label, { ward: ward(crew).name, server: { standing: left }, ann: wa, bea: wb });
+  if (wa.left !== left || wb.left !== left || wa.shut !== left > 0 || wb.shut !== left > 0) problem(`${label}: the screens say ${wa.left} and ${wb.left} of the crew stand, the server says ${left}`);
+}
+/** A hunter tries to step through a ward: set down in front of it, then moved to the far side as a run would. */
+async function tryThrough(h, crew) {
+  const w = ward(crew);
+  await place(h, ...beside(w, -2));
+  await sleep(800);
+  await h.page.evaluate(([x, z]) => { const p = window.__game.player; p.pos.x = x; p.pos.z = z; }, beside(w, 2));
+  await sleep(1200);
+  const at = await h.page.evaluate(() => ({ x: window.__game.player.pos.x, z: window.__game.player.pos.z }));
+  const ses = session(h.name);
+  return { screen: +coveWardDepth(w, at.x, at.z).toFixed(2), server: +coveWardDepth(w, ses.x, ses.z).toFixed(2) };
+}
+/** Ann cuts down a whole crew through World 1's own attack path: each is left on its last point of health first. */
+async function clearCrew(crew) {
+  const fallen = [];
+  for (const i of coveCrew(crew)) {
+    const m = live(coveGuardId(i));
+    if (m.dead) continue;
+    await place(ann, m.x + 1, m.z + 1);
+    for (let n = 0; n < 12 && !m.dead; n++) {
+      m.hp = 1;
+      const ses = session(ann.name);
+      ses.x = m.x + 1; ses.z = m.z + 1;
+      await ann.page.evaluate((id) => window.__game.mmo.attackMonster(id, 0), m.id);
+      await sleep(500);
+    }
+    if (m.dead) fallen.push(m.id);
+    else problem(`${m.id} would not fall`);
+  }
+  return fallen;
+}
+
+// 4. The wards. All four stand on both screens; a hunter who runs at the first is held in front of it.
+await wardsAgree('wards-on-arrival', 1);
+{
+  const [a, b] = await Promise.all(both.map(wardsOn));
+  step('wards-all', { ann: a.map((w) => `${w.crew}:${w.shut ? 'shut' : 'open'}`), bea: b.map((w) => `${w.crew}:${w.shut ? 'shut' : 'open'}`) });
+  if ([...a, ...b].some((w) => !w.shut)) problem('a ward was open before any crew had fallen');
+}
+const heldAnn = await tryThrough(ann, 1);
+step('ward-holds', heldAnn);
+if (heldAnn.screen >= 0 || heldAnn.server >= 0) problem('Ann went through a standing ward');
+{
+  const w = ward(1);
+  await place(bea, ...beside(w, -6, 1.5));
+  await shot(bea, 'w1-ward-shut-bea.jpg', { at: [w.x - w.nx * 9 - w.nz * 2, 5, w.z - w.nz * 9 + w.nx * 2], to: [w.x, 3, w.z] });
+}
+
+// 5. Ann walks up to the first corsairs; Bea stands back and watches. Both screens must show the strokes.
 const guard = monsters.find((m) => m.type === 'corsair');
 await place(ann, guard.x + 1.2, guard.z + 2.2);
 await place(bea, guard.x + 6, guard.z + 9);
@@ -198,8 +261,71 @@ for (const [who, run] of [['Ann', ga], ['Bea', gb]]) {
 }
 await shot(bea, 'w1-corsair-bea.jpg', { at: [guard.x + 5, 5.5, guard.z + 8], to: [guard.x, 3, guard.z] });
 
-// 5. A drowned deckhand in the shallows.
-const hand = monsters.find((m) => m.type === 'drownedpirate');
+// 6. A gunner of the Powder Store. Ann stands seven strides off, toward the middle of the cave; it must fire, not
+// close, and both screens must show the aim and the shot.
+const gunner = monsters.find((m) => m.type === 'gunner');
+{
+  const cave = V.caves[0];
+  const dx = V.ox + cave.x - gunner.x; const dz = V.oz + cave.z - gunner.z; const d = Math.hypot(dx, dz);
+  await place(ann, gunner.x + (dx / d) * 7, gunner.z + (dz / d) * 7);
+  await place(bea, gunner.x + (dx / d) * 4 - (dz / d) * 6, gunner.z + (dz / d) * 4 + (dx / d) * 6);
+  const before = hits['Anncove<-gunner'] || 0;
+  await Promise.all(both.map((h) => h.page.evaluate((id) => {
+    // Count the pistol balls this screen draws.
+    const g = window.__game; window.__balls = 0;
+    if (!g.__ballsCounted) { const spawn = g.spawnProjectile.bind(g); g.spawnProjectile = (o, ...r) => { if (o?.kind === 'pistolshot') window.__balls += 1; return spawn(o, ...r); }; g.__ballsCounted = true; }
+  }, gunner.id)));
+  await Promise.all(both.map((h) => startWatch(h, gunner.id)));
+  await sleep(14000);
+  const [pa, pb] = await Promise.all(both.map(stopWatch));
+  const balls = await Promise.all(both.map((h) => h.page.evaluate(() => window.__balls)));
+  const gs = live(gunner.id);
+  step('gunner-shots', { id: gunner.id, ann: names(pa), bea: names(pb), ballsDrawn: balls, landedOnAnn: (hits['Anncove<-gunner'] || 0) - before, gap: +Math.hypot(gs.x - session('Anncove').x, gs.z - session('Anncove').z).toFixed(1) });
+  for (const [who, run] of [['Ann', pa], ['Bea', pb]]) {
+    if (!names(run).includes('windP') || !names(run).includes('strikeP')) problem(`${who}'s screen never showed the gunner aim and fire`);
+  }
+  if ((hits['Anncove<-gunner'] || 0) === before) problem('no shot from the gunner landed on a hunter standing in its line');
+  await shot(bea, 'w1-gunner-bea.jpg', { at: [gunner.x + (dx / d) * 3 - (dz / d) * 7, 4.5, gunner.z + (dz / d) * 3 + (dx / d) * 7], to: [gunner.x + (dx / d) * 3.5, 2.6, gunner.z + (dz / d) * 3.5] });
+}
+
+// 7. The Powder Store is cleared. Its ward falls on both screens, and both hunters walk on.
+{
+  const w = ward(1);
+  // One left standing: the ward still holds.
+  const crew = coveCrew(1).map(coveGuardId);
+  for (const id of crew.slice(0, -1)) {
+    const m = live(id);
+    await place(ann, m.x + 1, m.z + 1);
+    for (let n = 0; n < 12 && !m.dead; n++) { m.hp = 1; const ses = session(ann.name); ses.x = m.x + 1; ses.z = m.z + 1; await ann.page.evaluate((mid) => window.__game.mmo.attackMonster(mid, 0), id); await sleep(500); }
+    if (!m.dead) problem(`${id} would not fall`);
+  }
+  await sleep(1200);
+  await wardsAgree('ward-one-left', 1);
+  await clearCrew(1);
+  await sleep(2500);
+  await wardsAgree('ward-fallen', 1);
+  await place(bea, ...beside(w, -6, 1.5));
+  await shot(bea, 'w1-ward-open-bea.jpg', { at: [w.x - w.nx * 9 - w.nz * 2, 5, w.z - w.nz * 9 + w.nx * 2], to: [w.x, 3, w.z] });
+  const through = [await tryThrough(ann, 1), await tryThrough(bea, 1)];
+  step('ward-passed', { ann: through[0], bea: through[1] });
+  if (through.some((t) => t.screen < 1 || t.server < 1)) problem('a hunter was held at a fallen ward');
+}
+
+// 8. The Crew's Quarters and the Hoard, in order: each ward falls only with its own crew.
+for (const crew of [2, 3]) {
+  await wardsAgree(`ward-${crew}-before`, crew);
+  const held = await tryThrough(bea, crew);
+  if (held.screen >= 0) problem(`Bea went through the standing ward of crew ${crew}`);
+  await clearCrew(crew);
+  await sleep(2500);
+  await wardsAgree(`ward-${crew}-fallen`, crew);
+  const through = [await tryThrough(ann, crew), await tryThrough(bea, crew)];
+  step(`ward-${crew}-passed`, { heldBefore: held, ann: through[0], bea: through[1] });
+  if (through.some((t) => t.screen < 1 || t.server < 1)) problem(`a hunter was held at the fallen ward of crew ${crew}`);
+}
+
+// 9. The beach. A drowned deckhand in the shallows.
+const hand = monsters.find((m) => m.type === 'drownedpirate' && !m.crew);
 await place(ann, hand.x + 1.2, hand.z + 2.2);
 await place(bea, hand.x + 6, hand.z + 8);
 await Promise.all(both.map((h) => startWatch(h, hand.id)));
@@ -210,7 +336,29 @@ for (const [who, run] of [['Ann', ha], ['Bea', hb]]) {
   if (!names(run).some((s) => /^wind/.test(s)) || !names(run).some((s) => /^strike/.test(s))) problem(`${who}'s screen never showed the deckhand wind up and strike`);
 }
 
-// 6. Up onto the deck. The King fights Ann; Bea stands by the rail. The server's own run of states is the truth;
+// 10. The gangway: First Mate Ironjaw and his two guns. Both screens show him strike; then he falls and the last
+// ward with him.
+{
+  const mate = monsters.find((m) => m.type === 'firstmate');
+  await wardsAgree('gangway-before', 4);
+  const held = await tryThrough(bea, 4);
+  if (held.screen >= 0) problem('Bea went up the gangway past the First Mate\'s ward');
+  await place(ann, mate.x + 1.2, mate.z + 2.6);
+  await place(bea, mate.x + 6, mate.z + 8);
+  await Promise.all(both.map((h) => startWatch(h, mate.id)));
+  await sleep(14000);
+  const [ma, mb] = await Promise.all(both.map(stopWatch));
+  step('firstmate-strokes', { id: mate.id, ann: names(ma), bea: names(mb), heldBefore: held });
+  for (const [who, run] of [['Ann', ma], ['Bea', mb]]) {
+    if (!names(run).some((s) => /^wind/.test(s)) || !names(run).some((s) => /^strike/.test(s))) problem(`${who}'s screen never showed the First Mate wind up and strike`);
+  }
+  await shot(bea, 'w1-firstmate-bea.jpg', { at: [live(mate.id).x + 5, 5, live(mate.id).z + 8], to: [live(mate.id).x, 3.2, live(mate.id).z] });
+  await clearCrew(4);
+  await sleep(2500);
+  await wardsAgree('gangway-fallen', 4);
+}
+
+// 11. Up onto the deck. The King fights Ann; Bea stands by the rail. The server's own run of states is the truth;
 // each screen must be told exactly that run, and must play it.
 const king = monsters.find((m) => m.type === 'pirateking');
 const liveKing = () => srv.world.monsters.find((m) => m.id === king.id);
@@ -278,7 +426,34 @@ for (const k of kingAt) if (!k || Math.abs(k.y - V.deck.y) > 0.3 || Math.hypot(k
   for (const h of both) { await h.page.setViewportSize({ width: 400, height: 225 }); await h.page.evaluate(() => { window.__cam = null; }); }
 }
 
-// 7. Out again through the gate behind the arrival point.
+// 12. The crews come back. Both hunters stand in the Crew's Quarters, past the first ward, when the Powder Store's
+// crew return together: the ward stands again on both screens, a hunter may still walk out through it, and is
+// held when they turn round.
+{
+  const cave = V.caves[1];
+  await place(ann, V.ox + cave.x, V.oz + cave.z);
+  await place(bea, V.ox + cave.x + 2, V.oz + cave.z + 2);
+  await sleep(1500);
+  const before = standing(1);
+  const t = srv.world.now();
+  for (const i of coveCrew(1)) { const m = live(coveGuardId(i)); if (m.dead) m.respawnAt = Math.min(m.respawnAt || t, t); }
+  await sleep(4000);
+  step('crew-returns', { stoodBefore: before, standNow: standing(1), of: coveCrew(1).length });
+  if (standing(1) !== coveCrew(1).length) problem('the Powder Store\'s crew did not all return together');
+  await wardsAgree('ward-stands-again', 1);
+  const w = ward(1);
+  await place(bea, ...beside(w, 2));
+  await sleep(800);
+  await bea.page.evaluate(([x, z]) => { const p = window.__game.player; p.pos.x = x; p.pos.z = z; }, beside(w, -2.5));
+  await sleep(1200);
+  const outAt = await bea.page.evaluate(() => ({ x: window.__game.player.pos.x, z: window.__game.player.pos.z }));
+  const back = await tryThrough(bea, 1);
+  step('ward-one-way', { walkedOutTo: +coveWardDepth(w, outAt.x, outAt.z).toFixed(2), turnedBack: back });
+  if (coveWardDepth(w, outAt.x, outAt.z) > -1.5) problem('Bea could not walk out through a standing ward');
+  if (back.screen >= 0) problem('Bea walked back in through a standing ward');
+}
+
+// 13. Out again through the gate behind the arrival point.
 await place(ann, V.spawn.x, V.spawn.z);
 await sleep(2500);
 await ann.page.evaluate(() => { const g = window.__game; const den = g.world.pirateCove; den.cool = 0; g.player.pos.x = den.gateX; g.player.pos.z = den.exitZ + 0.6; });

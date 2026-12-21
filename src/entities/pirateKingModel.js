@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { S } from '../data/pirates.js';
-import { PAL_KING, PAL_CORSAIR, PAL_DROWNED } from '../data/pirateKing.js';
+import { PAL_KING, PAL_CORSAIR, PAL_DROWNED, PAL_GUNNER, PAL_MATE } from '../data/pirateKing.js';
 import { hash3, shade, smoothstep } from '../engine/voxel.js';
 import { buildPirateRig } from './pirates.js';
 import { C, carve, cell, se, usePal } from './piratePaint.js';
@@ -10,12 +10,17 @@ import { C, carve, cell, se, usePal } from './piratePaint.js';
  *
  * Blacktide Corsair   a living pirate in a black coat and a blood-red sash.
  * Drowned Deckhand    a skeleton in sea-rotted green, its brass gone to verdigris.
+ * Blacktide Gunner    a pirate in powder grey with a mustard sash, a flintlock pistol in the left hand.
+ * First Mate Ironjaw  half as tall again as a deckhand, in a sea-blue greatcoat: a riveted iron jaw, a spiked
+ *                     steel pauldron on the sword shoulder and a cutlass to match his size.
  * The Pirate King     a head and a half taller, in a crimson greatcoat heavy with gold: a great black beard in two
  *                     braids, a tall plume in his hat, gold epaulettes, a tattered black cape lined in crimson,
  *                     and a brass blunderbuss in his left hand.
  */
 export const buildCorsair = () => buildPirateRig(false, { tag: 'c', pal: PAL_CORSAIR });
 export const buildDrownedPirate = () => buildPirateRig(true, { tag: 'd', pal: PAL_DROWNED });
+export const buildGunner = () => buildPirateRig(false, { tag: 'g', pal: PAL_GUNNER, extras: gunnerExtras });
+export const buildFirstMate = () => buildPirateRig(false, { tag: 'm', pal: PAL_MATE, extras: mateExtras });
 export const buildPirateKing = () => buildPirateRig(false, { tag: 'k', pal: PAL_KING, extras: kingExtras });
 
 const PLUME = [0x8e1620, 0xb2242a, 0xd23c30, 0xea5a34, 0xf68a48];
@@ -175,4 +180,94 @@ function kingExtras(parts, piece) {
   parts.gun.rotation.x = Math.PI / 2;
   // His cutlass is a size larger than a deckhand's.
   parts.sword.scale.setScalar(1.22);
+}
+
+const STEEL = [0x5a6068, 0x6c727c, 0x80868f, 0x969ca6];
+
+/** A flintlock pistol: a long steel barrel on a dark stock, brass at the butt and the lock. Laid like the King's gun. */
+function paintPistol() {
+  usePal(false);
+  return carve([-3, 3, -6, 19, -5, 4], (ux, uy, uz, x, y, z) => {
+    const ax = Math.abs(ux);
+    // The butt, curving down out of the fist to a brass cap.
+    if (uy >= -5.5 && uy < 3) {
+      const zc = uy < 0 ? (-uy) ** 1.3 * 0.4 : 0;
+      if (ax < 1.05 && Math.abs(uz - zc) < 1.3) return uy < -4.4 ? tone(BRASS, x, y, z, 81) : tone(WOODS, x, y, z, 82);
+    }
+    // The stock under the barrel, the lock and the hammer.
+    if (uy >= 3 && uy < 12 && ax < 1.1 && uz >= -2.3 && uz < 0.9 - (uy - 3) * 0.1) return tone(WOODS, x, y, z, 83);
+    if (uy >= 3.6 && uy < 7 && ux >= 1.1 && ux < 1.8 && uz >= -2.2 && uz < 0) return tone(BRASS, x, y, z, 84);
+    if (uy >= 3.8 && uy < 5.4 && ax < 0.7 && uz >= -3.9 && uz < -2.3) return 0x8c8e98;
+    // The barrel.
+    if (uy >= 6 && uy < 18) {
+      const r = Math.hypot(ux, uz + 1.5);
+      if (r <= 1.15) {
+        if (uy > 16.4 && r < 0.55) return 0x0a0808;
+        return uy >= 17 || Math.abs(uy - 11.5) < 0.6 ? tone(BRASS, x, y, z, 85) : shade(tone(STEEL, x, y, z, 86), 0.82 + 0.18 * smoothstep(-1, 1, ux));
+      }
+    }
+    return 0;
+  });
+}
+
+function hangOn(parent, piece, key, make, x = 0, y = 0, z = 0) {
+  const g = new THREE.Group();
+  g.position.set(x * S, y * S, z * S);
+  g.add(piece(key, make));
+  parent.add(g);
+  return g;
+}
+
+function gunnerExtras(parts, piece) {
+  // The barrel runs on down the line of the arm, so it points where the arm does: at the floor while the gunner
+  // walks, and at the hunter once the arm comes up.
+  parts.gun = hangOn(parts.handL, piece, 'pistol', paintPistol, 0, -1, 0.5);
+  parts.gun.rotation.x = Math.PI;
+}
+
+/** The iron jaw: a riveted plate strapped over the chin and both cheeks, with a row of filed teeth cut into it. */
+function paintIronJaw() {
+  usePal(false);
+  return carve([-7, 7, -6, 4, 0, 9], (dx, yr, dz, x, y, z) => {
+    const ax = Math.abs(dx);
+    if (yr < -4.6 || yr >= 2.6) return 0;
+    const k = (2.6 - yr) / 7.2;
+    const hw = 5.7 - 1.6 * k ** 1.4;
+    const front = 6.9 - 0.9 * k;
+    if (ax > hw || dz < 1.2 || dz >= front || !se(dx, dz - 2.4, hw + 0.2, front - 2.2, 2.6)) return 0;
+    const shell = !se(dx, dz - 2.4, hw - 0.9, front - 3.2, 2.6) || yr < -3.6;
+    if (!shell) return 0;
+    // Filed teeth along the top edge at the front, rivets down each cheek, a strap up to the ear.
+    if (yr >= 1.5 && dz > front - 1.6 && ax < 3.4) return Math.floor(dx + 20) % 2 ? 0x0c0c10 : shade(tone(STEEL, x, y, z, 91), 1.25);
+    if (Math.abs(ax - hw + 0.5) < 0.6 && Math.floor(yr + 20) % 3 === 0) return shade(tone(STEEL, x, y, z, 92), 1.35);
+    return shade(tone(STEEL, x, y, z, 93), dz > front - 1.2 ? 1.08 : 0.9);
+  });
+}
+
+/** A steel pauldron: three lapped plates over the shoulder and a short spike standing from the top one. */
+function paintPauldron(side) {
+  usePal(false);
+  return carve([-8, 8, -4, 9, -7, 7], (dx, uy, dz, x, y, z) => {
+    const cx = dx - side * 1.4;
+    for (let k = 0; k < 3; k++) {
+      const top = 3.4 - k * 2.2;
+      const rx = 5.2 + k * 0.9;
+      if (uy >= top - 2.4 && uy < top && se(cx - side * k * 0.8, dz, rx, 5.6 + k * 0.5, 2.4) && !se(cx - side * k * 0.8, dz, rx - 1.1, 4.4 + k * 0.5, 2.4)) {
+        return uy >= top - 0.8 ? shade(tone(STEEL, x, y, z, 95), 1.22) : tone(STEEL, x, y, z, 96);
+      }
+    }
+    if (uy >= 1 && uy < 3.4 && se(cx, dz, 4.4, 4.6, 2.4)) return shade(tone(STEEL, x, y, z, 97), 1.1);
+    // The spike.
+    if (uy >= 3.4 && uy < 8.4) {
+      const r = 1.5 * (1 - (uy - 3.4) / 5);
+      if (Math.hypot(cx - side * 1.2, dz) <= r) return shade(tone(STEEL, x, y, z, 98), 1.3);
+    }
+    return 0;
+  });
+}
+
+function mateExtras(parts, piece) {
+  parts.ironJaw = hangOn(parts.head, piece, 'ironjaw', paintIronJaw);
+  parts.pauldron = hangOn(parts.armR, piece, 'pauldron', () => paintPauldron(1), 0, 1.4, 0);
+  parts.sword.scale.setScalar(1.3);
 }

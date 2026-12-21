@@ -29,7 +29,7 @@ import { SKYREND_DEN, inSkyrendDen } from '../src/data/skyrendDen.js';
 import { QUAGMAW_DEN, inQuagmawDen } from '../src/data/quagmawDen.js';
 import { GRIMTHRESH_DEN, inGrimthreshDen } from '../src/data/grimthreshDen.js';
 import { SOBEKAR_DEN, inSobekarDen } from '../src/data/sobekarDen.js';
-import { PIRATE_COVE, inPirateCove, pirateCoveFloorAt } from '../src/data/pirateCove.js';
+import { PIRATE_COVE, coveGuardId, inPirateCove, pirateCoveFloorAt } from '../src/data/pirateCove.js';
 import { TIDE_DEN, inTideDen, tideGuardPosts } from '../src/data/tideDen.js';
 import { darksycleFloorAt, darksycleGuardPosts } from '../src/data/darksycleDen.js';
 import { CAS_DENS, inCasDen, casDenFloor, denPosts, deepMineOres } from '../src/data/casindoraDens.js';
@@ -119,8 +119,10 @@ export const STATS = {
   sickleraptor: { name: 'Sickleclaw Raptor', level: 55, hp: 420, dmg: 6, speed: 5.0, aggro: 15, respawn: 45 },
   sobekar: { name: 'Sobekar, the River King', level: 120, hp: 2800, dmg: 12, speed: 3.0, aggro: 32, respawn: 120 },
   // Blacktide Cove, through the Monster Gate at the east end of the Pirate Shore beach.
-  corsair: { name: 'Blacktide Corsair', level: 60, hp: 440, dmg: 6, speed: 3.6, aggro: 15, respawn: 45 },
-  drownedpirate: { name: 'Drowned Deckhand', level: 70, hp: 520, dmg: 7, speed: 3.3, aggro: 15, respawn: 45 },
+  corsair: { name: 'Blacktide Corsair', level: 60, hp: 440, dmg: 6, speed: 3.6, aggro: 15, respawn: PIRATE_COVE.crewRespawn },
+  gunner: { name: 'Blacktide Gunner', level: 62, hp: 360, dmg: 7, speed: 3.3, aggro: 16, respawn: PIRATE_COVE.crewRespawn },
+  drownedpirate: { name: 'Drowned Deckhand', level: 70, hp: 520, dmg: 7, speed: 3.3, aggro: 15, respawn: PIRATE_COVE.crewRespawn },
+  firstmate: { name: 'First Mate Ironjaw', level: 95, hp: 1500, dmg: 10, speed: 3.4, aggro: 17, respawn: PIRATE_COVE.crewRespawn },
   pirateking: { name: 'Captain Blacktide, the Pirate King', level: 140, hp: 3200, dmg: 13, speed: 3.2, aggro: 30, respawn: 120 },
 };
 
@@ -460,9 +462,14 @@ export function createMonsters() {
   // Sobekar, the River King, lies in the flooded floor of the Primeval Basin; Sickleclaw Raptors nest along the gorge to him.
   SOBEKAR_DEN.guards.forEach(([x, z], i) => list.push(monster(`sickleraptor_${i}`, 'sickleraptor', x, z, SOBEKAR_DEN.floor, 'cave')));
   list.push(monster('sobekar_0', 'sobekar', SOBEKAR_DEN.nest.x, SOBEKAR_DEN.nest.z, SOBEKAR_DEN.floor, 'cave'));
-  // Captain Blacktide, the Pirate King, holds the deck of his wrecked flagship at the end of Blacktide Cove; his
-  // corsairs keep the tunnel and the drowned of his crew walk the shallows round the wreck.
-  PIRATE_COVE.guards.forEach(([type, x, z], i) => list.push(monster(`cove${type}_${i}`, type, x, z, pirateCoveFloorAt(x, z) ?? PIRATE_COVE.floor, 'cave')));
+  // Captain Blacktide, the Pirate King, holds the deck of his wrecked flagship at the end of Blacktide Cove. Three
+  // caves of corsairs and gunners lie before him, the drowned walk the shallows round the wreck, and the First Mate
+  // holds the gangway. A crew (the guards of one cave, or of the gangway) falls and returns together.
+  PIRATE_COVE.guards.forEach(([type, x, z, crew], i) => {
+    const m = monster(coveGuardId(i), type, x, z, pirateCoveFloorAt(x, z) ?? PIRATE_COVE.floor, 'cave');
+    if (crew) m.crew = `cove${crew}`;
+    list.push(m);
+  });
   list.push(monster('pirateking_0', 'pirateking', PIRATE_COVE.nest.x, PIRATE_COVE.nest.z, PIRATE_COVE.deck.y, 'cave'));
   // Grandiose swims the pool at the end of the Drowned Grotto.
   // Shellscuttlers hold the trail to him.

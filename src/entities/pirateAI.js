@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { clamp } from '../engine/voxel.js';
 import { PIRATE_TIMES, CURSED_TIMES, S } from '../data/pirates.js';
 import { buildPirate, buildCursedPirate, HIP_Y } from './pirates.js';
-import { buildCorsair, buildDrownedPirate } from './pirateKingModel.js';
+import { buildCorsair, buildDrownedPirate, buildGunner, buildFirstMate } from './pirateKingModel.js';
+import { FEL_BOLT, felBoltMs } from '../data/orcWarband.js';
+import { GUNNER_SHOT } from '../data/pirateKing.js';
 import { monsterDice, monsterEvents } from './monsterDice.js';
 
 /**
@@ -18,8 +20,10 @@ import { monsterDice, monsterEvents } from './monsterDice.js';
  *   Grave Smash    a two-handed chop that sends a ring of cursed light out around him
  *   Relentless, rarely staggers, and fights faster below half health.
  *
- * The crew of Blacktide Cove fight the same way: the Blacktide Corsair as a pirate, the Drowned Deckhand as a cursed
- * one (its light is the cold blue of deep water, not grave green).
+ * The crew of Blacktide Cove fight the same way: the Blacktide Corsair and First Mate Ironjaw as pirates, the
+ * Drowned Deckhand as a cursed one (its light is the cold blue of deep water, not grave green).
+ * Blacktide Gunner (flintlock pistol)
+ *   Pistol Shot    stands off, levels the pistol down a marked line, and fires; a step off the line dodges the ball
  *
  * Solo, `think` runs them. On World 1 the server runs them and sends `windup` and `attack`, which
  * src/entities/serverAnim.js turns into one of the attacks above; `serverState` then shows the stroke.
@@ -29,13 +33,15 @@ const GHOST = [0x6aff9a, 0xb8ffd0, 0x3ad87a];
 const DEEP = [0x6ae8ff, 0xb8f4ff, 0x3ab8d8];
 const BONES = [0xd9cfb4, 0xe6dcc2, 0xa09474, 0x6aff9a];
 
-export const TYPES = new Set(['pirate', 'cursedpirate', 'corsair', 'drownedpirate']);
+export const TYPES = new Set(['pirate', 'cursedpirate', 'corsair', 'drownedpirate', 'gunner', 'firstmate']);
 
 export const DEFS = {
   pirate: { name: 'Pirate', hp: 70, radius: 0.6, speed: 3.0, dmg: 4, gold: [20, 40], aggro: 14, build: buildPirate },
   cursedpirate: { name: 'Cursed Pirate', hp: 110, radius: 0.6, speed: 3.1, dmg: 6, gold: [45, 70], aggro: 15, build: buildCursedPirate },
   corsair: { name: 'Blacktide Corsair', hp: 440, radius: 0.65, speed: 3.6, dmg: 6, gold: [90, 140], aggro: 15, build: buildCorsair },
   drownedpirate: { name: 'Drowned Deckhand', hp: 520, radius: 0.66, speed: 3.3, dmg: 7, gold: [110, 160], aggro: 15, build: buildDrownedPirate },
+  gunner: { name: 'Blacktide Gunner', hp: 360, radius: 0.63, speed: 3.3, dmg: 7, gold: [100, 150], aggro: 16, build: buildGunner },
+  firstmate: { name: 'First Mate Ironjaw', hp: 1500, radius: 0.85, speed: 3.4, dmg: 10, gold: [400, 600], aggro: 17, build: buildFirstMate },
 };
 
 export const FX = {
@@ -72,6 +78,8 @@ export const FX = {
   },
 };
 FX.corsair = { ...FX.pirate, spark: [0xffe0c0, 0xff6a4a, 0xffffff], burst: [0x2c2c36, 0xc21f27, 0xffffff], death: [0x24242c, 0xc21f27, 0x967a42, 0xffffff], tele: 0xff5a3a, plateY: 2.25 };
+FX.gunner = { ...FX.pirate, spark: [0xfff0c0, 0xffb040, 0xffffff], burst: [0x4e515a, 0xdcae2c, 0xffffff], death: [0x44464e, 0xdcae2c, 0xa88838, 0xffffff], tele: 0xffb040, plateY: 2.2 };
+FX.firstmate = { ...FX.pirate, spark: [0xe6f0ff, 0x8ab4e0, 0xffffff], burst: [0x1d3d5c, 0xc0c8d2, 0xffffff], death: [0x17324c, 0xa8b0ba, 0xe6e6ea, 0xffffff], tele: 0xff5a3a, plateY: 2.95, heavy: true };
 FX.drownedpirate = {
   ...FX.cursedpirate,
   spark: [0xd0f6ff, 0x6ae8ff, 0xffffff],
@@ -82,8 +90,10 @@ FX.drownedpirate = {
   rageText: 'The Tide Takes Hold!',
 };
 
-const PIRATE_WIND = new Set(['windO', 'windS', 'windL']);
-const PIRATE_BUSY = new Set(['strikeO', 'strikeS', 'dash', 'recover']);
+const PIRATE_WIND = new Set(['windO', 'windS', 'windL', 'windP']);
+const PIRATE_BUSY = new Set(['strikeO', 'strikeS', 'strikeP', 'dash', 'recover']);
+/** The pistol: how long the gunner aims and how long the shot holds, on the clock World 1 runs it by. */
+const PISTOL = { wind: FEL_BOLT.windMs / 1000, strike: FEL_BOLT.releaseMs / 1000, rest: FEL_BOLT.restMs / 1000 };
 const CURSED_WIND = new Set(['windC', 'windG']);
 const CURSED_BUSY = new Set(['strikeC1', 'linkC1', 'strikeC2', 'linkC2', 'strikeC3', 'strikeG', 'recover']);
 
@@ -112,7 +122,7 @@ const turn = (m, to, rate, dt) => {
 
 function pirateDur(state) {
   const t = PIRATE_TIMES;
-  return { windO: t.overhead.wind, strikeO: t.overhead.strike, windS: t.side.wind, strikeS: t.side.strike, windL: t.lunge.wind, dash: t.lunge.dash }[state];
+  return { windO: t.overhead.wind, strikeO: t.overhead.strike, windS: t.side.wind, strikeS: t.side.strike, windL: t.lunge.wind, dash: t.lunge.dash, windP: PISTOL.wind, strikeP: PISTOL.strike }[state];
 }
 function cursedDur(m, state) {
   const c = CURSED_TIMES;
@@ -235,6 +245,10 @@ function beginPirate(m, atk, P, dist) {
     m.state = 'windS';
     m.warn('line', 3.4, 2.9, PIRATE_TIMES.side.wind);
     g.audio.tone(200, 0.25, 'sawtooth', 0.07, -80);
+  } else if (atk === 'shot') {
+    m.state = 'windP';
+    m.warn('line', GUNNER_SHOT.markWidth, GUNNER_SHOT.markLength, PISTOL.wind);
+    g.audio.tone(620, 0.12, 'square', 0.05, -200);
   } else {
     m.state = 'windL';
     m.warn('line', 1.4, Math.min(8, Math.max(5.5, dist + 1.5)), PIRATE_TIMES.lunge.wind);
@@ -290,6 +304,14 @@ function pirateThink(m, dt, c) {
       mvx = (nx * back - nz * m.orbitDir * 0.55) * speed;
       mvz = (nz * back + nx * m.orbitDir * 0.55) * speed;
     }
+    if (m.type === 'gunner') {
+      // The gunner keeps pistol range: it closes to it, gives ground if the hunter crowds it, and fires when ready.
+      const want = dist > FEL_BOLT.reach - 0.5 ? 1 : dist < FEL_BOLT.near ? -0.6 : 0;
+      mvx = nx * want * speed;
+      mvz = nz * want * speed;
+      if (m.cd <= 0 && !P.dead && dist <= FEL_BOLT.reach) beginPirate(m, 'shot', P, dist);
+      return [mvx, mvz];
+    }
     if (m.cd <= 0 && !P.dead) {
       const r = Math.random();
       if (dist < 3.2) beginPirate(m, m.lastAtk === 'overhead' && r < 0.6 ? 'side' : r < 0.58 ? 'overhead' : 'side', P, dist);
@@ -311,13 +333,17 @@ function pirateThink(m, dt, c) {
         m.state = 'dash';
         g.audio.tone(70, 0.3, 'square', 0.1, 100);
         g.fx.ring(m.x, m.y + 0.2, m.z, 0xd9c9a0, 8, 2.4, 0.08, 0.35);
+      } else if (st === 'windP') {
+        m.state = 'strikeP';
+        m.kick = 1;
+        firePistol(m, P.pos.x, P.pos.y + 1, P.pos.z, false);
       } else {
         m.state = st === 'windO' ? 'strikeO' : 'strikeS';
         m.kick = 1;
         strikePirate(m, P);
       }
     }
-  } else if (st === 'strikeO' || st === 'strikeS') {
+  } else if (st === 'strikeO' || st === 'strikeS' || st === 'strikeP') {
     if (m.t > pirateDur(st)) {
       m.state = 'recover';
       m.t = 0;
@@ -341,9 +367,9 @@ function pirateThink(m, dt, c) {
     }
   } else if (st === 'recover') {
     const long = m.atk === 'lunge';
-    if (m.t > (long ? 0.75 : m.atk === 'side' ? 0.4 : 0.5)) {
+    if (m.t > (long ? 0.75 : m.atk === 'shot' ? PISTOL.rest : m.atk === 'side' ? 0.4 : 0.5)) {
       m.state = 'chase';
-      m.cd = 0.55 + Math.random() * 0.7;
+      m.cd = m.atk === 'shot' ? 0.2 : 0.55 + Math.random() * 0.7;
       pickOrbit(m);
     }
   } else if (st === 'stagger') {
@@ -355,6 +381,33 @@ function pirateThink(m, dt, c) {
     }
   } else m.state = 'chase';
   return [mvx, mvz];
+}
+
+/**
+ * The gunner fires at (ax, ay, az): a tongue of flame and a bank of smoke at the muzzle, and a ball that flies the
+ * line. Solo the ball is real. On World 1 it only shows (`looksOnly`): the server decides whether it lands, and the
+ * ball flies for exactly as long as the server waits (felBoltMs), so a hunter who steps off the line sees it miss.
+ */
+function firePistol(m, ax, ay, az, looksOnly) {
+  const g = m.game;
+  const gun = m.model?.parts?.gun;
+  const k = m.baseScale || 1;
+  const at = new THREE.Vector3(m.x + Math.sin(m.yaw) * 1.1 * k, m.y + 1.55 * k, m.z + Math.cos(m.yaw) * 1.1 * k);
+  if (gun) {
+    gun.updateWorldMatrix(true, false);
+    at.set(0, 17 * S, -1.5 * S).applyMatrix4(gun.matrixWorld);
+  }
+  const dist = Math.hypot(ax - m.x, az - m.z);
+  const T = looksOnly ? Math.max(0.12, felBoltMs(dist) / 1000 - (m.t || 0)) : Math.max(0.12, dist / FEL_BOLT.speed);
+  const life = looksOnly ? T : T + (FEL_BOLT.carry + 2) / FEL_BOLT.speed;
+  g.spawnProjectile?.({ owner: 'enemy', kind: 'pistolshot', x: at.x, y: at.y, z: at.z, vx: (ax - at.x) / T, vy: (ay - at.y) / T, vz: (az - at.z) / T, dmg: looksOnly ? 0 : m.def.dmg, life, r: 0.3, ...(looksOnly ? { cosmetic: true, pierce: true } : {}) });
+  const fx = Math.sin(m.yaw);
+  const fz = Math.cos(m.yaw);
+  g.vfx?.flash?.(at.x, at.y, at.z, 0xffb040, 2.6, 0.14);
+  g.fx.burst(at.x, at.y, at.z, [0xfff0c0, 0xffb040, 0xff6a1e, 0xffffff], 12, 6, 0.09, 0.22, 2, 0.5);
+  for (let i = 0; i < 3; i++) g.vfx?.puff?.(at.x + fx * i * 0.4, at.y + 0.08 * i, at.z + fz * i * 0.4, fx * (1.2 - i * 0.25), 0.45, fz * (1.2 - i * 0.25), [0x6a6a72, 0x8a8a92, 0x4a4a52][i], 0.7 + i * 0.2, 1.2);
+  g.audio.tone(110, 0.22, 'square', 0.14, -70);
+  g.audio.tone(980, 0.08, 'sawtooth', 0.06, -760);
 }
 
 function strikePirate(m, P) {
@@ -543,7 +596,7 @@ export function think(m, dt, c) {
   return isCursed(m) ? cursedThink(m, dt, c) : pirateThink(m, dt, c);
 }
 
-const SERVER_ATK = { windO: 'overhead', windS: 'side', windL: 'lunge', windC: 'combo', windG: 'smash' };
+const SERVER_ATK = { windO: 'overhead', windS: 'side', windL: 'lunge', windC: 'combo', windG: 'smash', windP: 'shot' };
 
 /**
  * A World 1 state change from the server (already turned into one of this family's states): remember which attack
@@ -552,6 +605,22 @@ const SERVER_ATK = { windO: 'overhead', windS: 'side', windL: 'lunge', windC: 'c
 export function serverState(m, next) {
   if (SERVER_ATK[next]) m.atk = SERVER_ATK[next];
   const g = m.game;
+  // The gunner marks the line it is aiming down for as long as it aims, then fires at the point World 1 aimed at.
+  if (next === 'windP' && g) {
+    try {
+      m.warn('line', GUNNER_SHOT.markWidth, GUNNER_SHOT.markLength, Math.max(0.1, PISTOL.wind - (m.t || 0)));
+    } catch { /* a screen with no effects yet */ }
+    return;
+  }
+  if (next === 'strikeP' && g) {
+    m.clearWarn?.();
+    const aim = m.serverAim || [m.x + Math.sin(m.yaw) * FEL_BOLT.reach, m.y + 1, m.z + Math.cos(m.yaw) * FEL_BOLT.reach];
+    m.serverAim = null;
+    try {
+      firePistol(m, aim[0], aim[1], aim[2], true);
+    } catch { /* a screen with no effects yet */ }
+    return;
+  }
   if (!g || !next.startsWith('strike')) return;
   const s = Math.sin(m.yaw);
   const c = Math.cos(m.yaw);
@@ -605,6 +674,9 @@ const PIRATE_POSES = {
   S0: K({ lean: 0.14, twist: 1.0, rx: -0.85, rz: 1.0, re: -0.6, rb: -0.25, rr: -1.45, lx: -0.7, lz: 0.2, le: -0.7, ll: 0.3, lr: -0.25, kl: 0.2, crouch: 0.12 }),
   S1: K({ lean: 0.25, twist: -1.0, rx: -1.25, rz: 0.55, re: -0.2, rb: -0.1, rr: -1.45, lx: 0.5, lz: 0.9, le: -0.2, ll: -0.3, lr: 0.35, kr: 0.3, crouch: 0.12 }),
   L0: K({ lean: -0.08, twist: 0.45, rx: 0.25, rz: 0.04, re: -1.85, rb: 0.0, lx: -0.9, lz: 0.2, le: -0.9, ll: 0.55, lr: -0.9, kl: 0.5, kr: 1.1, crouch: 0.28, hx: -0.1 }),
+  // The pistol: the left arm straight out at the shoulder, the body turned side-on behind it; then the kick.
+  P0: K({ lean: 0.04, twist: -0.55, rx: 0.2, rz: 0.35, re: -0.5, rb: 0.9, lx: -1.5, lz: -0.5, le: -0.06, ll: 0.3, lr: -0.25, kl: 0.15, crouch: 0.06, hx: 0.05 }),
+  P1: K({ lean: -0.1, twist: -0.6, rx: 0.25, rz: 0.4, re: -0.5, rb: 0.9, lx: -1.95, lz: -0.5, le: -0.5, ll: 0.3, lr: -0.25, kl: 0.15, crouch: 0.05, hx: -0.05 }),
   L1: K({ lean: 0.55, twist: -0.35, rx: -1.5, rz: 0.05, re: -0.08, rb: 0.0, lx: 0.55, lz: 0.9, le: -0.3, ll: 0.9, lr: -1.0, kl: 0.4, kr: 0.9, crouch: 0.25, hx: 0.2 }),
 };
 
@@ -625,8 +697,10 @@ function pirateTarget(m, st, u) {
     case 'strikeS': return mixPose(PIRATE_POSES.S0, PIRATE_POSES.S1, easeIn(clamp(u * 1.4, 0, 1)));
     case 'windL': return mixPose(READY, PIRATE_POSES.L0, ease(u));
     case 'dash': return mixPose(PIRATE_POSES.L0, PIRATE_POSES.L1, easeOut(clamp(u * 3, 0, 1)));
+    case 'windP': return mixPose(READY, PIRATE_POSES.P0, ease(clamp(u * 2.2, 0, 1)));
+    case 'strikeP': return mixPose(PIRATE_POSES.P0, PIRATE_POSES.P1, easeOut(clamp(u * 3, 0, 1)));
     case 'recover': {
-      const from = m.atk === 'overhead' ? PIRATE_POSES.O1 : m.atk === 'side' ? PIRATE_POSES.S1 : PIRATE_POSES.L1;
+      const from = m.atk === 'overhead' ? PIRATE_POSES.O1 : m.atk === 'side' ? PIRATE_POSES.S1 : m.atk === 'shot' ? PIRATE_POSES.P1 : PIRATE_POSES.L1;
       return mixPose(from, READY, ease(clamp((u - 0.15) / 0.85, 0, 1)));
     }
     case 'stagger': return K({ lean: -0.3, twist: -0.3, rx: -0.6, rz: 0.7, re: -0.4, rb: 0.5, lx: 0.2, lz: 1.0, le: -0.2, ll: 0.25, lr: -0.2, kl: 0.3, crouch: 0.1, hx: -0.4 });
@@ -654,7 +728,7 @@ function cursedTarget(m, st, u) {
   }
 }
 
-const STRIKE_STATES = new Set(['strikeO', 'strikeS', 'dash', 'strikeC1', 'strikeC2', 'strikeC3', 'strikeG']);
+const STRIKE_STATES = new Set(['strikeO', 'strikeS', 'strikeP', 'dash', 'strikeC1', 'strikeC2', 'strikeC3', 'strikeG']);
 
 /**
  * Eases the rig toward pose `T` and lays it on the joints: torso, head, both arms (the sword wrist is solved from

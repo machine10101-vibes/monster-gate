@@ -21,13 +21,14 @@ try {
   const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
   page.on('pageerror', (e) => console.error('page error:', e.message.slice(0, 300)));
   page.on('console', (m) => { if (m.type() === 'error') console.error('console:', m.text().slice(0, 300)); });
-  await page.goto(`http://127.0.0.1:${port}/admin/`, { waitUntil: 'domcontentloaded' }).catch(() => {});
+  await page.goto(`http://127.0.0.1:${port}/admin/${process.env.ONLY ? `?only=${process.env.ONLY}` : ''}`, { waitUntil: 'domcontentloaded' }).catch(() => {});
   const sheets = await page.evaluate(async () => {
     const THREE = await import('/node_modules/.vite/deps/three.js').catch(() => import('three'));
     const { MONSTER_BUILDERS } = await import('/src/entities/monsters.js');
     const { FAMILY_BY_TYPE } = await import('/src/entities/mobFamilies.js');
-    const { PIRATE_KING_SKILLS, PIRATE_KING_SCALE, CORSAIR_SCALE, DROWNED_SCALE } = await import('/src/data/pirateKing.js');
-    const SCALE = { pirateking: PIRATE_KING_SCALE, corsair: CORSAIR_SCALE, drownedpirate: DROWNED_SCALE };
+    const { PIRATE_KING_SKILLS, PIRATE_KING_SCALE, CORSAIR_SCALE, DROWNED_SCALE, GUNNER_SCALE, FIRST_MATE_SCALE } = await import('/src/data/pirateKing.js');
+    const SCALE = { pirateking: PIRATE_KING_SCALE, corsair: CORSAIR_SCALE, drownedpirate: DROWNED_SCALE, gunner: GUNNER_SCALE, firstmate: FIRST_MATE_SCALE };
+    const ONLY = new URLSearchParams(location.search).get('only');
     const TW = 300;
     const TH = 380;
     const canvas = document.createElement('canvas');
@@ -98,6 +99,14 @@ try {
       return out.toDataURL('image/png');
     };
     const out = {};
+    // The second watch: the gunner and the First Mate, at rest and through their strokes.
+    out.newCrew = sheet([
+      [['gunner front', 'gunner', 'idle', 0, 0.5], ['gunner side', 'gunner', 'idle', 0, Math.PI / 2], ['gunner back', 'gunner', 'idle', 0, Math.PI - 0.5], ['gunner walk', 'gunner', 'walk', 0.5, 0.9], ['gunner left', 'gunner', 'idle', 0, -Math.PI / 2]],
+      [['gunner windP', 'gunner', 'windP', 0.7, 0.6], ['gunner windP side', 'gunner', 'windP', 0.7, -Math.PI / 2], ['gunner strikeP', 'gunner', '>windP|strikeP', 0.08, 0.6], ['gunner strikeP side', 'gunner', '>windP|strikeP', 0.08, -Math.PI / 2], ['gunner strikeP end', 'gunner', '>windP|strikeP', 0.3, 0.6]],
+      [['mate front', 'firstmate', 'idle', 0, 0.3], ['mate side', 'firstmate', 'idle', 0, Math.PI / 2], ['mate back', 'firstmate', 'idle', 0, Math.PI - 0.5], ['mate walk', 'firstmate', 'walk', 0.5, 0.9], ['mate left', 'firstmate', 'idle', 0, -Math.PI / 2]],
+      [['mate windO', 'firstmate', 'windO', 0.55, 0.6], ['mate strikeO', 'firstmate', '>windO|strikeO', 0.15, 0.6], ['mate strikeO end', 'firstmate', '>windO|strikeO', 0.3, 0.6], ['mate windO side', 'firstmate', 'windO', 0.55, Math.PI / 2], ['corsair for size', 'corsair', 'idle', 0, 0.3]],
+    ]);
+    if (ONLY === 'new') return out;
     out.crew = sheet(['pirate', 'corsair', 'cursedpirate', 'drownedpirate'].map((t) => [
       [`${t} front`, t, 'idle', 0, 0.5],
       [`${t} side`, t, 'idle', 0, Math.PI / 2],

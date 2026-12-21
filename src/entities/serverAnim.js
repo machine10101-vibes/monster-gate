@@ -57,6 +57,9 @@ export function serverAnimState(type, state) {
   // both hands. The Pirate King's own attack states come from the server; a plain windup/attack plays the cleave.
   if (type === 'pirate') return s === 'windup' ? 'windO' : s === 'attack' ? 'strikeO' : s;
   if (type === 'corsair') return s === 'windup' ? 'windS' : s === 'attack' ? 'strikeS' : s;
+  // The Blacktide Gunner levels its pistol and fires; First Mate Ironjaw chops overhead.
+  if (type === 'gunner') return s === 'windup' ? 'windP' : s === 'attack' ? 'strikeP' : s;
+  if (type === 'firstmate') return s === 'windup' ? 'windO' : s === 'attack' ? 'strikeO' : s;
   if (type === 'cursedpirate') return s === 'windup' ? 'windC' : s === 'attack' ? 'strikeC1' : s;
   if (type === 'drownedpirate') return s === 'windup' ? 'windG' : s === 'attack' ? 'strikeG' : s;
   if (type === 'pirateking') return s === 'windup' ? 'cleavewind' : s === 'attack' ? 'cleave' : s;

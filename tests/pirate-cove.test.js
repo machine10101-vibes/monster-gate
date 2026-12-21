@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { PIRATE_COVE as V, inPirateCove, planPirateCove, pirateCoveFloorAt, coveRampY } from '../src/data/pirateCove.js';
+import { PIRATE_COVE as V, inPirateCove, planPirateCove, pirateCoveFloorAt, coveRampY, coveCaveAt, coveCrew, coveGuardId, coveWardDepth, coveWardSide, coveWardStep, WARD_STANDOFF } from '../src/data/pirateCove.js';
 import { PIRATE_KING_SKILLS, PIRATE_KING_STATES, PIRATE_KING_RAGE, PIRATE_KING_LUNGE, pickPirateKingSkill, pirateKingSkillHits } from '../src/data/pirateKing.js';
 import { DEN_LANDINGS } from '../src/data/portals.js';
 import { DROPS, MONSTERS as BESTIARY } from '../src/data/catalog.js';
@@ -25,6 +25,7 @@ import { serverAnimState } from '../src/entities/serverAnim.js';
 import { think as kingThink, pirateKingState } from '../src/entities/pirateKingAI.js';
 import { serverState as pirateServerState } from '../src/entities/pirateAI.js';
 import { STATS, createMonsters, zoneAt } from '../server/content.js';
+import { FEL_BOLT } from '../src/data/orcWarband.js';
 import { World as MmoWorld, denFloorStep } from '../server/world.js';
 
 /** Blacktide Cove: the Pirate King on the deck of his wreck, behind the monster gate on Pirate Shore. */
@@ -33,9 +34,33 @@ const src = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const plan = planPirateCove();
 const cell = (x, z) => Math.floor(z - V.oz) * V.w + Math.floor(x - V.ox);
 const walkable = (x, z) => inPirateCove(x, z) && plan.open[cell(x, z)] === 1;
-const CREW = ['corsair', 'drownedpirate'];
+const CREW = ['corsair', 'gunner', 'drownedpirate', 'firstmate'];
 
-test('a hunter can walk from the entry gate, through the tunnel and up the ramp, to the Pirate King on his deck', () => {
+/**
+ * Every cell a hunter can walk to from the entry with the wards in `shut` standing: a flood over the open floor in
+ * which no step may climb and no step may pass a standing ward.
+ */
+function reach(shut = []) {
+  const start = [Math.floor(V.spawn.x - V.ox), Math.floor(V.spawn.z - V.oz)];
+  const seen = new Set([start.join()]);
+  const queue = [start];
+  while (queue.length) {
+    const [x, z] = queue.shift();
+    const here = pirateCoveFloorAt(V.ox + x + 0.5, V.oz + z + 0.5);
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx;
+      const nz = z + dz;
+      if (nx < 0 || nz < 0 || nx >= V.w || nz >= V.d || !plan.open[nz * V.w + nx] || seen.has(`${nx},${nz}`)) continue;
+      if (Math.abs(pirateCoveFloorAt(V.ox + nx + 0.5, V.oz + nz + 0.5) - here) > 0.6) continue;
+      if (shut.some((w) => coveWardStep(w, V.ox + x + 0.5, V.oz + z + 0.5, V.ox + nx + 0.5, V.oz + nz + 0.5))) continue;
+      seen.add(`${nx},${nz}`);
+      queue.push([nx, nz]);
+    }
+  }
+  return { has: (x, z) => seen.has(`${Math.floor(x - V.ox)},${Math.floor(z - V.oz)}`), size: seen.size };
+}
+
+test('a hunter can walk from the entry gate, through the three caves and up the ramp, to the Pirate King on his deck', () => {
   const start = [Math.floor(V.spawn.x - V.ox), Math.floor(V.spawn.z - V.oz)];
   const goal = [Math.floor(V.nest.x - V.ox), Math.floor(V.nest.z - V.oz)];
   const seen = new Set([start.join()]);
@@ -125,15 +150,16 @@ test('the cove is a map of its own, clear of every other den, walled all round, 
 });
 
 test('the crew guards the way and the Pirate King waits on his deck, in solo play and on World 1', () => {
-  assert.equal(V.guards.length, 19);
-  for (const [type, x, z] of V.guards) {
+  assert.equal(V.guards.length, 25);
+  for (const [type, x, z, crew] of V.guards) {
+    assert.ok(Number.isInteger(crew) && crew >= 0 && crew <= 4, 'each belongs to a crew, or to none');
     assert.ok(CREW.includes(type), type);
     assert.ok(walkable(x, z), `a ${type} post at ${x},${z} is on open ground`);
     assert.ok(Math.hypot(x - V.spawn.x, z - V.spawn.z) > STATS[type].aggro, 'a hunter is not set upon the moment they arrive');
     assert.ok(Math.hypot(x - V.ring.x, z - V.ring.z) > V.ring.r, 'none of them stands in his ring');
   }
   const den = src('../src/world/pirateCove.js');
-  assert.match(den, /V\.guards\.map\(\(\[type, x, z\]\) => \(\{ type, x, z, delay: 45 \}\)\)/);
+  assert.match(den, /V\.guards\.map\(\(\[type, x, z\]\) => \(\{ type, x, z, delay: V\.crewRespawn \}\)\)/);
   assert.match(den, /\{ type: 'pirateking', x: V\.nest\.x, z: V\.nest\.z, delay: 120 \}/);
   const list = createMonsters();
   const crew = list.filter((m) => CREW.includes(m.type));
@@ -150,6 +176,11 @@ test('the crew guards the way and the Pirate King waits on his deck, in solo pla
   assert.equal(STATS.pirateking.level, 140);
   assert.equal(STATS.corsair.level, 60);
   assert.equal(STATS.drownedpirate.level, 70);
+  assert.equal(STATS.gunner.level, 62);
+  assert.equal(STATS.firstmate.level, 95);
+  assert.equal(crew.filter((m) => m.type === 'firstmate').length, 1, 'one First Mate');
+  assert.ok(STATS.firstmate.hp > STATS.drownedpirate.hp * 2 && STATS.firstmate.hp < STATS.pirateking.hp / 2, 'an elite, not a second boss');
+  assert.ok(STATS.gunner.hp < STATS.corsair.hp, 'the gunners are the ones to reach first');
   for (const type of ['pirateking', ...CREW]) {
     for (const k of ['hp', 'dmg', 'speed']) assert.equal(STATS[type][k], MONSTER_STATS[type][k], `World 1 uses the solo ${k} of ${type}`);
     assert.equal(typeof MONSTER_BUILDERS[type], 'function', `${type} has a model, so the codex and the guild master's catalogue can draw it`);
@@ -158,7 +189,7 @@ test('the crew guards the way and the Pirate King waits on his deck, in solo pla
   }
   assert.ok(STATS.pirateking.hp > STATS.sobekar.hp, 'the Pirate King is a longer fight than the River King');
   assert.ok(STATS.corsair.hp > STATS.cursedpirate.hp * 2, 'his crew are far harder than the pirates on the shore');
-  assert.match(src('../server/combat-loot.js'), /const HEAVY = new Set\(\[[^\]]*'pirateking', 'drownedpirate'/);
+  assert.match(src('../server/combat-loot.js'), /const HEAVY = new Set\(\[[^\]]*'pirateking', 'drownedpirate', 'firstmate'/);
 });
 
 test("the Pirate King's attacks are marked on the deck, hit everyone in their area, and he has six of them", () => {
@@ -284,6 +315,10 @@ test('pirates show their strokes on World 1: the server states map to the cuts e
   assert.equal(serverAnimState('cursedpirate', 'attack'), 'strikeC1');
   assert.equal(serverAnimState('drownedpirate', 'windup'), 'windG');
   assert.equal(serverAnimState('drownedpirate', 'attack'), 'strikeG');
+  assert.equal(serverAnimState('gunner', 'windup'), 'windP');
+  assert.equal(serverAnimState('gunner', 'attack'), 'strikeP');
+  assert.equal(serverAnimState('firstmate', 'windup'), 'windO');
+  assert.equal(serverAnimState('firstmate', 'attack'), 'strikeO');
   assert.equal(serverAnimState('pirateking', 'boardwind'), 'boardwind', 'his own states pass straight through');
   assert.equal(serverAnimState('corsair', 'chase'), 'chase');
   // The recovery pose follows the stroke that was made.
@@ -291,6 +326,15 @@ test('pirates show their strokes on World 1: the server states map to the cuts e
   const m = { type: 'corsair', x: 0, y: 0, z: 0, yaw: 0, game: { fx: quiet, vfx: quiet, audio: quiet } };
   pirateServerState(m, 'windS');
   assert.equal(m.atk, 'side');
+  // The gunner's windup marks the lane of the shot on the floor, as wide and as long as the server judges it.
+  const marks = [];
+  const gun = { type: 'gunner', x: 0, y: 0, z: 0, yaw: 0, game: { fx: quiet, vfx: quiet, audio: quiet }, warn: (...a) => marks.push(a), clearWarn() { marks.push('clear'); } };
+  pirateServerState(gun, 'windP');
+  assert.equal(gun.atk, 'shot');
+  assert.equal(marks[0][0], 'line');
+  assert.equal(marks[0][1], FEL_BOLT.width);
+  assert.ok(marks[0][2] >= FEL_BOLT.reach, 'the mark runs as far as the ball does');
+  assert.match(src('../server/world.js'), /const bolt = monster\.type === 'orcwarlock' \|\| monster\.type === 'gunner';/);
   const mon = src('../src/entities/monsters.js');
   assert.match(mon, /FAMILY_BY_TYPE\.get\(this\.type\)\?\.serverState\?\.\(this, next\);/, 'a family may show a server state its own way');
 });
@@ -363,12 +407,99 @@ test('the quest line sends a hunter through the gate, past the crew, to the Pira
   assert.ok(q);
   assert.equal(q.line, 'gate');
   assert.ok(q.minLevel >= V.level, 'not offered before the cove can be survived');
-  assert.deepEqual(q.steps.map((s) => s.kind), ['talk', 'visit', 'kill', 'kill', 'kill', 'talk']);
-  assert.deepEqual(q.steps.slice(2, 5).map((s) => s.types), [['corsair'], ['drownedpirate'], ['pirateking']]);
-  // Every hunt in it can be finished from what stands in the cove.
+  assert.deepEqual(q.steps.map((s) => s.kind), ['talk', 'kill', 'visit', 'kill', 'kill', 'kill', 'talk']);
+  assert.deepEqual(q.steps.filter((s) => s.kind === 'kill').map((s) => s.types), [['corsair', 'gunner'], ['drownedpirate'], ['firstmate'], ['pirateking']]);
+  // Every hunt in it can be finished from what stands in the cove, in the order the wards allow: the caves' crews
+  // first (the beach is behind them), then the drowned on the beach, the First Mate at the gangway, and the King.
   const crew = V.guards.reduce((n, [type]) => ({ ...n, [type]: (n[type] || 0) + 1 }), {});
-  assert.ok(q.steps[2].count <= crew.corsair && q.steps[3].count <= crew.drownedpirate);
-  const spot = QUEST_PLACES[q.steps[1].spot];
+  assert.ok(q.steps[1].count <= crew.corsair + crew.gunner && q.steps[3].count <= crew.drownedpirate && q.steps[4].count <= crew.firstmate);
+  const caveCrews = V.guards.filter(([type, , , c]) => (type === 'corsair' || type === 'gunner') && c >= 1 && c <= 3).length;
+  assert.ok(q.steps[1].count <= caveCrews, 'the first hunt is done by the time the third cave is clear');
+  const spot = QUEST_PLACES[q.steps[2].spot];
   assert.ok(spot, 'the visit step names a real place');
   assert.ok(inPirateCove(spot.x, spot.z), 'and it is inside the cove');
+  assert.ok(coveWardDepth(V.wards[2], spot.x, spot.z) > 0, 'past the last cave: the visit is the grotto, reached by clearing all three');
+});
+
+test('three caves of pirates lie between the gate and the grotto, each with its own crew', () => {
+  assert.deepEqual(V.caves.map((c) => c.id), ['powder', 'quarters', 'hoard']);
+  assert.deepEqual(V.caves.map((c) => c.crew), [1, 2, 3]);
+  for (const cave of V.caves) {
+    const crew = coveCrew(cave.crew);
+    assert.ok(crew.length >= 5, `${cave.name} is held by a crew, not a pair`);
+    const types = crew.map((i) => V.guards[i][0]);
+    assert.ok(types.includes('gunner') && types.some((t) => t !== 'gunner'), `${cave.name}: guns behind steel`);
+    for (const i of crew) {
+      const [, x, z] = V.guards[i];
+      // In the cave, or on its doorstep: the Powder Store keeps two corsairs at the way in.
+      assert.ok(coveCaveAt(x, z) === cave || Math.hypot(x - V.ox - cave.x, z - V.oz - cave.z) < cave.r + 4, `guard ${i} is posted in ${cave.name}`);
+      for (const other of V.caves) if (other !== cave) assert.notEqual(coveCaveAt(x, z), other);
+    }
+    // Each cave is a real chamber: far wider than the way into it.
+    assert.ok(cave.r >= V.halfWidth * 3);
+    assert.ok(walkable(V.ox + cave.x, V.oz + cave.z));
+    for (const [lx, lz] of cave.lobes) assert.equal(coveCaveAt(V.ox + lx, V.oz + lz), cave, 'its side chambers are part of it');
+  }
+  // The caves come in order along the way in, and the way winds: no cave can be seen from the one before.
+  const zs = V.caves.map((c) => c.z);
+  assert.ok(zs[0] > zs[1] && zs[1] > zs[2] && zs[2] > V.hall.z - V.oz);
+  assert.ok(Math.abs(V.caves[0].x - V.caves[1].x) > 20 && Math.abs(V.caves[1].x - V.caves[2].x) > 20);
+  assert.equal(coveCaveAt(V.spawn.x, V.spawn.z), null, 'the entry hall is no cave');
+  assert.equal(coveCaveAt(V.nest.x, V.nest.z), null);
+  // The gangway has its own watch: the First Mate and two guns.
+  assert.deepEqual(coveCrew(4).map((i) => V.guards[i][0]).sort(), ['firstmate', 'gunner', 'gunner']);
+  assert.equal(coveGuardId(0), `cove${V.guards[0][0]}_0`);
+  const ids = new Set(createMonsters().map((m) => m.id));
+  V.guards.forEach((g, i) => assert.ok(ids.has(coveGuardId(i)), `World 1 names guard ${i} as the client does`));
+});
+
+test('a ward shuts the way out of each cave until its crew is down: no way round, and never a way back barred', () => {
+  assert.deepEqual(V.wards.map((w) => w.crew), [1, 2, 3, 4]);
+  const all = reach();
+  assert.ok(all.has(V.nest.x, V.nest.z));
+  V.wards.forEach((ward, k) => {
+    assert.ok(Math.abs(Math.hypot(ward.nx, ward.nz) - 1) < 1e-9, 'its normal is a unit vector');
+    assert.ok(walkable(ward.x, ward.z), 'it hangs across open floor');
+    const held = reach([ward]);
+    assert.ok(!held.has(V.nest.x, V.nest.z), `${ward.name}: the King cannot be reached while it stands`);
+    // Its crew can all be reached and fought with it standing, and so can everything before it.
+    for (const i of coveCrew(ward.crew)) {
+      const [, x, z] = V.guards[i];
+      assert.ok(held.has(x, z), `guard ${i} of ${ward.name} is on the hunter's side of it`);
+      assert.ok(coveWardDepth(ward, x, z) < -2, 'and stands clear of the curtain');
+    }
+    // The next crew, and every later ward, is beyond it.
+    const next = V.wards[k + 1];
+    if (next) {
+      assert.ok(!held.has(next.x, next.z), `${next.name} lies beyond ${ward.name}`);
+      for (const i of coveCrew(next.crew)) assert.ok(!held.has(V.guards[i][1], V.guards[i][2]));
+    }
+    // The curtain spans the whole way: the rock closes within its half-width on both sides.
+    for (const dir of [-1, 1]) {
+      let d = 0;
+      while (d <= ward.half && walkable(ward.x + -ward.nz * d * dir, ward.z + ward.nx * d * dir)) d += 0.25;
+      assert.ok(d <= ward.half, `${ward.name}: rock within ${ward.half} to side ${dir}`);
+    }
+  });
+  // A step into a standing ward is cut short in front of it; along it, away from it and out through it are free.
+  const w = V.wards[0];
+  const at = (depth, side = 0) => [w.x + w.nx * depth - w.nz * side, w.z + w.nz * depth + w.nx * side];
+  const stopped = coveWardStep(w, ...at(-1), ...at(0.4));
+  assert.ok(stopped);
+  assert.ok(Math.abs(coveWardDepth(w, stopped.x, stopped.z) + WARD_STANDOFF) < 1e-9, 'held a stride short of the curtain');
+  assert.ok(Math.abs(coveWardSide(w, stopped.x, stopped.z)) < 1e-9, 'and not shoved sideways');
+  assert.equal(coveWardStep(w, ...at(-3), ...at(-2)), null, 'walking up to it');
+  assert.equal(coveWardStep(w, ...at(-1, 0), ...at(-1, 2)), null, 'walking along it');
+  assert.equal(coveWardStep(w, ...at(2), ...at(-2)), null, 'walking out through it');
+  assert.equal(coveWardStep(w, ...at(1), ...at(3)), null, 'a hunter already past it goes on');
+  assert.ok(coveWardStep(w, ...at(-0.72), ...at(-0.6)), 'leaning on it does not creep through');
+  // A hunter thrown clean across it (a knockback, a dash) is still set down in front of it.
+  const thrown = coveWardStep(w, ...at(-2), ...at(5));
+  assert.ok(thrown && coveWardDepth(w, thrown.x, thrown.z) < 0);
+  // The den keeps the wards from World 1's word, so they stand or fall on every screen together.
+  const den = src('../src/world/pirateCove.js');
+  assert.match(den, /game\.mmo\.entities\?\.monsters/);
+  assert.match(den, /ids: coveCrew\(w\.crew\)\.map\(coveGuardId\)/);
+  assert.match(den, /!seen\.has\(id\) \|\| \(seen\.get\(id\)\.alive !== false/, 'a guard not yet heard of counts as standing');
+  assert.match(src('../src/main.js'), /this\.world\.den\.update\?\.\(dt, this\.player\?\.pos, this\);/);
 });

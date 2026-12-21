@@ -532,7 +532,7 @@ export const GATE_QUESTS = [
     giver: 'Mira',
     requires: [],
     minLevel: 60,
-    blurb: 'A black gate has opened at the east end of Pirate Shore, and the pirates on the beach have stopped raiding. They are guarding something.',
+    blurb: 'A black gate has opened at the east end of Pirate Shore, and the pirates on the beach have stopped raiding. They are guarding something, three caves deep.',
     opening:
       'The fishermen say the raids along Pirate Shore stopped a fortnight ago. The pirates have not gone: they have drawn up round a black gate at the east end of the beach, with torches and skull poles either side of it, and they carry gold in and nothing out.',
     steps: [
@@ -543,32 +543,37 @@ export const GATE_QUESTS = [
         objective: 'Speak with Mira about the gate on Pirate Shore',
         lines: [
           'A Monster Gate has opened at the east end of Pirate Shore. You will know it by the torches and the skull poles: the pirates have made a door of it.',
-          'It lets out in a sea cave under the shore. Blacktide Cove, they call it. A tunnel runs down past three of their camps to a black beach, and the whole back of the cave is flooded.',
-          'The crew down there are not the rabble from the beach. Blacktide Corsairs in black coats and red sashes, quicker than any pirate on the beach, and Drowned Deckhands, who went down with their ship and did not stay down. They hit hard and they do not feel much.',
-          'The ship is still there. The Sovereign Tide, broken in two on the rocks at the back of the cove, with her stern standing out of the water and a gangway of her own planks leading up to the deck. Her captain has not left her. Captain Blacktide. The Pirate King.',
+          'It lets out in a sea cave under the shore. Blacktide Cove, they call it. Three caves, one after another: their powder store, their quarters and their hoard. Then a black beach, and the whole back of the place is flooded.',
+          'You will not slip through. A curtain of black water hangs across the way out of each cave, and it stands for as long as one of that cave\'s crew does.',
+          'Put down every pirate in the cave and it falls. They rise again together after a while, so do not dawdle once it is down.',
+          'The crew down there are not the rabble from the beach. Blacktide Corsairs in black coats and red sashes, quicker than any pirate on the beach. Gunners in grey behind them, who will not come to you: when one levels a pistol, get off the line.',
+          'And in the water at the end, Drowned Deckhands, who went down with their ship and did not stay down.',
+          'The ship is still there. The Sovereign Tide, broken in two on the rocks at the back of the cove, with her stern standing out of the water and a gangway of her own planks leading up to the deck.',
+          'The First Mate holds the foot of it with a gunner at each shoulder. Ironjaw, they call him, and you will see why. The last curtain is his.',
+          'Her captain has not left her. Captain Blacktide. The Pirate King.',
           'He cuts in front of him and he sweeps right round him. Stand off and he fires that great gun down a lane, or comes the length of the deck at you with his shoulder. When he throws powder at his own feet, get in close or get right out: it goes off in a ring.',
           'Hurt him enough and the tide comes up through the deck round him. Do not be standing there. Bring him down, and bring back what his crew were carrying.',
         ],
         journal:
-          'Mira says a Monster Gate has opened at the east end of Pirate Shore. Beyond it is Blacktide Cove, a sea cave held by Blacktide Corsairs and Drowned Deckhands, and at the back of it the wreck of the Sovereign Tide, where Captain Blacktide, the Pirate King, still walks his deck.',
+          'Mira says a Monster Gate has opened at the east end of Pirate Shore. Beyond it is Blacktide Cove: three caves of corsairs and gunners, each shut by a ward that falls only when its crew does, then a flooded grotto and the wreck of the Sovereign Tide. First Mate Ironjaw holds the gangway, and Captain Blacktide, the Pirate King, still walks her deck.',
+      },
+      {
+        id: 'blacktidecove-corsairs',
+        kind: 'kill',
+        types: ['corsair', 'gunner'],
+        count: 10,
+        objective: 'Slay 10 Blacktide Corsairs or Gunners',
+        journal:
+          'The corsairs wear black coats and red sashes, and they do not wait their turn. When one draws his scimitar back across his chest, the cut comes from the side: I learned to step away, not stand. The gunners hang back and mark a line on the floor before they fire, and the ball goes where the line was.',
       },
       {
         id: 'blacktidecove-descend',
         kind: 'visit',
         spot: 'blacktidecove',
         radius: 34,
-        objective: 'Go through the Pirate Shore gate and reach the flooded grotto',
+        objective: 'Fight through the three caves and reach the flooded grotto',
         journal:
-          'The gate let me out in a tunnel lit by torches. I went down past their camps, tents and powder kegs and a black flag at each, until the rock opened into a great flooded grotto. The stern of a ship stood out of the water at the back of it, black and red and gold, with her lanterns still lit.',
-      },
-      {
-        id: 'blacktidecove-corsairs',
-        kind: 'kill',
-        types: ['corsair'],
-        count: 6,
-        objective: 'Slay 6 Blacktide Corsairs',
-        journal:
-          'The corsairs wear black coats and red sashes, and they do not wait their turn. When one draws his scimitar back across his chest, the cut comes from the side: I learned to step away, not stand.',
+          'The gate let me out in a tunnel lit by torches. Three caves lay beyond it, powder kegs in the first, hammocks and cook-fires in the second and more gold than I have ever seen in the third, and I had to clear each one before the black water across the way on would fall. Then the rock opened into a great flooded grotto. The stern of a ship stood out of the water at the back of it, black and red and gold, with her lanterns still lit.',
       },
       {
         id: 'blacktidecove-deckhands',
@@ -578,6 +583,15 @@ export const GATE_QUESTS = [
         objective: 'Slay 3 Drowned Deckhands',
         journal:
           'The deckhands stand in the shallows with weed hanging off them and seawater running out of their coats. A blue light like deep water burns in them when they wind up. They are slow to fall, and the two-handed blow they bring down is not one to be under.',
+      },
+      {
+        id: 'blacktidecove-mate',
+        kind: 'kill',
+        types: ['firstmate'],
+        count: 1,
+        objective: 'Defeat First Mate Ironjaw at the foot of the gangway',
+        journal:
+          'Ironjaw stood in the shallows at the foot of the gangway, a head taller than any of them, with a plate of iron where his jaw should be and a gunner at each shoulder. He does not hurry and he does not stop. When he and his two gunners were down the last curtain fell, and the way up to the deck was open.',
       },
       {
         id: 'blacktidecove-king',

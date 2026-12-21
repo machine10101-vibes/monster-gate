@@ -408,6 +408,16 @@ export const DROPS = {
     { id: 'scimitar', chance: 0.7, qty: [1, 2], rate: 'Common' },
     { id: 'piratebone', chance: 0.5, qty: [1, 3], rate: 'Uncommon' },
   ],
+  gunner: [
+    { id: 'pirategold', chance: 1, qty: [3, 6], rate: 'Common' },
+    { id: 'piratebone', chance: 0.6, qty: [1, 3], rate: 'Common' },
+    { id: 'scimitar', chance: 0.4, qty: [1, 1], rate: 'Uncommon' },
+  ],
+  firstmate: [
+    { id: 'pirategold', chance: 1, qty: [10, 16], rate: 'Common' },
+    { id: 'scimitar', chance: 1, qty: [2, 3], rate: 'Common' },
+    { id: 'piratebone', chance: 0.8, qty: [3, 6], rate: 'Common' },
+  ],
   drownedpirate: [
     { id: 'piratebone', chance: 1, qty: [4, 7], rate: 'Common' },
     { id: 'pirategold', chance: 0.9, qty: [2, 5], rate: 'Common' },
@@ -632,7 +642,16 @@ export const MONSTERS = [
   },
   {
     id: 'corsair', name: 'Blacktide Corsair', level: 60, temper: 'Ruthless', style: 'Melee', habitat: 'Blacktide Cove, the sea cave under Pirate Shore, reached by the monster gate at the east end of the beach',
-    desc: 'One of the Pirate King\'s own crew: a seasoned cutthroat in a black coat with a blood-red sash and crimson breeches, quicker and far harder to put down than the pirates on the shore above. Corsairs hold the tunnel and the camps on the way down to the wreck, and they fight in twos and threes.',
+    desc: 'One of the Pirate King\'s own crew: a seasoned cutthroat in a black coat with a blood-red sash and crimson breeches, quicker and far harder to put down than the pirates on the shore above. Corsairs hold the three caves on the way down to the wreck, and they fight in twos and threes.',
+  },
+  {
+    id: 'gunner', name: 'Blacktide Gunner', level: 62, temper: 'Cold', style: 'Ranged', habitat: 'The caves of Blacktide Cove and the foot of the gangway to the Sovereign Tide',
+    desc: 'A pirate in a powder-grey coat and a mustard sash, with a flintlock pistol in the left hand. Gunners stand at the back of each cave behind the corsairs and will not close: they level the pistol down a marked line and fire. A step off the line and the ball goes past; stand still and it does not.',
+  },
+  {
+    id: 'firstmate', name: 'First Mate Ironjaw', level: 95, temper: 'Brutal', style: 'Melee', habitat: 'The foot of the gangway to the Sovereign Tide, in the grotto of Blacktide Cove',
+    desc: 'Half as tall again as a deckhand, in a sea-blue greatcoat with a white sash: a riveted iron plate where his jaw was, a spiked steel pauldron on his sword shoulder and a cutlass to match his size. He stands in the shallows at the foot of the gangway with a gunner at each shoulder, and the ward across the gangway holds while the three of them do.',
+    lore: 'A cannon burst beside him the night the Sovereign Tide struck, and the ship\'s smith hammered him a new jaw out of the breech. He has not spoken since, and has not needed to: the crew can tell what he wants from which way he is pointing the cutlass.',
   },
   {
     id: 'drownedpirate', name: 'Drowned Deckhand', level: 70, temper: 'Vengeful', style: 'Melee', habitat: 'The flooded grotto of Blacktide Cove, around the wreck of the Sovereign Tide',

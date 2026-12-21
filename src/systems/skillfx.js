@@ -321,6 +321,8 @@ const STYLES = {
   gravefire: { core: 0xe6fff0, c1: 0x3cff8a, size: 2.4, trail: [0x2ad874, 0.5, 0.36], sparks: [0xc8ffd8, 0x3cff8a, 0x14a85a], rate: 55, smoke: true, smokeCol: 0x9ad8bc, light: 0x3cff8a, coreSize: 0.32 },
   // An Orc Warlock's fel bolt: a knot of sickly green fire trailing black smoke.
   felbolt: { core: 0xdcffb4, c1: 0x5ee82c, size: 2.4, trail: [0x3cc624, 0.5, 0.34], sparks: FEL, rate: 58, smoke: true, smokeCol: 0x1c2a14, light: 0x5ee82c, coreSize: 0.34 },
+  // A Blacktide Gunner's pistol ball: a hot bead of lead trailing powder smoke.
+  pistolshot: { core: 0xfff4d0, c1: 0xffb040, size: 1.3, trail: [0xc8c8d0, 0.34, 0.3], sparks: [0xfff0c0, 0xffb040, 0xffffff], rate: 46, smoke: true, smokeCol: 0x5a5a62, coreSize: 0.18 },
   // Velthra's staff and wand: a lobbed bead of glowing amber sap trailing pollen.
   sapbolt: { core: 0xfff6c8, c1: 0xffa21e, size: 2.5, trail: [0xffc23a, 0.6, 0.32], sparks: SAP, rate: 64, light: 0xffb02a, coreSize: 0.38 },
   // Quagmaw's staff and wand: a drifting will-o'-wisp of marsh-gas light that leads its way to the foe.
@@ -574,6 +576,11 @@ export function endProjectile(game, p, ground) {
       vfx.sparks(x, y, z, FEL, 14, 5, 0.08, 0.45, 4);
       vfx.ring(x, y, z, { axis: 'cam', color: 0x86ff4e, r0: 0.1, r1: 1, life: 0.24, thick: 0.12 });
       if (ground) vfx.scorch(x, z, 0.8, 0x0c1408, 0.4, 3);
+      break;
+    case 'pistolshot':
+      vfx.glow(x, y, z, 0xfff4d0, 0.9, 0.1, { grow: 0.4 });
+      vfx.sparks(x, y, z, [0xfff0c0, 0xffb040, 0xffffff], 8, 5, 0.07, 0.3, 9);
+      if (ground) game.fx.dust(x, Math.max(y, 0), z, 4, 1, 0x8a8a92);
       break;
     case 'wickerbolt':
       vfx.glow(x, y, z, 0xfff2c0, 1.2, 0.14, { grow: 0.5 });
