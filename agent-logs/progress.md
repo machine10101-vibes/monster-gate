@@ -6173,3 +6173,11 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - Live saves checked read-only before the change: Alm (paladin, the only hunter with a large tree) is Hunter level 46, so 47 points, which covers the full 42-point tree. Betaprobe (level 1) keeps its 2. World 1 `characters` rows have no talents spent. Nobody loses talents.
 - Verification: `npm run build` ok; `npm test` 2385/2385; `npm run test:persistence` 62/62; `node server/scripts/smoke.mjs` ok. New tests/talent-points-hunter-level.test.js; updated tests/mg-sys.test.js BAL-4 and tests/skill-onboarding.test.js.
 - Not done: manual browser smoke of the Talent Tree panel. Not merged or deployed (World 1 needs a Render deploy for the server rule once merged).
+
+## 2026-12-21 — Release: talent points from Hunter level (#735)
+
+- PR #735 squash-merged as 145b30b. CI on the PR: test-and-build, verify, verify-xp-persistence passed (Supabase Preview skipped, no migration).
+- GitHub Pages run 50689651346 succeeded; gh-pages version.json reads {"build":"145b30b"}.
+- World 1 Render deploy dep-dckbkmafngtc738bv1k0; /healthz reports build "145b30bd4057". World 1 production verification run 50689651321 succeeded.
+- No Supabase edge function or migration changed, so nothing redeployed there.
+- Not done: manual browser smoke of the Talent Tree panel.
