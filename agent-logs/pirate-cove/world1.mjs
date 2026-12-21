@@ -1,4 +1,4 @@
-// Two hunters on a local World 1 go through the Pirate Shore gate into Blacktide Cove. The check is that both
+// Two hunters on a local World 1 go through the gate under Blacktide Rock (Shellbeach) into Blacktide Cove. The check is that both
 // screens show the same thing: the same crew in the same places, the same strokes, the same Pirate King doing the
 // same attack at the same time, the same wards standing and falling, and that the walk in and the walk out are
 // accepted by the server. The hunters fight their way in cave by cave, as players must.
@@ -144,13 +144,14 @@ const shot = async (h, file, cam) => {
 const [ann, bea] = await Promise.all([openHunter('ann', 'Anncove'), openHunter('bea', 'Beacove')]);
 const both = [ann, bea];
 
-// 1. Stand at the gate on Pirate Shore.
+// 1. Stand at the gate in the cave mouth of Blacktide Rock.
 const land = V.outer.landing;
 await place(ann, land.x, land.z);
 await place(bea, land.x + 1.5, land.z + 1.5);
 await sleep(2500);
 step('at-gate', { ann: { x: session('Anncove').x, z: session('Anncove').z, zone: session('Anncove').zone }, bea: { x: session('Beacove').x, z: session('Beacove').z } });
-await shot(ann, 'w1-gate-ann.jpg', { at: [land.x + 9, 7, land.z + 9], to: [V.outer.gate.x, 3, V.outer.gate.z] });
+await shot(ann, 'w1-gate-ann.jpg', { at: [land.x + Math.sin(V.outer.gate.yaw) * 13 + 3, 6, land.z + Math.cos(V.outer.gate.yaw) * 13], to: [V.outer.gate.x, 5.5, V.outer.gate.z] });
+await shot(bea, 'w1-gate-bea.jpg', { at: [land.x + Math.sin(V.outer.gate.yaw) * 13 + 3, 6, land.z + Math.cos(V.outer.gate.yaw) * 13], to: [V.outer.gate.x, 5.5, V.outer.gate.z] });
 
 // 2. Walk in. The real entry: the client enters the den and reports the new place; the server takes the jump because
 // the arrival spot is a den landing.
@@ -462,7 +463,7 @@ const out = await ann.page.evaluate(() => ({ realm: window.__game.world.realm, x
 const errsOut = await ann.page.evaluate(() => window.__errs.splice(0));
 const sesOut = session('Anncove');
 step('left', { client: out, server: { x: +sesOut.x.toFixed(1), z: +sesOut.z.toFixed(1), zone: sesOut.zone }, errs: errsOut });
-if (out.realm !== 'over' || Math.hypot(sesOut.x - land.x, sesOut.z - land.z) > 6 || errsOut.length) problem('Ann did not come out on Pirate Shore on both sides');
+if (out.realm !== 'over' || Math.hypot(sesOut.x - land.x, sesOut.z - land.z) > 6 || errsOut.length) problem('Ann did not come out at Blacktide Rock on both sides');
 
 step('blows-landed', hits);
 if (!Object.keys(hits).some((k) => k.endsWith('pirateking'))) problem('no blow from the King landed on a hunter');

@@ -118,7 +118,7 @@ export const STATS = {
   // The Primeval Basin, through the Monster Gate by the Tyrant Rex's ground in the Southmead jungle.
   sickleraptor: { name: 'Sickleclaw Raptor', level: 55, hp: 420, dmg: 6, speed: 5.0, aggro: 15, respawn: 45 },
   sobekar: { name: 'Sobekar, the River King', level: 120, hp: 2800, dmg: 12, speed: 3.0, aggro: 32, respawn: 120 },
-  // Blacktide Cove, through the Monster Gate at the east end of the Pirate Shore beach.
+  // Blacktide Cove, through the Monster Gate in the cave mouth of Blacktide Rock on the Shellbeach coast.
   corsair: { name: 'Blacktide Corsair', level: 60, hp: 440, dmg: 6, speed: 3.6, aggro: 15, respawn: PIRATE_COVE.crewRespawn },
   gunner: { name: 'Blacktide Gunner', level: 62, hp: 360, dmg: 7, speed: 3.3, aggro: 16, respawn: PIRATE_COVE.crewRespawn },
   drownedpirate: { name: 'Drowned Deckhand', level: 70, hp: 520, dmg: 7, speed: 3.3, aggro: 15, respawn: PIRATE_COVE.crewRespawn },

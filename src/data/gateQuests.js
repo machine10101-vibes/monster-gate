@@ -532,18 +532,18 @@ export const GATE_QUESTS = [
     giver: 'Mira',
     requires: [],
     minLevel: 60,
-    blurb: 'A black gate has opened at the east end of Pirate Shore, and the pirates on the beach have stopped raiding. They are guarding something, three caves deep.',
+    blurb: 'A black gate has opened in a sea cave under Blacktide Rock, on the Shellbeach coast, and the pirates on the beach have stopped raiding. They are guarding something, three caves deep.',
     opening:
-      'The fishermen say the raids along Pirate Shore stopped a fortnight ago. The pirates have not gone: they have drawn up round a black gate at the east end of the beach, with torches and skull poles either side of it, and they carry gold in and nothing out.',
+      'The fishermen say the raids along Pirate Shore stopped a fortnight ago. The pirates have not gone. Up the coast at Shellbeach a great rock stands in the sea where the jungle meets the water, and there is a black gate in the cave mouth at its foot. They carry gold in and nothing out.',
     steps: [
       {
         id: 'blacktidecove-ask',
         kind: 'talk',
         npc: 'guild',
-        objective: 'Speak with Mira about the gate on Pirate Shore',
+        objective: 'Speak with Mira about the gate under Blacktide Rock',
         lines: [
-          'A Monster Gate has opened at the east end of Pirate Shore. You will know it by the torches and the skull poles: the pirates have made a door of it.',
-          'It lets out in a sea cave under the shore. Blacktide Cove, they call it. Three caves, one after another: their powder store, their quarters and their hoard. Then a black beach, and the whole back of the place is flooded.',
+          'A Monster Gate has opened on the Shellbeach coast, north-west of the pirate dock. Look for the great rock standing in the sea with a black flag on its crown. The gate is in the cave mouth at its foot, right on the water.',
+          'It lets out in a sea cave under the rock. Blacktide Cove, they call it. Three caves, one after another: their powder store, their quarters and their hoard. Then a black beach, and the whole back of the place is flooded.',
           'You will not slip through. A curtain of black water hangs across the way out of each cave, and it stands for as long as one of that cave\'s crew does.',
           'Put down every pirate in the cave and it falls. They rise again together after a while, so do not dawdle once it is down.',
           'The crew down there are not the rabble from the beach. Blacktide Corsairs in black coats and red sashes, quicker than any pirate on the beach. Gunners in grey behind them, who will not come to you: when one levels a pistol, get off the line.',
@@ -555,7 +555,7 @@ export const GATE_QUESTS = [
           'Hurt him enough and the tide comes up through the deck round him. Do not be standing there. Bring him down, and bring back what his crew were carrying.',
         ],
         journal:
-          'Mira says a Monster Gate has opened at the east end of Pirate Shore. Beyond it is Blacktide Cove: three caves of corsairs and gunners, each shut by a ward that falls only when its crew does, then a flooded grotto and the wreck of the Sovereign Tide. First Mate Ironjaw holds the gangway, and Captain Blacktide, the Pirate King, still walks her deck.',
+          'Mira says a Monster Gate has opened in the cave mouth of Blacktide Rock, the great rock in the sea on the Shellbeach coast. Beyond it is Blacktide Cove: three caves of corsairs and gunners, each shut by a ward that falls only when its crew does, then a flooded grotto and the wreck of the Sovereign Tide. First Mate Ironjaw holds the gangway, and Captain Blacktide, the Pirate King, still walks her deck.',
       },
       {
         id: 'blacktidecove-corsairs',

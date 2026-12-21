@@ -1,6 +1,7 @@
 /**
- * Blacktide Cove: the sea cave under Pirate Shore (Noreldin) where Captain Blacktide, the Pirate King, holds court
- * on the deck of his wrecked flagship, reached through the monster gate at the east end of the pirate beach. Shared
+ * Blacktide Cove: the sea cave under the pirate coast (Noreldin) where Captain Blacktide, the Pirate King, holds
+ * court on the deck of his wrecked flagship. The way in is the monster gate in the cave mouth of Blacktide Rock, a
+ * great rock hill standing in the sea at the edge of the Shellbeach jungle, north-west of the pirate docks. Shared
  * by the client's den builder and the World 1 server, which needs the region, the landing spots, the monster posts
  * and the floor (so its pirates keep to the ground a hunter walks on) but cannot import the world builder.
  *
@@ -15,15 +16,27 @@
  *
  * The map sits at x 2200..2290 and z 1200..1430, clear of every other den.
  */
-const YAW = -0.5;
-const GATE = { x: -162, z: 372 };
+/**
+ * Blacktide Rock, on the west coast of Shellbeach where the jungle comes down to the sea: its middle, how far it
+ * reaches, and how high it stands over the water. Two thirds of it stand in the sea; its east side stops short of
+ * the Shellbeach road. The cave mouth is a bay cut into its south-east face at the waterline, looking down the shore
+ * toward the pirate dock, and the gate stands in it, INSET strides inside the rock's edge. To move the whole thing,
+ * move ROCK (and turn YAW to face the mouth another way), then run scripts/gen-roam-spots.mjs.
+ */
+const ROCK = { x: -390, z: 335, r: 23, h: 24 };
+const YAW = 0.6;
+const INSET = 8;
+const GATE = {
+  x: Math.round((ROCK.x + Math.sin(YAW) * (ROCK.r - INSET)) * 10) / 10,
+  z: Math.round((ROCK.z + Math.cos(YAW) * (ROCK.r - INSET)) * 10) / 10,
+};
 const FLOOR = 2;
 /** The main deck stands this far above the grotto floor. */
 const DECK = FLOOR + 3;
 
 export const PIRATE_COVE = {
   name: 'Blacktide Cove',
-  banner: ['Beneath Pirate Shore', 'Blacktide Cove'],
+  banner: ['Beneath Blacktide Rock', 'Blacktide Cove'],
   ox: 2200,
   oz: 1200,
   w: 90,
@@ -98,18 +111,77 @@ export const PIRATE_COVE = {
   /** How long a crew stays down once the last of it has fallen (seconds). */
   crewRespawn: 150,
   /**
-   * The rune gate on Pirate Shore (Noreldin), on the sand at the east end of the beach, a short walk from the pier,
-   * facing it. A hunter lands in front of it when they leave the cove.
+   * The rune gate in the cave mouth of Blacktide Rock (Shellbeach, Noreldin), looking down the shore. A hunter
+   * lands in front of it when they leave the cove. `rock` is the hill itself and `mouth` the bay cut into it: `half`
+   * its half-width at the gate, `flare` how much it widens with every stride out toward the shore, `back` how far it
+   * runs in behind the gate, `inset` how far the gate stands inside the rock's edge, `floor` the height of its sand,
+   * `roof` how high the cave's roof hangs over that sand, and `dry` the half-width of sand the gate stands on: past
+   * that, on the seaward side, the sea is left to run into the mouth.
    */
   outer: {
     gate: { x: GATE.x, z: GATE.z, yaw: YAW },
     landing: { x: Math.round((GATE.x + Math.sin(YAW) * 3.4) * 100) / 100, z: Math.round((GATE.z + Math.cos(YAW) * 3.4) * 100) / 100 },
+    rock: { ...ROCK, mouth: { half: 7.5, back: 6, floor: 1.2, roof: 12.5, flare: 0.5, inset: INSET, dry: 5.6 } },
   },
   /** The hunter level the cove is meant for. */
   level: 50,
 };
 
 const V = PIRATE_COVE;
+
+/**
+ * Blacktide Rock as the land builder needs it (src/world/jungle.js): the height of the ground at a world position
+ * where the rock changes it, or null where it does not. `ground` is the height the land has there without the rock.
+ *
+ * The rock is a sheer-sided hill: a cliff no hunter can climb all round its foot, then broken ledges up to a rounded
+ * top. Its outline is uneven, and comes from sines of the bearing alone so every machine raises the same hill. The
+ * cave mouth is a level bay of sand cut into its face, widening toward the shore, with a flat apron in front of it.
+ */
+export function coveRockAt(x, z, ground = 0) {
+  const R = V.outer.rock;
+  const g = V.outer.gate;
+  const fx = Math.sin(g.yaw);
+  const fz = Math.cos(g.yaw);
+  // Along the way in (positive in front of the gate) and across it.
+  const along = (x - g.x) * fx + (z - g.z) * fz;
+  const across = (x - g.x) * fz - (z - g.z) * fx;
+  const dx = x - R.x;
+  const dz = z - R.z;
+  const a = Math.atan2(dz, dx);
+  // The outline swells where the mouth is cut, so there is rock enough either side of it to stand as walls.
+  const wob = 1 + Math.sin(a * 3 - 1.34) * 0.08 + Math.sin(a * 5 + 0.54) * 0.05 + Math.sin(a * 9 + 4) * 0.025;
+  const d = Math.hypot(dx, dz) / (R.r * wob);
+  const M = R.mouth;
+  const unit = (v) => Math.max(0, Math.min(1, v));
+  const half = M.half + Math.max(0, along) * M.flare;
+  const inBay = Math.abs(across) <= half && along >= -M.back;
+  if (d >= 1) {
+    // The apron: sand levelled in front of the mouth, fading into the shore as it lies. The sea is left alone.
+    const out = along - M.inset;
+    if (out > -3 && out < 8 && Math.abs(across) < half + 2 && ground > 0.2) {
+      const t = unit((out - 3) / 5);
+      const k = Math.max(t * t * (3 - 2 * t), unit((Math.abs(across) - half) / 2));
+      return { h: M.floor + (ground - M.floor) * k, stone: false, bay: true };
+    }
+    return null;
+  }
+  if (inBay) {
+    // Sand under the gate and on the landward side; the tide keeps the seaward side of the mouth.
+    if (Math.abs(across) > M.dry && ground < 0.35) return null;
+    return { h: M.floor, stone: false, bay: true };
+  }
+  const t = 1 - d;
+  const step = (lo, hi, v) => { const u = Math.max(0, Math.min(1, (v - lo) / (hi - lo))); return u * u * (3 - 2 * u); };
+  // Sheer from its very edge: a foot that eased up over a few cells could be walked up along the rim.
+  const cliff = 7.5;
+  // The top: a dome broken into ledges about two and a half strides high.
+  const dome = (R.h - 7.5) * Math.sin(Math.min(1, t / 0.82) * Math.PI / 2) ** 1.15;
+  const ledged = dome + (Math.round(dome / 2.5) * 2.5 - dome) * 0.7;
+  const rough = Math.sin(x * 0.9 + z * 0.37) * 0.5 + Math.sin(x * 0.31 - z * 0.83 + 1.7) * 0.6;
+  // It stands on the shore or on the sea bed, whichever is there, and never lower than the tide.
+  const foot = Math.max(ground, 0.3);
+  return { h: foot + cliff + ledged * step(0.08, 0.2, t) + rough * step(0.1, 0.3, t), stone: true, bay: false };
+}
 
 /** True for a world position inside the cove's map. */
 export function inPirateCove(x, z) {

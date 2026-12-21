@@ -4,7 +4,7 @@ import { TILE } from '../engine/materials.js';
 import { W, ZONE } from './terrain.js';
 import { TILES } from './tiles.js';
 import { ARCTIC_SPECS, arcticFeature, paintArcticCell, frostGoldmead, dressArctic } from './arctic.js';
-import { JUNGLE_SPECS, jungleFeature, paintJungleCell, dressJungle, finishJungle } from './jungle.js';
+import { JUNGLE_SPECS, jungleFeature, paintJungleCell, dressJungle, finishJungle, raiseSeaRock } from './jungle.js';
 import { VOLCANIC_SPECS, volcanicFeature, paintVolcanicCell, dressVolcanic, emberAmount, gradeCinderCone } from './volcanic.js';
 import { DESERT_SPECS, desertFeature, paintDesertCell, dressDesert, carveDesert, openLongacreSouth, openDunesEast } from './desert.js';
 import { buildHouse } from './models.js';
@@ -1473,6 +1473,7 @@ export function generateRing(oak, south) {
   stitchSilverrunRiver(lands);
   blendSilverrunEcotones(lands);
   shapeCoasts(lands);
+  raiseSeaRock(lands, reslope);
   carveTideFalls(lands, reslope);
   return lands;
 }

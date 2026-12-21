@@ -5,6 +5,7 @@ import { TILE } from '../engine/materials.js';
 import { VoxelModel, hash3, jitter, shade } from '../engine/voxel.js';
 import { buildTerrainMeshes } from './terrain.js';
 import { placeRuneGate } from './runeGate.js';
+import { rockParts, sculptRock } from './rockSculpt.js';
 import { markGateDressing } from './gateClearing.js';
 import { bundle, buildTent } from './models.js';
 import { noise, vnoise, segDist } from './volcanoDen.js';
@@ -467,7 +468,7 @@ function nearWreck(lx, lz) {
 }
 
 /**
- * Blacktide Cove. A map of its own, far from the overworld: a tunnel of wet black rock under Pirate Shore winds
+ * Blacktide Cove. A map of its own, far from the overworld: a tunnel of wet black rock under Blacktide Rock winds
  * north past three smugglers' camps to a sand beach on a great flooded grotto, where the Sovereign Tide lies
  * wrecked in the shallows. The Pirate King holds her deck.
  */
@@ -1060,8 +1061,8 @@ export function buildPirateCove(world) {
     outside: { x: V.outer.landing.x, y: 0, z: V.outer.landing.z },
     outerGate: V.outer.gate,
     /** Where a hunter is when they come back out, for the area banner. */
-    area: 'Pirate Shore',
-    areaBanner: ['The Monster Gate', 'Pirate Shore'],
+    area: 'Shellbeach',
+    areaBanner: ['The Monster Gate', 'Shellbeach'],
     hint: `Blacktide Cove — the lair of Captain Blacktide, the Pirate King. For hunters of level ${V.level} and up. Walk into the gate to enter.`,
     enterNote: 'Three caves of the Pirate King\'s crew lie ahead. A ward of black tide shuts the way out of each until every pirate in that cave is down. The King waits on the deck of his wreck beyond them.',
     /** What stands where: the crew along the way, then the Pirate King on his deck. */
@@ -1161,32 +1162,89 @@ function paintCoveMap(open, wet, hull, deck, ramp) {
   return c;
 }
 
+/** One of the great stones of the cave mouth, sculpted the same on every machine. `whole` builds its underside too. */
+function mouthStone(seed, shape, w, d, h, look, whole = false) {
+  const rock = sculptRock({ seed, shape, w, d, h, vox: 0.25, look });
+  if (!whole) return rockParts(rock);
+  const g = rock.M.build(rock.vox, rock.ox, rock.oy, rock.oz, 1);
+  return ['solid', 'glow', 'window'].filter((k) => g[k]).map((k) => ({ geo: g[k], kind: k }));
+}
+
 /**
- * The rune gate on Pirate Shore and its dressing: black flags either side, skull totems and torches, a strongbox
- * and a stack of cargo the crew have not carried down yet, and the boat they came ashore in.
+ * The cave mouth of Blacktide Rock on the Shellbeach coast, and the rune gate standing in it.
+ *
+ * The land builder raises the rock and cuts the bay (coveRockAt, src/data/pirateCove.js); a height map cannot hang a
+ * roof, so the mouth itself is built here: two standing stones for jambs, a great slab laid across them for the brow,
+ * and the dark of the cave behind the gate. In front, where the crew come and go: torches, skull totems, a strongbox
+ * and cargo not carried down yet, the boat they came ashore in, and their flag on the rock's crown.
  */
 export function placeCoveGate(world) {
   const g = V.outer.gate;
+  const R = V.outer.rock;
+  const M = R.mouth;
   const JM = world.models.jungle || {};
-  placeRuneGate(world, { name: 'cove-gate', x: g.x, z: g.z, yaw: g.yaw });
+  // The whole way in from the shore is kept clear, so the mouth can be seen from the beach and the dock, and nothing
+  // the jungle's planting passes leave on the rock itself stays: a palm does not root in a sea cliff.
+  const site = placeRuneGate(world, { name: 'cove-gate', x: g.x, z: g.z, yaw: g.yaw, clear: { lane: M.inset + 16, half: M.half + 2 }, clearAlso: [{ x: R.x, z: R.z, r: R.r * 1.05 }] });
+  const y0 = site?.y ?? world.heightAt(g.x, g.z);
+  // `d` strides across the mouth (landward positive), `f` strides out in front of the gate.
   const side = (d, f) => [g.x + Math.cos(g.yaw) * d + Math.sin(g.yaw) * f, g.z - Math.sin(g.yaw) * d + Math.cos(g.yaw) * f];
-  const put = (parts, d, f, rot, scale, r, light) => {
-    if (!parts) return;
+  const SEA = 0.35;
+
+  // The dark of the cave: nothing behind the gate is lit, and nobody walks round the gate into it.
+  if (site?.group) {
+    const deep = M.back - 0.4;
+    const tall = M.roof + 1.4;
+    const dark = new THREE.Mesh(new THREE.BoxGeometry(M.half * 2 + 4, tall, deep), new THREE.MeshBasicMaterial({ color: 0x04060a }));
+    dark.name = 'cove-mouth-dark';
+    dark.position.set(0, tall / 2 - 0.8, -(2.3 + deep / 2));
+    site.group.add(dark);
+  }
+  for (let d = -M.half; d <= M.half + 0.01; d += 1.5) {
+    const [x, z] = side(d, -2.9);
+    world.circle(x, z, 1.3);
+  }
+
+  const stone = (parts, d, f, y, rot, r) => {
     const [x, z] = side(d, f);
-    world.putAt(parts, x, z, rot, scale);
+    world.putAt(parts, x, z, rot, 1, { y });
     if (r) world.circle(x, z, r);
     markGateDressing(world, x, z);
-    if (light) world.lightSpots.push({ x, y: world.heightAt(x, z) + 2.3, z, color: light });
   };
-  put(pick(JM.pirateFlag, 0), -5.2, -2.6, g.yaw + 0.3, 1, 0.3);
-  put(pick(JM.pirateFlag, 1), 5.2, -2.6, g.yaw - 0.3, 1, 0.3);
-  put(pick(JM.skullTotems, 0), -6.8, 0.8, g.yaw, 1, 0.4, 0xff7a3a);
-  put(pick(JM.skullTotems, 1), 6.8, 0.8, g.yaw, 1, 0.4, 0xff7a3a);
+  // The jambs stand in the tide on the seaward side and in the sand on the other; the brow lies across them.
+  stone(mouthStone(411, 'standing', 5.5, 6.5, M.roof + 4.5, 'beach'), -(M.half + 1.6), 1.4, SEA - 1.4, g.yaw + 0.25, 2.5);
+  stone(mouthStone(412, 'standing', 5, 6, M.roof + 3.5, 'beach'), M.half + 1.6, 1.0, SEA - 1.4, g.yaw - 0.2, 2.3);
+  stone(mouthStone(413, 'slab', M.half * 2 + 10, M.back + 8, 7, 'jungle', true), 0, (3 - M.back - 5) / 2, y0 + M.roof - 0.4, g.yaw, 0);
+  // Two stones wedged under the brow round off the corners of the opening.
+  stone(mouthStone(414, 'boulder', 5.5, 4.5, 4.6, 'beach', true), -(M.half - 1), -1.2, y0 + M.roof - 4.1, g.yaw + 0.4, 0);
+  stone(mouthStone(415, 'boulder', 5, 4.5, 4.2, 'beach', true), M.half - 0.8, -1.4, y0 + M.roof - 3.7, g.yaw - 0.5, 0);
+
+  const put = (parts, d, f, rot, scale, r, light, afloat = false) => {
+    if (!parts) return;
+    const [x, z] = side(d, f);
+    const h = world.heightAt(x, z);
+    // Nothing of the crew's stands in the sea but the boat.
+    if (h < SEA && !afloat) return;
+    world.putAt(parts, x, z, rot, scale, afloat ? { y: Math.max(h, SEA - 0.2) } : {});
+    if (r) world.circle(x, z, r);
+    markGateDressing(world, x, z);
+    if (light) world.lightSpots.push({ x, y: h + 2.3, z, color: light });
+  };
   put(pick(JM.tikiTorch, 0), -3.7, 3.4, 0, 1, 0.15, 0xffa040);
   put(pick(JM.tikiTorch, 0), 3.7, 3.4, 0, 1, 0.15, 0xffa040);
-  put(pick(JM.cargoStack, 1), -8.2, -2.4, g.yaw + 0.5, 1, 1.2);
-  put(pick(JM.treasureChest, 0), 5.4, 2.6, g.yaw - 0.6, 1, 0.7, 0xffd23f);
-  put(pick(JM.rowboat, 0), 9.4, -3.2, g.yaw + 1.2, 1, 1.3);
-  put(pick(JM.ropeCoil, 0), -5.4, 2.8, 0, 1, 0);
-  world.lightSpots.push({ x: g.x + Math.sin(g.yaw) * 2, y: world.heightAt(g.x, g.z) + 2.4, z: g.z + Math.cos(g.yaw) * 2, color: 0xffc870 });
+  put(pick(JM.skullTotems, 0), -5, 7.6, g.yaw, 1, 0.4, 0xff7a3a);
+  put(pick(JM.skullTotems, 1), 8.6, 7.6, g.yaw, 1, 0.4, 0xff7a3a);
+  put(pick(JM.pirateFlag, 1), 11.5, 10.5, g.yaw - 0.3, 1, 0.3);
+  put(pick(JM.treasureChest, 0), 6.2, 4.4, g.yaw - 0.6, 1, 0.7, 0xffd23f);
+  put(pick(JM.cargoStack, 1), 10.5, 13.5, g.yaw + 0.5, 1, 1.2);
+  put(pick(JM.ropeCoil, 0), -3.2, 9.5, 0, 1, 0);
+  put(pick(JM.rowboat, 0), -7.5, 14, g.yaw + 1.2, 1, 1.3, null, true);
+  // Their colours on the crown of the rock, where a ship can see them from the sea.
+  const flag = pick(JM.pirateFlag, 0);
+  if (flag) {
+    world.putAt(flag, R.x, R.z, g.yaw, 2.4);
+    world.circle(R.x, R.z, 0.5);
+    markGateDressing(world, R.x, R.z);
+  }
+  world.lightSpots.push({ x: g.x + Math.sin(g.yaw) * 2, y: y0 + 2.4, z: g.z + Math.cos(g.yaw) * 2, color: 0xffc870 });
 }

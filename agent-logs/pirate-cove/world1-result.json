@@ -4,13 +4,13 @@
   {
    "name": "at-gate",
    "ann": {
-    "x": -163.63,
-    "z": 374.98,
-    "zone": "Pirate Shore"
+    "x": -379.58,
+    "z": 350.21,
+    "zone": "Shellbeach"
    },
    "bea": {
-    "x": -162.13,
-    "z": 376.48
+    "x": -378.08,
+    "z": 351.71
    }
   },
   {
@@ -110,10 +110,10 @@
    "name": "corsair-strokes",
    "id": "covecorsair_0",
    "ann": [
+    "idle",
     "windS",
     "strikeS",
-    "recover",
-    "chase"
+    "recover"
    ],
    "bea": [
     "windS",
@@ -126,15 +126,16 @@
    "name": "gunner-shots",
    "id": "covegunner_3",
    "ann": [
+    "chase",
     "windP",
     "strikeP",
-    "recover",
-    "chase"
+    "recover"
    ],
    "bea": [
     "windP",
     "strikeP",
-    "recover"
+    "recover",
+    "chase"
    ],
    "ballsDrawn": [
     14,
@@ -172,13 +173,13 @@
     "crew": 1,
     "shut": false,
     "left": 0,
-    "drawn": 0.35
+    "drawn": 0.28
    },
    "bea": {
     "crew": 1,
     "shut": false,
     "left": 0,
-    "drawn": 0.63
+    "drawn": 0.28
    }
   },
   {
@@ -221,13 +222,13 @@
     "crew": 2,
     "shut": false,
     "left": 0,
-    "drawn": 0.31
+    "drawn": 0.35
    },
    "bea": {
     "crew": 2,
     "shut": false,
     "left": 0,
-    "drawn": 0.39
+    "drawn": 0.35
    }
   },
   {
@@ -274,13 +275,13 @@
     "crew": 3,
     "shut": false,
     "left": 0,
-    "drawn": 0.24
+    "drawn": 0.2
    },
    "bea": {
     "crew": 3,
     "shut": false,
     "left": 0,
-    "drawn": 0.31
+    "drawn": 0.12
    }
   },
   {
@@ -302,14 +303,12 @@
    "name": "deckhand-strokes",
    "id": "covedrownedpirate_17",
    "ann": [
-    "idle",
     "windG",
     "strikeG",
     "recover",
     "chase"
    ],
    "bea": [
-    "chase",
     "windG",
     "strikeG",
     "recover"
@@ -338,19 +337,19 @@
    "name": "firstmate-strokes",
    "id": "covefirstmate_22",
    "ann": [
+    "recover",
     "chase",
     "windO",
-    "strikeO",
-    "recover"
+    "strikeO"
    ],
    "bea": [
+    "chase",
     "windO",
-    "strikeO",
     "recover",
-    "chase"
+    "strikeO"
    ],
    "heldBefore": {
-    "screen": -1,
+    "screen": -1.01,
     "server": -1
    }
   },
@@ -364,92 +363,92 @@
     "crew": 4,
     "shut": false,
     "left": 0,
-    "drawn": 0.28
+    "drawn": 0.31
    },
    "bea": {
     "crew": 4,
     "shut": false,
     "left": 0,
-    "drawn": 0.39
+    "drawn": 0.35
    }
   },
   {
    "name": "king-server",
    "attacks": [
-    "sweepwind",
     "cleavewind",
     "sweepwind",
     "cleavewind",
     "sweepwind",
-    "cleavewind",
+    "powderwind",
     "sweepwind",
     "cleavewind",
+    "powderwind",
     "boardwind",
     "powderwind",
-    "shotwind",
-    "boardwind"
+    "boardwind",
+    "shotwind"
    ]
   },
   {
    "name": "king-told",
    "ann": [
-    "sweepwind",
     "cleavewind",
     "sweepwind",
     "cleavewind",
     "sweepwind",
-    "cleavewind",
+    "powderwind",
     "sweepwind",
     "cleavewind",
+    "powderwind",
     "boardwind",
     "powderwind",
-    "shotwind",
-    "boardwind"
+    "boardwind",
+    "shotwind"
    ],
    "bea": [
-    "sweepwind",
     "cleavewind",
     "sweepwind",
     "cleavewind",
     "sweepwind",
-    "cleavewind",
+    "powderwind",
     "sweepwind",
     "cleavewind",
+    "powderwind",
     "boardwind",
     "powderwind",
-    "shotwind",
-    "boardwind"
+    "boardwind",
+    "shotwind"
    ]
   },
   {
    "name": "king-played",
    "ann": [
-    "sweepwind",
     "cleavewind",
     "sweepwind",
     "cleavewind",
     "sweepwind",
-    "cleavewind",
+    "powderwind",
     "sweepwind",
     "cleavewind",
+    "powderwind",
     "boardwind",
     "powderwind",
-    "shotwind",
-    "boardwind"
+    "boardwind",
+    "shotwind"
    ],
    "bea": [
-    "sweepwind",
     "cleavewind",
     "sweepwind",
     "cleavewind",
     "sweepwind",
-    "cleavewind",
+    "powderwind",
     "sweepwind",
     "cleavewind",
+    "powderwind",
     "boardwind",
     "powderwind",
-    "shotwind",
-    "boardwind"
+    "boardwind",
+    "shotwind"
    ]
   },
   {
@@ -474,7 +473,7 @@
   {
    "name": "king-picture",
    "server": "shotwind",
-   "ann": "recover",
+   "ann": "shotwind",
    "bea": "recover"
   },
   {
@@ -514,28 +513,27 @@
    "name": "left",
    "client": {
     "realm": "over",
-    "x": -163.6,
-    "z": 375,
+    "x": -379.6,
+    "z": 350.2,
     "area": ""
    },
    "server": {
-    "x": -163.6,
-    "z": 375,
-    "zone": "Pirate Shore"
+    "x": -379.6,
+    "z": 350.2,
+    "zone": "Shellbeach"
    },
    "errs": []
   },
   {
    "name": "blows-landed",
    "Beacove<-gunner": 9,
-   "Anncove<-corsair": 71,
-   "Anncove<-gunner": 74,
-   "Beacove<-corsair": 1,
+   "Anncove<-corsair": 61,
+   "Anncove<-gunner": 66,
    "Anncove<-drownedpirate": 92,
-   "Anncove<-firstmate": 27,
-   "Beacove<-pirateking": 8,
+   "Anncove<-firstmate": 26,
+   "Beacove<-pirateking": 11,
    "Anncove<-pirateking": 14,
-   "Beacove<-drownedpirate": 11
+   "Beacove<-drownedpirate": 16
   }
  ],
  "problems": [],

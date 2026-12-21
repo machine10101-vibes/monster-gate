@@ -20,17 +20,26 @@ export const GATE_CLEARANCE = {
 /** Props more than this far above the gate's base (on a cliff over a cave mouth) do not crowd it. */
 const ABOVE = 3.5;
 
-/** The overworld gates with their clear ground. `dir` is the way through the opening. */
+/**
+ * The overworld gates with their clear ground. `dir` is the way through the opening. A gate that needs more room than
+ * its kind is given (a cave mouth with a long way in) says so in `clear` when it is placed, and names any other bare
+ * ground of its setting in `clearAlso` (discs: x, z, r).
+ */
 export function gateZones(world) {
   const out = [];
   const add = (kind, name, site, yawThrough) => {
     if (!site || !Number.isFinite(site.x) || !Number.isFinite(site.z)) return;
-    out.push({ kind, name, x: site.x, z: site.z, y: site.y ?? world.heightAt(site.x, site.z), dir: { x: Math.sin(yawThrough), z: Math.cos(yawThrough) }, ...GATE_CLEARANCE[kind] });
+    out.push({ kind, name, x: site.x, z: site.z, y: site.y ?? world.heightAt(site.x, site.z), dir: { x: Math.sin(yawThrough), z: Math.cos(yawThrough) }, ...GATE_CLEARANCE[kind], ...(site.clear || {}) });
   };
   // The waygate's pillars stand north and south of it: the way through runs east and west.
   add('waygate', 'waygate', world.waygate, Math.PI / 2);
   for (const t of world.teleports || []) add('portal', t.id, t, t.yaw || 0);
-  for (const g of world.runeGates || []) if (!g.mapParent || g.mapParent === world.group) add('rune', g.name, g, g.yaw || 0);
+  for (const g of world.runeGates || []) {
+    if (g.mapParent && g.mapParent !== world.group) continue;
+    add('rune', g.name, g, g.yaw || 0);
+    // Ground that is part of the gate's setting and kept bare at any height (the rock a cave mouth is cut into).
+    for (const d of g.clearAlso || []) out.push({ kind: 'rune', name: g.name, x: d.x, z: d.z, y: Infinity, dir: { x: 0, z: 1 }, r: d.r, lane: 0, half: 0, both: false });
+  }
   return out;
 }
 

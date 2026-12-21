@@ -2069,9 +2069,9 @@ export class World {
     placeBasinGate(this);
   }
 
-  /** The rune gate at the east end of the Pirate Shore beach: the way down into Blacktide Cove, the Pirate King's lair. */
+  /** The rune gate in the cave mouth of Blacktide Rock, on the Shellbeach coast: the way down into Blacktide Cove, the Pirate King's lair. */
   placeCoveGate() {
-    if (!this.pirateCove || !this.lands?.some((l) => l.kind === 'pirateshore')) return;
+    if (!this.pirateCove || !this.lands?.some((l) => l.kind === 'shellbeach')) return;
     placeCoveGate(this);
   }
 

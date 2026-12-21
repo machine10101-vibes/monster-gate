@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { PIRATE_COVE as V, inPirateCove, planPirateCove, pirateCoveFloorAt, coveRampY, coveCaveAt, coveCrew, coveGuardId, coveWardDepth, coveWardSide, coveWardStep, WARD_STANDOFF } from '../src/data/pirateCove.js';
+import { PIRATE_COVE as V, coveRockAt, inPirateCove, planPirateCove, pirateCoveFloorAt, coveRampY, coveCaveAt, coveCrew, coveGuardId, coveWardDepth, coveWardSide, coveWardStep, WARD_STANDOFF } from '../src/data/pirateCove.js';
 import { PIRATE_KING_SKILLS, PIRATE_KING_STATES, PIRATE_KING_RAGE, PIRATE_KING_LUNGE, pickPirateKingSkill, pirateKingSkillHits } from '../src/data/pirateKing.js';
 import { DEN_LANDINGS } from '../src/data/portals.js';
 import { DROPS, MONSTERS as BESTIARY } from '../src/data/catalog.js';
@@ -28,7 +28,7 @@ import { STATS, createMonsters, zoneAt } from '../server/content.js';
 import { FEL_BOLT } from '../src/data/orcWarband.js';
 import { World as MmoWorld, denFloorStep } from '../server/world.js';
 
-/** Blacktide Cove: the Pirate King on the deck of his wreck, behind the monster gate on Pirate Shore. */
+/** Blacktide Cove: the Pirate King on the deck of his wreck, behind the monster gate under Blacktide Rock. */
 
 const src = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const plan = planPirateCove();
@@ -369,27 +369,99 @@ test('solo, the Pirate King marks an attack, lands it on the hunter and rests; a
   assert.ok(P.knock.v && P.knock.v[2] > 0, 'thrown down the lane');
 });
 
-test('the gate stands at the east end of the Pirate Shore beach and the jump is accepted both ways', () => {
+test('the gate stands in the cave mouth of Blacktide Rock on the Shellbeach coast and the jump is accepted both ways', () => {
   const g = V.outer.gate;
   assert.ok(Math.hypot(V.outer.landing.x - g.x, V.outer.landing.z - g.z) < 4, 'the landing is just in front of the gate');
   assert.equal(throughGate(g, V.outer.landing), false, 'a hunter who lands there is not pulled straight back in');
   assert.equal(throughGate(g, { x: g.x - Math.sin(g.yaw) * 0.5, z: g.z - Math.cos(g.yaw) * 0.5 }), true, 'walking into it enters');
   assert.ok(DEN_LANDINGS.some((l) => l.id === 'cove-in' && l.x === V.spawn.x && l.z === V.spawn.z));
   assert.ok(DEN_LANDINGS.some((l) => l.id === 'cove-out' && l.x === V.outer.landing.x && l.z === V.outer.landing.z));
-  // Pirate Shore: x -288..-144, z 288..432. Out in the open world, and no nearer the other ways in and out than a few strides.
-  assert.ok(g.x > -288 && g.x < -144 && g.z > 288 && g.z < 432);
+  // Shellbeach: x -432..-288, z 288..432. Out in the open world, and no nearer the other ways in and out than a few strides.
+  assert.ok(g.x > -432 && g.x < -288 && g.z > 288 && g.z < 432);
   assert.notEqual(zoneAt(g.x, g.z), 'cave');
   for (const l of DEN_LANDINGS) if (!l.id.startsWith('cove-')) assert.ok(Math.hypot(l.x - g.x, l.z - g.z) > 16, `clear of ${l.id}`);
   // No monster of the open world is posted on the gate.
   for (const m of createMonsters()) if (m.zone !== 'cave') assert.ok(Math.hypot(m.x - g.x, m.z - g.z) > 12, `${m.id} is posted clear of the gate`);
-  assert.match(src('../src/world/pirateCove.js'), /placeRuneGate\(world, \{ name: 'cove-gate', x: g\.x, z: g\.z, yaw: g\.yaw \}\)/);
+  assert.match(src('../src/world/pirateCove.js'), /placeRuneGate\(world, \{ name: 'cove-gate', x: g\.x, z: g\.z, yaw: g\.yaw, clear: \{ lane: M\.inset \+ 16, half: M\.half \+ 2 \}, clearAlso: \[\{ x: R\.x, z: R\.z, r: R\.r \* 1\.05 \}\] \}\)/);
   const w = src('../src/world/world.js');
+  assert.match(w, /if \(!this\.pirateCove \|\| !this\.lands\?\.some\(\(l\) => l\.kind === 'shellbeach'\)\) return;/, 'placed with the Shellbeach land');
   assert.match(w, /this\.pirateCove = buildPirateCove\(this\);/);
   assert.match(w, /this\.placeCoveGate\(\);/);
   assert.match(w, /if \(this\.pirateCove\?\.contains\(x, z\)\) return this\.pirateCove\.heightAt\(x, z\);/);
   assert.match(w, /if \(this\.pirateCove\?\.contains\(x, z\)\) return this\.pirateCove\.walkable\(x, z\);/);
   assert.match(src('../src/ui/hud.js'), /cave\.kind === 'piratecove'/);
   assert.ok(QUEST_PLACES.blacktidecove && QUEST_PLACES['cove-door'], 'quests can send a hunter there');
+});
+
+test('Blacktide Rock is a sheer hill with a level bay cut into it for the cave mouth', () => {
+  const R = V.outer.rock;
+  const M = R.mouth;
+  const g = V.outer.gate;
+  const f = [Math.sin(g.yaw), Math.cos(g.yaw)];
+  // A point `along` strides out in front of the gate and `across` strides to its landward side.
+  const at = (along, across, ground = 0) => coveRockAt(g.x + f[0] * along + f[1] * across, g.z + f[1] * along - f[0] * across, ground);
+  // The whole rock stands on the Shellbeach tile, and the gate a few strides inside its edge.
+  assert.ok(R.x - R.r * 1.2 > -430 && R.x + R.r * 1.2 < -290 && R.z - R.r * 1.2 > 290 && R.z + R.r * 1.2 < 430);
+  assert.ok(Math.abs(Math.hypot(g.x - R.x, g.z - R.z) - (R.r - M.inset)) < 0.2, 'the gate stands `inset` inside the edge');
+  assert.ok(R.r >= 20 && R.h >= 20, 'a giant of a rock');
+  const crown = coveRockAt(R.x, R.z, 0);
+  assert.ok(crown.stone && crown.h >= R.h - 3, `the crown stands ${crown.h} high`);
+  // Sheer all round: the first rock inside the edge already stands a cliff over the ground, whatever the ground.
+  let faces = 0;
+  let mouth = 0;
+  for (let k = 0; k < 96; k++) {
+    const a = (k / 96) * Math.PI * 2;
+    let edge = null;
+    let first = null;
+    for (let r = R.r * 1.3; r > R.r * 0.6 && !edge; r -= 0.25) {
+      // Asked over dry ground: over sea the seaward side of the mouth answers nothing at all.
+      const hit = coveRockAt(R.x + Math.cos(a) * r, R.z + Math.sin(a) * r, 2);
+      if (hit) first ||= hit;
+      if (hit && !hit.bay) edge = r;
+    }
+    // The bearings that run in through the cave mouth meet sand first.
+    if (first?.bay) {
+      mouth++;
+      continue;
+    }
+    assert.ok(edge, 'every other bearing meets the rock');
+    assert.ok(edge > R.r * 0.8 && edge < R.r * 1.2, 'an uneven outline, not a wild one');
+    for (const ground of [-1.5, 0.5, 3, 5]) {
+      const hit = coveRockAt(R.x + Math.cos(a) * (edge - 0.3), R.z + Math.sin(a) * (edge - 0.3), ground);
+      if (!hit || hit.bay) continue;
+      assert.ok(hit.stone && hit.h >= Math.max(ground, 0) + 7, `no way up at bearing ${k}`);
+      faces++;
+    }
+    assert.equal(coveRockAt(R.x + Math.cos(a) * R.r * 1.6, R.z + Math.sin(a) * R.r * 1.6, 0), null, 'the sea beyond it is left alone');
+  }
+  assert.ok(faces > 250, `${faces} faces checked`);
+  assert.ok(mouth >= 4 && mouth < 24, `the mouth opens one side only (${mouth} of 96 bearings)`);
+  // The bay: level sand under the gate, at the landing, and back to where the dark begins; rock behind and both sides.
+  for (const [along, across] of [[0, 0], [3.4, 0], [-M.back + 0.5, 0], [0, M.dry - 0.5], [0, -M.dry + 0.5], [M.inset - 1, 0], [2, M.half - 0.5]]) {
+    const hit = at(along, across, 2);
+    assert.ok(hit && !hit.stone && hit.h === M.floor, `sand at ${along}, ${across}`);
+  }
+  assert.ok(M.floor > 0.5 && M.floor < 2, 'the sand lies just over the tide');
+  assert.ok(M.half > 4.6 + 1.5, 'the mouth is wider than the gate (4.6 a side)');
+  assert.ok(M.roof > 10 + 1.5, 'and its roof hangs over the gate (10 high)');
+  assert.ok(at(-M.back - 2, 0).h > M.floor + M.roof, 'the rock over the cave stands above its roof');
+  assert.ok(at(0, M.half + 1.5).h > M.floor + 9 && at(0, -M.half - 1.5).h > M.floor + 9, 'walls either side of the gate');
+  // Right on the water: on the seaward side of the mouth the sea is left to run in; under the gate it is filled.
+  assert.equal(at(2, -M.dry - 1, -1), null);
+  assert.equal(at(0, 0, -1).h, M.floor);
+  assert.equal(at(2, -M.dry - 1, 2).h, M.floor, 'where that side is dry land it is levelled like the rest');
+  // In front of the rock the sand eases back into the shore as it lies, and the sea is not filled.
+  const apron = at(M.inset + 5, 0, 3);
+  assert.ok(apron && !apron.stone && apron.h > M.floor && apron.h < 3);
+  assert.equal(at(M.inset + 5, 0, -1), null);
+  // The land builder raises it after the coasts are shaped, on the tile that says so, and the gate asks for a clear way in.
+  const jungle = src('../src/world/jungle.js');
+  assert.match(jungle, /shellbeach: \{[^]*?seaRock: true,/);
+  assert.match(jungle, /export function raiseSeaRock\(lands, reslope\) \{/);
+  assert.match(src('../src/world/ring.js'), /shapeCoasts\(lands\);\n  raiseSeaRock\(lands, reslope\);/);
+  const den = src('../src/world/pirateCove.js');
+  assert.match(den, /dark\.name = 'cove-mouth-dark';/);
+  assert.match(den, /mouthStone\(413, 'slab'/);
 });
 
 test('the cove has its own air and wall decor, kept off the wreck', () => {

@@ -1,4 +1,4 @@
-// Screenshots of Blacktide Cove and its gate on Pirate Shore, from fixed cameras, in a local (guest) hunt.
+// Screenshots of Blacktide Cove (its gate under Blacktide Rock has its own script, rock.mjs), from fixed cameras, in a local (guest) hunt.
 // Run: node agent-logs/pirate-cove/look.mjs [tag]   (ONLY=deck,ramp to pick views; OUT=dir; WAIT=ms per view)
 import { createRequire } from 'node:module';
 const ROOT = process.env.ROOT || '/home/user/monster-gate';
