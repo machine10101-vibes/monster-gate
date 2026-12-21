@@ -6180,6 +6180,22 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - Each play mark now carries the page's id (`pid`, from `src/engine/uuid.js`). A page that finds a mark asks over BroadcastChannel `mg-page-alive` whether that page is still running; a running page answers for its own id (`answerPageAlive`, kept on the game). An answer within 1.5 s means `restartCause` is `duplicate`: no pop-up. A busy original can answer late, so the copy keeps listening for 30 s and withdraws the pop-up if it does (`askLowGraphics(..., { withdraw })` resolves `withdrawn`, sent in the `low-offer` note). A copied mark whose page is gone still offers it.
 - Verification: `node --test tests/play-run.test.js` 8/8 (real Node BroadcastChannel, late-answer and withdraw cases); `npm test` 2386/2386; `npm run build` ok; `node server/scripts/smoke.mjs` ok. Browser check `agent-logs/restart-prompt/check.mjs` (dev server `/play/`, Swiftshader) 5/5: visible crash → pop-up; hidden end → none; no mark → none; duplicate of a running tab → shown while the original was slow, withdrawn when it answered, copy's game started with a new id; copied mark of a gone page → pop-up.
 - Not covered: a real Chrome "Duplicate" on a PC with a GPU (the harness seeds the copied mark into a second tab of the same browser). Persistence not affected, so `test:persistence` not run. Client-only: no World 1 or edge function deploy needed.
+## 2026-12-21 — Enchanting window layout on phones
+
+- Task: "The enchanting window needs the same phone layout fix".
+- Change (src/style.css only): new block "The Enchanting window (and the Enchanting Trainer) on a phone", scoped to `body.touch .panel-card .cf.en`, under `(max-height: 520px), (max-aspect-ratio: 1/1)`, plus landscape rules under `(max-height: 520px)`.
+  - Compact header, essence chips, tabs, gear cards (72px, 64px in landscape), enchantment rows, pills and text.
+  - The header text is a block, so it no longer takes its parent's taller line height (it was double-spaced).
+  - The Enchant/Disenchant buttons are no longer sticky. Before, they sat on top of the list and text; now they come after them. This also fixes the Trainer, whose buttons covered the enchantment description.
+  - Landscape: the gear list stays beside the detail and scrolls on its own, and the preview sits beside the gear's details.
+  - `.cf.en` is shared with the Enchanting Trainer (lesson from #700), so the Trainer was measured and screenshotted too. Its preview first lost its height limit in landscape (483 → 622), so the side-by-side rule now covers the Trainer's detail as well.
+- Harness gave the hunter 9 gear pieces and 4 known enchantments (without gear the window only shows "Choose a piece of gear").
+- Scroll (scrollHeight/clientHeight), before → after:
+  - Enchanting 1000×450: 739/364 → 463/364; 390×844 (whole card scrolls): 1447 → 1073; 844×390: 519/304.
+  - Trainer 1000×450: 483/364 → 364/364 (fits); 390×844: 970 → 745; 844×390: 319/304.
+  - No sideways spill.
+- Seen but not changed: in portrait every window scrolls as a whole card, so scrolled content shows under the window title. This is shared by all panels, not Enchanting only.
+- Verification: `npm test` 2385 pass, 0 fail; `npm run build` ok; `cd server && npm test` 295 pass, 0 fail; `node server/scripts/smoke.mjs` ok. Deploy: none needed (CSS only). Not merged yet.
 ## 2026-12-21 — Release: talent points from Hunter level (#735)
 
 - PR #735 squash-merged as 145b30b. CI on the PR: test-and-build, verify, verify-xp-persistence passed (Supabase Preview skipped, no migration).
@@ -6187,3 +6203,10 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - World 1 Render deploy dep-dckbkmafngtc738bv1k0; /healthz reports build "145b30bd4057". World 1 production verification run 50689651321 succeeded.
 - No Supabase edge function or migration changed, so nothing redeployed there.
 - Not done: manual browser smoke of the Talent Tree panel.
+
+## 2026-12-21 — Release: Enchanting window on phones (#737)
+
+- Merged #737 (squash 84ca8b16) into main, after merging the latest main into the branch and re-running the checks: `npm test` 2385 pass, 0 fail; `npm run build` ok; server tests 295 pass, 0 fail; smoke ok.
+- "Build and publish GitHub Pages" on 84ca8b16: success.
+- "World 1 production verification" on 84ca8b16: success.
+- Deploys: none needed. CSS only (src/style.css); no `server/`, shared `src/data` or Supabase edge function changed.
