@@ -6238,3 +6238,10 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - Squash-merged as `eaf2bae`. Pages run 50853871124 and World 1 production verification 50853871140 passed; `gh-pages` `version.json` `{"build":"eaf2bae"}`.
 - World 1 Render deploy `dep-dckmes0u01pc73fhrl4g` (manual): live, `/healthz` build `eaf2bae27f9c`.
 - No database or edge function change. Not checked: monstergate.online itself, real devices.
+
+## 2026-12-21 — Release: Lira's Alchemy window on phones (#745)
+
+- Merged #745 (squash 798f41a6) into main, after merging the latest main into the branch and re-running the checks: `npm test` 2386 pass, 0 fail; `npm run build` ok; server tests 295 pass, 0 fail; smoke ok.
+- "Build and publish GitHub Pages" on 798f41a6: success.
+- "World 1 production verification" on 798f41a6: success.
+- Deploys: none needed. Client only (src/ui/hud.js, src/style.css); no `server/`, shared `src/data` or Supabase edge function changed.
