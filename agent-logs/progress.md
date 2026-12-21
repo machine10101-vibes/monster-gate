@@ -6316,3 +6316,11 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - Known limits: the dark behind the gate belongs to the gate's own group, so far enough away for the gate to be streamed out, the opening shows the bay's back wall instead of black. The walk check reached no sea cell, so the rock's seaward side is seen from the shore, not walked round.
 - Deploy needs when released: Pages (client) and a World 1 Render deploy (shared `src/data/pirateCove.js` moved the den landing the server accepts). No migration, no edge function change.
 - Not merged or deployed.
+
+## 2026-12-21 — Release: Blacktide Cove, the Pirate King instance, and Blacktide Rock (#742)
+
+- Merged #742 (squash 75f26295) into main at the owner's word. Main had not moved since the branch was last merged and checked: `npm test` 2409 pass, 0 fail; `npm run build` ok; smoke ok; PR checks `test-and-build`, `verify` and `verify-xp-persistence` success.
+- "Build and publish GitHub Pages" on 75f26295: success.
+- "World 1 production verification" on 75f26295: success.
+- Deploys: World 1 on Render (`dep-dckornlg1s2s73ffa5qg`, needed for `server/` and shared `src/data`): live; `/healthz` reports build `75f26295d22b`. 0 players were online when it was checked. No migration and no Supabase edge function changed.
+- Not checked on the live game: a walk through the new gate, phones, a real GPU, the balance of the fights with levelled hunters.
