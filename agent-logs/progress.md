@@ -6216,12 +6216,35 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - Merged PR #738 as `70c3a928` (CI on head `d5512c0e`: test-and-build, verify, verify-xp-persistence success; on main: build-and-publish, verify, Supabase Preview success).
 - GitHub Pages `version.json` serves `70c3a92`.
 - Client-only change: no World 1 Render deploy and no Supabase edge function deploy needed.
+
+## 2026-12-21 — Alchemy window layout on phones
+
+- Task: "The alchemy window needs the same phone layout fix".
+- Lira's Alchemy is a plain shop list (not the `cf` craft layout), and its `alc-*` classes are also used by the Carving Knife window, so the shop's content now sits in a `div.alc-shop` (src/ui/hud.js) and the new CSS is scoped to it (lesson from #700: check every element that carries a shared class). Carving is unchanged.
+- Change: a short one-line intro, a small gold line, compact rows (40px icon, 36px Buy button) on phones; on its side (max-height 520px) the potions sit in two columns.
+- Scroll (scrollHeight/clientHeight), before → after: 1000×450 462/364 → 364/364 (fits); 844×390 304/304 (fits); 390×844 584 → 435. No sideways spill.
+- Seen, not changed: the Carving Knife window is broken on a portrait phone (390×844): the log name wraps one word per line and the Carve buttons run off the right edge (`.smith-acts`, `.cat-btn` spill). Not part of this request; needs its own fix.
+- Verification: `npm test` 2386 pass, 0 fail; `npm run build` ok; `cd server && npm test` 295 pass, 0 fail; `node server/scripts/smoke.mjs` ok. Deploy: none needed (client only). Not merged yet.
 ## 2026-12-21 — Rogue empty slots stay empty (same fix as the Ranger, #726)
 - Request: "Apply the same empty-slot fix to the Rogue".
 - `NO_FALLBACK_CLASSES` now holds `ranger` and `rogue`: a Rogue's empty slots read Empty in the Talent Tree, Skill & Spell Book and skill buttons, and cast nothing (no Spirit Bolt on 1, no Fury on 3). Warrior, Mage and Paladin unchanged. No save change.
 - Test: `tests/skill-onboarding.test.js` checks both classes (7/7).
 - Verification: `npm run build` ok; `npm test` 2385/2385; `node server/scripts/smoke.mjs` ok; browser (debug guest Rogue): K and G show slots 1–5 Empty, no page errors.
 - Deploy needs: Pages, plus World 1 (shared `src/data` changed).
+
+## 2026-12-21 — Release: Rogue empty slots stay empty (#743)
+- Request: "Yes" (merge, publish and redeploy World 1).
+- Main (#738, #740, #741) merged into the branch first; log-only conflict in `progress.md`, both sides kept. Local after the merge: `npm run build` ok, `npm test` 2386/2386. CI `test-and-build` and `verify` passed on `df4dc3c`.
+- Squash-merged as `eaf2bae`. Pages run 50853871124 and World 1 production verification 50853871140 passed; `gh-pages` `version.json` `{"build":"eaf2bae"}`.
+- World 1 Render deploy `dep-dckmes0u01pc73fhrl4g` (manual): live, `/healthz` build `eaf2bae27f9c`.
+- No database or edge function change. Not checked: monstergate.online itself, real devices.
+
+## 2026-12-21 — Release: Lira's Alchemy window on phones (#745)
+
+- Merged #745 (squash 798f41a6) into main, after merging the latest main into the branch and re-running the checks: `npm test` 2386 pass, 0 fail; `npm run build` ok; server tests 295 pass, 0 fail; smoke ok.
+- "Build and publish GitHub Pages" on 798f41a6: success.
+- "World 1 production verification" on 798f41a6: success.
+- Deploys: none needed. Client only (src/ui/hud.js, src/style.css); no `server/`, shared `src/data` or Supabase edge function changed.
 
 ## 2026-12-21 — Blacktide Cove: the Pirate King instance
 
