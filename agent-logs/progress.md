@@ -6222,3 +6222,10 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - Test: `tests/skill-onboarding.test.js` checks both classes (7/7).
 - Verification: `npm run build` ok; `npm test` 2385/2385; `node server/scripts/smoke.mjs` ok; browser (debug guest Rogue): K and G show slots 1–5 Empty, no page errors.
 - Deploy needs: Pages, plus World 1 (shared `src/data` changed).
+
+## 2026-12-21 — Release: Rogue empty slots stay empty (#743)
+- Request: "Yes" (merge, publish and redeploy World 1).
+- Main (#738, #740, #741) merged into the branch first; log-only conflict in `progress.md`, both sides kept. Local after the merge: `npm run build` ok, `npm test` 2386/2386. CI `test-and-build` and `verify` passed on `df4dc3c`.
+- Squash-merged as `eaf2bae`. Pages run 50853871124 and World 1 production verification 50853871140 passed; `gh-pages` `version.json` `{"build":"eaf2bae"}`.
+- World 1 Render deploy `dep-dckmes0u01pc73fhrl4g` (manual): live, `/healthz` build `eaf2bae27f9c`.
+- No database or edge function change. Not checked: monstergate.online itself, real devices.
