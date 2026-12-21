@@ -7755,3 +7755,20 @@ body.touch #first-run { top: calc(env(safe-area-inset-top, 0px) + 18% + 64px); }
   body.touch .panel-card .cf.en :is(.en-detail, .cf-main > .cf-detail) > .cf-note { grid-column: 1 / -1; }
   body.touch .panel-card .cf.en :is(.en-detail, .cf-main > .cf-detail) .en-view { max-height: none; }
 }
+
+/* Lira's Alchemy on a phone: a short intro, a one-line gold count and compact rows; on its side the potions sit in two
+   columns so the shop fits without scrolling. Scoped to .alc-shop: the Carving Knife shares the other alc-* classes. */
+@media (max-height: 520px), (max-aspect-ratio: 1/1) {
+  body.touch .panel-card .alc-shop .alc-intro { margin: 0 0 4px; padding: 4px 8px; font-size: 12px; line-height: 1.25; }
+  body.touch .panel-card .alc-shop .alc-intro b { display: inline; margin: 0 6px 0 0; font-size: 10px; }
+  body.touch .panel-card .alc-shop .alc-gold { margin: 0 0 4px; font-size: 10px; }
+  body.touch .panel-card .alc-shop .alc-row { gap: 8px; margin: 0 0 4px; padding: 4px 8px; }
+  body.touch .panel-card .alc-shop .alc-row canvas { width: 40px; height: 40px; }
+  body.touch .panel-card .alc-shop .alc-info b { font-size: 13px; }
+  body.touch .panel-card .alc-shop .alc-info span, body.touch .panel-card .alc-shop .alc-info small { font-size: 11px; line-height: 1.25; }
+  body.touch .panel-card .alc-shop .alc-buy { min-height: 36px; padding: 6px 10px; }
+}
+@media (max-height: 520px) {
+  body.touch .panel-card .alc-shop { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 6px; align-items: start; }
+  body.touch .panel-card .alc-shop > .alc-intro, body.touch .panel-card .alc-shop > .alc-gold { grid-column: 1 / -1; }
+}
