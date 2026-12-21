@@ -31,6 +31,7 @@ import { SKYREND_DEN } from '../data/skyrendDen.js';
 import { QUAGMAW_DEN } from '../data/quagmawDen.js';
 import { GRIMTHRESH_DEN } from '../data/grimthreshDen.js';
 import { SOBEKAR_DEN } from '../data/sobekarDen.js';
+import { PIRATE_COVE } from '../data/pirateCove.js';
 import { TIDE_DEN } from '../data/tideDen.js';
 
 export const CATEGORIES = [
@@ -52,6 +53,7 @@ const BOSS_DENS = [
   ['varkarn', VARKARN_DEN, 'Noreldin'],
   ['tide', TIDE_DEN, 'Noreldin'],
   ['sobekar', SOBEKAR_DEN, 'Noreldin'],
+  ['piratecove', PIRATE_COVE, 'Noreldin'],
   ['darksycle', { name: 'The Darksycle Den', banner: ['Southford', 'The Darksycle Den'] }, 'Noreldin'],
   ['morrow', MORROW_DEN, 'Casindora'],
   ['bellwarden', BELLWARDEN_DEN, 'Casindora'],

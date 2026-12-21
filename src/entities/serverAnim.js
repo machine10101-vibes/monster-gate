@@ -52,6 +52,14 @@ export function serverAnimState(type, state) {
   // The Sickleclaw Raptors pounce.
   if (type === 'sobekar') return s === 'windup' ? 'snapwind' : s === 'attack' ? 'snap' : s;
   if (type === 'sickleraptor') return s === 'windup' ? 'pouncewind' : s === 'attack' ? 'pounce' : s;
+  // Pirates: the server's plain windup/attack plays one of their own strokes. The Pirate chops overhead and the
+  // Blacktide Corsair slashes across; the Cursed Pirate slashes and the Drowned Deckhand brings its blade down in
+  // both hands. The Pirate King's own attack states come from the server; a plain windup/attack plays the cleave.
+  if (type === 'pirate') return s === 'windup' ? 'windO' : s === 'attack' ? 'strikeO' : s;
+  if (type === 'corsair') return s === 'windup' ? 'windS' : s === 'attack' ? 'strikeS' : s;
+  if (type === 'cursedpirate') return s === 'windup' ? 'windC' : s === 'attack' ? 'strikeC1' : s;
+  if (type === 'drownedpirate') return s === 'windup' ? 'windG' : s === 'attack' ? 'strikeG' : s;
+  if (type === 'pirateking') return s === 'windup' ? 'cleavewind' : s === 'attack' ? 'cleave' : s;
   // The Drowned Grotto: Grandiose rears and bites from the water.
   if (type === 'grandiose') return s === 'windup' ? 'bitewind' : s === 'attack' ? 'bite' : s === 'chase' ? 'swim' : s;
   // The deep woods: the Grizzly Bear rears up on its hind legs and brings a paw down.

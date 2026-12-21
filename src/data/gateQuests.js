@@ -519,4 +519,88 @@ export const GATE_QUESTS = [
       },
     ],
   },
+  {
+    id: 'blacktidecove',
+    line: 'gate',
+    giverNpc: 'guild',
+    level: 65,
+    size: 4,
+    name: 'The Pirate King',
+    series: 'The Blacktide Gate',
+    kind: 'quest',
+    points: 6,
+    giver: 'Mira',
+    requires: [],
+    minLevel: 60,
+    blurb: 'A black gate has opened at the east end of Pirate Shore, and the pirates on the beach have stopped raiding. They are guarding something.',
+    opening:
+      'The fishermen say the raids along Pirate Shore stopped a fortnight ago. The pirates have not gone: they have drawn up round a black gate at the east end of the beach, with torches and skull poles either side of it, and they carry gold in and nothing out.',
+    steps: [
+      {
+        id: 'blacktidecove-ask',
+        kind: 'talk',
+        npc: 'guild',
+        objective: 'Speak with Mira about the gate on Pirate Shore',
+        lines: [
+          'A Monster Gate has opened at the east end of Pirate Shore. You will know it by the torches and the skull poles: the pirates have made a door of it.',
+          'It lets out in a sea cave under the shore. Blacktide Cove, they call it. A tunnel runs down past three of their camps to a black beach, and the whole back of the cave is flooded.',
+          'The crew down there are not the rabble from the beach. Blacktide Corsairs in black coats and red sashes, quicker than any pirate on the beach, and Drowned Deckhands, who went down with their ship and did not stay down. They hit hard and they do not feel much.',
+          'The ship is still there. The Sovereign Tide, broken in two on the rocks at the back of the cove, with her stern standing out of the water and a gangway of her own planks leading up to the deck. Her captain has not left her. Captain Blacktide. The Pirate King.',
+          'He cuts in front of him and he sweeps right round him. Stand off and he fires that great gun down a lane, or comes the length of the deck at you with his shoulder. When he throws powder at his own feet, get in close or get right out: it goes off in a ring.',
+          'Hurt him enough and the tide comes up through the deck round him. Do not be standing there. Bring him down, and bring back what his crew were carrying.',
+        ],
+        journal:
+          'Mira says a Monster Gate has opened at the east end of Pirate Shore. Beyond it is Blacktide Cove, a sea cave held by Blacktide Corsairs and Drowned Deckhands, and at the back of it the wreck of the Sovereign Tide, where Captain Blacktide, the Pirate King, still walks his deck.',
+      },
+      {
+        id: 'blacktidecove-descend',
+        kind: 'visit',
+        spot: 'blacktidecove',
+        radius: 34,
+        objective: 'Go through the Pirate Shore gate and reach the flooded grotto',
+        journal:
+          'The gate let me out in a tunnel lit by torches. I went down past their camps, tents and powder kegs and a black flag at each, until the rock opened into a great flooded grotto. The stern of a ship stood out of the water at the back of it, black and red and gold, with her lanterns still lit.',
+      },
+      {
+        id: 'blacktidecove-corsairs',
+        kind: 'kill',
+        types: ['corsair'],
+        count: 6,
+        objective: 'Slay 6 Blacktide Corsairs',
+        journal:
+          'The corsairs wear black coats and red sashes, and they do not wait their turn. When one draws his scimitar back across his chest, the cut comes from the side: I learned to step away, not stand.',
+      },
+      {
+        id: 'blacktidecove-deckhands',
+        kind: 'kill',
+        types: ['drownedpirate'],
+        count: 3,
+        objective: 'Slay 3 Drowned Deckhands',
+        journal:
+          'The deckhands stand in the shallows with weed hanging off them and seawater running out of their coats. A blue light like deep water burns in them when they wind up. They are slow to fall, and the two-handed blow they bring down is not one to be under.',
+      },
+      {
+        id: 'blacktidecove-king',
+        kind: 'kill',
+        types: ['pirateking'],
+        count: 1,
+        objective: 'Defeat Captain Blacktide, the Pirate King',
+        journal:
+          'He was waiting on the deck with his back to the cabin doors and gold heaped on the sterncastle above him. I kept off the marks on the planks: the cut, the sweep, the shot down the length of the ship, the charge, the ring of powder. When the tide came up round him I was already at the rail. He went down on his own deck in the end, under his own black sail.',
+      },
+      {
+        id: 'blacktidecove-back',
+        kind: 'talk',
+        npc: 'guild',
+        objective: 'Return to Mira',
+        lines: [
+          'The fishermen put out from the shore this morning and nobody stopped them. First time in a fortnight.',
+          'He will be back, mind. A captain who would not leave his ship when she broke will not leave her because you asked. The tide will stand him up again.',
+          'Keep what his crew were carrying. Their gold spends, and the forge has uses for their steel and their bones.',
+        ],
+        journal:
+          'Mira wrote my name on the board beside the Blacktide Cove gate. The Pirate King will rise with the tide and walk his deck again. His crew carry pirate gold, scimitars and bones.',
+      },
+    ],
+  },
 ];

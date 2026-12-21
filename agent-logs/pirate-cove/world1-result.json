@@ -1,0 +1,226 @@
+{
+ "serverMonsters": 20,
+ "steps": [
+  {
+   "name": "at-gate",
+   "ann": {
+    "x": -163.63,
+    "z": 374.98,
+    "zone": "Pirate Shore"
+   },
+   "bea": {
+    "x": -162.13,
+    "z": 376.48
+   }
+  },
+  {
+   "name": "entered-Anncove",
+   "client": {
+    "realm": "cave",
+    "x": 2245,
+    "z": 1370
+   },
+   "server": {
+    "x": 2245,
+    "z": 1370,
+    "zone": "cave"
+   },
+   "errs": []
+  },
+  {
+   "name": "entered-Beacove",
+   "client": {
+    "realm": "cave",
+    "x": 2245,
+    "z": 1370
+   },
+   "server": {
+    "x": 2245,
+    "z": 1370,
+    "zone": "cave"
+   },
+   "errs": []
+  },
+  {
+   "name": "crew",
+   "ann": {
+    "corsair": 11,
+    "drownedpirate": 1
+   },
+   "bea": {
+    "corsair": 11,
+    "drownedpirate": 1
+   },
+   "serverSendsEach": [
+    12,
+    12
+   ],
+   "inTheCove": {
+    "corsair": 14,
+    "drownedpirate": 5,
+    "pirateking": 1
+   }
+  },
+  {
+   "name": "crew-apart",
+   "maxMetres": 0
+  },
+  {
+   "name": "corsair-strokes",
+   "id": "covecorsair_0",
+   "ann": [
+    "windS",
+    "strikeS",
+    "recover",
+    "chase"
+   ],
+   "bea": [
+    "windS",
+    "strikeS",
+    "recover",
+    "chase"
+   ]
+  },
+  {
+   "name": "deckhand-strokes",
+   "id": "covedrownedpirate_11",
+   "ann": [
+    "windG",
+    "strikeG",
+    "recover",
+    "chase"
+   ],
+   "bea": [
+    "windG",
+    "recover",
+    "strikeG",
+    "chase"
+   ]
+  },
+  {
+   "name": "king-server",
+   "attacks": [
+    "shotwind",
+    "powderwind",
+    "boardwind",
+    "powderwind",
+    "sweepwind",
+    "powderwind",
+    "powderwind",
+    "boardwind",
+    "shotwind",
+    "powderwind"
+   ]
+  },
+  {
+   "name": "king-told",
+   "ann": [
+    "shotwind",
+    "powderwind",
+    "boardwind",
+    "powderwind",
+    "sweepwind",
+    "powderwind",
+    "powderwind",
+    "boardwind",
+    "shotwind",
+    "powderwind"
+   ],
+   "bea": [
+    "shotwind",
+    "powderwind",
+    "boardwind",
+    "powderwind",
+    "sweepwind",
+    "powderwind",
+    "powderwind",
+    "boardwind",
+    "shotwind",
+    "powderwind"
+   ]
+  },
+  {
+   "name": "king-played",
+   "ann": [
+    "powderwind",
+    "shotwind",
+    "powderwind",
+    "boardwind",
+    "powderwind",
+    "sweepwind",
+    "powderwind",
+    "powderwind",
+    "boardwind",
+    "shotwind",
+    "powderwind"
+   ],
+   "bea": [
+    "powderwind",
+    "shotwind",
+    "powderwind",
+    "boardwind",
+    "powderwind",
+    "sweepwind",
+    "powderwind",
+    "powderwind",
+    "boardwind",
+    "shotwind",
+    "powderwind"
+   ]
+  },
+  {
+   "name": "king-place",
+   "ann": {
+    "x": 2245.5,
+    "y": 5,
+    "z": 1240.5
+   },
+   "bea": {
+    "x": 2245.5,
+    "y": 5,
+    "z": 1240.5
+   },
+   "server": {
+    "x": 2245.5,
+    "y": 5,
+    "z": 1240.5
+   },
+   "deckY": 5
+  },
+  {
+   "name": "king-picture",
+   "server": "shotwind",
+   "ann": "boardwind",
+   "bea": "boardwind"
+  },
+  {
+   "name": "left",
+   "client": {
+    "realm": "over",
+    "x": -163.6,
+    "z": 375,
+    "area": ""
+   },
+   "server": {
+    "x": -163.6,
+    "z": 375,
+    "zone": "Pirate Shore"
+   },
+   "errs": []
+  },
+  {
+   "name": "blows-landed",
+   "Anncove<-corsair": 107,
+   "Anncove<-drownedpirate": 10,
+   "Anncove<-pirateking": 13,
+   "Beacove<-pirateking": 14,
+   "Beacove<-drownedpirate": 21,
+   "Beacove<-corsair": 4
+  }
+ ],
+ "problems": [],
+ "logs": {
+  "ann": [],
+  "bea": []
+ }
+}

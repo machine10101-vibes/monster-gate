@@ -29,6 +29,7 @@ import { SKYREND_DEN, inSkyrendDen } from '../src/data/skyrendDen.js';
 import { QUAGMAW_DEN, inQuagmawDen } from '../src/data/quagmawDen.js';
 import { GRIMTHRESH_DEN, inGrimthreshDen } from '../src/data/grimthreshDen.js';
 import { SOBEKAR_DEN, inSobekarDen } from '../src/data/sobekarDen.js';
+import { PIRATE_COVE, inPirateCove, pirateCoveFloorAt } from '../src/data/pirateCove.js';
 import { TIDE_DEN, inTideDen, tideGuardPosts } from '../src/data/tideDen.js';
 import { darksycleFloorAt, darksycleGuardPosts } from '../src/data/darksycleDen.js';
 import { CAS_DENS, inCasDen, casDenFloor, denPosts, deepMineOres } from '../src/data/casindoraDens.js';
@@ -117,6 +118,10 @@ export const STATS = {
   // The Primeval Basin, through the Monster Gate by the Tyrant Rex's ground in the Southmead jungle.
   sickleraptor: { name: 'Sickleclaw Raptor', level: 55, hp: 420, dmg: 6, speed: 5.0, aggro: 15, respawn: 45 },
   sobekar: { name: 'Sobekar, the River King', level: 120, hp: 2800, dmg: 12, speed: 3.0, aggro: 32, respawn: 120 },
+  // Blacktide Cove, through the Monster Gate at the east end of the Pirate Shore beach.
+  corsair: { name: 'Blacktide Corsair', level: 60, hp: 440, dmg: 6, speed: 3.6, aggro: 15, respawn: 45 },
+  drownedpirate: { name: 'Drowned Deckhand', level: 70, hp: 520, dmg: 7, speed: 3.3, aggro: 15, respawn: 45 },
+  pirateking: { name: 'Captain Blacktide, the Pirate King', level: 140, hp: 3200, dmg: 13, speed: 3.2, aggro: 30, respawn: 120 },
 };
 
 /** Rocks whose wait is a range: World 1 picks from `respawn` to this many seconds each time one is mined (dragonite 3-5 min). */
@@ -157,7 +162,7 @@ function keepPosts(tx, tz, localCx, localCz, theta) {
 export function zoneAt(x, z, realm) {
   if (inFishingCharter(x, z)) return 'cave';
   if (realm === 'rift' || (x >= 1600 && x < 1636 && z >= 800 && z < 836)) return 'rift';
-  if (realm === 'cave' || (x >= 800 && x < 840 && z >= 800 && z < 832) || inVolcanoDen(x, z) || inIceDen(x, z) || inBudgeNest(x, z) || inVarkarnDen(x, z) || inMorrowDen(x, z) || inBellwardenDen(x, z) || inVelthraDen(x, z) || inSkyrendDen(x, z) || inQuagmawDen(x, z) || inGrimthreshDen(x, z) || inSobekarDen(x, z) || inTideDen(x, z) || inKeep(x, z) || Object.values(CAS_DENS).some((d) => inCasDen(d, x, z))) return 'cave';
+  if (realm === 'cave' || (x >= 800 && x < 840 && z >= 800 && z < 832) || inVolcanoDen(x, z) || inIceDen(x, z) || inBudgeNest(x, z) || inVarkarnDen(x, z) || inMorrowDen(x, z) || inBellwardenDen(x, z) || inVelthraDen(x, z) || inSkyrendDen(x, z) || inQuagmawDen(x, z) || inGrimthreshDen(x, z) || inSobekarDen(x, z) || inPirateCove(x, z) || inTideDen(x, z) || inKeep(x, z) || Object.values(CAS_DENS).some((d) => inCasDen(d, x, z))) return 'cave';
   // Falenstine is open world: its streets are one zone, not a den.
   if (inRegion(x, z)) return 'Falenstine';
   const tx = STARTER_TX + Math.floor(Number(x) / TILE_SIZE);
@@ -271,6 +276,7 @@ const DEN_PLACES = [
   ['quagmaw', inQuagmawDen],
   ['grimthresh', inGrimthreshDen],
   ['sobekar', inSobekarDen],
+  ['piratecove', inPirateCove],
   ['tide', inTideDen],
 ];
 
@@ -454,6 +460,10 @@ export function createMonsters() {
   // Sobekar, the River King, lies in the flooded floor of the Primeval Basin; Sickleclaw Raptors nest along the gorge to him.
   SOBEKAR_DEN.guards.forEach(([x, z], i) => list.push(monster(`sickleraptor_${i}`, 'sickleraptor', x, z, SOBEKAR_DEN.floor, 'cave')));
   list.push(monster('sobekar_0', 'sobekar', SOBEKAR_DEN.nest.x, SOBEKAR_DEN.nest.z, SOBEKAR_DEN.floor, 'cave'));
+  // Captain Blacktide, the Pirate King, holds the deck of his wrecked flagship at the end of Blacktide Cove; his
+  // corsairs keep the tunnel and the drowned of his crew walk the shallows round the wreck.
+  PIRATE_COVE.guards.forEach(([type, x, z], i) => list.push(monster(`cove${type}_${i}`, type, x, z, pirateCoveFloorAt(x, z) ?? PIRATE_COVE.floor, 'cave')));
+  list.push(monster('pirateking_0', 'pirateking', PIRATE_COVE.nest.x, PIRATE_COVE.nest.z, PIRATE_COVE.deck.y, 'cave'));
   // Grandiose swims the pool at the end of the Drowned Grotto.
   // Shellscuttlers hold the trail to him.
   tideGuardPosts().forEach(([x, z], i) => list.push(monster(`tidescuttler_${i}`, 'shellscuttler', x, z, TIDE_DEN.floor, 'cave')));

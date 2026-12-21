@@ -402,6 +402,22 @@ export const DROPS = {
     { id: 'pirategold', chance: 0.8, qty: [1, 3], rate: 'Common' },
     { id: 'scimitar', chance: 0.45, qty: [1, 1], rate: 'Uncommon' },
   ],
+  // The crew of Blacktide Cove carry more of what the shore pirates do, and their King carries the most.
+  corsair: [
+    { id: 'pirategold', chance: 1, qty: [3, 6], rate: 'Common' },
+    { id: 'scimitar', chance: 0.7, qty: [1, 2], rate: 'Common' },
+    { id: 'piratebone', chance: 0.5, qty: [1, 3], rate: 'Uncommon' },
+  ],
+  drownedpirate: [
+    { id: 'piratebone', chance: 1, qty: [4, 7], rate: 'Common' },
+    { id: 'pirategold', chance: 0.9, qty: [2, 5], rate: 'Common' },
+    { id: 'scimitar', chance: 0.55, qty: [1, 2], rate: 'Uncommon' },
+  ],
+  pirateking: [
+    { id: 'pirategold', chance: 1, qty: [20, 32], rate: 'Common' },
+    { id: 'scimitar', chance: 1, qty: [3, 5], rate: 'Common' },
+    { id: 'piratebone', chance: 0.8, qty: [6, 10], rate: 'Common' },
+  ],
 };
 
 /** Every monster leaves bones, which the hunter can bury to train Spirit (see GOODS.bones). */
@@ -613,6 +629,19 @@ export const MONSTERS = [
   {
     id: 'cursedpirate', name: 'Cursed Pirate', level: 7, temper: 'Vengeful', style: 'Melee', habitat: 'Deep in the jungle oasis, west of Brookside',
     desc: 'A skeleton in a rotted tricorn, red bandana and navy coat, still gripping a bloody cutlass. It hits harder than a living pirate and does not stay down for long.',
+  },
+  {
+    id: 'corsair', name: 'Blacktide Corsair', level: 60, temper: 'Ruthless', style: 'Melee', habitat: 'Blacktide Cove, the sea cave under Pirate Shore, reached by the monster gate at the east end of the beach',
+    desc: 'One of the Pirate King\'s own crew: a seasoned cutthroat in a black coat with a blood-red sash and crimson breeches, quicker and far harder to put down than the pirates on the shore above. Corsairs hold the tunnel and the camps on the way down to the wreck, and they fight in twos and threes.',
+  },
+  {
+    id: 'drownedpirate', name: 'Drowned Deckhand', level: 70, temper: 'Vengeful', style: 'Melee', habitat: 'The flooded grotto of Blacktide Cove, around the wreck of the Sovereign Tide',
+    desc: 'A skeleton in sea-rotted green, its brass gone to verdigris, with a cold blue light where its eyes were. The hands who went down with the Sovereign Tide and never left her. They stand watch on the black sand around the wreck and hit like the tide coming in.',
+  },
+  {
+    id: 'pirateking', name: 'Captain Blacktide, the Pirate King', level: 140, temper: 'Tyrannical', style: 'Duelist', habitat: 'The deck of the Sovereign Tide, wrecked in the grotto at the far end of Blacktide Cove under Pirate Shore',
+    desc: 'A head and a half taller than any of his crew, in a crimson greatcoat heavy with gold: a great black beard in two braids, a tall red plume in his tricorn, gold epaulettes, a tattered black cape, a cutlass as long as a hunter in his right hand and a brass blunderbuss in his left. He holds the deck of his wrecked flagship and does not leave it. He cleaves, whirls the cutlass in a full circle, fires the blunderbuss down a long line, crosses the deck in a single boarding lunge, and touches off a ring of powder around himself that is safe only close in. Wounded past half, the black tide rises: everything comes faster and he calls a wave across the deck.',
+    lore: 'Every pirate on the shore above pays a share to a captain none of them has seen in years. The Sovereign Tide went onto the rocks in a storm with half the gold of the southern sea in her hold, and the cave took her in whole. Blacktide went down with her and came up again, and has sat on her deck ever since with his crew around him, the living ones in the tunnels and the drowned ones in the shallows. The guild found the gate on the beach by following the pirates who carry his share down.',
   },
 ];
 

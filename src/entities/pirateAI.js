@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { clamp } from '../engine/voxel.js';
 import { PIRATE_TIMES, CURSED_TIMES, S } from '../data/pirates.js';
 import { buildPirate, buildCursedPirate, HIP_Y } from './pirates.js';
+import { buildCorsair, buildDrownedPirate } from './pirateKingModel.js';
 import { monsterDice, monsterEvents } from './monsterDice.js';
 
 /**
@@ -16,16 +17,25 @@ import { monsterDice, monsterEvents } from './monsterDice.js';
  *   Grave Combo    two slashes (three once the curse stirs), each leaving a green afterimage of the blade
  *   Grave Smash    a two-handed chop that sends a ring of cursed light out around him
  *   Relentless, rarely staggers, and fights faster below half health.
+ *
+ * The crew of Blacktide Cove fight the same way: the Blacktide Corsair as a pirate, the Drowned Deckhand as a cursed
+ * one (its light is the cold blue of deep water, not grave green).
+ *
+ * Solo, `think` runs them. On World 1 the server runs them and sends `windup` and `attack`, which
+ * src/entities/serverAnim.js turns into one of the attacks above; `serverState` then shows the stroke.
  */
 const TAU = Math.PI * 2;
 const GHOST = [0x6aff9a, 0xb8ffd0, 0x3ad87a];
+const DEEP = [0x6ae8ff, 0xb8f4ff, 0x3ab8d8];
 const BONES = [0xd9cfb4, 0xe6dcc2, 0xa09474, 0x6aff9a];
 
-export const TYPES = new Set(['pirate', 'cursedpirate']);
+export const TYPES = new Set(['pirate', 'cursedpirate', 'corsair', 'drownedpirate']);
 
 export const DEFS = {
   pirate: { name: 'Pirate', hp: 70, radius: 0.6, speed: 3.0, dmg: 4, gold: [20, 40], aggro: 14, build: buildPirate },
   cursedpirate: { name: 'Cursed Pirate', hp: 110, radius: 0.6, speed: 3.1, dmg: 6, gold: [45, 70], aggro: 15, build: buildCursedPirate },
+  corsair: { name: 'Blacktide Corsair', hp: 440, radius: 0.65, speed: 3.6, dmg: 6, gold: [90, 140], aggro: 15, build: buildCorsair },
+  drownedpirate: { name: 'Drowned Deckhand', hp: 520, radius: 0.66, speed: 3.3, dmg: 7, gold: [110, 160], aggro: 15, build: buildDrownedPirate },
 };
 
 export const FX = {
@@ -61,6 +71,16 @@ export const FX = {
     slowmo: true,
   },
 };
+FX.corsair = { ...FX.pirate, spark: [0xffe0c0, 0xff6a4a, 0xffffff], burst: [0x2c2c36, 0xc21f27, 0xffffff], death: [0x24242c, 0xc21f27, 0x967a42, 0xffffff], tele: 0xff5a3a, plateY: 2.25 };
+FX.drownedpirate = {
+  ...FX.cursedpirate,
+  spark: [0xd0f6ff, 0x6ae8ff, 0xffffff],
+  burst: [0xa6b8a8, 0x3ab8d8, 0xffffff],
+  death: [0xa6b8a8, 0x6ae8ff, 0xb8f4ff, 0x285650],
+  tele: 0x3ad0f0,
+  plateY: 2.3,
+  rageText: 'The Tide Takes Hold!',
+};
 
 const PIRATE_WIND = new Set(['windO', 'windS', 'windL']);
 const PIRATE_BUSY = new Set(['strikeO', 'strikeS', 'dash', 'recover']);
@@ -68,7 +88,10 @@ const CURSED_WIND = new Set(['windC', 'windG']);
 const CURSED_BUSY = new Set(['strikeC1', 'linkC1', 'strikeC2', 'linkC2', 'strikeC3', 'strikeG', 'recover']);
 
 const rageOf = (m) => (m.enraged || (m.puppet && m.hp < m.maxHp * 0.5) ? 1.3 : 1);
-const isCursed = (m) => m.type === 'cursedpirate';
+const isCursed = (m) => m.type === 'cursedpirate' || m.type === 'drownedpirate';
+/** The light a dead pirate burns with: grave green, or the blue of deep water for the drowned. */
+const ghostOf = (m) => (m.type === 'drownedpirate' ? DEEP : GHOST);
+const glowOf = (m) => (m.type === 'drownedpirate' ? 0x3ad0f0 : 0x3aff7a);
 
 export function busy(m) {
   if (isCursed(m)) return CURSED_BUSY.has(m.state) || (rageOf(m) > 1 && CURSED_WIND.has(m.state));
@@ -433,7 +456,7 @@ function cursedThink(m, dt, c) {
   }
 
   if (rage > 1 && Math.random() < dt * 4) {
-    g.fx.emit(m.x + (Math.random() - 0.5) * 0.7, m.y + 0.2 + Math.random() * 1.6, m.z + (Math.random() - 0.5) * 0.7, 0, 1.0 + Math.random(), 0, GHOST[(Math.random() * 3) | 0], 0.1, 0.9, -0.4);
+    g.fx.emit(m.x + (Math.random() - 0.5) * 0.7, m.y + 0.2 + Math.random() * 1.6, m.z + (Math.random() - 0.5) * 0.7, 0, 1.0 + Math.random(), 0, ghostOf(m)[(Math.random() * 3) | 0], 0.1, 0.9, -0.4);
   }
 
   if (st === 'idle' || st === 'wander') {
@@ -520,21 +543,57 @@ export function think(m, dt, c) {
   return isCursed(m) ? cursedThink(m, dt, c) : pirateThink(m, dt, c);
 }
 
+const SERVER_ATK = { windO: 'overhead', windS: 'side', windL: 'lunge', windC: 'combo', windG: 'smash' };
+
+/**
+ * A World 1 state change from the server (already turned into one of this family's states): remember which attack
+ * it is, so the recovery starts from the right pose, and show the stroke. The server judges the hit.
+ */
+export function serverState(m, next) {
+  if (SERVER_ATK[next]) m.atk = SERVER_ATK[next];
+  const g = m.game;
+  if (!g || !next.startsWith('strike')) return;
+  const s = Math.sin(m.yaw);
+  const c = Math.cos(m.yaw);
+  const k = m.baseScale || 1;
+  try {
+    if (next === 'strikeO') {
+      g.vfx.slashArc(m.x + s * 0.3, m.y + 1.5 * k, m.z + c * 0.3, m.yaw, { radius: 2.3 * k, thick: 1.15, sweep: 2.4, color: 0xffe2a0, hot: 0xffffff, tilt: 1.45, life: 0.26, sweepT: 0.12, tail: 0.9 });
+      g.fx.dust(m.x + s * 2.0, m.y, m.z + c * 2.0, 4, 1.4, 0xd9c9a0);
+      g.audio.tone(170, 0.2, 'square', 0.1, -110);
+    } else if (next === 'strikeS') {
+      g.vfx.slashArc(m.x + s * 0.2, m.y + 1.1 * k, m.z + c * 0.2, m.yaw, { radius: 2.5 * k, thick: 1.0, sweep: 2.5, color: 0xe6f0ff, hot: 0xffffff, tilt: 0.12, flip: -1, life: 0.22, sweepT: 0.1, tail: 0.9 });
+      g.audio.tone(240, 0.16, 'square', 0.09, -140);
+    } else if (next === 'strikeC1') {
+      g.vfx.slashArc(m.x + s * 0.3, m.y + 1.4 * k, m.z + c * 0.3, m.yaw, { radius: 2.7 * k, thick: 1.4, sweep: 2.8, color: glowOf(m), hot: 0xd8ffe0, tilt: 0.75, life: 0.32, sweepT: 0.14, tail: 0.95 });
+      g.fx.burst(m.x + s * 2.0, m.y + 1.0, m.z + c * 2.0, ghostOf(m), 8, 3, 0.1, 0.5, 2, 1.5);
+      g.audio.tone(140, 0.25, 'sawtooth', 0.1, -100);
+    } else if (next === 'strikeG') {
+      const ix = m.x + s * 1.6;
+      const iz = m.z + c * 1.6;
+      g.fx.shockwave(ix, m.y, iz, glowOf(m), 2.6);
+      g.fx.ring(ix, m.y + 0.25, iz, glowOf(m), 20, 4.4, 0.12, 0.5);
+      g.vfx.slashArc(m.x + s * 0.3, m.y + 1.5 * k, m.z + c * 0.3, m.yaw, { radius: 2.6 * k, thick: 1.5, sweep: 2.4, color: glowOf(m), hot: 0xd8ffe0, tilt: 1.45, life: 0.34, sweepT: 0.14, tail: 0.95 });
+      g.audio.tone(55, 0.5, 'square', 0.16, -20);
+    }
+  } catch { /* node tests and the model viewer stub fx */ }
+}
+
 /* ------------------------------------------------------------------ */
 /* Poses                                                                */
 /* ------------------------------------------------------------------ */
-const ease = (t) => t * t * (3 - 2 * t);
-const easeIn = (t) => t * t;
-const easeOut = (t) => 1 - (1 - t) * (1 - t);
+export const ease = (t) => t * t * (3 - 2 * t);
+export const easeIn = (t) => t * t;
+export const easeOut = (t) => 1 - (1 - t) * (1 - t);
 
 /**
  * lean/twist/roll: torso. rx/rz/re: sword shoulder and elbow. rb: absolute blade pitch (the wrist is solved from it),
  * rr: blade roll. lx/lz/le: free arm. ll/lr/kl/kr: thighs and knees. crouch: how far the hips sink.
  */
-const READY = { lean: 0.05, twist: 0, roll: 0, rx: -0.2, rz: 0.04, re: -0.6, rb: 0.3, rr: 0, lx: 0.05, lz: 0.08, le: -0.25, ll: 0, lr: 0, kl: 0, kr: 0, crouch: 0, hx: 0, hy: 0 };
+export const READY = { lean: 0.05, twist: 0, roll: 0, rx: -0.2, rz: 0.04, re: -0.6, rb: 0.3, rr: 0, lx: 0.05, lz: 0.08, le: -0.25, ll: 0, lr: 0, kl: 0, kr: 0, crouch: 0, hx: 0, hy: 0 };
 const KEYS = Object.keys(READY);
-const K = (o) => ({ ...READY, ...o });
-const mixPose = (a, b, u) => {
+export const K = (o) => ({ ...READY, ...o });
+export const mixPose = (a, b, u) => {
   const out = {};
   for (const k of KEYS) out[k] = a[k] + (b[k] - a[k]) * u;
   return out;
@@ -597,6 +656,53 @@ function cursedTarget(m, st, u) {
 
 const STRIKE_STATES = new Set(['strikeO', 'strikeS', 'dash', 'strikeC1', 'strikeC2', 'strikeC3', 'strikeG']);
 
+/**
+ * Eases the rig toward pose `T` and lays it on the joints: torso, head, both arms (the sword wrist is solved from
+ * the blade's pitch), legs, coat skirts, hat and bandana. `o.rate` is how fast it follows; `o.c` the stride clock.
+ * Returns the eased pose. Shared with the Pirate King (src/entities/pirateKingAI.js).
+ */
+export function poseRig(m, T, dt, { hk, t, lookSm }, { undead = false, gait = 0, c = 0, idle = false, rate = 11 }) {
+  const p = m.model.parts;
+  const sp = m.pose || (m.pose = { ...T });
+  const lk = Math.min(1, dt * rate);
+  for (const k of KEYS) sp[k] += (T[k] - sp[k]) * lk;
+
+  const dh = 0.82 * (1 - Math.cos(sp.crouch * 2.2));
+  p.hip.position.y = HIP_Y * S - dh * 0.55;
+  p.body.rotation.set(sp.lean - hk * 0.22, sp.twist, sp.roll);
+
+  const look = idle ? (undead ? Math.round(Math.sin(t * 0.55) * 1.4) * 0.55 : Math.sin(t * 0.6) * 0.5) : lookSm * 0.7;
+  p.head.rotation.x += ((sp.hx + (undead ? 0 : Math.sin(t * 1.1) * 0.015) - sp.lean * 0.7) - hk * 0.45 - p.head.rotation.x) * Math.min(1, dt * 10);
+  p.head.rotation.y += (look - sp.twist * 0.55 - p.head.rotation.y) * Math.min(1, dt * 7);
+
+  const rw = clamp(sp.rb - sp.rx - sp.re, -2.6, 2.6);
+  p.armR.rotation.set(sp.rx, 0, sp.rz);
+  p.elbowR.rotation.x = sp.re;
+  p.handR.rotation.set(rw, 0, sp.rr);
+  p.armL.rotation.set(sp.lx + hk * 0.3, 0, -sp.lz - hk * 0.3);
+  p.elbowL.rotation.x = sp.le;
+
+  p.legL.rotation.x = sp.ll - sp.crouch;
+  p.legR.rotation.x = sp.lr - sp.crouch;
+  p.kneeL.rotation.x = sp.kl + sp.crouch * 2;
+  p.kneeR.rotation.x = sp.kr + sp.crouch * 2;
+
+  const ck = Math.min(1, dt * 12);
+  const swayA = Math.sin(t * 2.1) * 0.02;
+  p.clothL.rotation.x += ((p.legL.rotation.x < 0 ? p.legL.rotation.x * 0.7 : p.legL.rotation.x * 0.45) + swayA + gait * 0.04 - p.clothL.rotation.x) * ck;
+  p.clothR.rotation.x += ((p.legR.rotation.x < 0 ? p.legR.rotation.x * 0.7 : p.legR.rotation.x * 0.45) + swayA + gait * 0.04 - p.clothR.rotation.x) * ck;
+  p.clothL.rotation.z = -Math.sin(c) * 0.03 * gait - 0.02;
+  p.clothR.rotation.z = Math.sin(c) * 0.03 * gait + 0.02;
+
+  const accel = clamp((m.accAlong || 0) * 0.02, -0.5, 0.5);
+  p.hat.rotation.x += ((undead ? 0.06 : 0.04) - hk * 0.35 - accel * 0.3 + Math.sin(c * 2) * 0.02 * gait - p.hat.rotation.x) * Math.min(1, dt * 9);
+  p.hat.rotation.z += (Math.sin(c) * 0.025 * gait - p.hat.rotation.z) * Math.min(1, dt * 9);
+  p.knot.rotation.z = -0.12 + Math.sin(t * 3.1) * 0.08 + Math.sin(c * 2 + 1) * 0.22 * gait;
+  p.knot.rotation.x = 0.1 + gait * 0.25 + Math.sin(t * 2.3) * 0.05 - accel * 0.4;
+  return sp;
+}
+
+
 /* ------------------------------------------------------------------ */
 /* Animation                                                            */
 /* ------------------------------------------------------------------ */
@@ -653,42 +759,7 @@ export function animate(m, dt, ctx) {
     }
   }
 
-  const sp = m.pose || (m.pose = { ...T });
-  const lk = Math.min(1, dt * (STRIKE_STATES.has(st) ? 38 : attacking ? 15 : 11));
-  for (const k of KEYS) sp[k] += (T[k] - sp[k]) * lk;
-
-  const dh = 0.82 * (1 - Math.cos(sp.crouch * 2.2));
-  p.hip.position.y = HIP_Y * S - dh * 0.55;
-  p.body.rotation.set(sp.lean - hk * 0.22, sp.twist, sp.roll);
-
-  const look = st === 'idle' ? (undead ? Math.round(Math.sin(t * 0.55) * 1.4) * 0.55 : Math.sin(t * 0.6) * 0.5) : lookSm * 0.7;
-  p.head.rotation.x += ((sp.hx + (undead ? 0 : Math.sin(t * 1.1) * 0.015) - sp.lean * 0.7) - hk * 0.45 - p.head.rotation.x) * Math.min(1, dt * 10);
-  p.head.rotation.y += (look - sp.twist * 0.55 - p.head.rotation.y) * Math.min(1, dt * 7);
-
-  const rw = clamp(sp.rb - sp.rx - sp.re, -2.6, 2.6);
-  p.armR.rotation.set(sp.rx, 0, sp.rz);
-  p.elbowR.rotation.x = sp.re;
-  p.handR.rotation.set(rw, 0, sp.rr);
-  p.armL.rotation.set(sp.lx + hk * 0.3, 0, -sp.lz - hk * 0.3);
-  p.elbowL.rotation.x = sp.le;
-
-  p.legL.rotation.x = sp.ll - sp.crouch;
-  p.legR.rotation.x = sp.lr - sp.crouch;
-  p.kneeL.rotation.x = sp.kl + sp.crouch * 2;
-  p.kneeR.rotation.x = sp.kr + sp.crouch * 2;
-
-  const ck = Math.min(1, dt * 12);
-  const swayA = Math.sin(t * 2.1) * 0.02;
-  p.clothL.rotation.x += ((p.legL.rotation.x < 0 ? p.legL.rotation.x * 0.7 : p.legL.rotation.x * 0.45) + swayA + gait * 0.04 - p.clothL.rotation.x) * ck;
-  p.clothR.rotation.x += ((p.legR.rotation.x < 0 ? p.legR.rotation.x * 0.7 : p.legR.rotation.x * 0.45) + swayA + gait * 0.04 - p.clothR.rotation.x) * ck;
-  p.clothL.rotation.z = -Math.sin(c) * 0.03 * gait - 0.02;
-  p.clothR.rotation.z = Math.sin(c) * 0.03 * gait + 0.02;
-
-  const accel = clamp((m.accAlong || 0) * 0.02, -0.5, 0.5);
-  p.hat.rotation.x += ((undead ? 0.06 : 0.04) - hk * 0.35 - accel * 0.3 + Math.sin(c * 2) * 0.02 * gait - p.hat.rotation.x) * Math.min(1, dt * 9);
-  p.hat.rotation.z += (Math.sin(c) * 0.025 * gait - p.hat.rotation.z) * Math.min(1, dt * 9);
-  p.knot.rotation.z = -0.12 + Math.sin(t * 3.1) * 0.08 + Math.sin(c * 2 + 1) * 0.22 * gait;
-  p.knot.rotation.x = 0.1 + gait * 0.25 + Math.sin(t * 2.3) * 0.05 - accel * 0.4;
+  const sp = poseRig(m, T, dt, { hk, t, lookSm }, { undead, gait, c, idle: st === 'idle', rate: STRIKE_STATES.has(st) ? 38 : attacking ? 15 : 11 });
 
   if (undead) {
     const talk = st === 'idle' || st === 'chase' ? Math.max(0, Math.sin(t * 15)) * (Math.sin(t * 0.8) > 0.2 ? 0.14 : 0.02) : 0;
@@ -704,12 +775,20 @@ export function animate(m, dt, ctx) {
       for (const { R } of monsterEvents(m, 'wisps', 8)) {
         if (R() >= (6 * rage) / 8) continue;
         const a = R() * TAU;
-        g.fx.emit(m.x + Math.cos(a) * 0.5, m.y + 0.3 + R() * 1.5, m.z + Math.sin(a) * 0.5, 0, 0.8, 0, GHOST[(R() * 3) | 0], 0.07, 0.7, -0.3);
+        g.fx.emit(m.x + Math.cos(a) * 0.5, m.y + 0.3 + R() * 1.5, m.z + Math.sin(a) * 0.5, 0, 0.8, 0, ghostOf(m)[(R() * 3) | 0], 0.07, 0.7, -0.3);
       }
     }
-    for (const { R } of monsterEvents(m, 'blade', 30, STRIKE_STATES.has(st) && st !== 'strikeG' && m._at < 0.18)) ghostBlade(m, 0x3aff7a, 0.22, 0.42);
-    if (m.flash <= 0 && rage > 1) m.model.mat.emissive.setRGB(0.04, 0.16 + Math.sin(t * 6) * 0.04, 0.07);
-    if (st.startsWith('wind') && m.flash <= 0) m.model.mat.emissive.setRGB(0.03, 0.13 + Math.sin(t * 30) * 0.05, 0.06);
+    for (const { R } of monsterEvents(m, 'blade', 30, STRIKE_STATES.has(st) && st !== 'strikeG' && m._at < 0.18)) ghostBlade(m, glowOf(m), 0.22, 0.42);
+    // The curse shows through as it stirs and as he winds up: grave green, or deep-water blue for the drowned.
+    const deep = m.type === 'drownedpirate';
+    if (m.flash <= 0 && rage > 1) {
+      const k = 0.16 + Math.sin(t * 6) * 0.04;
+      m.model.mat.emissive.setRGB(0.04, deep ? k * 0.7 : k, deep ? k : 0.07);
+    }
+    if (st.startsWith('wind') && m.flash <= 0) {
+      const k = 0.13 + Math.sin(t * 30) * 0.05;
+      m.model.mat.emissive.setRGB(0.03, deep ? k * 0.7 : k, deep ? k : 0.06);
+    }
   } else if (st.startsWith('wind') && m.flash <= 0) {
     m.model.mat.emissive.setRGB(0.17 + Math.sin(t * 30) * 0.06, 0.1, 0.0);
   }
@@ -781,7 +860,7 @@ export function dead(m, dt, c) {
       g.fx.burst(m.x, m.y + 0.5, m.z, [0xd4b050, 0xffd23f, 0xffffff], 10, 3.2, 0.1, 0.8, 8, 2.5);
       g.shake(0.2);
     }
-    const k2 = c.dissolve(1.0, 0.65, FX.pirate.death, 3);
+    const k2 = c.dissolve(1.0, 0.65, FX[m.type].death, 3);
     o.scale.setScalar(c.bs * (1 - k2 * k2));
     return;
   }
@@ -797,7 +876,7 @@ export function dead(m, dt, c) {
       p.jaw.rotation.x = 0.7 * s;
       p.armR.rotation.x = -1.0 * s;
       p.armL.rotation.z = -0.9 * s;
-      for (const { R } of monsterEvents(m, 'souls', 40)) g.fx.emit(m.x + (R() - 0.5) * 0.5, m.y + 0.5 + R() * 1.4, m.z + (R() - 0.5) * 0.5, 0, 1.4, 0, GHOST[(R() * 3) | 0], 0.09, 0.6, -0.4);
+      for (const { R } of monsterEvents(m, 'souls', 40)) g.fx.emit(m.x + (R() - 0.5) * 0.5, m.y + 0.5 + R() * 1.4, m.z + (R() - 0.5) * 0.5, 0, 1.4, 0, ghostOf(m)[(R() * 3) | 0], 0.09, 0.6, -0.4);
     } else {
       m.model.root.rotation.x = 0;
       shatter(m, c);
@@ -805,7 +884,7 @@ export function dead(m, dt, c) {
     return;
   }
   const floor = m.y;
-  const k2 = c.dissolve(1.7, 0.85, FX.cursedpirate.death, 5);
+  const k2 = c.dissolve(1.7, 0.85, FX[m.type].death, 5);
   for (const b of fl.bone) {
     const gr = b.g;
     b.v.y -= 15 * dt;
@@ -839,7 +918,7 @@ export function dead(m, dt, c) {
   }
   if (k2 > 0 && !fl.wisp) {
     fl.wisp = true;
-    g.vfx.glow?.(m.x, m.y + 0.5, m.z, 0x3aff7a, 3.2, 0.7, { grow: 0.6 });
+    g.vfx.glow?.(m.x, m.y + 0.5, m.z, glowOf(m), 3.2, 0.7, { grow: 0.6 });
   }
-  for (const { R } of monsterEvents(m, 'rise', 22, k2 > 0.2 && k2 < 1)) g.fx.emit(m.x + (R() - 0.5) * 1.6, m.y + 0.3, m.z + (R() - 0.5) * 1.6, 0, 2.2 + R() * 2, 0, GHOST[(R() * 3) | 0], 0.14, 1.0, -0.8);
+  for (const { R } of monsterEvents(m, 'rise', 22, k2 > 0.2 && k2 < 1)) g.fx.emit(m.x + (R() - 0.5) * 1.6, m.y + 0.3, m.z + (R() - 0.5) * 1.6, 0, 2.2 + R() * 2, 0, ghostOf(m)[(R() * 3) | 0], 0.14, 1.0, -0.8);
 }

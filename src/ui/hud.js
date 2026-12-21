@@ -143,6 +143,12 @@ function caveMapLabels(cave) {
       { name: 'The Primeval Basin', x: cave.origin.x + cave.w / 2, z: cave.origin.z + cave.d * 0.9, city: true },
     ];
   }
+  if (cave.kind === 'piratecove') {
+    return [
+      { name: 'Captain Blacktide, the Pirate King', x: cave.nest.x, z: cave.nest.z - 3 },
+      { name: 'Blacktide Cove', x: cave.origin.x + cave.w / 2, z: cave.origin.z + cave.d * 0.9, city: true },
+    ];
+  }
   if (cave.kind === 'budge') {
     return [
       { name: 'Giant Budge Dragon', x: cave.nest.x, z: cave.nest.z - 3 },

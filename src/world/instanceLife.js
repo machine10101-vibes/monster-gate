@@ -142,6 +142,15 @@ export const INSTANCE_THEMES = {
     wallRate: 0.07, clutterRate: 0.012, hoard: true,
     motes: { style: DRIFT, color: 0xd8ffb0, density: 0.25, size: 0.1, span: 4, speed: 0.3, additive: true },
   },
+  piratecove: {
+    life: [['bat', 8]], sigil: { r: 3.4, color: 0xffc040 },
+    // The camps, the wreck and the gold are the cove's own: only the rock's edge is dressed here.
+    rock: [0x1e2228, 0x566068],
+    wall: ['stalag', 'coral', 'stalag', 'crystal:0x46d8c0'],
+    clutter: ['shells', 'pebbles', 'bones'],
+    wallRate: 0.2, clutterRate: 0.03, hoard: false,
+    motes: { style: DRIFT, color: 0xffd98a, density: 0.2, size: 0.09, span: 4, speed: 0.25, additive: true },
+  },
   deeps: {
     life: [['bat', 16]],
     rock: [0x2a2a30, 0x6c6c78],
@@ -438,6 +447,8 @@ export function planInstance(den, theme, blocked = () => false) {
     if (den.spawn && Math.hypot(x - den.spawn.x, z - den.spawn.z) < CLEAR.spawn) return false;
     if (Number.isFinite(den.exitZ) && Number.isFinite(den.gateX) && Math.hypot(x - den.gateX, z - den.exitZ) < CLEAR.gate) return false;
     if (nestR && lair && Math.hypot(x - lair.x, z - lair.z) < nestR) return false;
+    // A den may keep the shared decor off part of itself (the deck of a wreck, say).
+    if (den.noDecor?.(x, z)) return false;
     return true;
   };
   const pick = (list, h) => list[Math.floor(h * list.length) % list.length];

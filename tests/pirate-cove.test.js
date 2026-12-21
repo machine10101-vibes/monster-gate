@@ -1,0 +1,374 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
+import { PIRATE_COVE as V, inPirateCove, planPirateCove, pirateCoveFloorAt, coveRampY } from '../src/data/pirateCove.js';
+import { PIRATE_KING_SKILLS, PIRATE_KING_STATES, PIRATE_KING_RAGE, PIRATE_KING_LUNGE, pickPirateKingSkill, pirateKingSkillHits } from '../src/data/pirateKing.js';
+import { DEN_LANDINGS } from '../src/data/portals.js';
+import { DROPS, MONSTERS as BESTIARY } from '../src/data/catalog.js';
+import { QUEST_PLACES } from '../src/data/questPlaces.js';
+import { questById } from '../src/data/quests.js';
+import { throughGate } from '../src/world/cave.js';
+import { INSTANCE_THEMES } from '../src/world/instanceLife.js';
+import { inBudgeNest } from '../src/data/budgeNest.js';
+import { inTideDen } from '../src/data/tideDen.js';
+import { inFishingCharter } from '../src/data/fishingCharter.js';
+import { inVarkarnDen } from '../src/data/varkarnDen.js';
+import { inVelthraDen } from '../src/data/velthraDen.js';
+import { inMorrowDen } from '../src/data/morrowgauntDen.js';
+import { inBellwardenDen } from '../src/data/bellwardenDen.js';
+import { inGrimthreshDen } from '../src/data/grimthreshDen.js';
+import { inSobekarDen } from '../src/data/sobekarDen.js';
+import { inIceDen } from '../src/data/iceDen.js';
+import { inVolcanoDen } from '../src/data/volcanoDen.js';
+import { MONSTER_STATS, MONSTER_BUILDERS } from '../src/entities/monsters.js';
+import { serverAnimState } from '../src/entities/serverAnim.js';
+import { think as kingThink, pirateKingState } from '../src/entities/pirateKingAI.js';
+import { serverState as pirateServerState } from '../src/entities/pirateAI.js';
+import { STATS, createMonsters, zoneAt } from '../server/content.js';
+import { World as MmoWorld, denFloorStep } from '../server/world.js';
+
+/** Blacktide Cove: the Pirate King on the deck of his wreck, behind the monster gate on Pirate Shore. */
+
+const src = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
+const plan = planPirateCove();
+const cell = (x, z) => Math.floor(z - V.oz) * V.w + Math.floor(x - V.ox);
+const walkable = (x, z) => inPirateCove(x, z) && plan.open[cell(x, z)] === 1;
+const CREW = ['corsair', 'drownedpirate'];
+
+test('a hunter can walk from the entry gate, through the tunnel and up the ramp, to the Pirate King on his deck', () => {
+  const start = [Math.floor(V.spawn.x - V.ox), Math.floor(V.spawn.z - V.oz)];
+  const goal = [Math.floor(V.nest.x - V.ox), Math.floor(V.nest.z - V.oz)];
+  const seen = new Set([start.join()]);
+  const queue = [start];
+  let found = false;
+  let onRamp = false;
+  while (queue.length) {
+    const [x, z] = queue.shift();
+    if (x === goal[0] && z === goal[1]) { found = true; break; }
+    const here = pirateCoveFloorAt(V.ox + x + 0.5, V.oz + z + 0.5);
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx;
+      const nz = z + dz;
+      if (nx < 0 || nz < 0 || nx >= V.w || nz >= V.d || !plan.open[nz * V.w + nx] || seen.has(`${nx},${nz}`)) continue;
+      // No step is a climb: the deck is reached by the ramp alone.
+      const there = pirateCoveFloorAt(V.ox + nx + 0.5, V.oz + nz + 0.5);
+      if (Math.abs(there - here) > 0.6) continue;
+      if (plan.ramp[nz * V.w + nx]) onRamp = true;
+      seen.add(`${nx},${nz}`);
+      queue.push([nx, nz]);
+    }
+  }
+  assert.ok(found, 'the tunnel, the beach and the ramp connect the gate to the deck');
+  assert.ok(onRamp, 'and the way up is the ramp');
+  assert.ok(walkable(V.spawn.x, V.spawn.z) && walkable(V.nest.x, V.nest.z));
+  assert.ok(walkable(V.gate.x, V.gate.z - 0.5), 'the exit gate stands on open ground');
+  assert.equal(pirateCoveFloorAt(V.spawn.x, V.spawn.z), V.floor);
+  assert.equal(pirateCoveFloorAt(V.nest.x, V.nest.z), V.deck.y, 'he stands on the deck, above the water');
+  assert.ok(V.deck.y - V.floor >= 2.5, 'well above it');
+});
+
+test('the wreck: a level deck with rails all round, a sterncastle behind it and one ramp up', () => {
+  const D = V.deck;
+  for (let z = D.z0; z < D.z1; z++) {
+    for (let x = D.x0; x < D.x1; x++) {
+      assert.equal(pirateCoveFloorAt(V.ox + x + 0.5, V.oz + z + 0.5), D.y, `deck at ${x},${z}`);
+      assert.equal(plan.deck[z * V.w + x], 1);
+    }
+    // The rails: nobody steps off the side.
+    assert.equal(pirateCoveFloorAt(V.ox + D.x0 - 0.5, V.oz + z + 0.5), null);
+    assert.equal(pirateCoveFloorAt(V.ox + D.x1 + 0.5, V.oz + z + 0.5), null);
+  }
+  for (let z = V.castle.z0; z < V.castle.z1; z++) for (let x = V.castle.x0; x < V.castle.x1; x++) assert.equal(plan.open[z * V.w + x], 0, 'the sterncastle is not walked on');
+  // The broken southern edge is closed except where the ramp comes up.
+  for (let x = D.x0 - 1; x < D.x1 + 1; x++) {
+    const open = pirateCoveFloorAt(V.ox + x + 0.5, V.oz + D.z1 + 0.5) !== null;
+    assert.equal(open, x >= V.ramp.x0 && x < V.ramp.x1, `the deck's edge at x ${x}`);
+  }
+  // The ramp runs from the deck down into the shallows without a step.
+  assert.ok(Math.abs(coveRampY(V.ramp.z0) - D.y) < 1e-9);
+  assert.ok(Math.abs(coveRampY(V.ramp.z1) - V.shallows) < 1e-9);
+  let last = D.y;
+  for (let z = V.ramp.z0 + 0.5; z < V.ramp.z1; z += 1) {
+    const y = pirateCoveFloorAt(V.ox + (V.ramp.x0 + V.ramp.x1) / 2, V.oz + z);
+    assert.ok(y <= last && last - y < 0.5, `the ramp at z ${z}`);
+    last = y;
+  }
+  // His whole ring is deck, with room to spare: the lunges and the walk back never leave it.
+  for (let i = 0; i < 64; i++) {
+    const a = (i / 64) * Math.PI * 2;
+    for (const r of [2, 5, V.ring.r - 2]) assert.equal(pirateCoveFloorAt(V.ring.x + Math.cos(a) * r, V.ring.z + Math.sin(a) * r), D.y);
+  }
+  assert.deepEqual([V.ring.x, V.ring.z], [V.nest.x, V.nest.z], 'the ring is centred on his post');
+  // The server's 4 m height band lets his attacks reach a hunter standing in the water beside the hull.
+  assert.ok(D.y - V.shallows < 4);
+});
+
+test('the cove is a map of its own, clear of every other den, walled all round, with a flooded grotto', () => {
+  for (const [x, z] of [[V.ox, V.oz], [V.ox + V.w - 1, V.oz + V.d - 1], [V.nest.x, V.nest.z]]) {
+    for (const inOther of [inBudgeNest, inTideDen, inFishingCharter, inVarkarnDen, inVelthraDen, inMorrowDen, inBellwardenDen, inGrimthreshDen, inSobekarDen, inIceDen, inVolcanoDen]) assert.ok(!inOther(x, z), `${inOther.name} at ${x},${z}`);
+    assert.equal(zoneAt(x, z), 'cave');
+  }
+  for (let x = 0; x < V.w; x++) assert.equal(plan.open[x], 0, 'the far wall is closed');
+  for (let z = 0; z < V.d - 14; z++) {
+    assert.equal(plan.open[z * V.w], 0);
+    assert.equal(plan.open[z * V.w + V.w - 1], 0);
+  }
+  for (const [px, pz] of V.posts) assert.equal(plan.open[Math.floor(pz) * V.w + Math.floor(px)], 0, 'a sea stack or a piece of the wreck stands there');
+  assert.ok(!plan.wet[cell(V.spawn.x, V.spawn.z)], 'the tunnel is dry');
+  assert.equal(pirateCoveFloorAt(V.ox + 30.5, V.oz + 40.5), V.shallows, 'the grotto is flooded round the wreck');
+  assert.equal(pirateCoveFloorAt(V.ox + 45.5, V.oz + 70.5), V.floor, 'and has a dry beach');
+  assert.equal(pirateCoveFloorAt(V.ox - 1, V.oz + 5), null);
+  // The same plan on every machine: it is built from whole-number hashes only.
+  const data = src('../src/data/pirateCove.js');
+  assert.match(data, /Math\.imul\(/);
+  assert.doesNotMatch(data, /Math\.random\(/);
+});
+
+test('the crew guards the way and the Pirate King waits on his deck, in solo play and on World 1', () => {
+  assert.equal(V.guards.length, 19);
+  for (const [type, x, z] of V.guards) {
+    assert.ok(CREW.includes(type), type);
+    assert.ok(walkable(x, z), `a ${type} post at ${x},${z} is on open ground`);
+    assert.ok(Math.hypot(x - V.spawn.x, z - V.spawn.z) > STATS[type].aggro, 'a hunter is not set upon the moment they arrive');
+    assert.ok(Math.hypot(x - V.ring.x, z - V.ring.z) > V.ring.r, 'none of them stands in his ring');
+  }
+  const den = src('../src/world/pirateCove.js');
+  assert.match(den, /V\.guards\.map\(\(\[type, x, z\]\) => \(\{ type, x, z, delay: 45 \}\)\)/);
+  assert.match(den, /\{ type: 'pirateking', x: V\.nest\.x, z: V\.nest\.z, delay: 120 \}/);
+  const list = createMonsters();
+  const crew = list.filter((m) => CREW.includes(m.type));
+  const boss = list.filter((m) => m.type === 'pirateking');
+  assert.equal(crew.length, V.guards.length);
+  assert.equal(boss.length, 1);
+  for (const m of [...crew, ...boss]) {
+    assert.ok(inPirateCove(m.x, m.z), `${m.id} is inside the cove`);
+    assert.equal(m.y, pirateCoveFloorAt(m.x, m.z), `${m.id} stands on the floor`);
+    assert.equal(m.zone, 'cave');
+  }
+  assert.equal(boss[0].y, V.deck.y);
+  assert.equal(new Set(list.map((m) => m.id)).size, list.length, 'every monster id is its own');
+  assert.equal(STATS.pirateking.level, 140);
+  assert.equal(STATS.corsair.level, 60);
+  assert.equal(STATS.drownedpirate.level, 70);
+  for (const type of ['pirateking', ...CREW]) {
+    for (const k of ['hp', 'dmg', 'speed']) assert.equal(STATS[type][k], MONSTER_STATS[type][k], `World 1 uses the solo ${k} of ${type}`);
+    assert.equal(typeof MONSTER_BUILDERS[type], 'function', `${type} has a model, so the codex and the guild master's catalogue can draw it`);
+    assert.ok(DROPS[type]?.length >= 3, `${type} drops something`);
+    assert.ok(BESTIARY.some((b) => b.id === type), `${type} is in the bestiary`);
+  }
+  assert.ok(STATS.pirateking.hp > STATS.sobekar.hp, 'the Pirate King is a longer fight than the River King');
+  assert.ok(STATS.corsair.hp > STATS.cursedpirate.hp * 2, 'his crew are far harder than the pirates on the shore');
+  assert.match(src('../server/combat-loot.js'), /const HEAVY = new Set\(\[[^\]]*'pirateking', 'drownedpirate'/);
+});
+
+test("the Pirate King's attacks are marked on the deck, hit everyone in their area, and he has six of them", () => {
+  assert.deepEqual(Object.keys(PIRATE_KING_SKILLS), ['cleave', 'sweep', 'shot', 'board', 'powder', 'tide']);
+  for (const [k, s] of Object.entries(PIRATE_KING_SKILLS)) {
+    assert.ok(s.wind >= 0.7, `${k}: a hunter has time to read it`);
+    assert.ok(s.dmg > 0 && s.strike > 0);
+    assert.ok(PIRATE_KING_STATES.has(k) && PIRATE_KING_STATES.has(`${k}wind`));
+  }
+  assert.ok(PIRATE_KING_RAGE > 1);
+  // The cleave: a short lane in front of him.
+  assert.ok(pirateKingSkillHits('cleave', 0, 0, 0, 0, 5));
+  assert.ok(!pirateKingSkillHits('cleave', 0, 0, 0, 0, -4), 'not behind him');
+  assert.ok(!pirateKingSkillHits('cleave', 0, 0, 0, 4, 4), 'not out to the side');
+  // The sweep: all round, close.
+  assert.ok(pirateKingSkillHits('sweep', 0, 0, 0, -4, -4));
+  assert.ok(!pirateKingSkillHits('sweep', 0, 0, 0, 0, 8));
+  // The shot: a long narrow lane.
+  assert.ok(pirateKingSkillHits('shot', 0, 0, 0, 0.5, 20));
+  assert.ok(!pirateKingSkillHits('shot', 0, 0, 0, 3, 20));
+  // The powder ring: safe at his feet, deadly further out.
+  assert.ok(!pirateKingSkillHits('powder', 0, 0, 0, 0, 2), 'close in is safe');
+  assert.ok(pirateKingSkillHits('powder', 0, 0, 0, 0, 7));
+  assert.ok(!pirateKingSkillHits('powder', 0, 0, 0, 0, 11));
+  // Yaw turns the lanes.
+  assert.ok(pirateKingSkillHits('shot', 0, 0, Math.PI / 2, 15, 0));
+  // What he picks: nothing out of reach, guns at range, steel up close, the tide only once enraged.
+  assert.equal(pickPirateKingSkill(40, 0.5), null);
+  for (let i = 0; i < 20; i++) {
+    const far = pickPirateKingSkill(18, i / 20);
+    assert.equal(far, 'shot');
+    const near = pickPirateKingSkill(2, i / 20);
+    assert.ok(['cleave', 'sweep'].includes(near), near);
+    assert.notEqual(pickPirateKingSkill(5, i / 20, 'cleave'), 'cleave', 'never the same attack twice running');
+    assert.notEqual(pickPirateKingSkill(5, i / 20, null, false), 'tide');
+  }
+  const raged = new Set();
+  for (let i = 0; i < 40; i++) raged.add(pickPirateKingSkill(5, i / 40, null, true));
+  assert.ok(raged.has('tide'), 'enraged, the black tide rises');
+  assert.deepEqual(Object.keys(PIRATE_KING_LUNGE).sort(), ['board', 'cleave']);
+  // The longest lunge from anywhere he may stand still ends on the deck.
+  assert.ok(V.ring.r - 2 <= Math.min(V.nest.x - V.ox - V.deck.x0, V.ox + V.deck.x1 - V.nest.x, V.nest.z - V.oz - V.deck.z0, V.oz + V.deck.z1 - V.nest.z));
+});
+
+test('World 1: the Pirate King winds up, strikes every hunter in the area, lunges across the deck, and keeps to it', () => {
+  const server = src('../server/world.js');
+  assert.match(server, /if \(monster\.type === 'pirateking'\) \{\s*this\.tickPirateKing\(/);
+  assert.match(server, /PIRATE_KING_STATES\.has\(monster\.state\)/, 'a stagger does not cut his windup short');
+  const hurt = [];
+  const world = Object.create(MmoWorld.prototype);
+  world.players = new Map([
+    ['a', { id: 'a', x: V.nest.x, y: V.deck.y, z: V.nest.z + 8, hp: 100 }],
+    ['b', { id: 'b', x: V.nest.x + 0.6, y: V.deck.y, z: V.nest.z + 11, hp: 100 }],
+    ['c', { id: 'c', x: V.nest.x + 8, y: V.deck.y, z: V.nest.z, hp: 100 }],
+    // In the water right under the rail: within the height band, so a lane that crosses them still lands.
+    ['d', { id: 'd', x: V.nest.x, y: V.shallows, z: V.nest.z + 12.5, hp: 100 }],
+  ]);
+  world.hurtByMonster = (monster, p, dmg) => hurt.push([p.id, dmg]);
+  const m = { type: 'pirateking', x: V.nest.x, z: V.nest.z, y: V.deck.y, homeX: V.nest.x, homeZ: V.nest.z, hp: 4000, maxHp: 4800, state: 'boardwind', attackAt: 900, skillYaw: 0, yaw: 0 };
+  const target = world.players.get('a');
+  world.tickPirateKing(m, target, 8, 0, 8, 0.1, 1000);
+  assert.equal(m.state, 'board');
+  assert.deepEqual(hurt.map((h) => h[0]).sort(), ['a', 'b', 'd'], 'everyone down the lane, not the hunter off to the side');
+  assert.equal(hurt[0][1], PIRATE_KING_SKILLS.board.dmg);
+  assert.ok(m.z > V.nest.z + 5, 'the boarding rush carries him down the deck');
+  assert.equal(pirateCoveFloorAt(m.x, m.z), V.deck.y, 'and he is still on it');
+  assert.ok(Math.hypot(m.x - V.ring.x, m.z - V.ring.z) <= V.ring.r - 2 + 1e-9);
+  // The powder ring spares the hunter at his feet.
+  hurt.length = 0;
+  m.x = V.nest.x;
+  m.z = V.nest.z;
+  m.state = 'powderwind';
+  m.attackAt = 900;
+  world.players.get('a').z = V.nest.z + 2;
+  world.players.get('b').z = V.nest.z + 7;
+  world.tickPirateKing(m, target, 2, 0, 2, 0.1, 1000);
+  assert.deepEqual(hurt.map((h) => h[0]).sort(), ['b', 'c'], 'the ring catches those further out');
+  // Calm, he never calls the tide; enraged, he may.
+  const picks = (hp) => {
+    const seen = new Set();
+    for (let i = 0; i < 200; i++) {
+      const c = { ...m, state: 'chase', recoverAt: 0, attackAt: 0, hp, lastSkill: null };
+      world.tickPirateKing(c, { x: c.x, z: c.z + 5, hp: 100 }, 5, 0, 5, 0.1, 2000 + i);
+      seen.add(c.state);
+    }
+    return seen;
+  };
+  assert.ok(!picks(4000).has('tidewind'), 'no tide above half health');
+  assert.ok(picks(1000).has('tidewind'), 'the tide below it');
+  // A hunter on the beach is shot at, not walked to: he does not come down off his deck.
+  m.state = 'chase';
+  m.recoverAt = 0;
+  m.hp = 4000;
+  for (let i = 0; i < 400; i++) {
+    const beach = { x: V.nest.x, y: V.floor, z: V.nest.z + 40, hp: 100 };
+    world.tickPirateKing(m, beach, Math.hypot(beach.x - m.x, beach.z - m.z), beach.x - m.x, beach.z - m.z, 0.1, 5000 + i * 100);
+    assert.equal(pirateCoveFloorAt(m.x, m.z), V.deck.y, 'still on the deck');
+    assert.ok(Math.hypot(m.x - V.nest.x, m.z - V.nest.z) <= V.ring.r);
+  }
+});
+
+test('World 1: the crew keep to the floor a hunter walks on, and climb the ramp after one', () => {
+  const home = V.guards[0];
+  // Into the rock: no. Along the tunnel: yes, at floor height.
+  assert.equal(denFloorStep('corsair', home[1], home[2], V.ox + 1.5, V.oz + 100.5), null);
+  assert.equal(denFloorStep('corsair', home[1], home[2], home[1] + 0.5, home[2]), V.floor);
+  // Through the ship's side: no. Up the ramp and onto the deck: yes, at their own heights.
+  assert.equal(denFloorStep('drownedpirate', home[1], home[2], V.ox + V.deck.x0 - 0.5, V.oz + 30.5), null);
+  const mid = V.oz + (V.ramp.z0 + V.ramp.z1) / 2;
+  const y = denFloorStep('corsair', home[1], home[2], V.ox + 45, mid);
+  assert.ok(y > V.shallows && y < V.deck.y, `halfway up the ramp is ${y}`);
+  assert.equal(denFloorStep('corsair', home[1], home[2], V.ox + 45, V.oz + 40), V.deck.y);
+  // A monster from somewhere else is not checked against the cove.
+  assert.equal(denFloorStep('boar', 50, 40, 51, 40), undefined);
+});
+
+test('pirates show their strokes on World 1: the server states map to the cuts each one makes', () => {
+  assert.equal(serverAnimState('pirate', 'windup'), 'windO');
+  assert.equal(serverAnimState('pirate', 'attack'), 'strikeO');
+  assert.equal(serverAnimState('corsair', 'windup'), 'windS');
+  assert.equal(serverAnimState('corsair', 'attack'), 'strikeS');
+  assert.equal(serverAnimState('cursedpirate', 'windup'), 'windC');
+  assert.equal(serverAnimState('cursedpirate', 'attack'), 'strikeC1');
+  assert.equal(serverAnimState('drownedpirate', 'windup'), 'windG');
+  assert.equal(serverAnimState('drownedpirate', 'attack'), 'strikeG');
+  assert.equal(serverAnimState('pirateking', 'boardwind'), 'boardwind', 'his own states pass straight through');
+  assert.equal(serverAnimState('corsair', 'chase'), 'chase');
+  // The recovery pose follows the stroke that was made.
+  const quiet = new Proxy({}, { get: () => () => ({}) });
+  const m = { type: 'corsair', x: 0, y: 0, z: 0, yaw: 0, game: { fx: quiet, vfx: quiet, audio: quiet } };
+  pirateServerState(m, 'windS');
+  assert.equal(m.atk, 'side');
+  const mon = src('../src/entities/monsters.js');
+  assert.match(mon, /FAMILY_BY_TYPE\.get\(this\.type\)\?\.serverState\?\.\(this, next\);/, 'a family may show a server state its own way');
+});
+
+test('solo, the Pirate King marks an attack, lands it on the hunter and rests; a World 1 strike shoves the local hunter', () => {
+  const warns = [];
+  const hurts = [];
+  const quiet = new Proxy({}, { get: () => () => ({}) });
+  const g = { audio: quiet, fx: quiet, vfx: quiet, shake() {}, punch() {}, world: { heightAt: () => V.deck.y }, hud: quiet, screenOf: () => [0, 0] };
+  const P = { pos: { x: V.nest.x, y: V.deck.y, z: V.nest.z + 5 }, dead: false, hurt: (dmg) => { hurts.push(dmg); return true; }, knock: { set(x, y, z) { this.v = [x, y, z]; } }, game: g };
+  g.player = P;
+  const m = { type: 'pirateking', x: V.nest.x, z: V.nest.z, y: V.deck.y, yaw: 0, state: 'chase', t: 0, hp: 3200, maxHp: 3200, home: { x: V.nest.x, z: V.nest.z }, def: MONSTER_STATS.pirateking, skillCd: 0, game: g, warn: (...a) => warns.push(a), clearWarn() {} };
+  const ctx = () => ({ g, P, dist: Math.hypot(P.pos.x - m.x, P.pos.z - m.z), sees: true, toP: Math.atan2(P.pos.x - m.x, P.pos.z - m.z) });
+  kingThink(m, 0.016, ctx());
+  assert.match(m.state, /wind$/, 'he winds up');
+  assert.equal(warns.length, 1, 'and the attack is marked on the deck');
+  const skill = m.state.slice(0, -4);
+  // At 5 the hunter is inside every attack he can pick from there (cleave, sweep and the powder ring).
+  m.t = PIRATE_KING_SKILLS[skill].wind + 0.01;
+  kingThink(m, 0.016, ctx());
+  assert.equal(m.state, skill);
+  assert.deepEqual(hurts, [PIRATE_KING_SKILLS[skill].dmg]);
+  m.t = PIRATE_KING_SKILLS[skill].strike + 0.01;
+  kingThink(m, 0.016, ctx());
+  assert.equal(m.state, 'recover');
+  // World 1: the server says the shot landed; the hunter standing down the lane is thrown along it.
+  const w = { ...m, x: V.nest.x, z: V.nest.z, yaw: 0, state: 'idle', windAt: null };
+  P.pos.z = V.nest.z + 15;
+  P.knock.v = null;
+  pirateKingState(w, 'shotwind');
+  pirateKingState(w, 'shot');
+  assert.ok(P.knock.v && P.knock.v[2] > 0, 'thrown down the lane');
+});
+
+test('the gate stands at the east end of the Pirate Shore beach and the jump is accepted both ways', () => {
+  const g = V.outer.gate;
+  assert.ok(Math.hypot(V.outer.landing.x - g.x, V.outer.landing.z - g.z) < 4, 'the landing is just in front of the gate');
+  assert.equal(throughGate(g, V.outer.landing), false, 'a hunter who lands there is not pulled straight back in');
+  assert.equal(throughGate(g, { x: g.x - Math.sin(g.yaw) * 0.5, z: g.z - Math.cos(g.yaw) * 0.5 }), true, 'walking into it enters');
+  assert.ok(DEN_LANDINGS.some((l) => l.id === 'cove-in' && l.x === V.spawn.x && l.z === V.spawn.z));
+  assert.ok(DEN_LANDINGS.some((l) => l.id === 'cove-out' && l.x === V.outer.landing.x && l.z === V.outer.landing.z));
+  // Pirate Shore: x -288..-144, z 288..432. Out in the open world, and no nearer the other ways in and out than a few strides.
+  assert.ok(g.x > -288 && g.x < -144 && g.z > 288 && g.z < 432);
+  assert.notEqual(zoneAt(g.x, g.z), 'cave');
+  for (const l of DEN_LANDINGS) if (!l.id.startsWith('cove-')) assert.ok(Math.hypot(l.x - g.x, l.z - g.z) > 16, `clear of ${l.id}`);
+  // No monster of the open world is posted on the gate.
+  for (const m of createMonsters()) if (m.zone !== 'cave') assert.ok(Math.hypot(m.x - g.x, m.z - g.z) > 12, `${m.id} is posted clear of the gate`);
+  assert.match(src('../src/world/pirateCove.js'), /placeRuneGate\(world, \{ name: 'cove-gate', x: g\.x, z: g\.z, yaw: g\.yaw \}\)/);
+  const w = src('../src/world/world.js');
+  assert.match(w, /this\.pirateCove = buildPirateCove\(this\);/);
+  assert.match(w, /this\.placeCoveGate\(\);/);
+  assert.match(w, /if \(this\.pirateCove\?\.contains\(x, z\)\) return this\.pirateCove\.heightAt\(x, z\);/);
+  assert.match(w, /if \(this\.pirateCove\?\.contains\(x, z\)\) return this\.pirateCove\.walkable\(x, z\);/);
+  assert.match(src('../src/ui/hud.js'), /cave\.kind === 'piratecove'/);
+  assert.ok(QUEST_PLACES.blacktidecove && QUEST_PLACES['cove-door'], 'quests can send a hunter there');
+});
+
+test('the cove has its own air and wall decor, kept off the wreck', () => {
+  const t = INSTANCE_THEMES.piratecove;
+  assert.ok(t && t.motes.size > 0 && t.motes.size < 0.3);
+  assert.equal(t.hoard, false, 'his gold is the wreck\'s own');
+  const den = src('../src/world/pirateCove.js');
+  assert.match(den, /kind: 'piratecove',/);
+  assert.match(den, /noDecor\(x, z\) \{/);
+  assert.match(src('../src/world/instanceLife.js'), /if \(den\.noDecor\?\.\(x, z\)\) return false;/);
+});
+
+test('the quest line sends a hunter through the gate, past the crew, to the Pirate King', () => {
+  const q = questById('blacktidecove');
+  assert.ok(q);
+  assert.equal(q.line, 'gate');
+  assert.ok(q.minLevel >= V.level, 'not offered before the cove can be survived');
+  assert.deepEqual(q.steps.map((s) => s.kind), ['talk', 'visit', 'kill', 'kill', 'kill', 'talk']);
+  assert.deepEqual(q.steps.slice(2, 5).map((s) => s.types), [['corsair'], ['drownedpirate'], ['pirateking']]);
+  // Every hunt in it can be finished from what stands in the cove.
+  const crew = V.guards.reduce((n, [type]) => ({ ...n, [type]: (n[type] || 0) + 1 }), {});
+  assert.ok(q.steps[2].count <= crew.corsair && q.steps[3].count <= crew.drownedpirate);
+  const spot = QUEST_PLACES[q.steps[1].spot];
+  assert.ok(spot, 'the visit step names a real place');
+  assert.ok(inPirateCove(spot.x, spot.z), 'and it is inside the cove');
+});
