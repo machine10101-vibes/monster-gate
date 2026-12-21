@@ -6174,6 +6174,22 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - Verification: `npm run build` ok; `npm test` 2385/2385; `npm run test:persistence` 62/62; `node server/scripts/smoke.mjs` ok. New tests/talent-points-hunter-level.test.js; updated tests/mg-sys.test.js BAL-4 and tests/skill-onboarding.test.js.
 - Not done: manual browser smoke of the Talent Tree panel. Not merged or deployed (World 1 needs a Render deploy for the server rule once merged).
 
+## 2026-12-21 — Enchanting window layout on phones
+
+- Task: "The enchanting window needs the same phone layout fix".
+- Change (src/style.css only): new block "The Enchanting window (and the Enchanting Trainer) on a phone", scoped to `body.touch .panel-card .cf.en`, under `(max-height: 520px), (max-aspect-ratio: 1/1)`, plus landscape rules under `(max-height: 520px)`.
+  - Compact header, essence chips, tabs, gear cards (72px, 64px in landscape), enchantment rows, pills and text.
+  - The header text is a block, so it no longer takes its parent's taller line height (it was double-spaced).
+  - The Enchant/Disenchant buttons are no longer sticky. Before, they sat on top of the list and text; now they come after them. This also fixes the Trainer, whose buttons covered the enchantment description.
+  - Landscape: the gear list stays beside the detail and scrolls on its own, and the preview sits beside the gear's details.
+  - `.cf.en` is shared with the Enchanting Trainer (lesson from #700), so the Trainer was measured and screenshotted too. Its preview first lost its height limit in landscape (483 → 622), so the side-by-side rule now covers the Trainer's detail as well.
+- Harness gave the hunter 9 gear pieces and 4 known enchantments (without gear the window only shows "Choose a piece of gear").
+- Scroll (scrollHeight/clientHeight), before → after:
+  - Enchanting 1000×450: 739/364 → 463/364; 390×844 (whole card scrolls): 1447 → 1073; 844×390: 519/304.
+  - Trainer 1000×450: 483/364 → 364/364 (fits); 390×844: 970 → 745; 844×390: 319/304.
+  - No sideways spill.
+- Seen but not changed: in portrait every window scrolls as a whole card, so scrolled content shows under the window title. This is shared by all panels, not Enchanting only.
+- Verification: `npm test` 2385 pass, 0 fail; `npm run build` ok; `cd server && npm test` 295 pass, 0 fail; `node server/scripts/smoke.mjs` ok. Deploy: none needed (CSS only). Not merged yet.
 ## 2026-12-21 — Release: talent points from Hunter level (#735)
 
 - PR #735 squash-merged as 145b30b. CI on the PR: test-and-build, verify, verify-xp-persistence passed (Supabase Preview skipped, no migration).
