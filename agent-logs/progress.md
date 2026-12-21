@@ -6216,3 +6216,9 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - Merged PR #738 as `70c3a928` (CI on head `d5512c0e`: test-and-build, verify, verify-xp-persistence success; on main: build-and-publish, verify, Supabase Preview success).
 - GitHub Pages `version.json` serves `70c3a92`.
 - Client-only change: no World 1 Render deploy and no Supabase edge function deploy needed.
+## 2026-12-21 — Rogue empty slots stay empty (same fix as the Ranger, #726)
+- Request: "Apply the same empty-slot fix to the Rogue".
+- `NO_FALLBACK_CLASSES` now holds `ranger` and `rogue`: a Rogue's empty slots read Empty in the Talent Tree, Skill & Spell Book and skill buttons, and cast nothing (no Spirit Bolt on 1, no Fury on 3). Warrior, Mage and Paladin unchanged. No save change.
+- Test: `tests/skill-onboarding.test.js` checks both classes (7/7).
+- Verification: `npm run build` ok; `npm test` 2385/2385; `node server/scripts/smoke.mjs` ok; browser (debug guest Rogue): K and G show slots 1–5 Empty, no page errors.
+- Deploy needs: Pages, plus World 1 (shared `src/data` changed).
