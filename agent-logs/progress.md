@@ -6173,3 +6173,10 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - Live saves checked read-only before the change: Alm (paladin, the only hunter with a large tree) is Hunter level 46, so 47 points, which covers the full 42-point tree. Betaprobe (level 1) keeps its 2. World 1 `characters` rows have no talents spent. Nobody loses talents.
 - Verification: `npm run build` ok; `npm test` 2385/2385; `npm run test:persistence` 62/62; `node server/scripts/smoke.mjs` ok. New tests/talent-points-hunter-level.test.js; updated tests/mg-sys.test.js BAL-4 and tests/skill-onboarding.test.js.
 - Not done: manual browser smoke of the Talent Tree panel. Not merged or deployed (World 1 needs a Render deploy for the server rule once merged).
+
+## 2026-12-21 — Rogue empty slots stay empty (same fix as the Ranger, #726)
+- Request: "Apply the same empty-slot fix to the Rogue".
+- `NO_FALLBACK_CLASSES` now holds `ranger` and `rogue`: a Rogue's empty slots read Empty in the Talent Tree, Skill & Spell Book and skill buttons, and cast nothing (no Spirit Bolt on 1, no Fury on 3). Warrior, Mage and Paladin unchanged. No save change.
+- Test: `tests/skill-onboarding.test.js` checks both classes (7/7).
+- Verification: `npm run build` ok; `npm test` 2385/2385; `node server/scripts/smoke.mjs` ok; browser (debug guest Rogue): K and G show slots 1–5 Empty, no page errors.
+- Deploy needs: Pages, plus World 1 (shared `src/data` changed).

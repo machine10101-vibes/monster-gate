@@ -10,10 +10,10 @@ export const emptySkillSlots = () => SKILL_SLOTS.map(() => null);
 
 /**
  * Classes whose empty action slots stay empty. Every other hunter's empty slot 1 casts Spirit Bolt and empty
- * slot 3 casts Fury; a Ranger has neither, so the Talent Tree, the Skill & Spell Book and the action buttons all
+ * slot 3 casts Fury; a Ranger or a Rogue has neither, so the Talent Tree, the Skill & Spell Book and the action buttons all
  * show those slots as Empty and pressing them casts nothing.
  */
-export const NO_FALLBACK_CLASSES = new Set(['ranger']);
+export const NO_FALLBACK_CLASSES = new Set(['ranger', 'rogue']);
 
 /** What an empty slot `i` does for a hunter of `classId`: 'Spirit Bolt', 'Fury', or null (nothing). */
 export function slotFallback(i, classId) {
