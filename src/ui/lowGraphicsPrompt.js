@@ -5,7 +5,7 @@
  */
 
 /** Ask the player. Resolves 'low' or 'keep'. */
-export function askLowGraphics(doc = typeof document !== 'undefined' ? document : null) {
+export function askLowGraphics(doc = typeof document !== 'undefined' ? document : null, { withdraw = null } = {}) {
   return new Promise((resolve) => {
     if (!doc?.createElement || !doc.body) { resolve('keep'); return; }
     const box = doc.createElement('div');
@@ -20,7 +20,10 @@ export function askLowGraphics(doc = typeof document !== 'undefined' ? document 
       + '<button type="button" id="low-gfx-keep">Keep my graphics</button>'
       + '<small>You can change this any time in Settings.</small>'
       + '</div>';
-    const done = (pick) => { box.remove(); resolve(pick); };
+    let answered = false;
+    const done = (pick) => { if (answered) return; answered = true; box.remove(); resolve(pick); };
+    // Withdrawn without an answer: the restart turned out not to be one (a duplicated tab whose original answered late).
+    withdraw?.then?.(() => done('withdrawn'));
     box.querySelector('#low-gfx-low').addEventListener('click', () => done('low'));
     box.querySelector('#low-gfx-keep').addEventListener('click', () => done('keep'));
     doc.body.appendChild(box);
