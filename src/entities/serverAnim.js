@@ -63,6 +63,13 @@ export function serverAnimState(type, state) {
   if (type === 'cursedpirate') return s === 'windup' ? 'windC' : s === 'attack' ? 'strikeC1' : s;
   if (type === 'drownedpirate') return s === 'windup' ? 'windG' : s === 'attack' ? 'strikeG' : s;
   if (type === 'pirateking') return s === 'windup' ? 'cleavewind' : s === 'attack' ? 'cleave' : s;
+  // The Sunless Court: the Sunless Blade slashes across and the Shadowguard chops overhead; the Sunless Hexer
+  // lifts its left hand and throws a bolt of shadow. The Dark Prince's own attack states come from the server; a
+  // plain windup/attack plays the rend.
+  if (type === 'darkelfblade') return s === 'windup' ? 'windS' : s === 'attack' ? 'strikeS' : s;
+  if (type === 'darkelfhexer') return s === 'windup' ? 'windP' : s === 'attack' ? 'strikeP' : s;
+  if (type === 'shadowguard') return s === 'windup' ? 'windO' : s === 'attack' ? 'strikeO' : s;
+  if (type === 'darkprince') return s === 'windup' ? 'rendwind' : s === 'attack' ? 'rend' : s;
   // The Drowned Grotto: Grandiose rears and bites from the water.
   if (type === 'grandiose') return s === 'windup' ? 'bitewind' : s === 'attack' ? 'bite' : s === 'chase' ? 'swim' : s;
   // The deep woods: the Grizzly Bear rears up on its hind legs and brings a paw down.

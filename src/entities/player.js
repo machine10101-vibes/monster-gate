@@ -1297,7 +1297,7 @@ export class Player {
   updateGround(dt) {
     const w = this.game.world;
     const h = w.heightAt(this.pos.x, this.pos.z);
-    this.wading = h < WATER_Y;
+    this.wading = h < WATER_Y && !w.isDry?.(this.pos.x, this.pos.z);
     let target = h;
     if (this.wading) target = Math.max(h, WATER_Y - 0.35);
     if (target > this.pos.y) {

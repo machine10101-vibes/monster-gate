@@ -62,7 +62,7 @@ const RING = {
   '2,1': ['cinderfall', 'West of Hellspire. Cinderfall is a smoking volcano of black basalt. Volcanum rests on the south shoulder of the cone, above the climb.'],
   '4,3': ['fernreach', 'North of Northleas. A pass through the ridge climbs into Fernreach, the first of the Northern Jungle: open glades, broadleaf stands and Leafmask Village behind its stake fence.'],
   '5,3': ['mistvale', 'North of Goldmead. Mistvale is light jungle around a reed-fringed pond, with bamboo, palms and a dugout canoe pulled up on the bank, under the cliffs of Rimefang Mesa.'],
-  '4,2': ['vinecrest', 'North of Fernreach. Vinecrest is hillier jungle of mossy rocks and old trees, with a pass west down to the Endless Field.'],
+  '4,2': ['vinecrest', 'North of Fernreach. Vinecrest is hillier jungle of mossy rocks and old trees, with a pass west down to the Endless Field. In the bay at its north-west corner the sea stands parted round the Drowned Stair, which goes down under the water to the gate of the Sunless Court.'],
   '5,2': ['sunfeather', 'North of Mistvale. Sunfeather Village stands in a wide clearing among flowering jungle, its huts painted in ochre and its fire never out.'],
   '8,3': ['glacierbay', 'East of Glimmerfrost. Glacier Bay is a frozen shore of snowfields, ice spires and grey shingle, where floes and small bergs drift on the open sea.'],
   '8,4': ['frostshore', 'East of Icewind Reach. Frostshore runs down to the sea through snowy pine woods; to the south the snow thins and the grass of Seawind Leas comes through.'],

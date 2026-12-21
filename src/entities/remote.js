@@ -388,7 +388,7 @@ export class RemoteHunter {
     b.pos.set(this.x, this.y, this.z);
     b.yaw = this.yaw;
     const h = this.game.world?.heightAt?.(this.x, this.z);
-    b.wading = Number.isFinite(h) && h < WATER_Y;
+    b.wading = Number.isFinite(h) && h < WATER_Y && !this.game.world?.isDry?.(this.x, this.z);
     // The timers Player.update runs down.
     b.stateT += dt;
     b.hurtT = Math.max(0, (b.hurtT || 0) - dt);

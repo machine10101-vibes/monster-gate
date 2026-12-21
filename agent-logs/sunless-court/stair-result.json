@@ -1,0 +1,43 @@
+{
+ "gate": {
+  "x": 9.5,
+  "z": -404.5,
+  "yaw": 1.5707963267948966
+ },
+ "landing": {
+  "x": 12.9,
+  "z": -404.5
+ },
+ "stair": {
+  "topX": 33,
+  "z": -404.5,
+  "half": 4.5,
+  "floor": -10.5,
+  "top": 1,
+  "apron": 6,
+  "moat": 3.5,
+  "well": {
+   "x": 13,
+   "r": 8.5
+  }
+ },
+ "walk": {
+  "cells": 32845,
+  "road": true,
+  "behindGate": 0,
+  "threshold": true,
+  "wet": 0,
+  "under": 1031,
+  "lowest": -10.5,
+  "top": true,
+  "startFree": true,
+  "startY": -10.5,
+  "gateY": -10.5,
+  "walls": true,
+  "wallTris": 142,
+  "cleared": 13,
+  "den": true
+ },
+ "errors": [],
+ "problems": []
+}

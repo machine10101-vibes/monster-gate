@@ -30,6 +30,7 @@ import { QUAGMAW_DEN, inQuagmawDen } from '../src/data/quagmawDen.js';
 import { GRIMTHRESH_DEN, inGrimthreshDen } from '../src/data/grimthreshDen.js';
 import { SOBEKAR_DEN, inSobekarDen } from '../src/data/sobekarDen.js';
 import { PIRATE_COVE, coveGuardId, inPirateCove, pirateCoveFloorAt } from '../src/data/pirateCove.js';
+import { SUNLESS_COURT, courtGuardId, inSunlessCourt, sunlessCourtFloorAt } from '../src/data/sunlessCourt.js';
 import { TIDE_DEN, inTideDen, tideGuardPosts } from '../src/data/tideDen.js';
 import { darksycleFloorAt, darksycleGuardPosts } from '../src/data/darksycleDen.js';
 import { CAS_DENS, inCasDen, casDenFloor, denPosts, deepMineOres } from '../src/data/casindoraDens.js';
@@ -124,6 +125,10 @@ export const STATS = {
   drownedpirate: { name: 'Drowned Deckhand', level: 70, hp: 520, dmg: 7, speed: 3.3, aggro: 15, respawn: PIRATE_COVE.crewRespawn },
   firstmate: { name: 'First Mate Ironjaw', level: 95, hp: 1500, dmg: 10, speed: 3.4, aggro: 17, respawn: PIRATE_COVE.crewRespawn },
   pirateking: { name: 'Captain Blacktide, the Pirate King', level: 140, hp: 3200, dmg: 13, speed: 3.2, aggro: 30, respawn: 120 },
+  darkelfblade: { name: 'Sunless Blade', level: 68, hp: 480, dmg: 7, speed: 3.7, aggro: 15, respawn: SUNLESS_COURT.crewRespawn },
+  darkelfhexer: { name: 'Sunless Hexer', level: 70, hp: 390, dmg: 8, speed: 3.3, aggro: 16, respawn: SUNLESS_COURT.crewRespawn },
+  shadowguard: { name: 'Vael, the Shadowguard', level: 105, hp: 1700, dmg: 11, speed: 3.5, aggro: 17, respawn: SUNLESS_COURT.crewRespawn },
+  darkprince: { name: 'Prince Noctyr, the Dark Prince', level: 160, hp: 3600, dmg: 14, speed: 3.4, aggro: 30, respawn: 120 },
 };
 
 /** Rocks whose wait is a range: World 1 picks from `respawn` to this many seconds each time one is mined (dragonite 3-5 min). */
@@ -164,7 +169,7 @@ function keepPosts(tx, tz, localCx, localCz, theta) {
 export function zoneAt(x, z, realm) {
   if (inFishingCharter(x, z)) return 'cave';
   if (realm === 'rift' || (x >= 1600 && x < 1636 && z >= 800 && z < 836)) return 'rift';
-  if (realm === 'cave' || (x >= 800 && x < 840 && z >= 800 && z < 832) || inVolcanoDen(x, z) || inIceDen(x, z) || inBudgeNest(x, z) || inVarkarnDen(x, z) || inMorrowDen(x, z) || inBellwardenDen(x, z) || inVelthraDen(x, z) || inSkyrendDen(x, z) || inQuagmawDen(x, z) || inGrimthreshDen(x, z) || inSobekarDen(x, z) || inPirateCove(x, z) || inTideDen(x, z) || inKeep(x, z) || Object.values(CAS_DENS).some((d) => inCasDen(d, x, z))) return 'cave';
+  if (realm === 'cave' || (x >= 800 && x < 840 && z >= 800 && z < 832) || inVolcanoDen(x, z) || inIceDen(x, z) || inBudgeNest(x, z) || inVarkarnDen(x, z) || inMorrowDen(x, z) || inBellwardenDen(x, z) || inVelthraDen(x, z) || inSkyrendDen(x, z) || inQuagmawDen(x, z) || inGrimthreshDen(x, z) || inSobekarDen(x, z) || inPirateCove(x, z) || inSunlessCourt(x, z) || inTideDen(x, z) || inKeep(x, z) || Object.values(CAS_DENS).some((d) => inCasDen(d, x, z))) return 'cave';
   // Falenstine is open world: its streets are one zone, not a den.
   if (inRegion(x, z)) return 'Falenstine';
   const tx = STARTER_TX + Math.floor(Number(x) / TILE_SIZE);
@@ -279,6 +284,7 @@ const DEN_PLACES = [
   ['grimthresh', inGrimthreshDen],
   ['sobekar', inSobekarDen],
   ['piratecove', inPirateCove],
+  ['sunlesscourt', inSunlessCourt],
   ['tide', inTideDen],
 ];
 
@@ -471,6 +477,15 @@ export function createMonsters() {
     list.push(m);
   });
   list.push(monster('pirateking_0', 'pirateking', PIRATE_COVE.nest.x, PIRATE_COVE.nest.z, PIRATE_COVE.deck.y, 'cave'));
+  // Prince Noctyr, the Dark Prince, holds the Sunless Throne at the end of the Sunless Court, under the sea off
+  // Vinecrest. Three halls of dark elves lie before him, and Vael the Shadowguard holds the last. A crew (the guards
+  // of one hall) falls and returns together.
+  SUNLESS_COURT.guards.forEach(([type, x, z, crew], i) => {
+    const m = monster(courtGuardId(i), type, x, z, sunlessCourtFloorAt(x, z) ?? SUNLESS_COURT.floor, 'cave');
+    if (crew) m.crew = `court${crew}`;
+    list.push(m);
+  });
+  list.push(monster('darkprince_0', 'darkprince', SUNLESS_COURT.nest.x, SUNLESS_COURT.nest.z, SUNLESS_COURT.floor, 'cave'));
   // Grandiose swims the pool at the end of the Drowned Grotto.
   // Shellscuttlers hold the trail to him.
   tideGuardPosts().forEach(([x, z], i) => list.push(monster(`tidescuttler_${i}`, 'shellscuttler', x, z, TIDE_DEN.floor, 'cave')));

@@ -9,6 +9,7 @@ import { openSouthfordDesert } from '../src/world/desert.js';
 import { generateRing, openRingPasses, openValeSides } from '../src/world/ring.js';
 import { TILES, tileAt } from '../src/world/tiles.js';
 import { NORTH_JUNGLE_KINDS, NORTH_JUNGLE_SPECS, northDensity, northFeature } from '../src/world/northJungle.js';
+import { drownedStairAt } from '../src/data/sunlessCourt.js';
 
 const src = (rel) => readFileSync(new URL('../' + rel, import.meta.url), 'utf8');
 
@@ -161,6 +162,12 @@ test('the Northern Jungle keeps out of the jungle monster lands and has villager
   assert.ok(tileAt(4, 2).built && tileAt(5, 2).built && tileAt(4, 3).built && tileAt(5, 3).built);
 });
 
+/** True on the steps, the floor and the moat of the Drowned Stair; its sand apron at the head is ordinary beach. */
+const onDrownedStair = (x, z) => {
+  const cut = drownedStairAt(x, z, -1);
+  return !!cut && cut.kind !== 'apron';
+};
+
 /** Top-face heights per grid vertex: more than one height at a vertex is a crack in the terrain mesh. */
 function topYs(group) {
   const map = new Map();
@@ -199,6 +206,9 @@ test('the Northern Jungle ground meshes have no cracks on gentle terraces', () =
           hi = Math.max(hi, H(l, cx, cz));
         }
         if (hi - lo > 1.001 || hi - lo < 0.05) continue;
+        // The Drowned Stair (tests/drowned-stair.test.js) is cut stone under the water line: square steps with
+        // risers, like every ground the sea covers, and not a terrace to be welded into a slope.
+        if (kind === 'vinecrest' && [[x - 1, z - 1], [x - 1, z], [x, z - 1], [x, z]].some(([cx, cz]) => onDrownedStair(l.x0 + cx + 0.5, l.z0 + cz + 0.5))) continue;
         const got = ys.get(`${x + l.x0},${z + l.z0}`);
         if (!got) continue;
         samples++;

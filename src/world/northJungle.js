@@ -2,6 +2,7 @@ import { fbm, hash2, lerp, smoothstep } from '../engine/voxel.js';
 import { TILE } from '../engine/materials.js';
 import { W, ZONE } from './terrain.js';
 import { jungleFeature, paintJungleCell, dressJungle } from './jungle.js';
+import { SUNLESS_COURT, drownedStairAt } from '../data/sunlessCourt.js';
 
 /**
  * The Northern Jungle: Fernreach (35), Mistvale (36), Vinecrest (25) and Sunfeather (26),
@@ -472,4 +473,60 @@ export function northEmber(spec) {
 
 export function northChill(spec) {
   return spec.edgeBlend?.e === 'frost' ? (lx) => 0.3 * smoothstep(W - 31, W - 1, lx) : () => 0;
+}
+
+/**
+ * The Drowned Stair, the way down to the dark elves' gate under the sea off Vinecrest (src/data/sunlessCourt.js). It
+ * is cut after the coasts are shaped, as Blacktide Rock is raised: half of it lies in the sea that pass made. The
+ * steps and the floor at the bottom are marked `dry` on the land: ground under the water line that the sea is held
+ * off, so the world draws no water over it and lets a hunter walk it (src/world/world.js). The sea bed beside it is
+ * cut down under the floor, so the wall a hunter sees from the bottom is water all the way up.
+ */
+export function sinkDrownedStair(lands, reslope) {
+  const land = lands.find((l) => l.kind === 'vinecrest');
+  if (!land?.data) return;
+  const { H, top, tint, zone, pathMask, forest, slope, coastBeach } = land.data;
+  const S = SUNLESS_COURT.outer.stair;
+  const dry = new Uint8Array(W * W);
+  const reach = S.well.r + S.moat + 2;
+  const x0 = Math.max(1, Math.floor(S.well.x - reach - land.x0));
+  const x1 = Math.min(W - 2, Math.ceil(S.topX + S.apron - land.x0));
+  const z0 = Math.max(1, Math.floor(S.z - reach - land.z0));
+  const z1 = Math.min(W - 2, Math.ceil(S.z + reach - land.z0));
+  for (let lz = z0; lz <= z1; lz++) {
+    for (let lx = x0; lx <= x1; lx++) {
+      const i = lz * W + lx;
+      const gx = land.x0 + lx;
+      const gz = land.z0 + lz;
+      const cut = drownedStairAt(gx + 0.5, gz + 0.5, H[i]);
+      if (!cut) continue;
+      H[i] = cut.h;
+      if (forest) forest[i] = 0;
+      if (pathMask) pathMask[i] = 0;
+      if (coastBeach) coastBeach[i] = 0;
+      if (cut.kind === 'moat') continue;
+      dry[i] = cut.dry ? 1 : 0;
+      const n = hash2(gx, gz, 61);
+      if (cut.kind === 'apron') {
+        zone[i] = ZONE.FIELD;
+        top[i] = TILE.SAND;
+        tint[i * 3] = 0.94 + n * 0.05;
+        tint[i * 3 + 1] = 0.88 + n * 0.04;
+        tint[i * 3 + 2] = 0.74;
+        continue;
+      }
+      // Dark elven stone: near-black flags with a violet cast, paler on the edge of each step and down the middle
+      // of the floor, where the way to the gate runs.
+      const way = Math.abs(gz + 0.5 - S.z) < 1.5;
+      const rim = cut.kind === 'floor' && Math.hypot(gx + 0.5 - S.well.x, gz + 0.5 - S.z) > S.well.r - 1.2;
+      zone[i] = ZONE.FIELD;
+      top[i] = way || rim ? TILE.FLAGSTONE : TILE.DARK_STONE;
+      const k = (way ? 0.62 : rim ? 0.5 : 0.42) + n * 0.06;
+      tint[i * 3] = k * 0.92;
+      tint[i * 3 + 1] = k * 0.86;
+      tint[i * 3 + 2] = k * 1.12;
+    }
+  }
+  land.data.dry = dry;
+  if (reslope) reslope(H, slope);
 }

@@ -60,7 +60,7 @@ test('every instance has a theme: decor, a boss hoard where there is a boss, and
   // Every den kind the client builds (kind: '...' in the den files), plus the charter boat (no kind).
   const kinds = new Set(['charter', 'darksycle']);
   const dir = new URL('../src/world/', import.meta.url);
-  for (const f of readdirSync(dir).filter((f) => /Den\.js$|Dens\.js$|budgeNest\.js$|pirateCove\.js$/.test(f))) {
+  for (const f of readdirSync(dir).filter((f) => /Den\.js$|Dens\.js$|budgeNest\.js$|pirateCove\.js$|sunlessCourt\.js$/.test(f))) {
     for (const m of readFileSync(new URL(f, dir), 'utf8').matchAll(/^\s+kind: '([a-z]+)',$/gm)) kinds.add(m[1]);
   }
   for (const m of readFileSync(new URL('../src/data/casindoraDens.js', import.meta.url), 'utf8').matchAll(/kind: '([a-z]+)'/g)) kinds.add(m[1]);
