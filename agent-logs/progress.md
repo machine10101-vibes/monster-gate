@@ -6216,6 +6216,15 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - Merged PR #738 as `70c3a928` (CI on head `d5512c0e`: test-and-build, verify, verify-xp-persistence success; on main: build-and-publish, verify, Supabase Preview success).
 - GitHub Pages `version.json` serves `70c3a92`.
 - Client-only change: no World 1 Render deploy and no Supabase edge function deploy needed.
+
+## 2026-12-21 — Alchemy window layout on phones
+
+- Task: "The alchemy window needs the same phone layout fix".
+- Lira's Alchemy is a plain shop list (not the `cf` craft layout), and its `alc-*` classes are also used by the Carving Knife window, so the shop's content now sits in a `div.alc-shop` (src/ui/hud.js) and the new CSS is scoped to it (lesson from #700: check every element that carries a shared class). Carving is unchanged.
+- Change: a short one-line intro, a small gold line, compact rows (40px icon, 36px Buy button) on phones; on its side (max-height 520px) the potions sit in two columns.
+- Scroll (scrollHeight/clientHeight), before → after: 1000×450 462/364 → 364/364 (fits); 844×390 304/304 (fits); 390×844 584 → 435. No sideways spill.
+- Seen, not changed: the Carving Knife window is broken on a portrait phone (390×844): the log name wraps one word per line and the Carve buttons run off the right edge (`.smith-acts`, `.cat-btn` spill). Not part of this request; needs its own fix.
+- Verification: `npm test` 2386 pass, 0 fail; `npm run build` ok; `cd server && npm test` 295 pass, 0 fail; `node server/scripts/smoke.mjs` ok. Deploy: none needed (client only). Not merged yet.
 ## 2026-12-21 — Rogue empty slots stay empty (same fix as the Ranger, #726)
 - Request: "Apply the same empty-slot fix to the Rogue".
 - `NO_FALLBACK_CLASSES` now holds `ranger` and `rogue`: a Rogue's empty slots read Empty in the Talent Tree, Skill & Spell Book and skill buttons, and cast nothing (no Spirit Bolt on 1, no Fury on 3). Warrior, Mage and Paladin unchanged. No save change.

@@ -1296,14 +1296,17 @@ export class HUD {
       title.textContent = "Lira's Alchemy";
       const paint = () => {
         body.innerHTML = '';
+        const shop = document.createElement('div');
+        shop.className = 'alc-shop';
+        body.appendChild(shop);
         const intro = document.createElement('p');
         intro.className = 'alc-intro';
         intro.innerHTML = '<b>Lira the Alchemist</b>Healing draughts for the cuts, spirit philters for the bolt. Gold on the counter.';
-        body.appendChild(intro);
+        shop.appendChild(intro);
         const gold = document.createElement('p');
         gold.className = 'alc-gold';
         gold.textContent = `Your gold: ${game.gold}`;
-        body.appendChild(gold);
+        shop.appendChild(gold);
         // The hotbar potions first, then the larger health potions that live in the bag.
         const hot = game.items.filter((it) => POTION_SHOP[it.id] && !POTION_SHOP[it.id].good);
         const wares = [
@@ -1336,7 +1339,7 @@ export class HUD {
             if (game.buyPotion(it.id)) paint();
           };
           row.appendChild(b);
-          body.appendChild(row);
+          shop.appendChild(row);
         }
       };
       paint();
