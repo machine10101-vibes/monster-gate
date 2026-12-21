@@ -1,5 +1,7 @@
-visible-crash {"popup":true,"expected":true,"ok":true,"markNow":{"stage":"world","t":1797781591433,"q":"high","hidden":false}}
-hidden-end {"popup":false,"expected":false,"ok":true,"markNow":{"stage":"boot","t":1797781602784,"hidden":false}}
-no-mark {"popup":false,"expected":false,"ok":true,"markNow":{"stage":"boot","t":1797781648632,"hidden":false}}
+visible-crash {"popup":true,"expected":true,"ok":true,"markNow":{"stage":"world","t":1797833786994,"q":"high","hidden":false}}
+hidden-end {"popup":false,"expected":false,"ok":true,"markNow":{"stage":"boot","t":1797833797425,"hidden":false,"pid":"40af2c70-63b3-4be1-ae3a-3380b0a52e68"}}
+no-mark {"popup":false,"expected":false,"ok":true,"markNow":{"stage":"boot","t":1797833839177,"hidden":false,"pid":"e439ea1c-987d-4ba9-abf4-7ce7b0ad5cea"}}
+duplicate-of-running-tab {"shownAtFirst":true,"popupAtEnd":false,"ok":true,"newPid":true}
+copied-mark-page-gone {"popup":true,"expected":true,"ok":true,"markNow":{"stage":"world","t":1797833919737,"q":"high","hidden":false,"pid":"gone-page"}}
 problems []
 all ok true
