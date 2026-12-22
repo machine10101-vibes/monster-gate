@@ -6637,3 +6637,13 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - User requested merge and publication. Current main advanced after review, so main was merged into the branch with both append-only logs preserved. Pull-request and World 1 verification passed on the combined head.
 - Squash-merged #772 as `b130defe`. This release-note commit triggers the GitHub Pages publication workflow. No World 1 server or database change is required because this release changes client visuals only.
 - Physical phone frame timing remains untested.
+
+## 2026-12-22 — Release: Casindora ground, water, roads and settlements (#770)
+- Request: "Go over everything one more time making visual and detail improvements then merge and publish".
+- PR #770 was brought up to date with main twice (log-only conflicts, both sides kept; roam spots regenerated on the merged tree). CI `test-and-build` and `verify` passed on head `86c5e6d8`. Squash-merged as `dff496f6`.
+- On the merge commit: "Build and publish GitHub Pages" run 51028308529 success; "World 1 production verification" run 51028308617 success.
+- Pages: `gh-pages` `fd5e57e6` has `version.json` `{"build":"601db46"}` (a later main commit that contains `dff496f6`).
+- World 1: Render deploy `dep-dcl5psifngtc73a7vpa0`, started 11:20 UTC, about 2 hours after the merge (the session's worker restarted in between). Until then the live server ran the old roam spots against the new client land. `/healthz` now reports build `601db464857e`, 0 players.
+- No database or edge function change.
+- Not checked after release: monstergate.online itself in a browser, a real device, the browser core loop on the second pass's tree (run on the first pass only).
+- Owner follow-up: AGENTS.md rule proposed in `failures.md` (run the Casindora tests first after changing lake or river shape): waiting for approval, not applied.
