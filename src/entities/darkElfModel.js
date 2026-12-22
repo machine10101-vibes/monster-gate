@@ -38,7 +38,7 @@ function court(tag, pal, extras, rank) {
   const jewel = rank === 'blade' ? 0x68f6ea : caster ? 0xf487ff : rank === 'guard' ? 0x839bff : VIOLET;
   return buildPirateRig(false, {
     tag, pal, extras,
-    head: () => courtFace(jewel, caster),
+    head: () => courtFace(jewel, rank),
     torso: () => cuirass({ heavy, caster, edge, jewel }),
     leg: () => greaves(heavy, edge),
     cloth: side => skirts(side, heavy, caster, edge),
@@ -46,7 +46,7 @@ function court(tag, pal, extras, rank) {
   });
 }
 
-function courtFace(jewel, caster) {
+function courtFace(jewel, rank) {
   usePal(false);
   return carve([-7, 7, 0, 14, -7, 8], (x, y, z, i, j, k) => {
     const a = Math.abs(x);
@@ -61,7 +61,11 @@ function courtFace(jewel, caster) {
       if (Math.abs(a - 3 - (5 - y) * 0.5) < 0.5 && y < 5 && y > 2) return 0x422956;
       if (a < 1.9 && Math.abs(y - 2.5) < 0.4) return 0x301832;
     }
-    if (y > 10 + a * 0.32 || z < -3) return caster ? C.navy(i, j, k) : C.hair(i, j, k);
+    if (y > 10 + a * 0.32 || z < -3) {
+      // Under the hood and the helm the crown takes their colour, so no hair shows through where they meet.
+      if (rank === 'hexer') return C.navy(i, j, k);
+      return rank === 'guard' && y > 3 ? tone(GLASS, i, j, k, 48) : C.hair(i, j, k);
+    }
     return shade(C.skin(i, j, k), z < 4 || y < 3 ? 0.62 : 0.87);
   });
 }

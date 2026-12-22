@@ -319,16 +319,16 @@ function raider(kind, cloth, gem) {
       if (!dwarf) {
         const metal = mage ? BRASS : silver;
         for (const s of sides) {
-          // Overlapping gorget leaves taper into the clasp.
+          // Overlapping gorget leaves close into one plate. Only the top one has a bright rim: a rim on each reads as ribs.
           for (let n = 0; n < 3; n++) {
             const y = 21 + 3 * n;
             const tip = [32 + s * (12 - n), y + 8, 24];
-            tube(m, [[32, y - 2, 30], [32 + s * 7, y + 1, 29], tip], 2, 0.42, mage ? violet[2] : rogue ? wine[1] : IRON[1]);
-            tube(m, [[32, y - 3, 31], [32 + s * 7, y, 30], tip], 0.75, 0.38, metal[3]);
+            tube(m, [[32, y - 2, 30], [32 + s * 7, y + 1, 29], tip], 2.3, 1.7, mage ? violet[n === 1 ? 2 : 1] : rogue ? wine[1] : IRON[n === 1 ? 2 : 1]);
+            tube(m, [[32, y - 3, 31], [32 + s * 7, y, 30], tip], n === 2 ? 0.8 : 0.5, 0.38, n === 2 ? metal[3] : mage ? BRASS[0] : metal[1]);
           }
           line(m, [32, 25, 32], [32 + s * 5, 29, 31], 0.75, metal[2]);
         }
-        for (const y of [17, 20, 23]) blob(m, 32, y, 31, 0.87, 1.21, 0.76, lit(gem));
+        blob(m, 32, 19, 32, 0.95, 1.5, 0.8, lit(gem));
       }
       blob(m, 32, 26, 30.5, 2.1, 2.5, 1.1, BRASS[2]);
       blob(m, 32, 26, 31.5, 1.2, 1.5, 0.7, gem);
