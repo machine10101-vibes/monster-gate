@@ -4,7 +4,10 @@
  * Falenstine Sewers (a giant drain network under the royal city, entered by the stair on the harbour quay), the
  * Copperhold Deep Mine (galleries under the mining town holding every ore there is, entered by the town's adit) and
  * the Blackrock Delve (the dark dwarfs' halls under the mountain's south face, entered by the Sundered Door in the
- * cliff beside the King's Road, just below Durnhal Hold; its king and its gates are in src/data/blackRock.js).
+ * cliff beside the King's Road, just below Durnhal Hold; its king and its gates are in src/data/blackRock.js), and
+ * the two dens of giants entered from the cyclops camps: the Titan's Fold under Oneye Mesa (the Cyclops King,
+ * src/data/cyclopsKing.js) and the Emberdeep under the caldera at Cindereye Camp (the Magma Lord,
+ * src/data/magmaLord.js).
  *
  * Pure data and plain functions, shared by the client's den builder (src/world/casindoraDens.js), the World 1 server
  * (which spawns the dens' monsters and the mine's ore nodes, and cannot import the world builder) and the tests.
@@ -47,6 +50,17 @@ function blackrockDoor() {
   const back = CAS_ORIGIN.x + (p.u - p.hu) * T + 1;
   const z = CAS_ORIGIN.z + p.v * T;
   return { gate: { x: back + 0.4, z, yaw: Math.PI / 2 }, landing: { x: back + 5.2, z }, y: p.level };
+}
+
+/**
+ * A gate at a cyclops camp: on the west side of the camp's level ground, clear of the huts along its north side
+ * and the spit in the middle, facing east into the camp.
+ */
+function campDoor(id) {
+  const p = padOf(id);
+  const west = CAS_ORIGIN.x + (p.u - p.hu) * T + 2;
+  const z = CAS_ORIGIN.z + p.v * T + 9.8;
+  return { gate: { x: west + 0.4, z, yaw: Math.PI / 2 }, landing: { x: west + 5.2, z }, y: p.level };
 }
 
 export const CAS_DENS = {
@@ -239,8 +253,110 @@ export const CAS_DENS = {
     delay: 150,
     level: 65,
   },
+  titanfold: {
+    kind: 'titanfold',
+    name: "The Titan's Fold",
+    banner: ['Under Oneye Mesa', "The Titan's Fold"],
+    area: 'Oneye Mesa',
+    areaBanner: ['The Dunes', 'Oneye Mesa'],
+    hint: "The Rolled Stone — Urgoth, the Cyclops King, and his herd of one-eyed giants hold the caves under the mesa. For hunters of level 75 and up. Walk into the gate to go down.",
+    enterNote: "Three caves of giants lie ahead, each shut by a great stone that rolls aside only when every giant of that cave is down. The Cyclops King sits at his hearth beyond them.",
+    theme: 'cave',
+    // East of the Blackrock Delve and more than a screen's reach (96) from it.
+    ox: 2790,
+    oz: 1200,
+    w: 150,
+    d: 262,
+    wall: 7,
+    rooms: [
+      { id: 'door', name: 'The Rolled Stone', x: 75, z: 250, r: 6, h: 2.0, dressed: 'foldway' },
+      { id: 'fold', name: 'The Fold', x: 75, z: 222, r: 15, h: 2.0, dressed: 'fold' },
+      { id: 'bonepit', name: 'The Bone Pit', x: 33, z: 213, r: 10, h: 2.2, dressed: 'bonepit' },
+      { id: 'larder', name: 'The Larder', x: 75, z: 166, r: 18, h: 2.6, dressed: 'larder' },
+      { id: 'smokehouse', name: 'The Smokehouse', x: 120, z: 174, r: 11, h: 2.6, dressed: 'smokehouse' },
+      { id: 'rockery', name: 'The Rockery', x: 75, z: 110, r: 18, h: 3.2, dressed: 'rockery' },
+      { id: 'hoard', name: 'The Hoard', x: 31, z: 102, r: 10, h: 3.2, dressed: 'hoard' },
+      { id: 'hearth', name: "The King's Hearth", x: 75, z: 48, r: 25, h: 4.0, dressed: 'hearth' },
+      // A black tarn lies behind the King's seat: the cave opens straight onto it.
+      { id: 'tarn', name: 'The Blind Tarn', x: 75, z: 16, r: 13, h: 4.0, lake: 9, dressed: 'lake' },
+    ],
+    tunnels: [
+      ['door', 'fold', 4.0], ['fold', 'bonepit', 3.4], ['fold', 'larder', 4.0], ['larder', 'smokehouse', 3.4],
+      ['larder', 'rockery', 4.0], ['rockery', 'hoard', 3.4], ['rockery', 'hearth', 4.2],
+    ],
+    spawn: { x: 75, z: 241 },
+    gate: { x: 75, z: 253.4 },
+    // [type, room, turn, out, herd]. A herd (the giants of one cave and its side chamber) falls and returns
+    // together, and its cave's stone stands while any of it does (src/data/cyclopsKing.js).
+    posts: [
+      ['cyclopsbrute', 'fold', 4.0, 0.5, 1], ['cyclopsbrute', 'fold', 5.4, 0.5, 1], ['cyclopsbrute', 'fold', 4.7, 0.15, 1],
+      ['cyclopshurler', 'fold', 3.5, 0.72, 1], ['cyclopshurler', 'fold', 5.9, 0.72, 1],
+      ['cyclopsbrute', 'bonepit', 2.6, 0.35, 1], ['cyclopsbrute', 'bonepit', 3.8, 0.35, 1],
+      ['herdmaster', 'larder', 4.71, 0.3, 2], ['cyclopsbrute', 'larder', 3.9, 0.5, 2], ['cyclopsbrute', 'larder', 5.5, 0.5, 2], ['cyclopsbrute', 'larder', 1.6, 0.4, 2],
+      ['cyclopshurler', 'larder', 3.3, 0.75, 2], ['cyclopshurler', 'larder', 6.1, 0.75, 2],
+      ['cyclopsbrute', 'smokehouse', 5.6, 0.35, 2], ['cyclopshurler', 'smokehouse', 0.6, 0.35, 2],
+      ['stoneseer', 'rockery', 4.71, 0.3, 3], ['cyclopsbrute', 'rockery', 3.9, 0.5, 3], ['cyclopsbrute', 'rockery', 5.5, 0.5, 3], ['cyclopsbrute', 'rockery', 1.57, 0.45, 3],
+      ['cyclopshurler', 'rockery', 3.3, 0.75, 3], ['cyclopshurler', 'rockery', 6.1, 0.75, 3],
+      ['cyclopsbrute', 'hoard', 2.7, 0.35, 3], ['cyclopshurler', 'hoard', 3.7, 0.35, 3],
+      ['cyclopsking', 'hearth', 0, 0],
+    ],
+    delay: 150,
+    level: 75,
+  },
+  emberdeep: {
+    kind: 'emberdeep',
+    name: 'The Emberdeep',
+    banner: ['Under the Caldera', 'The Emberdeep'],
+    area: 'Cindereye Camp',
+    areaBanner: ['The Caldera Rim', 'Cindereye Camp'],
+    hint: 'The Scorched Stair — Kharzul, the Magma Lord, has woken in the fire under the caldera. For hunters of level 85 and up. Walk into the gate to go down.',
+    enterNote: 'Three halls of living cinder lie ahead, each shut by a curtain of fire that dies only when every one of that hall is down. The Magma Lord stands in the heart of the mountain beyond them.',
+    theme: 'cave',
+    // East of the Titan's Fold and more than a screen's reach (96) from it.
+    ox: 3040,
+    oz: 1200,
+    w: 150,
+    d: 262,
+    wall: 7,
+    rooms: [
+      { id: 'door', name: 'The Scorched Stair', x: 75, z: 250, r: 6, h: 2.0, dressed: 'emberway' },
+      { id: 'gallery', name: 'The Cinder Gallery', x: 75, z: 222, r: 15, h: 2.0, dressed: 'gallery' },
+      { id: 'ashpits', name: 'The Ash Pits', x: 118, z: 213, r: 10, h: 2.2, dressed: 'ashpits' },
+      { id: 'falls', name: 'The Slag Falls', x: 75, z: 166, r: 18, h: 2.6, dressed: 'falls' },
+      { id: 'pool', name: 'The Boiling Pool', x: 29, z: 174, r: 12, h: 2.6, lava: 6, dressed: 'magma' },
+      { id: 'vault', name: 'The Brimstone Vault', x: 75, z: 110, r: 18, h: 3.2, dressed: 'brimstone' },
+      { id: 'garden', name: 'The Obsidian Garden', x: 119, z: 102, r: 10, h: 3.2, dressed: 'obsidian' },
+      { id: 'heart', name: 'The Heart of the Mountain', x: 75, z: 48, r: 25, h: 4.0, dressed: 'heart' },
+      // A sea of fire lies behind the Magma Lord: the hall opens straight onto it.
+      { id: 'sea', name: 'The Burning Sea', x: 75, z: 16, r: 13, h: 4.0, lava: 9, dressed: 'magma' },
+    ],
+    tunnels: [
+      ['door', 'gallery', 4.0], ['gallery', 'ashpits', 3.4], ['gallery', 'falls', 4.0], ['falls', 'pool', 3.2],
+      ['falls', 'vault', 4.0], ['vault', 'garden', 3.4], ['vault', 'heart', 4.2],
+    ],
+    spawn: { x: 75, z: 241 },
+    gate: { x: 75, z: 253.4 },
+    // [type, room, turn, out, host]. A host (the cinderkin of one hall and its side chamber) falls and returns
+    // together, and its hall's curtain of fire stands while any of it does (src/data/magmaLord.js).
+    posts: [
+      ['cinderthrall', 'gallery', 4.0, 0.5, 1], ['cinderthrall', 'gallery', 5.4, 0.5, 1], ['cinderthrall', 'gallery', 4.7, 0.15, 1],
+      ['embercaster', 'gallery', 3.5, 0.72, 1], ['embercaster', 'gallery', 5.9, 0.72, 1],
+      ['cinderthrall', 'ashpits', 5.6, 0.35, 1], ['cinderthrall', 'ashpits', 0.6, 0.35, 1],
+      ['furnacewarden', 'falls', 4.71, 0.3, 2], ['cinderthrall', 'falls', 3.9, 0.5, 2], ['cinderthrall', 'falls', 5.5, 0.5, 2], ['cinderthrall', 'falls', 1.6, 0.4, 2],
+      ['embercaster', 'falls', 3.3, 0.75, 2], ['embercaster', 'falls', 6.1, 0.75, 2],
+      ['cinderthrall', 'pool', 5.9, 0.76, 2], ['embercaster', 'pool', 0.5, 0.76, 2],
+      ['flamecaller', 'vault', 4.71, 0.3, 3], ['cinderthrall', 'vault', 3.9, 0.5, 3], ['cinderthrall', 'vault', 5.5, 0.5, 3], ['cinderthrall', 'vault', 1.57, 0.45, 3],
+      ['embercaster', 'vault', 3.3, 0.75, 3], ['embercaster', 'vault', 6.1, 0.75, 3],
+      ['cinderthrall', 'garden', 5.6, 0.35, 3], ['embercaster', 'garden', 0.5, 0.35, 3],
+      ['magmalord', 'heart', 0, 0],
+    ],
+    delay: 150,
+    level: 85,
+  },
 };
 
+CAS_DENS.titanfold.outer = campDoor('oneye');
+CAS_DENS.emberdeep.outer = campDoor('cindereye');
 CAS_DENS.blackrock.outer = blackrockDoor();
 CAS_DENS.deeps.outer = durnhalDoor();
 CAS_DENS.mine.outer = copperholdDoor();

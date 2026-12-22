@@ -811,4 +811,213 @@ export const GATE_QUESTS = [
       },
     ],
   },
+  {
+    id: 'titanfold',
+    line: 'gate',
+    giverNpc: 'cas_oneye_gorm',
+    level: 95,
+    size: 4,
+    name: 'The Cyclops King',
+    series: 'The Rolled Stone',
+    kind: 'quest',
+    points: 6,
+    giver: 'Old Gorm',
+    requires: [],
+    minLevel: 75,
+    blurb: 'The stone Oneye Mesa rolled across its old king\'s cave has been rolled back from the inside. Old Gorm wants the herd under the mesa broken, and Urgoth with it.',
+    opening:
+      'The cyclopes of Oneye Mesa have lost eleven goats in a month, and two of the herders who went to look for them. A Monster Gate stands at the west side of the camp, where the ground used to be flat stone.',
+    steps: [
+      {
+        id: 'titanfold-ask',
+        kind: 'talk',
+        npc: 'cas_oneye_gorm',
+        objective: 'Speak with Old Gorm at Oneye Mesa',
+        lines: [
+          'Sit, small one. No. Stand. You will want to be standing for this.',
+          'We had a king once. Urgoth. He was twice my height when I was a child and I do not think he has stopped growing. He ate the herd, and then the dunes, and then he started on the camp.',
+          'My grandmothers waited until he slept in the caves under the mesa. Then forty of them rolled a stone across the mouth. That was the end of kings here.',
+          'The stone is rolled back. From inside. There is a gate in the ground on the west side of the camp, and the ones who went with him are down there with him. We call it the Titan\'s Fold.',
+          'Three caves, one behind another: the Fold, the Larder and the Rockery. He has rolled a stone across the way out of each. It will not move while one giant of that cave is standing.',
+          'Brutes, with clubs. A Brute draws the club right back and brings it across you. Behind them, Hurlers. One eye judges a throw very well. When a Hurler marks a line on the floor, do not be on it.',
+          'The Larder is Brakk\'s. He keeps the King\'s herd and wears a ram\'s skull. The Rockery is Mogra\'s. She was our Stone-Seer before she was his. Her stone hits like a wall falling.',
+          'Past the last stone is the King\'s Hearth. He brings the oak down in front of him and sweeps it across. Stand off and he runs at you, or pulls a boulder out of the floor. When he stamps, be at his feet or far away.',
+          'Hurt him and his eye catches fire. What it looks along, burns. Step out of its line. That is all the wisdom I have, and my grandmothers had less.',
+        ],
+        journal:
+          'Old Gorm says the cyclopes of Oneye Mesa had a king, Urgoth, and that their grandmothers shut him in the caves under the mesa behind a rolled stone. The stone has been rolled back from inside, and a Monster Gate stands on the west side of the camp. Beyond is the Titan\'s Fold: three caves of One-Eyed Brutes and Hurlers, each shut by a great stone that rolls aside only when every giant of that cave is down. Brakk, the Herdmaster, holds the Larder and Mogra, the Stone-Seer, the Rockery. Past the last stone Urgoth, the Cyclops King, sits at his hearth.',
+      },
+      {
+        id: 'titanfold-gate',
+        kind: 'visit',
+        spot: 'titanfold-gate',
+        radius: 12,
+        objective: 'Go to the Monster Gate on the west side of the camp',
+        journal:
+          'The gate stands at the edge of the camp\'s level ground, facing the huts, and the light in it is the amber of a cyclops\'s eye. The camp keeps its goats on the far side now.',
+      },
+      {
+        id: 'titanfold-herd',
+        kind: 'kill',
+        types: ['cyclopsbrute', 'cyclopshurler'],
+        count: 10,
+        objective: 'Slay 10 One-Eyed Brutes or Hurlers',
+        journal:
+          'They are twice my height and I come up to the belt. A Brute\'s club was a tree last year: when it goes right back over the shoulder it comes across flat, and I got under it or well away. The Hurlers stand at the back with a boulder always in the left hand, mark a line down the floor, and throw along it.',
+      },
+      {
+        id: 'titanfold-brakk',
+        kind: 'kill',
+        types: ['herdmaster'],
+        count: 1,
+        objective: 'Defeat Brakk, the Herdmaster, in the Larder',
+        journal:
+          'Brakk stood among the hanging racks with a ram\'s skull on his head and its horns round his jaw, a head taller than his Brutes. The crook is a whole ash shod with an iron hook, and he brings it straight over and down. When he and all his cave were down the stone rolled off into the wall by itself.',
+      },
+      {
+        id: 'titanfold-mogra',
+        kind: 'kill',
+        types: ['stoneseer'],
+        count: 1,
+        objective: 'Defeat Mogra, the Stone-Seer, in the Rockery',
+        journal:
+          'Mogra is grey as the standing stones she keeps, with a ring of white clay painted round her eye. She did not come near me once. The stone over her left hand has an eye cut in it that burns, and when she had marked her line it came down it faster than I could run. I learned to be moving before she finished.',
+      },
+      {
+        id: 'titanfold-hearth',
+        kind: 'visit',
+        spot: 'titanfold-hearth',
+        radius: 26,
+        objective: 'Pass the last stone and enter the King\'s Hearth',
+        journal:
+          'The last cave is the greatest. Standing stones cut with the eye ring the walls, and in the middle a fire of whole trees burns in a pit the size of a house, with something large on a spit across it. Behind it is a seat of stacked boulders with a tusk for each arm, and behind that a black tarn. He was standing in front of the fire with an oak over his shoulder.',
+      },
+      {
+        id: 'titanfold-king',
+        kind: 'kill',
+        types: ['cyclopsking'],
+        count: 1,
+        objective: 'Defeat Urgoth, the Cyclops King',
+        journal:
+          'He is twice the size of his own giants, in a crown beaten out of shields, with copper bands on his tusks. I kept off the marks on the floor: the oak coming down, the sweep, the charge, the place the boulder would land, the ring of the stamp. When his eye caught fire it burned a line the whole length of the cave, and I was beside it and not in it. Then he went down on his knees, and the floor shook.',
+      },
+      {
+        id: 'titanfold-back',
+        kind: 'talk',
+        npc: 'cas_oneye_gorm',
+        objective: 'Return to Old Gorm',
+        lines: [
+          'The goats came back to the west side this morning. Goats know.',
+          'He will get up. He always got up. My grandmothers did not kill him either; they only shut the door. You have done better than a door, and you may do it again whenever he stands.',
+          'Keep the hide and the knucklebones. A giant\'s hide makes a coat nothing bites through. And if you took a tusk off him, hunter, wear it where Tharra can see. She will be unbearable about it.',
+        ],
+        journal:
+          'Old Gorm had the camp roast a goat, which he says is the highest honour a cyclops has and also the only one. Urgoth will stand again at his hearth. His herd are skinned for giant\'s hide and carry knucklebones, and the King and his two keepers have tusks banded in copper.',
+      },
+    ],
+  },
+  {
+    id: 'emberdeep',
+    line: 'gate',
+    giverNpc: 'cas_cindereye_ashka',
+    level: 99,
+    size: 4,
+    name: 'The Magma Lord',
+    series: 'The Scorched Stair',
+    kind: 'quest',
+    points: 6,
+    giver: 'Ashka',
+    requires: [],
+    minLevel: 85,
+    blurb: 'Something has woken in the fire under the caldera, and the burning river is running the wrong way. Ashka the Fire-Watcher wants it put back to sleep.',
+    opening:
+      'The burning river over the north cliffs has run backward for three nights. On the fourth morning a Monster Gate was standing on the west side of Cindereye Camp, and the ground round it was too hot to kneel on.',
+    steps: [
+      {
+        id: 'emberdeep-ask',
+        kind: 'talk',
+        npc: 'cas_cindereye_ashka',
+        objective: 'Speak with Ashka the Fire-Watcher at Cindereye Camp',
+        lines: [
+          'I have watched this mountain\'s fire since before your grandmother was a thought. It breathes out over the north cliffs and it breathes in. Three nights ago it breathed in and did not stop.',
+          'The mountain is a person. We have always said so. It sleeps. Brontes says it turned over the year the dark dwarfs dug too deep, and I say a part of it has now got up.',
+          'There is a gate on the west side of the camp. I have looked down it. Stairs, burned black, and halls of fire under us that were not there a month ago. We are calling it the Emberdeep.',
+          'Three halls: the Cinder Gallery, the Slag Falls and the Brimstone Vault. A curtain of fire stands across the way out of each. It will not die while one of that hall\'s cinderkin is standing.',
+          'Thralls. Black crust over molten rock, with an arm grown into a blade of glass. They walk at you and cut across. Behind them, Casters, whose heads are open flame. When one marks a line on the floor, it is about to throw fire down it.',
+          'The Slag Falls is kept by a thing of iron and slag with a grate for a face. Brontes has named it the Furnace Warden and is half in love with its hammer. The Vault belongs to the one who sings. The Flamecaller. Do not let her finish a line with you on it.',
+          'Beyond the last curtain is the heart of the mountain, and the one who woke. A lord of living fire bound in black rock, with a maul. He strikes the floor ahead of him and he sweeps. Stand off and he comes down the hall like a lava flow, or throws molten rock.',
+          'When he strikes the ground, fire comes up in a ring. Be at his feet or far off. And when he is hurt, three rivers of fire will run from him across the hall. Stand between two of them. Then come back and tell me the mountain is breathing out.',
+        ],
+        journal:
+          'Ashka the Fire-Watcher says the mountain is a person, and that part of it has woken. A Monster Gate stands on the west side of Cindereye Camp, and under it is the Emberdeep: three halls of Cinder Thralls and Ember Casters, each shut by a curtain of fire that dies only when every cinderkin of that hall is down. Skorr, the Furnace Warden, holds the Slag Falls and Ashara, the Flamecaller, the Brimstone Vault. Past the last curtain Kharzul, the Magma Lord, stands in the Heart of the Mountain.',
+      },
+      {
+        id: 'emberdeep-gate',
+        kind: 'visit',
+        spot: 'emberdeep-gate',
+        radius: 12,
+        objective: 'Go to the Monster Gate on the west side of the camp',
+        journal:
+          'The gate stands at the edge of the camp\'s level ground, facing the huts. The light in it is the colour of the inside of Brontes\'s forge, and the ash round its foot has melted to glass.',
+      },
+      {
+        id: 'emberdeep-host',
+        kind: 'kill',
+        types: ['cinderthrall', 'embercaster'],
+        count: 10,
+        objective: 'Slay 10 Cinder Thralls or Ember Casters',
+        journal:
+          'They are twice my height, black as the inside of a chimney, and every crack in them is lit from within. A Thrall does not hurry. It walks straight at me and brings the glass arm across, and where it has stood the floor smokes. The Casters keep back with a ball of fire in the left hand, mark a line, and throw.',
+      },
+      {
+        id: 'emberdeep-skorr',
+        kind: 'kill',
+        types: ['furnacewarden'],
+        count: 1,
+        objective: 'Defeat Skorr, the Furnace Warden, at the Slag Falls',
+        journal:
+          'Skorr stood between two falls of slag with fire burning on both shoulders, banded in black iron, the furnace showing through the grate of his face. The maul is a block of basalt on a beam and he brings it right over. When he and all his hall were down the curtain sank into its trench and went out.',
+      },
+      {
+        id: 'emberdeep-ashara',
+        kind: 'kill',
+        types: ['flamecaller'],
+        count: 1,
+        objective: 'Defeat Ashara, the Flamecaller, in the Brimstone Vault',
+        journal:
+          'Ashara is tall and narrow, robed in ash that hangs without moving, crowned with seven flames. She was singing when I came in, and she did not stop. The white sun over her left hand goes down the line she marks like a furnace door opening. I kept moving, and I did not stand where I had just been.',
+      },
+      {
+        id: 'emberdeep-heart',
+        kind: 'visit',
+        spot: 'emberdeep-heart',
+        radius: 26,
+        objective: 'Pass the last curtain and enter the Heart of the Mountain',
+        journal:
+          'The last hall is the greatest. Columns of basalt as tall as towers stand round the walls, rings of the floor are cracked and glowing, and at the far end seven standing stones ring a well where the mountain\'s own fire comes up white. Behind it there is nothing but a sea of fire. He was standing before the well, and the air round him shook.',
+      },
+      {
+        id: 'emberdeep-lord',
+        kind: 'kill',
+        types: ['magmalord'],
+        count: 1,
+        objective: 'Defeat Kharzul, the Magma Lord',
+        journal:
+          'He is a body of fire four times my height, bound in bands of black rock, with a mask of basalt and horns of flame. I kept off the marks on the floor: the maul coming down, the sweep, the surge, the place the molten rock would land, the ring of the eruption. When the mountain burned in him three rivers of fire ran across the hall, and I stood between two of them. Then the fire in him went dark, band by band, and he fell.',
+      },
+      {
+        id: 'emberdeep-back',
+        kind: 'talk',
+        npc: 'cas_cindereye_ashka',
+        objective: 'Return to Ashka the Fire-Watcher',
+        lines: [
+          'It breathed out an hour ago. I felt it in my feet before I saw the river turn. So. You have put a mountain back to bed.',
+          'It will not stay there. What has woken once wakes easier. He will stand again in the heart of it, and I will send for you, or you will come without being sent for. Hunters do.',
+          'Take what the cinderkin leave. The stone works like pumice and holds heat for a week. Brontes will want to see an ember that does not go out, and if you carried out a heart, let him hold it. Once. Then take it back off him.',
+        ],
+        journal:
+          'Ashka marked my name in soot on the watch-stone, beside every other night the river has run right. Kharzul will stand again in the Heart of the Mountain. The cinderkin break into cinderstone and living embers, and the Magma Lord and his two keepers burn round a heart of magma.',
+      },
+    ],
+  },
 ];
