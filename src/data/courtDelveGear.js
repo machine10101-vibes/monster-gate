@@ -24,7 +24,7 @@ export const COURT_DELVE_WEAPONS = [
   // Vael, the Shadowguard: night-glass, dull silver and the violet of the captain's plume.
   {
     id: 'vaelsaber', wtype: 'onesword', name: 'Shadowguard Sabre', monster: 'shadowguard', cls: 'warrior', reqLevel: 30, reqAttack: 30,
-    desc: 'The sabre Vael wore on watch: a single curved edge of night-glass, black with no shine in it, a thread of violet running along the cutting edge. The knuckle bow is dull silver worked into a crescent moon, and a short violet plume hangs from the pommel.',
+    desc: 'The sabre Vael wore on watch: a single curved edge of night-glass, dark indigo with no shine in it, a thread of violet running along the cutting edge. The knuckle bow is dull silver worked into a crescent moon, and a short violet plume hangs from the pommel.',
     it: melee('swordshield', 47, 2.7, 2.1, 0.36, 0.15, 9, 6, 'Sword and shield. A Warrior\'s sabre of night-glass from the captain of the guard.'),
   },
   {
@@ -78,12 +78,12 @@ export const COURT_DELVE_WEAPONS = [
   // Prince Noctyr: the night-black blade with a violet edge, the black sun and the crown of silver spines.
   {
     id: 'noctyrdual', wtype: 'dual', name: 'Twin Eclipses', monster: 'darkprince', cls: 'warrior', reqLevel: 36, reqAttack: 36,
-    desc: 'The pair of short swords the Prince fenced with: leaf blades of eclipse glass, black with a violet fire round every edge, each with a guard of silver spines like half his crown and a black sun set in the pommel.',
+    desc: 'The pair of short swords the Prince fenced with: leaf blades of eclipse glass, dark with a violet fire round every edge, each with a guard of silver spines like half his crown and a black sun set in the pommel.',
     it: melee('dual', 37, 2.3, 1.9, 0.27, 0.11, 6, 4, 'Dual blades. A Warrior\'s pair; each one is half an eclipse.'),
   },
   {
     id: 'noctyrgreatsword', wtype: 'twosword', name: 'Nightfall', monster: 'darkprince', cls: 'paladin', reqLevel: 38, reqAttack: 36,
-    desc: 'The Dark Prince\'s own sword: a tall night-black blade with a violet edge that burns from the cross to the point, a black sun ringed in violet fire at the heart of the hilt, and quillons of silver spines swept forward like his crown.',
+    desc: 'The Dark Prince\'s own sword: a tall night-dark blade with a violet edge that burns from the cross to the point, a black sun ringed in violet fire at the heart of the hilt, and quillons of silver spines swept forward like his crown.',
     it: melee('twohand', 80, 3.2, 2.6, 0.62, 0.28, 14, 10, 'Two-handed. A Paladin\'s greatsword; the Prince\'s own night-black blade.'),
   },
   {

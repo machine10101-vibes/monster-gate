@@ -60,6 +60,10 @@ async function openHunter(token, name, classId) {
       if (c && cam === g.camera) { cam.position.set(...c.at); cam.lookAt(...c.to); cam.updateMatrixWorld(true); }
       return orig(scene, cam);
     };
+    // The pictures show the hunters, not the chat box or the first-steps tutorial.
+    const hide = document.createElement('style');
+    hide.textContent = '#world-chat, :has(> .fr-head) { display: none !important; }';
+    document.head.appendChild(hide);
     // Levels for every requirement on the rare drops, so the pieces go on the way a levelled hunter's would.
     for (const stat of ['strength', 'attack', 'defense', 'agility', 'spirit']) g.progress.data.xp[stat] = 20_000_000;
   });
@@ -124,6 +128,7 @@ const same = (a, b) => JSON.stringify(Object.entries(a || {}).sort()) === JSON.s
 
 try {
   const [ann, bea] = await Promise.all([openHunter('ann', 'Anndrops', 'warrior'), openHunter('bea', 'Beadrops', 'warrior')]);
+  const both = [ann, bea];
   const start = await ann.page.evaluate(() => { const p = window.__game.player.pos; return { x: p.x, z: p.z }; });
   const A = { x: start.x, z: start.z };
   const B = { x: start.x + 2.2, z: start.z };
@@ -183,7 +188,7 @@ try {
   const courtW = COURT_DELVE_WEAPONS.filter((w) => ['shadowguard', 'darkprince'].includes(w.monster)).map((w) => w.id);
   const delveW = COURT_DELVE_WEAPONS.filter((w) => ['slagmaster', 'blackrockking'].includes(w.monster)).map((w) => w.id);
   const weapons = [];
-  for (let i = 0; i < courtW.length; i++) {
+  for (let i = 0; i < (process.env.FX_ONLY ? 0 : courtW.length); i++) {
     const ra = await wear(ann, [courtW[i]]);
     const rb = await wear(bea, [delveW[i]]);
     if (ra.length || rb.length) problem(`could not put on: ${[...ra, ...rb].join(', ')}`);
@@ -195,6 +200,41 @@ try {
     if (i % 5 === 4) for (const h of [ann, bea]) await shot(h, `w1-weapons-${i < 5 ? 'captains' : 'rulers'}-${h === ann ? 'ann' : 'bea'}.jpg`, cam);
   }
   step('weapons', { weapons });
+
+  // The four hit effects. Ann's blow sets each one off on a practice target between the hunters; Bea's screen has
+  // to play the same effect at the same spot. Counted by what each screen's effects layer is asked to draw.
+  for (const h of both) await h.page.evaluate(() => {
+    const g = window.__game; const v = g.vfx;
+    window.__fx = {};
+    for (const k of ['ring', 'prism', 'spark', 'glow']) {
+      const orig = v[k]?.bind(v);
+      if (orig) v[k] = (...a) => { window.__fx[k] = (window.__fx[k] || 0) + 1; return orig(...a); };
+    }
+    // The practice target is not a World 1 monster: the bonus blow is left out, the effect is not.
+    const strike = g.strikeMonster.bind(g);
+    g.strikeMonster = (m, ...rest) => (m?.practice ? undefined : strike(m, ...rest));
+  });
+  const fxSeen = [];
+  for (const type of ['shadowguard', 'slagmaster', 'darkprince', 'blackrockking']) {
+    for (const h of both) await h.page.evaluate(() => { window.__fx = {}; });
+    const fired = await ann.page.evaluate(async ({ type, at }) => {
+      const g = window.__game;
+      const { fireRareProc } = await import('/src/systems/rareProcs.js');
+      const m = { practice: true, x: at[0], y: at[1], z: at[2], dead: false, hp: 1e6, maxHp: 1e6, afflict() {}, type: 'practice' };
+      return fireRareProc(g, type, m, 40);
+    }, { type, at: [mid[0], ya, A.z + 1.2] });
+    if (process.env.FX_SHOTS) await bea.page.screenshot({ path: `${OUT}/w1-fx-${type}-bea.jpg`, type: 'jpeg', quality: 80, timeout: 180000 }).catch(() => {});
+    await sleep(2500);
+    const a = await ann.page.evaluate(() => window.__fx);
+    const b = await bea.page.evaluate(() => window.__fx);
+    fxSeen.push({ type, fired, ann: a, bea: b });
+    if (!fired) problem(`${type}: the hit effect did not fire`);
+    const total = (o) => Object.values(o).reduce((n, v) => n + v, 0);
+    if (!total(a)) problem(`${type}: nothing was drawn on the striker's screen`);
+    if (!total(b)) problem(`${type}: nothing was drawn on the other hunter's screen`);
+    else if (JSON.stringify(a) !== JSON.stringify(b)) problem(`${type}: the two screens drew different effects: ${JSON.stringify(a)} against ${JSON.stringify(b)}`);
+  }
+  step('hit-effects', { fxSeen });
 
   // The bag and the gear sheet on Ann's screen, with the pieces in them.
   await wear(ann, ['noctyrgreatsword']);

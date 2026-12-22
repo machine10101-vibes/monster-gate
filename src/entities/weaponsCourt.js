@@ -16,15 +16,15 @@ import { SHAFT } from './staffKit.js';
 
 const P = {
   // Night-glass is dark indigo, not black: against the bag's own dark ground a true black blade cannot be seen.
-  glass: 0x2a2542, glassLo: 0x1b1830, glassHi: 0x3f3963, glassEdge: 0x5d5398, heat: 0x43297a,
+  glass: 0x353058, glassLo: 0x231f3e, glassHi: 0x4e4680, glassEdge: 0x7164b4, heat: 0x4f3190,
   void: 0x050409, voidHi: 0x0d0b14,
   silver: 0x8c92a8, silverLo: 0x5c6178, silverHi: 0xb4b9cc, glint: 0xd6daea, white: 0xf2f3fb,
   glow: 0x9a5cff, glowLo: 0x7c3cf0, hot: 0xe0c8ff, ember: 0x6a3fb0, deep: 0x3a1f66,
   plumeLo: 0x3a1f66, plume: 0x53309a, plumeHi: 0x6a3fb0, plumeTip: 0x9470dc,
-  silk: 0x2a2440, silkLo: 0x1b172c, silkHi: 0x463e68,
+  silk: 0x322b4e, silkLo: 0x211c38, silkHi: 0x524878,
   velvet: 0x271f40, velvetLo: 0x18142a, thread: 0x7446c4,
-  horn: 0x2c2940, hornLo: 0x1c1a2c, hornHi: 0x4c4770,
-  wood: 0x2c2940, woodLo: 0x1e1b2e, woodHi: 0x403a5a,
+  horn: 0x383452, hornLo: 0x25223a, hornHi: 0x5c5688,
+  wood: 0x383452, woodLo: 0x272440, woodHi: 0x504a72,
   string: 0xa9a3c4, stringLit: 0xb07cff,
 };
 
