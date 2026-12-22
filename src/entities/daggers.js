@@ -18,6 +18,8 @@ import { QUAG } from '../data/quagmaw.js';
 import { GRIM } from '../data/grimthresh.js';
 import { SOBEK } from '../data/sobekar.js';
 import { slateHide, spineBone, scute, sailFin } from './weaponsSobek.js';
+import { cycDagger } from './weaponsGiant.js';
+import { magmaDagger } from './weaponsMagma.js';
 import { HOLY, DEMON } from '../data/knights.js';
 import { TIDE } from './weaponsGrand.js';
 import { J, lerp, shade, mix, hash3, vnoise, sweep, curve, tube, horn, crystal, eyeGem, pathBlade, scaleCol, spiralGrip, scaleGrip } from './monsterKit.js';
@@ -981,6 +983,8 @@ const SCULPTS = {
   quagdagger: fangDagger,
   grimdagger: shearDagger,
   sobekdagger: gaffDagger,
+  cycdagger: cycDagger,
+  magmadagger: magmaDagger,
   granddagger: krisDagger,
   tigerdagger: clawsDagger,
   raptordagger: killingClaw,

@@ -1218,6 +1218,28 @@ GEAR.push(
   weapon('sobekcrossbow', 'crossbow', 'Gharial Arbalest', SOBEKAR, 'A stock shaped like the River King\'s long snout, fangs down both sides of the rail and an amber eye over the trigger, with a prod of two sickle claws and a sail fin standing on its back.', { sobekspine: 1, sobekfang: 2, sobekhide: 3, sickleclaw: 1 }, R('crossbow', 42, 0.64, 8, 'A crossbow. The bolt leaves like a snap of the jaw.'), { reqLevel: 32 }),
 );
 
+// The Titan's Fold (the cyclopes under Oneye Mesa): sun-browned giant's hide stitched with sinew, knucklebones,
+// copper-banded tusk and ash. Forged from the herd's parts; a step above Grimthresh's (his values x 1.12, rounded).
+// The King's club, his eye and his mantle, the Herdmaster's hook and the Stone-Seer's stone only drop whole.
+const CYCLOPS = 'cyclopsking';
+GEAR.push(
+  weapon('cycsword', 'onesword', 'Tuskcleaver', CYCLOPS, 'A king\'s tusk ground flat along its inner curve for a blade, a notch cut in its back for every year its owner ruled, banded in hammered copper at the root, on a grip of stitched giant\'s hide with a knucklebone for a pommel.', { urgothtusk: 1, giantknuckle: 3, gianthide: 2 }, M('swordshield', 81, 2.7, 2.1, 0.36, 0.15, 9, 8, 'Sword and shield. A tusk with an edge on it.'), { reqLevel: 75 }),
+  weapon('cychammer', 'hammer', 'Knucklebone Maul', CYCLOPS, 'A giant\'s knucklebone the size of a hunter\'s head, lashed crosswise to an ash haft with strips of hide and pinned with a copper band, a stub of tusk driven through its crown.', { giantknuckle: 6, gianthide: 3, urgothtusk: 1 }, M('swordshield', 109, 2.5, 2.0, 0.54, 0.24, 12, 11, 'One-handed. The giants throw these for who eats first.'), { reqLevel: 78 }),
+  weapon('cycstaff', 'staff', 'Hearthwatch Staff', CYCLOPS, 'A pole of old ash wound in giant\'s hide. Two copper-banded tusks rise from its head and cradle a stone of amber that burns like a single eye, in a ring of knucklebones strung on sinew. It throws that light.', { giantknuckle: 4, gianthide: 2, urgothtusk: 1 }, R('staff', 61, 0.62, 6, 'A war staff. One eye, and it does not blink.', { spell: true, proj: 'ember', shotLabel: 'Gaze' }), { reqLevel: 75 }),
+  weapon('cycbow', 'longbow', 'Tuskhorn Longbow', CYCLOPS, 'Two king\'s tusks joined root to root at a grip of stitched hide, banded in copper where they meet and strung with giant\'s sinew. A knucklebone hangs from each tip.', { urgothtusk: 2, gianthide: 3, giantknuckle: 1 }, R('longbow', 73, 0.5, 8, 'A longbow. One eye judges a shot very well.'), { reqLevel: 76 }),
+);
+
+// The Emberdeep (the cinderkin under the caldera): black basalt crust over molten rock, living embers and black glass.
+// Forged from the cinderkin's parts; a step above the Titan's Fold (Grimthresh's values x 1.25, rounded). The Magma
+// Lord's maul, the Heart of the Mountain and his signet, the Furnace Door and the Flamecaller's brand only drop whole.
+const MAGMAL = 'magmalord';
+GEAR.push(
+  weapon('magmasword', 'onesword', 'Slagbrand', MAGMAL, 'A broad blade of black basalt split down its length by a seam of molten rock that never cools, its edges flaked to black glass, on a grip of cinderstone bound in gold wire with a living ember for a pommel.', { livingember: 2, cinderstone: 3, magmaheart: 1 }, M('swordshield', 90, 2.7, 2.1, 0.36, 0.15, 9, 8, 'Sword and shield. The fuller is still molten.'), { reqLevel: 85 }),
+  weapon('magmahammer', 'hammer', 'Basalt Breaker', MAGMAL, 'A block of column basalt on a haft of fire-hardened stone, cracked through with glowing seams, both faces open on the molten rock inside and a crown of black-glass spikes round each.', { cinderstone: 6, livingember: 3, magmaheart: 1 }, M('swordshield', 122, 2.5, 2.0, 0.54, 0.24, 12, 11, 'One-handed. It is warm in the hand, and hot at the face.'), { reqLevel: 88 }),
+  weapon('magmastaff', 'staff', 'Crucible Staff', MAGMAL, 'A staff of fused cinderstone with a seam of fire winding up it. Three prongs of basalt open at its head like a crucible round a ball of molten rock that turns slowly under plates of its own crust. It lobs that rock.', { livingember: 4, cinderstone: 2, magmaheart: 1 }, R('staff', 68, 0.62, 6, 'A war staff. Lobs molten rock.', { spell: true, proj: 'lavabolt', shotLabel: 'Magma' }), { reqLevel: 85 }),
+  weapon('magmabow', 'longbow', 'Emberstring Longbow', MAGMAL, 'A longbow of black basalt, a seam of fire running down the belly of each limb, hooked in black glass at the tips and strung with a thread of living ember that glows when it is drawn.', { cinderstone: 3, livingember: 3, magmaheart: 1 }, R('longbow', 82, 0.5, 8, 'A longbow. The string is a line of fire.'), { reqLevel: 86 }),
+);
+
 const GRAND = 'grandiose';
 GEAR.push(
   weapon('grandsword', 'onesword', 'Tidecutter', GRAND, 'A curved nacre saber with a tide-scale grip and a fuller that ripples like running water.', { crownspike: 2, tidescale: 2, coralclaw: 1 }, M('swordshield', 56, 2.6, 2.1, 0.36, 0.15, 9, 6, 'Sword and shield. A blade that runs like water.'), { reqLevel: 44 }),
@@ -1255,6 +1277,8 @@ GEAR.push(
   { id: 'quagshield', type: 'armor', slot: 'shield', name: 'Mirehide Bulwark', monster: 'quagmaw', set: 'quagmawset', def: 11, reqLevel: 48, desc: 'A broad shield of lapped mirehide scales on a rim of rusted bog iron, barnacled at the edge, with a drowned lantern burning wisp-green at its boss and a gator\'s teeth along its foot.', recipe: { quaghide: 6, quagfang: 1, quaglantern: 1 } },
   { id: 'grimshield', type: 'armor', slot: 'shield', name: 'Wickerheart Pavise', monster: 'grimthresh', set: 'grimthreshset', def: 12, reqLevel: 48, desc: 'A tall pavise of woven wicker bound in hoops of rusted iron, a carved gourd for a boss with flame in its eyes and grin, and a sickle hooked down each flank.', recipe: { grimwicker: 6, grimiron: 1, grimplume: 1 } },
   { id: 'sobekshield', type: 'armor', slot: 'shield', name: 'Riverhide Bulwark', monster: 'sobekar', set: 'sobekarset', def: 5, reqLevel: 34, desc: 'A long shield of banded river-slate hide on a frame of spine bone, a ring of fangs round an amber eye for a boss, a crest of sail spines webbed in orange membrane along the top and a hooked claw down each flank.', recipe: { sobekhide: 5, sobekfang: 2, sobekspine: 1 } },
+  { id: 'cycshield', type: 'armor', slot: 'shield', name: 'Hearthstone Slab', monster: 'cyclopsking', set: 'cyclopsset', def: 14, reqLevel: 75, desc: 'A slab of mesa stone as tall as a hunter\'s chest, strapped in giant\'s hide and banded in hammered copper, an eye of amber set in a ring of knucklebones at its middle and a tusk curving up each flank.', recipe: { gianthide: 6, giantknuckle: 3, urgothtusk: 1 } },
+  { id: 'magmashield', type: 'armor', slot: 'shield', name: 'Calderawall', monster: 'magmalord', set: 'magmaset', def: 15, reqLevel: 85, desc: 'A kite of lapped basalt plates with molten rock showing in every seam, black-glass spikes along its rim and a little caldera for a boss, fire welling in it.', recipe: { cinderstone: 6, livingember: 3, magmaheart: 1 } },
   { id: 'yetishield', type: 'armor', slot: 'shield', name: 'Glacierplate Shield', monster: YETI_ARMOR, set: 'yetiset', def: 3, desc: 'A slab of frost-shard plate in a rime-fur rim, with a frostheart blue boss and a claw fin on each side.', recipe: { frostshard: 4, rimefur: 3, frostheart: 1 } },
 );
 
@@ -1491,6 +1515,20 @@ armorSetReq('sobekar', 'sobekarcloth', 30, [
   ['legs', 'sobekclothlegs', 'Sailweave Trousers', 2, 'Soft slate trousers barred in blue and tied at the knee with sinew.', { sobekhide: 3, sobeksail: 1 }],
   ['boots', 'sobekclothboots', 'Sailweave Slippers', 1, 'Slate slippers with a small fang at each toe and a red rim.', { sobekhide: 2, sobekfang: 1 }],
   ['book', 'sobekbook', 'Floodplain Codex', 0, 'A book bound in banded river hide with a ring of fangs round an amber eye on the cover, a sail fin of barred membrane down the spine and a hooked claw for a clasp. The pages are always faintly damp.', { sobekhide: 2, sobeksail: 1, sobekfang: 2, sobekclaw: 1 }, { mana: 36, spell: 0.11 }],
+]);
+armorSetReq('cyclopsking', 'cyclopsset', 75, [
+  ['helm', 'cychelm', 'One-Eye Helm', 12, 'A cap of thick giant\'s hide stitched with sinew under a brow of bone, one eye of amber burning in the middle of the forehead, with a copper-banded tusk curving up from each cheek.', { gianthide: 5, giantknuckle: 3, urgothtusk: 1 }],
+  ['chest', 'cycchest', 'Herdking Harness', 18, 'Slabs of sun-browned giant\'s hide stitched edge to edge with sinew, crossed by two copper-studded straps that meet at a boss of knucklebones, with a kilt of hide strips hung with bones below the belt.', { gianthide: 10, giantknuckle: 4, urgothtusk: 1 }],
+  ['arms', 'cycarms', 'Knucklebone Bracers', 12, 'Hide bracers banded in copper with a row of knucklebones over each fist, under a pauldron of layered hide with a tusk standing on it.', { gianthide: 5, giantknuckle: 4 }],
+  ['legs', 'cyclegs', 'Herdking Greaves', 15, 'Greaves of stitched hide banded in copper, a knucklebone for each knee cop.', { gianthide: 8, giantknuckle: 3 }],
+  ['boots', 'cycboots', 'Fold-Walker Boots', 12, 'Heavy boots of doubled giant\'s hide wound in sinew, capped in bone at the toe and banded in copper at the ankle.', { gianthide: 5, giantknuckle: 2 }],
+]);
+armorSetReq('magmalord', 'magmaset', 85, [
+  ['helm', 'magmahelm', 'Cindercrust Helm', 13, 'A great helm of black basalt, cracked across the brow and down each cheek with seams of molten rock, fire burning in its eye slit under a crown of black-glass spikes.', { cinderstone: 5, livingember: 3, magmaheart: 1 }],
+  ['chest', 'magmachest', 'Cindercrust Cuirass', 20, 'Plates of basalt lapped like cooling lava, every seam between them glowing, round a breast that has cracked open on the molten heart behind it. Spikes of black glass stand along the shoulders.', { cinderstone: 10, livingember: 4, magmaheart: 1 }],
+  ['arms', 'magmaarms', 'Cindercrust Gauntlets', 13, 'Basalt gauntlets with molten knuckles under pauldrons of piled crust, fire showing in the cracks.', { cinderstone: 5, livingember: 4 }],
+  ['legs', 'magmalegs', 'Cindercrust Greaves', 17, 'Greaves of column basalt with a seam of fire down each thigh and a living ember caged at each knee.', { cinderstone: 8, livingember: 3 }],
+  ['boots', 'magmaboots', 'Cindercrust Sabatons', 13, 'Broad sabatons of black crust, glowing at the sole as if they had just stepped out of the flow.', { cinderstone: 5, livingember: 2 }],
 ]);
 armorSetReq(VOLC, 'volcanumset', 40, [
   ['helm', 'volchelm', 'Cinderscale Helm', 4, 'An obsidian helm with purple spines and eyes that glow like vents.', { cinderscale: 4, spirehorn: 1, lavavein: 1 }],
@@ -1950,6 +1988,8 @@ GEAR.push(
   weapon('wardendagger', 'dagger', 'Fieldwarden\'s Dagger', 'keepwarden', 'A straight dagger split down the middle, one half black iron edged in ember red and the other white steel marked in blue, with a guard that turns a different way on each side.', { steel_bar: 4 }, DG(14, 'One-handed. Half of it from each keep.'), { ...BAR_DAGGER, reqLevel: 12 }),
   weapon('rexdagger', 'dagger', 'Tyrant\'s Toeclaw', REX, 'One grey toe claw of the Tyrant Rex, thick as a wrist at the root, lashed to a knuckle of rex bone with red-striped hide.', { rexbone: 2, rexclaw: 2, rexhide: 1 }, DG(32, 'One-handed. One heavy toe claw.'), { reqLevel: 38 }),
   weapon('sobekdagger', 'dagger', 'Gaffclaw Dirk', SOBEKAR, 'A hooked black claw from the River King\'s hand, short and thick, set in a knuckle of spine bone on a grip of banded hide with a teal crest feather tied at the pommel.', { sobekfang: 2, sobekhide: 2, sickleclaw: 1 }, DG(29, 'One-handed. A gaff for close work.'), { reqLevel: 34 }),
+  weapon('cycdagger', 'dagger', 'Runt\'s Tusk', CYCLOPS, 'A young cyclops\'s tusk, short and thick, ground flat along the inside of its curve and set in a collar of hammered copper on a grip of stitched hide, a knucklebone for a pommel.', { giantknuckle: 3, gianthide: 2, urgothtusk: 1 }, DG(58, 'One-handed. A tusk ground to a point.'), { reqLevel: 78 }),
+  weapon('magmadagger', 'dagger', 'Slagtooth', MAGMAL, 'A leaf of black glass knapped to an edge, a thread of molten rock still running down its heart, on a grip of cinderstone wound in gold wire.', { cinderstone: 3, livingember: 2, magmaheart: 1 }, DG(65, 'One-handed. Black glass with the fire still in it.'), { reqLevel: 88 }),
   weapon('holydagger', 'dagger', 'Dawnspire Misericorde', HOLY_K, 'A slim white blade in a gold guard shaped like a cross, with a blue rune lit down the flat and a cross for a pommel.', { steel_bar: 4 }, DG(19, 'One-handed. A slim rune-lit blade.'), BAR_DAGGER),
 );
 // Every piece of Budge gear, weapon or armor, needs one Giant Budge Horn from the Giant Budge Dragon. The Green
@@ -2084,6 +2124,8 @@ export const SETS = [
   set('sobekarset', 'Riverking Plate', 'sobekar', 'metal', 'Warrior', { hp: 70, stamina: 14 }, 'Full set: +70 max health and +14 max stamina.'),
   set('sobekarleather', 'Sickleclaw Leathers', 'sobekar', 'leather', 'Ranger, Rogue', { stamina: 52, crit: 0.1 }, 'Full set: +52 max stamina and +10% critical chance.'),
   set('sobekarcloth', 'Sailweave Robes', 'sobekar', 'cloth', 'Mage', { mana: 78, spell: 0.19 }, 'Full set: +78 max mana and +19% spell damage.'),
+  set('cyclopsset', 'Herdking Hide', 'cyclopsking', 'metal', 'Warrior', { hp: 180, stamina: 30 }, 'Full set: +180 max health and +30 max stamina.'),
+  set('magmaset', 'Cindercrust Plate', 'magmalord', 'metal', 'Warrior', { hp: 200, stamina: 34 }, 'Full set: +200 max health and +34 max stamina.'),
   set('volcanumset', 'Cinderscale Plate', VOLC, 'metal', 'Warrior', { hp: 80, stamina: 16 }, 'Full set: +80 max health and +16 max stamina.'),
   set('volcanumleather', 'Ashhide Leathers', VOLC, 'leather', 'Ranger, Rogue', { stamina: 60, crit: 0.12 }, 'Full set: +60 max stamina and +12% critical chance.'),
   set('volcanumcloth', 'Magmaweave Robes', VOLC, 'cloth', 'Mage', { mana: 90, spell: 0.22 }, 'Full set: +90 max mana and +22% spell damage.'),
@@ -2189,6 +2231,78 @@ GEAR.push(
   },
 );
 
+// The Titan's Fold and the Emberdeep: three rare drops from each boss and one from each mini boss. None can be forged;
+// each falls one kill in a hundred (GEAR_DROPS in src/data/knights.js) and carries its monster's proc.
+GEAR.push(
+  {
+    id: 'urgothmaul', type: 'weapon', wtype: 'twohammer', name: 'Hearth-Oak, the King\'s Club', monster: 'cyclopsking', held: 'urgothmaul', found: true, reqLevel: 80, reqAttack: 76,
+    desc: 'Urgoth\'s own club, cut down to a hunter\'s reach: the butt of an oak that was a tree last year, bark still on it, banded three times in hammered copper and studded with knucklebones and river stones, a tusk driven clean through below the crown where the roots were torn off.',
+    recipe: {},
+    item: { id: 'urgothmaul', icon: 'urgothmaul', name: 'Hearth-Oak, the King\'s Club', kind: 'melee', style: 'twohand', dmg: 150, reach: 3.1, arc: 2.5, dur: 0.72, hit: 0.34, stam: 16, knock: 14, held: 'urgothmaul', desc: 'Two-handed. It was a tree last year.' },
+    stats: [['Damage', 150], ['Reach', '3.1'], ['Style', 'Two-Handed'], ['Requires', 'Attack 76, Strength 80']],
+  },
+  {
+    id: 'urgotheye', type: 'armor', slot: 'neck', name: 'Eye of the Cyclops King', monster: 'cyclopsking', found: true, recipe: {},
+    def: 5, reqDefense: 72, reqLevel: 70,
+    bonus: { hp: 100, stamina: 24, melee: 0.06, crit: 0.08 },
+    desc: 'The one eye of Urgoth, gone hard and clear as amber, the slit of its pupil still narrowing in strong light. It hangs in a claw of hammered copper between two small tusks on a thong of giant\'s hide strung with knucklebones. It is watching whatever you are watching.',
+  },
+  {
+    id: 'urgothmantle', type: 'armor', slot: 'cape', name: 'Mantle of the Herd King', monster: 'cyclopsking', found: true, recipe: {},
+    def: 6, reqDefense: 74,
+    bonus: { hp: 190, stamina: 26, melee: 0.09 },
+    desc: 'The hide the King wore over his shoulders: squares of giant\'s skin as thick as a thumb, stitched edge to edge with sinew and ragged at the hem, under a collar of shaggy pelt pinned with two copper-banded tusks. An eye is burned into the middle of the back.',
+  },
+  {
+    id: 'brakkscythe', type: 'weapon', wtype: 'scythe', name: 'Brakk\'s Herding Hook', monster: 'herdmaster', held: 'brakkscythe', found: true, reqLevel: 76, reqAttack: 72,
+    desc: 'The Herdmaster\'s crook: a pole of grey ash taller than a hunter, its head a great hook of black iron honed along the inside, lashed on with giant\'s hide. A knucklebone and a copper herd-bell hang under the hook. Brakk fetched strays back by the neck with it.',
+    recipe: {},
+    item: { id: 'brakkscythe', icon: 'brakkscythe', name: 'Brakk\'s Herding Hook', kind: 'melee', style: 'twohand', dmg: 96, reach: 3.5, arc: 2.8, dur: 0.58, hit: 0.25, stam: 13, knock: 12, held: 'brakkscythe', desc: 'Two-handed. It fetches things back by the neck.' },
+    stats: [['Damage', 96], ['Reach', '3.5'], ['Style', 'Two-Handed'], ['Requires', 'Attack 72, Strength 76']],
+  },
+  {
+    id: 'mograstaff', type: 'weapon', wtype: 'staff', name: 'Mogra\'s Seeing-Stone', monster: 'stoneseer', held: 'mograstaff', found: true, reqLevel: 70, reqSpirit: 76,
+    desc: 'A standing stone no taller than a forearm, bound to the head of an ash pole with strips of hide. An eye is cut into each face of it in rings, and the rings glow amber when the stone is pointed at something. The Stone-Seer read the herd\'s fortunes in it, and aimed by it.',
+    recipe: {},
+    item: { id: 'mograstaff', icon: 'mograstaff', name: 'Mogra\'s Seeing-Stone', kind: 'ranged', style: 'staff', dmg: 66, dur: 0.62, stam: 6, spell: true, proj: 'ember', shotLabel: 'Sight', held: 'mograstaff', desc: 'A war staff. The stone sees it first.' },
+    stats: [['Damage', 66], ['Style', 'War Staff'], ['Shot', 'Sight'], ['Requires', 'Spirit 76, Strength 70']],
+  },
+);
+GEAR.push(
+  {
+    id: 'kharzulmaul', type: 'weapon', wtype: 'twohammer', name: 'Mountainbreaker, Maul of the Magma Lord', monster: 'magmalord', held: 'kharzulmaul', found: true, reqLevel: 90, reqAttack: 86,
+    desc: 'Kharzul\'s maul, cut down to a hunter\'s reach: a boulder of black crust on a haft of fused basalt ringed in gold, bristling with spikes of black glass, split by cracks that show the molten rock turning inside it. It has never cooled, and it drips.',
+    recipe: {},
+    item: { id: 'kharzulmaul', icon: 'kharzulmaul', name: 'Mountainbreaker, Maul of the Magma Lord', kind: 'melee', style: 'twohand', dmg: 168, reach: 3.1, arc: 2.5, dur: 0.72, hit: 0.34, stam: 16, knock: 15, held: 'kharzulmaul', desc: 'Two-handed. The mountain, on a stick.' },
+    stats: [['Damage', 168], ['Reach', '3.1'], ['Style', 'Two-Handed'], ['Requires', 'Attack 86, Strength 90']],
+  },
+  {
+    id: 'mountainheart', type: 'armor', slot: 'neck', name: 'Heart of the Mountain', monster: 'magmalord', found: true, recipe: {},
+    def: 5, reqDefense: 82, reqSpirit: 60,
+    bonus: { hp: 110, mana: 60, spell: 0.14, crit: 0.08 },
+    desc: 'A knot of molten rock that never cools, turning slowly under drifting plates of its own crust, gripped by four shards of black glass on a chain of basalt links and ember beads. It beats, very slowly, like something asleep, and it is warm through any armour.',
+  },
+  {
+    id: 'kharzulring', type: 'armor', slot: 'ring', name: 'Caldera Signet', monster: 'magmalord', found: true, recipe: {},
+    def: 3, reqDefense: 80,
+    bonus: { hp: 70, melee: 0.07, spell: 0.07, crit: 0.06 },
+    desc: 'A band of black basalt with a seam of fire running all the way round it. Where a stone would sit it rises into a little caldera, spiked in black glass, and the fire welling in it has never gone out.',
+  },
+  {
+    id: 'skorrshield', type: 'armor', slot: 'shield', name: 'The Furnace Door', monster: 'furnacewarden', set: 'skorrshield', found: true, recipe: {},
+    def: 16, reqDefense: 84, reqLevel: 80,
+    bonus: { hp: 90, stamina: 24 },
+    desc: 'The door the Furnace Warden was made to keep shut: an arched slab of black iron and basalt, riveted and strapped, with a barred grate in the middle of it. The fire is still behind the bars. The ring handle is too hot to hold for long.',
+  },
+  {
+    id: 'asharawand', type: 'weapon', wtype: 'wand', name: 'Ashara\'s Black-Glass Brand', monster: 'flamecaller', held: 'asharawand', found: true, reqLevel: 80, reqSpirit: 86,
+    desc: 'A long shard of black glass with a thread of molten rock alive down its heart and a tongue of flame standing at its point, on a grip of cinderstone wound in gold wire. The Flamecaller wrote in the air with it, and the writing burned.',
+    recipe: {},
+    item: { id: 'asharawand', icon: 'asharawand', name: 'Ashara\'s Black-Glass Brand', kind: 'ranged', style: 'wand', dmg: 50, dur: 0.32, stam: 4, spell: true, proj: 'lavabolt', shotLabel: 'Brand', held: 'asharawand', desc: 'A wand. It writes in fire.' },
+    stats: [['Damage', 50], ['Style', 'Wand'], ['Shot', 'Brand'], ['Requires', 'Spirit 86, Strength 80']],
+  },
+);
+
 // Every rare drop and every legendary sword says what it can call down on a hit (src/data/rareProcs.js).
 for (const id of [...Object.values(GEAR_DROPS).flatMap((drops) => drops.map((d) => d.id)), ...LEGEND_SWORDS.map((s) => s.id)]) {
   const g = GEAR.find((x) => x.id === id);
@@ -2203,6 +2317,7 @@ for (const id of [...Object.values(GEAR_DROPS).flatMap((drops) => drops.map((d) 
 export const MONSTER_SMITH = {
   tiger: 8, pirate: 8, raptor: 10, scorpion: 12, sandworm: 14, cursedpirate: 16, budgedragon: 20, timberwolf: 24,
   snowyeti: 36, darksycledragon: 42, sobekar: 70, trex: 78, volcanum: 84, grandiose: 86, varkarn: 88,
+  cyclopsking: 92, magmalord: 92,
 };
 export const SMITH_SPREAD = 8;
 

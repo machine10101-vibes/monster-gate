@@ -15,6 +15,8 @@ export const REWARD_GEAR = new Set([
   'grimthreshscythe', 'grimthreshlantern',
   'sobekaraegis', 'sobekarfang', 'sobekarbow', 'sobekarquiver',
   'orcgreataxe', 'felskullstaff',
+  'urgothmaul', 'urgotheye', 'urgothmantle', 'brakkscythe', 'mograstaff',
+  'kharzulmaul', 'mountainheart', 'kharzulring', 'skorrshield', 'asharawand',
 ]);
 
 export const GROUND_REWARD_PREFIX = 'ground:';

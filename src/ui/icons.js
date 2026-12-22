@@ -1185,6 +1185,207 @@ ART.grimthreshlantern = [
   '.....d....d.....',
   '....d......d....',
 ];
+// The Titan's Fold: ivory tusk and knucklebone, sun-browned hide, copper and the amber of the one eye.
+const CYC_ICON = { q: 'X', l: 'X', g: 'a', G: 'Q', v: 'b', V: 'B', m: 'y', n: 'O', y: 'U', b: 'b', e: 'y', E: 'O', t: 'X', h: 'h', o: 'y', O: 'O' };
+// The Emberdeep: black basalt crust, the orange of molten rock in its seams, a little gold.
+const MAGMA_ICON = { q: 'h', l: 'S', g: 'G', G: 'd', v: 'G', V: 'd', m: 'o', n: 'K', y: 'N', b: 'd', e: 'o', E: 'O', t: 'G', h: 'h', o: 'o', O: 'O' };
+for (const t of ['sword', 'hammer', 'staff', 'bow']) {
+  ART['cyc' + t] = recolor(ART['dark' + t], CYC_ICON);
+  ART['magma' + t] = recolor(ART['dark' + t], MAGMA_ICON);
+}
+// The two-handed mauls share the picture of the one-handed ones.
+ART.cychammer_twohand = ART.cychammer;
+ART.magmahammer_twohand = ART.magmahammer;
+// Hearth-Oak: the butt of an oak with the bark on, banded in copper, a tusk driven through it.
+ART.urgothmaul = [
+  '............BB..',
+  '...........BWWB.',
+  '.........XBWWWWX',
+  '.........UWWWWB.',
+  '.........WUWWB..',
+  '........WWWUB...',
+  '.......XWWWW....',
+  '.......WWWB.....',
+  '......UUWB......',
+  '.....bWW........',
+  '....bQ..........',
+  '...bQ...........',
+  '..bQ............',
+  '.bQ.............',
+  'XQ..............',
+  '................',
+];
+// Eye of the Cyclops King: the amber eye in a claw of copper between two tusks, on a thong of hide.
+ART.urgotheye = [
+  '....b......b....',
+  '...b........b...',
+  '..b..........b..',
+  '..b..........b..',
+  '...b........b...',
+  '....b..UU..b....',
+  '.....UUUUUU.....',
+  '..X.UNyyyyNU.X..',
+  '..XUNyykkyyNUX..',
+  '..XUNyhkkyyNUX..',
+  '..XUNyykkyyNUX..',
+  '...XUNyyyyNUX...',
+  '...X.UUUUUU.X...',
+  '....X..UU..X....',
+  '................',
+  '................',
+];
+// Mantle of the Herd King: squares of giant's hide stitched with sinew, his eye burned into the back.
+ART.urgothmantle = [
+  '....QWWWWWWQ....',
+  '...XWWWWWWWWX...',
+  '...bbbQbbbQbb...',
+  '...bbbQbbbQbb...',
+  '...bbbQyyyQbb...',
+  '...QQQykkyQQQ...',
+  '...bbbQyyyQbb...',
+  '...bbbQbbbQbb...',
+  '..bbbbQbbbQbbb..',
+  '..QQQQQQQQQQQQ..',
+  '..bbbbQbbbQbbb..',
+  '..bbbbQbbbQbbb..',
+  '..bbbbQbbbQbbb..',
+  '..b.bbQb.bQb.b..',
+  '..b..b.b..b..b..',
+  '................',
+];
+// Brakk's Herding Hook: an ash pole with a great iron hook, a herd-bell hung under it.
+ART.brakkscythe = [
+  '.......TTTT.....',
+  '.....TTLLLLT....',
+  '....TL....TLT...',
+  '....T......TT...',
+  '...........TT...',
+  '..........aT....',
+  '....U....aa.....',
+  '...UUU..a.......',
+  '.......a........',
+  '......a.........',
+  '.....a..........',
+  '....b...........',
+  '...b............',
+  '..a.............',
+  '.a..............',
+  '................',
+];
+// Mogra's Seeing-Stone: a standing stone bound to a pole, an eye cut into it in rings that glow.
+ART.mograstaff = [
+  '......QQQQ......',
+  '.....QaaaaQ.....',
+  '....QaNNNNaQ....',
+  '....QNyhhyNQ....',
+  '....QNyhhyNQ....',
+  '....QaNNNNaQ....',
+  '....QaaaaaaQ....',
+  '.....bQQQQb.....',
+  '.......WW.......',
+  '.......WW.......',
+  '.......bb.......',
+  '.......bb.......',
+  '.......WW.......',
+  '.......WW.......',
+  '.......WW.......',
+  '................',
+];
+// Mountainbreaker: a boulder of black crust cracked open on the melt, bristling with black glass.
+ART.kharzulmaul = [
+  '.........L.d.L..',
+  '........dddodd..',
+  '.......LdohddodL',
+  '.......dodddohd.',
+  '........dhodod..',
+  '.......LddoddL..',
+  '......Nd.L.d....',
+  '.....dN.........',
+  '....dd..........',
+  '...Nd...........',
+  '..dN............',
+  '.dd.............',
+  'od..............',
+  '................',
+  '................',
+  '................',
+];
+// Heart of the Mountain: molten rock under plates of its own crust, on a chain of basalt and embers.
+ART.mountainheart = [
+  '....d......d....',
+  '...d........d...',
+  '..o..........o..',
+  '..d..........d..',
+  '...d........d...',
+  '....o......o....',
+  '.....d....d.....',
+  '...Ldod..dodL...',
+  '...dohhddhhod...',
+  '...dohhoohhod...',
+  '...ddhhhhhhdd...',
+  '....dohhhhod....',
+  '..L..dohhod..L..',
+  '......dood......',
+  '.......dd.......',
+  '................',
+];
+// Caldera Signet: a band of basalt with a seam of fire round it, a little caldera for a stone.
+ART.kharzulring = [
+  '.....L.L.L......',
+  '.....dLdLd......',
+  '....ddohodd.....',
+  '...dohdddhod....',
+  '....dddddddd....',
+  '...dN......Nd...',
+  '..dN........Nd..',
+  '..do........od..',
+  '..do........od..',
+  '..do........od..',
+  '..dN........Nd..',
+  '...dN......Nd...',
+  '....dNddddNd....',
+  '.....dddddd.....',
+  '................',
+  '................',
+];
+// The Furnace Door: black iron and basalt, the fire still behind the bars of its grate.
+ART.skorrshield = [
+  '.....dddddd.....',
+  '...ddGGGGGGdd...',
+  '..dGGddddddGGd..',
+  '..dGdhohhohdGd..',
+  '.dGGdohhohhdGGd.',
+  '.dTTTTTTTTTTTTd.',
+  '.dGGdhdodhdoGGd.',
+  '.dGGdodhdodhGGd.',
+  '.dGGdhdodhdoGGd.',
+  '.dGGdodhdodhGGd.',
+  '.dGGdhdodhdNNGd.',
+  '.dTTTTTTTTTNTNd.',
+  '.dGGGGGGGGGNNGd.',
+  '.dGGGGGGGGGGGGd.',
+  '.dddddddddddddd.',
+  '................',
+];
+// Ashara's Black-Glass Brand: a shard of black glass with a thread of fire down its heart.
+ART.asharawand = [
+  '.............h..',
+  '............oh..',
+  '...........oo...',
+  '..........nv....',
+  '.........nvq....',
+  '........nvn.....',
+  '.......nvn......',
+  '......nvn.......',
+  '.....nvn........',
+  '....Nnn.........',
+  '...dN...........',
+  '..dN............',
+  '.dd.............',
+  'od..............',
+  '................',
+  '................',
+];
 ART.yetisword = recolor(ART.blade, { l: 'u', g: 'i', d: 'j', y: 'I', b: 'F' });
 ART.yetigreatsword = greatsword('i', 'u', 'j', 'F');
 ART.yetidual = recolor(ART.dual, { l: 'u', g: 'i', d: 'j', y: 'I', b: 'F' });
@@ -1714,6 +1915,8 @@ const DAGGER_ICONS = {
   quagdagger: duskDagger(QUAG_ICON),
   grimdagger: duskDagger(GRIM_ICON),
   sobekdagger: duskDagger(SOBEK_ICON),
+  cycdagger: duskDagger(CYC_ICON),
+  magmadagger: duskDagger(MAGMA_ICON),
   tigerdagger: { l: 'w', g: 'X', d: 'a', y: 'U', b: 'W' },
   raptordagger: { l: 'X', g: 'a', d: 'Q', y: 'A', b: 'x' },
   piratedagger: { l: 'l', g: 'L', d: 'T', y: 'N', b: 'Q' },
