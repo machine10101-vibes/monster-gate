@@ -6461,3 +6461,9 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - Test: `tests/skill-onboarding.test.js` (8/8).
 - Verification: `npm run build` ok; `npm test` 2451/2451; `node server/scripts/smoke.mjs` ok. Browser (debug guest): Ranger frame "Stamina 100 / 100", then "60 / 100" after spending 40 stamina, green fill; Warrior still "Fury 100 / 100", orange; no page errors.
 - Deploy needs: Pages only (client UI; no `src/data`, server, database or edge function change).
+
+## 2026-12-22 — Release: Player frame Stamina meter (#756)
+- Request: "Yes" (merge and publish).
+- Main merged into the branch twice (log-only conflicts in `progress.md`, both sides kept; the first refused merge is in `failures.md`). Local after the first merge: `npm run build` ok, `npm test` 2458/2458. CI `test-and-build` and `verify` passed on `d893455`.
+- Squash-merged as `1cdd1c2`. Pages run 50998444210 and World 1 production verification 50998444291 passed. `gh-pages` `version.json` is now `{"build":"d04684a"}` (#758, merged right after, includes this change).
+- No World 1 Render deploy (client-only change), no database or edge function change. Not checked: monstergate.online itself, real devices.
