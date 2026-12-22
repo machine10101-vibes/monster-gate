@@ -6480,6 +6480,17 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Deploys: none needed. Client only (src/ui/hud.js, src/style.css); no `server/`, shared `src/data` or Supabase edge function changed.
 - Not checked: a real phone, a live World 1 trade, the crypto payment steps in the new layout.
 
+## 2026-12-22 09:05 UTC — Casindora pass: ground, water, roads, settlements (branch `claude/confident-gates-ox402l`)
+- Task: go over the whole second continent and make it complete, natural and well blended. Iteration 3. Surveyed it first with a full map (new `tools/cas-map.mjs`), the terrain audit and about 60 photos.
+- Ground: every patch border in `surface()` is now a dithered threshold, with a slow colour drift, mud and gravel strips on river banks, a narrow strand round lakes, wet sand and shingle on beaches, greener grass by water, sandstone ledges in the desert, warm desert gravel and closer ash/basalt/cinder shades. Roads take their biome's colour and have frayed, worn edges.
+- Pads: town, camp and gate grounds are a worn patch with rounded, uneven edges, no longer rectangles.
+- Water: lakes have bays and points (held straight beside fishing spots); the river no longer builds a levee ring or a bed inside a lake, and no foam line where river, lake and sea meet; river ribbons stop inside lakes.
+- Roads: 12 trails to places that had none (Ashfang, Emberjaw, Cindereye, Frostgaze, Oneye, Sandtusk, Sunwell, quarry, Briarheart, wreck, tithe barn, Thunderhold with a switchback and its own grade); the coast road reaches Gullhaven and the highland road reaches Frostvein Camp.
+- Settlements: dwarf towns, orc camps, mining camps, the two fishing landings, Mirewatch and Highmead got props and buildings. Highmead had none at all: its road blocked every placement, so they now step back from the road.
+- Two Glasmere/Aldwater fishing spots moved with the water (`fish_cas_1`, `fish_cas_13`). `server/roam-spots.js` regenerated (382 posts, 2189 spots).
+- Verification: `npm run build` passed. `npm test` 2459/2459. `node server/scripts/smoke.mjs` ok. Terrain audit: Casindora road steps 8 → 7 (all seven are the raised sides of bridge abutments, there before), roads stopping at a border 3 → 1 (Falenstine's own), 0 seam faults, 0 water faults. Browser check in the dev guest page (software GL): move, evade, attack and the village quest talk passed at the start village, and move, evade, attack on the Emberjaw trail, at Highmead, on Glasmere's shore and on the Thunderhold climb, with no page errors. Photos reviewed before and after for 30 places.
+- Not done: no shader blending between tiles (blending is dither and tint); high peaks stay plain snow; persistence tests not run (no persistence change).
+- Commit: see branch head. Not merged, not deployed. On release World 1 needs a Render deploy, since `src/data` and `server/roam-spots.js` changed.
 ## 2026-12-22 — Exchange crypto payment screens on phones
 
 - CSS only (src/style.css), scoped to touch phones inside `.ex`; no payment code changed.
@@ -6536,6 +6547,14 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Final verification after the server files: `npm test` 2462/2462 (server tests 310/310 within it), build ok, smoke ok, quest-check exit 0.
 - Deploy needs: Pages and a World 1 Render deploy together (the moved wolf post and roam spots are server data; client land and server posts should go out at the same time). No database or edge function change. Not merged; on branch `claude/gifted-ptolemy-eb2tua`.
 
+## 2026-12-22 09:41 UTC — Casindora second pass (branch `claude/confident-gates-ox402l`)
+- Request: "Go over everything one more time making visual and detail improvements then merge and publish". Iteration 1.
+- Main merged in first (7 commits, including the Noreldin audit #768): log-only conflicts, both sides kept; `server/roam-spots.js` regenerated on the merged tree.
+- Snowfields on the peaks: frosted rock on faces and wind-scoured outcrops, blue ice in hollows, shaded drifts, and a snow line that thins over several cells of height. First try used dark stone and read as black stripes; lightened after the photo.
+- Softer edges on desert gravel; fen mud nearer the sedge's colour.
+- Scenery: stones along river and lake banks, twice the boulders on steep ground (desert rock in the desert), and a signpost where each of the twelve trails leaves its road.
+- Verification on this tree: `npm run build` passed, `npm test` 2465/2465, `node server/scripts/smoke.mjs` ok, Casindora tests 27/27, terrain audit unchanged (7 bridge-abutment steps, 1 Falenstine border stop, 0 seam and 0 water faults). Photos reviewed: peaks (twice), marsh, Aldwater bank, Emberjaw trail start, desert, snow line. The browser core-loop check was run on the first pass's tree, not again on this one: this pass changes ground tiles, tints and scenery only, no heights or roads.
+- Publish needs: Pages and a World 1 Render deploy (`src/data` and `server/roam-spots.js` changed). No edge function or database change.
 ## 2026-12-22 — Release: Noreldin roads, shores and borders (#768)
 - Request: "Merge and publish".
 - Main merged into the branch first (one log-only conflict in this file, both sides kept). On the merged branch: `npm test` 2465/2465, `npm run build` ok, `node server/scripts/smoke.mjs` ok, `node tests/quest-check.mjs` exit 0. CI `test-and-build` and `verify` passed on `f2054aa`.

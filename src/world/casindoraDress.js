@@ -160,6 +160,22 @@ export function* dressCasTile(world, tile, data, ctx, plan) {
       solid(i % 360 === 40 ? C.waymark : pick(C.cairns, hash2(X, Z, 5)), lx, lz, Math.atan2(dx, dz), 1, 0.4);
     }
   }
+  // A signpost where each trail leaves the road it starts from.
+  for (const r of plan.roads) {
+    if (!r.trail) continue;
+    const pts = r.line.pts;
+    const i = Math.min(pts.length - 3, 7);
+    if (i < 1) continue;
+    const [X, Z] = pts[i];
+    if (!within(X, Z, box)) continue;
+    const dx = pts[i + 2][0] - X;
+    const dz = pts[i + 2][1] - Z;
+    const d = Math.hypot(dx, dz) || 1;
+    const side = (r.half || 1.5) + 1.4;
+    const [lx, lz] = L(X + (dz / d) * side, Z - (dx / d) * side);
+    if (!inTile(lx, lz) || taken(lx, lz) || data.wet[idx(lx, lz)] || data.kind[idx(lx, lz)] || data.pathMask[idx(lx, lz)]) continue;
+    solid(M.sign, lx, lz, Math.atan2(dx, dz), 1, 0.3);
+  }
   yield;
 
   /* ------------------------------------------------ 2. the land itself: groves, meadows, rocks ------------------------------------------------ */
@@ -181,12 +197,19 @@ export function* dressCasTile(world, tile, data, ctx, plan) {
       const code = BIO[data.biome[i]] || 'M';
       // Banks: reeds in the shallows of rivers and lakes.
       if (data.nearRiver[i] < 1.6 || nearWater(data, lx, lz, 2)) {
-        if (hash2(X, Z, seed + 40) < 0.4) put(pick(M.reeds, hash2(X, Z, seed + 41)), lx, lz, hash2(X, Z, 3) * 6.28, 0.9 + hash2(Z, X, 4) * 0.5, { cover: true, detail: true });
+        const bank = hash2(X, Z, seed + 40);
+        if (bank < 0.4) put(pick(M.reeds, hash2(X, Z, seed + 41)), lx, lz, hash2(X, Z, 3) * 6.28, 0.9 + hash2(Z, X, 4) * 0.5, { cover: true, detail: true });
+        else if (bank > 0.93 && slope < 1.2) {
+          // Stones the water has left along its edge.
+          const rocks = kit(SNOWY.has(top) ? 'arctic' : ASHY.has(top) ? 'volcanic' : KIT_OF[code] || 'meadow').rocks;
+          const s = 0.55 + hash2(Z, X, seed + 42) * 0.5;
+          if (rocks?.length) solid(pick(rocks, hash2(X, Z, seed + 43)), lx, lz, hash2(X, Z, 44) * 6.28, s, 0.4 * s);
+        }
         continue;
       }
       if (slope > 1.5) {
         // Steep ground: only the odd boulder clinging on.
-        if (hash2(X, Z, seed + 50) < 0.025) solid(pick(kit(SNOWY.has(top) ? 'arctic' : ASHY.has(top) ? 'volcanic' : 'meadow').rocks, hash2(X, Z, 51)), lx, lz, hash2(X, Z, 52) * 6.28, 0.9 + hash2(Z, X, 53) * 0.8, 0.5);
+        if (hash2(X, Z, seed + 50) < 0.05) solid(pick(kit(SNOWY.has(top) ? 'arctic' : ASHY.has(top) ? 'volcanic' : code === 'E' || code === 'W' ? 'oasis' : 'meadow').rocks, hash2(X, Z, 51)), lx, lz, hash2(X, Z, 52) * 6.28, 0.9 + hash2(Z, X, 53) * 0.8, 0.5);
         continue;
       }
       // The ground's own look decides the kit where it differs from the biome: snow on the high peaks, ash, sand.
@@ -342,7 +365,20 @@ function dressPad(p, o) {
       solid(parts, x, z, a, 1, 0.8);
     });
     if (spotFree(lx, lz, 1)) solid(C.brazier, lx, lz, 0, 1, 0.5);
+    // What a working camp leaves about: split logs by the fire, a cask and a crate at a tent door, a signpost.
+    for (const [parts, dx, dz, rot, r] of [[M.logs[0], 2.6, 1.8, 0.7, 0.6], [M.barrel[0], -2.8, -1.6, 0, 0.5], [M.crate[0], -3.6, -0.4, 0.5, 0.6], [M.stumps[0], 1.2, -2.8, 0, 0.5], [M.sign, hw * 0.7, hd * 0.75, 0, 0.3]]) {
+      if (spotFree(lx + dx, lz + dz, r)) solid(parts, lx + dx, lz + dz, rot, 1, r);
+    }
   };
+  /** A cottage with a collider, if there is room for it. */
+  const cottage = (parts, x, z, rot, bw, bd) => {
+    if (!parts || !spotFree(x, z, 3.2)) return false;
+    put(parts, x, z, rot, 1);
+    o.ctx.box(o.WX + x, o.WZ + z, bw, bd);
+    o.claim(x, z, 5);
+    return true;
+  };
+  const TM = casindoraTownModels();
   switch (p.id) {
     case 'durnhal-gate': {
       // The Gate in the cliff at the back of the terrace, kings either side, braziers and pillars down the front.
@@ -472,6 +508,12 @@ function dressPad(p, o) {
         }
       }
       if (best) put(C.dock, best.x, best.z, Math.atan2(Math.cos(best.a), Math.sin(best.a)), 1, { y: best.w + 0.45 });
+      // A fishing hamlet rather than a camp site: two huts, a drying rack, a boat drawn up, a lamp at the lane.
+      cottage(pick(TM.fishHuts, 0), lx - hw + 4.5, lz - hd + 4, 0, 2.8, 2.4);
+      cottage(pick(TM.fishHuts, 1), lx + hw - 4.5, lz - hd + 4.5, 0, 2.8, 2.4);
+      if (spotFree(lx - hw + 4, lz + hd - 3, 1.2)) solid(TM.fishRack, lx - hw + 4, lz + hd - 3, 0.3, 1, 1.2);
+      if (spotFree(lx + hw - 4, lz + hd - 3.5, 1.2)) solid(pick(TM.rowboats, 0), lx + hw - 4, lz + hd - 3.5, 0.9, 1, 1.2);
+      if (spotFree(lx + 2.5, lz + hd - 1.5, 0.4)) solid(M.lamp, lx + 2.5, lz + hd - 1.5, 0, 1, 0.3);
       break;
     }
     case 'vine-ruins': {
@@ -494,6 +536,24 @@ function dressPad(p, o) {
       if (spotFree(lx, lz, 1)) solid(p.id === 'highmead' ? M.well : C.brazier, lx, lz, 0, 1, 1);
       ring(4, Math.min(hw, hd) * 0.6, (x, z, a, k) => solid(k % 2 ? M.hay : C.tents[0], x, z, -a, 1, 1.2));
       if (spotFree(lx + hw * 0.5, lz - hd * 0.5, 0.5)) solid(M.sign, lx + hw * 0.5, lz - hd * 0.5, 0, 1, 0.3);
+      // A wayside stop: a keeper's cottage, a fenced hay yard, a cart's load of casks and a lamp for travellers.
+      // Each steps back from the road until it has room, since a crossing's roads take the middle of its ground.
+      {
+        const back = (dx, dz, r, fn) => {
+          const s = dz < 0 ? -1 : 1;
+          for (let k = 0; k <= 10; k++) if (spotFree(lx + dx, lz + dz + s * k, r)) return fn(lx + dx, lz + dz + s * k);
+        };
+        back(-hw + 4.5, -hd + 4.5, 3.2, (x, z) => cottage(pick(TM.minerHouses, p.id === 'highmead' ? 0 : 2), x, z, Math.PI / 2, 3.2, 4));
+        for (let k = 0; k < 4; k++) back(hw - 8 + k * 2, hd - 2, 0.6, (x, z) => solid(M.fence[k % M.fence.length], x, z, 0, 1, 0.5));
+        if (p.id === 'highmead') {
+          back(3, -hd + 2, 1.6, (x, z) => solid(C.tents[0], x, z, Math.PI / 2, 1, 1.2));
+          back(-3, hd - 2, 1.2, (x, z) => solid(M.hay, x, z, 0.3, 1, 1.2));
+          back(-7.5, hd - 1.5, 1.2, (x, z) => solid(M.well, x, z, 0, 1, 1));
+        }
+        for (const [parts, dx, dz, rot, r] of [[M.barrel[0], -3.2, 3.2, 0, 0.5], [M.barrel[1], -2.2, 3.8, 0, 0.5], [M.crate[0], -3.6, 4.6, 0.4, 0.6], [M.lamp, 3.4, -3, 0, 0.3], [M.logs[1], hw - 4, -hd + 3, 1.1, 0.6]]) {
+          back(dx, dz, r, (x, z) => solid(parts, x, z, rot, 1, r));
+        }
+      }
       break;
     case 'rimewatch':
     case 'ember-watch':
