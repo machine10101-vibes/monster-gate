@@ -2816,3 +2816,7 @@ Improvement proposal: add a repository snapshot materialization command to the t
 
 ### 2026-12-22 10:50 UTC — Giant instances release note: conflict with main
 - Task: release note PR #775. Iteration 1. Attempted approach: open the PR from the released commit. Exact state: `mergeable: false`, `dirty`; no CI run started. Root cause: another entry reached the end of `agent-logs/progress.md` on main at the same time. Retry reason: merged main and kept both entries. Outcome: pushed again, see the PR.
+
+### 2026-12-22 12:50 UTC — Giant gear third detail round: detached voxels on the Slagtooth
+- Task: third art round on the giant dens' weapons. Iteration 1. Attempted approach: a barb of black glass off each end of the magma dagger's guard, drawn with the tapering `glassSpike` tube. Exact error: `magmadagger has detached voxels` `1212 !== 1220` (tests/daggers.test.js:124). Root cause: the thin tip of each tube touched the rest only corner to corner. Retry reason: drew the barbs voxel by voxel, face to face. Outcome: dagger tests pass; full suite 2499 pass, 0 fail.
+- Same task: the armor helper stopped at a usage limit (HTTP 429) with its edits uncommitted; resumed after the reset and it finished.

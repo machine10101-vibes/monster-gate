@@ -186,6 +186,8 @@ export const HERO = {
   pants: 0x2f221b, boots: 0x2b2019, metal: 0x8a8b91, metalDark: 0x4b4c52, strap: 0x5d4332, hero: true, seed: 3,
 };
 
+const HOT_WEAR = new Set(['magmaset', 'cyclopsset', 'urgothmantle']);
+
 export function buildHumanoid(o = {}) {
   const c = { ...HERO, ...o };
   const seed = c.seed;
@@ -883,6 +885,11 @@ export function buildHumanoid(o = {}) {
   root.traverse((o) => {
     if (o.isMesh) o.frustumCulled = true;
   });
+  // The fire in Cindercrust Plate and the eyes on Herdking Hide keep their own colour, like the weapons made with
+  // them (`hot` in weaponsMagma.js): the screen's tone curve would bleach them to peach.
+  if (c.armor && Object.values(c.armor).some((id) => HOT_WEAR.has(id))) {
+    root.traverse((o) => { if (o.isMesh && o.material?.isMeshBasicMaterial) o.material.toneMapped = false; });
+  }
   return { hipY: legTop * S, thigh: (legTop - kneeY) * S, shin: kneeY * S, root, torso, torsoBounds, neckG, hip, upper, head: headG, armL, armR, elbowL, elbowR, wristL, wristR, fistL: aL.tip, fistR: aR.tip, openL: aL.open || null, openR: aR.open || null, legL, legR, kneeL, kneeR, ankleL, ankleR, hand, heldSlot, backSlot, hipSlot, shieldBack, shieldG, offhand, bookG, backTrophy, capeG, quiverG, mat };
 }
 

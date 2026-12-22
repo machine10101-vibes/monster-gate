@@ -6627,3 +6627,13 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - The first merge was refused (HTTP 405, conflict in this log after #773 landed). Main merged into the branch and all checks re-run: `npm test` 2499 pass, server tests 316 pass, build ok, smoke ok. A log-only commit (#775) was then merged in; CI `test-and-build` and `verify` passed on the final head.
 - Squash-merged as `18cbdbd1`. Runs: Build and publish GitHub Pages 51040694237 success, World 1 production verification 51040694199 success.
 - No World 1 Render deploy, database or edge function change (CSS only). Not checked: monstergate.online itself, a real phone, a real payment, the window opened inside the running game.
+
+## 2026-12-22 — Giant dens' gear: third visual detail round (armor, trinkets, weapons)
+
+- Request: "Do another round of improvement on the visuals graphics and detail for the armor / trinkets and weapons".
+- Weapons, shields, trinkets, icons (`weaponsGiant.js`, `weaponsMagma.js`, `icons.js`): gold claws, glass hooks, fins, hoops, chains and drips on the cinderkin weapons; extra tusks, copper nails, amber eyes, thongs, fleece and spurs on the cyclops ones; a gold bezel and drops on the Heart, teeth and beads on the Eye, gold claws on the Signet, trim on all three shields; own icons for both two-handed mauls and both daggers.
+- Armor (built by a helper, merged; `armorGiant.js`, `armorMagma.js`, `capes.js`): Herdking Hide has a skull-crown helm with a brow eye and temple tusks, bone-dome pauldrons, pelt collar and back, a tabard kilt and bone knee cops; Cindercrust Plate has a furnace-mask helm with a glass fin and horns, cleaner plates with fire only where placed, lamed pauldrons with glass shards and a designed back; the King's Mantle is three pointed hide panels with a pelt yoke and a larger eye.
+- Fire and burning eyes on this gear and on a hunter wearing either set are drawn past the tone curve (`hot` on the sculpt, `HOT_WEAR` in `humanoid.js`).
+- Verified: `npm run build` ok; `npm test` 2499 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; `node server/scripts/smoke.mjs` ok. Sheets rendered with the game's builders with no page errors: `gear-armor-v3.jpg`, `gear-weapons-v3.jpg` in `agent-logs/giant-dens/`.
+- Not checked: the gear in the running game (forge, bag, vault, inspect, portraits, remote hunters), the new fire colour under the game's own renderer, attack animations, cape against the new back pieces, phones.
+- Not released: pushed to the branch only.
