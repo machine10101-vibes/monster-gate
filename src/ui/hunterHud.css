@@ -92,6 +92,7 @@ body.mmo-view #hud #top-left {
   .hunter-meter.health.low i { animation: none; filter: brightness(1.35); }
 }
 .hunter-meter.fury i { background: linear-gradient(#c27c35, #8a3918); }
+.hunter-meter.fury.stamina i { background: linear-gradient(#5cc46a, #1f7a3a); }
 .hunter-meter b { white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 #party-dock:empty, #party-dock:has(> [hidden]) { display: none; }

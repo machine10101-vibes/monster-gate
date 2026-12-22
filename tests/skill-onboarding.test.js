@@ -96,3 +96,14 @@ test('the reload banner sits at the top, clear of the hotbar and stamina bar', (
   assert.match(rule, /top: calc\(12px/);
   assert.doesNotMatch(rule, /bottom:/);
 });
+
+test('the player frame shows Stamina, not Fury, for the stamina classes', async () => {
+  const { classMeter } = await import('../src/ui/hud.js');
+  assert.equal(classMeter('ranger'), 'stamina');
+  assert.equal(classMeter('rogue'), 'stamina');
+  for (const cls of ['warrior', 'mage', 'paladin', undefined]) assert.equal(classMeter(cls), 'fury');
+  const hud = src('src/ui/hud.js');
+  assert.match(hud, /res === 'stamina' \? \['fury', player\.stamina, player\.maxStamina\]/);
+  assert.match(hud, /textContent = RESOURCE_NAME\[res\]/);
+  assert.match(src('src/ui/hunterHud.css'), /\.hunter-meter\.fury\.stamina i/);
+});
