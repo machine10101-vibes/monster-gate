@@ -79,7 +79,7 @@ test('the database migration only adds the two orc weapons to the gear World 1 m
   const list = "'sobekaraegis','sobekarfang','sobekarbow','sobekarquiver'\n";
   assert.ok(fn(before).includes(list));
   assert.equal(fn(after), fn(before).replace(list, "'sobekaraegis','sobekarfang','sobekarbow','sobekarquiver',\n      'orcgreataxe','felskullstaff'\n"));
-  // Later migrations only ever add to the list: the newest carries every piece the server may grant.
-  const newest = src('../supabase/migrations/20261222095334_world_reward_giant_gear.sql');
+  // Later migrations only ever add to the list: everything World 1 may grant is on the newest one.
+  const newest = src('../supabase/migrations/20261222145749_world_reward_court_delve_gear.sql');
   for (const id of REWARD_GEAR) assert.ok(fn(newest).includes(`'${id}'`), `${id} can be granted`);
 });

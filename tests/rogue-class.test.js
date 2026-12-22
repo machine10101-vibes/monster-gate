@@ -137,7 +137,8 @@ test('there is a dagger in every metal and from every monster line that has a on
     const sword = GEAR.find((d) => d.id === `${metal.id}sword`);
     assert.ok(g.item.dmg < sword.item.dmg && g.item.dur < sword.item.dur, `${metal.id}: lighter and quicker than its sword`);
   }
-  const lines = new Set(GEAR.filter((g) => g.type === 'weapon' && g.wtype === 'hammer' && !g.metal && !g.starter).map((g) => g.monster));
+  // A hammer a boss drops whole is not a line of forged gear, so it brings no dagger with it.
+  const lines = new Set(GEAR.filter((g) => g.type === 'weapon' && g.wtype === 'hammer' && !g.metal && !g.starter && !g.found).map((g) => g.monster));
   assert.ok(lines.size >= 23);
   const withDagger = new Set(daggers.map((g) => g.monster));
   for (const m of lines) assert.ok(withDagger.has(m), `${m} has a dagger`);

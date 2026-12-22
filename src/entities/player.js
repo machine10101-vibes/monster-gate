@@ -3254,7 +3254,7 @@ const FLOOR_LOW = new THREE.Vector3();
 const FLOOR_AXIS = new THREE.Vector3();
 const FLOOR_TURN = new THREE.Quaternion();
 const FLOOR_ROT = new THREE.Quaternion();
-const BLADES = new Set(['rexblade', 'rexgreatsword', 'rexhammer', 'rexspear', 'blade', 'axe', 'pick', 'hammer', 'budgeblade', 'budgemaul', 'darkscythe', 'darksword', 'budgegreatsword', 'darkgreatsword', 'budgedual', 'darkdual', 'darkhammer', 'budgespear', 'darkspear', 'volcsword', 'volcgreatsword', 'volcdual', 'volchammer', 'volcspear', 'volcscythe', 'yetisword', 'yetigreatsword', 'yetidual', 'yetihammer', 'yetispear', 'yetiscythe', 'yetikingaxe', 'volcanumwing', 'grandsword', 'grandgreatsword', 'granddual', 'grandhammer', 'grandspear', 'grandscythe', 'varksword', 'varkgreatsword', 'varkdual', 'varkhammer', 'varkarnhammer', 'varkspear', 'varkscythe', 'morrowsword', 'morrowgreatsword', 'morrowdual', 'morrowhammer', 'morrowspear', 'morrowscythe', 'morrowgauntscythe', 'bellsword', 'bellgreatsword', 'belldual', 'bellhammer', 'bellspear', 'bellscythe', 'bellwardenclaw', 'velthsword', 'velthgreatsword', 'velthdual', 'velthhammer', 'velthspear', 'velthscythe', 'velthrascythe', 'skyrsword', 'skyrgreatsword', 'skyrdual', 'skyrhammer', 'skyrspear', 'skyrscythe', 'skyrendglaive', 'quagsword', 'quaggreatsword', 'quagdual', 'quaghammer', 'quagspear', 'quagscythe', 'quagmawspear', 'grimsword', 'grimgreatsword', 'grimdual', 'grimhammer', 'grimspear', 'grimscythe', 'grimthreshscythe', 'sobeksword', 'sobekgreatsword', 'sobekdual', 'sobekhammer', 'sobekspear', 'sobekscythe', 'sobekarfangdagger', 'sobekdagger', 'cycdagger', 'magmadagger', 'cycsword', 'cychammer', 'urgothmaul', 'brakkscythe', 'magmasword', 'magmahammer', 'kharzulmaul', 'demonsword', 'holyhammer', 'tigerclaws', 'tigerspear', 'raptorsaber', 'raptorscythe', 'piratecutlass', 'piratedual', 'piratecleaver', 'cursedblade', ...LEGEND_SWORDS.map((w) => w.id)]);
+const BLADES = new Set(['gorrimaxe', 'gorrimhammer', 'gorrimdagger', 'blackrockaxe', 'blackrockmaul', 'blackrockhammer', 'vaelsaber', 'vaelgreatsword', 'vaeldagger', 'noctyrdual', 'noctyrgreatsword', 'noctyrblade', 'rexblade', 'rexgreatsword', 'rexhammer', 'rexspear', 'blade', 'axe', 'pick', 'hammer', 'budgeblade', 'budgemaul', 'darkscythe', 'darksword', 'budgegreatsword', 'darkgreatsword', 'budgedual', 'darkdual', 'darkhammer', 'budgespear', 'darkspear', 'volcsword', 'volcgreatsword', 'volcdual', 'volchammer', 'volcspear', 'volcscythe', 'yetisword', 'yetigreatsword', 'yetidual', 'yetihammer', 'yetispear', 'yetiscythe', 'yetikingaxe', 'volcanumwing', 'grandsword', 'grandgreatsword', 'granddual', 'grandhammer', 'grandspear', 'grandscythe', 'varksword', 'varkgreatsword', 'varkdual', 'varkhammer', 'varkarnhammer', 'varkspear', 'varkscythe', 'morrowsword', 'morrowgreatsword', 'morrowdual', 'morrowhammer', 'morrowspear', 'morrowscythe', 'morrowgauntscythe', 'bellsword', 'bellgreatsword', 'belldual', 'bellhammer', 'bellspear', 'bellscythe', 'bellwardenclaw', 'velthsword', 'velthgreatsword', 'velthdual', 'velthhammer', 'velthspear', 'velthscythe', 'velthrascythe', 'skyrsword', 'skyrgreatsword', 'skyrdual', 'skyrhammer', 'skyrspear', 'skyrscythe', 'skyrendglaive', 'quagsword', 'quaggreatsword', 'quagdual', 'quaghammer', 'quagspear', 'quagscythe', 'quagmawspear', 'grimsword', 'grimgreatsword', 'grimdual', 'grimhammer', 'grimspear', 'grimscythe', 'grimthreshscythe', 'sobeksword', 'sobekgreatsword', 'sobekdual', 'sobekhammer', 'sobekspear', 'sobekscythe', 'sobekarfangdagger', 'sobekdagger', 'cycdagger', 'magmadagger', 'cycsword', 'cychammer', 'urgothmaul', 'brakkscythe', 'magmasword', 'magmahammer', 'kharzulmaul', 'demonsword', 'holyhammer', 'tigerclaws', 'tigerspear', 'raptorsaber', 'raptorscythe', 'piratecutlass', 'piratedual', 'piratecleaver', 'cursedblade', ...LEGEND_SWORDS.map((w) => w.id)]);
 
 const TRAIL_SPEC = {
   blade: { b: [0, 0, 0.35], t: [0, 0, 1.25], col: 0xfff2c0, hot: 0xffd27a },
@@ -3359,6 +3359,20 @@ const TRAIL_SPEC = {
   magmasword: { b: [0, 0, 0.3], t: [0, 0, 1.44], col: 0xff6a12, hot: 0xffd66a },
   magmahammer: { b: [0, 0, 0.5], t: [0, 0, 0.9], col: 0xff6a12, hot: 0xffd66a },
   kharzulmaul: { b: [0, 0, 0.95], t: [0, 0, 1.5], col: 0xff6a12, hot: 0xfff4c8 },
+  // The Sunless Court's rare blades: night-glass, with a violet trail.
+  vaelsaber: { b: [0, 0, 0.18], t: [-0.165, 0, 1.455], col: 0x9a5cff, hot: 0xe8dcff },
+  vaelgreatsword: { b: [0, 0, 0.195], t: [0, 0, 1.89], col: 0x9a5cff, hot: 0xe8dcff },
+  vaeldagger: { b: [0, 0, 0.15], t: [0, 0, 0.81], col: 0x9a5cff, hot: 0xe8dcff },
+  noctyrdual: { b: [0, 0, 0.15], t: [0, 0, 0.9], col: 0x9a5cff, hot: 0xe8dcff },
+  noctyrgreatsword: { b: [0, 0, 0.285], t: [0, 0, 1.92], col: 0x9a5cff, hot: 0xe8dcff },
+  noctyrblade: { b: [0, 0, 0.225], t: [0, 0, 1.5], col: 0x9a5cff, hot: 0xe8dcff },
+  // The Blackrock Delve's: black iron, with a trail the colour of the forge along the striking edge.
+  gorrimaxe: { b: [0.4, 0, 1.037], t: [0.389, 0, 1.642], col: 0xf25c0a, hot: 0xffb648 },
+  gorrimhammer: { b: [0, 0, 0.45], t: [0, 0, 0.735], col: 0xf25c0a, hot: 0xffb648 },
+  gorrimdagger: { b: [0.09, 0, 0.21], t: [0, 0, 0.825], col: 0xf25c0a, hot: 0xffb648 },
+  blackrockaxe: { b: [0.259, 0, 0.983], t: [0.259, 0, 1.739], col: 0xff8a2a, hot: 0xffd98a },
+  blackrockmaul: { b: [0, 0, 0.969], t: [0, 0, 1.326], col: 0xff8a2a, hot: 0xffd98a },
+  blackrockhammer: { b: [0, 0, 0.435], t: [0, 0, 0.78], col: 0xff8a2a, hot: 0xffd98a },
   tigerclaws: { b: [0, 0, 0.25], t: [-0.3, 0, 1.05], col: 0xff9a3a, hot: 0xfff0c0 },
   tigerspear: { b: [0, 0, 1.6], t: [-0.1, 0, 2.35], col: 0xff9a3a, hot: 0xfff0c0 },
   raptorsaber: { b: [0, 0, 0.35], t: [-0.33, 0, 1.42], col: 0xd2da72, hot: 0xfff6d0 },
