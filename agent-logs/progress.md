@@ -6430,3 +6430,11 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - Two hunters on a local World 1 at Ashfang, Emberjaw and Sandtusk (`agent-logs/casindora-dark-raiders/world1.mjs`, results in `world1.json`): eight enemies per camp on both screens, at most 0.43 apart while walking, none drawn by one browser alone, every raider's windup, stroke, shot and fall on both, no refused messages. Pictures in the same folder; `lineup.mjs` draws the raiders beside the Court's and the Delve's people.
 - For the owner: the PR adds an "Enemy art direction" rule to AGENTS.md. The raiders are taller and more finely modelled than the dark elves and dark dwarfs of the two instances. Four of five Orc Scout posts and one of two Orc Warrior posts per camp change hands, so fewer Orc Scout and Orc Warrior drops in Casindora.
 - To release: World 1 (server and shared data) and the admin edge function (creature names in `_shared/ledger.js`). No migration. Not merged or published.
+
+## 2026-12-22 — Release: Carving Knife on phones, fixed title bar on portrait windows, talent tree scroll (#752)
+
+- Merged #752 (squash d0baa763) into main, after merging the latest main (#727) into the branch and re-running the checks: `npm test` 2457 pass, 0 fail; `npm run build` ok; server tests 310 pass, 0 fail; smoke ok.
+- "Build and publish GitHub Pages" on d0baa763: success.
+- "World 1 production verification" on d0baa763: success.
+- Deploys: none needed. Client only (src/style.css, src/ui/smithy.js, src/ui/skilltree.js); this change touched no `server/`, shared `src/data` or Supabase edge function.
+- Not checked: a real phone.
