@@ -88,6 +88,7 @@ function dressHall(room, t, S, inHall) {
     // A band of runes cut right round it and filled with fire.
     mesh(box, S.coalDeep, x, y + h * 0.46, z, w * 1.02, 0.34, w * 1.02);
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) mesh(box, S.coal, x + dx * w * 0.51, y + h * 0.46, z + dz * w * 0.51, dx ? 0.04 : w * 0.5, 0.9, dz ? 0.04 : w * 0.5);
+    for (const f of [0.18, 0.84]) mesh(box, S.ironDark, x, y + h * f, z, w * 1.15, 0.58, w * 1.15);
     mesh(box, S.blackHi, x, y + h - 0.25, z, w * 1.3, 0.5, w * 1.3);
     return true;
   };
@@ -111,6 +112,8 @@ function dressHall(room, t, S, inHall) {
     mesh(box, S.ironDark, x, y + h - 0.2, z, 1.7, 0.12, 0.12, yaw);
     const fx = Math.sin(yaw) * 0.08;
     const fz = Math.cos(yaw) * 0.08;
+    mesh(box, S.bronze, x, y + h - 3.19, z, 1.58, 0.15, 0.24, yaw);
+    mesh(box, S.blood, x + fx * 1.5, y + h - 1.72, z + fz * 1.5, 1.14, 2.64, 0.04, yaw);
     mesh(box, S.cloth, x + fx, y + h - 1.75, z + fz, 1.5, 3, 0.05, yaw);
     mesh(box, S.coal, x + fx * 2, y + h - 1.2, z + fz * 2, 0.7, 0.4, 0.05, yaw);
     mesh(box, S.coal, x + fx * 2, y + h - 2, z + fz * 2, 0.16, 1.3, 0.05, yaw);
@@ -281,7 +284,20 @@ function dressHall(room, t, S, inHall) {
 
 /** The Black Throne on its dais: three steps of black stone, a high-backed seat cut with fire, gold heaped beside it. */
 function buildThrone(den, t, S) {
-  const { OX, OZ, mesh, light, sample, world, geo, taken } = t;
+  const { OX, OZ, group, light, sample, world, geo, taken } = t;
+  // Batch the static throne by primitive and finish. Its collision and
+  // light sources stay in the world, independent of the render batches.
+  const batches = new Map();
+  const pose = new THREE.Object3D();
+  function mesh(shape, material, x, y, z, sx, sy, sz, yaw = 0, pitch = 0, roll = 0) {
+    const key = shape.id + '/' + material.id;
+    if (!batches.has(key)) batches.set(key, { shape, material, transforms: [] });
+    pose.position.set(x, y, z);
+    pose.scale.set(sx, sy, sz);
+    pose.rotation.set(pitch, yaw, roll);
+    pose.updateMatrix();
+    batches.get(key).transforms.push(pose.matrix.clone());
+  }
   const box = geo.box;
   const tx = OX + BLACK_THRONE.x;
   const tz = OZ + BLACK_THRONE.z;
@@ -300,9 +316,38 @@ function buildThrone(den, t, S) {
   mesh(box, S.black, tx, top + 4, tz - 2.9, 4.4, 8, 0.8);
   mesh(box, S.black, tx, top + 8.9, tz - 2.9, 1.5, 2.2, 0.75);
   mesh(geo.cone, S.gold, tx, top + 10.6, tz - 2.9, 0.7, 1.4, 0.7);
+  // The stepped basalt wings repeat the King's horned crown. Bronze
+  // seams and the hammer seal are shallow reliefs inside the existing dais.
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 3; i++) {
+      const px = tx + side * (2.55 + i * 0.85);
+      const h = 5.8 + i * 1.17;
+      mesh(box, i === 1 ? S.blackHi : S.black, px, top + h / 2, tz - 2.87, 0.88, h, 1.12);
+      mesh(box, S.bronze, px, top + h, tz - 2.87, 1, 0.32, 1.24);
+      mesh(box, S.coalDeep, px, top + h * 0.57, tz - 2.28, 0.13, h * 0.64, 0.08);
+      mesh(geo.cone, S.gold, px, top + h + 0.86, tz - 2.87, 0.65, 1.45, 0.65);
+    }
+    mesh(box, S.blood, tx + side * 3.35, top + 3.8, tz - 2.14, 1.28, 4.9, 0.12);
+    mesh(box, S.gold, tx + side * 3.35, top + 1.6, tz - 2.06, 1.3, 0.16, 0.08);
+    mesh(box, S.gold, tx + side * 3.35, top + 4.6, tz - 2.04, 0.82, 0.82, 0.1, 0, 0, Math.PI / 4);
+    mesh(box, S.black, tx + side * 3.35, top + 4.6, tz - 1.97, 0.5, 0.5, 0.09, 0, 0, Math.PI / 4);
+    mesh(box, S.bronze, tx + side * 1.96, top + 4.25, tz - 2.39, 0.21, 7.4, 0.25);
+    mesh(box, S.gold, tx + side * 1.95, top + 1.45, tz + 0.14, 0.22, 2.9, 0.12);
+    mesh(box, S.coal, tx + side * 1.95, top + 2.52, tz + 0.23, 0.48, 0.48, 0.16, 0, 0, Math.PI / 4);
+  }
+  for (let k = 0; k < 3; k++) {
+    const z = tz + 4 - k * 1.3;
+    mesh(box, S.bronze, tx, y + 0.31 + k * 0.4, z, 13 - k * 2.4, 0.095, 0.06);
+    mesh(box, S.blood, tx, y + 0.22 + k * 0.4, z, 2.7, 0.43, 0.16);
+    mesh(box, S.blood, tx, y + 0.42 + k * 0.4, z - 0.65, 2.7, 0.065, 1.32);
+  }
+  mesh(box, S.gold, tx, top + 5.3, tz - 2.43, 3.46, 3.46, 0.16, 0, 0, Math.PI / 4);
+  mesh(box, S.ironDark, tx, top + 5.3, tz - 2.29, 3.13, 3.13, 0.18, 0, 0, Math.PI / 4);
+  mesh(box, S.bronze, tx, top + 8.75, tz - 2.47, 1.62, 1.62, 0.24, 0, 0, Math.PI / 4);
+  mesh(box, S.coal, tx, top + 8.75, tz - 2.31, 1.08, 1.08, 0.15, 0, 0, Math.PI / 4);
   // A hammer of fire cut into the back, and a band of gold over it.
-  mesh(box, S.coal, tx, top + 6.4, tz - 2.46, 1.7, 0.9, 0.1);
-  mesh(box, S.coal, tx, top + 4.6, tz - 2.46, 0.36, 2.8, 0.1);
+  mesh(box, S.coal, tx, top + 6.05, tz - 2.13, 1.7, 0.72, 0.1);
+  mesh(box, S.coal, tx, top + 4.77, tz - 2.13, 0.36, 1.95, 0.1);
   mesh(box, S.gold, tx, top + 7.6, tz - 2.46, 3.6, 0.2, 0.1);
   mesh(box, S.blood, tx, top + 1.42, tz - 1.2, 2.6, 0.06, 2.2);
   // Gold heaped either side of the seat, and two braziers on the top step.
@@ -319,6 +364,11 @@ function buildThrone(den, t, S) {
     mesh(geo.cone, S.coalHi, tx + side * 5.4, y + 3.15, tz + 2.4, 0.3, 0.7, 0.3);
     den.lights.push({ x: tx + side * 5.4, y: y + 4, z: tz + 2.4, color: 0xff8a3a });
     world.circle(tx + side * 5.4, tz + 2.4, 0.8);
+  }
+  for (const { shape, material, transforms } of batches.values()) {
+    const batch = new THREE.InstancedMesh(shape, material, transforms.length);
+    transforms.forEach((matrix, i) => batch.setMatrixAt(i, matrix));
+    group.add(batch);
   }
   light(BLACK_THRONE.x, BLACK_THRONE.z + 1, 5, 0xff6a1a);
   // Nobody walks through the dais or the seat.
@@ -349,6 +399,11 @@ function buildGate(group, w, y, S) {
   }
   put(frame, S.blackHi, 0, H + 1.2, 0, span + 4, 1.4, 2);
   put(frame, S.bronze, 0, H + 0.42, 0, span + 3.6, 0.22, 2.1);
+  // Frame the existing moving ward light, leaving its state untouched.
+  for (const side of [-1, 1]) {
+    put(frame, S.bronze, 0, H + 1.2, side * 1.04, 1.14, 1.14, 0.12).rotation.z = Math.PI / 4;
+    put(frame, S.ironDark, 0, H + 1.2, side * 1.12, 0.9, 0.9, 0.1).rotation.z = Math.PI / 4;
+  }
   // The grille: upright bars shod with spikes, and three cross bars.
   const grille = new THREE.Group();
   const bars = Math.round(span / 0.7);

@@ -1,5 +1,11 @@
 # Development loop progress
 
+### 2026-12-22 UTC · Blackrock art
+
+- Branch codex/blackrock-dwarf-art, implementation in this commit. See agent-logs/blackrock-art.md. Compared the seven dwarves and throne to 9426e33 in WebGL, with Orc Scout reference.
+- Passed node --test tests/dwarf-visuals.test.js server/tests/delve-crew.test.js and node server/scripts/smoke.mjs. Full build and suites via PR checks. Unpublished.
+- Proposal after reviewing past failures — verify a weapon's animated parent and muzzle across poses before relying on a generic arm movement assertion.
+
 ### Orc Scout visual update · 2026-12-19 UTC
 
 - Branch `codex/orc-scout-detail`, iteration 2. Implementation 149f85311fb5f782c92b73958b5b038156f49c4d.

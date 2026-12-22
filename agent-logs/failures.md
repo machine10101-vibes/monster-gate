@@ -1,5 +1,10 @@
 # Verification failures
 
+### 2026-12-22 06:58 UTC · Blackrock art
+
+- Pass 1. Dark forge horns disappeared against the backdrop. Increased metal contrast and horn sampling. Pass 2 WebGL preview showed continuous horn profiles.
+- Pass 2. The new test failed at `assert.ok(rest.min.distanceTo(new Box3().setFromObject(weapon).min) > 0.04)`. Camp ranged weapons mount on the torso in orc.js, so an arm-only rotation cannot move them. Tested the actual mount and muzzle instead. All seven checks passed.
+
 ### 2026-12-19 09:51 UTC · Orc Scout · iteration 1
 
 - Focused test and npm test failed at `assert.ok(blade.getWorldPosition(new Vector3()).distanceTo(start) > 0.1)`. Both the forearm and cleaver use nested groups, so the first nested mesh was the forearm at the elbow pivot. Named the existing hand pivot to target the cleaver unambiguously. Iteration 2 focused test and available suite passed.
