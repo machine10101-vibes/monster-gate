@@ -6669,3 +6669,13 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Seen in the running game (guest hunt, software rendering, `agent-logs/giant-dens/worn.mjs`, picture `worn-v3.jpg`): both sets with sword, shield, necklace and mantle, front and back, and the bag, character sheet and portrait. Fire is orange; no page errors. The first run set the weapon without the level requirement, so the game kept the old sword in hand; the script now puts gear on as the bag does.
 - Deploys: no World 1 deploy, database or edge function change needed (client art only).
 - Not checked: the forge and inspect screens, other weapons in the running game, attack animations, a second hunter's screen, phones.
+
+## 2026-12-22 — Two-handed hammers carried by the middle of the handle
+
+- Request: two-handed hammers were held far down the handle while just carried; hold them about halfway, as staffs are. Iteration 1.
+- Cause: the one-handed mid-haft carry covered staffs, scythes and two-handed axes only, so all 37 two-handed hammers fell back to the two-fisted guard with the fist 7–20% up from the end.
+- Change: `haftCarry` (weaponCombat.js) names two-handed axes and hammers, `haftSlide` (hunterArms.js) says how far each slides through the fist (axe 45%, unchanged; hammer 40% of the full length, about the middle of the bare handle since the head takes the last quarter to third). Used by the hunter in the world (and other players' hunters, which share it), the character-select camp and the menu pictures of a hunter. Menu pictures of two-handed axes now match the world too. Swings still slide the hands back to the end of the handle with both fists on it. One-handed hammers and pickaxes are unchanged.
+- Checks: `npm test` 2505 pass / 0 fail, server tests 316 pass / 0 fail, `npm run build` ok, `node server/scripts/smoke.mjs` ok. weapon-rig now checks every two-handed hammer in the catalog: fist position, free hand off the haft, clear of the body and the ground, both hands back for the swing. In a browser (solo debug game) the iron hammer measured 39–40% standing and running; looked at the camp with three hammers and the menu picture.
+- Not checked: two live clients side by side, a real phone.
+- Follow-up (same day): menu pictures of a hunter and of an armor set now hold staffs and scythes by the middle too (`haftHold` in src/ui/catalog.js, shared with axes and hammers); the world and the camp already did. Looked at two staffs, a scythe and three sets in a browser. The new test first failed on `staff` and `scythe`, which are not real item names; it now uses real ones.
+- Status: approved for merge and publish.
