@@ -331,8 +331,8 @@ export function think(m, dt, { g, P, dist, sees, toP }) {
 
 // ---------------------------------------------------------------------------------------------------- the body
 
-/** How he stands between attacks: the cutlass low at his side, the blunderbuss hanging, chest out. */
-const STAND = K({ lean: -0.02, rx: -0.12, rz: 0.2, re: -0.35, rb: 1.05, lx: 0.08, lz: 0.14, le: -0.45, hx: -0.04 });
+/** How he stands between attacks: the cutlass up in guard before him, the blunderbuss hanging, chest out. */
+const STAND = K({ lean: -0.02, rx: -0.25, rz: 0.12, re: -0.95, rb: -0.85, lx: 0.08, lz: 0.14, le: -0.45, hx: -0.04 });
 
 /** Each attack's windup pose and the pose its stroke ends in (the joints are named in src/entities/pirateAI.js). */
 const POSES = {
@@ -345,16 +345,16 @@ const POSES = {
     K({ lean: 0.16, twist: -0.5, rx: -1.45, rz: 1.25, re: -0.08, rb: -0.05, rr: -1.45, lx: -0.6, lz: 1.0, le: -0.3, ll: 0.25, lr: -0.25, kl: 0.2, kr: 0.2, crouch: 0.14 }),
   ],
   shot: [
-    K({ lean: -0.04, twist: 0.35, rx: 0.2, rz: 0.3, re: -0.4, rb: 1.2, lx: -1.5, lz: 0.35, le: -0.06, ll: 0.3, lr: -0.3, kl: 0.1, crouch: 0.08, hx: 0.04 }),
-    K({ lean: -0.2, twist: 0.3, rx: 0.25, rz: 0.35, re: -0.4, rb: 1.2, lx: -1.95, lz: 0.35, le: -0.35, ll: 0.2, lr: -0.4, kr: 0.2, crouch: 0.06, hx: -0.1 }),
+    K({ lean: -0.04, twist: 0.35, rx: 0.1, rz: 0.3, re: -0.9, rb: -0.6, lx: -1.5, lz: 0.35, le: -0.06, ll: 0.3, lr: -0.3, kl: 0.1, crouch: 0.08, hx: 0.04 }),
+    K({ lean: -0.2, twist: 0.3, rx: 0.15, rz: 0.35, re: -0.9, rb: -0.6, lx: -1.95, lz: 0.35, le: -0.35, ll: 0.2, lr: -0.4, kr: 0.2, crouch: 0.06, hx: -0.1 }),
   ],
   board: [
     K({ lean: -0.05, twist: 0.5, rx: 0.3, rz: 0.04, re: -1.9, rb: 0, lx: -0.9, lz: 0.25, le: -0.9, ll: 0.6, lr: -0.9, kl: 0.5, kr: 1.1, crouch: 0.3, hx: -0.1 }),
     K({ lean: 0.6, twist: -0.35, rx: -1.5, rz: 0.05, re: -0.08, rb: 0, lx: 0.6, lz: 0.9, le: -0.3, ll: 0.9, lr: -1.0, kl: 0.4, kr: 0.9, crouch: 0.26, hx: 0.2 }),
   ],
   powder: [
-    K({ lean: -0.16, twist: 0.1, rx: 0.1, rz: 0.4, re: -0.3, rb: 1.15, lx: -2.9, lz: 0.16, le: -0.1, ll: 0.15, lr: -0.15, crouch: 0.05, hx: -0.35 }),
-    K({ lean: -0.3, twist: 0.1, rx: 0.15, rz: 0.6, re: -0.35, rb: 1.2, lx: -3.0, lz: 0.3, le: -0.4, ll: 0.2, lr: -0.25, crouch: 0.12, hx: -0.5 }),
+    K({ lean: -0.16, twist: 0.1, rx: 0.05, rz: 0.4, re: -0.9, rb: -0.7, lx: -2.9, lz: 0.16, le: -0.1, ll: 0.15, lr: -0.15, crouch: 0.05, hx: -0.35 }),
+    K({ lean: -0.3, twist: 0.1, rx: 0.1, rz: 0.55, re: -0.9, rb: -0.6, lx: -3.0, lz: 0.3, le: -0.4, ll: 0.2, lr: -0.25, crouch: 0.12, hx: -0.5 }),
   ],
   tide: [
     K({ lean: -0.28, rx: -2.6, rz: -0.25, re: -0.9, rb: 1.5, lx: -2.5, lz: -0.3, le: -1.0, ll: 0.2, lr: -0.2, crouch: 0.05, hx: -0.3 }),
@@ -394,7 +394,7 @@ export function animate(m, dt, ctx) {
   else if (hit) T = mixPose(POSES[hit][0], POSES[hit][1], hit === 'board' ? easeOut(clamp(sk * 3, 0, 1)) : easeIn(clamp(sk * (hit === 'sweep' ? 3 : 1.7), 0, 1)));
   else if (st === 'recover' && POSES[m.atk]) T = mixPose(POSES[m.atk][1], STAND, ease3(clamp((bt - 0.1) / 0.5, 0, 1)));
   else {
-    // The walk: a heavy, rolling stride, the cutlass swinging low, the coat and the cape following.
+    // The walk: a heavy, rolling stride, the cutlass up in guard before him, the coat and the cape following.
     const sa = Math.sin(c) * 0.5 * gait;
     const sb = Math.sin(c + Math.PI) * 0.5 * gait;
     T = {

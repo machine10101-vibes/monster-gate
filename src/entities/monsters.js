@@ -41,7 +41,7 @@ import { GRIMTHRESH_SCALE, STRAWLING_SCALE } from './grimthreshModel.js';
 import { buildDarksycleDragon } from './darksycle.js';
 import { buildVolcanumDragon } from './volcanum.js';
 import { volcanumThink, volcanumPose } from './volcanumAI.js';
-import { buildOrcScout, buildOrcWarrior, buildOrcWarlock, GRIP } from './orc.js';
+import { buildOrcScout, buildOrcWarrior, buildOrcWarlock, BLADE_GUARD, GRIP } from './orc.js';
 import { FEL_BOLT, felBoltMs } from '../data/orcWarband.js';
 import { buildSnowYeti, buildYetiKing } from './yeti.js';
 import { buildHolyKnight, buildDemonKnight } from './knights.js';
@@ -1907,9 +1907,10 @@ export class Monster {
       let armL = 0.06 - stepL * 0.5;
       let armLZ = 0.1;
       let flexL = -0.28 - Math.max(0, -stepL) * 0.5;
-      // The weapon arm: the scout's blade low, the warrior's axe held out before him, the warlock's staff upright.
-      let chop = warrior ? -0.4 + Math.sin(c) * 0.06 * gait : warlock ? -0.12 + Math.sin(c) * 0.05 * gait : -0.25 + Math.sin(c) * 0.08 * gait;
-      let flex = warrior ? -1 : warlock ? -0.95 : -0.38;
+      // The weapon arm: the scouts' blades up in guard, the warrior's axe held out before him, the warlock's staff upright.
+      let chop = warrior ? -0.4 + Math.sin(c) * 0.06 * gait : warlock ? -0.12 + Math.sin(c) * 0.05 * gait : BLADE_GUARD.arm + Math.sin(c) * 0.08 * gait;
+      let flex = warrior ? -1 : warlock ? -0.95 : BLADE_GUARD.elbow;
+      let bladeWrist = BLADE_GUARD.wrist;
       let chopZ = warrior ? -0.08 : warlock ? -0.06 : -0.1;
       let orbS = 0;
       // The warrior's wrist: the axe upright in his fist, cocked back over the shoulder, then thrown out in line with
@@ -1927,14 +1928,16 @@ export class Monster {
         // Draw both blades apart, then cross them in one strike.
         const draw = this.state === 'bite' ? 1 - sk : wk;
         const slash = Math.sin(Math.PI * sk);
-        chop = -0.35 - 1.6 * draw - 0.65 * slash;
-        armL = -0.35 - 1.15 * draw - 0.85 * slash;
+        chop = BLADE_GUARD.arm - 1.6 * draw - 0.65 * slash;
+        armL = BLADE_GUARD.arm - 1.15 * draw - 0.85 * slash - stepL * 0.12;
         chopZ = 0.13 + 0.65 * draw - 0.78 * slash;
         armLZ = -chopZ;
         p.elbowR.rotation.z = -1.08 * slash;
         p.elbowL.rotation.z = 1.08 * slash;
-        flex = -0.55 + 0.38 * slash;
-        flexL = -0.48 + 0.31 * slash;
+        flex = BLADE_GUARD.elbow + 0.78 * slash;
+        flexL = flex;
+        // The points come forward as the blades cross.
+        bladeWrist += 1.3 * slash;
       } else if (p.gun) {
         const hunter = this.type === 'darkdwarfhunter';
         const kick = this.state === 'cast' ? 1 - sk : 0;
@@ -1993,15 +1996,13 @@ export class Monster {
         }
       } else if (this.state === 'windup') {
         const w = ease(Math.min(1, this.t / 0.42));
-        chop = -0.25 - w * 2.25;
-        flex = -0.38 - w * 0.5;
+        chop = BLADE_GUARD.arm - w * 2.2;
+        flex = BLADE_GUARD.elbow + w * 0.07;
       } else if (this.state === 'bite') {
         const u = ease(clamp(this.t / 0.2, 0, 1));
-        chop = -2.5 + u * 2.25;
+        chop = -2.5 + u * 1.9;
         flex = -0.88 + u * 0.55;
-      } else if (this.state === 'recover') {
-        chop = -0.25;
-        flex = -0.38;
+        bladeWrist += (BLADE_GUARD.cut - BLADE_GUARD.wrist) * u;
       }
       const swing = this.state === 'bite' || this.state === 'cast' ? 26 : 12;
       const ak = warrior || warlock ? Math.min(1, dt * swing) : lk;
@@ -2011,6 +2012,7 @@ export class Monster {
       p.armR.rotation.x += (chop - p.armR.rotation.x) * Math.min(1, dt * swing);
       p.armR.rotation.z += (chopZ - p.armR.rotation.z) * lk;
       p.elbowR.rotation.x += (flex - p.elbowR.rotation.x) * Math.min(1, dt * swing);
+      for (const blade of p.blades) blade.rotation.x += (bladeWrist - blade.rotation.x) * Math.min(1, dt * swing);
       if (warrior) p.hand.rotation.x += (wrist - p.hand.rotation.x) * Math.min(1, dt * swing);
       if (p.orb) {
         p.orb.visible = orbS > 0.01;
