@@ -6439,6 +6439,13 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - Deploys: none needed. Client only (src/style.css, src/ui/smithy.js, src/ui/skilltree.js); this change touched no `server/`, shared `src/data` or Supabase edge function.
 - Not checked: a real phone.
 
+## 2026-12-22 — Market windows on phones: the item merchant and the Gilantre Exchange
+
+- Item merchant (`mountMarket`, src/ui/hud.js): on phones the item name and count have their own line and the amount, Max and Sell share a full-width row; two columns in landscape. Before, at 390×844, the name wrapped a few letters per line. The search box, category, amount and Max now use the game's own input and button styles on every screen (Max was pale text on white).
+- Exchange (src/style.css only): tighter header and cards, Filters beside the search box in portrait. In landscape the header sits beside the tabs and each column scrolls by itself, so the window no longer scrolls inside a scroll. Body height at 844×390: browse 515 → 304, sell 477 → 304, my listings 428 → 304 (304 visible). Browse in portrait, 24 listings: 3094 → 2500.
+- Browser: 390×844, 844×390 and 667×375 with sample listings (browse, filters, sell, my listings); buy confirmation, away-from-Exchange and connecting states at the first two; both windows at 1280×800 desktop. A Max sale of 26 copper ore paid 104g.
+- Checks: `npm test` 2458 pass, 0 fail; server tests 310 pass, 0 fail; build ok; smoke ok.
+- Not checked: a real phone, a live World 1 trade, and the crypto payment steps in the new layout.
 ## 2026-12-22 06:55 UTC — Published: the dark raiders of Casindora (#727)
 - Squash-merged as `334ff555` on the owner's go-ahead ("Yes merge and publish and deploy all updates"), after `test-and-build`, `verify` and `verify-xp-persistence` passed on the updated head `7c70352f`.
 - What players get: Dark Elf Scouts, Rogues and Mages and Dark Dwarf Warriors, Cannoneers and Hunters (levels 6 to 8) among the orcs at Ashfang, Emberjaw and Sandtusk, with drops, bestiary entries and quest credit. Each camp keeps eight enemies, so there are fewer Orc Scouts and Orc Warriors there.
