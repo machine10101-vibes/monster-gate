@@ -10,8 +10,8 @@ import { SpringSet, smooth01 } from '../engine/motion.js';
 import { applyPoison, skillMods } from '../systems/skillcast.js';
 import { SKILLFX, meleeSwing } from '../systems/skillfx.js';
 import { actorEvents } from '../engine/sparkDice.js';
-import { armGripOffset, bowCarryDip, braceCrossbow, braceSpear, carryAxe, carryBow, carryScythe, carryStaff, clearAttackGrip, clearFreeHand, clearStaffShaft, guardLongWeapon, pullLeadGrip, reachCarried, seatCarried, settleCarried, solveArm, supportGripZ, bladeProfile, trailGreatsword, AXE_CARRY_GRIP, CROSSBOW_STANCE_YAW, SCYTHE_CARRY_GRIP, STAFF_CARRY_GRIP, STAFF_CAST_GRIP, GREATSWORD_STANCE_YAW, SPEAR_STANCE_YAW, SUPPORT_FAMILIES } from './hunterArms.js';
-import { weaponFamily, isTwoHandedFamily, swingReaches } from './weaponCombat.js';
+import { armGripOffset, bowCarryDip, braceCrossbow, braceSpear, carryAxe, carryBow, carryScythe, carryStaff, clearAttackGrip, clearFreeHand, clearStaffShaft, guardLongWeapon, haftSlide, pullLeadGrip, reachCarried, seatCarried, settleCarried, solveArm, supportGripZ, bladeProfile, trailGreatsword, CROSSBOW_STANCE_YAW, SCYTHE_CARRY_GRIP, STAFF_CARRY_GRIP, STAFF_CAST_GRIP, GREATSWORD_STANCE_YAW, SPEAR_STANCE_YAW, SUPPORT_FAMILIES } from './hunterArms.js';
+import { haftCarry, weaponFamily, isTwoHandedFamily, swingReaches } from './weaponCombat.js';
 import { rollMeleeDamage } from './combatMath.js';
 import { comboStyle, comboStep, sampleStep, stepLunge } from './attackCombos.js';
 import { skillPose, samplePose, sampleCycle } from './skillPoses.js';
@@ -407,7 +407,7 @@ export class Player {
       this.gripZ = supportGripZ(weaponFamily({ kind: 'melee' }, kind), gripBox);
       this.heldTipZ = gripBox.max.z;
       this.heldFootZ = gripBox.min.z;
-      // Which way the head spreads across the shaft: a carried axe stands that way up.
+      // Which way the head spreads across the shaft: a carried axe or hammer stands that way up.
       this.heldWideX = gripBox.max.x - gripBox.min.x > gripBox.max.y - gripBox.min.y;
       // How far a bow's limbs reach from the grip: a carried bow dips its front limb only as far as this clears the ground.
       this.heldLimbY = Math.max(gripBox.max.y, -gripBox.min.y);
@@ -1645,9 +1645,9 @@ export class Player {
   armRig(dt) {
     const m = this.model;
     const fam = weaponFamily({ kind: 'melee' }, this.heldKind);
-    // A two-handed axe (not a pickaxe) is carried in one hand like a scythe.
-    const axe = fam === 'heavy' && comboStyle({}, this.heldKind) === 'axe' && !/pick/.test(this.heldKind || '');
-    const oneHandCarry = fam === 'scythe' || fam === 'staff' || axe;
+    // A two-handed axe or hammer (not a pickaxe) is carried in one hand like a scythe.
+    const haft = haftCarry(this.heldKind);
+    const oneHandCarry = fam === 'scythe' || fam === 'staff' || !!haft;
     const step = this.state === 'attack' ? this.attackStep : null;
     const ranged = !!step && this.attackItem?.kind === 'ranged';
     const k = step ? this.atkPose : null;
@@ -1656,7 +1656,7 @@ export class Player {
     let want = 0;
     if (free) {
       if (ranged) want = clamp(k.two || 0, 0, 1);
-      // A scythe, staff or two-handed axe is carried in one hand; the second hand comes onto the shaft only for the swing.
+      // A scythe, staff, two-handed axe or hammer is carried in one hand; the second hand comes onto the shaft only for the swing.
       else if (oneHandCarry) want = this.state === 'attack' && this.attackItem?.kind === 'melee' ? 1 : 0;
       else if (SUPPORT_FAMILIES.has(fam) && (this.state !== 'attack' || this.attackItem?.kind === 'melee')) want = 1;
     }
@@ -1692,7 +1692,7 @@ export class Player {
         const sway = Math.sin(this.cycle) * this.moveAmt * 0.018;
         this.levelWeapon();
         if (fam === 'staff') carryStaff(m, gripRoll(this.heldKind), sway, ease(this.carryW));
-        else if (axe) carryAxe(m, this.heldWideX ? Math.PI / 2 : 0, sway, ease(this.carryW));
+        else if (haft) carryAxe(m, this.heldWideX ? Math.PI / 2 : 0, sway, ease(this.carryW));
         else carryScythe(m, sway, ease(this.carryW));
       } else if (trailing) {
         const sway = Math.sin(this.cycle) * this.moveAmt * 0.014;
@@ -1735,12 +1735,9 @@ export class Player {
     const scythe = fam === 'scythe' ? m.heldSlot.children[0] : null;
     this.slideW = this.carryW > 0 ? ease(this.carryW) : Math.max(0, (this.slideW || 0) - dt * (this.castT > 0 ? 24 : 8));
     if (scythe) scythe.position.z = -SCYTHE_CARRY_GRIP * (this.heldTipZ || 1.4) * this.slideW;
-    // A two-handed axe slides the same way, to about halfway down its haft.
-    const axeHead = axe ? m.heldSlot.children[0] : null;
-    if (axeHead) {
-      const foot = this.heldFootZ ?? 0;
-      axeHead.position.z = -(foot + ((this.heldTipZ || 1.4) - foot) * AXE_CARRY_GRIP) * this.slideW;
-    }
+    // A two-handed axe or hammer slides the same way, to about halfway down its haft.
+    const hafted = haft ? m.heldSlot.children[0] : null;
+    if (hafted) hafted.position.z = haftSlide(haft, this.heldFootZ ?? 0, this.heldTipZ || 1.4) * this.slideW;
     // A staff slides the same way: by the middle while carried, down to its lower third to work a spell.
     const staff = fam === 'staff' ? m.heldSlot.children[0] : null;
     if (staff) {

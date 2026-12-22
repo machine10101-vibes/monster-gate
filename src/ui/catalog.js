@@ -3,8 +3,8 @@ import { GEAR_DROPS, CORE_SLOTS, dropsOf, GEAR, MATERIALS, MATERIAL_ORDER, MONST
 import { MONSTER_BUILDERS, MONSTER_STATS } from '../entities/monsters.js';
 import { monsterHitDamage, monsterLevel } from '../data/combatStats.js';
 import { buildHeld, buildHumanoid, meshFrom, meshGear } from '../entities/humanoid.js';
-import { BOW_CARRY_DIP, carryBow } from '../entities/hunterArms.js';
-import { weaponFamily } from '../entities/weaponCombat.js';
+import { BOW_CARRY_DIP, carryAxe, carryBow, haftSlide } from '../entities/hunterArms.js';
+import { haftCarry, weaponFamily } from '../entities/weaponCombat.js';
 import { TALL_KINDS, buildBookModel, buildNecklaceModel, buildCapeModel, buildQuiverModel, buildShieldModel, gripRoll } from '../entities/weaponModels.js';
 import { toonMaterial } from '../engine/materials.js';
 import { buildMaterialModel } from '../entities/gearModels.js';
@@ -211,10 +211,19 @@ export function buildSubject(spec, silhouette) {
       h.armL.rotation.set(-0.55, 0.15, 0.2);
     }
     const bowHeld = spec.held && weaponFamily({ kind: 'melee' }, spec.held) === 'bow';
+    const haft = haftCarry(spec.held);
+    let haftRoll = 0;
     if (spec.held) {
       h.armR.rotation.x = bowHeld ? 0 : -0.85;
       h.heldSlot.rotation.z = gripRoll(spec.held);
-      h.heldSlot.add(buildHeld(spec.held));
+      const weapon = buildHeld(spec.held);
+      if (haft) {
+        // Held by the middle of the haft, a head that spreads along X standing on its edge (Player.armRig).
+        const box = new THREE.Box3().setFromObject(weapon);
+        if (box.max.x - box.min.x > box.max.y - box.min.y) haftRoll = Math.PI / 2;
+        weapon.position.z = haftSlide(haft, box.min.z, box.max.z);
+      }
+      h.heldSlot.add(weapon);
     }
     tilt.add(h.root);
     // A bow is carried as in the world and the character-select camp: in the bow hand at the side,
@@ -222,6 +231,11 @@ export function buildSubject(spec, silhouette) {
     if (bowHeld) {
       h.root.updateMatrixWorld(true);
       carryBow(h, BOW_CARRY_DIP, 0, 1);
+    }
+    // A two-handed axe or hammer likewise: in one hand at the side, by the middle of the haft.
+    if (haft) {
+      h.root.updateMatrixWorld(true);
+      carryAxe(h, haftRoll, 0, 1);
     }
     yaw = 0.55;
     pitch = 0.16;
