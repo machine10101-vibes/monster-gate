@@ -2823,3 +2823,6 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Iteration 2. Local smoke returned "Cannot find package 'ws'" after temp dependencies expired and "Cannot read properties of undefined (reading 'name')" from older server stats. Restored dependencies and matching server content. Two-client smoke passed.
 - Iteration 2. The one-hand hammer used handHammers.js over the legacy builder. The scratch edit helper hit "ValueError: substring not found" when reading the original instead of the working copy. Corrected the input, removed the unused edit and checked the active hammer render.
 - Iteration 3. First snow wolf sculpt grew to 86394 triangles. Reduced sampling and merged deep faces for a 53454-triangle result. Pose and mesh checks passed.
+
+## 2026-12-22 12:45 UTC — Budge Nest visual review
+- Iteration 1. The first summit render showed a broad, straight dirt edge near the boss and straw cups overlapping at the back. A wide radial cutoff and oversized woven rims caused this. Iteration 2 reduced the rim height and radius and broke up the soil transition using local noise. Matching-camera WebGL renders showed distinct cups and a clearer grass arena. Collision and spawn comparison passed.
