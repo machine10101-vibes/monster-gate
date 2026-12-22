@@ -35,6 +35,15 @@ export const MAGMA_THEME = {
   membrane: P.fireDeep, membraneHi: P.fire, claw: P.glass, horn: P.glassHi, hornDark: P.glass,
 };
 
+/**
+ * Marks a sculpt whose glowing voxels are fire or a burning eye: meshGear (humanoid.js) then draws them in their own
+ * colour, past the screen's tone curve, which would bleach orange fire to peach.
+ */
+const hot = (r) => {
+  r.M.hot = true;
+  return r;
+};
+
 /* ------------------------------ materials ------------------------------ */
 
 /** Dead crust: black basalt in plates, a grey sheen on the odd one. */
@@ -84,6 +93,18 @@ function glassSpike(c, a, b, r, seed = 7060) {
   tube(c, curve((t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)], len), (t) => lerp(r, 0.45, t ** 0.8), (t, d, x, y, z) => blackGlass(x, y, z, seed, t > 0.82 || (d > 0.7 && (x + y + z) % 3 === 0)));
 }
 
+/** Claws of gold closed over whatever sits at p: n of them, opening toward -z (`dir` -1) or +z. */
+function goldClaws(c, p, r, n = 4, dir = -1, seed = 7070) {
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + 0.6;
+    tube(c, curve((t) => [p[0] + Math.cos(a) * (0.8 + Math.sin(t * Math.PI * 0.62) * r), p[1] + Math.sin(a) * (0.8 + Math.sin(t * Math.PI * 0.62) * r), p[2] - dir * r + dir * t * r * 2.1], Math.ceil(r * 3)), 0.75, (t, d, x, y, z) => goldInlay(x, y, z, t > 0.75, seed));
+  }
+}
+/** A run of molten rock down from p, l long: white where it gathers to fall. */
+function drip(c, x, y, z, l) {
+  for (let k = 0; k < l; k++) c.set(x, y, z - k, k === l - 1 ? P.white : k > l - 3 ? P.fireHi : k ? P.fire : P.fireDeep, true);
+}
+
 /* ------------------------------ forged weapons ------------------------------ */
 
 /** Slagbrand: a broad basalt blade split down its length by a seam of molten rock. */
@@ -97,6 +118,9 @@ function magmaSword(K) {
   // A collar of gold holds each ember to the guard.
   for (const d of [-1, 1]) sculpt(c, [-10, 9, -4, 3, 8, 16], box3(d * 7.6, 0, 12, 0.9, 2.9, 3, 0.6), (q) => goldInlay(q.x, q.y, q.z, q.pz > 13.5));
   goldBand(c, 15, 3, 1, 7103);
+  // Gold claws hold the pommel coal, and a hook of black glass stands up off each arm of the guard.
+  goldClaws(c, [0, 0, -9], 3.4, 4, -1, 7108);
+  for (const d of [-1, 1]) glassSpike(c, [d * 8, 0, 13], [d * 12.5, 0, 23], 1.6, 7109 + d);
   sweep(c, {
     z0: 16, z1: 96,
     right: (t) => 6.6 * (1 - t ** 3.2) + 0.4 + (t < 0.2 ? 1.2 * (1 - t / 0.2) : 0),
@@ -111,10 +135,12 @@ function magmaSword(K) {
       if (p.u < w && (p.top || p.bot)) return melt(p.u / w * 0.9);
       // Gold let into the flats at the root, in two chevrons that point down the blade.
       if ((p.top || p.bot) && p.t < 0.2) { const k = Math.round(p.z - 16 - Math.abs(p.x + 0.5) * 1.1); if (k === 4 || k === 9) return goldInlay(p.x, p.y, p.z, k === 9); }
+      // Veins run out from the fuller toward the edges, a pair every hand's breadth, dying as they go.
+      if ((p.top || p.bot) && p.t > 0.22 && p.t < 0.9 && p.u < 0.62 && mod(Math.round(p.z + p.u * 9), 11) === 0) return { c: p.u < 0.4 ? P.fire : P.fireDeep, g: true };
       return basalt(p.x, p.y, p.z, 7107, 0.03);
     },
   });
-  return c.done();
+  return hot(c.done());
 }
 
 /** The Slagtooth: a leaf of black glass knapped to an edge, a thread of molten rock still running down its heart. */
@@ -123,6 +149,14 @@ export function magmaDagger(K) {
   wireGrip(c, -5, 8, 2.1, 7110);
   sculpt(c, [-4, 3, -4, 3, -10, -4], ball3(0, 0, -7, 2.9), (q) => (q.d > 1.2 ? melt(0.5) : crustRock(q.x, q.y, q.z, 7111)));
   sculpt(c, [-7, 6, -3, 2, 8, 12], box3(0, 0, 10, 5.6, 2.2, 1.8, 1), (q) => basalt(q.x, q.y, q.z, 7112, 0.05));
+  // Gold at the pommel and the root of the blade, and a barb of glass off each end of the guard.
+  goldBand(c, -4, 2.3, 1, 7115);
+  goldBand(c, 12, 2.6, 1, 7116);
+  for (const d of [-1, 1]) for (let k = 0; k < 7; k++) {
+    const x = (d > 0 ? 5 : -6) + d * (k > 4 ? 2 : k > 2 ? 1 : 0);
+    for (const y of k < 4 ? [-1, 0] : [0]) c.set(x, y, 11 + k, blackGlass(x, y, 11 + k, 7117, k > 4));
+    if (k === 2 || k === 4) c.set(x + d, 0, 11 + k, blackGlass(x + d, 0, 11 + k, 7117));
+  }
   sweep(c, {
     z0: 12, z1: 50,
     right: (t) => 4.6 * Math.sin(Math.min(1, t * 1.25 + 0.18) * Math.PI * 0.5) * (1 - t ** 2.4) + 0.6,
@@ -131,14 +165,16 @@ export function magmaDagger(K) {
     paint: (p) => {
       if (p.ed < 1.1) return blackGlass(p.x, p.y, p.z, 7113, true);
       if (p.u < 0.22 && p.t < 0.85) return melt(0.4 + p.u * 2);
+      // Knapping scars: pale flake lines slanting off the heart toward each edge.
+      if ((p.top || p.bot) && mod(Math.round(p.z * 1.2 + p.u * 10), 7) === 0 && p.u > 0.3) return J(P.glassHi, p.x, p.y, p.z, 7118, 0.03);
       return blackGlass(p.x, p.y, p.z, 7114);
     },
   });
-  return c.done();
+  return hot(c.done());
 }
 
 /** The Basalt Breaker's head at height Z0, s times life size: a block of column basalt, both faces open on the melt. */
-function basaltHead(c, Z0, s, seed) {
+function basaltHead(c, Z0, s, seed, K_ball) {
   const hx = 13 * s, hy = 6.4 * s, hz = 7.4 * s;
   const f = box3(0, 0, Z0, hx, hy, hz, 1.6 * s);
   sculpt(c, [-Math.ceil(hx) - 1, Math.ceil(hx), -Math.ceil(hy) - 1, Math.ceil(hy), Math.floor(Z0 - hz) - 1, Math.ceil(Z0 + hz)], f, (q) => {
@@ -161,6 +197,9 @@ function basaltHead(c, Z0, s, seed) {
     glassSpike(c, [d * (hx - 1), y, z], [d * (hx + 5 * s), y * 1.25, Z0 + (z - Z0) * 1.25], 1.5 * s, seed + 2 + i);
   }
   glassSpike(c, [0, 0, Z0 + hz - 1], [0, 0, Z0 + hz + 8 * s], 2 * s, seed + 9);
+  // Gold caps on the four upper corners, and the melt dripping from under each face.
+  for (const d of [-1, 1]) for (const e of [-1, 1]) K_ball(c, d * (hx - 5.6 * s), e * (hy - 0.6), Z0 + hz - 0.6, 1.5 * s, (x, y, z) => goldInlay(x, y, z, z > Z0 + hz - 0.5, seed + 10));
+  for (const d of [-1, 1]) drip(c, Math.round(d * (hx - 2.4)), 0, Math.floor(Z0 - hz) - 1, Math.round(3 + 2 * s + (d > 0 ? 2 : 0)));
 }
 
 /** A haft of fused basalt from z0 to z1, a seam of fire winding up it. */
@@ -174,8 +213,8 @@ function magmaHammer(K) {
   wireGrip(c, -6, 12, 2.4, 7121);
   emberCoal(c, [0, 0, -10], 2.8, 7122);
   goldBand(c, 30, 2, 2, 7123);
-  basaltHead(c, 45, 0.82, 7124);
-  return c.done();
+  basaltHead(c, 45, 0.82, 7124, K.ball);
+  return hot(c.done());
 }
 
 function magmaHammerTwo(K) {
@@ -184,8 +223,8 @@ function magmaHammerTwo(K) {
   wireGrip(c, -8, 36, 2.8, 7131);
   emberCoal(c, [0, 0, -13], 3.4, 7132);
   for (const z of [42, 60]) goldBand(c, z, 2.4, 2, 7133);
-  basaltHead(c, 84, 1.25, 7134);
-  return { ...c.done(), size: K.WEAPON_SIZE * 0.85 };
+  basaltHead(c, 84, 1.25, 7134, K.ball);
+  return { ...hot(c.done()), size: K.WEAPON_SIZE * 0.85 };
 }
 
 /** The Crucible Staff: three prongs of basalt open round a ball of molten rock under plates of its own crust. */
@@ -204,7 +243,18 @@ function magmaStaff(K) {
   shaft(c, SHAFT.collar, SHAFT.head + 2, 3.3, (x, y, z) => basalt(x, y, z, 7149, 0.05));
   orb(c, [0, 0, oz], 6, [P.fireDeep, P.fire, P.fireHi, P.white], { kind: 'crust', crust: P.crust, cover: 0.4, seed: 7150 });
   motes(c, [0, 0, oz + 2], 7.5, 11, 9, [P.fireHi, P.fire, P.white], 7151, 0.8);
-  return c.done();
+  // A hoop of gold joins the prongs round the coal, each prong ends in a claw of black glass bent in over it,
+  // slivers of glass hang in the heat between them, and the melt runs down the haft.
+  tube(c, curve((t) => [Math.cos(t * Math.PI * 2) * 9.4, Math.sin(t * Math.PI * 2) * 9.4, SHAFT.collar + 19], 60), 0.9, (t, d, x, y, z) => goldInlay(x, y, z, z > SHAFT.collar + 19, 7152));
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2 + 0.5;
+    const b = a + Math.PI / 3;
+    glassSpike(c, [Math.cos(a) * 7.6, Math.sin(a) * 7.6, SHAFT.collar + 33], [Math.cos(a) * 2.6, Math.sin(a) * 2.6, SHAFT.collar + 45], 1.6, 7153 + i);
+    glassSpike(c, [Math.cos(b) * 11, Math.sin(b) * 11, oz - 4 + i * 2], [Math.cos(b) * 12.4, Math.sin(b) * 12.4, oz + 5 + i * 2], 1.2, 7156 + i);
+  }
+  drip(c, 2, 1, SHAFT.collar - 1, 8);
+  drip(c, -3, 0, SHAFT.collar - 1, 5);
+  return hot(c.done());
 }
 
 /** The Emberstring Longbow: black basalt limbs, a seam of fire down the belly of each. */
@@ -228,6 +278,8 @@ function magmaBow(K) {
         const z = limbZ(1);
         glassSpike(c, [0, dir * (L - 1), z], [0, dir * (L + 4), z + 6], 1.4, 7166);
         emberCoal(c, [0, dir * 11, limbZ(11 / L) + 3], 2, 7167);
+        // Fins of black glass stand off the back of each limb, the longest nearest the grip.
+        for (const [at, l] of [[17, 7], [26, 5.5], [35, 4]]) glassSpike(c, [0, dir * at, limbZ(at / L) - 1], [0, dir * (at + 3), limbZ(at / L) - 1 - l], 1.4, 7168 + at);
       }
     },
     string: { color: P.fireHi, glow: true },
@@ -247,6 +299,8 @@ export function kharzulMaulVoxels(K) {
   // The boulder: lumpy, broken open by cracks wide enough to show the melt turning inside.
   const f = (x, y, z) => ball3(0, 0, Z0, R + 2, R - 1, R)(x, y, z) + (vnoise(x * 0.16, y * 0.16, z * 0.16, 7204) - 0.5) * 6;
   sculpt(c, [-R - 6, R + 6, -R - 4, R + 4, Z0 - R - 4, Z0 + R + 4], f, (q) => {
+    // Two hoops of gold shrunk on over the boulder, riveted, to keep it from flying apart.
+    if (q.d < 1.7 && (Math.abs(q.px) < 1.7 || Math.abs(q.py) < 1.7)) return goldInlay(q.x, q.y, q.z, mod(Math.round(q.pz + q.px + q.py), 5) === 0, 7240);
     if (q.d > 4.5) return melt(0.2 + hash3(q.x >> 1, q.y >> 1, q.z >> 1, 7205) * 0.4);
     return basalt(q.x, q.y, q.z, 7206, q.d < 2 ? 0.075 : 0.2);
   });
@@ -260,9 +314,13 @@ export function kharzulMaulVoxels(K) {
     const l = 7 + Math.abs(dir[0]) * 7 + hash3(i, 2, 0, 7208) * 3;
     glassSpike(c, [dir[0] * (R - 2), dir[1] * (R - 3), Z0 + dir[2] * (R - 2)], [dir[0] * (R + l), dir[1] * (R + l - 2), Z0 + dir[2] * (R + l)], 2.5, 7209 + i);
   }
+  // A flared collar of gold seats the boulder on the haft, and a coal swings from it on a chain.
+  for (let k = 0; k < 5; k++) shaft(c, 85 + k, 85 + k, 3.4 + k * 0.9, (x, y, z) => goldInlay(x, y, z, k === 4, 7241));
+  for (let k = 0; k < 11; k++) c.set(7, 0, 84 - k, k % 2 ? P.gold : P.goldLo);
+  emberCoal(c, [7.5, 0.5, 70.5], 2.6, 7242);
   // It drips.
   for (const [x, l] of [[-7, 5], [5, 7], [11, 4]]) for (let k = 0; k < l; k++) c.set(x, 2, Z0 - R - k, k === l - 1 ? P.white : k > l - 3 ? P.fireHi : P.fire, true);
-  return { ...c.done(), size: K.WEAPON_SIZE * 0.78 };
+  return { ...hot(c.done()), size: K.WEAPON_SIZE * 0.78 };
 }
 
 /** Ashara's Black-Glass Brand: a long shard of black glass, a thread of molten rock down its heart, flame at its point. */
@@ -291,6 +349,13 @@ export function asharaBrandVoxels(K) {
       c.set(x, y, z, core ? (f > 0.8 ? P.white : z % 3 ? P.fire : P.fireHi) : blackGlass(x, y, z, 7303, d > r - 0.9 && Math.abs((((ang % (Math.PI / 3)) + Math.PI / 3) % (Math.PI / 3)) - Math.PI / 6) > 0.4), core);
     }
   }
+  // Gold wire winds up the lower third of the shard, and two thorns of glass guard the hand.
+  for (let s = 0; s < 90; s++) {
+    const z = Z0 + 2 + s * 0.14;
+    const rr = 3.3 * (1 - ((z - Z0) / (Z1 - Z0)) ** 1.6) + 1.1;
+    c.set(Math.cos(s * 0.21) * rr - 0.5, Math.sin(s * 0.21) * rr - 0.5, z, s % 7 === 0 ? P.goldHi : P.gold);
+  }
+  for (const d of [-1, 1]) glassSpike(c, [d * 2.2, 0, 14], [d * 6.4, 0, 21], 1.2, 7304 + d);
   // A tongue of flame stands at the point.
   for (let s = 0; s < 10; s++) {
     const r = 2.2 * (1 - s / 10) ** 0.8;
@@ -300,7 +365,7 @@ export function asharaBrandVoxels(K) {
       if (d <= r) c.set(x, y, Z1 + 1 + s, d < r * 0.45 ? P.white : s > 6 ? P.fireDeep : d < r * 0.8 ? P.fireHi : P.fire, true);
     }
   }
-  return c.done();
+  return hot(c.done());
 }
 
 /**
@@ -319,6 +384,16 @@ export function mountainHeartVoxels(K, { worn = false } = {}) {
   // Four shards of black glass grip it.
   for (const [sx, sy] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) glassSpike(c, [sx * 9, sy * 4 + 2, 1], [sx * 2.6, sy * 1.6 + 1, 8.6], 1.9, 7403 + sx + sy * 2);
   for (const sx of [-1, 1]) glassSpike(c, [sx * 7, 8, 2], [sx * 12, 14, 2], 1.6, 7410 + sx);
+  // A bezel of gold follows the heart's outline behind it, and three drops hang from its point and flanks.
+  for (let y = -12; y <= 11; y++) for (let x = -13; x <= 12; x++) {
+    const v = heart(x + 0.5, y + 0.5, 2);
+    if (v > 0 && v < 1.7) for (const z of [-1, 0, 1]) c.set(x, y, z, goldInlay(x, y, z, z === 1 && mod(x + y, 4) === 0, 7413));
+  }
+  for (const [x, y, l] of [[0, -10, 8], [-7, -6, 5], [7, -6, 5]]) {
+    for (let k = 0; k < 2; k++) c.set(x, y - k, 1, P.gold);
+    glassSpike(c, [x, y - 1 - l, 1], [x, y - 2, 1], l > 6 ? 1.9 : 1.4, 7414 + x);
+    c.set(x, y - l, 2, P.fireHi, true);
+  }
   // The bail.
   for (let i = 0; i < 20; i++) {
     const a = (i / 20) * Math.PI * 2;
@@ -330,12 +405,12 @@ export function mountainHeartVoxels(K, { worn = false } = {}) {
     pts.push(worn ? [22 * Math.sin(th), 13 + 4 * (1 - Math.cos(th)), -22 * (1 - Math.cos(th))] : [34 * Math.sin(th), 13 + 30 * (1 - Math.cos(th)), Math.sin(th * 2) * 0.5]);
   }
   // Basalt links, every other one turned.
-  tube(c, pts, worn ? 1.1 : 1.3, (t, d, x, y, z) => (Math.floor(t * 44) % 2 ? crustRock(x, y, z, 7411) : J(P.crustHi, x, y, z, 7412, 0.03)));
+  tube(c, pts, worn ? 1.1 : 1.3, (t, d, x, y, z) => (Math.floor(t * 44) % 4 === 1 ? goldInlay(x, y, z, false, 7415) : Math.floor(t * 44) % 2 ? crustRock(x, y, z, 7411) : J(P.crustHi, x, y, z, 7412, 0.03)));
   for (let k = 1; k < 10; k++) {
     const p = pts[Math.round((k / 10) * 120)];
     K.ball(c, p[0], p[1], p[2], 1.7, (x, y, z, d) => (d < 0.5 ? P.fireHi : P.fire), true);
   }
-  return c.done();
+  return hot(c.done());
 }
 
 /**
@@ -377,7 +452,16 @@ export function calderaSignetVoxels(canvas, size) {
     const a = (i / 5) * Math.PI * 2 + 0.2;
     glassSpike(c, [Math.cos(a) * 6.4, top + 9, Math.sin(a) * 6], [Math.cos(a) * 9.5, top + 16, Math.sin(a) * 9], 1.5, 7502 + i);
   }
-  return c.done(size);
+  // Four claws of gold climb the caldera's flanks from a collar round its foot.
+  for (let s = 0; s < 72; s++) {
+    const a = (s / 72) * Math.PI * 2;
+    for (const h of [0, 1]) c.set(Math.cos(a) * 11.2, top + h, Math.sin(a) * 11.2 / 1.08, h ? P.goldHi : P.gold);
+  }
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+    for (let h = 0; h <= 9; h++) for (const w of [-0.07, 0.07]) c.set(Math.cos(a + w) * (11.2 - h * 0.62), top + h, Math.sin(a + w) * (11.2 - h * 0.62) / 1.08, h > 7 ? P.goldHi : P.gold);
+  }
+  return hot(c.done(size));
 }
 
 /* ------------------------------ shields ------------------------------ */
@@ -405,6 +489,9 @@ export function calderawallVoxels(K) {
       for (let y = 0; y < h; y++) c.set(x, y, z, J(P.crustLo, x, y, z, 7600, 0.03));
       if (joint) c.set(x, h, z, (x + z) % 4 === 0 ? P.fireHi : P.fire, true);
       else c.set(x, h, z, rim ? J(P.crustHi, x, 4, z, 7601, 0.03) : v > 5.5 ? J(P.ash, x, 4, z, 7602, 0.03) : crustRock(x, 4, z, 7603));
+      // A stud of gold in the middle of every plate, and a line of it let into the rim.
+      if (!rim && !joint && u === 5 && Math.abs(v - 3.6) < 0.6) c.set(x, h + 1, z, P.goldHi);
+      if (rim && m > 0.9 && m < 0.96 && pz > -22) c.set(x, h, z, (z & 3) === 0 ? P.goldHi : P.gold);
     }
   // The boss: a caldera, fire welling in it.
   for (let h = 0; h <= 5; h++) {
@@ -417,6 +504,11 @@ export function calderawallVoxels(K) {
       if (typeof col === 'object') c.set(x, 4 + h, z - 3, col.c, true); else c.set(x, 4 + h, z - 3, col);
     }
   }
+  // A ring of gold round the foot of the boss.
+  for (let s = 0; s < 80; s++) {
+    const a = (s / 80) * Math.PI * 2;
+    for (const y of [5, 6]) c.set(Math.cos(a) * 9.8, y, Math.sin(a) * 9.8 - 3, y === 6 ? P.goldHi : P.gold);
+  }
   // Spikes of black glass along the rim and one at the foot.
   for (const s of [-1, 1]) for (const [z, l] of [[-20, 7], [-9, 8], [2, 6], [12, 5]]) {
     const w = z < -8 ? 20 * (1 - ((-8 - z) / 17) ** 2.4 * 0.35) : 20 * (1 - ((z + 8) / 34.5) ** 1.5);
@@ -424,7 +516,7 @@ export function calderawallVoxels(K) {
   }
   glassSpike(c, [0, 4, 24], [0, 5, 33], 2, 7620);
   for (const x of [-10, 0, 10]) glassSpike(c, [x, 4, -22], [x * 1.15, 5.5, -29 - (x === 0 ? 3 : 0)], 1.8, 7621 + x);
-  const r = c.done();
+  const r = hot(c.done());
   r.oy += 2;
   return r;
 }
@@ -475,7 +567,11 @@ export function furnaceDoorVoxels(K) {
     for (const y of [5, 6]) c.set(13 + Math.cos(a) * 3.4, y, 17 + Math.sin(a) * 3.4 - 6, s % 9 < 2 ? P.fire : P.gold, s % 9 < 2);
   }
   K.ball(c, 13, 5, 7.6, 1.6, () => P.goldLo);
-  const r = c.done();
+  // A coal for a keystone at the top of the arch, in claws of gold, and the fire leaking out under the door.
+  emberCoal(c, [0, 6, -21], 2.8, 7710);
+  for (const d of [-1, 1]) for (let k = 0; k < 5; k++) c.set(d * (2 + k), 5 + (k < 2 ? 1 : 0), -21 + k * 0.5, k === 4 ? P.goldHi : P.gold);
+  for (let x = -14; x <= 13; x++) if (hash3(x, 0, 0, 7711) > 0.35) c.set(x, 2, 26, hash3(x, 1, 0, 7711) > 0.6 ? P.fireHi : P.fire, true);
+  const r = hot(c.done());
   r.oy += 2;
   return r;
 }
@@ -487,7 +583,7 @@ export function magmaWeapons(K) {
     magmahammer: () => magmaHammer(K),
     magmahammer_twohand: () => magmaHammerTwo(K),
     magmastaff: () => magmaStaff(K),
-    magmabow: () => magmaBow(K),
+    magmabow: () => hot(magmaBow(K)),
     kharzulmaul: () => kharzulMaulVoxels(K),
     asharawand: () => asharaBrandVoxels(K),
   };

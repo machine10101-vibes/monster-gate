@@ -40,6 +40,15 @@ export const GIANT_THEME = {
 
 export const G_TUSK = { root: P.tuskRoot, body: P.tusk, tip: P.tuskHi };
 
+/**
+ * Marks a sculpt whose glowing voxels are fire or a burning eye: meshGear (humanoid.js) then draws them in their own
+ * colour, past the screen's tone curve, which would bleach orange fire to peach.
+ */
+const hot = (r) => {
+  r.M.hot = true;
+  return r;
+};
+
 /* ------------------------------ materials ------------------------------ */
 
 /** Thick giant's hide: sun-browned, mottled, paler where it has been scraped. */
@@ -93,7 +102,7 @@ function knuckle(c, p, r, ax = [1, 0, 0], seed = 6070) {
   sculpt(c, [x - n, x + n, y - n, y + n, z - n, z + n].map(Math.floor), f, (q) => giantBone(q.x, q.y, q.z, seed));
 }
 /** An amber eye: a burning ball with a slit pupil on the face that looks along `face` ('y' or 'z'). */
-function amberEye(c, p, r, face = 'y') {
+function amberEye(c, p, r, face = 'y', lit = true) {
   const n = Math.ceil(r) + 1;
   sculpt(c, [p[0] - n, p[0] + n, p[1] - n, p[1] + n, p[2] - n, p[2] + n].map(Math.floor), ball3(p[0], p[1], p[2], r), (q) => {
     const dx = q.px - p[0], dy = q.py - p[1], dz = q.pz - p[2];
@@ -102,7 +111,8 @@ function amberEye(c, p, r, face = 'y') {
     const along = face === 'y' ? Math.abs(dz) : Math.abs(dy);
     if (out > r * 0.45 && across < Math.max(0.9, r * 0.16) && along < r * 0.62) return P.pupil;
     const d = Math.hypot(dx, dy, dz) / r;
-    return { c: d < 0.45 ? P.eyeHi : d < 0.86 ? P.eye : P.eyeDeep, g: true };
+    const col = d < 0.45 ? P.eyeHi : d < 0.86 ? P.eye : P.eyeDeep;
+    return lit ? { c: col, g: true } : col;
   });
 }
 
@@ -116,6 +126,10 @@ function cycSword(K) {
   // The copper band at the root, a stub of tusk off each side of it for a guard.
   shaft(c, 10, 14, 3.6, (x, y, z, ang) => (z === 14 ? J(P.copperHi, x, y, z, 6102, 0.03) : z === 10 ? J(P.copperLo, x, y, z, 6102, 0.03) : z === 12 && mod(Math.round(ang * 2.5), 3) === 0 ? J(P.copperHi, x, y, z, 6102, 0.02) : giantCopper(x, y, z, 6102)));
   for (const d of [-1, 1]) horn(c, curve((t) => [d * (3 + t * 7), 0, 12 + t * t * 4], 9), 2, 0.6, G_TUSK, { ridges: 2, seed: 6103 });
+  // A knucklebone and a strip of hide swing from the pommel, and teeth are set along the back above the guard.
+  thongBone(c, [3, 0, -9], 6, 6110);
+  for (let k = 0; k < 7; k++) c.set(-3, 1, -9 - k, k === 6 ? P.hideDeep : giantHide(-3, 1, -9 - k, 6111));
+  for (const z of [20, 26, 32]) horn(c, curve((t) => [-3 - t * 4.2, 0, z + t * 3.2], 6), 1.3, 0.4, G_TUSK, { ridges: 1, seed: 6112 + z });
   sweep(c, {
     z0: 15, z1: 94,
     right: (t) => 6.4 * (1 - t ** 2.2) + 0.5,
@@ -144,7 +158,7 @@ function cycSword(K) {
       return J(ring ? P.tuskLo : p.top && p.u < 0.5 ? P.tuskHi : P.tusk, p.x, p.y, p.z, 6106, 0.025);
     },
   });
-  return c.done();
+  return hot(c.done());
 }
 
 /** The Runt's Tusk: a young cyclops's tusk, short and thick, ground to a point, in a collar of copper. */
@@ -153,6 +167,8 @@ export function cycDagger(K) {
   hideGrip(c, -5, 8, 2.1, 6110);
   knuckle(c, [0, 0, -7], 2.5, [1, 0, 0], 6111);
   shaft(c, 8, 11, 3.4, (x, y, z, ang) => (z === 11 ? J(P.copperHi, x, y, z, 6112, 0.03) : z === 8 ? J(P.copperLo, x, y, z, 6112, 0.03) : mod(Math.round(ang * 2.5), 3) === 0 ? J(P.copperHi, x, y, z, 6112, 0.02) : giantCopper(x, y, z, 6112)));
+  // A thong with a small bone at the pommel, and a wrap of sinew above the collar.
+  thongBone(c, [-2, 0, -8], 4, 6118);
   const path = (t) => [5.5 * t ** 2, 0, 11 + t * 40];
   const rad = (t) => lerp(3.3, 1, t ** 0.9);
   tube(c, curve(path, 44), rad, (t, d, x, y, z) => {
@@ -160,11 +176,14 @@ export function cycDagger(K) {
     if (t < 0.08) return J(P.tuskRoot, x, y, z, 6114, 0.03);
     // Two rings of ochre round the root.
     if (d > 0.55 && ((t > 0.13 && t < 0.165) || (t > 0.21 && t < 0.235))) return ochre(x, y, z, 6117);
+    // An eye painted on each side of the root, and a groove cut down the back to let the blood run.
+    if (d > 0.6 && Math.abs(y + 0.5) > rad(t) * 0.55) { const de = Math.hypot((t - 0.34) * 40, x + 0.5 - path(t)[0]); if (de < 0.9) return P.pupil; if (Math.abs(de - 2.3) < 0.6) return ochre(x, y, z, 6119); }
+    if (d > 0.6 && t > 0.45 && t < 0.8 && x + 0.5 < path(t)[0] - rad(t) * 0.55 && Math.abs(y + 0.5) < 0.8) return J(P.tuskRoot, x, y, z, 6119, 0.02);
     // Ground flat along the inside of the curve, growth rings across the back.
     if (x + 0.5 > path(t)[0] + rad(t) * 0.5) return J(P.tuskHi, x, y, z, 6115, 0.02);
     return J(Math.floor(t * 16) % 4 === 0 ? P.tuskLo : P.tusk, x, y, z, 6116, 0.025);
   });
-  return c.done();
+  return hot(c.done());
 }
 
 /** The knucklebone maul head at height Z0, s times life size: the bone lashed crosswise, a tusk through its crown. */
@@ -199,6 +218,12 @@ function knuckleHead(c, Z0, s, seed) {
     return giantBone(q.x, q.y, q.z, seed + 3);
   });
   horn(c, curve((t) => [0, 0, Z0 + R * 0.5 + t * R * 1.1], R * 1.2), 2.4 * s, 0.6, G_TUSK, { ridges: 3, seed: seed + 4 });
+  // A smaller tusk leans out of each lobe beside it, and copper nails ring both striking ends.
+  for (const d of [-1, 1]) horn(c, curve((t) => [d * (R * 0.75 + t * R * 0.55), 0, Z0 + R * 0.7 + t * R * 0.75], R), 1.7 * s, 0.5, G_TUSK, { ridges: 2, seed: seed + 7 });
+  for (const d of [-1, 1]) for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + 0.5;
+    bead(c, Math.round(d * R * 1.62), Math.round(Math.cos(a) * R * 0.62), Math.round(Z0 + Math.sin(a) * R * 0.62), 1.1 * s, P.copperHi);
+  }
 }
 
 function cycHammer(K) {
@@ -209,7 +234,7 @@ function cycHammer(K) {
   copperBand(c, 30, 2, 2, 6123);
   paintRings(c, [16, 18, 26], 2, 6125);
   knuckleHead(c, 46, 1, 6124);
-  return c.done();
+  return hot(c.done());
 }
 
 function cycHammerTwo(K) {
@@ -222,7 +247,7 @@ function cycHammerTwo(K) {
   knuckleHead(c, 84, 1.45, 6134);
   // Strips of hide hang from the lashing.
   for (const [x, l] of [[-3, 12], [3, 9], [0, 14]]) for (let k = 0; k < l; k++) c.set(x, 4 + (k > 3 ? 1 : 0), 70 - k, giantHide(x, 4, 70 - k, 6135));
-  return { ...c.done(), size: K.WEAPON_SIZE * 0.85 };
+  return { ...hot(c.done()), size: K.WEAPON_SIZE * 0.85 };
 }
 
 /** The Hearthwatch Staff: two tusks cradle an amber eye in a ring of knucklebones. */
@@ -245,7 +270,13 @@ function cycStaff(K) {
   paintRings(c, [SHAFT.grip1 + 8, SHAFT.grip1 + 10, SHAFT.grip1 + 18, SHAFT.collar - 12, SHAFT.collar - 10], 2.1, 6155);
   thongBone(c, [-4, 0, SHAFT.collar - 1], 7, 6156);
   thongBone(c, [3, 0, SHAFT.collar - 1], 4, 6157);
-  return c.done();
+  // A claw of copper under the eye, lashes of ochre painted on the tusks, and a point of tusk on the foot.
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+    tube(c, curve((t) => [Math.cos(a) * (3 + Math.sin(t * Math.PI * 0.5) * 3.6), Math.sin(a) * (3 + Math.sin(t * Math.PI * 0.5) * 2.2), SHAFT.head + 2 + t * 7], 9), 0.9, (t, d, x, y, z) => (t > 0.75 ? J(P.copperHi, x, y, z, 6158, 0.03) : giantCopper(x, y, z, 6158)));
+  }
+  horn(c, curve((t) => [0, 0, SHAFT.foot - 4 - t * 8], 9), 1.8, 0.4, G_TUSK, { ridges: 2, seed: 6159 });
+  return hot(c.done());
 }
 
 /** The Tuskhorn Longbow: two tusks joined root to root. */
@@ -271,6 +302,9 @@ function cycBow(K) {
         // A knucklebone hangs from each tip on a thong.
         for (let k = 1; k <= 4; k++) c.set(0, dir * (L - 2), z + 2 + k, P.sinew);
         knuckle(c, [0, dir * (L - 2), z + 8], 1.6, [0, 1, 0], 6165);
+        // Spurs of tusk stand off the back of each limb, and an amber bead is set either side of the grip.
+        for (const [at, l] of [[18, 6], [27, 4.5]]) horn(c, curve((t) => [0, dir * (at + t * 2.5), limbZ(at / L) - 1 - t * l], l + 2), 1.5, 0.4, G_TUSK, { ridges: 2, seed: 6169 + at });
+        bead(c, 0, dir * 10, limbZ(10 / L) + 3, 1.5, P.eye);
       }
     },
     string: { color: P.sinew, glow: false },
@@ -315,11 +349,23 @@ export function urgothClubVoxels(K) {
     if (i % 3 === 0) bead(c, Math.round(p[0]), Math.round(p[1]), Math.round(p[2]), 1.9, i % 2 ? P.rockHi : P.rock);
     else knuckle(c, p, 1.7, [-Math.sin(a), Math.cos(a), 0], 6208 + i);
   }
+  // A ball of amber cut as the hearth's eye (it does not burn), set in the wood on both broad sides in a ring of copper nails.
+  for (const d of [-1, 1]) {
+    const ez = Math.round(lerp(Z0, Z1, 0.62));
+    const er = rad(0.62) - 1.2;
+    amberEye(c, [0, d * er, ez], 3.6, 'y', false);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      bead(c, Math.round(Math.cos(a) * 5.2), Math.round(d * (er + 0.6 - Math.abs(Math.cos(a)) * 1.6)), Math.round(ez + Math.sin(a) * 5.2), 1.0, P.copperHi);
+    }
+  }
+  // Strips of hide and a knucklebone hang from the lowest band.
+  for (const [x, y, l] of [[-5, 2, 10], [4, -4, 8], [5, 3, 13]]) for (let k = 0; k < l; k++) c.set(x, y, Z0 + 12 - k, k === l - 1 ? P.hideDeep : giantHide(x, y, Z0 + 12 - k, 6232));
   // The roots were torn off at the crown: three stubs of them still stand.
   for (const [a, l] of [[0.4, 9], [2.6, 7], [4.5, 10]]) tube(c, curve((t) => [Math.cos(a) * (6 + t * 5), Math.sin(a) * (6 + t * 5), Z1 + t * l], l + 4), (t) => lerp(2.6, 0.8, t), (t, d, x, y, z) => J(t > 0.8 ? P.woodHi : P.bark, x, y, z, 6230, 0.05));
   // A tusk driven clean through below the crown.
   horn(c, curve((t) => [-25 + t * 55, 0, Z1 - 22 + Math.sin(t * Math.PI) * 4 + t * 8], 58), 3.4, 0.7, G_TUSK, { ridges: 6, seed: 6231 });
-  return { ...c.done(), size: K.WEAPON_SIZE * 0.78 };
+  return { ...hot(c.done()), size: K.WEAPON_SIZE * 0.78 };
 }
 
 /** Brakk's Herding Hook: an ash pole with a great iron hook honed along the inside, a bone and a bell under it. */
@@ -342,7 +388,13 @@ export function brakkHookVoxels(K) {
   paintRings(c, [12, 14, 44, 46, 60], 2.1, 6312);
   for (const [x, y, l] of [[-3, 1, 9], [2, -3, 7], [2, 2, 11]]) for (let k = 0; k < l; k++) c.set(x, y, 21 - k, k === l - 1 ? P.hideDeep : giantHide(x, y, 21 - k, 6313));
   knuckle(c, [3.5, 0, 88], 1.9, [0, 0, 1], 6311);
-  return { ...c.done(), size: K.WEAPON_SIZE * 0.92 };
+  // A spur of tusk stands off the back of the socket, tufts of fleece are caught in the lashing, and the foot is shod.
+  horn(c, curve((t) => [3 + t * 10, 0, 100 + t * 6], 12), 2.1, 0.5, G_TUSK, { ridges: 3, seed: 6314 });
+  for (const [x, y, z] of [[-3, 2, 93], [2, -3, 97], [3, 2, 105], [-2, -3, 103]]) K.ball(c, x, y, z, 2.1, (xx, yy, zz) => J(hash3(xx, yy, zz, 6315) < 0.3 ? P.boneLo : P.boneHi, xx, yy, zz, 6316, 0.03));
+  shaft(c, -34, -30, 2.6, (x, y, z) => J(z === -30 ? P.ironHi : P.iron, x, y, z, 6317, 0.03));
+  copperBand(c, 40, 2.3, 2, 6318);
+  copperBand(c, 88, 2.4, 2, 6319);
+  return { ...hot(c.done()), size: K.WEAPON_SIZE * 0.92 };
 }
 
 /** Mogra's Seeing-Stone: a standing stone bound to a pole, an eye cut into each face of it in rings that glow. */
@@ -366,12 +418,18 @@ export function mograStoneVoxels(K) {
   });
   // Strips of hide bind the foot of the stone to the pole.
   for (const z of [zc - 17, zc - 12]) sculpt(c, [-10, 10, -5, 5, z, z + 2], (x, y, zz) => Math.min(box3(0, 0, z + 1, 9.2, 4.6, 1.4, 1)(x, y, zz), 9), (q) => (c.has(q.x, q.y, q.z) ? null : (q.x + q.z) % 5 === 0 ? J(P.sinew, q.x, q.y, q.z, 6405, 0.03) : giantHide(q.x, q.y, q.z, 6406)));
+  // A tusk curls up each side of the stone from the binding, and chips of it hang in the air over the broken top.
+  for (const d of [-1, 1]) horn(c, curve((t) => [d * (8 + Math.sin(t * Math.PI * 0.7) * 6.5), 0, zc - 16 + t * 20], 24), 2.4, 0.6, G_TUSK, { ridges: 4, seed: 6410 });
+  for (const [x, y, z, r] of [[-4, 0, zc + 22, 1.9], [3, 1, zc + 26, 1.5], [7, -1, zc + 21, 1.2]]) K.ball(c, x, y, z, r, (xx, yy, zz) => mesaStone(xx, yy, zz, 6411));
+  for (const [x, z] of [[-1, zc + 24], [5, zc + 23], [1, zc + 28]]) c.set(x, 0, z, P.eyeHi, true);
+  copperBand(c, SHAFT.grip0 - 1, 2.3, 2, 6412);
+  paintRings(c, [SHAFT.grip1 + 8, SHAFT.grip1 + 10, SHAFT.grip1 + 16], 2.1, 6413);
   // Two knucklebones swing under it.
   for (const [x, l] of [[-7, 9], [7, 6]]) {
     for (let k = 0; k < l; k++) c.set(x, 0, zc - 19 - k, P.sinew);
     knuckle(c, [x + 0.5, 0, zc - 20 - l], 1.9, [0, 0, 1], 6407 + l);
   }
-  return c.done();
+  return hot(c.done());
 }
 
 /**
@@ -392,6 +450,12 @@ export function urgothEyeVoxels(K, { worn = false } = {}) {
   }
   // A small tusk hangs each side of it, points down.
   for (const d of [-1, 1]) horn(c, curve((t) => [d * (12 + Math.sin(t * Math.PI) * 2.5), 4 - t * 19, 2], 20), 2.3, 0.5, G_TUSK, { ridges: 4, seed: 6502 });
+  // A fringe of teeth under the eye, and rays cut into the copper ring.
+  for (const [x, l] of [[-5, 5], [0, 8], [5, 5]]) horn(c, curve((t) => [x, -9.5 - Math.abs(x) * 0.1 - t * l, 2], l + 2), 1.5, 0.4, G_TUSK, { ridges: 2, seed: 6510 + x });
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2 + 0.26;
+    c.set(Math.cos(a) * 9.5, Math.sin(a) * 9.5, 4, P.copperLo);
+  }
   // The bail.
   for (let i = 0; i < 20; i++) {
     const a = (i / 20) * Math.PI * 2;
@@ -408,8 +472,10 @@ export function urgothEyeVoxels(K, { worn = false } = {}) {
     const q = pts[Math.round((k / 8) * 120) + 1];
     const l = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) || 1;
     knuckle(c, p, 1.9, [(q[0] - p[0]) / l, (q[1] - p[1]) / l, (q[2] - p[2]) / l], 6504 + k);
+    // A bead of copper either side of each bone.
+    for (const o of [-5, 5]) { const b = pts[Math.round((k / 8) * 120) + o]; if (b) bead(c, Math.round(b[0]), Math.round(b[1]), Math.round(b[2]), 1.3, o < 0 ? P.copperHi : P.copper); }
   }
-  return c.done();
+  return hot(c.done());
 }
 
 /* ------------------------------ shield ------------------------------ */
@@ -443,12 +509,18 @@ export function hearthstoneSlabVoxels(K) {
     const a = (i / 10) * Math.PI * 2 + 0.3;
     knuckle(c, [Math.cos(a) * 9.4, 5.2, 1 + Math.sin(a) * 9.4], 1.7, [-Math.sin(a), 0, Math.cos(a)], 6611 + i);
   }
+  // Rays of ochre painted out from the eye, and a copper nail at every corner of the straps.
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2 + 0.1;
+    for (let r = 12.2; r < (i % 2 ? 14.4 : 16.2); r += 0.7) { const x = Math.round(Math.cos(a) * r), z = Math.round(1 + Math.sin(a) * r * 1.1); if (Math.abs(z + 11) > 3 && Math.abs(z - 13) > 3 && Math.abs(x) < 13) c.set(x, 4, z, ochre(x, 4, z, 6630)); }
+  }
+  for (const z of [-11, 13]) for (const x of [-16, -6, 5, 15]) bead(c, x, 5, z, 1.2, P.copperHi);
   // A tusk curving up each flank, banded in copper at the root.
   for (const s of [-1, 1]) {
     const pts = curve((t) => [s * (15 + Math.sin(t * Math.PI) * 5.5), 5.4 + Math.sin(t * Math.PI) * 1.2, 22 - t * 42], 46);
     tube(c, pts, (t) => lerp(3, 0.7, t ** 0.9), (t, d, x, y, z) => (t < 0.12 ? giantCopper(x, y, z, 6621) : J(t > 0.86 ? P.tuskHi : Math.floor(t * 28) % 5 === 0 ? P.tuskLo : P.tusk, x, y, z, 6622, 0.025)));
   }
-  const r = c.done();
+  const r = hot(c.done());
   r.oy += 2;
   return r;
 }
@@ -461,7 +533,7 @@ export function giantWeapons(K) {
     cychammer: () => cycHammer(K),
     cychammer_twohand: () => cycHammerTwo(K),
     cycstaff: () => cycStaff(K),
-    cycbow: () => cycBow(K),
+    cycbow: () => hot(cycBow(K)),
     urgothmaul: () => urgothClubVoxels(K),
     brakkscythe: () => brakkHookVoxels(K),
     mograstaff: () => mograStoneVoxels(K),

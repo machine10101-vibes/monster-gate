@@ -1344,8 +1344,43 @@ ART.magmabow = [
   '................',
 ];
 // The two-handed mauls share the picture of the one-handed ones.
-ART.cychammer_twohand = ART.cychammer;
-ART.magmahammer_twohand = ART.magmahammer;
+// The two-handed mauls: a bigger head on a long haft, held low.
+ART.cychammer_twohand = [
+  '..X....XX....X..',
+  '.XXXXX.UU.XXXXX.',
+  'XXXaXXXUUXXXaXXX',
+  'XXykXXXUOXXXykXX',
+  'XXyyXXaUOaXXyyXX',
+  'aXXXXXaUOaXXXXXa',
+  '.aaaaa.UO.aaaaa.',
+  '.......WW.Q.....',
+  '.......WW.Q.....',
+  '......UU........',
+  '......WW........',
+  '.....bQ.........',
+  '....bQ..........',
+  '...bQ...........',
+  '..XX............',
+  '.XX.............',
+];
+ART.magmahammer_twohand = [
+  'v......vv......v',
+  '.v.dddNddNddd.v.',
+  'vohddNddddNddhov',
+  '.ohhdNdoodNdhho.',
+  '.ohhdNdoodNdhho.',
+  'vohddNddddNddhov',
+  '.v.dddNddNddd.v.',
+  'v..o...dd...o..v',
+  '...h...dd...h...',
+  '......NN........',
+  '......od........',
+  '.....dN.........',
+  '....dN..........',
+  '...dd...........',
+  '..NN............',
+  '.oh.............',
+];
 // Hearth-Oak: the butt of an oak with the bark on, banded in copper, a tusk driven through it.
 ART.urgothmaul = [
   '............BB..',
@@ -2079,6 +2114,44 @@ const DAGGER_ICONS = {
   holydagger: { l: 'w', g: 'l', d: 'c', y: 'y', b: 'Y' },
 };
 for (const [id, map] of Object.entries(DAGGER_ICONS)) ART[id] = recolor(ART.dagger, map);
+// The two giant dens' daggers are drawn as they are sculpted: the Runt's Tusk is a short curved tusk in a copper
+// collar; the Slagtooth is a leaf of black glass with a thread of molten rock down its heart.
+ART.cycdagger = [
+  '............XX..',
+  '...........XXX..',
+  '..........XXXa..',
+  '.........XXXa...',
+  '........XXXa....',
+  '.......XXXa.....',
+  '......XyXa......',
+  '.....XOXa.......',
+  '....UUUa........',
+  '...UOUU.........',
+  '...bQU..........',
+  '..bQ............',
+  '.bQ.............',
+  'XX..............',
+  'X.a.............',
+  '................',
+];
+ART.magmadagger = [
+  '.............v..',
+  '............vv..',
+  '...........vdv..',
+  '..........vohv..',
+  '.........vohdv..',
+  '........vohdv...',
+  '.......vohdv....',
+  '......vohdv.....',
+  '...v.vddv.......',
+  '....NNNv........',
+  '...dNdN.v.......',
+  '..dNd...........',
+  '.dNd............',
+  '.oo.............',
+  'oho.............',
+  '................',
+];
 // The rare weapons of the Sunless Court and the Blackrock Delve, each drawn by hand (src/ui/iconsCourtDelve.js).
 Object.assign(ART, COURT_DELVE_ICONS);
 

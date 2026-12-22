@@ -6637,6 +6637,38 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - User requested merge and publication. Current main advanced after review, so main was merged into the branch with both append-only logs preserved. Pull-request and World 1 verification passed on the combined head.
 - Squash-merged #772 as `b130defe`. This release-note commit triggers the GitHub Pages publication workflow. No World 1 server or database change is required because this release changes client visuals only.
 - Physical phone frame timing remains untested.
+
+## 2026-12-22 — Release: Casindora ground, water, roads and settlements (#770)
+- Request: "Go over everything one more time making visual and detail improvements then merge and publish".
+- PR #770 was brought up to date with main twice (log-only conflicts, both sides kept; roam spots regenerated on the merged tree). CI `test-and-build` and `verify` passed on head `86c5e6d8`. Squash-merged as `dff496f6`.
+- On the merge commit: "Build and publish GitHub Pages" run 51028308529 success; "World 1 production verification" run 51028308617 success.
+- Pages: `gh-pages` `fd5e57e6` has `version.json` `{"build":"601db46"}` (a later main commit that contains `dff496f6`).
+- World 1: Render deploy `dep-dcl5psifngtc73a7vpa0`, started 11:20 UTC, about 2 hours after the merge (the session's worker restarted in between). Until then the live server ran the old roam spots against the new client land. `/healthz` now reports build `601db464857e`, 0 players.
+- No database or edge function change.
+- Not checked after release: monstergate.online itself in a browser, a real device, the browser core loop on the second pass's tree (run on the first pass only).
+- Owner follow-up: AGENTS.md rule proposed in `failures.md` (run the Casindora tests first after changing lake or river shape): waiting for approval, not applied.
+## 2026-12-22 — Budge Nest art
+- Branch codex/budge-nest-art, commit “Detail the Budge Nest and distinguish its giant and green dragons” from 78bfb3f. Client visuals only. Added forked elder horns, cheek spurs, raised snout plates, wing markings, new shell and straw models, moss, alpine flowers and path variations.
+- Compared original and revised Three.js scenes with identical lighting and cameras. Matched all 14 posts, 119 collision circles and every sampled cell height. Green 51902 triangles, Giant 56774. Both new Node tests and two-client server smoke passed. Full build and suite routed to PR CI for the complete checkout. No physical mobile timing or manual quest run. Unpublished pending review.
+- Critic reviewed 12 recent failure entries including the Frozen Throne wolf cost and dwarf face obstruction. Proposal for review only: record triangle counts beside a gameplay-angle and close-up render before committing creature edits. Verify on the next creature by comparing counts and checking facial visibility in both views.
+
+## 2026-12-22 — Giant dens' gear: third visual detail round (armor, trinkets, weapons)
+
+- Request: "Do another round of improvement on the visuals graphics and detail for the armor / trinkets and weapons".
+- Weapons, shields, trinkets, icons (`weaponsGiant.js`, `weaponsMagma.js`, `icons.js`): gold claws, glass hooks, fins, hoops, chains and drips on the cinderkin weapons; extra tusks, copper nails, amber eyes, thongs, fleece and spurs on the cyclops ones; a gold bezel and drops on the Heart, teeth and beads on the Eye, gold claws on the Signet, trim on all three shields; own icons for both two-handed mauls and both daggers.
+- Armor (built by a helper, merged; `armorGiant.js`, `armorMagma.js`, `capes.js`): Herdking Hide has a skull-crown helm with a brow eye and temple tusks, bone-dome pauldrons, pelt collar and back, a tabard kilt and bone knee cops; Cindercrust Plate has a furnace-mask helm with a glass fin and horns, cleaner plates with fire only where placed, lamed pauldrons with glass shards and a designed back; the King's Mantle is three pointed hide panels with a pelt yoke and a larger eye.
+- Fire and burning eyes on this gear and on a hunter wearing either set are drawn past the tone curve (`hot` on the sculpt, `HOT_WEAR` in `humanoid.js`).
+- Verified: `npm run build` ok; `npm test` 2499 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; `node server/scripts/smoke.mjs` ok. Sheets rendered with the game's builders with no page errors: `gear-armor-v3.jpg`, `gear-weapons-v3.jpg` in `agent-logs/giant-dens/`.
+- Not checked: the gear in the running game (forge, bag, vault, inspect, portraits, remote hunters), the new fire colour under the game's own renderer, attack animations, cape against the new back pieces, phones.
+- Not released: pushed to the branch only.
+
+## 2026-12-22 — Release: giant den armor, trinkets and weapons, third detail round (#780)
+
+- Merged #780 (squash 212724b9) into main. "Build and publish GitHub Pages" and "World 1 production verification" on 212724b9: success. monstergate.online `version.json` is `{"build":"212724b"}`.
+- Main merged into the branch first; one conflict in `capes.js` (the Frozen Throne's cape pattern and the hide cape's edge), both kept. After it: `npm run build` ok; `npm test` 2504 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; smoke ok.
+- Seen in the running game (guest hunt, software rendering, `agent-logs/giant-dens/worn.mjs`, picture `worn-v3.jpg`): both sets with sword, shield, necklace and mantle, front and back, and the bag, character sheet and portrait. Fire is orange; no page errors. The first run set the weapon without the level requirement, so the game kept the old sword in hand; the script now puts gear on as the bag does.
+- Deploys: no World 1 deploy, database or edge function change needed (client art only).
+- Not checked: the forge and inspect screens, other weapons in the running game, attack animations, a second hunter's screen, phones.
 ## 2026-12-22 — Rare drops for the Sunless Court and the Blackrock Delve
 - Request: rare drops for the bosses and mini bosses of the dark elf and dark dwarf instances, since they have no monster parts: a full armor set and a full weapon set from each boss, five rare drops from each mini boss, one for each class.
 - Reading taken: each captain (Vael the Shadowguard, Gorrim the Slagmaster) drops five weapons, one per class. Each ruler (Prince Noctyr, King Black Rock) drops five weapons, one per class, and a five-piece armor set (helm, chest, arms, legs, boots) that any class may wear (it asks for Defense, not a class). 20 weapons and 10 armor pieces, found only, never forged. Each piece falls one kill in fifty (`COURT_DELVE_DROP_CHANCE` in `src/data/courtDelveGear.js`; the admin Balance tool can change it).
