@@ -6590,3 +6590,12 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Main merged into the branch at 0e5b3b3 (one log conflict, both sides kept).
 - Verified on the combined code: `npm run build` ok; `npm test` 2494 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; `node server/scripts/smoke.mjs` ok.
 - Not checked: the new gear opened in the running game's forge, bag, vault, inspect and portraits; frame rate on a phone.
+
+## 2026-12-22 — Gate Pass payment window on phones (also character slot and mounts)
+
+- CSS only (src/wallet/membership.css, max-width 600px or max-height 520px); no payment code changed. The Gate Pass, character slot and mount purchases share this window.
+- Landscape: two columns (offer and codes left, payment right). Before, the buy button was below the fold in every state (content 547–758px in a 364px window at 844×390); now it is in view in every state. KLV, CRO, slot and mount fit without scrolling; DASH and open code boxes scroll a little under the pinned buttons.
+- All phones: the token picker sits above the amount, the button row is pinned to the bottom edge, buttons were 11–36px and are 36–44px (at 360px wide the plan rows are 34px), smallest text 7–8px is now 10px, code fields use 16px text so iOS does not zoom.
+- Browser: nine states (KLV quote, both code boxes open, DASH quote, DASH transaction id, CRO, price error, slot, mount, token warhorse) at 390×844, 360×640, 844×390 and 667×375 with stand-in server answers on a bare page with the game's stylesheets: no overlaps, no sideways spill, no page errors. Desktop 1280×800 measured the same before and after for the KLV, codes, CRO, error, slot and mount states.
+- Checks: `npm test` 2495 pass, 0 fail; server tests 316 pass, 0 fail; build ok; smoke ok.
+- Not checked: a real payment or wallet approval, a real phone, the window opened inside the running game.
