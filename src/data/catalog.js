@@ -871,7 +871,7 @@ export const MONSTERS = [
   },
   {
     id: 'cinderthrall', name: 'Cinder Thrall', level: 92, temper: 'Mindless', style: 'Melee', habitat: 'The Emberdeep, the fire halls under the caldera, reached by the monster gate on the west side of Cindereye Camp on the caldera rim of Casindora',
-    desc: 'A man-shape of black crust over molten rock, a head and a half taller than a hunter, with fire showing through every crack and a fist grown into a blade of obsidian. Thralls walk straight at whatever is not burning and cut across it. They hold the three halls on the way to the heart of the mountain.',
+    desc: 'A man-shape of black crust over molten rock, twice a hunter\'s height, with fire showing through every crack and a fist grown into a blade of obsidian. Thralls walk straight at whatever is not burning and cut across it. They hold the three halls on the way to the heart of the mountain.',
   },
   {
     id: 'embercaster', name: 'Ember Caster', level: 94, temper: 'Patient', style: 'Ranged', habitat: 'The back of each hall of the Emberdeep',

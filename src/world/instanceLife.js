@@ -169,6 +169,24 @@ export const INSTANCE_THEMES = {
     wallRate: 0.1, clutterRate: 0.012, hoard: false,
     motes: { style: RISE, color: 0xffb060, density: 0.2, size: 0.07, span: 6, speed: 0.35, additive: true },
   },
+  titanfold: {
+    life: [['bat', 12]], sigil: { r: 3.4, color: 0xffc83a },
+    // The pens, the racks and the King's hearth are the Fold's own: only the foot of its walls is dressed here.
+    rock: [0x5c4e40, 0xa8947a],
+    wall: ['stalag', 'bones', 'rock', 'pebbles'],
+    clutter: ['pebbles', 'bones'],
+    wallRate: 0.12, clutterRate: 0.014, hoard: false,
+    motes: { style: DRIFT, color: 0xffe2b8, density: 0.12, size: 0.1, span: 4, speed: 0.25, additive: true },
+  },
+  emberdeep: {
+    sigil: { r: 3.4, color: 0xff6a12 },
+    // The columns, the vents and the crucible are the deep's own: only the foot of its walls is dressed here.
+    rock: [0x1c1618, 0x54474a],
+    wall: ['stalag', 'rock', 'stalag', 'pebbles'],
+    clutter: ['pebbles'],
+    wallRate: 0.1, clutterRate: 0.01, hoard: false,
+    motes: { style: RISE, color: 0xff9a40, density: 0.3, size: 0.08, span: 6, speed: 0.5, additive: true },
+  },
   deeps: {
     life: [['bat', 16]],
     rock: [0x2a2a30, 0x6c6c78],

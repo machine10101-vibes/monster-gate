@@ -9,6 +9,9 @@ import { buildDarkBlade, buildDarkHexer, buildShadowguard } from './darkElfModel
 import { HEX_BOLT, NOCT } from '../data/darkPrince.js';
 import { EMBER, IRON_BOLT } from '../data/blackRock.js';
 import { buildDarkDwarfAxe, buildDarkDwarfBolt, buildSlagmaster } from './darkDwarfModel.js';
+import { HURLED_ROCK, OGRE } from '../data/cyclopsKing.js';
+import { EMBER_BOLT, MAGMA } from '../data/magmaLord.js';
+import { buildCinderThrall, buildCyclopsBrute, buildCyclopsHurler, buildEmberCaster, buildFlamecaller, buildFurnaceWarden, buildHerdmaster, buildStoneSeer } from './giantModel.js';
 import { monsterDice, monsterEvents } from './monsterDice.js';
 
 /**
@@ -32,6 +35,11 @@ import { monsterDice, monsterEvents } from './monsterDice.js';
  * The dark elves of the Sunless Court fight on the same rig: the Sunless Blade as a corsair, the Shadowguard as
  * the First Mate, and the Sunless Hexer as a gunner whose shot is a bolt of shadow thrown from the left hand.
  *
+ * The giants of the Titan's Fold and the cinderkin of the Emberdeep fight on it too (src/entities/giantModel.js):
+ * the One-Eyed Brute and the Cinder Thrall as corsairs, Brakk the Herdmaster and Skorr the Furnace Warden as the
+ * First Mate, and the One-Eyed Hurler, Mogra the Stone-Seer, the Ember Caster and Ashara the Flamecaller as gunners
+ * whose shot is a boulder or a bolt of fire thrown from the left hand.
+ *
  * Solo, `think` runs them. On World 1 the server runs them and sends `windup` and `attack`, which
  * src/entities/serverAnim.js turns into one of the attacks above; `serverState` then shows the stroke.
  */
@@ -40,14 +48,24 @@ const GHOST = [0x6aff9a, 0xb8ffd0, 0x3ad87a];
 const DEEP = [0x6ae8ff, 0xb8f4ff, 0x3ab8d8];
 const BONES = [0xd9cfb4, 0xe6dcc2, 0xa09474, 0x6aff9a];
 
-export const TYPES = new Set(['pirate', 'cursedpirate', 'corsair', 'drownedpirate', 'gunner', 'firstmate', 'darkelfblade', 'darkelfhexer', 'shadowguard', 'darkdwarfaxe', 'darkdwarfbolt', 'slagmaster']);
-/** Those who stand off and shoot down a marked line: the gunner's pistol, the hexer's bolt of shadow, the arbalest's crossbow. */
-const SHOOTERS = new Set(['gunner', 'darkelfhexer', 'darkdwarfbolt']);
+export const TYPES = new Set(['pirate', 'cursedpirate', 'corsair', 'drownedpirate', 'gunner', 'firstmate', 'darkelfblade', 'darkelfhexer', 'shadowguard', 'darkdwarfaxe', 'darkdwarfbolt', 'slagmaster', 'cyclopsbrute', 'cyclopshurler', 'herdmaster', 'stoneseer', 'cinderthrall', 'embercaster', 'furnacewarden', 'flamecaller']);
+/** Those who stand off and shoot down a marked line: the gunner's pistol, the hexer's bolt of shadow, the arbalest's crossbow, a giant's boulder, a cinderkin's fire. */
+const SHOOTERS = new Set(['gunner', 'darkelfhexer', 'darkdwarfbolt', 'cyclopshurler', 'stoneseer', 'embercaster', 'flamecaller']);
 /** The dark elves: their steel leaves violet light, not gold. */
 const ELVES = new Set(['darkelfblade', 'darkelfhexer', 'shadowguard']);
 /** The dark dwarfs: their iron leaves the light of the forge. */
 const DWARFS = new Set(['darkdwarfaxe', 'darkdwarfbolt', 'slagmaster']);
-const arcTint = (m, color) => (ELVES.has(m.type) ? { color: NOCT.violet, hot: NOCT.violetHi } : DWARFS.has(m.type) ? { color: EMBER.fire, hot: EMBER.fireHi } : { color, hot: 0xffffff });
+/** The one-eyed giants: their clubs leave dust, not light. */
+const GIANTS = new Set(['cyclopsbrute', 'cyclopshurler', 'herdmaster', 'stoneseer']);
+/** The cinderkin: everything they swing trails fire. */
+const CINDERKIN = new Set(['cinderthrall', 'embercaster', 'furnacewarden', 'flamecaller']);
+const arcTint = (m, color) => (ELVES.has(m.type) ? { color: NOCT.violet, hot: NOCT.violetHi } : DWARFS.has(m.type) ? { color: EMBER.fire, hot: EMBER.fireHi } : GIANTS.has(m.type) ? { color: OGRE.dust, hot: OGRE.rockHi } : CINDERKIN.has(m.type) ? { color: MAGMA.fire, hot: MAGMA.fireHi } : { color, hot: 0xffffff });
+/** What each shooter throws, and the line it marks first. */
+const SHOT = {
+  darkelfhexer: ['hexbolt', HEX_BOLT], darkdwarfbolt: ['ironbolt', IRON_BOLT],
+  cyclopshurler: ['hurledrock', HURLED_ROCK], stoneseer: ['seeingstone', HURLED_ROCK],
+  embercaster: ['emberbolt', EMBER_BOLT], flamecaller: ['sunbolt', EMBER_BOLT],
+};
 
 export const DEFS = {
   pirate: { name: 'Pirate', hp: 70, radius: 0.6, speed: 3.0, dmg: 4, gold: [20, 40], aggro: 14, build: buildPirate },
@@ -63,6 +81,14 @@ export const DEFS = {
   darkdwarfaxe: { name: 'Blackrock Ironbreaker', hp: 560, radius: 0.7, speed: 3.2, dmg: 8, gold: [115, 170], aggro: 15, build: buildDarkDwarfAxe },
   darkdwarfbolt: { name: 'Blackrock Arbalest', hp: 420, radius: 0.68, speed: 3.0, dmg: 9, gold: [125, 180], aggro: 16, build: buildDarkDwarfBolt },
   slagmaster: { name: 'Gorrim, the Slagmaster', hp: 1900, radius: 0.95, speed: 3.1, dmg: 12, gold: [500, 700], aggro: 17, build: buildSlagmaster },
+  cyclopsbrute: { name: 'One-Eyed Brute', hp: 680, radius: 1.25, speed: 3.3, dmg: 9, gold: [140, 200], aggro: 16, build: buildCyclopsBrute },
+  cyclopshurler: { name: 'One-Eyed Hurler', hp: 520, radius: 1.1, speed: 3.0, dmg: 10, gold: [150, 210], aggro: 17, build: buildCyclopsHurler },
+  herdmaster: { name: 'Brakk, the Herdmaster', hp: 2200, radius: 1.6, speed: 3.4, dmg: 13, gold: [600, 820], aggro: 18, build: buildHerdmaster },
+  stoneseer: { name: 'Mogra, the Stone-Seer', hp: 2400, radius: 1.45, speed: 3.0, dmg: 13, gold: [640, 860], aggro: 19, build: buildStoneSeer },
+  cinderthrall: { name: 'Cinder Thrall', hp: 780, radius: 1.05, speed: 3.4, dmg: 10, gold: [165, 230], aggro: 16, build: buildCinderThrall },
+  embercaster: { name: 'Ember Caster', hp: 600, radius: 0.95, speed: 3.0, dmg: 11, gold: [175, 240], aggro: 17, build: buildEmberCaster },
+  furnacewarden: { name: 'Skorr, the Furnace Warden', hp: 2600, radius: 1.55, speed: 3.3, dmg: 14, gold: [700, 940], aggro: 18, build: buildFurnaceWarden },
+  flamecaller: { name: 'Ashara, the Flamecaller', hp: 2800, radius: 1.2, speed: 3.0, dmg: 14, gold: [740, 980], aggro: 19, build: buildFlamecaller },
 };
 
 export const FX = {
@@ -107,6 +133,16 @@ FX.shadowguard = { ...FX.pirate, spark: [0xf0e4ff, 0x9c6aff, 0xffffff], burst: [
 FX.darkdwarfaxe = { ...FX.pirate, spark: [0xffe8b0, 0xff7a1a, 0xffffff], burst: [0x2a2727, 0x54565e, 0xff7a1a], death: [0x232020, 0x54565e, 0xff7a1a, 0xffffff], tele: 0xff7a1a, plateY: 1.95 };
 FX.darkdwarfbolt = { ...FX.pirate, spark: [0xffe8b0, 0xff7a1a, 0xffffff], burst: [0x3c3026, 0x54565e, 0xff7a1a], death: [0x332820, 0x54565e, 0xff7a1a, 0xffffff], tele: 0xff7a1a, plateY: 1.9 };
 FX.slagmaster = { ...FX.pirate, spark: [0xffe8b0, 0xff7a1a, 0xffffff], burst: [0x201d1d, 0x80592a, 0xff962e], death: [0x1a1717, 0x80592a, 0xff7a1a, 0xffffff], tele: 0xff7a1a, plateY: 2.5, heavy: true };
+const DUST_FX = { spark: [0xf2e6cc, OGRE.dust, 0xffffff], tele: 0xffb347 };
+FX.cyclopsbrute = { ...FX.pirate, ...DUST_FX, burst: [OGRE.skin, OGRE.hide, OGRE.bone], death: [OGRE.skinDeep, OGRE.hide, OGRE.bone, 0xffffff], plateY: 4.75, heavy: true };
+FX.cyclopshurler = { ...FX.pirate, ...DUST_FX, burst: [OGRE.skin, OGRE.rock, OGRE.bone], death: [OGRE.skinDeep, OGRE.rock, OGRE.bone, 0xffffff], plateY: 4.45, heavy: true };
+FX.herdmaster = { ...FX.pirate, ...DUST_FX, burst: [OGRE.skin, OGRE.bone, 0xf0e8d0], death: [OGRE.skinDeep, OGRE.bone, 0xf0e8d0, 0xffffff], plateY: 6.3, heavy: true };
+FX.stoneseer = { ...FX.pirate, spark: [OGRE.eyeHi, OGRE.eye, 0xffffff], burst: [OGRE.rock, OGRE.rockHi, OGRE.eye], death: [OGRE.rockDeep, OGRE.rock, OGRE.eye, 0xffffff], tele: OGRE.eye, plateY: 5.8, heavy: true };
+const FIRE_FX = { spark: [MAGMA.white, MAGMA.fire, 0xffffff], tele: MAGMA.fire };
+FX.cinderthrall = { ...FX.pirate, ...FIRE_FX, burst: [MAGMA.crust, MAGMA.crustHi, MAGMA.fire], death: [MAGMA.crustDeep, MAGMA.crustHi, MAGMA.fire, MAGMA.fireHi], plateY: 4.1, heavy: true };
+FX.embercaster = { ...FX.pirate, ...FIRE_FX, burst: [MAGMA.crust, MAGMA.fire, MAGMA.fireHi], death: [MAGMA.crustDeep, MAGMA.fire, MAGMA.fireHi, MAGMA.white], plateY: 4.25, heavy: true };
+FX.furnacewarden = { ...FX.pirate, ...FIRE_FX, burst: [MAGMA.crust, 0x54565e, MAGMA.fire], death: [MAGMA.crustDeep, 0x54565e, MAGMA.fire, MAGMA.fireHi], plateY: 6.4, heavy: true };
+FX.flamecaller = { ...FX.pirate, ...FIRE_FX, burst: [MAGMA.ash, MAGMA.fire, MAGMA.white], death: [MAGMA.ash, MAGMA.fire, MAGMA.fireHi, MAGMA.white], plateY: 6.0, heavy: true };
 FX.drownedpirate = {
   ...FX.cursedpirate,
   spark: [0xd0f6ff, 0x6ae8ff, 0xffffff],
@@ -427,17 +463,34 @@ function firePistol(m, ax, ay, az, looksOnly) {
   }
   const hex = m.type === 'darkelfhexer';
   const quarrel = m.type === 'darkdwarfbolt';
-  // The hexer's bolt leaves the knot of shadow in its hand.
-  if (gun && hex) gun.getWorldPosition(at);
+  const rock = GIANTS.has(m.type);
+  const fire = CINDERKIN.has(m.type);
+  // The hexer's bolt leaves the knot of shadow in its hand; a giant's boulder and a cinderkin's fire leave theirs.
+  if (gun && (hex || rock || fire)) gun.getWorldPosition(at);
   const dist = Math.hypot(ax - m.x, az - m.z);
   const T = looksOnly ? Math.max(0.12, felBoltMs(dist) / 1000 - (m.t || 0)) : Math.max(0.12, dist / FEL_BOLT.speed);
   const life = looksOnly ? T : T + (FEL_BOLT.carry + 2) / FEL_BOLT.speed;
-  g.spawnProjectile?.({ owner: 'enemy', kind: hex ? 'hexbolt' : quarrel ? 'ironbolt' : 'pistolshot', x: at.x, y: at.y, z: at.z, vx: (ax - at.x) / T, vy: (ay - at.y) / T, vz: (az - at.z) / T, dmg: looksOnly ? 0 : m.def.dmg, life, r: 0.3, ...(looksOnly ? { cosmetic: true, pierce: true } : {}) });
+  g.spawnProjectile?.({ owner: 'enemy', kind: SHOT[m.type]?.[0] || 'pistolshot', x: at.x, y: at.y, z: at.z, vx: (ax - at.x) / T, vy: (ay - at.y) / T, vz: (az - at.z) / T, dmg: looksOnly ? 0 : m.def.dmg, life, r: 0.3, ...(looksOnly ? { cosmetic: true, pierce: true } : {}) });
   if (hex) {
     g.vfx?.flash?.(at.x, at.y, at.z, NOCT.violet, 2.4, 0.16);
     g.fx.burst(at.x, at.y, at.z, [NOCT.violetHi, NOCT.violet, NOCT.violetDeep, NOCT.shadowHi], 12, 5, 0.09, 0.3, 0, 0.6);
     g.audio.tone(300, 0.3, 'triangle', 0.12, -180);
     g.audio.tone(70, 0.25, 'sawtooth', 0.07, 30);
+    return;
+  }
+  if (rock) {
+    // A thrown boulder: the grunt of the throw and grit off the hand.
+    g.fx.burst(at.x, at.y, at.z, [OGRE.dust, OGRE.rock, OGRE.rockHi], 8, 3.4, 0.1, 0.3, 4, 0.5);
+    if (m.type === 'stoneseer') g.vfx?.flash?.(at.x, at.y, at.z, OGRE.eye, 2.2, 0.16);
+    g.audio.tone(96, 0.24, 'sawtooth', 0.12, -30);
+    g.audio.tone(240, 0.12, 'triangle', 0.08, -160);
+    return;
+  }
+  if (fire) {
+    g.vfx?.flash?.(at.x, at.y, at.z, MAGMA.fire, m.type === 'flamecaller' ? 3.2 : 2.4, 0.16);
+    g.fx.burst(at.x, at.y, at.z, [MAGMA.white, MAGMA.fireHi, MAGMA.fire, MAGMA.fireDeep], 12, 5, 0.09, 0.3, -1, 0.6);
+    g.audio.tone(210, 0.3, 'sawtooth', 0.11, -120);
+    g.audio.tone(60, 0.25, 'triangle', 0.08, 30);
     return;
   }
   if (quarrel) {
@@ -654,7 +707,7 @@ export function serverState(m, next) {
   // The gunner marks the line it is aiming down for as long as it aims, then fires at the point World 1 aimed at.
   if (next === 'windP' && g) {
     try {
-      const mark = m.type === 'darkelfhexer' ? HEX_BOLT : m.type === 'darkdwarfbolt' ? IRON_BOLT : GUNNER_SHOT;
+      const mark = SHOT[m.type]?.[1] || GUNNER_SHOT;
       m.warn('line', mark.markWidth, mark.markLength, Math.max(0.1, PISTOL.wind - (m.t || 0)));
     } catch { /* a screen with no effects yet */ }
     return;
@@ -914,7 +967,8 @@ export function animate(m, dt, ctx) {
     // A pirate's windup shows warm; a dark elf's shows violet; a dark dwarf's the orange of the forge.
     const k = 0.17 + Math.sin(t * 30) * 0.06;
     if (ELVES.has(m.type)) m.model.mat.emissive.setRGB(k * 0.62, k * 0.2, k);
-    else if (DWARFS.has(m.type)) m.model.mat.emissive.setRGB(k * 1.1, k * 0.42, 0.0);
+    else if (DWARFS.has(m.type) || CINDERKIN.has(m.type)) m.model.mat.emissive.setRGB(k * 1.1, k * 0.42, 0.0);
+    else if (m.type === 'stoneseer') m.model.mat.emissive.setRGB(k, k * 0.7, 0.05);
     else m.model.mat.emissive.setRGB(k, 0.1, 0.0);
   }
 

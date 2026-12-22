@@ -155,6 +155,12 @@ function caveMapLabels(cave) {
       ...(cave.rooms || []).filter((r) => r.r > 8).map((r) => ({ name: r.name, x: r.x, z: r.z })),
     ];
   }
+  if (cave.kind === 'titanfold' || cave.kind === 'emberdeep') {
+    return [
+      { name: cave.kind === 'titanfold' ? 'Urgoth, the Cyclops King' : 'Kharzul, the Magma Lord', x: cave.nest.x, z: cave.nest.z - 3 },
+      ...(cave.rooms || []).filter((r) => r.r > 12).map((r) => ({ name: r.name, x: r.x, z: r.z })),
+    ];
+  }
   if (cave.kind === 'sunlesscourt') {
     return [
       { name: 'Prince Noctyr, the Dark Prince', x: cave.nest.x, z: cave.nest.z - 3 },
