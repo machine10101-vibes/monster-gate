@@ -6669,3 +6669,14 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Seen in the running game (guest hunt, software rendering, `agent-logs/giant-dens/worn.mjs`, picture `worn-v3.jpg`): both sets with sword, shield, necklace and mantle, front and back, and the bag, character sheet and portrait. Fire is orange; no page errors. The first run set the weapon without the level requirement, so the game kept the old sword in hand; the script now puts gear on as the bag does.
 - Deploys: no World 1 deploy, database or edge function change needed (client art only).
 - Not checked: the forge and inspect screens, other weapons in the running game, attack animations, a second hunter's screen, phones.
+
+## 2026-12-22 — Mage casts, ranger shots and footwork while fighting
+
+- Branch `claude/confident-gates-ox402l`. Looks only: hit moments, release beats, fire rate, damage and speeds are unchanged, and it all sits in the shared pose code, so other hunters show it too.
+- Footwork: the legs follow the way travelled (`steerLegs`, `gait` in `hunterGait.js`): hips turn part way, sidesteps reach across, backing off runs the stride in reverse. Shooting, basic casts and spells on the move now step instead of sliding. Foot slip as a share of travel, same measure before and after: sidestep 1.48 → 0.71-0.78, backing off 1.88 → 0.43, sidestep while shooting about 1.27 → 0.6. Lowest foot within 5 mm of the floor in the directions rechecked.
+- Hands and weapon travel (`settleWeapon`, `settleFreeHand` in `player.js`): the largest one-frame turn of a staff or wand was 130 degrees, now about 23 (icenova with a staff 28; the wand's third step whirls the whole body and is not counted).
+- Ranger: three different shots each for longbow, shortbow and crossbow (one repeated before); limbs bend, the string hums after the release, the arrow waits for the fingers.
+- Mage: staff and wand chains re-timed so the strike travels; meteor, inferno, ice nova, glacier, stormcall and thunderclap (wand) no longer freeze mid-spell; raised arms float. Howl, marked prey, call wolf and venom burst likewise.
+- Verified: `npm test` run in four parts 2509 pass, 0 fail; `npm run build` ok; server smoke ok. Live key-press loop as ranger and as mage (idle, walk, turn, attack, roll, skill): no page errors. `agent-logs/mage-rogue-anim/two-hunters.mjs` on a local World 1: both hunters' footwork, all three chain steps and the bow bend seen on both screens.
+- Not checked: phones, a real graphics card, quests and village by hand (covered by the test suite only), every one of the 34 skills by eye after the change.
+- Not released: pushed to the branch only.

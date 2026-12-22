@@ -109,7 +109,7 @@ test('the player lets a keyed bow skill work the bow rig', () => {
   const player = src('src/entities/player.js');
   assert.match(player, /const shot = cast && cast\.aim !== undefined && \(fam === 'bow' \|\| fam === 'crossbow'\)/);
   assert.match(player, /this\.placeDrawHand\(bowK, bowStep, drawW\)/);
-  assert.match(player, /this\.updateBowRig\(shot \|\| \(ranged \? k : null\), bowStep, drawW\)/);
+  assert.match(player, /this\.updateBowRig\(shot \|\| \(ranged \? k : null\), bowStep, drawW \* .*, dt\)/);
   assert.match(player, /this\.castAnim === 'disengage'/, 'the backward spring plays its own animation in the air');
 });
 
