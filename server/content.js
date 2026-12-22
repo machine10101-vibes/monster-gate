@@ -31,6 +31,7 @@ import { GRIMTHRESH_DEN, inGrimthreshDen } from '../src/data/grimthreshDen.js';
 import { SOBEKAR_DEN, inSobekarDen } from '../src/data/sobekarDen.js';
 import { PIRATE_COVE, coveGuardId, inPirateCove, pirateCoveFloorAt } from '../src/data/pirateCove.js';
 import { SUNLESS_COURT, courtGuardId, inSunlessCourt, sunlessCourtFloorAt } from '../src/data/sunlessCourt.js';
+import { DELVE_CREW_RESPAWN } from '../src/data/blackRock.js';
 import { TIDE_DEN, inTideDen, tideGuardPosts } from '../src/data/tideDen.js';
 import { darksycleFloorAt, darksycleGuardPosts } from '../src/data/darksycleDen.js';
 import { CAS_DENS, inCasDen, casDenFloor, denPosts, deepMineOres } from '../src/data/casindoraDens.js';
@@ -129,6 +130,11 @@ export const STATS = {
   darkelfhexer: { name: 'Sunless Hexer', level: 70, hp: 390, dmg: 8, speed: 3.3, aggro: 16, respawn: SUNLESS_COURT.crewRespawn },
   shadowguard: { name: 'Vael, the Shadowguard', level: 105, hp: 1700, dmg: 11, speed: 3.5, aggro: 17, respawn: SUNLESS_COURT.crewRespawn },
   darkprince: { name: 'Prince Noctyr, the Dark Prince', level: 160, hp: 3600, dmg: 14, speed: 3.4, aggro: 30, respawn: 120 },
+  // The Blackrock Delve, through the Sundered Door in the cliff beside the King's Road below Durnhal Hold.
+  darkdwarfaxe: { name: 'Blackrock Ironbreaker', level: 72, hp: 560, dmg: 8, speed: 3.2, aggro: 15, respawn: DELVE_CREW_RESPAWN },
+  darkdwarfbolt: { name: 'Blackrock Arbalest', level: 74, hp: 420, dmg: 9, speed: 3.0, aggro: 16, respawn: DELVE_CREW_RESPAWN },
+  slagmaster: { name: 'Gorrim, the Slagmaster', level: 115, hp: 1900, dmg: 12, speed: 3.1, aggro: 17, respawn: DELVE_CREW_RESPAWN },
+  blackrockking: { name: 'Black Rock, the Dark Dwarf King', level: 180, hp: 4000, dmg: 15, speed: 3.0, aggro: 30, respawn: 120 },
 };
 
 /** Rocks whose wait is a range: World 1 picks from `respawn` to this many seconds each time one is mined (dragonite 3-5 min). */
@@ -494,9 +500,14 @@ export function createMonsters() {
   for (const [region, posts] of Object.entries(OVERWORLD_POSTS)) {
     posts.forEach(([type, x, z, y], i) => list.push(monster(`wild_${region}_${type}_${i}`, type, x, z, y, zoneAt(x, z))));
   }
-  // Casindora's instances: the Durnhal Deeps, the Falenstine Sewers and the Copperhold Deep Mine (src/data/casindoraDens.js).
+  // Casindora's instances: the Durnhal Deeps, the Falenstine Sewers, the Copperhold Deep Mine and the Blackrock
+  // Delve (src/data/casindoraDens.js). Where a den groups its posts, a group falls and returns together.
   for (const den of Object.values(CAS_DENS)) {
-    denPosts(den).forEach((p, i) => list.push(monster(`${den.kind}_${p.type}_${i}`, p.type, p.x, p.z, casDenFloor(den, p.x, p.z), 'cave')));
+    denPosts(den).forEach((p, i) => {
+      const m = monster(`${den.kind}_${p.type}_${i}`, p.type, p.x, p.z, casDenFloor(den, p.x, p.z), 'cave');
+      if (p.crew) m.crew = `${den.kind}${p.crew}`;
+      list.push(m);
+    });
   }
   for (const m of list) withRoam(m);
   return list;

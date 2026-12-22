@@ -19,7 +19,7 @@ export function areaIsolated(zone) {
 /** Monsters that keep their attack through a hit (solo: Monster.takeHit heavy types). */
 /** How long the fallen of a crew wait for a fight that was abandoned before they return anyway. */
 const CREW_STALE_MS = 240000;
-const HEAVY = new Set(['budgedragon', 'giantbudgedragon', 'varkarn', 'tuskbeetle', 'morrowgaunt', 'gloamhound', 'bellwarden', 'shellscuttler', 'velthra', 'thornling', 'skyrend', 'stormfledgling', 'quagmaw', 'bogling', 'grimthresh', 'strawling', 'sobekar', 'sickleraptor', 'pirateking', 'drownedpirate', 'firstmate', 'darkprince', 'shadowguard', 'lavabudgedragon', 'darksycledragon', 'volcanum', 'snowyeti', 'yetiking', 'giantsnowwolf', 'demonknight', 'holyknight', 'keepwarden', 'trex', 'sandworm']);
+const HEAVY = new Set(['budgedragon', 'giantbudgedragon', 'varkarn', 'tuskbeetle', 'morrowgaunt', 'gloamhound', 'bellwarden', 'shellscuttler', 'velthra', 'thornling', 'skyrend', 'stormfledgling', 'quagmaw', 'bogling', 'grimthresh', 'strawling', 'sobekar', 'sickleraptor', 'pirateking', 'drownedpirate', 'firstmate', 'darkprince', 'shadowguard', 'blackrockking', 'slagmaster', 'lavabudgedragon', 'darksycledragon', 'volcanum', 'snowyeti', 'yetiking', 'giantsnowwolf', 'demonknight', 'holyknight', 'keepwarden', 'trex', 'sandworm']);
 
 function distance(a, b) { return Math.hypot((a.x || 0) - (b.x || 0), (a.z || 0) - (b.z || 0)); }
 function orderedMembers(party, players, zone, runId = null) {

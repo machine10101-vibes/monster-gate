@@ -149,6 +149,12 @@ function caveMapLabels(cave) {
       { name: 'Blacktide Cove', x: cave.origin.x + cave.w / 2, z: cave.origin.z + cave.d * 0.9, city: true },
     ];
   }
+  if (cave.kind === 'blackdelve') {
+    return [
+      { name: 'Black Rock, the Dark Dwarf King', x: cave.nest.x, z: cave.nest.z - 3 },
+      ...(cave.rooms || []).filter((r) => r.r > 8).map((r) => ({ name: r.name, x: r.x, z: r.z })),
+    ];
+  }
   if (cave.kind === 'sunlesscourt') {
     return [
       { name: 'Prince Noctyr, the Dark Prince', x: cave.nest.x, z: cave.nest.z - 3 },

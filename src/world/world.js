@@ -29,6 +29,7 @@ import { buildPirateCove, placeCoveGate } from './pirateCove.js';
 import { buildSunlessCourt, placeSunlessGate } from './sunlessCourt.js';
 import { buildTideDen } from './tideDen.js';
 import { buildCasindoraDens } from './casindoraDens.js';
+import { CAS_DENS } from '../data/casindoraDens.js';
 import { attachInstanceLife } from './instanceLife.js';
 import { buildFishingVillage } from './fishingVillage.js';
 import { buildFishingCharterDen } from './fishingCharterDen.js';
@@ -616,12 +617,14 @@ export class World {
     this.pirateCove = buildPirateCove(this);
     this.sunlessCourt = buildSunlessCourt(this);
     this.tideDen = buildTideDen(this);
-    // Casindora's three underground instances: the Durnhal Deeps, the Falenstine Sewers and the Copperhold Deep Mine.
+    // Casindora's underground instances: the Durnhal Deeps, the Falenstine Sewers, the Copperhold Deep Mine and
+    // the Blackrock Delve.
     const cas = buildCasindoraDens(this);
     this.durnhalDeeps = cas.deeps;
     this.falenstineSewers = cas.sewers;
     this.deepMine = cas.mine;
-    this.casDens = [cas.deeps, cas.sewers, cas.mine];
+    this.blackrockDelve = cas.blackrock;
+    this.casDens = [cas.deeps, cas.sewers, cas.mine, cas.blackrock];
     // The mine's ore are World 1 nodes: registered now so node states reach them before anyone goes down.
     cas.mine.registerNodes();
     this.fishingCharter = buildFishingCharterDen(this);
@@ -639,6 +642,7 @@ export class World {
     this.placeBelfryGate();
     this.placeAerieGate();
     this.placeSheafGate();
+    this.placeDelveGate();
     // Every den's decor and moving air, in its own theme (built the first time the den is shown).
     this.instanceLife = attachInstanceLife(this);
     // Both dens are the 'cave' realm; `den` is the one the hunter is in.
@@ -2184,6 +2188,22 @@ export class World {
     if (!this.quagmawDen || !this.lands?.some((l) => l.kind === 'falenstine')) return;
     this.buildGroundY = QUAGMAW_DEN.outer.y;
     placeFenGate(this);
+    this.buildGroundY = null;
+  }
+
+  /**
+   * The Sundered Door: the rune gate against the cliff in the bay beside the King's Road, just below Durnhal Hold.
+   * It is the way down into the Blackrock Delve, the dark dwarfs' halls (src/world/blackrockDelve.js).
+   */
+  placeDelveGate() {
+    if (!this.blackrockDelve || !this.lands?.some((l) => l.kind === 'falenstine')) return;
+    const g = this.blackrockDelve.outerGate;
+    const y = CAS_DENS.blackrock.outer.y;
+    this.buildGroundY = y;
+    placeRuneGate(this, { name: 'blackrock-gate', x: g.x, z: g.z, y, yaw: g.yaw });
+    // Nobody walks through the gate's opening and out of its back, into the cliff.
+    for (let d = -4.6; d <= 4.61; d += 1.15) this.circle(g.x - Math.sin(g.yaw) * 2.9 + Math.cos(g.yaw) * d, g.z - Math.cos(g.yaw) * 2.9 - Math.sin(g.yaw) * d, 0.9);
+    this.lightSpots.push({ x: g.x + 2.6, y: y + 2.6, z: g.z, color: 0xff7a1a });
     this.buildGroundY = null;
   }
 

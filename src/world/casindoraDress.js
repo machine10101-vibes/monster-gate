@@ -420,6 +420,23 @@ function dressPad(p, o) {
       });
       break;
     }
+    case 'blackrock-door': {
+      // The Sundered Door: the rune gate stands against the cliff at the back of the bay (src/world/world.js
+      // placeDelveGate). Round it, what is left of the dwarfs' ward on the old door: a pillar either side, rune
+      // stones, the broken slabs, and the watch Durnhal keeps on it from the road.
+      const back = lx - hw + 1.4;
+      for (const s of [-1, 1]) {
+        solid(C.pillar, back + 0.6, lz + s * 5.6, 0, 0.8, 1);
+        solid(C.brazier, back + 4.5, lz + s * 4.6, 0, 1, 0.5);
+        solid(C.runeStones[(s + 1) / 2], back + 7.5, lz + s * 5.4, s * 0.5, 1, 0.8);
+      }
+      solid(C.blocks, back + 2.6, lz - 4.2, 0.7, 0.9, 1);
+      solid(C.blocks, back + 3.4, lz + 5.6, 2.1, 0.7, 0.9);
+      solid(C.timber, lx + hw - 3, lz - hd + 2.2, 0.3, 1, 1);
+      solid(C.blocks, lx + hw - 3.5, lz + hd - 2, 1.2, 0.8, 0.9);
+      if (C.waymark) solid(C.waymark, lx + hw - 1.2, lz + 2.8, -Math.PI / 2, 1, 0.5);
+      break;
+    }
     case 'durnhal-quarry':
       for (let k = 0; k < 6; k++) {
         const x = lx + (hash2(k, 1, 77) - 0.5) * hw * 1.4;

@@ -1,0 +1,740 @@
+{
+ "serverMonsters": 24,
+ "steps": [
+  {
+   "name": "road-to-door",
+   "steps": 8,
+   "road": {
+    "x": 2321.2,
+    "y": 18.6,
+    "water": false,
+    "ok": true,
+    "free": true,
+    "server": 2321.2
+   },
+   "door": {
+    "x": 2307.2,
+    "y": 19,
+    "water": false,
+    "ok": true,
+    "free": true,
+    "server": 2307.2
+   },
+   "heights": [
+    18.6,
+    19
+   ],
+   "errs": []
+  },
+  {
+   "name": "seen-from-the-road",
+   "bea": {
+    "x": 2309.2,
+    "y": 19
+   }
+  },
+  {
+   "name": "at-gate",
+   "ann": {
+    "x": 2306.1679999999997,
+    "y": 19,
+    "z": -185.47199999999998,
+    "zone": "Oakhollow"
+   },
+   "bea": {
+    "x": 2307.6679999999997,
+    "z": -183.97199999999998
+   }
+  },
+  {
+   "name": "entered-Anndelve",
+   "client": {
+    "realm": "cave",
+    "x": 2615,
+    "z": 1441
+   },
+   "server": {
+    "x": 2615,
+    "z": 1441,
+    "zone": "cave"
+   },
+   "errs": []
+  },
+  {
+   "name": "entered-Beadelve",
+   "client": {
+    "realm": "cave",
+    "x": 2615,
+    "z": 1441
+   },
+   "server": {
+    "x": 2615,
+    "z": 1441,
+    "zone": "cave"
+   },
+   "errs": []
+  },
+  {
+   "name": "crew",
+   "ann": {
+    "darkdwarfaxe": 10,
+    "darkdwarfbolt": 5
+   },
+   "bea": {
+    "darkdwarfaxe": 10,
+    "darkdwarfbolt": 5
+   },
+   "serverSendsEach": [
+    15,
+    15
+   ],
+   "inTheDelve": {
+    "darkdwarfaxe": 14,
+    "darkdwarfbolt": 8,
+    "slagmaster": 1,
+    "blackrockking": 1
+   }
+  },
+  {
+   "name": "crew-apart",
+   "maxMetres": 0
+  },
+  {
+   "name": "wards-on-arrival",
+   "ward": "The Outer Watch",
+   "server": {
+    "standing": 7
+   },
+   "ann": {
+    "crew": 1,
+    "shut": true,
+    "left": 7,
+    "drawn": 1
+   },
+   "bea": {
+    "crew": 1,
+    "shut": true,
+    "left": 7,
+    "drawn": 1
+   }
+  },
+  {
+   "name": "wards-all",
+   "ann": [
+    "1:shut",
+    "2:shut",
+    "3:shut"
+   ],
+   "bea": [
+    "1:shut",
+    "2:shut",
+    "3:shut"
+   ]
+  },
+  {
+   "name": "ward-holds",
+   "screen": -0.7,
+   "server": -0.7
+  },
+  {
+   "name": "axe-strokes",
+   "id": "blackdelve_darkdwarfaxe_0",
+   "ann": [
+    "recover",
+    "idle",
+    "windS",
+    "strikeS",
+    "chase"
+   ],
+   "bea": [
+    "recover",
+    "idle",
+    "chase",
+    "windS",
+    "strikeS"
+   ]
+  },
+  {
+   "name": "arbalest-bolts",
+   "id": "blackdelve_darkdwarfbolt_3",
+   "ann": [
+    "windP",
+    "strikeP",
+    "recover",
+    "chase"
+   ],
+   "bea": [
+    "windP",
+    "strikeP",
+    "recover",
+    "chase"
+   ],
+   "boltsDrawn": [
+    14,
+    14
+   ],
+   "landedOnAnn": 7,
+   "gap": 7
+  },
+  {
+   "name": "ward-one-left",
+   "ward": "The Outer Watch",
+   "server": {
+    "standing": 1
+   },
+   "ann": {
+    "crew": 1,
+    "shut": true,
+    "left": 1,
+    "drawn": 1
+   },
+   "bea": {
+    "crew": 1,
+    "shut": true,
+    "left": 1,
+    "drawn": 1
+   }
+  },
+  {
+   "name": "ward-fallen",
+   "ward": "The Outer Watch",
+   "server": {
+    "standing": 0
+   },
+   "ann": {
+    "crew": 1,
+    "shut": false,
+    "left": 0,
+    "drawn": 0.22
+   },
+   "bea": {
+    "crew": 1,
+    "shut": false,
+    "left": 0,
+    "drawn": 0.18
+   }
+  },
+  {
+   "name": "ward-passed",
+   "ann": {
+    "screen": 2,
+    "server": 2
+   },
+   "bea": {
+    "screen": 2,
+    "server": 2
+   }
+  },
+  {
+   "name": "ward-2-before",
+   "ward": "The Slag Halls",
+   "server": {
+    "standing": 8
+   },
+   "ann": {
+    "crew": 2,
+    "shut": true,
+    "left": 8,
+    "drawn": 1
+   },
+   "bea": {
+    "crew": 2,
+    "shut": true,
+    "left": 8,
+    "drawn": 1
+   }
+  },
+  {
+   "name": "ward-2-fallen",
+   "ward": "The Slag Halls",
+   "server": {
+    "standing": 0
+   },
+   "ann": {
+    "crew": 2,
+    "shut": false,
+    "left": 0,
+    "drawn": 0.11
+   },
+   "bea": {
+    "crew": 2,
+    "shut": false,
+    "left": 0,
+    "drawn": 0.08
+   }
+  },
+  {
+   "name": "ward-2-passed",
+   "heldBefore": {
+    "screen": -0.7,
+    "server": -0.7
+   },
+   "ann": {
+    "screen": 2,
+    "server": 2
+   },
+   "bea": {
+    "screen": 2,
+    "server": 2
+   }
+  },
+  {
+   "name": "last-veil-before",
+   "ward": "The Underforge",
+   "server": {
+    "standing": 8
+   },
+   "ann": {
+    "crew": 3,
+    "shut": true,
+    "left": 8,
+    "drawn": 1
+   },
+   "bea": {
+    "crew": 3,
+    "shut": true,
+    "left": 8,
+    "drawn": 1
+   }
+  },
+  {
+   "name": "slagmaster-strokes",
+   "id": "blackdelve_slagmaster_15",
+   "ann": [
+    "idle",
+    "chase",
+    "windO",
+    "strikeO",
+    "recover"
+   ],
+   "bea": [
+    "idle",
+    "chase",
+    "windO",
+    "strikeO",
+    "recover"
+   ],
+   "heldBefore": {
+    "screen": -0.7,
+    "server": -0.7
+   }
+  },
+  {
+   "name": "last-veil-fallen",
+   "ward": "The Underforge",
+   "server": {
+    "standing": 0
+   },
+   "ann": {
+    "crew": 3,
+    "shut": false,
+    "left": 0,
+    "drawn": 0.11
+   },
+   "bea": {
+    "crew": 3,
+    "shut": false,
+    "left": 0,
+    "drawn": 0.1
+   }
+  },
+  {
+   "name": "last-veil-passed",
+   "ann": {
+    "screen": 2,
+    "server": 2
+   },
+   "bea": {
+    "screen": 2,
+    "server": 2
+   }
+  },
+  {
+   "name": "king-server",
+   "attacks": [
+    "rushwind",
+    "hammerfallwind",
+    "sweepwind",
+    "hammerfallwind",
+    "sweepwind",
+    "hammerfallwind",
+    "sweepwind",
+    "hammerfallwind",
+    "sweepwind",
+    "hammerfallwind",
+    "sweepwind",
+    "hammerfallwind"
+   ]
+  },
+  {
+   "name": "king-told",
+   "ann": [
+    "rushwind",
+    "hammerfallwind",
+    "sweepwind",
+    "hammerfallwind",
+    "sweepwind",
+    "hammerfallwind",
+    "sweepwind",
+    "hammerfallwind",
+    "sweepwind",
+    "hammerfallwind",
+    "sweepwind",
+    "hammerfallwind"
+   ],
+   "bea": [
+    "rushwind",
+    "hammerfallwind",
+    "sweepwind",
+    "hammerfallwind",
+    "sweepwind",
+    "hammerfallwind",
+    "sweepwind",
+    "hammerfallwind",
+    "sweepwind",
+    "hammerfallwind",
+    "sweepwind",
+    "hammerfallwind"
+   ]
+  },
+  {
+   "name": "king-played",
+   "ann": [
+    "rushwind",
+    "hammerfallwind",
+    "sweepwind",
+    "hammerfallwind",
+    "sweepwind",
+    "hammerfallwind",
+    "sweepwind",
+    "hammerfallwind",
+    "sweepwind",
+    "hammerfallwind",
+    "sweepwind",
+    "hammerfallwind"
+   ],
+   "bea": [
+    "rushwind",
+    "hammerfallwind",
+    "sweepwind",
+    "hammerfallwind",
+    "sweepwind",
+    "hammerfallwind",
+    "sweepwind",
+    "hammerfallwind",
+    "sweepwind",
+    "hammerfallwind",
+    "sweepwind",
+    "hammerfallwind"
+   ]
+  },
+  {
+   "name": "king-place",
+   "ann": {
+    "x": 2615.5,
+    "y": 4,
+    "z": 1261.5
+   },
+   "bea": {
+    "x": 2615.5,
+    "y": 4,
+    "z": 1261.5
+   },
+   "server": {
+    "x": 2615.5,
+    "y": 4,
+    "z": 1261.5
+   },
+   "floorY": 4
+  },
+  {
+   "name": "king-far-server",
+   "attacks": [
+    "fissureswind",
+    "hammerfallwind",
+    "quakewind",
+    "fissureswind",
+    "rushwind",
+    "hammerfallwind",
+    "sweepwind",
+    "fissureswind",
+    "hammerfallwind",
+    "fissureswind",
+    "hammerfallwind",
+    "fissureswind",
+    "hammerfallwind",
+    "fissureswind",
+    "sweepwind",
+    "hammerfallwind",
+    "fissureswind",
+    "sweepwind",
+    "hammerfallwind",
+    "sweepwind",
+    "fissureswind",
+    "sweepwind",
+    "fissureswind",
+    "quakewind",
+    "hammerfallwind",
+    "quakewind",
+    "hammerfallwind",
+    "fissureswind",
+    "boulderwind",
+    "rushwind",
+    "sweepwind",
+    "fissureswind",
+    "hammerfallwind",
+    "sweepwind"
+   ],
+   "kinds": [
+    "fissureswind",
+    "hammerfallwind",
+    "quakewind",
+    "rushwind",
+    "sweepwind",
+    "boulderwind"
+   ]
+  },
+  {
+   "name": "king-far-told",
+   "ann": [
+    "fissureswind",
+    "hammerfallwind",
+    "quakewind",
+    "fissureswind",
+    "rushwind",
+    "hammerfallwind",
+    "sweepwind",
+    "fissureswind",
+    "hammerfallwind",
+    "fissureswind",
+    "hammerfallwind",
+    "fissureswind",
+    "hammerfallwind",
+    "fissureswind",
+    "sweepwind",
+    "hammerfallwind",
+    "fissureswind",
+    "sweepwind",
+    "hammerfallwind",
+    "sweepwind",
+    "fissureswind",
+    "sweepwind",
+    "fissureswind",
+    "quakewind",
+    "hammerfallwind",
+    "quakewind",
+    "hammerfallwind",
+    "fissureswind",
+    "boulderwind",
+    "rushwind",
+    "sweepwind",
+    "fissureswind",
+    "hammerfallwind",
+    "sweepwind"
+   ],
+   "bea": [
+    "fissureswind",
+    "hammerfallwind",
+    "quakewind",
+    "fissureswind",
+    "rushwind",
+    "hammerfallwind",
+    "sweepwind",
+    "fissureswind",
+    "hammerfallwind",
+    "fissureswind",
+    "hammerfallwind",
+    "fissureswind",
+    "hammerfallwind",
+    "fissureswind",
+    "sweepwind",
+    "hammerfallwind",
+    "fissureswind",
+    "sweepwind",
+    "hammerfallwind",
+    "sweepwind",
+    "fissureswind",
+    "sweepwind",
+    "fissureswind",
+    "quakewind",
+    "hammerfallwind",
+    "quakewind",
+    "hammerfallwind",
+    "fissureswind",
+    "boulderwind",
+    "rushwind",
+    "sweepwind",
+    "fissureswind",
+    "hammerfallwind",
+    "sweepwind"
+   ]
+  },
+  {
+   "name": "king-far-played",
+   "ann": [
+    "fissureswind",
+    "hammerfallwind",
+    "quakewind",
+    "fissureswind",
+    "rushwind",
+    "hammerfallwind",
+    "sweepwind",
+    "fissureswind",
+    "hammerfallwind",
+    "fissureswind",
+    "hammerfallwind",
+    "fissureswind",
+    "hammerfallwind",
+    "fissureswind",
+    "sweepwind",
+    "hammerfallwind",
+    "fissureswind",
+    "sweepwind",
+    "hammerfallwind",
+    "sweepwind",
+    "fissureswind",
+    "sweepwind",
+    "fissureswind",
+    "quakewind",
+    "hammerfallwind",
+    "quakewind",
+    "hammerfallwind",
+    "fissureswind",
+    "boulderwind",
+    "rushwind",
+    "sweepwind",
+    "fissureswind",
+    "hammerfallwind",
+    "sweepwind"
+   ],
+   "bea": [
+    "fissureswind",
+    "hammerfallwind",
+    "quakewind",
+    "fissureswind",
+    "rushwind",
+    "hammerfallwind",
+    "sweepwind",
+    "fissureswind",
+    "hammerfallwind",
+    "fissureswind",
+    "hammerfallwind",
+    "fissureswind",
+    "hammerfallwind",
+    "fissureswind",
+    "sweepwind",
+    "hammerfallwind",
+    "fissureswind",
+    "sweepwind",
+    "hammerfallwind",
+    "sweepwind",
+    "fissureswind",
+    "sweepwind",
+    "fissureswind",
+    "quakewind",
+    "hammerfallwind",
+    "quakewind",
+    "hammerfallwind",
+    "fissureswind",
+    "boulderwind",
+    "rushwind",
+    "sweepwind",
+    "fissureswind",
+    "hammerfallwind",
+    "sweepwind"
+   ]
+  },
+  {
+   "name": "king-far-place",
+   "ann": {
+    "x": 2613.7,
+    "y": 4,
+    "z": 1260.6
+   },
+   "bea": {
+    "x": 2613.7,
+    "y": 4,
+    "z": 1260.6
+   },
+   "server": {
+    "x": 2613.7,
+    "z": 1260.6
+   }
+  },
+  {
+   "name": "king-picture",
+   "server": "sweepwind",
+   "ann": "recover",
+   "bea": "recover"
+  },
+  {
+   "name": "crew-returns",
+   "stoodBefore": 7,
+   "standNow": 7,
+   "of": 7
+  },
+  {
+   "name": "ward-stands-again",
+   "ward": "The Outer Watch",
+   "server": {
+    "standing": 7
+   },
+   "ann": {
+    "crew": 1,
+    "shut": true,
+    "left": 7,
+    "drawn": 1
+   },
+   "bea": {
+    "crew": 1,
+    "shut": true,
+    "left": 7,
+    "drawn": 1
+   }
+  },
+  {
+   "name": "ward-one-way",
+   "walkedOutTo": -2.5,
+   "turnedBack": {
+    "screen": -0.7,
+    "server": -0.7
+   }
+  },
+  {
+   "name": "left",
+   "client": {
+    "realm": "over",
+    "x": 2306.2,
+    "z": -185.5,
+    "area": ""
+   },
+   "server": {
+    "x": 2306.2,
+    "z": -185.5,
+    "zone": "Oakhollow"
+   },
+   "errs": []
+  },
+  {
+   "name": "left-on-the-floor-of-the-bay",
+   "y": 19,
+   "water": false,
+   "ok": true
+  },
+  {
+   "name": "blows-landed",
+   "Beadelve<-darkdwarfaxe": 99,
+   "Beadelve<-darkdwarfbolt": 41,
+   "Anndelve<-darkdwarfaxe": 72,
+   "Anndelve<-darkdwarfbolt": 36,
+   "Anndelve<-slagmaster": 14,
+   "Anndelve<-blackrockking": 28,
+   "Beadelve<-blackrockking": 37
+  }
+ ],
+ "problems": [],
+ "logs": {
+  "ann": [],
+  "bea": []
+ }
+}

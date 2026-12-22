@@ -1,8 +1,10 @@
 /**
- * The three underground instances of Casindora, each a map of its own at far-off world coordinates like the other
+ * The underground instances of Casindora, each a map of its own at far-off world coordinates like the other
  * dens: the Durnhal Deeps (a giant cave system under the dwarf mountain, entered through the Gate of Durnhal), the
- * Falenstine Sewers (a giant drain network under the royal city, entered by the stair on the harbour quay) and the
- * Copperhold Deep Mine (galleries under the mining town holding every ore there is, entered by the town's adit).
+ * Falenstine Sewers (a giant drain network under the royal city, entered by the stair on the harbour quay), the
+ * Copperhold Deep Mine (galleries under the mining town holding every ore there is, entered by the town's adit) and
+ * the Blackrock Delve (the dark dwarfs' halls under the mountain's south face, entered by the Sundered Door in the
+ * cliff beside the King's Road, just below Durnhal Hold; its king and its gates are in src/data/blackRock.js).
  *
  * Pure data and plain functions, shared by the client's den builder (src/world/casindoraDens.js), the World 1 server
  * (which spawns the dens' monsters and the mine's ore nodes, and cannot import the world builder) and the tests.
@@ -37,6 +39,14 @@ function sewerDoor() {
   const x = FALENSTINE.ox + SEWER_STAIR.lx;
   const z = FALENSTINE.oz + SEWER_STAIR.lz;
   return { gate: { x, z: z - 0.4, yaw: 0 }, landing: { x, z: z + 5 } };
+}
+
+/** The Sundered Door: in the west wall of the bay cut into the cliff beside the King's Road, facing the road. */
+function blackrockDoor() {
+  const p = padOf('blackrock-door');
+  const back = CAS_ORIGIN.x + (p.u - p.hu) * T + 1;
+  const z = CAS_ORIGIN.z + p.v * T;
+  return { gate: { x: back + 0.4, z, yaw: Math.PI / 2 }, landing: { x: back + 5.2, z }, y: p.level };
 }
 
 export const CAS_DENS = {
@@ -179,8 +189,59 @@ export const CAS_DENS = {
     delay: 45,
     level: 1,
   },
+  blackrock: {
+    kind: 'blackdelve',
+    name: 'The Blackrock Delve',
+    banner: ['Under Mount Durnhal', 'The Blackrock Delve'],
+    area: 'The Sundered Door',
+    areaBanner: ["The King's Road", 'The Sundered Door'],
+    hint: 'The Sundered Door — the dark dwarfs of King Black Rock hold the halls beyond. For hunters of level 65 and up. Walk into the gate to go down.',
+    enterNote: 'Three halls of dark dwarfs lie ahead, each shut by an iron gate that lifts only when every dwarf of that hall is down. King Black Rock waits on his throne beyond them.',
+    theme: 'cave',
+    // East of every other den's map and more than a screen's reach (96) from the nearest, the Sunless Court.
+    ox: 2540,
+    oz: 1200,
+    w: 150,
+    d: 262,
+    wall: 5.2,
+    rooms: [
+      { id: 'door', name: 'The Sundered Door', x: 75, z: 250, r: 6, h: 2.0, dressed: 'blackhall' },
+      { id: 'watch', name: 'The Outer Watch', x: 75, z: 222, r: 14, h: 2.0, dressed: 'blackhall' },
+      { id: 'pens', name: 'The Thrall Pens', x: 34, z: 212, r: 10, h: 2.2, dressed: 'pens' },
+      { id: 'slag', name: 'The Slag Halls', x: 75, z: 168, r: 18, h: 2.6, dressed: 'slag' },
+      { id: 'pit', name: 'The Slag Pit', x: 121, z: 176, r: 12, h: 2.6, lava: 6, dressed: 'magma' },
+      { id: 'forge', name: 'The Underforge', x: 75, z: 112, r: 18, h: 3.2, dressed: 'forge' },
+      { id: 'armoury', name: 'The Armoury', x: 31, z: 104, r: 10, h: 3.2, dressed: 'armoury' },
+      { id: 'throne', name: 'The Black Throne', x: 75, z: 50, r: 24, h: 4.0, dressed: 'throne' },
+      // A lake of fire lies behind the throne: the hall opens straight onto it.
+      { id: 'firelake', name: 'The Lake of Fire', x: 75, z: 16, r: 13, h: 4.0, lava: 9, dressed: 'magma' },
+    ],
+    tunnels: [
+      ['door', 'watch', 3.4], ['watch', 'pens', 3.0], ['watch', 'slag', 3.4], ['slag', 'pit', 3.0],
+      ['slag', 'forge', 3.4], ['forge', 'armoury', 3.0], ['forge', 'throne', 3.6],
+    ],
+    spawn: { x: 75, z: 241 },
+    gate: { x: 75, z: 253.4 },
+    // [type, room, turn, out, garrison]. A garrison (the dwarfs of one hall and its side chamber) falls and
+    // returns together, and its hall's iron gate stands while any of it does (src/data/blackRock.js).
+    posts: [
+      ['darkdwarfaxe', 'watch', 4.0, 0.5, 1], ['darkdwarfaxe', 'watch', 5.4, 0.5, 1], ['darkdwarfaxe', 'watch', 4.7, 0.15, 1],
+      ['darkdwarfbolt', 'watch', 3.5, 0.72, 1], ['darkdwarfbolt', 'watch', 5.9, 0.72, 1],
+      ['darkdwarfaxe', 'pens', 2.6, 0.35, 1], ['darkdwarfaxe', 'pens', 3.8, 0.35, 1],
+      ['darkdwarfaxe', 'slag', 4.0, 0.55, 2], ['darkdwarfaxe', 'slag', 5.4, 0.55, 2], ['darkdwarfaxe', 'slag', 4.7, 0.2, 2], ['darkdwarfaxe', 'slag', 1.6, 0.4, 2],
+      ['darkdwarfbolt', 'slag', 3.3, 0.75, 2], ['darkdwarfbolt', 'slag', 6.1, 0.75, 2],
+      ['darkdwarfaxe', 'pit', 2.6, 0.72, 2], ['darkdwarfbolt', 'pit', 3.8, 0.72, 2],
+      ['slagmaster', 'forge', 4.71, 0.3, 3], ['darkdwarfaxe', 'forge', 3.9, 0.5, 3], ['darkdwarfaxe', 'forge', 5.5, 0.5, 3], ['darkdwarfaxe', 'forge', 1.57, 0.45, 3],
+      ['darkdwarfbolt', 'forge', 3.3, 0.75, 3], ['darkdwarfbolt', 'forge', 6.1, 0.75, 3],
+      ['darkdwarfaxe', 'armoury', 2.7, 0.35, 3], ['darkdwarfbolt', 'armoury', 3.7, 0.35, 3],
+      ['blackrockking', 'throne', 0, 0],
+    ],
+    delay: 150,
+    level: 65,
+  },
 };
 
+CAS_DENS.blackrock.outer = blackrockDoor();
 CAS_DENS.deeps.outer = durnhalDoor();
 CAS_DENS.mine.outer = copperholdDoor();
 CAS_DENS.sewers.outer = sewerDoor();
@@ -362,9 +423,9 @@ export function roomSpot(den, roomId, turn, out) {
   return { x: den.ox + at.x, z: den.oz + at.z };
 }
 
-/** The den's monster posts in world coordinates: { type, x, z, delay }. */
+/** The den's monster posts in world coordinates: { type, x, z, delay }, and `crew` where the den groups them. */
 export function denPosts(den) {
-  return den.posts.map(([type, roomId, turn, out]) => ({ type, ...roomSpot(den, roomId, turn, out), delay: den.delay }));
+  return den.posts.map(([type, roomId, turn, out, crew]) => ({ type, ...roomSpot(den, roomId, turn, out), delay: den.delay, ...(crew ? { crew } : {}) }));
 }
 
 /**

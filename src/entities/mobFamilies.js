@@ -13,6 +13,7 @@ import * as sheaf from './grimthreshFamily.js';
 import * as basin from './sobekarFamily.js';
 import * as cove from './pirateKingAI.js';
 import * as court from './darkPrinceAI.js';
+import * as delve from './blackRockAI.js';
 import * as demons from './demonAI.js';
 
 /**
@@ -26,7 +27,7 @@ import * as demons from './demonAI.js';
  *   animate(m, dt, ctx) -> { rootY, rootX }
  *   dead(m, dt, ctx)
  */
-export const FAMILIES = [beasts, pirates, desert, forest, grandiose, hollow, barrow, belfry, briar, aerie, fen, sheaf, demons, basin, cove, court];
+export const FAMILIES = [beasts, pirates, desert, forest, grandiose, hollow, barrow, belfry, briar, aerie, fen, sheaf, demons, basin, cove, court, delve];
 
 export const FAMILY_BY_TYPE = new Map();
 export const FAMILY_DEFS = {};
