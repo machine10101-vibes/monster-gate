@@ -714,4 +714,101 @@ export const GATE_QUESTS = [
       },
     ],
   },
+  {
+    id: 'blackrockdelve',
+    line: 'gate',
+    giverNpc: 'durnhal_thrain',
+    level: 85,
+    size: 4,
+    name: 'The Dark Dwarf King',
+    series: 'The Sundered Door',
+    kind: 'quest',
+    points: 6,
+    giver: 'King Thrainar',
+    requires: [],
+    minLevel: 65,
+    blurb: 'The door Durnhal walled up nine hundred years ago has been opened from the other side. King Thrainar wants the dark dwarfs behind it broken, and their King with them.',
+    opening:
+      'There is a hammering under the south face of Mount Durnhal that is not Durnhal\'s. The Hold has heard it for a year. Last month the old wall beside the King\'s Road came down from the inside, and a gate stands where it was.',
+    steps: [
+      {
+        id: 'blackrockdelve-ask',
+        kind: 'talk',
+        npc: 'durnhal_thrain',
+        objective: 'Speak with King Thrainar Stonebeard in Durnhal Hold',
+        lines: [
+          'You have come up the King\'s Road, so you have walked past it. Below my town, on the west side, a bay cut into the cliff. That is the Sundered Door.',
+          'They were ours. Nine hundred years ago a clan of this Hold dug south after a vein my fathers had forbidden. They found fire at the bottom of it, and they did not come back up. We walled the way behind them.',
+          'Now the wall is down, from their side, and a Monster Gate stands in the gap. Their halls are behind it. We call the place the Blackrock Delve.',
+          'Three halls, one after another: the Outer Watch, the Slag Halls and the Underforge. An iron gate is down across the way out of each, and it stays down while one of that hall\'s garrison stands.',
+          'Put down every dwarf in the hall and the gate lifts. They return together after a while, so do not sit on your axe once it is up.',
+          'Ironbreakers, in black mail with horned helms. Short, and they hit like a rockfall: the axe goes well back and comes straight down. Behind them, Arbalests with iron crossbows. When one marks a line down the floor, get off it.',
+          'The Underforge is held by Gorrim, the Slagmaster, who made their gates. He wears an iron mask and carries an axe with two heads. The last gate is his.',
+          'Beyond it is the Black Throne, and their King. My miners named him the day the wall fell. Black Rock.',
+          'He brings the hammer down in front of him and he sweeps it across. Stand off and he charges, or tears a block from the floor and throws it. When he strikes the ground the quake goes out in a ring: be close to him or well away.',
+          'Hurt him enough and the mountain wakes under him. The floor splits in three lines of fire. Do not be standing on one. Break him, hunter, and Durnhal will remember it.',
+        ],
+        journal:
+          'King Thrainar says the dark dwarfs were Durnhal\'s own, walled in under the mountain nine hundred years ago. They have broken the wall at the Sundered Door, the bay beside the King\'s Road below the Hold, and a Monster Gate stands in it. Beyond is the Blackrock Delve: three halls of Ironbreakers and Arbalests, each shut by an iron gate that lifts only when its garrison is down. Gorrim, the Slagmaster, holds the last. Then the Black Throne, and their King, Black Rock.',
+      },
+      {
+        id: 'blackrockdelve-door',
+        kind: 'visit',
+        spot: 'blackrock-door',
+        radius: 12,
+        objective: 'Go down the King\'s Road to the Sundered Door',
+        journal:
+          'The bay is cut square into the cliff on the west side of the road, a short walk below the Hold. The Hold\'s rune stones still stand either side of it, burning blue, and the old wall lies in blocks on the floor between them. The gate stands against the cliff where the wall was, and the light in it is the colour of a forge.',
+      },
+      {
+        id: 'blackrockdelve-garrison',
+        kind: 'kill',
+        types: ['darkdwarfaxe', 'darkdwarfbolt'],
+        count: 10,
+        objective: 'Slay 10 Blackrock Ironbreakers or Arbalests',
+        journal:
+          'They are dwarfs, and they are not Durnhal\'s: ash-grey, black-bearded, with eyes like coals. The Ironbreakers come no higher than my chest and I felt every blow in my teeth. When the axe goes back over the shoulder it comes straight down, and I stepped aside. The Arbalests stand behind with iron crossbows, mark a line down the floor, and shoot along it.',
+      },
+      {
+        id: 'blackrockdelve-gorrim',
+        kind: 'kill',
+        types: ['slagmaster'],
+        count: 1,
+        objective: 'Defeat Gorrim, the Slagmaster, in the Underforge',
+        journal:
+          'Gorrim stood among the anvils of the Underforge with the hearths roaring behind him, in an iron mask, with rings of hot iron in his beard. The axe has two heads and both of them glow. He swings it right over and it does not stop for an anvil. When he and all his garrison were down the last gate lifted, slowly, and I could see the throne.',
+      },
+      {
+        id: 'blackrockdelve-throne',
+        kind: 'visit',
+        spot: 'blackdelve-throne',
+        radius: 26,
+        objective: 'Pass the last gate and enter the hall of the Black Throne',
+        journal:
+          'The last hall is the greatest: pillars of black stone banded with fire, banners with a hammer on them, and a runner of red stone up the middle to a dais. The throne on it is cut from the rock of the mountain, and behind it a lake of fire lights the whole end of the hall. He was standing in front of it with the hammer on his shoulder.',
+      },
+      {
+        id: 'blackrockdelve-king',
+        kind: 'kill',
+        types: ['blackrockking'],
+        count: 1,
+        objective: 'Defeat Black Rock, the Dark Dwarf King',
+        journal:
+          'He is twice the size of his garrison, in black plate and gold, with coals burning in his crown. I kept off the marks on the floor: the hammerfall, the sweep, the charge, the place where the block would land, the ring of the quake. When the mountain woke the floor split in three lines of fire, and I stood between two of them. Then he fell, and the hammer rang on the stone.',
+      },
+      {
+        id: 'blackrockdelve-back',
+        kind: 'talk',
+        npc: 'durnhal_thrain',
+        objective: 'Return to King Thrainar',
+        lines: [
+          'The hammering has stopped. My runecarver came to tell me, and I had already heard it not be there.',
+          'It will start again. A king who can break a wall nine hundred years thick does not stay broken. He will stand again before that throne, and you will be welcome to break him again.',
+          'Keep what his garrison were carrying. It is good iron, and it galls me to say so. The glass and the coals I would not have in my hall, but a hunter may find a use for them.',
+        ],
+        journal:
+          'King Thrainar had my name cut on a king-stone by the Gate, which Dvalin says has not been done for an outsider before. Black Rock will stand again before the Black Throne. His garrison carry Blackrock iron and slagglass, and he wears heartcoals in his crown.',
+      },
+    ],
+  },
 ];

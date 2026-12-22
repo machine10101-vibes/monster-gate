@@ -99,6 +99,8 @@ add('falenstine', FALENSTINE.ox + FALENSTINE.w / 2, FALENSTINE.oz + FALENSTINE.d
   }
 }
 
+add('blackrock-door', CAS_DENS.blackrock.outer.landing.x, CAS_DENS.blackrock.outer.landing.z, 12, 'The Sundered Door');
+
 /* Casindora's instances: every chamber of the Deeps, the Sewers and the Deep Mine. */
 for (const den of Object.values(CAS_DENS)) {
   for (const room of den.rooms) add(`${den.kind}-${room.id}`, den.ox + room.x, den.oz + room.z, Math.max(8, room.r), `${den.name}: ${room.name}`);

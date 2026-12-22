@@ -62,6 +62,7 @@ import { PIRATE_KING_COOLDOWN, PIRATE_KING_LUNGE, PIRATE_KING_RAGE, PIRATE_KING_
 import { PIRATE_COVE, inPirateCove, pirateCoveFloorAt } from '../src/data/pirateCove.js';
 import { DARK_PRINCE_COOLDOWN, DARK_PRINCE_LUNGE, DARK_PRINCE_RAGE, DARK_PRINCE_SKILLS, DARK_PRINCE_STATES, darkPrinceSkillHits, pickDarkPrinceSkill } from '../src/data/darkPrince.js';
 import { SUNLESS_COURT, inSunlessCourt, sunlessCourtFloorAt } from '../src/data/sunlessCourt.js';
+import { BLACK_ROCK_COOLDOWN, BLACK_ROCK_LUNGE, BLACK_ROCK_RAGE, BLACK_ROCK_RING, BLACK_ROCK_SKILLS, BLACK_ROCK_STATES, blackRockSkillHits, pickBlackRockSkill } from '../src/data/blackRock.js';
 import { cleanHunterFx, cleanTalents, cleanWornEnchants, hunterFxPoint } from '../src/net/hunterFx.js';
 import { ENCHANT_BY_ID, armorGuards } from '../src/data/enchanting.js';
 import { CHICKEN_FLEE_RANGE, CHICKEN_LEASH, CHICKEN_RUN, CHICKEN_WALK } from '../src/data/chickens.js';
@@ -125,6 +126,8 @@ const SOBEKAR_KIT = { skills: SOBEKAR_SKILLS, cooldown: SOBEKAR_COOLDOWN, rage: 
 const PIRATE_KING_KIT = { skills: PIRATE_KING_SKILLS, cooldown: PIRATE_KING_COOLDOWN, rage: PIRATE_KING_RAGE, hits: pirateKingSkillHits, pick: pickPirateKingSkill, ring: PIRATE_COVE.ring, speed: 3.2, lunge: PIRATE_KING_LUNGE };
 /** The Dark Prince's rend and shadowstep carry him forward, never out of his throne hall; `nightfall` is his only once he is enraged. */
 const DARK_PRINCE_KIT = { skills: DARK_PRINCE_SKILLS, cooldown: DARK_PRINCE_COOLDOWN, rage: DARK_PRINCE_RAGE, hits: darkPrinceSkillHits, pick: pickDarkPrinceSkill, ring: SUNLESS_COURT.ring, speed: 3.4, lunge: DARK_PRINCE_LUNGE };
+/** King Black Rock's rush carries him forward, never out of his throne hall; `fissures` is his only once he is enraged. */
+const BLACK_ROCK_KIT = { skills: BLACK_ROCK_SKILLS, cooldown: BLACK_ROCK_COOLDOWN, rage: BLACK_ROCK_RAGE, hits: blackRockSkillHits, pick: pickBlackRockSkill, ring: BLACK_ROCK_RING, speed: 3.0, lunge: BLACK_ROCK_LUNGE };
 import { FISHING_CHARTER as CHARTER, inFishingCharter } from '../src/data/fishingCharter.js';
 import { TIDE_DEN, inGrandiosePool, inTideDen, onTideGround } from '../src/data/tideDen.js';
 import { darksycleFloorAt, inDarksycleDen } from '../src/data/darksycleDen.js';
@@ -2189,7 +2192,7 @@ export class World {
       const distance = Math.hypot(dx, dz);
       if (t < (monster.stunUntil || 0)) {
         // Stunned or flinching: no step, no strike (solo monsters do the same).
-        if (['windup', 'attack'].includes(monster.state) || GIANT_BUDGE_STATES.has(monster.state) || BELLWARDEN_STATES.has(monster.state) || MORROW_STATES.has(monster.state) || VELTHRA_STATES.has(monster.state) || SKYREND_STATES.has(monster.state) || QUAGMAW_STATES.has(monster.state) || GRIMTHRESH_STATES.has(monster.state) || SOBEKAR_STATES.has(monster.state) || PIRATE_KING_STATES.has(monster.state) || DARK_PRINCE_STATES.has(monster.state)) monster.state = 'recover';
+        if (['windup', 'attack'].includes(monster.state) || GIANT_BUDGE_STATES.has(monster.state) || BELLWARDEN_STATES.has(monster.state) || MORROW_STATES.has(monster.state) || VELTHRA_STATES.has(monster.state) || SKYREND_STATES.has(monster.state) || QUAGMAW_STATES.has(monster.state) || GRIMTHRESH_STATES.has(monster.state) || SOBEKAR_STATES.has(monster.state) || PIRATE_KING_STATES.has(monster.state) || DARK_PRINCE_STATES.has(monster.state) || BLACK_ROCK_STATES.has(monster.state)) monster.state = 'recover';
         monster.recoverAt = Math.max(monster.recoverAt || 0, monster.stunUntil);
         monster.mv = 0;
         if (monster.state !== previous.state) this.dirtyMonsters.add(monster.id);
@@ -2250,11 +2253,17 @@ export class World {
         if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || monster.yaw !== previous.yaw || oldControllerId) this.dirtyMonsters.add(monster.id);
         continue;
       }
+      if (monster.type === 'blackrockking') {
+        this.tickBlackRock(monster, target, distance, dx, dz, dt, t);
+        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || monster.yaw !== previous.yaw || oldControllerId) this.dirtyMonsters.add(monster.id);
+        continue;
+      }
       // Grandiose bites from the water: his jaws reach far past his body's centre, and he never leaves his pool.
       const swimmer = monster.type === 'grandiose';
-      // The Orc Warlock throws fel bolts, the Blacktide Gunner fires a pistol and the Sunless Hexer throws a bolt of
-      // shadow the same way: each stops at range and strikes from there, and a hunter who steps off the line is missed.
-      const bolt = monster.type === 'orcwarlock' || monster.type === 'gunner' || monster.type === 'darkelfhexer';
+      // The Orc Warlock throws fel bolts, the Blacktide Gunner fires a pistol, the Sunless Hexer throws a bolt of
+      // shadow and the Blackrock Arbalest looses a crossbow the same way: each stops at range and strikes from there,
+      // and a hunter who steps off the line is missed.
+      const bolt = monster.type === 'orcwarlock' || monster.type === 'gunner' || monster.type === 'darkelfhexer' || monster.type === 'darkdwarfbolt';
       const reach = swimmer ? TIDE_DEN.biteReach + 2.6 * TIDE_DEN.scale : bolt ? FEL_BOLT.reach : 2.5;
       const motion = motionProfile(monster);
       const toTarget = target ? Math.atan2(dx, dz) : monster.yaw || 0;
@@ -2503,6 +2512,15 @@ export class World {
   tickDarkPrince(monster, target, distance, dx, dz, dt, t) {
     const rage = monster.hp < monster.maxHp / 2;
     this.tickAreaBoss(monster, { ...DARK_PRINCE_KIT, pick: (d, roll, last) => pickDarkPrinceSkill(d, roll, last, rage) }, target, distance, dx, dz, dt, t);
+  }
+
+  /**
+   * Black Rock, the Dark Dwarf King of the Blackrock Delve: the shared brain with his own attacks (`hammerfall`,
+   * `sweep`, `rush`, `boulder`, `quake`, and `fissures` once he is enraged). He keeps to his throne hall.
+   */
+  tickBlackRock(monster, target, distance, dx, dz, dt, t) {
+    const rage = monster.hp < monster.maxHp / 2;
+    this.tickAreaBoss(monster, { ...BLACK_ROCK_KIT, pick: (d, roll, last) => pickBlackRockSkill(d, roll, last, rage) }, target, distance, dx, dz, dt, t);
   }
 
   /** The brain the area-attack bosses share: wind up, strike everyone in the area, rest, keep to the ring. */

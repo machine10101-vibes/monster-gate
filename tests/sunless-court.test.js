@@ -335,10 +335,10 @@ test('dark elves show their strokes on World 1: the server states map to the cut
   assert.ok(marks[0][1] >= FEL_BOLT.width, 'the mark is no narrower than the bolt\'s path');
   assert.ok(marks[0][2] >= FEL_BOLT.reach, 'and runs as far as the bolt does');
   assert.deepEqual([marks[0][1], marks[0][2]], [HEX_BOLT.markWidth, HEX_BOLT.markLength]);
-  assert.match(src('../server/world.js'), /const bolt = monster\.type === 'orcwarlock' \|\| monster\.type === 'gunner' \|\| monster\.type === 'darkelfhexer';/);
+  assert.match(src('../server/world.js'), /const bolt = monster\.type === 'orcwarlock' \|\| monster\.type === 'gunner' \|\| monster\.type === 'darkelfhexer'/);
   // The bolt a screen draws is the hexer's own, on every screen: the family draws it from the server's aim.
   const ai = src('../src/entities/pirateAI.js');
-  assert.match(ai, /const SHOOTERS = new Set\(\['gunner', 'darkelfhexer'\]\);/);
+  assert.match(ai, /const SHOOTERS = new Set\(\['gunner', 'darkelfhexer'/);
   assert.match(ai, /'hexbolt'/);
   assert.match(src('../src/systems/skillfx.js'), /hexbolt/);
 });

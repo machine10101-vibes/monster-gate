@@ -160,6 +160,15 @@ export const INSTANCE_THEMES = {
     wallRate: 0.14, clutterRate: 0.012, hoard: false,
     motes: { style: RISE, color: 0xc9a2ff, density: 0.22, size: 0.08, span: 6, speed: 0.2, additive: true },
   },
+  blackdelve: {
+    life: [['bat', 10]], sigil: { r: 3.4, color: 0xff7a1a },
+    // The pillars, the forges and the throne are the delve's own: only the foot of its walls is dressed here.
+    rock: [0x1c1a20, 0x504c58],
+    wall: ['stalag', 'candles', 'bones', 'rock'],
+    clutter: ['pebbles', 'bones'],
+    wallRate: 0.1, clutterRate: 0.012, hoard: false,
+    motes: { style: RISE, color: 0xffb060, density: 0.2, size: 0.07, span: 6, speed: 0.35, additive: true },
+  },
   deeps: {
     life: [['bat', 16]],
     rock: [0x2a2a30, 0x6c6c78],

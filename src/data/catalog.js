@@ -139,10 +139,13 @@ export const MATERIALS = {
   moonsilver: { name: 'Sunless Silver', desc: 'A cloak clasp of the dark elves\' pale silver, worked into a crescent moon with a violet stone in its hollow. It has never been in daylight, and it is cold to hold.' },
   shadowsilk: { name: 'Shadowsilk', desc: 'A folded length of black cloth from a hexer\'s robe, lighter than it looks and edged in violet. Hold it up to a lamp and the light does not come through.' },
   eclipseshard: { name: 'Eclipse Shard', desc: 'A splinter of the black sun the Dark Prince wore on his brow: glass with no shine in it at all, and a thin violet fire running round its edge that does not go out.' },
+  blackiron: { name: 'Blackrock Iron', desc: 'A short bar of the dark dwarfs\' iron, black right through, with their hammer struck into the top. The mark is still warm. Durnhal smiths say it is good iron and will not say it twice.' },
+  slagglass: { name: 'Slagglass', desc: 'A lump of black glass run off the smelters of the Slag Halls, with a coal caught alive in the middle of it. It glows through its own cracks and warms the bag it is carried in.' },
+  heartcoal: { name: 'Heartcoal', desc: 'A cut coal the size of a fist, banded in black iron, from the crown of Black Rock. It burns and does not burn down. The dark dwarfs say their King lit it from the mountain itself.' },
   wolffang: { name: 'Timberfang Fang', desc: 'A long cream fang, yellowed at the root. Packs leave these in the bark of trees they have marked.' },
 };
 
-export const MATERIAL_ORDER = ['budgescale', 'budgefang', 'budgeclaw', 'budgehorn', 'budgehide', 'budgemembrane', 'giantbudgehorn', 'duskscale', 'duskclaw', 'scythehorn', 'gloommembrane', 'duskhide', 'gloomcore', 'cinderscale', 'lavavein', 'ashmembrane', 'obsidianclaw', 'spirehorn', 'hearthcore', 'cinderhide', 'tidescale', 'abyssalhide', 'finmembrane', 'coralclaw', 'crownspike', 'abyssalpearl', 'rimefur', 'yetihide', 'glacierclaw', 'yetifang', 'frostshard', 'frostheart', 'tigerskin', 'tigerclaw', 'raptorskin', 'raptorclaw', 'scimitar', 'pirategold', 'piratebone', 'sandspine', 'wormplate', 'scorpchitin', 'scorpsting', 'rexhide', 'rexfang', 'rexclaw', 'rexbone', 'sobekhide', 'sobekfang', 'sobekspine', 'sobeksail', 'sobekclaw', 'sicklequill', 'sickleclaw', 'crochide', 'croctooth', 'crocscute', 'crocamber', 'wolfpelt', 'wolffang', 'bearpelt', 'bearclaw', 'demonclaw', 'demonfang', 'greaterhorn', 'hellshackle', 'ironhideplate', 'colossusfur', 'varkarntusk', 'rubyfacet', 'veincrystal', 'beetleshell', 'beetletusk', 'morrowantler', 'gravebone', 'peathide', 'barrowbronze', 'shroudcloth', 'gravelight', 'houndfang', 'gloamchain', 'coralplate', 'belfrystone', 'bellclaw', 'bellbronze', 'tidelight', 'scuttlershell', 'brinegland', 'briarbark', 'blackthorn', 'queenwing', 'crimsonbloom', 'heartsap', 'thornlingcane', 'thornlingseed', 'tempesthide', 'stormplume', 'skyrtalon', 'stormquill', 'stormeye', 'fledgedown', 'staticpin', 'quaghide', 'quagfang', 'quagreed', 'quaglantern', 'quagwisp', 'boglingclay', 'boglinglure', 'grimwicker', 'grimiron', 'grimrag', 'grimplume', 'grimember', 'grimsheaf', 'grimsack', 'holydust', 'demonash', 'moonsilver', 'shadowsilk', 'eclipseshard'];
+export const MATERIAL_ORDER = ['budgescale', 'budgefang', 'budgeclaw', 'budgehorn', 'budgehide', 'budgemembrane', 'giantbudgehorn', 'duskscale', 'duskclaw', 'scythehorn', 'gloommembrane', 'duskhide', 'gloomcore', 'cinderscale', 'lavavein', 'ashmembrane', 'obsidianclaw', 'spirehorn', 'hearthcore', 'cinderhide', 'tidescale', 'abyssalhide', 'finmembrane', 'coralclaw', 'crownspike', 'abyssalpearl', 'rimefur', 'yetihide', 'glacierclaw', 'yetifang', 'frostshard', 'frostheart', 'tigerskin', 'tigerclaw', 'raptorskin', 'raptorclaw', 'scimitar', 'pirategold', 'piratebone', 'sandspine', 'wormplate', 'scorpchitin', 'scorpsting', 'rexhide', 'rexfang', 'rexclaw', 'rexbone', 'sobekhide', 'sobekfang', 'sobekspine', 'sobeksail', 'sobekclaw', 'sicklequill', 'sickleclaw', 'crochide', 'croctooth', 'crocscute', 'crocamber', 'wolfpelt', 'wolffang', 'bearpelt', 'bearclaw', 'demonclaw', 'demonfang', 'greaterhorn', 'hellshackle', 'ironhideplate', 'colossusfur', 'varkarntusk', 'rubyfacet', 'veincrystal', 'beetleshell', 'beetletusk', 'morrowantler', 'gravebone', 'peathide', 'barrowbronze', 'shroudcloth', 'gravelight', 'houndfang', 'gloamchain', 'coralplate', 'belfrystone', 'bellclaw', 'bellbronze', 'tidelight', 'scuttlershell', 'brinegland', 'briarbark', 'blackthorn', 'queenwing', 'crimsonbloom', 'heartsap', 'thornlingcane', 'thornlingseed', 'tempesthide', 'stormplume', 'skyrtalon', 'stormquill', 'stormeye', 'fledgedown', 'staticpin', 'quaghide', 'quagfang', 'quagreed', 'quaglantern', 'quagwisp', 'boglingclay', 'boglinglure', 'grimwicker', 'grimiron', 'grimrag', 'grimplume', 'grimember', 'grimsheaf', 'grimsack', 'holydust', 'demonash', 'moonsilver', 'shadowsilk', 'eclipseshard', 'blackiron', 'slagglass', 'heartcoal'];
 
 /** chance is 0..1 per kill, qty is [min, max]. */
 export const DROPS = {
@@ -450,6 +453,25 @@ export const DROPS = {
     { id: 'shadowsilk', chance: 1, qty: [8, 12], rate: 'Common' },
     { id: 'eclipseshard', chance: 1, qty: [1, 2], rate: 'Uncommon' },
   ],
+  // The dark dwarfs of the Blackrock Delve carry their own black iron and the glass of their smelters, and their King wears heartcoals in his crown.
+  darkdwarfaxe: [
+    { id: 'blackiron', chance: 0.9, qty: [1, 3], rate: 'Common' },
+    { id: 'slagglass', chance: 0.35, qty: [1, 1], rate: 'Uncommon' },
+  ],
+  darkdwarfbolt: [
+    { id: 'slagglass', chance: 0.9, qty: [1, 3], rate: 'Common' },
+    { id: 'blackiron', chance: 0.4, qty: [1, 2], rate: 'Uncommon' },
+  ],
+  slagmaster: [
+    { id: 'blackiron', chance: 1, qty: [5, 8], rate: 'Common' },
+    { id: 'slagglass', chance: 1, qty: [3, 5], rate: 'Common' },
+    { id: 'heartcoal', chance: 0.25, qty: [1, 1], rate: 'Rare' },
+  ],
+  blackrockking: [
+    { id: 'blackiron', chance: 1, qty: [10, 16], rate: 'Common' },
+    { id: 'slagglass', chance: 1, qty: [8, 12], rate: 'Common' },
+    { id: 'heartcoal', chance: 1, qty: [1, 2], rate: 'Uncommon' },
+  ],
 };
 
 /** Every monster leaves bones, which the hunter can bury to train Spirit (see GOODS.bones). */
@@ -701,6 +723,24 @@ export const MONSTERS = [
     id: 'darkprince', name: 'Prince Noctyr, the Dark Prince', level: 160, temper: 'Imperious', style: 'Duelist', habitat: 'The Sunless Throne, at the far end of the Sunless Court under the sea off Vinecrest',
     desc: 'A head and a half taller than his guard, in black velvet shot with royal violet and bright silver: skin paler than the rest of his court, white hair to the waist, a crown of silver spines with a black sun on the brow, a long cape, a night-black blade with a violet edge in his right hand and a black sun turning over his left. He holds the ring before his throne and does not leave it. He rends in front of him, sweeps a crescent right round him, throws a lance of shadow down a long line, steps through the dark the length of the hall, and calls an eclipse round himself that is safe only close in. Wounded past half, the sun goes out: everything comes faster and night falls on the ring round him.',
     lore: 'The dark elves of Noreldin went under the sea rather than live under the sun, and took their court with them: the wards that part the water at Vinecrest are the same ones that hold the roof of it up. Noctyr was a prince when they went down and has been one ever since, because his father has not been seen and nobody at court will say the other word. The guild found the stair when the fishing boats off Vinecrest began to report a hole in the sea.',
+  },
+  {
+    id: 'darkdwarfaxe', name: 'Blackrock Ironbreaker', level: 72, temper: 'Grim', style: 'Melee', habitat: 'The Blackrock Delve, under the south face of Mount Durnhal, reached by the monster gate at the Sundered Door beside the King\'s Road just below Durnhal Hold',
+    desc: 'A dark dwarf of the Delve\'s garrison: ash-grey skin, a beard black as coal, eyes like embers under a horned helm, black mail and a broad axe with a hot edge. Ironbreakers stand as high as a hunter\'s chest and hit like someone twice the size. They draw the axe well back and hew straight down. They hold the three halls on the way to the throne.',
+  },
+  {
+    id: 'darkdwarfbolt', name: 'Blackrock Arbalest', level: 74, temper: 'Patient', style: 'Ranged', habitat: 'The back of each hall of the Blackrock Delve',
+    desc: 'A dark dwarf in a soot-black hood with a heavy crossbow of black iron. Arbalests stand behind the Ironbreakers and will not close: they mark a line down the floor, take their time, and put an iron bolt along it. A step off the line and it goes past.',
+  },
+  {
+    id: 'slagmaster', name: 'Gorrim, the Slagmaster', level: 115, temper: 'Furious', style: 'Melee', habitat: 'The Underforge, the last hall before the throne of the Blackrock Delve',
+    desc: 'The master of the King\'s forges, half as big again as his smiths: an iron mask, a beard bound in hot rings, a spiked pauldron and an axe with two heads, both glowing. Gorrim stands among the anvils of the Underforge with his garrison, and the last iron gate stays down while any of them stand.',
+    lore: 'Gorrim made the three gates of the Delve and the hammer the King carries. He is said to have quenched the hammer in the Slag Pit and to have gone in after it when it slipped. The mask is what he made afterwards.',
+  },
+  {
+    id: 'blackrockking', name: 'Black Rock, the Dark Dwarf King', level: 180, temper: 'Implacable', style: 'Breaker', habitat: 'The Black Throne, at the far end of the Blackrock Delve under Mount Durnhal',
+    desc: 'Twice the size of his garrison, in black plate edged with gold: a beard like a fall of coal, a crown of black iron set with heartcoals, a mantle, and a great warhammer he carries on his shoulder as if it weighed nothing. He holds the floor before his throne. He brings the hammer down in front of him, sweeps it across, charges the length of the hall, and tears a block out of the floor and throws it. When he strikes the ground the quake goes out in a ring. Hurt, he splits the floor in three lines of fire.',
+    lore: 'The dark dwarfs were Durnhal\'s own, once. They dug south under the mountain after a vein the old kings had forbidden, found fire at the bottom of it, and did not come back up. The Hold walled the way behind them and called it the Sundered Door. Black Rock is the name the Hold gives their King: it is what the miners said they had struck, the day the wall came down from the other side.',
   },
 ];
 

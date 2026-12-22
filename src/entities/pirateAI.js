@@ -7,6 +7,8 @@ import { FEL_BOLT, felBoltMs } from '../data/orcWarband.js';
 import { GUNNER_SHOT } from '../data/pirateKing.js';
 import { buildDarkBlade, buildDarkHexer, buildShadowguard } from './darkElfModel.js';
 import { HEX_BOLT, NOCT } from '../data/darkPrince.js';
+import { EMBER, IRON_BOLT } from '../data/blackRock.js';
+import { buildDarkDwarfAxe, buildDarkDwarfBolt, buildSlagmaster } from './darkDwarfModel.js';
 import { monsterDice, monsterEvents } from './monsterDice.js';
 
 /**
@@ -38,12 +40,14 @@ const GHOST = [0x6aff9a, 0xb8ffd0, 0x3ad87a];
 const DEEP = [0x6ae8ff, 0xb8f4ff, 0x3ab8d8];
 const BONES = [0xd9cfb4, 0xe6dcc2, 0xa09474, 0x6aff9a];
 
-export const TYPES = new Set(['pirate', 'cursedpirate', 'corsair', 'drownedpirate', 'gunner', 'firstmate', 'darkelfblade', 'darkelfhexer', 'shadowguard']);
-/** Those who stand off and shoot down a marked line: the gunner's pistol, the hexer's bolt of shadow. */
-const SHOOTERS = new Set(['gunner', 'darkelfhexer']);
+export const TYPES = new Set(['pirate', 'cursedpirate', 'corsair', 'drownedpirate', 'gunner', 'firstmate', 'darkelfblade', 'darkelfhexer', 'shadowguard', 'darkdwarfaxe', 'darkdwarfbolt', 'slagmaster']);
+/** Those who stand off and shoot down a marked line: the gunner's pistol, the hexer's bolt of shadow, the arbalest's crossbow. */
+const SHOOTERS = new Set(['gunner', 'darkelfhexer', 'darkdwarfbolt']);
 /** The dark elves: their steel leaves violet light, not gold. */
 const ELVES = new Set(['darkelfblade', 'darkelfhexer', 'shadowguard']);
-const arcTint = (m, color) => (ELVES.has(m.type) ? { color: NOCT.violet, hot: NOCT.violetHi } : { color, hot: 0xffffff });
+/** The dark dwarfs: their iron leaves the light of the forge. */
+const DWARFS = new Set(['darkdwarfaxe', 'darkdwarfbolt', 'slagmaster']);
+const arcTint = (m, color) => (ELVES.has(m.type) ? { color: NOCT.violet, hot: NOCT.violetHi } : DWARFS.has(m.type) ? { color: EMBER.fire, hot: EMBER.fireHi } : { color, hot: 0xffffff });
 
 export const DEFS = {
   pirate: { name: 'Pirate', hp: 70, radius: 0.6, speed: 3.0, dmg: 4, gold: [20, 40], aggro: 14, build: buildPirate },
@@ -55,6 +59,10 @@ export const DEFS = {
   darkelfblade: { name: 'Sunless Blade', hp: 480, radius: 0.65, speed: 3.7, dmg: 7, gold: [100, 150], aggro: 15, build: buildDarkBlade },
   darkelfhexer: { name: 'Sunless Hexer', hp: 390, radius: 0.63, speed: 3.3, dmg: 8, gold: [110, 160], aggro: 16, build: buildDarkHexer },
   shadowguard: { name: 'Vael, the Shadowguard', hp: 1700, radius: 0.85, speed: 3.5, dmg: 11, gold: [450, 650], aggro: 17, build: buildShadowguard },
+  // The dark dwarfs of the Blackrock Delve (level 72 and up): slower than elves, and harder to put down.
+  darkdwarfaxe: { name: 'Blackrock Ironbreaker', hp: 560, radius: 0.7, speed: 3.2, dmg: 8, gold: [115, 170], aggro: 15, build: buildDarkDwarfAxe },
+  darkdwarfbolt: { name: 'Blackrock Arbalest', hp: 420, radius: 0.68, speed: 3.0, dmg: 9, gold: [125, 180], aggro: 16, build: buildDarkDwarfBolt },
+  slagmaster: { name: 'Gorrim, the Slagmaster', hp: 1900, radius: 0.95, speed: 3.1, dmg: 12, gold: [500, 700], aggro: 17, build: buildSlagmaster },
 };
 
 export const FX = {
@@ -96,6 +104,9 @@ FX.firstmate = { ...FX.pirate, spark: [0xe6f0ff, 0x8ab4e0, 0xffffff], burst: [0x
 FX.darkelfblade = { ...FX.pirate, spark: [0xf0e4ff, 0xb06aff, 0xffffff], burst: [0x2a2246, 0x7e34cc, 0xffffff], death: [0x221b3a, 0x7e34cc, 0xbcc2d6, 0xffffff], tele: 0xb06aff, plateY: 2.3 };
 FX.darkelfhexer = { ...FX.pirate, spark: [0xf0e4ff, 0xb06aff, 0xffffff], burst: [0x421c5e, 0xb06aff, 0xffffff], death: [0x381650, 0xb06aff, 0xccd0e2, 0xffffff], tele: 0xb06aff, plateY: 2.45 };
 FX.shadowguard = { ...FX.pirate, spark: [0xf0e4ff, 0x9c6aff, 0xffffff], burst: [0x1d1a26, 0x989eb0, 0xffffff], death: [0x17151e, 0x989eb0, 0xb06aff, 0xffffff], tele: 0xb06aff, plateY: 3.2, heavy: true };
+FX.darkdwarfaxe = { ...FX.pirate, spark: [0xffe8b0, 0xff7a1a, 0xffffff], burst: [0x2a2727, 0x54565e, 0xff7a1a], death: [0x232020, 0x54565e, 0xff7a1a, 0xffffff], tele: 0xff7a1a, plateY: 1.95 };
+FX.darkdwarfbolt = { ...FX.pirate, spark: [0xffe8b0, 0xff7a1a, 0xffffff], burst: [0x3c3026, 0x54565e, 0xff7a1a], death: [0x332820, 0x54565e, 0xff7a1a, 0xffffff], tele: 0xff7a1a, plateY: 1.9 };
+FX.slagmaster = { ...FX.pirate, spark: [0xffe8b0, 0xff7a1a, 0xffffff], burst: [0x201d1d, 0x80592a, 0xff962e], death: [0x1a1717, 0x80592a, 0xff7a1a, 0xffffff], tele: 0xff7a1a, plateY: 2.5, heavy: true };
 FX.drownedpirate = {
   ...FX.cursedpirate,
   spark: [0xd0f6ff, 0x6ae8ff, 0xffffff],
@@ -411,20 +422,29 @@ function firePistol(m, ax, ay, az, looksOnly) {
   const at = new THREE.Vector3(m.x + Math.sin(m.yaw) * 1.1 * k, m.y + 1.55 * k, m.z + Math.cos(m.yaw) * 1.1 * k);
   if (gun) {
     gun.updateWorldMatrix(true, false);
-    at.set(0, 17 * S, -1.5 * S).applyMatrix4(gun.matrixWorld);
+    const [mx, my, mz] = gun.userData.muzzle || [0, 17, -1.5];
+    at.set(mx * S, my * S, mz * S).applyMatrix4(gun.matrixWorld);
   }
   const hex = m.type === 'darkelfhexer';
+  const quarrel = m.type === 'darkdwarfbolt';
   // The hexer's bolt leaves the knot of shadow in its hand.
   if (gun && hex) gun.getWorldPosition(at);
   const dist = Math.hypot(ax - m.x, az - m.z);
   const T = looksOnly ? Math.max(0.12, felBoltMs(dist) / 1000 - (m.t || 0)) : Math.max(0.12, dist / FEL_BOLT.speed);
   const life = looksOnly ? T : T + (FEL_BOLT.carry + 2) / FEL_BOLT.speed;
-  g.spawnProjectile?.({ owner: 'enemy', kind: hex ? 'hexbolt' : 'pistolshot', x: at.x, y: at.y, z: at.z, vx: (ax - at.x) / T, vy: (ay - at.y) / T, vz: (az - at.z) / T, dmg: looksOnly ? 0 : m.def.dmg, life, r: 0.3, ...(looksOnly ? { cosmetic: true, pierce: true } : {}) });
+  g.spawnProjectile?.({ owner: 'enemy', kind: hex ? 'hexbolt' : quarrel ? 'ironbolt' : 'pistolshot', x: at.x, y: at.y, z: at.z, vx: (ax - at.x) / T, vy: (ay - at.y) / T, vz: (az - at.z) / T, dmg: looksOnly ? 0 : m.def.dmg, life, r: 0.3, ...(looksOnly ? { cosmetic: true, pierce: true } : {}) });
   if (hex) {
     g.vfx?.flash?.(at.x, at.y, at.z, NOCT.violet, 2.4, 0.16);
     g.fx.burst(at.x, at.y, at.z, [NOCT.violetHi, NOCT.violet, NOCT.violetDeep, NOCT.shadowHi], 12, 5, 0.09, 0.3, 0, 0.6);
     g.audio.tone(300, 0.3, 'triangle', 0.12, -180);
     g.audio.tone(70, 0.25, 'sawtooth', 0.07, 30);
+    return;
+  }
+  if (quarrel) {
+    // The crossbow: no flame and no smoke, only the string's crack and a few sparks off the steel.
+    g.fx.burst(at.x, at.y, at.z, [EMBER.spark, EMBER.fire, EMBER.iron], 6, 3, 0.07, 0.2, 2, 0.4);
+    g.audio.tone(520, 0.09, 'square', 0.1, -380);
+    g.audio.tone(140, 0.16, 'triangle', 0.1, -60);
     return;
   }
   const fx = Math.sin(m.yaw);
@@ -634,7 +654,7 @@ export function serverState(m, next) {
   // The gunner marks the line it is aiming down for as long as it aims, then fires at the point World 1 aimed at.
   if (next === 'windP' && g) {
     try {
-      const mark = m.type === 'darkelfhexer' ? HEX_BOLT : GUNNER_SHOT;
+      const mark = m.type === 'darkelfhexer' ? HEX_BOLT : m.type === 'darkdwarfbolt' ? IRON_BOLT : GUNNER_SHOT;
       m.warn('line', mark.markWidth, mark.markLength, Math.max(0.1, PISTOL.wind - (m.t || 0)));
     } catch { /* a screen with no effects yet */ }
     return;
@@ -891,9 +911,10 @@ export function animate(m, dt, ctx) {
       m.model.mat.emissive.setRGB(0.03, deep ? k * 0.7 : k, deep ? k : 0.06);
     }
   } else if (st.startsWith('wind') && m.flash <= 0) {
-    // A pirate's windup shows warm; a dark elf's shows violet.
+    // A pirate's windup shows warm; a dark elf's shows violet; a dark dwarf's the orange of the forge.
     const k = 0.17 + Math.sin(t * 30) * 0.06;
     if (ELVES.has(m.type)) m.model.mat.emissive.setRGB(k * 0.62, k * 0.2, k);
+    else if (DWARFS.has(m.type)) m.model.mat.emissive.setRGB(k * 1.1, k * 0.42, 0.0);
     else m.model.mat.emissive.setRGB(k, 0.1, 0.0);
   }
 

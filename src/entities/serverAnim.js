@@ -70,6 +70,13 @@ export function serverAnimState(type, state) {
   if (type === 'darkelfhexer') return s === 'windup' ? 'windP' : s === 'attack' ? 'strikeP' : s;
   if (type === 'shadowguard') return s === 'windup' ? 'windO' : s === 'attack' ? 'strikeO' : s;
   if (type === 'darkprince') return s === 'windup' ? 'rendwind' : s === 'attack' ? 'rend' : s;
+  // The Blackrock Delve: the Ironbreaker hews across and the Slagmaster chops overhead; the Arbalest levels its
+  // crossbow and looses. King Black Rock's own attack states come from the server; a plain windup/attack plays
+  // the hammerfall.
+  if (type === 'darkdwarfaxe') return s === 'windup' ? 'windS' : s === 'attack' ? 'strikeS' : s;
+  if (type === 'darkdwarfbolt') return s === 'windup' ? 'windP' : s === 'attack' ? 'strikeP' : s;
+  if (type === 'slagmaster') return s === 'windup' ? 'windO' : s === 'attack' ? 'strikeO' : s;
+  if (type === 'blackrockking') return s === 'windup' ? 'hammerfallwind' : s === 'attack' ? 'hammerfall' : s;
   // The Drowned Grotto: Grandiose rears and bites from the water.
   if (type === 'grandiose') return s === 'windup' ? 'bitewind' : s === 'attack' ? 'bite' : s === 'chase' ? 'swim' : s;
   // The deep woods: the Grizzly Bear rears up on its hind legs and brings a paw down.
