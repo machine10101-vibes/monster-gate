@@ -6446,3 +6446,11 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - Browser: 390×844, 844×390 and 667×375 with sample listings (browse, filters, sell, my listings); buy confirmation, away-from-Exchange and connecting states at the first two; both windows at 1280×800 desktop. A Max sale of 26 copper ore paid 104g.
 - Checks: `npm test` 2458 pass, 0 fail; server tests 310 pass, 0 fail; build ok; smoke ok.
 - Not checked: a real phone, a live World 1 trade, and the crypto payment steps in the new layout.
+## 2026-12-22 06:55 UTC — Published: the dark raiders of Casindora (#727)
+- Squash-merged as `334ff555` on the owner's go-ahead ("Yes merge and publish and deploy all updates"), after `test-and-build`, `verify` and `verify-xp-persistence` passed on the updated head `7c70352f`.
+- What players get: Dark Elf Scouts, Rogues and Mages and Dark Dwarf Warriors, Cannoneers and Hunters (levels 6 to 8) among the orcs at Ashfang, Emberjaw and Sandtusk, with drops, bestiary entries and quest credit. Each camp keeps eight enemies, so there are fewer Orc Scouts and Orc Warriors there.
+- The merge also adopts the "Enemy art direction" section in AGENTS.md; the owner was told of it before saying yes.
+- "Build and publish GitHub Pages" on 334ff555: success. "World 1 production verification" on 334ff555: success. The live game and admin scripts contain the new enemies.
+- World 1 Render deploy `dep-dcl1so3l550s7382gedg`: live at 06:54 UTC, `/healthz` build `9426e339d472` (main, with #727, #752 and #753), 0 players before and after.
+- Supabase: nothing to deploy and no migration. The review note above said the admin edge function was needed; that was wrong. `_shared/ledger.js` is read only by the admin page (`src/admin`), which publishes with the site; no edge function imports it.
+- Not checked: a signed-in fight at the camps on the live server. The two-hunter check ran on a local World 1.
