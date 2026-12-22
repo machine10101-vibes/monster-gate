@@ -6679,3 +6679,13 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Not checked: two live clients side by side, a real phone.
 - Follow-up (same day): menu pictures of a hunter and of an armor set now hold staffs and scythes by the middle too (`haftHold` in src/ui/catalog.js, shared with axes and hammers); the world and the camp already did. Looked at two staffs, a scythe and three sets in a browser. The new test first failed on `staff` and `scythe`, which are not real item names; it now uses real ones.
 - Status: approved for merge and publish.
+
+## 2026-12-22 — Monsters: wrists, ankles, hanging claws and leg timing
+
+- Request: improve hands, claws, wrists, ankles and the movement of arms and legs on all monsters; claws such as the Yeti King's must hang down, not stick straight out.
+- New `src/entities/limbJoints.js`: gives 55 monster types that had no foot joint one (and wrists on the humanoid ones; split legs on the budge dragons and the boar) by cutting the built limbs at the joint and closing the ends. The planted foot stays flat, the heel rises off the toes, the body rides on the standing foot, a free hand hangs and trails the arm. It all follows from the monster's shared pose, nothing random.
+- Knees now fold while the leg swings through (`kneeLift`) in the pirate, area boss, Black Rock, Dark Prince, Pirate King, knight, yeti and camp rigs.
+- Yetis: hands sculpted again on their own wrist, fingers and ice claws hanging; the King's axe hand is a fist round the haft. Demons: arms hang at the sides, feet flatter. Snow Yeti: its server strike now plays the claw rake (it showed no strike pose before).
+- Verified: `npm run build` ok; `npm test` 2512 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; `node server/scripts/smoke.mjs` ok. All 77 types run through idle, walk, strikes and death in Node without errors or foot jumps. Lower foot within 3% of body height of the ground on all 39 two-legged jointed rigs. Sheets (`agent-logs/monster-joints/sheets.mjs`) looked at for about 35 types; `before-after.jpg` beside it.
+- Not checked: the running game (live fights, two hunters side by side, frame rate in a crowd), phones, the types not drawn (mostly recolours on the same rigs; insects and crabs unchanged).
+- Status: pushed to the branch only, not released.

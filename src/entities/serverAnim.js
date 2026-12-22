@@ -16,9 +16,9 @@ export function serverAnimState(type, state) {
   // The Orc Warlock's strike is a thrown fel bolt: it gathers the fire (windup) and throws it (cast).
   if (type === 'orcwarlock' || type === 'darkelfmage' || type === 'darkdwarfcannoneer' || type === 'darkdwarfhunter') return s === 'attack' ? 'cast' : s;
   if (type === 'darksycledragon' || type === 'volcanum') return s === 'attack' ? 'windup' : s;
-  // The Frozen Throne: the wolves snap, and the Yeti King rakes with his axe hand.
+  // The Frozen Throne: the wolves snap, the Yeti King rakes with his axe hand, and a Snow Yeti with its claws.
   if (type === 'giantsnowwolf') return s === 'windup' ? 'snapwind' : s === 'attack' ? 'snap' : s === 'chase' ? 'circle' : s;
-  if (type === 'yetiking') return s === 'windup' ? 'rakewind' : s === 'attack' ? 'rake1' : s;
+  if (type === 'yetiking' || type === 'snowyeti') return s === 'windup' ? 'rakewind' : s === 'attack' ? 'rake1' : s;
   // The Budge Nest: the server sends the Giant's own attack states; a plain windup/attack plays the slam.
   if (type === 'giantbudgedragon') return s === 'windup' ? 'slamwind' : s === 'attack' ? 'slam' : s;
   // The Ironhide Hollow: the server sends Varkarn's own attack states; a plain windup/attack plays the gore.

@@ -217,7 +217,8 @@ test('dark raiders use the articulated warband rig and carry their weapons on th
     assert.ok(meshes(root).every(mesh => mesh.userData.sharedGeo));
     if (type === 'darkelfmage' || type === 'darkdwarfwarrior') {
       assert.equal(parts.hand.parent, parts.elbowR);
-      if (type === 'darkelfmage') assert.equal(parts.orb.parent, parts.elbowL);
+      // The orb rides in the hand, which hangs from its own wrist.
+      if (type === 'darkelfmage') assert.ok(parts.orb.parent.parent === parts.elbowL && parts.orb.parent !== parts.elbowL);
     } else if (type.startsWith('darkelf')) {
       assert.ok(parts.elbowR.getObjectByName('dagger'));
       assert.equal(!!parts.elbowL.getObjectByName('dagger'), type === 'darkelfrogue');

@@ -133,7 +133,7 @@ test('the King wears a frozen crown and carries a giant frozen axe, and drops it
   const king = src('../src/entities/yetiKing.js');
   assert.match(king, /headG\.add\(crown\)/);
   assert.match(king, /buildWeaponVoxels\('yetikingaxe'\)/);
-  assert.match(king, /parts\.elbowR\.add\(grip\)/);
+  assert.match(king, /parts\.wristR\.add\(grip\)/);
   const built = buildYetiKing();
   assert.ok(built.parts.crown && built.parts.axe, 'crown on his head and axe in his fist');
   for (const k of ['body', 'head', 'jaw', 'cloth', 'armL', 'armR', 'elbowL', 'elbowR', 'legL', 'legR', 'kneeL', 'kneeR']) assert.ok(built.parts[k], `Snow Yeti part ${k}`);

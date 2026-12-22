@@ -2833,3 +2833,10 @@ Improvement proposal: add a repository snapshot materialization command to the t
 
 ### 2026-12-22 — Release note #781 closed by a branch reset
 - Task: release note for #780. Iteration 1. Attempted approach: one script that waited for CI, merged if green, then reset the branch to main and force-pushed. Exact state: CI still `in_progress` when the wait ended, the merge was skipped, the reset ran anyway; GitHub closed #781 with 0 changed files. Root cause: the reset did not depend on the merge having succeeded. Retry reason: restored commit 4b58a9e7 to the branch and reopened #781. Outcome: nothing lost; main was never touched. Reset the branch only after the merge call returns `merged: true`.
+
+### 2026-12-22 — Limb joints: test process killed for memory
+- Task: wrists and ankles for all monsters. Iteration 1. Attempted approach: cut meshes and move the free hand's props to the new wrist. Exact error: `signal: 'SIGKILL'` in tests/orc-warband.test.js, peak 13635 MB against 183 MB before. Root cause: the test compared `parts.orb.parent` with the elbow; the orb now hangs from the wrist, and node's assert ran out of memory printing the two scene trees. Retry reason: test expectation updated to the wrist. Outcome: passed.
+- Same task: `tests/ice-den.test.js` pinned `parts.elbowR.add(grip)`; the axe now hangs from the wrist, pin updated. Outcome: passed.
+- Same task: the knights got no feet (`demonknight feet 0 !== 2`). Root cause: the cutter skipped meshes without painted colours and the knights are textured. Now carries every attribute. Outcome: passed.
+- Same task: `snowyeti does not float as its legs part: 0.1175`. Root cause: a guessed limit in my own new test; the body does rise on its toes. Now measures the lower foot against the ground. Outcome: passed.
+- Same task: two sheet runs at once, six browser pages: `page.evaluate: Target crashed` (out of memory). Now two pages per run; the crash check of all types moved to Node. Outcome: passed.
