@@ -6506,3 +6506,9 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Main (#754) merged into the branch cleanly; local after the merge: `npm run build` ok, `npm test` 2461/2461. CI `test-and-build` and `verify` passed on `4cc159e`.
 - Squash-merged as `fb7666f`. Pages run 51004990726 and World 1 production verification 51004990732 passed; `gh-pages` `version.json` `{"build":"fb7666f"}`.
 - No World 1 Render deploy (client-only), no database or edge function change. Not checked: monstergate.online itself, real devices.
+
+## 2026-12-22 — Release: the Exchange crypto payment screens on phones (#764)
+- Request: "Yes" (merge and publish).
+- The first merge was refused (HTTP 405, conflict in this log after #762 and #763 landed). Main merged into the branch again, all checks re-run: `npm test` 2462 pass, server tests 310 pass, build ok, smoke ok. CI `test-and-build` and `verify` passed.
+- Squash-merged as `082813c6`. Runs passed: Build and publish GitHub Pages 51009500064, World 1 production verification 51009499991.
+- No World 1 Render deploy, database or edge function change (CSS only). Not checked: monstergate.online itself, a real phone, a real payment, real DASH codes, the separate Gate Pass / character slot / mount payment window.
