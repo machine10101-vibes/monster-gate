@@ -160,6 +160,22 @@ export function* dressCasTile(world, tile, data, ctx, plan) {
       solid(i % 360 === 40 ? C.waymark : pick(C.cairns, hash2(X, Z, 5)), lx, lz, Math.atan2(dx, dz), 1, 0.4);
     }
   }
+  // A signpost where each trail leaves the road it starts from.
+  for (const r of plan.roads) {
+    if (!r.trail) continue;
+    const pts = r.line.pts;
+    const i = Math.min(pts.length - 3, 7);
+    if (i < 1) continue;
+    const [X, Z] = pts[i];
+    if (!within(X, Z, box)) continue;
+    const dx = pts[i + 2][0] - X;
+    const dz = pts[i + 2][1] - Z;
+    const d = Math.hypot(dx, dz) || 1;
+    const side = (r.half || 1.5) + 1.4;
+    const [lx, lz] = L(X + (dz / d) * side, Z - (dx / d) * side);
+    if (!inTile(lx, lz) || taken(lx, lz) || data.wet[idx(lx, lz)] || data.kind[idx(lx, lz)] || data.pathMask[idx(lx, lz)]) continue;
+    solid(M.sign, lx, lz, Math.atan2(dx, dz), 1, 0.3);
+  }
   yield;
 
   /* ------------------------------------------------ 2. the land itself: groves, meadows, rocks ------------------------------------------------ */
@@ -181,12 +197,19 @@ export function* dressCasTile(world, tile, data, ctx, plan) {
       const code = BIO[data.biome[i]] || 'M';
       // Banks: reeds in the shallows of rivers and lakes.
       if (data.nearRiver[i] < 1.6 || nearWater(data, lx, lz, 2)) {
-        if (hash2(X, Z, seed + 40) < 0.4) put(pick(M.reeds, hash2(X, Z, seed + 41)), lx, lz, hash2(X, Z, 3) * 6.28, 0.9 + hash2(Z, X, 4) * 0.5, { cover: true, detail: true });
+        const bank = hash2(X, Z, seed + 40);
+        if (bank < 0.4) put(pick(M.reeds, hash2(X, Z, seed + 41)), lx, lz, hash2(X, Z, 3) * 6.28, 0.9 + hash2(Z, X, 4) * 0.5, { cover: true, detail: true });
+        else if (bank > 0.93 && slope < 1.2) {
+          // Stones the water has left along its edge.
+          const rocks = kit(SNOWY.has(top) ? 'arctic' : ASHY.has(top) ? 'volcanic' : KIT_OF[code] || 'meadow').rocks;
+          const s = 0.55 + hash2(Z, X, seed + 42) * 0.5;
+          if (rocks?.length) solid(pick(rocks, hash2(X, Z, seed + 43)), lx, lz, hash2(X, Z, 44) * 6.28, s, 0.4 * s);
+        }
         continue;
       }
       if (slope > 1.5) {
         // Steep ground: only the odd boulder clinging on.
-        if (hash2(X, Z, seed + 50) < 0.025) solid(pick(kit(SNOWY.has(top) ? 'arctic' : ASHY.has(top) ? 'volcanic' : 'meadow').rocks, hash2(X, Z, 51)), lx, lz, hash2(X, Z, 52) * 6.28, 0.9 + hash2(Z, X, 53) * 0.8, 0.5);
+        if (hash2(X, Z, seed + 50) < 0.05) solid(pick(kit(SNOWY.has(top) ? 'arctic' : ASHY.has(top) ? 'volcanic' : code === 'E' || code === 'W' ? 'oasis' : 'meadow').rocks, hash2(X, Z, 51)), lx, lz, hash2(X, Z, 52) * 6.28, 0.9 + hash2(Z, X, 53) * 0.8, 0.5);
         continue;
       }
       // The ground's own look decides the kit where it differs from the biome: snow on the high peaks, ash, sand.

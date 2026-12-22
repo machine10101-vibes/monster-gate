@@ -7861,3 +7861,56 @@ body.touch #first-run { top: calc(env(safe-area-inset-top, 0px) + 18% + 64px); }
   body.touch .panel-card .ex .ex-grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); max-height: none; overflow: visible; padding: 0; }
   body.touch .panel-card .ex .ex-results > *, body.touch .panel-card .ex .ex-form > *, body.touch .panel-card .ex .ex-pick > * { flex: none; }
 }
+
+/* Crypto on the Exchange on a phone (src/ui/exchangeCrypto.js): thumb-sized buttons, each DASH code beside its
+   amount, and in landscape a wide payment window in two columns, so the pay button is in view without scrolling. */
+@media (max-height: 520px), (max-aspect-ratio: 1/1) {
+  body.touch .panel-card .ex .ex-card { align-content: start; }
+  body.touch .panel-card .ex .ex-cbuy { padding-top: 3px; }
+  body.touch .panel-card .ex .ex-cbuy .mg-btn { min-height: 32px; padding: 4px 8px; font-size: 10px; letter-spacing: 0; white-space: nowrap; }
+  body.touch .panel-card .ex .ex-crypto { gap: 6px; padding: 8px; }
+  body.touch .panel-card .ex .ex-wallet .mg-btn { min-height: 34px; }
+  body.touch .panel-card .ex .ex-wallet-in { min-height: 34px; box-sizing: border-box; }
+  body.touch .panel-card .ex .ex-mine-row.crypto .ex-info b { white-space: normal; overflow-wrap: anywhere; }
+  body.touch .panel-card .ex .ex-mine-row a.mg-btn { display: inline-flex; align-items: center; }
+  body.touch .panel-card .ex .ex-wallet-box > summary { min-height: 34px; align-items: center; }
+
+  body.touch .panel-card .ex .ex-pay { gap: 8px; padding: 10px 12px 12px; }
+  body.touch .panel-card .ex .ex-pay-head { min-height: 40px; padding-right: 48px; }
+  body.touch .panel-card .ex .ex-pay-x { top: -4px; right: -6px; width: 44px; height: 44px; }
+  body.touch .panel-card .ex .ex-pay .ex-help { line-height: 1.35; }
+  body.touch .panel-card .ex .ex-pay-total { padding: 8px; }
+  body.touch .panel-card .ex .ex-pay-row { padding: 3px 2px; line-height: 1.3; }
+  body.touch .panel-card .ex .ex-pay .ex-go { min-height: 44px; font-size: 12px; letter-spacing: 0; }
+  body.touch .panel-card .ex .ex-ask-row .mg-btn { min-height: 40px; min-width: 88px; }
+  body.touch .panel-card .ex .ex-dash-leg { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; align-content: center; justify-items: center; padding: 6px 8px; }
+  body.touch .panel-card .ex .ex-dash-leg > * { grid-column: 2; }
+  body.touch .panel-card .ex .ex-dash-qr { grid-area: 1 / 1 / 5 / 2; align-self: center; }
+  body.touch .panel-card .ex .ex-dash-qr img { box-sizing: border-box; }
+  body.touch .panel-card .ex .ex-dash-qr:empty + * { grid-column: 1 / -1; }
+  body.touch .panel-card .ex .ex-dash-leg .mg-btn { min-height: 36px; font-size: 10px; letter-spacing: 0; }
+  body.touch .panel-card .ex .ex-copy { min-height: 34px; }
+  body.touch .panel-card .ex .ex-copy i { min-width: 0; overflow-wrap: anywhere; }
+  body.touch .panel-card .ex .ex-leg a { display: inline-flex; align-items: center; min-height: 36px; padding: 0 10px; }
+  body.touch .panel-card .ex .ex-leg { padding: 4px 4px 4px 9px; }
+  body.touch .panel-card .ex .ex-paste summary { padding: 10px 0; }
+  body.touch .panel-card .ex .ex-paste-row { margin-top: 0; }
+  body.touch .panel-card .ex .ex-paste-row > * { min-height: 36px; box-sizing: border-box; }
+}
+@media (max-height: 520px) {
+  body.touch .panel-card .ex .ex-pay-back { padding: 0; }
+  body.touch .panel-card .ex .ex-pay { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-auto-flow: row dense; align-content: start; gap: 6px 12px; width: min(760px, 96%); max-height: calc(100% - 8px); }
+  body.touch .panel-card .ex .ex-pay > * { grid-column: 1 / -1; }
+  body.touch .panel-card .ex .ex-pay > :is(.ex-pay-row, .ex-pay-left, .ex-pay-left + .ex-help, .ex-go, .ex-ask-row) { grid-column: auto; }
+  body.touch .panel-card .ex .ex-pay > .ex-pay-total { grid-column: 1; grid-row: span 2; }
+  body.touch .panel-card .ex .ex-pay > .ex-ask-row { align-items: center; }
+  body.touch .panel-card .ex .ex-pay > .ex-pay-done + .ex-ask-row { grid-column: 1 / -1; }
+  body.touch .panel-card .ex .ex-pay-coins { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+  body.touch .panel-card .ex .ex-dash-legs { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  body.touch .panel-card .ex .ex-dash-qr img { width: 112px; height: 112px; }
+  body.touch .panel-card .ex .ex-legs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+@media (max-height: 520px) and (max-width: 720px) {
+  body.touch .panel-card .ex .ex-pay { padding-bottom: 8px; }
+  body.touch .panel-card .ex .ex-pay .ex-go { font-size: 9px; }
+}

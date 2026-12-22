@@ -34,6 +34,8 @@ function face({ dwarf, rogue, hunter, mage, warrior, gem }) {
     line(m, [18 + s * 2, 9.7, 23.65], [18 + s * 4.6, 10.45, 23.5], dwarf ? 0.96 : 0.74, lit(gem));
     tube(m, [[18 + s, 11, 23.6], [x, 12, 23.5], [18 + s * 6, 12.6, 22]], 1.18, 0.65, dwarf ? hair[2] : ash[1]);
     if (!dwarf) {
+      // Two tapered strokes under each eye, following the cheekbone.
+      tube(m, [[18 + s * 3, 8.5, 23.2], [18 + s * 5.6, 5.6, 21.8]], 0.69, 0.32, rogue ? wine[3] : violet[2]);
       // Swept ears with a recessed inner rim and brass ear cuffs.
       const tip = [18 + 17 * s, 17, 11];
       tube(m, [[18 + 5 * s, 9, 16], [18 + 10 * s, 11, 15], tip], 3.25, 0.32, (t) => ash[t > 0.65 ? 4 : 3]);
@@ -118,6 +120,16 @@ function face({ dwarf, rogue, hunter, mage, warrior, gem }) {
       }
       tube(m, [[18 + s * 5.8, 14, 21], [18 + s * 7, 10, 21], [18 + s * 6.5, 2, 23]], 1.44, 0.31, silver[3]);
     }
+    // A chased metal comb, with twin temple chains and teardrop stones.
+    for (const s of sides) {
+      const trim = rogue ? IRON : mage ? BRASS : silver;
+      for (let n = 0; n < 3; n++) {
+        tube(m, [[18 + s * 5, 14 + n, 22], [18 + s * (8 + n), 17 + n, 18],
+          [18 + s * (9 + n), (rogue ? 19 : 24) - n * 2, 10 - n]], 1.2, 0.22, trim[1 + n]);
+      }
+      line(m, [18 + s * 9, 8, 17], [18 + s * 9, 4, 18], 0.55, trim[3]);
+      blob(m, 18 + s * 9, 4, 18, 1, 1.65, 1, lit(gem));
+    }
     if (rogue) {
       // Deep hood with two stitched seams sweeping back from the brow.
       slab(m, 18, 17, 14, 8.7, 5.7, 9, shade(crown, 1.45), 2.3);
@@ -172,6 +184,11 @@ function blade({ rogue, gem }, elbow, mat) {
       const color = rim ? IRON[3] : j === 0 && t < 0.7 ? gem : j > 0 ? IRON[2] : IRON[1];
       for (let x = -1; x <= 1; x++) m.set(Math.round(7 * K) + x, Math.round((h - 6) * K) - i, Math.round(z * K) + j, color);
     }
+  }
+  for (const s of sides) {
+    tube(m, [[7, h - 5, 9], [7, h - 4, 9 + 5 * s], [7, h - 10, 9 + 8 * s]],
+      1.35, 0.53, t => t > 0.65 ? silver[4] : rogue ? wine[2] : silver[2]);
+    blob(m, 7 + s * 1.3, h - 5, 9, 0.9, 1.6, 1.2, lit(gem));
   }
   const hand = new THREE.Group();
   hand.name = 'dagger';
@@ -231,6 +248,10 @@ const arcane = [0x4d2384, 0x8d45ea, 0xcc84ff, 0xffedff];
 function moonStaff() {
   const m = newModel(24, 68, 16);
   line(m, [12, 2, 8], [12, 50, 8], 1.35, IRON[1]);
+  for (const s of sides) {
+    tube(m, [[12, 39, 8], [12 + s * 4, 46, 8], [12 + s * 10, 50, 8], [12 + s * 11, 58, 8]], 1.5, 0.27, silver[3]);
+    blob(m, 12 + s * 7, 46, 8, 0.95, 1.8, 0.95, lit(arcane[2]));
+  }
   for (const y of [3, 14, 28, 39, 45, 48]) blob(m, 12, y, 8, 2, 1.2, 2, shade(BRASS, 2));
   for (const s of sides) {
     tube(m, [[12, 47, 8], [12 + s * 7, 51, 8], [12 + s * 8, 57, 8], [12 + s * 4, 64, 8]],
@@ -294,6 +315,20 @@ function raider(kind, cloth, gem) {
           line(m, [32 + s * 8, 25, 11], [x, 40 + i, 7], 0.7, WOOD[3]);
           blob(m, x, 39 + i, 7, 1, 2.4, 1, pine[3]);
         }
+      }
+      if (!dwarf) {
+        const metal = mage ? BRASS : silver;
+        for (const s of sides) {
+          // Overlapping gorget leaves taper into the clasp.
+          for (let n = 0; n < 3; n++) {
+            const y = 21 + 3 * n;
+            const tip = [32 + s * (12 - n), y + 8, 24];
+            tube(m, [[32, y - 2, 30], [32 + s * 7, y + 1, 29], tip], 2, 0.42, mage ? violet[2] : rogue ? wine[1] : IRON[1]);
+            tube(m, [[32, y - 3, 31], [32 + s * 7, y, 30], tip], 0.75, 0.38, metal[3]);
+          }
+          line(m, [32, 25, 32], [32 + s * 5, 29, 31], 0.75, metal[2]);
+        }
+        for (const y of [17, 20, 23]) blob(m, 32, y, 31, 0.87, 1.21, 0.76, lit(gem));
       }
       blob(m, 32, 26, 30.5, 2.1, 2.5, 1.1, BRASS[2]);
       blob(m, 32, 26, 31.5, 1.2, 1.5, 0.7, gem);

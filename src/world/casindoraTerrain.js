@@ -1015,9 +1015,9 @@ function surface(code, g, c, slope, X, Z) {
       // Fen: wet black mud between the sedge.
       if (past(fine, 0.55, 0.08)) {
         tile = TILE.DIRT;
-        r = 0.6;
-        gr = 0.64;
-        b = 0.5;
+        r = 0.64 + lush * 0.06;
+        gr = 0.72;
+        b = 0.52;
       } else {
         tile = TILE.GRASS;
         r = 0.86 - lush * 0.08;
@@ -1027,12 +1027,25 @@ function surface(code, g, c, slope, X, Z) {
       forest = smoothstep(0.62, 0.8, wood) * 0.5;
       break;
     case 'P': {
-      const snowLine = 27 + n3 * 8 + (dith - 0.5) * 2.4;
+      // The snow thins out over five or six cells of height rather than stopping on a contour.
+      const snowLine = 27 + n3 * 8 + (dith - 0.5) * 5;
       tile = h > snowLine ? TILE.SNOW : steep ? (fine > 0.5 ? TILE.STONE : TILE.DARK_STONE) : past(fine, 0.55, 0.07) ? TILE.GRAVEL : TILE.STONE;
       if (h < 11 + (dith - 0.5) * 1.6 && !steep) tile = past(fine, 0.4, 0.07) ? TILE.GRASS : TILE.MOSS_STONE;
       r = 0.96;
       gr = 0.96;
       b = 1.0;
+      if (tile === TILE.SNOW) {
+        // A snowfield is not one white sheet: rock faces stand out of it, the wind scours outcrops bare and
+        // packs blue ice in the hollows, and the drifts shade from warm white to cold.
+        if (steep && dith > 0.32) tile = fine > 0.5 ? TILE.STONE : TILE.DARK_STONE;
+        else if (past(fine, 0.76, 0.05)) tile = TILE.STONE;
+        else if (!past(fine, 0.2, 0.04)) tile = TILE.ICE;
+        else {
+          r = 0.97 - lush * 0.06;
+          gr = 0.98 - lush * 0.03;
+          b = 1.02 + lush * 0.04;
+        }
+      }
       forest = h < 16 ? smoothstep(0.55, 0.75, wood) * 0.6 : 0;
       zone = h > 9 ? ZONE.MOUNTAIN : ZONE.FIELD;
       break;
@@ -1082,7 +1095,7 @@ function surface(code, g, c, slope, X, Z) {
       forest = smoothstep(0.7, 0.85, wood) * 0.25;
       break;
     case 'E':
-      tile = past(fine, 0.82, 0.04) ? TILE.GRAVEL : TILE.SAND;
+      tile = past(fine, 0.8, 0.1) ? TILE.GRAVEL : TILE.SAND;
       r = 1.06 - lush * 0.05;
       gr = 0.98 - lush * 0.03;
       b = 0.82 - lush * 0.06;

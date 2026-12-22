@@ -2765,6 +2765,10 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Iterations 1 and 2, two-client check. It reported `Bearaid's screen never showed the darkelfrogue wind up and strike` and `page.screenshot: Timeout 90000ms exceeded`. Root cause: the check read each monster once a frame, and software-drawn pages are slower than a 0.35 second stroke; the browser's screenshot also waited on those frames. Now it records each state where the game applies it, draws only for pictures and reads them from the canvas. Outcome: all three camps pass.
 - Same two iterations: once in each, the killer's screen still showed the fallen raider standing (`server true, screens false,true`), 0.5 s and 8 s after the kill. Root cause unknown; suspected backlog on the slow page. With the corrected check, 29 kills in a row fell on both screens, orcs included. A trace (`fall-trace`) now prints if it returns.
 
+## 2026-12-22 06:31 UTC — Dark elf art
+- Iteration 1. Git transport returned “self-signed certificate in certificate chain” then “could not read Username”. Used GitHub file reads at 9426e33 for the model dependency graph. Full checkout unavailable.
+- Iteration 1. “/usr/lib/chromium/chromium: not found” from a wrapper without a binary. Switched to packaged Chromium. “net::ERR_CONNECTION_REFUSED” across isolated commands resolved by starting the server with the check. “Cannot read properties of undefined (reading 'rotation')” in the preview came from assuming all rigs use sword. Guarded the pose by rig. WebGL succeeded.
+- Iteration 2. White hair visible through Hexer hood and boots lost in shadows. Repainted crown under hood and sculpted greaves. Verified in four views.
 ### 2026-12-22 — Player frame Stamina release: merge refused
 - Task: merge PR #756 (Stamina meter). Iteration 1. Attempted approach: squash-merge after CI passed. Exact error: `gh: Pull Request has merge conflicts (HTTP 405)`. Root cause: main got release note #755 (log-only) while CI ran; both touched the end of `agent-logs/progress.md`. Retry reason: merged main again, kept both log entries; main's change is the log file only. Outcome: see the release note.
 
@@ -2778,3 +2782,9 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Iteration 3, `npm test`: `fish_cas_1: bank in water`. Root cause: the bank stood on the river's levee inside Glasmere, which the outflow fix removed. Moved the spot and its bank to the true shore. Outcome: 2459/2459.
 - Iteration 3, Highmead showed no buildings. Root cause: its crossing road fails every `spotFree` check on the pad (so it was empty before too). Placements now step back from the road. Outcome: cottage, tent, well, lamp in the photo.
 - Reflection (latest entries): three of these were fishing spots or roads pinned to terrain that moved. Proposal, not applied: add to AGENTS.md "after changing Casindora lake or river shape, run `node --test tests/casindora*.test.js` before anything else". Needs human approval.
+## 2026-12-22 — Noreldin terrain audit, iteration 1
+- Task: "go over the entire continent" audit; narrowing Gilantre's bridge roads.
+- Attempted approach: new `onBridgeRoad` helper in `src/world/gilantre.js` using `smoothstep`.
+- Exact error: `ReferenceError: smoothstep is not defined` at `gilantre.js:725` (from `carveGilantre`), on the first headless land build.
+- Root cause: `gilantre.js` imported `lerp` and `clamp` from the voxel engine but not `smoothstep`; I did not check the import line before using it.
+- Retry reason: add the import. Outcome: fixed, headless build runs.
