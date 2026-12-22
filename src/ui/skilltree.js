@@ -156,9 +156,16 @@ export function mountSkillTree(body, game) {
   let picking = !game.progress.classId;
 
   const paint = () => {
+    // On a phone #panel-body scrolls; elsewhere the whole card does. Read the place before the tree is
+    // emptied (an empty window is already back at the top) and put it back once it is drawn.
+    const scrollers = [root.closest('.panel-card'), root.closest('#panel-body')].filter(Boolean);
+    const keep = scrollers.map((el) => el.scrollTop);
     root.replaceChildren();
     if (picking || !game.progress.classId) paintPicker();
-    else paintTree();
+    else {
+      paintTree();
+      scrollers.forEach((el, i) => { el.scrollTop = keep[i]; });
+    }
   };
 
   const paintPicker = () => {
@@ -209,8 +216,6 @@ export function mountSkillTree(body, game) {
     const pr = game.progress;
     const pts = pr.skillPoints();
     const eq = pr.equipped();
-    const card = root.closest('.panel-card');
-    const keep = card ? card.scrollTop : 0;
 
     const head = document.createElement('div');
     head.className = 'sk-head';
@@ -350,7 +355,6 @@ export function mountSkillTree(body, game) {
     root.appendChild(extra);
 
     root.appendChild(detail());
-    if (card) card.scrollTop = keep;
 
     function rankBand(title, type, list, shapes, rankOf, tint, heldStyle) {
       const sec = document.createElement('section');

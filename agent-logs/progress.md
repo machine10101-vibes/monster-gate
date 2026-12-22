@@ -6395,6 +6395,13 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - Not checked on the live game: a walk through either gate, phones, a real GPU, the balance of the fights with levelled hunters.
 - Still open, not part of this release: PR #727 (six Dark Elf and Dark Dwarf enemies for Casindora, from another session).
 
+## 2026-12-22 — Carving Knife window on phones, and a fixed title bar on every portrait window
+
+- Carving Knife (`mountCarve`, src/ui/smithy.js): its content now sits in its own `alc-shop carve-shop` wrapper. On phones the log name and count share one line, the Carve buttons get a full-width row, and the shaft counts are small text. Before, the name wrapped a word per line and the buttons ran off the right edge at 390×844.
+- Portrait windows (src/style.css): the title and close button stay put and only `#panel-body` scrolls, as landscape already did. Before, the whole card scrolled and content slid under the title.
+- Talent tree (src/ui/skilltree.js): it lost its scroll place on every repaint, because the place was read after the tree was emptied. It is now read first, and for either scroller.
+- Browser, 390×844: 30 windows opened and scrolled to the end; the title never covers the body, the close button stays inside the title and the end is reachable. Portrait tablet (1024×1366): stats, bag, carve, quest, map, catalog, same result. Carving also at 844×390 and 1000×450: fits without scrolling with one or two kinds of log.
+- Not checked: a real phone, and carving a log to the end in the new layout.
 ## 2026-12-20 — Casindora raiders, PR #727
 - Tested da889cf018c531b32116daf674ce1872e0e7e2ef. Added melee and ranged enemies to Ashfang, Emberjaw and Sandtusk. Existing posts, material rewards and server authority retained.
 - Local production build, 107 client tests available in the checkout, 8 server orc tests, two-client smoke, WebGL preview, movement, roll, attack and village quest passed. Full GitHub checks pending at handoff. No production deploy.
