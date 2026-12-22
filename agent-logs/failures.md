@@ -2833,3 +2833,8 @@ Improvement proposal: add a repository snapshot materialization command to the t
 
 ### 2026-12-22 — Release note #781 closed by a branch reset
 - Task: release note for #780. Iteration 1. Attempted approach: one script that waited for CI, merged if green, then reset the branch to main and force-pushed. Exact state: CI still `in_progress` when the wait ended, the merge was skipped, the reset ran anyway; GitHub closed #781 with 0 changed files. Root cause: the reset did not depend on the merge having succeeded. Retry reason: restored commit 4b58a9e7 to the branch and reopened #781. Outcome: nothing lost; main was never touched. Reset the branch only after the merge call returns `merged: true`.
+
+### 2026-12-22 — Fist through the chest, then a bow canted too far
+- Task: mage and ranger animations. Iteration 1. Attempted approach: limit how far the weapon hand moves in a frame. Exact error: `darkstaff step 1 frame 10: primary grip enters chest` (tests/weapon-rig.test.js). Root cause: the shortened path from one side to the other runs through the body. Retry reason: steer the fist round the torso (`clearAttackGrip`) after limiting it. Outcome: fixed.
+- Iteration 2. Exact error: `budgeshortbow step 2: the bow is up for the shot (0.79)`. Root cause: the new low shot canted the bow 0.85 rad; the test wants it upright at the release. Retry reason: cant reduced to 0.52, test unchanged. Outcome: passes.
+- Two-hunter check, iteration 1: `Cannot set property moveX of #<Input> which has only a getter`, 7 checks failed. Root cause: the harness's stand-in input had no setters and it read the wrong list of remote hunters. Outcome: harness fixed, all pass.
