@@ -154,7 +154,7 @@ test('each boss drops exactly three rare pieces whole and each captain exactly o
   assert.ok(gearById('kharzulmaul').item.dmg > gearById('urgothmaul').item.dmg);
   const fx = src('../src/systems/rareProcs.js');
   for (const type of DENS.flatMap((d) => Object.keys(d.drops))) assert.match(fx, new RegExp(`\\n  ${type}\\(game, m, dmg, x, y, z\\) \\{`));
-  const sql = src('../supabase/migrations/20261222120000_world_reward_giant_gear.sql');
+  const sql = src('../supabase/migrations/20261222095334_world_reward_giant_gear.sql');
   for (const id of REWARD_GEAR) assert.ok(sql.includes(`'${id}'`), `${id} can be granted`);
 });
 
