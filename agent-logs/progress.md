@@ -6661,3 +6661,11 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Verified: `npm run build` ok; `npm test` 2499 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; `node server/scripts/smoke.mjs` ok. Sheets rendered with the game's builders with no page errors: `gear-armor-v3.jpg`, `gear-weapons-v3.jpg` in `agent-logs/giant-dens/`.
 - Not checked: the gear in the running game (forge, bag, vault, inspect, portraits, remote hunters), the new fire colour under the game's own renderer, attack animations, cape against the new back pieces, phones.
 - Not released: pushed to the branch only.
+
+## 2026-12-22 — Release: giant den armor, trinkets and weapons, third detail round (#780)
+
+- Merged #780 (squash 212724b9) into main. "Build and publish GitHub Pages" and "World 1 production verification" on 212724b9: success. monstergate.online `version.json` is `{"build":"212724b"}`.
+- Main merged into the branch first; one conflict in `capes.js` (the Frozen Throne's cape pattern and the hide cape's edge), both kept. After it: `npm run build` ok; `npm test` 2504 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; smoke ok.
+- Seen in the running game (guest hunt, software rendering, `agent-logs/giant-dens/worn.mjs`, picture `worn-v3.jpg`): both sets with sword, shield, necklace and mantle, front and back, and the bag, character sheet and portrait. Fire is orange; no page errors. The first run set the weapon without the level requirement, so the game kept the old sword in hand; the script now puts gear on as the bag does.
+- Deploys: no World 1 deploy, database or edge function change needed (client art only).
+- Not checked: the forge and inspect screens, other weapons in the running game, attack animations, a second hunter's screen, phones.
