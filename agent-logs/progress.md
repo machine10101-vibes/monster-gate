@@ -6475,3 +6475,11 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - "World 1 production verification" on d04684a2: success.
 - Deploys: none needed. Client only (src/ui/hud.js, src/style.css); no `server/`, shared `src/data` or Supabase edge function changed.
 - Not checked: a real phone, a live World 1 trade, the crypto payment steps in the new layout.
+
+## 2026-12-22 — Player frame: no third bar for Rangers and Rogues (replaces the Stamina meter of #756)
+- Request: "on hunters that do not use fury we will just get rid of the third bar as there is already a stamina bar at the bottom of the screen above the hotkey buttons."
+- Which classes: Rangers and Rogues (skills paid from stamina; their empty slot 3 casts nothing since #726/#743). Mage and Paladin keep the Fury bar: their empty slot 3 casts Fury once it is full, and hits fill it.
+- Change: `Hud.updateHunter` hides the Fury meter for stamina classes (`hidden`, `.hunter-meter[hidden] { display: none; }`) and stops updating it; the #756 Stamina label, value and green fill are removed. No save change.
+- Test: `tests/skill-onboarding.test.js` (8/8).
+- Verification: `npm run build` ok; `npm test` 2459/2459; `node server/scripts/smoke.mjs` ok. Browser (debug guest): Ranger frame shows Health and Spirit only (Fury meter `display: none`); Mage frame still shows Fury 100 / 100; no page errors.
+- Deploy needs: Pages only.
