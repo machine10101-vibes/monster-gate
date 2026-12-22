@@ -6697,6 +6697,13 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Deploys: no World 1 deploy, database or edge function change needed (client only).
 - Not checked: two live players side by side, a real phone, the live site itself (this session's network blocks it; the two runs are the evidence).
 - Then merged main (#783, long weapons held by the middle; only this log conflicted, both sides kept). After it: `npm test` in parts 2510 pass, 0 fail; build ok; smoke ok; the weapon-travel measure is unchanged.
+
+## 2026-12-22 — Release: mage casts, ranger shots and footwork while fighting (#785)
+
+- Merged #785 (squash a6a219f0) into main. "Build and publish GitHub Pages" and "World 1 production verification" on a6a219f0: success. monstergate.online `version.json` is `{"build":"a6a219f"}`.
+- PR checks `test-and-build` and `verify`: success on 37394666. Local checks are in the entry above.
+- Deploys: no World 1 deploy, database or edge function change needed for this (client pose code only; nothing under `server/`, `src/data` or `supabase/` changed).
+- Not checked: the live site by playing it, phones, a real graphics card, about half of the 34 skills by eye.
 ## 2026-12-22 — Rare drops for the Sunless Court and the Blackrock Delve
 - Request: rare drops for the bosses and mini bosses of the dark elf and dark dwarf instances, since they have no monster parts: a full armor set and a full weapon set from each boss, five rare drops from each mini boss, one for each class.
 - Reading taken: each captain (Vael the Shadowguard, Gorrim the Slagmaster) drops five weapons, one per class. Each ruler (Prince Noctyr, King Black Rock) drops five weapons, one per class, and a five-piece armor set (helm, chest, arms, legs, boots) that any class may wear (it asks for Defense, not a class). 20 weapons and 10 armor pieces, found only, never forged. Each piece falls one kill in fifty (`COURT_DELVE_DROP_CHANCE` in `src/data/courtDelveGear.js`; the admin Balance tool can change it).
