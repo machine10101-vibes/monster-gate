@@ -6480,6 +6480,14 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Deploys: none needed. Client only (src/ui/hud.js, src/style.css); no `server/`, shared `src/data` or Supabase edge function changed.
 - Not checked: a real phone, a live World 1 trade, the crypto payment steps in the new layout.
 
+## 2026-12-22 — Exchange crypto payment screens on phones
+
+- CSS only (src/style.css), scoped to touch phones inside `.ex`; no payment code changed.
+- Payment window: in landscape it is wide with two columns, so price, amounts, time left and the pay button show together. Content height / visible at 844×390: DASH 554/348 → 368/368, quote 389/348 → 219/219, half-paid CRO 424/348 → 285/285. At 667×375 all fit too. Portrait fits as before, with each DASH code beside its amount. (The DASH "before" had an error line and no codes; the "after" has the codes.)
+- Close, Cancel, Copy, View and the wallet buttons were 12–31px tall; they are now 32–44px. "Pay in crypto" stays on one line, and a crypto sale shows its full amount in portrait (it was cut to "+…").
+- Browser: 390×844, 844×390 and 667×375 with stand-in orders: cards, coin picker, KLV quote, DASH quote, half-paid CRO, paid, my listings with payout wallets, and the sell form with crypto on.
+- Checks: `npm test` 2460 pass, 0 fail; server tests 310 pass, 0 fail; build ok; smoke ok.
+- Not checked: a real payment or wallet approval, real DASH codes (the QR library host is blocked here, so a stand-in image of the same size was used), a real phone, and the separate Gate Pass / character slot / mount payment window (src/wallet/).
 ## 2026-12-22 — Release: Sunless Court weapons and armor, seven dark elves refined (#754)
 
 - Merged PR #754 as `a5be27b5` after merging main into its branch twice (conflicts only in `agent-logs/progress.md`, both sides kept). On head `e565fe09`: `npm test` 2461/2461 and `npm run build` ok locally; CI test-and-build and verify success. On main: build-and-publish, verify and Supabase Preview success.
