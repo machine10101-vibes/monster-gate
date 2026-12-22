@@ -6487,3 +6487,9 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Test: `tests/skill-onboarding.test.js` (8/8).
 - Verification: `npm run build` ok; `npm test` 2459/2459; `node server/scripts/smoke.mjs` ok. Browser (debug guest): Ranger frame shows Health and Spirit only (Fury meter `display: none`); Mage frame still shows Fury 100 / 100; no page errors.
 - Deploy needs: Pages only.
+
+## 2026-12-22 — Release: no third bar for Rangers and Rogues (#762)
+- Request: "Yes" (merge and publish).
+- Main (#754) merged into the branch cleanly; local after the merge: `npm run build` ok, `npm test` 2461/2461. CI `test-and-build` and `verify` passed on `4cc159e`.
+- Squash-merged as `fb7666f`. Pages run 51004990726 and World 1 production verification 51004990732 passed; `gh-pages` `version.json` `{"build":"fb7666f"}`.
+- No World 1 Render deploy (client-only), no database or edge function change. Not checked: monstergate.online itself, real devices.
