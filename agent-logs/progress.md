@@ -6438,6 +6438,15 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - "World 1 production verification" on d0baa763: success.
 - Deploys: none needed. Client only (src/style.css, src/ui/smithy.js, src/ui/skilltree.js); this change touched no `server/`, shared `src/data` or Supabase edge function.
 - Not checked: a real phone.
+
+## 2026-12-22 06:55 UTC — Published: the dark raiders of Casindora (#727)
+- Squash-merged as `334ff555` on the owner's go-ahead ("Yes merge and publish and deploy all updates"), after `test-and-build`, `verify` and `verify-xp-persistence` passed on the updated head `7c70352f`.
+- What players get: Dark Elf Scouts, Rogues and Mages and Dark Dwarf Warriors, Cannoneers and Hunters (levels 6 to 8) among the orcs at Ashfang, Emberjaw and Sandtusk, with drops, bestiary entries and quest credit. Each camp keeps eight enemies, so there are fewer Orc Scouts and Orc Warriors there.
+- The merge also adopts the "Enemy art direction" section in AGENTS.md; the owner was told of it before saying yes.
+- "Build and publish GitHub Pages" on 334ff555: success. "World 1 production verification" on 334ff555: success. The live game and admin scripts contain the new enemies.
+- World 1 Render deploy `dep-dcl1so3l550s7382gedg`: live at 06:54 UTC, `/healthz` build `9426e339d472` (main, with #727, #752 and #753), 0 players before and after.
+- Supabase: nothing to deploy and no migration. The review note above said the admin edge function was needed; that was wrong. `_shared/ledger.js` is read only by the admin page (`src/admin`), which publishes with the site; no edge function imports it.
+- Not checked: a signed-in fight at the camps on the live server. The two-hunter check ran on a local World 1.
 ## 2026-12-22 — Player frame: Stamina instead of Fury for Rangers (and Rogues)
 - Request: "Fix the Fury label on the Ranger's resource bar".
 - Cause: the frame's third meter (`play/index.html`, `Hud.updateHunter`) always showed `player.fury` labelled Fury. Ranger skills are paid from stamina and Rangers never build fury, so it sat at "Fury 100 / 100".
