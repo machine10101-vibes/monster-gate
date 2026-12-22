@@ -140,7 +140,7 @@ test('the timber bridge is modelled and treated as walkable ground above the riv
   assert.equal(world.zoneAt(x, z), ZONE.FIELD);
   assert.equal(world.playable(x, z), true);
   assert.equal(world.canStep(x, z, 2.0), true);
-  for (const [lx, lz] of [[30, 72], [23, 72], [17, 68], [13, 60]]) {
+  for (const [lx, lz] of [[30, 72], [25, 71], [21, 67], [20, 60]]) {
     const i = lz * W + lx;
     assert.equal(river.data.pathMask[i], 1, `western bridge approach path at ${lx},${lz}`);
     assert.equal(world.playable(river.x0 + lx + 0.5, river.z0 + lz + 0.5), true);

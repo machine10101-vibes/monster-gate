@@ -2767,3 +2767,10 @@ Improvement proposal: add a repository snapshot materialization command to the t
 
 ### 2026-12-22 — Player frame Stamina release: merge refused
 - Task: merge PR #756 (Stamina meter). Iteration 1. Attempted approach: squash-merge after CI passed. Exact error: `gh: Pull Request has merge conflicts (HTTP 405)`. Root cause: main got release note #755 (log-only) while CI ran; both touched the end of `agent-logs/progress.md`. Retry reason: merged main again, kept both log entries; main's change is the log file only. Outcome: see the release note.
+
+## 2026-12-22 — Noreldin terrain audit, iteration 1
+- Task: "go over the entire continent" audit; narrowing Gilantre's bridge roads.
+- Attempted approach: new `onBridgeRoad` helper in `src/world/gilantre.js` using `smoothstep`.
+- Exact error: `ReferenceError: smoothstep is not defined` at `gilantre.js:725` (from `carveGilantre`), on the first headless land build.
+- Root cause: `gilantre.js` imported `lerp` and `clamp` from the voxel engine but not `smoothstep`; I did not check the import line before using it.
+- Retry reason: add the import. Outcome: fixed, headless build runs.

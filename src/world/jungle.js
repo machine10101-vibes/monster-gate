@@ -28,7 +28,7 @@ export const JUNGLE_SPECS = {
     knolls: [[112, 112, 9, 2.6], [24, 118, 8, 2.2], [132, 60, 6, 1.8], [20, 30, 8, 2.4]],
     pools: [[62, 50, 30, 19], [118, 34, 9, 7]],
     islands: [[64, 52, 5.5, 1.5]],
-    roads: [[[143, 80], [112, 84], [88, 92], [60, 98], [34, 90], [0, 80]], [[88, 92], [84, 120], [72, 143]]],
+    roads: [[[143, 78], [128, 79.5], [112, 84], [88, 92], [60, 98], [34, 90], [0, 80]], [[88, 92], [84, 120], [72, 143]]],
     dress: { giants: 8, broadleaf: 40, palms: 34, bananas: 10, bamboo: 6, bigLeaves: 64, ferns: 56, heliconia: 18, orchids: 28, hibiscus: 14, bushes: 22, mangrove: 12, rocks: 14, boulders: 3 },
   },
   canopy: {
