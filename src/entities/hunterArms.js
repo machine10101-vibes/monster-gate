@@ -403,10 +403,17 @@ export function carryBow(model, dip, swing, weight) {
 
 /** Where the fist closes on a carried two-handed axe's haft, as a share of the haft's length from its foot. */
 export const AXE_CARRY_GRIP = 0.45;
+/** The same for a two-handed hammer: the middle of the bare handle, whose long head takes more of the length. */
+export const HAMMER_CARRY_GRIP = 0.4;
+
+/** How far to slide a two-handed axe or hammer (haftCarry's `kind`) back through the fist to carry it. */
+export function haftSlide(kind, foot, tip) {
+  return -(foot + (tip - foot) * (kind === 'hammer' ? HAMMER_CARRY_GRIP : AXE_CARRY_GRIP));
+}
 
 /**
- * Carry a two-handed axe in the weapon hand alone, as the scythe is carried: the arm low at the weapon-hand
- * side, the fist about halfway down the haft (the player slides the axe through the hand, AXE_CARRY_GRIP),
+ * Carry a two-handed axe or hammer in the weapon hand alone, as the scythe is carried: the arm low at the weapon-hand
+ * side, the fist about halfway down the haft (the player slides it through the hand, haftSlide),
  * the haft running forward and a little down past the hip with the head in front, and the blade standing
  * upright (`roll` turns a head that spreads along the model's X instead of its Y onto its edge). The other hand is free; it joins the haft for a swing.
  * `weight` eases the carry in from the keyed pose after a draw or a swing.

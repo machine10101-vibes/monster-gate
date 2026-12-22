@@ -2,9 +2,8 @@ import * as THREE from 'three';
 import { buildHumanoid, buildHeld, buildOffhand, syncCarriedWeapon } from '../entities/humanoid.js';
 import { DUAL_KINDS, gripRoll } from '../entities/weaponModels.js';
 import { IdleLife } from '../entities/hunterIdle.js';
-import { AXE_CARRY_GRIP, SCYTHE_CARRY_GRIP, STAFF_CARRY_GRIP, bowCarryDip, carryAxe, carryBow, carryScythe, carryStaff } from '../entities/hunterArms.js';
-import { weaponFamily } from '../entities/weaponCombat.js';
-import { comboStyle } from '../entities/attackCombos.js';
+import { SCYTHE_CARRY_GRIP, STAFF_CARRY_GRIP, bowCarryDip, carryAxe, carryBow, carryScythe, carryStaff, haftSlide } from '../entities/hunterArms.js';
+import { haftCarry, weaponFamily } from '../entities/weaponCombat.js';
 import { buildTent } from './models.js';
 import { buildCampfire } from './gatherModels.js';
 import { toonMaterial } from '../engine/materials.js';
@@ -212,7 +211,7 @@ const BOW_GROUND = new THREE.Vector3();
 
 /**
  * How a weapon in hand is carried, as the hunter carries it in the world (src/entities/player.js): a staff, a
- * scythe or a two-handed axe (not a pickaxe) rides in one hand by the middle of its haft, and a bow hangs in
+ * scythe or a two-handed axe or hammer (not a pickaxe) rides in one hand by the middle of its haft, and a bow hangs in
  * the bow hand at the side, string up and facing the ground (carryBow). Null for the rest.
  */
 /** How far the creation preview turns from face-on for a carried bow (radians; bow side toward the camera). */
@@ -226,8 +225,7 @@ export function previewYaw(carry) {
 export function campCarry(held) {
   const fam = weaponFamily({ kind: 'melee' }, held);
   if (fam === 'staff' || fam === 'scythe' || fam === 'bow') return fam;
-  if (fam === 'heavy' && comboStyle({}, held) === 'axe' && !/pick/.test(held || '')) return 'axe';
-  return null;
+  return haftCarry(held);
 }
 const TONGUE_M = new THREE.Matrix4();
 const TONGUE_C = new THREE.Color();
@@ -290,8 +288,9 @@ class CampFigure {
 
     const weapon = buildHeld(this.held);
     weapon.traverse((object) => { object.castShadow = true; });
-    // A staff, scythe or two-handed axe slides through the fist to its middle, as in the world.
+    // A staff, scythe, two-handed axe or hammer slides through the fist to its middle, as in the world.
     this.carry = campCarry(this.held);
+    const hafted = this.carry === 'axe' || this.carry === 'hammer';
     this.bowGripH = 0;
     if (this.carry === 'bow') {
       // How far the limbs reach from the grip, so the front limb dips only as far as it clears the ground.
@@ -303,9 +302,9 @@ class CampFigure {
       const tip = CARRY_BOX.max.z;
       // A head that spreads along X stands on its edge when carried (the player's heldWideX).
       this.carryRoll = this.carry === 'staff' ? gripRoll(this.held)
-        : this.carry === 'axe' && CARRY_BOX.max.x - CARRY_BOX.min.x > CARRY_BOX.max.y - CARRY_BOX.min.y ? Math.PI / 2 : 0;
+        : hafted && CARRY_BOX.max.x - CARRY_BOX.min.x > CARRY_BOX.max.y - CARRY_BOX.min.y ? Math.PI / 2 : 0;
       weapon.position.z = this.carry === 'scythe' ? -SCYTHE_CARRY_GRIP * tip
-        : -(foot + (tip - foot) * (this.carry === 'axe' ? AXE_CARRY_GRIP : STAFF_CARRY_GRIP));
+        : hafted ? haftSlide(this.carry, foot, tip) : -(foot + (tip - foot) * STAFF_CARRY_GRIP);
     }
     m.heldSlot.rotation.z = gripRoll(this.held);
     m.heldSlot.add(weapon);
@@ -373,12 +372,12 @@ class CampFigure {
       m.head.rotation.y = p.headYaw;
       m.head.rotation.z = p.headRoll;
     }
-    // A carried staff, scythe or two-handed axe: one fist round the middle of the haft at the side, as in the world.
+    // A carried staff, scythe, two-handed axe or hammer: one fist round the middle of the haft at the side, as in the world.
     if (this.drawn && this.carry) {
       this.obj.updateMatrixWorld(true);
       const sway = p.chestX * 0.05;
       if (this.carry === 'staff') carryStaff(m, this.carryRoll, sway, 1);
-      else if (this.carry === 'axe') carryAxe(m, this.carryRoll, sway, 1);
+      else if (this.carry === 'axe' || this.carry === 'hammer') carryAxe(m, this.carryRoll, sway, 1);
       else if (this.carry === 'bow') {
         carryBow(m, bowCarryDip(this.limbY, this.bowGripH), sway, 1);
         // Where the fist hangs above the ground, for the next frame's dip (as Player.carryBowAtRest).

@@ -6680,3 +6680,20 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Verified: `npm test` run in four parts 2509 pass, 0 fail; `npm run build` ok; server smoke ok. Live key-press loop as ranger and as mage (idle, walk, turn, attack, roll, skill): no page errors. `agent-logs/mage-rogue-anim/two-hunters.mjs` on a local World 1: both hunters' footwork, all three chain steps and the bow bend seen on both screens.
 - Not checked: phones, a real graphics card, quests and village by hand (covered by the test suite only), every one of the 34 skills by eye after the change.
 - Not released: pushed to the branch only.
+## 2026-12-22 — Two-handed hammers carried by the middle of the handle
+
+- Request: two-handed hammers were held far down the handle while just carried; hold them about halfway, as staffs are. Iteration 1.
+- Cause: the one-handed mid-haft carry covered staffs, scythes and two-handed axes only, so all 37 two-handed hammers fell back to the two-fisted guard with the fist 7–20% up from the end.
+- Change: `haftCarry` (weaponCombat.js) names two-handed axes and hammers, `haftSlide` (hunterArms.js) says how far each slides through the fist (axe 45%, unchanged; hammer 40% of the full length, about the middle of the bare handle since the head takes the last quarter to third). Used by the hunter in the world (and other players' hunters, which share it), the character-select camp and the menu pictures of a hunter. Menu pictures of two-handed axes now match the world too. Swings still slide the hands back to the end of the handle with both fists on it. One-handed hammers and pickaxes are unchanged.
+- Checks: `npm test` 2505 pass / 0 fail, server tests 316 pass / 0 fail, `npm run build` ok, `node server/scripts/smoke.mjs` ok. weapon-rig now checks every two-handed hammer in the catalog: fist position, free hand off the haft, clear of the body and the ground, both hands back for the swing. In a browser (solo debug game) the iron hammer measured 39–40% standing and running; looked at the camp with three hammers and the menu picture.
+- Not checked: two live clients side by side, a real phone.
+- Follow-up (same day): menu pictures of a hunter and of an armor set now hold staffs and scythes by the middle too (`haftHold` in src/ui/catalog.js, shared with axes and hammers); the world and the camp already did. Looked at two staffs, a scythe and three sets in a browser. The new test first failed on `staff` and `scythe`, which are not real item names; it now uses real ones.
+- Status: approved for merge and publish.
+
+## 2026-12-22 — Release: two-handed hammers, staffs and scythes held by the middle (#783)
+
+- Merged as 1c45c740. "Build and publish GitHub Pages" and "World 1 production verification" both succeeded on that commit.
+- Players see: a two-handed hammer is carried in one hand at about the middle of the handle, on their own hunter, other players' hunters, at character select and in menu pictures. Menu pictures of hunters and armor sets also hold staffs, scythes and two-handed axes by the middle. Swings are unchanged.
+- Deploys: no World 1 deploy, database or edge function change needed (client only).
+- Not checked: two live players side by side, a real phone, the live site itself (this session's network blocks it; the two runs are the evidence).
+- Then merged main (#783, long weapons held by the middle; only this log conflicted, both sides kept). After it: `npm test` in parts 2510 pass, 0 fail; build ok; smoke ok; the weapon-travel measure is unchanged.
