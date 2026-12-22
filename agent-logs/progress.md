@@ -6591,6 +6591,14 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Verified on the combined code: `npm run build` ok; `npm test` 2494 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; `node server/scripts/smoke.mjs` ok.
 - Not checked: the new gear opened in the running game's forge, bag, vault, inspect and portraits; frame rate on a phone.
 
+### Humanoid enemies hold their weapons properly · 2026-12-22 UTC
+
+- Branch `claude/humanoid-weapon-grips`. Asked for: go over every humanoid mob and boss, in and out of instances, and correct how they hold their weapons; orcs and elves held their blades straight down.
+- Warband rig (`orc.js`, `darkRaiders.js`, `monsters.js`): the Orc Scout, Dark Elf Scout and Dark Elf Rogue had no wrist, so the blade ran on from the forearm to the floor. They now share `BLADE_GUARD`: point up and forward at rest and walking, turned at the wrist through the swing.
+- Shared fighter rig (`pirates.js`, `pirateAI.js`): the resting pitch was below level. `GUARD` raises it for pirates, court elves, Blackrock dwarfs, the cyclops brute and the cinderkin with blades and mauls; the Pirate King and Dark Prince no longer trail their swords through the ground. The Herdmaster, Stone Seer and Flamecaller hold their staffs upright by the shaft (`parts.staff`); the arbalest carries his crossbow level and no longer throws it over his head as it looses. The builders stand in the same poses, so the codex and landing page match.
+- Checked and left alone: Orc Warrior and Warlock, dwarf warrior, cannoneer and hunter, dark elf mage, the three hammer kings (in play; their codex pose now shoulders the weapon too), the knights, Grimthresh, the Yeti King, strawlings. Damage, timing and reach are unchanged.
+- Verification: contact sheets of every humanoid at rest, walking, winding up and striking, all thirty boss-king skill poses, and codex portraits (`agent-logs/weapon-grips/sheets.mjs`; a sample in `before-after.jpg`). New `tests/weapon-grips.test.js` pins the holds. `npm test` files run in three parts: 2,498 passed, 0 failed. `npm run build` and `node server/scripts/smoke.mjs` passed. No live gameplay session. Pages needs publishing; the World 1 server is not changed.
+
 ## 2026-12-22 — Release: the Titan's Fold and the Emberdeep (#771)
 
 - Merged #771 (squash b2868d2) into main. "Build and publish GitHub Pages" and "World 1 production verification" on b2868d2: success. monstergate.online `version.json` is `{"build":"b2868d2"}`.

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { clamp } from '../engine/voxel.js';
 import { PIRATE_TIMES, CURSED_TIMES, S } from '../data/pirates.js';
-import { buildPirate, buildCursedPirate, HIP_Y } from './pirates.js';
+import { buildPirate, buildCursedPirate, GUARD, HIP_Y, LEVELLED, STAFF_PITCH } from './pirates.js';
 import { buildCorsair, buildDrownedPirate, buildGunner, buildFirstMate } from './pirateKingModel.js';
 import { FEL_BOLT, felBoltMs } from '../data/orcWarband.js';
 import { GUNNER_SHOT } from '../data/pirateKing.js';
@@ -759,7 +759,7 @@ export const easeOut = (t) => 1 - (1 - t) * (1 - t);
  * lean/twist/roll: torso. rx/rz/re: sword shoulder and elbow. rb: absolute blade pitch (the wrist is solved from it),
  * rr: blade roll. lx/lz/le: free arm. ll/lr/kl/kr: thighs and knees. crouch: how far the hips sink.
  */
-export const READY = { lean: 0.05, twist: 0, roll: 0, rx: -0.2, rz: 0.04, re: -0.6, rb: 0.3, rr: 0, lx: 0.05, lz: 0.08, le: -0.25, ll: 0, lr: 0, kl: 0, kr: 0, crouch: 0, hx: 0, hy: 0 };
+export const READY = { lean: 0.05, twist: 0, roll: 0, ...GUARD, rr: 0, lx: 0.05, lz: 0.08, le: -0.25, ll: 0, lr: 0, kl: 0, kr: 0, crouch: 0, hx: 0, hy: 0 };
 const KEYS = Object.keys(READY);
 export const K = (o) => ({ ...READY, ...o });
 export const mixPose = (a, b, u) => {
@@ -775,8 +775,8 @@ const PIRATE_POSES = {
   S1: K({ lean: 0.25, twist: -1.0, rx: -1.25, rz: 0.55, re: -0.2, rb: -0.1, rr: -1.45, lx: 0.5, lz: 0.9, le: -0.2, ll: -0.3, lr: 0.35, kr: 0.3, crouch: 0.12 }),
   L0: K({ lean: -0.08, twist: 0.45, rx: 0.25, rz: 0.04, re: -1.85, rb: 0.0, lx: -0.9, lz: 0.2, le: -0.9, ll: 0.55, lr: -0.9, kl: 0.5, kr: 1.1, crouch: 0.28, hx: -0.1 }),
   // The pistol: the left arm straight out at the shoulder, the body turned side-on behind it; then the kick.
-  P0: K({ lean: 0.04, twist: -0.55, rx: 0.2, rz: 0.35, re: -0.5, rb: 0.9, lx: -1.5, lz: -0.5, le: -0.06, ll: 0.3, lr: -0.25, kl: 0.15, crouch: 0.06, hx: 0.05 }),
-  P1: K({ lean: -0.1, twist: -0.6, rx: 0.25, rz: 0.4, re: -0.5, rb: 0.9, lx: -1.95, lz: -0.5, le: -0.5, ll: 0.3, lr: -0.25, kl: 0.15, crouch: 0.05, hx: -0.05 }),
+  P0: K({ lean: 0.04, twist: -0.55, rx: 0.1, rz: 0.35, re: -0.9, rb: -0.6, lx: -1.5, lz: -0.5, le: -0.06, ll: 0.3, lr: -0.25, kl: 0.15, crouch: 0.06, hx: 0.05 }),
+  P1: K({ lean: -0.1, twist: -0.6, rx: 0.15, rz: 0.4, re: -0.9, rb: -0.6, lx: -1.95, lz: -0.5, le: -0.5, ll: 0.3, lr: -0.25, kl: 0.15, crouch: 0.05, hx: -0.05 }),
   L1: K({ lean: 0.55, twist: -0.35, rx: -1.5, rz: 0.05, re: -0.08, rb: 0.0, lx: 0.55, lz: 0.9, le: -0.3, ll: 0.9, lr: -1.0, kl: 0.4, kr: 0.9, crouch: 0.25, hx: 0.2 }),
 };
 
@@ -803,7 +803,7 @@ function pirateTarget(m, st, u) {
       const from = m.atk === 'overhead' ? PIRATE_POSES.O1 : m.atk === 'side' ? PIRATE_POSES.S1 : m.atk === 'shot' ? PIRATE_POSES.P1 : PIRATE_POSES.L1;
       return mixPose(from, READY, ease(clamp((u - 0.15) / 0.85, 0, 1)));
     }
-    case 'stagger': return K({ lean: -0.3, twist: -0.3, rx: -0.6, rz: 0.7, re: -0.4, rb: 0.5, lx: 0.2, lz: 1.0, le: -0.2, ll: 0.25, lr: -0.2, kl: 0.3, crouch: 0.1, hx: -0.4 });
+    case 'stagger': return K({ lean: -0.3, twist: -0.3, rx: -0.6, rz: 0.7, re: -0.6, rb: -0.5, lx: 0.2, lz: 1.0, le: -0.2, ll: 0.25, lr: -0.2, kl: 0.3, crouch: 0.1, hx: -0.4 });
     default: return null;
   }
 }
@@ -823,11 +823,13 @@ function cursedTarget(m, st, u) {
       const from = m.atk === 'smash' ? P.G1 : m.lastStrike === 'strikeC3' || m.lastStrike === 'strikeC2' ? P.C : P.A;
       return mixPose(from, READY, ease(clamp((u - 0.15) / 0.85, 0, 1)));
     }
-    case 'stagger': return K({ lean: -0.35, twist: 0.3, rx: -0.5, rz: 0.8, re: -0.5, rb: 0.4, lx: 0.3, lz: 1.0, le: -0.3, ll: 0.2, lr: -0.2, crouch: 0.08, hx: -0.5 });
+    case 'stagger': return K({ lean: -0.35, twist: 0.3, rx: -0.5, rz: 0.8, re: -0.6, rb: -0.5, lx: 0.3, lz: 1.0, le: -0.3, ll: 0.2, lr: -0.2, crouch: 0.08, hx: -0.5 });
     default: return null;
   }
 }
 
+/** The blows struck with the weapon itself, as against a shot or a spell from the other hand. */
+const MELEE_STATES = new Set(['windO', 'strikeO', 'windS', 'strikeS', 'windL', 'dash']);
 const STRIKE_STATES = new Set(['strikeO', 'strikeS', 'strikeP', 'dash', 'strikeC1', 'strikeC2', 'strikeC3', 'strikeG']);
 
 /**
@@ -910,9 +912,9 @@ export function animate(m, dt, ctx) {
       lean: 0.04 + gait * (undead ? 0.16 : 0.09) + Math.sin(t * 1.6) * 0.012,
       twist: Math.sin(c) * (undead ? 0.05 : 0.09) * gait,
       roll: Math.sin(c) * 0.035 * gait,
-      rx: -0.2 + sb * 0.2 + Math.sin(t * 1.7) * 0.012,
-      re: -0.6 - Math.max(0, -sb) * 0.2,
-      rb: 0.3 + sb * 0.3,
+      rx: READY.rx + sb * 0.2 + Math.sin(t * 1.7) * 0.012,
+      re: READY.re - Math.max(0, -sb) * 0.15,
+      rb: READY.rb + sb * 0.15,
       lx: 0.05 - sa * 0.55 - (undead ? 0.06 : 0),
       lz: 0.08 + gait * 0.06 + Math.sin(t * 1.3) * 0.015,
       le: -0.25 - Math.max(0, sa) * 0.35,
@@ -931,6 +933,18 @@ export function animate(m, dt, ctx) {
       T.lr = -0.12;
       T.lean = 0.08;
     }
+  }
+
+  if (p.levelled) {
+    // A crossbow stays level: before the body between shots, and with a short kick as it looses.
+    if (!attacking) Object.assign(T, LEVELLED, { lx: LEVELLED.lx - Math.sin(c) * 0.05 * gait });
+    else if (st === 'strikeP') Object.assign(T, { lx: -1.62, le: -0.2 });
+  }
+  if (p.staff) {
+    // A staff stands upright by the middle of its shaft, and is taken by the end only to strike with it.
+    const melee = MELEE_STATES.has(st) || (st === 'recover' && m.atk !== 'shot');
+    if (!melee) T.rb = STAFF_PITCH + Math.sin(c) * 0.04 * gait;
+    p.sword.position.z += ((melee ? 0 : -p.staff * S) - p.sword.position.z) * Math.min(1, dt * 10);
   }
 
   const sp = poseRig(m, T, dt, { hk, t, lookSm }, { undead, gait, c, idle: st === 'idle', rate: STRIKE_STATES.has(st) ? 38 : attacking ? 15 : 11 });
