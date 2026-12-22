@@ -6679,3 +6679,10 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Not checked: two live clients side by side, a real phone.
 - Follow-up (same day): menu pictures of a hunter and of an armor set now hold staffs and scythes by the middle too (`haftHold` in src/ui/catalog.js, shared with axes and hammers); the world and the camp already did. Looked at two staffs, a scythe and three sets in a browser. The new test first failed on `staff` and `scythe`, which are not real item names; it now uses real ones.
 - Status: approved for merge and publish.
+
+## 2026-12-22 — Release: two-handed hammers, staffs and scythes held by the middle (#783)
+
+- Merged as 1c45c740. "Build and publish GitHub Pages" and "World 1 production verification" both succeeded on that commit.
+- Players see: a two-handed hammer is carried in one hand at about the middle of the handle, on their own hunter, other players' hunters, at character select and in menu pictures. Menu pictures of hunters and armor sets also hold staffs, scythes and two-handed axes by the middle. Swings are unchanged.
+- Deploys: no World 1 deploy, database or edge function change needed (client only).
+- Not checked: two live players side by side, a real phone, the live site itself (this session's network blocks it; the two runs are the evidence).
