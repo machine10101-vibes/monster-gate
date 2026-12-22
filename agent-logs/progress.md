@@ -6621,3 +6621,9 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - #770 (Casindora ground) reached main just before #771, so the combined main was tested before the World 1 deploy: `npm run build` ok; `npm test` 2494 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; smoke ok. Both camp gates photographed on the new ground: standing level and clear.
 - Two hunters on a local World 1 with the final branch code, both dens: no problems.
 - Not checked: a signed-in hunter in the live game, a live rare drop, the new gear in the game's menus, frame rate on phones.
+
+## 2026-12-22 — Release: the Gate Pass, character slot and mount payment window on phones (#774)
+- Request: "Merge and publish".
+- The first merge was refused (HTTP 405, conflict in this log after #773 landed). Main merged into the branch and all checks re-run: `npm test` 2499 pass, server tests 316 pass, build ok, smoke ok. A log-only commit (#775) was then merged in; CI `test-and-build` and `verify` passed on the final head.
+- Squash-merged as `18cbdbd1`. Runs: Build and publish GitHub Pages 51040694237 success, World 1 production verification 51040694199 success.
+- No World 1 Render deploy, database or edge function change (CSS only). Not checked: monstergate.online itself, a real phone, a real payment, the window opened inside the running game.
