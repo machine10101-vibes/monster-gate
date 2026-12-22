@@ -256,7 +256,7 @@ test('every weapon has a bag icon drawn in the game\'s palette', () => {
 
 test('the database migration only adds the thirty pieces to the gear World 1 may grant', () => {
   const before = src('../supabase/migrations/20261222095334_world_reward_giant_gear.sql');
-  const after = src('../supabase/migrations/20261222120000_world_reward_court_delve_gear.sql');
+  const after = src('../supabase/migrations/20261222145749_world_reward_court_delve_gear.sql');
   const fn = (s) => s.slice(s.indexOf('CREATE OR REPLACE FUNCTION public.grant_world_reward('));
   const list = "      'kharzulmaul','mountainheart','kharzulring','skorrshield','asharawand'\n";
   assert.ok(fn(before).includes(list));

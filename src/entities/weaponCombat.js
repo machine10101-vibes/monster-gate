@@ -1,4 +1,5 @@
 /** Weapon handling profiles shared by player animation, grip posing and audio. */
+import { comboStyle } from './attackCombos.js';
 import { METALS } from '../data/metals.js';
 import { LEGEND_SWORD_IDS } from '../data/legendSwords.js';
 
@@ -34,6 +35,16 @@ export function weaponFamily(item = {}, heldKind = item.held || '') {
   if (style === 'swordshield' || has(held, /sword|blade|dagger|cutlass|saber/)) return 'sword';
   if (item.kind === 'ranged') return 'magic';
   return item.kind === 'throw' ? 'throw' : 'tool';
+}
+
+/**
+ * A two-handed axe or hammer (not a pickaxe or a one-handed hammer): 'axe', 'hammer' or null. Both are carried
+ * in one hand by the middle of the haft (hunterArms.js carryAxe) and worked with two.
+ */
+export function haftCarry(heldKind) {
+  if (/pick/.test(heldKind || '') || weaponFamily({ kind: 'melee' }, heldKind) !== 'heavy') return null;
+  const style = comboStyle({}, heldKind);
+  return style === 'axe' || style === 'hammer' ? style : null;
 }
 
 /**
