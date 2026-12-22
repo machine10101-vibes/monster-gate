@@ -3,7 +3,7 @@ import { GEAR_DROPS, CORE_SLOTS, dropsOf, GEAR, MATERIALS, MATERIAL_ORDER, MONST
 import { MONSTER_BUILDERS, MONSTER_STATS } from '../entities/monsters.js';
 import { monsterHitDamage, monsterLevel } from '../data/combatStats.js';
 import { buildHeld, buildHumanoid, meshFrom, meshGear } from '../entities/humanoid.js';
-import { BOW_CARRY_DIP, carryAxe, carryBow, haftSlide } from '../entities/hunterArms.js';
+import { BOW_CARRY_DIP, SCYTHE_CARRY_GRIP, STAFF_CARRY_GRIP, carryAxe, carryBow, carryScythe, carryStaff, haftSlide } from '../entities/hunterArms.js';
 import { haftCarry, weaponFamily } from '../entities/weaponCombat.js';
 import { TALL_KINDS, buildBookModel, buildNecklaceModel, buildCapeModel, buildQuiverModel, buildShieldModel, gripRoll } from '../entities/weaponModels.js';
 import { toonMaterial } from '../engine/materials.js';
@@ -45,6 +45,29 @@ export const kitOfSet = (setId) => TIER_KIT[setById(setId)?.tier] || 'warrior';
 
 function removePart(node) {
   node?.parent?.remove(node);
+}
+
+/**
+ * How a menu picture holds a staff, a scythe or a two-handed axe or hammer: in one hand at the side, by the middle
+ * of the haft, as the hunter does in the world (Player.armRig). Slides the weapon through the fist now and returns
+ * the arm pose, to run once the figure stands; null for every other weapon, whose pose stays as it is.
+ */
+function haftHold(h, held, weapon) {
+  const family = weaponFamily({ kind: 'melee' }, held);
+  const kind = family === 'staff' || family === 'scythe' ? family : haftCarry(held);
+  if (!kind) return null;
+  const { min, max } = new THREE.Box3().setFromObject(weapon);
+  weapon.name = 'haftHeld';
+  weapon.position.z = kind === 'scythe' ? -SCYTHE_CARRY_GRIP * max.z
+    : kind === 'staff' ? -(min.z + (max.z - min.z) * STAFF_CARRY_GRIP) : haftSlide(kind, min.z, max.z);
+  // A head that spreads along X stands on its edge.
+  const wide = max.x - min.x > max.y - min.y;
+  return () => {
+    h.root.updateMatrixWorld(true);
+    if (kind === 'staff') carryStaff(h, gripRoll(held), 0, 1);
+    else if (kind === 'scythe') carryScythe(h, 0, 1);
+    else carryAxe(h, wide ? Math.PI / 2 : 0, 0, 1);
+  };
 }
 
 export function buildSubject(spec, silhouette) {
@@ -211,18 +234,12 @@ export function buildSubject(spec, silhouette) {
       h.armL.rotation.set(-0.55, 0.15, 0.2);
     }
     const bowHeld = spec.held && weaponFamily({ kind: 'melee' }, spec.held) === 'bow';
-    const haft = haftCarry(spec.held);
-    let haftRoll = 0;
+    let hold = null;
     if (spec.held) {
       h.armR.rotation.x = bowHeld ? 0 : -0.85;
       h.heldSlot.rotation.z = gripRoll(spec.held);
       const weapon = buildHeld(spec.held);
-      if (haft) {
-        // Held by the middle of the haft, a head that spreads along X standing on its edge (Player.armRig).
-        const box = new THREE.Box3().setFromObject(weapon);
-        if (box.max.x - box.min.x > box.max.y - box.min.y) haftRoll = Math.PI / 2;
-        weapon.position.z = haftSlide(haft, box.min.z, box.max.z);
-      }
+      hold = haftHold(h, spec.held, weapon);
       h.heldSlot.add(weapon);
     }
     tilt.add(h.root);
@@ -232,11 +249,7 @@ export function buildSubject(spec, silhouette) {
       h.root.updateMatrixWorld(true);
       carryBow(h, BOW_CARRY_DIP, 0, 1);
     }
-    // A two-handed axe or hammer likewise: in one hand at the side, by the middle of the haft.
-    if (haft) {
-      h.root.updateMatrixWorld(true);
-      carryAxe(h, haftRoll, 0, 1);
-    }
+    hold?.();
     yaw = 0.55;
     pitch = 0.16;
   } else if (spec.kind === 'mount') {
@@ -265,8 +278,11 @@ export function buildSubject(spec, silhouette) {
       if (h.shieldBack) h.shieldBack.visible = false;
       h.armL.rotation.set(-0.75, 0, 0.35);
     } else h.shieldG?.parent?.remove(h.shieldG);
-    h.heldSlot.add(buildHeld(SET_HELD[spec.id]));
+    const weapon = buildHeld(SET_HELD[spec.id]);
+    const hold = haftHold(h, SET_HELD[spec.id], weapon);
+    h.heldSlot.add(weapon);
     tilt.add(h.root);
+    hold?.();
     yaw = 0.5;
     pitch = 0.14;
   }

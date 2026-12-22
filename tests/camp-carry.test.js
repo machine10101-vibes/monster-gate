@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { haftSlide } from '../src/entities/hunterArms.js';
+import * as THREE from 'three';
+import { buildHeld } from '../src/entities/humanoid.js';
+import { buildSubject } from '../src/ui/catalog.js';
 import { campCarry } from '../src/world/camp.js';
 
 test('the character-select hunters carry staffs, scythes, two-handed axes, two-handed hammers and bows as they are carried in the world', () => {
@@ -29,14 +31,23 @@ test('menu pictures of a hunter (character sheet, inspect) carry a bow as in the
   assert.match(catalog, /if \(bowHeld\) \{\s*h\.root\.updateMatrixWorld\(true\);\s*carryBow\(h, BOW_CARRY_DIP, 0, 1\);/);
 });
 
-test('menu pictures of a hunter hold a two-handed axe or hammer by the middle of the haft', () => {
-  const catalog = readFileSync(new URL('../src/ui/catalog.js', import.meta.url), 'utf8');
-  assert.match(catalog, /weapon\.position\.z = haftSlide\(haft, box\.min\.z, box\.max\.z\);/);
-  assert.match(catalog, /if \(haft\) \{\s*h\.root\.updateMatrixWorld\(true\);\s*carryAxe\(h, haftRoll, 0, 1\);/);
-  // The slide puts the fist about halfway along, whatever the haft's length.
-  for (const [foot, tip] of [[-0.09, 1.1], [-0.36, 1.67]]) {
-    const held = (kind) => (-haftSlide(kind, foot, tip) - foot) / (tip - foot);
-    assert.ok(held('hammer') > 0.35 && held('hammer') < 0.5);
-    assert.ok(held('axe') > 0.4 && held('axe') < 0.5);
+test('menu pictures (hunter and armor set) hold a staff, scythe, two-handed axe or hammer by the middle of the haft', () => {
+  const picture = (spec) => {
+    const { spin } = buildSubject(spec, false);
+    spin.updateMatrixWorld(true);
+    return spin;
+  };
+  const share = (held) => {
+    const box = new THREE.Box3().setFromObject(buildHeld(held));
+    const weapon = picture({ kind: 'hunter', held, look: {}, armor: {} }).getObjectByName('haftHeld');
+    assert.ok(weapon, `${held} is carried by the haft`);
+    const z = weapon.position.z;
+    return (-z - box.min.z) / (box.max.z - box.min.z);
+  };
+  for (const held of ['bonestaff', 'budgestaff', 'yetiscythe', 'darkscythe', 'axe', 'yetikingaxe', 'ironhammer', 'urgothmaul']) {
+    const at = share(held);
+    assert.ok(at > 0.35 && at < 0.55, `${held}: held by the middle (${at.toFixed(2)})`);
   }
+  assert.ok(picture({ kind: 'set', id: 'budgecloth' }).getObjectByName('haftHeld'), 'an armor set shown with a staff');
+  for (const held of ['ironsword', 'irononehammer', 'pickaxe']) assert.ok(!picture({ kind: 'hunter', held, look: {}, armor: {} }).getObjectByName('haftHeld'), held);
 });
