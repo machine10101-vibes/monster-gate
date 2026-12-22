@@ -52,9 +52,13 @@ function stuff() {
     straw: L(0xd8b860),
     clay: L(0xf2ecdc),
     // Fire and the painted eye are drawn in their own colour, whatever light falls on them.
-    fire: new THREE.MeshBasicMaterial({ color: 0xff8a2a }),
-    fireHi: new THREE.MeshBasicMaterial({ color: 0xffd66a }),
-    eye: new THREE.MeshBasicMaterial({ color: EYE }),
+    fire: new THREE.MeshBasicMaterial({ color: 0xff7a1a, toneMapped: false }),
+    fireHi: new THREE.MeshBasicMaterial({ color: 0xffc84a, toneMapped: false }),
+    fireDeep: new THREE.MeshBasicMaterial({ color: 0xd8400c, toneMapped: false }),
+    eye: new THREE.MeshBasicMaterial({ color: EYE, toneMapped: false }),
+    hideDark: L(0x4a3420, { side: THREE.DoubleSide }),
+    moss: L(0x5a6a3a),
+    soot: L(0x2a2420),
   };
 }
 
@@ -91,6 +95,60 @@ function dressHall(room, h) {
     mesh(box, S.clay, x + fx, y + tall * 0.68, z + fz, 1.3, 1.3, 0.06, yaw, 0, Math.PI / 4);
     mesh(box, S.eye, x + fx * 1.06, y + tall * 0.68, z + fz * 1.06, 0.74, 0.74, 0.06, yaw, 0, Math.PI / 4);
     mesh(box, S.stoneDark, x + fx * 1.12, y + tall * 0.68, z + fz * 1.12, 0.26, 0.5, 0.06, yaw);
+    // Rings of white clay painted round it, footing stones, and moss up its shaded side.
+    for (const k of [0.3, 0.42]) mesh(box, S.clay, x, y + tall * k, z, 1.96, 0.16, 1.26, yaw, 0, 0.04);
+    mesh(box, S.moss, x - fx * 1.0, y + tall * 0.22, z - fz * 1.0, 1.5, tall * 0.4, 0.08, yaw, 0, 0.04);
+    for (let k = 0; k < 4; k++) mesh(geo.rock, k % 2 ? S.stoneDark : S.stone, x + Math.cos(k * 1.6 + yaw) * 1.25, y + 0.3, z + Math.sin(k * 1.6 + yaw) * 1.25, 0.9, 0.7, 0.8, k);
+    // Offerings at its foot: a skull and a bowl.
+    mesh(geo.rock, S.bone, x + fx * 2.2, y + 0.3, z + fz * 2.2, 0.5, 0.5, 0.55, yaw);
+    mesh(box, S.stoneDark, x + fx * 2.52, y + 0.34, z + fz * 2.52, 0.2, 0.2, 0.06, yaw);
+    return true;
+  };
+  /** A hide scraped and stretched to dry on a frame of trunks, taller than a hunter. */
+  const hideFrame = (lx, lz, yaw) => {
+    if (!claim(lx, lz, 1.9, 1.2)) return false;
+    const [x, y, z] = at(lx, lz);
+    const c = Math.cos(yaw);
+    const s = Math.sin(yaw);
+    for (const side of [-1, 1]) mesh(geo.pipe, S.woodDark, x + c * side * 2.1, y + 2.6, z - s * side * 2.1, 0.34, 5.4, 0.34, 0, 0, side * -0.07);
+    for (const yy of [0.7, 4.9]) mesh(geo.pipe, S.wood, x, y + yy, z, 0.26, 4.6, 0.26, yaw, 0, Math.PI / 2);
+    mesh(box, S.hide, x, y + 2.8, z, 3.2, 3.5, 0.08, yaw);
+    mesh(box, S.hideDark, x, y + 2.8, z, 1.5, 2.0, 0.1, yaw, 0, 0.3);
+    // Thongs from the hide's corners to the frame.
+    for (const [dx, dy, r] of [[-1.8, 4.3, 0.8], [1.8, 4.3, -0.8], [-1.8, 1.2, -0.8], [1.8, 1.2, 0.8]]) mesh(box, S.hideDark, x + c * dx, y + dy, z - s * dx, 0.7, 0.07, 0.07, yaw, 0, r);
+    return true;
+  };
+  /** A totem: skulls of what the giants have eaten threaded on a trunk, horns and all, under a painted eye. */
+  const totem = (lx, lz, yaw, tall = 6) => {
+    if (!claim(lx, lz, 0.9, 0.7)) return false;
+    const [x, y, z] = at(lx, lz);
+    mesh(geo.pipe, S.woodDark, x, y + tall / 2, z, 0.5, tall, 0.5);
+    const fx = Math.sin(yaw);
+    const fz = Math.cos(yaw);
+    for (let k = 0; k < 3; k++) {
+      const yy = y + 1.6 + k * 1.35;
+      mesh(geo.rock, S.bone, x + fx * 0.3, yy, z + fz * 0.3, 0.86, 0.8, 0.9, yaw + k);
+      mesh(box, S.soot, x + fx * 0.86, yy + 0.05, z + fz * 0.86, 0.3, 0.3, 0.1, yaw);
+      for (const side of [-1, 1]) mesh(geo.spike, S.bone, x + fz * side * 0.75, yy + 0.4, z - fx * side * 0.75, 0.26, 0.9, 0.26, 0, 0, side * -0.9);
+    }
+    mesh(box, S.clay, x + fx * 0.3, y + tall + 0.2, z + fz * 0.3, 1.2, 1.2, 0.12, yaw, 0, Math.PI / 4);
+    mesh(box, S.eye, x + fx * 0.38, y + tall + 0.2, z + fz * 0.38, 0.66, 0.66, 0.12, yaw, 0, Math.PI / 4);
+    for (const side of [-1, 1]) mesh(box, S.hideDark, x + fz * side * 0.5, y + tall - 0.9, z - fx * side * 0.5, 0.12, 1.5, 0.3, yaw, 0, side * 0.2);
+    return true;
+  };
+  /** What lies about on a giant's floor: straw, a hide for a rug, gnawed bones. Nothing a hunter trips on. */
+  const litter = (lx, lz, q) => {
+    if (!h.inHall(lx, lz) || !h.free(lx, lz, 0.3)) return false;
+    const [x, y, z] = at(lx, lz);
+    if (q % 3 === 0) {
+      mesh(box, S.hide, x, y + 0.05, z, 3.4, 0.06, 2.4, q);
+      mesh(box, S.hideDark, x, y + 0.07, z, 2.2, 0.06, 1.3, q + 0.3);
+    } else if (q % 3 === 1) {
+      for (let k = 0; k < 5; k++) mesh(box, S.straw, x + Math.cos(k * 1.9) * 0.7, y + 0.05, z + Math.sin(k * 1.9) * 0.7, 1.5, 0.07, 0.16, q + k * 1.1);
+    } else {
+      for (let k = 0; k < 3; k++) mesh(geo.pipe, S.bone, x + k * 0.4 - 0.4, y + 0.1, z + (k % 2) * 0.4, 0.14, 1.0 + k * 0.2, 0.14, q + k, Math.PI / 2, 0);
+      mesh(geo.rock, S.bone, x + 0.6, y + 0.22, z - 0.4, 0.4, 0.4, 0.44, q);
+    }
     return true;
   };
   /** A fire of whole logs on the floor. */
@@ -101,9 +159,9 @@ function dressHall(room, h) {
       const a = (k / 6) * Math.PI * 2;
       mesh(geo.cone, S.stone, x + Math.cos(a) * 1.1 * s, y + 0.25 * s, z + Math.sin(a) * 1.1 * s, 0.7 * s, 0.5 * s, 0.7 * s, a);
     }
-    for (let k = 0; k < 3; k++) mesh(geo.pipe, S.woodDark, x, y + 0.3 * s, z, 0.3 * s, 2 * s, 0.3 * s, k * 2.1, Math.PI / 2 - 0.2, 0);
+    mesh(geo.pipe, S.soot, x, y + 0.04, z, 3.2 * s, 0.05, 3.2 * s);
+    for (let k = 0; k < 4; k++) mesh(geo.pipe, k % 2 ? S.woodDark : S.soot, x, y + 0.3 * s, z, 0.3 * s, 2 * s, 0.3 * s, k * 1.6, Math.PI / 2 - 0.2, 0);
     mesh(geo.cone, S.fire, x, y + 0.95 * s, z, 1.0 * s, 1.5 * s, 1.0 * s);
-    mesh(geo.cone, S.fireHi, x + 0.1 * s, y + 0.8 * s, z, 0.5 * s, 1.0 * s, 0.5 * s);
     light(lx, lz, 2.6 * s, 0xff9a4a);
     return true;
   };
@@ -139,6 +197,11 @@ function dressHall(room, h) {
     for (let k = 0; k < 5; k++) mesh(box, S.bone, x + (k - 2) * 0.32 * s, y + 0.9 * s, z, 0.1 * s, 1.5 * s, 0.9 * s, q, 0, (k - 2) * 0.12);
     mesh(box, S.bone, x + 0.9 * s, y + 0.5 * s, z + 0.6 * s, 0.6 * s, 0.5 * s, 0.6 * s, q * 2);
     mesh(geo.pipe, S.bone, x - 0.8 * s, y + 0.2 * s, z + 0.7 * s, 0.2 * s, 1.6 * s, 0.2 * s, q, Math.PI / 2, 0);
+    // A horned skull lying on the heap, and a spine across it.
+    mesh(geo.rock, S.bone, x - 0.5 * s, y + 0.95 * s, z - 0.5 * s, 0.9 * s, 0.8 * s, 1.0 * s, q);
+    mesh(box, S.soot, x - 0.5 * s + Math.sin(q) * 0.55 * s, y + 1.0 * s, z - 0.5 * s + Math.cos(q) * 0.55 * s, 0.26 * s, 0.26 * s, 0.1 * s, q);
+    for (const side of [-1, 1]) mesh(geo.spike, S.bone, x - 0.5 * s + Math.cos(q) * side * 0.7 * s, y + 1.4 * s, z - 0.5 * s - Math.sin(q) * side * 0.7 * s, 0.24 * s, 1.1 * s, 0.24 * s, 0, 0, side * -0.8);
+    for (let k = 0; k < 6; k++) mesh(box, S.bone, x + 0.3 * s + k * 0.26 * s, y + 0.2 * s, z + 1.1 * s, 0.2 * s, 0.24 * s, 0.34 * s, q * 0.2);
     return true;
   };
   /** A drying rack of whole trunks with sides of meat hung from it. */
@@ -184,6 +247,13 @@ function dressHall(room, h) {
     mesh(geo.pipe, q % 2 ? S.copper : S.iron, x + 0.8 * s, y + 0.6 * s, z + 0.4 * s, 1.4 * s, 0.14, 1.4 * s, q, 0.9, 0.3);
     mesh(box, S.wood, x - 0.7 * s, y + 0.45 * s, z + 0.5 * s, 1.2 * s, 0.8 * s, 0.8 * s, q * 0.6, 0, 0.2);
     mesh(box, S.gold, x - 0.7 * s, y + 0.9 * s, z + 0.5 * s, 0.9 * s, 0.14, 0.6 * s, q * 0.6, 0, 0.2);
+    // A shield stood against it with its boss, a helm, a sword stuck in the heap, coin spilled on the floor.
+    mesh(geo.pipe, S.iron, x + 0.2 * s, y + 0.9 * s, z + 1.1 * s, 1.5 * s, 0.12, 1.5 * s, q, 1.2, 0);
+    mesh(geo.rock, S.copper, x + 0.2 * s, y + 0.94 * s, z + 1.2 * s, 0.4 * s, 0.4 * s, 0.3 * s, q);
+    mesh(geo.rock, S.iron, x - 0.2 * s, y + 1.15 * s, z - 0.2 * s, 0.6 * s, 0.6 * s, 0.6 * s, q);
+    mesh(box, S.iron, x + 0.5 * s, y + 1.5 * s, z - 0.3 * s, 0.14 * s, 1.9 * s, 0.05, q, 0.2, 0.25);
+    mesh(box, S.gold, x + 0.5 * s, y + 2.3 * s, z - 0.3 * s, 0.6 * s, 0.1 * s, 0.1, q, 0.2, 0.25);
+    for (let k = 0; k < 6; k++) mesh(geo.pipe, S.gold, x + Math.cos(k * 1.1 + q) * (1.5 + (k % 3) * 0.3) * s, y + 0.05, z + Math.sin(k * 1.1 + q) * (1.5 + (k % 3) * 0.3) * s, 0.24, 0.05, 0.24);
     return true;
   };
 
@@ -197,9 +267,12 @@ function dressHall(room, h) {
       ring(4, 1.3, (lx, lz, a, q) => (q % 2 ? fleeces(lx, lz, q) : trough(lx, lz, a)), 0.8);
       for (const side of [-1, 1]) fire(room.x + side * 8, room.z - 1);
       scatter(4, (lx, lz, a, q) => boulder(lx, lz, 0.8 + (q % 3) * 0.3, q));
+      ring(2, 1.0, (lx, lz, a) => totem(lx, lz, facing(lx, lz)), 2.2);
+      scatter(8, (lx, lz, a, q) => litter(lx, lz, q));
       light(room.x, room.z, 4, 0xffb070);
       break;
     case 'bonepit':
+      scatter(6, (lx, lz, a, q) => litter(lx, lz, 2 + q * 3));
       ring(8, 1.6, (lx, lz, a, q) => bones(lx, lz, 1 + (q % 3) * 0.35, q), 0.2);
       bones(room.x + 1, room.z - 1, 1.7, 3);
       ring(3, 1.0, (lx, lz) => fire(lx, lz, 0.7), 1.2);
@@ -209,6 +282,8 @@ function dressHall(room, h) {
       ring(8, 2.6, (lx, lz) => meatRack(lx, lz, facing(lx, lz) + Math.PI / 2), 0.25);
       for (const side of [-1, 1]) pot(room.x + side * 9.5, room.z + 0.5);
       ring(4, 1.2, (lx, lz, a, q) => (q % 2 ? fleeces(lx, lz, q) : boulder(lx, lz, 1.1, q)), 1.0);
+      ring(4, 1.6, (lx, lz) => hideFrame(lx, lz, facing(lx, lz) + Math.PI / 2), 0.6);
+      scatter(8, (lx, lz, a, q) => litter(lx, lz, q));
       light(room.x, room.z, 4, 0xffb070);
       break;
     case 'smokehouse':
@@ -227,6 +302,8 @@ function dressHall(room, h) {
       }
       for (const side of [-1, 1]) fire(room.x + side * 9, room.z + 1);
       scatter(5, (lx, lz, a, q) => boulder(lx, lz, 1 + (q % 3) * 0.4, q));
+      ring(2, 1.0, (lx, lz) => totem(lx, lz, facing(lx, lz), 7), 1.1);
+      scatter(6, (lx, lz, a, q) => litter(lx, lz, q));
       light(room.x, room.z, 4, 0xffc070);
       break;
     }
@@ -248,6 +325,8 @@ function dressHall(room, h) {
       for (const side of [-1, 1]) {
         bones(KING_SEAT.x + side * 9.5, KING_SEAT.z + 1.5, 1.6, side + 2);
         loot(KING_SEAT.x + side * 13, KING_SEAT.z + 4.5, 1.3, side + 3);
+        totem(KING_SEAT.x + side * 7.4, KING_SEAT.z + 4.6, side * -0.5, 8);
+        hideFrame(KING_SEAT.x + side * 17, KING_SEAT.z + 1, side * 0.9);
       }
       light(room.x, room.z + 4, 5, 0xffa050);
       light(room.x - 9, room.z + 4, 4, 0xffb070);
@@ -290,9 +369,21 @@ function buildSeat(den, t, S) {
     world.circle(tx + Math.cos(a) * 4.6, hz + Math.sin(a) * 4.6, 0.9);
   }
   for (let k = 0; k < 5; k++) mesh(geo.pipe, S.woodDark, tx, y + 0.6, hz, 0.7, 6.4, 0.7, k * 1.26, Math.PI / 2 - 0.16, 0);
+  mesh(geo.pipe, S.soot, tx, y + 0.05, hz, 10.4, 0.06, 10.4);
   mesh(geo.cone, S.fire, tx, y + 2.4, hz, 3.4, 4.6, 3.4);
-  mesh(geo.cone, S.fireHi, tx + 0.3, y + 1.9, hz - 0.2, 1.7, 3.2, 1.7);
   mesh(geo.cone, S.fire, tx - 1.4, y + 1.5, hz + 0.9, 1.6, 2.6, 1.6);
+  mesh(geo.cone, S.fire, tx + 1.5, y + 1.4, hz - 0.8, 1.5, 2.4, 1.5);
+  // Furs thrown over the seat's back and arms, shields hung on the slabs, and skulls set along the platform's edge.
+  mesh(box, S.hideDark, tx, y + 4.6, tz - 2.6, 5.2, 4.2, 0.3, 0, -0.12, 0);
+  for (const side of [-1, 1]) {
+    mesh(box, S.fleece, tx + side * 3.5, y + 4.56, tz - 1.2, 1.9, 0.2, 3.0);
+    mesh(geo.pipe, S.iron, tx + side * 2.3, y + 7.2, tz - 2.74, 1.9, 0.14, 1.9, 0, Math.PI / 2, 0);
+    mesh(geo.rock, S.copper, tx + side * 2.3, y + 7.2, tz - 2.6, 0.5, 0.5, 0.3);
+    for (let k = 0; k < 3; k++) {
+      mesh(geo.rock, S.bone, tx + side * (2.2 + k * 1.5), y + 1.0, tz + 3.3, 0.6, 0.55, 0.62, k);
+      mesh(box, S.soot, tx + side * (2.2 + k * 1.5), y + 1.04, tz + 3.7, 0.2, 0.2, 0.06);
+    }
+  }
   for (const side of [-1, 1]) {
     mesh(geo.pipe, S.woodDark, tx + side * 5.6, y + 2.4, hz, 0.5, 4.8, 0.5, 0, 0, side * 0.1);
     world.circle(tx + side * 5.6, hz, 0.6);
@@ -308,7 +399,7 @@ function buildSeat(den, t, S) {
 }
 
 /** One rolled stone: a post of piled rock either side of the way, and the great wheel of stone that shuts it. */
-function buildWard(group, w, y, S) {
+function buildWard(group, w, y, S, G) {
   const frame = new THREE.Group();
   frame.position.set(w.x, y, w.z);
   frame.rotation.y = Math.atan2(w.nx, w.nz);
@@ -325,11 +416,20 @@ function buildWard(group, w, y, S) {
   const span = w.half * 2 - 2.2;
   const R = span / 2 + 0.5;
   for (const side of [-1, 1]) {
-    for (let k = 0; k < 4; k++) put(frame, box, k % 2 ? S.stone : S.stoneHi, side * (span / 2 + 1.1) + hash3(k, side + 2, 1, 5) * 0.3, 0.9 + k * 1.7, 0.9, 2.4 - k * 0.2, 1.8, 2.4 - k * 0.2, 0, (hash3(k, side + 2, 2, 5) - 0.5) * 0.14);
+    for (let k = 0; k < 4; k++) put(frame, G.ROCK_GEO, k % 2 ? S.stone : S.stoneHi, side * (span / 2 + 1.1) + hash3(k, side + 2, 1, 5) * 0.3, 0.9 + k * 1.7, 0.9, 2.3 - k * 0.2, 1.5, 2.3 - k * 0.2, k * 0.9, (hash3(k, side + 2, 2, 5) - 0.5) * 0.3);
+    // A horned skull on top of each post, looking down the way, and a fire burning in a bowl before it.
+    put(frame, G.ROCK_GEO, S.bone, side * (span / 2 + 1.1), 7.9, 0.6, 0.9, 0.8, 0.95);
+    put(frame, box, S.soot, side * (span / 2 + 1.1), 7.95, 0.0, 0.3, 0.3, 0.1);
+    for (const hs of [-1, 1]) put(frame, G.SPIKE_GEO, S.bone, side * (span / 2 + 1.1) + hs * 0.8, 8.4, 0.6, 0.26, 1.2, 0.26, 0, hs * -0.8);
+    put(frame, G.ROCK_GEO, S.stoneDark, side * (span / 2 - 0.2), 0.5, -1.8, 1.0, 0.7, 1.0);
+    put(frame, G.FLAME_GEO, S.fireDeep, side * (span / 2 - 0.2), 0.9, -1.8, 0.62, 1.5, 0.62);
+    put(frame, G.FLAME_GEO, S.fire, side * (span / 2 - 0.2), 0.9, -1.8, 0.45, 1.8, 0.45);
+    put(frame, G.FLAME_GEO, S.fireHi, side * (span / 2 - 0.2), 0.95, -1.8, 0.25, 1.1, 0.25);
   }
   // The stone: a wheel on edge across the way, with the eye cut in its face. It rolls off to the hunter's right.
   const roller = new THREE.Group();
-  const wheelGeo = new THREE.CylinderGeometry(1, 1, 1, 18);
+  const wheelGeo = new THREE.CylinderGeometry(1, 1, 1, 14).toNonIndexed();
+  wheelGeo.computeVertexNormals();
   const wheel = new THREE.Group();
   put(wheel, wheelGeo, S.stone, 0, 0, 0, R, 1.7, R, Math.PI / 2);
   put(wheel, wheelGeo, S.stoneHi, 0, 0, 0, R * 0.8, 1.9, R * 0.8, Math.PI / 2);
@@ -338,7 +438,14 @@ function buildWard(group, w, y, S) {
     const a = (k / 8) * Math.PI * 2;
     put(wheel, box, S.stoneDark, Math.cos(a) * R * 0.9, Math.sin(a) * R * 0.9, 0, 0.5, 0.9, 1.9, 0, a);
   }
-  const eye = put(wheel, wheelGeo, new THREE.MeshBasicMaterial({ color: EYE, fog: false }), 0, 0, -1.02, R * 0.32, 0.06, R * 0.32, Math.PI / 2);
+  // Sixteen rays of clay painted out from the eye, a ring of red ochre round them, and old cuts in the stone.
+  for (let k = 0; k < 16; k++) {
+    const a = (k / 16) * Math.PI * 2;
+    put(wheel, box, S.clay, Math.cos(a) * R * (k % 2 ? 0.63 : 0.6), Math.sin(a) * R * (k % 2 ? 0.63 : 0.6), -0.98, R * (k % 2 ? 0.2 : 0.1), k % 2 ? 0.3 : 0.2, 0.06, 0, a);
+  }
+  put(wheel, wheelGeo, S.copper, 0, 0, -0.93, R * 0.78, 0.04, R * 0.78, Math.PI / 2);
+  put(wheel, wheelGeo, S.stoneHi, 0, 0, -0.95, R * 0.72, 0.05, R * 0.72, Math.PI / 2);
+  const eye = put(wheel, wheelGeo, new THREE.MeshBasicMaterial({ color: EYE, fog: false, toneMapped: false }), 0, 0, -1.02, R * 0.32, 0.06, R * 0.32, Math.PI / 2);
   put(wheel, box, S.stoneDark, 0, 0, -1.06, R * 0.1, R * 0.34, 0.06);
   wheel.position.y = R;
   roller.add(wheel);
