@@ -1,7 +1,7 @@
 import { clamp } from '../engine/voxel.js';
 import { turn, angDiff } from './beastMove.js';
 import { TIDE_DEN, inGrandiosePool, onTideGround } from '../data/tideDen.js';
-import { buildGrandiose } from './grandioseModel.js';
+import { buildGrandiose, REST_PITCH, REST_YAW, REST_ARCH } from './grandioseModel.js';
 import { GRAND } from './grandiosePalette.js';
 
 /**
@@ -660,15 +660,18 @@ export function animate(m, dt, ctx) {
   const lift = Math.max(0, rear);
   const lk = Math.min(1, dt * 10);
   // A travelling wave down the body, growing toward the tail; turning bends the whole body into the turn.
+  // At low speed the tail curls back alongside the body. Uncoil on a
+  // surge or dive and level the neck before the jaws deliver a strike.
+  const coil = (1 - Math.min(1, spd / 5)) * (1 - Math.min(1, m.sub || 0));
   const bend = clamp(m.yawRate || 0, -2, 2) * 0.05;
   p.segs.forEach((s, i) => {
-    const want = Math.sin(c - i * 0.62) * (0.07 + i * 0.016) * swim - bend;
+    const want = coil * REST_YAW[i] + Math.sin(c - i * 0.62) * (0.07 + i * 0.016) * swim - bend;
     s.rotation.y += (want - s.rotation.y) * lk;
     // Rearing: the front segments tip up, the rest stay flat in the water; a slam drives them down past flat.
     const rx = i === 0 ? -0.5 * rear : i === 1 ? 0.28 * lift : i === 2 ? 0.16 * lift : 0;
     // Swimming fast, the body rolls up and down through the surface as well.
     const roll = Math.sin(c * 0.9 - i * 0.8) * 0.05 * swim * (1 - Math.min(1, lift));
-    s.rotation.x += (rx + roll - s.rotation.x) * lk;
+    s.rotation.x += (rx + coil * REST_PITCH[i] + roll - s.rotation.x) * lk;
   });
   p.fluke.rotation.y = Math.sin(c - 6.5) * 0.45 * swim;
   const beatRate = st === 'surge' || st === 'under' ? 7 : 4.2;
@@ -688,7 +691,9 @@ export function animate(m, dt, ctx) {
     : st === 'wavewind' || st === 'spoutwind' ? 0.45 : 0.05 + Math.sin(t * 1.3) * 0.04;
   p.jaw.rotation.x += (jaw - p.jaw.rotation.x) * Math.min(1, dt * 16);
   const neck = st === 'bite' ? 0.45 : st === 'bitewind' || st === 'bite2wind' ? -0.25 : st === 'jet' || st === 'breath' ? 0.15 : st === 'slam' ? 0.5 : st === 'roar' ? -0.35 : 0;
-  p.neck.rotation.x += (neck - p.neck.rotation.x) * Math.min(1, dt * 12);
+  const arch = st === 'bite' || st === 'jet' || st === 'breath' || st === 'slam' ? 0 : REST_ARCH * coil * (1 - Math.min(1, lift));
+  p.head.rotation.x += (arch * 0.42 - p.head.rotation.x) * Math.min(1, dt * 12);
+  p.neck.rotation.x += (neck - arch - p.neck.rotation.x) * Math.min(1, dt * 12);
   p.head.rotation.y = (ctx.lookSm || 0) * 0.5 + (st === 'roar' ? Math.sin(t * 9) * 0.12 : 0);
   if (st && WIND.has(st)) m.model.mat.emissive.setRGB(0.02, 0.12 + Math.sin(t * 22) * 0.06, 0.18);
   else if (m.raged) m.model.mat.emissive.setRGB(0.01, 0.04 + Math.sin(t * 3) * 0.02, 0.07);

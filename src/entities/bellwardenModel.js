@@ -628,9 +628,22 @@ function lanternShell(R) {
   }, true);
   R.ell([c[0], c[1] + 7, c[2]], [4.5, 2.6, 4.5], (x, y, z) => (y < c[1] + 6 ? null : bronze(x, y, z)));
   R.cap([c[0], c[1] + 9, c[2]], [c[0], c[1] + 10.5, c[2]], 1, 0.8, bronze);
-  for (let a = 0; a < 12; a++) {
-    const t = (a / 12) * Math.PI * 2;
-    R.set(c[0], c[1] + 12.3 + Math.sin(t) * 1.8, c[2] + Math.cos(t) * 1.8, C.bronzeLo);
+  // Continuous bail and cage tracery, including the two rear panes.
+  const hoop = a => [0, 24.3 + Math.sin(a) * 1.8, -3 + Math.cos(a) * 1.8];
+  for (let i = 0; i < 16; i++) R.cap(hoop(i * Math.PI / 8), hoop((i + 1) * Math.PI / 8), 0.49, 0.49, bronze);
+  for (const side of [-1, 1]) {
+    for (const z of [-7.6, 1.6]) {
+      R.cap([side * 4.7, 6, z], [side * 4.7, 18.5, z], 0.76, 0.76, bronze);
+      R.ell([side * 4.7, 18.5, z], 0.95, verdi);
+    }
+    for (const y of [9.5, 14.5]) {
+      for (const point of [(u, v) => [side * 4.7, y + v, u - 3], (u, v) => [u, y + v, -3 + side * 4.7]]) {
+        for (const d of [-1, 1]) {
+          R.cap(point(0, 2.4), point(d * 3.5, 0), 0.44, 0.44, bronze);
+          R.cap(point(0, -2.4), point(d * 3.5, 0), 0.44, 0.44, bronze);
+        }
+      }
+    }
   }
   barnacle(R, [c[0] + 4.6, c[1] - 3, c[2] + 1], 1, [1, 0, 0]);
   barnacle(R, [c[0] - 2, c[1] + 7.6, c[2] - 2], 0.9, [0, 1, 0]);
@@ -654,6 +667,19 @@ function helmetShell(R) {
     return jitter(mix(C.bronze, C.bronzeLo, h(x / 3, y / 3, z / 3, 82) * 0.5), 0.06, h(x, y, z, 83));
   });
   for (const d of [[0, 0, 1], [1, 0, 0], [-1, 0, 0]]) R.ell([c[0] + d[0] * 5.3, c[1] + 0.5, c[2] + d[2] * 5.3], [d[0] ? 0.6 : 2.2, 2.2, d[2] ? 0.6 : 2.2], (x, y, z) => mix(C.glowLo, C.brine, h(x, y, z, 84) * 0.5), true);
+  // Riveted port rims, slats and a pressure hose over the dome.
+  for (const [dx, dz] of [[0, 1], [1, 0], [-1, 0]]) {
+    const port = (u, v, offset) => [6 * dx + u * dz + offset * dx, 12.5 + v, -3 + 6 * dz - u * dx + offset * dz];
+    for (let i = 0; i < 20; i++) {
+      const ring = a => port(2.65 * Math.cos(a), 2.65 * Math.sin(a), 0);
+      const a = i * Math.PI / 10;
+      R.cap(ring(a), ring(a + Math.PI / 10), 0.58, 0.58, bronze);
+      if (!(i % 4)) R.ell(port(2.7 * Math.cos(a), 2.7 * Math.sin(a), 0.52), 0.44, () => C.boneHi);
+    }
+    for (const u of [-0.9, 0.9]) R.cap(port(u, -2.4, 0.25), port(u, 2.4, 0.25), 0.32, 0.32, () => C.bronzeLo);
+  }
+  chain(R, [[0, 19, -4], [0, 21, -5], [4, 21, -6], [7, 18, -7], [7, 10, -6], [4, 7, -4]],
+    [1.4, 1, 0.95, 1, 1, 1.4], (x, y, z, t) => frac(t * 15) < 0.31 ? C.bronzeHi : C.verdiLo);
   // The collar and its bolts.
   R.cap([c[0], c[1] - 6, c[2]], [c[0], c[1] - 4.6, c[2]], 6.6, 6.6, (x, y, z) => (h(Math.round(Math.atan2(x, z - c[2]) * 3), 1, 1, 85) > 0.6 ? C.bronzeHi : C.bronzeLo));
   R.cap([c[0], c[1] + 6, c[2] - 1], [c[0], c[1] + 7.5, c[2] - 1.5], 1.6, 1.2, bronze);
@@ -666,6 +692,10 @@ function jarShell(R) {
   const c = [0, 11, -4];
   R.ell(c, [6, 6, 8], (x, y, z, t, u) => {
     if (u < 0.82) return null;
+    const wave = Math.cos(Math.atan2(y - 11, x) * 9);
+    if (Math.abs(z + 4 - wave * 1.3) < 0.62) return C.brine;
+    if (Math.abs(z + 4) < 2.35) return 0x174157;
+    if (Math.abs(z + 4) < 3) return C.bronzeHi;
     if (frac((z + 20) / 4) < 0.15) return jitter(0x8a4a2a, 0.06, h(x, y, z, 86));
     if (h(x / 2, y / 2, z / 2, 87) > 0.82 && y > c[1]) return jitter(C.barnacle, 0.08, h(x, y, z, 88));
     return jitter(h(x / 3, y / 3, z / 3, 89) > 0.5 ? 0xb8683a : 0xa65a32, 0.07, h(x, y, z, 90));
@@ -680,7 +710,7 @@ function jarShell(R) {
 }
 
 function sculptShellscuttler(shell) {
-  const R = new Rig(-20, -1, -16, 20, 26, 26, 1);
+  const R = new Rig(-16, -1, -15, 16, 28, 22, 2);
   R.own('body');
   R.ell([0, 6, 4], [5.5, 3.6, 5], (x, y, z, t, u) => (y < 4.6 ? bone(x, y, z) : coral(x, y, z, Math.max(0, (y - 7) / 3))));
   R.cap([0, 7.5, 8.5], [0, 7.8, 10.5], 1.3, 0.3, bone);
@@ -694,7 +724,10 @@ function sculptShellscuttler(shell) {
   for (const s of [1, -1]) {
     R.cap([s * 1.6, 8, 8], [s * 2.4, 11.5, 9], 0.8, 0.7, (x, y, z) => coral(x, y, z, 0.3));
     R.ell([s * 2.5, 12.3, 9.2], [1.2, 1.4, 1.2], () => C.eye);
-    R.set(s * 2.8, 12.9, 10.2, C.eyeHi, true);
+    R.ell([s * 2.55, 12.25, 10.1], [0.88, 0.96, 0.52], () => C.glow, true);
+    R.ell([s * 2.55, 12.25, 10.55], [0.45, 0.6, 0.28], () => C.eye);
+    R.set(s * 2.86, 12.8, 10.72, C.eyeHi, true);
+    chain(R, [[s, 6.6, 8.5], [s * 1.7, 6.1, 10], [s * 0.6, 5.8, 11]], [0.84, 0.7, 0.36], bone);
     chain(R, [[s * 0.8, 7, 9.5], [s * 2.4, 9, 13], [s * 5, 10.5, 16]], [0.45, 0.35, 0.25], () => C.coralMid);
   }
 
@@ -704,6 +737,11 @@ function sculptShellscuttler(shell) {
     R.cap([s * 4, 5.5, 8], [s * 6, 5, 11], 1.4 * big, 1.2 * big, coral);
     R.ell([s * 6, 5.5, 13], [2.2 * big, 2.4 * big, 3 * big], (x, y, z) => (y < 4.5 ? bone(x, y, z) : coral(x, y, z, 0.4)));
     R.cap([s * 5.8, 4.4, 15], [s * 5.4, 4, 18.5 * (0.85 + big * 0.12)], 1.1 * big, 0.4, (x, y, z, t) => (t > 0.6 ? C.boneHi : coral(x, y, z)));
+    for (let i = 0; i < 3; i++) {
+      const z = 11 + i * 1.45;
+      R.cap([s * (6 + big), 6 + big, z], [s * (6 + big * 2.7), 6.7 + 1.6 * big, z - 0.75], 0.88, 0.32, (x, y, zz, t) => t > 0.55 ? C.boneHi : C.coralHi);
+      R.ell([s * 5.65, 4.9, 15 + i * 1.05], 0.47, bone);
+    }
     R.own(`claw${side}f`);
     R.cap([s * 6, 6.6, 15], [s * 5.6, 6, 18.5 * (0.85 + big * 0.12)], 1 * big, 0.35, (x, y, z, t) => (t > 0.6 ? C.boneHi : coral(x, y, z, 0.3)));
   }
@@ -713,8 +751,9 @@ function sculptShellscuttler(shell) {
     const knee = [s * 9.5, 9, z + dz];
     R.own(`${L.id}u`);
     R.cap([s * 4.2, 5.5, z], knee, 1.3, 1.1, (x, y, zz, t) => (t > 0.85 ? bone(x, y, zz) : coral(x, y, zz, 0.2)));
+    R.ell(knee, [1.45, 1.46, 1.54], (x, y, zz) => y > 9.6 ? C.boneHi : C.coralLo);
     R.own(`${L.id}l`);
-    R.cap(knee, [s * 13.5, 0.4, z + dz * 1.7], 1.1, 0.4, (x, y, zz, t) => (t > 0.75 ? C.boneHi : coral(x, y, zz, 0.1)));
+    R.cap(knee, [s * 13.5, 0.4, z + dz * 1.7], 1.1, 0.4, (x, y, zz, t) => (t > 0.84 ? C.boneHi : t > 0.63 ? C.coralLo : t > 0.49 ? C.bone : coral(x, y, zz, 0.1)));
   }
   return R;
 }
@@ -737,7 +776,7 @@ const scuttlerKinds = {};
 let nextShell = 0;
 /** A Shellscuttler; without a shell named, each one takes the next of the three in turn. */
 export function buildShellscuttler(shell = SCUTTLER_SHELLS[nextShell++ % SCUTTLER_SHELLS.length]) {
-  if (!scuttlerKinds[shell]) scuttlerKinds[shell] = makeKind(sculptShellscuttler(shell), SCUTTLER_SPEC, S, { cullGlow: true });
+  if (!scuttlerKinds[shell]) scuttlerKinds[shell] = makeKind(sculptShellscuttler(shell), SCUTTLER_SPEC, S, { greedy: true, ao: 0.8 });
   const kind = scuttlerKinds[shell];
   const mat = toonMaterial({ vertexColors: true, emissive: new THREE.Color(0x000000) });
   const { root, groups: g } = instantiate(kind, mat);

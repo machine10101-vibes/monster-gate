@@ -2767,3 +2767,8 @@ Improvement proposal: add a repository snapshot materialization command to the t
 
 ### 2026-12-22 — Player frame Stamina release: merge refused
 - Task: merge PR #756 (Stamina meter). Iteration 1. Attempted approach: squash-merge after CI passed. Exact error: `gh: Pull Request has merge conflicts (HTTP 405)`. Root cause: main got release note #755 (log-only) while CI ran; both touched the end of `agent-logs/progress.md`. Retry reason: merged main again, kept both log entries; main's change is the log file only. Outcome: see the release note.
+
+### 2026-12-22 07:43 UTC · Grandiose and Grotto visuals
+
+- Pass 1. ERR_MODULE_NOT_FOUND for src/world/trailShape.js in the partial workspace. Retrieved missing imports at deaa1ca. Trail tests passed.
+- Pass 2. The tail crossed the rear legs in the first side render. Adjusted yaw and pitch along the resting coil. Pass 3 showed a clear fluke and a complete dive.

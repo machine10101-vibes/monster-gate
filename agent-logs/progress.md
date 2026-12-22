@@ -6475,3 +6475,9 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - "World 1 production verification" on d04684a2: success.
 - Deploys: none needed. Client only (src/ui/hud.js, src/style.css); no `server/`, shared `src/data` or Supabase edge function changed.
 - Not checked: a real phone, a live World 1 trade, the crypto payment steps in the new layout.
+
+### 2026-12-22 UTC · Grandiose and Grotto visuals
+
+- Branch codex/grandiose-grotto-art, implementation in this commit. See agent-logs/grandiose-grotto-art.md. Compared boss, defenders and cave with deaa1ca.
+- Local node --test tests/grandiose-art.test.js tests/grandiose-ai.test.js tests/tide-den.test.js passed 12/12. node server/scripts/smoke.mjs passed. Project-wide checks via GitHub CI. Unpublished.
+- Proposal after reviewing recent failures — add a fixed-time pose sheet for idle, bite and dive and include projected silhouette bounds at two camera angles to catch overlapping parts.
