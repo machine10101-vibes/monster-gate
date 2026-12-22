@@ -6439,6 +6439,10 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - Deploys: none needed. Client only (src/style.css, src/ui/smithy.js, src/ui/skilltree.js); this change touched no `server/`, shared `src/data` or Supabase edge function.
 - Not checked: a real phone.
 
+## 2026-12-22 UTC — Dark elf visuals, codex/dark-elf-court-finishes
+
+Seven elves, cached rank-specific armor and weapons. See agent-logs/dark-elf-art.md in this commit. Local node --test tests/dark-elf-art.test.js passed 2/2. WebGL comparisons checked against 9426e33 and Orc Scout. Partial source checkout, full build, suite and server smoke left to CI. No deployment.
+Proposal after reviewing recent visual and verification failures — add a reusable render sheet that fits the bounding box at every pose, including extended swords, and check each silhouette against the frame.
 ## 2026-12-22 — Market windows on phones: the item merchant and the Gilantre Exchange
 
 - Item merchant (`mountMarket`, src/ui/hud.js): on phones the item name and count have their own line and the amount, Max and Sell share a full-width row; two columns in landscape. Before, at 390×844, the name wrapped a few letters per line. The search box, category, amount and Max now use the game's own input and button styles on every screen (Max was pale text on white).
@@ -6475,6 +6479,39 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - "World 1 production verification" on d04684a2: success.
 - Deploys: none needed. Client only (src/ui/hud.js, src/style.css); no `server/`, shared `src/data` or Supabase edge function changed.
 - Not checked: a real phone, a live World 1 trade, the crypto payment steps in the new layout.
+
+## 2026-12-22 — Exchange crypto payment screens on phones
+
+- CSS only (src/style.css), scoped to touch phones inside `.ex`; no payment code changed.
+- Payment window: in landscape it is wide with two columns, so price, amounts, time left and the pay button show together. Content height / visible at 844×390: DASH 554/348 → 368/368, quote 389/348 → 219/219, half-paid CRO 424/348 → 285/285. At 667×375 all fit too. Portrait fits as before, with each DASH code beside its amount. (The DASH "before" had an error line and no codes; the "after" has the codes.)
+- Close, Cancel, Copy, View and the wallet buttons were 12–31px tall; they are now 32–44px. "Pay in crypto" stays on one line, and a crypto sale shows its full amount in portrait (it was cut to "+…").
+- Browser: 390×844, 844×390 and 667×375 with stand-in orders: cards, coin picker, KLV quote, DASH quote, half-paid CRO, paid, my listings with payout wallets, and the sell form with crypto on.
+- Checks: `npm test` 2460 pass, 0 fail; server tests 310 pass, 0 fail; build ok; smoke ok.
+- Not checked: a real payment or wallet approval, real DASH codes (the QR library host is blocked here, so a stand-in image of the same size was used), a real phone, and the separate Gate Pass / character slot / mount payment window (src/wallet/).
+## 2026-12-22 — Release: Sunless Court weapons and armor, seven dark elves refined (#754)
+
+- Merged PR #754 as `a5be27b5` after merging main into its branch twice (conflicts only in `agent-logs/progress.md`, both sides kept). On head `e565fe09`: `npm test` 2461/2461 and `npm run build` ok locally; CI test-and-build and verify success. On main: build-and-publish, verify and Supabase Preview success.
+- GitHub Pages `version.json` serves `a5be27b`.
+- Client-only (`src/entities/darkElfModel.js`, `darkRaiders.js`, `pirates.js`; the server imports none of them): no World 1 Render deploy and no edge function deploy needed.
+## 2026-12-22 — Player frame: no third bar for Rangers and Rogues (replaces the Stamina meter of #756)
+- Request: "on hunters that do not use fury we will just get rid of the third bar as there is already a stamina bar at the bottom of the screen above the hotkey buttons."
+- Which classes: Rangers and Rogues (skills paid from stamina; their empty slot 3 casts nothing since #726/#743). Mage and Paladin keep the Fury bar: their empty slot 3 casts Fury once it is full, and hits fill it.
+- Change: `Hud.updateHunter` hides the Fury meter for stamina classes (`hidden`, `.hunter-meter[hidden] { display: none; }`) and stops updating it; the #756 Stamina label, value and green fill are removed. No save change.
+- Test: `tests/skill-onboarding.test.js` (8/8).
+- Verification: `npm run build` ok; `npm test` 2459/2459; `node server/scripts/smoke.mjs` ok. Browser (debug guest): Ranger frame shows Health and Spirit only (Fury meter `display: none`); Mage frame still shows Fury 100 / 100; no page errors.
+- Deploy needs: Pages only.
+
+## 2026-12-22 — Release: no third bar for Rangers and Rogues (#762)
+- Request: "Yes" (merge and publish).
+- Main (#754) merged into the branch cleanly; local after the merge: `npm run build` ok, `npm test` 2461/2461. CI `test-and-build` and `verify` passed on `4cc159e`.
+- Squash-merged as `fb7666f`. Pages run 51004990726 and World 1 production verification 51004990732 passed; `gh-pages` `version.json` `{"build":"fb7666f"}`.
+- No World 1 Render deploy (client-only), no database or edge function change. Not checked: monstergate.online itself, real devices.
+
+## 2026-12-22 — Release: the Exchange crypto payment screens on phones (#764)
+- Request: "Yes" (merge and publish).
+- The first merge was refused (HTTP 405, conflict in this log after #762 and #763 landed). Main merged into the branch again, all checks re-run: `npm test` 2462 pass, server tests 310 pass, build ok, smoke ok. CI `test-and-build` and `verify` passed.
+- Squash-merged as `082813c6`. Runs passed: Build and publish GitHub Pages 51009500064, World 1 production verification 51009499991.
+- No World 1 Render deploy, database or edge function change (CSS only). Not checked: monstergate.online itself, a real phone, a real payment, real DASH codes, the separate Gate Pass / character slot / mount payment window.
 
 ## 2026-12-22 — Noreldin audit: roads, shores and borders across the whole continent
 - Request: go over all of Noreldin for terrain, asset and environment problems; roads should look real, join up and not suddenly triple in width; everything should blend; the continent's edges should be naturally shaped.
