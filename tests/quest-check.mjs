@@ -20,7 +20,7 @@ export const GATHER_SKILLS = ['mining', 'smithing', 'fishing', 'cooking', 'woodc
 
 /** The lowest quest level that may ask a hunter to fight each monster. Every type here lives on the World 1 server. */
 export const MONSTER_MIN_LEVEL = {
-  slime: 1, voidslime: 1, boar: 1, wraith: 1, budgedragon: 3, orcscout: 3, orcwarrior: 5, orcwarlock: 5, pirate: 6, darksycledragon: 7,
+  slime: 1, voidslime: 1, boar: 1, wraith: 1, budgedragon: 3, orcscout: 3, orcwarrior: 5, orcwarlock: 5, darkelfscout: 6, darkelfrogue: 7, darkdwarfhunter: 8, darkelfmage: 8, darkdwarfwarrior: 8, darkdwarfcannoneer: 7, pirate: 6, darksycledragon: 7,
   tiger: 8, raptor: 8, scorpion: 8, cursedpirate: 9, timberwolf: 10, grizzly: 10, demonknight: 10, holyknight: 10, lesserdemon: 11,
   keepwarden: 12, snowyeti: 12, giantbudgedragon: 15, sickleraptor: 22, oasiscroc: 30, lavabudgedragon: 45, giantsnowwolf: 45,
   tuskbeetle: 48, greaterdemon: 48, sandworm: 50, sobekar: 50, corsair: 50, gunner: 50, drownedpirate: 55, firstmate: 60, pirateking: 60, darkelfblade: 60, darkelfhexer: 60, shadowguard: 65, darkprince: 65, darkdwarfaxe: 65, darkdwarfbolt: 65, slagmaster: 70, blackrockking: 70, trex: 60, varkarn: 70, volcanum: 75, yetiking: 75, grandiose: 85,

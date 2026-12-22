@@ -320,6 +320,8 @@ const STYLES = {
   // Morrowgaunt's grave-fire: a green spirit flame trailing pale mist.
   gravefire: { core: 0xe6fff0, c1: 0x3cff8a, size: 2.4, trail: [0x2ad874, 0.5, 0.36], sparks: [0xc8ffd8, 0x3cff8a, 0x14a85a], rate: 55, smoke: true, smokeCol: 0x9ad8bc, light: 0x3cff8a, coreSize: 0.32 },
   // An Orc Warlock's fel bolt: a knot of sickly green fire trailing black smoke.
+  cannonball: { core: 0x332b2b, c1: 0xff8924, size: 1.8, trail: [0xe88037, 0.38, 0.24], sparks: FIRE, rate: 32, smoke: true, smokeCol: 0x483833, light: 0xff8424, coreSize: 0.4 },
+  moonbolt: { core: 0xffedff, c1: 0xcc84ff, size: 2.4, trail: [0x8d45ea, 0.46, 0.34], sparks: [0xcc84ff, 0xffedff], rate: 46, light: 0xc584ff, coreSize: 0.34 },
   felbolt: { core: 0xdcffb4, c1: 0x5ee82c, size: 2.4, trail: [0x3cc624, 0.5, 0.34], sparks: FEL, rate: 58, smoke: true, smokeCol: 0x1c2a14, light: 0x5ee82c, coreSize: 0.34 },
   // A Blacktide Gunner's pistol ball: a hot bead of lead trailing powder smoke.
   pistolshot: { core: 0xfff4d0, c1: 0xffb040, size: 1.3, trail: [0xc8c8d0, 0.34, 0.3], sparks: [0xfff0c0, 0xffb040, 0xffffff], rate: 46, smoke: true, smokeCol: 0x5a5a62, coreSize: 0.18 },
@@ -340,6 +342,7 @@ const STYLES = {
   crescent: { core: 0xe9e4ff, c1: 0xb25cff, size: 2.2, trail: [0xb25cff, 0.6, 0.3], sparks: VOID, rate: 50, coreSize: 0 },
   poisonvolley: { c1: 0x6dce4a, size: 1.0, trail: [0x7fe05a, 0.14, 0.3], sparks: TOXIN, rate: 22, arrow: { tip: 0x7fe05a, fletch: 0x4aa83a } },
   plaguearrow: { c1: 0x8a4ad0, size: 1.7, trail: [0x7a3ac8, 0.28, 0.5], sparks: [0xd7ffb0, 0x9a5ae0, 0x6dce4a], rate: 48, smoke: true, smokeCol: 0x2c4a2a, arrow: { tip: 0xb8ff7a, fletch: 0x8a4ad0, thick: 1.5 } },
+  hunterbolt: { c1: 0x9cfc8a, size: 1, trail: [0x9cfc8a, 0.14, 0.24], rate: 0, arrow: { tip: 0xdfe6ee, fletch: 0x56bd68 } },
   aimedshot: { c1: 0xffd23f, size: 1.5, trail: [0xffd23f, 0.2, 0.28], sparks: [0xffffff, 0xffd23f], rate: 28, arrow: { tip: 0xfff0b0, fletch: 0xffd23f, thick: 1.2 } },
   snipe: { c1: 0x8fe4ff, size: 1.8, trail: [0xaee9ff, 0.26, 0.5], sparks: [0xffffff, 0x8fe4ff], rate: 36, arrow: { tip: 0xffffff, fletch: 0x8fe4ff, thick: 1.3 } },
   multishot: { c1: 0xffe9b0, size: 1.1, trail: [0xffe9b0, 0.16, 0.26], sparks: [0xffffff, 0xffe9b0], rate: 20, arrow: { tip: 0xffffff, fletch: 0xffc04a } },
@@ -574,6 +577,11 @@ export function endProjectile(game, p, ground) {
       vfx.sparks(x, y, z, [0xc8ffd8, 0x3cff8a, 0x14a85a], 10, 4, 0.08, 0.45, -2);
       vfx.ring(x, y, z, { axis: 'cam', color: 0x3cff8a, r0: 0.1, r1: 0.95, life: 0.24, thick: 0.12 });
       break;
+    case 'moonbolt':
+      vfx.glow(x, y, z, 0xcc84ff, 2.2, 0.25);
+      vfx.sparks(x, y, z, [0x8d45ea, 0xffedff], 16, 5, 0.08, 0.45, 4);
+      vfx.ring(x, y, z, { axis: 'cam', color: 0xcc84ff, r0: 0.1, r1: 1, life: 0.24, thick: 0.12 });
+      break;
     case 'felbolt':
       vfx.glow(x, y, z, 0xdcffb4, 1.3, 0.14, { grow: 0.5 });
       vfx.glow(x, y, z, 0x3cc624, 2.2, 0.3, { grow: 0.45, gain: 0.65 });
@@ -621,6 +629,7 @@ export function endProjectile(game, p, ground) {
       vfx.debris(x, y, z, { color: [0x3a3020, 0x4a4028, 0x5a4a2c], count: 5, speed: 3, up: 3, size: [0.05, 0.11], life: 1.4, bounce: 0.1 });
       vfx.ring(x, Math.max(y - 0.4, 0.05), z, { color: 0x8ed636, r0: 0.1, r1: 0.9, life: 0.3, thick: 0.14 });
       break;
+    case 'cannonball':
     case 'lavabolt':
       vfx.glow(x, y, z, 0xffe08a, 1.3, 0.14, { grow: 0.5 });
       vfx.glow(x, y, z, 0xff5a12, 2.1, 0.28, { grow: 0.45, gain: 0.65 });

@@ -6394,3 +6394,32 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - Deploys: World 1 on Render (`dep-dckvlks0916s73c7f2ig`, needed for `server/` and shared `src/data`), once, for both: live; `/healthz` reports build `a1d33f495484`. 0 players were online before and after. No migration and no Supabase edge function changed.
 - Not checked on the live game: a walk through either gate, phones, a real GPU, the balance of the fights with levelled hunters.
 - Still open, not part of this release: PR #727 (six Dark Elf and Dark Dwarf enemies for Casindora, from another session).
+
+## 2026-12-20 — Casindora raiders, PR #727
+- Tested da889cf018c531b32116daf674ce1872e0e7e2ef. Added melee and ranged enemies to Ashfang, Emberjaw and Sandtusk. Existing posts, material rewards and server authority retained.
+- Local production build, 107 client tests available in the checkout, 8 server orc tests, two-client smoke, WebGL preview, movement, roll, attack and village quest passed. Full GitHub checks pending at handoff. No production deploy.
+- Reflection after reviewing recent failures. Before reusing a partial checkout, check the hashes of boot imports against the same commit and stage any replacements before starting Vite. Verify by booting a fresh local guest.
+
+## 2026-12-20 — PR #727 hunt coverage
+- Updated Sandtusk and ash-camp kill lists, quest minimum levels and ledger display names. Kept step IDs and counts. All 11 quest-integrity checks passed locally. Recheck full CI before merging.
+
+## 2026-12-20 20:41 UTC — Dark Elf Rogue and Dark Dwarf Hunter
+- Added the level 7 Rogue and level 8 Hunter to the same three Casindora camps, replacing two more scout slots. Both count for the existing hunts. Reused gear materials, geometry caching and the server dodge check. No account or schema edits.
+- Production build, 118 available tests and two-client movement/chat smoke passed. Verified both models in WebGL. Review combined camp difficulty before release. Emberjaw's two new sentries keep their existing stationary posts until alerted.
+- Proposed check for partial workspaces after the missing admin page and earlier boot failures. Verify every Vite entry and dependency path before launching browser tests. Handoff for human merge review after CI.
+
+## 2026-12-20 21:19 UTC — Casindora visual revision, PR #727
+- Rebuilt the Dark Elf Scout and Rogue and the Dark Dwarf Cannoneer and Hunter on the orc rig, with distinct heads, weapons and gear. Recorded orcs as the visual standard for new enemies in AGENTS.md. Combat stats, posts and rewards unchanged.
+- Reviewed WebGL lineup and paired views. Production build, 119 available tests, server two-client smoke and High graphics guest walk, evade, attack and Mira quest step 0 to 1 passed. This visual revision is on the PR branch for human review before publishing.
+
+## 2026-12-20 22:40 UTC — Casindora camp guards, PR #727
+- Added level 8 Dark Elf Mage at Emberjaw and level 8 Dark Dwarf Warrior at Ashfang and Sandtusk. Solo adds one guard to the six existing posts. World 1 reuses the second warrior post and its sampled patrol. Included drops, quests, bestiary and ledger. No migrations.
+- Compared with the Orc Scout in WebGL and checked windups. Production build, 119 available tests including ranged dodges, server smoke and High graphics guest walk, evade, attack and Mira quest step 0 to 1 passed. Review the added solo guard for encounter balance before release. PR branch only.
+
+## 2026-12-22 05:06 UTC — PR #727 reviewed and brought up to date with main
+- Merged main (Pirate Cove, Sunless Court, Blackrock Delve). The World 1 ranged line keeps the warlock, gunner, hexer and arbalest and the raiders' mage, cannoneer and hunter.
+- Fixes from the review: the mage's bolt and the cannonball now tumble in flight like the other bolts; the Dark Dwarf Warrior keeps the same distance from its neighbours as the Orc Warrior; the ash-camp quest says "dark dwarfs" as the rest of the game does; the post notes name the raiders. Patrol routes regenerated against current land: same routes, new order in the file. The two Emberjaw posts without routes had none on main either.
+- Verified: `npm run build`; client tests 2144 passed, 0 failed; server tests 310 passed, 0 failed; persistence tests 62 passed, 0 failed; `node server/scripts/smoke.mjs` ok.
+- Two hunters on a local World 1 at Ashfang, Emberjaw and Sandtusk (`agent-logs/casindora-dark-raiders/world1.mjs`, results in `world1.json`): eight enemies per camp on both screens, at most 0.43 apart while walking, none drawn by one browser alone, every raider's windup, stroke, shot and fall on both, no refused messages. Pictures in the same folder; `lineup.mjs` draws the raiders beside the Court's and the Delve's people.
+- For the owner: the PR adds an "Enemy art direction" rule to AGENTS.md. The raiders are taller and more finely modelled than the dark elves and dark dwarfs of the two instances. Four of five Orc Scout posts and one of two Orc Warrior posts per camp change hands, so fewer Orc Scout and Orc Warrior drops in Casindora.
+- To release: World 1 (server and shared data) and the admin edge function (creature names in `_shared/ledger.js`). No migration. Not merged or published.

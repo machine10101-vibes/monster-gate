@@ -1202,9 +1202,9 @@ function paintStaff() {
 }
 
 /** The fel fire the warlock gathers in its free hand before it throws a bolt (shown only while it casts). */
-function paintOrb() {
+function paintOrb(palette = FEL) {
   const M = newModel(8, 8, 8);
-  blob(M, 4, 4, 4, 2.2, 2.2, 2.2, (x, y, z, dx, dy, dz) => lit(FEL[dx * dx + dy * dy + dz * dz < 0.3 ? 3 : 2]), 70, 0.35);
+  blob(M, 4, 4, 4, 2.2, 2.2, 2.2, (x, y, z, dx, dy, dz) => lit(palette[dx * dx + dy * dy + dz * dz < 0.3 ? 3 : 2]), 70, 0.35);
   return M;
 }
 
@@ -1259,7 +1259,7 @@ function assemble(o) {
   const headG = new THREE.Group();
   headG.name = 'head';
   headG.position.set(0, 23.4 * U, 1.6 * U);
-  headG.add(mesh(o.head(), HX, HY, HZ, mat));
+  headG.add(mesh(o.head(), HX, o.headPivot ?? HY, HZ, mat));
   upper.add(headG);
 
   const cloth = new THREE.Group();
@@ -1280,7 +1280,9 @@ function assemble(o) {
     elbow.add(pieces.lower);
     shoulder.add(pieces.upper, elbow);
     upper.add(shoulder);
-    if (side > 0) {
+    if (o.equip) {
+      o.equip(upper, elbow, side, mat);
+    } else if (side > 0) {
       // The scout's blade hangs from the right fist; the warrior's axe and the warlock's staff stand up out of it.
       const [name, paintHeld, at, grip] = o.hand;
       const hand = new THREE.Group();
@@ -1298,7 +1300,7 @@ function assemble(o) {
       const orb = new THREE.Group();
       orb.name = 'castOrb';
       orb.position.set(0, -(ARM.elbow - 2) * U, 4.4 * U);
-      orb.add(mesh(paintOrb(), 4, 4, 4, mat));
+      orb.add(mesh(paintOrb(o.orbPalette), 4, 4, 4, mat));
       orb.scale.setScalar(0.001);
       orb.visible = false;
       elbow.add(orb);
@@ -1327,8 +1329,7 @@ function assemble(o) {
   return { root, mat };
 }
 
-function rigged(kind) {
-  const src = template(kind);
+function rigged(kind, src = template(kind)) {
   const mat = toonMaterial({ vertexColors: true, emissive: new THREE.Color(0x000000) });
   const root = src.root.clone(true);
   const named = {};
@@ -1357,6 +1358,7 @@ function rigged(kind) {
       kneeR: named.kneeR,
       hand: named.scoutHand || named.orcHand,
       orb: named.castOrb || null,
+      ...(named.gun ? { gun: named.gun, muzzle: named.muzzle } : {}),
     },
   };
 }
@@ -1381,3 +1383,24 @@ export function buildOrcWarrior() {
 export function buildOrcWarlock() {
   return rigged('warlock');
 }
+
+// Other camp enemies share the warband's voxel density, equipment painters,
+// joint splits, ambient occlusion and per-instance damage material.
+export const warband = {
+  U, kit, slab, mesh, tone, IRON, BRASS, RED, FUR, LEATHER, WOOD,
+  light: KINDS.scout, heavy: KINDS.warrior, caster: KINDS.warlock, FEL,
+  create(painters) {
+    let source;
+    return () => {
+      if (!source) {
+        SKIN_NOW = painters.skin;
+        try {
+          source = assemble(painters);
+        } finally {
+          SKIN_NOW = SKIN;
+        }
+      }
+      return rigged(painters.kind, source);
+    };
+  },
+};
