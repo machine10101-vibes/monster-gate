@@ -274,6 +274,14 @@ const FAMILY = {
     },
     shoulder(c) {
       furBand(c, 16, 20, 16, 15, -1.5, 1.5, 344, 0.6);
+      // Layered guards flare out over the fur along the outside of the arm.
+      for (let i = -22; i <= 22; i++) for (let y = 0; y < 10; y++) {
+        const a = i / 14;
+        const r = 20 - y * 0.55;
+        const drop = Math.round(Math.cos(a * 6) * 1.8);
+        const col = y === 0 || y === 9 ? YETI.trim : y < 3 ? YETI.iceDeep : Math.cos(a * 6) > 0 ? YETI.ice : 0x214573;
+        for (let j = 0; j <= 2; j++) c.set(Math.cos(a) * (r - j), 15 + y - drop, Math.sin(a) * (r - j), col);
+      }
       crystal(c, [10, 22, 0], [0.5, 1, 0], 12, 3.4, Y_ICE, { seed: 188 });
       crystal(c, [7, 20, -7], [0.2, 1, -0.6], 8, 2.6, Y_ICE, { seed: 189 });
     },
@@ -1224,7 +1232,11 @@ const SHIELD = {
   // A slab of glacier ice lashed in hide, shaggy with fur along the top, a pair of tusks crossed below.
   yeti(K, c) {
     slab(c, 24, (x, z) => Math.max(Math.abs(x) / 20, (Math.abs(x) * 0.5 + Math.abs(z) * 0.866) / 21), (x, z, m) => {
-      if (m > 0.86) return J(YETI.iceHi, x, 4, z, 418, 0.02);
+      if (m > 0.94) return J(YETI.iceHi, x, 4, z, 418, 0.02);
+      if (m > 0.83) return m > 0.88 ? YETI.iceDeep : YETI.trim;
+      const d = Math.hypot(x, z);
+      if (d < 15 && Math.abs(Math.sin(Math.atan2(x, z) * 3)) * d < 1.15) return { c: YETI.glow };
+      if (d < 12) return d > 10.8 ? YETI.trim : 0x142647;
       if (Math.abs(vnoise(x * 0.24, 3, z * 0.24, 419) - 0.5) < 0.028 && m < 0.82) return { c: YETI.glow };
       if (Math.abs(z - 9) < 1.4 || Math.abs(z + 9) < 1.4) return J(Math.abs(x) % 6 < 1 ? YETI.leatherHi : YETI.leather, x, 3, z, 420, 0.05);
       const facet = hash3(Math.floor((x + z * 0.35 + 60) / 6), Math.floor((z - x * 0.4 + 60) / 8), 1, 421);
@@ -1522,6 +1534,11 @@ export function trophyBookCover(K, c, setId) {
     for (const z of [8, 24]) spike(c, [12, 2, z], [13, 9, z], [4, 8, z + (z < 16 ? 2 : -2)], 1.9, S_CLAW, { ridges: 0, seed: 998 });
   } else {
     face((x, z) => (Math.abs(vnoise(x * 0.3, 3, z * 0.3, 438) - 0.5) < 0.03 ? { c: YETI.glow } : J(hash3((x + z) >> 2, (z - x) >> 2, 0, 439) < 0.5 ? YETI.leather : YETI.hide, x, 6, z, 440, 0.05)));
+    for (let x = -9; x <= 10; x++) for (let z = 2; z < 30; z++) {
+      const d = Math.abs(x - 1) + 0.65 * Math.abs(z - 16);
+      if (d < 9) c.set(x, 7, z, d > 7.7 ? YETI.trim : d > 6 ? YETI.iceDeep : YETI.ice);
+      if (d < 7 && (x === 1 || Math.abs(x - 1) === Math.abs(z - 16))) c.set(x, 8, z, YETI.glow, true);
+    }
     crystal(c, [1, 9, 16], [0, 1, 0], 6, 4, Y_ICE, { sides: 6 });
     for (let s = 0; s < 60; s++) {
       const along = hash3(s, 1, 0, 441);

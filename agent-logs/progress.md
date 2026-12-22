@@ -6628,6 +6628,30 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Squash-merged as `18cbdbd1`. Runs: Build and publish GitHub Pages 51040694237 success, World 1 production verification 51040694199 success.
 - No World 1 Render deploy, database or edge function change (CSS only). Not checked: monstergate.online itself, a real phone, a real payment, the window opened inside the running game.
 
+## 2026-12-22 10:33 UTC — Frozen Throne art
+- Branch codex/frozen-throne-art, commit “Rework the Frozen Throne, Yeti King, snow wolves and glacier equipment”. Based on b2868d2. Art only, pending human review.
+- Verified 3 focused art tests, two-client smoke and WebGL pairs for the hall, both enemies and their poses, three armor styles, accessories, all 14 weapons and rare materials. Build and full suite delegated to PR checks. No physical phone frame timing.
+- Proposal after reviewing recent failures — include the expected actor animation inputs and per-pack triangle counts in future screenshot checks.
+
+## 2026-12-22 — Release: Frozen Throne visual overhaul (#772)
+- User requested merge and publication. Current main advanced after review, so main was merged into the branch with both append-only logs preserved. Pull-request and World 1 verification passed on the combined head.
+- Squash-merged #772 as `b130defe`. This release-note commit triggers the GitHub Pages publication workflow. No World 1 server or database change is required because this release changes client visuals only.
+- Physical phone frame timing remains untested.
+
+## 2026-12-22 — Release: Casindora ground, water, roads and settlements (#770)
+- Request: "Go over everything one more time making visual and detail improvements then merge and publish".
+- PR #770 was brought up to date with main twice (log-only conflicts, both sides kept; roam spots regenerated on the merged tree). CI `test-and-build` and `verify` passed on head `86c5e6d8`. Squash-merged as `dff496f6`.
+- On the merge commit: "Build and publish GitHub Pages" run 51028308529 success; "World 1 production verification" run 51028308617 success.
+- Pages: `gh-pages` `fd5e57e6` has `version.json` `{"build":"601db46"}` (a later main commit that contains `dff496f6`).
+- World 1: Render deploy `dep-dcl5psifngtc73a7vpa0`, started 11:20 UTC, about 2 hours after the merge (the session's worker restarted in between). Until then the live server ran the old roam spots against the new client land. `/healthz` now reports build `601db464857e`, 0 players.
+- No database or edge function change.
+- Not checked after release: monstergate.online itself in a browser, a real device, the browser core loop on the second pass's tree (run on the first pass only).
+- Owner follow-up: AGENTS.md rule proposed in `failures.md` (run the Casindora tests first after changing lake or river shape): waiting for approval, not applied.
+## 2026-12-22 — Budge Nest art
+- Branch codex/budge-nest-art, commit “Detail the Budge Nest and distinguish its giant and green dragons” from 78bfb3f. Client visuals only. Added forked elder horns, cheek spurs, raised snout plates, wing markings, new shell and straw models, moss, alpine flowers and path variations.
+- Compared original and revised Three.js scenes with identical lighting and cameras. Matched all 14 posts, 119 collision circles and every sampled cell height. Green 51902 triangles, Giant 56774. Both new Node tests and two-client server smoke passed. Full build and suite routed to PR CI for the complete checkout. No physical mobile timing or manual quest run. Unpublished pending review.
+- Critic reviewed 12 recent failure entries including the Frozen Throne wolf cost and dwarf face obstruction. Proposal for review only: record triangle counts beside a gameplay-angle and close-up render before committing creature edits. Verify on the next creature by comparing counts and checking facial visibility in both views.
+
 ## 2026-12-22 — Giant dens' gear: third visual detail round (armor, trinkets, weapons)
 
 - Request: "Do another round of improvement on the visuals graphics and detail for the armor / trinkets and weapons".

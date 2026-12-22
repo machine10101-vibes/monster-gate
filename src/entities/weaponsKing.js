@@ -12,12 +12,12 @@ import { hash3, jitter } from '../engine/voxel.js';
 const J = (c, x, y, z, s = 0, a = 0.04) => jitter(c, a, hash3(x, y, z, s));
 
 export const KING_AXE = {
-  core: 0x2f7fb8,
-  mid: 0x5aa8dc,
-  pale: 0xa9dcf5,
+  core: 0x102651,
+  mid: 0x235e99,
+  pale: 0x53bae6,
   frost: 0xd6eefc,
   edge: 0xd8fbff,
-  rune: 0x7fe8ff,
+  rune: 0x53faff,
   wood: 0x2a2f38,
   woodHi: 0x3c4450,
   fur: 0xe8eef2,
@@ -83,23 +83,33 @@ export function kingAxeVoxels(K) {
       c.set(x, y, z, ring || (d > 4.3 && (z + y) % 9 === 0) ? J(P.ironHi, x, y, z, 810) : J(P.iron, x, y, z, 811, 0.05));
     }
   }
+  // Ferrules straddle the frozen grip, away from the hand sockets.
+  for (const z of [31, 35, 81, 104, 109, 146]) {
+    const r = z < 100 ? 4 : 6;
+    for (let x = -r; x <= r; x++) for (let y = -r; y <= r; y++) {
+      if (Math.hypot(x, y) > r) continue;
+      c.set(x, y, z, 0xdda557);
+      c.set(x, y, z + 1, P.iron);
+    }
+  }
   // Two crescent bits of glacier ice, one either side of the haft.
   for (const side of [-1, 1]) {
     for (let z = HEAD0; z <= HEAD1; z++) {
       const t = (z - HEAD0) / (HEAD1 - HEAD0);
       // A convex cutting edge with horns that sweep past the neck at both ends.
-      const outer = 10 + 26 * Math.pow(Math.sin(Math.PI * t), 0.55) + (t < 0.08 || t > 0.92 ? 3 : 0);
+      const outer = 15 + 23 * Math.pow(Math.sin(Math.PI * t), 0.64) + 6 * Math.abs(2 * t - 1) ** 12;
       for (let a = 4; a <= outer + 4; a++) {
         const tooth = a > outer && z % 7 < 3 && a - outer < 4 - (z % 7);
         if (a > outer && !tooth) continue;
         // The neck only joins the socket across the middle of the head; the horns stand free.
-        if (a < 13 && (t < 0.2 || t > 0.8)) continue;
+        if (a < 10 + 10 * Math.abs(2 * t - 1) ** 3 && (t < 0.2 || t > 0.8)) continue;
         const y = side * a;
         const d = outer - a;
         const thick = tooth || d < 2.5 ? 0 : a < 16 ? 2 : 1;
         for (let x = -thick; x <= thick; x++) {
           if (tooth || d < 1.4) c.set(x, y, z, P.edge, true);
-          else if (d < 4) c.set(x, y, z, J(P.frost, x, y, z, 812, 0.03));
+          else if (d < 5) c.set(x, y, z, d < 3 ? P.frost : P.core);
+          else if (d < 6) c.set(x, y, z, J(P.frost, x, y, z, 812, 0.03));
           else {
             const band = hash3(Math.floor((a + z * 0.4) / 5), Math.floor(z / 7), side + 2, 813);
             const col = band > 0.72 ? P.pale : band > 0.4 ? P.mid : P.core;
@@ -118,6 +128,16 @@ export function kingAxeVoxels(K) {
         if (ring || spike) for (const x of [-2, 2]) c.set(x, side * a, z, P.rune, true);
       }
     }
+  }
+  // The same frostheart and radiating spokes as the throne on both cheeks.
+  for (const face of [-1, 1]) for (let u = -16; u <= 16; u++) for (let v = -19; v <= 19; v++) {
+    const d = Math.abs(u) + Math.abs(v) * 0.8;
+    if (d > 15) continue;
+    const spoke = Math.abs(Math.abs(u) - Math.abs(v)) < 1 || v === 0 || u === 0;
+    const lit = d < 5 || (d < 12 && spoke);
+    const col = d > 13 ? 0xeabb75 : d > 12 ? P.iron : lit ? (u < 0 ? P.rune : P.edge) : d < 7 ? P.mid : P.core;
+    const height = d < 7 ? 9 - d * 0.45 : 6 - Math.abs(u) * 0.19;
+    for (let k = 2; k <= height; k++) c.set(face * k, u, 130 + v, col, lit);
   }
   // A crown of ice spikes on top of the head.
   for (const [px, py, len] of [[0, 0, 22], [0, 5, 12], [0, -5, 12]]) {

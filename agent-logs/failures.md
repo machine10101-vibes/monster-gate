@@ -2817,6 +2817,16 @@ Improvement proposal: add a repository snapshot materialization command to the t
 ### 2026-12-22 10:50 UTC — Giant instances release note: conflict with main
 - Task: release note PR #775. Iteration 1. Attempted approach: open the PR from the released commit. Exact state: `mergeable: false`, `dirty`; no CI run started. Root cause: another entry reached the end of `agent-logs/progress.md` on main at the same time. Retry reason: merged main and kept both entries. Outcome: pushed again, see the PR.
 
+## 2026-12-22 10:33 UTC — Frozen Throne visuals
+- Iteration 1. Local preview setup encountered "SyntaxError: closing parenthesis ']' does not match opening parenthesis '('", caused by escaping in the dependency scan. Used raw strings and resolved imports. "Cannot read properties of undefined (reading 'delay')" came from a partial workspace with old den data. Refreshed the den definitions from b2868d2.
+- Iteration 1. Preview harness hit "Cannot read properties of undefined (reading 'emit')" and an invisible King. Supplied the missing particle sink and lookSm input. Matched cameras now show the idle and rake poses.
+- Iteration 2. Local smoke returned "Cannot find package 'ws'" after temp dependencies expired and "Cannot read properties of undefined (reading 'name')" from older server stats. Restored dependencies and matching server content. Two-client smoke passed.
+- Iteration 2. The one-hand hammer used handHammers.js over the legacy builder. The scratch edit helper hit "ValueError: substring not found" when reading the original instead of the working copy. Corrected the input, removed the unused edit and checked the active hammer render.
+- Iteration 3. First snow wolf sculpt grew to 86394 triangles. Reduced sampling and merged deep faces for a 53454-triangle result. Pose and mesh checks passed.
+
+## 2026-12-22 12:45 UTC — Budge Nest visual review
+- Iteration 1. The first summit render showed a broad, straight dirt edge near the boss and straw cups overlapping at the back. A wide radial cutoff and oversized woven rims caused this. Iteration 2 reduced the rim height and radius and broke up the soil transition using local noise. Matching-camera WebGL renders showed distinct cups and a clearer grass arena. Collision and spawn comparison passed.
+
 ### 2026-12-22 12:50 UTC — Giant gear third detail round: detached voxels on the Slagtooth
 - Task: third art round on the giant dens' weapons. Iteration 1. Attempted approach: a barb of black glass off each end of the magma dagger's guard, drawn with the tapering `glassSpike` tube. Exact error: `magmadagger has detached voxels` `1212 !== 1220` (tests/daggers.test.js:124). Root cause: the thin tip of each tube touched the rest only corner to corner. Retry reason: drew the barbs voxel by voxel, face to face. Outcome: dagger tests pass; full suite 2499 pass, 0 fail.
 - Same task: the armor helper stopped at a usage limit (HTTP 429) with its edits uncommitted; resumed after the reset and it finished.
