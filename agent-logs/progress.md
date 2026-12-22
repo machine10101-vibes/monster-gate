@@ -6607,6 +6607,12 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Checked and left alone: Orc Warrior and Warlock, dwarf warrior, cannoneer and hunter, dark elf mage, the three hammer kings (in play; their codex pose now shoulders the weapon too), the knights, Grimthresh, the Yeti King, strawlings. Damage, timing and reach are unchanged.
 - Verification: contact sheets of every humanoid at rest, walking, winding up and striking, all thirty boss-king skill poses, and codex portraits (`agent-logs/weapon-grips/sheets.mjs`; a sample in `before-after.jpg`). New `tests/weapon-grips.test.js` pins the holds. `npm test` files run in three parts: 2,498 passed, 0 failed. `npm run build` and `node server/scripts/smoke.mjs` passed. No live gameplay session. Pages needs publishing; the World 1 server is not changed.
 
+#### Release: humanoid weapon grips · 2026-12-22 UTC
+- PR #773 merged to main as `9ef68732` with `test-and-build` and `verify` green on the head.
+- Pages: `build-and-publish` and `verify` passed on the merge; the published `version.json` reads `9ef6873`.
+- World 1: not deployed, not needed (no server or shared data change). No edge function or database change.
+- Not checked: a live fight on monstergate.online (not reachable from the work environment).
+
 ## 2026-12-22 — Release: the Titan's Fold and the Emberdeep (#771)
 
 - Merged #771 (squash b2868d2) into main. "Build and publish GitHub Pages" and "World 1 production verification" on b2868d2: success. monstergate.online `version.json` is `{"build":"b2868d2"}`.
