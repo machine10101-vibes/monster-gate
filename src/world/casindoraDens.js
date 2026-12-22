@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildBlackrockDelve } from './blackrockDelve.js';
 import { TILE } from '../engine/materials.js';
 import { hash3 } from '../engine/voxel.js';
 import { buildTerrainMeshes } from './terrain.js';
@@ -21,7 +22,14 @@ import { CAS_DENS, planDen, denNoise, denPosts, deepMineOres } from '../data/cas
 const WATER = { 1: 'lake', 2: 'lava', 3: 'channel', 4: 'pool' };
 
 /** Build the den object for one of CAS_DENS. */
-export function buildCasDen(world, def) {
+/**
+ * `extra` lets a den dress itself beyond the kinds of cavern known here (src/world/blackrockDelve.js):
+ *   tile({ kind, open, wet, n, fine, x, z })  its own floor and wall stone: { tile, rgb } or nothing
+ *   room(room, tools)                          dresses a cavern whose `dressed` is not one of the kinds below
+ *   tunnel({ cx, cz, ux, uz, hw, s, rot }, tools)  dresses one station along a tunnel
+ *   hewn                                       true where the caverns are cut halls: no stalagmites at the walls
+ */
+export function buildCasDen(world, def, extra = null) {
   const W = def.w;
   const D = def.d;
   const OX = def.ox;
@@ -169,6 +177,11 @@ export function buildCasDen(world, def) {
           } else {
             tile = n > 0.5 ? TILE.DARK_STONE : TILE.STONE;
             rgb = kind === 'magma' ? [0.52, 0.42, 0.4] : [0.56 + n * 0.1, 0.56 + n * 0.1, 0.62 + n * 0.1];
+          }
+          const own = wet ? null : extra?.tile?.({ kind, open, wet, n, fine, x, z });
+          if (own) {
+            tile = own.tile;
+            rgb = own.rgb;
           }
         }
         top[i] = tile;
@@ -337,6 +350,12 @@ export function buildCasDen(world, def) {
     const greenTorch = buildTorch(9, [0x5ad84a, 0xd8ffb0]);
     // Keep the way out clear.
     taken.push({ x: def.gate.x, z: def.gate.z, r: 4 }, { x: def.spawn.x, z: def.spawn.z, r: 2 });
+    /** What a den that dresses itself is handed (`extra`). */
+    const kit = {
+      world, group, OX, OZ, C, TM, M, torch, taken, prop, light, mesh, add, stalagmite, nearWall, free, clear, sample, glowMat,
+      geo: { box: boxGeo, cone: coneGeo, pipe: pipeGeo },
+      mat: { rock: rockMat, dark: darkRock, iron: ironMat, timber: timberMat, brick: brickMat },
+    };
     def.rooms.forEach((room, k) => {
       const seed = k * 17 + def.w;
       const ring = (n, inset, fn, a0 = 0) => {
@@ -409,10 +428,11 @@ export function buildCasDen(world, def) {
             torchRing(4, greenTorch, 0x5ad84a);
             break;
           default:
+            extra?.room?.(room, { ...kit, ring, scatter, torchRing, k });
             break;
         }
-        // Every cavern: stalagmites at the foot of its walls.
-        ring(10, 0.6, (lx, lz, a, q) => stalagmite(lx, lz, 0.7 + (q % 4) * 0.3), 0.2);
+        // Every cavern: stalagmites at the foot of its walls (not where the walls are cut stone).
+        if (!extra?.hewn) ring(10, 0.6, (lx, lz, a, q) => stalagmite(lx, lz, 0.7 + (q % 4) * 0.3), 0.2);
       } else if (def.theme === 'sewer') {
         torchRing(room.r > 12 ? 8 : 4, torch, 0xffb060, 1.2);
         // Drain pipes out of the walls, slime pooled under them, crates and barrels in the dry corners.
@@ -485,7 +505,8 @@ export function buildCasDen(world, def) {
             const pz = cz + ux * side * (hw - 0.4);
             if (side > 0 && prop(torch, px, pz, rot, 1, 0.4, 0.2)) light(px, pz, 2, 0xffb060);
           }
-        } else {
+        } else if (extra?.tunnel) extra.tunnel({ cx, cz, ux, uz, hw, s, rot }, kit);
+        else {
           const side = Math.floor(s) % 2 ? 1 : -1;
           const px = cx - uz * side * (hw - 0.8);
           const pz = cz + ux * side * (hw - 0.8);
@@ -637,11 +658,12 @@ export function buildCasDen(world, def) {
   };
 }
 
-/** All three, in the order the world lists them. */
+/** All four, in the order the world lists them. */
 export function buildCasindoraDens(world) {
   return {
     deeps: buildCasDen(world, CAS_DENS.deeps),
     sewers: buildCasDen(world, CAS_DENS.sewers),
     mine: buildCasDen(world, CAS_DENS.mine),
+    blackrock: buildBlackrockDelve(world, buildCasDen),
   };
 }

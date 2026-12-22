@@ -39,10 +39,12 @@ test('accepting a quest from its giver puts it on the tracker, and TRACK QUEST s
   assert.equal(j.tracker(null).questId, 'kit-pickaxe');
 });
 
-test('a Ranger has no Spirit Bolt or Fury on empty slots; other classes keep theirs', () => {
-  for (let i = 0; i < SKILL_SLOTS.length; i++) {
-    assert.equal(slotFallback(i, 'ranger'), null);
-    assert.equal(slotLabel(i, 'ranger'), 'Empty');
+test('a Ranger or Rogue has no Spirit Bolt or Fury on empty slots; other classes keep theirs', () => {
+  for (const cls of ['ranger', 'rogue']) {
+    for (let i = 0; i < SKILL_SLOTS.length; i++) {
+      assert.equal(slotFallback(i, cls), null);
+      assert.equal(slotLabel(i, cls), 'Empty');
+    }
   }
   assert.equal(slotLabel(0, 'warrior'), 'Spirit Bolt');
   assert.equal(slotLabel(2, 'warrior'), 'Fury');

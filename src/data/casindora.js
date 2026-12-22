@@ -106,6 +106,9 @@ export const PADS = [
   { id: 'durnhal-gate', name: 'Durnhal Gate', u: 8.2, v: 3.31, hu: 0.15, hv: 0.055, level: 26, edge: 2, kind: 'stone', cliff: true },
   { id: 'durnhal-town', name: 'Durnhal Hold', u: 8.2, v: 3.53, hu: 0.24, hv: 0.105, level: 18, edge: 2, kind: 'stone', cliff: true },
   { id: 'durnhal-quarry', name: 'Durnhal Quarry Yard', u: 8.84, v: 3.72, hu: 0.06, hv: 0.05, level: 9, edge: 4, kind: 'gravel' },
+  // The Sundered Door: a bay cut into the cliff on the west side of the King's Road, just below the hold town. The
+  // dark dwarfs of the Blackrock Delve broke out here (src/data/casindoraDens.js).
+  { id: 'blackrock-door', name: 'The Sundered Door', u: 8.03, v: 3.712, hu: 0.058, hv: 0.045, level: 19, edge: 2, kind: 'ash', cliff: true },
   { id: 'redgorge-camp', name: 'Redgorge Mining Camp', u: 14.48, v: 5.86, hu: 0.1, hv: 0.07, level: 9.5, edge: 8, kind: 'dirt' },
   { id: 'cinder-works', name: 'Cinderdeep Obsidian Works', u: 5.98, v: 2.68, hu: 0.08, hv: 0.06, level: 4.4, edge: 8, kind: 'ash' },
   { id: 'frostvein-camp', name: 'Frostvein Camp', u: 16.1, v: 2.42, hu: 0.08, hv: 0.06, level: 4.2, edge: 8, kind: 'snow' },
@@ -235,6 +238,7 @@ export const PLACES = [
   ['Thunderhold Shelf', 12.5, 3.2, 0.16],
   ['Quagmire Hollow', 5.7, 7.62, 0.16],
   ['Tithe Barn Field', 16.4, 4.75, 0.16],
+  ['The Sundered Door', 8.03, 3.712, 0.07],
   ['Durnhal Gate', 8.2, 3.3, 0.18],
   ['Durnhal Hold', 8.2, 3.53, 0.3],
   ['Mount Durnhal', 8.6, 2.2, 0.9],
@@ -326,6 +330,7 @@ export const CAS_MAP_MARKS = [
   ['Quagmire Hollow', 5.7, 7.62, 'minor'],
   ['Tithe Barn Field', 16.4, 4.75, 'minor'],
   ['Durnhal Gate', 8.2, 3.3, 'minor'],
+  ['The Sundered Door', 8.03, 3.712, 'minor'],
   ['Mount Durnhal', 8.6, 2.2, 'minor'],
   ['Skymere Tarn', 9.16, 2.12, 'minor'],
   ['Aldwater Falls', 9.6, 2.7, 'minor'],

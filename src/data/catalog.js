@@ -136,10 +136,16 @@ export const MATERIALS = {
   sobekclaw: { name: 'Hooked Thumb Claw', desc: 'The great black claw from Sobekar\'s thumb, hooked like a gaff and as long as a short sword. He hauled fish as big as boats out of the river with it.' },
   sickleclaw: { name: 'Sickle Claw', desc: 'The raised killing claw from a Sickleclaw Raptor\'s second toe, a dark crescent with a pale edge. It never touched the ground, so it never dulled.' },
   sicklequill: { name: 'Barred Quill', desc: 'A stiff russet feather barred in black from a Sickleclaw Raptor\'s arm, tipped cream. A few teal crest feathers come away in the same handful.' },
+  moonsilver: { name: 'Sunless Silver', desc: 'A cloak clasp of the dark elves\' pale silver, worked into a crescent moon with a violet stone in its hollow. It has never been in daylight, and it is cold to hold.' },
+  shadowsilk: { name: 'Shadowsilk', desc: 'A folded length of black cloth from a hexer\'s robe, lighter than it looks and edged in violet. Hold it up to a lamp and the light does not come through.' },
+  eclipseshard: { name: 'Eclipse Shard', desc: 'A splinter of the black sun the Dark Prince wore on his brow: glass with no shine in it at all, and a thin violet fire running round its edge that does not go out.' },
+  blackiron: { name: 'Blackrock Iron', desc: 'A short bar of the dark dwarfs\' iron, black right through, with their hammer struck into the top. The mark is still warm. Durnhal smiths say it is good iron and will not say it twice.' },
+  slagglass: { name: 'Slagglass', desc: 'A lump of black glass run off the smelters of the Slag Halls, with a coal caught alive in the middle of it. It glows through its own cracks and warms the bag it is carried in.' },
+  heartcoal: { name: 'Heartcoal', desc: 'A cut coal the size of a fist, banded in black iron, from the crown of Black Rock. It burns and does not burn down. The dark dwarfs say their King lit it from the mountain itself.' },
   wolffang: { name: 'Timberfang Fang', desc: 'A long cream fang, yellowed at the root. Packs leave these in the bark of trees they have marked.' },
 };
 
-export const MATERIAL_ORDER = ['budgescale', 'budgefang', 'budgeclaw', 'budgehorn', 'budgehide', 'budgemembrane', 'giantbudgehorn', 'duskscale', 'duskclaw', 'scythehorn', 'gloommembrane', 'duskhide', 'gloomcore', 'cinderscale', 'lavavein', 'ashmembrane', 'obsidianclaw', 'spirehorn', 'hearthcore', 'cinderhide', 'tidescale', 'abyssalhide', 'finmembrane', 'coralclaw', 'crownspike', 'abyssalpearl', 'rimefur', 'yetihide', 'glacierclaw', 'yetifang', 'frostshard', 'frostheart', 'tigerskin', 'tigerclaw', 'raptorskin', 'raptorclaw', 'scimitar', 'pirategold', 'piratebone', 'sandspine', 'wormplate', 'scorpchitin', 'scorpsting', 'rexhide', 'rexfang', 'rexclaw', 'rexbone', 'sobekhide', 'sobekfang', 'sobekspine', 'sobeksail', 'sobekclaw', 'sicklequill', 'sickleclaw', 'crochide', 'croctooth', 'crocscute', 'crocamber', 'wolfpelt', 'wolffang', 'bearpelt', 'bearclaw', 'demonclaw', 'demonfang', 'greaterhorn', 'hellshackle', 'ironhideplate', 'colossusfur', 'varkarntusk', 'rubyfacet', 'veincrystal', 'beetleshell', 'beetletusk', 'morrowantler', 'gravebone', 'peathide', 'barrowbronze', 'shroudcloth', 'gravelight', 'houndfang', 'gloamchain', 'coralplate', 'belfrystone', 'bellclaw', 'bellbronze', 'tidelight', 'scuttlershell', 'brinegland', 'briarbark', 'blackthorn', 'queenwing', 'crimsonbloom', 'heartsap', 'thornlingcane', 'thornlingseed', 'tempesthide', 'stormplume', 'skyrtalon', 'stormquill', 'stormeye', 'fledgedown', 'staticpin', 'quaghide', 'quagfang', 'quagreed', 'quaglantern', 'quagwisp', 'boglingclay', 'boglinglure', 'grimwicker', 'grimiron', 'grimrag', 'grimplume', 'grimember', 'grimsheaf', 'grimsack', 'holydust', 'demonash'];
+export const MATERIAL_ORDER = ['budgescale', 'budgefang', 'budgeclaw', 'budgehorn', 'budgehide', 'budgemembrane', 'giantbudgehorn', 'duskscale', 'duskclaw', 'scythehorn', 'gloommembrane', 'duskhide', 'gloomcore', 'cinderscale', 'lavavein', 'ashmembrane', 'obsidianclaw', 'spirehorn', 'hearthcore', 'cinderhide', 'tidescale', 'abyssalhide', 'finmembrane', 'coralclaw', 'crownspike', 'abyssalpearl', 'rimefur', 'yetihide', 'glacierclaw', 'yetifang', 'frostshard', 'frostheart', 'tigerskin', 'tigerclaw', 'raptorskin', 'raptorclaw', 'scimitar', 'pirategold', 'piratebone', 'sandspine', 'wormplate', 'scorpchitin', 'scorpsting', 'rexhide', 'rexfang', 'rexclaw', 'rexbone', 'sobekhide', 'sobekfang', 'sobekspine', 'sobeksail', 'sobekclaw', 'sicklequill', 'sickleclaw', 'crochide', 'croctooth', 'crocscute', 'crocamber', 'wolfpelt', 'wolffang', 'bearpelt', 'bearclaw', 'demonclaw', 'demonfang', 'greaterhorn', 'hellshackle', 'ironhideplate', 'colossusfur', 'varkarntusk', 'rubyfacet', 'veincrystal', 'beetleshell', 'beetletusk', 'morrowantler', 'gravebone', 'peathide', 'barrowbronze', 'shroudcloth', 'gravelight', 'houndfang', 'gloamchain', 'coralplate', 'belfrystone', 'bellclaw', 'bellbronze', 'tidelight', 'scuttlershell', 'brinegland', 'briarbark', 'blackthorn', 'queenwing', 'crimsonbloom', 'heartsap', 'thornlingcane', 'thornlingseed', 'tempesthide', 'stormplume', 'skyrtalon', 'stormquill', 'stormeye', 'fledgedown', 'staticpin', 'quaghide', 'quagfang', 'quagreed', 'quaglantern', 'quagwisp', 'boglingclay', 'boglinglure', 'grimwicker', 'grimiron', 'grimrag', 'grimplume', 'grimember', 'grimsheaf', 'grimsack', 'holydust', 'demonash', 'moonsilver', 'shadowsilk', 'eclipseshard', 'blackiron', 'slagglass', 'heartcoal'];
 
 /** chance is 0..1 per kill, qty is [min, max]. */
 export const DROPS = {
@@ -426,6 +432,70 @@ export const DROPS = {
     { id: 'pirategold', chance: 0.8, qty: [1, 3], rate: 'Common' },
     { id: 'scimitar', chance: 0.45, qty: [1, 1], rate: 'Uncommon' },
   ],
+  // The crew of Blacktide Cove carry more of what the shore pirates do, and their King carries the most.
+  corsair: [
+    { id: 'pirategold', chance: 1, qty: [3, 6], rate: 'Common' },
+    { id: 'scimitar', chance: 0.7, qty: [1, 2], rate: 'Common' },
+    { id: 'piratebone', chance: 0.5, qty: [1, 3], rate: 'Uncommon' },
+  ],
+  gunner: [
+    { id: 'pirategold', chance: 1, qty: [3, 6], rate: 'Common' },
+    { id: 'piratebone', chance: 0.6, qty: [1, 3], rate: 'Common' },
+    { id: 'scimitar', chance: 0.4, qty: [1, 1], rate: 'Uncommon' },
+  ],
+  firstmate: [
+    { id: 'pirategold', chance: 1, qty: [10, 16], rate: 'Common' },
+    { id: 'scimitar', chance: 1, qty: [2, 3], rate: 'Common' },
+    { id: 'piratebone', chance: 0.8, qty: [3, 6], rate: 'Common' },
+  ],
+  drownedpirate: [
+    { id: 'piratebone', chance: 1, qty: [4, 7], rate: 'Common' },
+    { id: 'pirategold', chance: 0.9, qty: [2, 5], rate: 'Common' },
+    { id: 'scimitar', chance: 0.55, qty: [1, 2], rate: 'Uncommon' },
+  ],
+  pirateking: [
+    { id: 'pirategold', chance: 1, qty: [20, 32], rate: 'Common' },
+    { id: 'scimitar', chance: 1, qty: [3, 5], rate: 'Common' },
+    { id: 'piratebone', chance: 0.8, qty: [6, 10], rate: 'Common' },
+  ],
+  // The dark elves of the Sunless Court carry their own silver and silk, and their Prince wears the black sun.
+  darkelfblade: [
+    { id: 'moonsilver', chance: 0.9, qty: [1, 3], rate: 'Common' },
+    { id: 'shadowsilk', chance: 0.35, qty: [1, 1], rate: 'Uncommon' },
+  ],
+  darkelfhexer: [
+    { id: 'shadowsilk', chance: 0.9, qty: [1, 3], rate: 'Common' },
+    { id: 'moonsilver', chance: 0.4, qty: [1, 2], rate: 'Uncommon' },
+  ],
+  shadowguard: [
+    { id: 'moonsilver', chance: 1, qty: [5, 8], rate: 'Common' },
+    { id: 'shadowsilk', chance: 1, qty: [3, 5], rate: 'Common' },
+    { id: 'eclipseshard', chance: 0.25, qty: [1, 1], rate: 'Rare' },
+  ],
+  darkprince: [
+    { id: 'moonsilver', chance: 1, qty: [10, 16], rate: 'Common' },
+    { id: 'shadowsilk', chance: 1, qty: [8, 12], rate: 'Common' },
+    { id: 'eclipseshard', chance: 1, qty: [1, 2], rate: 'Uncommon' },
+  ],
+  // The dark dwarfs of the Blackrock Delve carry their own black iron and the glass of their smelters, and their King wears heartcoals in his crown.
+  darkdwarfaxe: [
+    { id: 'blackiron', chance: 0.9, qty: [1, 3], rate: 'Common' },
+    { id: 'slagglass', chance: 0.35, qty: [1, 1], rate: 'Uncommon' },
+  ],
+  darkdwarfbolt: [
+    { id: 'slagglass', chance: 0.9, qty: [1, 3], rate: 'Common' },
+    { id: 'blackiron', chance: 0.4, qty: [1, 2], rate: 'Uncommon' },
+  ],
+  slagmaster: [
+    { id: 'blackiron', chance: 1, qty: [5, 8], rate: 'Common' },
+    { id: 'slagglass', chance: 1, qty: [3, 5], rate: 'Common' },
+    { id: 'heartcoal', chance: 0.25, qty: [1, 1], rate: 'Rare' },
+  ],
+  blackrockking: [
+    { id: 'blackiron', chance: 1, qty: [10, 16], rate: 'Common' },
+    { id: 'slagglass', chance: 1, qty: [8, 12], rate: 'Common' },
+    { id: 'heartcoal', chance: 1, qty: [1, 2], rate: 'Uncommon' },
+  ],
 };
 
 /** Every monster leaves bones, which the hunter can bury to train Spirit (see GOODS.bones). */
@@ -661,6 +731,64 @@ export const MONSTERS = [
   {
     id: 'cursedpirate', name: 'Cursed Pirate', level: 7, temper: 'Vengeful', style: 'Melee', habitat: 'Deep in the jungle oasis, west of Brookside',
     desc: 'A skeleton in a rotted tricorn, red bandana and navy coat, still gripping a bloody cutlass. It hits harder than a living pirate and does not stay down for long.',
+  },
+  {
+    id: 'corsair', name: 'Blacktide Corsair', level: 60, temper: 'Ruthless', style: 'Melee', habitat: 'Blacktide Cove, the sea cave under Blacktide Rock, reached by the monster gate in the cave mouth on the Shellbeach coast',
+    desc: 'One of the Pirate King\'s own crew: a seasoned cutthroat in a black coat with a blood-red sash and crimson breeches, quicker and far harder to put down than the pirates on the shore above. Corsairs hold the three caves on the way down to the wreck, and they fight in twos and threes.',
+  },
+  {
+    id: 'gunner', name: 'Blacktide Gunner', level: 62, temper: 'Cold', style: 'Ranged', habitat: 'The caves of Blacktide Cove and the foot of the gangway to the Sovereign Tide',
+    desc: 'A pirate in a powder-grey coat and a mustard sash, with a flintlock pistol in the left hand. Gunners stand at the back of each cave behind the corsairs and will not close: they level the pistol down a marked line and fire. A step off the line and the ball goes past; stand still and it does not.',
+  },
+  {
+    id: 'firstmate', name: 'First Mate Ironjaw', level: 95, temper: 'Brutal', style: 'Melee', habitat: 'The foot of the gangway to the Sovereign Tide, in the grotto of Blacktide Cove',
+    desc: 'Half as tall again as a deckhand, in a sea-blue greatcoat with a white sash: a riveted iron plate where his jaw was, a spiked steel pauldron on his sword shoulder and a cutlass to match his size. He stands in the shallows at the foot of the gangway with a gunner at each shoulder, and the ward across the gangway holds while the three of them do.',
+    lore: 'A cannon burst beside him the night the Sovereign Tide struck, and the ship\'s smith hammered him a new jaw out of the breech. He has not spoken since, and has not needed to: the crew can tell what he wants from which way he is pointing the cutlass.',
+  },
+  {
+    id: 'drownedpirate', name: 'Drowned Deckhand', level: 70, temper: 'Vengeful', style: 'Melee', habitat: 'The flooded grotto of Blacktide Cove, around the wreck of the Sovereign Tide',
+    desc: 'A skeleton in sea-rotted green, its brass gone to verdigris, with a cold blue light where its eyes were. The hands who went down with the Sovereign Tide and never left her. They stand watch on the black sand around the wreck and hit like the tide coming in.',
+  },
+  {
+    id: 'pirateking', name: 'Captain Blacktide, the Pirate King', level: 140, temper: 'Tyrannical', style: 'Duelist', habitat: 'The deck of the Sovereign Tide, wrecked in the grotto at the far end of Blacktide Cove under Blacktide Rock',
+    desc: 'A head and a half taller than any of his crew, in a crimson greatcoat heavy with gold: a great black beard in two braids, a tall red plume in his tricorn, gold epaulettes, a tattered black cape, a cutlass as long as a hunter in his right hand and a brass blunderbuss in his left. He holds the deck of his wrecked flagship and does not leave it. He cleaves, whirls the cutlass in a full circle, fires the blunderbuss down a long line, crosses the deck in a single boarding lunge, and touches off a ring of powder around himself that is safe only close in. Wounded past half, the black tide rises: everything comes faster and he calls a wave across the deck.',
+    lore: 'Every pirate on the shore above pays a share to a captain none of them has seen in years. The Sovereign Tide went onto the rocks in a storm with half the gold of the southern sea in her hold, and the cave took her in whole. Blacktide went down with her and came up again, and has sat on her deck ever since with his crew around him, the living ones in the tunnels and the drowned ones in the shallows. The guild found the gate on the beach by following the pirates who carry his share down.',
+  },
+  {
+    id: 'darkelfblade', name: 'Sunless Blade', level: 68, temper: 'Disdainful', style: 'Melee', habitat: 'The Sunless Court, under the sea off Vinecrest, reached by the monster gate at the foot of the Drowned Stair in the bay at Vinecrest\'s north-west corner',
+    desc: 'A dark elf of the Court\'s guard: ash-grey skin, long white hair, eyes that burn violet, a midnight coat edged in silver and a pale curved blade. Sunless Blades are quicker than the corsairs of Blacktide Cove and cut across from the side. They hold the three halls on the way to the throne, four and five to a hall.',
+  },
+  {
+    id: 'darkelfhexer', name: 'Sunless Hexer', level: 70, temper: 'Cold', style: 'Ranged', habitat: 'The back of each hall of the Sunless Court',
+    desc: 'A dark elf in plum robes under a deep hood, with a knot of shadow turning over the open left hand and no blade at all. Hexers stand behind the Blades and will not close: they mark a line on the floor and throw a bolt of shadow down it. A step off the line and it goes past.',
+  },
+  {
+    id: 'shadowguard', name: 'Vael, the Shadowguard', level: 105, temper: 'Unyielding', style: 'Melee', habitat: 'The Hall of Veils, the last hall before the throne of the Sunless Court',
+    desc: 'The captain of the Prince\'s guard, half as tall again as the Blades: black plate-cloth edged in dull silver, a crested helm with a violet plume, a spiked pauldron on the sword shoulder and a sabre to match. Vael stands in the middle of the Hall of Veils with four Blades and two Hexers, and the last veil holds while any of them do.',
+    lore: 'Vael has stood between the Prince and every door for longer than the Court has been under the sea. The Blades say the captain has not sat down since the day the wards went up, and none of them has ever been seen to check.',
+  },
+  {
+    id: 'darkprince', name: 'Prince Noctyr, the Dark Prince', level: 160, temper: 'Imperious', style: 'Duelist', habitat: 'The Sunless Throne, at the far end of the Sunless Court under the sea off Vinecrest',
+    desc: 'A head and a half taller than his guard, in black velvet shot with royal violet and bright silver: skin paler than the rest of his court, white hair to the waist, a crown of silver spines with a black sun on the brow, a long cape, a night-black blade with a violet edge in his right hand and a black sun turning over his left. He holds the ring before his throne and does not leave it. He rends in front of him, sweeps a crescent right round him, throws a lance of shadow down a long line, steps through the dark the length of the hall, and calls an eclipse round himself that is safe only close in. Wounded past half, the sun goes out: everything comes faster and night falls on the ring round him.',
+    lore: 'The dark elves of Noreldin went under the sea rather than live under the sun, and took their court with them: the wards that part the water at Vinecrest are the same ones that hold the roof of it up. Noctyr was a prince when they went down and has been one ever since, because his father has not been seen and nobody at court will say the other word. The guild found the stair when the fishing boats off Vinecrest began to report a hole in the sea.',
+  },
+  {
+    id: 'darkdwarfaxe', name: 'Blackrock Ironbreaker', level: 72, temper: 'Grim', style: 'Melee', habitat: 'The Blackrock Delve, under the south face of Mount Durnhal, reached by the monster gate at the Sundered Door beside the King\'s Road just below Durnhal Hold',
+    desc: 'A dark dwarf of the Delve\'s garrison: ash-grey skin, a beard black as coal, eyes like embers under a horned helm, black mail and a broad axe with a hot edge. Ironbreakers stand as high as a hunter\'s chest and hit like someone twice the size. They draw the axe well back and hew straight down. They hold the three halls on the way to the throne.',
+  },
+  {
+    id: 'darkdwarfbolt', name: 'Blackrock Arbalest', level: 74, temper: 'Patient', style: 'Ranged', habitat: 'The back of each hall of the Blackrock Delve',
+    desc: 'A dark dwarf in a soot-black hood with a heavy crossbow of black iron. Arbalests stand behind the Ironbreakers and will not close: they mark a line down the floor, take their time, and put an iron bolt along it. A step off the line and it goes past.',
+  },
+  {
+    id: 'slagmaster', name: 'Gorrim, the Slagmaster', level: 115, temper: 'Furious', style: 'Melee', habitat: 'The Underforge, the last hall before the throne of the Blackrock Delve',
+    desc: 'The master of the King\'s forges, half as big again as his smiths: an iron mask, a beard bound in hot rings, a spiked pauldron and an axe with two heads, both glowing. Gorrim stands among the anvils of the Underforge with his garrison, and the last iron gate stays down while any of them stand.',
+    lore: 'Gorrim made the three gates of the Delve and the hammer the King carries. He is said to have quenched the hammer in the Slag Pit and to have gone in after it when it slipped. The mask is what he made afterwards.',
+  },
+  {
+    id: 'blackrockking', name: 'Black Rock, the Dark Dwarf King', level: 180, temper: 'Implacable', style: 'Breaker', habitat: 'The Black Throne, at the far end of the Blackrock Delve under Mount Durnhal',
+    desc: 'Twice the size of his garrison, in black plate edged with gold: a beard like a fall of coal, a crown of black iron set with heartcoals, a mantle, and a great warhammer he carries on his shoulder as if it weighed nothing. He holds the floor before his throne. He brings the hammer down in front of him, sweeps it across, charges the length of the hall, and tears a block out of the floor and throws it. When he strikes the ground the quake goes out in a ring. Hurt, he splits the floor in three lines of fire.',
+    lore: 'The dark dwarfs were Durnhal\'s own, once. They dug south under the mountain after a vein the old kings had forbidden, found fire at the bottom of it, and did not come back up. The Hold walled the way behind them and called it the Sundered Door. Black Rock is the name the Hold gives their King: it is what the miners said they had struck, the day the wall came down from the other side.',
   },
 ];
 

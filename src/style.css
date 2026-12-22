@@ -7700,3 +7700,75 @@ body.touch #first-run { top: calc(env(safe-area-inset-top, 0px) + 18% + 64px); }
   body.touch .panel-card .cf-fletch .cf-listcol { max-height: max(150px, calc(100dvh - 200px)); }
   body.touch .panel-card .cf-fletch .cf-shelf { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); }
 }
+
+/* The Enchanting window (and the Enchanting Trainer) on a phone: the short header, small tabs and gear cards of the
+   other craft windows; the gear list scrolls on its own beside (landscape) or above (portrait) the detail, and the
+   enchant and disenchant buttons follow the list instead of sitting on top of it. */
+@media (max-height: 520px), (max-aspect-ratio: 1/1) {
+  body.touch .panel-card .cf.en { gap: 4px; }
+  body.touch .panel-card .cf.en .cf-head { gap: 6px; padding: 3px 8px; }
+  body.touch .panel-card .cf.en .cf-head b { margin: 0 0 1px; font-size: 9px; }
+  body.touch .panel-card .cf.en .cf-head span { display: block; font-size: 11px; line-height: 1.25; }
+  body.touch .panel-card .cf.en .cf-lvl { min-width: 0; padding: 2px 6px; }
+  body.touch .panel-card .cf.en .cf-lvl small { font-size: 8px; }
+  body.touch .panel-card .cf.en .cf-lvl b { margin: 0; font-size: 14px; }
+  body.touch .panel-card .cf.en .en-essence { gap: 4px; margin: 0; }
+  body.touch .panel-card .cf.en .en-ess { gap: 4px; padding: 1px 6px; font-size: 10px; }
+  body.touch .panel-card .cf.en .en-ess i { width: 8px; height: 8px; }
+  body.touch .panel-card .cf.en .cf-tabs { gap: 4px; margin: 0; padding-right: 0; }
+  body.touch .panel-card .cf.en .cf-tab { padding: 3px 6px; }
+  body.touch .panel-card .cf.en .cf-tab b { font-size: 8px; letter-spacing: 0; }
+  body.touch .panel-card .cf.en .cf-tab small { margin-top: 1px; font-size: 10px; }
+  body.touch .panel-card .cf.en .cf-main { gap: 6px; }
+  body.touch .panel-card .cf.en .en-left { position: static; max-height: 30vh; }
+  body.touch .panel-card .cf.en .cf-grid { gap: 4px; }
+  body.touch .panel-card .cf.en .cf-shelf { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); }
+  body.touch .panel-card .cf.en .cf-card { padding: 3px 3px 4px; gap: 1px; }
+  body.touch .panel-card .cf.en .cf-card-img { aspect-ratio: 4 / 3; }
+  body.touch .panel-card .cf.en .cf-card b { font-size: 11px; }
+  body.touch .panel-card .cf.en .cf-card small { font-size: 10px; }
+  body.touch .panel-card .cf.en .cf-note { margin: 2px 0; font-size: 12px; }
+  body.touch .panel-card .cf.en .cf-detail { gap: 6px; padding: 6px; }
+  body.touch .panel-card .cf.en .en-view { max-height: 20vh; }
+  body.touch .panel-card .cf.en .cf-info h3 { margin: 0 0 4px; font-size: 11px; }
+  body.touch .panel-card .cf.en .cf-info h4 { margin: 4px 0 2px; font-size: 8px; }
+  body.touch .panel-card .cf.en .cf-desc { margin: 2px 0; font-size: 12px; line-height: 1.3; }
+  body.touch .panel-card .cf.en .cf-tags { gap: 4px; }
+  body.touch .panel-card .cf.en .cf-pill { padding: 1px 7px; font-size: 11px; }
+  body.touch .panel-card .cf.en .en-list { gap: 3px; max-height: 22vh; }
+  body.touch .panel-card .cf.en .en-teach { max-height: 30vh; }
+  body.touch .panel-card .cf.en .en-row { gap: 6px; padding: 3px 8px; min-height: 36px; }
+  body.touch .panel-card .cf.en .en-name b { font-size: 12px; }
+  body.touch .panel-card .cf.en .en-name small { font-size: 10px; }
+  body.touch .panel-card .cf.en .en-swatch { width: 14px; height: 14px; }
+  body.touch .panel-card .cf.en .en-dis { font-size: 11px; }
+  /* The buttons sit after what they use, not on top of it. */
+  body.touch .panel-card .cf.en .cf-detail .cf-acts { position: static; margin: 6px 0 0; padding: 0; background: none; }
+}
+@media (max-height: 520px) {
+  /* On its side the gear list stays beside the detail, each scrolling on its own, so neither pushes the other off. */
+  body.touch .panel-card .cf.en .cf-main { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); }
+  body.touch .panel-card .cf.en .en-left, body.touch .panel-card .cf.en .en-teach { max-height: max(140px, calc(100dvh - 190px)); }
+  body.touch .panel-card .cf.en .cf-shelf { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); }
+  /* The preview sits beside the gear's details instead of above them. */
+  body.touch .panel-card .cf.en :is(.en-detail, .cf-main > .cf-detail) { display: grid; grid-template-columns: minmax(0, .75fr) minmax(0, 1.25fr); align-items: start; }
+  body.touch .panel-card .cf.en :is(.en-detail, .cf-main > .cf-detail) > .cf-note { grid-column: 1 / -1; }
+  body.touch .panel-card .cf.en :is(.en-detail, .cf-main > .cf-detail) .en-view { max-height: none; }
+}
+
+/* Lira's Alchemy on a phone: a short intro, a one-line gold count and compact rows; on its side the potions sit in two
+   columns so the shop fits without scrolling. Scoped to .alc-shop: the Carving Knife shares the other alc-* classes. */
+@media (max-height: 520px), (max-aspect-ratio: 1/1) {
+  body.touch .panel-card .alc-shop .alc-intro { margin: 0 0 4px; padding: 4px 8px; font-size: 12px; line-height: 1.25; }
+  body.touch .panel-card .alc-shop .alc-intro b { display: inline; margin: 0 6px 0 0; font-size: 10px; }
+  body.touch .panel-card .alc-shop .alc-gold { margin: 0 0 4px; font-size: 10px; }
+  body.touch .panel-card .alc-shop .alc-row { gap: 8px; margin: 0 0 4px; padding: 4px 8px; }
+  body.touch .panel-card .alc-shop .alc-row canvas { width: 40px; height: 40px; }
+  body.touch .panel-card .alc-shop .alc-info b { font-size: 13px; }
+  body.touch .panel-card .alc-shop .alc-info span, body.touch .panel-card .alc-shop .alc-info small { font-size: 11px; line-height: 1.25; }
+  body.touch .panel-card .alc-shop .alc-buy { min-height: 36px; padding: 6px 10px; }
+}
+@media (max-height: 520px) {
+  body.touch .panel-card .alc-shop { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 6px; align-items: start; }
+  body.touch .panel-card .alc-shop > .alc-intro, body.touch .panel-card .alc-shop > .alc-gold { grid-column: 1 / -1; }
+}

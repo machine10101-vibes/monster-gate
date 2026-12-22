@@ -25,8 +25,11 @@ import { buildSkyrendDen, placeAerieGate } from './skyrendDen.js';
 import { buildQuagmawDen, placeFenGate } from './quagmawDen.js';
 import { buildGrimthreshDen, placeTitheBarn } from './grimthreshDen.js';
 import { buildSobekarDen, placeBasinGate } from './sobekarDen.js';
+import { buildPirateCove, placeCoveGate } from './pirateCove.js';
+import { buildSunlessCourt, placeSunlessGate } from './sunlessCourt.js';
 import { buildTideDen } from './tideDen.js';
 import { buildCasindoraDens } from './casindoraDens.js';
+import { CAS_DENS } from '../data/casindoraDens.js';
 import { attachInstanceLife } from './instanceLife.js';
 import { buildFishingVillage } from './fishingVillage.js';
 import { buildFishingCharterDen } from './fishingCharterDen.js';
@@ -153,6 +156,8 @@ export class World {
     if (this.quagmawDen?.contains(x, z)) return this.quagmawDen.heightAt(x, z);
     if (this.grimthreshDen?.contains(x, z)) return this.grimthreshDen.heightAt(x, z);
     if (this.sobekarDen?.contains(x, z)) return this.sobekarDen.heightAt(x, z);
+    if (this.pirateCove?.contains(x, z)) return this.pirateCove.heightAt(x, z);
+    if (this.sunlessCourt?.contains(x, z)) return this.sunlessCourt.heightAt(x, z);
     if (this.tideDen?.contains(x, z)) return this.tideDen.heightAt(x, z);
     if (this.casDens) for (const den of this.casDens) if (den.contains(x, z)) return den.heightAt(x, z);
     if (this.fishingCharter?.contains(x, z)) return this.fishingCharter.heightAt(x, z);
@@ -193,10 +198,18 @@ export class World {
     return false;
   }
   isWater(x, z) {
-    return this.heightAt(x, z) < WATER_Y;
+    return this.heightAt(x, z) < WATER_Y && !this.isDry(x, z);
+  }
+  /**
+   * True on ground under the water line that the sea is held off: the Drowned Stair off Vinecrest
+   * (src/world/northJungle.js sinkDrownedStair). No water is drawn over it and a hunter walks it dry.
+   */
+  isDry(x, z) {
+    const land = this.landAt(x, z);
+    return !!land?.data?.dry && land.data.dry[(Math.floor(z) - land.z0) * W + (Math.floor(x) - land.x0)] === 1;
   }
   zoneAt(x, z) {
-    if (this.colosseum?.contains(x, z) || this.rift?.contains(x, z) || this.cave?.contains(x, z) || this.volcano?.contains(x, z) || this.iceDen?.contains(x, z) || this.budgeNest?.contains(x, z) || this.varkarnDen?.contains(x, z) || this.morrowDen?.contains(x, z) || this.bellwardenDen?.contains(x, z) || this.velthraDen?.contains(x, z) || this.skyrendDen?.contains(x, z) || this.quagmawDen?.contains(x, z) || this.grimthreshDen?.contains(x, z) || this.sobekarDen?.contains(x, z) || this.tideDen?.contains(x, z) || this.fishingCharter?.contains(x, z) || this.falenstineKeep?.contains(x, z) || this.forestBridge?.contains(x, z) || this.casDens?.some((d) => d.contains(x, z))) return ZONE.FIELD;
+    if (this.colosseum?.contains(x, z) || this.rift?.contains(x, z) || this.cave?.contains(x, z) || this.volcano?.contains(x, z) || this.iceDen?.contains(x, z) || this.budgeNest?.contains(x, z) || this.varkarnDen?.contains(x, z) || this.morrowDen?.contains(x, z) || this.bellwardenDen?.contains(x, z) || this.velthraDen?.contains(x, z) || this.skyrendDen?.contains(x, z) || this.quagmawDen?.contains(x, z) || this.grimthreshDen?.contains(x, z) || this.sobekarDen?.contains(x, z) || this.pirateCove?.contains(x, z) || this.sunlessCourt?.contains(x, z) || this.tideDen?.contains(x, z) || this.fishingCharter?.contains(x, z) || this.falenstineKeep?.contains(x, z) || this.forestBridge?.contains(x, z) || this.casDens?.some((d) => d.contains(x, z))) return ZONE.FIELD;
     const land = this.landAt(x, z);
     if (!land) return ZONE.MOUNTAIN;
     const lx = Math.floor(x) - land.x0;
@@ -223,6 +236,8 @@ export class World {
     if (this.quagmawDen?.contains(x, z)) return this.quagmawDen.walkable(x, z);
     if (this.grimthreshDen?.contains(x, z)) return this.grimthreshDen.walkable(x, z);
     if (this.sobekarDen?.contains(x, z)) return this.sobekarDen.walkable(x, z);
+    if (this.pirateCove?.contains(x, z)) return this.pirateCove.walkable(x, z);
+    if (this.sunlessCourt?.contains(x, z)) return this.sunlessCourt.walkable(x, z);
     if (this.tideDen?.contains(x, z)) return this.tideDen.walkable(x, z);
     if (this.casDens) for (const den of this.casDens) if (den.contains(x, z)) return den.walkable(x, z);
     if (this.fishingCharter?.contains(x, z)) return this.fishingCharter.walkable(x, z);
@@ -239,7 +254,7 @@ export class World {
     // such as the flat ground east of the Darksycle gate and Oakhollow's corners (tests/invisible-barriers.test.js).
     if (land && (land.role === 'oak' || land.role === 'south')) return h > 0.4 && h < 8.6;
     if (!land || land.role !== 'ring') return false;
-    if (h <= 0.45) return false;
+    if (h <= 0.45) return land.data.dry ? this.isDry(x, z) : false;
     // Casindora's rivers and lakes are deeper than wading.
     if (land.data.wet && land.data.wet[(Math.floor(z) - land.z0) * W + (Math.floor(x) - land.x0)]) return false;
     // Cinderfall's cone keeps climbing past the rim cap. The cap is what sealed
@@ -599,13 +614,17 @@ export class World {
     this.quagmawDen = buildQuagmawDen(this);
     this.grimthreshDen = buildGrimthreshDen(this);
     this.sobekarDen = buildSobekarDen(this);
+    this.pirateCove = buildPirateCove(this);
+    this.sunlessCourt = buildSunlessCourt(this);
     this.tideDen = buildTideDen(this);
-    // Casindora's three underground instances: the Durnhal Deeps, the Falenstine Sewers and the Copperhold Deep Mine.
+    // Casindora's underground instances: the Durnhal Deeps, the Falenstine Sewers, the Copperhold Deep Mine and
+    // the Blackrock Delve.
     const cas = buildCasindoraDens(this);
     this.durnhalDeeps = cas.deeps;
     this.falenstineSewers = cas.sewers;
     this.deepMine = cas.mine;
-    this.casDens = [cas.deeps, cas.sewers, cas.mine];
+    this.blackrockDelve = cas.blackrock;
+    this.casDens = [cas.deeps, cas.sewers, cas.mine, cas.blackrock];
     // The mine's ore are World 1 nodes: registered now so node states reach them before anyone goes down.
     cas.mine.registerNodes();
     this.fishingCharter = buildFishingCharterDen(this);
@@ -613,6 +632,8 @@ export class World {
     this.placeGrottoGate();
     this.placeIronhideGate();
     this.placeBasinGate();
+    this.placeCoveGate();
+    this.placeSunlessGate();
     this.falenstine = dressFalenstine(this);
     this.placeBriarheartGate();
     this.placeFenGate();
@@ -621,6 +642,7 @@ export class World {
     this.placeBelfryGate();
     this.placeAerieGate();
     this.placeSheafGate();
+    this.placeDelveGate();
     // Every den's decor and moving air, in its own theme (built the first time the den is shown).
     this.instanceLife = attachInstanceLife(this);
     // Both dens are the 'cave' realm; `den` is the one the hunter is in.
@@ -836,7 +858,9 @@ export class World {
       return t && !t.built && t.biome === 'sea' ? -2.4 : 8;
     };
     const depthAt = (land, x, z) => Math.max(0, WATER_SURFACE - hAt(land, x, z));
-    const cellLand = (land, xx, zz) => hAt(land, xx, zz) >= WATER_SURFACE;
+    // Ground the sea is held off (the Drowned Stair) has no water over it, and the surf breaks on its edge.
+    const dryAt = (land, x, z) => !!land.data.dry && x >= 0 && z >= 0 && x < W && z < W && land.data.dry[z * W + x] === 1;
+    const cellLand = (land, xx, zz) => hAt(land, xx, zz) >= WATER_SURFACE || dryAt(land, xx, zz);
     const cornerDist = (land, gx, gz) => {
       let best = 8;
       for (let z = gz - 8; z < gz + 8; z++) {
@@ -863,6 +887,7 @@ export class World {
         for (let x = 0; x < W; x += step) {
           const h = hAt(land, x, z);
           if (h >= WATER_SURFACE - 0.02) continue;
+          if (land.data.dry && (dryAt(land, x, z) || (step > 1 && (dryAt(land, x + 1, z) || dryAt(land, x, z + 1) || dryAt(land, x + 1, z + 1))))) continue;
           const x0 = land.x0 + x;
           const z0 = land.z0 + z;
           // Mirrormere's lake lies in a gorge under sea level and draws its own surface.
@@ -1572,7 +1597,7 @@ export class World {
     this.streamRadius = radius;
     const pull = (obj) => {
       if (!obj) return;
-      if (obj === this.group || obj === this.cave?.group || obj === this.volcano?.group || obj === this.iceDen?.group || obj === this.budgeNest?.group || obj === this.varkarnDen?.group || obj === this.morrowDen?.group || obj === this.bellwardenDen?.group || obj === this.velthraDen?.group || obj === this.skyrendDen?.group || obj === this.quagmawDen?.group || obj === this.grimthreshDen?.group || obj === this.sobekarDen?.group || obj === this.tideDen?.group || this.casDens?.some((d) => d.group === obj) || obj === this.fishingCharter?.group || obj === this.falenstineKeep?.group || obj === this.rift?.group) {
+      if (obj === this.group || obj === this.cave?.group || obj === this.volcano?.group || obj === this.iceDen?.group || obj === this.budgeNest?.group || obj === this.varkarnDen?.group || obj === this.morrowDen?.group || obj === this.bellwardenDen?.group || obj === this.velthraDen?.group || obj === this.skyrendDen?.group || obj === this.quagmawDen?.group || obj === this.grimthreshDen?.group || obj === this.sobekarDen?.group || obj === this.pirateCove?.group || obj === this.sunlessCourt?.group || obj === this.tideDen?.group || this.casDens?.some((d) => d.group === obj) || obj === this.fishingCharter?.group || obj === this.falenstineKeep?.group || obj === this.rift?.group) {
         for (const child of [...obj.children]) pull(child);
         return;
       }
@@ -1714,7 +1739,7 @@ export class World {
     const ctx = c.getContext('2d');
     const img = ctx.createImageData(W, W);
     for (let i = 0; i < W * W; i++) {
-      const [r, g, b] = landMapRgb(data.top[i], data.H[i], data.forest[i]);
+      const [r, g, b] = landMapRgb(data.top[i], data.dry?.[i] ? 1 : data.H[i], data.forest[i]);
       const sh = 1;
       img.data[i * 4] = r * sh;
       img.data[i * 4 + 1] = g * sh;
@@ -1996,7 +2021,7 @@ export class World {
 
   /** The dens, each its own small map: the Darksycle cave, the Volcano Den, the Frozen Throne, the Budge Nest and the castle of Falenstine (the city itself is open world). */
   get dens() {
-    return [this.cave, this.volcano, this.iceDen, this.budgeNest, this.tideDen, this.fishingCharter, this.falenstineKeep, this.varkarnDen, this.morrowDen, this.bellwardenDen, this.velthraDen, this.skyrendDen, this.quagmawDen, this.grimthreshDen, this.sobekarDen, ...(this.casDens || [])].filter(Boolean);
+    return [this.cave, this.volcano, this.iceDen, this.budgeNest, this.tideDen, this.fishingCharter, this.falenstineKeep, this.varkarnDen, this.morrowDen, this.bellwardenDen, this.velthraDen, this.skyrendDen, this.quagmawDen, this.grimthreshDen, this.sobekarDen, this.pirateCove, this.sunlessCourt, ...(this.casDens || [])].filter(Boolean);
   }
 
   /** The den whose map holds this position, if any. */
@@ -2062,6 +2087,18 @@ export class World {
   placeBasinGate() {
     if (!this.sobekarDen || !this.jungle?.lands?.length) return;
     placeBasinGate(this);
+  }
+
+  /** The rune gate in the cave mouth of Blacktide Rock, on the Shellbeach coast: the way down into Blacktide Cove, the Pirate King's lair. */
+  placeCoveGate() {
+    if (!this.pirateCove || !this.lands?.some((l) => l.kind === 'shellbeach')) return;
+    placeCoveGate(this);
+  }
+
+  /** The rune gate on the sea bed off Vinecrest, at the foot of the Drowned Stair: the way into the Sunless Court, the Dark Prince's hall. */
+  placeSunlessGate() {
+    if (!this.sunlessCourt || !this.lands?.some((l) => l.kind === 'vinecrest')) return;
+    placeSunlessGate(this);
   }
 
   /** The rune gate on Wyndmere Moor in the Falenstine Marches: the way into the Antlered Barrow, Morrowgaunt's lair. */
@@ -2151,6 +2188,22 @@ export class World {
     if (!this.quagmawDen || !this.lands?.some((l) => l.kind === 'falenstine')) return;
     this.buildGroundY = QUAGMAW_DEN.outer.y;
     placeFenGate(this);
+    this.buildGroundY = null;
+  }
+
+  /**
+   * The Sundered Door: the rune gate against the cliff in the bay beside the King's Road, just below Durnhal Hold.
+   * It is the way down into the Blackrock Delve, the dark dwarfs' halls (src/world/blackrockDelve.js).
+   */
+  placeDelveGate() {
+    if (!this.blackrockDelve || !this.lands?.some((l) => l.kind === 'falenstine')) return;
+    const g = this.blackrockDelve.outerGate;
+    const y = CAS_DENS.blackrock.outer.y;
+    this.buildGroundY = y;
+    placeRuneGate(this, { name: 'blackrock-gate', x: g.x, z: g.z, y, yaw: g.yaw });
+    // Nobody walks through the gate's opening and out of its back, into the cliff.
+    for (let d = -4.6; d <= 4.61; d += 1.15) this.circle(g.x - Math.sin(g.yaw) * 2.9 + Math.cos(g.yaw) * d, g.z - Math.cos(g.yaw) * 2.9 - Math.sin(g.yaw) * d, 0.9);
+    this.lightSpots.push({ x: g.x + 2.6, y: y + 2.6, z: g.z, color: 0xff7a1a });
     this.buildGroundY = null;
   }
 

@@ -1,0 +1,522 @@
+{
+ "serverMonsters": 21,
+ "steps": [
+  {
+   "name": "down-the-stair",
+   "steps": 11,
+   "top": {
+    "x": 34,
+    "y": 1,
+    "wading": false,
+    "water": false,
+    "ok": true,
+    "server": 34
+   },
+   "foot": {
+    "x": 14,
+    "y": -10.5,
+    "wading": false,
+    "water": false,
+    "ok": true,
+    "server": 14
+   },
+   "lowest": -10.5,
+   "errs": []
+  },
+  {
+   "name": "seen-from-the-top",
+   "bea": {
+    "x": 14.4,
+    "y": -10.5,
+    "wading": false
+   }
+  },
+  {
+   "name": "at-gate",
+   "ann": {
+    "x": 12.9,
+    "y": -10.5,
+    "z": -404.5,
+    "zone": "Vinecrest"
+   },
+   "bea": {
+    "x": 14.4,
+    "z": -403
+   }
+  },
+  {
+   "name": "entered-Anncourt",
+   "client": {
+    "realm": "cave",
+    "x": 2395,
+    "z": 1410
+   },
+   "server": {
+    "x": 2395,
+    "z": 1410,
+    "zone": "cave"
+   },
+   "errs": []
+  },
+  {
+   "name": "entered-Beacourt",
+   "client": {
+    "realm": "cave",
+    "x": 2395,
+    "z": 1410
+   },
+   "server": {
+    "x": 2395,
+    "z": 1410,
+    "zone": "cave"
+   },
+   "errs": []
+  },
+  {
+   "name": "crew",
+   "ann": {
+    "darkelfblade": 8,
+    "darkelfhexer": 5
+   },
+   "bea": {
+    "darkelfblade": 8,
+    "darkelfhexer": 5
+   },
+   "serverSendsEach": [
+    13,
+    13
+   ],
+   "inTheCourt": {
+    "darkelfblade": 12,
+    "darkelfhexer": 7,
+    "shadowguard": 1,
+    "darkprince": 1
+   }
+  },
+  {
+   "name": "crew-apart",
+   "maxMetres": 0
+  },
+  {
+   "name": "wards-on-arrival",
+   "ward": "The Drowned Gallery",
+   "server": {
+    "standing": 6
+   },
+   "ann": {
+    "crew": 1,
+    "shut": true,
+    "left": 6,
+    "drawn": 1
+   },
+   "bea": {
+    "crew": 1,
+    "shut": true,
+    "left": 6,
+    "drawn": 1
+   }
+  },
+  {
+   "name": "wards-all",
+   "ann": [
+    "1:shut",
+    "2:shut",
+    "3:shut"
+   ],
+   "bea": [
+    "1:shut",
+    "2:shut",
+    "3:shut"
+   ]
+  },
+  {
+   "name": "ward-holds",
+   "screen": -0.7,
+   "server": -0.7
+  },
+  {
+   "name": "blade-strokes",
+   "id": "courtdarkelfblade_0",
+   "ann": [
+    "windS",
+    "strikeS",
+    "recover",
+    "chase"
+   ],
+   "bea": [
+    "windS",
+    "strikeS",
+    "recover",
+    "chase"
+   ]
+  },
+  {
+   "name": "hexer-bolts",
+   "id": "courtdarkelfhexer_4",
+   "ann": [
+    "windP",
+    "strikeP",
+    "recover",
+    "chase"
+   ],
+   "bea": [
+    "windP",
+    "strikeP",
+    "recover",
+    "chase"
+   ],
+   "boltsDrawn": [
+    14,
+    14
+   ],
+   "landedOnAnn": 7,
+   "gap": 7
+  },
+  {
+   "name": "ward-one-left",
+   "ward": "The Drowned Gallery",
+   "server": {
+    "standing": 1
+   },
+   "ann": {
+    "crew": 1,
+    "shut": true,
+    "left": 1,
+    "drawn": 1
+   },
+   "bea": {
+    "crew": 1,
+    "shut": true,
+    "left": 1,
+    "drawn": 1
+   }
+  },
+  {
+   "name": "ward-fallen",
+   "ward": "The Drowned Gallery",
+   "server": {
+    "standing": 0
+   },
+   "ann": {
+    "crew": 1,
+    "shut": false,
+    "left": 0,
+    "drawn": 0.39
+   },
+   "bea": {
+    "crew": 1,
+    "shut": false,
+    "left": 0,
+    "drawn": 0.25
+   }
+  },
+  {
+   "name": "ward-passed",
+   "ann": {
+    "screen": 2,
+    "server": 2
+   },
+   "bea": {
+    "screen": 2,
+    "server": 2
+   }
+  },
+  {
+   "name": "ward-2-before",
+   "ward": "The Moonless Cloister",
+   "server": {
+    "standing": 7
+   },
+   "ann": {
+    "crew": 2,
+    "shut": true,
+    "left": 7,
+    "drawn": 1
+   },
+   "bea": {
+    "crew": 2,
+    "shut": true,
+    "left": 7,
+    "drawn": 1
+   }
+  },
+  {
+   "name": "ward-2-fallen",
+   "ward": "The Moonless Cloister",
+   "server": {
+    "standing": 0
+   },
+   "ann": {
+    "crew": 2,
+    "shut": false,
+    "left": 0,
+    "drawn": 0.17
+   },
+   "bea": {
+    "crew": 2,
+    "shut": false,
+    "left": 0,
+    "drawn": 0.15
+   }
+  },
+  {
+   "name": "ward-2-passed",
+   "heldBefore": {
+    "screen": -0.7,
+    "server": -0.7
+   },
+   "ann": {
+    "screen": 2,
+    "server": 2
+   },
+   "bea": {
+    "screen": 2,
+    "server": 2
+   }
+  },
+  {
+   "name": "last-veil-before",
+   "ward": "The Hall of Veils",
+   "server": {
+    "standing": 7
+   },
+   "ann": {
+    "crew": 3,
+    "shut": true,
+    "left": 7,
+    "drawn": 1
+   },
+   "bea": {
+    "crew": 3,
+    "shut": true,
+    "left": 7,
+    "drawn": 1
+   }
+  },
+  {
+   "name": "shadowguard-strokes",
+   "id": "courtshadowguard_13",
+   "ann": [
+    "idle",
+    "chase",
+    "windO",
+    "strikeO",
+    "recover"
+   ],
+   "bea": [
+    "idle",
+    "chase",
+    "windO",
+    "strikeO",
+    "recover"
+   ],
+   "heldBefore": {
+    "screen": -0.7,
+    "server": -0.7
+   }
+  },
+  {
+   "name": "last-veil-fallen",
+   "ward": "The Hall of Veils",
+   "server": {
+    "standing": 0
+   },
+   "ann": {
+    "crew": 3,
+    "shut": false,
+    "left": 0,
+    "drawn": 0.31
+   },
+   "bea": {
+    "crew": 3,
+    "shut": false,
+    "left": 0,
+    "drawn": 0.17
+   }
+  },
+  {
+   "name": "last-veil-passed",
+   "ann": {
+    "screen": 2,
+    "server": 2
+   },
+   "bea": {
+    "screen": 2,
+    "server": 2
+   }
+  },
+  {
+   "name": "prince-server",
+   "attacks": [
+    "lancewind",
+    "eclipsewind",
+    "shadowstepwind",
+    "rendwind",
+    "crescentwind",
+    "rendwind",
+    "crescentwind",
+    "rendwind",
+    "crescentwind",
+    "rendwind",
+    "crescentwind",
+    "rendwind"
+   ]
+  },
+  {
+   "name": "prince-told",
+   "ann": [
+    "lancewind",
+    "eclipsewind",
+    "shadowstepwind",
+    "rendwind",
+    "crescentwind",
+    "rendwind",
+    "crescentwind",
+    "rendwind",
+    "crescentwind",
+    "rendwind",
+    "crescentwind",
+    "rendwind"
+   ],
+   "bea": [
+    "lancewind",
+    "eclipsewind",
+    "shadowstepwind",
+    "rendwind",
+    "crescentwind",
+    "rendwind",
+    "crescentwind",
+    "rendwind",
+    "crescentwind",
+    "rendwind",
+    "crescentwind",
+    "rendwind"
+   ]
+  },
+  {
+   "name": "prince-played",
+   "ann": [
+    "lancewind",
+    "eclipsewind",
+    "shadowstepwind",
+    "rendwind",
+    "crescentwind",
+    "rendwind",
+    "crescentwind",
+    "rendwind",
+    "crescentwind",
+    "rendwind",
+    "crescentwind",
+    "rendwind"
+   ],
+   "bea": [
+    "lancewind",
+    "eclipsewind",
+    "shadowstepwind",
+    "rendwind",
+    "crescentwind",
+    "rendwind",
+    "crescentwind",
+    "rendwind",
+    "crescentwind",
+    "rendwind",
+    "crescentwind",
+    "rendwind"
+   ]
+  },
+  {
+   "name": "prince-place",
+   "ann": {
+    "x": 2395.4,
+    "y": 2,
+    "z": 1243.2
+   },
+   "bea": {
+    "x": 2395.4,
+    "y": 2,
+    "z": 1243.2
+   },
+   "server": {
+    "x": 2395.4,
+    "y": 2,
+    "z": 1243.2
+   },
+   "floorY": 2
+  },
+  {
+   "name": "prince-picture",
+   "server": "rendwind",
+   "ann": "crescentwind",
+   "bea": "crescentwind"
+  },
+  {
+   "name": "crew-returns",
+   "stoodBefore": 0,
+   "standNow": 6,
+   "of": 6
+  },
+  {
+   "name": "ward-stands-again",
+   "ward": "The Drowned Gallery",
+   "server": {
+    "standing": 6
+   },
+   "ann": {
+    "crew": 1,
+    "shut": true,
+    "left": 6,
+    "drawn": 0.93
+   },
+   "bea": {
+    "crew": 1,
+    "shut": true,
+    "left": 6,
+    "drawn": 0.93
+   }
+  },
+  {
+   "name": "ward-one-way",
+   "walkedOutTo": -2.5,
+   "turnedBack": {
+    "screen": -0.7,
+    "server": -0.7
+   }
+  },
+  {
+   "name": "left",
+   "client": {
+    "realm": "over",
+    "x": 12.9,
+    "z": -404.5,
+    "area": ""
+   },
+   "server": {
+    "x": 12.9,
+    "z": -404.5,
+    "zone": "Vinecrest"
+   },
+   "errs": []
+  },
+  {
+   "name": "left-dry",
+   "y": -10.5,
+   "wading": false,
+   "water": false
+  },
+  {
+   "name": "blows-landed",
+   "Beacourt<-darkelfblade": 74,
+   "Beacourt<-darkelfhexer": 40,
+   "Anncourt<-darkelfblade": 73,
+   "Anncourt<-darkelfhexer": 32,
+   "Anncourt<-shadowguard": 14,
+   "Anncourt<-darkprince": 18,
+   "Beacourt<-darkprince": 2
+  }
+ ],
+ "problems": [],
+ "logs": {
+  "ann": [],
+  "bea": []
+ }
+}

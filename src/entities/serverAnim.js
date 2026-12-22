@@ -52,6 +52,31 @@ export function serverAnimState(type, state) {
   // The Sickleclaw Raptors pounce.
   if (type === 'sobekar') return s === 'windup' ? 'snapwind' : s === 'attack' ? 'snap' : s;
   if (type === 'sickleraptor') return s === 'windup' ? 'pouncewind' : s === 'attack' ? 'pounce' : s;
+  // Pirates: the server's plain windup/attack plays one of their own strokes. The Pirate chops overhead and the
+  // Blacktide Corsair slashes across; the Cursed Pirate slashes and the Drowned Deckhand brings its blade down in
+  // both hands. The Pirate King's own attack states come from the server; a plain windup/attack plays the cleave.
+  if (type === 'pirate') return s === 'windup' ? 'windO' : s === 'attack' ? 'strikeO' : s;
+  if (type === 'corsair') return s === 'windup' ? 'windS' : s === 'attack' ? 'strikeS' : s;
+  // The Blacktide Gunner levels its pistol and fires; First Mate Ironjaw chops overhead.
+  if (type === 'gunner') return s === 'windup' ? 'windP' : s === 'attack' ? 'strikeP' : s;
+  if (type === 'firstmate') return s === 'windup' ? 'windO' : s === 'attack' ? 'strikeO' : s;
+  if (type === 'cursedpirate') return s === 'windup' ? 'windC' : s === 'attack' ? 'strikeC1' : s;
+  if (type === 'drownedpirate') return s === 'windup' ? 'windG' : s === 'attack' ? 'strikeG' : s;
+  if (type === 'pirateking') return s === 'windup' ? 'cleavewind' : s === 'attack' ? 'cleave' : s;
+  // The Sunless Court: the Sunless Blade slashes across and the Shadowguard chops overhead; the Sunless Hexer
+  // lifts its left hand and throws a bolt of shadow. The Dark Prince's own attack states come from the server; a
+  // plain windup/attack plays the rend.
+  if (type === 'darkelfblade') return s === 'windup' ? 'windS' : s === 'attack' ? 'strikeS' : s;
+  if (type === 'darkelfhexer') return s === 'windup' ? 'windP' : s === 'attack' ? 'strikeP' : s;
+  if (type === 'shadowguard') return s === 'windup' ? 'windO' : s === 'attack' ? 'strikeO' : s;
+  if (type === 'darkprince') return s === 'windup' ? 'rendwind' : s === 'attack' ? 'rend' : s;
+  // The Blackrock Delve: the Ironbreaker hews across and the Slagmaster chops overhead; the Arbalest levels its
+  // crossbow and looses. King Black Rock's own attack states come from the server; a plain windup/attack plays
+  // the hammerfall.
+  if (type === 'darkdwarfaxe') return s === 'windup' ? 'windS' : s === 'attack' ? 'strikeS' : s;
+  if (type === 'darkdwarfbolt') return s === 'windup' ? 'windP' : s === 'attack' ? 'strikeP' : s;
+  if (type === 'slagmaster') return s === 'windup' ? 'windO' : s === 'attack' ? 'strikeO' : s;
+  if (type === 'blackrockking') return s === 'windup' ? 'hammerfallwind' : s === 'attack' ? 'hammerfall' : s;
   // The Drowned Grotto: Grandiose rears and bites from the water.
   if (type === 'grandiose') return s === 'windup' ? 'bitewind' : s === 'attack' ? 'bite' : s === 'chase' ? 'swim' : s;
   // The deep woods: the Grizzly Bear rears up on its hind legs and brings a paw down.

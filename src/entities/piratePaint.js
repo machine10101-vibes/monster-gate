@@ -17,11 +17,20 @@ const G = 1 / K;
 
 const PAL_UNDEAD = { ...PAL_L, ...PAL_U };
 let PAL = PAL_L;
+let VARIANT = null;
+/**
+ * Paints the parts that follow with these tones laid over the pirate's own (the Blacktide Corsair, the Drowned
+ * Deckhand and the Pirate King: src/data/pirateKing.js); null goes back to the plain pirate.
+ */
+export function usePirateVariant(pal) {
+  VARIANT = pal || null;
+}
 export function usePal(undead) {
-  PAL = undead ? PAL_UNDEAD : PAL_L;
+  const base = undead ? PAL_UNDEAD : PAL_L;
+  PAL = VARIANT ? { ...base, ...VARIANT } : base;
 }
 
-const GLOW = 0x2000000;
+export const GLOW = 0x2000000;
 /** A flat tone from a ramp, in patches two voxels wide and `run` voxels tall. */
 const tn = (arr, x, y, z, s, run = 3) => arr[Math.min(arr.length - 1, Math.floor(hash3(Math.floor(x / 3), Math.floor(y / run), Math.floor(z / 3), s) * arr.length))];
 
@@ -47,19 +56,20 @@ export const C = {
   rust: (x, y, z) => tn(PAL.rust, x, y, z, 73),
 };
 export const DARK = 0x120d0a;
+/** The coil at the belt: hemp rope, unless a variant's tones give it its own (`rope`). */
 const ROPE = [0x7a6130, 0x9a7c3e, 0xb5964f];
 
-const se = (dx, dz, rx, rz, p = 3.4) => rx > 0 && rz > 0 && Math.abs(dx / rx) ** p + Math.abs(dz / rz) ** p <= 1;
-const ell = (dx, dy, dz, rx, ry, rz) => (dx / rx) ** 2 + (dy / ry) ** 2 + (dz / rz) ** 2 <= 1;
+export const se = (dx, dz, rx, rz, p = 3.4) => rx > 0 && rz > 0 && Math.abs(dx / rx) ** p + Math.abs(dz / rz) ** p <= 1;
+export const ell = (dx, dy, dz, rx, ry, rz) => (dx / rx) ** 2 + (dy / ry) ** 2 + (dz / rz) ** 2 <= 1;
 /** A coarse cell hash in units: one value per `size`-unit block, for rags, holes and hems. */
-const cell = (a, b, c, size, s) => hash3(Math.floor(a / size), Math.floor(b / size), Math.floor(c / size), s);
+export const cell = (a, b, c, size, s) => hash3(Math.floor(a / size), Math.floor(b / size), Math.floor(c / size), s);
 
 /**
  * Carves a part. `box` is its extent in units round the pivot; fn(ux, uy, uz, x, y, z) is asked at
  * every voxel centre and returns a colour (optionally with GLOW), or a falsy value for empty space.
  * Returns the grid and the pivot in voxels.
  */
-function carve([x0, x1, y0, y1, z0, z1], fn) {
+export function carve([x0, x1, y0, y1, z0, z1], fn) {
   const M = new VoxelModel(Math.ceil((x1 - x0) * K), Math.ceil((y1 - y0) * K), Math.ceil((z1 - z0) * K));
   for (let z = 0; z < M.sz; z++)
     for (let y = 0; y < M.sy; y++)
@@ -87,8 +97,8 @@ export function paintTorso(undead) {
     const ax = Math.abs(dx);
     // The coil of rope hung from the belt at the left hip.
     const cr = Math.hypot(dx - coil.x, yo - coil.y);
-    if (Math.hypot(cr - coil.R, dz - coil.z) < coil.r) return ROPE[Math.floor(((Math.atan2(yo - coil.y, dx - coil.x) + Math.PI) / (Math.PI * 2)) * 16) % 2 ? 0 : cr > coil.R ? 2 : 1];
-    if (Math.hypot(cr - coil.R + 1.5, dz - coil.z + 0.9) < 0.75 && yo < coil.y + 1) return ROPE[cr > coil.R - 1.5 ? 1 : 0];
+    if (Math.hypot(cr - coil.R, dz - coil.z) < coil.r) return (PAL.rope || ROPE)[Math.floor(((Math.atan2(yo - coil.y, dx - coil.x) + Math.PI) / (Math.PI * 2)) * 16) % 2 ? 0 : cr > coil.R ? 2 : 1];
+    if (Math.hypot(cr - coil.R + 1.5, dz - coil.z + 0.9) < 0.75 && yo < coil.y + 1) return (PAL.rope || ROPE)[cr > coil.R - 1.5 ? 1 : 0];
     if (Math.abs(dx - coil.x) < 0.8 && yo > coil.y + coil.R - 0.8 && yo < 3 && dz > coil.z - 1.6 && dz < coil.z + 0.9) return C.leatherDark(x, y, z);
 
     const front = dz > 0;

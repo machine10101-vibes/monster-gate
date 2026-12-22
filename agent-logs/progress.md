@@ -6174,6 +6174,227 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - Verification: `npm run build` ok; `npm test` 2385/2385; `npm run test:persistence` 62/62; `node server/scripts/smoke.mjs` ok. New tests/talent-points-hunter-level.test.js; updated tests/mg-sys.test.js BAL-4 and tests/skill-onboarding.test.js.
 - Not done: manual browser smoke of the Talent Tree panel. Not merged or deployed (World 1 needs a Render deploy for the server rule once merged).
 
+## 2026-12-21 — Restart pop-up: a duplicated tab is not a restart
+
+- Task: "Fix the duplicated tab case too". After PR #729, Chrome's Duplicate (and some "open in new tab" paths) copies sessionStorage, play mark included, into a new tab while the original still runs. The copy read that mark as a restart and offered Low graphics.
+- Each play mark now carries the page's id (`pid`, from `src/engine/uuid.js`). A page that finds a mark asks over BroadcastChannel `mg-page-alive` whether that page is still running; a running page answers for its own id (`answerPageAlive`, kept on the game). An answer within 1.5 s means `restartCause` is `duplicate`: no pop-up. A busy original can answer late, so the copy keeps listening for 30 s and withdraws the pop-up if it does (`askLowGraphics(..., { withdraw })` resolves `withdrawn`, sent in the `low-offer` note). A copied mark whose page is gone still offers it.
+- Verification: `node --test tests/play-run.test.js` 8/8 (real Node BroadcastChannel, late-answer and withdraw cases); `npm test` 2386/2386; `npm run build` ok; `node server/scripts/smoke.mjs` ok. Browser check `agent-logs/restart-prompt/check.mjs` (dev server `/play/`, Swiftshader) 5/5: visible crash → pop-up; hidden end → none; no mark → none; duplicate of a running tab → shown while the original was slow, withdrawn when it answered, copy's game started with a new id; copied mark of a gone page → pop-up.
+- Not covered: a real Chrome "Duplicate" on a PC with a GPU (the harness seeds the copied mark into a second tab of the same browser). Persistence not affected, so `test:persistence` not run. Client-only: no World 1 or edge function deploy needed.
+## 2026-12-21 — Enchanting window layout on phones
+
+- Task: "The enchanting window needs the same phone layout fix".
+- Change (src/style.css only): new block "The Enchanting window (and the Enchanting Trainer) on a phone", scoped to `body.touch .panel-card .cf.en`, under `(max-height: 520px), (max-aspect-ratio: 1/1)`, plus landscape rules under `(max-height: 520px)`.
+  - Compact header, essence chips, tabs, gear cards (72px, 64px in landscape), enchantment rows, pills and text.
+  - The header text is a block, so it no longer takes its parent's taller line height (it was double-spaced).
+  - The Enchant/Disenchant buttons are no longer sticky. Before, they sat on top of the list and text; now they come after them. This also fixes the Trainer, whose buttons covered the enchantment description.
+  - Landscape: the gear list stays beside the detail and scrolls on its own, and the preview sits beside the gear's details.
+  - `.cf.en` is shared with the Enchanting Trainer (lesson from #700), so the Trainer was measured and screenshotted too. Its preview first lost its height limit in landscape (483 → 622), so the side-by-side rule now covers the Trainer's detail as well.
+- Harness gave the hunter 9 gear pieces and 4 known enchantments (without gear the window only shows "Choose a piece of gear").
+- Scroll (scrollHeight/clientHeight), before → after:
+  - Enchanting 1000×450: 739/364 → 463/364; 390×844 (whole card scrolls): 1447 → 1073; 844×390: 519/304.
+  - Trainer 1000×450: 483/364 → 364/364 (fits); 390×844: 970 → 745; 844×390: 319/304.
+  - No sideways spill.
+- Seen but not changed: in portrait every window scrolls as a whole card, so scrolled content shows under the window title. This is shared by all panels, not Enchanting only.
+- Verification: `npm test` 2385 pass, 0 fail; `npm run build` ok; `cd server && npm test` 295 pass, 0 fail; `node server/scripts/smoke.mjs` ok. Deploy: none needed (CSS only). Not merged yet.
+## 2026-12-21 — Release: talent points from Hunter level (#735)
+
+- PR #735 squash-merged as 145b30b. CI on the PR: test-and-build, verify, verify-xp-persistence passed (Supabase Preview skipped, no migration).
+- GitHub Pages run 50689651346 succeeded; gh-pages version.json reads {"build":"145b30b"}.
+- World 1 Render deploy dep-dckbkmafngtc738bv1k0; /healthz reports build "145b30bd4057". World 1 production verification run 50689651321 succeeded.
+- No Supabase edge function or migration changed, so nothing redeployed there.
+- Not done: manual browser smoke of the Talent Tree panel.
+
+## 2026-12-21 — Release: Enchanting window on phones (#737)
+
+- Merged #737 (squash 84ca8b16) into main, after merging the latest main into the branch and re-running the checks: `npm test` 2385 pass, 0 fail; `npm run build` ok; server tests 295 pass, 0 fail; smoke ok.
+- "Build and publish GitHub Pages" on 84ca8b16: success.
+- "World 1 production verification" on 84ca8b16: success.
+- Deploys: none needed. CSS only (src/style.css); no `server/`, shared `src/data` or Supabase edge function changed.
+
+## 2026-12-21 — Release: duplicated tab is not a restart (#738)
+
+- Merged PR #738 as `70c3a928` (CI on head `d5512c0e`: test-and-build, verify, verify-xp-persistence success; on main: build-and-publish, verify, Supabase Preview success).
+- GitHub Pages `version.json` serves `70c3a92`.
+- Client-only change: no World 1 Render deploy and no Supabase edge function deploy needed.
+
+## 2026-12-21 — Alchemy window layout on phones
+
+- Task: "The alchemy window needs the same phone layout fix".
+- Lira's Alchemy is a plain shop list (not the `cf` craft layout), and its `alc-*` classes are also used by the Carving Knife window, so the shop's content now sits in a `div.alc-shop` (src/ui/hud.js) and the new CSS is scoped to it (lesson from #700: check every element that carries a shared class). Carving is unchanged.
+- Change: a short one-line intro, a small gold line, compact rows (40px icon, 36px Buy button) on phones; on its side (max-height 520px) the potions sit in two columns.
+- Scroll (scrollHeight/clientHeight), before → after: 1000×450 462/364 → 364/364 (fits); 844×390 304/304 (fits); 390×844 584 → 435. No sideways spill.
+- Seen, not changed: the Carving Knife window is broken on a portrait phone (390×844): the log name wraps one word per line and the Carve buttons run off the right edge (`.smith-acts`, `.cat-btn` spill). Not part of this request; needs its own fix.
+- Verification: `npm test` 2386 pass, 0 fail; `npm run build` ok; `cd server && npm test` 295 pass, 0 fail; `node server/scripts/smoke.mjs` ok. Deploy: none needed (client only). Not merged yet.
+## 2026-12-21 — Rogue empty slots stay empty (same fix as the Ranger, #726)
+- Request: "Apply the same empty-slot fix to the Rogue".
+- `NO_FALLBACK_CLASSES` now holds `ranger` and `rogue`: a Rogue's empty slots read Empty in the Talent Tree, Skill & Spell Book and skill buttons, and cast nothing (no Spirit Bolt on 1, no Fury on 3). Warrior, Mage and Paladin unchanged. No save change.
+- Test: `tests/skill-onboarding.test.js` checks both classes (7/7).
+- Verification: `npm run build` ok; `npm test` 2385/2385; `node server/scripts/smoke.mjs` ok; browser (debug guest Rogue): K and G show slots 1–5 Empty, no page errors.
+- Deploy needs: Pages, plus World 1 (shared `src/data` changed).
+
+## 2026-12-21 — Release: Rogue empty slots stay empty (#743)
+- Request: "Yes" (merge, publish and redeploy World 1).
+- Main (#738, #740, #741) merged into the branch first; log-only conflict in `progress.md`, both sides kept. Local after the merge: `npm run build` ok, `npm test` 2386/2386. CI `test-and-build` and `verify` passed on `df4dc3c`.
+- Squash-merged as `eaf2bae`. Pages run 50853871124 and World 1 production verification 50853871140 passed; `gh-pages` `version.json` `{"build":"eaf2bae"}`.
+- World 1 Render deploy `dep-dckmes0u01pc73fhrl4g` (manual): live, `/healthz` build `eaf2bae27f9c`.
+- No database or edge function change. Not checked: monstergate.online itself, real devices.
+
+## 2026-12-21 — Release: Lira's Alchemy window on phones (#745)
+
+- Merged #745 (squash 798f41a6) into main, after merging the latest main into the branch and re-running the checks: `npm test` 2386 pass, 0 fail; `npm run build` ok; server tests 295 pass, 0 fail; smoke ok.
+- "Build and publish GitHub Pages" on 798f41a6: success.
+- "World 1 production verification" on 798f41a6: success.
+- Deploys: none needed. Client only (src/ui/hud.js, src/style.css); no `server/`, shared `src/data` or Supabase edge function changed.
+
+## 2026-12-21 — Blacktide Cove: the Pirate King instance
+
+- Request: "I want to make a pirate king instance. We need to make the pirate boss and the pirate minions to defend it the pirate king should be on a wreaked ship at the end of the cave instance".
+- What was built (the names and numbers are my choices, not the owner's; say so in the PR):
+  - **Blacktide Cove**, a sea cave under Pirate Shore (`src/data/pirateCove.js`, `src/world/pirateCove.js`). A rune gate at the east end of the Pirate Shore beach, dressed with flags, skull totems and torches. Inside: a torch-lit tunnel past three pirate camps, a black sand beach, and a flooded grotto. At the far end the stern half of a wrecked flagship, the *Sovereign Tide*, stands out of the water: black hull, red bulwarks, gold line, lit cabin windows, lanterns, a mizzen with a tattered skull sail, a broken bow and a fallen mast in the shallows, gold heaped on the sterncastle. One gangway of her own planks leads from the shallows up to the deck.
+  - **Minions**: Blacktide Corsair (`corsair`, level 60, 14 of them, in the tunnel and camps) and Drowned Deckhand (`drownedpirate`, level 70, 5, in the shallows round the wreck). They are the pirate rig with new palettes and fight with the pirate strokes.
+  - **Boss**: Captain Blacktide, the Pirate King (`pirateking`, level 140, 3200 base health), on the deck. Six marked attacks on the shared area-boss brain: cleave, sweep, a blunderbuss shot down a 24 m lane, a boarding charge the length of the deck, a powder ring that spares whoever stands at his feet, and below half health a tide surge. He never leaves the deck; a hunter on the beach is shot at.
+  - Drops reuse pirate gold, scimitars and pirate bones. No new gear (offered as a follow-up).
+  - A gate quest, "The Pirate King" (`blacktidecove`, Mira, level 65, min level 60): reach the grotto, 6 corsairs, 3 deckhands, the King. It was not in the first plan; `tests/quest-integrity.test.js` requires every World 1 monster type to be hunted by a quest.
+- Online-first: stats, spawns, floor (`pirateCoveFloorAt`, shared by client and server) and the King's brain (`tickPirateKing`) live on the World 1 server; the client only draws the states it is told. `cove-in` / `cove-out` are den landings, so the jump through the gate is accepted both ways.
+- Side fix: `pirate` and `cursedpirate` had no `serverAnimState` mapping, so on World 1 their attacks did not animate. All four pirate types now map the server's generic `wind` / `strike` to a real stroke.
+- Everywhere the den and monsters are listed: bestiary (`MONSTERS`), `DROPS`, admin Content tab (`BOSS_DENS`), admin resource areas, minimap labels, quest places, roam-spot kit list, heavy-monster lists, instance theme (with a `noDecor` hook that keeps cave decor off the wreck).
+- Tests: new `tests/pirate-cove.test.js` (12). Updated the pinned lists in `tests/dens.test.js` (landing ids), `tests/budge-nest.test.js` (`get dens()`), `tests/instance-life.test.js` (den files), `tests/quest-check.mjs` (monster minimum levels).
+- Verification:
+  - `npm run build` ok; `npm test` 2397/2397; `node server/scripts/smoke.mjs` ok ("two clients ... move + chat in sync, /healthz ok").
+  - After merging main (`cf12a667`, log-only conflicts, both sides kept): `npm run build` ok; `npm test` 2398/2398; `node server/scripts/smoke.mjs` ok. The browser checks were run before that merge; main's changes since are the restart pop-up and the Enchanting window layout.
+  - Two browsers on a local World 1 (`agent-logs/pirate-cove/world1.mjs`, result in `world1-result.json`): both hunters walk in from the Pirate Shore gate and arrive at the same spot on the server with no refused move; both screens show exactly the monsters the server sends (12 from the arrival point: the area of interest is 96 m and the cove is 180 m long), 0 m apart; a corsair and a deckhand wind up and strike on both screens; on the deck the server ran 10 wind-ups in 40 s (shot, powder, board, sweep) and both screens were told the same 10 in the same order and played them; the King stayed on the deck; blows from all three types landed on both hunters; the walk out lands on Pirate Shore on both sides.
+  - Local guest hunt screenshots from fixed cameras (`agent-logs/pirate-cove/look.mjs`): `cove-gate-outside.jpg`, `cove-entry.jpg`, `cove-beach.jpg`, `cove-ship-sw.jpg`, `cove-king.jpg`, `cove-top.jpg`.
+- Not run: `npm run test:persistence` (persistence is not touched). Not checked: a real GPU, phones, a live World 1 join, the fight with a levelled hunter (the test hunters are level 1 with blows weighed down so they survive), balance of the King's numbers.
+- Deploy needs when released: Pages (client) and a World 1 Render deploy (`server/*` and shared `src/data` changed). No migration, no edge function change.
+- Not merged or deployed.
+
+## 2026-12-21 — Blacktide Cove, second pass: three caves of pirates, wards, a gunner and a First Mate
+
+- Request: "Continue to improve on the pirate king instance visuals and gameplay as well as the instance environment itself players should have to fight their way through caves of pirates to get to the pirate king".
+- Same branch and PR as the first pass (#742). How it is done is my design, not the owner's: the cave names, the wards, the two new pirates and every number below.
+- What changed:
+  - **Three caves instead of one tunnel** (`src/data/pirateCove.js`: `caves`, map now 90 x 230). The way in winds through The Powder Store, The Crew's Quarters and The Hoard, each a chamber about 26 m across with two side chambers, joined by necks about 8 m wide, then the beach and the grotto as before.
+  - **Wards** (`wards`, `coveWardStep`; drawn and kept in `src/world/pirateCove.js`). A curtain of black tide hangs across the way out of each cave and across the gangway. It stands while any of that cave's crew does and stops a hunter going in; it never stops anyone walking out. Whether a ward stands comes from World 1's own monster states (`game.mmo.entities.monsters`, by `coveGuardId`), so it is up or down on every screen at once; a guard the screen has not been told of counts as standing. The frame carries a skull whose eyes go from red to green, two lamps, and the minimap marks each ward. A hunter who walks into one is told how many of the crew still stand.
+  - **Crews fall and return together** (`server/combat-loot.js` `crewReady`, `monster.crew` set in `server/content.js`). Nobody of a cave's crew comes back while a crewmate stands, so a party can take a cave one pirate at a time; when the last has fallen they all return 150 s later, at their posts. A fight that was walked away from resets after 240 s. Solo dens use the same 150 s.
+  - **Blacktide Gunner** (`gunner`, level 62, 360 base health, 8 of them): keeps its distance and fires a pistol down a marked lane. On World 1 it uses the server's existing ranged branch (the Orc Warlock's bolt clock), so the shot is aimed, flies and is judged on the server and a hunter who steps off the line is missed. New model (pistol in the left hand), aim and recoil poses, muzzle flash, ball and impact.
+  - **First Mate Ironjaw** (`firstmate`, level 95, 1500 base health): an elite who holds the foot of the gangway with two gunners. Pirate rig at 1.42 scale with a steel jaw, a pauldron and a long cutlass. The gangway ward falls with him and his guns.
+  - 25 guards in all: Powder Store 3 corsairs + 2 gunners, Quarters 4 + 2, Hoard 2 corsairs + 2 deckhands + 2 gunners, 5 deckhands on the beach and in the shallows (no crew, no ward), the First Mate + 2 gunners.
+  - **Dressing and light**: each cave has its own things (`src/world/coveProps.js`: powder keg stacks, hammocks, a mess table, a gibbet, the ward frame; plus cannons, cargo, tents, cook-fires, gold heaps, chests, skull totems). A lamp over each cave and each side chamber.
+  - **Quest** `blacktidecove`: talk, 10 corsairs or gunners, reach the grotto, 3 deckhands, the First Mate, the King, talk. The hunts come in the order the wards allow.
+  - Bestiary and drops for the two new pirates; `tests/quest-check.mjs` minimum levels.
+- Not done: no new attack for the King (he keeps his six), no new gear.
+- A bug the new test found before it shipped: in the first version of `crewReady` the first of a crew to stand up in a pass made the rest wait the 240 s "walked away" time. Each crew is now judged once per pass.
+- Tests: `tests/pirate-cove.test.js` 14 (was 12; new: the caves and their crews, the wards: none can be walked round, each crew is on the hunter's side of its own ward, the next crew is beyond it, out is always free). New `server/tests/cove-crew.test.js` (4): crews, crews returning together, the gunner firing from range, the shot missing a hunter off the line. Grepped `tests/` for pinned monster lists and counts: none besides the ones updated.
+- Verification (all after the last source change):
+  - `npm test` 2404/2404; `npm run build` ok; `node server/scripts/smoke.mjs` ok ("two clients ... move + chat in sync, /healthz ok").
+  - Two browsers on a local World 1 (`agent-logs/pirate-cove/world1.mjs`, `world1-result.json`), "ok: both screens agree": same crew on both screens as the server sends; all four wards shut on both; a hunter who runs at the first ward is held 0.7 m short on her screen and on the server; the corsair's, gunner's, deckhand's and First Mate's strokes play on both screens; 14 pistol balls drawn on each screen and 14 landed on the hunter in the lane; with one of the Powder Store's five left both screens still show the ward shut, with none left both show it open and both hunters walk through; the same for the Quarters, the Hoard and the gangway, each tried shut first; the King's twelve wind-ups told to and played on both screens in the server's order; the Powder Store's crew were all five back (on their own timer, during the King fight) with the ward standing again on both screens; a hunter past it walked out through it and was held on turning back; the walk out to Pirate Shore accepted.
+  - Model sheet `agent-logs/pirate-cove/models-new-crew.png`; local guest screenshots `cove-entry.jpg`, `cove-powder-store.jpg`, `cove-ward-1.jpg`, `cove-quarters.jpg`, `cove-quarters-lobe.jpg`, `cove-hoard.jpg`, `cove-hoard-low.jpg`, `cove-beach.jpg`, `cove-ramp.jpg`, `cove-ship-sw.jpg`, `cove-king.jpg`, `cove-top.jpg`; World 1 pictures `w1-ward-shut-bea.jpg`, `w1-ward-open-bea.jpg`, `w1-gunner-bea.jpg`, `w1-firstmate-bea.jpg`, `w1-king-ann.jpg`, `w1-king-bea.jpg`.
+  - After merging main (`eaf2bae2`, the Rogue empty-slot fix; one log-only conflict, both sides kept): `npm test` 2404/2404; `npm run build` ok; `node server/scripts/smoke.mjs` ok. The browser checks were run before that merge; main's change since touches `src/data/skillSlots.js` and its test only.
+- Not run: `npm run test:persistence` (persistence is not touched). Not checked: a real GPU, phones, the live World 1, a fight with levelled hunters (the test hunters are level 1 with blows weighed down so they survive, and the crews were cut down from one point of health), so the balance of the new numbers is untested. The forced crew return in the check did not fire because the crew had already returned by themselves.
+- Known limit: a ward is enforced by the client from the server's monster states, like the rest of a hunter's movement; the server does not refuse a step through one.
+- Deploy needs when released: Pages (client) and a World 1 Render deploy (`server/*` and shared `src/data` changed). No migration, no edge function change.
+- Not merged or deployed.
+
+## 2026-12-21 — Blacktide Cove, third pass: the gate moves to a cave mouth in Blacktide Rock, on the Shellbeach coast
+
+- Task (owner): "Put the pirate monster gate in the jungle above the pirate ships and make a giant rock hill and a cave entrance to place it in front of. The rock and cave should be right on the water." Same branch and PR (#742).
+- Where, and why there (my reading, not the owner's words): the only place where jungle north of the pirate ships meets the sea is the west coast of the Shellbeach tile, north-west of the Shellbeach pirate dock. Pirate Shore's jungle has a beach between it and the sea. The whole thing moves by changing `ROCK` and `YAW` in `src/data/pirateCove.js`.
+- What was built:
+  - **Blacktide Rock** (`coveRockAt` in `src/data/pirateCove.js`, raised by `raiseSeaRock` in `src/world/jungle.js`, called from `generateRing` after the coasts are shaped): a rock hill 46 across and 24 high, middle at world (-390, 335). About two thirds of it stand in the sea; the Shellbeach road passes clear of it to the east. Sheer from its edge (7.5 of cliff before the first ledge), ledges and a crown above, dark stone with moss higher up. Nothing is planted on it.
+  - **The cave mouth**: a level bay of sand cut into the south-east face, 15 wide at the gate and widening toward the shore, looking down the coast toward the pirate dock. On its seaward side the sea is left to run in. A height map cannot hang a roof, so `placeCoveGate` (`src/world/pirateCove.js`) builds the mouth: two standing stones as jambs, a mossy slab across them as the brow, two stones wedged under its corners, and the dark of the cave behind the gate. Colliders stop anyone walking round the gate into the dark.
+  - **The gate** stands in the mouth at (-381.5, 347.4), a few strides from the water, facing out. The landing is 3.4 in front of it. In front: torches, skull totems, a strongbox, cargo, a red flag, the crew's boat at the waterline, and a large black flag on the crown as a landmark (seen over the palms from the dock).
+  - The way in is kept clear of trees from the shore (`clear` on the gate, read by `src/world/gateClearing.js`), and the rock itself of anything other planting passes leave on it (`clearAlso`).
+  - Texts follow: quest blurb, opening, objective, Mira's lines and the journal (`src/data/gateQuests.js`), the bestiary habitats, the Shellbeach tile text, the den's area ("Shellbeach") and banner ("Beneath Blacktide Rock").
+  - `server/roam-spots.js` regenerated twice (`node scripts/gen-roam-spots.mjs`, 382 posts, 2189 spots): identical to before. No monster post or roam spot is in the rock or its mouth.
+- Tests: `tests/pirate-cove.test.js` 15 (the gate test now expects Shellbeach and the Shellbeach land; new: the rock is sheer on every bearing but the mouth, the bay, walls and apron, the sea kept on the seaward side). New `tests/blacktide-rock.test.js` (4) on the land as built: the rock in the sea with jungle and the road to landward, the mouth level and at the waterline, a walk from the landing to the road and the gate with nothing over 6 high reached, the clear lane and bare rock, and no post or roam spot in the rock. Grepped `tests/` for the old gate place: only the test updated here.
+- Verification (all after the last source change):
+  - `npm run build` ok; `npm test` 2409/2409; `node server/scripts/smoke.mjs` ok ("two clients ... move + chat in sync, /healthz ok").
+  - `node agent-logs/pirate-cove/rock.mjs` (local guest hunt, the game's own step rule and colliders, half-stride flood from the landing): "ok: the road reaches the gate, the rock cannot be climbed, nobody gets behind the gate". Highest ground reached at the rock: 4 (jungle floor). Crown 24.5. 56 planted props cleared for the gate. Result in `rock-result.json`; pictures `rock-air.jpg`, `rock-mouth.jpg`, `rock-shore.jpg`, `rock-sea.jpg`, `rock-dock.jpg`, `rock-top.jpg`.
+  - Two browsers on a local World 1 (`agent-logs/pirate-cove/world1.mjs`): "ok: both screens agree". Both hunters stand at the new gate and see it and each other (`w1-gate-ann.jpg`, `w1-gate-bea.jpg`), go in, fight through all four wards as before, and walk out: client and server both put the hunter at (-379.6, 350.2), zone "Shellbeach".
+  - After merging main (`cd0283c5`, the Alchemy window on phones; one log-only conflict, both sides kept): `npm run build` ok; `npm test` 2409/2409; `node server/scripts/smoke.mjs` ok. The browser checks were run before that merge; main's change since touches `src/ui/hud.js` and `src/style.css` for the Alchemy window only.
+- Not run: `npm run test:persistence` (persistence is not touched). Not checked: a real GPU, phones, the live World 1. The rock is drawn by terrain and props every client builds the same way from shared data; nothing about it is sent by the server.
+- Known limits: the dark behind the gate belongs to the gate's own group, so far enough away for the gate to be streamed out, the opening shows the bay's back wall instead of black. The walk check reached no sea cell, so the rock's seaward side is seen from the shore, not walked round.
+- Deploy needs when released: Pages (client) and a World 1 Render deploy (shared `src/data/pirateCove.js` moved the den landing the server accepts). No migration, no edge function change.
+- Not merged or deployed.
+
+## 2026-12-21 — Release: Blacktide Cove, the Pirate King instance, and Blacktide Rock (#742)
+
+- Merged #742 (squash 75f26295) into main at the owner's word. Main had not moved since the branch was last merged and checked: `npm test` 2409 pass, 0 fail; `npm run build` ok; smoke ok; PR checks `test-and-build`, `verify` and `verify-xp-persistence` success.
+- "Build and publish GitHub Pages" on 75f26295: success.
+- "World 1 production verification" on 75f26295: success.
+- Deploys: World 1 on Render (`dep-dckornlg1s2s73ffa5qg`, needed for `server/` and shared `src/data`): live; `/healthz` reports build `75f26295d22b`. 0 players were online when it was checked. No migration and no Supabase edge function changed.
+- Not checked on the live game: a walk through the new gate, phones, a real GPU, the balance of the fights with levelled hunters.
+
+## 2026-12-21 — The Sunless Court: the dark elves' instance and the Dark Prince, under the sea at Vinecrest
+
+- Task (owner): "Now we need to make a instance for the dark elves the entrance will be below the water line in vine crest in noreldin. The boss will be the Dark Prince a dark elves prince". Branch `claude/dark-prince-instance-179788788318183`.
+- My own choices, not the owner's words: the place in Vinecrest, the reading of "below the water line" as a parted sea, every name, the levels, the minions, three new materials with no gear made from them yet, and the Prince's attacks (below).
+- What was built:
+  - **The Drowned Stair** (`drownedStairAt` in `src/data/sunlessCourt.js`, cut by `sinkDrownedStair` in `src/world/northJungle.js`, called from `generateRing` after the coasts are shaped). In the sea bay at Vinecrest's north-west corner the dark elves' wards hold the sea back: a stair 9 wide runs west from the beach down to a round floor on the sea bed, 10.5 below the surface. The rune gate (10 high) stands on that floor at (9.5, -404.5), so all of it is under the water line, with walls of water round the well and along the stair. Ward pylons with glowing tips stand in the sea round the well and at the head of the stair.
+  - **Dry ground under the sea** (`land.data.dry`, `world.isDry`, `world.isWater`, sea mesh cut-out and water walls in `src/world/world.js`): ground the sea is held off is walked, not waded, on the hunter's own screen and for other hunters seen there (`src/entities/player.js`, `src/entities/remote.js`). The map shows it as stone.
+  - **The Sunless Court** (`SUNLESS_COURT`, `planSunlessCourt`, `sunlessCourtFloorAt`; den builder `src/world/sunlessCourt.js`, props `src/world/sunlessProps.js`): three halls in a line, the Drowned Gallery, the Moonless Cloister and the Hall of Veils, then the Sunless Throne. Each hall is held by its own guard (6, 7 and 7) and a veil of shadow hangs across its way out while any of them stands (the pirate cove's ward code, reused). Columns with violet bands, cold braziers, a black well, banners, the throne with an eclipse ring behind it.
+  - **Four monsters**, built on the pirate rig with their own palettes, heads and gear (`src/entities/darkElfModel.js`, `src/data/darkPrince.js`):
+    - Sunless Blade (`darkelfblade`, level 68, 480 base health): melee.
+    - Sunless Hexer (`darkelfhexer`, level 70, 390): keeps its distance and throws a bolt of shadow down a marked lane, on the server's existing ranged branch. No sword.
+    - Vael, the Shadowguard (`shadowguard`, level 105, 1700): the elite of the Hall of Veils.
+    - Prince Noctyr, the Dark Prince (`darkprince`, level 160, 3600, respawn 120 s): six marked attacks, rend, crescent, lance, shadowstep, eclipse and, enraged only, nightfall. Their shapes are the Pirate King's six with the Prince's own numbers, names and effects; the King's poses are reused (`src/entities/darkPrinceAI.js`). He keeps to a ring of 19 in front of the dais.
+  - **Server** (`server/content.js`, `server/world.js`, `server/combat-loot.js`, `server/monsterMotion.js`): stats, spawns with crews `court1..3`, the den's floor and zone, the Prince's kit and brain, the hexer on the bolt branch. Guards fall and return together (150 s) like the cove's crews.
+  - **Quest** `sunlesscourt` "The Dark Prince" (level 75, from 65, giver Mira): talk, reach the Drowned Stair, 10 blades or hexers, the Shadowguard, reach the throne hall, the Prince, talk. Bestiary entries, drops, and three new materials with 3D models (`src/entities/materialsCourt.js`): Sunless Silver, Shadowsilk, Eclipse Shard. Nothing is crafted from them yet.
+  - Also: den landings `court-in` / `court-out`, quest places, map labels, instance theme, admin catalog, the Vinecrest tile text.
+- Tests: new `tests/sunless-court.test.js` (14), `tests/drowned-stair.test.js` (5), `server/tests/court-crew.test.js` (5). Pinned lists updated after grepping `tests/`: `budge-nest`, `dens`, `instance-life`, `pirate-cove` (bolt branch), `quest-check.mjs` minimum levels. `tests/north-jungle.test.js` "no cracks on gentle terraces" now leaves out the cells of the Drowned Stair (its steps are cut stone with risers, checked by `drowned-stair.test.js`); the rest of Vinecrest is still checked, 0 cracks.
+- Verification (all after the last source change):
+  - `npm run build` ok; `npm test` 2433/2433; `node server/scripts/smoke.mjs` ok ("two clients ... move + chat in sync, /healthz ok").
+  - `node agent-logs/sunless-court/stair.mjs` (local guest hunt, the game's own step rule and colliders, flood from the landing): "ok: the road reaches the gate down the stair, no sea is walked, nobody gets behind the gate" (`stair-result.json`: 0 wet cells walked, 1031 cells under the water line, lowest -10.5). Pictures `stair-air.jpg`, `stair-head.jpg`, `stair-floor.jpg`, `stair-sea.jpg`, `stair-shore.jpg`, `stair-plan.jpg`.
+  - Two browsers on a local World 1 (`agent-logs/sunless-court/world1.mjs`, `world1-result.json`): "ok: both screens agree", first run. A hunter walks the stair in 11 steps from y 1 to -10.5 with no step refused by the server, not wading and not in water on her screen; the other screen shows her at the foot, not wading. Both enter (client and server at the den's arrival point, zone "cave"); both screens show the 13 monsters the server sends from there, 0 m apart; all three veils shut on both; a hunter who runs at the first is held 0.7 m short on her screen and on the server; the blade's and the Shadowguard's strokes and the hexer's aim and throw play on both screens; 14 bolts drawn on each screen and 7 landed on the hunter in the lane; each veil stays shut with one guard left, opens on both screens with none, and both hunters walk through; the Prince's 12 wind-ups (lance, eclipse, shadowstep, then rend and crescent) are the same on the server, in what both sockets were told and in what both screens played, and he stands at the same spot on all three; the first hall's guard return together and its veil stands again, lets a hunter out and not back in; the walk out puts client and server at the foot of the stair (12.9, -404.5), zone "Vinecrest", on dry floor. Pictures `w1-*.jpg`.
+  - Model sheets `models-elves.png`, `models-prince.png`, `models-prince-skills.png`; den pictures `court-*.jpg` (local guest hunt).
+  - `node scripts/gen-roam-spots.mjs`: `server/roam-spots.js` unchanged.
+- Not run: `npm run test:persistence` (persistence is not touched; the new materials are ids in the existing bag). Not checked: a real GPU, phones, the live World 1, a fight with levelled hunters (the test hunters are level 1 with blows weighed down so they survive, and the guards were cut down from one point of health), so the balance of the numbers is untested. Nightfall (the enraged attack) was not seen in the two-browser run because the Prince was not brought under his rage threshold; its shape and hit test are covered by `tests/sunless-court.test.js` only.
+- Known limits: a veil is enforced by the client from the server's monster states, like the cove's wards. The water walls and the dry floor are built by every client from shared data; nothing about them is sent by the server.
+- Deploy needs when released: Pages (client) and a World 1 Render deploy (`server/*` and shared `src/data` changed). No migration, no edge function change.
+- Commit d406cb41, PR #749. PR checks on d406cb41: `test-and-build`, `verify` and `verify-xp-persistence` success; Supabase Preview skipped (no migration).
+- Not merged or deployed.
+
+## 2026-12-22 — The Blackrock Delve: the dark dwarfs' instance and King Black Rock, outside Durnhal Hold
+
+- Task (owner): "Now let's do a dark dwarf instance out side of the hold on the second continent these dark dwarfs will be the enemy of the Dwarfs in the durnhal hold. The boss will be the dark dwarf king "black rock" this will be a underground instance". Branch `claude/dark-dwarf-instance-17978988138359`, made from the head of the Sunless Court's branch (`a0633f21`, PR #749, not merged), because both instances add to the same lists (monster stats, bolt branch, den landings, quest levels). This work therefore sits on top of #749.
+- My own choices, not the owner's words: "the second continent" read as Casindora; the door's place (the west side of the King's Road, just below the Hold's town); every name but "Black Rock"; the levels; the three kinds of dwarf under the King; three new materials with no gear made from them yet; the King's six attacks; the story (the dark dwarfs were Durnhal's own, walled in nine hundred years ago); the quest and its giver.
+- What was built:
+  - **The Sundered Door** (`blackrockDoor()` and `CAS_DENS.blackrock.outer` in `src/data/casindoraDens.js`, pad `blackrock-door` in `src/data/casindora.js`, dressing in `src/world/casindoraDress.js`, `placeDelveGate()` in `src/world/world.js`). A bay cut level into the cliff on the west side of the King's Road, below Durnhal Hold's town. The rune gate stands against the bay's back wall and faces east onto the road, between two pillars, two braziers and two rune stones, with rubble of the fallen wall beside it. It is named on the map.
+  - **The Blackrock Delve** (`CAS_DENS.blackrock`, kind `blackdelve`, level 65; builder `src/world/blackrockDelve.js` on the Casindora den builder, which gained `tile`, `room`, `tunnel` hooks in `src/world/casindoraDens.js`). Underground, a map of its own. Three halls in a line, each with a side chamber: the Outer Watch (with the Thrall Pens), the Slag Halls (with the Slag Pit, lava), the Underforge (with the Armoury), then the Black Throne with the Lake of Fire behind it. Dark stone floors, a blood-red runner to the dais, pillars with glowing rune bands, braziers, hammer banners, cages, anvils, hearths, crucibles, slag heaps, weapon racks, and a high-backed throne on a three-step dais with gold heaped round it.
+  - **Three iron gates** (`DELVE_GATES` in `src/data/blackRock.js`): a portcullis is down across the way out of each hall while any of that hall's garrison stands (7, 8 and 8 dwarfs), and lifts when the last falls. The garrison returns together after 150 s and the gate comes down again. A gate never bars the way out. Enforced by each client from the server's monster states, with the pirate cove's ward code.
+  - **Four monsters** on the pirate rig with a dwarf's build, their own palettes, helms, beards and gear (`src/entities/darkDwarfModel.js`, `src/entities/blackRockAI.js`):
+    - Blackrock Ironbreaker (`darkdwarfaxe`, level 72, 560 base health): melee.
+    - Blackrock Arbalest (`darkdwarfbolt`, level 74, 420): keeps its distance and shoots an iron bolt down a marked lane, on the server's existing ranged branch.
+    - Gorrim, the Slagmaster (`slagmaster`, level 115, 1900): the elite of the Underforge.
+    - Black Rock, the Dark Dwarf King (`blackrockking`, level 180, 4000, respawn 120 s): six marked attacks. Hammerfall (a blast in front), sweep (a wide arc), rush (a charge down a lane), boulder (a block thrown at a hunter standing off), quake (a ring round him, safe close in) and, under half health only, fissures (three lines of fire fanned out). He keeps to a ring of 18 in front of the dais.
+  - **Server** (`server/content.js`, `server/world.js`, `server/combat-loot.js`, `server/monsterMotion.js`): stats, spawns with crews `blackdelve1..3`, the King's kit and brain (`tickBlackRock`), the arbalest on the bolt branch.
+  - **Quest** `blackrockdelve` "The Dark Dwarf King" (level 85, from 65), given by King Thrainar Stonebeard in Durnhal Hold: talk, reach the Sundered Door, 10 Ironbreakers or Arbalests, the Slagmaster, reach the Black Throne, Black Rock, talk. Bestiary entries, drops, and three new materials with 3D models (`src/entities/materialsDelve.js`): Blackrock Iron, Slagglass, Heartcoal. Nothing is crafted from them yet.
+  - Also: den landings `blackdelve-in` / `blackdelve-out`, quest places, map labels, instance theme (bats, rising embers), admin catalog.
+- Tests: new `tests/blackrock-delve.test.js` (12) and `server/tests/delve-crew.test.js` (5). Pinned lists updated after grepping `tests/`: `dens.test.js` landing ids, `casindora-settlements.test.js` (the door test allows for a gate that faces along x), `sunless-court.test.js` (two regex pins on the shared bolt branch), `quest-check.mjs` minimum levels.
+- Faults found by the checks and fixed before this entry (details in `agent-logs/failures.md`): the delve's map first overlapped Quagmaw's den (his boglings stood in the throne hall and his floor raised the King); the arrival point was so close to the exit gate that the game's camera sat behind the gate; pillars in a doorway; halls too dark and fires pale; a tan floor.
+- Verification (all after the last source change):
+  - `npm run build` ok; `npm test` 2450/2450; `node server/scripts/smoke.mjs` ok ("two clients ... move + chat in sync, /healthz ok").
+  - Two browsers on a local World 1 (`agent-logs/blackrock-delve/world1.mjs`, `world1-result.json`): "ok: both screens agree". A hunter walks from the King's Road into the bay in 8 steps, level (18.6 to 19), every step taken by the server; the other screen shows her at the door. Both enter (client and server at the den's arrival point, zone "cave"); the delve's map holds only its own 24 monsters (14 Ironbreakers, 8 Arbalests, the Slagmaster, the King) and both screens show the 15 the server sends from the arrival point, 0 m apart; all three gates down on both; a hunter who runs at the first is held 0.7 short on her screen and on the server; the Ironbreaker's and the Slagmaster's strokes and the Arbalest's aim and shot play on both screens; 14 bolts drawn on each screen, 7 landed; each gate lifts on both screens only when its own garrison is down (still down with one dwarf left), and both hunters then pass on screen and server; the King's run of attacks is told to and played by both screens in the server's order, close in (12 wind-ups) and, under half health with a hunter standing off, all six kinds including fissures, rush and boulder (34 wind-ups); he stays on his floor and in his ring on both; the first gate is down again with its garrison back, a hunter walks out through it and is held when she turns round; she leaves and stands on the floor of the bay on both sides. No refusals from the server, no page errors.
+  - A flood walk of the bay with the game's own step rule and colliders (scratch probe, not kept): the road is reached, the gate's threshold is reached, 0 cells behind the gate.
+  - Pictures from a local guest hunt (`look.mjs`): `delve-door*.jpg` (the Sundered Door), `delve-arrive.jpg` (the game's own camera on arrival, in front of the exit gate), `delve-*.jpg` for each hall, gate, the throne and the King (`delve-king-far.jpg`; a close view of the King was dropped because he had walked up to the camera). Model sheets `models-dwarfs.jpg`, `models-king.jpg`, `models-king-skills.jpg`. World 1 pictures `w1-*.jpg` (both screens at the same moment in `w1-king-ann.jpg` / `w1-king-bea.jpg`).
+  - `node scripts/gen-roam-spots.mjs`: `server/roam-spots.js` unchanged.
+  - In the final browser run the first garrison had already returned by itself before the "returns together" step, so that step only saw 7 of 7 standing; the together-return is covered by `server/tests/delve-crew.test.js`.
+- Not run: `npm run test:persistence` (persistence is not touched; the new materials are ids in the existing bag). Not checked: a real GPU, phones, the live World 1, a fight with levelled hunters (the test hunters are level 1 with blows weighed down so they survive, and the dwarfs were cut down from one point of health), so the balance of the numbers is untested.
+- Known limits: the gates are held by each client from the server's monster states, like the cove's wards; the server does not stop a modified client walking through one. The stance correction that settles a dwarf into a crouch is applied only to the Slagmaster and the King; the Ironbreakers and Arbalests stand a little straighter. In the fissures wind-up the King holds his hammer head-up. The boulder only comes when a hunter is more than 9.5 away as his cooldown ends, so melee parties will rarely see it. The Deeps, the Sewers and the Deep Mine have the close arrival-to-gate spacing the delve had (camera behind the exit gate on arrival); not changed here.
+- Deploy needs when released: Pages (client) and a World 1 Render deploy (`server/*` and shared `src/data` changed). No migration, no edge function change.
+- Commit c41ff7bf, PR #750. Opened against the Sunless Court's branch first; the repository's PR checks only run for PRs into `main`, so its base was changed to `main` (the diff shows #749's commits too until #749 is merged).
+- PR checks on c52a1d95: `test-and-build`, `verify` and `verify-xp-persistence` success; Supabase Preview skipped (no migration).
+- Not merged or deployed.
+
+## 2026-12-22 — Release: the Sunless Court (#749) and the Blackrock Delve (#750)
+
+- Merged at the owner's word ("Merge and publish and deploy if need be all updates"): #749 first (squash 067fd768), then #750 (squash a1d33f49). Main had not moved since either branch was made. After #749 was squashed, main was merged into #750's branch with its file tree unchanged from the head already checked (`npm test` 2450 pass, 0 fail; `npm run build` ok; smoke ok), and its PR checks were run again: `test-and-build` and `verify` success, Supabase Preview skipped.
+- "Build and publish GitHub Pages": success on 067fd768 and on a1d33f49. The scripts served at monstergate.online/play/ name the Sundered Door, the Blackrock Delve, the Dark Dwarf King, the Sunless Court and Prince Noctyr.
+- "World 1 production verification": success on 067fd768 and on a1d33f49.
+- Deploys: World 1 on Render (`dep-dckvlks0916s73c7f2ig`, needed for `server/` and shared `src/data`), once, for both: live; `/healthz` reports build `a1d33f495484`. 0 players were online before and after. No migration and no Supabase edge function changed.
+- Not checked on the live game: a walk through either gate, phones, a real GPU, the balance of the fights with levelled hunters.
+- Still open, not part of this release: PR #727 (six Dark Elf and Dark Dwarf enemies for Casindora, from another session).
+
 ## 2026-12-20 — Casindora raiders, PR #727
 - Tested da889cf018c531b32116daf674ce1872e0e7e2ef. Added melee and ranged enemies to Ashfang, Emberjaw and Sandtusk. Existing posts, material rewards and server authority retained.
 - Local production build, 107 client tests available in the checkout, 8 server orc tests, two-client smoke, WebGL preview, movement, roll, attack and village quest passed. Full GitHub checks pending at handoff. No production deploy.
@@ -6194,3 +6415,11 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 ## 2026-12-20 22:40 UTC — Casindora camp guards, PR #727
 - Added level 8 Dark Elf Mage at Emberjaw and level 8 Dark Dwarf Warrior at Ashfang and Sandtusk. Solo adds one guard to the six existing posts. World 1 reuses the second warrior post and its sampled patrol. Included drops, quests, bestiary and ledger. No migrations.
 - Compared with the Orc Scout in WebGL and checked windups. Production build, 119 available tests including ranged dodges, server smoke and High graphics guest walk, evade, attack and Mira quest step 0 to 1 passed. Review the added solo guard for encounter balance before release. PR branch only.
+
+## 2026-12-22 05:06 UTC — PR #727 reviewed and brought up to date with main
+- Merged main (Pirate Cove, Sunless Court, Blackrock Delve). The World 1 ranged line keeps the warlock, gunner, hexer and arbalest and the raiders' mage, cannoneer and hunter.
+- Fixes from the review: the mage's bolt and the cannonball now tumble in flight like the other bolts; the Dark Dwarf Warrior keeps the same distance from its neighbours as the Orc Warrior; the ash-camp quest says "dark dwarfs" as the rest of the game does; the post notes name the raiders. Patrol routes regenerated against current land: same routes, new order in the file. The two Emberjaw posts without routes had none on main either.
+- Verified: `npm run build`; client tests 2144 passed, 0 failed; server tests 310 passed, 0 failed; persistence tests 62 passed, 0 failed; `node server/scripts/smoke.mjs` ok.
+- Two hunters on a local World 1 at Ashfang, Emberjaw and Sandtusk (`agent-logs/casindora-dark-raiders/world1.mjs`, results in `world1.json`): eight enemies per camp on both screens, at most 0.43 apart while walking, none drawn by one browser alone, every raider's windup, stroke, shot and fall on both, no refused messages. Pictures in the same folder; `lineup.mjs` draws the raiders beside the Court's and the Delve's people.
+- For the owner: the PR adds an "Enemy art direction" rule to AGENTS.md. The raiders are taller and more finely modelled than the dark elves and dark dwarfs of the two instances. Four of five Orc Scout posts and one of two Orc Warrior posts per camp change hands, so fewer Orc Scout and Orc Warrior drops in Casindora.
+- To release: World 1 (server and shared data) and the admin edge function (creature names in `_shared/ledger.js`). No migration. Not merged or published.

@@ -1,0 +1,46 @@
+{
+ "gate": {
+  "x": -381.5,
+  "z": 347.4,
+  "yaw": 0.6
+ },
+ "landing": {
+  "x": -379.58,
+  "z": 350.21
+ },
+ "rock": {
+  "x": -390,
+  "z": 335,
+  "r": 23,
+  "h": 24,
+  "mouth": {
+   "half": 7.5,
+   "back": 6,
+   "floor": 1.2,
+   "roof": 12.5,
+   "flare": 0.5,
+   "inset": 8,
+   "dry": 5.6
+  }
+ },
+ "walk": {
+  "cells": 13315,
+  "road": true,
+  "highestOnRock": 4,
+  "behindGate": 0,
+  "threshold": true,
+  "wet": 0,
+  "startFree": true,
+  "startY": 1,
+  "highestAt": [
+   -363.5,
+   339.5
+  ],
+  "gateY": 1,
+  "dark": true,
+  "crown": 24.5,
+  "cleared": 56
+ },
+ "errors": [],
+ "problems": []
+}

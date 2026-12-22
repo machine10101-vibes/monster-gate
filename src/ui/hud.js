@@ -143,6 +143,24 @@ function caveMapLabels(cave) {
       { name: 'The Primeval Basin', x: cave.origin.x + cave.w / 2, z: cave.origin.z + cave.d * 0.9, city: true },
     ];
   }
+  if (cave.kind === 'piratecove') {
+    return [
+      { name: 'Captain Blacktide, the Pirate King', x: cave.nest.x, z: cave.nest.z - 3 },
+      { name: 'Blacktide Cove', x: cave.origin.x + cave.w / 2, z: cave.origin.z + cave.d * 0.9, city: true },
+    ];
+  }
+  if (cave.kind === 'blackdelve') {
+    return [
+      { name: 'Black Rock, the Dark Dwarf King', x: cave.nest.x, z: cave.nest.z - 3 },
+      ...(cave.rooms || []).filter((r) => r.r > 8).map((r) => ({ name: r.name, x: r.x, z: r.z })),
+    ];
+  }
+  if (cave.kind === 'sunlesscourt') {
+    return [
+      { name: 'Prince Noctyr, the Dark Prince', x: cave.nest.x, z: cave.nest.z - 3 },
+      { name: 'The Sunless Court', x: cave.origin.x + cave.w / 2, z: cave.origin.z + cave.d * 0.9, city: true },
+    ];
+  }
   if (cave.kind === 'budge') {
     return [
       { name: 'Giant Budge Dragon', x: cave.nest.x, z: cave.nest.z - 3 },
@@ -1296,14 +1314,17 @@ export class HUD {
       title.textContent = "Lira's Alchemy";
       const paint = () => {
         body.innerHTML = '';
+        const shop = document.createElement('div');
+        shop.className = 'alc-shop';
+        body.appendChild(shop);
         const intro = document.createElement('p');
         intro.className = 'alc-intro';
         intro.innerHTML = '<b>Lira the Alchemist</b>Healing draughts for the cuts, spirit philters for the bolt. Gold on the counter.';
-        body.appendChild(intro);
+        shop.appendChild(intro);
         const gold = document.createElement('p');
         gold.className = 'alc-gold';
         gold.textContent = `Your gold: ${game.gold}`;
-        body.appendChild(gold);
+        shop.appendChild(gold);
         // The hotbar potions first, then the larger health potions that live in the bag.
         const hot = game.items.filter((it) => POTION_SHOP[it.id] && !POTION_SHOP[it.id].good);
         const wares = [
@@ -1336,7 +1357,7 @@ export class HUD {
             if (game.buyPotion(it.id)) paint();
           };
           row.appendChild(b);
-          body.appendChild(row);
+          shop.appendChild(row);
         }
       };
       paint();

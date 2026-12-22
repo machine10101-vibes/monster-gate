@@ -1,0 +1,544 @@
+{
+ "serverMonsters": 26,
+ "steps": [
+  {
+   "name": "at-gate",
+   "ann": {
+    "x": -379.58,
+    "z": 350.21,
+    "zone": "Shellbeach"
+   },
+   "bea": {
+    "x": -378.08,
+    "z": 351.71
+   }
+  },
+  {
+   "name": "entered-Anncove",
+   "client": {
+    "realm": "cave",
+    "x": 2245,
+    "z": 1420
+   },
+   "server": {
+    "x": 2245,
+    "z": 1420,
+    "zone": "cave"
+   },
+   "errs": []
+  },
+  {
+   "name": "entered-Beacove",
+   "client": {
+    "realm": "cave",
+    "x": 2245,
+    "z": 1420
+   },
+   "server": {
+    "x": 2245,
+    "z": 1420,
+    "zone": "cave"
+   },
+   "errs": []
+  },
+  {
+   "name": "crew",
+   "ann": {
+    "corsair": 9,
+    "gunner": 5
+   },
+   "bea": {
+    "corsair": 9,
+    "gunner": 5
+   },
+   "serverSendsEach": [
+    14,
+    14
+   ],
+   "inTheCove": {
+    "corsair": 9,
+    "gunner": 8,
+    "drownedpirate": 7,
+    "firstmate": 1,
+    "pirateking": 1
+   }
+  },
+  {
+   "name": "crew-apart",
+   "maxMetres": 0
+  },
+  {
+   "name": "wards-on-arrival",
+   "ward": "The Powder Store",
+   "server": {
+    "standing": 5
+   },
+   "ann": {
+    "crew": 1,
+    "shut": true,
+    "left": 5,
+    "drawn": 1
+   },
+   "bea": {
+    "crew": 1,
+    "shut": true,
+    "left": 5,
+    "drawn": 1
+   }
+  },
+  {
+   "name": "wards-all",
+   "ann": [
+    "1:shut",
+    "2:shut",
+    "3:shut",
+    "4:shut"
+   ],
+   "bea": [
+    "1:shut",
+    "2:shut",
+    "3:shut",
+    "4:shut"
+   ]
+  },
+  {
+   "name": "ward-holds",
+   "screen": -0.7,
+   "server": -0.7
+  },
+  {
+   "name": "corsair-strokes",
+   "id": "covecorsair_0",
+   "ann": [
+    "idle",
+    "windS",
+    "strikeS",
+    "recover"
+   ],
+   "bea": [
+    "windS",
+    "strikeS",
+    "recover",
+    "chase"
+   ]
+  },
+  {
+   "name": "gunner-shots",
+   "id": "covegunner_3",
+   "ann": [
+    "chase",
+    "windP",
+    "strikeP",
+    "recover"
+   ],
+   "bea": [
+    "windP",
+    "strikeP",
+    "recover",
+    "chase"
+   ],
+   "ballsDrawn": [
+    14,
+    14
+   ],
+   "landedOnAnn": 14,
+   "gap": 7
+  },
+  {
+   "name": "ward-one-left",
+   "ward": "The Powder Store",
+   "server": {
+    "standing": 1
+   },
+   "ann": {
+    "crew": 1,
+    "shut": true,
+    "left": 1,
+    "drawn": 1
+   },
+   "bea": {
+    "crew": 1,
+    "shut": true,
+    "left": 1,
+    "drawn": 1
+   }
+  },
+  {
+   "name": "ward-fallen",
+   "ward": "The Powder Store",
+   "server": {
+    "standing": 0
+   },
+   "ann": {
+    "crew": 1,
+    "shut": false,
+    "left": 0,
+    "drawn": 0.28
+   },
+   "bea": {
+    "crew": 1,
+    "shut": false,
+    "left": 0,
+    "drawn": 0.28
+   }
+  },
+  {
+   "name": "ward-passed",
+   "ann": {
+    "screen": 2,
+    "server": 2
+   },
+   "bea": {
+    "screen": 2,
+    "server": 2
+   }
+  },
+  {
+   "name": "ward-2-before",
+   "ward": "The Crew's Quarters",
+   "server": {
+    "standing": 6
+   },
+   "ann": {
+    "crew": 2,
+    "shut": true,
+    "left": 6,
+    "drawn": 1
+   },
+   "bea": {
+    "crew": 2,
+    "shut": true,
+    "left": 6,
+    "drawn": 1
+   }
+  },
+  {
+   "name": "ward-2-fallen",
+   "ward": "The Crew's Quarters",
+   "server": {
+    "standing": 0
+   },
+   "ann": {
+    "crew": 2,
+    "shut": false,
+    "left": 0,
+    "drawn": 0.35
+   },
+   "bea": {
+    "crew": 2,
+    "shut": false,
+    "left": 0,
+    "drawn": 0.35
+   }
+  },
+  {
+   "name": "ward-2-passed",
+   "heldBefore": {
+    "screen": -0.7,
+    "server": -0.7
+   },
+   "ann": {
+    "screen": 2,
+    "server": 2
+   },
+   "bea": {
+    "screen": 2,
+    "server": 2
+   }
+  },
+  {
+   "name": "ward-3-before",
+   "ward": "The Hoard",
+   "server": {
+    "standing": 6
+   },
+   "ann": {
+    "crew": 3,
+    "shut": true,
+    "left": 6,
+    "drawn": 1
+   },
+   "bea": {
+    "crew": 3,
+    "shut": true,
+    "left": 6,
+    "drawn": 1
+   }
+  },
+  {
+   "name": "ward-3-fallen",
+   "ward": "The Hoard",
+   "server": {
+    "standing": 0
+   },
+   "ann": {
+    "crew": 3,
+    "shut": false,
+    "left": 0,
+    "drawn": 0.2
+   },
+   "bea": {
+    "crew": 3,
+    "shut": false,
+    "left": 0,
+    "drawn": 0.12
+   }
+  },
+  {
+   "name": "ward-3-passed",
+   "heldBefore": {
+    "screen": -0.7,
+    "server": -0.7
+   },
+   "ann": {
+    "screen": 2,
+    "server": 2
+   },
+   "bea": {
+    "screen": 2,
+    "server": 2
+   }
+  },
+  {
+   "name": "deckhand-strokes",
+   "id": "covedrownedpirate_17",
+   "ann": [
+    "windG",
+    "strikeG",
+    "recover",
+    "chase"
+   ],
+   "bea": [
+    "windG",
+    "strikeG",
+    "recover"
+   ]
+  },
+  {
+   "name": "gangway-before",
+   "ward": "The gangway",
+   "server": {
+    "standing": 3
+   },
+   "ann": {
+    "crew": 4,
+    "shut": true,
+    "left": 3,
+    "drawn": 1
+   },
+   "bea": {
+    "crew": 4,
+    "shut": true,
+    "left": 3,
+    "drawn": 1
+   }
+  },
+  {
+   "name": "firstmate-strokes",
+   "id": "covefirstmate_22",
+   "ann": [
+    "recover",
+    "chase",
+    "windO",
+    "strikeO"
+   ],
+   "bea": [
+    "chase",
+    "windO",
+    "recover",
+    "strikeO"
+   ],
+   "heldBefore": {
+    "screen": -1.01,
+    "server": -1
+   }
+  },
+  {
+   "name": "gangway-fallen",
+   "ward": "The gangway",
+   "server": {
+    "standing": 0
+   },
+   "ann": {
+    "crew": 4,
+    "shut": false,
+    "left": 0,
+    "drawn": 0.31
+   },
+   "bea": {
+    "crew": 4,
+    "shut": false,
+    "left": 0,
+    "drawn": 0.35
+   }
+  },
+  {
+   "name": "king-server",
+   "attacks": [
+    "cleavewind",
+    "sweepwind",
+    "cleavewind",
+    "sweepwind",
+    "powderwind",
+    "sweepwind",
+    "cleavewind",
+    "powderwind",
+    "boardwind",
+    "powderwind",
+    "boardwind",
+    "shotwind"
+   ]
+  },
+  {
+   "name": "king-told",
+   "ann": [
+    "cleavewind",
+    "sweepwind",
+    "cleavewind",
+    "sweepwind",
+    "powderwind",
+    "sweepwind",
+    "cleavewind",
+    "powderwind",
+    "boardwind",
+    "powderwind",
+    "boardwind",
+    "shotwind"
+   ],
+   "bea": [
+    "cleavewind",
+    "sweepwind",
+    "cleavewind",
+    "sweepwind",
+    "powderwind",
+    "sweepwind",
+    "cleavewind",
+    "powderwind",
+    "boardwind",
+    "powderwind",
+    "boardwind",
+    "shotwind"
+   ]
+  },
+  {
+   "name": "king-played",
+   "ann": [
+    "cleavewind",
+    "sweepwind",
+    "cleavewind",
+    "sweepwind",
+    "powderwind",
+    "sweepwind",
+    "cleavewind",
+    "powderwind",
+    "boardwind",
+    "powderwind",
+    "boardwind",
+    "shotwind"
+   ],
+   "bea": [
+    "cleavewind",
+    "sweepwind",
+    "cleavewind",
+    "sweepwind",
+    "powderwind",
+    "sweepwind",
+    "cleavewind",
+    "powderwind",
+    "boardwind",
+    "powderwind",
+    "boardwind",
+    "shotwind"
+   ]
+  },
+  {
+   "name": "king-place",
+   "ann": {
+    "x": 2245.5,
+    "y": 5,
+    "z": 1240.5
+   },
+   "bea": {
+    "x": 2245.5,
+    "y": 5,
+    "z": 1240.5
+   },
+   "server": {
+    "x": 2245.5,
+    "y": 5,
+    "z": 1240.5
+   },
+   "deckY": 5
+  },
+  {
+   "name": "king-picture",
+   "server": "shotwind",
+   "ann": "shotwind",
+   "bea": "recover"
+  },
+  {
+   "name": "crew-returns",
+   "stoodBefore": 5,
+   "standNow": 5,
+   "of": 5
+  },
+  {
+   "name": "ward-stands-again",
+   "ward": "The Powder Store",
+   "server": {
+    "standing": 5
+   },
+   "ann": {
+    "crew": 1,
+    "shut": true,
+    "left": 5,
+    "drawn": 1
+   },
+   "bea": {
+    "crew": 1,
+    "shut": true,
+    "left": 5,
+    "drawn": 1
+   }
+  },
+  {
+   "name": "ward-one-way",
+   "walkedOutTo": -2.5,
+   "turnedBack": {
+    "screen": -0.7,
+    "server": -0.7
+   }
+  },
+  {
+   "name": "left",
+   "client": {
+    "realm": "over",
+    "x": -379.6,
+    "z": 350.2,
+    "area": ""
+   },
+   "server": {
+    "x": -379.6,
+    "z": 350.2,
+    "zone": "Shellbeach"
+   },
+   "errs": []
+  },
+  {
+   "name": "blows-landed",
+   "Beacove<-gunner": 9,
+   "Anncove<-corsair": 61,
+   "Anncove<-gunner": 66,
+   "Anncove<-drownedpirate": 92,
+   "Anncove<-firstmate": 26,
+   "Beacove<-pirateking": 11,
+   "Anncove<-pirateking": 14,
+   "Beacove<-drownedpirate": 16
+  }
+ ],
+ "problems": [],
+ "logs": {
+  "ann": [],
+  "bea": []
+ }
+}

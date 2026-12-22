@@ -323,6 +323,12 @@ const STYLES = {
   cannonball: { core: 0x332b2b, c1: 0xff8924, size: 1.8, trail: [0xe88037, 0.38, 0.24], sparks: FIRE, rate: 32, smoke: true, smokeCol: 0x483833, light: 0xff8424, coreSize: 0.4 },
   moonbolt: { core: 0xffedff, c1: 0xcc84ff, size: 2.4, trail: [0x8d45ea, 0.46, 0.34], sparks: [0xcc84ff, 0xffedff], rate: 46, light: 0xc584ff, coreSize: 0.34 },
   felbolt: { core: 0xdcffb4, c1: 0x5ee82c, size: 2.4, trail: [0x3cc624, 0.5, 0.34], sparks: FEL, rate: 58, smoke: true, smokeCol: 0x1c2a14, light: 0x5ee82c, coreSize: 0.34 },
+  // A Blacktide Gunner's pistol ball: a hot bead of lead trailing powder smoke.
+  pistolshot: { core: 0xfff4d0, c1: 0xffb040, size: 1.3, trail: [0xc8c8d0, 0.34, 0.3], sparks: [0xfff0c0, 0xffb040, 0xffffff], rate: 46, smoke: true, smokeCol: 0x5a5a62, coreSize: 0.18 },
+  // A Sunless Hexer's bolt: a knot of shadow in a shell of violet light, trailing dark smoke.
+  // The Blackrock Arbalest's quarrel: a streak of iron with a forge-hot head.
+  ironbolt: { core: 0xffe8b0, c1: 0xff7a1a, size: 1.2, trail: [0x86888e, 0.42, 0.22], sparks: [0xffe8b0, 0xff7a1a, 0xffffff], rate: 40, coreSize: 0.16 },
+  hexbolt: { core: 0xf0e4ff, c1: 0xb06aff, size: 2.2, trail: [0x7e34cc, 0.5, 0.34], sparks: [0xe2c4ff, 0xb06aff, 0x6a2ad8], rate: 56, smoke: true, smokeCol: 0x1a0e2a, light: 0xb06aff, coreSize: 0.3 },
   // Velthra's staff and wand: a lobbed bead of glowing amber sap trailing pollen.
   sapbolt: { core: 0xfff6c8, c1: 0xffa21e, size: 2.5, trail: [0xffc23a, 0.6, 0.32], sparks: SAP, rate: 64, light: 0xffb02a, coreSize: 0.38 },
   // Quagmaw's staff and wand: a drifting will-o'-wisp of marsh-gas light that leads its way to the foe.
@@ -582,6 +588,22 @@ export function endProjectile(game, p, ground) {
       vfx.sparks(x, y, z, FEL, 14, 5, 0.08, 0.45, 4);
       vfx.ring(x, y, z, { axis: 'cam', color: 0x86ff4e, r0: 0.1, r1: 1, life: 0.24, thick: 0.12 });
       if (ground) vfx.scorch(x, z, 0.8, 0x0c1408, 0.4, 3);
+      break;
+    case 'hexbolt':
+      vfx.glow(x, y, z, 0xf0e4ff, 1.2, 0.14, { grow: 0.5 });
+      vfx.glow(x, y, z, 0x7e34cc, 2.1, 0.3, { grow: 0.45, gain: 0.65 });
+      vfx.sparks(x, y, z, [0xe2c4ff, 0xb06aff, 0x6a2ad8], 12, 5, 0.08, 0.45, 2);
+      vfx.ring(x, y, z, { axis: 'cam', color: 0xb06aff, r0: 0.1, r1: 1, life: 0.24, thick: 0.12 });
+      break;
+    case 'ironbolt':
+      vfx.glow(x, y, z, 0xffe8b0, 0.8, 0.1, { grow: 0.4 });
+      vfx.sparks(x, y, z, [0xffe8b0, 0xff7a1a, 0x86888e], 9, 5, 0.07, 0.32, 9);
+      if (ground) game.fx.dust(x, Math.max(y, 0), z, 4, 1, 0x3c3844);
+      break;
+    case 'pistolshot':
+      vfx.glow(x, y, z, 0xfff4d0, 0.9, 0.1, { grow: 0.4 });
+      vfx.sparks(x, y, z, [0xfff0c0, 0xffb040, 0xffffff], 8, 5, 0.07, 0.3, 9);
+      if (ground) game.fx.dust(x, Math.max(y, 0), z, 4, 1, 0x8a8a92);
       break;
     case 'wickerbolt':
       vfx.glow(x, y, z, 0xfff2c0, 1.2, 0.14, { grow: 0.5 });

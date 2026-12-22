@@ -136,7 +136,7 @@ export const ROAD_QUESTS = [
         journal: 'Merrow says to bring my own water and not stand downwind of the mountain. The king pays the passage. He pays the jokes.' },
       { id: 'ashfang', kind: 'visit', spot: 'ashfang-camp', objective: 'Reach Ashfang Camp in the ash country',
         journal: 'Ashfang is stakes and hides and a fire that never quite catches. The ash falls like slow snow and does not melt.' },
-      { id: 'scouts', kind: 'kill', types: ['orcscout', 'darkelfscout', 'darkdwarfcannoneer', 'darkelfrogue', 'darkdwarfhunter', 'darkelfmage', 'darkdwarfwarrior'], count: 8, objective: 'Defeat 8 Orc Scouts, dark elves or dark dwarves in the ash camps',
+      { id: 'scouts', kind: 'kill', types: ['orcscout', 'darkelfscout', 'darkdwarfcannoneer', 'darkelfrogue', 'darkdwarfhunter', 'darkelfmage', 'darkdwarfwarrior'], count: 8, objective: 'Defeat 8 Orc Scouts, dark elves or dark dwarfs in the ash camps',
         journal: 'Eight raiders between the camps, moving like people who expect the road to be theirs. It is less theirs now.' },
       { id: 'emberjaw', kind: 'visit', spot: 'emberjaw-camp', objective: 'Walk on to Emberjaw Camp',
         journal: 'Emberjaw is built closer to the heat. The ground is warm through my boots. Someone has been cooking, and not well.' },

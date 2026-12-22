@@ -29,6 +29,9 @@ import { SKYREND_DEN, inSkyrendDen } from '../src/data/skyrendDen.js';
 import { QUAGMAW_DEN, inQuagmawDen } from '../src/data/quagmawDen.js';
 import { GRIMTHRESH_DEN, inGrimthreshDen } from '../src/data/grimthreshDen.js';
 import { SOBEKAR_DEN, inSobekarDen } from '../src/data/sobekarDen.js';
+import { PIRATE_COVE, coveGuardId, inPirateCove, pirateCoveFloorAt } from '../src/data/pirateCove.js';
+import { SUNLESS_COURT, courtGuardId, inSunlessCourt, sunlessCourtFloorAt } from '../src/data/sunlessCourt.js';
+import { DELVE_CREW_RESPAWN } from '../src/data/blackRock.js';
 import { TIDE_DEN, inTideDen, tideGuardPosts } from '../src/data/tideDen.js';
 import { darksycleFloorAt, darksycleGuardPosts } from '../src/data/darksycleDen.js';
 import { CAS_DENS, inCasDen, casDenFloor, denPosts, deepMineOres } from '../src/data/casindoraDens.js';
@@ -123,6 +126,21 @@ export const STATS = {
   // The Primeval Basin, through the Monster Gate by the Tyrant Rex's ground in the Southmead jungle.
   sickleraptor: { name: 'Sickleclaw Raptor', level: 55, hp: 420, dmg: 6, speed: 5.0, aggro: 15, respawn: 45 },
   sobekar: { name: 'Sobekar, the River King', level: 120, hp: 2800, dmg: 12, speed: 3.0, aggro: 32, respawn: 120 },
+  // Blacktide Cove, through the Monster Gate in the cave mouth of Blacktide Rock on the Shellbeach coast.
+  corsair: { name: 'Blacktide Corsair', level: 60, hp: 440, dmg: 6, speed: 3.6, aggro: 15, respawn: PIRATE_COVE.crewRespawn },
+  gunner: { name: 'Blacktide Gunner', level: 62, hp: 360, dmg: 7, speed: 3.3, aggro: 16, respawn: PIRATE_COVE.crewRespawn },
+  drownedpirate: { name: 'Drowned Deckhand', level: 70, hp: 520, dmg: 7, speed: 3.3, aggro: 15, respawn: PIRATE_COVE.crewRespawn },
+  firstmate: { name: 'First Mate Ironjaw', level: 95, hp: 1500, dmg: 10, speed: 3.4, aggro: 17, respawn: PIRATE_COVE.crewRespawn },
+  pirateking: { name: 'Captain Blacktide, the Pirate King', level: 140, hp: 3200, dmg: 13, speed: 3.2, aggro: 30, respawn: 120 },
+  darkelfblade: { name: 'Sunless Blade', level: 68, hp: 480, dmg: 7, speed: 3.7, aggro: 15, respawn: SUNLESS_COURT.crewRespawn },
+  darkelfhexer: { name: 'Sunless Hexer', level: 70, hp: 390, dmg: 8, speed: 3.3, aggro: 16, respawn: SUNLESS_COURT.crewRespawn },
+  shadowguard: { name: 'Vael, the Shadowguard', level: 105, hp: 1700, dmg: 11, speed: 3.5, aggro: 17, respawn: SUNLESS_COURT.crewRespawn },
+  darkprince: { name: 'Prince Noctyr, the Dark Prince', level: 160, hp: 3600, dmg: 14, speed: 3.4, aggro: 30, respawn: 120 },
+  // The Blackrock Delve, through the Sundered Door in the cliff beside the King's Road below Durnhal Hold.
+  darkdwarfaxe: { name: 'Blackrock Ironbreaker', level: 72, hp: 560, dmg: 8, speed: 3.2, aggro: 15, respawn: DELVE_CREW_RESPAWN },
+  darkdwarfbolt: { name: 'Blackrock Arbalest', level: 74, hp: 420, dmg: 9, speed: 3.0, aggro: 16, respawn: DELVE_CREW_RESPAWN },
+  slagmaster: { name: 'Gorrim, the Slagmaster', level: 115, hp: 1900, dmg: 12, speed: 3.1, aggro: 17, respawn: DELVE_CREW_RESPAWN },
+  blackrockking: { name: 'Black Rock, the Dark Dwarf King', level: 180, hp: 4000, dmg: 15, speed: 3.0, aggro: 30, respawn: 120 },
 };
 
 /** Rocks whose wait is a range: World 1 picks from `respawn` to this many seconds each time one is mined (dragonite 3-5 min). */
@@ -163,7 +181,7 @@ function keepPosts(tx, tz, localCx, localCz, theta) {
 export function zoneAt(x, z, realm) {
   if (inFishingCharter(x, z)) return 'cave';
   if (realm === 'rift' || (x >= 1600 && x < 1636 && z >= 800 && z < 836)) return 'rift';
-  if (realm === 'cave' || (x >= 800 && x < 840 && z >= 800 && z < 832) || inVolcanoDen(x, z) || inIceDen(x, z) || inBudgeNest(x, z) || inVarkarnDen(x, z) || inMorrowDen(x, z) || inBellwardenDen(x, z) || inVelthraDen(x, z) || inSkyrendDen(x, z) || inQuagmawDen(x, z) || inGrimthreshDen(x, z) || inSobekarDen(x, z) || inTideDen(x, z) || inKeep(x, z) || Object.values(CAS_DENS).some((d) => inCasDen(d, x, z))) return 'cave';
+  if (realm === 'cave' || (x >= 800 && x < 840 && z >= 800 && z < 832) || inVolcanoDen(x, z) || inIceDen(x, z) || inBudgeNest(x, z) || inVarkarnDen(x, z) || inMorrowDen(x, z) || inBellwardenDen(x, z) || inVelthraDen(x, z) || inSkyrendDen(x, z) || inQuagmawDen(x, z) || inGrimthreshDen(x, z) || inSobekarDen(x, z) || inPirateCove(x, z) || inSunlessCourt(x, z) || inTideDen(x, z) || inKeep(x, z) || Object.values(CAS_DENS).some((d) => inCasDen(d, x, z))) return 'cave';
   // Falenstine is open world: its streets are one zone, not a den.
   if (inRegion(x, z)) return 'Falenstine';
   const tx = STARTER_TX + Math.floor(Number(x) / TILE_SIZE);
@@ -277,6 +295,8 @@ const DEN_PLACES = [
   ['quagmaw', inQuagmawDen],
   ['grimthresh', inGrimthreshDen],
   ['sobekar', inSobekarDen],
+  ['piratecove', inPirateCove],
+  ['sunlesscourt', inSunlessCourt],
   ['tide', inTideDen],
 ];
 
@@ -460,6 +480,24 @@ export function createMonsters() {
   // Sobekar, the River King, lies in the flooded floor of the Primeval Basin; Sickleclaw Raptors nest along the gorge to him.
   SOBEKAR_DEN.guards.forEach(([x, z], i) => list.push(monster(`sickleraptor_${i}`, 'sickleraptor', x, z, SOBEKAR_DEN.floor, 'cave')));
   list.push(monster('sobekar_0', 'sobekar', SOBEKAR_DEN.nest.x, SOBEKAR_DEN.nest.z, SOBEKAR_DEN.floor, 'cave'));
+  // Captain Blacktide, the Pirate King, holds the deck of his wrecked flagship at the end of Blacktide Cove. Three
+  // caves of corsairs and gunners lie before him, the drowned walk the shallows round the wreck, and the First Mate
+  // holds the gangway. A crew (the guards of one cave, or of the gangway) falls and returns together.
+  PIRATE_COVE.guards.forEach(([type, x, z, crew], i) => {
+    const m = monster(coveGuardId(i), type, x, z, pirateCoveFloorAt(x, z) ?? PIRATE_COVE.floor, 'cave');
+    if (crew) m.crew = `cove${crew}`;
+    list.push(m);
+  });
+  list.push(monster('pirateking_0', 'pirateking', PIRATE_COVE.nest.x, PIRATE_COVE.nest.z, PIRATE_COVE.deck.y, 'cave'));
+  // Prince Noctyr, the Dark Prince, holds the Sunless Throne at the end of the Sunless Court, under the sea off
+  // Vinecrest. Three halls of dark elves lie before him, and Vael the Shadowguard holds the last. A crew (the guards
+  // of one hall) falls and returns together.
+  SUNLESS_COURT.guards.forEach(([type, x, z, crew], i) => {
+    const m = monster(courtGuardId(i), type, x, z, sunlessCourtFloorAt(x, z) ?? SUNLESS_COURT.floor, 'cave');
+    if (crew) m.crew = `court${crew}`;
+    list.push(m);
+  });
+  list.push(monster('darkprince_0', 'darkprince', SUNLESS_COURT.nest.x, SUNLESS_COURT.nest.z, SUNLESS_COURT.floor, 'cave'));
   // Grandiose swims the pool at the end of the Drowned Grotto.
   // Shellscuttlers hold the trail to him.
   tideGuardPosts().forEach(([x, z], i) => list.push(monster(`tidescuttler_${i}`, 'shellscuttler', x, z, TIDE_DEN.floor, 'cave')));
@@ -468,9 +506,14 @@ export function createMonsters() {
   for (const [region, posts] of Object.entries(OVERWORLD_POSTS)) {
     posts.forEach(([type, x, z, y], i) => list.push(monster(`wild_${region}_${type}_${i}`, type, x, z, y, zoneAt(x, z))));
   }
-  // Casindora's instances: the Durnhal Deeps, the Falenstine Sewers and the Copperhold Deep Mine (src/data/casindoraDens.js).
+  // Casindora's instances: the Durnhal Deeps, the Falenstine Sewers, the Copperhold Deep Mine and the Blackrock
+  // Delve (src/data/casindoraDens.js). Where a den groups its posts, a group falls and returns together.
   for (const den of Object.values(CAS_DENS)) {
-    denPosts(den).forEach((p, i) => list.push(monster(`${den.kind}_${p.type}_${i}`, p.type, p.x, p.z, casDenFloor(den, p.x, p.z), 'cave')));
+    denPosts(den).forEach((p, i) => {
+      const m = monster(`${den.kind}_${p.type}_${i}`, p.type, p.x, p.z, casDenFloor(den, p.x, p.z), 'cave');
+      if (p.crew) m.crew = `${den.kind}${p.crew}`;
+      list.push(m);
+    });
   }
   for (const m of list) withRoam(m);
   return list;

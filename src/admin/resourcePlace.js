@@ -44,7 +44,7 @@ export async function loadCasWater() {
 
 /** The world's dens, halls and arenas: each has its own floor (src/world/world.js heightAt). */
 const AREA_KEYS = ['colosseum', 'rift', 'cave', 'volcano', 'iceDen', 'budgeNest', 'varkarnDen', 'morrowDen', 'bellwardenDen', 'velthraDen',
-  'skyrendDen', 'quagmawDen', 'grimthreshDen', 'sobekarDen', 'tideDen', 'fishingCharter', 'falenstineKeep'];
+  'skyrendDen', 'quagmawDen', 'grimthreshDen', 'sobekarDen', 'pirateCove', 'sunlessCourt', 'tideDen', 'fishingCharter', 'falenstineKeep'];
 
 /** The highest ground a monster post stands on in solo play (src/entities/monsters.js STAND_MAX_H). */
 export const GROUND_HIGH = 8.5;

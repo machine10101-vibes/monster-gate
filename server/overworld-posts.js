@@ -5,6 +5,7 @@
  * The demons stand at the end of the volcanic tiles' lists: Lesser Demons at Cinderfall and Cinderdeep, Greater Demons in the Ashen Caldera and Cinderdeep.
  * A Grizzly Bear stands alone at the end of each forest tile's list, well away from the wolf packs (a new post goes last: a post's id is its place in the list).
  * The Orc Warriors and Orc Warlocks stand at the end of the orc camps' lists, among the scouts (Brookside, Ashfang, Emberjaw, Sandtusk).
+ * In the three Casindora camps the dark raiders hold four of the scouts' posts and one warrior's: a Dark Elf Mage at Emberjaw, a Dark Dwarf Warrior at Ashfang and Sandtusk.
  */
 export const OVERWORLD_POSTS = {
   "harefield": [["boar",-64,-94.7,4],["boar",-86,-79,3.5],["boar",-70.5,-130.6,3],["slime",-35.3,-91.4,3],["slime",-50.3,-80.7,3.5]],

@@ -17,7 +17,9 @@ export function areaIsolated(zone) {
   return name === 'cave' || name === 'rift' || name.startsWith('colosseum');
 }
 /** Monsters that keep their attack through a hit (solo: Monster.takeHit heavy types). */
-const HEAVY = new Set(['budgedragon', 'giantbudgedragon', 'varkarn', 'tuskbeetle', 'morrowgaunt', 'gloamhound', 'bellwarden', 'shellscuttler', 'velthra', 'thornling', 'skyrend', 'stormfledgling', 'quagmaw', 'bogling', 'grimthresh', 'strawling', 'sobekar', 'sickleraptor', 'lavabudgedragon', 'darksycledragon', 'volcanum', 'snowyeti', 'yetiking', 'giantsnowwolf', 'demonknight', 'holyknight', 'keepwarden', 'trex', 'sandworm']);
+/** How long the fallen of a crew wait for a fight that was abandoned before they return anyway. */
+const CREW_STALE_MS = 240000;
+const HEAVY = new Set(['budgedragon', 'giantbudgedragon', 'varkarn', 'tuskbeetle', 'morrowgaunt', 'gloamhound', 'bellwarden', 'shellscuttler', 'velthra', 'thornling', 'skyrend', 'stormfledgling', 'quagmaw', 'bogling', 'grimthresh', 'strawling', 'sobekar', 'sickleraptor', 'pirateking', 'drownedpirate', 'firstmate', 'darkprince', 'shadowguard', 'blackrockking', 'slagmaster', 'lavabudgedragon', 'darksycledragon', 'volcanum', 'snowyeti', 'yetiking', 'giantsnowwolf', 'demonknight', 'holyknight', 'keepwarden', 'trex', 'sandworm']);
 
 function distance(a, b) { return Math.hypot((a.x || 0) - (b.x || 0), (a.z || 0) - (b.z || 0)); }
 function orderedMembers(party, players, zone, runId = null) {
@@ -172,6 +174,28 @@ export function createCombatLoot({
     rolls.set(roll.id, roll);
     broadcast({ type: 'loot_roll', roll_id: roll.id, reward_id: rewardId, item: roll.item, expires_at: roll.expiresAt, members: members.map((m) => m.id) }, members);
     return true;
+  }
+
+  /**
+   * A crew (monsters that share `crew`, such as the guards of one cave of Blacktide Cove) falls and returns together.
+   * Nobody comes back while a crewmate still stands, so a party can take a cave one pirate at a time; once the last
+   * has fallen they all return when that one is due. A fight that was walked away from does not leave a cave half
+   * empty for ever: the fallen return CREW_STALE_MS after the last of them fell.
+   */
+  function crewReady(monster, asked) {
+    if (!monster.crew) return true;
+    // Judged once per crew per pass: the first of them to stand up must not hold the rest of them down.
+    if (asked.has(monster.crew)) return asked.get(monster.crew);
+    let last = 0;
+    let standing = false;
+    for (const m of monsters) {
+      if (m.crew !== monster.crew) continue;
+      if (m.dead) last = Math.max(last, m.respawnAt || 0);
+      else standing = true;
+    }
+    const ready = now() >= last + (standing ? CREW_STALE_MS : 0);
+    asked.set(monster.crew, ready);
+    return ready;
   }
 
   function leaveCorpse(monster, killer) {
@@ -434,8 +458,9 @@ export function createCombatLoot({
         }
         if (roll.choices.size === roll.members.length) await resolveRoll(roll);
       }
+      const crews = new Map();
       for (const monster of monsters) {
-        if (monster.dead && monster.respawnAt && now() >= monster.respawnAt) {
+        if (monster.dead && monster.respawnAt && now() >= monster.respawnAt && crewReady(monster, crews)) {
           monster.hp = monster.maxHp;
           monster.dead = false;
           monster.controllerId = null;

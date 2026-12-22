@@ -4,11 +4,11 @@ import { TILE } from '../engine/materials.js';
 import { W, ZONE } from './terrain.js';
 import { TILES } from './tiles.js';
 import { ARCTIC_SPECS, arcticFeature, paintArcticCell, frostGoldmead, dressArctic } from './arctic.js';
-import { JUNGLE_SPECS, jungleFeature, paintJungleCell, dressJungle, finishJungle } from './jungle.js';
+import { JUNGLE_SPECS, jungleFeature, paintJungleCell, dressJungle, finishJungle, raiseSeaRock } from './jungle.js';
 import { VOLCANIC_SPECS, volcanicFeature, paintVolcanicCell, dressVolcanic, emberAmount, gradeCinderCone } from './volcanic.js';
 import { DESERT_SPECS, desertFeature, paintDesertCell, dressDesert, carveDesert, openLongacreSouth, openDunesEast } from './desert.js';
 import { buildHouse } from './models.js';
-import { NORTH_JUNGLE_SPECS, northFeature, paintNorthCell, dressNorthJungle, northEmber, northChill } from './northJungle.js';
+import { NORTH_JUNGLE_SPECS, northFeature, paintNorthCell, dressNorthJungle, northEmber, northChill, sinkDrownedStair } from './northJungle.js';
 import { PENINSULA_SPECS, PENINSULA_KINDS, elvenFeature, paintElvenCell, dressElven } from './elven.js';
 import { oceanRectsFor, shapeCoast } from './coast.js';
 import { EAST_COAST_SPECS, coastFeature, paintCoastCell, coastChill, dressFrozenCoast, dressSeawind, OCEAN_FLOOR } from './eastCoast.js';
@@ -1473,6 +1473,8 @@ export function generateRing(oak, south) {
   stitchSilverrunRiver(lands);
   blendSilverrunEcotones(lands);
   shapeCoasts(lands);
+  raiseSeaRock(lands, reslope);
+  sinkDrownedStair(lands, reslope);
   carveTideFalls(lands, reslope);
   return lands;
 }

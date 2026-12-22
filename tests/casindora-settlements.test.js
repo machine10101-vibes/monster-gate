@@ -219,15 +219,21 @@ test('the Deep Mine holds every ore there is, mirrored on World 1 with the same 
 test('each instance has a door in the open world, walked into from its landing, and the way out lands there', () => {
   for (const d of DENS) {
     const { gate, landing } = d.outer;
-    // Walking north from the landing reaches the door; standing beside it does not.
-    assert.equal(throughGate(gate, { x: gate.x, z: gate.z - 0.5 }), true, `${d.kind} door`);
-    assert.equal(throughGate(gate, { x: gate.x + 4, z: gate.z - 0.5 }), false);
-    assert.ok(landing.z > gate.z && Math.hypot(landing.x - gate.x, landing.z - gate.z) < 7, `${d.kind} landing is in front`);
+    // A door opens the way it faces (south, unless it says otherwise: the Sundered Door is in a west wall and
+    // faces east). Walking into it from the landing reaches it; standing beside it does not.
+    const yaw = gate.yaw || 0;
+    const out = { x: Math.sin(yaw), z: Math.cos(yaw) };
+    assert.equal(throughGate(gate, { x: gate.x - out.x * 0.5, z: gate.z - out.z * 0.5 }), true, `${d.kind} door`);
+    assert.equal(throughGate(gate, { x: gate.x - out.x * 0.5 + out.z * 4, z: gate.z - out.z * 0.5 - out.x * 4 }), false);
+    const ahead = (landing.x - gate.x) * out.x + (landing.z - gate.z) * out.z;
+    assert.ok(ahead > 0 && Math.hypot(landing.x - gate.x, landing.z - gate.z) < 7, `${d.kind} landing is in front`);
   }
   const pad = (id) => PADS.find((p) => p.id === id);
   const onPad = (p, x, z, m = 0) => Math.abs((x - CAS_ORIGIN.x) / T - p.u) <= p.hu + m && Math.abs((z - CAS_ORIGIN.z) / T - p.v) <= p.hv + m;
   assert.ok(onPad(pad('durnhal-gate'), CAS_DENS.deeps.outer.gate.x, CAS_DENS.deeps.outer.gate.z, 0.02), 'the Deeps open at the Gate of Durnhal');
   assert.ok(onPad(pad('copperhold'), CAS_DENS.mine.outer.gate.x, CAS_DENS.mine.outer.gate.z), 'the Deep Mine opens in Copperhold');
+  assert.ok(onPad(pad('blackrock-door'), CAS_DENS.blackrock.outer.gate.x, CAS_DENS.blackrock.outer.gate.z, 0.01), 'the Blackrock Delve opens at the Sundered Door');
+  assert.ok(onPad(pad('blackrock-door'), CAS_DENS.blackrock.outer.landing.x, CAS_DENS.blackrock.outer.landing.z), 'and its landing is in the bay');
   const s = CAS_DENS.sewers.outer.gate;
   assert.ok(s.x >= FALENSTINE.ox && s.x < FALENSTINE.ox + FALENSTINE.w && s.z >= FALENSTINE.oz && s.z < FALENSTINE.oz + FALENSTINE.d, 'the sewers open in Falenstine');
   assert.deepEqual([s.x, Math.round(s.z + 0.4)], [FALENSTINE.ox + SEWER_STAIR.lx, FALENSTINE.oz + SEWER_STAIR.lz]);
