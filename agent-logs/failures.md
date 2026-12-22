@@ -2813,3 +2813,6 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Retry reason: a full result is required. Split the files into three parallel parts.
 - Outcome: 2,498 passed, 0 failed.
 - Reflection: no three similar failures in the latest entries I reviewed; no rule change proposed.
+
+### 2026-12-22 10:50 UTC — Giant instances release note: conflict with main
+- Task: release note PR #775. Iteration 1. Attempted approach: open the PR from the released commit. Exact state: `mergeable: false`, `dirty`; no CI run started. Root cause: another entry reached the end of `agent-logs/progress.md` on main at the same time. Retry reason: merged main and kept both entries. Outcome: pushed again, see the PR.
