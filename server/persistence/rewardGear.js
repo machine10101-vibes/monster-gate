@@ -15,6 +15,12 @@ export const REWARD_GEAR = new Set([
   'grimthreshscythe', 'grimthreshlantern',
   'sobekaraegis', 'sobekarfang', 'sobekarbow', 'sobekarquiver',
   'orcgreataxe', 'felskullstaff',
+  'vaelsaber', 'vaelgreatsword', 'vaelshortbow', 'vaelwand', 'vaeldagger',
+  'noctyrdual', 'noctyrgreatsword', 'noctyrbow', 'noctyrstaff', 'noctyrblade',
+  'noctyrhelm', 'noctyrchest', 'noctyrarms', 'noctyrlegs', 'noctyrboots',
+  'gorrimaxe', 'gorrimhammer', 'gorrimcrossbow', 'gorrimwand', 'gorrimdagger',
+  'blackrockaxe', 'blackrockmaul', 'blackrockbow', 'blackrockstaff', 'blackrockhammer',
+  'blackrockhelm', 'blackrockchest', 'blackrockarms', 'blackrocklegs', 'blackrockboots',
 ]);
 
 export const GROUND_REWARD_PREFIX = 'ground:';

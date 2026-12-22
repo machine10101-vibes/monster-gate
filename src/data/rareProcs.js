@@ -30,6 +30,11 @@ export const RARE_PROCS = {
   grandiose: { name: 'Maelstrom', bonus: 0.6, text: 'a whirlpool opens under the foe: bonus damage, a slow, and lightning leaps to another' },
   morrowgaunt: { name: 'Grave Toll', bonus: 0.65, text: 'grasping hands of grave-fire tear up round the foe: bonus damage, a slow and a burn, and a ghost stag tramples the next foe' },
   bellwarden: { name: 'Tidetoll', bonus: 0.6, text: 'the drowned bell tolls: bonus damage, a ring of sound that stuns the foe and throws back everything close' },
+  // The Sunless Court and the Blackrock Delve: every piece a captain or a ruler drops carries its owner's proc.
+  shadowguard: { name: 'Veilcut', bonus: 0.5, text: 'a veil of night-glass shears through the foe: bonus damage and a slow' },
+  slagmaster: { name: 'Slagburst', bonus: 0.5, text: 'molten slag bursts from the blow: bonus damage and a burn on everything close' },
+  darkprince: { name: 'Black Sun', bonus: 0.65, text: 'a black sun opens over the foe and falls on it: bonus damage, a brief stun, and a slow on everything close' },
+  blackrockking: { name: 'Kingsfall', bonus: 0.65, text: 'the King\'s hammer falls with your blow and its runes burn: bonus damage, a stun, and a burn on everything close' },
   // Sobekar, the River King: one proc for each of his four rare drops, keyed by the item.
   sobekaraegis: { name: 'Sailguard', bonus: 0.4, chance: 0.08, text: 'the sail flares and a ring of scalding steam bursts round you: bonus damage, a burn on every foe close to you, and it mends you' },
   sobekarfang: { name: 'Death Roll', bonus: 0.9, text: 'the fang bites deep and rolls like the River King with his catch: heavy bonus damage, a bleed that poisons and a brief slow' },

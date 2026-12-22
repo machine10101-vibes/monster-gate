@@ -8,6 +8,7 @@ const ONE_HANDED_HAMMERS = new Set([
   'budgemaul', 'darkhammer', 'yetihammer', 'volchammer', 'grandhammer', 'varkhammer', 'morrowhammer', 'bellhammer', 'velthhammer', 'skyrhammer', 'grimhammer', 'sobekhammer', 'varkarnhammer', 'quaghammer', 'rexhammer', 'holyhammer',
   'tigerhammer', 'raptorhammer', 'piratehammer', 'cursedhammer',
   'sandwormhammer', 'scorpionhammer', 'orcwarhammer', 'demonhammer', 'wardenhammer',
+  'gorrimhammer', 'blackrockhammer',
   ...METALS.map((metal) => `${metal.id}onehammer`),
 ]);
 

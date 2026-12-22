@@ -5,6 +5,7 @@ import { CAPE_GEAR } from './capes.js';
 import { METALS, metalArmorPieces, metalSetDef, metalWeapons } from './metals.js';
 import { isFletchedBow } from './bowyer.js';
 import { LEGEND_SWORDS, LEGEND_GROUP } from './legendSwords.js';
+import { COURT_DELVE_WEAPONS, COURT_DELVE_SETS } from './courtDelveGear.js';
 export { GEAR_DROPS };
 
 export const MATERIALS = {
@@ -1996,6 +1997,7 @@ export const SETS = [
   set('piratecloth', 'Deadman Robes', CURSED, 'cloth', 'Mage', { mana: 32, spell: 0.09 }, 'Full set: +32 max mana and +9% spell damage.'),
   set('demonset', 'Hellforged Plate', DEMON_K, 'metal', 'Warrior', { hp: 60, stamina: 10 }, 'Full set: +60 max health and +10 max stamina.'),
   set('holyset', 'Radiant Plate', HOLY_K, 'metal', 'Warrior', { hp: 60, mana: 20 }, 'Full set: +60 max health and +20 max mana.'),
+  ...COURT_DELVE_SETS.map((s) => set(s.id, s.name, s.monster, s.tier, s.role, s.stats, s.bonus)),
 ];
 
 export const DEF_PER_POINT = 0.04;
@@ -2086,6 +2088,23 @@ GEAR.push(
     stats: [['Damage', 14], ['Style', 'War Staff'], ['Shot', 'Fel Bolt'], ['Requires', 'Strength 6']],
   },
 );
+
+// The rare drops of the Sunless Court and the Blackrock Delve (src/data/courtDelveGear.js): found, never forged.
+const REQ_ROWS = [['reqAttack', 'Attack'], ['reqAgility', 'Agility'], ['reqSpirit', 'Spirit'], ['reqDefense', 'Defense'], ['reqLevel', 'Strength']];
+const requires = (g) => REQ_ROWS.filter(([key]) => g[key]).map(([key, label]) => `${label} ${g[key]}`).join(', ');
+for (const { id, wtype, name, monster, cls, desc, it, ...req } of COURT_DELVE_WEAPONS) {
+  const { blurb, shotLabel, ...rest } = it;
+  const ranged = it.kind === 'ranged';
+  const style = wtype === 'dagger' ? 'One-Handed' : it.style === 'staff' ? 'War Staff' : STYLE_LABEL[it.style];
+  GEAR.push({
+    id, type: 'weapon', wtype, name, monster, held: id, found: true, cls, ...req, desc, recipe: {},
+    item: { id, icon: id, name, ...rest, ...(shotLabel ? { shotLabel } : {}), held: id, desc: blurb },
+    stats: [['Damage', it.dmg], ranged ? ['Shot', shotLabel || (it.style === 'crossbow' ? 'Bolt' : 'Arrow')] : ['Reach', it.reach.toFixed(1)], ['Style', style], ['Requires', requires(req)]],
+  });
+}
+for (const s of COURT_DELVE_SETS) {
+  for (const [slot, id, name, def, desc] of s.pieces) GEAR.push({ id, type: 'armor', slot, name, monster: s.monster, set: s.id, def, reqDefense: s.reqDefense, desc, recipe: {}, found: true });
+}
 
 // Every rare drop and every legendary sword says what it can call down on a hit (src/data/rareProcs.js).
 for (const id of [...Object.values(GEAR_DROPS).flatMap((drops) => drops.map((d) => d.id)), ...LEGEND_SWORDS.map((s) => s.id)]) {

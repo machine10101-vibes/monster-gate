@@ -1,4 +1,6 @@
 /** Colours, lore and drop tables for the Demon Knight and the Holy Knight. */
+import { COURT_DELVE_DROPS } from './courtDelveGear.js';
+
 export const HOLY = {
   plate: [0xdfe1e6, 0xd0d3da, 0xc2c6ce, 0xb3b8c1, 0xa4aab6],
   plateLo: 0xa4abb8,
@@ -143,6 +145,9 @@ export const GEAR_DROPS = {
     { id: 'grimthreshscythe', chance: 0.01 },
     { id: 'grimthreshlantern', chance: 0.01 },
   ],
+  // The Sunless Court and the Blackrock Delve: five weapons from each captain, five weapons and a five-piece set
+  // from each ruler, one kill in fifty for each piece (src/data/courtDelveGear.js).
+  ...COURT_DELVE_DROPS,
 };
 
 export const KNIGHT_TYPES = new Set(['demonknight', 'holyknight', 'keepwarden']);
