@@ -38,7 +38,7 @@ export const VOLCANIC_SPECS = {
     knolls: [[24, 24, 8, 3], [120, 22, 8, 3.2], [124, 124, 7, 2.4]],
     lava: [[18, 114, 6]],
     // The north road comes down from Cinderfall and round the castle's corner to the east gate.
-    roads: [[[143, 72], [112, 72]], [[72, 0], [98, 14], [118, 38], [119, 60], [112, 72]]],
+    roads: [[[143, 72], [112, 72]], [[84, 0], [88, 9], [104, 22], [118, 40], [119, 60], [112, 72]]],
     dress: { ash: 10, thorns: 8, blooms: 10, spires: 3, rocks: 18, boulders: 5, mounds: 12, vents: 0, logs: 2, bones: 0 },
     avenue: { kind: 'holy' },
   },
@@ -61,7 +61,10 @@ export const VOLCANIC_SPECS = {
     lava: [[108, 88, 6], [120, 36, 5.5]],
     // South shoulder of the cone, past the old height-9 wall and clear of the crater.
     lair: { cx: 58, cz: 72 },
-    roads: [[[143, 72], [112, 84], [84, 108], [72, 143]]],
+    // Round the north of the lava pool at (108, 88), not through its cinder, and over the border to Dawnspire as
+    // one bend. It used to double back on itself at the border in a hairpin.
+    // (84, 108) stays the road's nearest point to the lair: Volcanum's gate faces it.
+    roads: [[[143, 72], [126, 70], [110, 73], [100, 91], [84, 108], [81, 126], [84, 143]]],
     dress: { ash: 24, thorns: 14, blooms: 24, spires: 8, rocks: 30, boulders: 12, mounds: 16, vents: 6, logs: 4, bones: 3 },
   },
 };
