@@ -32,6 +32,8 @@ import { SOBEKAR_DEN, inSobekarDen } from '../src/data/sobekarDen.js';
 import { PIRATE_COVE, coveGuardId, inPirateCove, pirateCoveFloorAt } from '../src/data/pirateCove.js';
 import { SUNLESS_COURT, courtGuardId, inSunlessCourt, sunlessCourtFloorAt } from '../src/data/sunlessCourt.js';
 import { DELVE_CREW_RESPAWN } from '../src/data/blackRock.js';
+import { FOLD_CREW_RESPAWN } from '../src/data/cyclopsKing.js';
+import { EMBER_CREW_RESPAWN } from '../src/data/magmaLord.js';
 import { TIDE_DEN, inTideDen, tideGuardPosts } from '../src/data/tideDen.js';
 import { darksycleFloorAt, darksycleGuardPosts } from '../src/data/darksycleDen.js';
 import { CAS_DENS, inCasDen, casDenFloor, denPosts, deepMineOres } from '../src/data/casindoraDens.js';
@@ -141,6 +143,18 @@ export const STATS = {
   darkdwarfbolt: { name: 'Blackrock Arbalest', level: 74, hp: 420, dmg: 9, speed: 3.0, aggro: 16, respawn: DELVE_CREW_RESPAWN },
   slagmaster: { name: 'Gorrim, the Slagmaster', level: 115, hp: 1900, dmg: 12, speed: 3.1, aggro: 17, respawn: DELVE_CREW_RESPAWN },
   blackrockking: { name: 'Black Rock, the Dark Dwarf King', level: 180, hp: 4000, dmg: 15, speed: 3.0, aggro: 30, respawn: 120 },
+  // The Titan's Fold, through the gate on the west side of the cyclops camp at Oneye Mesa.
+  cyclopsbrute: { name: 'One-Eyed Brute', level: 82, hp: 680, dmg: 9, speed: 3.3, aggro: 16, respawn: FOLD_CREW_RESPAWN },
+  cyclopshurler: { name: 'One-Eyed Hurler', level: 84, hp: 520, dmg: 10, speed: 3.0, aggro: 17, respawn: FOLD_CREW_RESPAWN },
+  herdmaster: { name: 'Brakk, the Herdmaster', level: 125, hp: 2200, dmg: 13, speed: 3.4, aggro: 18, respawn: FOLD_CREW_RESPAWN },
+  stoneseer: { name: 'Mogra, the Stone-Seer', level: 130, hp: 2400, dmg: 13, speed: 3.0, aggro: 19, respawn: FOLD_CREW_RESPAWN },
+  cyclopsking: { name: 'Urgoth, the Cyclops King', level: 200, hp: 4600, dmg: 16, speed: 3.1, aggro: 30, respawn: 120 },
+  // The Emberdeep, through the gate on the west side of Cindereye Camp on the caldera rim.
+  cinderthrall: { name: 'Cinder Thrall', level: 92, hp: 780, dmg: 10, speed: 3.4, aggro: 16, respawn: EMBER_CREW_RESPAWN },
+  embercaster: { name: 'Ember Caster', level: 94, hp: 600, dmg: 11, speed: 3.0, aggro: 17, respawn: EMBER_CREW_RESPAWN },
+  furnacewarden: { name: 'Skorr, the Furnace Warden', level: 135, hp: 2600, dmg: 14, speed: 3.3, aggro: 18, respawn: EMBER_CREW_RESPAWN },
+  flamecaller: { name: 'Ashara, the Flamecaller', level: 140, hp: 2800, dmg: 14, speed: 3.0, aggro: 19, respawn: EMBER_CREW_RESPAWN },
+  magmalord: { name: 'Kharzul, the Magma Lord', level: 220, hp: 5200, dmg: 17, speed: 3.1, aggro: 30, respawn: 120 },
 };
 
 /** Rocks whose wait is a range: World 1 picks from `respawn` to this many seconds each time one is mined (dragonite 3-5 min). */

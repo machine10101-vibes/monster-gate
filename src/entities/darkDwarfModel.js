@@ -410,6 +410,7 @@ function boltExtras(parts, piece) {
   parts.gun.userData.muzzle = CROSSBOW_MUZZLE;
   // An arbalest carries no axe: the right hand is empty.
   parts.sword.visible = false;
+  parts.levelled = true;
 }
 
 function slagExtras(parts, piece) {
@@ -430,6 +431,7 @@ function kingExtras(parts, piece) {
   parts.cape = hang(parts.body, piece, 'mantle', paintMantle, 0, 25.5 * DWARF.torso, -7.1 * DWARF.wide - 0.6);
   parts.sword.clear();
   parts.sword.add(piece('warhammer', paintWarhammer));
+  parts.shouldered = true;
   // The block he tears out of the floor: hidden until he does (src/entities/blackRockAI.js moves it).
   parts.boulder = hang(parts.holder.parent, piece, 'boulder', paintBoulder);
   parts.boulder.visible = false;

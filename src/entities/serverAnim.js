@@ -77,6 +77,14 @@ export function serverAnimState(type, state) {
   if (type === 'darkdwarfbolt') return s === 'windup' ? 'windP' : s === 'attack' ? 'strikeP' : s;
   if (type === 'slagmaster') return s === 'windup' ? 'windO' : s === 'attack' ? 'strikeO' : s;
   if (type === 'blackrockking') return s === 'windup' ? 'hammerfallwind' : s === 'attack' ? 'hammerfall' : s;
+  // The Titan's Fold and the Emberdeep: the Brute and the Thrall hew across, the Herdmaster and the Furnace Warden
+  // chop overhead, and the Hurler, the Stone-Seer, the Ember Caster and the Flamecaller mark a line and throw down
+  // it. The bosses' own attack states come from the server; a plain windup/attack plays the first of them.
+  if (type === 'cyclopsbrute' || type === 'cinderthrall') return s === 'windup' ? 'windS' : s === 'attack' ? 'strikeS' : s;
+  if (type === 'cyclopshurler' || type === 'stoneseer' || type === 'embercaster' || type === 'flamecaller') return s === 'windup' ? 'windP' : s === 'attack' ? 'strikeP' : s;
+  if (type === 'herdmaster' || type === 'furnacewarden') return s === 'windup' ? 'windO' : s === 'attack' ? 'strikeO' : s;
+  if (type === 'cyclopsking') return s === 'windup' ? 'clubfallwind' : s === 'attack' ? 'clubfall' : s;
+  if (type === 'magmalord') return s === 'windup' ? 'maulfallwind' : s === 'attack' ? 'maulfall' : s;
   // The Drowned Grotto: Grandiose rears and bites from the water.
   if (type === 'grandiose') return s === 'windup' ? 'bitewind' : s === 'attack' ? 'bite' : s === 'chase' ? 'swim' : s;
   // The deep woods: the Grizzly Bear rears up on its hind legs and brings a paw down.

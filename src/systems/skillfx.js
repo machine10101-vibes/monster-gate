@@ -328,6 +328,11 @@ const STYLES = {
   // A Sunless Hexer's bolt: a knot of shadow in a shell of violet light, trailing dark smoke.
   // The Blackrock Arbalest's quarrel: a streak of iron with a forge-hot head.
   ironbolt: { core: 0xffe8b0, c1: 0xff7a1a, size: 1.2, trail: [0x86888e, 0.42, 0.22], sparks: [0xffe8b0, 0xff7a1a, 0xffffff], rate: 40, coreSize: 0.16 },
+  // A One-Eyed Hurler's boulder and the Stone-Seer's seeing-stone; an Ember Caster's fire and the Flamecaller's.
+  hurledrock: { core: 0x7c6e62, c1: 0x5e5248, size: 2.3, trail: [0xc8b08a, 0.34, 0.3], sparks: [0xc8b08a, 0x8c7e70, 0x5e5248], rate: 30, smoke: true, smokeCol: 0x6a5c4c, coreSize: 0.5 },
+  seeingstone: { core: 0x8c7e70, c1: 0xffc83a, size: 2.8, trail: [0xffc83a, 0.5, 0.3], sparks: [0xfff2b0, 0xffc83a, 0x8c7e70], rate: 46, smoke: true, smokeCol: 0x6a5c4c, light: 0xffc83a, coreSize: 0.6 },
+  emberbolt: { core: 0xfff4c8, c1: 0xff6a12, size: 2.3, trail: [0xff6a12, 0.5, 0.3], sparks: [0xffd66a, 0xff6a12, 0xc42a06], rate: 56, smoke: true, smokeCol: 0x1c1618, light: 0xff6a12, coreSize: 0.32 },
+  sunbolt: { core: 0xffffff, c1: 0xffd66a, size: 3.0, trail: [0xff8a1e, 0.62, 0.34], sparks: [0xfff4c8, 0xffd66a, 0xff6a12], rate: 70, smoke: true, smokeCol: 0x1c1618, light: 0xffb040, coreSize: 0.44 },
   hexbolt: { core: 0xf0e4ff, c1: 0xb06aff, size: 2.2, trail: [0x7e34cc, 0.5, 0.34], sparks: [0xe2c4ff, 0xb06aff, 0x6a2ad8], rate: 56, smoke: true, smokeCol: 0x1a0e2a, light: 0xb06aff, coreSize: 0.3 },
   // Velthra's staff and wand: a lobbed bead of glowing amber sap trailing pollen.
   sapbolt: { core: 0xfff6c8, c1: 0xffa21e, size: 2.5, trail: [0xffc23a, 0.6, 0.32], sparks: SAP, rate: 64, light: 0xffb02a, coreSize: 0.38 },
@@ -594,6 +599,19 @@ export function endProjectile(game, p, ground) {
       vfx.glow(x, y, z, 0x7e34cc, 2.1, 0.3, { grow: 0.45, gain: 0.65 });
       vfx.sparks(x, y, z, [0xe2c4ff, 0xb06aff, 0x6a2ad8], 12, 5, 0.08, 0.45, 2);
       vfx.ring(x, y, z, { axis: 'cam', color: 0xb06aff, r0: 0.1, r1: 1, life: 0.24, thick: 0.12 });
+      break;
+    case 'hurledrock':
+    case 'seeingstone':
+      if (key === 'seeingstone') vfx.glow(x, y, z, 0xffc83a, 1.4, 0.16, { grow: 0.5 });
+      vfx.sparks(x, y, z, [0xc8b08a, 0x8c7e70, 0x5e5248], 14, 5, 0.1, 0.4, 12);
+      game.fx.dust(x, Math.max(y, 0), z, 6, 1.4, 0x8c7e70);
+      break;
+    case 'emberbolt':
+    case 'sunbolt':
+      vfx.glow(x, y, z, 0xfff4c8, key === 'sunbolt' ? 1.5 : 1.1, 0.14, { grow: 0.5 });
+      vfx.glow(x, y, z, 0xff6a12, key === 'sunbolt' ? 2.6 : 1.9, 0.3, { grow: 0.45, gain: 0.65 });
+      vfx.sparks(x, y, z, [0xffd66a, 0xff6a12, 0xc42a06], 14, 5, 0.08, 0.5, 5);
+      vfx.ring(x, y, z, { axis: 'cam', color: 0xffb040, r0: 0.1, r1: 1.1, life: 0.24, thick: 0.12 });
       break;
     case 'ironbolt':
       vfx.glow(x, y, z, 0xffe8b0, 0.8, 0.1, { grow: 0.4 });

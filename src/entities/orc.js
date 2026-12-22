@@ -1210,15 +1210,23 @@ function paintOrb(palette = FEL) {
 
 /* --------------------------------- rig -------------------------------- */
 /**
+ * The guard of everyone who fights with a one-handed blade: upper arm, elbow, and the wrist that lays the blade across
+ * the fist, so it points up and forward and never runs on from the forearm to the floor. `cut` is the wrist as a
+ * stroke lands: laid out toward the target, edge down.
+ */
+export const BLADE_GUARD = { arm: -0.3, elbow: -0.95, wrist: -1.05, cut: -0.6 };
+
+/**
  * How each weapon sits in the right fist. `turn` sets the weapon in the fist once; `wrist` is the fist's own bend
  * at rest (the warrior's is animated through the chop, see ORC_WRIST in monsters.js).
- * - The scout's cleaver hangs point down with its edge to the front, so its hack lands edge first, not flat.
+ * - The scout's cleaver stands out of the thumb side of the fist, across the forearm, in a raised guard before him;
+ *   its edge looks forward and down, so the hack lands edge first, not flat.
  * - The warrior's axe stands head up out of the top of the fist, its bit to the front; the haft runs across the
  *   fist, so at rest it is held upright before him, goes back over his shoulder in the windup and comes down bit first.
  * - The warlock's staff stands upright out of the fist, the skull looking forward.
  */
 export const GRIP = {
-  scout: { turn: [0, -Math.PI / 2, 0], wrist: 0 },
+  scout: { turn: [0, Math.PI / 2, 0], wrist: BLADE_GUARD.wrist },
   warrior: { turn: [0, 0, Math.PI], wrist: 1.5 },
   warlock: { turn: [0, 0, 0], wrist: 1.07 },
 };
@@ -1338,7 +1346,7 @@ function rigged(kind, src = template(kind)) {
     if (o.name) named[o.name] = o;
   });
   // Standing still (the codex, the landing page, a monster at rest), the warrior holds his axe out before him and
-  // the warlock his staff upright; the scout's blade hangs straight. The walk eases out of this pose.
+  // the warlock his staff upright; the scout keeps his blade up in guard. The walk eases out of this pose.
   for (const [part, axis, v] of REST[kind] || []) named[part].rotation[axis] = v;
   return {
     root,
@@ -1357,6 +1365,8 @@ function rigged(kind, src = template(kind)) {
       kneeL: named.kneeL,
       kneeR: named.kneeR,
       hand: named.scoutHand || named.orcHand,
+      // The one-handed blades (the scouts' one, the rogue's two), turned at the wrist as they are swung.
+      blades: [named.elbowR, named.elbowL].map((e) => e.getObjectByName('scoutHand') || e.getObjectByName('dagger')).filter(Boolean),
       orb: named.castOrb || null,
       ...(named.gun ? { gun: named.gun, muzzle: named.muzzle } : {}),
     },
@@ -1365,11 +1375,12 @@ function rigged(kind, src = template(kind)) {
 
 /** The rest pose of each orc's arms: [part, axis, angle]. */
 const REST = {
+  scout: [['armR', 'x', BLADE_GUARD.arm], ['armR', 'z', -0.1], ['elbowR', 'x', BLADE_GUARD.elbow], ['elbowL', 'x', -0.28], ['armL', 'z', 0.1]],
   warrior: [['armR', 'x', -0.4], ['armR', 'z', -0.08], ['elbowR', 'x', -1], ['elbowL', 'x', -0.28], ['armL', 'z', 0.1]],
   warlock: [['armR', 'x', -0.12], ['armR', 'z', -0.06], ['elbowR', 'x', -0.95], ['elbowL', 'x', -0.5], ['armL', 'z', 0.1]],
 };
 
-/** Rigged orc scout. The right fist holds a notched blade, point down. */
+/** Rigged orc scout. The right fist holds a notched blade, point up in guard. */
 export function buildOrcScout() {
   return rigged('scout');
 }

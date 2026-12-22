@@ -618,13 +618,15 @@ export class World {
     this.sunlessCourt = buildSunlessCourt(this);
     this.tideDen = buildTideDen(this);
     // Casindora's underground instances: the Durnhal Deeps, the Falenstine Sewers, the Copperhold Deep Mine and
-    // the Blackrock Delve.
+    // the Blackrock Delve, and the two dens of giants under the cyclops camps: the Titan's Fold and the Emberdeep.
     const cas = buildCasindoraDens(this);
     this.durnhalDeeps = cas.deeps;
     this.falenstineSewers = cas.sewers;
     this.deepMine = cas.mine;
     this.blackrockDelve = cas.blackrock;
-    this.casDens = [cas.deeps, cas.sewers, cas.mine, cas.blackrock];
+    this.titanFold = cas.titanfold;
+    this.emberdeep = cas.emberdeep;
+    this.casDens = [cas.deeps, cas.sewers, cas.mine, cas.blackrock, cas.titanfold, cas.emberdeep];
     // The mine's ore are World 1 nodes: registered now so node states reach them before anyone goes down.
     cas.mine.registerNodes();
     this.fishingCharter = buildFishingCharterDen(this);
@@ -643,6 +645,8 @@ export class World {
     this.placeAerieGate();
     this.placeSheafGate();
     this.placeDelveGate();
+    this.placeCampGate(this.titanFold, CAS_DENS.titanfold, 'titanfold-gate', 0xffc83a);
+    this.placeCampGate(this.emberdeep, CAS_DENS.emberdeep, 'emberdeep-gate', 0xff6a12);
     // Every den's decor and moving air, in its own theme (built the first time the den is shown).
     this.instanceLife = attachInstanceLife(this);
     // Both dens are the 'cave' realm; `den` is the one the hunter is in.
@@ -2204,6 +2208,22 @@ export class World {
     // Nobody walks through the gate's opening and out of its back, into the cliff.
     for (let d = -4.6; d <= 4.61; d += 1.15) this.circle(g.x - Math.sin(g.yaw) * 2.9 + Math.cos(g.yaw) * d, g.z - Math.cos(g.yaw) * 2.9 - Math.sin(g.yaw) * d, 0.9);
     this.lightSpots.push({ x: g.x + 2.6, y: y + 2.6, z: g.z, color: 0xff7a1a });
+    this.buildGroundY = null;
+  }
+
+  /**
+   * A rune gate on the west side of a cyclops camp's level ground, facing into the camp: the way down into the
+   * Titan's Fold (Oneye Mesa, src/world/titanFold.js) or the Emberdeep (Cindereye Camp, src/world/emberdeep.js).
+   */
+  placeCampGate(den, def, name, color) {
+    if (!den || !this.lands?.some((l) => l.kind === 'falenstine')) return;
+    const g = den.outerGate;
+    const y = def.outer.y;
+    this.buildGroundY = y;
+    placeRuneGate(this, { name, x: g.x, z: g.z, y, yaw: g.yaw });
+    // Nobody walks through the gate's opening and out of its back.
+    for (let d = -4.6; d <= 4.61; d += 1.15) this.circle(g.x - Math.sin(g.yaw) * 2.9 + Math.cos(g.yaw) * d, g.z - Math.cos(g.yaw) * 2.9 - Math.sin(g.yaw) * d, 0.9);
+    this.lightSpots.push({ x: g.x + 2.6, y: y + 2.6, z: g.z, color });
     this.buildGroundY = null;
   }
 

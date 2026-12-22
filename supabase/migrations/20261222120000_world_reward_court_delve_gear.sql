@@ -1,7 +1,7 @@
 -- The rare drops of the Sunless Court and the Blackrock Delve (src/data/courtDelveGear.js): five weapons from Vael
 -- the Shadowguard and five from Gorrim the Slagmaster, and five weapons and a five-piece set each from Prince Noctyr
 -- and from Black Rock. This adds the thirty ids to the gear a World 1 drop may pay into a hunter's record. Nothing
--- else changes (built on 20261219145836_world_reward_orc_warband_gear.sql; mirrors server/persistence/rewardGear.js).
+-- else changes (built on 20261222095334_world_reward_giant_gear.sql; mirrors server/persistence/rewardGear.js).
 CREATE OR REPLACE FUNCTION public.grant_world_reward(p_reward_id text, p_user_id uuid, p_kind text, p_item_id text, p_amount integer)
  RETURNS TABLE(granted boolean, version bigint)
  LANGUAGE plpgsql
@@ -74,6 +74,8 @@ begin
       'grimthreshscythe','grimthreshlantern',
       'sobekaraegis','sobekarfang','sobekarbow','sobekarquiver',
       'orcgreataxe','felskullstaff',
+      'urgothmaul','urgotheye','urgothmantle','brakkscythe','mograstaff',
+      'kharzulmaul','mountainheart','kharzulring','skorrshield','asharawand',
       'vaelsaber','vaelgreatsword','vaelshortbow','vaelwand','vaeldagger',
       'noctyrdual','noctyrgreatsword','noctyrbow','noctyrstaff','noctyrblade',
       'noctyrhelm','noctyrchest','noctyrarms','noctyrlegs','noctyrboots',

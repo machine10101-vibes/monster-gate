@@ -255,13 +255,13 @@ test('every weapon has a bag icon drawn in the game\'s palette', () => {
 });
 
 test('the database migration only adds the thirty pieces to the gear World 1 may grant', () => {
-  const before = src('../supabase/migrations/20261219145836_world_reward_orc_warband_gear.sql');
+  const before = src('../supabase/migrations/20261222095334_world_reward_giant_gear.sql');
   const after = src('../supabase/migrations/20261222120000_world_reward_court_delve_gear.sql');
   const fn = (s) => s.slice(s.indexOf('CREATE OR REPLACE FUNCTION public.grant_world_reward('));
-  const list = "      'orcgreataxe','felskullstaff'\n";
+  const list = "      'kharzulmaul','mountainheart','kharzulring','skorrshield','asharawand'\n";
   assert.ok(fn(before).includes(list));
   const added = fn(after).slice(fn(before).indexOf(list) + list.length - 1, fn(after).length - (fn(before).length - fn(before).indexOf(list) - list.length));
-  assert.equal(fn(after), fn(before).replace(list, `      'orcgreataxe','felskullstaff'${added}`), 'nothing else in grant_world_reward changes');
+  assert.equal(fn(after), fn(before).replace(list, `      'kharzulmaul','mountainheart','kharzulring','skorrshield','asharawand'${added}`), 'nothing else in grant_world_reward changes');
   const ids = [...added.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
   assert.deepEqual([...ids].sort(), [...COURT_DELVE_GEAR_IDS].sort(), 'exactly the thirty pieces');
   for (const id of REWARD_GEAR) assert.ok(fn(after).includes(`'${id}'`), `${id} can be granted`);

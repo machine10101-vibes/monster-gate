@@ -6562,3 +6562,78 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - World 1 Render deploy `dep-dcl3qk29lscs73b6q4rg` (needed for the moved wolf post and regenerated roam spots): `/healthz` build `d23f66bfd0b8`, 0 players before and after. No database or edge function change.
 - monstergate.online `version.json`: `{"build":"d23f66b"}`.
 - Not checked: walking the changed places on the live site, real devices.
+
+## 2026-12-22 — The Titan's Fold and the Emberdeep: two giant instances, their gear and rare drops
+
+- Two new Casindora instances on the Blackrock Delve's plan (three halls, each with a side chamber and a crew behind a ward that stands while one of them lives; two keepers; a boss kept to a ring in the last hall). The Titan's Fold opens from a gate on the west side of Oneye Mesa: One-Eyed Brutes and Hurlers, Brakk the Herdmaster, Mogra the Stone-Seer, and Urgoth, the Cyclops King (six attacks, the burning gaze only below half health). The Emberdeep opens from Cindereye Camp: Cinder Thralls and Ember Casters, Skorr the Furnace Warden, Ashara the Flamecaller, and Kharzul, the Magma Lord (six attacks, three rivers of fire below half health). Kharzul is an original design in the spirit of the owner's reference picture (flame crown, black rock bands over a molten body, spiked maul), not a copy of any existing game's character.
+- Six materials with models, two gate quests (Old Gorm; Ashka), bestiary entries, minimap labels, instance themes. World 1: stats, crews that return together, the four throwers on the shared ranged line, both bosses on the shared area-boss brain. No account, auth or progress system touched.
+- Gear (built by a helper, merged): a forged armour set and weapons per den from its materials (12 pieces each), three rare drops from each boss and one from each mini boss (ten in all, 1% each), with models, icons and procs.
+- Verified after the merge: `npm run build` ok; `npm test` 2486 pass, 0 fail (2490 pass, 0 fail after merging main at a5be27b); `npm run test:persistence` 62 pass, 0 fail; `node server/scripts/smoke.mjs` ok.
+- Seen in a browser (software rendering, guest hunt, `agent-logs/giant-dens/look.mjs`): both camp gates, every hall, the wards and both boss halls drew with no page errors; pictures in `agent-logs/giant-dens/titanfold.jpg` and `emberdeep.jpg`. Boss attack poses checked on contact sheets (`models.mjs`).
+- Two hunters on a local World 1 (`agent-logs/giant-dens/world1.mjs`, results in `world1-titanfold.json` and `world1-emberdeep.json`): the same giants in the same places on both screens (0 apart), the same windup and throw from a Hurler and a Caster with 7 shots seen on each screen, and the same three boss attacks with their windups on both screens. No problems reported in either den.
+- Not checked: the new gear worn, forged or dropped in the running game (models were reviewed on a static stage only); a real fight through the wards from the gate to the boss by hand; the enraged attacks on screen (covered by server and data tests only); Urgoth's hearth after it was moved back; a side-by-side with an orc under the game's light at gameplay scale; phones. The den fires and wards are plain shapes beside the Delve's dressing and could take another pass.
+- To release (not done, waiting for the owner): merge; World 1 deploy (server and shared data changed); apply `supabase/migrations/20261222120000_world_reward_giant_gear.sql` (until then a rare drop from these dens is refused as `invalid_gear`), then rename the file to the version `list_migrations` shows and update the three tests that read it by name (`giant-gear`, `ice-den`, `orc-drops`). Commit on branch `claude/nifty-mayer-e2xfgg`, pushed. No PR.
+
+## 2026-12-22 — Giant instances: second visual detail round (bosses, mini bosses, both dens)
+
+- Request: "Do another visual detail improvement round for all visuals on the bosses their armor and weapons as well as the instances them selfs".
+- Bosses (`src/entities/giantModel.js`): Urgoth has a bigger head, a jewelled and riveted crown with spearheads, a tusk collar, crossed studded straps with a shield boss, a skull buckle, a spiked shield pauldron, spiked bracers and knee caps, and tusks and copper bands on his club. Kharzul has obsidian horns ringed with fire, a brow, fangs and white-hot eyes, a burning core in his chest held by obsidian claws, a ridge of spines down his back, spiked cuffs and greaves, lit and cracked rock bands, and a maul with glass spikes. The four mini bosses got their own share (harness and bracers, clay paint and tusks, core and iron cuffs, ash gorget). What burns on them is drawn untouched by the tone curve, so the fire is orange in the game and not peach.
+- Dens (`src/world/wardedDen.js`, `titanFold.js`, `emberdeep.js`): every cone that stood for a rock is a flat-faced boulder or spike, every cone that stood for a fire is a fire of several tongues that flicker near the hunter and throw embers (one point cloud per den). No stalagmite stands in a doorway before a ward any more. Titan's Fold: painted standing stones with offerings, hide frames, skull totems, floor litter, richer bone heaps and loot, furs, shields and skulls on the seat, a rolled stone with painted rays and skull posts with fire bowls. Emberdeep: banded columns with rubble, ragged vents, lava pools, cracks of fire in the floor, gibbets, fuller slag falls, a toothed crucible with channels and braziers, and fire curtains of real flames under an arch with a burning skull.
+- Verified: `npm run build` ok; `npm test` 2490 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; `node server/scripts/smoke.mjs` ok. Browser look (software rendering, guest hunt, `look.mjs`) of both dens after the change: no page errors; pictures `dens-v2.jpg`, `titanfold-v2.jpg`, `emberdeep-v2.jpg`, `bosses-v2.jpg`, `cyclops-models-v2.jpg`, `cinderkin-models-v2.jpg` in `agent-logs/giant-dens/`.
+- Not checked: frame rate on a phone with the added props and flickering fires; the side chambers' new props one by one; a two-hunter World 1 run after this round (nothing in `server/` or `src/data` changed in it).
+
+## 2026-12-22 — Giant instances: gear detail pass merged, ready to release
+
+- Request: "Yes merge and publish" (merge, World 1 deploy, database change).
+- Gear art pass (built by a helper, merged): the Herdking Hide and Cindercrust Plate sets, the forged weapons of both dens, the hide mantle, and own icons for eight forged weapons. Pictures `gear-armor-v2.jpg`, `gear-weapons-v2.jpg` in `agent-logs/giant-dens/`.
+- Database: the live `grant_world_reward` matched `20261219145836` exactly (md5 of the body) before the change. Applied `world_reward_giant_gear` through the MCP tool; recorded as `20261222095334`, file renamed and three tests updated. After: the live body matches the file, permissions unchanged.
+- Main merged into the branch at 0e5b3b3 (one log conflict, both sides kept).
+- Verified on the combined code: `npm run build` ok; `npm test` 2494 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; `node server/scripts/smoke.mjs` ok.
+- Not checked: the new gear opened in the running game's forge, bag, vault, inspect and portraits; frame rate on a phone.
+
+## 2026-12-22 — Gate Pass payment window on phones (also character slot and mounts)
+
+- CSS only (src/wallet/membership.css, max-width 600px or max-height 520px); no payment code changed. The Gate Pass, character slot and mount purchases share this window.
+- Landscape: two columns (offer and codes left, payment right). Before, the buy button was below the fold in every state (content 547–758px in a 364px window at 844×390); now it is in view in every state. KLV, CRO, slot and mount fit without scrolling; DASH and open code boxes scroll a little under the pinned buttons.
+- All phones: the token picker sits above the amount, the button row is pinned to the bottom edge, buttons were 11–36px and are 36–44px (at 360px wide the plan rows are 34px), smallest text 7–8px is now 10px, code fields use 16px text so iOS does not zoom.
+- Browser: nine states (KLV quote, both code boxes open, DASH quote, DASH transaction id, CRO, price error, slot, mount, token warhorse) at 390×844, 360×640, 844×390 and 667×375 with stand-in server answers on a bare page with the game's stylesheets: no overlaps, no sideways spill, no page errors. Desktop 1280×800 measured the same before and after for the KLV, codes, CRO, error, slot and mount states.
+- Checks: `npm test` 2495 pass, 0 fail; server tests 316 pass, 0 fail; build ok; smoke ok.
+- Not checked: a real payment or wallet approval, a real phone, the window opened inside the running game.
+### Humanoid enemies hold their weapons properly · 2026-12-22 UTC
+
+- Branch `claude/humanoid-weapon-grips`. Asked for: go over every humanoid mob and boss, in and out of instances, and correct how they hold their weapons; orcs and elves held their blades straight down.
+- Warband rig (`orc.js`, `darkRaiders.js`, `monsters.js`): the Orc Scout, Dark Elf Scout and Dark Elf Rogue had no wrist, so the blade ran on from the forearm to the floor. They now share `BLADE_GUARD`: point up and forward at rest and walking, turned at the wrist through the swing.
+- Shared fighter rig (`pirates.js`, `pirateAI.js`): the resting pitch was below level. `GUARD` raises it for pirates, court elves, Blackrock dwarfs, the cyclops brute and the cinderkin with blades and mauls; the Pirate King and Dark Prince no longer trail their swords through the ground. The Herdmaster, Stone Seer and Flamecaller hold their staffs upright by the shaft (`parts.staff`); the arbalest carries his crossbow level and no longer throws it over his head as it looses. The builders stand in the same poses, so the codex and landing page match.
+- Checked and left alone: Orc Warrior and Warlock, dwarf warrior, cannoneer and hunter, dark elf mage, the three hammer kings (in play; their codex pose now shoulders the weapon too), the knights, Grimthresh, the Yeti King, strawlings. Damage, timing and reach are unchanged.
+- Verification: contact sheets of every humanoid at rest, walking, winding up and striking, all thirty boss-king skill poses, and codex portraits (`agent-logs/weapon-grips/sheets.mjs`; a sample in `before-after.jpg`). New `tests/weapon-grips.test.js` pins the holds. `npm test` files run in three parts: 2,498 passed, 0 failed. `npm run build` and `node server/scripts/smoke.mjs` passed. No live gameplay session. Pages needs publishing; the World 1 server is not changed.
+
+#### Release: humanoid weapon grips · 2026-12-22 UTC
+- PR #773 merged to main as `9ef68732` with `test-and-build` and `verify` green on the head.
+- Pages: `build-and-publish` and `verify` passed on the merge; the published `version.json` reads `9ef6873`.
+- World 1: not deployed, not needed (no server or shared data change). No edge function or database change.
+- Not checked: a live fight on monstergate.online (not reachable from the work environment).
+
+## 2026-12-22 — Release: the Titan's Fold and the Emberdeep (#771)
+
+- Merged #771 (squash b2868d2) into main. "Build and publish GitHub Pages" and "World 1 production verification" on b2868d2: success. monstergate.online `version.json` is `{"build":"b2868d2"}`.
+- World 1: Render deploy dep-dcl581a9lscs73bc6ep0 live at 10:43 UTC; `/healthz` answers ok with build b2868d27c178; startup log clean.
+- Database: `20261222095334_world_reward_giant_gear` applied before the merge. No edge function changed.
+- #770 (Casindora ground) reached main just before #771, so the combined main was tested before the World 1 deploy: `npm run build` ok; `npm test` 2494 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; smoke ok. Both camp gates photographed on the new ground: standing level and clear.
+- Two hunters on a local World 1 with the final branch code, both dens: no problems.
+- Not checked: a signed-in hunter in the live game, a live rare drop, the new gear in the game's menus, frame rate on phones.
+
+## 2026-12-22 — Release: the Gate Pass, character slot and mount payment window on phones (#774)
+- Request: "Merge and publish".
+- The first merge was refused (HTTP 405, conflict in this log after #773 landed). Main merged into the branch and all checks re-run: `npm test` 2499 pass, server tests 316 pass, build ok, smoke ok. A log-only commit (#775) was then merged in; CI `test-and-build` and `verify` passed on the final head.
+- Squash-merged as `18cbdbd1`. Runs: Build and publish GitHub Pages 51040694237 success, World 1 production verification 51040694199 success.
+- No World 1 Render deploy, database or edge function change (CSS only). Not checked: monstergate.online itself, a real phone, a real payment, the window opened inside the running game.
+
+## 2026-12-22 10:33 UTC — Frozen Throne art
+- Branch codex/frozen-throne-art, commit “Rework the Frozen Throne, Yeti King, snow wolves and glacier equipment”. Based on b2868d2. Art only, pending human review.
+- Verified 3 focused art tests, two-client smoke and WebGL pairs for the hall, both enemies and their poses, three armor styles, accessories, all 14 weapons and rare materials. Build and full suite delegated to PR checks. No physical phone frame timing.
+- Proposal after reviewing recent failures — include the expected actor animation inputs and per-pack triangle counts in future screenshot checks.
+
+## 2026-12-22 — Release: Frozen Throne visual overhaul (#772)
+- User requested merge and publication. Current main advanced after review, so main was merged into the branch with both append-only logs preserved. Pull-request and World 1 verification passed on the combined head.
+- Squash-merged #772 as `b130defe`. This release-note commit triggers the GitHub Pages publication workflow. No World 1 server or database change is required because this release changes client visuals only.
+- Physical phone frame timing remains untested.

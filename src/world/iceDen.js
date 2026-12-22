@@ -52,7 +52,15 @@ function buildIcePillar(seed) {
         else if (band > 0.5) c = ICE.frost;
         else if (band > 0.3) c = ICE.pale;
         else c = ICE.blue;
-        if (skin && hash3(x, y, z, seed + 9) > 0.985) M.set(x, y, z, ICE.glowHi, true);
+        // Deep facets, chased metal collars and an inlaid diagonal lattice.
+        const facet = Math.cos(a * 12 + t * 4);
+        const bandY = Math.min(y, 111 - y);
+        if (skin && (bandY === 8 || bandY === 16)) c = 0xe3b478;
+        else if (skin && bandY > 8 && bandY < 16) c = 0x142a50;
+        else if (skin && facet < -0.3) c = ICE.deep;
+        else if (skin && facet < 0.25) c = ICE.abyss;
+        if (skin && bandY > 9 && bandY < 15 && Math.abs(bandY - 12 - 2 * Math.sin(a * 8)) < 0.8) M.set(x, y, z, ICE.glow, true);
+        else if (skin && hash3(x, y, z, seed + 9) > 0.985) M.set(x, y, z, ICE.glowHi, true);
         else M.set(x, y, z, J(c, x, y, z, seed, 0.04));
       }
     }
@@ -80,8 +88,8 @@ function buildIcicleFringe(seed) {
 function buildIceThrone() {
   const M = new VoxelModel(56, 76, 30);
   const iceAt = (x, y, z, s = 0) => {
-    const v = hash3(x >> 1, y >> 1, z >> 1, 70 + s);
-    return J(v > 0.8 ? ICE.white : v > 0.5 ? ICE.frost : v > 0.22 ? ICE.pale : ICE.blue, x, y, z, 71 + s, 0.035);
+    const v = hash3(Math.floor((x + y * 0.38) / 5), Math.floor((y - x * 0.6) / 9), z >> 2, 70 + s);
+    return J(v > 0.88 ? ICE.pale : v > 0.5 ? ICE.blue : v > 0.22 ? ICE.deep : ICE.abyss, x, y, z, 71 + s, 0.035);
   };
   // Three steps up to it.
   for (let k = 0; k < 3; k++) M.box(4 + k * 3, k * 3, 0, 52 - k * 3, k * 3 + 3, 30 - k * 2, (x, y, z) => (y === k * 3 + 2 ? J(ICE.frost, x, y, z, 72) : J(ICE.rock, x, y, z, 73, 0.07)));
@@ -107,13 +115,47 @@ function buildIceThrone() {
       }
     }
   }
-  // A frost rune burning in the middle of the back.
-  for (let y = 30; y < 47; y++) for (let x = 24; x < 33; x++) {
-    const dx = x - 28;
-    const dy = y - 38;
-    const ring = Math.abs(Math.hypot(dx, dy) - 6) < 0.8;
-    const cross = (Math.abs(dx) < 0.6 && Math.abs(dy) < 8) || (Math.abs(dy) < 0.6 && Math.abs(dx) < 5) || Math.abs(Math.abs(dx) - Math.abs(dy)) < 0.6 && Math.hypot(dx, dy) < 5;
-    if (ring || cross) M.set(x, y, 9, ICE.glow, true);
+  // Radiating ribs around a six-armed snowflake, cut into the backrest.
+  const gold = 0xe1b17a, basalt = 0x102342;
+  for (let x = 10; x < 46; x++) for (let y = 24; y < 52; y++) {
+    const u = x - 27.5, v = y - 38, d = Math.hypot(u, v);
+    const a = Math.atan2(u, v);
+    const spoke = Math.abs(Math.sin(3 * a));
+    const rim = Math.abs(d - 12) < 0.65;
+    const ray = spoke * d < 2 || Math.abs(d - 7) < 0.7 && spoke < 0.8;
+    const inlay = d < 10 && ray;
+    const facet = Math.cos(12 * a) > 0 ? 0x1d4a78 : 0x102948;
+    M.set(x, y, 9, rim ? gold : d < 12 ? facet : Math.cos(a * 24) > 0 ? ICE.deep : ICE.abyss);
+    if (inlay) M.set(x, y, 10, d < 3 ? ICE.glowHi : ICE.glow, true);
+    if (d < 3) M.set(x, y, 11, u > 0 ? ICE.glow : ICE.glowHi, true);
+  }
+  for (const side of [-1, 1]) {
+    const at = x => side > 0 ? x : 55 - x;
+    // Fan of translucent blades flanking the crest.
+    for (let k = 0; k < 3; k++) for (let y = 24; y < 65 - k * 6; y++) {
+      const h = (y - 24) / (41 - k * 6);
+      const mid = 13 - k * 3 - h * (4 + k);
+      for (let x = 0; x < 18; x++) {
+        if (Math.abs(x - mid) > 2.8 * (1 - h) + 0.55) continue;
+        const col = h > 0.86 ? ICE.glowHi : x < mid ? ICE.blue : ICE.abyss;
+        M.box(at(x), y, 4 + k, at(x) + 1, y + 1, 11 + k, col);
+        if (Math.abs(x - mid) < 0.55) M.set(at(x), y, 11 + k, ICE.glow, true);
+      }
+    }
+    for (let y = 9; y < 35; y++) for (let x = 6; x <= 13; x++) {
+      const d = Math.abs(x - 9.5) + Math.abs(y - 23) * 0.47;
+      const edge = x === 6 || x === 13 || y === 10 || y === 33;
+      M.set(at(x), y, 28, edge || Math.abs(d - 4) < 0.6 ? gold : basalt);
+      if (d < 2.8) M.set(at(x), y, 29, d < 1.5 ? ICE.glowHi : ICE.glow, true);
+    }
+  }
+  for (let x = 14; x < 42; x++) {
+    const drop = 5 + Math.floor(hash3(x, 0, 0, 77) * 5) - Math.floor(Math.abs(x - 28) * 0.35);
+    for (let i = 0; i < drop; i++) M.set(x, 23 - i, 26, J(i < 3 ? ICE.white : ICE.pale, x, i, 26, 78));
+  }
+  for (let k = 0; k < 3; k++) for (let x = 4 + 3 * k; x < 52 - 3 * k; x++) {
+    M.set(x, 3 * k, 29 - k * 2, basalt);
+    M.set(x, 3 * k + 1, 29 - k * 2, x % 6 === 0 ? gold : ICE.abyss);
   }
   return bundle([[M, 0.15, 28, 0, 15]]);
 }
@@ -131,6 +173,15 @@ function buildFrostBrazier() {
       if (d > r - 1.2 || y === 12) M.set(x, y, z, J(y === 16 ? ICE.frost : ICE.rock, x, y, z, 82, 0.07));
       else if (y >= 14) M.set(x, y, z, hash3(x, y, z, 83) > 0.5 ? ICE.glow : ICE.glowHi, true);
     }
+  }
+  for (let y = 2; y < 12; y++) for (let x = 4; x <= 9; x++) {
+    const rim = y === 2 || y === 11;
+    const rune = Math.abs(Math.abs(x - 6.5) + Math.abs(y - 6.5) * 0.5 - 2) < 0.55;
+    M.set(x, y, 9, rim ? 0xd7aa6d : rune ? ICE.glow : ICE.abyss, !rim && rune);
+  }
+  for (let i = 0; i < 7; i++) for (let j = 0; j < 7 - i % 4; j++) {
+    const a = i * 2.4;
+    M.set(Math.round(6.5 + Math.cos(a) * (i % 4)), 15 + j, Math.round(6.5 + Math.sin(a) * (i % 4)), j < 3 ? ICE.glowHi : ICE.glow, true);
   }
   return bundle([[M, 0.13, 7, 0, 7]]);
 }
@@ -204,9 +255,9 @@ export function buildIceDen(world) {
         const strata = vnoise(x * 0.22, z * 0.55, 24);
         const cap = depth[i] > 2.5 && hash3(x >> 1, 0, z >> 1, 25) > 0.35;
         tile = cap ? TILE.SNOW : TILE.ICE;
-        r = 0.62 + strata * 0.3;
-        g = 0.82 + strata * 0.16;
-        b = 1.12;
+        r = cap ? 0.82 : 0.13 + strata * 0.38;
+        g = cap ? 0.92 : 0.33 + strata * 0.44;
+        b = cap ? 1.1 : 0.67 + strata * 0.39;
       } else if (deep[i]) {
         h = DEEP_H;
         tile = TILE.ICE;
@@ -341,6 +392,17 @@ export function buildIceDen(world) {
     }
   }
 
+  // Ice ribs grow from the outside wall of each hollow, clear of the path.
+  for (const [cx, cz, radius] of V.hollows) {
+    for (let i = 0; i < 12; i++) {
+      const a = i * Math.PI / 6;
+      const x = Math.floor(cx + Math.cos(a) * (radius + 0.6));
+      const z = Math.floor(cz + Math.sin(a) * (radius + 0.6));
+      if (cellOpen(x, z)) continue;
+      add(A.iceSpires[i % 3], OX + x + 0.5, FLOOR, OZ + z + 0.5, a, 1.35 + noise(x, z, 59));
+    }
+  }
+
   // Bones in the wolf hollows: the packs have been fed here a long time.
   for (const [lx, lz, k] of [[49, 108, 0], [21, 86, 1], [17, 70, 0], [42, 100, 1]]) {
     if (!cellOpen(lx, lz)) continue;
@@ -445,18 +507,23 @@ export function buildIceDen(world) {
       void main(){
         vec2 p = vW.xz;
         float r = length(p - uC) / uR;
-        vec3 deep = vec3(0.07, 0.28, 0.5); vec3 clear = vec3(0.42, 0.74, 0.92); vec3 frost = vec3(0.86, 0.95, 1.0);
+        vec3 deep = vec3(0.018, 0.07, 0.22); vec3 clear = vec3(0.08, 0.54, 0.78); vec3 frost = vec3(0.86, 0.95, 1.0);
         vec3 c = mix(deep, clear, smoothstep(0.1, 1.0, r) * 0.8 + vn(p * 0.35) * 0.25);
         // Bubbles and flaws frozen deep in the ice.
         float flaw = smoothstep(0.82, 0.95, vn(p * 2.6 + 7.0)); c = mix(c, vec3(0.65, 0.88, 1.0), flaw * 0.35);
-        float big = crack(p * 0.42); float small = crack(p * 1.3 + 3.1);
+        vec2 warp = p + 0.28 * vec2(vn(p * 1.6), vn(p * 2.8));
+        float big = crack(warp * 0.42); float small = crack(warp * 1.3 + 3.1);
+        // Light trapped below the surface and a feathered shadow under each fracture.
+        float veil = sin(dot(p - uC, vec2(0.75, 0.34)) + vn(p * 0.42) * 3.0 + 0.22 * uTime);
+        c += vec3(0.0, 0.32, 0.36) * pow(max(veil, 0.0), 4.0) * (1.0 - min(r, 1.0));
+        c *= 0.68 + 0.32 * smoothstep(0.02, 0.15, big);
         c = mix(c, frost, (1.0 - smoothstep(0.0, 0.05, big)) * 0.85);
         c = mix(c, frost, (1.0 - smoothstep(0.0, 0.03, small)) * 0.45);
         // Frost creeps in from the shore.
         c = mix(c, frost, smoothstep(0.78, 1.05, r + (vn(p * 1.7) - 0.5) * 0.25) * 0.8);
         // A slow glint where the roof light catches the surface.
         float glint = pow(max(0.0, sin(p.x * 0.35 + p.y * 0.22 - uTime * 0.6)), 24.0) * (1.0 - r * 0.6);
-        c += vec3(0.6, 0.85, 1.0) * glint * 0.5;
+        c += vec3(0.6, 0.85, 1.0) * glint * 0.22;
         c += vec3(0.5, 0.75, 0.95) * pow(max(0.0, 1.0 - r), 3.0) * 0.25;
         gl_FragColor = vec4(c, 1.0);
       }`,

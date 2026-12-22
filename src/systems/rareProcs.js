@@ -285,6 +285,96 @@ const FIRE = {
     m.afflict('stun', 0.5, 0);
     for (const o of near(game, m, 3.6)) { o.afflict('slow', 2, 0.6); bonusHit(game, o, dmg * 0.3); }
   },
+  cyclopsking(game, m, dmg, x, y, z) {
+    const v = game.vfx, gy = game.world.heightAt(x, z);
+    // The King's tree comes down out of the air: a trunk of bark, then the ground breaks outward in dust and stone.
+    v.prism(x, gy, z, { w: 0.8, h: 4.2, segs: 5, color: 0x5c4630, core: 0x8a6440, solid: true, rise: 0.04, hold: 0.14, fall: 0.3, taper: 1.5 });
+    for (let i = 0; i < 3; i++) v.ring(x, gy + 0.12 + i * 0.02, z, { color: i === 1 ? 0xfff2b0 : 0xc8b08a, r0: 0.3, r1: 4 - i * 0.6, life: 0.45, thick: 0.24 - i * 0.05, delay: 0.08 + i * 0.06, fill: i ? 0 : 0.12 });
+    for (let i = 0; i < v.n(10); i++) {
+      const a = (i / 10) * TAU;
+      v.spark(x + Math.cos(a) * 0.7, gy + 0.2, z + Math.sin(a) * 0.7, Math.cos(a) * 4.5, 4 + (i % 3) * 1.5, Math.sin(a) * 4.5, i % 2 ? 0x7c6a56 : 0xc8b08a, 0.18, 0.7, 14, 0.9);
+    }
+    v.glow(x, y, z, 0xffc83a, 1.8, 0.28, { grow: 0.6 });
+    m.afflict('stun', 0.9, 0);
+    for (const o of near(game, m, 3.8)) { o.afflict('slow', 2.5, 0.55); bonusHit(game, o, dmg * 0.35); }
+  },
+  herdmaster(game, m, dmg, x, y, z) {
+    const v = game.vfx, gy = game.world.heightAt(x, z);
+    // The hook catches and hauls: a ring closing on the foe's neck, a jerk of iron sparks, the herd-bell clanking.
+    for (let i = 0; i < 2; i++) v.ring(x, y + 0.4, z, { axis: 'cam', color: i ? 0xfff2c0 : 0xc8c4ba, r0: 1.8 - i * 0.4, r1: 0.15, life: 0.3, thick: 0.1, delay: i * 0.08, ease: 'lin' });
+    v.ring(x, gy + 0.12, z, { color: 0xc8b08a, r0: 0.2, r1: 2, life: 0.35, thick: 0.12 });
+    for (let i = 0; i < v.n(7); i++) {
+      const a = (i / 7) * TAU;
+      v.spark(x, y + 0.4, z, Math.cos(a) * 2.5, 2 + (i % 3), Math.sin(a) * 2.5, i % 2 ? 0xc8c4ba : 0xf0a060, 0.12, 0.4, 14, 0.9);
+    }
+    game.audio?.tone?.(392, 0.25, 'triangle', 0.06, -6);
+    m.afflict('slow', 3.5, 0.4);
+    m.afflict('stun', 0.4, 0);
+  },
+  stoneseer(game, m, dmg, x, y, z) {
+    const v = game.vfx, gy = game.world.heightAt(x, z);
+    // The stone opens its eye over the foe, and a boulder falls where it looks and breaks.
+    for (let i = 0; i < 3; i++) v.ring(x, y + 2.6, z, { axis: 'cam', color: i === 2 ? 0xfff2b0 : i ? 0xffc83a : 0xd8741a, r0: 0.1, r1: 1.1 - i * 0.32, life: 0.4, thick: 0.1 });
+    v.prism(x, gy, z, { w: 0.75, h: 1.5, segs: 5, color: 0x7c6a56, core: 0xb09a80, solid: true, rise: 0.05, hold: 0.1, fall: 0.3, taper: 0.8, delay: 0.1 });
+    v.ring(x, gy + 0.12, z, { color: 0xc8b08a, r0: 0.3, r1: 3, life: 0.4, thick: 0.18, delay: 0.14, fill: 0.1 });
+    for (let i = 0; i < v.n(9); i++) {
+      const a = (i / 9) * TAU;
+      v.spark(x, gy + 0.6, z, Math.cos(a) * 4, 3.5 + (i % 3) * 1.2, Math.sin(a) * 4, i % 2 ? 0x7c6a56 : 0xb09a80, 0.18, 0.6, 14, 0.9);
+    }
+    m.afflict('stun', 0.7, 0);
+    for (const o of near(game, m, 3.2)) bonusHit(game, o, dmg * 0.3);
+  },
+  magmalord(game, m, dmg, x, y, z) {
+    const v = game.vfx, gy = game.world.heightAt(x, z);
+    // The floor splits and the mountain comes up through it: spires of molten rock in a ring, the ground left burning.
+    fireExplosion(game, x, y, z, 1.4);
+    for (let i = 0; i < 3; i++) v.ring(x, gy + 0.12 + i * 0.02, z, { color: i === 1 ? 0xffd66a : 0xff6a12, r0: 0.3, r1: 4 - i * 0.6, life: 0.5, thick: 0.24 - i * 0.05, delay: i * 0.06, fill: i ? 0 : 0.16 });
+    v.prism(x, gy, z, { w: 0.5, h: 3.4, segs: 5, color: 0xff6a12, core: 0xfff4c8, rise: 0.06, hold: 0.2, fall: 0.4, taper: 0.7, alpha: 0.85 });
+    for (let i = 0; i < v.n(8); i++) {
+      const a = (i / 8) * TAU + 0.2, r = 1.1 + (i % 3) * 0.6;
+      v.prism(x + Math.cos(a) * r, gy, z + Math.sin(a) * r, { w: 0.22, h: 1 + (i % 3) * 0.6, segs: 4, color: 0x2a2224, core: 0xff6a12, solid: true, rise: 0.05 + i * 0.01, hold: 0.22, fall: 0.35, taper: 0.8 });
+      v.spark(x + Math.cos(a) * r, gy + 1, z + Math.sin(a) * r, Math.cos(a) * 1.5, 5 + (i % 3) * 1.5, Math.sin(a) * 1.5, i % 2 ? 0xff6a12 : 0xffd66a, 0.14, 0.8, 10, 0.8);
+    }
+    v.scorch(x, z, 2.4, 0x1c1618, 0.5, 3);
+    m.afflict('burn', 6, Math.max(1, dmg * 0.18));
+    for (const o of near(game, m, 4)) { o.afflict('burn', 5, Math.max(1, dmg * 0.14)); bonusHit(game, o, dmg * 0.35); }
+  },
+  furnacewarden(game, m, dmg, x, y, z) {
+    const v = game.vfx, p = game.player;
+    const px = p.pos.x, pz = p.pos.z, gy = game.world.heightAt(px, pz);
+    // The door swings open: a blast of furnace heat rolls out from the bearer, and warms them through.
+    for (let i = 0; i < 3; i++) v.ring(px, gy + 0.14 + i * 0.03, pz, { color: i === 1 ? 0xfff4c8 : 0xff6a12, r0: 0.4, r1: 4.2 - i * 0.5, life: 0.45, thick: 0.22 - i * 0.04, delay: i * 0.07, fill: i ? 0 : 0.12 });
+    v.glow(px, gy + 1.1, pz, 0xff8a2a, 2.6, 0.35, { grow: 0.8 });
+    for (let i = 0; i < v.n(10); i++) {
+      const a = (i / 10) * TAU;
+      v.spark(px + Math.cos(a) * 0.6, gy + 0.9, pz + Math.sin(a) * 0.6, Math.cos(a) * 5, 1.5 + (i % 3), Math.sin(a) * 5, i % 2 ? 0xff6a12 : 0xffd66a, 0.14, 0.5, 6, 0.8);
+    }
+    fireExplosion(game, x, y, z, 0.8);
+    for (const o of (game.monsters || []).filter((q) => !q.dead && Math.hypot(q.x - px, q.z - pz) <= 4.2)) {
+      o.afflict('burn', 4, Math.max(1, dmg * 0.12));
+      if (o !== m) bonusHit(game, o, dmg * 0.3);
+    }
+    mend(game, 0.05);
+  },
+  flamecaller(game, m, dmg, x, y, z) {
+    const v = game.vfx;
+    // The brand writes on the foe in fire: a rune burned in the air before it, then the fire leaps on.
+    fireExplosion(game, x, y, z, 0.9);
+    for (let i = 0; i < 2; i++) v.ring(x, y, z, { axis: 'cam', color: i ? 0xffd66a : 0xff6a12, r0: 0.1, r1: 1.3 - i * 0.4, life: 0.35, thick: 0.1, delay: i * 0.08 });
+    for (let i = 0; i < v.n(5); i++) v.prism(x + (i - 2) * 0.28, y - 0.5, z, { w: 0.1, h: 0.9 + (i % 2) * 0.5, segs: 3, color: 0xff6a12, core: 0xfff4c8, rise: 0.04 + i * 0.02, hold: 0.2, fall: 0.3, taper: 0.4, alpha: 0.9 });
+    m.afflict('burn', 5, Math.max(1, dmg * 0.16));
+    const o = near(game, m, 7).sort((a, b) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(b.x - m.x, b.z - m.z))[0];
+    if (o) {
+      const oy = o.y + 1 + (o.hover || 0);
+      for (let k = 0; k <= 6; k++) {
+        const t = k / 6;
+        v.glow(x + (o.x - x) * t, y + (oy - y) * t + Math.sin(t * Math.PI) * 0.8, z + (o.z - z) * t, k % 2 ? 0xffd66a : 0xff6a12, 0.7, 0.4, { delay: k * 0.03 });
+      }
+      fireExplosion(game, o.x, oy, o.z, 0.7);
+      o.afflict('burn', 4, Math.max(1, dmg * 0.12));
+      bonusHit(game, o, dmg * 0.4);
+    }
+  },
 };
 
 /**

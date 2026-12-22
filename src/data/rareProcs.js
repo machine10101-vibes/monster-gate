@@ -40,6 +40,14 @@ export const RARE_PROCS = {
   sobekarfang: { name: 'Death Roll', bonus: 0.9, text: 'the fang bites deep and rolls like the River King with his catch: heavy bonus damage, a bleed that poisons and a brief slow' },
   sobekarbow: { name: 'Spine Volley', bonus: 0.6, text: 'a fan of sail spines flies with the arrow: bonus damage to the foe and to every foe close to it' },
   sobekarquiver: { name: 'Riptide', bonus: 0.5, chance: 0.08, text: 'the arrow carries the river with it: bonus water damage and a slow, and the wave breaks over the foes close by' },
+  // The Titan's Fold: the Cyclops King and his two captains.
+  cyclopsking: { name: 'Clubfall', bonus: 0.75, text: 'the King\'s tree comes down out of nowhere: bonus damage, a stun, and the ground it breaks throws back and slows everything close' },
+  herdmaster: { name: 'Herd Hook', bonus: 0.55, text: 'the hook catches the foe by the neck and hauls: bonus damage, a deep slow, and a brief stun' },
+  stoneseer: { name: 'Stone Sight', bonus: 0.55, text: 'the stone opens its eye and a boulder falls where it looks: bonus damage and a stun, and the foes close by are struck by the pieces' },
+  // The Emberdeep: the Magma Lord and his two captains.
+  magmalord: { name: 'Caldera', bonus: 0.8, text: 'the floor splits and the mountain comes up through it: bonus damage and a long burn on everything close' },
+  furnacewarden: { name: 'Furnace Blast', bonus: 0.5, text: 'the door swings open: a blast of furnace heat burns every foe close to you, and it mends you' },
+  flamecaller: { name: 'Firebrand', bonus: 0.55, text: 'the brand writes on the foe in fire: bonus damage, a burn, and the fire leaps to another' },
   ...Object.fromEntries(LEGEND_SWORDS.map((s) => [s.id, { ...s.proc, ...(s.chance ? { chance: s.chance } : {}), legend: true }])),
 };
 

@@ -4,7 +4,8 @@
 // CAPE_LOOK: how a cape is drawn (entities/capes.js).
 //   main   cloth/hide colour      trim  edge and collar colour     accent  clasps and emblem
 //   style  'fur' (fur collar, ragged hem), 'scale' (scale rows), 'tatter' (torn wing hem),
-//          'ember' (glowing veins), 'wave' (rolling wave hem)       glow  trim/accent glow
+//          'ember' (glowing veins), 'wave' (rolling wave hem), 'hide' (stitched squares of thick hide, a
+//          shaggy collar pinned with tusks)                         glow  trim/accent glow
 
 export const CAPE_LOOK = {
   wolfcape: { main: 0x6e5a48, trim: 0xc9b8a0, accent: 0xe8e0d0, style: 'fur' },
@@ -14,6 +15,9 @@ export const CAPE_LOOK = {
   volcanumcape: { main: 0x2b1a16, trim: 0xff6a1a, accent: 0xffc24a, style: 'ember', glow: true },
   // Varkarn's rare drop (data/catalog.js): lapped chitin plates banded in gold, a mammoth-fur ruff, a vein of crystal.
   varkarncape: { main: 0x5a1f22, trim: 0xb8923a, accent: 0xffb040, style: 'chitin', glow: true },
+  // The Cyclops King's rare drop (data/catalog.js): squares of giant's hide stitched with sinew under a shaggy collar
+  // pinned with two tusks, an eye burned into the back.
+  urgothmantle: { main: 0x9a6f48, trim: 0x6e4c30, accent: 0xffc83a, style: 'hide', glow: true },
   tidecape: { main: 0x123a5a, trim: 0x4ad8e6, accent: 0xbff6ff, style: 'wave', glow: true },
 };
 

@@ -10,7 +10,7 @@ import { weaponFamily, blocksShield } from '../src/entities/weaponCombat.js';
 const LINES = {
   orcdagger: 'orcscout', budgedagger: 'budgedragon', darkdagger: 'darksycledragon', yetidagger: 'snowyeti', volcdagger: 'volcanum',
   varkdagger: 'varkarn', morrowdagger: 'morrowgaunt', belldagger: 'bellwarden', velthdagger: 'velthra', skyrdagger: 'skyrend',
-  quagdagger: 'quagmaw', grimdagger: 'grimthresh', sobekdagger: 'sobekar', granddagger: 'grandiose', tigerdagger: 'tiger', raptordagger: 'raptor',
+  quagdagger: 'quagmaw', grimdagger: 'grimthresh', sobekdagger: 'sobekar', cycdagger: 'cyclopsking', magmadagger: 'magmalord', granddagger: 'grandiose', tigerdagger: 'tiger', raptordagger: 'raptor',
   piratedagger: 'pirate', curseddagger: 'cursedpirate', sandwormdagger: 'sandworm', scorpiondagger: 'scorpion',
   demondagger: 'demonknight', wardendagger: 'keepwarden', rexdagger: 'trex', holydagger: 'holyknight',
 };

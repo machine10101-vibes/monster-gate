@@ -29,6 +29,8 @@ export function capeVoxels(ctx, id) {
       else if (style === 'ember') hem = LEN - (Math.abs(x) % 5 === 0 ? 3 : 0);
       // Chitin: the last row of plates ends in five rounded tips.
       else if (style === 'chitin') hem = LEN - Math.round(5 * Math.abs(Math.sin((x / (BOT + 1)) * Math.PI * 2.5)));
+      // Hide: a ragged hem, torn shorter between the squares.
+      else if (style === 'hide') hem = LEN - Math.floor(hash3(x >> 1, 0, 0, 41) * 4) - (((x % 9) + 9) % 9 === 4 ? 3 : 0);
       if (d > hem) continue;
       // Wraps round the back: the edges come forward, the middle sits furthest back.
       const curve = Math.round((1 - u * u) * 3);
@@ -50,11 +52,35 @@ export function capeVoxels(ctx, id) {
           c.set(x, y, z0 - 1, J(x === 0 ? 0xffe6a0 : accent, x, y, 1, 27, 0.04), true);
         }
       }
+      if (style === 'hide' && !edge) {
+        // Squares of thick hide, each its own shade, stitched edge to edge with pale sinew.
+        // Each square is lit along its top, where it laps over the one above, and shadowed along its foot; the
+        // upright seams are laced with a ladder of sinew and the odd square carries a scar.
+        const u = (((x - 4) % 9) + 9) % 9, v = (((d - 5) % 11) + 11) % 11;
+        const sq = hash3(Math.floor((x + 40 - 4) / 9), Math.floor((d + 6) / 11), 0, 42);
+        const tone = 0.84 + sq * 0.32;
+        if (v === 0) col = J(shade(main, 0.52), x, y, 0, 44, 0.04);
+        else if (u === 0) col = v % 2 === 0 ? J(0xc0a078, x, y, 0, 43, 0.03) : J(shade(main, 0.55), x, y, 0, 44, 0.04);
+        else if ((u === 1 || u === 8) && v % 2 === 0) col = J(shade(main, tone * 0.78), x, y, 0, 45, 0.03);
+        else if (sq > 0.8 && u + v === 9) col = J(shade(main, tone * 0.68), x, y, 0, 45, 0.03);
+        else col = J(shade(main, tone * (v === 1 ? 1.16 : v === 2 ? 1.07 : v === 10 ? 0.8 : v === 9 ? 0.9 : 1)), x, y, 0, 45, 0.035);
+        // A knucklebone toggle swings at the foot of every square.
+        if (u === 4 && d >= hem - 3 && d < hem - 1) col = J(d === hem - 3 ? 0xf6f0dc : 0xb8a888, x, y, 0, 47, 0.02);
+      }
       if (style === 'scale' && !edge && ((d + (Math.floor(x / 3) & 1) * 2) % 4 === 0)) col = J(shade(main, 0.72), x, y, 0, 13);
       if (style === 'ember' && !edge && Math.abs(Math.sin(x * 0.45 + d * 0.21) + Math.sin(d * 0.13 - x * 0.2)) < 0.08) {
         c.set(x, y, z0 - 1, J(trim, x, y, 1, 14, 0.04), true);
       }
       if (style === 'wave' && !edge && (d + Math.round(2 * Math.sin(x * 0.5))) % 9 === 0) col = J(shade(trim, 0.75), x, y, 0, 15);
+      if (id === 'yeticape') {
+        const stripe = d + Math.round(Math.abs(x) * 0.68);
+        const r = Math.hypot(x, d - 18);
+        const flake = Math.abs(Math.sin(3 * Math.atan2(x, d - 18))) * r;
+        if (edge || stripe < 18 || stripe > 53) col = 0x1e4168;
+        if (stripe === 18 || stripe === 53 || Math.abs(x) === half - 2) col = 0xdcb37d;
+        if (r < 12) col = r > 10.8 ? 0xdfba74 : flake < 1.2 ? 0x9af5ff : 0x143058;
+        if (stripe > 56 && Math.abs(x) % 5 === 2) col = accent;
+      }
       const edgeGlow = edge && glow && style !== 'tatter';
       c.set(x, y, z0, col, edgeGlow);
       c.set(x, y, z0 + 1, J(shade(main, 0.6), x, y, 1, 16)); // the lining, darker
@@ -70,7 +96,7 @@ export function capeVoxels(ctx, id) {
     }
   }
   // The collar across the shoulders: a fur ruff or a stiff band.
-  const fur = style === 'fur' || style === 'chitin';
+  const fur = style === 'fur' || style === 'chitin' || style === 'hide';
   for (let x = -TOP - 2; x <= TOP + 2; x++) {
     const u = x / (TOP + 2);
     const curve = Math.round((1 - u * u) * 3);
@@ -103,6 +129,25 @@ export function capeVoxels(ctx, id) {
           c.set(sx + dx, 3 + i, -curve - 2 + dz - Math.round(i * 0.35), J(i > h - 3 ? 0xf0e0b0 : i < 2 ? 0xb89a5e : 0xd8c08a, sx + dx, i, dz, 34, 0.04));
         }
       }
+    }
+  }
+  if (style === 'hide') {
+    // The eye burned into the back has a slit for a pupil, and a copper-banded tusk pins the collar at each shoulder.
+    for (let dy = -2; dy <= 2; dy++) c.set(0, -18 + dy, -1 - 3 - 1, 0x2a1408);
+    // Lashes of ochre are painted round it, and a ring of copper nails holds the brand to the hide.
+    const half = Math.round(TOP + (BOT - TOP) * Math.pow(18 / LEN, 0.8));
+    const face = (x, d) => -1 - Math.round((1 - (x / Math.round(TOP + (BOT - TOP) * Math.pow(d / LEN, 0.8))) ** 2) * 3) - Math.round(Math.sin(x * 0.7) * (0.4 + (d / LEN) * 1.2));
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      for (const r of i % 3 === 0 ? [6, 7, 8, 9] : [6, 7]) {
+        const x = Math.round(Math.cos(a) * r), d = 18 - Math.round(Math.sin(a) * r);
+        if (Math.abs(x) < half - 1) c.set(x, -d, face(x, d) - 1, r === 9 ? 0xf0a060 : J(hash3(x, d, 0, 48) < 0.3 ? 0x8a4424 : 0xd8741a, x, d, 0, 49, 0.03));
+      }
+    }
+    for (const s of [-1, 1]) for (let i = 0; i < 12; i++) {
+      const t = i / 11, r = t < 0.5 ? 1 : 0;
+      const x = s * (TOP - 1 + Math.sin(t * Math.PI) * 3), y = 1 - i, z = -3 - Math.round(Math.sin(t * Math.PI) * 2);
+      for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) c.set(x + dx, y, z + dz, i < 2 ? 0xc8703a : i > 9 ? 0xfffaea : J(0xefe6cc, i, dx, dz, 46, 0.03));
     }
   }
   return c.done();
