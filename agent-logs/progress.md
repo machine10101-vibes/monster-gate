@@ -6555,3 +6555,10 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Scenery: stones along river and lake banks, twice the boulders on steep ground (desert rock in the desert), and a signpost where each of the twelve trails leaves its road.
 - Verification on this tree: `npm run build` passed, `npm test` 2465/2465, `node server/scripts/smoke.mjs` ok, Casindora tests 27/27, terrain audit unchanged (7 bridge-abutment steps, 1 Falenstine border stop, 0 seam and 0 water faults). Photos reviewed: peaks (twice), marsh, Aldwater bank, Emberjaw trail start, desert, snow line. The browser core-loop check was run on the first pass's tree, not again on this one: this pass changes ground tiles, tints and scenery only, no heights or roads.
 - Publish needs: Pages and a World 1 Render deploy (`src/data` and `server/roam-spots.js` changed). No edge function or database change.
+## 2026-12-22 — Release: Noreldin roads, shores and borders (#768)
+- Request: "Merge and publish".
+- Main merged into the branch first (one log-only conflict in this file, both sides kept). On the merged branch: `npm test` 2465/2465, `npm run build` ok, `node server/scripts/smoke.mjs` ok, `node tests/quest-check.mjs` exit 0. CI `test-and-build` and `verify` passed on `f2054aa`.
+- Squash-merged as `d23f66b`. Runs passed: Build and publish GitHub Pages 51015786899, World 1 production verification 51015786895.
+- World 1 Render deploy `dep-dcl3qk29lscs73b6q4rg` (needed for the moved wolf post and regenerated roam spots): `/healthz` build `d23f66bfd0b8`, 0 players before and after. No database or edge function change.
+- monstergate.online `version.json`: `{"build":"d23f66b"}`.
+- Not checked: walking the changed places on the live site, real devices.
