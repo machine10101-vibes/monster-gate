@@ -14,7 +14,7 @@ import { mountWorldMap } from './worldmap.js';
 import { clamp } from '../engine/voxel.js';
 import { edgeBearing, lowHealth, placeFloat, toastHold } from '../systems/huntFeel.js';
 import { GATE, GUILD, LAKE, MINE, TOWN } from '../world/terrain.js';
-import { SKILLS } from '../data/skills.js';
+import { CLASSES, RESOURCE_NAME, SKILLS } from '../data/skills.js';
 import { mountSkillTree, paintSkillIcon } from './skilltree.js';
 import { HOTBAR_HOLD_MS, availableHotbarSkills, readHotbarLocked, writeHotbarLocked } from './skillHotbar.js';
 import { mountGear } from './gear.js';
@@ -451,10 +451,21 @@ export class HUD {
       this.el.hunterName.textContent = name;
       paintHunterPortrait(this.el.hunterPortrait, name, player.lookOpts || {}, player.armorWorn, kit);
     }
+    // The third meter is the class's own skill resource: Fury for most, Stamina for a Ranger or Rogue, whose
+    // skills are paid from stamina and who never build fury.
+    const third = frame.querySelector('.fury');
+    const res = classMeter(kit);
+    if (third && third.dataset.res !== res) {
+      third.dataset.res = res;
+      third.dataset.value = '';
+      third.classList.toggle('stamina', res === 'stamina');
+      third.querySelector('span').textContent = RESOURCE_NAME[res];
+      third.setAttribute('aria-label', RESOURCE_NAME[res]);
+    }
     for (const [kind, value, max] of [
       ['health', player.hp, player.maxHp],
       ['spirit', player.mana, player.maxMana],
-      ['fury', player.fury, 100],
+      res === 'stamina' ? ['fury', player.stamina, player.maxStamina] : ['fury', player.fury, 100],
     ]) {
       const meter = frame.querySelector('.' + kind);
       const current = Math.max(0, Math.round(value));
@@ -1823,4 +1834,9 @@ function mountMarket(body, game) {
   };
   paint();
   return () => {};
+}
+
+/** Which resource the player frame's third meter shows for a class: 'stamina' or 'fury'. */
+export function classMeter(classId) {
+  return CLASSES[classId]?.resource === 'stamina' ? 'stamina' : 'fury';
 }

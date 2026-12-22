@@ -6447,3 +6447,10 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - World 1 Render deploy `dep-dcl1so3l550s7382gedg`: live at 06:54 UTC, `/healthz` build `9426e339d472` (main, with #727, #752 and #753), 0 players before and after.
 - Supabase: nothing to deploy and no migration. The review note above said the admin edge function was needed; that was wrong. `_shared/ledger.js` is read only by the admin page (`src/admin`), which publishes with the site; no edge function imports it.
 - Not checked: a signed-in fight at the camps on the live server. The two-hunter check ran on a local World 1.
+## 2026-12-22 — Player frame: Stamina instead of Fury for Rangers (and Rogues)
+- Request: "Fix the Fury label on the Ranger's resource bar".
+- Cause: the frame's third meter (`play/index.html`, `Hud.updateHunter`) always showed `player.fury` labelled Fury. Ranger skills are paid from stamina and Rangers never build fury, so it sat at "Fury 100 / 100".
+- Fix: the meter follows the class resource (`classMeter`): for stamina classes (Ranger, Rogue) it reads "Stamina", shows `player.stamina / maxStamina`, has a green fill and an aria-label of Stamina. Warrior, Mage and Paladin unchanged. No save change.
+- Test: `tests/skill-onboarding.test.js` (8/8).
+- Verification: `npm run build` ok; `npm test` 2451/2451; `node server/scripts/smoke.mjs` ok. Browser (debug guest): Ranger frame "Stamina 100 / 100", then "60 / 100" after spending 40 stamina, green fill; Warrior still "Fury 100 / 100", orange; no page errors.
+- Deploy needs: Pages only (client UI; no `src/data`, server, database or edge function change).
