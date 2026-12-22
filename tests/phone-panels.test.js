@@ -24,3 +24,12 @@ test('the Carving Knife window uses the phone shop layout', () => {
   assert.doesNotMatch(carve.slice(0, carve.indexOf('\n}\n')), /body\.appendChild\((intro|row|note|have)\)/);
   assert.match(src('../src/style.css'), /\.carve-shop \.smith-acts \{ flex: 1 1 100%/);
 });
+
+test('the item merchant and the Exchange have a phone layout', () => {
+  const js = src('../src/ui/hud.js');
+  const market = js.slice(js.indexOf('function mountMarket'));
+  assert.match(market, /shop\.className = 'merchant-shop'/);
+  const css = src('../src/style.css');
+  assert.match(css, /\.merchant-shop \.merchant-row \{ flex-wrap: wrap;/);
+  assert.match(css, /body\.touch \.panel-card \.ex:has\(> \.ex-tabs\) > \.ex-head \{ grid-area: 1 \/ 2; \}/);
+});
