@@ -2816,3 +2816,10 @@ Improvement proposal: add a repository snapshot materialization command to the t
 
 ### 2026-12-22 10:50 UTC — Giant instances release note: conflict with main
 - Task: release note PR #775. Iteration 1. Attempted approach: open the PR from the released commit. Exact state: `mergeable: false`, `dirty`; no CI run started. Root cause: another entry reached the end of `agent-logs/progress.md` on main at the same time. Retry reason: merged main and kept both entries. Outcome: pushed again, see the PR.
+
+## 2026-12-22 10:33 UTC — Frozen Throne visuals
+- Iteration 1. Local preview setup encountered "SyntaxError: closing parenthesis ']' does not match opening parenthesis '('", caused by escaping in the dependency scan. Used raw strings and resolved imports. "Cannot read properties of undefined (reading 'delay')" came from a partial workspace with old den data. Refreshed the den definitions from b2868d2.
+- Iteration 1. Preview harness hit "Cannot read properties of undefined (reading 'emit')" and an invisible King. Supplied the missing particle sink and lookSm input. Matched cameras now show the idle and rake poses.
+- Iteration 2. Local smoke returned "Cannot find package 'ws'" after temp dependencies expired and "Cannot read properties of undefined (reading 'name')" from older server stats. Restored dependencies and matching server content. Two-client smoke passed.
+- Iteration 2. The one-hand hammer used handHammers.js over the legacy builder. The scratch edit helper hit "ValueError: substring not found" when reading the original instead of the working copy. Corrected the input, removed the unused edit and checked the active hammer render.
+- Iteration 3. First snow wolf sculpt grew to 86394 triangles. Reduced sampling and merged deep faces for a 53454-triangle result. Pose and mesh checks passed.

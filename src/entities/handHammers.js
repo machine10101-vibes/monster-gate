@@ -146,8 +146,11 @@ const heads = {
   // Snow Yeti: a sloping glacier face and three unequal crystal pinnacles.
   yetihammer(form, oval, t) {
     form([[-16,-5],[-20,2],[-14,12],[-5,16],[2,8],[7,1],[5,-5],[-4,-9]], 7, t.blade);
-    form([[-15,10],[-5,16],[-3,7],[-9,-4]], 8, t.wrapHi, t.edge);
-    form([[0,0],[3,20],[9,14],[8,2],[15,12],[16,5],[12,-4],[4,-6]], 4, t.glow, t.edge);
+    form([[-15,10],[-5,16],[-3,7],[-9,-4]], 8, 0x163664, 0xdfb36d);
+    form([[-14,6],[-7,13],[0,6],[-7,-2]], 9, 0x23568a, 0xe5b773);
+    form([[-11,6],[-7,10],[-3,6],[-7,1]], 10, t.glow, t.glow2, true);
+    form([[0,0],[3,22],[9,14],[8,2],[16,14],[16,5],[12,-4],[4,-6]], 4, 0x32719b, t.edge);
+    form([[3,4],[4,17],[6,12],[6,6]], 5, t.glow, t.glow2, true);
     form([[-6,-5],[5,-4],[7,-7],[3,-12],[1,-9],[-3,-13],[-7,-9]], 6, t.membraneHi, t.membrane);
   },
   // Volcanum: twin basalt chimney walls enclosing an exposed molten core.

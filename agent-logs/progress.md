@@ -6627,3 +6627,8 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - The first merge was refused (HTTP 405, conflict in this log after #773 landed). Main merged into the branch and all checks re-run: `npm test` 2499 pass, server tests 316 pass, build ok, smoke ok. A log-only commit (#775) was then merged in; CI `test-and-build` and `verify` passed on the final head.
 - Squash-merged as `18cbdbd1`. Runs: Build and publish GitHub Pages 51040694237 success, World 1 production verification 51040694199 success.
 - No World 1 Render deploy, database or edge function change (CSS only). Not checked: monstergate.online itself, a real phone, a real payment, the window opened inside the running game.
+
+## 2026-12-22 10:33 UTC — Frozen Throne art
+- Branch codex/frozen-throne-art, commit “Rework the Frozen Throne, Yeti King, snow wolves and glacier equipment”. Based on b2868d2. Art only, pending human review.
+- Verified 3 focused art tests, two-client smoke and WebGL pairs for the hall, both enemies and their poses, three armor styles, accessories, all 14 weapons and rare materials. Build and full suite delegated to PR checks. No physical phone frame timing.
+- Proposal after reviewing recent failures — include the expected actor animation inputs and per-pack triangle counts in future screenshot checks.

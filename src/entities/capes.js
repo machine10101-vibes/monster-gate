@@ -72,6 +72,15 @@ export function capeVoxels(ctx, id) {
         c.set(x, y, z0 - 1, J(trim, x, y, 1, 14, 0.04), true);
       }
       if (style === 'wave' && !edge && (d + Math.round(2 * Math.sin(x * 0.5))) % 9 === 0) col = J(shade(trim, 0.75), x, y, 0, 15);
+      if (id === 'yeticape') {
+        const stripe = d + Math.round(Math.abs(x) * 0.68);
+        const r = Math.hypot(x, d - 18);
+        const flake = Math.abs(Math.sin(3 * Math.atan2(x, d - 18))) * r;
+        if (edge || stripe < 18 || stripe > 53) col = 0x1e4168;
+        if (stripe === 18 || stripe === 53 || Math.abs(x) === half - 2) col = 0xdcb37d;
+        if (r < 12) col = r > 10.8 ? 0xdfba74 : flake < 1.2 ? 0x9af5ff : 0x143058;
+        if (stripe > 56 && Math.abs(x) % 5 === 2) col = accent;
+      }
       const edgeGlow = edge && glow && style !== 'tatter';
       c.set(x, y, z0, col, edgeGlow);
       c.set(x, y, z0 + 1, J(shade(main, 0.6), x, y, 1, 16)); // the lining, darker
