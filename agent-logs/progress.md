@@ -6647,3 +6647,7 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - No database or edge function change.
 - Not checked after release: monstergate.online itself in a browser, a real device, the browser core loop on the second pass's tree (run on the first pass only).
 - Owner follow-up: AGENTS.md rule proposed in `failures.md` (run the Casindora tests first after changing lake or river shape): waiting for approval, not applied.
+## 2026-12-22 — Budge Nest art
+- Branch codex/budge-nest-art, commit “Detail the Budge Nest and distinguish its giant and green dragons” from 78bfb3f. Client visuals only. Added forked elder horns, cheek spurs, raised snout plates, wing markings, new shell and straw models, moss, alpine flowers and path variations.
+- Compared original and revised Three.js scenes with identical lighting and cameras. Matched all 14 posts, 119 collision circles and every sampled cell height. Green 51902 triangles, Giant 56774. Both new Node tests and two-client server smoke passed. Full build and suite routed to PR CI for the complete checkout. No physical mobile timing or manual quest run. Unpublished pending review.
+- Critic reviewed 12 recent failure entries including the Frozen Throne wolf cost and dwarf face obstruction. Proposal for review only: record triangle counts beside a gameplay-angle and close-up render before committing creature edits. Verify on the next creature by comparing counts and checking facial visibility in both views.
