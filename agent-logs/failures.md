@@ -2798,3 +2798,18 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Exact error: `ReferenceError: smoothstep is not defined` at `gilantre.js:725` (from `carveGilantre`), on the first headless land build.
 - Root cause: `gilantre.js` imported `lerp` and `clamp` from the voxel engine but not `smoothstep`; I did not check the import line before using it.
 - Retry reason: add the import. Outcome: fixed, headless build runs.
+
+### 2026-12-22 10:15 UTC · Humanoid weapon grips · iteration 1
+- Attempted: four copies of the contact-sheet script at once, one Vite server each.
+- Exact error: no output; every copy hit its 200 s timeout.
+- Root cause: not confirmed; probably the four servers contending for one Vite dependency cache.
+- Retry reason: the sheets were still needed. One server with a browser page for each group.
+- Outcome: all groups drawn in 21 s.
+
+### 2026-12-22 10:22 UTC · Humanoid weapon grips · iteration 1
+- Attempted: `npm test` in one piece beside the build, with a 280 s limit.
+- Exact error: exit 124 (timeout), no failing test reported.
+- Root cause: the whole suite takes longer than that limit on this 4-core machine.
+- Retry reason: a full result is required. Split the files into three parallel parts.
+- Outcome: 2,498 passed, 0 failed.
+- Reflection: no three similar failures in the latest entries I reviewed; no rule change proposed.
