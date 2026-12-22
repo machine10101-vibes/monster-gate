@@ -1,1 +1,0 @@
-var e=`1c45c74`;export{e as t};
