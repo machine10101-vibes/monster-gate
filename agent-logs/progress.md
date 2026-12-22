@@ -6439,6 +6439,10 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - Deploys: none needed. Client only (src/style.css, src/ui/smithy.js, src/ui/skilltree.js); this change touched no `server/`, shared `src/data` or Supabase edge function.
 - Not checked: a real phone.
 
+## 2026-12-22 UTC — Dark elf visuals, codex/dark-elf-court-finishes
+
+Seven elves, cached rank-specific armor and weapons. See agent-logs/dark-elf-art.md in this commit. Local node --test tests/dark-elf-art.test.js passed 2/2. WebGL comparisons checked against 9426e33 and Orc Scout. Partial source checkout, full build, suite and server smoke left to CI. No deployment.
+Proposal after reviewing recent visual and verification failures — add a reusable render sheet that fits the bounding box at every pose, including extended swords, and check each silhouette against the frame.
 ## 2026-12-22 — Market windows on phones: the item merchant and the Gilantre Exchange
 
 - Item merchant (`mountMarket`, src/ui/hud.js): on phones the item name and count have their own line and the amount, Max and Sell share a full-width row; two columns in landscape. Before, at 390×844, the name wrapped a few letters per line. The search box, category, amount and Max now use the game's own input and button styles on every screen (Max was pale text on white).
@@ -6476,8 +6480,69 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - Deploys: none needed. Client only (src/ui/hud.js, src/style.css); no `server/`, shared `src/data` or Supabase edge function changed.
 - Not checked: a real phone, a live World 1 trade, the crypto payment steps in the new layout.
 
+## 2026-12-22 — Exchange crypto payment screens on phones
+
+- CSS only (src/style.css), scoped to touch phones inside `.ex`; no payment code changed.
+- Payment window: in landscape it is wide with two columns, so price, amounts, time left and the pay button show together. Content height / visible at 844×390: DASH 554/348 → 368/368, quote 389/348 → 219/219, half-paid CRO 424/348 → 285/285. At 667×375 all fit too. Portrait fits as before, with each DASH code beside its amount. (The DASH "before" had an error line and no codes; the "after" has the codes.)
+- Close, Cancel, Copy, View and the wallet buttons were 12–31px tall; they are now 32–44px. "Pay in crypto" stays on one line, and a crypto sale shows its full amount in portrait (it was cut to "+…").
+- Browser: 390×844, 844×390 and 667×375 with stand-in orders: cards, coin picker, KLV quote, DASH quote, half-paid CRO, paid, my listings with payout wallets, and the sell form with crypto on.
+- Checks: `npm test` 2460 pass, 0 fail; server tests 310 pass, 0 fail; build ok; smoke ok.
+- Not checked: a real payment or wallet approval, real DASH codes (the QR library host is blocked here, so a stand-in image of the same size was used), a real phone, and the separate Gate Pass / character slot / mount payment window (src/wallet/).
+## 2026-12-22 — Release: Sunless Court weapons and armor, seven dark elves refined (#754)
+
+- Merged PR #754 as `a5be27b5` after merging main into its branch twice (conflicts only in `agent-logs/progress.md`, both sides kept). On head `e565fe09`: `npm test` 2461/2461 and `npm run build` ok locally; CI test-and-build and verify success. On main: build-and-publish, verify and Supabase Preview success.
+- GitHub Pages `version.json` serves `a5be27b`.
+- Client-only (`src/entities/darkElfModel.js`, `darkRaiders.js`, `pirates.js`; the server imports none of them): no World 1 Render deploy and no edge function deploy needed.
+## 2026-12-22 — Player frame: no third bar for Rangers and Rogues (replaces the Stamina meter of #756)
+- Request: "on hunters that do not use fury we will just get rid of the third bar as there is already a stamina bar at the bottom of the screen above the hotkey buttons."
+- Which classes: Rangers and Rogues (skills paid from stamina; their empty slot 3 casts nothing since #726/#743). Mage and Paladin keep the Fury bar: their empty slot 3 casts Fury once it is full, and hits fill it.
+- Change: `Hud.updateHunter` hides the Fury meter for stamina classes (`hidden`, `.hunter-meter[hidden] { display: none; }`) and stops updating it; the #756 Stamina label, value and green fill are removed. No save change.
+- Test: `tests/skill-onboarding.test.js` (8/8).
+- Verification: `npm run build` ok; `npm test` 2459/2459; `node server/scripts/smoke.mjs` ok. Browser (debug guest): Ranger frame shows Health and Spirit only (Fury meter `display: none`); Mage frame still shows Fury 100 / 100; no page errors.
+- Deploy needs: Pages only.
+
+## 2026-12-22 — Release: no third bar for Rangers and Rogues (#762)
+- Request: "Yes" (merge and publish).
+- Main (#754) merged into the branch cleanly; local after the merge: `npm run build` ok, `npm test` 2461/2461. CI `test-and-build` and `verify` passed on `4cc159e`.
+- Squash-merged as `fb7666f`. Pages run 51004990726 and World 1 production verification 51004990732 passed; `gh-pages` `version.json` `{"build":"fb7666f"}`.
+- No World 1 Render deploy (client-only), no database or edge function change. Not checked: monstergate.online itself, real devices.
+
+## 2026-12-22 — Release: the Exchange crypto payment screens on phones (#764)
+- Request: "Yes" (merge and publish).
+- The first merge was refused (HTTP 405, conflict in this log after #762 and #763 landed). Main merged into the branch again, all checks re-run: `npm test` 2462 pass, server tests 310 pass, build ok, smoke ok. CI `test-and-build` and `verify` passed.
+- Squash-merged as `082813c6`. Runs passed: Build and publish GitHub Pages 51009500064, World 1 production verification 51009499991.
+- No World 1 Render deploy, database or edge function change (CSS only). Not checked: monstergate.online itself, a real phone, a real payment, real DASH codes, the separate Gate Pass / character slot / mount payment window.
+
+## 2026-12-22 — Noreldin audit: roads, shores and borders across the whole continent
+- Request: go over all of Noreldin for terrain, asset and environment problems; roads should look real, join up and not suddenly triple in width; everything should blend; the continent's edges should be naturally shaped.
+- How it was audited: headless tools in `agent-logs/noreldin-audit/` build all 52 lands the way the game does and draw or measure them (`atlas.mjs` whole-continent map and road mask, `crop.mjs`, `blocks.mjs`, `roads.mjs` road widths and joins at borders, `coast.mjs` land cut at an open-sea tile line and ruled shore runs, `snap.mjs` per-land changed cells). `shots.mjs` takes in-game screenshots of the changed places (debug guest, photo mode).
+- Fixed, roads:
+  - Gilantre's west and east roads were as wide as the drawbridge (9 cells) for their whole length, three times any other road. They are now one road wide and flare only at the bridge (`gilantre.js` `onBridgeRoad`). The two arms from Eastleas and Hayfield bend onto it instead of meeting it as ruled diagonals.
+  - Long road legs were ruler straight. `stampRoad` now lets a leg of 22 cells or more stray up to 1.9 cells, back to nothing at every given point and near tile edges, so junctions, gates and borders did not move.
+  - Roads that arrived beside the road they should meet: Mirrormere/Brookside (2 cells off), Silverrun North/Crossing, Eastleas (a spike at its junction).
+  - Elderwood's road ran out to the open sea on a straight causeway and stopped; it ends in a glade inland.
+  - Cinderfall's road ran through a lava pool's cinder and doubled back in a hairpin at Dawnspire's border; it goes round the pool and crosses as one bend. (84, 108) is still its nearest point to the lair, so Volcanum's gate has not moved.
+- Fixed, shores (`coast.js`):
+  - No land now reaches a tile line that faces open sea (Silverrun Crossing's islet, Mistwood Neck, Runmouth and Silverleaf were cut square there).
+  - Ground kept dry beside a road was measured in grid steps, so a road near a coast gave ruled diagonal shores (Windward's cape); it is true distance now, and the width of that shoulder varies, so a road along a coast no longer draws a straight shore beside it (Runmouth, Ashen Road, Harefield).
+  - `RULED_SHORES`: extra coves on three west-coast stretches the shared line left straight.
+  - Greystone: the bay under the mountain cut a sea-level notch into its flank. On the two Greystone tiles (`massif`) high ground stands and meets the water as a cliff.
+- Fixed, blending (`landBlend.js`): the line between two kinds of ground (snow and grass north of Gilantre) was a row of even teeth. Lobes now differ in reach and the line is ragged in both directions.
+- Tests: new `tests/noreldin-shape.test.js` (no land cut at an open-sea tile line; no road jog over 2 cells at any border; Gilantre's west road 3 to 5 cells wide). `tests/silverrun-terrain.test.js` follows the islet path's new points.
+- Verification: `npm run build` ok; `npm test` 2462/2462; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0. In game (debug guest, local): Gilantre west and east roads and bridge, Eastleas arms, Elderwood glade, Crossing islet, Greystone flank, snowline, Runmouth and Ashen Road coasts, Mirrormere/Brookside join, a Goldmead road, Cinderfall's road; no page errors. Before and after maps in `agent-logs/noreldin-audit/before` and `after`, shots in `shots/`.
+- Seen on the maps but not changed (need a decision or a closer look in game): straight south beach along Shellbeach and Pirate Shore, and Mirrormere's north shore along the tile line; the dirt check pattern of the fields round Gilantre and Longacre's slanted field strips; rectangular deep water under Pirate Shore's piers; boxy sand strips in Elderwood and at the river mouth; Cinderfall's road is still hidden under ash for a stretch south of the lair; three one-cell width steps where roads cross borders.
+- Not checked: every land on foot (most were checked on the maps only), phones, monstergate.online. Trees, rocks and other dressing are placed from the terrain and were not individually reviewed.
+- Server: World 1 holds monster posts and roam spots with the ground baked in. `agent-logs/noreldin-audit/posts.mjs` compares them with the land: one Elderwood Timber Wolf stood on the removed causeway and would have been under water, so its post moved inland to (508.9, 359.2); 14 posts got their new ground height; `server/roam-spots.js` regenerated with `scripts/gen-roam-spots.mjs` (379 posts, 2166 spots). 48 other posts already differed from the land before this change (baked heights a half step off, 9 on a road); left as they were.
+- Final verification after the server files: `npm test` 2462/2462 (server tests 310/310 within it), build ok, smoke ok, quest-check exit 0.
+- Deploy needs: Pages and a World 1 Render deploy together (the moved wolf post and roam spots are server data; client land and server posts should go out at the same time). No database or edge function change. Not merged; on branch `claude/gifted-ptolemy-eb2tua`.
+
 ### 2026-12-22 UTC · Grandiose and Grotto visuals
 
 - Branch codex/grandiose-grotto-art, implementation in this commit. See agent-logs/grandiose-grotto-art.md. Compared boss, defenders and cave with deaa1ca.
 - Local node --test tests/grandiose-art.test.js tests/grandiose-ai.test.js tests/tide-den.test.js passed 12/12. node server/scripts/smoke.mjs passed. Project-wide checks via GitHub CI. Unpublished.
 - Proposal after reviewing recent failures — add a fixed-time pose sheet for idle, bite and dive and include projected silhouette bounds at two camera angles to catch overlapping parts.
+
+## 2026-12-22 09:08 UTC — Grandiose neck
+- Replaced segmented throat with a closed curved mesh and softly shaded plates. Existing head and neck pivots retained. Resolved concurrent log appends from main.
+- Compared idle, roar and brine jet in WebGL. Verified all edges paired and finite attributes, 188280 total triangles. All 12 focused tests and two-client smoke passed.
+- Follow-up after reviewing the visible seams — include a side close-up in future pose comparisons.

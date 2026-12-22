@@ -2765,10 +2765,24 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Iterations 1 and 2, two-client check. It reported `Bearaid's screen never showed the darkelfrogue wind up and strike` and `page.screenshot: Timeout 90000ms exceeded`. Root cause: the check read each monster once a frame, and software-drawn pages are slower than a 0.35 second stroke; the browser's screenshot also waited on those frames. Now it records each state where the game applies it, draws only for pictures and reads them from the canvas. Outcome: all three camps pass.
 - Same two iterations: once in each, the killer's screen still showed the fallen raider standing (`server true, screens false,true`), 0.5 s and 8 s after the kill. Root cause unknown; suspected backlog on the slow page. With the corrected check, 29 kills in a row fell on both screens, orcs included. A trace (`fall-trace`) now prints if it returns.
 
+## 2026-12-22 06:31 UTC — Dark elf art
+- Iteration 1. Git transport returned “self-signed certificate in certificate chain” then “could not read Username”. Used GitHub file reads at 9426e33 for the model dependency graph. Full checkout unavailable.
+- Iteration 1. “/usr/lib/chromium/chromium: not found” from a wrapper without a binary. Switched to packaged Chromium. “net::ERR_CONNECTION_REFUSED” across isolated commands resolved by starting the server with the check. “Cannot read properties of undefined (reading 'rotation')” in the preview came from assuming all rigs use sword. Guarded the pose by rig. WebGL succeeded.
+- Iteration 2. White hair visible through Hexer hood and boots lost in shadows. Repainted crown under hood and sculpted greaves. Verified in four views.
 ### 2026-12-22 — Player frame Stamina release: merge refused
 - Task: merge PR #756 (Stamina meter). Iteration 1. Attempted approach: squash-merge after CI passed. Exact error: `gh: Pull Request has merge conflicts (HTTP 405)`. Root cause: main got release note #755 (log-only) while CI ran; both touched the end of `agent-logs/progress.md`. Retry reason: merged main again, kept both log entries; main's change is the log file only. Outcome: see the release note.
+
+## 2026-12-22 — Noreldin terrain audit, iteration 1
+- Task: "go over the entire continent" audit; narrowing Gilantre's bridge roads.
+- Attempted approach: new `onBridgeRoad` helper in `src/world/gilantre.js` using `smoothstep`.
+- Exact error: `ReferenceError: smoothstep is not defined` at `gilantre.js:725` (from `carveGilantre`), on the first headless land build.
+- Root cause: `gilantre.js` imported `lerp` and `clamp` from the voxel engine but not `smoothstep`; I did not check the import line before using it.
+- Retry reason: add the import. Outcome: fixed, headless build runs.
 
 ### 2026-12-22 07:43 UTC · Grandiose and Grotto visuals
 
 - Pass 1. ERR_MODULE_NOT_FOUND for src/world/trailShape.js in the partial workspace. Retrieved missing imports at deaa1ca. Trail tests passed.
 - Pass 2. The tail crossed the rear legs in the first side render. Adjusted yaw and pitch along the resting coil. Pass 3 showed a clear fluke and a complete dive.
+
+## 2026-12-22 09:08 UTC — Grandiose
+- Dark bands on the old throat exaggerated steps in the silhouette. Replaced separate sections with continuous geometry and checked the shoulder and jaw during attacks.

@@ -414,17 +414,39 @@ function sealRoadBorders(H, kind, mask, edges, climb = null) {
 const ROAD_CEILING = 8;
 
 /** Stamp a continuous, terrain-following road through a tile. */
-function stampRoad(H, kind, mask, pts, edges, climb = null) {
+function stampRoad(H, kind, mask, pts, edges, climb = null, wander = 0) {
   // A road bends through its points instead of turning at them.
-  pts = flowLine(pts, 6);
+  const SUB = 6;
+  const span = pts.map((p, i) => (i < pts.length - 1 ? Math.hypot(pts[i + 1][0] - p[0], pts[i + 1][1] - p[1]) : 0));
+  pts = flowLine(pts, SUB);
+  const curved = pts.length > span.length;
   const samples = [];
   for (let i = 0; i < pts.length - 1; i++) {
     const [ax, az] = pts[i];
     const [bx, bz] = pts[i + 1];
     const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az)));
+    // Between two of its points a long run does not hold a ruled line: it strays a cell or two to either side and
+    // comes back, as a walked way does. It is on the line at every point it was given, so junctions, gates, fords
+    // and tile borders stay exactly where they were.
+    const leg = curved ? Math.floor(i / SUB) : i;
+    const len = span[leg] || 0;
+    const amp = wander && len >= 22 ? Math.min(1.9, len * 0.05) : 0;
+    const nx = -(bz - az) / (Math.hypot(bx - ax, bz - az) || 1);
+    const nz = (bx - ax) / (Math.hypot(bx - ax, bz - az) || 1);
     for (let s = 0; s < n; s++) {
       const t = s / n;
-      samples.push([ax + (bx - ax) * t, az + (bz - az) * t]);
+      let off = 0;
+      if (amp) {
+        const u = curved ? ((i % SUB) + t) / SUB : t;
+        const ease = smoothstep(0, 0.2, u) * smoothstep(1, 0.8, u);
+        const ph = wander * 1.7 + leg * 2.3;
+        off = amp * ease * (Math.sin(u * len * 0.085 + ph) + 0.45 * Math.sin(u * len * 0.2 + ph * 2.1)) / 1.3;
+      }
+      const px = ax + (bx - ax) * t;
+      const pz = az + (bz - az) * t;
+      // Not in the passes at a tile's edge: each of those lays its own stretch of path on the line.
+      if (off) off *= smoothstep(22, 38, Math.min(px, pz, W - 1 - px, W - 1 - pz));
+      samples.push([px + nx * off, pz + nz * off]);
     }
   }
   samples.push(pts[pts.length - 1]);
@@ -612,7 +634,8 @@ const SPECS = {
     ponds: [[104, 34, 12.2, 9.5], [112, 120, 8.1, 5.4]],
     brooks: [[[104, 34], [114, 58], [106, 86], [112, 120]]],
     crags: [[30, 36, 14.5, 6.0]],
-    roads: [[[0, 94], [40, 90], [70, 70]]],
+    // Ends where the Gilantre road takes over (openGilantreWest), already turning south-east to meet it.
+    roads: [[[0, 94], [40, 90], [56, 84], [64, 80]]],
   },
   longacre: {
     banner: ['Long Fields', 'Longacre'], shade: 0, forest: 0.08, amp: 1.8, base: 3, seed: 64,
@@ -641,25 +664,29 @@ const SPECS = {
     shade: 0.03, forest: 0.96, amp: 2.5, base: 3.4, seed: 77,
     rim: {}, knolls: [[38, 42, 12, 2.2], [98, 76, 14, 2.6], [70, 116, 10, 1.8]],
     // Elderwood's road carries on through the forest and down to the river village.
-    roads: [[[143, 104], [112, 118], [84, 134], [70, 143]]],
+    roads: [[[143, 104], [112, 118], [90, 129], [77, 135], [71, 140], [70, 143]]],
   },
   silverrunEast: {
     banner: ['The Elderwood', 'Elderwood Glade'], silverrun: true,
     shade: 0.02, forest: 0.94, amp: 2.8, base: 3.5, seed: 78,
     rim: {}, knolls: [[34, 34, 11, 2.4], [108, 46, 13, 2.8], [82, 112, 12, 2.1]],
-    clearing: [88, 74, 17], roads: [[[0, 104], [28, 94], [58, 82], [88, 74], [118, 62], [143, 48]]],
+    // The glade lies inside the wood and the road ends in it. It used to run on to the tile's east edge, which is
+    // open sea: the coast kept the road's ground, so a straight causeway stood out in the water and stopped dead.
+    clearing: [64, 80, 15], roads: [[[0, 104], [28, 94], [48, 85], [64, 80]]],
   },
   silverrunRiver: {
     banner: ['Silverrun Crossing', 'The River Bridge'], silverrun: true, silverrunRiver: true, silverrunMountain: true,
     shade: 0.02, forest: 0.95, amp: 2.4, base: 3.3, seed: 87,
     rim: {}, knolls: [[28, 34, 10, 1.8], [88, 38, 12, 2.2], [92, 126, 10, 1.7]],
+    // The west bank is an islet between the river mouth and the open sea. Its trail keeps clear of the tile's west
+    // edge, so the shore closes round the islet instead of the ground stopping square on the grid line.
     roads: [
-      [[30, 72], [23, 72], [17, 68], [13, 60], [12, 50]],
+      [[30, 72], [25, 71], [21, 67], [20, 60], [22, 53]],
       [[53, 72], [72, 82], [92, 96], [112, 108], [132, 118], [143, 122]],
-      [[70, 0], [64, 30], [58, 54], [53, 72]],
+      [[70, 0], [69.5, 3], [67, 11], [62, 28], [58, 52], [53, 72]],
     ],
     climbRoads: [
-      [[30, 72], [23, 72], [17, 68], [13, 60], [12, 50]],
+      [[30, 72], [25, 71], [21, 67], [20, 60], [22, 53]],
       [[53, 72], [72, 82], [92, 96], [112, 108], [132, 118], [143, 122]],
     ],
   },
@@ -1015,7 +1042,7 @@ function makeTile(spec, edges) {
       }
     }
   }
-  for (const road of spec.roads) {
+  for (const [ri, road] of spec.roads.entries()) {
     const [lx, lz] = road[road.length - 1];
     const [fx, fz] = road[0];
     if (spec.silverrunRiver && lx === W - 1) {
@@ -1024,7 +1051,7 @@ function makeTile(spec, edges) {
     } else if (spec.silverrunMountain && !spec.silverrunRiver && fx === 0) {
       stampClimb(H, kind, mask, climb, road, edges, 29, (x, z) => silverrunSummit(spec.ox + x, spec.oz + z));
     } else {
-      stampRoad(H, kind, mask, road, edges, spec.silverrunMountain ? climb : null);
+      stampRoad(H, kind, mask, road, edges, spec.silverrunMountain ? climb : null, spec.ruledRoads ? 0 : spec.seed + ri * 7 + 1);
     }
   }
   if (spec.silverrunMountain) {
@@ -1440,6 +1467,7 @@ export function generateRing(oak, south) {
       jungle: !!spec.jungle,
       desert: !!spec.desert,
       silverrun: !!spec.silverrun,
+      massif: !!spec.silverrunMountain,
       emberAt: spec.volcanic ? emberAmount(spec) : spec.north ? northEmber(spec) : () => 0,
       detailBiome: spec.northForest ? forestDetailBiome(spec, data) : null,
       chillAt: spec.northForest

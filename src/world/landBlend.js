@@ -57,7 +57,10 @@ function wander(axis, edge, along) {
   const s = axis === 'x' ? 7307 : 7309;
   // Long sweeps with smaller lobes on them, pushed away from the middle so the line seldom runs along the border.
   const n = valueNoise(along * 0.028, edge * 0.011, s) * 0.6 + valueNoise(along * 0.09, edge * 0.017, s + 1) * 0.4 - 0.5;
-  return Math.sign(n) * Math.min(1, Math.abs(n) * 2.6) ** 0.7;
+  // Some lobes reach right out and others barely leave the border. At one reach they all came out the same depth
+  // and the line read as a row of even teeth (the snowline north of Gilantre).
+  const reach = 0.38 + 0.62 * valueNoise(along * 0.017 + 40, edge * 0.013, s + 2);
+  return Math.sign(n) * Math.min(1, Math.abs(n) * 2.6) ** 0.7 * reach;
 }
 
 /**
@@ -105,12 +108,14 @@ function blendCell(d, look, i, o, j, s, line, share, edge, along, axis) {
   const own = d.top[i];
   const other = o.top[j];
   // Which side's ground shows here: the side of the wandering line the cell is on, with a scatter across it.
+  const wx = axis === 'x' ? edge + s : along;
+  const wz = axis === 'x' ? along : edge + s;
+  // The line is ragged in both directions, not a smooth curve: drifts and bare patches break it up.
+  line += (valueNoise(wx * 0.075, wz * 0.075, 7313) - 0.5) * 13 + (valueNoise(wx * 0.21, wz * 0.21, 7317) - 0.5) * 5;
   const onOther = s < 0 ? s > line : s < line;
   let takeOther = onOther;
   const off = Math.abs(s - line);
   if (off < SPECKLE) {
-    const wx = axis === 'x' ? edge + s : along;
-    const wz = axis === 'x' ? along : edge + s;
     if (hash2(Math.floor(wx * 2), Math.floor(wz * 2), 7311) < 0.45 * (1 - off / SPECKLE) ** 1.5) takeOther = !takeOther;
   }
   if (!sameGround(own, other) && takeOther && loose(d, i) && loose(o, j) && Math.abs(d.H[i] - o.H[j]) <= 2.5) {

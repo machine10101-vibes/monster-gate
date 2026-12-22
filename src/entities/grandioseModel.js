@@ -134,19 +134,6 @@ function sculpt(face) {
   const X0 = 0.5 / R.k; // the midline voxel column, so thin fins keep a clean edge
 
   if (face) {
-    // The throat plates turn with the neck.
-    R.own('neck');
-    for (let j = 0; j < 12; j++) {
-      const point = t => [0, CY + 15 * t, 18 + 16 * t + 2.8 * Math.sin(Math.PI * t)];
-      const t = j / 12, radius = 6.55 - 2.7 * t;
-      R.cap(point(t), point(t + 1 / 12), radius, radius - 0.17, (x, y, z) => {
-        const along = (y - CY) * 0.72 + (z - 18) * 0.68;
-        const band = (along + 50 - Math.abs(x) * 0.44) % 2.8;
-        if (z - 18 > y - CY + 3.2) return band < 0.42 ? D.seam : band < 1 ? D.bellyHi : D.belly;
-        return band < 0.43 ? D.navyLo : band < 0.98 ? D.navyHi : D.navy;
-      });
-    }
-
     R.own('head');
     R.ell([0, HY + 0.8, 37], [5, 4.3, 6.4], scales(HY, 5));
     R.cap([0, HY, 40], [0, HY - 0.8, 56], 4.1, 2.1, scales(HY - 1, 4), [1.05, 0.7, 1]);
@@ -277,11 +264,67 @@ function sculpt(face) {
   return R;
 }
 
+// A single curved skin between the two existing pivots. Sample around the
+// tangent so the throat plates follow the bend instead of slicing across it.
+function neckSkin() {
+  const center = new THREE.CubicBezierCurve3(
+    new THREE.Vector3(), new THREE.Vector3(0, 1, 8),
+    new THREE.Vector3(0, 10, 12), new THREE.Vector3(0, 15, 16),
+  );
+  const sides = 80, rows = 96;
+  const positions = [], colors = [], indices = [];
+  const color = new THREE.Color();
+  const sideColor = new THREE.Color(D.indigo), plateColor = new THREE.Color(D.belly), edgeColor = new THREE.Color(D.bellyHi);
+  for (let j = 0; j <= rows; j++) {
+    const t = j / rows;
+    const p = center.getPointAt(t), dir = center.getTangentAt(t);
+    const radius = 6.94 - 2.88 * THREE.MathUtils.smoothstep(t, 0, 0.89);
+    for (let i = 0; i < sides; i++) {
+      const a = i * Math.PI * 2 / sides;
+      const s = Math.sin(a), c = Math.cos(a);
+      const throat = THREE.MathUtils.smoothstep(c, 0.21, 0.63);
+      const scallop = 0.5 - 0.5 * Math.cos(a * 12);
+      const along = t * 8 + 1.5 - 0.52 * s * s - 0.31 * scallop * (1 - throat);
+      const scale = along - Math.floor(along);
+      const lip = Math.sin(Math.PI * scale);
+      const r = radius + 0.12 * lip;
+      positions.push(s * r * GRAND_S, (p.y - c * dir.z * r) * GRAND_S, (p.z + c * dir.y * r) * GRAND_S);
+      color.setHex(D.navyLo).lerp(sideColor, 0.64 + 0.32 * scallop)
+        .lerp(plateColor, throat).multiplyScalar(0.52 + 0.63 * lip);
+      color.lerp(edgeColor, (0.10 + 0.15 * throat) * Math.exp(-120 * (scale - 0.16) ** 2));
+      colors.push(color.r, color.g, color.b);
+      if (j === rows) continue;
+      const k = j * sides + i, next = j * sides + (i + 1) % sides;
+      indices.push(k, next, k + sides, next, next + sides, k + sides);
+    }
+  }
+  // Close both pivots inside the neighbouring meshes as the head tilts.
+  for (const end of [0, 1]) {
+    const p = center.getPointAt(end).addScaledVector(center.getTangentAt(end), end ? 3 : -4);
+    const pole = positions.length / 3;
+    positions.push(p.x * GRAND_S, p.y * GRAND_S, p.z * GRAND_S);
+    colors.push(sideColor.r, sideColor.g, sideColor.b);
+    const start = end * rows * sides;
+    for (let i = 0; i < sides; i++) {
+      const k = start + i, next = start + (i + 1) % sides;
+      if (end) indices.push(k, next, pole);
+      else indices.push(next, k, pole);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
 const SPEC = (() => {
   const HY = CY + 15;
   const s = [
     { id: 's0', parent: null, pivot: [0, CY, SEGS[0][0]] },
     { id: 'neck', parent: 's0', pivot: [0, CY, 18] },
+    { id: 'throat', parent: 'neck', pivot: [0, CY, 18] },
     { id: 'head', parent: 'neck', pivot: [0, HY, 34] },
     { id: 'jaw', parent: 'head', pivot: [0, HY - 3.4, 38] },
   ];
@@ -302,7 +345,12 @@ export function buildGrandiose() {
     const options = { greedy: true, ao: 0.78 };
     const body = makeKind(sculpt(false), SPEC.filter(p => !face(p)), GRAND_S, options);
     const head = makeKind(sculpt(true), SPEC.filter(face), GRAND_S, options);
-    kind = { spec: SPEC, size: GRAND_S, geos: { ...body.geos, ...head.geos }, tris: body.tris + head.tris };
+    const skin = neckSkin();
+    kind = {
+      spec: SPEC, size: GRAND_S,
+      geos: { ...body.geos, ...head.geos, throat: { solid: skin } },
+      tris: body.tris + head.tris + skin.index.count / 3,
+    };
   }
   const mat = toonMaterial({ vertexColors: true, emissive: new THREE.Color(0x000000) });
   const { root, groups: g } = instantiate(kind, mat);
