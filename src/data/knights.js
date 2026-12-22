@@ -143,6 +143,34 @@ export const GEAR_DROPS = {
     { id: 'grimthreshscythe', chance: 0.01 },
     { id: 'grimthreshlantern', chance: 0.01 },
   ],
+  // The Titan's Fold. Urgoth, the Cyclops King, has three rare drops: Hearth-Oak (his club, a two-handed hammer), his
+  // Eye (a necklace) and his Mantle (a cape). Each mini boss has one: Brakk's Herding Hook (a scythe) and Mogra's
+  // Seeing-Stone (a staff). One kill in a hundred each.
+  cyclopsking: [
+    { id: 'urgothmaul', chance: 0.01 },
+    { id: 'urgotheye', chance: 0.01 },
+    { id: 'urgothmantle', chance: 0.01 },
+  ],
+  herdmaster: [
+    { id: 'brakkscythe', chance: 0.01 },
+  ],
+  stoneseer: [
+    { id: 'mograstaff', chance: 0.01 },
+  ],
+  // The Emberdeep. Kharzul, the Magma Lord, has three rare drops: Mountainbreaker (his maul, a two-handed hammer), the
+  // Heart of the Mountain (a necklace) and the Caldera Signet (a ring). Each mini boss has one: Skorr's Furnace Door
+  // (a shield) and Ashara's Black-Glass Brand (a wand). One kill in a hundred each.
+  magmalord: [
+    { id: 'kharzulmaul', chance: 0.01 },
+    { id: 'mountainheart', chance: 0.01 },
+    { id: 'kharzulring', chance: 0.01 },
+  ],
+  furnacewarden: [
+    { id: 'skorrshield', chance: 0.01 },
+  ],
+  flamecaller: [
+    { id: 'asharawand', chance: 0.01 },
+  ],
 };
 
 export const KNIGHT_TYPES = new Set(['demonknight', 'holyknight', 'keepwarden']);

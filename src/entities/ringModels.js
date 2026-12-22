@@ -1,4 +1,5 @@
 import { VoxelModel, hash3, jitter, mix } from '../engine/voxel.js';
+import { calderaSignetVoxels } from './weaponsMagma.js';
 
 /**
  * Rings, shown only as catalog and bag pictures (a ring is never drawn on the hunter's body).
@@ -326,7 +327,8 @@ export function morrowgauntRingVoxels() {
   return c.done(RING_SIZE);
 }
 
-const RINGS = { grandiosering: grandioseRingVoxels, morrowgauntring: morrowgauntRingVoxels };
+// The Caldera Signet, the Magma Lord's rare drop, is sculpted with his other gear (weaponsMagma.js).
+const RINGS = { grandiosering: grandioseRingVoxels, morrowgauntring: morrowgauntRingVoxels, kharzulring: () => calderaSignetVoxels(canvas, RING_SIZE) };
 
 /** A ring model for the catalog and bag, or null for an id with no model. */
 export function buildRingModel(id) {
