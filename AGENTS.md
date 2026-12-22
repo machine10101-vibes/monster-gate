@@ -11,6 +11,10 @@
 - No regressions on core loop (move, attack, evade, quest progress, village)
 - Changes are committed with clear message
 
+## Enemy art direction
+- Use the Orc Scout, Warrior and Warlock in `src/entities/orc.js` as the visual reference for every new enemy. Match their sculpted silhouettes, voxel density, material shading, layered equipment and articulated poses while preserving each species' anatomy.
+- Reuse the warband rig and painters for compatible humanoids. Review the game models beside an orc under the same lighting at gameplay scale and check weapon placement in motion.
+
 ## Constraints
 - Prefer small, reviewable changes
 - Never delete core player progress systems or auth without explicit instruction

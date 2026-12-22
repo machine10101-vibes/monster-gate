@@ -157,3 +157,72 @@ test('each orc holds its weapon the right way round: cleaver edge first, axe and
   const ss = staff.getSize(new THREE.Vector3());
   assert.ok(ss.y > ss.z * 3 && staff.max.y - fistOf(lock).y > ss.y * 0.5, 'the staff stands upright, skull up');
 });
+
+test('Casindora raiders share geometry and use the correct World 1 attacks', () => {
+  for (const type of ['darkelfscout', 'darkdwarfcannoneer', 'darkelfrogue', 'darkdwarfhunter', 'darkelfmage', 'darkdwarfwarrior']) {
+    const ranged = type === 'darkelfmage' || type === 'darkdwarfcannoneer' || type === 'darkdwarfhunter';
+    const game = screen();
+    const m = new Monster(game, type, 10, 10);
+    const other = new Monster(game, type, 10, 10);
+    assert.equal(meshes(m.model.root)[0].geometry, meshes(other.model.root)[0].geometry);
+    assert.notEqual(m.model.mat, other.model.mat);
+    assert.equal(MONSTERS.find(entry => entry.id === type).level, STATS[type].level);
+    assert.ok(LOCAL_ONLY_ONLINE.has(type));
+    m.serverId = 7;
+    game.monsters = [m];
+    const row = { id: 7, type, x: 10, y: 0, z: 10, yaw: 0, hp: m.maxHp, maxHp: m.maxHp };
+    game.mmo.entities.monsters = [row];
+    m.applyServerState({ ...row, state: 'windup', sq: 1 });
+    for (let i = 0; i < 20; i++) m.update(1 / 60);
+    m.applyServerState({ ...row, state: 'attack', sq: 2, aim: [10, 1, 18] });
+    m.update(1 / 60);
+    assert.equal(m.state, ranged ? 'cast' : 'bite');
+    assert.equal(game.shots.length, ranged ? 1 : 0);
+    if (ranged) {
+      assert.equal(game.shots[0].kind, type === 'darkelfmage' ? 'moonbolt' : type === 'darkdwarfhunter' ? 'hunterbolt' : 'cannonball');
+      assert.equal(game.shots[0].dmg, 0);
+      if (type === 'darkelfmage') assert.ok(m.model.parts.orb);
+      else assert.ok(m.model.parts.gun.position.z < 0.12);
+    }
+  }
+});
+
+test('solo camp raiders land one blade hit or fire one damaging projectile per attack', () => {
+  for (const type of ['darkelfscout', 'darkdwarfcannoneer', 'darkelfrogue', 'darkdwarfhunter', 'darkelfmage', 'darkdwarfwarrior']) {
+    const game = screen();
+    const melee = type === 'darkdwarfwarrior' || type === 'darkelfscout' || type === 'darkelfrogue';
+    const hits = [];
+    game.player.pos = new THREE.Vector3(10, 0, melee ? 11.3 : 17);
+    game.player.hurt = damage => hits.push(damage);
+    const m = new Monster(game, type, 10, 10);
+    game.monsters = [m];
+    m.state = 'chase';
+    m.cd = 0;
+    for (let i = 0; i < 150 && m.state !== 'recover'; i++) m.update(1 / 60);
+    assert.equal(m.state, 'recover');
+    assert.deepEqual(hits, melee ? [STATS[type].dmg] : []);
+    assert.deepEqual(game.shots.map(s => [s.kind, s.dmg]), melee ? [] : [[type === 'darkelfmage' ? 'moonbolt' : type === 'darkdwarfhunter' ? 'hunterbolt' : 'cannonball', STATS[type].dmg]]);
+  }
+});
+
+test('dark raiders use the articulated warband rig and carry their weapons on the right joints', () => {
+  for (const type of ['darkelfscout', 'darkelfrogue', 'darkdwarfcannoneer', 'darkdwarfhunter', 'darkelfmage', 'darkdwarfwarrior']) {
+    const { root, parts } = new Monster(screen(), type, 10, 10).model;
+    for (const side of ['L', 'R']) {
+      assert.equal(parts['elbow' + side].parent, parts['arm' + side]);
+      assert.equal(parts['knee' + side].parent, parts['leg' + side]);
+    }
+    assert.equal(parts.cloth.parent, parts.body.parent);
+    assert.ok(meshes(root).every(mesh => mesh.userData.sharedGeo));
+    if (type === 'darkelfmage' || type === 'darkdwarfwarrior') {
+      assert.equal(parts.hand.parent, parts.elbowR);
+      if (type === 'darkelfmage') assert.equal(parts.orb.parent, parts.elbowL);
+    } else if (type.startsWith('darkelf')) {
+      assert.ok(parts.elbowR.getObjectByName('dagger'));
+      assert.equal(!!parts.elbowL.getObjectByName('dagger'), type === 'darkelfrogue');
+    } else {
+      assert.equal(parts.muzzle.parent, parts.gun);
+      assert.ok(parts.muzzle.position.z > 0);
+    }
+  }
+});

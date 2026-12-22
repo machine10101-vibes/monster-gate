@@ -83,6 +83,12 @@ export const STATS = {
   tuskbeetle: { name: 'Tusk Beetle', level: 160, hp: 560, dmg: 8, speed: 4.0, aggro: 16, respawn: 45 },
   varkarn: { name: 'Varkarn the Unbreakable', level: 340, hp: 4800, dmg: 16, speed: 2.6, aggro: 32, respawn: 120 },
   // Overworld packs on both continents (posts in server/overworld-posts.js). Stats match the client's models (src/entities/monsters.js).
+  darkelfscout: { name: 'Dark Elf Scout', level: 6, hp: 58, dmg: 5, speed: 3.8, aggro: 13, respawn: 25 },
+  darkelfmage: { name: 'Dark Elf Mage', level: 8, hp: 62, dmg: 8, speed: 2.6, aggro: 14, respawn: 30 },
+  darkdwarfwarrior: { name: 'Dark Dwarf Warrior', level: 8, hp: 98, dmg: 8, speed: 2.45, aggro: 12, respawn: 30 },
+  darkelfrogue: { name: 'Dark Elf Rogue', level: 7, hp: 54, dmg: 6, speed: 4.1, aggro: 13, respawn: 25 },
+  darkdwarfcannoneer: { name: 'Dark Dwarf Cannoneer', level: 7, hp: 86, dmg: 7, speed: 2.1, aggro: 14, respawn: 30 },
+  darkdwarfhunter: { name: 'Dark Dwarf Hunter', level: 8, hp: 76, dmg: 7, speed: 2.7, aggro: 14, respawn: 30 },
   orcscout: { name: 'Orc Scout', level: 4, hp: 36, dmg: 4, speed: 2.7, aggro: 11, respawn: 20 },
   orcwarrior: { name: 'Orc Warrior', level: 6, hp: 70, dmg: 6, speed: 2.5, aggro: 11, respawn: 25 },
   orcwarlock: { name: 'Orc Warlock', level: 6, hp: 46, dmg: 5, speed: 2.4, aggro: 13, respawn: 25 },

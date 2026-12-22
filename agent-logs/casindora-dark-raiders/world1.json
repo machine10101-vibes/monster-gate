@@ -1,0 +1,496 @@
+{
+ "cas-ashfang": {
+  "serverMonsters": 8,
+  "steps": [
+   {
+    "name": "cas-ashfang",
+    "types": [
+     "darkelfscout",
+     "darkelfrogue",
+     "darkdwarfhunter",
+     "darkdwarfcannoneer",
+     "orcscout",
+     "orcwarrior",
+     "darkdwarfwarrior",
+     "orcwarlock"
+    ],
+    "onEach": [
+     8,
+     8
+    ],
+    "apart": 0.43,
+    "localOnly": []
+   },
+   {
+    "name": "darkelfscout",
+    "ann": [
+     "windup",
+     "bite",
+     "recover",
+     "chase"
+    ],
+    "bea": [
+     "windup",
+     "bite",
+     "recover",
+     "chase"
+    ],
+    "landedOnAnn": 2,
+    "gap": 1.6
+   },
+   {
+    "name": "darkelfrogue",
+    "ann": [
+     "idle",
+     "windup",
+     "bite",
+     "recover",
+     "chase"
+    ],
+    "bea": [
+     "idle",
+     "windup",
+     "bite",
+     "recover",
+     "chase"
+    ],
+    "landedOnAnn": 6,
+    "gap": 1.7
+   },
+   {
+    "name": "darkdwarfhunter",
+    "ann": [
+     "idle",
+     "windup",
+     "cast",
+     "recover",
+     "chase"
+    ],
+    "bea": [
+     "idle",
+     "windup",
+     "cast",
+     "recover",
+     "chase"
+    ],
+    "drawn": [
+     2,
+     2
+    ],
+    "landedOnAnn": 2,
+    "gap": 6
+   },
+   {
+    "name": "darkdwarfcannoneer",
+    "ann": [
+     "idle",
+     "chase",
+     "windup",
+     "cast",
+     "recover"
+    ],
+    "bea": [
+     "idle",
+     "chase",
+     "windup",
+     "cast",
+     "recover"
+    ],
+    "drawn": [
+     2,
+     2
+    ],
+    "landedOnAnn": 2,
+    "gap": 6
+   },
+   {
+    "name": "orcscout",
+    "ann": [
+     "idle",
+     "chase",
+     "windup",
+     "bite",
+     "recover"
+    ],
+    "bea": [
+     "idle",
+     "chase",
+     "windup",
+     "bite",
+     "recover"
+    ],
+    "landedOnAnn": 2,
+    "gap": 1.7
+   },
+   {
+    "name": "orcwarrior",
+    "ann": [
+     "idle",
+     "windup",
+     "bite",
+     "recover",
+     "chase"
+    ],
+    "bea": [
+     "idle",
+     "windup",
+     "bite",
+     "recover",
+     "chase"
+    ],
+    "landedOnAnn": 2,
+    "gap": 1.6
+   },
+   {
+    "name": "darkdwarfwarrior",
+    "ann": [
+     "windup",
+     "bite",
+     "recover",
+     "chase"
+    ],
+    "bea": [
+     "windup",
+     "bite",
+     "recover",
+     "chase"
+    ],
+    "landedOnAnn": 2,
+    "gap": 1.6
+   },
+   {
+    "name": "orcwarlock",
+    "ann": [
+     "cast",
+     "recover",
+     "chase",
+     "windup"
+    ],
+    "bea": [
+     "cast",
+     "recover",
+     "chase",
+     "windup"
+    ],
+    "landedOnAnn": 2,
+    "gap": 1.6
+   }
+  ],
+  "problems": [],
+  "errors": {
+   "ann": [],
+   "bea": [],
+   "logs": []
+  }
+ },
+ "cas-emberjaw": {
+  "serverMonsters": 8,
+  "steps": [
+   {
+    "name": "cas-emberjaw",
+    "types": [
+     "darkelfscout",
+     "darkelfrogue",
+     "darkdwarfhunter",
+     "darkdwarfcannoneer",
+     "orcscout",
+     "orcwarrior",
+     "darkelfmage",
+     "orcwarlock"
+    ],
+    "onEach": [
+     8,
+     8
+    ],
+    "apart": 0.02,
+    "localOnly": []
+   },
+   {
+    "name": "darkelfscout",
+    "ann": [
+     "chase",
+     "windup",
+     "bite",
+     "recover"
+    ],
+    "bea": [
+     "chase",
+     "windup",
+     "bite",
+     "recover"
+    ],
+    "landedOnAnn": 2,
+    "gap": 1.6
+   },
+   {
+    "name": "darkelfrogue",
+    "ann": [
+     "bite",
+     "recover",
+     "chase",
+     "windup"
+    ],
+    "bea": [
+     "bite",
+     "recover",
+     "chase",
+     "windup"
+    ],
+    "landedOnAnn": 6,
+    "gap": 1.6
+   },
+   {
+    "name": "darkdwarfhunter",
+    "ann": [
+     "recover",
+     "chase",
+     "idle",
+     "windup",
+     "cast"
+    ],
+    "bea": [
+     "recover",
+     "chase",
+     "idle",
+     "windup",
+     "cast"
+    ],
+    "drawn": [
+     2,
+     2
+    ],
+    "landedOnAnn": 2,
+    "gap": 6
+   },
+   {
+    "name": "darkdwarfcannoneer",
+    "ann": [
+     "idle",
+     "windup",
+     "cast",
+     "recover",
+     "chase"
+    ],
+    "bea": [
+     "idle",
+     "windup",
+     "cast",
+     "recover",
+     "chase"
+    ],
+    "drawn": [
+     2,
+     2
+    ],
+    "landedOnAnn": 2,
+    "gap": 6
+   },
+   {
+    "name": "darkelfmage",
+    "ann": [
+     "recover",
+     "chase",
+     "windup",
+     "cast"
+    ],
+    "bea": [
+     "recover",
+     "chase",
+     "windup",
+     "cast"
+    ],
+    "drawn": [
+     2,
+     2
+    ],
+    "landedOnAnn": 2,
+    "gap": 6
+   }
+  ],
+  "problems": [],
+  "errors": {
+   "ann": [],
+   "bea": [],
+   "logs": []
+  }
+ },
+ "cas-sandtusk": {
+  "serverMonsters": 8,
+  "steps": [
+   {
+    "name": "cas-sandtusk",
+    "types": [
+     "darkelfscout",
+     "darkelfrogue",
+     "darkdwarfhunter",
+     "darkdwarfcannoneer",
+     "orcscout",
+     "orcwarrior",
+     "darkdwarfwarrior",
+     "orcwarlock"
+    ],
+    "onEach": [
+     8,
+     8
+    ],
+    "apart": 0.1,
+    "localOnly": []
+   },
+   {
+    "name": "darkelfscout",
+    "ann": [
+     "windup",
+     "bite",
+     "recover",
+     "chase"
+    ],
+    "bea": [
+     "windup",
+     "bite",
+     "recover",
+     "chase"
+    ],
+    "landedOnAnn": 2,
+    "gap": 1.8
+   },
+   {
+    "name": "darkelfrogue",
+    "ann": [
+     "windup",
+     "bite",
+     "recover",
+     "chase"
+    ],
+    "bea": [
+     "bite",
+     "recover",
+     "chase",
+     "windup"
+    ],
+    "landedOnAnn": 2,
+    "gap": 1.5
+   },
+   {
+    "name": "darkdwarfhunter",
+    "ann": [
+     "windup",
+     "cast",
+     "recover",
+     "chase"
+    ],
+    "bea": [
+     "windup",
+     "cast",
+     "recover"
+    ],
+    "drawn": [
+     3,
+     3
+    ],
+    "landedOnAnn": 3,
+    "gap": 5.9
+   },
+   {
+    "name": "darkdwarfcannoneer",
+    "ann": [
+     "idle",
+     "windup",
+     "cast",
+     "recover",
+     "chase"
+    ],
+    "bea": [
+     "idle",
+     "windup",
+     "cast",
+     "recover",
+     "chase"
+    ],
+    "drawn": [
+     2,
+     2
+    ],
+    "landedOnAnn": 2,
+    "gap": 6
+   },
+   {
+    "name": "orcscout",
+    "ann": [
+     "idle",
+     "chase",
+     "windup",
+     "bite",
+     "recover"
+    ],
+    "bea": [
+     "idle",
+     "chase",
+     "windup",
+     "bite",
+     "recover"
+    ],
+    "landedOnAnn": 2,
+    "gap": 1.7
+   },
+   {
+    "name": "orcwarrior",
+    "ann": [
+     "idle",
+     "chase",
+     "windup",
+     "bite",
+     "recover"
+    ],
+    "bea": [
+     "idle",
+     "chase",
+     "windup",
+     "bite",
+     "recover"
+    ],
+    "landedOnAnn": 2,
+    "gap": 1.6
+   },
+   {
+    "name": "darkdwarfwarrior",
+    "ann": [
+     "bite",
+     "recover",
+     "chase",
+     "windup"
+    ],
+    "bea": [
+     "bite",
+     "recover",
+     "chase",
+     "windup"
+    ],
+    "landedOnAnn": 2,
+    "gap": 1.6
+   },
+   {
+    "name": "orcwarlock",
+    "ann": [
+     "chase",
+     "windup",
+     "cast",
+     "recover"
+    ],
+    "bea": [
+     "recover",
+     "chase",
+     "windup",
+     "cast"
+    ],
+    "landedOnAnn": 2,
+    "gap": 1.6
+   }
+  ],
+  "problems": [],
+  "errors": {
+   "ann": [],
+   "bea": [],
+   "logs": []
+  }
+ }
+}

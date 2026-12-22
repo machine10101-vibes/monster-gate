@@ -7,7 +7,7 @@ import { spawnRealmFolk } from '../entities/ambient.js';
  * dwarven outskirt towns round Mount Durnhal, the elven city of Sylvaranth and the forest towns, the orc village of
  * Gor'Thrak and the war camps, the cyclops camps, Saltmere the fishing village and Copperhold the mining town. Each
  * gets its buildings and props from the tile's own heights, and its folk, made one a frame once the tile is in the
- * world. The orc war camps are guarded by orc scouts in solo play (World 1 runs only server monsters).
+ * world. The orc war camps are guarded by orcs and dark raiders in solo play (World 1 runs only server monsters).
  */
 
 const TAU = Math.PI * 2;
@@ -378,16 +378,19 @@ export function dressTown(p, o) {
         place(M.forge, lx + 8, lz - 1, -Math.PI / 2, 1, 1.2);
         place(M.anvil, lx + 6.5, lz + 1.5, 0, 1, 0.5);
       } else {
-        // The war camps keep their scouts close, with a warrior and a warlock among them
+        // Keep one regional guard alongside the four raiders and the orcs
         // (solo play only: World 1 runs only server monsters).
-        const posts = [[-3, 2], [3, -2], [0, 5], [-5, -3], [4, 4, 'orcwarrior'], [-4, 5, 'orcwarlock']].map(([dx, dz, type = 'orcscout']) => ({ x: o.WX + lx + dx, z: o.WZ + lz + dz, type }));
+        const guard = p.id === 'emberjaw' ? 'darkelfmage' : 'darkdwarfwarrior';
+        const posts = [[-3, 2, 'darkelfscout'], [3, -2, 'darkelfrogue'], [0, 5, 'darkdwarfhunter'], [-5, -3, 'darkdwarfcannoneer'], [4, 4, 'orcwarrior'], [-4, 5, 'orcwarlock'], [0, -5, guard]].map(([dx, dz, type = 'orcscout']) => ({ x: o.WX + lx + dx, z: o.WZ + lz + dz, type }));
         const id = p.id;
         o.after.push((game) => {
           if (!game.spawner || (game.mmo?.ws?.readyState === 1 && game.mmo.you?.guest === false)) return;
-          const alive = game.monsters.filter((m) => m.casCamp === id && !m.dead && !m.remove).length;
-          for (let k = alive; k < posts.length; k++) {
+          const occupied = new Set(game.monsters.filter((m) => m.casCamp === id && !m.dead && !m.remove).map(m => m.casPost));
+          for (let k = 0; k < posts.length; k++) {
+            if (occupied.has(k)) continue;
             const m = game.spawner.spawn(posts[k].type, posts[k].x, posts[k].z, false);
             m.casCamp = id;
+            m.casPost = k;
             m.region = 'casindora';
           }
         });
