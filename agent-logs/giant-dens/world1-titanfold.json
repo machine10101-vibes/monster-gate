@@ -1,0 +1,97 @@
+{
+ "serverMonsters": 24,
+ "steps": [
+  {
+   "name": "first hall",
+   "types": [
+    "cyclopsbrute",
+    "cyclopsbrute",
+    "cyclopsbrute",
+    "cyclopshurler",
+    "cyclopshurler",
+    "cyclopsbrute",
+    "cyclopsbrute"
+   ],
+   "onEach": [
+    15,
+    15
+   ],
+   "apart": 0,
+   "localOnly": []
+  },
+  {
+   "name": "cyclopshurler fights",
+   "ann": [
+    "windP",
+    "strikeP",
+    "recover",
+    "chase"
+   ],
+   "bea": [
+    "windP",
+    "strikeP",
+    "recover",
+    "chase"
+   ],
+   "hits": 13,
+   "shots": [
+    7,
+    7
+   ]
+  },
+  {
+   "name": "boss hall",
+   "types": [
+    "cyclopsking"
+   ],
+   "onEach": [
+    24,
+    24
+   ],
+   "apart": 0,
+   "localOnly": []
+  },
+  {
+   "name": "cyclopsking fights",
+   "ann": [
+    "clubsweepwind",
+    "clubsweep",
+    "recover",
+    "chase",
+    "clubfallwind",
+    "clubfall",
+    "stompwind",
+    "stomp"
+   ],
+   "bea": [
+    "clubsweepwind",
+    "clubsweep",
+    "recover",
+    "chase",
+    "clubfallwind",
+    "clubfall",
+    "stompwind",
+    "stomp"
+   ],
+   "hits": 14,
+   "shots": [
+    0,
+    0
+   ]
+  },
+  {
+   "name": "boss attacks on both screens",
+   "same": [
+    "clubsweepwind",
+    "clubsweep",
+    "recover",
+    "chase",
+    "clubfallwind",
+    "clubfall",
+    "stompwind",
+    "stomp"
+   ]
+  }
+ ],
+ "problems": []
+}
