@@ -6467,3 +6467,11 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - Main merged into the branch twice (log-only conflicts in `progress.md`, both sides kept; the first refused merge is in `failures.md`). Local after the first merge: `npm run build` ok, `npm test` 2458/2458. CI `test-and-build` and `verify` passed on `d893455`.
 - Squash-merged as `1cdd1c2`. Pages run 50998444210 and World 1 production verification 50998444291 passed. `gh-pages` `version.json` is now `{"build":"d04684a"}` (#758, merged right after, includes this change).
 - No World 1 Render deploy (client-only change), no database or edge function change. Not checked: monstergate.online itself, real devices.
+
+## 2026-12-22 — Release: the item merchant and the Gilantre Exchange on phones (#758)
+
+- Merged #758 (squash d04684a2) into main, after merging the latest main into the branch and re-running the checks: `npm test` 2458 pass, 0 fail; `npm run build` ok; server tests 310 pass, 0 fail; smoke ok.
+- "Build and publish GitHub Pages" on d04684a2: success.
+- "World 1 production verification" on d04684a2: success.
+- Deploys: none needed. Client only (src/ui/hud.js, src/style.css); no `server/`, shared `src/data` or Supabase edge function changed.
+- Not checked: a real phone, a live World 1 trade, the crypto payment steps in the new layout.
