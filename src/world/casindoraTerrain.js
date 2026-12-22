@@ -1037,9 +1037,12 @@ function surface(code, g, c, slope, X, Z) {
       if (tile === TILE.SNOW) {
         // A snowfield is not one white sheet: rock faces stand out of it, the wind scours outcrops bare and
         // packs blue ice in the hollows, and the drifts shade from warm white to cold.
-        if (steep && dith > 0.32) tile = fine > 0.5 ? TILE.STONE : TILE.DARK_STONE;
-        else if (past(fine, 0.76, 0.05)) tile = TILE.STONE;
-        else if (!past(fine, 0.2, 0.04)) tile = TILE.ICE;
+        if ((steep && dith > 0.45) || past(fine, 0.8, 0.05)) {
+          // Frost-dusted, so the rock reads as part of the snowfield and not as black stripes across it.
+          tile = TILE.STONE;
+          r = gr = 1.3;
+          b = 1.38;
+        } else if (!past(fine, 0.2, 0.04)) tile = TILE.ICE;
         else {
           r = 0.97 - lush * 0.06;
           gr = 0.98 - lush * 0.03;

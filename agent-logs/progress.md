@@ -6546,3 +6546,12 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Server: World 1 holds monster posts and roam spots with the ground baked in. `agent-logs/noreldin-audit/posts.mjs` compares them with the land: one Elderwood Timber Wolf stood on the removed causeway and would have been under water, so its post moved inland to (508.9, 359.2); 14 posts got their new ground height; `server/roam-spots.js` regenerated with `scripts/gen-roam-spots.mjs` (379 posts, 2166 spots). 48 other posts already differed from the land before this change (baked heights a half step off, 9 on a road); left as they were.
 - Final verification after the server files: `npm test` 2462/2462 (server tests 310/310 within it), build ok, smoke ok, quest-check exit 0.
 - Deploy needs: Pages and a World 1 Render deploy together (the moved wolf post and roam spots are server data; client land and server posts should go out at the same time). No database or edge function change. Not merged; on branch `claude/gifted-ptolemy-eb2tua`.
+
+## 2026-12-22 09:41 UTC — Casindora second pass (branch `claude/confident-gates-ox402l`)
+- Request: "Go over everything one more time making visual and detail improvements then merge and publish". Iteration 1.
+- Main merged in first (7 commits, including the Noreldin audit #768): log-only conflicts, both sides kept; `server/roam-spots.js` regenerated on the merged tree.
+- Snowfields on the peaks: frosted rock on faces and wind-scoured outcrops, blue ice in hollows, shaded drifts, and a snow line that thins over several cells of height. First try used dark stone and read as black stripes; lightened after the photo.
+- Softer edges on desert gravel; fen mud nearer the sedge's colour.
+- Scenery: stones along river and lake banks, twice the boulders on steep ground (desert rock in the desert), and a signpost where each of the twelve trails leaves its road.
+- Verification on this tree: `npm run build` passed, `npm test` 2465/2465, `node server/scripts/smoke.mjs` ok, Casindora tests 27/27, terrain audit unchanged (7 bridge-abutment steps, 1 Falenstine border stop, 0 seam and 0 water faults). Photos reviewed: peaks (twice), marsh, Aldwater bank, Emberjaw trail start, desert, snow line. The browser core-loop check was run on the first pass's tree, not again on this one: this pass changes ground tiles, tints and scenery only, no heights or roads.
+- Publish needs: Pages and a World 1 Render deploy (`src/data` and `server/roam-spots.js` changed). No edge function or database change.
