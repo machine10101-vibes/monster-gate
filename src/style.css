@@ -7772,3 +7772,25 @@ body.touch #first-run { top: calc(env(safe-area-inset-top, 0px) + 18% + 64px); }
   body.touch .panel-card .alc-shop { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 6px; align-items: start; }
   body.touch .panel-card .alc-shop > .alc-intro, body.touch .panel-card .alc-shop > .alc-gold { grid-column: 1 / -1; }
 }
+
+/* Every window on a portrait phone: the title bar and the close button stay put and only the body
+   under them scrolls (landscape already works this way), so nothing slides beneath the title. */
+@media (max-aspect-ratio: 1/1) {
+  body.touch .panel-card { display: flex; flex-direction: column; overflow: hidden; }
+  body.touch .panel-card > h2 { flex: none; }
+  body.touch #panel-body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+  /* A flex column ignores the button's float: pin it to the right of the title. */
+  body.touch .panel-card:not(.adventures) #panel-close { flex: none; align-self: flex-end; margin: 4px 4px -48px 0; }
+}
+
+/* The Carving Knife window on a phone: the name and count on one line, the Carve buttons on a row of their own. */
+@media (max-height: 520px), (max-aspect-ratio: 1/1) {
+  body.touch .panel-card .carve-shop .alc-row { flex-wrap: wrap; gap: 4px 8px; }
+  body.touch .panel-card .carve-shop .alc-info { flex: 1 1 0; }
+  body.touch .panel-card .carve-shop .smith-acts { flex: 1 1 100%; gap: 6px; }
+  body.touch .panel-card .carve-shop .cat-btn { flex: 1 1 0; min-width: 0; min-height: 40px; padding: 6px 4px; font-size: 9px; letter-spacing: 0; }
+  body.touch .panel-card .carve-shop > .alc-gold { margin: 4px 0 0; line-height: 1.6; }
+}
+@media (max-height: 520px) {
+  body.touch .panel-card .carve-shop > .cat-muted { grid-column: 1 / -1; }
+}

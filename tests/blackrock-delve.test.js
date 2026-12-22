@@ -315,7 +315,7 @@ test('dark dwarfs show their strokes on World 1: the server states map to the bl
   assert.ok(marks[0][1] >= FEL_BOLT.width, 'the mark is no narrower than the bolt\'s path');
   assert.ok(marks[0][2] >= FEL_BOLT.reach, 'and runs as far as the bolt does');
   assert.deepEqual([marks[0][1], marks[0][2]], [IRON_BOLT.markWidth, IRON_BOLT.markLength]);
-  assert.match(src('../server/world.js'), /const bolt = [^;]*monster\.type === 'darkdwarfbolt';/);
+  assert.match(src('../server/world.js'), /const bolt = [^;]*monster\.type === 'darkdwarfbolt'[^;]*;/);
   // The bolt a screen draws is the arbalest's own, on every screen: the family draws it from the server's aim.
   const ai = src('../src/entities/pirateAI.js');
   assert.match(ai, /const SHOOTERS = new Set\(\[[^\]]*'darkdwarfbolt'\]\);/);

@@ -3853,7 +3853,7 @@ class Game {
       if (p.kind === 'holybolt') m.rotation.y += dt * 9;
       if (p.kind === 'holyshield') m.rotation.z += dt * 11;
       if (p.kind === 'gloom') m.rotation.y += dt * 5;
-      if (p.kind === 'lavabolt' || p.kind === 'waterbolt' || p.kind === 'sapbolt' || p.kind === 'wickerbolt' || p.kind === 'felbolt' || p.kind === 'hexbolt') m.rotation.x += dt * 6;
+      if (p.kind === 'lavabolt' || p.kind === 'waterbolt' || p.kind === 'sapbolt' || p.kind === 'wickerbolt' || p.kind === 'felbolt' || p.kind === 'hexbolt' || p.kind === 'moonbolt' || p.kind === 'cannonball') m.rotation.x += dt * 6;
       if (p.homing && p.age > 0.25) this.steerProjectile(p, dt);
       tickProjectile(this, p, dt);
       if (p.age > p.life) {

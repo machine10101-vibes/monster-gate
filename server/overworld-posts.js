@@ -5,6 +5,7 @@
  * The demons stand at the end of the volcanic tiles' lists: Lesser Demons at Cinderfall and Cinderdeep, Greater Demons in the Ashen Caldera and Cinderdeep.
  * A Grizzly Bear stands alone at the end of each forest tile's list, well away from the wolf packs (a new post goes last: a post's id is its place in the list).
  * The Orc Warriors and Orc Warlocks stand at the end of the orc camps' lists, among the scouts (Brookside, Ashfang, Emberjaw, Sandtusk).
+ * In the three Casindora camps the dark raiders hold four of the scouts' posts and one warrior's: a Dark Elf Mage at Emberjaw, a Dark Dwarf Warrior at Ashfang and Sandtusk.
  */
 export const OVERWORLD_POSTS = {
   "harefield": [["boar",-64,-94.7,4],["boar",-86,-79,3.5],["boar",-70.5,-130.6,3],["slime",-35.3,-91.4,3],["slime",-50.3,-80.7,3.5]],
@@ -53,9 +54,9 @@ export const OVERWORLD_POSTS = {
   "cas-emerald": [["tiger",1605.7,58.5,5.4],["tiger",1582.5,93.1,5.4],["tiger",1654.2,101.8,5.4],["raptor",1650.2,-15.5,5.4],["raptor",1633.3,85.5,5.4],["raptor",1687.4,17.1,3.6]],
   "cas-mirewatch": [["raptor",1903.5,337.5,3.2],["raptor",1833.8,374.8,1.4],["raptor",1879.8,345.1,1.7],["raptor",1895,303.8,3],["oasiscroc",1853.5,297.2,3.5],["oasiscroc",1876.5,291.2,4.5]],
   "cas-elandor": [["tiger",1942.3,-6,6],["tiger",1984.8,53.3,5.8],["boar",1973.7,10.7,6],["boar",1913.1,17.2,6],["boar",1998.7,59,5.2]],
-  "cas-ashfang": [["orcscout",1958.5,-384.8,5],["orcscout",1947,-388.8,5],["orcscout",1960.2,-420.6,5],["orcscout",1941.6,-399.4,5],["orcscout",1944,-412.7,5],["orcwarrior",1948.3,-399.8,5],["orcwarrior",1952.7,-401.6,5],["orcwarlock",1954.5,-398.6,5]],
-  "cas-emberjaw": [["orcscout",2189.8,-372.7,5.6],["orcscout",2169.5,-365.7,6.2],["orcscout",2182.5,-360.7,6.2],["orcscout",2152.3,-362.8,6.8],["orcscout",2178.8,-371.9,6.2],["orcwarrior",2177.9,-358.9,6.2],["orcwarrior",2173.5,-358.3,6.2],["orcwarlock",2175.3,-376.2,6.2]],
-  "cas-sandtusk": [["orcscout",3376.5,242.5,3.4],["orcscout",3391.7,276.1,3.5],["orcscout",3358.4,256.6,2],["orcscout",3385.5,255.8,1.7],["orcscout",3377.5,274.7,2],["orcwarrior",3380.2,260.2,2],["orcwarrior",3376.5,258,2],["orcwarlock",3379.3,256.3,2]],
+  "cas-ashfang": [["darkelfscout",1958.5,-384.8,5],["darkelfrogue",1947,-388.8,5],["darkdwarfhunter",1960.2,-420.6,5],["darkdwarfcannoneer",1941.6,-399.4,5],["orcscout",1944,-412.7,5],["orcwarrior",1948.3,-399.8,5],["darkdwarfwarrior",1952.7,-401.6,5],["orcwarlock",1954.5,-398.6,5]],
+  "cas-emberjaw": [["darkelfscout",2189.8,-372.7,5.6],["darkelfrogue",2169.5,-365.7,6.2],["darkdwarfhunter",2182.5,-360.7,6.2],["darkdwarfcannoneer",2152.3,-362.8,6.8],["orcscout",2178.8,-371.9,6.2],["orcwarrior",2177.9,-358.9,6.2],["darkelfmage",2173.5,-358.3,6.2],["orcwarlock",2175.3,-376.2,6.2]],
+  "cas-sandtusk": [["darkelfscout",3376.5,242.5,3.4],["darkelfrogue",3391.7,276.1,3.5],["darkdwarfhunter",3358.4,256.6,2],["darkdwarfcannoneer",3385.5,255.8,1.7],["orcscout",3377.5,274.7,2],["orcwarrior",3380.2,260.2,2],["darkdwarfwarrior",3376.5,258,2],["orcwarlock",3379.3,256.3,2]],
   "cas-caldera": [["lavabudgedragon",2101.3,-512.2,5],["lavabudgedragon",2124.3,-504.6,5.5],["lavabudgedragon",2081.3,-490.8,5.2],["lavabudgedragon",2135.3,-491.8,7.5],["voidslime",2041.4,-503.7,12.5],["voidslime",2078.6,-514.6,5],["voidslime",2080.6,-527.4,7.5],["greaterdemon",2150.8,-533.6,10],["greaterdemon",2120.2,-438.7,12.5]],
   "cas-cinderdeep": [["wraith",2059.1,-306.5,5],["wraith",2034.6,-294.7,6.9],["wraith",2001.5,-375.7,2.2],["voidslime",1984.1,-346.7,5],["voidslime",2023.1,-344.1,4.4],["voidslime",1992.7,-303.7,6.1],["lesserdemon",1978,-327.6,5],["lesserdemon",2060.6,-330.3,5],["greaterdemon",1968.8,-290.4,6]],
   "cas-highmead": [["boar",2508.3,13.4,4.2],["boar",2503,-54.3,3.4],["boar",2451.6,34.2,4],["boar",2438,-10,4.5],["boar",2498.5,23.5,4.1],["budgedragon",2542,5.5,4.3],["budgedragon",2480.7,-55.4,4.4],["budgedragon",2489.9,-34.2,3.4]],

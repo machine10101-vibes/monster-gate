@@ -1,0 +1,26 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const src = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
+
+test('on a portrait phone only the window body scrolls, under a fixed title', () => {
+  const css = src('../src/style.css');
+  const block = css.slice(css.indexOf('/* Every window on a portrait phone'));
+  assert.match(block, /@media \(max-aspect-ratio: 1\/1\) \{\s*body\.touch \.panel-card \{ display: flex; flex-direction: column; overflow: hidden; \}/);
+  assert.match(block, /body\.touch #panel-body \{ flex: 1 1 auto; min-height: 0; overflow: auto;/);
+});
+
+test('the talent tree keeps its place whichever element scrolls', () => {
+  const js = src('../src/ui/skilltree.js');
+  assert.match(js, /root\.closest\('\.panel-card'\), root\.closest\('#panel-body'\)/);
+  assert.ok(js.indexOf('const keep = scrollers.map') < js.indexOf('root.replaceChildren()'), 'read before the tree is emptied');
+});
+
+test('the Carving Knife window uses the phone shop layout', () => {
+  const js = src('../src/ui/smithy.js');
+  const carve = js.slice(js.indexOf('export function mountCarve'));
+  assert.match(carve, /shop\.className = 'alc-shop carve-shop'/);
+  assert.doesNotMatch(carve.slice(0, carve.indexOf('\n}\n')), /body\.appendChild\((intro|row|note|have)\)/);
+  assert.match(src('../src/style.css'), /\.carve-shop \.smith-acts \{ flex: 1 1 100%/);
+});
