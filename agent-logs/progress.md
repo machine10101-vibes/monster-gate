@@ -6385,3 +6385,12 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - Commit c41ff7bf, PR #750. Opened against the Sunless Court's branch first; the repository's PR checks only run for PRs into `main`, so its base was changed to `main` (the diff shows #749's commits too until #749 is merged).
 - PR checks on c52a1d95: `test-and-build`, `verify` and `verify-xp-persistence` success; Supabase Preview skipped (no migration).
 - Not merged or deployed.
+
+## 2026-12-22 — Release: the Sunless Court (#749) and the Blackrock Delve (#750)
+
+- Merged at the owner's word ("Merge and publish and deploy if need be all updates"): #749 first (squash 067fd768), then #750 (squash a1d33f49). Main had not moved since either branch was made. After #749 was squashed, main was merged into #750's branch with its file tree unchanged from the head already checked (`npm test` 2450 pass, 0 fail; `npm run build` ok; smoke ok), and its PR checks were run again: `test-and-build` and `verify` success, Supabase Preview skipped.
+- "Build and publish GitHub Pages": success on 067fd768 and on a1d33f49. The scripts served at monstergate.online/play/ name the Sundered Door, the Blackrock Delve, the Dark Dwarf King, the Sunless Court and Prince Noctyr.
+- "World 1 production verification": success on 067fd768 and on a1d33f49.
+- Deploys: World 1 on Render (`dep-dckvlks0916s73c7f2ig`, needed for `server/` and shared `src/data`), once, for both: live; `/healthz` reports build `a1d33f495484`. 0 players were online before and after. No migration and no Supabase edge function changed.
+- Not checked on the live game: a walk through either gate, phones, a real GPU, the balance of the fights with levelled hunters.
+- Still open, not part of this release: PR #727 (six Dark Elf and Dark Dwarf enemies for Casindora, from another session).
