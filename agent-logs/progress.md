@@ -6598,3 +6598,9 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Shared fighter rig (`pirates.js`, `pirateAI.js`): the resting pitch was below level. `GUARD` raises it for pirates, court elves, Blackrock dwarfs, the cyclops brute and the cinderkin with blades and mauls; the Pirate King and Dark Prince no longer trail their swords through the ground. The Herdmaster, Stone Seer and Flamecaller hold their staffs upright by the shaft (`parts.staff`); the arbalest carries his crossbow level and no longer throws it over his head as it looses. The builders stand in the same poses, so the codex and landing page match.
 - Checked and left alone: Orc Warrior and Warlock, dwarf warrior, cannoneer and hunter, dark elf mage, the three hammer kings (in play; their codex pose now shoulders the weapon too), the knights, Grimthresh, the Yeti King, strawlings. Damage, timing and reach are unchanged.
 - Verification: contact sheets of every humanoid at rest, walking, winding up and striking, all thirty boss-king skill poses, and codex portraits (`agent-logs/weapon-grips/sheets.mjs`; a sample in `before-after.jpg`). New `tests/weapon-grips.test.js` pins the holds. `npm test` files run in three parts: 2,498 passed, 0 failed. `npm run build` and `node server/scripts/smoke.mjs` passed. No live gameplay session. Pages needs publishing; the World 1 server is not changed.
+
+#### Release: humanoid weapon grips · 2026-12-22 UTC
+- PR #773 merged to main as `9ef68732` with `test-and-build` and `verify` green on the head.
+- Pages: `build-and-publish` and `verify` passed on the merge; the published `version.json` reads `9ef6873`.
+- World 1: not deployed, not needed (no server or shared data change). No edge function or database change.
+- Not checked: a live fight on monstergate.online (not reachable from the work environment).
