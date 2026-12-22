@@ -6475,3 +6475,15 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - "World 1 production verification" on d04684a2: success.
 - Deploys: none needed. Client only (src/ui/hud.js, src/style.css); no `server/`, shared `src/data` or Supabase edge function changed.
 - Not checked: a real phone, a live World 1 trade, the crypto payment steps in the new layout.
+
+## 2026-12-22 09:05 UTC — Casindora pass: ground, water, roads, settlements (branch `claude/confident-gates-ox402l`)
+- Task: go over the whole second continent and make it complete, natural and well blended. Iteration 3. Surveyed it first with a full map (new `tools/cas-map.mjs`), the terrain audit and about 60 photos.
+- Ground: every patch border in `surface()` is now a dithered threshold, with a slow colour drift, mud and gravel strips on river banks, a narrow strand round lakes, wet sand and shingle on beaches, greener grass by water, sandstone ledges in the desert, warm desert gravel and closer ash/basalt/cinder shades. Roads take their biome's colour and have frayed, worn edges.
+- Pads: town, camp and gate grounds are a worn patch with rounded, uneven edges, no longer rectangles.
+- Water: lakes have bays and points (held straight beside fishing spots); the river no longer builds a levee ring or a bed inside a lake, and no foam line where river, lake and sea meet; river ribbons stop inside lakes.
+- Roads: 12 trails to places that had none (Ashfang, Emberjaw, Cindereye, Frostgaze, Oneye, Sandtusk, Sunwell, quarry, Briarheart, wreck, tithe barn, Thunderhold with a switchback and its own grade); the coast road reaches Gullhaven and the highland road reaches Frostvein Camp.
+- Settlements: dwarf towns, orc camps, mining camps, the two fishing landings, Mirewatch and Highmead got props and buildings. Highmead had none at all: its road blocked every placement, so they now step back from the road.
+- Two Glasmere/Aldwater fishing spots moved with the water (`fish_cas_1`, `fish_cas_13`). `server/roam-spots.js` regenerated (382 posts, 2189 spots).
+- Verification: `npm run build` passed. `npm test` 2459/2459. `node server/scripts/smoke.mjs` ok. Terrain audit: Casindora road steps 8 → 7 (all seven are the raised sides of bridge abutments, there before), roads stopping at a border 3 → 1 (Falenstine's own), 0 seam faults, 0 water faults. Browser check in the dev guest page (software GL): move, evade, attack and the village quest talk passed at the start village, and move, evade, attack on the Emberjaw trail, at Highmead, on Glasmere's shore and on the Thunderhold climb, with no page errors. Photos reviewed before and after for 30 places.
+- Not done: no shader blending between tiles (blending is dither and tint); high peaks stay plain snow; persistence tests not run (no persistence change).
+- Commit: see branch head. Not merged, not deployed. On release World 1 needs a Render deploy, since `src/data` and `server/roam-spots.js` changed.

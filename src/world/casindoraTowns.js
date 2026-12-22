@@ -314,6 +314,22 @@ export function dressTown(p, o) {
       for (const [dx, dz, s] of [[-hw + 4, -5, 0], [hw - 4, 5, 1]]) place(C.runeStones[s], lx + dx, lz + dz, 0, 1, 0.8);
       for (const [dx, dz, k] of [[-9, 3, 0], [-10, 5, 1], [10, -3, 2], [11, -1, 3]]) place([M.barrel[0], M.crate[0], C.timber, C.blocks][k], lx + dx, lz + dz, k, 1, 0.6);
       if (p.id === 'kragmor') place(C.crane, lx + hw - 4, lz - 6, 0.6, 1, 1.4);
+      // The working corners of a dwarf town: an ore cart and its heap, the smith's anvil and quench cask, dressed
+      // stone and timber stacked for building, crocks by a door, a signpost where the lane comes in.
+      for (const [parts, dx, dz, rot, r] of [
+        [C.carts[p.id.length % C.carts.length], -hw + 5, 6.5, 0.4, 0.9],
+        [C.orePiles[p.id.length % C.orePiles.length], -hw + 7.6, 7.6, 1.2, 0.8],
+        [M.anvil, 4.2, -5.2, 0, 0.5],
+        [M.barrel[1], 5.7, -5.8, 0, 0.5],
+        [C.blocks, hw - 5, -7.2, 0.3, 1.1],
+        [C.timber, -hw + 6, -7.6, Math.PI / 2, 1.1],
+        [M.crate[1], hw - 7, 6.6, 0.8, 0.6],
+        [M.barrel[0], hw - 5.6, 7.2, 0, 0.5],
+        [M.pots[0], -4.6, 5.6, 0, 0.35],
+        [M.pots[2], -5.6, 6.3, 0, 0.35],
+        [M.cauldron, 7.4, 1.2, 0, 0.6],
+        [M.sign, 3.2, hd - 1.6, 0, 0.3],
+      ]) place(parts, lx + dx, lz + dz, rot, 1, r);
       break;
     }
     case 'elf-city':
@@ -378,6 +394,15 @@ export function dressTown(p, o) {
         place(M.forge, lx + 8, lz - 1, -Math.PI / 2, 1, 1.2);
         place(M.anvil, lx + 6.5, lz + 1.5, 0, 1, 0.5);
       } else {
+        // A war camp shows its colours: banners at the gap in the stakes, a lean-to and the plunder against the
+        // palisade, torches round it. All of it stands at the edge, clear of the posts the raiders keep.
+        for (const s of [-1, 1]) place(M.orcBanner, lx + s * 2.6, lz + hd - 2, 0, 1, 0.4);
+        ring(4, hw - 2.6, hd - 2.6, 0.4, (x, z) => place(M.torch, x, z, 0, 1, 0.25), Math.PI / 4);
+        place(pick(M.orcHuts, 3), lx + hw - 3.4, lz - 0.5, face(lx + hw - 3.4, lz - 0.5), 1, 1.5);
+        place(M.crate[0], lx - hw + 3, lz - 0.8, 0.3, 1, 0.6);
+        place(M.barrel[1], lx - hw + 3.2, lz + 0.9, 0, 1, 0.5);
+        place(M.crate[1], lx - hw + 4.6, lz + 0.2, 1.1, 1, 0.6);
+        place(pick(M.orcBones, 1), lx + 1.5, lz - hd + 2.4, 0.4, 1, 0.6);
         // Keep one regional guard alongside the four raiders and the orcs
         // (solo play only: World 1 runs only server monsters).
         const guard = p.id === 'emberjaw' ? 'darkelfmage' : 'darkdwarfwarrior';

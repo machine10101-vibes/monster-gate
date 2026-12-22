@@ -261,7 +261,10 @@ export function casPlan() {
     for (let i = 1; i < n; i++) smooth[i] = Math.min(smooth[i], smooth[i - 1]);
     const width = new Float32Array(n);
     for (let i = 0; i < n; i++) width[i] = lerp(r.w[0], r.w[1], Math.sqrt(line.s[i] / line.len)) * (0.9 + 0.2 * fbm(line.pts[i][0] * 0.03, line.pts[i][1] * 0.03, 51, 2));
-    const river = { ...r, line, level: smooth, width, falls: [] };
+    // Where the course lies in a lake (the one it leaves or fills): no ribbon is drawn there, the lake is.
+    const inLakeAt = new Uint8Array(n);
+    for (let i = 0; i < n; i++) inLakeAt[i] = groundAt(line.pts[i][0], line.pts[i][1]).lake ? 1 : 0;
+    const river = { ...r, line, level: smooth, width, inLake: inLakeAt, falls: [] };
     for (const f of falls) {
       const [ax, az] = line.pts[f.i0];
       const [bx, bz] = line.pts[f.i1];
@@ -401,7 +404,7 @@ function roadProfile(road) {
   joinEnd(true);
   joinEnd(false);
   // Over a ridge the road cuts through rather than climbing it: no higher than an easy grade from its fixed points.
-  const GRADE = 0.08;
+  const GRADE = road.grade ?? 0.08;
   const anchors = [];
   for (let i = 0; i < n; i++) if (fixed[i]) anchors.push(i);
   if (anchors.length) {
@@ -559,6 +562,31 @@ function biomeMix(X, Z) {
   return { list, land };
 }
 
+/**
+ * How far a lake's shore stands in or out of its ellipse at (X, Z), as a share of its radius: bays and points
+ * round the shore (a few lobes, each lake's own) with the small ragged edge on top, so no lake is a drawn oval.
+ * A fishing spot marks the water and the bank at a fixed place, so the shore keeps its plain line beside each.
+ */
+function lakeShore(l, X, Z, ex, ez) {
+  const ragged = (fbm(X * 0.04, Z * 0.04, 61, 2) - 0.5) * 0.28;
+  const seed = (l.x * 0.013 + l.z * 0.029) % 6.283;
+  const a = Math.atan2(ez, ex);
+  let lobes = 0.15 * Math.sin(a * 2 + seed) + 0.11 * Math.sin(a * 3 + seed * 2.3) + 0.07 * Math.sin(a * 5 + seed * 4.1) + (fbm(X * 0.085, Z * 0.085, 63, 2) - 0.5) * 0.2;
+  let hold = 1;
+  for (const [fx, fz] of lakeHeld()) {
+    if (Math.abs(fx - X) > 30 || Math.abs(fz - Z) > 30) continue;
+    hold = Math.min(hold, smoothstep(9, 30, Math.hypot(X - fx, Z - fz)));
+  }
+  // Never so far in that a small pond closes up.
+  lobes = clamp(lobes * hold, -0.3, 0.3);
+  return ragged + lobes;
+}
+let heldSpots = null;
+function lakeHeld() {
+  heldSpots ||= CAS_FISH_SPOTS.filter((f) => f.water === 'lake' || f.water === 'ice').map((f) => [f.x - CAS_ORIGIN.x, f.z - CAS_ORIGIN.z]);
+  return heldSpots;
+}
+
 /** Distance (cells) from (X, Z) to the Falenstine country's rectangle; 0 inside. */
 const regionDist = (X, Z) => Math.hypot(Math.max(RX0 - X, 0, X - (RX1 - 1)), Math.max(RZ0 - Z, 0, Z - (RZ1 - 1)));
 const regionH = (X, Z) => regionHeight(clamp(Math.floor(X), RX0, RX1 - 1) - CITY_DX, clamp(Math.floor(Z), RZ0, RZ1 - 1) - CITY_DZ);
@@ -620,6 +648,8 @@ export function groundAt(X, Z, opt = {}) {
   // The coast: land share 0.5 is the shoreline; about 72 cells from all-sea to all-land.
   const coast = (land - 0.5) * 72 + (fbm(X * 0.011, Z * 0.011, 77, 4) - 0.5) * 64 + (n3 - 0.5) * 6;
   let beach = false;
+  // How far up the beach this is: 0 at the water, 1 where the sand ends (the surface dithers that edge).
+  let beachK = 9;
   if (coast < 0) {
     h = lerp(0.1, SEA_FLOOR, smoothstep(0, 12, -coast));
   } else {
@@ -631,6 +661,7 @@ export function groundAt(X, Z, opt = {}) {
       const reach = 14 + n2 * 14;
       h = lerp(0.5, h, smoothstep(2, reach, coast));
       beach = coast < reach * 0.55;
+      beachK = coast / (reach * 0.55);
     }
   }
   // Outside the map: sea.
@@ -639,7 +670,7 @@ export function groundAt(X, Z, opt = {}) {
   const rd = regionDist(X, Z);
   if (rd < REGION_BLEND) h = lerp(h, regionH(X, Z), smoothstep(REGION_BLEND, 0, rd));
 
-  const out = { h, code, land, coast, beach, cliffy, lake: null, frozen: false, canyon: null, pad: null, n1, n2, n3 };
+  const out = { h, code, land, coast, beach, beachK, cliffy, lake: null, frozen: false, canyon: null, pad: null, n1, n2, n3 };
   if (!plan) return out;
 
   // Lakes: a basin under the level with a ragged shore.
@@ -647,7 +678,8 @@ export function groundAt(X, Z, opt = {}) {
     const ex = (X - l.x) / l.rx;
     const ez = (Z - l.z) / l.rz;
     if (Math.abs(ex) > 1.6 || Math.abs(ez) > 1.6) continue;
-    const e = Math.hypot(ex, ez) + (fbm(X * 0.04, Z * 0.04, 61, 2) - 0.5) * 0.28;
+    const e = Math.hypot(ex, ez) + lakeShore(l, X, Z, ex, ez);
+    out.shoreE = Math.min(out.shoreE ?? 9, e);
     if (e < 1) {
       out.h = l.frozen ? l.level : l.level - 0.35 - l.depth * smoothstep(1, 0.35, e);
       out.lake = l;
@@ -702,6 +734,24 @@ export function groundAt(X, Z, opt = {}) {
         else if (out.h > p.level) out.h = lerp(out.h, p.level, t);
       } else out.h = lerp(out.h, p.level, t);
       if (d === 0) out.pad = p;
+      // How worn to the pad's own ground this cell is: 1 well inside, 0 a few cells out. A cut terrace is its
+      // whole rectangle; any other pad is a rounded, ragged patch trodden into the land (see surface()).
+      if (p.cliff) {
+        if (d === 0) out.padWear = 1;
+      } else {
+        const hw = (p.x1 - p.x0) / 2;
+        const hd = (p.z1 - p.z0) / 2;
+        const rr = Math.min(hw, hd) * 0.55;
+        const qx = Math.abs(X - (p.x0 + p.x1) / 2) - (hw - rr);
+        const qz = Math.abs(Z - (p.z0 + p.z1) / 2) - (hd - rr);
+        // Signed distance to the rounded rectangle (negative inside), with a slow wobble on it.
+        const sd = Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - rr + (fbm(X * 0.07, Z * 0.07, 137, 2) - 0.5) * 7;
+        const wear = smoothstep(2.5, -3.5, sd);
+        if (wear > (out.padWear || 0)) {
+          out.padWear = wear;
+          out.padNear = p;
+        }
+      }
     }
   }
   return out;
@@ -749,7 +799,7 @@ function composeCell(X, Z, g, fx, out) {
     if (d < half + 1) for (const b of plan.bridges) if (b.road === r.id && Math.abs(s - b.s) < b.span / 2 + 0.5) bridge = b;
   }
   // Rivers carve through everything but a bridge deck (the deck is drawn and walked separately).
-  if (fx.river) {
+  if (fx.river && !(g.lake && g.frozen)) {
     const { r, d, s } = fx.river;
     const L = profileAt(r.line, r.level, s);
     const w = profileAt(r.line, r.width, s);
@@ -757,10 +807,11 @@ function composeCell(X, Z, g, fx, out) {
     if (d < w) {
       const depth = 0.7 + Math.min(1.6, w * 0.28);
       // Out at the mouth the river is the sea: only ever deepen the bed there.
-      h = Math.min(L - 0.2 - depth * (1 - (d / w) ** 2), g.coast < 2 ? h : Infinity);
+      h = Math.min(L - 0.2 - depth * (1 - (d / w) ** 2), g.coast < 2 || g.lake ? h : Infinity);
       riverWater = L;
       if (d < w * 0.8) wet = 1;
-    } else if (d < w + bank) {
+    } else if (d < w + bank && !g.lake) {
+      // (In a lake there is no bank to shape: a levee there stood up out of the water as a ring round the outflow.)
       const t = smoothstep(w, w + bank, d);
       const edge = L + 0.3;
       // Lower high banks toward the water; raise a low bank into a levee so the water never spills.
@@ -883,10 +934,39 @@ function rasterFeatures(X0, Z0, w, h) {
 
 /* ------------------------------------------------------------------ surfaces ------------------------------------------------------------------ */
 
+/** A pad's own ground, by its kind (null leaves the land's own). */
+function padTile(k, X, Z, fine) {
+  switch (k) {
+    case 'stone': return (X + Z) % 9 === 0 ? TILE.FLAGSTONE : TILE.COBBLE;
+    case 'gravel': return TILE.GRAVEL;
+    case 'dirt': return TILE.DIRT;
+    case 'ash': return TILE.ASH;
+    case 'snow': return TILE.SNOW;
+    case 'sand': return TILE.SAND;
+    case 'ruin': return fine > 0.5 ? TILE.MOSS_STONE : null;
+    default: return null;
+  }
+}
+
+/**
+ * What the ground at a cell is drawn as: { tile, r, g, b (tint), forest, zone }.
+ *
+ * Two kinds of ground never meet on a clean line. Every choice between them is made against `dith`, a clumpy
+ * scatter fixed by position, so where the land's own noise crosses a threshold the two kinds break into each
+ * other over a few cells: a meadow thins into a beach, moss creeps onto stone, a plaza wears out into the grass
+ * round it. The colour drifts slowly across each biome as well (drier and paler here, lusher there), and darkens
+ * toward water, so a wide meadow or dune field is not one flat shade.
+ */
 function surface(code, g, c, slope, X, Z) {
   const n3 = g.n3;
   const p = hash2(X, Z, 7);
   const fine = fbm(X * 0.11, Z * 0.11, 83, 2);
+  // The scatter: half single cells, half clumps of two or three.
+  const dith = hash2(X, Z, 211) * 0.55 + fbm(X * 0.55, Z * 0.55, 213, 1) * 0.45;
+  /** True where `v` is past `at`, with the edge broken up over `band` either side. */
+  const past = (v, at, band = 0.05) => v + (dith - 0.5) * 2 * band > at;
+  // Slow drift of colour: -0.5 (dry, pale) to 0.5 (lush, deep).
+  const lush = (g.n2 - 0.5) * 0.7 + (g.n1 - 0.5) * 0.5;
   let tile = TILE.GRASS;
   let r = 1;
   let gr = 1;
@@ -896,45 +976,60 @@ function surface(code, g, c, slope, X, Z) {
   const h = c.h;
   const steep = slope > 1.15;
   const wood = fbm(X * 0.018, Z * 0.018, 91, 3);
+  const nearRiver = c.nearRiver ?? 99;
   switch (code) {
     case 'M':
-      tile = fine > 0.62 ? TILE.FLOWER_GRASS : TILE.GRASS;
-      r = 0.98 + n3 * 0.08;
-      gr = 1.0 + fine * 0.08;
-      b = 0.9;
+      tile = past(fine, 0.62) ? TILE.FLOWER_GRASS : TILE.GRASS;
+      r = 0.98 + n3 * 0.08 - lush * 0.16;
+      gr = 1.0 + fine * 0.08 + lush * 0.06;
+      b = 0.9 - lush * 0.1;
       forest = smoothstep(0.6, 0.78, wood) * 0.7;
       if (steep) tile = TILE.MOSS_STONE;
       break;
     case 'F':
-      tile = fine > 0.7 ? TILE.MOSS_STONE : TILE.GRASS;
-      r = 0.84 + n3 * 0.08;
-      gr = 0.92 + fine * 0.06;
-      b = 0.82;
+      tile = past(fine, 0.74, 0.06) ? TILE.MOSS_STONE : TILE.GRASS;
+      r = 0.84 + n3 * 0.08 - lush * 0.1;
+      gr = 0.92 + fine * 0.06 + lush * 0.05;
+      b = 0.82 - lush * 0.06;
       forest = clamp(smoothstep(0.32, 0.55, wood) * 0.95 + 0.1, 0, 1);
       zone = forest > 0.55 ? ZONE.FOREST : ZONE.FIELD;
-      if (forest > 0.75 && fine < 0.3) tile = TILE.DIRT;
+      // Leaf litter under the thick of the wood: dark earth, not the red of a ploughed field.
+      if (forest > 0.75 && !past(fine, 0.3, 0.07)) {
+        tile = TILE.DIRT;
+        r = 0.74;
+        gr = 0.76;
+        b = 0.7;
+      }
       if (steep) tile = fine > 0.5 ? TILE.MOSS_STONE : TILE.STONE;
       break;
     case 'J':
-      tile = fine > 0.75 ? TILE.MOSS_STONE : TILE.GRASS;
-      r = 0.78;
-      gr = 1.08 + fine * 0.06;
-      b = 0.72;
+      tile = past(fine, 0.77, 0.06) ? TILE.MOSS_STONE : TILE.GRASS;
+      r = 0.78 - lush * 0.08;
+      gr = 1.08 + fine * 0.06 + lush * 0.05;
+      b = 0.72 - lush * 0.05;
       forest = clamp(smoothstep(0.25, 0.5, wood) + 0.15, 0, 1);
       zone = ZONE.FOREST;
       if (steep) tile = TILE.MOSS_STONE;
       break;
     case 'H':
-      tile = fine > 0.55 ? TILE.DIRT : TILE.GRASS;
-      r = 0.86;
-      gr = 0.9;
-      b = 0.66;
+      // Fen: wet black mud between the sedge.
+      if (past(fine, 0.55, 0.08)) {
+        tile = TILE.DIRT;
+        r = 0.6;
+        gr = 0.64;
+        b = 0.5;
+      } else {
+        tile = TILE.GRASS;
+        r = 0.86 - lush * 0.08;
+        gr = 0.9 + lush * 0.04;
+        b = 0.66;
+      }
       forest = smoothstep(0.62, 0.8, wood) * 0.5;
       break;
     case 'P': {
-      const snowLine = 27 + n3 * 8;
-      tile = h > snowLine ? TILE.SNOW : steep ? (fine > 0.5 ? TILE.STONE : TILE.DARK_STONE) : fine > 0.55 ? TILE.GRAVEL : TILE.STONE;
-      if (h < 11 && !steep) tile = fine > 0.4 ? TILE.GRASS : TILE.MOSS_STONE;
+      const snowLine = 27 + n3 * 8 + (dith - 0.5) * 2.4;
+      tile = h > snowLine ? TILE.SNOW : steep ? (fine > 0.5 ? TILE.STONE : TILE.DARK_STONE) : past(fine, 0.55, 0.07) ? TILE.GRAVEL : TILE.STONE;
+      if (h < 11 + (dith - 0.5) * 1.6 && !steep) tile = past(fine, 0.4, 0.07) ? TILE.GRASS : TILE.MOSS_STONE;
       r = 0.96;
       gr = 0.96;
       b = 1.0;
@@ -943,20 +1038,38 @@ function surface(code, g, c, slope, X, Z) {
       break;
     }
     case 'I':
-      tile = steep ? TILE.ICE : fine > 0.78 ? TILE.FROST_GRASS : TILE.SNOW;
-      r = 0.97;
+      tile = steep ? TILE.ICE : past(fine, 0.8, 0.05) ? TILE.FROST_GRASS : TILE.SNOW;
+      r = 0.97 - lush * 0.03;
       gr = 0.99;
-      b = 1.04;
+      b = 1.04 + lush * 0.03;
       forest = smoothstep(0.6, 0.78, wood) * 0.5;
       break;
     case 'V':
-      tile = steep ? TILE.BASALT : fine > 0.66 ? TILE.CINDER : fine > 0.38 ? TILE.ASH : TILE.BASALT;
-      if (fine > 0.86) tile = TILE.OBSIDIAN;
+      // Ash fields with bare basalt showing through and cinder where it is still warm: closer shades than the
+      // tiles' own, so the three read as one burnt land rather than a patchwork.
+      if (steep || !past(fine, 0.36, 0.06)) {
+        tile = TILE.BASALT;
+        r = gr = steep ? 1.1 : 1.42;
+        b = steep ? 1.12 : 1.46;
+      } else if (past(fine, 0.71, 0.05)) {
+        tile = TILE.CINDER;
+        r = 0.74;
+        gr = 0.74;
+        b = 0.8;
+      } else {
+        tile = TILE.ASH;
+        r = gr = 0.9 - lush * 0.08;
+        b = 0.93 - lush * 0.08;
+      }
+      if (past(fine, 0.87, 0.02)) {
+        tile = TILE.OBSIDIAN;
+        r = gr = b = 1;
+      }
       forest = smoothstep(0.66, 0.82, wood) * 0.4;
       break;
     case 'W':
-      tile = steep ? TILE.STONE : fine > 0.6 ? TILE.GRAVEL : TILE.DIRT;
-      r = 1.2 + n3 * 0.1;
+      tile = steep ? TILE.STONE : past(fine, 0.6, 0.07) ? TILE.GRAVEL : TILE.DIRT;
+      r = 1.2 + n3 * 0.1 - lush * 0.08;
       gr = 0.82;
       b = 0.62;
       if (steep) {
@@ -969,38 +1082,69 @@ function surface(code, g, c, slope, X, Z) {
       forest = smoothstep(0.7, 0.85, wood) * 0.25;
       break;
     case 'E':
-      tile = fine > 0.82 ? TILE.GRAVEL : TILE.SAND;
-      r = 1.06;
-      gr = 0.98;
-      b = 0.82;
+      tile = past(fine, 0.82, 0.04) ? TILE.GRAVEL : TILE.SAND;
+      r = 1.06 - lush * 0.05;
+      gr = 0.98 - lush * 0.03;
+      b = 0.82 - lush * 0.06;
+      if (tile === TILE.GRAVEL) {
+        // Desert pavement: pebbles the colour of the sand they sit in, not grey slabs.
+        r = 1.3;
+        gr = 1.1;
+        b = 0.78;
+      }
       if (g.n1 < 0.3 && h < 2.2) {
         // Salt flats.
         r = 1.12;
         gr = 1.12;
         b = 1.08;
       }
+      if (steep) {
+        // A ledge in the dunes is sandstone showing, in courses.
+        const band = Math.floor(h * 1.6) % 2;
+        tile = TILE.STONE;
+        r = band ? 1.34 : 1.24;
+        gr = band ? 1.1 : 1.0;
+        b = band ? 0.78 : 0.7;
+      }
       break;
     case 'C':
-      tile = fine > 0.7 ? TILE.FLOWER_GRASS : TILE.GRASS;
-      r = 0.98;
-      gr = 1.0;
-      b = 0.88;
+      tile = past(fine, 0.7) ? TILE.FLOWER_GRASS : TILE.GRASS;
+      r = 0.98 - lush * 0.12;
+      gr = 1.0 + lush * 0.05;
+      b = 0.88 - lush * 0.08;
       forest = smoothstep(0.62, 0.8, wood) * 0.5;
       break;
     case 'L':
     case 'R':
       tile = TILE.GRASS;
-      r = 0.9;
-      gr = 1.02;
-      b = 0.86;
+      r = 0.9 - lush * 0.1;
+      gr = 1.02 + lush * 0.05;
+      b = 0.86 - lush * 0.06;
       forest = smoothstep(0.55, 0.75, wood) * 0.6;
       break;
     default:
       tile = TILE.SAND;
   }
+  const grassy = tile === TILE.GRASS || tile === TILE.FLOWER_GRASS;
+  // Greener and deeper beside fresh water.
+  if (grassy && (nearRiver < 12 || g.shoreE < 1.7)) {
+    const wetK = Math.max(smoothstep(12, 2, nearRiver), g.shoreE ? smoothstep(1.7, 1.15, g.shoreE) : 0);
+    r -= 0.1 * wetK;
+    gr += 0.03 * wetK;
+    b -= 0.05 * wetK;
+  }
   // Shared rules over the biome's own.
-  if (g.beach || (g.coast >= 0 && h < 1.0)) {
+  const beach = g.coast >= 0 && (g.beachK + (dith - 0.5) * 0.5 < 1 || h < 1.0);
+  if (beach) {
     tile = code === 'I' ? TILE.SNOW : code === 'V' ? TILE.CINDER : TILE.SAND;
+    if (tile === TILE.SAND) {
+      // Wet sand by the water, a line of shingle here and there above it.
+      const wetSand = smoothstep(1.0, 0.45, h);
+      r = 1.02 - wetSand * 0.14;
+      gr = 1.0 - wetSand * 0.12;
+      b = 0.92 - wetSand * 0.08;
+      if (h > 0.7 && past(fine, 0.72, 0.05)) tile = TILE.GRAVEL;
+    }
     forest = 0;
   }
   if (g.coast < 0 || h < WATER_SURFACE) {
@@ -1043,22 +1187,75 @@ function surface(code, g, c, slope, X, Z) {
     }
     forest = 0;
   } else if (g.shore) {
-    tile = g.shore.frozen ? TILE.SNOW : fine > 0.5 ? TILE.SAND : TILE.GRAVEL;
-    forest = 0;
+    // A narrow strand at the water's edge that thins out into the land behind it.
+    const e = g.shoreE ?? 1.2;
+    if (!past(e, 1.2, 0.16)) {
+      if (g.shore.frozen) tile = TILE.SNOW;
+      else if (code === 'J' || code === 'H') {
+        tile = TILE.DIRT;
+        r = 0.62;
+        gr = 0.64;
+        b = 0.5;
+      } else if (code === 'V') tile = TILE.CINDER;
+      else {
+        tile = dith > 0.8 ? TILE.GRAVEL : TILE.SAND;
+        r = 1.0;
+        gr = 0.98;
+        b = 0.9;
+      }
+    }
+    forest *= smoothstep(1.15, 1.45, e);
   }
-  if (g.pad) {
-    const k = g.pad.kind;
-    tile = k === 'stone' ? (((X + Z) % 9 === 0) ? TILE.FLAGSTONE : TILE.COBBLE) : k === 'gravel' ? TILE.GRAVEL : k === 'dirt' ? TILE.DIRT : k === 'ash' ? TILE.ASH : k === 'snow' ? TILE.SNOW : k === 'sand' ? TILE.SAND : k === 'ruin' ? (fine > 0.5 ? TILE.MOSS_STONE : TILE.GRASS) : tile;
+  // A trodden pad wears its own ground into the land: solid at its heart, breaking up toward a ragged rim.
+  const padP = g.padNear || (g.padWear ? g.pad : null);
+  if (padP && past(g.padWear || 0, 0.5, 0.42)) {
+    const k = padP.kind;
+    const t = padTile(k, X, Z, fine);
+    if (t !== null) tile = t;
     if (k === 'stone') {
       r = 0.94;
       gr = 0.92;
       b = 0.9;
+    } else if (k === 'dirt' && code !== 'W') {
+      r = 0.9;
+      gr = 0.84;
+      b = 0.74;
+    } else if (k === 'ash' || k === 'snow' || k === 'sand' || k === 'gravel') {
+      r = gr = b = 1;
     }
+    forest = 0;
+  }
+  if (g.pad) {
     forest = 0;
     zone = ZONE.TOWN;
   }
+  // River banks: mud, shingle and sand in a strip that breaks up into the grass.
+  if (c.riverWater === null && nearRiver < 3.6 && !c.road && !g.pad && !g.canyon && !g.lake && h >= WATER_SURFACE) {
+    if (!past(nearRiver, 1.7, 1.5)) {
+      if (code === 'I') tile = dith > 0.7 ? TILE.GRAVEL : TILE.SNOW;
+      else if (code === 'V') tile = TILE.BASALT;
+      else if (code === 'E' || code === 'W') tile = dith > 0.75 ? TILE.GRAVEL : TILE.SAND;
+      else if (dith > 0.72) {
+        tile = TILE.GRAVEL;
+        r = 0.96;
+        gr = 0.96;
+        b = 0.94;
+      } else if (dith > 0.4 || code === 'J' || code === 'H') {
+        tile = TILE.DIRT;
+        r = 0.66;
+        gr = 0.66;
+        b = 0.54;
+      } else {
+        tile = TILE.SAND;
+        r = 0.96;
+        gr = 0.94;
+        b = 0.84;
+      }
+      forest = 0;
+    }
+  }
   if (c.riverWater !== null) {
-    tile = fine > 0.55 ? TILE.GRAVEL : TILE.SAND;
+    tile = past(fine, 0.55, 0.08) ? TILE.GRAVEL : TILE.SAND;
     zone = ZONE.LAKE;
     forest = 0;
   }
@@ -1067,20 +1264,39 @@ function surface(code, g, c, slope, X, Z) {
     zone = ZONE.WATER;
     forest = 0;
   }
-  if (c.road === 1) {
-    const stone = c.roadStone;
-    tile = stone ? ((X * 7 + Z * 3) % 11 === 0 ? TILE.FLAGSTONE : TILE.COBBLE) : code === 'I' ? TILE.GRAVEL : code === 'E' ? TILE.PATH : TILE.PATH;
+  const nearRoad = c.nearRoad ?? 99;
+  // A road is the colour of the country it crosses: pale and sandy on the dunes, red in the badlands, grey in the
+  // ash and the snow. Its edge frays: the odd tuft holds on inside it and it wears a little way out.
+  const roadLook = () => {
+    tile = code === 'I' ? TILE.GRAVEL : TILE.PATH;
     r = 0.94 + n3 * 0.1;
     gr = 0.92 + n3 * 0.08;
     b = 0.86 + n3 * 0.08;
+    if (code === 'E') { r = 1.22; gr = 1.1; b = 0.86; }
+    else if (code === 'W') { r = 1.16; gr = 0.84; b = 0.68; }
+    else if (code === 'V') { tile = TILE.GRAVEL; r = 0.74; gr = 0.72; b = 0.76; }
+    else if (code === 'J' || code === 'H') { r *= 0.86; gr *= 0.88; b *= 0.82; }
     forest = 0;
-  } else if (c.road === 0.5 && (tile === TILE.GRASS || tile === TILE.FLOWER_GRASS || tile === TILE.SNOW)) {
-    tile = TILE.PATH;
+  };
+  if (c.road === 1) {
+    const stone = c.roadStone;
+    const frayed = !stone && nearRoad > -0.9 && dith > 0.74 && !c.bridge && c.riverWater === null && !g.pad;
+    if (stone) {
+      tile = (X * 7 + Z * 3) % 11 === 0 ? TILE.FLAGSTONE : TILE.COBBLE;
+      r = 0.94 + n3 * 0.1;
+      gr = 0.92 + n3 * 0.08;
+      b = 0.86 + n3 * 0.08;
+    } else if (!frayed) roadLook();
+    forest = 0;
+  } else if (nearRoad < 2.4 && !g.pad && c.riverWater === null && !c.lava && LOOSE_ROADSIDE.has(tile)) {
+    if (dith > 0.3 + nearRoad * 0.26) roadLook();
     forest = 0;
   }
-  if (c.nearRoad < 7) forest *= smoothstep(3, 7, c.nearRoad);
+  if (nearRoad < 7) forest *= smoothstep(3, 7, nearRoad);
   return { tile, r, g: gr, b, forest, zone };
 }
+/** Ground a road's worn edge can spread onto. */
+const LOOSE_ROADSIDE = new Set([TILE.GRASS, TILE.FLOWER_GRASS, TILE.SNOW, TILE.SAND, TILE.DIRT, TILE.ASH, TILE.FROST_GRASS]);
 
 /* ------------------------------------------------------------------ tiles ------------------------------------------------------------------ */
 
@@ -1173,12 +1389,13 @@ export function* genCasTile(cx, cz, rowsPerSlice = 24) {
       data.nearRoad[i] = c.nearRoad;
       // Walkable high ground: anything a hunter can step onto, however high. Cliffs stop them by their height.
       data.climb[i] = slope <= 1.0 && !c.wet ? 1 : 0;
-      if (c.riverWater !== null && c.riverWater > SEA_LEVEL + 0.02) {
-        data.water[i] = c.riverWater;
-        data.kind[i] = 3;
-      } else if (c.lake && h < c.lake.level) {
+      // In a lake the river is the lake: its cells are lake water, drawn with the rest of it.
+      if (c.lake && h < c.lake.level) {
         data.water[i] = c.lake.level;
         data.kind[i] = 2;
+      } else if (c.riverWater !== null && c.riverWater > SEA_LEVEL + 0.02) {
+        data.water[i] = c.riverWater;
+        data.kind[i] = 3;
       } else if (h < WATER_SURFACE) {
         data.water[i] = WATER_SURFACE;
         data.kind[i] = 1;

@@ -2767,3 +2767,14 @@ Improvement proposal: add a repository snapshot materialization command to the t
 
 ### 2026-12-22 — Player frame Stamina release: merge refused
 - Task: merge PR #756 (Stamina meter). Iteration 1. Attempted approach: squash-merge after CI passed. Exact error: `gh: Pull Request has merge conflicts (HTTP 405)`. Root cause: main got release note #755 (log-only) while CI ran; both touched the end of `agent-logs/progress.md`. Retry reason: merged main again, kept both log entries; main's change is the log file only. Outcome: see the release note.
+
+### 2026-12-22 09:05 UTC — Casindora pass
+- Iteration 1, photo captures. Attempted: screenshots against the dev server while editing. Error: pages reloaded mid-capture and batches died. Root cause: vite hot reload on every source edit. Retry: serve a copied snapshot on its own port. First snapshot failed with an unresolved import of `supabase/functions/_shared/linkAuth.js` because the copy left `supabase/` out; copied the whole repo. Outcome: works.
+- Iteration 1, `tests/casindora-fishing.test.js`: `fish_cas_13: surface 16.154 vs 16.23`. Root cause: Skymere's new shore moved the Aldwater's level at the falls. Updated the spot's y. Outcome: passes.
+- Iteration 1, road test: `sunwell-path starts nowhere`. Root cause: it began at a road vertex that smoothing cuts off. Moved the start to mid-segment. Outcome: passes.
+- Iteration 1, audit: emberjaw-trail had a 0.88 step (its junction sat beside the Ember Watch pad's anchor) and thunderhold-climb cut a 20-deep trench (0.08 grade cap up a cliff). Moved the junction; added a per-road `grade` and a switchback. Outcome: both walk.
+- Iteration 2, captures: two of three browsers were killed. Root cause: kernel OOM with three software-GL browsers, the test suite and a debug browser at once. Retry: one browser at a time. Outcome: works.
+- Iteration 2, volcanic trail still tan at tint 0.6. Root cause: the path tile's own colour; switched volcanic roads to the gravel tile. Outcome: grey in photos.
+- Iteration 3, `npm test`: `fish_cas_1: bank in water`. Root cause: the bank stood on the river's levee inside Glasmere, which the outflow fix removed. Moved the spot and its bank to the true shore. Outcome: 2459/2459.
+- Iteration 3, Highmead showed no buildings. Root cause: its crossing road fails every `spotFree` check on the pad (so it was empty before too). Placements now step back from the road. Outcome: cottage, tent, well, lamp in the photo.
+- Reflection (latest entries): three of these were fishing spots or roads pinned to terrain that moved. Proposal, not applied: add to AGENTS.md "after changing Casindora lake or river shape, run `node --test tests/casindora*.test.js` before anything else". Needs human approval.

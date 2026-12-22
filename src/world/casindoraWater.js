@@ -142,7 +142,8 @@ export function buildTileWater(data, cx, cz, waterMat) {
   // Distance (cells, capped) from each water cell to dry ground, by two chamfer passes.
   const dist = new Float32Array(N * N);
   const isWet = (i) => kind[i] === 1 || kind[i] === 2;
-  for (let i = 0; i < N * N; i++) dist[i] = isWet(i) ? 8 : 0;
+  // A river's own cells are water too (its ribbon is drawn over them): no foam line where it meets a lake or the sea.
+  for (let i = 0; i < N * N; i++) dist[i] = isWet(i) || kind[i] === 3 ? 8 : 0;
   for (let z = 0; z < N; z++)
     for (let x = 0; x < N; x++) {
       const i = z * N + x;
@@ -212,6 +213,11 @@ export function buildTileRivers(plan, cx, cz) {
       const [x, z] = p[i];
       // Where the river has reached the sea the sea's own water takes over.
       if (r.level[i] <= 0.3) {
+        prev = -1;
+        continue;
+      }
+      // In a lake the lake's own water is drawn; the ribbon starts a little inside the shore so the two overlap.
+      if (r.inLake?.[i] && r.inLake[Math.min(p.length - 1, i + 4)] && r.inLake[Math.max(0, i - 4)]) {
         prev = -1;
         continue;
       }
