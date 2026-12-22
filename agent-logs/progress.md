@@ -6697,3 +6697,10 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Deploys: no World 1 deploy, database or edge function change needed (client only).
 - Not checked: two live players side by side, a real phone, the live site itself (this session's network blocks it; the two runs are the evidence).
 - Then merged main (#783, long weapons held by the middle; only this log conflicted, both sides kept). After it: `npm test` in parts 2510 pass, 0 fail; build ok; smoke ok; the weapon-travel measure is unchanged.
+
+## 2026-12-22 — Release: mage casts, ranger shots and footwork while fighting (#785)
+
+- Merged #785 (squash a6a219f0) into main. "Build and publish GitHub Pages" and "World 1 production verification" on a6a219f0: success. monstergate.online `version.json` is `{"build":"a6a219f"}`.
+- PR checks `test-and-build` and `verify`: success on 37394666. Local checks are in the entry above.
+- Deploys: no World 1 deploy, database or edge function change needed for this (client pose code only; nothing under `server/`, `src/data` or `supabase/` changed).
+- Not checked: the live site by playing it, phones, a real graphics card, about half of the 34 skills by eye.
