@@ -142,10 +142,16 @@ export const MATERIALS = {
   blackiron: { name: 'Blackrock Iron', desc: 'A short bar of the dark dwarfs\' iron, black right through, with their hammer struck into the top. The mark is still warm. Durnhal smiths say it is good iron and will not say it twice.' },
   slagglass: { name: 'Slagglass', desc: 'A lump of black glass run off the smelters of the Slag Halls, with a coal caught alive in the middle of it. It glows through its own cracks and warms the bag it is carried in.' },
   heartcoal: { name: 'Heartcoal', desc: 'A cut coal the size of a fist, banded in black iron, from the crown of Black Rock. It burns and does not burn down. The dark dwarfs say their King lit it from the mountain itself.' },
+  gianthide: { name: "Giant's Hide", desc: 'A square of one-eyed giant\'s hide as thick as a thumb, sun-browned on one side and scraped pale on the other. It takes a good knife and a long afternoon to cut.' },
+  giantknuckle: { name: "Giant's Knucklebone", desc: 'A knucklebone the size of a fist, yellowed and polished from being rolled. The giants of the Fold throw them for who eats first.' },
+  urgothtusk: { name: "King's Tusk", desc: 'A tusk from the jaw of a great cyclops, as long as a forearm, banded in hammered copper near the root and notched once for every year its owner ruled.' },
+  cinderstone: { name: 'Cinderstone', desc: 'A lump of black crust broken off a cinder thrall, light as pumice and still warm. Deep in its cracks something glows when it is breathed on.' },
+  livingember: { name: 'Living Ember', desc: 'A coal that does not go out, in a cage of its own cooled rock. It brightens when it is carried toward the caldera and dims when it is carried away.' },
+  magmaheart: { name: 'Magma Heart', desc: 'A knot of molten rock the size of two fists that never cools, turning slowly inside a shell of black glass. It beats, very slowly, like something asleep.' },
   wolffang: { name: 'Timberfang Fang', desc: 'A long cream fang, yellowed at the root. Packs leave these in the bark of trees they have marked.' },
 };
 
-export const MATERIAL_ORDER = ['budgescale', 'budgefang', 'budgeclaw', 'budgehorn', 'budgehide', 'budgemembrane', 'giantbudgehorn', 'duskscale', 'duskclaw', 'scythehorn', 'gloommembrane', 'duskhide', 'gloomcore', 'cinderscale', 'lavavein', 'ashmembrane', 'obsidianclaw', 'spirehorn', 'hearthcore', 'cinderhide', 'tidescale', 'abyssalhide', 'finmembrane', 'coralclaw', 'crownspike', 'abyssalpearl', 'rimefur', 'yetihide', 'glacierclaw', 'yetifang', 'frostshard', 'frostheart', 'tigerskin', 'tigerclaw', 'raptorskin', 'raptorclaw', 'scimitar', 'pirategold', 'piratebone', 'sandspine', 'wormplate', 'scorpchitin', 'scorpsting', 'rexhide', 'rexfang', 'rexclaw', 'rexbone', 'sobekhide', 'sobekfang', 'sobekspine', 'sobeksail', 'sobekclaw', 'sicklequill', 'sickleclaw', 'crochide', 'croctooth', 'crocscute', 'crocamber', 'wolfpelt', 'wolffang', 'bearpelt', 'bearclaw', 'demonclaw', 'demonfang', 'greaterhorn', 'hellshackle', 'ironhideplate', 'colossusfur', 'varkarntusk', 'rubyfacet', 'veincrystal', 'beetleshell', 'beetletusk', 'morrowantler', 'gravebone', 'peathide', 'barrowbronze', 'shroudcloth', 'gravelight', 'houndfang', 'gloamchain', 'coralplate', 'belfrystone', 'bellclaw', 'bellbronze', 'tidelight', 'scuttlershell', 'brinegland', 'briarbark', 'blackthorn', 'queenwing', 'crimsonbloom', 'heartsap', 'thornlingcane', 'thornlingseed', 'tempesthide', 'stormplume', 'skyrtalon', 'stormquill', 'stormeye', 'fledgedown', 'staticpin', 'quaghide', 'quagfang', 'quagreed', 'quaglantern', 'quagwisp', 'boglingclay', 'boglinglure', 'grimwicker', 'grimiron', 'grimrag', 'grimplume', 'grimember', 'grimsheaf', 'grimsack', 'holydust', 'demonash', 'moonsilver', 'shadowsilk', 'eclipseshard', 'blackiron', 'slagglass', 'heartcoal'];
+export const MATERIAL_ORDER = ['budgescale', 'budgefang', 'budgeclaw', 'budgehorn', 'budgehide', 'budgemembrane', 'giantbudgehorn', 'duskscale', 'duskclaw', 'scythehorn', 'gloommembrane', 'duskhide', 'gloomcore', 'cinderscale', 'lavavein', 'ashmembrane', 'obsidianclaw', 'spirehorn', 'hearthcore', 'cinderhide', 'tidescale', 'abyssalhide', 'finmembrane', 'coralclaw', 'crownspike', 'abyssalpearl', 'rimefur', 'yetihide', 'glacierclaw', 'yetifang', 'frostshard', 'frostheart', 'tigerskin', 'tigerclaw', 'raptorskin', 'raptorclaw', 'scimitar', 'pirategold', 'piratebone', 'sandspine', 'wormplate', 'scorpchitin', 'scorpsting', 'rexhide', 'rexfang', 'rexclaw', 'rexbone', 'sobekhide', 'sobekfang', 'sobekspine', 'sobeksail', 'sobekclaw', 'sicklequill', 'sickleclaw', 'crochide', 'croctooth', 'crocscute', 'crocamber', 'wolfpelt', 'wolffang', 'bearpelt', 'bearclaw', 'demonclaw', 'demonfang', 'greaterhorn', 'hellshackle', 'ironhideplate', 'colossusfur', 'varkarntusk', 'rubyfacet', 'veincrystal', 'beetleshell', 'beetletusk', 'morrowantler', 'gravebone', 'peathide', 'barrowbronze', 'shroudcloth', 'gravelight', 'houndfang', 'gloamchain', 'coralplate', 'belfrystone', 'bellclaw', 'bellbronze', 'tidelight', 'scuttlershell', 'brinegland', 'briarbark', 'blackthorn', 'queenwing', 'crimsonbloom', 'heartsap', 'thornlingcane', 'thornlingseed', 'tempesthide', 'stormplume', 'skyrtalon', 'stormquill', 'stormeye', 'fledgedown', 'staticpin', 'quaghide', 'quagfang', 'quagreed', 'quaglantern', 'quagwisp', 'boglingclay', 'boglinglure', 'grimwicker', 'grimiron', 'grimrag', 'grimplume', 'grimember', 'grimsheaf', 'grimsack', 'holydust', 'demonash', 'moonsilver', 'shadowsilk', 'eclipseshard', 'blackiron', 'slagglass', 'heartcoal', 'gianthide', 'giantknuckle', 'urgothtusk', 'cinderstone', 'livingember', 'magmaheart'];
 
 /** chance is 0..1 per kill, qty is [min, max]. */
 export const DROPS = {
@@ -496,6 +502,56 @@ export const DROPS = {
     { id: 'slagglass', chance: 1, qty: [8, 12], rate: 'Common' },
     { id: 'heartcoal', chance: 1, qty: [1, 2], rate: 'Uncommon' },
   ],
+  // The one-eyed giants of the Titan's Fold are skinned for their hide and carry knucklebones to throw; the two who
+  // keep the King's herd, and the King, have tusks worth taking. Their rare drops are whole (GEAR_DROPS).
+  cyclopsbrute: [
+    { id: 'gianthide', chance: 0.9, qty: [1, 3], rate: 'Common' },
+    { id: 'giantknuckle', chance: 0.35, qty: [1, 1], rate: 'Uncommon' },
+  ],
+  cyclopshurler: [
+    { id: 'giantknuckle', chance: 0.9, qty: [1, 3], rate: 'Common' },
+    { id: 'gianthide', chance: 0.4, qty: [1, 2], rate: 'Uncommon' },
+  ],
+  herdmaster: [
+    { id: 'gianthide', chance: 1, qty: [5, 8], rate: 'Common' },
+    { id: 'giantknuckle', chance: 1, qty: [3, 5], rate: 'Common' },
+    { id: 'urgothtusk', chance: 0.25, qty: [1, 1], rate: 'Rare' },
+  ],
+  stoneseer: [
+    { id: 'giantknuckle', chance: 1, qty: [5, 8], rate: 'Common' },
+    { id: 'gianthide', chance: 1, qty: [3, 5], rate: 'Common' },
+    { id: 'urgothtusk', chance: 0.25, qty: [1, 1], rate: 'Rare' },
+  ],
+  cyclopsking: [
+    { id: 'gianthide', chance: 1, qty: [10, 16], rate: 'Common' },
+    { id: 'giantknuckle', chance: 1, qty: [8, 12], rate: 'Common' },
+    { id: 'urgothtusk', chance: 1, qty: [1, 2], rate: 'Uncommon' },
+  ],
+  // The cinderkin of the Emberdeep break into cinderstone, and the fire in them can be carried off alive; the
+  // Furnace Warden, the Flamecaller and the Magma Lord burn round a heart. Their rare drops are whole (GEAR_DROPS).
+  cinderthrall: [
+    { id: 'cinderstone', chance: 0.9, qty: [1, 3], rate: 'Common' },
+    { id: 'livingember', chance: 0.35, qty: [1, 1], rate: 'Uncommon' },
+  ],
+  embercaster: [
+    { id: 'livingember', chance: 0.9, qty: [1, 3], rate: 'Common' },
+    { id: 'cinderstone', chance: 0.4, qty: [1, 2], rate: 'Uncommon' },
+  ],
+  furnacewarden: [
+    { id: 'cinderstone', chance: 1, qty: [5, 8], rate: 'Common' },
+    { id: 'livingember', chance: 1, qty: [3, 5], rate: 'Common' },
+    { id: 'magmaheart', chance: 0.25, qty: [1, 1], rate: 'Rare' },
+  ],
+  flamecaller: [
+    { id: 'livingember', chance: 1, qty: [5, 8], rate: 'Common' },
+    { id: 'cinderstone', chance: 1, qty: [3, 5], rate: 'Common' },
+    { id: 'magmaheart', chance: 0.25, qty: [1, 1], rate: 'Rare' },
+  ],
+  magmalord: [
+    { id: 'cinderstone', chance: 1, qty: [10, 16], rate: 'Common' },
+    { id: 'livingember', chance: 1, qty: [8, 12], rate: 'Common' },
+    { id: 'magmaheart', chance: 1, qty: [1, 2], rate: 'Uncommon' },
+  ],
 };
 
 /** Every monster leaves bones, which the hunter can bury to train Spirit (see GOODS.bones). */
@@ -789,6 +845,52 @@ export const MONSTERS = [
     id: 'blackrockking', name: 'Black Rock, the Dark Dwarf King', level: 180, temper: 'Implacable', style: 'Breaker', habitat: 'The Black Throne, at the far end of the Blackrock Delve under Mount Durnhal',
     desc: 'Twice the size of his garrison, in black plate edged with gold: a beard like a fall of coal, a crown of black iron set with heartcoals, a mantle, and a great warhammer he carries on his shoulder as if it weighed nothing. He holds the floor before his throne. He brings the hammer down in front of him, sweeps it across, charges the length of the hall, and tears a block out of the floor and throws it. When he strikes the ground the quake goes out in a ring. Hurt, he splits the floor in three lines of fire.',
     lore: 'The dark dwarfs were Durnhal\'s own, once. They dug south under the mountain after a vein the old kings had forbidden, found fire at the bottom of it, and did not come back up. The Hold walled the way behind them and called it the Sundered Door. Black Rock is the name the Hold gives their King: it is what the miners said they had struck, the day the wall came down from the other side.',
+  },
+  {
+    id: 'cyclopsbrute', name: 'One-Eyed Brute', level: 82, temper: 'Brutish', style: 'Melee', habitat: "The Titan's Fold, the caves under Oneye Mesa on the dunes of Casindora, reached by the monster gate on the west side of the cyclops camp there",
+    desc: 'A cyclops of the King\'s herd, twice a hunter\'s height and four times the weight: sun-browned hide, a kilt of stitched skins, one amber eye under a brow like a lintel, and a club that was a tree last year. A Brute draws the club right back and brings it across. They hold the three caves on the way to the King.',
+  },
+  {
+    id: 'cyclopshurler', name: 'One-Eyed Hurler', level: 84, temper: 'Patient', style: 'Ranged', habitat: "The back of each cave of the Titan's Fold",
+    desc: 'A leaner cyclops with a sling-bag of boulders over one shoulder and a rock always in its hand. Hurlers stand behind the Brutes and will not close: one eye judges a throw very well, so they mark a line down the floor, take their time, and put a boulder along it. A step off the line and it goes past.',
+  },
+  {
+    id: 'herdmaster', name: 'Brakk, the Herdmaster', level: 125, temper: 'Furious', style: 'Melee', habitat: "The Larder, the second cave of the Titan's Fold",
+    desc: 'The keeper of the King\'s herd, a head taller than his Brutes: a ram\'s skull for a helm, its horns curling past his jaw, a mantle of fleeces, and a herding crook cut from a whole ash and shod with a hook of iron. Brakk brings the crook over his head and down. The stone on the way out of the Larder stays shut while he or any of his cave stand.',
+    lore: 'Brakk counts the herd every night by touch, as the King\'s herdsmen always have. The count has been short since the giants came under the mesa, and nobody in the Fold will say aloud where the rest went.',
+  },
+  {
+    id: 'stoneseer', name: 'Mogra, the Stone-Seer', level: 130, temper: 'Cold', style: 'Ranged', habitat: "The Rockery, the last cave before the King's Hearth in the Titan's Fold",
+    desc: 'The King\'s seer, grey as the rock she reads: her one eye painted round in white clay, a collar of knucklebones, a staff of standing stone in her right hand and a boulder cut with a burning eye turning over her left. Mogra does not close. She marks a line and sends the stone down it, and it hits like a falling wall.',
+    lore: 'A Stone-Seer reads what will happen in how a thrown knucklebone lands. Mogra threw for Urgoth the night he took the mesa\'s caves, and has not thrown for him since. The camp above says that is because she did not like what she saw.',
+  },
+  {
+    id: 'cyclopsking', name: 'Urgoth, the Cyclops King', level: 200, temper: 'Ravenous', style: 'Breaker', habitat: "The King's Hearth, at the far end of the Titan's Fold under Oneye Mesa",
+    desc: 'Twice the height of his own giants: a mountain of scarred hide with one great eye that burns like a coal in a forge, tusks banded in copper, a crown beaten out of shields, and a whole oak for a club, its roots bound in iron. He holds the floor before his hearth. He brings the tree down in front of him, sweeps it across, puts his head down and runs the length of the cave, and tears a boulder out of the floor and throws it. When he stamps the floor heaves in a ring. Hurt, his eye catches fire, and what it looks along burns.',
+    lore: 'The cyclopes of Oneye Mesa had a king once and ate under him until there was nothing left on the dunes to eat. Old Gorm\'s grandmothers rolled a stone across the cave mouth while he slept and called it done. The stone has been rolled back from inside, and the camp has started losing its goats.',
+  },
+  {
+    id: 'cinderthrall', name: 'Cinder Thrall', level: 92, temper: 'Mindless', style: 'Melee', habitat: 'The Emberdeep, the fire halls under the caldera, reached by the monster gate on the west side of Cindereye Camp on the caldera rim of Casindora',
+    desc: 'A man-shape of black crust over molten rock, a head and a half taller than a hunter, with fire showing through every crack and a fist grown into a blade of obsidian. Thralls walk straight at whatever is not burning and cut across it. They hold the three halls on the way to the heart of the mountain.',
+  },
+  {
+    id: 'embercaster', name: 'Ember Caster', level: 94, temper: 'Patient', style: 'Ranged', habitat: 'The back of each hall of the Emberdeep',
+    desc: 'A thinner cinderkin whose head is an open flame and whose left hand holds a ball of fire it never puts down. Casters stand behind the Thralls and will not close: they mark a line down the floor, let the fire gather, and throw it. A step off the line and it goes past.',
+  },
+  {
+    id: 'furnacewarden', name: 'Skorr, the Furnace Warden', level: 135, temper: 'Furious', style: 'Melee', habitat: 'The Slag Falls, the second hall of the Emberdeep',
+    desc: 'A giant of cooled slag banded in black iron, nearly three times a hunter\'s height: shoulders like anvils with fire standing on them, a grate for a face with the furnace showing through it, and a maul that is a block of basalt on a beam. Skorr brings the maul over his head and down. The curtain of fire on the way out of the Slag Falls burns while he or any of his hall stand.',
+    lore: 'The cyclops smiths of Cindereye say the Furnace Warden was the first thing the mountain made when it woke, to keep the fire in. He has never been seen to leave the falls.',
+  },
+  {
+    id: 'flamecaller', name: 'Ashara, the Flamecaller', level: 140, temper: 'Exultant', style: 'Ranged', habitat: 'The Brimstone Vault, the last hall before the heart of the mountain in the Emberdeep',
+    desc: 'Tall and narrow, robed in hanging ash with a crown of flame that never gutters, a brand of black glass in her right hand and a sun of white fire turning over her left. Ashara does not close. She marks a line and sends the fire down it, and it hits like a furnace door opening.',
+    lore: 'Ashka the Fire-Watcher says she has heard the Flamecaller singing down the vents on still nights, and that the burning river runs faster when she does.',
+  },
+  {
+    id: 'magmalord', name: 'Kharzul, the Magma Lord', level: 220, temper: 'Implacable', style: 'Breaker', habitat: 'The Heart of the Mountain, at the far end of the Emberdeep under the caldera',
+    desc: 'A colossus of living fire four times a hunter\'s height, bound in bands of black rock: a burning skull behind a mask of basalt, horns of flame, shoulders that burn like beacons, a body that glows through every seam, and a maul of spiked obsidian with the mountain\'s fire in its cracks. He holds the floor before his crucible. He brings the maul down in front of him, sweeps it across, goes down the hall like a flow of lava, and scoops a ball of molten rock out of the floor and throws it. When he strikes the ground fire bursts up in a ring. Hurt, he sends three rivers of fire across the hall.',
+    lore: 'The cyclopes of Cindereye have always said the mountain is a person and that it sleeps. The burning river over the north cliffs is its breath. Brontes the Forgemaster says it turned over in its sleep the year the dark dwarfs dug too deep, and that what stands in the heart of it now is the part that woke.',
   },
 ];
 
