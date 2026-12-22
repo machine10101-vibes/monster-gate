@@ -127,13 +127,14 @@ test('each orc holds its weapon the right way round: cleaver edge first, axe and
   const box = (o) => new THREE.Box3().setFromObject(o, true);
   const fistOf = (o) => o.parts.hand.getWorldPosition(new THREE.Vector3());
   const settle = (o) => o.root.updateMatrixWorld(true);
-  // The scout's cleaver hangs point down beside its leg, its edge to the front (+z) and its flat to the side.
+  // The scout's cleaver is up in guard before it: point up and forward, its flat to the side.
   const scout = buildOrcScout();
   settle(scout);
   const blade = box(scout.parts.hand);
   const bs = blade.getSize(new THREE.Vector3());
-  assert.ok(bs.z > bs.x * 2, `cleaver edge faces forward (${bs.x.toFixed(2)} wide across, ${bs.z.toFixed(2)} front to back)`);
-  assert.ok(blade.getCenter(new THREE.Vector3()).y < fistOf(scout).y, 'the cleaver hangs point down');
+  assert.ok(bs.z > bs.x * 2, `cleaver flat faces the side (${bs.x.toFixed(2)} wide across, ${bs.z.toFixed(2)} front to back)`);
+  const mid = blade.getCenter(new THREE.Vector3());
+  assert.ok(mid.y > fistOf(scout).y && mid.z > fistOf(scout).z, 'the cleaver points up and forward, never at the ground');
   // The warrior holds his axe upright before him, head above his fist and the bit facing forward.
   const war = buildOrcWarrior();
   settle(war);

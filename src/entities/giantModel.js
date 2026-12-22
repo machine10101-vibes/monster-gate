@@ -593,6 +593,7 @@ function herdmasterExtras(parts, piece) {
   hangSkirt(parts, piece, 'fleece', 20, 2.8, kilt(true));
   parts.cape = hang(parts.body, piece, 'mantle', () => paintMantle(BUILD.giant, 20, kilt(true)), 0, 25.5, 0);
   parts.sword.add(piece('crook', paintCrook));
+  parts.staff = 22;
 }
 
 function seerExtras(parts, piece) {
@@ -601,6 +602,7 @@ function seerExtras(parts, piece) {
   hangSkirt(parts, piece, 'robe', 30, 3.2, (dx, h, dz, x, y, z, t) => (Math.abs(h - 26) < 1 ? CLAY : shade(tone(ROCK, x, y, z, 97), 0.7 + cell(dx, 0, dz, 3, 98) * 0.2 - t * 0.1)), 0.6);
   parts.collar = hang(parts.body, piece, 'collar', () => paintCollar(7.2, true), 0, 25.6, 0.4);
   parts.sword.add(piece('stonestaff', paintStoneStaff));
+  parts.staff = 20;
   // The seeing-stone turns over her open left hand; she sends it down the line she has marked.
   parts.gun = hang(parts.handL, piece, 'seeingstone', () => paintRock(3.6, true, 99), 0, -4.6, 0.6);
   parts.orb = parts.gun;
@@ -626,6 +628,7 @@ function kingExtras(parts, piece) {
   parts.cape = hang(parts.body, piece, 'mantle', () => paintMantle(BUILD.king, 24, (dx, h, dz, x, y, z) => (cell(dx, h, dz, 2.2, 56) < 0.28 ? shade(tone(PELT, x, y, z, 57), 0.8) : tone(PELT, x, y, z, 57))), 0, 25.5, 0);
   parts.collar = hang(parts.body, piece, 'collar', () => paintCollar(8.4, true), 0, 25.4, 0.4);
   parts.sword.add(piece('oak', () => paintClub(46, 5.4, { iron: true, roots: true })));
+  parts.shouldered = true;
   // The boulder he tears out of the floor: hidden until he does (src/entities/areaBossAI.js moves it).
   parts.boulder = hang(parts.hip.parent, piece, 'boulder', () => paintRock(7));
   parts.boulder.visible = false;
@@ -987,6 +990,7 @@ function flamecallerExtras(parts, piece) {
   hangSkirt(parts, piece, 'robe', 36, 4.2, ashRobe, 0.5);
   parts.cape = hang(parts.body, piece, 'shawl', () => paintMantle(BUILD.thin, 26, ashRobe), 0, 25.5, 0);
   parts.sword.add(piece('brand', paintBrand));
+  parts.staff = 18;
   // The white sun turns over her open left hand; she sends its fire down the line she has marked.
   parts.gun = hang(parts.handL, piece, 'sun', () => paintFireOrb(3.2, true), 0, -4.8, 0.4);
   parts.orb = parts.gun;
@@ -1009,6 +1013,7 @@ function lordExtras(parts, piece) {
   }
   parts.flames.push(parts.pauldron, parts.pauldronL);
   parts.sword.add(piece('maul', () => paintMaul(42, 7.4, { spikes: true, iron: false })));
+  parts.shouldered = true;
   // The ball of molten rock he scoops out of the floor: hidden until he does (src/entities/areaBossAI.js moves it).
   parts.boulder = hang(parts.hip.parent, piece, 'meteor', () => paintMeteor(7));
   parts.boulder.visible = false;
