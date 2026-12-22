@@ -153,11 +153,15 @@ export function mountCarve(body, game) {
   let activeCancel = null;
   const paint = () => {
     body.innerHTML = '';
+    // Its own wrapper, so the phone layout (style.css .alc-shop, .carve-shop) reaches this window.
+    const shop = document.createElement('div');
+    shop.className = 'alc-shop carve-shop';
+    body.appendChild(shop);
     const pr = game.progress;
     const intro = document.createElement('p');
     intro.className = 'alc-intro';
     intro.innerHTML = `<b>Carving knife</b>One log becomes ${SHAFTS_PER_LOG} shafts of that wood. Each log takes ${(CARVING_DURATION_MS / 1000).toFixed(1)} seconds to carve. Fletch the shafts with a feather and an arrowhead in the Fletching menu (Skill Tree).`;
-    body.appendChild(intro);
+    shop.appendChild(intro);
     let any = false;
     for (const id of SHAFT_LOGS) {
       const n = pr.good(id);
@@ -216,18 +220,18 @@ export function mountCarve(body, game) {
       all.onclick = () => queue(n);
       col.append(one, all);
       row.appendChild(col);
-      body.appendChild(row);
+      shop.appendChild(row);
     }
     if (!any) {
       const note = document.createElement('p');
       note.className = 'cat-muted';
       note.textContent = 'No logs in the bag. Birch, oak and maple each make their own shafts.';
-      body.appendChild(note);
+      shop.appendChild(note);
     }
     const have = document.createElement('p');
     have.className = 'alc-gold';
     have.textContent = [...SHAFT_IDS.map((id) => `${GOODS[id].name}s ${pr.good(id)}`), `Feathers ${pr.good('feather')}`].join(' · ');
-    body.appendChild(have);
+    shop.appendChild(have);
     flushThumbs(200);
   };
   paint();
