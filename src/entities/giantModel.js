@@ -23,7 +23,14 @@ import { GLOW, carve, cell, ell, se } from './piratePaint.js';
  * Kharzul, the Magma Lord  a colossus of living fire bound in bands of black rock: a basalt mask, horns of flame,
  *                         burning shoulders, a skirt of stone plates and a maul of spiked obsidian.
  */
-const rigOf = (tag, extras) => () => buildPirateRig(false, { tag: 'gx', extras: (parts, piece) => extras(parts, (key, make) => piece(`${tag}-${key}`, make)) });
+const rigOf = (tag, extras) => () => {
+  const model = buildPirateRig(false, { tag: 'gx', extras: (parts, piece) => extras(parts, (key, make) => piece(`${tag}-${key}`, make)) });
+  // What burns on them (an eye, a seam of fire) is drawn in its own colour: the screen's tone curve would bleach it.
+  model.root.traverse((o) => {
+    if (o.isMesh && o.material?.isMeshBasicMaterial) o.material.toneMapped = false;
+  });
+  return model;
+};
 
 export const buildCyclopsBrute = rigOf('cb', bruteExtras);
 export const buildCyclopsHurler = rigOf('ch', hurlerExtras);
@@ -58,6 +65,8 @@ const FIRE = 0xff6a12;
 const FIRE_HI = 0xffd66a;
 const FIRE_DEEP = 0xc42a06;
 const WHITE = 0xfff4c8;
+const OBS = [0x0e0a12, 0x16101c, 0x201828, 0x2e2438];
+const OBS_HI = 0x5a4c78;
 
 const SKIN = {
   brute: [0xa8784e, 0xb98a5e, 0xc79868, 0xd6a878],
@@ -69,6 +78,16 @@ const SKIN = {
 
 const tone = (arr, x, y, z, s) => arr[Math.min(arr.length - 1, Math.floor(hash3(x >> 1, y >> 1, z >> 1, s) * arr.length))];
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
+
+/** True inside a horn from (px, py, pz) along the unit vector n, `L` long and `r` thick at its root. */
+function inHorn(x, y, z, px, py, pz, nx, ny, nz, L, r) {
+  const rx = x - px;
+  const ry = y - py;
+  const rz = z - pz;
+  const along = rx * nx + ry * ny + rz * nz;
+  if (along < 0 || along > L) return false;
+  return Math.hypot(rx - nx * along, ry - ny * along, rz - nz * along) <= r * (1 - along / L) + 0.3;
+}
 
 function hang(parent, piece, key, make, x = 0, y = 0, z = 0) {
   const g = new THREE.Group();
@@ -202,7 +221,7 @@ function hangSkirt(parts, piece, key, len, flare, paint, ragged = 1) {
 /* ------------------------------------------------------------ the cyclopes ------------------------------------------------------------ */
 
 /** A cyclops's skin: sun-browned and scarred, a belt, bindings on the forearms and fur boots. */
-function cyclopsSkin(ramp, { strap = false, scars = 3, bands = HIDE } = {}) {
+function cyclopsSkin(ramp, { strap = false, scars = 3, bands = HIDE, harness = false, paint = false } = {}) {
   return (part, dx, dy, dz, x, y, z, surf) => {
     if (!surf) return ramp[0];
     if (part === 'torso') {
@@ -220,13 +239,48 @@ function cyclopsSkin(ramp, { strap = false, scars = 3, bands = HIDE } = {}) {
         const sy = 9 + hash3(k, 2, 0, 61) * 14;
         if (dz > 0 && Math.abs(dy - sy - (dx - sx) * 0.7) < 0.42 && Math.abs(dx - sx) < 3.2) return shade(ramp[0], 0.72);
       }
-      if (dz > 0 && Math.abs(dy - 17) < 0.5 && Math.abs(dx) > 1 && Math.abs(dx) < 9) return shade(ramp[0], 0.86);
-      return shade(tone(ramp, x, y, z, 16), dz < -2 ? 0.92 : 1);
+      if (harness) {
+        // Two broad straps crossed over the chest and the back, studded with copper.
+        for (const k of [-1, 1]) {
+          const off = dy - (18 + k * dx * 0.55);
+          if (dy > 7.5 && Math.abs(off) < 1.7) {
+            if (Math.abs(off) > 1.2) return shade(HIDE[0], 0.62);
+            return Math.abs(off) < 0.6 && Math.floor((dx + 40) / 1.9) % 2 === 0 ? tone(COPPER, x, y, z, 23) : tone(HIDE, x, y, z, 24);
+          }
+        }
+      }
+      if (paint && dz > 0) {
+        // Three strokes of white clay drawn down over the heart with the fingers.
+        for (const k of [0, 1, 2]) if (Math.abs(dx + 7.6 - k * 1.9 - (dy - 20) * 0.18) < 0.55 && dy > 19.6 - k * 0.5 && dy < 24.4 - k * 0.4 && cell(dx, dy, 0, 0.9, 25) > 0.12) return CLAY;
+      }
+      const front = dz > 0;
+      // The shadow under the chest, the line down the middle of it, and the belly's muscle under old fat.
+      if (front && Math.abs(dy - 17) < 0.5 && Math.abs(dx) > 1 && Math.abs(dx) < 9) return shade(ramp[0], 0.82);
+      if (front && Math.abs(dx) < 0.5 && dy > 9 && dy < 23) return shade(ramp[0], 0.86);
+      if (front && Math.abs(dx) < 5.4 && (Math.abs(dy - 10.4) < 0.4 || Math.abs(dy - 13.4) < 0.4)) return shade(ramp[0], 0.9);
+      if (front && Math.abs(dx) < 0.9 && Math.abs(dy - 8.2) < 0.7) return shade(ramp[0], 0.7);
+      // The spine and the shoulder blades behind.
+      if (!front && dz < -2 && (Math.abs(dx) < 0.5 && dy > 7 && dy < 25)) return shade(ramp[0], 0.8);
+      if (!front && dz < -2 && Math.abs(Math.hypot(Math.abs(dx) - 6, (dy - 19) * 0.8) - 3.6) < 0.4 && dy < 21) return shade(ramp[0], 0.86);
+      // Lit from above: the chest and shoulders catch it, the belly's underside does not.
+      const lit = 0.88 + 0.16 * smoothstep(4, 24, dy) + (front && dy > 18 && dy < 24 && Math.abs(Math.abs(dx) - 5.5) < 3.2 ? 0.05 : 0);
+      return shade(tone(ramp, x, y, z, 16), lit * (dz < -2 ? 0.92 : 1));
     }
     if (part === 'foreArm') {
       if (dy <= -4.5 && dy > -10.5) return Math.floor((dy + 20) / 1.5) % 2 ? tone(bands, x, y, z, 17) : shade(tone(bands, x, y, z, 17), 0.75);
       // Knuckles.
       if (dy < -15 && dz > 2 && Math.floor((dx + 10) / 1.6) % 2) return shade(tone(ramp, x, y, z, 18), 0.86);
+    }
+    if (part === 'upperArm') {
+      // War paint: bands of white clay round the arm.
+      if (paint && (Math.abs(dy + 5) < 0.7 || Math.abs(dy + 7.4) < 0.7) && cell(dx, dy, dz, 0.9, 26) > 0.14) return CLAY;
+      // The swell of the muscle catches the light; the crook of the elbow is dark.
+      if (dy < -11.5) return shade(tone(ramp, x, y, z, 22), 0.84);
+      if (dy > -7 && dy < -2) return shade(tone(ramp, x, y, z, 22), 1.06);
+    }
+    if (part === 'thigh') {
+      if (dy < -19) return shade(tone(ramp, x, y, z, 22), 0.84);
+      if (dz > 2 && dy > -14 && dy < -5 && Math.abs(dx) < 2.6) return shade(tone(ramp, x, y, z, 22), 1.06);
     }
     if (part === 'shin') {
       // Fur boots bound with thongs, bare toes.
@@ -282,9 +336,14 @@ function cyclopsHead(ramp, { tusks = 3.2, copper = false, clay = false, helm = '
       const metal = n % 2 ? COPPER : IRON;
       const mid = Math.abs(seg - 0.5);
       const top = 12.2 + 5.6 * (1 - mid * 2) ** 0.7;
-      if (yr >= 10.2 && yr < 12.2 && r >= 6.9 && r < 8.6) return tone(IRON, x, y, z, 36);
+      if (yr >= 10.2 && yr < 12.2 && r >= 6.9 && r < 8.6) return Math.abs(yr - 11.2) < 0.5 && Math.floor((a + Math.PI) * 5) % 2 ? tone(COPPER, x, y, z, 36) : tone(IRON, x, y, z, 36);
+      // A spearhead riveted up behind each shield.
+      if (mid < 0.085 * (1 - (yr - top) / 4.2) && yr >= top - 0.5 && yr < top + 4 && r >= 6.5 && r < 7.7) return shade(tone(IRON, x, y, z, 36), 1.2);
       if (yr >= 12.2 && yr < top && r >= 6.6 - (yr - 12.2) * 0.1 && r < 8.3 - (yr - 12.2) * 0.12) {
-        if (mid < 0.1 && Math.abs(yr - 14.2) < 0.9) return tone(BONE, x, y, z, 37);
+        if (mid < 0.12 && Math.abs(yr - 14.2) < 1.1) return dz > 0 && Math.abs(dx) < 1.6 ? (Math.abs(yr - 14.2) < 0.5 ? EYE_HI : EYE) | GLOW : tone(BONE, x, y, z, 37);
+        // Rivets round the rim of each shield, and a dent or two.
+        if (Math.abs(mid - 0.36) < 0.05 && Math.floor(yr * 1.2) % 2) return shade(tone(metal, x, y, z, 38), 1.3);
+        if (cell(dx, yr, dz, 2.2, 38) < 0.08) return shade(tone(metal, x, y, z, 38), 0.72);
         return yr > top - 0.9 ? shade(tone(metal, x, y, z, 38), 1.15) : tone(metal, x, y, z, 38);
       }
     }
@@ -342,6 +401,15 @@ function paintClub(len, r, { iron = false, roots = false } = {}) {
       }
       if (uy < len + 3 && d < r * 0.95) return tone(WOOD, x, y, z, 62);
     }
+    if (roots) {
+      // Tusks of what he has killed driven into the head of it, and bands of copper below the iron.
+      for (let k = 0; k < 5; k++) {
+        const a = k * 1.26 + 0.5;
+        const py = len * (0.66 + (k % 3) * 0.08);
+        if (inHorn(ux, uy, uz, Math.sin(a) * r * 0.8, py, Math.cos(a) * r * 0.8, Math.sin(a) * 0.86, 0.5, Math.cos(a) * 0.86, r * 1.0, 1.5)) return d > r * 1.5 ? BONE[3] : tone(BONE, x, y, z, 60);
+      }
+      if (d <= rr + 0.5 && d > rr - 1 && (Math.abs(uy - len * 0.4) < 0.9 || Math.abs(uy - len * 0.46) < 0.9)) return Math.floor((Math.atan2(ux, uz) + Math.PI) * 4) % 2 ? tone(COPPER, x, y, z, 60) : shade(tone(COPPER, x, y, z, 60), 0.75);
+    }
     if (uy < -9 || uy > len) return 0;
     if (d > rr) {
       // Stubs of branches up the trunk.
@@ -355,7 +423,9 @@ function paintClub(len, r, { iron = false, roots = false } = {}) {
     if (uy >= -5 && uy < 8) return Math.floor((uy + 5) / 1.6) % 2 ? tone(HIDE, x, y, z, 67) : shade(tone(HIDE, x, y, z, 67), 0.7);
     if (iron && uy > len * 0.5 && Math.abs(((uy - len * 0.55) % 7) - 1) < 1.1) return tone(IRON, x, y, z, 68);
     if (uy > len - 1.2) return d < rr - 1 ? (Math.floor(d * 1.4) % 2 ? WOOD[3] : WOOD[1]) : tone(BARK, x, y, z, 69);
-    return d > rr - 1 ? tone(BARK, x, y, z, 70) : tone(WOOD, x, y, z, 71);
+    // Bark in long ridges, split here and there to the pale wood.
+    if (d > rr - 1) return cell(Math.atan2(ux, uz) * 4, uy * 0.25, 0, 1.6, 70) < 0.12 ? WOOD[3] : Math.floor((Math.atan2(ux, uz) + Math.PI) * 5) % 2 ? tone(BARK, x, y, z, 70) : shade(tone(BARK, x, y, z, 70), 1.25);
+    return tone(WOOD, x, y, z, 71);
   });
 }
 
@@ -413,9 +483,17 @@ function paintRock(r, eye = false, seed = 85) {
 }
 
 /** A collar of knucklebones round the neck. */
-function paintCollar(r) {
-  return carve([-(r + 3), r + 3, -3, 3, -(r + 3), r + 3], (dx, dy, dz, x, y, z) => {
+function paintCollar(r, tusks = false) {
+  return carve([-(r + 4), r + 4, tusks ? -9 : -3, 3, -(r + 4), r + 5], (dx, dy, dz, x, y, z) => {
     const d = Math.hypot(dx, dz);
+    if (tusks && dz > 0) {
+      // Tusks taken from lesser kings hang from it down the chest, the longest in the middle.
+      for (let k = -3; k <= 3; k++) {
+        const a = k * 0.3;
+        const L = 7.4 - Math.abs(k) * 1.1;
+        if (inHorn(dx, dy, dz, Math.sin(a) * (r + 0.6), -0.6, Math.cos(a) * (r + 0.6), Math.sin(a) * 0.12, -0.96, 0.24, L, 1.25)) return dy > -1.6 ? tone(COPPER, x, y, z, 86) : tone(BONE, x, y, z, 87);
+      }
+    }
     if (Math.abs(d - r) > 1.5 || Math.abs(dy) > 1.5) return 0;
     const k = Math.floor((Math.atan2(dx, dz) + Math.PI) * r * 0.42);
     return k % 2 ? tone(BONE, x, y, z, 87) : Math.abs(dy) < 0.6 && Math.abs(d - r) < 0.7 ? tone(HIDE, x, y, z, 88) : 0;
@@ -443,6 +521,48 @@ function paintMantle(B, len, paint) {
   });
 }
 
+/** A ring of horns round a limb (a bracer's spikes): `n` of them `L` long out from radius `r`, on a band of `band`. */
+function paintSpikeRing(r, n, L, band, spike, glow = false) {
+  return carve([-(r + L + 1), r + L + 1, -3, 3, -(r + L + 1), r + L + 1], (dx, dy, dz, x, y, z) => {
+    const d = Math.hypot(dx, dz);
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2 + 0.4;
+      if (inHorn(dx, dy, dz, Math.sin(a) * r, 0, Math.cos(a) * r, Math.sin(a), 0.18, Math.cos(a), L, 1.15)) return d > r + L * 0.6 ? shade(tone(spike, x, y, z, 201), 1.2) : tone(spike, x, y, z, 201);
+    }
+    if (Math.abs(dy) > 2.2 || d < r - 1.1 || d > r + 0.7) return 0;
+    if (glow && Math.abs(dy) < 0.5) return seamFire(dx, dy, dz);
+    return Math.abs(dy) > 1.5 ? shade(tone(band, x, y, z, 202), 1.25) : tone(band, x, y, z, 202);
+  });
+}
+
+/** A shield strapped on as armour: a dished round of iron with a copper rim, a boss and a spike. `r` across. */
+function paintShieldPlate(r, spike = 0) {
+  return carve([-(r + 2), r + 2, -(r + 2), r + 2, -3, 4 + spike], (dx, dy, dz, x, y, z) => {
+    const d = Math.hypot(dx, dy);
+    if (spike && inHorn(dx, dy, dz, 0, 0, 1.6, 0, 0, 1, spike, 1.3)) return tone(BONE, x, y, z, 203);
+    if (d > r) return 0;
+    const dish = 1.9 * (1 - (d / r) ** 2);
+    if (dz > dish + 0.6 || dz < dish - 1) return d < r * 0.3 && dz <= dish + 1.7 && dz >= dish ? shade(tone(COPPER, x, y, z, 204), 1.2) : 0;
+    if (d > r - 1.2) return Math.floor((Math.atan2(dx, dy) + Math.PI) * r * 0.5) % 2 ? tone(COPPER, x, y, z, 205) : shade(tone(COPPER, x, y, z, 205), 0.8);
+    // Beaten iron, with the cuts it has taken.
+    if (Math.abs(dy - dx * 0.6 - 1) < 0.4 && d < r * 0.8) return shade(IRON[0], 0.6);
+    return shade(tone(IRON, x, y, z, 206), 0.9 + 0.25 * (dy / r));
+  });
+}
+
+/** A skull for a buckle: some lesser giant's, one socket in the middle of it. */
+function paintSkullBuckle(r) {
+  return carve([-(r + 2), r + 2, -(r + 3), r + 2, -2, r], (dx, dy, dz, x, y, z) => {
+    const ax = Math.abs(dx);
+    if (!(ell(dx, dy - 0.6, dz, r, r * 0.92, r * 0.62) || ell(dx, dy + r * 0.62, dz, r * 0.62, r * 0.6, r * 0.5))) return 0;
+    if (dz < 0) return shade(BONE[0], 0.7);
+    if (Math.hypot(dx, dy - 0.9) < r * 0.36) return 0x1a0c04;
+    if (dy < -r * 0.7 && Math.floor((dx + 10) / 1.1) % 2) return shade(BONE[0], 0.55);
+    if (ax < 0.5 && dy < -0.6 && dy > -r * 0.6) return shade(BONE[0], 0.6);
+    return shade(tone(BONE, x, y, z, 207), 0.86 + 0.2 * smoothstep(-r, r, dy));
+  });
+}
+
 function cyclopsRig(parts, piece, build, skinKey, headOpts, skinOpts = {}) {
   const ramp = SKIN[skinKey];
   rebody(parts, piece, BUILD[build], cyclopsSkin(ramp, skinOpts), () => cyclopsHead(ramp, headOpts));
@@ -466,16 +586,20 @@ function hurlerExtras(parts, piece) {
 }
 
 function herdmasterExtras(parts, piece) {
-  cyclopsRig(parts, piece, 'giant', 'herd', { helm: 'ram', tusks: 4 }, { scars: 4 });
+  cyclopsRig(parts, piece, 'giant', 'herd', { helm: 'ram', tusks: 4 }, { scars: 4, harness: true });
+  parts.head.scale.setScalar(1.12);
+  hang(parts.body, piece, 'boss', () => paintShieldPlate(3.4), 0, 18, BUILD.giant.D + 0.4);
+  for (const elbow of [parts.elbowL, parts.elbowR]) hang(elbow, piece, 'bracer', () => paintSpikeRing(BUILD.giant.arm * 0.92, 5, 3, HIDE, BONE), 0, -7.4, 0);
   hangSkirt(parts, piece, 'fleece', 20, 2.8, kilt(true));
   parts.cape = hang(parts.body, piece, 'mantle', () => paintMantle(BUILD.giant, 20, kilt(true)), 0, 25.5, 0);
   parts.sword.add(piece('crook', paintCrook));
 }
 
 function seerExtras(parts, piece) {
-  cyclopsRig(parts, piece, 'lean', 'seer', { helm: 'band', clay: true, tusks: 2.2 }, { scars: 0, bands: BONE });
+  cyclopsRig(parts, piece, 'lean', 'seer', { helm: 'band', clay: true, tusks: 2.2 }, { scars: 0, bands: BONE, paint: true });
+  parts.head.scale.setScalar(1.1);
   hangSkirt(parts, piece, 'robe', 30, 3.2, (dx, h, dz, x, y, z, t) => (Math.abs(h - 26) < 1 ? CLAY : shade(tone(ROCK, x, y, z, 97), 0.7 + cell(dx, 0, dz, 3, 98) * 0.2 - t * 0.1)), 0.6);
-  parts.collar = hang(parts.body, piece, 'collar', () => paintCollar(7.2), 0, 25.6, 0.4);
+  parts.collar = hang(parts.body, piece, 'collar', () => paintCollar(7.2, true), 0, 25.6, 0.4);
   parts.sword.add(piece('stonestaff', paintStoneStaff));
   // The seeing-stone turns over her open left hand; she sends it down the line she has marked.
   parts.gun = hang(parts.handL, piece, 'seeingstone', () => paintRock(3.6, true, 99), 0, -4.6, 0.6);
@@ -484,10 +608,23 @@ function seerExtras(parts, piece) {
 }
 
 function kingExtras(parts, piece) {
-  cyclopsRig(parts, piece, 'king', 'king', { helm: 'crown', tusks: 5.2, copper: true }, { scars: 7, bands: COPPER });
+  cyclopsRig(parts, piece, 'king', 'king', { helm: 'crown', tusks: 5.2, copper: true }, { scars: 7, bands: COPPER, harness: true, paint: true });
+  const B = BUILD.king;
+  // A king's head is a size too big for his shoulders.
+  parts.head.scale.setScalar(1.3);
   hangSkirt(parts, piece, 'kilt', 21, 3, kilt());
+  // Where the straps cross, a shield boss with an eye of amber; a skull for a buckle; shields for a shoulder and knees.
+  hang(parts.body, piece, 'boss', () => paintShieldPlate(4.2), 0, 18, B.D + 0.5);
+  hang(parts.body, piece, 'buckle', () => paintSkullBuckle(3.6), 0, 4.8, B.D * 1.32);
+  const pauldron = hang(parts.body, piece, 'pauldron', () => paintShieldPlate(7.4, 5), -(B.shoulderX + 2.2), 27.5, 0);
+  pauldron.rotation.set(-Math.PI / 2, 0, 0.95);
+  for (const [side, elbow, knee] of [[-1, parts.elbowL, parts.kneeL], [1, parts.elbowR, parts.kneeR]]) {
+    hang(elbow, piece, 'bracer', () => paintSpikeRing(B.arm * 0.92, 6, 3.6, COPPER, BONE), 0, -7.4, 0);
+    hang(knee, piece, 'kneecap', () => paintShieldPlate(4.4, 2.4), 0, 0.5, B.leg * 0.86);
+    void side;
+  }
   parts.cape = hang(parts.body, piece, 'mantle', () => paintMantle(BUILD.king, 24, (dx, h, dz, x, y, z) => (cell(dx, h, dz, 2.2, 56) < 0.28 ? shade(tone(PELT, x, y, z, 57), 0.8) : tone(PELT, x, y, z, 57))), 0, 25.5, 0);
-  parts.collar = hang(parts.body, piece, 'collar', () => paintCollar(8.4), 0, 25.4, 0.4);
+  parts.collar = hang(parts.body, piece, 'collar', () => paintCollar(8.4, true), 0, 25.4, 0.4);
   parts.sword.add(piece('oak', () => paintClub(46, 5.4, { iron: true, roots: true })));
   // The boulder he tears out of the floor: hidden until he does (src/entities/areaBossAI.js moves it).
   parts.boulder = hang(parts.hip.parent, piece, 'boulder', () => paintRock(7));
@@ -514,7 +651,7 @@ function seam(dx, dy, dz, size = 4.4, s = 0) {
 }
 const molten = (dx, dy, dz, s = 0) => {
   const k = cell(dx + dy * 0.4, dy, dz, 3.4, 110 + s);
-  return (k < 0.12 ? WHITE : k < 0.5 ? FIRE_HI : FIRE) | GLOW;
+  return (k < 0.12 ? WHITE : k < 0.46 ? FIRE_HI : k > 0.86 ? FIRE_DEEP : FIRE) | GLOW;
 };
 const seamFire = (dx, dy, dz) => (cell(dx, dy, dz, 4, 111) < 0.22 ? FIRE_HI : cell(dx, dy, dz, 4, 112) < 0.2 ? FIRE_DEEP : FIRE) | GLOW;
 const crust = (x, y, z, s) => tone(CRUST, x, y, z, s);
@@ -532,15 +669,21 @@ function cinderSkin(mode, { iron = false, plate = 4.4 } = {}) {
       if (part === 'torso') {
         // Shoulders and collar of rock, a belt of it, and ribs of it across the fire.
         if (dy > 23.5 - Math.abs(dx) * 0.12 || dy < 5.5) return seam(dx, dy, dz, plate, 1) ? seamFire(dx, dy, dz) : crust(x, y, z, 121);
-        const rib = ((dy - 5.5) % 6.2) < 2.3 - (dz > 0 ? Math.max(0, 5 - Math.abs(dx)) * 0.5 : 0);
-        if (rib) return cell(dx, dy, dz, 2.2, 122) < 0.1 ? CRUST_HI : crust(x, y, z, 123);
+        const ph = (dy - 5.5) % 6.2;
+        const top = 2.3 - (dz > 0 ? Math.max(0, 5 - Math.abs(dx)) * 0.5 : 0);
+        // Each rib is lit along its upper edge and split here and there; the fire is darkest in its shadow.
+        if (ph < top) return ph > top - 0.6 ? CRUST_HI : cell(dx * 0.5, dy * 3, dz * 0.5, 2.6, 122) < 0.1 ? seamFire(dx, dy, dz) : shade(crust(x, y, z, 123), ph < 0.5 ? 0.8 : 1);
+        if (ph > 5.6 || ph < top + 0.5) return FIRE_DEEP | GLOW;
         return molten(dx, dy, dz, 1);
       }
       if (part === 'upperArm' || part === 'foreArm' || part === 'thigh') {
         // Fists and joints of rock; bands of it down the limb.
         if (part === 'foreArm' && dy < -11.2) return seam(dx, dy, dz, 3.4, 2) ? seamFire(dx, dy, dz) : crust(x, y, z, 124);
         if (dy > 0.5) return seam(dx, dy, dz, plate, 3) ? seamFire(dx, dy, dz) : crust(x, y, z, 125);
-        return ((-dy + (part === 'foreArm' ? 1.5 : 0)) % 4.6) < 2.4 ? (cell(dx, dy, dz, 2.2, 126) < 0.1 ? CRUST_HI : crust(x, y, z, 127)) : molten(dx, dy, dz, 2);
+        const ph = (-dy + (part === 'foreArm' ? 1.5 : 0)) % 4.6;
+        if (ph < 2.4) return ph < 0.55 ? CRUST_HI : cell(dx * 0.5, dy * 3, dz * 0.5, 2.6, 126) < 0.1 ? seamFire(dx, dy, dz) : shade(crust(x, y, z, 127), ph > 1.9 ? 0.8 : 1);
+        if (ph < 2.95 || ph > 4.1) return FIRE_DEEP | GLOW;
+        return molten(dx, dy, dz, 2);
       }
       // The shins have cooled: he stands on rock.
       return seam(dx, dy, dz, plate, 4) ? seamFire(dx, dy, dz) : crust(x, y, z, 128);
@@ -604,8 +747,17 @@ function cinderHead(kind) {
     }
     if (kind === 'mask') {
       // The horns: flame swept out and up from the temples, and a crest of it over the crown.
+      // Two horns of black glass sweep out and up from the temples and curl in at the tips, fire in their rings.
+      for (let k = 0; k <= 16; k++) {
+        const s = k / 16;
+        const cx = 6.6 + Math.sin(s * 2.5) * 6.6;
+        const cy = 8.4 + s * 17;
+        const cz = -0.6 - s * 2.4;
+        const r = 2.7 * (1 - s * 0.82) + 0.35;
+        if ((ax - cx) ** 2 + (yr - cy) ** 2 + (dz - cz) ** 2 <= r * r) return k % 4 === 2 && s < 0.8 ? FIRE | GLOW : (ax - cx > r * 0.4 ? OBS_HI : tone(OBS, x, y, z, 140));
+      }
       for (const side of [-1, 1]) {
-        f = f || flameAt(dx, yr, dz, side * 6.4, 8.5, -1, 22, 4, side * 0.3, side + 2) || flameAt(dx, yr, dz, side * 3.4, 12, -2.2, 12, 2.6, side * 0.12, side + 5);
+        f = f || flameAt(dx, yr, dz, side * 4.6, 11, -2.6, 17, 3.2, side * 0.16, side + 2) || flameAt(dx, yr, dz, side * 2.4, 12, 1, 10, 2.2, side * 0.08, side + 5);
       }
       f = f || flameAt(dx, yr, dz, 0, 12.5, -1, 15, 3.4, 0, 9) || flameAt(dx, yr, dz, 0, 11, -5, 11, 3.2, 0, 11);
       if (f) return f;
@@ -615,12 +767,21 @@ function cinderHead(kind) {
       if (kind === 'mask') {
         // The mask stands proud of the skull, with a brow that juts and cheek plates swept back.
         if (dz > 1.5 && skull(dx, yr, dz, 1.5) && yr >= 3.6 && !(yr >= 6.2 - ax * 0.22 && yr < 8 - ax * 0.1 && ax >= 1.5 && ax < 4.6)) return seam(dx, yr, dz, 3.6, 8) ? CRUST_HI : crust(x, y, z, 143);
-        if (ell(dx, yr - 9.6, dz - 5.2, 6, 1.6, 3)) return crust(x, y, z, 144);
+        if (ell(dx, yr - 9.6, dz - 5.2, 6, 1.6, 3)) return yr > 10.2 ? CRUST_HI : crust(x, y, z, 144);
+        // A ridge up the middle of the brow, and fangs of basalt hung down over the fire of the mouth.
+        if (ax < 1 && yr >= 9 && yr < 14.5 && dz > 3 && skull(dx, yr, dz, 2.6)) return yr > 13.4 ? CRUST_HI : crust(x, y, z, 144);
+        if (dz > 2.5 && yr >= 0.8 && yr < 3.6 && skull(dx, yr, dz, 1.5) && Math.floor((dx + 20.6) / 1.2) % 2 === 0 && yr > 3.4 - (2.6 - Math.abs(ax - 2.4) * 0.5)) return tone(OBS, x, y, z, 148);
+        // A chin of rock under them.
+        if (dz > 1 && yr >= -1 && yr < 0.9 && skull(dx, yr + 1.2, dz, 1.4) && ax < 4.2) return crust(x, y, z, 149);
       }
       return 0;
     }
     const surf = !skull(dx, yr, dz, -1);
-    if (kind === 'mask') return molten(dx, yr, dz, 4);
+    if (kind === 'mask') {
+      // Behind the mask the eyes are white-hot.
+      if (dz > 3 && yr >= 6 - ax * 0.22 && yr < 8.2 - ax * 0.1 && ax >= 1.3 && ax < 4.8) return WHITE | GLOW;
+      return molten(dx, yr, dz, 4);
+    }
     if (dz > 3.6 && surf) {
       if (kind === 'grate') {
         // The bars of the grate, and the furnace behind them.
@@ -636,11 +797,16 @@ function cinderHead(kind) {
 }
 
 /** A crag of rock over the shoulder with fire standing on it. */
-function paintCrag(side, r, flames = 3, iron = false) {
-  return carve([-(r + 5), r + 5, -4, r + 20, -(r + 4), r + 4], (dx, dy, dz, x, y, z) => {
+function paintCrag(side, r, flames = 3, iron = false, spikes = 0) {
+  return carve([-(r * 2.4 + 5), r * 2.4 + 5, -4, r + 20, -(r * 1.7 + 4), r * 1.7 + 4], (dx, dy, dz, x, y, z) => {
     for (let k = 0; k < flames; k++) {
       const f = flameAt(dx, dy, dz, side * (k - (flames - 1) / 2) * r * 0.55 + side * 1.2, r * 0.7, (k % 2 ? -1 : 1) * r * 0.28, r * (1.5 + (k % 2) * 0.6), r * 0.42, side * 0.12, k + side);
       if (f) return f;
+    }
+    // Horns of black glass thrust out of it, away from the neck.
+    for (let k = 0; k < spikes; k++) {
+      const a = (k - (spikes - 1) / 2) * 0.62;
+      if (inHorn(dx, dy, dz, side * r * 0.5, r * 0.1, Math.sin(a) * r * 0.6, side * Math.cos(a) * 0.86, 0.34, Math.sin(a) * 0.86, r * (1.25 - Math.abs(a) * 0.3), r * 0.3)) return Math.hypot(dx - side * r * 0.5, dz) > r * 1.1 ? OBS_HI : tone(OBS, x, y, z, 150);
     }
     if (dy < -2.5) return 0;
     const lump = r + (cell(dx, dy, dz, r * 0.5, 151) - 0.5) * r * 0.5;
@@ -672,30 +838,27 @@ function paintMaul(len, hw, { spikes = false, iron = true } = {}) {
   const Y0 = len - hw * 1.1;
   const Y1 = len + hw * 1.1;
   const my = (Y0 + Y1) / 2;
-  return carve([-(hw + 6), hw + 6, -11, Y1 + 7, -(hw * 1.5 + 6), hw * 1.5 + 6], (ux, uy, uz, x, y, z) => {
+  return carve([-(hw * 2 + 6), hw * 2 + 6, -17, Y1 + hw * 1.4 + 7, -(hw * 2.8 + 6), hw * 2.8 + 6], (ux, uy, uz, x, y, z) => {
     const ax = Math.abs(ux);
     const az = Math.abs(uz);
     const lump = (cell(ux, uy, uz, hw * 0.6, 171) - 0.5) * hw * 0.3;
     const inHead = (g) => ell(ux, uy - my, uz, hw + lump + g, hw * 1.08 + lump + g, hw * 1.45 + lump + g);
     if (spikes) {
       // Horns of obsidian out of the head: one each way along the stroke, one up, four round the waist.
-      const horn = (px, py, pz, nx, ny, nz, L, r) => {
-        const rx = ux - px;
-        const ry = uy - py;
-        const rz = uz - pz;
-        const along = rx * nx + ry * ny + rz * nz;
-        if (along < 0 || along > L) return false;
-        const off = Math.hypot(rx - nx * along, ry - ny * along, rz - nz * along);
-        return off <= r * (1 - along / L) + 0.3;
-      };
+      const horn = (px, py, pz, nx, ny, nz, L, r) => inHorn(ux, uy, uz, px, py, pz, nx, ny, nz, L, r);
+      if (horn(0, -9.5, 0, 0, -1, 0, 6, 1.6)) return tone(OBS, x, y, z, 172);
       for (const [nx, ny, nz, L] of [[0, 0, 1, hw * 1.5], [0, 0, -1, hw * 1.5], [0, 1, 0, hw * 1.3], [1, 0, 0, hw * 1.1], [-1, 0, 0, hw * 1.1], [0.7, 0.7, 0, hw], [-0.7, 0.7, 0, hw]]) {
-        if (horn(nx * hw * 0.8, my + ny * hw * 0.8, nz * hw * 1.2, nx, ny, nz, L, hw * 0.34)) return tone([0x0e0a12, 0x16101c, 0x201828, 0x2e2438], x, y, z, 172);
+        if (horn(nx * hw * 0.8, my + ny * hw * 0.8, nz * hw * 1.2, nx, ny, nz, L, hw * 0.34)) return Math.hypot(ux, uy - my, uz) > hw * 1.9 ? OBS_HI : tone(OBS, x, y, z, 172);
       }
     }
     if (inHead(0)) {
       if (inHead(-1)) return CRUST[0];
       if (iron && Math.abs(az - hw * 0.72) < 1) return tone(IRON, x, y, z, 173);
       return seam(ux, uy, uz, hw * 0.62, 12) ? seamFire(ux, uy, uz) : crust(x, y, z, 174);
+    }
+    if (spikes && uy < my) {
+      // Collars of rock up the haft, each with a ring of fire let into it.
+      for (const cy of [12, len * 0.5, Y0 - 5]) if (Math.abs(uy - cy) < 1.6 && Math.hypot(ux, uz) < 2.9) return Math.abs(uy - cy) < 0.5 ? seamFire(ux, uy, uz) : crust(x, y, z, 179);
     }
     if (uy < -10 || uy >= my || Math.hypot(ux, uz) > 1.7) return 0;
     if (uy < -7.6) return tone(IRON, x, y, z, 175);
@@ -754,6 +917,37 @@ const stoneSkirt = (dx, h, dz, x, y, z, t) => {
   return seam(dx, h, dz, 5, 14) ? seamFire(dx, h, dz) : crust(x, y, z, 197);
 };
 
+/** The Magma Lord's heart: a well of white fire in his chest, ringed in basalt and gripped by four claws of black glass. */
+function paintCore(r) {
+  return carve([-(r + 3), r + 3, -(r + 3), r + 3, -2, 5], (dx, dy, dz, x, y, z) => {
+    const d = Math.hypot(dx, dy);
+    for (let k = 0; k < 4; k++) {
+      const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
+      if (inHorn(dx, dy, dz, Math.sin(a) * (r + 1.6), Math.cos(a) * (r + 1.6), 1.2, -Math.sin(a) * 0.8, -Math.cos(a) * 0.8, 0.6, r * 0.95, 1.5)) return dz > 2.6 ? OBS_HI : tone(OBS, x, y, z, 211);
+    }
+    if (d > r + 1.6 || dz < -1.5) return 0;
+    if (d > r - 0.4) {
+      if (dz > 2.2 - (d - r) * 0.8) return 0;
+      // The ring, cut with eight marks that burn.
+      return dz > 1 && Math.abs((((Math.atan2(dx, dy) / (Math.PI / 4)) % 1) + 1) % 1 - 0.5) < 0.14 ? FIRE_HI | GLOW : dz > 1.4 ? CRUST_HI : crust(x, y, z, 212);
+    }
+    if (dz > 0.6) return 0;
+    return (d < r * 0.34 ? WHITE : d < r * 0.66 ? FIRE_HI : cell(dx, dy, 0, 1.6, 213) < 0.3 ? FIRE_DEEP : FIRE) | GLOW;
+  });
+}
+
+/** Horns of black glass up the spine, the tallest between the shoulders. */
+function paintSpine(D) {
+  return carve([-3, 3, 0, 30, -(D + 11), -(D - 2)], (dx, dy, dz, x, y, z) => {
+    for (let k = 0; k < 5; k++) {
+      const py = 7 + k * 4.4;
+      const L = 4.5 + k * 1.3;
+      if (inHorn(dx, dy, dz, 0, py, -(D - 1.5), 0, 0.42, -0.9, L, 1.7)) return dz < -(D + L * 0.55) ? OBS_HI : k % 2 && dz > -(D + 0.6) ? FIRE | GLOW : tone(OBS, x, y, z, 214);
+    }
+    return 0;
+  });
+}
+
 function cinderRig(parts, piece, build, mode, head, opts = {}) {
   rebody(parts, piece, BUILD[build], cinderSkin(mode, opts), () => cinderHead(head));
   parts.flames = [];
@@ -776,13 +970,20 @@ function casterExtras(parts, piece) {
 
 function wardenExtras(parts, piece) {
   cinderRig(parts, piece, 'slag', 'crust', 'grate', { iron: true, plate: 5.2 });
-  parts.pauldron = hang(parts.body, piece, 'crag1', () => paintCrag(1, 6.2, 3, true), BUILD.slag.shoulderX, 25, 0);
-  parts.pauldronL = hang(parts.body, piece, 'crag-1', () => paintCrag(-1, 6.2, 3, true), -BUILD.slag.shoulderX, 25, 0);
+  parts.head.scale.setScalar(1.12);
+  parts.pauldron = hang(parts.body, piece, 'crag1', () => paintCrag(1, 6.2, 3, true, 2), BUILD.slag.shoulderX, 25, 0);
+  parts.pauldronL = hang(parts.body, piece, 'crag-1', () => paintCrag(-1, 6.2, 3, true, 2), -BUILD.slag.shoulderX, 25, 0);
+  hang(parts.body, piece, 'core', () => paintCore(3.4), 0, 14, BUILD.slag.D - 0.2);
+  for (const elbow of [parts.elbowL, parts.elbowR]) hang(elbow, piece, 'cuff', () => paintSpikeRing(BUILD.slag.arm * 0.95, 5, 3.4, IRON, IRON), 0, -6.5, 0);
   parts.sword.add(piece('maul', () => paintMaul(34, 6)));
 }
 
 function flamecallerExtras(parts, piece) {
   cinderRig(parts, piece, 'thin', 'crust', 'crown', { plate: 3.8 });
+  parts.head.scale.setScalar(1.1);
+  // A gorget of black glass thorns, and a coal burning at her breast.
+  hang(parts.body, piece, 'gorget', () => paintSpikeRing(BUILD.thin.neck + 1.6, 8, 3.2, ASH, OBS, true), 0, 26, 0);
+  hang(parts.body, piece, 'core', () => paintCore(2.4), 0, 18, BUILD.thin.D - 0.3);
   hangSkirt(parts, piece, 'robe', 36, 4.2, ashRobe, 0.5);
   parts.cape = hang(parts.body, piece, 'shawl', () => paintMantle(BUILD.thin, 26, ashRobe), 0, 25.5, 0);
   parts.sword.add(piece('brand', paintBrand));
@@ -794,9 +995,18 @@ function flamecallerExtras(parts, piece) {
 
 function lordExtras(parts, piece) {
   cinderRig(parts, piece, 'lord', 'banded', 'mask', { plate: 5 });
+  const B = BUILD.lord;
+  parts.head.scale.setScalar(1.28);
   hangSkirt(parts, piece, 'tassets', 24, 3.6, stoneSkirt, 0);
-  parts.pauldron = hang(parts.body, piece, 'crag1', () => paintCrag(1, 8.4, 4), BUILD.lord.shoulderX, 26, 0);
-  parts.pauldronL = hang(parts.body, piece, 'crag-1', () => paintCrag(-1, 8.4, 4), -BUILD.lord.shoulderX, 26, 0);
+  parts.pauldron = hang(parts.body, piece, 'crag1', () => paintCrag(1, 8.4, 4, false, 3), B.shoulderX, 26, 0);
+  parts.pauldronL = hang(parts.body, piece, 'crag-1', () => paintCrag(-1, 8.4, 4, false, 3), -B.shoulderX, 26, 0);
+  // The heart of the mountain in his chest, horns up his spine, and cuffs of spiked rock at wrist and knee.
+  hang(parts.body, piece, 'core', () => paintCore(4.6), 0, 17, B.D - 0.4);
+  hang(parts.body, piece, 'spine', () => paintSpine(B.D));
+  for (const [elbow, knee] of [[parts.elbowL, parts.kneeL], [parts.elbowR, parts.kneeR]]) {
+    hang(elbow, piece, 'cuff', () => paintSpikeRing(B.arm * 0.95, 6, 4.6, CRUST, OBS, true), 0, -8.6, 0);
+    hang(knee, piece, 'greave', () => paintSpikeRing(B.leg * 0.92, 5, 3.4, CRUST, OBS, true), 0, -1, 0);
+  }
   parts.flames.push(parts.pauldron, parts.pauldronL);
   parts.sword.add(piece('maul', () => paintMaul(42, 7.4, { spikes: true, iron: false })));
   // The ball of molten rock he scoops out of the floor: hidden until he does (src/entities/areaBossAI.js moves it).

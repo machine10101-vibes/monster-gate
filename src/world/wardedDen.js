@@ -1,4 +1,24 @@
+import * as THREE from 'three';
 import { coveWardStep } from '../data/pirateCove.js';
+import { hash3 } from '../engine/voxel.js';
+
+/** Flat-faced stone: a boulder, and a five-sided spike for stalagmites, crystals and tusks. */
+const facet = (g) => {
+  const out = g.index ? g.toNonIndexed() : g;
+  out.computeVertexNormals();
+  return out;
+};
+export const ROCK_GEO = facet(new THREE.DodecahedronGeometry(0.7, 0));
+export const SPIKE_GEO = facet(new THREE.ConeGeometry(0.7, 1, 5));
+/** A tongue of flame standing on y = 0, one unit tall: swollen low down and drawn to a point. */
+export const FLAME_GEO = (() => {
+  const pts = [];
+  for (let i = 0; i <= 9; i++) {
+    const t = i / 9;
+    pts.push(new THREE.Vector2(Math.max(0.001, Math.sin(Math.min(1, t * 1.9) * Math.PI * 0.5) * (1 - t) ** 0.8 * 0.92), t));
+  }
+  return facet(new THREE.LatheGeometry(pts, 6));
+})();
 
 /**
  * A Casindora den of three warded halls and a boss's hall (the layout of the Blackrock Delve): the Titan's Fold
@@ -26,11 +46,56 @@ export function buildWardedDen(world, buildCasDen, cfg) {
   const K = cfg.kit;
   let S = null;
   let tools = null;
+  const flames = [];
+  const embers = [];
+  let fireMats = null;
+  let hot = null;
+  /**
+   * What the den's dressers draw with: `mesh` as casindoraDens gives it, except that a cone is never left a plain
+   * cone. One in a fire's colour becomes a standing fire of several tongues that flicker and throw embers; a squat
+   * one becomes a boulder; a tall one a faceted spike.
+   */
+  const upgrade = (t) => {
+    if (t.upgraded) return t;
+    fireMats ||= new Set([S.fire, S.fireHi, S.fireDeep, S.white].filter(Boolean));
+    hot ||= { deep: S.fireDeep || new THREE.MeshBasicMaterial({ color: cfg.fireDeep ?? 0xd8380a, toneMapped: false }), mid: S.fire, hi: S.fireHi, white: S.white || new THREE.MeshBasicMaterial({ color: 0xfff4c8, toneMapped: false }) };
+    const plain = t.mesh;
+    const tongue = (mat, x, y, z, r, tall, k) => {
+      const m = plain(FLAME_GEO, mat, x, y, z, r, tall, r, k * 1.3);
+      flames.push({ m, tall, r, ph: hash3(Math.round(x * 3), Math.round(z * 3), k, 71) * 6.28, sp: 5 + hash3(k, Math.round(x), Math.round(z), 72) * 5 });
+      return m;
+    };
+    /** A fire standing on (x, y, z): `r` across at its foot and `tall` high. */
+    const flame = (x, y, z, r, tall, core = false) => {
+      if (core) return tongue(hot.white, x, y, z, r, tall, 5);
+      tongue(hot.deep, x, y, z, r * 1.25, tall * 0.8, 0);
+      const m = tongue(hot.mid, x, y, z, r, tall, 1);
+      tongue(hot.hi, x, y + tall * 0.04, z, r * 0.6, tall * 0.7, 2);
+      for (let k = 0; k < 3; k++) {
+        const a = k * 2.1 + x;
+        tongue(k % 2 ? hot.mid : hot.deep, x + Math.cos(a) * r * 0.7, y, z + Math.sin(a) * r * 0.7, r * 0.5, tall * (0.42 + k * 0.1), 3 + k);
+      }
+      if (r > 0.5) for (let k = 0; k < Math.min(10, Math.ceil(r * 5)); k++) embers.push({ x, y: y + tall * 0.4, z, r, tall, ph: hash3(k, Math.round(x * 2), Math.round(z * 2), 73) });
+      return m;
+    };
+    const mesh = (geo, mat, x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0) => {
+      if (geo !== t.geo.cone) return plain(geo, mat, x, y, z, sx, sy, sz, ry, rx, rz);
+      const w = Math.max(sx, sz);
+      if (fireMats.has(mat)) return flame(x, y - sy / 2, z, w * 0.62, sy * 1.15, mat === S.fireHi || mat === S.white);
+      if (sy <= w * 0.9) {
+        const q = hash3(Math.round(x * 5), Math.round(y * 5), Math.round(z * 5), 74);
+        return plain(ROCK_GEO, mat, x, y - sy * 0.12, z, sx * 0.96, sy * 0.86, sz * 0.96, ry + q * 6, rx + (q - 0.5) * 0.7, rz + (hash3(Math.round(x * 7), 1, Math.round(z * 7), 75) - 0.5) * 0.7);
+      }
+      return plain(SPIKE_GEO, mat, x, y, z, sx, sy, sz, ry, rx, rz);
+    };
+    return { ...t, mesh, flame, plain, upgraded: true, geo: { ...t.geo, rock: ROCK_GEO, spike: SPIKE_GEO, flame: FLAME_GEO } };
+  };
   const den = buildCasDen(world, V, {
     hewn: cfg.hewn !== false,
     tile: cfg.tile,
     room(room, t) {
       S ||= cfg.stuff();
+      t = upgrade(t);
       tools ||= t;
       const inHall = (lx, lz) => den.roomAt(V.ox + lx, V.oz + lz) === room.name;
       // The halls on the den's long axis are walked through from south to north: nothing stands in a doorway.
@@ -51,10 +116,12 @@ export function buildWardedDen(world, buildCasDen, cfg) {
         at: (lx, lz) => [t.OX + lx, t.sample(t.OX + lx, t.OZ + lz), t.OZ + lz],
         facing: (lx, lz) => Math.atan2(room.x - lx, room.z - lz),
       });
+      // The cavern's own stalagmites come after this: none in a doorway, where a ward stands.
+      if (onAxis) for (const side of [-1, 1]) t.taken.push({ x: room.x, z: room.z + side * room.r, r: 6 });
     },
     tunnel(seg, t) {
       S ||= cfg.stuff();
-      cfg.tunnel?.(seg, t, S);
+      cfg.tunnel?.(seg, upgrade(t), S);
     },
   });
 
@@ -129,9 +196,18 @@ export function buildWardedDen(world, buildCasDen, cfg) {
     if (dressed || !tools) return;
     dressed = true;
     cfg.buildSeat(den, tools, S);
+    if (embers.length && !den.embers) {
+      // Sparks rising off every fire of any size: one cloud of points for the whole den.
+      const pos = new Float32Array(embers.length * 3);
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      den.embers = new THREE.Points(g, new THREE.PointsMaterial({ color: cfg.ember ?? 0xffb04a, size: 0.14, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false }));
+      den.embers.frustumCulled = false;
+      den.group.add(den.embers);
+    }
     wards = K.gates.map((w) => {
       const y = sample(w.x, w.z);
-      const built = cfg.buildWard(den.group, w, y, S);
+      const built = cfg.buildWard(den.group, w, y, S, { ROCK_GEO, SPIKE_GEO, FLAME_GEO });
       // Its posts stand in the tunnel's walls; nobody squeezes past them.
       for (const side of [-1, 1]) {
         const reach = w.half - 0.2;
@@ -150,7 +226,30 @@ export function buildWardedDen(world, buildCasDen, cfg) {
   den.noDecor = (x, z) => Math.hypot(x - K.ring.x, z - K.ring.z) < K.ring.r + 1
     || (Math.abs(x - (V.ox + seat.x)) < seat.hw && Math.abs(z - (V.oz + seat.z)) < seat.hd)
     || K.gates.some((w) => Math.hypot(x - w.x, z - w.z) < w.half + 1.5);
+  let clock = 0;
   den.update = (dt, at, game) => {
+    clock += dt;
+    // Fires near the hunter flicker; the rest stand still, unseen.
+    const px = at?.x ?? game?.player?.pos?.x;
+    const pz = at?.z ?? game?.player?.pos?.z;
+    for (const f of flames) {
+      const p = f.m.position;
+      if (px !== undefined && Math.abs(p.x - px) + Math.abs(p.z - pz) > 70) continue;
+      const k = 1 + Math.sin(clock * f.sp + f.ph) * 0.16 + Math.sin(clock * f.sp * 2.3 + f.ph * 2) * 0.07;
+      f.m.scale.y = f.tall * k;
+      f.m.scale.x = f.m.scale.z = f.r * (1.06 - (k - 1) * 0.5);
+      f.m.rotation.y += dt * 1.6;
+    }
+    if (den.embers) {
+      const pos = den.embers.geometry.attributes.position;
+      for (let i = 0; i < embers.length; i++) {
+        const e = embers[i];
+        const u = (clock * (0.22 + e.ph * 0.2) + e.ph * 7) % 1;
+        const a = e.ph * 40 + u * 3;
+        pos.setXYZ(i, e.x + Math.cos(a) * e.r * (0.4 + u * 0.9), e.y + u * (e.tall * 1.3 + 2.4), e.z + Math.sin(a) * e.r * (0.4 + u * 0.9));
+      }
+      pos.needsUpdate = true;
+    }
     if (!wards.length) return;
     tendWards(game, dt, at);
   };
