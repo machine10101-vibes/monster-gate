@@ -196,7 +196,10 @@ const feather = (x, y, z, s = 0) => {
 /* ============================== Yeti ============================== */
 
 function yetiLeather() {
-  const hide = (x, y, z) => J(((x + (y >> 2)) & 3) === 0 ? YETI.leatherLo : YETI.leather, x, y, z, 1101, 0.05);
+  const hide = (x, y, z) => {
+    const row = (y + Math.floor(Math.abs(x - 12.5) * 0.55)) & 3;
+    return J(row === 0 ? 0x311f20 : row === 1 ? 0xaf744c : 0x704333, x, y, z, 1101, 0.05);
+  };
   const shag = (x, y, z) => yetiFur(x, y, z, 1);
   return {
     paintHelm(H, rowY) {
@@ -210,6 +213,12 @@ function yetiLeather() {
           const x = s < 0 ? 4 - (y > 1 ? 1 : 0) : 15 + (y > 1 ? 1 : 0);
           set(x, rowY(14) + 1 + y, 8 + z, y === 3 && z !== 1 ? null : z === 1 && y < 3 ? J(YETI.skin, x, y, z, 1103) : shag(x, y, z));
         }
+      // A bronze ridge above the face.
+      for (let x = 4; x <= 15; x++) {
+        const y = rowY(11) + Math.floor(Math.abs(x - 9.5) * 0.55);
+        set(x, y, 18, YETI.trim);
+        set(x, y + 1, 18, YETI.iceDeep);
+      }
       // Fang clasp under the chin.
       for (const x of [8, 11]) set(x, rowY(2), 17, J(YETI.claw || 0xf2f9ff, x, 2, 17, 1104)), set(x, rowY(1), 17, J(YETI.claw || 0xf2f9ff, x, 1, 17, 1105));
     },
@@ -228,6 +237,9 @@ function yetiLeather() {
             if (hash3(x, y, z, 1106) < 0.12) continue;
             set(x, y, z, shag(x, y, z));
           }
+      for (const x of [6, 19]) for (let y = 6; y <= 16; y++) {
+        set(x, y, 15, y % 3 ? YETI.leatherHi : YETI.trim);
+      }
       // Crossed straps and a necklace of claws.
       for (let k = 0; k <= 9; k++) for (const x of [7 + k, 18 - k]) set(x, 6 + k, 15, J(YETI.leatherLo, x, k, 0, 1107));
       for (let k = 0; k < 7; k++) {
@@ -260,7 +272,7 @@ function yetiLeather() {
 }
 
 function yetiCloth() {
-  const parka = (x, y, z) => J(((x + y + (z >> 1)) & 3) === 0 ? 0x9dbfdc : 0xcfe2f1, x, y, z, 1151, 0.04);
+  const parka = (x, y, z) => J(((x + y + (z >> 1)) & 3) === 0 ? 0x29365e : 0x404e84, x, y, z, 1151, 0.04);
   const shag = (x, y, z) => yetiFur(x, y, z, 2);
   const ice = YETI.ice;
   const iceHi = YETI.iceHi;
@@ -292,6 +304,13 @@ function yetiCloth() {
       for (let x = 6; x <= 19; x += 2) {
         const n = 1 + ((x * 3) % 4);
         for (let k = 1; k <= n; k++) set(x, -9 - k, 14, k === n ? iceHi : ice, k === n);
+      }
+      // Alternating silver threads and hanging blue lozenges at the hem.
+      for (let x = 5; x <= 20; x++) {
+        const h = Math.abs((x + 1) % 5 - 2);
+        set(x, -6 + h, 15, YETI.trim);
+        set(x, -7 + h, 15, iceHi);
+        for (let y = 2; y < 16; y++) if (Math.abs(x - 12.5) === 3.5) set(x, y, 15, y % 4 ? ice : YETI.trim);
       }
       // Fur trim down the front opening and round the shoulders, a frostheart clasp.
       for (let y = -8; y <= 18; y++) set(12, y, 15, shag(12, y, 15)), set(13, y, 15, shag(13, y, 15));
@@ -790,7 +809,7 @@ const COVER = {
   grandioseleather: { skin: (x, y, z) => J(((x + y) & 3) === 0 ? 0x0a0e18 : 0x141c2a, x, y, z, 1260), belt: (x, y, z, b) => (b ? GRAND.pearl : J(0x0c3a4a, x, y, z, 1261)) },
   grandiosecloth: { skin: (x, y, z) => J(((x + y) & 3) === 0 ? 0x1e8a78 : 0x3ec8a0, x, y, z, 1262), belt: (x, y, z, b) => (b ? GRAND.pearl : J(GRAND.trim, x, y, z, 1263)) },
   yetileather: { skin: (x, y, z) => yetiFur(x, y, z, 105), belt: (x, y, z, b) => (b ? J(YETI.ice, x, y, z, 106) : J(YETI.leatherLo, x, y, z, 107)) },
-  yeticloth: { skin: (x, y, z) => J(((x + y) & 3) === 0 ? 0x9dbfdc : 0xcfe2f1, x, y, z, 108), belt: (x, y, z, b) => (b ? YETI.glow || 0x7fd0ff : yetiFur(x, y, z, 109)) },
+  yeticloth: { skin: (x, y, z) => J(((x + y) & 3) === 0 ? 0x29365e : 0x404e84, x, y, z, 108), belt: (x, y, z, b) => (b ? YETI.glow || 0x7fd0ff : yetiFur(x, y, z, 109)) },
   raptorleather: { skin: (x, y, z) => raptorScale(x, y, z, 110), belt: (x, y, z, b) => (b ? J(RAP.claw, x, y, z, 111) : J(RAP.strap, x, y, z, 112)) },
   raptorcloth: { skin: (x, y, z) => feather(x, y, z, 113), belt: (x, y, z, b) => (b ? J(RAP.claw, x, y, z, 114) : J(RAP.blue, x, y, z, 115)) },
   rexleather: { skin: (x, y, z) => rexHide(x, y, z, 116), belt: (x, y, z, b) => (b ? J(REX.fang, x, y, z, 117) : J(REX.strap, x, y, z, 118)) },

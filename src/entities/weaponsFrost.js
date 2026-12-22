@@ -29,6 +29,10 @@ function ice(p, o = {}) {
 function fangPaint(p) {
   const { ed, x, y, z, t, top } = p;
   if (ed < 1.15) return J(0xffffff, x, y, z, 501, 0.02);
+  if (t > 0.04 && t < 0.78 && p.u < 0.5) {
+    if (p.u < 0.17 && (top || p.bot)) return { c: P.glow, g: true };
+    return J(P.iceDeep, x, y, z, 503);
+  }
   return J(shade(mix(P.fangLo, P.fang, Math.min(1, t * 1.6)), top ? 1.04 : 0.9), x, y, z, 502, 0.03);
 }
 
@@ -69,6 +73,8 @@ function frostSword(K) {
     thick: (t) => Math.round(lerp(5, 2, t)),
     paint: (p) => (p.side < 0 && p.u > 0.55 ? J(mix(P.iceHi, P.furWhite, 0.5), p.x, p.y, p.z, 506, 0.03) : fangPaint(p)),
   });
+  for (const side of [-1, 1]) crystal(c, [side * 7, 0, 16], [side, 0, 1], 6, 2, ICE);
+  gem(c, 0, 12, 3, { core: P.glowHi, mid: P.glow, rim: P.iceDeep, glint: 0xffffff }, { bezel: P.trim });
   // Rime along the spine.
   crust(c, curve((t) => [Math.round(bend(t) - 3.2 * (1 - t ** 1.4)), 2, 18 + t * 64], 64), 7, 3.2, 507);
   return c.done();
@@ -82,7 +88,7 @@ function frostSword(K) {
 function frostGreatsword(K) {
   const c = K.ctx();
   const G = HILT.guard + 2;
-  const GLACIER = { deep: 0x1e4678, mid: 0x2c5f98, pale: 0x4686bc, lit: 0x86c4ea };
+  const GLACIER = { deep: 0x0c2042, mid: 0x144872, pale: 0x3090ac, lit: 0x64eafa };
   const TALON = { root: 0x2c4868, body: 0x56799e, tip: P.clawTip };
   spiralGrip(K, c, HILT.grip0, HILT.grip1, 2.3, P.leather, P.leatherLo, P.trimLo);
   K.rod(c, HILT.riser, HILT.riser + 1, 2.75, (x, y, z) => J(z === HILT.riser ? P.trimLo : P.trim, x, y, z, 520, 0.04));
@@ -170,6 +176,8 @@ function frostDual(K) {
     a += 1.5 / 56;
   }
   crust(c, spine, 5, 3, 511);
+  for (const side of [-1, 1]) crystal(c, [side * 4, 0, 11], [side, 0, 0.6], 5, 2.2, ICE);
+  K.ringAt(c, 9, 3.3, P.trim, 1);
   return c.done();
 }
 
@@ -208,13 +216,17 @@ function frostSpear(K) {
   const c = K.ctx();
   K.haft(c, K.THEMES.frost, -30, 104, 2, P.leather, 0);
   spiralGrip(K, c, -6, 30, 2.25, P.leather, P.leatherLo, P.trimLo);
-  for (const z of [52, 74]) K.ringAt(c, z, 2.3, P.trim, z);
+  for (const z of [52, 74, 94]) {
+    K.ringAt(c, z, 3.2, P.trim, 1);
+    K.ringAt(c, z + 2, 2.8, P.ice, 1);
+  }
+  for (const s of [-1, 1]) crystal(c, [s * 5, 0, 115], [s * 0.3, 0, 1], 11, 2.3, ICE);
   crystal(c, [0, 0, -32], [0, 0, 1], 6, 2.4, ICE);
   // Fur tuft at the collar, fang barbs, then a long icicle head.
   K.rod(c, 98, 104, 3.2, (x, y, z) => J(z === 101 ? P.trim : P.trimLo, x, y, z, 517, 0.04));
   furRing(c, 99, 3.4, 7, FUR, 518, 1.4, 1.1);
   for (const dir of [-1, 1]) horn(c, curve((t) => [dir * (3 + t * 5), 0, 106 - t * 9 + t * t * 2], 11), 2.2, 0.5, FANG, { ridges: 3 });
-  crystal(c, [0, 0, 128], [0, 0, 1], 25, 4.6, ICE, { sides: 6 });
+  crystal(c, [0, 0, 128], [0, 0, 1], 25, 6, ICE, { sides: 6 });
   for (const [x, y, z, l] of [[-4, 1, 112, 6], [4, -1, 116, 5], [1, 4, 110, 4]]) crystal(c, [x, y, z], [x * 0.15, y * 0.15, 1], l, 1.6, ICE);
   return c.done();
 }
@@ -225,7 +237,7 @@ function frostSpear(K) {
  */
 function frostStaff(K) {
   const c = K.ctx();
-  const CUT = { hi: 0xf2fdff, mid: 0x86dcff, lo: 0x2f96e0, edge: 0xffffff };
+  const CUT = { hi: 0xf2fdff, mid: 0x27d6f5, lo: 0x193570, edge: 0xffffff };
   const icicle = (x, y, z, l, r = 1.1) => tube(c, curve((t) => [x, y, z - t * l], l), (t) => lerp(r, 0.35, t), (t, d, xx, yy, zz) => J(t > 0.7 ? P.iceHi : t < 0.2 ? P.iceDeep : P.ice, xx, yy, zz, 525, 0.03));
   clawPommel(c, -15);
   shaft(c, -14, 86, prof([0, 2], [0.86, 2], [1, 2.9]), wood(P.leather, 519));
@@ -254,7 +266,7 @@ function frostStaff(K) {
     cutGem(c, [Math.cos(a) * 6, Math.sin(a) * 6, 93], [Math.cos(a), Math.sin(a), 0.5], 7, 2.2, CUT, { sides: 4, seed: 528 + i });
   }
   // The frostheart: one tall cut crystal and a cluster of lesser ones grown from its foot.
-  cutGem(c, [0, 0, 110], [0, 0, 1], 28, 6.6, CUT, { sides: 6, waist: 0.36, seed: 531 });
+  cutGem(c, [0, 0, 110], [0, 0, 1], 28, 8, CUT, { sides: 6, waist: 0.36, seed: 531 });
   for (let i = 0; i < 3; i++) {
     const a = i * 2.094 + 0.52 + 1.047;
     cutGem(c, [Math.cos(a) * 4.6, Math.sin(a) * 4.6, 103], [Math.cos(a) * 0.55, Math.sin(a) * 0.55, 1], 15, 3, CUT, { sides: 6, waist: 0.4, edges: false, seed: 532 + i });
@@ -280,6 +292,8 @@ function frostWand(K) {
     const ang = a * 2.094 + 1.1;
     horn(c, curve((t) => [Math.cos(ang) * (2.5 + Math.sin(t * 2.5) * 4), Math.sin(ang) * (2.5 + Math.sin(t * 2.5) * 4), 22 + t * 14], 16), 1.6, 0.4, CLAW, { ridges: 3 });
   }
+  for (const z of [6, 18, 24]) K.ringAt(c, z, 3.1, P.trim, 1);
+  for (const s of [-1, 1]) crystal(c, [s * 5, 0, 38], [s * 0.4, 0, 1], 8, 1.8, ICE);
   crystal(c, [0, 0, 44], [0, 0, 1], 16, 4.2, ICE, { sides: 6 });
   for (const [x, y, z] of [[-6, 2, 52], [6, -2, 48], [1, 6, 58]]) crystal(c, [x, y, z], [x * 0.12, y * 0.12, 1], 3, 1.2, ICE);
   return c.done();
@@ -295,12 +309,14 @@ function frostShortbow(K) {
     limb: (a, g) => ({ z: limbZ(a), hw: g ? 3 : a < 0.6 ? 2.4 : 1.8, dz: g ? 4 : 3 }),
     paint: ({ a, x, y, z, grip }) => {
       if (grip) return J(FUR[(Math.abs(y) + x) & 3], x, y, z, 525, 0.05);
+      if (Math.abs(y) % 7 === 0) return P.trim;
+      if (z >= limbZ(a) + 1) return P.ice;
       if (Math.abs(y) % 6 === 0) return J(P.leatherLo, x, y, z, 526, 0.04);
       return J(a > 0.7 ? P.hide : P.leather, x, y, z, 527, 0.05);
     },
     tips: (c, dir, y, z) => horn(c, curve((t) => [0, y + dir * (t * 8), z + 1 + t * 3 + t * t * 4], 10), 2.1, 0.5, CLAW, { ridges: 3 }),
     decor: (c) => {
-      for (const dir of [-1, 1]) for (let k = 9; k <= 27; k += 6) crystal(c, [0, dir * k, limbZ(k / L) + 2], [0, -dir * 0.2, 1], 3.5, 1, ICE);
+      for (const dir of [-1, 1]) for (let k = 9; k <= 27; k += 6) crystal(c, [0, dir * k, limbZ(k / L) + 2], [0, -dir * 0.2, 1], 5.5, 1.6, ICE);
       crystal(c, [0, 0, 4], [0, 0, 1], 3, 1.6, ICE);
     },
     string: { color: P.iceHi, glow: true },
@@ -317,13 +333,15 @@ function frostLongbow(K) {
     limb: (a, g) => ({ z: limbZ(a), hw: g ? 3 : Math.max(1.2, 3.4 * (1 - a) + 0.6), dz: g ? 4 : Math.max(2, Math.round(6 * (1 - a) + 1)) }),
     paint: ({ a, x, y, z, k, dz, grip }) => {
       if (grip) return Math.abs(y) % 4 === 0 ? J(P.leatherLo, x, y, z, 529, 0.04) : J(P.hide, x, y, z, 530, 0.05);
+      if (Math.abs(y) % 11 < 2) return P.trim;
+      if (k === 1) return P.iceDeep;
       if (a < 0.24 && Math.abs(y) % 3 === 0) return J(P.leather, x, y, z, 531, 0.04);
       const col = a > 0.85 ? P.clawTip : mix(P.clawDark, P.claw, Math.min(1, a * 1.6));
       return J(shade(col, k === dz - 1 ? 1.08 : k === 0 ? 0.86 : 1), x, y, z, 532, 0.03);
     },
     decor: (c) => {
       for (const dir of [-1, 1]) {
-        for (let k = 10; k <= 30; k += 5) crystal(c, [0, dir * k, limbZ(k / L) - 3], [0, dir * 0.3, -1], 3, 1, ICE);
+        for (let k = 10; k <= 30; k += 5) crystal(c, [0, dir * k, limbZ(k / L) - 3], [0, dir * 0.3, -1], 5, 1.7, ICE);
       }
       crystal(c, [0, 0, 4], [0, 0, 1], 3.4, 1.8, ICE);
       for (const y of [-9, 8]) for (let x = -3; x <= 2; x++) for (let z = -2; z <= 2; z++) c.set(x, y, z, J(FUR[(x + z) & 3], x, y, z, 534, 0.05));
@@ -354,6 +372,9 @@ function frostCrossbow(K) {
         if (y < -1 && Math.abs(x + 0.5) > 2.6) continue;
         c.set(x, y, z, J(Math.abs(x + 0.5) > 3.5 ? P.trim : P.trimLo, x, y, z, 541, 0.04));
       }
+      for (const s of [-1, 1]) for (let i = 0; i < 3; i++) {
+        crystal(c, [s * (7 + i * 5), 0, 61 - i], [s * 0.5, 0, 1], 9 - i, 2.4, ICE);
+      }
       for (const z of [8, 30, 50]) furRing(c, z, 2.4, 4, FUR, 542 + z, 0.8, 0.4);
       crystal(c, [0, 0, -12], [0, 0, -1], 4, 2.2, ICE);
     },
@@ -376,6 +397,8 @@ function frostScythe(K) {
     width: (f) => 13 * (1 - f ** 1.1) + 0.6,
     paint: (p) => (p.u < 0.18 ? J(P.clawDark, p.x, p.y, p.z, 546, 0.04) : ice(p, { core: 0 })),
   });
+  for (let i = 0; i < 4; i++) crystal(c, [4 + i * 3, 0, 93 - i], [1, 0, 0.6 - i * 0.4], 8 - i, 2.6, ICE);
+  for (const z of [81, 89]) K.ringAt(c, z, 4, P.trim, 1);
   rime(c, (x, y, z, col) => z > 80 && x < -4 && col === P.clawDark, [P.furWhite, P.iceHi], { chance: 0.4, seed: 547 });
   return c.done();
 }
