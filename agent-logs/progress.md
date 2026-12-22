@@ -6485,3 +6485,10 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Merged PR #754 as `a5be27b5` after merging main into its branch twice (conflicts only in `agent-logs/progress.md`, both sides kept). On head `e565fe09`: `npm test` 2461/2461 and `npm run build` ok locally; CI test-and-build and verify success. On main: build-and-publish, verify and Supabase Preview success.
 - GitHub Pages `version.json` serves `a5be27b`.
 - Client-only (`src/entities/darkElfModel.js`, `darkRaiders.js`, `pirates.js`; the server imports none of them): no World 1 Render deploy and no edge function deploy needed.
+## 2026-12-22 — Player frame: no third bar for Rangers and Rogues (replaces the Stamina meter of #756)
+- Request: "on hunters that do not use fury we will just get rid of the third bar as there is already a stamina bar at the bottom of the screen above the hotkey buttons."
+- Which classes: Rangers and Rogues (skills paid from stamina; their empty slot 3 casts nothing since #726/#743). Mage and Paladin keep the Fury bar: their empty slot 3 casts Fury once it is full, and hits fill it.
+- Change: `Hud.updateHunter` hides the Fury meter for stamina classes (`hidden`, `.hunter-meter[hidden] { display: none; }`) and stops updating it; the #756 Stamina label, value and green fill are removed. No save change.
+- Test: `tests/skill-onboarding.test.js` (8/8).
+- Verification: `npm run build` ok; `npm test` 2459/2459; `node server/scripts/smoke.mjs` ok. Browser (debug guest): Ranger frame shows Health and Spirit only (Fury meter `display: none`); Mage frame still shows Fury 100 / 100; no page errors.
+- Deploy needs: Pages only.
