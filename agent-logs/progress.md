@@ -6479,3 +6479,9 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - "World 1 production verification" on d04684a2: success.
 - Deploys: none needed. Client only (src/ui/hud.js, src/style.css); no `server/`, shared `src/data` or Supabase edge function changed.
 - Not checked: a real phone, a live World 1 trade, the crypto payment steps in the new layout.
+
+## 2026-12-22 — Release: Sunless Court weapons and armor, seven dark elves refined (#754)
+
+- Merged PR #754 as `a5be27b5` after merging main into its branch twice (conflicts only in `agent-logs/progress.md`, both sides kept). On head `e565fe09`: `npm test` 2461/2461 and `npm run build` ok locally; CI test-and-build and verify success. On main: build-and-publish, verify and Supabase Preview success.
+- GitHub Pages `version.json` serves `a5be27b`.
+- Client-only (`src/entities/darkElfModel.js`, `darkRaiders.js`, `pirates.js`; the server imports none of them): no World 1 Render deploy and no edge function deploy needed.
