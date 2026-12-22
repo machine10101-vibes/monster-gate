@@ -151,6 +151,15 @@ export const INSTANCE_THEMES = {
     wallRate: 0.2, clutterRate: 0.03, hoard: false,
     motes: { style: DRIFT, color: 0xffd98a, density: 0.2, size: 0.09, span: 4, speed: 0.25, additive: true },
   },
+  sunlesscourt: {
+    sigil: { r: 3.4, color: 0xb06aff },
+    // The columns, the wells and the throne are the Court's own: only the foot of its walls is dressed here.
+    rock: [0x16141f, 0x4a4660],
+    wall: ['crystal:0xb06aff', 'stalag', 'crystal:0x6a4ad8', 'candles'],
+    clutter: ['pebbles', 'candles'],
+    wallRate: 0.14, clutterRate: 0.012, hoard: false,
+    motes: { style: RISE, color: 0xc9a2ff, density: 0.22, size: 0.08, span: 6, speed: 0.2, additive: true },
+  },
   deeps: {
     life: [['bat', 16]],
     rock: [0x2a2a30, 0x6c6c78],

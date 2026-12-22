@@ -24,6 +24,7 @@ import { QUAGMAW_DEN } from './quagmawDen.js';
 import { GRIMTHRESH_DEN } from './grimthreshDen.js';
 import { SOBEKAR_DEN } from './sobekarDen.js';
 import { PIRATE_COVE } from './pirateCove.js';
+import { SUNLESS_COURT } from './sunlessCourt.js';
 import { PORTALS } from './portals.js';
 
 export const placeSlug = (name) => String(name).toLowerCase().replace(/^the\s+/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -65,6 +66,8 @@ add('primevalbasin', SOBEKAR_DEN.hall.x, SOBEKAR_DEN.hall.z, SOBEKAR_DEN.hall.r,
 add('basin-door', SOBEKAR_DEN.outer.landing.x, SOBEKAR_DEN.outer.landing.z, 12, 'The Primeval Basin door');
 add('blacktidecove', PIRATE_COVE.hall.x, PIRATE_COVE.hall.z, PIRATE_COVE.hall.r, 'Blacktide Cove');
 add('cove-door', PIRATE_COVE.outer.landing.x, PIRATE_COVE.outer.landing.z, 12, 'The Blacktide Cove door');
+add('sunlesscourt', SUNLESS_COURT.hall.x, SUNLESS_COURT.hall.z, SUNLESS_COURT.hall.r, 'The Sunless Court');
+add('court-door', SUNLESS_COURT.outer.landing.x, SUNLESS_COURT.outer.landing.z, 12, 'The Drowned Stair');
 add('darksycle-door', 96, 188, 12, 'The Darksycle cave mouth');
 /* The six Monster Gate barrows of the Falenstine Marches: each quest's visit is the boss hall. */
 for (const [id, den, name] of [

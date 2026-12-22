@@ -334,7 +334,7 @@ test('pirates show their strokes on World 1: the server states map to the cuts e
   assert.equal(marks[0][0], 'line');
   assert.equal(marks[0][1], FEL_BOLT.width);
   assert.ok(marks[0][2] >= FEL_BOLT.reach, 'the mark runs as far as the ball does');
-  assert.match(src('../server/world.js'), /const bolt = monster\.type === 'orcwarlock' \|\| monster\.type === 'gunner';/);
+  assert.match(src('../server/world.js'), /const bolt = monster\.type === 'orcwarlock' \|\| monster\.type === 'gunner' \|\| /);
   const mon = src('../src/entities/monsters.js');
   assert.match(mon, /FAMILY_BY_TYPE\.get\(this\.type\)\?\.serverState\?\.\(this, next\);/, 'a family may show a server state its own way');
 });

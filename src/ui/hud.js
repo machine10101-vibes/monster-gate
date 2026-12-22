@@ -149,6 +149,12 @@ function caveMapLabels(cave) {
       { name: 'Blacktide Cove', x: cave.origin.x + cave.w / 2, z: cave.origin.z + cave.d * 0.9, city: true },
     ];
   }
+  if (cave.kind === 'sunlesscourt') {
+    return [
+      { name: 'Prince Noctyr, the Dark Prince', x: cave.nest.x, z: cave.nest.z - 3 },
+      { name: 'The Sunless Court', x: cave.origin.x + cave.w / 2, z: cave.origin.z + cave.d * 0.9, city: true },
+    ];
+  }
   if (cave.kind === 'budge') {
     return [
       { name: 'Giant Budge Dragon', x: cave.nest.x, z: cave.nest.z - 3 },

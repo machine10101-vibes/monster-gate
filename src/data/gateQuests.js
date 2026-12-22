@@ -617,4 +617,101 @@ export const GATE_QUESTS = [
       },
     ],
   },
+  {
+    id: 'sunlesscourt',
+    line: 'gate',
+    giverNpc: 'guild',
+    level: 75,
+    size: 4,
+    name: 'The Dark Prince',
+    series: 'The Drowned Stair',
+    kind: 'quest',
+    points: 6,
+    giver: 'Mira',
+    requires: [],
+    minLevel: 65,
+    blurb: 'There is a hole in the sea off Vinecrest. A stair goes down into it between walls of standing water, and at the bottom, under the water line, is a gate to the court of the dark elves.',
+    opening:
+      'The boats that fish off Vinecrest came back early and would not go out again. In the bay at the north-west corner the sea has drawn back from a stair, and stands round it like glass. The stair goes down. Nobody who lives up here built it.',
+    steps: [
+      {
+        id: 'sunlesscourt-ask',
+        kind: 'talk',
+        npc: 'guild',
+        objective: 'Speak with Mira about the hole in the sea off Vinecrest',
+        lines: [
+          'Go north through Fernreach to Vinecrest and follow the shore to the bay at its north-west corner. You will see the wards before you see the stair: tall black spines standing out of the sea with a violet light at the tip of each.',
+          'Between them the sea is held back. A stair goes down west through the beach to a round floor on the sea bed, with the water standing in a wall all round it. The gate is at the bottom, and all of it is below the water line.',
+          'It lets out in the Sunless Court. The dark elves went under the sea rather than live under the sun, and they took their court with them.',
+          'Three halls, one after another: the Drowned Gallery, the Moonless Cloister and the Hall of Veils. A veil of shadow hangs across the way out of each, and it stands for as long as one of that hall\'s guard does.',
+          'Put down every elf in the hall and it falls. They return together after a while, so do not dawdle once it is down.',
+          'Sunless Blades, in midnight coats with white hair. They are quick, and the cut comes from the side. Behind them, Hexers in plum hoods who will not come to you: when one marks a line on the floor, get off it.',
+          'The last hall is held by Vael, the Shadowguard, the captain of the Prince\'s guard. Half as tall again as the rest, in black, with a crest on the helm. The last veil is Vael\'s.',
+          'Beyond it is the throne, and Prince Noctyr. The Dark Prince.',
+          'He rends in front of him and he sweeps a crescent right round him. Stand off and he throws a lance of shadow down a lane, or steps through the dark the length of the hall. When he lifts the black sun over his head, get in close or get right out: the eclipse comes down in a ring.',
+          'Hurt him enough and the sun goes out. Night falls on the ground round him. Do not be standing there. Bring him down, and bring back what his court were carrying.',
+        ],
+        journal:
+          'Mira says the sea has parted off Vinecrest, in the bay at its north-west corner. A stair goes down between walls of water to a Monster Gate below the water line. Beyond it is the Sunless Court of the dark elves: three halls of Sunless Blades and Hexers, each shut by a veil that falls only when its guard does. Vael, the Shadowguard, holds the last hall, and Prince Noctyr, the Dark Prince, holds the throne.',
+      },
+      {
+        id: 'sunlesscourt-stair',
+        kind: 'visit',
+        spot: 'court-door',
+        radius: 12,
+        objective: 'Go down the Drowned Stair to the gate under the sea',
+        journal:
+          'The wards stand out of the bay like black thorns, each with a violet light at its tip, and between them the sea simply stops. I went down the stair with the water standing over my head on both sides, fish moving in it like birds behind glass. The floor at the bottom is dry flagstone, and the gate stands on it with its whole height under the sea.',
+      },
+      {
+        id: 'sunlesscourt-guard',
+        kind: 'kill',
+        types: ['darkelfblade', 'darkelfhexer'],
+        count: 10,
+        objective: 'Slay 10 Sunless Blades or Hexers',
+        journal:
+          'The Blades have ash-grey skin, white hair and eyes that burn violet, and they do not speak. When one draws the blade back across the chest the cut comes from the side: I stepped away, not back. The Hexers stand behind them with a knot of shadow in the open hand, mark a line on the floor, and throw it down the line.',
+      },
+      {
+        id: 'sunlesscourt-vael',
+        kind: 'kill',
+        types: ['shadowguard'],
+        count: 1,
+        objective: 'Defeat Vael, the Shadowguard, in the Hall of Veils',
+        journal:
+          'Vael stood in the middle of the Hall of Veils under the banners of the black sun, with four Blades and two Hexers. The captain does not hurry. The sabre comes straight down from over the helm, and it is as long as I am. When all seven were down the last veil thinned and fell, and I could see the throne.',
+      },
+      {
+        id: 'sunlesscourt-throne',
+        kind: 'visit',
+        spot: 'sunlesscourt',
+        radius: 34,
+        objective: 'Pass the last veil and enter the throne hall',
+        journal:
+          'The throne hall is round and higher than the rest, and the floor moves with a cold light that comes down through the sea above it. A black sun is set in the flagstones in the middle, ringed in violet. The throne stands on a dais at the far end, between two cold fires, and he was standing in front of it.',
+      },
+      {
+        id: 'sunlesscourt-prince',
+        kind: 'kill',
+        types: ['darkprince'],
+        count: 1,
+        objective: 'Defeat Prince Noctyr, the Dark Prince',
+        journal:
+          'He is taller than any of his guard, crowned in silver spines, with a blade that has no shine in it and a black sun turning over his other hand. I kept off the marks on the floor: the rend, the crescent, the lance of shadow, the step through the dark, the ring of the eclipse. When the sun went out and night fell round him I was already clear. He went down in front of his own throne.',
+      },
+      {
+        id: 'sunlesscourt-back',
+        kind: 'talk',
+        npc: 'guild',
+        objective: 'Return to Mira',
+        lines: [
+          'The boats went out from Vinecrest this morning. They gave the bay a wide berth, but they went.',
+          'The stair is still there, mind. Those wards are older than the Prince, and they hold the roof of his court up as well as the sea back. He will stand again in front of that throne.',
+          'Keep what his court were carrying. Their silver has never seen the sun and their silk does not let light through. Somebody will find a use for both.',
+        ],
+        journal:
+          'Mira wrote my name on the board beside the Sunless Court gate. The Dark Prince will stand again before his throne. His court carry sunless silver and shadowsilk, and he carries shards of the black sun.',
+      },
+    ],
+  },
 ];

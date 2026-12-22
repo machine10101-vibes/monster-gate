@@ -10,6 +10,7 @@ import { QUAGMAW_DEN } from './quagmawDen.js';
 import { GRIMTHRESH_DEN } from './grimthreshDen.js';
 import { SOBEKAR_DEN } from './sobekarDen.js';
 import { PIRATE_COVE } from './pirateCove.js';
+import { SUNLESS_COURT } from './sunlessCourt.js';
 import { TIDE_DEN } from './tideDen.js';
 import { FALENSTINE_LANDINGS, SHORE_LANDING } from './falenstine.js';
 import { CAS_DENS } from './casindoraDens.js';
@@ -180,6 +181,8 @@ export const DEN_LANDINGS = [
   { id: 'basin-out', x: SOBEKAR_DEN.outer.landing.x, z: SOBEKAR_DEN.outer.landing.z },
   { id: 'cove-in', x: PIRATE_COVE.spawn.x, z: PIRATE_COVE.spawn.z },
   { id: 'cove-out', x: PIRATE_COVE.outer.landing.x, z: PIRATE_COVE.outer.landing.z },
+  { id: 'court-in', x: SUNLESS_COURT.spawn.x, z: SUNLESS_COURT.spawn.z },
+  { id: 'court-out', x: SUNLESS_COURT.outer.landing.x, z: SUNLESS_COURT.outer.landing.z },
   { id: 'tide-in', x: TIDE_DEN.spawn.x, z: TIDE_DEN.spawn.z },
   { id: 'tide-out', x: TIDE_DEN.outer.landing.x, z: TIDE_DEN.outer.landing.z },
   // The royal galleon: the Pirate Shore pier, Falenstine's quay, and the castle doors and stairs.

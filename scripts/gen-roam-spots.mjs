@@ -67,7 +67,7 @@ try {
       clear: (x, z) => !world.resolve({ x, z }, 0.75),
     };
     // The bosses keep to their own arenas; hens have their own walk; dens and rifts are not open ground.
-    const KITS = new Set(['giantbudgedragon', 'varkarn', 'morrowgaunt', 'bellwarden', 'velthra', 'skyrend', 'quagmaw', 'grimthresh', 'sobekar', 'pirateking', 'grandiose']);
+    const KITS = new Set(['giantbudgedragon', 'varkarn', 'morrowgaunt', 'bellwarden', 'velthra', 'skyrend', 'quagmaw', 'grimthresh', 'sobekar', 'pirateking', 'darkprince', 'grandiose']);
     const out = {};
     for (const m of createMonsters()) {
       if (m.passive || KITS.has(m.type) || m.zone === 'cave' || m.zone === 'rift') continue;

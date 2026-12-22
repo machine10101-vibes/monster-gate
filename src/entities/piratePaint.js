@@ -56,6 +56,7 @@ export const C = {
   rust: (x, y, z) => tn(PAL.rust, x, y, z, 73),
 };
 export const DARK = 0x120d0a;
+/** The coil at the belt: hemp rope, unless a variant's tones give it its own (`rope`). */
 const ROPE = [0x7a6130, 0x9a7c3e, 0xb5964f];
 
 export const se = (dx, dz, rx, rz, p = 3.4) => rx > 0 && rz > 0 && Math.abs(dx / rx) ** p + Math.abs(dz / rz) ** p <= 1;
@@ -96,8 +97,8 @@ export function paintTorso(undead) {
     const ax = Math.abs(dx);
     // The coil of rope hung from the belt at the left hip.
     const cr = Math.hypot(dx - coil.x, yo - coil.y);
-    if (Math.hypot(cr - coil.R, dz - coil.z) < coil.r) return ROPE[Math.floor(((Math.atan2(yo - coil.y, dx - coil.x) + Math.PI) / (Math.PI * 2)) * 16) % 2 ? 0 : cr > coil.R ? 2 : 1];
-    if (Math.hypot(cr - coil.R + 1.5, dz - coil.z + 0.9) < 0.75 && yo < coil.y + 1) return ROPE[cr > coil.R - 1.5 ? 1 : 0];
+    if (Math.hypot(cr - coil.R, dz - coil.z) < coil.r) return (PAL.rope || ROPE)[Math.floor(((Math.atan2(yo - coil.y, dx - coil.x) + Math.PI) / (Math.PI * 2)) * 16) % 2 ? 0 : cr > coil.R ? 2 : 1];
+    if (Math.hypot(cr - coil.R + 1.5, dz - coil.z + 0.9) < 0.75 && yo < coil.y + 1) return (PAL.rope || ROPE)[cr > coil.R - 1.5 ? 1 : 0];
     if (Math.abs(dx - coil.x) < 0.8 && yo > coil.y + coil.R - 0.8 && yo < 3 && dz > coil.z - 1.6 && dz < coil.z + 0.9) return C.leatherDark(x, y, z);
 
     const front = dz > 0;

@@ -5,6 +5,8 @@ import { buildPirate, buildCursedPirate, HIP_Y } from './pirates.js';
 import { buildCorsair, buildDrownedPirate, buildGunner, buildFirstMate } from './pirateKingModel.js';
 import { FEL_BOLT, felBoltMs } from '../data/orcWarband.js';
 import { GUNNER_SHOT } from '../data/pirateKing.js';
+import { buildDarkBlade, buildDarkHexer, buildShadowguard } from './darkElfModel.js';
+import { HEX_BOLT, NOCT } from '../data/darkPrince.js';
 import { monsterDice, monsterEvents } from './monsterDice.js';
 
 /**
@@ -25,6 +27,9 @@ import { monsterDice, monsterEvents } from './monsterDice.js';
  * Blacktide Gunner (flintlock pistol)
  *   Pistol Shot    stands off, levels the pistol down a marked line, and fires; a step off the line dodges the ball
  *
+ * The dark elves of the Sunless Court fight on the same rig: the Sunless Blade as a corsair, the Shadowguard as
+ * the First Mate, and the Sunless Hexer as a gunner whose shot is a bolt of shadow thrown from the left hand.
+ *
  * Solo, `think` runs them. On World 1 the server runs them and sends `windup` and `attack`, which
  * src/entities/serverAnim.js turns into one of the attacks above; `serverState` then shows the stroke.
  */
@@ -33,7 +38,12 @@ const GHOST = [0x6aff9a, 0xb8ffd0, 0x3ad87a];
 const DEEP = [0x6ae8ff, 0xb8f4ff, 0x3ab8d8];
 const BONES = [0xd9cfb4, 0xe6dcc2, 0xa09474, 0x6aff9a];
 
-export const TYPES = new Set(['pirate', 'cursedpirate', 'corsair', 'drownedpirate', 'gunner', 'firstmate']);
+export const TYPES = new Set(['pirate', 'cursedpirate', 'corsair', 'drownedpirate', 'gunner', 'firstmate', 'darkelfblade', 'darkelfhexer', 'shadowguard']);
+/** Those who stand off and shoot down a marked line: the gunner's pistol, the hexer's bolt of shadow. */
+const SHOOTERS = new Set(['gunner', 'darkelfhexer']);
+/** The dark elves: their steel leaves violet light, not gold. */
+const ELVES = new Set(['darkelfblade', 'darkelfhexer', 'shadowguard']);
+const arcTint = (m, color) => (ELVES.has(m.type) ? { color: NOCT.violet, hot: NOCT.violetHi } : { color, hot: 0xffffff });
 
 export const DEFS = {
   pirate: { name: 'Pirate', hp: 70, radius: 0.6, speed: 3.0, dmg: 4, gold: [20, 40], aggro: 14, build: buildPirate },
@@ -42,6 +52,9 @@ export const DEFS = {
   drownedpirate: { name: 'Drowned Deckhand', hp: 520, radius: 0.66, speed: 3.3, dmg: 7, gold: [110, 160], aggro: 15, build: buildDrownedPirate },
   gunner: { name: 'Blacktide Gunner', hp: 360, radius: 0.63, speed: 3.3, dmg: 7, gold: [100, 150], aggro: 16, build: buildGunner },
   firstmate: { name: 'First Mate Ironjaw', hp: 1500, radius: 0.85, speed: 3.4, dmg: 10, gold: [400, 600], aggro: 17, build: buildFirstMate },
+  darkelfblade: { name: 'Sunless Blade', hp: 480, radius: 0.65, speed: 3.7, dmg: 7, gold: [100, 150], aggro: 15, build: buildDarkBlade },
+  darkelfhexer: { name: 'Sunless Hexer', hp: 390, radius: 0.63, speed: 3.3, dmg: 8, gold: [110, 160], aggro: 16, build: buildDarkHexer },
+  shadowguard: { name: 'Vael, the Shadowguard', hp: 1700, radius: 0.85, speed: 3.5, dmg: 11, gold: [450, 650], aggro: 17, build: buildShadowguard },
 };
 
 export const FX = {
@@ -80,6 +93,9 @@ export const FX = {
 FX.corsair = { ...FX.pirate, spark: [0xffe0c0, 0xff6a4a, 0xffffff], burst: [0x2c2c36, 0xc21f27, 0xffffff], death: [0x24242c, 0xc21f27, 0x967a42, 0xffffff], tele: 0xff5a3a, plateY: 2.25 };
 FX.gunner = { ...FX.pirate, spark: [0xfff0c0, 0xffb040, 0xffffff], burst: [0x4e515a, 0xdcae2c, 0xffffff], death: [0x44464e, 0xdcae2c, 0xa88838, 0xffffff], tele: 0xffb040, plateY: 2.2 };
 FX.firstmate = { ...FX.pirate, spark: [0xe6f0ff, 0x8ab4e0, 0xffffff], burst: [0x1d3d5c, 0xc0c8d2, 0xffffff], death: [0x17324c, 0xa8b0ba, 0xe6e6ea, 0xffffff], tele: 0xff5a3a, plateY: 2.95, heavy: true };
+FX.darkelfblade = { ...FX.pirate, spark: [0xf0e4ff, 0xb06aff, 0xffffff], burst: [0x2a2246, 0x7e34cc, 0xffffff], death: [0x221b3a, 0x7e34cc, 0xbcc2d6, 0xffffff], tele: 0xb06aff, plateY: 2.3 };
+FX.darkelfhexer = { ...FX.pirate, spark: [0xf0e4ff, 0xb06aff, 0xffffff], burst: [0x421c5e, 0xb06aff, 0xffffff], death: [0x381650, 0xb06aff, 0xccd0e2, 0xffffff], tele: 0xb06aff, plateY: 2.45 };
+FX.shadowguard = { ...FX.pirate, spark: [0xf0e4ff, 0x9c6aff, 0xffffff], burst: [0x1d1a26, 0x989eb0, 0xffffff], death: [0x17151e, 0x989eb0, 0xb06aff, 0xffffff], tele: 0xb06aff, plateY: 3.2, heavy: true };
 FX.drownedpirate = {
   ...FX.cursedpirate,
   spark: [0xd0f6ff, 0x6ae8ff, 0xffffff],
@@ -304,7 +320,7 @@ function pirateThink(m, dt, c) {
       mvx = (nx * back - nz * m.orbitDir * 0.55) * speed;
       mvz = (nz * back + nx * m.orbitDir * 0.55) * speed;
     }
-    if (m.type === 'gunner') {
+    if (SHOOTERS.has(m.type)) {
       // The gunner keeps pistol range: it closes to it, gives ground if the hunter crowds it, and fires when ready.
       const want = dist > FEL_BOLT.reach - 0.5 ? 1 : dist < FEL_BOLT.near ? -0.6 : 0;
       mvx = nx * want * speed;
@@ -397,10 +413,20 @@ function firePistol(m, ax, ay, az, looksOnly) {
     gun.updateWorldMatrix(true, false);
     at.set(0, 17 * S, -1.5 * S).applyMatrix4(gun.matrixWorld);
   }
+  const hex = m.type === 'darkelfhexer';
+  // The hexer's bolt leaves the knot of shadow in its hand.
+  if (gun && hex) gun.getWorldPosition(at);
   const dist = Math.hypot(ax - m.x, az - m.z);
   const T = looksOnly ? Math.max(0.12, felBoltMs(dist) / 1000 - (m.t || 0)) : Math.max(0.12, dist / FEL_BOLT.speed);
   const life = looksOnly ? T : T + (FEL_BOLT.carry + 2) / FEL_BOLT.speed;
-  g.spawnProjectile?.({ owner: 'enemy', kind: 'pistolshot', x: at.x, y: at.y, z: at.z, vx: (ax - at.x) / T, vy: (ay - at.y) / T, vz: (az - at.z) / T, dmg: looksOnly ? 0 : m.def.dmg, life, r: 0.3, ...(looksOnly ? { cosmetic: true, pierce: true } : {}) });
+  g.spawnProjectile?.({ owner: 'enemy', kind: hex ? 'hexbolt' : 'pistolshot', x: at.x, y: at.y, z: at.z, vx: (ax - at.x) / T, vy: (ay - at.y) / T, vz: (az - at.z) / T, dmg: looksOnly ? 0 : m.def.dmg, life, r: 0.3, ...(looksOnly ? { cosmetic: true, pierce: true } : {}) });
+  if (hex) {
+    g.vfx?.flash?.(at.x, at.y, at.z, NOCT.violet, 2.4, 0.16);
+    g.fx.burst(at.x, at.y, at.z, [NOCT.violetHi, NOCT.violet, NOCT.violetDeep, NOCT.shadowHi], 12, 5, 0.09, 0.3, 0, 0.6);
+    g.audio.tone(300, 0.3, 'triangle', 0.12, -180);
+    g.audio.tone(70, 0.25, 'sawtooth', 0.07, 30);
+    return;
+  }
   const fx = Math.sin(m.yaw);
   const fz = Math.cos(m.yaw);
   g.vfx?.flash?.(at.x, at.y, at.z, 0xffb040, 2.6, 0.14);
@@ -608,7 +634,8 @@ export function serverState(m, next) {
   // The gunner marks the line it is aiming down for as long as it aims, then fires at the point World 1 aimed at.
   if (next === 'windP' && g) {
     try {
-      m.warn('line', GUNNER_SHOT.markWidth, GUNNER_SHOT.markLength, Math.max(0.1, PISTOL.wind - (m.t || 0)));
+      const mark = m.type === 'darkelfhexer' ? HEX_BOLT : GUNNER_SHOT;
+      m.warn('line', mark.markWidth, mark.markLength, Math.max(0.1, PISTOL.wind - (m.t || 0)));
     } catch { /* a screen with no effects yet */ }
     return;
   }
@@ -627,11 +654,11 @@ export function serverState(m, next) {
   const k = m.baseScale || 1;
   try {
     if (next === 'strikeO') {
-      g.vfx.slashArc(m.x + s * 0.3, m.y + 1.5 * k, m.z + c * 0.3, m.yaw, { radius: 2.3 * k, thick: 1.15, sweep: 2.4, color: 0xffe2a0, hot: 0xffffff, tilt: 1.45, life: 0.26, sweepT: 0.12, tail: 0.9 });
+      g.vfx.slashArc(m.x + s * 0.3, m.y + 1.5 * k, m.z + c * 0.3, m.yaw, { radius: 2.3 * k, thick: 1.15, sweep: 2.4, ...arcTint(m, 0xffe2a0), tilt: 1.45, life: 0.26, sweepT: 0.12, tail: 0.9 });
       g.fx.dust(m.x + s * 2.0, m.y, m.z + c * 2.0, 4, 1.4, 0xd9c9a0);
       g.audio.tone(170, 0.2, 'square', 0.1, -110);
     } else if (next === 'strikeS') {
-      g.vfx.slashArc(m.x + s * 0.2, m.y + 1.1 * k, m.z + c * 0.2, m.yaw, { radius: 2.5 * k, thick: 1.0, sweep: 2.5, color: 0xe6f0ff, hot: 0xffffff, tilt: 0.12, flip: -1, life: 0.22, sweepT: 0.1, tail: 0.9 });
+      g.vfx.slashArc(m.x + s * 0.2, m.y + 1.1 * k, m.z + c * 0.2, m.yaw, { radius: 2.5 * k, thick: 1.0, sweep: 2.5, ...arcTint(m, 0xe6f0ff), tilt: 0.12, flip: -1, life: 0.22, sweepT: 0.1, tail: 0.9 });
       g.audio.tone(240, 0.16, 'square', 0.09, -140);
     } else if (next === 'strikeC1') {
       g.vfx.slashArc(m.x + s * 0.3, m.y + 1.4 * k, m.z + c * 0.3, m.yaw, { radius: 2.7 * k, thick: 1.4, sweep: 2.8, color: glowOf(m), hot: 0xd8ffe0, tilt: 0.75, life: 0.32, sweepT: 0.14, tail: 0.95 });
@@ -864,7 +891,10 @@ export function animate(m, dt, ctx) {
       m.model.mat.emissive.setRGB(0.03, deep ? k * 0.7 : k, deep ? k : 0.06);
     }
   } else if (st.startsWith('wind') && m.flash <= 0) {
-    m.model.mat.emissive.setRGB(0.17 + Math.sin(t * 30) * 0.06, 0.1, 0.0);
+    // A pirate's windup shows warm; a dark elf's shows violet.
+    const k = 0.17 + Math.sin(t * 30) * 0.06;
+    if (ELVES.has(m.type)) m.model.mat.emissive.setRGB(k * 0.62, k * 0.2, k);
+    else m.model.mat.emissive.setRGB(k, 0.1, 0.0);
   }
 
   const bob = Math.abs(Math.sin(c)) * (undead ? 0.03 : 0.04) * gait;

@@ -136,10 +136,13 @@ export const MATERIALS = {
   sobekclaw: { name: 'Hooked Thumb Claw', desc: 'The great black claw from Sobekar\'s thumb, hooked like a gaff and as long as a short sword. He hauled fish as big as boats out of the river with it.' },
   sickleclaw: { name: 'Sickle Claw', desc: 'The raised killing claw from a Sickleclaw Raptor\'s second toe, a dark crescent with a pale edge. It never touched the ground, so it never dulled.' },
   sicklequill: { name: 'Barred Quill', desc: 'A stiff russet feather barred in black from a Sickleclaw Raptor\'s arm, tipped cream. A few teal crest feathers come away in the same handful.' },
+  moonsilver: { name: 'Sunless Silver', desc: 'A cloak clasp of the dark elves\' pale silver, worked into a crescent moon with a violet stone in its hollow. It has never been in daylight, and it is cold to hold.' },
+  shadowsilk: { name: 'Shadowsilk', desc: 'A folded length of black cloth from a hexer\'s robe, lighter than it looks and edged in violet. Hold it up to a lamp and the light does not come through.' },
+  eclipseshard: { name: 'Eclipse Shard', desc: 'A splinter of the black sun the Dark Prince wore on his brow: glass with no shine in it at all, and a thin violet fire running round its edge that does not go out.' },
   wolffang: { name: 'Timberfang Fang', desc: 'A long cream fang, yellowed at the root. Packs leave these in the bark of trees they have marked.' },
 };
 
-export const MATERIAL_ORDER = ['budgescale', 'budgefang', 'budgeclaw', 'budgehorn', 'budgehide', 'budgemembrane', 'giantbudgehorn', 'duskscale', 'duskclaw', 'scythehorn', 'gloommembrane', 'duskhide', 'gloomcore', 'cinderscale', 'lavavein', 'ashmembrane', 'obsidianclaw', 'spirehorn', 'hearthcore', 'cinderhide', 'tidescale', 'abyssalhide', 'finmembrane', 'coralclaw', 'crownspike', 'abyssalpearl', 'rimefur', 'yetihide', 'glacierclaw', 'yetifang', 'frostshard', 'frostheart', 'tigerskin', 'tigerclaw', 'raptorskin', 'raptorclaw', 'scimitar', 'pirategold', 'piratebone', 'sandspine', 'wormplate', 'scorpchitin', 'scorpsting', 'rexhide', 'rexfang', 'rexclaw', 'rexbone', 'sobekhide', 'sobekfang', 'sobekspine', 'sobeksail', 'sobekclaw', 'sicklequill', 'sickleclaw', 'crochide', 'croctooth', 'crocscute', 'crocamber', 'wolfpelt', 'wolffang', 'bearpelt', 'bearclaw', 'demonclaw', 'demonfang', 'greaterhorn', 'hellshackle', 'ironhideplate', 'colossusfur', 'varkarntusk', 'rubyfacet', 'veincrystal', 'beetleshell', 'beetletusk', 'morrowantler', 'gravebone', 'peathide', 'barrowbronze', 'shroudcloth', 'gravelight', 'houndfang', 'gloamchain', 'coralplate', 'belfrystone', 'bellclaw', 'bellbronze', 'tidelight', 'scuttlershell', 'brinegland', 'briarbark', 'blackthorn', 'queenwing', 'crimsonbloom', 'heartsap', 'thornlingcane', 'thornlingseed', 'tempesthide', 'stormplume', 'skyrtalon', 'stormquill', 'stormeye', 'fledgedown', 'staticpin', 'quaghide', 'quagfang', 'quagreed', 'quaglantern', 'quagwisp', 'boglingclay', 'boglinglure', 'grimwicker', 'grimiron', 'grimrag', 'grimplume', 'grimember', 'grimsheaf', 'grimsack', 'holydust', 'demonash'];
+export const MATERIAL_ORDER = ['budgescale', 'budgefang', 'budgeclaw', 'budgehorn', 'budgehide', 'budgemembrane', 'giantbudgehorn', 'duskscale', 'duskclaw', 'scythehorn', 'gloommembrane', 'duskhide', 'gloomcore', 'cinderscale', 'lavavein', 'ashmembrane', 'obsidianclaw', 'spirehorn', 'hearthcore', 'cinderhide', 'tidescale', 'abyssalhide', 'finmembrane', 'coralclaw', 'crownspike', 'abyssalpearl', 'rimefur', 'yetihide', 'glacierclaw', 'yetifang', 'frostshard', 'frostheart', 'tigerskin', 'tigerclaw', 'raptorskin', 'raptorclaw', 'scimitar', 'pirategold', 'piratebone', 'sandspine', 'wormplate', 'scorpchitin', 'scorpsting', 'rexhide', 'rexfang', 'rexclaw', 'rexbone', 'sobekhide', 'sobekfang', 'sobekspine', 'sobeksail', 'sobekclaw', 'sicklequill', 'sickleclaw', 'crochide', 'croctooth', 'crocscute', 'crocamber', 'wolfpelt', 'wolffang', 'bearpelt', 'bearclaw', 'demonclaw', 'demonfang', 'greaterhorn', 'hellshackle', 'ironhideplate', 'colossusfur', 'varkarntusk', 'rubyfacet', 'veincrystal', 'beetleshell', 'beetletusk', 'morrowantler', 'gravebone', 'peathide', 'barrowbronze', 'shroudcloth', 'gravelight', 'houndfang', 'gloamchain', 'coralplate', 'belfrystone', 'bellclaw', 'bellbronze', 'tidelight', 'scuttlershell', 'brinegland', 'briarbark', 'blackthorn', 'queenwing', 'crimsonbloom', 'heartsap', 'thornlingcane', 'thornlingseed', 'tempesthide', 'stormplume', 'skyrtalon', 'stormquill', 'stormeye', 'fledgedown', 'staticpin', 'quaghide', 'quagfang', 'quagreed', 'quaglantern', 'quagwisp', 'boglingclay', 'boglinglure', 'grimwicker', 'grimiron', 'grimrag', 'grimplume', 'grimember', 'grimsheaf', 'grimsack', 'holydust', 'demonash', 'moonsilver', 'shadowsilk', 'eclipseshard'];
 
 /** chance is 0..1 per kill, qty is [min, max]. */
 export const DROPS = {
@@ -428,6 +431,25 @@ export const DROPS = {
     { id: 'scimitar', chance: 1, qty: [3, 5], rate: 'Common' },
     { id: 'piratebone', chance: 0.8, qty: [6, 10], rate: 'Common' },
   ],
+  // The dark elves of the Sunless Court carry their own silver and silk, and their Prince wears the black sun.
+  darkelfblade: [
+    { id: 'moonsilver', chance: 0.9, qty: [1, 3], rate: 'Common' },
+    { id: 'shadowsilk', chance: 0.35, qty: [1, 1], rate: 'Uncommon' },
+  ],
+  darkelfhexer: [
+    { id: 'shadowsilk', chance: 0.9, qty: [1, 3], rate: 'Common' },
+    { id: 'moonsilver', chance: 0.4, qty: [1, 2], rate: 'Uncommon' },
+  ],
+  shadowguard: [
+    { id: 'moonsilver', chance: 1, qty: [5, 8], rate: 'Common' },
+    { id: 'shadowsilk', chance: 1, qty: [3, 5], rate: 'Common' },
+    { id: 'eclipseshard', chance: 0.25, qty: [1, 1], rate: 'Rare' },
+  ],
+  darkprince: [
+    { id: 'moonsilver', chance: 1, qty: [10, 16], rate: 'Common' },
+    { id: 'shadowsilk', chance: 1, qty: [8, 12], rate: 'Common' },
+    { id: 'eclipseshard', chance: 1, qty: [1, 2], rate: 'Uncommon' },
+  ],
 };
 
 /** Every monster leaves bones, which the hunter can bury to train Spirit (see GOODS.bones). */
@@ -661,6 +683,24 @@ export const MONSTERS = [
     id: 'pirateking', name: 'Captain Blacktide, the Pirate King', level: 140, temper: 'Tyrannical', style: 'Duelist', habitat: 'The deck of the Sovereign Tide, wrecked in the grotto at the far end of Blacktide Cove under Blacktide Rock',
     desc: 'A head and a half taller than any of his crew, in a crimson greatcoat heavy with gold: a great black beard in two braids, a tall red plume in his tricorn, gold epaulettes, a tattered black cape, a cutlass as long as a hunter in his right hand and a brass blunderbuss in his left. He holds the deck of his wrecked flagship and does not leave it. He cleaves, whirls the cutlass in a full circle, fires the blunderbuss down a long line, crosses the deck in a single boarding lunge, and touches off a ring of powder around himself that is safe only close in. Wounded past half, the black tide rises: everything comes faster and he calls a wave across the deck.',
     lore: 'Every pirate on the shore above pays a share to a captain none of them has seen in years. The Sovereign Tide went onto the rocks in a storm with half the gold of the southern sea in her hold, and the cave took her in whole. Blacktide went down with her and came up again, and has sat on her deck ever since with his crew around him, the living ones in the tunnels and the drowned ones in the shallows. The guild found the gate on the beach by following the pirates who carry his share down.',
+  },
+  {
+    id: 'darkelfblade', name: 'Sunless Blade', level: 68, temper: 'Disdainful', style: 'Melee', habitat: 'The Sunless Court, under the sea off Vinecrest, reached by the monster gate at the foot of the Drowned Stair in the bay at Vinecrest\'s north-west corner',
+    desc: 'A dark elf of the Court\'s guard: ash-grey skin, long white hair, eyes that burn violet, a midnight coat edged in silver and a pale curved blade. Sunless Blades are quicker than the corsairs of Blacktide Cove and cut across from the side. They hold the three halls on the way to the throne, four and five to a hall.',
+  },
+  {
+    id: 'darkelfhexer', name: 'Sunless Hexer', level: 70, temper: 'Cold', style: 'Ranged', habitat: 'The back of each hall of the Sunless Court',
+    desc: 'A dark elf in plum robes under a deep hood, with a knot of shadow turning over the open left hand and no blade at all. Hexers stand behind the Blades and will not close: they mark a line on the floor and throw a bolt of shadow down it. A step off the line and it goes past.',
+  },
+  {
+    id: 'shadowguard', name: 'Vael, the Shadowguard', level: 105, temper: 'Unyielding', style: 'Melee', habitat: 'The Hall of Veils, the last hall before the throne of the Sunless Court',
+    desc: 'The captain of the Prince\'s guard, half as tall again as the Blades: black plate-cloth edged in dull silver, a crested helm with a violet plume, a spiked pauldron on the sword shoulder and a sabre to match. Vael stands in the middle of the Hall of Veils with four Blades and two Hexers, and the last veil holds while any of them do.',
+    lore: 'Vael has stood between the Prince and every door for longer than the Court has been under the sea. The Blades say the captain has not sat down since the day the wards went up, and none of them has ever been seen to check.',
+  },
+  {
+    id: 'darkprince', name: 'Prince Noctyr, the Dark Prince', level: 160, temper: 'Imperious', style: 'Duelist', habitat: 'The Sunless Throne, at the far end of the Sunless Court under the sea off Vinecrest',
+    desc: 'A head and a half taller than his guard, in black velvet shot with royal violet and bright silver: skin paler than the rest of his court, white hair to the waist, a crown of silver spines with a black sun on the brow, a long cape, a night-black blade with a violet edge in his right hand and a black sun turning over his left. He holds the ring before his throne and does not leave it. He rends in front of him, sweeps a crescent right round him, throws a lance of shadow down a long line, steps through the dark the length of the hall, and calls an eclipse round himself that is safe only close in. Wounded past half, the sun goes out: everything comes faster and night falls on the ring round him.',
+    lore: 'The dark elves of Noreldin went under the sea rather than live under the sun, and took their court with them: the wards that part the water at Vinecrest are the same ones that hold the roof of it up. Noctyr was a prince when they went down and has been one ever since, because his father has not been seen and nobody at court will say the other word. The guild found the stair when the fishing boats off Vinecrest began to report a hole in the sea.',
   },
 ];
 
