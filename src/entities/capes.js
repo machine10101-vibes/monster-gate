@@ -54,9 +54,18 @@ export function capeVoxels(ctx, id) {
       }
       if (style === 'hide' && !edge) {
         // Squares of thick hide, each its own shade, stitched edge to edge with pale sinew.
-        const sq = hash3(Math.floor((x + 40) / 9), Math.floor(d / 11), 0, 42);
-        const seam = ((x % 9) + 9) % 9 === 4 || d % 11 === 5;
-        col = seam ? ((x + d) % 3 === 0 ? J(0xe8dcc0, x, y, 0, 43, 0.03) : J(shade(main, 0.6), x, y, 0, 44, 0.04)) : J(shade(main, 0.82 + sq * 0.36), x, y, 0, 45, 0.05);
+        // Each square is lit along its top, where it laps over the one above, and shadowed along its foot; the
+        // upright seams are laced with a ladder of sinew and the odd square carries a scar.
+        const u = (((x - 4) % 9) + 9) % 9, v = (((d - 5) % 11) + 11) % 11;
+        const sq = hash3(Math.floor((x + 40 - 4) / 9), Math.floor((d + 6) / 11), 0, 42);
+        const tone = 0.84 + sq * 0.32;
+        if (v === 0) col = J(shade(main, 0.52), x, y, 0, 44, 0.04);
+        else if (u === 0) col = v % 2 === 0 ? J(0xc0a078, x, y, 0, 43, 0.03) : J(shade(main, 0.55), x, y, 0, 44, 0.04);
+        else if ((u === 1 || u === 8) && v % 2 === 0) col = J(shade(main, tone * 0.78), x, y, 0, 45, 0.03);
+        else if (sq > 0.8 && u + v === 9) col = J(shade(main, tone * 0.68), x, y, 0, 45, 0.03);
+        else col = J(shade(main, tone * (v === 1 ? 1.16 : v === 2 ? 1.07 : v === 10 ? 0.8 : v === 9 ? 0.9 : 1)), x, y, 0, 45, 0.035);
+        // A knucklebone toggle swings at the foot of every square.
+        if (u === 4 && d >= hem - 3 && d < hem - 1) col = J(d === hem - 3 ? 0xf6f0dc : 0xb8a888, x, y, 0, 47, 0.02);
       }
       if (style === 'scale' && !edge && ((d + (Math.floor(x / 3) & 1) * 2) % 4 === 0)) col = J(shade(main, 0.72), x, y, 0, 13);
       if (style === 'ember' && !edge && Math.abs(Math.sin(x * 0.45 + d * 0.21) + Math.sin(d * 0.13 - x * 0.2)) < 0.08) {
@@ -116,6 +125,16 @@ export function capeVoxels(ctx, id) {
   if (style === 'hide') {
     // The eye burned into the back has a slit for a pupil, and a copper-banded tusk pins the collar at each shoulder.
     for (let dy = -2; dy <= 2; dy++) c.set(0, -18 + dy, -1 - 3 - 1, 0x2a1408);
+    // Lashes of ochre are painted round it, and a ring of copper nails holds the brand to the hide.
+    const half = Math.round(TOP + (BOT - TOP) * Math.pow(18 / LEN, 0.8));
+    const face = (x, d) => -1 - Math.round((1 - (x / Math.round(TOP + (BOT - TOP) * Math.pow(d / LEN, 0.8))) ** 2) * 3) - Math.round(Math.sin(x * 0.7) * (0.4 + (d / LEN) * 1.2));
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      for (const r of i % 3 === 0 ? [6, 7, 8, 9] : [6, 7]) {
+        const x = Math.round(Math.cos(a) * r), d = 18 - Math.round(Math.sin(a) * r);
+        if (Math.abs(x) < half - 1) c.set(x, -d, face(x, d) - 1, r === 9 ? 0xf0a060 : J(hash3(x, d, 0, 48) < 0.3 ? 0x8a4424 : 0xd8741a, x, d, 0, 49, 0.03));
+      }
+    }
     for (const s of [-1, 1]) for (let i = 0; i < 12; i++) {
       const t = i / 11, r = t < 0.5 ? 1 : 0;
       const x = s * (TOP - 1 + Math.sin(t * Math.PI) * 3), y = 1 - i, z = -3 - Math.round(Math.sin(t * Math.PI) * 2);

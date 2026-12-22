@@ -1189,10 +1189,159 @@ ART.grimthreshlantern = [
 const CYC_ICON = { q: 'X', l: 'X', g: 'a', G: 'Q', v: 'b', V: 'B', m: 'y', n: 'O', y: 'U', b: 'b', e: 'y', E: 'O', t: 'X', h: 'h', o: 'y', O: 'O' };
 // The Emberdeep: black basalt crust, the orange of molten rock in its seams, a little gold.
 const MAGMA_ICON = { q: 'h', l: 'S', g: 'G', G: 'd', v: 'G', V: 'd', m: 'o', n: 'K', y: 'N', b: 'd', e: 'o', E: 'O', t: 'G', h: 'h', o: 'o', O: 'O' };
-for (const t of ['sword', 'hammer', 'staff', 'bow']) {
-  ART['cyc' + t] = recolor(ART['dark' + t], CYC_ICON);
-  ART['magma' + t] = recolor(ART['dark' + t], MAGMA_ICON);
-}
+// The forged weapons of the two dens, each drawn as its own model is sculpted (weaponsGiant.js, weaponsMagma.js).
+// Tuskcleaver: a king's tusk ground to an edge, his eye painted on the flat, in a collar of copper on a grip of hide.
+ART.cycsword = [
+  '..............XX',
+  '.............XXa',
+  '............XXa.',
+  '...........XXXa.',
+  '..........XXXa..',
+  '.........XXXXa..',
+  '........XXyXa...',
+  '.......XXykXa...',
+  '.......XXXya....',
+  '..X...XXXXa.....',
+  '..XX.OOXXa......',
+  '...XUUOa........',
+  '....bUUX........',
+  '...bQb.XX.......',
+  '..XbQ...........',
+  '.XX.............',
+];
+// The Knucklebone Maul: a giant's knucklebone lashed crosswise in a band of copper, an eye painted on each lobe, a tusk through its crown.
+ART.cychammer = [
+  '.......X........',
+  '.......XX.......',
+  '..XXXX.UU.XXXX..',
+  '.XXaXXXUUXXXaXX.',
+  '.XXykXXUOXXykXX.',
+  '.XXyyXaUOaXyyXX.',
+  '.aXXXXaUOaXXXXa.',
+  '..aaaa.UO.aaaa..',
+  '.......WW.......',
+  '......WW........',
+  '.....UU.........',
+  '....WW..........',
+  '...bQ...........',
+  '..bQ............',
+  '.XX.............',
+  '................',
+];
+// The Hearthwatch Staff: two tusks cradle an amber eye over a collar of copper.
+ART.cycstaff = [
+  '...X........X...',
+  '...XX......XX...',
+  '...XXa.XX.aXX...',
+  '....XXyyyyXX....',
+  '....XyyhkyyX....',
+  '....XyyhkyyX....',
+  '....aXyyyyXa....',
+  '.....aXUUXa.....',
+  '......bUUb......',
+  '.......WQ.......',
+  '......WQ........',
+  '.....UU.........',
+  '....bQ..........',
+  '...bQ...........',
+  '..WQ............',
+  '.XX.............',
+];
+// The Tuskhorn Longbow: two tusks joined root to root, banded in copper, strung with sinew.
+ART.cycbow = [
+  '................',
+  '......aXX.......',
+  '.....a..XXX.....',
+  '....a....XXa....',
+  '....a.....UX....',
+  '....a.....XXa...',
+  '....a......bX...',
+  '....a......bQ...',
+  '....a......bX...',
+  '....a.....XXa...',
+  '....a.....UX....',
+  '....a....XXa....',
+  '.....a..XXX.....',
+  '......aXX.......',
+  '................',
+  '................',
+];
+// Slagbrand: a basalt blade edged in black glass, a seam of molten rock down its length, an ember at each end of the guard.
+ART.magmasword = [
+  '..............vq',
+  '.............vhd',
+  '............vhdv',
+  '...........vodv.',
+  '..........vhdv..',
+  '.........vodv...',
+  '........vhdv....',
+  '.......vodv.....',
+  '..o...vhdv......',
+  '..dd.vodv.......',
+  '...dNhdv........',
+  '....NNd.........',
+  '...dNNdd........',
+  '..dNd..o........',
+  '.od.............',
+  '.o..............',
+];
+// The Basalt Breaker: a block of column basalt hooped in gold, both faces open on the melt, crowned in black glass.
+ART.magmahammer = [
+  '.......v........',
+  '.v.....v.....v..',
+  '..dddNdddNddd...',
+  '.vohdNdodNdhov..',
+  '..ohdNdddNdho...',
+  '.vohdNdodNdhov..',
+  '..dddNdddNddd...',
+  '.v....dd.....v..',
+  '......dd........',
+  '.....od.........',
+  '....NN..........',
+  '...dd...........',
+  '..dN............',
+  '.dd.............',
+  '.o..............',
+  '................',
+];
+// The Crucible Staff: prongs of basalt open round a ball of molten rock.
+ART.magmastaff = [
+  '..v....o.....v..',
+  '..d....h.....d..',
+  '..dd..oooo..dd..',
+  '...d.ohhhho.d...',
+  '...dohhwwhhod...',
+  '...dohhwwhhod...',
+  '....dohhhhod....',
+  '.....ddoodd.....',
+  '......NNNN......',
+  '.......dd.......',
+  '......od........',
+  '.....dd.........',
+  '....NN..........',
+  '...dd...........',
+  '..dd............',
+  '.v..............',
+];
+// The Emberstring Longbow: black basalt limbs banded in gold, a seam of fire down each, a string that glows.
+ART.magmabow = [
+  '.......v........',
+  '......vdd.......',
+  '.....h..ddd.....',
+  '....h....dod....',
+  '....h.....NN....',
+  '....h.....dod...',
+  '....h......dd...',
+  '....h......Nd...',
+  '....h......dd...',
+  '....h.....dod...',
+  '....h.....NN....',
+  '....h....dod....',
+  '.....h..ddd.....',
+  '......vdd.......',
+  '.......v........',
+  '................',
+];
 // The two-handed mauls share the picture of the one-handed ones.
 ART.cychammer_twohand = ART.cychammer;
 ART.magmahammer_twohand = ART.magmahammer;

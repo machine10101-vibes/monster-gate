@@ -48,11 +48,15 @@ export function giantHide(x, y, z, seed = 6000) {
   const c = n < 0.3 ? P.hideLo : n > 0.74 ? P.hideHi : P.hide;
   return J(hash3(x >> 1, y >> 1, z >> 1, seed + 1) < 0.07 ? P.hidePale : c, x, y, z, seed + 2, 0.035);
 }
-/** Old bone: yellowed, pitted, polished on the high side. */
+/** Old bone: yellowed in broad stains, polished pale where it has been handled, pitted here and there. */
 export function giantBone(x, y, z, seed = 6010) {
-  const h = hash3(x, y, z, seed);
-  return J(h < 0.1 ? P.boneDeep : h < 0.32 ? P.boneLo : h > 0.86 ? P.boneHi : P.bone, x, y, z, seed + 1, 0.025);
+  const n = vnoise(x * 0.3, y * 0.3, z * 0.3, seed);
+  const pit = hash3(x, y, z, seed + 3) < 0.03;
+  return J(pit ? P.boneDeep : n < 0.36 ? P.boneLo : n > 0.7 ? P.boneHi : P.bone, x, y, z, seed + 1, 0.022);
 }
+/** Ochre paint, as the cyclopes daub it on bone, tusk and timber. It does not glow. */
+export const ochre = (x, y, z, seed = 6015) => J(hash3(x, y, z, seed) < 0.28 ? P.copperLo : P.eyeDeep, x, y, z, seed + 1, 0.03);
+const mod = (n, m) => ((n % m) + m) % m;
 /** Hammered copper, bright along the top of a band. */
 export const giantCopper = (x, y, z, seed = 6020) => J(hash3(x, y, z, seed) < 0.22 ? P.copperLo : hash3(x, y, z, seed + 1) > 0.78 ? P.copperHi : P.copper, x, y, z, seed + 2, 0.03);
 /** Mesa stone in level beds, cracked here and there. */
@@ -68,7 +72,18 @@ export const giantWood = (x, y, z, seed = 6040) => J(shade(hash3(x, y, z >> 3, s
 function hideGrip(c, z0, z1, r, seed = 6050) {
   shaft(c, z0, z1, r, (x, y, z, ang) => (((Math.round(z * 0.9 + ang * 1.6) % 5) + 5) % 5 === 0 ? J(P.sinew, x, y, z, seed, 0.03) : giantHide(x, y, z, seed + 1)));
 }
-const copperBand = (c, z, r, h = 2, seed = 6060) => band(c, z, r, P.copper, { h, seed });
+const copperBand = (c, z, r, h = 2, seed = 6060) => {
+  band(c, z, r, P.copper, { h, seed });
+  // Bright along its upper lip.
+  shaft(c, z + h - 1, z + h - 1, r + 0.5, (x, y, zz) => J(P.copperHi, x, y, zz, seed + 1, 0.03));
+};
+/** Rings of ochre painted round a haft at each z. */
+const paintRings = (c, zs, r, seed = 6065) => { for (const z of zs) shaft(c, z, z, r, (x, y, zz) => ochre(x, y, zz, seed)); };
+/** A thong hanging from p, `len` long, a knucklebone tied at its foot. */
+function thongBone(c, p, len, seed = 6068) {
+  for (let k = 0; k < len; k++) c.set(p[0], p[1], p[2] - k, k % 3 === 2 ? P.hideLo : P.sinew);
+  knuckle(c, [p[0] + 0.5, p[1] + 0.5, p[2] - len - 1], 1.6, [0, 0, 1], seed);
+}
 /** A fist-sized knucklebone: two lobes and a waist, its long axis along `ax`. */
 function knuckle(c, p, r, ax = [1, 0, 0], seed = 6070) {
   const [x, y, z] = p;
@@ -99,7 +114,7 @@ function cycSword(K) {
   hideGrip(c, -6, 10, 2.1, 6100);
   knuckle(c, [0, 0, -9], 2.6, [1, 0, 0], 6101);
   // The copper band at the root, a stub of tusk off each side of it for a guard.
-  shaft(c, 10, 14, 3.6, (x, y, z) => giantCopper(x, y, z, 6102));
+  shaft(c, 10, 14, 3.6, (x, y, z, ang) => (z === 14 ? J(P.copperHi, x, y, z, 6102, 0.03) : z === 10 ? J(P.copperLo, x, y, z, 6102, 0.03) : z === 12 && mod(Math.round(ang * 2.5), 3) === 0 ? J(P.copperHi, x, y, z, 6102, 0.02) : giantCopper(x, y, z, 6102)));
   for (const d of [-1, 1]) horn(c, curve((t) => [d * (3 + t * 7), 0, 12 + t * t * 4], 9), 2, 0.6, G_TUSK, { ridges: 2, seed: 6103 });
   sweep(c, {
     z0: 15, z1: 94,
@@ -110,9 +125,22 @@ function cycSword(K) {
     paint: (p) => {
       // A notch in the back for every year its owner ruled.
       if (p.side < 0 && p.ed < 1.3 && p.t > 0.1 && p.t < 0.86 && p.z % 9 < 2) return null;
-      if (p.t < 0.07) return giantCopper(p.x, p.y, p.z, 6104);
+      if (p.t < 0.07) return p.t > 0.055 ? J(P.copperHi, p.x, p.y, p.z, 6104, 0.03) : giantCopper(p.x, p.y, p.z, 6104);
+      // The ground edge: a bright bevel, and a line where the grinding stopped.
       if (p.side > 0 && p.ed < 1.4) return J(P.tuskHi, p.x, p.y, p.z, 6105, 0.02);
+      if (p.side > 0 && p.ed < 2.4 && p.t > 0.1) return J(P.tuskLo, p.x, p.y, p.z, 6105, 0.02);
+      // Two rings of ochre above the collar and the King's eye painted on each flat.
+      if ((p.t > 0.1 && p.t < 0.125) || (p.t > 0.15 && p.t < 0.165)) return ochre(p.x, p.y, p.z, 6107);
+      if (p.top || p.bot) {
+        const de = Math.hypot(p.x + 0.5 - p.xc - 1.4, (p.z - 37) * 0.72);
+        if (de < 0.9) return P.pupil;
+        if (Math.abs(de - 2.5) < 0.7) return ochre(p.x, p.y, p.z, 6108);
+        // A groove cut down the back of the blade.
+        if (p.side < 0 && p.t > 0.36 && p.t < 0.84 && Math.abs(p.u - 0.3) < 0.16) return J(P.tuskRoot, p.x, p.y, p.z, 6109, 0.02);
+      }
       const ring = Math.floor(p.t * 46 + p.u * 2) % 6 === 0;
+      // The thick back of the tusk is yellowed; the belly is paler.
+      if (p.side < 0 && p.u > 0.55) return J(ring ? P.tuskRoot : P.tuskLo, p.x, p.y, p.z, 6106, 0.025);
       return J(ring ? P.tuskLo : p.top && p.u < 0.5 ? P.tuskHi : P.tusk, p.x, p.y, p.z, 6106, 0.025);
     },
   });
@@ -124,12 +152,14 @@ export function cycDagger(K) {
   const c = K.ctx();
   hideGrip(c, -5, 8, 2.1, 6110);
   knuckle(c, [0, 0, -7], 2.5, [1, 0, 0], 6111);
-  shaft(c, 8, 11, 3.4, (x, y, z) => giantCopper(x, y, z, 6112));
+  shaft(c, 8, 11, 3.4, (x, y, z, ang) => (z === 11 ? J(P.copperHi, x, y, z, 6112, 0.03) : z === 8 ? J(P.copperLo, x, y, z, 6112, 0.03) : mod(Math.round(ang * 2.5), 3) === 0 ? J(P.copperHi, x, y, z, 6112, 0.02) : giantCopper(x, y, z, 6112)));
   const path = (t) => [5.5 * t ** 2, 0, 11 + t * 40];
   const rad = (t) => lerp(3.3, 1, t ** 0.9);
   tube(c, curve(path, 44), rad, (t, d, x, y, z) => {
     if (t > 0.86) return J(P.tuskHi, x, y, z, 6113, 0.02);
     if (t < 0.08) return J(P.tuskRoot, x, y, z, 6114, 0.03);
+    // Two rings of ochre round the root.
+    if (d > 0.55 && ((t > 0.13 && t < 0.165) || (t > 0.21 && t < 0.235))) return ochre(x, y, z, 6117);
     // Ground flat along the inside of the curve, growth rings across the back.
     if (x + 0.5 > path(t)[0] + rad(t) * 0.5) return J(P.tuskHi, x, y, z, 6115, 0.02);
     return J(Math.floor(t * 16) % 4 === 0 ? P.tuskLo : P.tusk, x, y, z, 6116, 0.025);
@@ -142,13 +172,30 @@ function knuckleHead(c, Z0, s, seed) {
   const R = 8.5 * s;
   const f = melt3(4 * s, ball3(-R * 0.95, 0, Z0, R), ball3(R * 0.95, 0, Z0, R), box3(0, 0, Z0, R * 0.9, R * 0.62, R * 0.7, 2));
   const n = Math.ceil(R * 2.1);
+  const lash = Math.round(6 * s);
   sculpt(c, [-n, n, -Math.ceil(R) - 1, Math.ceil(R) + 1, Math.floor(Z0 - R) - 1, Math.ceil(Z0 + R) + 1], f, (q) => {
     const ax = Math.abs(q.px);
-    // The copper band round its waist, and the hide lashings crossing either side of it.
-    if (ax < 1.6 * s && q.d < 1.6) return giantCopper(q.x, q.y, q.z, seed);
-    if (q.d < 1.3 && ax < R * 0.8 && (((Math.round(q.px + q.pz) % Math.round(6 * s)) + 60) % Math.round(6 * s) === 0 || ((Math.round(q.px - q.pz) % Math.round(6 * s)) + 60) % Math.round(6 * s) === 0)) return giantHide(q.x, q.y, q.z, seed + 1);
-    // The joint faces at each end are worn smooth and pale.
-    if (ax > R * 1.55) return J(P.boneHi, q.x, q.y, q.z, seed + 2, 0.02);
+    const ang = Math.atan2(q.pz - Z0, q.py);
+    // The copper band round its waist: riveted down the middle, dull along both edges.
+    if (ax < 1.6 * s && q.d < 1.6) return ax < 0.8 * s ? (mod(Math.round(ang * 4), 3) === 0 ? J(P.copperHi, q.x, q.y, q.z, seed, 0.02) : giantCopper(q.x, q.y, q.z, seed)) : J(P.copperLo, q.x, q.y, q.z, seed, 0.03);
+    if (q.d < 1.3) {
+      // An eye painted in ochre on each lobe, on the two broad sides.
+      if (Math.abs(q.py) > R * 0.5) {
+        const de = Math.hypot(ax - R * 0.98, q.pz - Z0);
+        if (de < Math.max(1, R * 0.11)) return P.pupil;
+        if (Math.abs(de - R * 0.36) < Math.max(0.7, R * 0.07)) return ochre(q.x, q.y, q.z, seed + 5);
+      }
+      // Hide lashings cross either side of the band, each strap dark along one edge.
+      if (ax < R * 0.52) {
+        const a = mod(Math.round(q.px + q.pz), lash), b = mod(Math.round(q.px - q.pz), lash);
+        if (a === 0 || b === 0) return giantHide(q.x, q.y, q.z, seed + 1);
+        if (a === 1 || b === 1) return J(P.hideDeep, q.x, q.y, q.z, seed + 1, 0.03);
+      }
+      // A crack or two in the old bone.
+      if (Math.abs(vnoise(q.x * 0.17, q.y * 0.17, q.z * 0.17, seed + 6) - 0.5) < 0.014) return J(P.boneDeep, q.x, q.y, q.z, seed + 6, 0.02);
+    }
+    // The joint faces at each end are worn smooth and pale, ringed like a sawn trunk.
+    if (ax > R * 1.55) return J(Math.round(Math.hypot(q.py, q.pz - Z0) * 1.1) % 3 === 0 ? P.boneLo : P.boneHi, q.x, q.y, q.z, seed + 2, 0.02);
     return giantBone(q.x, q.y, q.z, seed + 3);
   });
   horn(c, curve((t) => [0, 0, Z0 + R * 0.5 + t * R * 1.1], R * 1.2), 2.4 * s, 0.6, G_TUSK, { ridges: 3, seed: seed + 4 });
@@ -160,6 +207,7 @@ function cycHammer(K) {
   hideGrip(c, -6, 12, 2.4, 6121);
   knuckle(c, [0, 0, -10], 2.4, [1, 0, 0], 6122);
   copperBand(c, 30, 2, 2, 6123);
+  paintRings(c, [16, 18, 26], 2, 6125);
   knuckleHead(c, 46, 1, 6124);
   return c.done();
 }
@@ -170,6 +218,7 @@ function cycHammerTwo(K) {
   hideGrip(c, -8, 36, 2.8, 6131);
   knuckle(c, [0, 0, -12], 3, [1, 0, 0], 6132);
   for (const z of [44, 58]) copperBand(c, z, 2.3, 2, 6133);
+  paintRings(c, [40, 48, 50, 54], 2.3, 6136);
   knuckleHead(c, 84, 1.45, 6134);
   // Strips of hide hang from the lashing.
   for (const [x, l] of [[-3, 12], [3, 9], [0, 14]]) for (let k = 0; k < l; k++) c.set(x, 4 + (k > 3 ? 1 : 0), 70 - k, giantHide(x, 4, 70 - k, 6135));
@@ -191,7 +240,11 @@ function cycStaff(K) {
     const a = (i / 8) * Math.PI * 2 + 0.39;
     knuckle(c, [Math.cos(a) * 7.6, 0, ez + Math.sin(a) * 7.6], 1.5, [-Math.sin(a), 0, Math.cos(a)], 6145 + i);
   }
-  shaft(c, SHAFT.collar, SHAFT.head + 2, 3.2, (x, y, z) => giantHide(x, y, z, 6154));
+  shaft(c, SHAFT.collar, SHAFT.head + 2, 3.2, (x, y, z, ang) => (mod(Math.round(z + ang * 2), 4) === 0 ? J(P.sinew, x, y, z, 6154, 0.03) : giantHide(x, y, z, 6154)));
+  // Rings of ochre up the shaft, and two knucklebones swinging on thongs under the head.
+  paintRings(c, [SHAFT.grip1 + 8, SHAFT.grip1 + 10, SHAFT.grip1 + 18, SHAFT.collar - 12, SHAFT.collar - 10], 2.1, 6155);
+  thongBone(c, [-4, 0, SHAFT.collar - 1], 7, 6156);
+  thongBone(c, [3, 0, SHAFT.collar - 1], 4, 6157);
   return c.done();
 }
 
@@ -205,7 +258,10 @@ function cycBow(K) {
     paint: ({ a, x, y, z, grip: g }) => {
       const ay = Math.floor(Math.abs(y + 0.5));
       if (g) return ((ay + x) % 4 === 0 ? J(P.sinew, x, y, z, 6160, 0.03) : giantHide(x, y, z, 6161));
-      if (ay === 7 || ay === 8 || ay === 20 || ay === 21) return giantCopper(x, ay, z, 6162);
+      if (ay === 7 || ay === 8 || ay === 20 || ay === 21) return ay === 8 || ay === 21 ? J(P.copperHi, x, ay, z, 6162, 0.03) : giantCopper(x, ay, z, 6162);
+      // Rings of ochre between the bands, and a binding of hide and sinew where each limb thins.
+      if (ay === 12 || ay === 14 || ay === 16) return ochre(x, ay, z, 6166);
+      if (ay >= 30 && ay <= 33) return ay === 31 ? J(P.sinew, x, ay, z, 6167, 0.03) : giantHide(x, ay, z, 6168);
       if (a > 0.92) return J(P.tuskHi, x, y, z, 6163, 0.02);
       return J(ay % 6 === 0 ? P.tuskLo : a < 0.25 ? mix(P.tuskRoot, P.tusk, a / 0.25) : P.tusk, x, y, z, 6164, 0.025);
     },
@@ -243,6 +299,12 @@ export function urgothClubVoxels(K) {
     const z = Math.round(lerp(Z0, Z1, f));
     for (let k = 0; k < h; k++) shaft(c, z + k, z + k, rad(f + k / (Z1 - Z0)) + 0.8, (x, y, zz) => (k === h - 1 ? J(P.copperHi, x, y, zz, 6206, 0.03) : giantCopper(x, y, zz, 6207)));
   }
+  // Each band is studded with copper nails as big as a thumb.
+  for (const [f, h] of [[0.16, 3], [0.46, 3], [0.78, 4]]) for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + f * 5;
+    const r = rad(f) + 1.4;
+    bead(c, Math.round(Math.cos(a) * r), Math.round(Math.sin(a) * r), Math.round(lerp(Z0, Z1, f)) + (h >> 1), 1.3, P.copperHi);
+  }
   // Knucklebones and river stones hammered into the bark between the bands.
   for (let i = 0; i < 16; i++) {
     const f = 0.24 + (i / 16) * 0.7;
@@ -276,6 +338,9 @@ export function brakkHookVoxels(K) {
   for (let k = 0; k < 9; k++) c.set(-3, 0, 96 - k, P.sinew);
   sculpt(c, [-7, 1, -4, 3, 80, 88], (x, y, z) => Math.hypot(x + 3, y) - (1.4 + (88 - z) * 0.36), (q) => (q.z === 80 ? J(P.copperHi, q.x, q.y, q.z, 6309, 0.03) : giantCopper(q.x, q.y, q.z, 6310)));
   for (let k = 0; k < 6; k++) c.set(3, 0, 96 - k, P.sinew);
+  // Rings of ochre mark the pole between the grips, and strips of hide hang from the upper one.
+  paintRings(c, [12, 14, 44, 46, 60], 2.1, 6312);
+  for (const [x, y, l] of [[-3, 1, 9], [2, -3, 7], [2, 2, 11]]) for (let k = 0; k < l; k++) c.set(x, y, 21 - k, k === l - 1 ? P.hideDeep : giantHide(x, y, 21 - k, 6313));
   knuckle(c, [3.5, 0, 88], 1.9, [0, 0, 1], 6311);
   return { ...c.done(), size: K.WEAPON_SIZE * 0.92 };
 }

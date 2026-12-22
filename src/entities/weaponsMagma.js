@@ -39,9 +39,14 @@ export const MAGMA_THEME = {
 
 /** Dead crust: black basalt in plates, a grey sheen on the odd one. */
 export function crustRock(x, y, z, seed = 7000) {
-  const h = hash3(x >> 1, y >> 1, z >> 1, seed);
-  return J(h < 0.22 ? P.crustLo : h > 0.82 ? P.crustHi : h > 0.74 ? P.ash : P.crust, x, y, z, seed + 1, 0.03);
+  // Broad facets rather than speckle: each plate of crust holds one tone, a grey sheen where a facet faces the light.
+  const n = vnoise(x * 0.34, y * 0.34, z * 0.34, seed);
+  const pit = hash3(x, y, z, seed + 3) < 0.04;
+  return J(pit || n < 0.33 ? P.crustLo : n > 0.78 ? P.ash : n > 0.64 ? P.crustHi : P.crust, x, y, z, seed + 1, 0.03);
 }
+const mod = (n, m) => ((n % m) + m) % m;
+/** Gold let into the rock: bright on a high side. */
+const goldInlay = (x, y, z, hi = false, seed = 7005) => J(hi ? P.goldHi : hash3(x, y, z, seed) < 0.25 ? P.goldLo : P.gold, x, y, z, seed + 1, 0.03);
 /**
  * Basalt with the fire showing: crust, split by seams of molten rock that glow. `open` widens the seams (0.03 is a
  * hairline crack, 0.08 a plate adrift on the melt).
@@ -60,7 +65,10 @@ export function blackGlass(x, y, z, seed = 7020, edge = false) {
   if (edge) return J(P.glassEdge, x, y, z, seed, 0.02);
   return J(hash3((x + y) >> 1, (y + z) >> 1, (z - x) >> 1, seed + 1) > 0.8 ? P.glassHi : P.glass, x, y, z, seed + 2, 0.025);
 }
-const goldBand = (c, z, r, h = 2, seed = 7030) => band(c, z, r, P.gold, { h, seed });
+const goldBand = (c, z, r, h = 2, seed = 7030) => {
+  band(c, z, r, P.gold, { h, seed });
+  if (h > 1) shaft(c, z + h - 1, z + h - 1, r + 0.5, (x, y, zz) => J(P.goldHi, x, y, zz, seed + 1, 0.03));
+};
 
 /** A grip of cinderstone wound in gold wire. */
 function wireGrip(c, z0, z1, r, seed = 7040) {
@@ -86,6 +94,8 @@ function magmaSword(K) {
   // A guard of basalt, an ember burning at each end of it.
   sculpt(c, [-11, 10, -3, 2, 9, 15], box3(0, 0, 12, 9.5, 2.2, 2.4, 1.2), (q) => basalt(q.x, q.y, q.z, 7102));
   for (const d of [-1, 1]) sculpt(c, [-13, 12, -3, 2, 9, 15], ball3(d * 10.5, 0, 12, 2.2), (q) => melt(Math.hypot(q.px - d * 10.5, q.py, q.pz - 12) / 2.2));
+  // A collar of gold holds each ember to the guard.
+  for (const d of [-1, 1]) sculpt(c, [-10, 9, -4, 3, 8, 16], box3(d * 7.6, 0, 12, 0.9, 2.9, 3, 0.6), (q) => goldInlay(q.x, q.y, q.z, q.pz > 13.5));
   goldBand(c, 15, 3, 1, 7103);
   sweep(c, {
     z0: 16, z1: 96,
@@ -99,6 +109,8 @@ function magmaSword(K) {
       // The fuller is still molten: widest at the root, a thread at the point.
       const w = 0.3 * (1 - p.t) + 0.06;
       if (p.u < w && (p.top || p.bot)) return melt(p.u / w * 0.9);
+      // Gold let into the flats at the root, in two chevrons that point down the blade.
+      if ((p.top || p.bot) && p.t < 0.2) { const k = Math.round(p.z - 16 - Math.abs(p.x + 0.5) * 1.1); if (k === 4 || k === 9) return goldInlay(p.x, p.y, p.z, k === 9); }
       return basalt(p.x, p.y, p.z, 7107, 0.03);
     },
   });
@@ -134,6 +146,10 @@ function basaltHead(c, Z0, s, seed) {
     const r = Math.hypot(q.py / hy, (q.pz - Z0) / hz);
     // Each striking face is open on the molten rock inside, in a rim of crust.
     if (face && r < 0.72) return melt(r / 0.72);
+    // A hoop of gold shrunk on behind each face, and one let into the middle of the block.
+    const ax = Math.abs(q.px);
+    if (q.d < 1.3 && !face && ax > hx - 4.4 * s && ax < hx - 2.6 * s) return goldInlay(q.x, q.y, q.z, ax > hx - 3.4 * s, seed + 3);
+    if (q.d < 1.3 && ax < 1.1 * s) return goldInlay(q.x, q.y, q.z, mod(Math.round(q.py + q.pz), 3) === 0, seed + 4);
     // The columns: flat-sided, a dark joint between each.
     if (!face && (Math.round(q.px + hx) % Math.round(5 * s) === 0) && q.d < 1.2) return J(P.crustLo, q.x, q.y, q.z, seed, 0.03);
     return basalt(q.x, q.y, q.z, seed + 1, 0.04);
@@ -201,7 +217,7 @@ function magmaBow(K) {
     paint: ({ a, x, y, z, k, dz, grip: g }) => {
       const ay = Math.floor(Math.abs(y + 0.5));
       if (g) return ((ay + x) % 4 === 0 ? J(P.gold, x, y, z, 7160, 0.03) : crustRock(x, y, z, 7161));
-      if (ay === 7 || ay === 8) return J(P.gold, x, ay, z, 7162, 0.03);
+      if (ay === 7 || ay === 8 || ay === 22 || ay === 23) return J(ay === 8 || ay === 23 ? P.goldHi : P.gold, x, ay, z, 7162, 0.03);
       if (a > 0.9) return blackGlass(x, y, z, 7163, a > 0.96);
       // The seam of fire runs down the belly, breaking where a plate of crust has closed over it.
       if (k === dz - 1 && (x === -1 || x === 0) && hash3(0, ay >> 2, 0, 7164) > 0.22) return { c: ay % 3 ? P.fire : P.fireHi, g: true };

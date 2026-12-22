@@ -239,7 +239,14 @@ test('the new gear is wired into the hands, the trails and the icons', () => {
     assert.ok(m, `${id} has an icon of its own`);
     for (const row of m[1].trim().split('\n')) assert.equal(row.trim().length, 19, `${id} icon rows are 16 wide`);
   }
-  assert.match(icons, /for \(const t of \['sword', 'hammer', 'staff', 'bow'\]\) \{\n  ART\['cyc' \+ t\] = recolor\(ART\['dark' \+ t\], CYC_ICON\);\n  ART\['magma' \+ t\] = recolor\(ART\['dark' \+ t\], MAGMA_ICON\);/);
+  // The forged blades, mauls, staves and bows are drawn for themselves, not recoloured from another den's.
+  const drawn = new Set();
+  for (const p of ['cyc', 'magma']) for (const t of ['sword', 'hammer', 'staff', 'bow']) {
+    const m = icons.match(new RegExp(`\\nART\\.${p}${t} = \\[\\n((?:  '[^']{16}',\\n){16})\\];`));
+    assert.ok(m, `${p}${t} has an icon of its own`);
+    assert.ok(!drawn.has(m[1]), `${p}${t} is not another weapon's picture`);
+    drawn.add(m[1]);
+  }
   for (const id of ['cychammer_twohand', 'magmahammer_twohand']) assert.ok(icons.includes(`ART.${id} = `), `${id} has an icon`);
   for (const id of ['cycdagger', 'magmadagger']) assert.ok(icons.includes(`  ${id}: duskDagger(`), `${id} has an icon`);
 });
