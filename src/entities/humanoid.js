@@ -136,9 +136,10 @@ export function meshGear(r, mat, size = r.size) {
     if (i % 97 === 0) seed = (seed * 31 + (r.M.data[i] & 0xffff)) | 0;
   }
   // The very largest sculpts are already dense with fine parts; doubling them costs more than it shows.
-  if (solid > GEAR_HD_LIMIT) return mesh(r.M, r.ox, r.oy, r.oz, mat, size);
-  const R = gearDetail(refine(r.M), { seed: seed & 1023 });
-  return mesh(R, r.ox * 2, r.oy * 2, r.oz * 2, mat, size / 2);
+  const out = solid > GEAR_HD_LIMIT ? mesh(r.M, r.ox, r.oy, r.oz, mat, size) : mesh(gearDetail(refine(r.M), { seed: seed & 1023 }), r.ox * 2, r.oy * 2, r.oz * 2, mat, size / 2);
+  // Fire and burning eyes keep their own colour (see `hot` in weaponsMagma.js).
+  if (r.M.hot) out.traverse((o) => { if (o.isMesh && o.material?.isMeshBasicMaterial) o.material.toneMapped = false; });
+  return out;
 }
 
 export function meshFrom(model, ox, oy, oz, mat, size = S) {
