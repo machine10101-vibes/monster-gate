@@ -90,11 +90,11 @@ function rig(undead, variant) {
 
   const upper = new THREE.Group();
   hip.add(upper);
-  upper.add(piece('torso' + tag, () => paintTorso(undead)));
+  upper.add(piece('torso' + tag, variant?.torso ?? (() => paintTorso(undead))));
 
   const head = new THREE.Group();
   head.position.set(0, 26.6 * S, 0.2 * S);
-  head.add(piece('head' + tag, () => paintHead(undead)));
+  head.add(piece('head' + tag, variant?.head ?? (() => paintHead(undead))));
   upper.add(head);
 
   let jaw = null;
@@ -143,13 +143,13 @@ function rig(undead, variant) {
   const [armL, armR] = arms;
 
   const sword = new THREE.Group();
-  sword.add(piece('sword' + tag, () => paintSword(undead)));
+  if (variant?.sword !== null) sword.add(piece('sword' + tag, variant?.sword ?? (() => paintSword(undead))));
   sword.rotation.x = Math.PI / 2;
   armR.hand.add(sword);
 
   const legs = [];
   for (const side of [-1, 1]) {
-    const { upper: lu, lower: ll } = limbPieces(`leg${tag}${side}`, () => paintLeg(undead, side > 0 ? 1 : 0), LEG.knee);
+    const { upper: lu, lower: ll } = limbPieces(`leg${tag}${side}`, variant?.leg ?? (() => paintLeg(undead, side > 0 ? 1 : 0)), LEG.knee);
     const thigh = new THREE.Group();
     thigh.position.set(side * LEG_X * S, 0, 0);
     const knee = new THREE.Group();
@@ -165,7 +165,7 @@ function rig(undead, variant) {
   for (const side of [-1, 1]) {
     const g = new THREE.Group();
     g.position.set(0, 1 * S, 0);
-    g.add(piece(`cloth${tag}${side}`, () => paintCloth(undead, side)));
+    g.add(piece(`cloth${tag}${side}`, () => variant?.cloth ? variant.cloth(side) : paintCloth(undead, side)));
     hip.add(g);
     cloths.push(g);
   }
