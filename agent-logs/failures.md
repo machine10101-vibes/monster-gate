@@ -2778,3 +2778,11 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Exact error: `ReferenceError: smoothstep is not defined` at `gilantre.js:725` (from `carveGilantre`), on the first headless land build.
 - Root cause: `gilantre.js` imported `lerp` and `clamp` from the voxel engine but not `smoothstep`; I did not check the import line before using it.
 - Retry reason: add the import. Outcome: fixed, headless build runs.
+
+### 2026-12-22 07:43 UTC · Grandiose and Grotto visuals
+
+- Pass 1. ERR_MODULE_NOT_FOUND for src/world/trailShape.js in the partial workspace. Retrieved missing imports at deaa1ca. Trail tests passed.
+- Pass 2. The tail crossed the rear legs in the first side render. Adjusted yaw and pitch along the resting coil. Pass 3 showed a clear fluke and a complete dive.
+
+## 2026-12-22 09:08 UTC — Grandiose
+- Dark bands on the old throat exaggerated steps in the silhouette. Replaced separate sections with continuous geometry and checked the shoulder and jaw during attacks.

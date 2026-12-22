@@ -6535,3 +6535,14 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Server: World 1 holds monster posts and roam spots with the ground baked in. `agent-logs/noreldin-audit/posts.mjs` compares them with the land: one Elderwood Timber Wolf stood on the removed causeway and would have been under water, so its post moved inland to (508.9, 359.2); 14 posts got their new ground height; `server/roam-spots.js` regenerated with `scripts/gen-roam-spots.mjs` (379 posts, 2166 spots). 48 other posts already differed from the land before this change (baked heights a half step off, 9 on a road); left as they were.
 - Final verification after the server files: `npm test` 2462/2462 (server tests 310/310 within it), build ok, smoke ok, quest-check exit 0.
 - Deploy needs: Pages and a World 1 Render deploy together (the moved wolf post and roam spots are server data; client land and server posts should go out at the same time). No database or edge function change. Not merged; on branch `claude/gifted-ptolemy-eb2tua`.
+
+### 2026-12-22 UTC · Grandiose and Grotto visuals
+
+- Branch codex/grandiose-grotto-art, implementation in this commit. See agent-logs/grandiose-grotto-art.md. Compared boss, defenders and cave with deaa1ca.
+- Local node --test tests/grandiose-art.test.js tests/grandiose-ai.test.js tests/tide-den.test.js passed 12/12. node server/scripts/smoke.mjs passed. Project-wide checks via GitHub CI. Unpublished.
+- Proposal after reviewing recent failures — add a fixed-time pose sheet for idle, bite and dive and include projected silhouette bounds at two camera angles to catch overlapping parts.
+
+## 2026-12-22 09:08 UTC — Grandiose neck
+- Replaced segmented throat with a closed curved mesh and softly shaded plates. Existing head and neck pivots retained. Resolved concurrent log appends from main.
+- Compared idle, roar and brine jet in WebGL. Verified all edges paired and finite attributes, 188280 total triangles. All 12 focused tests and two-client smoke passed.
+- Follow-up after reviewing the visible seams — include a side close-up in future pose comparisons.

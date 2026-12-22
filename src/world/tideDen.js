@@ -67,6 +67,10 @@ export function buildTideDen(world) {
         h = V.floor + n * 0.04;
         tile = worn ? TILE.FLAGSTONE : vnoise(x * 0.4, z * 0.4, 44) > 0.6 ? TILE.MOSS_STONE : TILE.STONE;
         if (worn) pathMask[i] = 1;
+        // Cool wet stone around the moss and chalk, worn smooth at the centre.
+        r *= worn ? 0.56 : 0.46;
+        g *= worn ? 0.78 : 0.65;
+        b *= worn ? 0.93 : 0.82;
       } else if (e < WALL_IN) {
         // The grotto's wall: wet dark rock rising out of the water.
         const t = Math.max(0, (WALL_IN - e) / WALL_IN);
@@ -124,7 +128,9 @@ export function buildTideDen(world) {
         const base = pos.length / 3;
         for (const [cx, cz] of [[x, z], [x, z + 1], [x + 1, z + 1], [x + 1, z]]) {
           pos.push(OX + cx, V.water, OZ + cz);
-          dep.push(Math.max(0, V.water - sample(OX + Math.min(cx, W - 1), OZ + Math.min(cz, D - 1))));
+          // The sea shader reaches deep blue at 0.72. Compress the
+          // visual depth so the narrow shelves read as turquoise shallows.
+          dep.push(Math.max(0, V.water - sample(OX + Math.min(cx, W - 1), OZ + Math.min(cz, D - 1))) * 0.22);
           shore.push(shoreAt(cx, cz));
         }
         idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
@@ -138,7 +144,10 @@ export function buildTideDen(world) {
     geo.computeBoundingSphere();
     // The grotto's water is darker than the open sea: its own copy of the water material.
     const mat = world.waterMat.clone();
-    mat.uniforms = world.waterMat.uniforms;
+    mat.uniforms = { ...world.waterMat.uniforms,
+      uDeep: { value: new THREE.Color(0x093858) },
+      uShallow: { value: new THREE.Color(0x23beb9) },
+    };
     const water = new THREE.Mesh(geo, mat);
     water.name = 'tide-water';
     water.renderOrder = 2;
@@ -176,58 +185,8 @@ export function buildTideDen(world) {
   lights.push({ x: V.lair.x - 18, y: 3, z: V.lair.z + 6, color: 0x2a9ad8 });
   lights.push({ x: V.lair.x + 18, y: 3, z: V.lair.z + 6, color: 0x2a9ad8 });
 
-  // Glowing coral and crystal clusters at the foot of the walls and on rocks in the water.
-  const coralMat = new THREE.MeshStandardMaterial({ color: 0x2ad8c0, emissive: 0x1aa898, emissiveIntensity: 0.9, roughness: 0.4 });
-  const pinkMat = new THREE.MeshStandardMaterial({ color: 0xe86aa8, emissive: 0x8a2a60, emissiveIntensity: 0.6, roughness: 0.5 });
-  const rockMat = new THREE.MeshStandardMaterial({ color: 0x2c3a44, roughness: 0.95 });
-  const crystal = new THREE.OctahedronGeometry(0.5, 0);
-  const rock = new THREE.DodecahedronGeometry(1, 0);
-  let placed = 0;
-  for (let k = 0; k < 900 && placed < 90; k++) {
-    const lx = 3 + Math.floor(hash3(k, 1, 2, 51) * (W - 6));
-    const lz = 3 + Math.floor(hash3(k, 3, 4, 52) * (D - 6));
-    const i = lz * W + lx;
-    if (open[i] || depth[i] < 2) continue;
-    const x = OX + lx + 0.5;
-    const z = OZ + lz + 0.5;
-    const h = H[i];
-    const c = new THREE.Group();
-    const big = hash3(k, 5, 6, 53);
-    if (h < V.water) {
-      // A rock breaking the surface, with coral on it.
-      const r = new THREE.Mesh(rock, rockMat);
-      r.scale.set(0.8 + big, 0.7 + big * 0.8, 0.8 + big * 0.6);
-      r.position.y = V.water - 0.2;
-      c.add(r);
-    }
-    const count = 2 + Math.floor(big * 4);
-    for (let q = 0; q < count; q++) {
-      const m = new THREE.Mesh(crystal, hash3(k, q, 7, 54) > 0.75 ? pinkMat : coralMat);
-      const a = q * 2.4;
-      m.position.set(Math.cos(a) * 0.5, Math.max(h, V.water) + 0.3 + q * 0.05, Math.sin(a) * 0.5);
-      m.scale.set(0.45, 1 + hash3(k, q, 8, 55) * 1.4, 0.45);
-      m.rotation.z = (hash3(k, q, 9, 56) - 0.5) * 0.6;
-      c.add(m);
-    }
-    c.position.set(x, 0, z);
-    group.add(c);
-    if (placed % 12 === 0) lights.push({ x, y: Math.max(h, V.water) + 1.2, z, color: 0x2ad8c0 });
-    placed++;
-  }
-
-  // Dripping stalactites hang over the water.
-  const stalMat = new THREE.MeshStandardMaterial({ color: 0x3a4650, roughness: 0.9 });
-  const stal = new THREE.ConeGeometry(0.6, 1, 6);
-  for (let k = 0; k < 60; k++) {
-    const lx = 6 + hash3(k, 11, 2, 61) * (W - 12);
-    const lz = 6 + hash3(k, 12, 4, 62) * (D - 12);
-    const len = 2 + hash3(k, 13, 6, 63) * 4;
-    const m = new THREE.Mesh(stal, stalMat);
-    m.rotation.x = Math.PI;
-    m.scale.set(1, len, 1);
-    m.position.set(OX + lx, 12 - len / 2, OZ + lz);
-    group.add(m);
-  }
+  const animateFalls = dressReef(group, sample, open, depth);
+  animateFalls(0);
 
   // The way out is a rune gate across the entry landing. Walk into its opening to leave.
   const gateX = V.gate.x;
@@ -292,6 +251,7 @@ export function buildTideDen(world) {
     update(dt) {
       if (!group.visible) return;
       clock += dt;
+      animateFalls(clock);
       for (let k = 0; k < BITS; k++) {
         const s = seeds[k];
         const life = (clock * s.sp + s.ph) % 1;
@@ -301,6 +261,158 @@ export function buildTideDen(world) {
       }
       bgeo.attributes.position.needsUpdate = true;
     },
+  };
+}
+
+/** Mirrormere's submerged masonry, sea fans and falls. Dress the existing
+ * ground plan without adding obstacles on the path or the combat floor.
+ * Each repeated primitive shares a draw call and a per-instance tint. */
+function dressReef(group, sample, open, depth) {
+  const box = new THREE.BoxGeometry();
+  const basalt = new THREE.DodecahedronGeometry(1, 0);
+  const stem = new THREE.CylinderGeometry(0.54, 1, 1, 6);
+  const prism = new THREE.OctahedronGeometry(1);
+  const pearl = new THREE.IcosahedronGeometry(1, 0);
+  const stone = new THREE.MeshLambertMaterial();
+  const gleam = new THREE.MeshBasicMaterial();
+  const batches = new Map();
+  const pose = new THREE.Object3D();
+  function put(shape, color, x, y, z, w, h, d, yaw = 0, tilt = 0, lit = false) {
+    const mat = lit ? gleam : stone;
+    const key = shape.id + '/' + mat.id;
+    if (!batches.has(key)) batches.set(key, { shape, mat, items: [] });
+    pose.position.set(x, y, z);
+    pose.scale.set(w, h, d);
+    pose.rotation.set(0, yaw, tilt, 'YXZ');
+    pose.updateMatrix();
+    batches.get(key).items.push([pose.matrix.clone(), color]);
+  }
+  const aqua = 0x51dad2, frost = 0xb4ffed, brass = 0xa47e4f, jade = 0x235263;
+  const rand = (i, j) => hash3(i, j, 42, 177);
+  const wet = (x, z) => {
+    const i = Math.floor(z - OZ) * W + Math.floor(x - OX);
+    return !open[i] && depth[i] >= 2 && sample(x, z) < V.water;
+  };
+
+  // Branching fans have a dark root, brightly coloured forks and pearl tips.
+  function fan(x, z, size, seed) {
+    const y = V.water;
+    const yaw = rand(seed, 1) * Math.PI;
+    const pink = rand(seed, 2) > 0.48;
+    const dx = Math.cos(yaw), dz = -Math.sin(yaw);
+    put(basalt, 0x244255, x, y - 0.32, z, size, size * 0.65, size * 0.86, yaw);
+    for (let i = -2; i <= 2; i++) {
+      const ang = i * 0.42;
+      const len = size * (1.04 + rand(seed, i + 8) * 0.52);
+      const s = Math.sin(ang) * len, h = Math.cos(ang) * len;
+      const ax = x + s * dx, ay = y + 0.14 + h, az = z + s * dz;
+      put(stem, pink ? 0xaa4168 : 0x12656d, ax - s * dx / 2, ay - h / 2, az - s * dz / 2, size * 0.12, len, size * 0.12, yaw, -ang);
+      for (const sign of [-1, 1]) {
+        const b = ang * 0.55 + sign * 0.58;
+        const l = size * (0.34 + rand(seed + i, sign + 7) * 0.4);
+        const u = Math.sin(b) * l, v = Math.cos(b) * l;
+        put(stem, pink ? 0xf084a8 : 0x30adac, ax + u * dx / 2, ay + v / 2, az + u * dz / 2, size * 0.084, l, size * 0.084, yaw, -b);
+        put(pearl, pink ? 0xffbad0 : frost, ax + dx * u, ay + v, az + dz * u, size * 0.08, size * 0.11, size * 0.08, 0, 0, true);
+      }
+    }
+  }
+  // Place the tallest growth outside the pool, away from attacks.
+  for (let i = 0; i < 340; i++) {
+    const x = OX + 6 + rand(i, 20) * (W - 12), z = OZ + 9 + rand(i, 21) * (D - 16);
+    if (!wet(x, z) || (z < V.pool.z1 && Math.abs(x - V.lair.x) < 19)) continue;
+    if (depth[Math.floor(z - OZ) * W + Math.floor(x - OX)] < 7 || i % 7 === 0)
+      fan(x, z, 0.54 + rand(i, 22) * 0.94, i);
+  }
+
+  // A succession of broken, salt-stained pylons marks the channel.
+  function pylon(x, z, h, yaw) {
+    const y = V.water;
+    put(basalt, 0x153147, x, y - 0.1, z, 1.95, 1.25, 1.77, yaw);
+    put(box, jade, x, y + h / 2, z, 1.54, h, 1.54, yaw);
+    for (const t of [0.19, 0.84, 1]) {
+      put(box, t === 0.84 ? brass : 0x396874, x, y + t * h, z, 1.94, 0.38, 1.94, yaw);
+    }
+    for (const side of [-1, 1]) {
+      const u = x + side * 0.81 * Math.sin(yaw), v = z + side * 0.81 * Math.cos(yaw);
+      put(box, 0x122d42, u, y + 0.52 * h, v, 0.82, 0.53 * h, 0.12, yaw);
+      put(prism, aqua, u, y + 0.55 * h, v, 0.34, 0.74, 0.24, yaw, 0, true);
+    }
+    put(prism, 0x34b4b8, x, y + h + 0.95, z, 0.58, 1.28, 0.58, yaw, 0, true);
+    for (const side of [-1, 1])
+      put(stem, brass, x + side * 0.65 * Math.cos(yaw), y + h + 0.76, z - side * 0.65 * Math.sin(yaw), 0.19, 1.53, 0.19, yaw, -side * 0.25);
+  }
+  for (const side of [-1, 1]) {
+    for (const [x, z, h] of [[14, 32, 5.9], [20, 19, 8.2], [11, 53, 4.6]]) {
+      pylon(V.lair.x + side * x, OZ + z, h, -side * 0.52);
+      fan(V.lair.x + side * (x - 1.9), OZ + z + 1, 1.56, z + side);
+    }
+    for (const [lx, lz] of V.landings) {
+      const x = OX + lx + side * 8, z = OZ + lz - 3;
+      if (wet(x, z)) {
+        pylon(x, z, 3.8 + rand(lx, lz) * 2.7, -side * 0.95);
+        fan(x - side * 1.4, z + 1, 1.33, lx + side);
+      }
+    }
+  }
+
+  // Flush radial inlay, deliberately dimmer than attack telegraphs.
+  const { x: px, z: pz } = V.platform;
+  for (let i = 0; i < 64; i++) {
+    const a = i * Math.PI / 32;
+    for (const r of [6.7, 7.65]) {
+      put(box, i % 8 === 0 ? brass : 0x316e77, px + r * Math.sin(a), V.floor + 0.045, pz + r * Math.cos(a),
+        r * 0.096, 0.025, 0.14, a);
+    }
+    if (i % 4 === 0) put(box, 0x5cbab2, px + 7.17 * Math.sin(a), V.floor + 0.05, pz + 7.17 * Math.cos(a), 0.22, 0.024, 0.58, a);
+  }
+
+  // Pillowed basalt around the walls and two narrow cascades emptying
+  // into the far pool. Keep the middle clear behind the dragon's head.
+  const streams = [];
+  for (let k = 0; k < 150; k++) {
+    const across = k < 36;
+    const x = across ? OX + 1 + k * 2.2 : OX + (k % 2 ? 3 : W - 3);
+    const z = across ? OZ + 3 : OZ + 3 + (k - 36) * 1.4;
+    const h = 5 + rand(k, 9) * 7.5;
+    put(basalt, k % 3 ? 0x1c384c : 0x264a5a, x, V.water + h * 0.3, z, 2.9, h * 0.79, 2.78, rand(k, 3));
+    put(stem, 0x193541, x, V.water + h * 0.36, z + (across ? 2 : 0), 1.45, h * 0.94, 1.32, rand(k, 6));
+  }
+  for (const side of [-1, 1]) {
+    const x = V.lair.x + side * 12;
+    put(basalt, 0x14344a, x, 4.3, OZ + 4.9, 5.5, 6.45, 1.66);
+    put(basalt, jade, x, 8.4, OZ + 4.4, 4.15, 1.15, 2.82);
+    for (const s of [-1, 1]) {
+      put(basalt, 0x204358, x + s * 3.9, 3.1, OZ + 6, 1.78, 4.95, 1.64);
+      fan(x + s * 3.55, OZ + 8, 1.28, side * 11 + s);
+    }
+    for (let j = 0; j < 19; j++) {
+      const xx = x + (j - 9) * 0.27, z = OZ + 6.36 + rand(j, 5) * 0.36;
+      const h = 8.45 + rand(j, 7) * 0.46;
+      put(box, [0x278398, 0x45b6bd, 0x2c98a8][j % 3], xx, V.water + h / 2, z, 0.31, h, 0.42);
+      put(pearl, 0xa3e6df, xx, V.water + 0.16, z + 0.27, 0.55, 0.2 + rand(j, 4) * 0.5, 0.83, 0, 0, true);
+      streams.push([xx, z + 0.26, rand(j, 16)]);
+    }
+  }
+  for (const { shape, mat, items } of batches.values()) {
+    const mesh = new THREE.InstancedMesh(shape, mat, items.length);
+    items.forEach(([matrix, color], i) => {
+      mesh.setMatrixAt(i, matrix);
+      mesh.setColorAt(i, new THREE.Color(color));
+    });
+    group.add(mesh);
+  }
+  const spray = new THREE.InstancedMesh(box, new THREE.MeshBasicMaterial({ color: 0xb2f7ff }), streams.length);
+  spray.frustumCulled = false;
+  group.add(spray);
+  const m = new THREE.Matrix4();
+  return time => {
+    streams.forEach(([x, z, seed], i) => {
+      const u = (time * (0.68 + seed * 0.28) + seed * 5) % 1;
+      m.makeScale(0.085, 0.38 + u * 0.74, 0.075);
+      m.setPosition(x, 8.61 - 7.6 * u * u, z);
+      spray.setMatrixAt(i, m);
+    });
+    spray.instanceMatrix.needsUpdate = true;
   };
 }
 
