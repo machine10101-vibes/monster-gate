@@ -6443,6 +6443,13 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 
 Seven elves, cached rank-specific armor and weapons. See agent-logs/dark-elf-art.md in this commit. Local node --test tests/dark-elf-art.test.js passed 2/2. WebGL comparisons checked against 9426e33 and Orc Scout. Partial source checkout, full build, suite and server smoke left to CI. No deployment.
 Proposal after reviewing recent visual and verification failures — add a reusable render sheet that fits the bounding box at every pose, including extended swords, and check each silhouette against the frame.
+## 2026-12-22 — Market windows on phones: the item merchant and the Gilantre Exchange
+
+- Item merchant (`mountMarket`, src/ui/hud.js): on phones the item name and count have their own line and the amount, Max and Sell share a full-width row; two columns in landscape. Before, at 390×844, the name wrapped a few letters per line. The search box, category, amount and Max now use the game's own input and button styles on every screen (Max was pale text on white).
+- Exchange (src/style.css only): tighter header and cards, Filters beside the search box in portrait. In landscape the header sits beside the tabs and each column scrolls by itself, so the window no longer scrolls inside a scroll. Body height at 844×390: browse 515 → 304, sell 477 → 304, my listings 428 → 304 (304 visible). Browse in portrait, 24 listings: 3094 → 2500.
+- Browser: 390×844, 844×390 and 667×375 with sample listings (browse, filters, sell, my listings); buy confirmation, away-from-Exchange and connecting states at the first two; both windows at 1280×800 desktop. A Max sale of 26 copper ore paid 104g.
+- Checks: `npm test` 2458 pass, 0 fail; server tests 310 pass, 0 fail; build ok; smoke ok.
+- Not checked: a real phone, a live World 1 trade, and the crypto payment steps in the new layout.
 ## 2026-12-22 06:55 UTC — Published: the dark raiders of Casindora (#727)
 - Squash-merged as `334ff555` on the owner's go-ahead ("Yes merge and publish and deploy all updates"), after `test-and-build`, `verify` and `verify-xp-persistence` passed on the updated head `7c70352f`.
 - What players get: Dark Elf Scouts, Rogues and Mages and Dark Dwarf Warriors, Cannoneers and Hunters (levels 6 to 8) among the orcs at Ashfang, Emberjaw and Sandtusk, with drops, bestiary entries and quest credit. Each camp keeps eight enemies, so there are fewer Orc Scouts and Orc Warriors there.
@@ -6451,3 +6458,24 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - World 1 Render deploy `dep-dcl1so3l550s7382gedg`: live at 06:54 UTC, `/healthz` build `9426e339d472` (main, with #727, #752 and #753), 0 players before and after.
 - Supabase: nothing to deploy and no migration. The review note above said the admin edge function was needed; that was wrong. `_shared/ledger.js` is read only by the admin page (`src/admin`), which publishes with the site; no edge function imports it.
 - Not checked: a signed-in fight at the camps on the live server. The two-hunter check ran on a local World 1.
+## 2026-12-22 — Player frame: Stamina instead of Fury for Rangers (and Rogues)
+- Request: "Fix the Fury label on the Ranger's resource bar".
+- Cause: the frame's third meter (`play/index.html`, `Hud.updateHunter`) always showed `player.fury` labelled Fury. Ranger skills are paid from stamina and Rangers never build fury, so it sat at "Fury 100 / 100".
+- Fix: the meter follows the class resource (`classMeter`): for stamina classes (Ranger, Rogue) it reads "Stamina", shows `player.stamina / maxStamina`, has a green fill and an aria-label of Stamina. Warrior, Mage and Paladin unchanged. No save change.
+- Test: `tests/skill-onboarding.test.js` (8/8).
+- Verification: `npm run build` ok; `npm test` 2451/2451; `node server/scripts/smoke.mjs` ok. Browser (debug guest): Ranger frame "Stamina 100 / 100", then "60 / 100" after spending 40 stamina, green fill; Warrior still "Fury 100 / 100", orange; no page errors.
+- Deploy needs: Pages only (client UI; no `src/data`, server, database or edge function change).
+
+## 2026-12-22 — Release: Player frame Stamina meter (#756)
+- Request: "Yes" (merge and publish).
+- Main merged into the branch twice (log-only conflicts in `progress.md`, both sides kept; the first refused merge is in `failures.md`). Local after the first merge: `npm run build` ok, `npm test` 2458/2458. CI `test-and-build` and `verify` passed on `d893455`.
+- Squash-merged as `1cdd1c2`. Pages run 50998444210 and World 1 production verification 50998444291 passed. `gh-pages` `version.json` is now `{"build":"d04684a"}` (#758, merged right after, includes this change).
+- No World 1 Render deploy (client-only change), no database or edge function change. Not checked: monstergate.online itself, real devices.
+
+## 2026-12-22 — Release: the item merchant and the Gilantre Exchange on phones (#758)
+
+- Merged #758 (squash d04684a2) into main, after merging the latest main into the branch and re-running the checks: `npm test` 2458 pass, 0 fail; `npm run build` ok; server tests 310 pass, 0 fail; smoke ok.
+- "Build and publish GitHub Pages" on d04684a2: success.
+- "World 1 production verification" on d04684a2: success.
+- Deploys: none needed. Client only (src/ui/hud.js, src/style.css); no `server/`, shared `src/data` or Supabase edge function changed.
+- Not checked: a real phone, a live World 1 trade, the crypto payment steps in the new layout.

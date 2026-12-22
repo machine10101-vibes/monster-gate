@@ -14,7 +14,7 @@ import { mountWorldMap } from './worldmap.js';
 import { clamp } from '../engine/voxel.js';
 import { edgeBearing, lowHealth, placeFloat, toastHold } from '../systems/huntFeel.js';
 import { GATE, GUILD, LAKE, MINE, TOWN } from '../world/terrain.js';
-import { SKILLS } from '../data/skills.js';
+import { CLASSES, RESOURCE_NAME, SKILLS } from '../data/skills.js';
 import { mountSkillTree, paintSkillIcon } from './skilltree.js';
 import { HOTBAR_HOLD_MS, availableHotbarSkills, readHotbarLocked, writeHotbarLocked } from './skillHotbar.js';
 import { mountGear } from './gear.js';
@@ -451,10 +451,21 @@ export class HUD {
       this.el.hunterName.textContent = name;
       paintHunterPortrait(this.el.hunterPortrait, name, player.lookOpts || {}, player.armorWorn, kit);
     }
+    // The third meter is the class's own skill resource: Fury for most, Stamina for a Ranger or Rogue, whose
+    // skills are paid from stamina and who never build fury.
+    const third = frame.querySelector('.fury');
+    const res = classMeter(kit);
+    if (third && third.dataset.res !== res) {
+      third.dataset.res = res;
+      third.dataset.value = '';
+      third.classList.toggle('stamina', res === 'stamina');
+      third.querySelector('span').textContent = RESOURCE_NAME[res];
+      third.setAttribute('aria-label', RESOURCE_NAME[res]);
+    }
     for (const [kind, value, max] of [
       ['health', player.hp, player.maxHp],
       ['spirit', player.mana, player.maxMana],
-      ['fury', player.fury, 100],
+      res === 'stamina' ? ['fury', player.stamina, player.maxStamina] : ['fury', player.fury, 100],
     ]) {
       const meter = frame.querySelector('.' + kind);
       const current = Math.max(0, Math.round(value));
@@ -1757,28 +1768,34 @@ function mountMarket(body, game) {
   const paint = () => {
     const scroll = body.scrollTop;
     body.innerHTML = '';
+    // Its own wrapper, so the phone layout (style.css .merchant-shop) reaches only this window.
+    const shop = document.createElement('div');
+    shop.className = 'merchant-shop';
+    body.appendChild(shop);
     const gold = document.createElement('p');
     gold.className = 'alc-gold';
     gold.textContent = 'Your gold: ' + game.gold;
-    body.appendChild(gold);
+    shop.appendChild(gold);
     const search = document.createElement('input');
     search.type = 'search';
+    search.className = 'mg-input';
     search.placeholder = 'Find items to sell';
     search.value = query;
     search.setAttribute('aria-label', 'Search merchant inventory');
     const toolbar = document.createElement('div');
     toolbar.className = 'merchant-toolbar';
     const filter = document.createElement('select');
+    filter.className = 'mg-input';
     filter.setAttribute('aria-label','Item category');
     for (const [id,name] of [['all','All'],['good','Goods'],['material','Parts'],['weapon','Weapons'],['armor','Armor']]) {
       const o = document.createElement('option'); o.value=id; o.textContent=name; filter.appendChild(o);
     }
     filter.value=category;
     toolbar.append(search,filter);
-    body.appendChild(toolbar);
+    shop.appendChild(toolbar);
     const list = document.createElement('div');
     list.className = 'merchant-list';
-    body.appendChild(list);
+    shop.appendChild(list);
     const draw = () => {
       list.innerHTML = '';
       const offers = [
@@ -1788,17 +1805,21 @@ function mountMarket(body, game) {
       ].filter(g=>g.n>0 && (category==='all'||category===g.kind) && g.name.toLowerCase().includes(query.toLowerCase()));
       for (const g of offers) {
         const row = document.createElement('div');
-        row.className = 'merchant-row';
+        row.className = 'merchant-row' + (g.n > 1 ? '' : ' single');
         row.appendChild(renderThumb({kind:g.kind,id:g.id},40));
         const info = document.createElement('div');
         info.className = 'alc-info';
-        info.textContent = g.name + ' · ' + g.n + ' carried · ' + g.price + 'g each';
+        const what = document.createElement('b');
+        what.textContent = g.name;
+        const held = document.createElement('span');
+        held.textContent = g.n + ' carried · ' + g.price + 'g each';
+        info.append(what, held);
         const qty = document.createElement('input');
-        qty.type='number'; qty.min='1'; qty.max=String(g.n); qty.value='1'; qty.step='1';
+        qty.type='number'; qty.className='mg-input'; qty.min='1'; qty.max=String(g.n); qty.value='1'; qty.step='1';
         qty.setAttribute('aria-label','Quantity of '+g.name);
         qty.style.width='5em';
         const all = document.createElement('button');
-        all.type='button'; all.textContent='Max';
+        all.type='button'; all.className='mg-btn quiet'; all.textContent='Max';
         const sell = document.createElement('button');
         sell.type='button'; sell.className='alc-buy';
         const amount=()=>Math.max(1,Math.min(g.n,Math.floor(Number(qty.value)||1)));
@@ -1823,4 +1844,9 @@ function mountMarket(body, game) {
   };
   paint();
   return () => {};
+}
+
+/** Which resource the player frame's third meter shows for a class: 'stamina' or 'fury'. */
+export function classMeter(classId) {
+  return CLASSES[classId]?.resource === 'stamina' ? 'stamina' : 'fury';
 }
