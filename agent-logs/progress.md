@@ -6670,6 +6670,16 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Deploys: no World 1 deploy, database or edge function change needed (client art only).
 - Not checked: the forge and inspect screens, other weapons in the running game, attack animations, a second hunter's screen, phones.
 
+## 2026-12-22 — Mage casts, ranger shots and footwork while fighting
+
+- Branch `claude/confident-gates-ox402l`. Looks only: hit moments, release beats, fire rate, damage and speeds are unchanged, and it all sits in the shared pose code, so other hunters show it too.
+- Footwork: the legs follow the way travelled (`steerLegs`, `gait` in `hunterGait.js`): hips turn part way, sidesteps reach across, backing off runs the stride in reverse. Shooting, basic casts and spells on the move now step instead of sliding. Foot slip as a share of travel, same measure before and after: sidestep 1.48 → 0.71-0.78, backing off 1.88 → 0.43, sidestep while shooting about 1.27 → 0.6. Lowest foot within 5 mm of the floor in the directions rechecked.
+- Hands and weapon travel (`settleWeapon`, `settleFreeHand` in `player.js`): the largest one-frame turn of a staff or wand was 130 degrees, now about 23 (icenova with a staff 28; the wand's third step whirls the whole body and is not counted).
+- Ranger: three different shots each for longbow, shortbow and crossbow (one repeated before); limbs bend, the string hums after the release, the arrow waits for the fingers.
+- Mage: staff and wand chains re-timed so the strike travels; meteor, inferno, ice nova, glacier, stormcall and thunderclap (wand) no longer freeze mid-spell; raised arms float. Howl, marked prey, call wolf and venom burst likewise.
+- Verified: `npm test` run in four parts 2509 pass, 0 fail; `npm run build` ok; server smoke ok. Live key-press loop as ranger and as mage (idle, walk, turn, attack, roll, skill): no page errors. `agent-logs/mage-rogue-anim/two-hunters.mjs` on a local World 1: both hunters' footwork, all three chain steps and the bow bend seen on both screens.
+- Not checked: phones, a real graphics card, quests and village by hand (covered by the test suite only), every one of the 34 skills by eye after the change.
+- Not released: pushed to the branch only.
 ## 2026-12-22 — Two-handed hammers carried by the middle of the handle
 
 - Request: two-handed hammers were held far down the handle while just carried; hold them about halfway, as staffs are. Iteration 1.
@@ -6679,6 +6689,14 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Not checked: two live clients side by side, a real phone.
 - Follow-up (same day): menu pictures of a hunter and of an armor set now hold staffs and scythes by the middle too (`haftHold` in src/ui/catalog.js, shared with axes and hammers); the world and the camp already did. Looked at two staffs, a scythe and three sets in a browser. The new test first failed on `staff` and `scythe`, which are not real item names; it now uses real ones.
 - Status: approved for merge and publish.
+
+## 2026-12-22 — Release: two-handed hammers, staffs and scythes held by the middle (#783)
+
+- Merged as 1c45c740. "Build and publish GitHub Pages" and "World 1 production verification" both succeeded on that commit.
+- Players see: a two-handed hammer is carried in one hand at about the middle of the handle, on their own hunter, other players' hunters, at character select and in menu pictures. Menu pictures of hunters and armor sets also hold staffs, scythes and two-handed axes by the middle. Swings are unchanged.
+- Deploys: no World 1 deploy, database or edge function change needed (client only).
+- Not checked: two live players side by side, a real phone, the live site itself (this session's network blocks it; the two runs are the evidence).
+- Then merged main (#783, long weapons held by the middle; only this log conflicted, both sides kept). After it: `npm test` in parts 2510 pass, 0 fail; build ok; smoke ok; the weapon-travel measure is unchanged.
 ## 2026-12-22 — Rare drops for the Sunless Court and the Blackrock Delve
 - Request: rare drops for the bosses and mini bosses of the dark elf and dark dwarf instances, since they have no monster parts: a full armor set and a full weapon set from each boss, five rare drops from each mini boss, one for each class.
 - Reading taken: each captain (Vael the Shadowguard, Gorrim the Slagmaster) drops five weapons, one per class. Each ruler (Prince Noctyr, King Black Rock) drops five weapons, one per class, and a five-piece armor set (helm, chest, arms, legs, boots) that any class may wear (it asks for Defense, not a class). 20 weapons and 10 armor pieces, found only, never forged. Each piece falls one kill in fifty (`COURT_DELVE_DROP_CHANCE` in `src/data/courtDelveGear.js`; the admin Balance tool can change it).
