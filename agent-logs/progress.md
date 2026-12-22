@@ -6590,3 +6590,12 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Main merged into the branch at 0e5b3b3 (one log conflict, both sides kept).
 - Verified on the combined code: `npm run build` ok; `npm test` 2494 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; `node server/scripts/smoke.mjs` ok.
 - Not checked: the new gear opened in the running game's forge, bag, vault, inspect and portraits; frame rate on a phone.
+
+## 2026-12-22 — Release: the Titan's Fold and the Emberdeep (#771)
+
+- Merged #771 (squash b2868d2) into main. "Build and publish GitHub Pages" and "World 1 production verification" on b2868d2: success. monstergate.online `version.json` is `{"build":"b2868d2"}`.
+- World 1: Render deploy dep-dcl581a9lscs73bc6ep0 live at 10:43 UTC; `/healthz` answers ok with build b2868d27c178; startup log clean.
+- Database: `20261222095334_world_reward_giant_gear` applied before the merge. No edge function changed.
+- #770 (Casindora ground) reached main just before #771, so the combined main was tested before the World 1 deploy: `npm run build` ok; `npm test` 2494 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; smoke ok. Both camp gates photographed on the new ground: standing level and clear.
+- Two hunters on a local World 1 with the final branch code, both dens: no problems.
+- Not checked: a signed-in hunter in the live game, a live rare drop, the new gear in the game's menus, frame rate on phones.
