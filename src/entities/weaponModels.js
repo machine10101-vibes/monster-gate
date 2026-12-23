@@ -31,6 +31,9 @@ import { bellWeapons, BELL_THEME, bellwardenClawVoxels, bellwardenKnellVoxels } 
 import { metalHandHammer, monsterHandHammers } from './handHammers.js';
 import { metalDagger, monsterDaggers, MONSTER_DAGGERS } from './daggers.js';
 import { metalGreatsword } from './greatswordsMetal.js';
+import { FORGED_METALS } from './forgedMetals.js';
+import { FORGED_BEASTS } from './forgedBeasts.js';
+import { FORGED_WILDS } from './forgedWilds.js';
 import { greyrockArmor, greyrockShield } from './armorGreyrock.js';
 import { legendGreatswords, LEGEND_GREATSWORDS } from './greatswordsLegend.js';
 import { rexWeapons } from './weaponsRex.js';
@@ -1401,9 +1404,7 @@ const BUILDERS = {
   ...Object.fromEntries(METALS.flatMap((m) => {
     const T = THEMES[m.id] || THEMES.iron;
     return [
-      [`${m.id}sword`, () => sword(T, { guardHalf: 8, b: { z1: 86, w0: 9, tip: 0.82 } })],
       [`${m.id}greatsword`, () => metalGreatsword(KIT, m)],
-      [`${m.id}spear`, () => spear(T, false)],
       [`${m.id}hammer`, () => forgedMaul(KIT, m)],
       [`${m.id}onehammer`, () => metalHandHammer(KIT, m)],
       [`${m.id}dagger`, () => metalDagger(KIT, T, m.rank)],
@@ -1411,8 +1412,7 @@ const BUILDERS = {
       [`${m.id}hatchet`, () => metalHatchet(T, m.rank)],
     ];
   })),
-  ironsword: () => sword(THEMES.iron, { guardHalf: 8, b: { z1: 86, w0: 9, tip: 0.82 } }),
-  ironspear: () => spear(THEMES.iron, false),
+  ...FORGED_METALS,
   pick: () => bigPick(ironPick()),
   fishrod: fishingPole,
   fishnet: fishingNet,
@@ -1501,6 +1501,8 @@ const BUILDERS = {
   ...foeTwoHammers(KIT),
   // The Holy Knight's own great hammer, drawn at half its voxel size with the grip a hand above the pommel.
   holyhammer_twohand: () => { const r = holyKnightHammerVoxels(); return { ...r, oz: r.oz - 24, size: WEAPON_SIZE * 0.5 }; },
+  ...FORGED_BEASTS,
+  ...FORGED_WILDS,
 };
 
 /** Voxel model for the held weapons; null for kinds built elsewhere. */
