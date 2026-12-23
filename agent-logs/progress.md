@@ -7034,6 +7034,22 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Known: quests still ask for the hunter level they did (`minLevel` in src/data/gateQuests.js).
 - Needs on release: Pages, a World 1 deploy, and a redeploy of the `admin` edge function (it cleans what is saved; until then the page says the level was not kept). No database migration.
 
+## 2026-12-23 — Vite 8.3.6 to 8.3.8: security fix
+
+- Request: "update Vite to fix the security warning" (GHSA-p4f5-76q4-ffq7: a development server open to the network can be made to run code; Vite 8.3.0 to 8.3.6, fixed in 8.3.7).
+- `package.json` and `package-lock.json` only. The newest 8.3 patch was taken, not 8.4. Vite stays under `dependencies`, so what World 1 and the workflows install does not move.
+- Verified: `npm ci` then `npm audit` finds 0 vulnerabilities; the production build is byte for byte the same as with 8.3.6; `npm test` 2623/2623; server smoke ok; the dev server on 8.3.8 opens the landing page, the admin page and the debug game in a browser with no page errors.
+- Release: nothing to deploy for players. World 1 does not run Vite, and the site's files do not change.
+- Merged into main at the owner's request ("Yes, merge the Vite update into main").
+- Not merged or published.
+
+## 2026-12-23 — Title screen controls: no "V Fury"
+- Request: "Remove the V Fury hint from the title screen controls".
+- Removed `<kbd>V</kbd> Fury` from the controls row in `play/index.html` (only Warriors have Fury since #809). The row is flex-wrapped, so no CSS change. Keybinds and in-game slot names unchanged.
+- Test: `tests/skill-onboarding.test.js` (9/9).
+- Verification: `npm run build` ok; `npm test` 2624/2624. Browser (dev server, title screen at 1440×900): the row reads "WASD Move · Click Attack · Shift Shield · Space / R-Click Evade · Z Spirit Bolt · 1-8 Items · F Talk"; no page errors.
+- Deploy needs: Pages only.
+
 ## 2026-12-23 — Release note: Windward Haven's portal and vault (#811), and instance levels (#818)
 - For players: the fishing village in Coldridge has a teleport portal and a walk-in storage vault with a keeper, Hedda Holt. Gilantre's vault shows its iron bands, window bars and key sign again.
 - For the guild master: the dashboard's Portals page refuses a spot hunters could not arrive at. A new Instances page sets the overall level of each of the 21 instances. No instance level and no dashboard portal is set yet, so nothing in play changed by itself.
