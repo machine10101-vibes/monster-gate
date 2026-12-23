@@ -55,6 +55,7 @@ import { buildVolcanicModels } from './volcanicModels.js';
 import { buildJungleModels } from './jungleModels.js';
 import { CRATE_SCALE, OAK_CRATE, buildStorageCrate as makeStorageCrate } from './storageCrate.js';
 import { placeSmithy } from './smithy.js';
+import { buildWeaverCorner } from './weaverCorner.js';
 import { buildTrainerCamps } from './trainerCamps.js';
 import { clearGateGrounds, markGateDressing } from './gateClearing.js';
 import { buildKeepModels } from './keeps.js';
@@ -1165,6 +1166,8 @@ export class World {
       ...buildTrainerCamps(this),
       // The Enchanting Trainer, on the cobbles south-west of the well.
       otr_enchanter: { x: 68.0, z: 81.6 },
+      // The Weaving Trainer, by her loom north of the square.
+      ...buildWeaverCorner(this),
     };
   }
 

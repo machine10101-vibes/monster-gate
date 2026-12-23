@@ -2524,6 +2524,23 @@ export class Player {
           hipX = k.hipX;
           headYaw = k.headYaw;
           headPitch = k.headPitch;
+        } else if (a.name === 'shear') {
+          // Down on one knee against the sheep: the left hand holds it by the wool, the right runs the shears along
+          // its side in two long closing strokes (gatherFx.js SNIP_AT) and draws back for the next.
+          const kneel = ease(clamp(this.stateT / 0.35, 0, 1));
+          const push = Math.sin(clamp(u / 0.8, 0, 1) * Math.PI);
+          const snip = Math.max(0, Math.sin(u * Math.PI * 2 * 3)) * (u < 0.8 ? 1 : 0);
+          crouch = 0.3 * kneel;
+          legL = 0.85 * kneel;
+          legR = -0.5 * kneel;
+          lean = (0.3 + 0.12 * push) * kneel;
+          headPitch = 0.3 * kneel;
+          headYaw = lerp(-0.12, 0.12, push);
+          armL = -1.25;
+          armLz = 0.3;
+          armR = lerp(-0.95, -1.4, push) + snip * 0.07;
+          armRz = lerp(-0.45, 0.12, push);
+          torsoYaw = lerp(-0.18, 0.14, push);
         } else if (a.name === 'cast') {
           const back = ease(clamp(u / 0.5, 0, 1));
           const fwd = ease(clamp((u - 0.5) / 0.16, 0, 1));

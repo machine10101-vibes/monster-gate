@@ -67,7 +67,7 @@ const BOSS_DENS = [
 
 const ARMOR_SLOT_ORDER = ['helm', 'chest', 'arms', 'legs', 'boots', 'shield', 'book', 'quiver', 'neck', 'ring', 'cape', 'mount'];
 const GOODS_GROUPS = [
-  ['ore', 'Ores'], ['bar', 'Bars'], ['log', 'Logs'], ['fish', 'Fish'], ['arrow', 'Arrows'], ['part', 'Fletching parts'],
+  ['ore', 'Ores'], ['bar', 'Bars'], ['log', 'Logs'], ['fish', 'Fish'], ['arrow', 'Arrows'], ['part', 'Fletching parts'], ['textile', 'Wool, cloth and fur'],
   ['potion', 'Potions'], ['essence', 'Essences'], ['bones', 'Bones'],
 ];
 const STARTER_TOOLS = new Set(['pick', 'axe', 'torch', 'stone']);

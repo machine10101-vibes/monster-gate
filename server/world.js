@@ -22,6 +22,7 @@ import { createPvpRuntime } from './pvp.js';
 import { normalizePvpLog } from '../src/data/pvpLog.js';
 import { GEAR_DROPS, MATERIALS, dropsOf, gearById } from '../src/data/catalog.js';
 import { FISH, GOODS, LEVEL_SKILLS, ROCKS, TREES, TREE_RARES, levelForXp, oreStrikeSucceeds } from '../src/data/gathering.js';
+import { NEED_SHEARS, SHEEP, shearChance } from '../src/data/weaving.js';
 import { ITEMS } from '../src/data/items.js';
 import { gatherRoomFor } from '../src/data/groundItems.js';
 import { METALS } from '../src/data/metals.js';
@@ -1850,7 +1851,8 @@ export class World {
     try {
       const saved = await this.persist.loadCharacter(session.charId || session.userId);
       const requirement = node.kind === 'mine' ? ROCKS[node.type]?.level
-        : node.kind === 'chop' ? TREES[node.type]?.level : FISH[reward.id]?.level;
+        : node.kind === 'chop' ? TREES[node.type]?.level
+          : node.kind === 'shear' ? SHEEP[node.type]?.level : FISH[reward.id]?.level;
       let level = levelForXp(Number(saved?.state?.xp?.[reward.skill]) || 0, reward.skill);
       if (level < (requirement || 1)) {
         // The World 1 record only counts XP earned by gathering online. The hunter's real skill level lives in
@@ -1867,6 +1869,10 @@ export class World {
       if (toolKind && !ownsToolKind(saved?.state?.crafted, toolKind) && !(await this.rosterOwnsToolKind(session, toolKind))) {
         throw new ProtocolError('gather', `You need a ${toolKind} before you can ${node.kind === 'mine' ? 'mine' : 'chop'} that. Bram the blacksmith in Oakhollow has one for you.`);
       }
+      // Shearing needs the shears the Weaving Trainer's first quest gives.
+      if (node.kind === 'shear' && saved?.state?.journal?.ownedTools?.shears !== true && !(await this.rosterOwnsTool(session, 'shears'))) {
+        throw new ProtocolError('gather', NEED_SHEARS);
+      }
       if (reward.skill === 'fishing') {
         const fish = FISH[reward.id];
         // Every catch needs its tool: the small net and the fishing pole come from the Oakhollow quests.
@@ -1876,7 +1882,8 @@ export class World {
           throw new ProtocolError('gather', `You need ${fish.toolName || 'that fishing tool'} before you can catch that.`);
         }
       }
-      if (node.kind === 'mine' && !oreStrikeSucceeds(ROCKS[node.type]?.base || 0, level)) {
+      if ((node.kind === 'mine' && !oreStrikeSucceeds(ROCKS[node.type]?.base || 0, level))
+        || (node.kind === 'shear' && Math.random() >= shearChance(SHEEP[node.type], level))) {
         send(session.ws, 'gather_result', {
           request_id: String(msg.request_id || ''), ok: false, miss: true, node_id: node.id,
         });

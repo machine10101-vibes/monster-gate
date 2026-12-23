@@ -29,6 +29,7 @@ import { mountCarve, mountSmithy } from './smithy.js';
 import { mountFletching } from './fletching.js';
 import { mountCooking } from './cooking.js';
 import { mountEnchanting, mountEnchantTrainer } from './enchanting.js';
+import { mountWeaveTrainer, mountWeaving } from './weaving.js';
 import { mountForge } from './forge.js';
 import { mountInspect } from './inspect.js';
 import { mountTrade } from './trade.js';
@@ -906,7 +907,7 @@ export class HUD {
     this.el.panel.classList.toggle('map-open', name === 'map');
     this.el.panel.classList.toggle('labels-off', name === 'map' && !this.mapLabels);
     const card = this.el.panel.querySelector('.panel-card');
-    const wide = name === 'catalog' || name === 'forge' || name === 'skills' || name === 'gear' || name === 'pvp' || name === 'pet' || name === 'bag' || name === 'spellbook' || name === 'stats' || name === 'market' || name === 'world' || name === 'map' || name === 'storage' || name === 'smithy' || name === 'carve' || name === 'fletching' || name === 'cooking' || name === 'quest' || name === 'exchange' || name === 'inspect' || name === 'trade' || name === 'trainer' || name === 'ridingStable' || name === 'enchanting' || name === 'enchantTrainer' || name === 'options' || name === 'support';
+    const wide = name === 'catalog' || name === 'forge' || name === 'skills' || name === 'gear' || name === 'pvp' || name === 'pet' || name === 'bag' || name === 'spellbook' || name === 'stats' || name === 'market' || name === 'world' || name === 'map' || name === 'storage' || name === 'smithy' || name === 'carve' || name === 'fletching' || name === 'cooking' || name === 'quest' || name === 'exchange' || name === 'inspect' || name === 'trade' || name === 'trainer' || name === 'ridingStable' || name === 'enchanting' || name === 'enchantTrainer' || name === 'weaving' || name === 'weaveTrainer' || name === 'options' || name === 'support';
     card?.classList.toggle('wide', wide);
     card?.classList.toggle('adventures', name === 'quest');
     card?.classList.toggle('game-menu', name === 'settings');
@@ -1304,6 +1305,12 @@ export class HUD {
     } else if (name === 'enchantTrainer') {
       title.textContent = 'Enchanting Trainer';
       this.cleanup = mountEnchantTrainer(body, game, options.trainer || game.trainerOpen || {});
+    } else if (name === 'weaving') {
+      title.textContent = 'Weaving';
+      this.cleanup = mountWeaving(body, game);
+    } else if (name === 'weaveTrainer') {
+      title.textContent = 'Weaving Trainer';
+      this.cleanup = mountWeaveTrainer(body, game, options.trainer || game.trainerOpen || {});
     } else if (name === 'trainer') {
       const t = options.trainer || game.trainerOpen || {};
       title.textContent = t.stable ? 'Trainer & Stable' : 'Class Trainer';

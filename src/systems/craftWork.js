@@ -3,12 +3,14 @@ import { SKILL_POSES } from '../entities/skillPoses.js';
 import { buildHeld } from '../entities/humanoid.js';
 import { buildArrowMesh } from './arrowMesh.js';
 import { METALS } from '../data/metals.js';
+import { FURS, SHEEP } from '../data/weaving.js';
 
 /**
- * Crafting done in the hunter's own hands: carving shafts from a log, fletching arrows and stringing bows. While the
- * work's bar runs the hunter plays a looping pose (the 'carve', 'fletch' and 'string' timelines in
+ * Crafting done in the hunter's own hands: carving shafts from a log, fletching arrows, stringing bows, spinning wool,
+ * weaving cloth and sewing it. While the work's bar runs the hunter plays a looping pose (the timelines of those names in
  * src/entities/skillPoses.js) holding what they work on: a knife and a log stick shedding shavings, an arrow of the
- * metal being fletched with a feather laid along it, or the bow being strung.
+ * metal being fletched with a feather laid along it, the bow being strung, a spindle turning under a hank of fleece, a
+ * hand loom and its shuttle, or a needle and the cloth it is going through.
  *
  * The pose is the hunter's cast (castAnim / castT), so it reaches other screens with the hunter's act, as skill casts
  * do. What is worked rides after a dash in the name (carve-oak, fletch-iron, string-<bow id>) so every screen holds
@@ -23,15 +25,15 @@ export const WORK_REFRESH_S = 2.2;
 export const ARROWS_PER_STEP = 15;
 export const FLETCH_STEP_MS = 1800;
 
-const NAME = /^(carve|fletch|string)(?:-([a-z0-9_]{1,17}))?$/;
+const NAME = /^(carve|fletch|string|spin|weave|sew)(?:-([a-z0-9_]{1,17}))?$/;
 
-/** The base pose of a work cast name ('carve', 'fletch' or 'string'), or '' when it is not one. */
+/** The base pose of a work cast name ('carve', 'fletch', 'spin' and so on), or '' when it is not one. */
 export function workBase(anim) {
   const m = NAME.exec(String(anim || ''));
   return m ? m[1] : '';
 }
 
-/** What a work cast works on (a wood, a metal or a bow id), or ''. */
+/** What a work cast works on (a wood, a metal, a bow id, a breed or a fur), or ''. */
 export function workWhat(anim) {
   const m = NAME.exec(String(anim || ''));
   return (m && m[2]) || '';
@@ -91,6 +93,80 @@ function buildFeather() {
   return g;
 }
 
+/** The colours of what is being spun, woven or sewn: a breed's fleece and cloth, or a fur's. */
+const textileOf = (what) => {
+  const fur = FURS[what];
+  if (fur) return { wool: fur.look.main, woolLo: fur.look.lo, cloth: fur.look.main, clothLo: fur.look.lo, trim: fur.look.tip };
+  return (SHEEP[what] || SHEEP.meadow).look;
+};
+
+/** A hank of fleece on a short distaff. */
+function buildDistaff(look) {
+  const g = new THREE.Group();
+  g.add(box(0.026, 0.026, 0.34, 0, 0, 0.04, lambert(0x7a4e2c)));
+  const wool = lambert(look.wool);
+  const lo = lambert(look.woolLo);
+  g.add(box(0.15, 0.14, 0.14, 0, 0, 0.17, wool));
+  g.add(box(0.11, 0.17, 0.1, 0.01, 0, 0.18, lo));
+  g.add(box(0.1, 0.1, 0.07, 0, 0, 0.27, wool));
+  g.add(box(0.17, 0.08, 0.08, 0, 0.01, 0.14, lo));
+  return g;
+}
+
+/** The spindle hanging from the drawn thread: thread, shaft, whorl and the cop of spun wool on it. */
+function buildSpindle(look) {
+  const g = new THREE.Group();
+  const spun = lambert(look.woolLo);
+  g.add(box(0.008, 0.3, 0.008, 0, 0.13, 0, lambert(look.wool)));
+  const top = new THREE.Group();
+  top.position.y = -0.14;
+  top.add(box(0.02, 0.3, 0.02, 0, 0, 0, lambert(0x8a5a32)));
+  top.add(box(0.13, 0.025, 0.13, 0, -0.1, 0, lambert(0xb98a4e)));
+  top.add(box(0.1, 0.027, 0.16, 0, -0.1, 0, lambert(0x9a6c38)));
+  top.add(box(0.07, 0.1, 0.07, 0, -0.03, 0, spun));
+  g.add(top);
+  g.userData.turn = top;
+  return g;
+}
+
+/** A hand loom: a wooden frame, the warp strung in it and the finished cloth climbing from its foot. */
+function buildLoom(look) {
+  const g = new THREE.Group();
+  const wood = lambert(0x8a5a32);
+  for (const x of [-0.17, 0.17]) g.add(box(0.03, 0.035, 0.44, x, 0, 0.1, wood));
+  for (const z of [-0.1, 0.3]) g.add(box(0.36, 0.03, 0.03, 0, 0.005, z, lambert(0x6e4424)));
+  for (let i = 0; i < 9; i++) g.add(box(0.008, 0.008, 0.38, -0.132 + i * 0.033, 0.01, 0.1, lambert(look.wool)));
+  for (let i = 0; i < 6; i++) g.add(box(0.29, 0.018, 0.034, 0, 0.012, -0.07 + i * 0.034, lambert(i % 3 === 2 ? look.trim : i % 2 ? look.clothLo : look.cloth)));
+  return g;
+}
+
+/** The shuttle: a pointed boat of pale wood with a bobbin of the thread in it. */
+function buildShuttle(look) {
+  const g = new THREE.Group();
+  g.add(box(0.045, 0.03, 0.13, 0, 0, 0, lambert(0xd9b27a)));
+  g.add(box(0.026, 0.024, 0.2, 0, 0, 0, lambert(0xc49555)));
+  g.add(box(0.03, 0.02, 0.08, 0, 0.018, 0, lambert(look.trim)));
+  return g;
+}
+
+/** The piece being sewn: a fold of cloth or fur hanging from the hand, its hem in the trim's colour. */
+function buildPiece(look) {
+  const g = new THREE.Group();
+  g.add(box(0.022, 0.24, 0.3, 0, -0.1, 0.05, lambert(look.cloth)));
+  g.add(box(0.034, 0.2, 0.06, 0, -0.09, 0.14, lambert(look.clothLo)));
+  g.add(box(0.034, 0.22, 0.05, 0, -0.1, -0.04, lambert(look.clothLo)));
+  g.add(box(0.03, 0.03, 0.31, 0, -0.22, 0.05, lambert(look.trim)));
+  return g;
+}
+
+function buildNeedle(look) {
+  const g = new THREE.Group();
+  g.add(box(0.01, 0.01, 0.15, 0, 0, 0.05, lambert(0xf2f6fa)));
+  g.add(box(0.016, 0.016, 0.02, 0, 0, -0.03, lambert(0xc9a24a)));
+  g.add(box(0.007, 0.007, 0.16, 0, -0.01, -0.11, lambert(look.trim)));
+  return g;
+}
+
 /**
  * How each prop is held, in the hunter's upper-body frame (+z ahead, +y up, +x the hunter's left): `z` is where the
  * prop's own +z points, `y` roughly where its +y points, `slide` how far along `z` the grip sits from its middle.
@@ -102,6 +178,12 @@ export const PROP_AIM = {
   arrow: { z: [1, 0.08, 0.3], y: [0, 1, 0], slide: -0.02 },
   feather: { z: [1, 0.1, 0.3], y: [0, 1, 0], slide: 0.04 },
   bow: { z: [0, 0, 1], y: [0, 1, -0.1], slide: 0 },
+  distaff: { z: [-0.25, 0.95, 0.2], y: [0, 0, 1], slide: -0.02 },
+  spindle: { z: [0, 0, 1], y: [0, 1, 0], slide: 0 },
+  loom: { z: [-0.35, 0.62, 0.7], y: [0.1, 0.75, -0.65], slide: -0.1 },
+  shuttle: { z: [1, 0, 0.12], y: [0, 1, 0], slide: 0 },
+  cloth: { z: [-1, 0.05, 0.25], y: [0, 1, 0], slide: -0.1 },
+  needle: { z: [0.9, -0.1, 0.35], y: [0, 1, 0], slide: 0.03 },
 };
 
 /** Make (once per hunter and piece of work) the props each hand holds for it. */
@@ -133,6 +215,18 @@ function propsFor(p, anim) {
   } else if (base === 'string') {
     // The bow being made, held upright by its grip in the left hand.
     hold(left, buildHeld(what || 'budgeshortbow'), 'bow');
+  } else if (base === 'spin') {
+    const look = textileOf(what);
+    hold(left, buildDistaff(look), 'distaff');
+    const spindle = buildSpindle(look);
+    hold(right, spindle, 'spindle');
+    items[items.length - 1].turn = spindle.userData.turn;
+  } else if (base === 'weave') {
+    hold(left, buildLoom(textileOf(what)), 'loom');
+    hold(right, buildShuttle(textileOf(what)), 'shuttle');
+  } else if (base === 'sew') {
+    hold(left, buildPiece(textileOf(what)), 'cloth');
+    hold(right, buildNeedle(textileOf(what)), 'needle');
   }
   right.name = 'workR';
   left.name = 'workL';
@@ -154,6 +248,8 @@ function aimProps(p, props) {
   if (!ref?.getWorldQuaternion) return;
   ref.getWorldQuaternion(qRef);
   for (const it of props.items) {
+    // The spindle never stops turning while the work runs.
+    if (it.turn) it.turn.rotation.y = (p._workT || 0) * 14;
     const a = PROP_AIM[it.aim];
     const hand = it.pivot.parent?.parent;
     if (!a || !hand?.getWorldQuaternion) continue;
@@ -250,6 +346,11 @@ function strokeFx(game, p, base, what) {
     // A wisp of down rises from the feather as it is pressed home.
     const at = worldOf(p.model?.hand, p);
     for (let i = 0; i < 2; i++) v.spark(at.x, at.y + 0.03, at.z, (Math.random() - 0.5) * 0.3, 0.25 + Math.random() * 0.2, (Math.random() - 0.5) * 0.3, 0xfffaf0, 0.03, 0.9, 0.1, 1.5);
+  } else if (base === 'spin' || base === 'weave' || base === 'sew') {
+    // Lint: a few fine hairs of the wool drift up off the work.
+    const look = textileOf(what);
+    const at = worldOf(p.model?.hand, p);
+    for (let i = 0; i < 3; i++) v.spark(at.x, at.y + 0.04, at.z, (Math.random() - 0.5) * 0.5, 0.2 + Math.random() * 0.3, (Math.random() - 0.5) * 0.5, i % 2 ? look.trim : look.wool, 0.026, 0.9, 0.05, 1.6);
   } else if (base === 'string') {
     // The string seats and the bow springs back: a little puff of dust and a flick of light along the limb.
     const at = worldOf(p.model?._workL, p, 0.35, 0.6);
@@ -260,7 +361,7 @@ function strokeFx(game, p, base, what) {
 }
 
 /** The stroke moment within each cycle, as a fraction of it. */
-const STROKE_U = { carve: 0.45, fletch: 0.5, string: 0.6 };
+const STROKE_U = { carve: 0.45, fletch: 0.5, string: 0.6, spin: 0.55, weave: 0.78, sew: 0.62 };
 
 /**
  * One frame of crafting work on `p` (the local hunter or another hunter's figure): runs its own clock through the

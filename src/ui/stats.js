@@ -80,6 +80,12 @@ export function mountStats(body, game, initial = null) {
           game.hud.openPanel('fletching', game);
           return;
         }
+        // Weaving too: its tile opens the Weaving menu, to spin, weave and sew.
+        if (id === 'weaving') {
+          game.audio.select();
+          game.hud.openPanel('weaving', game);
+          return;
+        }
         // Cooking too: its tile opens the Cooking window, which cooks on the campfire beside the hunter.
         if (id === 'cooking') {
           game.audio.select();
