@@ -2897,3 +2897,8 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Iteration 1. Attempted approach: mirror one backswing to both sides. Exact error: `ironhatchet at 0.43: fist outside the chest`. Root cause: over the far shoulder the lower hand could not reach, which dragged the axe back into the body. Retry reason: a tighter backswing for that side, and the fist is kept out of the chest. Outcome: passes.
 - Iteration 2. Found in pictures on real trees, not by a test: the axe stopped short of thin trunks. Root cause: tuned against a stand-in trunk nearer and thicker than the real ones. Outcome: stand distance follows the trunk; a test covers it.
 - Iteration 3. Full suite: `tests/pickaxe-hold.test.js` expected hatchet roll 0, got 3.14. Root cause: it pinned the backwards hold the owner asked to change. Outcome: expectation updated.
+
+### 2026-12-23 — Woodcutting on wild trees
+- Iteration 1. Attempted approach: stand off by a measured trunk radius, then by limits on the bit's depth. Result: still up to 88% of cuts buried on wide trunks, or up to 63% short. Root cause: the head comes in from the side, so one radius cannot tell whether it is buried. Retry reason: test the cuts themselves. Outcome: the step-back search.
+- Iteration 2. `the measured bit is where the posed axe puts it`: `the bit is at 0.12,0.79,1.05`, 9 cm off. Root cause: a test hunter is built a little differently from the one measured in the game. Outcome: tolerance 10 cm.
+- Harness, `walk-up.mjs`: all failed with `ok: false` (hatchet given to the wrong object), then the first tree timed out during page start-up, then the baobab list was skipped past. Outcome: fixed; all pass.

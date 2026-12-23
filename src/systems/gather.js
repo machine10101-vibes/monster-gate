@@ -15,6 +15,7 @@ import { worldSeconds } from '../world/worldClock.js';
 import { FishingLine, LIGHT_AT, lineFits, NET_DIP_AT, NET_LIFT_AT, NIBBLE_AT, STRIKE_AT, gatherSound, gotFx, levelUpFx, lineShape, nodeByServerId, playGatherFx, rodTip, strokeEvents } from './gatherFx.js';
 import { CATCH_TIME, landsByHand } from './catchHaul.js';
 import { fishingStatus, nextCast, spotLine, staysOnSpot } from './fishFeel.js';
+import { chopStand } from './chopStand.js';
 
 /** The best smithed tool of a kind ('pickaxe' or 'hatchet') the hunter carries: owned and not left in storage. */
 function bestTool(pr, kind, power) {
@@ -45,18 +46,6 @@ const TOOL_HELD = { mine: 'pick', net: 'fishnet', rod: 'fishrod', chop: 'axe', l
 /** A net or pot is held up here for the catch, and a haul waits this long (seconds) for World 1's answer. */
 const NET_HOLD_AT = 0.86;
 const REPLY_HOLD = 3;
-
-/** From the feet of a hunter chopping to where the bit bites, less the wood it sinks into (chopPose.js). */
-const AXE_REACH = 1.04;
-
-/** Where to stand to chop a tree: on the side its stand spot is, near enough for the axe to reach the trunk. */
-export function chopStand(n) {
-  const dx = n.standX - n.x;
-  const dz = n.standZ - n.z;
-  const d = Math.hypot(dx, dz) || 1;
-  const k = Math.min(1, (AXE_REACH + (n.trunk ?? 0.2)) / d);
-  return { x: n.x + dx * k, z: n.z + dz * k };
-}
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const fmtXp = (n) => (Math.abs(n - Math.round(n)) < 0.05 ? String(Math.round(n)) : n.toFixed(1));
@@ -272,7 +261,12 @@ export class Gathering {
         g.hud.toast(NEED_HATCHET, 2800);
         return false;
       }
-      spec = { kind: 'chop', node: t.node, tree, go: chopStand(t.node), face: Math.atan2(t.node.x - t.node.standX, t.node.z - t.node.standZ) };
+      const at = new THREE.Vector3();
+      const go = chopStand(t.node, (x, z) => {
+        g.world.resolve(at.set(x, g.player.pos.y, z), 0.36);
+        return Math.hypot(at.x - x, at.z - z) < 0.05 && g.world.canStep(x, z, g.player.pos.y);
+      });
+      spec = { kind: 'chop', node: t.node, tree, go, face: Math.atan2(t.node.x - go.x, t.node.z - go.z) };
     } else {
       const need = this.spotLevel(t.node);
       if (pr.level('fishing') < need) {
