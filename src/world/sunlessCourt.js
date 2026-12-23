@@ -1,3 +1,4 @@
+import { dressCourtGlass } from './courtGlass.js';
 import { SURFACE_GLSL } from './waterDetail.js';
 import * as THREE from 'three';
 import { TILE } from '../engine/materials.js';
@@ -84,9 +85,9 @@ export function buildSunlessCourt(world) {
       // The flags are warm stone by nature: the floor's tint takes the red and the green well down, so the Court
       // reads as cold night-glass and not as a paved yard.
       const floorCell = tile === TILE.FLAGSTONE;
-      tint[i * 3] = k * (floorCell ? 0.7 : 0.92) + n * 0.02;
-      tint[i * 3 + 1] = k * (floorCell ? 0.7 : 0.86) + n * 0.02;
-      tint[i * 3 + 2] = Math.min(1, k * violet * (floorCell ? 1.12 : 1) + n * 0.02);
+      tint[i * 3] = k * (floorCell ? 0.34 : 0.92) + n * 0.02;
+      tint[i * 3 + 1] = k * (floorCell ? 0.52 : 0.86) + n * 0.02;
+      tint[i * 3 + 2] = Math.min(1, k * violet * (floorCell ? 1.38 : 1) + n * 0.02);
     }
   }
   const data = { H, zone, top, tint, pathMask, slope, forest };
@@ -121,6 +122,7 @@ export function buildSunlessCourt(world) {
   };
   const lights = [];
   const time = { value: 0 };
+  const orbit = dressCourtGlass(group, V);
 
   /* ------------------------------ what stands in the halls ------------------------------ */
   const columns = [buildCourtColumn(WALL + 1.5, 1.3, 1), buildCourtColumn(WALL + 1.5, 1.3, 2)];
@@ -376,6 +378,8 @@ export function buildSunlessCourt(world) {
     update(dt, at = null, game = null) {
       if (!group.visible) return;
       time.value += dt;
+      orbit.rotation.y = time.value * 0.18;
+      orbit.position.y = FLOOR + 2 + Math.sin(time.value * 1.3) * 0.16;
       if (game) tendWards(game, this, dt, at);
     },
   };

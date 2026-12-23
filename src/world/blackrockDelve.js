@@ -1,3 +1,4 @@
+import { dressFoundry } from './delveFoundry.js';
 import * as THREE from 'three';
 import { TILE } from '../engine/materials.js';
 import { hash3 } from '../engine/voxel.js';
@@ -150,18 +151,6 @@ function dressHall(room, t, S, inHall) {
     mesh(geo.cone, S.iron, x + Math.cos(yaw) * 0.95, y + 1.12, z - Math.sin(yaw) * 0.95, 0.3, 0.6, 0.3, yaw, 0, -Math.PI / 2);
     return true;
   };
-  /** A forge hearth against the wall: a block of stone with a bed of coals, under a hood and chimney. */
-  const hearth = (lx, lz, yaw) => {
-    if (!claim(lx, lz, 2.2, 1.9)) return false;
-    const [x, y, z] = at(lx, lz);
-    mesh(box, S.black, x, y + 0.7, z, 3.6, 1.4, 2.6, yaw);
-    mesh(box, S.coal, x, y + 1.42, z, 2.8, 0.1, 1.8, yaw);
-    mesh(box, S.coalHi, x, y + 1.5, z, 1.4, 0.12, 0.9, yaw);
-    mesh(box, S.blackHi, x, y + 3.5, z, 3.8, 0.7, 2.8, yaw);
-    mesh(box, S.black, x, y + 6.2, z, 1.6, 5, 1.6, yaw);
-    light(lx, lz, 2.6, 0xff6a1a);
-    return true;
-  };
   /** A crucible on a stand, molten to the brim. */
   const crucible = (lx, lz, s = 1) => {
     if (!claim(lx, lz, 1.0 * s, 0.85 * s)) return false;
@@ -236,12 +225,7 @@ function dressHall(room, t, S, inHall) {
       }
       break;
     case 'forge': {
-      // Hearths on the east and west walls, anvils round the middle, and the great forge of the dwarfs' kin
-      // standing cold and blackened at the north wall.
-      for (const a of [0.4, Math.PI - 0.45, 1.0, Math.PI - 1.0]) {
-        const p = t.nearWall(room, a, 3.2);
-        if (p) hearth(p.lx, p.lz, Math.atan2(room.x - p.lx, room.z - p.lz));
-      }
+      // Wall furnaces are built by dressFoundry. Leave the anvils on their original footprints.
       for (let q = 0; q < 4; q++) {
         const a = (q / 4) * Math.PI * 2 + 0.8;
         anvil(room.x + Math.cos(a) * 6.5, room.z + Math.sin(a) * 6.5, a);
@@ -454,6 +438,7 @@ export function buildBlackrockDelve(world, buildCasDen) {
   const wardFrom = { x: den.spawn.x, z: den.spawn.z };
   const basePrepare = den.prepare;
   let dressed = false;
+  let flow;
 
   /** How many of a gate's garrison still stand, by World 1's word where it runs the delve, else by the den's own posts. */
   const crewStanding = (game, ward) => {
@@ -518,6 +503,8 @@ export function buildBlackrockDelve(world, buildCasDen) {
     if (dressed || !tools) return;
     dressed = true;
     buildThrone(den, tools, S);
+    flow = dressFoundry(den, V);
+    flow(0);
     wards = DELVE_GATES.map((w) => {
       const y = sample(w.x, w.z);
       const built = buildGate(den.group, w, y, S);
@@ -540,6 +527,7 @@ export function buildBlackrockDelve(world, buildCasDen) {
   den.update = (dt, at, game) => {
     if (!wards.length) return;
     tendWards(game, dt, at);
+    if (den.group.visible) flow(dt);
   };
   return den;
 }
