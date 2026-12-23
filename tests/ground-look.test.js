@@ -13,6 +13,7 @@ import { layFields } from '../src/world/groundLook.js';
 import { drawnCell } from '../src/world/landBlend.js';
 import { casPlan, genCasTile, underDeck } from '../src/world/casindoraTerrain.js';
 import { buildTileRivers } from '../src/world/casindoraWater.js';
+import { dressCasTile } from '../src/world/casindoraDress.js';
 import { TILES } from '../src/world/tiles.js';
 
 const src = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
@@ -126,6 +127,74 @@ test('a river is drawn face up', () => {
   for (let i = 0; i < m.geometry.index.count; i += 3) {
     v.forEach((q, k) => q.fromBufferAttribute(p, m.geometry.index.getX(i + k)));
     assert.ok(new THREE.Triangle(...v).getNormal(n).y > 0.5, 'from below it is culled');
+  }
+});
+
+test('a river thins away into the lake or sea it reaches, and has no hard end', () => {
+  const plan = casPlan();
+  let ends = 0;
+  const seen = new Set();
+  for (const r of plan.rivers) {
+    r.line.pts.forEach(([x, z], i) => {
+      if (i && r.inLake[i] && !r.inLake[i - 1]) seen.add(`${Math.floor(x / W)},${Math.floor(z / W)}`);
+      if (i && r.level[i] <= 0.3 && r.level[i - 1] > 0.3) seen.add(`${Math.floor(x / W)},${Math.floor(z / W)}`);
+    });
+  }
+  assert.ok(seen.size > 3);
+  for (const key of seen) {
+    const m = buildTileRivers(plan, ...key.split(',').map(Number));
+    if (!m) continue;
+    const f = m.geometry.getAttribute('aFlow');
+    const ix = m.geometry.index;
+    // Every vertex row with a neighbour on one side only is an end of the ribbon.
+    const uses = new Map();
+    for (let i = 0; i < ix.count; i += 6) for (const v of [ix.getX(i), ix.getX(i + 1)]) uses.set(v, (uses.get(v) || 0) + 1);
+    for (const [v, k] of uses) if (k === 1 && f.getW(v) === 0) ends++;
+  }
+  assert.ok(ends >= 4, `${ends} ends thinned out`);
+});
+
+test('nothing green grows out of the snowfields of Casindora', () => {
+  const list = (home) => new Proxy({}, { get: (_, k) => (typeof k === 'string' ? (k === 'arctic' && !home ? list('arctic') : [Object.assign([{}], { tag: `${home || ''}${k}` })]) : undefined) });
+  const [cx, cz] = [8, 1];
+  const data = tileOf(cx, cz);
+  const x0 = 1152 + cx * W;
+  const z0 = (cz - 5) * W;
+  const at = [];
+  const ctx = new Proxy({ place: (parts, x, y, z) => at.push([parts.tag || parts[0]?.tag, x, z]) }, { get: (o, k) => o[k] || (() => {}) });
+  for (const step of dressCasTile({ models: list('') }, { info: { cx, cz, x0, z0 } }, data, ctx, casPlan())) void step;
+  let snowy = 0;
+  for (const [tag, x, z] of at) {
+    const i = Math.floor(z - z0) * W + Math.floor(x - x0);
+    if (data.drawn.top[i] !== TILE.SNOW && data.drawn.top[i] !== TILE.ICE) continue;
+    if (/snowPines|frostPines/.test(tag)) snowy++;
+    assert.doesNotMatch(String(tag), /^(pines|oaks|autumn|giants|bushes|ferns|flowers)$/, `at ${x}, ${z}`);
+  }
+  assert.ok(snowy > 10, `${snowy} pines stand in the snow`);
+});
+
+test('a gentle beach on stepped ground slopes to the water, with a waterline that wanders', () => {
+  const d = plain(1, TILE.SAND);
+  for (let z = 0; z < W; z++) for (let x = 0; x < W; x++) {
+    d.H[z * W + x] = z < 70 ? 0.6 - Math.max(0, z - 66) * 0.08 : -1;
+    if (z >= 70) d.zone[z * W + x] = ZONE.WATER;
+  }
+  const shift = relaxLedges(d);
+  const line = [];
+  for (let x = 10; x < 134; x++) line.push(shift[(70 * (W + 1) + x) * 2 + 1]);
+  assert.ok(Math.max(...line) - Math.min(...line) > 0.3, 'a ruler-straight shore');
+  const g = buildTerrainMeshes(d, groundMaterial(toonMaterial()), { shift, outside: () => null });
+  g.updateMatrixWorld(true);
+  const ray = new THREE.Raycaster();
+  for (const x of [30.4, 61.7, 100.2]) {
+    let last = null;
+    for (let z = 60; z < 71.4; z += 0.2) {
+      ray.set(new THREE.Vector3(x, 20, z), new THREE.Vector3(0, -1, 0));
+      const y = ray.intersectObject(g, true)[0]?.point.y;
+      assert.ok(y != null, `a hole at ${x}, ${z}`);
+      if (last != null && last > WATER_SURFACE - 0.02) assert.ok(last - y < 0.3, `a step of ${last - y} at ${x}, ${z}`);
+      last = y;
+    }
   }
 });
 

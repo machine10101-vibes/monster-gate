@@ -36,8 +36,8 @@ function riverMaterial(base) {
     ]),
     vertexShader: `
       #include <fog_pars_vertex>
-      attribute vec3 aFlow; // along (cells), across (-1..1), speed
-      varying vec3 vFlow;
+      attribute vec4 aFlow; // along (cells), across (-1..1), speed, and how much of a river it still is: 2 in its bed, 1 at its mouth, 0 out in a lake or the sea
+      varying vec4 vFlow;
       varying vec3 vWorld;
       void main() {
         vec4 wp = modelMatrix * vec4(position, 1.0);
@@ -55,7 +55,7 @@ function riverMaterial(base) {
       uniform vec3 uDeep;
       uniform vec3 uShallow;
       uniform vec3 uFoam;
-      varying vec3 vFlow;
+      varying vec4 vFlow;
       varying vec3 vWorld;
       ${SURFACE_GLSL}
       ${SKY_WATER_GLSL}
@@ -73,12 +73,14 @@ function riverMaterial(base) {
         vec3 col = mix(uShallow, uDeep, smoothstep(.04,.87,edge));
         col += vec3(.08,.17,.12)*waterLace(flow+r.yz*.07,uTime*.55)*(1.0-edge)*detail;
         col = waterLight(col,vWorld,r,.086+.06*fast,detail,1.0);
-        float fringe = 1.0 - smoothstep(.01,.19,edge + (r.x-.5)*.13);
+        // Past its mouth a river has no banks to break on, and it thins away into the water it runs into.
+        float bed = smoothstep(.55,1.0,vFlow.w);
+        float fringe = (1.0 - smoothstep(.01,.19,edge + (r.x-.5)*.13))*smoothstep(1.0,2.0,vFlow.w);
         float white = smoothstep(.66,.92,eddy)*(.05+.73*fast)*detail;
         float bank = fringe*smoothstep(.16,.64,eddy+.24-edge);
         col = mix(col,uFoam*(1.0-.78*uWaterNight),max(white,bank*.87));
         // Clear at the banks, where the bed shows through, and closed over midstream.
-        gl_FragColor = vec4(col*uLight, max(.62 + .36*smoothstep(.05,.62,edge), max(white,bank)));
+        gl_FragColor = vec4(col*uLight, max(mix(smoothstep(.0,.7,edge),.62 + .36*smoothstep(.05,.62,edge),bed), max(white,bank))*smoothstep(.0,.85,vFlow.w));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         #include <fog_fragment>
@@ -130,6 +132,9 @@ export function tickCasindoraWater(t, light = 1) {
   if (riverMat) riverMat.uniforms.uLight.value = light;
 }
 
+/** How many points of its course a river runs on into the lake or sea it reaches. */
+const MOUTH = 8;
+
 /** World x, z of a continent cell. */
 const wx = (X) => X + CAS_ORIGIN.x;
 const wz = (Z) => Z + CAS_ORIGIN.z;
@@ -153,6 +158,8 @@ export function buildTileWater(data, cx, cz, waterMat, shift = null) {
     const i = cellOf(x, z);
     return Math.max(0, water[i] - H[i]);
   });
+  // Nor at the corners of its mouth, where the bank stops and the river runs in.
+  const atRiver = (vx, vz) => kind[cellOf(vx, vz)] === 3 || kind[cellOf(vx - 1, vz)] === 3 || kind[cellOf(vx, vz - 1)] === 3 || kind[cellOf(vx - 1, vz - 1)] === 3;
   const sheet = waterSheet();
   const moved = [0, 0];
   const X0 = wx(cx * T);
@@ -167,7 +174,7 @@ export function buildTileWater(data, cx, cz, waterMat, shift = null) {
       let mz = 0;
       const ring = [[x, z], [x, z + 1], [x + 1, z + 1], [x + 1, z]].map(([vx, vz]) => {
         const at = shift ? shiftAt(shift, N, N, vx, vz, moved) : moved;
-        const d = field.shore(vx, vz);
+        const d = atRiver(vx, vz) ? Math.max(1, field.shore(vx, vz)) : field.shore(vx, vz);
         least = Math.min(least, d);
         const px = X0 + vx + at[0];
         const pz = Z0 + vz + at[1];
@@ -208,17 +215,31 @@ export function buildTileRivers(plan, cx, cz) {
     if (bx1 < X0 - 2 || bx0 > X0 + T + 2 || bz1 < Z0 - 2 || bz0 > Z0 + T + 2) continue;
     const STEP = 2;
     let prev = -1;
+    // In a lake, and where the river has reached the sea, that water is drawn on its own. The ribbon runs on into it
+    // for MOUTH points and fades out over them.
+    const open = (i) => r.level[i] <= 0.3 || !!r.inLake?.[i];
+    const steps = (i, wet) => {
+      for (let k = 0; k < MOUTH; k++) if ((i - k >= 0 && open(i - k) === wet) || (i + k < p.length && open(i + k) === wet)) return k;
+      return MOUTH;
+    };
+    const pastMouth = (i) => steps(i, false);
+    // A course can begin or stop sooner than that out in a lake: it is gone by its own end.
+    let head = 0;
+    let tail = 0;
+    while (head < p.length && open(head)) head++;
+    while (tail < p.length && open(p.length - 1 - tail)) tail++;
+    const last = Math.floor((p.length - 1) / STEP) * STEP;
+    /** 2 in the river's own bed, down to 1 at its mouth, and to 0 where it is gone. */
+    const bedAt = (i, out) => {
+      if (!out) return 1 + Math.min(1, (steps(i, true) - 1) / 3);
+      return Math.min(1 - out / MOUTH, i < head ? i / head : 1, i >= p.length - tail ? (last - i) / tail : 1);
+    };
     for (let i = 0; i < p.length; i += STEP) {
       const [x, z] = p[i];
-      // Where the river has reached the sea the sea's own water takes over.
-      if (r.level[i] <= 0.3) {
+      const out = pastMouth(i);
+      if (out === MOUTH && (prev < 0 || pastMouth(i - STEP) === MOUTH)) {
         prev = -1;
-        continue;
-      }
-      // In a lake the lake's own water is drawn; the ribbon starts a little inside the shore so the two overlap.
-      if (r.inLake?.[i] && r.inLake[Math.min(p.length - 1, i + 4)] && r.inLake[Math.max(0, i - 4)]) {
-        prev = -1;
-        continue;
+        if (i + STEP >= p.length || pastMouth(i + STEP) === MOUTH) continue;
       }
       const inside = x >= X0 && x < X0 + T && z >= Z0 && z < Z0 + T;
       // Keep one point past the tile so the ribbon reaches the next tile's first point.
@@ -231,13 +252,14 @@ export function buildTileRivers(plan, cx, cz) {
       tx /= tl;
       tz /= tl;
       const w = r.width[i] + 0.9;
-      const L = r.level[i] + 0.04;
+      const L = Math.max(r.level[i], 0.28) + 0.04;
+      const bed = bedAt(i, out);
       // Faster water where the bed falls.
       const j = Math.min(p.length - 1, i + 6);
       const speed = 1.2 + Math.min(4, (r.level[i] - r.level[j]) * 4);
       const base = pos.length / 3;
       pos.push(wx(x - tz * w), L, wz(z + tx * w), wx(x + tz * w), L, wz(z - tx * w));
-      flow.push(r.line.s[i], -1, speed, r.line.s[i], 1, speed);
+      flow.push(r.line.s[i], -1, speed, bed, r.line.s[i], 1, speed, bed);
       // Facing up: wound the other way the ribbon was culled, and a river was a hole down to the far sea.
       if (prev >= 0) idx.push(prev, base, prev + 1, prev + 1, base, base + 1);
       prev = base;
@@ -247,12 +269,13 @@ export function buildTileRivers(plan, cx, cz) {
   if (!pos.length) return null;
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('aFlow', new THREE.Float32BufferAttribute(flow, 3));
+  geo.setAttribute('aFlow', new THREE.Float32BufferAttribute(flow, 4));
   geo.setIndex(idx);
   geo.computeBoundingSphere();
   const mesh = new THREE.Mesh(geo, riverMaterial());
   mesh.name = 'cas-river';
-  mesh.renderOrder = 2;
+  // Over the lake or the sea it thins out into.
+  mesh.renderOrder = 2.5;
   return mesh;
 }
 

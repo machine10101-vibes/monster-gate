@@ -388,7 +388,9 @@ vec3 groundTop(vec3 wp, vec3 fn, vec3 shadeIn){
   col *= 1.0 - st.g * 0.42;
   if (isLayer(layer, ${L.LAVA})) {
     float pulse = 0.82 + 0.18 * sin(wp.x * 1.7 + wp.z * 1.3);
-    gGlow += tex.rgb * tex.rgb * vec3(2.1, 1.5, 1.0) * pulse;
+    // Its light is its own: sun on top of it washed it out to pink.
+    gGlow += tex.rgb * tex.rgb * vec3(1.3, 1.25, 0.0) * pulse;
+    col *= 0.04;
   } else if (isLayer(layer, ${L.CINDER}) && tex.r > 0.5 && tex.b < 0.2) gGlow += tex.rgb * 1.15;
   if (lavaNear > 0.0) {
     gGlow += vec3(0.62, 0.17, 0.03) * lavaNear * lavaNear;
@@ -444,8 +446,10 @@ vec3 groundWall(vec3 wp, vec3 shadeIn){
   }
   // Shade gathers at the foot.
   shade *= mix(0.72, 1.0, smoothstep(0.0, 0.7, tall - down));
-  if (isLayer(layer, ${L.LAVA})) gGlow += tex.rgb * tex.rgb * vec3(2.0, 1.4, 1.0);
-  else if (isLayer(layer, ${L.CINDER}) && tex.r > 0.5 && tex.b < 0.2) gGlow += tex.rgb * 1.1;
+  if (isLayer(layer, ${L.LAVA})) {
+    gGlow += tex.rgb * tex.rgb * vec3(1.3, 1.25, 0.0);
+    tex.rgb *= 0.04;
+  } else if (isLayer(layer, ${L.CINDER}) && tex.r > 0.5 && tex.b < 0.2) gGlow += tex.rgb * 1.1;
   return tex.rgb * tint * shade;
 }
 
