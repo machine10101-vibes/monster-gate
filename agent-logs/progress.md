@@ -6990,3 +6990,10 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Not checked: `npm run test:shaders` skips here (puppeteer-core is not installed); phones, real graphics cards; quests three to ten by hand in the browser; the admin panel by clicking.
 - To release: the site; World 1 on Render (it holds the sheep, so the site must not go out without it); the `admin` edge function (its skill list is in `_shared/statBounds.js`). No database migration.
 - Not merged or published.
+
+## 2026-12-23 — Title screen controls: no "V Fury"
+- Request: "Remove the V Fury hint from the title screen controls".
+- Removed `<kbd>V</kbd> Fury` from the controls row in `play/index.html` (only Warriors have Fury since #809). The row is flex-wrapped, so no CSS change. Keybinds and in-game slot names unchanged.
+- Test: `tests/skill-onboarding.test.js` (9/9).
+- Verification: `npm run build` ok; `npm test` 2624/2624. Browser (dev server, title screen at 1440×900): the row reads "WASD Move · Click Attack · Shift Shield · Space / R-Click Evade · Z Spirit Bolt · 1-8 Items · F Talk"; no page errors.
+- Deploy needs: Pages only.
