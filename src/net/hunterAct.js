@@ -14,7 +14,7 @@ const STATE_SET = new Set(ACT_STATES);
 export const ZONE_LETTERS = ['t', 'h', 'r', 'f', 'b', 's'];
 const ZONES = new Set(ZONE_LETTERS);
 const KIND = /^[a-z0-9_-]{1,24}$/;
-const GATHER_ANIMS = new Set(['mine', 'chop', 'light', 'cook', 'net', 'cast', 'wait', 'bite', 'bury', 'smith', 'smelt']);
+const GATHER_ANIMS = new Set(['mine', 'chop', 'light', 'cook', 'net', 'cast', 'wait', 'bite', 'catch', 'bury', 'smith', 'smelt']);
 
 const num = (v, lo, hi, d = 0) => {
   const n = Number(v);
@@ -52,6 +52,8 @@ export function captureAct(p, extra = {}) {
   if (p.state === 'gather' && p.gAnim && GATHER_ANIMS.has(p.gAnim.name)) {
     a.g = [p.gAnim.name, r2(p.gAnim.u || 0), r2(p.gAnim.dip || 0)];
     a.gr = p.gatherReady ? 1 : 0;
+    // The fish being landed (src/systems/catchHaul.js).
+    if (p.gAnim.name === 'catch' && p.gAnim.fish) a.fi = p.gAnim.fish;
   }
   if (p.sipping) {
     a.sip = 1;
@@ -110,6 +112,7 @@ export function cleanAct(raw) {
   if (Array.isArray(raw.g) && GATHER_ANIMS.has(raw.g[0])) {
     a.g = [raw.g[0], num(raw.g[1], 0, 1), num(raw.g[2], -1, 1)];
     a.gr = raw.gr ? 1 : 0;
+    if (raw.g[0] === 'catch' && kind(raw.fi)) a.fi = raw.fi;
   }
   if (raw.sip) {
     a.sip = 1;
@@ -180,7 +183,10 @@ export function blendAct(a, b, u) {
   let gu = b.g[1];
   // A looping stroke (chop, mine) runs 0..1 and starts again: never run it backwards across the wrap.
   if (gu < a.g[1] - 0.5) gu += 1;
-  const v = (a.g[1] + (gu - a.g[1]) * u) % 1;
+  const at = a.g[1] + (gu - a.g[1]) * u;
+  const v = at % 1;
+  // Which side a chop comes from changes with the stroke, never part way through one.
+  if (a.g[0] === 'chop') return { ...pick, g: [pick.g[0], v, gu >= 1 && at < 1 ? a.g[2] : b.g[2]] };
   return { ...pick, g: [pick.g[0], v, a.g[2] + (b.g[2] - a.g[2]) * u] };
 }
 
@@ -227,6 +233,8 @@ export function applyAct(p, act, hooks = {}) {
   p.torchOn = !!act.tc;
   if (act.g) {
     p.gAnim = { name: act.g[0], u: act.g[1], dip: act.g[2] };
+    if (act.fi) p.gAnim.fish = act.fi;
+    if (act.fl) p.gAnim.at = act.fl;
     p.gatherReady = !!act.gr;
   } else if (p.state !== 'gather') {
     p.gAnim = null;

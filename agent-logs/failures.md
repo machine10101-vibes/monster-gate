@@ -2902,3 +2902,21 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Also: three software-rendered browsers beside a full test run overloaded the four cores, and all three picture runs hit their time limits with nothing saved. Run one after another they finished in about five minutes.
 - The workers' own failures and retries are in the Round 2 sections of agent-logs/aerie-art.md, fen-art.md and sheaf-art.md.
 - Proposed improvement (needs owner approval, not applied): add to AGENTS.md "closed-cell heights in a den are cover; run `node agent-logs/den-cover/cover.mjs origin/main` after changing a den's terrain". Verify by lowering a spire's footing and seeing the check fail.
+## 2026-12-23 — Fishing catch by hand, iteration 1
+- Approach: hold a net up at the end of its sweep and start the landing when the session phase is `work`.
+- Exact error: `tests/fishing-catch.test.js` "net: every haul is asked for and landed whole": `1 landed of 7 asked`.
+- Root cause: after a rest `nextCast` names the phase `cast` for nets too, so the `work` check only held for the first haul.
+- Retry reason: drop the phase check; a net has no other phase in which a fish can be waiting.
+- Outcome: fixed, see the progress entry for the checks.
+
+## 2026-12-23 — Fishing catch by hand, two-screen check
+- Approach: teleport two test hunters to a spot on a local World 1 and fish for real.
+- Exact errors: `fish were caught 0 in the bag` (lake, three runs of causes below; river, one run); `dir.lengthSq is not a function`; `Cannot read properties of undefined (reading 'kind')`.
+- Root cause: the script, not the game. The test browser drew at a tenth of real speed; the angler's saved record had no fishing tool or level, so World 1 refused the fish; `tryRoll` and `tryAttack` were called with the wrong arguments. River: the watcher never saw the angler, most likely because World 1 did not take the long jump (not confirmed).
+- Retry reason: draw only the photographed frames, give the saved record its tools and level, call the moves properly, use the lake.
+- Outcome: rod and net both pass at the lake.
+
+### 2026-12-23 — Woodcutting stroke
+- Iteration 1. Attempted approach: mirror one backswing to both sides. Exact error: `ironhatchet at 0.43: fist outside the chest`. Root cause: over the far shoulder the lower hand could not reach, which dragged the axe back into the body. Retry reason: a tighter backswing for that side, and the fist is kept out of the chest. Outcome: passes.
+- Iteration 2. Found in pictures on real trees, not by a test: the axe stopped short of thin trunks. Root cause: tuned against a stand-in trunk nearer and thicker than the real ones. Outcome: stand distance follows the trunk; a test covers it.
+- Iteration 3. Full suite: `tests/pickaxe-hold.test.js` expected hatchet roll 0, got 3.14. Root cause: it pinned the backwards hold the owner asked to change. Outcome: expectation updated.

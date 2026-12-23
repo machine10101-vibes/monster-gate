@@ -13,6 +13,10 @@ import { SKILLS } from '../data/skills.js';
 import { METALS } from '../data/metals.js';
 import { GATE, MINE, TOWN } from '../world/terrain.js';
 import { AUTO_ADVANCE_S, SCENES, sceneIndex, shouldShowShowcase, tourTick, wrapIndex } from './showcaseScenes.js';
+import { CATCH_TIME } from '../systems/catchHaul.js';
+
+/** What the fishing scene pulls up, in turn. */
+const LANDED = ['trout', 'salmon', 'tuna'];
 
 export { AUTO_ADVANCE_S, IDLE_RESUME_S, VEIL_MAX_S } from './showcaseScenes.js';
 
@@ -1720,7 +1724,9 @@ export class Showcase {
       if (st.boss && this.provoke(st.boss)) this.setNote(`${st.boss.name} attacks!`);
     } else if (s.id === 'gather') {
       if (st.kind === 'fish') {
+        if (st.land) return;
         st.bite = 1.2;
+        st.hooked = true;
         const f = st.face;
         g.fx?.burst?.(f.x, (f.y ?? 0.35) + 0.2, f.z, [0x9fdcff, 0xffffff, 0x5aa9e6], 16, 3.2, 0.09, 0.6);
         g.fx?.ring?.(f.x, (f.y ?? 0.35) + 0.05, f.z, 0xffffff, 14, 2.4, 0.07, 0.5);
@@ -2047,7 +2053,14 @@ export class Showcase {
           st.bite = Math.max(0, (st.bite || 0) - dt);
           const f = st.face;
           const dip = st.bite > 0 ? Math.sin(st.bite * 22) * 0.5 + 0.5 : 0;
-          a.act = { s: 'gather', t: this.clock, d: 1e9, c: 0, hk: 'fishrod', g: [st.bite > 0 ? 'bite' : 'wait', (this.clock * 0.5) % 1, dip], gr: 1, fl: [f.x, (f.y ?? 0.35) - dip * 0.12, f.z] };
+          // Out it comes, held up and put away in the bag, as in the game (src/systems/catchHaul.js).
+          if (st.hooked && st.bite <= 0) {
+            st.hooked = false;
+            st.land = 0.001;
+            st.fishN = ((st.fishN ?? -1) + 1) % LANDED.length;
+          }
+          if (st.land) st.land = st.land + dt / CATCH_TIME >= 1 ? 0 : st.land + dt / CATCH_TIME;
+          a.act = { s: 'gather', t: this.clock, d: 1e9, c: 0, hk: 'fishrod', g: st.land ? ['catch', st.land, 0] : st.bite > 0 ? ['bite', 1 - st.bite / 1.2, dip] : ['wait', (this.clock * 0.5) % 1, dip], ...(st.land ? { fi: LANDED[st.fishN] } : {}), gr: 1, fl: [f.x, (f.y ?? 0.35) - dip * 0.12, f.z] };
         } else {
           const speed = 0.62 + st.metal * 0.05;
           const was = st.u;

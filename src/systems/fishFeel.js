@@ -35,9 +35,9 @@ export function spotLine(catches, level, fishById, hasTool) {
 
 /**
  * The nameplate while a session is running.
- * phase is cast, wait, bite, settle, or work (a net).
+ * phase is cast, wait, bite, catch, settle, or work (a net).
  */
-export function fishingStatus({ kind, phase, name, waitQ = 0, slip = '', site = '', netU = 0, liftAt = 0.62 } = {}) {
+export function fishingStatus({ kind, phase, name, waitQ = 0, slip = '', site = '', netU = 0, liftAt = 0.62, spill = false } = {}) {
   const fish = String(name || 'fish').toLowerCase();
   const stop = 'Move to stop';
   if (phase === 'settle') {
@@ -46,6 +46,7 @@ export function fishingStatus({ kind, phase, name, waitQ = 0, slip = '', site = 
       note: 'Staying for the next one',
     };
   }
+  if (phase === 'catch') return { what: `Landing a ${fish}`.replace(/ a ([aeiou])/, ' an $1'), note: spill ? 'No room in the bag' : 'Into the bag' };
   if (kind === 'net') {
     const lifting = netU >= liftAt;
     return {

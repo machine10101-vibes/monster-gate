@@ -12,7 +12,8 @@ import { boostedXp } from '../data/statOverrides.js';
 import { voiceAt } from '../net/hunterSound.js';
 import { clockEvents, sparkDice } from '../engine/sparkDice.js';
 import { worldSeconds } from '../world/worldClock.js';
-import { FishingLine, LIGHT_AT, lineFits, NET_DIP_AT, NET_LIFT_AT, NIBBLE_AT, STRIKE_AT, gatherSound, gotFx, levelUpFx, lineShape, nodeByServerId, playGatherFx, rodTip } from './gatherFx.js';
+import { FishingLine, LIGHT_AT, lineFits, NET_DIP_AT, NET_LIFT_AT, NIBBLE_AT, STRIKE_AT, gatherSound, gotFx, levelUpFx, lineShape, nodeByServerId, playGatherFx, rodTip, strokeEvents } from './gatherFx.js';
+import { CATCH_TIME, landsByHand } from './catchHaul.js';
 import { fishingStatus, nextCast, spotLine, staysOnSpot } from './fishFeel.js';
 
 /** The best smithed tool of a kind ('pickaxe' or 'hatchet') the hunter carries: owned and not left in storage. */
@@ -40,6 +41,22 @@ export const NEED_PICKAXE = 'You need a pickaxe to mine. Bram the blacksmith in 
 export const NEED_HATCHET = 'You need a hatchet to chop trees. Bram the blacksmith in Oakhollow will give you your first one.';
 
 const TOOL_HELD = { mine: 'pick', net: 'fishnet', rod: 'fishrod', chop: 'axe', light: 'tinder' };
+
+/** A net or pot is held up here for the catch, and a haul waits this long (seconds) for World 1's answer. */
+const NET_HOLD_AT = 0.86;
+const REPLY_HOLD = 3;
+
+/** From the feet of a hunter chopping to where the bit bites, less the wood it sinks into (chopPose.js). */
+const AXE_REACH = 1.04;
+
+/** Where to stand to chop a tree: on the side its stand spot is, near enough for the axe to reach the trunk. */
+export function chopStand(n) {
+  const dx = n.standX - n.x;
+  const dz = n.standZ - n.z;
+  const d = Math.hypot(dx, dz) || 1;
+  const k = Math.min(1, (AXE_REACH + (n.trunk ?? 0.2)) / d);
+  return { x: n.x + dx * k, z: n.z + dz * k };
+}
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const fmtXp = (n) => (Math.abs(n - Math.round(n)) < 0.05 ? String(Math.round(n)) : n.toFixed(1));
@@ -255,7 +272,7 @@ export class Gathering {
         g.hud.toast(NEED_HATCHET, 2800);
         return false;
       }
-      spec = { kind: 'chop', node: t.node, tree, go: { x: t.node.standX, z: t.node.standZ }, face: Math.atan2(t.node.x - t.node.standX, t.node.z - t.node.standZ) };
+      spec = { kind: 'chop', node: t.node, tree, go: chopStand(t.node), face: Math.atan2(t.node.x - t.node.standX, t.node.z - t.node.standZ) };
     } else {
       const need = this.spotLevel(t.node);
       if (pr.level('fishing') < need) {
@@ -367,6 +384,7 @@ export class Gathering {
           site: s.node.site,
           netU: s.u,
           liftAt: NET_LIFT_AT,
+          spill: s.landed?.spill,
         });
         what = st.what;
         if (s.ready) note = st.note;
@@ -492,6 +510,7 @@ export class Gathering {
         // The flourish and the prize flying home come with World 1's 'gathered' word, on every screen at once (onGathered).
         // A rock or a tree is gone. A fishing spot comes back, so the hunter stays and casts again.
         if (this.session === s) {
+          if (staysOnSpot(s.kind) && this.landCatch(s, result.reward_id || catchId, !!result.spilled?.length)) return;
           if (staysOnSpot(s.kind)) this.settleSpot(s);
           else this.cancel();
         }
@@ -594,8 +613,11 @@ export class Gathering {
     if (s.u >= 1) {
       s.u -= 1;
       s.prevU = 0;
+      // Swings alternate: a cut from one side, then one from the other (chopPose.js).
+      s.swing = ((s.swing || 0) + 1) % 2;
     }
-    this.game.player.gAnim = { name: 'chop', u: s.u };
+    // `dip` carries which side this one comes from, so other screens draw the same swing (hunterAct.js sends it).
+    this.game.player.gAnim = { name: 'chop', u: s.u, dip: s.swing || 0 };
   }
 
   chopStrike(s, lvl) {
@@ -1045,6 +1067,11 @@ export class Gathering {
     const g = this.game;
     const p = g.player;
     const sp = s.node;
+    // The net is lifted clear before the hand goes in for the fish (or it has long been up, if word came late).
+    if (s.phase === 'catch' || (s.got && (s.u >= NET_HOLD_AT || s.u < NET_DIP_AT))) {
+      this.runCatch(s, dt);
+      return;
+    }
     if (s.phase === 'settle') {
       const next = nextCast(s, dt, sp.ready);
       s.phase = next.phase;
@@ -1062,6 +1089,9 @@ export class Gathering {
     const dur = fishTickTime(lvl) * 0.95;
     s.prevU = s.u;
     s.u += dt / dur;
+    // Something is in the net and World 1 has not answered yet: hold it up, dripping, a moment longer.
+    if (s.serverPending && s.u > NET_HOLD_AT && s.prevU <= NET_HOLD_AT && (s.held = (s.held || 0) + dt) < REPLY_HOLD) s.u = Math.min(s.u, NET_HOLD_AT);
+    else if (s.u < NET_LIFT_AT) s.held = 0;
     const wy = sp.y;
     const f = p.facing;
     const tx = p.pos.x + f.x * 1.55;
@@ -1094,9 +1124,65 @@ export class Gathering {
     s.sawDown = s.node?.ready === false;
     s.settleT = 0;
     s.u = 0;
+    s.prevU = 0;
     s.t = 0;
     s.slip = '';
+    // The next bite asks World 1 for its own fish.
+    s.struck = false;
+    s.got = null;
+    s.landed = null;
     this.hideLine();
+  }
+
+  /**
+   * The fish is the hunter's: once the haul in hand has played out, it is lifted from the water by hand and put in
+   * the bag (src/systems/catchHaul.js). Returns false when there is no fish to show.
+   */
+  landCatch(s, fishId, spill = false) {
+    if (!FISH[fishId]) return false;
+    s.got = { id: fishId, spill };
+    // The spot goes down while the fish is still being landed: remember seeing it.
+    s.sawDown = s.node?.ready === false;
+    return true;
+  }
+
+  /** The catch by hand, then on to the next cast. Runs for a rod, a net or a pot alike. */
+  runCatch(s, dt) {
+    const p = this.game.player;
+    const sp = s.node;
+    if (s.phase !== 'catch') {
+      s.phase = 'catch';
+      s.landed = s.got;
+      s.got = null;
+      s.u = 0;
+      s.prevU = 0;
+      s.slip = '';
+      s.struck = false;
+    }
+    if (sp.ready === false) s.sawDown = true;
+    s.u += dt / CATCH_TIME;
+    const prev = p.gAnim;
+    p.gAnim = { name: 'catch', u: Math.min(1, s.u), dip: s.landed.spill ? 1 : 0, fish: s.landed.id, at: [sp.x, sp.y, sp.z] };
+    this.playStrokes(prev, p, sp);
+    if (p.haul?.hooked) this.fline.haul(this.tipWorld(), p.haul.hook);
+    else this.hideLine();
+    if (s.u < 1) return;
+    const sawDown = s.sawDown;
+    const online = s.landed.online !== false;
+    this.settleSpot(s);
+    if (online) {
+      // The time spent landing it counts toward the wait for the spot.
+      s.sawDown = sawDown;
+      s.settleT = CATCH_TIME;
+    } else s.phase = s.kind === 'rod' ? 'cast' : 'work';
+  }
+
+  /** The splashes and sounds between two frames of a haul or a catch, the same ones other screens play. */
+  playStrokes(prev, p, sp) {
+    for (const ev of strokeEvents(prev, p.gAnim)) {
+      // The bite itself is played where it is rolled (runRod).
+      if (ev !== 'bite' && playGatherFx(this.game, ev, p, { at: [sp.x, sp.y, sp.z] })) gatherSound(this.game.audio, ev);
+    }
   }
 
   hideLine() {
@@ -1118,6 +1204,10 @@ export class Gathering {
     const bx = sp.x;
     const bz = sp.z;
     const wy = sp.y;
+    if (s.phase === 'catch' || (s.got && (s.phase !== 'bite' || s.u >= 1))) {
+      this.runCatch(s, dt);
+      return;
+    }
     if (s.phase === 'settle') {
       const next = nextCast(s, dt, sp.ready);
       s.phase = next.phase;
@@ -1160,6 +1250,7 @@ export class Gathering {
         if (s.tool !== tool) { s.tool = tool; p.setHeld(tool); }
         if (Math.random() <= fishChance(s.fish, lvl)) {
           s.phase = 'bite';
+          s.struck = false;
           s.t = 0;
           s.u = 0;
           s.slip = '';
@@ -1176,13 +1267,18 @@ export class Gathering {
     } else if (s.phase === 'bite') {
       s.u += dt / 1.05;
       const u = Math.min(1, s.u);
-      p.gAnim = { name: 'bite', u };
+      const prev = p.gAnim;
+      // The fish pulls against the rod, two or three times a second.
+      p.gAnim = { name: 'bite', u, dip: Math.sin(s.t * 13) * Math.min(1, s.t * 1.6) };
+      this.playStrokes(prev, p, sp);
       this.drawLine(s, bx, bz);
       if (s.u >= 0.45 && !s.struck) {
         s.struck = true;
         this.caught(s, sp, bx, bz);
       }
-      if (s.u >= 1 && s.phase === 'bite') {
+      // Landed, or World 1 has still to answer: keep hold of it rather than let go and be pulled back.
+      const hold = s.got || (s.serverPending && s.t < 1.05 + REPLY_HOLD);
+      if (s.u >= 1 && s.phase === 'bite' && !hold) {
         s.struck = false;
         s.phase = 'cast';
         s.u = 0;
@@ -1233,6 +1329,7 @@ export class Gathering {
     this.train('fishing', fish.xp, true);
     g.audio.coin();
     this.showGot(s.kind, sp, g.player, added ? fish.id : null);
+    if (this.landCatch(s, fish.id, !added)) s.got.online = false;
     g.bagDirty = true;
   }
 
@@ -1243,6 +1340,8 @@ export class Gathering {
    * the node, then the prize (and a rare bonus) flying into them.
    */
   showGot(kind, n, actor, id, bonus = null) {
+    // A fish is landed by hand, splash and all, from the hunter's own stroke (src/systems/catchHaul.js).
+    if ((kind === 'rod' || kind === 'net') && landsByHand(actor)) return;
     const from = gotFx(this.game, kind, n, actor);
     if (!from || !actor?.pos) return;
     const fishy = kind === 'rod' || kind === 'net';
