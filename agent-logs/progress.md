@@ -6845,3 +6845,11 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - World 1 deployed: Render `dep-dclns8bl550s73bc4t10`, live 07:56 UTC, `/healthz` build `a19fae51587a` (main with #793, #794 and the note #795). No database or edge function change.
 - The new fish models (`9887a5fc`, pushed to main separately) went live on top; the 26 fishing and shared-view tests pass with them and a salmon was looked at in the hand.
 - Not checked: fishing on the live site, phones, the charter boat and ice holes by eye.
+
+## 2026-12-23 — Sobekar's and Velthra's dens: the arches span the way
+- Request: "Fix the arches in Sobekar's and Velthra's dens too".
+- The fossil ribs over Sobekar's gorge and the briar arches in Velthra's tunnel (five in each den) were placed a quarter turn too far, so each ran along the path with a leg in the middle of it, while its colliders stood at the sides. Same cause and same fix as the three dens of #798: the extra quarter turn is gone, and an arch between the follow camera and the hunter steps aside (`stepAside` in src/world/denSight.js).
+- Drawing only. `agent-logs/den-cover/cover.mjs` now knows these two dens as well: same ground, same colliders, same cover as main.
+- Tests: tests/den-sight.test.js covers all five dens; the Sobekar den test pins the new `update(dt, at, game)`.
+- Looked at: seven views of each den before and after (`agent-logs/den-arches/look.mjs`, sheet `before-after.jpg`). The way is open under every arch looked at, and the hunter's view from the follow camera is the same as before.
+- Seen and left alone: just inside the entrance of both dens the exit gate hides the hunter from the follow camera. It is the same on main; the dens of #798 already hide theirs.
