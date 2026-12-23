@@ -206,12 +206,12 @@ export async function mountBalance(stage, session) {
   }
 
   /**
-   * What the Spawn Points and Portals tabs placed: monster posts, gathering nodes and portals. They share this
+   * What the other tabs hold: monster posts, gathering nodes, portals and instance levels. They share this
    * document but are not numbers, so resetting or restoring the numbers here must keep them.
    */
   /** How many numbers and recipes a document overrides, leaving placements out. */
-  const numbersIn = (doc) => countStatOverrides({ ...sanitizeStatOverrides(doc), spawns: null, resources: null, portals: null, xpRate: null, skills: null, bound: null });
-  const placedOf = (doc) => Object.fromEntries(['spawns', 'resources', 'portals', 'xpRate', 'skills', 'bound'].filter((k) => doc?.[k]).map((k) => [k, clone(doc[k])]));
+  const numbersIn = (doc) => countStatOverrides({ ...sanitizeStatOverrides(doc), spawns: null, resources: null, portals: null, instances: null, xpRate: null, skills: null, bound: null });
+  const placedOf = (doc) => Object.fromEntries(['spawns', 'resources', 'portals', 'instances', 'xpRate', 'skills', 'bound'].filter((k) => doc?.[k]).map((k) => [k, clone(doc[k])]));
 
   /* ---------------------------- bound or tradeable ---------------------------- */
   /** Whether an item will be bound after a save: the guild master's choice, else the game's own rule. */
@@ -1142,7 +1142,7 @@ export async function mountBalance(stage, session) {
       ui.message = '';
       draw();
     } else if (act === 'reset-all') {
-      if (!confirm('Clear every override, so each number and recipe goes back to its default? Placed spawn points, resource nodes, portals and the bound or tradeable choices are kept. Save to make it live.')) return;
+      if (!confirm('Clear every override, so each number and recipe goes back to its default? Placed spawn points, resource nodes, portals, instance levels and the bound or tradeable choices are kept. Save to make it live.')) return;
       draft = { ...placedOf(draft), monsters: {}, gear: {}, drops: {}, gearDrops: {}, recipes: {}, defaults: draft.defaults || {} };
       draw();
     } else if (act === 'save') {

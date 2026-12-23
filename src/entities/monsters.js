@@ -737,6 +737,12 @@ export class Monster {
     const previousHp = this.hp;
     const maxHp = Number(state.maxHp ?? state.max_hp);
     if (Number.isFinite(maxHp) && maxHp > 0) this.maxHp = maxHp;
+    // World 1's level for this one: the guild master may have moved its instance's (src/data/instances.js).
+    const level = Number(state.level);
+    if (Number.isFinite(level) && level > 0 && level !== this.level) {
+      this.level = level;
+      this.armor = monsterArmor(level);
+    }
     if ([state.x, state.y, state.z].every((value) => Number.isFinite(Number(value)))) {
       const target = { x: Number(state.x), y: Number(state.y), z: Number(state.z), yaw: Number(state.yaw) || 0 };
       if (!this.serverTarget || this.serverController || Math.hypot(target.x - this.x, target.z - this.z) > 12) {
