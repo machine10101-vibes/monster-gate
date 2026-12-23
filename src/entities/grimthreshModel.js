@@ -207,9 +207,24 @@ const GOURD = { c: [0, 102.5, 5], r: [12.5, 10, 11.5] };
 const SNATH = { a: [-28, 5, 6], b: [-31, 106, 24.5] };
 const HAND_R = [-29.2, 45, 13.2];
 const FLAIL = { grip: [29, 46, 12], tip: [31, 38, 20], head0: [31, 26, 20.5], head1: [31.5, 14, 22] };
-/** The hat sits on the gourd at `c`; its brim rides up at the front so the carved face shows, and droops at the sides. */
-const HAT = { c: [0, 112, 3], brim: 21.5 };
-const brimDrop = (a, r) => (r / HAT.brim) ** 2 * (5 * Math.sin(a) ** 2 + 3.4 * Math.max(0, -Math.cos(a)) - 2.6 * Math.max(0, Math.cos(a))) + Math.sin(a * 3) * 0.4 * (r / HAT.brim);
+/**
+ * The hat sits on the gourd at `c`, pushed back on it: the brim droops at the sides and the back, and its front is
+ * shorter and turned right up, so the carved face shows from the game's camera, which looks down on him from
+ * above his own height. `brimDrop` is how far the brim hangs below `c` at angle `a` (0 ahead) and radius `r`.
+ */
+const HAT = { c: [0, 112, 3], brim: 21.5, tilt: 0.2 };
+const brimDrop = (a, r) => {
+  const k = r / HAT.brim;
+  const f = Math.max(0, Math.cos(a));
+  const flip = Math.max(0, (r - 9) / 12.5);
+  return k * k * (5 * Math.sin(a) ** 2 + 3.4 * Math.max(0, -Math.cos(a)) - 2.6 * f) + Math.sin(a * 3) * 0.4 * k - r * Math.cos(a) * HAT.tilt - f * f * flip * flip * 6.5;
+};
+/** The face is carved looking up a little, toward a hunter's eye: this far round from straight ahead. */
+const FACE_TILT = 0.28;
+const FACE_C = Math.cos(FACE_TILT);
+const FACE_S = Math.sin(FACE_TILT);
+/** A point of the face (across, up, out from the gourd's middle) in design coordinates. */
+const faceAt = (fx, fy, fz) => [GOURD.c[0] + fx, GOURD.c[1] + fy * FACE_C + fz * FACE_S, GOURD.c[2] - fy * FACE_S + fz * FACE_C];
 
 /** The gourd's carved face, in face coordinates (fx across, fy up from the gourd's middle): true is cut through. */
 function carved(fx, fy) {
@@ -218,7 +233,7 @@ function carved(fx, fy) {
     const ex = fx - s * 5.4;
     const ey = fy - 2.4;
     const lean = ey - s * ex * 0.38;
-    if (lean > -2.4 && lean < 3 && Math.abs(ex) < 4 - (lean + 2.4) * 0.64) return true;
+    if (lean > -2.7 && lean < 3.4 && Math.abs(ex) < 4.5 - (lean + 2.7) * 0.64) return true;
   }
   // The nose, a small triangle.
   if (fy > -1.8 && fy < 0.8 && Math.abs(fx) < (0.8 - fy) * 0.75) return true;
@@ -238,14 +253,18 @@ function gourdShell(x, y, z) {
   const a = Math.atan2(x - cx, z - cz);
   const rib = Math.cos(a * 8) * 0.5 + 0.5;
   const fx = x - cx;
-  const fy = y - cy;
-  if (z > cz + 6 && carved(fx, fy)) return null;
-  // The cut edges show the pale flesh of the rind.
-  if (z > cz + 6 && (carved(fx + 0.8, fy) || carved(fx - 0.8, fy) || carved(fx, fy + 0.8) || carved(fx, fy - 0.8))) return C.gourdRind;
+  // The face's own up and out: the carving is turned up by FACE_TILT.
+  const fy = (y - cy) * FACE_C - (z - cz) * FACE_S;
+  const fz = (y - cy) * FACE_S + (z - cz) * FACE_C;
+  if (fz > 6 && carved(fx, fy)) return null;
+  // The cut edges show the pale flesh of the rind; round the eyes they are scorched black by the coals behind them,
+  // so the eyes stand out of the rind from across the hall and from above.
+  if (fz > 6 && (carved(fx + 0.8, fy) || carved(fx - 0.8, fy) || carved(fx, fy + 0.8) || carved(fx, fy - 0.8))) return fy > -0.6 && Math.abs(fx) > 1.4 ? 0x3a1606 : C.gourdRind;
+  if (fz > 6 && fy > -0.6 && Math.abs(fx) > 1.4 && (carved(fx + 1.7, fy) || carved(fx - 1.7, fy) || carved(fx, fy + 1.7) || carved(fx, fy - 1.7))) return GOURD_R[1];
   if (rib < 0.14) return GOURD_R[0];
   // Lit from above and from the fire below; a few scabbed blotches.
   if (h(x / 4, y / 4, z / 4, 403) > 0.9) return 0x8a6a2a;
-  return ramp(GOURD_R, 1.6 + rib * 1.6 + (fy / 10) * 1.6 + (h(x / 3, y / 3, z / 3, 404) - 0.5) * 0.9);
+  return ramp(GOURD_R, 1.6 + rib * 1.6 + ((y - cy) / 10) * 1.6 + (h(x / 3, y / 3, z / 3, 404) - 0.5) * 0.9);
 }
 
 function sculptGrimthresh() {
@@ -400,15 +419,31 @@ function sculptGrimthresh() {
         const eave = lo + hr * 4.4;
         if (y < eave || y > hi) return null;
         if (u > 0.9 + h(hank, seed, 2, 425) * 0.1) return null;
-        return strawC(x * 1.1 + 40, z * 1.1 + 40, y, lvl + (hr - 0.5) * 2.2 + (y < eave + 1.6 ? 1.4 : 0) - (y > hi - 1.4 ? 1.2 : 0), seed);
+        // The straw nearest the face is lit by it.
+        const lit = y > 93 && z > -5 && Math.abs(x) < 18 ? 1.5 : 0;
+        return strawC(x * 1.1 + 40, z * 1.1 + 40, y, lvl + (hr - 0.5) * 2.2 + (y < eave + 1.6 ? 1.4 : 0) - (y > hi - 1.4 ? 1.2 : 0) + lit, seed);
       }, [1, 0.8, 1.15]);
     tier(86.5, 11.6, 77.5, 90.5, 1.9, 21);
     tier(88, 12.6, 87.5, 99, 2.8, 22);
     // The twine that binds the upper tier on.
     R.cap([-19, 88, -2], [19, 88, -2], 12.7, 12.7, (x, y, z, t, u) => (u < 0.93 || Math.abs(y - 93.4) > 0.7 || (z > 3 && Math.abs(x) < 13.5) || Math.hypot((x - gx) / 14, (y - gy) / 11.5, (z - gz) / 13) < 1 ? null : twine(x, y, z, 1.6)), [1, 0.8, 1.15]);
   }
+  // Tithe ribbons knotted into the thatch at each shoulder: barn red, the Strawlings' colour, plain to see from above.
+  for (const s of [-1, 1])
+    for (const [dz, len, out] of [[5, 9, 1.5], [0, 12, 3], [-6, 10, 2]]) {
+      const p0 = [s * 20, 96.5, -2 + dz];
+      R.ell(p0, [1.7, 1.3, 1.7], () => COAT_RED[4]);
+      R.cap(p0, [s * (25.5 + out), 96.5 - len, -2 + dz * 1.5], 1.5, 1.1, (x, y, z, t) => (t > 0.88 ? COAT_RED[1] : COAT_RED[2 + ((Math.floor(t * 5) + (dz > 0 ? 1 : 0)) & 1)]), [0.55, 1, 1]);
+    }
   // A knotted sackcloth scarf round the neck, its ends hanging over the cage, straw bursting out of the collar.
-  R.ell([0, 93, 1], [10.5, 3, 8.6], (x, y, z, t, u) => (u < 0.5 ? null : ramp(SACK_R, 3 + (Math.floor(Math.atan2(z - 1, x) * 5) & 1) * 1.6 + (y > 94 ? 1 : 0))));
+  // Its front, under the chin, is lit by the fire in the face.
+  const SPILL = [0x9a5a26, 0xc47a34, 0xe89c48, 0xffc070];
+  R.ell([0, 93, 1], [10.5, 3, 8.6], (x, y, z, t, u) => {
+    if (u < 0.5) return null;
+    const fold = Math.floor(Math.atan2(z - 1, x) * 5) & 1;
+    if (z > 4.5 && Math.abs(x) < 8.5 && y > 92.4) return SPILL[clampi(Math.round(1 + fold + (y > 94 ? 1 : 0) - Math.abs(x) / 6), 0, 3)];
+    return ramp(SACK_R, 3 + fold * 1.6 + (y > 94 ? 1 : 0));
+  });
   R.ell([-3, 91.5, 10], [2.8, 2.5, 2.2], () => SACK_R[2]);
   R.cap([-3, 90, 10.5], [-5.5, 80, 13.5], 2, 1.3, (x, y, z, t) => (t > 0.9 ? SACK_R[6] : ramp(SACK_R, 3.4 + Math.sin(y * 1.1) * 1.1)), [1, 1, 0.5]);
   R.cap([-2, 90, 10.5], [1.5, 82.5, 13], 1.8, 1.1, (x, y, z, t) => (t > 0.9 ? SACK_R[6] : ramp(SACK_R, 4.4 + Math.sin(y * 1.1) * 1.1)), [1, 1, 0.5]);
@@ -416,6 +451,17 @@ function sculptGrimthresh() {
   // The hay bale strapped across the back, its own part so he can tear it free and hurl it.
   R.own('bale');
   baleBlock(R, -10, 67, -28, 10, 85, -17);
+  // A tithe cloth thrown over the bale: red, a mustard hem, the sun-wheel worked on the part that hangs down his back.
+  for (let x = -7; x <= 7; x++) {
+    const hem = Math.abs(x) === 7;
+    for (let z = -29; z <= -17; z++) R.set(x, 85.6, z, hem || z === -17 ? MUSTARD_R[2] : COAT_RED[2 + ((x + 20) % 4 === 0 ? 0 : 1 + ((z + 40) >> 2 & 1))]);
+    const rag = Math.round(h(x >> 1, 3, 3, 431) * 3);
+    for (let y = 85; y >= 70 + rag; y--) {
+      const d = Math.hypot(x, y - 78);
+      const wheel = (d > 3.6 && d < 4.8) || d < 1.3 || (d < 3.6 && (Math.abs(x) < 0.6 || Math.abs(y - 78) < 0.6));
+      R.set(x, y, -29, hem || y <= 71 + rag ? MUSTARD_R[y <= 70 + rag ? 0 : 2] : wheel ? MUSTARD_R[2] : COAT_RED[2 + ((x + 20) % 4 === 0 ? 0 : 1)]);
+    }
+  }
   for (let k = 0; k < 14; k++) {
     const x = -9 + h(k, 1, 1, 443) * 18;
     const y = 68 + h(k, 2, 1, 443) * 16;
@@ -594,13 +640,16 @@ function sculptGrimthresh() {
       const a = Math.atan2(x - cx, z - cz);
       const k = 0.93 + 0.07 * (Math.cos(a * 8) * 0.5 + 0.5);
       if (u >= k - 0.2 || u < k - 0.34) return null;
-      return y > cy + 2 ? C.flame : y > cy - 3 ? C.flameHi : C.flameCore;
+      // Hottest behind the eyes and the grin: two coals and a furnace mouth.
+      const fy = (y - cy) * FACE_C - (z - cz) * FACE_S;
+      const eye = Math.min(Math.hypot(x - cx - 5.4, fy - 2.6), Math.hypot(x - cx + 5.4, fy - 2.6));
+      return eye < 1.3 ? C.flameCore : eye < 3.2 ? C.flameHi : fy > 6.5 || fy > -1 ? C.flame : fy > -3 ? C.flameHi : C.flameCore;
     }, true);
     R.ell([cx, cy - 1, cz], [7.6, 6, 6.6], (x, y, z, t, u) => fire(0.1 + u * 0.4), true);
     // Flames licking up out of the eyes.
     for (const s of [-1, 1]) {
-      R.cap([cx + s * 5.4, cy + 3, cz + 9.6], [cx + s * 6.4, cy + 7.4, cz + 12], 1.4, 0.3, (x, y, z, t) => fire(0.2 + t * 0.7), [1, 1, 1], true);
-      R.cap([cx + s * 4.2, cy + 2.4, cz + 10], [cx + s * 3.4, cy + 5.6, cz + 11.6], 0.9, 0.3, (x, y, z, t) => fire(0.3 + t * 0.6), [1, 1, 1], true);
+      R.cap(faceAt(s * 5.4, 3, 9.6), faceAt(s * 6.6, 8, 12.4), 1.5, 0.3, (x, y, z, t) => fire(0.2 + t * 0.7), [1, 1, 1], true);
+      R.cap(faceAt(s * 4.2, 2.4, 10), faceAt(s * 3.4, 5.8, 11.8), 1, 0.3, (x, y, z, t) => fire(0.3 + t * 0.6), [1, 1, 1], true);
     }
     // The dried stalk on top, curling, poking out under the hat brim at the back.
     R.cap([cx, cy + 9, cz - 1], [cx + 1, cy + 11, cz - 6], 1.6, 1.2, C.stalk);
@@ -619,21 +668,47 @@ function sculptGrimthresh() {
       for (let x = -23; x <= 23; x++) {
         const r = Math.hypot(x + 0.5, z + 0.5);
         const a = Math.atan2(x + 0.5, z + 0.5);
-        const edge = HAT.brim - h(Math.floor(a * 6), 1, 1, 511) * 3.6 - (h(Math.floor(a * 6), 2, 1, 511) > 0.8 ? 3 : 0);
+        const f = Math.max(0, Math.cos(a));
+        // Shorter at the front, where it is turned up.
+        const edge = HAT.brim - f * f * 3.6 - h(Math.floor(a * 6), 1, 1, 511) * 3.6 * (1 - f * 0.6) - (h(Math.floor(a * 6), 2, 1, 511) > 0.8 ? 3 * (1 - f) : 0);
         if (r > edge) continue;
-        if (r > 11 && h(Math.floor(x / 3), 0, Math.floor(z / 3), 512) > 0.95) continue;
+        if (r > 11 && f < 0.3 && h(Math.floor(x / 3), 0, Math.floor(z / 3), 512) > 0.95) continue;
         const y = hc[1] - brimDrop(a, r);
         const ring = Math.floor(r / 3.4);
-        const top = r > edge - 1.4 ? HAT_R[4] : ramp(HAT_R, 2.2 + (ring & 1) * 0.9 + (h(Math.floor(a * 4), ring, 1, 513) - 0.5) * 1.2);
-        R.set(hc[0] + x, y - 0.9, hc[2] + z, r > edge - 1.4 ? HAT_R[2] : HAT_R[0]);
+        let top = r > edge - 1.4 ? HAT_R[4] : ramp(HAT_R, 2.2 + (ring & 1) * 0.9 + (h(Math.floor(a * 4), ring, 1, 513) - 0.5) * 1.2);
+        // What a hunter sees of him from above is this brim: a stitched hem, and patches sewn on in his own colours.
+        const patch = (x0, x1, z0, z1, pal) => {
+          if (x < x0 || x > x1 || z < z0 || z > z1) return;
+          top = x === x0 || x === x1 || z === z0 || z === z1 ? ((x + z) & 1 ? C.twineHi : C.stitch) : pal[(Math.floor(x / 2) + Math.floor(z / 2)) & 1];
+        };
+        patch(10, 16, -6, 1, [MUSTARD_R[1], MUSTARD_R[2]]);
+        patch(-9, -3, -18, -12, [PATCH_R[1], PATCH_R[2]]);
+        patch(-18, -13, -9, -4, [SACK_R[4], SACK_R[5]]);
+        // The underside takes the light of the face: fire-lit felt over his brow, falling off to the hem.
+        let under = r > edge - 1.4 ? HAT_R[2] : HAT_R[0];
+        if (f > 0.25 && r > 6) {
+          const lit = f * (1 - Math.max(0, (r - 9) / (edge - 9)) * 0.75);
+          under = lit > 0.8 ? 0xf09234 : lit > 0.6 ? 0xc86c20 : lit > 0.4 ? 0x94481a : lit > 0.25 ? 0x62301a : under;
+        }
+        R.set(hc[0] + x, y - 0.9, hc[2] + z, under);
         R.set(hc[0] + x, y, hc[2] + z, HAT_R[1]);
         R.set(hc[0] + x, y + 0.9, hc[2] + z, top);
       }
+    // A harvest wreath round the foot of the crown: ears of wheat laid heads-out on the brim, rose hips between.
+    for (let k = 0; k < 22; k++) {
+      const a = (k / 22) * Math.PI * 2 + 0.14;
+      // Not where the feathers and the wheat spray stand, nor under the nest.
+      if (Math.abs(a - 4.75) < 0.42 || Math.abs(a - 2.55) < 0.36) continue;
+      const at = (r, up) => [hc[0] + Math.sin(a) * r, hc[1] - brimDrop(a, r) + up, hc[2] + Math.cos(a) * r];
+      R.cap(at(10.6, 1.7), at(12.2, 1.7), 0.55, 0.55, C.husk);
+      R.cap(at(12.2, 1.7), at(14.6 + (k % 3) * 0.5, 1.7), 0.85, 0.55, (x, y, z, t) => (t > 0.8 ? C.grainHi : k & 1 ? C.grain : C.husk));
+      if (k % 5 === 1) R.ell(at(11.4, 2.2), [1, 1, 1], () => 0xb8301c);
+    }
     // The crown: tall, crooked, creased where it has folded over, its point flopped back; a rust-red band with crow
     // feathers and a spray of dry wheat in it, and a mustard patch sewn on the front.
     const H = 24;
-    for (let y = 0; y <= H; y += 0.5) {
-      const t = y / H;
+    for (let y = -3; y <= H; y += 0.5) {
+      const t = Math.max(0, y) / H;
       const rr = lerp(10.6, 2.6, t ** 0.85) * (1 - 0.16 * Math.exp(-(((t - 0.52) / 0.07) ** 2)));
       const ox = Math.sin(t * 2.4) * 3.2 * t;
       const oz = -(t ** 2.2) * 13;
@@ -747,17 +822,18 @@ const GRIM_SPEC = [
 /** A crow: perched (wings folded) or flying (wings as their own parts, spread). */
 function sculptCrow(flying) {
   const R = new Rig(-14, -4, -8, 14, 8, 8, 1);
-  const feather = (x, y, z) => (h(x / 1.5, y / 1.5, z / 1.5, 551) > 0.72 ? C.crowHi : y > 1.2 && h(x, y, z, 552) > 0.6 ? C.crowSheen : C.crow);
+  // Seen from above against a dark floor: a blue sheen down the crown and the back, a paler nape, a bone beak.
+  const feather = (x, y, z) => (y > 0.9 && Math.abs(x) < 1 ? (z > 2.2 ? C.crowSheen : (Math.floor(z * 0.9 + 9) & 1) ? C.crowSheen : C.crowHi) : h(x / 1.5, y / 1.5, z / 1.5, 551) > 0.72 ? C.crowHi : y > 1.2 && h(x, y, z, 552) > 0.6 ? C.crowSheen : C.crow);
   R.own('body');
   R.ell([0, 0, 0], [2, 1.9, 3.4], feather);
   R.ell([0, 1.3, 3.2], [1.6, 1.6, 1.6], feather);
-  R.cap([0, 1.2, 4.4], [0, 0.6, 6.6], 0.8, 0.2, C.beak);
+  R.cap([0, 1.2, 4.4], [0, 0.6, 6.6], 0.8, 0.2, (x, y, z) => (y > 0.9 || z > 5.6 ? 0x9a9080 : C.beak));
   for (const s of [-1, 1]) R.set(s * 1.2, 1.8, 3.9, C.crowEye, true);
   // A fanned tail.
   for (let k = -2; k <= 2; k++) R.cap([0, 0, -2.8], [k * 0.9, -0.4 + Math.abs(k) * 0.1, -7], 0.7, 0.4, (x, y, z) => (k % 2 ? C.crowLo : C.crow));
   if (!flying) {
     for (const s of [-1, 1]) {
-      R.ell([s * 1.8, 0.2, -0.6], [0.8, 1.6, 3.2], (x, y, z) => (h(x, y, z, 554) > 0.6 ? C.crowLo : C.crowHi));
+      R.ell([s * 1.8, 0.2, -0.6], [0.8, 1.6, 3.2], (x, y, z) => (y > 0.8 && z < -1.4 && z > -2.6 ? 0x5a5a8a : h(x, y, z, 554) > 0.6 ? C.crowLo : C.crowHi));
       R.cap([s * 0.8, -1.6, 0.4], [s * 0.9, -3.6, 0.8], 0.4, 0.3, C.beak);
     }
   } else {
@@ -765,7 +841,7 @@ function sculptCrow(flying) {
       R.own(s > 0 ? 'WL' : 'WR');
       for (let k = 0; k < 5; k++) {
         const l = 7 + k * 1.2 - (k > 3 ? 1.5 : 0);
-        R.cap([s * 1.2, 0.4, 1.2 - k * 0.8], [s * (1.2 + l), 0.8 - k * 0.1, -0.6 - k * 1.1], 1, 0.35, (x, y, z, t) => (t > 0.8 ? C.crowLo : k % 2 ? C.crowHi : C.crow));
+        R.cap([s * 1.2, 0.4, 1.2 - k * 0.8], [s * (1.2 + l), 0.8 - k * 0.1, -0.6 - k * 1.1], 1, 0.35, (x, y, z, t) => (t > 0.8 ? C.crowLo : t > 0.36 && t < 0.5 ? 0x5a5a8a : k === 0 ? C.crowSheen : k % 2 ? C.crowHi : C.crow));
       }
     }
   }
@@ -931,9 +1007,10 @@ function sculptStrawling() {
   // Two mismatched bone buttons for eyes, sewn on with a cross of black thread, an ember alight behind the holes.
   for (const [ex, ey, er] of [[-2.2, 27.4, 1.55], [2.3, 27.1, 1.25]]) {
     const ez = faceZ(ex, ey);
-    R.ell([ex, ey, ez + 0.1], [er + 0.2, er + 0.2, 0.7], () => SACK_R[1]);
+    // The ember behind each button lights the sacking round it: a coal-red ring a hunter can see from across a floor.
+    R.ell([ex, ey, ez + 0.1], [er + 0.45, er + 0.45, 0.7], () => 0xc8340a, true);
     R.ell([ex, ey, ez + 0.5], [er, er, 0.7], (x, y) => (Math.hypot(x - ex, y - ey) > er - 0.5 ? C.buttonLo : y > ey + 0.3 ? 0xfaf2de : C.button));
-    for (const [hx, hy] of [[-0.42, 0], [0.42, 0]]) R.ell([ex + hx, ey + hy, ez + 0.9], [0.36, 0.36, 0.7], () => C.flameHi, true);
+    for (const [hx, hy] of [[-0.42, 0], [0.42, 0]]) R.ell([ex + hx, ey + hy, ez + 0.9], [0.42, 0.42, 0.7], () => C.flameHi, true);
     R.ell([ex - er * 0.45, ey + er * 0.5, ez + 1], [0.34, 0.34, 0.5], () => 0xffffff);
   }
   // The grin: sewn shut in black twine from cheek to cheek, a stitch across it every other voxel, turned up at the
@@ -959,18 +1036,27 @@ function sculptStrawling() {
   // Straw poking out at the ears and the neck.
   tuft(R, [4.4, 26, -0.6], [1, 0.3, -0.2], 6, 3.6, 42, 0.55);
   tuft(R, [-4.4, 25.5, -0.6], [-1, 0.2, -0.2], 6, 3.6, 43, 0.55);
-  // A scrap of a hat: the torn brim pushed up at the front, a crooked crown with a twine band and a crow feather.
+  // A scrap of a hat, pushed back on the sack: the torn brim turned up at the front so the face shows from above,
+  // its hem stitched in pale twine and a mustard patch sewn on it; a crooked crown with a red band and a crow feather.
   for (let a = 0; a < Math.PI * 2; a += 0.03) {
-    const edge = 7 - h(Math.floor(a * 3.2), 1, 1, 606) * 2.2;
+    const f = Math.max(0, Math.cos(a));
+    const edge = 7 - f * f * 1.2 - h(Math.floor(a * 3.2), 1, 1, 606) * 2.2 * (1 - f * 0.5);
+    const hem = (Math.floor(a * 9) & 1) === 0;
+    const patch = a > 1.9 && a < 2.8;
     for (let r = 0; r <= edge; r += 0.4) {
-      const y = 31.2 - (r / 7) ** 2 * (1.6 * Math.sin(a) ** 2 + 1.4 * Math.max(0, -Math.cos(a)) - 1.5 * Math.max(0, Math.cos(a)));
-      R.ell([Math.sin(a) * r, y, 0.2 + Math.cos(a) * r], [0.5, 0.42, 0.5], () => (r > edge - 0.9 ? HAT_R[4] : ramp(HAT_R, 2 + (Math.floor(r / 1.6) & 1) + (h(Math.floor(a * 3), Math.floor(r / 1.6), 2, 607) > 0.6 ? 1 : 0))));
+      const y = 31.2 - (r / 7) ** 2 * (1.6 * Math.sin(a) ** 2 + 1.4 * Math.max(0, -Math.cos(a)) - 1.5 * f) + r * Math.cos(a) * 0.16 + f * f * Math.max(0, (r - 3) / 4) ** 2 * 1.7;
+      R.ell([Math.sin(a) * r, y, 0.2 + Math.cos(a) * r], [0.5, 0.42, 0.5], () => {
+        if (r > edge - 0.9) return HAT_R[4];
+        if (hem && r > edge - 2.1 && r <= edge - 1.3) return C.twineHi;
+        if (patch && r > 3.6 && r < edge - 1.6) return a < 2 || a > 2.7 || r < 4.1 ? C.stitch : MUSTARD_R[1 + (Math.floor(r * 1.4) & 1)];
+        return ramp(HAT_R, 2 + (Math.floor(r / 1.6) & 1) + (h(Math.floor(a * 3), Math.floor(r / 1.6), 2, 607) > 0.6 ? 1 : 0));
+      });
     }
   }
   for (let y = 0; y <= 8; y += 0.3) {
     const t = y / 8;
     const rr = lerp(3.9, 1.2, t ** 0.9);
-    R.ell([Math.sin(t * 2) * 1.6 * t, 31.4 + y - t ** 3 * 1.6, 0.2 - t * t * 4.4], [rr, 0.5, rr], (x, yy, z) => (y > 0.8 && y < 2.2 ? TWINE_R[2 + (Math.floor(Math.atan2(x, z) * 4) & 1)] : ramp(HAT_R, 2.4 + Math.sin(Math.atan2(x, z) * 4 + y * 0.6) * 1.1 + (t > 0.85 ? 1 : 0))));
+    R.ell([Math.sin(t * 2) * 1.6 * t, 31.4 + y - t ** 3 * 1.6, 0.2 - t * t * 4.4], [rr, 0.5, rr], (x, yy, z) => (y > 0.8 && y < 2.6 ? (y > 2.1 ? COAT_RED[4] : COAT_RED[2 + (Math.floor(Math.atan2(x, z) * 4) & 1)]) : ramp(HAT_R, 2.4 + Math.sin(Math.atan2(x, z) * 4 + y * 0.6) * 1.1 + (t > 0.85 ? 1 : 0))));
   }
   R.cap([-3.4, 32.4, 0.8], [-5.6, 38.6, -1.2], 0.9, 0.35, (x, y, z, t) => (t < 0.14 ? 0xd8d0c0 : t > 0.75 ? C.crowSheen : Math.floor(t * 9) & 1 ? C.crow : C.crowHi), [0.5, 1, 1]);
   R = RB;

@@ -19,11 +19,12 @@ export function stage(views, bright = false) {
   renderer.toneMapping = THREE.AgXToneMapping;
   renderer.toneMappingExposure = 1.05;
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x100c16);
-  scene.fog = new THREE.Fog(0x16101f, bright ? 200 : 18, bright ? 400 : 72);
-  scene.add(new THREE.HemisphereLight(0xa6d6ff, 0x6f8058, bright ? 1.6 : 0.3));
-  scene.add(new THREE.AmbientLight(0xc8d4e8, bright ? 0.6 : 0.22));
-  const sun = new THREE.DirectionalLight(0xfff0d2, bright ? 1.4 : 0.25);
+  // Round 2: the cellars' own light (MOOD in grimthreshDen.js), as the game's sky applies it.
+  scene.background = new THREE.Color(0x0e0906);
+  scene.fog = new THREE.Fog(0x1d130b, bright ? 200 : 22, bright ? 400 : 84);
+  scene.add(new THREE.HemisphereLight(0xffd9a6, 0x6b4c2c, bright ? 1.6 : 0.78));
+  scene.add(new THREE.AmbientLight(0xc8d4e8, bright ? 0.6 : 0.2));
+  const sun = new THREE.DirectionalLight(0xffc98e, bright ? 1.4 : 0.5);
   sun.position.set(30, 60, 40);
   scene.add(sun);
   const torches = [0, 1, 2].map(() => {

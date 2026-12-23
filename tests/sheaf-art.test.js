@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { buildGrimthresh, buildStrawling, buildCrow, buildBale, GRIMTHRESH_SCALE, STRAWLING_SCALE } from '../src/entities/grimthreshModel.js';
-import { planGrimthreshDen, sheafFloorAt, sheafWallDist } from '../src/world/grimthreshDen.js';
+import { planGrimthreshDen, sheafFloorAt, sheafWallDist, sheafLoftDist, sheafLoftAt, sheafDeck } from '../src/world/grimthreshDen.js';
 import { GRIMTHRESH_DEN as V } from '../src/data/grimthreshDen.js';
 import { GRIMTHRESH_SKILLS } from '../src/data/grimthresh.js';
 import { FAMILY_BY_TYPE } from '../src/entities/mobFamilies.js';
@@ -85,18 +85,20 @@ test('Strawling: every part its brain moves is there, and every pose is finite',
 
 test('the models stay inside their drawing budgets', () => {
   // Before the art pass: Grimthresh 147,480 triangles in 45 meshes, a Strawling 6,584 in 7, the thrown bale 2,944,
-  // a perched crow 424 and a flying one 1,196. The pass allows about a third more.
+  // a perched crow 424 and a flying one 1,196. After round 1: 158,160 in 49, 8,798 in 7, 3,532, 424 and 1,196.
+  // Round 2 (the hat pushed back, the face turned up, the wreath, ribbons and tithe cloth; the Strawling's hat and
+  // eyes; the crows recoloured only) measures 159,842 in 49, 8,856 in 7, 3,532, 424 and 1,196: a little room on each.
   const boss = count(buildGrimthresh().root);
-  assert.ok(boss.tris <= 147480 * 1.2, `Grimthresh draws ${boss.tris} triangles`);
+  assert.ok(boss.tris <= 165000, `Grimthresh draws ${boss.tris} triangles`);
   assert.ok(boss.meshes <= 52, `Grimthresh is ${boss.meshes} meshes`);
   const straw = count(buildStrawling().root);
   assert.ok(straw.tris <= STRAWLING_BUDGET, `a Strawling draws ${straw.tris} triangles`);
   assert.ok(straw.meshes <= 8, `a Strawling is ${straw.meshes} meshes`);
-  assert.ok(count(buildBale()).tris <= 2944 * 1.35, 'the thrown bale');
-  assert.ok(count(buildCrow(false).root).tris <= 424 * 1.35, 'a perched crow');
-  assert.ok(count(buildCrow(true).root).tris <= 1196 * 1.35, 'a flying crow');
+  assert.ok(count(buildBale()).tris <= 3700, 'the thrown bale');
+  assert.ok(count(buildCrow(false).root).tris <= 450, 'a perched crow');
+  assert.ok(count(buildCrow(true).root).tris <= 1260, 'a flying crow');
 });
-const STRAWLING_BUDGET = Math.round(6584 * 1.35);
+const STRAWLING_BUDGET = 9200;
 
 test('the models are the same every time they are built', () => {
   const sig = (root) => {
@@ -129,6 +131,39 @@ test('the laid floor is painted wherever the den is open, nowhere else, and the 
     }
   assert.ok(painted > 2000);
   assert.equal(sheafFloorAt(-1, 5, plan.open, plan.hall, dist), null);
+});
+
+test('the barn loft is painted on the wall tops beside the way, never on the floor, and the same every time', () => {
+  const plan = planGrimthreshDen();
+  const loft = sheafLoftDist(plan.open);
+  let painted = 0;
+  let far = 0;
+  for (let z = 0; z < V.d; z++)
+    for (let x = 0; x < V.w; x++) {
+      const i = z * V.w + x;
+      const c = sheafLoftAt(x + 0.37, z + 0.61, plan.open, loft);
+      if (plan.open[i]) {
+        assert.equal(loft[i], 0, `no loft over the open floor at ${x},${z}`);
+        assert.equal(c, null, `the loft is not painted on the floor at ${x},${z}`);
+        continue;
+      }
+      if (!loft[i]) {
+        far++;
+        assert.equal(c, null, `no loft deep in the rock at ${x},${z}`);
+        continue;
+      }
+      painted++;
+      assert.ok(c.length === 3 && c.every((v) => Number.isFinite(v) && v >= 0 && v <= 255), `a colour at ${x},${z}`);
+      assert.deepEqual(sheafLoftAt(x + 0.37, z + 0.61, plan.open, loft), c);
+    }
+  assert.ok(painted > 1500, `${painted} loft cells`);
+  assert.ok(far > 0);
+  // The drawn deck is level across each bay and never below the wall it stands on.
+  const H = new Float32Array(V.w * V.d);
+  for (let i = 0; i < H.length; i++) H[i] = plan.open[i] ? V.floor : V.floor + V.wall + ((i * 7) % 5) * 0.3;
+  const deck = sheafDeck(H, loft);
+  for (let i = 0; i < H.length; i++) if (loft[i]) assert.ok(deck[i] >= H[i], `the deck at cell ${i}`);
+  assert.deepEqual([...sheafDeck(H, loft)], [...deck]);
 });
 
 test('the den keeps its ground, its lights and its costs in hand', () => {
