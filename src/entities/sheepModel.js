@@ -78,7 +78,9 @@ function legs(M, look, seed) {
 function headOf(look, breed, seed) {
   const M = new VoxelModel(20, 18, 16);
   const face = (x, y, z) => J(look.face, x, y, z, seed, 0.05);
-  // The skull, then the long muzzle.
+  // The neck, down inside the fleece, so a lowered head leaves no gap; the skull, then the long muzzle.
+  M.box(7, 3, 0, 13, 10, 4, face);
+  M.box(6, 2, 0, 14, 11, 2, (x, y, z) => J(look.woolLo, x, y, z, seed, 0.05));
   M.box(7, 5, 3, 13, 12, 9, face);
   M.box(8, 4, 9, 12, 9, 13, face);
   M.box(8, 4, 12, 12, 6, 14, (x, y, z) => J(mix(look.face, 0xd8a898, 0.45), x, y, z, seed, 0.03));

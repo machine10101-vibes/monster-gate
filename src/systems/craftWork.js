@@ -24,6 +24,9 @@ export const WORK_REFRESH_S = 2.2;
 /** Fletching arrows: one bundle of up to this many per bar. */
 export const ARROWS_PER_STEP = 15;
 export const FLETCH_STEP_MS = 1800;
+/** Weaving: how long one skein takes to spin and one bolt takes to weave. */
+export const SPIN_STEP_MS = 1600;
+export const WEAVE_STEP_MS = 2400;
 
 const NAME = /^(carve|fletch|string|spin|weave|sew)(?:-([a-z0-9_]{1,17}))?$/;
 

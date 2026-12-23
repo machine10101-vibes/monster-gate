@@ -185,7 +185,8 @@ function robes(sheep) {
     fill(set, 2, 9, 2, 11, 12, 12, (x, y, z) => (y === 9 ? trim(x, y, z, 44) : cloth(x + z, y, x, y, z, 45)));
     fill(set, 3, 12, 3, 10, 21, 11, (x, y, z) => cloth(x + z, y, x, y, z, 46));
     fill(set, 2, 15, 2, 11, 16, 12, (x, y, z) => trim(x, y, z, 47));
-    fill(set, 2, 21, 2, 11, 25, 12, (x, y, z) => (y === 21 ? trim(x, y, z, 48) : cloth(x + z, y, x, y, z, 49)));
+    fill(set, 10, 20, 2, 13, 26, 12, (x, y, z) => (y === 20 ? trim(x, y, z, 50) : x === 12 && (y === 25 || z < 3 || z > 10) ? null : cloth(x + z, y, x, y, z, 51)));
+    fill(set, 2, 21, 2, 11, 27, 12, (x, y, z) => (y === 21 ? trim(x, y, z, 48) : cloth(x + z, y, x, y, z, 49)));
     if (glow) for (const z of [4, 7, 10]) set(2, 15, z, glow, true);
   };
 
@@ -200,7 +201,8 @@ function robes(sheep) {
     if (flags.boots) {
       // Felt slippers: a fleece-lined ankle and a toe that curls up.
       fill(set, 3, 1, 3, 10, 6, 10, (x, y, z) => cloth(x + z, y, x, y, z, 70));
-      fill(set, 2, 6, 2, 11, 9, 11, (x, y, z) => wool(x, y, z, 71));
+      fill(set, 2, 6, 2, 11, 11, 11, (x, y, z) => (y > 9 && flags.legs ? null : wool(x, y, z, 71)));
+      fill(set, 3, 4, 10, 10, 6, 12, (x, y, z) => cloth(x, y + z, x, y, z, 78));
       fill(set, 2, 0, 3, 11, 1, 13, (x, y, z) => J(dark, x, y, z, seed + 72));
       fill(set, 2, 1, 3, 11, 4, 13, (x, y, z) => (y === 3 ? trim(x, y, z, 73) : J(L.clothLo, x, y, z, seed + 74)));
       fill(set, 4, 2, 13, 9, 4, 14, (x, y, z) => J(L.clothLo, x, y, z, seed + 75));
@@ -260,7 +262,8 @@ function furs(fur) {
     // Thick mitts: fur outside, a turned cuff showing the lining, laced at the wrist.
     fill(set, 3, 2, 3, 10, 7, 11, (x, y, z) => (y === 2 ? J(L.lining, x, y, z, seed + 20) : pelt(x + z, y, x, y, z)));
     fill(set, 2, 4, 3, 3, 7, 7, (x, y, z) => pelt(x + z, y, x, y, z));
-    fill(set, 2, 7, 2, 11, 8, 12, (x, y, z) => J(L.lining, x, y, z, seed + 21));
+    const corner = (x, z) => (x === 2 || x === 10) && (z === 2 || z === 11);
+    fill(set, 2, 7, 2, 11, 8, 12, (x, y, z) => (corner(x, z) ? null : J(L.lining, x, y, z, seed + 21)));
     fill(set, 2, 8, 2, 11, 12, 12, (x, y, z) => (y > 9 ? tip(x, y, z) : pelt(x + z, y, x, y, z)));
     fill(set, 3, 12, 3, 10, 13, 11, (x, y, z) => (hash3(x, y, z, seed) > 0.4 ? tip(x, y, z) : null));
     for (const x of [5, 7]) set(x, 7, 12, 0xd8b26a);

@@ -7,6 +7,7 @@ import { WOODCUTTING } from './woodcutting.js';
 import { FIREMAKING } from './firemaking.js';
 import { FLETCHING } from './fletching.js';
 import { ENCHANTING } from './enchanting.js';
+import { WEAVING } from './weaving.js';
 
 export const SKILL_QUESTS = [
   ...MINING,
@@ -17,4 +18,5 @@ export const SKILL_QUESTS = [
   ...FIREMAKING,
   ...FLETCHING,
   ...ENCHANTING,
+  ...WEAVING,
 ].map((q) => ({ ...q, line: 'skill' }));

@@ -5,14 +5,13 @@
 import { VoxelModel, hash3, jitter, shade } from '../engine/voxel.js';
 import { SHEEP_LIST } from '../data/weaving.js';
 import * as M from './models.js';
-import { TOWN } from './terrain.js';
 
 const J = (c, x, y, z, s = 0, a = 0.06) => jitter(c, a, hash3(x, y, z, s));
 const wood = (c, s) => (x, y, z) => J(shade(c, (y + z) % 5 === 0 ? 0.92 : 1), x, y, z, s, 0.05);
 
-/** Where she stands, and the way she and her loom face. */
-export const WEAVER_SPOT = { x: 68, z: 65.5 };
-export const WEAVER_FACING = Math.atan2(TOWN.x - WEAVER_SPOT.x, TOWN.z - WEAVER_SPOT.z);
+/** Where she stands: the flat green between the market stalls and the pond. She and her loom face north, to the village. */
+export const WEAVER_SPOT = { x: 60.5, z: 89 };
+export const WEAVER_FACING = Math.PI;
 
 const SIZE = 0.0625;
 
@@ -133,7 +132,7 @@ export function buildClothLine(seed = 9) {
 export function buildWeaverCorner(world) {
   const { x, z } = WEAVER_SPOT;
   const f = WEAVER_FACING;
-  // From her: `ahead` toward the well, `side` to her left.
+  // From her: `ahead` toward the village, `side` to her left.
   const at = (ahead, side) => [x + Math.sin(f) * ahead + Math.cos(f) * side, z + Math.cos(f) * ahead - Math.sin(f) * side];
   const put = (parts, ahead, side, turn, r) => {
     const [px, pz] = at(ahead, side);

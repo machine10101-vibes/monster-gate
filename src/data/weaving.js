@@ -34,31 +34,31 @@ export const SHEEP = Object.fromEntries([
     wool: 'Soft cream wool off the pasture flocks. Every weaver starts with it.',
   },
   {
-    id: 'highland', name: 'Highland sheep', word: 'Highland', level: 15, xp: 14, base: 0.58, respawn: 18, price: 5,
+    id: 'highland', name: 'Highland sheep', word: 'Highland', level: 15, xp: 11, base: 0.58, respawn: 18, price: 5,
     look: { wool: 0xb98352, woolLo: 0x8f5f38, face: 0xe6d8bd, leg: 0xcdbb98, horn: 0x8b7a5e, cloth: 0xa8683f, clothLo: 0x804a2b, trim: 0x4f7a5c },
     where: 'the Silverrun Reach and Elderwood',
     wool: 'Long russet wool that sheds the rain. It dyes itself in the heather.',
   },
   {
-    id: 'frostfleece', name: 'Frostfleece sheep', word: 'Frostfleece', level: 30, xp: 27, base: 0.54, respawn: 22, price: 9,
+    id: 'frostfleece', name: 'Frostfleece sheep', word: 'Frostfleece', level: 30, xp: 18, base: 0.54, respawn: 22, price: 9,
     look: { wool: 0xdcecfa, woolLo: 0xa9c8e6, face: 0x5a6f8c, leg: 0x47586f, horn: 0x9fd4ff, cloth: 0xcfe4f6, clothLo: 0x9dbfdf, trim: 0x4f8fd0 },
     where: 'the snowfields of Snowfall',
     wool: 'White wool with frost still caught in it. It is warm all the same.',
   },
   {
-    id: 'stormfleece', name: 'Stormfleece sheep', word: 'Stormfleece', level: 50, xp: 58, base: 0.5, respawn: 28, price: 16, glow: true,
+    id: 'stormfleece', name: 'Stormfleece sheep', word: 'Stormfleece', level: 50, xp: 35, base: 0.5, respawn: 28, price: 16, glow: true,
     look: { wool: 0x66718a, woolLo: 0x454e63, face: 0x23283a, leg: 0x1c2030, horn: 0xffd84a, cloth: 0x4b5670, clothLo: 0x343d53, trim: 0xffd84a },
     where: 'the cliffs of Seawind Leas',
     wool: 'Slate wool that crackles when it is combed. Mind the last spark.',
   },
   {
-    id: 'moonfleece', name: 'Moonfleece sheep', word: 'Moonfleece', level: 70, xp: 122, base: 0.46, respawn: 34, price: 28, glow: true,
+    id: 'moonfleece', name: 'Moonfleece sheep', word: 'Moonfleece', level: 70, xp: 68, base: 0.46, respawn: 34, price: 28, glow: true,
     look: { wool: 0xd6ccf4, woolLo: 0xa899d6, face: 0x4a3d74, leg: 0x392f5c, horn: 0xe9e2ff, cloth: 0xb9a9e8, clothLo: 0x8d7cc4, trim: 0xf0eaff },
     where: 'the glades of Silverleaf',
     wool: 'Pale violet wool that keeps a little of the moon in it.',
   },
   {
-    id: 'starfleece', name: 'Starfleece sheep', word: 'Starfleece', level: 85, xp: 214, base: 0.42, respawn: 40, price: 44, glow: true,
+    id: 'starfleece', name: 'Starfleece sheep', word: 'Starfleece', level: 85, xp: 117, base: 0.42, respawn: 40, price: 44, glow: true,
     look: { wool: 0x2f376e, woolLo: 0x1f2550, face: 0xe8d9a0, leg: 0xcdb878, horn: 0xffe08a, cloth: 0x28306a, clothLo: 0x1a2049, trim: 0xffe08a },
     where: 'the heights of Glimmerfrost and Greystone Summit',
     wool: 'Midnight wool set with points of light. No two fleeces show the same sky.',
@@ -96,11 +96,11 @@ export function shearSwingTime(level) {
  * The furs. `pelt` is the monster part (src/data/catalog.js MATERIALS) and `wool` the thread it is backed with.
  */
 export const FURS = Object.fromEntries([
-  { id: 'tiger', word: 'Tiger', level: 10, pelt: 'tigerskin', wool: 'meadow', xp: 60, price: 14, look: { main: 0xd9782a, lo: 0x2a1a12, tip: 0xf6e6cc, lining: 0x8a4a1e } },
-  { id: 'wolf', word: 'Wolf', level: 20, pelt: 'wolfpelt', wool: 'highland', xp: 95, price: 22, look: { main: 0x7d7a78, lo: 0x4e4b4c, tip: 0xd8d3ca, lining: 0x5a3f2c } },
-  { id: 'bear', word: 'Bear', level: 28, pelt: 'bearpelt', wool: 'highland', xp: 130, price: 30, look: { main: 0x6a4327, lo: 0x412716, tip: 0xa8754a, lining: 0x7a2f24 } },
-  { id: 'rime', word: 'Rime', level: 38, pelt: 'rimefur', wool: 'frostfleece', xp: 190, price: 42, look: { main: 0xe6f1fb, lo: 0xa8c6e4, tip: 0xffffff, lining: 0x3f6ea8 } },
-  { id: 'colossus', word: 'Colossus', level: 80, pelt: 'colossusfur', wool: 'moonfleece', xp: 900, price: 160, look: { main: 0x7a3a26, lo: 0x451c14, tip: 0xd9a35a, lining: 0xb8923a } },
+  { id: 'tiger', word: 'Tiger', level: 10, pelt: 'tigerskin', wool: 'meadow', xp: 85, price: 14, look: { main: 0xd9782a, lo: 0x2a1a12, tip: 0xf6e6cc, lining: 0x8a4a1e } },
+  { id: 'wolf', word: 'Wolf', level: 20, pelt: 'wolfpelt', wool: 'highland', xp: 125, price: 22, look: { main: 0x7d7a78, lo: 0x4e4b4c, tip: 0xd8d3ca, lining: 0x5a3f2c } },
+  { id: 'bear', word: 'Bear', level: 28, pelt: 'bearpelt', wool: 'highland', xp: 165, price: 30, look: { main: 0x6a4327, lo: 0x412716, tip: 0xa8754a, lining: 0x7a2f24 } },
+  { id: 'rime', word: 'Rime', level: 38, pelt: 'rimefur', wool: 'frostfleece', xp: 230, price: 42, look: { main: 0xe6f1fb, lo: 0xa8c6e4, tip: 0xffffff, lining: 0x3f6ea8 } },
+  { id: 'colossus', word: 'Colossus', level: 80, pelt: 'colossusfur', wool: 'moonfleece', xp: 1000, price: 160, look: { main: 0x7a3a26, lo: 0x451c14, tip: 0xd9a35a, lining: 0xb8923a } },
 ].map((f) => [f.id, f]));
 export const FUR_LIST = Object.values(FURS);
 export const furId = (id) => `${id}_fur`;
@@ -220,10 +220,10 @@ function robePieces(s) {
 
 /** Fur clothes suit any class: health, stamina and a little of what the beast was good at. */
 const FUR_CUT = {
-  tiger: { req: 5, cape: [1, { hp: 15, stamina: 8 }], hat: [1, { stamina: 5 }], gloves: [0, { melee: 0.01 }] },
+  tiger: { req: 5, cape: [1, { hp: 20, stamina: 8 }], hat: [1, { stamina: 5 }], gloves: [0, { melee: 0.01 }] },
   wolf: { req: 12, cape: [1, { hp: 30, stamina: 10 }], hat: [1, { hp: 10, stamina: 5 }], gloves: [1, { ranged: 0.02 }] },
-  bear: { req: 18, cape: [2, { hp: 60, stamina: 6 }], hat: [2, { hp: 25 }], gloves: [1, { melee: 0.02 }] },
-  rime: { req: 30, cape: [3, { hp: 80, stamina: 14 }], hat: [2, { hp: 35, stamina: 6 }], gloves: [2, { crit: 0.02 }] },
+  bear: { req: 18, cape: [2, { hp: 60, stamina: 6 }], hat: [2, { hp: 20 }], gloves: [1, { melee: 0.02 }] },
+  rime: { req: 30, cape: [3, { hp: 80, stamina: 14 }], hat: [2, { hp: 40, stamina: 6 }], gloves: [2, { crit: 0.02 }] },
   colossus: { req: 60, cape: [5, { hp: 150, stamina: 20, melee: 0.07 }], hat: [5, { hp: 70, stamina: 10 }], gloves: [4, { melee: 0.05 }] },
 };
 const FUR_DESC = {

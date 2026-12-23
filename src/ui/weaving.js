@@ -3,12 +3,9 @@ import { SLOT_LABEL, setById } from '../data/catalog.js';
 import { gearReqs, reqText, unmetReqs } from '../data/gearReq.js';
 import { FURS, PATTERNS, SHEEP, SPINS, WEAVE_LIST, WOVEN_GEAR, patternById, patternGold, topCloth, wovenOf } from '../data/weaving.js';
 import { bonusText, flushThumbs, renderThumb, spinViewer } from './catalog.js';
+import { SPIN_STEP_MS, WEAVE_STEP_MS } from '../systems/craftWork.js';
 import { smithingDurationMs } from './smithingQueue.js';
 import { button, el, esc, goodChip, reqPill, tabRow } from './craft.js';
-
-/** How long one skein takes to spin and one bolt takes to weave. */
-export const SPIN_STEP_MS = 1600;
-export const WEAVE_STEP_MS = 2400;
 
 const TAILOR_SHOWS = [['can', 'All I can sew'], ['ready', 'Ready to sew'], ['new', 'Not made yet'], ['all', 'Everything']];
 const TAILOR_KINDS = [['all', 'Everything'], ['cloth', 'Cloth'], ['fur', 'Fur'], ['cape', 'Capes and cloaks'], ['helm', 'Hats'], ['arms', 'Gloves']];

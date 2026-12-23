@@ -1166,7 +1166,7 @@ export class World {
       ...buildTrainerCamps(this),
       // The Enchanting Trainer, on the cobbles south-west of the well.
       otr_enchanter: { x: 68.0, z: 81.6 },
-      // The Weaving Trainer, by her loom north of the square.
+      // The Weaving Trainer, by her loom on the green above the pond.
       ...buildWeaverCorner(this),
     };
   }

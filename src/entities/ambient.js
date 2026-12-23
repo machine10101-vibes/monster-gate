@@ -115,7 +115,7 @@ const NPC_DEFS = [
       'Monster parts can be smithed into gear. Bram the blacksmith keeps the smithy by Greyrock Pit, just outside town. The forge and the anvils are inside.',
       'Lira the alchemist sells healing draughts and spirit philters from her stall on the south road.',
       'Ysolde Runewright, on the cobbles south-west of the well, teaches enchanting. Blood, frost and lightning bound to your own blade.',
-      'Wilhelmina Weftwood keeps a loom north of the square. Ask her for a pair of shears, and she will have you in a robe of your own making.',
+      'Wilhelmina Weftwood keeps a loom on the green behind the market stalls, above the pond. Ask her for a pair of shears, and she will have you in a robe of your own making.',
       'When the hunt starts to stick, press K. Warrior, Ranger, Mage, Paladin, and Rogue each keep three paths, and the same points raise your attributes.',
       'The board in the hall pins three bounties that pay gold and training. They rotate. Do not try to turn the same stack in twice.',
       'Hellspire and Dawnspire are still at war on the Endless Field. If you have the guild mark, ask me about the keeps.',
