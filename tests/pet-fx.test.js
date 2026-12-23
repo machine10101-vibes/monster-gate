@@ -177,3 +177,13 @@ test('the layer never moves the pet itself', () => {
   assert.equal(after.map((v) => v.toFixed(6)).join(','), before);
   assert.deepEqual([w.x, w.y, w.z, w.yaw], [0, 10, 0, 0]);
 });
+
+test('a grounded Gore leaves hoof prints while Pounce and Sprint Strike leave no midair tracks', () => {
+  for (const kind of PET_KINDS) {
+    const w = pet(kind);
+    w.pounce = { t: 0.1 };
+    const { fx } = walk(fakeGame(), w, { spd: 9.5, secs: 0.4 });
+    assert.equal(live(fx).length > 0, kind === 'boar');
+    fx.dispose();
+  }
+});
