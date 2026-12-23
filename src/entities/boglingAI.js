@@ -246,7 +246,7 @@ export function animate(m, dt, ctx) {
   ap(p.lure.rotation, 'z', Math.sin(t * 1.3 + m.z) * 0.1);
   if (bw || sw || lw) {
     const pulse = 0.05 + Math.sin(bt * 26) * 0.025 + (bw + sw + lw) * 0.05;
-    m.model.mat.emissive.setRGB(pulse * 0.5, pulse, pulse * 0.2);
+    m.model.mat.emissive.setRGB(pulse * 0.2, pulse * 0.4, pulse * 0.08);
   }
   return { rootY, rootX: 0 };
 }
