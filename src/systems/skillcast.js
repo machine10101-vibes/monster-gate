@@ -1184,9 +1184,10 @@ function ironCitadel(game) {
   return true;
 }
 
-function bloodstorm(game) {
+function bloodstorm(game, s) {
   const p = game.player;
-  const dmg = 8 + Math.round(p.fury / 8);
+  // A full bar of Fury makes it two and a half times as hard.
+  const dmg = Math.round(s.power * (1 + p.fury / 64));
   p.playCast('spin', 0.4);
   const n = radiusHit(game, p.pos.x, p.pos.z, 3.4, dmg, 6);
   SKILLFX.bloodstorm(game, p, 3.4);
@@ -1195,10 +1196,10 @@ function bloodstorm(game) {
   return true;
 }
 
-function earthquake(game) {
+function earthquake(game, s) {
   const p = game.player;
   p.playCast('slam', 0.34);
-  const n = radiusHit(game, p.pos.x, p.pos.z, 3.6, 16, 7, (mon) => {
+  const n = radiusHit(game, p.pos.x, p.pos.z, 3.6, s.power, 7, (mon) => {
     if (!mon.dead) mon.afflict('stun', 0.6);
   });
   SKILLFX.earthquake(game, p, 3.6);
@@ -1207,10 +1208,10 @@ function earthquake(game) {
   return true;
 }
 
-function howl(game) {
+function howl(game, s) {
   const p = game.player;
   p.playCast('cast', 0.28);
-  radiusHit(game, p.pos.x, p.pos.z, 4.5, 8, 3);
+  radiusHit(game, p.pos.x, p.pos.z, 4.5, s.power, 3);
   p.stamina = Math.min(p.maxStamina, p.stamina + 16);
   const wolf = world(game).wolf;
   if (wolf) wolf.bite = 0;
@@ -1219,12 +1220,12 @@ function howl(game) {
   return true;
 }
 
-function plagueArrow(game) {
+function plagueArrow(game, s) {
   const p = game.player;
   p.playCast('cast', 0.28);
   atRelease(game, p, looseAt(p, 'plaguearrow'), () => {
     const mz = arrowMuzzle(p, 0.55, 1.2);
-    game.spawnProjectile({ owner: 'player', kind: 'arrow', skill: 'plaguearrow', x: mz.x, y: mz.y, z: mz.z, vx: mz.dx * 22, vz: mz.dz * 22, dmg: 12, life: 1.4, r: 0.32, pierce: true });
+    game.spawnProjectile({ owner: 'player', kind: 'arrow', skill: 'plaguearrow', x: mz.x, y: mz.y, z: mz.z, vx: mz.dx * 22, vz: mz.dz * 22, dmg: s.power, life: 1.4, r: 0.32, pierce: true });
     SKILLFX.plaguearrow(game, p);
     game.audio.tone(540, 0.1, 'triangle', 0.08, -200);
   });
@@ -1232,10 +1233,10 @@ function plagueArrow(game) {
   return true;
 }
 
-function snipe(game) {
+function snipe(game, s) {
   const p = game.player;
   p.playCast('cast', 0.32);
-  const shot = consumeAim(game, 18);
+  const shot = consumeAim(game, s.power);
   atRelease(game, p, looseAt(p, 'snipe'), () => {
     const mz = arrowMuzzle(p, 0.55, 1.25);
     game.spawnProjectile({ owner: 'player', kind: 'arrow', skill: 'snipe', x: mz.x, y: mz.y, z: mz.z, vx: mz.dx * 32, vz: mz.dz * 32, dmg: shot.dmg, crit: shot.crit, life: 1.5, r: 0.28, pierce: true });
@@ -1246,7 +1247,7 @@ function snipe(game) {
   return true;
 }
 
-function meteor(game) {
+function meteor(game, s) {
   const p = game.player;
   p.playCast('cast', 0.34);
   const f = p.facing;
@@ -1257,7 +1258,7 @@ function meteor(game) {
   SKILLFX.skycall(game, p, 0xff7a1a, 0xfff0b0);
   game.vfx.ring(p.pos.x, p.pos.y + 0.1, p.pos.z, { color: 0xff7a1a, r0: 0.3, r1: 1.8, life: 0.4, thick: 0.12 });
   summonMeteor(game, tx, tz, () => {
-    radiusHit(game, tx, tz, 3.1 + (game.progress.hasSkill('combustion') ? 0.9 : 0), 24 + extra, 7, (mon) => applyBurn(game, mon, 4), 'spell');
+    radiusHit(game, tx, tz, 3.1 + (game.progress.hasSkill('combustion') ? 0.9 : 0), s.power + extra, 7, (mon) => applyBurn(game, mon, 4), 'spell');
     game.shake(0.5);
     game.hitstop(0.06);
     game.audio.tone(60, 0.3, 'sawtooth', 0.14, -20);
@@ -1266,10 +1267,10 @@ function meteor(game) {
   return true;
 }
 
-function glacier(game) {
+function glacier(game, s) {
   const p = game.player;
   p.playCast('cast', 0.32);
-  const n = coneHit(game, 4.2, 0.15, 11, 4, (mon) => applySlow(game, mon, 4, 0.4), 'spell');
+  const n = coneHit(game, 4.2, 0.15, s.power, 4, (mon) => applySlow(game, mon, 4, 0.4), 'spell');
   const f = p.facing;
   SKILLFX.glacier(game, p, 4.2);
   game.audio.tone(420, 0.16, 'triangle', 0.09, 80);
@@ -1277,10 +1278,10 @@ function glacier(game) {
   return true;
 }
 
-function thunderclap(game) {
+function thunderclap(game, s) {
   const p = game.player;
   p.playCast('cast', 0.28);
-  const n = radiusHit(game, p.pos.x, p.pos.z, 3.4, 13, 5, (mon) => {
+  const n = radiusHit(game, p.pos.x, p.pos.z, 3.4, s.power, 5, (mon) => {
     if (!mon.dead) mon.afflict('stun', 0.35);
   }, 'spell');
   SKILLFX.thunderclap(game, p, 3.4);
