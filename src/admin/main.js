@@ -148,9 +148,7 @@ function paint() {
     if (!root) {
       if (state.balanceFocus) stage.dataset.balanceFocus = state.balanceFocus;
       state.balanceFocus = '';
-      import('./balance.js').then((m) => {
-        if (session && state.tab === 'balance' && state.canPromote && !stage.querySelector('.balance-root')) m.mountBalance(stage, session);
-      });
+      import('./balance.js').then((m) => m.mountBalance(stage, session));
     } else if (state.balanceFocus) {
       const focus = state.balanceFocus;
       state.balanceFocus = '';

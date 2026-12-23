@@ -537,7 +537,7 @@ export function subscriptionsHtml(ui) {
 function tokenTotalsHtml(sub) {
   if (!sub.chains) return '';
   const rows = Object.values(sub.chains).map((c) => `<div><dt>${tokenImg(c.symbol)}${esc(c.symbol)}</dt><dd>${esc(c.total)} ${esc(c.symbol)} total (${esc(usd(c.usd))}) · ${esc(c.month)} this month (${esc(usd(c.usdMonth))}) · ${esc(plural(c.payments, 'payment'))}</dd></div>`).join('');
-  const slots = sub.slots ? `<div><dt>Character slots</dt><dd>${esc(formatCount(sub.slots.sales))} sold · ${esc(formatCount(sub.slots.month))} this month · ${esc(formatCount(sub.slots.accounts))} accounts</dd></div>` : '';
+  const slots = sub.slots ? `<div><dt>Character slots</dt><dd>${esc(formatCount(sub.slots.sales))} sold · Current price $5 · ${esc(formatCount(sub.slots.month))} this month · ${esc(formatCount(sub.slots.accounts))} accounts</dd></div>` : '';
   const mounts = sub.mounts ? `<div><dt>Mounts</dt><dd>${esc(formatCount(sub.mounts.sales))} sold · ${esc(formatCount(sub.mounts.month))} this month · ${esc(formatCount(sub.mounts.accounts))} accounts</dd></div>` : '';
   return `<h3>Paid by token</h3><dl class="facts">${rows}${slots}${mounts}</dl>`;
 }

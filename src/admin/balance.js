@@ -174,6 +174,8 @@ const fmt = (n) => (n == null ? '' : String(Math.round(n * 10000) / 10000));
 const cssId = (id) => String(id).replace(/["\\]/g, '\\$&');
 
 export async function mountBalance(stage, session) {
+  // A delayed import may finish after switching pages or signing out.
+  if (!session || stage.dataset.page !== 'balance' || stage.querySelector('.balance-root')) return;
   stage.innerHTML = '<div class="balance-root"><p class="empty">Opening the balance sheet…</p></div>';
   const root = stage.querySelector('.balance-root');
   let cat;
@@ -184,6 +186,7 @@ export async function mountBalance(stage, session) {
     root.innerHTML = `<p class="empty">${esc(err.message || 'The balance could not be loaded.')}</p>`;
     return;
   }
+  if (!root.isConnected) return;
   const focusId = stage.dataset.balanceFocus || '';
   delete stage.dataset.balanceFocus;
   const ui = { section: 'monsters', tradeKind: 'all', tradeShow: 'all', q: '', type: 'all', kind: 'all', sort: 'level', band: 'all', changedOnly: false, gapsOnly: false, shown: PAGE, sel: {}, pane: 'list', saving: false, message: '', error: '', recPick: '', recQ: '' };
