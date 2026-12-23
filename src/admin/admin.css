@@ -1601,3 +1601,38 @@ html.ledger body:has(.skills-root), html.ledger body:has(.instances-root) { over
   .in-table th:nth-child(4) { display: table-cell; }
   .in-table th, .in-table td { padding: 4px 3px; overflow-wrap: normal; word-break: normal; }
 }
+
+/* Put scope and freshness above the numbers, including on a narrow screen. */
+html.ledger .rail button[hidden] { display:none; }
+html.ledger .main-column { gap:12px; }
+html.ledger .overview-cards { grid-template-columns:repeat(4,minmax(0,1fr)); }
+html.ledger .overview-cards .card { min-height:92px; padding:14px; }
+html.ledger .overview-cards .card b { overflow-wrap:anywhere; font-size:clamp(14px,1.45vw,21px); }
+#sync, .update-summary { color:var(--mg-muted); font:14px var(--font-body); }
+#sync { display:flex; align-items:center; gap:8px; line-height:1.4; }
+#sync::before { content:""; flex:none; width:8px; height:8px; border-radius:50%; background:#b2a790; }
+#sync[data-state="ok"]::before { background:#81dcb4; }
+#sync[data-state="busy"]::before { background:#8cc9fc; }
+#sync[data-state="warn"]::before { background:#ffa463; }
+.update-summary { display:flex; flex-wrap:wrap; align-items:center; gap:8px 24px; padding:5px 2px; }
+.update-summary b { color:var(--mg-ink-text); }
+.update-summary small { color:var(--mg-muted); font-weight:400; }
+@media(max-width:1150px) {
+  html.ledger .overview-cards { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media(max-width:760px) {
+  html.ledger .overview-cards .card { min-height:80px; padding:10px; }
+  html.ledger .overview-cards .card span { font-size:8px; }
+  .update-summary { gap:6px 12px; }
+  #sync { font-size:13px; }
+}
+@media(max-width:760px) {
+  html.ledger .tools { gap:8px; padding:6px 0; }
+  html.ledger .tools .chips:empty { display:none; }
+  html.ledger .tools .note { width:auto; margin-left:auto; }
+  html.ledger .tools .seg-row { width:auto; }
+  html.ledger .side-search kbd, html.ledger .eyebrow { display:none; }
+  html.ledger .sidebar { padding-block:10px; gap:8px; }
+  html.ledger .main-column { padding-top:12px; }
+  html.ledger .top { gap:8px; }
+}

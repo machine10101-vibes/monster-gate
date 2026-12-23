@@ -10,6 +10,7 @@ import {
   WINDOWS,
   ago,
   creatureName,
+  realmName,
   formatCount,
 } from '../../supabase/functions/_shared/ledger.js';
 import { klvLogoSrc } from '../ui/klvLogo.js';
@@ -30,11 +31,6 @@ export function esc(value) {
   }[ch]));
 }
 
-function realmName(id) {
-  if (id === 'cave') return 'Darksycle Den';
-  if (id === 'over') return 'Overworld';
-  return '—';
-}
 
 function pct(n, max) {
   if (!max) return 0;
@@ -51,7 +47,7 @@ function card(label, value, attrs, hint) {
 
 function barList(rows, valueKey, attr, active) {
   if (!rows.length || rows.every((row) => !row[valueKey])) {
-    return '<p class="empty">Nothing in this slice.</p>';
+    return '<p class="empty">Nothing in these records.</p>';
   }
   const live = attr !== 'data-skill';
   const max = Math.max(...rows.map((row) => row[valueKey]));
@@ -73,13 +69,13 @@ function sheet(title, kicker, body) {
 
 /** The time window as one drop-down instead of a row of buttons. */
 export function windowsHtml(ui) {
-  return `<label class="pick-label"><span>Window</span>${pickHtml('data-window-pick', WINDOWS.map((item) => [item.id, item.label]), ui.window || 'all', 'Time window')}</label>`;
+  return `<label class="pick-label"><span>Last update</span>${pickHtml('data-window-pick', WINDOWS.map((item) => [item.id, item.label]), ui.window || 'all', 'Time window')}</label>`;
 }
 
 const SORTS = [
-  ['updated', 'Last written'],
+  ['updated', 'Last updated'],
   ['name', 'Name'],
-  ['class', 'Path'],
+  ['class', 'Class'],
   ['level', 'Level'],
   ['gold', 'Gold'],
   ['kills', 'Slain'],
@@ -101,6 +97,7 @@ function listBar(ui, shown, total, noun, { sort = false } = {}) {
 
 export function chipsHtml(ui) {
   const chips = [];
+  if (ui.tab === 'bestiary' && ui.beastQuery) chips.push(['beast', ui.beastQuery]);
   if (ui.query) chips.push(['query', `“${ui.query}”`]);
   if (ui.classId) {
     const name = ui.classId === 'unsworn' ? 'Unsworn' : (CLASS_DEFS[ui.classId]?.name || ui.classId);
@@ -115,7 +112,7 @@ export function chipsHtml(ui) {
     const band = BANDS.find((item) => item.id === ui.band);
     chips.push(['band', `Lv ${band?.label || ui.band}`]);
   }
-  if (ui.realm) chips.push(['realm', ui.realm === 'cave' ? 'Darksycle Den' : 'Overworld']);
+  if (ui.realm) chips.push(['realm', realmName(ui.realm)]);
   if (ui.bucket) {
     const purse = GOLD_BUCKETS.find((item) => item.id === ui.bucket);
     chips.push(['bucket', `Purse ${purse?.label || ui.bucket}`]);
@@ -127,26 +124,20 @@ export function chipsHtml(ui) {
   return `${items}<button type="button" class="chip quiet" data-clear="all">Clear</button>`;
 }
 
-function sliceLine(model) {
-  const total = formatCount(model.total);
-  const noun = model.total === 1 ? 'account' : 'accounts';
-  if (model.players.length === model.total) return `${total} ${noun} on the record`;
-  return `Showing ${formatCount(model.players.length)} of ${total}`;
-}
-
-export function toolsNote(model) {
-  return sliceLine(model);
+export function toolsNote(model, ui = {}) {
+  const accounts = ui.tab === 'accounts';
+  const shown = accounts ? model.view.accounts : model.players.length;
+  const total = accounts ? model.pulse.accounts : model.total;
+  return `${formatCount(shown)} of ${formatCount(total)} ${accounts ? 'email accounts' : 'records'}`;
 }
 
 function cards(model) {
-  const pulse = model.pulse;
-  return `<div class="cards">
-    ${card('Accounts', pulse.accounts, 'data-tab="hunters"', `${formatCount(pulse.wallets)} wallet records`)}
-    ${card('Hunters', pulse.hunters, 'data-tab="hunters"', `${formatCount(pulse.retired)} retired`)}
-    ${card('Gold', pulse.gold, 'data-tab="coffers"', `median ${formatCount(pulse.median)}`)}
-    ${card('Slain', pulse.kills, 'data-tab="bestiary"', `${formatCount(pulse.active.d7)} wrote in 7d`)}
-    ${card('Wrote today', pulse.active.h24, 'data-window="1"', `${formatCount(pulse.active.d30)} in 30d`)}
-    ${card('In slice', model.players.length, 'data-tab="hunters"', sliceLine(model))}
+  const v = model.view;
+  return `<div class="cards overview-cards">
+    ${card('Accounts', v.accounts, 'data-tab="accounts"', 'Email accounts')}
+    ${card('Characters', v.hunters, 'data-tab="hunters"', `${formatCount(v.retired)} retired`)}
+    ${card('Gold', v.gold, 'data-tab="coffers"', 'Saved balances')}
+    ${card('Slain', v.kills, 'data-tab="bestiary"', 'All creature types')}
   </div>`;
 }
 
@@ -169,13 +160,13 @@ function activityChart(activity) {
     .filter((point, index, all) => all.findIndex((item) => item.x === point.x) === index)
     .map((point) => `<span>${esc(point.day.month || '')} ${esc(point.day.label)}</span>`).join('');
   return `<div class="activity-chart">
-    <div class="chart-meta"><div><strong>${esc(formatCount(rows.reduce((sum, day) => sum + day.active, 0)))}</strong><small>active account-days</small></div><span>Last 14 days</span></div>
-    <svg viewBox="0 0 800 184" role="img" aria-label="Daily active accounts over the last 14 days" preserveAspectRatio="none">
+    <div class="chart-meta"><div><strong>${esc(formatCount(rows.reduce((sum, day) => sum + day.active, 0)))}</strong><small>records updated</small></div><span>14 days · UTC</span></div>
+    <svg viewBox="0 0 800 184" role="img" aria-label="Most recent update per record over 14 UTC days" preserveAspectRatio="none">
       <defs><linearGradient id="activity-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#e7c56a" stop-opacity=".26"/><stop offset="100%" stop-color="#4aa0ff" stop-opacity=".015"/></linearGradient></defs>
       ${ticks}
       <polygon points="${area}" fill="url(#activity-fill)"/>
       <polyline points="${line}" class="chart-line"/>
-      ${points.map((point) => `<circle cx="${point.x}" cy="${point.y}" r="3.2" class="chart-point"><title>${esc(point.day.month)} ${esc(point.day.label)}: ${esc(point.day.active)} active</title></circle>`).join('')}
+      ${points.map((point) => `<circle cx="${point.x}" cy="${point.y}" r="3.2" class="chart-point"><title>${esc(point.day.month)} ${esc(point.day.label)}: ${esc(point.day.active)} updated</title></circle>`).join('')}
     </svg>
     <div class="chart-labels">${labels}</div>
   </div>`;
@@ -183,7 +174,8 @@ function activityChart(activity) {
 
 function ledgerTab(model, ui) {
   const view = model.view;
-  const latest = model.players.slice(0, 6);
+  const latest = model.players.filter(p => p.updatedAt > 0 && p.updatedAt <= model.now)
+    .sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 6);
   const activity = activityChart(view.activity);
   const rows = latest.length
     ? latest.map((player) => `<button type="button" class="recent${player.id === model.selected?.id ? ' on' : ''}" data-player="${esc(player.id)}">
@@ -191,7 +183,7 @@ function ledgerTab(model, ui) {
         <span>${esc(player.className)}${player.pathName ? ` · ${esc(player.pathName)}` : ''}</span>
         <em>${esc(ago(player.updatedAt, model.now))}</em>
       </button>`).join('')
-    : '<p class="empty">No hunts have been written to the guild record yet.</p>';
+    : '<p class="empty">No matching updates.</p>';
   const balanceCard = ui.canPromote
     ? '<button type="button" class="card" data-tab="balance"><span>Balance</span><b>Sheet</b><small>Monsters, gear, drops</small></button>'
     : '';
@@ -202,26 +194,31 @@ function ledgerTab(model, ui) {
     ? '<button type="button" class="card" data-tab="traffic"><span>Traffic</span><b>Visits</b><small>Visitors, new vs returning, sources</small></button>'
     : '';
   const tools = ui.canPromote
-    ? foldHtml({ id: 'dash-tools', title: 'Master tools', kicker: 'Shortcuts', meta: '3 pages', cls: 'fold-cards', body: () => `<div class="cards quick-cards">${trafficCard}${balanceCard}${spawnCard}</div>` })
+    ? foldHtml({ id: 'dash-tools', open: false, title: 'Master tools', kicker: 'Shortcuts', meta: '3 pages', cls: 'fold-cards', body: () => `<div class="cards quick-cards">${trafficCard}${balanceCard}${spawnCard}</div>` })
     : '';
-  const sub = ui.subscriptions;
+  const sub = ui.canPromote ? ui.subscriptions : null;
   const sales = sub
-    ? foldHtml({ id: 'dash-sales', title: 'Sales', kicker: 'Gate Pass', meta: `${formatCount(sub.active)} active · ${usd(sub.usdTotal)}`, cls: 'fold-cards', phone: true, body: () => `${subscriptionCards(ui.subscriptions)}` })
+    ? foldHtml({ id: 'dash-sales', title: 'Subscriptions & sales', kicker: 'All accounts', open: false, meta: `${formatCount(sub.active)} active · ${usd(sub.usdTotal)}`, cls: 'fold-cards', phone: false, body: () => `${subscriptionCards(ui.subscriptions)}` })
     : '';
   const realms = view.realms.filter((row) => row.n);
-  const first = !sub;
   return `${cards(model)}
-    ${tools}
+    <div class="update-summary">
+      <span>Records updated</span>
+      <b>${formatCount(view.active.h24)} <small>24h</small></b>
+      <b>${formatCount(view.active.d7)} <small>7d</small></b>
+      <b>${formatCount(view.active.d30)} <small>30d</small></b>
+    </div>
     ${sales}
     <div class="split">
-      ${foldHtml({ id: 'dash-paths', title: 'Paths', kicker: 'Characters', meta: plural(view.classes.length, 'class', 'classes'), phone: first, body: () => barList(view.classes, 'n', 'data-class', ui.classId) })}
-      ${foldHtml({ id: 'dash-levels', title: 'Levels', kicker: 'Characters', meta: plural(view.levels.filter((row) => row.n).length, 'band'), body: () => barList(view.levels, 'n', 'data-band', ui.band) })}
+      ${foldHtml({ id: 'dash-paths', title: 'Classes', kicker: 'Characters', meta: plural(view.classes.filter(row => row.n).length, 'class', 'classes'), open: false, body: () => barList(view.classes, 'n', 'data-class', ui.classId) })}
+      ${foldHtml({ id: 'dash-levels', title: 'Levels', open: false, kicker: 'Characters', meta: plural(view.levels.filter((row) => row.n).length, 'band'), body: () => barList(view.levels, 'n', 'data-band', ui.band) })}
     </div>
-    ${foldHtml({ id: 'dash-activity', title: 'Account activity', kicker: 'Daily active accounts', meta: `${formatCount((view.activity || []).reduce((sum, day) => sum + day.active, 0))} active days · 14d`, body: activity })}
+    ${foldHtml({ id: 'dash-activity', title: 'Last update by day', kicker: 'Once per record', meta: '14 days · UTC', body: activity })}
     <div class="split">
-      ${foldHtml({ id: 'dash-realms', title: 'Realms', kicker: 'Where a hunter stands', meta: plural(realms.length, 'realm'), body: () => barList(realms, 'n', 'data-realm', ui.realm) })}
-      ${foldHtml({ id: 'dash-latest', title: 'Latest writing', kicker: 'Open a hunter', meta: latest[0] ? `${latest[0].name} · ${ago(latest[0].updatedAt, model.now)}` : 'None yet', body: `<div class="recents">${rows}</div>` })}
+      ${foldHtml({ id: 'dash-realms', title: 'Saved realms', open: false, kicker: 'Last save', meta: plural(realms.length, 'realm'), body: () => barList(realms, 'n', 'data-realm', ui.realm) })}
+      ${foldHtml({ id: 'dash-latest', title: 'Recent updates', phone: true, kicker: 'Account records', meta: latest[0] ? `${latest[0].name} · ${ago(latest[0].updatedAt, model.now)}` : 'None yet', body: `<div class="recents">${rows}</div>` })}
     </div>
+    ${tools}
     ${staffSheet(model, ui)}`;
 }
 
@@ -232,7 +229,7 @@ function staffBadge(player) {
 function staffSheet(model, ui) {
   if (!ui.canPromote) return '';
   const mods = (model.staff || []).filter((row) => row.role === 'moderator');
-  const fold = (body) => foldHtml({ id: 'dash-staff', title: 'Moderators', kicker: 'Staff', meta: plural(mods.length, 'moderator'), body });
+  const fold = (body) => foldHtml({ id: 'dash-staff', title: 'Moderators', open: false, kicker: 'All staff', meta: plural(mods.length, 'moderator'), body });
   if (!mods.length) {
     return fold('<p class="empty">No moderators yet. Open a hunter and tap Make moderator.</p>');
   }
@@ -294,7 +291,7 @@ function accountsTab(model, ui) {
       <td data-label="10-day pass">${esc(trial)}<small>${esc(dateLabel(player.trialPassExpiresAt))}</small></td>
       <td data-label="Gate Pass">${esc(gate)}<small>${esc(dateLabel(player.membershipExpiresAt))}</small></td>
     </tr>`;
-  }).join('') : '<tr><td colspan="5" class="empty">No email accounts in this slice.</td></tr>';
+  }).join('') : '<tr><td colspan="5" class="empty">No matching email accounts.</td></tr>';
   const airdrop = ui.canPromote ? `<section class="airdrop-bar mg-frame">
       <div><b>Airdrop</b><small>Choose accounts and their characters, then send items straight into their bags, even a full one.</small></div>
       <button type="button" class="act primary" data-airdrop>Open airdrop</button>
@@ -312,25 +309,25 @@ function huntersTab(model, ui) {
   const body = rows.length
     ? rows.map((player) => `<tr class="${player.id === model.selected?.id ? 'on' : ''}" data-player="${esc(player.id)}">
         <td data-label="Hunter"><b>${esc(player.name)}</b><small>${esc(player.sub)}</small>${staffBadge(player)}</td>
-        <td data-label="Path">${esc(player.className)}${player.pathName ? `<small>${esc(player.pathName)}</small>` : ''}</td>
+        <td data-label="Class">${esc(player.className)}${player.pathName ? `<small>${esc(player.pathName)}</small>` : ''}</td>
         <td data-label="Lv">${player.level ? esc(String(player.level)) : '—'}${player.rankLetter ? `<small>${esc(player.rankLetter)}</small>` : ''}</td>
         <td data-label="Gold">${esc(formatCount(player.gold))}</td>
         <td data-label="Slain">${esc(formatCount(player.kills))}</td>
-        <td data-label="Wrote">${esc(ago(player.updatedAt, model.now))}</td>
+        <td data-label="Updated">${esc(ago(player.updatedAt, model.now))}</td>
       </tr>`).join('')
-    : '<tr><td colspan="6" class="empty">No hunters in this slice.</td></tr>';
+    : '<tr><td colspan="6" class="empty">No matching records.</td></tr>';
   const more = model.players.length > cap
-    ? `<p class="more">Showing the first ${cap}. Pick more with Show, or narrow the slice.</p>`
+    ? `<p class="more">Showing the first ${cap}. Pick more with Show, or narrow the search.</p>`
     : '';
   return `${listBar(ui, rows.length, model.players.length, 'hunters', { sort: true })}<div class="table-wrap mg-frame">
     <table class="hunters">
       <thead><tr>
         ${sortHead('Hunter', 'name', ui)}
-        ${sortHead('Path', 'class', ui)}
+        ${sortHead('Class', 'class', ui)}
         ${sortHead('Lv', 'level', ui)}
         ${sortHead('Gold', 'gold', ui)}
         ${sortHead('Slain', 'kills', ui)}
-        ${sortHead('Wrote', 'updated', ui)}
+        ${sortHead('Updated', 'updated', ui)}
       </tr></thead>
       <tbody>${body}</tbody>
     </table>
@@ -346,11 +343,11 @@ function coffersTab(model, ui) {
         <b>${esc(player.name)}</b>
         <span>${esc(formatCount(player.gold))}</span>
       </button>`).join('')
-    : '<p class="empty">No gold in this slice.</p>';
+    : '<p class="empty">No gold in these records.</p>';
   return `<div class="cards">
-      ${card('Gold in slice', view.gold, 'data-tab="coffers"', `${formatCount(view.accounts + view.wallets)} holders`)}
-      ${card('Mean', view.mean, 'data-tab="coffers"', 'per account')}
-      ${card('Median', view.median, 'data-tab="coffers"', 'per account')}
+      ${card('Saved gold', view.gold, 'data-tab="coffers"', `${formatCount(view.accounts + view.wallets)} holders`)}
+      ${card('Mean', view.mean, 'data-tab="coffers"', 'per record')}
+      ${card('Median', view.median, 'data-tab="coffers"', 'per record')}
     </div>
     <div class="split">
       ${foldHtml({ id: 'coffers-purses', title: 'Purses', kicker: 'Accounts', meta: plural(view.buckets.filter((row) => row.n).length, 'size'), phone: true, body: () => barList(view.buckets, 'n', 'data-bucket', ui.bucket) })}
@@ -359,9 +356,9 @@ function coffersTab(model, ui) {
 }
 
 function bestiaryTab(model, ui) {
-  const q = String(ui.query || '').trim().toLowerCase();
+  const q = String(ui.beastQuery || '').trim().toLowerCase();
   const all = model.view.creatures.filter((row) => !q || `${row.name} ${row.id}`.toLowerCase().includes(q));
-  if (!model.view.creatures.length) return sheet('Bestiary', 'Slain', '<p class="empty">No creatures have been slain in this slice.</p>');
+  if (!model.view.creatures.length) return sheet('Bestiary', 'Slain', '<p class="empty">No creatures have been slain in these records.</p>');
   if (!all.length) return sheet('Bestiary', 'Slain', '<p class="empty">No slain creature matches that search.</p>');
   const rows = all.slice(0, limitOf(ui));
   const max = Math.max(...rows.map((row) => row.kills));
@@ -453,7 +450,7 @@ export function subscriptionCards(sub) {
   return `<div class="cards sub-cards">
     ${card('Active subscriptions', sub.active, 'data-tab="subscriptions"', `${formatCount(sub.activePaid)} paid · ${formatCount(sub.activeFree)} free pass`)}
     ${card('Inactive subscriptions', sub.inactive, 'data-tab="subscriptions"', `${formatCount(sub.expiring7d)} active ones end within 7 days`)}
-    ${moneyCard('Total sales', sub.usdTotal, `${plural(sub.payments, 'purchase')} · ${plural(sub.payingAccounts, 'paying account')}`)}
+    ${moneyCard('Total sales', sub.usdTotal, `${plural(sub.payments, 'purchase')} · ${plural(sub.payingAccounts, 'Gate Pass buyer')}`)}
     ${moneyCard('Sales this month', sub.usdMonth, `${plural(sub.buysMonth, 'purchase')} in ${sub.month}`)}
     ${tokens}
   </div>`;
@@ -471,7 +468,7 @@ export function purchaseLogHtml(sub) {
   return foldHtml({
     id: 'sub-log',
     title: 'Purchase log',
-    kicker: 'In-game purchases',
+    kicker: 'Latest 500 purchases',
     meta: plural((sub.purchases || []).length, 'purchase'),
     cls: 'purchase-sheet',
     body: () => `<div class="table-wrap"><table class="hunters purchase-table"><thead><tr>
@@ -540,18 +537,18 @@ export function subscriptionsHtml(ui) {
 function tokenTotalsHtml(sub) {
   if (!sub.chains) return '';
   const rows = Object.values(sub.chains).map((c) => `<div><dt>${tokenImg(c.symbol)}${esc(c.symbol)}</dt><dd>${esc(c.total)} ${esc(c.symbol)} total (${esc(usd(c.usd))}) · ${esc(c.month)} this month (${esc(usd(c.usdMonth))}) · ${esc(plural(c.payments, 'payment'))}</dd></div>`).join('');
-  const slots = sub.slots ? `<div><dt>Character slots</dt><dd>${esc(formatCount(sub.slots.sales))} sold ($5 each) · ${esc(formatCount(sub.slots.month))} this month · ${esc(formatCount(sub.slots.accounts))} accounts</dd></div>` : '';
-  const mounts = sub.mounts ? `<div><dt>Mounts</dt><dd>${esc(formatCount(sub.mounts.sales))} sold ($5 horse, $15 alpha) · ${esc(formatCount(sub.mounts.month))} this month · ${esc(formatCount(sub.mounts.accounts))} accounts</dd></div>` : '';
+  const slots = sub.slots ? `<div><dt>Character slots</dt><dd>${esc(formatCount(sub.slots.sales))} sold · Current price $5 · ${esc(formatCount(sub.slots.month))} this month · ${esc(formatCount(sub.slots.accounts))} accounts</dd></div>` : '';
+  const mounts = sub.mounts ? `<div><dt>Mounts</dt><dd>${esc(formatCount(sub.mounts.sales))} sold · ${esc(formatCount(sub.mounts.month))} this month · ${esc(formatCount(sub.mounts.accounts))} accounts</dd></div>` : '';
   return `<h3>Paid by token</h3><dl class="facts">${rows}${slots}${mounts}</dl>`;
 }
 
 /** 5% referral rewards owed, one line per referrer and token, with a field for the payout transaction id. */
 export function referralPayoutsHtml(owed) {
-  if (!Array.isArray(owed)) return '';
+  if (!Array.isArray(owed)) return '<p class="empty">Referral balances unavailable.</p>';
   const rows = owed.map((g, i) => `<div class="recent payout-row">
       <b>${esc(g.referrer)} · ${esc(g.amount)} ${esc(g.symbol)}</b>
       <span>$${esc(Number(g.usd).toFixed(2))} · ${esc(formatCount(g.rewards))} referral payments · to <code>${esc(g.address || 'no wallet')}</code></span>
-      <input type="text" data-payout-tx="${i}" placeholder="${esc(g.symbol)} payout transaction id" autocomplete="off" spellcheck="false" />
+      <input type="text" data-payout-tx="${i}" data-reward-key="${esc(JSON.stringify([g.address, g.symbol, g.amount, g.rewardIds]))}" placeholder="${esc(g.symbol)} payout transaction id" autocomplete="off" spellcheck="false" />
       <button type="button" class="act" data-payout-index="${i}">Mark paid</button>
     </div>`).join('');
   return foldHtml({
@@ -587,7 +584,7 @@ export function passCodesHtml(ui) {
     <button type="button" class="act" data-issue-passcode ${ui.passCodeBusy ? 'disabled' : ''}>${ui.passCodeBusy ? 'Creating code…' : 'Issue 10-day free pass code'}</button>
     ${issued}
   </section>
-  ${foldHtml({ id: 'passes-codes', title: 'Issued codes', kicker: 'Free passes', meta: `${formatCount(ready)} ready · ${formatCount(codes.length - ready)} redeemed`, open: true, phone: true, body: () => `<div class="recents">${rows() || '<p class="empty">No free pass codes have been issued yet.</p>'}</div>` })}`;
+  ${ui.passCodesError ? '<p class="empty">Code history unavailable. Refresh to retry.</p>' : foldHtml({ id: 'passes-codes', title: 'Issued codes', kicker: 'Latest 100', meta: `${formatCount(ready)} ready · ${formatCount(codes.length - ready)} redeemed`, open: true, phone: true, body: () => `<div class="recents">${rows() || '<p class="empty">No free pass codes have been issued yet.</p>'}</div>` })}`;
 }
 
 export function stageHtml(model, ui) {
@@ -643,10 +640,10 @@ function characterBody(character) {
   const skills = character.skills.map((skill) => (
     `<div class="skill" title="${esc(skill.name)} ${skill.level}"><span>${esc(skill.name)}</span><b>${skill.level}</b><i style="--p:${pct(skill.level, 99)}%"></i></div>`
   )).join('');
-  const slain = character.slain.slice(0, 8).map((row) => (
+  const slain = character.slain.map((row) => (
     `<li><span>${esc(row.name)}</span><b>${esc(formatCount(row.n))}</b></li>`
   )).join('');
-  const path = character.pathName ? `${character.pathName} ${character.pathDepth}/5` : 'No path yet';
+  const path = character.pathName ? `${character.pathName} ${character.pathDepth}/${PATHS.find(p => p.id === character.pathId)?.skills.length}` : 'No path yet';
   return `<dl class="facts">
       <div><dt>Path</dt><dd>${esc(character.className)} · ${esc(path)}</dd></div>
       <div><dt>Level</dt><dd>${character.level} · rank ${esc(character.rankLetter)}</dd></div>
@@ -655,7 +652,7 @@ function characterBody(character) {
       <div><dt>Realm</dt><dd>${esc(realmName(character.realm))}</dd></div>
       ${character.quest ? `<div><dt>Quest</dt><dd>${esc(character.quest)}</dd></div>` : ''}
     </dl>
-    <h3>Trades</h3>
+    <h3>Skills</h3>
     <div class="skills">${skills}</div>
     <h3>Slain</h3>
     ${slain ? `<ul class="slain">${slain}</ul>` : '<p class="empty">Nothing slain.</p>'}`;

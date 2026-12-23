@@ -84,7 +84,7 @@ export function purchaseLog(payments = [], quotes = new Map(), people = new Map(
     const q = quotes.get?.(String(row.quote_id)) || null;
     const product = productOf(row);
     const days = product === 'gatepass' ? Number(q?.duration_days) || 0 : 0;
-    const usd = q && q.usd_amount != null ? Number(q.usd_amount) : product === 'slot' ? 3 : null;
+    const usd = q && q.usd_amount != null ? Number(q.usd_amount) : null;
     const who = people.get?.(String(row.user_id)) || {};
     const tx = String(row.tx_hash || '');
     rows.push({
@@ -111,6 +111,12 @@ export function purchaseLog(payments = [], quotes = new Map(), people = new Map(
  * The Gate Pass of every account that ever had one: active or ended, paid or on a free pass, when it ends, and
  * what that account has paid in total (dollars, by token). Active ones first, soonest to end first.
  */
+function currentlyPaid(membership, bought, now) {
+  // Older records may not include the field. An explicit null means no current paid term.
+  return membership && Object.hasOwn(membership, 'paid_expires_at')
+    ? Date.parse(membership.paid_expires_at || '') > now : !!bought;
+}
+
 export function subscriberList(memberships = [], purchases = [], people = new Map(), now = Date.now()) {
   const paid = new Map();
   for (const p of purchases) {
@@ -124,10 +130,11 @@ export function subscriberList(memberships = [], purchases = [], people = new Ma
     if (!m.last || (Date.parse(p.at || '') || 0) > (Date.parse(m.last.at || '') || 0)) m.last = p;
     paid.set(p.userId, m);
   }
-  const ids = new Set([...memberships.map((m) => String(m.user_id)), ...paid.keys()]);
+  const byUser = new Map(memberships.map(m => [String(m.user_id), m]));
+  const ids = new Set([...byUser.keys(), ...paid.keys()]);
   const rows = [];
   for (const id of ids) {
-    const m = memberships.find((r) => String(r.user_id) === id) || null;
+    const m = byUser.get(id) || null;
     const expires = Date.parse(m?.expires_at || '');
     const active = Number.isFinite(expires) && expires > now;
     const p = paid.get(id);
@@ -137,7 +144,7 @@ export function subscriberList(memberships = [], purchases = [], people = new Ma
       email: String(who.email || ''),
       hunter: String(who.name || ''),
       status: m ? (active ? 'active' : 'ended') : 'none',
-      kind: p?.gatepass ? 'paid' : m ? 'free' : 'none',
+      kind: active ? (currentlyPaid(m, p?.gatepass, now) ? 'paid' : 'free') : m ? (p?.gatepass ? 'paid' : 'free') : 'none',
       expiresAt: Number.isFinite(expires) ? new Date(expires).toISOString() : null,
       daysLeft: active ? Math.ceil((expires - now) / 86_400_000) : 0,
       usd: p ? dollars(p.usd) : 0,
@@ -153,6 +160,7 @@ export function subscriberList(memberships = [], purchases = [], people = new Ma
   return rows;
 }
 
+/** @param {{memberships?: Record<string, unknown>[], payments?: Record<string, unknown>[], quotes?: Map<string, Record<string, unknown>>, people?: Map<string, {email: string, name: string}>, now?: number}} input */
 export function summarizeSubscriptions({ memberships = [], payments = [], quotes = new Map(), people = new Map(), now = Date.now() } = {}) {
   const paidBy = new Set();
   let total = 0n;
@@ -207,7 +215,7 @@ export function summarizeSubscriptions({ memberships = [], payments = [], quotes
     const expires = Date.parse(row.expires_at || '');
     if (Number.isFinite(expires) && expires > now) {
       active++;
-      if (paidBy.has(String(row.user_id))) activePaid++;
+      if (currentlyPaid(row, paidBy.has(String(row.user_id)), now)) activePaid++;
       else activeFree++;
       if (expires - now <= 7 * 86_400_000) expiring7d++;
     } else {
@@ -215,7 +223,7 @@ export function summarizeSubscriptions({ memberships = [], payments = [], quotes
     }
   }
   // Dollars: what every purchase cost when it was bought (its quote), across all three tokens.
-  const purchases = purchaseLog(payments, quotes, people, 100000);
+  const purchases = purchaseLog(payments, quotes, people, payments.length);
   const usd = { total: 0, month: 0, gatepass: 0, slots: 0, mounts: 0, byChain: {}, byProduct: {} };
   for (const id of Object.keys(PAY_CHAINS)) usd.byChain[id] = { total: 0, month: 0 };
   const usdMonths = new Map([...series.keys()].map((k) => [k, { usd: 0, buys: 0, chains: {} }]));
@@ -262,7 +270,8 @@ export function summarizeSubscriptions({ memberships = [], payments = [], quotes
     inactive,
     expiring7d,
     total: active + inactive,
-    payments: payments.length,
+    payments: purchases.length,
+    unpriced: purchases.filter(p => p.usd == null).length,
     slots: { sales: slots.sales, month: slots.month, accounts: slots.accounts.size },
     mounts: { sales: mounts.sales, month: mounts.month, accounts: mounts.accounts.size },
     payingAccounts: paidBy.size,
