@@ -2964,5 +2964,5 @@ Improvement proposal: add a repository snapshot materialization command to the t
 
 ## 2026-12-23 — Merging the charter boat catch fix (#807)
 - Iteration 1. PR not mergeable (`dirty`): main had gained #803 and #805. Only the two logs clashed; both sides kept, all checks rerun.
-- Iteration 2. CI `verify` failed 1 of 2598: `server/tests/social.test.js` "friend request, accept, decline, remove, and presence", `waitUntil timeout`. Root cause: most likely the known timing flake (third entry here for this test); the PR touches no server code and the test passed 8/8 locally. Retry: reran the failed job once. Outcome: green, then merged.
-- Proposed improvement (three similar failures; needs the owner's approval): give that test's presence wait more than the 2 s default.
+- Iteration 2. CI `verify` failed 1 of 2598: `server/tests/social.test.js` "friend request, accept, decline, remove, and presence", `waitUntil timeout`. The same test failed again (`test-and-build`) on the log-only release note #814. Retry: reran the failed job; #807 went green and merged.
+- Root cause (earlier entries here call it a timing flake under load): the test's wait for the second friend request was already met by the first one, so Bea could accept before the server had the new request, and nothing was accepted. Delaying that one message 60 ms gives the exact error every time. Outcome: fixed in the test, which now waits for the new request; passes with the same delay and 10/10 without. The game was not at fault.
