@@ -129,6 +129,7 @@ import { GOODS, LEVEL_SKILLS } from './data/gathering.js';
 import { squareBagWithRecord } from './systems/rewardSync.js';
 import { boostedXp } from './data/statOverrides.js';
 import { applyResourcePoints, updateGatherSites } from './world/gatherSite.js';
+import { rollInstanceRelic } from './data/instanceRelicLoot.js';
 import { MONSTERS, MATERIALS, GEAR_DROPS, gearById, gearSalePrice, isMountGear } from './data/catalog.js';
 import { boneOf } from './data/bones.js';
 import { questSpots } from './data/questPlaces.js';
@@ -3973,6 +3974,7 @@ class Game {
       }
       if (m.type !== 'chicken' && Math.random() < 0.18) this.dropCoin(m.x, m.y + 0.6, m.z, 0, 'heart');
       for (const d of GEAR_DROPS[m.type] || []) if (Math.random() < d.chance) loot.push({ kind: 'gear', id: d.id, amount: 1 });
+      loot.push(...rollInstanceRelic(m));
       const fresh = !this.progress.seen(m.type);
       this.progress.recordKill(m.type);
       loot.push(...this.progress.rollDrops(m.type));

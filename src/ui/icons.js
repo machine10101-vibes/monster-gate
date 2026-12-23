@@ -1,3 +1,5 @@
+import { relicById } from '../data/instanceRelics.js';
+import { buildRelicModel } from '../entities/relicModels.js';
 import { LEGEND_SWORDS } from '../data/legendSwords.js';
 import { COURT_DELVE_ICONS } from './iconsCourtDelve.js';
 
@@ -2172,7 +2174,35 @@ ART.magmadagger = [
 // The rare weapons of the Sunless Court and the Blackrock Delve, each drawn by hand (src/ui/iconsCourtDelve.js).
 Object.assign(ART, COURT_DELVE_ICONS);
 
+// Project the actual item once per icon. Bows stand vertically and capes face away.
+function relicIcon(g) {
+  const { M } = buildRelicModel(g.id);
+  const bow = g.wtype === 'longbow';
+  const weapon = g.type === 'weapon' && !bow;
+  const back = g.slot === 'cape';
+  const w = bow ? M.sz : M.sx;
+  const h = weapon ? M.sz : M.sy;
+  const side = Math.max(w, h);
+  const c = document.createElement('canvas');
+  c.width = c.height = side;
+  const ctx = c.getContext('2d');
+  const img = ctx.createImageData(side, side);
+  for (let v = 0; v < h; v++) for (let u = 0; u < w; u++) {
+    const depth = bow ? M.sx : weapon ? M.sy : M.sz;
+    for (let i = 0; i < depth; i++) {
+      const color = bow ? M.get(i,v,u) : weapon ? M.get(u,i,v) : back ? M.get(w-u-1,v,i) : M.get(u,v,depth-i-1);
+      if (!color) continue;
+      const p = ((h-1-v + Math.floor((side-h)/2))*side + u + Math.floor((side-w)/2))*4;
+      img.data.set([color>>16 & 255, color>>8 & 255, color & 255, 255], p);
+      break;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return c;
+}
+
 export function iconCanvas(name) {
+  if (!cache[name] && relicById(name)) cache[name] = relicIcon(relicById(name));
   if (!cache[name]) cache[name] = make(ART[name] || ART.empty);
   return cache[name];
 }

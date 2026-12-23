@@ -16,7 +16,7 @@ const PARTS = ['morrowantler', 'gravebone', 'peathide', 'barrowbronze', 'shroudc
 const SETS = ['morrowgauntset', 'morrowgauntleather', 'morrowgauntcloth'];
 const RARE = ['morrowgauntscythe', 'morrowgauntring'];
 const morrow = GEAR.filter((g) => g.monster === 'morrowgaunt');
-const forged = morrow.filter((g) => !RARE.includes(g.id));
+const forged = morrow.filter((g) => !g.found);
 const glow = (m) => { let n = 0; for (let i = 0; i < m.data.length; i++) if (m.data[i] & (1 << 25)) n++; return n; };
 const solids = (m) => m.data.reduce((n, v) => n + (v ? 1 : 0), 0);
 
@@ -85,7 +85,7 @@ test('two rare finds, one kill in a hundred each, carry the Grave Toll proc', ()
 });
 
 test('every piece has a model: sculpted weapons, the rare scythe and ring, shield, book and trophies', () => {
-  for (const g of morrow.filter((x) => x.type === 'weapon')) {
+  for (const g of morrow.filter((x) => x.type === 'weapon' && !x.instance)) {
     const w = buildWeaponVoxels(g.held || g.id);
     assert.ok(w?.M && solids(w.M) > 100, `${g.id} is sculpted`);
   }
@@ -98,5 +98,5 @@ test('every piece has a model: sculpted weapons, the rare scythe and ring, shiel
   assert.ok(solids(buildShieldModel('morrowgauntset').M) > 100);
   assert.ok(solids(buildBookModel('morrowgauntcloth').M) > 50);
   const icons = src('../src/ui/icons.js');
-  for (const g of morrow.filter((x) => x.type === 'weapon' && !x.id.endsWith('_twohand'))) assert.ok(icons.includes(g.id), `${g.id} has an icon`);
+  for (const g of morrow.filter((x) => x.type === 'weapon' && !x.instance && !x.id.endsWith('_twohand'))) assert.ok(icons.includes(g.id), `${g.id} has an icon`);
 });
