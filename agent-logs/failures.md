@@ -2834,14 +2834,6 @@ Improvement proposal: add a repository snapshot materialization command to the t
 ### 2026-12-22 — Release note #781 closed by a branch reset
 - Task: release note for #780. Iteration 1. Attempted approach: one script that waited for CI, merged if green, then reset the branch to main and force-pushed. Exact state: CI still `in_progress` when the wait ended, the merge was skipped, the reset ran anyway; GitHub closed #781 with 0 changed files. Root cause: the reset did not depend on the merge having succeeded. Retry reason: restored commit 4b58a9e7 to the branch and reopened #781. Outcome: nothing lost; main was never touched. Reset the branch only after the merge call returns `merged: true`.
 
-<<<<<<< HEAD
-### 2026-12-22 — Limb joints: test process killed for memory
-- Task: wrists and ankles for all monsters. Iteration 1. Attempted approach: cut meshes and move the free hand's props to the new wrist. Exact error: `signal: 'SIGKILL'` in tests/orc-warband.test.js, peak 13635 MB against 183 MB before. Root cause: the test compared `parts.orb.parent` with the elbow; the orb now hangs from the wrist, and node's assert ran out of memory printing the two scene trees. Retry reason: test expectation updated to the wrist. Outcome: passed.
-- Same task: `tests/ice-den.test.js` pinned `parts.elbowR.add(grip)`; the axe now hangs from the wrist, pin updated. Outcome: passed.
-- Same task: the knights got no feet (`demonknight feet 0 !== 2`). Root cause: the cutter skipped meshes without painted colours and the knights are textured. Now carries every attribute. Outcome: passed.
-- Same task: `snowyeti does not float as its legs part: 0.1175`. Root cause: a guessed limit in my own new test; the body does rise on its toes. Now measures the lower foot against the ground. Outcome: passed.
-- Same task: two sheet runs at once, six browser pages: `page.evaluate: Target crashed` (out of memory). Now two pages per run; the crash check of all types moved to Node. Outcome: passed.
-=======
 ### 2026-12-22 — Fist through the chest, then a bow canted too far
 - Task: mage and ranger animations. Iteration 1. Attempted approach: limit how far the weapon hand moves in a frame. Exact error: `darkstaff step 1 frame 10: primary grip enters chest` (tests/weapon-rig.test.js). Root cause: the shortened path from one side to the other runs through the body. Retry reason: steer the fist round the torso (`clearAttackGrip`) after limiting it. Outcome: fixed.
 - Iteration 2. Exact error: `budgeshortbow step 2: the bow is up for the shot (0.79)`. Root cause: the new low shot canted the bow 0.85 rad; the test wants it upright at the release. Retry reason: cant reduced to 0.52, test unchanged. Outcome: passes.
@@ -2857,4 +2849,13 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Iteration 3, merge of main: conflicts in `rewardGear.js`, `catalog.js`, `knights.js`, `player.js`, `weaponModels.js`, two tests and this log, all from the giant den gear landing in the same lists. Kept both sides. The reward migration was rebuilt on main's new `20261222095334_world_reward_giant_gear.sql`, and `tests/giant-gear.test.js` now reads the newest migration. Outcome: 2196 client and 325 server tests pass.
 - Iteration 4, two-client check, new hit-effect step: `ReferenceError: both is not defined`. Root cause: I used a name from an older check script that this one never declared. Outcome: declared; the step passes.
 - Reflection (latest entries): three sessions today each added rare gear and each had to re-point "the newest reward migration" in other dens' tests. Proposal, not applied: have those tests find the newest `*_world_reward_*.sql` by sorting the folder instead of naming it. It changes a test helper, not a rule; left for the owner to decide.
->>>>>>> origin/main
+
+### 2026-12-22 — Limb joints: test process killed for memory
+- Task: wrists and ankles for all monsters. Iteration 1. Attempted approach: cut meshes and move the free hand's props to the new wrist. Exact error: `signal: 'SIGKILL'` in tests/orc-warband.test.js, peak 13635 MB against 183 MB before. Root cause: the test compared `parts.orb.parent` with the elbow; the orb now hangs from the wrist, and node's assert ran out of memory printing the two scene trees. Retry reason: test expectation updated to the wrist. Outcome: passed.
+- Same task: `tests/ice-den.test.js` pinned `parts.elbowR.add(grip)`; the axe now hangs from the wrist, pin updated. Outcome: passed.
+- Same task: the knights got no feet (`demonknight feet 0 !== 2`). Root cause: the cutter skipped meshes without painted colours and the knights are textured. Now carries every attribute. Outcome: passed.
+- Same task: `snowyeti does not float as its legs part: 0.1175`. Root cause: a guessed limit in my own new test; the body does rise on its toes. Now measures the lower foot against the ground. Outcome: passed.
+- Same task: two sheet runs at once, six browser pages: `page.evaluate: Target crashed` (out of memory). Now two pages per run; the crash check of all types moved to Node. Outcome: passed.
+
+### 2026-12-23 — Merge of main committed with conflict markers in the logs
+- Task: release of the monster joints. Iteration 1. Attempted approach: a script to keep both sides, then commit and push in the same command. Exact error: `AssertionError` in the script; the commit ran anyway and pushed `<<<<<<<` lines in both log files (555a87a5). Root cause: the script's check also matched an older entry that quotes the markers, and the commit did not depend on the script passing. Retry reason: match markers at line starts only, stop on failure. Outcome: fixed in the next commit, before the merge.
