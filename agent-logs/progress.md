@@ -6989,6 +6989,40 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Verified on the merged code: `npm run build` ok; `npm test` 2623/2623, plus one test added after that run (`tests/weaving.test.js`, 9/9: all ten quests finished in order through the journal); persistence 62/62; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` 0 problems. `agent-logs/weaving/check.mjs`, two signed-in hunters on a local World 1: refused without shears, then one fleece and 7 XP paid and saved, and the other hunter saw the kneel, the shears, the bare sheep, the spinning and the robes. In the browser as a new hunter: the first quest from the talk to the hand-in, a pattern learned and a piece sewn.
 - Not checked: `npm run test:shaders` skips here (puppeteer-core is not installed); phones, real graphics cards; quests three to ten by hand in the browser; the admin panel by clicking.
 - To release: the site; World 1 on Render (it holds the sheep, so the site must not go out without it); the `admin` edge function (its skill list is in `_shared/statBounds.js`). No database migration.
+- Not merged or published.
+
+
+
+## 2026-12-23 — The seven skills that need a foe near, cast at real World 1 monsters
+
+- Request: "Test the seven skills that need an enemy nearby". Testing only: no game code changed.
+- New `agent-logs/hunter-motion/foe-casts.mjs`: a local World 1, nine boars it runs itself, one hunter casting and a second watching; two weapons per class, 0 and 40 talent points, then a fight with boars at their own strength.
+- Pass, ranger (Marked Prey, Venom Burst) 45 checks and mage (Chain Lightning, Stormcall, Tempest): every check. Poses play through with sound joints on both screens; the right foes are struck (3 poisoned, 4, 5, 8); marks, stuns and spent poison agree on both screens; health agrees; refused at no cost with no foe; boars killed in the fight.
+- Rogue (Shadowstep, Death Mark): poses, marks, damage and the other hunter's view pass. Faults found, all in code older than the skill cast round, none fixed yet:
+  1. Head-on foe: `stepBehind` walks a straight line, meets the foe's own body and stops 1.35 m in front of it (foe yaw 0, from 5 and 9.6 m; from 0.3 rad off and more it comes out behind; from 3 m it does too).
+  2. Death Mark from 10 to 11 m: refused, "Monster is out of range", in 3 of 5 blows that did not miss. `sendMove` drops the new place when a walk pose went out under 84 ms before, so World 1 measures from the old one; its melee reach is 10 m, the skill's 11.
+  3. Death Mark, many talent points, weak weapon: "Hit is too strong" and no damage (`hitCap`). Live: 249 with an 8 damage dagger at 41 points and Cold Blood; 12 and 14 damage daggers pass. Worked out with the real skill code over levels: at Hunter 20 weapons of 10 damage or less, at 40 of 17 or less, at 50 and up of 18 or less.
+  4. A foe up a cliff: the step stops at the wall by design, but the stamina and cooldown are spent.
+- Balance, not faults: Chain Lightning ignores talent points (10/8/6/5 at 0 and at 40 points; Stormcall goes 11 to 34). Venom Burst and Death Mark are thrown as weapon blows, so they can miss.
+- Not checked: the live site, phones, other monster types and bosses. In the pictures menus cover much of the caster's own view; the effects on the other hunter's screen were seen for all seven.
+- Status: script and logs on the branch.
+
+
+## 2026-12-23 — Shadowstep and Death Mark: the four faults fixed
+
+- Request: "Yes fix all four bugs then merge and publish".
+- Correction to the entry above: the foe's body never stood in the way (movement does not collide with monsters). A tree stood on the line at the test spot; the step stopped at any trunk or rock, and at any slope that rose a metre above its start.
+  1. `stepBehind` (`skillcast.js`): walks with its feet on the ground, up slopes a step at a time, and goes round what stands between, up to 3.2 m to a side. Still never through a wall or up a cliff.
+  2. `MmoClient.sendStep` (`mmo.js`): the new place goes to World 1 at once, before the blow. Reach and speed limits on the server are unchanged.
+  3. `rogueSkillBlow` (`rogue.js`), used by `hitCap` (`server/damageCheck.js`, `server/world.js`): a Rogue's melee limit follows talent points earned and Strength when that is more than the weapon allows. It also refused Eviscerate and Ambush, more often than Death Mark. An honest blow over the 1500 ceiling now lands at 1500 (it was thrown away). A new Rogue, other classes and other kinds of hit keep their limits.
+  4. A foe that cannot be reached: "No way to reach it.", no stamina, no cooldown, nobody moved.
+- Tests: `tests/rogue-class.test.js` (trees, slope, cliff, wall at its back, order of step and blow, every Rogue skill at 12 levels against the limit) and `tests/mmo-client.test.js`. The three step tests fail on the old code.
+- Running game, `foe-casts.mjs rogue`: all pass: round a tree from 3, 5 and 9.6 m, Death Mark from 10.6 m eight times with none refused, cliff at no cost, 41 points with 8, 12 and 16 damage blades, a fight with boars, the second hunter's view.
+- `npm test` in two halves 1251 + 1376 = 2627 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; build and server smoke ok.
+- Left as they are: Chain Lightning ignores talent points; Venom Burst and Death Mark can miss.
+- Not checked: phones, bosses, two real players.
+
+
 - Merged as #819 and published; see the release entry below.
 
 ## 2026-12-23 — Release: Weaving (#819)

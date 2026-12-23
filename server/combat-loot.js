@@ -304,7 +304,7 @@ export function createCombatLoot({
     const profile = hitProfile(player) || {};
     const verdict = checkClientHit({
       kind, skill: hit.skill ?? null, damage: hit.damage, weaponDmg: profile.weaponDmg,
-      learned: profile.learned || null, classId: profile.classId || null, dist: distance(player, monster), recent, now: time,
+      learned: profile.learned || null, classId: profile.classId || null, grown: profile.grown || null, dist: distance(player, monster), recent, now: time,
     });
     if (!verdict.ok) throw new Error(verdict.reason);
     recent.push({ t: time, dmg: verdict.damage });

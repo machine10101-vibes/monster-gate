@@ -2980,6 +2980,21 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Iteration 3. Task: shearing online. Attempted approach: move the hunter to the flock on their own page. Exact error: `That move was too far.` then `Too far from that node.` Root cause: World 1 rightly refuses a jump, so on the server the hunter was still in Oakhollow. Retry reason: the check puts the hunter down on the server too. Outcome: all steps pass.
 - Proposal: checks that move a hunter on a local World 1 should share one helper that sets both sides.
 
+
+
+### 2026-12-23 — Testing the seven skills that need a foe
+- Task: `foe-casts.mjs`. Iteration 1. Attempted approach: boars with `aggro: 0, speed: 0, dmg: 0`. Exact result: `cast plays through: 0.00 s, 0 frames`. Root cause: World 1 reads 0 as not set, so the boars killed the test hunter. Retry reason: tiny values instead. Outcome: casts play.
+- Iteration 2: `comes out behind the foe` failed on the wrong boar, and from a start at the foot of a 3 m cliff. Root cause: the check measured the nearest foe after the step; the spot was not level. Outcome: the aimed foe is followed, the start is on level ground, the cliff is its own case.
+- Iteration 3: `Hit is too strong` with good daggers. Root cause: the test world has no account save, so no class, and a level 1 hunter fights bare-handed with a weapon that has a requirement. Outcome: class set, daggers without a requirement; the refusal stays for the weakest one and is a real fault (progress entry).
+- Iteration 3: the ranger died in the fight, `You are defeated.` Root cause: 20 health among nine boars. Outcome: health held up on World 1, fight passes.
+- Still failing, real faults left for a decision: the step at a head-on foe, Death Mark from 10 to 11 m.
+
+
+### 2026-12-23 — Shadowstep and Death Mark fixes
+- Task: fix the four faults. Iteration 1. Attempted approach: route the step round the foe's body, as reported. Exact finding: `moveBy` has no monster collision; a collider list showed a trunk at (51.8, 47.8) on the line. Root cause: the earlier report named a cause from the stopping place alone. Retry reason: fix what really blocks. Outcome: steps go round trees and up slopes; the user is told of the correction.
+- Iteration 1, damage limit: sized for Death Mark only it still refused Eviscerate and Ambush of the same hunter (724 at 21 points against 216). Root cause: the limit followed the weapon, the skills follow points and Strength. Outcome: sized from the real skill code over every Rogue skill and level.
+
+
 ### 2026-12-23 — Windward Haven portal and vault
 - Timestamp: 2026-12-23, 09:00 to 09:25 UTC. Task: portal, vault and the dashboard's portal check.
 - Iteration 1. `a vault on level ground has no footing...`: `-0.699999988079071..-0.10000000149011612`. Root cause: `VoxelModel.box()` excludes its end coordinate; gilantreVault.js names the last block. The same slip had hidden the Gilantre vault's trim. Retry reason: a small wrapper in that file whose box and carve take in the last block. Outcome: passed, and the trim is drawn.
