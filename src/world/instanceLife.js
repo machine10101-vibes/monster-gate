@@ -37,7 +37,7 @@ const DRIFT = 2;
  */
 export const INSTANCE_THEMES = {
   darksycle: {
-    life: [['bat', 7]], sigil: { r: 2.4, color: 0xb86bff },
+    life: [['bat', 14]], sigil: { r: 2.4, color: 0xb86bff },
     rock: [0x221d2c, 0x5e4f74],
     wall: ['stalag', 'stalag', 'crystal:0xb86bff', 'crystal:0x7f4dff', 'pebbles'],
     clutter: ['pebbles', 'bones', 'mush:purple', 'mush:glow'],

@@ -188,7 +188,8 @@ function caveMapLabels(cave) {
   }
   return [
     { name: "Dragon's Nest", x: cave.nest.x, z: cave.nest.z - 3 },
-    { name: 'Darksycle Den', x: cave.origin.x + cave.w / 2, z: cave.origin.z + cave.d * 0.62, city: true },
+    ...(cave.rooms || []).map((r) => ({ name: r.name, x: r.x, z: r.z })),
+    { name: 'Darksycle Den', x: cave.origin.x + cave.w / 2, z: cave.origin.z + cave.d * 0.91, city: true },
   ];
 }
 
