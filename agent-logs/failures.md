@@ -2930,5 +2930,15 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Iteration 2. `the measured bit is where the posed axe puts it`: `the bit is at 0.12,0.79,1.05`, 9 cm off. Root cause: a test hunter is built a little differently from the one measured in the game. Outcome: tolerance 10 cm.
 - Harness, `walk-up.mjs`: all failed with `ok: false` (hatchet given to the wrong object), then the first tree timed out during page start-up, then the baobab list was skipped past. Outcome: fixed; all pass.
 
+<<<<<<< HEAD
 ### 2026-12-23 — Fury bar for Mage and Paladin: full suite red on main
 - Task: remove the Fury bar for Mage and Paladin. Iteration 1. Attempted approach: full `npm test` after the change. Exact error: `not ok 916 - every GLSL pow() base is guarded against negative values` (`src/world/campfireFx.js:68: pow(1.0-d, ...)`). Root cause: pre-existing on main since #802 (campfire flames); the same test fails on a clean checkout of main, and main's `verify` check has failed on 6df1f91 and d53cfa6. Retry reason: no open PR touched it, and it would block this PR's CI; wrapped the base as `pow(max(1.0-d, 0.0), 3.0)` (no visual change: the fragment is already discarded when `d >= 1`). Outcome: 3/3 in that file, full suite 2593/2593, flame shader compiles in the browser with no GL errors. Superseded: #804 fixed it on main while this waited; main's version kept at merge.
+=======
+### 2026-12-23 — Releasing the den fixes (#800, #803)
+- Timestamp: 2026-12-23, about 08:20 to 08:35 UTC. Task: merge the release note #800 and the den fixes #803.
+- Iteration 1, #800: `Pull Request has merge conflicts (HTTP 405)`. Root cause: `agent-logs/progress.md` is `merge=union` in git's attributes, which GitHub ignores, so two entries added at the end merge cleanly on a computer and conflict on GitHub. Retry reason: main merged in locally and pushed. Outcome: merged. For #803 the log entry was kept out of the code pull request and put in the release note.
+- Iteration 1, #803: `npm test` 2592 pass, 1 fail: `src/world/campfireFx.js:68: pow(1.0-d, ...)`. Root cause: #802 reached main with that test failing. Nothing was merged. Retry reason: #804 fixed it on main; merged in and every check run again. Outcome: merged.
+>>>>>>> origin/main
+
+### 2026-12-23 — Fury bar release: merge refused
+- Task: merge PR #809. Iteration 1. Attempted approach: squash-merge after CI passed. Exact error: `gh: Pull Request has merge conflicts (HTTP 405)`. Root cause: main got release note #806 (log only) during CI; both touched the end of `agent-logs/progress.md`. Retry reason: merged main again, kept both entries; no code from main changed. Outcome: see the release note.
