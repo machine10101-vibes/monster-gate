@@ -1,0 +1,18 @@
+# 2026-12-23 — World 1's damage limits for Paladins, Warriors and Rangers
+
+- Requests: "Fix the damage limit for paladins too", then "Yes fix warriors and rangers too then merge and publish".
+- Cause: World 1 held a weapon hit to 90 damage and a spell or shot to 120, or 9 times the weapon if that is more. Skills grow with talent points, gear and Strength instead, and a full build's swing or shot is worth up to 77 times the weapon. Honest hits were refused, and one past 1500 did nothing at all.
+- Two more sources of the same refusals, found while measuring: plain swings and shots of every class, and what a hit sets off (weapon enchantments, rare drops: a spell of up to 1.2 times the hit, a burn past the 40 a tick allowed).
+- Change: one table, `STRONGEST` in `server/damageCheck.js`, holds each class's strongest skill and swing by talent points; it replaces the separate Mage, Paladin and Rogue formulas. An honest hit past 1500 lands at 1500, a burn tick at 90. `server/world.js` passes the level for every class. A hunter whose class or level is not known keeps the old limits.
+- Tests: `server/tests/honest-hits.test.js` plays every skill, every weapon in the catalog and every proc through the real code (`server/tests/hardestHits.js`) for all five classes at 2 to 63 points, with Strength 40 and 99 at four of them. It replaces `mage-limit.test.js`. `tests/rogue-class.test.js` no longer casts trainer skills below the level they are taught at (Eviscerate at 5).
+- Running game, `foe-casts.mjs`, weakest weapon and the rest at its best, all pass: Warrior Execute 866 on a weakened foe, Worldsplitter 1410, Cleave 592, Shield Slam 548, plain swing 148; Ranger Heartseeker 1183, Aimed Shot 382, Multishot 422, plain shot 157; Paladin Lightbringer 1055 on a weakened foe; Godslayer's judgment on a swing 352, 247 and 109. The Ranger's real fight passes too.
+- `npm test` in two halves 1394 + 1291 = 2685 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; build and server smoke ok.
+- Not checked: phones, bosses, two real players. Six times the strongest hit in four seconds on one monster is still the most a hunter may deal; a full Warrior with the best weapon under Avatar of Rage may reach that, not measured.
+- Needs a World 1 deploy. No database or edge function change.
+
+## Failures and retries
+
+- 2026-12-23, Paladins, iteration 1. Approach: a limit fitted to 24 sampled point counts. Exact error: "smite (spell, swordshield) at 12 points, Strength 1: 598 (Hit is too strong.)". Root cause: the sample skipped 12 points, where Smite gains a step. Retry reason: honest hits would be refused there. Outcome: fitted to every count from 2 to 63.
+- 2026-12-23, all classes, iteration 2. Approach: procs of the hardest hit checked against the weakest weapon's limit. Exact error: 81 refusals a class, such as "demonknight spell 2:718>136". Root cause: the hit came from a strong weapon and the limit from a weak one, a fault of the check. Outcome: each hit is checked with its own weapon; 4 true Mage refusals were left (Shatter strengthens the proc again) and Mages got a proc share of 1.5.
+- 2026-12-23, all classes, iteration 3. Exact errors: "orcblade (melee, weapon 11) at 2 points, Strength 40: 108 (Hit is too strong.)", "cataclysm struck", "eviscerate at 5: 361 (Hit is too strong.)". Root causes: no Strength in a Mage's melee swing; the test did not run Cataclysm's timers; the older Rogue test cast a level 19 skill at level 5. Outcome: all three corrected.
+- 2026-12-23, running game, iteration 1. Approach: three class checks at once. Exact error: "page.waitForFunction: Target crashed". Root cause: the machine ran out of memory with six browser pages open. Outcome: the Ranger check passes run alone.

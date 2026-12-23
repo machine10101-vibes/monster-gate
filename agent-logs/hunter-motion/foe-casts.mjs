@@ -175,8 +175,8 @@ async function picture(ann, bea, id, before, tag) {
   await Promise.all([ann, bea].map((p) => p.evaluate(() => { const g = window.__game; g.renderer.render = window.__noDraw; })));
 }
 
-const KIT = { ranger: ['budgebow', 'budgecrossbow'], rogue: ['budgedual', 'irondagger'], mage: ['budgewand', 'budgestaff'] };
-const TODO = { ranger: ['markedprey', 'venomburst'], rogue: ['shadowstep', 'deathmark'], mage: ['chainlightning', 'stormcall', 'tempest'] };
+const KIT = { ranger: ['budgebow', 'budgecrossbow'], rogue: ['budgedual', 'irondagger'], mage: ['budgewand', 'budgestaff'], paladin: [], warrior: [] };
+const TODO = { ranger: ['markedprey', 'venomburst'], rogue: ['shadowstep', 'deathmark'], mage: ['chainlightning', 'stormcall', 'tempest'], paladin: [], warrior: [] };
 const STRUCK = { markedprey: 0, venomburst: 3, shadowstep: 0, deathmark: 1, chainlightning: 4, stormcall: 5, tempest: 8 };
 const EDGE = { shadowstep: 9.6, deathmark: 10.6 };
 const angle = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
@@ -278,8 +278,60 @@ try {
     }
     await ann.evaluate(() => { delete window.__game.progress.gearBonus; });
   }
+  // The weakest weapon, every point spent, the best gear (its sum), Strength 62 and the class's buffs.
+  const BEST = {
+    paladin: { weapon: 'copperspear', has: ['wrathoflight', 'reckoning'], ranks: { purity: 2, sanctified: 3, vindication: 3, zealotsward: 2 }, buffs: { mightT: 8 }, near: 1.7,
+      casts: [['crusader'], ['divinestorm'], ['smite'], ['judgment'], ['hammerofwrath'], ['holynova'], ['lightbringer'], ['lightbringer', true]] },
+    warrior: { weapon: 'copperspear', has: ['bloodlust', 'savage', 'rampage', 'thickhide'], ranks: { ferocity: 2, crushingblows: 2, primal: 3, vengefulguard: 2 }, buffs: { warcryT: 8, avatarT: 8 }, near: 1.7,
+      casts: [['shieldbash'], ['whirlwind'], ['cleave'], ['shieldslam'], ['hurlaxe'], ['execute'], ['execute', true], ['worldsplitter']] },
+    ranger: { weapon: 'budgecrossbow', has: ['deadeye', 'killshot', 'piercingshots'], ranks: { noxious: 2, steadyhand: 2, lethality: 3, feralbond: 3 }, buffs: { packT: 8, stillT: 9 }, near: 4,
+      casts: [['aimedshot'], ['snipe'], ['multishot'], ['venomburst'], ['wildhunt'], ['heartseeker']] },
+  };
+  for (const cls of only.filter((c) => BEST[c])) {
+    const b = BEST[cls];
+    await become(ann, cls, b.weapon, 63, b.has); await sleep(1800);
+    await ann.evaluate((ranks) => {
+      const pr = window.__game.progress; const l = pr.data.skills.learned;
+      Object.assign(l, ranks);
+      const own = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(pr), 'gearBonus').get;
+      Object.defineProperty(pr, 'gearBonus', { configurable: true, get() { const b = own.call(this); return { ...b, spell: b.spell + 0.93, melee: b.melee + 0.31, ranged: b.ranged + 0.31 }; } });
+      const level = pr.level.bind(pr); pr.level = (x) => (x === 'strength' ? 62 : level(x));
+    }, b.ranks);
+    // Then a plain blow of the weapon, and one that sets off Godslayer's judgment.
+    for (const [id, weak] of [...b.casts, ['swing'], ['judgment of a swing']]) {
+      let most = 0;
+      // A weapon can miss: up to six tries for one that lands.
+      for (let k = 0; k < 6 && !(most > 0 || refusals.length && k); k++) {
+        refusals.length = 0;
+        const foe = srv.world.monsters.find((m) => m.id === 'foe_6');
+        await reset([ann, bea], { x: foe.homeX, z: foe.homeZ - b.near });
+        await place(ann, { x: foe.homeX, z: foe.homeZ - b.near }, { x: foe.homeX, z: foe.homeZ });
+        if (weak) { for (const m of srv.world.monsters) { m.hp = Math.floor(m.maxHp * 0.3); srv.world.dirtyMonsters.add(m.id); } await sleep(500); }
+        const was = Object.fromEntries(srv.world.monsters.map((m) => [m.id, m.hp]));
+        await ann.evaluate((buffs) => { const p = window.__game.player; Object.assign(p, buffs); p.cds = {}; p.mana = p.maxMana; }, b.buffs);
+        if (/swing/.test(id)) {
+          await ann.evaluate(async (proc) => {
+            const g = window.__game; const p = g.player; const { onEnchantHit } = await import('/src/systems/enchanting.js');
+            const { ENCHANTS } = await import('/src/data/enchanting.js'); const strike = g.strikeMonster;
+            if (proc) g.strikeMonster = function (m, dmg, ...r) {
+              const ok = strike.call(this, m, dmg, ...r);
+              if (ok && r[4] !== 'spell') { this.enchantState = { ...this.enchantState, weapon: ENCHANTS.find((e) => e.id === 'godslayer') }; onEnchantHit(this, m, dmg, 'melee', () => 0); }
+              return ok;
+            };
+            p.combo = 2; p.doAttackHit(g.items[g.sel]);
+            const t0 = performance.now(); while (performance.now() - t0 < 900) await new Promise((r) => requestAnimationFrame(r));
+            g.strikeMonster = strike;
+          }, id !== 'swing');
+        } else await cast(ann, id, id === 'venomburst' ? 'poison' : null);
+        await sleep(900);
+        most = Math.max(0, ...srv.world.monsters.map((m) => was[m.id] - m.hp));
+      }
+      check(`${cls}: ${id}${weak ? ' on a weakened foe' : ''} with the weakest weapon and the rest at its best: World 1 takes it`, most > 0 && !refusals.length, `${most} ${refusals[0] || ''}`);
+    }
+    await ann.evaluate(() => { delete window.__game.progress.gearBonus; delete window.__game.progress.level; });
+  }
   // A real fight: the boars get their own strength, chase and hit back, and the skills are cast until they fall.
-  for (const cls of only) {
+  for (const cls of only.filter((c) => TODO[c].length)) {
     await become(ann, cls, KIT[cls][0], 10); await sleep(1500);
     for (const m of srv.world.monsters) Object.assign(m, { dead: false, hp: base.hp, maxHp: base.hp, dmg: base.dmg, aggro: 14, speed: base.speed, x: m.homeX, z: m.homeZ, state: 'idle', corpse: null, respawnAt: 0 });
     await reset([ann, bea]); refusals.length = 0;
