@@ -6853,3 +6853,12 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Verified: `npm run build`; client, server and smoke checks as listed in the pull request; five new tests (`tests/live-bag.test.js`); a hunter on a local World 1 cooking with the window open (`agent-logs/live-inventory/check.mjs`): the raw fish goes and the cooked one appears with the window untouched, and each of the points above.
 - Not checked: real devices, touch by hand. The Forge, Smithy, Fletching and Character windows still redraw on their own actions only.
 - Not merged or published. To release: the site only; no World 1, database or edge function change.
+## 2026-12-23 — Release: the inventory updates while it is open (#796)
+- Request: "Yes merge and publish and add release note".
+- What players see: a fish that finishes cooking shows in an open inventory at once, and so does anything else that is caught, mined, chopped, looted or spent. The Storage Crate follows the same way. The tab, sorting, search, scroll and an open item menu stay as they were.
+- Main was merged in three more times (fishing visuals, #798, #799); only the logs conflicted, both sides kept.
+- Checked before merging: with the fishing visuals in, client tests 2246/2246, server tests 325/325, `npm run build` ok, `node server/scripts/smoke.mjs` ok. With #798 in (`a1e7b32a`), CI `test-and-build` and `verify` passed. The merged head `e3c83015` differs from that one by `agent-logs/progress.md` only, so CI was not waited for again.
+- The browser check on a local World 1 (`agent-logs/live-inventory/check.mjs`) passed on `e87a6d9e`; it was not repeated after the last three merges, which did not touch the inventory.
+- Squash-merged as `2445b98a`. Runs passed: Build and publish GitHub Pages 51283649398, World 1 production verification 51283649385. monstergate.online `version.json`: `{"build":"2445b98"}`.
+- World 1 not deployed: nothing it imports changed since its running build `a19fae51587a`. One player was online. No database or edge function change.
+- Not checked: cooking on the live site, real devices. The Forge, Smithy, Fletching and Character windows still redraw on their own actions only.
