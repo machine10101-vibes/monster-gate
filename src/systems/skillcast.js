@@ -1133,7 +1133,9 @@ function spark(game, s) {
 
 function chainLightning(game) {
   const p = game.player;
-  const powers = game.progress.hasSkill('conductor') ? [11, 9, 7, 6, 5, 5] : [11, 8, 6, 5];
+  // Each jump has its own power, so the talent points that raise a skill's one power (scaledSkill) raise them here.
+  const mul = abilityMul(game);
+  const powers = (game.progress.hasSkill('conductor') ? [11, 9, 7, 6, 5, 5] : [11, 8, 6, 5]).map((n) => Math.round(n * mul));
   let cur = nearest(game, p.pos.x, p.pos.z, 12);
   if (!cur) {
     game.hud.toast('No target for the storm.');

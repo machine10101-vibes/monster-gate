@@ -1,4 +1,5 @@
-import { GEAR_DROPS, MATERIALS, MONSTERS, SLOT_LABEL, WEAPON_LABEL, gearById, gearSalePrice, setById } from '../data/catalog.js';
+import { relicSource } from '../data/instanceRelicLoot.js';
+import { ALL_GEAR_DROPS as GEAR_DROPS, MATERIALS, MONSTERS, SLOT_LABEL, WEAPON_LABEL, gearById, gearSalePrice, setById } from '../data/catalog.js';
 import { WEAVER } from '../data/weaving.js';
 import { GOODS } from '../data/gathering.js';
 import { healText } from '../data/healing.js';
@@ -67,6 +68,7 @@ export function gearTipLines(g, progress = null) {
   const from = monsterName(g.monster);
   if (drop) {
     out.push(line(`Drop: ${from || g.monster}`, 'src'));
+    if (drop.instance) out.push(line(relicSource(drop), 'src'));
     out.push(line(`Drop Chance: ${Math.round(drop.chance * 1000) / 10}%`, 'src'));
   }
   if (g.bosses) out.push(line(`Forged from: ${g.bosses.map((id) => monsterName(id) || id).join(', ')}`, 'src'));

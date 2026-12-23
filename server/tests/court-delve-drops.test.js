@@ -4,6 +4,7 @@ import { World } from '../world.js';
 import { REWARD_GEAR } from '../persistence/rewardGear.js';
 import { createMemoryAdapter } from '../persistence/adapters/memory.js';
 import { COURT_DELVE_DROPS, COURT_DELVE_DROP_CHANCE } from '../../src/data/courtDelveGear.js';
+import { RELIC_DROPS } from '../../src/data/instanceRelics.js';
 
 function makeWorld() {
   let now = 1_000_000;
@@ -53,14 +54,15 @@ for (const [type, drops] of Object.entries(COURT_DELVE_DROPS)) {
   test(`on World 1 a lucky kill of ${type} pays every rare piece, and looting grants them`, async () => {
     const { f, body } = await bodyOf(type, 0);
     const gear = body.items.filter((i) => i.kind === 'gear').map((i) => i.id);
-    assert.deepEqual([...gear].sort(), drops.map((d) => d.id).sort(), `${type} pays its ${drops.length} pieces`);
+    const expected = [...drops, ...(RELIC_DROPS[type] || []).slice(0, 1)];
+    assert.deepEqual([...gear].sort(), expected.map((d) => d.id).sort());
     await f.world.lootCorpse(f.session, { corpse_id: body.corpse_id, index: 'all', request_id: 'r1' });
-    for (const d of drops) assert.ok(f.grants.some((g) => g.kind === 'gear' && g.id === d.id && g.amount === 1), `${d.id} is granted`);
+    for (const d of expected) assert.ok(f.grants.some((g) => g.kind === 'gear' && g.id === d.id && g.amount === 1), `${d.id} is granted`);
   });
 
-  test(`a roll just over one in fifty on ${type} pays no rare piece`, async () => {
+  test(`a roll just over one in fifty on ${type} misses the old gear and only rulers pay a mage trophy`, async () => {
     const { body } = await bodyOf(type, COURT_DELVE_DROP_CHANCE + 0.001);
-    assert.equal(body.items.some((i) => i.kind === 'gear'), false);
+    assert.deepEqual(body.items.filter(i => i.kind === 'gear').map(i => i.id), (RELIC_DROPS[type] || []).slice(2, 3).map(d => d.id));
   });
 }
 

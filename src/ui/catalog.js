@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { PATTERNS, WEAVER, WOVEN_SETS, isWovenGear, wovenOf } from '../data/weaving.js';
-import { GEAR_DROPS, CORE_SLOTS, dropsOf, GEAR, MATERIALS, MATERIAL_ORDER, MONSTERS, SETS, SLOT_LABEL, TIER_LABEL, WEAPON_LABEL, armorPieces, gearById, monsterById, setById, weapons } from '../data/catalog.js';
+import { relicSource } from '../data/instanceRelicLoot.js';
+import { ALL_GEAR_DROPS as GEAR_DROPS, CORE_SLOTS, dropsOf, GEAR, MATERIALS, MATERIAL_ORDER, MONSTERS, SETS, SLOT_LABEL, TIER_LABEL, WEAPON_LABEL, armorPieces, gearById, monsterById, setById, weapons } from '../data/catalog.js';
 import { MONSTER_BUILDERS, MONSTER_STATS } from '../entities/monsters.js';
 import { monsterHitDamage, monsterLevel } from '../data/combatStats.js';
 import { bestiaryTuning } from '../data/instances.js';
@@ -28,6 +29,7 @@ import { gearReqs, reqText, unmetReqs } from '../data/gearReq.js';
 function dropLine(g, m) {
   const d = (GEAR_DROPS[g.monster] || []).find((x) => x.id === g.id);
   const pct = d ? `${Math.round(d.chance * 1000) / 10}%` : 'rarely';
+  if (d?.instance) return `${m.name} · ${relicSource(d)} · ${pct} per kill. It cannot be forged.`;
   return `Only ${m.name} drops this, ${pct} of kills. It cannot be forged.`;
 }
 
@@ -855,7 +857,7 @@ export class Catalog {
         const c = el('button', 'cat-mini' + (pr.crafted(g.id) ? ' done' : ''));
         c.type = 'button';
         c.appendChild(getStage().thumb({ kind: g.type === 'weapon' ? 'weapon' : 'armor', id: g.id }, false, 96));
-        c.appendChild(el('span', null, `${esc(g.name)} <small>${Math.round(d.chance * 1000) / 10}%</small>`));
+        c.appendChild(el('span', null, `${esc(g.name)} <small>${Math.round(d.chance * 1000) / 10}%${d.instance ? " · " + esc(relicSource(d)) : ""}</small>`));
         c.onclick = () => this.goto({ type: 'gear', id: g.id }, g.type === 'weapon' ? 'weapons' : 'armor');
         mk.appendChild(c);
       }

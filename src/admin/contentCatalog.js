@@ -8,7 +8,7 @@
  *   thumb  a spec for the game's renderer (src/ui/catalog.js): { kind, id }.
  *   text   lower-case words the search box matches.
  */
-import { DROPS, GEAR, GEAR_DROPS, MATERIALS, MATERIAL_ORDER, MONSTERS, SETS, SLOT_LABEL, TIER_LABEL, WEAPON_LABEL, WEAPON_ORDER, dropsOf, isToolGear } from '../data/catalog.js';
+import { DROPS, GEAR, ALL_GEAR_DROPS as GEAR_DROPS, MATERIALS, MATERIAL_ORDER, MONSTERS, SETS, SLOT_LABEL, TIER_LABEL, WEAPON_LABEL, WEAPON_ORDER, dropsOf, isToolGear } from '../data/catalog.js';
 import { DEFS } from '../entities/monsters.js';
 import { activityPlace, createMonsters } from '../../server/content.js';
 import { GOODS, GOODS_ORDER, TOOLS } from '../data/gathering.js';

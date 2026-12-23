@@ -7,7 +7,11 @@ import { isFletchedBow } from './bowyer.js';
 import { WEAVER, WOVEN_GEAR, WOVEN_SETS } from './weaving.js';
 import { LEGEND_SWORDS, LEGEND_GROUP } from './legendSwords.js';
 import { COURT_DELVE_WEAPONS, COURT_DELVE_SETS } from './courtDelveGear.js';
+import { RELIC_DROPS, RELIC_GEAR } from './instanceRelics.js';
 export { GEAR_DROPS };
+// Discovery views also show room-specific trophies. Only the base list rolls unconditionally.
+export const ALL_GEAR_DROPS = { ...GEAR_DROPS };
+for (const [type, rows] of Object.entries(RELIC_DROPS)) ALL_GEAR_DROPS[type] = [...(GEAR_DROPS[type] || []), ...rows];
 
 export const MATERIALS = {
   budgescale: { name: 'Budge Scale', desc: 'Overlapping green plate. Tougher than boiled leather.' },
@@ -2325,7 +2329,9 @@ for (const s of COURT_DELVE_SETS) {
   for (const [slot, id, name, def, desc] of s.pieces) GEAR.push({ id, type: 'armor', slot, name, monster: s.monster, set: s.id, def, reqDefense: s.reqDefense, desc, recipe: {}, found: true });
 }
 
-// Every rare drop and every legendary sword says what it can call down on a hit (src/data/rareProcs.js).
+GEAR.push(...RELIC_GEAR);
+
+// Every proc-bearing drop and every legendary sword says what it can call down on a hit (src/data/rareProcs.js).
 for (const id of [...Object.values(GEAR_DROPS).flatMap((drops) => drops.map((d) => d.id)), ...LEGEND_SWORDS.map((s) => s.id)]) {
   const g = GEAR.find((x) => x.id === id);
   if (g) g.desc = `${g.desc}${procLine(g.id, g.type === 'weapon')}`;

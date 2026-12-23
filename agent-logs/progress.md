@@ -7122,19 +7122,31 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Squash-merged as `e9f8380`. Pages run 51313675989 and World 1 production verification 51313675904 passed on it. `gh-pages` `version.json` is now `{"build":"a3b8cc5"}` (#822, merged after, contains this change).
 - No World 1 Render deploy (client-only), no database or edge function change. Not checked: monstergate.online itself, real devices.
 
-## 2026-12-23 — Darksycle Den: a winding cave before the lair, and the whole den rebuilt
+## 2026-12-23 — Release: fletching adds up, bigger stacks, arrows back from bodies (#828)
+- Request: "merge and publish".
+- Main merged in first (#822, #823, #824, #826), no conflicts; on that, 2658 tests and 62 persistence tests pass, build and server smoke ok, CI passed.
+- Squash-merged as `304dbf1`. #827 (feather and arrow art) reached main seconds before; the combined main was tested after the merge: 2665 pass, 0 fail, build and smoke ok. Pages run 51315721877 and World 1 production verification 51315722217 passed.
+- monstergate.online serves the new code (arrows on bodies, Make 10 found in its scripts). World 1 runs build 304dbf1e7ce5: Render deploy dep-dclqjvc0916s73a7ufmg, started through the API right after the merge, not by this session. No database or edge function change.
+- Not checked: playing on the live site, real devices, crossbows in the game, a reconnect in the browser.
 
-- Request: "detailed visual improvements to the darksycle dragon instance and make a winding cave before the lair so players don't get into aggro as soon as they enter the instance", with before and after images.
-- Cause of the instant fight: the den was one 40 x 32 room. A hunter arrived 14 m from the dragon, which notices at 17 m, with wraiths and slimes a few metres off and the camera facing the gate instead of the room.
-- Layout (`src/data/darksycleDen.js`, shared with World 1): 96 x 172. The arrival chamber, then a cave that doubles back three times through Gloamcap Hollow, the Shed Blades and the Old Bones, then a round lair 44 m across. 216 m on foot from the gate to the nest. The same five guards wait in the hollows, one to two in each. At the arrival the nearest is 46 m away and the dragon 136 m.
-- Looks (`src/world/darksycleDen.js`, `src/world/darksycleProps.js`): bedded rock in shelves, low on the camera's side; dusk crystal, gloamcaps, shed scythe blades, horn arches, an old dragon's ribs and skull, a fallen hunter, dusk-water, glowing veins that beat from the nest to the gate, and a crescent moon through a cleft over the nest. What each lamp sheds is laid into the stone round it, since only the three nearest lamps light a scene. The den has its own dusk and moonlight. All of it from fixed seeds and World 1's clock.
-- Also changed: the camera starts looking up the cave; the map names the hollows; fourteen bats instead of seven; `buildTerrainMeshes` takes optional `sides`, `sideTint` and `sideGain` (other maps unchanged); a hunter saved where rock now stands comes back at the den's gate (`spawnPoseFromRow`).
-- Branch `claude/darkscythe-lair`, main merged in at `fbd3d510` (conflicts in the imports of `server/content.js` and `src/world/cave.js`, both sides kept). Instance levels (#818) cover the bigger cave through `inDarksycleDen`.
-- Verified on the merged code: `npm run build` ok; `npm test` 2653/2653, run in four parts; persistence 62/62; `node server/scripts/smoke.mjs` ok. New: `tests/darksycle-den.test.js` (10). In the browser as a guest: twelve seconds after arriving every monster was still idle; the way was walked end to end through the game's own collisions; the first hollow's two guards woke only in their hollow and the dragon only in the lair; no console errors.
-- Pictures: `agent-logs/darksycle-den/before-after.jpg` and `cave.jpg`, from `look.mjs` and `views.mjs`.
-- Cost: 850k triangles in the whole den, 400k to 650k drawn at a time in about 100 to 180 calls; built the first time a hunter goes in (0.9 s here).
-- Not checked: phones and real graphics cards (this is a software renderer), a fight to the end by hand, two signed-in hunters on World 1 in the new den.
-- To release: the site and World 1 on Render together, since both use the new layout. No edge function and no database change.
+
+## 2026-12-23 — Feathers, arrow shafts and arrowheads redrawn in fine detail
+- Task: "improve on the visuals for feathers, arrow shafts and arrowheads making them look better more detailed higher resolution" (owner). Branch `claude/arrow-parts-art-1798020099`, from main `6d8425b6`.
+- Found first: the feather was broken, not only plain. Its vane was laid out with no height, so it drew as a stub and one stray dot. Most metals' arrowheads were washed out to nearly the same white.
+- New `src/world/arrowPartModels.js` holds every sculpt: a feather with barred vanes, splits, down and a cut quill; birch, oak and maple shafts with their own grain and bark, a string slot, a thread whipping and a whittled tenon; nine arrowheads with a riveted socket, binding ring, raised spine, ground bevels and barbs, each metal with its own finish (hammer marks, forge scale, pattern weld, engraving, facets, heat tint, gold scrolls, lit runes, lit cracks). Finished arrows are built from the same head. They are 88 or more voxels long; the old ones were 18 to 66.
+- Shown everywhere: menus, ground stacks and flying prizes go through one `goodsMesh`, which merges flat runs (the picture matched the plain mesh on ten goods, within 1.1% of drawn pixels). Menus lay these goods corner to corner so they fill the picture. The arrow in flight, on the bowstring and in the fletcher's hand is one mesh with the same head outline (`src/systems/arrowMesh.js`), shared between shots of one look. An ordinary arrow now has the red cock feather in flight too, as it had in the bag and on the string. The carver holds the real shaft and the fletcher the real feather.
+- Also fixed: taking a dropped stack off the ground threw `Cannot read properties of undefined (reading 'dispose')` in `Game.updatePickups` (see `failures.md`).
+- Checks: `npm run build` passed; `npm test` files 2617 of 2617 passed (run in two shards); `node server/scripts/smoke.mjs` passed. Browser (software renderer, solo `?debug=1`): bag, Fletching menu and forge pictures; five stacks on the ground, all picked up; carving and fletching poses; the bow drawn and loosed; nine shots with one shared shape and no growth in geometries beyond idling; move, evade and the quest window. No page errors.
+- Not checked: a real GPU or phone, a second hunter's screen, live World 1, village talk. The vault, market, codex and admin Content tab draw goods through the same `buildSubject` and were not opened.
+- Status: merged and published, see the release entry below.
+
+## 2026-12-23 — Release: feathers, arrow shafts and arrowheads (#827)
+- Asked for by the owner ("Merge and publish"). PR #827 squash-merged as `8146f267` at 11:00 UTC, after test-and-build, verify and verify-xp-persistence passed on its head `556df380`.
+- Main moved four times while the checks ran (#824, #823, #822 and notes). Three merges of main into the branch; only the two log files ever conflicted. The log entries were then taken out of the PR and are merged here.
+- Pages: the run for `8146f267` was cancelled because #828 merged 29 seconds later; the run for `304dbf1e`, which holds both, passed. The live site serves build `304dbf1`, and its file with the new sculpts is byte for byte the one built here from that commit.
+- World 1: no deploy needed for this change, the server loads none of its files. "World 1 production verification" passed on `8146f267`. `/healthz` showed build `304dbf1e7ce5` at 11:04 UTC (not deployed by this task). No Supabase migration or edge function.
+- Together with #828 (fletching, arrows back from bodies), whose own checks ran without this art, on `304dbf1e`: build ok, smoke ok, `npm test` files 2665 of 2665 (two shards). Browser, solo `?debug=1`: move, evade, nine shots with one shared shape, quest window, Fletching menu pictures all drawn, no page errors.
+- Not checked: signed in on the live site, a real GPU or phone, a second hunter's screen.
 
 ## 2026-12-23 — Released: Shadowstep and Death Mark fixes (#822)
 
@@ -7142,3 +7154,20 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Pages run 51314187954 and World 1 production verification 51314187949: success. monstergate.online `version.json` read `a3b8cc5`, then `304dbf1` after #828.
 - World 1: Render deploy `dep-dclqjvc0916s73a7ufmg` live at 11:03 UTC, `/healthz` build `304dbf1e7ce5`. It carries #822, and also #828 (arrows back from bodies), which had just merged and needed the same deploy. One hunter was online while it restarted.
 - No database or edge function change. Not checked: phones, bosses, two real players on the live world.
+
+
+
+## 2026-12-23 — Chain Lightning grows with talent points
+
+- Request: "Make Chain Lightning get stronger with talent points too".
+- Cause: talent points raise a skill's `power` (`scaledSkill`), and Chain Lightning has none: it keeps its own list, one number a jump. The list is now raised by the same `abilityMul`, 5% a point. With no points spent it is unchanged (11, 8, 6, 5).
+- Tests: `tests/chain-lightning.test.js`; both fail on the old code.
+- Running game, `foe-casts.mjs mage`: all 59 pass. First jump 11 with no points, 32 at 40 points; World 1 refused nothing and the second hunter saw the same health.
+- Known limit, shared with Storm Call and Tempest: World 1 allows a spell 120 damage or 9 times the weapon, whichever is more. With every bonus stacked, a mage of level 50 or more holding a weapon of 20 damage or less can pass it and have the hit refused. Not changed.
+- `npm test` in two halves 1301 + 1343 = 2644 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; build and server smoke ok.
+## 2026-12-23 — Title screen controls: no "Z Spirit Bolt"
+- Request: "Remove the Z Spirit Bolt hint too".
+- Removed `<kbd>Z</kbd> Spirit Bolt` from the controls row in `play/index.html` (Rangers and Rogues have no Spirit Bolt). The row now lists only controls every class shares. Keybinds and in-game slot names unchanged.
+- Test: `tests/skill-onboarding.test.js` now checks the row has no Z/V class skill (9/9).
+- Verification: `npm ci` (Vite 8.3.8), `npm run build` ok; `npm test` 2665/2665. Browser (dev server, title screen at 1440×900): "WASD Move · Click Attack · Shift Shield · Space / R-Click Evade · 1-8 Items · F Talk"; no page errors.
+- Deploy needs: Pages only.

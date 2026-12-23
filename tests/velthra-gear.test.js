@@ -16,7 +16,7 @@ const PARTS = ['briarbark', 'blackthorn', 'queenwing', 'crimsonbloom', 'heartsap
 const SETS = ['velthraset', 'velthraleather', 'velthracloth'];
 const RARE = ['velthrascythe', 'velthrabloom'];
 const velth = GEAR.filter((g) => g.monster === 'velthra');
-const forged = velth.filter((g) => !RARE.includes(g.id));
+const forged = velth.filter((g) => !g.found);
 const glow = (m) => { let n = 0; for (let i = 0; i < m.data.length; i++) if (m.data[i] & (1 << 25)) n++; return n; };
 
 test('Velthra and the Thornlings drop parts with models', () => {
