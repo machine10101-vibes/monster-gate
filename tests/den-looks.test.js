@@ -6,9 +6,11 @@ import { buildVarkarnDen } from '../src/world/varkarnDen.js';
 import { buildTitanFold } from '../src/world/titanFold.js';
 import { buildEmberdeep } from '../src/world/emberdeep.js';
 import { buildCasDen } from '../src/world/casindoraDens.js';
+import { buildTideDen } from '../src/world/tideDen.js';
+import { buildMorrowDen } from '../src/world/morrowgauntDen.js';
 
 /**
- * The rebuilt instances (the Ironhide Hollow, the Titan's Fold, the Emberdeep) are dressed the first time a hunter goes
+ * The rebuilt instances (the Ironhide Hollow, the Titan's Fold, the Emberdeep, the Drowned Grotto, the Antlered Barrow) are dressed the first time a hunter goes
  * in. Whatever is set out in them, a hunter must be able to walk to everything there is to fight, the guards must have
  * room to stand, and every screen must be shown the same den.
  */
@@ -79,7 +81,7 @@ function walk({ den, colliders }) {
   return { floor, reached: seen.size, at: (x, z) => [-1, 0, 1].some((a) => [-1, 0, 1].some((b) => seen.has(`${Math.round(x * 2) + a},${Math.round(z * 2) + b}`))) };
 }
 
-for (const [name, build] of [['the Ironhide Hollow', buildVarkarnDen], ["the Titan's Fold", buildTitanFold], ['the Emberdeep', buildEmberdeep]]) {
+for (const [name, build] of [['the Ironhide Hollow', buildVarkarnDen], ["the Titan's Fold", buildTitanFold], ['the Emberdeep', buildEmberdeep], ['the Drowned Grotto', buildTideDen], ['the Antlered Barrow', buildMorrowDen]]) {
   const first = enter(build);
   const { den, colliders } = first;
 
@@ -96,11 +98,14 @@ for (const [name, build] of [['the Ironhide Hollow', buildVarkarnDen], ["the Tit
     const on = walk(first);
     assert.ok(on.reached > on.floor * 0.98, `${on.reached} of ${on.floor} spots can be reached`);
     for (const p of den.posts) {
+      // Grandiose lies in his pool: he comes to the platform, no hunter goes in to him.
+      if (p.type === 'grandiose') continue;
       assert.ok(on.at(p.x, p.z), `${p.type} at ${p.x},${p.z} can be reached`);
       const gap = Math.min(...colliders.map((c) => Math.hypot(c.x - p.x, c.z - p.z) - c.r));
       assert.ok(gap > 0.6, `${p.type} at ${p.x},${p.z} has room to stand: ${gap.toFixed(2)} m`);
     }
-    assert.ok(on.at(den.nest.x, den.nest.z), 'the boss');
+    const boss = den.nest || den.lairFloor;
+    assert.ok(on.at(boss.x, boss.z), 'where the boss is fought');
     assert.ok(on.at(den.gateX, den.exitZ - 1.2), 'the gate');
   });
 

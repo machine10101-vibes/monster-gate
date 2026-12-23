@@ -1,5 +1,6 @@
 import { RNG, VoxelModel, clamp, hash3, mix, shade } from '../engine/voxel.js';
 import { vnoise } from '../data/denPlans.js';
+import { greedyGeometry } from '../entities/greedyMesh.js';
 import { J, blob, bundle } from './models.js';
 
 /**
@@ -242,3 +243,12 @@ export function ribCage(seed, P) {
   }
   return bundle([[M, 0.14, L / 2, 1.5, zc]]);
 }
+
+/** A form carved with src/entities/giantForm.js as a prop's parts, `size` metres to its unit. Paint it in flat tones: it is meshed greedily. */
+export function cast(form, size) {
+  const g = greedyGeometry(form.M, size / form.res, form.ox, form.oy, form.oz, 1, true);
+  return ['solid', 'glow'].filter((kind) => g[kind]).map((kind) => ({ geo: g[kind], kind }));
+}
+
+/** A voxel model painted in flat tones as a prop's parts, meshed greedily; (ox, oy, oz) in voxels is where it stands. */
+export const castVoxels = (M, size, ox, oy, oz) => cast({ M, res: 1, ox, oy, oz }, size);

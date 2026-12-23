@@ -1,5 +1,6 @@
 /**
- * Portraits of the monsters of the Ironhide Hollow, the Titan's Fold and the Emberdeep, one picture a file, on a plain
+ * Portraits of the monsters of six dens (the Ironhide Hollow, the Titan's Fold, the Emberdeep, the Drowned Grotto, the
+ * Antlered Barrow and the Sunken Belfry), one picture a file, on a plain
  * stage beside an Orc Warrior under the same light. Uses the game's own builders and animation code.
  *
  *   ONLY=cyclopsbrute,varkarn VIEWS=front,back,head node agent-logs/den-monsters/models.mjs [out-dir]
@@ -13,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = (process.env.ROOT || fileURLToPath(new URL('../..', import.meta.url))).replace(/\/?$/, '/');
 const OUT = process.argv[2] || `${ROOT}agent-logs/den-monsters/shots`;
 mkdirSync(OUT, { recursive: true });
-const ALL = ['cyclopsbrute', 'cyclopshurler', 'herdmaster', 'stoneseer', 'cyclopsking', 'cinderthrall', 'embercaster', 'furnacewarden', 'flamecaller', 'magmalord', 'tuskbeetle', 'varkarn'];
+const ALL = ['cyclopsbrute', 'cyclopshurler', 'herdmaster', 'stoneseer', 'cyclopsking', 'cinderthrall', 'embercaster', 'furnacewarden', 'flamecaller', 'magmalord', 'tuskbeetle', 'varkarn', 'grandiose', 'morrowgaunt', 'gloamhound', 'bellwarden', 'shellscuttler'];
 const TYPES = process.env.ONLY?.split(',') || ALL;
 const VIEWS = process.env.VIEWS?.split(',') || ['front', 'side', 'back', 'head'];
 const SIZE = +(process.env.SIZE || 640);
@@ -38,10 +39,14 @@ try {
     const CK = await import('/src/data/cyclopsKing.js');
     const ML = await import('/src/data/magmaLord.js');
     const VM = await import('/src/entities/varkarnModel.js');
+    const MM = await import('/src/entities/morrowgauntModel.js');
+    const BM = await import('/src/entities/bellwardenModel.js');
+    const { TIDE_DEN } = await import('/src/data/tideDen.js');
     const SCALE = {
       cyclopsbrute: CK.CYCLOPS_BRUTE_SCALE, cyclopshurler: CK.CYCLOPS_HURLER_SCALE, herdmaster: CK.HERDMASTER_SCALE, stoneseer: CK.STONESEER_SCALE, cyclopsking: CK.CYCLOPS_KING_SCALE,
       cinderthrall: ML.CINDER_THRALL_SCALE, embercaster: ML.EMBER_CASTER_SCALE, furnacewarden: ML.FURNACE_WARDEN_SCALE, flamecaller: ML.FLAMECALLER_SCALE, magmalord: ML.MAGMA_LORD_SCALE,
       varkarn: VM.VARKARN_SCALE, tuskbeetle: VM.TUSKBEETLE_SCALE, battlebeetle: 1,
+      grandiose: TIDE_DEN.scale, morrowgaunt: MM.MORROW_SCALE, gloamhound: MM.GLOAMHOUND_SCALE, bellwarden: BM.BELLWARDEN_SCALE, shellscuttler: BM.SHELLSCUTTLER_SCALE,
     };
     const canvas = document.createElement('canvas');
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
