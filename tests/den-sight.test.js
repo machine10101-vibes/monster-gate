@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { archLine } from '../src/world/denSight.js';
 
-/** The arches over the ways of the Aerie, the Drowned Fen and the Last Sheaf stand across the way, not along it. */
+/** The arches over the ways of the dens stand across the way, not along it. */
 
 test('an arch laid out like the dens do spans the way: a leg on each side, none in the path', () => {
   const geometry = { boundingBox: { min: { x: -5.8, y: 0, z: -0.8 }, max: { x: 5.8, y: 9, z: 0.8 } } };
@@ -17,8 +17,8 @@ test('an arch laid out like the dens do spans the way: a leg on each side, none 
   }
 });
 
-test('all three dens turn their arches with the way, and put the colliders at the same two sides', () => {
-  for (const den of ['skyrendDen', 'quagmawDen', 'grimthreshDen']) {
+test('every den with arches turns them with the way, and puts the colliders at the same two sides', () => {
+  for (const den of ['skyrendDen', 'quagmawDen', 'grimthreshDen', 'sobekarDen', 'velthraDen']) {
     const src = readFileSync(new URL(`../src/world/${den}.js`, import.meta.url), 'utf8');
     assert.match(src, /add\(arches\[[^\]]+\], OX \+ lx, FLOOR - 0\.\d, OZ \+ lz, along, 1\)/, den);
     assert.match(src, /const nx = Math\.cos\(along\);\s+const nz = -Math\.sin\(along\);/, den);
