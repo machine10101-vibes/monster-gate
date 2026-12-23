@@ -7122,6 +7122,7 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Squash-merged as `e9f8380`. Pages run 51313675989 and World 1 production verification 51313675904 passed on it. `gh-pages` `version.json` is now `{"build":"a3b8cc5"}` (#822, merged after, contains this change).
 - No World 1 Render deploy (client-only), no database or edge function change. Not checked: monstergate.online itself, real devices.
 
+
 ## 2026-12-23 — Feathers, arrow shafts and arrowheads redrawn in fine detail
 - Task: "improve on the visuals for feathers, arrow shafts and arrowheads making them look better more detailed higher resolution" (owner). Branch `claude/arrow-parts-art-1798020099`, from main `6d8425b6`.
 - Found first: the feather was broken, not only plain. Its vane was laid out with no height, so it drew as a stub and one stray dot. Most metals' arrowheads were washed out to nearly the same white.
@@ -7139,3 +7140,10 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - World 1: no deploy needed for this change, the server loads none of its files. "World 1 production verification" passed on `8146f267`. `/healthz` showed build `304dbf1e7ce5` at 11:04 UTC (not deployed by this task). No Supabase migration or edge function.
 - Together with #828 (fletching, arrows back from bodies), whose own checks ran without this art, on `304dbf1e`: build ok, smoke ok, `npm test` files 2665 of 2665 (two shards). Browser, solo `?debug=1`: move, evade, nine shots with one shared shape, quest window, Fletching menu pictures all drawn, no page errors.
 - Not checked: signed in on the live site, a real GPU or phone, a second hunter's screen.
+
+## 2026-12-23 — Released: Shadowstep and Death Mark fixes (#822)
+
+- PR #822, squash `a3b8cc5d`; both GitHub checks passed. Last full run on the merged code: 1444 + 1198 = 2642 pass, 0 fail; persistence 62 pass; build and smoke ok.
+- Pages run 51314187954 and World 1 production verification 51314187949: success. monstergate.online `version.json` read `a3b8cc5`, then `304dbf1` after #828.
+- World 1: Render deploy `dep-dclqjvc0916s73a7ufmg` live at 11:03 UTC, `/healthz` build `304dbf1e7ce5`. It carries #822, and also #828 (arrows back from bodies), which had just merged and needed the same deploy. One hunter was online while it restarted.
+- No database or edge function change. Not checked: phones, bosses, two real players on the live world.
