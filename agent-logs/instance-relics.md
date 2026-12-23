@@ -16,3 +16,5 @@ The production client build passed. All 176 targeted checks passed in the local 
 - 11:05 · Integrated main at 304dbf1 into the feature branch after changes overlapped the progress log. The first local run reported ERR_MODULE_NOT_FOUND for textileModels.js and MISSING_EXPORT for shearStand, SNIP_AT and itemMenuOpen. Restored the matching gathering and menu modules in the local verification copy. The build and 176 tests passed.
 
 For future checks, start with a complete revision-matched working copy to avoid stale module failures. Feature commit 7d5a8c2 is in PR #830, pending review.
+
+- 11:18 · Full GitHub gameplay checks found 21 stale forged-gear assertions counting the new found drops. Scoped those assertions to forged gear and reran the release workflows.

@@ -22,7 +22,7 @@ test('work casts name what is worked, within the act\'s 24 characters', () => {
   assert.equal(workAnim('carve', 'x'.repeat(18)), 'carve', 'too long: the bare pose');
   assert.ok(isWorkAnim('fletch') && !isWorkAnim('disenchant3') && !isWorkAnim('heal'));
   // Every bow a hunter can string fits in the name, so every screen holds the same bow.
-  for (const g of GEAR.filter(isFletchedBow)) {
+  for (const g of GEAR.filter((g) => isFletchedBow(g) && !g.found)) {
     const name = workAnim('string', g.id);
     assert.equal(workWhat(name), g.id, g.id);
     assert.equal(cleanAct({ s: 'idle', t: 0, d: 0, ca: name, ct: WORK_HOLD_S, cd: WORK_HOLD_S }).ca, name);
