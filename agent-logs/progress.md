@@ -6776,3 +6776,4 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Looked at: chain strips of all 15 weapons, walking and running with four of them, 12 skill casts. `before-after.jpg` beside the tools.
 - Not checked: phones, the other skill casts by eye, quest progress and village by hand (code untouched; tests pass).
 - Status: committed on the branch, not merged or published.
+- After rebasing onto main (#766, #790): build ok; `npm test` 2543 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; smoke ok.
