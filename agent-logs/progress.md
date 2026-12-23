@@ -6870,6 +6870,15 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Squash-merged as `2445b98a`. Runs passed: Build and publish GitHub Pages 51283649398, World 1 production verification 51283649385. monstergate.online `version.json`: `{"build":"2445b98"}`.
 - World 1 not deployed: nothing it imports changed since its running build `a19fae51587a`. One player was online. No database or edge function change.
 - Not checked: cooking on the live site, real devices. The Forge, Smithy, Fletching and Character windows still redraw on their own actions only.
+
+
+## 2026-12-23 — Fishing catch checked on the charter boat and at the ice holes
+- Ice holes: the catch looks right; no change needed.
+- Charter boat, fixed: large fish came in through the ship's rail and now go over it (`catchHaul.js`); the line of the two reels left the pole short of its end and now leaves from the tip (`gatherFx.js`).
+- New test: every rod fish on the charter clears the real hull's rail and stays below the rod tip.
+- Checks: build ok, `npm test` 2594 pass, 0 fail, smoke ok, quest check exit 0 (on main `8f2ee560`). Two hunters on a local World 1, ALL PASS at `fish_ice_0`, `fish_charter_1` (lobster pot), `fish_charter_5` (squid) and `fish_charter_6` (tuna). Pictures: `agent-logs/fishing-catch/charter-and-ice.jpg`, `ice-two-screens.jpg`.
+- Not checked: phones, the live site, the Casindora ice holes. Site only: World 1 does not use these files. Not merged or published.
+
 ## 2026-12-23 — Woodcutting checked on every wild tree type
 
 - Branch `claude/confident-gates-ox402l`. The owner asked to check the chop on pines, willows and the other trees.
@@ -6914,3 +6923,19 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Nothing under `server/`, `src/data` or `supabase/` changed.
 - Status: committed on the branch, not merged or published.
 - After rebasing onto main (#803, #805): build ok; `npm test` in two halves 1365 + 1241 = 2606 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; smoke ok.
+
+
+## 2026-12-23 — Fury bar and empty-slot Fury are Warrior-only
+- Request: "Remove the Fury bar for Mage and Paladin too".
+- Fury is built and spent only by Warrior skills; a Mage or Paladin used it only through the bare Fury cast on an empty slot 3. So both go for them: `FURY_CLASSES` / `usesFury` in `src/data/skillSlots.js` decide the player frame's Fury bar (`Hud.updateHunter`) and the empty slot 3 cast. Mage and Paladin keep Spirit Bolt on an empty slot 1; their slot 3 reads Empty in the Talent Tree, Skill & Spell Book and skill buttons and casts nothing ("No skill equipped. Press K."). Warrior and a hunter with no class yet unchanged. The Skill Book note now lists each class's own empty-slot defaults. No save change.
+- Also: the pre-existing red campfire test (see `failures.md`) was fixed on main by #804 while this waited; main's version of `src/world/campfireFx.js` was kept and this branch's one-line guard dropped.
+- Test: `tests/skill-onboarding.test.js` (8/8; checks `usesFury` against each class's resource).
+- Verification: `npm run build` ok; `npm test` 2593/2593; `node server/scripts/smoke.mjs` ok. Browser (debug guest): Mage and Paladin frames have no Fury bar, slot 3 Empty in K and G, pressing it casts nothing with Fury at 100; Warrior keeps the bar and Fury casts (100 → 0); campfire flame added to the scene, 0 failed shader programs, no GL errors; combat smoke (move, evade, attack, death, respawn, Mira quest step) pass.
+- Deploy needs: Pages, plus World 1 (shared `src/data` changed).
+
+## 2026-12-23 — Release: woodcutting on every tree type (#805)
+
+- Merged #805 (squash c9aaab4e) into main. "Build and publish GitHub Pages" and "World 1 production verification" on c9aaab4e: success. monstergate.online `version.json` is `{"build":"c9aaab4"}`.
+- Before merging, on the branch merged with main at 8f2ee560: 2596 tests pass, 0 fail; build and server smoke ok; walk-up check passes on wild pine, willow, palm, redwood, oak and baobab. #803 (two dens) reached main just before the merge and touches none of the same files. PR checks `test-and-build` and `verify`: success.
+- Deploys: no World 1 deploy, database or edge function change needed; World 1 runs a19fae51.
+- Not checked: the live site by playing it, phones, a real graphics card, steep ground.

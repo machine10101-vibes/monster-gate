@@ -45,8 +45,15 @@ try {
   const [ann, bea] = await Promise.all([open('ann', 'Annfish'), open('bea', 'Beafish')]);
   const spot = await ann.evaluate((id) => { const s = window.__game.world.fishSpots.find((x) => x.serverId === id); return { x: s.standX, z: s.standZ, kind: s.kind, fx: s.x, fz: s.z }; }, SPOT);
   const put = (page, dx, dz) => page.evaluate(([x, z]) => { const g = window.__game; g.player.pos.set(x, g.world.heightAt(x, z), z); }, [spot.x + dx, spot.z + dz]);
+  // The charter is its own realm: step aboard. World 1 refuses a jump across the map, so once both screens stand at the
+  // spot (and no message from the village is still on its way) stand both hunters there in its own records too.
+  const charter = SPOT.startsWith('fish_charter');
+  if (charter) for (const p of [ann, bea]) await p.evaluate(async () => { const g = window.__game; (await import('/src/world/cave.js')).enterCave(g, g.world.fishingCharter); });
   await put(ann, 0, 0); await put(bea, spot.kind === 'net' ? 0 : -1.5, spot.kind === 'net' ? -2 : -1.8);
+  await ann.waitForTimeout(1500);
+  for (const h of srv.world.players.values()) Object.assign(h, { x: spot.x, z: spot.z - 1 }, charter ? { zone: 'cave', charterActive: true } : {});
   await ann.waitForTimeout(3000);
+  for (const h of srv.world.players.values()) check(`World 1 has ${h.name} at the spot`, Math.hypot(h.x - spot.x, h.z - spot.z) < 4, `${h.zone} ${h.x.toFixed(1)} ${h.z.toFixed(1)}`);
   const watch = (page, mine) => page.evaluate(([mine, face]) => {
     const g = window.__game; const log = window.__log = [];
     const body = () => (mine ? g.player : g.worldView.hunters ? [...g.worldView.hunters.values()][0]?.body : null) || (!mine && (g.remotes || g.worldView.remotes)?.values?.().next().value?.body) || null;
