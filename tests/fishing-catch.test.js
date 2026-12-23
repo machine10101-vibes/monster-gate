@@ -7,7 +7,9 @@ import { FISH } from '../src/data/gathering.js';
 import { NODE_RESPAWN } from '../server/content.js';
 import { blendAct, captureAct, cleanAct } from '../src/net/hunterAct.js';
 import { CATCH_AT, CATCH_TIME, catchHand, heldFish, lidOpen } from '../src/systems/catchHaul.js';
-import { strokeEvents } from '../src/systems/gatherFx.js';
+import { rodTip, strokeEvents } from '../src/systems/gatherFx.js';
+import { CHARTER_FISH_SPOTS, FISHING_CHARTER } from '../src/data/fishingCharter.js';
+import { buildFishingCharterDen } from '../src/world/fishingCharterDen.js';
 import { fishingStatus } from '../src/systems/fishFeel.js';
 
 const DT = 1 / 60;
@@ -194,4 +196,46 @@ test('a fish the full bag cannot take is let drop, and a fish World 1 refuses is
   const missed = fish('rod', { delay: 0.1, miss: true, seconds: 25 });
   assert.ok(missed.asked.length >= 2);
   assert.equal(missed.names.some((n) => n.name === 'catch'), false);
+});
+
+test('from the charter boat every fish comes in over the rail, and below the rod tip', () => {
+  const src = globalThis.document;
+  globalThis.document = { createElement: () => ({ getContext: () => quiet() }) };
+  const mat = new THREE.MeshBasicMaterial();
+  const world = { mats: { solid: mat, glow: mat, window: mat } };
+  let den;
+  try { den = buildFishingCharterDen(world); } finally { globalThis.document = src; }
+  const hull = (den?.group || world.fishingCharter.group).getObjectByName('charter-vessel');
+  hull.updateMatrixWorld(true);
+  const ray = new THREE.Raycaster();
+  const down = new THREE.Vector3(0, -1, 0);
+  const top = (x, z) => { ray.set(new THREE.Vector3(x, 12, z), down); return ray.intersectObject(hull, true).filter((h) => h.point.y < 4)[0]?.point.y ?? -9; };
+  for (const spot of CHARTER_FISH_SPOTS.filter((s) => s.kind === 'rod')) {
+    for (const fishId of spot.catches) {
+      const remote = new RemoteHunter(fakeGame(), 'mate', 'Mate');
+      remote.driven = true;
+      remote.setAppearance({ held: 'blade', sheath: 'blade', armor: {} });
+      const show = (u) => {
+        remote.present({ x: spot.standX, y: FISHING_CHARTER.deckY, z: spot.standZ, yaw: Math.PI / 2, move: 0, anim: 0, hp: 20,
+          act: { ...catchAct(u, { fish: fishId, hk: spot.tool }), fl: [spot.x, FISHING_CHARTER.waterY, spot.z] } });
+        remote.update(DT);
+      };
+      for (let i = 0; i < 90; i++) show(0.001);
+      let crossed = 0;
+      for (let u = 0.005; u < CATCH_AT.grab; u += DT / CATCH_TIME) {
+        show(u);
+        const box = new THREE.Box3().setFromObject(remote.body.haul.root);
+        const p = remote.body.haul.root.position;
+        assert.ok(p.y < rodTip(remote.body).y, `${fishId} hangs below the rod tip at ${u.toFixed(2)}`);
+        for (const x of [box.min.x, (box.min.x + box.max.x) / 2, box.max.x]) {
+          const rail = top(x, spot.standZ);
+          if (rail < FISHING_CHARTER.deckY + 0.3 || x < spot.standX + 0.6) continue;
+          crossed += 1;
+          assert.ok(box.min.y > rail - 0.02, `${fishId} clears the rail at ${u.toFixed(2)}: ${box.min.y.toFixed(2)} over ${rail.toFixed(2)} (x ${x.toFixed(2)})`);
+        }
+      }
+      assert.ok(crossed > 0, 'it did cross the rail');
+      remote.dispose();
+    }
+  }
 });
