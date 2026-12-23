@@ -1,3 +1,4 @@
+import { SURFACE_GLSL, waterSky, SKY_WATER_GLSL, FALL_GLSL } from './waterDetail.js';
 import * as THREE from 'three';
 import { profileAt } from './casindoraTerrain.js';
 import { CAS_ORIGIN, CAS_TILE, CAS_COLS, CAS_ROWS } from '../data/casindora.js';
@@ -54,28 +55,33 @@ function riverMaterial(base) {
       uniform vec3 uFoam;
       varying vec3 vFlow;
       varying vec3 vWorld;
-      float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-      float vn(vec2 p){ vec2 i = floor(p); vec2 f = fract(p); f = f*f*(3.0-2.0*f);
-        return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }
+      ${SURFACE_GLSL}
+      ${SKY_WATER_GLSL}
       void main() {
-        float along = vFlow.x - uTime * vFlow.z;
+        // Keep phase continuous over changes in slope. Speed adds whitewater
+        // without multiplying elapsed time by a varying per-vertex value.
+        float along = vFlow.x - uTime*1.45;
         float across = vFlow.y;
-        vec2 q = vec2(along * 0.35, across * 2.2);
-        float n = vn(q) * 0.55 + vn(q * 2.3 + 7.0) * 0.3 + vn(vec2(along * 1.4, across * 6.0)) * 0.15;
         float edge = 1.0 - abs(across);
-        vec3 col = mix(uShallow, uDeep, smoothstep(0.05, 0.8, edge));
-        col = mix(col, uDeep * 0.8, smoothstep(0.55, 0.9, n) * 0.35);
-        // Streaks of white where the current runs fast, and a fringe of foam along the banks.
-        float streak = smoothstep(0.78, 0.95, vn(vec2(along * 0.9, across * 9.0))) * clamp(vFlow.z * 0.25, 0.0, 0.8);
-        float bank = smoothstep(0.16, 0.0, edge + (n - 0.5) * 0.12);
-        col = mix(col, uFoam, max(streak, bank * 0.85));
-        col *= uLight;
-        gl_FragColor = vec4(col, 0.94 + 0.06 * edge);
+        float fast = smoothstep(1.2,4.8,vFlow.z);
+        float detail = 1.0 - smoothstep(10.0,48.0,distance(cameraPosition,vWorld));
+        vec2 flow = vec2(across*4.6,along*.56);
+        vec3 r = waterRipple(flow,uTime*.38,detail);
+        float eddy = waterField(flow*vec2(3.8,1.2) + r.yz*.23).x;
+        vec3 col = mix(uShallow, uDeep, smoothstep(.04,.87,edge));
+        col += vec3(.08,.17,.12)*waterLace(flow+r.yz*.07,uTime*.55)*(1.0-edge)*detail;
+        col = waterLight(col,vWorld,r,.086+.06*fast,detail,1.0);
+        float fringe = 1.0 - smoothstep(.01,.19,edge + (r.x-.5)*.13);
+        float white = smoothstep(.66,.92,eddy)*(.13+.65*fast)*detail;
+        float bank = fringe*smoothstep(.16,.64,eddy+.24-edge);
+        col = mix(col,uFoam*(1.0-.78*uWaterNight),max(white,bank*.87));
+        gl_FragColor = vec4(col*uLight, .84 + .16*edge);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         #include <fog_fragment>
       }`,
   });
+  Object.assign(riverMat.uniforms, waterSky);
   riverMat.uniforms.uTime = uTime;
   void base;
   return riverMat;
@@ -99,17 +105,10 @@ function fallMaterial() {
       #include <common>
       #include <fog_pars_fragment>
       uniform float uTime; varying vec2 vUv;
-      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-      float n(vec2 p){ vec2 i = floor(p); vec2 f = fract(p); f = f*f*(3.0-2.0*f);
-        return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
+      ${SURFACE_GLSL}
+      ${FALL_GLSL}
       void main(){
-        float y = vUv.y;
-        float s = n(vec2(vUv.x * 18.0, y * 4.0 + uTime * 2.8)) * 0.6 + n(vec2(vUv.x * 40.0, y * 9.0 + uTime * 4.4)) * 0.4;
-        vec3 deep = vec3(0.2, 0.55, 0.68);
-        vec3 white = vec3(0.93, 0.97, 1.0);
-        vec3 col = mix(deep, white, smoothstep(0.4, 0.85, s) * 0.85 + (1.0 - y) * 0.4);
-        float edge = smoothstep(0.0, 0.1, vUv.x) * smoothstep(1.0, 0.9, vUv.x);
-        gl_FragColor = vec4(col, (0.7 + s * 0.3) * edge);
+        gl_FragColor = fallingSheet(vUv, uTime, vec3(.065,.34,.48));
         #include <colorspace_fragment>
         #include <fog_fragment>
       }`,

@@ -1,3 +1,4 @@
+import { SURFACE_GLSL } from './waterDetail.js';
 import * as THREE from 'three';
 import { TILE } from '../engine/materials.js';
 import { buildTerrainMeshes, W as LAND_W, WATER_SURFACE } from './terrain.js';
@@ -446,6 +447,7 @@ function buildSeaWalls(world, land) {
     uniforms: { uTime: world.waterMat?.uniforms.uTime || { value: 0 }, uLight: world.waterMat?.uniforms.uLight || { value: 1 }, uSurface: { value: WATER_SURFACE } },
     vertexShader: `varying vec3 vW; void main(){ vW = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: `
+      ${SURFACE_GLSL}
       varying vec3 vW; uniform float uTime; uniform float uLight; uniform float uSurface;
       ${NOISE_GLSL}
       void main(){
@@ -458,6 +460,7 @@ function buildSeaWalls(world, land) {
         // Linear light, as the sea's own colours are: the sea's blue at the top, near black at the foot.
         vec3 col = mix(vec3(0.008, 0.085, 0.24), vec3(0.002, 0.014, 0.065), smoothstep(0.0, 8.0, depth));
         col += vec3(0.03, 0.16, 0.22) * light * (0.5 - 0.3 * smoothstep(0.0, 8.0, depth));
+        col = poolDetail(col, vec2(vW.x+vW.z, vW.y), uTime*.66, vec3(.16,.36,.64), 1.0-smoothstep(.0,7.0,depth));
         // The ward that holds it: threads of violet light climbing the wall.
         float lane = floor(q.x * 0.5);
         float thread = smoothstep(0.9, 1.0, sin(q.y * 2.4 - uTime * 1.5 + lane * 1.7)) * step(0.62, h21(vec2(lane, 3.0)));
