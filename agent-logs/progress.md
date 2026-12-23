@@ -6754,3 +6754,11 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Verified: `npm run build`; client tests 2152 passed (one new: no hair through the helm or hood), 0 failed; server tests 310 passed, 0 failed (run before moving onto the newest main, which changed only the HUD and logs); `node server/scripts/smoke.mjs` ok. Court model sheets through every stroke of the four ranks, and the camp lineup.
 - Two hunters on a local World 1 through the whole Sunless Court (`agent-logs/sunless-court/world1.mjs`): "ok: both screens agree" on the third run (also before that move). Same guards, strokes, bolts and Prince attacks on both screens, and every veil fell for both. The first two runs failed on the check's own timing (see `failures.md`).
 - To release: the site only. No World 1, Supabase or migration change. Not merged or published.
+## 2026-12-23 — Release: the Shadowguard's helm and the camp elves' collars (#766)
+- Request: "Fix it so it doesn't conflict with main and then merge and publish".
+- Main merged into the branch. The only conflicts were in `agent-logs/failures.md` and `agent-logs/progress.md`; both sides kept, no line lost. The change against main is `src/entities/darkElfModel.js`, `src/entities/darkRaiders.js`, one new test, and the Sunless Court check script and its pictures.
+- On the merged head `f8e346db`: client tests 2212/2212, server tests 325/325, `npm run build` ok, `node server/scripts/smoke.mjs` ok. CI `test-and-build` and `verify` passed.
+- Main had reworked monster wrists and ankles (#788) since these models were drawn, so the Court's elves and the camp raiders were rendered again on the merged code and looked at: no hair through the Shadowguard's helmet, and the camp Scout, Rogue and Mage wear closed collars.
+- Squash-merged as `8c14a661`. Runs passed: Build and publish GitHub Pages 51257648512, World 1 production verification 51257648495. monstergate.online `version.json`: `{"build":"8c14a66"}`.
+- World 1 not deployed: nothing it imports changed since its running build `bc6cbeaf`. No database or edge function change.
+- Not checked: the two-hunter Court run was not repeated on the merged code (it passed before the merge); the live site by eye; real devices.
