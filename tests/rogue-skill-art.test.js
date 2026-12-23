@@ -157,7 +157,7 @@ test('blows are through by the time the hit is dealt: about a tenth of a second 
   assert.ok(v.armR > -1 && v.lean > 0.45 && v.wp > 1.2 && v.crouch > 0.15, `ambush: ${JSON.stringify(v)}`);
   // Kidney Shot: low, the elbow bent, hooked in from the right.
   v = at('kidneyshot', 0.1);
-  assert.ok(v.armR > -1.2 && v.armR < -0.7 && v.eR > 1 && v.armRz < -0.3 && v.crouch > 0.2 && v.wy > 0.6, `kidney shot: ${JSON.stringify(v)}`);
+  assert.ok(v.armR > -1.2 && v.armR < -0.7 && v.eR > 1 && v.armRz < -0.3 && v.crouch > 0.2 && v.wy < -0.6, `kidney shot: ${JSON.stringify(v)}`);
   assert.ok(at('kidneyshot', 0).armRz > 0.5, 'the hook starts wide');
   // Eviscerate: from low across the body to high on the far side.
   assert.ok(at('eviscerate', 0).armR > -0.6 && at('eviscerate', 0).wp > 0.4 && at('eviscerate', 0).crouch > 0.2, 'the rip starts low');
@@ -191,7 +191,7 @@ test('the tricks read as what they are', () => {
   assert.ok(at('shadowstep', 0).crouch > 0.3 && at('shadowstep', 0.18).armR < -1.2 && at('shadowstep', 0.18).legR < -0.6, 'shadowstep drops and lunges');
   // Crippling Poison: the blade lies across the cupped off hand, then is lifted.
   let v = at('cripplingpoison', 0);
-  assert.ok(v.oL === 1 && v.wy > 1 && v.armRz < -0.4 && v.head > 0.2, `poison: ${JSON.stringify(v)}`);
+  assert.ok(v.oL === 1 && v.wy < -1 && v.armRz < -0.4 && v.head > 0.2, `poison: ${JSON.stringify(v)}`);
   assert.ok(at('cripplingpoison', 0.3).armRz > 0.4 && at('cripplingpoison', 0.44).wp < -1, 'the blade is drawn across and lifted');
   // Sprint leans in and pumps the arms against each other.
   assert.ok(at('sprint', 0.16).lean > 0.4, 'sprint leans into the run');
@@ -201,9 +201,9 @@ test('the tricks read as what they are', () => {
   assert.ok(at('smokebomb', 0).armL > 0.5 && v.armL < -0.5 && v.armL > -0.9 && v.oL === 1 && v.lean > 0.3, `smoke bomb: ${JSON.stringify(v)}`);
   // Blade Flurry: the blade crosses the body four times before the thrust.
   const sides = [0, 0.12, 0.24, 0.36, 0.48].map((u) => Math.sign(samplePose(SKILL_POSES.bladeflurry, u).v.wy));
-  assert.deepEqual(sides, [-1, 1, -1, 1, -1], 'blade flurry cuts forehand and backhand by turns');
-  // A Thousand Cuts: two turns, the blade going high and low inside them.
-  assert.equal(samplePose(SKILL_POSES.thousandcuts, 1).v.spin, TAU * 2);
+  assert.deepEqual(sides, [1, -1, 1, -1, 1], 'blade flurry cuts forehand and backhand by turns');
+  // A Thousand Cuts: one turn, the blade going high and low inside them.
+  assert.equal(samplePose(SKILL_POSES.thousandcuts, 1).v.spin, TAU, 'one turn, as fast as feet can step round');
   const heights = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6].map((u) => samplePose(SKILL_POSES.thousandcuts, u).v.armR < -1.5);
   assert.deepEqual(heights, [true, false, true, false, true, false, true], 'a thousand cuts go high and low');
   // Shadow Dance: one turn, sunk.

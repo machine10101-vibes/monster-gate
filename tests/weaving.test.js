@@ -7,6 +7,7 @@ import { SHEEP_SPOTS } from '../src/data/sheep.js';
 import { FUR_LIST, PATTERNS, SHEEP, SHEEP_LIST, SPINS, WEAVES, WOVEN_CAPE_LOOK, WOVEN_GEAR, clothId, fleeceId, furId, isWovenGear, patternGold, shearChance, shearSwingTime, wovenOf, woolId } from '../src/data/weaving.js';
 import { craftSkillOf, madeAtForge } from '../src/data/bowyer.js';
 import { SKILL_QUESTS } from '../src/data/skillQuests/index.js';
+import { Journal } from '../src/systems/journal.js';
 import { Progress } from '../src/systems/progress.js';
 import { hasGoodsModel } from '../src/world/gatherModels.js';
 import { WOVEN_ARMOR } from '../src/entities/armorWoven.js';
@@ -49,8 +50,6 @@ test('every breed has a flock in the world, and practice makes the shears surer 
 test('fleece spins into wool, wool weaves into cloth, and pelts with wool become fur', () => {
   const p = hunter({ goods: { meadow_fleece: 5 }, materials: { tigerskin: 2 }, xp: { weaving: xpForLevel(10) } });
   const before = p.data.xp.weaving;
-  const acts = [];
-  p.onAct = (...a) => acts.push(a);
   assert.equal(p.spinWool('meadow', true), 5);
   assert.equal(p.good('meadow_fleece'), 0);
   assert.equal(p.weaveCloth('meadow', 2), 2);
@@ -125,5 +124,37 @@ test('the quest line starts a new weaver with the shears, and asks only for what
     const good = st.good && SHEEP_LIST.find((s) => fleeceId(s.id) === st.good);
     if (good) assert.ok(good.level <= q.level, `${q.id} asks for ${st.good} at its level`);
     for (const id of st.only || []) assert.ok((WEAVES[id] || SPINS[id]).level <= q.level, `${q.id}: ${id}`);
+  }
+});
+
+test('all ten quests can be finished in order, each on the fleece it has the hunter shear', () => {
+  const p = hunter({ gold: 100000 });
+  const j = new Journal(p);
+  p.onAct = (act, n, detail) => j.onAct(act, n, detail);
+  const line = SKILL_QUESTS.filter((q) => q.skill === 'weaving');
+  for (const q of line) {
+    p.data.xp.weaving = Math.max(p.data.xp.weaving || 0, xpForLevel(q.level));
+    j.openAvailable();
+    if (j.status(q.id) !== 'active') j.start(q.id);
+    assert.equal(j.status(q.id), 'active', `${q.id} opens`);
+    for (let guard = 0; j.status(q.id) === 'active' && guard < 20; guard++) {
+      const step = q.steps[j.row(q.id).step];
+      const at = `${q.id} / ${step.id}`;
+      if (step.kind === 'talk') assert.equal(j.finishTalk(q.id).ok, true, at);
+      else if (step.kind === 'gather') { p.addGood(step.good, step.count); j.onGather(step.good, step.count); }
+      else if (step.kind === 'skill') { p.data.xp.weaving = Math.max(p.data.xp.weaving, xpForLevel(step.level)); j.pulse(null, {}); }
+      else if (step.kind === 'hold') { for (const g of step.goods) p.addGood(g.id, g.n); j.pulse(null, {}); }
+      else if (step.act === 'spin') p.spinWool(step.only[0], step.count);
+      else if (step.act === 'cure') { p.data.materials.tigerskin = 2 * step.count; p.addGood('meadow_wool', step.count); assert.equal(p.weaveCloth('tiger', step.count), step.count, at); }
+      else if (step.act === 'weave') {
+        const breed = step.only?.[0] || 'meadow';
+        if (!step.only) p.addGood(fleeceId(breed), 2 * step.count);
+        p.spinWool(breed, true);
+        assert.equal(p.weaveCloth(breed, step.count), step.count, at);
+      } else if (step.act === 'tailor') { p.addGood('meadow_cloth', 3); assert.ok(p.learnPattern('meadow') && p.craft('meadowslippers'), at); }
+      else assert.fail(`${at}: no way to do it`);
+    }
+    assert.equal(j.status(q.id), 'done', q.id);
+    if (q === line[0]) assert.ok(j.hasTool('shears'), 'the first quest leaves the shears with the hunter');
   }
 });

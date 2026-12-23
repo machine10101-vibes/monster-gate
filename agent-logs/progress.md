@@ -6870,3 +6870,102 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Squash-merged as `2445b98a`. Runs passed: Build and publish GitHub Pages 51283649398, World 1 production verification 51283649385. monstergate.online `version.json`: `{"build":"2445b98"}`.
 - World 1 not deployed: nothing it imports changed since its running build `a19fae51587a`. One player was online. No database or edge function change.
 - Not checked: cooking on the live site, real devices. The Forge, Smithy, Fletching and Character windows still redraw on their own actions only.
+
+
+## 2026-12-23 — Fishing catch checked on the charter boat and at the ice holes
+- Ice holes: the catch looks right; no change needed.
+- Charter boat, fixed: large fish came in through the ship's rail and now go over it (`catchHaul.js`); the line of the two reels left the pole short of its end and now leaves from the tip (`gatherFx.js`).
+- New test: every rod fish on the charter clears the real hull's rail and stays below the rod tip.
+- Checks: build ok, `npm test` 2594 pass, 0 fail, smoke ok, quest check exit 0 (on main `8f2ee560`). Two hunters on a local World 1, ALL PASS at `fish_ice_0`, `fish_charter_1` (lobster pot), `fish_charter_5` (squid) and `fish_charter_6` (tuna). Pictures: `agent-logs/fishing-catch/charter-and-ice.jpg`, `ice-two-screens.jpg`.
+- Not checked: phones, the live site, the Casindora ice holes. Site only: World 1 does not use these files. Not merged or published.
+
+## 2026-12-23 — Woodcutting checked on every wild tree type
+
+- Branch `claude/confident-gates-ox402l`. The owner asked to check the chop on pines, willows and the other trees.
+- Checked all 20 types, every model, smallest to largest, from 12 sides, both cuts (3000 stands). The bit rarely missed, but where trunks are wide or flared the axe head vanished inside them: baobab 88% of cuts, oak 58%, Worldheart 58%, palm 57%, redwood 39% (and 9% short), emberwood 23%. Pines and willows 7-8%.
+- Cause: one trunk size per type, but a trunk's thickness differs by side (one palm: 0.37 to 1.1 m).
+- Fix: `src/systems/chopStand.js` feels out the wood in front of the hunter when a chop starts, then steps back 10 cm at a time, and if need be a little round the trunk, until both cuts bite with the head in sight. Spots the hunter cannot stand on are passed over. About 0.7 ms on average, 11 ms at worst here. Now: baobab 11%, Worldheart 13%, redwood 9%, the rest 0-3%; no misses.
+- Verified: `npm test` in four parts 2569 pass, 0 fail; build ok; server smoke ok. `walk-up.mjs`: the hunter walks up to a wild pine, willow, palm, redwood, oak and baobab in the running game and chops from both sides. `two-hunters.mjs` on a local World 1: all pass. Pictures `agent-logs/wood-chop/wild-trees-*.jpg`.
+- Not checked: phones, a real graphics card, steep ground (measured as if level), quests and village by hand.
+- Known: among mangroves the hunter stands in the prop roots, as before.
+- Not released: pushed to the branch only.
+
+## 2026-12-23 — Sobekar's and Velthra's dens: the arches span the way
+- Request: "Fix the arches in Sobekar's and Velthra's dens too".
+- The fossil ribs over Sobekar's gorge and the briar arches in Velthra's tunnel (five in each den) were placed a quarter turn too far, so each ran along the path with a leg in the middle of it, while its colliders stood at the sides. Same cause and same fix as the three dens of #798: the extra quarter turn is gone, and an arch between the follow camera and the hunter steps aside (`stepAside` in src/world/denSight.js).
+- Drawing only. `agent-logs/den-cover/cover.mjs` now knows these two dens as well: same ground, same colliders, same cover as main.
+- Tests: tests/den-sight.test.js covers all five dens; the Sobekar den test pins the new `update(dt, at, game)`.
+- Looked at: seven views of each den before and after (`agent-logs/den-arches/look.mjs`, sheet `before-after.jpg`). The way is open under every arch looked at, and the hunter's view from the follow camera is the same as before.
+- Request: "Fix the exit gate in both dens too". The gate stands seven metres behind the arrival point, so the follow camera looked at its back and not at the hunter. It steps aside while the camera is on its far side, as in the dens of #798 (`exitGate` in both `update`s). Looked at: arriving in each den and facing the gate, before and after (`gates-before-after.jpg`); the gate still shows when a hunter turns to leave.
+
+## 2026-12-23 — Release: arches and exit gates in Sobekar's and Velthra's dens (#803)
+- Request: "Merge and publish" for the arches, then "Merge and publish the exit gate fix". Both went out in #803, since they touch the same two files.
+- On the merged head `f0e895d8` (main up to #804): `npm test` 2594 pass / 0 fail, server tests 325 / 0, build ok, smoke ok, cover check clean for both dens. PR checks `test-and-build` and `verify`: success.
+- Squash-merged as `e956a35c`. Runs passed: Build and publish GitHub Pages 51288794979, World 1 production verification 51288794938.
+- Deploys: none needed besides Pages. No change in `server/`, `src/data` or `supabase/`, and no database change.
+- The World 1 verification on the #800 note's commit `d53cfa6d` failed on tests/glow-nan-guard.test.js only: #802 had an unguarded `pow()` in src/world/campfireFx.js, fixed by #804.
+- Not checked: the live site itself (blocked from this session; the publish runs are the evidence), played by hand, phones.
+
+
+
+
+## 2026-12-23 — Every skill cast closer to how a person moves
+
+- Request: "Do the same improvement round for all the skill casts".
+- `skillPoses.js`: a cast now runs hips, chest, arm, hand and meets on its keys (`performPose`), with real rise and fall in hops. All warrior skills redrawn; Cleave, Hurl Axe, Leap, Worldsplitter, Charge, Shield Slam and Avatar of Rage have timelines of their own, with one- and two-handed versions. The other four classes: whirls are single turns that the feet step round, hops at human height, heavy blows land in front of the feet, elbows inside a shoulder's reach.
+- `player.js`: leaps and Disengage are flown and land with the feet (`land`), the eyes stay on the foe, a weapon driven into the ground lies out in front instead of swinging round, casters breathe through a held pose. `hunterSteps.js`: turns are stepped round.
+- `skillcast.js`: Hurl Axe leaves the hand as the arm comes over, 0.12 s after the press (it used to appear on the press). Damage, reach, costs, cooldowns and every other release are unchanged.
+- Measured over every class and weapon (`agent-logs/hunter-motion/casts.mjs`, before to after): planted feet slide 33 to 10 cm a cast on average, worst 760 to 77; highest hop 85 to 44 cm (Divine Ascension, which floats; the rest 20 or less); fastest turn 8.6 to 3.9 a second.
+- Verified: `npm run build` ok; `npm test` in two halves 1365 + 1237 = 2602 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; `node server/scripts/smoke.mjs` ok. New `tests/skill-human-motion.test.js`.
+- `agent-logs/hunter-motion/live-casts.mjs`, the running game on a local World 1: all five classes cast their skills with each kind of weapon (nine weapons), every joint sound, every leap lands with its blow, no page errors. The seven skills that need a foe near (Marked Prey, Venom Burst, Shadowstep, Death Mark, Chain Lightning, Stormcall, Tempest) were played outside the live game only. Pose cost while casting 0.028 to 0.035 ms per hunter per frame.
+- Looked at: strips of about 60 casts over all classes and weapon kinds. `casts-before-after.jpg` beside the tools.
+- Not checked: two real clients watching each other's casts (remote hunters play the same timelines), phones, quest progress and village by hand (code untouched; tests pass).
+- Nothing under `server/`, `src/data` or `supabase/` changed.
+- Status: committed on the branch, not merged or published.
+- After rebasing onto main (#803, #805): build ok; `npm test` in two halves 1365 + 1241 = 2606 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; smoke ok.
+
+
+## 2026-12-23 — Fury bar and empty-slot Fury are Warrior-only
+- Request: "Remove the Fury bar for Mage and Paladin too".
+- Fury is built and spent only by Warrior skills; a Mage or Paladin used it only through the bare Fury cast on an empty slot 3. So both go for them: `FURY_CLASSES` / `usesFury` in `src/data/skillSlots.js` decide the player frame's Fury bar (`Hud.updateHunter`) and the empty slot 3 cast. Mage and Paladin keep Spirit Bolt on an empty slot 1; their slot 3 reads Empty in the Talent Tree, Skill & Spell Book and skill buttons and casts nothing ("No skill equipped. Press K."). Warrior and a hunter with no class yet unchanged. The Skill Book note now lists each class's own empty-slot defaults. No save change.
+- Also: the pre-existing red campfire test (see `failures.md`) was fixed on main by #804 while this waited; main's version of `src/world/campfireFx.js` was kept and this branch's one-line guard dropped.
+- Test: `tests/skill-onboarding.test.js` (8/8; checks `usesFury` against each class's resource).
+- Verification: `npm run build` ok; `npm test` 2593/2593; `node server/scripts/smoke.mjs` ok. Browser (debug guest): Mage and Paladin frames have no Fury bar, slot 3 Empty in K and G, pressing it casts nothing with Fury at 100; Warrior keeps the bar and Fury casts (100 → 0); campfire flame added to the scene, 0 failed shader programs, no GL errors; combat smoke (move, evade, attack, death, respawn, Mira quest step) pass.
+- Deploy needs: Pages, plus World 1 (shared `src/data` changed).
+
+## 2026-12-23 — Release: woodcutting on every tree type (#805)
+
+- Merged #805 (squash c9aaab4e) into main. "Build and publish GitHub Pages" and "World 1 production verification" on c9aaab4e: success. monstergate.online `version.json` is `{"build":"c9aaab4"}`.
+- Before merging, on the branch merged with main at 8f2ee560: 2596 tests pass, 0 fail; build and server smoke ok; walk-up check passes on wild pine, willow, palm, redwood, oak and baobab. #803 (two dens) reached main just before the merge and touches none of the same files. PR checks `test-and-build` and `verify`: success.
+- Deploys: no World 1 deploy, database or edge function change needed; World 1 runs a19fae51.
+- Not checked: the live site by playing it, phones, a real graphics card, steep ground.
+
+## 2026-12-23 — Release: Fury bar and empty-slot Fury Warrior-only (#809)
+- Request: "Yes" (merge, publish and redeploy World 1).
+- Main merged into the branch twice. First: #804 had fixed the campfire shader on main, so main's `src/world/campfireFx.js` was kept and this branch's guard dropped; log conflicts kept both sides. Second (after a refused merge): release note #806, log only. One commit carried conflict markers in `failures.md` on the branch; fixed before merging (see `failures.md`). Local: `npm run build` ok, `npm test` 2597/2597. CI `test-and-build` and `verify` passed on the final head.
+- Squash-merged as `6269989`. Pages run 51293983768 and World 1 production verification 51293983671 passed.
+- World 1 Render deploy `dep-dclp2gnlk1mc73bkmjt0` (manual) built main at `cde4165` (#807, merged right after, contains this change): live, `/healthz` build `cde41658255a`. `gh-pages` `version.json` is now `{"build":"75caaa6"}` (a later release note, also containing this change).
+- No database or edge function change. Not checked: monstergate.online itself, real devices.
+
+
+## 2026-12-23 — Release: skill casts move more like a person (#810)
+
+- Request: "Yes" (merge the skill casts and publish them to monstergate.online).
+- Main (#805, #807, #809) merged into the branch first; on that head `f2d5028a`: `npm test` in two halves 1365 + 1242 = 2607 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; build and server smoke ok; CI passed.
+- Squash-merged as `acffce39`. "Build and publish GitHub Pages" 51297224640 and "World 1 production verification" 51297224689: success. monstergate.online `version.json`: `{"build":"acffce3"}`.
+- World 1 stays on `cde41658255a` (`/healthz` ok): nothing under `server/`, `src/data` or `supabase/` changed since that build. No Render deploy, database or edge function change was needed.
+- What players see: casts start in the hips and meet at the blow, warrior skills redrawn, whirls stepped round, hops at human height, leaps land with their blow, heavy blows in front of the feet. Hurl Axe leaves the hand 0.12 s after the press.
+- Not checked: casts on the live site by eye, phones, two real players watching each other cast, and the seven skills that need a foe near in a live fight.
+
+## 2026-12-23 — Weaving: a new skill, cloth armor and its trainer
+
+- Request: a system for creating cloth armor: materials to collect for wool, a weaver trainer, a Weaving skill that turns wool or fur into cloth and fur, armor for mages, capes, hats and gloves, and quests to start weavers off.
+- Branch `claude/weaving-skill`, main merged in at `0e6cd98e` (one conflict in `src/systems/gather.js`; main's new chopping stance and the shearing are both kept).
+- Collecting: 84 sheep of six breeds in twelve flocks (`src/data/sheep.js`), Weaving 1, 15, 30, 50, 70 and 85. They are World 1 nodes: the server checks the level and the shears, rolls the clip, pays and saves; a shorn sheep is bare on every screen until its fleece grows back.
+- Making (`src/data/weaving.js`, `src/ui/weaving.js`): the Weaving window spins fleece into wool, weaves wool into cloth and pelts with wool into five furs, and tailors 51 pieces: six mage robe sets with cloaks, and a fur cape, hat and gloves of each fur. Tailoring needs the pattern, taught for gold.
+- Trainer: Wilhelmina Weftwood, on the green behind Oakhollow's market stalls. Quests: ten, "One Long Thread" (`src/data/skillQuests/weaving.js`); the first gives the shears.
+- XP: `tools/progression-audit.mjs` has Weaving at 200 h to 99, on the shared pace.
+- Verified on the merged code: `npm run build` ok; `npm test` 2623/2623, plus one test added after that run (`tests/weaving.test.js`, 9/9: all ten quests finished in order through the journal); persistence 62/62; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` 0 problems. `agent-logs/weaving/check.mjs`, two signed-in hunters on a local World 1: refused without shears, then one fleece and 7 XP paid and saved, and the other hunter saw the kneel, the shears, the bare sheep, the spinning and the robes. In the browser as a new hunter: the first quest from the talk to the hand-in, a pattern learned and a piece sewn.
+- Not checked: `npm run test:shaders` skips here (puppeteer-core is not installed); phones, real graphics cards; quests three to ten by hand in the browser; the admin panel by clicking.
+- To release: the site; World 1 on Render (it holds the sheep, so the site must not go out without it); the `admin` edge function (its skill list is in `_shared/statBounds.js`). No database migration.
+- Not merged or published.

@@ -21,6 +21,7 @@ export const NIBBLE_AT = 0.55;
 /** While a hooked fish pulls, it breaks the water at these moments of the haul. */
 export const THRASH_AT = [0.4, 0.72];
 
+const REEL_TOOLS = new Set(['large_reel', 'ocean_reel']);
 const SPLASH = [0xbfeaff, 0xffffff];
 
 /* ------------------------------- the fishing line ------------------------------- */
@@ -28,8 +29,10 @@ const SPLASH = [0xbfeaff, 0xffffff];
 /** Where the line leaves the rod: the tip of whatever the hunter holds, in the world. */
 export function rodTip(player, out = new THREE.Vector3()) {
   player.obj.updateMatrixWorld(true);
-  // Every rod is its own length; the plain pole's tip is the measure.
-  out.set(0, 0.08, ROD_TOOLS.has(player.heldKind) && player.heldTipZ ? player.heldTipZ + 0.01 : 1.96);
+  if (REEL_TOOLS.has(player.heldKind) && player.heldTipZ) {
+    // The reels are thick poles: the line leaves the end on the side facing the water, not from inside the wood.
+    out.set(0, -0.06, player.heldTipZ + 0.01);
+  } else out.set(0, 0.08, 1.96);
   player.model.heldSlot.localToWorld(out);
   return out;
 }

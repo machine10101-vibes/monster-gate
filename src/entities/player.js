@@ -14,7 +14,7 @@ import { armGripOffset, bowCarryDip, braceCrossbow, braceSpear, carryAxe, carryB
 import { haftCarry, weaponFamily, isTwoHandedFamily, swingReaches } from './weaponCombat.js';
 import { rollMeleeDamage } from './combatMath.js';
 import { comboStyle, comboStep, sampleStep, stepLunge, lungeLeft } from './attackCombos.js';
-import { skillPose, samplePose, sampleCycle } from './skillPoses.js';
+import { skillPose, performPose, castBeat, sampleCycle } from './skillPoses.js';
 import { WORK_HOLD_S, WORK_REFRESH_S, aimWork, isWorkAnim, tickWorkFx } from '../systems/craftWork.js';
 import { disenchantGradeOf, tickDisenchantFx } from '../systems/disenchantFx.js';
 import { gait, gaitRate, steerLegs } from './hunterGait.js';
@@ -1976,15 +1976,20 @@ export class Player {
         }
       }
       if (low >= floor) break;
+      // About the level line square to the weapon, so it only ever tips up or down on the wrist: turning each corner by
+      // its own line walks a broad head sideways. One pointed straight down (or a little past it) lies out in front.
       const r = FLOOR_LOW.sub(grip);
-      const len = r.length();
+      const along = FLOOR_ALONG.set(0, 0, 1).transformDirection(m.heldSlot.matrixWorld);
+      const end = r.dot(along) < 0 ? -1 : 1;
+      if (Math.abs(along.y) > 0.9) along.set(0, 0, end * -Math.sign(along.y)).transformDirection(this.pivot.matrixWorld);
+      FLOOR_AXIS.set(-along.z, 0, along.x).normalize();
+      const ahead = end * (r.x * FLOOR_AXIS.z - r.z * FLOOR_AXIS.x);
+      const len = Math.hypot(ahead, r.y);
       if (len < 1e-4) break;
-      const lift = Math.asin(clamp((floor - grip.y) / len, -1, 1)) - Math.asin(clamp(r.y / len, -1, 1));
-      if (lift <= 0) break;
-      // About the level line square to the low end, which turns that end straight up.
-      FLOOR_AXIS.set(-r.z, 0, r.x);
-      if (FLOOR_AXIS.lengthSq() < 1e-8) FLOOR_AXIS.set(1, 0, 0).applyQuaternion(this.pivot.quaternion);
-      FLOOR_TURN.setFromAxisAngle(FLOOR_AXIS.normalize(), lift + 0.005);
+      const rise = Math.asin(clamp((floor - grip.y) / len, -1, 1)) - Math.atan2(r.y, ahead);
+      if (rise <= 0) break;
+      const lift = end * (rise + 0.005);
+      FLOOR_TURN.setFromAxisAngle(FLOOR_AXIS, lift);
       m.heldSlot.getWorldQuaternion(FLOOR_ROT).premultiply(FLOOR_TURN);
       m.heldSlot.quaternion.copy(m.hand.getWorldQuaternion(LV_Q1).invert().multiply(FLOOR_ROT));
       turned = true;
@@ -2641,8 +2646,10 @@ export class Player {
       default:
     }
 
-    // A ranger's backward spring is keyed as a skill of its own; every other leap flies arms-high.
-    if ((this.leapArm || this.leapT > 0) && !(this.castT > 0 && this.castAnim === 'disengage')) {
+    // A leaping skill is keyed from take-off to landing; any other leap flies arms-high.
+    const inAir = this.leapArm || this.leapT > 0;
+    const castKeys = this.castT > 0 ? skillPose(this.castAnim, this.heldKind) : null;
+    if (inAir && !castKeys?.land) {
       const rising = this.vy > 0;
       armR = rising ? -2.6 : -0.4;
       armL = rising ? -2.6 : -0.2;
@@ -2650,12 +2657,21 @@ export class Player {
       legR = rising ? 0.2 : 0.7;
       lean = rising ? 0.45 : 0.15;
       torsoYaw = 0;
-    } else if (this.castT > 0 && skillPose(this.castAnim, this.heldKind)) {
-      const keyedPose = skillPose(this.castAnim, this.heldKind);
+    } else if (castKeys) {
+      const keyedPose = castKeys;
+      if (keyedPose.land) {
+        // Flown until the feet touch down, however far the ground falls away, then on from the landing.
+        const e = this.castDur - this.castT;
+        if (e < 0.05) this.castFlown = false;
+        if (this.leapArm) {
+          this.castFlown = true;
+          if (e > keyedPose.land - 0.02) this.castT = this.castDur - keyedPose.land + 0.02;
+        } else if (this.castFlown && e < keyedPose.land) this.castT = this.castDur - keyedPose.land;
+      }
       // Crafting loops its stroke for as long as the work runs (src/systems/craftWork.js).
-      const { v, w } = keyedPose.cycle ? sampleCycle(keyedPose, this._workT || 0, this.castT) : samplePose(keyedPose, clamp(1 - this.castT / (this.castDur || 1), 0, 1));
+      const { v, w } = keyedPose.cycle ? sampleCycle(keyedPose, this._workT || 0, this.castT) : performPose(keyedPose, clamp(1 - this.castT / (this.castDur || 1), 0, 1));
       // Walking keeps the legs; the upper body still plays the skill.
-      const legW = w * (1 - walkW);
+      const legW = w * (inAir ? 1 : 1 - walkW);
       acting = true;
       const mix = (cur, key, k) => (key === undefined ? cur : lerp(cur, key, k));
       armR = mix(armR, v.armR, w);
@@ -2667,10 +2683,11 @@ export class Player {
       tilt = mix(tilt, v.tilt, w);
       headPitch = mix(headPitch, v.head, w);
       headYaw = mix(headYaw, v.headYaw, w);
-      if (!keyedPose.cycle && v.aim === undefined && SPELL_FAMILIES.has(heldFamily)) {
-        // Nobody holds power still: the raised arms float and the chest breathes with it. By the cast's own clock, so it is the same on every screen.
+      if (!keyedPose.cycle && v.aim === undefined) {
+        // Nobody holds power still: the raised arms float and the chest breathes with it, and an arm braced behind a
+        // weapon or a shield gives a little. By the cast's own clock, so it is the same on every screen.
         const e = (this.castDur || 1) - this.castT;
-        const live = w * smooth01(e / 0.2);
+        const live = w * smooth01((e - castBeat(keyedPose)) / 0.2) * (SPELL_FAMILIES.has(heldFamily) ? 1 : 0.6);
         armR += Math.sin(e * 10.5) * 0.035 * live;
         armL += Math.sin(e * 9.3 + 1.9) * 0.055 * live;
         armLz += Math.sin(e * 7.1) * 0.04 * live;
@@ -2680,8 +2697,11 @@ export class Player {
       crouch = mix(crouch, v.crouch, legW);
       legL = mix(legL, v.legL, legW);
       legR = mix(legR, v.legR, legW);
+      // The legs are on the sides their names say: the right one spreads to +z, the left one to -z.
+      legRz = mix(legRz, v.wide === undefined ? undefined : v.wide, legW);
+      legLz = mix(legLz, v.wide === undefined ? undefined : -v.wide, legW);
       pivotY += (v.hop || 0) * legW;
-      this.castPose = { eR: v.eR, eL: v.eL, w, spin: v.spin, lv: v.lv, wp: v.wp, wr: v.wr, wy: v.wy, two: v.two, aim: v.aim, dw: v.dw, pull: v.pull, arw: v.arw, dl: v.dl, oL: v.oL, oR: v.oR, xL: v.xL, xR: v.xR, tL: v.tL, tR: v.tR, uL: v.uL, uR: v.uR };
+      this.castPose = { py: keyedPose.cycle ? undefined : v.py, eR: v.eR, eL: v.eL, w, spin: v.spin, lv: v.lv, wp: v.wp, wr: v.wr, wy: v.wy, two: v.two, aim: v.aim, dw: v.dw, pull: v.pull, arw: v.arw, dl: v.dl, oL: v.oL, oR: v.oR, xL: v.xL, xR: v.xR, tL: v.tL, tR: v.tR, uL: v.uL, uR: v.uR };
     } else if (this.castT > 0) {
       if (this.castAnim === 'spin') {
         armR = -1.6;
@@ -2889,7 +2909,11 @@ export class Player {
     const hipTurn = clamp(way.turn * stepW, torsoYaw * 0.7 - 1.15, torsoYaw * 0.7 + 1.15);
     const keyed = this.state === 'attack' && this.attackStep;
     // A swing turns the hips first and further, over the planted feet; the chest unwinds on top of them.
-    const hipKey = keyed ? this.atkPose.py * (this.attackItem?.kind === 'melee' ? 0.45 : 0.34) : torsoYaw * 0.3;
+    // A cast does the same, its hips on their own time ahead of the chest.
+    const castPy = acting && !keyed ? this.castPose.py : undefined;
+    const hipKey = keyed ? this.atkPose.py * (this.attackItem?.kind === 'melee' ? 0.45 : 0.34)
+      : castPy !== undefined ? lerp(torsoYaw * 0.3, castPy * (this.castPose.aim === undefined ? 0.42 : 0.32), this.castPose.w)
+        : torsoYaw * 0.3;
     const pelvis = clamp(hipKey, torsoYaw - 0.8, torsoYaw + 0.8) + hipTurn + step.pelvisYaw * stepW;
     // The hip rides up over the leg that carries the weight.
     const list = step.pelvisList * stepW + (locomoting ? shift * 1.5 * stood : 0);
@@ -2898,7 +2922,12 @@ export class Player {
     const shoulderTargetR = armR + eR;
     const shoulderTargetL = armL + eL;
     const wA = rate;
-    const keyBlend = keyed ? ease(clamp(this.stateT / (0.18 * this.stateDur), 0, 1)) : 0;
+    // A cast is eased into from wherever the arms were, and is on its keys by the beat its blow or bolt leaves on;
+    // afterwards the arms loosen and swing through the rest with some give.
+    const sinceBeat = acting ? this.castDur - this.castT - castBeat(castKeys) : 0;
+    const castOn = acting && !castKeys.cycle && !(flinch > 0) && this.state !== 'attack' && this.state !== 'roll' && this.state !== 'dead' && this.state !== 'stagger';
+    const keyBlend = keyed ? ease(clamp(this.stateT / (0.18 * this.stateDur), 0, 1))
+      : castOn ? ease(clamp((this.castDur - this.castT) / clamp(castBeat(castKeys) * 1.25, 0.12, 0.2), 0, 1)) * (1 - 0.6 * smooth01((sinceBeat - 0.02) / 0.1)) : 0;
     // Blend into the clip, then follow its timing so the hands arrive on
     // the contact frame. The key easing supplies the swing's acceleration.
     const jointPose = (key, target, frequency, damping) => {
@@ -3085,7 +3114,7 @@ export class Player {
     // The eyes stay on the target while the shoulders turn under them, as far as the neck goes.
     this.gazeW = lerp(this.gazeW || 0, this.state === 'attack' || acting ? 1 : 0, Math.min(1, dt * 18));
     const neck = clamp(headYaw - torsoWorld * lerp(0.55, 1, this.gazeW), -NECK_TURN, NECK_TURN);
-    m.head.rotation.y = sp.step('headY', neck, dt, lerp(12, 34, this.gazeW), 0.85);
+    m.head.rotation.y = sp.step('headY', neck, dt, lerp(12, acting ? 52 : 34, this.gazeW), 0.85);
     m.upper.position.y = Math.sin(t * 1.9) * 0.006 * idle;
 
     const depth = (th, k) => m.thigh * Math.cos(th) + m.shin * Math.cos(th + k);
@@ -3126,7 +3155,10 @@ export class Player {
       const swinging = this.state === 'attack' && this.attackStep;
       (this.steps || (this.steps = new FootSteps())).update(this, dt, plantW, {
         quick: this.state === 'attack' || acting,
-        to: swinging ? (this.attackHitFrac * this.stateDur - this.stateT) : 0,
+        // The foot comes down with the blow, or as the bolt leaves the hand.
+        to: swinging ? this.attackHitFrac * this.stateDur - this.stateT : acting && !castKeys.cycle ? castBeat(castKeys) - (this.castDur - this.castT) : 0,
+        // A cast that turns the whole body is stepped round; only a swing's quicker whirl carries the feet with it.
+        turn: acting ? 21 : 5.4,
         ahead: swinging ? lungeLeft(this.attackStep, this.stateT / this.stateDur) * this.stateDur * 0.75 : 0,
       });
     }
@@ -3334,6 +3366,7 @@ const FLOOR_GRIP = new THREE.Vector3();
 const FLOOR_CORNER = new THREE.Vector3();
 const FLOOR_LOW = new THREE.Vector3();
 const FLOOR_AXIS = new THREE.Vector3();
+const FLOOR_ALONG = new THREE.Vector3();
 const FLOOR_TURN = new THREE.Quaternion();
 const FLOOR_ROT = new THREE.Quaternion();
 const BLADES = new Set(['gorrimaxe', 'gorrimhammer', 'gorrimdagger', 'blackrockaxe', 'blackrockmaul', 'blackrockhammer', 'vaelsaber', 'vaelgreatsword', 'vaeldagger', 'noctyrdual', 'noctyrgreatsword', 'noctyrblade', 'rexblade', 'rexgreatsword', 'rexhammer', 'rexspear', 'blade', 'axe', 'pick', 'hammer', 'budgeblade', 'budgemaul', 'darkscythe', 'darksword', 'budgegreatsword', 'darkgreatsword', 'budgedual', 'darkdual', 'darkhammer', 'budgespear', 'darkspear', 'volcsword', 'volcgreatsword', 'volcdual', 'volchammer', 'volcspear', 'volcscythe', 'yetisword', 'yetigreatsword', 'yetidual', 'yetihammer', 'yetispear', 'yetiscythe', 'yetikingaxe', 'volcanumwing', 'grandsword', 'grandgreatsword', 'granddual', 'grandhammer', 'grandspear', 'grandscythe', 'varksword', 'varkgreatsword', 'varkdual', 'varkhammer', 'varkarnhammer', 'varkspear', 'varkscythe', 'morrowsword', 'morrowgreatsword', 'morrowdual', 'morrowhammer', 'morrowspear', 'morrowscythe', 'morrowgauntscythe', 'bellsword', 'bellgreatsword', 'belldual', 'bellhammer', 'bellspear', 'bellscythe', 'bellwardenclaw', 'velthsword', 'velthgreatsword', 'velthdual', 'velthhammer', 'velthspear', 'velthscythe', 'velthrascythe', 'skyrsword', 'skyrgreatsword', 'skyrdual', 'skyrhammer', 'skyrspear', 'skyrscythe', 'skyrendglaive', 'quagsword', 'quaggreatsword', 'quagdual', 'quaghammer', 'quagspear', 'quagscythe', 'quagmawspear', 'grimsword', 'grimgreatsword', 'grimdual', 'grimhammer', 'grimspear', 'grimscythe', 'grimthreshscythe', 'sobeksword', 'sobekgreatsword', 'sobekdual', 'sobekhammer', 'sobekspear', 'sobekscythe', 'sobekarfangdagger', 'sobekdagger', 'cycdagger', 'magmadagger', 'cycsword', 'cychammer', 'urgothmaul', 'brakkscythe', 'magmasword', 'magmahammer', 'kharzulmaul', 'demonsword', 'holyhammer', 'tigerclaws', 'tigerspear', 'raptorsaber', 'raptorscythe', 'piratecutlass', 'piratedual', 'piratecleaver', 'cursedblade', ...LEGEND_SWORDS.map((w) => w.id)]);

@@ -2,7 +2,7 @@
  * Do the dens still give the same cover and the same ground? Shots die where `heightAt` stands
  * more than 0.9 over them (src/main.js), so the height of a cell nobody can walk on is gameplay. Builds each den from
  * a git revision and from the working tree and compares them cell by cell:
- *   node agent-logs/den-cover/cover.mjs [base-revision=origin/main] [skyrendDen|quagmawDen|grimthreshDen|sobekarDen|velthraDen]
+ *   node agent-logs/den-cover/cover.mjs [base-revision=origin/main] [skyrendDen|quagmawDen|grimthreshDen|sobekarDen|velthraDen|morrowgauntDen]
  * One den takes a few seconds with a software renderer.
  */
 import { createRequire } from 'node:module';
@@ -15,7 +15,7 @@ const BASE = process.argv[2] || 'origin/main';
 const ONE = process.argv[3];
 const OLD = `${ROOT}agent-logs/den-cover/.old/${ONE || 'all'}`;
 mkdirSync(OLD, { recursive: true });
-const DENS = [['skyrendDen', 'buildSkyrendDen', 'SKYREND_DEN'], ['quagmawDen', 'buildQuagmawDen', 'QUAGMAW_DEN'], ['grimthreshDen', 'buildGrimthreshDen', 'GRIMTHRESH_DEN'], ['sobekarDen', 'buildSobekarDen', 'SOBEKAR_DEN'], ['velthraDen', 'buildVelthraDen', 'VELTHRA_DEN']].filter(([f]) => !ONE || f === ONE);
+const DENS = [['skyrendDen', 'buildSkyrendDen', 'SKYREND_DEN'], ['quagmawDen', 'buildQuagmawDen', 'QUAGMAW_DEN'], ['grimthreshDen', 'buildGrimthreshDen', 'GRIMTHRESH_DEN'], ['sobekarDen', 'buildSobekarDen', 'SOBEKAR_DEN'], ['velthraDen', 'buildVelthraDen', 'VELTHRA_DEN'], ['morrowgauntDen', 'buildMorrowDen', 'MORROW_DEN']].filter(([f]) => !ONE || f === ONE);
 for (const [f] of DENS)
   writeFileSync(`${OLD}/${f}.js`, execFileSync('git', ['show', `${BASE}:src/world/${f}.js`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 26 })
     .replace(/from '\.\.\/([^']+)'/g, "from '/src/$1'").replace(/from '\.\/([^']+)'/g, "from '/src/world/$1'"));

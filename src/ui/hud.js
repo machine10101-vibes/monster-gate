@@ -1,7 +1,7 @@
 import { mountTrainer } from './trainer.js';
 import { mountRidingStable } from './ridingStable.js';
 import { mountMapDetail } from './mapDetail.js';
-import { SKILL_SLOTS, slotFallback, slotLabel } from '../data/skillSlots.js';
+import { SKILL_SLOTS, slotFallback, slotLabel, usesFury } from '../data/skillSlots.js';
 import { paintHunterPortrait, paintMonsterPortrait } from './hunterPortrait.js';
 import { MATERIALS } from '../data/catalog.js';
 import { iconCanvas, iconURL, uiIconURL } from './icons.js';
@@ -14,7 +14,7 @@ import { mountWorldMap } from './worldmap.js';
 import { clamp } from '../engine/voxel.js';
 import { edgeBearing, lowHealth, placeFloat, toastHold } from '../systems/huntFeel.js';
 import { GATE, GUILD, LAKE, MINE, TOWN } from '../world/terrain.js';
-import { CLASSES, SKILLS } from '../data/skills.js';
+import { SKILLS } from '../data/skills.js';
 import { mountSkillTree, paintSkillIcon } from './skilltree.js';
 import { HOTBAR_HOLD_MS, availableHotbarSkills, readHotbarLocked, writeHotbarLocked } from './skillHotbar.js';
 import { mountGear } from './gear.js';
@@ -458,10 +458,10 @@ export class HUD {
       this.el.hunterName.textContent = name;
       paintHunterPortrait(this.el.hunterPortrait, name, player.lookOpts || {}, player.armorWorn, kit);
     }
-    // Fury is the third meter. Rangers and Rogues never build or spend it (their skills cost stamina, shown on
-    // the bar above the hotbar), so their frame has two meters.
+    // Fury is the third meter, for Warriors only: no other class builds or spends it (Rangers and Rogues pay
+    // with stamina, shown above the hotbar; Mages and Paladins with Spirit), so their frame has two meters.
     const fury = frame.querySelector('.fury');
-    const showFury = classMeter(kit) === 'fury';
+    const showFury = usesFury(kit);
     if (fury && fury.hidden === showFury) fury.hidden = !showFury;
     for (const [kind, value, max] of [
       ['health', player.hp, player.maxHp],
@@ -1851,9 +1851,4 @@ function mountMarket(body, game) {
   };
   paint();
   return () => {};
-}
-
-/** The class's skill resource as the player frame sees it: 'stamina' (no Fury meter) or 'fury'. */
-export function classMeter(classId) {
-  return CLASSES[classId]?.resource === 'stamina' ? 'stamina' : 'fury';
 }

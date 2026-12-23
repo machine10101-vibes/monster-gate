@@ -320,6 +320,10 @@ void main(){
 }
 `;
 
+/** The swirl laid flat, soft at its rim. */
+const POOL_R = 2.6;
+const poolFrag = plasmaFrag.replace('* fade * uAlpha;', `* uAlpha * (1.0 - smoothstep(${(POOL_R * 0.6).toFixed(2)}, ${POOL_R.toFixed(2)}, r));`).replace(/ *float fade = [^\n]*\n/, '');
+
 /** Arch outline in local units, matching the opening: half-width INNER*S. */
 function openingShape() {
   const hw = INNER * S;
@@ -447,6 +451,25 @@ export function placeRuneGate(world, spec) {
 
   (spec.parent || world.group).add(group);
 
+  // A den's way out: while the gate itself is not drawn (see `show`), its swirl lies on the ground at the threshold.
+  let pool = null;
+  if (spec.parent) {
+    pool = new THREE.Mesh(new THREE.CircleGeometry(POOL_R, 32), new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: { uTime: { value: 0 }, uDir: { value: 1 }, uAlpha: { value: 1 } },
+      vertexShader: `varying vec2 vP; void main(){ vP = position.xy + vec2(0.0, ${PLASMA_Y.toFixed(2)}); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: poolFrag,
+    }));
+    pool.name = 'gate-pool';
+    pool.rotation.x = -Math.PI / 2;
+    pool.position.set(0, 0.12, 1);
+    pool.renderOrder = 3;
+    pool.visible = false;
+    group.add(pool);
+    plasmaMats.push(pool.material);
+  }
+
   // Pillar bases block walking; the gap between them is the opening.
   const yaw = spec.yaw || 0;
   if (spec.collide !== false) {
@@ -467,6 +490,13 @@ export function placeRuneGate(world, spec) {
       for (const mat of ringMats) mat.uniforms.uTime.value = t;
       updateSmoke(smoke, t);
       light.intensity = 1.8 + 0.8 * Math.sin(t * 3.1) * Math.sin(t * 1.7);
+    },
+    /**
+     * Draw the gate, or only its swirl on the ground. The light stays on either way: a change in the number of
+     * lights makes every lit material compile again, which is a hitch.
+     */
+    show(on) {
+      for (const o of group.children) if (!o.isLight) o.visible = o === pool ? !on : on;
     },
   };
   if (!world.runeGates) world.runeGates = [];
