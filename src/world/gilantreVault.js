@@ -27,6 +27,16 @@ export const VAULT_SPOTS = {
 /** Gilantre's vault: north-west of the plaza, between the town hall and the fountain, its door facing east. */
 export const GILANTRE_VAULT = { x: 418.6, z: 126.4, rot: Math.PI / 2 };
 
+/** A voxel model whose box() and carve() take in their last coordinate, as this file names them (VoxelModel's stop short of it). */
+function blocks(w, h, d) {
+  const model = new VoxelModel(w, h, d);
+  return {
+    model,
+    box: (x0, y0, z0, x1, y1, z1, color, glow) => model.box(x0, y0, z0, x1 + 1, y1 + 1, z1 + 1, color, glow),
+    carve: (x0, y0, z0, x1, y1, z1) => model.carve(x0, y0, z0, x1 + 1, y1 + 1, z1 + 1),
+  };
+}
+
 /**
  * A stone strongroom a hunter can walk into: ashlar walls with iron bands, barred windows, an iron-framed door under
  * a gold key, shelves of lock boxes and the keeper's counter inside. The walls and floor are one model and the slate
@@ -42,7 +52,7 @@ export function buildVaultHall(seed = 31, scale = 1) {
   const slate = (x, y, z) => J((x + (y % 2 ? 2 : 0)) % 4 === 0 ? 0x3e4552 : 0x4a5160, x, y, z, seed + 4, 0.05);
   const flag = (x, y, z) => J(((x >> 3) + (z >> 3)) % 2 ? 0x77736c : 0x8c877e, x, y, z, seed + 3, 0.05);
 
-  const B = new VoxelModel(FW + MG * 2, WH + 4, FD + MG * 2 + 4);
+  const B = blocks(FW + MG * 2, WH + 4, FD + MG * 2 + 4);
   // A flagstone floor, and a worn step outside the door.
   B.box(X0, 0, Z0, X1, 1, Z1, flag);
   B.box(DOOR.x0 - 2, 0, Z1 + 1, DOOR.x1 + 2, 0, Z1 + 4, plinth);
@@ -130,7 +140,7 @@ export function buildVaultHall(seed = 31, scale = 1) {
   for (const x of [X0 + 3, CX - 2]) B.box(x, 18, Z0 + 3, x + 1, 20, Z0 + 3, 0xffd27a, true);
 
   // The roof: a steep hipped slate cap with a dark eave and a gold finial.
-  const R = new VoxelModel(FW + MG * 2, 34, FD + MG * 2 + 4);
+  const R = blocks(FW + MG * 2, 34, FD + MG * 2 + 4);
   const layers = 9;
   for (let i = 0; i < layers; i++) {
     const y = i * 2;
@@ -142,9 +152,26 @@ export function buildVaultHall(seed = 31, scale = 1) {
 
   const size = 0.1 * scale;
   return {
-    body: bundle([[B, size, CX, 0, CZ]]),
-    roof: bundle([[R, size, CX, 0, CZ]]),
+    body: bundle([[B.model, size, CX, 0, CZ]]),
+    roof: bundle([[R.model, size, CX, 0, CZ]]),
   };
+}
+
+/**
+ * Stone courses under a vault whose floor stands above lower ground on one side: `drop` units deep, under the walls
+ * and the doorstep. Its top is at y 0, where the hall's floor begins; where the ground is high it is simply buried.
+ */
+export function buildVaultFooting(drop, seed = 31, scale = 1) {
+  const rows = Math.max(1, Math.round((drop / scale) * 10));
+  const course = (x, y, z) => J((((x + (y >> 1) * 3) >> 3) + ((z + (y >> 1) * 3) >> 3)) % 2 ? 0x5e5a55 : 0x6d6862, x, y, z, seed + 1, 0.07);
+  const F = blocks(FW + MG * 2, rows, FD + MG * 2 + 4);
+  const top = rows - 1;
+  F.box(X0 - 1, 0, Z0 - 1, X1 + 1, top, Z0 + 2, course);
+  F.box(X0 - 1, 0, Z1 - 2, X1 + 1, top, Z1 + 1, course);
+  F.box(X0 - 1, 0, Z0, X0 + 2, top, Z1, course);
+  F.box(X1 - 2, 0, Z0, X1 + 1, top, Z1, course);
+  F.box(DOOR.x0 - 2, 0, Z1 + 1, DOOR.x1 + 2, top, Z1 + 4, course);
+  return bundle([[F.model, 0.1 * scale, CX, rows, CZ]]);
 }
 
 const meshes = (world, parts, parent) => {
@@ -177,9 +204,10 @@ export function vaultKeeperSpot(site = GILANTRE_VAULT) {
 /**
  * Stands a walk-in vault in the world: hall, roof, the keeper's counter and a storage crate, with walls that stop
  * movement and a doorway that does not. `rot` is a quarter turn (0 faces +z). The hall goes in world.walkIns (the
- * roof lifts off inside); the returned `crate` is a storage crate like Oakhollow's (world.storageCrates()).
+ * roof lifts off inside); the returned `crate` is a storage crate like Oakhollow's (world.storageCrates()). On a
+ * slope, `y` is the floor's ground and `footing` how far (units) the stone under the walls reaches below it.
  */
-export function placeVault(world, { x, z, y = world.heightAt(x, z), rot = 0, scale = 1, seed = 31, name = 'Vault' }) {
+export function placeVault(world, { x, z, y = world.heightAt(x, z), rot = 0, scale = 1, seed = 31, name = 'Vault', footing = 0 }) {
   const { q, cos, sin, toWorld } = frame({ x, z, rot, scale });
   const half = (hw, hd) => (q % 2 ? [hd * scale, hw * scale] : [hw * scale, hd * scale]);
   const S = VAULT_SIZE;
@@ -192,6 +220,7 @@ export function placeVault(world, { x, z, y = world.heightAt(x, z), rot = 0, sca
   g.rotation.y = q * (Math.PI / 2);
   const kit = buildVaultHall(seed, scale);
   meshes(world, kit.body, g);
+  if (footing > 0) meshes(world, buildVaultFooting(footing, seed, scale), g);
   const roofG = meshes(world, kit.roof, new THREE.Group());
   roofG.name = 'vault-roof';
   roofG.position.y = (WH / 10) * scale;
