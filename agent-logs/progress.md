@@ -6837,3 +6837,11 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - PR checks `test-and-build` and `verify`: success on 2d07cdba. Local checks are in the entry above.
 - Deploys: no World 1 deploy, database or edge function change needed. The server uses only `cleanAct` from the changed files, and that is unchanged; World 1 runs bc6cbeaf with no difference to main in `server/`, `src/data` or `supabase/`.
 - Not checked: the live site by playing it, phones, a real graphics card, tree types other than birch, oak and maple by eye.
+
+## 2026-12-23 — Release: the fishing catch by hand (#793)
+- Request: "Merge and publish".
+- Main gained the woodcutting swing (#794) while CI ran. Conflicts in `player.js`, `gather.js` and the two logs were separate additions side by side; all kept. On the merged head `4a68787a`: build ok, `npm test` 2565 pass, 0 fail, smoke ok, quest check exit 0, the two-hunter runs for fishing (rod) and for woodcutting both "ALL PASS". CI `verify` and `test-and-build` passed.
+- Squash-merged as `3624caef`. Runs passed: Build and publish GitHub Pages 51278785846, World 1 production verification 51278785864.
+- World 1 deployed: Render `dep-dclns8bl550s73bc4t10`, live 07:56 UTC, `/healthz` build `a19fae51587a` (main with #793, #794 and the note #795). No database or edge function change.
+- The new fish models (`9887a5fc`, pushed to main separately) went live on top; the 26 fishing and shared-view tests pass with them and a salmon was looked at in the hand.
+- Not checked: fishing on the live site, phones, the charter boat and ice holes by eye.
