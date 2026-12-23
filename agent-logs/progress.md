@@ -7093,3 +7093,9 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - World 1: Render deploy dep-dclqaheq1p3s73c2j6a0, /healthz says build 433733f5a624; nobody was online when it was started. `World 1 production verification` run 51310585327 passed.
 - Supabase: `admin` redeployed, version 46, all ten files identical to main; a call with no sign-in and one with a made-up sign-in are both answered 401 "Sign in again." No migration. Version 45 was not made by this session. Version 44 appeared a minute after #819 merged, so Supabase's GitHub link probably deploys the functions by itself (not confirmed).
 - Not checked: the live dashboard signed in (needs the owner), a real phone, the portal and vault walked to on the live World 1.
+
+## 2026-12-23 — Release: title screen controls without "V Fury" (#823)
+- Request: "Yes" (merge and publish).
+- Main moved five times while this waited (water visuals, #820, #811, #818, #824 Vite 8.3.8); every merge of main was resolved per the AGENTS.md conflict rule (all conflicted files checked for markers, none committed). Merges were refused three times (see `failures.md`). CI `test-and-build` and `verify` passed on two earlier heads; the last two merges of main were verified locally on the exact merged tree instead (`npm ci` for Vite 8.3.8, `npm run build` ok, `npm test` 2639/2639) and merged at once.
+- Squash-merged as `e9f8380`. Pages run 51313675989 and World 1 production verification 51313675904 passed on it. `gh-pages` `version.json` is now `{"build":"a3b8cc5"}` (#822, merged after, contains this change).
+- No World 1 Render deploy (client-only), no database or edge function change. Not checked: monstergate.online itself, real devices.
