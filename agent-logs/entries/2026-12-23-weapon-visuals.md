@@ -43,4 +43,7 @@
 ## Release
 
 - Client drawing only: no server, World 1 or database change.
-- Branch `claude/weapon-visuals-17980369875108`. Not merged; waiting for approval.
+- The owner approved the merge and publish. Main had moved twice (up to #757 and #864); it was merged in both times without conflicts and every check was run again on the final tree: client tests 2,449 of 2,449, server tests 345 of 345, smoke and build passed.
+- PR #865, squash-merged as `d71b6ada`. "Build and publish GitHub Pages" and "World 1 production verification" passed.
+- Live check: monstergate.online serves `creatures-Crs6kENZ.js`, the file the tested build made, with the new metal material in it.
+- World 1 (Render) and Supabase: no deploy needed, no file of theirs changed.
