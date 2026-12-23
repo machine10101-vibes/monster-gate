@@ -18,9 +18,16 @@ const OZ = V.oz;
 const FLOOR = V.floor;
 const WALL = V.wall;
 
+/**
+ * The cellars' own light, the same at every hour: they are indoors, lit by lanterns and candles, so the way, the
+ * hunter and the Strawlings read as well at midnight as at noon. Warm lamplight from above, the brown of the earth
+ * thrown back from below, and a dark warm haze far off. Handed to the sky each frame the cellars are on screen.
+ */
+const MOOD = { fog: 0x1d130b, bg: 0x0e0906, near: 22, far: 84, sky: 0xffd9a6, ground: 0x6b4c2c, hemi: 0.78, sun: 0xffc98e, sunI: 0.5 };
+
 /** Cellar earth, old stone and dead corn. */
 const EARTH = { loam: 0x3a2c1e, loamLo: 0x261c12, stone: 0x6a645a, stoneLo: 0x4a4540, stoneHi: 0x8a8478 };
-const CORN = { lo: 0x4e4230, mid: 0x7a6844, hi: 0x9c8a5e, pale: 0xb8a878, leaf: 0x8a7a52, leafLo: 0x5e5238, cob: 0xc8a050, cobLo: 0x8a6a30 };
+const CORN = { lo: 0x4a3c22, mid: 0x7e6a3a, hi: 0xa48c4e, pale: 0xc8b070, leaf: 0x94804a, leafLo: 0x5e4e2c, cob: 0xd0a040, cobLo: 0x8e6826 };
 /** Flat tone ramps, dark to light: one tone in long runs, so a prop reads as wood or straw and its faces fold up. */
 const CHAR_R = [0x0c0806, 0x16100c, C.char, 0x2a1f18, C.charHi];
 const WOOD_R = [0x24180e, C.woodLo, C.wood, 0x70502e, C.woodHi];
@@ -246,6 +253,17 @@ function buildTimberArch(seed) {
         else M.set(x, y, zc + dz, v);
       }
   }
+  // Seen from above (the game's camera) the beam is its top: weathered oak under a ridge of thatch, bound with
+  // twine every few hands, so it reads as a frame's cap and not a black slab.
+  for (let x = 1; x < L - 1; x++) {
+    const sag = Math.round(Math.sin(((x - 2) / (L - 4)) * Math.PI) * 1.4);
+    const y = H - 3 - sag;
+    for (let dz = -3; dz <= 3; dz++) {
+      const bind = x % 12 === 6;
+      M.set(x, y, zc + dz, bind ? C.twine : Math.abs(dz) === 3 ? STRAW_R[1] : STRAW_R[2 + ((hash3(x >> 2, dz, seed, 809) * 2.99) | 0)]);
+      if (Math.abs(dz) < 2) M.set(x, y + 1, zc + dz, bind ? C.twineHi : STRAW_R[3 + ((hash3(x >> 2, dz, seed, 810) * 2.99) | 0)]);
+    }
+  }
   for (const [ax, bx] of [[8, 20], [L - 9, L - 21]]) tubeM(M, line([ax, H - 24, zc], [bx, H - 9, zc], 30), 1.6, (t, d, x, y, z) => oak(x, y, z, 805));
   // Sheaves drying head-down along the beam.
   const n = 5 + (seed % 2);
@@ -278,7 +296,7 @@ function buildTimberArch(seed) {
   for (let k = 0; k < 7; k++) M.set(L - 10, 17 - k, zc + 3, WOOD_R[2]);
   // A crow on the beam.
   const cx = 10 + Math.round(hash3(seed, 2, 3, 808) * (L - 20));
-  crowAt(M, cx, H - 2 - Math.round(Math.sin(((cx - 2) / (L - 4)) * Math.PI) * 1.4), zc, seed);
+  crowAt(M, cx, H - 1 - Math.round(Math.sin(((cx - 2) / (L - 4)) * Math.PI) * 1.4), zc, seed);
   return bundle([[M, 0.16, L / 2, 0, T / 2]]);
 }
 
@@ -292,68 +310,133 @@ function crowAt(M, x, y, z, seed, dir = 1) {
   M.box(x, y, z - 4 * dir, x + 1, y + 2, z - 2 * dir, C.crowLo);
 }
 
-/** A clump of dead corn standing higher than a man: grey-gold stalks, drooping ragged leaves, a few blighted cobs. */
+/** A crow for the loft's beams, seen from above: a sheen down its back, pale wing bars, a bone beak, an ember eye. */
+function buildLoftCrow(seed) {
+  const M = new VoxelModel(9, 7, 14);
+  const x = 4;
+  const z = 7;
+  M.box(x - 1, 1, z - 2, x + 2, 4, z + 3, (xx, yy, zz) => (yy === 3 ? (xx === x ? C.crowSheen : (zz + seed) % 2 ? C.crowHi : C.crow) : C.crowLo));
+  // Folded wings, a pale bar across each.
+  for (const sx of [x - 2, x + 2]) M.box(sx, 1, z - 3, sx + 1, 3, z + 2, (xx, yy, zz) => (zz === z - 1 ? 0x6a6a8a : yy === 2 ? C.crowHi : C.crow));
+  M.box(x - 1, 3, z + 3, x + 2, 5, z + 5, (xx, yy) => (yy === 4 ? C.crowHi : C.crow));
+  M.set(x, 4, z + 5, 0xd8c8a0);
+  M.set(x, 3, z + 6, 0xb09a70);
+  M.set(x - 1, 4, z + 4, C.crowEye, true);
+  M.set(x + 1, 4, z + 4, C.crowEye, true);
+  // A fanned tail and two feet.
+  M.box(x - 1, 1, z - 5, x + 2, 2, z - 2, (xx, yy, zz) => ((xx + zz) & 1 ? C.crowLo : C.crow));
+  M.set(x - 1, 0, z, C.beak);
+  M.set(x + 1, 0, z, C.beak);
+  return bundle([[M, 0.085, 4.5, 0, 7]]);
+}
+
+/**
+ * Dead corn, higher than a man. Odd seeds are a shock: the stalks cut and stood together, fat at the foot, bound
+ * with twine and flaring into their tassels. Even seeds are a stand still rooted: a tight clump of thick stalks.
+ * Cut in big voxels (a hand and a half), every stalk one tone for its whole length and every leaf a broad flat
+ * blade, so a clump reads as a full bundle up close and from the game's camera, and costs a third of the old lace.
+ */
 function buildCornClump(seed) {
-  const L = 26;
-  const H = 34;
+  const L = 20;
+  const H = 27;
   const M = new VoxelModel(L, H, L);
   const c = L / 2;
-  const n = 5 + (seed % 3);
-  for (let k = 0; k < n; k++) {
-    const a = hash3(k, seed, 1, 811) * Math.PI * 2;
-    const r = 1.5 + hash3(k, seed, 2, 812) * 6.5;
-    const bx = c + Math.cos(a) * r;
-    const bz = c + Math.sin(a) * r;
-    const h = 20 + Math.round(hash3(k, seed, 3, 813) * 12);
-    const lean = (hash3(k, seed, 4, 814) - 0.5) * 0.22;
-    const lz = (hash3(k, seed, 5, 815) - 0.5) * 0.22;
-    for (let y = 0; y < h; y++) {
-      const x = Math.round(bx + lean * y);
-      const z = Math.round(bz + lz * y);
-      // A stalk two fingers thick, dark at the foot and bleached toward the tassel, a dark ring at every node.
-      const col = y % 6 === 0 ? CORN.lo : y < h * 0.3 ? CORN.mid : y > h - 5 ? CORN.pale : CORN.hi;
-      M.set(x, y, z, col);
-      if (y < h * 0.7) {
-        M.set(x + 1, y, z, y % 6 === 0 ? CORN.lo : CORN.mid);
-        M.set(x, y, z + 1, col);
-        M.set(x + 1, y, z + 1, CORN.lo);
-      }
-      // Leaves from the nodes: broad blades that arch out and hang like rags, pale along the rib.
-      if (y % 6 === 0 && y > 3 && y < h - 3) {
-        const la = a + y * 1.3 + k;
-        const len = 6 + Math.round(hash3(k, y, 3, 817) * 4);
-        const px = -Math.sin(la);
-        const pz = Math.cos(la);
-        for (let s = 1; s <= len; s++) {
-          const droop = (s / len) ** 2 * 6 - Math.sin((s / len) * Math.PI) * 1.5;
-          const lx = x + Math.cos(la) * s;
-          const lzz = z + Math.sin(la) * s;
-          M.set(lx, y + 1 - droop, lzz, s > len - 2 ? CORN.leafLo : CORN.pale);
-          if (s < len - 1) M.set(lx + px, y + 1 - droop, lzz + pz, CORN.leaf);
-          if (s > 1 && s < len - 2) M.set(lx - px, y - droop, lzz - pz, CORN.leafLo);
+  const STALK = [CORN.mid, CORN.hi, 0x8c7848, CORN.leaf];
+  /** A broad blade from (x, y, z) out along angle `a`: it rises a little, then folds over and hangs. */
+  const blade = (x, y, z, a, len, tone) => {
+    const px = -Math.sin(a);
+    const pz = Math.cos(a);
+    for (let s = 0; s <= len * 2; s++) {
+      const t = s / (len * 2);
+      const bx = x + Math.cos(a) * t * len;
+      const bz = z + Math.sin(a) * t * len;
+      const by = Math.round(y + Math.sin(t * Math.PI * 0.9) * 1.6 - t * t * len * 0.8);
+      if (by < 0) break;
+      for (let w = 0; w <= 1; w++) M.set(bx + px * w, by, bz + pz * w, t > 0.8 ? CORN.leafLo : w ? tone : CORN.pale);
+    }
+  };
+  const cob = (x, y, z) => {
+    for (let k = 0; k < 4; k++) for (let dx = 0; dx < 2; dx++) M.set(x + dx, y - k, z, k === 0 ? CORN.leafLo : (k + dx) % 2 ? CORN.cob : CORN.cobLo);
+    M.set(x, y - 1, z + 1, CORN.leaf);
+    M.set(x + 1, y - 2, z + 1, CORN.leaf);
+  };
+  if (seed % 2) {
+    const tie = 13 + (seed % 3);
+    const top = 23 + ((seed >> 1) % 2) * 2;
+    const lean = (hash3(seed, 1, 1, 811) - 0.5) * 0.1;
+    // Stepped, like a turned post: the same girth for three rows at a time.
+    const rad = (y) => {
+      const yy = Math.floor(y / 3) * 3 + 1;
+      return Math.round((yy < tie ? 5.2 - (yy / tie) * 2.6 : 2.6 + ((yy - tie) / (top - tie)) * 2) * 2) / 2;
+    };
+    for (let y = 0; y < top; y++) {
+      const r = Math.abs(y - tie) <= 1 ? 2.4 : rad(y);
+      const ox = c + Math.round(lean * y);
+      for (let z = Math.floor(c - r - 1); z <= c + r + 1; z++)
+        for (let x = Math.floor(ox - r - 1); x <= ox + r + 1; x++) {
+          const dx = x + 0.5 - ox;
+          const dz = z + 0.5 - c;
+          if (Math.hypot(dx, dz) > r) continue;
+          const turn = (Math.atan2(dz, dx) + Math.PI) * 2.2 + seed;
+          const stalk = Math.floor(turn);
+          let col;
+          if (Math.abs(y - tie) <= 1) col = y === tie ? C.twine : C.twineLo;
+          else if (y >= top - 4) {
+            // The tassels: every stalk ends at its own height.
+            if (hash3(stalk, 1, seed, 813) * 4 < y - (top - 4)) continue;
+            col = y >= top - 2 ? CORN.pale : STALK[1];
+          } else if (y % 7 === 3) col = CORN.lo;
+          else col = STALK[(hash3(stalk, 0, seed, 812) * 3.99) | 0];
+          M.set(x, y, z, col);
         }
-      }
     }
-    // A tassel, and a cob for some.
-    const tx = Math.round(bx + lean * h);
-    const tz = Math.round(bz + lz * h);
-    for (let s = 0; s < 5; s++) {
-      M.set(tx + (s - 2), h + 1 - Math.abs(s - 2), tz, CORN.pale);
-      M.set(tx, h + 1 - Math.abs(s - 2), tz + (s - 2), CORN.hi);
+    // Leaves hanging off the bundle, and off the flare above the tie.
+    for (let k = 0; k < 7; k++) {
+      const a = (k / 7) * Math.PI * 2 + seed * 0.7;
+      const y0 = k % 3 === 2 ? tie + 3 + (k % 2) * 2 : 5 + Math.round(hash3(k, seed, 3, 814) * 5);
+      const r = rad(y0) - 0.5;
+      blade(c + Math.round(lean * y0) + Math.cos(a) * r, y0, c + Math.sin(a) * r, a, 4 + (k % 2), STALK[(k + 1) % 4]);
     }
-    if (hash3(k, seed, 6, 819) > 0.4) {
-      const cy = Math.round(h * 0.5);
-      const kx = Math.round(bx + lean * cy);
-      const kz = Math.round(bz + lz * cy);
-      for (let y = 0; y < 6; y++) {
-        M.set(kx + 2, cy - y, kz, y === 0 ? CORN.leafLo : y % 2 ? CORN.cob : CORN.cobLo);
-        M.set(kx + 2, cy - y, kz + 1, y === 0 ? CORN.leafLo : y % 2 ? CORN.cobLo : CORN.cob);
-        M.set(kx + 3, cy - y, kz, y < 2 ? CORN.leaf : CORN.cobLo);
-        if (y > 1) M.set(kx + 3, cy - y, kz + 1, CORN.leaf);
+    cob(Math.round(c + rad(tie - 3)), tie - 2, Math.round(c));
+  } else {
+    const n = 5 + (seed % 3);
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2 + seed;
+      const r = k === 0 ? 0 : 2 + hash3(k, seed, 2, 812) * 2;
+      const bx = Math.round(c + Math.cos(a) * r);
+      const bz = Math.round(c + Math.sin(a) * r);
+      const h = 17 + Math.round(hash3(k, seed, 3, 813) * 6);
+      const tone = STALK[(hash3(k, seed, 7, 816) * 3.99) | 0];
+      // Straight for most of its height, then one kink outward.
+      const kink = 9 + (k % 3) * 3;
+      for (let y = 0; y < h; y++) {
+        const x = bx + (k && y > kink ? Math.round(Math.cos(a)) : 0);
+        const z = bz + (k && y > kink ? Math.round(Math.sin(a)) : 0);
+        const node = y % 7 === 3;
+        for (let dz = 0; dz < 2; dz++) for (let dx = 0; dx < 2; dx++) M.set(x + dx, y, z + dz, node ? CORN.lo : tone);
+        // A leaf from every node, turned outward from the clump.
+        if (node && y > 4 && y < h - 2) blade(x + 0.5, y, z + 0.5, a + (((y / 7) | 0) % 3 - 1) * 1.1, 4 + ((k + y) % 2), tone);
       }
+      // The tassel: a plume, not a twig.
+      const tx = bx + (k ? Math.round(Math.cos(a)) : 0);
+      const tz = bz + (k ? Math.round(Math.sin(a)) : 0);
+      M.box(tx - 1, h, tz, tx + 3, h + 1, tz + 2, CORN.hi);
+      M.box(tx, h, tz - 1, tx + 2, h + 1, tz + 3, CORN.hi);
+      M.box(tx, h + 1, tz, tx + 2, h + 3, tz + 2, CORN.pale);
+      if (hash3(k, seed, 6, 819) > 0.5) cob(bx + 2, Math.round(h * 0.55), bz);
     }
   }
-  return bundle([[M, 0.15, c, 0, c]]);
+  // Husks and broken stalks trodden flat round the foot.
+  for (let k = 0; k < 6; k++) {
+    const a = (k / 6) * Math.PI * 2 + seed * 1.3;
+    const r0 = 4 + hash3(k, seed, 8, 817) * 2;
+    for (let q = 0; q < 4; q++) {
+      const x = c + Math.cos(a) * (r0 + q);
+      const z = c + Math.sin(a) * (r0 + q);
+      if (!M.has(x, 0, z)) M.set(x, 0, z, k % 2 ? CORN.leaf : CORN.mid);
+    }
+  }
+  return bundle([[M, 0.2, c, 0, c]]);
 }
 
 /** One hay bale in a prop, lying along x: packed stalks end to end, rounded edges, two turns of twine. */
@@ -662,7 +745,8 @@ function buildPost(seed) {
   for (let y = 0; y < H - 8; y++)
     for (let z = c - 5; z < c + 5; z++)
       for (let x = c - 5; x < c + 5; x++) {
-        const v = charred(x, y, z, 860 + seed, 0.014);
+        // Sound oak in long streaks between the burns, so the post is timber by lamplight and not a black bar.
+        const v = hash3(x >> 1, (y + (x >> 1) * 5) >> 4, z >> 1, 866 + seed) > 0.42 ? oak(x, y, z, 867) : charred(x, y, z, 860 + seed, 0.014);
         if (typeof v === 'object') M.set(x, y, z, v.c, v.g);
         else M.set(x, y, z, v);
       }
@@ -691,103 +775,184 @@ function buildPost(seed) {
   return bundle([[M, 0.16, c, 0, c]]);
 }
 
+/** A corn dolly hung by its head at (x, y, z): a plaited straw figure in a skirt, tied at neck and waist. */
+function dollyAt(M, x, y, z, seed) {
+  for (let k = 1; k <= 3; k++) M.set(x, y + k, z, C.twine);
+  M.box(x - 1, y - 2, z, x + 2, y + 1, z + 2, (xx, yy) => (yy === y - 2 ? C.twine : STRAW_R[3 + ((xx + yy + seed) & 1)]));
+  M.box(x - 2, y - 4, z, x + 3, y - 2, z + 2, (xx) => (xx === x - 2 || xx === x + 2 ? STRAW_R[2] : STRAW_R[4]));
+  for (let k = 0; k < 5; k++) M.box(x - 1 - (k > 1 ? 1 : 0) - (k > 3 ? 1 : 0), y - 5 - k, z, x + 2 + (k > 1 ? 1 : 0) + (k > 3 ? 1 : 0), y - 4 - k, z + 2, (xx) => (k === 0 ? BARN_RED[3] : STRAW_R[2 + ((xx + seed) % 3)]));
+}
+
+/** A tithe banner hung from (x0..x1, top): barn red, a mustard border and a sheaf worked on it, its foot in rags. */
+function bannerAt(M, x0, x1, top, len, z, seed) {
+  const cx = (x0 + x1 - 1) / 2;
+  for (let x = x0 - 2; x < x1 + 2; x++) for (let dz = 0; dz < 2; dz++) M.set(x, top + 1, z + dz, x < x0 - 1 || x >= x1 + 1 ? IRON_R[3] : WOOD_R[3]);
+  for (let x = x0; x < x1; x++) {
+    const rag = Math.round(hash3(x >> 1, seed, 1, 884) * 7) + ((x - x0) % 4 === 3 ? 4 : 0);
+    for (let y = top; y > top - len + rag; y--) {
+      const d = top - y;
+      const hole = hash3(x >> 1, y >> 2, seed, 885) > 0.955 && d > 6;
+      if (hole) continue;
+      const border = x === x0 || x === x1 - 1 || d < 2;
+      const fold = (x - x0) % 4 === 1;
+      let col = border ? MUSTARD : BARN_RED[fold ? 1 : 2 + ((y >> 3) & 1)];
+      // The sheaf: a fan of stalks tied at the waist, heads up.
+      const ey = d - Math.round(len * 0.42);
+      const ex = Math.abs(x - cx);
+      if (ey > -7 && ey < 8 && ex <= (ey < 0 ? 0.6 + -ey * 0.45 : 0.6 + ey * 0.35)) col = ey === 0 || ey === 1 ? BARN_RED[0] : ey < -3 ? C.grainHi : MUSTARD;
+      if (y <= top - len + rag + 1) col = BARN_RED[0];
+      M.set(x, y, z, col);
+    }
+  }
+}
+const MUSTARD = 0xc8a030;
+
 /**
- * The harvest altar against the far wall of the hall: steps of old field stone up to a long oak board heaped with
- * the harvest (gourds, sheaves, corn, apples, loaves) and candles, a carved gourd glowing in the middle, and behind it
- * a great wheel of woven wicker ringed with sheaves, like the sun.
+ * The harvest altar and the great wheel behind it, the hall's far wall and what every eye in it is drawn to. The
+ * wicker sun-wheel hangs flat on the wall, ringed with sheaves, a sunburst of beaten copper behind it lit like a
+ * low sun, a tithe banner either side. Before it, on a dais of field stone, a long oak board on stone plinths under
+ * a red altar cloth, heaped with the harvest (a great carved gourd with a fire in it, gourds, loaves, a basket of
+ * apples, cobs, sheaves) and candles, with an iron candle-tree at each end. Model +z is out into the hall; its back
+ * (z = 0) lies on the wall.
  */
 function buildAltar() {
   const L = 96;
-  const H = 96;
-  const T = 44;
+  const H = 92;
+  const T = 16;
   const M = new VoxelModel(L, H, T);
   const cx = L / 2;
-  const stone = (x, y, z) => J(hash3(x >> 2, y >> 1, z >> 2, 871) > 0.6 ? EARTH.stoneHi : hash3(x >> 2, y >> 1, z >> 2, 872) > 0.3 ? EARTH.stone : EARTH.stoneLo, x, y, z, 873, 0.05);
-  // Three stone steps.
-  for (let s = 0; s < 3; s++) M.box(8 + s * 4, s * 3, 4 + s * 3, L - 8 - s * 4, s * 3 + 3, T - 4, stone);
-  // The board, on trestles.
-  M.box(14, 9, 14, L - 14, 20, 32, (x, y, z) => (y > 17 ? oak(x, y, z, 874) : (x < 18 || x > L - 19 || (x > cx - 2 && x < cx + 2)) ? oak(x, y, z, 875) : null));
-  M.box(12, 20, 12, L - 12, 22, 34, (x, y, z) => oak(x, y, z, 876));
-  // The wicker sun-wheel behind it.
-  const wy = 58;
-  const wz = 8;
-  for (let y = 20; y < H; y++)
+  const block = (x, y, z, sx, sy, seed) => {
+    const bx = Math.floor((x + (Math.floor(y / sy) & 1) * (sx >> 1)) / sx);
+    const edge = (x + (Math.floor(y / sy) & 1) * (sx >> 1)) % sx === 0;
+    return edge ? STONE_R[0] : STONE_R[1 + ((hash3(bx, Math.floor(y / sy), z >> 3, seed) * 3.99) | 0)];
+  };
+  // The dais: one low step out into the hall, a higher one under the board.
+  M.box(4, 0, 0, L - 4, 1, T, (x, y, z) => (z % 5 === 4 || (x + (Math.floor(z / 5) & 1) * 4) % 8 === 0 ? STONE_R[0] : STONE_R[1 + ((hash3((x + (Math.floor(z / 5) & 1) * 4) >> 3, 0, Math.floor(z / 5), 871) * 3.99) | 0)]));
+  M.box(10, 1, 0, L - 10, 3, 11, (x, y, z) => (z === 10 ? block(x, y, z, 7, 2, 872) : (x + z) % 9 === 0 ? STONE_R[0] : STONE_R[2 + ((hash3(x >> 3, 1, z >> 2, 873) * 2.99) | 0)]));
+
+  // The sunburst behind the wheel: rays of beaten copper, lit as if a low sun stood behind the wall.
+  const wy = 50;
+  for (let y = 16; y < H; y++)
+    for (let x = 0; x < L; x++) {
+      const d = Math.hypot(x + 0.5 - cx, y + 0.5 - wy);
+      if (d > 27.5) continue;
+      const a = Math.atan2(y + 0.5 - wy, x + 0.5 - cx);
+      const ray = Math.floor((a / (Math.PI * 2)) * 24 + 24.5) & 1;
+      const band = d < 8 ? 0 : d < 15 ? 1 : d < 22 ? 2 : 3;
+      const pal = ray ? [0xffc860, 0xf89428, 0xd8601a, 0xa8380e] : [0xffb040, 0xe07a1e, 0xb84a12, 0x86280a];
+      M.set(x, y, 0, 0x1a0c06);
+      M.set(x, y, 1, pal[band], true);
+    }
+  // The wheel: a rim, a hub and twelve spokes of woven wicker, dark against the light.
+  for (let y = 12; y < H; y++)
     for (let x = 0; x < L; x++) {
       const d = Math.hypot(x + 0.5 - cx, y + 0.5 - wy);
       const a = Math.atan2(y + 0.5 - wy, x + 0.5 - cx);
-      const rim = d > 30 && d < 36;
-      const hub = d < 7;
-      const spoke = d < 31 && Math.abs(((a / (Math.PI * 2)) * 12 + 120) % 1 - 0.5) > 0.42;
+      const rim = d > 26 && d < 31.5;
+      const hub = d < 6.5;
+      const spoke = d < 27 && Math.abs(((a / (Math.PI * 2)) * 12 + 120) % 1 - 0.5) > 0.5 - 1.5 / Math.max(6, d * 0.52);
       if (!rim && !hub && !spoke) continue;
-      for (let z = wz - 2; z <= wz + 2; z++) {
-        const u = rim ? a * 30 : d;
-        const row = Math.floor((rim ? d : a * 8) * 0.9);
-        const over = (Math.floor(u / 3) + row) % 2 === 0;
-        M.set(x, y, z, hub ? (d < 3.5 ? C.flameHi : C.wickerMid) : over ? C.wickerHi : C.wicker, hub && d < 3.5);
+      for (let z = 2; z <= 3; z++) {
+        let col;
+        if (hub) col = d < 2.5 ? C.flameHi : d < 3.5 ? WICKER[0] : (Math.floor(a * 3 + 9) + Math.floor(d / 1.5)) & 1 ? WICKER[3] : WICKER[2];
+        else if (rim) col = d < 27 || d > 30.5 ? WICKER[0] : (Math.floor(a * 14 + 60) + Math.floor((d - 27) / 1.75)) & 1 ? WICKER[3] : WICKER[1];
+        else col = Math.floor(d / 3) & 1 ? WICKER[2] : WICKER[1];
+        M.set(x, y, z, col, hub && d < 2.5);
       }
     }
-  // Sheaves round the rim, heads out.
-  for (let k = 0; k < 20; k++) {
-    const a = (k / 20) * Math.PI * 2;
-    const p0 = [cx + Math.cos(a) * 34, wy + Math.sin(a) * 34, wz + 3];
-    const p1 = [cx + Math.cos(a) * 44, wy + Math.sin(a) * 44, wz + 4];
-    tubeM(M, line(p0, p1, 12), (t) => 1.8 + t * 0.8, (t, d, x, y, z) => (t > 0.65 ? (hash3(x, y, z, 877) > 0.5 ? C.grainHi : C.grain) : t > 0.25 && t < 0.33 ? C.twine : strawCol(x, y, 878)));
+  // Sheaves round the rim, heads out, bound where they meet it.
+  for (let k = 0; k < 18; k++) {
+    const a = (k / 18) * Math.PI * 2 + 0.17;
+    if (Math.sin(a) < -0.86) continue;
+    const p0 = [cx + Math.cos(a) * 30, wy + Math.sin(a) * 30, 4.5];
+    const p1 = [cx + Math.cos(a) * 40.5, wy + Math.sin(a) * 40.5, 5.5];
+    tubeM(M, line(p0, p1, 14), (t) => 1.7 + t * 1.1, (t, d, x, y, z) => (t > 0.62 ? ((x + y) & 1 ? C.grainHi : C.grain) : t > 0.2 && t < 0.3 ? C.twine : strawCol(Math.floor(d * 3) + k, 0, 878)));
   }
-  // The harvest heaped on the board.
-  const gourd = (x, y, z, r, col) => M.ellipsoid(x, y, z, r, r * 0.8, r, (xx, yy, zz) => {
-    const a = Math.atan2(zz + 0.5 - z, xx + 0.5 - x);
-    return Math.cos(a * 6) > 0.7 ? C.gourdLo : yy > y + r * 0.3 ? col.hi : col.c;
-  });
-  const ORANGE = { c: C.gourd, hi: C.gourdHi };
-  const PALE = { c: 0xd8c890, hi: 0xf0e4b0 };
-  const GREEN = { c: 0x5e7a3a, hi: 0x86a050 };
-  for (const [x, z, r, col] of [[22, 22, 4, ORANGE], [30, 26, 3, GREEN], [36, 20, 3.4, PALE], [60, 21, 3.4, ORANGE], [66, 26, 3, PALE], [74, 22, 4.2, GREEN], [44, 28, 2.6, ORANGE], [53, 28, 2.4, GREEN]]) gourd(x, 22 + r * 0.8, z, r, col);
-  // Apples and loaves.
-  for (let k = 0; k < 16; k++) {
-    const x = 18 + Math.round(hash3(k, 1, 2, 879) * 60);
-    const z = 16 + Math.round(hash3(k, 2, 2, 879) * 16);
-    if (k % 3) M.ellipsoid(x, 23.5, z, 1.4, 1.3, 1.4, hash3(k, 3, 3, 880) > 0.4 ? 0xa82a1e : 0xc8a030);
-    else M.ellipsoid(x, 23.5, z, 3, 1.6, 2, (xx, yy) => (yy > 23 ? 0xb07a3a : 0x8a5a28));
+  // A tithe banner either side, and corn dollies hung from the rim.
+  bannerAt(M, 1, 10, 84, 52, 1, 1);
+  bannerAt(M, L - 10, L - 1, 82, 50, 1, 2);
+  dollyAt(M, cx - 22, 28, 4, 1);
+  dollyAt(M, cx + 22, 29, 4, 2);
+
+  // The board: an oak slab on two stone plinths, an altar cloth over its middle.
+  for (const px of [16, L - 26]) M.box(px, 3, 3, px + 10, 12, 9, (x, y, z) => (z === 8 || x === px || x === px + 9 ? block(x, y, z, 5, 3, 874) : STONE_R[1]));
+  M.box(11, 12, 2, L - 11, 15, 10, (x, y, z) => (y === 14 ? WOOD_R[2 + ((hash3(x >> 3, 0, z >> 1, 875) * 2.99) | 0)] : y === 12 ? WOOD_R[0] : WOOD_R[1 + ((x >> 4) & 1)]));
+  for (let x = cx - 14; x < cx + 14; x++) {
+    const rag = (x + 20) % 5 === 0 ? 2 : 0;
+    for (let y = 4 + rag; y <= 15; y++) {
+      const border = x === cx - 14 || x === cx + 13 || y === 5 + rag || y === 4 + rag;
+      const ex = Math.abs(x + 0.5 - cx);
+      const ey = y - 10;
+      // A sun-wheel worked in mustard thread.
+      const dd = Math.hypot(ex, ey);
+      const wheel = (dd > 3 && dd < 4.2) || dd < 1.2 || (dd < 3 && (ex < 0.6 || Math.abs(ey) < 0.6));
+      M.set(x, y, y === 15 ? 9 : 10, border ? MUSTARD : wheel && y < 15 ? MUSTARD : BARN_RED[(x + 40) % 4 === 0 ? 1 : 2 + ((y >> 2) & 1)]);
+      if (y === 15) for (let z = 2; z < 10; z++) M.set(x, 15, z, border ? MUSTARD : BARN_RED[2 + ((x >> 2) & 1)]);
+    }
   }
-  // Sheaves leaning at the ends and corn cobs piled.
-  for (const ex of [16, L - 17]) for (let k = 0; k < 3; k++) tubeM(M, line([ex + (k - 1) * 3, 22, 30], [ex + (k - 1) * 2, 42, 22], 20), 1.8, (t, d, x, y, z) => (t > 0.75 ? C.grainHi : Math.abs(t - 0.5) < 0.05 ? C.twine : strawCol(x, y, 881)));
-  for (let k = 0; k < 10; k++) M.box(40 + k * 2, 22, 30 + (k % 2), 41 + k * 2, 23, 34 + (k % 2), k % 2 ? CORN.cob : CORN.cobLo);
-  // Candles all along the front of the board.
-  for (let k = 0; k < 13; k++) {
-    const x = 16 + k * 5.4;
-    const h = 3 + Math.round(hash3(k, 7, 7, 882) * 5);
-    for (let y = 22; y < 22 + h; y++) M.set(x, y, 33, C.wax);
-    M.set(x, 22 + h, 33, C.flameHi, true);
-    M.set(x, 23 + h, 33, C.flameCore, true);
-    for (let y = 14; y < 21; y++) if (k % 3 === 0 && y > 21 - (k % 5) - 2) M.set(x, y, 34, C.waxLo);
-  }
-  // In the middle, a great carved gourd with a fire in it, grinning at the hall.
+  // The harvest heaped on it. In the middle, a great carved gourd with a fire in it, grinning at the hall.
   const gx = cx;
-  const gy = 32;
-  const gz = 22;
-  M.ellipsoid(gx, gy, gz, 9, 8, 8, (x, y, z) => {
+  const gy = 23;
+  const gz = 6;
+  M.ellipsoid(gx, gy, gz, 8, 7.5, 4.6, (x, y, z) => {
     const dx = x + 0.5 - gx;
     const dy = y + 0.5 - gy;
     const dz = z + 0.5 - gz;
-    const d = Math.hypot(dx / 9, dy / 8, dz / 8);
-    if (d < 0.78) return d < 0.6 ? C.flame : null;
-    if (dz > 4) {
-      const eye = [-3.6, 3.6].some((ex) => Math.abs(dx - ex) < 2.2 - (dy - 1) * 0.5 && dy > 0 && dy < 3.5);
-      const mouth = Math.abs(dx) < 5.5 && dy < -1.5 + (dx / 5.5) ** 2 * 2 && dy > -4.5 + (dx / 5.5) ** 2 * 2.5 && !(Math.abs(Math.abs(dx) - 2.4) < 0.8 && dy > -3);
+    if (dz > 1.6) {
+      const eye = [-3.3, 3.3].some((ex) => Math.abs(dx - ex) < 2.1 - (dy - 1) * 0.55 && dy > 0.2 && dy < 3.6);
+      const mouth = Math.abs(dx) < 5.4 && dy < -1.4 + (dx / 5.4) ** 2 * 2 && dy > -4.4 + (dx / 5.4) ** 2 * 2.4 && !(Math.abs(Math.abs(dx) - 2.3) < 0.8 && dy > -2.9);
       if (eye || mouth) return C.flameHi;
     }
-    return Math.cos(Math.atan2(dz, dx) * 8) > 0.75 ? C.gourdLo : dy > 3 ? C.gourdHi : C.gourd;
+    return Math.cos(Math.atan2(dz * 1.6, dx) * 8) > 0.72 ? C.gourdLo : dy > 3 ? C.gourdHi : dy < -3 ? 0x9c4410 : C.gourd;
   });
-  for (let y = 0; y < 5; y++) M.set(gx, gy + 7 + y, gz - y * 0.4, C.stalk);
-  // Glow inside the eyes and mouth.
-  for (let z = gz + 4; z < gz + 9; z++)
-    for (let y = gy - 5; y < gy + 4; y++)
-      for (let x = gx - 6; x < gx + 6; x++) {
-        const cur = M.get(x, y, z);
-        if (cur && (cur & 0xffffff) === C.flameHi) M.set(x, y, z, C.flameHi, true);
-      }
-  return bundle([[M, 0.16, cx, 0, T / 2]]);
+  // The cuts glow.
+  for (let z = gz; z < gz + 6; z++)
+    for (let y = gy - 6; y < gy + 6; y++)
+      for (let x = gx - 8; x < gx + 8; x++) if ((M.get(x, y, z) & 0xffffff) === C.flameHi) M.set(x, y, z, y > gy ? C.flameHi : C.flame, true);
+  for (let y = 0; y < 4; y++) M.set(gx + (y > 2 ? 1 : 0), gy + 7 + y, gz - 1, C.stalk);
+  // Gourds, loaves, a basket of apples, cobs.
+  for (const [x, z, r, pal] of [[cx - 13, 6, 3.4, G_PALE], [cx - 19, 5, 2.6, G_GREEN], [cx + 13, 6, 3.6, G_GREEN], [cx + 19.5, 5.5, 2.8, G_ORANGE], [cx + 25, 6, 2.2, G_PALE]]) gourdAt(M, x, 15, z, r, pal);
+  M.box(cx - 31, 15, 3, cx - 23, 19, 9, (x, y, z) => {
+    const rim = x === cx - 31 || x === cx - 24 || z === 3 || z === 8;
+    if (y === 18) return rim ? WICKER[3] : (x + z) & 1 ? 0xa82a1e : 0xc23a22;
+    return rim ? WICKER[1 + ((x + y + z) & 1) * 2] : null;
+  });
+  M.set(cx - 28, 19, 5, 0xc8a030);
+  M.set(cx - 26, 19, 6, 0xa82a1e);
+  for (const [x, z] of [[cx + 29, 5], [cx + 33, 7], [cx - 36, 6]]) M.ellipsoid(x, 16.2, z, 2.6, 1.4, 1.8, (xx, yy) => (yy > 16 ? 0xb8803c : 0x8a5a28));
+  for (let k = 0; k < 6; k++) M.box(cx - 20 + k * 2, 15, 9 - (k & 1), cx - 19 + k * 2, 16, 10 - (k & 1) + 1, k & 1 ? CORN.cob : CORN.cobLo);
+  // Sheaves leaned against the wall at each end of the board.
+  for (const ex of [14, L - 15]) for (let k = 0; k < 3; k++) tubeM(M, line([ex + (k - 1) * 3, 15, 7], [ex + (k - 1) * 2, 34, 3], 20), 1.8, (t, d, x, y, z) => (t > 0.74 ? ((x + y) & 1 ? C.grainHi : C.grain) : Math.abs(t - 0.5) < 0.05 ? C.twine : strawCol(x, y, 881)));
+  // Candles the length of the board, fat tallow ones, every wick alight, wax run down the cloth's edge.
+  const candle = (x, y, z, h) => {
+    M.box(x, y, z, x + 2, y + h, z + 2, (xx, yy) => (xx === x ? C.wax : C.waxLo));
+    M.set(x, y + h, z, C.flame, true);
+    M.set(x, y + h, z + 1, C.flameHi, true);
+    M.set(x + 1, y + h, z, C.flameHi, true);
+    M.set(x + 1, y + h, z + 1, C.flame, true);
+    M.set(x, y + h + 1, z + 1, C.flameCore, true);
+    M.set(x, y + h + 2, z + 1, C.flameHi, true);
+  };
+  for (let k = 0; k < 12; k++) {
+    const x = 13 + Math.round(k * 6.2);
+    if (Math.abs(x - cx) < 9) continue;
+    candle(x, 15, 8, 3 + Math.round(hash3(k, 7, 7, 882) * 5));
+    if (k % 3 === 0) for (let y = 11; y < 15; y++) M.set(x, y, 10, C.waxLo);
+  }
+  // An iron candle-tree at each end of the dais: a stem, three arms, a fat candle on each.
+  for (const [tx, sd] of [[7, 1], [L - 8, -1]]) {
+    M.box(tx - 2, 1, 11, tx + 3, 2, 16, IRON_R[1]);
+    M.box(tx - 1, 2, 12, tx + 2, 3, 15, IRON_R[2]);
+    for (let y = 3; y < 26; y++) M.set(tx, y, 13, y % 6 === 2 ? IRON_R[3] : IRON_R[1]);
+    for (const [dx, hgt] of [[-4, 22], [0, 26], [4, 22]]) {
+      for (let k = 0; k <= Math.abs(dx); k++) M.set(tx + Math.sign(dx) * k, 20 + (k === Math.abs(dx) ? 1 : 0), 13, IRON_R[2]);
+      M.box(tx + dx - 1, hgt - 1, 12, tx + dx + 2, hgt, 15, IRON_R[2]);
+      candle(tx + dx - (sd > 0 ? 0 : 1), hgt, 13, 4 + (dx ? 0 : 2));
+    }
+  }
+  return bundle([[M, 0.16, cx, 0, 0]]);
 }
+const WICKER = [0x2a180a, C.wickerLo, C.wicker, C.wickerMid, C.wickerHi];
 
 /**
  * The effigy pit before the altar: a ring of field stones round a bed of ash, and in it what is left of the great
@@ -912,13 +1077,8 @@ function lamplitMaterial() {
  * along them and a charred post every few strides. Round the harvest hall the footing is three courses of big
  * blocks and the planks stand taller. It stands a hand's breadth in front of the earth; nothing collides with it.
  */
-function buildCladding(open, hall, H, pools) {
-  const bufs = [0, 1, 2, 3].map(() => ({ p: [], n: [], c: [], i: [], e: [] }));
-  const col = new THREE.Color();
-  const rgb = (hex) => {
-    col.setHex(hex);
-    return [col.r, col.g, col.b];
-  };
+function buildCladding(S, open, hall, H, pools, loft) {
+  const { bufs, rgb } = S;
   /**
    * A box standing against a wall face. (ax, az) is the face's start, (ux, uz) runs along it, (nx, nz) points out
    * into the open; it spans u0..u1 along the face, y0..y1 up and `out` thick. cTop/cBot shade it top to bottom.
@@ -981,7 +1141,8 @@ function buildCladding(open, hall, H, pools) {
         const seed = fi * 131 + (ux ? z : x) * 17;
         if (!open[i]) {
           // A step in the earth behind the wall: boarded too, so no bare rock shows above the lining.
-          if (top - H[i] > 1.2) planks(B, f, run, seed, H[i] - 0.15, top, true);
+          // (Between two bays of the loft the step is the frame's own timber: see layFloor.)
+          if (top - H[i] > 1.2 && !(loft[i] && loft[qz * W + qx])) planks(B, f, run, seed, H[i] - 0.15, top, true);
           return;
         }
         // The pit and the posts are closed ground too, but they are not walls.
@@ -1011,7 +1172,115 @@ function buildCladding(open, hall, H, pools) {
         }
       });
     }
-  return bufs.filter((B) => B.p.length).map((B) => {
+}
+
+/**
+ * The den's merged, lamplit scenery: everything that stands still and is not a copy of a prop goes into one mesh for
+ * each stretch of the den (the walls' lining, the loft's beams and lantern strings, the hall's gallery), so dressing
+ * the den costs triangles but no draws. `pools` is read when a piece is added, so add the lamps first.
+ */
+function makeScenery(pools) {
+  const bufs = [0, 1, 2, 3].map(() => ({ p: [], n: [], c: [], i: [], e: [] }));
+  const col = new THREE.Color();
+  const rgb = (hex) => {
+    col.setHex(hex);
+    return [col.r, col.g, col.b];
+  };
+  const at = (z) => bufs[Math.max(0, Math.min(3, Math.floor((z - OZ) / 45)))];
+  const quad = (B, vs, n, c, glow) => {
+    const base = B.p.length / 3;
+    for (const v of vs) {
+      B.p.push(v[0], v[1], v[2]);
+      B.n.push(n[0], n[1], n[2]);
+      B.c.push(c[0], c[1], c[2]);
+      B.e.push(glow ?? lampGlow(pools, v[0], v[1], v[2]));
+    }
+    B.i.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  };
+  /**
+   * A squared timber from a to b (the middle of its underside at each end), `w` across and `hgt` deep: its top in
+   * cTop, its sides and ends darker shades of cSide. `glow` makes it shine by that much instead of by the lamps.
+   */
+  const beam = (a, b, w, hgt, cTop, cSide = cTop, glow = null) => {
+    const B = at((a[2] + b[2]) / 2);
+    let dx = b[0] - a[0];
+    let dy = b[1] - a[1];
+    let dz = b[2] - a[2];
+    const L = Math.hypot(dx, dy, dz) || 1;
+    dx /= L;
+    dy /= L;
+    dz /= L;
+    let sx = dz;
+    let sz = -dx;
+    const sl = Math.hypot(sx, sz);
+    if (sl < 1e-4) {
+      sx = 1;
+      sz = 0;
+    } else {
+      sx /= sl;
+      sz /= sl;
+    }
+    // Up, square to the run and to the side.
+    const ux = dy * sz;
+    const uy = dz * sx - dx * sz;
+    const uz = -dy * sx;
+    const hw = w / 2;
+    const P = (e, sd, up) => [e[0] + sx * hw * sd + ux * hgt * up, e[1] + uy * hgt * up, e[2] + sz * hw * sd + uz * hgt * up];
+    const top = rgb(cTop);
+    const side = rgb(cSide).map((v) => v * 0.72);
+    const end = rgb(cSide).map((v) => v * 0.5);
+    quad(B, [P(a, 1, 1), P(a, -1, 1), P(b, -1, 1), P(b, 1, 1)], [ux, uy, uz], top, glow);
+    quad(B, [P(b, 1, 0), P(a, 1, 0), P(a, 1, 1), P(b, 1, 1)], [sx, 0, sz], side, glow);
+    quad(B, [P(a, -1, 0), P(b, -1, 0), P(b, -1, 1), P(a, -1, 1)], [-sx, 0, -sz], side, glow);
+    quad(B, [P(a, 1, 0), P(a, -1, 0), P(a, -1, 1), P(a, 1, 1)], [-dx, -dy, -dz], end, glow);
+    quad(B, [P(b, -1, 0), P(b, 1, 0), P(b, 1, 1), P(b, -1, 1)], [dx, dy, dz], end, glow);
+  };
+  /** An upright timber standing on (x, y0, z) up to y1. */
+  const post = (x, y0, y1, z, w, cTop, cSide = cTop, glow = null) => beam([x, y0, z + w / 2], [x, y1, z + w / 2], w, w, cSide, cTop, glow);
+  /** A plain block standing on (x, y0, z) up to y1, `w` square (or w by d), one colour on every face. */
+  const block = (x, y0, y1, z, w, c, glow = null, d = w) => {
+    const B = at(z);
+    const k = rgb(c);
+    const dk = k.map((v) => v * 0.78);
+    const x0 = x - w / 2;
+    const x1 = x + w / 2;
+    const z0 = z - d / 2;
+    const z1 = z + d / 2;
+    quad(B, [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], [0, 1, 0], k, glow);
+    quad(B, [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], [0, 0, 1], dk, glow);
+    quad(B, [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]], [0, 0, -1], dk, glow);
+    quad(B, [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], [1, 0, 0], dk, glow);
+    quad(B, [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], [-1, 0, 0], dk, glow);
+  };
+  /**
+   * One copy of a voxel prop, baked in. Its solid part takes the lamplight where it stands (or at each corner, if
+   * `fine`); its glowing part shines on its own.
+   */
+  const bake = (parts, x, y, z, rot = 0, scale = 1, fine = false) => {
+    const B = at(z);
+    const cs = Math.cos(rot) * scale;
+    const sn = Math.sin(rot) * scale;
+    const here = fine ? 0 : lampGlow(pools, x, y + 1.2, z) * 0.8;
+    for (const part of parts) {
+      if (!part.geo) continue;
+      const pos = part.geo.attributes.position.array;
+      const nor = part.geo.attributes.normal.array;
+      const cl = part.geo.attributes.color.array;
+      const base = B.p.length / 3;
+      for (let k = 0; k < pos.length; k += 3) {
+        const vx = x + pos[k] * cs + pos[k + 2] * sn;
+        const vy = y + pos[k + 1] * scale;
+        const vz = z - pos[k] * sn + pos[k + 2] * cs;
+        B.p.push(vx, vy, vz);
+        B.n.push((nor[k] * cs + nor[k + 2] * sn) / scale, nor[k + 1], (-nor[k] * sn + nor[k + 2] * cs) / scale);
+        B.c.push(cl[k], cl[k + 1], cl[k + 2]);
+        B.e.push(part.kind === 'glow' ? 2.4 : fine ? lampGlow(pools, vx, vy, vz) : here);
+      }
+      const idx = part.geo.index.array;
+      for (let k = 0; k < idx.length; k++) B.i.push(base + idx[k]);
+    }
+  };
+  const finish = () => bufs.filter((B) => B.p.length).map((B) => {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(B.p, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(B.n, 3));
@@ -1021,11 +1290,12 @@ function buildCladding(open, hall, H, pools) {
     g.computeBoundingSphere();
     return g;
   });
+  return { bufs, rgb, beam, post, block, bake, finish };
 }
 
 /** Pixels a stride of the laid floor's picture. */
 const FLOOR_PX = 6;
-const EARTH_F = [0x1e1811, 0x2a2118, 0x372c1f, 0x453827, 0x544530];
+const EARTH_F = [0x2a2016, 0x3a2c1d, 0x4b3a26, 0x5c4830, 0x6e573a, 0x80663f];
 const PLANK_F = [0x241710, 0x3e2a1a, 0x543a24, 0x6a4c30, 0x80603e, 0x94734c];
 const FLAG_F = [0x2c2824, 0x3b3530, 0x4a433c, 0x595148, 0x696054];
 const STRAW_F = [0x8a6a26, 0xb08a36, 0xd0a848, 0xe8c868];
@@ -1118,9 +1388,11 @@ export function sheafFloorAt(wx, wz, open, hall, wallDist) {
   } else {
     let dPath = Infinity;
     for (let k = 0; k < V.path.length - 1; k++) dPath = Math.min(dPath, segDist(wx, wz, V.path[k][0], V.path[k][1], V.path[k + 1][0], V.path[k + 1][1]));
-    const trail = Math.max(0, 1 - dPath / 2.4);
-    hex = ramp(EARTH_F, 1.6 + (vnoise(wx * 0.4, wz * 0.4, 965) - 0.5) * 2.4 + trail * 1.2 + (hash3(px >> 1, 3, pz >> 1, 966) - 0.5) * 1.1);
-    straw = 0.1 + trail * 0.22 + (vnoise(wx * 0.22, wz * 0.22, 967) - 0.5) * 0.14;
+    const trail = Math.max(0, 1 - dPath / 2.6);
+    hex = ramp(EARTH_F, 1.7 + (vnoise(wx * 0.4, wz * 0.4, 965) - 0.5) * 2.2 + trail * 2.1 + (hash3(px >> 1, 3, pz >> 1, 966) - 0.5) * 1.1);
+    // The ruts the tithe carts wore, either side of the middle.
+    if (Math.abs(dPath - 1.15) < 0.14 && vnoise(wx * 0.7, wz * 0.7, 973) > 0.3) hex = EARTH_F[hp > 0.5 ? 0 : 1];
+    straw = 0.14 + trail * 0.3 + (vnoise(wx * 0.22, wz * 0.22, 967) - 0.5) * 0.14;
   }
   // Straw trodden in: short stalks lying every way.
   const sx = px >> 2;
@@ -1186,12 +1458,172 @@ export function sheafWallDist(open) {
   return dist;
 }
 
+/** How far back from the open ground the barn's loft is dressed, in cells: beyond it the dark takes over. */
+const LOFT_REACH = 11;
+/** The loft's frame: a bay is this many strides across (x) and along (z), a timber on each of its edges. */
+const BAY_X = 4;
+const BAY_Z = 6;
+
+/**
+ * How high the loft's deck lies over each wall cell: level across each bay of the frame, at the top of the highest
+ * wall under it (so nothing of the wall pokes through), and the wall's own height where there is no loft. Drawn
+ * only: heightAt keeps giving the wall under it.
+ */
+export function sheafDeck(H, loft) {
+  const deck = Float32Array.from(H);
+  const top = new Map();
+  const key = (x, z) => Math.floor(x / BAY_X) * 1000 + Math.floor(z / BAY_Z);
+  for (let z = 0; z < D; z++)
+    for (let x = 0; x < W; x++) {
+      const i = z * W + x;
+      if (loft[i]) top.set(key(x, z), Math.max(top.get(key(x, z)) || 0, H[i]));
+    }
+  for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) if (loft[z * W + x]) deck[z * W + x] = top.get(key(x, z)) + 0.04;
+  return deck;
+}
+const LOFT_BOARD = [0x160e08, 0x24170d, 0x322012, 0x422b18, 0x52371f, 0x62442a];
+const LOFT_BEAM = [0x1a100a, 0x2a1b10, 0x3c2716, 0x50351e, 0x664628];
+const THATCH_F = [0x3c2c10, 0x58421a, 0x775a24, 0x957430, 0xb08e40, 0xc8a654];
+const WEB_F = [0x6e6a60, 0x8c887c, 0xaaa699];
+
+/** How many cells each closed cell is from open ground (1 = the wall's own edge; 0 = open, or further than the reach). */
+export function sheafLoftDist(open) {
+  const dist = new Uint8Array(W * D);
+  let ring = [];
+  for (let i = 0; i < W * D; i++) if (open[i]) ring.push(i);
+  const seen = new Uint8Array(W * D);
+  for (const i of ring) seen[i] = 1;
+  for (let d = 1; d <= LOFT_REACH && ring.length; d++) {
+    const next = [];
+    for (const i of ring) {
+      const x = i % W;
+      const z = (i - x) / W;
+      for (let dz = -1; dz <= 1; dz++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const qx = x + dx;
+          const qz = z + dz;
+          if (qx < 0 || qz < 0 || qx >= W || qz >= D) continue;
+          const q = qz * W + qx;
+          if (seen[q]) continue;
+          seen[q] = 1;
+          dist[q] = d;
+          next.push(q);
+        }
+    }
+    ring = next;
+  }
+  return dist;
+}
+
+/**
+ * The colour of the wall tops at a spot (local strides), as [r, g, b], or null where nothing is laid. The cellar
+ * walls end under the barn's loft, and the game's camera looks down on it: a frame of tie beams and purlins, and
+ * in its bays loft boards, thatch laid in courses, heaps of loose hay, or a hole into the dark hung with cobwebs. A
+ * wall plate runs along every edge over the way, and it all sinks into shadow away from the lanterns. Pure, and
+ * the same on every screen.
+ */
+export function sheafLoftAt(wx, wz, open, loft) {
+  const cx = Math.floor(wx);
+  const cz = Math.floor(wz);
+  if (cx < 0 || cz < 0 || cx >= W || cz >= D) return null;
+  const d = loft[cz * W + cx];
+  if (!d) return null;
+  const px = Math.floor(wx * FLOOR_PX);
+  const pz = Math.floor(wz * FLOOR_PX);
+  const one = 1 / FLOOR_PX;
+  const hp = hash3(px, 9, pz, 981);
+  const bx = Math.floor(wx / BAY_X);
+  const bz = Math.floor(wz / BAY_Z);
+  const fx = wx - bx * BAY_X;
+  const fz = wz - bz * BAY_Z;
+  let hex;
+  let lift = 0;
+  if (fx > BAY_X - one || fz > BAY_Z - one) {
+    // The far arris of the bay: with the timbers on its other two edges, every step down to the next bay is timber.
+    hex = LOFT_BEAM[2];
+  } else if (fz < 0.52) {
+    // A tie beam: adzed oak, a dark arris either side, a peg where each purlin crosses.
+    const peg = fx > 0.06 && fx < 0.28 && fz > 0.16 && fz < 0.36;
+    hex = fz < one || fz > 0.52 - one ? LOFT_BEAM[0] : peg ? LOFT_BEAM[1] : ramp(LOFT_BEAM, 2.6 + hash3(Math.floor(wx / 2.2), bz, 0, 982) * 1.6 + (hp - 0.5) * 0.5);
+    lift = 0.25;
+  } else if (fx < 0.36) {
+    hex = fx < one ? LOFT_BEAM[0] : ramp(LOFT_BEAM, 2 + hash3(bx, Math.floor(wz / 2.6), 0, 983) * 1.6 + (hp - 0.5) * 0.5);
+    lift = 0.12;
+  } else {
+    const bay = hash3(bx, 5, bz, 984);
+    const u = fx - 0.36;
+    const v = fz - 0.52;
+    if (bay < 0.44) {
+      // Loft boards, laid across the bay, a nail at each end and the odd board gone.
+      const across = (bx + bz) & 1;
+      const a = across ? u : v;
+      const b = across ? v : u;
+      const board = Math.floor(a / 0.5);
+      const fb = a - board * 0.5;
+      const gone = hash3(board, bx * 7 + bz, 1, 985) < 0.07;
+      if (gone) hex = 0x090604;
+      else if (fb < one) hex = LOFT_BOARD[0];
+      else hex = ramp(LOFT_BOARD, 2.3 + hash3(board, bx * 7 + bz, Math.floor((b + hash3(board, bx, bz, 986) * 2) / 2.2), 987) * 2 + (hp - 0.5) * 0.5);
+    } else if (bay < 0.7) {
+      // Thatch in courses: each course's butts lit, a shadow under the next one up.
+      const course = Math.floor(v / 0.67);
+      const fc = v - course * 0.67;
+      const stalk = hash3(px, course, bx * 5 + bz, 988);
+      hex = fc < one ? THATCH_F[0] : ramp(THATCH_F, 1.4 + (fc / 0.67) * 2.4 + (stalk - 0.5) * 1.8);
+      // A hole rotted through here and there.
+      if (vnoise(wx * 0.9, wz * 0.9, 989) > 0.8) hex = hp > 0.6 ? THATCH_F[0] : 0x0a0705;
+    } else if (bay < 0.88) {
+      // Loose hay heaped on the boards.
+      const heap = vnoise(wx * 0.55, wz * 0.55, 990);
+      if (heap > 0.36) {
+        const run = hash3(px >> 2, 3, pz >> 1, 991);
+        hex = ramp(THATCH_F, 2 + (heap - 0.36) * 5 + (run - 0.5) * 2.2);
+      } else hex = ramp(LOFT_BOARD, 1.6 + hash3(Math.floor(u / 0.5), bx, bz, 992) * 1.6);
+    } else {
+      // Open to the dark below, a cobweb spun out of one corner.
+      hex = 0x0a0705;
+      const wr = Math.hypot(u, v);
+      const wa = Math.atan2(v, u);
+      const strand = Math.abs(frac1(wa / (Math.PI / 2) * 5) - 0.5) < 0.07 * (1.2 / Math.max(0.4, wr));
+      const hoop = Math.abs(frac1(wr / 0.55 + Math.sin(wa * 5) * 0.08) - 0.5) < 0.09;
+      if (wr < 2.9 && wr > 0.2 && (strand || hoop)) hex = WEB_F[hp > 0.66 ? 2 : hp > 0.33 ? 1 : 0];
+    }
+  }
+  // The wall plate along every edge that looks down on the way.
+  if (d === 1) {
+    const lx = wx - cx;
+    const lz = wz - cz;
+    const openAt = (qx, qz) => qx >= 0 && qz >= 0 && qx < W && qz < D && open[qz * W + qx] === 1;
+    let e = 1;
+    if (openAt(cx - 1, cz)) e = Math.min(e, lx);
+    if (openAt(cx + 1, cz)) e = Math.min(e, 1 - lx);
+    if (openAt(cx, cz - 1)) e = Math.min(e, lz);
+    if (openAt(cx, cz + 1)) e = Math.min(e, 1 - lz);
+    if (e < 0.4) {
+      hex = e > 0.4 - one ? LOFT_BEAM[0] : ramp(LOFT_BEAM, 3 + hash3(cx >> 1, 4, cz >> 1, 993) * 1.2 + (hp - 0.5) * 0.5);
+      lift = 0.3;
+    }
+  }
+  // Straw and chaff blown over all of it.
+  const sx = px >> 2;
+  const sz = pz >> 2;
+  if (hex !== 0x0a0705 && hex !== 0x090604 && hash3(sx, 21, sz, 994) < 0.05) {
+    const dir = Math.floor(hash3(sx, 22, sz, 995) * 4);
+    const qx = px & 3;
+    const qz = pz & 3;
+    if (dir === 0 ? qz === 1 : dir === 1 ? qx === 2 : dir === 2 ? qx === qz : qx === 3 - qz) hex = STRAW_F[Math.floor(hash3(sx, 23, sz, 996) * 3)];
+  }
+  // Lamplit near the way, lost in shadow further back.
+  const k = (0.3 + 0.7 * (1 - (d - 1) / (LOFT_REACH - 1)) ** 1.5) * (1 + lift);
+  return [((hex >> 16) & 255) * k, ((hex >> 8) & 255) * k, (hex & 255) * k];
+}
+
 /**
  * Lays the floor: one flat sheet over the whole den carrying the picture sheafFloorAt paints (drawn here, never
  * fetched), cut away wherever the ground is not open, and warmed by a second, small picture of where the candles
  * and lanterns throw their light, so the pools of light need no lamps of their own.
  */
-function layFloor(open, hall, pools) {
+function layFloor(ground, boarded, pools, H, loft) {
   const cw = W * FLOOR_PX;
   const ch = D * FLOOR_PX;
   const canvas = document.createElement('canvas');
@@ -1199,10 +1631,12 @@ function layFloor(open, hall, pools) {
   canvas.height = ch;
   const ctx = canvas.getContext('2d');
   const img = ctx.createImageData(cw, ch);
-  const wallDist = sheafWallDist(open);
+  const wallDist = sheafWallDist(ground);
   for (let pz = 0; pz < ch; pz++)
     for (let px = 0; px < cw; px++) {
-      const c = sheafFloorAt((px + 0.5) / FLOOR_PX, (pz + 0.5) / FLOOR_PX, open, hall, wallDist);
+      const wx = (px + 0.5) / FLOOR_PX;
+      const wz = (pz + 0.5) / FLOOR_PX;
+      const c = sheafFloorAt(wx, wz, ground, boarded, wallDist) || sheafLoftAt(wx, wz, ground, loft);
       if (!c) continue;
       const o = (pz * cw + px) * 4;
       img.data[o] = c[0];
@@ -1254,10 +1688,54 @@ function layFloor(open, hall, pools) {
   mat.customProgramCacheKey = () => 'sheaf-floor';
   const geo = new THREE.BufferGeometry();
   const y = FLOOR + 0.075;
-  geo.setAttribute('position', new THREE.Float32BufferAttribute([OX, y, OZ, OX + W, y, OZ, OX + W, y, OZ + D, OX, y, OZ + D], 3));
-  geo.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
-  geo.setIndex([0, 2, 1, 0, 3, 2]);
+  const P = [OX, y, OZ, OX + W, y, OZ, OX + W, y, OZ + D, OX, y, OZ + D];
+  const N = [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0];
+  const U = [0, 0, 1, 0, 1, 1, 0, 1];
+  const I = [0, 2, 1, 0, 3, 2];
+  // The loft over the walls: the same picture, a piece on the top of every wall cell near the way, and down the
+  // step wherever one cell stands higher than the next (the step takes the colours of the edge above it).
+  const eu = 0.03 / cw;
+  const ev = 0.03 / ch;
+  const quad = (v, n, uv) => {
+    const b = P.length / 3;
+    P.push(...v);
+    for (let k = 0; k < 4; k++) N.push(...n);
+    U.push(...uv);
+    I.push(b, b + 2, b + 1, b, b + 3, b + 2);
+  };
+  for (let z = 0; z < D; z++)
+    for (let x = 0; x < W; x++) {
+      const i = z * W + x;
+      if (!loft[i]) continue;
+      const t = H[i];
+      const u0 = x / W + eu;
+      const u1 = (x + 1) / W - eu;
+      const v0 = z / D + ev;
+      const v1 = (z + 1) / D - ev;
+      quad([OX + x, t, OZ + z, OX + x + 1, t, OZ + z, OX + x + 1, t, OZ + z + 1, OX + x, t, OZ + z + 1], [0, 1, 0], [u0, v0, u1, v0, u1, v1, u0, v1]);
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const qx = x + dx;
+        const qz = z + dz;
+        if (qx < 0 || qz < 0 || qx >= W || qz >= D || !loft[qz * W + qx]) continue;
+        const b = H[qz * W + qx];
+        if (t - b < 0.05) continue;
+        // The edge of this cell on that side, from (ax, az) to (bx, bz), wound to face out.
+        const ax = OX + x + (dx > 0 || dz > 0 ? 1 : 0);
+        const az = OZ + z + (dz > 0 || dx < 0 ? 1 : 0);
+        const bx = OX + x + (dx > 0 || dz < 0 ? 1 : 0);
+        const bz = OZ + z + (dz > 0 || dx > 0 ? 1 : 0);
+        // Half a pixel in from the edge, so the step shows the last row of this cell's picture.
+        const ua = (ax - OX) / W + (ax - OX === x ? 0.5 : -0.5) / cw;
+        const ub = (bx - OX) / W + (bx - OX === x ? 0.5 : -0.5) / cw;
+        const va = (az - OZ) / D + (az - OZ === z ? 0.5 : -0.5) / ch;
+        const vb = (bz - OZ) / D + (bz - OZ === z ? 0.5 : -0.5) / ch;
+        quad([bx, t, bz, ax, t, az, ax, b, az, bx, b, bz], [dx, 0, dz], [ub, vb, ua, va, ua, va, ub, vb]);
+      }
+    }
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+  geo.setIndex(I);
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
   mesh.name = 'grimthresh-floor';
@@ -1276,6 +1754,9 @@ function layFloor(open, hall, pools) {
 export function buildGrimthreshDen(world) {
   const { open, hall, floor } = planGrimthreshDen();
   const H = new Float32Array(W * D);
+  /** The ground as it is drawn: H, but for the pit and the posts' feet (see below). */
+  const Hdraw = new Float32Array(W * D);
+  const sunk = new Uint8Array(W * D);
   const zone = new Uint8Array(W * D);
   const top = new Uint8Array(W * D);
   const tint = new Float32Array(W * D * 3);
@@ -1295,6 +1776,11 @@ export function buildGrimthreshDen(world) {
       let r = 0.5 + patch * 0.08;
       let g = 0.4 + patch * 0.06;
       let b = 0.3;
+      // The pit and the feet of the hall's posts are closed ground and stay so (heightAt and walkable say what
+      // they always said), but they are drawn at floor level, so the effigy pit is a pit and a post is a post.
+      const atPost = V.posts.some(([qx, qz, qr]) => Math.hypot(x + 0.5 - qx, z + 0.5 - qz) < qr);
+      const atPit = Math.hypot(x + 0.5 - (V.pit.x - OX), z + 0.5 - (V.pit.z - OZ)) < V.pit.r;
+      if (!open[i] && (atPost || atPit)) sunk[i] = 1;
       if (!open[i]) {
         const cd = Math.hypot(x + 0.5 - hx, z + 0.5 - hz);
         const beyond = cd - V.hall.r;
@@ -1318,18 +1804,32 @@ export function buildGrimthreshDen(world) {
         b = 0.7 * soot;
       }
       H[i] = h;
+      Hdraw[i] = sunk[i] ? FLOOR + n * 0.06 : h;
+      if (sunk[i]) {
+        tile = TILE.DIRT;
+        r = 0.5;
+        g = 0.4;
+        b = 0.3;
+      }
       top[i] = tile;
       tint[i * 3] = r;
       tint[i * 3 + 1] = g;
       tint[i * 3 + 2] = b;
     }
   }
-  const data = { H, zone, top, tint, pathMask, slope, forest };
+  const data = { H: Hdraw, zone, top, tint, pathMask, slope, forest };
   const land = buildTerrainMeshes(data, world.mats.terrain, { width: W, depth: D, ox: OX, oz: OZ });
   const group = new THREE.Group();
   group.name = 'grimthresh-den';
   group.add(land);
   group.visible = false;
+
+  // The ground drawn at floor level: the open ground, and the pit and the posts' feet (boarded like the hall).
+  const ground = open.map((v, i) => (v || sunk[i] ? 1 : 0));
+  const boarded = hall.map((v, i) => (v || sunk[i] ? 1 : 0));
+  /** How far each wall cell is from the open ground: the loft is dressed that far back. */
+  const loft = sheafLoftDist(ground);
+  const deck = sheafDeck(H, loft);
 
   const sample = (x, z) => {
     const lx = Math.floor(x - OX);
@@ -1371,10 +1871,14 @@ export function buildGrimthreshDen(world) {
   const lights = [];
   /** Where candlelight falls: painted into the floor as warm pools and hung in the air as soft halos. */
   const pools = [];
-  const lamp = (x, y, z, color, r = 6.5, k = 0.8, light = true) => {
-    pools.push({ x, y, z, color, r, k });
+  const lamp = (x, y, z, color, r = 6.5, k = 0.8, light = true, halo = true) => {
+    pools.push({ x, y, z, color, r, k, floor: !halo });
     if (light) lights.push({ x, y, z, color });
   };
+  /** Scenery to merge into the walls' meshes, added once every lamp is placed (each is given the scenery). */
+  const dressing = [];
+  /** Strings of harvest lanterns: from a to b (where each is tied), how deep it sags, a lantern every `step`. */
+  const strings = [];
 
   /* ------------------------------ granary frames ------------------------------ */
   // A charred granary frame spans the way down every dozen strides or so, set square across it (spaced out so the
@@ -1458,7 +1962,7 @@ export function buildGrimthreshDen(world) {
         else put(posts1[(candleN >> 1) % 2], wx, sample(wx, wz), wz, outward(x, z) - Math.PI / 2, 1);
         lamp(wx, FLOOR + (kind === 2 ? 4 : 1.4), wz, kind === 1 ? 0xff8a2a : 0xffb050, kind === 2 ? 7 : 5, kind === 2 ? 0.8 : 0.65, candleN % 2 === 0 || kind === 2);
         candleN++;
-      } else if (n < 0.5 && cornN < 170 && (x + z) % 2 === 0) {
+      } else if (n < 0.5 && cornN < 170 && (x + z) % 2 === 0 && !(sunk[i - 1] || sunk[i + 1] || sunk[i - W] || sunk[i + W])) {
         // Mostly corn; now and then a stook of sheaves or a few sacks stood among it.
         const pick2 = cornN % 9;
         if (pick2 === 4) put(stooks[cornN % 2], wx, sample(wx, wz), wz, n * 70, 0.9);
@@ -1538,7 +2042,8 @@ export function buildGrimthreshDen(world) {
   }
 
   /* ------------------------------- altar and pit ------------------------------- */
-  const altar = add(buildAltar(), V.altar.x, FLOOR - 0.4, V.altar.z - 1.5, 0, 1);
+  // It stands against the far wall, clear of it: the wall's planks and posts stay behind the wheel.
+  const altar = add(buildAltar(), V.altar.x, FLOOR + 0.02, V.altar.z + 0.2, 0, 1);
   altar.name = 'grimthresh-altar';
   for (let dx = -6; dx <= 6; dx += 2) world.circle(V.altar.x + dx, V.altar.z - 0.5, 1.6);
   lamp(V.altar.x, FLOOR + 5, V.altar.z + 3, 0xff8a2a, 11, 0.9);
@@ -1549,6 +2054,87 @@ export function buildGrimthreshDen(world) {
   lamp(V.pit.x, FLOOR + 1.6, V.pit.z, 0xff5a1a, 10, 1);
   // A last warmth in the sun-wheel where Grimthresh stands, so the middle of the hall is never black.
   pools.push({ x: V.nest.x, y: FLOOR + 0.5, z: V.nest.z, color: 0xffa050, r: 13, k: 0.45, floor: true });
+
+  /* ------------------------------ the hall's gallery ------------------------------ */
+  // Round the far half of the hall, either side of the wheel, the barn's loft gallery still hangs on the wall: a
+  // boarded walk on joists and braces behind a rail, a lantern under every joist, tithe banners and drying sheaves
+  // hung from it. All of it is merged into the walls' mesh; the lanterns light the wall and the floor's rim.
+  const GALLERY_Y = FLOOR + 6.3;
+  const gallery = [];
+  {
+    const N = 16;
+    const a0 = Math.PI + 0.3;
+    const a1 = Math.PI * 2 - 0.3;
+    const rim = (a, r) => [V.hall.x + Math.cos(a) * r, V.hall.z + (Math.sin(a) * r) / 1.05];
+    const R0 = V.hall.r - 0.55;
+    for (let k = 0; k < N; k++) {
+      const aA = a0 + ((a1 - a0) * k) / N;
+      const aB = a0 + ((a1 - a0) * (k + 1)) / N;
+      if (Math.abs((aA + aB) / 2 - Math.PI * 1.5) < 0.26) continue;
+      gallery.push({ k, A: [rim(aA, R0 + 0.3), rim(aA, R0 - 0.8), rim(aA, R0 - 1.7)], B: [rim(aB, R0 + 0.3), rim(aB, R0 - 0.8), rim(aB, R0 - 1.7)] });
+      const [lx, lz] = rim(aA, R0 - 1.9);
+      lamp(lx, GALLERY_Y - 1.1, lz, 0xffa848, 7, 0.7, false, false);
+    }
+  }
+  dressing.push((S) => {
+    const y = GALLERY_Y;
+    for (const { k, A, B } of gallery) {
+      const mid = (p, q, t = 0.5) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+      // The walk: three runs of board on a joist at each end.
+      for (let b = 0; b < 3; b++) {
+        const t = 0.17 + b * 0.33;
+        const pa = mid(A[0], A[2], t);
+        const pb = mid(B[0], B[2], t);
+        S.beam([pa[0], y, pa[1]], [pb[0], y, pb[1]], 0.62, 0.12, WOOD_R[2 + ((k + b) % 3 === 0 ? 1 : 0) + (b === 1 ? 1 : 0)], WOOD_R[1]);
+      }
+      S.beam([A[0][0], y - 0.32, A[0][1]], [A[2][0], y - 0.32, A[2][1]], 0.34, 0.32, WOOD_R[3], WOOD_R[1]);
+      // A brace from the wall up under the joist's end.
+      S.beam([A[0][0], y - 2.2, A[0][1]], [A[2][0], y - 0.5, A[2][1]], 0.26, 0.24, WOOD_R[2], WOOD_R[1]);
+      // The rail: a post at the joist, a hand rail and a mid rail to the next one.
+      S.post(A[2][0], y, y + 1.15, A[2][1], 0.2, WOOD_R[3], WOOD_R[2]);
+      for (const [ry, rw] of [[1.05, 0.14], [0.55, 0.1]]) S.beam([A[2][0], y + ry, A[2][1]], [B[2][0], y + ry, B[2][1]], rw, rw, WOOD_R[4], WOOD_R[2]);
+      // A lantern under the joist's end: an iron hook, a lit box.
+      S.block(A[2][0], y - 0.62, y - 0.3, A[2][1], 0.06, IRON_R[1]);
+      S.block(A[2][0], y - 1.2, y - 0.62, A[2][1], 0.46, k % 2 ? 0xd07a10 : 0xd89420, 0.5);
+      S.block(A[2][0], y - 1.26, y - 1.2, A[2][1], 0.54, IRON_R[1]);
+      const p0 = mid(A[2], B[2], 0.2);
+      const p1 = mid(A[2], B[2], 0.8);
+      if (k % 2 === 0) {
+        // A tithe banner over the rail: barn red, a mustard head and a mustard sheaf, its foot torn into tails.
+        const fall = 3.1 + (k % 3) * 0.3;
+        const q0 = mid(A[2], B[2], 0.28);
+        const q1 = mid(A[2], B[2], 0.72);
+        const out = [(q0[0] + q1[0]) / 2 - V.hall.x, (q0[1] + q1[1]) / 2 - V.hall.z];
+        const ol = Math.hypot(out[0], out[1]);
+        const nx = (-out[0] / ol) * 0.1;
+        const nz = (-out[1] / ol) * 0.1;
+        const Q = (p, t = 0) => [p[0] + nx * (1 + t), 0, p[1] + nz * (1 + t)];
+        const slab = (pa, pb, ya, yb, c, t = 0) => {
+          const a = Q(pa, t);
+          const b = Q(pb, t);
+          S.beam([a[0], ya, a[2]], [b[0], ya, b[2]], 0.06, yb - ya, c, c);
+        };
+        slab(q0, q1, y + 1.1 - fall, y + 1.12, 0xa84430);
+        slab(q0, q1, y + 0.7, y + 1.14, 0xe0b440, 0.4);
+        // The sheaf: a broad head, a waist tied in, a spread foot.
+        slab(mid(q0, q1, 0.24), mid(q0, q1, 0.76), y - 0.35, y + 0.2, 0xf0d470, 0.4);
+        slab(mid(q0, q1, 0.32), mid(q0, q1, 0.68), y - 0.6, y - 0.35, 0xe0b440, 0.4);
+        slab(mid(q0, q1, 0.42), mid(q0, q1, 0.58), y - 0.8, y - 0.6, 0x5e2218, 0.6);
+        slab(mid(q0, q1, 0.3), mid(q0, q1, 0.7), y - 1.35, y - 0.8, 0xe0b440, 0.4);
+        for (let tl = 0; tl < 3; tl++) slab(mid(q0, q1, tl / 3 + 0.03), mid(q0, q1, (tl + 1) / 3 - 0.03), y + 1.1 - fall - 0.5 - ((tl + k) % 3) * 0.3, y + 1.1 - fall, 0x8a3626);
+      } else {
+        // Sheaves hung head-down to dry, and a corn dolly between them.
+        for (let q = 0; q < 4; q++) {
+          const p = mid(p0, p1, q / 3);
+          const drop = 0.5 + ((q + k) % 3) * 0.25;
+          S.block(p[0], y - drop, y, p[1], 0.05, 0x8a6c44);
+          S.block(p[0], y - drop - 0.85, y - drop, p[1], 0.34, q % 2 ? STRAW_R[3] : STRAW_R[2]);
+          S.block(p[0], y - drop - 0.5, y - drop - 0.42, p[1], 0.4, C.twine);
+          S.block(p[0], y - drop - 1.25, y - drop - 0.85, p[1], 0.5, q % 2 ? C.grain : C.grainHi);
+        }
+      }
+    }
+  });
 
   // The way out is a rune gate across the entry hall. Walk into its opening to leave.
   const gateX = V.gate.x;
@@ -1590,6 +2176,153 @@ export function buildGrimthreshDen(world) {
     pools.push({ x: V.hall.x + dx + 1.2, y: FLOOR + 0.5, z: V.hall.z + dz, color: 0xffc890, r: r1 * 2.2, k: 0.5, floor: true });
   }
 
+  /* ------------------------------ the loft over the walls ------------------------------ */
+  // The cellar walls end under the barn's loft, and the game's camera looks down on it. Its boards, thatch and
+  // frame are painted (sheafLoftAt); what stands on it is here: strings of harvest lanterns slung across the way
+  // from wall to wall, tie beams run out over the edge, king-post trusses further back, crows, and the stored
+  // harvest (stooks, sacks and bales) stood along the walls' tops.
+  const LANTERN = [0xd07a10, 0xc45a0c, 0xd89420];
+  /** The wall top to hang a string from, walking out from (lx, lz) along (nx, nz), or null if the way is too wide. */
+  const stringEnd = (lx, lz, nx, nz, reach = 12) => {
+    for (let t = 1.5; t < reach; t += 0.25) {
+      const qx = Math.floor(lx + nx * t);
+      const qz = Math.floor(lz + nz * t);
+      if (qx < 0 || qz < 0 || qx >= W || qz >= D) return null;
+      if (ground[qz * W + qx]) continue;
+      const ex = OX + lx + nx * (t + 0.5);
+      const ez = OZ + lz + nz * (t + 0.5);
+      const q = Math.floor(ez - OZ) * W + Math.floor(ex - OX);
+      return [ex, deck[q] ?? sample(ex, ez), ez];
+    }
+    return null;
+  };
+  // One string between every two granary frames down the way.
+  for (let k = 0; k < V.path.length - 1; k++) {
+    const [ax, az] = V.path[k];
+    const [bx, bz] = V.path[k + 1];
+    const len = Math.hypot(bx - ax, bz - az);
+    for (let s = 12; s < len - 1; s += 14) {
+      const lx = ax + (bx - ax) * (s / len);
+      const lz = az + (bz - az) * (s / len);
+      if (V.hollows.some(([px, pz, pr]) => Math.hypot(lx - px, lz - pz) < pr + 1)) continue;
+      const along = Math.atan2(bx - ax, bz - az);
+      const nx = Math.cos(along);
+      const nz = -Math.sin(along);
+      const a = stringEnd(lx, lz, nx, nz);
+      const b = stringEnd(lx, lz, -nx, -nz);
+      if (!a || !b) continue;
+      strings.push({ a, b, sag: 1.0, step: 1.2 });
+      lamp(OX + lx, FLOOR + 4.6, OZ + lz, 0xffb458, 8, 0.75, true, false);
+    }
+  }
+  // Two strings crossed over each threshing floor.
+  V.hollows.forEach(([px, pz], h) => {
+    for (const turn of [0.5, 0.5 + Math.PI / 2]) {
+      const ang = turn + h * 0.7;
+      const a = stringEnd(px, pz, Math.cos(ang), Math.sin(ang), 16);
+      const b = stringEnd(px, pz, -Math.cos(ang), -Math.sin(ang), 16);
+      if (a && b) strings.push({ a, b, sag: 1.6, step: 1.5 });
+    }
+  });
+  dressing.push((S) => {
+    const twineC = 0x4a3a24;
+    strings.forEach(({ a, b, sag, step, pole = 1.5 }, sn) => {
+      const A = [a[0], a[1] + pole, a[2]];
+      const B = [b[0], b[1] + pole, b[2]];
+      for (const e of [a, b]) S.post(e[0], e[1] - 0.3, e[1] + pole + 0.1, e[2], 0.18, WOOD_R[3], WOOD_R[2]);
+      const n = Math.max(3, Math.round(Math.hypot(B[0] - A[0], B[2] - A[2]) / step));
+      let prev = A;
+      for (let q = 1; q <= n; q++) {
+        const t = q / n;
+        const pt = [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t - sag * 4 * t * (1 - t), A[2] + (B[2] - A[2]) * t];
+        S.beam(prev, pt, 0.05, 0.05, twineC);
+        prev = pt;
+        if (q === n) break;
+        // A paper lantern on the cord: a lit box under a dark cap.
+        const colr = LANTERN[(q + sn) % 3];
+        S.block(pt[0], pt[1] - 0.5, pt[1] - 0.06, pt[2], 0.4, colr, 0.42);
+        S.block(pt[0], pt[1] - 0.06, pt[1] + 0.02, pt[2], 0.16, IRON_R[1]);
+      }
+    });
+    // Tie beams run out over the edge of the wall, here and there a truss behind, a crow on some.
+    const crow = [buildLoftCrow(1), buildLoftCrow(2)];
+    let beamN = 0;
+    for (let z = 2; z < D - 2; z++)
+      for (let x = 2; x < W - 2; x++) {
+        const i = z * W + x;
+        if (loft[i] !== 1 || (x + z) % 2 || hash3(x, 3, z, 997) > 0.24) continue;
+        const out = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([dx, dz]) => ground[(z + dz) * W + x + dx]);
+        if (!out) continue;
+        const [ox, oz] = out;
+        // Back from the edge as far as the wall goes on, up to seven strides.
+        let run = 0;
+        let top = 0;
+        const want = 4 + Math.floor(hash3(x, 4, z, 998) * 4);
+        while (run < want) {
+          const qx = x - ox * run;
+          const qz = z - oz * run;
+          if (qx < 1 || qz < 1 || qx >= W - 1 || qz >= D - 1 || !loft[qz * W + qx]) break;
+          top = Math.max(top, deck[qz * W + qx]);
+          run++;
+        }
+        if (run < 3) continue;
+        const y = top + 0.06;
+        const a = [OX + x + 0.5 + ox * 0.85, y, OZ + z + 0.5 + oz * 0.85];
+        const b = [OX + x + 0.5 - ox * (run - 0.6), y, OZ + z + 0.5 - oz * (run - 0.6)];
+        const tone = beamN % 3;
+        S.beam(a, b, 0.46, 0.4, WOOD_R[2 + (tone ? 1 : 0)], tone === 2 ? CHAR_R[3] : WOOD_R[1]);
+        // An iron strap near its end, and something hung from the end over the way.
+        const e1 = [a[0] - ox * 0.3, y + 0.39, a[2] - oz * 0.3];
+        S.beam(e1, [e1[0] - ox * 0.14, y + 0.39, e1[2] - oz * 0.14], 0.5, 0.03, IRON_R[2], IRON_R[1]);
+        if (beamN % 2 === 0) {
+          // A sheaf tied up by its butt.
+          S.post(a[0] - ox * 0.12, y - 0.28, y, a[2] - oz * 0.12, 0.05, twineC);
+          S.post(a[0] - ox * 0.12, y - 1.0, y - 0.28, a[2] - oz * 0.12, 0.3, STRAW_R[3], STRAW_R[2]);
+          S.post(a[0] - ox * 0.12, y - 1.3, y - 1.0, a[2] - oz * 0.12, 0.42, C.grainHi, C.grain);
+        }
+        if (run >= 5 && beamN % 3 === 1) {
+          // A king-post truss standing on it, two strides back from the edge.
+          const m = [OX + x + 0.5 - ox * 3, y + 0.4, OZ + z + 0.5 - oz * 3];
+          const px = -oz;
+          const pz = ox;
+          const peak = [m[0], m[1] + 1.9, m[2]];
+          S.post(m[0], m[1], peak[1], m[2], 0.3, WOOD_R[2], WOOD_R[1]);
+          for (const sd of [-1, 1]) {
+            const foot = [m[0] + px * sd * 2.4, m[1] - 0.25, m[2] + pz * sd * 2.4];
+            S.beam(foot, [peak[0], peak[1] - 0.2, peak[2]], 0.28, 0.26, WOOD_R[3], WOOD_R[1]);
+          }
+          S.beam([m[0] - px * 2.6, m[1] - 0.28, m[2] - pz * 2.6], [m[0] + px * 2.6, m[1] - 0.28, m[2] + pz * 2.6], 0.34, 0.3, WOOD_R[2], WOOD_R[1]);
+        }
+        if (beamN % 4 === 2) S.bake(crow[beamN % 2], a[0] - ox * 0.9, y + 0.4, a[2] - oz * 0.9, Math.atan2(ox, oz) + (beamN % 3 - 1) * 0.5, 1);
+        beamN++;
+      }
+  });
+  // The stored harvest along the walls' tops, one cell back from the edge.
+  let storeN = 0;
+  for (let z = 3; z < D - 3; z++)
+    for (let x = 3; x < W - 3; x++) {
+      const i = z * W + x;
+      if (loft[i] !== 2 || hash3(x, 6, z, 999) > 0.07 || (x * 3 + z) % 3) continue;
+      let lo = Infinity;
+      let hi = 0;
+      for (let dz = -1; dz <= 1; dz++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const q = (z + dz) * W + x + dx;
+          if (ground[q]) continue;
+          lo = Math.min(lo, deck[q]);
+          hi = Math.max(hi, deck[q]);
+        }
+      if (hi - lo > 0.6) continue;
+      const wx = OX + x + 0.5;
+      const wz = OZ + z + 0.5;
+      const pick = storeN % 5;
+      if (pick === 0 || pick === 3) put(stooks[storeN % 2], wx, hi - 0.05, wz, storeN * 1.3, 0.8);
+      else if (pick === 1) put(sacks[storeN % 3], wx, hi - 0.05, wz, outward(x, z), 0.8);
+      else if (pick === 2) put(bales[storeN % 3], wx, hi - 0.05, wz, storeN * 0.9, 0.62);
+      else put(gourds[storeN % 3], wx, hi - 0.05, wz, outward(x, z), 0.9);
+      storeN++;
+    }
+
   /* ------------------------------ instanced props ------------------------------ */
   const lamplit = lamplitMaterial();
   const spot = new THREE.Vector3();
@@ -1617,12 +2350,15 @@ export function buildGrimthreshDen(world) {
   }
 
   /* ------------------------------ walls and floor ------------------------------ */
-  for (const geo of buildCladding(open, hall, H, pools)) {
+  const scenery = makeScenery(pools);
+  buildCladding(scenery, open, hall, deck, pools, loft);
+  for (const emit of dressing) emit(scenery);
+  for (const geo of scenery.finish()) {
     const mesh = new THREE.Mesh(geo, lamplit);
     mesh.name = 'grimthresh-walls';
     group.add(mesh);
   }
-  const laid = layFloor(open, hall, pools);
+  const laid = layFloor(ground, boarded, pools, deck, loft);
   group.add(laid.mesh);
 
   // Halos: a soft glow in the dusty air round every lantern and candle. One draw; no lights.
@@ -1771,6 +2507,7 @@ export function buildGrimthreshDen(world) {
      */
     update(dt, at = null, game = null) {
       if (!group.visible) return;
+      if (game?.sky) game.sky.denMood = MOOD;
       // The exit gate stands between a hunter who has just arrived and the camera behind them: it steps aside
       // while the camera is on its far side (as in the Drowned Fen).
       if (exitGate && game?.camera) exitGate.visible = game.camera.position.z < gateZ - 0.6;
@@ -1830,85 +2567,236 @@ function paintSheafMap(open, hall, floor) {
 
 /* ------------------------------- the gate in Hollin Fields ------------------------------- */
 
+const BARN_OUT = [0x5a2219, 0x7c3022, 0x963e2a, 0xac4e34];
+const FRAME_R = [0x4a321c, 0x6c4c2c, 0x8a6840, 0xa68656];
+const THATCH_R = [0x4e3c18, 0x6e5622, 0x8e722e, 0xaa8c3c, 0xc4a650, 0xd8be6c];
+
 /**
- * The burned tithe barn: a frame of charred oak posts and wall planks burned to ragged heights, a ridge beam fallen
- * across it, a few rafters standing like ribs and burned hay heaped inside, still smouldering. The doorway in its
- * front wall is left open: the rune gate stands in it. Model +z is out through the doorway; origin at the doorway.
+ * The burned tithe barn: a great timber-framed barn, its gable higher than the rune gate that stands in its
+ * doorway. The frame still stands: posts, tie beams, braces and rafters of oak, barn-red boards between them. The
+ * thatch sags along the ridge and has holes in it down to the rafters; the far corner, where the fire took, is
+ * burned to charred ribs and ragged wall stubs. A lantern burns either side of the door and the loft window over it
+ * is lit from within, under the hoist beam; crows sit along the ridge. Model +z is out through the doorway; origin
+ * at the doorway.
  */
 function buildBarnRuin() {
-  const L = 64;
-  const H = 30;
-  const T = 52;
+  const L = 68;
+  const H = 58;
+  const T = 58;
   const M = new VoxelModel(L, H, T);
-  const cx = L / 2;
-  const front = T - 3;
-  const back = 2;
-  const left = 2;
-  const right = L - 3;
+  const cx = 34;
+  const front = 51;
+  const back = 4;
+  const left = 4;
+  const right = 63;
   const door = 15;
-  const ruin = (x, z, base) => base - Math.round(vnoise(x * 0.18 + z * 0.18, 0, 941) * base * 0.75 + hash3(x, 0, z, 942) * 2);
-  const wallAt = (x, y, z, hgt, seed) => {
-    if (y >= hgt) return;
-    // Boards four fingers wide with a dark seam between: barn red still on the lowest of them, weathered oak
-    // above, and burned black toward the ragged top where embers still sit in the grain.
-    const along = x + z;
-    const board = Math.floor(along / 4);
-    const burn = y / Math.max(1, hgt) + (hash3(board, 0, 0, seed + 3) - 0.5) * 0.3;
-    const v = charred(x, y, z, seed, y > hgt - 3 ? 0.06 : 0.004);
-    if (typeof v === 'object') M.set(x, y, z, v.c, v.g);
-    else if (along % 4 === 0) M.set(x, y, z, CHAR_R[1]);
-    else if (burn > 0.84) M.set(x, y, z, ramp(CHAR_R, 2.6 + (hash3(board, y >> 3, 0, seed + 4) - 0.5) * 2.4));
-    else if (burn > 0.62) M.set(x, y, z, WOOD_R[(board + (y >> 3)) % 2]);
-    else if (y === 9 || y === 10) M.set(x, y, z, WOOD_R[3]);
-    else M.set(x, y, z, burn < 0.45 && board % 3 !== 1 ? BARN_RED[1 + ((hash3(board, y >> 3, 1, seed + 5) * 2.99) | 0)] : WOOD_R[1 + ((hash3(board, y >> 3, 2, seed + 6) * 2.99) | 0)]);
+  const EAVE = 23;
+  const span = front - back;
+  /** The roof's height over (x, z): pitched from the eaves to the ridge, the ridge sagging between the gables. */
+  const sag = (z) => Math.sin(Math.max(0, Math.min(1, (z - back) / span)) * Math.PI) * 4.2;
+  const roofY = (x, z) => {
+    const d = Math.abs(x + 0.5 - cx);
+    return 21 + (32.5 - d) * 0.9 - sag(z) * (1 - d / 32.5);
   };
+  /** How burned (0 sound, 1 gone): the fire took at the back corner on the right and ran up the roof. */
+  const burn = (x, y, z) => 1.3 - Math.hypot(x - right, (z - back - 6) * 0.9) / 30 + y * 0.004;
+  /** Whether thatch still lies on the roof at (x, z). */
+  const thatched = (x, z) => {
+    if (z < back - 2 || z > front + 4 || x < 1 || x > L - 2) return false;
+    const n = vnoise(x * 0.11, z * 0.11, 941);
+    if (burn(x, 30, z) + (n - 0.5) * 0.5 > 0.72) return false;
+    // Holes rotted through: one big one in the left slope, smaller ones elsewhere.
+    if (Math.hypot(x - (cx - 15), (z - 27) * 0.8) < 5.2 + (vnoise(x * 0.4, z * 0.4, 942) - 0.5) * 3) return false;
+    if (Math.hypot(x - (cx + 12), (z - 43) * 0.9) < 3.2 + (vnoise(x * 0.4, z * 0.4, 943) - 0.5) * 2) return false;
+    return n < 0.8;
+  };
+  const setC = (x, y, z, v) => {
+    if (typeof v === 'object') M.set(x, y, z, v.c, v.g);
+    else M.set(x, y, z, v);
+  };
+  /** Sound oak, or charred where the fire reached. */
+  const timber = (x, y, z, along, seed) => {
+    const b = burn(x, y, z);
+    if (b > 0.62) return charred(x, y, z, seed, b > 0.8 ? 0.05 : 0.012);
+    return FRAME_R[1 + ((hash3(along >> 3, seed, 1, 944) * 2.99) | 0)];
+  };
+  /** A wall board at (x, y, z): barn red, weathered bare in places, scorched and then charred toward the fire. */
+  const board = (x, y, z, along, seed) => {
+    const bd = Math.floor(along / 4);
+    const b = burn(x, y, z) + (hash3(bd, 0, 0, seed + 3) - 0.5) * 0.2;
+    if (b > 0.78) return charred(x, y, z, seed, 0.03);
+    if (along % 4 === 0) return b > 0.6 ? CHAR_R[1] : 0x30140e;
+    if (b > 0.6) return ramp(CHAR_R, 2.6 + (hash3(bd, y >> 3, 0, seed + 4) - 0.5) * 2.4);
+    if (y < 4) return BARN_OUT[0];
+    const bare = hash3(bd, 1, 0, seed + 5) > 0.74;
+    if (bare) return FRAME_R[(hash3(bd, y >> 4, 2, seed + 6) * 1.99) | 0];
+    return BARN_OUT[1 + ((hash3(bd, y >> 3, 1, seed + 5) * 2.99) | 0)];
+  };
+
   // Stone footings all round.
   for (let z = back; z <= front; z++)
     for (let x = left; x <= right; x++) {
-      const edge = x === left || x === right || z === back || z === front;
-      if (!edge) continue;
+      if (x !== left && x !== right && z !== back && z !== front) continue;
       if (z === front && Math.abs(x + 0.5 - cx) < door) continue;
-      for (let y = 0; y < 2; y++) M.set(x, y, z, J(hash3(x >> 1, y, z >> 1, 943) > 0.5 ? EARTH.stone : EARTH.stoneLo, x, y, z, 944));
+      for (let y = 0; y < 3; y++) M.set(x, y, z, hash3(x >> 2, y, z >> 2, 943) > 0.5 ? EARTH.stone : hash3(x >> 2, y, z >> 2, 945) > 0.5 ? EARTH.stoneHi : EARTH.stoneLo);
     }
-  // The walls: planks burned to ragged heights, the front wall highest beside the door.
+  // How high each wall still stands.
+  const topFront = (x) => Math.floor(roofY(x, front)) - 2;
+  const topBack = (x) => Math.min(Math.floor(roofY(x, back)) - 2, Math.round((x < cx ? 13 : 5) + vnoise(x * 0.16, 2, 946) * (x < cx ? 22 : 9)));
+  const topSide = (x, z) => (x === left ? EAVE - (vnoise(z * 0.2, 3, 947) > 0.74 ? 4 : 0) : z > 31 ? EAVE : Math.round(3 + vnoise(z * 0.22, 4, 948) * 3 + Math.max(0, z - 27) * 4.5));
   for (let x = left; x <= right; x++) {
-    const nearDoor = Math.abs(x + 0.5 - cx) - door;
-    if (nearDoor >= 0) for (let y = 2; y < H; y++) wallAt(x, y, front, ruin(x, front, nearDoor < 6 ? 26 : 18), 945);
-    for (let y = 2; y < H; y++) wallAt(x, y, back, ruin(x, back, 14), 946);
+    const dx = Math.abs(x + 0.5 - cx);
+    for (let y = 3; y < topFront(x); y++) {
+      if (dx < door && y < 31) continue;
+      // The loft window.
+      if (dx < 4 && y >= 36 && y <= 43) continue;
+      // Boards gone from the gable on the burned side: gaps of dark.
+      if (x > cx + 8 && y > 27 && hash3(Math.floor(x / 4), 5, 0, 949) > 0.7 && hash3(Math.floor(x / 4), y >> 3, 1, 949) > 0.35) continue;
+      setC(x, y, front, board(x, y, front, x, 945));
+    }
+    for (let y = 3; y < topBack(x); y++) setC(x, y, back, board(x, y, back, x, 946));
   }
   for (let z = back; z <= front; z++)
-    for (const x of [left, right]) for (let y = 2; y < H; y++) wallAt(x, y, z, ruin(x, z, 16 - (z < 20 ? 6 : 0)), 947);
-  // The corner posts and the door posts stand tallest.
-  for (const [px, pz, ph] of [[left, back, 22], [right, back, 18], [left, front, 26], [right, front, 24], [cx - door - 1, front, 29], [cx + door, front, 28], [left, 26, 24], [right, 26, 20]])
-    for (let y = 0; y < ph; y++)
-      for (let dz = -1; dz <= 1; dz++)
-        for (let dx = -1; dx <= 1; dx++) {
-          // Sound oak at the foot, charred above.
-          const v = y < ph * 0.6 - (dx + dz) * 2 ? oak(px + dx, y, pz + dz, 948) : charred(px + dx, y, pz + dz, 948, 0.015);
-          if (typeof v === 'object') M.set(px + dx, y, pz + dz, v.c, v.g);
-          else M.set(px + dx, y, pz + dz, v);
-        }
-  // A lintel beam over the door, burned through and hanging down on one side.
-  tubeM(M, line([cx - door - 1, 28, front], [cx + 4, 27, front], 30), 1.2, (t, d, x, y, z) => charred(x, y, z, 949, 0.03));
-  tubeM(M, line([cx + 4, 27, front], [cx + 9, 17, front + 1], 20), 1.1, (t, d, x, y, z) => charred(x, y, z, 950, 0.05));
-  // Rafters standing like ribs, and the ridge beam fallen across inside.
-  for (const z of [12, 22, 34]) {
-    tubeM(M, line([left, 16, z], [cx, 29, z], 30), 1, (t, d, x, y, zz) => (t > 0.7 && z === 22 ? null : charred(x, y, zz, 951, 0.02)));
-    if (z !== 34) tubeM(M, line([right, 14, z], [cx + 6, 25, z], 24), 1, (t, d, x, y, zz) => charred(x, y, zz, 952, 0.02));
+    for (const x of [left, right]) for (let y = 3; y < topSide(x, z); y++) setC(x, y, z, board(x, y, z, z, 947));
+
+  // The frame. Posts: the corners, the door posts and one under every tie beam.
+  const FRAMES = [12, 20, 28, 36, 44];
+  const post = (px, pz, top, seed) => {
+    for (let y = 0; y < top; y++)
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) setC(px + dx, y, pz + dz, timber(px + dx, y, pz + dz, y, seed));
+  };
+  post(left, front, EAVE + 1, 951);
+  post(right, front, EAVE + 1, 952);
+  post(left, back, Math.min(EAVE + 1, topBack(left) + 6), 953);
+  post(right, back, 9, 954);
+  post(cx - door - 1, front, 33, 955);
+  post(cx + door, front, 33, 956);
+  for (const z of FRAMES) {
+    post(left, z, EAVE + 1, 957 + z);
+    post(right, z, z > 31 ? EAVE + 1 : Math.max(5, topSide(right, z) + 4), 958 + z);
   }
-  tubeM(M, line([cx - 18, 2, 8], [cx + 14, 13, 38], 60), 1.6, (t, d, x, y, z) => charred(x, y, z, 953, 0.03));
-  // Burned hay heaped inside, smouldering, and ash.
+  // On the front: the lintel over the door, the tie beam at the eaves, a collar higher up and braces between.
+  for (let x = left; x <= right; x++) {
+    const dx = Math.abs(x + 0.5 - cx);
+    for (let dz = 0; dz <= 1; dz++) {
+      if (dx < door + 2) for (let y = 31; y <= 33; y++) setC(x, y, front + dz, timber(x, y, front, x, 959));
+      else for (let y = EAVE; y <= EAVE + 1; y++) setC(x, y, front + dz, timber(x, y, front, x, 960));
+      if (dx < 11) for (let y = 44; y <= 45; y++) if (y < topFront(x) + 1) setC(x, y, front + dz, timber(x, y, front, x, 961));
+    }
+  }
+  // King post, and a brace from each door post's head out to the eaves post.
+  for (let y = 46; y < topFront(cx); y++) for (const x of [cx - 1, cx]) setC(x, y, front + 1, timber(x, y, front, y, 962));
+  for (const sd of [-1, 1])
+    for (let k = 0; k <= 12; k++) {
+      const x = Math.round(cx - 0.5 + sd * (door + 2 + k));
+      const y = 21 - Math.round(k * 0.9);
+      for (let dy = 0; dy < 2; dy++) setC(x, y + dy, front + 1, timber(x, y, front, k, 963));
+    }
+  // The gable's own rafters, proud of the boards, and the barge boards under the thatch's edge.
+  for (let x = 2; x <= L - 3; x++) {
+    const y = Math.floor(roofY(x, front)) - 2;
+    for (let dy = 0; dy < 2; dy++) setC(x, y + dy, front + 1, timber(x, y, front, x, 964));
+  }
+
+  // The loft window: an oak frame, lit from within, one shutter hanging by a hinge; the hoist beam over it.
+  for (let x = cx - 5; x <= cx + 4; x++)
+    for (let y = 35; y <= 44; y++) {
+      const edge = x === cx - 5 || x === cx + 4 || y === 35 || y === 44;
+      if (edge) M.set(x, y, front + 1, FRAME_R[2 + ((x + y) & 1)]);
+      else if (x === cx - 1 || x === cx || y === 40) M.set(x, y, front, FRAME_R[0]);
+      else M.set(x, y, front - 1, y > 41 ? C.flameCore : y > 38 ? C.flameHi : C.flame, true);
+    }
+  for (let x = cx - 10; x <= cx - 6; x++) for (let y = 34; y <= 42; y++) M.set(x, y - (cx - 6 - x > 2 ? 1 : 0), front + 1, y === 36 || y === 41 ? IRON_R[2] : BARN_OUT[2 + (x & 1)]);
+  for (let z = front - 2; z <= front + 5; z++) for (const x of [cx - 1, cx]) for (let y = 46; y <= 47; y++) M.set(x, y, z, FRAME_R[1 + (z & 1)]);
+  for (let y = 43; y < 46; y++) M.set(cx, y, front + 5, C.twine);
+  M.set(cx, 42, front + 5, IRON_R[3]);
+  M.set(cx - 1, 42, front + 5, IRON_R[3]);
+  M.set(cx - 1, 43, front + 5, IRON_R[2]);
+  // A lantern on an iron bracket either side of the door.
+  for (const sd of [-1, 1]) {
+    const x = Math.round(cx - 0.5 + sd * 23);
+    for (let k = 0; k < 5; k++) M.set(x, 22, front + 1 + k, IRON_R[1]);
+    M.set(x, 21, front + 1, IRON_R[1]);
+    M.set(x, 20, front + 1, IRON_R[1]);
+    lanternAt(M, x, 22, front + 4);
+  }
+
+  // Tie beams across the barn and the rafters on them, a ridge beam and a purlin each side.
+  for (const z of FRAMES)
+    for (let x = left; x <= right; x++) {
+      if (burn(x, EAVE, z) > 0.95 && hash3(x >> 2, z, 0, 965) > 0.3) continue;
+      for (let dz = 0; dz < 2; dz++) for (let y = EAVE; y <= EAVE + 1; y++) setC(x, y, z + dz, timber(x, y, z, x, 966));
+    }
+  for (const z of [back, ...FRAMES, front - 2])
+    for (let x = 2; x <= L - 3; x++) {
+      const y = Math.floor(roofY(x, z)) - 2;
+      const b = burn(x, y, z);
+      // Burned through part way up: a rib standing, then nothing.
+      if (b > 0.9 && hash3(x >> 3, z, 1, 967) > 0.45) continue;
+      if (z === back && y > topBack(Math.max(left, Math.min(right, x))) + 8) continue;
+      for (let dz = 0; dz < 2; dz++) for (let dy = -1; dy <= 0; dy++) setC(x, y + dy, z + dz, timber(x, y, z, x, 968));
+    }
+  for (let z = back; z <= front + 2; z++) {
+    for (const x of [cx - 1, cx]) {
+      const y = Math.floor(roofY(x, z)) - 2;
+      if (burn(x, y, z) < 0.86) for (let dy = -1; dy <= 0; dy++) setC(x, y + dy, z, timber(x, y, z, z, 969));
+    }
+    for (const x of [cx - 17, cx + 16]) {
+      const y = Math.floor(roofY(x, z)) - 3;
+      if (burn(x, y, z) < 0.92) setC(x, y, z, timber(x, y, z, z, 970));
+    }
+  }
+  // The thatch: courses of reed with a shadow under each, weathered grey-green toward the eaves, scorched round the
+  // holes; a ridge roll bound with hazel on top.
+  for (let z = back - 2; z <= front + 4; z++)
+    for (let x = 1; x <= L - 2; x++) {
+      if (!thatched(x, z)) continue;
+      const d = Math.abs(x + 0.5 - cx);
+      const y = Math.floor(roofY(x, z));
+      const course = Math.floor((32.5 - d) / 3.4);
+      const low = (32.5 - d) % 3.4 < 1;
+      const edge = !thatched(x - 2, z) || !thatched(x + 2, z) || !thatched(x, z - 2) || !thatched(x, z + 2);
+      const scorched = edge && burn(x, y, z) > 0.4;
+      let col;
+      if (scorched) col = hash3(x, 1, z, 971) > 0.9 ? { c: C.ember, g: true } : CHAR_R[2 + ((x + z) & 1)];
+      else if (edge) col = THATCH_R[0];
+      else if (low) col = THATCH_R[1];
+      else if (d > 22 && hash3(x >> 2, 2, z >> 3, 972) > 0.6) col = (z >> 2) & 1 ? 0x6e6e3a : 0x5a6234;
+      else col = THATCH_R[2 + ((course + (hash3(course, 3, z >> 3, 973) > 0.6 ? 1 : 0)) % 3) + (d < 8 ? 1 : 0)];
+      setC(x, y, z, col);
+      M.set(x, y - 1, z, THATCH_R[1]);
+      if (d < 2.6) {
+        const tie = (z + 200) % 6 === 0;
+        M.set(x, y + 1, z, tie ? FRAME_R[0] : THATCH_R[4 + ((z >> 1) & 1)]);
+        if (d < 1.2) M.set(x, y + 2, z, tie ? FRAME_R[0] : THATCH_R[5]);
+      }
+    }
+  // Crows along the ridge, and one on the hoist.
+  for (const [z, dir, sd] of [[45, 1, 0], [38, -1, 1], [30, 1, -1]]) crowAt(M, cx + sd, Math.floor(roofY(cx, z)) + 3, z, 974 + z, dir);
+  crowAt(M, cx, 48, front + 3, 975, 1);
+
+  // Inside: ash on the floor and burned hay heaped where the roof came down, still smouldering; the loft floor
+  // still boarded over the front bay, with the year's sheaves on it.
   for (let z = back + 1; z < front; z++)
     for (let x = left + 1; x < right; x++) {
       const v = vnoise(x * 0.15, z * 0.15, 954);
-      const hgt = v > 0.5 ? Math.round((v - 0.5) * 12) : 0;
-      M.set(x, 0, z, J(hash3(x, 0, z, 955) > 0.5 ? C.ash : 0x4a443e, x, 0, z, 956, 0.05));
+      const b = burn(x, 0, z);
+      // (Not where the cart lies.)
+      const hgt = v > 0.5 && b > 0.35 && !(x > 42 && z > 12 && z < 31) ? Math.round((v - 0.5) * 12) : 0;
+      M.set(x, 0, z, b > 0.5 ? ((x >> 1) + (z >> 1)) & 1 ? C.ash : 0x4a443e : WOOD_R[1 + ((x >> 2) & 1)]);
       for (let y = 1; y <= hgt; y++) {
         const e = hash3(x, y, z, 957);
-        if (y === hgt && e > 0.93) M.set(x, y, z, C.ember, true);
+        if (y === hgt && e > 0.9) M.set(x, y, z, C.ember, true);
         else M.set(x, y, z, y === hgt && e > 0.5 ? C.ashHi : e > 0.6 ? C.strawLo : C.char);
       }
+      if (z > 36) M.set(x, EAVE + 2, z, WOOD_R[1 + ((x >> 2) % 3)]);
     }
+  for (let k = 0; k < 7; k++) {
+    const x = left + 6 + k * 8;
+    tubeM(M, line([x, EAVE + 3, 40], [x + 1, EAVE + 11, 44], 10), 2.3, (t, d, xx, y, z) => (t > 0.7 ? C.grain : Math.abs(t - 0.4) < 0.08 ? C.twine : strawCol(xx + z, y, 958)));
+  }
+  // The ridge beam of the burned bays, fallen across the floor.
+  tubeM(M, line([left + 6, 2, 10], [cx + 6, 13, 34], 50), 1.5, (t, d, x, y, z) => charred(x, y, z, 953, 0.04));
   // The broken floor inside the door, falling away into the dark under the barn: the way down.
   for (let z = front - 14; z < front - 1; z++)
     for (let x = cx - 9; x < cx + 9; x++) {
@@ -1919,7 +2807,113 @@ function buildBarnRuin() {
   return bundle([[M, 0.25, cx, 0, front + 3.5]]);
 }
 
-/** A scarecrow on its pole at the field's edge, arms out, a crow on its hat: a hint of what waits below. */
+/**
+ * A tithe cart tipped back on its tail in the barn's burned bay, its shafts in the air over the wall stub, one
+ * wheel still on its axle and the load slid out behind it. Model +x is the way the shafts point.
+ */
+function buildBrokenCart() {
+  const L = 46;
+  const H = 34;
+  const T = 30;
+  const M = new VoxelModel(L, H, T);
+  const zc = 14;
+  const th = 0.5;
+  const cs = Math.cos(th);
+  const sn = Math.sin(th);
+  /** Bed coordinates (u along the bed from its tail, v up off it) to the model's. */
+  const P = (u, v) => [3 + u * cs - v * sn, 1.5 + u * sn + v * cs];
+  const put = (u, v, z, c, glow = false) => {
+    for (const du of [0, 0.5]) for (const dv of [0, 0.5]) {
+      const [x, y] = P(u + du, v + dv);
+      if (y >= 0) M.set(x, y, z, c, glow);
+    }
+  };
+  // The bed and its stake sides, one side stove in and scorched.
+  for (let u = 0; u < 24; u++)
+    for (let z = zc - 6; z <= zc + 6; z++) {
+      put(u, 0, z, FRAME_R[1 + (((z + 30) >> 1) % 3)]);
+      if (Math.abs(z - zc) === 6) {
+        const gone = z > zc && u > 6 && u < 15;
+        if (!gone) put(u, 5, z, z > zc ? CHAR_R[3] : MUSTARD);
+        if (u % 5 === 2) for (let v = 1; v <= (gone ? 2 : 5); v++) put(u, v, z, gone ? CHAR_R[2] : FRAME_R[2]);
+        if (!gone) for (let v = 1; v <= 4; v++) put(u, v, z, BARN_OUT[1 + ((u >> 2) & 1) + (v === 3 ? 1 : 0)]);
+      }
+    }
+  for (let z = zc - 6; z <= zc + 6; z++) for (let v = 1; v <= 4; v++) put(23, v, z, BARN_OUT[1 + (v & 1)]);
+  // The shafts, up in the air.
+  for (let u = 24; u < 42; u++) for (const sz of [zc - 4, zc + 4]) {
+    put(u, 0, sz, FRAME_R[3]);
+    put(u, -1, sz, FRAME_R[1]);
+  }
+  for (let z = zc - 4; z <= zc + 4; z++) put(40, 0, z, FRAME_R[2]);
+  // The wheel still on its axle: an iron tyre, a wooden rim, eight spokes and a hub.
+  const [ax, ay] = P(11, -2);
+  for (const wz of [zc - 8]) {
+    for (let y = 0; y <= ay + 8; y++)
+      for (let x = Math.floor(ax - 8); x <= ax + 8; x++) {
+        const d = Math.hypot(x + 0.5 - ax, y + 0.5 - ay);
+        const a = Math.atan2(y + 0.5 - ay, x + 0.5 - ax);
+        if (d > 7.2) continue;
+        if (d > 6.2) M.set(x, y, wz, IRON_R[1 + (Math.floor(a * 3) & 1)]);
+        else if (d > 5) M.set(x, y, wz, FRAME_R[2 + (Math.floor(a * 2.5) & 1)]);
+        else if (d < 1.8) M.set(x, y, wz, d < 1 ? IRON_R[3] : WOOD_R[1]);
+        else if (Math.abs(((a / (Math.PI * 2)) * 8 + 80) % 1 - 0.5) > 0.38) M.set(x, y, wz, FRAME_R[3]);
+      }
+  }
+  for (let z = zc - 8; z <= zc + 7; z++) M.set(ax, ay, z, WOOD_R[1]);
+  // The other wheel, off and flat on the ground beside it, half its spokes burned out.
+  for (let z = zc + 8; z < T; z++)
+    for (let x = 14; x < 30; x++) {
+      const d = Math.hypot(x + 0.5 - 22, z + 0.5 - (zc + 15));
+      const a = Math.atan2(z - (zc + 15), x - 22);
+      if (d > 7.2 || z >= T) continue;
+      if (d > 6.2) M.set(x, 0, z, IRON_R[1 + (Math.floor(a * 3) & 1)]);
+      else if (d > 5) M.set(x, 0, z, a > 0.4 ? CHAR_R[3] : WOOD_R[2]);
+      else if (d < 1.8) M.box(x, 0, z, x + 1, 2, z + 1, WOOD_R[1]);
+      else if (a < 0.4 && Math.abs(((a / (Math.PI * 2)) * 8 + 80) % 1 - 0.5) > 0.38) M.set(x, 0, z, WOOD_R[3]);
+    }
+  // The load slid out over the tail: sheaves, a sack, a gourd.
+  for (let k = 0; k < 4; k++) tubeM(M, line([1 + k, 1.5, zc - 5 + k * 3], [13 - k, 3 + (k & 1) * 2, zc - 4 + k * 3], 14), 1.7, (t, d, x, y, z) => (t < 0.24 ? (hash3(x, y, z, 831) > 0.5 ? C.grainHi : C.grain) : Math.abs(t - 0.6) < 0.06 ? C.twine : strawCol(y + z, x, 833 + k)));
+  sackAt(M, 3, 0, zc + 9, 2.8, 7, true);
+  gourdAt(M, 6, 0, zc - 10, 2.6, G_ORANGE);
+  return bundle([[M, 0.15, 20, 0, zc]]);
+}
+
+/**
+ * A patch of the reaped field: rows of stubble, cut sheaves left lying on it and, on some, a small shock of three
+ * leaned together. Low enough to walk through, as stubble is.
+ */
+function buildStubble(seed) {
+  const L = 30;
+  const M = new VoxelModel(L, 10, L);
+  const STUB = [0x9a8038, 0xb89a48, 0xd0b45c];
+  for (let z = 1; z < L; z += 4)
+    for (let x = 0; x < L; ) {
+      const run = 2 + Math.round(hash3(x, seed, z, 981) * 4);
+      const gap = hash3(x, seed, z, 982) > 0.62;
+      const tall = hash3(x, seed, z, 983) > 0.6;
+      if (!gap) M.box(x, 0, z, Math.min(L, x + run), tall ? 2 : 1, z + 1, STUB[(hash3(x, seed, z, 984) * 2.99) | 0]);
+      x += run + (gap ? 1 : 0);
+    }
+  const sheaf = (a, b, r) => tubeM(M, line(a, b, 14), r, (t, d, x, y, z) => (t > 0.7 ? (hash3(x, y, z, 985) > 0.5 ? C.grainHi : C.grain) : Math.abs(t - 0.42) < 0.07 ? C.twine : strawCol(x + z, y, 986)));
+  if (seed % 3 === 0) {
+    for (let k = 0; k < 3; k++) {
+      const a = (k / 3) * Math.PI * 2 + seed;
+      sheaf([15 + Math.cos(a) * 4, 0.5, 15 + Math.sin(a) * 4], [15 + Math.cos(a) * 0.8, 8, 15 + Math.sin(a) * 0.8], 1.7);
+    }
+  } else {
+    const a = seed * 1.7;
+    sheaf([15 - Math.cos(a) * 6, 1.2, 15 - Math.sin(a) * 6], [15 + Math.cos(a) * 6, 1.2, 15 + Math.sin(a) * 6], 1.7);
+    if (seed % 2) sheaf([8 + Math.sin(a) * 5, 1.2, 22 - Math.cos(a) * 5], [8 - Math.sin(a) * 5, 1.2, 22 + Math.cos(a) * 5], 1.5);
+  }
+  return bundle([[M, 0.12, L / 2, 0, L / 2]]);
+}
+
+/**
+ * A scarecrow on its pole at the field's edge, arms out, a crow on its hat: a hint of what waits below. It wears
+ * what the Strawlings wear: a red coat gone to rags, patched in mustard and sackcloth, a scarf, a pale sack head
+ * with button eyes and a stitched grin, bright straw at cuff, collar and hem.
+ */
 function buildScarecrow() {
   const L = 34;
   const H = 48;
@@ -1927,10 +2921,11 @@ function buildScarecrow() {
   const M = new VoxelModel(L, H, T);
   const zc = T / 2;
   const cx = L / 2;
+  const RED = BARN_OUT;
   // The pole and the cross-bar, lashed with twine where they meet.
-  M.box(cx - 1, 0, zc - 1, cx + 1, 40, zc + 1, (x, y, z) => oak(x, y, z, 961));
-  M.box(2, 27, zc - 1, L - 2, 29, zc + 1, (x, y, z) => (Math.abs(x - cx) < 2 ? C.twine : oak(y, x, z, 962)));
-  // A canvas coat, hanging in pleats, patched, a rope round the waist, the hem in rags.
+  M.box(cx - 1, 0, zc - 1, cx + 1, 40, zc + 1, (x, y) => FRAME_R[1 + ((y >> 3) & 1)]);
+  M.box(2, 27, zc - 1, L - 2, 29, zc + 1, (x) => (Math.abs(x - cx) < 2 ? C.twine : FRAME_R[1 + ((x >> 3) & 1)]));
+  // The coat, hanging in pleats, a rope round the waist, the hem in rags.
   for (let y = 12; y < 31; y++) {
     const flare = y < 22 ? (22 - y) * 0.22 : 0;
     const hw = 5 + flare;
@@ -1939,8 +2934,18 @@ function buildScarecrow() {
         const rag = y < 15 && hash3(x, 0, z, 963) > 0.5 + (y - 12) * 0.15;
         if (rag) continue;
         const pleat = (x + 40) % 3 === 0;
-        const patch = x > cx + 1 && x < cx + 5 && y > 22 && y < 27 && z === zc + 2;
-        M.set(x, y, z, y === 21 ? C.twine : patch ? C.patch : pleat ? C.coatLo : y > 27 ? C.coatMid : C.coat);
+        const front = z === zc + 2;
+        const patch = front && x > cx + 1 && x < cx + 5 && y > 22 && y < 27;
+        const patch2 = front && x >= cx - 5 && x < cx - 2 && y > 15 && y < 19;
+        const lapel = front && y > 25 && Math.abs(x + 0.5 - cx) < (y - 25) * 0.7;
+        const button = front && (x === cx || x === cx - 1) && (y === 18 || y === 24) && x === cx;
+        let col = pleat ? RED[0] : y > 26 ? RED[3] : y < 16 ? RED[1] : RED[2];
+        if (y === 21 || y === 20) col = y === 21 ? C.twine : C.twineLo;
+        else if (patch) col = (x + y) & 1 ? MUSTARD : 0xa88428;
+        else if (patch2) col = SACK_R[4];
+        else if (lapel) col = SACK_R[3];
+        else if (button) col = C.button;
+        M.set(x, y, z, col);
       }
   }
   // Sleeves along the bar, straw bursting from the cuffs and hanging from the hem.
@@ -1949,41 +2954,47 @@ function buildScarecrow() {
     if (d < 5) continue;
     for (let dy = -2; dy <= 1; dy++) for (let dz = -2; dz <= 1; dz++) {
       if (d > 12) {
-        if (hash3(x, dy, dz, 964) > 0.35) M.set(x, 28 + dy - (d > 13 ? 1 : 0), zc + dz, STRAW_R[2 + ((hash3(x, dy, dz, 965) * 3.99) | 0)]);
-      } else M.set(x, 28 + dy, zc + dz, d > 11 ? C.twine : dy === -2 ? C.coatLo : C.coatMid);
+        if (hash3(x, dy, dz, 964) > 0.3) M.set(x, 28 + dy - (d > 13 ? 1 : 0), zc + dz, STRAW_R[3 + ((hash3(x, dy, dz, 965) * 2.99) | 0)]);
+      } else M.set(x, 28 + dy, zc + dz, d > 11 ? C.twine : dy === -2 ? RED[0] : dy === 1 ? RED[3] : RED[2]);
     }
   }
   for (let x = cx - 5; x <= cx + 4; x++) for (let z = zc - 2; z <= zc + 1; z++) {
     const len = 2 + Math.round(hash3(x, 1, z, 966) * 4);
-    for (let y = 0; y < len; y++) M.set(x, 12 - y, z, STRAW_R[1 + ((hash3(x, y >> 1, z, 967) * 3.99) | 0)]);
+    for (let y = 0; y < len; y++) M.set(x, 12 - y, z, STRAW_R[2 + ((hash3(x, y >> 1, z, 967) * 3.99) | 0)]);
   }
-  // A sack head tied at the neck, button eyes and a stitched grin, under a crooked hat with a crow on it.
-  M.ellipsoid(cx, 35, zc, 4.4, 4.6, 4, (x, y, z) => {
-    if (y < 32) return C.twine;
+  // A mustard scarf, its ends down the front.
+  M.box(cx - 4, 30, zc - 3, cx + 4, 32, zc + 4, (x) => ((x + 40) % 3 === 0 ? 0xa88428 : MUSTARD));
+  M.box(cx - 3, 24, zc + 3, cx - 1, 30, zc + 4, (x, y) => (y === 24 ? C.grainHi : (y & 1) ? MUSTARD : 0xa88428));
+  // A pale sack head tied at the neck, button eyes and a stitched grin, under a crooked hat with a crow on it.
+  M.ellipsoid(cx, 35.5, zc, 4.6, 4.8, 4.2, (x, y, z) => {
     if (z >= zc + 2) {
-      if (y === 36 && (x === cx - 2 || x === cx + 1)) return C.button;
-      if (y === 33 && Math.abs(x + 0.5 - cx) < 3) return (x & 1) ? SACK_R[0] : C.sackLo;
+      if ((y === 37 || y === 36) && (x === cx - 3 || x === cx - 2 || x === cx + 1 || x === cx + 2)) return y === 37 && (x === cx - 3 || x === cx + 2) ? C.buttonLo : 0x1a1210;
+      if (y === 33 && Math.abs(x + 0.5 - cx) < 3.6) return (x & 1) ? C.stitch : 0x1a1210;
+      if (y === 34 && Math.abs(Math.abs(x + 0.5 - cx) - 3) < 0.6) return C.stitch;
     }
-    return SACK_R[2 + ((hash3(x >> 1, y >> 1, z >> 1, 968) * 2.99) | 0)];
+    return SACK_R[3 + ((hash3(x >> 1, y >> 1, z >> 1, 968) * 2.99) | 0)];
   });
   for (let z = zc - 7; z <= zc + 6; z++) for (let x = cx - 7; x <= cx + 6; x++) {
     const d = Math.hypot(x + 0.5 - cx, z + 0.5 - zc);
-    if (d < 7) M.set(x, d > 5 ? 38 : 39, z, d > 6 ? C.hatLo : C.hat);
+    if (d < 7) M.set(x, d > 5 ? 39 : 40, z, d > 6 ? 0x2c2018 : d > 5 ? 0x3e2e22 : 0x4a382a);
   }
-  for (let y = 40; y < 46; y++) {
-    const r = 3.2 - (y - 40) * 0.45;
-    const lean = Math.round((y - 40) * 0.5);
+  for (let y = 41; y < 47; y++) {
+    const r = 3.4 - (y - 41) * 0.45;
+    const lean = Math.round((y - 41) * 0.5);
     for (let z = zc - 4; z <= zc + 3; z++) for (let x = cx - 4; x <= cx + 6; x++)
-      if (Math.hypot(x + 0.5 - cx - lean, z + 0.5 - zc) < r) M.set(x, y, z, y === 40 ? C.patch : C.hat);
+      if (Math.hypot(x + 0.5 - cx - lean, z + 0.5 - zc) < r) M.set(x, y, z, y === 41 ? RED[2] : y === 42 ? MUSTARD : (x + y) & 1 ? 0x4a382a : 0x3e2e22);
   }
-  crowAt(M, cx - 5, 39, zc, 965);
+  for (let k = 0; k < 3; k++) M.set(cx + 3 + k, 41 + k, zc + 2, C.grainHi);
+  crowAt(M, cx - 5, 40, zc, 965);
   return bundle([[M, 0.14, cx, 0, zc]]);
 }
 
 /**
- * The rune gate in Hollin Fields: it stands in the burned doorway of the old tithe barn north of the Farm Road,
- * between Hollin Farm and Marrow Farm, facing the lane up from the road. Burned hay and bales lie in the yard, a
- * scarecrow stands at the field's edge with a crow on its hat, and an overturned hay cart lies by the barn wall.
+ * The rune gate in Hollin Fields: it stands in the doorway of the old tithe barn north of the Farm Road, between
+ * Hollin Farm and Marrow Farm, facing the lane up from the road. The barn's frame and half its thatch still stand,
+ * a lantern either side of the door and a light in the loft; the reaped field runs up to it in rows of stubble and
+ * cut sheaves either side of the lane. Burned bales lie in the yard, a scarecrow stands at the field's edge with a
+ * crow on its hat, and a tithe cart lies tipped on its tail in the burned bay.
  */
 export function placeTitheBarn(world) {
   const g = V.outer.gate;
@@ -2009,6 +3020,9 @@ export function placeTitheBarn(world) {
     const p = at(12.5, s);
     world.circle(p.x, p.z, 0.55);
   }
+  // The cart, inside the walls (nothing walks there) in the bay the fire opened, on the barn's own floor.
+  const cart = at(8.4, 4.4);
+  world.putAt(buildBrokenCart(), cart.x, cart.z, g.yaw, 1, { y: world.heightAt(barn.x, barn.z) });
   // Out in the yard: an overturned stack of bales by the wall, a stook, and the scarecrow at the field's edge.
   const bale = at(-1.5, 10.5);
   world.putAt(buildBaleStack(4), bale.x, bale.z, g.yaw + 0.3, 1);
@@ -2024,6 +3038,15 @@ export function placeTitheBarn(world) {
   world.circle(crow.x, crow.z, 0.4);
   const gourd = at(-7.5, 10.2);
   world.putAt(buildGourds(2), gourd.x, gourd.z, g.yaw + 0.4, 0.9);
+  // The reaped field: stubble in rows either side of the lane, running up to the barn. Nothing in it blocks: it is
+  // shin-high, and it keeps off the gate's clear ground and the lane.
+  const stubble = [0, 1, 2, 3, 4, 5].map((k) => buildStubble(k));
+  for (let row = 0; row < 4; row++)
+    for (const side of [-9.2, -5.6, 5.6, 9.2]) {
+      const k = row * 4 + (side > 0 ? 2 : 0) + (Math.abs(side) > 6 ? 1 : 0);
+      const p = at(-3.4 - row * 3.6 + (hash3(k, 1, 1, 987) - 0.5) * 0.5, side + (hash3(k, 2, 1, 987) - 0.5) * 0.5);
+      world.putAt(stubble[(k * 5 + row) % 6], p.x, p.z, g.yaw + (k % 2) * Math.PI, 1);
+    }
   world.lightSpots.push({ x: g.x + fx * 2, y: world.heightAt(g.x, g.z) + 2.4, z: g.z + fz * 2, color: 0xff8a3a });
   const inside = at(4, 0);
   world.lightSpots.push({ x: inside.x, y: world.heightAt(inside.x, inside.z) + 1.2, z: inside.z, color: 0xff5a1a });

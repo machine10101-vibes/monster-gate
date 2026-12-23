@@ -132,3 +132,142 @@ The den adds two canvas textures made at build (540x1080 floor, 180x360 light).
 - The barn ruin outside is better but still mostly a dark shape; it was only a small part of this pass.
 - Dead corn is still lacy up close.
 - The altar was not re-sculpted and I have no good picture of it.
+
+---
+
+# Round 2
+
+Branch `worktree-agent-a6df2fa9a41f4d746`, started from `892d9507` (the worktree was behind it; `git merge --no-edit
+892d9507` fast-forwarded). Files touched: `src/world/grimthreshDen.js`, `src/entities/grimthreshModel.js`,
+`tests/sheaf-art.test.js`, this log and the harness under `agent-logs/sheaf-art/`. Nothing in `src/data`, `server/`,
+the AI files, `fx.js`, `monsters.js` or the sky was edited.
+
+## What changed
+
+The way down and the threshing floors (weak spots 1, 2, 5)
+- The den sets `game.sky.denMood` every frame it is shown: a warm lantern light (hemisphere 0.78, a low warm sun
+  0.5, brown fog from 22 to 84). Noon and midnight now look almost the same inside. No light was added.
+- The wall tops within eleven strides of the open floor are drawn as a barn loft seen from above instead of black
+  basalt: the floor mesh gained a level deck per bay (4 by 6 strides) painted with tie beams, purlins, loft boards,
+  thatch, loose hay, cobwebbed dark bays and a wall plate, plus the short steps between bays. On it: tie beams
+  with king posts, hanging sheaves, loft crows, stooks, sacks, bales and gourds.
+- Strings of harvest lanterns hang across the way (one about every fourteen strides) and across each threshing
+  floor. They are opaque boxes in the walls' mesh; each adds a pool of painted light and a candidate torch spot.
+- The way's floor is brighter, with a trodden trail, cart ruts and more straw. The granary frames have a thatch cap.
+- Dead corn is rebuilt in bigger voxels as bound shocks and tight stands: 1,918 to 2,336 triangles a clump where
+  it was 3,932 to 4,992, and it reads as full bundles, not lace.
+
+The harvest hall (weak spot 4)
+- The altar is re-sculpted and stands in front of the far wall (it was mostly buried in it): a wicker sun-wheel
+  thirteen metres across before a lit copper sunburst, ringed with sheaves, a tithe banner either side, corn
+  dollies, a dais, an oak board under a red cloth, a carved lit gourd, gourds, loaves, apples, cobs, sheaves,
+  twelve candles and two candle-trees. 23,866 triangles where the old one was 31,606.
+- A loft gallery runs round the far half of the hall wall: boards on joists and braces, a rail, a lantern under
+  every joist, tithe banners and drying sheaves. All merged into the walls' mesh.
+- The effigy pit and the feet of the four posts are no longer hidden. They were closed cells, so the terrain drew
+  a twelve metre basalt pillar on each (one stood right in front of the altar). They are now drawn at floor level.
+  ONLY THE DRAWING CHANGED: `H`, `heightAt`, `walkable` and every collider are as before (see `colliders.mjs`).
+- The posts show sound oak between the burns.
+
+The tithe barn outside (weak spot 3)
+- Rebuilt as a standing barn 12.5 m to the ridge (the old ruin was 7.5 m): stone footing, oak frame, barn-red
+  boards, a sagging thatch with holes down to the rafters, the far right corner burned to ribs, a lit loft window
+  under a hoist beam, a lantern either side of the door, crows on the ridge. Same footprint, same colliders.
+- A tithe cart tipped on its tail lies in the burned bay, inside the walls where nobody can walk.
+- Sixteen patches of stubble with cut sheaves and small shocks run in rows either side of the lane. They have no
+  colliders (they are shin to knee high) and keep off the gate's clear ground.
+- The scarecrow wears a red patched coat, a mustard scarf and a pale stitched sack head.
+
+Grimthresh (weak spot 6)
+- The hat is pushed back (0.2 rad baked into the brim) and its front brim is shorter and turned up; the face is
+  carved turned up 0.28 rad. From the game camera the face is now in view; before, the brim covered it.
+- Eyes a little larger with white-hot centres and scorched rims; the brim's underside, the scarf and the straw
+  nearest the face are painted fire-lit.
+- From above: a wheat wreath with rose hips round the crown, three stitched patches on the brim, red tithe
+  ribbons on the shoulders, a red tithe cloth with a sun-wheel over the bale on his back.
+
+Strawlings and crows (weak spot 7)
+- Strawling: hat pushed back with its front turned up, a red band, a stitched pale hem and a mustard patch; a
+  dim red glowing rim round each button eye.
+- Crows: a blue sheen down crown and back, a pale wing bar, a bone beak. Colours only; the same triangles.
+
+## Numbers (before is 892d9507)
+
+| | before | after | allowed |
+|---|---|---|---|
+| Grimthresh triangles / meshes | 158,160 / 49 | 159,834 / 49 | about 181,900 / 52 |
+| Strawling triangles / meshes | 8,798 / 7 | 8,856 / 7 | about 10,100 / 10 |
+| Thrown bale | 3,532 | 3,532 | about 4,060 |
+| Crow perched / flying | 424 / 1,196 | 424 / 1,196 | about 487 / 1,375 |
+| Den triangles drawn (in game) | 931,367 | 752,057 | about 1,117,600 |
+| Den meshes | 198 | 202 | 213 |
+| Den Points objects | 4 | 4 | no more than round 1 |
+| Real-time lights added | | 0 | 0 |
+| Candidate light spots | 42 | 46 | (the same three torch lights choose) |
+
+Outside the den (not in the den's count): barn 16,294 to 32,080 triangles, scarecrow 2,760 to 3,062, new cart
+3,942, new stubble 700 to 1,056 a patch, sixteen patches.
+
+Tests: `tests/sheaf-art.test.js` budgets are now 165,000 / 52 for Grimthresh, 9,200 / 8 for a Strawling, 3,700 for
+the bale, 450 and 1,260 for the crows; a new test covers the loft painting and the deck.
+
+## What I looked at
+
+Real game (guest hunt, `look.mjs`), hour pinned: outside at 17:30, noon and midnight; inside at noon and midnight.
+Views: the barn from near, far, left, behind and from the game camera; the entry, the way at four places from the
+game camera, a threshing floor, the hall, the backdrop, the altar, the gallery, the boss from the camera pulled back.
+Model sheets (`models.mjs`): boss and Strawling from four sides and close; both from the game camera's angle (53
+degrees, and 40 pulled back); crows perched and flying from that angle; every windup and strike; enraged idle,
+walk, every enraged windup and strike; recover; death at 0.7 s, 1.5 s and 2.6 s; Strawling death at 0.25 s and
+0.6 s; both menu pictures (`thumbs.mjs`, the catalog's own framing). Neither model has a stagger state; "recover"
+is the nearest and is on the sheet.
+
+Pairs kept: `r2-before-way.jpg` / `r2-after-way.jpg`, `-hall`, `-barn`, `-models-above`, `-models`.
+
+## Failures and retries
+
+1. Worktree was at an older commit with no `agent-logs/sheaf-art/`. Fix: merged `892d9507` as the brief says.
+2. Loft texture came out as huge blocks. Cause: the UV inset was in cells, not texture units. Fix: `0.03 / cw`.
+3. Step sides between bays faced inward. Cause: winding worked out wrong by hand. Fix: reversed before first render.
+4. Loft was a jumble of stepped stripes. Cause: one deck height per cell. Fix: one height per 4 by 6 bay.
+5. Lantern boxes rendered pinkish white three times. Cause: glow 2.2, then 1.1, then 0.62 on pale colours under
+   the game's tone mapping. Fix: deeper orange, glow 0.42, every face one colour.
+6. First corn rebuild was heavier than the old corn (3.2k to 5.3k). Cause: 0.12 m voxels. Fix: 0.2 m voxels.
+7. `proptris.mjs` (a scratch counter) failed with "Cannot find package 'three'". Cause: its patched copy of the
+   den file was written outside the worktree. Fix: wrote the copy inside it and deleted it after each run.
+8. Lantern strings between the hall's four posts crossed Grimthresh and the telegraph view. Removed.
+9. `boss-game` showed no boss. Cause: at the default reach he is out of frame. Fix: added `boss-zoom`.
+10. New views (far barn, gallery, boss-zoom) had no "before". Fix: wrote the committed den file over the working
+    one from `git show`, shot those views, copied the working file back. No stash was used.
+11. First outside picture of a run showed sea for ground. Cause: shot before the fields were drawn (same as round
+    1, item 11). Fix: a warm-up shot that is thrown away.
+12. The cart could not be seen in the burned bay. Cause: dark wood behind a wall stub and hay heaps. Fix: lower
+    stub, no heap under it, lighter wood and red side boards.
+13. Strawling eye rims read as orange goggles; the wreath read as popcorn; scorched rims swallowed the grin's
+    glow. Fix: dimmer narrower rims; thinner ears in one tone each; scorch round the eyes only.
+14. Death frames on the stage sheet sat off-centre. Cause: `dead()` places the body in world space. Fix: the stage
+    re-centres it. Harness only.
+
+## Not checked
+
+- Not played by hand: no fight was fought, nothing was walked. `colliders.mjs` is the evidence the ground is the
+  same (colliders, heights at a quarter stride, walkable cells, returned fields: "nothing gameplay reads has
+  changed").
+- Frame rate not measured (software renderer). The counts above are the only cost evidence. The floor mesh went
+  from one quad to 17,646 triangles for the loft deck; its texture is the same size.
+- Phones and low quality settings not looked at.
+- `node server/scripts/smoke.mjs` and `npm run test:persistence` not run (nothing server-side changed).
+- The hall with other hunters, and the attack VFX against the new backdrop, were not looked at in motion. Still
+  frames only.
+- The barn was not looked at from Hollin Farm or Marrow Farm, only from within about 35 m.
+
+## Weak spots left
+
+- Lantern boxes on the strings still read pale peach, not deep orange.
+- The carved eyes are in view from the game camera but small at fighting distance; the whole face reads as a lit
+  gourd more than as a grin.
+- The cart can only be seen from the east or from behind the barn, or from above; from the lane the front wall
+  hides it.
+- Stubble and shocks can be walked through.
+- The hall's ceiling is still plain dark above the gallery.
+- The entry hall's side walls are still mostly dark basalt.

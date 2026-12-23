@@ -73,8 +73,25 @@ try {
   const gy = V.outer.y;
   await page.evaluate(() => { window.__hour = 17.5; });
   await sleep(4000);
-  if (!process.env.METRICS) await shoot('barn', [[G.x, G.z + 9], [G.x + 9, gy + 6, G.z + 17], [G.x, gy + 2.5, G.z - 3]]);
-  if (!process.env.METRICS) await shoot('barn-wide', [[G.x, G.z + 9], [G.x + 15, gy + 9, G.z + 21], [G.x + 3, gy + 2, G.z - 4]]);
+  if (!process.env.METRICS && !process.env.INSIDE) {
+    // The first picture after arriving can catch the fields before their ground is drawn: take one and throw it away.
+    if (!ONLY) { await shoot('warmup', [[G.x, G.z + 9], [G.x + 9, gy + 6, G.z + 17], [G.x, gy + 2.5, G.z - 3]]); await sleep(3000); }
+    await shoot('barn', [[G.x, G.z + 9], [G.x + 9, gy + 6, G.z + 17], [G.x, gy + 2.5, G.z - 3]]);
+    await shoot('barn-wide', [[G.x, G.z + 9], [G.x + 15, gy + 9, G.z + 21], [G.x + 3, gy + 2, G.z - 4]]);
+    await shoot('barn-left', [[G.x - 2, G.z + 8], [G.x - 14, gy + 7, G.z + 16], [G.x + 1, gy + 2.5, G.z - 4]]);
+    // Round 2: what the hunter sees walking up to it, from the game's own camera.
+    await shoot('barn-game', [[G.x, G.z + 7], null, null]);
+    // Far enough back to see its whole outline, as a hunter coming up the lane sees it.
+    await shoot('far-barn', [[G.x - 1, G.z + 12], [G.x + 13, gy + 8, G.z + 34], [G.x, gy + 5.5, G.z - 4]]);
+    await shoot('far-left-barn', [[G.x + 2, G.z + 11], [G.x - 20, gy + 11, G.z + 26], [G.x, gy + 5, G.z - 5]]);
+    await shoot('far-back-barn', [[G.x + 12, G.z - 4], [G.x + 24, gy + 14, G.z - 16], [G.x, gy + 3, G.z - 6]]);
+    await page.evaluate(() => { window.__hour = 12; });
+    await shoot('barn-noon', [[G.x, G.z + 9], [G.x + 9, gy + 6, G.z + 17], [G.x, gy + 2.5, G.z - 3]]);
+    await page.evaluate(() => { window.__hour = 0; });
+    await shoot('night-barn', [[G.x, G.z + 9], [G.x + 9, gy + 6, G.z + 17], [G.x, gy + 2.5, G.z - 3]]);
+    await shoot('night-barn-game', [[G.x, G.z + 7], null, null]);
+    await shoot('night-far-barn', [[G.x - 1, G.z + 12], [G.x + 13, gy + 8, G.z + 34], [G.x, gy + 5.5, G.z - 4]]);
+  }
   // Indoors the den is lit by the hour too (half the sky's light comes down): noon for the day views, so a
   // before and an after are taken in the same light, and midnight for the night ones.
   await page.evaluate((h) => { window.__hour = h; }, Number(process.env.HOUR ?? 12));
@@ -125,10 +142,22 @@ try {
     'boss': [[1945, 1262], [1952, F + 6.5, 1250], [1945, F + 6.2, 1234]],
     'boss-game': [[1945, 1249], null, null],
     'altar': [[1952, 1222], [1945, F + 7, 1226], [1945, F + 3.2, 1208]],
+    // Round 2: the game's own camera down the whole way, on a threshing floor, at the hall's mouth and at the altar.
+    'game-entry': [[V.spawn.x, V.spawn.z], null, null],
+    'game-way2': [[1947, 1320], null, null],
+    'game-way3': [[1961, 1295], null, null],
+    'game-mouth': [[1945.5, 1273], null, null],
+    'game-floor': [[1928, 1339], null, null],
+    'game-altar': [[1945, 1221], null, null],
+    'backdrop': [[1940, 1262], [1934, F + 8, 1256], [1948, F + 6, 1210]],
+    'gallery': [[1950, 1250], [1950, F + 6, 1244], [1966, F + 5.5, 1216]],
+    // The game's camera zoomed out, as a hunter fighting something twelve metres tall has it.
+    'boss-zoom': [[1945, 1244], [1951, F + 33.1, 1267.4], [1945, F + 1.3, 1244]],
+    'boss-near': [[1945, 1241], null, null],
   };
   for (const [name, v] of Object.entries(INSIDE)) await shoot(name, v);
   await page.evaluate(() => { window.__hour = 0; });
-  for (const name of ['floor-1', 'game-way', 'hall', 'boss-game']) await shoot(`night-${name}`, INSIDE[name]);
+  for (const name of ['floor-1', 'game-way', 'hall', 'boss-game', 'game-way2', 'game-way3', 'game-floor', 'game-mouth', 'backdrop', 'boss-zoom']) await shoot(`night-${name}`, INSIDE[name]);
   if (logs.length) console.log([...new Set(logs)].slice(0, 20).join('\n'));
 } finally {
   await browser.close();
