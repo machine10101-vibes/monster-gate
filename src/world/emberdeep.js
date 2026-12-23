@@ -144,7 +144,6 @@ function dress(h) {
   for (const a of [0.34, 2.82]) pool(R.gallery, a);
   for (const a of [-0.3, -2.86, 0.98, 2.16]) h.stand(R.gallery, a, 2, 1.5, vent(0.95));
   for (const a of [-0.86, -2.28]) h.stand(R.gallery, a, 2.2, 1.7, ash(0.95));
-  for (const a of [-1.2, -1.94]) h.stand(R.gallery, a, 1.5, 1.2, brazier());
 
   /* the Ash Pits */
   h.stand(R.ashpits, 0.1, 3.2, 2.4, plain(m.ribs, 0.66, 0.2, 0.5), { solid: 1.9, gap: 0.6 });
@@ -158,7 +157,6 @@ function dress(h) {
   for (const a of [-0.06, 3.2, 0.62, 2.52, -0.78, -2.36]) h.stand(R.falls, a, 2.6, 2, columns(m.columns), { solid: 1.7 });
   for (const a of [1.22, 1.92]) h.stand(R.falls, a, 2, 1.4, gibbet, { solid: 0.8 });
   for (const a of [-1.02, -2.12]) h.stand(R.falls, a, 2.4, 1.9, anvil, { solid: 1.6 });
-  for (const a of [-1.26, -1.88]) h.stand(R.falls, a, 1.5, 1.2, brazier());
   for (const a of [0.12, 3.04]) h.stand(R.falls, a, 4.4, 1.5, vent(0.85));
 
   /* the burning pool beside it */
@@ -169,7 +167,6 @@ function dress(h) {
   for (const a of [0.24, 2.9, -0.52, -2.62]) h.stand(R.vault, a, 3, 2.1, columns(m.pillars, 0.8), { solid: 1.8 });
   for (const a of [0.62, 2.52]) pool(R.vault, a);
   for (const a of [-1.0, -2.14, 1.1, 2.04]) h.stand(R.vault, a, 2, 1.5, vent(1.05, BRIM));
-  for (const a of [-1.26, -1.88]) h.stand(R.vault, a, 1.5, 1.2, brazier());
 
   /* the Glass Garden: trees of it, coals for leaves */
   for (const a of [0.3, -0.75, 1.6, -1.75]) h.stand(R.garden, a, 3, 1.6, (lx, y, lz, yaw) => {
@@ -399,18 +396,22 @@ function ward(h, w, y) {
   // The gateway stands apart from the curtain, so that it can step out of the camera's way.
   const arch = new THREE.Group();
   arch.name = 'emberdeep-horns';
-  arch.position.copy(frame.position);
+  const [ax, az] = at(0, -w.mouth);
+  arch.position.set(h.OX + ax, y, h.OZ + az);
   arch.rotation.y = yaw;
   for (const side of [-1, 1]) {
     const horn = h.model(m.horn[0]);
-    horn.position.set(side * (span / 2 + 0.9), -0.1, 0);
-    horn.scale.setScalar(0.86);
+    horn.position.set(side * 5.3, -0.1, 0);
+    horn.scale.setScalar(0.92);
     // The model hooks toward +x: the far one is the same horn turned about.
     if (side > 0) horn.rotation.y = Math.PI;
     arch.add(horn);
-    const [bx, bz] = at(side * (span / 2 - 0.2), -2.6);
-    h.put(m.brazier[0], bx, y - 0.03, bz, 0, 0.8);
-    h.fire(bx, y + 1.55, bz, 1.1, 1.4, { r: 7, color: GLOW });
+    h.hold(...at(side * 5.3, -w.mouth), 1.7, 1.4);
+    const [bx, bz] = at(side * 7.6, -w.mouth - 1.4);
+    if (h.claim(bx, bz, 1, { gap: 0 })) {
+      h.put(m.brazier[0], bx, y - 0.03, bz, 0, 0.95);
+      h.fire(bx, y + 1.85, bz, 1.4, 1.8, { color: GLOW });
+    }
   }
   const skull = h.model(m.skull[0]);
   skull.position.set(0, 8.7, -0.2);
@@ -420,7 +421,7 @@ function ward(h, w, y) {
   arch.add(eye);
   for (const side of [-1, 1]) {
     const chain = h.model(m.chains[1]);
-    chain.position.set(side * (span / 2 - 0.6), 8.8, 0.4);
+    chain.position.set(side * 2.7, 8.6, 0.4);
     chain.scale.setScalar(0.7);
     arch.add(chain);
   }

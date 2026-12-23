@@ -128,3 +128,31 @@ for (const [name, build] of [['the Ironhide Hollow', buildVarkarnDen], ["the Tit
     }
   });
 }
+
+test('what the giant dens leave out of the drawing is always past the end of the fog, however far back the camera stands', () => {
+  for (const build of [buildTitanFold, buildEmberdeep]) {
+    const { den } = enter(build);
+    const camera = new THREE.PerspectiveCamera(38, 16 / 9, 0.3, 240);
+    let left = 0;
+    // From the gate, looking down the den: over the shoulder, and at the free camera's full reach. Then turned about.
+    for (const [back, up, turn] of [[3, 2, 0], [11, 14, 0], [38, 12, 0], [11, 14, 2.2]]) {
+      const at = new THREE.Vector3(den.spawn.x, den.heightAt(den.spawn.x, den.spawn.z), den.spawn.z);
+      camera.position.set(at.x + Math.sin(turn) * back, at.y + up, at.z + Math.cos(turn) * back);
+      camera.lookAt(at.x, at.y + 1.5, at.z);
+      const sky = {};
+      den.update(0.016, at, { camera, sky });
+      const ahead = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+      const place = new THREE.Matrix4();
+      const spot = new THREE.Vector3();
+      den.group.traverse((o) => {
+        if (!o.isInstancedMesh || !/-prop-/.test(o.name) || o.visible) return;
+        left++;
+        for (let k = 0; k < o.count; k++) {
+          o.getMatrixAt(k, place);
+          assert.ok(spot.setFromMatrixPosition(place).sub(camera.position).dot(ahead) > sky.denMood.far, `${den.name}: ${o.name} is within the fog`);
+        }
+      });
+    }
+    assert.ok(left > 0, `${den.name}: nothing is left out from the gate`);
+  }
+});

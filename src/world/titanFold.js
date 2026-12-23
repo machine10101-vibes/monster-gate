@@ -310,8 +310,8 @@ const SKIN = `
       // Straw trodden into the Fold's floor, stalk by stalk.
       vec2 q = (vW.xz - uFold); vec2 g = floor(p * 1.6); float t = h21(g) * 3.14; vec2 f = fract(p * 1.6) - 0.5;
       vec2 s = vec2(f.x * cos(t) + f.y * sin(t), f.y * cos(t) - f.x * sin(t));
-      float stalk = step(abs(s.x), 0.05) * step(abs(s.y), 0.42) * step(length(q), 17.0) * step(0.3, vn(p * 0.3 + 5.0));
-      col += vec3(0.4, 0.27, 0.09) * stalk * (0.5 + 0.5 * heat);
+      float stalk = step(abs(s.x), 0.05) * step(abs(s.y), 0.42) * step(length(q), 17.0) * step(0.42, vn(p * 0.3 + 5.0));
+      col += vec3(0.32, 0.21, 0.075) * stalk * (0.5 + 0.5 * heat);
       dark = max(dark * (1.0 - stalk), 0.3 * step(abs(s.x + 0.09), 0.05) * step(abs(s.y), 0.42) * step(length(q), 17.0) * step(0.4, vn(p * 0.3 + 5.0)));
     }
     // The eye the giants have painted across the Rockery's floor, scuffed by their feet.
@@ -341,12 +341,15 @@ function ward(h, w, y) {
   const R = span / 2 + 0.5;
   const at = (x, z) => [w.x - h.OX + c * x + s * z, w.z - h.OZ - s * x + c * z];
   for (const side of [-1, 1]) {
-    const [px, pz] = at(side * (span / 2 + 1.1), 0.4);
-    h.put(M().post[side > 0 ? 1 : 0], px, y - 0.2, pz, yaw + side * 0.12);
-    // A fire in a bowl before each post.
-    const [fx, fz] = at(side * (span / 2 - 0.3), -2.2);
-    h.put(M().torch[0], fx, y - 1.4, fz, 0, 0.95);
-    h.fire(fx, y + 1.83, fz, 1.1, 1.5, { r: 7, color: FIRE });
+    const [px, pz] = at(side * 5.3, -w.mouth);
+    h.put(M().post[side > 0 ? 1 : 0], px, y - 0.2, pz, yaw + side * 0.12, 0.95);
+    h.hold(px, pz, 1.7, 1.4);
+    // A torch as tall as a giant's shoulder beside each post.
+    const [fx, fz] = at(side * 7.7, -w.mouth - 1.2);
+    if (h.claim(fx, fz, 0.9, { gap: 0 })) {
+      h.put(M().torch[0], fx, y - 0.05, fz, 0, 0.95);
+      h.fire(fx, y + 3.2, fz, 1.1, 1.5, { r: 9, color: FIRE });
+    }
   }
   const frame = new THREE.Group();
   frame.name = `titanfold-gate-${w.crew}`;

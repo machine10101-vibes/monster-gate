@@ -31,7 +31,8 @@ const LIP = 2.6;
  *   walls(h, spot)      what stands out of the rock at one wall cell beside the floor
  *   paint(cell)         -> { tile, rgb, gain }: the stone of one cell, rgb in linear light
  *   skin                { body, uniforms }: what the den draws over its stone (see skinMesh)
- *   ward(h, w, y)       -> { eye?, arch?, top?, set(shut 0..1, seconds) }: `arch` (`top` metres high) hides when it is in the way
+ *   ward(h, w, y)       -> { eye?, arch?, top?, set(shut 0..1, seconds) }: what shuts one way, `w.mouth` metres down it
+ *                       from its hall; `arch`, `top` metres high, hides when it is in the camera's way
  *   seat                { x, z, hw, hd }, local cells: the shared decor keeps off it
  *   words               { opens, again(name), held(name, left) }
  *   color, dust, light  the ward's light, the dust as it opens, the lamp by each ward
@@ -49,6 +50,7 @@ export function buildWardedDen(world, buildCasDen, cfg) {
   const way = (x, z) => ways.reduce((d, line) => Math.min(d, wayDist(line, x, z)), Infinity);
   let sights = [];
   let wards = [];
+  let yard = null;
 
   /** Round the last hall and the water behind it the rock climbs to the roof; elsewhere it keeps low on the camera's side. */
   const rise = ({ x, z, base, cavern }) => {
@@ -65,7 +67,7 @@ export function buildWardedDen(world, buildCasDen, cfg) {
 
   function raise({ group, lights, sample, P, H, near }) {
     const isOpen = (x, z) => x >= 0 && z >= 0 && x < W && z < D && P.open[z * W + x] === 1;
-    const yard = propYard(world, group, { ox: OX, oz: OZ, name: V.kind });
+    yard = propYard(world, group, { ox: OX, oz: OZ, name: V.kind });
     const lamps = [];
     const fires = [];
     const halos = [];
@@ -128,8 +130,16 @@ export function buildWardedDen(world, buildCasDen, cfg) {
       way,
     };
 
-    cfg.dress(h);
-    wards = K.gates.map((w) => {
+    /** How far before a ward the way opens out into its hall, wide enough for a post either side of its mouth. */
+    const mouthOf = (w) => {
+      const open = (d, side) => isOpen(Math.floor(w.x - OX - w.nx * d - w.nz * side * 5.8), Math.floor(w.z - OZ - w.nz * d + w.nx * side * 5.8));
+      let d = 3;
+      while (d < 11 && !(open(d, 1) && open(d, -1))) d += 0.25;
+      return d + 0.7;
+    };
+    // The wards first: the dressing keeps clear of their posts.
+    wards = K.gates.map((gate) => {
+      const w = { ...gate, mouth: mouthOf(gate) };
       const y = sample(w.x, w.z);
       // Its posts stand in the tunnel's walls; nobody squeezes past them.
       for (const side of [-1, 1]) world.circle(w.x - w.nz * side * (w.half - 0.2), w.z + w.nx * side * (w.half - 0.2), 1.1);
@@ -139,6 +149,7 @@ export function buildWardedDen(world, buildCasDen, cfg) {
       built.set(1, 0);
       return { ...w, y, ...built, ids: K.crew(w.crew).map(K.guardId), posts: K.crew(w.crew), shut: true, left: null, t: 1 };
     });
+    cfg.dress(h);
     const room = spacing();
     for (const s of wallSpots(isOpen, W, D, 63)) {
       // On the camera's side of a floor only its back would show; and nothing grows in a gateway.
@@ -253,6 +264,8 @@ export function buildWardedDen(world, buildCasDen, cfg) {
     time.value = worldSeconds() % 4096;
     if (game?.sky) game.sky.denMood = at ? moodBlend(cfg.mood, cfg.moodBoss, (boss.r + 11 - Math.hypot(at.x - OX - boss.x, at.z - OZ - boss.z)) / 14) : cfg.mood;
     if (!wards.length) return;
+    // Four metres over the longest fog of the den: the camera may still move this frame.
+    if (game?.camera) yard.thin(game.camera, Math.max(cfg.mood.far, cfg.moodBoss.far) + 4);
     tendWards(game, dt, at);
     for (const { g } of sights) g.visible = true;
     if (at && game?.camera) stepAside(sights, game.camera.position, at, 3.4);

@@ -230,6 +230,9 @@ export function propYard(world, group, { ox, oz, name, stretch = 46 }) {
   const batches = new Map();
   const e = new THREE.Euler(0, 0, 0, 'YXZ');
   const q = new THREE.Quaternion();
+  const drawn = [];
+  const ahead = new THREE.Vector3();
+  const to = new THREE.Vector3();
   /** A model's meshes in a group of their own, for what moves. */
   const model = (parts) => {
     const g = new THREE.Group();
@@ -265,10 +268,19 @@ export function propYard(world, group, { ox, oz, name, stretch = 46 }) {
             mesh.computeBoundingSphere();
             mesh.name = `${name}-prop-${key}`;
             group.add(mesh);
+            drawn.push(mesh);
           }
         }
       }
       batches.clear();
+    },
+    /** Leaves out the stretches that lie wholly past the end of the fog (`far`, measured the way the fog is): nothing of them shows. */
+    thin(camera, far) {
+      ahead.set(0, 0, -1).applyQuaternion(camera.quaternion);
+      for (const m of drawn) {
+        const { center, radius } = m.boundingSphere;
+        m.visible = to.subVectors(center, camera.position).dot(ahead) - radius < far;
+      }
     },
   };
 }
