@@ -7034,6 +7034,14 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Known: quests still ask for the hunter level they did (`minLevel` in src/data/gateQuests.js).
 - Needs on release: Pages, a World 1 deploy, and a redeploy of the `admin` edge function (it cleans what is saved; until then the page says the level was not kept). No database migration.
 
+## 2026-12-23 — Vite 8.3.6 to 8.3.8: security fix
+
+- Request: "update Vite to fix the security warning" (GHSA-p4f5-76q4-ffq7: a development server open to the network can be made to run code; Vite 8.3.0 to 8.3.6, fixed in 8.3.7).
+- `package.json` and `package-lock.json` only. The newest 8.3 patch was taken, not 8.4. Vite stays under `dependencies`, so what World 1 and the workflows install does not move.
+- Verified: `npm ci` then `npm audit` finds 0 vulnerabilities; the production build is byte for byte the same as with 8.3.6; `npm test` 2623/2623; server smoke ok; the dev server on 8.3.8 opens the landing page, the admin page and the debug game in a browser with no page errors.
+- Release: nothing to deploy for players. World 1 does not run Vite, and the site's files do not change.
+- Merged into main at the owner's request ("Yes, merge the Vite update into main").
+
 ## 2026-12-23 — Feathers, arrow shafts and arrowheads redrawn in fine detail
 - Task: "improve on the visuals for feathers, arrow shafts and arrowheads making them look better more detailed higher resolution" (owner). Branch `claude/arrow-parts-art-1798020099`, from main `6d8425b6`.
 - Found first: the feather was broken, not only plain. Its vane was laid out with no height, so it drew as a stub and one stray dot. Most metals' arrowheads were washed out to nearly the same white.
