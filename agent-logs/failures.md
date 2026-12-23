@@ -2934,3 +2934,9 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Timestamp: 2026-12-23, about 08:20 to 08:35 UTC. Task: merge the release note #800 and the den fixes #803.
 - Iteration 1, #800: `Pull Request has merge conflicts (HTTP 405)`. Root cause: `agent-logs/progress.md` is `merge=union` in git's attributes, which GitHub ignores, so two entries added at the end merge cleanly on a computer and conflict on GitHub. Retry reason: main merged in locally and pushed. Outcome: merged. For #803 the log entry was kept out of the code pull request and put in the release note.
 - Iteration 1, #803: `npm test` 2592 pass, 1 fail: `src/world/campfireFx.js:68: pow(1.0-d, ...)`. Root cause: #802 reached main with that test failing. Nothing was merged. Retry reason: #804 fixed it on main; merged in and every check run again. Outcome: merged.
+
+### 2026-12-23 — Windward Haven portal and vault
+- Timestamp: 2026-12-23, 09:00 to 09:25 UTC. Task: portal, vault and the dashboard's portal check.
+- Iteration 1. `a vault on level ground has no footing...`: `-0.699999988079071..-0.10000000149011612`. Root cause: `VoxelModel.box()` excludes its end coordinate; gilantreVault.js names the last block. The same slip had hidden the Gilantre vault's trim. Retry reason: a small wrapper in that file whose box and carve take in the last block. Outcome: passed, and the trim is drawn.
+- Iteration 1, browser check: `Cannot read properties of undefined (reading 'x')`. Root cause: an NPC keeps its place in `x`/`z`, not `pos` (the script's mistake). Outcome: fixed; the vault half run again and passed.
+- Iteration 1, dashboard check: `waiting for locator('.pt-save span')` timed out. Root cause: the signed-out dashboard redrew the element the page was mounted in. Retry reason: mount in an element of its own. Outcome: passed.

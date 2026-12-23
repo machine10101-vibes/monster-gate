@@ -1984,9 +1984,9 @@ export class World {
     this.casMapJob = setTimeout(slice, 1500);
   }
 
-  /** Every storage crate in the world: Oakhollow's, the Falenstine Vault's, the Gilantre Vault's and the Deepwell Mining Camp's. They all open one storage box. */
+  /** Every storage crate in the world: Oakhollow's, the Falenstine Vault's, the Gilantre Vault's, the Deepwell Mining Camp's and the Windward Vault's. They all open one storage box. */
   storageCrates() {
-    return [this.storage, this.falenstine?.stations?.storage, this.gilantreVault?.crate, this.deepwellCamp?.crate].filter(Boolean);
+    return [this.storage, this.falenstine?.stations?.storage, this.gilantreVault?.crate, this.deepwellCamp?.crate, this.windwardVault?.crate].filter(Boolean);
   }
 
   update(dt, t) {
