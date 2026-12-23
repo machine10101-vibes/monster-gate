@@ -520,7 +520,6 @@ export function buildVelthraDen(world) {
   const gateX = V.gate.x;
   const gateZ = V.gate.z;
   placeRuneGate(world, { name: 'velthra-den-gate', parent: group, x: gateX, z: gateZ, y: FLOOR, yaw: Math.PI, collide: false });
-  const exitGate = group.getObjectByName('velthra-den-gate');
   for (const lx of [-3.3, 3.3]) world.circle(gateX + lx, gateZ, 0.9);
   lights.push({ x: gateX, y: FLOOR + 2.5, z: gateZ - 4, color: 0xd8ffb0 });
 
@@ -658,9 +657,6 @@ export function buildVelthraDen(world) {
       if (at) for (const a of archGroups) a.visible = Math.hypot(a.position.x - at.x, a.position.z - at.z) > 9;
       // And one that stands between the camera and the hunter further off.
       if (at && game?.camera) stepAside(archSight, game.camera.position, at, 3.6);
-      // The exit gate stands between a hunter who has just arrived and the camera behind them: it steps aside
-      // while the camera is on its far side (as in the Drowned Fen).
-      if (exitGate && game?.camera) exitGate.visible = game.camera.position.z < gateZ - 0.6;
       shaftMat.uniforms.uTime.value += dt;
       const T = worldSeconds();
       const move = (s, dt) => {

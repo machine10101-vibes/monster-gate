@@ -109,8 +109,6 @@ test('round 2: the banks, the water and the light are dressed without telling th
   // one object, handed over once a frame.
   assert.doesNotMatch(den, /new THREE\.(PointLight|SpotLight|DirectionalLight|HemisphereLight|AmbientLight)/);
   assert.equal(den.match(/game\.sky\.denMood = MOOD;/g).length, 1);
-  // The exit gate still steps aside for the camera exactly as it did.
-  assert.match(den, /exitGate\.visible = game\.camera\.position\.z < gateZ - 0\.6/);
   assert.match(den, /update\(dt, at = null, game = null\)/);
   // Nothing reads the group round 1 took out.
   for (const f of ['../src/world/quagmawDen.js', '../src/entities/quagmawAI.js', '../src/entities/boglingAI.js', '../src/entities/quagmawFenAI.js', '../src/main.js']) assert.doesNotMatch(src(f), /quagmaw-vault-root/, f);
