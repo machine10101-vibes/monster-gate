@@ -255,8 +255,18 @@ export function forge({ K = 2.5, x = 30, y = 12, z = [-22, 112] } = {}) {
     for (let j = ny - 1; j >= 0; j--) if (data[i + nx * (j + ny * k)]) return (j + j0 + 1) / K;
     return 0;
   };
-  /** The finished model. `turn` stands a bow sculpted in the x-z plane upright: its z becomes y, its x becomes z. */
-  const done = ({ turn = false, ...extra } = {}) => {
+  /** Take away every voxel that no run of touching voxels joins to the grip. */
+  const prune = () => {
+    const start = -i0 + nx * (-j0 + ny * -k0);
+    if (!data[start]) return;
+    const joined = new Uint8Array(data.length), queue = [start];
+    joined[start] = 1;
+    for (const c of queue) for (const step of [-1, 1, -nx, nx, -nx * ny, nx * ny]) if (data[c + step] && !joined[c + step]) { joined[c + step] = 1; queue.push(c + step); }
+    for (let c = 0; c < data.length; c++) if (!joined[c]) data[c] = 0;
+  };
+  /** The finished model. `whole` drops specks that touch nothing. `turn` stands a bow sculpted in the x-z plane upright: its z becomes y, its x becomes z. */
+  const done = ({ turn = false, whole = false, ...extra } = {}) => {
+    if (whole) prune();
     const pad = 1;
     const [a, b, c, d, e, g] = box;
     if (turn) {

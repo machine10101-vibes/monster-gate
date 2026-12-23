@@ -1,6 +1,6 @@
 /**
  * What the older dens' bosses drop whole: Skyrend's glaive, the Mire Hydra's jaw, the scythes of the Barrow Stag, the
- * Briar Queen and the Wicker Harvester, Brakk's crook and Ashara's brand. Each is a piece of its owner, so each is
+ * Briar Queen and the Wicker Harvester, the Demon Knight's sword, Brakk's crook and Ashara's brand. Each is a piece of its owner, so each is
  * sculpted on its own rather than on the shared forms.
  */
 import { hash3 } from '../engine/voxel.js';
@@ -10,6 +10,7 @@ import { SKY } from '../data/skyrend.js';
 import { QUAG } from '../data/quagmaw.js';
 import { GRIM } from '../data/grimthresh.js';
 import { forge, lit, met, tone, blend, lerp, prof, wraps, ring, gem, plume, horn, flame, bell, chain, track } from './forgeKit.js';
+import { HELL, HIDES } from './forgedHammers.js';
 import { BEASTS, claw, spikes, tuft, rose, lantern, scales, wrapT, wood } from './forgedBeasts.js';
 
 const noise = (x, y, z, s, seed) => hash3(Math.floor(x / s), Math.floor(y / s), Math.floor(z / s), seed);
@@ -80,7 +81,7 @@ export const FORGED_RARES = {
     for (const [a, c] of [[-11, 22], [40, 54]]) { f.lathe(a, c, 2.45, wraps.rag(MORROW.shroud, MORROW.shroudLo, 3)); ring(f, a - 0.4, 2.2, MORROW.bronzeHi, { w: 1 }); ring(f, c + 0.4, 2.2, MORROW.bronzeHi, { w: 1 }); }
     f.tube([[1, 0, 33], [6, 0, 34], [10, 0, 37]], [1.9, 0.6], horn(MORROW.boneLo, MORROW.bone, MORROW.boneHi, 5));
     claw(f, [[0, 0, -14], [0.6, 0, -20], [-2.4, 0, -25]], 2.3, MORROW.boneLo, MORROW.bone, MORROW.boneHi, 5); ring(f, -14.6, 2.2, MORROW.bronze, { w: 1.4 });
-    const path = [[4, 94], [-14, 103], [-33, 99], [-48, 84], [-52, 72]], at = track(path);
+    const path = [[4, 94], [-13, 102.6], [-30, 98.6], [-43, 84], [-47, 72]], at = track(path);
     f.blade({ path, l: prof([0, 5], [0.3, 8.4], [0.75, 4.4], [1, 0]), r: prof([0, 4.4], [0.5, 3.2], [1, 0]), h: (t) => lerp(3, 1.3, t), bevel: 4 }, (p) => {
       if (p.side < 0 && p.d < 2.4 && p.t > 0.06) return lit(p.d < 0.8 ? 0xe0ffe8 : p.d < 1.7 ? 0x3cf486 : 0x12a854);
       if (p.side < 0 && p.d < 3.1 && p.t > 0.05) return MORROW.hideLo;
@@ -116,7 +117,7 @@ export const FORGED_RARES = {
     f.tube(vine, 0.85, (t) => tone(VEL.rose, wrapT(t * 30, 1) < 0.3 ? 0.7 : 0.95));
     for (let i = 2; i < 43; i += 3) { const a = i * 0.62; claw(f, [[Math.cos(a) * 3, Math.sin(a) * 3, -14 + i * 2.24], [Math.cos(a) * 6.4, Math.sin(a) * 6.4, -12.6 + i * 2.24]], 0.8, VEL.rose, VEL.roseHi, 0xffb0b8); }
     for (const [x, z, k] of [[3.4, 62, 1], [-3.4, 50, -1], [3.4, 27, 1], [-3.2, 75, -1]]) { rose(f, x, 0, z, 2.6, [VEL.petalLo, VEL.petal, VEL.petalHi]); plume(f, x + k * 1.6, z - 1, k * 2, 6, 1.9, LEAF, {}); }
-    const path = [[3, 88], [-14, 99], [-33, 96], [-48, 81], [-53, 67]], at = track(path);
+    const path = [[3, 88], [-13, 98.6], [-30, 95.6], [-42, 82], [-47, 68]], at = track(path);
     f.blade({ path, l: prof([0, 5], [0.28, 10], [0.74, 5.4], [1, 0]), r: prof([0, 4], [0.4, 3.8], [1, 0]), h: (t) => lerp(3, 1.2, t), bevel: 5 }, (p) => {
       if (p.side < 0 && p.d < 3 && p.t > 0.05) return p.d < 0.8 ? 0xffe4e6 : blend(0xff98a4, VEL.roseHi, p.d / 3);
       if (p.side < 0 && p.d < 3.6 && p.t > 0.04) return VEL.roseLo;
@@ -143,7 +144,7 @@ export const FORGED_RARES = {
     // Two nibs, lashed on with twine.
     for (const z of [30, 60]) { f.tube([[1, 0, z], [7, 0, z + 0.4], [11.6, 0, z + 2]], [1.6, 1.9], (t) => tone(GRIM.wickerHi, wrapT(t * 5, 1) < 0.14 ? 0.7 : 1)); f.lathe(z - 2.4, z + 2.4, 2.9, wraps.wire(GRIM.twine, GRIM.twineHi, 2, 3)); f.orb(12, 0, z + 2.2, 2.2, 2.1, 2.2, GRIM.woodHi); }
     ring(f, -15.6, 2.3, GRIM.ironMid, { w: 1.6 }); f.lathe(-22, -15, (z) => lerp(0.4, 2.5, (z + 22) / 7), met(GRIM.ironHi));
-    const path = [[4, 88], [-14, 98], [-34, 95], [-50, 80], [-56, 66]];
+    const path = [[4, 88], [-13, 97.6], [-30, 94.6], [-43, 81], [-48, 67]];
     const bite = (a) => (hash3(Math.floor(a / 4.6), 3, 0, 8) > 0.45 ? 1.8 * Math.sin(Math.PI * (wrapT(a, 4.6) / 4.6)) : 0);
     f.blade({ path, l: prof([0, 6], [0.26, 11], [0.72, 6], [1, 0]), r: (t, a) => Math.max(0, prof([0, 4.4], [0.4, 4], [1, 0])(t) - bite(a) * (1 - t * 0.6)), h: 1.8, bevel: 5 }, (p) => {
       if (p.side < 0 && p.d < 2.8) return met(p.d < 0.7 ? 0xffffff : blend(0xf2e8dc, 0xb8aca0, p.d / 3));
@@ -186,6 +187,37 @@ export const FORGED_RARES = {
     // Under the hook: a knuckle, and the copper bell the herd knew.
     f.tube([[-3, 0, 90], [-8, 0, 90], [-9, 0, 84]], 0.8, HIDELO); for (const k of [-1, 1]) f.orb(-9 + k * 1.7, 0, 81.4, 2.3, 2.1, 2.2, BONE); f.lathe(75, 81, 1.6, BONE, { cx: -9 }); for (const k of [-1, 1]) f.orb(-9 + k * 1.6, 0, 74.6, 2.1, 2, 2, BONE);
     f.tube([[3, 0, 90], [10, 0, 91], [12, 0, 85]], 0.8, HIDELO); bell(f, 12, 0, 77.6, 4, 0xc07a42, { clap: met(0x5a3418) });
+    return f.done();
+  },
+
+  // Hellrend, the Demon Knight's own: black iron sawn down both edges, its fuller split open on the fire inside.
+  demonsword() {
+    const f = forge({ K: 2, x: 28, y: 9, z: [-24, 156] });
+    HIDES.demon.pommel(f, -11, 1.7);
+    f.lathe(-11, 18, (z) => 2.5 + Math.sin(((z + 11) / 29) * Math.PI) * 0.35, HIDES.demon.wrap);
+    for (const z of [-11, 3.4, 17.4]) ring(f, z, 2.6, 0x8a4a3a, { w: 1.2 });
+    const saw = (phase) => (t, a) => (t < 0.09 || t > 0.9 ? 0 : (1 - wrapT(a + phase, 11.5) / 11.5) * (1 - wrapT(a + phase, 11.5) / 11.5) * 6.2);
+    const wide = prof([0, 7], [0.08, 9.6], [0.5, 9], [0.84, 9.6], [1, 0]), L = saw(0), R = saw(5.7);
+    // How far the split runs from the middle line: wide by the guard, a hair at the point.
+    const split = (a) => Math.sin(a * 0.31) * 1.1 + Math.sin(a * 0.83) * 0.6;
+    f.blade({ path: [[0, 20], [0, 154]], l: (t, a) => wide(t) + L(t, a), r: (t, a) => wide(t) + R(t, a), h: 2.6, bevel: 5 }, (p) => {
+      const c = Math.abs(p.s - split(p.a)), w = lerp(2.5, 0.5, p.t) * (0.8 + noise(p.a, 0, 0, 3, 8) * 0.5);
+      if (p.t < 0.8) { if (c < w * 0.42) return lit(HELL.core); if (c < w) return lit(HELL.fire); if (c < w + 0.6) return lit(HELL.red); if (c < w + 1.5) return HELL.lo; }
+      // Smaller cracks reach out of it to the teeth.
+      const k = wrapT(p.a - Math.abs(p.s) * 0.9, 17);
+      if (p.t < 0.66 && k < 0.7 && Math.abs(p.s) < 7) return lit(Math.abs(p.s) < 4 ? HELL.fire : HELL.red);
+      if (p.d < 0.8) return 0xb8a4a4;
+      if (p.d < 1.8) return met(0x7c6a70);
+      return met(tone(noise(p.a, p.s, 0, 3, 5) > 0.62 ? 0x4a3c42 : 0x32282e, 0.92 + noise(p.a, p.s, 0, 0.9, 6) * 0.18));
+    });
+    // Two horns for a guard and two under them, a coal between.
+    const H = horn(HELL.lo, 0x5c464c, 0xb09090, 7);
+    for (const k of [-1, 1]) {
+      f.tube([[0, 0, 20], [k * 12, 0, 21], [k * 20, 0, 18], [k * 23.6, 0, 8]], (t) => lerp(3.8, 0.4, t), H);
+      f.tube([[k * 9, 0, 21], [k * 15, 0, 26], [k * 16.4, 0, 34]], [2.4, 0.4], H);
+      f.tube([[k * 3, 0, 18], [k * 7, 0, 13.6], [k * 6, 0, 8]], [1.9, 0.4], H);
+    }
+    f.orb(0, 0, 20.4, 6, 4.6, 5.4, (dx, dy, dz, x, y, z) => tone(HELL.hi, 0.9 + noise(x, y, z, 1.4, 5) * 0.24)); gem(f, 0, 20.4, 3.2, [HELL.fire, 0xffe08a, HELL.red], { rim: 0x8a4a3a });
     return f.done();
   },
 

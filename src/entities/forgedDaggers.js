@@ -28,7 +28,7 @@ const dagger = (b, blade, { r = 1.85, pommel = 0.72, rings = true, K = 3 } = {})
   if (r) f.lathe(-5, 7.6, (z) => r + Math.sin(((z + 5) / 12.6) * Math.PI) * 0.3, b.wrap);
   if (rings) { ring(f, -4.8, r, b.ring, { w: 0.8 }); ring(f, 7.2, r, b.ring, { w: 0.8 }); }
   if (pommel) b.pommel(f, -5.2, pommel);
-  return f.done();
+  return f.done({ whole: true });
 };
 const edge = (f, b, o) => f.blade({ h: 1.5, bevel: 2.4, ...o }, o.skin ?? b.skin({ cut: 1, ...o }));
 
