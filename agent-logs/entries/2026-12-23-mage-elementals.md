@@ -19,7 +19,9 @@ skills, seen the same by every hunter online.
 
 ## Checks
 - `npm run build`, `node server/scripts/smoke.mjs`, `npm run test:persistence`: passed.
-- `npm test` in three parts and the server tests: 2,727 passed, 0 failed (before merging the newest main; see below).
+- `npm test` in three parts and the server tests, with main as of #854 merged in: 2,744 passed, 0 failed. After that only the
+  portrait camera, the carving budget and the bar fix below changed; the build and the related tests were run again.
+- Real game as a Ranger: move, attack, roll, Call Pet and its bar, and the bar changing from pet to elemental and back.
 - New `tests/elementals.test.js`; `server/tests/honest-hits.test.js` now fires every elemental attack at every number of
   talent points against World 1's hit limits.
 - Real game, headless: every attack of all three photographed; bar and tab at desktop and phone size.
@@ -34,6 +36,9 @@ skills, seen the same by every hunter online.
   list of hunters and the server refused its long teleport ("That move was too far"). Fixed the test script; matched on the rerun.
 - 2026-12-23, iteration 3: the first body of a kind took 0.5 to 0.7 s in one go. Carving is now sliced. The largest slice
   left is the magma chest, about 0.16 s in Node, once for a watcher.
+
+- 2026-12-23, iteration 4, Ranger smoke check: after an elemental's bar the Ranger's Pounce button did not come back. Root
+  cause: it was looked for among the shown buttons only. Now looked up in the bar itself; passed on the rerun.
 
 ## Release
 Not merged or published yet. Needs the World 1 server deploy with it (`src/data` and `src/net/hunterAct.js` are shared).

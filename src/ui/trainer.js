@@ -52,8 +52,8 @@ export function petPortrait(kind, px = 160) {
     scene.add(pet.root);
     if (el) {
       poseElemental(pet, 2.4);
-      camera.position.set(0, 2.0, 7.3);
-      camera.lookAt(0, 1.38, 0);
+      camera.position.set(0, 2.1, 7.7);
+      camera.lookAt(0, 1.5, 0);
     } else {
       camera.position.set(0, 0.95, 3.1);
       camera.lookAt(0, 0.42, 0);

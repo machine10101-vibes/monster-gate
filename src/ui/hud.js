@@ -535,7 +535,7 @@ export class HUD {
     const name = bar.querySelector('.pet-name');
     if (name) name.textContent = pet.petName;
     const time = bar.querySelector('.pet-time');
-    const own = this.petBtns.find((b) => b.dataset.pet === 'skill' && !b.dataset.n);
+    const own = bar.querySelector('[data-pet="skill"]:not([data-n])');
     for (const b of bar.querySelectorAll('.pet-btn[data-n]')) b.remove();
     if (own) own.hidden = !!pet.skills;
     if (own && !pet.skills) {

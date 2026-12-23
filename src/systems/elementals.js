@@ -837,8 +837,8 @@ export function keepElemental(game, told, dt) {
   }
   const [kind, x, y, z, yaw, spd, stride, act, t, count, ax, ay, az, age, left, heat] = told;
   if (e && e.kind !== kind) e = null;
-  // The first of its kind on this screen is carved while the calling circle still turns.
-  if (!e && !prepareElemental(kind, 6)) return;
+  // The first of its kind on this screen is carved while the calling circle still turns, more at a time where frames are long.
+  if (!e && !prepareElemental(kind, Math.max(6, dt * 400))) return;
   const fresh = !e;
   if (fresh) {
     e = raise(game, kind, x, z, yaw, left);
