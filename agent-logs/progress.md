@@ -6845,3 +6845,11 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - World 1 deployed: Render `dep-dclns8bl550s73bc4t10`, live 07:56 UTC, `/healthz` build `a19fae51587a` (main with #793, #794 and the note #795). No database or edge function change.
 - The new fish models (`9887a5fc`, pushed to main separately) went live on top; the 26 fishing and shared-view tests pass with them and a salmon was looked at in the hand.
 - Not checked: fishing on the live site, phones, the charter boat and ice holes by eye.
+## 2026-12-23 — The inventory updates while it is open
+- Request: "The hunters inventory should automatically update even if they have the inventory window open", for example when a fish finishes cooking.
+- Cause: the bag was drawn when it opened and after a click in it, never when its contents changed. Cooking, fishing, mining and chopping set a `bagDirty` flag that nothing read; the flag is gone.
+- Now `src/ui/liveBag.js` compares what the hunter carries four times a second and redraws an open window only when it changed. The Inventory window and the Storage Crate (its Carried side and the box) use it. It covers anything that changes the bag: cooked, caught, mined and chopped goods, parts, gear, gold, potions.
+- What the player was doing is kept: the tab, sort menu, search text, scroll and hover card stay; an open item menu stays, with its count and drop amount following the stack, and closes when the last of that item is gone; a press or a drag is finished before the redraw.
+- Verified: `npm run build`; client, server and smoke checks as listed in the pull request; five new tests (`tests/live-bag.test.js`); a hunter on a local World 1 cooking with the window open (`agent-logs/live-inventory/check.mjs`): the raw fish goes and the cooked one appears with the window untouched, and each of the points above.
+- Not checked: real devices, touch by hand. The Forge, Smithy, Fletching and Character windows still redraw on their own actions only.
+- Not merged or published. To release: the site only; no World 1, database or edge function change.

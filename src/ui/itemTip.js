@@ -133,6 +133,9 @@ export function specTip(spec, name, n = 1, progress = null) {
   return { name: name || info?.name || 'Item', quality: 'plain', lines };
 }
 
+/** Whether a hover card is on screen. */
+export const itemTipOpen = () => !!tipEl;
+
 export function hideItemTip() {
   tipEl?.remove();
   tipEl = null;

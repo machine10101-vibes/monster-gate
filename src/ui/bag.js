@@ -11,7 +11,8 @@ import { scaleHeal } from '../data/healing.js';
 import { BAG_HOLD_MS, bagHoldChoices } from '../systems/bagDrop.js';
 import { splitStacks, stackMaxOf } from '../systems/stacks.js';
 import { flushThumbs, renderThumb } from './catalog.js';
-import { bindItemTip, gearTip, hideItemTip, plainTip, tipCard } from './itemTip.js';
+import { bindItemTip, gearTip, hideItemTip, itemTipOpen, plainTip, showItemTip, tipCard } from './itemTip.js';
+import { pressHeld, watchBag } from './liveBag.js';
 import { disenchantText, disenchantXp, gearLevel } from '../data/disenchant.js';
 import { UPGRADE_CRIT, UPGRADE_EVADE, upgradedName } from '../data/preciousMetals.js';
 import { boneOf } from '../data/bones.js';
@@ -19,12 +20,8 @@ import { boneOf } from '../data/bones.js';
 const tipOf = (it, game) => (it.gear ? gearTip(it.gear, game.progress) : plainTip(it));
 
 let askEl = null;
-/** Whether a pointer is held down right now (the press that may have opened a menu). */
-let pressDown = false;
-if (typeof window !== 'undefined') {
-  window.addEventListener('pointerdown', () => { pressDown = true; }, true);
-  for (const t of ['pointerup', 'pointercancel']) window.addEventListener(t, () => { pressDown = false; }, true);
-}
+/** Brings the open item menu up to date with the bag: null when no menu is open. */
+let askSync = null;
 const pending = [];
 
 function clearPending() {
@@ -36,6 +33,7 @@ function closeBagAsk() {
   hideItemTip();
   askEl?.remove();
   askEl = null;
+  askSync = null;
   clearPending();
 }
 
@@ -75,9 +73,18 @@ export function mountBag(body, game, options = {}) {
   const query = '';
   let sort = 'default';
   let detailOnly = false;
+  let live = null;
 
-  const paint = () => {
-    closeBagAsk();
+  /** `fresh`: the bag changed under an open window, so only what changed is swapped and the item menu stays open. */
+  const paint = (fresh = false) => {
+    fresh = fresh === true;
+    const tipKey = fresh && !askEl && itemTipOpen() ? body.querySelector('.bag-cell:hover, .bag-cell:focus-visible')?.dataset.itemKey : null;
+    const focused = fresh && body.contains(document.activeElement) ? document.activeElement : null;
+    const focusKey = focused?.dataset.itemKey;
+    const focusTab = focused?.dataset.bagTab;
+    if (fresh) hideItemTip();
+    else closeBagAsk();
+    live?.drawn();
     const groups = collect(game);
     groups.bag = slotList(groups);
     const list = filterBagItems(groups[tab], query, sort);
@@ -86,7 +93,8 @@ export function mountBag(body, game, options = {}) {
     const previousGrid = detailOnly ? body.querySelector('.bag > .bag-stage > .bag-grid') : null;
     const previousScroll = body.scrollTop;
     detailOnly = false;
-    body.innerHTML = '';
+    const oldRoot = fresh ? body.querySelector(':scope > .bag') : null;
+    if (!oldRoot) body.innerHTML = '';
     const root = document.createElement('div');
     root.className = 'bag';
 
@@ -120,6 +128,7 @@ export function mountBag(body, game, options = {}) {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'bag-tab' + (id === tab ? ' on' : '');
+      b.dataset.bagTab = id;
       const n = id === 'bag' ? game.progress.bagSlotsUsed() : groups[id].filter(Boolean).length;
       // The tab shows a picture of the first item in it.
       const first = (groups[id] || []).find(Boolean);
@@ -214,13 +223,34 @@ export function mountBag(body, game, options = {}) {
     stage.appendChild(previousGrid || grid);
 
     root.appendChild(stage);
-    body.appendChild(root);
-    body.scrollTop = previousScroll;
+    if (oldRoot) {
+      // The sort menu may be open, so its row stays where it is and everything around it is swapped.
+      const kept = oldRoot.querySelector(':scope > .bag-controls');
+      for (const el of [...oldRoot.children]) if (el !== kept) el.remove();
+      let above = true;
+      for (const el of [...root.children]) {
+        if (el === controls) above = false;
+        else if (above) kept.before(el);
+        else oldRoot.append(el);
+      }
+    } else body.appendChild(root);
+    if (body.scrollTop !== previousScroll) body.scrollTop = previousScroll;
     flushThumbs(previousGrid ? 4 : 240);
+    if (!fresh) return;
+    const cellOf = (key) => [...grid.querySelectorAll('[data-item-key]')].find((el) => el.dataset.itemKey === key);
+    if (focusKey) cellOf(focusKey)?.focus({ preventScroll: true });
+    if (focusTab) tabs.querySelector(`[data-bag-tab="${focusTab}"]`)?.focus({ preventScroll: true });
+    const under = tipKey && cellOf(tipKey);
+    if (under) showItemTip(under, tipOf(filled.find((it) => it.key === tipKey), game));
+    askSync?.(filled);
   };
 
   paint();
-  return () => closeBagAsk();
+  live = watchBag(game, () => paint(true));
+  return () => {
+    live.stop();
+    closeBagAsk();
+  };
 }
 
 /**
@@ -292,9 +322,11 @@ function bindBagHold(button, { onSelect, onMenu }) {
   });
 }
 
+const usesOf = (item) => (item.actions || (item.action ? [{ label: item.action, run: item.run }] : [])).filter((a) => a && a.label && a.run);
+
 function openBagMenu(anchor, item, game, paint, immediate = false) {
-  const { drop } = bagHoldChoices(item);
-  const uses = (item.actions || (item.action ? [{ label: item.action, run: item.run }] : [])).filter((a) => a && a.label && a.run);
+  let { drop } = bagHoldChoices(item);
+  const uses = usesOf(item);
   const use = uses[0] || null;
   closeBagAsk();
   const back = document.createElement('div');
@@ -309,7 +341,7 @@ function openBagMenu(anchor, item, game, paint, immediate = false) {
   x.onclick = () => closeBagAsk();
 
   // The item's card heads the menu, so touch players read the same thing a mouse hover shows.
-  const title = tipCard(tipOf(item, game));
+  let title = tipCard(tipOf(item, game));
   const hint = document.createElement('p');
   hint.textContent = drop && use ? 'Use it, or drop it on the ground.' : drop ? 'Drop it on the ground?' : use ? `${use.label} this?` : '';
 
@@ -335,14 +367,17 @@ function openBagMenu(anchor, item, game, paint, immediate = false) {
         if (act.confirmHint) hint.textContent = act.confirmHint;
         return;
       }
+      const run = usesOf(item).find((a) => a.label === act.label)?.run || act.run;
       closeBagAsk();
-      act.run(paint);
+      run(paint);
     };
     row.appendChild(b);
   }
+  const most = () => Math.max(1, Math.floor(Number(drop?.n) || 1));
+  let amount = null;
   if (drop) {
-    const max = Math.max(1, Math.floor(Number(drop.n) || 1));
-    const amount = document.createElement('input');
+    const max = most();
+    amount = document.createElement('input');
     amount.type = 'number';
     amount.min = '1';
     amount.max = String(max);
@@ -360,7 +395,7 @@ function openBagMenu(anchor, item, game, paint, immediate = false) {
         p.textContent = `Drop ${preset}`;
         p.onclick = () => {
           closeBagAsk();
-          if (game.dropBagItem({ ...drop, n: preset })) paint();
+          if (game.dropBagItem({ ...drop, n: Math.min(preset, most()) })) paint();
         };
         row.appendChild(p);
       }
@@ -371,7 +406,7 @@ function openBagMenu(anchor, item, game, paint, immediate = false) {
     b.textContent = 'Drop';
     b.onclick = () => {
       closeBagAsk();
-      const n = Math.max(1, Math.min(max, Math.floor(Number(amount.value) || 1)));
+      const n = Math.max(1, Math.min(most(), Math.floor(Number(amount.value) || 1)));
       if (game.dropBagItem({ ...drop, n })) paint();
     };
     row.appendChild(b);
@@ -380,10 +415,29 @@ function openBagMenu(anchor, item, game, paint, immediate = false) {
   back.appendChild(card);
   document.body.appendChild(back);
   askEl = back;
+  // The bag changed while the menu is open: its card and amounts follow the stack, and it closes with the last of it.
+  const labels = uses.map((a) => `${a.label}|${a.disabled || ''}`).join();
+  askSync = (items) => {
+    const now = items.find((it) => it.key === item.key);
+    if (!now || usesOf(now).map((a) => `${a.label}|${a.disabled || ''}`).join() !== labels) {
+      closeBagAsk();
+      return;
+    }
+    const whole = amount && Number(amount.value) === most();
+    item = now;
+    drop = bagHoldChoices(now).drop;
+    const card2 = tipCard(tipOf(now, game));
+    title.replaceWith(card2);
+    title = card2;
+    if (amount) {
+      amount.max = String(most());
+      if (whole || Number(amount.value) > most()) amount.value = String(most());
+    }
+  };
   // A press-and-hold opens the menu while the finger is still down; its buttons wait for that release so the same
   // touch cannot pick one. A right-click (or a tap) opens it with no button held, so it is live at once: on Windows
   // the context menu comes after the mouse is released, and a menu waiting for a release swallowed the first click.
-  const held = !immediate && pressDown;
+  const held = !immediate && pressHeld();
   card.style.pointerEvents = held ? 'none' : '';
   const arm = () => {
     if (askEl !== back) return;
