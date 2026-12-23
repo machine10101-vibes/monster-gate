@@ -126,8 +126,11 @@ test('friend request, accept, decline, remove, and presence', async (t) => {
   b.ws.send(encode('friend_decline', { user_id: ANN }));
   await waitUntil(() => latest(a.msgs, 'friend_list')?.pending_out?.length === 0);
 
+  // Wait for this request, not the declined one: accepting before the server has it accepts nothing.
+  const asked = () => b.msgs.filter((m) => m.type === 'friend_request' && m.from?.name === 'Ann').length;
+  const askedBefore = asked();
   a.ws.send(encode('friend_request', { user_id: BEA }));
-  await waitUntil(() => b.msgs.some((m) => m.type === 'friend_request' && m.from?.name === 'Ann'));
+  await waitUntil(() => asked() > askedBefore);
   b.ws.send(encode('friend_accept', { user_id: ANN }));
   await waitUntil(() => latest(a.msgs, 'friend_list')?.friends?.some((f) => f.user_id === BEA && f.presence === 'online'));
   await waitUntil(() => latest(b.msgs, 'friend_list')?.friends?.some((f) => f.user_id === ANN && f.presence === 'online'));
