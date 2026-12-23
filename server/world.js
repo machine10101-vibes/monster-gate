@@ -31,7 +31,8 @@ import { killXp } from '../src/data/skillXp.js';
 import { evadeFromUpgrades, normalizeUpgrades, rollDepositType } from '../src/data/preciousMetals.js';
 import { isPortalLanding, setPlacedPortals, TOWN_RETURN } from '../src/data/portals.js';
 import { CLASSES, SKILLS } from '../src/data/skills.js';
-import { COMBAT_STATS, armorReduction, mitigatedDamage, monsterHitDamage, normalizeFocus, strengthMultiplier } from '../src/data/combatStats.js';
+import { skillPointsEarned } from '../src/data/talents.js';
+import { COMBAT_STATS, armorReduction, hunterLevel, mitigatedDamage, monsterHitDamage, normalizeFocus, strengthMultiplier } from '../src/data/combatStats.js';
 import { applyStatOverrides, boostedXp } from '../src/data/statOverrides.js';
 import { cleanPortals, cleanResources, cleanSpawns } from '../supabase/functions/_shared/statBounds.js';
 import { attackContactInterval, rollMeleeDamage } from '../src/entities/combatMath.js';
@@ -414,7 +415,12 @@ export class World {
       },
       hitProfile: (player) => {
         const item = worldCombatItem(player);
-        return { weaponDmg: Number(item?.dmg) || 8, learned: player.skillsLearned || null, classId: player.classId || null };
+        const classId = player.classId || null;
+        // A Rogue's skills grow with talent points and Strength, not the weapon, so the check knows both.
+        const levelOf = (stat) => levelForXp(player[`${stat}Xp`] || 0, stat);
+        const grown = classId === 'rogue'
+          ? { points: skillPointsEarned(classId, hunterLevel(levelOf)), strength: strengthMultiplier(levelOf('strength')) } : null;
+        return { weaponDmg: Number(item?.dmg) || 8, learned: player.skillsLearned || null, classId, grown };
       },
       rangeFor: (player) => {
         const item = worldCombatItem(player);

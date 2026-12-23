@@ -15,6 +15,9 @@ import { checkClientHit, hitCap } from '../server/damageCheck.js';
 import { arenaBackstab } from '../server/pvp.js';
 import { hiddenRogue } from '../server/world.js';
 import { cleanLook } from '../server/protocol.js';
+import { armoredDamage, hunterLevel, strengthMultiplier } from '../src/data/combatStats.js';
+import { skillPointsEarned } from '../src/data/talents.js';
+import { Player } from '../src/entities/player.js';
 
 const rogue = CLASSES.rogue;
 const ACTIVES = [...rogue.trainer, ...rogue.paths.flatMap((p) => p.skills)].filter((s) => s.kind !== 'passive').map((s) => s.id);
@@ -326,6 +329,81 @@ test('the blade skills do what they say', () => {
   assert.equal(rogueStrike(game, prey, 10, false).dmg, 20);
 });
 
+/** A hunter who moves as in the game (Player.moveBy) on ground of this shape, among these round trunks. */
+function onGround(game, { height = () => 0, trunks = [] } = {}) {
+  const p = game.player;
+  Object.assign(game.world, {
+    heightAt: height,
+    canStep: (x, z, fromY) => height(x, z) - fromY <= 1.01,
+    resolve(pos, r) {
+      for (const c of trunks) {
+        const d = Math.hypot(pos.x - c.x, pos.z - c.z) || 1e-6;
+        if (d < r + c.r) {
+          pos.x = c.x + ((pos.x - c.x) / d) * (r + c.r);
+          pos.z = c.z + ((pos.z - c.z) / d) * (r + c.r);
+        }
+      }
+    },
+  });
+  p.game = game;
+  p.moveBy = Player.prototype.moveBy;
+  p.pos.y = height(p.pos.x, p.pos.z);
+  return game;
+}
+
+test('a step goes round a tree in the way and up a slope, and comes out behind a foe that faces the hunter', () => {
+  for (const id of ['shadowstep', 'deathmark']) {
+    for (const [what, ground] of [
+      ['open ground', {}],
+      ['a trunk dead ahead of the foe', { trunks: [{ x: 0, z: 6.6, r: 0.48 }] }],
+      ['a trunk just off the line', { trunks: [{ x: 0.2, z: 6.6, r: 0.48 }] }],
+      ['two trunks', { trunks: [{ x: 0, z: 4, r: 0.5 }, { x: -0.3, z: 6.4, r: 0.4 }] }],
+      ['a stepped slope up', { height: (x, z) => Math.floor(Math.max(0, z) / 1.5) * 0.5 }],
+    ]) {
+      const foe = monster(0, 8, Math.PI); // faces the hunter
+      const game = onGround(makeGame({ monsters: [foe] }), ground);
+      const p = game.player;
+      assert.equal(castSkill(game, id), true, `${id}, ${what}`);
+      assert.ok(isBehind(foe.x, foe.z, foe.yaw, p.pos.x, p.pos.z), `${id}, ${what}: behind it (${p.pos.x.toFixed(2)}, ${p.pos.z.toFixed(2)})`);
+      assert.ok(Math.hypot(p.pos.x - foe.x, p.pos.z - foe.z) < 2.2, `${id}, ${what}: and close`);
+      assert.equal(p.pos.y, game.world.heightAt(p.pos.x, p.pos.z), `${id}, ${what}: on the ground`);
+    }
+  }
+});
+
+test('a foe up a cliff cannot be stepped to, and trying costs nothing', () => {
+  for (const id of ['shadowstep', 'deathmark']) {
+    // Far off, and right under it.
+    for (const z of [8, 2]) {
+      const foe = monster(0, z, 0);
+      const game = onGround(makeGame({ monsters: [foe] }), { height: (x, zz) => (zz > 1.2 ? 3 : 0) });
+      const p = game.player;
+      assert.equal(castSkill(game, id), false, id);
+      assert.deepEqual([p.pos.x, p.pos.y, p.pos.z, p.yaw], [0, 0, 0, 0], 'the hunter has not moved');
+      assert.equal(p.stamina, 500);
+      assert.ok(!(p.cds[id] > 0), 'nothing to wait for');
+      assert.equal(foe.hits.length + foe.marks.length, 0);
+      assert.ok(!p.deathMark);
+    }
+  }
+  // Its back to a wall it can still be reached: the hunter comes out at its side.
+  const foe = monster(0, 5, Math.PI);
+  const game = onGround(makeGame({ monsters: [foe] }), { height: (x, z) => (z > 5.9 ? 4 : 0) });
+  assert.equal(castSkill(game, 'shadowstep'), true);
+  assert.ok(Math.hypot(game.player.pos.x, game.player.pos.z - 5) < 2.6);
+});
+
+test('World 1 is told where a step came out before the blow that follows it', () => {
+  const game = makeGame({ monsters: [monster(0, 10.6, 0)] });
+  const told = [];
+  game.mmo.sendStep = () => told.push(['step', game.player.pos.z]);
+  const strike = game.strikeMonster;
+  game.strikeMonster = (...a) => { told.push(['blow']); return strike(...a); };
+  castSkill(game, 'deathmark');
+  assert.deepEqual(told.map((t) => t[0]), ['step', 'blow']);
+  assert.ok(told[0][1] > 8.5, 'from beside the foe');
+});
+
 test('the buffs: evasion, sprint, crippling poison, blade flurry, a thousand cuts, shadow dance, smoke', () => {
   const foe = monster(0, 1.5, Math.PI);
   const game = makeGame({ monsters: [foe] });
@@ -431,6 +509,55 @@ test('World 1 knows the class, allows a Rogue\'s backstab, and holds every other
   assert.equal(checkClientHit(hit).ok, false);
   assert.equal(checkClientHit({ ...hit, classId: 'rogue' }).ok, true);
   assert.equal(checkClientHit({ ...hit, damage: 433, classId: 'rogue' }).ok, false);
+});
+
+test('World 1 takes every honest Rogue skill, whatever the blade, at every level', () => {
+  const weak = GEAR.find((g) => g.type === 'weapon' && g.wtype === 'dagger' && g.item.dmg <= 8).item.dmg;
+  for (const lv of [1, 5, 10, 13, 15, 20, 30, 40, 50, 60, 75, 99]) {
+    // The hardest build of its level: the damage path, Might and the mastery first, then all the rest.
+    const points = skillPointsEarned('rogue', hunterLevel(() => lv));
+    let left = points;
+    const took = { talents: {}, attrs: {}, weapons: {} };
+    const take = (list, into) => { for (const s of list) { const n = Math.min(left, s.max || 1); if (n > 0) { into[s.id] = n; left -= n; } } };
+    take(rogue.paths[0].skills, took.talents);
+    take(rogue.attributes.filter((a) => a.id === 'might'), took.attrs);
+    take(rogue.weapons, took.weapons);
+    for (const path of rogue.paths.slice(1)) take(path.skills, took.talents);
+    const strength = strengthMultiplier(lv);
+    const grown = { points, strength };
+    for (const id of ACTIVES) {
+      if (SKILLS[id].capstone && !took.talents[id]) continue;
+      for (const hidden of [false, true]) {
+        const foe = monster(0, 1.6, 0, { hp: 300, maxHp: 1000, stun: 2, slowT: 2 });
+        const game = makeGame({ learned: took.talents, held: 'orcdagger', weapons: took.weapons, monsters: [foe] });
+        const p = game.player;
+        const pr = game.progress;
+        pr.data.skills.attrs = took.attrs;
+        pr.attrRank = (x) => took.attrs[x] || 0;
+        pr.level = () => lv;
+        pr.skillPoints = () => ({ spent: points - left });
+        p.stealthT = hidden ? 5 : 0;
+        p.deathMark = { mon: foe, t: 8 };
+        castSkill(game, id);
+        for (const h of foe.hits.filter((x) => x.kind === 'melee')) {
+          // Marked for death, and a tenth more from an enchantment and as much again from a set.
+          const damage = armoredDamage(Math.round(h.dmg * 1.3 * 1.2), 1);
+          const r = checkClientHit({ kind: 'melee', damage, weaponDmg: weak, classId: 'rogue', grown, dist: 2 });
+          assert.equal(r.ok, true, `${id} at ${lv}: ${damage} (${r.reason})`);
+          assert.equal(r.damage, Math.min(1500, damage), `${id} at ${lv}`);
+        }
+      }
+    }
+  }
+  // No more than that: a new Rogue is held where they were, and nobody passes the ceiling.
+  const fresh = { points: 2, strength: 1 };
+  assert.equal(hitCap(8, 'melee', 'rogue', fresh), 216);
+  assert.equal(checkClientHit({ kind: 'melee', damage: 217, weaponDmg: 8, classId: 'rogue', grown: fresh, dist: 2 }).ok, false);
+  const top = { points: 100, strength: 1.98 };
+  assert.equal(hitCap(8, 'melee', 'rogue', top), 1500);
+  assert.equal(checkClientHit({ kind: 'melee', damage: 50000, weaponDmg: 8, classId: 'rogue', grown: top, dist: 2 }).ok, false);
+  assert.equal(hitCap(8, 'melee', 'warrior', top), 90, 'only a Rogue');
+  assert.equal(hitCap(8, 'spell', 'rogue', top), 120, 'only the blade');
 });
 
 test('a monster World 1 drives does not pick out a hidden Rogue; only a Rogue can be hidden', () => {
