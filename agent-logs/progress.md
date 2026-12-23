@@ -6990,3 +6990,19 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Not checked: `npm run test:shaders` skips here (puppeteer-core is not installed); phones, real graphics cards; quests three to ten by hand in the browser; the admin panel by clicking.
 - To release: the site; World 1 on Render (it holds the sheep, so the site must not go out without it); the `admin` edge function (its skill list is in `_shared/statBounds.js`). No database migration.
 - Not merged or published.
+
+
+
+## 2026-12-23 — The seven skills that need a foe near, cast at real World 1 monsters
+
+- Request: "Test the seven skills that need an enemy nearby". Testing only: no game code changed.
+- New `agent-logs/hunter-motion/foe-casts.mjs`: a local World 1, nine boars it runs itself, one hunter casting and a second watching; two weapons per class, 0 and 40 talent points, then a fight with boars at their own strength.
+- Pass, ranger (Marked Prey, Venom Burst) 45 checks and mage (Chain Lightning, Stormcall, Tempest): every check. Poses play through with sound joints on both screens; the right foes are struck (3 poisoned, 4, 5, 8); marks, stuns and spent poison agree on both screens; health agrees; refused at no cost with no foe; boars killed in the fight.
+- Rogue (Shadowstep, Death Mark): poses, marks, damage and the other hunter's view pass. Faults found, all in code older than the skill cast round, none fixed yet:
+  1. Head-on foe: `stepBehind` walks a straight line, meets the foe's own body and stops 1.35 m in front of it (foe yaw 0, from 5 and 9.6 m; from 0.3 rad off and more it comes out behind; from 3 m it does too).
+  2. Death Mark from 10 to 11 m: refused, "Monster is out of range", in 3 of 5 blows that did not miss. `sendMove` drops the new place when a walk pose went out under 84 ms before, so World 1 measures from the old one; its melee reach is 10 m, the skill's 11.
+  3. Death Mark, many talent points, weak weapon: "Hit is too strong" and no damage (`hitCap`). Live: 249 with an 8 damage dagger at 41 points and Cold Blood; 12 and 14 damage daggers pass. Worked out with the real skill code over levels: at Hunter 20 weapons of 10 damage or less, at 40 of 17 or less, at 50 and up of 18 or less.
+  4. A foe up a cliff: the step stops at the wall by design, but the stamina and cooldown are spent.
+- Balance, not faults: Chain Lightning ignores talent points (10/8/6/5 at 0 and at 40 points; Stormcall goes 11 to 34). Venom Burst and Death Mark are thrown as weapon blows, so they can miss.
+- Not checked: the live site, phones, other monster types and bosses. In the pictures menus cover much of the caster's own view; the effects on the other hunter's screen were seen for all seven.
+- Status: script and logs on the branch.

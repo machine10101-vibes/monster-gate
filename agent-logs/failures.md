@@ -2979,3 +2979,12 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Iteration 2. Found in pictures, not by a test: the trainer stood behind the guild hall; then beside a slime that attacks at 9 m; then in front of a waygate. Root cause: spots picked from data without looking, and the top-down view hides far props. Outcome: the green above the pond, clear of all three.
 - Iteration 3. Task: shearing online. Attempted approach: move the hunter to the flock on their own page. Exact error: `That move was too far.` then `Too far from that node.` Root cause: World 1 rightly refuses a jump, so on the server the hunter was still in Oakhollow. Retry reason: the check puts the hunter down on the server too. Outcome: all steps pass.
 - Proposal: checks that move a hunter on a local World 1 should share one helper that sets both sides.
+
+
+
+### 2026-12-23 — Testing the seven skills that need a foe
+- Task: `foe-casts.mjs`. Iteration 1. Attempted approach: boars with `aggro: 0, speed: 0, dmg: 0`. Exact result: `cast plays through: 0.00 s, 0 frames`. Root cause: World 1 reads 0 as not set, so the boars killed the test hunter. Retry reason: tiny values instead. Outcome: casts play.
+- Iteration 2: `comes out behind the foe` failed on the wrong boar, and from a start at the foot of a 3 m cliff. Root cause: the check measured the nearest foe after the step; the spot was not level. Outcome: the aimed foe is followed, the start is on level ground, the cliff is its own case.
+- Iteration 3: `Hit is too strong` with good daggers. Root cause: the test world has no account save, so no class, and a level 1 hunter fights bare-handed with a weapon that has a requirement. Outcome: class set, daggers without a requirement; the refusal stays for the weakest one and is a real fault (progress entry).
+- Iteration 3: the ranger died in the fight, `You are defeated.` Root cause: 20 health among nine boars. Outcome: health held up on World 1, fight passes.
+- Still failing, real faults left for a decision: the step at a head-on foe, Death Mark from 10 to 11 m.
