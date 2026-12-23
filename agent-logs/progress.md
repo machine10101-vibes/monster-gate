@@ -7033,3 +7033,13 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Not checked: the live dashboard signed in (needs the owner), a real phone.
 - Known: quests still ask for the hunter level they did (`minLevel` in src/data/gateQuests.js).
 - Needs on release: Pages, a World 1 deploy, and a redeploy of the `admin` edge function (it cleans what is saved; until then the page says the level was not kept). No database migration.
+
+## 2026-12-23 — Release note: Windward Haven's portal and vault (#811), and instance levels (#818)
+- For players: the fishing village in Coldridge has a teleport portal and a walk-in storage vault with a keeper, Hedda Holt. Gilantre's vault shows its iron bands, window bars and key sign again.
+- For the guild master: the dashboard's Portals page refuses a spot hunters could not arrive at. A new Instances page sets the overall level of each of the 21 instances. No instance level and no dashboard portal is set yet, so nothing in play changed by itself.
+- Merged: #811 as e4588ca0, #818 as 433733f5. Before that, main was merged in again (Weaving #819, the water visuals and two notes); conflicts were in the log files only.
+- Checks on the two together with that main: client tests 2308 pass / 0 fail (1233 + 1075), server 330 / 0, persistence 62 / 0, smoke ok, build ok, the Windward vault browser check ok. GitHub: `test-and-build` and `verify` passed on both heads.
+- Pages: runs 51308995521 (e4588ca0) and 51310585265 (433733f5) passed; monstergate.online/version.json says 433733f, and the live files hold the vault and the Instances page.
+- World 1: Render deploy dep-dclqaheq1p3s73c2j6a0, /healthz says build 433733f5a624; nobody was online when it was started. `World 1 production verification` run 51310585327 passed.
+- Supabase: `admin` redeployed, version 46, all ten files identical to main; a call with no sign-in and one with a made-up sign-in are both answered 401 "Sign in again." No migration. Version 45 was not made by this session. Version 44 appeared a minute after #819 merged, so Supabase's GitHub link probably deploys the functions by itself (not confirmed).
+- Not checked: the live dashboard signed in (needs the owner), a real phone, the portal and vault walked to on the live World 1.
