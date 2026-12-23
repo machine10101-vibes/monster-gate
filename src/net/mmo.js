@@ -1392,8 +1392,9 @@ export class MmoClient {
   attackMonster(monsterId, combo = 0, hit = null) {
     if (!this.ws || this.ws.readyState !== 1 || !monsterId) return false;
     this.view?.emitMove?.();
-    const melee = !hit || hit.kind === 'melee';
-    const attack_id = melee && this.game?.player?.attackItem?.kind === 'melee' ? this.game.player.attackId : undefined;
+    // The swing's number goes with its own contact alone; a skill, or a blow struck back, has none.
+    const p = this.game?.player;
+    const attack_id = (hit ? hit.kind === 'melee' && p?.swingContact : p?.attackItem?.kind === 'melee' && p.attackId) || undefined;
     const extra = hit ? { damage: hit.damage, kind: hit.kind, crit: hit.crit === true } : {};
     this.ws.send(encode('attack', { monster_id: String(monsterId), combo, attack_id, ...extra }));
     return true;
