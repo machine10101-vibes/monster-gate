@@ -464,8 +464,9 @@ export function buildTerrainMeshes(data, material, opt = {}) {
     return outside == null ? -3 : outside;
   };
   // Ground drawn by the ground shader (src/engine/ground.js) carries what each face is; the land's plan goes to
-  // the shader as textures, so the tops need no colour of their own.
-  const ground = !!material.userData?.ground;
+  // the shader as textures, so the tops need no colour of their own. A land with `ownStone` paints every cell itself,
+  // joints and moss and lamplight and all: the shader would blend its slabs into each other, so it is drawn cell by cell.
+  const ground = !!material.userData?.ground && !opt.ownStone;
   // The bed under shallow water. The water over it is clear enough to see it (world.js), so it is drawn as far out
   // as it shows: down to BED_SHOWS under the surface, and a couple of cells from any bank however deep it is.
   const levelOf = opt.waterAt || ((x, z) => (data.water && data.water[z * width + x] > -90 ? data.water[z * width + x] : WATER_SURFACE));

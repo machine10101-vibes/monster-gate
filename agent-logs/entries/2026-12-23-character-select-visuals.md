@@ -35,4 +35,8 @@ No change to saves, sign-in, character slots or what any button does. The rank m
 - Not run: `npm run test:shaders` skips itself here (no `puppeteer-core`); `test:persistence` (nothing persistent changed); real phones.
 
 ## Release
-Not merged or published yet. Client only: no World 1 deploy, migration or edge function is needed.
+- The owner said "Merge and publish and add release note". PR #866's checks (`test-and-build`, `verify`) passed on `f68b04e8`.
+- Main had gained #865 (weapons) since. The two together were tested first: client tests 1306 + 1150, server tests 345, build and smoke ok. The merged tree is the same one.
+- Squash-merged as `73e09fee`. Pages run 51381239605 and World 1 production verification 51381239560 passed. monstergate.online `version.json` showed `{"build":"73e09fe"}`, and its page and stylesheet hold the new parts.
+- No World 1 deploy, migration or edge function: client files only. World 1 stays on `651b6605`, and nothing under `server/` or `src/data` had changed on main since that build.
+- Not checked: signing in on the live site, and real phones.
