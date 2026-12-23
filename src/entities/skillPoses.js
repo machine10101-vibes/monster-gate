@@ -623,6 +623,30 @@ export const SKILL_POSES = {
       ],
     },
   },
+  // Summon Elemental: a circle drawn low over the ground, gathered in to the chest, then lifted up out of the earth.
+  summonelemental: {
+    dur: 0.95,
+    keys: [
+      [0, { armR: -1.0, eR: 0.5, armRz: 0.5, armL: -1.0, eL: 0.5, armLz: -0.5, ...PRESS, lean: 0.24, head: 0.12, crouch: 0.16, yaw: 0.3, legL: 0.3, legR: -0.3, lv: 1, wp: 0.3, hop: 0, ...PRESS_R }],
+      [0.2, { armR: -1.15, armRz: -0.3, armL: -1.15, armLz: 0.3, yaw: -0.32, lean: 0.3, crouch: 0.22, wp: 0.45 }],
+      [0.36, { armR: -0.8, eR: 1.6, armRz: 0, armL: -0.8, eL: 1.6, armLz: 0, ...CLAW, yaw: 0, lean: 0.16, crouch: 0.24, wp: -0.4 }],
+      [0.52, { armR: -2.6, eR: 0.25, armRz: 0.35, armL: -2.6, eL: 0.25, armLz: -0.35, ...SKY, lean: -0.24, head: -0.36, crouch: 0, hop: 0.06, wp: -1.5, legL: 0.2, legR: -0.2, ...SKY_R }],
+      [0.74, { armR: -2.45, armRz: 0.55, armL: -2.45, armLz: -0.55, lean: -0.18, head: -0.28, crouch: 0.03, hop: 0 }],
+      [1, { ...SETTLE, armRz: 0, armLz: 0 }],
+    ],
+    staff: {
+      dur: 0.95,
+      // The staff's foot is struck down to open the circle, then the free hand lifts the elemental out of it.
+      keys: [
+        [0, { armR: -1.9, eR: 0.7, lv: 1, wp: -1.57, two: 1, oL: 0, crouch: 0.02, lean: -0.08, head: 0.05, legL: 0.05, legR: 0, hop: 0.04 }],
+        [0.18, { armR: -0.85, eR: 0.6, wp: -1.55, crouch: 0.2, lean: 0.22, legL: 0.4, legR: -0.4, hop: 0, two: 1, oL: 0 }],
+        [0.34, { two: 0, armL: -0.7, eL: 0.9, armLz: -0.2, ...CLAW, crouch: 0.22, lean: 0.24 }],
+        [0.54, { armR: -1.2, eR: 0.6, wp: -1.57, two: 0, armL: -2.6, eL: 0.2, armLz: -0.3, ...SKY, lean: -0.18, head: -0.32, crouch: 0.02 }],
+        [0.76, { two: 0, armL: -2.5, eL: 0.3, armLz: -0.45, lean: -0.14, head: -0.26 }],
+        [1, { ...STAFF_SETTLE, armLz: 0 }],
+      ],
+    },
+  },
   cataclysm: {
     dur: 1.3,
     // The free hand opens out to the side and climbs round into the raised wand as the storm gathers, both

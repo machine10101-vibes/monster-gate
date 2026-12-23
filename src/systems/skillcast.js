@@ -13,7 +13,11 @@ import { SKILLFX, arrowMuzzle, weaponMuzzle, atRelease, fireExplosion, focusPos,
 import { skillPose } from '../entities/skillPoses.js';
 import { actorEvents, clockEvents } from '../engine/sparkDice.js';
 import { diceBox } from '../engine/diceBox.js';
+import { callElemental, clearElementals, elementalSkill, elementalStatus, tickElementals } from './elementals.js';
 
+/** What a hunter's skills have standing in the world: pet, elemental, clouds, arcs. */
+export { world as skillWorld };
+export { atRelease };
 function world(game) {
   if (!game.skillState) game.skillState = { wolf: null, clouds: [], arcs: [], petMode: loadPetMode(), petCd: 0 };
   return game.skillState;
@@ -37,10 +41,10 @@ function loadPetMode() {
   }
 }
 
-/** The summoned companion's state for the HUD: null when none is out. */
+/** The summoned companion's state for the HUD (a Ranger's pet or a Mage's elemental): null when none is out. */
 export function petStatus(game) {
   const st = world(game);
-  if (!st.wolf) return null;
+  if (!st.wolf) return elementalStatus(game, petMode(game));
   const cd = pounceCd(game);
   const pet = PETS[st.wolf.kind] || PETS.wolf;
   return { mode: st.petMode, life: st.wolf.life, skillCd: Math.max(0, st.petCd), skillMax: cd, skillName: pet.pounce.name, kind: pet.id, petName: pet.name };
@@ -57,6 +61,7 @@ export function setPetMode(game, mode) {
   const st = world(game);
   st.petMode = mode;
   if (st.wolf) st.wolf.guard = null;
+  if (st.elemental) st.elemental.guard = null;
   try {
     globalThis.localStorage?.setItem(PET_MODE_KEY, mode);
   } catch {
@@ -84,9 +89,13 @@ export function swapActivePet(game) {
   SKILLFX.callwolf(game, st.wolf.x, st.wolf.y, st.wolf.z);
 }
 
-/** Orders the wolf to Pounce: it leaps on the foe it is fighting, or the one nearest the hunter. */
-export function petSkill(game) {
+/**
+ * Orders the wolf to Pounce: it leaps on the foe it is fighting, or the one nearest the hunter. A Mage's elemental has
+ * three skills instead: n picks one of them.
+ */
+export function petSkill(game, n = 1) {
   const st = world(game);
+  if (st.elemental) return elementalSkill(game, n);
   const w = st.wolf;
   if (!w) {
     game.hud?.toast?.('No companion is out.');
@@ -620,6 +629,8 @@ function effect(game, s) {
       return leap(game, s);
     case 'warcry':
       return warCry(game, s);
+    case 'summonelemental':
+      return callElemental(game, s);
     case 'callwolf':
       return callWolf(game, s);
     case 'packtactics':
@@ -812,7 +823,7 @@ function coneHit(game, reach, dotMin, dmg, knock, fn, kind = 'melee') {
   return n;
 }
 
-function radiusHit(game, x, z, radius, dmg, knock, fn, kind = 'melee') {
+export function radiusHit(game, x, z, radius, dmg, knock, fn, kind = 'melee') {
   const dealt = dmg > 0 ? scaleDmg(game, dmg, kind) : 0;
   let n = 0;
   eachMonster(game, (mon) => {
@@ -827,7 +838,7 @@ function radiusHit(game, x, z, radius, dmg, knock, fn, kind = 'melee') {
   return n;
 }
 
-function nearest(game, x, z, range, skip) {
+export function nearest(game, x, z, range, skip) {
   let best = null;
   let bd = range;
   for (const mon of game.monsters) {
@@ -2395,12 +2406,12 @@ export function applyPoison(game, mon, time, dps) {
   if (game.progress.hasSkill('paralytic')) mon.afflict('slow', lasts, 0.5);
 }
 
-function applyBurn(game, mon, time) {
+export function applyBurn(game, mon, time) {
   if (!mon || mon.dead) return;
   mon.afflict('burn', time, skillMods(game).burnDps || 3);
 }
 
-function applySlow(game, mon, time, mul) {
+export function applySlow(game, mon, time, mul) {
   if (!mon || mon.dead) return;
   const mods = skillMods(game);
   mon.afflict('slow', Math.max(time, mods.slowTime || time), Math.min(mul, mods.slowMul ?? mul));
@@ -2841,6 +2852,7 @@ export function keepZones(game, told, add = true) {
 export function clearSkillWorld(game) {
   const st = world(game);
   dropWolf(game);
+  clearElementals(game);
   for (const c of st.clouds) dropCloud(game, c);
   st.clouds.length = 0;
   st.cuts = null;
@@ -2869,6 +2881,7 @@ export function updateSkillWorld(game, dt) {
   if (st.cuts) tickCuts(game, st, dt);
   st.petCd = Math.max(0, (st.petCd || 0) - dt);
   if (st.wolf && !st.wolf.puppet) tickWolf(game, st.wolf, dt);
+  tickElementals(game, dt);
   for (let i = st.clouds.length - 1; i >= 0; i--) {
     const c = st.clouds[i];
     c.t -= dt;

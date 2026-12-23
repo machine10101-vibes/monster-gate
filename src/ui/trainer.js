@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { PETS, PET_ORDER } from '../data/pets.js';
 import { CLASSES, RESOURCE_NAME, SKILLS } from '../data/skills.js';
+import { ELEMENTAL_KINDS, buildElementalModel, poseElemental } from '../world/elementalModels.js';
 import { animatePet, buildPetModel } from '../world/petModels.js';
 import { paintSkillIcon } from './skilltree.js';
 
@@ -23,7 +24,7 @@ function el(tag, cls, html) {
 let stage = null;
 const portraits = new Map();
 
-/** A three-quarter render of a pet, made once per kind and kept as an image. */
+/** A three-quarter render of a pet or an elemental, made once per kind and kept as an image. */
 export function petPortrait(kind, px = 160) {
   const key = kind + ':' + px;
   if (portraits.has(key)) return portraits.get(key);
@@ -44,16 +45,24 @@ export function petPortrait(kind, px = 160) {
     }
     const { renderer, scene, camera } = stage;
     renderer.setSize(px, px, false);
-    const pet = buildPetModel(kind);
-    animatePet(pet, 0.6, { speed: 0 });
-    pet.root.rotation.y = -0.65;
+    const el = ELEMENTAL_KINDS.includes(kind);
+    const pet = el ? buildElementalModel(kind) : buildPetModel(kind);
+    if (!el) animatePet(pet, 0.6, { speed: 0 });
+    pet.root.rotation.y = el ? 0.35 : -0.65;
     scene.add(pet.root);
-    camera.position.set(0, 0.95, 3.1);
-    camera.lookAt(0, 0.42, 0);
+    if (el) {
+      poseElemental(pet, 2.4);
+      camera.position.set(0, 2.0, 7.3);
+      camera.lookAt(0, 1.38, 0);
+    } else {
+      camera.position.set(0, 0.95, 3.1);
+      camera.lookAt(0, 0.42, 0);
+    }
     camera.updateProjectionMatrix();
     renderer.render(scene, camera);
     url = renderer.domElement.toDataURL('image/png');
     scene.remove(pet.root);
+    pet.dispose?.();
   } catch {
     url = '';
   }
