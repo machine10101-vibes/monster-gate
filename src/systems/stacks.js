@@ -2,7 +2,7 @@
 
 import { gearById, isToolGear } from '../data/catalog.js';
 import { ARROW_IDS, HEAD_IDS } from '../data/fletching.js';
-import { GOODS } from '../data/gathering.js';
+import { GOODS, SHAFT_IDS } from '../data/gathering.js';
 
 export const MAX_STACK = 20;
 /** Arrows pack tighter: 99 to a bag slot, the same as the quiver holds. */
@@ -10,7 +10,7 @@ export const ARROW_STACK = 99;
 /** Chopped logs, fish and mined ore take a bag slot each. The vault still holds 99. */
 export const RESOURCE_STACK = 1;
 const ARROW_SET = new Set(ARROW_IDS);
-const HEAD_SET = new Set(HEAD_IDS);
+const FLETCH_PARTS = new Set([...HEAD_IDS, ...SHAFT_IDS]);
 /** Feathers: 99 to a bag slot, 1000 to a vault slot. */
 export const FEATHER_STACK = 99;
 export const STORAGE_FEATHER_STACK = 1000;
@@ -25,8 +25,8 @@ export function stackMaxOf(id) {
   return MAX_STACK;
 }
 export const STORAGE_MAX_STACK = 99;
-/** Arrowheads of any metal pack tighter in the vault: a bar makes fifteen. In the bag they stay at 20. */
-export const STORAGE_HEAD_STACK = 500;
+/** Arrowheads of any metal and shafts of any wood pack tighter in the vault: each bar or log makes fifteen. In the bag they stay at 20. */
+export const STORAGE_FLETCH_STACK = 500;
 export const BAG_SLOTS = 40;
 export const INVENTORY_FULL = 'No inventory space';
 
@@ -73,10 +73,10 @@ export function bagSlotsFrom({ goods = {}, materials = {}, crafted = {}, storedG
   return n;
 }
 
-/** How many of an item share one vault slot: feathers 1000, arrowheads 500, other goods (logs, fish and ore too) and parts 99, potions 20. */
+/** How many of an item share one vault slot: feathers 1000, arrowheads and arrow shafts 500, other goods (logs, fish and ore too) and parts 99, potions 20. */
 export function storageStackMax(kind, id) {
   if (kind === 'good' && id === 'feather') return STORAGE_FEATHER_STACK;
-  if (kind === 'good' && HEAD_SET.has(id)) return STORAGE_HEAD_STACK;
+  if (kind === 'good' && FLETCH_PARTS.has(id)) return STORAGE_FLETCH_STACK;
   return kind === 'good' || kind === 'part' ? STORAGE_MAX_STACK : MAX_STACK;
 }
 
