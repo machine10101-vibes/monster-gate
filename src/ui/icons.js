@@ -1,4 +1,5 @@
 import { LEGEND_SWORDS } from '../data/legendSwords.js';
+import { COURT_DELVE_ICONS } from './iconsCourtDelve.js';
 
 const PAL = {
   k: '#15120f', w: '#ffffff', l: '#e4e8ef', g: '#a4a9b4', G: '#646973', d: '#3a3e48',
@@ -2151,6 +2152,8 @@ ART.magmadagger = [
   'oho.............',
   '................',
 ];
+// The rare weapons of the Sunless Court and the Blackrock Delve, each drawn by hand (src/ui/iconsCourtDelve.js).
+Object.assign(ART, COURT_DELVE_ICONS);
 
 export function iconCanvas(name) {
   if (!cache[name]) cache[name] = make(ART[name] || ART.empty);

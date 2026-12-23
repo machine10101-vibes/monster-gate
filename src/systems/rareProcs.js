@@ -59,6 +59,63 @@ const FIRE = {
     m.afflict('burn', 3, Math.max(1, dmg * 0.12));
     mend(game, 0.03);
   },
+  shadowguard(game, m, dmg, x, y, z) {
+    const v = game.vfx, gy = game.world.heightAt(x, z);
+    // A veil of night-glass drops through the foe: a tall black pane edged in violet, and shards where it lands.
+    v.prism(x, gy, z, { w: 0.9, h: 3.2, segs: 4, color: 0x9a5cff, core: 0x0a0910, rise: 0.05, hold: 0.14, fall: 0.3, taper: 0.1, alpha: 0.7 });
+    voidBurst(game, x, y, z, 0.9, 0x9a5cff);
+    v.ring(x, gy + 0.12, z, { color: 0xb07cff, r0: 0.2, r1: 1.8, life: 0.35, thick: 0.1 });
+    for (let i = 0; i < v.n(7); i++) {
+      const a = (i / 7) * TAU;
+      v.spark(x, y, z, Math.cos(a) * 3, 2.5 + (i % 3), Math.sin(a) * 3, i % 2 ? 0x15131d : 0xc8a8ff, 0.15, 0.45, 14, 0.9);
+    }
+    m.afflict('slow', 3, 0.6);
+  },
+  slagmaster(game, m, dmg, x, y, z) {
+    const v = game.vfx, gy = game.world.heightAt(x, z);
+    // Slag bursts from the blow and spatters the floor round it.
+    fireExplosion(game, x, y, z, 1.0);
+    v.ring(x, gy + 0.12, z, { color: 0xff7a1e, r0: 0.2, r1: 2.6, life: 0.4, thick: 0.16, fill: 0.1 });
+    for (let i = 0; i < v.n(9); i++) {
+      const a = (i / 9) * TAU;
+      v.spark(x, y, z, Math.cos(a) * 3.2, 3.5 + (i % 3) * 1.2, Math.sin(a) * 3.2, i % 3 ? 0xff7a1e : 0x24232a, 0.18, 0.7, 16, 0.9);
+    }
+    m.afflict('burn', 4, Math.max(1, dmg * 0.12));
+    for (const o of near(game, m, 2.8)) o.afflict('burn', 3, Math.max(1, dmg * 0.08));
+  },
+  darkprince(game, m, dmg, x, y, z) {
+    const v = game.vfx, gy = game.world.heightAt(x, z);
+    // A black sun opens over the foe, its rim burning violet, and falls on it.
+    for (let i = 0; i < 3; i++) v.ring(x, y + 2.6 - i * 0.9, z, { color: i ? 0x9a5cff : 0xe0c8ff, r0: 1.3 - i * 0.3, r1: 0.2, life: 0.4, thick: 0.16, delay: i * 0.07, ease: 'lin' });
+    v.prism(x, gy, z, { w: 0.8, h: 4.2, segs: 6, color: 0x9a5cff, core: 0x05040a, rise: 0.08, hold: 0.16, fall: 0.35, taper: 0.3, alpha: 0.75 });
+    voidBurst(game, x, y, z, 1.4, 0x7a34e0);
+    v.ring(x, gy + 0.12, z, { color: 0x9a5cff, r0: 0.3, r1: 3.6, life: 0.45, thick: 0.2, delay: 0.16, fill: 0.1 });
+    for (let i = 0; i < v.n(10); i++) {
+      const a = (i / 10) * TAU;
+      v.spark(x + Math.cos(a) * 0.5, y + 0.4, z + Math.sin(a) * 0.5, Math.cos(a) * 3.5, 2 + (i % 3), Math.sin(a) * 3.5, i % 2 ? 0xe0c8ff : 0x9a5cff, 0.15, 0.6, 8, 0.9);
+    }
+    m.afflict('stun', 0.6, 0);
+    m.afflict('slow', 3, 0.6);
+    for (const o of near(game, m, 3.6)) o.afflict('slow', 3, 0.6);
+  },
+  blackrockking(game, m, dmg, x, y, z) {
+    const v = game.vfx, gy = game.world.heightAt(x, z);
+    // The King's hammer falls with the blow: a block of black iron, then the runes burn out across the floor.
+    v.prism(x, gy, z, { w: 1.1, h: 3.4, segs: 4, color: 0xffb24a, core: 0x24232a, rise: 0.04, hold: 0.12, fall: 0.3, taper: 0, alpha: 0.85 });
+    fireExplosion(game, x, y, z, 1.3);
+    for (let i = 0; i < 2; i++) v.ring(x, gy + 0.12 + i * 0.02, z, { color: i ? 0xffd27a : 0xff7a1e, r0: 0.3, r1: 3.6 - i * 0.8, life: 0.45, thick: 0.22 - i * 0.06, delay: i * 0.07, fill: i ? 0 : 0.12 });
+    for (let i = 0; i < v.n(6); i++) {
+      const a = (i / 6) * TAU, r = 1.4 + (i % 2) * 0.8;
+      v.prism(x + Math.cos(a) * r, gy, z + Math.sin(a) * r, { w: 0.16, h: 0.8 + (i % 3) * 0.4, segs: 4, color: 0xff7a1e, core: 0xffd27a, rise: 0.06, hold: 0.2, fall: 0.35, taper: 0.9, alpha: 0.8 });
+    }
+    for (let i = 0; i < v.n(8); i++) {
+      const a = (i / 8) * TAU;
+      v.spark(x + Math.cos(a) * 0.7, gy + 0.2, z + Math.sin(a) * 0.7, Math.cos(a) * 4, 4 + (i % 3) * 1.4, Math.sin(a) * 4, i % 2 ? 0xf4d26a : 0xff7a1e, 0.16, 0.7, 14, 0.9);
+    }
+    m.afflict('stun', 0.8, 0);
+    m.afflict('burn', 4, Math.max(1, dmg * 0.12));
+    for (const o of near(game, m, 3.6)) o.afflict('burn', 3, Math.max(1, dmg * 0.08));
+  },
   yetiking(game, m, dmg, x, y, z) {
     const v = game.vfx;
     iceBurst(game, x, y, z, 1.7);

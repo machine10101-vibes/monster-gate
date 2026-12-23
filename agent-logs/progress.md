@@ -6670,6 +6670,16 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Deploys: no World 1 deploy, database or edge function change needed (client art only).
 - Not checked: the forge and inspect screens, other weapons in the running game, attack animations, a second hunter's screen, phones.
 
+## 2026-12-22 — Mage casts, ranger shots and footwork while fighting
+
+- Branch `claude/confident-gates-ox402l`. Looks only: hit moments, release beats, fire rate, damage and speeds are unchanged, and it all sits in the shared pose code, so other hunters show it too.
+- Footwork: the legs follow the way travelled (`steerLegs`, `gait` in `hunterGait.js`): hips turn part way, sidesteps reach across, backing off runs the stride in reverse. Shooting, basic casts and spells on the move now step instead of sliding. Foot slip as a share of travel, same measure before and after: sidestep 1.48 → 0.71-0.78, backing off 1.88 → 0.43, sidestep while shooting about 1.27 → 0.6. Lowest foot within 5 mm of the floor in the directions rechecked.
+- Hands and weapon travel (`settleWeapon`, `settleFreeHand` in `player.js`): the largest one-frame turn of a staff or wand was 130 degrees, now about 23 (icenova with a staff 28; the wand's third step whirls the whole body and is not counted).
+- Ranger: three different shots each for longbow, shortbow and crossbow (one repeated before); limbs bend, the string hums after the release, the arrow waits for the fingers.
+- Mage: staff and wand chains re-timed so the strike travels; meteor, inferno, ice nova, glacier, stormcall and thunderclap (wand) no longer freeze mid-spell; raised arms float. Howl, marked prey, call wolf and venom burst likewise.
+- Verified: `npm test` run in four parts 2509 pass, 0 fail; `npm run build` ok; server smoke ok. Live key-press loop as ranger and as mage (idle, walk, turn, attack, roll, skill): no page errors. `agent-logs/mage-rogue-anim/two-hunters.mjs` on a local World 1: both hunters' footwork, all three chain steps and the bow bend seen on both screens.
+- Not checked: phones, a real graphics card, quests and village by hand (covered by the test suite only), every one of the 34 skills by eye after the change.
+- Not released: pushed to the branch only.
 ## 2026-12-22 — Two-handed hammers carried by the middle of the handle
 
 - Request: two-handed hammers were held far down the handle while just carried; hold them about halfway, as staffs are. Iteration 1.
@@ -6680,6 +6690,7 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Follow-up (same day): menu pictures of a hunter and of an armor set now hold staffs and scythes by the middle too (`haftHold` in src/ui/catalog.js, shared with axes and hammers); the world and the camp already did. Looked at two staffs, a scythe and three sets in a browser. The new test first failed on `staff` and `scythe`, which are not real item names; it now uses real ones.
 - Status: approved for merge and publish.
 
+<<<<<<< HEAD
 ## 2026-12-22 — Monsters: wrists, ankles, hanging claws and leg timing
 
 - Request: improve hands, claws, wrists, ankles and the movement of arms and legs on all monsters; claws such as the Yeti King's must hang down, not stick straight out.
@@ -6689,3 +6700,34 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Verified: `npm run build` ok; `npm test` 2512 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; `node server/scripts/smoke.mjs` ok. All 77 types run through idle, walk, strikes and death in Node without errors or foot jumps. Lower foot within 3% of body height of the ground on all 39 two-legged jointed rigs. Sheets (`agent-logs/monster-joints/sheets.mjs`) looked at for about 35 types; `before-after.jpg` beside it.
 - Not checked: the running game (live fights, two hunters side by side, frame rate in a crowd), phones, the types not drawn (mostly recolours on the same rigs; insects and crabs unchanged).
 - Status: pushed to the branch only, not released.
+=======
+## 2026-12-22 — Release: two-handed hammers, staffs and scythes held by the middle (#783)
+
+- Merged as 1c45c740. "Build and publish GitHub Pages" and "World 1 production verification" both succeeded on that commit.
+- Players see: a two-handed hammer is carried in one hand at about the middle of the handle, on their own hunter, other players' hunters, at character select and in menu pictures. Menu pictures of hunters and armor sets also hold staffs, scythes and two-handed axes by the middle. Swings are unchanged.
+- Deploys: no World 1 deploy, database or edge function change needed (client only).
+- Not checked: two live players side by side, a real phone, the live site itself (this session's network blocks it; the two runs are the evidence).
+- Then merged main (#783, long weapons held by the middle; only this log conflicted, both sides kept). After it: `npm test` in parts 2510 pass, 0 fail; build ok; smoke ok; the weapon-travel measure is unchanged.
+
+## 2026-12-22 — Release: mage casts, ranger shots and footwork while fighting (#785)
+
+- Merged #785 (squash a6a219f0) into main. "Build and publish GitHub Pages" and "World 1 production verification" on a6a219f0: success. monstergate.online `version.json` is `{"build":"a6a219f"}`.
+- PR checks `test-and-build` and `verify`: success on 37394666. Local checks are in the entry above.
+- Deploys: no World 1 deploy, database or edge function change needed for this (client pose code only; nothing under `server/`, `src/data` or `supabase/` changed).
+- Not checked: the live site by playing it, phones, a real graphics card, about half of the 34 skills by eye.
+## 2026-12-22 — Rare drops for the Sunless Court and the Blackrock Delve
+- Request: rare drops for the bosses and mini bosses of the dark elf and dark dwarf instances, since they have no monster parts: a full armor set and a full weapon set from each boss, five rare drops from each mini boss, one for each class.
+- Reading taken: each captain (Vael the Shadowguard, Gorrim the Slagmaster) drops five weapons, one per class. Each ruler (Prince Noctyr, King Black Rock) drops five weapons, one per class, and a five-piece armor set (helm, chest, arms, legs, boots) that any class may wear (it asks for Defense, not a class). 20 weapons and 10 armor pieces, found only, never forged. Each piece falls one kill in fifty (`COURT_DELVE_DROP_CHANCE` in `src/data/courtDelveGear.js`; the admin Balance tool can change it).
+- Vael: Shadowguard Sabre (Warrior), Veilkeeper greatsword (Paladin), Duskwatch Bow (Ranger), Veilglass Wand (Mage), Nightglass Stiletto (Rogue). Hit effect "Veilcut".
+- Gorrim: Slagmaster's Twinaxe (Warrior), Underforge Hammer (Paladin), Slagthrower crossbow (Ranger), Cinderglass Rod (Mage), Slagglass Shiv (Rogue). Hit effect "Slagburst".
+- Noctyr: Twin Eclipses (Warrior), Nightfall greatsword (Paladin), Sunless Longbow (Ranger), Staff of the Black Sun (Mage), Courtblade of Noctyr (Rogue), and the Regalia of the Sunless Court (+50 health, +50 mana, +24 stamina, +8% critical chance with all five). Hit effect "Black Sun".
+- Black Rock: Delvecleaver (Warrior), Black Rock's Runehammer (Paladin), Heartcoal Warbow (Ranger), Sceptre of the Delve (Mage), King's Gavel (Rogue), and the Plate of the Dark Dwarf King (+100 health, +30 mana, +20 stamina). Hit effect "Kingsfall".
+- Damage sits about a fifth above the forged weapon of the same kind at the captain's and ruler's place in the level order, and at or under Volcanum's forged line. Weapon effects fire on 12% of hits, each worn piece adds 3%, as for other rare drops.
+- Built: data in `src/data/courtDelveGear.js` (catalog, drop tables, sets), hit effects, 20 sculpted weapon models (`src/entities/weaponsCourt.js`, `weaponsDelve.js`), two armor painters (`armorNoctyr.js`, `armorBlackrock.js`), 20 bag icons, swing trails and slash colours for the 12 melee weapons, the World 1 reward list, and a database migration that adds the 30 ids to `grant_world_reward` (built on main's giant gear migration). Models were sculpted by four helper sessions, one file each; I reviewed every picture.
+- Changed after review: the short bow's recurve eased so its string clears the grip (`tests/weapon-rig.test.js` refused it); the Court weapons' glass lifted from black to dark indigo, in two steps, because they could not be seen against the bag's dark ground; five descriptions brought in line with the models.
+- Pinned lists updated in the same change: rare daggers, greatsword count (35 to 37), found hammers, the "newest reward migration" in `tests/ice-den.test.js`, `tests/orc-drops.test.js` and `tests/giant-gear.test.js`.
+- Verification on the branch after merging main (`4f8e5b00`): `npm run build` passed; client tests 2198/2198 (two halves); server tests 325/325; `npm run test:persistence` 62/62; `node server/scripts/smoke.mjs` ok. New tests: `tests/court-delve-drops.test.js` (10) and `server/tests/court-delve-drops.test.js` (9: a lucky kill of each of the four pays every piece and looting grants it; a roll just over one in fifty pays none; the record store pays each id once).
+- Two-client check (`agent-logs/court-delve-drops/world1.mjs`, local World 1, two browsers): both sets and all 20 weapons were drawn the same on the wearer's screen and the other hunter's, and the server's record matched; the bag and character sheet opened with the pieces; no server refusals or page errors. Each of the four hit effects, set off by one hunter's blow, was drawn on the other hunter's screen with the same counts of rings, shards, sparks and glows. Pictures of every weapon and both sets (item, in hand, each piece alone, mixed with other sets) were reviewed.
+- Not checked: the swing and bow-draw animations with the new weapons by eye (the trail positions come from the models' measurements and a test); each hit effect's look beyond one small picture; a mage's robe hem under the Regalia's chest; the character-select camp; real devices; drops on the live server.
+- Publish needs: Pages, a World 1 Render deploy (`src/data` and `server/persistence/rewardGear.js` changed), and the database migration applied to Supabase (applied as `20261222145749_world_reward_court_delve_gear.sql`, see the release entry). Until the migration is applied a dropped piece cannot be paid into a hunter's record on the live database, so the migration must go first.
+>>>>>>> origin/main

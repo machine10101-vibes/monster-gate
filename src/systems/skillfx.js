@@ -964,6 +964,18 @@ const SWING = {
   demonsword: { c: 0xff3a1a, h: 0xffd0a0 },
   holyhammer: { c: 0x9fd0ff, h: 0xffffff },
   varkarnhammer: { c: 0xffb040, h: 0xfff6d8 },
+  vaelsaber: { c: 0x9a5cff, h: 0xe8dcff },
+  vaelgreatsword: { c: 0x9a5cff, h: 0xe8dcff },
+  vaeldagger: { c: 0x9a5cff, h: 0xe8dcff },
+  noctyrdual: { c: 0x9a5cff, h: 0xe8dcff },
+  noctyrgreatsword: { c: 0x9a5cff, h: 0xe8dcff },
+  noctyrblade: { c: 0x9a5cff, h: 0xe8dcff },
+  gorrimaxe: { c: 0xf25c0a, h: 0xffb648 },
+  gorrimhammer: { c: 0xf25c0a, h: 0xffb648 },
+  gorrimdagger: { c: 0xf25c0a, h: 0xffb648 },
+  blackrockaxe: { c: 0xff8a2a, h: 0xffd98a },
+  blackrockmaul: { c: 0xff8a2a, h: 0xffd98a },
+  blackrockhammer: { c: 0xff8a2a, h: 0xffd98a },
 };
 
 /** A swing's effects, with the dice of this hunter's swing number (relayed with the swing): the same on every screen. */

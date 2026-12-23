@@ -16,7 +16,7 @@ const LINES = {
 };
 
 /** Daggers a boss drops whole: outside the forged lines, with stats and a model of their own. */
-const RARE_DAGGERS = ['sobekarfang'];
+const RARE_DAGGERS = ['sobekarfang', 'vaeldagger', 'gorrimdagger'];
 const DAGGERS = GEAR.filter((g) => g.wtype === 'dagger');
 const byId = (id) => GEAR.find((g) => g.id === id);
 const lineWeapon = (monster, wtype) => GEAR.find((g) => g.monster === monster && g.wtype === wtype && !g.found);
@@ -85,8 +85,9 @@ test('every dagger is one-handed, quick, and lighter than its line\'s sword', ()
     assert.deepEqual([item.reach, item.arc, item.dur, item.hit, item.stam, item.knock], [2.0, 1.6, 0.3, 0.11, 5, 2], dagger.id);
     assert.deepEqual(dagger.stats.find(([k]) => k === 'Style'), ['Style', 'One-Handed'], dagger.id);
     const sword = dagger.monster === 'smith' ? byId(dagger.id.replace(/dagger$/, 'sword')) : lineWeapon(dagger.monster, 'onesword');
-    // Lines with no one-handed sword are measured against their one-handed hammer.
-    const heavier = sword || GEAR.find((g) => g.monster === dagger.monster && g.wtype === 'hammer');
+    // Lines with no one-handed sword are measured against their one-handed hammer; a captain's stiletto, whose
+    // owner has nothing forged, against the sabre the same captain drops.
+    const heavier = sword || GEAR.find((g) => g.monster === dagger.monster && g.wtype === 'hammer') || GEAR.find((g) => g.monster === dagger.monster && g.wtype === 'onesword');
     assert.ok(heavier, `${dagger.id} has a sword or hammer to compare with`);
     assert.ok(item.dmg < heavier.item.dmg, `${dagger.id} ${item.dmg} against ${heavier.id} ${heavier.item.dmg}`);
     assert.ok(item.reach < heavier.item.reach && item.dur < heavier.item.dur, `${dagger.id} is shorter and quicker than ${heavier.id}`);
