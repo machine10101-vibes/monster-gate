@@ -1,5 +1,5 @@
 import { finfish } from './fishModels.js';
-import { VoxelModel, hash3, jitter, mix, shade } from '../engine/voxel.js';
+import { VoxelModel, hash3, jitter, mix, shade, smoothstep } from '../engine/voxel.js';
 import { bundle } from './models.js';
 import { DULL, STONE, carveCrags, cragPlanes, creaseCrags, norm, rnd, scatter, surfaceOf } from './rockSculpt.js';
 import { METALS } from '../data/metals.js';
@@ -739,6 +739,66 @@ export function buildWoodStump(kind, seed = 1) {
       }
   }
   return bundle([[M, 0.11, c, 0, c]]);
+}
+
+/** A low crib of split wood over tinder and banked coals. Each fire owns its geometry. */
+export function buildHunterFire(kind = 'birch') {
+  const wood = WOOD[kind] || WOOD.oak;
+  const bed = new VoxelModel(48, 18, 48);
+  const center = 24;
+  // A broken ash margin around a hotter, uneven core.
+  for (let x = 3; x < 45; x++) for (let z = 3; z < 45; z++) {
+    const r = Math.hypot(x + .5 - center, z + .5 - center);
+    const grain = hash3(x, 0, z, 61);
+    const lump = hash3(x >> 1, 0, z >> 1, 64);
+    if (r > 14 + 4 * lump + 2 * grain) continue;
+    const h = Math.floor((1 - r / 22) * (2 + 3 * lump));
+    const heat = grain + .55 * lump - r * .046;
+    for (let y = 0; y <= h; y++) {
+      const lit = heat > .49 && y === h;
+      const coal = heat > .95 ? 0xffb32e : heat > .7 ? 0xff5811 : 0xbe2509;
+      const ash = r > 12 && grain > .53 ? 0x88776a : grain > .65 ? 0x483733 : 0x211919;
+      bed.set(x, y, z, lit ? coal : shade(ash, .72 + .55 * lump), lit);
+    }
+  }
+
+  // Work in the local frame of each log so cracks follow the grain and
+  // growth rings stay perpendicular to the cut, even at oblique angles.
+  function log(angle, offset, lift, length, radius, seed) {
+    const c = Math.cos(angle), s = Math.sin(angle);
+    for (let x = 0; x < 48; x++) for (let z = 0; z < 48; z++) {
+      const dx = x + .5 - center, dz = z + .5 - center;
+      const along = c * dx + s * dz;
+      const across = c * dz - s * dx - offset;
+      if (Math.abs(across) > radius + .6 || Math.abs(along) > length + 1) continue;
+      for (let y = 0; y < 18; y++) {
+        const up = y + .5 - lift - along * .035;
+        const d = Math.hypot(across, up);
+        const ridge = Math.floor(5 * Math.atan2(up, across));
+        const bark = hash3(ridge, seed, Math.floor(along / 9));
+        const edge = length + hash3(Math.floor(across), seed, Math.floor(up));
+        const tip = edge - Math.abs(along);
+        if (tip < 0 || d > radius + (bark - .5) * .9) continue;
+        const char = smoothstep(0, 1, 1.2 - Math.hypot(dx, dz) / 15 + .3 * bark);
+        const split = hash3(ridge, seed, 43) < .21;
+        const hot = split && char > .58 && d > radius - 1.1;
+        let color = mix(wood.bark, wood.barkHi, bark * .78);
+        if (tip < 1.35 && d < radius - .78) {
+          color = d < 1 ? wood.heart : Math.floor(d * 1.55) % 2 ? wood.cut : shade(wood.cut, .73);
+          if (split && d > 1) color = wood.ring;
+        } else {
+          color = mix(color, split ? 0x100d0c : 0x281b18, char);
+          if (char > .45 && bark > .8) color = 0x716259;
+        }
+        bed.set(x, y, z, hot ? (char > .8 ? 0xff9c22 : 0xf5480f) : J(color, x, y, z, seed, .12), hot);
+      }
+    }
+  }
+  log(.18, -6, 4, 19, 3.9, 31);
+  log(.06, 6, 4, 18, 4.1, 42);
+  log(1.84, -6, 10.6, 16.5, 3.4, 53);
+  log(1.38, 5, 10.4, 17, 3.3, 64);
+  return { logs: bundle([[bed, .029, center, 0, center]]) };
 }
 
 /** Crossed logs and a bright flame. Logs and flame are separate so the fire can flicker. */
