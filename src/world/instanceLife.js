@@ -78,7 +78,7 @@ export const INSTANCE_THEMES = {
   },
   varkarn: {
     life: [['bat', 7]], sigil: { r: 3.4, color: 0xffa04a },
-    rock: [0x3a2c24, 0x8a6a52],
+    rock: [0x7e4320, 0xd09356],
     wall: ['stalag', 'stalag', 'bones', 'crystal:0xffa04a'],
     clutter: ['pebbles', 'bones', 'urn'],
     wallRate: 0.24, clutterRate: 0.04, hoard: true,
@@ -181,7 +181,7 @@ export const INSTANCE_THEMES = {
   emberdeep: {
     sigil: { r: 3.4, color: 0xff6a12 },
     // The columns, the vents and the crucible are the deep's own: only the foot of its walls is dressed here.
-    rock: [0x1c1618, 0x54474a],
+    rock: [0x2e2729, 0x776a6a],
     wall: ['stalag', 'rock', 'stalag', 'pebbles'],
     clutter: ['pebbles'],
     wallRate: 0.1, clutterRate: 0.01, hoard: false,

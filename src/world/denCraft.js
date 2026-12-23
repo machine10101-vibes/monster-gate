@@ -1,0 +1,721 @@
+import * as THREE from 'three';
+import { TILE } from '../engine/materials.js';
+import { noise, vnoise } from '../data/denPlans.js';
+
+/**
+ * How the rebuilt dens are put together: rock cut in shelves, stone painted to an exact colour with the light of every
+ * lamp laid into it, a skin of glowing seams and markings over floor and walls, props drawn as instances, and fire,
+ * sparks, lava and falling sand that run on World 1's clock. Nothing here rolls dice of its own: the same den is the
+ * same on every screen.
+ */
+
+export const NOISE_GLSL = `
+  float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float vn(vec2 p){ vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y); }
+  // Distance to the nearest edge between scattered plates (x), and the plate's own number (y).
+  vec2 plates(vec2 p){ vec2 i = floor(p); vec2 f = fract(p); float a = 9.0; float b = 9.0; float id = 0.0;
+    for (int z = -1; z <= 1; z++) for (int x = -1; x <= 1; x++) { vec2 c = vec2(float(x), float(z));
+      vec2 o = c + 0.15 + 0.7 * vec2(h21(i + c), h21(i + c + 19.7)) - f; float d = dot(o, o);
+      if (d < a) { b = a; a = d; id = h21(i + c + 5.3); } else if (d < b) b = d; }
+    return vec2(sqrt(b) - sqrt(a), id); }`;
+
+/** The mean colour (linear light) of each stone's own texture, so a cell can be tinted to an exact colour. */
+const MEAN = new Map([
+  [TILE.DIRT, [0.2169, 0.1082, 0.0524]], [TILE.STONE, [0.2598, 0.284, 0.3101]], [TILE.COBBLE, [0.4526, 0.2818, 0.1211]],
+  [TILE.SAND, [0.678, 0.5473, 0.2669]], [TILE.GRAVEL, [0.223, 0.1936, 0.1571]], [TILE.DARK_STONE, [0.0964, 0.1043, 0.1132]],
+  [TILE.BASALT, [0.0317, 0.0317, 0.0407]], [TILE.ASH, [0.0981, 0.0981, 0.112]], [TILE.OBSIDIAN, [0.0129, 0.0129, 0.0201]],
+  [TILE.FARMLAND, [0.1263, 0.0563, 0.0263]], [TILE.FLAGSTONE, [0.7068, 0.5146, 0.2713]], [TILE.MOSS_STONE, [0.2161, 0.2744, 0.2404]],
+  [TILE.PATH, [0.4065, 0.2462, 0.1126]], [TILE.BRICK, [0.2172, 0.2238, 0.2486]], [TILE.CINDER, [0.1172, 0.0389, 0.0356]],
+]);
+/** The walls of a den wear the stone of the shelf above them, all the way down (not dirt: the land's mesh turns that to grey stone under its third course). */
+export const OWN_SIDES = new Map([...MEAN.keys()].map((t) => [t, [t, t]]));
+/** What a den's land is built with: its walls take the whole of their tint. */
+export const DEN_LAND = { sides: OWN_SIDES, sideTint: 1, sideGain: 1.12 };
+
+/** A colour as linear light. */
+export const lin = (hex) => {
+  const c = new THREE.Color(hex);
+  return [c.r, c.g, c.b];
+};
+/** Tint cell `i` so that its stone `tile` reads as the colour `rgb` (linear light). */
+export function setStone(land, i, tile, rgb) {
+  const m = MEAN.get(tile);
+  land.top[i] = tile;
+  for (let k = 0; k < 3; k++) land.tint[i * 3 + k] = rgb[k] / m[k];
+}
+
+/**
+ * How many shelves the rock at (x, z) climbs. The follow camera looks north from above and behind the hunter, so rock
+ * on its side of a floor (floor to the north of it) stays low and the rock one looks at climbs away in broad shelves.
+ */
+export function shelvesAt(cellOpen, x, z, { seed = 60, climb = 1 } = {}) {
+  const swell = vnoise(x * 0.24, z * 0.24, seed);
+  const chip = noise(x, z, seed + 1) > 0.86 ? 1 : 0;
+  let north = 99;
+  let south = 99;
+  let side = 99;
+  for (let d = 1; d <= 9; d++) {
+    if (north === 99 && cellOpen(x, z - d)) north = d;
+    if (south === 99 && cellOpen(x, z + d)) south = d;
+    if (side === 99 && (cellOpen(x - d, z) || cellOpen(x + d, z))) side = d;
+  }
+  let up;
+  if (north <= 5) up = (north - 1) * 0.3 + swell * 0.9 - 0.3;
+  else if (south <= 6) up = (1.8 + Math.floor((south - 1) / 2) * 1.2) * climb + swell * 1.8;
+  else if (side <= 6) up = (1.1 + Math.floor((side - 1) / 2) * 0.9) * climb + swell * 1.5;
+  else up = 2 * climb + swell * 2.6;
+  return Math.max(0, Math.round(up) + chip);
+}
+
+/**
+ * The light every lamp sheds on the stone round it, as (x, z) -> [r, g, b] in local cells. Only the three nearest
+ * lamps light a scene, so this is what a cave full of fires is seen by. Each lamp: { x, z, r, k, color }.
+ */
+export function lampField(lamps, W, D) {
+  const cell = 8;
+  const grid = new Map();
+  const list = lamps.map((l) => ({ ...l, c: lin(l.color) }));
+  for (const l of list) {
+    for (let gz = Math.floor((l.z - l.r) / cell); gz <= (l.z + l.r) / cell; gz++) for (let gx = Math.floor((l.x - l.r) / cell); gx <= (l.x + l.r) / cell; gx++) {
+      const key = gz * 1000 + gx;
+      if (!grid.has(key)) grid.set(key, []);
+      grid.get(key).push(l);
+    }
+  }
+  const out = [0, 0, 0];
+  return (x, z) => {
+    out.fill(0);
+    if (x < 0 || z < 0 || x > W || z > D) return out;
+    for (const l of grid.get(Math.floor(z / cell) * 1000 + Math.floor(x / cell)) || []) {
+      const d = Math.hypot(x - l.x, z - l.z);
+      if (d >= l.r) continue;
+      const w = (1 - d / l.r) ** 2 * l.k;
+      for (let k = 0; k < 3; k++) out[k] += w * l.c[k];
+    }
+    return out;
+  };
+}
+
+/** How many cells each cell lies from open floor (0 on it), up to `most`. */
+export function reachOf(open, W, D, most = 9) {
+  const out = new Uint8Array(W * D).fill(most);
+  const queue = [];
+  for (let i = 0; i < W * D; i++) if (open[i]) {
+    out[i] = 0;
+    queue.push(i);
+  }
+  for (let q = 0; q < queue.length; q++) {
+    const i = queue[q];
+    if (out[i] + 1 >= most) continue;
+    const x = i % W;
+    for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) {
+      if (j < 0 || j >= W * D || out[j] <= out[i] + 1) continue;
+      out[j] = out[i] + 1;
+      queue.push(j);
+    }
+  }
+  return out;
+}
+
+/**
+ * A skin over the floor, the walls and the tops of the shelves near them, for a den's own shader to draw seams, cracks
+ * and markings on. Attributes: aSurf = (u, v, kind) in metres, kind 0 floor, 1 wall (v is height above `base`), 2 top;
+ * aHeat = heat(x, z) at the vertex; aWay = way(x, z).
+ */
+export function skinGeometry({ open, reach, H, W, D, ox, oz, heat = () => 0, way = () => 0, deep = 7, baseOf = () => 0 }) {
+  const pos = [];
+  const surf = [];
+  const extra = [];
+  const idx = [];
+  const at = (x, z) => (x < 0 || z < 0 || x >= W || z >= D ? null : H[z * W + x]);
+  /** A top's height at a corner, let down to a neighbour no more than a metre lower, as the land's own mesh does. */
+  const weld = (x, z, vx, vz) => {
+    const h = at(x, z);
+    let y = h;
+    for (const [cx, cz] of [[vx - 1, vz - 1], [vx - 1, vz], [vx, vz - 1], [vx, vz]]) {
+      const n = at(cx, cz);
+      if (n !== null && h - n > 0 && h - n <= 1.001) y = Math.min(y, n);
+    }
+    return y;
+  };
+  const quad = (corners, kind) => {
+    const base = pos.length / 3;
+    for (const [x, y, z, u, v] of corners) {
+      pos.push(ox + x, y, oz + z);
+      surf.push(u, v, kind);
+      extra.push(heat(x, z), way(x, z));
+    }
+    idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  };
+  const e = 0.055;
+  for (let z = 0; z < D; z++) {
+    for (let x = 0; x < W; x++) {
+      const i = z * W + x;
+      if (reach[i] > deep) continue;
+      const h = H[i];
+      const lift = 0.03;
+      quad([[x, weld(x, z, x, z) + lift, z, x, z], [x, weld(x, z, x, z + 1) + lift, z + 1, x, z + 1], [x + 1, weld(x, z, x + 1, z + 1) + lift, z + 1, x + 1, z + 1], [x + 1, weld(x, z, x + 1, z) + lift, z, x + 1, z]], open[i] ? 0 : 2);
+      if (open[i]) continue;
+      const b = baseOf(i);
+      const low = (cx, cz) => {
+        const n = at(cx, cz);
+        return n !== null && h - n > 1.001 ? n : null;
+      };
+      let y = low(x, z + 1);
+      if (y !== null) quad([[x, y, z + 1 + e, x, y - b], [x + 1, y, z + 1 + e, x + 1, y - b], [x + 1, h, z + 1 + e, x + 1, h - b], [x, h, z + 1 + e, x, h - b]], 1);
+      y = low(x, z - 1);
+      if (y !== null) quad([[x + 1, y, z - e, x + 1, y - b], [x, y, z - e, x, y - b], [x, h, z - e, x, h - b], [x + 1, h, z - e, x + 1, h - b]], 1);
+      y = low(x + 1, z);
+      if (y !== null) quad([[x + 1 + e, y, z + 1, z + 41, y - b], [x + 1 + e, y, z, z + 40, y - b], [x + 1 + e, h, z, z + 40, h - b], [x + 1 + e, h, z + 1, z + 41, h - b]], 1);
+      y = low(x - 1, z);
+      if (y !== null) quad([[x - e, y, z, z + 40, y - b], [x - e, y, z + 1, z + 41, y - b], [x - e, h, z + 1, z + 41, h - b], [x - e, h, z, z + 40, h - b]], 1);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('aSurf', new THREE.Float32BufferAttribute(surf, 3));
+  geo.setAttribute('aExtra', new THREE.Float32BufferAttribute(extra, 2));
+  geo.setIndex(new THREE.Uint32BufferAttribute(idx, 1));
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+/**
+ * The skin's material. `body` is GLSL that sets `col` (light added) and `dark` (0..1, how much of the stone under it is
+ * held back), from: p (metres on a 1/10 m grid, as the stone's own texture is), kind, heat, way, vW (world position)
+ * and uTime.
+ */
+export function skinMesh(geo, body, uniforms, name, far = 76) {
+  const mat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    // Light is added and seams take it away in one pass: colour + ground * (1 - alpha).
+    blending: THREE.CustomBlending,
+    blendSrc: THREE.OneFactor,
+    blendDst: THREE.OneMinusSrcAlphaFactor,
+    fog: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -2,
+    uniforms,
+    vertexShader: `
+      attribute vec3 aSurf; attribute vec2 aExtra; varying vec3 vS; varying vec2 vE; varying vec3 vW; varying float vFar;
+      void main(){ vS = aSurf; vE = aExtra; vW = position; vec4 mv = modelViewMatrix * vec4(position, 1.0); vFar = -mv.z; gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `
+      varying vec3 vS; varying vec2 vE; varying vec3 vW; varying float vFar;
+      uniform float uTime; ${Object.keys(uniforms).filter((k) => k !== 'uTime').map((k) => `uniform ${uniforms[k].value?.isVector2 ? 'vec2' : 'float'} ${k};`).join(' ')}
+      ${NOISE_GLSL}
+      void main(){
+        vec2 p = floor(vS.xy * 10.0) / 10.0;
+        float kind = vS.z; float heat = vE.x; float way = vE.y;
+        vec3 col = vec3(0.0); float dark = 0.0;
+        ${body}
+        float near = smoothstep(${far.toFixed(1)}, ${(far * 0.32).toFixed(1)}, vFar);
+        gl_FragColor = vec4(col * near, clamp(dark, 0.0, 1.0) * near);
+      }`,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.name = name;
+  mesh.renderOrder = 2;
+  return mesh;
+}
+
+/**
+ * Puts voxel models into a den: `put` for a model that stands in many places (drawn as instances, one batch per model
+ * and stretch of the den, so a stretch out of sight costs nothing), `one` for a piece on its own, `flush` when all are in.
+ */
+export function propYard(world, group, { ox, oz, name, stretch = 46 }) {
+  const matOf = (kind) => (kind === 'glow' ? world.mats.glow : kind === 'window' ? world.mats.window : world.mats.solid);
+  const batches = new Map();
+  const e = new THREE.Euler(0, 0, 0, 'YXZ');
+  const q = new THREE.Quaternion();
+  /** A model's meshes in a group of their own, for what moves. */
+  const model = (parts) => {
+    const g = new THREE.Group();
+    for (const p of parts) if (p.geo) g.add(new THREE.Mesh(p.geo, matOf(p.kind)));
+    return g;
+  };
+  return {
+    model,
+    put(parts, lx, y, lz, yaw = 0, scale = 1, pitch = 0, roll = 0) {
+      const key = `${Math.floor(lx / stretch)},${Math.floor(lz / stretch)}`;
+      if (!batches.has(parts)) batches.set(parts, new Map());
+      const places = batches.get(parts);
+      if (!places.has(key)) places.set(key, []);
+      q.setFromEuler(e.set(pitch, yaw, roll));
+      places.get(key).push(new THREE.Matrix4().compose(new THREE.Vector3(ox + lx, y, oz + lz), q, new THREE.Vector3(scale, scale, scale)));
+    },
+    one(label, parts, lx, y, lz, yaw = 0, scale = 1) {
+      const g = model(parts);
+      g.name = label;
+      g.position.set(ox + lx, y, oz + lz);
+      g.rotation.y = yaw;
+      g.scale.setScalar(scale);
+      group.add(g);
+      return g;
+    },
+    flush() {
+      for (const [parts, places] of batches) {
+        for (const [key, at] of places) {
+          for (const p of parts) {
+            if (!p.geo) continue;
+            const mesh = new THREE.InstancedMesh(p.geo, matOf(p.kind), at.length);
+            at.forEach((m, k) => mesh.setMatrixAt(k, m));
+            mesh.computeBoundingSphere();
+            mesh.name = `${name}-prop-${key}`;
+            group.add(mesh);
+          }
+        }
+      }
+      batches.clear();
+    },
+  };
+}
+
+/** One instance per entry of `list`, with an attribute for each key of `fields` ({ name: [size, entry -> numbers] }). */
+function instanced(list, fields, base) {
+  const geo = new THREE.InstancedBufferGeometry();
+  geo.setAttribute('position', base.attributes.position);
+  geo.setAttribute('uv', base.attributes.uv);
+  geo.setIndex(base.index);
+  for (const [key, [size, of]] of Object.entries(fields)) geo.setAttribute(key, new THREE.InstancedBufferAttribute(new Float32Array(list.flatMap(of)), size));
+  geo.instanceCount = list.length;
+  const c = new THREE.Vector3();
+  for (const f of list) c.add(new THREE.Vector3(f.x, f.y, f.z));
+  c.multiplyScalar(1 / Math.max(1, list.length));
+  geo.boundingSphere = new THREE.Sphere(c, list.reduce((r, f) => Math.max(r, Math.hypot(f.x - c.x, f.y - c.y, f.z - c.z) + (f.h || f.r || 2)), 1));
+  return geo;
+}
+
+/** Splits a list into stretches of the den, so the ones out of sight are not drawn. */
+function byStretch(list, size = 46) {
+  const out = new Map();
+  for (const f of list) {
+    const key = `${Math.floor(f.x / size)},${Math.floor(f.z / size)}`;
+    if (!out.has(key)) out.set(key, []);
+    out.get(key).push(f);
+  }
+  return [...out.values()];
+}
+
+/** Colours a fire runs through from its edge to its heart, as GLSL. */
+const FIRE_RAMP = { ember: ['0.42, 0.02, 0.0', '1.0, 0.13, 0.01', '1.0, 0.42, 0.04', '1.0, 0.8, 0.28'] };
+
+/**
+ * Fires, drawn in pixels as the rest of the game is: each a flat flame that turns to face the camera, its tongues
+ * climbing and tearing off. `fires`: { x, y, z, w, h } in world metres, standing on y.
+ */
+export function fireField(fires, time, name = 'fires') {
+  const base = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
+  const [edge, low, mid, hot] = FIRE_RAMP.ember;
+  const mat = new THREE.ShaderMaterial({
+    side: THREE.DoubleSide,
+    fog: false,
+    uniforms: { uTime: time },
+    vertexShader: `
+      attribute vec3 aAt; attribute vec3 aSize; varying vec2 vUv; varying vec3 vK;
+      void main(){ vUv = uv; vK = aSize;
+        vec2 side = normalize(vec2(viewMatrix[0][0], viewMatrix[2][0]) + 1e-5);
+        vec3 w = aAt + vec3(side.x, 0.0, side.y) * position.x * aSize.x + vec3(0.0, position.y * aSize.y, 0.0);
+        gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`,
+    fragmentShader: `
+      varying vec2 vUv; varying vec3 vK; uniform float uTime;
+      ${NOISE_GLSL}
+      void main(){
+        vec2 grid = floor(vec2(vK.x, vK.y) * 9.0) + 3.0;
+        vec2 p = (floor(vUv * grid) + 0.5) / grid;
+        float t = uTime * 1.5 + vK.z * 23.0;
+        float x = (p.x * 2.0 - 1.0) * (0.8 + p.y * 0.25) + (vn(vec2(p.y * 2.4 - t * 0.9, vK.z * 9.0)) - 0.5) * p.y * 1.1;
+        // Three tongues of their own height, licking up out of one bed.
+        float tongue = 0.0;
+        for (int k = 0; k < 3; k++) { float f = float(k); float at = (f - 1.0) * 0.42 + (vn(vec2(t * 0.6, f * 7.0 + vK.z)) - 0.5) * 0.3;
+          float tall = (f == 1.0 ? 0.98 : 0.66) * (0.72 + 0.4 * vn(vec2(t * 1.4 + f * 5.0, vK.z * 3.0)));
+          float w = 0.44 * pow(max(0.0, 1.0 - p.y / tall), 0.7) * (0.75 + 0.5 * vn(vec2(p.y * 5.0 - t * 2.6, f * 3.0)));
+          tongue = max(tongue, (w - abs(x - at)) / 0.44); }
+        float bed = 0.8 * smoothstep(0.24, 0.0, p.y) * (0.95 - abs(p.x * 2.0 - 1.0)) + 0.1 * smoothstep(0.24, 0.0, p.y);
+        float lick = vn(vec2(p.x * 7.0 + vK.z * 5.0, p.y * 6.0 - t * 2.4));
+        float f = max(tongue, bed) + (lick - 0.5) * 0.34 * smoothstep(0.05, 0.4, p.y);
+        if (f < 0.1) discard;
+        float heat = f * (1.18 - p.y * 0.7);
+        vec3 col = heat > 0.62 ? vec3(${hot}) : heat > 0.4 ? vec3(${mid}) : heat > 0.2 ? vec3(${low}) : vec3(${edge});
+        if (heat > 0.86) col = vec3(1.0, 0.95, 0.68);
+        gl_FragColor = vec4(col, 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const g = new THREE.Group();
+  g.name = name;
+  for (const list of byStretch(fires)) {
+    const mesh = new THREE.Mesh(instanced(list, {
+      aAt: [3, (f) => [f.x, f.y, f.z]],
+      aSize: [3, (f) => [f.w, f.h, (f.x * 0.37 + f.z * 0.61) % 1]],
+    }, base), mat);
+    mesh.name = `${name}-stretch`;
+    g.add(mesh);
+  }
+  return g;
+}
+
+/** Soft light hanging round lamps, fires and crystals. `halos`: { x, y, z, r, color, k, flicker }. */
+export function haloField(halos, time, name = 'halos') {
+  const base = new THREE.PlaneGeometry(2, 2);
+  const mat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    fog: false,
+    uniforms: { uTime: time },
+    vertexShader: `
+      attribute vec4 aAt; attribute vec4 aCol; attribute float aFlick; varying vec2 vUv; varying vec3 vC; uniform float uTime;
+      void main(){ vUv = position.xy; float s = aAt.x * 1.7 + aAt.z * 2.3;
+        float f = 1.0 - aFlick * (0.5 + 0.28 * sin(uTime * 7.3 + s) + 0.22 * sin(uTime * 12.7 + s * 2.0));
+        vC = aCol.rgb * aCol.a * f;
+        vec4 mv = viewMatrix * vec4(aAt.xyz, 1.0); mv.xy += position.xy * aAt.w * (0.94 + 0.06 * f);
+        vC *= smoothstep(80.0, 30.0, -mv.z);
+        gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `
+      varying vec2 vUv; varying vec3 vC;
+      void main(){ float d = length(vUv); if (d > 1.0) discard; float a = pow(1.0 - d, 2.2); gl_FragColor = vec4(vC * a, 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const g = new THREE.Group();
+  g.name = name;
+  for (const list of byStretch(halos)) {
+    const mesh = new THREE.Mesh(instanced(list, {
+      aAt: [4, (f) => [f.x, f.y, f.z, f.r]],
+      aCol: [4, (f) => [...lin(f.color), f.k ?? 0.3]],
+      aFlick: [1, (f) => [f.flicker ?? 0]],
+    }, base), mat);
+    mesh.renderOrder = 6;
+    mesh.name = `${name}-stretch`;
+    g.add(mesh);
+  }
+  return g;
+}
+
+/**
+ * Sparks, motes and grit in the air, moved by the shader from the clock alone. `from`: { x, y, z, r, rise, n, color,
+ * size, speed, sway } - `n` of them rise `rise` metres (or fall, where it is negative) out of a circle `r` across.
+ */
+export function moteField(from, time, name = 'motes') {
+  const pos = [];
+  const move = [];
+  const look = [];
+  const col = [];
+  from.forEach((f, q) => {
+    for (let k = 0; k < f.n; k++) {
+      const a = noise(k, q, 301) * 6.283;
+      const r = Math.sqrt(noise(k, q, 302)) * f.r;
+      pos.push(f.x + Math.cos(a) * r, f.y, f.z + Math.sin(a) * r);
+      move.push(f.rise * (0.6 + noise(k, q, 303) * 0.6), (f.speed ?? 0.3) * (0.7 + noise(k, q, 304) * 0.6), noise(k, q, 305), f.sway ?? 0.4);
+      look.push((f.size ?? 0.09) * (0.7 + noise(k, q, 306) * 0.7));
+      col.push(...lin(f.color));
+    }
+  });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('aMove', new THREE.Float32BufferAttribute(move, 4));
+  geo.setAttribute('aSize', new THREE.Float32BufferAttribute(look, 1));
+  geo.setAttribute('aCol', new THREE.Float32BufferAttribute(col, 3));
+  const mat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    fog: false,
+    uniforms: { uTime: time },
+    vertexShader: `
+      attribute vec4 aMove; attribute float aSize; attribute vec3 aCol; varying vec3 vC; varying float vA; uniform float uTime;
+      void main(){ float u = fract(uTime * aMove.y + aMove.z); float s = aMove.z * 40.0;
+        vec3 q = position + vec3(sin(u * 5.0 + s) * aMove.w, u * aMove.x, cos(u * 4.0 + s * 1.7) * aMove.w);
+        vec4 mv = viewMatrix * vec4(q, 1.0); vA = sin(min(1.0, u * 1.06) * 3.1416); vC = aCol;
+        vA *= smoothstep(70.0, 26.0, -mv.z);
+        gl_PointSize = max(1.0, aSize * 640.0 / -mv.z); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `
+      varying vec3 vC; varying float vA;
+      void main(){ vec2 c = gl_PointCoord - 0.5; if (abs(c.x) + abs(c.y) > 0.5) discard; gl_FragColor = vec4(vC * vA, vA);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const points = new THREE.Points(geo, mat);
+  points.name = name;
+  points.frustumCulled = false;
+  points.renderOrder = 7;
+  return points;
+}
+
+/** The colour of molten rock at a point: plates of black crust adrift, the fire bright in the gaps and at the shore. */
+const LAVA_GLSL = `
+  vec3 molten(vec2 p, float edge, float t){
+    vec2 q = p + vec2(vn(p * 0.35 + t * 0.05), vn(p * 0.35 + 9.0 - t * 0.04)) * 2.4;
+    vec2 a = plates(q * 0.42 + vec2(t * 0.02, t * 0.013));
+    float skin = smoothstep(0.05, 0.3, a.x) * smoothstep(0.25, 0.6, vn(q * 0.2 + a.y * 3.0 + t * 0.03));
+    float flow = vn(q * 1.3 + vec2(0.0, t * 0.22)) * 0.6 + vn(q * 2.9 - t * 0.1) * 0.4;
+    float heat = clamp(0.52 + (flow - 0.5) * 0.9 - skin * 0.62 + smoothstep(0.7, 0.0, edge) * 0.3, 0.0, 1.0);
+    heat = floor(heat * 7.0) / 7.0;
+    vec3 c = mix(vec3(0.05, 0.006, 0.004), vec3(0.62, 0.05, 0.004), smoothstep(0.05, 0.35, heat));
+    c = mix(c, vec3(1.0, 0.24, 0.015), smoothstep(0.35, 0.62, heat));
+    c = mix(c, vec3(1.0, 0.66, 0.16), smoothstep(0.62, 0.86, heat));
+    return mix(c, vec3(1.0, 0.92, 0.6), smoothstep(0.86, 1.0, heat)); }`;
+
+/**
+ * Still pools: `cells` is a list of { x, y, z } (world, one square metre each, x and z its low corner). `kind` is
+ * 'lava' or 'water'. The distance of every corner from the shore lights its edge.
+ */
+export function poolSheet(cells, kind, time, name) {
+  const wet = new Set(cells.map((c) => `${c.x},${c.z}`));
+  const edgeAt = (x, z) => {
+    let best = 4;
+    for (let dz = -4; dz < 4; dz++) for (let dx = -4; dx < 4; dx++) if (!wet.has(`${x + dx},${z + dz}`)) best = Math.min(best, Math.hypot(dx + 0.5, dz + 0.5) - 0.7);
+    return Math.max(0, best / 3.3);
+  };
+  const pos = [];
+  const edge = [];
+  const idx = [];
+  const memo = new Map();
+  for (const c of cells) {
+    const base = pos.length / 3;
+    for (const [x, z] of [[c.x, c.z], [c.x, c.z + 1], [c.x + 1, c.z + 1], [c.x + 1, c.z]]) {
+      const key = `${x},${z}`;
+      if (!memo.has(key)) memo.set(key, edgeAt(x, z));
+      pos.push(x, c.y, z);
+      edge.push(memo.get(key));
+    }
+    idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('aEdge', new THREE.Float32BufferAttribute(edge, 1));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+  const lava = kind === 'lava';
+  const mat = new THREE.ShaderMaterial({
+    transparent: !lava,
+    depthWrite: lava,
+    fog: false,
+    uniforms: { uTime: time },
+    vertexShader: 'attribute float aEdge; varying float vE; varying vec3 vW; varying float vFar; void main(){ vE = aEdge; vW = position; vec4 mv = modelViewMatrix * vec4(position, 1.0); vFar = -mv.z; gl_Position = projectionMatrix * mv; }',
+    fragmentShader: `
+      varying float vE; varying vec3 vW; varying float vFar; uniform float uTime;
+      ${NOISE_GLSL}
+      ${LAVA_GLSL}
+      void main(){
+        vec2 p = floor(vW.xz * 8.0) / 8.0;
+        float lip = vE + (vn(p * 2.0) - 0.5) * 0.24;
+        ${lava ? `
+        vec3 col = molten(p, lip, uTime);
+        // A bubble swells and bursts here and there.
+        vec2 c = floor(p / 2.6); float seed = h21(c); float t = fract(uTime * (0.14 + seed * 0.12) + seed);
+        vec2 at = (c + 0.5 + (vec2(h21(c + 3.0), h21(c + 5.0)) - 0.5) * 0.6) * 2.6;
+        float d = length(p - at);
+        if (seed > 0.45) { col = mix(col, vec3(1.0, 0.72, 0.2), step(d, t * 0.5) * step(t, 0.5)); col += vec3(0.9, 0.4, 0.06) * step(abs(d - 0.5 - (t - 0.5) * 1.8), 0.09) * step(0.5, t) * (1.0 - t) * 1.6; }
+        gl_FragColor = vec4(col * mix(0.5, 1.0, smoothstep(110.0, 40.0, vFar)), 1.0);` : `
+        float a = vn(p * 0.8 + vec2(uTime * 0.1, uTime * 0.06));
+        float b = vn(p * 1.3 - vec2(uTime * 0.07, uTime * 0.09));
+        vec3 col = mix(vec3(0.004, 0.012, 0.018), vec3(0.012, 0.045, 0.06), a);
+        col += vec3(0.16, 0.3, 0.32) * smoothstep(0.04, 0.0, abs(a - b)) * 0.34;
+        vec2 c = floor(p / 3.4); float seed = h21(c); float t = fract(uTime * (0.14 + seed * 0.1) + seed);
+        vec2 at = (c + 0.5 + (vec2(h21(c + 3.0), h21(c + 5.0)) - 0.5) * 0.7) * 3.4;
+        col += vec3(0.4, 0.5, 0.45) * smoothstep(0.09, 0.0, abs(length(p - at) - t * 1.8)) * (1.0 - t) * 0.4;
+        col = mix(col, vec3(0.11, 0.16, 0.13), smoothstep(0.3, 0.0, lip) * 0.7);
+        gl_FragColor = vec4(col, mix(0.94, 0.7, smoothstep(0.3, 0.0, lip)));`}
+        #include <colorspace_fragment>
+      }`,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.name = name;
+  mesh.renderOrder = lava ? 0 : 3;
+  return mesh;
+}
+
+/**
+ * Something pouring down a wall: `kind` 'lava' or 'sand'. `falls`: { x, y, z, yaw, w, h, out } in world metres - the
+ * foot of it at (x, y, z), its face turned to `yaw`, leaning `out` metres from the wall at its foot.
+ */
+export function pourSheet(falls, kind, time, name) {
+  const pos = [];
+  const uv = [];
+  const idx = [];
+  const rows = 10;
+  const cols = 4;
+  for (const f of falls) {
+    const base = pos.length / 3;
+    const c = Math.cos(f.yaw);
+    const s = Math.sin(f.yaw);
+    for (let r = 0; r <= rows; r++) for (let k = 0; k <= cols; k++) {
+      const t = r / rows; // 0 at the lip, 1 at the foot
+      const u = (k / cols - 0.5) * f.w * (0.8 + t * 0.3);
+      const bulge = (1 - (2 * k / cols - 1) ** 2) * 0.28 + Math.sqrt(t) * (f.out ?? 0.5);
+      pos.push(f.x + c * u + s * bulge, f.y + f.h * (1 - t), f.z - s * u + c * bulge);
+      uv.push(u + (f.x * 0.7 + f.z) % 17, f.h * t, t, Math.abs(2 * k / cols - 1));
+    }
+    for (let r = 0; r < rows; r++) for (let k = 0; k < cols; k++) {
+      const a = base + r * (cols + 1) + k;
+      idx.push(a, a + cols + 1, a + 1, a + 1, a + cols + 1, a + cols + 2);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('aFall', new THREE.Float32BufferAttribute(uv, 4));
+  geo.setIndex(idx);
+  geo.computeBoundingSphere();
+  const lava = kind === 'lava';
+  const mat = new THREE.ShaderMaterial({
+    side: THREE.DoubleSide,
+    transparent: !lava,
+    depthWrite: lava,
+    fog: false,
+    uniforms: { uTime: time },
+    vertexShader: 'attribute vec4 aFall; varying vec4 vF; void main(){ vF = aFall; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `
+      varying vec4 vF; uniform float uTime;
+      ${NOISE_GLSL}
+      ${LAVA_GLSL}
+      void main(){
+        vec2 p = floor(vF.xy * 8.0) / 8.0;
+        float rag = vn(vec2(p.x * 0.7, p.y * 0.8 - uTime * ${lava ? '0.5' : '2.2'})) - 0.5;
+        if (vF.w > 0.92 + rag * 0.4) discard;
+        ${lava ? `
+        // Slow, thick ropes of it, the crust drawn out long.
+        float s = vn(vec2(p.x * 1.7 + rag, p.y * 0.34 - uTime * 0.42)) * 0.6 + vn(vec2(p.x * 4.2, p.y * 0.8 - uTime * 0.7)) * 0.4;
+        float heat = floor(clamp(0.95 - vF.w * 0.4 - s * 0.62 + (1.0 - vF.z) * 0.1, 0.0, 1.0) * 7.0) / 7.0;
+        vec3 col = mix(vec3(0.12, 0.012, 0.005), vec3(0.8, 0.09, 0.006), smoothstep(0.1, 0.35, heat));
+        col = mix(col, vec3(1.0, 0.33, 0.025), smoothstep(0.35, 0.6, heat));
+        col = mix(col, vec3(1.0, 0.82, 0.36), smoothstep(0.6, 0.85, heat));
+        gl_FragColor = vec4(col, 1.0);` : `
+        float s = vn(vec2(p.x * 5.0, p.y * 0.7 - uTime * 3.2)) * 0.6 + vn(vec2(p.x * 11.0, p.y * 1.6 - uTime * 5.0)) * 0.4;
+        vec3 col = mix(vec3(0.42, 0.24, 0.08), vec3(0.95, 0.68, 0.32), s);
+        gl_FragColor = vec4(col, (1.0 - smoothstep(0.55, 1.0, vF.w)) * (0.45 + s * 0.5) * mix(1.0, 0.55, vF.z));`}
+        #include <colorspace_fragment>
+      }`,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.name = name;
+  mesh.renderOrder = lava ? 0 : 4;
+  return mesh;
+}
+
+/** Paints cell `i` with stone of colour `base` under a cave's own dusk and the lamps' light `shed` (from lampField). */
+export function paintStone(land, i, tile, base, shed, gain = 1) {
+  setStone(land, i, tile, [base[0] * (1 + shed[0] * gain), base[1] * (1 + shed[1] * gain), base[2] * (1 + shed[2] * gain)]);
+}
+
+/** Every rock cell with floor beside it: { x, z, nx, nz, yaw, n }, n its own number 0..1, yaw turned to the floor. */
+export function wallSpots(cellOpen, W, D, seed) {
+  const out = [];
+  for (let z = 2; z < D - 2; z++) for (let x = 2; x < W - 2; x++) {
+    if (cellOpen(x, z)) continue;
+    const side = [[0, 1], [1, 0], [-1, 0], [0, -1]].find(([dx, dz]) => cellOpen(x + dx, z + dz));
+    if (side) out.push({ x, z, nx: side[0], nz: side[1], yaw: Math.atan2(side[0], side[1]), n: noise(x, z, seed) });
+  }
+  return out;
+}
+
+/** Keeps things apart: room(x, z, r) is true, and takes the place, when nothing taken before lies within r of it. */
+export function spacing() {
+  const used = [];
+  return (x, z, r) => {
+    for (const [ux, uz] of used) if (Math.hypot(ux - x, uz - z) < r) return false;
+    used.push([x, z]);
+    return true;
+  };
+}
+
+/** Distance from (x, z) to a line through `path`. */
+export function wayDist(path, x, z) {
+  let best = Infinity;
+  for (let k = 0; k < path.length - 1; k++) {
+    const [ax, az] = path[k];
+    const dx = path[k + 1][0] - ax;
+    const dz = path[k + 1][1] - az;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+    best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t));
+  }
+  return best;
+}
+
+/** Where an arch stands across the way: from wall to wall at a point `t` along the stretch from a to b. */
+export function archAcross(cellOpen, [ax, az], [bx, bz], t, min = 4.4, max = 8) {
+  const along = Math.atan2(bx - ax, bz - az);
+  const nx = Math.cos(along);
+  const nz = -Math.sin(along);
+  const px = ax + (bx - ax) * t;
+  const pz = az + (bz - az) * t;
+  const reach = (s) => {
+    let d = 0;
+    while (d < max + 2 && cellOpen(Math.floor(px + nx * s * d), Math.floor(pz + nz * s * d))) d += 0.25;
+    return d;
+  };
+  const R = reach(1);
+  const L = reach(-1);
+  const mid = (R - L) / 2;
+  return { x: px + nx * mid, z: pz + nz * mid, along, half: Math.max(min, Math.min(max, (R + L) / 2 + 0.2)), nx, nz };
+}
+
+const _a = new THREE.Color();
+const _b = new THREE.Color();
+/** A den's light part way (k 0..1) between two moods. */
+export function moodBlend(from, to, k) {
+  if (k <= 0) return from;
+  if (k >= 1) return to;
+  const out = {};
+  for (const key of ['near', 'far', 'hemi', 'sunI']) out[key] = from[key] + (to[key] - from[key]) * k;
+  for (const key of ['fog', 'bg', 'sky', 'ground', 'sun']) out[key] = _a.setHex(from[key]).lerp(_b.setHex(to[key]), k).getHex();
+  return out;
+}
+
+/** Light slanting down through a hole in the rock, from `from` to `to` ([x, y, z]), in a few leaning shafts [r0, r1, dx]. */
+export function lightShafts(from, to, shafts, color, k, time, name) {
+  const g = new THREE.Group();
+  g.name = name;
+  const [r, gr, b] = lin(color);
+  const mat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    fog: false,
+    uniforms: { uTime: time },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `
+      varying vec2 vUv; uniform float uTime;
+      ${NOISE_GLSL}
+      void main(){
+        float ray = 0.3 + 0.7 * vn(vec2(vUv.x * 26.0, uTime * 0.12));
+        float a = smoothstep(0.0, 0.3, vUv.y) * smoothstep(1.0, 0.86, vUv.y) * ray * (0.7 + 0.3 * vn(vec2(uTime * 0.09, 2.0))) * ${k.toFixed(3)};
+        gl_FragColor = vec4(vec3(${r.toFixed(3)}, ${gr.toFixed(3)}, ${b.toFixed(3)}) * a, 1.0);
+      }`,
+  });
+  const a = new THREE.Vector3(...from);
+  const z = new THREE.Vector3(...to);
+  const axis = a.clone().sub(z);
+  for (const [r0, r1, dx] of shafts) {
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, axis.length(), 24, 1, true), mat);
+    shaft.position.copy(a).add(z).multiplyScalar(0.5);
+    shaft.position.x += dx;
+    shaft.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis.clone().normalize());
+    shaft.renderOrder = 5;
+    shaft.name = `${name}-ray`;
+    g.add(shaft);
+  }
+  return g;
+}
+
+/** The colour of a den's map, cell by cell: `at(i, x, z)` gives [r, g, b]. */
+export function paintMap(W, D, at) {
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = D;
+  const ctx = c.getContext('2d');
+  const img = ctx.createImageData(W, D);
+  for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) {
+    const i = z * W + x;
+    const rgb = at(i, x, z);
+    for (let k = 0; k < 3; k++) img.data[i * 4 + k] = rgb[k];
+    img.data[i * 4 + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  return c;
+}

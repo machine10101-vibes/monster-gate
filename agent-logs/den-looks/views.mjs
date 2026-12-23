@@ -1,0 +1,42 @@
+// What look.mjs photographs in each den, in local cells: `at` is where the hunter stands (the arrival point when missing),
+// `cam` a fixed camera ([from, to]) or none for the game's own. The same views serve the pictures before and after.
+const warded = (side) => ({
+  arrive: { turn: 0, hud: true },
+  hall1: { at: [75, 226], turn: 0 },
+  hall1low: { at: [75, 226], cam: [[86, 9.5, 234], [71, 3.4, 216]] },
+  gate: { at: [75, 209], turn: 0 },
+  side1: { at: [75 - side * 40, 215], turn: 0 },
+  hall2: { at: [75, 171], turn: 0 },
+  hall2low: { at: [75, 172], cam: [[88, 11, 180], [70, 4, 160]] },
+  side2: { at: [75 + side * 43, 177], turn: 0 },
+  hall3: { at: [75, 115], turn: 0 },
+  hall3low: { at: [75, 116], cam: [[88, 12, 124], [70, 5, 103]] },
+  side3: { at: [75 - side * 42, 105], turn: 0 },
+  boss: { at: [75, 66], cam: [[75, 15, 80], [75, 7, 34]] },
+  bossClose: { at: [62, 62], cam: [[87, 9, 60], [73, 8, 38]] },
+  seat: { at: [75, 60], cam: [[80, 11, 52], [75, 7.5, 27]] },
+  top: { cam: [[75, 200, 134.01], [75, 0, 134]], open: true },
+  topBoss: { cam: [[75, 62, 74], [75, 4, 40]], open: true, at: [75, 70] },
+});
+export default {
+  varkarn: {
+    arrive: { turn: 0, hud: true },
+    look: { cam: [[36, 9.6, 146], [36, 3, 126]] },
+    bend: { at: [42, 123.5], turn: 0 },
+    hollow1: { at: [49, 109], turn: 0 },
+    hollow1low: { at: [50, 110], cam: [[56, 7, 115], [46, 3, 102]] },
+    hollow2: { at: [30, 88], turn: 0 },
+    hollow3: { at: [24, 73], turn: 0 },
+    door: { at: [35, 53], turn: 0 },
+    vault: { at: [36, 45], cam: [[36, 13, 56], [36, 6, 14]] },
+    boss: { at: [28, 38], cam: [[46, 6.6, 36], [35, 5, 20]] },
+    heart: { at: [36, 20], cam: [[42, 8, 22], [35, 7, 5]] },
+    vaultHigh: { at: [36, 45], cam: [[36, 34, 60], [36, 3, 24]] },
+    top: { cam: [[36, 124, 75.01], [36, 0, 75]], open: true },
+  },
+  titanfold: warded(1),
+  emberdeep: warded(-1),
+  // The other Casindora dens, for their water and lava only.
+  deeps: { lake: { at: [50, 136], cam: [[50, 14, 142], [50, 3, 118]] }, magma: { at: [190, 126], cam: [[190, 15, 132], [190, 4, 112]] } },
+  blackdelve: { firelake: { at: [75, 34], cam: [[75, 16, 36], [75, 3, 16]] } },
+};

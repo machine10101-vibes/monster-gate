@@ -13,9 +13,7 @@ export function nearSight(p, cam, at, r) {
 }
 
 /** Points along the head and down both legs of an arch over the way, taken from the size of its own meshes. */
-export function archLine(g) {
-  let half = 0;
-  let top = 0;
+export function archLine(g, half = 0, top = 0) {
   for (const c of g.children) {
     if (!c.geometry) continue;
     if (!c.geometry.boundingBox) c.geometry.computeBoundingBox();
