@@ -33,10 +33,11 @@ export const CATEGORIES = [
   { id: 'potion', label: 'Potions' },
 ];
 
-export const GOOD_KIND_LABEL = { ore: 'Ore', bar: 'Bars', fish: 'Fish', log: 'Logs', part: 'Fletching', arrow: 'Arrows', loot: 'Treasure' };
+export const GOOD_KIND_LABEL = { ore: 'Ore', bar: 'Bars', fish: 'Fish', log: 'Logs', part: 'Fletching', arrow: 'Arrows', textile: 'Wool, cloth and fur', loot: 'Treasure' };
 
 const FAMILY_NAME = Object.fromEntries(MONSTERS.map((m) => [m.id, m.name]));
 FAMILY_NAME.smith = 'Smithed metal';
+FAMILY_NAME.weaver = 'Woven clothes';
 FAMILY_NAME.legend = 'Legendary';
 
 /** material id -> the monster whose drops include it */

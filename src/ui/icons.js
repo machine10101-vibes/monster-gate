@@ -1899,6 +1899,23 @@ ART.enchanting = draw((p, line) => {
   p(13, 9, 'q');
 });
 
+ART.weaving = draw((p, line) => {
+  // A ball of rose wool, its loose end trailing, and a needle through it.
+  for (let y = 4; y <= 12; y++) {
+    const w = [2, 3, 4, 4, 4, 4, 4, 3, 2][y - 4];
+    line(7 - w, y, 7 + w, y, 'r');
+  }
+  line(4, 6, 9, 11, 'w');
+  line(6, 5, 10, 9, 'w');
+  line(3, 8, 6, 12, 'w');
+  line(4, 5, 7, 4, 'w');
+  line(9, 12, 13, 14, 'r');
+  p(14, 13, 'r');
+  line(9, 7, 14, 2, 'l');
+  p(14, 1, 'g');
+  p(15, 1, 'y');
+});
+
 ART.fletching = draw((p, line) => {
   line(3, 13, 11, 5, 'B');
   line(4, 12, 12, 4, 'b');

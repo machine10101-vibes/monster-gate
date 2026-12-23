@@ -1,3 +1,5 @@
+import { isWovenGear } from './weaving.js';
+
 /**
  * Bows are made at the Fletching menu, not the forge: short bows and long bows, of metal or of monster parts, are
  * gated on the hunter's Fletching level and pay Fletching experience. Their `reqSmith` field (kept under that name
@@ -9,11 +11,14 @@ export const BOW_KINDS = ['shortbow', 'longbow'];
 /** Whether a piece of gear is a bow made by fletching. */
 export const isFletchedBow = (g) => !!g && g.type === 'weapon' && BOW_KINDS.includes(g.wtype);
 
-/** The skill that makes a piece: 'fletching' for bows, 'smithing' for everything else. */
-export const craftSkillOf = (g) => (isFletchedBow(g) ? 'fletching' : 'smithing');
+/** The skill that makes a piece: 'fletching' for bows, 'weaving' for cloth and fur, 'smithing' for everything else. */
+export const craftSkillOf = (g) => (isFletchedBow(g) ? 'fletching' : isWovenGear(g) ? 'weaving' : 'smithing');
 
-/** How the level a piece needs reads: "Fletching 30" or "Smithing 30". */
-export const craftSkillLabel = (g) => (isFletchedBow(g) ? 'Fletching' : 'Smithing');
+/** How the level a piece needs reads: "Fletching 30", "Weaving 30" or "Smithing 30". */
+export const craftSkillLabel = (g) => (isFletchedBow(g) ? 'Fletching' : isWovenGear(g) ? 'Weaving' : 'Smithing');
+
+/** Whether the forge is where a piece is made: bows are fletched and woven clothes are tailored. */
+export const madeAtForge = (g) => craftSkillOf(g) === 'smithing';
 
 /** Fletching experience for making a bow: its own figure if it has one, else more for a higher-level bow. */
 export const bowXp = (g) => (g.forgeXp > 0 ? g.forgeXp : 10 + 2 * (g.reqSmith | 0));

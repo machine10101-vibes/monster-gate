@@ -13,6 +13,8 @@ import { cleanZone, cleanLook } from './protocol.js';
 import { gearById } from '../src/data/catalog.js';
 import { normalizePvpLog } from '../src/data/pvpLog.js';
 import { FISH, ROCKS, TREES } from '../src/data/gathering.js';
+import { SHEEP, fleeceId } from '../src/data/weaving.js';
+import { SHEEP_SPOTS } from '../src/data/sheep.js';
 import { FISHING_CHARTER, CHARTER_FISH_SPOTS, inFishingCharter } from '../src/data/fishingCharter.js';
 import { TOWN_RETURN } from '../src/data/portals.js';
 import { SPECIAL_ORE_SITES } from '../src/data/specialOres.js';
@@ -36,6 +38,7 @@ import { FOLD_CREW_RESPAWN } from '../src/data/cyclopsKing.js';
 import { EMBER_CREW_RESPAWN } from '../src/data/magmaLord.js';
 import { TIDE_DEN, inTideDen, tideGuardPosts } from '../src/data/tideDen.js';
 import { darksycleFloorAt, darksycleGuardPosts } from '../src/data/darksycleDen.js';
+import { instanceAt, instanceTuning } from '../src/data/instances.js';
 import { CAS_DENS, inCasDen, casDenFloor, denPosts, deepMineOres } from '../src/data/casindoraDens.js';
 import { CAS_FISH_SPOTS } from '../src/data/casindoraFishing.js';
 import { inKeep } from '../src/data/falenstine.js';
@@ -297,23 +300,6 @@ function standingHunter(session, realm) {
   };
 }
 
-const DEN_PLACES = [
-  ['volcano', inVolcanoDen],
-  ['ice', inIceDen],
-  ['budge', inBudgeNest],
-  ['varkarn', inVarkarnDen],
-  ['morrow', inMorrowDen],
-  ['bellwarden', inBellwardenDen],
-  ['velthra', inVelthraDen],
-  ['skyrend', inSkyrendDen],
-  ['quagmaw', inQuagmawDen],
-  ['grimthresh', inGrimthreshDen],
-  ['sobekar', inSobekarDen],
-  ['piratecove', inPirateCove],
-  ['sunlesscourt', inSunlessCourt],
-  ['tide', inTideDen],
-];
-
 /** The place a hunter, a fire, or a stack is standing in. Dens and Rift runs do not share one name. */
 export function activityPlace(entity) {
   const zone = String(entity?.zone || '');
@@ -323,9 +309,9 @@ export function activityPlace(entity) {
     const x = entity.x;
     const z = entity.z;
     if (inFishingCharter(x, z)) return 'charter';
-    for (const [name, inside] of DEN_PLACES) if (inside(x, z)) return name;
-    for (const [name, den] of Object.entries(CAS_DENS)) if (inCasDen(den, x, z)) return `cas:${name}`;
-    return 'cave';
+    const inst = instanceAt(x, z);
+    if (!inst || inst.id === 'darksycle') return 'cave';
+    return inst.land === 'Casindora' ? `cas:${inst.id}` : inst.id;
   }
   return zone;
 }
@@ -355,8 +341,19 @@ export function persistStateFromSession(session) {
   };
 }
 
+/**
+ * A monster's numbers where its home is: its type's, moved by the overall level the guild master gave the instance
+ * around it (src/data/instances.js). `blowMul` multiplies every blow it lands (server/world.js hurtByMonster).
+ */
+function tunedStats(type, zone, x, z) {
+  const stats = STATS[type];
+  const t = zone === 'cave' ? instanceTuning(type, x, z) : null;
+  return { maxHp: monsterHp(stats.hp * (t?.hpMul ?? 1)), level: t?.level ?? stats.level, blowMul: t?.blowMul ?? 1 };
+}
+
 function monster(id, type, x, z, y, zone, extras = {}) {
   const stats = STATS[type];
+  const { maxHp, level, blowMul } = tunedStats(type, zone, x, z);
   return {
     id,
     type,
@@ -366,9 +363,10 @@ function monster(id, type, x, z, y, zone, extras = {}) {
     z,
     yaw: extras.yaw || 0,
     // Monsters carry more health than their base stats (src/data/combatStats.js), as in solo play.
-    hp: monsterHp(stats.hp),
-    maxHp: monsterHp(stats.hp),
-    level: stats.level,
+    hp: maxHp,
+    maxHp,
+    level,
+    blowMul,
     dmg: stats.dmg,
     speed: stats.speed || 2.8,
     aggro: stats.aggro || 12,
@@ -414,11 +412,12 @@ export function applySpawnEdits(list, edits) {
 export function retuneMonster(entry) {
   const stats = STATS[entry?.type];
   if (!stats) return;
-  const maxHp = monsterHp(stats.hp);
+  const { maxHp, level, blowMul } = tunedStats(entry.type, entry.zone, entry.homeX, entry.homeZ);
   if (entry.maxHp > 0 && entry.hp > 0) entry.hp = Math.max(1, Math.min(maxHp, Math.round(entry.hp * (maxHp / entry.maxHp))));
   entry.maxHp = maxHp;
   if (entry.hp > maxHp) entry.hp = maxHp;
-  entry.level = stats.level;
+  entry.level = level;
+  entry.blowMul = blowMul;
   entry.dmg = stats.dmg;
   entry.speed = stats.speed || 2.8;
   entry.aggro = stats.aggro || 12;
@@ -624,6 +623,11 @@ function groveTrees() {
   return out;
 }
 
+/** Every sheep of the open world (src/data/sheep.js): shorn by one hunter, it is shorn for all until its fleece is back. */
+function sheepNodes() {
+  return SHEEP_SPOTS.map((s) => node(s.id, 'shear', s.type, s.x, s.z, s.y, zoneAt(s.x, s.z), SHEEP[s.type].respawn));
+}
+
 function fishSpots() {
   const lake = [
     { kind: 'net', type: 'shrimp', x: 56.6, z: 98.6 },
@@ -689,6 +693,10 @@ export function resourceNode(row) {
     if (!TREES[row.type]?.log) return null;
     return { ...node(row.id, 'chop', row.type, row.x, row.z, row.y ?? 3, zone, NODE_RESPAWN[row.type] ?? TREES[row.type].respawn), custom: true };
   }
+  if (row.kind === 'sheep') {
+    if (!SHEEP[row.type]) return null;
+    return { ...node(row.id, 'shear', row.type, row.x, row.z, row.y ?? 3, zone, SHEEP[row.type].respawn), custom: true };
+  }
   if (row.kind === 'fish') {
     const tool = row.tool === 'net' ? 'net' : row.tool === 'rod' ? 'rod' : '';
     const catches = (row.catches || []).filter((id) => FISH[id]?.tool === tool);
@@ -720,7 +728,7 @@ export function applyResourceEdits(base, edits) {
 }
 
 export function createNodes() {
-  return [...mineRocks(), ...groveTrees(), ...fishSpots()];
+  return [...mineRocks(), ...groveTrees(), ...fishSpots(), ...sheepNodes()];
 }
 
 /**
@@ -737,6 +745,10 @@ export function gatherYield(node, requestedType = null) {
   if (node.kind === 'chop') {
     const tree = TREES[node.type];
     return tree?.log ? { skill: 'woodcutting', id: tree.log, amount: 1, xp: Number(tree.xp) || 0 } : null;
+  }
+  if (node.kind === 'shear') {
+    const sheep = SHEEP[node.type];
+    return sheep ? { skill: 'weaving', id: fleeceId(sheep.id), amount: 1, xp: Number(sheep.xp) || 0 } : null;
   }
   if (node.kind === 'net' || node.kind === 'rod') {
     const fish = FISH[requestedType || node.type];

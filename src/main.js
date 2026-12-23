@@ -3460,7 +3460,7 @@ class Game {
     this.applyGear();
     this.itemsChanged();
     const open = this.hud?.panelId;
-    if (open && ['bag', 'gear', 'forge', 'catalog', 'fletching', 'stats'].includes(open)) this.hud.openPanel(open, this);
+    if (open && ['bag', 'gear', 'forge', 'catalog', 'fletching', 'weaving', 'stats'].includes(open)) this.hud.openPanel(open, this);
   }
 
   syncVitals() {
@@ -5603,6 +5603,10 @@ class Game {
       this.openEnchantTrainer(near);
       return;
     }
+    if (near.def.service === 'weaver' && !script) {
+      this.openWeaveTrainer(near);
+      return;
+    }
     if (near.def.service === 'exchange' && !script) {
       this.openExchange();
       return;
@@ -5736,6 +5740,14 @@ class Game {
     const trainer = { npcName: npc.name || def.name };
     this.trainerOpen = trainer;
     this.hud.openPanel('enchantTrainer', this, { trainer });
+    this.audio.select?.();
+  }
+
+  /** The Weaving Trainer's panel: patterns for cloth and fur taught for gold. */
+  openWeaveTrainer(npc) {
+    const trainer = { npcName: npc.name || npc.def?.name };
+    this.trainerOpen = trainer;
+    this.hud.openPanel('weaveTrainer', this, { trainer });
     this.audio.select?.();
   }
 

@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { DOCK, LAKE, MINE, TOWN, WATER_Y, ZONE } from './terrain.js';
 import { FISH } from '../data/gathering.js';
+import { SHEEP } from '../data/weaving.js';
+import { SHEEP_SPOTS } from '../data/sheep.js';
+import { sheepParts, sheepPose } from '../entities/sheepModel.js';
 import { CHARTER_FISH_SPOTS, FISHING_CHARTER } from '../data/fishingCharter.js';
 import { SPECIAL_ORE_SITES } from '../data/specialOres.js';
 import { DEEPWELL_ORE_BASE, DEEPWELL_SPOTS } from '../data/deepwellOres.js';
@@ -522,6 +525,74 @@ function buildZoneMines(world) {
   world.rockNodes = nodes;
 }
 
+/** A sheep on its spot: a gathering node like a rock or a tree, its fleece `full` and its shorn self `dead`. */
+function addSheep(world, { id, type, x, z }) {
+  const parts = sheepParts(type);
+  const seed = textSeed(id) % 9973;
+  const y = ground(world, x, z);
+  const full = partsToGroup(world, parts.full);
+  const dead = partsToGroup(world, parts.shorn);
+  dead.visible = false;
+  const head = partsToGroup(world, parts.head);
+  head.position.set(...parts.headAt);
+  const tail = partsToGroup(world, parts.tail);
+  tail.position.set(...parts.tailAt);
+  const root = new THREE.Group();
+  root.position.set(x, y, z);
+  root.rotation.y = hashAngle(seed);
+  // No two alike: each a little bigger or smaller than the next.
+  const baseScale = 0.94 + (seed % 13) * 0.012;
+  root.scale.setScalar(baseScale);
+  root.add(full, dead, head, tail);
+  world.group.add(root);
+  world.circle(x, z, 0.55);
+  world.occupy(x, z, 1.5);
+  return {
+    id, serverId: id, type, kind: 'shear', x, z, y, standX: x + SHEAR_REACH, standZ: z, root, full, dead, head, tail, seed, yaw: root.rotation.y, baseScale,
+    ready: true, respawnT: 0, pop: 0, flinch: 0,
+  };
+}
+
+/** How far from the middle of a sheep a hunter kneels to shear it. */
+export const SHEAR_REACH = 1.12;
+
+function buildFlocks(world) {
+  world.sheepNodes = SHEEP_SPOTS.map((s) => addSheep(world, s));
+}
+
+/** Where to kneel to shear a sheep: the side the hunter walked up on, or the nearest open side of it. */
+export function shearStand(world, n, px, pz) {
+  const a0 = Math.atan2(pz - n.z, px - n.x);
+  for (let k = 0; k < 9; k++) {
+    const a = a0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.7;
+    const x = n.x + Math.cos(a) * SHEAR_REACH;
+    const z = n.z + Math.sin(a) * SHEAR_REACH;
+    if (world.canStep?.(x, z, n.y) === false || Math.abs(ground(world, x, z) - n.y) > 0.6) continue;
+    return { x, z };
+  }
+  return { x: n.x + Math.cos(a0) * SHEAR_REACH, z: n.z + Math.sin(a0) * SHEAR_REACH };
+}
+
+/** Sheep past this many metres are not drawn: a flock is small, and there are many of them. */
+const SHEEP_VIEW = 95;
+
+function updateFlocks(world, dt, game, T) {
+  const P = game?.player?.pos;
+  for (const n of world.sheepNodes || []) {
+    const near = !P || Math.hypot(P.x - n.x, P.z - n.z) < SHEEP_VIEW;
+    n.root.visible = near;
+    if (!near) continue;
+    const pose = sheepPose(n.seed, T);
+    // Held for the shears it stands still, head up; a clip makes it start.
+    n.held = Math.max(0, (n.held || 0) - dt);
+    const k = n.held > 0 ? 0.25 : 1;
+    n.head.rotation.set(pose.pitch * k, pose.turn * k, 0);
+    n.tail.rotation.set(0.25, 0, pose.tail);
+    n.flinch = Math.max(0, n.flinch - dt * 4);
+    n.root.rotation.y = n.yaw + pose.sway * k + Math.sin(n.flinch * 18) * n.flinch * 0.07;
+  }
+}
+
 export function buildGatherSites(world) {
   world.retypeRock = (node, type) => retypeRock(world, node, type);
   buildMine(world);
@@ -532,6 +603,7 @@ export function buildGatherSites(world) {
   buildIceHoles(world);
   buildCasindoraFishing(world);
   buildWoods(world);
+  buildFlocks(world);
 }
 
 /** Seconds of World 1's clock in which each fishing spot leaps once, and how long a leap lasts. */
@@ -634,7 +706,8 @@ export function updateGatherSites(world, dt, t, game, T = worldSeconds()) {
     }
   }
   world.worldTrees?.tick(dt, game);
-  for (const list of [world.rockNodes, world.treeNodes]) {
+  updateFlocks(world, dt, game, T);
+  for (const list of [world.rockNodes, world.treeNodes, world.sheepNodes]) {
     if (!list) continue;
     for (const n of list) {
       if (!n.ready) {
@@ -651,7 +724,9 @@ export function updateGatherSites(world, dt, t, game, T = worldSeconds()) {
         n.pop = Math.min(1, n.pop + dt * 3.2);
         const k = 1 - Math.pow(1 - n.pop, 3);
         const base = n.baseScale || 1;
-        const s = 0.55 + 0.45 * k + Math.sin(n.pop * Math.PI) * 0.12;
+        // A rock or a tree grows back up; a sheep was there all along and only fluffs out.
+        const lo = n.kind === 'shear' ? 0.93 : 0.55;
+        const s = lo + (1 - lo) * k + Math.sin(n.pop * Math.PI) * (n.kind === 'shear' ? 0.05 : 0.12);
         n.root.scale.setScalar(s * base);
         if (n.pop >= 1) {
           n.pop = 0;
@@ -705,7 +780,7 @@ export function applyResourcePoints(world, edits) {
   }
 }
 
-const NODE_LISTS = ['rockNodes', 'treeNodes', 'fishSpots'];
+const NODE_LISTS = ['rockNodes', 'treeNodes', 'fishSpots', 'sheepNodes'];
 
 function setShown(n, on) {
   if (n.root) n.root.visible = on;
@@ -791,6 +866,13 @@ function buildResourcePoint(world, row) {
     };
     (world.treeNodes ||= []).push(node);
     return { node, list: 'treeNodes' };
+  }
+  if (row.kind === 'sheep') {
+    if (!SHEEP[row.type]) return null;
+    const node = addSheep(world, row);
+    node.custom = true;
+    (world.sheepNodes ||= []).push(node);
+    return { node, list: 'sheepNodes' };
   }
   if (row.kind === 'fish') {
     if (!world.fishGeo) return null;

@@ -6,11 +6,14 @@
 // rolls or saves anything. Sounds and camera shake stay with the hunter's own screen (gather.js).
 import * as THREE from 'three';
 import { ROCKS, TREES } from '../data/gathering.js';
+import { SHEEP } from '../data/weaving.js';
 import { sparkDice } from '../engine/sparkDice.js';
 import { CATCH_AT, ROD_TOOLS } from './catchHaul.js';
 
 /** The moment of a stroke when the tool lands, as a share of the stroke. */
 export const STRIKE_AT = 0.56;
+/** The shears close twice in a stroke (skillPoses.js shearPose). */
+export const SNIP_AT = [0.34, 0.68];
 export const LIGHT_AT = 0.62;
 export const NET_DIP_AT = 0.42;
 export const NET_LIFT_AT = 0.72;
@@ -156,6 +159,8 @@ export function strokeEvents(prev, cur) {
     case 'mine':
     case 'chop':
       return crossed(a, b, STRIKE_AT) ? [cur.name] : [];
+    case 'shear':
+      return SNIP_AT.some((at) => crossed(a, b, at)) ? ['shear'] : [];
     case 'light':
       return crossed(a, b, LIGHT_AT) ? ['light'] : [];
     case 'net': {
@@ -228,6 +233,19 @@ export function playGatherFx(game, ev, actor, ctx = {}) {
           if (n.full) n.full.rotation.z = 0;
         }, 80);
       }
+      return true;
+    }
+    case 'shear': {
+      const sheep = n && SHEEP[n.type];
+      if (!sheep) return false;
+      const hx = P.x + f.x * 0.72;
+      const hz = P.z + f.z * 0.72;
+      const hy = n.y + 0.72;
+      // Tufts of fleece coming away and drifting down.
+      fx.burst(hx, hy, hz, [sheep.look.wool, sheep.look.woolLo, 0xffffff], 7, 1.5, 0.085, 0.8, 2.2, 0.9);
+      if (sheep.glow) vfx?.sparks(hx, hy, hz, [sheep.look.horn, 0xffffff], 5, 1.8, 0.05, 0.5, 3, 0.8);
+      n.flinch = 1;
+      n.held = 1.6;
       return true;
     }
     case 'light': {
@@ -304,6 +322,16 @@ export function gatherSound(audio, ev) {
       audio.tone(210, 0.07, 'triangle', 0.16, -70);
       audio.noise(0.07, 0.14, 900, 0.7);
       return true;
+    case 'shear':
+      // Two steel blades sliding shut.
+      audio.noise(0.05, 0.1, 5200, 1.4);
+      audio.tone(2300, 0.05, 'square', 0.035, -900, 0.02);
+      audio.noise(0.04, 0.08, 3600, 1.2);
+      return true;
+    case 'bleat':
+      audio.tone(430, 0.34, 'sawtooth', 0.05, -90);
+      audio.tone(446, 0.34, 'sawtooth', 0.04, -100, 0.03);
+      return true;
     case 'light':
       audio.noise(0.08, 0.1, 1800, 0.6);
       audio.tone(680, 0.05, 'square', 0.05, 200);
@@ -369,6 +397,14 @@ export function gotFx(game, kind, n, actor) {
     fx?.shockwave(n.x, n.y, n.z, chip[0], 1.3);
     return [n.x, n.y + 1.2, n.z];
   }
+  if (kind === 'shear') {
+    const look = SHEEP[n.type]?.look;
+    if (look) {
+      fx?.burst(n.x, n.y + 0.9, n.z, [look.wool, look.woolLo, 0xffffff], 20, 2.6, 0.12, 1.1, 3, 1.8);
+      fx?.shockwave(n.x, n.y, n.z, look.wool, 1.1);
+    }
+    return [n.x, n.y + 1, n.z];
+  }
   // A catch: the rod's float sits on the spot; a net comes up in front of the hunter.
   const [tx, tz] = kind === 'net' && actor?.pos ? netPoint(actor) : [n.x, n.z];
   fx?.burst(tx, n.y + 0.2, tz, SPLASH, 14, 3.4, 0.08, 0.7, 8, 2.8);
@@ -403,7 +439,7 @@ export function levelUpFx(game, pos, color) {
 export function nodeByServerId(world, id) {
   if (!world || !id) return null;
   const key = String(id);
-  for (const n of [...(world.rockNodes || []), ...(world.treeNodes || []), ...(world.fishSpots || [])]) {
+  for (const n of [...(world.rockNodes || []), ...(world.treeNodes || []), ...(world.fishSpots || []), ...(world.sheepNodes || [])]) {
     if (n.serverId === key) return n;
   }
   return world.worldTrees?.byId?.get(key) || null;
@@ -424,6 +460,10 @@ export function struckNode(world, kind, pos, f) {
   };
   if (kind === 'mine') {
     for (const n of world.rockNodes || []) consider(n, Math.hypot(n.x - hx, n.z - hz));
+    return best;
+  }
+  if (kind === 'shear') {
+    for (const n of world.sheepNodes || []) consider(n, Math.hypot(n.x - hx, n.z - hz));
     return best;
   }
   for (const n of world.treeNodes || []) consider(n, Math.hypot(n.x - hx, n.z - hz));
@@ -460,7 +500,7 @@ export function tickRemoteGather(game, remote) {
   if (a && st.prev && game.fx) {
     for (const ev of strokeEvents(st.prev, a)) {
       const ctx = {};
-      if (ev === 'mine' || ev === 'chop') ctx.node = struckNode(game.world, ev, b.pos, b.facing);
+      if (ev === 'mine' || ev === 'chop' || ev === 'shear') ctx.node = struckNode(game.world, ev, b.pos, b.facing);
       else if (ev === 'light') ctx.at = [b.pos.x, (game.world?.heightAt?.(b.pos.x, b.pos.z) ?? b.pos.y) + 0.6, b.pos.z];
       else ctx.at = spot;
       // The stroke's sound, as their own screen plays it with the same effect (gather.js), heard by distance.

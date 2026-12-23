@@ -38,11 +38,12 @@ test('fletching and smithing menus show 3D renders of what they make', () => {
 
 test('the forge lists every monster-part weapon and armor piece under Monster Gear', async () => {
   const { GEAR, monsterForgeGroups } = await import('../src/data/catalog.js');
+  const { madeAtForge } = await import('../src/data/bowyer.js'); // clothes are tailored at the Weaving menu
   const forge = src('../src/ui/forge.js');
   assert.match(forge, /\['monster', 'Monster Gear'/);
   const groups = monsterForgeGroups();
   const listed = new Set(groups.flatMap((x) => x.pieces.map((g) => g.id)));
-  const forgeable = GEAR.filter((g) => g.monster !== 'smith' && !g.found && !g.starter && Object.keys(g.recipe || {}).length);
+  const forgeable = GEAR.filter((g) => g.monster !== 'smith' && !g.found && !g.starter && madeAtForge(g) && Object.keys(g.recipe || {}).length);
   assert.ok(forgeable.length > 50, 'plenty of monster gear exists');
   for (const g of forgeable) assert.ok(listed.has(g.id), `${g.id} is in the forge`);
   for (const id of ['budgedragon', 'volcanum', 'grandiose']) {

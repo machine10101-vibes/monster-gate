@@ -6948,6 +6948,12 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - No database or edge function change. Not checked: monstergate.online itself, real devices.
 
 
+## 2026-12-23 — Release: big catches clear the charter boat's rail (#807)
+- Request: "Merge and publish". Squash-merged as `cde41658`. On the merged head `7fa1aaae`: build ok, `npm test` 2598 pass, 0 fail, smoke ok, quest check exit 0; CI `verify` (second run) and `test-and-build` passed.
+- Runs passed: Build and publish GitHub Pages 51294946424, World 1 production verification 51294946469. monstergate.online served `75caaa6`, which includes it.
+- World 1 not deployed: it uses none of the files changed here. No database or edge function change.
+- Not checked: fishing on the live site, phones, the Casindora ice holes.
+
 ## 2026-12-23 — Release: skill casts move more like a person (#810)
 
 - Request: "Yes" (merge the skill casts and publish them to monstergate.online).
@@ -6975,5 +6981,77 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Fletching fault found: with the bag at or past its 40 slots, ten of each part were used and fewer arrows came out (6 in one case); arrowheads and shafts could lose some the same way. All that is made now goes in the bag, and arrows the quiver has room for need no bag slot. The menu has Make 10, bundles are ten (were fifteen), and it counts arrows in the quiver too, where new arrows go first.
 - Also: a hunter seen by others threw an error on their screen when a swing arrived while the figure counted as fallen (`src/entities/remote.js`).
 - Verified before merging main: `npm test` in four parts 2625 pass, 0 fail; build and server smoke ok; 20,000 random fletches balance. Two signed-in browsers on a local World 1 server: every arrow spent was counted, each hunter found and took their own (7 shot, 4 back; 4 shot, 3 back), Make 10 turned 25 of each part into 15 and gave 10 arrows, no page errors.
+- Verified again with main merged in (Weaving, water, dashboard): 2653 pass, 0 fail; `npm run test:persistence` 62 pass once its packages were installed; build and smoke ok.
 - Not checked: a real device, crossbows in the game, a reconnect in the browser (a test covers the sums).
 - Publishing needs a World 1 deploy (`server/` changed). No database change. Not released.
+
+## 2026-12-23 — Release: exit gates in every den, arches in Morrowgaunt's den (#813)
+- Requests: "Check the exit gates in the older dens too", "Fix the arches in Morrowgaunt's den too", then "Merge and publish both fixes".
+- Measured in all 21 dens with an exit gate (`agent-logs/den-gates/look.mjs`). The gate hid the hunter completely on arriving in the Volcano Den, the Frozen Throne, the Budge Nest, Varkarn's, Morrowgaunt's and the Bellwarden's dens, Pirate Cove, the Sunless Court, Durnhal Deeps and the Sewers; and, on walking back out without turning the camera, in those and the Drowned Grotto, the deep mine, Blackrock Delve, Titanfold and Emberdeep. The Darksycle Den was fine. Castle Falenstine and the fishing grounds have no exit gate.
+- One rule for every den, `tendExitGate` in src/world/cave.js, in place of the five copies of #798 and #803. Two faults of those copies are gone: nothing marked the way out while the gate was not drawn (its swirl now lies on the ground there), and the gate's light went with it, which made lit materials compile again (Frozen Throne, software renderer: 334 ms and 7 programs, now 20 ms and none).
+- Morrowgaunt's trilithons were a quarter turn off, as the arches of #803 were; their colliders and lantern lights were already right. They span the passage, and one between the camera and the hunter steps aside. No other older den turns its arches that way (read through the code).
+- On the merged head `eec68ac8` (main up to `82dce673`): `npm test` 2601 pass / 0 fail, server tests 325 / 0, build ok, smoke ok, cover check clean for Morrowgaunt's den and the five dens whose own rule was taken out. PR checks `test-and-build`, `verify` and `verify-xp-persistence`: success. Main gained #810 and #815 before the merge; the World 1 verification below ran the tests on the two together.
+- Looked at: every den on arriving and on leaving, three with the camera turned to the gate, and Morrowgaunt's passage before and after (`agent-logs/den-gates/before-after.jpg`, `agent-logs/den-arches/morrowgaunt-before-after.jpg`).
+- Squash-merged as `0e6cd98e`. Runs passed: Build and publish GitHub Pages 51299112671, World 1 production verification 51299112277.
+- Deploys: none needed besides Pages. No change in `server/`, `src/data` or `supabase/`, and no database change.
+- Not checked: the live site itself (blocked from this session; the publish runs are the evidence), played by hand, phones.
+## 2026-12-23 — AGENTS.md: check every conflicted file for markers before committing
+- Request: "Yes add the rule to agents" (the proposal in `failures.md` after the third time conflict markers were committed: cba0e0d4, 555a87a5, ce11661).
+- Added under Constraints: "After a merge conflict, resolve every file `git diff --name-only --diff-filter=U` lists, and do not commit until `grep -nE '^(<<<<<<<|=======|>>>>>>>)'` finds nothing in any of them". The proposal in `failures.md` is marked approved.
+- Verification: the grep finds a line-start marker in a sample file and finds nothing in AGENTS.md (its own line has the markers mid-line), `failures.md` or `progress.md`. Docs only: nothing to build or deploy beyond the Pages run on merge.
+
+## 2026-12-23 — Weaving: a new skill, cloth armor and its trainer
+
+- Request: a system for creating cloth armor: materials to collect for wool, a weaver trainer, a Weaving skill that turns wool or fur into cloth and fur, armor for mages, capes, hats and gloves, and quests to start weavers off.
+- Branch `claude/weaving-skill`, main merged in at `0e6cd98e` (one conflict in `src/systems/gather.js`; main's new chopping stance and the shearing are both kept).
+- Collecting: 84 sheep of six breeds in twelve flocks (`src/data/sheep.js`), Weaving 1, 15, 30, 50, 70 and 85. They are World 1 nodes: the server checks the level and the shears, rolls the clip, pays and saves; a shorn sheep is bare on every screen until its fleece grows back.
+- Making (`src/data/weaving.js`, `src/ui/weaving.js`): the Weaving window spins fleece into wool, weaves wool into cloth and pelts with wool into five furs, and tailors 51 pieces: six mage robe sets with cloaks, and a fur cape, hat and gloves of each fur. Tailoring needs the pattern, taught for gold.
+- Trainer: Wilhelmina Weftwood, on the green behind Oakhollow's market stalls. Quests: ten, "One Long Thread" (`src/data/skillQuests/weaving.js`); the first gives the shears.
+- XP: `tools/progression-audit.mjs` has Weaving at 200 h to 99, on the shared pace.
+- Verified on the merged code: `npm run build` ok; `npm test` 2623/2623, plus one test added after that run (`tests/weaving.test.js`, 9/9: all ten quests finished in order through the journal); persistence 62/62; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` 0 problems. `agent-logs/weaving/check.mjs`, two signed-in hunters on a local World 1: refused without shears, then one fleece and 7 XP paid and saved, and the other hunter saw the kneel, the shears, the bare sheep, the spinning and the robes. In the browser as a new hunter: the first quest from the talk to the hand-in, a pattern learned and a piece sewn.
+- Not checked: `npm run test:shaders` skips here (puppeteer-core is not installed); phones, real graphics cards; quests three to ten by hand in the browser; the admin panel by clicking.
+- To release: the site; World 1 on Render (it holds the sheep, so the site must not go out without it); the `admin` edge function (its skill list is in `_shared/statBounds.js`). No database migration.
+- Merged as #819 and published; see the release entry below.
+
+## 2026-12-23 — Release: Weaving (#819)
+
+- Request: "Yes, merge and publish, and redeploy World 1".
+- Before merging, on the branch head `d0cf13fb` (main merged in at `6d8425b6`): the pull request's test-and-build, verify and verify-xp-persistence checks passed.
+- Squash-merged as `7275d159`. "Build and publish GitHub Pages" 51304974184: success; `gh-pages` `version.json` is `{"build":"7275d15"}`. "World 1 production verification" 51304974168: success.
+- World 1: Render deploy `dep-dclppluk1f9s738m0dv0`, live 10:07 UTC on `7275d159`, startup log clean, 0 hunters at start.
+- `admin` edge function: version 43 (only `_shared/statBounds.js` changed). Read back after the deploy: all ten files match the repo byte for byte. It went out a few minutes before the merge; it only accepts more names than before.
+- No database change.
+- Not checked: monstergate.online by playing it and the live `/healthz` (this session cannot reach either host), the admin page signed in, phones, real graphics cards.
+- Noticed: `npm audit` reports a critical advisory for vite 8.3.0 to 8.3.6 (GHSA-p4f5-76q4-ffq7). It is about a development server open to the network; production does not run one. Not changed here.
+
+- Not merged or published.
+
+## 2026-12-23 — Windward Haven: a teleport portal and a storage vault; the dashboard checks a portal's spot
+- Requests: "make sure we have a teleporting portal in the cold ridge fishing village as well as a hunter storage vault", then "admins ... from the admin dashboard can add teleport portals". Branch `claude/coldridge-portal-vault`.
+- Before: Windward Haven (Coldridge, tile 19) had neither. The dashboard could already place portals (the Portals page, guild master only, since #603), but nobody has saved one yet (`stat_overrides` has no `portals`). The live `admin` function is identical to the repo's files, so saving from the page works as it is.
+- Portal: `windward`, "Windward Haven Portal" at (660, -490), between the cottages and the road, opening on Captain Mera. Every hunter can attune it; the Tome is untouched.
+- Vault: the Windward Vault at (658.2, -473.4), door on the headland road, with a storage crate (the same storage box as every crate) and a keeper, Hedda Holt, who opens it too. The strand falls half a unit under its seaward end, so `placeVault` can now lay a stone footing.
+- Trees and rocks that stood on the two sites are taken out with their colliders (`world.clearGrounds`, gateClearing.js); the rest of the headland is unchanged.
+- Found on the way: `VoxelModel.box()` stops short of its end coordinate and the vault was written as if it did not, so Gilantre's vault had no iron bands, window bars, key sign, lock-box hasps or scales. Both vaults now have them. Collision is the same.
+- Dashboard: the Portals page now says whether the spot is usable and refuses one in water, on ground a hunter cannot walk, on a ledge, or with a tree or wall in the arch or where hunters arrive (on Add, Update and Save).
+- World 1 save fix: a hunter's saved record on World 1 dropped portals the guild had placed (it knew only the built-in ids). It keeps them now.
+- Tests: tests/windward-portal-vault.test.js (walks from the portal to Mera, the pier, the vault door and the crate; ground never above the floor; footing; clearing; refused spots; the saved record). Crate list updated in tests/deepwell-camp.test.js.
+- Browser, two hunters on a local World 1 (`agent-logs/windward-haven/check.mjs`): Ann attunes, travels Oakhollow to Windward Haven and back with no refusal; Bea sees her arrive; roof on outside and off inside; crate in reach, box opens, lid lifts; keeper behind the counter. `dashboard.mjs`: the sea and a cottage refused, open ground added and saved with the other balance changes kept (admin service answered locally). Pictures in the same folder.
+- Checks: client tests 2278 pass / 0 fail (two halves), server 325 / 0, persistence 62 / 0, build ok, smoke ok.
+- Not checked: the live dashboard signed in (needs the owner), phones.
+- Needs on release: Pages, and a World 1 deploy (it imports `src/data/portals.js` and `server/persistence/schema.js`). No Supabase change.
+
+
+## 2026-12-23 — The dashboard sets each instance's overall level
+- Request: "make it so the admin on the dashboard can edit and manage the overall level of each instance". Branch `claude/instance-levels`.
+- New Instances page in the dashboard (guild master only, like Balance, Spawns and Portals): all 21 instances with their boss, the level in force, and before and after for every monster inside. Saved as `instances: { <id>: { level } }` in the balance document, with the version check and change log every other page has. The Rift, the Colosseum and the fishing charter are not in it (the Rift already scales with its party).
+- Rule (`src/data/instances.js`): the overall level is the boss's level, and every monster inside moves by the same ratio. Health grows as level^0.75 and a blow's base as level^0.3, the curves the built-in instances already lie on (fitted: health 0.77 bosses / 0.72 guards, blows 0.31 / 0.28). Armor, chance to be hit, kill XP and gold follow the level. Drops, speed, sight and quests do not.
+- World 1 applies it to each monster by where its home is, not by its type: the lava dragons of the Volcano Den can change while those of the Durnhal Deeps stay. Guild-placed posts inside follow too. Live monsters change in place, keep their share of health, and are sent to hunters standing there at once.
+- The game takes a monster's level from World 1 (target frame, hit chance, armor). The bestiary page of a monster that lives in one instance only, and the "for hunters of level N" sign at the gate, follow the instance.
+- The list of dens in `activityPlace` (server/content.js) now comes from the same registry; the names it gives are unchanged.
+- Tests: tests/instance-levels.test.js (8), server/tests/instance-levels.test.js (a real kill over a socket pays the new level's XP and gold). The pinned list of master-only pages and the "reset keeps placements" test were updated.
+- Browser: `agent-logs/instance-levels/dashboard.mjs` (admin service answered locally; also an older service that drops the section, and a phone width) and `check.mjs` (two hunters in the Frozen Throne on a local World 1). Level 60 saved: both screens show the king at 60 (3900 to 1166 health) and the wolves at 30, the target frame and bestiary agree, a wolf's kill pays 216 XP, and the instance goes back. Both scripts pass.
+- Checks: client tests 2290 pass / 0 fail (two halves), server 326 / 0, persistence 62 / 0, build ok, smoke ok. The client half holding the last edits (page picture, one test pin) was run again after them.
+- Not checked: the live dashboard signed in (needs the owner), a real phone.
+- Known: quests still ask for the hunter level they did (`minLevel` in src/data/gateQuests.js).
+- Needs on release: Pages, a World 1 deploy, and a redeploy of the `admin` edge function (it cleans what is saved; until then the page says the level was not kept). No database migration.

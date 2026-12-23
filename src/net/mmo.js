@@ -1094,7 +1094,7 @@ export class MmoClient {
     const nodes = this.entities?.nodes || [];
     const world = this.game?.world;
     if (!nodes.length || !world) return;
-    for (const local of [...(world.rockNodes || []), ...(world.treeNodes || []), ...(world.fishSpots || [])]) {
+    for (const local of [...(world.rockNodes || []), ...(world.treeNodes || []), ...(world.fishSpots || []), ...(world.sheepNodes || [])]) {
       // An ore rock matches by its own ore (`home`): while it is a silver or gold deposit its `type` is not its own.
       const kindOf = (n) => n.home || n.type;
       const remote = nodes.find((entry) => entry.id === local.serverId)

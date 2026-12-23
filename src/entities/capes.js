@@ -1,6 +1,8 @@
 // Voxel capes. A cape hangs from the shoulders down the back to the thighs: the top centre is the origin,
 // x runs across the back, y down (negative) and the cloth sits behind the body (negative z).
 import { CAPE_LOOK } from '../data/capes.js';
+import { SHEEP, WOVEN_CAPE_LOOK } from '../data/weaving.js';
+import { clothColor } from './armorWoven.js';
 import { hash3, jitter, shade } from '../engine/voxel.js';
 
 const J = (c, x, y, z, s = 0, a = 0.05) => jitter(c, a, hash3(x, y, z, s));
@@ -11,7 +13,7 @@ const BOT = 19; // half width at the hem
 
 /** The voxel sculpt of a cape, or null for an unknown id. `ctx` is weaponModels.js's voxel context. */
 export function capeVoxels(ctx, id) {
-  const L = CAPE_LOOK[id];
+  const L = CAPE_LOOK[id] || WOVEN_CAPE_LOOK[id];
   if (!L) return null;
   const c = ctx();
   const { main, trim, accent, style, glow } = L;
@@ -80,6 +82,12 @@ export function capeVoxels(ctx, id) {
         // A tusk hangs from the point of each panel.
         if (u === 6 && d >= hem - 4 && d <= hem) col = J(d >= hem - 1 ? 0xfffaea : d === hem - 4 ? 0xc8703a : 0xefe6cc, x, y, 0, 47, 0.02);
       }
+      if (style === 'cloth' && !edge) {
+        // The breed's own weave, as its robe has it, with a second line of trim inside the hem.
+        const line = d === hem - 4 || Math.abs(x) === half - 4;
+        col = J(line ? shade(trim, 0.9) : shade(clothColor(L.weave, x, -d), 0.94 + 0.09 * Math.sin(x * 0.7)), x, y, 0, 60, 0.03);
+      }
+      if (L.stripe && !edge && ((d + Math.round(Math.sin(x * 0.5) * 3) + Math.round(Math.abs(x) * 0.4)) % 9) < 3 && Math.abs(x) > 1) col = J(L.stripe, x, y, 0, 61, 0.05);
       if (style === 'scale' && !edge && ((d + (Math.floor(x / 3) & 1) * 2) % 4 === 0)) col = J(shade(main, 0.72), x, y, 0, 13);
       if (style === 'ember' && !edge && Math.abs(Math.sin(x * 0.45 + d * 0.21) + Math.sin(d * 0.13 - x * 0.2)) < 0.08) {
         c.set(x, y, z0 - 1, J(trim, x, y, 1, 14, 0.04), true);
@@ -109,14 +117,15 @@ export function capeVoxels(ctx, id) {
     }
   }
   // The collar across the shoulders: a fur ruff or a stiff band.
-  const fur = style === 'fur' || style === 'chitin' || style === 'hide';
+  const fleece = style === 'cloth' ? SHEEP[L.weave].look : null;
+  const fur = !!fleece || style === 'fur' || style === 'chitin' || style === 'hide';
   for (let x = -TOP - 2; x <= TOP + 2; x++) {
     const u = x / (TOP + 2);
     const curve = Math.round((1 - u * u) * 3);
     for (let y = -4; y <= 1; y++) {
       for (let k = 0; k < (fur ? 4 : 2); k++) {
         const z = -curve - k + 1;
-        const col = fur ? J(shade(trim, 0.85 + (hash3(x, y, k, 19) % 20) / 100), x, y, k, 20, 0.08) : J(shade(trim, 0.9), x, y, k, 21, 0.04);
+        const col = fleece ? J(hash3(x, y, k, 62) > 0.45 ? fleece.wool : fleece.woolLo, x, y, k, 63, 0.05) : fur ? J(shade(trim, 0.85 + (hash3(x, y, k, 19) % 20) / 100), x, y, k, 20, 0.08) : J(shade(trim, 0.9), x, y, k, 21, 0.04);
         c.set(x, y, z, col);
       }
     }
