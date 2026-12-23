@@ -7008,4 +7008,4 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - `package.json` and `package-lock.json` only. The newest 8.3 patch was taken, not 8.4. Vite stays under `dependencies`, so what World 1 and the workflows install does not move.
 - Verified: `npm ci` then `npm audit` finds 0 vulnerabilities; the production build is byte for byte the same as with 8.3.6; `npm test` 2623/2623; server smoke ok; the dev server on 8.3.8 opens the landing page, the admin page and the debug game in a browser with no page errors.
 - Release: nothing to deploy for players. World 1 does not run Vite, and the site's files do not change.
-- Not merged.
+- Merged into main at the owner's request ("Yes, merge the Vite update into main").
