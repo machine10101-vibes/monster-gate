@@ -5,6 +5,7 @@ import { TILE, toonMaterial } from '../engine/materials.js';
 import { VoxelModel, hash3, jitter } from '../engine/voxel.js';
 import { buildTerrainMeshes } from './terrain.js';
 import { placeRuneGate } from './runeGate.js';
+import { archLine, stepAside } from './denSight.js';
 import { bundle } from './models.js';
 import { greedyGeometry } from '../entities/beastKit.js';
 import { noise, vnoise, segDist } from './volcanoDen.js';
@@ -2134,6 +2135,7 @@ export function buildSkyrendDen(world) {
   const arches = [buildChalkArch(1), buildChalkArch(2)];
   let archN = 0;
   const archGroups = [];
+  const archSight = [];
   for (let k = 0; k < V.path.length - 1; k++) {
     const [ax, az] = V.path[k];
     const [bx, bz] = V.path[k + 1];
@@ -2144,9 +2146,10 @@ export function buildSkyrendDen(world) {
       const lz = az + (bz - az) * t;
       if (V.hollows.some(([px, pz, pr]) => Math.hypot(lx - px, lz - pz) < pr + 1)) continue;
       const along = Math.atan2(bx - ax, bz - az);
-      const g = add(arches[archN % 2], OX + lx, FLOOR - 0.3, OZ + lz, along + Math.PI / 2, 1);
+      const g = add(arches[archN % 2], OX + lx, FLOOR - 0.3, OZ + lz, along, 1);
       g.name = 'skyrend-chalk-arch';
       archGroups.push(g);
+      archSight.push({ g, line: archLine(g) });
       const nx = Math.cos(along);
       const nz = -Math.sin(along);
       for (const sd of [-1, 1]) world.circle(OX + lx + nx * sd * 5.4, OZ + lz + nz * sd * 5.4, 0.9);
@@ -2655,6 +2658,10 @@ export function buildSkyrendDen(world) {
       // while the camera is on its far side (as in the Drowned Fen).
       if (exitGate && game?.camera) exitGate.visible = game.camera.position.z < gateZ - 0.6;
       if (at) for (const a of archGroups) a.visible = Math.hypot(a.position.x - at.x, a.position.z - at.z) > 9;
+      if (at && game?.camera) {
+        // And one that stands between the camera and the hunter further off.
+        stepAside(archSight, game.camera.position, at, 3.6);
+      }
       const arena = nearArena(at);
       skyDome.visible = arena;
       rain.visible = arena;

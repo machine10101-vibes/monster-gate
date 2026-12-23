@@ -6,6 +6,7 @@ import { VoxelModel, hash3 } from '../engine/voxel.js';
 import { greedyGeometry } from '../entities/beastKit.js';
 import { buildTerrainMeshes } from './terrain.js';
 import { placeRuneGate } from './runeGate.js';
+import { archLine, stepAside } from './denSight.js';
 import { markGateDressing } from './gateClearing.js';
 import { noise, vnoise, segDist } from './volcanoDen.js';
 import { GRIMTHRESH_DEN as V } from '../data/grimthreshDen.js';
@@ -1886,6 +1887,7 @@ export function buildGrimthreshDen(world) {
   const arches = [buildTimberArch(1), buildTimberArch(2)];
   let archN = 0;
   const archGroups = [];
+  const archSight = [];
   for (let k = 0; k < V.path.length - 1; k++) {
     const [ax, az] = V.path[k];
     const [bx, bz] = V.path[k + 1];
@@ -1896,9 +1898,10 @@ export function buildGrimthreshDen(world) {
       const lz = az + (bz - az) * t;
       if (V.hollows.some(([px, pz, pr]) => Math.hypot(lx - px, lz - pz) < pr + 1)) continue;
       const along = Math.atan2(bx - ax, bz - az);
-      const g = add(arches[archN % 2], OX + lx, FLOOR - 0.3, OZ + lz, along + Math.PI / 2, 1);
+      const g = add(arches[archN % 2], OX + lx, FLOOR - 0.3, OZ + lz, along, 1);
       g.name = 'grimthresh-granary-arch';
       archGroups.push(g);
+      archSight.push({ g, line: archLine(g) });
       // The posts stand just inside the walls of the way.
       const nx = Math.cos(along);
       const nz = -Math.sin(along);
@@ -1974,6 +1977,7 @@ export function buildGrimthreshDen(world) {
   }
   // The threshing floors: a round of boards in each (painted into the floor), stooks round the edge and a crow perch.
   const perches = [buildCrowPerch(1), buildCrowPerch(2)];
+  const perchSight = [];
   V.hollows.forEach(([px, pz, pr], h) => {
     for (let k = 0; k < 4; k++) {
       const a = k * 1.57 + px * 0.2 + 0.6;
@@ -1982,8 +1986,11 @@ export function buildGrimthreshDen(world) {
       if (!cellOpen(lx, lz)) continue;
       const x = OX + lx + 0.5;
       const z = OZ + lz + 0.5;
-      if (k === 1) put(perches[h % 2], x, sample(x, z), z, a, 1);
-      else if (k === 3) {
+      if (k === 1) {
+        const y = sample(x, z);
+        const g = add(perches[h % 2], x, y, z, a, 1);
+        perchSight.push({ g, line: [[x, y + 5, z], [x, y + 7.8, z], [x, y + 9.6, z]] });
+      } else if (k === 3) {
         put(candles[h % 3], x, sample(x, z), z, a, 1.2);
         lamp(x, FLOOR + 1.6, z, 0xffb050, 5, 0.65, false);
       } else put(stooks[k % 2], x, sample(x, z), z, a, 1);
@@ -2512,6 +2519,12 @@ export function buildGrimthreshDen(world) {
       // while the camera is on its far side (as in the Drowned Fen).
       if (exitGate && game?.camera) exitGate.visible = game.camera.position.z < gateZ - 0.6;
       if (at) for (const a of archGroups) a.visible = Math.hypot(a.position.x - at.x, a.position.z - at.z) > 9;
+      if (at && game?.camera) {
+        for (const { g } of perchSight) g.visible = true;
+        stepAside(perchSight, game.camera.position, at, 2.4);
+        // And one that stands between the camera and the hunter further off.
+        stepAside(archSight, game.camera.position, at, 3.6);
+      }
       shaftMat.uniforms.uTime.value += dt;
       const T = worldSeconds();
       // The candlelight wavers on World 1's clock, the same for everyone.

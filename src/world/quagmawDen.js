@@ -5,6 +5,7 @@ import { TILE } from '../engine/materials.js';
 import { VoxelModel, hash3, jitter } from '../engine/voxel.js';
 import { buildTerrainMeshes } from './terrain.js';
 import { placeRuneGate } from './runeGate.js';
+import { archLine, nearSight, stepAside } from './denSight.js';
 import { markGateDressing } from './gateClearing.js';
 import { bundle } from './models.js';
 import { noise, vnoise, segDist } from './volcanoDen.js';
@@ -1178,6 +1179,7 @@ export function buildQuagmawDen(world) {
   // Arches of bog-oak root stand over the walk at its bends (spaced out so the follow camera is seldom behind one).
   const arches = [buildRootArch(1), buildRootArch(2)];
   const archGroups = [];
+  const archSight = [];
   for (const k of [1, 3, 5, 7]) {
     const [ax, az] = V.path[k];
     const [bx, bz] = V.path[k + 1];
@@ -1185,9 +1187,10 @@ export function buildQuagmawDen(world) {
     const lz = az + (bz - az) * 0.5;
     if (V.hollows.some(([px, pz, pr]) => Math.hypot(lx - px, lz - pz) < pr + 1)) continue;
     const along = Math.atan2(bx - ax, bz - az);
-    const g = add(arches[archGroups.length % 2], OX + lx, FLOOR - 0.4, OZ + lz, along + Math.PI / 2, 1);
+    const g = add(arches[archGroups.length % 2], OX + lx, FLOOR - 0.4, OZ + lz, along, 1);
     g.name = 'quagmaw-root-arch';
     archGroups.push(g);
+    archSight.push({ g, line: archLine(g) });
     const nx = Math.cos(along);
     const nz = -Math.sin(along);
     for (const sd of [-1, 1]) world.circle(OX + lx + nx * sd * 5.4, OZ + lz + nz * sd * 5.4, 0.9);
@@ -1279,12 +1282,23 @@ export function buildQuagmawDen(world) {
   /* ------------------------------ the great cavern ------------------------------ */
   // Roots vault the cavern from its rim, under the peat roof.
   const ribs = [buildVaultRoot(1), buildVaultRoot(2)];
+  const vaultRibs = [];
   for (let k = 0; k < 10; k++) {
     const a = (k / 10) * Math.PI * 2 + 0.3;
     // Not across the mouth of the fen (south).
     if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a)) - Math.PI / 2) < 0.45) continue;
     const rr = V.hall.r + 1.5;
-    put(ribs[k % 2], V.hall.x + Math.cos(a) * rr, FLOOR - 0.5, V.hall.z + Math.sin(a) * rr, -a + Math.PI, 1);
+    const foot = [V.hall.x + Math.cos(a) * rr, FLOOR - 0.5, V.hall.z + Math.sin(a) * rr];
+    const rib = add(ribs[k % 2], ...foot, -a + Math.PI, 1);
+    // Points along its curve (see `buildVaultRoot`), for `update` to tell when it stands in the camera's way.
+    const line = [];
+    for (let j = 0; j <= 12; j++) {
+      const t = j / 12;
+      const out = 1 * (1 - t) * (1 - t) + 2 * t * (1 - t) * (2 + ((k % 2) + 1) * 0.75) + t * t * 24;
+      const up = 2 * t * (1 - t) * 18.8 + t * t * 17.75;
+      line.push([foot[0] - Math.cos(a) * out, foot[1] + up, foot[2] - Math.sin(a) * out]);
+    }
+    vaultRibs.push({ rib, line });
   }
   // The great roots that come down to the water, foxfire round their feet.
   const columns = [buildRootColumn(1), buildRootColumn(2)];
@@ -1886,6 +1900,11 @@ export function buildQuagmawDen(world) {
       // while the camera is on its far side, as the root arches do.
       if (exitGate && game?.camera) exitGate.visible = game.camera.position.z < gateZ - 0.6;
       if (at) for (const a of archGroups) a.visible = Math.hypot(a.position.x - at.x, a.position.z - at.z) > 9;
+      if (at && game?.camera) {
+        // So does an arch, or a rib of the vault, that stands between the camera and the hunter.
+        stepAside(archSight, game.camera.position, at, 3.6);
+        for (const v of vaultRibs) v.rib.visible = !v.line.some((p) => nearSight(p, game.camera.position, at, 3.4));
+      }
       const T = worldSeconds();
       // The water and the mist move on World 1's clock, so every hunter sees the same swell and the same drift.
       waterMat.uniforms.uTime.value = T % 4096;

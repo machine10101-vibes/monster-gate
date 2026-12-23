@@ -117,3 +117,21 @@ test('round 2: the banks, the water and the light are dressed without telling th
   // The water's shader still only raises what cannot be negative.
   for (const m of den.matchAll(/pow\(([^;]*?),\s*[\d.]+\)/g)) assert.match(m[1], /^(max|clamp)\(/, `pow base guarded: ${m[0]}`);
 });
+
+test('what stands over a den steps aside only while it is in the camera\'s way', async () => {
+  const { archLine, nearSight, stepAside } = await import('../src/world/denSight.js');
+  const at = { x: 0, y: 2, z: 0 };
+  const cam = { x: 0, y: 14, z: 12 };
+  assert.ok(nearSight([1, 8, 6], cam, at, 3.4), 'between the two');
+  assert.ok(nearSight([2, 14, 13], cam, at, 3.4), 'right by the camera');
+  assert.ok(!nearSight([0, 3, -8], cam, at, 3.4), 'beyond the hunter');
+  assert.ok(!nearSight([9, 10, 6], cam, at, 3.4), 'off to the side');
+  // The far arch over the way goes, the one ahead of the hunter stays.
+  const arch = (z) => {
+    const g = { position: { x: 0, y: 1.7, z }, rotation: { y: 0 }, visible: true, children: [{ geometry: { boundingBox: { min: { x: -6, y: 0 }, max: { x: 6, y: 9 } } } }] };
+    return { g, line: archLine(g) };
+  };
+  const list = [arch(5), arch(-12)];
+  stepAside(list, cam, at, 3.6);
+  assert.deepEqual(list.map((a) => a.g.visible), [false, true]);
+});
