@@ -988,7 +988,7 @@ export function buildSkyrendDen(world) {
         col += vec3(0.55, 0.7, 1.0) * uFlash * smoothstep(0.45, 0.85, c) * 1.6;
         col += vec3(0.05, 0.08, 0.14) * (1.0 - max(up, 0.0));
         // Under the cloud deck a pale band of far weather lies along the horizon, torn by curtains of rain.
-        float band = exp(-pow((up - 0.03) / 0.11, 2.0));
+        float bandAt = (up - 0.03) / 0.11; float band = exp(-bandAt * bandAt);
         float curtain = 0.55 + 0.45 * n(vec2(atan(vDir.z, vDir.x) * 9.0 + t * 0.6, up * 3.0));
         col = mix(col, vec3(0.56, 0.63, 0.74) * curtain, band * 0.7);
         col += vec3(0.55, 0.7, 1.0) * uFlash * band * 0.5;
