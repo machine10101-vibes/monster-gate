@@ -8,3 +8,5 @@ Player-lit fire on art/hunter-tinderbox-flames. Keep the existing camp and train
 - 00:19 PT, iteration 2. Caller review found static camps also use buildCampfire(). Retained the original function and gave the hunter effect its own entry point. Covered both interfaces and fire cleanup in tests.
 
 For future shared model changes, check all consumers before replacing a return type.
+
+- 00:27 PT, iteration 3. PR #802 published as 6df1f91. World 1 failed 1 of 2593 tests on “every GLSL pow() base is guarded against negative values” at campfireFx.js line 68. Replaced cubic pow with clamped multiplication. The shader rendered with the same appearance. All 14 guard, fire and gathering tests, build and two-client smoke passed on retry.
