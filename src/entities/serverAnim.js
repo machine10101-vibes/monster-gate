@@ -85,6 +85,13 @@ export function serverAnimState(type, state) {
   if (type === 'herdmaster' || type === 'furnacewarden') return s === 'windup' ? 'windO' : s === 'attack' ? 'strikeO' : s;
   if (type === 'cyclopsking') return s === 'windup' ? 'clubfallwind' : s === 'attack' ? 'clubfall' : s;
   if (type === 'magmalord') return s === 'windup' ? 'maulfallwind' : s === 'attack' ? 'maulfall' : s;
+  // Hellmaw and the Tomb of Riddles: the Ravager and the Jackal hew across, the Chain-Warden chops overhead, and the
+  // Hellcaller, the Embalmer and the Sun-Vizier mark a line and throw down it. The bosses' own states come from the server.
+  if (type === 'hellbrute' || type === 'tombjackal') return s === 'windup' ? 'windS' : s === 'attack' ? 'strikeS' : s;
+  if (type === 'hellcaller' || type === 'embalmer' || type === 'sunvizier') return s === 'windup' ? 'windP' : s === 'attack' ? 'strikeP' : s;
+  if (type === 'chainwarden') return s === 'windup' ? 'windO' : s === 'attack' ? 'strikeO' : s;
+  if (type === 'pittyrant') return s === 'windup' ? 'hellcleavewind' : s === 'attack' ? 'hellcleave' : s;
+  if (type === 'greatsphinx') return s === 'windup' ? 'pawfallwind' : s === 'attack' ? 'pawfall' : s;
   // The Drowned Grotto: Grandiose rears and bites from the water.
   if (type === 'grandiose') return s === 'windup' ? 'bitewind' : s === 'attack' ? 'bite' : s === 'chase' ? 'swim' : s;
   // The deep woods: the Grizzly Bear rears up on its hind legs and brings a paw down.

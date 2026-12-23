@@ -12,7 +12,9 @@ import { EMBER, IRON_BOLT } from '../data/blackRock.js';
 import { buildDarkDwarfAxe, buildDarkDwarfBolt, buildSlagmaster } from './darkDwarfModel.js';
 import { HURLED_ROCK, OGRE } from '../data/cyclopsKing.js';
 import { EMBER_BOLT, MAGMA } from '../data/magmaLord.js';
-import { buildCinderThrall, buildCyclopsBrute, buildCyclopsHurler, buildEmberCaster, buildFlamecaller, buildFurnaceWarden, buildHerdmaster, buildStoneSeer } from './giantModel.js';
+import { HELL, HELL_BOLT } from '../data/pitTyrant.js';
+import { SUN, TOMB_BOLT } from '../data/greatSphinx.js';
+import { buildChainWarden, buildCinderThrall, buildCyclopsBrute, buildCyclopsHurler, buildEmbalmer, buildEmberCaster, buildFlamecaller, buildFurnaceWarden, buildHellcaller, buildHerdmaster, buildRavager, buildStoneSeer, buildSunVizier, buildTombJackal } from './giantModel.js';
 import { monsterDice, monsterEvents } from './monsterDice.js';
 
 /**
@@ -39,7 +41,9 @@ import { monsterDice, monsterEvents } from './monsterDice.js';
  * The giants of the Titan's Fold and the cinderkin of the Emberdeep fight on it too (src/entities/giantModel.js):
  * the One-Eyed Brute and the Cinder Thrall as corsairs, Brakk the Herdmaster and Skorr the Furnace Warden as the
  * First Mate, and the One-Eyed Hurler, Mogra the Stone-Seer, the Ember Caster and Ashara the Flamecaller as gunners
- * whose shot is a boulder or a bolt of fire thrown from the left hand.
+ * whose shot is a boulder or a bolt of fire thrown from the left hand. So do the demons of Hellmaw and the dead guard of
+ * the Tomb of Riddles: the Ravager and the Tomb Jackal as corsairs, Krazhul the Chain-Warden as the First Mate, and the
+ * Hellcaller, the Embalmer and Horemkhu the Sun-Vizier as gunners.
  *
  * Solo, `think` runs them. On World 1 the server runs them and sends `windup` and `attack`, which
  * src/entities/serverAnim.js turns into one of the attacks above; `serverState` then shows the stroke.
@@ -49,9 +53,9 @@ const GHOST = [0x6aff9a, 0xb8ffd0, 0x3ad87a];
 const DEEP = [0x6ae8ff, 0xb8f4ff, 0x3ab8d8];
 const BONES = [0xd9cfb4, 0xe6dcc2, 0xa09474, 0x6aff9a];
 
-export const TYPES = new Set(['pirate', 'cursedpirate', 'corsair', 'drownedpirate', 'gunner', 'firstmate', 'darkelfblade', 'darkelfhexer', 'shadowguard', 'darkdwarfaxe', 'darkdwarfbolt', 'slagmaster', 'cyclopsbrute', 'cyclopshurler', 'herdmaster', 'stoneseer', 'cinderthrall', 'embercaster', 'furnacewarden', 'flamecaller']);
-/** Those who stand off and shoot down a marked line: the gunner's pistol, the hexer's bolt of shadow, the arbalest's crossbow, a giant's boulder, a cinderkin's fire. */
-const SHOOTERS = new Set(['gunner', 'darkelfhexer', 'darkdwarfbolt', 'cyclopshurler', 'stoneseer', 'embercaster', 'flamecaller']);
+export const TYPES = new Set(['pirate', 'cursedpirate', 'corsair', 'drownedpirate', 'gunner', 'firstmate', 'darkelfblade', 'darkelfhexer', 'shadowguard', 'darkdwarfaxe', 'darkdwarfbolt', 'slagmaster', 'cyclopsbrute', 'cyclopshurler', 'herdmaster', 'stoneseer', 'cinderthrall', 'embercaster', 'furnacewarden', 'flamecaller', 'hellbrute', 'hellcaller', 'chainwarden', 'tombjackal', 'embalmer', 'sunvizier']);
+/** Those who stand off and shoot down a marked line: the gunner's pistol, the hexer's bolt of shadow, the arbalest's crossbow, a giant's boulder, a cinderkin's fire, a demon's burning skull, the tomb's scarabs and its noon. */
+const SHOOTERS = new Set(['gunner', 'darkelfhexer', 'darkdwarfbolt', 'cyclopshurler', 'stoneseer', 'embercaster', 'flamecaller', 'hellcaller', 'embalmer', 'sunvizier']);
 /** The dark elves: their steel leaves violet light, not gold. */
 const ELVES = new Set(['darkelfblade', 'darkelfhexer', 'shadowguard']);
 /** The dark dwarfs: their iron leaves the light of the forge. */
@@ -60,12 +64,16 @@ const DWARFS = new Set(['darkdwarfaxe', 'darkdwarfbolt', 'slagmaster']);
 const GIANTS = new Set(['cyclopsbrute', 'cyclopshurler', 'herdmaster', 'stoneseer']);
 /** The cinderkin: everything they swing trails fire. */
 const CINDERKIN = new Set(['cinderthrall', 'embercaster', 'furnacewarden', 'flamecaller']);
-const arcTint = (m, color) => (ELVES.has(m.type) ? { color: NOCT.violet, hot: NOCT.violetHi } : DWARFS.has(m.type) ? { color: EMBER.fire, hot: EMBER.fireHi } : GIANTS.has(m.type) ? { color: OGRE.dust, hot: OGRE.rockHi } : CINDERKIN.has(m.type) ? { color: MAGMA.fire, hot: MAGMA.fireHi } : { color, hot: 0xffffff });
+/** The demons of Hellmaw and the dead guard of the Tomb of Riddles: blood-red fire, and gold. */
+const DEMONS = new Set(['hellbrute', 'hellcaller', 'chainwarden']);
+const ENTOMBED = new Set(['tombjackal', 'embalmer', 'sunvizier']);
+const arcTint = (m, color) => (DEMONS.has(m.type) ? { color: HELL.fire, hot: HELL.white } : ENTOMBED.has(m.type) ? { color: SUN.gold, hot: SUN.white } : ELVES.has(m.type) ? { color: NOCT.violet, hot: NOCT.violetHi } : DWARFS.has(m.type) ? { color: EMBER.fire, hot: EMBER.fireHi } : GIANTS.has(m.type) ? { color: OGRE.dust, hot: OGRE.rockHi } : CINDERKIN.has(m.type) ? { color: MAGMA.fire, hot: MAGMA.fireHi } : { color, hot: 0xffffff });
 /** What each shooter throws, and the line it marks first. */
 const SHOT = {
   darkelfhexer: ['hexbolt', HEX_BOLT], darkdwarfbolt: ['ironbolt', IRON_BOLT],
   cyclopshurler: ['hurledrock', HURLED_ROCK], stoneseer: ['seeingstone', HURLED_ROCK],
   embercaster: ['emberbolt', EMBER_BOLT], flamecaller: ['sunbolt', EMBER_BOLT],
+  hellcaller: ['skullbolt', HELL_BOLT], embalmer: ['scarabbolt', TOMB_BOLT], sunvizier: ['noonlance', TOMB_BOLT],
 };
 
 export const DEFS = {
@@ -90,6 +98,13 @@ export const DEFS = {
   embercaster: { name: 'Ember Caster', hp: 600, radius: 0.95, speed: 3.0, dmg: 11, gold: [175, 240], aggro: 17, build: buildEmberCaster },
   furnacewarden: { name: 'Skorr, the Furnace Warden', hp: 2600, radius: 1.55, speed: 3.3, dmg: 14, gold: [700, 940], aggro: 18, build: buildFurnaceWarden },
   flamecaller: { name: 'Ashara, the Flamecaller', hp: 2800, radius: 1.2, speed: 3.0, dmg: 14, gold: [740, 980], aggro: 19, build: buildFlamecaller },
+  // The demons of Hellmaw and the dead guard of the Tomb of Riddles (level 97 and up).
+  hellbrute: { name: 'Hellmaw Ravager', hp: 900, radius: 1.2, speed: 3.5, dmg: 11, gold: [190, 260], aggro: 16, build: buildRavager },
+  hellcaller: { name: 'Hellcaller', hp: 700, radius: 1, speed: 3.0, dmg: 12, gold: [200, 275], aggro: 17, build: buildHellcaller },
+  chainwarden: { name: 'Krazhul, the Chain-Warden', hp: 3200, radius: 1.6, speed: 3.4, dmg: 15, gold: [820, 1100], aggro: 19, build: buildChainWarden },
+  tombjackal: { name: 'Tomb Jackal', hp: 840, radius: 1, speed: 3.9, dmg: 11, gold: [180, 250], aggro: 16, build: buildTombJackal },
+  embalmer: { name: 'The Embalmer', hp: 650, radius: 0.95, speed: 3.0, dmg: 12, gold: [190, 260], aggro: 17, build: buildEmbalmer },
+  sunvizier: { name: 'Horemkhu, the Sun-Vizier', hp: 3000, radius: 1.25, speed: 3.1, dmg: 15, gold: [780, 1040], aggro: 19, build: buildSunVizier },
 };
 
 export const FX = {
@@ -144,6 +159,14 @@ FX.cinderthrall = { ...FX.pirate, ...FIRE_FX, burst: [MAGMA.crust, MAGMA.crustHi
 FX.embercaster = { ...FX.pirate, ...FIRE_FX, burst: [MAGMA.crust, MAGMA.fire, MAGMA.fireHi], death: [MAGMA.crustDeep, MAGMA.fire, MAGMA.fireHi, MAGMA.white], plateY: 4.25, heavy: true };
 FX.furnacewarden = { ...FX.pirate, ...FIRE_FX, burst: [MAGMA.crust, 0x54565e, MAGMA.fire], death: [MAGMA.crustDeep, 0x54565e, MAGMA.fire, MAGMA.fireHi], plateY: 6.4, heavy: true };
 FX.flamecaller = { ...FX.pirate, ...FIRE_FX, burst: [MAGMA.ash, MAGMA.fire, MAGMA.white], death: [MAGMA.ash, MAGMA.fire, MAGMA.fireHi, MAGMA.white], plateY: 6.0, heavy: true };
+const HELL_FX = { spark: [HELL.white, HELL.fire, 0xffffff], tele: HELL.fire, heavy: true };
+FX.hellbrute = { ...FX.pirate, ...HELL_FX, burst: [HELL.hide, HELL.hideHi, HELL.fire], death: [HELL.hideDeep, HELL.hide, HELL.iron, HELL.fireHi], plateY: 5.1 };
+FX.hellcaller = { ...FX.pirate, ...HELL_FX, burst: [HELL.hide, HELL.bone, HELL.fire], death: [HELL.hideDeep, HELL.bone, HELL.fire, HELL.fireHi], plateY: 4.9 };
+FX.chainwarden = { ...FX.pirate, ...HELL_FX, burst: [HELL.hide, HELL.ironHi, HELL.fire], death: [HELL.hideDeep, HELL.ironHi, HELL.fire, HELL.fireHi], plateY: 7.2 };
+const TOMB_FX = { spark: [SUN.white, SUN.sun, 0xffffff], tele: SUN.sun, heavy: true };
+FX.tombjackal = { ...FX.pirate, ...TOMB_FX, burst: [SUN.jackal, SUN.gold, SUN.linen], death: [SUN.jackal, SUN.gold, SUN.lapis, SUN.linen], plateY: 4.9 };
+FX.embalmer = { ...FX.pirate, ...TOMB_FX, burst: [SUN.linen, SUN.linenDeep, SUN.gold], death: [SUN.linenDeep, SUN.linen, SUN.gold, SUN.sand], plateY: 4.2 };
+FX.sunvizier = { ...FX.pirate, ...TOMB_FX, burst: [SUN.linen, SUN.gold, SUN.lapis], death: [SUN.linen, SUN.gold, SUN.lapis, SUN.sunHi], plateY: 7.4 };
 FX.drownedpirate = {
   ...FX.cursedpirate,
   spark: [0xd0f6ff, 0x6ae8ff, 0xffffff],
@@ -466,8 +489,9 @@ function firePistol(m, ax, ay, az, looksOnly) {
   const quarrel = m.type === 'darkdwarfbolt';
   const rock = GIANTS.has(m.type);
   const fire = CINDERKIN.has(m.type);
-  // The hexer's bolt leaves the knot of shadow in its hand; a giant's boulder and a cinderkin's fire leave theirs.
-  if (gun && (hex || rock || fire)) gun.getWorldPosition(at);
+  const tint = DEMONS.has(m.type) ? HELL : ENTOMBED.has(m.type) ? SUN : null;
+  // The hexer's bolt leaves the knot of shadow in its hand; a giant's boulder, a cinderkin's fire and the rest leave theirs.
+  if (gun && (hex || rock || fire || tint)) gun.getWorldPosition(at);
   const dist = Math.hypot(ax - m.x, az - m.z);
   const T = looksOnly ? Math.max(0.12, felBoltMs(dist) / 1000 - (m.t || 0)) : Math.max(0.12, dist / FEL_BOLT.speed);
   const life = looksOnly ? T : T + (FEL_BOLT.carry + 2) / FEL_BOLT.speed;
@@ -492,6 +516,15 @@ function firePistol(m, ax, ay, az, looksOnly) {
     g.fx.burst(at.x, at.y, at.z, [MAGMA.white, MAGMA.fireHi, MAGMA.fire, MAGMA.fireDeep], 12, 5, 0.09, 0.3, -1, 0.6);
     g.audio.tone(210, 0.3, 'sawtooth', 0.11, -120);
     g.audio.tone(60, 0.25, 'triangle', 0.08, 30);
+    return;
+  }
+  if (tint) {
+    // A demon's skull goes screaming; the tomb's scarabs whirr, and its noon rings like struck glass.
+    const demon = tint === HELL;
+    g.vfx?.flash?.(at.x, at.y, at.z, demon ? HELL.fire : SUN.sun, m.type === 'sunvizier' ? 3.2 : 2.4, 0.16);
+    g.fx.burst(at.x, at.y, at.z, demon ? [HELL.white, HELL.fireHi, HELL.fire, HELL.fireDeep] : [SUN.white, SUN.sunHi, SUN.gold, SUN.lapis], 12, 5, 0.09, 0.3, -1, 0.6);
+    g.audio.tone(demon ? 260 : 680, 0.3, demon ? 'sawtooth' : 'triangle', 0.1, demon ? -170 : 240);
+    g.audio.tone(demon ? 54 : 340, 0.25, 'triangle', 0.08, 30);
     return;
   }
   if (quarrel) {
@@ -982,6 +1015,8 @@ export function animate(m, dt, ctx) {
     // A pirate's windup shows warm; a dark elf's shows violet; a dark dwarf's the orange of the forge.
     const k = 0.17 + Math.sin(t * 30) * 0.06;
     if (ELVES.has(m.type)) m.model.mat.emissive.setRGB(k * 0.62, k * 0.2, k);
+    else if (DEMONS.has(m.type)) m.model.mat.emissive.setRGB(k * 0.72, k * 0.08, k * 0.1);
+    else if (ENTOMBED.has(m.type)) m.model.mat.emissive.setRGB(k * 0.56, k * 0.4, k * 0.09);
     else if (DWARFS.has(m.type) || CINDERKIN.has(m.type)) m.model.mat.emissive.setRGB(k * 1.1, k * 0.42, 0.0);
     else if (m.type === 'stoneseer') m.model.mat.emissive.setRGB(k, k * 0.7, 0.05);
     else m.model.mat.emissive.setRGB(k, 0.1, 0.0);
