@@ -388,7 +388,7 @@ export function haloField(halos, time, name = 'halos') {
         gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `
       varying vec2 vUv; varying vec3 vC;
-      void main(){ float d = length(vUv); if (d > 1.0) discard; float a = pow(1.0 - d, 2.2); gl_FragColor = vec4(vC * a, 1.0);
+      void main(){ float d = length(vUv); if (d > 1.0) discard; float a = pow(max(1.0 - d, 0.0), 2.2); gl_FragColor = vec4(vC * a, 1.0);
         #include <colorspace_fragment>
       }`,
   });
