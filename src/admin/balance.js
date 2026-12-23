@@ -159,7 +159,7 @@ const GEAR_LABEL = {
   reqSmith: 'Smithing level',
 };
 /** The picker's group names for each kind of bag good a recipe may use. */
-const GOOD_GROUP = { bar: 'Bars', ore: 'Ores', log: 'Logs', part: 'Fletching parts', essence: 'Essences', bones: 'Bones' };
+const GOOD_GROUP = { bar: 'Bars', ore: 'Ores', log: 'Logs', part: 'Fletching parts', textile: 'Wool, cloth and fur', essence: 'Essences', bones: 'Bones' };
 const REQ_SHORT = { reqAttack: 'Att', reqLevel: 'Str', reqDefense: 'Def', reqAgility: 'Agi', reqSpirit: 'Spi' };
 
 /** A box's label: gear stats with their unit, requirements as "<Stat> level", monsters as they are. */

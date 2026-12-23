@@ -22,7 +22,8 @@ import { METALS } from '../src/data/metals.js';
 import { arrowXp } from '../src/data/fletching.js';
 import { ENCHANTS, applyXp, essenceCost } from '../src/data/enchanting.js';
 import { disenchantRange, disenchantXp, DISENCHANT_MS } from '../src/data/disenchant.js';
-import { ARROWS_PER_STEP, FLETCH_STEP_MS } from '../src/systems/craftWork.js';
+import { SHEEP_LIST, WOOL_PER_CLOTH, shearChance, shearSwingTime, spinXp, weaveXp } from '../src/data/weaving.js';
+import { ARROWS_PER_STEP, FLETCH_STEP_MS, SPIN_STEP_MS, WEAVE_STEP_MS } from '../src/systems/craftWork.js';
 import { SMITHING_UNIT_MS } from '../src/ui/smithingQueue.js';
 import { NODE_RESPAWN } from '../server/content.js';
 import { CARVING_XP, PACE_GROWTH, ROLL_STAMINA, buryXp, killXp, rollXp } from '../src/data/skillXp.js';
@@ -56,6 +57,12 @@ const SMITH_S = SMITHING_UNIT_MS / 1000;
 const CARVE_S = 1.8;
 const FLETCH_S = FLETCH_STEP_MS / 1000;
 
+/** One skein spun and one bolt woven at the Weaving menu (src/ui/weaving.js SPIN_STEP_MS, WEAVE_STEP_MS). */
+const SPIN_S = SPIN_STEP_MS / 1000;
+const WEAVE_S = WEAVE_STEP_MS / 1000;
+/** Sheep in a flock: a shorn one waits out its fleece while the others are worked, like rocks in a seam. */
+export const FLOCK_SHEEP = 7;
+
 const withBank = (s) => s + BANK_TRIP_S / BAG_RUN;
 const rockOf = (ore) => Object.values(ROCKS).find((r) => r.ore === ore);
 
@@ -65,6 +72,7 @@ function mineS(rock, level) {
   const swing = mineSwingTime() / mineChance(rock.base, level) + MOVE_S;
   return withBank(Math.max(swing, (rock.respawn || 12) / SEAM_ROCKS));
 }
+const shearS = (sheep, level) => withBank(Math.max(shearSwingTime(level) / shearChance(sheep, level) + MOVE_S, sheep.respawn / FLOCK_SHEEP));
 const chopS = (tree, level) => withBank(chopSwingTime(level) / chopChance(tree, level) + MOVE_S);
 /**
  * A catch: the casts until one bites (a rod also spends a cast and a strike, about a second each), then the spot is
@@ -123,6 +131,14 @@ export const SKILLS = {
     const s = ore + SMITH_S + chopS(TREE_LIST[0], L) + active;
     return ore && { key: m.id, how: `${m.name} arrows`, s, active, xp: CARVING_XP + HEADS_PER_BAR * xpOf(m.id, arrowXp(m)), unlock: m.smith };
   }).filter(Boolean),
+  // Shear the fleeces a bolt takes, spin them and weave the bolt: the whole chain pays Weaving. Furs and tailoring are
+  // extra on top (their pelts are hunted), so the cloth is what the pace is set by.
+  weaving: (L, xpOf) => SHEEP_LIST.filter((s) => s.level <= L).map((s) => {
+    const active = WOOL_PER_CLOTH * SPIN_S + WEAVE_S;
+    const xp = xpOf(s.id, s.xp);
+    const of = { ...s, xp };
+    return { key: s.id, how: `${s.word} cloth`, s: WOOL_PER_CLOTH * shearS(s, L) + active, active, xp: WOOL_PER_CLOTH * (xp + spinXp(of)) + weaveXp(of), unlock: s.level };
+  }),
   // Forge gear of the enchantment's level, disenchant it for essence, bind the best enchantment learned.
   enchanting: (L) => {
     const e = ENCHANTS.filter((x) => x.level <= L).sort((a, b) => b.level - a.level)[0];

@@ -7125,6 +7125,9 @@ body.voyaging #world-chat { display: none !important; }
 .en-name { display: flex; flex-direction: column; line-height: 1.15; }
 .en-name b { font-size: 14px; }
 .en-name small { font-size: 12px; color: #a99f8c; }
+.wv-swatch { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 6px; background: #0e0b11; overflow: hidden; }
+.wv-swatch canvas { width: 100%; height: 100%; display: block; }
+.en-row.locked .wv-swatch canvas { filter: grayscale(.85) brightness(.6); }
 .en-swatch { flex: 0 0 auto; width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, var(--en) 45%, #000 120%); box-shadow: 0 0 8px var(--en); animation: en-pulse 1.8s ease-in-out infinite; }
 @keyframes en-pulse { 0%, 100% { box-shadow: 0 0 4px var(--en); } 50% { box-shadow: 0 0 12px var(--en); } }
 .en-essence { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }

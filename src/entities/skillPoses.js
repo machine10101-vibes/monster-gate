@@ -1453,6 +1453,10 @@ for (let g = 1; g <= 5; g++) SKILL_POSES[`disenchant${g}`] = SKILL_POSES.disench
  *         feather along it and presses it home.
  * string: weight on the back foot with the bow's lower limb braced, the left hand low on the grip; the right hand bends
  *         the top limb down, slips the string loop into its nock and lets the bow spring back.
+ * spin:   the left hand holds the fleece high, the right draws the thread down from it and flicks the spindle round.
+ * weave:  a hand loom held against the chest in the left; the right sends the shuttle across, brings it back and beats
+ *         the row down.
+ * sew:    the piece gathered in the left hand; the right puts the needle in and draws the thread out wide.
  */
 const CARVE_BASE = { crouch: 0.05, legL: -0.18, legR: 0.14, lean: 0.15, head: 0.5, headYaw: -0.1, yaw: 0.1, tilt: 0, armL: -1.0, eL: 0.9, armLz: 0.35, armR: -0.8, eR: 1.4, armRz: -0.4 };
 SKILL_POSES.carve = {
@@ -1485,6 +1489,41 @@ SKILL_POSES.string = {
     [0.52, { crouch: 0.18, lean: 0.28, armR: -1.0, eR: 1.0, armRz: -0.42, head: 0.5 }],
     [0.62, { crouch: 0.06, lean: 0.12, armR: -1.42, eR: 0.42, head: 0.35, tilt: 0.01 }],
     [1, STRING_BASE],
+  ],
+};
+
+const SPIN_BASE = { crouch: 0.02, legL: -0.12, legR: 0.12, lean: 0.04, head: 0.3, headYaw: 0.06, yaw: 0.06, tilt: 0, armL: -1.75, eL: 0.95, armLz: 0.3, armR: -1.2, eR: 1.25, armRz: -0.3 };
+SKILL_POSES.spin = {
+  cycle: 1.3,
+  keys: [
+    [0, SPIN_BASE],
+    [0.2, { armR: -1.35, eR: 1.4, armRz: -0.26, head: 0.24 }],
+    [0.55, { armR: -0.72, eR: 0.85, armRz: -0.22, armL: -1.86, head: 0.46, tilt: 0.03 }],
+    [0.68, { armR: -0.7, eR: 0.95, armRz: -0.36, head: 0.46 }],
+    [1, SPIN_BASE],
+  ],
+};
+const WEAVE_BASE = { crouch: 0.04, legL: -0.16, legR: 0.14, lean: 0.1, head: 0.42, headYaw: 0, yaw: 0, tilt: 0, armL: -1.05, eL: 1.15, armLz: 0.3, armR: -1.1, eR: 1.0, armRz: -0.55 };
+SKILL_POSES.weave = {
+  cycle: 1.5,
+  keys: [
+    [0, WEAVE_BASE],
+    [0.28, { armR: -1.15, eR: 1.25, armRz: 0.12, yaw: 0.08, headYaw: 0.14 }],
+    [0.55, { armR: -1.1, eR: 1.0, armRz: -0.55, yaw: -0.05, headYaw: -0.08 }],
+    [0.68, { armR: -1.4, eR: 1.1, armRz: -0.2, lean: 0.06 }],
+    [0.78, { armR: -1.0, eR: 1.25, armRz: -0.2, lean: 0.16, head: 0.5 }],
+    [1, WEAVE_BASE],
+  ],
+};
+const SEW_BASE = { crouch: 0.03, legL: -0.14, legR: 0.12, lean: 0.1, head: 0.5, headYaw: 0.04, yaw: 0.02, tilt: 0, armL: -1.12, eL: 1.3, armLz: 0.4, armR: -1.15, eR: 1.45, armRz: -0.2 };
+SKILL_POSES.sew = {
+  cycle: 1.2,
+  keys: [
+    [0, SEW_BASE],
+    [0.25, { armR: -1.05, eR: 1.6, armRz: -0.08, head: 0.56 }],
+    [0.62, { armR: -1.35, eR: 0.7, armRz: -0.85, headYaw: -0.14, yaw: -0.06, tilt: -0.02 }],
+    [0.76, { armR: -1.3, eR: 0.85, armRz: -0.75, headYaw: -0.08 }],
+    [1, SEW_BASE],
   ],
 };
 

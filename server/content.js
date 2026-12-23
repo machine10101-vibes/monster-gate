@@ -13,6 +13,8 @@ import { cleanZone, cleanLook } from './protocol.js';
 import { gearById } from '../src/data/catalog.js';
 import { normalizePvpLog } from '../src/data/pvpLog.js';
 import { FISH, ROCKS, TREES } from '../src/data/gathering.js';
+import { SHEEP, fleeceId } from '../src/data/weaving.js';
+import { SHEEP_SPOTS } from '../src/data/sheep.js';
 import { FISHING_CHARTER, CHARTER_FISH_SPOTS, inFishingCharter } from '../src/data/fishingCharter.js';
 import { TOWN_RETURN } from '../src/data/portals.js';
 import { SPECIAL_ORE_SITES } from '../src/data/specialOres.js';
@@ -624,6 +626,11 @@ function groveTrees() {
   return out;
 }
 
+/** Every sheep of the open world (src/data/sheep.js): shorn by one hunter, it is shorn for all until its fleece is back. */
+function sheepNodes() {
+  return SHEEP_SPOTS.map((s) => node(s.id, 'shear', s.type, s.x, s.z, s.y, zoneAt(s.x, s.z), SHEEP[s.type].respawn));
+}
+
 function fishSpots() {
   const lake = [
     { kind: 'net', type: 'shrimp', x: 56.6, z: 98.6 },
@@ -689,6 +696,10 @@ export function resourceNode(row) {
     if (!TREES[row.type]?.log) return null;
     return { ...node(row.id, 'chop', row.type, row.x, row.z, row.y ?? 3, zone, NODE_RESPAWN[row.type] ?? TREES[row.type].respawn), custom: true };
   }
+  if (row.kind === 'sheep') {
+    if (!SHEEP[row.type]) return null;
+    return { ...node(row.id, 'shear', row.type, row.x, row.z, row.y ?? 3, zone, SHEEP[row.type].respawn), custom: true };
+  }
   if (row.kind === 'fish') {
     const tool = row.tool === 'net' ? 'net' : row.tool === 'rod' ? 'rod' : '';
     const catches = (row.catches || []).filter((id) => FISH[id]?.tool === tool);
@@ -720,7 +731,7 @@ export function applyResourceEdits(base, edits) {
 }
 
 export function createNodes() {
-  return [...mineRocks(), ...groveTrees(), ...fishSpots()];
+  return [...mineRocks(), ...groveTrees(), ...fishSpots(), ...sheepNodes()];
 }
 
 /**
@@ -737,6 +748,10 @@ export function gatherYield(node, requestedType = null) {
   if (node.kind === 'chop') {
     const tree = TREES[node.type];
     return tree?.log ? { skill: 'woodcutting', id: tree.log, amount: 1, xp: Number(tree.xp) || 0 } : null;
+  }
+  if (node.kind === 'shear') {
+    const sheep = SHEEP[node.type];
+    return sheep ? { skill: 'weaving', id: fleeceId(sheep.id), amount: 1, xp: Number(sheep.xp) || 0 } : null;
   }
   if (node.kind === 'net' || node.kind === 'rod') {
     const fish = FISH[requestedType || node.type];

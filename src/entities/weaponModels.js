@@ -1295,6 +1295,34 @@ function carvingKnife() {
   return c.done();
 }
 
+/** Sheep shears: a sprung steel bow in the fist and two long blades lying one over the other, a little open. */
+function sheepShears() {
+  const c = ctx();
+  // The spring: one band of steel bent round at the heel.
+  for (let a = 0; a <= 24; a++) {
+    const t = Math.PI * (0.5 + (a / 24));
+    const x = Math.round(Math.sin(t + Math.PI / 2) * 5);
+    const z = Math.round(-4 + Math.cos(t + Math.PI / 2) * -5);
+    for (let y = -1; y <= 1; y++) c.set(a % 2 ? x : Math.max(-5, Math.min(5, x)), y, Math.min(0, z), 0x7d858e);
+  }
+  // Two arms wrapped in leather where the hand squeezes.
+  for (let z = -3; z < 15; z++) {
+    const spread = 5 - Math.round(Math.max(0, z) * 0.16);
+    for (const s of [-1, 1]) for (let y = -1; y <= 1; y++) for (let k = 0; k < 2; k++) c.set(s * (spread - k), y, z, z >= 1 && z < 12 ? (z % 3 ? 0x8a4a34 : 0x6a3426) : 0x9aa2ab);
+  }
+  // The blades: broad at the root, ground to a point, one above the other.
+  for (let z = 15; z < 40; z++) {
+    const u = (z - 15) / 25;
+    const wide = Math.max(1, Math.round(5 * (1 - u * u)));
+    const open = Math.round(3 * (1 - u) + 1);
+    for (const s of [-1, 1]) for (let k = 0; k < wide; k++) {
+      const x = s * (open - k);
+      c.set(x, s > 0 ? 0 : -1, z, k === wide - 1 ? 0xffffff : k === 0 ? 0x8f98a2 : 0xcfd7de);
+    }
+  }
+  return c.done();
+}
+
 function tinderbox() {
   const c = ctx();
   for (let z = 0; z < 12; z++)
@@ -1390,6 +1418,7 @@ const BUILDERS = {
   large_reel: () => heavyFishingReel(false),
   ocean_reel: () => heavyFishingReel(true),
   tinder: tinderbox,
+  shears: sheepShears,
   hammer: ironHammer,
   wand: ashWand,
   tome: fieldTome,

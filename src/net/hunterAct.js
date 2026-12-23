@@ -14,7 +14,7 @@ const STATE_SET = new Set(ACT_STATES);
 export const ZONE_LETTERS = ['t', 'h', 'r', 'f', 'b', 's'];
 const ZONES = new Set(ZONE_LETTERS);
 const KIND = /^[a-z0-9_-]{1,24}$/;
-const GATHER_ANIMS = new Set(['mine', 'chop', 'light', 'cook', 'net', 'cast', 'wait', 'bite', 'catch', 'bury', 'smith', 'smelt']);
+const GATHER_ANIMS = new Set(['mine', 'chop', 'shear', 'light', 'cook', 'net', 'cast', 'wait', 'bite', 'catch', 'bury', 'smith', 'smelt']);
 
 const num = (v, lo, hi, d = 0) => {
   const n = Number(v);
@@ -22,7 +22,7 @@ const num = (v, lo, hi, d = 0) => {
 };
 const r2 = (v) => Math.round(v * 100) / 100;
 /** Casts that last as long as work in the hands does (Game.startWork, Game.disenchantPiece). */
-const HELD_CAST = /^(carve|fletch|string|disenchant)/;
+const HELD_CAST = /^(carve|fletch|string|spin|weave|sew|disenchant)/;
 const kind = (v) => (typeof v === 'string' && KIND.test(v) ? v : null);
 
 /**

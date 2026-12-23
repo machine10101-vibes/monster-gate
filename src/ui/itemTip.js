@@ -1,4 +1,5 @@
 import { GEAR_DROPS, MATERIALS, MONSTERS, SLOT_LABEL, WEAPON_LABEL, gearById, gearSalePrice, setById } from '../data/catalog.js';
+import { WEAVER } from '../data/weaving.js';
 import { GOODS } from '../data/gathering.js';
 import { healText } from '../data/healing.js';
 import { STYLE_LABEL } from '../data/skills.js';
@@ -23,7 +24,7 @@ export function gearQuality(g) {
   if (g.legend) return 'legend';
   if (PROC_MONSTER[g.id]) return 'rare';
   if (g.starter) return 'plain';
-  if (g.monster && g.monster !== 'smith') return 'monster';
+  if (g.monster && g.monster !== 'smith' && g.monster !== WEAVER) return 'monster';
   return 'metal';
 }
 

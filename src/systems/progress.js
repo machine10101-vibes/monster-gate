@@ -6,6 +6,7 @@ import { blankSkills, holdsSkill, normalizeSkillState, pathPoints, skillPointsEa
 import { PETS, normalizePets } from '../data/pets.js';
 import { MOUNTS, MOUNT_ORDER, mountBlock, normalizeMounts, isMountKind, mountGearId, mountOfGear, ownedMounts, settleMountGear } from '../data/mounts.js';
 import { bowXp, craftSkillOf, isFletchedBow } from '../data/bowyer.js';
+import { SPINS, WEAVER, WEAVES, isWovenGear, patternById, patternGold } from '../data/weaving.js';
 import { arrowIdFor, arrowLevel, arrowXp, headIdFor } from '../data/fletching.js';
 import { ARROW_TYPES, GOODS, HEADS_PER_BAR, LEVEL_SKILLS, MAX_LEVEL, QUIVER_MAX, SHAFTS_PER_LOG, SHAFT_FROM_LOG, SHAFT_IDS, SKILL_ORDER, SMELTS, levelForXp, xpForLevel } from '../data/gathering.js';
 import { XP_CEILING } from '../../supabase/functions/_shared/statBounds.js';
@@ -88,6 +89,8 @@ const blank = () => ({
   quiverLoad: { id: null, n: 0 },
   enchants: {},
   enchantsKnown: {},
+  // Weaving patterns learned from the trainer: pattern id -> true.
+  patternsKnown: {},
   upgrades: {},
 });
 
@@ -155,6 +158,7 @@ export class Progress {
     this.data.ammo = normalizeAmmo(this.data.ammo);
     this.data.quiverLoad = normalizeLoad(this.data.quiverLoad);
     this.data.enchantsKnown = normalizeEnchantsKnown(this.data.enchantsKnown);
+    this.data.patternsKnown = normalizePatterns(this.data.patternsKnown);
     this.data.enchants = normalizeEnchants(this.data.enchants);
     this.data.upgrades = normalizeUpgrades(this.data.upgrades);
     releaseStoredGear(this.data);
@@ -313,7 +317,7 @@ export class Progress {
   }
 
   gearSeen(gear) {
-    if (gear.monster === 'smith' || gear.starter) return true;
+    if (gear.monster === 'smith' || gear.monster === WEAVER || gear.starter) return true;
     // A legendary sword is forged of several bosses: its recipe shows once the hunter has met them all.
     if (gear.bosses) return gear.bosses.every((id) => this.seen(id));
     return this.seen(gear.monster);
@@ -340,6 +344,7 @@ export class Progress {
 
   canCraft(gear) {
     if ((gear.reqSmith | 0) > this.level(craftSkillOf(gear))) return false;
+    if (isWovenGear(gear) && !this.knowsPattern(gear.pattern)) return false;
     return this.recipeReady(gear) && this.wouldFitCraft(gear);
   }
 
@@ -347,8 +352,9 @@ export class Progress {
     if (!gear || gear.found) return 'found';
     if (this.crafted(gear.id)) return 'crafted';
     const need = gear.reqSmith | 0;
-    // A bow is made by fletching: its level reads 'fletch:N'.
-    if (need && this.level(craftSkillOf(gear)) < need) return `${isFletchedBow(gear) ? 'fletch' : 'smith'}:${need}`;
+    // A bow is made by fletching and clothes by weaving: their levels read 'fletch:N' and 'weave:N'.
+    if (need && this.level(craftSkillOf(gear)) < need) return `${isFletchedBow(gear) ? 'fletch' : isWovenGear(gear) ? 'weave' : 'smith'}:${need}`;
+    if (isWovenGear(gear) && !this.knowsPattern(gear.pattern)) return 'pattern';
     if (!this.recipeReady(gear)) return 'parts';
     if (!this.wouldFitCraft(gear)) return 'full';
     return '';
@@ -396,7 +402,7 @@ export class Progress {
     const madeXp = isFletchedBow(g) ? bowXp(g) : g.forgeXp;
     if (madeXp > 0) this.addXp(craftSkillOf(g), madeXp);
     this.save();
-    this.act(isFletchedBow(g) ? 'bow' : 'forge', 1, id);
+    this.act(isFletchedBow(g) ? 'bow' : isWovenGear(g) ? 'tailor' : 'forge', 1, id);
     if (g.slot === 'quiver') {
       if (!this.data.ammo && this.good('iron_arrow') > 0) this.data.ammo = 'iron_arrow';
       this.refillQuiver();
@@ -919,6 +925,101 @@ export class Progress {
     const piece = mountGearId(id);
     if (!this.ownsMount(id) || this.worn(piece) || this.storedGear(piece)) return false;
     return this.toggleWear(piece);
+  }
+
+  /* -------------------------------- weaving -------------------------------- */
+  knowsPattern(id) {
+    return !!this.data.patternsKnown?.[id];
+  }
+
+  /** Why the Weaving Trainer will not teach a pattern yet, or '' when they can. */
+  learnPatternBlock(id) {
+    const p = patternById(id);
+    if (!p) return 'No such pattern.';
+    if (this.knowsPattern(id)) return 'Already learned.';
+    if (this.level('weaving') < p.level) return `Needs Weaving ${p.level}.`;
+    if (this.gold < patternGold(p)) return `Needs ${patternGold(p)} gold.`;
+    return '';
+  }
+
+  learnPattern(id) {
+    if (this.learnPatternBlock(id)) return false;
+    const cost = patternGold(patternById(id));
+    this.data.gold = this.gold - cost;
+    this.onSpend?.('gold', 'gold', cost);
+    this.data.patternsKnown = { ...this.data.patternsKnown, [id]: true };
+    this.save();
+    this.act('learn-pattern', 1, id);
+    return true;
+  }
+
+  /** The bag change `n` goes of a spin or weave recipe would make: { goods, materials }. */
+  textileCost(rec, n) {
+    const goods = {};
+    const materials = {};
+    for (const [id, need] of Object.entries(rec.goods)) goods[id] = -need * n;
+    for (const [id, need] of Object.entries(rec.parts)) materials[id] = -need * n;
+    goods[rec.out] = (goods[rec.out] || 0) + rec.n * n;
+    return { goods, materials };
+  }
+
+  /** How many goes of a spin or weave recipe the bag's materials cover. */
+  textileHave(rec) {
+    let n = Infinity;
+    for (const [id, need] of Object.entries(rec.goods)) n = Math.min(n, Math.floor(this.good(id) / need));
+    for (const [id, need] of Object.entries(rec.parts)) n = Math.min(n, Math.floor(this.count(id) / need));
+    return Number.isFinite(n) ? n : 0;
+  }
+
+  /** The most goes that can run now, by level, materials and bag room. */
+  textileCan(rec) {
+    if (!rec || this.level('weaving') < rec.level) return 0;
+    for (let n = this.textileHave(rec); n >= 1; n--) if (this.wouldFit(this.textileCost(rec, n))) return n;
+    return 0;
+  }
+
+  /** Why a spin or weave recipe cannot run: 'unknown', 'weave:N', 'parts', 'bag' or ''. */
+  textileLock(rec) {
+    if (!rec) return 'unknown';
+    if (this.level('weaving') < rec.level) return `weave:${rec.level}`;
+    if (this.textileHave(rec) < 1) return 'parts';
+    return this.textileCan(rec) < 1 ? 'bag' : '';
+  }
+
+  /**
+   * Run a recipe up to `all` times (true: as many as the bag allows, false: once). `batch` is how many goes a running
+   * batch still has to make, this one included: a step goes ahead when the whole rest of it fits, as smelt() does.
+   */
+  runTextile(rec, all, batch, act) {
+    if (!rec || this.level('weaving') < rec.level) return 0;
+    const have = this.textileHave(rec);
+    const fits = (k) => have >= k && this.wouldFit(this.textileCost(rec, k));
+    let n;
+    if (all === true) n = this.textileCan(rec);
+    else {
+      const want = Math.max(1, Math.floor(Number(all) || 1));
+      if (batch > want) n = fits(batch) ? want : 0;
+      else for (n = Math.min(have, want); n > 0 && !fits(n);) n--;
+    }
+    if (n < 1) return 0;
+    for (const [id, need] of Object.entries(rec.goods)) this.takeGood(id, need * n);
+    for (const [id, need] of Object.entries(rec.parts)) this.takePart(id, need * n);
+    // Room was checked above for the whole go: it is added straight, as smelt() does its bars.
+    this.data.goods[rec.out] = this.good(rec.out) + rec.n * n;
+    this.save();
+    this.addXp('weaving', rec.xp * n);
+    this.act(act, rec.n * n, rec.id);
+    return n * rec.n;
+  }
+
+  /** Spin fleece into wool. Returns how many skeins were made. */
+  spinWool(breed, all = false, batch = 0) {
+    return this.runTextile(SPINS[breed], all, batch, 'spin');
+  }
+
+  /** Weave wool into cloth, or pelts and wool into fur. Returns how many bolts were made. */
+  weaveCloth(id, all = false, batch = 0) {
+    return this.runTextile(WEAVES[id], all, batch, WEAVES[id]?.kind === 'fur' ? 'cure' : 'weave');
   }
 
   /* ------------------------------- enchanting ------------------------------- */
@@ -1682,6 +1783,12 @@ function normalizeXp(raw) {
       if (n > 0 && isFinite(n)) out[id] = Math.min(XP_CEILING, n);
     }
   }
+  return out;
+}
+
+function normalizePatterns(raw) {
+  const out = {};
+  if (raw && typeof raw === 'object') for (const id of Object.keys(raw)) if (raw[id] && patternById(id)) out[id] = true;
   return out;
 }
 

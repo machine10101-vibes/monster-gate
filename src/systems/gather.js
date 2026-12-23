@@ -1,6 +1,8 @@
 import { METALS, hatchetPower, pickaxePower } from '../data/metals.js';
 import * as THREE from 'three';
 import { FISH, GOODS, LEVEL_SKILLS, ROCKS, TREES, TREE_RARES, burnChance, burnXp, burntGoodId, chopChance, cookLevel, chopSwingTime, cookTime, fishChance, fishTickTime, isFishGood, lightChance, lightTime, mineChance, mineSwingTime, oreStrikeSucceeds, pickFish, treeByLog } from '../data/gathering.js';
+import { NEED_SHEARS, SHEEP, fleeceId, shearChance, shearSwingTime } from '../data/weaving.js';
+import { shearStand } from '../world/gatherSite.js';
 import { animateCampfire, campfireFlame } from '../world/campfireFx.js';
 import { buildHunterFire, goodsVoxels, poseFishingCatch } from '../world/gatherModels.js';
 import { meshFrom } from '../entities/humanoid.js';
@@ -13,7 +15,7 @@ import { boostedXp } from '../data/statOverrides.js';
 import { voiceAt } from '../net/hunterSound.js';
 import { clockEvents, sparkDice } from '../engine/sparkDice.js';
 import { worldSeconds } from '../world/worldClock.js';
-import { FishingLine, LIGHT_AT, lineFits, NET_DIP_AT, NET_LIFT_AT, NIBBLE_AT, STRIKE_AT, gatherSound, gotFx, levelUpFx, lineShape, nodeByServerId, playGatherFx, rodTip, strokeEvents } from './gatherFx.js';
+import { FishingLine, LIGHT_AT, lineFits, NET_DIP_AT, NET_LIFT_AT, NIBBLE_AT, SNIP_AT, STRIKE_AT, gatherSound, gotFx, levelUpFx, lineShape, nodeByServerId, playGatherFx, rodTip, strokeEvents } from './gatherFx.js';
 import { CATCH_TIME, landsByHand } from './catchHaul.js';
 import { fishingStatus, nextCast, spotLine, staysOnSpot } from './fishFeel.js';
 import { chopStand } from './chopStand.js';
@@ -42,7 +44,7 @@ export function bestHatchet(pr) {
 export const NEED_PICKAXE = 'You need a pickaxe to mine. Bram the blacksmith in Oakhollow will give you your first one.';
 export const NEED_HATCHET = 'You need a hatchet to chop trees. Bram the blacksmith in Oakhollow will give you your first one.';
 
-const TOOL_HELD = { mine: 'pick', net: 'fishnet', rod: 'fishrod', chop: 'axe', light: 'tinder' };
+const TOOL_HELD = { mine: 'pick', net: 'fishnet', rod: 'fishrod', chop: 'axe', light: 'tinder', shear: 'shears' };
 
 /** A net or pot is held up here for the catch, and a haul waits this long (seconds) for World 1's answer. */
 const NET_HOLD_AT = 0.86;
@@ -153,6 +155,14 @@ export class Gathering {
         best = { kind: 'chop', node: n, x: n.x, y: n.y + 2.4, z: n.z };
       }
     }
+    for (const n of w.sheepNodes || []) {
+      if (!n.ready) continue;
+      const d = Math.hypot(n.x - P.x, n.z - P.z);
+      if (d < 3 && d < bd && Math.abs(P.y - n.y) < 2) {
+        bd = d;
+        best = { kind: 'shear', node: n, x: n.x, y: n.y + 1.7, z: n.z };
+      }
+    }
     // Every other tree in the world: the hunter chops it from whichever side they walked up on.
     if (w.worldTrees) {
       for (const n of w.worldTrees.near(P.x, P.z, 5.5)) {
@@ -207,9 +217,18 @@ export class Gathering {
       if (!bestHatchet(pr)) return `${tree.name} tree<small>Needs a hatchet</small>`;
       return `${tree.name} tree<small>${ok ? 'F · chop' : `Needs Woodcutting Lv ${tree.level}`}</small>`;
     }
+    if (t.kind === 'shear') {
+      const sheep = SHEEP[t.node.type];
+      if (!this.hasShears()) return `${sheep.name}<small>Needs shears</small>`;
+      return `${sheep.name}<small>${pr.level('weaving') >= sheep.level ? 'F · shear' : `Needs Weaving Lv ${sheep.level}`}</small>`;
+    }
     if (t.kind === 'fire') return 'Campfire<small>F · cook</small>';
     const line = spotLine(t.node.catches, pr.level('fishing'), (id) => FISH[id], (fish) => this.canUseFishingTool(fish));
     return `${t.node.title}<small>${line.text}</small>`;
+  }
+
+  hasShears() {
+    return this.game.journal?.hasTool?.('shears') === true;
   }
 
   spotLevel(node) {
@@ -268,6 +287,18 @@ export class Gathering {
         return Math.hypot(at.x - x, at.z - z) < 0.05 && g.world.canStep(x, z, g.player.pos.y);
       });
       spec = { kind: 'chop', node: t.node, tree, go, face: Math.atan2(t.node.x - go.x, t.node.z - go.z) };
+    } else if (t.kind === 'shear') {
+      const sheep = SHEEP[t.node.type];
+      if (pr.level('weaving') < sheep.level) {
+        g.hud.toast(`You need Weaving level ${sheep.level} to shear a ${sheep.name.toLowerCase()}.`, 2200);
+        return false;
+      }
+      if (!this.hasShears()) {
+        g.hud.toast(NEED_SHEARS, 3200);
+        return false;
+      }
+      const go = shearStand(g.world, t.node, p.pos.x, p.pos.z);
+      spec = { kind: 'shear', node: t.node, sheep, go, face: Math.atan2(t.node.x - go.x, t.node.z - go.z) };
     } else {
       const need = this.spotLevel(t.node);
       if (pr.level('fishing') < need) {
@@ -364,6 +395,7 @@ export class Gathering {
       let note = s.ready ? 'Move to stop' : 'Walking over…';
       if (s.kind === 'mine') what = `Mining ${s.node.type}`;
       else if (s.kind === 'chop') what = `Chopping ${s.tree.name.toLowerCase()}`;
+      else if (s.kind === 'shear') what = `Shearing a ${s.sheep.name.toLowerCase()}`;
       else if (s.kind === 'light') what = `Lighting ${GOODS[s.log].name.toLowerCase()}`;
       else if (s.kind === 'cook') {
         what = `Cooking ${s.fish.name.toLowerCase()}`;
@@ -412,10 +444,11 @@ export class Gathering {
         s.prevU = 0;
       } else return;
     }
-    const skill = s.kind === 'mine' ? 'mining' : s.kind === 'chop' ? 'woodcutting' : s.kind === 'light' ? 'firemaking' : s.kind === 'cook' ? 'cooking' : 'fishing';
+    const skill = s.kind === 'mine' ? 'mining' : s.kind === 'chop' ? 'woodcutting' : s.kind === 'shear' ? 'weaving' : s.kind === 'light' ? 'firemaking' : s.kind === 'cook' ? 'cooking' : 'fishing';
     const lvl = g.progress.level(skill);
     if (s.kind === 'mine') this.runMine(s, dt, lvl);
     else if (s.kind === 'chop') this.runChop(s, dt, lvl);
+    else if (s.kind === 'shear') this.runShear(s, dt, lvl);
     else if (s.kind === 'light') this.runLight(s, dt, lvl);
     else if (s.kind === 'net') this.runNet(s, dt, lvl);
     else if (s.kind === 'cook') this.runCook(s, dt, lvl);
@@ -487,6 +520,7 @@ export class Gathering {
   /** The good a session yields: ore, log or the fish on the line. */
   yieldOf(s) {
     if (s?.kind === 'mine') return ROCKS[s.node?.type]?.ore || null;
+    if (s?.kind === 'shear') return SHEEP[s.node?.type] ? fleeceId(s.node.type) : null;
     if (s?.kind === 'chop') return s.tree?.log || TREES[s.node?.type]?.log || null;
     return s?.fish?.id || null;
   }
@@ -512,7 +546,7 @@ export class Gathering {
       }
       else if (result?.miss) {
         if (staysOnSpot(s.kind)) s.slip = 'Nothing takes it';
-        else if (Math.random() < 0.35) g.hud.toast('Your pickaxe did not uncover ore.', 700);
+        else if (Math.random() < 0.35) g.hud.toast(s.kind === 'shear' ? 'The sheep wriggles. The fleece holds on.' : 'Your pickaxe did not uncover ore.', 700);
       } else if (/^Requires .* \(your saved level is \d+\)/.test(result?.message || '') && this.localLevelMeets(n, catchId) && (s.syncTries = (s.syncTries || 0) + 1) <= 2) {
         // The hunter's screen is ahead of the saved account: save now, then the next try is judged on the new level.
         g.hud.toast('Saving your progress to World 1…', 1800);
@@ -560,6 +594,7 @@ export class Gathering {
   localLevelMeets(n, catchId) {
     const fish = FISH[catchId];
     if (fish) return this.game.progress.level('fishing') >= fish.level;
+    if (n.kind === 'shear') return this.game.progress.level('weaving') >= (SHEEP[n.type]?.level || 1);
     const rock = ROCKS[n.type];
     return !!rock && this.game.progress.level('mining') >= rock.level;
   }
@@ -664,6 +699,67 @@ export class Gathering {
     n.respawnT = tree.respawn;
     n.full.visible = false;
     n.full.rotation.z = 0;
+    n.dead.visible = true;
+    this.cancel();
+  }
+
+  /* -------------------------------- shearing -------------------------------- */
+  runShear(s, dt, lvl) {
+    const g = this.game;
+    s.prevU = s.u;
+    s.u += dt / shearSwingTime(lvl);
+    for (const at of SNIP_AT) if (s.prevU < at && s.u >= at) this.snip(s, lvl, at === SNIP_AT[SNIP_AT.length - 1]);
+    if (s.u >= 1) {
+      s.u -= 1;
+      s.prevU = 0;
+    }
+    g.player.gAnim = { name: 'shear', u: s.u };
+  }
+
+  /** One close of the shears. The last of each stroke is the one that can bring the fleece away. */
+  snip(s, lvl, last) {
+    const g = this.game;
+    const n = s.node;
+    if (this.session !== s) return;
+    if (!n.ready) {
+      this.cancel();
+      return;
+    }
+    playGatherFx(g, 'shear', g.player, { node: n });
+    gatherSound(g.audio, 'shear');
+    if (!last) return;
+    const mode = this.gatherMode();
+    // World 1 rolls the clip, as it does a pickaxe's.
+    if (mode === 'online') {
+      this.gatherOnline(s);
+      return;
+    }
+    if (mode !== 'local') return;
+    if (Math.random() >= shearChance(s.sheep, lvl)) {
+      if (Math.random() < 0.35) g.hud.toast('The sheep wriggles. The fleece holds on.', 700);
+      return;
+    }
+    this.shorn(s, s.sheep, n);
+  }
+
+  shorn(s, sheep, n) {
+    const g = this.game;
+    const P = g.player.pos;
+    const id = fleeceId(sheep.id);
+    const added = this.bagGood(id, 1, n.x, n.y + 1, n.z);
+    if (added) {
+      if (g.bounties?.onGather(id, 1) && g.hud.panelId === 'quest' && g.hud.journalRefresh) g.hud.journalRefresh();
+      noteLoot('good', id, added);
+      g.hud.toast(`You shear a ${GOODS[id].name.toLowerCase()}.`, 1800);
+      g.hud.floatText(...g.screenOf(P.x, P.y + 3.7, P.z), `+1 ${GOODS[id].name}`, 'gold');
+    }
+    this.train('weaving', sheep.xp, true);
+    g.audio.coin();
+    gatherSound(g.audio, 'bleat');
+    this.showGot('shear', n, g.player, added ? id : null);
+    n.ready = false;
+    n.respawnT = sheep.respawn;
+    n.full.visible = false;
     n.dead.visible = true;
     this.cancel();
   }
@@ -1362,7 +1458,8 @@ export class Gathering {
     if (!Number.isFinite(x) || !Number.isFinite(z)) return;
     // A world tree's node on the server has no height of its own; this screen's world has.
     const y = Number.isFinite(local?.y) ? local.y : (w?.heightAt?.(x, z) ?? (Number.isFinite(Number(msg.y)) ? Number(msg.y) : 0));
-    const kind = ['mine', 'chop', 'rod', 'net'].includes(msg.kind) ? msg.kind : 'mine';
+    const kind = ['mine', 'chop', 'shear', 'rod', 'net'].includes(msg.kind) ? msg.kind : 'mine';
+    if (kind === 'shear') gatherSound(actor === this.game.player ? this.game.audio : actor.game?.audio, 'bleat');
     this.showGot(kind, { x, y, z, type: local?.type || msg.node_type }, actor, msg.id, msg.bonus || null);
   }
 

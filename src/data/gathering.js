@@ -4,6 +4,7 @@ import { SPECIAL_ORE_LIST, specialOreGood, specialRock } from './specialOres.js'
 import { PRECIOUS_LIST, preciousBarGood, preciousOreGood, preciousRock, preciousSmelt } from './preciousMetals.js';
 import { SKILL_RATES, defenseReduction, hitChance, spiritMana, staminaHp, staminaPool, strengthMultiplier } from './combatStats.js';
 import { ARROW_IDS, HEAD_IDS, arrowLevel, fletchingGoods, topArrowMetal } from './fletching.js';
+import { CLOTH_IDS, FLEECE_IDS, FUR_IDS, SHEEP, WOOL_IDS, shearChance, topCloth, weavingGoods, weavingUnlocks } from './weaving.js';
 import { ENCHANTS, ESSENCE_GRADES, enchantUnlocks, topEnchant } from './enchanting.js';
 import { BUILT_IN_XP } from '../../supabase/functions/_shared/statBounds.js';
 
@@ -39,7 +40,7 @@ export function levelForXp(xp, skill) {
   return lvl;
 }
 
-export const SKILL_ORDER = ['strength', 'agility', 'stamina', 'attack', 'defense', 'spirit', 'mining', 'smithing', 'fishing', 'cooking', 'woodcutting', 'firemaking', 'fletching', 'enchanting'];
+export const SKILL_ORDER = ['strength', 'agility', 'stamina', 'attack', 'defense', 'spirit', 'mining', 'smithing', 'fishing', 'cooking', 'woodcutting', 'firemaking', 'fletching', 'weaving', 'enchanting'];
 
 /** A share as a percent for the skill pages: 0.003 -> "0.3", 0.01 -> "1". */
 const pct = (share) => String(Math.round(share * 1000) / 10);
@@ -135,6 +136,14 @@ export const LEVEL_SKILLS = {
     blurb: 'Open the Fletching menu to make arrows. An arrowhead of any metal, a carved shaft and a feather make one arrow. Each metal needs its Smithing level here too, and every arrow adds experience.',
     effect: (lvl) => `Arrows up to ${topArrowMetal(lvl).name}`,
     get unlocks() { return METALS.map((m) => [arrowLevel(m), `${m.name} arrows`]).sort((a, b) => a[0] - b[0]); },
+  },
+  weaving: {
+    id: 'weaving',
+    name: 'Weaving',
+    color: '#e58fb4',
+    blurb: 'Shear sheep for fleece, then open the Weaving menu to spin it into wool, weave the wool into cloth and tailor cloth into mage robes, hats, gloves and capes. Monster pelts cure into fur the same way. The Weaving Trainer in Oakhollow teaches each pattern, for gold.',
+    effect: (lvl) => `Cloth up to ${topCloth(lvl).word} · ${Math.round(shearChance(SHEEP.meadow, lvl) * 100)}% meadow shearing chance`,
+    get unlocks() { return weavingUnlocks(); },
   },
   enchanting: {
     id: 'enchanting',
@@ -553,6 +562,7 @@ Object.assign(GOODS, {
   ...Object.fromEntries(METALS.map(metalBarGood).map((g) => [g.id, g])),
   ...Object.fromEntries(PRECIOUS_LIST.flatMap((p) => [preciousOreGood(p), preciousBarGood(p)]).map((g) => [g.id, g])),
   ...fletchingGoods(),
+  ...weavingGoods(),
   feather: { id: 'feather', name: 'Feather', desc: 'Plucked from a chicken. One feather fletches one arrow.', price: 2, kind: 'part' },
   birch_shaft: { id: 'birch_shaft', name: 'Birch arrow shaft', desc: 'Shaved from a birch log with the carving knife. One log makes fifteen. Fletch it with a feather and an arrowhead at the Fletching menu.', price: 1, kind: 'part', wood: 'birch' },
   oak_shaft: { id: 'oak_shaft', name: 'Oak arrow shaft', desc: 'Shaved from an oak log with the carving knife. One log makes fifteen. Fletch it with a feather and an arrowhead at the Fletching menu.', price: 2, kind: 'part', wood: 'oak' },
@@ -574,6 +584,7 @@ export const GOODS_ORDER = [
   ...BAR_IDS, ...PRECIOUS_LIST.map((p) => p.bar),
   'feather', 'birch_shaft', 'oak_shaft', 'maple_shaft', ...HEAD_IDS, ...ARROW_IDS,
   ...FISH_GOODS, 'burnt_fish', 'bones', 'raptorwhistle', 'beetlewhistle', 'potion_medium', 'potion_large', 'potion_great', ...TREE_LIST.map((t) => t.log), 'bloodthorn_sap',
+  ...FLEECE_IDS, ...WOOL_IDS, ...CLOTH_IDS, ...FUR_IDS,
   ...ESSENCE_GRADES.map((e) => e.id),
 ];
 
@@ -611,8 +622,10 @@ export const SHAFT_IDS = Object.values(SHAFT_FROM_LOG);
 export const FISHING_QUEST_TOOLS = ['fishnet', 'large_net', 'lobster_pot', 'crab_pot', 'large_reel', 'ocean_reel'];
 /** Starting tools a new hunter earns from the Oakhollow kit quests (src/data/kitQuests.js). */
 export const KIT_TOOLS = ['knife', 'fishrod', 'tinderbox'];
+/** Tools of a trade that its own first quest hands out: the Weaving Trainer's shears (src/data/skillQuests/weaving.js). */
+export const TRADE_TOOLS = ['shears'];
 /** Every tool a quest hands out and the journal keeps as owned. */
-export const QUEST_TOOLS = [...FISHING_QUEST_TOOLS, ...KIT_TOOLS];
+export const QUEST_TOOLS = [...FISHING_QUEST_TOOLS, ...KIT_TOOLS, ...TRADE_TOOLS];
 
 export const TOOLS = [
   { id: 'pickaxe', held: 'pick', name: 'Iron Pickaxe', desc: 'Mining starter tool. Better pickaxes shorten the time between ore-chance strikes.' },
@@ -623,6 +636,7 @@ export const TOOLS = [
   { id: 'crab_pot', held: 'crab_pot', name: 'Crab Pot', desc: 'A heavy trap for king crabs on cold seabeds.' },
   { id: 'large_reel', held: 'large_reel', name: 'Large Fishing Reel', desc: 'A strong reel for grouper and giant eel on reefs.' },
   { id: 'ocean_reel', held: 'ocean_reel', name: 'Ocean Fishing Reel', desc: 'A deep water reel for giant squid on offshore charters.' },
+  { id: 'shears', held: 'shears', name: 'Wool Shears', desc: 'Sprung steel shears for taking the fleece off a sheep. The sheep keeps the rest.' },
   { id: 'tinderbox', held: 'tinder', name: 'Tinderbox', desc: 'Lights a campfire from logs in the bag.' },
 ];
 
