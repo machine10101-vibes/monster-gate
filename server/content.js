@@ -38,6 +38,7 @@ import { FOLD_CREW_RESPAWN } from '../src/data/cyclopsKing.js';
 import { EMBER_CREW_RESPAWN } from '../src/data/magmaLord.js';
 import { HELL_CREW_RESPAWN } from '../src/data/pitTyrant.js';
 import { TOMB_CREW_RESPAWN } from '../src/data/greatSphinx.js';
+import { THRONE_CREW_RESPAWN, THRONE_HALLS, inDawnThrone, inHellThrone } from '../src/data/throneHalls.js';
 import { TIDE_DEN, inTideDen, tideGuardPosts } from '../src/data/tideDen.js';
 import { DARKSYCLE_DEN, DARKSYCLE_NEST, DARKSYCLE_SPAWN, darksycleFloorAt, darksycleGuardPosts, inDarksycleDen } from '../src/data/darksycleDen.js';
 import { instanceAt, instanceTuning } from '../src/data/instances.js';
@@ -170,6 +171,16 @@ export const STATS = {
   hellcaller: { name: 'Hellcaller', level: 104, hp: 700, dmg: 12, speed: 3.0, aggro: 17, respawn: HELL_CREW_RESPAWN },
   chainwarden: { name: 'Krazhul, the Chain-Warden', level: 150, hp: 3200, dmg: 15, speed: 3.4, aggro: 18, respawn: HELL_CREW_RESPAWN },
   pittyrant: { name: 'Malzagoth, the Pit Tyrant', level: 245, hp: 5900, dmg: 18, speed: 3.2, aggro: 30, respawn: 120 },
+  // The Throne of Dawnspire, through the monster gate in Dawnspire's courtyard.
+  holythroneguard: { name: 'Holy Knight Throneguard', level: 34, hp: 400, dmg: 5, speed: 3.3, aggro: 15, respawn: THRONE_CREW_RESPAWN },
+  holylightbearer: { name: 'Holy Knight Lightbearer', level: 36, hp: 320, dmg: 6, speed: 3.0, aggro: 16, respawn: THRONE_CREW_RESPAWN },
+  dawnmarshal: { name: 'Ser Aurelion, the Dawn Marshal', level: 55, hp: 1050, dmg: 8, speed: 3.3, aggro: 17, respawn: THRONE_CREW_RESPAWN },
+  holyjuggernaut: { name: 'The Holy Juggernaut', level: 80, hp: 2000, dmg: 9, speed: 3.1, aggro: 30, respawn: 120 },
+  // The Throne of Hellspire, through the monster gate in Hellspire's courtyard.
+  demonthroneguard: { name: 'Demon Knight Throneguard', level: 40, hp: 440, dmg: 6, speed: 3.4, aggro: 15, respawn: THRONE_CREW_RESPAWN },
+  demonhellcaster: { name: 'Demon Knight Hellcaster', level: 42, hp: 350, dmg: 6, speed: 3.0, aggro: 16, respawn: THRONE_CREW_RESPAWN },
+  hellmarshal: { name: 'Malgrath, the Hell Marshal', level: 62, hp: 1150, dmg: 8, speed: 3.4, aggro: 17, respawn: THRONE_CREW_RESPAWN },
+  shadowking: { name: 'The Shadow King', level: 95, hp: 2300, dmg: 10, speed: 3.4, aggro: 30, respawn: 120 },
 };
 
 /** Rocks whose wait is a range: World 1 picks from `respawn` to this many seconds each time one is mined (dragonite 3-5 min). */
@@ -210,7 +221,7 @@ function keepPosts(tx, tz, localCx, localCz, theta) {
 export function zoneAt(x, z, realm) {
   if (inFishingCharter(x, z)) return 'cave';
   if (realm === 'rift' || (x >= 1600 && x < 1636 && z >= 800 && z < 836)) return 'rift';
-  if (realm === 'cave' || inDarksycleDen(x, z) || inVolcanoDen(x, z) || inIceDen(x, z) || inBudgeNest(x, z) || inVarkarnDen(x, z) || inMorrowDen(x, z) || inBellwardenDen(x, z) || inVelthraDen(x, z) || inSkyrendDen(x, z) || inQuagmawDen(x, z) || inGrimthreshDen(x, z) || inSobekarDen(x, z) || inPirateCove(x, z) || inSunlessCourt(x, z) || inTideDen(x, z) || inKeep(x, z) || Object.values(CAS_DENS).some((d) => inCasDen(d, x, z))) return 'cave';
+  if (realm === 'cave' || inDarksycleDen(x, z) || inVolcanoDen(x, z) || inIceDen(x, z) || inBudgeNest(x, z) || inVarkarnDen(x, z) || inMorrowDen(x, z) || inBellwardenDen(x, z) || inVelthraDen(x, z) || inSkyrendDen(x, z) || inQuagmawDen(x, z) || inGrimthreshDen(x, z) || inSobekarDen(x, z) || inPirateCove(x, z) || inSunlessCourt(x, z) || inDawnThrone(x, z) || inHellThrone(x, z) || inTideDen(x, z) || inKeep(x, z) || Object.values(CAS_DENS).some((d) => inCasDen(d, x, z))) return 'cave';
   // Falenstine is open world: its streets are one zone, not a den.
   if (inRegion(x, z)) return 'Falenstine';
   const tx = STARTER_TX + Math.floor(Number(x) / TILE_SIZE);
@@ -525,6 +536,17 @@ export function createMonsters() {
     list.push(m);
   });
   list.push(monster('darkprince_0', 'darkprince', SUNLESS_COURT.nest.x, SUNLESS_COURT.nest.z, SUNLESS_COURT.floor, 'cave'));
+  // The two throne instances of the eternal war: the Holy Juggernaut before the Dawn Throne in Dawnspire, the Shadow
+  // King before the Shadow Throne in Hellspire. Three halls of their own knights lie before each, and a marshal holds
+  // the last. A company (the knights of one hall) falls and returns together.
+  for (const hall of THRONE_HALLS) {
+    hall.guards.forEach(([type, x, z, crew], i) => {
+      const m = monster(hall.guardId(i), type, x, z, hall.floor, 'cave');
+      m.crew = `${hall.kind}${crew}`;
+      list.push(m);
+    });
+    list.push(monster(hall.bossId, hall.boss, hall.nest.x, hall.nest.z, hall.floor, 'cave'));
+  }
   // Grandiose swims the pool at the end of the Drowned Grotto.
   // Shellscuttlers hold the trail to him.
   tideGuardPosts().forEach(([x, z], i) => list.push(monster(`tidescuttler_${i}`, 'shellscuttler', x, z, TIDE_DEN.floor, 'cave')));

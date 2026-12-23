@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
+import * as THREE from 'three';
 import { GEAR, GEAR_DROPS, DROPS, MATERIALS, MONSTER_SMITH, SETS, CORE_SLOTS, gearById, setById } from '../src/data/catalog.js';
 import { PIT_SPHINX_WEAPONS, PIT_SPHINX_DROPS, PIT_SPHINX_GEAR_IDS, PIT_SPHINX_DROP_CHANCE } from '../src/data/pitSphinxGear.js';
 import { RELIC_GEAR } from '../src/data/instanceRelics.js';
 import { RARE_PROCS, PROC_MONSTER, procLine } from '../src/data/rareProcs.js';
 import { buildWeaponVoxels, buildShieldModel, buildTrophies, isRegalia, gripRoll, HIP_WEAPONS, TALL_KINDS } from '../src/entities/weaponModels.js';
 import { buildMaterialModel } from '../src/entities/gearModels.js';
+import { buildHumanoid } from '../src/entities/humanoid.js';
 import { weaponFamily, blocksShield } from '../src/entities/weaponCombat.js';
 import { comboStyle } from '../src/entities/attackCombos.js';
 import { BEAST_SETS } from '../src/entities/armorBeasts.js';
@@ -214,7 +216,7 @@ test('every piece has an icon made from its own sculpt, or the set icon it is li
 
 test('the database lets World 1 grant all twenty new pieces and changes nothing else', () => {
   const fn = (s) => s.slice(s.search(/create or replace function public\.grant_world_reward\(/i));
-  const before = fn(src('../supabase/migrations/20261223110952_world_reward_instance_relics.sql'));
+  const before = fn(src('../supabase/migrations/20261223173054_world_reward_throne_gear.sql'));
   const after = fn(src('../supabase/migrations/20261223200000_world_reward_pit_sphinx_gear.sql'));
   const lines = (s) => s.split('\n').map((l) => l.replace(/,$/, ''));
   const had = new Set(lines(before));
@@ -224,4 +226,29 @@ test('the database lets World 1 grant all twenty new pieces and changes nothing 
   const trophies = RELIC_GEAR.filter((g) => /^relic(hellmaw|riddletomb)/.test(g.id)).map((g) => g.id);
   assert.deepEqual(ids, [...PIT_SPHINX_GEAR_IDS, ...trophies].sort());
   assert.equal(added.replace(/'[a-z_0-9]+'/g, '').replace(/[\s,]/g, ''), '', 'and only ids are added');
+});
+
+test('no sleeve shows through the bracers of the six suits', () => {
+  const U = 0.015, v = new THREE.Vector3();
+  for (const set of ['hellset', 'hellleather', 'hellcloth', 'sphinxset', 'sphinxleather', 'sphinxcloth']) {
+    const { elbowR: arm, wristR } = buildHumanoid({ armor: { helm: set, chest: set, arms: set, legs: set, boots: set }, hd: true, style: 'real', kit: 'warrior' });
+    arm.updateMatrixWorld(true);
+    const inv = arm.matrixWorld.clone().invert(), rows = {};
+    for (const piece of arm.children) {
+      if (piece === wristR) continue;
+      piece.traverse((o) => {
+        if (!o.isMesh) return;
+        const at = o.geometry.attributes.position, m = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld);
+        for (let i = 0; i < at.count; i++) {
+          v.fromBufferAttribute(at, i).applyMatrix4(m).divideScalar(U);
+          const key = `${Math.round(v.y / 2)},${Math.floor((Math.atan2(v.z, v.x) / Math.PI + 1) * 8) % 16}`;
+          const row = (rows[key] ||= { sleeve: 0, bracer: 0 }), of = piece.userData.trophy ? 'bracer' : 'sleeve';
+          row[of] = Math.max(row[of], Math.hypot(v.x, v.z));
+        }
+      });
+    }
+    const both = Object.values(rows).filter((r) => r.sleeve && r.bracer);
+    assert.ok(both.length > 60, `${set}: the bracer covers the forearm (${both.length})`);
+    for (const r of both) assert.ok(r.sleeve <= r.bracer + 0.05, `${set}: the sleeve stands ${(r.sleeve - r.bracer).toFixed(1)} out of the bracer`);
+  }
 });

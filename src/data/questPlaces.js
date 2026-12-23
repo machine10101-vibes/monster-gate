@@ -25,6 +25,7 @@ import { GRIMTHRESH_DEN } from './grimthreshDen.js';
 import { SOBEKAR_DEN } from './sobekarDen.js';
 import { PIRATE_COVE } from './pirateCove.js';
 import { SUNLESS_COURT } from './sunlessCourt.js';
+import { DAWN_THRONE, HELL_THRONE } from './throneHalls.js';
 import { PORTALS } from './portals.js';
 
 export const placeSlug = (name) => String(name).toLowerCase().replace(/^the\s+/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -68,6 +69,10 @@ add('blacktidecove', PIRATE_COVE.hall.x, PIRATE_COVE.hall.z, PIRATE_COVE.hall.r,
 add('cove-door', PIRATE_COVE.outer.landing.x, PIRATE_COVE.outer.landing.z, 12, 'The Blacktide Cove door');
 add('sunlesscourt', SUNLESS_COURT.hall.x, SUNLESS_COURT.hall.z, SUNLESS_COURT.hall.r, 'The Sunless Court');
 add('court-door', SUNLESS_COURT.outer.landing.x, SUNLESS_COURT.outer.landing.z, 12, 'The Drowned Stair');
+add('dawnthrone', DAWN_THRONE.hall.x, DAWN_THRONE.hall.z, DAWN_THRONE.hall.r, 'The Dawn Throne');
+add('dawnthrone-door', DAWN_THRONE.outer.landing.x, DAWN_THRONE.outer.landing.z, 12, "The gate in Dawnspire's courtyard");
+add('hellthrone', HELL_THRONE.hall.x, HELL_THRONE.hall.z, HELL_THRONE.hall.r, 'The Shadow Throne');
+add('hellthrone-door', HELL_THRONE.outer.landing.x, HELL_THRONE.outer.landing.z, 12, "The gate in Hellspire's courtyard");
 add('darksycle-door', 96, 188, 12, 'The Darksycle cave mouth');
 /* The six Monster Gate barrows of the Falenstine Marches: each quest's visit is the boss hall. */
 for (const [id, den, name] of [

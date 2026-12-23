@@ -34,6 +34,7 @@ import { buildGrimthreshDen, placeTitheBarn } from './grimthreshDen.js';
 import { buildSobekarDen, placeBasinGate } from './sobekarDen.js';
 import { buildPirateCove, placeCoveGate } from './pirateCove.js';
 import { buildSunlessCourt, placeSunlessGate } from './sunlessCourt.js';
+import { buildDawnThrone, buildHellThrone, placeThroneGates } from './throneHall.js';
 import { buildTideDen } from './tideDen.js';
 import { buildCasindoraDens } from './casindoraDens.js';
 import { CAS_DENS } from '../data/casindoraDens.js';
@@ -167,6 +168,7 @@ export class World {
     if (this.sobekarDen?.contains(x, z)) return this.sobekarDen.heightAt(x, z);
     if (this.pirateCove?.contains(x, z)) return this.pirateCove.heightAt(x, z);
     if (this.sunlessCourt?.contains(x, z)) return this.sunlessCourt.heightAt(x, z);
+    if (this.throneDens) for (const den of this.throneDens) if (den.contains(x, z)) return den.heightAt(x, z);
     if (this.tideDen?.contains(x, z)) return this.tideDen.heightAt(x, z);
     if (this.casDens) for (const den of this.casDens) if (den.contains(x, z)) return den.heightAt(x, z);
     if (this.fishingCharter?.contains(x, z)) return this.fishingCharter.heightAt(x, z);
@@ -248,7 +250,7 @@ export class World {
     return !!land?.data?.dry && land.data.dry[(Math.floor(z) - land.z0) * W + (Math.floor(x) - land.x0)] === 1;
   }
   zoneAt(x, z) {
-    if (this.colosseum?.contains(x, z) || this.rift?.contains(x, z) || this.cave?.contains(x, z) || this.volcano?.contains(x, z) || this.iceDen?.contains(x, z) || this.budgeNest?.contains(x, z) || this.varkarnDen?.contains(x, z) || this.morrowDen?.contains(x, z) || this.bellwardenDen?.contains(x, z) || this.velthraDen?.contains(x, z) || this.skyrendDen?.contains(x, z) || this.quagmawDen?.contains(x, z) || this.grimthreshDen?.contains(x, z) || this.sobekarDen?.contains(x, z) || this.pirateCove?.contains(x, z) || this.sunlessCourt?.contains(x, z) || this.tideDen?.contains(x, z) || this.fishingCharter?.contains(x, z) || this.falenstineKeep?.contains(x, z) || this.forestBridge?.contains(x, z) || this.casDens?.some((d) => d.contains(x, z))) return ZONE.FIELD;
+    if (this.colosseum?.contains(x, z) || this.rift?.contains(x, z) || this.cave?.contains(x, z) || this.volcano?.contains(x, z) || this.iceDen?.contains(x, z) || this.budgeNest?.contains(x, z) || this.varkarnDen?.contains(x, z) || this.morrowDen?.contains(x, z) || this.bellwardenDen?.contains(x, z) || this.velthraDen?.contains(x, z) || this.skyrendDen?.contains(x, z) || this.quagmawDen?.contains(x, z) || this.grimthreshDen?.contains(x, z) || this.sobekarDen?.contains(x, z) || this.pirateCove?.contains(x, z) || this.sunlessCourt?.contains(x, z) || this.tideDen?.contains(x, z) || this.fishingCharter?.contains(x, z) || this.falenstineKeep?.contains(x, z) || this.forestBridge?.contains(x, z) || this.casDens?.some((d) => d.contains(x, z)) || this.throneDens?.some((d) => d.contains(x, z))) return ZONE.FIELD;
     const land = this.landAt(x, z);
     if (!land) return ZONE.MOUNTAIN;
     const lx = Math.floor(x) - land.x0;
@@ -277,6 +279,7 @@ export class World {
     if (this.sobekarDen?.contains(x, z)) return this.sobekarDen.walkable(x, z);
     if (this.pirateCove?.contains(x, z)) return this.pirateCove.walkable(x, z);
     if (this.sunlessCourt?.contains(x, z)) return this.sunlessCourt.walkable(x, z);
+    if (this.throneDens) for (const den of this.throneDens) if (den.contains(x, z)) return den.walkable(x, z);
     if (this.tideDen?.contains(x, z)) return this.tideDen.walkable(x, z);
     if (this.casDens) for (const den of this.casDens) if (den.contains(x, z)) return den.walkable(x, z);
     if (this.fishingCharter?.contains(x, z)) return this.fishingCharter.walkable(x, z);
@@ -672,6 +675,8 @@ export class World {
     this.sobekarDen = buildSobekarDen(this);
     this.pirateCove = buildPirateCove(this);
     this.sunlessCourt = buildSunlessCourt(this);
+    // The two throne instances of the eternal war, inside Dawnspire and Hellspire: built the first time a hunter goes in.
+    this.throneDens = [buildDawnThrone(this), buildHellThrone(this)];
     this.tideDen = buildTideDen(this);
     // Casindora's underground instances: the Durnhal Deeps, the Falenstine Sewers, the Copperhold Deep Mine and
     // the Blackrock Delve, the two dens of giants under the cyclops camps (the Titan's Fold and the Emberdeep), the
@@ -695,6 +700,7 @@ export class World {
     this.placeBasinGate();
     this.placeCoveGate();
     this.placeSunlessGate();
+    this.placeThroneGates();
     this.falenstine = dressFalenstine(this);
     this.placeBriarheartGate();
     this.placeFenGate();
@@ -1677,7 +1683,7 @@ export class World {
     this.streamRadius = radius;
     const pull = (obj) => {
       if (!obj) return;
-      if (obj === this.group || obj === this.cave?.group || obj === this.volcano?.group || obj === this.iceDen?.group || obj === this.budgeNest?.group || obj === this.varkarnDen?.group || obj === this.morrowDen?.group || obj === this.bellwardenDen?.group || obj === this.velthraDen?.group || obj === this.skyrendDen?.group || obj === this.quagmawDen?.group || obj === this.grimthreshDen?.group || obj === this.sobekarDen?.group || obj === this.pirateCove?.group || obj === this.sunlessCourt?.group || obj === this.tideDen?.group || this.casDens?.some((d) => d.group === obj) || obj === this.fishingCharter?.group || obj === this.falenstineKeep?.group || obj === this.rift?.group) {
+      if (obj === this.group || obj === this.cave?.group || obj === this.volcano?.group || obj === this.iceDen?.group || obj === this.budgeNest?.group || obj === this.varkarnDen?.group || obj === this.morrowDen?.group || obj === this.bellwardenDen?.group || obj === this.velthraDen?.group || obj === this.skyrendDen?.group || obj === this.quagmawDen?.group || obj === this.grimthreshDen?.group || obj === this.sobekarDen?.group || obj === this.pirateCove?.group || obj === this.sunlessCourt?.group || obj === this.tideDen?.group || this.casDens?.some((d) => d.group === obj) || this.throneDens?.some((d) => d.group === obj) || obj === this.fishingCharter?.group || obj === this.falenstineKeep?.group || obj === this.rift?.group) {
         for (const child of [...obj.children]) pull(child);
         return;
       }
@@ -2102,7 +2108,7 @@ export class World {
 
   /** The dens, each its own small map: the Darksycle cave, the Volcano Den, the Frozen Throne, the Budge Nest and the castle of Falenstine (the city itself is open world). */
   get dens() {
-    return [this.cave, this.volcano, this.iceDen, this.budgeNest, this.tideDen, this.fishingCharter, this.falenstineKeep, this.varkarnDen, this.morrowDen, this.bellwardenDen, this.velthraDen, this.skyrendDen, this.quagmawDen, this.grimthreshDen, this.sobekarDen, this.pirateCove, this.sunlessCourt, ...(this.casDens || [])].filter(Boolean);
+    return [this.cave, this.volcano, this.iceDen, this.budgeNest, this.tideDen, this.fishingCharter, this.falenstineKeep, this.varkarnDen, this.morrowDen, this.bellwardenDen, this.velthraDen, this.skyrendDen, this.quagmawDen, this.grimthreshDen, this.sobekarDen, this.pirateCove, this.sunlessCourt, ...(this.throneDens || []), ...(this.casDens || [])].filter(Boolean);
   }
 
   /** The den whose map holds this position, if any. */
@@ -2180,6 +2186,12 @@ export class World {
   placeSunlessGate() {
     if (!this.sunlessCourt || !this.lands?.some((l) => l.kind === 'vinecrest')) return;
     placeSunlessGate(this);
+  }
+
+  /** The rune gates in the courtyards of Dawnspire and Hellspire: the ways in to the Holy Juggernaut's throne and the Shadow King's. */
+  placeThroneGates() {
+    if (!this.throneDens || !this.holyKeep || !this.demonKeep) return;
+    placeThroneGates(this);
   }
 
   /** The rune gate on Wyndmere Moor in the Falenstine Marches: the way into the Antlered Barrow, Morrowgaunt's lair. */

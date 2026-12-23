@@ -35,6 +35,11 @@ export const RARE_PROCS = {
   slagmaster: { name: 'Slagburst', bonus: 0.5, text: 'molten slag bursts from the blow: bonus damage and a burn on everything close' },
   darkprince: { name: 'Black Sun', bonus: 0.65, text: 'a black sun opens over the foe and falls on it: bonus damage, a brief stun, and a slow on everything close' },
   blackrockking: { name: 'Kingsfall', bonus: 0.65, text: 'the King\'s hammer falls with your blow and its runes burn: bonus damage, a stun, and a burn on everything close' },
+  // The two throne instances: the Holy Juggernaut and his marshal, the Shadow King and his.
+  dawnmarshal: { name: 'Daybreak', bonus: 0.5, text: 'a small sun rises in the foe and bursts: bonus damage, a brief stun, and it mends you' },
+  holyjuggernaut: { name: 'Dawnfall', bonus: 0.65, text: 'the Juggernaut\'s maul comes down in a pillar of dawn: bonus damage and a stun, a ring of light that strikes everything close, and it mends you' },
+  hellmarshal: { name: 'Horn of Hell', bonus: 0.55, text: 'burning horns gore up out of the ground under the foe: bonus damage, a burn and a slow' },
+  shadowking: { name: 'Lightless', bonus: 0.7, text: 'the light goes out round the foe and shadows close on it: bonus damage, a deep slow on everything close, and the dark takes a bite out of the next foe' },
   // Sobekar, the River King: one proc for each of his four rare drops, keyed by the item.
   sobekaraegis: { name: 'Sailguard', bonus: 0.4, chance: 0.08, text: 'the sail flares and a ring of scalding steam bursts round you: bonus damage, a burn on every foe close to you, and it mends you' },
   sobekarfang: { name: 'Death Roll', bonus: 0.9, text: 'the fang bites deep and rolls like the River King with his catch: heavy bonus damage, a bleed that poisons and a brief slow' },

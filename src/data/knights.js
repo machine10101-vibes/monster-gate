@@ -1,6 +1,7 @@
 /** Colours, lore and drop tables for the Demon Knight and the Holy Knight. */
 import { COURT_DELVE_DROPS } from './courtDelveGear.js';
 import { PIT_SPHINX_DROPS } from './pitSphinxGear.js';
+import { THRONE_DROPS } from './throneGear.js';
 
 export const HOLY = {
   plate: [0xdfe1e6, 0xd0d3da, 0xc2c6ce, 0xb3b8c1, 0xa4aab6],
@@ -180,6 +181,9 @@ export const GEAR_DROPS = {
   // The Hellmaw and the Tomb of Riddles: five weapons from each boss, one for each class, one kill in fifty for each
   // (src/data/pitSphinxGear.js).
   ...PIT_SPHINX_DROPS,
+  // The two throne instances: a weapon, a cape, a necklace and a ring from each lord and a weapon from each marshal,
+  // one kill in a hundred for each piece (src/data/throneGear.js).
+  ...THRONE_DROPS,
 };
 
 export const KNIGHT_TYPES = new Set(['demonknight', 'holyknight', 'keepwarden']);

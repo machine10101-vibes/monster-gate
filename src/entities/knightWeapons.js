@@ -36,7 +36,7 @@ function ctx() {
   return api;
 }
 
-function rod(c, z0, z1, r, fn, glow = false) {
+export function rod(c, z0, z1, r, fn, glow = false) {
   const n = Math.ceil(r);
   for (let z = z0; z <= z1; z++)
     for (let y = -n; y < n; y++)
@@ -46,7 +46,7 @@ function rod(c, z0, z1, r, fn, glow = false) {
       }
 }
 
-function ball(c, cx, cy, cz, r, fn, glow = false) {
+export function ball(c, cx, cy, cz, r, fn, glow = false) {
   const n = Math.ceil(r) + 1;
   for (let z = Math.floor(cz - n); z <= Math.ceil(cz + n); z++)
     for (let y = Math.floor(cy - n); y <= Math.ceil(cy + n); y++)
@@ -169,7 +169,7 @@ export function demonShieldVoxels() {
 /* ================================================================ */
 
 /** A crystal spike of a few shrinking blocks (voxel coordinates). fn(x, y, z, t). */
-function blockSpike(c, x, y, z, dx, dy, dz, len, r0, fn, r1 = 0.6) {
+export function blockSpike(c, x, y, z, dx, dy, dz, len, r0, fn, r1 = 0.6) {
   const l = Math.hypot(dx, dy, dz) || 1;
   const d = [dx / l, dy / l, dz / l];
   const n = Math.max(3, Math.min(6, Math.round(len / 4)));
@@ -185,7 +185,7 @@ function blockSpike(c, x, y, z, dx, dy, dz, len, r0, fn, r1 = 0.6) {
 }
 
 /** A dense painter over a fixed box of voxel coordinates, for models too big for the sparse one. */
-function dense(x0, x1, y0, y1, z0, z1) {
+export function dense(x0, x1, y0, y1, z0, z1) {
   const M = new VoxelModel(x1 - x0 + 1, y1 - y0 + 1, z1 - z0 + 1);
   const f = Math.floor;
   return {

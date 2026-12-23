@@ -372,8 +372,8 @@ export const CAS_DENS = {
     hint: 'The Broken Seal — Malzagoth, the Pit Tyrant, has torn open the ground of the ash country from below. For hunters of level 95 and up. Walk into the gate to go down.',
     enterNote: 'Three halls of demons lie ahead, each shut by a jaw of fangs that opens only when every demon of that hall is down. Malzagoth sits on the Pit Throne beyond them.',
     theme: 'cave',
-    // East of the Emberdeep and more than a screen's reach (96) from it.
-    ox: 3290,
+    // East of the two throne halls (src/data/throneHalls.js) and more than a screen's reach (96) from them.
+    ox: 3690,
     oz: 1200,
     w: 150,
     d: 262,
@@ -426,7 +426,7 @@ export const CAS_DENS = {
     // Cut halls: square rooms and straight ways between them.
     hewn: true,
     // East of the Hellmaw and more than a screen's reach (96) from it.
-    ox: 3540,
+    ox: 3940,
     oz: 1200,
     w: 150,
     d: 262,

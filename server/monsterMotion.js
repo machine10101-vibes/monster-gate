@@ -9,6 +9,8 @@
  * ground is known to be clear.
  */
 
+import { THRONE_GUARDS, THRONE_LORDS } from '../src/data/throneLords.js';
+
 export const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -20,6 +22,7 @@ const HEAVY = new Set([
   'darkprince', 'shadowguard', 'blackrockking', 'slagmaster',
   'cyclopsking', 'herdmaster', 'stoneseer', 'cyclopsbrute', 'cyclopshurler', 'magmalord', 'furnacewarden', 'flamecaller', 'cinderthrall', 'embercaster',
   'pittyrant', 'chainwarden', 'hellbrute', 'hellcaller', 'greatsphinx', 'sunvizier', 'embalmer',
+  ...THRONE_GUARDS, ...THRONE_LORDS,
 ]);
 
 /** How far apart two monsters keep (each one's share of it), by kind; 0.7 for the rest. */
@@ -29,6 +32,8 @@ const BODY = {
   tiger: 0.9, oasiscroc: 1, giantsnowwolf: 1, demonknight: 0.9, holyknight: 0.9, keepwarden: 1, grizzly: 1.3, lesserdemon: 0.8, greaterdemon: 1.3, sobekar: 2.6, sickleraptor: 0.9, pirateking: 1.3, firstmate: 1, darkprince: 1.3, shadowguard: 1, blackrockking: 1.5, slagmaster: 1.1,
   cyclopsking: 2.3, herdmaster: 1.6, stoneseer: 1.45, cyclopsbrute: 1.25, cyclopshurler: 1.1, magmalord: 2.3, furnacewarden: 1.55, flamecaller: 1.2, cinderthrall: 1.05, embercaster: 0.95,
   pittyrant: 2.5, chainwarden: 1.6, hellbrute: 1.2, hellcaller: 1, greatsphinx: 2.9, sunvizier: 1.25, tombjackal: 1, embalmer: 0.95,
+  holythroneguard: 0.95, holylightbearer: 0.9, dawnmarshal: 1.15, holyjuggernaut: 1.8,
+  demonthroneguard: 0.95, demonhellcaster: 0.9, hellmarshal: 1.15, shadowking: 1.8,
   orcwarrior: 0.85, darkdwarfwarrior: 0.85,
 };
 

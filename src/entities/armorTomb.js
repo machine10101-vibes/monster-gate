@@ -154,7 +154,7 @@ const plate = {
     return stand(f);
   }], ['forearm', () => {
     const f = piece(GRAIN.limb, [-11, 16], [-12, 16], [-16, 6]);
-    f.lathe(-14, 0, prof([-14, 9], [-12, 7.8], [-3, 9], [0, 9.8]), (z, ang) => (z < -12.6 || z > -1.4 ? met(T.goldHi) : Math.abs(z + 11) < 1.1 || Math.abs(z + 3) < 1.1 ? T.lapis : wrapT(ang * 2.55, 1) < 0.16 ? met(T.goldLo) : gold(ang * 8, 0, z)), { cy: 1 });
+    f.lathe(-14, 0, prof([-14, 9.2], [-12, 8.8], [-3, 9.6], [0, 10]), (z, ang) => (z < -12.6 || z > -1.4 ? met(T.goldHi) : Math.abs(z + 11) < 1.1 || Math.abs(z + 3) < 1.1 ? T.lapis : wrapT(ang * 2.55, 1) < 0.16 ? met(T.goldLo) : gold(ang * 8, 0, z)), { cy: 1 });
     // A wing folded back along the outside.
     for (let i = 0; i < 3; i++) { const x = 9.4 + i * 0.9; f.tube([[x, 4 - i * 2.6, -11], [x + 1.4, 6 - i * 2.6, -4], [x + 1.8, 9 - i * 2.4, 4]], [1.9, 0.6], (t) => (t > 0.86 ? T.turq : wrapT(t * 6, 1) < 0.4 ? T.lapis : met(T.goldMid)), { flat: 1.3 }); }
     return stand(f);
@@ -274,8 +274,8 @@ const leather = {
     return stand(f);
   }], ['forearm', () => {
     const f = piece(GRAIN.limb, 13, [-10, 13], [-16, 3]);
-    f.lathe(-14, 0, prof([-14, 8], [-11, 7.4], [-3, 8.2], [0, 9]), (z, ang) => (Math.abs(z + 12.6) < 1.1 || Math.abs(z + 1.2) < 1.1 ? met(T.goldHi) : bound(z, ang)), { cy: 1 });
-    f.block(8, 1, -7, 1.8, 4, 4.6, (x, y, z, e) => (e < 0.9 ? met(T.goldHi) : ankh(y - 1, z + 7.4, 3.6) ? met(T.goldHi) : T.black), 1.2);
+    f.lathe(-14, 0, prof([-14, 8.8], [-11, 8.8], [-3, 9.5], [0, 9.8]), (z, ang) => (Math.abs(z + 12.6) < 1.1 || Math.abs(z + 1.2) < 1.1 ? met(T.goldHi) : bound(z, ang)), { cy: 1 });
+    f.block(9, 1, -7, 1.8, 4, 4.6, (x, y, z, e) => (e < 0.9 ? met(T.goldHi) : ankh(y - 1, z + 7.4, 3.6) ? met(T.goldHi) : T.black), 1.2);
     // A loose end.
     f.tube([[2, 8, -10], [3, 11, -13], [2, 11.6, -15.6]], [1.4, 1], T.linen, { flat: 0.4 });
     return stand(f);

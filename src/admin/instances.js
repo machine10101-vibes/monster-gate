@@ -7,6 +7,7 @@
  * The admin page never applies the document, so the game's own tables here still hold the built-in values. Numbers
  * from the Balance tab are laid over them for the preview, as World 1 does.
  */
+import { watchPreviews } from './previews.js';
 import { loadStats, reportEditorVersion, saveStats } from './api.js';
 import { esc } from './view.js';
 import { MONSTERS } from '../data/catalog.js';
@@ -15,7 +16,7 @@ import { monsterHitDamage, monsterHp } from '../data/combatStats.js';
 import { killXp } from '../data/skillXp.js';
 import { STATS, createMonsters } from '../../server/content.js';
 import {
-  INSTANCE_LEVEL, cleanInstances, describeStatChanges, effectiveStatLayer, sanitizeStatOverrides,
+  INSTANCE_LEVEL, boostXp, cleanInstances, describeStatChanges, effectiveStatLayer, sanitizeStatOverrides,
 } from '../../supabase/functions/_shared/statBounds.js';
 
 const fmt = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
@@ -43,9 +44,15 @@ export function typeNumbers(type, layer) {
 }
 
 /** One line of the preview: what a monster is now, and with its instance at `to`. */
-export function previewRow(type, top, to, layer) {
+export function previewRow(type, top, to, layer, rate = 1) {
   const s = typeNumbers(type, layer);
-  const at = (t) => ({ level: t.level, hp: monsterHp(s.hp * t.hpMul), blow: monsterHitDamage(s.dmg * t.blowMul, t.level), xp: killXp(t.level) });
+  const at = (t) => ({
+    level: t.level,
+    hp: monsterHp(s.hp * t.hpMul),
+    blow: monsterHitDamage(s.dmg * t.blowMul, t.level),
+    xp: Math.round(boostXp(STATS[type].passive ? 3 : killXp(t.level), rate)),
+    gold: STATS[type].passive ? null : Math.max(2, 5 * t.level),
+  });
   const same = { level: s.level, hpMul: 1, blowMul: 1 };
   return { was: at(same), now: at(to === top ? same : scaleToInstance(s.level, top, to)) };
 }
@@ -83,25 +90,7 @@ export async function mountInstances(stage, session, stamp) {
   };
 
   const thumb = (inst, px, big = false) => `<span class="bal-thumb${big ? ' big' : ''}" data-i="${esc(inst.boss)}" data-px="${px}">${esc(inst.name.replace(/^The /, '')[0])}</span>`;
-  /** The bosses' pictures, from the game's own bestiary. Without them the cards keep a letter. */
-  function hydrate() {
-    for (const el of root.querySelectorAll('.bal-thumb:not([data-done])')) {
-      if (!ui.thumbs?.renderThumb) return;
-      el.dataset.done = '1';
-      try {
-        // The open instance's own picture at once; the list's wait their turn.
-        const render = el.classList.contains('big') ? ui.thumbs.renderThumbNow : ui.thumbs.renderThumb;
-        el.replaceChildren(render({ kind: 'monster', id: el.dataset.i }, Number(el.dataset.px)));
-      } catch (err) {
-        console.warn('instance thumb', el.dataset.i, err);
-      }
-    }
-    try {
-      ui.thumbs?.flushThumbs?.(40);
-    } catch (err) {
-      console.warn('instance thumbs', err);
-    }
-  }
+  const hydrate = watchPreviews(root, () => ui.thumbs);
 
   function cardText(inst) {
     const top = topOf(inst);
@@ -112,10 +101,11 @@ export async function mountInstances(stage, session, stamp) {
   function previewHtml(inst) {
     const top = topOf(inst);
     const to = levelOf(inst);
-    const rows = [...rosters.get(inst.id)].map(([type, n]) => ({ type, n, ...previewRow(type, top, to, layer) })).sort((a, b) => b.was.level - a.was.level || a.n - b.n);
-    const cell = (r, k) => (r.now[k] === r.was[k] ? fmt(r.was[k]) : `<s>${fmt(r.was[k])}</s> <b>${fmt(r.now[k])}</b>`);
-    return `<table class="sk-table in-table"><thead><tr><th>Monster</th><th>Level</th><th>Health</th><th>Blow</th><th>Kill XP</th></tr></thead><tbody>${rows.map((r) => `<tr class="bal-rec-row${to === top ? '' : ' changed'}">
-      <td>${esc(nameOf(r.type))}${r.n > 1 ? ` <small class="sk-muted">×${r.n}</small>` : ''}</td>${['level', 'hp', 'blow', 'xp'].map((k) => `<td>${cell(r, k)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    const rows = [...rosters.get(inst.id)].map(([type, n]) => ({ type, n, ...previewRow(type, top, to, layer, savedDoc.xpRate) })).sort((a, b) => b.was.level - a.was.level || a.n - b.n);
+    const cell = (r, k) => r.now[k] === null ? '1–2' : (r.now[k] === r.was[k] ? fmt(r.was[k]) : `<s>${fmt(r.was[k])}</s> <b>${fmt(r.now[k])}</b>`);
+    const columns = { level: 'Level', hp: 'Health', blow: 'Blow', xp: `XP ×${savedDoc.xpRate || 1}`, gold: 'Gold' };
+    return `<table class="sk-table in-table"><thead><tr><th>Monster</th>${Object.values(columns).map(label => `<th>${label}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr class="bal-rec-row${to === top ? '' : ' changed'}">
+      <td>${esc(nameOf(r.type))}${r.n > 1 ? ` <small class="sk-muted">×${r.n}</small>` : ''}</td>${Object.entries(columns).map(([k, label]) => `<td data-stat="${label}">${cell(r, k)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
   }
 
   function detailHtml(inst) {
@@ -131,7 +121,7 @@ export async function mountInstances(stage, session, stamp) {
           <button type="button" class="act quiet" data-in="reset"${draft[inst.id] == null ? ' disabled' : ''}>Back to level ${top}</button>
         </div>
         <p class="sk-note warn" data-in="bad"${bad(inst.id) ? '' : ' hidden'}>A level is a whole number from ${INSTANCE_LEVEL.min} to ${INSTANCE_LEVEL.max}.</p>
-        <p class="sk-note">Guards keep their place below the boss. Health, blows, armor, kill XP and gold follow the level; drops, speed and quests stay as they are. The same monsters elsewhere in the world do not change.</p>
+        <p class="sk-note">World 1 rewards include the saved XP multiplier. Health, blows, armor, kill XP and gold follow the level; drops, speed and quests stay as they are. The same monsters elsewhere in the world do not change.</p>
         <div data-in="preview">${previewHtml(inst)}</div>
         <p class="sk-note">Blow is one ordinary hit before the hunter's armor and Defense.</p>
       </section>`;

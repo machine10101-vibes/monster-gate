@@ -9,6 +9,8 @@ import {
   PATHS,
   WINDOWS,
   ago,
+  accountAccess,
+  endsSoon,
   creatureName,
   realmName,
   formatCount,
@@ -81,22 +83,57 @@ const SORTS = [
   ['kills', 'Slain'],
 ];
 
-/** Show N and, for hunters, Sort by: the table header buttons are hidden on a phone, so this is the way to sort there. */
-function listBar(ui, shown, total, noun, { sort = false } = {}) {
-  const limit = pickHtml('data-limit-pick', LIMITS.map((n) => [n, String(n)]), limitOf(ui), `${noun} to show`);
-  const sorter = sort
+export function recordPage(model, ui) {
+  let all = model.players;
+  if (ui.tab === 'accounts') all = all.filter(p => p.kind === 'account');
+  if (ui.tab === 'bestiary') {
+    const q = String(ui.beastQuery || '').trim().toLowerCase();
+    all = model.view.creatures.filter(row => !q || `${row.name} ${row.id}`.toLowerCase().includes(q));
+  }
+  const limit = limitOf(ui);
+  const pages = Math.max(1, Math.ceil(all.length / limit));
+  const page = Math.min(pages - 1, Math.max(0, ui.page | 0));
+  const start = page * limit;
+  return { page, pages, start, rows: all.slice(start, start + limit), total: all.length, maxKills: all[0]?.kills };
+}
+
+function pager({ page, pages }) {
+  if (pages < 2) return '';
+  return `<div class="record-pager">
+    <button type="button" class="mini" data-page-go="${page - 1}" ${page ? '' : 'disabled'}>Previous</button>
+    <span>Page ${page + 1} of ${pages}</span>
+    <button type="button" class="mini" data-page-go="${page + 1}" ${page + 1 < pages ? '' : 'disabled'}>Next</button>
+  </div>`;
+}
+
+const ACCESS = [
+  ['', 'All accounts'], ['active', 'Active passes'], ['soon', 'Ends within 7 days'], ['paid', 'Paid passes'],
+  ['free', 'Free passes'], ['inactive', 'Inactive passes'], ['linked', 'Wallet linked'], ['unlinked', 'No wallet'],
+];
+
+function listBar(ui, range, noun, extra = '') {
+  const { start, rows, total } = range;
+  const limit = pickHtml('data-limit-pick', LIMITS.map(n => [n, String(n)]), limitOf(ui), `${noun} per page`);
+  const direction = ['class', 'name'].includes(ui.sort) ? ['A–Z', 'Z–A']
+    : ui.sort === 'updated' ? ['Oldest', 'Newest'] : ['Low first', 'High first'];
+  const sorter = ui.tab === 'hunters'
     ? `<label class="pick-label"><span>Sort</span>${pickHtml('data-sort-pick', SORTS, ui.sort || 'updated', 'Sort by')}</label>
-      <button type="button" class="seg dir" data-sort="${esc(ui.sort || 'updated')}" aria-label="Reverse the order">${ui.dir === 'asc' ? '↑ Low first' : '↓ High first'}</button>`
+      <button type="button" class="seg dir" data-sort="${esc(ui.sort || 'updated')}" title="Reverse the order">${ui.dir === 'asc' ? '↑ ' + direction[0] : '↓ ' + direction[1]}</button>`
     : '';
-  return `<div class="list-bar">
-    <label class="pick-label"><span>Show</span>${limit}</label>
-    ${sorter}
-    <em>${esc(formatCount(shown))} of ${esc(formatCount(total))} ${esc(noun)}</em>
+  return `<div class="list-bar" tabindex="-1">
+    ${total > LIMITS[0] ? `<label class="pick-label"><span>Show</span>${limit}</label>` : ''}
+    ${sorter}${extra}
+    <em role="status">${range.pages > 1 ? `${formatCount(start + 1)}–${formatCount(start + rows.length)} of ` : ''}${formatCount(total)} ${esc(total === 1 ? noun.slice(0, -1) : noun)}</em>
+    ${pager(range)}
   </div>`;
 }
 
 export function chipsHtml(ui) {
   const chips = [];
+  if (Number.isFinite(ui.recordDay)) {
+    const date = new Date(ui.recordDay).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' });
+    chips.push(['day', `${ui.dayField === 'created' ? 'Created' : 'Updated'} ${date} UTC`]);
+  }
   if (ui.tab === 'bestiary' && ui.beastQuery) chips.push(['beast', ui.beastQuery]);
   if (ui.query) chips.push(['query', `“${ui.query}”`]);
   if (ui.classId) {
@@ -128,8 +165,10 @@ export function toolsNote(model, ui = {}) {
   const accounts = ui.tab === 'accounts';
   const shown = accounts ? model.view.accounts : model.players.length;
   const total = accounts ? model.pulse.accounts : model.total;
+  if (ui.tab === 'hunters' && shown === total) return 'Gold and kills are account totals';
+  if (accounts && shown === total) return '';
   const scope = ui.classId || ui.band || ui.pathId || ui.creature || ui.realm;
-  return `${formatCount(shown)} of ${formatCount(total)} ${accounts ? 'email accounts' : 'records'}${scope ? ' · All characters on matching records' : ''}`;
+  return `${formatCount(shown)} of ${formatCount(total)} ${accounts ? 'email accounts' : 'records'}${ui.tab === 'hunters' ? ' · Gold and kills are account totals' : scope ? ' · All characters on matching records' : ''}`;
 }
 
 function cards(model) {
@@ -142,20 +181,28 @@ function cards(model) {
   </div>`;
 }
 
-function activityChart(activity) {
+function activityChart(activity, ui) {
   const rows = activity || [];
   if (!rows.length) return '<p class="empty">No recent account activity yet.</p>';
-  const max = Math.max(1, ...rows.map((day) => day.active));
-  const total = rows.reduce((sum, day) => sum + day.active, 0);
+  const created = ui.dayField === 'created';
+  const field = created ? 'joined' : 'active';
+  const count = day => day[field] || 0;
+  const max = Math.max(1, ...rows.map(count));
+  const total = rows.reduce((sum, day) => sum + count(day), 0);
   const bars = rows.map(day => {
     const date = esc(`${day.month} ${day.label}`);
-    const value = esc(formatCount(day.active));
-    return `<div class="day-column" title="${date} UTC · ${value} records" aria-label="${date} UTC, ${value} records" role="img">
-      <div class="day-track"><i style="height:${100 * day.active / max}%"></i><b>${value}</b></div>
-      <span>${esc(day.label)}</span></div>`;
+    const value = esc(formatCount(count(day)));
+    const label = `${date} UTC · ${value} ${count(day) === 1 ? 'record' : 'records'} ${created ? 'created' : 'last updated'}`;
+    return `<button type="button" class="day-column" title="${label}" aria-label="${label}" data-record-day="${day.day}"${count(day) ? '' : ' disabled'}>
+      <span class="day-track"><i style="height:${82 * count(day) / max}%"></i><b>${value}</b></span>
+      <span>${esc(day.label)}</span></button>`;
   }).join('');
   return `<div class="activity-chart">
-    <div class="day-summary"><strong>${esc(formatCount(total))} records</strong><span>${esc(rows[0].month)} ${esc(rows[0].label)} – ${esc(rows[rows.length - 1].month)} ${esc(rows[rows.length - 1].label)} UTC</span></div>
+    <div class="day-metric" role="group" aria-label="Records by date">
+      <button type="button" data-day-field="updated" aria-pressed="${!created}">Last update</button>
+      <button type="button" data-day-field="created" aria-pressed="${created}">Created</button>
+    </div>
+    <div class="day-summary"><strong>${esc(formatCount(total))} ${total === 1 ? 'record' : 'records'}</strong><span>${esc(rows[0].month)} ${esc(rows[0].label)} – ${esc(rows[rows.length - 1].month)} ${esc(rows[rows.length - 1].label)} UTC</span></div>
     <div class="day-bars">${bars}</div>
   </div>`;
 }
@@ -164,7 +211,7 @@ function ledgerTab(model, ui) {
   const view = model.view;
   const latest = model.players.filter(p => p.updatedAt > 0 && p.updatedAt <= model.now)
     .sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 6);
-  const activity = activityChart(view.activity);
+  const activity = activityChart(view.activity, ui);
   const rows = latest.length
     ? latest.map((player) => `<button type="button" class="recent${player.id === model.selected?.id ? ' on' : ''}" data-player="${esc(player.id)}">
         <b>${esc(player.name)}</b>
@@ -182,15 +229,15 @@ function ledgerTab(model, ui) {
     ? foldHtml({ id: 'dash-sales', title: 'Subscriptions & sales', kicker: 'All accounts', open: false, meta: `${formatCount(sub.active)} active · ${usd(sub.usdTotal)}`, cls: 'fold-cards', phone: false, body: () => `${subscriptionCards(ui.subscriptions)}` })
     : '';
   const realms = view.realms.filter((row) => row.n);
+  const counts = model.periods || { all: model.players.length, ...view.active };
   return `${cards(model)}
-    <div class="update-summary">
-      <span>Records updated</span>
-      <b>${formatCount(view.active.h24)} <small>24h</small></b>
-      <b>${formatCount(view.active.d7)} <small>7d</small></b>
-      <b>${formatCount(view.active.d30)} <small>30d</small></b>
+    <div class="update-summary" role="group" aria-label="Last update window">
+      <span>Last update</span>
+      ${[['all', 'All', counts.all], ['1', '24h', counts.h24], ['7', '7d', counts.d7], ['30', '30d', counts.d30]].map(([key, label, n]) =>
+        `<button type="button" data-window="${key}" aria-pressed="${!Number.isFinite(ui.recordDay) && (ui.window || 'all') === key}"><small>${label}</small> <b>${formatCount(n)}</b></button>`).join('')}
     </div>
     <div class="split dash-primary">
-      ${foldHtml({ id: 'dash-activity', title: 'Last update by day', meta: '14 days', phone: true, body: activity })}
+      ${foldHtml({ id: 'dash-activity', title: 'Daily records', meta: '14 days', phone: true, body: activity })}
       ${foldHtml({ id: 'dash-latest', title: 'Recent updates', meta: latest[0] ? ago(latest[0].updatedAt, model.now) : 'None yet', body: `<div class="recents">${rows}</div>` })}
     </div>
     ${sales}
@@ -231,65 +278,65 @@ function staffSheet(model, ui) {
 function sortHead(label, key, ui) {
   const on = ui.sort === key;
   const mark = on ? (ui.dir === 'asc' ? ' ↑' : ' ↓') : '';
-  return `<th><button type="button" data-sort="${esc(key)}" aria-sort="${on ? (ui.dir === 'asc' ? 'ascending' : 'descending') : 'none'}">${esc(label)}${mark}</button></th>`;
+  return `<th aria-sort="${on ? (ui.dir === 'asc' ? 'ascending' : 'descending') : 'none'}"><button type="button" data-sort="${esc(key)}">${esc(label)}${mark}</button></th>`;
 }
 
 function dateLabel(ms) {
   return ms ? new Date(ms).toLocaleString() : '—';
 }
 
-function accessFacts(player, now = Date.now()) {
+function accessFacts(player, now, expanded) {
   if (player.kind !== 'account') return '';
-  const wallet = player.walletAddress
-    ? `Connected · ${esc(player.walletAddress.slice(0, 9))}…${esc(player.walletAddress.slice(-6))}`
-    : 'Not connected';
-  const paidActive = player.paidExpiresAt > now;
-  const trialActive = player.trialPassExpiresAt > now;
-  const membershipActive = player.membershipExpiresAt > now;
-  return `<section class="sheet mg-frame account-access">
-    <header><span>Account access</span><h3>Wallet & Gate Pass</h3></header>
+  const wallet = player.walletAddress || (player.walletKnown ? 'Not linked' : 'Unavailable');
+  const status = (known, end, fallback) => !known ? 'Unavailable' : end
+    ? `${end > now ? 'Active until' : 'Ended'} ${esc(dateLabel(end))}` : fallback;
+  return `<details class="account-access"${expanded ? ' open' : ''}>
+    <summary>Gate Pass &amp; wallet · ${PASS_LABEL[accountAccess(player, now)]}</summary>
     <dl class="facts">
-      <div><dt>Connected wallet</dt><dd>${wallet}</dd></div>
-      <div><dt>Paid subscription</dt><dd>${paidActive ? 'Active' : 'Not active'} · ${esc(dateLabel(player.paidExpiresAt))}</dd></div>
-      <div><dt>10-day trial pass</dt><dd>${trialActive ? 'Active' : player.trialPassExpiresAt ? 'Expired' : 'Not used'} · ${esc(dateLabel(player.trialPassExpiresAt))}</dd></div>
-      <div><dt>Gate Pass access</dt><dd>${membershipActive ? 'Active' : 'Inactive'} · ${esc(dateLabel(player.membershipExpiresAt))}</dd></div>
+      <div><dt>Gate Pass</dt><dd>${status(player.passKnown, player.membershipExpiresAt, 'Inactive')}</dd></div>
+      <div><dt>Paid subscription</dt><dd>${status(player.paidKnown, player.paidExpiresAt, 'Not active')}</dd></div>
+      <div><dt>10-day trial pass</dt><dd>${status(player.trialKnown, player.trialPassExpiresAt, 'Not used')}</dd></div>
+      <div><dt>Wallet</dt><dd>${esc(wallet)}</dd></div>
+      <div><dt>Joined</dt><dd>${esc(dateLabel(player.createdAt))}</dd></div>
     </dl>
-  </section>`;
+  </details>`;
+}
+
+const PASS_LABEL = { unknown: 'Unavailable', expired: 'Expired', inactive: 'Inactive', active: 'Active', paid: 'Paid', free: 'Free' };
+
+function openRecord(player, title) {
+  return `<button type="button" class="record-link" data-player="${esc(player.id)}" aria-controls="drawer">${esc(title)}</button>`;
 }
 
 function accountsTab(model, ui) {
-  const all = model.players.filter((player) => player.kind === 'account');
-  const rows = all.slice(0, limitOf(ui));
-  const body = rows.length ? rows.map((player) => {
-    const wallet = player.walletAddress ? 'Connected' : '—';
-    const paid = player.paidExpiresAt > model.now ? 'Active' : '—';
-    const trial = player.trialPassExpiresAt > model.now ? 'Active' : player.trialPassExpiresAt ? 'Expired' : '—';
-    const gate = player.membershipExpiresAt > model.now ? 'Active' : 'Inactive';
+  const range = recordPage(model, ui);
+  const body = range.rows.length ? range.rows.map(player => {
+    const pass = accountAccess(player, model.now);
+    const soon = endsSoon(player, model.now);
+    const wallet = player.walletAddress ? 'Linked' : player.walletKnown ? 'None' : 'Unavailable';
+    const end = player.membershipExpiresAt;
+    const date = end ? new Date(end).toLocaleDateString(undefined, { dateStyle: 'medium' }) : '';
     return `<tr class="${player.id === model.selected?.id ? 'on' : ''}" data-player="${esc(player.id)}">
-      <td data-label="Account"><b>${esc(player.email || player.name)}</b><small>Joined ${esc(dateLabel(player.createdAt))}</small></td>
-      <td data-label="Wallet">${esc(wallet)}</td>
-      <td data-label="Paid subscription">${esc(paid)}<small>${esc(dateLabel(player.paidExpiresAt))}</small></td>
-      <td data-label="10-day pass">${esc(trial)}<small>${esc(dateLabel(player.trialPassExpiresAt))}</small></td>
-      <td data-label="Gate Pass">${esc(gate)}<small>${esc(dateLabel(player.membershipExpiresAt))}</small></td>
+      <td data-label="Account">${openRecord(player, player.email || player.name)}<small>${player.characters ? esc(player.name) : 'No hunter yet'}</small>${staffBadge(player)}</td>
+      <td data-label="Wallet">${wallet}</td>
+      <td data-label="Gate Pass"><span class="pass-tag ${soon ? 'soon' : pass}">${PASS_LABEL[pass]}</span>${date ? `<small title="${esc(dateLabel(end))}">${end > model.now ? 'Ends' : 'Ended'} ${esc(date)}</small>` : ''}</td>
     </tr>`;
-  }).join('') : '<tr><td colspan="5" class="empty">No matching email accounts.</td></tr>';
-  const airdrop = ui.canPromote ? `<section class="airdrop-bar mg-frame">
-      <div><b>Airdrop</b><small>Choose accounts and their characters, then send items straight into their bags, even a full one.</small></div>
-      <button type="button" class="act primary" data-airdrop>Open airdrop</button>
-    </section>` : '';
-  return `${airdrop}${listBar(ui, rows.length, all.length, 'accounts')}<div class="table-wrap mg-frame">
+  }).join('') : '<tr><td colspan="3" class="empty">No matching email accounts.</td></tr>';
+  const tools = `${pickHtml('data-access-pick', ACCESS, ui.access || '', 'Filter accounts by pass or wallet')}
+    ${ui.canPromote ? '<button type="button" class="act" data-airdrop>Airdrop</button>' : ''}`;
+  return `${listBar(ui, range, 'accounts', tools)}<div class="table-wrap mg-frame">
     <table class="hunters account-table"><thead><tr>
-      <th>Account</th><th>Wallet</th><th>Paid subscription</th><th>10-day pass</th><th>Gate Pass</th>
+      <th>Account</th><th>Wallet</th><th>Gate Pass</th>
     </tr></thead><tbody>${body}</tbody></table>
-  </div><p class="more">${all.length.toLocaleString()} email accounts${all.length > rows.length ? `, the first ${rows.length.toLocaleString()} shown (pick more with Show)` : ''}. Select a row for full account and hunter details.</p>`;
+  </div>${pager(range)}`;
 }
 
 function huntersTab(model, ui) {
-  const cap = limitOf(ui);
-  const rows = model.players.slice(0, cap);
+  const range = recordPage(model, ui);
+  const { rows } = range;
   const body = rows.length
     ? rows.map((player) => `<tr class="${player.id === model.selected?.id ? 'on' : ''}" data-player="${esc(player.id)}">
-        <td data-label="Hunter"><b>${esc(player.name)}</b><small>${esc(player.sub)}</small>${staffBadge(player)}</td>
+        <td data-label="Hunter">${openRecord(player, player.name)}<small>${esc(player.sub)}${player.characters > 1 ? ` · ${player.characters} hunters` : ''}</small>${staffBadge(player)}</td>
         <td data-label="Class">${esc(player.className)}${player.pathName ? `<small>${esc(player.pathName)}</small>` : ''}</td>
         <td data-label="Lv">${player.level ? esc(String(player.level)) : '—'}${player.rankLetter ? `<small>${esc(player.rankLetter)}</small>` : ''}</td>
         <td data-label="Gold">${esc(formatCount(player.gold))}</td>
@@ -297,10 +344,7 @@ function huntersTab(model, ui) {
         <td data-label="Updated">${esc(ago(player.updatedAt, model.now))}</td>
       </tr>`).join('')
     : '<tr><td colspan="6" class="empty">No matching records.</td></tr>';
-  const more = model.players.length > cap
-    ? `<p class="more">Showing the first ${cap}. Pick more with Show, or narrow the search.</p>`
-    : '';
-  return `${listBar(ui, rows.length, model.players.length, 'hunters', { sort: true })}<div class="table-wrap mg-frame">
+  return `${listBar(ui, range, 'hunters')}<div class="table-wrap mg-frame">
     <table class="hunters">
       <thead><tr>
         ${sortHead('Hunter', 'name', ui)}
@@ -312,7 +356,7 @@ function huntersTab(model, ui) {
       </tr></thead>
       <tbody>${body}</tbody>
     </table>
-  </div>${more}`;
+  </div>${pager(range)}`;
 }
 
 function coffersTab(model, ui) {
@@ -337,12 +381,10 @@ function coffersTab(model, ui) {
 }
 
 function bestiaryTab(model, ui) {
-  const q = String(ui.beastQuery || '').trim().toLowerCase();
-  const all = model.view.creatures.filter((row) => !q || `${row.name} ${row.id}`.toLowerCase().includes(q));
+  const range = recordPage(model, ui);
+  const { rows, maxKills: max } = range;
   if (!model.view.creatures.length) return sheet('Bestiary', 'Slain', '<p class="empty">No creatures have been slain in these records.</p>');
-  if (!all.length) return sheet('Bestiary', 'Slain', '<p class="empty">No slain creature matches that search.</p>');
-  const rows = all.slice(0, limitOf(ui));
-  const max = Math.max(...rows.map((row) => row.kills));
+  if (!rows.length) return sheet('Bestiary', 'Slain', '<p class="empty">No slain creature matches that search.</p>');
   const list = rows.map((row) => {
     const on = ui.creature === row.id ? ' on' : '';
     const open = ui.canPromote ? `<button type="button" class="chip" data-balance="${esc(row.id)}">Balance</button>` : '';
@@ -350,9 +392,9 @@ function bestiaryTab(model, ui) {
       <b>${esc(row.name)}</b>
       <span>${esc(formatCount(row.kills))} slain · ${esc(formatCount(row.hunters))} hunters</span>
       <i></i>
-    </button>${open}</div>`;
+    </button><button type="button" class="chip" data-preview-monster="${esc(row.id)}" aria-label="View ${esc(row.name)} in 3D">3D</button>${open}</div>`;
   }).join('');
-  return `${listBar(ui, rows.length, all.length, 'creatures')}${sheet('Bestiary', 'Click a creature to keep only its hunters', `<div class="beasts">${list}</div>`)}`;
+  return `${listBar(ui, range, 'creatures')}${sheet('Bestiary', 'Select a creature to see its hunters', `<div class="beasts">${list}</div>`)}${pager(range)}`;
 }
 
 function pathsTab(model, ui) {
@@ -584,10 +626,10 @@ export function drawerHtml(model, ui) {
   const player = model?.selected;
   if (!player) return '';
   const roster = player.roster;
-  const index = Math.max(0, Math.min(roster.length - 1, ui.char | 0));
+  const index = Math.max(0, Math.min(roster.length - 1, (ui.char ?? leadIndex(player)) | 0));
   const character = roster[index];
   const tabs = roster.map((item, i) => (
-    `<button type="button" class="char-tab${i === index ? ' on' : ''}" data-char="${i}">${esc(item.name)}</button>`
+    `<button type="button" class="char-tab${i === index ? ' on' : ''}" data-char="${i}" aria-pressed="${i === index}">${esc(item.name)}</button>`
   )).join('');
   const body = character ? characterBody(character) : '<p class="empty">This account has not made a hunter.</p>';
   const retired = player.retired.length
@@ -598,22 +640,27 @@ export function drawerHtml(model, ui) {
       ? `<button type="button" class="act warn" data-demote="${esc(player.id)}">Remove moderator</button>`
       : `<button type="button" class="act" data-promote="${esc(player.id)}">Make moderator</button>`
     : '';
+  const warning = [ui.refreshError, ui.warning, ui.subscriptionsError,
+    ui.ledger?.skillsCurrent === false && 'Levels may be outdated.', ui.hold && 'Updates paused.'].filter(Boolean).join(' ');
   return `<aside class="drawer mg-frame" aria-label="Hunter">
     <header>
       <div>
-        <b>${esc(player.name)}</b>
-        <small>${esc(player.sub)}</small>
+        <b>${esc(character?.name || player.name)}</b>
+        <small>${esc(player.email || player.address || player.sub)}</small>
         ${staffBadge(player)}
+        ${warning ? `<small role="status">${esc(warning)} Snapshot ${esc(dateLabel(model.at))}</small>` : ''}
       </div>
       <button type="button" class="icon" data-clear="player" aria-label="Close">×</button>
     </header>
-    ${player.email ? `<button type="button" class="copy" data-copy="${esc(player.email)}">Copy email</button>` : ''}
+    <div class="record-meta"><small>Updated ${esc(dateLabel(player.updatedAt))}</small>
+      ${player.email ? `<button type="button" class="copy" data-copy="${esc(player.email)}">Copy email</button>` : ''}
+    </div>
+    ${roster.length > 1 ? `<div class="char-tabs">${tabs}</div>` : ''}
+    ${accessFacts(player, model.now, ui.tab === 'accounts')}
     ${ui.canPromote && player.kind === 'account' ? `<button type="button" class="act primary" data-inspect="${esc(player.id)}">Open save: view and edit</button>` : ''}
-    ${staffAction}
-    ${accessFacts(player, model.now)}
-    ${tabs ? `<div class="char-tabs">${tabs}</div>` : ''}
     ${body}
     ${retired}
+    ${staffAction}
   </aside>`;
 }
 
@@ -641,6 +688,7 @@ function characterBody(character) {
 
 export function leadIndex(player) {
   if (!player?.roster?.length) return 0;
+  if (player.matchIndex != null) return player.matchIndex;
   let best = 0;
   player.roster.forEach((character, index) => {
     const lead = player.roster[best];

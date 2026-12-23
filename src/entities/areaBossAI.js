@@ -29,9 +29,14 @@ import { K, easeIn, easeOut, mixPose, poseRig } from './pirateAI.js';
  * client only shows the windups and the strikes (`serverState`).
  *
  * `cfg`: { type, def, fx, scale, kit (bossKit), ring, inside, cooldown, rage, roles: { skill: part },
- *          pal: { tele, glow: [4], debris: [4], dust, arc: { color, hot }, scorch, beam }, tones, live(m, info),
+ *          pal: { tele, glow: [4], debris: [4], dust, arc: { color, hot }, scorch, beam },
+ *          tones: { skill: [hz, seconds, wave] } for a windup with a sound of its own, live(m, info),
+ *          strikes: { skill(m, api) } for a strike with effects of its own,
  *          head: { fwd, up } where its face is, in its own units; extra(p, info) moves what no other giant has (wings,
  *          a tail), alive and dead; ends: { part: pose } what his own weapon needs at the end of a stroke; body: { pose(p, info), dead(m, dt, c, info) } for one that is not on that rig }
+ *
+ * A boss on another rig (the lords of the two thrones, src/entities/throneLordAI.js) brings its own `animate` and
+ * `dead`: `api.phase` tells it where in an attack he is, and `api.aura` draws the light and grit of a windup.
  */
 export function makeAreaBoss(cfg) {
   const { type, scale: SCALE, kit, roles, pal } = cfg;
@@ -258,12 +263,14 @@ export function makeAreaBoss(cfg) {
   function strikeFx(m, skill) {
     if (!m.game || !SK[skill]) return;
     try {
-      STRIKE[roles[skill]]?.(m, skill);
+      const own = cfg.strikes?.[skill];
+      if (own) own(m, api);
+      else STRIKE[roles[skill]]?.(m, skill);
     } catch { /* node tests stub fx */ }
   }
 
   function windFx(m, skill) {
-    const tone = WIND_TONE[roles[skill]];
+    const tone = cfg.tones?.[skill] || WIND_TONE[roles[skill]];
     if (m.game && tone) sfx(m.game, tone[0], tone[1], tone[2], 0.1, -30);
   }
 
@@ -492,12 +499,10 @@ export function makeAreaBoss(cfg) {
     b.rotation.set(wk * 7, wk * 3, wk * 5);
   }
 
-  function animate(m, dt, ctx) {
-    const p = m.model.parts;
+  /** Where in an attack he is this frame: `wind` or `hit` names it, `wk` and `sk` run 0..1 through the windup and the strike. */
+  function phase(m, dt) {
     const st = m.state === 'dead' ? 'idle' : m.state;
-    const { spd, t } = ctx;
     const bt = stateClock(m, dt);
-    const g = m.game;
     const wind = STATES.has(st) && st.endsWith('wind') ? st.slice(0, -4) : null;
     const hit = !wind && SK[st] ? st : null;
     const windAs = wind ? roles[wind] : null;
@@ -509,6 +514,14 @@ export function makeAreaBoss(cfg) {
     if (!wind && !hit && st !== 'recover') m.windAt = null;
     if (wind) placeMarks(m, wind);
     else if (m.sideMarks) dropMarks(m);
+    return { st, bt, wind, hit, windAs, hitAs, enraged, wk, sk };
+  }
+
+  function animate(m, dt, ctx) {
+    const p = m.model.parts;
+    const { spd, t } = ctx;
+    const at = phase(m, dt);
+    const { st, bt, wind, hit, windAs, hitAs, enraged, wk, sk } = at;
 
     const stride = (spd || 0) / SCALE;
     const gait = wind || (hit && hitAs !== 'rush') ? 0 : hitAs === 'rush' ? 1 : Math.min(1, stride / 1.1);
@@ -516,9 +529,9 @@ export function makeAreaBoss(cfg) {
     m.gaitC = (m.gaitC || 0) + dt * (hitAs === 'rush' ? 11 : 1.5 + stride * 2.2);
     const c = m.gaitC;
     const last = roles[m.atk];
-    const info = { dt, t, st, spd, ctx, gait, c, wind, hit, windAs, hitAs, wk, sk, bt, last, enraged, rage };
+    const info = { dt, t, st, spd, ctx, gait, c, wind, hit, windAs, hitAs, wk, sk, bt, last, enraged };
     const root = cfg.body ? cfg.body.pose(p, info, m) : posture(m, p, info);
-    show(m, info);
+    aura(m, t, info);
     return root;
   }
 
@@ -571,8 +584,8 @@ export function makeAreaBoss(cfg) {
     return { rootY: Math.abs(Math.sin(c)) * 0.05 * gait, rootX: hitAs === 'rush' ? 0.1 : 0 };
   }
 
-  /** What comes off him and the floor as he moves, and the light he flares with. */
-  function show(m, { t, st, wind, hit, windAs, hitAs, wk, sk, enraged }) {
+  /** What comes off him and the floor as he moves: the light and grit of a windup, on the floor it will strike and through his own armour. */
+  function aura(m, t, { st, wind, hit, windAs, hitAs, enraged, wk, sk }) {
     const g = m.game;
     if (g) {
       // Grit jumps off the floor where a slam or a throw will land; light shows along a beam and a fan.
@@ -719,5 +732,6 @@ export function makeAreaBoss(cfg) {
     o.scale.setScalar(c.bs * (1 - k3 * k3));
   }
 
-  return { TYPES, DEFS, FX, busy, holdsWarn, think, animate, dead, serverState };
+  const api = { SK, STATES, SCALE, kit, pal, GLOW, DEBRIS, phase, aura, dropMarks, raging, stance, bodyPoint, headPoint, sfx, shakeNear, linesFx };
+  return { TYPES, DEFS, FX, busy, holdsWarn, think, animate, dead, serverState, api };
 }

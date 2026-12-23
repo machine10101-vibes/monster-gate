@@ -37,7 +37,7 @@ export const PIT_SPHINX_WEAPONS = [
   {
     id: 'malzagothstaff', wtype: 'staff', name: 'Crown of the Pit', monster: 'pittyrant', cls: 'mage', reqLevel: 92, reqSpirit: 94,
     desc: 'A staff of black iron links welded straight, and at its head the Tyrant\'s crown: six black horns bent inward round a horned skull, hellfire standing up out of the top of it. It throws the fire, and the fire has a face.',
-    it: spell('staff', 88, 0.62, 6, 'hellbolt', 'Hellfire', 'A war staff. A Mage\'s staff; what it throws is looking where it is going.'),
+    it: spell('staff', 88, 0.62, 6, 'pitbolt', 'Hellfire', 'A war staff. A Mage\'s staff; what it throws is looking where it is going.'),
   },
   {
     id: 'malzagothdagger', wtype: 'dagger', name: 'Tyrant\'s Fang', monster: 'pittyrant', cls: 'rogue', reqLevel: 94, reqAttack: 90,

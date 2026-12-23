@@ -14,6 +14,8 @@ import { inSobekarDen } from './sobekarDen.js';
 import { inPirateCove } from './pirateCove.js';
 import { inSunlessCourt } from './sunlessCourt.js';
 import { inTideDen } from './tideDen.js';
+import { DAWN_THRONE, HELL_THRONE } from './throneHalls.js';
+import { DAWN_GUARDS, HELL_GUARDS } from './throneLords.js';
 import { CAS_DENS, inCasDen } from './casindoraDens.js';
 
 /**
@@ -35,6 +37,8 @@ export const INSTANCES = [
   den('sobekar', 'The Primeval Basin', 'sobekar', ['sickleraptor', 'sobekar'], inSobekarDen),
   den('piratecove', 'Blacktide Cove', 'pirateking', ['corsair', 'gunner', 'drownedpirate', 'firstmate', 'pirateking'], inPirateCove),
   den('sunlesscourt', 'The Sunless Court', 'darkprince', ['darkelfblade', 'darkelfhexer', 'shadowguard', 'darkprince'], inSunlessCourt),
+  den('dawnthrone', DAWN_THRONE.name, 'holyjuggernaut', [...DAWN_GUARDS, 'holyjuggernaut'], DAWN_THRONE.inside),
+  den('hellthrone', HELL_THRONE.name, 'shadowking', [...HELL_GUARDS, 'shadowking'], HELL_THRONE.inside),
   den('volcano', 'Volcano Den', 'volcanum', ['volcanum'], inVolcanoDen),
   den('ice', 'The Frozen Throne', 'yetiking', ['yetiking'], inIceDen),
   den('tide', 'The Drowned Grotto', 'grandiose', ['grandiose'], inTideDen),

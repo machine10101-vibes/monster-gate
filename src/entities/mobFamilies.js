@@ -19,6 +19,8 @@ import * as emberdeep from './magmaLordAI.js';
 import * as hellmaw from './pitTyrantAI.js';
 import * as tomb from './greatSphinxAI.js';
 import * as demons from './demonAI.js';
+import * as thrones from './throneAI.js';
+import * as lords from './throneLordAI.js';
 
 /**
  * Jungle and shipyard monsters live in their own modules. Each family exports:
@@ -31,7 +33,7 @@ import * as demons from './demonAI.js';
  *   animate(m, dt, ctx) -> { rootY, rootX }
  *   dead(m, dt, ctx)
  */
-export const FAMILIES = [beasts, pirates, desert, forest, grandiose, hollow, barrow, belfry, briar, aerie, fen, sheaf, demons, basin, cove, court, delve, fold, emberdeep, hellmaw, tomb];
+export const FAMILIES = [beasts, pirates, desert, forest, grandiose, hollow, barrow, belfry, briar, aerie, fen, sheaf, demons, basin, cove, court, delve, fold, emberdeep, thrones, lords, hellmaw, tomb];
 
 export const FAMILY_BY_TYPE = new Map();
 export const FAMILY_DEFS = {};

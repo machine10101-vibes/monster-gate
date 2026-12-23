@@ -20,8 +20,8 @@ export const REAL = {
 };
 
 /** Old limb rows that feed each new row: [new start, old start, new span, old span] per segment. */
-const ARM_MAP = [[0, 0, 7, 7], [7, 7, 7, 5], [14, 12, 12, 10], [26, 22, 8, 8]];
-const LEG_MAP = [[0, 0, 4, 4], [4, 4, 11, 8], [15, 12, 14, 12], [29, 24, 6, 6]];
+export const ARM_MAP = [[0, 0, 7, 7], [7, 7, 7, 5], [14, 12, 12, 10], [26, 22, 8, 8]];
+export const LEG_MAP = [[0, 0, 4, 4], [4, 4, 11, 8], [15, 12, 14, 12], [29, 24, 6, 6]];
 
 const J = (c, x, y, z, s = 0, a = 0.06) => jitter(c, a, hash3(x, y, z, s));
 /** What each class wears over the shared body. */
@@ -63,27 +63,30 @@ const strapX = (y) => 13 - 5.5 + ((16 - y) / 12) * 10;
  * drawing arm's), then down across the chest to the right hip. Each voxel it covers is the outermost one of its
  * column, so the strap lies on cloth and plate alike and never floats off them. Behind, the quiver covers its path.
  */
-export function quiverStrap(T, ty, color, seed) {
+export function quiverStrap(T, ty, color, seed, f = 1) {
   const paint = (x, y, z, edge) => T.set(x, y, z, shade(J(color, x, y, z, seed, 0.07), edge ? 0.78 : 1));
-  for (let row = 3; row < 16; row++) {
+  // `f` voxels to a body voxel: the strap is three body voxels wide, darker along both edges.
+  const wide = 3 * f;
+  for (let row = 3 * f; row < 16 * f; row++) {
     const y = ty(row);
-    for (let k = -1; k <= 1; k++) {
-      const x = Math.round(strapX(row) - 0.5) + k;
+    const from = Math.round(strapX(row / f) * f - 0.5) - ((wide - 1) >> 1);
+    for (let k = 0; k < wide; k++) {
       for (let z = T.sz - 1; z >= 0; z--) {
-        if (!T.has(x, y, z)) continue;
-        paint(x, y, z, k !== 0);
+        if (!T.has(from + k, y, z)) continue;
+        paint(from + k, y, z, k < f || k >= wide - f);
         break;
       }
     }
   }
   // Over the shoulder: every voxel of the strap's columns that shows, from the chest round to the back.
-  const x0 = Math.round(strapX(16) - 0.5);
-  for (let x = x0 - 1; x <= x0 + 1; x++)
-    for (let y = ty(16); y < T.sy; y++)
+  const x0 = Math.round(strapX(16) * f - 0.5) - ((wide - 1) >> 1);
+  for (let k = 0; k < wide; k++)
+    for (let y = ty(16 * f); y < T.sy; y++)
       for (let z = 0; z < T.sz; z++) {
+        const x = x0 + k;
         if (!T.has(x, y, z)) continue;
         if (T.has(x, y + 1, z) && T.has(x, y, z + 1) && T.has(x, y, z - 1)) continue;
-        paint(x, y, z, x !== x0);
+        paint(x, y, z, k < f || k >= wide - f);
       }
 }
 
@@ -145,7 +148,7 @@ export function realTorso(T, ty, c, seed, armored) {
   const cord = folk && !c.belt;
   for (let y = cord ? 2 : 1; y < (cord ? 3 : 4); y++) {
     const p = prof(y);
-    const band = cord ? shade(c.tunic, 0.62) : mage ? KIT.mage.sash : 0x241a14;
+    const band = cord ? shade(c.tunic, 0.62) : mage ? c.sash ?? KIT.mage.sash : c.beltTone ?? 0x241a14;
     for (let z = 2; z < 16; z++)
       for (let x = 3; x < 23; x++) if (inside(x, z, p[0] + (cord ? 0.3 : 0.8), p[1] + (cord ? 0.4 : 1))) T.set(x, ty(y), z, shade(J(band, x, y, z, seed, 0.08), y === 3 ? 1.25 : (x + z) % 4 === 0 ? 1.15 : 1));
   }
@@ -153,7 +156,7 @@ export function realTorso(T, ty, c, seed, armored) {
     // nothing hangs from a cord
   } else if (mage) {
     // A sash knotted at the hip, its ends hanging, and a gold clasp.
-    for (let y = -4; y < 1; y++) for (let x = 15; x < 17; x++) T.set(x, ty(y), 14, J(shade(KIT.mage.sash, y < -2 ? 0.85 : 1.1), x, y, 3, seed, 0.06));
+    for (let y = -4; y < 1; y++) for (let x = 15; x < 17; x++) T.set(x, ty(y), 14, J(shade(c.sash ?? KIT.mage.sash, y < -2 ? 0.85 : 1.1), x, y, 3, seed, 0.06));
     for (let y = 1; y < 4; y++) for (let x = 12; x < 14; x++) T.set(x, ty(y), 14, J(KIT.gold, x, y, 3, seed, 0.05));
   } else {
     const buckle = kit === 'paladin' ? KIT.gold : c.metal;
@@ -248,7 +251,8 @@ export function realTorso(T, ty, c, seed, armored) {
   }
 
   // Cowl round the neck, and the neck itself.
-  const cowl = folk ? shade(c.tunic, 0.78) : kit === 'ranger' ? KIT.ranger.cowl : kit === 'rogue' ? KIT.rogue.cowl : kit === 'paladin' ? KIT.paladin.mail : mage ? shade(c.tunic, 0.62) : 0x2a211b;
+  const own = c.ownTunic ?? c.tunic;
+  const cowl = c.cowlTone ?? (folk ? shade(own, 0.78) : kit === 'ranger' ? KIT.ranger.cowl : kit === 'rogue' ? KIT.rogue.cowl : kit === 'paladin' ? KIT.paladin.mail : mage ? shade(own, 0.62) : 0x2a211b);
   const wide = folk ? -0.9 : kit === 'ranger' || mage ? 0.8 : kit === 'rogue' ? 0.6 : 0;
   for (let y = folk ? 16 : 15; y < (folk ? 19 : 21); y++) {
     const k = (y - 15) / 5;
@@ -279,7 +283,7 @@ export function realArm(side, c, seed, armored) {
   const sleeve = c.sleeve ?? c.tunic;
   const cloth = (x, y, z) => shade(J(sleeve, x, y, z, seed, 0.07), (y + (x >> 1)) % 3 === 0 ? 0.91 : 1);
   box(4, 3, 4, 9, 7, 10, (x, y, z) => shade(skin(x, y, z), y === 3 ? 0.88 : 1));
-  box(4, 7, 4, 9, 17, 10, (x, y, z) => shade(skin(x, y, z), y === 14 ? 0.9 : 1));
+  box(4, 7, 4, 9, 17, 10, (x, y, z) => (c.longSleeve ? cloth(x, y, z) : shade(skin(x, y, z), y === 14 ? 0.9 : 1)));
   box(4, 17, 4, 10, 26, 10, cloth);
   box(4, 16, 4, 10, 17, 10, (x, y, z) => J(shade(sleeve, 0.72), x, y, z, seed, 0.06));
   const kit = c.kit || 'warrior';

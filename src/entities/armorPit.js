@@ -152,7 +152,7 @@ const plate = {
     return stand(f);
   }], ['forearm', () => {
     const f = piece(GRAIN.limb, [-12, 18], [-12, 20], [-16, 10]);
-    f.lathe(-14, 0, prof([-14, 9.2], [-11.6, 7.8], [-4, 8.8], [0, 9.6]), (z, ang) => (Math.abs(ang) < 0.13 && z > -11 && z < -3 ? burn(0.9 - Math.abs(ang) * 4) : Math.abs(ang) < 0.24 && z > -11.8 && z < -2.2 ? met(P.ironLo) : z < -13 || z > -1 ? met(P.ironHi) : lames(z, ang * 8, 4.4)), { cy: 1 });
+    f.lathe(-14, 0, prof([-14, 9.3], [-11.6, 8.8], [-4, 9.5], [0, 9.9]), (z, ang) => (Math.abs(ang) < 0.13 && z > -11 && z < -3 ? burn(0.9 - Math.abs(ang) * 4) : Math.abs(ang) < 0.24 && z > -11.8 && z < -2.2 ? met(P.ironLo) : z < -13 || z > -1 ? met(P.ironHi) : lames(z, ang * 8, 4.4)), { cy: 1 });
     claw(f, [[0, 8, -2], [0, 14, -1], [0, 16.6, 6]], 2.7, P.hornLo, P.horn, P.hornTip);
     for (const z of [-10, -5]) claw(f, [[8, 3, z], [12.4, 4.6, z + 2], [13.6, 7, z + 7]], 1.8, P.hornLo, P.horn, P.hornTip);
     return stand(f);
@@ -278,9 +278,9 @@ const leather = {
     return stand(f);
   }], ['forearm', () => {
     const f = piece(GRAIN.limb, 13, [-10, 13], [-16, 3]);
-    f.lathe(-14, 0, prof([-14, 8.2], [-11, 7.4], [-3, 8.2], [0, 9.2]), (z, ang) => (z < -13 || z > -1 ? P.brand : hide(ang * 8, z, 12, 0.3)), { cy: 1 });
+    f.lathe(-14, 0, prof([-14, 8.7], [-11, 8.2], [-3, 8.8], [0, 9.5]), (z, ang) => (z < -13 || z > -1 ? P.brand : hide(ang * 8, z, 12, 0.3)), { cy: 1 });
     // Chain wound to the elbow.
-    const coil = []; for (let i = 0; i <= 26; i++) { const a = i * 0.9; coil.push([Math.cos(a) * 8, 1 + Math.sin(a) * 8, -12 + i * 0.4]); }
+    const coil = []; for (let i = 0; i <= 26; i++) { const a = i * 0.9; coil.push([Math.cos(a) * 8.6, 1 + Math.sin(a) * 8.6, -12 + i * 0.4]); }
     f.tube(coil, 0.95, (t) => met(wrapT(t * 44, 1) < 0.3 ? P.ironLo : wrapT(t * 22, 1) < 0.5 ? P.edge : P.ironHi));
     return stand(f);
   }], ['hand', () => {

@@ -62,8 +62,11 @@ test('steel and mithril each have six connected pieces with different silhouette
 test('the chest plates fit the original animation envelope', () => {
   for (const hd of [false, true]) for (const chest of tiers) {
     const { torsoBounds } = buildHumanoid({ hd, style: 'real', parts: ['torso'], armor: { chest } });
-    const bounds = [...torsoBounds.min.toArray(), ...torsoBounds.max.toArray()];
-    assert.deepEqual(bounds.map(v => Math.round(v * 100)), [-24, -9, -21, 24, 69, 21], chest);
+    const [left, ...rest] = [...torsoBounds.min.toArray(), ...torsoBounds.max.toArray()].map(v => Math.round(v * 100));
+    const [right] = rest.splice(2, 1);
+    assert.deepEqual(rest, [-9, -21, 69, 21], chest);
+    // The fitted plate (hd) may sit closer to the ribs than the block it was painted on, never wider, and is even.
+    assert.ok(right <= 24 && right >= (hd ? 22 : 24) && left === -right, `${chest}: ${left}..${right}`);
   }
 });
 

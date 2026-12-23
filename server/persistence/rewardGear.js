@@ -28,6 +28,8 @@ export const REWARD_GEAR = new Set([
   'blackrockhelm', 'blackrockchest', 'blackrockarms', 'blackrocklegs', 'blackrockboots',
   'ankharetgreatsword', 'ankharetmaul', 'ankharetbow', 'ankharetstaff', 'ankharetdagger',
   'malzagothgreatsword', 'malzagothmaul', 'malzagothbow', 'malzagothstaff', 'malzagothdagger',
+  'juggernautmaul', 'dawnspiremantle', 'oathstar', 'juggernautring', 'aurelionstaff',
+  'shadowkinggreatsword', 'shadowkingshroud', 'eclipseheart', 'shadowkingring', 'malgrathdagger',
 ]);
 
 export const GROUND_REWARD_PREFIX = 'ground:';

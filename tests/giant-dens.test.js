@@ -9,6 +9,7 @@ import { DEEP, MAGMA_LORD, MAGMA_LORD_SKILLS, MAGMA_LORD_RING, MAGMA_LORD_ID, EM
 import { PIT, PIT_TYRANT, PIT_TYRANT_SKILLS, PIT_TYRANT_RING, PIT_TYRANT_ID, HELL_CREW_RESPAWN } from '../src/data/pitTyrant.js';
 import { TOMB, GREAT_SPHINX, GREAT_SPHINX_SKILLS, GREAT_SPHINX_RING, GREAT_SPHINX_ID, TOMB_CREW_RESPAWN } from '../src/data/greatSphinx.js';
 import { DEN_LANDINGS } from '../src/data/portals.js';
+import { THRONE_HALLS } from '../src/data/throneHalls.js';
 import { DROPS, MATERIALS, MATERIAL_ORDER, MONSTERS as BESTIARY } from '../src/data/catalog.js';
 import { QUEST_PLACES } from '../src/data/questPlaces.js';
 import { questById } from '../src/data/quests.js';
@@ -79,7 +80,7 @@ for (const D of DENS) {
     assert.equal(V.kind, D.key);
     assert.equal(V.level, D.level);
     assert.equal(D.kit.den, V);
-    for (const other of Object.values(CAS_DENS)) {
+    for (const other of [...Object.values(CAS_DENS), ...THRONE_HALLS]) {
       if (other === V) continue;
       const apart = Math.max(Math.abs(other.ox - V.ox) - (other.ox > V.ox ? V.w : other.w), Math.abs(other.oz - V.oz) - (other.oz > V.oz ? V.d : other.d));
       assert.ok(apart >= 96, `${V.kind} and ${other.kind} are ${apart} apart`);

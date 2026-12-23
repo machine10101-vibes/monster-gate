@@ -2,6 +2,8 @@ import { kneeLift } from './limbJoints.js';
 import * as THREE from 'three';
 import { clamp } from '../engine/voxel.js';
 import { monsterEvents, monsterJitter } from './monsterDice.js';
+import { DAWN_GUARDS } from '../data/throneLords.js';
+import { FEL_BOLT } from '../data/orcWarband.js';
 
 /**
  * The Holy Knight and the Demon Knight: brains and body language.
@@ -14,7 +16,10 @@ import { monsterEvents, monsterJitter } from './monsterDice.js';
  *   Shield Rush    lowers the shield and charges
  *   Hellfire Wave  drives the blade into the ground and sends a line of fire along it
  * Below half health each one is gripped by the eternal war and fights faster.
+ *
+ * The knights who guard the thrones (src/entities/throneAI.js) move and strike as these two do.
  */
+const HOLY_ORDER = new Set(['holyknight', ...DAWN_GUARDS]);
 const TAU = Math.PI * 2;
 const HOLY_COL = 0x6fb8ff;
 const DEMON_COL = 0xff3a1a;
@@ -30,11 +35,15 @@ const TIMES = {
   cleave: { wind: 0.62, strike: 0.34, recover: 0.6 },
   rush: { wind: 0.55, dash: 0.46, recover: 0.8 },
   hellfire: { wind: 0.9, strike: 0.36, recover: 0.75 },
+  // The throne casters' bolt keeps the fel bolt's clock, which is World 1's.
+  bolt: { wind: FEL_BOLT.windMs / 1000, strike: FEL_BOLT.releaseMs / 1000, recover: FEL_BOLT.restMs / 1000 },
 };
 export const knightRage = (m) => (m.enraged || (m.puppet && m.hp < m.maxHp * 0.5) ? 1.3 : 1);
 export const knightDur = (m, state) => {
   const d = (TIMES[m.atk] || TIMES.smash)[state] || 0.5;
-  return state === 'wind' ? d / knightRage(m) : d;
+  // World 1 gives every melee windup the same time (server/world.js); the throne's knights are posed to it.
+  if (state === 'wind' && m.puppet && m.model?.poses && m.atk !== 'bolt') return 0.55;
+  return state === 'wind' && m.atk !== 'bolt' ? d / knightRage(m) : d;
 };
 
 function angDiff(a, b) {
@@ -79,7 +88,7 @@ function begin(m, atk, P) {
 
 function pick(m, dist) {
   const r = Math.random();
-  const holy = m.type === 'holyknight';
+  const holy = HOLY_ORDER.has(m.type);
   const warden = m.type === 'keepwarden';
   let a = null;
   if (warden) {
@@ -172,7 +181,7 @@ function fireLine(m, P, dt) {
 
 export function knightThink(m, dt, c) {
   const { g, P, dx, dz, dist, sees, toP } = c;
-  const holy = m.type === 'holyknight';
+  const holy = HOLY_ORDER.has(m.type);
   const rage = knightRage(m);
   const spd = m.def.speed * (rage > 1 ? 1.2 : 1);
   let mvx = 0;
@@ -301,6 +310,8 @@ const DEMON_POSES = {
   plunge: { pos: [-0.1, 0.35, 0.9], dir: [0, -0.35, 1] },
   hip: { pos: [-0.8, 0.45, 0.3], dir: [-0.5, 0.5, -0.8] },
 };
+/** A guard with its own weapon brings its own poses (`model.poses`) for those it holds differently. */
+const posesOf = (m, base) => (m.model.poses ? (m.model.posesFull ||= { ...base, ...m.model.poses }) : base);
 const mix = (P, a, b, u) => {
   const e = ease(clamp(u, 0, 1));
   return { pos: lerpA(P[a].pos, P[b].pos, e), dir: lerpA(P[a].dir, P[b].dir, e), face: [0, 0, 1] };
@@ -312,82 +323,100 @@ void _v;
 export function animateKnight(m, dt, ctx) {
   const { spd, t, hk, spawnS } = ctx;
   const p = m.model.parts;
-  const holy = m.type === 'holyknight';
+  const holy = HOLY_ORDER.has(m.type);
   const gait = Math.min(1, spd / 2.6);
   m.gaitC = (m.gaitC || 0) + dt * (2.8 + spd * 1.7);
   const c = m.gaitC;
   const lk = Math.min(1, dt * 12);
   const stepL = Math.sin(c) * 0.55 * gait;
   const stepR = Math.sin(c + Math.PI) * 0.55 * gait;
-  p.legL.rotation.x += (stepL - p.legL.rotation.x) * lk;
-  p.legR.rotation.x += (stepR - p.legR.rotation.x) * lk;
-  p.kneeL.rotation.x += (kneeLift(c) * 0.8 * gait - p.kneeL.rotation.x) * lk;
-  p.kneeR.rotation.x += (kneeLift(c + Math.PI) * 0.8 * gait - p.kneeR.rotation.x) * lk;
 
   const st = m.state === 'dead' ? 'idle' : m.state;
   const atk = m.atk || 'smash';
   const dur = (s) => (st === s ? knightDur(m, s) : 1);
   const u = clamp(m.t / (st === 'wind' ? dur('wind') : st === 'strike' ? dur('strike') : st === 'dash' ? dur('dash') : st === 'recover' ? dur('recover') : 1), 0, 1);
+  // Weight into every blow: the knees bend and the body drops as the weapon lands.
+  let crouch = 0;
+  if (st === 'strike') crouch = Math.sin(Math.min(1, u * 1.6) * Math.PI * 0.5) * (1 - Math.max(0, u - 0.6) * 1.5);
+  else if (st === 'recover') crouch = Math.max(0, 1 - u * 2) * 0.6;
+  else if (st === 'wind') crouch = 0.2 * u;
+  p.legL.rotation.x += (stepL - crouch * 0.62 - p.legL.rotation.x) * lk;
+  p.legR.rotation.x += (stepR - crouch * 0.38 - p.legR.rotation.x) * lk;
+  p.kneeL.rotation.x += (kneeLift(c) * 0.8 * gait + crouch * 1.05 - p.kneeL.rotation.x) * lk;
+  p.kneeR.rotation.x += (kneeLift(c + Math.PI) * 0.8 * gait + crouch * 0.95 - p.kneeR.rotation.x) * lk;
   let lean = 0.04 + gait * 0.05;
   let twist = 0;
   let pose;
   let shieldZ = 0;
   let shieldRot = 0.22;
   const sway = Math.sin(t * 1.7) * 0.012;
+  const HP = holy ? posesOf(m, HOLY_POSES) : null;
+  const DP = holy ? null : posesOf(m, DEMON_POSES);
   if (holy) {
     if (st === 'wind') {
-      pose = mix(HOLY_POSES, 'guard', atk === 'smite' ? 'pillar' : 'raise', u);
+      pose = mix(HP, 'guard', atk === 'smite' || atk === 'bolt' ? 'pillar' : 'raise', u);
       lean = -0.12 * u;
     } else if (st === 'strike') {
-      const from = atk === 'smite' ? 'pillar' : 'raise';
-      pose = mix(HOLY_POSES, from, 'slam', Math.min(1, u * 4));
-      lean = -0.12 + 0.55 * Math.min(1, u * 4);
+      const from = atk === 'smite' || atk === 'bolt' ? 'pillar' : 'raise';
+      pose = mix(HP, from, atk === 'bolt' ? 'cast' : 'slam', Math.min(1, u * 4));
+      lean = -0.12 + (atk === 'bolt' ? 0.36 : 0.55) * Math.min(1, u * 4);
     } else if (st === 'recover') {
-      pose = mix(HOLY_POSES, 'slam', 'guard', u);
+      pose = mix(HP, atk === 'bolt' ? 'cast' : 'slam', 'guard', u);
       lean = 0.38 * (1 - u);
     } else {
-      pose = { pos: HOLY_POSES.guard.pos.map((v, i) => v + (i === 1 ? Math.sin(t * 1.6) * 0.012 : 0)), dir: HOLY_POSES.guard.dir, face: [0, 0, 1] };
+      pose = { pos: HP.guard.pos.map((v, i) => v + (i === 1 ? Math.sin(t * 1.6) * 0.012 : 0)), dir: HP.guard.dir, face: [0, 0, 1] };
     }
     p.body.userData.pose = pose;
     m.model.holdHammer(pose);
   } else {
     if (st === 'wind') {
       if (atk === 'cleave') {
-        pose = mix(DEMON_POSES, 'guard', 'back', u);
+        pose = mix(DP, 'guard', 'back', u);
         twist = 0.6 * u;
       } else if (atk === 'rush') {
-        pose = mix(DEMON_POSES, 'guard', 'hip', u);
+        pose = mix(DP, 'guard', 'hip', u);
         shieldZ = 0.18 * u;
         lean = 0.25 * u;
+      } else if (atk === 'bolt') {
+        // A caster's staff stays planted: the fire is thrown from the open hand.
+        pose = mix(DP, 'guard', 'guard', 0);
+        lean = -0.08 * u;
+        twist = 0.45 * u;
       } else {
-        pose = mix(DEMON_POSES, 'guard', 'raise', u);
+        pose = mix(DP, 'guard', 'raise', u);
         lean = -0.1 * u;
       }
     } else if (st === 'strike') {
       if (atk === 'cleave') {
-        pose = mix(DEMON_POSES, 'back', 'swept', Math.min(1, u * 3.5));
+        pose = mix(DP, 'back', 'swept', Math.min(1, u * 3.5));
         twist = 0.6 - 1.3 * Math.min(1, u * 3.5);
+      } else if (atk === 'bolt') {
+        pose = mix(DP, 'guard', 'guard', 0);
+        lean = 0.24 * Math.min(1, u * 4);
+        twist = 0.45 - 0.95 * Math.min(1, u * 4);
       } else {
-        pose = mix(DEMON_POSES, 'raise', 'plunge', Math.min(1, u * 4));
+        pose = mix(DP, 'raise', 'plunge', Math.min(1, u * 4));
         lean = -0.1 + 0.5 * Math.min(1, u * 4);
       }
     } else if (st === 'dash') {
-      pose = mix(DEMON_POSES, 'guard', 'hip', 1);
+      pose = mix(DP, 'guard', 'hip', 1);
       shieldZ = 0.32;
       lean = 0.32;
     } else if (st === 'recover') {
-      const from = atk === 'cleave' ? 'swept' : atk === 'rush' ? 'hip' : 'plunge';
-      pose = mix(DEMON_POSES, from, 'guard', u);
+      const from = atk === 'cleave' ? 'swept' : atk === 'rush' ? 'hip' : atk === 'bolt' ? 'guard' : 'plunge';
+      pose = mix(DP, from, 'guard', u);
       twist = atk === 'cleave' ? -0.7 * (1 - u) : 0;
       lean = 0.2 * (1 - u);
     } else {
-      pose = { pos: DEMON_POSES.guard.pos.map((v, i) => v + (i === 1 ? Math.sin(t * 1.4) * 0.01 : 0)), dir: DEMON_POSES.guard.dir, face: [0, 0, 1] };
+      pose = { pos: DP.guard.pos.map((v, i) => v + (i === 1 ? Math.sin(t * 1.4) * 0.01 : 0)), dir: DP.guard.dir, face: [0, 0, 1] };
     }
-    const sw = m.model.parts.weapon;
-    void sw;
+    // A Hellcaster carries fire where the others carry a shield (src/entities/throneGuards.js).
+    if (m.model.palm) m.model.palm(st, u, t);
     m.model.holdGear(pose);
-    p.shield.position.z += (0.5 + shieldZ - p.shield.position.z) * lk;
-    p.shield.rotation.y += (shieldRot - p.shield.rotation.y) * lk;
+    if (!m.model.palm) {
+      p.shield.position.z += (0.5 + shieldZ - p.shield.position.z) * lk;
+      p.shield.rotation.y += (shieldRot - p.shield.rotation.y) * lk;
+    }
   }
   p.body.rotation.x += (lean + sway - p.body.rotation.x) * Math.min(1, dt * 9);
   p.body.rotation.y += (twist - p.body.rotation.y) * Math.min(1, dt * 14);
@@ -409,23 +438,11 @@ export function animateKnight(m, dt, ctx) {
     const a = R() * TAU;
     g.fx.emit(m.x + Math.cos(a) * 0.9, m.y + 0.6 + R() * 2.2, m.z + Math.sin(a) * 0.9, 0, 0.6, 0, [0xfff0b0, 0x9fd0ff][(R() * 2) | 0], 0.09, 1.1, -0.2);
   }
-  // Weight into every blow: the knees bend and the body drops as the weapon lands.
-  let crouch = 0;
-  if (st === 'strike') crouch = Math.sin(Math.min(1, u * 1.6) * Math.PI * 0.5) * (1 - Math.max(0, u - 0.6) * 1.5);
-  else if (st === 'recover') crouch = Math.max(0, 1 - u * 2) * 0.6;
-  else if (st === 'wind') crouch = 0.2 * u;
-  if (crouch > 0.01) {
-    p.kneeL.rotation.x += crouch * 0.7;
-    p.kneeR.rotation.x += crouch * 0.7;
-    p.legL.rotation.x -= crouch * 0.35;
-    p.legR.rotation.x -= crouch * 0.35;
-  }
-
   // Glowing emblems, eyes and runes pulse; they blaze while charging a blow.
   if (!m.glowMats) {
     m.glowMats = [];
     m.model.root.traverse((o) => {
-      if (o.isMesh && o.material?.isMeshBasicMaterial && !m.glowMats.includes(o.material)) m.glowMats.push(o.material);
+      if (o.isMesh && o.material?.isMeshBasicMaterial && !o.material.userData.own && !m.glowMats.includes(o.material)) m.glowMats.push(o.material);
     });
   }
   const charging = st === 'wind' || st === 'strike';
@@ -438,7 +455,7 @@ export function animateKnight(m, dt, ctx) {
   // Power gathers at the weapon's head on the wind-up: light for the hammer, embers for the blade.
   if (st === 'wind' && p.weapon) {
     const g = m.game;
-    const head = p.weapon.localToWorld(HEAD_V.set(0, 0, holy ? 1.7 : 1.6));
+    const head = (m.model.focus || p.weapon).localToWorld(HEAD_V.set(0, 0, m.model.headAt ?? (holy ? 1.7 : 1.6)));
     g.vfx.glowNow(head.x, head.y, head.z, holy ? 0x9fd0ff : 0xff3a1a, 0.6 + u * 1.8, 0.85);
     for (const { R } of monsterEvents(m, 'gather', 30)) {
       if (R() >= u) continue;

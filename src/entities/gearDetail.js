@@ -31,8 +31,10 @@ const far = (a, b) => Math.abs(((a >> 16) & 255) - ((b >> 16) & 255)) + Math.abs
  * @param R a refined VoxelModel, edited in place
  * @param opts.masked only touch voxels carrying GEAR_BIT (armour on a body)
  * @param opts.seed varies the streaks and nicks between items
+ * @param opts.fitted armour laid on a rounded body (armorFit.js): its edges and hollows are already drawn from its
+ *   shape, and the one-voxel steps of a round plate are not creases
  */
-export function gearDetail(R, { masked = false, seed = 0 } = {}) {
+export function gearDetail(R, { masked = false, seed = 0, fitted = false } = {}) {
   const { sx, sy, sz, data } = R;
   const src = data.slice();
   const at = (x, y, z) => (x < 0 || y < 0 || z < 0 || x >= sx || y >= sy || z >= sz ? 0 : src[x + sx * (y + sy * z)]);
@@ -53,9 +55,10 @@ export function gearDetail(R, { masked = false, seed = 0 } = {}) {
         const kind = material(c);
         let f = 1;
         // Convex edges catch the light; metal catches more of it.
-        if (open >= 2) f *= kind === 1 ? 1.16 : 1.07;
+        if (fitted) f = 1;
+        else if (open >= 2) f *= kind === 1 ? 1.16 : 1.07;
         // A crease: this face sits at the foot of a step.
-        if (open === 1) {
+        if (open === 1 && !fitted) {
           const dx = !n[0] ? 1 : !n[1] ? -1 : 0;
           const dy = !n[2] ? 1 : !n[3] ? -1 : 0;
           const dz = !n[4] ? 1 : !n[5] ? -1 : 0;
@@ -74,7 +77,7 @@ export function gearDetail(R, { masked = false, seed = 0 } = {}) {
         const w = axis === 2 ? y : axis === 1 ? z : z;
         if (kind === 1) {
           // Brushed along the length, with a soft sheen band and the odd nick.
-          f *= 1 + (hash3(u, w, a >> 3, seed + 71) - 0.5) * 0.09;
+          f *= 1 + (hash3(u, w, a >> 3, seed + 71) - 0.5) * (fitted ? 0.05 : 0.09);
           if ((a + u * 2 + w) % 23 < 2) f *= 1.09;
           if (hash3(x, y, z, seed + 73) > 0.992) f *= 0.8;
         } else if (kind === 2) {

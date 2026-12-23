@@ -1,5 +1,6 @@
 import { VoxelModel, hash3, jitter, mix } from '../engine/voxel.js';
 import { calderaSignetVoxels } from './weaponsMagma.js';
+import { dawnspireSignetVoxels, kingsBandVoxels } from './throneTrinkets.js';
 
 /**
  * Rings, shown only as catalog and bag pictures (a ring is never drawn on the hunter's body).
@@ -328,7 +329,11 @@ export function morrowgauntRingVoxels() {
 }
 
 // The Caldera Signet, the Magma Lord's rare drop, is sculpted with his other gear (weaponsMagma.js).
-const RINGS = { grandiosering: grandioseRingVoxels, morrowgauntring: morrowgauntRingVoxels, kharzulring: () => calderaSignetVoxels(canvas, RING_SIZE) };
+// So are the Signet of Dawnspire and the King's Black Band, from the lords of the two throne instances (throneTrinkets.js).
+const RINGS = {
+  grandiosering: grandioseRingVoxels, morrowgauntring: morrowgauntRingVoxels, kharzulring: () => calderaSignetVoxels(canvas, RING_SIZE),
+  juggernautring: () => dawnspireSignetVoxels(canvas, RING_SIZE), shadowkingring: () => kingsBandVoxels(canvas, RING_SIZE),
+};
 
 /** A ring model for the catalog and bag, or null for an id with no model. */
 import { buildRelicModel } from './relicModels.js';

@@ -4,8 +4,7 @@
  * map picture with its place names, and, zoomed in, the world itself photographed from straight above
  * (src/ui/mapDetail.js). Spawn points sit on it as pins; a click on open ground picks a spot.
  *
- * The world is built once per dashboard visit (it takes about as long as the game's loading screen) and kept for
- * every later visit to the tab.
+ * The two editors share a world. Release it after a short gap outside both editors.
  */
 import { layoutPlaymapLabels } from '../ui/hudLayout.js';
 
@@ -15,18 +14,48 @@ const MAX_ZOOM = 80;
 const PHOTO_PX = 512;
 
 let loading = null;
+let viewers = 0;
+let releaseTimer;
+
+function releaseIdleWorld() {
+  const pending = loading;
+  if (!pending || viewers) return;
+  // Wait for a cold build to settle. A return during that time can still reuse the same world.
+  pending.then(game => {
+    if (viewers || pending !== loading) return;
+    loading = null;
+    game.mapDetailStep = null;
+    game.clearDetail?.();
+    // Parked chunks are detached from the scene, and the terrain painter can
+    // still own a timer. Release both along with the private editor scene.
+    const world = game.world;
+    clearTimeout(world.casMapJob);
+    world.parked = [];
+    world.group.clear();
+    for (const den of world.dens || []) den.group.clear();
+    game.world = null;
+    game.renderer.dispose();
+    game.renderer.forceContextLoss();
+    game.scene.clear();
+    game.sky = null;
+  }, () => {});
+}
 
 // Building the 3D world can block navigation on a slow device. Keep the lists
 // immediately usable and share one requested map across the two editors.
 export function mapPrompt() {
   return `<div class="sp-map-prompt">
     <button type="button" class="act" data-open-map>Open world map</button>
-    <small>Open the map to check terrain. Spawns and Portals share one map, which can take a minute to load.</small>
+    <small>Check terrain in 3D. The map takes a minute or more to load and closes 30 seconds after leaving both editors.</small>
   </div>`;
 }
 
 export function connectMap(stage, root, start, dispose) {
+  let opened = false;
   function open() {
+    clearTimeout(releaseTimer);
+    opened = true;
+    viewers++;
     root.classList.remove('map-closed');
     root.removeEventListener('click', onClick);
     void start();
@@ -44,6 +73,7 @@ export function connectMap(stage, root, start, dispose) {
     observer.disconnect();
     root.removeEventListener('click', onClick);
     dispose();
+    if (opened && --viewers === 0 && loading) releaseTimer = setTimeout(releaseIdleWorld, 30000);
   });
   observer.observe(stage, { childList: true });
 }
@@ -112,7 +142,7 @@ const TAP_SLOP = { mouse: 4, pen: 6, touch: 10 };
  * Returns { refresh(), focus(x, z, width), destroy(), view }.
  */
 export async function mountGameMap(host, game, opts = {}) {
-  const { mountMapDetail } = await import('../ui/mapDetail.js');
+  const { mountMapDetail, clearMapDetail } = await import('../ui/mapDetail.js');
   const { landMapLabels } = await import('../ui/mapLabels.js');
   const { paintWorldMapMarks } = await import('../ui/mapMarks.js');
   const { visibleMonsterGates } = await import('../ui/gateMarkers.js');
@@ -225,6 +255,7 @@ export async function mountGameMap(host, game, opts = {}) {
   };
 
   const view = { scale: 1, x: 0, y: 0 };
+  game.clearDetail = clearMapDetail;
   const detail = mountMapDetail({ game, fit, frame, mapW, mapH, ox, oz });
   let labelTimer = 0;
 

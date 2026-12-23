@@ -21,6 +21,7 @@
  * This screen owns its own DOM (it is never redrawn behind the master's back), so an edit in progress survives
  * the ledger's live refresh.
  */
+import { watchPreviews } from './previews.js';
 import { loadStats, reportEditorVersion, saveStats } from './api.js';
 import { GEAR_BONUS_FIELDS, GEAR_FIELDS, GEAR_REQ_FIELDS, MONSTER_FIELDS, RECIPE_MAX_ITEMS, RECIPE_QTY, cleanXpRate, describeStatChanges, sanitizeStatOverrides, countStatOverrides, countStatDefaults } from '../../supabase/functions/_shared/statBounds.js';
 import { describeBalance, gearGroup, levelBand } from './balanceAudit.js';
@@ -395,26 +396,7 @@ export async function mountBalance(stage, session) {
     return list;
   }
 
-  /** Put each card's 3D render in its place. The thumbnails are cached, so redrawing a list is cheap. */
-  function hydrate(scope) {
-    const t = cat.thumbs;
-    for (const el of scope.querySelectorAll('.bal-thumb:not([data-done])')) {
-      el.dataset.done = '1';
-      if (!t?.renderThumb) continue;
-      try {
-        const canvas = t.renderThumb({ kind: el.dataset.k, id: el.dataset.i }, Number(el.dataset.px) || 96);
-        el.textContent = '';
-        el.appendChild(canvas);
-      } catch (err) {
-        console.warn('balance thumb', el.dataset.i, err);
-      }
-    }
-    try {
-      t?.flushThumbs?.(40);
-    } catch (err) {
-      console.warn('balance thumbs', err);
-    }
-  }
+  const hydrate = watchPreviews(root, () => cat.thumbs);
 
   const thumbHtml = (thumb, name, px, big = false) => `<span class="bal-thumb${big ? ' big' : ''}" data-k="${esc(thumb.kind)}" data-i="${esc(thumb.id)}" data-px="${px}" aria-hidden="true">${esc(String(name || '?').charAt(0))}</span>`;
 

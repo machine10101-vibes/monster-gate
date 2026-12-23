@@ -805,11 +805,12 @@ const guardModel = (M) => ({ set: skipNull((x, y, z, c, g) => M.set(x, y, z, c, 
 /**
  * Each set's own material for the upper arm and shoulder, and its own belt, painted first so the
  * plain hunter sleeves, leather pauldrons and iron-buckled belt never show through any set.
- * belt(x, y, z, buckle) is called with buckle true for the voxels of the clasp.
+ * belt(x, y, z, buckle) is called with buckle true for the voxels of the clasp. `robed`: the set's panels hang over the
+ * belt in front and behind, so its flanks are cloth too.
  */
 const COVER = {
   volcanumleather: { skin: (x, y, z) => J(((x + y) & 3) === 0 ? 0x161214 : 0x2a2428, x, y, z, 101), belt: (x, y, z, b) => (b ? VOLC.glow || 0xff6a12 : J(0x3a2014, x, y, z, 102)) },
-  volcanumcloth: { skin: (x, y, z) => J(((x + y) & 3) === 0 ? 0x241448 : 0x3a2068, x, y, z, 103), belt: (x, y, z, b) => (b ? VOLC.glowHi || 0xffe08a : J(0x6a3820, x, y, z, 104)) },
+  volcanumcloth: { skin: (x, y, z) => J(((x + y) & 3) === 0 ? 0x241448 : 0x3a2068, x, y, z, 103), belt: (x, y, z, b) => (b ? VOLC.glowHi || 0xffe08a : J(0x6a3820, x, y, z, 104)), robed: true },
   grandioseleather: { skin: (x, y, z) => J(((x + y) & 3) === 0 ? 0x0a0e18 : 0x141c2a, x, y, z, 1260), belt: (x, y, z, b) => (b ? GRAND.pearl : J(0x0c3a4a, x, y, z, 1261)) },
   grandiosecloth: { skin: (x, y, z) => J(((x + y) & 3) === 0 ? 0x1e8a78 : 0x3ec8a0, x, y, z, 1262), belt: (x, y, z, b) => (b ? GRAND.pearl : J(GRAND.trim, x, y, z, 1263)) },
   yetileather: { skin: (x, y, z) => yetiFur(x, y, z, 105), belt: (x, y, z, b) => (b ? J(YETI.ice, x, y, z, 106) : J(YETI.leatherLo, x, y, z, 107)) },
@@ -846,7 +847,7 @@ function coverBelt(T, ty, cover) {
       for (const z of [14, 15]) set(x, y, z, cover.belt(x, y, z, buckle && z === 15));
       set(x, y, 3, cover.belt(x, y, 3, false));
     }
-    for (const x of [3, 22]) for (let z = 4; z <= 13; z++) set(x, y, z, cover.belt(x, y, z, false));
+    for (const x of [3, 22]) for (let z = 4; z <= 13; z++) set(x, y, z, cover.robed ? cover.skin(x, y, z) : cover.belt(x, y, z, false));
   }
   // The hunter's back harness ring sits just behind the body; cover it with the set's own material.
   for (let y = 6; y <= 17; y++) for (let x = 8; x <= 18; x++) set(x, y, 3, cover.skin(x, y, 3));

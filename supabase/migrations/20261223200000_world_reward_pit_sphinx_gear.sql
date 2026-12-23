@@ -1,4 +1,4 @@
--- Extend the 20261223110952 World 1 grant allowlist with the ten rare weapons of the Tomb of Riddles and the Hellmaw
+-- Extend the 20261223173054 World 1 grant allowlist with the ten rare weapons of the Tomb of Riddles and the Hellmaw
 -- (src/data/pitSphinxGear.js) and the ten class trophies of those two instances (src/data/instanceRelics.js).
 CREATE OR REPLACE FUNCTION public.grant_world_reward(p_reward_id text, p_user_id uuid, p_kind text, p_item_id text, p_amount integer)
  RETURNS TABLE(granted boolean, version bigint)
@@ -101,6 +101,10 @@ begin
     'relicblackrockwarrior','relicblackrockranger','relicblackrockstaff','relicblackrockpaladin','relicblackrockrogue',
     'relictitanfoldwarrior','relictitanfoldlongbow','relictitanfoldmage','relictitanfoldpaladin','relictitanfolddagger',
     'relicemberdeepwarrior','relicemberdeepranger','relicemberdeepmage','relicemberdeeppaladin','relicemberdeepdagger',
+    'relicdawnthroneonesword','relicdawnthroneranger','relicdawnthronemage','relicdawnthronepaladin','relicdawnthronerogue',
+    'relichellthronewarrior','relichellthronelongbow','relichellthronemage','relichellthronepaladin','relichellthronedagger',
+      'juggernautmaul','dawnspiremantle','oathstar','juggernautring','aurelionstaff',
+      'shadowkinggreatsword','shadowkingshroud','eclipseheart','shadowkingring','malgrathdagger',
     'ankharetgreatsword','ankharetmaul','ankharetbow','ankharetstaff','ankharetdagger',
     'malzagothgreatsword','malzagothmaul','malzagothbow','malzagothstaff','malzagothdagger',
     'relichellmawonesword','relichellmawranger','relichellmawmage','relichellmawpaladin','relichellmawrogue',
