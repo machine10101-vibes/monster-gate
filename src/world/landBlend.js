@@ -36,8 +36,8 @@ export function lookOf(land) {
   if (!land.look) {
     const d = land.data;
     land.look = {
-      top: d.top.slice(),
-      tint: d.tint.slice(),
+      top: (d.drawn?.top || d.top).slice(),
+      tint: (d.drawn?.tint || d.tint).slice(),
       forest: d.forest ? Float32Array.from(d.forest) : new Float32Array(d.top.length),
     };
   }
@@ -46,7 +46,17 @@ export function lookOf(land) {
 
 /** The land's data as it is drawn: its own heights and zones with the blended ground on top. */
 export function drawnData(land) {
+  if (land.data.drawn) lookOf(land);
   return land.look ? { ...land.data, top: land.look.top, tint: land.look.tint, forest: land.look.forest } : land.data;
+}
+
+/** The cell of the drawn ground at world (x, z): `{ data, i }`, or null where no land lies. */
+export function drawnCell(lands, x, z) {
+  for (const land of lands) {
+    if (x < land.x0 || z < land.z0 || x >= land.x0 + W || z >= land.z0 + W) continue;
+    return { data: drawnData(land), i: (Math.floor(z) - land.z0) * W + (Math.floor(x) - land.x0) };
+  }
+  return null;
 }
 
 const dry = (d, i) => d.H[i] >= WATER_Y + 0.05 && d.zone[i] !== ZONE.WATER && d.zone[i] !== ZONE.LAKE;
