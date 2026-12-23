@@ -6853,3 +6853,11 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Deploys: none needed besides Pages. No change in `server/`, `src/data` or `supabase/`, and no database change.
 - Not checked: the live site itself (blocked from this session; the publish run is the evidence), a full fight played by hand, frame rate on a phone, two live players side by side. The Aerie and the Fen draw about 17% more triangles than after round 1, so those two are the ones to try on a phone.
 - Follow-up asked for by the owner: the same arch fix in Sobekar's and Velthra's dens, on its own branch.
+## 2026-12-23 — The inventory updates while it is open
+- Request: "The hunters inventory should automatically update even if they have the inventory window open", for example when a fish finishes cooking.
+- Cause: the bag was drawn when it opened and after a click in it, never when its contents changed. Cooking, fishing, mining and chopping set a `bagDirty` flag that nothing read; the flag is gone.
+- Now `src/ui/liveBag.js` compares what the hunter carries four times a second and redraws an open window only when it changed. The Inventory window and the Storage Crate (its Carried side and the box) use it. It covers anything that changes the bag: cooked, caught, mined and chopped goods, parts, gear, gold, potions.
+- What the player was doing is kept: the tab, sort menu, search text, scroll and hover card stay; an open item menu stays, with its count and drop amount following the stack, and closes when the last of that item is gone; a press or a drag is finished before the redraw.
+- Verified: `npm run build`; client, server and smoke checks as listed in the pull request; five new tests (`tests/live-bag.test.js`); a hunter on a local World 1 cooking with the window open (`agent-logs/live-inventory/check.mjs`): the raw fish goes and the cooked one appears with the window untouched, and each of the points above.
+- Not checked: real devices, touch by hand. The Forge, Smithy, Fletching and Character windows still redraw on their own actions only.
+- Not merged or published. To release: the site only; no World 1, database or edge function change.
