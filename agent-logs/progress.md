@@ -6948,6 +6948,12 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - No database or edge function change. Not checked: monstergate.online itself, real devices.
 
 
+## 2026-12-23 — Release: big catches clear the charter boat's rail (#807)
+- Request: "Merge and publish". Squash-merged as `cde41658`. On the merged head `7fa1aaae`: build ok, `npm test` 2598 pass, 0 fail, smoke ok, quest check exit 0; CI `verify` (second run) and `test-and-build` passed.
+- Runs passed: Build and publish GitHub Pages 51294946424, World 1 production verification 51294946469. monstergate.online served `75caaa6`, which includes it.
+- World 1 not deployed: it uses none of the files changed here. No database or edge function change.
+- Not checked: fishing on the live site, phones, the Casindora ice holes.
+
 ## 2026-12-23 — Release: skill casts move more like a person (#810)
 
 - Request: "Yes" (merge the skill casts and publish them to monstergate.online).
