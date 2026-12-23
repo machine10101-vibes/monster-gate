@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import * as THREE from 'three';
-import { archLine } from '../src/world/denSight.js';
+import { archLine, stepAside } from '../src/world/denSight.js';
 import { placeRuneGate } from '../src/world/runeGate.js';
 import { tendExitGate } from '../src/world/cave.js';
 
@@ -29,6 +29,27 @@ test('every den with arches turns them with the way, and puts the colliders at t
     assert.match(code, /const nx = Math\.cos\(along\);\s+const nz = -Math\.sin\(along\);/, den);
     assert.match(code, /stepAside\(archSight, game\.camera\.position, at, 3\.6\)/, den);
   }
+});
+
+test("the trilithons of Morrowgaunt's den span the passage too, their lantern and colliders with them", () => {
+  const code = src('world/morrowgauntDen.js');
+  assert.match(code, /const along = Math\.atan2\(bx - ax, bz - az\);\s+const nx = Math\.cos\(along\);\s+const nz = -Math\.sin\(along\);/);
+  assert.match(code, /add\(trilithon\[arches % 2\], x, FLOOR - 0\.1, z, along, 0\.98\)/);
+  assert.match(code, /world\.circle\(x \+ nx \* sd \* 4\.4, z \+ nz \* sd \* 4\.4, 0\.9\)/);
+  assert.match(code, /lights\.push\(\{ x: x \+ nx \* 0\.5, y: FLOOR \+ 2\.2, z: z \+ nz \* 0\.5/);
+  // One between the camera and the hunter is not drawn; the rest are.
+  assert.match(code, /for \(const \{ g \} of archSight\) g\.visible = true;\s+if \(at && game\?\.camera\) stepAside\(archSight, game\.camera\.position, at, 3\.6\);/);
+});
+
+test('an arch steps aside once the hunter is through it, not while they walk up to it', () => {
+  const geometry = { boundingBox: { min: { x: -5.2, y: 0, z: -0.9 }, max: { x: 5.2, y: 6.6, z: 0.9 } } };
+  const g = { position: { x: 0, y: 1.6, z: 0 }, rotation: { y: Math.PI }, children: [{ geometry }], visible: true };
+  const list = [{ g, line: archLine(g) }];
+  // The follow camera: about 14 m up and 11 m south of a hunter who walks north (down in z).
+  const seen = (z) => { g.visible = true; stepAside(list, { x: 0, y: 16, z: z + 11 }, { x: 0, y: 1.7, z }, 3.6); return g.visible; };
+  assert.ok(seen(12) && seen(6) && seen(3));
+  assert.ok(!seen(-2) && !seen(-5));
+  assert.ok(seen(-14));
 });
 
 test('the exit gate of a den steps aside while the camera is on its far side, with its light and a mark on the ground left', () => {
