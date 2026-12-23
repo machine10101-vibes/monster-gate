@@ -1,3 +1,4 @@
+import { SURFACE_GLSL, waterSky, SKY_WATER_GLSL } from './waterDetail.js';
 import * as THREE from 'three';
 import { GeometryBatch, RNG, hash2, fbm, smoothstep, clamp } from '../engine/voxel.js';
 import { buildAtlas, toonMaterial, patchHide, patchTerrainGlow, TILE, CLOUD_SHADOW_GLSL, cloudShadowUniforms } from '../engine/materials.js';
@@ -751,7 +752,6 @@ export class World {
           uDeep: { value: new THREE.Color(0x124a78) },
           uShallow: { value: new THREE.Color(0x4eb8c4) },
           uFoam: { value: new THREE.Color(0xffffff) },
-          uSky: { value: new THREE.Color(0xcfe9ff) },
           uCloudTime: cloudShadowUniforms.uCloudTime,
           uCloudAmt: cloudShadowUniforms.uCloudAmt,
           uCloudDark: cloudShadowUniforms.uCloudDark,
@@ -782,7 +782,6 @@ export class World {
         uniform vec3 uDeep;
         uniform vec3 uShallow;
         uniform vec3 uFoam;
-        uniform vec3 uSky;
         uniform float uCloudTime;
         uniform float uCloudAmt;
         uniform float uCloudDark;
@@ -791,49 +790,47 @@ export class World {
         varying float vDepth;
         varying float vShore;
         ${CLOUD_SHADOW_GLSL}
-        float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-        float vn(vec2 p){
-          vec2 i = floor(p); vec2 f = fract(p);
-          f = f*f*(3.0-2.0*f);
-          return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y);
-        }
+        ${SURFACE_GLSL}
+        ${SKY_WATER_GLSL}
         void main() {
           vec2 p = vWorld.xz;
-          float macro = vn(p * 0.055);
-          float mid = vn(p * 0.16 + vec2(uTime * 0.018, -uTime * 0.012));
-          float fine = vn(p * 0.4 + vec2(-uTime * 0.02, uTime * 0.016));
-          float n = macro * 0.45 + mid * 0.35 + fine * 0.2;
-          float depthK = smoothstep(0.08, 0.72, vDepth);
+          float t = uTime;
+          float detail = 1.0 - smoothstep(10.0, 54.0, distance(cameraPosition, vWorld));
+          float offshore = smoothstep(0.25, 6.0, vShore);
+          float macro = waterField(p*.061 + vec2(.012,-.019)*t).x;
+          vec3 r = waterRipple(p,t,detail);
+          float depthK = smoothstep(.04, 1.65, vDepth + .24*offshore);
           vec3 col = mix(uShallow, uDeep, depthK);
-          col = mix(col, uDeep * 0.72, smoothstep(0.28, 1.0, macro) * 0.45 * depthK);
-          float sparkle = smoothstep(0.97, 1.0, vn(p * 1.1 + uTime * 0.06)) * 0.06 * (1.0 - depthK);
-          col += uSky * sparkle;
-          float wobble = 0.10 * sin(uTime * 1.65 + p.x * 2.1 + p.y * 1.7);
-          float grain = vn(p * 0.72 + vec2(uTime * 0.08, -uTime * 0.06));
-          float d = vShore + wobble * 0.04 + (grain - 0.5) * 0.04;
-          // The surf used to be one solid white band, a block wide, round every coast. Now: a bright line
-          // right at the waterline, lace that breaks up as it thins away from the sand, and a swell line
-          // that rolls in and fades. All of it on a 1/8 wu grid so it stays pixel art.
-          vec2 pq = floor(p * 8.0) / 8.0;
-          float lace = vn(pq * 2.3 + vec2(uTime * 0.11, -uTime * 0.08)) * 0.6 + vn(pq * 5.1 - vec2(uTime * 0.09, uTime * 0.06)) * 0.4;
-          float band = smoothstep(0.48, 0.04, d) * (0.92 + 0.08 * sin(uTime * 1.9 + p.y * 2.6 + grain * 4.0));
-          float line = smoothstep(0.17, 0.05, d);
-          float wash = band * smoothstep(0.36, 0.58, lace + (0.34 - d) * 0.9);
-          float roll = smoothstep(0.86, 0.98, sin(d * 4.6 - uTime * 0.9 + grain * 3.0)) * smoothstep(1.5, 0.6, d) * smoothstep(0.5, 0.66, lace);
-          float foam = max(line, max(wash * 0.9, roll * 0.32));
-          // Shallows over pale sand: a soft glow of the bed just off the beach, and the odd glint on open water.
-          col = mix(col, uShallow * 1.12, smoothstep(1.3, 0.2, d) * 0.35 * (1.0 - foam));
-          float glint = smoothstep(0.9, 0.97, vn(pq * vec2(1.3, 3.1) + vec2(uTime * 0.22, uTime * 0.05))) * smoothstep(0.55, 0.75, vn(p * 0.21 - uTime * 0.02));
-          col += uSky * glint * 0.035;
-          col = mix(col, uFoam, foam);
-          col *= uLight;
+          col *= mix(vec3(.73,1.12,.96),vec3(.48,.83,.95),offshore*depthK);
+          col *= .86 + .25*macro;
+          float shallows = (1.0 - smoothstep(.18,1.85,vDepth))*detail;
+          if (shallows > .001) {
+            float caustic = waterLace(p*.83 + r.yz*.066,t*.85);
+            col += vec3(.13,.25,.19)*caustic*shallows;
+          }
+          float shadow = cloudShade(p,uCloudTime,uCloudAmt);
+          col = waterLight(col,vWorld,r,mix(.067,.17,offshore)*(.48+.52*detail),detail,shadow);
+          float foam = 0.0;
+          if (vShore < 2.25) {
+            float run = sin(t*1.65 + p.x*.71 + p.y * 1.7 + macro*3.2);
+            float d = vShore + run*.052 + (r.x-.5)*.31;
+            float lace = waterField(p*4.3 + r.yz*.28 + vec2(.33,-.28)*t).x;
+            float band = 1.0 - smoothstep(0.04, 0.48, d);
+            float wash = band*smoothstep(.21,.65,lace+.22-d*.63);
+            float crest = sin(d*5.1 + t*1.44 + r.x*2.4 + macro*3.0);
+            float roll = smoothstep(.72,.995,crest) * (1.0-smoothstep(.55,2.2,d));
+            foam = max(1.0-smoothstep(.025,.115,d), max(wash,roll*smoothstep(.34,.72,lace)*.65));
+          }
+          col = mix(col,uFoam*(1.0-.78*uWaterNight),foam*.94);
+          col *= uLight * mix(1.0,shadow,.42);
           float alpha = mix(0.97, 1.0, depthK);
-          alpha = mix(alpha, 1.0, foam);
+          alpha = mix(alpha - .19*shallows, 1.0, foam);
           gl_FragColor = vec4(col, alpha);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
     });
+    Object.assign(mat.uniforms, waterSky);
     this.waterMat = mat;
     mat.uniforms.uCloudTime = cloudShadowUniforms.uCloudTime;
     mat.uniforms.uCloudAmt = cloudShadowUniforms.uCloudAmt;

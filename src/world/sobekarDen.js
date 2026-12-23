@@ -1,3 +1,4 @@
+import { SURFACE_GLSL, FALL_GLSL } from './waterDetail.js';
 import * as THREE from 'three';
 import { ClockBits } from './ambientClock.js';
 import { worldSeconds } from './worldClock.js';
@@ -473,6 +474,7 @@ function basinWaterMaterial() {
       attribute float aEdge; attribute float aDeep; varying vec2 vP; varying float vEdge; varying float vDeep;
       void main(){ vP = position.xz; vEdge = aEdge; vDeep = aDeep; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: `
+      ${SURFACE_GLSL}
       varying vec2 vP; varying float vEdge; varying float vDeep; uniform float uTime; uniform float uRage; uniform vec2 uFalls;
       float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float n(vec2 p){ vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -491,6 +493,7 @@ function basinWaterMaterial() {
         col = mix(col, col * 1.25, a * 0.4);
         col += vec3(0.7, 0.95, 0.8) * caustic * 0.22;
         col += vec3(0.85, 1.0, 0.95) * rings * 0.2;
+        col = poolDetail(col, vP, uTime, vec3(.54,.9,.82), 1.0-vDeep);
         col = mix(col, vec3(1.0, 0.45, 0.14), uRage * (caustic * 0.55 + 0.07));
         float edge = smoothstep(0.45, 0.0, vEdge);
         float foam = edge * smoothstep(0.35, 0.75, n(vP * 2.4 + vec2(uTime * 0.3, 0.0)));
@@ -511,20 +514,10 @@ function fallsMaterial() {
     vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: `
       varying vec2 vUv; uniform float uTime;
-      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-      float n(vec2 p){ vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
-        return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), f.x), f.y); }
+      ${SURFACE_GLSL}
+      ${FALL_GLSL}
       void main(){
-        float fall = uTime * (1.6 + vUv.y * 0.6);
-        float s = n(vec2(vUv.x * 26.0, vUv.y * 5.0 + fall * 2.2));
-        float s2 = n(vec2(vUv.x * 60.0 + 3.0, vUv.y * 9.0 + fall * 3.4));
-        float streak = smoothstep(0.35, 0.9, s * 0.65 + s2 * 0.45);
-        float side = smoothstep(0.0, 0.14, vUv.x) * smoothstep(1.0, 0.86, vUv.x);
-        float foot = smoothstep(0.16, 0.0, vUv.y);
-        vec3 col = mix(vec3(0.42, 0.78, 0.8), vec3(0.96, 1.0, 1.0), streak);
-        col = mix(col, vec3(1.0), foot);
-        float a = (0.5 + streak * 0.45) * side + foot * 0.5 * side;
-        gl_FragColor = vec4(col, clamp(a, 0.0, 0.96));
+        gl_FragColor = fallingSheet(vUv, uTime, vec3(.14,.49,.47));
       }`,
   });
 }

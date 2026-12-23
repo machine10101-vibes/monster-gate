@@ -1,3 +1,4 @@
+import { SURFACE_GLSL, FALL_GLSL } from './waterDetail.js';
 import * as THREE from 'three';
 import { VoxelModel, fbm, hash2, hash3, mix, shade, smoothstep, valueNoise } from '../engine/voxel.js';
 import { toonMaterial } from '../engine/materials.js';
@@ -397,62 +398,51 @@ void main(){
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
 }`;
-const WATER_NOISE = `
-float wh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float wn(vec2 p){ vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(wh(i), wh(i + vec2(1.0, 0.0)), f.x), mix(wh(i + vec2(0.0, 1.0)), wh(i + vec2(1.0, 1.0)), f.x), f.y); }`;
 const POND_FRAG = `
 uniform float uTime;
 uniform vec2 uFall;
-varying vec2 vUv;
 varying vec3 vWorld;
 #include <fog_pars_fragment>
-${WATER_NOISE}
+${SURFACE_GLSL}
 void main(){
-  // Chunky texels keep the water in the world's pixel style.
-  vec2 p = floor(vWorld.xz * 8.0) / 8.0;
-  float d = length(p - uFall);
-  float ring = sin(d * 5.0 - uTime * 2.6) * 0.5 + 0.5;
-  float ripple = wn(p * 2.2 + vec2(uTime * 0.25, uTime * 0.18)) * 0.6 + wn(p * 5.0 - uTime * 0.3) * 0.4;
-  vec3 deep = vec3(0.07, 0.24, 0.34);
-  vec3 lit = vec3(0.24, 0.56, 0.62);
-  vec3 col = mix(deep, lit, smoothstep(0.35, 0.8, ripple));
-  col += vec3(0.5, 0.62, 0.6) * step(0.86, ring) * smoothstep(6.0, 0.6, d) * 0.5;
-  col += vec3(1.0, 0.72, 0.4) * step(0.93, wn(p * 9.0 + uTime * 0.7)) * 0.35;
-  float foam = smoothstep(1.5, 0.3, d) * (0.55 + 0.45 * wn(p * 6.0 - uTime * 1.6));
-  col = mix(col, vec3(0.86, 0.95, 0.98), clamp(foam, 0.0, 1.0));
-  gl_FragColor = vec4(col, 0.9);
+  vec2 p = vWorld.xz;
+  vec3 r = waterRipple(p,uTime*.78,1.0);
+  float d = length(p-uFall) + .12*(r.x-.5);
+  float ring = sin(d*6.5-uTime*3.8);
+  float wash = 1.0-smoothstep(.4,5.8,d);
+  vec3 n = normalize(vec3(-.09*r.y,1.0,-.09*r.z + .13*ring*wash));
+  vec3 V = normalize(cameraPosition-vWorld);
+  float rim = 1.0-clamp(dot(n,V),0.0,1.0);
+  vec3 col = mix(vec3(.036,.17,.22),vec3(.14,.44,.47),r.x);
+  col += vec3(.11,.25,.22)*waterLace(p+r.yz*.08,uTime*.72);
+  col = mix(col,vec3(.69,.8,.87),rim*rim*.77);
+  col += vec3(.34,.54,.61)*smoothstep(.77,1.0,ring)*wash;
+  float foam = (1.0-smoothstep(.22,1.72,d))*(.64+.36*r.x);
+  gl_FragColor = vec4(mix(col,vec3(.91,.97,1.0),foam),.9);
   #include <fog_fragment>
 }`;
 const FALL_FRAG = `
 uniform float uTime;
 varying vec2 vUv;
-varying vec3 vWorld;
 #include <fog_pars_fragment>
-${WATER_NOISE}
+${SURFACE_GLSL}
+${FALL_GLSL}
 void main(){
-  vec2 p = vec2(floor(vUv.x * 14.0) / 14.0, floor(vUv.y * 54.0) / 54.0);
-  float streak = wn(vec2(p.x * 9.0, p.y * 5.0 + uTime * 3.2));
-  float fine = wn(vec2(p.x * 22.0, p.y * 16.0 + uTime * 5.5));
-  vec3 col = mix(vec3(0.3, 0.62, 0.74), vec3(0.9, 0.97, 1.0), smoothstep(0.35, 0.8, streak * 0.65 + fine * 0.35));
-  float side = smoothstep(0.0, 0.14, p.x) * smoothstep(1.0, 0.86, p.x);
-  float a = (0.55 + 0.45 * streak) * side;
-  col = mix(col, vec3(1.0), smoothstep(0.16, 0.0, p.y) * 0.8);
-  if (a < 0.3) discard;
-  gl_FragColor = vec4(col, 0.92);
+  gl_FragColor = fallingSheet(vUv,uTime,vec3(.12,.39,.52));
+  if (gl_FragColor.a < .08) discard;
   #include <fog_fragment>
 }`;
 const STREAM_FRAG = `
 uniform float uTime;
-varying vec2 vUv;
 varying vec3 vWorld;
 #include <fog_pars_fragment>
-${WATER_NOISE}
+${SURFACE_GLSL}
 void main(){
-  vec2 p = floor(vWorld.xz * 8.0) / 8.0;
-  float flow = wn(vec2(p.x * 3.0, p.y * 1.4 - uTime * 1.5));
-  vec3 col = mix(vec3(0.12, 0.36, 0.48), vec3(0.62, 0.84, 0.9), smoothstep(0.45, 0.85, flow));
-  gl_FragColor = vec4(col, 0.92);
+  vec2 p = vWorld.xz*vec2(2.1,.58)-vec2(0.0,uTime*.86);
+  vec3 r = waterRipple(p,uTime*.38,1.0);
+  vec3 col = mix(vec3(.055,.23,.29),vec3(.32,.64,.72),r.x);
+  col += vec3(.62,.81,.86)*smoothstep(.78,1.73,r.z+.31*r.y);
+  gl_FragColor = vec4(col,.91);
   #include <fog_fragment>
 }`;
 
