@@ -1173,9 +1173,10 @@ function ironCitadel(game) {
   return true;
 }
 
-function bloodstorm(game) {
+function bloodstorm(game, s) {
   const p = game.player;
-  const dmg = 8 + Math.round(p.fury / 8);
+  // A full bar of Fury makes it two and a half times as hard.
+  const dmg = Math.round(s.power * (1 + p.fury / 64));
   p.playCast('spin', 0.4);
   const n = radiusHit(game, p.pos.x, p.pos.z, 3.4, dmg, 6);
   SKILLFX.bloodstorm(game, p, 3.4);
@@ -1184,10 +1185,10 @@ function bloodstorm(game) {
   return true;
 }
 
-function earthquake(game) {
+function earthquake(game, s) {
   const p = game.player;
   p.playCast('slam', 0.34);
-  const n = radiusHit(game, p.pos.x, p.pos.z, 3.6, 16, 7, (mon) => {
+  const n = radiusHit(game, p.pos.x, p.pos.z, 3.6, s.power, 7, (mon) => {
     if (!mon.dead) mon.afflict('stun', 0.6);
   });
   SKILLFX.earthquake(game, p, 3.6);
@@ -1196,10 +1197,10 @@ function earthquake(game) {
   return true;
 }
 
-function howl(game) {
+function howl(game, s) {
   const p = game.player;
   p.playCast('cast', 0.28);
-  radiusHit(game, p.pos.x, p.pos.z, 4.5, 8, 3);
+  radiusHit(game, p.pos.x, p.pos.z, 4.5, s.power, 3);
   p.stamina = Math.min(p.maxStamina, p.stamina + 16);
   const wolf = world(game).wolf;
   if (wolf) wolf.bite = 0;
@@ -1208,12 +1209,12 @@ function howl(game) {
   return true;
 }
 
-function plagueArrow(game) {
+function plagueArrow(game, s) {
   const p = game.player;
   p.playCast('cast', 0.28);
   atRelease(game, p, looseAt(p, 'plaguearrow'), () => {
     const mz = arrowMuzzle(p, 0.55, 1.2);
-    game.spawnProjectile({ owner: 'player', kind: 'arrow', skill: 'plaguearrow', x: mz.x, y: mz.y, z: mz.z, vx: mz.dx * 22, vz: mz.dz * 22, dmg: 12, life: 1.4, r: 0.32, pierce: true });
+    game.spawnProjectile({ owner: 'player', kind: 'arrow', skill: 'plaguearrow', x: mz.x, y: mz.y, z: mz.z, vx: mz.dx * 22, vz: mz.dz * 22, dmg: s.power, life: 1.4, r: 0.32, pierce: true });
     SKILLFX.plaguearrow(game, p);
     game.audio.tone(540, 0.1, 'triangle', 0.08, -200);
   });
@@ -1221,10 +1222,10 @@ function plagueArrow(game) {
   return true;
 }
 
-function snipe(game) {
+function snipe(game, s) {
   const p = game.player;
   p.playCast('cast', 0.32);
-  const shot = consumeAim(game, 18);
+  const shot = consumeAim(game, s.power);
   atRelease(game, p, looseAt(p, 'snipe'), () => {
     const mz = arrowMuzzle(p, 0.55, 1.25);
     game.spawnProjectile({ owner: 'player', kind: 'arrow', skill: 'snipe', x: mz.x, y: mz.y, z: mz.z, vx: mz.dx * 32, vz: mz.dz * 32, dmg: shot.dmg, crit: shot.crit, life: 1.5, r: 0.28, pierce: true });
@@ -1266,10 +1267,10 @@ function glacier(game, s) {
   return true;
 }
 
-function thunderclap(game) {
+function thunderclap(game, s) {
   const p = game.player;
   p.playCast('cast', 0.28);
-  const n = radiusHit(game, p.pos.x, p.pos.z, 3.4, 13, 5, (mon) => {
+  const n = radiusHit(game, p.pos.x, p.pos.z, 3.4, s.power, 5, (mon) => {
     if (!mon.dead) mon.afflict('stun', 0.35);
   }, 'spell');
   SKILLFX.thunderclap(game, p, 3.4);
