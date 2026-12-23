@@ -96,8 +96,10 @@ test('round 2: the banks, the water and the light are dressed without telling th
   const den = src('../src/world/quagmawDen.js');
   // The four great roots are drawn as a root on a low mound, but the game is still told the column's height there
   // (a shot in flight stops on `heightAt`), so they are the cover they were.
-  assert.match(den, /pillarH\.set\(i, 15 \+ n \* 1\.5\);/);
-  assert.match(den, /heightAt: \(x, z\) => \{[^}]*return pillarH\.get\(lz \* W \+ lx\) \?\? H\[lz \* W \+ lx\];/);
+  assert.match(den, /coverH\.set\(i, 15 \+ n \* 1\.5\);/);
+  // The low ledges of the banks too: a shot still stops at the foot of the bank (agent-logs/den-cover/cover.mjs).
+  assert.match(den, /if \(ledge === 1 \|\| ledge === 2\) coverH\.set\(i, h\);\n\s*if \(ledge === 1\) h = /);
+  assert.match(den, /heightAt: \(x, z\) => \{[^}]*return coverH\.get\(lz \* W \+ lx\) \?\? H\[lz \* W \+ lx\];/);
   // The landing's floor is the height it was: the boards are laid on it, not built into it.
   assert.match(den, /if \(dry\[i\]\) \{[^}]*h = FLOOR \+ 0\.3 \+ n \* 0\.08;/);
   assert.doesNotMatch(den, /if \(boards\(x, z\)\) \{\s*h = /);

@@ -1777,6 +1777,8 @@ function buildGroundSkin(H, seen, material) {
 export function buildSkyrendDen(world) {
   const { open, hall, pool } = planSkyrendDen();
   const H = new Float32Array(W * D);
+  /** How high the rock stands to a shot or the camera, by cell, where the drawn ground is lower than that. */
+  const coverH = new Map();
   const zone = new Uint8Array(W * D);
   const top = new Uint8Array(W * D);
   const tint = new Float32Array(W * D * 3);
@@ -1870,6 +1872,14 @@ export function buildSkyrendDen(world) {
         // East and west the cliff has fallen away: a broken lip of chalk, the stumps of the wall stepping down at
         // either side, and beyond it the long drop into the storm.
         const gap = cliffGap(x + 0.5 - hx, z + 0.5 - hz);
+        // What a shot meets is not the drawn shelf, niche or footing but the full rock that stands there: a spire is
+        // cover, and nothing flies over a bench into the next gallery. (Past the broken lip there is only air.)
+        if (!(gap > 0 && beyond >= 2.2)) {
+          let solid = WALL + n * 0.9 + vnoise(x * 0.3, z * 0.3, 198) * 1.6;
+          if (cd < V.hall.r) solid = 14 + n * 1.5;
+          else if (z < hz + V.hall.r + 6 && beyond < 16) solid = (beyond < 2 ? 9 : beyond < 6 ? 14 : 19) + vnoise(x * 0.3, z * 0.3, 199) * 1.4;
+          coverH.set(i, solid);
+        }
         if (gap > 0 && cd >= V.hall.r - 4) {
           if (beyond < 2.2) h = Math.min(h, FLOOR + 0.5 + (1 - gap) * 5 + n * 1.3 + (hash3(x, 7, z, 200) > 0.7 ? 0.9 : 0));
           else if (gap > 0.3) h = DROP;
@@ -2615,7 +2625,13 @@ export function buildSkyrendDen(world) {
     cool: 0,
     respawn: 0,
     hinted: false,
-    heightAt: sample,
+    // What is drawn, except in the rock: there the game is told the height of the wall or the spire (see `coverH`).
+    heightAt: (x, z) => {
+      const lx = Math.floor(x - OX);
+      const lz = Math.floor(z - OZ);
+      if (lx < 0 || lz < 0 || lx >= W || lz >= D) return WALL;
+      return coverH.get(lz * W + lx) ?? H[lz * W + lx];
+    },
     contains(x, z) {
       return x >= OX && z >= OZ && x < OX + W && z < OZ + D;
     },

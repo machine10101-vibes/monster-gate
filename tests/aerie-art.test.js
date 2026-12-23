@@ -136,3 +136,10 @@ test('round 2: the aerie has its own storm light, painted ground and far lightni
   // No pow() in the den's shaders at all (a negative base is a NaN on some drivers).
   assert.doesNotMatch(src, /(?<!Math\.)\bpow\(/);
 });
+
+test('the spires, benches and niches of the aerie still stop a shot, however low the ground is drawn there', () => {
+  const den = readFileSync(new URL('../src/world/skyrendDen.js', import.meta.url), 'utf8');
+  assert.match(den, /if \(cd < V\.hall\.r\) solid = 14 \+ n \* 1\.5;/);
+  assert.match(den, /coverH\.set\(i, solid\);/);
+  assert.match(den, /heightAt: \(x, z\) => \{[^}]*return coverH\.get\(lz \* W \+ lx\) \?\? H\[lz \* W \+ lx\];/);
+});

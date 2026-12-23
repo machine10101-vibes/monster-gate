@@ -931,7 +931,7 @@ export function buildQuagmawDen(world) {
   const { open, hall, pool, mire, walk, dry } = planQuagmawDen();
   const H = new Float32Array(W * D);
   /** The cells the four great roots stand in, with the height the game takes them to be (H holds what is drawn). */
-  const pillarH = new Map();
+  const coverH = new Map();
   const zone = new Uint8Array(W * D);
   const top = new Uint8Array(W * D);
   const tint = new Float32Array(W * D * 3);
@@ -1045,13 +1045,15 @@ export function buildQuagmawDen(world) {
         if (mound) {
           // (Only to the eye. To everything that asks how high the ground is here (a shot in flight, most of all)
           // the pillar is still the solid column it always was: see `heightAt` below.)
-          pillarH.set(i, 15 + n * 1.5);
+          coverH.set(i, 15 + n * 1.5);
           h = FLOOR + 0.55 + n * 0.5;
         } else if (root) h = 15 + n * 1.5;
         else if (z < hz + V.hall.r + 6 && beyond < 14) h = (beyond < 2 ? 8.5 : beyond < 5 ? 12.5 : 16.5) + vnoise(x * 0.3, z * 0.3, 198) * 1.2;
         // The banks come up out of the water in two ledges of cut peat, moss and root on them, before the full
         // height behind: lighter and greener low down where the lanterns reach, darker above, so the fen has depth.
         const ledge = root ? 3 : ledgeOf(x, z);
+        // (The ledges are to the eye only, like the mounds: a shot stops at the foot of the bank, as it always did.)
+        if (ledge === 1 || ledge === 2) coverH.set(i, h);
         if (ledge === 1) h = Math.min(h, FLOOR + 1.7 + n * 0.35);
         else if (ledge === 2) h = Math.min(h, FLOOR + 3.3 + n * 0.5);
         // (Mud, top and sides. The shared mesher gives mossed stone grey stone sides, grass plain green ones and
@@ -1844,13 +1846,13 @@ export function buildQuagmawDen(world) {
     cool: 0,
     respawn: 0,
     hinted: false,
-    // What is drawn, except in the great roots: there the drawn ground is a low mound under a root that is a model,
-    // and the game is told the height of the column the root stands for, so nothing flies or sees through it.
+    // What is drawn, except in the great roots and the ledges of the banks. There the drawn ground is low, and the game
+    // is told the height of the column or the wall that stands there, so no shot flies through a root or over a bank.
     heightAt: (x, z) => {
       const lx = Math.floor(x - OX);
       const lz = Math.floor(z - OZ);
       if (lx < 0 || lz < 0 || lx >= W || lz >= D) return WALL;
-      return pillarH.get(lz * W + lx) ?? H[lz * W + lx];
+      return coverH.get(lz * W + lx) ?? H[lz * W + lx];
     },
     contains(x, z) {
       return x >= OX && z >= OZ && x < OX + W && z < OZ + D;
