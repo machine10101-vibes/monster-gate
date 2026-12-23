@@ -37,6 +37,8 @@ const X = {
   ink: 0x172032,
   // Storm-tabby stripes on the lion's fur.
   stripe: 0x4a5262,
+  // The bold marks a hunter reads from above: the dark line down the spine and the bars across the loins.
+  mark: 0x2c3446,
 };
 
 /**
@@ -73,6 +75,31 @@ function fur(x, y, z, under = false) {
   const stripe = frac((z + y * 0.45 + Math.sin(y * 0.35) * 1.2 + 100) / 6.5) < 0.24 && h(x / 3, y / 5, z / 3, 17) > 0.25;
   const streak = frac(y / 1.6 + Math.sin(z * 0.3) * 0.4) < 0.18;
   return jitter(stripe ? X.stripe : streak ? C.furLo : pick([C.fur, C.fur, C.furHi], h(x / 2, y / 2, z / 2, 18)), 0.04, h(x, y, z, 19));
+}
+/**
+ * The top of the lion's back, as the hunter's camera sees it: clean silver fur with a dark line down the spine and
+ * broad storm-dark bars swept back from it, like the bars of the flight feathers.
+ */
+function furBack(x, y, z, top) {
+  if (y < top) return fur(x, y, z, false);
+  const ax = Math.abs(x);
+  if (ax < 1.7) return jitter(X.mark, 0.04, h(x, y, z, 19));
+  const bar = frac((z - ax * 0.55 + 200) / 8.5);
+  if (bar < 0.3 && ax < 12.5) return jitter(bar < 0.06 || bar > 0.24 ? X.stripe : X.mark, 0.04, h(x, y, z, 19));
+  return jitter(h(x / 2, y / 2, z / 2, 18) > 0.6 ? C.furHi : C.fur, 0.035, h(x, y, z, 19));
+}
+/**
+ * The mantle between the wings from above: slate contour feathers crossed by two pale chevrons that point down the
+ * spine, each edged dark behind, so the back reads at a glance from the hunter's camera.
+ */
+function mantle(x, y, z, hi) {
+  const v = z + Math.abs(x) * 0.85;
+  for (const [at, wide] of [[19, 2.6], [6.5, 2]]) {
+    const d = v - at;
+    if (d > 0 && d < wide) return jitter(d > wide * 0.5 ? C.whiteHi : C.white, 0.03, h(x, y, z, 15));
+    if (d <= 0 && d > -1.3) return jitter(X.ink, 0.03, h(x, y, z, 15));
+  }
+  return plume(x, y, z, 1, hi);
 }
 /** Storm cloud: bruised grey-violet, darker underneath, flecked with sparks of static. */
 function cloud(x, y, z) {
@@ -118,7 +145,8 @@ function feather(R, root, tip, w, seed, { storm = false, dark = 0 } = {}) {
   }, [1, 0.32, 1]);
   if (storm) {
     const n = Math.ceil(Math.hypot(tip[0] - root[0], tip[2] - root[2]));
-    for (let i = Math.floor(n * 0.5); i < n * 0.93; i++) {
+    // (It stops short of the feather's dark end, which is a part of its own and charges by itself.)
+    for (let i = Math.floor(n * 0.45); i < n * 0.75; i++) {
       if (i % 5 === 4) continue;
       const t = i / n;
       R.set(root[0] + (tip[0] - root[0]) * t, root[1] + (tip[1] - root[1]) * t + 0.4, root[2] + (tip[2] - root[2]) * t, i % 3 ? C.bolt : C.boltHi, true);
@@ -126,8 +154,9 @@ function feather(R, root, tip, w, seed, { storm = false, dark = 0 } = {}) {
   }
 }
 /** A covert: a short broad feather lying over the roots of the row behind it, pale-fringed at its tip. */
-function covert(R, root, tip, w, seed, lo, hi) {
-  R.cap(root, tip, w, w * 0.55, (x, y, z, t, u) => jitter(t > 0.84 ? C.slateHi : t > 0.7 || u > 0.84 ? C.slateLo : mix(lo, hi, t), 0.035, h(x, y, z, seed)), [1, 0.4, 1]);
+function covert(R, root, tip, w, seed, lo, hi, bar = false) {
+  // `bar`: the greater coverts end in white behind a dark line, which joins into one pale bar across the open wing.
+  R.cap(root, tip, w, w * 0.55, (x, y, z, t, u) => jitter(bar && t > 0.8 ? C.white : bar && t > 0.68 ? X.ink : t > 0.84 ? C.slateHi : t > 0.7 || u > 0.84 ? C.slateLo : mix(lo, hi, t), 0.035, h(x, y, z, seed)), [1, 0.4, 1]);
 }
 
 // ---------------------------------------------------------------------------------------------- Skyrend
@@ -152,16 +181,16 @@ function sculptSkyrend() {
 
   // The body: an eagle's deep breast and shoulders before, a lion's loins and haunches behind.
   R.own('body');
-  R.ell([0, 43, 10], [16.5, 17, 20], (x, y, z) => (y > 47 - Math.abs(x) * 0.35 ? plume(x, y, z, 1, (y - 44) / 16) : breast(x, y, z)));
-  R.cap([0, 43, -2], [0, 44, -26], 15.5, 14, (x, y, z) => fur(x, y, z, y < 34));
-  for (const s of [1, -1]) R.ell([s * 8.5, 43, -27], [9, 12, 11], (x, y, z) => fur(x, y, z, y < 34));
+  R.ell([0, 43, 10], [16.5, 17, 20], (x, y, z) => (y > 47 - Math.abs(x) * 0.35 ? (y > 53 ? mantle(x, y, z, (y - 44) / 16) : plume(x, y, z, 1, (y - 44) / 16)) : breast(x, y, z)));
+  R.cap([0, 43, -2], [0, 44, -26], 15.5, 14, (x, y, z) => (y < 34 ? fur(x, y, z, true) : furBack(x, y, z, 51)));
+  for (const s of [1, -1]) R.ell([s * 8.5, 43, -27], [9, 12, 11], (x, y, z) => (y < 34 ? fur(x, y, z, true) : furBack(x, y, z, 50)));
   // Where feather gives way to fur: a ragged edge of long slate feathers over the loins, dark at their tips.
   for (let k = 0; k < 16; k++) {
     const a = (k / 15) * Math.PI;
     const x = Math.cos(a) * 14.5;
     const y = 43 + Math.sin(a) * 15;
     const len = 6 + h(k, 1, 1, 41) * 5;
-    R.cap([x, y, -6], [x * 1.05, y - 1.5, -6 - len], 2.8, 0.8, (xx, yy, zz, t) => (t > 0.78 ? X.ink : t > 0.62 ? C.slateHi : plume(xx, yy, zz, 1, 0.3)), [1, 0.6, 1]);
+    R.cap([x, y, -6], [x * 1.05, y - 1.5, -6 - len], 2.8, 0.8, (xx, yy, zz, t) => (t > 0.8 ? X.ink : t > 0.52 ? (t > 0.66 ? C.whiteHi : C.white) : t > 0.44 ? C.slateLo : plume(xx, yy, zz, 1, 0.3)), [1, 0.6, 1]);
   }
   // The breast: a great white shield of barred feathers, its lowest ones hanging in a fringe between the forelegs.
   R.ell([0, 40, 22], [13.5, 15, 11], breast);
@@ -181,7 +210,8 @@ function sculptSkyrend() {
   // The tail: a lion's tail in three swaying segments, ending in a heavy tuft of storm cloud that sparks.
   for (let i = 0; i < 3; i++) {
     R.own(`t${i + 1}`);
-    R.cap(TAIL[i], TAIL[i + 1], 3.6 - i * 0.5, 3.1 - i * 0.5, (x, y, z) => fur(x, y, z, y < TAIL[i][1] - 2));
+    // Ringed dark, the rings closer and darker toward the tuft.
+    R.cap(TAIL[i], TAIL[i + 1], 3.6 - i * 0.5, 3.1 - i * 0.5, (x, y, z, t) => (frac((i + t) * 2.34 + 0.2) < 0.3 + i * 0.04 ? jitter(i ? X.mark : X.stripe, 0.04, h(x, y, z, 19)) : fur(x, y, z, y < TAIL[i][1] - 2)));
   }
   R.ell([0, 25, -80], [5.6, 5.6, 7.5], cloud);
   for (let k = 0; k < 14; k++) {
@@ -292,7 +322,8 @@ function sculptSkyrend() {
       R.cap([ft[0], 2.4, ft[2]], end, 1.8, 1.5, scales);
       R.ell([ft[0] + dx * 0.55, dy + 0.9, ft[2] + dz * 0.55], 1.5, scales);
       const back = i === 3 ? -1 : 1;
-      chain(R, [end, [end[0], end[1] + 1, end[2] + back * 2.6], [end[0], end[1] - 1.3, end[2] + back * 4.8]], [1.5, 1.1, 0.35], horn(end[1] + 1));
+      // Longer than the toe that carries it, arched high and drawn down to a needle.
+      chain(R, [end, [end[0], end[1] + 1.5, end[2] + back * 2.8], [end[0], end[1] + 0.2, end[2] + back * 5.4], [end[0], end[1] - 1.5, end[2] + back * 6.5]], [1.5, 1.15, 0.6, 0.22], horn(end[1] + 1.2));
     });
   }
 
@@ -314,7 +345,7 @@ function sculptSkyrend() {
     for (let k = 0; k < 4; k++) {
       const dx = (k - 1.5) * 2.2;
       R.ell([pw[0] + dx, 1.8, pw[2] + 6.4], [1.3, 1.5, 1.6], (x, y, z) => (y < 1 ? C.pad : jitter(C.fur, 0.05, h(x, y, z, 19))));
-      R.cap([pw[0] + dx, 2.4, pw[2] + 7.4], [pw[0] + dx, 0.5, pw[2] + 9.4], 0.7, 0.25, X.horn);
+      chain(R, [[pw[0] + dx, 2.4, pw[2] + 7.2], [pw[0] + dx, 2.2, pw[2] + 9], [pw[0] + dx, 0.4, pw[2] + 10.6]], [0.75, 0.6, 0.22], horn(2.2));
     }
   }
 
@@ -334,7 +365,7 @@ function sculptWing(s) {
   const lead = (x, y, z) => jitter(h(x / 3, y, z / 3, 51) > 0.6 ? C.slate : C.slateLo, 0.04, h(x, y, z, 52));
   // The two rows of coverts over one flight feather's root.
   const coverts = (root, lean, seed) => {
-    covert(R, [root[0], root[1] + 1, root[2] - 2], [root[0] + s * lean, root[1] + 0.4, root[2] - 15], 3.4, seed, C.slate, C.slateMid);
+    covert(R, [root[0], root[1] + 1, root[2] - 2], [root[0] + s * lean, root[1] + 0.4, root[2] - 15], 3.4, seed, C.slate, C.slateMid, true);
     covert(R, [root[0], root[1] + 2, root[2]], [root[0] + s * lean * 0.6, root[1] + 1.6, root[2] - 8], 3.2, seed + 7, C.slateLo, C.slate);
   };
   // The arm: long tertials behind it.
@@ -357,6 +388,7 @@ function sculptWing(s) {
   R.cap(P.elbow, P.wrist, 4, 3.2, lead, [1, 0.75, 1]);
   // The hand: nine primaries fanning from back-and-out to straight out, the longest at the tip.
   R.own('w3');
+  const tips = [];
   for (let k = 0; k < 9; k++) {
     const t = k / 8;
     const root = along(P.wrist, [P.tip[0] - s * 10, P.tip[1], P.tip[2] + 4], t);
@@ -366,6 +398,7 @@ function sculptWing(s) {
     const tip = [root[0] + s * Math.cos(phi) * len, root[1] - 3 + t * 1.5, root[2] - Math.sin(phi) * len];
     feather(R, [root[0], root[1] - 0.5, root[2] - 1], tip, 3.1, 140 + k, { storm: k % 2 === 0, dark: 1 });
     covert(R, [root[0], root[1] + 0.8, root[2]], [root[0] + s * Math.cos(phi) * 11, root[1] + 0.2, root[2] - Math.sin(phi) * 11], 2.8, 240 + k, C.slateLo, C.slate);
+    tips.push([[root[0], root[1] - 0.5, root[2] - 1], tip]);
   }
   R.cap(P.wrist, P.tip, 3.2, 1.4, lead, [1, 0.75, 1]);
   R.ell(P.wrist, [4, 3, 4], lead);
@@ -375,6 +408,13 @@ function sculptWing(s) {
     const t = i / 46;
     const p = t < 0.5 ? along(P.elbow, P.wrist, t * 2) : along(P.wrist, P.tip, (t - 0.5) * 1.2);
     R.set(p[0], p[1] + (t < 0.5 ? 2.6 : 1.8) - t, p[2] + (i % 4 < 2 ? 0.5 : -0.5), i % 3 ? C.bolt : C.boltHi, true);
+  }
+  // The dark ends of the primaries are a part of their own, riding the hand: they wear the crest's material, so
+  // they charge with it before every strike and stay lit while it rages.
+  R.own('w3t');
+  for (const [root, tip] of tips) {
+    const from = along(root, tip, 0.8);
+    R.cap(from, tip, 3.1 * 0.6, 3.1 * 0.5, (x, y, z, t, u) => jitter(t > 0.82 ? C.whiteLo : u > 0.8 ? X.horn : t < 0.14 ? X.mark : X.ink, 0.03, h(x, y, z, 141)), [1, 0.32, 1]);
   }
   return R;
 }
@@ -402,6 +442,7 @@ const wingSpec = (s) => [
   { id: 'w1', parent: null, pivot: SX(WING.shoulder, s) },
   { id: 'w2', parent: 'w1', pivot: SX(WING.elbow, s) },
   { id: 'w3', parent: 'w2', pivot: SX(WING.wrist, s) },
+  { id: 'w3t', parent: 'w3', pivot: SX(WING.wrist, s) },
 ];
 
 /** Gives a part's solid meshes their own material (the crest), so it can be lit alone. */
@@ -429,6 +470,10 @@ export function buildSkyrend() {
     // The wing rig is in creature space: hang it from the body so it rides every bob and turn.
     w.root.position.set(-body[0] * S, -body[1] * S, -body[2] * S);
     g.body.add(w.root);
+    ownMat(w.groups.w3t, crestMat);
+    // (The rig seals every part with a rim of its neighbours' voxels: a spark of the hand's that falls in the tips'
+    // rim is already drawn by the hand.)
+    for (const c of [...w.groups.w3t.children]) if (c.isMesh && !c.castShadow) w.groups.w3t.remove(c);
     const a = w.groups.w1;
     a.rotation.order = 'ZYX';
     // Points on the wing for the lightning that crackles along it: the wrist, and the tip of the longest primary.
@@ -457,7 +502,9 @@ export function buildSkyrend() {
     hind: HIND.map((L) => ({ u: g[`${L.id}u`], l: g[`${L.id}l`], side: L.s })),
     crestMat,
   };
-  const tris = skyrendKind.tris + wingKinds[0].tris + wingKinds[1].tris;
+  // (Less the rim sparks of the primaries' tips, which are not drawn.)
+  const rim = (k) => (k.geos.w3t?.glow ? k.geos.w3t.glow.index.count / 3 : 0);
+  const tris = skyrendKind.tris + wingKinds[0].tris + wingKinds[1].tris - rim(wingKinds[0]) - rim(wingKinds[1]);
   return { root, mat, parts, tris };
 }
 
@@ -479,14 +526,24 @@ function downBack(x, y, z) {
   const n = h(x / 1.5, y / 1.5, z / 1.5, 66);
   return jitter(n > 0.72 ? C.slateHi : n > 0.3 ? C.slateMid : C.slate, 0.05, h(x, y, z, 67));
 }
+/** Its back from above: the same down, a dark line down the spine and one pale chevron behind the shoulders. */
+function downSaddle(x, y, z) {
+  const ax = Math.abs(x);
+  const d = z + ax * 0.8 - 1.5;
+  if (d > 0 && d < 1.7) return jitter(d > 0.9 ? C.whiteHi : C.white, 0.04, h(x, y, z, 67));
+  if (d <= 0 && d > -0.9) return jitter(X.ink, 0.04, h(x, y, z, 67));
+  if (ax < 0.9 && z < 1) return jitter(X.mark, 0.04, h(x, y, z, 67));
+  return downBack(x, y, z);
+}
 
 function sculptFledgling() {
   const R = new Rig(-17, -1, -25, 17, 34, 27, 1);
   R.own('body');
   // A round body of down, slate along the back, a white bib faintly barred, lion haunches behind.
-  R.ell([0, 13, 0], [8, 7.5, 10], (x, y, z) => (y > 16.5 - Math.abs(x) * 0.25 ? downBack(x, y, z) : down(x, y, z)));
+  R.ell([0, 13, 0], [8, 7.5, 10], (x, y, z) => (y > 16.5 - Math.abs(x) * 0.25 ? (y > 18.5 ? downSaddle(x, y, z) : downBack(x, y, z)) : down(x, y, z)));
   R.ell([0, 12, 6], [6.5, 7, 5], (x, y, z) => (frac((y + Math.abs(x) * 0.5) / 3.2) < 0.26 && y < 15 ? C.slateHi : h(x, y, z, 63) > 0.8 ? C.whiteHi : C.white));
-  for (const s of [1, -1]) R.ell([s * 4.5, 11, -7], [4.4, 5.6, 5.2], (x, y, z) => fur(x, y, z, y < 8));
+  // (The haunches are barred across the top, as the grown beast's back is.)
+  for (const s of [1, -1]) R.ell([s * 4.5, 11, -7], [4.4, 5.6, 5.2], (x, y, z) => (y > 14.5 && frac((z - Math.abs(x) * 0.5 + 100) / 3.4) < 0.34 ? jitter(X.mark, 0.04, h(x, y, z, 19)) : fur(x, y, z, y < 8)));
   // Tufts of down sticking out round its flanks and rump.
   for (let k = 0; k < 26; k++) {
     const a = h(k, 1, 1, 64) * Math.PI * 2;
@@ -506,8 +563,8 @@ function sculptFledgling() {
   }
   // A short lion's tail with a puff of storm cloud.
   R.own('tail');
-  R.cap([0, 12, -9], [0, 10, -15], 1.6, 1.2, (x, y, z) => fur(x, y, z));
-  R.cap([0, 10, -15], [0, 12.5, -20], 1.2, 0.9, (x, y, z) => fur(x, y, z));
+  R.cap([0, 12, -9], [0, 10, -15], 1.6, 1.2, (x, y, z, t) => (frac(t * 2 + 0.3) < 0.34 ? jitter(X.mark, 0.04, h(x, y, z, 19)) : fur(x, y, z)));
+  R.cap([0, 10, -15], [0, 12.5, -20], 1.2, 0.9, (x, y, z, t) => (frac(t * 2 + 0.1) < 0.4 ? jitter(X.mark, 0.04, h(x, y, z, 19)) : fur(x, y, z)));
   R.ell([0, 13, -21.5], [2.7, 2.7, 3], cloud);
   R.set(0, 15.6, -21.5, C.boltHi, true);
   R.set(1.6, 13, -24, C.bolt, true);
@@ -559,7 +616,7 @@ function sculptFledgling() {
       R.cap([s * 4, 9, 6], [s * 4.5, 1.5, 7], 1.5, 1.2, scales);
       for (const [dx, dz] of [[s * 1.8, 3], [0, 3.6], [-s * 1.8, 3], [0, -2.2]]) {
         R.cap([s * 4.5, 1, 7], [s * 4.5 + dx, 0.6, 7 + dz], 0.9, 0.7, scales);
-        R.cap([s * 4.5 + dx, 0.9, 7 + dz], [s * 4.5 + dx, 0.2, 7 + dz + Math.sign(dz) * 1.6], 0.6, 0.3, X.horn);
+        R.cap([s * 4.5 + dx, 1.1, 7 + dz], [s * 4.5 + dx, 0.2, 7 + dz + Math.sign(dz) * 2.3], 0.6, 0.22, X.horn);
       }
     } else {
       R.cap([s * 4.5, 9, -7], [s * 5, 1.5, -7.5], 2.2, 1.6, (x, y, z) => fur(x, y, z));
