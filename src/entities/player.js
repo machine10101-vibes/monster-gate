@@ -15,6 +15,7 @@ import { haftCarry, weaponFamily, isTwoHandedFamily, swingReaches } from './weap
 import { rollMeleeDamage } from './combatMath.js';
 import { comboStyle, comboStep, sampleStep, stepLunge, lungeLeft } from './attackCombos.js';
 import { skillPose, performPose, castBeat, sampleCycle } from './skillPoses.js';
+import { ARROW_TAIL, COCK_FEATHER, buildArrowMesh } from '../systems/arrowMesh.js';
 import { WORK_HOLD_S, WORK_REFRESH_S, aimWork, isWorkAnim, tickWorkFx } from '../systems/craftWork.js';
 import { disenchantGradeOf, tickDisenchantFx } from '../systems/disenchantFx.js';
 import { gait, gaitRate, steerLegs } from './hunterGait.js';
@@ -3335,21 +3336,15 @@ const RIG_Q2 = new THREE.Quaternion();
 const WRIST_Q = new THREE.Quaternion();
 const gripBox = new THREE.Box3();
 
-let arrowParts = null;
-/** A nocked arrow: tail at the origin, pointing along +z. */
+let nockMat = null;
+/** A nocked arrow: the same arrow that will fly (src/systems/arrowMesh.js), tail at the origin, pointing along +z. */
 function buildArrow() {
-  if (!arrowParts) {
-    const box = (w, h, d, z) => new THREE.BoxGeometry(w, h, d).translate(0, 0, z);
-    arrowParts = [
-      [box(0.018, 0.018, 0.92, 0.46), new THREE.MeshLambertMaterial({ color: 0x8a6a42 })],
-      [box(0.04, 0.012, 0.08, 0.95), new THREE.MeshLambertMaterial({ color: 0x5c6168 })],
-      [box(0.004, 0.05, 0.11, 0.08), new THREE.MeshLambertMaterial({ color: 0xe2dccb })],
-      [box(0.05, 0.004, 0.11, 0.08), new THREE.MeshLambertMaterial({ color: 0xb8402e })],
-    ];
-  }
+  nockMat ||= new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   const g = new THREE.Group();
   g.name = 'nockArrow';
-  for (const [geo, mat] of arrowParts) g.add(new THREE.Mesh(geo, mat));
+  const arrow = buildArrowMesh({ fletch: COCK_FEATHER }, nockMat);
+  arrow.position.z = ARROW_TAIL;
+  g.add(arrow);
   return g;
 }
 

@@ -3790,7 +3790,8 @@ class Game {
     p.dead = true;
     this.scene.remove(p.mesh);
     p.mesh.traverse((o) => {
-      if (o.isMesh) {
+      // Arrows of one look share their shape and material, so those stay for the next shot.
+      if (o.isMesh && !o.userData.sharedGeo) {
         o.geometry.dispose();
         o.material.dispose();
       }
@@ -4762,7 +4763,7 @@ class Game {
       } else if (k.age > (k.kind === 'gear' || k.kind === 'stack' || k.kind === 'lootbag' ? 180 : 40)) k.done = true;
       if (k.done) {
         this.scene.remove(k.holder);
-        if (k.kind === 'orcblade' || k.kind === 'gear' || k.kind === 'lootbag') k.holder.traverse((o) => { if (o.isMesh && o.geometry) o.geometry.dispose(); });
+        if (k.kind === 'orcblade' || k.kind === 'gear' || k.kind === 'lootbag' || k.kind === 'stack') k.holder.traverse((o) => { if (o.isMesh && o.geometry) o.geometry.dispose(); });
         else {
           k.mesh.geometry.dispose();
           k.mesh.material.dispose();
