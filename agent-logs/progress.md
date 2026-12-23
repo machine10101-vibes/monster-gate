@@ -7121,3 +7121,10 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Main moved five times while this waited (water visuals, #820, #811, #818, #824 Vite 8.3.8); every merge of main was resolved per the AGENTS.md conflict rule (all conflicted files checked for markers, none committed). Merges were refused three times (see `failures.md`). CI `test-and-build` and `verify` passed on two earlier heads; the last two merges of main were verified locally on the exact merged tree instead (`npm ci` for Vite 8.3.8, `npm run build` ok, `npm test` 2639/2639) and merged at once.
 - Squash-merged as `e9f8380`. Pages run 51313675989 and World 1 production verification 51313675904 passed on it. `gh-pages` `version.json` is now `{"build":"a3b8cc5"}` (#822, merged after, contains this change).
 - No World 1 Render deploy (client-only), no database or edge function change. Not checked: monstergate.online itself, real devices.
+
+## 2026-12-23 — Title screen controls: no "Z Spirit Bolt"
+- Request: "Remove the Z Spirit Bolt hint too".
+- Removed `<kbd>Z</kbd> Spirit Bolt` from the controls row in `play/index.html` (Rangers and Rogues have no Spirit Bolt). The row now lists only controls every class shares. Keybinds and in-game slot names unchanged.
+- Test: `tests/skill-onboarding.test.js` now checks the row has no Z/V class skill (9/9).
+- Verification: `npm ci` (Vite 8.3.8), `npm run build` ok; `npm test` 2665/2665. Browser (dev server, title screen at 1440×900): "WASD Move · Click Attack · Shift Shield · Space / R-Click Evade · 1-8 Items · F Talk"; no page errors.
+- Deploy needs: Pages only.
