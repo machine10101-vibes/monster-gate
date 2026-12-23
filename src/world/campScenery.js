@@ -279,6 +279,37 @@ export function peakMaterial() {
   return mat;
 }
 
+/**
+ * The clearing's ground, with a voxel grain of its own: each column top is broken into finger-width cells of
+ * slightly different tone, flecked with grit, so the large steps read as earth and worn stone instead of flat tiles.
+ * It fades out with distance, where the cells would only shimmer.
+ */
+export function groundMaterial() {
+  const mat = toonMaterial({ vertexColors: true });
+  mat.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vCampP;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCampP = position;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+varying vec3 vCampP;
+float campHash(vec3 p){ p = fract(p * vec3(0.1031, 0.1130, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+{
+  vec3 q = vCampP + 64.0;
+  float fine = campHash(floor(q * 16.0 + 0.01));
+  float blot = campHash(floor(q * 5.0 + 0.01) + 17.0);
+  float near = 1.0 - smoothstep(9.0, 30.0, length(vViewPosition));
+  float grain = (fine - 0.5) * 0.26 + (blot - 0.5) * 0.16;
+  if (fine > 0.965) grain += 0.22;
+  if (fine < 0.05) grain -= 0.2;
+  diffuseColor.rgb *= 1.0 + grain * near;
+}`);
+  };
+  mat.customProgramCacheKey = () => 'campGround';
+  return mat;
+}
+
 /** A ring of stepped mountains behind the trees: forest low down, bare rock, then snow. */
 export function buildCampPeaks(cell = 2) {
   const inner = CAMP_RADIUS - 0.4;
@@ -548,6 +579,29 @@ export function buildBrazier(seed = 5) {
   for (let x = 4; x < 18; x++)
     for (let z = 4; z < 18; z++) if (Math.hypot(x - 10.5, z - 10.5) < 6.2 && hash3(x, 24, z, seed) > 0.4) G.set(x, 24, z, hash3(x, 3, z, seed) > 0.5 ? 0xff6a18 : 0xffb040, true);
   return bundle([[M, 0.0625, 11, 0, 11], [G, 0.0625, 11, 0, 11]]);
+}
+
+/** A camp lantern on its hook: four iron posts round amber glass with a flame in it, under a stepped cap. Hangs from y = 0. */
+export function buildLantern(seed = 1) {
+  const M = new VoxelModel(12, 20, 12);
+  const G = new VoxelModel(12, 20, 12);
+  const iron = (x, y, z) => J(0x2f2a30, x, y, z, seed, 0.16);
+  const brass = (x, y, z) => J(0xb98a35, x, y, z, seed, 0.12);
+  M.box(2, 0, 2, 10, 1, 10, iron);
+  M.box(1, 1, 1, 11, 2, 11, brass);
+  for (const [x, z] of [[2, 2], [9, 2], [2, 9], [9, 9]]) M.box(x, 2, z, x + 1, 11, z + 1, iron);
+  M.box(1, 11, 1, 11, 12, 11, brass);
+  M.box(2, 12, 2, 10, 13, 10, iron);
+  M.box(3, 13, 3, 9, 14, 9, iron);
+  M.box(4, 14, 4, 8, 15, 8, brass);
+  M.box(5, 15, 5, 7, 20, 7, iron);
+  for (let y = 2; y < 11; y++)
+    for (let x = 3; x < 9; x++)
+      for (let z = 3; z < 9; z++) {
+        const heart = Math.hypot(x - 5.5, z - 5.5) + Math.abs(y - 5) * 0.45;
+        G.set(x, y, z, heart < 3.1 ? 0xfff0b4 : heart < 4.4 ? 0xffb648 : 0xe07a22, true);
+      }
+  return bundle([[M, 0.032, 6, 20, 6], [G, 0.032, 6, 20, 6]]);
 }
 
 /** A weathered standing stone with a mossy cap and a column of glowing runes on its face. */

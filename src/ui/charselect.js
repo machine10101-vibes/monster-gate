@@ -11,9 +11,13 @@ import {
   cleanName,
   nameProblem,
   canEditRoster,
+  lookOptions,
 } from '../systems/roster.js';
 import { CampStage } from '../world/camp.js';
-import { starterLook, starterHeld } from '../data/catalog.js';
+import { CLASS_STARTER_ARMOR, CLASS_STARTER_WEAPON, GEAR, starterLook, starterHeld } from '../data/catalog.js';
+import { classCrest } from './classCrest.js';
+import { renderThumbNow } from './catalog.js';
+import { paintHunterPortrait } from './hunterPortrait.js';
 import { shortAddress } from '../wallet/klever.js';
 import { readAccount } from '../wallet/account.js';
 import { buyCharacterSlot, characterSlots, hunterNameRequest } from '../wallet/membership.js';
@@ -60,6 +64,9 @@ export class CharacterSelect {
     this.hourWas = null;
     this.noteTimer = 0;
     this.plates = new Map();
+    // Small pictures still to draw, one a frame, and the faces already drawn once (redrawn from the cache).
+    this.pictures = [];
+    this.faced = new Set();
     this.worldsOpen = false;
     this.root = $('charselect');
     this.bind();
@@ -153,6 +160,7 @@ export class CharacterSelect {
     document.body.classList.remove('selecting');
     this.stage?.hide();
     this.clearPlates();
+    this.pictures.length = 0;
     $('cs-confirm')?.classList.add('hidden');
     this.hideWorldMenu();
     g.sky.camp = false;
@@ -235,7 +243,7 @@ export class CharacterSelect {
       sub.replaceChildren();
       if (i) {
         sub.style.setProperty('--c', i.color);
-        sub.append(el('span', null, `Level ${i.level}`), el('i'), el('b', null, i.className), el('i'), el('span', null, `Rank ${RANK_LETTERS[i.rank]}`));
+        sub.append(classCrest(i.classId), el('span', null, `Level ${i.level}`), el('i'), el('b', null, i.className), el('i'), el('span', null, `Rank ${RANK_LETTERS[i.rank]}`));
       }
     }
     const canEnter = !!c && listMode;
@@ -305,14 +313,17 @@ export class CharacterSelect {
     row.tabIndex = 0;
     row.dataset.id = c.id;
     row.style.setProperty('--c', i.color);
-    const emblem = el('span', 'cs-emblem', (i.className || '?').charAt(0));
-    emblem.style.setProperty('--c', i.color);
+    const emblem = el('span', 'cs-emblem cs-face');
+    emblem.append(el('span', 'cs-face-art'), classCrest(i.classId));
+    this.paintFace(emblem.firstChild, c, i);
     const text = el('span', 'cs-info');
     const lv = el('span', 'cs-lv', `Level ${i.level} `);
     const cls = el('i', null, i.className);
     cls.style.color = i.color;
     lv.append(cls);
-    const sub = el('small', null, `Rank ${RANK_LETTERS[i.rank]} · ${i.realm === 'cave' ? 'Darksycle Den' : 'Oakhollow'}`);
+    // The rank stands on its seal at the right.
+    const sub = el('small', null, i.realm === 'cave' ? 'Darksycle Den' : 'Oakhollow');
+    if (i.kills) sub.append(el('em', 'cs-kills', ` · ${i.kills.toLocaleString('en-US')} slain`));
     text.append(el('b', null, c.name), lv, sub);
     const star = el('span', 'cs-star' + (c.fav ? ' on' : ''));
     star.setAttribute('role', 'button');
@@ -324,6 +335,9 @@ export class CharacterSelect {
       this.renderList();
     });
     const rank = el('span', 'cs-rank', RANK_LETTERS[i.rank]);
+    rank.title = `Rank ${RANK_LETTERS[i.rank]}`;
+    rank.setAttribute('aria-label', rank.title);
+    rank.dataset.rank = RANK_LETTERS[i.rank];
     row.append(emblem, text, star, rank);
     row.addEventListener('click', () => this.select(c.id, false));
     row.addEventListener('dblclick', () => this.enter());
@@ -334,6 +348,32 @@ export class CharacterSelect {
       }
     });
     return row;
+  }
+
+  /** Draw a small picture on a later frame, one each frame, so opening the page never stalls on them. */
+  drawSoon(node, draw) {
+    this.pictures.push({ node, draw });
+  }
+
+  drawPictures() {
+    while (this.pictures.length) {
+      const { node, draw } = this.pictures.shift();
+      // The list is rebuilt on every choice: a picture whose place is gone is not drawn.
+      if (!node.isConnected) continue;
+      draw();
+      return;
+    }
+  }
+
+  /** A hunter's face in the gear they wear. The crest beside it stands alone until it is drawn. */
+  paintFace(node, c, i) {
+    const key = JSON.stringify([c.look, i.armor?.helm, i.armor?.chest, i.classId]);
+    const draw = () => {
+      paintHunterPortrait(node, c.name, lookOptions(c.look), i.armor || {}, i.classId);
+      this.faced.add(key);
+    };
+    if (this.faced.has(key)) draw();
+    else this.drawSoon(node, draw);
   }
 
   /* --------------------------------- nameplates --------------------------------- */
@@ -351,7 +391,10 @@ export class CharacterSelect {
       const p = el('button', 'cs-plate' + (c.id === this.selectedId ? ' selected' : ''));
       p.type = 'button';
       p.tabIndex = -1;
-      p.append(el('b', null, c.name), el('span', null, `Level ${i.level}`));
+      p.style.setProperty('--c', i.color);
+      const lv = el('span', null, `Level ${i.level}`);
+      lv.prepend(classCrest(i.classId));
+      p.append(el('b', null, c.name), lv);
       p.addEventListener('click', () => this.select(c.id));
       p.style.display = 'none';
       host.append(p);
@@ -372,6 +415,7 @@ export class CharacterSelect {
 
   update(dt, t) {
     if (!this.active || !this.stage) return;
+    this.drawPictures();
     this.stage.update(dt, t);
     this.stage.placeCamera(dt);
     if (this.mode === 'list') {
@@ -440,6 +484,7 @@ export class CharacterSelect {
     root.classList.remove('hidden');
     root.hidden = false;
     this.game.refreshWorldHealth?.();
+    this.paintHunterCard($('cs-worlds-hunter'), this.roster.get(this.selectedId));
     this.paintWorldMenu();
   }
 
@@ -451,13 +496,35 @@ export class CharacterSelect {
     root.hidden = true;
   }
 
+  /** Who a box is about: face, crest, name, level and class. */
+  paintHunterCard(host, c) {
+    const i = c && this.info.get(c.id);
+    if (!host) return;
+    host.replaceChildren();
+    host.hidden = !i;
+    if (!i) return;
+    host.style.setProperty('--c', i.color);
+    const face = el('span', 'cs-emblem cs-face');
+    face.append(el('span', 'cs-face-art'), classCrest(i.classId));
+    const text = el('span', 'cs-card-text');
+    const line = el('small', null, `Level ${i.level} `);
+    line.append(el('i', null, i.className));
+    text.append(el('b', null, c.name), line);
+    host.append(face, text);
+    this.paintFace(face.firstChild, c, i);
+  }
+
   paintWorldMenu() {
     const btn = $('cs-world-1');
     const status = $('cs-world-1-status');
     // A guest session exists on the vite dev server only (developer local hunt).
     const guest = this.game.wallet?.kind === 'guest';
     const ready = guest || this.game.worldOneReady?.() !== false;
-    if (btn) btn.disabled = !ready;
+    if (btn) {
+      btn.disabled = !ready;
+      // The lamp beside the world's name: lit when it answers, amber while it wakes.
+      btn.dataset.state = !ready ? 'off' : guest || this.game.worldHealth?.live ? 'live' : 'wait';
+    }
     if (status) status.textContent = guest ? 'Local hunt (dev server)' : ready ? (this.game.worldHealth?.label || 'Checking…') : 'Coming soon';
   }
 
@@ -480,6 +547,7 @@ export class CharacterSelect {
     if (!c) return;
     const text = $('cs-confirm-text');
     text.replaceChildren('Delete ', el('b', null, c.name), '? You can bring this character back with the restore button for 30 days.');
+    this.paintHunterCard($('cs-confirm-hunter'), c);
     $('cs-confirm').classList.remove('hidden');
     $('cs-confirm-no').focus();
     this.pendingDelete = c.id;
@@ -605,7 +673,9 @@ export class CharacterSelect {
       const tags = el('span', 'cs-class-paths');
       for (const name of paths) tags.append(el('i', null, name));
       text.append(el('b', null, def.name), tags);
-      b.append(el('span', 'cs-emblem', def.name.charAt(0)), text);
+      const emblem = el('span', 'cs-emblem');
+      emblem.append(classCrest(def.id));
+      b.append(emblem, text);
       b.title = `${def.name}. ${paths.join(', ')}.`;
       b.addEventListener('click', () => {
         this.draft.classId = def.id;
@@ -620,7 +690,14 @@ export class CharacterSelect {
     blurb.style.setProperty('--c', def?.color || 'var(--rs-gold)');
     this.paintClassDetail(def);
     const plate = this.plates.get('preview');
-    if (plate) plate.querySelector('span').textContent = def ? `Level 1 ${def.name}` : 'Level 1';
+    if (plate) {
+      const lv = plate.querySelector(':scope > span');
+      lv.textContent = def ? `Level 1 ${def.name}` : 'Level 1';
+      if (def) {
+        plate.style.setProperty('--c', def.color);
+        lv.prepend(classCrest(def.id));
+      }
+    }
   }
 
   /** What the chosen class plays like: its resource, weapon masteries, and each path's signature skills. */
@@ -653,6 +730,29 @@ export class CharacterSelect {
       list.append(li);
     }
     host.append(list);
+    // What a new hunter of this class walks out with.
+    const kit = [CLASS_STARTER_WEAPON[def.id], ...(CLASS_STARTER_ARMOR[def.id] || [])]
+      .map((id) => GEAR.find((g) => g.id === id)).filter(Boolean);
+    if (!kit.length) return;
+    const row = el('div', 'cs-kit');
+    row.append(el('span', 'cs-kit-title', 'Starts with'));
+    const slots = el('div', 'cs-kit-slots');
+    for (const g of kit) {
+      const cell = el('span', 'cs-kit-slot');
+      cell.title = g.name;
+      cell.setAttribute('role', 'img');
+      cell.setAttribute('aria-label', g.name);
+      slots.append(cell);
+      this.drawSoon(cell, () => {
+        try {
+          cell.replaceChildren(renderThumbNow({ kind: g.type === 'weapon' ? 'weapon' : 'armor', id: g.id }, 80));
+        } catch {
+          cell.hidden = true;
+        }
+      });
+    }
+    row.append(slots);
+    host.append(row);
   }
 
   buildLooks() {
@@ -740,22 +840,33 @@ export class CharacterSelect {
     const W = window.innerWidth;
     const H = window.innerHeight;
     const f = { l: 0, t: 0, r: W, b: H, W, H };
+    const whole = () => ({ l: 0, t: 0, r: W, b: H, W, H });
     const top = this.root.querySelector('.cs-top');
-    if ($('cs-form')?.classList.contains('minimized')) return f;
-    const blocks = [top, ...this.root.querySelectorAll('#cs-form .cs-sec, #cs-form .cs-name-block, #cs-form .cs-form-foot, #cs-form .cs-form-title, #cs-form .cs-tabs')];
+    if ($('cs-form')?.classList.contains('minimized')) return whole();
     const form = $('cs-form');
-    if (form && getComputedStyle(form).display !== 'grid') blocks.push(form);
+    // Wide screens stand the panes apart, so each counts; elsewhere the sheet is one block.
+    const panes = form && getComputedStyle(form).display === 'grid';
+    // Room over a phone's sheet for the hunter's name.
+    if (!panes) f.t = 34;
+    const blocks = [top, ...(panes ? this.root.querySelectorAll('#cs-form .cs-sec, #cs-form .cs-name-block, #cs-form .cs-form-foot, #cs-form .cs-form-title') : [form])];
     for (const node of blocks) {
-      if (!node || node.offsetParent === null) continue;
+      if (!node) continue;
+      // By its box, not offsetParent: that is null for the fixed sheet too. A hidden node's box is empty.
       const r = node.getBoundingClientRect();
       if (r.width < 4 || r.height < 4) continue;
       const cx = (r.left + r.right) / 2;
-      if (r.width < W * 0.6 && cx < W / 3) f.l = Math.max(f.l, r.right);
+      // A phone's sheet docked at the right is wider than a pane, but still leaves the hunter the left.
+      if (node === form && r.height > H * 0.6 && r.left > W * 0.25) {
+        f.r = Math.min(f.r, r.left);
+        // Past the fullscreen button in the corner.
+        f.l = Math.max(f.l, 40);
+      }
+      else if (r.width < W * 0.6 && cx < W / 3) f.l = Math.max(f.l, r.right);
       else if (r.width < W * 0.6 && cx > (W * 2) / 3) f.r = Math.min(f.r, r.left);
       else if (r.bottom <= H * 0.35) f.t = Math.max(f.t, r.bottom);
       else f.b = Math.min(f.b, r.top);
     }
-    if (f.r - f.l < 120 || f.b - f.t < 120) return { l: 0, t: 0, r: W, b: H, W, H };
+    if (f.r - f.l < 120 || f.b - f.t < 120) return whole();
     return f;
   }
 
