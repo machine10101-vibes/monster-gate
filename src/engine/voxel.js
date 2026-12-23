@@ -235,7 +235,7 @@ export class VoxelModel {
       window: { p: [], n: [], c: [], i: [] },
     };
     const { sx, sy, sz, data } = this;
-    const col = new THREE.Color();
+    const lin = linearBytes();
     const solidAt = (x, y, z) => {
       if (x < 0 || y < 0 || z < 0 || x >= sx || y >= sy || z >= sz) return 0;
       const v = data[x + sx * (y + sy * z)];
@@ -250,7 +250,9 @@ export class VoxelModel {
           if (!v) continue;
           const isGlow = (v & GLOW) !== 0;
           const target = isGlow ? ((v & WIN) ? out.window : out.glow) : out.solid;
-          col.setRGB(((v >> 16) & 255) / 255, ((v >> 8) & 255) / 255, (v & 255) / 255, THREE.SRGBColorSpace);
+          const cr = lin[(v >> 16) & 255];
+          const cg = lin[(v >> 8) & 255];
+          const cb = lin[v & 255];
           for (let f = 0; f < 6; f++) {
             if (cullBelow && f === 3 && y === 0) continue;
             const fd = FACE_DEFS[f];
@@ -290,7 +292,7 @@ export class VoxelModel {
               }
               ao[k] = a;
               const m = isGlow ? 1 : 1 - (1 - AO_LEVELS[a]) * aoStrength;
-              target.c.push(col.r * m, col.g * m, col.b * m);
+              target.c.push(cr * m, cg * m, cb * m);
             }
             if (ao[0] + ao[2] > ao[1] + ao[3]) {
               target.i.push(base, base + 1, base + 2, base, base + 2, base + 3);
@@ -303,6 +305,16 @@ export class VoxelModel {
     }
     return { solid: toGeometry(out.solid), glow: toGeometry(out.glow), window: toGeometry(out.window) };
   }
+}
+
+/** Each sRGB byte in the renderer's own colour space, worked out once: a model asks for it for every voxel. */
+let LINEAR = null;
+function linearBytes() {
+  if (!LINEAR) {
+    const c = new THREE.Color();
+    LINEAR = Float64Array.from({ length: 256 }, (_, i) => c.setRGB(i / 255, 0, 0, THREE.SRGBColorSpace).r);
+  }
+  return LINEAR;
 }
 
 function toGeometry(d) {
