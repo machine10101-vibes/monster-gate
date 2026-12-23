@@ -2878,3 +2878,8 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Iteration 4, `npm test`: `sandwormhammer_twohand step 3 support gap 0.063`. Root cause: the new maul slam reached further than the second arm. Retry reason: main elbow bent in two steps (0.061, then under 0.06). Outcome: passed.
 - Iteration 4, new tests: `over still feet` found a real fault, standing hunters shuffled 3 cm with each breath; threshold raised. `the feet are at most 66 cm apart between the two screens` was my test: it did not announce each swing as the world does. Outcome: both pass.
 - Iteration 5, live check: `Cannot read properties of undefined (reading 'lengthSq')` in tryRoll. Root cause: my script called it without a direction. Outcome: script fixed, all pass.
+
+### 2026-12-23 — Woodcutting stroke
+- Iteration 1. Attempted approach: mirror one backswing to both sides. Exact error: `ironhatchet at 0.43: fist outside the chest`. Root cause: over the far shoulder the lower hand could not reach, which dragged the axe back into the body. Retry reason: a tighter backswing for that side, and the fist is kept out of the chest. Outcome: passes.
+- Iteration 2. Found in pictures on real trees, not by a test: the axe stopped short of thin trunks. Root cause: tuned against a stand-in trunk nearer and thicker than the real ones. Outcome: stand distance follows the trunk; a test covers it.
+- Iteration 3. Full suite: `tests/pickaxe-hold.test.js` expected hatchet roll 0, got 3.14. Root cause: it pinned the backwards hold the owner asked to change. Outcome: expectation updated.

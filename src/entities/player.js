@@ -10,7 +10,7 @@ import { SpringSet, smooth01 } from '../engine/motion.js';
 import { applyPoison, skillMods } from '../systems/skillcast.js';
 import { SKILLFX, meleeSwing } from '../systems/skillfx.js';
 import { actorEvents } from '../engine/sparkDice.js';
-import { armGripOffset, bowCarryDip, braceCrossbow, braceSpear, carryAxe, carryBow, carryScythe, carryStaff, clearAttackGrip, clearFreeHand, clearStaffShaft, guardLongWeapon, haftSlide, pullLeadGrip, reachCarried, seatCarried, settleCarried, solveArm, supportGripZ, bladeProfile, trailGreatsword, CROSSBOW_STANCE_YAW, SCYTHE_CARRY_GRIP, STAFF_CARRY_GRIP, STAFF_CAST_GRIP, GREATSWORD_STANCE_YAW, SPEAR_STANCE_YAW, SUPPORT_FAMILIES } from './hunterArms.js';
+import { armGripOffset, bowCarryDip, braceCrossbow, braceSpear, carryAxe, carryBow, carryScythe, carryStaff, clearAttackGrip, clearFreeHand, clearStaffShaft, guardLongWeapon, haftSlide, pullLeadGrip, reachCarried, seatCarried, settleCarried, solveArm, supportGripZ, bladeProfile, trailGreatsword, workAxe, CROSSBOW_STANCE_YAW, SCYTHE_CARRY_GRIP, STAFF_CARRY_GRIP, STAFF_CAST_GRIP, GREATSWORD_STANCE_YAW, SPEAR_STANCE_YAW, SUPPORT_FAMILIES } from './hunterArms.js';
 import { haftCarry, weaponFamily, isTwoHandedFamily, swingReaches } from './weaponCombat.js';
 import { rollMeleeDamage } from './combatMath.js';
 import { comboStyle, comboStep, sampleStep, stepLunge, lungeLeft } from './attackCombos.js';
@@ -28,6 +28,7 @@ import { LEGEND_SWORDS } from '../data/legendSwords.js';
 import { BURY_AT, buryStage, tickBury } from '../systems/buryFx.js';
 import { STRIKE_AT, tickStation } from '../systems/stationFx.js';
 import { minePose } from './minePose.js';
+import { chopPose } from './chopPose.js';
 import { animateHorse, buildHorseModel, disposeHorseModel, hoofFalls, layReins } from '../world/horseModels.js';
 import { MOUNTS, isMountKind } from '../data/mounts.js';
 import { ROGUE_TIMERS, SMOKE_REVEAL, STEALTH_PACE, isHidden } from '../systems/rogue.js';
@@ -1791,7 +1792,22 @@ export class Player {
     const short = SHOOTER_FAMILIES.has(fam) ? this.settleFreeHand(dt) : 0;
     // The string is only in the fingers once they have reached it.
     this.updateBowRig(shot || (ranged ? k : null), bowStep, drawW * (1 - smooth01(short / 0.1)), dt);
+    this.workFellingAxe(dt, !!haft);
     if (this.stow) reachCarried(m, this.stow.grip, this.stow.w);
+  }
+
+  /** Both hands on the axe for a woodcutting stroke, eased in as the hunter sets to and out as they stop. */
+  workFellingAxe(dt, slides) {
+    const on = this.state === 'gather' && this.chopKeys && AXE_KIND.test(this.heldKind || '') && !(this.stow?.w > 0.05);
+    const was = this.chopW || 0;
+    this.chopW = on ? Math.min(1, was + dt * 5) : Math.max(0, was - dt * 6);
+    if (on) this.chopLast = this.chopKeys;
+    const axe = this.model.heldSlot.children[0];
+    if (!axe || !AXE_KIND.test(this.heldKind || '')) this.chopW = 0;
+    if (this.chopW > 0 && this.chopLast) {
+      this.pivot.updateMatrixWorld(true);
+      workAxe(this.model, this.pivot, this.chopLast, this.heldFootZ ?? 0, ease(this.chopW));
+    } else if (was > 0 && axe && !slides) axe.position.z = 0;
   }
 
   /**
@@ -2100,6 +2116,8 @@ export class Player {
     let rate = 22;
     // The mining stroke's elbow and pick angle (minePose.js), applied with the joints below.
     let mineKeys = null;
+    // The woodcutting stroke (chopPose.js): the arms follow the axe, in armRig.
+    let chopKeys = null;
 
     const idle = 1 - Math.min(1, mv * 2);
     // A carried scythe or staff leaves the other arm free until the swing (or, for a staff, the spell).
@@ -2483,41 +2501,24 @@ export class Player {
           legL = k.legL;
           legR = k.legR;
         } else if (a.name === 'chop') {
-          if (u < 0.5) {
-            const p = ease(u / 0.5);
-            armR = lerp(-0.7, -3.0, p);
-            armL = lerp(-0.4, -2.75, p);
-            armRz = lerp(-0.05, 0.1, p);
-            armLz = lerp(0.05, -0.05, p);
-            lean = lerp(0.06, -0.3, p);
-            torsoYaw = lerp(0, 0.22, p);
-            legL = lerp(0.25, 0.5, p);
-            legR = lerp(-0.25, -0.2, p);
-            crouch = 0.02;
-            headPitch = lerp(0, -0.12, p);
-          } else if (u < 0.62) {
-            const f = ease((u - 0.5) / 0.12);
-            armR = lerp(-3.0, 0.1, f);
-            armL = lerp(-2.75, -0.1, f);
-            armRz = 0.1;
-            lean = lerp(-0.3, 0.62, f);
-            torsoYaw = lerp(0.22, -0.12, f);
-            legL = lerp(0.5, 0.85, f);
-            legR = lerp(-0.2, -0.55, f);
-            crouch = lerp(0.02, 0.13, f);
-            headPitch = lerp(-0.12, 0.2, f);
-          } else {
-            const q = ease((u - 0.62) / 0.38);
-            armR = lerp(0.1, -0.7, q);
-            armL = lerp(-0.1, -0.4, q);
-            armRz = 0.1 * (1 - q) - 0.05 * q;
-            lean = lerp(0.62, 0.06, q);
-            torsoYaw = lerp(-0.12, 0, q);
-            legL = lerp(0.85, 0.25, q);
-            legR = lerp(-0.55, -0.25, q);
-            crouch = lerp(0.13, 0.02, q);
-            headPitch = lerp(0.2, 0, q);
-          }
+          // Side cuts into the trunk, one side then the other (chopPose.js). Which side rides in `dip`, as for the
+          // pick, so every screen shows the same swing. The arms are brought to the axe in armRig.
+          const k = chopPose(u, a.dip);
+          chopKeys = k;
+          // Knees soft, feet planted well apart.
+          legL = 0.34;
+          legR = -0.3;
+          legLz = 0.1;
+          legRz = -0.1;
+          armR = -1.1;
+          armL = -1.1;
+          torsoYaw = k.yaw;
+          lean = k.lean;
+          crouch = k.crouch;
+          tilt = k.tilt;
+          hipX = k.hipX;
+          headYaw = k.headYaw;
+          headPitch = k.headPitch;
         } else if (a.name === 'cast') {
           const back = ease(clamp(u / 0.5, 0, 1));
           const fwd = ease(clamp((u - 0.5) / 0.16, 0, 1));
@@ -2734,6 +2735,7 @@ export class Player {
     const flexOf = (total) => 0.14 + clamp(-total - 0.5, 0, 2.6) * 0.3;
     let eR = flexOf(armR) + (this.state === 'attack' ? 0 : idleElbowR);
     if (mineKeys) eR = mineKeys.eR;
+    this.chopKeys = chopKeys;
     let eL = flexOf(armL) + (this.state === 'attack' ? 0 : idleElbowL);
     const cp = this.castT > 0 && skillPose(this.castAnim, this.heldKind) ? this.castPose : null;
     if (cp) {
@@ -3293,6 +3295,9 @@ const FLOOR_AXIS = new THREE.Vector3();
 const FLOOR_TURN = new THREE.Quaternion();
 const FLOOR_ROT = new THREE.Quaternion();
 const BLADES = new Set(['gorrimaxe', 'gorrimhammer', 'gorrimdagger', 'blackrockaxe', 'blackrockmaul', 'blackrockhammer', 'vaelsaber', 'vaelgreatsword', 'vaeldagger', 'noctyrdual', 'noctyrgreatsword', 'noctyrblade', 'rexblade', 'rexgreatsword', 'rexhammer', 'rexspear', 'blade', 'axe', 'pick', 'hammer', 'budgeblade', 'budgemaul', 'darkscythe', 'darksword', 'budgegreatsword', 'darkgreatsword', 'budgedual', 'darkdual', 'darkhammer', 'budgespear', 'darkspear', 'volcsword', 'volcgreatsword', 'volcdual', 'volchammer', 'volcspear', 'volcscythe', 'yetisword', 'yetigreatsword', 'yetidual', 'yetihammer', 'yetispear', 'yetiscythe', 'yetikingaxe', 'volcanumwing', 'grandsword', 'grandgreatsword', 'granddual', 'grandhammer', 'grandspear', 'grandscythe', 'varksword', 'varkgreatsword', 'varkdual', 'varkhammer', 'varkarnhammer', 'varkspear', 'varkscythe', 'morrowsword', 'morrowgreatsword', 'morrowdual', 'morrowhammer', 'morrowspear', 'morrowscythe', 'morrowgauntscythe', 'bellsword', 'bellgreatsword', 'belldual', 'bellhammer', 'bellspear', 'bellscythe', 'bellwardenclaw', 'velthsword', 'velthgreatsword', 'velthdual', 'velthhammer', 'velthspear', 'velthscythe', 'velthrascythe', 'skyrsword', 'skyrgreatsword', 'skyrdual', 'skyrhammer', 'skyrspear', 'skyrscythe', 'skyrendglaive', 'quagsword', 'quaggreatsword', 'quagdual', 'quaghammer', 'quagspear', 'quagscythe', 'quagmawspear', 'grimsword', 'grimgreatsword', 'grimdual', 'grimhammer', 'grimspear', 'grimscythe', 'grimthreshscythe', 'sobeksword', 'sobekgreatsword', 'sobekdual', 'sobekhammer', 'sobekspear', 'sobekscythe', 'sobekarfangdagger', 'sobekdagger', 'cycdagger', 'magmadagger', 'cycsword', 'cychammer', 'urgothmaul', 'brakkscythe', 'magmasword', 'magmahammer', 'kharzulmaul', 'demonsword', 'holyhammer', 'tigerclaws', 'tigerspear', 'raptorsaber', 'raptorscythe', 'piratecutlass', 'piratedual', 'piratecleaver', 'cursedblade', ...LEGEND_SWORDS.map((w) => w.id)]);
+
+/** Every axe a tree is felled with: the plain axe and the smithed hatchets. */
+const AXE_KIND = /hatchet$|^axe$/;
 
 const TRAIL_SPEC = {
   blade: { b: [0, 0, 0.35], t: [0, 0, 1.25], col: 0xfff2c0, hot: 0xffd27a },

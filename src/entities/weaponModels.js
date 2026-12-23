@@ -110,10 +110,13 @@ const HAMMER_HOLD = new Set(['gorrimhammer', 'blackrockhammer', ...METALS.map(m 
 /**
  * Resting roll of a weapon in the hand, around the grip.
  * Swords stand on their edge. Mauls stand with the striking bar upright. A pick is turned spike-down: at rest the
- * point hangs toward the ground, and through a mining stroke it leads the swing into the rock.
+ * point hangs toward the ground, and through a mining stroke it leads the swing into the rock. A hatchet is turned the
+ * same way, its edge down.
  */
 export function gripRoll(kind) {
   if (/pick/.test(kind || '')) return Math.PI;
+  // A hatchet has one cutting edge: it faces down and ahead, not back at the hunter.
+  if (/hatchet/.test(kind || '')) return Math.PI;
   return EDGE_HOLD.has(kind) || HAMMER_HOLD.has(kind) ? -Math.PI / 2 : 0;
 }
 

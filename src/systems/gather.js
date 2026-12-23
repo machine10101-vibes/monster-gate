@@ -41,6 +41,18 @@ export const NEED_HATCHET = 'You need a hatchet to chop trees. Bram the blacksmi
 
 const TOOL_HELD = { mine: 'pick', net: 'fishnet', rod: 'fishrod', chop: 'axe', light: 'tinder' };
 
+/** From the feet of a hunter chopping to where the bit bites, less the wood it sinks into (chopPose.js). */
+const AXE_REACH = 1.04;
+
+/** Where to stand to chop a tree: on the side its stand spot is, near enough for the axe to reach the trunk. */
+export function chopStand(n) {
+  const dx = n.standX - n.x;
+  const dz = n.standZ - n.z;
+  const d = Math.hypot(dx, dz) || 1;
+  const k = Math.min(1, (AXE_REACH + (n.trunk ?? 0.2)) / d);
+  return { x: n.x + dx * k, z: n.z + dz * k };
+}
+
 const rand = (a, b) => a + Math.random() * (b - a);
 const fmtXp = (n) => (Math.abs(n - Math.round(n)) < 0.05 ? String(Math.round(n)) : n.toFixed(1));
 
@@ -255,7 +267,7 @@ export class Gathering {
         g.hud.toast(NEED_HATCHET, 2800);
         return false;
       }
-      spec = { kind: 'chop', node: t.node, tree, go: { x: t.node.standX, z: t.node.standZ }, face: Math.atan2(t.node.x - t.node.standX, t.node.z - t.node.standZ) };
+      spec = { kind: 'chop', node: t.node, tree, go: chopStand(t.node), face: Math.atan2(t.node.x - t.node.standX, t.node.z - t.node.standZ) };
     } else {
       const need = this.spotLevel(t.node);
       if (pr.level('fishing') < need) {
@@ -594,8 +606,11 @@ export class Gathering {
     if (s.u >= 1) {
       s.u -= 1;
       s.prevU = 0;
+      // Swings alternate: a cut from one side, then one from the other (chopPose.js).
+      s.swing = ((s.swing || 0) + 1) % 2;
     }
-    this.game.player.gAnim = { name: 'chop', u: s.u };
+    // `dip` carries which side this one comes from, so other screens draw the same swing (hunterAct.js sends it).
+    this.game.player.gAnim = { name: 'chop', u: s.u, dip: s.swing || 0 };
   }
 
   chopStrike(s, lvl) {
