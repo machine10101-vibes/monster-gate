@@ -4,7 +4,7 @@ import { actorDice, actorEvents, clockEvents, sparkDice } from '../engine/sparkD
 import { diceBox } from '../engine/diceBox.js';
 import { worldSeconds } from '../world/worldClock.js';
 import { LEGEND_SWORDS } from '../data/legendSwords.js';
-import { aimArrow, buildArrowMesh } from './arrowMesh.js';
+import { COCK_FEATHER, aimArrow, buildArrowMesh } from './arrowMesh.js';
 
 const TAU = Math.PI * 2;
 // Every effect here rolls dice every World 1 screen agrees on (src/engine/sparkDice.js), never its own Math.random:
@@ -352,7 +352,7 @@ const STYLES = {
   snipe: { c1: 0x8fe4ff, size: 1.8, trail: [0xaee9ff, 0.26, 0.5], sparks: [0xffffff, 0x8fe4ff], rate: 36, arrow: { tip: 0xffffff, fletch: 0x8fe4ff, thick: 1.3 } },
   multishot: { c1: 0xffe9b0, size: 1.1, trail: [0xffe9b0, 0.16, 0.26], sparks: [0xffffff, 0xffe9b0], rate: 20, arrow: { tip: 0xffffff, fletch: 0xffc04a } },
   heartseeker: { c1: 0xff4a6a, size: 2.2, trail: [0xff4a6a, 0.34, 0.6], sparks: [0xffffff, 0xff8aa0, 0xff4a6a], rate: 60, light: 0xff4a6a, arrow: { tip: 0xffffff, fletch: 0xff4a6a, thick: 1.6 } },
-  arrow: { c1: 0xfff2d0, size: 0, trail: [0xfff2d0, 0.09, 0.14], rate: 0, arrow: { tip: 0xdfe6ee, fletch: 0xf2efe6 } },
+  arrow: { c1: 0xfff2d0, size: 0, trail: [0xfff2d0, 0.09, 0.14], rate: 0, arrow: { tip: 0xdfe6ee, fletch: COCK_FEATHER } },
   stone: { c1: 0xd9c9a0, size: 0, trail: [0xd9c9a0, 0.12, 0.2], rate: 0 },
   holybolt: { core: 0xfffef6, c1: 0xffe08a, size: 2.3, trail: [0xffe9a0, 0.42, 0.34], sparks: HOLY, rate: 58, light: 0xffe08a, coreSize: 0.3 },
   smite: { core: 0xfffef6, c1: 0xffe08a, size: 2.3, trail: [0xffe9a0, 0.42, 0.34], sparks: HOLY, rate: 58, light: 0xffe08a, coreSize: 0.3 },

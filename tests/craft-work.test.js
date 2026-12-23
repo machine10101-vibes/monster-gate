@@ -90,7 +90,7 @@ test('every arrowhead is a socketed broadhead model in its metal', () => {
     const id = headIdFor(m.id);
     assert.ok(hasGoodsModel(id), id);
     const [M, scale] = goodsVoxels(id);
-    assert.ok(scale > 0.02 && scale < 0.06, id);
+    assert.ok(M.sx * scale > 1 && M.sx * scale < 1.4, `${id} is ${(M.sx * scale).toFixed(2)} long`);
     const n = M.data.filter((v) => v !== 0).length;
     assert.ok(n > 200, `${id} has ${n} voxels`);
     // Each barb is one connected spur: no voxel off the blade touches the rest only at a corner.
