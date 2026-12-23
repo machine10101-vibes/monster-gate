@@ -2979,3 +2979,9 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Iteration 2. Found in pictures, not by a test: the trainer stood behind the guild hall; then beside a slime that attacks at 9 m; then in front of a waygate. Root cause: spots picked from data without looking, and the top-down view hides far props. Outcome: the green above the pond, clear of all three.
 - Iteration 3. Task: shearing online. Attempted approach: move the hunter to the flock on their own page. Exact error: `That move was too far.` then `Too far from that node.` Root cause: World 1 rightly refuses a jump, so on the server the hunter was still in Oakhollow. Retry reason: the check puts the hunter down on the server too. Outcome: all steps pass.
 - Proposal: checks that move a hunter on a local World 1 should share one helper that sets both sides.
+
+### 2026-12-23 — Windward Haven portal and vault
+- Timestamp: 2026-12-23, 09:00 to 09:25 UTC. Task: portal, vault and the dashboard's portal check.
+- Iteration 1. `a vault on level ground has no footing...`: `-0.699999988079071..-0.10000000149011612`. Root cause: `VoxelModel.box()` excludes its end coordinate; gilantreVault.js names the last block. The same slip had hidden the Gilantre vault's trim. Retry reason: a small wrapper in that file whose box and carve take in the last block. Outcome: passed, and the trim is drawn.
+- Iteration 1, browser check: `Cannot read properties of undefined (reading 'x')`. Root cause: an NPC keeps its place in `x`/`z`, not `pos` (the script's mistake). Outcome: fixed; the vault half run again and passed.
+- Iteration 1, dashboard check: `waiting for locator('.pt-save span')` timed out. Root cause: the signed-out dashboard redrew the element the page was mounted in. Retry reason: mount in an element of its own. Outcome: passed.

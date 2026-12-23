@@ -7001,3 +7001,20 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - No database change.
 - Not checked: monstergate.online by playing it and the live `/healthz` (this session cannot reach either host), the admin page signed in, phones, real graphics cards.
 - Noticed: `npm audit` reports a critical advisory for vite 8.3.0 to 8.3.6 (GHSA-p4f5-76q4-ffq7). It is about a development server open to the network; production does not run one. Not changed here.
+
+- Not merged or published.
+
+## 2026-12-23 — Windward Haven: a teleport portal and a storage vault; the dashboard checks a portal's spot
+- Requests: "make sure we have a teleporting portal in the cold ridge fishing village as well as a hunter storage vault", then "admins ... from the admin dashboard can add teleport portals". Branch `claude/coldridge-portal-vault`.
+- Before: Windward Haven (Coldridge, tile 19) had neither. The dashboard could already place portals (the Portals page, guild master only, since #603), but nobody has saved one yet (`stat_overrides` has no `portals`). The live `admin` function is identical to the repo's files, so saving from the page works as it is.
+- Portal: `windward`, "Windward Haven Portal" at (660, -490), between the cottages and the road, opening on Captain Mera. Every hunter can attune it; the Tome is untouched.
+- Vault: the Windward Vault at (658.2, -473.4), door on the headland road, with a storage crate (the same storage box as every crate) and a keeper, Hedda Holt, who opens it too. The strand falls half a unit under its seaward end, so `placeVault` can now lay a stone footing.
+- Trees and rocks that stood on the two sites are taken out with their colliders (`world.clearGrounds`, gateClearing.js); the rest of the headland is unchanged.
+- Found on the way: `VoxelModel.box()` stops short of its end coordinate and the vault was written as if it did not, so Gilantre's vault had no iron bands, window bars, key sign, lock-box hasps or scales. Both vaults now have them. Collision is the same.
+- Dashboard: the Portals page now says whether the spot is usable and refuses one in water, on ground a hunter cannot walk, on a ledge, or with a tree or wall in the arch or where hunters arrive (on Add, Update and Save).
+- World 1 save fix: a hunter's saved record on World 1 dropped portals the guild had placed (it knew only the built-in ids). It keeps them now.
+- Tests: tests/windward-portal-vault.test.js (walks from the portal to Mera, the pier, the vault door and the crate; ground never above the floor; footing; clearing; refused spots; the saved record). Crate list updated in tests/deepwell-camp.test.js.
+- Browser, two hunters on a local World 1 (`agent-logs/windward-haven/check.mjs`): Ann attunes, travels Oakhollow to Windward Haven and back with no refusal; Bea sees her arrive; roof on outside and off inside; crate in reach, box opens, lid lifts; keeper behind the counter. `dashboard.mjs`: the sea and a cottage refused, open ground added and saved with the other balance changes kept (admin service answered locally). Pictures in the same folder.
+- Checks: client tests 2278 pass / 0 fail (two halves), server 325 / 0, persistence 62 / 0, build ok, smoke ok.
+- Not checked: the live dashboard signed in (needs the owner), phones.
+- Needs on release: Pages, and a World 1 deploy (it imports `src/data/portals.js` and `server/persistence/schema.js`). No Supabase change.

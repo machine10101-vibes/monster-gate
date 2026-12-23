@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { FISHING_CHARTER as C } from '../data/fishingCharter.js';
+import { VAULT_SIZE, placeVault, vaultKeeperSpot } from './gilantreVault.js';
 import { buildBarrel, buildHouse } from './models.js';
 import { WATER_Y } from './terrain.js';
 import { buildFishCrates, buildMooringLine, buildNetRack, buildPierPiece, buildPotStack, buildRopeCoil, buildSkiff, fishingCutter, pierLamps } from './windwardModels.js';
@@ -31,6 +32,35 @@ const CLUTTER = [
   [1, 13.5, 1, 'crates', -0.15], [1, 15.4, 1, 'barrel', 0], [1, 33.5, 1, 'pots', 0], [1, 38.6, -1, 'coil', 0],
   [2, 8.5, -1, 'crates', 0.3], [2, 15.5, -1, 'pots', -0.1], [2, 21.5, 1, 'barrel', 0], [2, 38.4, 1, 'coil', 0],
 ];
+
+/**
+ * The Windward Vault, where the headland road comes down to the docks: a walk-in strongroom like Gilantre's, its door
+ * on the road. The strand falls away under its seaward end, so it stands on a stone footing there.
+ */
+export const WINDWARD_VAULT = { x: 658.2, z: -473.4, rot: Math.PI };
+
+function placeWindwardVault(world) {
+  const V = WINDWARD_VAULT;
+  const vault = placeVault(world, { ...V, y: world.heightAt(V.x, V.z), seed: 47, name: 'Windward Vault', footing: 0.7 });
+  world.windwardVault = vault;
+  // Trees and rocks of the headland are kept off the hall and its doorway (gateClearing.js).
+  (world.clearGrounds ||= []).push({ name: 'windward-vault', x: vault.x, z: vault.z, y: vault.y, yaw: V.rot, r: 4.4 });
+  const vw = VAULT_SIZE.w / 2 + 0.3;
+  const vd = VAULT_SIZE.d / 2 + 0.3;
+  world.mapRoofs?.push({ x0: V.x - vw, x1: V.x + vw, z0: V.z - vd, z1: V.z + vd, color: '#4a5160' });
+  const keeper = vaultKeeperSpot(V);
+  world.npcSpots.windwardVault = { x: keeper.x, z: keeper.z };
+  world.extraFolk.push({
+    id: 'windwardVault', spot: 'windwardVault', name: 'Hedda Holt', title: 'Vault Keeper', service: 'storage',
+    x: keeper.x, z: keeper.z, yaw: keeper.yaw,
+    look: { skin: 0xe0b48e, hair: 0x8a4a2a, hairStyle: 'long', tunic: 0x2f5f6e, sleeve: 0xd9d2c0, pants: 0x2c3438, boots: 0x20262a, belt: true, seed: 471 },
+    lines: [
+      'Lodge it here and it waits for you in every storage crate in the land. Dry, too, which is more than the boats manage.',
+      'Leave the heavy things with me before you sail. The sea keeps what falls in it. I give it back.',
+    ],
+  });
+  return vault;
+}
 
 const pieces = new Map();
 function piece(opts) {
@@ -127,7 +157,8 @@ export function buildFishingVillage(world) {
     look: { skin: 0xc68a66, hair: 0x363437, tunic: 0x315e73, sleeve: 0x5a808b, pants: 0x273d42, boots: 0x252d31, belt: true, seed: 88 },
     lines: ['The Windward grounds have deep water and rare catches. Book a charter when you are ready.'],
   });
+  const vault = placeWindwardVault(world);
   world.group.add(group);
-  world.fishingVillage = { name: C.village, docks, group, captain: C.captain };
+  world.fishingVillage = { name: C.village, docks, group, captain: C.captain, vault };
   return world.fishingVillage;
 }

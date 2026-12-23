@@ -21,7 +21,7 @@ import {
   levelForXp,
   xpForLevel,
 } from '../../src/data/gathering.js';
-import { PORTAL_IDS } from '../../src/data/portals.js';
+import { isPortalId } from '../../src/data/portals.js';
 import { QUESTS } from '../../src/data/quests.js';
 import { blankSkills, clampTalents, normalizeSkillState, skillPointsEarned } from '../../src/data/talents.js';
 import { normalizePets } from '../../src/data/pets.js';
@@ -484,7 +484,8 @@ function normalizePortals(raw) {
   if (!Array.isArray(raw)) return [];
   const out = [];
   for (const id of raw) {
-    if (typeof id === 'string' && PORTAL_IDS.has(id) && !out.includes(id)) out.push(id);
+    // Built-in portals and the ones the guild placed from the dashboard (kept even before their list arrives).
+    if (isPortalId(id) && !out.includes(id)) out.push(id);
   }
   return out;
 }
