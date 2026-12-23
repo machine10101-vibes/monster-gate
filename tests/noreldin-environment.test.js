@@ -229,8 +229,8 @@ test('the terrain shader adds world-space ground detail and unstretches steep sl
 
 test('the surf is a thin line with broken lace, not one solid band', () => {
   const world = src('src/world/world.js');
-  assert.match(world, /float line = smoothstep\(0\.17, 0\.05, d\)/);
-  assert.match(world, /float foam = max\(line, max\(wash \* 0\.9, roll \* 0\.32\)\)/);
+  assert.match(world, /float wash = band\*smoothstep\(.+lace/);
+  assert.match(world, /foam = max\(1\.0-smoothstep\(\.025,\.115,d\), max\(wash,roll\*smoothstep\(.+lace/);
   assert.doesNotMatch(world, /float foam = smoothstep\(0\.48, 0\.04, d\)/);
 });
 

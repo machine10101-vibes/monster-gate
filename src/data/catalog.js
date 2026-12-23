@@ -4,6 +4,7 @@ import { procLine } from './rareProcs.js';
 import { CAPE_GEAR } from './capes.js';
 import { METALS, metalArmorPieces, metalSetDef, metalWeapons } from './metals.js';
 import { isFletchedBow } from './bowyer.js';
+import { WEAVER, WOVEN_GEAR, WOVEN_SETS } from './weaving.js';
 import { LEGEND_SWORDS, LEGEND_GROUP } from './legendSwords.js';
 import { COURT_DELVE_WEAPONS, COURT_DELVE_SETS } from './courtDelveGear.js';
 export { GEAR_DROPS };
@@ -1919,6 +1920,8 @@ GEAR.push(
 );
 // Capes, forged from monster hides (data/capes.js).
 GEAR.push(...CAPE_GEAR.map((g) => ({ ...g })));
+// Robes, cloaks and furs, tailored at the Weaving menu from cloth and cured fur (data/weaving.js).
+GEAR.push(...WOVEN_GEAR.map((g) => ({ ...g })));
 foundSet(DEMON_K, 'demonset', [
   ['helm', 'demonhelm', 'Hellforged Crown', 3, 'A black helm crowned with spikes. Two red eyes burn behind the visor.'],
   ['chest', 'demonchest', 'Hellforged Cuirass', 5, 'Layered shards of black plate, cracked and glowing red, with a row of spikes across the back.'],
@@ -2141,6 +2144,7 @@ export const SETS = [
   set('piratecloth', 'Deadman Robes', CURSED, 'cloth', 'Mage', { mana: 32, spell: 0.09 }, 'Full set: +32 max mana and +9% spell damage.'),
   set('demonset', 'Hellforged Plate', DEMON_K, 'metal', 'Warrior', { hp: 60, stamina: 10 }, 'Full set: +60 max health and +10 max stamina.'),
   set('holyset', 'Radiant Plate', HOLY_K, 'metal', 'Warrior', { hp: 60, mana: 20 }, 'Full set: +60 max health and +20 max mana.'),
+  ...WOVEN_SETS.map((s) => set(s.id, s.name, WEAVER, 'cloth', 'Mage', s.stats, s.bonus)),
   ...COURT_DELVE_SETS.map((s) => set(s.id, s.name, s.monster, s.tier, s.role, s.stats, s.bonus)),
 ];
 
@@ -2391,9 +2395,9 @@ export function monsterBarCount(g) {
   return BARS_BY_SLOT[g.slot] || 1;
 }
 
-/** The bars a piece of monster gear takes, { bar id: count }; null for smithed gear and anything not forged. */
+/** The bars a piece of monster gear takes, { bar id: count }; null for smithed gear, woven clothes and anything not forged. */
 export function monsterBars(g) {
-  if (!forgeable(g) || g.monster === 'smith') return null;
+  if (!forgeable(g) || g.monster === 'smith' || g.monster === WEAVER) return null;
   return { [barMetalFor(g.reqSmith).barId]: monsterBarCount(g) };
 }
 

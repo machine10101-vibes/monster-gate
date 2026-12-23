@@ -40,10 +40,12 @@ export function buildFishingCharterDen(world) {
   const group = new THREE.Group();
   group.name = 'windward-fishing-charter';
   group.visible = false;
-  const sea = new THREE.Mesh(
-    new THREE.PlaneGeometry(C.w, C.d),
-    new THREE.MeshPhongMaterial({ color: 0x236586, transparent: true, opacity: 0.94, shininess: 90, side: THREE.DoubleSide }),
-  );
+  // Open ocean with no shoreline. Share the world's clock, sky and cloud cover.
+  const surface = new THREE.PlaneGeometry(C.w, C.d);
+  const count = surface.attributes.position.count;
+  surface.setAttribute('aDepth', new THREE.BufferAttribute(new Float32Array(count).fill(8), 1));
+  surface.setAttribute('aShore', new THREE.BufferAttribute(new Float32Array(count).fill(12), 1));
+  const sea = new THREE.Mesh(surface, world.waterMat);
   sea.rotation.x = -Math.PI / 2;
   sea.position.set(C.ox + C.w / 2, C.waterY, C.oz + C.d / 2);
   sea.name = 'charter-sea';
@@ -94,7 +96,6 @@ export function buildFishingCharterDen(world) {
     update(dt) {
       if (!group.visible) return;
       elapsed += dt;
-      sea.material.opacity = 0.9 + Math.sin(elapsed * 1.8) * 0.035;
       // She rolls a little at anchor; too little to lift the deck from under a hunter's feet.
       boat.rotation.z = Math.sin(elapsed * 0.9) * 0.004;
     },
