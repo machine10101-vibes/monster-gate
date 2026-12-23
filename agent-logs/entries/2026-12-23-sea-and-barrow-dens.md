@@ -28,7 +28,7 @@ The Belfry's first cove from the game's own camera: 427k triangles in 316 draws 
 
 ## Checks
 
-- `npm test`: 2,746 tests, 0 failures, on the final code with `main` merged in.
+- `npm test`: 2,746 tests, 0 failures on the finished work; 2,759, 0 failures after merging the mage elementals from `main`.
 - `npm run build`, `node server/scripts/smoke.mjs`: pass.
 - `node agent-logs/den-looks/shaders.mjs`: all 54 shaders of four dens compile. `npm run test:shaders` could not run here (`SKIP shader-compile-test: puppeteer-core not installed`), so it is not counted.
 - New tests: the arches of the three dens span the way with their legs stopped and the middle clear; whatever a den leaves undrawn is off the picture or past the fog and comes back; the five models keep their joints, budgets and feet on the ground; Bellwarden's effects start at its bell, spire and claws; no shader variable is a reserved word.
