@@ -31,4 +31,8 @@
 
 ## Release
 
-- The owner: "turn it off inside [the dens] then merge and publish". Results follow in the release note. Site only: the server loads none of the changed files, and no database or edge function changed.
+- The owner: "turn it off inside [the dens] then merge and publish". Done.
+- Final code (`cb6441c9`, main at `303b5afd`): `npm test` in four parts, 760 + 677 + 711 + 668 = 2816 pass, 0 fail; build, server smoke and browser smoke ok. In the running game a hunter in the deepest water of each of the four dens keeps full pace, and one in Oakhollow's lake at 0.52 deep keeps 70%.
+- PR #825, squash `2f59d4a4`; GitHub checks `test-and-build`, `verify` and `verify-xp-persistence` passed. Pages run 51388595667 and World 1 production verification 51388601170: success.
+- monstergate.online `version.json` read `2f59d4a` at 17:02 UTC, and its files held the new wading code. Build `76b8095` (#871), which holds this change, is live since.
+- No World 1 deploy: the server loads none of the changed files. No database, edge function or player data change.
