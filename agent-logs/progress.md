@@ -6762,3 +6762,18 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Squash-merged as `8c14a661`. Runs passed: Build and publish GitHub Pages 51257648512, World 1 production verification 51257648495. monstergate.online `version.json`: `{"build":"8c14a66"}`.
 - World 1 not deployed: nothing it imports changed since its running build `bc6cbeaf`. No database or edge function change.
 - Not checked: the two-hunter Court run was not repeated on the merged code (it passed before the merge); the live site by eye; real devices.
+
+
+## 2026-12-23 — Hunters: movement and attacks closer to how a person moves
+
+- Request: improve all movement and attacks for every hunter class with each weapon system, more realistic human movement.
+- New `src/entities/hunterSteps.js`: a planted foot keeps its spot and heading in the world, the heel rises as the leg runs out of reach, and the feet step one at a time to a new stance; the lead foot steps into a blow. Follows from the shared pose, so other screens show the same.
+- `attackCombos.js`: each blow runs hips, chest, arm, wrist and meets at contact. Leaps cut to human height and the whirls removed from ordinary cuts (the scythe finisher keeps its spin). The overhead finishers of the one-hand hammer, greatsword, axe and two-hand hammer land on the ground in front (`ground`); the maul used to end behind the hunter's legs.
+- `player.js`: the eyes stay on the target through a swing, shoulders rise and reach with the arms, weight shifts when standing, the blade is steadier at a run.
+- Looks only: damage timing, durations, reach and lunge speeds unchanged.
+- Measured (`agent-logs/hunter-motion/measure.mjs`, 3-step chain, before to after): floor contact slide sword 402 to 52 cm, greatsword 811 to 83, spear 761 to 124, longbow 336 to 25 (the rest is heel roll and spins; planted feet drag under 3 cm for all 15 weapons). Head off target on average 12-38 degrees to 9-13.
+- Verified: `npm run build` ok; `npm test` 2542 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; `node server/scripts/smoke.mjs` ok. `agent-logs/hunter-motion/live.mjs`: two real clients on a local World 1 (paladin with a maul, rogue with a dagger) walk, chain, roll and hop, all checks pass on both screens. Pose cost 0.022 to 0.025 ms per hunter per frame.
+- Looked at: chain strips of all 15 weapons, walking and running with four of them, 12 skill casts. `before-after.jpg` beside the tools.
+- Not checked: phones, the other skill casts by eye, quest progress and village by hand (code untouched; tests pass).
+- Status: committed on the branch, not merged or published.
+- After rebasing onto main (#766, #790): build ok; `npm test` 2543 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; smoke ok.
