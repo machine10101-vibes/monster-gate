@@ -6989,6 +6989,40 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Verified on the merged code: `npm run build` ok; `npm test` 2623/2623, plus one test added after that run (`tests/weaving.test.js`, 9/9: all ten quests finished in order through the journal); persistence 62/62; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` 0 problems. `agent-logs/weaving/check.mjs`, two signed-in hunters on a local World 1: refused without shears, then one fleece and 7 XP paid and saved, and the other hunter saw the kneel, the shears, the bare sheep, the spinning and the robes. In the browser as a new hunter: the first quest from the talk to the hand-in, a pattern learned and a piece sewn.
 - Not checked: `npm run test:shaders` skips here (puppeteer-core is not installed); phones, real graphics cards; quests three to ten by hand in the browser; the admin panel by clicking.
 - To release: the site; World 1 on Render (it holds the sheep, so the site must not go out without it); the `admin` edge function (its skill list is in `_shared/statBounds.js`). No database migration.
+- Not merged or published.
+
+
+
+## 2026-12-23 — The seven skills that need a foe near, cast at real World 1 monsters
+
+- Request: "Test the seven skills that need an enemy nearby". Testing only: no game code changed.
+- New `agent-logs/hunter-motion/foe-casts.mjs`: a local World 1, nine boars it runs itself, one hunter casting and a second watching; two weapons per class, 0 and 40 talent points, then a fight with boars at their own strength.
+- Pass, ranger (Marked Prey, Venom Burst) 45 checks and mage (Chain Lightning, Stormcall, Tempest): every check. Poses play through with sound joints on both screens; the right foes are struck (3 poisoned, 4, 5, 8); marks, stuns and spent poison agree on both screens; health agrees; refused at no cost with no foe; boars killed in the fight.
+- Rogue (Shadowstep, Death Mark): poses, marks, damage and the other hunter's view pass. Faults found, all in code older than the skill cast round, none fixed yet:
+  1. Head-on foe: `stepBehind` walks a straight line, meets the foe's own body and stops 1.35 m in front of it (foe yaw 0, from 5 and 9.6 m; from 0.3 rad off and more it comes out behind; from 3 m it does too).
+  2. Death Mark from 10 to 11 m: refused, "Monster is out of range", in 3 of 5 blows that did not miss. `sendMove` drops the new place when a walk pose went out under 84 ms before, so World 1 measures from the old one; its melee reach is 10 m, the skill's 11.
+  3. Death Mark, many talent points, weak weapon: "Hit is too strong" and no damage (`hitCap`). Live: 249 with an 8 damage dagger at 41 points and Cold Blood; 12 and 14 damage daggers pass. Worked out with the real skill code over levels: at Hunter 20 weapons of 10 damage or less, at 40 of 17 or less, at 50 and up of 18 or less.
+  4. A foe up a cliff: the step stops at the wall by design, but the stamina and cooldown are spent.
+- Balance, not faults: Chain Lightning ignores talent points (10/8/6/5 at 0 and at 40 points; Stormcall goes 11 to 34). Venom Burst and Death Mark are thrown as weapon blows, so they can miss.
+- Not checked: the live site, phones, other monster types and bosses. In the pictures menus cover much of the caster's own view; the effects on the other hunter's screen were seen for all seven.
+- Status: script and logs on the branch.
+
+
+## 2026-12-23 — Shadowstep and Death Mark: the four faults fixed
+
+- Request: "Yes fix all four bugs then merge and publish".
+- Correction to the entry above: the foe's body never stood in the way (movement does not collide with monsters). A tree stood on the line at the test spot; the step stopped at any trunk or rock, and at any slope that rose a metre above its start.
+  1. `stepBehind` (`skillcast.js`): walks with its feet on the ground, up slopes a step at a time, and goes round what stands between, up to 3.2 m to a side. Still never through a wall or up a cliff.
+  2. `MmoClient.sendStep` (`mmo.js`): the new place goes to World 1 at once, before the blow. Reach and speed limits on the server are unchanged.
+  3. `rogueSkillBlow` (`rogue.js`), used by `hitCap` (`server/damageCheck.js`, `server/world.js`): a Rogue's melee limit follows talent points earned and Strength when that is more than the weapon allows. It also refused Eviscerate and Ambush, more often than Death Mark. An honest blow over the 1500 ceiling now lands at 1500 (it was thrown away). A new Rogue, other classes and other kinds of hit keep their limits.
+  4. A foe that cannot be reached: "No way to reach it.", no stamina, no cooldown, nobody moved.
+- Tests: `tests/rogue-class.test.js` (trees, slope, cliff, wall at its back, order of step and blow, every Rogue skill at 12 levels against the limit) and `tests/mmo-client.test.js`. The three step tests fail on the old code.
+- Running game, `foe-casts.mjs rogue`: all pass: round a tree from 3, 5 and 9.6 m, Death Mark from 10.6 m eight times with none refused, cliff at no cost, 41 points with 8, 12 and 16 damage blades, a fight with boars, the second hunter's view.
+- `npm test` in two halves 1251 + 1376 = 2627 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; build and server smoke ok.
+- Left as they are: Chain Lightning ignores talent points; Venom Burst and Death Mark can miss.
+- Not checked: phones, bosses, two real players.
+
+
 - Merged as #819 and published; see the release entry below.
 
 ## 2026-12-23 — Release: Weaving (#819)
@@ -7001,3 +7035,67 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - No database change.
 - Not checked: monstergate.online by playing it and the live `/healthz` (this session cannot reach either host), the admin page signed in, phones, real graphics cards.
 - Noticed: `npm audit` reports a critical advisory for vite 8.3.0 to 8.3.6 (GHSA-p4f5-76q4-ffq7). It is about a development server open to the network; production does not run one. Not changed here.
+
+- Not merged or published.
+
+## 2026-12-23 — Windward Haven: a teleport portal and a storage vault; the dashboard checks a portal's spot
+- Requests: "make sure we have a teleporting portal in the cold ridge fishing village as well as a hunter storage vault", then "admins ... from the admin dashboard can add teleport portals". Branch `claude/coldridge-portal-vault`.
+- Before: Windward Haven (Coldridge, tile 19) had neither. The dashboard could already place portals (the Portals page, guild master only, since #603), but nobody has saved one yet (`stat_overrides` has no `portals`). The live `admin` function is identical to the repo's files, so saving from the page works as it is.
+- Portal: `windward`, "Windward Haven Portal" at (660, -490), between the cottages and the road, opening on Captain Mera. Every hunter can attune it; the Tome is untouched.
+- Vault: the Windward Vault at (658.2, -473.4), door on the headland road, with a storage crate (the same storage box as every crate) and a keeper, Hedda Holt, who opens it too. The strand falls half a unit under its seaward end, so `placeVault` can now lay a stone footing.
+- Trees and rocks that stood on the two sites are taken out with their colliders (`world.clearGrounds`, gateClearing.js); the rest of the headland is unchanged.
+- Found on the way: `VoxelModel.box()` stops short of its end coordinate and the vault was written as if it did not, so Gilantre's vault had no iron bands, window bars, key sign, lock-box hasps or scales. Both vaults now have them. Collision is the same.
+- Dashboard: the Portals page now says whether the spot is usable and refuses one in water, on ground a hunter cannot walk, on a ledge, or with a tree or wall in the arch or where hunters arrive (on Add, Update and Save).
+- World 1 save fix: a hunter's saved record on World 1 dropped portals the guild had placed (it knew only the built-in ids). It keeps them now.
+- Tests: tests/windward-portal-vault.test.js (walks from the portal to Mera, the pier, the vault door and the crate; ground never above the floor; footing; clearing; refused spots; the saved record). Crate list updated in tests/deepwell-camp.test.js.
+- Browser, two hunters on a local World 1 (`agent-logs/windward-haven/check.mjs`): Ann attunes, travels Oakhollow to Windward Haven and back with no refusal; Bea sees her arrive; roof on outside and off inside; crate in reach, box opens, lid lifts; keeper behind the counter. `dashboard.mjs`: the sea and a cottage refused, open ground added and saved with the other balance changes kept (admin service answered locally). Pictures in the same folder.
+- Checks: client tests 2278 pass / 0 fail (two halves), server 325 / 0, persistence 62 / 0, build ok, smoke ok.
+- Not checked: the live dashboard signed in (needs the owner), phones.
+- Needs on release: Pages, and a World 1 deploy (it imports `src/data/portals.js` and `server/persistence/schema.js`). No Supabase change.
+
+
+## 2026-12-23 — The dashboard sets each instance's overall level
+- Request: "make it so the admin on the dashboard can edit and manage the overall level of each instance". Branch `claude/instance-levels`.
+- New Instances page in the dashboard (guild master only, like Balance, Spawns and Portals): all 21 instances with their boss, the level in force, and before and after for every monster inside. Saved as `instances: { <id>: { level } }` in the balance document, with the version check and change log every other page has. The Rift, the Colosseum and the fishing charter are not in it (the Rift already scales with its party).
+- Rule (`src/data/instances.js`): the overall level is the boss's level, and every monster inside moves by the same ratio. Health grows as level^0.75 and a blow's base as level^0.3, the curves the built-in instances already lie on (fitted: health 0.77 bosses / 0.72 guards, blows 0.31 / 0.28). Armor, chance to be hit, kill XP and gold follow the level. Drops, speed, sight and quests do not.
+- World 1 applies it to each monster by where its home is, not by its type: the lava dragons of the Volcano Den can change while those of the Durnhal Deeps stay. Guild-placed posts inside follow too. Live monsters change in place, keep their share of health, and are sent to hunters standing there at once.
+- The game takes a monster's level from World 1 (target frame, hit chance, armor). The bestiary page of a monster that lives in one instance only, and the "for hunters of level N" sign at the gate, follow the instance.
+- The list of dens in `activityPlace` (server/content.js) now comes from the same registry; the names it gives are unchanged.
+- Tests: tests/instance-levels.test.js (8), server/tests/instance-levels.test.js (a real kill over a socket pays the new level's XP and gold). The pinned list of master-only pages and the "reset keeps placements" test were updated.
+- Browser: `agent-logs/instance-levels/dashboard.mjs` (admin service answered locally; also an older service that drops the section, and a phone width) and `check.mjs` (two hunters in the Frozen Throne on a local World 1). Level 60 saved: both screens show the king at 60 (3900 to 1166 health) and the wolves at 30, the target frame and bestiary agree, a wolf's kill pays 216 XP, and the instance goes back. Both scripts pass.
+- Checks: client tests 2290 pass / 0 fail (two halves), server 326 / 0, persistence 62 / 0, build ok, smoke ok. The client half holding the last edits (page picture, one test pin) was run again after them.
+- Not checked: the live dashboard signed in (needs the owner), a real phone.
+- Known: quests still ask for the hunter level they did (`minLevel` in src/data/gateQuests.js).
+- Needs on release: Pages, a World 1 deploy, and a redeploy of the `admin` edge function (it cleans what is saved; until then the page says the level was not kept). No database migration.
+
+## 2026-12-23 — Vite 8.3.6 to 8.3.8: security fix
+
+- Request: "update Vite to fix the security warning" (GHSA-p4f5-76q4-ffq7: a development server open to the network can be made to run code; Vite 8.3.0 to 8.3.6, fixed in 8.3.7).
+- `package.json` and `package-lock.json` only. The newest 8.3 patch was taken, not 8.4. Vite stays under `dependencies`, so what World 1 and the workflows install does not move.
+- Verified: `npm ci` then `npm audit` finds 0 vulnerabilities; the production build is byte for byte the same as with 8.3.6; `npm test` 2623/2623; server smoke ok; the dev server on 8.3.8 opens the landing page, the admin page and the debug game in a browser with no page errors.
+- Release: nothing to deploy for players. World 1 does not run Vite, and the site's files do not change.
+- Merged into main at the owner's request ("Yes, merge the Vite update into main").
+- Not merged or published.
+
+## 2026-12-23 — Title screen controls: no "V Fury"
+- Request: "Remove the V Fury hint from the title screen controls".
+- Removed `<kbd>V</kbd> Fury` from the controls row in `play/index.html` (only Warriors have Fury since #809). The row is flex-wrapped, so no CSS change. Keybinds and in-game slot names unchanged.
+- Test: `tests/skill-onboarding.test.js` (9/9).
+- Verification: `npm run build` ok; `npm test` 2624/2624. Browser (dev server, title screen at 1440×900): the row reads "WASD Move · Click Attack · Shift Shield · Space / R-Click Evade · Z Spirit Bolt · 1-8 Items · F Talk"; no page errors.
+- Deploy needs: Pages only.
+
+## 2026-12-23 — Release note: Windward Haven's portal and vault (#811), and instance levels (#818)
+- For players: the fishing village in Coldridge has a teleport portal and a walk-in storage vault with a keeper, Hedda Holt. Gilantre's vault shows its iron bands, window bars and key sign again.
+- For the guild master: the dashboard's Portals page refuses a spot hunters could not arrive at. A new Instances page sets the overall level of each of the 21 instances. No instance level and no dashboard portal is set yet, so nothing in play changed by itself.
+- Merged: #811 as e4588ca0, #818 as 433733f5. Before that, main was merged in again (Weaving #819, the water visuals and two notes); conflicts were in the log files only.
+- Checks on the two together with that main: client tests 2308 pass / 0 fail (1233 + 1075), server 330 / 0, persistence 62 / 0, smoke ok, build ok, the Windward vault browser check ok. GitHub: `test-and-build` and `verify` passed on both heads.
+- Pages: runs 51308995521 (e4588ca0) and 51310585265 (433733f5) passed; monstergate.online/version.json says 433733f, and the live files hold the vault and the Instances page.
+- World 1: Render deploy dep-dclqaheq1p3s73c2j6a0, /healthz says build 433733f5a624; nobody was online when it was started. `World 1 production verification` run 51310585327 passed.
+- Supabase: `admin` redeployed, version 46, all ten files identical to main; a call with no sign-in and one with a made-up sign-in are both answered 401 "Sign in again." No migration. Version 45 was not made by this session. Version 44 appeared a minute after #819 merged, so Supabase's GitHub link probably deploys the functions by itself (not confirmed).
+- Not checked: the live dashboard signed in (needs the owner), a real phone, the portal and vault walked to on the live World 1.
+
+## 2026-12-23 — Release: title screen controls without "V Fury" (#823)
+- Request: "Yes" (merge and publish).
+- Main moved five times while this waited (water visuals, #820, #811, #818, #824 Vite 8.3.8); every merge of main was resolved per the AGENTS.md conflict rule (all conflicted files checked for markers, none committed). Merges were refused three times (see `failures.md`). CI `test-and-build` and `verify` passed on two earlier heads; the last two merges of main were verified locally on the exact merged tree instead (`npm ci` for Vite 8.3.8, `npm run build` ok, `npm test` 2639/2639) and merged at once.
+- Squash-merged as `e9f8380`. Pages run 51313675989 and World 1 production verification 51313675904 passed on it. `gh-pages` `version.json` is now `{"build":"a3b8cc5"}` (#822, merged after, contains this change).
+- No World 1 Render deploy (client-only), no database or edge function change. Not checked: monstergate.online itself, real devices.

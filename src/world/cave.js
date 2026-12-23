@@ -1,5 +1,6 @@
 import { darksycleGuardPosts } from '../data/darksycleDen.js';
 import { buildDarksycleDen } from './darksycleDen.js';
+import { instanceHint } from '../data/instances.js';
 
 /** The Darksycle den itself is built in src/world/darksycleDen.js; this file is how a hunter goes in and out of any den. */
 export { buildDarksycleDen as buildCave };
@@ -48,7 +49,7 @@ export function updateCaveTravel(game, dt) {
       }
       if (!v.hinted && Math.hypot(P.x - v.outerGate.x, P.z - v.outerGate.z) < 12) {
         v.hinted = true;
-        game.hud.toast(v.hint || `${v.name} — walk into the gate`, 2800);
+        game.hud.toast(instanceHint(v.hint, v.spawn) || `${v.name} — walk into the gate`, 2800);
       }
     }
   } else if (w.den.cool <= 0 && P.z > w.den.exitZ && Math.abs(P.x - w.den.gateX) < 2.3) {

@@ -1632,6 +1632,12 @@ export class MmoClient {
     return true;
   }
 
+  /** The hunter is suddenly somewhere else (a Rogue's step): tell World 1 now, not at the next walk pose. */
+  sendStep() {
+    this.lastMoveAt = 0;
+    this.view?.emitMove?.();
+  }
+
   sendChat(msg) {
     if (!this.ws || this.ws.readyState !== 1 || !msg) return;
     const text = String(msg.text || '').trim();

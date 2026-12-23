@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 
 /**
- * Keeps the ground at every gate clear: the hunter waygate, the teleport portals and the overworld Monster Gates.
+ * Keeps the ground at every gate clear: the hunter waygate, the teleport portals and the overworld Monster Gates,
+ * and the ground of a walk-in hall raised after the land was dressed (world.clearGrounds).
  *
  * The landscape is dressed by many passes (trees, cover, biome detail, woodlands, villages), several of them before
  * the gates are placed, so a palm or a boulder can land in an arch. This pass runs once, after everything is placed
@@ -15,6 +16,7 @@ export const GATE_CLEARANCE = {
   waygate: { r: 3.2, lane: 5.5, half: 1.9, both: true },
   portal: { r: 3.2, lane: 5.5, half: 1.9, both: true },
   rune: { r: 4.6, lane: 7.5, half: 2.7, both: false },
+  hall: { r: 4.4, lane: 6, half: 1.6, both: false },
 };
 
 /** Props more than this far above the gate's base (on a cliff over a cave mouth) do not crowd it. */
@@ -40,6 +42,8 @@ export function gateZones(world) {
     // Ground that is part of the gate's setting and kept bare at any height (the rock a cave mouth is cut into).
     for (const d of g.clearAlso || []) out.push({ kind: 'rune', name: g.name, x: d.x, z: d.z, y: Infinity, dir: { x: 0, z: 1 }, r: d.r, lane: 0, half: 0, both: false });
   }
+  // Walk-in halls that ask for it (world.clearGrounds: name, x, z, y, yaw of the door, r).
+  for (const c of world.clearGrounds || []) add('hall', c.name, { ...c, clear: c.r ? { r: c.r } : null }, c.yaw || 0);
   return out;
 }
 

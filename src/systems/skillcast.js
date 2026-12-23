@@ -2141,30 +2141,76 @@ function backOf(mon) {
 }
 
 /**
- * Step to the back of `mon`, stopping short of anything the hunter could not walk through, and turn to face it.
- * Returns where the step began and where it came out. On another hunter's stand-in the figure is moved by its own
- * poses, so only the two places are worked out.
+ * Walk the hunter toward a spot as their own feet could: up slopes a step at a time, never through a wall or up a
+ * cliff. Returns how far short of it they stopped.
  */
-function stepBehind(game, mon) {
+function walkTo(game, x, z) {
   const p = game.player;
-  const from = { x: p.pos.x, y: p.pos.y, z: p.pos.z };
-  const to = backOf(mon);
-  if (p.remote) return { from, to: { x: to.x, y: game.world.heightAt(to.x, to.z), z: to.z } };
   for (let i = 0; i < 80; i++) {
-    const dx = to.x - p.pos.x;
-    const dz = to.z - p.pos.z;
+    const dx = x - p.pos.x;
+    const dz = z - p.pos.z;
     const d = Math.hypot(dx, dz);
     if (d < 0.08) break;
     const bx = p.pos.x;
     const bz = p.pos.z;
     const step = Math.min(0.25, d);
     p.moveBy((dx / d) * step, (dz / d) * step);
+    p.pos.y = game.world.heightAt(p.pos.x, p.pos.z);
     if (Math.hypot(p.pos.x - bx, p.pos.z - bz) < 0.04) break;
   }
-  p.pos.y = Math.max(p.pos.y, game.world.heightAt(p.pos.x, p.pos.z));
+  return Math.hypot(x - p.pos.x, z - p.pos.z);
+}
+
+/** How far to the side a step swings to get round a tree or a rock in its way, the shortest first. */
+const STEP_ROUND = [1, -1, 2, -2, 3.2, -3.2];
+
+/**
+ * Step to the back of `mon` and turn to face it: straight there, or round whatever stands between (a tree, a rock),
+ * but never where the hunter could not have walked. Returns where the step began and where it came out, or null,
+ * with the hunter left where they stood, when nothing brings them within a blade's reach of it (a foe up a cliff).
+ * On another hunter's stand-in the figure is moved by its own poses, so only the two places are worked out.
+ */
+function stepBehind(game, mon) {
+  const p = game.player;
+  const from = { x: p.pos.x, y: p.pos.y, z: p.pos.z };
+  const to = backOf(mon);
+  if (p.remote) return { from, to: { x: to.x, y: game.world.heightAt(to.x, to.z), z: to.z } };
+  const here = () => ({ x: p.pos.x, y: p.pos.y, z: p.pos.z });
+  const stand = (at) => {
+    p.pos.x = at.x;
+    p.pos.y = at.y;
+    p.pos.z = at.z;
+  };
+  let left = walkTo(game, to.x, to.z);
+  let best = here();
+  if (left > 0.5) {
+    const stuck = best;
+    const d = Math.hypot(to.x - stuck.x, to.z - stuck.z);
+    const sx = (to.z - stuck.z) / d;
+    const sz = -(to.x - stuck.x) / d;
+    for (const side of STEP_ROUND) {
+      stand(stuck);
+      walkTo(game, stuck.x + sx * side, stuck.z + sz * side);
+      const rest = walkTo(game, to.x, to.z);
+      if (rest < left - 0.05) {
+        left = rest;
+        best = here();
+      }
+      if (left <= 0.5) break;
+    }
+  }
+  const reach = (mon.radius || 0.5) + 2.1;
+  if (Math.hypot(best.x - mon.x, best.z - mon.z) > reach || Math.abs(best.y - game.world.heightAt(mon.x, mon.z)) > 1.6) {
+    stand(from);
+    game.hud.toast('No way to reach it.');
+    return null;
+  }
+  stand(best);
   p.yaw = Math.atan2(mon.x - p.pos.x, mon.z - p.pos.z);
   p.invuln = Math.max(p.invuln || 0, 0.3);
-  return { from, to: { x: p.pos.x, y: p.pos.y, z: p.pos.z } };
+  // World 1 measures the blow that follows from where the hunter stands now, so it is told at once.
+  game.mmo?.sendStep?.();
+  return { from, to: here() };
 }
 
 function shadowstep(game, s) {
@@ -2174,7 +2220,9 @@ function shadowstep(game, s) {
     game.hud.toast('No foe near enough.');
     return false;
   }
-  const { from, to } = stepBehind(game, mon);
+  const step = stepBehind(game, mon);
+  if (!step) return false;
+  const { from, to } = step;
   p.playCast('cast', 0.2);
   SKILLFX.shadowstep(game, p, from, to);
   game.audio.tone(240, 0.12, 'sine', 0.08, 420);
@@ -2269,7 +2317,9 @@ function deathMark(game, s) {
     game.hud.toast('No foe near enough.');
     return false;
   }
-  const { from, to } = stepBehind(game, mon);
+  const step = stepBehind(game, mon);
+  if (!step) return false;
+  const { from, to } = step;
   p.playCast('bash', 0.34);
   // The mark is on before the blade lands: this blow is already a backstab, and the foe takes more from now on.
   p.deathMark = { mon, t: s.dur };

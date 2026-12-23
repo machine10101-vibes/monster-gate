@@ -31,7 +31,8 @@ import { killXp } from '../src/data/skillXp.js';
 import { evadeFromUpgrades, normalizeUpgrades, rollDepositType } from '../src/data/preciousMetals.js';
 import { isPortalLanding, setPlacedPortals, TOWN_RETURN } from '../src/data/portals.js';
 import { CLASSES, SKILLS } from '../src/data/skills.js';
-import { COMBAT_STATS, armorReduction, mitigatedDamage, monsterHitDamage, normalizeFocus, strengthMultiplier } from '../src/data/combatStats.js';
+import { skillPointsEarned } from '../src/data/talents.js';
+import { COMBAT_STATS, armorReduction, hunterLevel, mitigatedDamage, monsterHitDamage, normalizeFocus, strengthMultiplier } from '../src/data/combatStats.js';
 import { applyStatOverrides, boostedXp } from '../src/data/statOverrides.js';
 import { cleanPortals, cleanResources, cleanSpawns } from '../supabase/functions/_shared/statBounds.js';
 import { attackContactInterval, rollMeleeDamage } from '../src/entities/combatMath.js';
@@ -414,7 +415,12 @@ export class World {
       },
       hitProfile: (player) => {
         const item = worldCombatItem(player);
-        return { weaponDmg: Number(item?.dmg) || 8, learned: player.skillsLearned || null, classId: player.classId || null };
+        const classId = player.classId || null;
+        // A Rogue's skills grow with talent points and Strength, not the weapon, so the check knows both.
+        const levelOf = (stat) => levelForXp(player[`${stat}Xp`] || 0, stat);
+        const grown = classId === 'rogue'
+          ? { points: skillPointsEarned(classId, hunterLevel(levelOf)), strength: strengthMultiplier(levelOf('strength')) } : null;
+        return { weaponDmg: Number(item?.dmg) || 8, learned: player.skillsLearned || null, classId, grown };
       },
       rangeFor: (player) => {
         const item = worldCombatItem(player);
@@ -499,7 +505,12 @@ export class World {
     const version = Number(row.version) || 0;
     if (version === this.statVersion) return false;
     applyStatOverrides(row.data, { stats: STATS, version });
-    for (const monster of this.monsters) retuneMonster(monster);
+    for (const monster of this.monsters) {
+      const { level, maxHp } = monster;
+      retuneMonster(monster);
+      // Hunters standing by see the new level and health now, not when it next moves.
+      if (monster.level !== level || monster.maxHp !== maxHp) this.dirtyMonsters.add(monster.id);
+    }
     this.reconcileSpawns(cleanSpawns(row.data?.spawns));
     this.reconcileResources(cleanResources(row.data?.resources));
     this.reconcilePortals(cleanPortals(row.data?.portals));
@@ -2779,7 +2790,7 @@ export class World {
     const barrier = t < (target.barrierUntil || 0) ? target.barrierDr || 0 : 0;
     const reduction = Math.min(0.72, armorReduction(armor, weapon) + barrier);
     // Every blow (ordinary, special, falling spike) grows with the monster's level (monsterHitDamage).
-    const blow = monsterHitDamage(Math.max(1, damage || 2), monster?.level);
+    const blow = monsterHitDamage(Math.max(1, damage || 2) * (monster?.blowMul || 1), monster?.level);
     target.hp = Math.max(0, oldHp - mitigatedDamage(blow, levelForXp(target.defenseXp || 0, 'defense'), reduction));
     target.lastMonsterHitAt = t;
     // Each blow earns the worn chance of each armor guard (claimGuard).
