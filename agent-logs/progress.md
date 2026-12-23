@@ -6853,3 +6853,6 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Tests: tests/den-sight.test.js covers all five dens; the Sobekar den test pins the new `update(dt, at, game)`.
 - Looked at: seven views of each den before and after (`agent-logs/den-arches/look.mjs`, sheet `before-after.jpg`). The way is open under every arch looked at, and the hunter's view from the follow camera is the same as before.
 - Seen and left alone: just inside the entrance of both dens the exit gate hides the hunter from the follow camera. It is the same on main; the dens of #798 already hide theirs.
+- Verification on main `3834b7cd` plus this change: `npm test` 2586 pass / 0 fail, server tests 325 / 0, `npm run build` ok, `node server/scripts/smoke.mjs` ok, cover check clean for both dens.
+- Not checked: played by hand, phones, a real graphics card.
+- Status: pushed on `claude/den-arches-17980128573726`. Not merged, not published; waiting for the owner. Main has since gained #796, to be merged in and re-checked first. Client only, so no World 1 or edge function deploy is needed.
