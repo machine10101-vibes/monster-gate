@@ -598,6 +598,8 @@
 :root #charselect .cs-card-text b { font-family: var(--font-px); font-weight: normal; font-size: 13px; letter-spacing: 1px; color: var(--cs-gold-hi); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :root #charselect .cs-card-text small { font-family: var(--font-body); font-size: 13px; color: #d9cfbb; }
 :root #charselect .cs-card-text i { font-style: normal; color: var(--c); }
+/* Over the list and the fullscreen button: on a phone the list reaches the middle of the screen. */
+:root #charselect .cs-confirm { z-index: 8; }
 :root #charselect .cs-confirm-box { width: min(400px, 92vw); }
 :root #charselect .cs-confirm-box .cs-hunter-card { margin-bottom: 14px; }
 

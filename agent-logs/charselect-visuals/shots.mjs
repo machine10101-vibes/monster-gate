@@ -13,11 +13,11 @@ const { chromium, devices } = createRequire('/opt/node22/lib/node_modules/')('pl
 const { createServer } = await import(`${ROOT}/node_modules/vite/dist/node/index.js`);
 const PORT = +(process.env.PORT || 4391);
 const SIZES = {
-  desktop: { viewport: { width: 1440, height: 810 } },
+  desktop: { viewport: { width: 1440, height: 810 }, deviceScaleFactor: +(process.env.DSF || 1) },
   laptop: { viewport: { width: 1280, height: 640 } },
-  phone: { ...devices['Pixel 7 landscape'], deviceScaleFactor: 1.5 },
-  small: { ...devices['iPhone SE landscape'], deviceScaleFactor: 1.5 },
-  portrait: { ...devices['Pixel 7'], deviceScaleFactor: 1.5 },
+  phone: { ...devices['Pixel 7 landscape'], deviceScaleFactor: +(process.env.DSF || 1.5) },
+  small: { ...devices['iPhone SE landscape'], deviceScaleFactor: +(process.env.DSF || 1.5) },
+  portrait: { ...devices['Pixel 7'], deviceScaleFactor: +(process.env.DSF || 1.5) },
   tablet: { ...devices['iPad (gen 7) landscape'], deviceScaleFactor: 1 },
 };
 const sizes = (process.argv[2] || 'desktop,phone,portrait').split(',');

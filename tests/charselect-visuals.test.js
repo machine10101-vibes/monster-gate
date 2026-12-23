@@ -59,3 +59,8 @@ test('phones keep the hunter in sight while they are made: the sheet docks right
   const frame = read('src/ui/charselect.js').match(/measureFrame\(\) \{[\s\S]*?\n  \}/)[0];
   assert.doesNotMatch(frame, /\.offsetParent/);
 });
+
+test('the delete box stands over the character list, so its buttons are never covered', () => {
+  const z = (css, rule) => Number(css.match(new RegExp(`${rule} \\{[^}]*z-index: (\\d+)`))[1]);
+  assert.ok(z(read('src/ui/charselect.css'), ':root #charselect \\.cs-confirm') > z(read('src/style.css'), '#charselect \\.cs-panel'));
+});
