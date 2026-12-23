@@ -34,4 +34,6 @@
 
 ## Release
 
-- On branch `claude/nice-gates-cvllk8`, not merged or published yet: waiting for the owner's word. Site only: no World 1 deploy, database or player data change.
+- PR #860, squash `848fa280`; GitHub checks `test-and-build` and `verify` passed. Pages run 51372690156 and World 1 production verification 51372690006: success.
+- monstergate.online `version.json` read `848fa28` at 15:49 UTC, about two minutes after the Pages run, and its files held the new ground, cover and river code. Build `86fb497` (#863), which holds this change, is live since.
+- No World 1 deploy: of the 162 files the server loads, none changed here. `/healthz` ok on build `651b66054fad`. No database, edge function or player data change.
