@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildLedger, present, setLedgerSkills, ledgerLevels, SKILL_DEFS } from '../supabase/functions/_shared/ledger.js';
+import { MONSTERS } from '../src/data/catalog.js';
+import { buildLedger, creatureName, present, setLedgerSkills, ledgerLevels, SKILL_DEFS } from '../supabase/functions/_shared/ledger.js';
 import { BUILT_IN_XP, SKILL_IDS } from '../supabase/functions/_shared/statBounds.js';
 import { summarizeSubscriptions } from '../supabase/functions/_shared/subscriptions.js';
 import { readPages } from '../supabase/functions/_shared/adminRows.js';
@@ -103,4 +104,13 @@ test('ordered reads continue through short pages and reject duplicates or change
   assert.deepEqual(await readPages(page, 'id'), { rows: [], failed: true });
   const shifted = () => ({ order: () => ({ range: start => ({ data: [{ id: start }], count: start ? 2 : 3 }) }) });
   assert.equal((await readPages(shifted, 'id')).failed, true);
+});
+
+test('all creature names follow the catalog and combined filters require a single matching character', () => {
+  for (const monster of MONSTERS) assert.equal(creatureName(monster.id), monster.name);
+  const row = account({ skills: { classId: 'mage' } });
+  row.facts.roster.chars.push({ id: 'd', name: 'Kite', hunt: { skills: { classId: 'rogue' }, kills: { slime: 1 } } });
+  const ledger = buildLedger({ accounts: [row] }, now);
+  assert.equal(present(ledger, { classId: 'mage', creature: 'slime' }).players.length, 0);
+  assert.equal(present(ledger, { classId: 'rogue', creature: 'slime' }).players.length, 1);
 });

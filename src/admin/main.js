@@ -259,7 +259,14 @@ function failed(err) {
 const queue = refreshQueue(
   () => readSnapshot(session, { loadLedger, loadPassCodes, loadSubscriptions }),
   snapshot => {
+    const previous = state.ledger?.players.find(p => p.id === state.selected)?.roster[state.char]?.id;
     Object.assign(state, snapshot);
+    if (previous) {
+      const next = state.ledger.players.find(p => p.id === state.selected);
+      const index = next?.roster.findIndex(c => c.id === previous) ?? -1;
+      if (index < 0) state.selected = '';
+      else state.char = index;
+    }
     if (!state.canPromote) state.newPassCode = '';
     if (state.selected && !state.ledger.players.some(player => player.id === state.selected)) state.selected = '';
     paint();

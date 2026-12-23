@@ -4,6 +4,7 @@
  * Guest hunts stay on the device and never arrive here.
  */
 
+import { MONSTERS } from '../../../src/data/catalog.js';
 import { hunterLevel } from '../../../src/data/hunterLevel.js';
 import { SKILL_IDS, BUILT_IN_XP, cleanSkills, skillXpTable } from './statBounds.js';
 
@@ -47,34 +48,7 @@ export const PATHS = [
   { classId: 'rogue', id: 'shadow', name: 'Shadow', skills: ['shadowcloak', 'softstep', 'premeditation', 'elusive', 'nightstalker', 'cheatdeath', 'dirtytricks', 'shadowveil', 'shadowdance'] },
 ];
 
-export const CREATURES = {
-  chicken: 'Chicken',
-  slime: 'Gate Slime',
-  voidslime: 'Void Slime',
-  boar: 'Thorn Boar',
-  wraith: 'Gate Wraith',
-  budgedragon: 'Green Budge Dragon',
-  orcscout: 'Orc Scout',
-  orcwarrior: 'Orc Warrior',
-  orcwarlock: 'Orc Warlock',
-  darkelfscout: 'Dark Elf Scout',
-  darkelfrogue: 'Dark Elf Rogue',
-  darkelfmage: 'Dark Elf Mage',
-  darkdwarfwarrior: 'Dark Dwarf Warrior',
-  darkdwarfcannoneer: 'Dark Dwarf Cannoneer',
-  darkdwarfhunter: 'Dark Dwarf Hunter',
-  darksycledragon: 'Darksycle Dragon',
-  snowyeti: 'Ravenous Snow Yeti',
-  demonknight: 'Demon Knight',
-  holyknight: 'Holy Knight',
-  keepwarden: 'Keep Warden',
-  tiger: 'Bengal Tiger',
-  raptor: 'Battle Raptor',
-  pirate: 'Pirate',
-  sandworm: 'Sand Spine Worm',
-  scorpion: 'Desert Scorpion',
-  cursedpirate: 'Cursed Pirate',
-};
+export const CREATURES = Object.fromEntries(MONSTERS.map(({ id, name }) => [id, name]));
 
 export const BANDS = [
   { id: '1', label: '1–9' },
@@ -118,7 +92,7 @@ export function isAdminEmail(email) {
 
 export function creatureName(id) {
   const key = String(id || '').toLowerCase();
-  if (CREATURES[key]) return CREATURES[key];
+  if (Object.hasOwn(CREATURES, key)) return CREATURES[key];
   const spaced = key.replace(/[_-]+/g, ' ');
   return spaced ? spaced.charAt(0).toUpperCase() + spaced.slice(1) : 'Unknown';
 }
@@ -182,7 +156,7 @@ function goldBucket(gold) {
 }
 
 function classOf(id) {
-  if (CLASS_DEFS[id]) return { id, name: CLASS_DEFS[id].name, color: CLASS_DEFS[id].color };
+  if (Object.hasOwn(CLASS_DEFS, id)) return { id, name: CLASS_DEFS[id].name, color: CLASS_DEFS[id].color };
   return { id: '', name: 'Unsworn', color: '#8ea0b5' };
 }
 
@@ -543,13 +517,14 @@ export function filterPlayers(players, query = {}) {
   const bucket = query.bucket || '';
   return (players || []).filter((player) => {
     if (windowMs && (!player.updatedAt || player.updatedAt > now || player.updatedAt < now - windowMs)) return false;
-    if (classId === 'unsworn') {
-      if (player.roster.every((character) => character.classId)) return false;
-    } else if (classId && !player.roster.some((character) => character.classId === classId)) return false;
-    if (creature && !player.creatureIds.includes(creature)) return false;
-    if (band && !player.roster.some((character) => character.band === band)) return false;
-    if (pathId && !player.roster.some((character) => character.pathId === pathId)) return false;
-    if (realm && !player.roster.some((character) => character.realm === realm)) return false;
+    // One character must satisfy every character filter. Amounts remain account totals.
+    if ((classId || creature || band || pathId || realm) && !player.roster.some(character =>
+      (!classId || (character.classId || 'unsworn') === classId) &&
+      (!creature || character.slain.some(row => row.id === creature)) &&
+      (!band || character.band === band) &&
+      (!pathId || character.pathId === pathId) &&
+      (!realm || character.realm === realm)
+    )) return false;
     if (bucket && goldBucket(player.gold) !== bucket) return false;
     if (!q) return true;
     const hay = [player.name, player.email, player.address, player.walletAddress, player.userId, player.sub, ...player.roster.map((character) => character.name)]
