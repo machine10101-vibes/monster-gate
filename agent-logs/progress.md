@@ -6913,3 +6913,4 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Not checked: two real clients watching each other's casts (remote hunters play the same timelines), phones, quest progress and village by hand (code untouched; tests pass).
 - Nothing under `server/`, `src/data` or `supabase/` changed.
 - Status: committed on the branch, not merged or published.
+- After rebasing onto main (#803, #805): build ok; `npm test` in two halves 1365 + 1241 = 2606 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; smoke ok.
