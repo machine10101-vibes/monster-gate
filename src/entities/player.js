@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { buildHumanoid, buildHeld, buildOffhand, syncCarriedWeapon, carriedGrip, POTION_HELD, S } from './humanoid.js';
 import { BOW_READY_PITCH, DUAL_KINDS, gripRoll, swingRoll, bendBowString } from './weaponModels.js';
 import { clamp, lerp } from '../engine/voxel.js';
-import { WATER_Y, ZONE } from '../world/terrain.js';
+import { MAX_WADE_DEPTH } from '../world/terrain.js';
 import { WeaponTrail } from '../engine/trail.js';
 import { SpringSet, smooth01 } from '../engine/motion.js';
 import { applyPoison, skillMods } from '../systems/skillcast.js';
@@ -169,6 +169,7 @@ export class Player {
     this.rollDir = new THREE.Vector3(0, 0, 1);
     this.dead = false;
     this.wading = false;
+    this.wadeDepth = 0;
     this.aimYaw = 0;
     this.heldKind = null;
     this.sheathKind = null;
@@ -1092,7 +1093,7 @@ export class Player {
       }
     }
 
-    if (this.wading && this.state !== 'roll') speed *= 0.65;
+    if (this.wading && this.state !== 'roll') speed *= 1 - 0.52 * this.wadeDepth / MAX_WADE_DEPTH;
     if (this.chillT > 0 && this.state !== 'roll') speed *= 0.6;
     if (this.leapT > 0) {
       this.leapT -= dt;
@@ -1296,33 +1297,57 @@ export class Player {
   moveBy(dx, dz) {
     const w = this.game.world;
     const r = this.mountKind ? MOUNT_R : R;
-    const tryAxis = (nx, nz) => {
-      const pts = [
-        [nx, nz],
-        [nx + r, nz],
-        [nx - r, nz],
-        [nx, nz + r],
-        [nx, nz - r],
-      ];
-      for (const [x, z] of pts) if (!w.canStep(x, z, this.pos.y)) return false;
-      return true;
-    };
-    const nx = this.pos.x + dx;
-    const nz = this.pos.z + dz;
-    if (tryAxis(nx, nz)) {
-      this.pos.x = nx;
-      this.pos.z = nz;
-    } else if (tryAxis(nx, this.pos.z)) this.pos.x = nx;
-    else if (tryAxis(this.pos.x, nz)) this.pos.z = nz;
-    w.resolve(this.pos, r);
+    const tryAxis = (nx, nz, y = this.pos.y) =>
+      w.canStep(nx, nz, y) && w.canStep(nx + r, nz, y) && w.canStep(nx - r, nz, y)
+      && w.canStep(nx, nz + r, y) && w.canStep(nx, nz - r, y);
+    // A save from before the depth limit may start in the middle of a lake.
+    // Only search on an invalid start, and keep the move local to this shoreline.
+    if (w.waterDepthAt?.(this.pos.x, this.pos.z) > MAX_WADE_DEPTH) {
+      search: for (let d = 0.5; d <= 16; d += 0.5) {
+        const samples = Math.ceil(2 * Math.PI * d / 0.6);
+        for (let j = 0; j < samples; j++) {
+          const a = j * 2 * Math.PI / samples;
+          const x = this.pos.x + Math.cos(a) * d;
+          const z = this.pos.z + Math.sin(a) * d;
+          const y = w.heightAt(x, z);
+          if (!tryAxis(x, z, y) || w.resolve({ x, z }, r)) continue;
+          Object.assign(this.pos, { x, y, z });
+          this.vy = 0;
+          break search;
+        }
+      }
+    }
+    // A roll, knockback or long frame must not jump over a narrow channel.
+    const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.4));
+    for (let i = 0; i < steps; i++) {
+      const { x, z } = this.pos;
+      const nx = x + dx / steps;
+      const nz = z + dz / steps;
+      if (tryAxis(nx, nz)) {
+        this.pos.x = nx;
+        this.pos.z = nz;
+      } else if (tryAxis(nx, z)) this.pos.x = nx;
+      else if (tryAxis(x, nz)) this.pos.z = nz;
+      // A shore prop can push the hunter sideways off a valid step.
+      if (w.resolve(this.pos, r) && !tryAxis(this.pos.x, this.pos.z) && w.isWater?.(this.pos.x, this.pos.z)) {
+        this.pos.x = x;
+        this.pos.z = z;
+        break;
+      }
+    }
+  }
+
+  /** Both the local hunter and remote figures splash at the local waterline. */
+  updateWading(h) {
+    const depth = this.game.world?.waterDepthAt?.(this.pos.x, this.pos.z, h) ?? 0;
+    this.wadeSurface = h + depth;
+    this.wadeDepth = clamp(this.wadeSurface - this.pos.y, 0, Math.min(depth, MAX_WADE_DEPTH));
+    this.wading = this.wadeDepth > 0.01;
   }
 
   updateGround(dt) {
     const w = this.game.world;
-    const h = w.heightAt(this.pos.x, this.pos.z);
-    this.wading = h < WATER_Y && !w.isDry?.(this.pos.x, this.pos.z);
-    let target = h;
-    if (this.wading) target = Math.max(h, WATER_Y - 0.35);
+    const target = w.heightAt(this.pos.x, this.pos.z);
     if (target > this.pos.y) {
       this.pos.y += (target - this.pos.y) * Math.min(1, dt * 20);
       if (target - this.pos.y < 0.01) this.pos.y = target;
@@ -1346,6 +1371,7 @@ export class Player {
         this.vy = 0;
       }
     }
+    this.updateWading(target);
     this.wadeFx(dt);
   }
 
@@ -1353,7 +1379,7 @@ export class Player {
   wadeFx(dt) {
     // Ripples on World 1's clock: the same rings round the same wading hunter on every screen.
     if (this.wading && this.speed > 1) {
-      for (const _ of actorEvents(this, (this.wadeEv = this.wadeEv || {}), 14, 'wade')) this.game.fx.ring(this.pos.x, WATER_Y + 0.05, this.pos.z, 0xbfeaff, 6, 1.3, 0.07, 0.45);
+      for (const _ of actorEvents(this, (this.wadeEv = this.wadeEv || {}), 14, 'wade')) this.game.fx.ring(this.pos.x, this.wadeSurface + 0.025, this.pos.z, 0xbfeaff, 6, 1.3, 0.07, 0.45);
     }
   }
 

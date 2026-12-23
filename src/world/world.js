@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { GeometryBatch, RNG, hash2, fbm, smoothstep, clamp } from '../engine/voxel.js';
 import { buildAtlas, toonMaterial, patchHide, patchTerrainGlow, TILE, CLOUD_SHADOW_GLSL, cloudShadowUniforms } from '../engine/materials.js';
 import {
-  W, CENTER, TOWN, GUILD, GATE, WATER_Y, WATER_SURFACE, PLAY_RADIUS, FARM, ZONE, SMOOTH_PATHS,
+  W, CENTER, TOWN, GUILD, GATE, WATER_Y, WATER_SURFACE, MAX_WADE_DEPTH, PLAY_RADIUS, FARM, ZONE, SMOOTH_PATHS,
   generateTile, buildTerrainMeshes,
 } from './terrain.js';
 import { STARTER, TILES, originOf, tileAt } from './tiles.js';
@@ -34,7 +34,7 @@ import { CAS_DENS } from '../data/casindoraDens.js';
 import { attachInstanceLife } from './instanceLife.js';
 import { buildFishingVillage } from './fishingVillage.js';
 import { buildFishingCharterDen } from './fishingCharterDen.js';
-import { inFallsLake, buildFallsLake, buildFalls } from './tideFalls.js';
+import { TIDE_FALLS, inFallsLake, buildFallsLake, buildFalls } from './tideFalls.js';
 import { dressFalenstine, buildFalenstineKeep } from './falenstine.js';
 import { generateFalenstineLands } from './falenstineLand.js';
 import { buildRift } from './rift.js';
@@ -48,6 +48,7 @@ import { casFeatures, casMapRaster, codeAt as casCodeAt } from './casindoraTerra
 import { CAS_COLS, CAS_ORIGIN, CAS_ROWS, CAS_TILE } from '../data/casindora.js';
 import { VELTHRA_DEN } from '../data/velthraDen.js';
 import { QUAGMAW_DEN } from '../data/quagmawDen.js';
+import { PIRATE_COVE } from '../data/pirateCove.js';
 import { BELLWARDEN_DEN } from '../data/bellwardenDen.js';
 import { SKYREND_DEN } from '../data/skyrendDen.js';
 import { GRIMTHRESH_DEN } from '../data/grimthreshDen.js';
@@ -199,8 +200,26 @@ export class World {
     if (this.docks) for (const p of this.docks) if (x > p.x0 - pad && x < p.x1 + pad && z > p.z0 - pad && z < p.z1 + pad) return true;
     return false;
   }
+  /** Water above the walking surface. Bridges and piers already supply their deck height. */
+  waterDepthAt(x, z, h = this.heightAt(x, z), land = this.landAt(x, z)) {
+    if (!land) {
+      if (this.bellwardenDen?.contains(x, z) && this.bellwardenDen.wet(x, z)) return Math.max(0, BELLWARDEN_DEN.water - h);
+      if (this.quagmawDen?.contains(x, z) && this.quagmawDen.wetAt(x, z)) return Math.max(0, QUAGMAW_DEN.water - h);
+      if (this.pirateCove?.contains(x, z) && this.pirateCove.wet(x, z)) return Math.max(0, PIRATE_COVE.water - h);
+      if (this.sobekarDen?.contains(x, z) && this.sobekarDen.wet(x, z)) return Math.max(0, this.sobekarDen.waterY - h);
+      return 0;
+    }
+    const data = land.data;
+    const i = (Math.floor(z) - land.z0) * W + Math.floor(x) - land.x0;
+    if (data.dry?.[i] || data.top?.[i] === TILE.LAVA) return 0;
+    // Streamed rivers and lakes have local levels. Ice has no water kind.
+    if (data.kind && data.water) return data.kind[i] ? Math.max(0, data.water[i] - h) : 0;
+    if (h >= WATER_SURFACE - 0.02) return 0;
+    const falls = land.kind === 'lagoon' && inFallsLake(Math.floor(x) + 0.5, Math.floor(z) + 0.5);
+    return Math.max(0, (falls ? TIDE_FALLS.lake.surface : WATER_SURFACE) - h);
+  }
   isWater(x, z) {
-    return this.heightAt(x, z) < WATER_Y && !this.isDry(x, z);
+    return this.waterDepthAt(x, z) > 0;
   }
   /**
    * True on ground under the water line that the sea is held off: the Drowned Stair off Vinecrest
@@ -247,17 +266,21 @@ export class World {
     if (this.forestBridge?.contains(x, z)) return true;
     if (this.casindora?.floorAt(x, z) != null) return true;
     const h = this.heightAt(x, z);
+    // The valley shortcuts also cover the middle of the lake. Test depth first.
+    const land = this.landAt(x, z);
+    const depth = this.waterDepthAt(x, z, h, land);
+    if (depth > MAX_WADE_DEPTH) return false;
+    if (depth > 0 && land) return true;
     if (Math.hypot(x - CENTER.x, z - CENTER.z) < PLAY_RADIUS) return true;
     if (z >= 108 && z < SOUTH_Z && x >= 50 && x <= 72) return true;
     if (this.south && z >= SOUTH_Z && z < SOUTH_Z + W && x >= 14 && x <= 130) return h < 8.6;
-    const land = this.landAt(x, z);
     // Oakhollow and Southford are open to their edges, as the continents around them are: dry ground under the
     // mountain line. Fixed rectangles here once left strips of open ground closed with nothing to show for it,
     // such as the flat ground east of the Darksycle gate and Oakhollow's corners (tests/invisible-barriers.test.js).
-    if (land && (land.role === 'oak' || land.role === 'south')) return h > 0.4 && h < 8.6;
+    if (land && (land.role === 'oak' || land.role === 'south')) return h >= WATER_SURFACE - 0.02 && h < 8.6;
     if (!land || land.role !== 'ring') return false;
-    if (h <= 0.45) return land.data.dry ? this.isDry(x, z) : false;
-    // Casindora's rivers and lakes are deeper than wading.
+    if (h < WATER_SURFACE - 0.02) return this.isDry(x, z);
+    // Non-water exclusions (including lava) remain closed.
     if (land.data.wet && land.data.wet[(Math.floor(z) - land.z0) * W + (Math.floor(x) - land.x0)]) return false;
     // Cinderfall's cone keeps climbing past the rim cap. The cap is what sealed
     // the hillside at height 9. Lava in the crater stays closed, and so do the
@@ -284,11 +307,13 @@ export class World {
   canStep(x, z, fromY) {
     const h = this.heightAt(x, z);
     if (h - fromY > 1.01) return false;
+    // A one-way drop into a shelf between a cliff and deep water would strand a hunter.
+    if (fromY - h > 1.01 && this.waterDepthAt(x, z, h) > 0) return false;
     if (!this.playable(x, z)) return false;
     // The Budge Nest climbs above the overworld height cap; its authored
     // walkable cells already keep hunters on the path and out of the cloud sea.
     if (this.budgeNest?.contains(x, z)) return true;
-    if (h < 9) return true;
+    if (h < 9 || this.waterDepthAt(x, z, h) > 0) return true;
     return this.onMarkedClimb(this.landAt(x, z), x, z);
   }
 

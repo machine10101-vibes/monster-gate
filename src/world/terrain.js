@@ -13,6 +13,8 @@ export const GATE = { x: 72, z: 33 };
 export const WATER_Y = 0.35;
 /** Water mesh Y. Shore sand lerps to ~0.3, so the pool sits just under the beach instead of a raised slab. */
 export const WATER_SURFACE = 0.28;
+// Hunter hips are 29 voxels (0.87 units) above the soles. Stop at the belt.
+export const MAX_WADE_DEPTH = 0.90;
 export const PLAY_RADIUS = 52;
 export const FARM = { x0: 90, z0: 84, x1: 108, z1: 99 };
 export const MINE = { x: 98, z: 66, pitR: 5.5, rimR: 10.5, blend: 5.5, rimH: 3, floorH: 1, rampX0: 88, rampHW: 1.5 };
@@ -137,7 +139,9 @@ export function generateWorld() {
       const lakeD = (Math.hypot((x + 0.5 - LAKE.x) / LAKE.rx, (z + 0.5 - LAKE.z) / LAKE.rz) - 1) * ((LAKE.rx + LAKE.rz) / 2);
       const waterD = Math.min(rd - 2.0, pd - POND.r, lakeD);
       const carve = 1 - smoothstep(-0.5, 3.2, waterD);
-      h = lerp(h, -0.5 - (lakeD < 0 ? clamp(-lakeD / 4, 0, 1) : 0), carve);
+      // Leave the brook fordable. The pond and lake shelve down past waist depth.
+      const basin = Math.min(lakeD, pd - POND.r);
+      h = lerp(h, -0.5 - clamp(-basin / 4, 0, 1), carve);
 
       const mdx = x + 0.5 - MINE.x;
       const mdz = z + 0.5 - MINE.z;

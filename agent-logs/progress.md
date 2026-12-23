@@ -7033,3 +7033,9 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Not checked: the live dashboard signed in (needs the owner), a real phone.
 - Known: quests still ask for the hunter level they did (`minLevel` in src/data/gateQuests.js).
 - Needs on release: Pages, a World 1 deploy, and a redeploy of the `admin` edge function (it cleans what is saved; until then the page says the level was not kept). No database migration.
+
+## 2026-12-23 — Waist-deep wading
+
+- Branch `gameplay/waist-deep-wading`. Client movement follows the bed, slows with immersion and stops at 0.90 units. Local and remote ripples use the water surface at the hunter. Shaped Oakhollow pond, Silverrun and Southford while retaining both fords. Check movement in short steps, keep safe banks accessible and recover old deep-water positions locally.
+- Verification in a partial checkout: production build, 155 focused tests in 18 files, two-client smoke and radial shore checks passed. See failures.md for the broader test limitation. No live device playtest. World 1 still receives client poses and enforces its existing speed checks.
+- Committed for review. No merge, deployment or persistence changes.
