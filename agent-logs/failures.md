@@ -3030,3 +3030,6 @@ Improvement proposal: add a repository snapshot materialization command to the t
 
 ### 2026-12-23 — Release note #832: merge refused
 - Task: merge the release note for #828. Iteration 1. Attempted approach: squash-merge after CI passed. Exact error: `Pull Request has merge conflicts (HTTP 405)`. Root cause: release note #831 reached main during CI, at the same end of `agent-logs/progress.md`. Retry reason: merged main, kept both entries, no markers left. Outcome: CI run again before merging.
+
+### 2026-12-23 — Z Spirit Bolt release: merge refused
+- Task: merge PR #835. Iteration 1. Attempted approach: squash-merge after PR CI passed. Exact error: `gh: Pull Request has merge conflicts (HTTP 405)`. Root cause: #832 (log) and #834 (Chain Lightning, code plus log) reached main during the CI wait; every PR appends to the end of `agent-logs/progress.md`. Retry reason: merged main, checked every conflicted file for markers, ran `npm run build` and `npm test` on the merged tree, then merged at once. Outcome: see the release note.

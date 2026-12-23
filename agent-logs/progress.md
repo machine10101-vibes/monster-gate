@@ -7165,3 +7165,9 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Running game, `foe-casts.mjs mage`: all 59 pass. First jump 11 with no points, 32 at 40 points; World 1 refused nothing and the second hunter saw the same health.
 - Known limit, shared with Storm Call and Tempest: World 1 allows a spell 120 damage or 9 times the weapon, whichever is more. With every bonus stacked, a mage of level 50 or more holding a weapon of 20 damage or less can pass it and have the hit refused. Not changed.
 - `npm test` in two halves 1301 + 1343 = 2644 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; build and server smoke ok.
+## 2026-12-23 — Title screen controls: no "Z Spirit Bolt"
+- Request: "Remove the Z Spirit Bolt hint too".
+- Removed `<kbd>Z</kbd> Spirit Bolt` from the controls row in `play/index.html` (Rangers and Rogues have no Spirit Bolt). The row now lists only controls every class shares. Keybinds and in-game slot names unchanged.
+- Test: `tests/skill-onboarding.test.js` now checks the row has no Z/V class skill (9/9).
+- Verification: `npm ci` (Vite 8.3.8), `npm run build` ok; `npm test` 2665/2665. Browser (dev server, title screen at 1440×900): "WASD Move · Click Attack · Shift Shield · Space / R-Click Evade · 1-8 Items · F Talk"; no page errors.
+- Deploy needs: Pages only.
