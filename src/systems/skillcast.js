@@ -1235,7 +1235,7 @@ function snipe(game) {
   return true;
 }
 
-function meteor(game) {
+function meteor(game, s) {
   const p = game.player;
   p.playCast('cast', 0.34);
   const f = p.facing;
@@ -1246,7 +1246,7 @@ function meteor(game) {
   SKILLFX.skycall(game, p, 0xff7a1a, 0xfff0b0);
   game.vfx.ring(p.pos.x, p.pos.y + 0.1, p.pos.z, { color: 0xff7a1a, r0: 0.3, r1: 1.8, life: 0.4, thick: 0.12 });
   summonMeteor(game, tx, tz, () => {
-    radiusHit(game, tx, tz, 3.1 + (game.progress.hasSkill('combustion') ? 0.9 : 0), 24 + extra, 7, (mon) => applyBurn(game, mon, 4), 'spell');
+    radiusHit(game, tx, tz, 3.1 + (game.progress.hasSkill('combustion') ? 0.9 : 0), s.power + extra, 7, (mon) => applyBurn(game, mon, 4), 'spell');
     game.shake(0.5);
     game.hitstop(0.06);
     game.audio.tone(60, 0.3, 'sawtooth', 0.14, -20);
@@ -1255,10 +1255,10 @@ function meteor(game) {
   return true;
 }
 
-function glacier(game) {
+function glacier(game, s) {
   const p = game.player;
   p.playCast('cast', 0.32);
-  const n = coneHit(game, 4.2, 0.15, 11, 4, (mon) => applySlow(game, mon, 4, 0.4), 'spell');
+  const n = coneHit(game, 4.2, 0.15, s.power, 4, (mon) => applySlow(game, mon, 4, 0.4), 'spell');
   const f = p.facing;
   SKILLFX.glacier(game, p, 4.2);
   game.audio.tone(420, 0.16, 'triangle', 0.09, 80);
