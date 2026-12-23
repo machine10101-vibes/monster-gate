@@ -616,7 +616,7 @@ function buildLand(world, { church, wet, bay, cave, H, litAt, sill }) {
       paintStone(land, i, moss ? TILE.MOSS_STONE : nave || bed % 2 ? TILE.STONE : TILE.DARK_STONE, (moss ? mix3(base, SAND.moss, 0.5) : base).map((c) => c * (0.86 + n * 0.12)), shed, 1);
     }
   }
-  return buildTerrainMeshes(land, world.mats.terrain, { width: W, depth: D, ox: OX, oz: OZ, ...DEN_LAND });
+  return buildTerrainMeshes(land, world.mats.terrain, { width: W, depth: D, ox: OX, oz: OZ, ...DEN_LAND, ownStone: true });
 }
 
 /**

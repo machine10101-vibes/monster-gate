@@ -35,6 +35,18 @@ export function addWoodFire(parent, mats, x, y, z, yaw, scale) {
   return group;
 }
 
+/** One of the shared flames on its own: a brazier's, or a torch's. Costs one draw, like the fire above. */
+export function addFlame(parent, y, scale) {
+  flame ||= campfireFlame();
+  const fire = flame.clone();
+  fire.onBeforeRender = tickFlame;
+  fire.position.y = y;
+  fire.scale.setScalar(scale);
+  fire.userData.sharedGeo = true;
+  parent.add(fire);
+  return fire;
+}
+
 // Walk-up camps share the same footprint and use the world's nearby light pool.
 export function placeCampFire(world, x, z, yaw) {
   const y = world.heightAt(x, z);

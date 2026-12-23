@@ -48,11 +48,26 @@ Not checked: a full fight with each boss on World 1, and two players side by sid
 - Arch test, iteration 1. Error: `a leg at 1342.7,944.3 stops a hunter`. Cause: in the Grotto the legs stand in water no hunter can enter. Retry: a leg is stopped or stands where nobody walks. Outcome: passes.
 - Wrecks, iteration 1. Error: seen in the pictures and then measured, the hulls hung 26 to 39 cm over the ground. Cause: a wrong origin in `buildWreck`. Retry: settled hull, mast and nets together. Outcome: they rest in the sand.
 - Cost, iteration 1. Error: the Grotto and Belfry drew about three times what the Ironhide Hollow does. Cause: corals tinted voxel by voxel could not be joined, and whole stretches were drawn off screen. Retry 1: `castCalm` joins near-identical tones, about a quarter fewer. Retry 2: draw only the copies in sight. Outcome: the gameplay view fell from 1,602k to 1,002k.
+- After the release, iteration 1. Attempt: explain the lost chequer. Guess: tints over 2.0 are cut off by the new shader's one byte. Measured: 0.8% of the Belfry's cells, so no. Guess 2: cells under the sea's surface take a sea bed's colour. Measured: none in the Belfry. Retry: hide the den's own markings and look at the bare floor. Outcome: dark blobs in place of squares, so the colours were blended between cells.
 
 ## Reflection
 
 The cost was measured last, after three dens were dressed. The triangle count of a den belongs beside its first pictures. Proposal, for a person to approve before it goes in `AGENTS.md`: "Measure a rebuilt den's triangles from the game's own camera, beside a live den's, before dressing the next one."
 
+A merge that passes every test can still change how a den looks. The pictures should be taken again on the merged code when another change to ground, light or materials has landed.
+
 ## Release
 
-Not merged yet. Client only: World 1 needs no deploy and no edge function changed.
+PR #863, merged to `main` as `86fb4977` on 2026-12-23. `test-and-build` and `verify` passed before the merge.
+
+- GitHub Pages: the run for `86fb4977` passed `verify` and `build-and-publish`; `https://monstergate.online/version.json` showed build `86fb497` at 16:00 UTC.
+- Client only: no World 1 deploy, migration or edge function was needed. World 1's `/healthz` answered `ok`.
+
+### Put right after the release
+
+PR #860, a new way of drawing the ground, reached `main` while #863 waited for its checks. Each was tested without the other. Photographed together, the marble of the drowned church had lost its chequer and the walls of the Barrow and the Grotto their moss.
+
+- Cause: the new ground shader blends each cell's colour into the next and lays its own large cracks over it. That suits open land. These three dens paint every slab, joint and patch of moss themselves.
+- Change: `ownStone`, an option of `buildTerrainMeshes`, draws a land cell by cell in its own colours. The three dens use it. The Ironhide Hollow, the Titan's Fold, the Emberdeep and the Darksycle Den were compared both ways and stay on the new ground, which suits them.
+- Test: the three dens keep the colour painted on every cell, and the church's slabs differ. It fails without the change.
+- Photographed again: the three dens match the pictures in `agent-logs/den-looks/`, with no console errors. The gate scenes on the strand and the moor stand well on the new ground.

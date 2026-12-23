@@ -5,14 +5,15 @@ import { IdleLife } from '../entities/hunterIdle.js';
 import { SCYTHE_CARRY_GRIP, STAFF_CARRY_GRIP, bowCarryDip, carryAxe, carryBow, carryScythe, carryStaff, haftSlide } from '../entities/hunterArms.js';
 import { haftCarry, weaponFamily } from '../entities/weaponCombat.js';
 import { buildTent } from './models.js';
-import { addWoodFire } from './woodFire.js';
+import { addFlame, addWoodFire } from './woodFire.js';
+import { buildAura, buildMark, markColor } from './campMark.js';
 import { toonMaterial } from '../engine/materials.js';
 import { lookOptions } from '../systems/roster.js';
 import { placeRuneGate } from './runeGate.js';
 import {
   CLIFF, GATE_Z, POND,
   buildBedroll, buildBrazier, buildCampGrass, buildCampPeaks, buildCampTerrain, buildCampWater,
-  buildFireRing, buildLogBench, buildPondRock, buildRuneStone, campHeight, campSurface, peakMaterial,
+  buildFireRing, buildLantern, buildLogBench, buildPondRock, buildRuneStone, campHeight, campSurface, groundMaterial, peakMaterial,
 } from './campScenery.js';
 
 const SPACING = 2.1;
@@ -43,15 +44,16 @@ void main(){
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   float blink = 0.5 + 0.5 * sin(uTime * 2.1 + phase * 12.0);
   vA = smoothstep(0.25, 1.0, blink);
-  gl_PointSize = (2.5 + 3.5 * vA) * uScale / -mv.z;
+  gl_PointSize = min((0.1 + 0.2 * vA) / -mv.z, 0.03) * uScale;
   gl_Position = projectionMatrix * mv;
 }`;
 const fireflyFrag = `
 varying float vA;
 void main(){
   float d = length(gl_PointCoord - 0.5) * 2.0;
-  float a = pow(max(0.0, 1.0 - d), 1.8) * vA;
-  gl_FragColor = vec4(vec3(0.86, 1.0, 0.48) * a, a);
+  float core = step(d, 0.26);
+  float a = (core + pow(max(0.0, 1.0 - d), 2.2) * 0.55) * vA;
+  gl_FragColor = vec4(mix(vec3(0.78, 1.0, 0.36), vec3(1.0, 1.0, 0.8), core) * a, a);
 }`;
 const smokeVert = `
 attribute float phase;
@@ -92,7 +94,7 @@ void main(){
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   vCol = color;
   vA = smoothstep(0.0, 0.08, fall) * smoothstep(1.0, 0.9, fall);
-  gl_PointSize = 0.11 * uScale / -mv.z;
+  gl_PointSize = min(0.075 * uScale / -mv.z, uScale * 0.012);
   gl_Position = projectionMatrix * mv;
 }`;
 const petalFrag = `
@@ -137,7 +139,7 @@ void main(){
   p.z += cos(uTime * 1.1 + phase * 22.0) * 0.5 * life;
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   vA = (1.0 - life) * smoothstep(0.0, 0.08, life);
-  gl_PointSize = 0.09 * uScale / -mv.z;
+  gl_PointSize = min(0.05 * uScale / -mv.z, uScale * 0.01);
   gl_Position = projectionMatrix * mv;
 }`;
 const emberFrag = `
@@ -168,6 +170,26 @@ void main(){
   float d = length(gl_PointCoord - 0.5) * 2.0;
   float a = smoothstep(1.0, 0.1, d) * vA;
   gl_FragColor = vec4(0.9, 0.97, 1.0, a);
+}`;
+
+// Soft light standing round a lamp or a flame.
+const haloVert = `
+attribute float phase;
+uniform float uTime;
+uniform float uScale;
+varying float vA;
+void main(){
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  vA = 0.3 + 0.05 * sin(uTime * 7.0 + phase * 40.0) + 0.03 * sin(uTime * 17.0 + phase * 90.0);
+  gl_PointSize = (phase > 0.5 ? 2.6 : 1.35) * uScale / -mv.z;
+  gl_Position = projectionMatrix * mv;
+}`;
+const haloFrag = `
+varying float vA;
+void main(){
+  float d = length(gl_PointCoord - 0.5) * 2.0;
+  float a = pow(max(0.0, 1.0 - d), 2.4) * vA;
+  gl_FragColor = vec4(vec3(1.0, 0.6, 0.24) * a, a);
 }`;
 
 function points(count, fill, vert, frag, opts = {}) {
@@ -228,7 +250,7 @@ export function campCarry(held) {
 }
 
 class CampFigure {
-  constructor(id, look, armor, held, hd = true, kit = null) {
+  constructor(id, look, armor, held, hd = true, kit = null, shade = 0.3) {
     this.id = id;
     this.hd = hd;
     this.obj = new THREE.Group();
@@ -251,6 +273,10 @@ class CampFigure {
     this.scale = 1;
     this.tscale = 1;
     this.held = held;
+    // Their mark on the ground: faint while they wait, a rune circle once chosen.
+    this.on = 0;
+    this.mark = buildMark(kit, shade);
+    this.obj.add(this.mark);
     this.rebuild(look, armor, held, kit);
   }
 
@@ -262,6 +288,7 @@ class CampFigure {
       });
     }
     this.held = held || 'blade';
+    this.mark.material.uniforms.uColor.value.set(markColor(kit));
     this.model = buildHumanoid({ ...lookOptions(look), armor: armor || {}, hd: this.hd, style: 'real', kit: kit || 'warrior' });
     this.model.root.position.y = -0.55;
     this.model.root.traverse((o) => {
@@ -318,6 +345,9 @@ class CampFigure {
     this.obj.position.set(this.x, 0, this.z);
     this.obj.rotation.y = this.yaw + this.spin;
     this.obj.scale.setScalar(this.scale);
+    this.on += ((selected ? 1 : 0) - this.on) * ease(6, dt);
+    this.mark.material.uniforms.uTime.value = t;
+    this.mark.material.uniforms.uOn.value = this.on;
     // Where the camera is from this hunter's point of view, so a glance can meet it.
     let camYaw = null;
     let camPitch = 0;
@@ -388,6 +418,7 @@ class CampFigure {
     this.model.root.traverse((o) => {
       if (o.isMesh && o.geometry) o.geometry.dispose();
     });
+    this.mark.material.dispose();
     this.obj.removeFromParent();
   }
 }
@@ -454,8 +485,7 @@ export class CampStage {
     const plantCount = phone ? 20 : 70;
 
     // The land: a sculpted voxel clearing, a far range behind it, and grass that moves in the wind.
-    const land = toonMaterial({ vertexColors: true });
-    const ground = new THREE.Mesh(buildCampTerrain(phone ? 0.6 : 0.3), land);
+    const ground = new THREE.Mesh(buildCampTerrain(phone ? 0.6 : 0.3), groundMaterial());
     ground.receiveShadow = this.shadows;
     this.group.add(ground);
     const peaks = new THREE.Mesh(buildCampPeaks(phone ? 3 : 2), peakMaterial());
@@ -492,7 +522,9 @@ export class CampStage {
     }
 
     this.mesh(buildFireRing(3), 0, 0, 0, 1, 0);
-    addWoodFire(this.group, this.game.world.mats, 0, 0.09, 0, 0.5, 1.85);
+    const fire = addWoodFire(this.group, this.game.world.mats, 0, 0.09, 0, 0.5, 1.6);
+    // The fire stands between the camera and the lineup: keep its flames below the hunters' faces.
+    fire.children.at(-1).scale.setScalar(0.72);
     this.keyLight = new THREE.PointLight(0xfff0dc, 2.2, 26, 1.2);
     this.keyLight.position.set(2.5, 4.2, 10.5);
     this.group.add(this.keyLight);
@@ -510,7 +542,8 @@ export class CampStage {
     }
     this.lightSpots.push({ x: this.origin.x, y: 1.2, z: this.origin.z, color: 0xff8a30 });
 
-    for (const [x, z, r] of [[-3.8, 2.6, 0.7], [3.9, 2.4, -0.6], [-2.2, 4.4, 1.9]]) this.mesh(M.logs[Math.floor(rand() * 2)], x, z, r, 1.1);
+    // Kept to the sides: nothing coarse stands between the camera and the hunters.
+    for (const [x, z, r] of [[-8.6, 1.9, 0.7], [8.2, 1.3, -0.6]]) this.mesh(M.logs[Math.floor(rand() * 2)], x, z, r, 1.1);
     for (const [x, z] of [[-9, 3.4], [9.4, 2.2], [-11, -2], [11.5, -1.5]]) this.mesh(M.crate[Math.floor(rand() * 2)], x, z, rand() * 3, 1.2);
     this.mesh(M.barrel[0], 10.4, 3.6, 0.4, 1.2);
 
@@ -543,19 +576,16 @@ export class CampStage {
       const kind = campSurface(x, z, campHeight(x, z)).kind;
       if (kind === 'bed' || kind === 'sand' || kind === 'slab') continue;
       const k = rand();
+      // Nothing grows where the lineup stands or right behind it, where a bush reads as part of a hunter.
+      if (Math.abs(x) < 7.5 && z < -1 && r < 10.5) continue;
       const pool = k < 0.45 ? M.tufts : k < 0.62 ? M.ferns : k < 0.8 ? M.flowers : k < 0.9 ? M.bushes : M.rocks;
       this.mesh(pool[Math.floor(rand() * pool.length)], x, z, rand() * 6.28, 1 + rand() * 0.5);
     }
 
-    const ring = new THREE.Mesh(
-      new THREE.RingGeometry(0.78, 1.05, 40),
-      new THREE.MeshBasicMaterial({ color: 0xffd45a, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })
-    );
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.09;
-    this.ring = ring;
-    ring.visible = false;
-    this.group.add(ring);
+    this.aura = buildAura(phone ? 12 : 26);
+    this.ring = this.aura.group;
+    this.ring.visible = false;
+    this.group.add(this.ring);
 
     this.buildBackdrop(rand, phone);
     this.buildScenery(rand, phone);
@@ -571,8 +601,6 @@ export class CampStage {
 
     // A string of lanterns between two posts behind the lineup, swaying in the breeze.
     const wood = toonMaterial({ color: 0x4a3322 });
-    const capMat = toonMaterial({ color: 0x2a2018 });
-    const glow = new THREE.MeshBasicMaterial({ color: 0xff9a2a });
     const ends = [[-10, -12], [10, -12]];
     for (const [x, z] of ends) {
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.3, 5.4, 0.3), wood);
@@ -583,26 +611,22 @@ export class CampStage {
     const ropePts = [];
     const ropeL = campHeight(-10, -12);
     const ropeR = campHeight(10, -12);
-    const sag = (k) => 4.5 + ropeL + (ropeR - ropeL) * k - Math.sin(k * Math.PI) * 1.1;
+    const sag = (k) => 5.0 + ropeL + (ropeR - ropeL) * k - Math.sin(k * Math.PI) * 1.1;
     for (let i = 0; i <= 24; i++) {
       const k = i / 24;
       ropePts.push(new THREE.Vector3(-10 + k * 20, sag(k), -12));
     }
-    this.group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(ropePts), new THREE.LineBasicMaterial({ color: 0x2a1e14 })));
+    this.group.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ropePts), 24, 0.028, 4), toonMaterial({ color: 0x4a3826 })));
     this.lanterns = [];
-    const lanternBody = new THREE.BoxGeometry(0.22, 0.3, 0.22);
-    const lanternCap = new THREE.BoxGeometry(0.3, 0.07, 0.3);
+    // Where lamplight stands: [x, y, z, big].
+    this.lamps = [];
+    const lantern = buildLantern(3);
     for (let i = 1; i <= 7; i++) {
       const k = i / 8;
       const pivot = new THREE.Group();
       pivot.position.set(-10 + k * 20, sag(k), -12);
-      const body = new THREE.Mesh(lanternBody, glow);
-      body.position.y = -0.36;
-      const top = new THREE.Mesh(lanternCap, capMat);
-      top.position.y = -0.19;
-      const base = new THREE.Mesh(lanternCap, capMat);
-      base.position.y = -0.53;
-      pivot.add(body, top, base);
+      pivot.add(this.mesh(lantern, 0, 0, 0, 1.15, 0));
+      this.lamps.push([pivot.position.x, pivot.position.y - 0.52, -12, 0]);
       this.group.add(pivot);
       this.lanterns.push({ pivot, phase: rand() * 6 });
     }
@@ -652,30 +676,21 @@ export class CampStage {
     };
 
     // Light for faces: a warm key from the fire side and a cool rim from the moon behind.
-    const key = new THREE.PointLight(0xffd2a0, 3.4, 30, 1.1);
-    key.position.set(0.5, 3.4, 4.5);
+    const key = new THREE.PointLight(0xffd8ac, 5.2, 30, 1.1);
+    key.position.set(0.5, 3.1, 0);
     g.add(key);
+    this.key = key;
     const rim = new THREE.PointLight(0x7fa8ff, 2.6, 60, 0.9);
     rim.position.set(-12, 11, -17);
     g.add(rim);
 
     // Braziers along the way.
-    const flameMats = [new THREE.MeshBasicMaterial({ color: 0xff7a1c }), new THREE.MeshBasicMaterial({ color: 0xffc23a }), new THREE.MeshBasicMaterial({ color: 0xfff2b0 })];
     const brazier = buildBrazier(5);
-    this.braziers = [];
     for (const [x, z] of [[-3.3, -10], [3.3, -10], [-5.4, -16.5], [5.4, -16.5]]) {
       const y = campHeight(x, z);
       const b = this.mesh(brazier, x, z, 0, 1, y);
-      const flame = new THREE.Group();
-      flame.position.y = 1.5;
-      for (const [w, h, fy, mi] of [[0.62, 0.34, 0.17, 0], [0.42, 0.4, 0.46, 1], [0.22, 0.32, 0.78, 2]]) {
-        const f = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), flameMats[mi]);
-        f.position.y = fy;
-        f.rotation.y = rand() * 1.5;
-        flame.add(f);
-      }
-      b.add(flame);
-      this.braziers.push({ flame, phase: rand() * 6 });
+      addFlame(b, 1.42, 0.95);
+      this.lamps.push([x, y + 1.95, z, 1]);
       this.lightSpots.push({ x: this.origin.x + x, y: y + 2.3, z: this.origin.z + z, color: 0xff9440 });
     }
 
@@ -742,8 +757,8 @@ export class CampStage {
     place(M.well, 15.2, 2.2, 0.4);
     place(M.orcRack, 10.2, -5.2, -0.5, 1.1);
     place(M.scarecrow, -10.8, -5.2, 0.5);
-    place(M.stumps?.[0], -2.9, 3.6, 0.4);
-    place(M.stumps?.[1], 3.2, 3.9, 1.2);
+    place(M.stumps?.[0], -7.4, 0.4, 0.4);
+    place(M.stumps?.[1], 7.2, 0.9, 1.2);
     place(M.sign, 6.4, -7.6, -0.3);
     place(buildLogBench(1), -5.6, -1.2, 1.25, 1);
     place(buildLogBench(2), 5.7, -1.0, -1.2, 1);
@@ -760,12 +775,20 @@ export class CampStage {
       const z = Math.sin(a) * r;
       if (Math.abs(x) < 6 && z < -7) continue;
       const crystal = rand() < 0.25;
-      place(crystal ? M.crystals?.[Math.floor(rand() * 3)] : M.mushGlow?.[Math.floor(rand() * 2)], x, z, rand() * 6, crystal ? 0.9 + rand() * 0.6 : 1.3 + rand() * 0.9);
+      place(crystal ? M.crystals?.[Math.floor(rand() * 3)] : M.mushGlow?.[Math.floor(rand() * 2)], x, z, rand() * 6, crystal ? 0.9 + rand() * 0.6 : 0.8 + rand() * 0.5);
     }
     for (let i = 0; i < (phone ? 2 : 6); i++) {
       const a = Math.PI * (1.12 + (i / 5) * 0.76);
       place(M.giants?.[i % 2], Math.cos(a) * (33 + rand() * 4), Math.sin(a) * (30 + rand() * 4) - 3, rand() * 6, 1.1 + rand() * 0.4);
     }
+
+    // Light standing round the lanterns and the braziers.
+    this.halos = points(this.lamps.length, (i, pos, phase) => {
+      const [x, y, z, big] = this.lamps[i];
+      pos.set([x, y, z], i * 3);
+      phase[i] = big * 0.5 + (i / this.lamps.length) * 0.49 + 0.005;
+    }, haloVert, haloFrag, { additive: true });
+    g.add(this.halos);
 
     // Mist lying in the trees, and embers climbing from the fire.
     this.mist = points(phone ? 24 : 60, (i, pos, phase) => {
@@ -823,7 +846,7 @@ export class CampStage {
       let f = this.figures.get(e.char.id);
       if (!f) {
         // Every hunter is shown on the realistic hd body on every device: the same model the world draws them with.
-        f = new CampFigure(e.char.id, e.char.look, e.info.armor, e.info.held, true, e.info.classId);
+        f = new CampFigure(e.char.id, e.char.look, e.info.armor, e.info.held, true, e.info.classId, this.shadows ? 0.3 : 0.62);
         this.group.add(f.obj);
         this.figures.set(e.char.id, f);
         fresh.push(f);
@@ -887,7 +910,7 @@ export class CampStage {
     this.mode = 'create';
     this.createZoom = 1;
     if (!this.preview) {
-      this.preview = new CampFigure('preview', look, armor, held, true, kit);
+      this.preview = new CampFigure('preview', look, armor, held, true, kit, this.shadows ? 0.3 : 0.62);
       this.group.add(this.preview.obj);
       this.preview.x = this.preview.tx = 0;
       this.preview.z = this.preview.tz = PREVIEW_Z;
@@ -977,7 +1000,8 @@ export class CampStage {
       lx = -((cx - W / 2) / W) * visW;
       ly = body * 0.55 + ((cy - H / 2) / H) * visH;
       tx = lx;
-      ty = ly + 0.55;
+      // Over the ground, however low the open space puts the hunter's middle.
+      ty = Math.max(ly + 0.55, 1.4);
       tz = lz + dist;
     } else {
       const n = Math.max(1, this.order.length);
@@ -1018,11 +1042,23 @@ export class CampStage {
     g.cam.look.set(o.x + c.lx, o.y + c.ly, o.z + c.lz);
   }
 
+  pixelsPerMetre() {
+    const g = this.game;
+    const H = g?.renderer?.domElement?.height || 600;
+    return H / (2 * Math.tan(((g?.camera?.fov || 50) * Math.PI) / 360));
+  }
+
   update(dt, t) {
     if (!this.active) return;
     this.fireT += dt;
     if (this.fireLight) this.fireLight.intensity = 4.6 + Math.sin(this.fireT * 13) * 0.9 + Math.sin(this.fireT * 23) * 0.4;
-    for (const pts of [this.fireflies, this.smoke, this.petals, this.mist, this.embers, this.spray]) if (pts) pts.material.uniforms.uTime.value = t;
+    // Pixels one metre spans a metre away, so a spark keeps its size on every screen.
+    const px = this.pixelsPerMetre();
+    for (const pts of [this.fireflies, this.smoke, this.petals, this.mist, this.embers, this.spray, this.halos]) {
+      if (!pts) continue;
+      pts.material.uniforms.uTime.value = t;
+      pts.material.uniforms.uScale.value = px;
+    }
     for (const m of this.waterMats || []) m.uniforms.uTime.value = t;
     if (this.wind) this.wind.uWind.value = t;
     for (const tr of this.trees || []) {
@@ -1030,11 +1066,6 @@ export class CampStage {
       tr.g.rotation.x = Math.sin(t * 0.52 + tr.phase * 1.7) * 0.01 * tr.amp;
     }
     this.gate?.tick(t);
-    for (const b of this.braziers || []) {
-      const f = 0.9 + Math.sin(t * 15 + b.phase) * 0.1 + Math.sin(t * 8.3 + b.phase * 2) * 0.08;
-      b.flame.scale.set(1, f, 1);
-      b.flame.rotation.y = t * 0.6 + b.phase;
-    }
     for (const b of this.banners || []) {
       b.segs.forEach((seg, i) => {
         seg.rotation.x = Math.sin(t * 1.7 + b.phase - i * 0.8) * (0.05 + i * 0.022) + (i ? 0.015 : 0.06);
@@ -1049,14 +1080,24 @@ export class CampStage {
     }
     const camera = this.game?.camera || null;
     for (const [id, f] of this.figures) f.update(dt, t, id === this.selectedId, camera);
-    this.preview?.update(dt, t, true, camera);
+    if (this.preview) {
+      // Beside a phone's sheet the hunter stands off to one side: turn them to face the camera there too.
+      this.preview.tyaw = previewYaw(this.preview.carry) + Math.atan2(this.cam.x - this.preview.x, this.cam.z - this.preview.z);
+      this.preview.update(dt, t, true, camera);
+    }
     const sel = this.mode === 'lineup' ? this.figures.get(this.selectedId) : null;
-    this.ring.visible = !!sel;
-    if (sel) {
-      this.ring.position.x = sel.x;
-      this.ring.position.z = sel.z;
-      const pulse = 1 + Math.sin(t * 3) * 0.05;
-      this.ring.scale.setScalar(sel.scale * pulse);
+    const front = sel || this.preview;
+    this.ring.visible = !!front;
+    if (front) {
+      this.ring.position.set(front.x, 0, front.z);
+      this.ring.scale.setScalar(front.scale);
+      this.aura.time.value = t;
+      this.aura.scale.value = px;
+      this.aura.color.lerp(front.mark.material.uniforms.uColor.value, ease(6, dt));
+      // The key light walks with whoever is chosen, so the eye finds them first.
+      const k = ease(4, dt);
+      this.key.position.x += (front.x + 0.9 - this.key.position.x) * k;
+      this.key.position.z += (front.z + 3.4 - this.key.position.z) * k;
     }
   }
 }

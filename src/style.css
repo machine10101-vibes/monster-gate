@@ -6432,6 +6432,19 @@ html:has(#panel:not(.hidden)) #debug-badge {
   #charselect .cs-input, #charselect .cs-search input { font-size: 16px; }
   #charselect .cs-form-foot .cs-btn { min-width: 0; white-space: normal; }
 }
+/* The creation sheet leaves room for the hunter it is making: docked right on a phone held sideways, low on one held upright. */
+@media (max-height: 559px) and (min-aspect-ratio: 5/4) {
+  #charselect form.cs-form:not(.minimized) {
+    left: auto; right: max(8px, var(--safe-r)); transform: translate3d(0, -50%, 0);
+    width: min(560px, 62vw);
+  }
+}
+@media (max-aspect-ratio: 5/6) {
+  #charselect form.cs-form:not(.minimized) {
+    top: auto; bottom: max(8px, var(--safe-b)); transform: translate3d(-50%, 0, 0);
+    max-height: 66dvh;
+  }
+}
 @media (max-height: 600px) and (min-aspect-ratio: 5/4) {
   #charselect .cs-panel { top: max(8px, var(--safe-t)); bottom: max(8px, var(--safe-b)); height: auto; max-height: none; width: clamp(220px, 32vw, 310px); }
   #charselect.single-character .cs-panel { height: auto; bottom: auto; max-height: calc(100dvh - 24px); }
@@ -6459,7 +6472,7 @@ html:has(#panel:not(.hidden)) #debug-badge {
 /* Character camp world picker: override shared mobile big-button widths. */
 #charselect .cs-worlds-box {
   box-sizing: border-box;
-  width: min(288px, 100%);
+  width: min(348px, 100%);
   max-height: 100%;
   overflow-y: auto;
   align-items: center;
@@ -6472,7 +6485,6 @@ html:has(#panel:not(.hidden)) #debug-badge {
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
-  max-width: 224px;
   min-height: 44px;
   margin: 0 auto;
   padding: 6px 8px;
