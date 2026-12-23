@@ -6870,6 +6870,15 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Squash-merged as `2445b98a`. Runs passed: Build and publish GitHub Pages 51283649398, World 1 production verification 51283649385. monstergate.online `version.json`: `{"build":"2445b98"}`.
 - World 1 not deployed: nothing it imports changed since its running build `a19fae51587a`. One player was online. No database or edge function change.
 - Not checked: cooking on the live site, real devices. The Forge, Smithy, Fletching and Character windows still redraw on their own actions only.
+
+
+## 2026-12-23 — Fishing catch checked on the charter boat and at the ice holes
+- Ice holes: the catch looks right; no change needed.
+- Charter boat, fixed: large fish came in through the ship's rail and now go over it (`catchHaul.js`); the line of the two reels left the pole short of its end and now leaves from the tip (`gatherFx.js`).
+- New test: every rod fish on the charter clears the real hull's rail and stays below the rod tip.
+- Checks: build ok, `npm test` 2594 pass, 0 fail, smoke ok, quest check exit 0 (on main `8f2ee560`). Two hunters on a local World 1, ALL PASS at `fish_ice_0`, `fish_charter_1` (lobster pot), `fish_charter_5` (squid) and `fish_charter_6` (tuna). Pictures: `agent-logs/fishing-catch/charter-and-ice.jpg`, `ice-two-screens.jpg`.
+- Not checked: phones, the live site, the Casindora ice holes. Site only: World 1 does not use these files. Not merged or published.
+
 ## 2026-12-23 — Woodcutting checked on every wild tree type
 
 - Branch `claude/confident-gates-ox402l`. The owner asked to check the chop on pines, willows and the other trees.
@@ -6895,6 +6904,68 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Squash-merged as `e956a35c`. Runs passed: Build and publish GitHub Pages 51288794979, World 1 production verification 51288794938.
 - Deploys: none needed besides Pages. No change in `server/`, `src/data` or `supabase/`, and no database change.
 - The World 1 verification on the #800 note's commit `d53cfa6d` failed on tests/glow-nan-guard.test.js only: #802 had an unguarded `pow()` in src/world/campfireFx.js, fixed by #804.
+- Not checked: the live site itself (blocked from this session; the publish runs are the evidence), played by hand, phones.
+
+
+
+
+## 2026-12-23 — Every skill cast closer to how a person moves
+
+- Request: "Do the same improvement round for all the skill casts".
+- `skillPoses.js`: a cast now runs hips, chest, arm, hand and meets on its keys (`performPose`), with real rise and fall in hops. All warrior skills redrawn; Cleave, Hurl Axe, Leap, Worldsplitter, Charge, Shield Slam and Avatar of Rage have timelines of their own, with one- and two-handed versions. The other four classes: whirls are single turns that the feet step round, hops at human height, heavy blows land in front of the feet, elbows inside a shoulder's reach.
+- `player.js`: leaps and Disengage are flown and land with the feet (`land`), the eyes stay on the foe, a weapon driven into the ground lies out in front instead of swinging round, casters breathe through a held pose. `hunterSteps.js`: turns are stepped round.
+- `skillcast.js`: Hurl Axe leaves the hand as the arm comes over, 0.12 s after the press (it used to appear on the press). Damage, reach, costs, cooldowns and every other release are unchanged.
+- Measured over every class and weapon (`agent-logs/hunter-motion/casts.mjs`, before to after): planted feet slide 33 to 10 cm a cast on average, worst 760 to 77; highest hop 85 to 44 cm (Divine Ascension, which floats; the rest 20 or less); fastest turn 8.6 to 3.9 a second.
+- Verified: `npm run build` ok; `npm test` in two halves 1365 + 1237 = 2602 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; `node server/scripts/smoke.mjs` ok. New `tests/skill-human-motion.test.js`.
+- `agent-logs/hunter-motion/live-casts.mjs`, the running game on a local World 1: all five classes cast their skills with each kind of weapon (nine weapons), every joint sound, every leap lands with its blow, no page errors. The seven skills that need a foe near (Marked Prey, Venom Burst, Shadowstep, Death Mark, Chain Lightning, Stormcall, Tempest) were played outside the live game only. Pose cost while casting 0.028 to 0.035 ms per hunter per frame.
+- Looked at: strips of about 60 casts over all classes and weapon kinds. `casts-before-after.jpg` beside the tools.
+- Not checked: two real clients watching each other's casts (remote hunters play the same timelines), phones, quest progress and village by hand (code untouched; tests pass).
+- Nothing under `server/`, `src/data` or `supabase/` changed.
+- Status: committed on the branch, not merged or published.
+- After rebasing onto main (#803, #805): build ok; `npm test` in two halves 1365 + 1241 = 2606 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; smoke ok.
+
+
+## 2026-12-23 — Fury bar and empty-slot Fury are Warrior-only
+- Request: "Remove the Fury bar for Mage and Paladin too".
+- Fury is built and spent only by Warrior skills; a Mage or Paladin used it only through the bare Fury cast on an empty slot 3. So both go for them: `FURY_CLASSES` / `usesFury` in `src/data/skillSlots.js` decide the player frame's Fury bar (`Hud.updateHunter`) and the empty slot 3 cast. Mage and Paladin keep Spirit Bolt on an empty slot 1; their slot 3 reads Empty in the Talent Tree, Skill & Spell Book and skill buttons and casts nothing ("No skill equipped. Press K."). Warrior and a hunter with no class yet unchanged. The Skill Book note now lists each class's own empty-slot defaults. No save change.
+- Also: the pre-existing red campfire test (see `failures.md`) was fixed on main by #804 while this waited; main's version of `src/world/campfireFx.js` was kept and this branch's one-line guard dropped.
+- Test: `tests/skill-onboarding.test.js` (8/8; checks `usesFury` against each class's resource).
+- Verification: `npm run build` ok; `npm test` 2593/2593; `node server/scripts/smoke.mjs` ok. Browser (debug guest): Mage and Paladin frames have no Fury bar, slot 3 Empty in K and G, pressing it casts nothing with Fury at 100; Warrior keeps the bar and Fury casts (100 → 0); campfire flame added to the scene, 0 failed shader programs, no GL errors; combat smoke (move, evade, attack, death, respawn, Mira quest step) pass.
+- Deploy needs: Pages, plus World 1 (shared `src/data` changed).
+
+## 2026-12-23 — Release: woodcutting on every tree type (#805)
+
+- Merged #805 (squash c9aaab4e) into main. "Build and publish GitHub Pages" and "World 1 production verification" on c9aaab4e: success. monstergate.online `version.json` is `{"build":"c9aaab4"}`.
+- Before merging, on the branch merged with main at 8f2ee560: 2596 tests pass, 0 fail; build and server smoke ok; walk-up check passes on wild pine, willow, palm, redwood, oak and baobab. #803 (two dens) reached main just before the merge and touches none of the same files. PR checks `test-and-build` and `verify`: success.
+- Deploys: no World 1 deploy, database or edge function change needed; World 1 runs a19fae51.
+- Not checked: the live site by playing it, phones, a real graphics card, steep ground.
+
+## 2026-12-23 — Release: Fury bar and empty-slot Fury Warrior-only (#809)
+- Request: "Yes" (merge, publish and redeploy World 1).
+- Main merged into the branch twice. First: #804 had fixed the campfire shader on main, so main's `src/world/campfireFx.js` was kept and this branch's guard dropped; log conflicts kept both sides. Second (after a refused merge): release note #806, log only. One commit carried conflict markers in `failures.md` on the branch; fixed before merging (see `failures.md`). Local: `npm run build` ok, `npm test` 2597/2597. CI `test-and-build` and `verify` passed on the final head.
+- Squash-merged as `6269989`. Pages run 51293983768 and World 1 production verification 51293983671 passed.
+- World 1 Render deploy `dep-dclp2gnlk1mc73bkmjt0` (manual) built main at `cde4165` (#807, merged right after, contains this change): live, `/healthz` build `cde41658255a`. `gh-pages` `version.json` is now `{"build":"75caaa6"}` (a later release note, also containing this change).
+- No database or edge function change. Not checked: monstergate.online itself, real devices.
+
+
+## 2026-12-23 — Release: skill casts move more like a person (#810)
+
+- Request: "Yes" (merge the skill casts and publish them to monstergate.online).
+- Main (#805, #807, #809) merged into the branch first; on that head `f2d5028a`: `npm test` in two halves 1365 + 1242 = 2607 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; build and server smoke ok; CI passed.
+- Squash-merged as `acffce39`. "Build and publish GitHub Pages" 51297224640 and "World 1 production verification" 51297224689: success. monstergate.online `version.json`: `{"build":"acffce3"}`.
+- World 1 stays on `cde41658255a` (`/healthz` ok): nothing under `server/`, `src/data` or `supabase/` changed since that build. No Render deploy, database or edge function change was needed.
+- What players see: casts start in the hips and meet at the blow, warrior skills redrawn, whirls stepped round, hops at human height, leaps land with their blow, heavy blows in front of the feet. Hurl Axe leaves the hand 0.12 s after the press.
+- Not checked: casts on the live site by eye, phones, two real players watching each other cast, and the seven skills that need a foe near in a live fight.
+
+## 2026-12-23 — Release: exit gates in every den, arches in Morrowgaunt's den (#813)
+- Requests: "Check the exit gates in the older dens too", "Fix the arches in Morrowgaunt's den too", then "Merge and publish both fixes".
+- Measured in all 21 dens with an exit gate (`agent-logs/den-gates/look.mjs`). The gate hid the hunter completely on arriving in the Volcano Den, the Frozen Throne, the Budge Nest, Varkarn's, Morrowgaunt's and the Bellwarden's dens, Pirate Cove, the Sunless Court, Durnhal Deeps and the Sewers; and, on walking back out without turning the camera, in those and the Drowned Grotto, the deep mine, Blackrock Delve, Titanfold and Emberdeep. The Darksycle Den was fine. Castle Falenstine and the fishing grounds have no exit gate.
+- One rule for every den, `tendExitGate` in src/world/cave.js, in place of the five copies of #798 and #803. Two faults of those copies are gone: nothing marked the way out while the gate was not drawn (its swirl now lies on the ground there), and the gate's light went with it, which made lit materials compile again (Frozen Throne, software renderer: 334 ms and 7 programs, now 20 ms and none).
+- Morrowgaunt's trilithons were a quarter turn off, as the arches of #803 were; their colliders and lantern lights were already right. They span the passage, and one between the camera and the hunter steps aside. No other older den turns its arches that way (read through the code).
+- On the merged head `eec68ac8` (main up to `82dce673`): `npm test` 2601 pass / 0 fail, server tests 325 / 0, build ok, smoke ok, cover check clean for Morrowgaunt's den and the five dens whose own rule was taken out. PR checks `test-and-build`, `verify` and `verify-xp-persistence`: success. Main gained #810 and #815 before the merge; the World 1 verification below ran the tests on the two together.
+- Looked at: every den on arriving and on leaving, three with the camera turned to the gate, and Morrowgaunt's passage before and after (`agent-logs/den-gates/before-after.jpg`, `agent-logs/den-arches/morrowgaunt-before-after.jpg`).
+- Squash-merged as `0e6cd98e`. Runs passed: Build and publish GitHub Pages 51299112671, World 1 production verification 51299112277.
+- Deploys: none needed besides Pages. No change in `server/`, `src/data` or `supabase/`, and no database change.
 - Not checked: the live site itself (blocked from this session; the publish runs are the evidence), played by hand, phones.
 
 ## 2026-12-23 — Windward Haven: a teleport portal and a storage vault; the dashboard checks a portal's spot

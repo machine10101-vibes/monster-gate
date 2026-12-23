@@ -24,6 +24,11 @@ try {
   }, cls);
   await page.waitForFunction(() => window.__game?.started, null, { timeout: 180000 });
   await page.waitForTimeout(1500);
+  // The charter's deck is only drawn once aboard: step on as the voyage does.
+  if (SPOT.startsWith('fish_charter')) {
+    await page.evaluate(async () => { const g = window.__game; (await import('/src/world/cave.js')).enterCave(g, g.world.fishingCharter); });
+    await page.waitForTimeout(4000);
+  }
   console.log(await page.evaluate(([view, SPOT]) => {
     const g = window.__game; const p = g.player;
     document.querySelectorAll('body > *').forEach((e) => { if (e.tagName !== 'CANVAS' && !e.querySelector?.('canvas')) e.style.visibility = 'hidden'; });
@@ -32,22 +37,25 @@ try {
     console.log(JSON.stringify(g.world.fishSpots.slice(0, 14).map((x) => [x.id, x.serverId, x.kind, x.standX, x.standZ])));
     const face = Math.atan2(s.x - s.standX, s.z - s.standZ);
     p.pos.set(s.standX, g.world.heightAt(s.standX, s.standZ), s.standZ);
+    window.__spot = s;
     window.__shot = { u: 0, fish: 'trout', tool: 'fishrod' };
     g.gather.session = null;
     g.gather.update = () => {
       const q = window.__shot;
-      if (p.state !== 'gather') { p.beginGather('rod', s.standX, s.standZ, face); }
+      if (p.state !== 'gather') { p.beginGather(s.kind, s.standX, s.standZ, face); }
       p.gatherReady = true; p.stateT = 5;
       if (p.heldKind !== q.tool) p.setHeld(q.tool);
       p.gAnim = { name: q.name || 'catch', u: q.u, dip: q.dip || 0, fish: q.fish, at: [s.x, s.y, s.z] };
       if (p.haul?.hooked) g.gather.fline.haul(g.gather.tipWorld(), p.haul.hook); else g.gather.drawLine({ node: s }, s.x, s.z);
     };
     const orig = g.positionCamera.bind(g);
-    const V = { front: [0.7, 2.6], left: [-1.5, 2.2], back: [Math.PI, 2.9], right: [1.6, 2.6], play: [2.6, 6.5], far: [0.9, 4.6] };
+    const V = { front: [0.7, 2.6], left: [-1.5, 2.2], back: [Math.PI, 2.9], right: [1.6, 2.6], play: [2.6, 6.5], far: [0.9, 4.6], wide: [-1.3, 5], wide2: [1.9, 5] };
     g.positionCamera = (dt) => { orig(dt); const [a, d] = V[window.__view || view]; const y = p.pos.y;
       g.camera.position.set(p.pos.x + Math.sin(face + a) * d, y + (d > 3 ? 2.6 : 1.7), p.pos.z + Math.cos(face + a) * d); g.camera.lookAt(p.pos.x + Math.sin(face) * 0.3, y + 1.2, p.pos.z + Math.cos(face) * 0.3); g.camera.updateMatrixWorld(); };
     return { spot: s.id || s.serverId, dist: Math.hypot(s.x - s.standX, s.z - s.standZ), dy: p.pos.y - s.y, cls: g.progress.classId, item: g.items[0]?.id };
   }, [view, SPOT]));
+  await page.waitForTimeout(3000);
+  console.log('settled', JSON.stringify(await page.evaluate(() => { const g = window.__game; const p = g.player; const s = window.__spot; return { id: s.serverId, site: s.site, kind: s.kind, aboard: g.world.den === g.world.fishingCharter, at: [p.pos.x, p.pos.y, p.pos.z].map((v) => +v.toFixed(2)), water: s.y, stand: [s.standX, s.standZ], floor: g.world.heightAt(p.pos.x, p.pos.z) }; })));
   for (const row of list.split(',')) {
     const [fish, tool, v] = row.split(':');
     const shots = [];

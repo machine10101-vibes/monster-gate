@@ -5,6 +5,7 @@ import { TILE } from '../engine/materials.js';
 import { VoxelModel, hash3, jitter, mix } from '../engine/voxel.js';
 import { buildTerrainMeshes } from './terrain.js';
 import { placeRuneGate } from './runeGate.js';
+import { archLine, stepAside } from './denSight.js';
 import { bundle } from './models.js';
 import { noise, vnoise, segDist } from './volcanoDen.js';
 import { MORROW_DEN as V } from '../data/morrowgauntDen.js';
@@ -473,6 +474,7 @@ export function buildMorrowDen(world) {
   /* ------------------------------ the passage grave ------------------------------ */
   // Trilithons across the passage at intervals, their lanterns the only light between the hollows.
   const trilithon = [buildTrilithon(1), buildTrilithon(2)];
+  const archSight = [];
   let arches = 0;
   for (let k = 0; k < V.path.length - 1; k++) {
     const [ax, az] = V.path[k];
@@ -484,13 +486,17 @@ export function buildMorrowDen(world) {
       const lz = az + (bz - az) * t;
       if (V.hollows.some(([px, pz, pr]) => Math.hypot(lx - px, lz - pz) < pr + 1)) continue;
       if (lz < 62) continue;
-      const yaw = Math.atan2(bx - ax, bz - az) + Math.PI / 2;
+      // Turned with the way: the model runs along its own x, so it spans the passage with an upright on each side.
+      const along = Math.atan2(bx - ax, bz - az);
+      const nx = Math.cos(along);
+      const nz = -Math.sin(along);
       const x = OX + lx;
       const z = OZ + lz;
-      const g = add(trilithon[arches % 2], x, FLOOR - 0.1, z, yaw, 0.98);
+      const g = add(trilithon[arches % 2], x, FLOOR - 0.1, z, along, 0.98);
       g.name = 'morrowgaunt-trilithon';
-      for (const sd of [-1, 1]) world.circle(x + Math.sin(yaw) * sd * 4.4, z + Math.cos(yaw) * sd * 4.4, 0.9);
-      lights.push({ x: x + Math.sin(yaw) * 0.5, y: FLOOR + 2.2, z: z + Math.cos(yaw) * 0.5, color: C.fire });
+      archSight.push({ g, line: archLine(g) });
+      for (const sd of [-1, 1]) world.circle(x + nx * sd * 4.4, z + nz * sd * 4.4, 0.9);
+      lights.push({ x: x + nx * 0.5, y: FLOOR + 2.2, z: z + nz * 0.5, color: C.fire });
       arches++;
     }
   }
@@ -770,8 +776,11 @@ export function buildMorrowDen(world) {
       return open[lz * W + lx] === 1;
     },
     /** Drifts the corpse-lights, the fog and the dust. Called every frame while the barrow is on screen. */
-    update(dt) {
+    update(dt, at = null, game = null) {
       if (!group.visible) return;
+      // A trilithon that stands between the camera and the hunter steps aside.
+      for (const { g } of archSight) g.visible = true;
+      if (at && game?.camera) stepAside(archSight, game.camera.position, at, 3.6);
       shaftMat.uniforms.uTime.value += dt;
       fogMat.uniforms.uTime.value += dt;
       const T = worldSeconds();
