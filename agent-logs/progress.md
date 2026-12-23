@@ -6919,3 +6919,10 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Before merging, on the branch merged with main at 8f2ee560: 2596 tests pass, 0 fail; build and server smoke ok; walk-up check passes on wild pine, willow, palm, redwood, oak and baobab. #803 (two dens) reached main just before the merge and touches none of the same files. PR checks `test-and-build` and `verify`: success.
 - Deploys: no World 1 deploy, database or edge function change needed; World 1 runs a19fae51.
 - Not checked: the live site by playing it, phones, a real graphics card, steep ground.
+
+## 2026-12-23 — Release: Fury bar and empty-slot Fury Warrior-only (#809)
+- Request: "Yes" (merge, publish and redeploy World 1).
+- Main merged into the branch twice. First: #804 had fixed the campfire shader on main, so main's `src/world/campfireFx.js` was kept and this branch's guard dropped; log conflicts kept both sides. Second (after a refused merge): release note #806, log only. One commit carried conflict markers in `failures.md` on the branch; fixed before merging (see `failures.md`). Local: `npm run build` ok, `npm test` 2597/2597. CI `test-and-build` and `verify` passed on the final head.
+- Squash-merged as `6269989`. Pages run 51293983768 and World 1 production verification 51293983671 passed.
+- World 1 Render deploy `dep-dclp2gnlk1mc73bkmjt0` (manual) built main at `cde4165` (#807, merged right after, contains this change): live, `/healthz` build `cde41658255a`. `gh-pages` `version.json` is now `{"build":"75caaa6"}` (a later release note, also containing this change).
+- No database or edge function change. Not checked: monstergate.online itself, real devices.
