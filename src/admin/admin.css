@@ -764,8 +764,6 @@ tr:hover { background:rgba(231,197,106,.055); }
 .keys { padding-top:6px; border-top:1px solid rgba(64,58,74,.35); color:#8e877d; }
 .keys kbd { font:9px var(--font-px); }
 .pass-admin { max-width:none; }
-.account-access { margin:14px 0; }
-@media (min-width:981px) { .account-table { min-width:760px; } }
 @media (max-width:1100px) {
   .shell { grid-template-columns:210px minmax(0,1fr); }
   .sidebar { padding-inline:12px; }
@@ -1174,10 +1172,6 @@ select.ed-in { appearance: auto; }
 }
 
 /* Airdrop (accounts tab): accounts, their characters, items, then send. */
-.airdrop-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; padding: 12px 14px; }
-.airdrop-bar b { display: block; color: var(--rs-gold-pale); font: 12px var(--font-px); }
-.airdrop-bar small { color: var(--mg-muted); font-size: 13px; }
-.airdrop-bar .act { width: auto; flex: none; min-height: 40px; padding: 0 16px; }
 .drop .ed-body { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .drop-search { margin-bottom: 8px; }
 .drop-accts { max-height: 46vh; overflow-y: auto; display: grid; gap: 2px; }
@@ -1741,4 +1735,62 @@ html.ledger body[data-tab="ledger"] #windows, html.ledger .tools.no-filters { di
   .instances-root .in-table tr.bal-rec-row { grid-template-columns:repeat(6,minmax(0,1fr)); }
   .instances-root .in-table td[data-stat] { grid-column:span 2; }
   .instances-root .in-table td:nth-last-child(-n+2) { grid-column:span 3; }
+}
+
+/* Browsing records */
+.record-pager, .record-meta { display:flex; align-items:center; flex-wrap:wrap; gap:8px; color:var(--mg-muted); font-size:13px; }
+.record-pager { justify-content:center; font-variant-numeric:tabular-nums; }
+.record-pager .mini { min-height:36px; }
+.record-pager .mini:disabled { opacity:.5; cursor:default; }
+.list-bar .act { width:auto; margin:0; min-height:36px; }
+.list-bar:focus { outline:none; }
+.record-link { display:block; max-width:100%; text-align:left; border:0; padding:0; background:none; font:600 14px var(--font-body); color:var(--mg-gold-title); overflow-wrap:anywhere; }
+.record-link:hover { text-decoration:underline; }
+html.ledger .account-table th { font-size:13px; font-weight:600; color:var(--mg-muted); }
+html.ledger .hunters tr[data-player] td { overflow-wrap:anywhere; }
+html.ledger .hunters tr[data-player].on { background:rgba(231,197,106,.09); }
+.pass-tag { display:inline-block; color:var(--mg-muted); font-weight:600; }
+.pass-tag.paid, .pass-tag.free, .pass-tag.active { color:#9ed8af; }
+.pass-tag.soon, .drawer header [role="status"] { color:#ffc578; }
+#drawer:empty { display:none; }
+#drawer { min-width:0; align-self:start; position:sticky; top:12px; }
+html.ledger #drawer .drawer { max-height:calc(100dvh - 24px); overflow:auto; padding:0 15px 16px; overscroll-behavior:contain; background-color:#15121b; }
+#drawer .drawer > header { position:sticky; top:0; z-index:2; background:#15121b; align-items:center; padding:12px 0; border-bottom:1px solid var(--mg-line); }
+#drawer header small { display:block; margin-top:4px; }
+#drawer .icon { flex:none; width:40px; min-height:40px; font-size:19px; }
+.record-meta { justify-content:space-between; min-height:36px; }
+.record-meta small { font-size:12px; }
+#drawer .char-tabs { flex-wrap:wrap; margin:6px 0; }
+#drawer .char-tab { min-height:36px; font:14px var(--font-body); overflow-wrap:anywhere; max-width:100%; }
+#drawer .account-access { margin:8px 0; border-block:1px solid var(--mg-line); }
+.account-access summary { cursor:pointer; color:var(--mg-gold-title); padding:10px 0; font-size:14px; }
+#drawer .facts { font-size:14px; }
+#drawer .facts dt { color:var(--mg-muted); }
+@media (min-width:761px) {
+  #stage[data-page="hunters"] th, #stage[data-page="accounts"] th { position:sticky; top:0; background:#18151f; z-index:1; }
+  .hunters tr[data-player] td, #stage[data-page="hunters"] th { padding:10px 8px; }
+  .account-table td:first-child { width:48%; }
+}
+@media (max-width:1200px) {
+  html.ledger .board.open { grid-template-columns:minmax(0,1fr); }
+  html.ledger:has(#drawer[aria-modal]), html.ledger body:has(#drawer[aria-modal]) { overflow:hidden; }
+  #drawer:not(:empty) { position:fixed; align-self:stretch; inset:0; z-index:35; display:grid; align-items:end; justify-items:center; background:rgba(5,3,9,.7); }
+  html.ledger #drawer .drawer { width:min(100%,540px); max-height:90dvh; padding-bottom:calc(16px + var(--safe-b)); border-radius:14px 14px 0 0; }
+}
+@media (max-width:760px) {
+  .list-bar { gap:6px 8px; }
+  .record-pager { width:100%; justify-content:space-between; }
+  .list-bar .record-pager { width:auto; margin-left:auto; gap:5px; }
+  .list-bar > em { flex:1 0 auto; }
+  .list-bar .record-pager span { display:none; }
+  .list-bar [data-access-pick] { flex:1 1 146px; min-width:146px; padding-inline-start:6px; }
+  .list-bar [data-airdrop] { padding-inline:6px; }
+  .list-bar:has([data-access-pick]) .pick-label span { display:none; }
+  .list-bar:has([data-access-pick]) [data-limit-pick] { width:65px; padding-inline-start:7px; }
+  html.ledger .tools .note:empty { display:none; }
+  .list-bar .mini { min-height:40px; }
+  .list-bar select.pick { min-width:0; max-width:100%; }
+  html.ledger .hunters.account-table tr { grid-template-columns:2fr 3fr; }
+  html.ledger .hunters tr[data-player] { padding:10px; gap:8px; }
+  html.ledger .hunters tr[data-player] td:first-child small { margin-top:3px; }
 }

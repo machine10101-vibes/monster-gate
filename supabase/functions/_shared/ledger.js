@@ -293,6 +293,10 @@ function pickLead(characters) {
   return lead;
 }
 
+function hasDate(row, key) {
+  return Object.hasOwn(row, key) && (row[key] === null || stamp(row[key]) > 0);
+}
+
 function playerFrom(row, kind) {
   const progress = row?.facts && typeof row.facts === 'object' ? row.facts : row?.progress;
   const { characters, retired } = rosterFrom(progress);
@@ -317,6 +321,10 @@ function playerFrom(row, kind) {
     name: lead?.name || (email || shortAddress(address) || 'Hunter'),
     email,
     address,
+    walletKnown: kind === 'wallet' || Object.hasOwn(row, 'klever_address'),
+    passKnown: hasDate(row, 'membership_expires_at'),
+    paidKnown: hasDate(row, 'paid_expires_at'),
+    trialKnown: hasDate(row, 'trial_pass_expires_at'),
     walletAddress: kind === 'account' ? String(row.klever_address || '') : address,
     membershipExpiresAt: kind === 'account' ? stamp(row.membership_expires_at) : 0,
     paidExpiresAt: kind === 'account' ? stamp(row.paid_expires_at) : 0,
@@ -514,37 +522,63 @@ function median(values) {
   return Math.round((sorted[mid - 1] + sorted[mid]) / 2);
 }
 
+// Keep the displayed and sorted character in sync with the search. Gold and kills stay account totals.
+function matchHunter(player, query, q) {
+  const { classId, creature, band, pathId, realm } = query;
+  const scoped = classId || creature || band || pathId || realm;
+  if (!q && !scoped) return player;
+  const eligible = scoped ? player.roster.filter(c =>
+    (!classId || (c.classId || 'unsworn') === classId) &&
+    (!creature || c.slain.some(row => row.id === creature)) &&
+    (!band || c.band === band) && (!pathId || c.pathId === pathId) && (!realm || c.realm === realm)
+  ) : player.roster;
+  if (scoped && !eligible.length) return null;
+  const named = q ? eligible.filter(c => c.name.toLowerCase().includes(q)) : [];
+  if (q && !named.length && ![player.email, player.address, player.walletAddress, player.userId, player.sub, !player.roster.length && player.name]
+    .some(value => value && value.toLowerCase().includes(q))) return null;
+  const lead = named.find(c => c.name.toLowerCase() === q) || pickLead(named.length ? named : eligible);
+  if (!lead) return player;
+  const { name, className, classId: id, color, pathName, pathId: path, level, rankLetter, realm: location } = lead;
+  return { ...player, name, className, classId: id, color, pathName, pathId: path, level, rankLetter, realm: location,
+    matchIndex: player.roster.indexOf(lead) };
+}
+
+export function accountAccess(player, now) {
+  if (!player.passKnown) return 'unknown';
+  if (player.membershipExpiresAt <= now) return player.membershipExpiresAt ? 'expired' : 'inactive';
+  if (player.paidKnown && player.paidExpiresAt > now) return 'paid';
+  return player.paidKnown ? 'free' : 'active';
+}
+
+export function endsSoon(player, now) {
+  return player.passKnown && player.membershipExpiresAt > now && player.membershipExpiresAt <= now + 7 * 86400000;
+}
+
+function matchesAccount(player, filter, now) {
+  if (player.kind !== 'account') return false;
+  if (!filter) return true;
+  if (filter === 'linked') return !!player.walletAddress;
+  if (filter === 'unlinked') return player.walletKnown && !player.walletAddress;
+  if (filter === 'soon') return endsSoon(player, now);
+  if (filter === 'active') return player.passKnown && player.membershipExpiresAt > now;
+  const access = accountAccess(player, now);
+  return access === filter || (filter === 'inactive' && access === 'expired');
+}
+
 export function filterPlayers(players, query = {}) {
   const q = String(query.query || '').trim().toLowerCase();
   const windowMs = WINDOWS.find((item) => item.id === query.window)?.ms || 0;
   const now = query.now || Date.now();
-  const classId = query.classId || '';
-  const creature = query.creature || '';
-  const band = query.band || '';
-  const pathId = query.pathId || '';
-  const realm = query.realm || '';
-  const bucket = query.bucket || '';
-  return (players || []).filter((player) => {
+  const rows = (players || []).filter(player => {
+    if (query.tab === 'accounts' && !matchesAccount(player, query.access, now)) return false;
     if (Number.isFinite(query.recordDay)) {
       const stamp = query.dayField === 'created' ? player.createdAt : player.updatedAt;
       if (!(stamp > 0 && stamp <= now) || dayKey(stamp) !== query.recordDay) return false;
     }
     if (windowMs && (!player.updatedAt || player.updatedAt > now || player.updatedAt < now - windowMs)) return false;
-    // One character must satisfy every character filter. Amounts remain account totals.
-    if ((classId || creature || band || pathId || realm) && !player.roster.some(character =>
-      (!classId || (character.classId || 'unsworn') === classId) &&
-      (!creature || character.slain.some(row => row.id === creature)) &&
-      (!band || character.band === band) &&
-      (!pathId || character.pathId === pathId) &&
-      (!realm || character.realm === realm)
-    )) return false;
-    if (bucket && goldBucket(player.gold) !== bucket) return false;
-    if (!q) return true;
-    const hay = [player.name, player.email, player.address, player.walletAddress, player.userId, player.sub, ...player.roster.map((character) => character.name)]
-      .join('\n')
-      .toLowerCase();
-    return hay.includes(q);
+    return !query.bucket || goldBucket(player.gold) === query.bucket;
   });
+  return rows.map(player => matchHunter(player, query, q)).filter(Boolean);
 }
 
 const SORTERS = {
