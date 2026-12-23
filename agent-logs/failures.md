@@ -2850,6 +2850,16 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Iteration 4, two-client check, new hit-effect step: `ReferenceError: both is not defined`. Root cause: I used a name from an older check script that this one never declared. Outcome: declared; the step passes.
 - Reflection (latest entries): three sessions today each added rare gear and each had to re-point "the newest reward migration" in other dens' tests. Proposal, not applied: have those tests find the newest `*_world_reward_*.sql` by sorting the folder instead of naming it. It changes a test helper, not a rule; left for the owner to decide.
 
+### 2026-12-23 — Den art pass (Aerie, Fen, Last Sheaf), integration
+- Timestamp: 2026-12-23 UTC. Task: visual pass on the Thunderhold Aerie, the Drowned Fen and the Last Sheaf. Iteration 1 (integration of three worker branches).
+- Attempted: merged the Fen and Aerie branches and ran `npm test`.
+- Exact error: `not ok 894 - every GLSL pow() base is guarded against negative values` — `src/world/skyrendDen.js:991: pow((up - 0.03) / 0.11, ...)`.
+- Root cause: the Aerie's new storm-sky shader squared a signed value with `pow(x, 2.0)`; the worker ran only the den's own tests, not the full suite, so the repo-wide shader guard never ran.
+- Retry reason: replace with a plain multiply (`bandAt * bandAt`), same result, no negative base.
+- Outcome: fixed; full suite passes.
+- Iteration 2. Attempted: ported the Fen's "exit gate steps aside when the camera is behind it" to the Aerie and the Last Sheaf. Exact error: `not ok - the arches over the way down fade when the hunter walks under them` (grimthresh-den) and `not ok - the gate stands on the open down…` (skyrend-den). Root cause: both tests pin the exact text `update(dt, at = null) {`; the port added a `game` parameter. Retry reason: the pinned behaviour (arches fade) is unchanged, so the patterns now accept the new signature. Outcome: pass.
+- The three workers' own failures and retries are in agent-logs/aerie-art.md, agent-logs/fen-art.md and agent-logs/sheaf-art.md.
+- Proposed improvement (needs owner approval, not applied): when art work is split across workers, each worker's brief should require the full `npm test`, not only the tests that name its files. Verify by planting an unguarded `pow()` in a den shader and checking the worker's report catches it.
 ### 2026-12-22 — Limb joints: test process killed for memory
 - Task: wrists and ankles for all monsters. Iteration 1. Attempted approach: cut meshes and move the free hand's props to the new wrist. Exact error: `signal: 'SIGKILL'` in tests/orc-warband.test.js, peak 13635 MB against 183 MB before. Root cause: the test compared `parts.orb.parent` with the elbow; the orb now hangs from the wrist, and node's assert ran out of memory printing the two scene trees. Retry reason: test expectation updated to the wrist. Outcome: passed.
 - Same task: `tests/ice-den.test.js` pinned `parts.elbowR.add(grip)`; the axe now hangs from the wrist, pin updated. Outcome: passed.
@@ -2879,6 +2889,19 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Iteration 4, new tests: `over still feet` found a real fault, standing hunters shuffled 3 cm with each breath; threshold raised. `the feet are at most 66 cm apart between the two screens` was my test: it did not announce each swing as the world does. Outcome: both pass.
 - Iteration 5, live check: `Cannot read properties of undefined (reading 'lengthSq')` in tryRoll. Root cause: my script called it without a direction. Outcome: script fixed, all pass.
 
+### 2026-12-23 — Den art pass, round 2 (Aerie, Fen, Last Sheaf), integration
+- Timestamp: 2026-12-23 UTC. Task: second visual pass on the three dens. Iteration 1 (review of the merged branches before the final checks).
+- Attempted: merged the three round 2 branches; every worker's full `npm test` passed. Compared the dens with `origin/main` cell by cell (agent-logs/den-cover/cover.mjs, written for this).
+- Exact result: `skyrendDen coverLost 1421`, `quagmawDen coverLost 2519` of about 55,000 traced shots: open ground a level shot could not reach before could now be reached.
+- Root cause: shots die on `world.heightAt` (src/main.js, 0.9 over the shot), so the height of a cell nobody can walk on is gameplay. The Aerie drew its spire footings, niches and benches low and gave the game the drawn height; the Fen drew the first two ledges of its banks low (that part since round 1). No test reads those heights, so nothing failed. The brief listed colliders, walkable floor and spawns as fixed, but not wall heights.
+- Retry reason: keep the drawing, and tell the game the height of the wall or spire that stands there (`coverH` in both dens, as the Fen worker already did for its pillars).
+- Iteration 2: Aerie still `coverLost 285`, shots along the broken lip of the fallen edges. Fixed by letting the lip count as the wall it replaced. Outcome: all three dens `same ground, same colliders, same cover`.
+- Also: the first version of the check took 100 seconds and hit its own time limit, because it opened the admin page to load modules. It now uses an empty page and takes 5 seconds a den.
+- Iteration 3 (in-game pictures of the merged branch): a vault rib filled half the screen on the Fen's west bank, and a beam lay across the hunter on the Last Sheaf's way. Fixed the rib by hiding it while it stands between the camera and the hunter. The same rule did not move the beam: it assumed arches 6.5 high, and the granary frames are 9 high.
+- Iteration 4: `archLine` in src/world/denSight.js takes an arch's height and width from its own meshes. That showed the real cause: the arches were turned a quarter too far, so they ran along the way with a leg in the middle of the path, while their colliders stood at the sides. It is the same on `origin/main` in all three dens. Fixed by dropping the extra quarter turn; pinned by tests/den-sight.test.js. Outcome: hunter clear in every Last Sheaf view of the way, day and night; entry arches of the Aerie and the Fen span the path.
+- Also: three software-rendered browsers beside a full test run overloaded the four cores, and all three picture runs hit their time limits with nothing saved. Run one after another they finished in about five minutes.
+- The workers' own failures and retries are in the Round 2 sections of agent-logs/aerie-art.md, fen-art.md and sheaf-art.md.
+- Proposed improvement (needs owner approval, not applied): add to AGENTS.md "closed-cell heights in a den are cover; run `node agent-logs/den-cover/cover.mjs origin/main` after changing a den's terrain". Verify by lowering a spire's footing and seeing the check fail.
 ## 2026-12-23 — Fishing catch by hand, iteration 1
 - Approach: hold a net up at the end of its sweep and start the landing when the session phase is `work`.
 - Exact error: `tests/fishing-catch.test.js` "net: every haul is asked for and landed whole": `1 landed of 7 asked`.
