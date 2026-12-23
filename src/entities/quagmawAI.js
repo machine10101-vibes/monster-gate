@@ -946,8 +946,8 @@ export function animate(m, dt, ctx) {
   }
   if (wind) {
     const pulse = 0.05 + Math.sin(bt * 22) * 0.025 + wk * 0.05;
-    if (enraged) m.model.mat.emissive.setRGB(pulse, pulse * 0.4, pulse * 0.1);
-    else m.model.mat.emissive.setRGB(pulse * 0.3, pulse, pulse * 0.6);
+    if (enraged) m.model.mat.emissive.setRGB(pulse * 0.45, pulse * 0.18, pulse * 0.05);
+    else m.model.mat.emissive.setRGB(pulse * 0.12, pulse * 0.4, pulse * 0.24);
   }
   // The fen's water itself catches the fire's light.
   safe(() => g?.world?.quagmawDen?.setRage?.(enraged ? 0.6 + Math.sin(t * 3) * 0.2 : 0));

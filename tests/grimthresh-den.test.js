@@ -225,7 +225,7 @@ test('the gate stands in the burned tithe barn in Hollin Fields and the jump is 
 
 test('the arches over the way down fade when the hunter walks under them', () => {
   const den = src('../src/world/grimthreshDen.js');
-  assert.match(den, /update\(dt, at = null\) \{\n {6}if \(!group\.visible\) return;\n {6}if \(at\) for \(const a of archGroups\) a\.visible = Math\.hypot\(a\.position\.x - at\.x, a\.position\.z - at\.z\) > 9;/);
+  assert.match(den, /update\(dt, at = null, game = null\) \{\n {6}if \(!group\.visible\) return;\n[^]*? {6}if \(at\) for \(const a of archGroups\) a\.visible = Math\.hypot\(a\.position\.x - at\.x, a\.position\.z - at\.z\) > 9;/);
 });
 
 test('Grimthresh and the Strawlings drop what the Wickerheart gear is made of', () => {

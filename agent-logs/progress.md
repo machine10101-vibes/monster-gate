@@ -6720,6 +6720,18 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Not checked: the swing and bow-draw animations with the new weapons by eye (the trail positions come from the models' measurements and a test); each hit effect's look beyond one small picture; a mage's robe hem under the Regalia's chest; the character-select camp; real devices; drops on the live server.
 - Publish needs: Pages, a World 1 Render deploy (`src/data` and `server/persistence/rewardGear.js` changed), and the database migration applied to Supabase (applied as `20261222145749_world_reward_court_delve_gear.sql`, see the release entry). Until the migration is applied a dropped piece cannot be paid into a hunter's record on the live database, so the migration must go first.
 
+## 2026-12-23 — Visual pass: the Thunderhold Aerie, the Drowned Fen and the Last Sheaf
+
+- Request: "make graphics and visual improvements of the following instances and their monsters as well as the instances themselves": the Thunderhold Aerie, the Drowned Fen, the Last Sheaf.
+- Done by three parallel workers (one den each, own worktree), merged here. Details, numbers and every worker failure: agent-logs/aerie-art.md, agent-logs/fen-art.md, agent-logs/sheaf-art.md; before/after pictures in agent-logs/aerie-art/, fen-art/, sheaf-art/.
+- Aerie: Skyrend re-plumed (banded flight feathers, coverts, barred white breast, falcon head with hooked two-tone beak, copper crest and quills, clawed feet); Stormfledglings with masks, bibs and copper pin feathers; den in cream chalk with flint courses, a rebuilt woven nest with eggs, the arena's cliff fallen away east and west onto the storm sky, strike marks. Skyrend 125,316 → 135,852 tris; fledgling 11,848 → 12,744; den 641,339 → 692,739 tris, 235 → 185 meshes.
+- Fen: own green haze and top light (`sky.denMood`, a small hook in src/world/sky.js; other dens unaffected), pixel bog water with shallows and deeps, two mist layers, stepped peat banks, worn boardwalk with lantern stakes, drowned trees, foxfire, reeds, floating lanterns round the mire; Bogling with newt stripe and lit eyes; Quagmaw with scale rows, pale belly and three distinct heads (gator, toad, eel); windup glow reduced so models keep their colour. Bogling 7,880 → 8,276; Quagmaw 125,764 → 133,200; den 1,760,375 → 1,201,941 tris, 481 → 212 meshes.
+- Last Sheaf: painted floor (trodden earth, oak threshing floors, boarded hall with sun-wheel), warm lantern pools, basalt walls lined with planks and charred posts, bales, carts, sacks, tool racks, gourd lanterns; Grimthresh in a slate-blue greatcoat with thatch mantle, bound-straw limbs and a tall hat; Strawlings in red coats with button eyes. Grimthresh 147,480 → 158,160; Strawling 6,584 → 8,798; den 1,154,413 → 931,367 tris, 324 → 198 meshes.
+- Lead changes on top: shader `pow()` guard fix in the Aerie sky; the exit gate in the Aerie and the Last Sheaf now steps aside when the camera is behind it on arrival (as the Fen worker did for the Fen), with two test patterns widened for the new `update` signature.
+- Visual only: no change to stats, skills, hit shapes, drops, den floor plans, colliders, spawns, src/data or server/. Fen and Sheaf workers verified floor plan and colliders identical to before; Aerie walkable-cell count unchanged (4540). In the Aerie, non-walkable cells east and west of the arena are now low or a drop; boss marks that land outside the floor draw there as they previously drew on the wall top.
+- Checks on the merged branch: `npm test` 2542 pass / 0 fail; server tests 325 pass / 0 fail; `npm run build` ok; `node server/scripts/smoke.mjs` ok; each den entered in a browser (guest hunt, software rendering) with no page errors, pictures looked at.
+- Not checked: a real fight played by hand in any of the three dens; frame rate on a phone or any real GPU (counts only; the Fen's water and mist and the Sheaf's halos add see-through layers); two live players side by side; bestiary/catalog pictures of the six monsters at full size; death poses by eye.
+- Status: pushed to the branch; not merged or published.
 ## 2026-12-23 — Release: rare drops for the Sunless Court and the Blackrock Delve (#782)
 - Request: "Merge and publish and add release note".
 - Database first: `world_reward_court_delve_gear` applied to Supabase through the MCP tool. `list_migrations` recorded it as `20261222145749`; the repo file was renamed to that version and the four tests that read it by name updated, in the same pull request. Checked after applying: one migration row, `grant_world_reward` names the 30 new ids and the giant gear, and only `service_role` may call it.
@@ -6786,6 +6798,18 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - What players see: planted feet hold and step one at a time, blows run from the hips to the wrist, eyes stay on the target, heavy finishers land on the ground in front, no whirls or giant leaps on ordinary cuts.
 - Not checked: fights on the live site by eye, phones, most skill casts by eye.
 
+## 2026-12-23 — Visual pass, round 2: the Thunderhold Aerie, the Drowned Fen and the Last Sheaf
+
+- Request: "Do another round of improvements". Three parallel workers again, one den each, aimed at the weak spots of round 1 as seen from the game's own camera. Details: the "Round 2" sections of agent-logs/aerie-art.md, fen-art.md and sheaf-art.md; pictures `r2-before-*` / `r2-after-*` in each art folder.
+- Aerie: stepped chalk cliffs with ledges, turf and nests in place of flat walls; painted slab floor with puddles and a worn fight ring; cold storm light at every hour, far lightning, 16 braziers; sea stacks, an arch and a cloud sea past the fallen edges; markings on Skyrend's back, tail and wing tips; a rebuilt gate cairn. Skyrend 135,852 → 136,980 tris; fledgling 12,744 → 12,784; den 692,739 → 808,289 tris, 185 → 190 meshes.
+- Fen: a lit, living water surface with lily rafts, ripples and sunken bones; root-bound mud banks with moss in place of grey stone; a calm landing with a peat cutting and a shrine; pale wet rim on Quagmaw. Quagmaw 133,200 → 134,296; Bogling 8,276 unchanged; den 1,201,941 → 1,409,509 tris, 212 → 222 meshes.
+- Last Sheaf: wall tops dressed as a barn loft, warm lantern light at every hour, a lit sun-wheel, altar and gallery behind the boss, a standing tithe barn outside, Grimthresh's hat tipped back so his face shows from the follow camera. Grimthresh 158,160 → 159,834; Strawling 8,798 → 8,856; den 931,367 → 752,057 tris, 198 → 202 meshes.
+- Lead changes on top: the Aerie's spires, niches and benches and the Fen's banks stop shots again as on main (`coverH`), two tests that pin it, and `agent-logs/den-cover/` which compares ground, colliders and cover of all three dens with any revision. Merged main (#782 to #792) and looked at these models with main's new wrist and ankle joints: clean; the Bogling's heel-down feet at rest are the same on main.
+- Also fixed on top: the arches over the ways of all three dens stood lengthwise along the path with a post in the middle of it (an older bug, on main too), while their colliders are at the sides; they now span the way. And `src/world/denSight.js`: an arch, a vault rib of the Fen or a crow perch steps aside while it stands between the follow camera and the hunter. The same lengthwise arches are in `sobekarDen.js` and `velthraDen.js`; left alone, outside this request.
+- Visual only: no change to stats, skills, drops, spawns, src/data or server/. `node agent-logs/den-cover/cover.mjs origin/main <den>`: same ground, same colliders, same cover, all three dens.
+- Verification on the merged branch (main up to #792) with every change above: `npm test` 2561 pass / 0 fail, plus the 2 tests of tests/den-sight.test.js written while that ran; `cd server && npm test` 325 / 0; `npm run build` ok; `node server/scripts/smoke.mjs` ok; cover check clean for all three dens. In-game pictures of all three dens looked at from the follow camera, day and night for the Last Sheaf.
+- Not checked: a real fight played by hand, frame rate on a phone or a real graphics card, low quality on a phone, two live players side by side.
+- Status: committed and pushed on `claude/den-visuals-17979877973617`. Not merged, not published; waiting for the owner. Main has since gained #794, to be merged in and re-checked first. Client only, so no World 1 or edge function deploy is needed.
 ## 2026-12-23 — Fishing: the catch is lifted, held up and put in a bag at the side
 - Request: smoother fishing, and when a fish is caught the hunter pulls it up, raises it in the hand and places it in the bag at their side.
 - New `src/systems/catchHaul.js`: a 2.8 s landing. The fish swings out of the water on a tight line (or up in the net or pot), dripping; the free hand takes it, holds it up while the hunter looks at it, then lowers it into a woven creel on a strap at the hip, whose lid opens and shuts. All 17 catches have their own hold. With a full bag it is let drop instead.
@@ -6814,6 +6838,38 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Deploys: no World 1 deploy, database or edge function change needed. The server uses only `cleanAct` from the changed files, and that is unchanged; World 1 runs bc6cbeaf with no difference to main in `server/`, `src/data` or `supabase/`.
 - Not checked: the live site by playing it, phones, a real graphics card, tree types other than birch, oak and maple by eye.
 
+## 2026-12-23 — Release: the fishing catch by hand (#793)
+- Request: "Merge and publish".
+- Main gained the woodcutting swing (#794) while CI ran. Conflicts in `player.js`, `gather.js` and the two logs were separate additions side by side; all kept. On the merged head `4a68787a`: build ok, `npm test` 2565 pass, 0 fail, smoke ok, quest check exit 0, the two-hunter runs for fishing (rod) and for woodcutting both "ALL PASS". CI `verify` and `test-and-build` passed.
+- Squash-merged as `3624caef`. Runs passed: Build and publish GitHub Pages 51278785846, World 1 production verification 51278785864.
+- World 1 deployed: Render `dep-dclns8bl550s73bc4t10`, live 07:56 UTC, `/healthz` build `a19fae51587a` (main with #793, #794 and the note #795). No database or edge function change.
+- The new fish models (`9887a5fc`, pushed to main separately) went live on top; the 26 fishing and shared-view tests pass with them and a salmon was looked at in the hand.
+- Not checked: fishing on the live site, phones, the charter boat and ice holes by eye.
+
+## 2026-12-23 — Release: den visuals, the Thunderhold Aerie, the Drowned Fen and the Last Sheaf (#798)
+- Request: "Merge and publish". Both rounds of the visual pass on the three dens and their monsters, the arches that now span the way, and `src/world/denSight.js`. Details are in the two "Visual pass" entries above.
+- Main had gained #793, #794 and the new fish models; merged in with no conflicts and nothing in common with the dens. On the merged head `90f136f7`: `npm test` 2586 pass / 0 fail, server tests 325 / 0, build ok, smoke ok, cover check clean for all three dens. PR checks `test-and-build` and `verify`: success.
+- Squash-merged as `7483ae50`. "Build and publish GitHub Pages" and "World 1 production verification" on it: success.
+- Deploys: none needed besides Pages. No change in `server/`, `src/data` or `supabase/`, and no database change.
+- Not checked: the live site itself (blocked from this session; the publish run is the evidence), a full fight played by hand, frame rate on a phone, two live players side by side. The Aerie and the Fen draw about 17% more triangles than after round 1, so those two are the ones to try on a phone.
+- Follow-up asked for by the owner: the same arch fix in Sobekar's and Velthra's dens, on its own branch.
+## 2026-12-23 — The inventory updates while it is open
+- Request: "The hunters inventory should automatically update even if they have the inventory window open", for example when a fish finishes cooking.
+- Cause: the bag was drawn when it opened and after a click in it, never when its contents changed. Cooking, fishing, mining and chopping set a `bagDirty` flag that nothing read; the flag is gone.
+- Now `src/ui/liveBag.js` compares what the hunter carries four times a second and redraws an open window only when it changed. The Inventory window and the Storage Crate (its Carried side and the box) use it. It covers anything that changes the bag: cooked, caught, mined and chopped goods, parts, gear, gold, potions.
+- What the player was doing is kept: the tab, sort menu, search text, scroll and hover card stay; an open item menu stays, with its count and drop amount following the stack, and closes when the last of that item is gone; a press or a drag is finished before the redraw.
+- Verified: `npm run build`; client, server and smoke checks as listed in the pull request; five new tests (`tests/live-bag.test.js`); a hunter on a local World 1 cooking with the window open (`agent-logs/live-inventory/check.mjs`): the raw fish goes and the cooked one appears with the window untouched, and each of the points above.
+- Not checked: real devices, touch by hand. The Forge, Smithy, Fletching and Character windows still redraw on their own actions only.
+- Not merged or published. To release: the site only; no World 1, database or edge function change.
+## 2026-12-23 — Release: the inventory updates while it is open (#796)
+- Request: "Yes merge and publish and add release note".
+- What players see: a fish that finishes cooking shows in an open inventory at once, and so does anything else that is caught, mined, chopped, looted or spent. The Storage Crate follows the same way. The tab, sorting, search, scroll and an open item menu stay as they were.
+- Main was merged in three more times (fishing visuals, #798, #799); only the logs conflicted, both sides kept.
+- Checked before merging: with the fishing visuals in, client tests 2246/2246, server tests 325/325, `npm run build` ok, `node server/scripts/smoke.mjs` ok. With #798 in (`a1e7b32a`), CI `test-and-build` and `verify` passed. The merged head `e3c83015` differs from that one by `agent-logs/progress.md` only, so CI was not waited for again.
+- The browser check on a local World 1 (`agent-logs/live-inventory/check.mjs`) passed on `e87a6d9e`; it was not repeated after the last three merges, which did not touch the inventory.
+- Squash-merged as `2445b98a`. Runs passed: Build and publish GitHub Pages 51283649398, World 1 production verification 51283649385. monstergate.online `version.json`: `{"build":"2445b98"}`.
+- World 1 not deployed: nothing it imports changed since its running build `a19fae51587a`. One player was online. No database or edge function change.
+- Not checked: cooking on the live site, real devices. The Forge, Smithy, Fletching and Character windows still redraw on their own actions only.
 ## 2026-12-23 — Woodcutting checked on every wild tree type
 
 - Branch `claude/confident-gates-ox402l`. The owner asked to check the chop on pines, willows and the other trees.

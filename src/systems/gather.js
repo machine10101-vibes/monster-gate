@@ -1,7 +1,8 @@
 import { METALS, hatchetPower, pickaxePower } from '../data/metals.js';
 import * as THREE from 'three';
 import { FISH, GOODS, LEVEL_SKILLS, ROCKS, TREES, TREE_RARES, burnChance, burnXp, burntGoodId, chopChance, cookLevel, chopSwingTime, cookTime, fishChance, fishTickTime, isFishGood, lightChance, lightTime, mineChance, mineSwingTime, oreStrikeSucceeds, pickFish, treeByLog } from '../data/gathering.js';
-import { buildCampfire, goodsVoxels, poseFishingCatch } from '../world/gatherModels.js';
+import { animateCampfire, campfireFlame } from '../world/campfireFx.js';
+import { buildHunterFire, goodsVoxels, poseFishingCatch } from '../world/gatherModels.js';
 import { meshFrom } from '../entities/humanoid.js';
 import { toonMaterial } from '../engine/materials.js';
 import { WATER_Y, ZONE } from '../world/terrain.js';
@@ -594,7 +595,6 @@ export class Gathering {
     n.respawnT = rock.respawn || ROCKS[n.home]?.respawn || 12;
     n.full.visible = false;
     n.dead.visible = true;
-    g.bagDirty = true;
     this.cancel();
   }
 
@@ -665,7 +665,6 @@ export class Gathering {
     n.full.visible = false;
     n.full.rotation.z = 0;
     n.dead.visible = true;
-    g.bagDirty = true;
     this.cancel();
   }
 
@@ -797,7 +796,6 @@ export class Gathering {
     g.mmo?.lightFire?.({ x: fire.x, y: fire.y, z: fire.z, tree: s.tree.id, rot: fire.root.rotation.y });
     g.hud.toast('The fire catches.', 1600);
     gatherSound(g.audio, 'lit');
-    g.bagDirty = true;
     this.stepOffFire(n.x, n.z);
     this.cancel();
   }
@@ -824,16 +822,16 @@ export class Gathering {
    */
   spawnFire(x, y, z, tree, opts = {}) {
     const g = this.game;
-    const built = buildCampfire(tree.id);
+    const built = buildHunterFire(tree.id);
     const logs = this.fireGroup(built.logs);
-    const flame = this.fireGroup(built.flame);
+    const flame = campfireFlame();
     const root = new THREE.Group();
     root.add(logs, flame);
     root.position.set(x, y, z);
     root.rotation.y = Number.isFinite(opts.rot) ? opts.rot : Math.random() * Math.PI * 2;
     g.scene.add(root);
     const light = new THREE.PointLight(0xff7a22, 2.2, 8, 1.8);
-    light.position.set(x, y + 0.9, z);
+    light.position.set(x, y + 0.62, z);
     g.scene.add(light);
     const age = Math.max(0, Number(opts.age) || 0);
     // The flare of the fire catching, unless it was lit well before this hunter saw it.
@@ -845,6 +843,7 @@ export class Gathering {
       mine: !!opts.mine,
       serverId: opts.serverId || null,
     };
+    animateCampfire(fire, worldSeconds());
     this.fires.push(fire);
     return fire;
   }
@@ -856,6 +855,9 @@ export class Gathering {
     if (smoke) g.fx.burst(f.x, f.y + 0.3, f.z, [0x6a6a6a, 0x3a3a3a, 0xffe0b0], 10, 1.6, 0.08, 0.7, 1, 1.2);
     g.scene.remove(f.root);
     g.scene.remove(f.light);
+    // Fuel and wisp geometry belong to this fire. World materials are shared.
+    f.root.traverse((obj) => obj.geometry?.dispose());
+    f.flame.material.dispose();
     this.fires.splice(i, 1);
   }
 
@@ -910,14 +912,12 @@ export class Gathering {
       f.t += dt;
       f.life -= dt;
       // The flicker and the embers go by World 1's clock and the fire's spot: the same fire burns the same everywhere.
-      const ft = (worldSeconds() % 3600) + f.x * 1.3 + f.z * 0.7;
-      const flick = 0.86 + Math.sin(ft * 17) * 0.08 + Math.sin(ft * 9.3) * 0.06;
-      f.flame.scale.set(1, flick, 1);
-      f.flame.position.y = (flick - 1) * 0.15;
-      f.light.intensity = 1.5 + Math.sin(ft * 13) * 0.45 + Math.sin(ft * 23) * 0.2;
-      if (g.started) {
-        for (const { R } of clockEvents((f.emberEv = f.emberEv || {}), 7, `fire:${Math.round(f.x * 2)}:${Math.round(f.z * 2)}`)) {
-          g.fx.burst(f.x + (R() - 0.5) * 0.3, f.y + 0.7 + R() * 0.4, f.z + (R() - 0.5) * 0.3, [0xfff2a0, 0xff8a22, 0x6a6a6a], 1, 0.7, 0.05, 0.8, -1.2, 1.1);
+      animateCampfire(f, worldSeconds());
+      if (g.started && f.life > 0 && g.fx.puff && Math.hypot(g.player.pos.x - f.x, g.player.pos.z - f.z) < 22) {
+        for (const { R } of clockEvents((f.emberEv ||= {}), 2, `fire:${Math.round(f.x * 2)}:${Math.round(f.z * 2)}`)) {
+          g.fx.puff(f.x + .18 * (R() - .5), f.y + .57, f.z + .18 * (R() - .5),
+            .09 + R() * .09, .46 + R() * .22, .04, 0x82766b, .28, 1.9,
+            { alpha: f.life < 3 ? .29 : .14, grow: 2.8, hot: .2, lift: .38, drag: .45, curl: .19 });
         }
       }
       if (f.life > 0) continue;
@@ -1052,7 +1052,6 @@ export class Gathering {
       this.cookFx(s.fire, made, burnt, g.player);
       g.mmo?.sendGatherFx?.('cook', { id: made, b: burnt ? 1 : 0 });
     } else gatherSound(g.audio, burnt ? 'burnt' : 'cooked');
-    g.bagDirty = true;
     if (g.progress.good(s.raw) < 1 || s.left <= 0) this.cancel(true);
   }
 
@@ -1324,7 +1323,6 @@ export class Gathering {
     g.audio.coin();
     this.showGot(s.kind, sp, g.player, added ? fish.id : null);
     if (this.landCatch(s, fish.id, !added)) s.got.online = false;
-    g.bagDirty = true;
   }
 
   /* ------------------------- what every screen nearby sees ------------------------- */

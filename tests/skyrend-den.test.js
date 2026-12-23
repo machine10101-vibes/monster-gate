@@ -231,7 +231,7 @@ test('the gate stands on the open down of Highreach Downs and the jump is accept
   assert.match(w, /this\.placeAerieGate\(\);/);
   assert.match(src('../src/ui/hud.js'), /cave\.kind === 'skyrend'/);
   // Arches over the path fade as the hunter passes under them, so the follow camera never loses sight of them.
-  assert.match(src('../src/world/skyrendDen.js'), /update\(dt, at = null\) \{[^]*?archGroups\) a\.visible = Math\.hypot\(/);
+  assert.match(src('../src/world/skyrendDen.js'), /update\(dt, at = null, game = null\) \{[^]*?archGroups\) a\.visible = Math\.hypot\(/);
 });
 
 test('Skyrend and the Stormfledglings drop what the Tempest gear is made of', () => {
