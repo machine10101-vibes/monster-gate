@@ -6880,3 +6880,19 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Not checked: phones, a real graphics card, steep ground (measured as if level), quests and village by hand.
 - Known: among mangroves the hunter stands in the prop roots, as before.
 - Not released: pushed to the branch only.
+
+## 2026-12-23 — Sobekar's and Velthra's dens: the arches span the way
+- Request: "Fix the arches in Sobekar's and Velthra's dens too".
+- The fossil ribs over Sobekar's gorge and the briar arches in Velthra's tunnel (five in each den) were placed a quarter turn too far, so each ran along the path with a leg in the middle of it, while its colliders stood at the sides. Same cause and same fix as the three dens of #798: the extra quarter turn is gone, and an arch between the follow camera and the hunter steps aside (`stepAside` in src/world/denSight.js).
+- Drawing only. `agent-logs/den-cover/cover.mjs` now knows these two dens as well: same ground, same colliders, same cover as main.
+- Tests: tests/den-sight.test.js covers all five dens; the Sobekar den test pins the new `update(dt, at, game)`.
+- Looked at: seven views of each den before and after (`agent-logs/den-arches/look.mjs`, sheet `before-after.jpg`). The way is open under every arch looked at, and the hunter's view from the follow camera is the same as before.
+- Request: "Fix the exit gate in both dens too". The gate stands seven metres behind the arrival point, so the follow camera looked at its back and not at the hunter. It steps aside while the camera is on its far side, as in the dens of #798 (`exitGate` in both `update`s). Looked at: arriving in each den and facing the gate, before and after (`gates-before-after.jpg`); the gate still shows when a hunter turns to leave.
+
+## 2026-12-23 — Release: arches and exit gates in Sobekar's and Velthra's dens (#803)
+- Request: "Merge and publish" for the arches, then "Merge and publish the exit gate fix". Both went out in #803, since they touch the same two files.
+- On the merged head `f0e895d8` (main up to #804): `npm test` 2594 pass / 0 fail, server tests 325 / 0, build ok, smoke ok, cover check clean for both dens. PR checks `test-and-build` and `verify`: success.
+- Squash-merged as `e956a35c`. Runs passed: Build and publish GitHub Pages 51288794979, World 1 production verification 51288794938.
+- Deploys: none needed besides Pages. No change in `server/`, `src/data` or `supabase/`, and no database change.
+- The World 1 verification on the #800 note's commit `d53cfa6d` failed on tests/glow-nan-guard.test.js only: #802 had an unguarded `pow()` in src/world/campfireFx.js, fixed by #804.
+- Not checked: the live site itself (blocked from this session; the publish runs are the evidence), played by hand, phones.
