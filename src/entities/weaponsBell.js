@@ -5,7 +5,7 @@
  * two rare drops: its own cutting claw, and the Knell, a small bell that still rings on a chain.
  */
 import { BELL as P } from '../data/bellwarden.js';
-import { J, lerp, shade, hash3, sweep, curve, tube, horn, crystal, bowShape, crossbowShape, pathBlade } from './monsterKit.js';
+import { J, lerp, shade, hash3, sweep, curve, tube, horn, crystal } from './monsterKit.js';
 
 /** The Bellwarden theme for the shared weapon builders (hammer grips, shield and book bases). */
 export const BELL_THEME = {
@@ -101,24 +101,6 @@ function belfryCollar(K, c, z0, z1, r, seed = 940) {
 
 /* ------------------------------- swords ------------------------------- */
 
-/** Bellwarden Cutter: a single curved claw finger with a saw of white teeth, a bell for a pommel. */
-function bellSword(K) {
-  const c = K.ctx();
-  ropeGrip(K, c, -6, 10, 2.1);
-  smallBell(c, [0, 0, -7], 3.2, -1, 941);
-  K.rod(c, 10, 14, 4, (x, y, z) => (z === 10 || z === 14 ? J(P.bronze, x, y, z, 942, 0.04) : verdiCol(x, y, z, 943)));
-  for (const d of [-1, 1]) tooth(c, curve((t) => [d * (3 + t * 7), 0, 12 + t * 4 - t * t * 3], 10), 2.2, 0.5, 944);
-  sweep(c, {
-    z0: 15, z1: 98,
-    right: (t) => 5 * (1 - t ** 2.3) + 0.5,
-    left: (t) => 3.8 * (1 - t ** 1.5) + 0.4,
-    bend: (t) => -9 * t ** 2,
-    thick: (t) => Math.round(lerp(5, 2, t)),
-    paint: (p) => clawBlade(p, { spine: 0.5, seed: 945 }),
-    teeth: [{ side: 1, from: 0.08, to: 0.8, every: 6, len: 3, base: 2, col: P.bone, tip: P.boneHi, rake: 0.8 }],
-  });
-  return c.done();
-}
 
 /** Tidetoll Greatblade: the cutting claw, lit through its fuller by a row of lancet windows. */
 function bellGreatsword(K) {
@@ -149,61 +131,6 @@ function bellGreatsword(K) {
   return c.done();
 }
 
-/** Pincer Pair: a short curved claw finger for each hand, a little bell at the pommel. */
-function bellDual(K) {
-  const c = K.ctx();
-  ropeGrip(K, c, -4, 8, 1.8);
-  smallBell(c, [0, 0, -5], 2.4, -1, 960);
-  K.rod(c, 9, 12, 3.2, (x, y, z) => (z === 9 || z === 12 ? J(P.bronze, x, y, z, 961, 0.04) : verdiCol(x, y, z, 962)));
-  pathBlade(c, {
-    x0: 0, z0: 12, a0: -0.1, len: 52, turn: -1.2, side: 1,
-    thick: (f) => Math.round(lerp(5, 2, f)),
-    width: (f) => 5.2 * (1 - f ** 1.7) + 0.5,
-    paint: (p) => clawBlade(p, { spine: 0.5, seed: 963 }),
-  });
-  for (let z = 20; z < 50; z += 8) tooth(c, curve((t) => [-3 - t * 3 - (z - 12) * 0.08, 0, z + t * 3], 4), 1.3, 0.3, 964 + z);
-  return c.done();
-}
-
-/* ------------------------------- polearms ------------------------------ */
-
-/** Drownbell Pike: a bone claw tip over a belfry collar with a bell slung under it. */
-function bellSpear(K) {
-  const c = K.ctx();
-  K.rod(c, -30, 96, 2, (x, y, z) => (z % 13 === 0 ? J(P.bronze, x, y, z, 970, 0.04) : clawCol(x, y, z, 13, 971)));
-  ropeGrip(K, c, -6, 30, 2.3);
-  ropeGrip(K, c, 52, 64, 2.3);
-  K.ball(c, 0, 0, -31, 3, (x, y, z) => verdiCol(x, y, z, 972));
-  belfryCollar(K, c, 92, 103, 4.2, 973);
-  smallBell(c, [0, -6.5, 96], 2.6, -1, 974);
-  K.rod(c, 94, 97, 0.8, P.iron);
-  horn(c, curve((t) => [-Math.sin(t * 1.2) * 4, 0, 103 + t * 52], 52), 4, 0.5, B_BONE, { ridges: 5, seed: 975, tipFrom: 0.72 });
-  for (const d of [-1, 1]) tooth(c, curve((t) => [d * (3 + Math.sin(t * 1.6) * 7), 0, 102 + t * 20], 22), 2.4, 0.5, 976);
-  return c.done();
-}
-
-/** Undertow Scythe: the long cutting claw swung from a belfry socket, kelp hanging at its collar. */
-function bellScythe(K) {
-  const c = K.ctx();
-  K.rod(c, -14, 90, 2.1, (x, y, z) => (z % 13 === 0 ? J(P.bronze, x, y, z, 980, 0.04) : clawCol(x, y, z, 13, 981)));
-  ropeGrip(K, c, -10, 22, 2.3);
-  ropeGrip(K, c, 40, 54, 2.3);
-  K.ball(c, 0, 0, -15, 3, (x, y, z) => verdiCol(x, y, z, 982));
-  belfryCollar(K, c, 84, 95, 4.1, 983);
-  const o = { x0: -2, z0: 94, a0: -1.15, len: 60, turn: -1.85, side: -1 };
-  pathBlade(c, {
-    ...o,
-    thick: (f) => Math.round(lerp(6, 2, f)),
-    width: (f) => 12.5 * (1 - f ** 1.3) + 0.6,
-    paint: (p) => (p.ed > 1.2 && p.ed < 3 && Math.floor(p.f * 30) % 3 === 0 ? J(P.boneHi, p.x, p.y, p.z, 984, 0.02) : clawBlade(p, { spine: 0.5, seed: 985 })),
-  });
-  // Kelp streaming from the collar.
-  for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * Math.PI * 2;
-    tube(c, curve((t) => [Math.cos(a) * (4 + t * 2), Math.sin(a) * (4 + t * 2), 84 - t * 14 + Math.sin(t * 6 + i) * 1.2], 14), (t) => lerp(1.2, 0.5, t), (t, d, x, y, z) => J(t > 0.6 ? P.kelpHi : P.kelp, x, y, z, 986, 0.06), false, 0.6);
-  }
-  return c.done();
-}
 
 /* ---------------------------- staff and wand -------------------------- */
 
@@ -240,97 +167,6 @@ function bellStaff(K) {
   return c.done();
 }
 
-/** Knell Wand: a coral claw finger capped in bronze, a bead of sea glass at the tip and a bell at the pommel. */
-function bellWand(K) {
-  const c = K.ctx();
-  ropeGrip(K, c, -6, 19, 1.9);
-  smallBell(c, [0, 0, -7], 2.6, -1, 1001);
-  K.rod(c, 20, 24, 2.8, (x, y, z) => verdiCol(x, y, z, 1002));
-  tube(c, curve((t) => [Math.sin(t * 1.3) * 4, 0, 24 + t * 30], 31), (t) => lerp(2.6, 1.2, t), (t, d, x, y, z) => (t > 0.85 ? J(P.boneHi, x, y, z, 1003, 0.02) : clawCol(x, y, z, 7, 1004)));
-  tube(c, curve((t) => [Math.sin((0.86 + t * 0.14) * 1.3) * 4, 0, 50 + t * 4], 5), 1.9, (t, d, x, y, z) => J(P.bronze, x, y, z, 1005, 0.04));
-  seaGlass(K, c, 4, 0, 58, 2.8);
-  for (const [x, y, z] of [[7, 2, 62], [1, -3, 64], [5, 3, 66]]) K.ball(c, x, y, z, 0.9, P.glowHi, true);
-  return c.done();
-}
-
-/* ----------------------------- bows ---------------------------------- */
-
-/** Crab-leg limbs on a verdigris riser: coral bands, bone tips, a bell under the grip. */
-function legBow(K, o) {
-  const { L, D, recurve, grip, riser, r0, seed } = o;
-  const limbZ = (a) => -Math.round(D * a ** 1.55) + (a > 0.8 ? Math.round(((a - 0.8) / 0.2) ** 1.3 * recurve) : 0);
-  return bowShape(K, {
-    L, grip,
-    limb: (a, g) => ({ z: limbZ(a), hw: g ? 3 : a < riser ? r0 + 0.6 : Math.max(1.2, r0 * (1 - (a - riser) / (1 - riser)) + 0.9), dz: g ? 4 : a < riser ? 4 : a < 0.7 ? 3 : 2 }),
-    paint: ({ a, x, y, z, grip: g }) => {
-      const ay = Math.floor(Math.abs(y + 0.5));
-      if (g) return J(((ay + x) & 1) ? P.ropeLo : P.rope, x, y, z, seed, 0.05);
-      if (a < riser) return verdiCol(x, ay, z, seed + 1);
-      if (a > 0.88) return J(a > 0.95 ? P.boneHi : P.bone, x, y, z, seed + 2, 0.02);
-      // Leg segments: a bone joint every so often.
-      if (Math.abs(((a - riser) * 9) % 1 - 0.5) > 0.44) return boneCol(x, y, z, seed + 3);
-      return clawCol(x, ay, z, 6, seed + 4);
-    },
-    decor: (c) => {
-      seaGlass(K, c, 0, 0, 2, 1.6);
-      if (o.decor) o.decor(c, limbZ);
-    },
-    string: { color: P.rope, glow: false },
-  });
-}
-
-/** Scuttlebow: two crab legs for limbs. */
-function bellShortbow(K) {
-  return legBow(K, {
-    L: 32, D: 14, recurve: 7, grip: 5, riser: 0.34, r0: 2.2, seed: 1010,
-    decor: (c, limbZ) => {
-      for (const dir of [-1, 1]) for (const k of [12, 20]) tooth(c, curve((t) => [0, dir * (k + t), limbZ(k / 32) + 2 + t * 4], 5), 1.2, 0.3, 1011);
-    },
-  });
-}
-
-/** Tidetoll Longbow: long crab legs sprung from a bell-bronze riser, a little bell hung under the grip. */
-function bellBow(K) {
-  return legBow(K, {
-    L: 46, D: 22, recurve: 9, grip: 6, riser: 0.3, r0: 2.6, seed: 1015,
-    decor: (c, limbZ) => {
-      for (const dir of [-1, 1]) for (const k of [10, 18, 26]) tooth(c, curve((t) => [0, dir * (k + t * 2), limbZ(k / 46) + 2 + t * 5], 6), 1.4, 0.35, 1016);
-      smallBell(c, [-5, 0, -2], 2.4, -1, 1017);
-    },
-  });
-}
-
-/** Barnacle Arbalest: a stock crusted in barnacles, claw prods, a bell for a butt cap. */
-function bellCrossbow(K) {
-  return crossbowShape(K, {
-    span: 25,
-    stock: (x, y, z, pistol) => {
-      if (pistol) return J(((z + y) & 1) ? P.ropeLo : P.rope, x, y, z, 1020, 0.05);
-      if (hash3(x, y, z, 1021) > 0.88) return J(hash3(x, y, z, 1022) > 0.5 ? P.barnacle : P.barnacleLo, x, y, z, 1023, 0.05);
-      return clawCol(x, y, z, 9, 1024);
-    },
-    prod: (a) => ({ z: 60 - 9 * a ** 1.6 + (a > 0.84 ? ((a - 0.84) / 0.16) * 5 : 0), th: a < 0.2 ? 6 : a < 0.6 ? 5 : a < 0.85 ? 4 : 3 }),
-    prodPaint: ({ a, x, y, z }) => {
-      const ax = Math.floor(Math.abs(x + 0.5));
-      if (a > 0.88) return J(P.boneHi, x, y, z, 1025, 0.02);
-      if (a < 0.2) return verdiCol(z, y, ax, 1026);
-      return clawCol(x, y, ax, 5, 1027);
-    },
-    stringCol: P.rope,
-    rail: (c) => {
-      for (let z = 22; z <= 66; z++) for (const x of [-1, 0]) c.set(x, 3, z, z % 9 === 0 ? J(P.glow, x, z, 0, 1028, 0.03) : verdiCol(x, z, 0, 1029), z % 9 === 0);
-    },
-    decor: (c) => {
-      for (let x = -5; x <= 4; x++) for (let y = -3; y <= 3; y++) for (let z = 55; z <= 64; z++) {
-        if (y < -1 && Math.abs(x + 0.5) > 2.6) continue;
-        c.set(x, y, z, z === 55 || z === 64 ? J(P.bronze, x, y, z, 1030, 0.04) : verdiCol(x, y, z, 1031));
-      }
-      for (const d of [-1, 1]) tooth(c, curve((t) => [d * (3.5 + Math.sin(t * 1.6) * 3), -2 + t * 1.5, 63 + t * 12], 13), 1.9, 0.4, 1032);
-      seaGlass(K, c, 0, 4.4, 59.5, 2);
-      smallBell(c, [0, 0, -12], 3.4, -1, 1033);
-    },
-  });
-}
 
 /* -------------------------- the rare drops --------------------------- */
 
@@ -517,15 +353,7 @@ function bellTwoHammer(K) {
 export function bellWeapons(K) {
   return {
     bellhammer_twohand: () => bellTwoHammer(K),
-    bellsword: () => bellSword(K),
     bellgreatsword: () => bellGreatsword(K),
-    belldual: () => bellDual(K),
-    bellspear: () => bellSpear(K),
-    bellscythe: () => bellScythe(K),
     bellstaff: () => bellStaff(K),
-    bellwand: () => bellWand(K),
-    bellshortbow: () => bellShortbow(K),
-    bellbow: () => bellBow(K),
-    bellcrossbow: () => bellCrossbow(K),
   };
 }

@@ -14,7 +14,7 @@
  */
 import { OGRE } from '../data/cyclopsKing.js';
 import { shade, mix } from '../engine/voxel.js';
-import { J, lerp, hash3, vnoise, curve, tube, horn, sweep, bowShape, pathBlade } from './monsterKit.js';
+import { J, lerp, hash3, vnoise, curve, tube, horn, sweep, bowShape } from './monsterKit.js';
 import { SHAFT, shaft, sculpt, ball3, limb3, box3, melt3, band, bead } from './staffKit.js';
 
 /** The cyclopes' colours for gear: OGRE (data/cyclopsKing.js) and the copper, tusk and timber they work. */
@@ -368,34 +368,6 @@ export function urgothClubVoxels(K) {
   return { ...hot(c.done()), size: K.WEAPON_SIZE * 0.78 };
 }
 
-/** Brakk's Herding Hook: an ash pole with a great iron hook honed along the inside, a bone and a bell under it. */
-export function brakkHookVoxels(K) {
-  const c = K.ctx();
-  shaft(c, -34, 104, 2.1, (x, y, z) => J(shade(hash3(x, y, z >> 3, 6300) < 0.24 ? 0x8c8474 : 0xa49c8a, x + y > 0 ? 1.06 : 0.92), x, y, z, 6301, 0.04));
-  hideGrip(c, -8, 8, 2.5, 6302);
-  hideGrip(c, 22, 38, 2.5, 6303);
-  bead(c, 0, 0, -36, 2.6, P.iron);
-  // The socket, lashed on with hide.
-  shaft(c, 92, 108, 3, (x, y, z, ang) => (((Math.round(z + ang * 2) % 4) + 4) % 4 === 0 ? J(P.sinew, x, y, z, 6304, 0.03) : giantHide(x, y, z, 6305)));
-  const iron = (p) => (p.ed < 1.2 ? J(P.ironEdge, p.x, p.y, p.z, 6306, 0.02) : J(hash3(p.x, p.y, p.z, 6307) < 0.3 ? P.ironHi : P.iron, p.x, p.y, p.z, 6308, 0.04));
-  // Up out of the socket, over, and back down in a hook that curls toward -x.
-  pathBlade(c, { x0: 1, z0: 104, a0: 0.25, len: 74, turn: (f) => (f < 0.2 ? 0 : -4.6), side: -1, thick: 4, width: (f) => 3 + 4.4 * Math.sin(Math.min(1, f * 1.15) * Math.PI) ** 0.7 * (1 - f * 0.35), paint: iron });
-  // A herd-bell of copper and a knucklebone on thongs under the hook.
-  for (let k = 0; k < 9; k++) c.set(-3, 0, 96 - k, P.sinew);
-  sculpt(c, [-7, 1, -4, 3, 80, 88], (x, y, z) => Math.hypot(x + 3, y) - (1.4 + (88 - z) * 0.36), (q) => (q.z === 80 ? J(P.copperHi, q.x, q.y, q.z, 6309, 0.03) : giantCopper(q.x, q.y, q.z, 6310)));
-  for (let k = 0; k < 6; k++) c.set(3, 0, 96 - k, P.sinew);
-  // Rings of ochre mark the pole between the grips, and strips of hide hang from the upper one.
-  paintRings(c, [12, 14, 44, 46, 60], 2.1, 6312);
-  for (const [x, y, l] of [[-3, 1, 9], [2, -3, 7], [2, 2, 11]]) for (let k = 0; k < l; k++) c.set(x, y, 21 - k, k === l - 1 ? P.hideDeep : giantHide(x, y, 21 - k, 6313));
-  knuckle(c, [3.5, 0, 88], 1.9, [0, 0, 1], 6311);
-  // A spur of tusk stands off the back of the socket, tufts of fleece are caught in the lashing, and the foot is shod.
-  horn(c, curve((t) => [3 + t * 10, 0, 100 + t * 6], 12), 2.1, 0.5, G_TUSK, { ridges: 3, seed: 6314 });
-  for (const [x, y, z] of [[-3, 2, 93], [2, -3, 97], [3, 2, 105], [-2, -3, 103]]) K.ball(c, x, y, z, 2.1, (xx, yy, zz) => J(hash3(xx, yy, zz, 6315) < 0.3 ? P.boneLo : P.boneHi, xx, yy, zz, 6316, 0.03));
-  shaft(c, -34, -30, 2.6, (x, y, z) => J(z === -30 ? P.ironHi : P.iron, x, y, z, 6317, 0.03));
-  copperBand(c, 40, 2.3, 2, 6318);
-  copperBand(c, 88, 2.4, 2, 6319);
-  return { ...hot(c.done()), size: K.WEAPON_SIZE * 0.92 };
-}
 
 /** Mogra's Seeing-Stone: a standing stone bound to a pole, an eye cut into each face of it in rings that glow. */
 export function mograStoneVoxels(K) {
@@ -535,7 +507,6 @@ export function giantWeapons(K) {
     cycstaff: () => cycStaff(K),
     cycbow: () => hot(cycBow(K)),
     urgothmaul: () => urgothClubVoxels(K),
-    brakkscythe: () => brakkHookVoxels(K),
     mograstaff: () => mograStoneVoxels(K),
   };
 }
