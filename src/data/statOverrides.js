@@ -8,6 +8,7 @@ import { craftSkillLabel } from './bowyer.js';
 import { reqText } from './gearReq.js';
 import { ITEMS } from './items.js';
 import { STOCK_IDS } from './market.js';
+import { setInstanceLevels } from './instances.js';
 
 /**
  * The guild master's balance overrides, applied over the built-in numbers. The game, the World 1 server and
@@ -234,6 +235,7 @@ export function applyStatOverrides(raw, { defs = null, stats = null, version: v 
     }
   }
   applyBound(sanitizeStatOverrides(raw).bound);
+  setInstanceLevels(sanitizeStatOverrides(raw).instances);
   rate = cleanXpRate(raw?.xpRate);
   refreshMonsterLevels();
   version = Number(v) || 0;
@@ -253,6 +255,7 @@ export const boostedXp = (amount) => boostXp(amount, rate);
 /** Put every built-in number back. */
 export function clearStatOverrides() {
   revertAll();
+  setInstanceLevels(null);
   refreshMonsterLevels();
   rate = 1;
   version = 0;

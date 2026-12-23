@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GEAR_DROPS, CORE_SLOTS, dropsOf, GEAR, MATERIALS, MATERIAL_ORDER, MONSTERS, SETS, SLOT_LABEL, TIER_LABEL, WEAPON_LABEL, armorPieces, gearById, monsterById, setById, weapons } from '../data/catalog.js';
 import { MONSTER_BUILDERS, MONSTER_STATS } from '../entities/monsters.js';
 import { monsterHitDamage, monsterLevel } from '../data/combatStats.js';
+import { bestiaryTuning } from '../data/instances.js';
 import { buildHeld, buildHumanoid, meshFrom, meshGear } from '../entities/humanoid.js';
 import { BOW_CARRY_DIP, SCYTHE_CARRY_GRIP, STAFF_CARRY_GRIP, carryAxe, carryBow, carryScythe, carryStaff, haftSlide } from '../entities/hunterArms.js';
 import { haftCarry, weaponFamily } from '../entities/weaponCombat.js';
@@ -686,7 +687,7 @@ export class Catalog {
     if (this.tab === 'monsters') {
       for (const m of MONSTERS) {
         const known = pr.seen(m.id);
-        const card = this.card(s.thumb({ kind: 'monster', id: m.id }, !known), known ? m.name : '???', known ? `Lv ${m.level}  -  ${pr.kills(m.id)} slain` : 'Undiscovered', known ? '' : 'locked');
+        const card = this.card(s.thumb({ kind: 'monster', id: m.id }, !known), known ? m.name : '???', known ? `Lv ${bestiaryTuning(m.id)?.level ?? m.level}  -  ${pr.kills(m.id)} slain` : 'Undiscovered', known ? '' : 'locked');
         card.onclick = () => this.goto({ type: 'monster', id: m.id });
         grid.appendChild(card);
       }
@@ -815,10 +816,12 @@ export class Catalog {
       return;
     }
     const st = MONSTER_STATS[m.id];
+    // A monster of one instance alone follows the overall level the guild master gave that instance.
+    const t = bestiaryTuning(m.id);
     info.innerHTML = `<h3>${esc(m.name)}</h3>
-      <div class="cat-tags"><span>Lv ${m.level}</span><span>${esc(m.temper)}</span><span>${esc(m.style)}</span><span>${pr.kills(m.id)} slain</span></div>
+      <div class="cat-tags"><span>Lv ${t?.level ?? m.level}</span><span>${esc(m.temper)}</span><span>${esc(m.style)}</span><span>${pr.kills(m.id)} slain</span></div>
       <p>${esc(m.desc)}</p>
-      <div class="cat-stats"><div><small>Health</small><b>${st.hp}</b></div><div><small>Attack</small><b>${monsterHitDamage(st.dmg, monsterLevel(m.id))}</b></div><div><small>Speed</small><b>${st.speed}</b></div></div>
+      <div class="cat-stats"><div><small>Health</small><b>${Math.round(st.hp * (t?.hpMul ?? 1))}</b></div><div><small>Attack</small><b>${monsterHitDamage(st.dmg * (t?.blowMul ?? 1), t?.level ?? monsterLevel(m.id))}</b></div><div><small>Speed</small><b>${st.speed}</b></div></div>
       <p class="cat-muted">Habitat: ${esc(m.habitat)}</p>`;
     if (m.lore) info.appendChild(el('p', 'cat-muted', esc(m.lore)));
     const gearDrops = GEAR_DROPS[m.id];

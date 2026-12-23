@@ -36,6 +36,7 @@ import { FOLD_CREW_RESPAWN } from '../src/data/cyclopsKing.js';
 import { EMBER_CREW_RESPAWN } from '../src/data/magmaLord.js';
 import { TIDE_DEN, inTideDen, tideGuardPosts } from '../src/data/tideDen.js';
 import { darksycleFloorAt, darksycleGuardPosts } from '../src/data/darksycleDen.js';
+import { instanceAt, instanceTuning } from '../src/data/instances.js';
 import { CAS_DENS, inCasDen, casDenFloor, denPosts, deepMineOres } from '../src/data/casindoraDens.js';
 import { CAS_FISH_SPOTS } from '../src/data/casindoraFishing.js';
 import { inKeep } from '../src/data/falenstine.js';
@@ -297,23 +298,6 @@ function standingHunter(session, realm) {
   };
 }
 
-const DEN_PLACES = [
-  ['volcano', inVolcanoDen],
-  ['ice', inIceDen],
-  ['budge', inBudgeNest],
-  ['varkarn', inVarkarnDen],
-  ['morrow', inMorrowDen],
-  ['bellwarden', inBellwardenDen],
-  ['velthra', inVelthraDen],
-  ['skyrend', inSkyrendDen],
-  ['quagmaw', inQuagmawDen],
-  ['grimthresh', inGrimthreshDen],
-  ['sobekar', inSobekarDen],
-  ['piratecove', inPirateCove],
-  ['sunlesscourt', inSunlessCourt],
-  ['tide', inTideDen],
-];
-
 /** The place a hunter, a fire, or a stack is standing in. Dens and Rift runs do not share one name. */
 export function activityPlace(entity) {
   const zone = String(entity?.zone || '');
@@ -323,9 +307,9 @@ export function activityPlace(entity) {
     const x = entity.x;
     const z = entity.z;
     if (inFishingCharter(x, z)) return 'charter';
-    for (const [name, inside] of DEN_PLACES) if (inside(x, z)) return name;
-    for (const [name, den] of Object.entries(CAS_DENS)) if (inCasDen(den, x, z)) return `cas:${name}`;
-    return 'cave';
+    const inst = instanceAt(x, z);
+    if (!inst || inst.id === 'darksycle') return 'cave';
+    return inst.land === 'Casindora' ? `cas:${inst.id}` : inst.id;
   }
   return zone;
 }
@@ -355,8 +339,19 @@ export function persistStateFromSession(session) {
   };
 }
 
+/**
+ * A monster's numbers where its home is: its type's, moved by the overall level the guild master gave the instance
+ * around it (src/data/instances.js). `blowMul` multiplies every blow it lands (server/world.js hurtByMonster).
+ */
+function tunedStats(type, zone, x, z) {
+  const stats = STATS[type];
+  const t = zone === 'cave' ? instanceTuning(type, x, z) : null;
+  return { maxHp: monsterHp(stats.hp * (t?.hpMul ?? 1)), level: t?.level ?? stats.level, blowMul: t?.blowMul ?? 1 };
+}
+
 function monster(id, type, x, z, y, zone, extras = {}) {
   const stats = STATS[type];
+  const { maxHp, level, blowMul } = tunedStats(type, zone, x, z);
   return {
     id,
     type,
@@ -366,9 +361,10 @@ function monster(id, type, x, z, y, zone, extras = {}) {
     z,
     yaw: extras.yaw || 0,
     // Monsters carry more health than their base stats (src/data/combatStats.js), as in solo play.
-    hp: monsterHp(stats.hp),
-    maxHp: monsterHp(stats.hp),
-    level: stats.level,
+    hp: maxHp,
+    maxHp,
+    level,
+    blowMul,
     dmg: stats.dmg,
     speed: stats.speed || 2.8,
     aggro: stats.aggro || 12,
@@ -414,11 +410,12 @@ export function applySpawnEdits(list, edits) {
 export function retuneMonster(entry) {
   const stats = STATS[entry?.type];
   if (!stats) return;
-  const maxHp = monsterHp(stats.hp);
+  const { maxHp, level, blowMul } = tunedStats(entry.type, entry.zone, entry.homeX, entry.homeZ);
   if (entry.maxHp > 0 && entry.hp > 0) entry.hp = Math.max(1, Math.min(maxHp, Math.round(entry.hp * (maxHp / entry.maxHp))));
   entry.maxHp = maxHp;
   if (entry.hp > maxHp) entry.hp = maxHp;
-  entry.level = stats.level;
+  entry.level = level;
+  entry.blowMul = blowMul;
   entry.dmg = stats.dmg;
   entry.speed = stats.speed || 2.8;
   entry.aggro = stats.aggro || 12;

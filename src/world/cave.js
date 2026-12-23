@@ -4,6 +4,7 @@ import { buildTerrainMeshes } from './terrain.js';
 import { CAVE_MOUTH, CAVE_OUTSIDE } from './southford.js';
 import { placeRuneGate } from './runeGate.js';
 import { DARKSYCLE_DEN, darksycleGuardPosts, inDarksycleHall } from '../data/darksycleDen.js';
+import { instanceHint } from '../data/instances.js';
 
 const CW = DARKSYCLE_DEN.w;
 const CD = DARKSYCLE_DEN.d;
@@ -225,7 +226,7 @@ export function updateCaveTravel(game, dt) {
       }
       if (!v.hinted && Math.hypot(P.x - v.outerGate.x, P.z - v.outerGate.z) < 12) {
         v.hinted = true;
-        game.hud.toast(v.hint || `${v.name} — walk into the gate`, 2800);
+        game.hud.toast(instanceHint(v.hint, v.spawn) || `${v.name} — walk into the gate`, 2800);
       }
     }
   } else if (w.den.cool <= 0 && P.z > w.den.exitZ && Math.abs(P.x - w.den.gateX) < 2.3) {

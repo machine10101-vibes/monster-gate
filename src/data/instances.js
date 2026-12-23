@@ -1,0 +1,107 @@
+import { monsterLevel } from './combatStats.js';
+import { inDarksycleDen } from './darksycleDen.js';
+import { inVolcanoDen } from './volcanoDen.js';
+import { inIceDen } from './iceDen.js';
+import { inBudgeNest } from './budgeNest.js';
+import { inVarkarnDen } from './varkarnDen.js';
+import { inMorrowDen } from './morrowgauntDen.js';
+import { inBellwardenDen } from './bellwardenDen.js';
+import { inVelthraDen } from './velthraDen.js';
+import { inSkyrendDen } from './skyrendDen.js';
+import { inQuagmawDen } from './quagmawDen.js';
+import { inGrimthreshDen } from './grimthreshDen.js';
+import { inSobekarDen } from './sobekarDen.js';
+import { inPirateCove } from './pirateCove.js';
+import { inSunlessCourt } from './sunlessCourt.js';
+import { inTideDen } from './tideDen.js';
+import { CAS_DENS, inCasDen } from './casindoraDens.js';
+
+/**
+ * Every instance, and the overall level the guild master may set for each (the balance document's `instances`).
+ *
+ * An instance's overall level is the level of its `boss` (its strongest monster). Set another one and every monster
+ * inside moves by the same ratio, so the guards stay as far below the boss as they were. Their health and blows
+ * follow the curves the built-in instances already lie on, so an instance moved to a level feels like one made for it.
+ * World 1 applies it to each monster by where its home is (server/content.js), not to its type: the same beasts
+ * elsewhere in the world, or in another instance, keep their own level.
+ *
+ * `own`: the monsters found nowhere else, whose bestiary page therefore shows the instance's level.
+ */
+const cas = (id, boss, own = []) => ({ id, name: CAS_DENS[id].name, land: 'Casindora', boss, own, contains: (x, z) => inCasDen(CAS_DENS[id], x, z) });
+const den = (id, name, boss, own, contains) => ({ id, name, land: 'Noreldin', boss, own, contains });
+export const INSTANCES = [
+  den('darksycle', 'Darksycle Cave', 'darksycledragon', ['darksycledragon'], inDarksycleDen),
+  den('budge', 'The Budge Nest', 'giantbudgedragon', ['giantbudgedragon'], inBudgeNest),
+  den('sobekar', 'The Primeval Basin', 'sobekar', ['sickleraptor', 'sobekar'], inSobekarDen),
+  den('piratecove', 'Blacktide Cove', 'pirateking', ['corsair', 'gunner', 'drownedpirate', 'firstmate', 'pirateking'], inPirateCove),
+  den('sunlesscourt', 'The Sunless Court', 'darkprince', ['darkelfblade', 'darkelfhexer', 'shadowguard', 'darkprince'], inSunlessCourt),
+  den('volcano', 'Volcano Den', 'volcanum', ['volcanum'], inVolcanoDen),
+  den('ice', 'The Frozen Throne', 'yetiking', ['yetiking'], inIceDen),
+  den('tide', 'The Drowned Grotto', 'grandiose', ['grandiose'], inTideDen),
+  den('varkarn', 'The Ironhide Hollow', 'varkarn', ['varkarn'], inVarkarnDen),
+  den('morrow', 'The Antlered Barrow', 'morrowgaunt', ['gloamhound', 'morrowgaunt'], inMorrowDen),
+  den('velthra', 'The Briarheart Hollow', 'velthra', ['thornling', 'velthra'], inVelthraDen),
+  den('bellwarden', 'The Sunken Belfry', 'bellwarden', ['bellwarden'], inBellwardenDen),
+  den('skyrend', 'The Thunderhold Aerie', 'skyrend', ['stormfledgling', 'skyrend'], inSkyrendDen),
+  den('quagmaw', 'The Drowned Fen', 'quagmaw', ['bogling', 'quagmaw'], inQuagmawDen),
+  den('grimthresh', 'The Last Sheaf', 'grimthresh', ['strawling', 'grimthresh'], inGrimthreshDen),
+  cas('sewers', 'wraith'),
+  cas('mine', 'tuskbeetle'),
+  cas('deeps', 'tuskbeetle'),
+  cas('blackrock', 'blackrockking', ['darkdwarfaxe', 'darkdwarfbolt', 'slagmaster', 'blackrockking']),
+  cas('titanfold', 'cyclopsking', ['cyclopsbrute', 'cyclopshurler', 'herdmaster', 'stoneseer', 'cyclopsking']),
+  cas('emberdeep', 'magmalord', ['cinderthrall', 'embercaster', 'furnacewarden', 'flamecaller', 'magmalord']),
+];
+
+const BY_ID = new Map(INSTANCES.map((i) => [i.id, i]));
+const OWNER = new Map(INSTANCES.flatMap((i) => i.own.map((type) => [type, i])));
+export const instanceById = (id) => BY_ID.get(id) || null;
+/** The instance a world position is inside, or null. */
+export const instanceAt = (x, z) => INSTANCES.find((i) => i.contains(x, z)) || null;
+
+/**
+ * How health and a blow's base damage grow with level across the built-in instances (a fit over all their monsters,
+ * bosses and guards alike). A blow's own level scale (combatStats.js monsterDamageScale) comes on top.
+ */
+export const INSTANCE_HP_POWER = 0.75;
+export const INSTANCE_BLOW_POWER = 0.3;
+const MAX_LEVEL = 999;
+
+/** What an instance whose boss is level `top` does to a monster of `level` when its overall level is `to`. */
+export function scaleToInstance(level, top, to) {
+  const next = Math.min(MAX_LEVEL, Math.max(1, Math.round((level * to) / top)));
+  const ratio = to / top;
+  return { level: next, hpMul: ratio ** INSTANCE_HP_POWER, blowMul: ratio ** INSTANCE_BLOW_POWER };
+}
+
+let set = {};
+
+/** The guild master's overall levels now in force, by instance id (src/data/statOverrides.js sets them). */
+export function setInstanceLevels(levels) {
+  set = {};
+  for (const [id, row] of Object.entries(levels || {})) if (BY_ID.has(id) && row?.level) set[id] = row.level;
+}
+
+/** An instance's overall level: the guild master's, else its boss's own. */
+export const instanceLevel = (inst) => set[inst.id] || monsterLevel(inst.boss);
+
+function tuning(inst, type) {
+  const to = inst && set[inst.id];
+  const top = to ? monsterLevel(inst.boss) : 0;
+  return to && to !== top ? scaleToInstance(monsterLevel(type), top, to) : null;
+}
+
+/** { level, hpMul, blowMul } for a monster whose home is at (x, z), or null when nothing changes there. */
+export const instanceTuning = (type, x, z) => (Object.keys(set).length ? tuning(instanceAt(x, z), type) : null);
+
+/** The same for a monster's bestiary page: only one that lives in a single instance follows that instance's level. */
+export const bestiaryTuning = (type) => tuning(OWNER.get(type), type);
+
+/** A gate's hint with its "level N" moved by the same ratio as the instance behind it (a hunter's highest is 99). */
+export function instanceHint(hint, spawn) {
+  const inst = hint && spawn && Object.keys(set).length ? instanceAt(spawn.x, spawn.z) : null;
+  const to = inst && set[inst.id];
+  if (!to) return hint;
+  const ratio = to / monsterLevel(inst.boss);
+  return hint.replace(/\blevel (\d+)/, (all, n) => (ratio === 1 ? all : `level ${Math.min(99, Math.max(1, Math.round(n * ratio)))}`));
+}

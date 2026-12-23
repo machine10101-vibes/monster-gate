@@ -277,6 +277,26 @@ export function cleanPortals(raw) {
   return { add };
 }
 
+const INSTANCE_ID = /^[a-z]{2,24}$/;
+/** An instance's overall level (its boss's level). */
+export const INSTANCE_LEVEL = { min: 1, max: 999, int: true };
+
+/**
+ * The balance document's `instances`: the overall level the guild master gave an instance.
+ *   instances { <instance id>: { level } }   (ids: src/data/instances.js; the game leaves out ones it does not know)
+ */
+export function cleanInstances(raw) {
+  const out = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const [id, row] of Object.entries(raw)) {
+    const level = row?.level;
+    if (!INSTANCE_ID.test(id) || !Number.isInteger(level) || level < INSTANCE_LEVEL.min || level > INSTANCE_LEVEL.max) continue;
+    out[id] = { level };
+    if (Object.keys(out).length >= 100) break;
+  }
+  return out;
+}
+
 /** Every skill a hunter levels, in the game's order (src/data/gathering.js SKILL_ORDER). */
 export const SKILL_IDS = ['strength', 'agility', 'stamina', 'attack', 'defense', 'spirit', 'mining', 'smithing', 'fishing', 'cooking', 'woodcutting', 'firemaking', 'fletching', 'enchanting'];
 export const SKILL_MAX_LEVEL = 99;
@@ -461,6 +481,8 @@ export function sanitizeStatOverrides(raw) {
   if (resources.remove.length || resources.add.length) doc.resources = resources;
   const portals = cleanPortals(raw?.portals);
   if (portals.add.length) doc.portals = portals;
+  const instances = cleanInstances(raw?.instances);
+  if (Object.keys(instances).length) doc.instances = instances;
   const xpRate = cleanXpRate(raw?.xpRate);
   if (xpRate !== 1) doc.xpRate = xpRate;
   const skills = cleanSkills(raw?.skills);
@@ -482,6 +504,7 @@ function countLayer(doc) {
 export function countStatOverrides(doc) {
   return countLayer(doc) + (doc?.spawns?.remove?.length || 0) + (doc?.spawns?.add?.length || 0)
     + (doc?.resources?.remove?.length || 0) + (doc?.resources?.add?.length || 0) + (doc?.portals?.add?.length || 0)
+    + Object.keys(doc?.instances || {}).length
     + (cleanXpRate(doc?.xpRate) !== 1 ? 1 : 0) + countSkills(doc?.skills) + countBound(cleanBound(doc?.bound));
 }
 
@@ -571,6 +594,11 @@ export function describeStatChanges(before, after) {
     else if (JSON.stringify(was) !== JSON.stringify(row)) lines.push(`portals.change ${id} "${row.name}" at ${row.x},${row.z}`);
   }
   for (const [id, row] of pa) if (!pb.has(id)) lines.push(`portals.drop ${id} "${row.name}"`);
+  const ia = cleanInstances(before?.instances);
+  const ib = cleanInstances(after?.instances);
+  for (const id of new Set([...Object.keys(ia), ...Object.keys(ib)])) {
+    if (ia[id]?.level !== ib[id]?.level) lines.push(`instances.${id}.level: ${ia[id]?.level ?? 'default'} -> ${ib[id]?.level ?? 'default'}`);
+  }
   const sa = cleanSkills(before?.skills);
   const sb = cleanSkills(after?.skills);
   for (const id of SKILL_IDS) {
