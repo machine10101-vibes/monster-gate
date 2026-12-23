@@ -6973,3 +6973,7 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Squash-merged as `0e6cd98e`. Runs passed: Build and publish GitHub Pages 51299112671, World 1 production verification 51299112277.
 - Deploys: none needed besides Pages. No change in `server/`, `src/data` or `supabase/`, and no database change.
 - Not checked: the live site itself (blocked from this session; the publish runs are the evidence), played by hand, phones.
+## 2026-12-23 — AGENTS.md: check every conflicted file for markers before committing
+- Request: "Yes add the rule to agents" (the proposal in `failures.md` after the third time conflict markers were committed: cba0e0d4, 555a87a5, ce11661).
+- Added under Constraints: "After a merge conflict, resolve every file `git diff --name-only --diff-filter=U` lists, and do not commit until `grep -nE '^(<<<<<<<|=======|>>>>>>>)'` finds nothing in any of them". The proposal in `failures.md` is marked approved.
+- Verification: the grep finds a line-start marker in a sample file and finds nothing in AGENTS.md (its own line has the markers mid-line), `failures.md` or `progress.md`. Docs only: nothing to build or deploy beyond the Pages run on merge.
