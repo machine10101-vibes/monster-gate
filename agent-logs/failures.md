@@ -2986,6 +2986,7 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Iteration 1, browser check: `Cannot read properties of undefined (reading 'x')`. Root cause: an NPC keeps its place in `x`/`z`, not `pos` (the script's mistake). Outcome: fixed; the vault half run again and passed.
 - Iteration 1, dashboard check: `waiting for locator('.pt-save span')` timed out. Root cause: the signed-out dashboard redrew the element the page was mounted in. Retry reason: mount in an element of its own. Outcome: passed.
 
+
 ### 2026-12-23 — Instance levels on the dashboard
 - Timestamp: 2026-12-23, 09:35 to 10:05 UTC. Task: overall level per instance.
 - Iteration 1, unit test: `does not provide an export named 'GameWorld'`, `World persist must expose listFriends ...`, `Cannot read properties of undefined (reading 'readyState')`, `world.combatLoot.xpFor is not a function`. Root cause: the test guessed at World's set-up. Retry reason: `createMemoryPersistence`, a session with a socket, and the XP checked by a real kill in server/tests. Outcome: passed.
