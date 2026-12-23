@@ -33,6 +33,19 @@ const REED = { lo: 0x586828, mid: 0x93a246, hi: 0xd2ce7c, dead: 0xa89858, tail: 
  * above the peat roof never shows). Handed to the sky each frame the fen is on screen.
  */
 const MOOD = { fog: 0x0e221b, bg: 0x08140f, near: 22, far: 84, sky: 0xa6dcc0, ground: 0x4c5c34, hemi: 0.8, sun: 0xcfe8d4, sunI: 0.42 };
+/** In the great cavern the light lifts a little and the haze stands further off, so the fight reads on the water. */
+const MOOD_FEN = { near: MOOD.near, far: MOOD.far, hemi: MOOD.hemi, sunI: MOOD.sunI };
+const MOOD_HALL = { near: 30, far: 96, hemi: 1.12, sunI: 0.68 };
+/** What grows on the peat banks: moss in cushions, olive sedge-peat, bare peat, roots, hanging vines, bracket fungi. */
+const BANK = {
+  moss: [0x21421a, 0x2c581f, 0x3e6e28, 0x528232],
+  olive: [0x30361a, 0x464c22, 0x5e642e],
+  peat: [0x1e150e, 0x2a1e14, 0x3a2c1e],
+  root: 0x21180f, rootHi: 0x4a3a28, rootPale: 0x7c6a4c,
+  vine: 0x285426, vineTip: 0x6ea23e, lichen: 0x8aa884,
+  fungus: 0xcab888, fungusLo: 0x7c5a30, fox: 0x6cc8b2,
+  turf: [0x4a3422, 0x7a5c3c, 0x8a6844, 0x9a744c], bone: 0xd6d6b8, boneLo: 0x94967e, drift: 0xb0b294,
+};
 /** Props are drawn as instances in bands this deep along the fen, so a band out of sight is skipped whole. */
 const BAND = 36;
 
@@ -342,49 +355,100 @@ function buildVaultRoot(seed) {
   return bundle([[M, 0.25, 0, 0, T / 2]]);
 }
 
-/**
- * Square-sided sticks as one geometry: each [x, y, z (the middle of its foot), w, h, d, foot colour, top colour, and
- * how far its top leans in x and z]. Ten triangles a stick (no underside), shaded by its vertex colours like the
- * voxel models.
- */
-function sticksGeo(list) {
-  const pos = [];
-  const nor = [];
-  const col = [];
-  const idx = [];
-  const c0 = new THREE.Color();
-  const c1 = new THREE.Color();
-  for (const [x, y, z, w, h, d, lo, hi, lx = 0, lz = 0] of list) {
-    c0.setHex(lo);
-    c1.setHex(hi);
-    const hw = w / 2;
-    const hd = d / 2;
-    // Corners: the foot (0..3) and the top (4..7), counter-clockwise seen from above.
-    const P = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].flatMap(([dx, dz]) => [[x + dx, y, z + dz]]).concat([[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].map(([dx, dz]) => [x + dx + lx, y + h, z + dz + lz]));
-    const face = (a, b, c, e, n, shade) => {
-      const base = pos.length / 3;
-      for (const k of [a, b, c, e]) {
-        pos.push(...P[k]);
-        nor.push(...n);
-        const cc = k < 4 ? c0 : c1;
-        col.push(cc.r * shade, cc.g * shade, cc.b * shade);
-      }
-      idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
-    };
-    face(0, 4, 5, 1, [0, 0, -1], 0.82);
-    face(1, 5, 6, 2, [1, 0, 0], 0.92);
-    face(2, 6, 7, 3, [0, 0, 1], 1);
-    face(3, 7, 4, 0, [-1, 0, 0], 0.86);
-    face(4, 7, 6, 5, [0, 1, 0], 1);
-  }
+/** Buffers that sticks and beams are written into, and the geometry made of them. */
+const newBuf = () => ({ pos: [], nor: [], col: [], idx: [] });
+function bufGeo(buf) {
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  g.setIndex(idx);
+  g.setAttribute('position', new THREE.Float32BufferAttribute(buf.pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(buf.nor, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(buf.col, 3));
+  g.setIndex(buf.idx);
   g.computeBoundingSphere();
   g.computeBoundingBox();
   return g;
+}
+const _c0 = new THREE.Color();
+const _c1 = new THREE.Color();
+/** A four-cornered face: corners P[a..e] (their colour: c0 for corners below `split`, c1 from it up), normal n. */
+function face(buf, P, a, b, c, e, n, shade, split) {
+  const base = buf.pos.length / 3;
+  for (const k of [a, b, c, e]) {
+    buf.pos.push(P[k][0], P[k][1], P[k][2]);
+    buf.nor.push(n[0], n[1], n[2]);
+    const cc = k < split ? _c0 : _c1;
+    buf.col.push(cc.r * shade, cc.g * shade, cc.b * shade);
+  }
+  buf.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+}
+/**
+ * A square-sided stick: x, y, z (the middle of its foot), w, h, d, foot colour, top colour, how far its top leans
+ * in x and z, and how much smaller its top is than its foot (`taper` under 1: a mound). Ten triangles (no
+ * underside), shaded by face like the voxel models.
+ */
+function stick(buf, x, y, z, w, h, d, lo, hi, lx = 0, lz = 0, taper = 1) {
+  _c0.setHex(lo);
+  _c1.setHex(hi);
+  const hw = w / 2;
+  const hd = d / 2;
+  const tw = hw * taper;
+  const td = hd * taper;
+  // Corners: the foot (0..3) and the top (4..7), counter-clockwise seen from above.
+  const P = [[x - hw, y, z - hd], [x + hw, y, z - hd], [x + hw, y, z + hd], [x - hw, y, z + hd], [x - tw + lx, y + h, z - td + lz], [x + tw + lx, y + h, z - td + lz], [x + tw + lx, y + h, z + td + lz], [x - tw + lx, y + h, z + td + lz]];
+  face(buf, P, 0, 4, 5, 1, [0, 0, -1], 0.82, 4);
+  face(buf, P, 1, 5, 6, 2, [1, 0, 0], 0.92, 4);
+  face(buf, P, 2, 6, 7, 3, [0, 0, 1], 1, 4);
+  face(buf, P, 3, 7, 4, 0, [-1, 0, 0], 0.86, 4);
+  face(buf, P, 4, 7, 6, 5, [0, 1, 0], 1, 4);
+}
+/**
+ * A square beam from a to b (roots, ribs, limbs): w across, t thick, tapering to `taper` of that at b; colour ca at
+ * a, cb at b. Its four sides and its far end: ten triangles, or eight lying flat (`flat`: no underside).
+ */
+function beam(buf, a, b, w, t, ca, cb, taper = 1, flat = false) {
+  _c0.setHex(ca);
+  _c1.setHex(cb);
+  let dx = b[0] - a[0];
+  let dy = b[1] - a[1];
+  let dz = b[2] - a[2];
+  const L = Math.hypot(dx, dy, dz) || 1;
+  dx /= L;
+  dy /= L;
+  dz /= L;
+  // Across (s) and up (u) of the beam.
+  let sx = -dz;
+  let sz = dx;
+  const sl = Math.hypot(sx, sz);
+  if (sl < 0.05) {
+    sx = 0;
+    sz = 1;
+  } else {
+    sx /= sl;
+    sz /= sl;
+  }
+  const ux = -sz * dy;
+  const uy = sz * dx - sx * dz;
+  const uz = sx * dy;
+  const P = [];
+  for (const [p, k] of [[a, 1], [b, taper]]) {
+    for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) P.push([p[0] + (sx * i * w * k) / 2 + (ux * j * t * k) / 2, p[1] + (uy * j * t * k) / 2, p[2] + (sz * i * w * k) / 2 + (uz * j * t * k) / 2]);
+  }
+  const lit = (n) => 0.86 + 0.14 * n[1] + 0.05 * n[2];
+  const up = [ux, uy, uz];
+  const down = [-ux, -uy, -uz];
+  const side = [sx, 0, sz];
+  const off = [-sx, 0, -sz];
+  const end = [dx, dy, dz];
+  face(buf, P, 3, 2, 6, 7, up, lit(up), 4);
+  if (!flat) face(buf, P, 0, 4, 5, 1, down, lit(down), 4);
+  face(buf, P, 1, 5, 6, 2, side, lit(side), 4);
+  face(buf, P, 0, 3, 7, 4, off, lit(off), 4);
+  face(buf, P, 4, 7, 6, 5, end, lit(end), 4);
+}
+/** Sticks as one geometry: each [x, y, z, w, h, d, foot colour, top colour, lean x, lean z] (see `stick`). */
+function sticksGeo(list) {
+  const buf = newBuf();
+  for (const s of list) stick(buf, ...s);
+  return bufGeo(buf);
 }
 
 /**
@@ -610,6 +674,103 @@ function buildWreck() {
   return bundle([[M, 0.14, cx, 0, 26]]);
 }
 
+/**
+ * A wayside shrine on the bank by the gate: a leaning stone slab with a niche cut in it and a wisp-candle burning
+ * there, a little roof of two boards over it, a rope of charms round its waist, moss up its foot and stubs of
+ * candle on the sill and the ground before it.
+ */
+function buildShrine() {
+  const M = new VoxelModel(16, 26, 12);
+  const stone = [0x6a7068, 0x7c837a, 0x8e958a, 0x596058];
+  for (let y = 0; y < 20; y++) {
+    const lean = Math.round(y * 0.06);
+    const half = y > 16 ? 5 - (y - 16) : 5;
+    for (let z = 3; z < 8; z++) for (let x = 8 - half; x < 8 + half; x++) {
+      const niche = y >= 9 && y < 15 && Math.abs(x - 7.5) < 2.2 && z >= 6;
+      if (niche) continue;
+      const mossed = y < 5 && hash3(x, y, z, 951) > 0.35 + y * 0.12;
+      M.set(x, y, z - lean, mossed ? J(hash3(x, y, z, 952) > 0.5 ? QUAG.moss : QUAG.mossHi, x, y, z, 953) : J(stone[Math.floor(hash3(x >> 1, y >> 1, z, 954) * 4)], x, y, z, 955, 0.04));
+    }
+  }
+  // The wisp-candle in the niche, and its pale wax.
+  for (let y = 9; y < 13; y++) M.set(7, y, 5, y < 11 ? 0xd8d2b0 : QUAG.wispHi, y >= 11);
+  M.set(8, 9, 5, 0xd8d2b0);
+  M.set(8, 10, 5, QUAG.lanternHi, true);
+  // The roof: two boards meeting over the slab.
+  for (let x = 0; x < 16; x++) for (let z = 1; z < 10; z++) {
+    const y = 20 + Math.round(3 - Math.abs(x - 7.5) * 0.42);
+    M.set(x, y, z - 1, J(z === 1 || z === 9 ? WOOD.lo : hash3(x >> 2, 0, z, 956) > 0.6 ? WOOD.pale : WOOD.hi, x, y, z, 957, 0.05));
+  }
+  // The rope of charms: knots of bone and a rusted bell.
+  for (let x = 2; x < 14; x++) M.set(x, 7 + (x % 5 === 0 ? -1 : 0), 8, x % 4 === 1 ? QUAG.bone : x % 2 ? WOOD.rope : WOOD.ropeLo);
+  M.set(11, 5, 8, QUAG.rust);
+  M.set(4, 5, 8, QUAG.bone);
+  // Candle stubs before it, two still lit.
+  for (const [x, z, hh, lit] of [[3, 10, 2, 1], [6, 11, 1, 0], [10, 10, 3, 1], [12, 11, 1, 0]]) {
+    for (let y = 0; y < hh; y++) M.set(x, y, z, 0xd8d2b0);
+    if (lit) M.set(x, hh, z, QUAG.lanternHi, true);
+  }
+  return bundle([[M, 0.1, 8, 0, 5]]);
+}
+
+/**
+ * Pale things lying drowned in the cavern, a hand's depth under the water with only their tips out of it: the ribs
+ * of a punt, the bones of something the hydra ate, the roots of a bog oak that fell. Beams and sticks written into
+ * `buf` at (x, z), turned by `rot`; `T` gives each colour as it stands in the lamplight there.
+ */
+function sunkenInto(buf, kind, x, z, rot, seed, T) {
+  const c = Math.cos(rot);
+  const s = Math.sin(rot);
+  const at = (lx, ly, lz) => [x + lx * c + lz * s, FLOOR + ly, z - lx * s + lz * c];
+  const r = (k, j = 0) => hash3(k, j, seed, 360);
+  if (kind === 'punt') {
+    // The keel, and the ribs standing off it; some are gone, some broken short. Two strakes still hold on one side.
+    beam(buf, at(-3, 0.05, 0), at(3, 0.07, 0), 0.26, 0.12, T(BANK.drift, 0.8), T(BANK.drift), 0.8, true);
+    for (let k = 0; k < 10; k++) {
+      const lx = -2.6 + k * 0.58;
+      const wide = 1.02 * Math.sin(((k + 0.9) / 10.8) * Math.PI) ** 0.6;
+      for (const sd of [1, -1]) {
+        if (r(k, sd + 2) > 0.86) continue;
+        const p1 = at(lx, 0.1, sd * wide * 0.72);
+        beam(buf, at(lx, 0.08, 0), p1, 0.14, 0.1, T(BANK.drift, 0.85), T(BANK.drift), 1, true);
+        if (r(k, sd + 5) > 0.3) beam(buf, p1, at(lx + (r(k, 7) - 0.5) * 0.1, 0.24 + r(k, sd + 8) * 0.2, sd * wide), 0.13, 0.1, T(BANK.drift), T(BANK.bone), 0.7);
+      }
+    }
+    beam(buf, at(-2.3, 0.13, 0.74), at(1.9, 0.15, 0.98), 0.22, 0.06, T(BANK.drift, 0.8), T(BANK.drift), 1, true);
+    beam(buf, at(-1.2, 0.2, 0.86), at(2.5, 0.18, 0.78), 0.2, 0.06, T(BANK.drift), T(BANK.drift, 0.8), 1, true);
+  } else if (kind === 'ribs') {
+    // A long spine, ribs arching off it, the skull at one end and the tail bones trailing off the other.
+    for (let k = 0; k < 5; k++) beam(buf, at(-2.2 + k * 0.84, 0.1 + (k % 2) * 0.03, 0), at(-2.2 + (k + 1) * 0.84 - 0.08, 0.12, 0), 0.24, 0.16, T(BANK.boneLo), T(BANK.bone), 1, true);
+    for (let k = 0; k < 7; k++) {
+      const lx = -1.7 + k * 0.52;
+      const big = 0.7 + Math.sin(((k + 0.5) / 7) * Math.PI) * 0.5;
+      for (const sd of [1, -1]) {
+        if (r(k, sd + 2) > 0.9) continue;
+        const p1 = at(lx + 0.05, 0.26, sd * big * 0.55);
+        beam(buf, at(lx, 0.14, 0), p1, 0.11, 0.1, T(BANK.boneLo), T(BANK.bone), 1);
+        beam(buf, p1, at(lx + 0.14, 0.3 + r(k, sd + 6) * 0.14, sd * big), 0.1, 0.09, T(BANK.bone), T(BANK.bone, 1.05), 0.6);
+      }
+    }
+    stick(buf, ...at(2.45, 0.02, 0), 0.74, 0.34, 0.56, T(BANK.boneLo), T(BANK.bone));
+    stick(buf, ...at(3.02, 0.02, 0), 0.6, 0.2, 0.36, T(BANK.boneLo), T(BANK.bone));
+    for (const sd of [1, -1]) stick(buf, ...at(2.5, 0.3, sd * 0.2), 0.16, 0.08, 0.14, 0x101612, 0x101612);
+    for (let k = 0; k < 6; k++) stick(buf, ...at(-2.5 - k * 0.36, 0.03, Math.sin(k * 0.8) * 0.25), 0.24 - k * 0.025, 0.13 - k * 0.012, 0.2 - k * 0.02, T(BANK.boneLo), T(BANK.bone));
+  } else {
+    // The stump of a fallen bog oak, and its roots spread on the bottom round it.
+    stick(buf, ...at(0, 0, 0), 0.8, 0.42, 0.74, T(BANK.root), T(BANK.rootHi));
+    stick(buf, ...at(0.05, 0.4, -0.04), 0.5, 0.09, 0.46, T(BANK.moss[1]), T(BANK.moss[3]));
+    for (let k = 0; k < 7; k++) {
+      const a = (k / 7) * Math.PI * 2 + r(k, 1) * 0.5;
+      const len = 2.1 + r(k, 2) * 1.3;
+      const p1 = at(Math.cos(a) * 0.95, 0.16 + r(k, 3) * 0.2, Math.sin(a) * 0.95);
+      const p2 = at(Math.cos(a + 0.25) * len * 0.65, 0.11, Math.sin(a + 0.25) * len * 0.65);
+      beam(buf, at(Math.cos(a) * 0.3, 0.3, Math.sin(a) * 0.3), p1, 0.28, 0.2, T(BANK.rootHi), T(BANK.rootPale), 0.85, true);
+      beam(buf, p1, p2, 0.22, 0.16, T(BANK.rootPale), T(BANK.rootPale, 0.9), 0.7, true);
+      beam(buf, p2, at(Math.cos(a + 0.1) * len, 0.04, Math.sin(a + 0.1) * len), 0.15, 0.1, T(BANK.rootPale, 0.9), T(BANK.rootHi), 0.5, true);
+    }
+  }
+}
+
 /** A flat pool of bog water for the glade outside: black, with an oily green sheen and a muddy rim. */
 function buildMirePool(r, seed) {
   const S = Math.ceil((r * 2) / 0.2) + 4;
@@ -635,19 +796,23 @@ const NOISE_GLSL = `
   float n(vec2 p){ vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
     return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), f.x), f.y); }`;
 const SHEET_VERT = `
-  attribute float aEdge; attribute float aDepth; attribute vec3 aGlow; uniform float uLift;
-  varying vec2 vP; varying float vEdge; varying float vDepth; varying vec3 vGlow; varying float vDist;
+  attribute float aEdge; attribute float aDepth; attribute vec3 aGlow; attribute vec2 aMark; uniform float uLift;
+  varying vec2 vP; varying float vEdge; varying float vDepth; varying vec3 vGlow; varying float vDist; varying vec2 vMark;
   void main(){
     vec4 w = modelMatrix * vec4(position.x, position.y + uLift, position.z, 1.0);
-    vP = w.xz; vEdge = aEdge; vDepth = aDepth; vGlow = aGlow; vDist = distance(cameraPosition, w.xyz);
+    vP = w.xz; vEdge = aEdge; vDepth = aDepth; vGlow = aGlow; vMark = aMark; vDist = distance(cameraPosition, w.xyz);
     gl_Position = projectionMatrix * viewMatrix * w;
   }`;
 
 /**
  * Bog water, drawn in chunky pixels like everything else here: tea-green and clear over the silt of the shallows,
- * near black in the pools and the mire; rafts of duckweed that gather along the banks and drift; broken glints on a
- * slow swell; rings lapping off the banks, the boardwalk and the roots; a pale line of silt at the water's edge; and
- * the light of every lantern and wisp-pool lying on it (aGlow, worked out once when the fen is built).
+ * jade out on the open water (light enough that a hunter in dark armour and the hydra's dark back stand out on it),
+ * near black only in the pools; rafts of duckweed along the banks and thin drifts of it out on the cavern's water;
+ * broken glints on a slow swell and sparks that come and go; rings lapping off the banks, the boardwalk and the
+ * roots, and rings spreading where gas breaks the surface; a pale line of silt at the water's edge; pools of pale
+ * light that fall through the roof and drift; the light of every lantern and wisp-pool lying on it in broken
+ * streaks (aGlow); the marsh-light welling up out of the mire where the hydra lies (aMark.x); and clear water over
+ * each drowned thing (aMark.y). All worked from World 1's clock.
  */
 function bogWaterMaterial() {
   return new THREE.ShaderMaterial({
@@ -656,7 +821,7 @@ function bogWaterMaterial() {
     uniforms: { uTime: { value: 0 }, uRage: { value: 0 }, uLift: { value: 0 }, uFog: { value: new THREE.Color(MOOD.fog) } },
     vertexShader: SHEET_VERT,
     fragmentShader: `
-      varying vec2 vP; varying float vEdge; varying float vDepth; varying vec3 vGlow; varying float vDist;
+      varying vec2 vP; varying float vEdge; varying float vDepth; varying vec3 vGlow; varying float vDist; varying vec2 vMark;
       uniform float uTime; uniform float uRage; uniform vec3 uFog;
       ${NOISE_GLSL}
       void main(){
@@ -666,30 +831,63 @@ function bogWaterMaterial() {
         float a = n(q * 0.35 + vec2(t * 0.05, t * 0.03));
         float b = n(q * 0.9 - vec2(t * 0.07, -t * 0.04));
         float deep = clamp(vDepth, 0.0, 1.0);
-        vec3 col = mix(vec3(0.17, 0.25, 0.12), vec3(0.06, 0.13, 0.10), smoothstep(0.0, 0.5, deep));
-        col = mix(col, vec3(0.015, 0.04, 0.05), smoothstep(0.5, 1.0, deep));
-        col *= 0.78 + 0.44 * a;
+        float lair = vMark.x;
+        float clear = vMark.y;
+        // How open the water is here: 0 in the shallows and the narrow fen, 1 out on the cavern's water.
+        float wide = smoothstep(0.3, 0.52, deep);
+        vec3 col = mix(vec3(0.19, 0.28, 0.13), vec3(0.085, 0.19, 0.15), smoothstep(0.0, 0.5, deep));
+        col = mix(col, vec3(0.03, 0.085, 0.09), smoothstep(0.62, 1.0, deep));
+        col *= 0.8 + 0.4 * a;
+        // The shallows stay light a good way out from the bank.
+        col = mix(col, vec3(0.2, 0.3, 0.16), smoothstep(1.0, 0.15, vEdge) * 0.3);
+        // Pools of pale light that fall through the roof on to the open water and drift, and slow shoals of
+        // murk under it between them: lit water and dark water, so the cavern has depth.
+        float shaft = smoothstep(0.5, 0.7, n(q * 0.085 + vec2(t * 0.006, -t * 0.004)) * 0.8 + n(q * 0.33 + 2.7) * 0.2);
+        col += vec3(0.075, 0.115, 0.08) * shaft * (0.65 + 0.35 * b) * wide;
+        col += vec3(0.02, 0.07, 0.055) * smoothstep(0.42, 0.8, n(q * 0.22 - vec2(t * 0.02, t * 0.012))) * deep;
         // Glints: thin crests where the two swells cross, broken into dashes.
         float crest = smoothstep(0.06, 0.0, abs(a - b)) * step(0.45, n(q * 2.6 + vec2(t * 0.2, 0.0)));
-        col += vec3(0.22, 0.5, 0.38) * crest * (0.3 - deep * 0.12);
-        // Out in the deep, slow pale shoals of murk under the surface, so open water is not one flat dark.
-        col += vec3(0.02, 0.075, 0.06) * smoothstep(0.42, 0.8, n(q * 0.22 - vec2(t * 0.02, t * 0.012))) * deep;
-        // Duckweed.
-        // Duckweed: dull olive rafts in the shallows along the banks, none out on the open water where the
-        // fight is (the marks of an attack are bright green, and must not be mistaken).
+        col += vec3(0.22, 0.5, 0.38) * crest * (0.3 - deep * 0.1 + shaft * 0.14);
+        // Sparks: single pixels of light that come up and go out, each in its own time.
+        float hc = h(cell);
+        float spark = step(0.962, h(cell + 31.0)) * pow(max(sin(t * (0.7 + hc * 1.3) + hc * 6.283), 0.0), 6.0);
+        col += vec3(0.5, 0.78, 0.62) * spark * (0.22 + 0.3 * shaft + 0.2 * wide);
+        // Duckweed: dull olive rafts in the shallows along the banks, and thin drifts of it out on the open
+        // water, never thick (the marks of an attack are bright green, and must not be mistaken) and none over
+        // the mire.
         float weed = n(q * 0.5 + vec2(-t * 0.015, t * 0.01)) * 0.75 + n(q * 1.7 + 3.1) * 0.25 + smoothstep(0.5, 0.1, deep) * 0.2;
-        float raft = smoothstep(0.7, 0.76, weed) * step(0.35, h(cell)) * smoothstep(0.55, 0.3, deep);
-        col = mix(col, mix(vec3(0.15, 0.24, 0.08), vec3(0.27, 0.36, 0.13), h(cell + 7.0)), raft * 0.85);
+        float raft = smoothstep(0.7, 0.76, weed) * step(0.35, hc) * smoothstep(0.55, 0.3, deep);
+        float drift = smoothstep(0.7, 0.75, n(vec2(q.x * 0.15 + t * 0.006, q.y * 0.5 - t * 0.004) + 9.0)) * step(0.5, h(cell + 3.0)) * wide * (1.0 - smoothstep(0.1, 0.45, lair)) * smoothstep(0.9, 0.7, deep);
+        col = mix(col, mix(vec3(0.15, 0.24, 0.08), vec3(0.27, 0.36, 0.13), h(cell + 7.0)), max(raft * 0.85, drift * 0.6));
         // Rings lapping off whatever stands in the water.
         float lap = smoothstep(0.6, 0.05, vEdge);
         float ring = smoothstep(0.72, 1.0, sin(vEdge * 24.0 - t * 1.5 + a * 5.0));
         col += vec3(0.30, 0.46, 0.36) * ring * lap * 0.4;
         col = mix(col, vec3(0.36, 0.38, 0.22), smoothstep(0.13, 0.0, vEdge) * 0.75);
-        // Lantern and wisp light lying on the water, shimmering.
-        col += vGlow * (0.5 + 0.9 * crest + 0.35 * b);
+        // Rings spreading where a bubble of gas breaks the open water: one to each patch of it, somewhere new
+        // each time, growing and fading.
+        vec2 g = floor(q / 3.4);
+        vec2 f = q / 3.4 - g;
+        float gs = h(g + 11.0);
+        float turn = t * (0.14 + gs * 0.1) + gs * 7.0;
+        float cyc = floor(turn);
+        float ph = turn - cyc;
+        vec2 mid = 0.32 + 0.36 * vec2(h(g + cyc * 0.37), h(g.yx + cyc * 0.61 + 5.0));
+        float gd = distance(f, mid) * 3.4;
+        float drop = (smoothstep(0.1, 0.0, abs(gd - ph * 1.05)) + 0.5 * smoothstep(0.08, 0.0, abs(gd - ph * 0.55))) * (1.0 - ph) * step(0.4, h(g + cyc + 2.0));
+        col += vec3(0.26, 0.44, 0.36) * drop * 0.55 * smoothstep(0.2, 0.4, deep);
+        // Lantern and wisp light lying on the water: a sheen, and streaks of it broken across the swell.
+        float streak = step(0.6, n(vec2(q.x * 0.7, q.y * 3.2) + vec2(t * 0.12, 0.0)));
+        col += vGlow * (0.45 + 0.9 * crest + 0.3 * b + 0.75 * streak);
+        // The marsh-light under the mire: a glow from below, and slow bright veins of gas moving through it.
+        float vein = smoothstep(0.07, 0.0, abs(n(q * 0.42 + vec2(t * 0.03, -t * 0.022)) - 0.5)) * (0.6 + 0.4 * sin(t * 0.9 + a * 6.0));
+        vec3 gas = mix(vec3(0.07, 0.36, 0.28), vec3(0.9, 0.35, 0.05), uRage);
+        col += gas * lair * (0.42 + 0.6 * vein);
         col += vec3(0.9, 0.35, 0.05) * uRage * (crest * 0.5 + ring * lap * 0.4 + 0.04);
+        // Over a drowned thing the water is clear, and pale with the silt round it.
+        col = mix(col, vec3(0.2, 0.3, 0.24), clear * 0.22);
         col = mix(col, uFog, smoothstep(26.0, 84.0, vDist) * 0.9);
-        float alpha = mix(0.7, 0.94, deep) + raft * 0.2 - smoothstep(0.3, 0.0, vEdge) * 0.25;
+        float alpha = mix(0.7, 0.92, deep) + raft * 0.2 - smoothstep(0.3, 0.0, vEdge) * 0.25 - clear * 0.5;
         gl_FragColor = vec4(col, clamp(alpha, 0.0, 1.0));
       }`,
   });
@@ -732,6 +930,8 @@ function mistMaterial(lift, amount, drift) {
 export function buildQuagmawDen(world) {
   const { open, hall, pool, mire, walk, dry } = planQuagmawDen();
   const H = new Float32Array(W * D);
+  /** The cells the four great roots stand in, with the height the game takes them to be (H holds what is drawn). */
+  const pillarH = new Map();
   const zone = new Uint8Array(W * D);
   const top = new Uint8Array(W * D);
   const tint = new Float32Array(W * D * 3);
@@ -756,6 +956,10 @@ export function buildQuagmawDen(world) {
     for (let z = D - 1; z >= 0; z--) for (let x = W - 1; x >= 0; x--) for (const [dx, dz, c] of [[1, 0, 1], [0, 1, 1], [1, 1, 1.41], [-1, 1, 1.41]]) relax(x, z, dx, dz, c);
     return f;
   };
+  /** The landing's own floor: the boards that run on from the boardwalk to the gate, and the peat cutting east of them. */
+  const pillarAt = (x, z) => V.pillars.some(([px, pz, pr]) => Math.hypot(x + 0.5 - px, z + 0.5 - pz) < pr);
+  const boards = (x, z) => (x === 44 || x === 45) && z >= 163 && z <= 175 && dry[z * W + x] === 1;
+  const cutting = (x, z) => x >= 47 && x <= 51 && z >= 166 && z <= 173;
   /** How far into the peat a closed cell lies, and how far out from the bank (or the boardwalk) a wet one. */
   const bank = field((x, z) => cellOpen(x, z));
   const shore = field((x, z) => !wetCell(x, z));
@@ -783,12 +987,24 @@ export function buildQuagmawDen(world) {
         b = 0.36 * out;
       }
       if (dry[i]) {
-        // The peat bank at the landing: dry, mossy, threaded with roots.
+        // The peat bank at the landing: firm mossed peat in one calm tone, the boardwalk running on across it to
+        // the gate, and to the east a cutting of bare wet peat where turves were dug.
+        const soft = vnoise(x * 0.2, z * 0.2, 214);
         h = FLOOR + 0.3 + n * 0.08;
-        tile = patch > 0.5 ? TILE.MOSS_STONE : TILE.DIRT;
-        r = tile === TILE.DIRT ? 0.7 : 0.5;
-        g = tile === TILE.DIRT ? 0.56 : 0.64 + patch * 0.1;
-        b = 0.36;
+        tile = TILE.DIRT;
+        r = 0.4 + soft * 0.08;
+        g = 0.54 + soft * 0.14;
+        b = 0.3;
+        if (cutting(x, z)) {
+          r = 0.4;
+          g = 0.36;
+          b = 0.34;
+        }
+        if (boards(x, z)) {
+          r = 0.36;
+          g = 0.3;
+          b = 0.24;
+        }
       }
       if (walk[i]) {
         // Under the boardwalk: the deck itself is the floor.
@@ -822,22 +1038,32 @@ export function buildQuagmawDen(world) {
         const beyond = cd - V.hall.r;
         const strata = vnoise(x * 0.13, z * 0.11, 195) * 0.65 + vnoise(x * 0.45, z * 0.45, 196) * 0.35;
         h = WALL + n * 0.9 + vnoise(x * 0.3, z * 0.3, 197) * 1.4;
-        // Round the cavern the peat climbs in banks to the roof; the bog-oak roots stand as tall.
+        // Round the cavern the peat climbs in banks to the roof. Where a great bog-oak root comes down to the
+        // water there is only the mound of peat it stands in: the root itself is the pillar.
         const root = cd < V.hall.r;
-        if (root) h = 15 + n * 1.5;
+        const mound = pillarAt(x, z);
+        if (mound) {
+          // (Only to the eye. To everything that asks how high the ground is here (a shot in flight, most of all)
+          // the pillar is still the solid column it always was: see `heightAt` below.)
+          pillarH.set(i, 15 + n * 1.5);
+          h = FLOOR + 0.55 + n * 0.5;
+        } else if (root) h = 15 + n * 1.5;
         else if (z < hz + V.hall.r + 6 && beyond < 14) h = (beyond < 2 ? 8.5 : beyond < 5 ? 12.5 : 16.5) + vnoise(x * 0.3, z * 0.3, 198) * 1.2;
         // The banks come up out of the water in two ledges of cut peat, moss and root on them, before the full
         // height behind: lighter and greener low down where the lanterns reach, darker above, so the fen has depth.
         const ledge = root ? 3 : ledgeOf(x, z);
         if (ledge === 1) h = Math.min(h, FLOOR + 1.7 + n * 0.35);
         else if (ledge === 2) h = Math.min(h, FLOOR + 3.3 + n * 0.5);
-        // (Peat and mossed stone only: grass has plain green sides, which a bank must not.)
-        const mossy = ledge === 1 ? strata > 0.42 : ledge === 2 ? strata > 0.6 : strata > 0.62 || strata < 0.3;
-        tile = mossy ? TILE.MOSS_STONE : TILE.DIRT;
-        const lit = ledge === 1 ? 1 : ledge === 2 ? 0.82 : 0.6;
-        r = (mossy ? 0.44 : 0.62 + strata * 0.1) * lit;
-        g = (mossy ? 0.62 + strata * 0.08 : 0.46 + strata * 0.06) * lit;
-        b = (mossy ? 0.34 : 0.3) * lit;
+        // (Mud, top and sides. The shared mesher gives mossed stone grey stone sides, grass plain green ones and
+        // earth stone below its top three metres; the sand tile alone keeps its own face and its full tint all
+        // the way down, so the banks are that, tinted to dark wet peat, olive where moss has soaked into it.
+        // The moss itself, the roots and the vines are laid over it below.)
+        const mossy = mound || (ledge === 1 ? strata > 0.46 : strata > 0.58);
+        tile = TILE.SAND;
+        const lit = mound ? 0.9 : ledge === 1 ? 1 : ledge === 2 ? 0.84 : 0.66;
+        r = (mossy ? 0.17 : 0.22 + strata * 0.04) * lit;
+        g = (mossy ? 0.22 + strata * 0.03 : 0.18 + strata * 0.03) * lit;
+        b = (mossy ? 0.13 : 0.16) * lit;
       }
       H[i] = h;
       top[i] = tile;
@@ -873,9 +1099,9 @@ export function buildQuagmawDen(world) {
   };
   /** Everything that repeats (boards, posts, reeds, lilies, roots, trees) is drawn as instances, a band of the fen at a time. */
   const batches = new Map();
-  const put = (parts, x, y, z, rot = 0, scale = 1) => {
+  const put = (parts, x, y, z, rot = 0, scale = 1, batch = null) => {
     if (!parts) return;
-    const band = Math.floor((z - OZ) / BAND);
+    const band = batch ?? Math.floor((z - OZ) / BAND);
     let bands = batches.get(parts);
     if (!bands) batches.set(parts, (bands = new Map()));
     let list = bands.get(band);
@@ -924,8 +1150,8 @@ export function buildQuagmawDen(world) {
       const lx = ax + (bx - ax) * t;
       const lz = az + (bz - az) * t;
       const i = Math.floor(lz) * W + Math.floor(lx);
-      if (!walk[i]) continue;
-      put(walks[nWalk % 3], OX + lx, DECK - 0.9, OZ + lz, along + (hash3(nWalk, 1, 1, 900) - 0.5) * 0.06, 1);
+      if (!walk[i] && !boards(Math.floor(lx), Math.floor(lz))) continue;
+      put(walks[nWalk % 3], OX + lx, DECK - 0.9 + (walk[i] ? 0 : 0.04), OZ + lz, along + (hash3(nWalk, 1, 1, 900) - 0.5) * 0.06, 1);
       // The candle-lanterns on the mooring stakes light the way.
       if (nWalk % 3 === 1) lights.push({ x: OX + lx, y: DECK + 1, z: OZ + lz, color: 0xffc860 });
       nWalk++;
@@ -973,6 +1199,9 @@ export function buildQuagmawDen(world) {
   const traps = [buildEelTrap(1), buildEelTrap(2)];
   let reeds = 0;
   let lilies = 0;
+  let hallLilies = 0;
+  /** Lily rafts on the cavern's water: a dozen or so drifts, none over the pools. */
+  const raftAt = (x, z) => vnoise(x * 0.17, z * 0.17, 212) > 0.69 && !pool[z * W + x];
   for (let z = 3; z < D - 3; z++) {
     for (let x = 3; x < W - 3; x++) {
       const i = z * W + x;
@@ -986,9 +1215,11 @@ export function buildQuagmawDen(world) {
       if (edge && n < 0.4 && reeds < 230) {
         put(clumps[reeds % 4], wx + (n - 0.2) * 1.2, FLOOR - 0.1, wz + (hash3(x, z, 1, 207) - 0.5) * 0.6, n * 70, 1 + (reeds % 3) * 0.25);
         reeds++;
-      } else if (!edge && drift > 0.56 && n > 0.74 && lilies < 130 && m.lily?.length) {
-        put(m.lily[lilies % m.lily.length], wx, WATER + 0.01, wz, n * 30, 1 + (lilies % 3) * 0.3);
-        lilies++;
+      } else if (!edge && m.lily?.length && (hall[i] ? raftAt(x, z) && n > 0.87 && hallLilies < 64 : drift > 0.56 && n > 0.74 && lilies < 66)) {
+        // (In the cavern they lie in rafts all over the open water, not only at its far end.)
+        put(m.lily[(lilies + hallLilies) % m.lily.length], wx + (hash3(x, z, 2, 208) - 0.5) * 0.5, WATER + 0.01, wz + (hash3(x, z, 3, 208) - 0.5) * 0.5, n * 30, 1 + ((lilies + hallLilies) % 3) * 0.3, hall[i] ? 'hall' : 'fen');
+        if (hall[i]) hallLilies++;
+        else lilies++;
       } else if (edge && n > 0.9 && m.reeds?.length) {
         put(m.reeds[(x + z) % m.reeds.length], wx, FLOOR, wz, n * 40, 1.3);
       }
@@ -1110,6 +1341,14 @@ export function buildQuagmawDen(world) {
   for (const lx of [-3.3, 3.3]) world.circle(gateX + lx, gateZ, 0.9);
   lights.push({ x: gateX, y: FLOOR + 2.5, z: gateZ - 4, color: 0xc8ffe8 });
   const exitGate = group.getObjectByName('quagmaw-den-gate');
+  // A wayside shrine on the lip of the west bank, looking down on the landing.
+  for (let z = 171; z > 165; z--) {
+    const i = z * W + 37;
+    if (open[i] || bank[i] > 1.2) continue;
+    put(buildShrine(), OX + 37.45, H[i], OZ + z + 0.5, Math.PI / 2, 1.25);
+    lights.push({ x: OX + 38.2, y: H[i] + 1.2, z: OZ + z + 0.5, color: QUAG.wisp, soft: 0.45 });
+    break;
+  }
   flush();
 
   /* ------------------------------ lamplight on the ground ------------------------------ */
@@ -1134,7 +1373,7 @@ export function buildQuagmawDen(world) {
     for (let x = 0; x < W; x++) {
       const i = z * W + x;
       const [r, g, b] = lampAt(OX + x + 0.5, OZ + z + 0.5);
-      const k = open[i] ? 0.3 : 0.42;
+      const k = open[i] ? 0.3 : 0.2;
       tint[i * 3] += r * k;
       tint[i * 3 + 1] += g * k;
       tint[i * 3 + 2] += b * k;
@@ -1142,6 +1381,297 @@ export function buildQuagmawDen(world) {
   }
   const data = { H, zone, top, tint, pathMask, slope, forest };
   group.add(buildTerrainMeshes(data, world.mats.terrain, { width: W, depth: D, ox: OX, oz: OZ }));
+
+  /* ------------------------------ the banks, root-bound ------------------------------ */
+  // The cut peat of the banks is only their bones. Over it, as sticks and beams in one mesh to a band of the fen:
+  // cushions of moss and sedge on every top the camera sees, a lip of moss hanging over the edges, vines and
+  // strands down the faces, bog-oak roots that come over the lip and down into the water, bracket fungi, dead
+  // snags hung with moss on the high ground, a crown of limbs on each of the cavern's great roots, and on the
+  // landing the turves cut and stacked by whoever dug here. All fixed (hashes of the cell), all lit by the lamps.
+  const bankBufs = new Map();
+  const bufAt = (lz) => {
+    const band = Math.floor(lz / BAND);
+    let b = bankBufs.get(band);
+    if (!b) bankBufs.set(band, (b = newBuf()));
+    return b;
+  };
+  const tone = new THREE.Color();
+  /** A colour as it stands at (wx, wz): dimmed by `k`, and lit by the lamps near it. */
+  const toneAt = (wx, wz, dim = 1) => {
+    const [lr, lg, lb] = lampAt(wx, wz);
+    return (hex, k = 1) => {
+      tone.setHex(hex);
+      tone.setRGB(Math.min(1, tone.r * k * dim * (1 + lr * 0.8)), Math.min(1, tone.g * k * dim * (1 + lg * 0.8)), Math.min(1, tone.b * k * dim * (1 + lb * 0.8)));
+      return tone.getHex();
+    };
+  };
+  /** Moss hanging in strands from (x, y, z): thin sticks, pale at the tip. */
+  const strands = (buf, T, x, y, z, n, maxLen, seed) => {
+    for (let k = 0; k < n; k++) {
+      const len = Math.min(maxLen, 0.3 + hash3(k, seed, 1, 340) * 1.2);
+      const pale = hash3(k, seed, 2, 340) > 0.8;
+      stick(buf, x + (hash3(k, seed, 3, 340) - 0.5) * 0.5, y - len, z + (hash3(k, seed, 4, 340) - 0.5) * 0.5, 0.06, len, 0.06, T(pale ? BANK.lichen : BANK.vineTip), T(pale ? BANK.vineTip : BANK.vine, 0.8), 0, 0, 2);
+    }
+  };
+  /** A dead snag: a crooked bog-oak trunk with a few bare limbs, moss lying on them and hanging off them. */
+  const snag = (buf, T, x, y, z, tall, seed) => {
+    const lean = (hash3(seed, 1, 1, 341) - 0.5) * 0.9;
+    const lz = (hash3(seed, 2, 1, 341) - 0.5) * 0.9;
+    const pts = [[x, y - 0.25, z], [x + lean * 0.25, y + tall * 0.4, z + lz * 0.2], [x + lean * 0.7, y + tall * 0.75, z + lz * 0.6], [x + lean * 0.55, y + tall, z + lz]];
+    const th = [0.5, 0.4, 0.3, 0.18];
+    for (let k = 0; k < 3; k++) beam(buf, pts[k], pts[k + 1], th[k], th[k], T(k ? BANK.root : BANK.peat[0]), T(k === 2 ? BANK.rootPale : BANK.rootHi, 0.9), th[k + 1] / th[k]);
+    const limbs = 3 + (seed % 2);
+    for (let k = 0; k < limbs; k++) {
+      const a = (k / limbs) * Math.PI * 2 + seed * 1.3;
+      const from = pts[1 + (k % 2)];
+      const len = 0.9 + hash3(seed, k, 3, 341) * 1.1;
+      const end = [from[0] + Math.cos(a) * len, from[1] + 0.3 + hash3(seed, k, 4, 341) * 0.7, from[2] + Math.sin(a) * len];
+      beam(buf, [from[0], from[1] + 0.1, from[2]], end, 0.2, 0.2, T(BANK.root), T(BANK.rootHi), 0.5);
+      const mid = [(from[0] + end[0]) / 2, (from[1] + end[1]) / 2, (from[2] + end[2]) / 2];
+      stick(buf, mid[0], mid[1] + 0.05, mid[2], 0.5, 0.13, 0.4, T(BANK.moss[1]), T(BANK.moss[2 + (k % 2)]));
+      strands(buf, T, mid[0], mid[1], mid[2], 2, 1.3, seed * 7 + k);
+      strands(buf, T, end[0], end[1], end[2], 1, 1, seed * 11 + k);
+    }
+  };
+  const snags = [];
+  for (let z = 1; z < D - 1; z++) {
+    for (let x = 1; x < W - 1; x++) {
+      const i = z * W + x;
+      if (open[i] || bank[i] > 8) continue;
+      const h = H[i];
+      const bk = bank[i];
+      const buf = bufAt(z);
+      const wx = OX + x;
+      const wz = OZ + z;
+      const mound = pillarAt(x, z);
+      // (As the peat itself is: bright on the first ledge, darker on each above.)
+      const led = mound ? 1 : Math.hypot(x + 0.5 - hx, z + 0.5 - hz) < V.hall.r ? 3 : ledgeOf(x, z);
+      const T = toneAt(wx + 0.5, wz + 0.5, led === 1 ? 1 : led === 2 ? 0.86 : 0.7);
+      const R = (k) => hash3(x, z, k, 310);
+      // Moss, sedge-peat and bare peat lie in broad patches along the banks.
+      const mossy = vnoise(x * 0.21, z * 0.21, 311) * 0.75 + vnoise(x * 0.6, z * 0.6, 312) * 0.25 + (led === 1 ? 0.06 : 0);
+      const pal = mossy > 0.5 ? BANK.moss : mossy > 0.38 ? BANK.olive : BANK.peat;
+      const cushions = bk <= 2.2 ? 2 : bk <= 6.5 || R(1) > 0.45 ? 1 : 0;
+      for (let k = 0; k < cushions; k++) {
+        const w = 0.62 + R(2 + k * 7) * 0.62;
+        const d = 0.62 + R(3 + k * 7) * 0.62;
+        const hh = 0.12 + R(4 + k * 7) * 0.26;
+        const ci = Math.min(pal.length - 1, Math.floor(R(7 + k * 7) * pal.length));
+        stick(buf, wx + 0.5 + (R(5 + k * 7) - 0.5) * (1.3 - w), h - 0.03, wz + 0.5 + (R(6 + k * 7) - 0.5) * (1.3 - d), w, hh, d, T(pal[Math.max(0, ci - 1)], 0.75), T(pal[ci]), 0, 0, 0.5 + R(8 + k * 7) * 0.22);
+      }
+      // A tuft of sedge.
+      if (bk <= 5.5 && R(40) > 0.9) {
+        const cx = wx + 0.2 + R(41) * 0.6;
+        const cz = wz + 0.2 + R(42) * 0.6;
+        for (let k = 0; k < 4; k++) {
+          const a = k * 1.57 + R(43) * 6;
+          const len = 0.45 + hash3(x, z, k, 313) * 0.55;
+          stick(buf, cx + Math.cos(a) * 0.08, h, cz + Math.sin(a) * 0.08, 0.07, len, 0.07, T(REED.lo), T(k % 3 ? REED.hi : REED.dead), Math.cos(a) * len * 0.45, Math.sin(a) * len * 0.45);
+        }
+      }
+      // A root lying across the top.
+      if (bk <= 4.5 && R(50) > 0.74) {
+        const a = R(51) * Math.PI * 2;
+        const p0 = [wx + 0.5 - Math.cos(a) * 0.55, h + 0.03, wz + 0.5 - Math.sin(a) * 0.55];
+        const p1 = [wx + 0.5 + Math.sin(a) * 0.18, h + 0.1, wz + 0.5 - Math.cos(a) * 0.18];
+        const p2 = [wx + 0.5 + Math.cos(a) * 0.6, h + 0.02, wz + 0.5 + Math.sin(a) * 0.6];
+        beam(buf, p0, p1, 0.17, 0.13, T(BANK.root), T(BANK.rootHi), 1, true);
+        beam(buf, p1, p2, 0.17, 0.13, T(BANK.rootHi), T(BANK.root), 0.7, true);
+      }
+      // A dead snag on the higher ground, well apart.
+      if (!mound && led === 3 && bk > 2.6 && bk < 7.5 && z < 163 && noise(x, z, 321) > 0.955 && snags.every(([sx, sz]) => Math.hypot(sx - x, sz - z) > 6)) {
+        snags.push([x, z]);
+        snag(buf, T, wx + 0.5, h, wz + 0.5, 2.6 + R(60) * 1.6, x * 31 + z);
+      }
+      if (mound) continue;
+      // The faces that look out over the water or down on to a lower ledge.
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const j = (z + dz) * W + x + dx;
+        const wet = open[j] === 1;
+        const nh = wet ? (walk[j] || dry[j] ? H[j] : WATER) : H[j];
+        const drop = h - nh;
+        if (drop < 0.9) continue;
+        // A point on the face: u along its edge, y up, `out` from it.
+        const P = (u, y, out) => (dx ? [wx + (dx > 0 ? 1 : 0) + dx * out, y, wz + u] : [wx + u, y, wz + (dz > 0 ? 1 : 0) + dz * out]);
+        const F = (k) => hash3(x * 4 + dx + 1, z * 4 + dz + 1, k, 330);
+        // A lip of moss hanging over the edge, and a curtain of it trailing down from the lip: thin strands side
+        // by side, each its own length.
+        if (F(1) < (wet ? 0.62 : 0.36)) {
+          const len = 0.45 + F(2) * 0.55;
+          const u = len / 2 + F(3) * (1 - len);
+          const p = P(u, h - 0.12, 0.03);
+          stick(buf, p[0], p[1], p[2], dx ? 0.3 : len, 0.2 + F(4) * 0.08, dx ? len : 0.3, T(BANK.moss[1], 0.8), T(BANK.moss[2 + (F(5) > 0.6 ? 1 : 0)]), 0, 0, 0.75);
+          const n = 2 + Math.floor(F(6) * 1.9);
+          for (let k = 0; k < n; k++) {
+            const sl = Math.min(drop - 0.12, 0.22 + F(7 + k) * 0.75);
+            const q = P(u - len / 2 + ((k + 0.5) / n) * len, h - 0.1 - sl, 0.13);
+            const pale = F(13 + k) > 0.84;
+            stick(buf, q[0], q[1], q[2], dx ? 0.05 : 0.1, sl, dx ? 0.1 : 0.05, T(pale ? BANK.lichen : BANK.vineTip), T(pale ? BANK.vineTip : BANK.vine, 0.8));
+          }
+        }
+        // On a tall face, moss and vine hang from cracks part of the way up it too.
+        if (drop > 4) {
+          for (let k = 0; k < 2; k++) {
+            if (F(40 + k) > 0.6) continue;
+            const y = nh + 1.4 + F(43 + k) * Math.min(7, drop - 2.2);
+            const u = 0.15 + F(46 + k) * 0.7;
+            const p = P(u, y, 0.05);
+            stick(buf, p[0], p[1], p[2], dx ? 0.16 : 0.5, 0.14, dx ? 0.5 : 0.16, T(BANK.moss[0]), T(BANK.moss[2]), 0, 0, 0.7);
+            for (let m2 = 0; m2 < 2; m2++) {
+              const sl = 0.3 + F(49 + k * 3 + m2) * 0.9;
+              const q = P(u - 0.12 + m2 * 0.24, y - sl, 0.1);
+              stick(buf, q[0], q[1], q[2], dx ? 0.05 : 0.1, sl, dx ? 0.1 : 0.05, T(BANK.vineTip), T(BANK.vine, 0.8));
+            }
+          }
+        }
+        // Bog-oak roots: over the lip and down a low bank into the water (or on to the ledge below); out of the
+        // face of a tall one, a few metres up. Thick where they leave the peat, forked at the foot.
+        const roots = wet ? (F(16) < 0.78 ? 1 + (F(17) > 0.62 ? 1 : 0) : 0) : F(16) < 0.2 ? 1 : 0;
+        for (let k = 0; k < roots; k++) {
+          const u0 = 0.14 + F(18 + k) * 0.72;
+          const u1 = Math.max(0.05, Math.min(0.95, u0 + (F(20 + k) - 0.5) * 0.9));
+          const th = 0.2 + F(22 + k) * 0.16;
+          const tall = drop > 4.5;
+          const y0 = tall ? nh + 2.2 + F(24 + k) * 2.2 : h + 0.04;
+          const b1 = P(u0, y0, tall ? -0.1 : 0.1);
+          const b2 = P((u0 + u1) / 2, nh + (y0 - nh) * 0.4, 0.2 + F(26 + k) * 0.16);
+          const b3 = P(u1, nh - 0.16, wet ? 0.4 + F(28 + k) * 0.5 : 0.16);
+          if (!tall) beam(buf, P(u0, h + 0.03, -0.36), b1, th, th * 0.8, T(BANK.root), T(BANK.rootHi), 1, true);
+          beam(buf, b1, b2, th, th, T(BANK.rootHi), T(F(30 + k) > 0.75 ? BANK.rootPale : BANK.root), 0.85);
+          beam(buf, b2, b3, th * 0.85, th * 0.85, T(BANK.root), T(wet ? WOOD.wet : BANK.root), 0.6);
+          if (wet && F(32 + k) > 0.65) beam(buf, b2, P(u1 + (u1 > u0 ? -0.35 : 0.35), nh - 0.16, 0.3 + F(34 + k) * 0.4), th * 0.6, th * 0.6, T(BANK.root), T(WOOD.wet), 0.5);
+        }
+        // Bracket fungi, in twos and threes; here and there foxfire.
+        if (drop > 1.3 && F(36) > 0.83) {
+          const foxy = F(37) > 0.78;
+          const n = 2 + (F(38) > 0.5 ? 1 : 0);
+          for (let k = 0; k < n; k++) {
+            const p = P(0.2 + F(39) * 0.5 + k * 0.12, nh + 0.45 + ((F(60) + k * 0.37) % 1) * Math.min(3, drop - 0.8), 0.1);
+            stick(buf, p[0], p[1], p[2], dx ? 0.22 : 0.34, 0.06, dx ? 0.34 : 0.22, T(foxy ? FOX.gill : BANK.fungusLo), T(foxy ? BANK.fox : BANK.fungus));
+          }
+        }
+      }
+    }
+  }
+  // Each of the cavern's great roots ends in a crown of bare limbs under the peat roof, moss lying on them and
+  // hanging off them; and roots of its own knot over the mound it stands in.
+  V.pillars.forEach(([lx, lz, pr], k) => {
+    const buf = bufAt(lz);
+    const cx = OX + lx;
+    const cz = OZ + lz;
+    const T = toneAt(cx, cz, 0.85);
+    const top = FLOOR + 13.6;
+    for (let j = 0; j < 7; j++) {
+      const a = (j / 7) * Math.PI * 2 + k * 0.9;
+      const len = 1.9 + hash3(j, k, 1, 345) * 1.2;
+      const from = [cx + Math.cos(a) * 0.4, top - 1.2 + (j % 3) * 0.5, cz + Math.sin(a) * 0.4];
+      const mid = [cx + Math.cos(a) * len * 0.55, from[1] + 1.1, cz + Math.sin(a) * len * 0.55];
+      const end = [cx + Math.cos(a + 0.3) * len, mid[1] + 0.35, cz + Math.sin(a + 0.3) * len];
+      beam(buf, from, mid, 0.5, 0.5, T(BANK.root), T(BANK.rootHi), 0.7);
+      beam(buf, mid, end, 0.35, 0.35, T(BANK.rootHi), T(BANK.rootPale, 0.8), 0.5);
+      stick(buf, mid[0], mid[1] + 0.12, mid[2], 0.9, 0.16, 0.7, T(BANK.moss[0]), T(BANK.moss[1 + (j % 3)]));
+      strands(buf, T, mid[0], mid[1] - 0.1, mid[2], 3, 2.2, k * 13 + j);
+      strands(buf, T, end[0], end[1], end[2], 2, 1.6, k * 17 + j);
+    }
+    stick(buf, cx, top + 0.6, cz, 1.7, 0.3, 1.7, T(BANK.moss[0]), T(BANK.moss[2]));
+    for (let j = 0; j < 8; j++) {
+      const a = (j / 8) * Math.PI * 2 + k * 0.5 + 0.2;
+      const r0 = 0.9;
+      const r1 = pr + 0.5 + hash3(j, k, 2, 345) * 0.9;
+      const kn = [cx + Math.cos(a) * (r0 + r1) * 0.5, FLOOR + 1.35 + hash3(j, k, 3, 345) * 0.4, cz + Math.sin(a) * (r0 + r1) * 0.5];
+      beam(buf, [cx + Math.cos(a) * r0, FLOOR + 2.3, cz + Math.sin(a) * r0], kn, 0.42, 0.42, T(BANK.root), T(BANK.rootHi), 0.8);
+      beam(buf, kn, [cx + Math.cos(a + 0.2) * r1, WATER - 0.2, cz + Math.sin(a + 0.2) * r1], 0.34, 0.34, T(BANK.rootHi), T(WOOD.wet), 0.6);
+    }
+  });
+  // The peat cutting on the landing: turves laid out in rows to dry on the bare peat (low enough to walk over),
+  // and stacked in beehives up on the bank beside it, a turf-spade left standing in one.
+  {
+    const buf = bufAt(170);
+    for (let gz = 0; gz < 10; gz++) {
+      for (let gx = 0; gx < 5; gx++) {
+        if (hash3(gx, gz, 1, 350) > 0.88) continue;
+        const x = OX + 47.5 + gx * 0.95 + (gz % 2) * 0.3;
+        const z = OZ + 166.6 + gz * 0.72;
+        const T = toneAt(x, z);
+        const c = 1 + Math.floor(hash3(gx, gz, 2, 350) * 3);
+        stick(buf, x, sample(x, z) - 0.01, z, 0.62, 0.1 + hash3(gx, gz, 3, 350) * 0.04, 0.32, T(BANK.turf[0]), T(BANK.turf[c]));
+      }
+    }
+    let stacks = 0;
+    for (let z = 166; z < 175 && stacks < 4; z += 2) {
+      for (const x of [53, 54]) {
+        const i = z * W + x;
+        if (open[i] || bank[i] > 1.5) continue;
+        const cx = OX + x + 0.5;
+        const cz = OZ + z + 0.5;
+        const T = toneAt(cx, cz);
+        // Five courses of turves, each a ring smaller than the last.
+        for (let c = 0; c < 5; c++) {
+          const n = 6 - c;
+          const rr = 0.34 - c * 0.065;
+          for (let k = 0; k < n; k++) {
+            const a = (k / n) * Math.PI * 2 + c * 0.5 + stacks;
+            const tx = cx + Math.cos(a) * rr;
+            const tz = cz + Math.sin(a) * rr;
+            const along = Math.abs(Math.cos(a)) > 0.7;
+            stick(buf, tx, H[i] + c * 0.2, tz, along ? 0.2 : 0.36, 0.19, along ? 0.36 : 0.2, T(BANK.turf[0]), T(BANK.turf[1 + ((k + c) % 3)]));
+          }
+        }
+        stick(buf, cx, H[i] + 1, cz, 0.3, 0.14, 0.3, T(BANK.turf[0]), T(BANK.moss[3]));
+        if (stacks === 1) {
+          // The turf-spade: a long ash handle with a T grip, its iron blade in the stack.
+          beam(buf, [cx + 0.5, H[i] + 0.1, cz + 0.2], [cx + 0.72, H[i] + 1.7, cz + 0.3], 0.07, 0.07, QUAG.iron, WOOD.pale);
+          beam(buf, [cx + 0.6, H[i] + 1.7, cz + 0.12], [cx + 0.84, H[i] + 1.7, cz + 0.48], 0.07, 0.07, WOOD.pale, WOOD.hi);
+        }
+        stacks++;
+        break;
+      }
+    }
+  }
+  /* ------------------------------ on and under the cavern's water ------------------------------ */
+  // So the fight is not fought on one dark sheet: pale drowned things lie under the water all round the mire (the
+  // water is clearer over them: see `clear` below), and rafts of lily leaves lie on it, a flower here and there.
+  // Nothing here stands higher than a hunter's ankle, and nothing stops anyone.
+  const sunk = [];
+  for (const [kind, lx, lz, rot] of [
+    ['punt', 33, 40, 0.5], ['ribs', 57, 43, 2.4], ['roots', 36, 22, 0], ['punt', 56, 21, -0.7], ['ribs', 38, 53, 0.3], ['roots', 52, 56, 1],
+    ['roots', 18, 38, 2], ['ribs', 71, 36, 1.2], ['punt', 45.5, 49, 1.8], ['roots', 60, 33, 3], ['roots', 30, 31, 4], ['ribs', 45, 15, 0.2],
+  ]) {
+    const cell = Math.floor(lz) * W + Math.floor(lx);
+    if (!wetCell(Math.floor(lx), Math.floor(lz)) || pool[cell] || mire[cell] || shore[cell] < 3) continue;
+    sunkenInto(bufAt(lz), kind, OX + lx, OZ + lz, rot, sunk.length + 1, toneAt(OX + lx, OZ + lz));
+    sunk.push([OX + lx, OZ + lz]);
+  }
+  const PAD = [0x3a7c38, 0x4e9a44, 0x6cb454, 0x5c8438];
+  for (let z = 3; z < D - 3; z++) {
+    for (let x = 3; x < W - 3; x++) {
+      const i = z * W + x;
+      if (!hall[i] || !wetCell(x, z) || mire[i] || shore[i] < 2 || !raftAt(x, z)) continue;
+      const n = noise(x, z, 199);
+      if (n < 0.24 || n > 0.87) continue;
+      const buf = bufAt(z);
+      const R = (k) => hash3(x, z, k, 370);
+      const cx = OX + x + 0.2 + R(1) * 0.6;
+      const cz = OZ + z + 0.2 + R(2) * 0.6;
+      const T = toneAt(cx, cz);
+      const w = 0.46 + R(3) * 0.42;
+      const col = PAD[Math.floor(R(4) * 4)];
+      // A leaf: two flat boxes crossed, so it is not square; one side notched darker.
+      stick(buf, cx, WATER + 0.004, cz, w, 0.03, w * 0.62, T(col, 0.7), T(col));
+      stick(buf, cx, WATER + 0.006, cz, w * 0.62, 0.03, w, T(col, 0.7), T(col, 1.08));
+      if (R(5) > 0.84) {
+        // A flower: pale pink petals round a yellow heart.
+        stick(buf, cx + 0.05, WATER + 0.03, cz - 0.04, 0.22, 0.1, 0.22, T(0xd87aa0), T(0xf6c0d4));
+        stick(buf, cx + 0.05, WATER + 0.12, cz - 0.04, 0.1, 0.06, 0.1, T(0xe8c040), T(0xffe880));
+      }
+    }
+  }
+  for (const [, buf] of bankBufs) {
+    if (!buf.idx.length) continue;
+    const mesh = new THREE.Mesh(bufGeo(buf), world.mats.solid);
+    mesh.name = 'quagmaw-banks';
+    group.add(mesh);
+  }
 
   /* ------------------------------ the bog water and the mist ------------------------------ */
   // One sheet over every wet cell, the fen and the cavern: it knows how far it is from the bank (rings, the silt
@@ -1154,6 +1684,7 @@ export function buildQuagmawDen(world) {
     const edge = [];
     const depth = [];
     const glow = [];
+    const mark = [];
     const idx = [];
     const corner = (cx, cz) => {
       let near = 99;
@@ -1179,7 +1710,13 @@ export function buildQuagmawDen(world) {
           const [e, d] = corner(cx, cz);
           edge.push(e);
           depth.push(d);
-          glow.push(...lampAt(OX + cx, OZ + cz).map((v) => v * 0.13));
+          glow.push(...lampAt(OX + cx, OZ + cz).map((v) => v * 0.2));
+          // The marsh-light that wells up out of the mire where Quagmaw lies, fading out across the cavern; and
+          // how clear the water is here (over each drowned thing it is clear to the bottom).
+          const lair = Math.max(0, 1 - Math.hypot(OX + cx - V.nest.x, OZ + cz - V.nest.z) / 17);
+          let clear = 0;
+          for (const [sx, sz] of sunk) clear = Math.max(clear, 1 - Math.hypot(OX + cx - sx, OZ + cz - sz) / 3.8);
+          mark.push(lair * lair, Math.min(1, clear * 1.5));
         }
         idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
       }
@@ -1189,6 +1726,7 @@ export function buildQuagmawDen(world) {
     geo.setAttribute('aEdge', new THREE.Float32BufferAttribute(edge, 1));
     geo.setAttribute('aDepth', new THREE.Float32BufferAttribute(depth, 1));
     geo.setAttribute('aGlow', new THREE.Float32BufferAttribute(glow, 3));
+    geo.setAttribute('aMark', new THREE.Float32BufferAttribute(mark, 2));
     geo.setIndex(new THREE.Uint32BufferAttribute(idx, 1));
     geo.computeBoundingSphere();
     const water = new THREE.Mesh(geo, waterMat);
@@ -1204,16 +1742,26 @@ export function buildQuagmawDen(world) {
   }
 
   /* ------------------------------- particles ------------------------------- */
-  // Will-o'-wisps drifting and bobbing through the fen and the cavern, small gas motes rising off the water, and
-  // bubbles of marsh gas breaking out of the mire.
-  const BITS = 300;
+  // Will-o'-wisps drifting and bobbing through the fen and the cavern (a company of them always over the mire and
+  // the water round it), fireflies blinking along the reeds at the foot of the banks, small gas motes rising off
+  // the water, and bubbles of marsh gas breaking out of the mire.
+  const BITS = 372;
+  const WISPS = 36;
+  const LAIR_WISPS = 20;
+  const FLIES = 52;
   const openCells = [];
   const mireCells = [];
+  const lairCells = [];
+  const edgeCells = [];
   for (let i = 0; i < W * D; i++) {
     if (!open[i] || walk[i]) continue;
     openCells.push(i);
     if (mire[i]) mireCells.push(i);
+    if (hall[i] && Math.hypot((i % W) + 0.5 - (V.nest.x - OX), Math.floor(i / W) + 0.5 - (V.nest.z - OZ)) < 17) lairCells.push(i);
+    if (!dry[i] && shore[i] > 0 && shore[i] < 2.5) edgeCells.push(i);
   }
+  /** What bit k is, all its lives. */
+  const kindOf = (k) => (k < WISPS + LAIR_WISPS ? 'wisp' : k < WISPS + LAIR_WISPS + FLIES ? 'fly' : k % 3 === 0 && mireCells.length ? 'bubble' : 'mote');
   const pos = new Float32Array(BITS * 3);
   const col = new Float32Array(BITS * 3);
   const size = new Float32Array(BITS);
@@ -1224,20 +1772,21 @@ export function buildQuagmawDen(world) {
   const R = clock.r;
   const respawn = (k) => {
     const s = state[k];
-    s.kind = k < 36 ? 'wisp' : k % 3 === 0 && mireCells.length ? 'bubble' : 'mote';
-    const cells = s.kind === 'bubble' ? mireCells : openCells;
+    s.kind = kindOf(k);
+    const cells = s.kind === 'bubble' ? mireCells : s.kind === 'fly' ? edgeCells : k >= WISPS && k < WISPS + LAIR_WISPS ? lairCells : openCells;
     const i = cells[Math.floor(R() * cells.length)];
     s.x = OX + (i % W) + R();
     s.z = OZ + Math.floor(i / W) + R();
-    s.y = s.kind === 'wisp' ? WATER + 0.8 + R() * 2.6 : WATER + 0.05;
-    s.vy = s.kind === 'wisp' ? 0 : s.kind === 'bubble' ? 0.6 + R() * 0.8 : 0.15 + R() * 0.35;
-    s.max = s.kind === 'wisp' ? 7 + R() * 6 : s.kind === 'bubble' ? 0.8 + R() * 0.6 : 3 + R() * 4;
+    s.y = s.kind === 'wisp' ? WATER + 0.8 + R() * 2.6 : s.kind === 'fly' ? WATER + 0.4 + R() * 2 : WATER + 0.05;
+    s.vy = s.kind === 'wisp' || s.kind === 'fly' ? 0 : s.kind === 'bubble' ? 0.6 + R() * 0.8 : 0.15 + R() * 0.35;
+    s.max = s.kind === 'wisp' ? 7 + R() * 6 : s.kind === 'fly' ? 5 + R() * 5 : s.kind === 'bubble' ? 0.8 + R() * 0.6 : 3 + R() * 4;
   };
   for (let k = 0; k < BITS; k++) {
     const F = clock.fixed(k);
-    const wisp = k < 36;
-    col.set(wisp ? (k % 4 === 0 ? [1.0, 0.82, 0.4] : [0.45, 1.0, 0.8]) : k % 3 === 0 ? [0.5, 0.9, 0.4] : [0.55, 0.95, 0.85], k * 3);
-    size[k] = wisp ? 0.45 + F() * 0.3 : 0.06 + F() * 0.08;
+    const wisp = kindOf(k) === 'wisp';
+    const fly = kindOf(k) === 'fly';
+    col.set(wisp ? (k % 4 === 0 ? [1.0, 0.82, 0.4] : [0.45, 1.0, 0.8]) : fly ? [0.95, 1.0, 0.4] : k % 3 === 0 ? [0.5, 0.9, 0.4] : [0.55, 0.95, 0.85], k * 3);
+    size[k] = wisp ? 0.45 + F() * 0.3 : fly ? 0.14 + F() * 0.06 : 0.06 + F() * 0.08;
     state[k].phase = F() * Math.PI * 2;
   }
   const geo = new THREE.BufferGeometry();
@@ -1295,7 +1844,14 @@ export function buildQuagmawDen(world) {
     cool: 0,
     respawn: 0,
     hinted: false,
-    heightAt: sample,
+    // What is drawn, except in the great roots: there the drawn ground is a low mound under a root that is a model,
+    // and the game is told the height of the column the root stands for, so nothing flies or sees through it.
+    heightAt: (x, z) => {
+      const lx = Math.floor(x - OX);
+      const lz = Math.floor(z - OZ);
+      if (lx < 0 || lz < 0 || lx >= W || lz >= D) return WALL;
+      return pillarH.get(lz * W + lx) ?? H[lz * W + lx];
+    },
     contains(x, z) {
       return x >= OX && z >= OZ && x < OX + W && z < OZ + D;
     },
@@ -1316,7 +1872,14 @@ export function buildQuagmawDen(world) {
      */
     update(dt, at = null, game = null) {
       if (!group.visible) return;
-      if (game?.sky) game.sky.denMood = MOOD;
+      if (game?.sky) {
+        // The light lifts as the hunter comes out of the narrow fen into the great cavern.
+        const lz = at ? at.z - OZ : D;
+        const k = Math.max(0, Math.min(1, (hz + V.hall.r + 8 - lz) / 12));
+        const e = k * k * (3 - 2 * k);
+        for (const f of ['near', 'far', 'hemi', 'sunI']) MOOD[f] = MOOD_FEN[f] + (MOOD_HALL[f] - MOOD_FEN[f]) * e;
+        game.sky.denMood = MOOD;
+      }
       // The exit gate stands between a hunter who has just arrived and the camera behind them: it steps aside
       // while the camera is on its far side, as the root arches do.
       if (exitGate && game?.camera) exitGate.visible = game.camera.position.z < gateZ - 0.6;
@@ -1332,6 +1895,11 @@ export function buildQuagmawDen(world) {
           s.x += Math.sin(s.age * 0.7 + s.phase) * 0.6 * dt;
           s.z += Math.cos(s.age * 0.5 + s.phase * 2) * 0.6 * dt;
           s.y += Math.sin(s.age * 1.9 + s.phase) * 0.25 * dt;
+        } else if (s.kind === 'fly') {
+          // A firefly loops about one spot.
+          s.x += Math.sin(s.age * 1.3 + s.phase) * 0.45 * dt;
+          s.z += Math.cos(s.age * 1.1 + s.phase * 3) * 0.45 * dt;
+          s.y += Math.sin(s.age * 2.3 + s.phase) * 0.3 * dt;
         } else {
           s.x += Math.sin(s.age * 1.5 + s.phase) * 0.15 * dt;
           s.y += s.vy * dt;
@@ -1345,7 +1913,8 @@ export function buildQuagmawDen(world) {
         pos[k * 3 + 1] = s.y;
         pos[k * 3 + 2] = s.z;
         const fade = Math.sin(Math.min(1, s.age / s.max) * Math.PI);
-        life[k] = s.kind === 'wisp' ? fade * (0.55 + 0.45 * Math.sin(s.age * 3 + s.phase)) : s.kind === 'bubble' ? fade * 0.7 : fade * 0.4;
+        // (A firefly blinks: lit for a moment, dark for longer.)
+        life[k] = s.kind === 'wisp' ? fade * (0.55 + 0.45 * Math.sin(s.age * 3 + s.phase)) : s.kind === 'fly' ? fade * Math.max(0, Math.sin(s.age * 2.6 + s.phase)) ** 4 : s.kind === 'bubble' ? fade * 0.7 : fade * 0.4;
         if (s.gone) life[k] = 0;
       }
       geo.attributes.position.needsUpdate = true;
@@ -1433,4 +2002,17 @@ export function placeFenGate(world) {
     world.circle(p.x, p.z, 0.7);
   }
   world.lightSpots.push({ x: g.x + fx * 2, y: world.heightAt(g.x, g.z) + 2.4, z: g.z + fz * 2, color: QUAG.wisp });
+  // What the fen looks like inside, shown on the way up to it: two black seeps with lilies either side of the
+  // path, clear of the way in, and foxfire glowing among the reeds' feet. Flat or ankle-high: nothing stops anyone.
+  for (const [back, side, r, seed] of [[-3.4, -5.8, 1.7, 4], [-2.6, 6, 1.5, 5]]) {
+    const p = at(back, side);
+    const y = world.heightAt(p.x, p.z);
+    put(buildMirePool(r, 900 + seed), p, seed, 1, { y: y + 0.04 });
+    for (let k = 0; k < 2 && m.lily?.length; k++) {
+      const a = k * 2.6 + seed;
+      put(m.lily[(k + seed) % m.lily.length], { x: p.x + Math.cos(a) * r * 0.45, z: p.z + Math.sin(a) * r * 0.45 }, a, 1.1, { y: y + 0.1 });
+    }
+  }
+  const fox = [buildFoxfire(1), buildFoxfire(2), buildFoxfire(3)];
+  [[2.4, -4.2], [3.6, 4.4], [-1.2, -4.6], [-0.6, 4.8], [6.4, -3.2], [7, 3.4], [-4.6, -4.2]].forEach(([back, side], k) => put(fox[k % 3], at(back, side), k * 1.9, 1.1 + (k % 2) * 0.2));
 }

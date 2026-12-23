@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('../..', import.meta.url)).replace(/\/$/, '');
 const OUT = process.env.OUT || `${ROOT}/agent-logs/fen-art/shots`;
 const TAG = process.argv[2] || 'models';
+// The colour of the arena's water under the dim stage (round 1's was about 0x0b2020).
+const WATER_COL = Number(process.env.WATER || 0x1c3a34);
 mkdirSync(OUT, { recursive: true });
 const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright');
 const { createServer } = await import(`${ROOT}/node_modules/vite/dist/node/index.js`);
@@ -19,7 +21,7 @@ try {
   page.on('pageerror', (e) => console.error('page error:', e.message.slice(0, 300)));
   page.on('console', (m) => { if (m.type() === 'error') console.error('console:', m.text().slice(0, 300)); });
   await page.goto(`http://127.0.0.1:${port}/admin/`, { waitUntil: 'domcontentloaded' }).catch(() => {});
-  const res = await page.evaluate(async () => {
+  const res = await page.evaluate(async (WATER_COL) => {
     const THREE = await import('/agent-logs/fen-art/three.js');
     const { MONSTER_BUILDERS } = await import('/src/entities/monsters.js');
     const { FAMILY_BY_TYPE } = await import('/src/entities/mobFamilies.js');
@@ -48,7 +50,7 @@ try {
       hemi.intensity = dim ? 0.75 : 2.0;
       hemi.color.set(dim ? 0x9fd6b6 : 0xffffff);
       key.intensity = dim ? 0.45 : 1.8;
-      floor.material.color.set(dim ? 0x0f1a14 : 0x2b2f36);
+      floor.material.color.set(dim === 'water' ? WATER_COL : dim ? 0x0f1a14 : 0x2b2f36);
       grid.visible = !dim;
     };
     const sink = new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : sink), apply: () => sink });
@@ -93,11 +95,12 @@ try {
         orc = make('orcwarrior', o.orc);
         scene.add(orc.obj);
       }
-      light(!!o.dim);
+      light(o.dim);
       const look = o.look || [0, 1, 0];
       const r = o.r || 6;
       const ang = o.ang ?? 0.5;
-      if (o.top) cam.position.set(look[0], look[1] + r * 0.82, look[2] - r * 0.57);
+      if (o.game) cam.position.set(look[0] + Math.sin(o.game) * r * 0.605, look[1] + r * 0.796, look[2] + Math.cos(o.game) * r * 0.605);
+      else if (o.top) cam.position.set(look[0], look[1] + r * 0.82, look[2] - r * 0.57);
       else cam.position.set(look[0] + Math.sin(ang) * r, look[1] + (o.high ?? r * 0.18), look[2] + Math.cos(ang) * r);
       cam.lookAt(...look);
       renderer.render(scene, cam);
@@ -145,9 +148,63 @@ try {
       }),
       [['enraged', 'quagmaw', { ...H, ang: 0.7, hp: 0.3 }], ['enraged bite', 'quagmaw', { ...H, ang: 0.7, hp: 0.3, state: '>bitewind|bite', at: 0.5 }], ['dead 1.0', 'quagmaw', { ...H, ang: 0.7, state: 'dead', at: 1.0 }], ['dead 2.4', 'quagmaw', { ...H, ang: 0.7, state: 'dead', at: 2.4 }], ['underside', 'quagmaw', { ...H, ang: 0.5, high: -3 }]],
     ]);
+    // The game's own follow camera (20 m out, pitched 0.92) over the arena's water, the hunter-sized orc beside her:
+    // at rest, at the end of every windup, enraged, and dead. `game` is the side the camera is on (0 = in front).
+    const GQ = { r: 26, look: [0, 1.5, 3], dim: 'water', orc: 6 };
+    out['game-quagmaw'] = sheet([
+      [['game camera, front', 'quagmaw', { ...GQ, game: 0.001 }], ['front left', 'quagmaw', { ...GQ, game: 0.9 }], ['side', 'quagmaw', { ...GQ, game: Math.PI / 2 }], ['behind', 'quagmaw', { ...GQ, game: Math.PI }], ['walk', 'quagmaw', { ...GQ, game: 0.5, state: 'walk', at: 0.7 }]],
+      ...[Object.keys(QUAGMAW_SKILLS).slice(0, 5), Object.keys(QUAGMAW_SKILLS).slice(5)].map((ks) => ks.map((k) => {
+        const s = QUAGMAW_SKILLS[k];
+        return [`${k} wind`, 'quagmaw', { ...GQ, game: 0.4, state: `${k}wind`, at: s.wind * 0.98, hp: s.rage ? 0.3 : 1 }];
+      })),
+      [['enraged', 'quagmaw', { ...GQ, game: 0.001, hp: 0.3 }], ['enraged, left', 'quagmaw', { ...GQ, game: 0.9, hp: 0.3 }], ['dead 0.8', 'quagmaw', { ...GQ, game: 0.4, state: 'dead', at: 0.8 }], ['dead 1.6', 'quagmaw', { ...GQ, game: 0.4, state: 'dead', at: 1.6 }], ['dead 2.6', 'quagmaw', { ...GQ, game: 0.4, state: 'dead', at: 2.6 }]],
+    ].filter((r) => r.length));
+    const GB = { r: 20, look: [1.2, 0.5, 0.5], orc: 3 };
+    out['game-bogling'] = sheet([
+      [['game camera on water', 'bogling', { ...GB, game: 0.4, dim: 'water' }], ['from behind', 'bogling', { ...GB, game: 2.6, dim: 'water' }], ['walk', 'bogling', { ...GB, game: 1.2, dim: 'water', state: 'walk', at: 0.4 }], ['bitewind', 'bogling', { ...GB, game: 0.6, dim: 'water', state: 'bitewind', at: 0.44 }], ['dead 0.8', 'bogling', { ...GB, game: 0.6, dim: 'water', state: 'dead', at: 0.8 }]],
+      [['close, from above', 'bogling', { r: 8, look: [0, 0.4, 0], game: 0.4, dim: 'water' }], ['close, behind', 'bogling', { r: 8, look: [0, 0.4, 0], game: 2.6, dim: 'water' }], ['slamwind', 'bogling', { r: 8, look: [0, 0.4, 0], game: 0.6, dim: 'water', state: 'slamwind', at: 0.68 }], ['spitwind', 'bogling', { r: 8, look: [0, 0.4, 0], game: 0.6, dim: 'water', state: 'spitwind', at: 0.6 }], ['bright stage', 'bogling', { r: 8, look: [0, 0.4, 0], game: 2.6 }]],
+    ]);
+    // The menu pictures (bestiary, trophies): the catalog's own subject and framing, its lights and tone mapping.
+    {
+      const { buildSubject } = await import('/src/ui/catalog.js');
+      const PX = 512;
+      const mc = document.createElement('canvas');
+      mc.width = PX; mc.height = PX;
+      const mr = new THREE.WebGLRenderer({ canvas: mc, antialias: true, alpha: true, preserveDrawingBuffer: true });
+      mr.outputColorSpace = THREE.SRGBColorSpace;
+      mr.toneMapping = THREE.AgXToneMapping;
+      mr.toneMappingExposure = 1.05;
+      mr.setClearColor(0x000000, 0);
+      const ms = new THREE.Scene();
+      ms.add(new THREE.HemisphereLight(0xffffff, 0x8a96ad, 1.25));
+      const k1 = new THREE.DirectionalLight(0xfff2dc, 2.6); k1.position.set(3, 5, 4);
+      const k2 = new THREE.DirectionalLight(0xb8d0ff, 0.9); k2.position.set(-4, 2, -3);
+      ms.add(k1, k2);
+      const mcam = new THREE.PerspectiveCamera(28, 1, 0.05, 200);
+      const outc = document.createElement('canvas');
+      outc.width = PX * 4; outc.height = PX * 2;
+      const ctx = outc.getContext('2d');
+      ctx.fillStyle = '#20242c';
+      ctx.fillRect(0, 0, outc.width, outc.height);
+      ['quagmaw', 'bogling'].forEach((id, row) => {
+        const subject = buildSubject({ kind: 'monster', id }, false);
+        [0, 1.6, 3.2, 4.7].forEach((turn, c) => {
+          const vf = (mcam.fov * Math.PI) / 180;
+          const dist = (subject.radius / Math.sin(vf / 2)) * 1.04;
+          mcam.position.set(0, Math.sin(subject.pitch) * dist, Math.cos(subject.pitch) * dist);
+          mcam.lookAt(0, 0, 0);
+          subject.spin.rotation.y = subject.yaw + turn;
+          ms.add(subject.spin);
+          mr.render(ms, mcam);
+          ms.remove(subject.spin);
+          ctx.drawImage(mc, c * PX, row * PX);
+        });
+      });
+      out.menu = outc.toDataURL('image/jpeg', 0.88);
+    }
     const count = (type) => { const m = MONSTER_BUILDERS[type](); let meshes = 0; m.root.traverse((o) => { if (o.isMesh) meshes++; }); return { tris: m.tris, meshes }; };
     return { sheets: out, metrics: { quagmaw: count('quagmaw'), bogling: count('bogling') } };
-  });
+  }, WATER_COL);
   console.log('METRICS', JSON.stringify(res.metrics));
   for (const [name, url] of Object.entries(res.sheets)) {
     writeFileSync(`${OUT}/${TAG}-sheet-${name}.jpg`, Buffer.from(url.split(',')[1], 'base64'));

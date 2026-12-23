@@ -38,8 +38,9 @@ function exercise(type, model, states, hp = 1) {
 
 test('the Bogling keeps its rig and its cost, and moves through every state', () => {
   const b = buildBogling();
-  // Before the art pass: 7,880 triangles in 15 meshes.
-  assert.ok(b.tris > 7880 && b.tris <= 8800, `bogling triangles ${b.tris}`);
+  // Before the art pass: 7,880 triangles in 15 meshes. After round 1 and round 2 alike: 8,276 in 15 (round 2 only
+  // repainted its back).
+  assert.ok(b.tris > 7880 && b.tris <= 8700, `bogling triangles ${b.tris}`);
   assert.ok(meshes(b.root) <= 15, `bogling meshes ${meshes(b.root)}`);
   for (const k of ['body', 'head', 'jaw', 'lure', 'tail']) assert.ok(b.parts[k]?.isObject3D, `bogling part ${k}`);
   assert.equal(b.parts.legs.length, 4);
@@ -52,8 +53,8 @@ test('the Bogling keeps its rig and its cost, and moves through every state', ()
 
 test('Quagmaw keeps her rig and her cost, and moves through every state, calm and enraged', () => {
   const q = buildQuagmaw();
-  // Before the art pass: 125,764 triangles in 47 meshes.
-  assert.ok(q.tris > 125764 && q.tris <= 140000, `quagmaw triangles ${q.tris}`);
+  // Before the art pass: 125,764 triangles in 47 meshes. After round 1: 133,200 in 46. After round 2: 134,296 in 46.
+  assert.ok(q.tris > 125764 && q.tris <= 138000, `quagmaw triangles ${q.tris}`);
   assert.ok(meshes(q.root) <= 47, `quagmaw meshes ${meshes(q.root)}`);
   const p = q.parts;
   assert.ok(p.body.isObject3D && p.vents.isObject3D && p.ventMat.isMaterial);
@@ -89,4 +90,28 @@ test('the fen is redressed without moving its floor, and takes its own light fro
   assert.match(den, /new THREE\.InstancedMesh/);
   assert.doesNotMatch(den, /Math\.random/);
   assert.doesNotMatch(src('../src/entities/quagmawModel.js'), /Math\.random/);
+});
+
+test('round 2: the banks, the water and the light are dressed without telling the game anything new', () => {
+  const den = src('../src/world/quagmawDen.js');
+  // The four great roots are drawn as a root on a low mound, but the game is still told the column's height there
+  // (a shot in flight stops on `heightAt`), so they are the cover they were.
+  assert.match(den, /pillarH\.set\(i, 15 \+ n \* 1\.5\);/);
+  assert.match(den, /heightAt: \(x, z\) => \{[^}]*return pillarH\.get\(lz \* W \+ lx\) \?\? H\[lz \* W \+ lx\];/);
+  // The landing's floor is the height it was: the boards are laid on it, not built into it.
+  assert.match(den, /if \(dry\[i\]\) \{[^}]*h = FLOOR \+ 0\.3 \+ n \* 0\.08;/);
+  assert.doesNotMatch(den, /if \(boards\(x, z\)\) \{\s*h = /);
+  // The bank dressing is merged into the den's bands (one mesh a band), not one mesh a root.
+  assert.match(den, /name = 'quagmaw-banks'/);
+  // No light is added that the renderer must work out each frame, and the light the den asks of the sky is still
+  // one object, handed over once a frame.
+  assert.doesNotMatch(den, /new THREE\.(PointLight|SpotLight|DirectionalLight|HemisphereLight|AmbientLight)/);
+  assert.equal(den.match(/game\.sky\.denMood = MOOD;/g).length, 1);
+  // The exit gate still steps aside for the camera exactly as it did.
+  assert.match(den, /exitGate\.visible = game\.camera\.position\.z < gateZ - 0\.6/);
+  assert.match(den, /update\(dt, at = null, game = null\)/);
+  // Nothing reads the group round 1 took out.
+  for (const f of ['../src/world/quagmawDen.js', '../src/entities/quagmawAI.js', '../src/entities/boglingAI.js', '../src/entities/quagmawFenAI.js', '../src/main.js']) assert.doesNotMatch(src(f), /quagmaw-vault-root/, f);
+  // The water's shader still only raises what cannot be negative.
+  for (const m of den.matchAll(/pow\(([^;]*?),\s*[\d.]+\)/g)) assert.match(m[1], /^(max|clamp)\(/, `pow base guarded: ${m[0]}`);
 });

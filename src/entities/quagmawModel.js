@@ -25,6 +25,19 @@ const SKIN = {
   toad: { lo: 0x34360e, a: 0x747c1c, b: 0x959a28, hi: 0xc6c23c, slick: 0xeeea80 },
   eel: { lo: 0x0a1a28, a: 0x143c56, b: 0x1b566e, hi: 0x2c8e9a, slick: 0x90eee4 },
 };
+/**
+ * The wet rim: the same hides a step lighter, for the scales along the back of each neck and either side of her
+ * spine. From the hunter's camera (above, in the fen's dim light) that pale line is what draws her outline on the
+ * dark water.
+ */
+const RIM = {
+  body: { lo: C.hideMid, a: 0x8cd88a, b: C.slick, hi: 0xc8f8bc, slick: 0xecffe4 },
+  gator: { lo: 0x44842f, a: 0xa4dc6c, b: 0xc0ee8c, hi: 0xdcf8ac, slick: 0xf2ffd8 },
+  toad: { lo: 0x959a28, a: 0xe2de60, b: 0xeeea80, hi: 0xf8f4a4, slick: 0xfffcd0 },
+  eel: { lo: 0x1b566e, a: 0x58c4c8, b: 0x90eee4, hi: 0xb8f8f0, slick: 0xe4fffa },
+};
+/** Lily leaves and their flowers, carried off on her back. */
+const LILY = { pad: 0x4ea848, padHi: 0x86d268, padLo: 0x2c6e30, petal: 0xf2a6c4, petalHi: 0xffd8e6, heart: 0xffe070 };
 /** The belly of each neck: the gator's cream, the toad's yolk yellow, the eel's pale aqua. */
 const BELLY = {
   body: [C.bellyLo, C.belly, C.bellyHi],
@@ -170,7 +183,7 @@ function barnacles(R, p, r, n, seed) {
 }
 
 /** A gator eye: a ridged lid of hide round a glowing gold eye with a black slit pupil. */
-function eye(R, c, r, col, slit = 'v', lid = C.hideLo) {
+function eye(R, c, r, col, slit = 'v', lid = C.hideLo, brow = 1) {
   R.ell(c, r * 1.35, lid);
   const ec = [c[0] + Math.sign(c[0] || 1) * r * 0.35, c[1] + r * 0.2, c[2] + r * 0.25];
   R.ell(ec, r, col, true);
@@ -178,7 +191,9 @@ function eye(R, c, r, col, slit = 'v', lid = C.hideLo) {
   if (slit === 'v') R.cap([ec[0] + Math.sign(c[0] || 1) * r * 0.8, ec[1] - half, ec[2] + r * 0.4], [ec[0] + Math.sign(c[0] || 1) * r * 0.8, ec[1] + half, ec[2] + r * 0.4], 0.45, 0.45, C.pupil);
   else R.cap([ec[0] + Math.sign(c[0] || 1) * r * 0.8, ec[1], ec[2] - half], [ec[0] + Math.sign(c[0] || 1) * r * 0.8, ec[1], ec[2] + half], 0.5, 0.5, C.pupil);
   // The heavy brow lid over the top.
-  R.cap([c[0], c[1] + r * 0.9, c[2] - r], [c[0], c[1] + r * 1.1, c[2] + r * 1.1], r * 0.7, r * 0.45, lid, [1.2, 0.6, 1]);
+  // (`brow` under 1 draws the lid back and thins it, so the eye shows from above.)
+  if (brow >= 1) R.cap([c[0], c[1] + r * 0.9, c[2] - r], [c[0], c[1] + r * 1.1, c[2] + r * 1.1], r * 0.7, r * 0.45, lid, [1.2, 0.6, 1]);
+  else R.cap([c[0] - Math.sign(c[0] || 1) * r * 0.5, c[1] + r * 0.8, c[2] - r * 1.2], [c[0] - Math.sign(c[0] || 1) * r * 0.4, c[1] + r * 0.9, c[2] + r * 0.2], r * 0.6 * brow, r * 0.35 * brow, lid, [1.1, 0.6, 1]);
 }
 
 // ---------------------------------------------------------------------------------------------- Quagmaw
@@ -233,8 +248,8 @@ const bodyCol = (x, y, z, t, u) => {
   const crust = 17 + Math.sin(z * 0.31 + x * 0.2) * 2 + Math.sin(z * 0.9) * 0.8;
   if (y < 11.5) return belly(x, y, z);
   if (y < crust) return h(x / 2, y / 2, z / 2, 101) > 0.94 ? C.barnacle : peat(x, y, z);
-  // A pale lateral line of spots along each flank, just over the peat.
-  if (y < crust + 3.4 && y > crust + 1.8 && frac(z / 5.2) < 0.42) return jitter(C.slick, 0.04, h(x, y, z, 103));
+  // A pale lateral line of dashes along each flank at her widest, where the camera above sees her edge.
+  if (y < crust + 8.4 && y > crust + 5.8 && frac(z / 5.2) < 0.6) return jitter(y > crust + 7.4 ? 0xecffe4 : 0xc8f8bc, 0.03, h(x, y, z, 103));
   if (y > 31 && h(x / 4, y / 4, z / 4, 102) > 0.62) return moss(x, y, z);
   if (saddle(x, y, z, 38) > 0) return scales(SKIN.dark, x, y, z, 0.5);
   return hide(x, y, z, Math.max(0, (y - 26) / 10));
@@ -254,6 +269,8 @@ function neckCol(a, b, kind, i) {
     if (front > 0.36) return (own ? BELLY[kind] : BELLY.body)[0];
     // Dark rings round the back of the neck, two to a segment.
     if (front < 0.1 && frac(t * 2 + 0.25) < 0.2) return scales(SKIN.dark, x, y, z, 0.2);
+    // The wet rim down the back of the neck, either side of its ridge.
+    if (front < -0.58) return scales(own ? RIM[kind] : RIM.body, x, y, z, 0.9);
     return scales(own ? SKIN[kind] : SKIN.body, x, y, z, 0.45);
   };
 }
@@ -269,6 +286,16 @@ function sculptQuagmaw() {
   for (const s of [1, -1]) {
     R.ell([s * 15, 22, -20], [8, 9, 10], bodyCol);
     R.ell([s * 15, 23, 11], [7.5, 9, 8], bodyCol);
+  }
+  // Wet light on her: pale scales in dashes either side of the spine from the shoulders to the hips, and a sheen
+  // on the crown of each shoulder and haunch. (Painted on the hide before anything is grown or hung on it.)
+  for (let z = 17; z > -31; z -= 4.4) {
+    for (const s of [1, -1]) R.stamp([s * 3.8, skinY(s * 3.8, z), z], [1.9, 2.6, 2], (x, y, zz) => scales(RIM.body, x, y, zz, 1));
+  }
+  for (const s of [1, -1]) {
+    for (const [x, z, r] of [[15, 11, 5], [15, -20, 5.5]]) {
+      R.stamp([s * x, skinY(s * x, z) - 0.5, z], [r, 3, r], (px, py, pz, d, old) => (d < 0.75 && h(px / 2, py, pz / 2, 104) > 0.35 ? mix(old, C.slick, 0.4) : null));
+    }
   }
   // The dorsal ridge: hooked bony plates from the shoulders to the tail.
   // (They stand between the vents in her spine, so each vent still shows.)
@@ -286,6 +313,18 @@ function sculptQuagmaw() {
   for (const [x, z, n, tall, seed] of [[9, 2, 9, 18, 1], [-10, -4, 10, 21, 2], [5, -16, 8, 15, 3], [-6, -24, 7, 14, 4], [12, -24, 6, 12, 5], [-14, 8, 5, 12, 6]]) {
     reeds(R, [x, skinY(x, z), z], n, tall, seed);
   }
+  // Lily leaves carried off on her back when she rose out of the mire, two still in flower, and a mat of weed
+  // slumped over one hip with its strands trailing down her flank.
+  for (const [x, z, r, flower] of [[-5, 10, 3.3, 1], [13, -9, 3, 0], [-14, -15, 3.4, 1], [4, -29, 2.8, 0], [15, 5, 2.6, 0]]) {
+    const y = skinY(x, z) + 0.2;
+    R.ell([x, y, z], [r, 0.8, r], (px, py, pz, t, u) => (Math.abs(px - x) < 0.6 && pz < z ? LILY.padLo : u > 0.8 ? LILY.padLo : h(px / 2, 0, pz / 2, 105) > 0.5 ? LILY.padHi : LILY.pad));
+    if (flower) {
+      R.ell([x + 0.6, y + 1.5, z + 0.4], [1.7, 1, 1.7], (px, py, pz, t, u) => (u > 0.6 ? LILY.petal : LILY.petalHi));
+      R.ell([x + 0.6, y + 2.3, z + 0.4], 0.7, LILY.heart);
+    }
+  }
+  R.ell([-9, skinY(-9, -9) - 0.2, -9], [4.6, 1.3, 6], (px, py, pz) => (h(px / 2, py, pz / 2, 106) > 0.55 ? C.weed : h(px, py, pz, 107) > 0.5 ? C.moss : C.mossHi));
+  for (let k = 0; k < 4; k++) weed(R, [-(skinX(27 - k, -13 + k * 3) - 0.4), 28 - k, -13 + k * 3], 7 + (k % 2) * 4, 20 + k);
   // Drowned lanterns caught on her: hanging from the reeds, the ridge, a fishing hook in her flank.
   for (const [x, z, s, seed] of [[10, -3, 1, 1], [-12, -12, 1.1, 2], [6, -26, 0.9, 3]]) {
     const top = skinY(x, z);
@@ -322,6 +361,13 @@ function sculptQuagmaw() {
       if (h(x / 4, y / 4, z / 4, 121) > 0.84) return moss(x, y, z);
       return saddle(x, y, z, a[1] + TAIL_R[i] * 0.8) > 0 ? scales(SKIN.dark, x, y, z, 0.4) : hide(x, y, z, 0.3);
     }, [1, 0.8, 1]);
+    // The wet rim runs on down the tail: pale dashes either side of the ridge.
+    for (let k = 0; k < 4; k++) {
+      const t = (k + 0.5) / 4;
+      const p = [0, 1, 2].map((j) => a[j] + (b[j] - a[j]) * t);
+      const r = (TAIL_R[i] + (TAIL_R[i + 1] - TAIL_R[i]) * t) * 0.8;
+      for (const s of [1, -1]) R.stamp([s * Math.min(3, r * 0.6), p[1] + r * 0.74, p[2]], [1.6, 2.4, 1.8], (x, y, z) => scales(RIM.body, x, y, z, 1));
+    }
     // The ridge carries on down the tail, smaller and smaller.
     for (let k = 0; k < 3; k++) {
       const t = (k + 0.5) / 3;
@@ -415,8 +461,12 @@ function sculptQuagmaw() {
       for (const s of [1, -1]) R.ell([cx + s * 1.4, cy + 1.9, cz + 24], 0.8, C.peatLo);
       for (let k = 0; k < 5; k++) for (const s of [1, -1]) R.ell([cx + s * 2.6, cy + 4.6, cz - 2 + k * 2.6], 1.1, (x, y, z) => (h(x, y, z, 141) > 0.5 ? C.bone : SKIN.gator.slick));
       for (let k = 0; k < 4; k++) R.ell([cx, cy + 3, cz + 9 + k * 3.4], [1.5, 1.1, 1.5], (x, y, z) => (h(x, y, z, 143) > 0.4 ? C.bone : SKIN.gator.hi));
-      eye(R, [cx + 4.4, cy + 4.6, cz + 5.5], 2.1, C.gatorEye, 'v', SKIN.gator.lo);
-      eye(R, [cx - 4.4, cy + 4.6, cz + 5.5], 2.1, C.gatorEye, 'v', SKIN.gator.lo);
+      // Her eyes stand up out of the skull like a gator's, a pale ring of bone-scale under each, so they show
+      // from above as well as from the side.
+      for (const s of [1, -1]) {
+        R.ell([cx + s * 4.9, cy + 4.2, cz + 5.6], [2.6, 1.3, 3], (x, y, z) => (h(x, y, z, 144) > 0.4 ? C.bone : SKIN.gator.slick));
+        eye(R, [cx + s * 4.5, cy + 5.4, cz + 5.5], 2.4, C.gatorEye, 'v', SKIN.gator.lo, 0.7);
+      }
       // Upper teeth: a ragged row down both sides of the snout, some overlapping the lower lip.
       for (let k = 0; k < 9; k++) {
         const z = cz + 8 + k * 1.95;
@@ -438,6 +488,8 @@ function sculptQuagmaw() {
         const w = 4 - k * 0.17;
         for (const s of [1, -1]) R.cap([cx + s * w, cy - 2.6, z], [cx + s * (w - 0.1), cy - 0.6 - (k % 3 === 2 ? 1.2 : 0), z - 0.2], 0.7, 0.2, tooth);
       }
+      // The pale throat pouch slung under the jaw.
+      R.ell([cx, cy - 5.6, cz + 6], [4, 2.8, 6], (x, y, z, t, u) => (u > 0.8 && frac(z / 2.4) < 0.22 ? BELLY.gator[0] : h(x / 2, y, z / 2, 145) > 0.6 ? BELLY.gator[2] : BELLY.gator[1]));
       weed(R, [cx + 2, cy - 5, cz + 12], 5, 9);
     });
   }
@@ -494,9 +546,11 @@ function sculptQuagmaw() {
       for (let k = 0; k < 6; k++) for (const s of [1, -1]) R.ell([cx + s * (4.2 - k * 0.3), cy + 0.6, cz + 1 + k * 2.4], 0.7, C.wisp, true);
       // Pale wisp eyes, small and lidless.
       for (const s of [1, -1]) {
-        R.ell([cx + s * 2.9, cy + 2.5, cz + 9.5], 1.7, C.eelEye, true);
-        R.ell([cx + s * 4, cy + 2.7, cz + 10.2], 0.6, C.pupil);
+        R.ell([cx + s * 3.1, cy + 3.1, cz + 9.5], 2.1, C.eelEye, true);
+        R.ell([cx + s * 4.5, cy + 3.5, cz + 10.4], 0.7, C.pupil);
       }
+      // A row of photophores along the crown of the skull, lit: the eel's head seen from above.
+      for (let k = 0; k < 4; k++) R.ell([cx, cy + 4.2 - k * 0.35, cz + 1.5 + k * 3.2], 0.75, C.wisp, true);
       // Gill frills behind the head, and a fin crest over the skull.
       for (const s of [1, -1]) R.cap([cx + s * 3.6, cy + 1, cz - 1], [cx + s * 8, cy + 3, cz - 5], 1.6, 0.4, (x, y, z, t) => (t > 0.5 ? C.wispLo : SKIN.eel.b), [1, 1, 0.35]);
       R.cap([cx, cy + 4.6, cz + 6], [cx, cy + 7, cz - 4], 0.8, 0.5, (x, y, z, t) => (t > 0.5 ? C.wispLo : SKIN.eel.b), [0.4, 1, 1]);
@@ -510,6 +564,8 @@ function sculptQuagmaw() {
       for (let k = 0; k < 8; k++) for (const s of [1, -1]) R.cap([cx + s * (3.3 - k * 0.12), cy - 2, cz + 5 + k * 2], [cx + s * (3.3 - k * 0.12), cy - 0.2 - (k % 2) * 0.8, cz + 5.6 + k * 2], 0.5, 0.15, tooth);
       // A hooked underbite fang at the tip.
       for (const s of [1, -1]) R.cap([cx + s * 1.5, cy - 1.6, cz + 20], [cx + s * 1.2, cy + 1.6, cz + 21.6], 0.7, 0.2, tooth);
+      // Its pale throat, a soft pouch behind the lantern jaw.
+      R.ell([cx, cy - 4.9, cz + 5], [3.1, 2.2, 4.6], (x, y, z) => (frac(z / 2.2) < 0.22 ? BELLY.eel[0] : h(x / 2, y, z / 2, 162) > 0.55 ? BELLY.eel[2] : BELLY.eel[1]));
       R.cap([cx, cy - 4.4, cz + 17], [cx + 0.6, cy - 7.8, cz + 18], 0.55, 0.4, C.weed);
       lantern(R, [cx + 0.6, cy - 8, cz + 18], 0.85, 9);
     });
@@ -603,7 +659,7 @@ const BLEGS = [
 ];
 
 /** The Bogling's own colours: a newt's warning stripe down a back of olive mud. */
-const NEWT = { stripe: 0xf29a26, stripeHi: 0xffd45e, dark: 0x18200f, olive: 0x52682a, oliveHi: 0x86a03c, mud: 0x5e4a2a, mudHi: 0x7c6640, toe: 0xe8a23a };
+const NEWT = { stripe: 0xf8a024, stripeHi: 0xffdc64, dark: 0x18200f, olive: 0x52682a, oliveHi: 0x86a03c, mud: 0x5e4a2a, mudHi: 0x7c6640, toe: 0xe8a23a, spot: 0xf4e69a, spotHi: 0xfffbd0 };
 
 /** Mud and reed: the Bogling's caked back, in strata, with moss in patches. */
 const mud = (x, y, z, t, u) => {
@@ -613,10 +669,19 @@ const mud = (x, y, z, t, u) => {
   return jitter(n > 0.8 ? NEWT.oliveHi : n > 0.4 ? NEWT.olive : NEWT.mud, 0.05, h(x, y, z, 206));
 };
 /** The same back with the stripe: bright orange down the spine between two dark lines, broken into blotches. */
+/**
+ * Either side of it, a row of pale cream blotches on the dark of the back (a fire-bellied newt's spots, worn on top):
+ * the mark a pack is counted by from the hunter's camera, on brown boards and green mud alike.
+ */
 const striped = (top) => (x, y, z, t, u) => {
   const ax = Math.abs(x);
-  if (y > top && ax < 1.6) return frac(z / 3.4) < 0.22 ? NEWT.dark : ax < 0.8 && h(0, 0, z / 1.7, 207) > 0.5 ? NEWT.stripeHi : NEWT.stripe;
-  if (y > top - 0.6 && ax < 2.7) return NEWT.dark;
+  if (y > top && ax < 1.9) return frac(z / 3.4) < 0.2 ? NEWT.dark : ax < 0.9 && h(0, 0, z / 1.7, 207) > 0.4 ? NEWT.stripeHi : NEWT.stripe;
+  if (y > top - 0.6 && ax < 2.9) return NEWT.dark;
+  if (y > top - 2.1 && ax < 4.7 && u > 0.7) {
+    const blotch = frac(z / 3.4 + 0.5);
+    if (blotch < 0.56) return blotch > 0.14 && blotch < 0.42 && ax < 4.1 ? NEWT.spotHi : NEWT.spot;
+    return NEWT.dark;
+  }
   return mud(x, y, z, t, u);
 };
 
