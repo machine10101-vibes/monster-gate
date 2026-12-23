@@ -34,3 +34,10 @@
 
 - The full suite found a real shader fault that the targeted tests did not. Run it before the pictures are taken, not after.
 - Proposed, not applied (needs approval): add to `AGENTS.md` "Run at most two software-rendered browsers at once, with no more than three views each, and not beside the test suite."
+
+## Release
+
+- 2026-12-23: PR #843 (with the Darksycle Den) squash-merged as `1d7ce221` once `test-and-build` and `verify` passed.
+- World 1: Render deploy `dep-dclrv86q1p3s73c7ljhg` live at 12:35 UTC. `/healthz` answers `ok`, build `1d7ce2213be9`.
+- Site: `build-and-publish` and `verify` passed; `version.json` on `gh-pages` reads `1d7ce22`, the same build as World 1.
+- No database, edge function or package change.
