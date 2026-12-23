@@ -80,15 +80,39 @@ function eyes(R, p, size, cols) {
 /* Wolf                                                               */
 /* ================================================================== */
 
+// Fit the band to the neck cross-section. Bake the piping, rivets and two inset stones
+// into the neck grid so they follow its pivot without extra meshes or draw calls.
+function rangerCollar(R, y, z, rx, ry, slope, width, leather, metal, stone) {
+  const point = (a, dz = 0) => [rx * Math.cos(a), y + ry * Math.sin(a), z + dz - slope * Math.sin(a)];
+  const step = Math.PI / 20;
+  for (let i = 0; i < 40; i++) {
+    const a = i * step;
+    R.cap(point(a), point(a + step), 1.45, 1.45, (x, h) => shade(leather, h > y ? 1.24 : 0.9), [1, 1, width]);
+    for (const edge of [-1, 1]) {
+      const dz = edge * (width * 1.45 - 0.25);
+      R.cap(point(a, dz), point(a + step, dz), 0.86, 0.86, () => shade(metal, Math.sin(a) > 0 ? 1.18 : 0.82));
+    }
+    if (i % 4 === 0) {
+      const [x, h, d] = point(a);
+      R.ell([x * 1.13, h + Math.sin(a), d], [1, 1, 1], () => metal);
+    }
+  }
+  for (const side of [-1, 1]) {
+    const r = 1.7 * width;
+    R.ell([side * (rx + 1), y, z], [1.65, r + 0.6, r], (x, h) => shade(metal, h >= y ? 1.25 : 0.76));
+    R.ell([side * (rx + 2.2), y, z], [1.1, r - 0.5, r - 1], (x, h, d) => shade(stone, h > y && d >= z ? 1.65 : h < y ? 0.7 : 1));
+  }
+}
+
 const WOLF = {
   S: 0.0146,
   K: 1.05,
-  grey: 0x98999c,
+  grey: 0x909eaf,
   greyHi: 0xc9cacd,
-  greyLo: 0x6d6e72,
+  greyLo: 0x5c6b81,
   silver: 0xdcdde0,
-  saddle: 0x3d3e43,
-  saddleHi: 0x585a60,
+  saddle: 0x29354a,
+  saddleHi: 0x46556a,
   white: 0xf3f1ea,
   whiteLo: 0xd6d2c9,
   ear: 0xdc8f96,
@@ -183,6 +207,15 @@ function wolfSculpt() {
   R.own('neck');
   R.cap([0, 40, 19], [0, 44, 29], 9.2, 7, rough(coat, 0.42, 0.78, 24));
   for (const s of [-1, 1]) R.ell([s * 4.4, 38.5, 24], [5, 7.2, 6], rough((x, y, z) => (y < 37.5 ? white(x, y, z, 0) : silver(x, y, z, 0.65)), 0.4, 0.75, 25));
+
+  // Swept silver guard hairs over the shoulder mantle.
+  for (const side of [-1, 1]) {
+    for (let k = 0; k < 6; k++) {
+      const base = [side * (6.5 + Math.sin(k * 0.55) * 2.3), 46 - k * 2, 22 + k * 0.6];
+      tuft(R, base, [side * 0.55, -0.6, -0.85], 5.5, 1.8, (x, y, z, t) => t > 0.55 ? C.white : silver(x, y, z, 0.7));
+    }
+  }
+  rangerCollar(R, 42, 26.5, 8.8, 8.9, 2.8, 1.85, 0x213854, 0xb4d1e3, 0x329bdd);
 
   R.own('head');
   R.ell([0, 45.5, 35.5], [6.6, 6, 6.8], headCoat);
@@ -318,11 +351,11 @@ const BOAR = {
   S: 0.0158,
   K: 1.0,
   hide: 0x4b3323,
-  hideHi: 0x654632,
+  hideHi: 0x845037,
   hideLo: 0x30221a,
-  rust: 0x6e4a2e,
+  rust: 0x97522a,
   bristle: 0x1f1611,
-  bristleTip: 0x8a735c,
+  bristleTip: 0xc38b53,
   grizzle: 0x857260,
   snout: 0x9c6c64,
   snoutHi: 0xc48e84,
@@ -393,6 +426,7 @@ function boarSculpt() {
   R.own('neck');
   R.cap([0, 35, 18], [0, 32, 25], 11, 9.4, rough(coat, 0.35, 0.88, 57));
   for (const s of [-1, 1]) R.ell([s * 6.6, 28.5, 22.5], [5, 7, 6], rough((x, y, z) => hide(x, y, z, 0.55), 0.4, 0.8, 58)); // jowls
+  rangerCollar(R, 33, 22, 11.1, 11.4, -2, 2.35, 0x542119, 0xcd8539, 0xff691c);
 
   R.own('head');
   // Long wedge head: broad brow tapering into a straight snout that ends in a flat disc.
@@ -422,13 +456,13 @@ function boarSculpt() {
     const pts = [
       [s * 3.4, 25.2, 39.2],
       [s * 5, 26.6, 40.8],
-      [s * 6.2, 28.8, 41.4],
-      [s * 6.8, 31.2, 40.6],
-      [s * 6.6, 33, 38.8],
+      [s * 6.8, 28.8, 41.8],
+      [s * 8.2, 32, 41.3],
+      [s * 7.5, 35.6, 38.5],
     ];
     for (let i = 0; i < pts.length - 1; i++) {
-      const r0 = 1.25 - i * 0.22;
-      const r1 = Math.max(0.35, 1.25 - (i + 1) * 0.22);
+      const r0 = 1.56 - i * 0.29;
+      const r1 = Math.max(0.35, 1.56 - (i + 1) * 0.29);
       R.cap(pts[i], pts[i + 1], r0, r1, (x, y, z, t, u) => (i === 0 && t < 0.5 ? C.tuskRoot : u > 0.65 ? C.tuskLo : C.tusk));
     }
     // Small upper tusk (whetter) curling out over the big one.
@@ -531,9 +565,9 @@ const BOAR_SPEC = [
 const CHEETAH = {
   S: 0.0132,
   K: 1.1,
-  tawny: 0xcf933a,
-  tawnyHi: 0xe3ae55,
-  tawnyLo: 0xa8722a,
+  tawny: 0xe69d32,
+  tawnyHi: 0xf6c566,
+  tawnyLo: 0xb46921,
   cream: 0xf1e4c4,
   white: 0xfbf7ee,
   black: 0x17120e,
@@ -632,6 +666,7 @@ function cheetahSculpt() {
   R.own('neck');
   R.cap([0, 46, 19], [0, 50.5, 28], 6.4, 5.2, coat);
   R.ell([0, 46, 23], [5, 5, 5], rough(coat, 0.4, 0.8, 87));
+  rangerCollar(R, 48, 24, 6.1, 6.75, 2.65, 1.52, 0x124139, 0xe6b452, 0x25d8aa);
   // Short wiry mane down the nape.
   for (let k = 0; k < 10; k++) tuft(R, [0, 54.6 - k * 0.35, 26 - k * 1.1], [0, 0.85, -0.5], 1.5 + hv(k, 0, 0, 88) * 1.2, 0.7, (x, y, z) => tawny(x, y, z, 0.15));
 
@@ -831,13 +866,22 @@ export function petStride(phase, kind, speed, dt) {
   return ((next % TAU) + TAU) % TAU;
 }
 
+// At a sprint, stagger the two leading legs into a gathered / extended gallop.
+// Prints and joint poses must use the same offset even on a remote player's pet.
+export function petLegPhase(kind, speed, leg) {
+  const lead = kind === 'cheetah' ? 2.55 : kind === 'boar' ? 1.25 : 2.1;
+  const run = clamp((speed - 1) / 0.55, 0, 1);
+  return leg.phase + (leg.front ? -1 : 1) * (leg.phase === Math.PI ? 1 : -1) * run * lead * 0.5;
+}
+
 /**
  * Poses a pet at time t (seconds).
  *  speed  0 idle .. 1 trot .. 1.5+ run: scales leg swing, stride rate and body bob.
  *  attack 0..1: lunges the body and head forward and opens the jaw.
+ *  lift is height above terrain in metres. Turn is signed, landing fades from 1 to 0.
  * Idle motion (breathing, tail sway, head look, ear flicks) always runs, damped while moving.
  */
-export function animatePet(model, t, { speed = 0, attack = 0, phase = null } = {}) {
+export function animatePet(model, t, { speed = 0, attack = 0, phase = null, pouncing = false, lift: elevation = 1, turn = 0, landing = 0 } = {}) {
   const p = model.parts;
   const def = DEFS[model.kind] || DEFS.wolf;
   const rest = model.rest;
@@ -845,6 +889,14 @@ export function animatePet(model, t, { speed = 0, attack = 0, phase = null } = {
   const move = clamp(sp, 0, 1);
   const still = 1 - move;
   const atk = clamp(attack, 0, 1);
+  const cat = model.kind === 'cheetah';
+  const boar = model.kind === 'boar';
+  const air = pouncing && !boar ? clamp(elevation / (cat ? 0.36 : 0.66), 0, 1) : 0;
+  const charge = pouncing && boar ? 1 : 0;
+  const land = clamp(landing, 0, 1);
+  const bank = clamp(turn, -1, 1) * move;
+  const run = clamp((sp - 1) / 0.55, 0, 1);
+  const reach = (cat ? 1.08 : 0.82) * air;
   const seed = model.kind.length * 1.7;
 
   // Stride: quicker and longer as speed rises; diagonal pairs move together (trot). `phase`, when given, is the stride
@@ -852,47 +904,54 @@ export function animatePet(model, t, { speed = 0, attack = 0, phase = null } = {
   const ph = Number.isFinite(phase) ? phase : t * petStrideRate(model.kind, sp);
   const amp = clamp(sp, 0, 1.6) * 0.55;
   for (const leg of p.legs) {
-    const a = ph + leg.phase;
+    const a = ph + petLegPhase(model.kind, sp, leg);
     const swing = Math.sin(a) * amp;
     // Lift the lower leg while the foot travels forward.
-    const lift = Math.max(0, Math.cos(a)) * amp * 1.1;
-    leg.up.rotation.x = -swing * (leg.front ? 0.9 : 1);
-    leg.low.rotation.x = lift * (leg.front ? 0.9 : 0.7);
+    const flex = Math.max(0, Math.cos(a)) * amp * 1.1;
+    const step = swing * (leg.front ? 0.9 : 1) * (boar ? 0.84 : 1);
+    const brace = leg.front ? -0.27 : 0.32;
+    const hip = -step + brace * (atk + land * 0.45);
+    const knee = flex * (leg.front ? 0.9 : 0.7) + (leg.front ? 0.36 : -0.34) * land;
+    leg.up.rotation.x = hip * (1 - air) + (leg.front ? -reach : reach) + air * 0.12 * Math.sin(a);
+    leg.low.rotation.x = knee * (1 - air) + air * (leg.front ? 0.16 : -0.4);
   }
 
   // Body: breathing and bob.
   const breath = Math.sin(t * 2.1 + seed);
-  const bob = Math.abs(Math.sin(ph)) * 0.035 * move;
-  p.body.position.y = rest.bodyY + breath * 0.004 * still - bob + 0.01 * move;
-  p.body.position.z = rest.bodyZ + atk * 0.16;
-  p.body.scale.set(1 + breath * 0.012 * still, 1 + breath * 0.008 * still, 1);
-  p.body.rotation.x = Math.sin(ph * 2) * 0.03 * move - atk * 0.12;
-  p.body.rotation.z = Math.sin(ph) * 0.025 * move;
+  const cycle = Math.sin(ph * 2 + 0.3);
+  const bound = -Math.cos(ph) * run * (cat ? 0.05 : 0.026);
+  const bob = (cycle * 0.019 * (1 - run) + bound) * move * (1 - air);
+  p.body.position.y = rest.bodyY + breath * 0.004 * still + bob - land * 0.055 - charge * 0.032;
+  p.body.position.z = rest.bodyZ + atk * (cat ? 0.2 : boar ? 0.13 : 0.17) - land * 0.035;
+  const stretch = cat ? 0.075 * air + 0.04 * Math.sin(ph) * run * (1 - air) : 0;
+  p.body.scale.set(1 + breath * 0.012 * still, 1 + breath * 0.008 * still - stretch * 0.4, 1 + stretch);
+  p.body.rotation.x = bob * 1.6 - atk * (boar ? 0.16 : 0.07) + land * 0.08 + charge * 0.075;
+  p.body.rotation.z = Math.sin(ph) * 0.025 * move * (1 - air) - bank * (cat ? 0.23 : 0.14);
 
   // Head: slow look-around at rest, steady while running, lunges on attack.
-  const look = (Math.sin(t * 0.37 + seed) * 0.6 + Math.sin(t * 0.83 + seed * 2) * 0.4) * 0.45 * still;
-  p.neck.rotation.y = look * 0.4;
-  p.neck.rotation.x = Math.sin(ph * 2) * 0.04 * move + atk * 0.1;
-  p.head.rotation.y = look * 0.6;
-  p.head.rotation.x = Math.sin(t * 0.5 + seed) * 0.06 * still + move * 0.08 - atk * 0.22;
+  const look = (Math.sin(t * 0.37 + seed) * 0.6 + Math.sin(t * 0.83 + seed * 2) * 0.4) * 0.45 * still * (1 - atk);
+  p.neck.rotation.y = look * 0.4 + bank * 0.18;
+  p.neck.rotation.x = -bob * 1.2 + charge * 0.23 + air * 0.13 - (boar ? 0.23 : 0.04) * atk;
+  p.head.rotation.y = look * 0.6 + bank * 0.13;
+  p.head.rotation.x = Math.sin(t * 0.5 + seed) * 0.06 * still + move * 0.08 - charge * 0.14 - atk * (boar ? 0.16 : 0.1) + land * 0.16;
   p.head.rotation.z = Math.sin(t * 0.29 + seed) * 0.06 * still;
-  p.jaw.rotation.x = atk * 0.75 + (sp > 1.1 ? 0.12 : 0) + Math.max(0, Math.sin(t * 0.9)) * 0.02 * still;
+  p.jaw.rotation.x = atk * (boar ? 0.54 : cat ? 0.68 : 0.69) + (sp > 1.1 ? 0.12 * (1 - atk) : 0) + Math.max(0, Math.sin(t * 0.9)) * 0.02 * still;
 
   // Ears: occasional quick flicks; laid back when running or attacking.
   const flick = (o) => Math.pow(Math.max(0, Math.sin(t * 1.3 + o)), 24);
-  const back = move * 0.25 + atk * 0.5;
+  const back = move * 0.25 + atk * 0.5 + air * 0.25 + charge * 0.35;
   p.earL.rotation.x = -back - flick(seed) * 0.35;
   p.earR.rotation.x = -back - flick(seed + 2.1) * 0.35;
   p.earL.rotation.z = -flick(seed) * 0.25;
   p.earR.rotation.z = flick(seed + 2.1) * 0.25;
 
   // Tail: lazy sway at rest, streaming behind and counter-swinging when moving.
-  const sway = Math.sin(t * (1.6 + move * 4) + seed) * (0.35 * still + 0.15 * move);
+  const sway = Math.sin(t * 1.6 + seed) * 0.35 * still + Math.sin(ph - 0.6) * 0.15 * move;
   const lift = def.tailRest + move * 0.35 + atk * 0.3;
-  p.tail.rotation.y = sway;
+  p.tail.rotation.y = sway - bank * (cat ? 0.45 : 0.23);
   p.tail.rotation.x = lift;
-  p.tail2.rotation.y = sway * 0.8;
+  p.tail2.rotation.y = sway * 0.8 - bank * 0.23 + Math.sin(ph - 1.2) * 0.085 * move;
   p.tail2.rotation.x = lift * 0.4;
   p.tail3.rotation.y = sway * 0.6 + Math.sin(t * 3.1) * 0.05;
-  p.tail3.rotation.x = lift * 0.2;
+  p.tail3.rotation.x = lift * 0.2 + Math.sin(ph - 1.8) * 0.13 * move;
 }
