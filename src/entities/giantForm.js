@@ -267,6 +267,25 @@ export function lock(p, len, r, lx = 0, lz = 0, k = 0) {
   return s;
 }
 
+/** A limb in lapped sleeves: `n` of them down its length, each flaring `lip` at its lower edge over the one below. */
+export function sleeves(tag, pts, r0, r1, n, lip) {
+  const base = path(tag, pts, r0, r1);
+  const s = { tag, hard: true, along: base.along, n };
+  s.d = (x, y, z) => {
+    const t = base.along(x, y, z);
+    // The round end of the limb goes on inside the next one: no lip there.
+    return base.d(x, y, z) - (t > 0.9995 ? 0 : lip * (t * n - Math.floor(t * n)) ** 1.6);
+  };
+  return s;
+}
+/** A chain hung from `a` to `b`, sagging by `sag`: links `r` big, turned one way and the other. */
+export function links(tag, a, b, sag, r = 1) {
+  const n = Math.max(2, Math.round((Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) + sag * 1.4) / (1.75 * r)));
+  return Array.from({ length: n + 1 }, (_, i) => {
+    const t = i / n;
+    return ell(tag, [lerp(a[0], b[0], t), lerp(a[1], b[1], t) - Math.sin(t * Math.PI) * sag, lerp(a[2], b[2], t)], i % 2 ? [r, r * 1.2, r * 0.5] : [r * 0.5, r * 1.2, r], { hard: true });
+  });
+}
 /** Both sides of a pair: `make(side)` for the left (-1) and the right (1). */
 export const both = (make) => [make(-1), make(1)].flat();
 
@@ -379,13 +398,14 @@ export function carveForm({ K, box: [x0, x1, y0, y1, z0, z1], shapes, paint, ble
 
 /**
  * Carves every joint of a creature: `spec` lists { id, parent, pivot } as src/entities/beastKit.js reads it, `make`
- * returns the carved part that hangs from a joint, and `size` is a design unit in metres.
+ * returns the carved part that hangs from a joint (or nothing), and `size` is a design unit in metres.
  */
-export function formKind(spec, size, make = (p) => p.make()) {
+export function formKind(spec, size, make = (p) => p.make?.()) {
   const geos = {};
   let tris = 0;
   for (const p of spec) {
     const m = make(p);
+    if (!m) continue;
     const g = greedyGeometry(m.M, size / m.res, m.ox, m.oy, m.oz, 1, true);
     geos[p.id] = { ...g, window: null };
     for (const k of ['solid', 'glow']) if (g[k]) tris += g[k].index.count / 3;

@@ -3,7 +3,7 @@ import { hash3 } from '../engine/voxel.js';
 import { toonMaterial } from '../engine/materials.js';
 import { instantiate } from './beastKit.js';
 import { GLOW } from './piratePaint.js';
-import { both, carveForm, ell, formKind, hoop, horn, lock, path, toneAt, vnoise } from './giantForm.js';
+import { both, carveForm, ell, formKind, hoop, horn, lock, path, sleeves, toneAt, vnoise } from './giantForm.js';
 import { VARK as C } from '../data/varkarn.js';
 
 /**
@@ -73,18 +73,7 @@ function cluster(p, d, len, s) {
   }
   return out;
 }
-/** A limb in lapped sleeves: `n` of them down its length, each flaring `lip` at its lower edge over the one below. */
-function sleeves(tag, pts, r0, r1, n, lip) {
-  const base = path(tag, pts, r0, r1);
-  const s = { tag, hard: true, along: base.along, n };
-  s.d = (x, y, z) => {
-    const t = base.along(x, y, z);
-    // The round end of the limb goes on inside the next one: no lip there.
-    return base.d(x, y, z) - (t > 0.9995 ? 0 : lip * frac(t * n) ** 1.6);
-  };
-  return s;
-}
-/** Paints those: a gold rim on every lip, a dark or glowing seam under it, chitin between. */
+/** Paints a limb in lapped sleeves: a gold rim on every lip, a dark or glowing seam under it, chitin between. */
 function sleevePaint(q, vein = 0) {
   const down = q.shape.along(q.x, q.y, q.z);
   if (down > 0.9995) return PLATE[1];

@@ -3,7 +3,7 @@ import { hash3 } from '../engine/voxel.js';
 import { toonMaterial } from '../engine/materials.js';
 import { instantiate } from './beastKit.js';
 import { GLOW } from './piratePaint.js';
-import { both, carveForm, ell, formKind, hoop, horn, lathe, lerp, lock, path, plates, slab, toneAt, vnoise, web } from './giantForm.js';
+import { both, carveForm, ell, formKind, hoop, horn, lathe, lerp, links, lock, path, plates, slab, toneAt, vnoise, web } from './giantForm.js';
 import { MORROW as C } from '../data/morrowgaunt.js';
 
 /**
@@ -90,14 +90,6 @@ function dressing(q) {
   }
 }
 
-/** A chain hung from `a` to `b`, sagging by `sag`: links turned one way and the other. */
-function chain(a, b, sag, r = 1) {
-  const n = Math.max(2, Math.round((Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) + sag * 1.4) / (1.75 * r)));
-  return Array.from({ length: n + 1 }, (_, i) => {
-    const t = i / n;
-    return ell('chain', [lerp(a[0], b[0], t), lerp(a[1], b[1], t) - Math.sin(t * Math.PI) * sag, lerp(a[2], b[2], t)], i % 2 ? [r, r * 1.2, r * 0.5] : [r * 0.5, r * 1.2, r], { hard: true });
-  });
-}
 /** A flame standing at `p`, leaning back: one tall tongue and two small. */
 const flame = (p, len, r) => [[0, 0, 1], [0.9, 0.2, 0.6], [-0.8, -0.3, 0.7]].map(([x, z, k]) => path('fire', [[p[0] + x * r * 0.6, p[1], p[2] + z * r], [p[0] + x * r, p[1] + len * 0.45 * k, p[2] + z * r - len * 0.06], [p[0] + x * r * 0.5, p[1] + len * k, p[2] + z * r - len * 0.3 * k]], r * (k === 1 ? 1 : 0.62), 0.25, { hard: true }));
 /** A stub of grave candle, its wax run down, still burning green. */
@@ -141,8 +133,8 @@ function mBody() {
     // The breast disc hangs under it on a chain, a coal of grave-fire in the boss.
     lathe('disc', [0, 50.4, 31.4], [[0, 6], [1.4, 6.2], [2, 5.4], [2.3, 2.6], [3.6, 1.9]], 'z'),
     ell('spark', [0, 50.4, 35], [1.3, 1.3, 0.9], { hard: true }),
-    ...both((s) => chain([s * 3.2, 56.4, 35], [s * 2.6, 55.6, 33.6], 0.4, 0.9)),
-    ...chain([4.8, 46.4, 32.4], [5.6, 34, 31], 0, 0.95),
+    ...both((s) => links('chain', [s * 3.2, 56.4, 35], [s * 2.6, 55.6, 33.6], 0.4, 0.9)),
+    ...links('chain', [4.8, 46.4, 32.4], [5.6, 34, 31], 0, 0.95),
   ];
   // The backbone, knuckle by knuckle, tallest over the withers.
   for (let i = 0; i < 16; i++) {
@@ -248,7 +240,7 @@ function mNeck() {
       shapes.push(L);
     }
   }
-  shapes.push(...chain([7.4, 70, 29], [-7.4, 70, 29], 14, 1.05).map((s) => s));
+  shapes.push(...links('chain', [7.4, 70, 29], [-7.4, 70, 29], 14, 1.05));
   return carveForm({
     K: 1.25, pivot: NECK, box: [-15, 15, 38, 92, 8, 52], shapes, blend: 2, core: HIDE[0],
     paint: (q) => (q.d > 0 ? 0 : q.shape.rag ? linen(q, -0.14 - q.shape.along(q.x, q.y, q.z) * 0.2) : dressing(q)),
@@ -304,8 +296,8 @@ function crown() {
       shapes.push(Object.assign(lock(m([p[0], p[1] - 1.6, p[2]]), 5 + h1(k + s, 551) * 6, 1.5, 0, -0.8, k), { tag: 'moss' }));
     });
     shapes.push(...candle(m([9.6, 97.4, 39.4]), 2.6), ...candle(m([17.4, 106, 34.4]), 3.4), ...candle(m([31.4, 122.6, 28.6]), 2.4), ...candle(m([21.4, 105.6, 47.4]), 2));
-    shapes.push(...chain(m([13, 98, 38]), m([34, 118.6, 17.4]), 8, 0.95), ...chain(m([22, 113, 34.6]), m([37, 128.6, 28]), 6, 0.85));
-    for (const L of LANTERNS) shapes.push(...chain(m(L.at), m([L.at[0], L.at[1] - 3, L.at[2]]), 0, 0.8));
+    shapes.push(...links('chain', m([13, 98, 38]), m([34, 118.6, 17.4]), 8, 0.95), ...links('chain', m([22, 113, 34.6]), m([37, 128.6, 28]), 6, 0.85));
+    for (const L of LANTERNS) shapes.push(...links('chain', m(L.at), m([L.at[0], L.at[1] - 3, L.at[2]]), 0, 0.8));
   }
   return shapes;
 }
@@ -405,7 +397,7 @@ function mLantern(L, s) {
   const lamp = lantern(top, L.size);
   Object.assign(lamp[1], { cx: at[0], cz: at[2] });
   const r = 5 * L.size;
-  return carveForm({ K: 1.9, pivot: at, box: [at[0] - r, at[0] + r, top[1] - 12 * L.size, at[1] + 1.5, at[2] - r, at[2] + r], shapes: [...lamp, ...chain(at, [top[0], top[1] + 1.2, top[2]], 0, 0.85)], blend: 0.5, core: BRONZE[0], paint: lampPaint });
+  return carveForm({ K: 1.9, pivot: at, box: [at[0] - r, at[0] + r, top[1] - 12 * L.size, at[1] + 1.5, at[2] - r, at[2] + r], shapes: [...lamp, ...links('chain', at, [top[0], top[1] + 1.2, top[2]], 0, 0.85)], blend: 0.5, core: BRONZE[0], paint: lampPaint });
 }
 
 /** A shroud: three strips of rotten linen side by side, holed and ragged at the hem. */
