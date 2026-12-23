@@ -1,3 +1,4 @@
+import { JOINT_TYPES, addJoints, kneeLift, poseJoints, relaxJoints } from './limbJoints.js';
 import { buildDarkElfScout, buildDarkDwarfCannoneer, buildDarkElfRogue, buildDarkDwarfHunter, buildDarkElfMage, buildDarkDwarfWarrior, dwarfGrip } from './darkRaiders.js';
 import { TIDE_DEN, inGrandiosePool } from '../data/tideDen.js';
 import { worldClockSynced, worldMs } from '../world/worldClock.js';
@@ -253,6 +254,12 @@ Object.assign(DEFS, FAMILY_DEFS);
 for (const [type, fx] of Object.entries(Object.fromEntries([...FAMILY_BY_TYPE].map(([t, f]) => [t, f.FX[t]])))) {
   if (fx.deathDur) DEATH_DUR[type] = fx.deathDur;
   if (fx.tele) TELE_COL[type] = fx.tele;
+}
+
+// Every monster is built with its wrists, ankles and feet jointed (src/entities/limbJoints.js), wherever it is shown.
+for (const [type, d] of Object.entries(DEFS)) {
+  const build = d.build;
+  if (JOINT_TYPES.includes(type)) d.build = () => addJoints(type, build());
 }
 
 export const MONSTER_BUILDERS = Object.fromEntries(Object.entries(DEFS).map(([k, v]) => [k, v.build]));
@@ -1900,8 +1907,8 @@ export class Monster {
       const stepR = Math.sin(c + Math.PI) * G.stride * gait;
       p.legL.rotation.x += (stepL - p.legL.rotation.x) * lk;
       p.legR.rotation.x += (stepR - p.legR.rotation.x) * lk;
-      p.kneeL.rotation.x += (Math.max(0, stepL) * 1.25 - p.kneeL.rotation.x) * lk;
-      p.kneeR.rotation.x += (Math.max(0, stepR) * 1.25 - p.kneeR.rotation.x) * lk;
+      p.kneeL.rotation.x += (kneeLift(c) * G.stride * gait * 1.5 - p.kneeL.rotation.x) * lk;
+      p.kneeR.rotation.x += (kneeLift(c + Math.PI) * G.stride * gait * 1.5 - p.kneeR.rotation.x) * lk;
       // The free arm swings with the stride; the warrior brings it up to the haft for the chop, the warlock lifts
       // its open hand and gathers the fel fire in it.
       let armL = 0.06 - stepL * 0.5;
@@ -2339,6 +2346,7 @@ export class Monster {
         }
       }
     }
+    rootY = poseJoints(this, dt, rootY);
     m.root.rotation.x = rootX;
     m.root.rotation.y = hitPose ? hitPose.twist * hk : 0;
     m.root.rotation.z = rootZ;
@@ -2361,6 +2369,7 @@ export class Monster {
     const m = this.model;
     const fx = g.fx;
     this.deadT += dt;
+    relaxJoints(this, dt);
     const u = this.deadT;
     const dur = DEATH_DUR[this.type] || 0.6;
     const bs = this.baseScale;

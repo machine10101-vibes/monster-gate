@@ -1,3 +1,4 @@
+import { kneeLift } from './limbJoints.js';
 import { clamp } from '../engine/voxel.js';
 import { TAU, angDiff, ease3, stateClock } from './beastMove.js';
 import { monsterEvents } from './monsterDice.js';
@@ -522,8 +523,8 @@ export function makeAreaBoss(cfg) {
         lx: T.lx - sa * (hit ? 0.1 : 0.34),
         ll: sa,
         lr: sb,
-        kl: Math.max(0, sa) * 1.3,
-        kr: Math.max(0, sb) * 1.3,
+        kl: kneeLift(c) * 0.75 * gait,
+        kr: kneeLift(c + Math.PI) * 0.75 * gait,
       };
     }
     const sp = poseRig(m, T, dt, ctx, { gait, c, idle: st === 'idle', rate: hit ? 30 : wind ? 13 : 9 });

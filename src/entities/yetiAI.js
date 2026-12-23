@@ -1,3 +1,4 @@
+import { kneeLift } from './limbJoints.js';
 import { clamp } from '../engine/voxel.js';
 import { iceBurst } from '../systems/skillfx.js';
 import { monsterEvents } from './monsterDice.js';
@@ -498,15 +499,17 @@ export function animateYeti(m, dt, c) {
   }
   const swing = Math.sin(cc) * walk;
   const sw2 = Math.sin(cc + Math.PI) * walk;
+  const foldL = kneeLift(cc) * walk;
+  const foldR = kneeLift(cc + Math.PI) * walk;
   const dur = yetiDur(m, st);
   const w = YETI_WIND.has(st) ? clamp(m.t / dur, 0, 1) : 0;
   const ew = ease(w);
 
   const T = {
-    thL: swing * 0.5, thR: sw2 * 0.5, knL: Math.max(0, swing) * 0.95, knR: Math.max(0, sw2) * 0.95,
+    thL: swing * 0.5, thR: sw2 * 0.5, knL: foldL * 0.95, knR: foldR * 0.95,
     thZ: 0.06,
     aLx: 0.12 - sw2 * 0.34 + Math.sin(t * 1.6) * 0.03, aRx: 0.12 - swing * 0.34 + Math.sin(t * 1.6 + 1) * 0.03,
-    aLz: -0.2, aRz: 0.2, eL: -0.38 - Math.max(0, sw2) * 0.2, eR: -0.38 - Math.max(0, swing) * 0.2,
+    aLz: -0.2, aRz: 0.2, eL: -0.42 - Math.max(0, sw2) * 0.25, eR: -0.42 - Math.max(0, swing) * 0.25,
     bx: 0.2 + walk * 0.05 + Math.sin(t * 1.8) * 0.02, by: 0, bz: swing * 0.05,
     hx: 0.1 + Math.sin(t * 1.5) * 0.03, jaw: 0.14 + Math.max(0, Math.sin(t * 1.1 + m.phase)) * 0.1,
     chest: 1 + Math.sin(t * 2.3) * 0.014,
@@ -607,7 +610,7 @@ export function animateYeti(m, dt, c) {
   } else if (st === 'chase') {
     T.bx = 0.3 + walk * 0.08; T.hx = 0.18; T.jaw = 0.3 + Math.max(0, Math.sin(t * 3)) * 0.16;
     T.aLx = 0.06 - sw2 * 0.5; T.aRx = 0.06 - swing * 0.5; T.aLz = -0.3; T.aRz = 0.3; T.eL = -0.5 - Math.max(0, sw2) * 0.3; T.eR = -0.5 - Math.max(0, swing) * 0.3;
-    T.thL = swing * 0.7; T.thR = sw2 * 0.7; T.knL = Math.max(0, swing) * 1.2; T.knR = Math.max(0, sw2) * 1.2;
+    T.thL = swing * 0.7; T.thR = sw2 * 0.7; T.knL = foldL * 1.15; T.knR = foldR * 1.15;
     T.rootY = Math.abs(Math.sin(cc)) * 0.075 * walk;
     T.bz = swing * 0.07;
     for (const { R } of monsterEvents(m, 'chasebreath', 3)) g.fx.emit(m.x + Math.sin(m.yaw) * 1.5, m.y + 3.0, m.z + Math.cos(m.yaw) * 1.5, Math.sin(m.yaw) * 1.5, 0.4, Math.cos(m.yaw) * 1.5, 0xe6f4ff, 0.14, 0.6, -0.3);

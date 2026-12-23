@@ -287,9 +287,9 @@ export function hangChain(m, arm, dt, { back = 0, roll = 0, lift = 0 } = {}) {
 /* ------------------------------ animation ------------------------------ */
 // Arm angles are [shoulder pitch, elbow, wrist, shoulder splay]; a positive pitch swings the arm back, a negative
 // one forward and up, and a positive splay lifts it out from the body.
-const ARM_HANG = [-0.16, -0.42, -0.2, 0.14];
-const ARM_RUN = [0.5, -1.0, -0.4, 0.34];
-const ARM_GUARD = [-0.7, -1.25, -0.3, 0.2];
+const ARM_HANG = [-0.1, -0.3, 0.12, 0.14];
+const ARM_RUN = [0.4, -0.95, 0.2, 0.34];
+const ARM_GUARD = [-0.7, -1.25, 0.15, 0.2];
 const ARM_COCKED = [-2.5, -1.2, 0.5, 0.5];
 const ARM_RAKED = [-0.25, -0.3, -0.5, -0.55];
 const ARM_SPREAD = [-0.5, -0.7, 0.4, 1.15];
@@ -426,7 +426,8 @@ export function animate(m, dt, ctx) {
     const fold = Math.max(0, -Math.cos(a0)) * A * 1.5;
     const hipA = -th - crouch * 0.62 - fold * 0.35;
     const kneeA = crouch * 1.2 + fold;
-    const footA = -crouch * 0.58 - fold * 0.45 + th * 0.25;
+    // The sole stays level under the weight; the heel comes up first behind, and the toes lift as the foot reaches ahead.
+    const footA = -(hipA + kneeA) * 0.92 + Math.max(0, -th) * 0.75 + fold * 0.4 - Math.max(0, th) * 0.22;
     tween(leg.up, 'x', hipA, kf);
     tween(leg.shin, 'x', kneeA, kf);
     tween(leg.foot, 'x', footA, kf);
