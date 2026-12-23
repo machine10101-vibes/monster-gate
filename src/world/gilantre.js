@@ -28,6 +28,8 @@ const FLOOR = 3;
 const CITY_R = 26;
 const MOAT_IN = 33;
 const MOAT_OUT = 42;
+/** The moat's bed: past a hunter's belt from bank to bank (MAX_WADE_DEPTH in terrain.js), so the bridges are the way in. */
+const MOAT_BED = -0.95;
 const BRIDGE = 4.6;
 
 export const GILANTRE_SPOTS = {
@@ -740,7 +742,7 @@ function tagAt(dx, dz, r, original) {
   }
   if (r < MOAT_IN) return { h: FLOOR, tag: 'cobble' };
   if (bridge) return { h: FLOOR, tag: 'path' };
-  if (r < MOAT_OUT) return { h: 0, tag: 'water' };
+  if (r < MOAT_OUT) return { h: MOAT_BED, tag: 'water' };
   const ex = exchangeShape(CX + dx, CZ + dz, original, exchangeH, lerp(FLOOR, original, clamp((dx - MOAT_OUT) / 28, 0, 1)));
   if (ex) return ex;
   if (westRoad) {

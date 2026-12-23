@@ -3033,3 +3033,10 @@ Improvement proposal: add a repository snapshot materialization command to the t
 
 ### 2026-12-23 — Z Spirit Bolt release: merge refused
 - Task: merge PR #835. Iteration 1. Attempted approach: squash-merge after PR CI passed. Exact error: `gh: Pull Request has merge conflicts (HTTP 405)`. Root cause: #832 (log) and #834 (Chain Lightning, code plus log) reached main during the CI wait; every PR appends to the end of `agent-logs/progress.md`. Retry reason: merged main, checked every conflicted file for markers, ran `npm run build` and `npm test` on the merged tree, then merged at once. Outcome: see the release note.
+
+### 2026-12-23 — Waist-deep wading
+
+- 10:26–10:33 UTC, iteration 1. The local snapshot lacked weaverCorner.js and trailShape.js, followed by missing exports raiseSeaRock and PIER_PIECE. The Casindora bank check reported "fish_cas_1: bank in water" and the remote test reported "stealth plays its own effects". Mismatched fixture and module revisions. Synchronized the relevant files with e4588ca0 and reran those cases successfully.
+- 10:34 UTC, iteration 2. Walking into the pond from the east left a hunter at x=41.625, z=42, y=0 with a 3-unit step back to land. Deep water closed the other side. Blocked water entries with a drop over the normal 1.01-unit climb. Repeated the directional checks with no strandings in the original basin.
+- 10:34–10:42 UTC, iteration 3. The broad local npm test exited 1, including weapon catalog, debug and RPC tests in a mixed-version checkout. The workspace reset before the complete output could be retained. Reconstructed the verification copy. The first build reported "makeFishingVessel is not exported" and old server monster data caused "Cannot read properties of undefined (reading 'name')". Synced the matching charter and content modules. Build, two-client smoke and all 155 selected checks passed. No full-suite pass claimed.
+- Suggestion after reviewing recent failures: keep a versioned checkout for verification and test a return trip for each new traversable shoreline.

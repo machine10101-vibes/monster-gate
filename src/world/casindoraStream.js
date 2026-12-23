@@ -291,6 +291,7 @@ export class CasindoraStream {
         return null;
       },
     });
+    land.shoreAt = terrain.userData.shoreAt;
     group.add(terrain);
     yield;
     // 3. Water: the sea and lakes, the rivers and the falls.
