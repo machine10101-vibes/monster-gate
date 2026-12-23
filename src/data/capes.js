@@ -5,7 +5,8 @@
 //   main   cloth/hide colour      trim  edge and collar colour     accent  clasps and emblem
 //   style  'fur' (fur collar, ragged hem), 'scale' (scale rows), 'tatter' (torn wing hem),
 //          'ember' (glowing veins), 'wave' (rolling wave hem), 'hide' (stitched squares of thick hide, a
-//          shaggy collar pinned with tusks)                         glow  trim/accent glow
+//          shaggy collar pinned with tusks), 'throne' (sculpted whole in entities/capesThrone.js)
+//   glow   trim/accent glow
 
 export const CAPE_LOOK = {
   wolfcape: { main: 0x6e5a48, trim: 0xc9b8a0, accent: 0xe8e0d0, style: 'fur' },
@@ -18,6 +19,9 @@ export const CAPE_LOOK = {
   // The Cyclops King's rare drop (data/catalog.js): squares of giant's hide stitched with sinew under a shaggy collar
   // pinned with two tusks, an eye burned into the back.
   urgothmantle: { main: 0x9a6f48, trim: 0x6e4c30, accent: 0xffc83a, style: 'hide', glow: true },
+  // The rare capes of the two throne instances (data/throneGear.js).
+  dawnspiremantle: { main: 0x2a5ab0, trim: 0xe3b23b, accent: 0x9ad8ff, style: 'throne', glow: true },
+  shadowkingshroud: { main: 0x17111f, trim: 0x4a3c6c, accent: 0xa04aff, style: 'throne', glow: true },
   tidecape: { main: 0x123a5a, trim: 0x4ad8e6, accent: 0xbff6ff, style: 'wave', glow: true },
 };
 

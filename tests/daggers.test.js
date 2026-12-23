@@ -16,7 +16,7 @@ const LINES = {
 };
 
 /** Daggers a boss drops whole: outside the forged lines, with stats and a model of their own. */
-const RARE_DAGGERS = ['sobekarfang', 'vaeldagger', 'gorrimdagger'];
+const RARE_DAGGERS = ['sobekarfang', 'vaeldagger', 'gorrimdagger', 'malgrathdagger'];
 const DAGGERS = GEAR.filter((g) => g.wtype === 'dagger' && !g.instance);
 const byId = (id) => GEAR.find((g) => g.id === id);
 const lineWeapon = (monster, wtype) => GEAR.find((g) => g.monster === monster && g.wtype === wtype && !g.found);
@@ -86,8 +86,9 @@ test('every dagger is one-handed, quick, and lighter than its line\'s sword', ()
     assert.deepEqual(dagger.stats.find(([k]) => k === 'Style'), ['Style', 'One-Handed'], dagger.id);
     const sword = dagger.monster === 'smith' ? byId(dagger.id.replace(/dagger$/, 'sword')) : lineWeapon(dagger.monster, 'onesword');
     // Lines with no one-handed sword are measured against their one-handed hammer; a captain's stiletto, whose
-    // owner has nothing forged, against the sabre the same captain drops.
-    const heavier = sword || GEAR.find((g) => g.monster === dagger.monster && g.wtype === 'hammer') || GEAR.find((g) => g.monster === dagger.monster && g.wtype === 'onesword');
+    // owner has nothing forged, against the sabre the same captain drops, and Malgrath's, who drops nothing else,
+    // against the captain's sabre too.
+    const heavier = sword || GEAR.find((g) => g.monster === dagger.monster && g.wtype === 'hammer') || GEAR.find((g) => g.monster === dagger.monster && g.wtype === 'onesword') || (dagger.id === 'malgrathdagger' && byId('vaelsaber'));
     assert.ok(heavier, `${dagger.id} has a sword or hammer to compare with`);
     assert.ok(item.dmg < heavier.item.dmg, `${dagger.id} ${item.dmg} against ${heavier.id} ${heavier.item.dmg}`);
     assert.ok(item.reach < heavier.item.reach && item.dur < heavier.item.dur, `${dagger.id} is shorter and quicker than ${heavier.id}`);
@@ -102,9 +103,10 @@ test('every dagger has a model of its own, about half a sword long', () => {
     let filled = 0;
     for (let i = 0; i < m.M.data.length; i++) if (m.M.data[i]) filled++;
     assert.ok(filled > 400, `${dagger.id} is sculpted (${filled} voxels)`);
-    const top = (m.M.sz - m.oz) * WEAPON_SIZE;
+    // Each at its own voxel: Malgrath's Fang is carved at half the usual one.
+    const top = (m.M.sz - m.oz) * m.size;
     assert.ok(top > swordTop * 0.38 && top < swordTop * 0.66, `${dagger.id} reaches ${top.toFixed(2)}m, a sword ${swordTop.toFixed(2)}m`);
-    assert.ok(m.oz * WEAPON_SIZE < 0.3, `${dagger.id} butt ${(m.oz * WEAPON_SIZE).toFixed(2)}m`);
+    assert.ok(m.oz * m.size < 0.3, `${dagger.id} butt ${(m.oz * m.size).toFixed(2)}m`);
     assert.equal(dagger.item.icon, dagger.held, `${dagger.id} takes its icon from its model`);
   }
 });

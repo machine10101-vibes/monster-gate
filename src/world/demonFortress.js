@@ -7,24 +7,26 @@ import { KS, cyl, ringV, cone, pyramid, masonry, carveArch, archHalf, windowZ } 
  * lava in the cracks and a gate that is also a mouth. Every piece faces +z; the world rotates them.
  */
 
-const STONE = [0x2a2a31, 0x33333b, 0x23232a, 0x3b3b44, 0x1e1e24];
-const MORTAR = 0x111115;
+export const BLACK_STONE = [0x2a2a31, 0x33333b, 0x23232a, 0x3b3b44, 0x1e1e24];
+export const BLACK_MORTAR = 0x111115;
+const STONE = BLACK_STONE;
+const MORTAR = BLACK_MORTAR;
 const IRON = [0x45454f, 0x38383f, 0x52525c, 0x2f2f36];
-const FANG = [0xd8d0bc, 0xc8bfa8, 0xe4dcc8];
-const LAVA = [0xff4a14, 0xff6a1a, 0xff8a24, 0xffb236];
+export const FANG = [0xd8d0bc, 0xc8bfa8, 0xe4dcc8];
+export const LAVA = [0xff4a14, 0xff6a1a, 0xff8a24, 0xffb236];
 const OBS = [0x14141a, 0x1c1c25, 0x101015, 0x242432];
-const lavaAt = (x, y, z, s = 0) => LAVA[Math.floor(hash3(x, y, z, 600 + s) * LAVA.length)];
-const ironAt = (x, y, z, s = 0) => jitter(IRON[Math.floor(hash3(x >> 1, y >> 1, z >> 1, 610 + s) * IRON.length)], 0.03, hash3(x, y, z, 611 + s));
-const obsAt = (x, y, z, s = 0) => jitter(OBS[Math.floor(hash3(x, y, z, 620 + s) * OBS.length)], 0.03, hash3(x, y, z, 621 + s));
+export const lavaAt = (x, y, z, s = 0) => LAVA[Math.floor(hash3(x, y, z, 600 + s) * LAVA.length)];
+export const ironAt = (x, y, z, s = 0) => jitter(IRON[Math.floor(hash3(x >> 1, y >> 1, z >> 1, 610 + s) * IRON.length)], 0.03, hash3(x, y, z, 611 + s));
+export const obsAt = (x, y, z, s = 0) => jitter(OBS[Math.floor(hash3(x, y, z, 620 + s) * OBS.length)], 0.03, hash3(x, y, z, 621 + s));
 
-function spike(M, cx, y0, cz, h, r, color) {
+export function spike(M, cx, y0, cz, h, r, color) {
   for (let k = 0; k < h; k++) {
     const rr = Math.max(0.5, r * (1 - k / h));
     cyl(M, cx, cz, y0 + k, y0 + k + 1, rr, (x, y, z) => (typeof color === 'function' ? color(x, y, z) : color));
   }
 }
 
-function crack(M, x, y, z, len, seed, axis = 'z') {
+export function crack(M, x, y, z, len, seed, axis = 'z') {
   let xx = x;
   for (let k = 0; k < len; k++) {
     const yy = y + k;
@@ -35,7 +37,7 @@ function crack(M, x, y, z, len, seed, axis = 'z') {
   }
 }
 
-function skullRelief(M, cx, cy, z, scale = 1) {
+export function skullRelief(M, cx, cy, z, scale = 1) {
   const w = Math.round(6 * scale);
   const h = Math.round(7 * scale);
   for (let y = -h; y <= h; y++)

@@ -1,3 +1,5 @@
+import { THRONE_GUARDS } from '../data/throneLords.js';
+
 /**
  * World 1 monsters that the server drives arrive with a generic attack lifecycle
  * (`chase`, `windup`, `attack`, `recover`, `idle`). Each monster type animates its own attack
@@ -5,7 +7,7 @@
  * health to a monster that only stood and glowed. This maps the server state to the state the
  * type's animation understands.
  */
-const KNIGHTS = new Set(['demonknight', 'holyknight', 'keepwarden']);
+const KNIGHTS = new Set(['demonknight', 'holyknight', 'keepwarden', ...THRONE_GUARDS]);
 const BITERS = new Set(['wraith', 'budgedragon', 'lavabudgedragon', 'darkelfscout', 'darkelfrogue', 'darkdwarfwarrior', 'orcscout', 'orcwarrior']);
 
 export function serverAnimState(type, state) {
@@ -48,6 +50,10 @@ export function serverAnimState(type, state) {
   // The Strawlings slash.
   if (type === 'grimthresh') return s === 'windup' ? 'reapwind' : s === 'attack' ? 'reap' : s;
   if (type === 'strawling') return s === 'windup' ? 'slashwind' : s === 'attack' ? 'slash' : s;
+  // The throne instances: each lord's own attack states come from the server; a plain windup/attack plays his arc or
+  // his blow.
+  if (type === 'holyjuggernaut') return s === 'windup' ? 'judgmentwind' : s === 'attack' ? 'judgment' : s;
+  if (type === 'shadowking') return s === 'windup' ? 'reapingwind' : s === 'attack' ? 'reaping' : s;
   // The Primeval Basin: the server sends Sobekar's own attack states; a plain windup/attack plays the snap.
   // The Sickleclaw Raptors pounce.
   if (type === 'sobekar') return s === 'windup' ? 'snapwind' : s === 'attack' ? 'snap' : s;

@@ -116,6 +116,71 @@ const FIRE = {
     m.afflict('burn', 4, Math.max(1, dmg * 0.12));
     for (const o of near(game, m, 3.6)) o.afflict('burn', 3, Math.max(1, dmg * 0.08));
   },
+  dawnmarshal(game, m, dmg, x, y, z) {
+    const v = game.vfx, gy = game.world.heightAt(x, z);
+    // A small sun rises through the foe, opens its rays and bursts.
+    v.glow(x, y + 0.2, z, 0xfffef2, 1.5, 0.22, { grow: 0.8 });
+    v.glow(x, y + 0.2, z, 0xffd66a, 2.6, 0.36, { grow: 0.5, gain: 0.7 });
+    for (let i = 0; i < 2; i++) v.ring(x, y + 0.2, z, { axis: 'cam', color: i ? 0x6fb8ff : 0xffd66a, r0: 0.3, r1: 1.7 + i * 0.5, life: 0.34, thick: 0.14 - i * 0.04, delay: i * 0.06 });
+    v.ring(x, gy + 0.12, z, { color: 0xffe9a0, r0: 0.2, r1: 2, life: 0.4, thick: 0.12 });
+    for (let i = 0; i < v.n(12); i++) {
+      const a = (i / 12) * TAU, far = i % 2 ? 3 : 4.6;
+      v.spark(x, y + 0.2, z, Math.cos(a) * far, Math.sin(a) * far * 0.8 + 1, Math.sin(a) * far, i % 2 ? 0x9ad8ff : 0xffe08a, 0.15, 0.5, 3, 0.9);
+    }
+    m.afflict('stun', 0.4, 0);
+    mend(game, 0.03);
+  },
+  holyjuggernaut(game, m, dmg, x, y, z) {
+    const v = game.vfx, gy = game.world.heightAt(x, z);
+    // The maul comes down out of the light: a block of marble, a pillar of dawn over it, and the floor lit in rings.
+    v.prism(x, gy, z, { w: 1.7, h: 9, segs: 8, color: 0xffd66a, core: 0xfffef2, rise: 0.05, hold: 0.16, fall: 0.45, taper: 0.1, alpha: 0.34 });
+    v.prism(x, gy, z, { w: 0.62, h: 9, segs: 6, color: 0x9fd0ff, core: 0xffffff, rise: 0.05, hold: 0.2, fall: 0.4, taper: 0.1, alpha: 0.6 });
+    v.prism(x, gy + 0.2, z, { w: 1.15, h: 1.2, segs: 4, color: 0xe4e6ea, core: 0x6fb8ff, solid: true, rise: 0.04, hold: 0.12, fall: 0.25, taper: 0 });
+    holyBurst(game, x, y, z, 1.8);
+    for (let i = 0; i < 3; i++) v.ring(x, gy + 0.12 + i * 0.02, z, { color: [0xffd66a, 0x6fb8ff, 0xfffef2][i], r0: 0.3, r1: 3.8 - i * 0.9, life: 0.5, thick: 0.24 - i * 0.06, delay: i * 0.07, fill: i ? 0 : 0.12 });
+    // Eight shafts stand up round it, as the rays do on the Star of the Oath.
+    for (let i = 0; i < v.n(8); i++) {
+      const a = (i / 8) * TAU, r = i % 2 ? 1.7 : 2.4;
+      v.prism(x + Math.cos(a) * r, gy, z + Math.sin(a) * r, { w: 0.13, h: i % 2 ? 1.2 : 2, segs: 4, color: 0xffd66a, core: 0xfffef2, rise: 0.05 + i * 0.01, hold: 0.16, fall: 0.35, taper: 0.9, alpha: 0.75 });
+    }
+    m.afflict('stun', 0.8, 0);
+    mend(game, 0.05);
+    for (const o of near(game, m, 3.8)) { o.afflict('stun', 0.3, 0); bonusHit(game, o, dmg * 0.3); }
+  },
+  hellmarshal(game, m, dmg, x, y, z) {
+    const v = game.vfx, gy = game.world.heightAt(x, z);
+    // Horns gore up out of the ground on every side of the foe and close over it, a seam of fire in each.
+    for (let i = 0; i < v.n(6); i++) {
+      const a = (i / 6) * TAU + 0.3;
+      v.prism(x + Math.cos(a) * 1.05, gy - 0.1, z + Math.sin(a) * 1.05, { w: 0.24, h: 1.5 + (i % 3) * 0.45, segs: 5, color: 0x1a1416, core: 0xff5a1a, solid: true, rise: 0.05 + i * 0.012, hold: 0.18, fall: 0.3, taper: 0.12, tilt: -0.4 });
+    }
+    fireExplosion(game, x, y, z, 1);
+    v.ring(x, gy + 0.12, z, { color: 0xff3a1a, r0: 0.3, r1: 2.2, life: 0.4, thick: 0.18, fill: 0.14 });
+    v.scorch(x, z, 1.2, 0x140806, 0.5, 3);
+    for (let i = 0; i < v.n(8); i++) {
+      const a = (i / 8) * TAU;
+      v.spark(x + Math.cos(a) * 0.8, gy + 0.2, z + Math.sin(a) * 0.8, Math.cos(a) * 1.5, 4 + (i % 3) * 1.5, Math.sin(a) * 1.5, i % 2 ? 0xffd27a : 0xff3a1a, 0.14, 0.6, 9, 0.9);
+    }
+    m.afflict('burn', 4, Math.max(1, dmg * 0.13));
+    m.afflict('slow', 2, 0.6);
+  },
+  shadowking(game, m, dmg, x, y, z) {
+    const v = game.vfx, gy = game.world.heightAt(x, z);
+    // The light goes out: a pool of dark opens under the foe, blades of it lean in from all round, and an eclipse
+    // stands over the lot with its rim burning.
+    v.ring(x, gy + 0.1, z, { color: 0x0c0812, r0: 0.3, r1: 3.9, life: 0.7, thick: 0.5, fill: 0.6 });
+    v.ring(x, gy + 0.13, z, { color: 0xa04aff, r0: 3.9, r1: 0.4, life: 0.45, thick: 0.16, ease: 'lin' });
+    for (let i = 0; i < v.n(9); i++) {
+      const a = (i / 9) * TAU;
+      v.prism(x + Math.cos(a) * 1.5, gy - 0.1, z + Math.sin(a) * 1.5, { w: 0.17, h: i === 0 ? 3 : 2.1 + (i % 2) * 0.4, segs: 3, color: 0x16101e, core: 0xa04aff, solid: true, rise: 0.06 + i * 0.012, hold: 0.16, fall: 0.35, taper: 0.1, tilt: -0.5 });
+    }
+    for (let i = 0; i < 2; i++) v.ring(x, y + 2.3, z, { axis: 'cam', color: i ? 0xa04aff : 0xe0b8ff, r0: 0.75 + i * 0.15, r1: 0.9 + i * 0.3, life: 0.55, thick: 0.1 + i * 0.05 });
+    voidBurst(game, x, y, z, 1.5, 0x7a34e0);
+    m.afflict('slow', 3.5, 0.45);
+    for (const o of near(game, m, 3.9)) o.afflict('slow', 3, 0.55);
+    const next = near(game, m, 5)[0];
+    if (next) { v.bolt({ x, y, z }, { x: next.x, y: next.y + 1 + (next.hover || 0), z: next.z }, { seg: 9, width: 0.3, jag: 0.5, life: 0.35, branches: 2, color: 0xa04aff }); voidBurst(game, next.x, next.y + 1, next.z, 0.9, 0xa04aff); bonusHit(game, next, dmg * 0.45); }
+  },
   yetiking(game, m, dmg, x, y, z) {
     const v = game.vfx;
     iceBurst(game, x, y, z, 1.7);

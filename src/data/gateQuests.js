@@ -715,6 +715,196 @@ export const GATE_QUESTS = [
     ],
   },
   {
+    id: 'dawnthrone',
+    line: 'gate',
+    giverNpc: 'guild',
+    level: 45,
+    size: 4,
+    name: 'The Holy Juggernaut',
+    series: 'The Eternal War',
+    kind: 'quest',
+    points: 5,
+    giver: 'Mira',
+    requires: [],
+    minLevel: 34,
+    blurb: 'A Monster Gate has risen in the courtyard of Dawnspire. It leads into the halls of the white castle, where the leader of the Holy Knights sits on the Dawn Throne.',
+    opening:
+      'Nobody has ever gone further into Dawnspire than its courtyard, because the great door does not open. Now there is a gate standing in front of it, lit blue, and it does.',
+    steps: [
+      {
+        id: 'dawnthrone-ask',
+        kind: 'talk',
+        npc: 'guild',
+        objective: 'Speak with Mira about the gate inside Dawnspire',
+        lines: [
+          'You know the war between the two keeps out in the wasteland. Everybody takes it for weather. It is not weather. Somebody is giving the orders.',
+          'In Dawnspire that is the Holy Juggernaut. He leads the Holy Knights, he has never once come out, and nobody living has seen his face.',
+          'A Monster Gate has come up in the white castle\'s own courtyard, between the fountain and the steps. It takes you past the great door and into the halls behind it.',
+          'Three halls on the way to him: the Hall of Banners, the Blue Cloister and the Chapel of Oaths. A ward of blue light hangs across the way out of each, and it stands for as long as one of that hall\'s knights does.',
+          'His Throneguard carry glaives and stand in ranks, so take them from one end. Behind them are Lightbearers in white hoods. They will not come to you. When one marks a line on the floor, get off it.',
+          'Ser Aurelion, the Dawn Marshal, holds the chapel. Every knight in that castle swore to his face. The last ward is his.',
+          'Then the throne. The Juggernaut is a wall that walks. He brings the maul down in front of him, sweeps it across, and runs a line down the hall with his shoulder. Stand off and a pillar of light comes down where you are standing.',
+          'When he drives the maul into the floor, holy fire goes out in a ring: get in close or get right out. Hurt him enough and he calls the dawn down in lines. Stand between them. Bring him down, and take what falls.',
+        ],
+        journal:
+          'Mira says a Monster Gate has risen in the courtyard of Dawnspire, the white castle of the Holy Knights. Beyond it are three halls of Throneguard and Lightbearers, each shut by a ward that falls only when its company does. Ser Aurelion, the Dawn Marshal, holds the Chapel of Oaths, and the Holy Juggernaut, who leads them all, holds the Dawn Throne.',
+      },
+      {
+        id: 'dawnthrone-gate',
+        kind: 'visit',
+        spot: 'dawnthrone-door',
+        radius: 9,
+        objective: 'Find the Monster Gate in the courtyard of Dawnspire',
+        journal:
+          'The gate stands in the white courtyard with the fountain in front of it and the steps of the keep behind. The knights on the walls saw me go up to it. I think they had been told to let somebody through sooner or later, and were waiting to see who.',
+      },
+      {
+        id: 'dawnthrone-guard',
+        kind: 'kill',
+        types: ['holythroneguard', 'holylightbearer'],
+        count: 10,
+        objective: 'Defeat 10 Holy Knight Throneguards or Lightbearers',
+        journal:
+          'The Throneguard wear the blue of the banners over their plate and do not say a word. The glaive goes back over the shoulder and then it comes across, and there is time to be somewhere else. The Lightbearers stand behind with a sun on a staff. They mark a line on the flagstones first. I suppose they think that is fair.',
+      },
+      {
+        id: 'dawnthrone-marshal',
+        kind: 'kill',
+        types: ['dawnmarshal'],
+        count: 1,
+        objective: 'Defeat Ser Aurelion, the Dawn Marshal, in the Chapel of Oaths',
+        journal:
+          'Ser Aurelion was standing where the arms of the chapel meet, gilded from helm to heel, with a burning star on the end of his staff. He bowed. Then he brought the star down where I had been. When he and his company were all on the floor the last ward went out like a lamp, and I could see the throne.',
+      },
+      {
+        id: 'dawnthrone-throne',
+        kind: 'visit',
+        spot: 'dawnthrone',
+        radius: 22,
+        objective: 'Pass the last ward and enter the Dawn Throne',
+        journal:
+          'The throne hall is a basilica of white stone and gold with a rose window over the far end as wide as a house, and the light that comes through it is blue on the floor. The throne stands on its steps in the round of the wall behind. He was not sitting on it. He was standing in front of it, and he had been expecting me.',
+      },
+      {
+        id: 'dawnthrone-lord',
+        kind: 'kill',
+        types: ['holyjuggernaut'],
+        count: 1,
+        objective: 'Defeat the Holy Juggernaut',
+        journal:
+          'He is a castle in the shape of a man: battlements for shoulders, a sun on his breast, a maul carved like a cathedral. I kept off the marks on the floor. The blow, the sweep, the charge, the pillar, the ring of holy fire. When the dawn came down in lines I stood between two of them. He went down on one knee, and then he went down, and the window went on shining as if nothing had happened.',
+      },
+      {
+        id: 'dawnthrone-back',
+        kind: 'talk',
+        npc: 'guild',
+        objective: 'Return to Mira',
+        lines: [
+          'I heard. The knights on the walls laid their hammers down for the length of a prayer and then picked them up again. That is as close to surprise as they come.',
+          'He will stand up again. That is the whole trouble with that war: nobody in it is allowed to finish losing.',
+          'Keep what you carried out. His own maul has fallen to a hunter before now, and his mantle, and the star his knights swear on. It does not happen often. The other keep has a throne too, if you are wondering.',
+        ],
+        journal:
+          'Mira wrote my name on the board beside the Dawnspire gate. The Holy Juggernaut will stand before the Dawn Throne again. He and his marshal carry arms, a mantle and trinkets that very rarely fall whole.',
+      },
+    ],
+  },
+  {
+    id: 'hellthrone',
+    line: 'gate',
+    giverNpc: 'guild',
+    level: 50,
+    size: 4,
+    name: 'The Shadow King',
+    series: 'The Eternal War',
+    kind: 'quest',
+    points: 5,
+    giver: 'Mira',
+    requires: [],
+    minLevel: 40,
+    blurb: 'A Monster Gate has risen in the courtyard of Hellspire. It leads into the halls of the black fortress, where the leader of the Demon Knights holds the Shadow Throne.',
+    opening:
+      'There is a gate standing in the courtyard of Hellspire, in front of a door that has been shut since the fortress was built. The lava round it has stopped lighting the ground behind it.',
+    steps: [
+      {
+        id: 'hellthrone-ask',
+        kind: 'talk',
+        npc: 'guild',
+        objective: 'Speak with Mira about the gate inside Hellspire',
+        lines: [
+          'Dawnspire has its Juggernaut. Hellspire has something else. The Demon Knights call it the Shadow King, and they say it quietly.',
+          'A Monster Gate has come up in the black fortress\'s own courtyard, between the fountain and the steps. It takes you past the door and into the halls behind it.',
+          'Three of them: the Hall of Fangs, the Pit of Chains and the War Forge. There is lava let into the floors, so watch your feet as well as the knights. A ward of hellfire burns across the way out of each until the last of that hall\'s knights is down.',
+          'His Throneguard wear a bull\'s horns and hit like one. Behind them stand Hellcasters in red cowls with a coal burning over one hand. When one marks a line on the floor, get off it.',
+          'Malgrath, the Hell Marshal, holds the forge. He took the horns off a demon that would not kneel, and wears the rest of the lesson on his shoulders. The last ward is his.',
+          'Then the throne, and the King. There is nobody in the armour. Hunters who have looked say there is a light in there and no more.',
+          'He reaps across his front and brings the blade straight down. Stand off and he goes into his own shadow and comes up out of the floor by you, or hands come up where you are standing. When he puts the sword in the ground, dread goes out in a ring: get in close or get right out.',
+          'And when he holds it over his head and goes still, do not be close. Hurt him enough and the lights go out, and the dark comes down in lines. Stand between them. Bring him down, and take what falls.',
+        ],
+        journal:
+          'Mira says a Monster Gate has risen in the courtyard of Hellspire, the black fortress of the Demon Knights. Beyond it are three halls of Throneguard and Hellcasters, each shut by a ward of hellfire that falls only when its company does. Malgrath, the Hell Marshal, holds the War Forge, and the Shadow King, who leads them all, holds the Shadow Throne.',
+      },
+      {
+        id: 'hellthrone-gate',
+        kind: 'visit',
+        spot: 'hellthrone-door',
+        radius: 9,
+        objective: 'Find the Monster Gate in the courtyard of Hellspire',
+        journal:
+          'The gate stands in the black courtyard between the fountain and the steps, and the fire in it burns without giving any light to the stones. The knights on the walls did not try to stop me. One of them laughed.',
+      },
+      {
+        id: 'hellthrone-guard',
+        kind: 'kill',
+        types: ['demonthroneguard', 'demonhellcaster'],
+        count: 10,
+        objective: 'Defeat 10 Demon Knight Throneguards or Hellcasters',
+        journal:
+          'The Throneguard are horned like bulls, with a skull burnt into their capes. The sword goes back a long way before it comes across, and I learned to move when it stopped. The Hellcasters stand at the back in red cowls and throw fire down a line they have drawn on the floor. I put one of them in the lava by accident. He seemed to think that was funny.',
+      },
+      {
+        id: 'hellthrone-marshal',
+        kind: 'kill',
+        types: ['hellmarshal'],
+        count: 1,
+        objective: 'Defeat Malgrath, the Hell Marshal, in the War Forge',
+        journal:
+          'Malgrath was among the anvils with fire standing in his crown and coming out through the cracks in his plate. He did not bow. When he and his company were all down the ward across the last arch guttered and went out, and it was very dark on the other side of it.',
+      },
+      {
+        id: 'hellthrone-throne',
+        kind: 'visit',
+        spot: 'hellthrone',
+        radius: 22,
+        objective: 'Pass the last ward and enter the Shadow Throne',
+        journal:
+          'The throne hall has eight sides and two rivers of lava, and a skull the size of a house looks down from the far wall. The throne is a stand of black spikes under it. All the light in the place comes up from below. He was at the foot of the steps with his sword upright in front of him, and he did not have a shadow, or he did not have anything else.',
+      },
+      {
+        id: 'hellthrone-lord',
+        kind: 'kill',
+        types: ['shadowking'],
+        count: 1,
+        objective: 'Defeat the Shadow King',
+        journal:
+          'A crown of nine spikes over two lights in an empty helm, and a cloak that comes apart into smoke. I kept off the marks on the floor: the reaping, the stroke, the place he would step out of, the hands, the ring of dread, the eclipse round his own feet. When the lights went out I stood between two lines of the dark and waited. In the end the armour came down in pieces, and there was nothing in any of them.',
+      },
+      {
+        id: 'hellthrone-back',
+        kind: 'talk',
+        npc: 'guild',
+        objective: 'Return to Mira',
+        lines: [
+          'Empty. You are sure? Well. I will write down empty.',
+          'He will be back on his feet by the time the ink dries. You cannot kill a thing like that, you can only show it the door for an evening. It was still worth doing.',
+          'Keep what you carried out. They say his sword has fallen to a hunter once or twice, and his shroud, and the black stone he had for a heart. If you wear that one, sit where I can see you.',
+        ],
+        journal:
+          'Mira wrote my name on the board beside the Hellspire gate. The Shadow King will stand before the Shadow Throne again. He and his marshal carry arms, a shroud and trinkets that very rarely fall whole.',
+      },
+    ],
+  },
+  {
     id: 'blackrockdelve',
     line: 'gate',
     giverNpc: 'durnhal_thrain',

@@ -160,6 +160,24 @@ export const INSTANCE_THEMES = {
     wallRate: 0.14, clutterRate: 0.012, hoard: false,
     motes: { style: RISE, color: 0xc9a2ff, density: 0.22, size: 0.08, span: 6, speed: 0.2, additive: true },
   },
+  dawnthrone: {
+    sigil: { r: 3.4, color: 0xffe2a0 },
+    // A hall in use, swept and polished: its columns, banners and pools are its own, so nothing lies about in it.
+    rock: [0x9aa0ac, 0xe4e6ea],
+    wall: ['candles'],
+    clutter: ['candles'],
+    wallRate: 0.03, clutterRate: 0, hoard: false,
+    motes: { style: DRIFT, color: 0xffe9b0, density: 0.2, size: 0.07, span: 6, speed: 0.18, additive: true },
+  },
+  hellthrone: {
+    sigil: { r: 3.4, color: 0xff5a1a },
+    // The lava, the chains and the skulls are the fortress's own: bones lie along the foot of its walls.
+    rock: [0x16121a, 0x4a3c44],
+    wall: ['bones', 'candles', 'rock'],
+    clutter: ['bones', 'pebbles'],
+    wallRate: 0.07, clutterRate: 0.008, hoard: false,
+    motes: { style: RISE, color: 0xff8a3a, density: 0.26, size: 0.08, span: 6, speed: 0.4, additive: true },
+  },
   blackdelve: {
     life: [['bat', 10]], sigil: { r: 3.4, color: 0xff7a1a },
     // The pillars, the forges and the throne are the delve's own: only the foot of its walls is dressed here.

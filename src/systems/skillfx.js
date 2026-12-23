@@ -334,6 +334,9 @@ const STYLES = {
   emberbolt: { core: 0xfff4c8, c1: 0xff6a12, size: 2.3, trail: [0xff6a12, 0.5, 0.3], sparks: [0xffd66a, 0xff6a12, 0xc42a06], rate: 56, smoke: true, smokeCol: 0x1c1618, light: 0xff6a12, coreSize: 0.32 },
   sunbolt: { core: 0xffffff, c1: 0xffd66a, size: 3.0, trail: [0xff8a1e, 0.62, 0.34], sparks: [0xfff4c8, 0xffd66a, 0xff6a12], rate: 70, smoke: true, smokeCol: 0x1c1618, light: 0xffb040, coreSize: 0.44 },
   hexbolt: { core: 0xf0e4ff, c1: 0xb06aff, size: 2.2, trail: [0x7e34cc, 0.5, 0.34], sparks: [0xe2c4ff, 0xb06aff, 0x6a2ad8], rate: 56, smoke: true, smokeCol: 0x1a0e2a, light: 0xb06aff, coreSize: 0.3 },
+  // The throne casters: a Lightbearer's bolt of white-gold light in a blue shell, a Hellcaster's burning coal.
+  lightbolt: { core: 0xfffef2, c1: 0xffd66a, size: 2.6, trail: [0x6fb8ff, 0.52, 0.34], sparks: [0xfffef2, 0xffd66a, 0x6fb8ff], rate: 58, light: 0xffd66a, coreSize: 0.32 },
+  hellbolt: { core: 0xffe0a0, c1: 0xff3a1a, size: 2.6, trail: [0xff3a1a, 0.55, 0.32], sparks: [0xffd27a, 0xff8a2a, 0xff3a1a], rate: 60, smoke: true, smokeCol: 0x1a1214, light: 0xff4a1a, coreSize: 0.42 },
   // Velthra's staff and wand: a lobbed bead of glowing amber sap trailing pollen.
   sapbolt: { core: 0xfff6c8, c1: 0xffa21e, size: 2.5, trail: [0xffc23a, 0.6, 0.32], sparks: SAP, rate: 64, light: 0xffb02a, coreSize: 0.38 },
   // Quagmaw's staff and wand: a drifting will-o'-wisp of marsh-gas light that leads its way to the foe.
@@ -593,6 +596,19 @@ export function endProjectile(game, p, ground) {
       vfx.sparks(x, y, z, FEL, 14, 5, 0.08, 0.45, 4);
       vfx.ring(x, y, z, { axis: 'cam', color: 0x86ff4e, r0: 0.1, r1: 1, life: 0.24, thick: 0.12 });
       if (ground) vfx.scorch(x, z, 0.8, 0x0c1408, 0.4, 3);
+      break;
+    case 'lightbolt':
+      vfx.glow(x, y, z, 0xfffef2, 1.4, 0.14, { grow: 0.5 });
+      vfx.glow(x, y, z, 0xffd66a, 2.3, 0.3, { grow: 0.45, gain: 0.65 });
+      vfx.sparks(x, y, z, [0xfffef2, 0xffd66a, 0x6fb8ff], 14, 5, 0.08, 0.45, 2);
+      vfx.ring(x, y, z, { axis: 'cam', color: 0x6fb8ff, r0: 0.1, r1: 1.1, life: 0.26, thick: 0.12 });
+      break;
+    case 'hellbolt':
+      vfx.glow(x, y, z, 0xffe0a0, 1.2, 0.14, { grow: 0.5 });
+      vfx.glow(x, y, z, 0xff3a1a, 2.3, 0.3, { grow: 0.45, gain: 0.65 });
+      vfx.sparks(x, y, z, [0xffd27a, 0xff8a2a, 0xff3a1a], 16, 5, 0.09, 0.5, 6);
+      vfx.ring(x, y, z, { axis: 'cam', color: 0xff5a1a, r0: 0.1, r1: 1.1, life: 0.24, thick: 0.12 });
+      if (ground) vfx.scorch(x, z, 0.9, 0x140806, 0.45, 3);
       break;
     case 'hexbolt':
       vfx.glow(x, y, z, 0xf0e4ff, 1.2, 0.14, { grow: 0.5 });
@@ -976,6 +992,9 @@ const SWING = {
   blackrockaxe: { c: 0xff8a2a, h: 0xffd98a },
   blackrockmaul: { c: 0xff8a2a, h: 0xffd98a },
   blackrockhammer: { c: 0xff8a2a, h: 0xffd98a },
+  juggernautmaul: { c: 0xffd66a, h: 0xeaf6ff },
+  shadowkinggreatsword: { c: 0x7a2ae0, h: 0xe0b8ff },
+  malgrathdagger: { c: 0xff3a1a, h: 0xffc27a },
 };
 
 /** A swing's effects, with the dice of this hunter's swing number (relayed with the swing): the same on every screen. */

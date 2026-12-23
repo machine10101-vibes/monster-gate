@@ -24,6 +24,8 @@ const colors = {
   blackrock: [0x434051, 0x9a9bb7, 0xff5622, 0xc05226],
   titanfold: [0x975338, 0xe3a361, 0xffbc24, 0xffebbb],
   emberdeep: [0x402b34, 0xa7462c, 0xff5011, 0xffb423],
+  dawnthrone: [0xc4cad6, 0xf4f6fb, 0x5ab4ff, 0xe3b23b],
+  hellthrone: [0x2a2436, 0x5a4c78, 0xb060ff, 0x8a80a4],
 };
 const metals = { warrior: 0xd99148, ranger: 0xb9c38f, mage: 0xbfc9fe, paladin: 0xffcb63, rogue: 0x9691a2 };
 const dark = 0x171327, bone = 0xffebbe, gold = 0xf1af48;
@@ -88,7 +90,7 @@ export function buildRelicModel(id, worn = false) {
     const skull=is('morrow','piratecove');
     const long=is('darksycle','budge','volcano','tide','sobekar','quagmaw','morrow','skyrend');
     const shell=is('mine','deeps','varkarn');
-    const mask=is('bellwarden','sewers');
+    const mask=is('bellwarden','sewers','dawnthrone','hellthrone');
     oval(0,0,0,14,14,6,dark);
     oval(0,1,2,13,13,6,body);
     for(const h of sides) {
@@ -150,6 +152,21 @@ export function buildRelicModel(id, worn = false) {
         L(gold,[0,7,9,1],[12,7,8,1],[20,is('piratecove')?17:9,4,.7]);
         if(is('grimthresh')) L(horn,[9,3,0,2],[19,-5,0,.6]);
       }
+      // The Juggernaut's great helm: a sun of gold rays behind it, gold down its edge.
+      if(is('dawnthrone')) {
+        for(let i=0;i<5;i++) {
+          const a=.2+i*.33, r=i%2?20:26;
+          L(horn,[11*Math.sin(a),2+11*Math.cos(a),-2,2.2],[r*Math.sin(a),2+r*Math.cos(a),-2,.5]);
+        }
+        L(horn,[13,9,4,1.4],[14,-8,5,1.4],[7,-17,7,1]);
+        L(ridge,[9,-3,8,2.5],[8,-12,8,2]);
+      }
+      // The King's crown: spikes leaning out, the middle one tallest, and plates coming to a point at the jaw.
+      if(is('hellthrone')) {
+        for(let i=1;i<5;i++) L(i%2?body:ridge,[i*3.2,9,2,2.4],[i*5.4,(i%2?27:21)-i*1.6,0,.5]);
+        L(horn,[0,11,8,1.4],[13,8,5,1.4]);
+        L(body,[12,2,5,3],[11,-10,6,2.6],[3,-20,8,.6]);
+      }
       if(is('sewers')) L(ridge,[0,14,5,2],[11,6,6,2],[17,-15,5,.5]);
       if(!mask && !is('titanfold')) {
         O(5,0,8,4,3,2,dark);
@@ -169,6 +186,21 @@ export function buildRelicModel(id, worn = false) {
       for(let i=-8;i<10;i++) oval(0,i,6,10-i*.4,1,5,i%6===0?ridge:body);
       oval(0,-9,6,16,2,7,ridge);oval(0,-13,6,3,3,3,eye,true);
       hoop(0,12,2,4,5,2,gold);
+    } else if(is('dawnthrone')) {
+      line(horn,[0,2,-2,2.6],[0,30,-2,.5]);
+      oval(0,-2,6,10,13,4,ridge);
+      for(const h of sides) for(let i=0;i<3;i++) oval(5*h,-9-i*2.4,9,.8,.8,1,dark);
+      // The cross burns where a face would be.
+      line(horn,[0,10,9,2.2],[0,-14,9,2]);line(horn,[-10,2,9,2],[10,2,9,2]);
+      for(let i=-11;i<=8;i++) oval(0,i,11,1,1,1,eye,true);
+      for(let i=-8;i<=8;i++) oval(i,2,11,1,1,1,eye,true);
+    } else if(is('hellthrone')) {
+      line(ridge,[0,9,2,2.6],[0,31,0,.5]);
+      oval(0,-2,7,9,12,3,0x07050c);
+      for(const h of sides) line(horn,[2*h,1,10,.8],[8*h,5,9,1.4]);
+      for(const h of sides) {oval(4.5*h,1,11,2.6,1,1,eye,true);oval(3.4*h,.6,12,.8,.8,.8,0xf4e4ff,true);}
+      for(let i=0;i<4;i++) line(eye,[0,-6-i*2.6,10,.8],[(i%2?2:-2),-8-i*2.6,10,.6]);
+      jewel(0,12,9,2.6,4);
     } else if(is('sewers')) {
       oval(0,0,7,10,12,3,0x100b1c);
       for(const h of sides) oval(4*h,1,10,2,1,1,eye,true);

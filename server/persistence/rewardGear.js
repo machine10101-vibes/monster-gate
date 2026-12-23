@@ -26,6 +26,8 @@ export const REWARD_GEAR = new Set([
   'gorrimaxe', 'gorrimhammer', 'gorrimcrossbow', 'gorrimwand', 'gorrimdagger',
   'blackrockaxe', 'blackrockmaul', 'blackrockbow', 'blackrockstaff', 'blackrockhammer',
   'blackrockhelm', 'blackrockchest', 'blackrockarms', 'blackrocklegs', 'blackrockboots',
+  'juggernautmaul', 'dawnspiremantle', 'oathstar', 'juggernautring', 'aurelionstaff',
+  'shadowkinggreatsword', 'shadowkingshroud', 'eclipseheart', 'shadowkingring', 'malgrathdagger',
 ]);
 
 export const GROUND_REWARD_PREFIX = 'ground:';

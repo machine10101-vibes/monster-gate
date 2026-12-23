@@ -4,6 +4,7 @@ import { CAPE_LOOK } from '../data/capes.js';
 import { SHEEP, WOVEN_CAPE_LOOK } from '../data/weaving.js';
 import { clothColor } from './armorWoven.js';
 import { hash3, jitter, shade } from '../engine/voxel.js';
+import { throneCapeVoxels } from './capesThrone.js';
 
 const J = (c, x, y, z, s = 0, a = 0.05) => jitter(c, a, hash3(x, y, z, s));
 
@@ -16,6 +17,7 @@ export function capeVoxels(ctx, id) {
   const L = CAPE_LOOK[id] || WOVEN_CAPE_LOOK[id];
   if (!L) return null;
   const c = ctx();
+  if (L.style === 'throne') return throneCapeVoxels(c, id);
   const { main, trim, accent, style, glow } = L;
   for (let d = 0; d <= LEN; d++) {
     const y = -d;

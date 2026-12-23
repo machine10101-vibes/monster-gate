@@ -391,7 +391,8 @@ function holyTorso() {
   return T;
 }
 
-function holyHead() {
+/** `comb` and `wings` false leave off the gold comb along the skull and the swept wings; `dress(H, CX, CZ)` adds a crest of its own. */
+function holyHead({ comb = true, wings = true, dress = null } = {}) {
   const H = new Sculpt(48, 56, 42);
   const CX = 24;
   const CZ = 21;
@@ -445,12 +446,12 @@ function holyHead() {
   // Crown: a comb along the skull, a tall prong over the brow and swept wings at the temples.
   for (let z = N(CZ - 9.5); z <= N(CZ + 7); z++) {
     const y0 = topY(H, CX * K, z);
-    if (y0 < 0) continue;
+    if (y0 < 0 || !comb) continue;
     const h = Math.max(2, Math.round(((4.2 - Math.abs(z / K - (CZ - 1)) * 0.22) * K) / 2) * 2);
     for (let k = 1; k <= h; k++) for (const x of [CX * K - 1, CX * K]) H.set(x, y0 + k, z, k >= h - 1 ? HOLY.goldHi : gold(x, y0 + k, z, 24));
   }
   qspike(H, CX, 27, CZ + 5.6, 0, 1, 0.1, 10, 1.3, goldTip(25));
-  for (const s of [-1, 1]) {
+  if (wings) for (const s of [-1, 1]) {
     const xs = (v) => CX + s * v;
     const wing = (x, y, z, t) => (t > 0.8 ? HOLY.goldHi : (t * 9) % 1 < 0.2 ? goldLo(x, y, z, 26) : gold(x, y, z, 27));
     flatHorn(H, [[xs(9), 21], [xs(12.4), 26], [xs(13.6), 33], [xs(11.8), 39], [xs(8.4), 44]], CZ - 0.5, 4, 2.4, 0.5, wing);
@@ -458,12 +459,17 @@ function holyHead() {
     flatHorn(H, [[xs(7), 24], [xs(9), 29.5], [xs(7.4), 34]], CZ - 5, 3, 1.3, 0.4, wing);
     qspike(H, xs(5), 22, CZ + 8.2, s * 0.25, 1, 0.1, 7.5, 0.9, goldTip(28));
   }
+  dress?.(H, CX, CZ);
   shadeAll(H);
   return H;
 }
 
 const CAPE_H = 64;
-function holyCape() {
+/**
+ * `cloth` is the weave's shades, `edgeC` and `pinC` its hem and the line inside it; `rag` tears the hem deeper; `badge(dx, y, t)`
+ * may colour a voxel of its back (units: across, up, 0 top to 1 hem), or cut a hole there by giving null.
+ */
+function holyCape({ cloth = HOLY.plate, badge = null, edgeC = (x, y, z) => gold(x, y, z, 30), pinC = (x, y, z) => goldLo(x, y, z, 31), rag = 1 } = {}) {
   const C = new Sculpt(92, CAPE_H + 8, 30);
   const CXu = 46;
   const topU = CAPE_H + 3;
@@ -482,7 +488,7 @@ function holyCape() {
       const xu = Math.floor(x / K);
       const col = Math.floor((xu + 100) / 3) % 40;
       const frayed = Math.round(hash3(x >> 2, 7, 0, 55) * 3) + (((x >> 2) & 3) === 0 ? 2 : 0);
-      const hem = 3 + (1 - au ** 1.4) * 15 + (strips[col] > 0.55 ? -2 : strips[col] * 9) + (au > 0.8 ? -5 + strips[(col + 7) % 40] * 5 : 0) + frayed;
+      const hem = 3 + (1 - au ** 1.4) * 15 + (rag > 1 ? strips[(col + 19) % 40] * 9 * (rag - 1) : 0) + (strips[col] > 0.55 ? -2 : strips[col] * 9) + (au > 0.8 ? -5 + strips[(col + 7) % 40] * 5 : 0) + frayed;
       if (yu < hem) continue;
       const tear = au > 0.3 && (col * 13 + 5) % 9 === 0 && yu < hem + 15 + strips[col] * 8;
       if (tear && (x + 200) % 6 >= 2 && (x + 200) % 6 <= 3) continue;
@@ -494,15 +500,17 @@ function holyCape() {
       const edge = side < 1.5 || yu < hem + 1.5 || yu > topU - 1.2;
       const pin = !edge && ((side > 3 && side < 3.6) || (yu > hem + 3 && yu < hem + 3.6));
       for (let k = 0; k < 2; k++) {
-        const c = edge ? gold(x, y, z + k, 30) : pin ? goldLo(x, y, z + k, 31) : shade(pick(HOLY.plate, x, y, z + k, 32), fold * (k === 0 ? 0.96 : 1) * (0.9 + 0.1 * (1 - t)));
-        C.set(x, y, z + k, c);
+        const c = edge ? edgeC(x, y, z + k) : pin ? pinC(x, y, z + k) : shade(pick(cloth, x, y, z + k, 32), fold * (k === 0 ? 0.96 : 1) * (0.9 + 0.1 * (1 - t)));
+        const mark = badge && !edge ? badge(dx, yu, t, x, y) : undefined;
+        if (mark === null) continue;
+        C.set(x, y, z + k, (k === 0 && mark) || c);
       }
     }
   }
   return C;
 }
 
-function holyTabard() {
+function holyTabard({ cloth = HOLY.plate } = {}) {
   const C = new Sculpt(54, 40, 10);
   const CXu = 27;
   const rng = new RNG(3377);
@@ -536,7 +544,7 @@ function holyTabard() {
           if (edge) c = front ? gold(x, y, z0 + k, 40) : goldLo(x, y, z0 + k, 41);
           else if (front && (pin || chev === 2)) c = goldLo(x, y, z0 + k, 44);
           else if (front && chev === 1) c = gold(x, y, z0 + k, 43);
-          else c = shade(pick(HOLY.plate, x, y, z0 + k, 42), front ? 1.06 : 0.9);
+          else c = shade(pick(cloth, x, y, z0 + k, 42), front ? 1.06 : 0.9);
           C.set(x, y, z0 + k, c);
         }
       }
@@ -690,7 +698,8 @@ function demonTorso() {
   return T;
 }
 
-function demonHead() {
+/** `crown` false leaves off the spikes round the skull; `dress(H, CX, CZ)` adds horns or a cowl. */
+function demonHead({ crown = true, dress = null } = {}) {
   const H = new Sculpt(56, 62, 48);
   const CX = 28;
   const CZ = 24;
@@ -741,7 +750,7 @@ function demonHead() {
   fringe(H, CX, CZ - 1, 8, 9.4, 8.4, 2.6, lens(2.5, 5.5), hangC(1));
   fringe(H, CX, CZ + 3, 12, 8.8, 9.4, 2.6, lens(2, 4.5), hangC(2), { p: 3, keep: (dx, dz) => dz > 2 });
   // Crown of spikes: a tall one over the brow, the rest uneven around the skull.
-  for (let k = 0; k < 9; k++) {
+  if (crown) for (let k = 0; k < 9; k++) {
     const a = -1 + k * 0.25;
     const rr = 8.5;
     const x = CX + Math.sin(a * 1.5) * rr;
@@ -749,7 +758,7 @@ function demonHead() {
     const hgt = 10 + (k === 4 ? 8 : k % 2 ? -1 : 3) + rng.range(0, 2);
     qspike(H, x, 25, z, Math.sin(a * 1.5) * 0.9, 1, -0.2 + a * 0.2, hgt, 1.6, spikeC(40 + k));
   }
-  for (let k = 0; k < 6; k++) {
+  if (crown) for (let k = 0; k < 6; k++) {
     const a = (k / 5 - 0.5) * 2.2;
     qspike(H, CX + Math.sin(a) * 7.6, 24, CZ + 3 + Math.cos(a) * 5.4, Math.sin(a) * 0.5, 1, 0.25, 5 + (k % 2) * 3 + rng.range(0, 1.5), 1.1, spikeC(46 + k));
   }
@@ -758,11 +767,13 @@ function demonHead() {
     qspike(H, CX + s * 8.5, 11, CZ + 1.5, s * 0.9, -0.5, 0.2, 5, 0.9, spikeC(56));
   }
   for (let k = 0; k < 5; k++) qspike(H, CX + (k - 2) * 3.4, 22, CZ - 8, 0, 0.7, -1, 8 - Math.abs(k - 2) * 1.4, 1, spikeC(60 + k));
+  dress?.(H, CX, CZ);
   shadeAll(H);
   return H;
 }
 
-function demonSkirt() {
+/** `cloth` is the strips' own shades, and `trimC` their torn edges. */
+function demonSkirt({ cloth = DEMON.plate, trimC = DEMON.edge, tipC = DEMON.spikeTip } = {}) {
   const C = new Sculpt(64, 44, 16);
   const CX = 32;
   const rng = new RNG(6609);
@@ -783,7 +794,7 @@ function demonSkirt() {
           const dx = Math.abs((x + 0.5) / K - cx);
           if (dx > half) continue;
           const edge = dx > half - 0.6;
-          let c = t > 0.88 ? DEMON.spikeTip : edge ? J(DEMON.edge, x, y, layer, 92, 0.1) : J(pick(DEMON.plate, x >> 2, y >> 2, layer, 90), x, y, layer, 91, 0.16);
+          let c = t > 0.88 ? tipC : edge ? J(trimC, x, y, layer, 92, 0.1) : J(pick(cloth, x >> 2, y >> 2, layer, 90), x, y, layer, 91, 0.16);
           c = shade(c, layer === 0 ? 1.1 : 0.82);
           C.set(x, y, z0, c);
           C.set(x, y, z0 + 1, c);
@@ -909,35 +920,44 @@ function bakeKit(paint) {
   return kit;
 }
 
-/** Rigged pieces shared by both knights. Returns the meshes and a part table the AI poses. */
-function assemble(o, kit) {
-  const mat = toonMaterial({ map: kit.tex, emissive: new THREE.Color(0x000000) });
+/**
+ * Rigged pieces shared by both knights. Returns the meshes and a part table the AI poses. A knight of another order may
+ * bring only the pieces that are its own: the rest come from `base`, another knight's kit, and are drawn from its atlas.
+ */
+function assemble(o, kit, base = null) {
   const gearMat = toonMaterial({ map: kit.tex });
   const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+  const own = toonMaterial({ map: kit.tex, emissive: new THREE.Color(0x000000) });
+  const lent = base ? toonMaterial({ map: base.tex, emissive: new THREE.Color(0x000000) }) : null;
+  // One light for both: the flash of a blow (the game sets `mat.emissive`) runs over the whole knight.
+  if (lent) lent.emissive = own.emissive;
+  const mat = own;
+  const part = (k) => (kit[k] ? piece(kit[k], own, glowMat) : piece(base[k], lent, glowMat));
+  const limb = (k, half) => (kit[k] ? piece(kit[k][half], own, glowMat) : piece(base[k][half], lent, glowMat));
   const root = new THREE.Group();
   const hip = new THREE.Group();
   hip.position.y = o.hipY * S;
   root.add(hip);
   const upper = new THREE.Group();
   hip.add(upper);
-  upper.add(piece(kit.torso, mat, glowMat));
+  upper.add(part('torso'));
 
   const headG = new THREE.Group();
   headG.position.set(...o.headPos.map((v) => v * S));
-  headG.add(piece(kit.head, mat, glowMat));
+  headG.add(part('head'));
   upper.add(headG);
 
   const limbs = {};
   for (const side of [-1, 1]) {
-    const a = side < 0 ? kit.armL : kit.armR;
-    const lower = piece(a.lower, mat, glowMat);
+    const a = side < 0 ? 'armL' : 'armR';
+    const lower = limb(a, 'lower');
     lower.scale.set(0.975, 1, 0.975);
     const shoulder = new THREE.Group();
     shoulder.position.set(side * o.arm.sx * S, o.arm.sy * S, o.arm.sz * S);
     const elbow = new THREE.Group();
     elbow.position.y = -(o.arm.pivot - o.arm.elbow) * S;
     elbow.add(lower);
-    shoulder.add(piece(a.upper, mat, glowMat), elbow);
+    shoulder.add(limb(a, 'upper'), elbow);
     upper.add(shoulder);
     const hand = new THREE.Group();
     hand.position.set(0, (o.arm.handY - o.arm.elbow) * S, 0);
@@ -945,7 +965,7 @@ function assemble(o, kit) {
     limbs[side < 0 ? 'armL' : 'armR'] = { shoulder, elbow, hand };
   }
   for (const side of [-1, 1]) {
-    const lower = piece(kit.leg.lower, mat, glowMat);
+    const lower = limb('leg', 'lower');
     lower.scale.set(0.975, 1, 0.975);
     const thigh = new THREE.Group();
     thigh.position.set(side * o.leg.sx * S, 0, 0);
@@ -953,14 +973,14 @@ function assemble(o, kit) {
     const knee = new THREE.Group();
     knee.position.y = -(o.leg.pivot - o.leg.knee) * S;
     knee.add(lower);
-    thigh.add(piece(kit.leg.upper, mat, glowMat), knee);
+    thigh.add(limb('leg', 'upper'), knee);
     hip.add(thigh);
     limbs[side < 0 ? 'legL' : 'legR'] = { thigh, knee };
   }
   const cloth = new THREE.Group();
   cloth.position.set(...o.clothPos.map((v) => v * S));
   cloth.scale.y = o.leg.sy || 1;
-  cloth.add(piece(kit.cloth, mat, glowMat));
+  cloth.add(part('cloth'));
   hip.add(cloth);
 
   let cape = null;
@@ -1038,8 +1058,9 @@ export function gripPoint(weapon, zVoxels, unit = 0.015) {
 let demonKit = null;
 const DM_HOLD = { pos: [-0.66, 0.2, 0.74], dir: [-0.12, 1, 0.12] };
 
-export function buildDemonKnight() {
-  demonKit = demonKit || bakeKit((add, limb, gear) => ({
+/** The Demon Knight's pieces, baked once. */
+export const demonKnightKit = () =>
+  (demonKit = demonKit || bakeKit((add, limb, gear) => ({
     torso: add(demonTorso(), 38, D_OY, 24),
     head: add(demonHead(), 28, 5, 24),
     armL: limb(demonArm(-1), 26, 42, 24, 24),
@@ -1048,14 +1069,20 @@ export function buildDemonKnight() {
     cloth: add(demonSkirt(), 32, 43, 8),
     sword: gear(demonKnightSwordVoxels()),
     shield: gear(demonKnightShieldVoxels()),
-  }));
-  const rig = assemble({
-    hipY: 38 * 1.22,
-    headPos: [0, 32, 0.5],
-    arm: { pivot: 42, elbow: 24, sx: 21, sy: 27, sz: 0, handY: 4 },
-    leg: { pivot: 38, knee: 19, sx: 8.6, sy: 1.22 },
-    clothPos: [0, 8, 12.5],
-  }, demonKit);
+  })));
+/** Where its joints are (rig units). */
+export const DEMON_RIG = {
+  hipY: 38 * 1.22,
+  headPos: [0, 32, 0.5],
+  arm: { pivot: 42, elbow: 24, sx: 21, sy: 27, sz: 0, handY: 4 },
+  leg: { pivot: 38, knee: 19, sx: 8.6, sy: 1.22 },
+  clothPos: [0, 8, 12.5],
+  capePos: [0, 29, -12],
+};
+
+export function buildDemonKnight() {
+  demonKnightKit();
+  const rig = assemble(DEMON_RIG, demonKit);
   rig.dims = { upperArm: 18 * S, foreArm: 20 * S };
   const sword = piece(demonKit.sword, rig.gearMat, rig.glowMat);
   const sw = new THREE.Group();
@@ -1089,8 +1116,9 @@ export function buildDemonKnight() {
 
 let holyKit = null;
 
-export function buildHolyKnight() {
-  holyKit = holyKit || bakeKit((add, limb, gear) => ({
+/** The Holy Knight's pieces, baked once. */
+export const holyKnightKit = () =>
+  (holyKit = holyKit || bakeKit((add, limb, gear) => ({
     torso: add(holyTorso(), 32, H_OY, 20),
     head: add(holyHead(), 24, 5, 21),
     armL: limb(holyArm(-1), 22, HA_PIVOT, 22, HA_ELBOW),
@@ -1099,15 +1127,20 @@ export function buildHolyKnight() {
     cloth: add(holyTabard(), 27, 31, 3),
     cape: add(holyCape(), 46, CAPE_H + 3, 9),
     hammer: gear(holyKnightHammerVoxels()),
-  }));
-  const rig = assemble({
-    hipY: 38 * 1.22,
-    headPos: [0, 31, 0.5],
-    arm: { pivot: HA_PIVOT, elbow: HA_ELBOW, sx: 19.5, sy: 26, sz: 0, handY: 4 },
-    leg: { pivot: HL_PIVOT, knee: HL_KNEE, sx: 8, sy: 1.22 },
-    clothPos: [0, 3, 10.5],
-    capePos: [0, 29, -11],
-  }, holyKit);
+  })));
+/** Where its joints are (rig units). */
+export const HOLY_RIG = {
+  hipY: 38 * 1.22,
+  headPos: [0, 31, 0.5],
+  arm: { pivot: HA_PIVOT, elbow: HA_ELBOW, sx: 19.5, sy: 26, sz: 0, handY: 4 },
+  leg: { pivot: HL_PIVOT, knee: HL_KNEE, sx: 8, sy: 1.22 },
+  clothPos: [0, 3, 10.5],
+  capePos: [0, 29, -11],
+};
+
+export function buildHolyKnight() {
+  holyKnightKit();
+  const rig = assemble(HOLY_RIG, holyKit);
   rig.dims = { upperArm: 18 * S, foreArm: 20 * S };
   const hammer = piece(holyKit.hammer, rig.gearMat, rig.glowMat);
   hammer.scale.setScalar(1.55);
@@ -1141,5 +1174,14 @@ function aimHammer(dir, face) {
   if (y1.clone().cross(n).dot(d) < 0) ang = -ang;
   return new THREE.Quaternion().setFromAxisAngle(d, ang).multiply(q);
 }
+
+/** What the knights of the thrones and their lords are carved with (src/entities/throneGuards.js, throneLordModels.js). */
+export {
+  Sculpt, DECO, K, N, CAPE_H, H_OY, D_OY,
+  sel, cyl, trim, tiers, band, lineS, spk, tub, qspike, shard, flatHorn, fringe, emblem, shadeAll, surfD, putD,
+  wh, gold, goldLo, goldTrim, goldTip, mailC, gauntC, dk, dEdge, spikeC, hangC, steelC,
+  holyTorso, holyHead, holyCape, holyTabard, holyArm, holyLeg, demonTorso, demonHead, demonSkirt, demonArm, demonLeg,
+  piece, bakeKit, assemble, aimHammer,
+};
 
 export const VIEW = { holyknight: buildHolyKnight, demonknight: buildDemonKnight };

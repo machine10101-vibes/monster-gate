@@ -46,6 +46,8 @@ import { giantWeapons, hearthstoneSlabVoxels, urgothEyeVoxels, GIANT_THEME } fro
 import { magmaWeapons, calderawallVoxels, furnaceDoorVoxels, mountainHeartVoxels, MAGMA_THEME } from './weaponsMagma.js';
 import { courtWeapons, COURT_THEME } from './weaponsCourt.js';
 import { delveWeapons, DELVE_THEME } from './weaponsDelve.js';
+import { throneWeapons } from './weaponsThrone.js';
+import { eclipseHeartVoxels, oathStarVoxels } from './throneTrinkets.js';
 
 /** Weapons, shields and books are sculpted at half the character voxel size for finer detail. */
 export const WEAPON_SIZE = 0.015;
@@ -87,6 +89,7 @@ const EDGE_HOLD = new Set([
   'orcblade', 'orcgreataxe',
   'vaelsaber', 'vaelgreatsword', 'vaeldagger', 'noctyrdual', 'noctyrgreatsword', 'noctyrblade',
   'gorrimaxe', 'gorrimdagger', 'blackrockaxe',
+  'shadowkinggreatsword', 'malgrathdagger',
   'yetisword', 'yetigreatsword', 'yetidual', 'yetikingaxe', 'volcanumwing',
   'demonsword',
   'rexblade', 'rexgreatsword',
@@ -1476,6 +1479,8 @@ const BUILDERS = {
   // The rare drops of the Sunless Court and the Blackrock Delve (src/data/courtDelveGear.js).
   ...courtWeapons(KIT),
   ...delveWeapons(KIT),
+  // What the lords of the two throne instances and their marshals carry (src/data/throneGear.js).
+  ...throneWeapons(),
   ...rexWeapons(KIT),
   // The Ravenous Snow Yeti King's greataxe: the same model he carries.
   // A hunter's arms are shorter than his: the same axe, drawn smaller in the hand.
@@ -1601,6 +1606,8 @@ export function buildNecklaceModel(id, worn = false) {
   if (id === 'grimthreshlantern') return grimthreshLanternVoxels(KIT, { worn });
   if (id === 'urgotheye') return urgothEyeVoxels(KIT, { worn });
   if (id === 'mountainheart') return mountainHeartVoxels(KIT, { worn });
+  if (id === 'oathstar') return oathStarVoxels(KIT, { worn });
+  if (id === 'eclipseheart') return eclipseHeartVoxels(KIT, { worn });
   return null;
 }
 
