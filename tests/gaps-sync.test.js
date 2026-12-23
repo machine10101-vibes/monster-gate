@@ -149,7 +149,7 @@ test('a pet\'s stride rides with its owner\'s act, runs forward across the turn,
   assert.ok(s >= 0 && s < TAU);
   const sc = src('../src/systems/skillcast.js');
   assert.match(sc, /if \(Number\.isFinite\(stride\)\) w\.legPh = stride;/);
-  assert.match(sc, /animatePet\(w\.model, sceneClock\(\), \{ speed: pace, attack: w\.atk, phase: w\.legPh \|\| 0 \}\);/);
+  assert.match(sc, /animatePet\(w\.model, sceneClock\(\), \{\s*speed: pace, attack, phase: w\.legPh \|\| 0, lift,\s*pouncing: !!w\.pounce, turn: w\.turn, landing: w\.landing \|\| 0,\s*\}\);/);
 });
 
 test('a hunter seen only after their War Cry or Pack Tactics still shows the rest of its aura', () => {

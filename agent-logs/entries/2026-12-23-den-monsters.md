@@ -64,4 +64,7 @@ The two costliest mistakes were found only after ten models were carved. Measuri
 
 ## Release
 
-Pull request #848. Client only: World 1 needs no deploy. The release note follows in its own change.
+- 2026-12-23: PR #848 squash-merged as `fb051df1` once `test-and-build` and `verify` passed.
+- Site: `build-and-publish` passed, and monstergate.online answered with build `fb051df` at 13:10 UTC. `verify` on main passed at 13:14 UTC.
+- World 1: no deploy. The change has nothing in `server/` or `src/data/`; `/healthz` answers `ok`.
+- No database, edge function or package change.

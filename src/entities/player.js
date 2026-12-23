@@ -1359,6 +1359,17 @@ export class Player {
   }
 
   doAttackHit(it) {
+    // World 1 counts a swing once on each foe by its number, so only the swing's own contact is sent with it
+    // (src/net/mmo.js attackMonster): a skill cast beside it is a blow of its own.
+    this.swingContact = it.kind === 'melee' ? this.attackId : null;
+    try {
+      this.landAttack(it);
+    } finally {
+      this.swingContact = null;
+    }
+  }
+
+  landAttack(it) {
     const g = this.game;
     const f = this.facing;
     const mods = skillMods(g);

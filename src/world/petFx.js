@@ -9,7 +9,7 @@
 // the same footfalls and blink the same eyes at the same moment. Nothing here touches the pet's AI, stats or model.
 import * as THREE from 'three';
 import { sceneClock } from './worldClock.js';
-import { petStrideRate } from './petModels.js';
+import { petStrideRate, petLegPhase } from './petModels.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -224,7 +224,7 @@ export function attachPetFx(game, w) {
   const feet = (w.model?.parts?.legs || []).map((leg) => {
     const body = w.model.parts.body.position;
     return {
-      phase: leg.phase,
+      leg,
       x: (body.x + leg.up.position.x + leg.low.position.x) * scale,
       z: (w.model.rest.bodyZ + leg.up.position.z + leg.low.position.z) * scale,
     };
@@ -299,12 +299,12 @@ export function attachPetFx(game, w) {
       const stride = Number(pet.legPh);
       const spd = Number(pet.spd) || 0;
       const pace = Math.min(1.6, spd / 6);
-      if (shown && pace > 0.15 && air < 0.25 && !pet.pounce && lastStride != null) {
+      if (shown && pace > 0.15 && air < 0.25 && (!pet.pounce || kind === 'boar') && lastStride != null) {
         const rate = petStrideRate(kind, pace);
         const sy = Math.sin(pet.yaw);
         const cy = Math.cos(pet.yaw);
         for (const foot of feet) {
-          const since = footfall(lastStride, stride, foot.phase, pet.puppet ? Math.PI : TAU);
+          const since = footfall(lastStride, stride, petLegPhase(kind, pace, foot.leg), pet.puppet ? Math.PI : TAU);
           if (since < 0) continue;
           const ago = since / rate;
           const back = spd * ago;

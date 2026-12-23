@@ -3,7 +3,7 @@ import { staminaPool, strengthMultiplier } from '../data/combatStats.js';
 import { healCap, scaleHeal } from '../data/healing.js';
 import { animatePet, buildPetModel, petStride } from '../world/petModels.js';
 import { sceneClock } from '../world/worldClock.js';
-import { attachPetFx } from '../world/petFx.js';
+import { attachPetFx, PET_FX } from '../world/petFx.js';
 import * as THREE from 'three';
 import { ROGUE_MASTERY_WTYPE, SKILLS } from '../data/skills.js';
 import { GEAR } from '../data/catalog.js';
@@ -106,7 +106,7 @@ export function petSkill(game) {
   w.pounce = { prey, t: 0, x0: w.x, z0: w.z };
   w.prey = prey;
   st.petCd = pounceCd(game);
-  game.vfx?.ring?.(w.x, w.y + 0.1, w.z, { color: 0xffd27a, r0: 0.2, r1: 1.4, life: 0.35, thick: 0.12 });
+  game.vfx?.ring?.(w.x, w.y + 0.1, w.z, { color: (PET_FX[w.kind] || PET_FX.wolf).ring, r0: 0.2, r1: 1.4, life: 0.35, thick: 0.12 });
   game.audio?.tone?.(380, 0.14, 'sawtooth', 0.08, 120);
   return true;
 }
@@ -2577,9 +2577,10 @@ function biteFx(game, prey) {
 }
 
 /** A pounce coming down on its prey. */
-function pounceFx(game, prey) {
-  game.vfx.ring(prey.x, prey.y + 0.1, prey.z, { color: 0xffd27a, r0: 0.3, r1: 1.8, life: 0.35, thick: 0.14 });
-  game.fx.burst(prey.x, prey.y + 0.8, prey.z, [0xfff2c0, 0xc9967a, 0xffffff], 12, 3.5, 0.08, 0.4);
+function pounceFx(game, w, prey) {
+  const color = PET_FX[w.kind].ring;
+  game.vfx.ring(prey.x, prey.y + 0.1, prey.z, { color, r0: 0.3, r1: 1.8, life: 0.35, thick: 0.14 });
+  game.fx.burst(prey.x, prey.y + 0.8, prey.z, [color, 0xfff2c0, 0xffffff], 12, 3.5, 0.08, 0.4);
 }
 
 /**
@@ -2619,13 +2620,17 @@ export function posePet(game, pose, dt) {
   w.z = z;
   w.yaw = yaw;
   w.pounce = pouncing ? w.pounce || { t: 0 } : null;
+  // A short bite can fit between two snapshots. Use the event counter to
+  // recover its recoil once, without replaying damage or changing the wire pose.
+  if (bites !== w.bites || pounces !== w.pounces) w.recoil = 1;
   if (bites !== w.bites) {
     w.bites = bites;
     biteFx(game, preyAhead(game, w, 1.45));
   }
   if (pounces !== w.pounces) {
     w.pounces = pounces;
-    pounceFx(game, preyAhead(game, w, 1.3));
+    w.landing = 1;
+    pounceFx(game, w, preyAhead(game, w, 1.3));
   }
   if (w.pounce) pounceTrail(game, w);
   w.atk = atk;
@@ -2955,34 +2960,41 @@ function tickWolf(game, w, dt) {
   const dx = tx - w.x;
   const dz = tz - w.z;
   const dist = Math.hypot(dx, dz) || 0;
-  const want = dist > 0.35 ? Math.min(speed, dist * 5) : 0;
+  // Brake at muzzle range instead of chasing the centre of the monster.
+  const room = Math.max(0, dist - (prey ? 0.68 + (prey.radius || 0.4) : 0.22));
+  const want = Math.min(speed, room * 6);
   const tvx = dist > 0.01 ? (dx / dist) * want : 0;
   const tvz = dist > 0.01 ? (dz / dist) * want : 0;
-  const ak = 1 - Math.exp(-(want > Math.hypot(w.vx, w.vz) ? 9 : 6) * dt);
+  const drive = w.kind === 'boar' ? 7 : w.kind === 'cheetah' ? 13 : 10;
+  const ak = 1 - Math.exp(-(want > Math.hypot(w.vx, w.vz) ? drive : 15) * dt);
   const ovx = w.vx;
   const ovz = w.vz;
   w.vx += (tvx - w.vx) * ak;
   w.vz += (tvz - w.vz) * ak;
+  const travel = Math.hypot(w.vx, w.vz) * dt;
+  if (travel > room) {
+    w.vx *= room / travel;
+    w.vz *= room / travel;
+  }
   w.x += w.vx * dt;
   w.z += w.vz * dt;
   const spd = Math.hypot(w.vx, w.vz);
-  if (spd > 0.4) {
-    const ty = Math.atan2(w.vx, w.vz);
-    let dy = ty - w.yaw;
-    dy = ((dy + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
-    w.yaw += dy * (1 - Math.exp(-11 * dt));
-  } else if (prey) {
-    let dy = Math.atan2(prey.x - w.x, prey.z - w.z) - w.yaw;
-    dy = ((dy + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
-    w.yaw += dy * (1 - Math.exp(-9 * dt));
+  if (spd > 0.4 || prey) {
+    const ty = prey ? Math.atan2(dx, dz) : Math.atan2(w.vx, w.vz);
+    const dy = Math.atan2(Math.sin(ty - w.yaw), Math.cos(ty - w.yaw));
+    const facing = w.yaw + dy * (1 - Math.exp(-(prey ? 16 : 11) * dt));
+    w.yaw = Math.atan2(Math.sin(facing), Math.cos(facing));
   }
   const gy = game.world.heightAt(w.x, w.z);
   w.y += (gy - w.y) * Math.min(1, dt * 18);
   const acc = dt > 1e-4 ? (Math.hypot(w.vx, w.vz) - Math.hypot(ovx, ovz)) / dt : 0;
   w.ay += (acc - w.ay) * Math.min(1, dt * 8);
-  animateWolf(game, w, spd, dt);
   w.bite -= dt;
-  if (prey && Math.hypot(prey.x - w.x, prey.z - w.z) < 1.45 + (prey.radius || 0.4) && w.bite <= 0) {
+  w.atk = Math.max(0, (w.atk || 0) - dt / (w.kind === 'cheetah' ? 0.16 : 0.22));
+  const inReach = prey && Math.hypot(prey.x - w.x, prey.z - w.z) < 1.45 + (prey.radius || 0.4);
+  // Open the jaw just before contact only if there's actually a target.
+  if (inReach && w.bite > 0 && w.bite < 0.09) w.atk = Math.max(w.atk, 0.55 * (1 - w.bite / 0.09));
+  if (inReach && w.bite <= 0) {
     const mods = skillMods(game);
     const dmg = Math.max(1, Math.round(4 * pet.bite * mods.wolf * (p.packT > 0 ? 1.4 : 1)));
     const hx = prey.x - w.x;
@@ -2990,6 +3002,7 @@ function tickWolf(game, w, dt) {
     const hd = Math.hypot(hx, hz) || 1;
     game.strikeMonster(prey, dmg, hx / hd, hz / hd, 2, false, 'spell');
     w.bites = (w.bites || 0) + 1;
+    w.atk = 1;
     biteFx(game, prey);
     if (mods.wolfHeal > 0 && !p.dead) {
       const before = p.hp;
@@ -3004,31 +3017,42 @@ function tickWolf(game, w, dt) {
     }
     w.bite = (p.packT > 0 ? 0.35 : 0.7) * pet.biteGap * (w.frenzyT > 0 ? 0.5 : 1);
   }
+  animateWolf(game, w, spd, dt);
 }
 
-/** The Pounce leap: an arc onto the prey, then a heavy stunning bite. Returns true while it is still in the air. */
+/** Spend this tick on the pet's special, including the impact frame. */
 function tickPounce(game, w, dt) {
   const po = w.pounce;
   const prey = po.prey;
   if (!prey || prey.dead) {
+    w.atk = 0;
     w.pounce = null;
     return false;
   }
   po.t += dt;
   const dur = 0.42;
   const u = Math.min(1, po.t / dur);
-  const tx = prey.x - Math.sin(Math.atan2(prey.x - po.x0, prey.z - po.z0)) * (0.9 + (prey.radius || 0.4));
-  const tz = prey.z - Math.cos(Math.atan2(prey.x - po.x0, prey.z - po.z0)) * (0.9 + (prey.radius || 0.4));
-  w.x = po.x0 + (tx - po.x0) * u;
-  w.z = po.z0 + (tz - po.z0) * u;
-  const gy = game.world.heightAt(w.x, w.z);
-  w.y = gy + Math.sin(u * Math.PI) * 1.6;
-  w.yaw = Math.atan2(prey.x - w.x, prey.z - w.z);
+  const hx = prey.x - po.x0;
+  const hz = prey.z - po.z0;
+  const distance = Math.hypot(hx, hz);
+  const travel = Math.max(0, distance - 0.9 - (prey.radius || 0.4));
+  const boar = w.kind === 'boar';
+  const cat = w.kind === 'cheetah';
+  const ease = boar ? u * u : u * u * (3 - 2 * u);
+  const fraction = distance ? ease * travel / distance : 0;
+  w.x = po.x0 + hx * fraction;
+  w.z = po.z0 + hz * fraction;
+  const arc = Math.sin(u * Math.PI) * Math.min(1, travel / 2.5);
+  w.y = game.world.heightAt(w.x, w.z) + arc * (boar ? 0 : cat ? 0.55 : 1.5);
+  if (distance > 0.001) w.yaw = Math.atan2(hx, hz);
   w.vx = 0;
   w.vz = 0;
-  animateWolf(game, w, 9, dt);
-  pounceTrail(game, w);
-  if (u < 1) return true;
+  if (u < 1) {
+    w.atk = (boar ? 0.12 : 0.45) * u;
+    animateWolf(game, w, Math.min(10, (travel / dur) * (boar ? 2 * u : 6 * u * (1 - u))), dt);
+    pounceTrail(game, w);
+    return true;
+  }
   const mods = skillMods(game);
   const lead = game.progress?.hasSkill?.('packleader') ? 1.6 : 1;
   const pet = PETS[w.kind] || PETS.wolf;
@@ -3039,16 +3063,21 @@ function tickPounce(game, w, dt) {
   game.strikeMonster(prey, dmg, dx / d, dz / d, 5, true, 'spell');
   if (!prey.dead) prey.afflict('stun', pet.pounce.stun);
   w.pounces = (w.pounces || 0) + 1;
-  pounceFx(game, prey);
+  pounceFx(game, w, prey);
   game.shake(0.12);
   w.pounce = null;
   w.bite = 0.5;
-  return false;
+  w.atk = 1;
+  w.landing = 1;
+  animateWolf(game, w, 0, dt);
+  return true;
 }
 
 /** The dust a pouncing pet kicks up, on World 1's clock with its owner's dice. */
 function pounceTrail(game, w) {
-  D.each(actorEvents(game.player, (w.pounceEv = w.pounceEv || {}), 30, 'pounce'), () => game.fx.burst(w.x, w.y + 0.5, w.z, [0xffd27a, 0xfff2c0], 1, 1.5, 0.05, 0.25));
+  const height = w.kind === 'boar' ? 0.12 : 0.45;
+  D.each(actorEvents(game.player, (w.pounceEv = w.pounceEv || {}), 30, 'pounce'), () =>
+    game.fx.burst(w.x, w.y + height, w.z, [PET_FX[w.kind].ring, 0xfff2c0], 1, 1.5, 0.05, 0.25));
 }
 
 /** A zone or cloud's own emitters, keyed by where it lies, so every screen draws the same drops, motes and smoke. */
@@ -3149,22 +3178,29 @@ function animateWolf(game, w, spd, dt) {
 
 /** The detailed pet models: their own trot cycle, a lunge when they bite, and the same dust and pack glow. */
 function animatePetModel(game, w, spd, dt) {
-  w.gait += dt * (spd > 0.4 ? 3 + spd * 1.45 : 0);
-  const step = Math.floor(w.gait / Math.PI);
-  if (step !== (w.stepIdx || 0) && spd > 3) game.fx.dust(w.x, w.y, w.z, 1, 0.8);
-  w.stepIdx = step;
-  // Another hunter's pet is given its attack pose by its owner (posePet).
-  if (!w.puppet) {
-    const biting = w.bite > 0 && w.bite < 0.22 ? 1 - w.bite / 0.22 : 0;
-    const pouncing = w.pounce ? 1 : 0;
-    w.atk = (w.atk || 0) + (Math.max(biting, pouncing) - (w.atk || 0)) * Math.min(1, dt * 18);
-  }
+  // Use the shortest turn across the yaw wrap, with a little follow-through.
+  const delta = w.yaw - (w.lastYaw ?? w.yaw);
+  w.lastYaw = w.yaw;
+  const turn = clamp(Math.atan2(Math.sin(delta), Math.cos(delta)) / Math.max(0.001, dt * 5), -1, 1);
+  w.turn = (w.turn || 0) + (turn - (w.turn || 0)) * (1 - Math.exp(-12 * dt));
   // animatePet takes a normalised pace: 1 is a brisk trot, 1.6 a flat-out run.
   // The stride is run here on the owner's screen and told to the others (sharePet / posePet); breathing, the look
   // about and the ears go by World 1's clock. So every screen steps, breathes and flicks the ears together.
   const pace = Math.min(1.6, spd / 6);
   if (!w.puppet) w.legPh = petStride(w.legPh, w.model.kind, pace, dt);
-  animatePet(w.model, sceneClock(), { speed: pace, attack: w.atk, phase: w.legPh || 0 });
+  const step = Math.floor((w.legPh || 0) / Math.PI);
+  if (step !== (w.stepIdx || 0) && spd > 3 && (!w.pounce || w.kind === 'boar')) game.fx.dust(w.x, w.y, w.z, 1, 0.8);
+  w.stepIdx = step;
+  // Ease paws out of the stride as the pet leaves the ground. A point-blank
+  // special has no flight, so keep its feet under it through the wind-up.
+  const lift = w.pounce && w.kind !== 'boar' ? w.y - (game.world?.heightAt?.(w.x, w.z) ?? w.y) : 0;
+  const attack = Math.max(w.atk || 0, w.recoil || 0);
+  animatePet(w.model, sceneClock(), {
+    speed: pace, attack, phase: w.legPh || 0, lift,
+    pouncing: !!w.pounce, turn: w.turn, landing: w.landing || 0,
+  });
+  w.recoil = Math.max(0, (w.recoil || 0) - dt / 0.12);
+  w.landing = Math.max(0, (w.landing || 0) - dt / 0.16);
   w.mesh.position.set(w.x, w.y, w.z);
   w.mesh.rotation.y = w.yaw;
   if (game.player.packT > 0 && game.vfx) {
