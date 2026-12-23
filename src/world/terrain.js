@@ -677,11 +677,16 @@ export function buildTerrainMeshes(data, material, opt = {}) {
           }
           const border = x === 0 || z === 0 || x === width - 1 || z === depth - 1;
           const pad = grassy ? (border ? 0.04 : 0.015) : 0;
+          // Cells drawn off the plan share their corners exactly. Only a land's outer edge laps over the next land.
+          const pw = ground && x > 0 ? 0 : pad;
+          const pe = ground && x < width - 1 ? 0 : pad;
+          const pn = ground && z > 0 ? 0 : pad;
+          const ps0 = ground && z < depth - 1 ? 0 : pad;
           const ps = [
-            [x + ox - pad, y00, z + oz - pad],
-            [x + ox - pad, y01, z + oz + 1 + pad],
-            [x + ox + 1 + pad, y11, z + oz + 1 + pad],
-            [x + ox + 1 + pad, y10, z + oz - pad],
+            [x + ox - pw, y00, z + oz - pn],
+            [x + ox - pw, y01, z + oz + 1 + ps0],
+            [x + ox + 1 + pe, y11, z + oz + 1 + ps0],
+            [x + ox + 1 + pe, y10, z + oz - pn],
           ];
           const e1x = ps[1][0] - ps[0][0];
           const e1y = ps[1][1] - ps[0][1];
