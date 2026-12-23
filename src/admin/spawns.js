@@ -584,6 +584,7 @@ export async function mountSpawns(stage, session, stamp) {
         ...[...new Set(live().map((row) => row.type))].sort().map((t) => [t, title(t)])]
       : book.types.map((t) => [t.id, t.name]);
     const useGame = !ui.gmFailed;
+    const caves = res ? 0 : rows.filter(row => row.zone === 'cave').length;
     const focusId = root.contains(document.activeElement) ? document.activeElement.id : '';
     queueMicrotask(() => { if (focusId && !root.contains(document.activeElement)) root.querySelector(`#${focusId}`)?.focus({ preventScroll: true }); });
     root.innerHTML = `<div class="sp-top mg-frame">
@@ -594,7 +595,7 @@ export async function mountSpawns(stage, session, stamp) {
         <input id="sp-q" type="search" placeholder="Search name, zone, id…" value="${esc(ui.q)}" aria-label="Search spawn points" />
         <select id="sp-zone" aria-label="Zone"><option value="all"${ui.zone === 'all' ? ' selected' : ''}>All zones</option>${zones.map((z) => `<option value="${esc(z)}"${ui.zone === z ? ' selected' : ''}>${esc(z)}</option>`).join('')}</select>
         <select id="sp-filter-type" aria-label="${res ? 'Resource' : 'Monster'}"><option value="all"${ui.type === 'all' ? ' selected' : ''}>${res ? 'All resources' : 'All monsters'}</option>${typeOpts.map(([id, name]) => `<option value="${esc(id)}"${ui.type === id ? ' selected' : ''}>${esc(name)}</option>`).join('')}</select>
-        <span class="bal-count">${live().length} points</span>
+        <span class="bal-count">${caves ? `${rows.length - caves} surface · ${caves} cave (list only)` : `${rows.length} points`}</span>
       </div>
       <div class="sp-main">
         <div class="sp-map-wrap mg-frame">
@@ -619,7 +620,7 @@ export async function mountSpawns(stage, session, stamp) {
         ui.gmWrap = document.createElement('div');
         ui.gmWrap.className = 'sp-gm';
       }
-      if (!ui.gm) ui.gmWrap.innerHTML = `<div class="sp-gm-wait"><p>${esc(ui.gmStatus)}</p><div class="sp-gm-bar"><i style="width:${Math.round((ui.gmProgress || 0) * 100)}%"></i></div><small>The map is the game's own world, built here the way the game builds it. It takes about as long as the game's loading screen, once per visit.</small></div>`;
+      if (!ui.gm) ui.gmWrap.innerHTML = `<div class="sp-gm-wait"><p>${esc(ui.gmStatus)}</p><div class="sp-gm-bar"><i style="width:${Math.round((ui.gmProgress || 0) * 100)}%"></i></div><small>The map is the game's own world, built here the way the game builds it. Keep this tab open until the map is ready.</small></div>`;
       slot.appendChild(ui.gmWrap);
       ui.gm?.refresh();
     } else {
@@ -1126,5 +1127,6 @@ export async function mountSpawns(stage, session, stamp) {
   connectMap(stage, root, startGameMap, () => {
     window.removeEventListener('resize', onResize);
     ui.gm?.destroy();
+    ui.gm = ui.game = ui.gmWrap = null;
   });
 }

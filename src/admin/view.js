@@ -97,6 +97,10 @@ function listBar(ui, shown, total, noun, { sort = false } = {}) {
 
 export function chipsHtml(ui) {
   const chips = [];
+  if (Number.isFinite(ui.recordDay)) {
+    const date = new Date(ui.recordDay).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' });
+    chips.push(['day', `${ui.dayField === 'created' ? 'Created' : 'Updated'} ${date} UTC`]);
+  }
   if (ui.tab === 'bestiary' && ui.beastQuery) chips.push(['beast', ui.beastQuery]);
   if (ui.query) chips.push(['query', `“${ui.query}”`]);
   if (ui.classId) {
@@ -142,20 +146,28 @@ function cards(model) {
   </div>`;
 }
 
-function activityChart(activity) {
+function activityChart(activity, ui) {
   const rows = activity || [];
   if (!rows.length) return '<p class="empty">No recent account activity yet.</p>';
-  const max = Math.max(1, ...rows.map((day) => day.active));
-  const total = rows.reduce((sum, day) => sum + day.active, 0);
+  const created = ui.dayField === 'created';
+  const field = created ? 'joined' : 'active';
+  const count = day => day[field] || 0;
+  const max = Math.max(1, ...rows.map(count));
+  const total = rows.reduce((sum, day) => sum + count(day), 0);
   const bars = rows.map(day => {
     const date = esc(`${day.month} ${day.label}`);
-    const value = esc(formatCount(day.active));
-    return `<div class="day-column" title="${date} UTC · ${value} records" aria-label="${date} UTC, ${value} records" role="img">
-      <div class="day-track"><i style="height:${100 * day.active / max}%"></i><b>${value}</b></div>
-      <span>${esc(day.label)}</span></div>`;
+    const value = esc(formatCount(count(day)));
+    const label = `${date} UTC · ${value} ${count(day) === 1 ? 'record' : 'records'} ${created ? 'created' : 'last updated'}`;
+    return `<button type="button" class="day-column" title="${label}" aria-label="${label}" data-record-day="${day.day}"${count(day) ? '' : ' disabled'}>
+      <span class="day-track"><i style="height:${82 * count(day) / max}%"></i><b>${value}</b></span>
+      <span>${esc(day.label)}</span></button>`;
   }).join('');
   return `<div class="activity-chart">
-    <div class="day-summary"><strong>${esc(formatCount(total))} records</strong><span>${esc(rows[0].month)} ${esc(rows[0].label)} – ${esc(rows[rows.length - 1].month)} ${esc(rows[rows.length - 1].label)} UTC</span></div>
+    <div class="day-metric" role="group" aria-label="Records by date">
+      <button type="button" data-day-field="updated" aria-pressed="${!created}">Last update</button>
+      <button type="button" data-day-field="created" aria-pressed="${created}">Created</button>
+    </div>
+    <div class="day-summary"><strong>${esc(formatCount(total))} ${total === 1 ? 'record' : 'records'}</strong><span>${esc(rows[0].month)} ${esc(rows[0].label)} – ${esc(rows[rows.length - 1].month)} ${esc(rows[rows.length - 1].label)} UTC</span></div>
     <div class="day-bars">${bars}</div>
   </div>`;
 }
@@ -164,7 +176,7 @@ function ledgerTab(model, ui) {
   const view = model.view;
   const latest = model.players.filter(p => p.updatedAt > 0 && p.updatedAt <= model.now)
     .sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 6);
-  const activity = activityChart(view.activity);
+  const activity = activityChart(view.activity, ui);
   const rows = latest.length
     ? latest.map((player) => `<button type="button" class="recent${player.id === model.selected?.id ? ' on' : ''}" data-player="${esc(player.id)}">
         <b>${esc(player.name)}</b>
@@ -182,15 +194,15 @@ function ledgerTab(model, ui) {
     ? foldHtml({ id: 'dash-sales', title: 'Subscriptions & sales', kicker: 'All accounts', open: false, meta: `${formatCount(sub.active)} active · ${usd(sub.usdTotal)}`, cls: 'fold-cards', phone: false, body: () => `${subscriptionCards(ui.subscriptions)}` })
     : '';
   const realms = view.realms.filter((row) => row.n);
+  const counts = model.periods || { all: model.players.length, ...view.active };
   return `${cards(model)}
-    <div class="update-summary">
-      <span>Records updated</span>
-      <b>${formatCount(view.active.h24)} <small>24h</small></b>
-      <b>${formatCount(view.active.d7)} <small>7d</small></b>
-      <b>${formatCount(view.active.d30)} <small>30d</small></b>
+    <div class="update-summary" role="group" aria-label="Last update window">
+      <span>Last update</span>
+      ${[['all', 'All', counts.all], ['1', '24h', counts.h24], ['7', '7d', counts.d7], ['30', '30d', counts.d30]].map(([key, label, n]) =>
+        `<button type="button" data-window="${key}" aria-pressed="${!Number.isFinite(ui.recordDay) && (ui.window || 'all') === key}"><small>${label}</small> <b>${formatCount(n)}</b></button>`).join('')}
     </div>
     <div class="split dash-primary">
-      ${foldHtml({ id: 'dash-activity', title: 'Last update by day', meta: '14 days', phone: true, body: activity })}
+      ${foldHtml({ id: 'dash-activity', title: 'Daily records', meta: '14 days', phone: true, body: activity })}
       ${foldHtml({ id: 'dash-latest', title: 'Recent updates', meta: latest[0] ? ago(latest[0].updatedAt, model.now) : 'None yet', body: `<div class="recents">${rows}</div>` })}
     </div>
     ${sales}
@@ -350,9 +362,9 @@ function bestiaryTab(model, ui) {
       <b>${esc(row.name)}</b>
       <span>${esc(formatCount(row.kills))} slain · ${esc(formatCount(row.hunters))} hunters</span>
       <i></i>
-    </button>${open}</div>`;
+    </button><button type="button" class="chip" data-preview-monster="${esc(row.id)}" aria-label="View ${esc(row.name)} in 3D">3D</button>${open}</div>`;
   }).join('');
-  return `${listBar(ui, rows.length, all.length, 'creatures')}${sheet('Bestiary', 'Click a creature to keep only its hunters', `<div class="beasts">${list}</div>`)}`;
+  return `${listBar(ui, rows.length, all.length, 'creatures')}${sheet('Bestiary', 'Select a creature to see its hunters', `<div class="beasts">${list}</div>`)}`;
 }
 
 function pathsTab(model, ui) {

@@ -6,6 +6,7 @@
  *
  * Read-only. Refresh facts when the saved version changes, keeping the current search and selection.
  */
+import { watchPreviews } from './previews.js';
 import { CATEGORIES, contentCatalog, filterContent, matchesSearch, savedCatalog } from './contentCatalog.js';
 import { BUILD_ID } from '../ui/buildId.js';
 import { esc } from './view.js';
@@ -28,13 +29,21 @@ export async function mountContent(stage, session, stamp, opts = {}) {
 
   const ui = { cat: 'monsters', group: '', q: '', sort: '', sel: '', open: new Map(), sheet: false };
   let stopViewer = null;
-  let observer = null;
+  let viewer = null;
+  let paused = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let zoom = 1;
+  let shownKey = '';
+  let allowed = canBalance();
   let version = null;
   let catalogError = false;
 
   function syncCatalog() {
     const row = opts.balance?.();
-    if (catalog && (!row || row.version === version)) return;
+    if (catalog && (!row || row.version === version) && allowed === canBalance()) {
+      drawSource();
+      return;
+    }
+    allowed = canBalance();
     try {
       catalog = row ? savedCatalog(row.data) : contentCatalog();
       version = row?.version ?? null;
@@ -51,60 +60,20 @@ export async function mountContent(stage, session, stamp, opts = {}) {
     drawList();
     const detail = root.querySelector('#ct-detail');
     const top = detail.scrollTop;
-    drawDetail();
+    drawDetail(true);
     detail.scrollTop = top;
     drawSource();
   }
   function drawSource() {
     const status = root.querySelector('.ct-source');
     const source = version == null ? 'Built-in values' : 'Saved balance v' + version;
-    status.textContent = [source, 'Models ' + BUILD_ID, catalogError && 'Update failed', !thumbs && '3D preview unavailable'].filter(Boolean).join(' · ');
-    status.classList.toggle('warn', catalogError || version == null || !thumbs);
+    status.textContent = [source, 'Models ' + BUILD_ID, opts.stale?.() && 'Refresh failed · Last known values', catalogError && 'Update failed', !thumbs && '3D preview unavailable'].filter(Boolean).join(' · ');
+    status.classList.toggle('warn', opts.stale?.() || catalogError || version == null || !thumbs);
   }
 
   /* -------------------------------- thumbnails -------------------------------- */
-  function paintThumb(el) {
-    if (el.dataset.done) return;
-    el.dataset.done = '1';
-    if (!thumbs?.renderThumb) return;
-    try {
-      const canvas = thumbs.renderThumb({ kind: el.dataset.k, id: el.dataset.i }, Number(el.dataset.px) || THUMB_PX);
-      el.textContent = '';
-      el.appendChild(canvas);
-    } catch (err) {
-      console.warn('content thumb', el.dataset.k, el.dataset.i, err);
-    }
-  }
-  function flush() {
-    try {
-      thumbs?.flushThumbs?.(24);
-    } catch (err) {
-      console.warn('content thumbs', err);
-    }
-  }
-  // Only what is on screen is rendered: a closed group or a tile scrolled out of view costs nothing.
-  function watch(scope) {
-    const els = scope.querySelectorAll('.ct-thumb:not([data-done])');
-    if (!els.length) return;
-    if (typeof IntersectionObserver !== 'function') {
-      els.forEach(paintThumb);
-      flush();
-      return;
-    }
-    if (!observer) {
-      observer = new IntersectionObserver((entries) => {
-        let any = false;
-        for (const e of entries) {
-          if (!e.isIntersecting || !root.contains(e.target)) continue;
-          observer.unobserve(e.target);
-          paintThumb(e.target);
-          any = true;
-        }
-        if (any) flush();
-      }, { rootMargin: '240px 0px' });
-    }
-    els.forEach((el) => observer.observe(el));
-  }
+  // Share IntersectionObserver scheduling with Balance and Instances.
+  const watch = watchPreviews(root, () => thumbs);
   const thumbHtml = (thumb, name, px, cls = '') => thumb
     ? `<span class="ct-thumb${cls}" data-k="${esc(thumb.kind)}" data-i="${esc(thumb.id)}" data-px="${px}" aria-hidden="true">${esc(String(name || '?').charAt(0))}</span>`
     : `<span class="ct-thumb${cls}" data-done="1" aria-hidden="true">${esc(String(name || '?').charAt(0))}</span>`;
@@ -174,6 +143,22 @@ export async function mountContent(stage, session, stamp, opts = {}) {
   }
 
   /* ---------------------------------- detail ---------------------------------- */
+  function controlsHtml() {
+    return `<div class="ct-controls" role="group" aria-label="3D model controls">
+      <button type="button" data-view="pause">${paused ? 'Rotate' : 'Pause'}</button>
+      <button type="button" data-view="out" aria-label="Zoom out">−</button>
+      <button type="button" data-view="reset" title="Reset zoom and angle">100%</button>
+      <button type="button" data-view="in" aria-label="Zoom in">+</button>
+    </div>`;
+  }
+  function updateViewer(reset = false) {
+    if (!viewer?.update) return;
+    viewer.update({ paused, zoom, reset });
+    root.querySelector('[data-view="pause"]').textContent = paused ? 'Rotate' : 'Pause';
+    root.querySelector('[data-view="reset"]').textContent = Math.round(zoom * 100) + '%';
+    root.querySelector('[data-view="out"]').disabled = zoom <= 0.75;
+    root.querySelector('[data-view="in"]').disabled = zoom >= 2;
+  }
   function detailHtml() {
     const e = catalog.byKey.get(ui.sel);
     if (!e) {
@@ -188,6 +173,7 @@ export async function mountContent(stage, session, stamp, opts = {}) {
         : `<span class="ct-row">${thumbHtml(r.thumb, r.name, ROW_PX, ' sm')}<span>${esc(r.name)}</span>${r.note ? `<small>${esc(r.note)}</small>` : ''}</span>`)).join('')}</div></div>`).join('');
     return `<button type="button" class="act quiet ct-close" data-ct-close="1" aria-label="Close">✕</button>
       <div class="ct-view">${e.thumb ? '<canvas class="ct-spin" aria-label="3D view: drag to turn"></canvas>' : thumbHtml(null, e.name, 0, ' big')}</div>
+      ${e.thumb ? controlsHtml() : ''}
       <div class="ct-head">
         <h3>${esc(e.name)}</h3>
         <span class="ct-path">${esc(catLabel(e.cat))} · ${esc(e.group)}</span>
@@ -201,13 +187,19 @@ export async function mountContent(stage, session, stamp, opts = {}) {
   function startViewer() {
     stopViewer?.();
     stopViewer = null;
+    viewer = null;
+    if (shownKey !== ui.sel) zoom = 1;
+    shownKey = ui.sel;
     const e = catalog.byKey.get(ui.sel);
     const cv = root.querySelector('.ct-spin');
     if (!e?.thumb || !cv) return;
     try {
       if (!thumbs?.spinViewer) throw new Error('3D renderer unavailable');
-      stopViewer = thumbs.spinViewer(cv, e.thumb);
+      viewer = {};
+      stopViewer = thumbs.spinViewer(cv, e.thumb, false, viewer);
+      updateViewer();
     } catch (err) {
+      root.querySelector('.ct-controls')?.remove();
       console.warn('content viewer', e.key, err);
       cv.replaceWith(Object.assign(document.createElement('span'), { className: 'empty', textContent: '3D preview unavailable' }));
     }
@@ -235,9 +227,6 @@ export async function mountContent(stage, session, stamp, opts = {}) {
       q?.setSelectionRange?.(q.value.length, q.value.length);
     }
   }
-  function unwatch(el) {
-    if (observer) el.querySelectorAll('.ct-thumb:not([data-done])').forEach(item => observer.unobserve(item));
-  }
   function drawList() {
     if (ui.sel && !filterContent(catalog, ui).some(entry => entry.key === ui.sel)) {
       ui.sel = '';
@@ -246,24 +235,26 @@ export async function mountContent(stage, session, stamp, opts = {}) {
     }
     const el = root.querySelector('#ct-list');
     if (el) {
-      unwatch(el);
       el.innerHTML = listHtml();
       watch(el);
     }
     const count = root.querySelector('#ct-count');
     if (count) count.textContent = countText();
   }
-  function drawDetail() {
+  function drawDetail(keep = false) {
+    const canvas = keep && shownKey === ui.sel && stopViewer && root.querySelector('.ct-spin');
     const el = root.querySelector('#ct-detail');
     if (el) {
-      unwatch(el);
       el.innerHTML = detailHtml();
       el.scrollTop = 0;
       watch(el);
     }
     root.querySelectorAll('.ct-card').forEach((c) => c.classList.toggle('on', c.dataset.ctKey === ui.sel));
     root.classList.toggle('sheet', ui.sheet && !!ui.sel);
-    startViewer();
+    if (canvas && el.querySelector('.ct-spin')) {
+      el.querySelector('.ct-spin').replaceWith(canvas);
+      updateViewer();
+    } else startViewer();
   }
 
   /** Show one entry: switch to its category and group, open its group, select it and scroll it into view. */
@@ -343,6 +334,15 @@ export async function mountContent(stage, session, stamp, opts = {}) {
     }
   }, true);
   root.addEventListener('click', (event) => {
+    const control = event.target.closest('[data-view]')?.dataset.view;
+    if (control) {
+      if (control === 'pause') paused = !paused;
+      if (control === 'in') zoom = Math.min(2, zoom + 0.25);
+      if (control === 'out') zoom = Math.max(0.75, zoom - 0.25);
+      if (control === 'reset') zoom = 1;
+      updateViewer(control === 'reset');
+      return;
+    }
     // The dimmed backdrop behind the phone sheet is the root itself.
     if (event.target === root && ui.sheet) {
       closeSheet();
@@ -370,19 +370,27 @@ export async function mountContent(stage, session, stamp, opts = {}) {
   });
 
   // The ledger swaps the stage's contents when another tab opens: stop the 3D view and the watcher then.
-  const alive = setInterval(() => {
+  const alive = new MutationObserver(() => {
     if (root.isConnected && current()) return;
-    clearInterval(alive);
+    alive.disconnect();
     clearTimeout(typing);
     stopViewer?.();
     stopViewer = null;
-    observer?.disconnect();
-    observer = null;
-  }, 1000);
+  });
+  alive.observe(stage, { childList: true });
 
   try {
     syncCatalog();
     draw();
+    if (opts.previewMonster) {
+      const key = 'monsters:' + opts.previewMonster;
+      if (catalog.byKey.has(key)) go(key);
+      else {
+        ui.q = opts.previewMonster;
+        drawBar();
+        drawList();
+      }
+    }
     root.addEventListener('catalog-sync', syncCatalog);
   } catch (err) {
     root.innerHTML = `<p class="empty">${esc(err.message || 'The content catalog could not be built.')}</p>`;

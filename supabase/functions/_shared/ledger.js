@@ -398,6 +398,18 @@ function dayKey(ms) {
   return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
 }
 
+function recentCounts(list, now) {
+  const counts = { h24: 0, d7: 0, d30: 0 };
+  for (const player of list) {
+    if (!(player.updatedAt > 0 && player.updatedAt <= now)) continue;
+    const age = now - player.updatedAt;
+    if (age <= DAY) counts.h24++;
+    if (age <= 7 * DAY) counts.d7++;
+    if (age <= 30 * DAY) counts.d30++;
+  }
+  return counts;
+}
+
 export function derive(players, now = Date.now()) {
   const list = Array.isArray(players) ? players : [];
   const characters = [];
@@ -462,13 +474,14 @@ export function derive(players, now = Date.now()) {
   for (let i = 13; i >= 0; i--) {
     const day = today - i * DAY;
     const date = new Date(day);
-    activity.push({
-      day,
-      label: String(date.getUTCDate()),
-      month: MONTHS[date.getUTCMonth()],
-      active: list.filter((player) => player.updatedAt && player.updatedAt <= now && dayKey(player.updatedAt) === day).length,
-      joined: list.filter((player) => player.createdAt && dayKey(player.createdAt) === day).length,
-    });
+    activity.push({ day, label: String(date.getUTCDate()), month: MONTHS[date.getUTCMonth()], active: 0, joined: 0 });
+  }
+  // Each record contributes once to each series, even across a UTC month boundary.
+  for (const player of list) {
+    const update = activity[Math.floor((player.updatedAt - activity[0].day) / DAY)];
+    const creation = activity[Math.floor((player.createdAt - activity[0].day) / DAY)];
+    if (update && player.updatedAt > 0 && player.updatedAt <= now) update.active++;
+    if (creation && player.createdAt > 0 && player.createdAt <= now) creation.joined++;
   }
   const gold = golds.reduce((sum, n) => sum + n, 0);
   const kills = list.reduce((sum, player) => sum + player.kills, 0);
@@ -481,11 +494,7 @@ export function derive(players, now = Date.now()) {
     kills,
     mean: list.length ? Math.round(gold / list.length) : 0,
     median: median(golds),
-    active: {
-      h24: list.filter((player) => player.updatedAt > 0 && player.updatedAt <= now && player.updatedAt >= now - DAY).length,
-      d7: list.filter((player) => player.updatedAt > 0 && player.updatedAt <= now && player.updatedAt >= now - 7 * DAY).length,
-      d30: list.filter((player) => player.updatedAt > 0 && player.updatedAt <= now && player.updatedAt >= now - 30 * DAY).length,
-    },
+    active: recentCounts(list, now),
     classes: classRows,
     levels,
     creatures,
@@ -516,6 +525,10 @@ export function filterPlayers(players, query = {}) {
   const realm = query.realm || '';
   const bucket = query.bucket || '';
   return (players || []).filter((player) => {
+    if (Number.isFinite(query.recordDay)) {
+      const stamp = query.dayField === 'created' ? player.createdAt : player.updatedAt;
+      if (!(stamp > 0 && stamp <= now) || dayKey(stamp) !== query.recordDay) return false;
+    }
     if (windowMs && (!player.updatedAt || player.updatedAt > now || player.updatedAt < now - windowMs)) return false;
     // One character must satisfy every character filter. Amounts remain account totals.
     if ((classId || creature || band || pathId || realm) && !player.roster.some(character =>
@@ -566,12 +579,20 @@ export function present(ledger, ui = {}) {
     ui.sort || 'updated',
     ui.dir || 'desc',
   );
+  // Counts on the time buttons respect search and character filters, independent of the selected period.
+  const view = derive(filtered, now);
+  let periods;
+  if (ui.tab === 'ledger') {
+    const scoped = Number.isFinite(ui.recordDay) || (ui.window && ui.window !== 'all')
+      ? filterPlayers(players, { ...ui, now, window: 'all', recordDay: null }) : filtered;
+    periods = { all: scoped.length, ...(scoped === filtered ? view.active : recentCounts(scoped, now)) };
+  }
   return {
     now,
     at: ledger?.at || now,
     scanned: ledger?.scanned || { accounts: 0, wallets: 0, players: players.length },
     pulse: derive(players, now),
-    view: derive(filtered, now),
+    view, periods,
     players: filtered,
     total: players.length,
     staff: Array.isArray(ledger?.staff) ? ledger.staff : [],

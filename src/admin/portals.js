@@ -367,5 +367,8 @@ export async function mountPortals(stage, session, stamp) {
   });
 
   draw();
-  connectMap(stage, root, startMap, () => ui.gm?.destroy());
+  connectMap(stage, root, startMap, () => {
+    ui.gm?.destroy();
+    ui.gm = ui.world = ui.gmWrap = null;
+  });
 }

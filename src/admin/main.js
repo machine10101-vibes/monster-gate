@@ -25,6 +25,9 @@ const WINDOWS = ['all', '1', '7', '30'];
 const initial = {
   tab: 'ledger',
   query: '',
+  dayField: 'updated',
+  recordDay: null,
+  previewMonster: '',
   window: 'all',
   classId: '',
   creature: '',
@@ -121,6 +124,7 @@ function paint() {
   const drawer = $('drawer');
   if (stage && stage.dataset.page !== state.tab) {
     stage.dataset.page = state.tab;
+    if (state.tab !== 'content') state.previewMonster = '';
     stage.scrollTop = 0;
     for (const tab of ['traffic', 'spawns', 'portals', 'instances', 'skills', 'content']) delete stage.dataset[tab];
     stage.replaceChildren();
@@ -180,6 +184,7 @@ function paint() {
       import('./content.js').then((m) => {
         if (stage.dataset.content === stamp) return m.mountContent(stage, session, stamp, {
           canBalance: () => state.canPromote, balance: () => state.balance,
+          previewMonster: state.previewMonster, stale: () => !!state.refreshError || state.ledger?.skillsCurrent === false,
         });
       }).catch(() => {
         if (stage.dataset.content === stamp) stage.textContent = 'Catalog unavailable. Select Refresh to retry.';
@@ -222,12 +227,14 @@ function paint() {
   }
   if (drawer) drawer.innerHTML = view ? drawerHtml(view, state) : '';
   board?.classList.toggle('open', !!view?.selected);
-  const windows = windowsHtml(state);
+  const windows = state.tab === 'ledger' ? '' : windowsHtml(state);
   if ($('windows').dataset.drawn !== windows) {
     $('windows').innerHTML = windows;
     $('windows').dataset.drawn = windows;
   }
   $('chips').innerHTML = chipsHtml(state);
+  $('windows').hidden = state.tab === 'ledger';
+  $('windows').parentElement.classList.toggle('no-filters', state.tab === 'ledger' && !$('chips').childElementCount);
   $('note').textContent = view ? toolsNote(view, state) : '';
   $('who').textContent = session?.email
     ? (state.role === 'moderator' ? `${session.email} · moderator` : session.email)
@@ -342,6 +349,7 @@ function selectPlayer(id) {
 }
 
 function clearFilter(key) {
+  if (key === 'day' || key === 'all') state.recordDay = null;
   if (key === 'all') {
     state.beastQuery = '';
     state.query = '';
@@ -375,7 +383,23 @@ function onClick(event) {
   if (button.dataset.tab) state.tab = button.dataset.tab;
   else if (button.closest('[data-own-folds], .content-root, [data-editor-version]') && !button.dataset.balance) return;
   if (['balance', 'skills', 'spawns', 'portals', 'instances', 'traffic'].includes(state.tab) && !state.canPromote) state.tab = 'ledger';
-  if (button.dataset.window) state.window = button.dataset.window;
+  if (button.dataset.dayField) {
+    state.dayField = button.dataset.dayField;
+    state.recordDay = null;
+  }
+  if (button.dataset.recordDay) {
+    state.recordDay = Number(button.dataset.recordDay);
+    state.tab = 'hunters';
+    state.selected = '';
+  }
+  if (button.dataset.previewMonster) {
+    state.previewMonster = button.dataset.previewMonster;
+    state.tab = 'content';
+  }
+  if (button.dataset.window) {
+    state.recordDay = null;
+    state.window = button.dataset.window;
+  }
   if (button.dataset.class) {
     state.classId = state.classId === button.dataset.class ? '' : button.dataset.class;
     state.tab = 'hunters';
@@ -561,7 +585,7 @@ function onKey(event) {
     paint();
     return;
   }
-  if (typing) return;
+  if (typing || event.altKey || event.metaKey || event.ctrlKey || event.defaultPrevented) return;
   if (event.key === '/') {
     event.preventDefault();
     if (balance) document.getElementById('bal-q')?.focus();
@@ -576,6 +600,7 @@ function onKey(event) {
   }
   if (recordTabs.includes(state.tab) && (event.key === 'f' || event.key === 'F')) {
     const index = WINDOWS.indexOf(state.window);
+    state.recordDay = null;
     state.window = WINDOWS[(index + 1) % WINDOWS.length];
     paint();
     return;
@@ -584,6 +609,7 @@ function onKey(event) {
     refreshVisible();
     return;
   }
+  if (!balance && !recordTabs.includes(state.tab)) return;
   if (event.key === 'j' || event.key === 'J' || event.key === 'ArrowDown') {
     event.preventDefault();
     if (balance) balance.dispatchEvent(new CustomEvent('bal-key', { detail: event.key }));
@@ -678,7 +704,10 @@ $('app').addEventListener('click', onClick);
 $('app').addEventListener('change', (event) => {
   const el = event.target;
   if (!el?.matches?.('select.pick')) return;
-  if (el.dataset.windowPick !== undefined && WINDOWS.includes(el.value)) state.window = el.value;
+  if (el.dataset.windowPick !== undefined && WINDOWS.includes(el.value)) {
+    state.recordDay = null;
+    state.window = el.value;
+  }
   else if (el.dataset.limitPick !== undefined && LIMITS.includes(Number(el.value))) state.limit = Number(el.value);
   else if (el.dataset.sortPick !== undefined) {
     state.sort = el.value;

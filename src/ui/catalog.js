@@ -482,10 +482,21 @@ const getStage = () => stage || (stage = new Stage());
  * A slowly turning 3D view of any item on a canvas, drag to rotate. Returns a stop function that frees it.
  * Used by the Forge, Fletching and Smithy menus to show what a recipe makes.
  */
-export function spinViewer(cv, spec, silhouette = false) {
+export function spinViewer(cv, spec, silhouette = false, controls = null) {
   const stg = getStage();
   const subject = buildSubject(spec, silhouette);
   const state = { yaw: subject.yaw, drag: false, lastX: 0, raf: 0, dead: false };
+  // Optional inspection controls for the staff catalog. Existing game viewers keep turning as before.
+  const radius = subject.radius;
+  let dirty = true;
+  if (controls) {
+    controls.update = ({ paused, zoom, reset }) => {
+      controls.paused = paused;
+      subject.radius = radius / zoom;
+      if (reset) state.yaw = subject.yaw;
+      dirty = true;
+    };
+  }
   const ctx = cv.getContext('2d');
   const down = (e) => {
     state.drag = true;
@@ -494,6 +505,7 @@ export function spinViewer(cv, spec, silhouette = false) {
   };
   const move = (e) => {
     if (!state.drag) return;
+    dirty = true;
     state.yaw += (e.clientX - state.lastX) * 0.012;
     state.lastX = e.clientX;
   };
@@ -508,15 +520,23 @@ export function spinViewer(cv, spec, silhouette = false) {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     const r = cv.getBoundingClientRect();
+    if (controls && (!r.width || !r.height || r.bottom < 0 || r.top > window.innerHeight)) {
+      state.raf = requestAnimationFrame(tick);
+      return;
+    }
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const w = Math.max(64, Math.round(r.width * dpr));
     const h = Math.max(64, Math.round(r.height * dpr));
     if (cv.width !== w || cv.height !== h) {
+      dirty = true;
       cv.width = w;
       cv.height = h;
     }
-    if (!state.drag) state.yaw += dt * 0.7;
-    if (!stg.pending()) stg.draw(subject, state.yaw, ctx, w, h);
+    if (!state.drag && !controls?.paused) state.yaw += dt * 0.7;
+    if (controls ? dirty || !controls.paused : !stg.pending()) {
+      stg.draw(subject, state.yaw, ctx, w, h);
+      dirty = false;
+    }
     state.raf = requestAnimationFrame(tick);
   };
   state.raf = requestAnimationFrame(tick);
@@ -537,8 +557,11 @@ export function renderThumb(spec, px = 64, hidden = false) {
 }
 
 /** Synchronous single-item render for UI elements that need the image immediately. */
-export function renderThumbNow(spec, px = 64) {
-  return getStage().thumbNow(spec, px);
+export function renderThumbNow(spec, px = 64, cacheLimit = Infinity) {
+  const stage = getStage();
+  const canvas = stage.thumbNow(spec, px);
+  while (stage.cache.size > Math.max(1, cacheLimit)) stage.cache.delete(stage.cache.keys().next().value);
+  return canvas;
 }
 
 /** Paint any thumbnails queued by renderThumb. */

@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { contentCatalog, savedCatalog } from '../src/admin/contentCatalog.js';
 import { chipsHtml, stageHtml } from '../src/admin/view.js';
 import { monsterHp, monsterHitDamage } from '../src/data/combatStats.js';
+import { previewRow } from '../src/admin/instances.js';
+import { watchPreviews } from '../src/admin/previews.js';
 import { killXp } from '../src/data/skillXp.js';
 import { STATS, createMonsters } from '../server/content.js';
 import { buildLedger, present } from '../supabase/functions/_shared/ledger.js';
@@ -98,4 +100,81 @@ test('map waits for an explicit request and releases the detached viewer', async
   changed();
   assert.equal(released, 1);
   assert.equal(changed, null);
+});
+
+test('a daily count opens the exact records behind it across UTC midnight, with other filters kept', () => {
+  const day = Date.UTC(2026, 11, 23);
+  const now = day + 30000;
+  const ledger = buildLedger({ wallets: [
+    { address: 'one', created_at: day - 1, updated_at: day },
+    { address: 'two', created_at: day, updated_at: now },
+    { address: 'old', created_at: day - 400000, updated_at: day - 1 },
+    { address: 'future', created_at: now + 1, updated_at: now + 1 },
+    { address: 'unknown' },
+  ] }, now);
+  for (const dayField of ['created', 'updated']) {
+    const ui = { tab: 'ledger', dayField, window: '7' };
+    const model = present(ledger, ui);
+    assert.deepEqual(model.periods, { all: 5, h24: 3, d7: 3, d30: 3 });
+    const html = stageHtml(model, ui);
+    const expected = dayField === 'created' ? 1 : 2;
+    assert.equal(model.view.activity.at(-1)[dayField === 'created' ? 'joined' : 'active'], expected);
+    assert.ok(html.includes(`data-record-day="${day}"`));
+    const filter = { ...ui, recordDay: day };
+    assert.equal(present(ledger, filter).players.length, expected);
+    assert.equal(present(ledger, { ...filter, query: 'two' }).players.length, 1);
+    assert.match(chipsHtml(filter), /Dec 23, 2026 UTC/);
+  }
+});
+
+test('instance reward previews use World 1 XP rounding and gold at the drafted level', () => {
+  for (const rate of [1, 1.3, 2, 5]) {
+    const { now, was } = previewRow('tiger', 100, 130, {}, rate);
+    for (const row of [was, now]) {
+      assert.equal(row.xp, Math.round(Math.round(killXp(row.level) * rate * 10) / 10));
+      assert.equal(row.gold, row.level * 5);
+    }
+  }
+});
+
+test('scrolled-away and detached thumbnails never spend a model render', t => {
+  let observe, removed, tick;
+  const calls = [];
+  const old = new Map();
+  const mock = (key, value) => {
+    old.set(key, globalThis[key]);
+    globalThis[key] = value;
+  };
+  t.after(() => {
+    for (const [key, value] of old) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
+    }
+  });
+  mock('IntersectionObserver', class {
+    constructor(fn) { observe = fn; }
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  });
+  mock('MutationObserver', class {
+    constructor(fn) { removed = fn; }
+    observe() {}
+    disconnect() {}
+  });
+  mock('requestAnimationFrame', fn => { tick = fn; return 1; });
+  mock('cancelAnimationFrame', () => { tick = null; });
+  const first = { dataset: { i: 'tiger' }, replaceChildren() {} };
+  const other = { dataset: { i: 'raptor' }, replaceChildren() {} };
+  const root = { isConnected: true, contains: () => true, querySelectorAll: () => [first, other] };
+  const watch = watchPreviews(root, () => ({ renderThumbNow: spec => calls.push(spec.id) }));
+  watch();
+  observe([first, other].map(target => ({ target, isIntersecting: true })));
+  observe([{ target: first, isIntersecting: false }]);
+  tick();
+  assert.deepEqual(calls, ['raptor']);
+  observe([{ target: first, isIntersecting: true }]);
+  root.isConnected = false;
+  removed();
+  assert.equal(tick, null);
 });
