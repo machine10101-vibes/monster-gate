@@ -30,3 +30,6 @@
 
 ## Release
 - The owner asked for this to be merged and published on 2026-12-23. No World 1 deploy: nothing it loads changed.
+- PR #871, squash `76b80957`; GitHub checks `test-and-build` and `verify` passed. Pages run 51389566614 and World 1 production verification 51389566631: success.
+- Two-hunter check repeated on the code merged with main: 111 of 112 ok. The one GAP, a hammer swing, was the check counting per-frame upkeep calls (148 frames on one screen, 34 on the other); 12 repeats had identical effect calls.
+- #825 (wading) reached main just before and also touches player.js, so all tests were run again on `76b80957`: 2,822 pass, 0 fail; build ok.
