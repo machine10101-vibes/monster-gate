@@ -1908,7 +1908,33 @@ function normalizeStorage(raw) {
       first = false;
     }
   }
+  joinRaisedStacks(slots);
   return slots;
+}
+
+/**
+ * Items whose vault stack was raised past the usual 99 (feathers, arrowheads, shafts) may sit in piles of 99 from
+ * before: on each tab they join into the first pile, up to the new limit. Everything else stays where it was put.
+ */
+function joinRaisedStacks(slots) {
+  const open = new Map();
+  slots.forEach((s, i) => {
+    if (!s || s.k === 'gear') return;
+    const max = storageStackMax(s.k, s.id);
+    if (max <= STORAGE_MAX_STACK) return;
+    const key = `${Math.floor(i / STORAGE_PAGE_SLOTS)}:${s.k}:${s.id}`;
+    const into = open.get(key);
+    if (into) {
+      const add = Math.min(s.n, max - into.n);
+      into.n += add;
+      s.n -= add;
+      if (s.n < 1) {
+        slots[i] = null;
+        return;
+      }
+    }
+    open.set(key, s);
+  });
 }
 
 function releaseStoredGear(data) {

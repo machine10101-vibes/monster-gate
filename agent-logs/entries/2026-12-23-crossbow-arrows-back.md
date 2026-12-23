@@ -7,4 +7,4 @@
 - By data, 16 of the 17 crossbows shoot arrows; `grandcrossbow` fires water bolts, uses no arrows and gives none back.
 - Failures on the way, all in the check script: the talent was set in the wrong field (`learned`, not `weapons`), and two runs were too slow to read the count after looting (`36 -> 36`). Drawing was turned off between pictures and the count waited for; server payouts were recorded to be sure.
 - Not checked: the live site, a real device.
-- Status: log only, on `claude/confident-gates-ox402l`, not merged.
+- Status: log only, merged with the vault shaft stacks.
