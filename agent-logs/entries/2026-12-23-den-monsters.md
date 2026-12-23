@@ -37,7 +37,17 @@ Joints, scales, hit reach, skills, drops, names and data are unchanged. Nothing 
 
 `agent-logs/den-monsters/`: `fold-guards.jpg`, `fold-bosses.jpg`, `deep-guards.jpg`, `deep-bosses.jpg`, `hollow.jpg`, `faces.jpg`. Taken with `models.mjs` beside them, the old models from a checkout of the commit before.
 
-CHECKS_HERE
+In the game, the heaviest view of each den (high quality, shadows included): the Fold's third hall 538 draw calls and 2.3 M triangles (1.9 M before), the Emberdeep's third hall 552 and 1.9 M (1.5 M before, in its first hall), the Hollow's first bend 678 and 1.8 M.
+
+## Checks
+
+- Full `npm test`, run in four parts on a clean checkout: 2,714 of 2,714 passed. That checkout moved on to the amber fix below while two parts were still running, so the 40 test files that touch these models were run again on the final code: 324 of 324 passed.
+- `npm run build` and `node server/scripts/smoke.mjs`: pass.
+- New `tests/den-monsters.test.js` (6 tests): drawing budgets, joints and props, the ridden beetle's joints, feet on the ground, no dice or clocks in the shapes, the kit's pivots.
+- Pictures: every monster front, back, close up and beside the Orc Warrior under the same light; windups, strokes, casts and strides on the stage; guards and bosses standing in their real dens. No page errors.
+- Persistence tests not run: nothing there changed.
+
+Not checked: frame rate on a real graphics card (the sandbox draws in software), a full fight against each boss, and a hunter sitting on the new battle beetle (its saddle height was measured instead).
 
 ## Failures and retries
 
@@ -46,8 +56,12 @@ CHECKS_HERE
 - 2026-12-23, photographer, iteration 2. Attempt: portraits from `/admin/` as a blank page. Error: no output, stopped at 110 s. Cause: after merging main that page no longer finishes loading in the sandbox. Retry: open a plain source file from the dev server. Outcome: six pictures in under 15 s.
 - 2026-12-23, new test, iteration 2. Attempt: `parts.boulder` on the Hurler, and the lowest point of each whole model. Error: `cyclopshurler has nothing to throw`, `cyclopsking stands -0.13 from the ground`, `cyclopsbrute stands -0.475 from the ground`. Cause: the Hurler's stone is `bag`; a boss's boulder hangs hidden below its feet, in the old models too; positions were read before they were updated. Retry: check the right parts, after updating them. Outcome: passes.
 
+- 2026-12-23, Varkarn, iteration 3. Attempt: crystal drawn with the beasts' shared glow material. Error (seen in the den): the amber on the shells came out pale cream. Cause: that material goes through the screen's tone curve, which bleaches bright colours; the stage has weaker light and hid it. Retry: the two draw their crystal outside the curve, as the giants already do with fire. Outcome: amber in the den.
+
 ## Reflection
 
 The two costliest mistakes were found only after ten models were carved. Measuring triangles on the first finished model would have caught both at once.
 
-RELEASE_HERE
+## Release
+
+Pull request #848. Client only: World 1 needs no deploy. The release note follows in its own change.
