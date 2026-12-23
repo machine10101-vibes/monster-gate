@@ -2925,6 +2925,12 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Task: live inventory. Iteration 1. Attempted approach: browser check with a guessed sign-in token. Exact error: `World 1 join refused at sign-in: auth That sign-in is not valid.` Root cause: the test server takes `ann` and `bea`. Retry reason: right token. Outcome: signed in.
 - Iteration 2: `Terminated` after 400 s with no output. Root cause: a 900x700 page is too slow to draw in software, and `tail` held the output back. Retry reason: 420x360 page, log to a file, fewer fish, bag and storage as two runs side by side. Outcome: both halves finish.
 - Iteration 3: `PROBLEM storage Carried side follows` with 3 cooked and 1 raw drawn, and 3 and 1 held. Root cause: the check gave up waiting before the last fish was done; the window was right. Retry reason: compare what is drawn with what is held. Outcome: passed.
+
+## 2026-12-23 08:37 UTC — Fishing catch on the charter boat and ice holes
+- Iteration 1. Approach: posed the catch aboard the charter. Failure: `grouper clears the rail at 0.24: 2.31 over 2.40` (new test); by eye the squid and grouper passed through the ship's rail. Root cause: the swing was one arc sized for a dock, and came down before it had crossed the rail. Retry: a higher arc alone still failed (three sizes). Outcome: fixed by drawing the fish up first, then across, then down into the hand.
+- Iteration 2. Approach: `two-hunters.mjs` at `fish_ice_0`. Failure: `fish were caught 0 in the bag`, later `both screens have the angler` FAIL. Root cause: the script, not the game. World 1 refuses a jump across the map, and a late message from the village moved its record back. Retry: move the screens first, then World 1's records, and check both are there. Outcome: ALL PASS.
+- Iteration 3. Three two-hunter runs at once: `page.waitForFunction: Target crashed`. Root cause: out of memory. Retry: at most two at once. Outcome: passed.
+
 ### 2026-12-23 — Woodcutting on wild trees
 - Iteration 1. Attempted approach: stand off by a measured trunk radius, then by limits on the bit's depth. Result: still up to 88% of cuts buried on wide trunks, or up to 63% short. Root cause: the head comes in from the side, so one radius cannot tell whether it is buried. Retry reason: test the cuts themselves. Outcome: the step-back search.
 - Iteration 2. `the measured bit is where the posed axe puts it`: `the bit is at 0.12,0.79,1.05`, 9 cm off. Root cause: a test hunter is built a little differently from the one measured in the game. Outcome: tolerance 10 cm.

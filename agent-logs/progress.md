@@ -6870,6 +6870,15 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Squash-merged as `2445b98a`. Runs passed: Build and publish GitHub Pages 51283649398, World 1 production verification 51283649385. monstergate.online `version.json`: `{"build":"2445b98"}`.
 - World 1 not deployed: nothing it imports changed since its running build `a19fae51587a`. One player was online. No database or edge function change.
 - Not checked: cooking on the live site, real devices. The Forge, Smithy, Fletching and Character windows still redraw on their own actions only.
+
+
+## 2026-12-23 — Fishing catch checked on the charter boat and at the ice holes
+- Ice holes: the catch looks right; no change needed.
+- Charter boat, fixed: large fish came in through the ship's rail and now go over it (`catchHaul.js`); the line of the two reels left the pole short of its end and now leaves from the tip (`gatherFx.js`).
+- New test: every rod fish on the charter clears the real hull's rail and stays below the rod tip.
+- Checks: build ok, `npm test` 2594 pass, 0 fail, smoke ok, quest check exit 0 (on main `8f2ee560`). Two hunters on a local World 1, ALL PASS at `fish_ice_0`, `fish_charter_1` (lobster pot), `fish_charter_5` (squid) and `fish_charter_6` (tuna). Pictures: `agent-logs/fishing-catch/charter-and-ice.jpg`, `ice-two-screens.jpg`.
+- Not checked: phones, the live site, the Casindora ice holes. Site only: World 1 does not use these files. Not merged or published.
+
 ## 2026-12-23 — Woodcutting checked on every wild tree type
 
 - Branch `claude/confident-gates-ox402l`. The owner asked to check the chop on pines, willows and the other trees.
