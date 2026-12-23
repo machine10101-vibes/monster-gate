@@ -5,7 +5,7 @@
  */
 import { loadStats, saveStats } from './api.js';
 import { cleanResources, cleanSpawns, describeStatChanges, sanitizeStatOverrides } from '../../supabase/functions/_shared/statBounds.js';
-import { FISH_PRESETS, RESOURCE_KIND_NAMES, fishPreset, fishSiteAt, groundAt, loadCasWater, oreChoices, presetForWater, treeChoices } from './resourcePlace.js';
+import { FISH_PRESETS, RESOURCE_KIND_NAMES, fishPreset, fishSiteAt, groundAt, loadCasWater, oreChoices, presetForWater, sheepChoices, treeChoices } from './resourcePlace.js';
 import { esc } from './view.js';
 import { chartLabels, loadCasGround, loadSpawnChart, paintSpawnDetail } from './spawnChart.js';
 import { bindFolds, foldHtml } from './fold.js';
@@ -21,9 +21,9 @@ function loadPosts() {
         id: m.id, type: m.type, name: m.name || types.find((t) => t.id === m.type)?.name || m.type,
         x: Math.round(m.x * 10) / 10, z: Math.round(m.z * 10) / 10, y: Math.round((m.y ?? 3) * 10) / 10, zone: m.zone || '',
       }));
-      // Gathering points World 1 keeps: ore rocks, grove trees and fishing spots (not the world's scenery trees).
+      // Gathering points World 1 keeps: ore rocks, grove trees and fishing spots and sheep (not the world's scenery trees).
       const nodes = srv.createNodes().map((n) => ({
-        id: n.id, kind: n.kind === 'mine' ? 'ore' : n.kind === 'chop' ? 'tree' : 'fish', type: n.type, tool: n.kind === 'net' || n.kind === 'rod' ? n.kind : '',
+        id: n.id, kind: n.kind === 'mine' ? 'ore' : n.kind === 'chop' ? 'tree' : n.kind === 'shear' ? 'sheep' : 'fish', type: n.type, tool: n.kind === 'net' || n.kind === 'rod' ? n.kind : '',
         catches: n.catches || (n.kind === 'net' || n.kind === 'rod' ? [n.type] : []),
         x: Math.round(n.x * 10) / 10, z: Math.round(n.z * 10) / 10, zone: n.zone || '',
       }));
@@ -185,10 +185,11 @@ export async function mountSpawns(stage, session, stamp) {
   const savedKey = () => JSON.stringify(cleanSpawns(savedDoc.spawns)) + JSON.stringify(cleanResources(savedDoc.resources));
   const ores = oreChoices();
   const trees = treeChoices();
+  const flocks = sheepChoices();
   const ui = {
     q: '', zone: 'all', type: 'all', sel: '', shown: PAGE, saving: false, message: '', error: '',
     place: null, addType: 'slime', addY: 3, view: null, skipMapClick: false, reading: false, sharp: false,
-    mode: 'monsters', resKind: 'ore', oreType: 'iron', treeType: 'oak', fishKey: FISH_PRESETS[0].key, fishSite: null,
+    mode: 'monsters', resKind: 'ore', oreType: 'iron', treeType: 'oak', sheepType: 'meadow', fishKey: FISH_PRESETS[0].key, fishSite: null,
     game: null, gm: null, gmWrap: null, gmStatus: 'Building the game world for the map…', gmFailed: false, cursor: null,
     ground: null, cas: null, dragAt: null,
   };
@@ -233,7 +234,7 @@ export async function mountSpawns(stage, session, stamp) {
   }
   const resName = (row) => row.kind === 'fish'
     ? `${row.tool === 'net' ? 'Net' : 'Pole'} fishing spot · ${(row.catches || [row.type]).map(title).join(', ')}`
-    : `${title(row.type)} ${row.kind === 'ore' ? 'rock' : 'tree'}`;
+    : `${title(row.type)} ${row.kind === 'ore' ? 'rock' : row.kind === 'sheep' ? 'sheep' : 'tree'}`;
 
   function liveResources() {
     const gone = new Set(resDraft.remove);
@@ -472,6 +473,7 @@ export async function mountSpawns(stage, session, stamp) {
     let typeField = '';
     if (ui.resKind === 'ore') typeField = `<label>Ore <select id="sp-res-type">${ores.map((o) => `<option value="${esc(o.id)}"${ui.oreType === o.id ? ' selected' : ''}>${esc(o.name)}</option>`).join('')}</select></label>`;
     else if (ui.resKind === 'tree') typeField = `<label>Tree <select id="sp-res-type">${trees.map((t) => `<option value="${esc(t.id)}"${ui.treeType === t.id ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>`;
+    else if (ui.resKind === 'sheep') typeField = `<label>Breed <select id="sp-res-type">${flocks.map((t) => `<option value="${esc(t.id)}"${ui.sheepType === t.id ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>`;
     else typeField = `<label>Water and catch <select id="sp-res-fish">${FISH_PRESETS.map((f) => `<option value="${esc(f.key)}"${ui.fishKey === f.key ? ' selected' : ''}>${esc(f.name)}</option>`).join('')}</select></label>`;
     const site = ui.resKind === 'fish' && place ? ui.fishSite : null;
     const fishNote = ui.resKind !== 'fish' ? ''
@@ -480,7 +482,7 @@ export async function mountSpawns(stage, session, stamp) {
           : '<p class="bal-msg bad">No open water with a bank within reach here. Pick a spot in the water, near its edge.</p>';
     return `<form class="sp-form" data-sp="form">
       <h3>${place ? `New ${esc(RESOURCE_KIND_NAMES[ui.resKind].toLowerCase())} at ${place.x}, ${place.z}` : 'New resource point'}</h3>
-      <details class="sp-help"><summary>How to place</summary><p class="empty">Ore rocks and trees go on open ground; fishing spots go on water. Zoom in until you see the ground itself, then click where it should be. Drag the cross to fine-tune it, or focus the map and use the arrow keys (0.1 a step, Shift for 1). World 1 adds it within a minute, and every hunter sees it and can gather from it.</p></details>
+      <details class="sp-help"><summary>How to place</summary><p class="empty">Ore rocks, trees and sheep go on open ground; fishing spots go on water. Zoom in until you see the ground itself, then click where it should be. Drag the cross to fine-tune it, or focus the map and use the arrow keys (0.1 a step, Shift for 1). World 1 adds it within a minute, and every hunter sees it and can gather from it.</p></details>
       <label>Kind <select id="sp-res-kind">${kindOpts}</select></label>
       ${typeField}
       <label>X <input id="sp-x" type="number" step="0.1" value="${place ? place.x : ''}" /></label>
@@ -576,7 +578,7 @@ export async function mountSpawns(stage, session, stamp) {
     const res = ui.mode === 'resources';
     const zones = [...new Set(live().map((row) => row.zone).filter(Boolean))].sort();
     const typeOpts = res
-      ? [['kind:ore', 'All ore rocks'], ['kind:tree', 'All trees'], ['kind:fish', 'All fishing spots'],
+      ? [['kind:ore', 'All ore rocks'], ['kind:tree', 'All trees'], ['kind:fish', 'All fishing spots'], ['kind:sheep', 'All sheep'],
         ...[...new Set(live().map((row) => row.type))].sort().map((t) => [t, title(t)])]
       : book.types.map((t) => [t.id, t.name]);
     const useGame = !ui.gmFailed;
@@ -755,6 +757,7 @@ export async function mountSpawns(stage, session, stamp) {
     const resType = root.querySelector('#sp-res-type')?.value;
     if (resType && ui.resKind === 'ore') ui.oreType = resType;
     if (resType && ui.resKind === 'tree') ui.treeType = resType;
+    if (resType && ui.resKind === 'sheep') ui.sheepType = resType;
     ui.fishKey = root.querySelector('#sp-res-fish')?.value || ui.fishKey;
     if (Number.isFinite(y)) ui.addY = y;
     if (Number.isFinite(x) && Number.isFinite(z) && (x !== ui.place?.x || z !== ui.place?.z)) {
@@ -1004,7 +1007,7 @@ export async function mountSpawns(stage, session, stamp) {
         row = { id, kind: 'fish', type: preset.catches[0], tool: preset.tool, catches: [...preset.catches], x, z, ...site };
         delete row.water;
       } else {
-        row = { id, kind: ui.resKind, type: ui.resKind === 'ore' ? ui.oreType : ui.treeType, x, z };
+        row = { id, kind: ui.resKind, type: ui.resKind === 'ore' ? ui.oreType : ui.resKind === 'sheep' ? ui.sheepType : ui.treeType, x, z };
       }
       resDraft.add.push(row);
       ui.sel = id;

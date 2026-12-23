@@ -92,13 +92,13 @@ test('walking through a gate opening enters; the sides, the front and far behind
 });
 
 test('World 1 accepts the jump through a den gate, in and out, and nothing else far away', () => {
-  assert.deepEqual(DEN_LANDINGS.map((d) => d.id), ['darksycle-in', 'darksycle-out', 'volcano-in', 'volcano-out', 'ice-in', 'ice-out', 'budge-in', 'budge-out', 'varkarn-in', 'varkarn-out', 'morrowgaunt-in', 'morrowgaunt-out', 'belfry-in', 'belfry-out', 'velthra-in', 'velthra-out', 'skyrend-in', 'skyrend-out', 'quagmaw-in', 'quagmaw-out', 'sheaf-in', 'sheaf-out', 'basin-in', 'basin-out', 'cove-in', 'cove-out', 'court-in', 'court-out', 'tide-in', 'tide-out', 'ship-out', ...FALENSTINE_LANDINGS.map((d) => d.id), 'deeps-in', 'deeps-out', 'sewers-in', 'sewers-out', 'deepmine-in', 'deepmine-out', 'blackdelve-in', 'blackdelve-out']);
+  assert.deepEqual(DEN_LANDINGS.map((d) => d.id), ['darksycle-in', 'darksycle-out', 'volcano-in', 'volcano-out', 'ice-in', 'ice-out', 'budge-in', 'budge-out', 'varkarn-in', 'varkarn-out', 'morrowgaunt-in', 'morrowgaunt-out', 'belfry-in', 'belfry-out', 'velthra-in', 'velthra-out', 'skyrend-in', 'skyrend-out', 'quagmaw-in', 'quagmaw-out', 'sheaf-in', 'sheaf-out', 'basin-in', 'basin-out', 'cove-in', 'cove-out', 'court-in', 'court-out', 'tide-in', 'tide-out', 'ship-out', ...FALENSTINE_LANDINGS.map((d) => d.id), 'deeps-in', 'deeps-out', 'sewers-in', 'sewers-out', 'deepmine-in', 'deepmine-out', 'blackdelve-in', 'blackdelve-out', 'titanfold-in', 'titanfold-out', 'emberdeep-in', 'emberdeep-out']);
   assert.deepEqual(DEN_LANDINGS[1], { id: 'darksycle-out', x: CAVE_OUTSIDE.x, z: CAVE_OUTSIDE.z }, 'matches Southford');
   // The den's layout lives in src/data/darksycleDen.js, shared with the server.
-  assert.match(src('../src/world/cave.js'), /const OX = DARKSYCLE_DEN\.ox;\s*const OZ = DARKSYCLE_DEN\.oz;/);
+  assert.match(src('../src/world/darksycleDen.js'), /const OX = V\.ox;\s*const OZ = V\.oz;/);
   assert.deepEqual([DARKSYCLE_DEN.ox, DARKSYCLE_DEN.oz], [800, 800]);
-  assert.match(src('../src/world/cave.js'), /spawn: \{ x: OX \+ 20, z: OZ \+ 24 \}/);
-  assert.deepEqual([DEN_LANDINGS[0].x, DEN_LANDINGS[0].z], [820, 824]);
+  assert.match(src('../src/world/darksycleDen.js'), /spawn: \{ x: OX \+ V\.spawn\.x, z: OZ \+ V\.spawn\.z \}/);
+  assert.deepEqual([DEN_LANDINGS[0].x, DEN_LANDINGS[0].z], [848, 962]);
   const now = 5000;
   for (const d of DEN_LANDINGS) {
     assert.equal(isPortalLanding(d.x, d.z), true);

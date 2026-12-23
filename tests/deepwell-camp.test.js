@@ -30,6 +30,8 @@ const blocked = (w, x, z, r = 0.35) =>
 test('the Deepwell camp has a storage vault and a smelting forge that hunters can use', () => {
   const w = fakeWorld();
   const camp = placeDeepwellCamp(w);
+  const fire = w.group.getObjectByName('wood-fire');
+  assert.ok(fire?.children.some(m => m.material.isShaderMaterial), 'animated campfire between vault and forge');
   assert.equal(w.deepwellCamp, camp);
   assert.equal(camp.crate, camp.vault);
   assert.equal(camp.vault.name, 'Deepwell Vault');
@@ -80,7 +82,9 @@ test('the clearing is kept before the desert scatter, and every crate opens the 
   world.falenstine = { stations: { storage: { x: 2, z: 2 } } };
   world.gilantreVault = { crate: { x: 3, z: 3 } };
   world.deepwellCamp = { crate: { x: 4, z: 4 } };
-  assert.deepEqual(world.storageCrates().map((c) => c.x), [1, 2, 3, 4]);
+  world.windwardVault = { crate: { x: 5, z: 5 } };
+  assert.deepEqual(world.storageCrates().map((c) => c.x), [1, 2, 3, 4, 5]);
+  world.windwardVault = null;
   world.deepwellCamp = null;
   assert.deepEqual(world.storageCrates().map((c) => c.x), [1, 2, 3]);
   assert.match(src('../src/ui/mapMarks.js'), /if \(world\.deepwellCamp\)/);

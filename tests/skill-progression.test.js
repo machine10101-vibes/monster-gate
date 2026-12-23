@@ -35,7 +35,7 @@ test('each ten levels take longer than the ten before, in every skill', () => {
 });
 
 test('the resource tables are already on the calibrated pace', () => {
-  for (const id of ['mining', 'woodcutting', 'fishing', 'cooking', 'firemaking', 'smithing', 'fletching']) {
+  for (const id of ['mining', 'woodcutting', 'fishing', 'cooking', 'firemaking', 'smithing', 'fletching', 'weaving']) {
     for (const [k, v] of Object.entries(calibrate(id))) {
       assert.ok(v.scale > 0.75 && v.scale < 1.33, `${id} ${k}: XP is ${v.scale.toFixed(2)}x off the pace; rerun tools/progression-audit.mjs --calibrate`);
     }

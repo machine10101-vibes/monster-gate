@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { VoxelModel, hash3, jitter, shade, mix, clamp, RNG } from '../engine/voxel.js';
 import { toonMaterial } from '../engine/materials.js';
 import { BUDGE } from '../data/budge.js';
+import { buildRelicModel } from './relicModels.js';
 import { painterFor, PAINTER_SETS } from './armorSets.js';
 import { DARK } from '../data/darksycle.js';
 import { REAL, carryArmor, carryChest, quiverStrap, realArm, realLeg, realTorso } from './hunterReal.js';
@@ -136,9 +137,10 @@ export function meshGear(r, mat, size = r.size) {
     if (i % 97 === 0) seed = (seed * 31 + (r.M.data[i] & 0xffff)) | 0;
   }
   // The very largest sculpts are already dense with fine parts; doubling them costs more than it shows.
-  if (solid > GEAR_HD_LIMIT) return mesh(r.M, r.ox, r.oy, r.oz, mat, size);
-  const R = gearDetail(refine(r.M), { seed: seed & 1023 });
-  return mesh(R, r.ox * 2, r.oy * 2, r.oz * 2, mat, size / 2);
+  const out = solid > GEAR_HD_LIMIT ? mesh(r.M, r.ox, r.oy, r.oz, mat, size) : mesh(gearDetail(refine(r.M), { seed: seed & 1023 }), r.ox * 2, r.oy * 2, r.oz * 2, mat, size / 2);
+  // Fire and burning eyes keep their own colour (see `hot` in weaponsMagma.js).
+  if (r.M.hot) out.traverse((o) => { if (o.isMesh && o.material?.isMeshBasicMaterial) o.material.toneMapped = false; });
+  return out;
 }
 
 export function meshFrom(model, ox, oy, oz, mat, size = S) {
@@ -184,6 +186,8 @@ export const HERO = {
   skin: 0xd8a070, hair: 0x3a281c, hairStyle: 'messy', tunic: 0x3d2c22, tunicLight: 0x4d392c,
   pants: 0x2f221b, boots: 0x2b2019, metal: 0x8a8b91, metalDark: 0x4b4c52, strap: 0x5d4332, hero: true, seed: 3,
 };
+
+const HOT_WEAR = new Set(['magmaset', 'cyclopsset', 'urgothmantle']);
 
 export function buildHumanoid(o = {}) {
   const c = { ...HERO, ...o };
@@ -531,6 +535,10 @@ export function buildHumanoid(o = {}) {
     };
     const sculpted = (R) => sculptHead(R, cells, { skin: c.skin, hair: c.hair, eye: c.eye, beard: c.beard, seed, rowY0: rowY(0) });
     head = meshPart(H, HC, rowY(0), HC, mat, hd, sculpt ? sculpted : c.armor?.helm ? null : face);
+    if (c.armor?.helm?.startsWith('relic')) {
+      const crown = buildRelicModel(c.armor.helm);
+      if (crown) head.add(meshGear(crown, mat));
+    }
     if (real) head.scale.setScalar(REAL.headScale);
   }
 
@@ -882,6 +890,11 @@ export function buildHumanoid(o = {}) {
   root.traverse((o) => {
     if (o.isMesh) o.frustumCulled = true;
   });
+  // The fire in Cindercrust Plate and the eyes on Herdking Hide keep their own colour, like the weapons made with
+  // them (`hot` in weaponsMagma.js): the screen's tone curve would bleach them to peach.
+  if (c.armor && Object.values(c.armor).some((id) => HOT_WEAR.has(id))) {
+    root.traverse((o) => { if (o.isMesh && o.material?.isMeshBasicMaterial) o.material.toneMapped = false; });
+  }
   return { hipY: legTop * S, thigh: (legTop - kneeY) * S, shin: kneeY * S, root, torso, torsoBounds, neckG, hip, upper, head: headG, armL, armR, elbowL, elbowR, wristL, wristR, fistL: aL.tip, fistR: aR.tip, openL: aL.open || null, openR: aR.open || null, legL, legR, kneeL, kneeR, ankleL, ankleR, hand, heldSlot, backSlot, hipSlot, shieldBack, shieldG, offhand, bookG, backTrophy, capeG, quiverG, mat };
 }
 

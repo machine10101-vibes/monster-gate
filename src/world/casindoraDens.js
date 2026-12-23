@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { buildBlackrockDelve } from './blackrockDelve.js';
+import { buildEmberdeep } from './emberdeep.js';
+import { buildTitanFold } from './titanFold.js';
 import { TILE } from '../engine/materials.js';
 import { hash3 } from '../engine/voxel.js';
 import { buildTerrainMeshes } from './terrain.js';
@@ -9,6 +11,8 @@ import { buildOreRock } from './gatherModels.js';
 import { casindoraModels } from './casindoraModels.js';
 import { casindoraTownModels } from './casindoraTownModels.js';
 import { CAS_DENS, planDen, denNoise, denPosts, deepMineOres } from '../data/casindoraDens.js';
+import { poolSheet } from './denCraft.js';
+import { worldSeconds } from './worldClock.js';
 
 /**
  * The client side of Casindora's three underground instances (src/data/casindoraDens.js): the Durnhal Deeps, the
@@ -28,6 +32,10 @@ const WATER = { 1: 'lake', 2: 'lava', 3: 'channel', 4: 'pool' };
  *   room(room, tools)                          dresses a cavern whose `dressed` is not one of the kinds below
  *   tunnel({ cx, cz, ux, uz, hw, s, rot }, tools)  dresses one station along a tunnel
  *   hewn                                       true where the caverns are cut halls: no stalagmites at the walls
+ *
+ * or builds all of it itself, water and way out aside (src/world/wardedDen.js):
+ *   rise({ x, z, base, cavern })               how high the rock stands at a wall cell, `base` the floor nearest it
+ *   build(ground)                              the land and everything on it
  */
 export function buildCasDen(world, def, extra = null) {
   const W = def.w;
@@ -40,6 +48,7 @@ export function buildCasDen(world, def, extra = null) {
   const lights = [];
   let H = null;
   let P = null;
+  let near = null;
   let minimap = null;
 
   /** Heights of every cell: floors, sunk water and lava beds, and the cave walls rising round them. */
@@ -48,7 +57,7 @@ export function buildCasDen(world, def, extra = null) {
     P = planDen(def);
     H = new Float32Array(W * D);
     // Nearest floor level and distance to it, for every wall cell (two-pass chamfer).
-    const near = new Float32Array(W * D).fill(-1);
+    near = new Float32Array(W * D).fill(-1);
     const dist = new Float32Array(W * D).fill(1e9);
     for (let i = 0; i < W * D; i++) {
       if (P.floor[i] >= 0) {
@@ -79,6 +88,7 @@ export function buildCasDen(world, def, extra = null) {
       }
     }
     const sewer = def.theme === 'sewer';
+    const cavern = (x, z) => x >= 0 && z >= 0 && x < W && z < D && P.floor[z * W + x] >= 0;
     for (let z = 0; z < D; z++) {
       for (let x = 0; x < W; x++) {
         const i = z * W + x;
@@ -91,6 +101,10 @@ export function buildCasDen(world, def, extra = null) {
         else if (f >= 0 && wet === 4) H[i] = f - 1.6;
         else {
           const base = near[i] < 0 ? 2 : near[i];
+          if (extra?.rise) {
+            H[i] = extra.rise({ x, z, base, cavern });
+            continue;
+          }
           const d = dist[i];
           const rise = sewer ? def.wall : Math.min(def.wall + n * 1.4, 1.1 + d * 1.5 + n * 0.8);
           H[i] = base + rise;
@@ -114,6 +128,12 @@ export function buildCasDen(world, def, extra = null) {
     if (built) return;
     built = true;
     ensureGround();
+    if (extra?.build) {
+      buildFluids();
+      extra.build({ group, lights, sample, P, H, near });
+      wayOut();
+      return;
+    }
     const zone = new Uint8Array(W * D);
     const top = new Uint8Array(W * D);
     const tint = new Float32Array(W * D * 3);
@@ -194,38 +214,50 @@ export function buildCasDen(world, def, extra = null) {
     group.add(land);
     buildFluids();
     dress();
+    wayOut();
+  }
+
+  /** The way out is a rune gate across the end of the first tunnel. Walk into its opening to leave. */
+  function wayOut() {
     const g = def.gate;
     placeRuneGate(world, { name: `${def.kind}-den-gate`, parent: group, x: OX + g.x, z: OZ + g.z, y: sample(OX + g.x, OZ + g.z - 2), yaw: Math.PI, collide: false });
     for (const lx of [-3.3, 3.3]) world.circle(OX + g.x + lx, OZ + g.z, 0.9);
   }
 
-  /** Lake and cistern water, lava, and the sewer's sludge: a flat sheet over each kind of wet cell. */
+  /** Lake and cistern water, lava, and the sewer's sludge: a sheet over each kind of wet cell, moving on World 1's clock. */
   function buildFluids() {
-    const sheets = {};
+    const cells = {};
     for (let z = 0; z < D; z++) {
       for (let x = 0; x < W; x++) {
         const i = z * W + x;
         const wet = P.wet[i];
         if (!wet) continue;
         const f = P.floor[i];
-        const y = wet === 2 ? f - 0.45 : wet === 3 ? f - 0.12 : f - 0.35;
-        const k = WATER[wet];
-        const s = (sheets[k] ||= { pos: [], idx: [] });
-        const b = s.pos.length / 3;
-        s.pos.push(OX + x, y, OZ + z, OX + x, y, OZ + z + 1, OX + x + 1, y, OZ + z + 1, OX + x + 1, y, OZ + z);
-        s.idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+        (cells[WATER[wet]] ||= []).push({ x: OX + x, y: wet === 2 ? f - 0.45 : wet === 3 ? f - 0.12 : f - 0.35, z: OZ + z });
       }
     }
-    for (const [k, s] of Object.entries(sheets)) {
+    for (const [k, list] of Object.entries(cells)) {
+      if (k !== 'channel') {
+        const time = { value: 0 };
+        const sheet = poolSheet(list, k === 'lava' ? 'lava' : 'water', time, `${def.kind}-${k}`);
+        sheet.onBeforeRender = () => {
+          time.value = worldSeconds() % 4096;
+        };
+        group.add(sheet);
+        continue;
+      }
+      const pos = [];
+      const idx = [];
+      for (const { x, y, z } of list) {
+        const b = pos.length / 3;
+        pos.push(x, y, z, x, y, z + 1, x + 1, y, z + 1, x + 1, y, z);
+        idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+      }
       const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.Float32BufferAttribute(s.pos, 3));
-      geo.setIndex(s.idx);
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setIndex(idx);
       geo.computeVertexNormals();
-      let mat;
-      if (k === 'lava') mat = new THREE.MeshBasicMaterial({ color: 0xff6a1a });
-      else if (k === 'channel') mat = new THREE.MeshLambertMaterial({ color: 0x4e5a30, emissive: 0x141a08, transparent: true, opacity: 0.82, depthWrite: false });
-      else mat = new THREE.MeshLambertMaterial({ color: k === 'pool' ? 0x3a5a52 : 0x1e4a6a, emissive: k === 'pool' ? 0x0a1612 : 0x061a2a, transparent: true, opacity: 0.86, depthWrite: false });
-      const mesh = new THREE.Mesh(geo, mat);
+      const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: 0x4e5a30, emissive: 0x141a08, transparent: true, opacity: 0.82, depthWrite: false }));
       mesh.name = `${def.kind}-${k}`;
       mesh.renderOrder = 2;
       group.add(mesh);
@@ -658,12 +690,14 @@ export function buildCasDen(world, def, extra = null) {
   };
 }
 
-/** All four, in the order the world lists them. */
+/** All six, in the order the world lists them. */
 export function buildCasindoraDens(world) {
   return {
     deeps: buildCasDen(world, CAS_DENS.deeps),
     sewers: buildCasDen(world, CAS_DENS.sewers),
     mine: buildCasDen(world, CAS_DENS.mine),
     blackrock: buildBlackrockDelve(world, buildCasDen),
+    titanfold: buildTitanFold(world, buildCasDen),
+    emberdeep: buildEmberdeep(world, buildCasDen),
   };
 }

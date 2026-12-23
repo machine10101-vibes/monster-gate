@@ -11,6 +11,7 @@
  */
 import { editHunter, loadHunter } from './api.js';
 import { applyHuntEdit, describeHuntEdit, EDIT_LIMITS, sanitizeHuntEdit } from '../../supabase/functions/_shared/adminEdit.js';
+import { ledgerLevels } from '../../supabase/functions/_shared/ledger.js';
 import { esc } from './view.js';
 
 let dataPromise = null;
@@ -25,8 +26,6 @@ function loadData() {
       weaponLabel: cat.WEAPON_LABEL,
       skills: gather.SKILL_ORDER,
       maxLevel: gather.MAX_LEVEL,
-      xpForLevel: gather.xpForLevel,
-      levelForXp: gather.levelForXp,
     }));
   }
   return dataPromise;
@@ -72,7 +71,7 @@ export async function openHunterEditor(session, userId, { onSaved } = {}) {
 
   try {
     const [data, result] = await Promise.all([loadData(), loadHunter(session, userId)]);
-    st.data = data;
+    st.data = { ...data, ...ledgerLevels() };
     take(result);
   } catch (err) {
     root.innerHTML = `<header class="ed-head"><div><b>Hunter</b></div><button type="button" class="icon" data-ed-close aria-label="Close">×</button></header><p class="empty">${esc(err.message || 'The hunter could not be opened.')}</p>`;
@@ -157,7 +156,7 @@ export async function openHunterEditor(session, userId, { onSaved } = {}) {
     const worldHtml = st.worldUnread
       ? '<p class="empty">The World 1 record could not be read.</p>'
       : world
-        ? `<dl class="facts"><div><dt>Gold earned</dt><dd>${fmt(world.gold)}</dd></div><div><dt>Zone</dt><dd>${esc(world.zone || '—')}</dd></div><div><dt>Last seen</dt><dd>${esc(world.lastSeen ? new Date(world.lastSeen).toLocaleString() : '—')}</dd></div><div><dt>Gear won</dt><dd>${esc(Object.keys(world.crafted || {}).map((id) => nameOf('gear', id)).join(', ') || '—')}</dd></div></dl>`
+        ? `<dl class="facts"><div><dt>Gold balance</dt><dd>${fmt(world.gold)}</dd></div><div><dt>Zone</dt><dd>${esc(world.zone || '—')}</dd></div><div><dt>Last seen</dt><dd>${esc(world.lastSeen ? new Date(world.lastSeen).toLocaleString() : '—')}</dd></div><div><dt>Gear won</dt><dd>${esc(Object.keys(world.crafted || {}).map((id) => nameOf('gear', id)).join(', ') || '—')}</dd></div></dl>`
         : '<p class="empty">This character has not entered World 1.</p>';
 
     const gearOptions = [...d.gear.values()].filter((g) => !hunt.crafted?.[g.id]).map((g) => [g.id, g.name]);

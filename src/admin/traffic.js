@@ -20,7 +20,7 @@ export const TRAFFIC_COLORS = { returning: '#338ced', fresh: '#e76624' };
 const REFRESH_MS = 60000;
 
 const num = (n) => (Number(n) || 0).toLocaleString('en-US');
-const pctOf = (part, whole) => (whole > 0 ? `${Math.round((part / whole) * 100)}%` : '–');
+const pctOf = (part, whole) => (Number.isFinite(part) && whole > 0 ? `${Math.round((part / whole) * 100)}%` : '–');
 
 const TOP_LISTS = [
   ['pages', 'Top pages', 'Where visitors land and browse'],
@@ -41,7 +41,7 @@ function dayLabel(day, short = false) {
 }
 
 function ago(at, now = Date.now()) {
-  const t = Date.parse(at);
+  const t = typeof at === 'number' ? at : Date.parse(at);
   if (!Number.isFinite(t)) return '';
   const s = Math.max(0, Math.round((now - t) / 1000));
   if (s < 60) return `${s}s ago`;
@@ -188,7 +188,7 @@ export function mountTraffic(stage, session, deps = {}) {
   const load = deps.load || loadAnalytics;
   const ui = { days: 30, table: false, error: '', now: Date.now() };
   let data = null;
-  let busy = false;
+  let request = 0;
   const root = document.createElement('div');
   root.className = 'traffic-root';
   root.dataset.ownFolds = '';
@@ -196,22 +196,25 @@ export function mountTraffic(stage, session, deps = {}) {
   stage.appendChild(root);
   const draw = () => { ui.now = Date.now(); ui.narrow = isNarrow(); root.innerHTML = trafficHtml(data, ui); };
   const fetchNow = async () => {
-    if (busy || !root.isConnected) return;
-    busy = true;
+    if (!root.isConnected) return;
+    const ticket = ++request;
     try {
-      data = await load(session, ui.days);
+      const next = await load(session, ui.days);
+      if (ticket !== request || !root.isConnected) return;
+      data = next;
       ui.error = '';
     } catch (err) {
-      ui.error = err?.message || 'Traffic could not be loaded.';
-    } finally {
-      busy = false;
+      if (ticket !== request || !root.isConnected) return;
+      ui.error = (data ? 'Previous snapshot · ' : '') + (err?.message || 'Traffic could not be loaded.');
     }
-    if (root.isConnected) draw();
+    draw();
   };
+  root.addEventListener('traffic-refresh', fetchNow);
   root.addEventListener('change', (event) => {
     const pick = event.target.closest?.('select[data-tr-days]');
     if (!pick) return;
     const days = Number(pick.value);
+    ui.error = '';
     ui.days = TRAFFIC_WINDOWS.some((w) => w.days === days) ? days : 30;
     data = null;
     draw();
@@ -228,7 +231,7 @@ export function mountTraffic(stage, session, deps = {}) {
   root.addEventListener('pointerleave', () => showTip(root, null));
   const timer = setInterval(() => {
     if (!root.isConnected) { clearInterval(timer); return; }
-    if (document.visibilityState === 'visible') void fetchNow();
+    if (!deps.paused?.() && document.visibilityState === 'visible') void fetchNow();
   }, REFRESH_MS);
   draw();
   void fetchNow();

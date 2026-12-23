@@ -1,6 +1,7 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { checkClientHit, BUDGET_WINDOW_MS } from './damageCheck.js';
 import { normalizeFocus, splitWhole } from '../src/data/combatStats.js';
+import { isArrow, recoverArrows, tallyArrow } from '../src/data/arrowRecovery.js';
 import { splitGold, splitXp } from '../src/social/rewards.js';
 
 const MAX_DAMAGE = 250;
@@ -10,6 +11,10 @@ const ROLL_TTL_MS = 20_000;
 /** A body keeps its loot this long, and a hunter must be this close to take it. */
 export const CORPSE_TTL_MS = 300_000;
 export const CORPSE_LOOT_RANGE = 8;
+/** Arrows are counted no faster than any bow can shoot: this many at once, then this many a second. */
+const ARROW_BURST = 5;
+const ARROWS_PER_SEC = 4;
+const ARROW_RANGE = 34;
 const LOOT_MODES = new Set(['round_robin', 'need_greed']);
 /** A den, the Rift, or an arena match does not share its monsters with the ground outside. */
 export function areaIsolated(zone) {
@@ -19,7 +24,7 @@ export function areaIsolated(zone) {
 /** Monsters that keep their attack through a hit (solo: Monster.takeHit heavy types). */
 /** How long the fallen of a crew wait for a fight that was abandoned before they return anyway. */
 const CREW_STALE_MS = 240000;
-const HEAVY = new Set(['budgedragon', 'giantbudgedragon', 'varkarn', 'tuskbeetle', 'morrowgaunt', 'gloamhound', 'bellwarden', 'shellscuttler', 'velthra', 'thornling', 'skyrend', 'stormfledgling', 'quagmaw', 'bogling', 'grimthresh', 'strawling', 'sobekar', 'sickleraptor', 'pirateking', 'drownedpirate', 'firstmate', 'darkprince', 'shadowguard', 'blackrockking', 'slagmaster', 'lavabudgedragon', 'darksycledragon', 'volcanum', 'snowyeti', 'yetiking', 'giantsnowwolf', 'demonknight', 'holyknight', 'keepwarden', 'trex', 'sandworm']);
+const HEAVY = new Set(['budgedragon', 'giantbudgedragon', 'varkarn', 'tuskbeetle', 'morrowgaunt', 'gloamhound', 'bellwarden', 'shellscuttler', 'velthra', 'thornling', 'skyrend', 'stormfledgling', 'quagmaw', 'bogling', 'grimthresh', 'strawling', 'sobekar', 'sickleraptor', 'pirateking', 'drownedpirate', 'firstmate', 'darkprince', 'shadowguard', 'blackrockking', 'slagmaster', 'cyclopsking', 'herdmaster', 'stoneseer', 'cyclopsbrute', 'cyclopshurler', 'magmalord', 'furnacewarden', 'flamecaller', 'cinderthrall', 'embercaster', 'lavabudgedragon', 'darksycledragon', 'volcanum', 'snowyeti', 'yetiking', 'giantsnowwolf', 'demonknight', 'holyknight', 'keepwarden', 'trex', 'sandworm']);
 
 function distance(a, b) { return Math.hypot((a.x || 0) - (b.x || 0), (a.z || 0) - (b.z || 0)); }
 function orderedMembers(party, players, zone, runId = null) {
@@ -49,6 +54,9 @@ export function createCombatLoot({
   rangeFor = (player) => player.held === 'bow' || player.held?.includes('bow') ? 24 : ATTACK_RANGE,
   xpFor = (monster) => Math.max(1, Math.round((monster.level || 1) * 12)),
   goldFor = (monster) => Math.max(1, Math.round((monster.level || 1) * 3)),
+  // Whether the hunter holds a weapon that shoots arrows, and the roll (0 to 1) for each arrow they may get back.
+  shootsArrows = (player) => !!player.held?.includes('bow'),
+  arrowRandom = Math.random,
   broadcast = () => {},
 }) {
   const cooldowns = new Map();
@@ -133,26 +141,35 @@ export function createCombatLoot({
     }
   }
 
-  function corpseFrame(corpse) {
+  /** What this hunter may take from a body: the owners' loot, and their own arrows (an item with `to`). */
+  function visibleItems(corpse, playerId) {
+    return corpse.items.filter((it) => (it.to ? it.to === playerId : corpse.owners.includes(playerId)));
+  }
+
+  function corpseFrame(corpse, playerId) {
     return {
       type: 'corpse', corpse_id: corpse.id, monster_id: corpse.monsterId, kind: corpse.type, name: corpse.name,
       x: corpse.x, y: corpse.y, z: corpse.z, party: !!corpse.partyId, expires_at: corpse.expiresAt,
-      items: corpse.items.map((it) => ({ i: it.i, kind: it.kind, id: it.id, amount: it.amount })),
+      items: visibleItems(corpse, playerId).map((it) => ({ i: it.i, kind: it.kind, id: it.id, amount: it.amount, ...(it.to ? { own: true } : {}) })),
     };
   }
 
   function corpseAudience(corpse) {
-    return corpse.owners.map((id) => players.get(id)).filter((p) => p && !p.gone);
+    return corpse.audience.map((id) => players.get(id)).filter((p) => p && !p.gone);
   }
 
   function openCorpse(monster, owners, party, items) {
     const corpse = {
       id: randomUUID(), monsterId: monster.id, type: monster.type, name: monster.name || monster.type,
       zone: monster.zone, riftRunId: monster.riftRunId || null, x: monster.x, y: monster.y, z: monster.z, partyId: party?.id || null,
-      owners: [...new Set(owners.map((o) => o.id))], items, expiresAt: now() + CORPSE_TTL_MS,
+      owners: [...new Set(owners.map((o) => o.id))],
+      audience: [...new Set([...owners.map((o) => o.id), ...items.map((it) => it.to).filter(Boolean)])], items, expiresAt: now() + CORPSE_TTL_MS,
     };
     corpses.set(corpse.id, corpse);
-    broadcast(corpseFrame(corpse), corpseAudience(corpse));
+    for (const viewer of corpseAudience(corpse)) {
+      const frame = corpseFrame(corpse, viewer.id);
+      if (frame.items.length) broadcast(frame, [viewer]);
+    }
     return corpse;
   }
 
@@ -213,6 +230,12 @@ export function createCombatLoot({
     const items = dropsFor(monster).map((raw, i) => ({
       i, kind: raw.kind, id: raw.id, amount: Math.max(1, Math.min(99, Math.floor(raw.amount || 1))),
     }));
+    // Every hunter who shot arrows at it gets back their own, whoever owns the rest of the body.
+    for (const [playerId, tally] of monster.arrowsByPlayer || []) {
+      if (!players.get(playerId)?.userId) continue;
+      for (const found of recoverArrows(tally, arrowRandom)) items.push({ i: items.length, ...found, to: playerId });
+    }
+    monster.arrowsByPlayer = null;
     if (items.length) openCorpse(monster, owners.filter((o) => o?.userId), party, items);
     return members;
   }
@@ -304,7 +327,7 @@ export function createCombatLoot({
     const profile = hitProfile(player) || {};
     const verdict = checkClientHit({
       kind, skill: hit.skill ?? null, damage: hit.damage, weaponDmg: profile.weaponDmg,
-      learned: profile.learned || null, classId: profile.classId || null, dist: distance(player, monster), recent, now: time,
+      learned: profile.learned || null, classId: profile.classId || null, grown: profile.grown || null, dist: distance(player, monster), recent, now: time,
     });
     if (!verdict.ok) throw new Error(verdict.reason);
     recent.push({ t: time, dmg: verdict.damage });
@@ -379,6 +402,28 @@ export function createCombatLoot({
       return landHit(player, monster, damage, crit, typeof roll === 'object');
     },
 
+    /**
+     * One arrow shot at a living monster, hit or miss. The count is kept per hunter and rolled when it falls.
+     * Returns whether it was counted.
+     */
+    arrowShot(player, monsterId, arrow) {
+      if (!player?.userId || players.get(player.id) !== player || player.hp <= 0 || !isArrow(arrow) || !shootsArrows(player)) return false;
+      const monster = monsters.find((m) => m.id === String(monsterId));
+      if (!monster || monster.dead || monster.hp <= 0) return false;
+      if ((areaIsolated(player.zone) || areaIsolated(monster.zone)) && monster.zone !== player.zone) return false;
+      if (monster.zone === 'rift' && player.riftRunId !== monster.riftRunId) return false;
+      if (distance(player, monster) > ARROW_RANGE) return false;
+      const time = now();
+      const b = (player.arrowBudget ||= { left: ARROW_BURST, at: time });
+      b.left = Math.min(ARROW_BURST, b.left + Math.max(0, time - b.at) / 1000 * ARROWS_PER_SEC);
+      b.at = time;
+      if (b.left < 1) return false;
+      b.left -= 1;
+      if (!(monster.arrowsByPlayer instanceof Map)) monster.arrowsByPlayer = new Map();
+      monster.arrowsByPlayer.set(player.id, tallyArrow(monster.arrowsByPlayer.get(player.id), arrow));
+      return true;
+    },
+
     async choose(player, rollId, choice) {
       const livePlayer = player?.id ? players.get(player.id) : null;
       if (!livePlayer?.userId || livePlayer !== player) throw new Error('Authenticated hunter required.');
@@ -398,6 +443,7 @@ export function createCombatLoot({
     /**
      * Takes one item (by index) or everything ('all') from a body. Alone, the item goes to the looter.
      * In a party, every item taken goes to a need/greed/pass roll among the members near the body.
+     * Arrows the looter shot and gets back are theirs alone and never go to a roll.
      * room ({ [index]: amount }) is how much the looter's bag can take: the rest stays on the body.
      */
     async lootCorpse(player, corpseId, which, room = null) {
@@ -409,10 +455,11 @@ export function createCombatLoot({
       if (!corpse || now() >= corpse.expiresAt) throw new Error('That body has nothing left to loot.');
       if (areaIsolated(corpse.zone) && corpse.zone !== player.zone) throw new Error('That body is in another place.');
       if (corpse.zone === 'rift' && corpse.riftRunId !== player.riftRunId) throw new Error('That body is in another place.');
-      if (!corpse.owners.includes(player.id)) throw new Error('This loot is not yours.');
+      if (!corpse.audience.includes(player.id)) throw new Error('This loot is not yours.');
       if (distance(player, corpse) > CORPSE_LOOT_RANGE) throw new Error('Move closer to loot the body.');
-      const wanted = which === 'all' ? corpse.items.map((it) => it.i) : [Math.floor(Number(which))];
-      const taken = corpse.items.filter((it) => wanted.includes(it.i) && !it.taking);
+      const mine = visibleItems(corpse, player.id);
+      const wanted = which === 'all' ? mine.map((it) => it.i) : [Math.floor(Number(which))];
+      const taken = mine.filter((it) => wanted.includes(it.i) && !it.taking);
       if (!taken.length) throw new Error('That has already been looted.');
       const fits = (item) => {
         if (!room) return item.amount;
@@ -431,7 +478,7 @@ export function createCombatLoot({
           // Each part taken of a stack gets its own reward id, so every grant is still exactly once.
           const rewardId = 'corpse:' + corpse.id + ':' + item.i + (item.splits ? ':' + item.splits : '');
           const part = take < item.amount ? { ...item, amount: take } : item;
-          if (!startRoll(corpse, part, rewardId)) await deliver(part, player, rewardId);
+          if (item.to || !startRoll(corpse, part, rewardId)) await deliver(part, player, rewardId);
           if (part === item) corpse.items = corpse.items.filter((it) => it !== item);
           else {
             item.amount -= take;
@@ -442,7 +489,13 @@ export function createCombatLoot({
       } finally {
         for (const item of taken) item.taking = false;
         if (!corpse.items.length) closeCorpse(corpse);
-        else if (completed) broadcast({ type: 'corpse_update', corpse_id: corpse.id, items: corpseFrame(corpse).items }, corpseAudience(corpse));
+        else if (completed) {
+          for (const viewer of corpseAudience(corpse)) {
+            const items = corpseFrame(corpse, viewer.id).items;
+            // Nothing left on it for this hunter: the body goes from their screen while others still have loot on it.
+            broadcast(items.length ? { type: 'corpse_update', corpse_id: corpse.id, items } : { type: 'corpse_gone', corpse_id: corpse.id }, [viewer]);
+          }
+        }
       }
       if (left) return { ok: completed > 0, taken: completed, code: 'bag_full', message: 'No inventory space' };
       return { ok: true, taken: completed };
@@ -471,6 +524,7 @@ export function createCombatLoot({
           monster.yaw = 0;
           monster.respawnAt = 0;
           monster.damageByPlayer = new Map();
+          monster.arrowsByPlayer = null;
           broadcast({
             type: 'monster_state', id: monster.id, hp: monster.hp, alive: true,
             x: monster.x, y: monster.y, z: monster.z, yaw: monster.yaw,

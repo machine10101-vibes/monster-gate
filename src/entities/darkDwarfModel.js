@@ -18,10 +18,23 @@ import { C, DETAIL, GLOW, carve, cell, ell, paintHead, se, usePal } from './pira
  *                         ringed in gold, a blood-dark mantle with an ash-grey collar, and a warhammer as tall as
  *                         he is, its head cut with burning runes.
  */
-export const buildDarkDwarfAxe = () => buildPirateRig(false, { tag: 'da', pal: PAL_DARK_DWARF, extras: axeExtras });
-export const buildDarkDwarfBolt = () => buildPirateRig(false, { tag: 'db', pal: PAL_DARK_BOLT, extras: boltExtras });
-export const buildSlagmaster = () => buildPirateRig(false, { tag: 'ds', pal: PAL_SLAGMASTER, extras: slagExtras });
-export const buildBlackRock = () => buildPirateRig(false, { tag: 'dk', pal: PAL_BLACK_ROCK, extras: kingExtras });
+// Supply the fitted pieces to the rig before it meshes and caches them.
+function delve(tag, pal, helm, extras) {
+  return buildPirateRig(false, {
+    tag, pal, head: paintBareHead,
+    torso: () => paintHarness(helm),
+    cloth: side => paintHarness(helm, side),
+    extras(parts, piece) {
+      dwarfHead(parts, piece, helm);
+      extras(parts, piece);
+    },
+  });
+}
+
+export const buildDarkDwarfAxe = () => delve('da', PAL_DARK_DWARF, 'horn', axeExtras);
+export const buildDarkDwarfBolt = () => delve('db', PAL_DARK_BOLT, 'hood', boltExtras);
+export const buildSlagmaster = () => delve('ds', PAL_SLAGMASTER, 'mask', slagExtras);
+export const buildBlackRock = () => delve('dk', PAL_BLACK_ROCK, 'crown', kingExtras);
 
 /** How a dwarf differs from a man: the leg's length, the breadth of everything, the height of chest and arm. */
 export const DWARF = { leg: 0.6, wide: 1.3, torso: 0.8, arm: 0.82, head: 1.15 };
@@ -63,13 +76,16 @@ function paintHarness(kind, side = 0) {
   const royal = kind === 'crown', forge = kind === 'mask', leather = kind === 'hood';
   const face = royal ? 0x393443 : forge ? 0x473a40 : leather ? 0x61412b : 0x53657b;
   const trim = royal ? 0xffcc6a : leather ? 0x8bb9a3 : 0xd79149;
+  const lining = royal ? 0x822b2d : leather ? 0x204642 : forge ? 0x742e21 : 0x233449;
   if (side) {
     return carve(side < 0 ? [-15, 0, -18, 1, -10, 10] : [0, 15, -18, 1, -10, 10], (x, y, z) => {
       const a = Math.abs(x), w = 11.2 - y * 0.17;
       const lip = -y + Math.abs(a - 7) * 0.88;
       if (lip > 17 || !se(x, z, w, 8.8, 3) || se(x, z, w - 1.5, 7, 3)) return 0;
       if (z > 0 && a < 1.3 - y * 0.12) return 0;
-      if (lip > 15.5 || Math.abs(lip - 7) < 0.7) return trim;
+      if (lip > 15.5) return trim;
+      if (Math.abs(lip - 7) < 0.7) return lining;
+      if (Math.abs(a - 7) < 1.3 && lip > 9 && lip < 13) return shade(trim, 0.72);
       if (lip % 7 < 1.4) return BLACK[1];
       return shade(face, a < 7 ? 1 : 0.73);
     });
@@ -90,17 +106,17 @@ function paintHarness(kind, side = 0) {
       return C.leather(i, j, k);
     }
     if (band < 1) return BLACK[0];
-    if (band > 5) return forge ? EMBER_DEEP | GLOW : trim;
+    if (band > 5) return forge ? EMBER_DEEP | GLOW : y > 16 ? trim : shade(trim, 0.53);
     return shade(face, band > 3 ? 0.8 : 1);
   });
 }
 
 /** Eyes like coals under the helm's brow. */
 function paintEyes() {
-  return carve([-5, 5, 5, 8, 5, 7], (dx, yr, dz) => {
+  return carve([-5, 5, 5, 8, 5, 8], (dx, yr, dz) => {
     const ax = Math.abs(dx);
-    if (yr < 5.7 || yr >= 7.1 || dz < 5.7 || dz >= 6.95) return 0;
-    if (ax >= 1.6 && ax < 4.1) return (ax >= 2.2 && ax < 3.4 ? EMBER_HI : EMBER) | GLOW;
+    if (yr < 5.3 || yr >= 7.1 || dz < 5.7 || dz >= 7.45) return 0;
+    if (ax >= 1.6 && ax < 4.4) return (ax >= 2.2 && ax < 3.4 ? 0xffefad : 0xff5315) | GLOW;
     return 0;
   });
 }
@@ -176,10 +192,11 @@ function paintHelm(kind) {
       const lens = Math.hypot(dx + 3, yr - 6.6);
       if (lens < 2.6) return lens > 1.7 ? C.gold(x, y, z) : (lens < 0.8 ? 0xcaffdb : 0x24977e) | GLOW;
     }
-    if (kind === 'mask' && yr > 3 && yr < 6 && ax < 3.9 && dz > 6 && dz < 8.8)
+    if (kind === 'mask' && yr > 3 && yr < 5.3 && ax < 3.9 && dz > 6 && dz < 8.8)
       return ax % 1.6 < 0.79 ? EMBER | GLOW : BLACK[1];
     if (yr > 8 && yr < 12 && Math.abs(ax - 4.3) < 0.65 && dz > 5 && dz < 7.6) return C.gold(x, y, z);
     // The brow band.
+    if (!leather && yr >= 7.1 && yr < 7.9 && ax < 5 && dz > 6 && dz < 8) return BLACK[0];
     if (yr >= 7.3 && yr < 8.8 && skull(dx, yr, dz, 1.7) && !skull(dx, yr, dz, 0.2)) return leather ? tone(IRON, x, y, z, 42) : C.gold(x, y, z);
     // The dome.
     if (yr >= 8.8 && skull(dx, yr, dz, 1.4) && !skull(dx, yr, dz, 0.1)) {
@@ -275,7 +292,7 @@ function paintAxe(twin = false, hot = false) {
     const ax = Math.abs(ux);
     const az = twin ? Math.abs(uz) : uz;
     const boss = Math.hypot(uy - HEAD, uz);
-    if (boss < 3.1 && ax < 2.6) return boss < 1.6 ? EMBER | GLOW : C.gold(x, y, z);
+    if (boss < 3.1 && ax < 2.6) return boss < 1.6 ? (hot ? EMBER | GLOW : 0xcadaef) : C.gold(x, y, z);
     if (ax < 1.65 && Math.abs(uz) < 1.65 && [8, 15, 21].some(h => Math.abs(uy - h) < 0.85)) return C.gold(x, y, z);
     // The blade: narrow at the socket, flaring to a long edge, its lower corner drawn down into a beard.
     if (az >= 1 && az <= 10.5) {
@@ -490,17 +507,6 @@ function dwarfBody(parts) {
 
 /** What every dark dwarf has: a dwarf's build, no hat, eyes like coals and a helm. */
 function dwarfHead(parts, piece, helm) {
-  // The head first, so it is made a dwarf's with the rest.
-  const face = parts.head.children[0];
-  parts.head.remove(face);
-  const bare = piece('head-bare', paintBareHead);
-  parts.head.add(bare);
-  parts.body.remove(parts.body.children[0]);
-  parts.body.add(piece('harness', () => paintHarness(helm)));
-  for (const [cloth, side] of [[parts.clothL, -1], [parts.clothR, 1]]) {
-    cloth.clear();
-    cloth.add(piece('tasset' + side, () => paintHarness(helm, side)));
-  }
   dwarfBody(parts);
   for (const knee of [parts.kneeL, parts.kneeR]) {
     const boot = piece('sabatons', () => {
@@ -516,6 +522,18 @@ function dwarfHead(parts, piece, helm) {
     boot.scale.set(DWARF.wide, DWARF.leg, DWARF.wide);
     knee.add(boot);
   }
+  // Riveted bracers are on the forearms, so the fists and wrists keep their full travel.
+  for (const elbow of [parts.elbowL, parts.elbowR]) {
+    elbow.add(piece('bracer', () => carve([-7, 7, -11, 0, -7, 7], (x, y, z, i, j, k) => {
+      const t = -y + Math.abs(x) * 0.36;
+      if (t < 2 || t > 9) return 0;
+      const r = Math.hypot(x, z);
+      const rim = t < 3.3 || t > 7.7;
+      if (r < 3.1 || r > (rim ? 5.65 : 5.18)) return 0;
+      if (rim || (Math.abs(x) < 0.9 && Math.abs(t - 5) < 1)) return C.goldDark(i, j, k);
+      return helm === 'hood' ? C.leather(i, j, k) : tone(helm === 'crown' ? BLACK : IRON, i, j, k, 141);
+    })));
+  }
   parts.hat.clear();
   parts.knot.clear();
   parts.eyes = hang(parts.head, piece, 'eyes', paintEyes);
@@ -523,7 +541,6 @@ function dwarfHead(parts, piece, helm) {
 }
 
 function axeExtras(parts, piece) {
-  dwarfHead(parts, piece, 'horn');
   parts.beard = hang(parts.head, piece, 'beard', () => paintBeard(13));
   parts.pauldron = hang(parts.armR, piece, 'pauldron', () => paintPauldron(1), 0, 1.2, 0);
   parts.pauldronL = hang(parts.armL, piece, 'pauldron-1', () => paintPauldron(-1), 0, 1.2, 0);
@@ -532,7 +549,6 @@ function axeExtras(parts, piece) {
 }
 
 function boltExtras(parts, piece) {
-  dwarfHead(parts, piece, 'hood');
   parts.beard = hang(parts.head, piece, 'beard-short', () => paintBeard(9));
   // The crossbow lies along the left forearm, as the gunner's pistol does: the same arm comes up to loose it.
   parts.gun = hang(parts.handL, piece, 'crossbow', paintCrossbow, 0, -1, 0.5);
@@ -540,10 +556,10 @@ function boltExtras(parts, piece) {
   parts.gun.userData.muzzle = CROSSBOW_MUZZLE;
   // An arbalest carries no axe: the right hand is empty.
   parts.sword.visible = false;
+  parts.levelled = true;
 }
 
 function slagExtras(parts, piece) {
-  dwarfHead(parts, piece, 'mask');
   parts.beard = hang(parts.head, piece, 'beard-fire', () => paintBeard(15, false, true));
   parts.pauldron = hang(parts.armR, piece, 'pauldron-s', () => paintPauldron(1, true), 0, 1.2, 0);
   parts.pauldronL = hang(parts.armL, piece, 'pauldron-s-1', () => paintPauldron(-1, true), 0, 1.2, 0);
@@ -553,13 +569,13 @@ function slagExtras(parts, piece) {
 }
 
 function kingExtras(parts, piece) {
-  dwarfHead(parts, piece, 'crown');
   parts.beard = hang(parts.head, piece, 'beard-king', () => paintBeard(18, true));
   parts.pauldron = hang(parts.armR, piece, 'pauldron-k', () => paintPauldron(1, true, true), 0, 1.2, 0);
   parts.pauldronL = hang(parts.armL, piece, 'pauldron-k-1', () => paintPauldron(-1, true, true), 0, 1.2, 0);
   parts.cape = hang(parts.body, piece, 'mantle', paintMantle, 0, 25.5 * DWARF.torso, -7.1 * DWARF.wide - 0.6);
   parts.sword.clear();
   parts.sword.add(piece('warhammer', paintWarhammer));
+  parts.shouldered = true;
   // The block he tears out of the floor: hidden until he does (src/entities/blackRockAI.js moves it).
   parts.boulder = hang(parts.holder.parent, piece, 'boulder', paintBoulder);
   parts.boulder.visible = false;

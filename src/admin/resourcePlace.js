@@ -3,12 +3,13 @@
  * are. Rocks and trees need only a spot on the ground; a fishing spot needs the water's surface and a dry bank a
  * hunter can stand on to fish it, found here from the world (Noreldin, Falenstine) or from Casindora's ground.
  */
+import { SHEEP } from '../data/weaving.js';
 import { ROCKS, TREES } from '../data/gathering.js';
 import { CAS_WATER_FISH } from '../data/casindoraFishing.js';
 import { CAS_COLS, CAS_ORIGIN, CAS_ROWS, CAS_TILE } from '../data/casindora.js';
 import { WATER_Y, ZONE } from '../world/terrain.js';
 
-export const RESOURCE_KIND_NAMES = { ore: 'Ore rock', tree: 'Tree', fish: 'Fishing spot' };
+export const RESOURCE_KIND_NAMES = { ore: 'Ore rock', tree: 'Tree', fish: 'Fishing spot', sheep: 'Sheep' };
 
 const title = (id) => id.charAt(0).toUpperCase() + id.slice(1).replace(/_/g, ' ');
 
@@ -21,6 +22,11 @@ export function oreChoices() {
 /** Every tree that can be cut, by Woodcutting level. */
 export function treeChoices() {
   return Object.entries(TREES).filter(([, t]) => t.log).sort((a, b) => (a[1].level || 0) - (b[1].level || 0)).map(([id, t]) => ({ id, name: `${t.name || title(id)} (Woodcutting ${t.level || 1})` }));
+}
+
+/** Every breed of sheep that can be shorn, by Weaving level. */
+export function sheepChoices() {
+  return Object.values(SHEEP).sort((a, b) => a.level - b.level).map((s) => ({ id: s.id, name: `${s.name} (Weaving ${s.level})` }));
 }
 
 /** What a fishing spot can hold, by the water it is in and the tool: the same pairs Casindora's spots use. */

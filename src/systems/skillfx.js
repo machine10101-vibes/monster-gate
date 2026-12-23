@@ -4,7 +4,7 @@ import { actorDice, actorEvents, clockEvents, sparkDice } from '../engine/sparkD
 import { diceBox } from '../engine/diceBox.js';
 import { worldSeconds } from '../world/worldClock.js';
 import { LEGEND_SWORDS } from '../data/legendSwords.js';
-import { aimArrow, buildArrowMesh } from './arrowMesh.js';
+import { COCK_FEATHER, aimArrow, buildArrowMesh } from './arrowMesh.js';
 
 const TAU = Math.PI * 2;
 // Every effect here rolls dice every World 1 screen agrees on (src/engine/sparkDice.js), never its own Math.random:
@@ -328,6 +328,11 @@ const STYLES = {
   // A Sunless Hexer's bolt: a knot of shadow in a shell of violet light, trailing dark smoke.
   // The Blackrock Arbalest's quarrel: a streak of iron with a forge-hot head.
   ironbolt: { core: 0xffe8b0, c1: 0xff7a1a, size: 1.2, trail: [0x86888e, 0.42, 0.22], sparks: [0xffe8b0, 0xff7a1a, 0xffffff], rate: 40, coreSize: 0.16 },
+  // A One-Eyed Hurler's boulder and the Stone-Seer's seeing-stone; an Ember Caster's fire and the Flamecaller's.
+  hurledrock: { core: 0x7c6e62, c1: 0x5e5248, size: 2.3, trail: [0xc8b08a, 0.34, 0.3], sparks: [0xc8b08a, 0x8c7e70, 0x5e5248], rate: 30, smoke: true, smokeCol: 0x6a5c4c, coreSize: 0.5 },
+  seeingstone: { core: 0x8c7e70, c1: 0xffc83a, size: 2.8, trail: [0xffc83a, 0.5, 0.3], sparks: [0xfff2b0, 0xffc83a, 0x8c7e70], rate: 46, smoke: true, smokeCol: 0x6a5c4c, light: 0xffc83a, coreSize: 0.6 },
+  emberbolt: { core: 0xfff4c8, c1: 0xff6a12, size: 2.3, trail: [0xff6a12, 0.5, 0.3], sparks: [0xffd66a, 0xff6a12, 0xc42a06], rate: 56, smoke: true, smokeCol: 0x1c1618, light: 0xff6a12, coreSize: 0.32 },
+  sunbolt: { core: 0xffffff, c1: 0xffd66a, size: 3.0, trail: [0xff8a1e, 0.62, 0.34], sparks: [0xfff4c8, 0xffd66a, 0xff6a12], rate: 70, smoke: true, smokeCol: 0x1c1618, light: 0xffb040, coreSize: 0.44 },
   hexbolt: { core: 0xf0e4ff, c1: 0xb06aff, size: 2.2, trail: [0x7e34cc, 0.5, 0.34], sparks: [0xe2c4ff, 0xb06aff, 0x6a2ad8], rate: 56, smoke: true, smokeCol: 0x1a0e2a, light: 0xb06aff, coreSize: 0.3 },
   // Velthra's staff and wand: a lobbed bead of glowing amber sap trailing pollen.
   sapbolt: { core: 0xfff6c8, c1: 0xffa21e, size: 2.5, trail: [0xffc23a, 0.6, 0.32], sparks: SAP, rate: 64, light: 0xffb02a, coreSize: 0.38 },
@@ -347,7 +352,7 @@ const STYLES = {
   snipe: { c1: 0x8fe4ff, size: 1.8, trail: [0xaee9ff, 0.26, 0.5], sparks: [0xffffff, 0x8fe4ff], rate: 36, arrow: { tip: 0xffffff, fletch: 0x8fe4ff, thick: 1.3 } },
   multishot: { c1: 0xffe9b0, size: 1.1, trail: [0xffe9b0, 0.16, 0.26], sparks: [0xffffff, 0xffe9b0], rate: 20, arrow: { tip: 0xffffff, fletch: 0xffc04a } },
   heartseeker: { c1: 0xff4a6a, size: 2.2, trail: [0xff4a6a, 0.34, 0.6], sparks: [0xffffff, 0xff8aa0, 0xff4a6a], rate: 60, light: 0xff4a6a, arrow: { tip: 0xffffff, fletch: 0xff4a6a, thick: 1.6 } },
-  arrow: { c1: 0xfff2d0, size: 0, trail: [0xfff2d0, 0.09, 0.14], rate: 0, arrow: { tip: 0xdfe6ee, fletch: 0xf2efe6 } },
+  arrow: { c1: 0xfff2d0, size: 0, trail: [0xfff2d0, 0.09, 0.14], rate: 0, arrow: { tip: 0xdfe6ee, fletch: COCK_FEATHER } },
   stone: { c1: 0xd9c9a0, size: 0, trail: [0xd9c9a0, 0.12, 0.2], rate: 0 },
   holybolt: { core: 0xfffef6, c1: 0xffe08a, size: 2.3, trail: [0xffe9a0, 0.42, 0.34], sparks: HOLY, rate: 58, light: 0xffe08a, coreSize: 0.3 },
   smite: { core: 0xfffef6, c1: 0xffe08a, size: 2.3, trail: [0xffe9a0, 0.42, 0.34], sparks: HOLY, rate: 58, light: 0xffe08a, coreSize: 0.3 },
@@ -594,6 +599,19 @@ export function endProjectile(game, p, ground) {
       vfx.glow(x, y, z, 0x7e34cc, 2.1, 0.3, { grow: 0.45, gain: 0.65 });
       vfx.sparks(x, y, z, [0xe2c4ff, 0xb06aff, 0x6a2ad8], 12, 5, 0.08, 0.45, 2);
       vfx.ring(x, y, z, { axis: 'cam', color: 0xb06aff, r0: 0.1, r1: 1, life: 0.24, thick: 0.12 });
+      break;
+    case 'hurledrock':
+    case 'seeingstone':
+      if (key === 'seeingstone') vfx.glow(x, y, z, 0xffc83a, 1.4, 0.16, { grow: 0.5 });
+      vfx.sparks(x, y, z, [0xc8b08a, 0x8c7e70, 0x5e5248], 14, 5, 0.1, 0.4, 12);
+      game.fx.dust(x, Math.max(y, 0), z, 6, 1.4, 0x8c7e70);
+      break;
+    case 'emberbolt':
+    case 'sunbolt':
+      vfx.glow(x, y, z, 0xfff4c8, key === 'sunbolt' ? 1.5 : 1.1, 0.14, { grow: 0.5 });
+      vfx.glow(x, y, z, 0xff6a12, key === 'sunbolt' ? 2.6 : 1.9, 0.3, { grow: 0.45, gain: 0.65 });
+      vfx.sparks(x, y, z, [0xffd66a, 0xff6a12, 0xc42a06], 14, 5, 0.08, 0.5, 5);
+      vfx.ring(x, y, z, { axis: 'cam', color: 0xffb040, r0: 0.1, r1: 1.1, life: 0.24, thick: 0.12 });
       break;
     case 'ironbolt':
       vfx.glow(x, y, z, 0xffe8b0, 0.8, 0.1, { grow: 0.4 });
@@ -946,6 +964,18 @@ const SWING = {
   demonsword: { c: 0xff3a1a, h: 0xffd0a0 },
   holyhammer: { c: 0x9fd0ff, h: 0xffffff },
   varkarnhammer: { c: 0xffb040, h: 0xfff6d8 },
+  vaelsaber: { c: 0x9a5cff, h: 0xe8dcff },
+  vaelgreatsword: { c: 0x9a5cff, h: 0xe8dcff },
+  vaeldagger: { c: 0x9a5cff, h: 0xe8dcff },
+  noctyrdual: { c: 0x9a5cff, h: 0xe8dcff },
+  noctyrgreatsword: { c: 0x9a5cff, h: 0xe8dcff },
+  noctyrblade: { c: 0x9a5cff, h: 0xe8dcff },
+  gorrimaxe: { c: 0xf25c0a, h: 0xffb648 },
+  gorrimhammer: { c: 0xf25c0a, h: 0xffb648 },
+  gorrimdagger: { c: 0xf25c0a, h: 0xffb648 },
+  blackrockaxe: { c: 0xff8a2a, h: 0xffd98a },
+  blackrockmaul: { c: 0xff8a2a, h: 0xffd98a },
+  blackrockhammer: { c: 0xff8a2a, h: 0xffd98a },
 };
 
 /** A swing's effects, with the dice of this hunter's swing number (relayed with the swing): the same on every screen. */
@@ -1204,6 +1234,7 @@ const FLOURISH = {
   multishot: [0xffe9b0, 'R'], heartseeker: [0xff4a6a, 'R'], rainofarrows: [0xfff2c0, 'R'], disengage: [0xbfeaff, 'B'],
   venomburst: [0x8fe35a, 'L'], blightstorm: [0x8fe35a, 'L'], callofthewild: [0xffd27a, 'B'], wildhunt: [0xff7a3a, 'B'],
   fireball: [0xff8a1e, 'R'], flamewave: [0xff7a1e, 'B'], meteor: [0xff5a1a, 'B'],
+  summonelemental: [0xc9a8ff, 'B'],
   blink: [0x9fd8ff, 'B'], arcanemissiles: [0xb46aff, 'R'], absolutezero: [0xe6f8ff, 'B'],
   frostbolt: [0x9fe0ff, 'R'], icenova: [0xbfeaff, 'B'], glacier: [0x9fe0ff, 'B'],
   spark: [0x8fe8ff, 'R'], chainlightning: [0x8fe8ff, 'R'], thunderclap: [0xb5ecff, 'B'],

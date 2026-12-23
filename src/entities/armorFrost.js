@@ -2,7 +2,7 @@ import { hash3, jitter, shade } from '../engine/voxel.js';
 import { YETI } from '../data/yeti.js';
 
 const F = {
-  scaleLo: YETI.furLo, scale: 0x95b6d3, scaleHi: YETI.furHi, trim: YETI.leather, blade: YETI.iceHi, bladeDark: YETI.ice, edge: YETI.furWhite,
+  scaleLo: YETI.iceDeep, scale: 0x2f608d, scaleHi: 0x619fc2, trim: YETI.trim, blade: YETI.iceHi, bladeDark: YETI.ice, edge: YETI.furWhite,
   claw: YETI.clawTip, glow: YETI.glow, glowHi: YETI.glowHi, eye: YETI.eye,
 };
 
@@ -99,12 +99,12 @@ export function paintChest(T, ty) {
     for (const x of [xa, xa + 1, xb, xb - 1]) set(x, y, 15, J(k % 4 === 3 ? YETI.leatherHi : YETI.leather, x, y, 15, 77, 0.04));
   }
   for (let x = 5; x <= 20; x++) for (let y = 17; y <= 19; y++) if (hash3(x, y, 0, 78) > 0.35) set(x, y, 14 + (y === 19 ? 1 : 0), J(hash3(x, y, 1, 79) > 0.5 ? YETI.furWhite : YETI.furHi, x, y, 14, 79, 0.03));
-  for (let y = 11; y <= 14; y++)
-    for (let x = 11; x <= 14; x++) {
-      const core = y >= 12 && y <= 13 && x >= 12 && x <= 13;
-      set(x, y, 15, core ? F.glowHi : F.glow, true);
-      set(x, y, 14, core ? F.glowHi : F.glow, true);
-    }
+  for (let y = 7; y <= 17; y++) for (let x = 8; x <= 17; x++) {
+    const d = Math.abs(x - 12.5) + Math.abs(y - 12) * 0.8;
+    if (d > 4.6) continue;
+    const col = d > 3.5 ? F.trim : d > 2.5 ? F.scaleLo : x < 13 ? F.glow : F.glowHi;
+    for (let z = 15; z <= (d < 2.5 ? 17 : 16); z++) set(x, y, z, col, d < 2.5);
+  }
   for (let y = 6; y <= 17; y++) {
     if (y % 3 !== 0) continue;
     for (const x of [12, 13]) {

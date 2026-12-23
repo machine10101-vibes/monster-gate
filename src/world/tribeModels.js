@@ -311,20 +311,6 @@ function firePit(seed) {
     const a = (i / 12) * TAU;
     K.blob(M, c + Math.cos(a) * 11, 2, c + Math.sin(a) * 11, 3, 2.4, 3, (x, y, z) => tone(STONE, x, y, z, seed + i), seed + i, 0.3);
   }
-  K.cyl(M, c, c, 0, 1, 9, 0x2a2420);
-  for (let k = 0; k < 4; k++) {
-    const a = (k / 4) * Math.PI + 0.4;
-    M.line(c - Math.cos(a) * 8, 2, c - Math.sin(a) * 8, c + Math.cos(a) * 8, 4, c + Math.sin(a) * 8, (x, y, z) => tone(MUD_DARK, x, y, z, seed), 2);
-  }
-  K.cyl(M, c, c, 1, 3, 6, (x, y, z) => (hash3(x, y, z, seed) > 0.5 ? 0xff6a14 : 0xc83a10), true);
-  for (let i = 0; i < 26; i++) {
-    const a = hash3(i, 1, 0, seed) * TAU;
-    const rr = hash3(i, 2, 0, seed) * 4;
-    const h = 4 + flo(hash3(i, 3, 0, seed) * 9);
-    const x = flo(c + Math.cos(a) * rr);
-    const z = flo(c + Math.sin(a) * rr);
-    for (let y = 3; y < 3 + h; y++) M.set(x, y, z, y > 3 + h * 0.6 ? 0xffd44a : y > 3 + h * 0.3 ? 0xffa022 : 0xff6a14, true);
-  }
   // Tripod and pot.
   for (let k = 0; k < 3; k++) {
     const a = (k / 3) * TAU + 0.5;
@@ -332,7 +318,9 @@ function firePit(seed) {
   }
   for (let y = 21; y < 30; y++) M.set(c, y, c, 0x2c2f36);
   K.blob(M, c, 18, c, 4.2, 3.6, 4.2, (x, y, z) => (y > 20 ? 0x3a3d44 : 0x2c2f36), seed, 0.1);
-  return K.bundle([[M, 0.0625, c, 0, c]]);
+  const pit = K.bundle([[M, 0.0625, c, 0, c]]);
+  pit.woodFireScale = 0.98;
+  return pit;
 }
 
 /** A drying rack: two A-frames and a cross pole hung with hides, fish and herb bundles. */

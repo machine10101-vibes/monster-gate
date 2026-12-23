@@ -21,7 +21,7 @@ const VOID_H = -14;
 const J = (c, x, y, z, s = 0, a = 0.06) => jitter(c, a, hash3(x, y, z, s));
 
 const NEST = { bark: 0x5a3b22, barkHi: 0x7a5432, barkLo: 0x3e2715, twig: 0x8c6a3e, mud: 0x4a3a26, leaf: 0x4f9a3a, leafHi: 0x7cc25a, feather: 0xe8f2dc, down: 0xbfe39a };
-const EGG = { shell: 0xd8f0c4, shellHi: 0xf2fbe8, spot: 0x5f9a4a, spotLo: 0x3f7a34 };
+const EGG = { shell: 0xf6e9bf, shellHi: 0xfff9dc, spot: 0x269677, spotLo: 0x125345 };
 
 /** The nest's floor plan: open ground (the path, its ledges, the summit and the entry ledge). Pure, so tests can check it. */
 export function planBudgeNest() {
@@ -84,6 +84,7 @@ function buildNestWall(seed) {
   for (let x = 0; x < L; x++) {
     for (let z = 0; z < T; z++) {
       const top = ridge(x, z);
+      const moss = vnoise(x * 0.11, z * 0.13, seed + 30);
       for (let y = 0; y < top; y++) {
         // Bands of branches woven at three slants, a block at a time.
         const slant = Math.floor(hash3(x >> 3, y >> 2, z >> 3, seed) * 3);
@@ -92,7 +93,11 @@ function buildNestWall(seed) {
         const skin = y > top - 2;
         let c = stick === 0 ? NEST.bark : stick === 1 ? NEST.barkHi : NEST.twig;
         if (!skin && hash3(x, y, z, seed + 1) > 0.6) c = NEST.mud;
-        if (skin && hash3(x >> 1, y, z >> 1, seed + 2) > 0.9) c = hash3(x, y, z, seed + 3) > 0.5 ? NEST.leaf : NEST.leafHi;
+        if (y > top - 5 && moss > 0.54) {
+          c = !skin ? 0x375728 : moss > 0.71 ? 0x89ad3e : 0x60842b;
+        } else if (skin && (z + Math.round(3 * Math.sin(x * 0.19 + seed))) % 5 === 0) {
+          c = 0xd39a47;
+        }
         if (skin && hash3(x, y, z, seed + 4) > 0.985) c = NEST.feather;
         M.set(x, y, z, J(c, x, y, z, seed, 0.07));
       }
@@ -120,24 +125,59 @@ function buildNestWall(seed) {
   return bundle([[M, 0.14, L / 2, 0, T / 2]]);
 }
 
-/** A Giant Budge Dragon egg: pale green, speckled darker, standing on its end. */
+/** A clutch egg on a shallow cup of curled straw. Keep its original height and footprint. */
 function buildEgg(seed) {
-  const M = new VoxelModel(16, 22, 16);
-  for (let y = 0; y < 22; y++) {
-    const t = (y + 0.5) / 22;
-    // Wider low down, narrower toward the top, like an egg.
-    const r = 7.4 * Math.sqrt(Math.max(0, 1 - Math.pow((t - 0.42) / 0.58, 2))) * (1 - t * 0.12);
-    for (let z = 0; z < 16; z++) {
-      for (let x = 0; x < 16; x++) {
-        const d = Math.hypot(x + 0.5 - 8, z + 0.5 - 8);
-        if (d > r) continue;
-        const spot = hash3(x >> 1, y >> 1, z >> 1, seed) > 0.8;
-        const c = spot ? (hash3(x, y, z, seed + 1) > 0.5 ? EGG.spot : EGG.spotLo) : y > 15 && hash3(x, y, z, seed + 2) > 0.6 ? EGG.shellHi : EGG.shell;
-        M.set(x, y, z, J(c, x, y, z, seed + 3, 0.04));
+  const M = new VoxelModel(52, 44, 52);
+  for (let z = 0; z < 52; z++) for (let x = 0; x < 52; x++) {
+    const d = Math.hypot(x - 25.5, z - 25.5);
+    if (d > 25) continue;
+    const a = Math.atan2(z - 25.5, x - 25.5);
+    const weave = Math.sin(4 * a + d * 1.6 + seed);
+    const h = 5 - Math.abs(d - 15) * 0.78 + weave * 1.6 + hash3(x, 0, z, seed);
+    for (let y = 0; y < h; y++) {
+      M.set(x, y, z, y < h - 2 ? NEST.bark : weave > 0.5 ? 0xffdc82 : weave > 0 ? 0xd39943 : NEST.twig);
+    }
+    if (d > 15) continue;
+    for (let y = 0; y < 44; y++) {
+      const t = (y + 0.5) / 44;
+      const r = 14.8 * Math.sqrt(4 * t * (1 - t)) * (1.13 - t * 0.29);
+      if (d > r) continue;
+      // Wrap a jagged gold seam around the shell, with jade pooling near the base.
+      const seam = 20 + 4 * Math.sin(5 * a + seed) + 2 * Math.sin(11 * a) + Math.sin(19 * a);
+      const n = vnoise((x + y * 0.45) * 0.24, (z - y * 0.6) * 0.24, seed + 11);
+      const jade = y < seam || n > 0.74;
+      const c = jade ? (n > 0.45 ? EGG.spot : EGG.spotLo) : n > 0.6 ? EGG.shellHi : EGG.shell;
+      const gap = Math.abs(y - seam);
+      M.set(x, y, z, gap < 0.8 ? 0xfff793 : gap < 2 ? 0xd58429 : c, gap < 0.8);
+    }
+  }
+  return bundle([[M, 0.05, 26, 0, 26]]);
+}
+
+/** Arching leaves and stems of alpine firebells. One mesh shared along the climb. */
+function buildFirebells() {
+  const M = new VoxelModel(24, 20, 24);
+  for (let i = 0; i < 11; i++) {
+    const a = i * 2.4;
+    for (let j = 0; j <= 10; j++) {
+      const w = Math.min(j, 10 - j, 2);
+      const y = 1 + j * (1.6 + (i % 3) * 0.22) - j * j * 0.15;
+      for (let k = -w; k <= w; k++) {
+        M.set(12 + Math.cos(a) * j - Math.sin(a) * k, y, 12 + Math.sin(a) * j + Math.cos(a) * k,
+          k === 0 ? 0xbada50 : k < 0 ? 0x216544 : 0x459547);
       }
     }
   }
-  return bundle([[M, 0.1, 8, 0, 8]]);
+  for (const [x, z, h] of [[7, 12, 14], [13, 8, 17], [16, 15, 11]]) {
+    for (let y = 0; y < h; y++) M.set(x, y, z, 0x38622b);
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      M.set(x + dx, h, z + dz, 0xffac31);
+      M.set(x + dx * 2, h + 1, z + dz * 2, 0xfa5725);
+      M.set(x + dx * 2, h, z + dz * 2, 0xd33b16);
+    }
+    M.set(x, h + 1, z, 0xffef7b);
+  }
+  return bundle([[M, 0.065, 12, 0, 12]]);
 }
 
 /** A great crag rising out of the cloud sea far off: grey rock, snow on its crown. */
@@ -208,12 +248,22 @@ export function buildBudgeNest(world) {
       if (open[i]) {
         // A worn dirt track up the middle of the path; mountain grass and mossy stone either side.
         const worn = dPathAt(x + 0.5, z + 0.5) < 1.4 + n * 0.6 && !summit[i];
-        if (worn) {
+        const radius = Math.hypot(OX + x + 0.5 - V.ring.x, OZ + z + 0.5 - V.ring.z);
+        if (summit[i] && radius < V.ring.r && radius + patch * 4 + n * 2 > V.ring.r - 1.6) {
+          tile = TILE.DIRT;
+          r = 1.26;
+          g = 1.14;
+          b = 0.78;
+        } else if (summit[i] && radius < V.ring.r && radius + patch * 4 > V.ring.r - 5) {
+          r = 1.22 + patch * 0.2;
+          g = 0.85 + n * 0.12;
+          b = 0.57;
+        } else if (worn) {
           tile = TILE.DIRT;
           pathMask[i] = 1;
-          r = 0.95;
-          g = 0.9;
-          b = 0.82;
+          r = 1.04 + patch * 0.24;
+          g = 0.94 + patch * 0.22;
+          b = 0.8 + patch * 0.14;
         } else if (patch > 0.68) {
           tile = TILE.MOSS_STONE;
           r = 0.9;
@@ -277,6 +327,7 @@ export function buildBudgeNest(world) {
   const lights = [];
   const m = world.models;
   const A = m.arctic;
+  const flowers = buildFirebells();
 
   // Torches at the bends of the path, so the way up reads from far off.
   for (const [lx, lz] of [[28, 118], [36, 118], [40, 106], [49, 94], [41, 82], [27, 73], [14, 64], [22, 52], [26, 46], [38, 46]]) {
@@ -284,6 +335,7 @@ export function buildBudgeNest(world) {
     const x = OX + lx + 0.5;
     const z = OZ + lz + 0.5;
     add(m.torch, x, sample(x, z), z, noise(lx, lz) * 6, 1.2);
+    add(flowers, x, sample(x, z), z, lx, 1.1);
     world.circle(x, z, 0.2);
     lights.push({ x, y: sample(x, z) + 2, z, color: 0xffa040 });
   }
@@ -311,7 +363,8 @@ export function buildBudgeNest(world) {
         world.circle(wx, wz, 0.5);
         rocks++;
       } else if (n > 0.5 && n < 0.56 && tufts < 160) {
-        add(m.tufts[tufts % 5], wx, sample(wx, wz), wz, n * 30, 1);
+        const blooms = !pathMask[i] && (edge || noise(x, z, 27) > 0.48);
+        add(blooms ? flowers : m.tufts[tufts % 5], wx, sample(wx, wz), wz, n * 100, blooms ? 0.65 + (tufts % 4) * 0.12 : 1);
         tufts++;
       }
     }
@@ -364,7 +417,7 @@ export function buildBudgeNest(world) {
   for (const [dx, dz, k, s] of [[-2.6, -7.2, 0, 1.25], [0.4, -8.2, 1, 1.4], [3.2, -7, 2, 1.2], [-5.4, -5.6, 1, 1.05]]) {
     const x = R.x + dx;
     const z = R.z + dz;
-    add(eggs[k], x, sample(x, z), z, dx, s);
+    add(eggs[k], x, sample(x, z), z, dx, s).name = 'budge-nest-egg';
     world.circle(x, z, 0.75 * s);
   }
   for (const [dx, dz, kind, s] of [[5.8, -2, 'ribCage', 0.6], [-6.4, 1.5, 'tusks', 0.7], [6.6, 3.8, 'tusks', 0.6], [-3.8, 5.5, 'ribCage', 0.45]]) {

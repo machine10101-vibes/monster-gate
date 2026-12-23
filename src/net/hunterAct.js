@@ -1,4 +1,5 @@
 // What a hunter is doing, as their own screen draws it, so every other screen on World 1 can draw the same.
+import { ELEMENTALS } from '../data/elementals.js';
 import { isMountKind } from '../data/mounts.js';
 //
 // The sender reads it off its own Player (captureAct) and sends it with each pose. The world server checks its
@@ -14,7 +15,7 @@ const STATE_SET = new Set(ACT_STATES);
 export const ZONE_LETTERS = ['t', 'h', 'r', 'f', 'b', 's'];
 const ZONES = new Set(ZONE_LETTERS);
 const KIND = /^[a-z0-9_-]{1,24}$/;
-const GATHER_ANIMS = new Set(['mine', 'chop', 'light', 'cook', 'net', 'cast', 'wait', 'bite', 'bury', 'smith', 'smelt']);
+const GATHER_ANIMS = new Set(['mine', 'chop', 'shear', 'light', 'cook', 'net', 'cast', 'wait', 'bite', 'catch', 'bury', 'smith', 'smelt']);
 
 const num = (v, lo, hi, d = 0) => {
   const n = Number(v);
@@ -22,7 +23,7 @@ const num = (v, lo, hi, d = 0) => {
 };
 const r2 = (v) => Math.round(v * 100) / 100;
 /** Casts that last as long as work in the hands does (Game.startWork, Game.disenchantPiece). */
-const HELD_CAST = /^(carve|fletch|string|disenchant)/;
+const HELD_CAST = /^(carve|fletch|string|spin|weave|sew|disenchant)/;
 const kind = (v) => (typeof v === 'string' && KIND.test(v) ? v : null);
 
 /**
@@ -37,6 +38,14 @@ export const BUFFS = {
   st: 'stealthT', ev: 'evasionT', sp: 'sprintT', fl: 'flurryT', cp: 'cripT', sd: 'danceT', bl: 'blurT',
 };
 const r1 = (v) => Math.round(v * 10) / 10;
+/**
+ * What an elemental's numbers may be, in the order shareElemental gives them: x, y, z, yaw, speed, stride, attack,
+ * seconds into it, attacks made, aim x y z, age, time left, buff left. [lowest, highest, whole number].
+ */
+const EL_RANGE = [
+  [-4000, 4000], [-200, 400], [-4000, 4000], [-Math.PI * 8, Math.PI * 8], [0, 30], [0, Math.PI * 2], [-1, 3, 1],
+  [0, 5], [0, 65535, 1], [-4000, 4000], [-200, 400], [-4000, 4000], [0, 99], [0, 120], [0, 20],
+];
 
 /** The act of the local hunter, from its Player. `extra` carries what lives outside the Player (the fishing line). */
 export function captureAct(p, extra = {}) {
@@ -52,6 +61,8 @@ export function captureAct(p, extra = {}) {
   if (p.state === 'gather' && p.gAnim && GATHER_ANIMS.has(p.gAnim.name)) {
     a.g = [p.gAnim.name, r2(p.gAnim.u || 0), r2(p.gAnim.dip || 0)];
     a.gr = p.gatherReady ? 1 : 0;
+    // The fish being landed (src/systems/catchHaul.js).
+    if (p.gAnim.name === 'catch' && p.gAnim.fish) a.fi = p.gAnim.fish;
   }
   if (p.sipping) {
     a.sip = 1;
@@ -87,6 +98,8 @@ export function captureAct(p, extra = {}) {
   if (extra.pet) a.pe = [extra.pet[0], ...extra.pet.slice(1, 7).map(r2), extra.pet[7] ? 1 : 0, extra.pet[8] | 0, extra.pet[9] | 0];
   // ...and where its legs are in their stride, so every screen steps it alike.
   if (a.pe && Number.isFinite(extra.pet[10])) a.pe.push(r2(extra.pet[10]));
+  // Their elemental, the same way (src/systems/elementals.js shareElemental).
+  if (extra.elemental) a.el = [extra.elemental[0], ...extra.elemental.slice(1).map(r2)];
   // The ground zones the hunter has down (src/systems/skillcast.js shareZones): [kind, x, z, seconds left, radius].
   if (extra.zones?.length) a.zn = extra.zones.slice(0, 4).map(([k, x, z, t, r]) => [k, r2(x), r2(z), r1(t), r1(r)]);
   // The storage crate this hunter has open: its lid stands open on every screen nearby.
@@ -110,6 +123,7 @@ export function cleanAct(raw) {
   if (Array.isArray(raw.g) && GATHER_ANIMS.has(raw.g[0])) {
     a.g = [raw.g[0], num(raw.g[1], 0, 1), num(raw.g[2], -1, 1)];
     a.gr = raw.gr ? 1 : 0;
+    if (raw.g[0] === 'catch' && kind(raw.fi)) a.fi = raw.fi;
   }
   if (raw.sip) {
     a.sip = 1;
@@ -144,6 +158,9 @@ export function cleanAct(raw) {
       num(e[5], 0, 30), num(e[6], 0, 1), e[7] ? 1 : 0, Math.round(num(e[8], 0, 1e6)), Math.round(num(e[9], 0, 1e6))];
     if (e.length === 11) a.pe.push(num(e[10], 0, Math.PI * 2));
   }
+  if (Array.isArray(raw.el) && raw.el.length === EL_RANGE.length + 1 && Object.prototype.hasOwnProperty.call(ELEMENTALS, raw.el[0])) {
+    a.el = [raw.el[0], ...EL_RANGE.map(([lo, hi, whole], i) => (whole ? Math.round(num(raw.el[i + 1], lo, hi)) : num(raw.el[i + 1], lo, hi)))];
+  }
   if (Array.isArray(raw.zn)) {
     const zn = raw.zn.slice(0, 4).filter((e) => Array.isArray(e) && e.length === 5 && ZONES.has(e[0]))
       .map((e) => [e[0], num(e[1], -4000, 4000), num(e[2], -4000, 4000), num(e[3], 0, 20), num(e[4], 0.5, 10, 3)]);
@@ -176,11 +193,27 @@ export function blendAct(a, b, u) {
       pick.pe.push((a.pe[10] + run * u) % TAU);
     }
   }
+  // So does the elemental: where it is and how far through its blow, while it is the same blow.
+  if (a.el && b.el && a.el[0] === b.el[0] && Math.hypot(b.el[1] - a.el[1], b.el[3] - a.el[3]) < WARP_JUMP) {
+    const el = [...(u < 0.5 ? a.el : b.el)];
+    for (const i of [1, 2, 3, 5]) el[i] = a.el[i] + (b.el[i] - a.el[i]) * u;
+    const TAU = Math.PI * 2;
+    let dy = (b.el[4] - a.el[4]) % TAU;
+    if (dy > Math.PI) dy -= TAU;
+    if (dy < -Math.PI) dy += TAU;
+    el[4] = a.el[4] + dy * u;
+    el[6] = (a.el[6] + ((((b.el[6] - a.el[6]) % TAU) + TAU) % TAU) * u) % TAU;
+    if (a.el[9] === b.el[9] && a.el[7] === b.el[7]) for (const i of [8, 10, 11, 12]) el[i] = a.el[i] + (b.el[i] - a.el[i]) * u;
+    pick = { ...pick, el };
+  }
   if (!(a.g && b.g && a.g[0] === b.g[0] && a.s === b.s)) return pick;
   let gu = b.g[1];
   // A looping stroke (chop, mine) runs 0..1 and starts again: never run it backwards across the wrap.
   if (gu < a.g[1] - 0.5) gu += 1;
-  const v = (a.g[1] + (gu - a.g[1]) * u) % 1;
+  const at = a.g[1] + (gu - a.g[1]) * u;
+  const v = at % 1;
+  // Which side a chop comes from changes with the stroke, never part way through one.
+  if (a.g[0] === 'chop') return { ...pick, g: [pick.g[0], v, gu >= 1 && at < 1 ? a.g[2] : b.g[2]] };
   return { ...pick, g: [pick.g[0], v, a.g[2] + (b.g[2] - a.g[2]) * u] };
 }
 
@@ -227,6 +260,8 @@ export function applyAct(p, act, hooks = {}) {
   p.torchOn = !!act.tc;
   if (act.g) {
     p.gAnim = { name: act.g[0], u: act.g[1], dip: act.g[2] };
+    if (act.fi) p.gAnim.fish = act.fi;
+    if (act.fl) p.gAnim.at = act.fl;
     p.gatherReady = !!act.gr;
   } else if (p.state !== 'gather') {
     p.gAnim = null;

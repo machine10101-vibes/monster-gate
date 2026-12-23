@@ -785,3 +785,89 @@ img.mg-gatepass-paylogo { background:#fff; padding:2px; box-sizing:border-box; }
    so the panel only explains the exact amount and offers the transaction id. */
 .mg-gatepass-dash.mg-gatepass-dash-phone .mg-gatepass-dashrow,
 .mg-gatepass-dash.mg-gatepass-dash-phone .mg-gatepass-dashopen { display: none; }
+
+/* The pay window on a phone (Gate Pass, character slot, mount): readable text, thumb-sized buttons, the token picked
+   before the amount, and the buy button held at the bottom edge. In landscape the offer and its codes sit on the
+   left and the payment on the right. */
+@media (max-width: 600px), (max-height: 520px) {
+  .mg-gatepass-overlay {
+    padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  }
+  .mg-gatepass-card { box-sizing: border-box; max-height: 100%; padding: 12px 13px 0; overscroll-behavior: contain; }
+  .mg-gatepass-head { min-height: 36px; padding-right: 48px; }
+  .mg-gatepass-mark { flex-basis: 34px; width: 34px; height: 34px; }
+  .mg-gatepass-kicker { font-size: 10px; letter-spacing: 1.2px; }
+  .mg-gatepass-close { top: 6px; right: 6px; width: 44px; height: 44px; }
+  .mg-gatepass-title { margin-top: 6px; }
+  .mg-gatepass-lede { font-size: 12px; }
+  .mg-gatepass-code-panel { margin: 6px 0 !important; }
+  .mg-gatepass-refer-panel { margin-top: 0 !important; }
+  .mg-gatepass-code-toggle { min-height: 40px; padding: 4px 12px; font-size: 11px !important; letter-spacing: .2px !important; }
+  .mg-gatepass-code-input { min-height: 40px; padding: 6px 9px; font-size: 16px; } /* 16px: a smaller field makes iOS zoom the page */
+  .mg-gatepass-redeem { min-height: 40px; font-size: 12px; }
+  .mg-gatepass-code-body .mg-gatepass-code-row, .mg-gatepass-dashtx { flex-direction: row; }
+  .mg-gatepass-code-body .mg-gatepass-redeem, .mg-gatepass-dashtx .mg-gatepass-redeem { width: auto; }
+  /* A pass code is 22 characters: its field takes the whole width, with the button under it. */
+  .mg-gatepass-code-panel:not(.mg-gatepass-refer-panel) .mg-gatepass-code-row { flex-direction: column; }
+  .mg-gatepass-code-feedback { font-size: 11px; }
+
+  .mg-gatepass-payment-panel { gap: 6px; padding-top: 2px; }
+  .mg-gatepass-payment-panel > .mg-gatepass-pricegrid, .mg-gatepass-payment-panel > .mg-gatepass-paywith { order: -1; }
+  .mg-gatepass-plan { padding: 8px; gap: 3px; }
+  .mg-gatepass-plan-title { font-size: 12px; }
+  .mg-gatepass-plan-rate { font-size: 13px; }
+  .mg-gatepass-plan-total { font-size: 11px; }
+  .mg-gatepass-paywith { margin: 0; padding: 0; border: 0; display: flex !important; align-items: center; gap: 8px; }
+  .mg-gatepass-paywith > .mg-gatepass-sectionlabel { flex: none; height: auto; margin: 0 !important; font-size: 11px !important; }
+  .mg-gatepass-paywith-row { flex: 1; flex-wrap: nowrap; justify-content: flex-start; gap: 5px !important; }
+  .mg-gatepass-paywith-row > .mg-gatepass-paychip { flex: 0 1 76px; flex-direction: row; justify-content: center; gap: 4px !important; min-height: 42px; margin: 0; padding: 4px !important; }
+  .mg-gatepass-paychip .mg-gatepass-paylogo { width: 22px !important; height: 22px !important; margin: 0; }
+  .mg-gatepass-paychip-label { font-size: 11px; letter-spacing: 0; }
+  .mg-gatepass-sectionlabel { font-size: 11px; letter-spacing: .3px; }
+  .mg-gatepass-tokenline { gap: 0 10px; }
+  .mg-gatepass-tokenline span { font-size: 11px; text-align: left; }
+  .mg-gatepass-klv.lg { width: 26px; height: 26px; }
+  .mg-gatepass-amountrow { padding: 0; }
+  .mg-gatepass-amount { font-size: 18px; }
+  .mg-gatepass-watchtitle { font-size: 12px; }
+  .mg-gatepass-watchtext { font-size: 11px; line-height: 1.3; }
+  .mg-gatepass-dash { margin: 0; padding: 7px 10px 0; }
+  .mg-gatepass-dashsteps { gap: 2px; }
+  .mg-gatepass-dashtx { padding-bottom: 8px; }
+  .mg-gatepass-dashhow { font-size: 12px; line-height: 1.35; }
+  .mg-gatepass-dashtxtoggle { min-height: 36px; font-size: 12px; }
+  .mg-gatepass-dashcopy { min-height: 36px; font-size: 11px; }
+  .mg-gatepass-payment-panel > .mg-gatepass-actions { position: sticky; bottom: 0; z-index: 1; order: 2; margin: 0 -13px; padding: 6px 13px; background: #141724; }
+  .mg-gatepass-pay, .mg-gatepass-check, .mg-gatepass-refresh { min-height: 44px; padding: 5px 8px; font-size: 12px; line-height: 1.15; white-space: normal; }
+  .mg-gatepass-check { max-width: 112px; }
+  .mg-gatepass-refresh { max-width: 72px; }
+  .mg-gatepass-payment-panel > .mg-gatepass-footnote { order: 2; padding-bottom: 10px; font-size: 10px; }
+}
+@media (max-height: 520px) {
+  .mg-gatepass-card {
+    display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); grid-template-rows: repeat(5, auto) 1fr; column-gap: 16px;
+    width: min(100%, 860px); padding: 10px 14px 0;
+  }
+  .mg-gatepass-card > * { grid-column: 1; }
+  .mg-gatepass-head { padding-right: 0; }
+  .mg-gatepass-title { font-size: 21px; }
+  .mg-gatepass-code-panel { align-self: start; }
+  .mg-gatepass-code-panel .mg-gatepass-code-input { padding-inline: 6px; letter-spacing: -.8px; }
+  .mg-gatepass-code-panel:not(.mg-gatepass-refer-panel) { margin-top: 10px !important; }
+  .mg-gatepass-card > .mg-gatepass-payment-panel { grid-column: 2; grid-row: 1 / -1; align-content: start; align-items: start; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 12px; }
+  .mg-gatepass-pricegrid { margin-right: 40px; }
+  .mg-gatepass-pricegrid.single { justify-content: start; }
+  .mg-gatepass-plan { padding: 6px 8px; gap: 1px; }
+  .mg-gatepass-payment-panel > .mg-gatepass-tokenline { grid-column: 1 !important; grid-row: 3 / span 2; }
+  .mg-gatepass-payment-panel > .mg-gatepass-tokenline + .mg-gatepass-sectionlabel { grid-column: 2 !important; grid-row: 3; margin: 0; letter-spacing: 0; text-transform: none; white-space: nowrap; }
+  .mg-gatepass-payment-panel > .mg-gatepass-amountrow { grid-column: 2 !important; grid-row: 4; }
+  .mg-gatepass-payment-panel > .mg-gatepass-pricegrid { grid-row: 1; }
+  .mg-gatepass-payment-panel > .mg-gatepass-paywith { grid-row: 2; }
+  .mg-gatepass-amount { font-size: clamp(14px, 2.05vw, 17px); white-space: nowrap; }
+  .mg-gatepass-payment-panel > .mg-gatepass-actions { margin: 0; padding-inline: 0; }
+}
+@media (max-width: 375px) {
+  .mg-gatepass-paywith-row { gap: 4px !important; }
+  .mg-gatepass-paywith-row > .mg-gatepass-paychip { gap: 3px !important; padding: 2px !important; }
+  .mg-gatepass-paychip .mg-gatepass-paylogo { width: 18px !important; height: 18px !important; }
+}

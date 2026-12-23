@@ -16,7 +16,7 @@ const PARTS = ['briarbark', 'blackthorn', 'queenwing', 'crimsonbloom', 'heartsap
 const SETS = ['velthraset', 'velthraleather', 'velthracloth'];
 const RARE = ['velthrascythe', 'velthrabloom'];
 const velth = GEAR.filter((g) => g.monster === 'velthra');
-const forged = velth.filter((g) => !RARE.includes(g.id));
+const forged = velth.filter((g) => !g.found);
 const glow = (m) => { let n = 0; for (let i = 0; i < m.data.length; i++) if (m.data[i] & (1 << 25)) n++; return n; };
 
 test('Velthra and the Thornlings drop parts with models', () => {
@@ -60,7 +60,7 @@ test('a full weapon rack and three armour sets are forged from those parts and t
 });
 
 // Skyrend, Quagmaw and Grimthresh (round 2) are forged a tier above Velthra; their own gear tests rank them over her.
-const ABOVE = new Set(['skyrend', 'quagmaw', 'grimthresh']);
+const ABOVE = new Set(['skyrend', 'quagmaw', 'grimthresh', 'cyclopsking', 'magmalord']);
 test('Velthra gear outranks Varkarn gear, the strongest below her', () => {
   for (const g of forged.filter((x) => x.type === 'weapon')) {
     const rivals = GEAR.filter((x) => x.type === 'weapon' && !x.legend && x.wtype === g.wtype && x.monster !== 'velthra' && !ABOVE.has(x.monster) && !x.found && Object.keys(x.recipe || {}).length);

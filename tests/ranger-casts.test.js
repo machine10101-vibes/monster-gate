@@ -109,8 +109,9 @@ test('the player lets a keyed bow skill work the bow rig', () => {
   const player = src('src/entities/player.js');
   assert.match(player, /const shot = cast && cast\.aim !== undefined && \(fam === 'bow' \|\| fam === 'crossbow'\)/);
   assert.match(player, /this\.placeDrawHand\(bowK, bowStep, drawW\)/);
-  assert.match(player, /this\.updateBowRig\(shot \|\| \(ranged \? k : null\), bowStep, drawW\)/);
-  assert.match(player, /this\.castAnim === 'disengage'/, 'the backward spring plays its own animation in the air');
+  assert.match(player, /this\.updateBowRig\(shot \|\| \(ranged \? k : null\), bowStep, drawW \* .*, dt\)/);
+  assert.match(player, /if \(inAir && !castKeys\?\.land\)/, 'the backward spring plays its own animation in the air');
+  for (const p of [SKILL_POSES.disengage, SKILL_POSES.disengage.crossbow]) assert.ok(p.land > 0.4 && p.land < 0.6, 'and is flown from take-off to landing');
 });
 
 test('an arrow starts at the arrow rest or the crossbow nose and flies down the aim', async () => {

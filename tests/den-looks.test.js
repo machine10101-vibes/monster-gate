@@ -1,0 +1,158 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { test } from 'node:test';
+import * as THREE from 'three';
+import { buildVarkarnDen } from '../src/world/varkarnDen.js';
+import { buildTitanFold } from '../src/world/titanFold.js';
+import { buildEmberdeep } from '../src/world/emberdeep.js';
+import { buildCasDen } from '../src/world/casindoraDens.js';
+
+/**
+ * The rebuilt instances (the Ironhide Hollow, the Titan's Fold, the Emberdeep) are dressed the first time a hunter goes
+ * in. Whatever is set out in them, a hunter must be able to walk to everything there is to fight, the guards must have
+ * room to stand, and every screen must be shown the same den.
+ */
+
+const ctx = new Proxy({}, {
+  get: (t, k) => (k === 'createImageData' ? (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) : t[k] ?? (() => ({ addColorStop() {} }))),
+  set: (t, k, v) => { t[k] = v; return true; },
+});
+globalThis.document ??= { createElement: () => ({ width: 1, height: 1, getContext: () => ctx }) };
+
+/** Just enough world for a den to be built and gone into: it keeps every collider set out. */
+function enter(build) {
+  const mat = new THREE.MeshBasicMaterial();
+  const colliders = [];
+  const world = { group: new THREE.Group(), mats: { terrain: mat, glow: mat, window: mat, solid: mat }, models: {}, circle(x, z, r) { colliders.push({ x, z, r }); } };
+  const den = build(world, buildCasDen);
+  const before = den.group.children.length;
+  den.prepare();
+  return { den, colliders, before };
+}
+
+/** What a den draws and what it stops a hunter at, as one number: where every mesh and every copy of it stands, and its shape. */
+function mark({ den, colliders }) {
+  const sum = createHash('sha1');
+  const put = (list) => sum.update(Float32Array.from(list, (v) => Math.round(v * 1000) / 1000));
+  den.group.updateMatrixWorld(true);
+  den.group.traverse((o) => {
+    if (!o.geometry) return;
+    put(o.matrixWorld.elements);
+    for (const a of Object.values(o.geometry.attributes)) put(a.array);
+    if (o.isInstancedMesh) put(o.instanceMatrix.array);
+  });
+  put(colliders.flatMap((c) => [c.x, c.z, c.r]));
+  put(den.lights.flatMap((l) => [l.x, l.y, l.z, l.color]));
+  return sum.digest('hex');
+}
+
+const HUNTER = 0.35;
+/** Every half metre of floor a hunter can get to on foot from where they arrive, colliders and all. */
+function walk({ den, colliders }) {
+  const near = new Map();
+  for (const c of colliders) {
+    for (let x = Math.floor(c.x - c.r - 1); x <= c.x + c.r + 1; x++) for (let z = Math.floor(c.z - c.r - 1); z <= c.z + c.r + 1; z++) {
+      const k = `${x},${z}`;
+      if (!near.has(k)) near.set(k, []);
+      near.get(k).push(c);
+    }
+  }
+  const free = (x, z) => den.walkable(x, z) && !(near.get(`${Math.floor(x)},${Math.floor(z)}`) || []).some((c) => Math.hypot(x - c.x, z - c.z) < c.r + HUNTER);
+  const seen = new Set();
+  const queue = [];
+  const step = (i, j) => {
+    const k = `${i},${j}`;
+    if (seen.has(k) || !free(i / 2, j / 2)) return;
+    seen.add(k);
+    queue.push([i, j]);
+  };
+  step(Math.round(den.spawn.x * 2), Math.round(den.spawn.z * 2));
+  for (let n = 0; n < queue.length; n++) {
+    const [i, j] = queue[n];
+    step(i + 1, j);
+    step(i - 1, j);
+    step(i, j + 1);
+    step(i, j - 1);
+  }
+  let floor = 0;
+  for (let j = den.origin.z * 2; j < (den.origin.z + den.d) * 2; j++) for (let i = den.origin.x * 2; i < (den.origin.x + den.w) * 2; i++) if (free(i / 2, j / 2)) floor += 1;
+  return { floor, reached: seen.size, at: (x, z) => [-1, 0, 1].some((a) => [-1, 0, 1].some((b) => seen.has(`${Math.round(x * 2) + a},${Math.round(z * 2) + b}`))) };
+}
+
+for (const [name, build] of [['the Ironhide Hollow', buildVarkarnDen], ["the Titan's Fold", buildTitanFold], ['the Emberdeep', buildEmberdeep]]) {
+  const first = enter(build);
+  const { den, colliders } = first;
+
+  test(`${name} is dressed when a hunter goes in, and not before`, () => {
+    assert.ok(first.before < 20, `${first.before} pieces stand before anyone has been in`);
+    assert.ok(den.group.children.length > 60, `${den.group.children.length} pieces once a hunter goes in`);
+    const drawn = [];
+    den.group.traverse((o) => drawn.push(o.name));
+    assert.ok(drawn.includes(`${den.kind}-skin`), 'its stone has its markings');
+    assert.ok(drawn.some((n) => n.startsWith(`${den.kind}-prop-`)), 'and its props are set out');
+  });
+
+  test(`${name}: every guard, the boss and the way out can be walked to past all that stands in it`, () => {
+    const on = walk(first);
+    assert.ok(on.reached > on.floor * 0.98, `${on.reached} of ${on.floor} spots can be reached`);
+    for (const p of den.posts) {
+      assert.ok(on.at(p.x, p.z), `${p.type} at ${p.x},${p.z} can be reached`);
+      const gap = Math.min(...colliders.map((c) => Math.hypot(c.x - p.x, c.z - p.z) - c.r));
+      assert.ok(gap > 0.6, `${p.type} at ${p.x},${p.z} has room to stand: ${gap.toFixed(2)} m`);
+    }
+    assert.ok(on.at(den.nest.x, den.nest.z), 'the boss');
+    assert.ok(on.at(den.gateX, den.exitZ - 1.2), 'the gate');
+  });
+
+  test(`${name} is the same on every screen`, () => {
+    assert.equal(mark(first), mark(enter(build)));
+  });
+
+  if (!den.wards) continue;
+  test(`${name}: each ward stands shut across its way, opens clear of it, and no post of it blocks the middle`, () => {
+    assert.equal(den.wards.length, 3);
+    for (const w of den.wards) {
+      assert.ok(w.shut, 'shut until its crew is down');
+      assert.ok(!colliders.some((c) => Math.hypot(c.x - w.x, c.z - w.z) < c.r + 1.6), 'the way through is clear');
+      const stone = w.frame.getObjectByName('titanfold-rolled-stone');
+      const fire = w.frame.getObjectByName('emberdeep-curtain');
+      w.set(1, 0);
+      if (stone) assert.ok(Math.abs(stone.position.x) < 0.01);
+      if (fire) assert.ok(fire.visible);
+      w.set(0, 0);
+      // Rolled into the wall, its near edge past the last place a hunter can walk.
+      if (stone) assert.ok(stone.position.x > w.half, `rolled ${stone.position.x.toFixed(1)} m aside`);
+      if (fire) assert.ok(!fire.visible, 'and the fire is out');
+      w.set(1, 0);
+      assert.ok(stone || fire);
+    }
+  });
+}
+
+test('what the giant dens leave out of the drawing is always past the end of the fog, however far back the camera stands', () => {
+  for (const build of [buildTitanFold, buildEmberdeep]) {
+    const { den } = enter(build);
+    const camera = new THREE.PerspectiveCamera(38, 16 / 9, 0.3, 240);
+    let left = 0;
+    // From the gate, looking down the den: over the shoulder, and at the free camera's full reach. Then turned about.
+    for (const [back, up, turn] of [[3, 2, 0], [11, 14, 0], [38, 12, 0], [11, 14, 2.2]]) {
+      const at = new THREE.Vector3(den.spawn.x, den.heightAt(den.spawn.x, den.spawn.z), den.spawn.z);
+      camera.position.set(at.x + Math.sin(turn) * back, at.y + up, at.z + Math.cos(turn) * back);
+      camera.lookAt(at.x, at.y + 1.5, at.z);
+      const sky = {};
+      den.update(0.016, at, { camera, sky });
+      const ahead = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+      const place = new THREE.Matrix4();
+      const spot = new THREE.Vector3();
+      den.group.traverse((o) => {
+        if (!o.isInstancedMesh || !/-prop-/.test(o.name) || o.visible) return;
+        left++;
+        for (let k = 0; k < o.count; k++) {
+          o.getMatrixAt(k, place);
+          assert.ok(spot.setFromMatrixPosition(place).sub(camera.position).dot(ahead) > sky.denMood.far, `${den.name}: ${o.name} is within the fog`);
+        }
+      });
+    }
+    assert.ok(left > 0, `${den.name}: nothing is left out from the gate`);
+  }
+});

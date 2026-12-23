@@ -175,7 +175,7 @@ export const ROADS = [
     id: 'highland',
     name: 'The Highland Road',
     half: 2.6,
-    pts: [[8.05, 4.5], [8.5, 4.46], [9.0, 4.44], [9.5, 4.46], [10.0, 4.48], [10.6, 4.52], [11.2, 4.56], [11.8, 4.52], [12.4, 4.48], [13.0, 4.36], [13.6, 4.12], [14.1, 3.84], [14.55, 3.56], [15.0, 3.36], [15.56, 3.2], [16.0, 2.86], [16.1, 2.56]],
+    pts: [[8.05, 4.5], [8.5, 4.46], [9.0, 4.44], [9.5, 4.46], [10.0, 4.48], [10.6, 4.52], [11.2, 4.56], [11.8, 4.52], [12.4, 4.48], [13.0, 4.36], [13.6, 4.12], [14.1, 3.84], [14.55, 3.56], [15.0, 3.36], [15.56, 3.2], [16.0, 2.86], [16.1, 2.56], [16.1, 2.47]],
   },
   {
     id: 'east-way',
@@ -227,8 +227,21 @@ export const ROADS = [
     id: 'coast-east',
     name: 'The Gull Road',
     half: 2.4,
-    pts: [[14.55, 3.56], [15.1, 3.62], [15.7, 3.56], [16.2, 3.6], [16.7, 3.7], [17.2, 3.78], [17.6, 3.86]],
+    pts: [[14.55, 3.56], [15.1, 3.62], [15.7, 3.56], [16.2, 3.6], [16.7, 3.7], [17.2, 3.78], [17.6, 3.86], [17.72, 3.86]],
   },
+  // Foot trails: narrow trodden paths to the camps, the quarry and the Monster Gates that no made road reaches.
+  { id: 'ashfang-trail', name: 'The Ashfang Trail', half: 1.5, trail: true, pts: [[5.98, 2.74], [5.7, 2.76], [5.44, 2.7], [5.36, 2.5], [5.44, 2.32], [5.55, 2.2]] },
+  { id: 'emberjaw-trail', name: 'The Emberjaw Trail', half: 1.5, trail: true, pts: [[6.17, 3.15], [6.46, 3.0], [6.78, 2.8], [7.0, 2.58], [7.06, 2.5]] },
+  { id: 'cindereye-trail', name: 'The Cindereye Trail', half: 1.5, trail: true, pts: [[7.12, 2.4], [7.2, 2.22], [7.27, 2.06], [7.3, 1.96]] },
+  { id: 'frostgaze-trail', name: 'The Frostgaze Trail', half: 1.5, trail: true, pts: [[15.24, 3.04], [15.2, 2.82], [15.14, 2.62], [15.13, 2.44]] },
+  { id: 'oneye-trail', name: 'The Oneye Trail', half: 1.5, trail: true, pts: [[15.9, 6.46], [15.84, 6.35], [15.8, 6.24]] },
+  { id: 'sandtusk-trail', name: 'The Sandtusk Trail', half: 1.5, trail: true, pts: [[15.4, 6.66], [15.4, 6.8]] },
+  { id: 'sunwell-path', name: 'Sunwell Path', half: 1.5, trail: true, pts: [[14.29, 6.94], [14.2, 7.03]] },
+  { id: 'quarry-track', name: 'The Quarry Track', half: 1.8, trail: true, pts: [[8.14, 3.78], [8.36, 3.8], [8.6, 3.76], [8.79, 3.73]] },
+  { id: 'briarheart-path', name: 'Briarheart Path', half: 1.5, trail: true, pts: [[5.7, 4.6], [5.66, 4.48], [5.62, 4.37]] },
+  { id: 'wreckers-path', name: 'Wreckers Path', half: 1.5, trail: true, pts: [[17.88, 3.9], [18.02, 3.95], [18.12, 4.06], [18.23, 4.1]] },
+  { id: 'tithe-lane', name: 'Tithe Barn Lane', half: 1.5, trail: true, pts: [[16.2, 3.6], [16.3, 3.9], [16.42, 4.2], [16.42, 4.45], [16.4, 4.63]] },
+  { id: 'thunderhold-climb', name: 'The Thunderhold Climb', half: 1.5, trail: true, grade: 0.22, pts: [[12.1, 4.5], [12.14, 4.22], [12.3, 4.02], [12.17, 3.84], [12.34, 3.68], [12.24, 3.52], [12.4, 3.42], [12.46, 3.31]] },
 ];
 
 /** Names for every part of the continent the HUD can show, nearest first. [name, u, v, radius in tiles]. */

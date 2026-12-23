@@ -1,7 +1,7 @@
 import { mountTrainer } from './trainer.js';
 import { mountRidingStable } from './ridingStable.js';
 import { mountMapDetail } from './mapDetail.js';
-import { SKILL_SLOTS, slotFallback, slotLabel } from '../data/skillSlots.js';
+import { SKILL_SLOTS, slotFallback, slotLabel, usesFury } from '../data/skillSlots.js';
 import { paintHunterPortrait, paintMonsterPortrait } from './hunterPortrait.js';
 import { MATERIALS } from '../data/catalog.js';
 import { iconCanvas, iconURL, uiIconURL } from './icons.js';
@@ -24,11 +24,13 @@ import { flushThumbs, renderThumb, renderThumbNow } from './catalog.js';
 import { mountSpellbook } from './spellbook.js';
 import { mountPvp } from './pvp.js';
 import { mountPet } from './pet.js';
+import { paintSkillArt } from './skillIcons.js';
 import { mountPortalList, mountTeleport } from './teleport.js';
 import { mountCarve, mountSmithy } from './smithy.js';
 import { mountFletching } from './fletching.js';
 import { mountCooking } from './cooking.js';
 import { mountEnchanting, mountEnchantTrainer } from './enchanting.js';
+import { mountWeaveTrainer, mountWeaving } from './weaving.js';
 import { mountForge } from './forge.js';
 import { mountInspect } from './inspect.js';
 import { mountTrade } from './trade.js';
@@ -155,6 +157,12 @@ function caveMapLabels(cave) {
       ...(cave.rooms || []).filter((r) => r.r > 8).map((r) => ({ name: r.name, x: r.x, z: r.z })),
     ];
   }
+  if (cave.kind === 'titanfold' || cave.kind === 'emberdeep') {
+    return [
+      { name: cave.kind === 'titanfold' ? 'Urgoth, the Cyclops King' : 'Kharzul, the Magma Lord', x: cave.nest.x, z: cave.nest.z - 3 },
+      ...(cave.rooms || []).filter((r) => r.r > 12).map((r) => ({ name: r.name, x: r.x, z: r.z })),
+    ];
+  }
   if (cave.kind === 'sunlesscourt') {
     return [
       { name: 'Prince Noctyr, the Dark Prince', x: cave.nest.x, z: cave.nest.z - 3 },
@@ -181,7 +189,8 @@ function caveMapLabels(cave) {
   }
   return [
     { name: "Dragon's Nest", x: cave.nest.x, z: cave.nest.z - 3 },
-    { name: 'Darksycle Den', x: cave.origin.x + cave.w / 2, z: cave.origin.z + cave.d * 0.62, city: true },
+    ...(cave.rooms || []).map((r) => ({ name: r.name, x: r.x, z: r.z })),
+    { name: 'Darksycle Den', x: cave.origin.x + cave.w / 2, z: cave.origin.z + cave.d * 0.91, city: true },
   ];
 }
 
@@ -451,10 +460,15 @@ export class HUD {
       this.el.hunterName.textContent = name;
       paintHunterPortrait(this.el.hunterPortrait, name, player.lookOpts || {}, player.armorWorn, kit);
     }
+    // Fury is the third meter, for Warriors only: no other class builds or spends it (Rangers and Rogues pay
+    // with stamina, shown above the hotbar; Mages and Paladins with Spirit), so their frame has two meters.
+    const fury = frame.querySelector('.fury');
+    const showFury = usesFury(kit);
+    if (fury && fury.hidden === showFury) fury.hidden = !showFury;
     for (const [kind, value, max] of [
       ['health', player.hp, player.maxHp],
       ['spirit', player.mana, player.maxMana],
-      ['fury', player.fury, 100],
+      ...(showFury ? [['fury', player.fury, 100]] : []),
     ]) {
       const meter = frame.querySelector('.' + kind);
       const current = Math.max(0, Math.round(value));
@@ -484,7 +498,7 @@ export class HUD {
         const btn = e.target.closest('[data-pet]');
         if (!btn) return;
         const what = btn.dataset.pet;
-        if (what === 'skill') game.petCommand?.('skill');
+        if (what === 'skill') game.petCommand?.('skill', Number(btn.dataset.n) || 1);
         else game.petCommand?.(what);
         game.audio?.select?.();
       });
@@ -493,10 +507,11 @@ export class HUD {
     const show = !!pet;
     if (bar.hidden === show) bar.hidden = !show;
     if (!show) return;
+    if (this.petShown !== pet.kind) this.dressPetBar(bar, pet);
     for (const b of this.petBtns) {
       const what = b.dataset.pet;
       if (what === 'skill') {
-        const cd = pet.skillCd;
+        const cd = pet.skills ? pet.skills[(Number(b.dataset.n) || 1) - 1].cd : pet.skillCd;
         b.classList.toggle('cooling', cd > 0);
         const label = cd > 0 ? String(Math.ceil(cd)) : '';
         const em = b.querySelector('em');
@@ -504,6 +519,45 @@ export class HUD {
       } else b.classList.toggle('on', pet.mode === what);
       b.setAttribute('aria-pressed', what !== 'skill' && pet.mode === what ? 'true' : 'false');
     }
+    // An elemental is only here for a while: how much of it is left.
+    if (pet.lifeMax) {
+      const w = `${Math.round(Math.max(0, Math.min(1, pet.life / pet.lifeMax)) * 100)}%`;
+      const fill = bar.querySelector('.pet-time i');
+      if (fill && fill.style.width !== w) fill.style.width = w;
+    }
+  }
+
+  /** The companion bar made up for whoever is out: a Ranger's pet and its one skill, or a Mage's elemental and its three. */
+  dressPetBar(bar, pet) {
+    this.petShown = pet.kind;
+    bar.classList.toggle('elemental', !!pet.elemental);
+    bar.style.setProperty('--el', pet.color || '#edc874');
+    const name = bar.querySelector('.pet-name');
+    if (name) name.textContent = pet.petName;
+    const time = bar.querySelector('.pet-time');
+    const own = bar.querySelector('[data-pet="skill"]:not([data-n])');
+    for (const b of bar.querySelectorAll('.pet-btn[data-n]')) b.remove();
+    if (own) own.hidden = !!pet.skills;
+    if (own && !pet.skills) {
+      own.querySelector('b').textContent = pet.skillName;
+      own.title = `${pet.skillName}: your pet leaps on its foe and stuns it`;
+    }
+    (pet.skills || []).forEach((s, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'pet-btn pet-skill pet-power';
+      b.dataset.pet = 'skill';
+      b.dataset.n = String(i + 1);
+      b.title = `${s.name}: ${s.desc}`;
+      b.setAttribute('aria-label', s.name);
+      const canvas = document.createElement('canvas');
+      paintSkillArt(canvas, { id: s.id, pathId: pet.path });
+      const label = document.createElement('b');
+      label.textContent = s.name;
+      b.append(canvas, label, document.createElement('em'));
+      bar.insertBefore(b, time);
+    });
+    this.petBtns = [...bar.querySelectorAll('[data-pet]')].filter((b) => !b.hidden);
   }
 
   setStamina(v, max) {
@@ -895,7 +949,7 @@ export class HUD {
     this.el.panel.classList.toggle('map-open', name === 'map');
     this.el.panel.classList.toggle('labels-off', name === 'map' && !this.mapLabels);
     const card = this.el.panel.querySelector('.panel-card');
-    const wide = name === 'catalog' || name === 'forge' || name === 'skills' || name === 'gear' || name === 'pvp' || name === 'pet' || name === 'bag' || name === 'spellbook' || name === 'stats' || name === 'market' || name === 'world' || name === 'map' || name === 'storage' || name === 'smithy' || name === 'carve' || name === 'fletching' || name === 'cooking' || name === 'quest' || name === 'exchange' || name === 'inspect' || name === 'trade' || name === 'trainer' || name === 'ridingStable' || name === 'enchanting' || name === 'enchantTrainer' || name === 'options' || name === 'support';
+    const wide = name === 'catalog' || name === 'forge' || name === 'skills' || name === 'gear' || name === 'pvp' || name === 'pet' || name === 'bag' || name === 'spellbook' || name === 'stats' || name === 'market' || name === 'world' || name === 'map' || name === 'storage' || name === 'smithy' || name === 'carve' || name === 'fletching' || name === 'cooking' || name === 'quest' || name === 'exchange' || name === 'inspect' || name === 'trade' || name === 'trainer' || name === 'ridingStable' || name === 'enchanting' || name === 'enchantTrainer' || name === 'weaving' || name === 'weaveTrainer' || name === 'options' || name === 'support';
     card?.classList.toggle('wide', wide);
     card?.classList.toggle('adventures', name === 'quest');
     card?.classList.toggle('game-menu', name === 'settings');
@@ -1293,6 +1347,12 @@ export class HUD {
     } else if (name === 'enchantTrainer') {
       title.textContent = 'Enchanting Trainer';
       this.cleanup = mountEnchantTrainer(body, game, options.trainer || game.trainerOpen || {});
+    } else if (name === 'weaving') {
+      title.textContent = 'Weaving';
+      this.cleanup = mountWeaving(body, game);
+    } else if (name === 'weaveTrainer') {
+      title.textContent = 'Weaving Trainer';
+      this.cleanup = mountWeaveTrainer(body, game, options.trainer || game.trainerOpen || {});
     } else if (name === 'trainer') {
       const t = options.trainer || game.trainerOpen || {};
       title.textContent = t.stable ? 'Trainer & Stable' : 'Class Trainer';
@@ -1305,7 +1365,7 @@ export class HUD {
       title.textContent = 'PvP · Arena Standing';
       this.cleanup = mountPvp(body, game);
     } else if (name === 'pet') {
-      title.textContent = 'Pet';
+      title.textContent = game.progress?.classId === 'mage' ? 'Elemental' : 'Pet';
       this.cleanup = mountPet(body, game);
     } else if (name === 'skills') {
       title.textContent = 'Talent Tree';
@@ -1757,28 +1817,34 @@ function mountMarket(body, game) {
   const paint = () => {
     const scroll = body.scrollTop;
     body.innerHTML = '';
+    // Its own wrapper, so the phone layout (style.css .merchant-shop) reaches only this window.
+    const shop = document.createElement('div');
+    shop.className = 'merchant-shop';
+    body.appendChild(shop);
     const gold = document.createElement('p');
     gold.className = 'alc-gold';
     gold.textContent = 'Your gold: ' + game.gold;
-    body.appendChild(gold);
+    shop.appendChild(gold);
     const search = document.createElement('input');
     search.type = 'search';
+    search.className = 'mg-input';
     search.placeholder = 'Find items to sell';
     search.value = query;
     search.setAttribute('aria-label', 'Search merchant inventory');
     const toolbar = document.createElement('div');
     toolbar.className = 'merchant-toolbar';
     const filter = document.createElement('select');
+    filter.className = 'mg-input';
     filter.setAttribute('aria-label','Item category');
     for (const [id,name] of [['all','All'],['good','Goods'],['material','Parts'],['weapon','Weapons'],['armor','Armor']]) {
       const o = document.createElement('option'); o.value=id; o.textContent=name; filter.appendChild(o);
     }
     filter.value=category;
     toolbar.append(search,filter);
-    body.appendChild(toolbar);
+    shop.appendChild(toolbar);
     const list = document.createElement('div');
     list.className = 'merchant-list';
-    body.appendChild(list);
+    shop.appendChild(list);
     const draw = () => {
       list.innerHTML = '';
       const offers = [
@@ -1788,17 +1854,21 @@ function mountMarket(body, game) {
       ].filter(g=>g.n>0 && (category==='all'||category===g.kind) && g.name.toLowerCase().includes(query.toLowerCase()));
       for (const g of offers) {
         const row = document.createElement('div');
-        row.className = 'merchant-row';
+        row.className = 'merchant-row' + (g.n > 1 ? '' : ' single');
         row.appendChild(renderThumb({kind:g.kind,id:g.id},40));
         const info = document.createElement('div');
         info.className = 'alc-info';
-        info.textContent = g.name + ' · ' + g.n + ' carried · ' + g.price + 'g each';
+        const what = document.createElement('b');
+        what.textContent = g.name;
+        const held = document.createElement('span');
+        held.textContent = g.n + ' carried · ' + g.price + 'g each';
+        info.append(what, held);
         const qty = document.createElement('input');
-        qty.type='number'; qty.min='1'; qty.max=String(g.n); qty.value='1'; qty.step='1';
+        qty.type='number'; qty.className='mg-input'; qty.min='1'; qty.max=String(g.n); qty.value='1'; qty.step='1';
         qty.setAttribute('aria-label','Quantity of '+g.name);
         qty.style.width='5em';
         const all = document.createElement('button');
-        all.type='button'; all.textContent='Max';
+        all.type='button'; all.className='mg-btn quiet'; all.textContent='Max';
         const sell = document.createElement('button');
         sell.type='button'; sell.className='alc-buy';
         const amount=()=>Math.max(1,Math.min(g.n,Math.floor(Number(qty.value)||1)));

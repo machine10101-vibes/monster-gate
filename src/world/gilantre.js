@@ -1,7 +1,7 @@
 import { STABLE, buildStable, placePetsInStable } from './stable.js';
 import { animatePet } from './petModels.js';
 import * as THREE from 'three';
-import { VoxelModel, hash2, lerp, clamp } from '../engine/voxel.js';
+import { VoxelModel, hash2, lerp, clamp, smoothstep } from '../engine/voxel.js';
 import { TILE } from '../engine/materials.js';
 import { W, ZONE } from './terrain.js';
 import { J, bundle, buildHouse, buildStall } from './models.js';
@@ -624,7 +624,9 @@ export function openGilantreWest(eastleas, hayfield) {
   // road's width, and the two arms run together into the bridge road instead of ending in a square of dirt.
   cutRoad(eastleas, pinE, [[70, 70], [98, 102], [122, 122], [136, 132]], 6, FLOOR);
   fillPad(eastleas, pinE, 116, W - 1, 122, W - 1);
-  markRoad(eastleas, [[70, 70], [98, 102], [120, 123], [131, 137], [138, 141.5], [W - 1, 141.5]]);
+  // Its last cells run on the seam itself: this land draws the north half of one road and Hayfield the south half.
+  // Both arms stray a little inside their cuts, and Eastleas's leaves its road in a bend, not at a point.
+  markRoad(eastleas, [[64, 80], [72, 81.5], [80, 85.5], [90, 94], [101, 103.5], [110, 115], [119, 123], [128, 135], [136, 142], [W - 1, 143.5]]);
   shaveNear(eastleas, pinE);
   for (let x = 0; x < W; x++) {
     hayfield.H[x] = eastleas.H[(W - 1) * W + x];
@@ -633,7 +635,7 @@ export function openGilantreWest(eastleas, hayfield) {
   }
   cutRoad(hayfield, pinH, [[70, 60], [102, 36], [124, 18], [136, 10]], 6, FLOOR);
   fillPad(hayfield, pinH, 116, W - 1, 0, 18);
-  markRoad(hayfield, [[70, 60], [102, 36], [120, 19.5], [131, 6], [138, 2], [W - 1, 2]]);
+  markRoad(hayfield, [[70, 60], [80, 54], [90, 43.5], [101, 36.5], [110, 31], [119, 20], [128, 8], [136, 1], [W - 1, -0.5]]);
   shaveNear(hayfield, pinH);
   for (let x = 0; x < W; x++) {
     hayfield.H[x] = eastleas.H[(W - 1) * W + x];
@@ -714,6 +716,18 @@ function ridingShape(x, z, around) {
   return { h: ridingH + (around - ridingH) * t * t * (3 - 2 * t), tag };
 }
 
+/**
+ * Whether a cell of the levelled bed outside a drawbridge is road. `d` is how far out from the moat it is. The
+ * road is as wide as the bridge where it meets it and draws in to a made road's width within twenty cells, so the
+ * roads that come to the city do not suddenly treble in width at its tile. West of the city it sways a little on
+ * its bed, and is back on the middle `run` cells out, where the roads from Eastleas and Hayfield join it.
+ */
+function onBridgeRoad(d, dz, run) {
+  const half = lerp(BRIDGE, ROAD_HALF + 0.05, smoothstep(3, 20, d));
+  const sway = run ? 1.5 * Math.sin((d - 20) * 0.075) * smoothstep(20, 34, d) * smoothstep(run, run - 16, d) : 0;
+  return Math.abs(dz - sway) < half;
+}
+
 function tagAt(dx, dz, r, original) {
   const bridge = Math.abs(dz) < BRIDGE && Math.abs(dx) > CITY_R && Math.abs(dx) < MOAT_OUT + 6;
   const westRoad = dz > -BRIDGE && dz < BRIDGE && dx < -MOAT_OUT;
@@ -731,11 +745,14 @@ function tagAt(dx, dz, r, original) {
   if (ex) return ex;
   if (westRoad) {
     const t = clamp((Math.abs(dx) - MOAT_OUT) / 90, 0, 1);
-    return { h: lerp(FLOOR, original, t), tag: 'path' };
+    return { h: lerp(FLOOR, original, t), tag: onBridgeRoad(Math.abs(dx) - MOAT_OUT, dz, W - MOAT_OUT) ? 'path' : 'grass' };
   }
   if (eastRoad) {
     const t = clamp((dx - MOAT_OUT) / 28, 0, 1);
-    return { h: lerp(FLOOR, original, t), tag: t > 0.82 ? 'grass' : 'path' };
+    const h = lerp(FLOOR, original, t);
+    if (t <= 0.82 && onBridgeRoad(dx - MOAT_OUT, dz, 0)) return { h, tag: 'path' };
+    // The stable's lane crosses the verge to the road.
+    return { h, tag: ridingShape(CX + dx, CZ + dz, h)?.tag === 'path' ? 'path' : 'grass' };
   }
   const ring = r < 56 ? lerp(0.9, original, clamp((r - MOAT_OUT) / 14, 0, 1)) : null;
   const riding = ridingShape(CX + dx, CZ + dz, ring ?? original);

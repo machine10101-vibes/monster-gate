@@ -21,11 +21,11 @@ test('every ore waits longer the higher it is, and World 1 uses the same wait as
   for (const n of createNodes()) if (n.kind === 'mine') assert.equal(n.respawn, ROCKS[n.type].respawn, n.id);
 });
 
-test('a signed-in hunt never mines, chops or fishes on its own screen', () => {
+test('a signed-in hunt never mines, chops, shears or fishes on its own screen', () => {
   const gather = src('../src/systems/gather.js');
   assert.match(gather, /gatherMode\(\) \{\n\s+const g = this\.game;\n\s+if \(g\.mmo\?\.marketReady\) return 'online';\n\s+if \(g\.localHunt\?\.\(\)\) return 'local';/);
-  assert.equal(gather.match(/const mode = this\.gatherMode\(\);/g)?.length, 3, 'mining, chopping and fishing each ask');
-  assert.equal(gather.match(/if \(mode !== 'local'\) return;/g)?.length, 3, 'and grant nothing while World 1 is not ready');
+  assert.equal(gather.match(/const mode = this\.gatherMode\(\);/g)?.length, 4, 'mining, chopping, shearing and fishing each ask');
+  assert.equal(gather.match(/if \(mode !== 'local'\) return;/g)?.length, 4, 'and grant nothing while World 1 is not ready');
   assert.doesNotMatch(gather, /const online = g\.mmo\?\.marketReady;/);
   // World 1's reward shows the loot card, as before; the developer-only local hunt shows it too.
   assert.match(src('../src/main.js'), /if \(added > 0\) noteLoot\(reward\.kind === 'material' \? 'material' : 'good', String\(reward\.id\), added\);/);

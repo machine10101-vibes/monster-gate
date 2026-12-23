@@ -1,12 +1,16 @@
-import { VoxelModel, hash3, jitter, mix, shade } from '../engine/voxel.js';
+import { finfish } from './fishModels.js';
+import { VoxelModel, hash3, jitter, mix, shade, smoothstep } from '../engine/voxel.js';
 import { bundle } from './models.js';
+import { greedyMesh } from '../entities/greedyMesh.js';
 import { DULL, STONE, carveCrags, cragPlanes, creaseCrags, norm, rnd, scatter, surfaceOf } from './rockSculpt.js';
 import { METALS } from '../data/metals.js';
 import { SPECIAL_ORE_LIST } from '../data/specialOres.js';
 import { PRECIOUS_LIST } from '../data/preciousMetals.js';
 import { arrowIdFor, headIdFor } from '../data/fletching.js';
 import { ESSENCE_GRADES } from '../data/enchanting.js';
+import { TEXTILE_MODELS } from './textileModels.js';
 import { bottleHeight, paintPotion, potionStyle } from './potionModels.js';
+import { arrowVoxels, featherVoxels, headVoxels, shaftVoxels } from './arrowPartModels.js';
 
 const J = (c, x, y, z, s = 0, a = 0.07) => jitter(c, a, hash3(x, y, z, s));
 
@@ -440,9 +444,9 @@ function bonesModel() {
 }
 
 function shrimpModel() {
-  const M = new VoxelModel(24, 20, 10);
-  const body = 0xffb09a;
-  const band = 0xe8806a;
+  const M = new VoxelModel(34, 23, 12);
+  const body = 0xe6b49a;
+  const band = 0xb96448;
   const belly = 0xffd9c8;
   const n = 26;
   for (let i = 0; i <= n; i++) {
@@ -464,86 +468,20 @@ function shrimpModel() {
           M.set(x, y, z, J(c, x, y, z, 31, 0.05));
         }
   }
-  const hx = 11 + Math.cos(-0.35) * 6.6;
-  const hy = 9 + Math.sin(-0.35) * 6.2;
-  for (const dz of [-1, 1]) {
-    M.set(Math.round(hx + 2), Math.round(hy + 1), 5 + dz * 2, 0x15120f);
-    M.set(Math.round(hx + 2), Math.round(hy + 2), 5 + dz * 2, 0xffffff);
-    for (let k = 0; k < 9; k++) M.set(Math.round(hx + 3 + k * 0.9), Math.round(hy + 2 + k * 0.45), 5 + dz * 3, J(0xe8806a, k, 0, dz, 33, 0.05));
+  for (const side of [-1, 1]) {
+    limb(M, [18, 8, 5 + side], [32, 15 + side * 3, 5 + side * 4], 1, .91, band);
+    blob(M, 19, 8, 5 + side * 2, 1.5, 1.5, 1.5, 0x211811, 32);
+    M.set(19, 8, side > 0 ? 8 : 1, 0xffe5c4);
   }
   const tx = 11 + Math.cos(2.65) * 6.6;
   const ty = 9 + Math.sin(2.65) * 6.2;
-  for (const dz of [-3, -2, 2, 3]) for (let k = 0; k < 3; k++) M.set(Math.round(tx - 1 - k * 0.5), Math.round(ty - 1 - k), 5 + dz, 0xff7a4a);
-  for (let k = 0; k < 6; k++) M.set(Math.round(12 + Math.cos(0.4 + k * 0.45) * 5.4), Math.round(9 + Math.sin(0.4 + k * 0.45) * 5.2 - 2.4), 3, J(0xf0c0a8, k, 0, 0, 34, 0.05));
-  return [M, 0.06, 12, 4, 5];
-}
-
-function troutModel() {
-  const M = new VoxelModel(40, 16, 10);
-  const L = 26;
-  for (let x = 0; x < L; x++) {
-    const t = x / (L - 1);
-    const rh = 5.6 * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.8)), 0.7) + 0.6;
-    const rz = rh * 0.55;
-    for (let y = 0; y < 16; y++)
-      for (let z = 0; z < 10; z++) {
-        const dy = y + 0.5 - 8;
-        const dz = z + 0.5 - 5;
-        if ((dy / rh) ** 2 + (dz / rz) ** 2 > 1) continue;
-        const u = dy / rh;
-        let c = u > 0.45 ? 0x6f8244 : u > 0.12 ? 0x93a678 : u > -0.15 ? 0xd9a0a8 : u > -0.5 ? 0xc3d0d2 : 0xeee8d2;
-        if (u > 0.12 && hash3(x, y, z, 40) > 0.88) c = 0x2d2a22;
-        if (x > L - 4) c = shade(c, 0.88);
-        M.set(x + 6, y, z, J(c, x, y, z, 41, 0.04));
-      }
-  }
-  for (let k = 0; k < 8; k++) {
-    for (let z = 3; z < 7; z++) {
-      M.set(6 + 9 + k, 8 + 5 + Math.round(2 - Math.abs(k - 3.5) * 0.7), z, J(0x7d7a4a, k, 0, z, 42, 0.05));
+  for (const side of [-1, 1]) {
+    for (let k = 0; k < 6; k++) {
+      blob(M, tx - k * .4, ty - k, 5 + side * k * .48, 1.5, 1.2, 1.6, band, 32);
+      if (k % 2 === 0) limb(M, [18-k, 8+k, 5+side], [20-k, 3+k, 5+side*3], 1, .95, 0xd68e71);
     }
   }
-  for (let k = 0; k < 7; k++) {
-    for (let z = 4; z < 6; z++) {
-      M.set(6 + 12 + k, 8 - 5 - Math.round(1.5 - Math.abs(k - 3) * 0.4), z, J(0xb5a36a, k, 1, z, 43, 0.05));
-    }
-  }
-  fishTail(M, 6 + L, 8, [4, 5], 6, 6, 6, 0x8c7d44, 44);
-  for (const z of [1.2, 8.2]) {
-    M.set(6 + 3, 9, z | 0, 0xffffff);
-    M.set(6 + 3, 10, z | 0, 0x15120f);
-    M.set(6 + 4, 10, z | 0, 0x15120f);
-  }
-  for (const z of [3, 6]) {
-    for (let k = 0; k < 4; k++) M.set(6 + 7 + k, 6 - Math.floor(k * 0.4), z, J(0xc9b87a, k, 2, z, 46, 0.05));
-  }
-  return [M, 0.06, 18, 8, 5];
-}
-
-/**
- * Shared body for the river and ice fish. Head at the low x end, tail at the high x end,
- * the way the trout is built, so the leaping fish all face the same way.
- */
-function fishBody(o) {
-  const x0 = 6;
-  const sy = o.rh * 2 + 8;
-  const sz = o.sz || 10;
-  const M = new VoxelModel(o.L + (o.tailLen || 8) + 14, sy, sz);
-  const cy = Math.floor(sy / 2);
-  const cz = sz / 2;
-  for (let x = 0; x < o.L; x++) {
-    const t = x / (o.L - 1);
-    const rh = o.prof(t);
-    const rz = Math.max(0.8, rh * o.wide);
-    for (let y = 0; y < sy; y++)
-      for (let z = 0; z < sz; z++) {
-        const dy = y + 0.5 - cy;
-        const dz = z + 0.5 - cz;
-        if ((dy / rh) ** 2 + (dz / rz) ** 2 > 1) continue;
-        const c = o.paint(dy / rh, t, x, y, z, dz / rz);
-        M.set(x + x0, y, z, J(c, x, y, z, o.seed, 0.04));
-      }
-  }
-  return { M, x0, cy, cz, sz };
+  return [M, 0.045, 15, 10, 5];
 }
 
 function fishEyes(M, x, y, ring = 0x15120f, white = 0xffffff) {
@@ -555,11 +493,6 @@ function fishEyes(M, x, y, ring = 0x15120f, white = 0xffffff) {
       break;
     }
   }
-}
-
-function fishFin(M, x, y, len, col, dir, seed, zs, rise = 0.6) {
-  for (let k = 0; k < len; k++)
-    for (const z of zs) M.set(x + k, y + dir * (1 + Math.round(Math.sin((k / (len - 1)) * Math.PI) * len * rise)), z, J(col, k, y, z, seed, 0.05));
 }
 
 /** A filled, forked tail. `up` and `down` are the lobe heights; a taller upper lobe makes it shark-like. */
@@ -574,143 +507,6 @@ function fishTail(M, x, cy, zs, len, up, down, col, seed) {
   }
 }
 
-function pikeMinnowModel() {
-  const L = 24;
-  const { M, x0, cy, cz } = fishBody({
-    L, rh: 4, wide: 0.6, seed: 51,
-    prof: (t) => 3.5 * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.85)), 0.62) + 0.7,
-    paint: (u, t, x, y, z) => {
-      if (u > 0.4) return t > 0.7 && hash3(x, y, z, 52) > 0.8 ? 0x3a3a1e : 0x6b6a32;
-      if (u > 0.05) return t > 0.55 && u < 0.28 ? 0x4a4a28 : 0xb4b27a;
-      if (u > -0.4) return 0xd8d4a6;
-      return 0xf2eed8;
-    },
-  });
-  for (let k = 0; k < 8; k++) for (const z of [4, 5]) M.set(x0 + 14 + k, cy + 3 + Math.round(1.6 - Math.abs(k - 3.5) * 0.5), z, J(0x8a8444, k, 0, z, 53, 0.05));
-  fishFin(M, x0 + 14, cy - 2, 6, 0xcdb87a, -1, 54, [4, 5], 0.3);
-  for (const dz of [2, 7]) for (let k = 0; k < 3; k++) M.set(x0 + 8 + k, cy - 1 - Math.floor(k * 0.4), dz, 0xd8c88a);
-  for (let z = 3; z <= 6; z++) M.set(x0, cy - 1, z, 0x2a2018);
-  fishTail(M, x0 + L, cy, [4, 5], 6, 5, 5, 0xb4a460, 55);
-  fishEyes(M, x0 + 3, cy + 1);
-  return [M, 0.06, 16, cy, cz];
-}
-
-function salmonModel() {
-  const L = 31;
-  const { M, x0, cy, cz } = fishBody({
-    L, rh: 6, wide: 0.55, seed: 61,
-    prof: (t) => 5.4 * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.78)), 0.66) + 0.7,
-    paint: (u, t, x, y, z) => {
-      if (u > 0.5) return hash3(x, y, z, 62) > 0.86 ? 0x1a2428 : 0x3c5a6a;
-      if (u > 0.1) return hash3(x, y, z, 63) > 0.9 && t > 0.2 ? 0x1f2a30 : 0x8aa4b0;
-      if (u > -0.12) return t > 0.25 && t < 0.85 ? 0xe49aa0 : 0xcad8dc;
-      if (u > -0.5) return 0xd6e2e4;
-      return 0xf6f0e4;
-    },
-  });
-  for (let k = 0; k < 8; k++) for (const z of [4, 5]) M.set(x0 + 12 + k, cy + 5 + Math.round(2.2 - Math.abs(k - 3.5) * 0.6), z, J(0x4a6674, k, 0, z, 64, 0.05));
-  for (const z of [4, 5]) for (let k = 0; k < 2; k++) M.set(x0 + L - 8 + k, cy + 4, z, 0x364e5a);
-  fishFin(M, x0 + 14, cy - 5, 6, 0xd9a0a0, -1, 65, [4, 5], 0.3);
-  for (const dz of [2, 7]) for (let k = 0; k < 5; k++) M.set(x0 + 7 + k, cy - 2 - Math.floor(k * 0.5), dz, J(0xe4b0b0, k, 2, dz, 66, 0.05));
-  M.set(x0 - 1, cy - 1, 4, 0xcfd9dc);
-  M.set(x0 - 1, cy - 1, 5, 0xcfd9dc);
-  M.set(x0, cy - 3, 4, 0x2a1a1c);
-  M.set(x0, cy - 3, 5, 0x2a1a1c);
-  M.set(x0 + 1, cy - 4, 4, 0x2a1a1c);
-  M.set(x0 + 1, cy - 4, 5, 0x2a1a1c);
-  fishTail(M, x0 + L, cy, [4, 5], 8, 7, 7, 0x445e6c, 67);
-  fishEyes(M, x0 + 4, cy + 1);
-  return [M, 0.06, 20, cy, cz];
-}
-
-function pikeModel() {
-  const L = 40;
-  const { M, x0, cy, cz } = fishBody({
-    L, rh: 6, wide: 0.58, seed: 71,
-    prof: (t) => 4.7 * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.7)), 0.55) + 0.9,
-    paint: (u, t, x, y, z, w) => {
-      if (u > 0.42) return 0x4a6a2c;
-      if (u > -0.2) {
-        const dot = hash3(x >> 1, y, z >> 1, 72) > 0.7 && t > 0.14 && Math.abs(w) > 0.3;
-        return dot ? 0xe2dc9c : 0x6a8a3a;
-      }
-      return u > -0.55 ? 0xb8c490 : 0xeee8cc;
-    },
-  });
-  for (let k = 0; k < 8; k++) for (const z of [4, 5]) M.set(x0 + L - 12 + k, cy + 3 + Math.round(1.8 - Math.abs(k - 3.5) * 0.45), z, J(0xb5662e, k, 0, z, 73, 0.05));
-  fishFin(M, x0 + L - 12, cy - 3, 7, 0xb5662e, -1, 74, [4, 5], 0.25);
-  for (const dz of [2, 7]) for (let k = 0; k < 4; k++) M.set(x0 + 9 + k, cy - 3 - Math.floor(k * 0.4), dz, J(0xc9783a, k, 3, dz, 75, 0.05));
-  for (let k = 1; k <= 4; k++) for (const z of [4, 5]) M.set(x0 - k, cy - 1, z, J(0x5a7a34, k, 0, z, 76, 0.05));
-  for (let k = 1; k <= 3; k++) for (const z of [4, 5]) M.set(x0 - k, cy - 2, z, J(0xcfd2a0, k, 1, z, 77, 0.05));
-  for (const z of [3, 6]) for (let k = 1; k < 5; k += 2) M.set(x0 + k - 2, cy - 2, z, 0xf4f0e0);
-  fishTail(M, x0 + L, cy, [4, 5], 7, 6, 6, 0x8a5a2a, 78);
-  fishEyes(M, x0 + 4, cy + 2, 0x15120f, 0xf0d070);
-  return [M, 0.055, 22, cy, cz];
-}
-
-function sturgeonModel() {
-  const L = 46;
-  const { M, x0, cy, cz } = fishBody({
-    L, rh: 6, wide: 0.78, sz: 12, seed: 81,
-    prof: (t) => 5.1 * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.62)), 0.6) + 0.8,
-    paint: (u, t, x, y, z, w) => {
-      if (u > 0.55) return hash3(x, y, z, 82) > 0.8 ? 0x4a4e4a : 0x5d625a;
-      if (u > 0.05) return hash3(x, y, z, 83) > 0.85 ? 0x7e8478 : 0x6f7468;
-      if (u > -0.4) return 0xa6a490;
-      return 0xe2d9b8;
-    },
-  });
-  for (let x = 4; x < L - 6; x += 3) {
-    const top = M.sy;
-    for (let y = top - 1; y >= 0; y--) if (M.has(x0 + x, y, 6)) { M.set(x0 + x, y + 1, 6, 0xd4cfae); break; }
-    for (const side of [-1, 1]) {
-      const z = Math.round(cz - 0.5 + side * (Math.max(1, 3.4 * (0.4 + 0.6 * Math.sin(Math.PI * (x / L)))) ));
-      for (let y = cy + 1; y >= cy - 3; y--) if (M.has(x0 + x, y, z) && y === cy) M.set(x0 + x, y, z, 0xcfc9a6);
-    }
-  }
-  for (let x = 5; x < L - 8; x += 3) for (const z of [3, 8]) for (let y = cy - 3; y <= cy + 2; y++) if (M.has(x0 + x, y, z) && hash3(x, y, z, 84) > 0.5) M.set(x0 + x, y, z, 0xd4cfae);
-  for (let k = 1; k <= 7; k++) for (const z of [5, 6]) M.set(x0 - k, cy - 1 - (k > 4 ? 0 : 0), z, J(0x7c8072, k, 0, z, 85, 0.05));
-  for (let k = 1; k <= 6; k++) for (const z of [5, 6]) M.set(x0 - k, cy - 2, z, J(0xcfc8a8, k, 1, z, 86, 0.05));
-  for (const z of [4, 7]) for (let k = 0; k < 3; k++) M.set(x0 - 1 + k, cy - 3 - 0, z, 0x8a7a54);
-  for (const dz of [3, 8]) M.set(x0 - 1, cy - 3, dz, 0x8a7a54);
-  for (let k = 0; k < 9; k++) for (const z of [5, 6]) M.set(x0 + L - 14 + k, cy + 4 + Math.round(2 - Math.abs(k - 4) * 0.5), z, J(0x555a52, k, 0, z, 87, 0.05));
-  fishFin(M, x0 + L - 12, cy - 4, 7, 0x8a8a78, -1, 88, [5, 6], 0.3);
-  for (const dz of [2, 9]) for (let k = 0; k < 5; k++) M.set(x0 + 11 + k, cy - 3 - Math.floor(k * 0.4), dz, J(0x9a9a84, k, 2, dz, 89, 0.05));
-  fishTail(M, x0 + L, cy, [5, 6], 9, 11, 5, 0x555a52, 90);
-  fishEyes(M, x0 + 5, cy + 1, 0x15120f, 0xe8e2c8);
-  return [M, 0.05, 25, cy, cz];
-}
-
-
-function tunaModel() {
-  const L = 36;
-  const { M, x0, cy, cz } = fishBody({
-    L, rh: 7, wide: 0.6, sz: 12, seed: 91, tailLen: 10,
-    prof: (t) => 6.2 * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.72)), 0.62) + 0.7,
-    paint: (u, t, x, y, z) => {
-      if (u > 0.5) return hash3(x, y, z, 92) > 0.84 ? 0x14284a : 0x1f3d66;
-      if (u > 0.12) return hash3(x >> 1, y, z, 93) > 0.8 ? 0x4a78a8 : 0x5b8bb8;
-      if (u > -0.08 && t > 0.2 && t < 0.88) return 0xe8c43a;
-      if (u > -0.5) return 0xc8d6de;
-      return hash3(x >> 1, y, z, 94) > 0.82 ? 0xb8c4cc : 0xe8eef0;
-    },
-  });
-  for (let k = 0; k < 6; k++) for (const z of [5, 6]) M.set(x0 + 11 + k, cy + 6 + Math.round(3.2 - Math.abs(k - 1.5) * 1.0), z, J(0xe8c43a, k, 0, z, 95, 0.05));
-  for (let k = 0; k < 10; k++) for (const z of [5, 6]) M.set(x0 + L - 14 + k, cy + 6 + Math.round(3 - k * 0.3), z, J(0xf0d24a, k, 1, z, 96, 0.05));
-  for (let k = 0; k < 10; k++) for (const z of [5, 6]) M.set(x0 + L - 13 + k, cy - 6 - Math.round(2.4 - k * 0.2), z, J(0xf0d24a, k, 2, z, 97, 0.05));
-  for (let k = 0; k < 5; k++) for (const z of [5, 6]) {
-    M.set(x0 + L - 4 + k, cy + 5 - Math.floor(k * 0.3), z, 0xf5d83a);
-    M.set(x0 + L - 4 + k, cy - 5 + Math.floor(k * 0.3), z, 0xf5d83a);
-  }
-  fishFin(M, x0 + 12, cy - 6, 7, 0x4a6a8c, -1, 98, [5, 6], 0.3);
-  for (const dz of [2, 9]) for (let k = 0; k < 6; k++) M.set(x0 + 9 + k, cy - 3 - Math.floor(k * 0.5), dz, J(0x9fb4c4, k, 3, dz, 99, 0.05));
-  for (const z of [4, 5, 6, 7]) M.set(x0, cy - 1, z, 0x1a2230);
-  fishTail(M, x0 + L, cy, [5, 6], 9, 9, 9, 0x2a4a6c, 100);
-  fishEyes(M, x0 + 4, cy + 1, 0x0a0a0a, 0xe8e8e8);
-  return [M, 0.058, 20, cy, cz];
-}
-
-/** Blunt-nosed tiger shark: tall dorsal, long upper tail, dark vertical bars. Not the tapered river-fish body. */
 function tigerSharkModel() {
   const L = 46;
   const x0 = 8;
@@ -720,8 +516,8 @@ function tigerSharkModel() {
   const M = new VoxelModel(x0 + L + tailLen + 4, sy, sz);
   const cy = 15;
   const cz = sz / 2;
-  const BACK = 0x5c6468;
-  const GREY = 0x7d8488;
+  const BACK = 0x445763;
+  const GREY = 0x87999e;
   const BELLY = 0xf3f6f4;
   const BAR = 0x23272b;
   const FIN = 0x4c565c;
@@ -737,7 +533,7 @@ function tigerSharkModel() {
   const wideAt = (t) => (t < 0.16 ? 0.95 : t > 0.8 ? 0.4 : 0.56);
   const barred = (x, y) => {
     const bars = [16, 22, 28, 34, 40];
-    const shift = Math.round((y - cy) * 0.12);
+    const shift = Math.round(1.6 * Math.sin((y - cy) * .48 + x * .16) - (y - cy) * .22);
     return bars.some((b) => Math.abs(x - (b + shift)) <= (hash3(x, y, 3, 141) > 0.88 ? 1 : 0));
   };
 
@@ -802,10 +598,10 @@ function tigerSharkModel() {
 
   // Tall triangular first dorsal, set back on the shoulder, with a dark leading edge.
   for (let k = 0; k < 13; k++) {
-    const h = Math.round(12 * (1 - k / 13) ** 1.12);
+    const h = Math.round(10 * (1 - k / 13) ** 1.12);
     const lean = Math.floor(k * 0.4);
     for (let d = 0; d < h; d++) {
-      const x = x0 + 16 + k - Math.floor(d * 0.12) - lean;
+      const x = x0 + 16 + k + Math.floor(d * 0.48) - lean;
       const y = cy + 6 + d;
       const edge = k === 0 || d > h - 2;
       for (const z of [7, 8]) M.set(x, y, z, J(edge ? FIN_EDGE : FIN, k, d, z, 104, 0.04));
@@ -856,19 +652,19 @@ function tigerSharkModel() {
 }
 
 function stingrayModel() {
-  const M = new VoxelModel(52, 12, 38);
+  const M = new VoxelModel(62, 12, 38);
   const cx = 17;
   const cz = 19;
   for (let z = 0; z < 38; z++)
     for (let x = 0; x < 36; x++) {
       const dx = (x + 0.5 - cx) / (x < cx ? 13 : 17);
       const dz = (z + 0.5 - cz) / 18;
-      const d2 = dx * dx + dz * dz;
+      const d2 = Math.abs(dx) ** 1.55 + Math.abs(dz) ** 1.55;
       const wob = (hash3(x, 0, z, 111) - 0.5) * 0.08;
       if (d2 > 1 + wob) continue;
       const wing = Math.abs(dz);
       const lift = wing > 0.62 ? Math.round((wing - 0.62) * 5) : 0;
-      const top = 3 + Math.round(3 * (1 - d2) ** 0.8) + lift - (wing > 0.9 ? 1 : 0);
+      const top = 3 + Math.round(3 * Math.max(0, 1 - d2) ** 0.8) + lift - (wing > 0.9 ? 1 : 0);
       for (let y = 1; y <= top; y++) {
         let c;
         if (y === 1) c = hash3(x >> 1, 0, z >> 1, 112) > 0.88 ? 0xd9cfba : 0xf1ecde;
@@ -876,13 +672,14 @@ function stingrayModel() {
         else {
           const spot = hash3(x >> 1, y, z >> 1, 113) > 0.86;
           const ring = d2 > 0.8;
-          c = spot ? 0xd8c9a0 : ring ? 0x6a5a44 : hash3(x, y, z, 114) > 0.5 ? 0x8a7656 : 0x7d6a4c;
+          c = spot ? 0x59cbe4 : ring ? 0x6a5a44 : hash3(x, y, z, 114) > 0.5 ? 0x8a7656 : 0x7d6a4c;
         }
         M.set(x, y, z, J(c, x, y, z, 115, 0.04));
       }
     }
   for (const side of [-1, 1]) {
     const z = cz + side * 3;
+    blob(M, 9, 5, z, 3, 3, 2, 0x857256, 110);
     for (let dy = 0; dy < 2; dy++) {
       M.set(6, 7 + dy, z, 0xf0e8c8);
       M.set(7, 7 + dy, z, 0x0e0e0e);
@@ -890,8 +687,8 @@ function stingrayModel() {
     M.set(11, 7, cz + side * 5, 0x3a2e22);
     M.set(11, 6, cz + side * 5, 0x3a2e22);
   }
-  for (let k = 0; k < 16; k++) {
-    const t = k / 15;
+  for (let k = 0; k < 26; k++) {
+    const t = k / 25;
     const w = t < 0.5 ? 2 : 1;
     const ring = Math.floor(k / 2) % 2 === 0;
     for (let z = cz - w; z < cz + w; z++) M.set(34 + k, 3 - (k > 12 ? 1 : 0), z, J(ring ? 0x3a2e22 : 0x8a7656, k, 0, z, 116, 0.04));
@@ -899,8 +696,8 @@ function stingrayModel() {
   }
   for (let k = 0; k < 6; k++) M.set(41 + k, 4 + (k > 3 ? 1 : 0), cz, 0x20201a);
   M.set(42, 5, cz, 0x20201a);
-  for (let z = cz - 2; z < cz + 2; z++) M.set(2, 1, z, 0x3a2418);
-  return [M, 0.058, 17, 3, cz];
+  for (let z = cz - 2; z < cz + 2; z++) M.set(6, 1, z, 0x3a2418);
+  return [M, 0.05, 26, 3, cz];
 }
 
 const WOOD = {
@@ -947,42 +744,64 @@ export function buildWoodStump(kind, seed = 1) {
   return bundle([[M, 0.11, c, 0, c]]);
 }
 
-/** Crossed logs and a bright flame. Logs and flame are separate so the fire can flicker. */
-export function buildCampfire(kind = 'birch') {
-  const w = WOOD[kind] || WOOD.oak;
-  const logs = new VoxelModel(20, 8, 20);
-  const lay = (x0, z0, x1, z1, y) => {
-    const n = Math.max(Math.abs(x1 - x0), Math.abs(z1 - z0));
-    for (let i = 0; i <= n; i++) {
-      const x = Math.round(x0 + ((x1 - x0) * i) / n);
-      const z = Math.round(z0 + ((z1 - z0) * i) / n);
-      for (let dy = 0; dy < 3; dy++)
-        for (let t = -1; t <= 1; t++) {
-          const across = Math.abs(x1 - x0) > Math.abs(z1 - z0);
-          const px = across ? x : x + t;
-          const pz = across ? z + t : z;
-          const end = i < 2 || i > n - 2;
-          logs.set(px, y + dy, pz, end ? (dy === 1 ? w.cut : w.ring) : dy === 2 ? w.barkHi : w.bark);
-        }
+/** A low crib of split wood over tinder and banked coals. Each fire owns its geometry. */
+export function buildHunterFire(kind = 'birch') {
+  const wood = WOOD[kind] || WOOD.oak;
+  const bed = new VoxelModel(48, 18, 48);
+  const center = 24;
+  // A broken ash margin around a hotter, uneven core.
+  for (let x = 3; x < 45; x++) for (let z = 3; z < 45; z++) {
+    const r = Math.hypot(x + .5 - center, z + .5 - center);
+    const grain = hash3(x, 0, z, 61);
+    const lump = hash3(x >> 1, 0, z >> 1, 64);
+    if (r > 14 + 4 * lump + 2 * grain) continue;
+    const h = Math.floor((1 - r / 22) * (2 + 3 * lump));
+    const heat = grain + .55 * lump - r * .046;
+    for (let y = 0; y <= h; y++) {
+      const lit = heat > .49 && y === h;
+      const coal = heat > .95 ? 0xffb32e : heat > .7 ? 0xff5811 : 0xbe2509;
+      const ash = r > 12 && grain > .53 ? 0x88776a : grain > .65 ? 0x483733 : 0x211919;
+      bed.set(x, y, z, lit ? coal : shade(ash, .72 + .55 * lump), lit);
     }
-  };
-  lay(3, 7, 16, 12, 0);
-  lay(4, 13, 15, 6, 1);
-  const flame = new VoxelModel(20, 16, 20);
-  const hot = [0xfff6c0, 0xffc24a, 0xff6a18, 0xffe080];
-  for (let y = 3; y < 14; y++) {
-    const r = y < 6 ? 2.4 : Math.max(0.4, 2.5 - (y - 5) * 0.28);
-    for (let z = 6; z <= 13; z++)
-      for (let x = 6; x <= 13; x++) {
-        if (Math.hypot(x - 9.5, z - 9.5) > r) continue;
-        if (hash3(x, y, z, 70) < 0.25 && y > 6) continue;
-        flame.set(x, y, z, hot[(x + y + z) % hot.length], true);
-      }
   }
-  return {
-    logs: bundle([[logs, 0.07, 10, 0, 10]]),
-    flame: bundle([[flame, 0.07, 10, 0, 10]]),
-  };
+
+  // Work in the local frame of each log so cracks follow the grain and
+  // growth rings stay perpendicular to the cut, even at oblique angles.
+  function log(angle, offset, lift, length, radius, seed) {
+    const c = Math.cos(angle), s = Math.sin(angle);
+    for (let x = 0; x < 48; x++) for (let z = 0; z < 48; z++) {
+      const dx = x + .5 - center, dz = z + .5 - center;
+      const along = c * dx + s * dz;
+      const across = c * dz - s * dx - offset;
+      if (Math.abs(across) > radius + .6 || Math.abs(along) > length + 1) continue;
+      for (let y = 0; y < 18; y++) {
+        const up = y + .5 - lift - along * .035;
+        const d = Math.hypot(across, up);
+        const ridge = Math.floor(5 * Math.atan2(up, across));
+        const bark = hash3(ridge, seed, Math.floor(along / 9));
+        const edge = length + hash3(Math.floor(across), seed, Math.floor(up));
+        const tip = edge - Math.abs(along);
+        if (tip < 0 || d > radius + (bark - .5) * .9) continue;
+        const char = smoothstep(0, 1, 1.2 - Math.hypot(dx, dz) / 15 + .3 * bark);
+        const split = hash3(ridge, seed, 43) < .21;
+        const hot = split && char > .58 && d > radius - 1.1;
+        let color = mix(wood.bark, wood.barkHi, bark * .78);
+        if (tip < 1.35 && d < radius - .78) {
+          color = d < 1 ? wood.heart : Math.floor(d * 1.55) % 2 ? wood.cut : shade(wood.cut, .73);
+          if (split && d > 1) color = wood.ring;
+        } else {
+          color = mix(color, split ? 0x100d0c : 0x281b18, char);
+          if (char > .45 && bark > .8) color = 0x716259;
+        }
+        bed.set(x, y, z, hot ? (char > .8 ? 0xff9c22 : 0xf5480f) : J(color, x, y, z, seed, .12), hot);
+      }
+    }
+  }
+  log(.18, -6, 4, 19, 3.9, 31);
+  log(.06, 6, 4, 18, 4.1, 42);
+  log(1.84, -6, 10.6, 16.5, 3.4, 53);
+  log(1.38, 5, 10.4, 17, 3.3, 64);
+  return { logs: bundle([[bed, .029, center, 0, center]]) };
 }
 
 function logStack(kind) {
@@ -1011,106 +830,130 @@ function logStack(kind) {
 
 
 /** New coastal and charter catches: each silhouette reads distinctly in the bag and catch view. */
-function coastalFishModel(kind) {
-  const styles = {
-    baitfish: [22, 3, 0.5, 0x669aa3, 0xcddde0, 0x3f7581, 111],
-    grouper: [34, 8, 0.82, 0x836a53, 0xc9ad84, 0x5d4938, 112],
-    giant_eel: [56, 3, 0.48, 0x344b47, 0xb5b29a, 0x263b35, 113],
-  };
-  const [L, rh, wide, back, belly, fin, seed] = styles[kind];
-  const { M, x0, cy, cz } = fishBody({
-    L, rh, wide, sz: kind === 'grouper' ? 16 : 10, seed, tailLen: 10,
-    prof: (t) => (rh - 0.6) * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.72)), kind === 'giant_eel' ? 0.25 : 0.65) + 0.6,
-    paint: (u, t, x, y, z) => u > 0.15
-      ? kind === 'grouper' && hash3(x, y, z, seed) > 0.83 ? shade(back, 0.65) : back
-      : u > -0.4 ? shade(back, 1.18) : belly,
-  });
-  const mid = Math.round(cz);
-  for (let k = 0; k < (kind === 'giant_eel' ? 37 : 10); k++) {
-    const x = x0 + 8 + k;
-    const height = kind === 'giant_eel' ? 3 : Math.round(4 * Math.sin(Math.PI * k / 10));
-    for (let d = 0; d < height; d++) M.set(x, cy + rh - 1 + d, mid, fin);
+// Tapered, articulated limbs. Sample at half-voxel spacing for connected joints.
+function limb(M, a, b, r, tip, color) {
+  const steps = Math.ceil(2 * Math.hypot(...a.map((v, i) => v - b[i])));
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const [x,y,z] = a.map((v, j) => v + (b[j] - v) * t);
+    const w = r + (tip - r) * t;
+    blob(M, x, y, z, w, w, w, shade(color, .84 + .24 * t), i, 0);
   }
-  fishTail(M, x0 + L, cy, [mid - 1, mid], 7, kind === 'giant_eel' ? 3 : 7, kind === 'giant_eel' ? 3 : 7, fin, seed + 1);
-  fishEyes(M, x0 + 3, cy + 1);
-  return [M, kind === 'baitfish' ? 0.08 : 0.05, Math.floor((x0 + L) / 2), cy, cz];
 }
 
 function crustaceanModel(crab = false) {
-  const M = new VoxelModel(42, 18, 38);
-  const shell = crab ? 0xc85a39 : 0x9e533b;
-  blob(M, 21, 9, 19, crab ? 9 : 6, 5, crab ? 9 : 11,
-    (x, y, z) => J(y > 9 ? shell : shade(shell, 0.7), x, y, z, 121, 0.07), 121, 0.18);
+  const M = new VoxelModel(61, 22, 62);
+  const shell = crab ? 0xc7522d : 0x654336;
+  const joint = crab ? 0xffb077 : 0xc48153;
+  const cx = 30, cz = 30;
+  blob(M, cx, 10, cz, crab ? 11 : 7, 6, 10, (x,y,z) =>
+    J(y < 8 ? joint : hash3(x,y,z) > .86 ? shade(shell, 1.5) : shell, x,y,z,121), 121, .08);
   if (!crab) {
-    for (let k = 0; k < 5; k++) blob(M, 21, 7, 27 + k * 2, 4 - k * 0.35, 2, 2, shade(shell, 0.9 - k * 0.08), 122 + k);
+    for (let k = 0; k < 6; k++) {
+      const z = 38 + k * 3;
+      blob(M, cx, 10 - k * .6, z, 6 - k * .46, 4 - k * .25, 3,
+        (x,y,d) => d === z + 1 ? joint : shell, 122 + k, 0);
+    }
+    for (let i = -2; i <= 2; i++) limb(M, [30,7,51], [30+i*3,6,59-Math.abs(i)], 1.6, 2, 0x9a5038);
+  } else {
+    for (let i = 0; i < 12; i++) {
+      const x = 30 + 8 * Math.cos(i * Math.PI / 6), z = 30 + 7 * Math.sin(i * Math.PI / 6);
+      limb(M, [x,12,z], [x,16,z], 1.7, .9, joint);
+    }
   }
   for (const side of [-1, 1]) {
-    const sx = 21 + side * 7;
-    for (let leg = 0; leg < 4; leg++) {
-      const z = 10 + leg * 5;
-      for (let d = 0; d < 10; d++) M.set(sx + side * d, 8 - Math.floor(d * 0.5), z + (d > 5 ? 1 : 0), shell);
+    const pt = (x,y,z) => [cx + side*x,y,z];
+    for (let i = 0; i < (crab ? 3 : 4); i++) {
+      const z = 25 + i * 4, offset = (i - 1) * 7;
+      const knee = pt(crab ? 19 : 12, 13, z + offset);
+      const foot = pt(crab ? 26 : 17, 5, z + offset * 1.4);
+      limb(M, pt(4,10,z), knee, 2, 1.5, shell);
+      limb(M, knee, foot, 1.7, 1.2, joint);
+      limb(M, foot, pt(crab ? 28 : 19,1,z + offset * 1.45), 1.3, .94, shell);
     }
-    for (let d = 0; d < 11; d++) M.set(21 + side * d, 10, 8 - Math.floor(d * 0.4), shell);
-    blob(M, 21 + side * 13, 8, 5, crab ? 5 : 4, 3, 4, shell, 133 + side);
-    M.set(17 + side * 3, 13, 8, 0x101f25);
+    const reach = crab ? 11 : 14;
+    limb(M, pt(4,9,25), pt(reach,10,19), 2.4, 2, shell);
+    blob(M, ...pt(reach,10,15), crab ? 4 : 5, 3, 6, shell, 133, .06);
+    for (const finger of [-1,1])
+      limb(M, pt(reach+finger*3,10,13), pt(reach-2+finger*1.6,10,5), 2.3, 1, joint);
+    limb(M, pt(3,11,23), pt(4,14,20), 1.5, 1.3, shell);
+    blob(M, ...pt(4,14,20), 1.4, 1.4, 1.4, 0x171315, 138);
+    if (!crab) limb(M, pt(2,12,22), pt(8,16,2), 1.1, .96, joint);
   }
-  return [M, 0.045, 21, 8, 19];
+  return [M, crab ? .031 : .034, cx, 9, cz];
 }
 
 function jellyfishModel() {
-  const M = new VoxelModel(34, 36, 34);
-  const cx = 17, cz = 17;
-  for (let y = 18; y <= 28; y++) {
-    const r = 12 * Math.sqrt(Math.max(0, 1 - ((y - 19) / 12) ** 2));
-    for (let z = 4; z < 30; z++) for (let x = 4; x < 30; x++) {
-      const d = Math.hypot(x - cx, z - cz);
-      if (d <= r && (y === 18 || d > r - 2 || hash3(x, y, z, 141) > 0.5))
-        M.set(x, y, z, d > r - 2 ? 0xd6a6d9 : 0xa9d1df);
+  const M = new VoxelModel(35, 44, 35);
+  for (let x = -14; x <= 14; x++) for (let z = -14; z <= 14; z++) {
+    const angle = Math.atan2(z, x);
+    const d = Math.hypot(x,z) / (13 + .6 * Math.cos(12 * angle));
+    if (d > 1) continue;
+    const top = 24 + Math.round(11 * Math.sqrt(1 - d*d));
+    const rib = Math.cos(angle * 12) > .84;
+    for (let y = 23; y <= top; y++)
+      M.set(17+x, y, 17+z, d > .94 ? 0x9754aa : rib ? 0xffdbed : mix(0x88cee1, 0xce7ac7, d));
+  }
+  for (let i = 0; i < 16; i++) {
+    const angle = i * Math.PI / 8, r = i % 4 ? 11 : 4;
+    for (let y = 23; y >= 2 + i % 5 * 2; y--) {
+      const x = 17 + r * Math.cos(angle) + 1.6 * Math.sin(y * .34 + i);
+      const z = 17 + r * Math.sin(angle) + Math.cos(y * .38 + i);
+      if (r === 4) blob(M, x,y,z, 2,1.3,1.6, y % 3 ? 0xe8afda : 0xc97bb9, i);
+      else M.set(x,y,z, i % 2 ? 0xe3b1df : 0x8ccbd9);
     }
   }
-  for (let a = 0; a < 12; a++) {
-    const angle = a * Math.PI / 6;
-    const x = cx + Math.round(Math.cos(angle) * 9);
-    const z = cz + Math.round(Math.sin(angle) * 9);
-    for (let y = 2 + (a % 4) * 2; y < 19; y++) M.set(x + Math.round(Math.sin(y * 0.5 + a)), y, z, a % 2 ? 0xd4a3d5 : 0x8dcbd9);
-  }
-  return [M, 0.055, cx, 15, cz];
+  return [M, .05, 17, 19, 17];
 }
 
 function seaTurtleModel() {
-  const M = new VoxelModel(40, 18, 38);
-  blob(M, 20, 10, 19, 12, 6, 10, (x, y, z) => {
-    const plate = (Math.floor(x / 5) + Math.floor(z / 5)) & 1;
-    return y > 10 ? (plate ? 0x617a4d : 0x8a9d5e) : 0xd0bd83;
-  }, 151, 0.12);
-  blob(M, 6, 8, 19, 5, 4, 4, 0x92a36e, 152);
+  const M = new VoxelModel(50, 21, 55);
+  blob(M, 24, 10, 27, 15, 7, 12, (x,y,z) => {
+    if (y < 9) return 0xe5c889;
+    const d = Math.abs(z + .5 - 27);
+    const seam = (x + (d > 4 ? 4 : 0) + Math.floor(Math.abs(d - 4) * .4)) % 8;
+    if (y === 9 || d === 4.5 || seam === 0) return 0xbba159;
+    return J(seam < 3 ? 0x5c522a : 0x796931, x,y,z,151);
+  }, 151, .02);
+  limb(M, [11,9,27], [5,10,27], 3, 3.8, 0x95994e);
+  limb(M, [36,9,27], [42,8,27], 2, 1, 0x797b43);
   for (const side of [-1, 1]) {
-    M.set(4, 10, 19 + side * 3, 0x171b14);
-    for (const x of [12, 28]) for (let d = 0; d < 9; d++)
-      M.set(x + (x > 20 ? d : -d), 7 - Math.floor(d * 0.3), 19 + side * (9 + d), 0x819661);
+    blob(M, 4,11,27 + side*3, 1.4,1.4,1, 0x151c15, 152);
+    for (let i = 0; i <= 18; i++) {
+      const w = 1 + 4 * Math.sin(Math.PI * (i + 3) / 22);
+      blob(M, 14 + .044*i*i - .4*i, 8 - .21*i, 27 + side*(7+i), w, 1.55, 1.4,
+        (x,y,z) => hash3(x >> 1,y,z >> 1) > .75 ? 0xb5aa62 : 0x69733b, 153, 0);
+      if (i <= 9) blob(M, 32+i, 8, 27+side*(6+i*.7), 2,1.4,3-i*.17, 0x818748,154);
+    }
   }
-  return [M, 0.052, 20, 8, 19];
+  return [M, .039, 23, 9, 27];
 }
 
 function giantSquidModel() {
-  const M = new VoxelModel(70, 25, 34);
-  blob(M, 22, 12, 17, 17, 8, 9, (x, y, z) =>
-    x > 20 && x % 6 === 0 ? 0xb55368 : 0x8d3857, 161, 0.15);
-  blob(M, 42, 11, 17, 6, 6, 6, 0xb76578, 162);
-  for (const side of [-1, 1]) {
-    M.set(40, 14, 17 + side * 5, 0xf1d98c);
-    M.set(41, 14, 17 + side * 5, 0x181b21);
+  const M = new VoxelModel(94, 33, 39);
+  for (let x = 2; x <= 41; x++) {
+    const r = 1 + 8 * Math.sin((x-2) * .054);
+    blob(M, x,17,19, 1.3,r,r, (a,y,z) => J(y < 14 ? 0xd78878 : 0xa83747,a,y,z,161,.14), 161, 0);
+    if (x < 20) blob(M, x,17,19, 1.2,1.8,2 + 13*Math.sin((x-2)*.17), 0xce6264,162,0);
   }
-  for (let a = 0; a < 9; a++) {
-    const z0 = 7 + a * 2;
-    for (let x = 45; x < 69; x++) {
-      const z = z0 + Math.round(Math.sin((x - 45) * 0.24 + a) * 2);
-      const y = 9 + Math.round(Math.sin((x - 45) * 0.17 + a) * 3);
-      M.set(x, y, z, a % 2 ? 0xb76578 : 0x8d3857);
-      if (x % 5 === 0) M.set(x, y - 1, z, 0xe4b4a5);
+  blob(M, 46,16,19, 7,7,7, 0xbf5358, 163);
+  for (const side of [-1,1]) {
+    blob(M, 47,17,19+side*6, 4,4,2, 0xf4cc95,164);
+    blob(M, 48,17,19+side*7, 2.7,2.7,2, 0x151324,165);
+  }
+  for (let i = 0; i < 10; i++) {
+    const long = i >= 8, angle = long ? (i - 7.5) * Math.PI : i * Math.PI / 4;
+    const length = long ? 40 : 19 + i % 3 * 3;
+    for (let k = 0; k <= length; k++) {
+      const r = long ? 4 + 8 * Math.sin(k * .064) : 4 + 6 * Math.sin(k * .09);
+      const z = 19 + r * Math.cos(angle) + Math.sin(k*.3+i)*2;
+      const y = 16 + r * Math.sin(angle) + Math.cos(k*.32+i)*2;
+      const w = long ? (k > 33 ? 2 : 1.1) : 2.2 - k / length;
+      blob(M, 49+k,y,z,1.3,w,w,i % 2 ? 0x983246 : 0xc45959,166,0);
+      if (k % 3 === 0 && (!long || k > 33)) M.set(49+k,y-w,z,0xffc4a1);
     }
   }
-  return [M, 0.045, 34, 10, 17];
+  return [M, .034, 43, 16, 19];
 }
 
 /** Recolour a fresh fish model: gold-brown for the grill, charcoal when it burns. */
@@ -1169,17 +1012,10 @@ const GOODS_MODELS = {
   potion_large: () => potionBottle('potion_large'),
   potion_great: () => potionBottle('potion_great'),
   shrimp: shrimpModel,
-  trout: troutModel,
-  pikeminnow: pikeMinnowModel,
-  salmon: salmonModel,
-  pike: pikeModel,
-  sturgeon: sturgeonModel,
-  tuna: tunaModel,
+  ...Object.fromEntries(['trout', 'pikeminnow', 'salmon', 'pike', 'sturgeon', 'tuna', 'baitfish', 'grouper', 'giant_eel']
+    .map((id) => [id, () => finfish(id)])),
   stingray: stingrayModel,
   tigershark: tigerSharkModel,
-  baitfish: () => coastalFishModel('baitfish'),
-  grouper: () => coastalFishModel('grouper'),
-  giant_eel: () => coastalFishModel('giant_eel'),
   lobster: () => crustaceanModel(false),
   king_crab: () => crustaceanModel(true),
   jellyfish: jellyfishModel,
@@ -1216,15 +1052,16 @@ const GOODS_MODELS = {
   ...Object.fromEntries(METALS.map((m) => [m.barId, () => ingot(m)])),
   ...Object.fromEntries(PRECIOUS_LIST.map((p) => [p.bar, () => ingot(p)])),
   ...Object.fromEntries(METALS.flatMap((m) => [
-    [headIdFor(m.id), () => arrowHead(m.theme.plateHi, m.theme.plateLo)],
-    [arrowIdFor(m.id), () => ironArrow(m.theme.plateHi, m.theme.plateLo)],
+    [headIdFor(m.id), () => headVoxels(m)],
+    [arrowIdFor(m.id), () => arrowVoxels(m)],
   ])),
-  feather,
-  birch_shaft: () => arrowShaft('birch'),
-  oak_shaft: () => arrowShaft('oak'),
-  maple_shaft: () => arrowShaft('maple'),
-  arrow_shaft: () => arrowShaft('birch'),
+  feather: featherVoxels,
+  birch_shaft: () => shaftVoxels(WOOD.birch, 'birch'),
+  oak_shaft: () => shaftVoxels(WOOD.oak, 'oak'),
+  maple_shaft: () => shaftVoxels(WOOD.maple, 'maple'),
+  arrow_shaft: () => shaftVoxels(WOOD.birch, 'birch'),
   quiver: quiverModel,
+  ...TEXTILE_MODELS,
   __debug_pouch: trophyPouch,
   ...Object.fromEntries(ESSENCE_GRADES.map((e) => [e.id, () => essenceCrystal(e.hi, e.lo, e.grade)])),
 };
@@ -1320,129 +1157,6 @@ function ingot(metal) {
   return [M, 0.025, L + 1, 0, W + 1];
 }
 
-/**
- * An arrowhead, socket to point along x, matching the head on a fletched arrow (ironArrow below and the flying arrow
- * in src/systems/arrowMesh.js): a hollow socket collar with a bright binding ring, a short neck, a flat leaf
- * broadhead with honed bright edges and point, a raised spine down the middle, and two barbs swept back from the
- * blade's shoulders past the socket.
- */
-function arrowHead(metal = 0xb7c0c8, metalLo = null) {
-  const lo = metalLo ?? shade(metal, 0.62);
-  const hi = mix(metal, 0xffffff, 0.5);
-  const M = new VoxelModel(36, 22, 8);
-  const cy = 10;
-  const cz = 3;
-  // Socket: a square collar of darker metal, hollow at the back where the shaft goes in.
-  M.box(2, cy - 2, cz - 1, 11, cy + 4, cz + 3, (x, y, z) => J(y === cy + 3 ? mix(lo, metal, 0.4) : lo, x, y, z, 5, 0.05));
-  M.carve(2, cy - 1, cz, 4, cy + 3, cz + 2);
-  M.box(3, cy - 1, cz, 4, cy + 3, cz + 2, 0x16171a);
-  // A bright binding ring and a rivet through the collar.
-  M.box(8, cy - 2, cz - 1, 10, cy + 4, cz + 3, (x, y, z) => J(mix(metal, hi, 0.3), x, y, z, 4, 0.04));
-  M.set(5, cy + 3, cz + 1, hi);
-  // The neck narrows from the socket into the blade.
-  M.box(11, cy - 1, cz, 13, cy + 3, cz + 2, lo);
-  // The blade: a leaf, widest a third of the way along, two voxels thick; honed edges and the point catch the light.
-  const half = [3, 4, 5, 6, 7, 7, 7, 6, 6, 5, 5, 4, 4, 3, 3, 2, 2, 1, 1, 0];
-  const x0 = 13;
-  for (let i = 0; i < half.length; i++) {
-    const x = x0 + i;
-    const w = half[i];
-    const tip = i >= half.length - 3;
-    for (let y = cy - w; y < cy + 2 + w; y++) {
-      const out = Math.min(y - (cy - w), cy + 1 + w - y);
-      const c = tip || out === 0 ? hi : out === 1 ? mix(metal, hi, 0.28) : J(metal, x, y, cz, 5, 0.04);
-      M.box(x, y, cz, x + 1, y + 1, cz + 2, c);
-    }
-    // The raised spine: one voxel proud on either face, down the middle of the blade.
-    if (i < half.length - 2) for (const z of [cz - 1, cz + 2]) M.box(x, cy, z, x + 1, cy + 2, z + 1, i < 2 ? lo : mix(metal, hi, 0.35));
-  }
-  // Barbs: from the blade's shoulders, swept back past the socket.
-  for (const s of [-1, 1]) {
-    for (let k = 0; k < 5; k++) {
-      const x = x0 + 1 - k;
-      // Two voxels deep, so each step of the sweep shares a face with the last and the barb reads as one spur.
-      const y = s < 0 ? cy - 4 - Math.ceil(k * 0.6) : cy + 4 + Math.ceil(k * 0.6);
-      M.box(x, y, cz, x + 1, y + 2, cz + 2, (bx, by) => (k === 4 || by === (s < 0 ? y : y + 1) ? mix(lo, hi, 0.45) : lo));
-    }
-  }
-  return [M, 0.034, 18, 0, 4];
-}
-
-function arrowShaft(kind = 'birch') {
-  const w = WOOD[kind] || WOOD.birch;
-  const M = new VoxelModel(22, 6, 6);
-  M.box(1, 2, 2, 18, 4, 4, (x, y, z) => J(w.heart, x, y, z, 6, 0.05));
-  M.box(16, 1, 2, 20, 5, 4, w.bark);
-  return [M, 0.05, 11, 0, 3];
-}
-
-function feather() {
-  const M = new VoxelModel(18, 10, 6);
-  M.box(1, 4, 2, 5, 6, 4, 0xe7d2a4);
-  for (let x = 4; x <= 16; x++) {
-    const w = Math.max(0, 4 - Math.floor((x - 4) / 3));
-    M.box(x, 5 - w, 2, x, 5 + w, 3, x % 2 ? 0xfffaf0 : 0xe4e0d4);
-  }
-  M.set(17, 5, 2, 0xfffaf0);
-  return [M, 0.055, 9, 0, 3];
-}
-
-/**
- * A fletched arrow, nock to point along x: a two-voxel shaft with wood grain and painted cresting, three swept
- * feather vanes (a red cock feather standing up, two cream hen feathers either side), a dark split nock, and a
- * socketed leaf broadhead of the arrow's metal with honed edges, a raised spine and two barbs.
- */
-function ironArrow(metal = 0xd7dee6, metalLo = null) {
-  const lo = metalLo ?? shade(metal, 0.62);
-  const hi = mix(metal, 0xffffff, 0.5);
-  const M = new VoxelModel(66, 12, 10);
-  const cy = 5;
-  const cz = 4;
-  // Shaft: a long two-voxel dowel with a lighter top face and a darker grain line now and then.
-  M.box(5, cy, cz, 52, cy + 2, cz + 2, (x, y, z) => J(x % 9 === 4 ? 0xa97c46 : y === cy + 1 ? 0xd9b37c : 0xc29256, x, y, z, 7, 0.05));
-  // Cresting: red, black, red rings just ahead of the feathers.
-  M.box(20, cy - 1, cz - 1, 21, cy + 3, cz + 3, 0xc8321e);
-  M.box(21, cy - 1, cz - 1, 22, cy + 3, cz + 3, 0x24160c);
-  M.box(22, cy - 1, cz - 1, 23, cy + 3, cz + 3, 0xc8321e);
-  // Nock: a dark cap with a slot cut for the string.
-  M.box(2, cy - 1, cz - 1, 5, cy + 3, cz + 3, 0x2a2a30);
-  M.carve(2, cy, cz, 4, cy + 2, cz + 2);
-  M.box(4, cy, cz, 5, cy + 2, cz + 2, 0x3a3a42);
-  // Three vanes: the red cock feather straight up, two cream hens down either side, low and swept.
-  const vaneH = (x) => (x < 6 ? 0 : x <= 7 ? x - 4 : x <= 13 ? 3 : Math.max(0, 17 - x));
-  for (let x = 6; x <= 16; x++) {
-    const h = vaneH(x);
-    if (!h) continue;
-    for (let k = 1; k <= h; k++) M.set(x, cy + 1 + k, cz, k === h ? 0xff7656 : J(0xd23c26, x, k, cz, 3, 0.06));
-    for (const side of [-1, 1]) {
-      for (let k = 1; k <= h; k++) {
-        const z = side < 0 ? cz - k : cz + 1 + k;
-        const y = cy - Math.ceil(k / 2) + 1;
-        M.set(x, y, z, k === h ? 0xfffaf0 : J(0xe9dfc4, x, y, z, 4, 0.05));
-      }
-    }
-  }
-  // Socket: a short collar of dark metal where the head is set on the shaft.
-  M.box(52, cy - 1, cz - 1, 54, cy + 3, cz + 3, (x, y, z) => J(lo, x, y, z, 5, 0.05));
-  M.box(54, cy, cz, 55, cy + 2, cz + 2, lo);
-  // The head: a flat leaf standing up, two voxels thick, bright along its honed edges and point.
-  const half = [1, 2, 3, 3, 3, 2, 2, 1, 1, 0];
-  for (let i = 0; i < half.length; i++) {
-    const x = 55 + i;
-    const w = half[i];
-    for (let y = cy - w; y < cy + 2 + w; y++) {
-      const edge = y === cy - w || y === cy + 1 + w || i >= half.length - 2;
-      M.box(x, y, cz, x + 1, y + 1, cz + 2, edge && i >= 2 ? hi : y === cy || y === cy + 1 ? mix(metal, hi, 0.25) : J(metal, x, y, cz, 5, 0.04));
-    }
-  }
-  // Barbs swept back from the blade's shoulders, past the socket.
-  for (const [y, dy] of [[cy - 3, -1], [cy + 4, 1]]) {
-    M.box(54, y, cz, 56, y + 1, cz + 2, lo);
-    M.box(53, y + dy, cz, 54, y + dy + 1, cz + 2, lo);
-  }
-  return [M, 0.025, 33, 0, 5];
-}
-
 function quiverModel() {
   const M = new VoxelModel(16, 22, 12);
   M.box(4, 1, 3, 12, 18, 9, (x, y, z) => J(y % 3 === 0 ? 0x8a5a32 : 0x6a4328, x, y, z, 8, 0.05));
@@ -1513,3 +1227,8 @@ export function goodsVoxels(id) {
   return Array.isArray(out) ? out : GOODS_MODELS.__debug_pouch();
 }
 
+/** A carried good as a mesh on `mat`, in the size it is drawn everywhere; flat runs of one tone share a face. */
+export function goodsMesh(id, mat) {
+  const [m, size, ox, oy, oz] = goodsVoxels(id);
+  return greedyMesh(m, ox, oy, oz, mat, size);
+}

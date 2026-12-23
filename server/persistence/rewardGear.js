@@ -2,7 +2,10 @@
 // drops. A piece picked up off the ground (a reward id starting `ground:`) may be any gear in the catalog once
 // supabase/migrations/20261205123126_world_reward_ground_items.sql is applied; see server/ground.js.
 
+import { RELIC_GEAR } from '../../src/data/instanceRelics.js';
+
 export const REWARD_GEAR = new Set([
+  ...RELIC_GEAR.map(g => g.id),
   'demonhelm', 'demonchest', 'demonarms', 'demonlegs', 'demonboots', 'demonsword', 'demonshield',
   'holyhelm', 'holychest', 'holyarms', 'holylegs', 'holyboots', 'holyhammer', 'ashenbrand',
   'yetikingaxe', 'volcanumwing', 'volcanumheart', 'grandiosestaff', 'grandiosering',
@@ -15,6 +18,14 @@ export const REWARD_GEAR = new Set([
   'grimthreshscythe', 'grimthreshlantern',
   'sobekaraegis', 'sobekarfang', 'sobekarbow', 'sobekarquiver',
   'orcgreataxe', 'felskullstaff',
+  'urgothmaul', 'urgotheye', 'urgothmantle', 'brakkscythe', 'mograstaff',
+  'kharzulmaul', 'mountainheart', 'kharzulring', 'skorrshield', 'asharawand',
+  'vaelsaber', 'vaelgreatsword', 'vaelshortbow', 'vaelwand', 'vaeldagger',
+  'noctyrdual', 'noctyrgreatsword', 'noctyrbow', 'noctyrstaff', 'noctyrblade',
+  'noctyrhelm', 'noctyrchest', 'noctyrarms', 'noctyrlegs', 'noctyrboots',
+  'gorrimaxe', 'gorrimhammer', 'gorrimcrossbow', 'gorrimwand', 'gorrimdagger',
+  'blackrockaxe', 'blackrockmaul', 'blackrockbow', 'blackrockstaff', 'blackrockhammer',
+  'blackrockhelm', 'blackrockchest', 'blackrockarms', 'blackrocklegs', 'blackrockboots',
 ]);
 
 export const GROUND_REWARD_PREFIX = 'ground:';

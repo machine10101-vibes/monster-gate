@@ -10,15 +10,17 @@ import { SpringSet, smooth01 } from '../engine/motion.js';
 import { applyPoison, skillMods } from '../systems/skillcast.js';
 import { SKILLFX, meleeSwing } from '../systems/skillfx.js';
 import { actorEvents } from '../engine/sparkDice.js';
-import { armGripOffset, bowCarryDip, braceCrossbow, braceSpear, carryAxe, carryBow, carryScythe, carryStaff, clearAttackGrip, clearFreeHand, clearStaffShaft, guardLongWeapon, pullLeadGrip, reachCarried, seatCarried, settleCarried, solveArm, supportGripZ, bladeProfile, trailGreatsword, AXE_CARRY_GRIP, CROSSBOW_STANCE_YAW, SCYTHE_CARRY_GRIP, STAFF_CARRY_GRIP, STAFF_CAST_GRIP, GREATSWORD_STANCE_YAW, SPEAR_STANCE_YAW, SUPPORT_FAMILIES } from './hunterArms.js';
-import { weaponFamily, isTwoHandedFamily, swingReaches } from './weaponCombat.js';
+import { armGripOffset, bowCarryDip, braceCrossbow, braceSpear, carryAxe, carryBow, carryScythe, carryStaff, clearAttackGrip, clearFreeHand, clearStaffShaft, guardLongWeapon, haftSlide, pullLeadGrip, reachCarried, seatCarried, settleCarried, solveArm, supportGripZ, bladeProfile, trailGreatsword, workAxe, CROSSBOW_STANCE_YAW, SCYTHE_CARRY_GRIP, STAFF_CARRY_GRIP, STAFF_CAST_GRIP, GREATSWORD_STANCE_YAW, SPEAR_STANCE_YAW, SUPPORT_FAMILIES } from './hunterArms.js';
+import { haftCarry, weaponFamily, isTwoHandedFamily, swingReaches } from './weaponCombat.js';
 import { rollMeleeDamage } from './combatMath.js';
-import { comboStyle, comboStep, sampleStep, stepLunge } from './attackCombos.js';
-import { skillPose, samplePose, sampleCycle } from './skillPoses.js';
+import { comboStyle, comboStep, sampleStep, stepLunge, lungeLeft } from './attackCombos.js';
+import { skillPose, performPose, castBeat, sampleCycle } from './skillPoses.js';
+import { ARROW_TAIL, COCK_FEATHER, buildArrowMesh } from '../systems/arrowMesh.js';
 import { WORK_HOLD_S, WORK_REFRESH_S, aimWork, isWorkAnim, tickWorkFx } from '../systems/craftWork.js';
 import { disenchantGradeOf, tickDisenchantFx } from '../systems/disenchantFx.js';
-import { gait, gaitRate } from './hunterGait.js';
+import { gait, gaitRate, steerLegs } from './hunterGait.js';
 import { THIGH_LEVEL, footBox, legDrop, plantFeet, standAnkle } from './hunterFeet.js';
+import { FootSteps } from './hunterSteps.js';
 import { READY_ELBOW, RELAXED_ELBOW, standingCrouch, swingElbowFloor, swingExtension, supportReach } from './hunterElbows.js';
 import { agilitySpeed, mitigatedDamage } from '../data/combatStats.js';
 import { scaleHeal } from '../data/healing.js';
@@ -27,6 +29,8 @@ import { LEGEND_SWORDS } from '../data/legendSwords.js';
 import { BURY_AT, buryStage, tickBury } from '../systems/buryFx.js';
 import { STRIKE_AT, tickStation } from '../systems/stationFx.js';
 import { minePose } from './minePose.js';
+import { catchPose, landsByHand, reachCatch, tickCatch } from '../systems/catchHaul.js';
+import { chopPose } from './chopPose.js';
 import { animateHorse, buildHorseModel, disposeHorseModel, hoofFalls, layReins } from '../world/horseModels.js';
 import { MOUNTS, isMountKind } from '../data/mounts.js';
 import { ROGUE_TIMERS, SMOKE_REVEAL, STEALTH_PACE, isHidden } from '../systems/rogue.js';
@@ -39,6 +43,8 @@ const R = 0.32;
 const MOUNT_R = 0.55;
 const SEAT_LIFT = 0.075;
 const TREAD_UP = 0.012;
+/** How far the head turns on the shoulders to keep the eyes on something (radians). */
+const NECK_TURN = 1.2;
 const TAU = Math.PI * 2;
 
 function angDiff(a, b) {
@@ -150,6 +156,10 @@ export class Player {
     this.atkPose = {};
     this.cycle = 0;
     this.moveAmt = 0;
+    // Which way the legs are travelling against the facing (hunterGait.js steerLegs).
+    this.way = { ahead: 1, across: 0, back: false, turn: 0 };
+    this.wayAt = null;
+    this.legYaw = 0;
     this.speed = 0;
     this.invuln = 0;
     this.chillT = 0;
@@ -407,7 +417,7 @@ export class Player {
       this.gripZ = supportGripZ(weaponFamily({ kind: 'melee' }, kind), gripBox);
       this.heldTipZ = gripBox.max.z;
       this.heldFootZ = gripBox.min.z;
-      // Which way the head spreads across the shaft: a carried axe stands that way up.
+      // Which way the head spreads across the shaft: a carried axe or hammer stands that way up.
       this.heldWideX = gripBox.max.x - gripBox.min.x > gripBox.max.y - gripBox.min.y;
       // How far a bow's limbs reach from the grip: a carried bow dips its front limb only as far as this clears the ground.
       this.heldLimbY = Math.max(gripBox.max.y, -gripBox.min.y);
@@ -1167,7 +1177,7 @@ export class Player {
     if (this.model.shieldG) this.model.shieldG.visible = shieldOnArm;
     if (this.model.shieldBack) this.model.shieldBack.visible = !shieldOnArm;
     if (this.model.offhand) this.model.offhand.visible = dualHeld && !this.shielding;
-    if (this.model.bookG) this.model.bookG.visible = !dualHeld && !twoHandHeld && !this.shielding;
+    if (this.model.bookG) this.model.bookG.visible = !dualHeld && !twoHandHeld && !this.shielding && !landsByHand(this);
   }
 
   /** Frost rising off a chilled hunter. */
@@ -1184,6 +1194,18 @@ export class Player {
     const moving = this.speed > 0.4 && this.state !== 'dead';
     this.moveAmt = lerp(this.moveAmt, moving ? clamp(this.speed / 4.7, 0.3, 1.4) : 0, Math.min(1, dt * 12));
     this.cycle += dt * (this.speed * gaitRate(this.moveAmt) + 0.01);
+    // The way travelled, from where the hunter really went (the same on every screen); a step across the map is none.
+    const at = this.wayAt || (this.wayAt = { x: this.pos.x, z: this.pos.z });
+    const gx = this.pos.x - at.x;
+    const gz = this.pos.z - at.z;
+    at.x = this.pos.x;
+    at.z = this.pos.z;
+    if (dt > 1e-4) {
+      const own = moving && this.state !== 'roll' && !this.mountModel && gx * gx + gz * gz < 4;
+      const sin = Math.sin(this.yaw);
+      const cos = Math.cos(this.yaw);
+      steerLegs(this.way, own ? (gx * cos - gz * sin) / dt : 0, own ? (gx * sin + gz * cos) / dt : 0, dt);
+    }
     if (this.mountModel) {
       this.hoofBeats();
       return;
@@ -1244,6 +1266,8 @@ export class Player {
     if (this._workHeld) aimWork(this);
     if (this.game.started) this._modelReady = true;
     this.syncObj();
+    // The fishing bag at the side and the fish in the hand follow the body where it now stands.
+    tickCatch(this, dt);
     this.updateTrail(dt);
 
     if (this.hurtT > 0) {
@@ -1335,6 +1359,17 @@ export class Player {
   }
 
   doAttackHit(it) {
+    // World 1 counts a swing once on each foe by its number, so only the swing's own contact is sent with it
+    // (src/net/mmo.js attackMonster): a skill cast beside it is a blow of its own.
+    this.swingContact = it.kind === 'melee' ? this.attackId : null;
+    try {
+      this.landAttack(it);
+    } finally {
+      this.swingContact = null;
+    }
+  }
+
+  landAttack(it) {
     const g = this.game;
     const f = this.facing;
     const mods = skillMods(g);
@@ -1424,8 +1459,11 @@ export class Player {
         g.spawnProjectile({ owner: 'player', ...this.shotOf(it, f), dmg, pierce, crit: aimed });
         g.audio.release(weaponFamily(it, it.held || this.heldKind));
       } else {
-        if (!g.progress.drawArrow()) return;
-        g.spawnProjectile({ owner: 'player', ...this.shotOf(it, f), dmg, crit: aimed, pierce });
+        const arrow = g.progress.drawArrow();
+        if (!arrow) return;
+        const shot = { owner: 'player', ...this.shotOf(it, f), dmg, crit: aimed, pierce };
+        g.arrowShot?.(shot, arrow);
+        g.spawnProjectile(shot);
         g.audio.release(weaponFamily(it, it.held || this.heldKind));
       }
     } else if (it.kind === 'throw') {
@@ -1554,6 +1592,21 @@ export class Player {
     }
   }
 
+  /** The height of the lowest corner of either boot, as posed. */
+  lowestSole() {
+    const m = this.model;
+    this.obj.updateWorldMatrix(true, false);
+    m.hip.updateWorldMatrix(true, false);
+    let low = Infinity;
+    for (const [side, ankle] of [[-1, m.ankleL], [1, m.ankleR]]) {
+      ankle.updateWorldMatrix(true, false);
+      const f = footBox(m, side);
+      const e = ankle.matrixWorld.elements;
+      for (const y of [f.y0, f.y1]) for (const z of [f.z0, f.z1]) low = Math.min(low, e[5] * y + e[9] * z + e[13]);
+    }
+    return low;
+  }
+
   /**
    * Wrists and ankles. A planted foot stays flat, the toe lifts as the heel
    * strikes and points through the swing. The weapon hand turns with the grip;
@@ -1645,9 +1698,9 @@ export class Player {
   armRig(dt) {
     const m = this.model;
     const fam = weaponFamily({ kind: 'melee' }, this.heldKind);
-    // A two-handed axe (not a pickaxe) is carried in one hand like a scythe.
-    const axe = fam === 'heavy' && comboStyle({}, this.heldKind) === 'axe' && !/pick/.test(this.heldKind || '');
-    const oneHandCarry = fam === 'scythe' || fam === 'staff' || axe;
+    // A two-handed axe or hammer (not a pickaxe) is carried in one hand like a scythe.
+    const haft = haftCarry(this.heldKind);
+    const oneHandCarry = fam === 'scythe' || fam === 'staff' || !!haft;
     const step = this.state === 'attack' ? this.attackStep : null;
     const ranged = !!step && this.attackItem?.kind === 'ranged';
     const k = step ? this.atkPose : null;
@@ -1656,7 +1709,7 @@ export class Player {
     let want = 0;
     if (free) {
       if (ranged) want = clamp(k.two || 0, 0, 1);
-      // A scythe, staff or two-handed axe is carried in one hand; the second hand comes onto the shaft only for the swing.
+      // A scythe, staff, two-handed axe or hammer is carried in one hand; the second hand comes onto the shaft only for the swing.
       else if (oneHandCarry) want = this.state === 'attack' && this.attackItem?.kind === 'melee' ? 1 : 0;
       else if (SUPPORT_FAMILIES.has(fam) && (this.state !== 'attack' || this.attackItem?.kind === 'melee')) want = 1;
     }
@@ -1692,7 +1745,7 @@ export class Player {
         const sway = Math.sin(this.cycle) * this.moveAmt * 0.018;
         this.levelWeapon();
         if (fam === 'staff') carryStaff(m, gripRoll(this.heldKind), sway, ease(this.carryW));
-        else if (axe) carryAxe(m, this.heldWideX ? Math.PI / 2 : 0, sway, ease(this.carryW));
+        else if (haft) carryAxe(m, this.heldWideX ? Math.PI / 2 : 0, sway, ease(this.carryW));
         else carryScythe(m, sway, ease(this.carryW));
       } else if (trailing) {
         const sway = Math.sin(this.cycle) * this.moveAmt * 0.014;
@@ -1727,6 +1780,7 @@ export class Player {
         }
       }
       if (fam === 'bow') this.carryBowAtRest(dt, free);
+      if (SHOOTER_FAMILIES.has(fam)) this.settleWeapon(dt, ranged || !!cast);
       if (!trailing && this.ikW > 0.01) this.placeSupportHand(this.ikW);
       // The off hand, free through a cast or a swing (guarding, working a trick, drawing the cloak), keeps out of it too.
       if ((castWork || (free && step)) && this.ikW < 0.05 && fam !== 'bow' && fam !== 'crossbow' && !this.shielding) clearFreeHand(m);
@@ -1735,12 +1789,9 @@ export class Player {
     const scythe = fam === 'scythe' ? m.heldSlot.children[0] : null;
     this.slideW = this.carryW > 0 ? ease(this.carryW) : Math.max(0, (this.slideW || 0) - dt * (this.castT > 0 ? 24 : 8));
     if (scythe) scythe.position.z = -SCYTHE_CARRY_GRIP * (this.heldTipZ || 1.4) * this.slideW;
-    // A two-handed axe slides the same way, to about halfway down its haft.
-    const axeHead = axe ? m.heldSlot.children[0] : null;
-    if (axeHead) {
-      const foot = this.heldFootZ ?? 0;
-      axeHead.position.z = -(foot + ((this.heldTipZ || 1.4) - foot) * AXE_CARRY_GRIP) * this.slideW;
-    }
+    // A two-handed axe or hammer slides the same way, to about halfway down its haft.
+    const hafted = haft ? m.heldSlot.children[0] : null;
+    if (hafted) hafted.position.z = haftSlide(haft, this.heldFootZ ?? 0, this.heldTipZ || 1.4) * this.slideW;
     // A staff slides the same way: by the middle while carried, down to its lower third to work a spell.
     const staff = fam === 'staff' ? m.heldSlot.children[0] : null;
     if (staff) {
@@ -1756,8 +1807,92 @@ export class Player {
     // Any other weapon swung or worked through a skill meets the ground instead of sinking into it.
     if ((step || castWork) && !staff && fam !== 'bow' && fam !== 'crossbow' && !this.mountModel && this.keepHeldOffFloor() && this.ikW > 0.01) this.placeSupportHand(this.ikW);
     if (drawW > 0.01) this.placeDrawHand(bowK, bowStep, drawW);
-    this.updateBowRig(shot || (ranged ? k : null), bowStep, drawW);
+    const short = SHOOTER_FAMILIES.has(fam) ? this.settleFreeHand(dt) : 0;
+    // The string is only in the fingers once they have reached it.
+    this.updateBowRig(shot || (ranged ? k : null), bowStep, drawW * (1 - smooth01(short / 0.1)), dt);
+    this.workFellingAxe(dt, !!haft);
     if (this.stow) reachCarried(m, this.stow.grip, this.stow.w);
+    reachCatch(this);
+  }
+
+  /** Both hands on the axe for a woodcutting stroke, eased in as the hunter sets to and out as they stop. */
+  workFellingAxe(dt, slides) {
+    const on = this.state === 'gather' && this.chopKeys && AXE_KIND.test(this.heldKind || '') && !(this.stow?.w > 0.05);
+    const was = this.chopW || 0;
+    this.chopW = on ? Math.min(1, was + dt * 5) : Math.max(0, was - dt * 6);
+    if (on) this.chopLast = this.chopKeys;
+    const axe = this.model.heldSlot.children[0];
+    if (!axe || !AXE_KIND.test(this.heldKind || '')) this.chopW = 0;
+    if (this.chopW > 0 && this.chopLast) {
+      this.pivot.updateMatrixWorld(true);
+      workAxe(this.model, this.pivot, this.chopLast, this.heldFootZ ?? 0, ease(this.chopW));
+    } else if (was > 0 && axe && !slides) axe.position.z = 0;
+  }
+
+  /**
+   * A shot or a spell is quick, but a fist and what it holds still travel there: no further in a frame than an arm can
+   * throw them. Without this a staff could stand up straight in one frame and lie on the line in the next. Measured in the
+   * hunter's own frame, so a turn or a whirl of the whole body is not held back.
+   */
+  settleWeapon(dt, acting) {
+    const m = this.model;
+    const s = this.settle || (this.settle = { t: 0, kind: null, at: new THREE.Vector3(), q: new THREE.Quaternion(), hand: new THREE.Vector3(), ok: false, handOk: false });
+    s.t = acting ? 0.35 : Math.max(0, s.t - dt);
+    this.pivot.updateMatrixWorld(true);
+    const body = this.pivot.getWorldQuaternion(LV_Q2);
+    const held = m.heldSlot.getWorldQuaternion(SETTLE_Q);
+    const want = LV_Q3.copy(body).invert().multiply(held);
+    const at = this.pivot.worldToLocal(m.hand.getWorldPosition(SETTLE_AT));
+    const fresh = !s.ok || s.kind !== this.heldKind || s.t <= 0 || dt <= 0 || this.stow?.w > 0.05;
+    s.ok = true;
+    s.kind = this.heldKind;
+    if (fresh) {
+      s.handOk = false;
+      s.at.copy(at);
+      s.q.copy(want);
+      return;
+    }
+    const far = at.distanceTo(s.at);
+    const reach = HAND_SPEED * dt;
+    const moved = far > reach;
+    s.at.lerp(at, moved ? reach / far : 1);
+    const turned = s.q.angleTo(want) > WEAPON_TURN * dt;
+    s.q.rotateTowards(want, WEAPON_TURN * dt);
+    if (!moved && !turned) return;
+    if (moved) {
+      m.upper.worldToLocal(this.pivot.localToWorld(SETTLE_AT.copy(s.at))).sub(m.armR.position);
+      solveArm(m.armR, m.elbowR, m.hand, SETTLE_AT, 1, 1);
+    }
+    held.copy(body).multiply(s.q);
+    m.heldSlot.quaternion.copy(m.hand.getWorldQuaternion(LV_Q1).invert().multiply(held));
+    m.armR.updateMatrixWorld(true);
+    // The short way from one side to the other can lie through the chest: the fist goes round it.
+    if (moved) {
+      clearAttackGrip(m, this.gripZ ?? -0.18, false);
+      m.armR.updateMatrixWorld(true);
+      this.pivot.worldToLocal(m.hand.getWorldPosition(s.at));
+    }
+  }
+
+  /** The same for the other hand (drawing, letting go of the string, a gesture). Returns how far short it still is. */
+  settleFreeHand(dt) {
+    const s = this.settle;
+    const m = this.model;
+    if (!s) return 0;
+    const at = this.pivot.worldToLocal(m.offhand.getWorldPosition(SETTLE_AT));
+    const fresh = !s.handOk || s.t <= 0 || this.ikW > 0.97;
+    s.handOk = true;
+    const far = at.distanceTo(s.hand);
+    const reach = HAND_SPEED * dt;
+    if (fresh || far <= reach) {
+      s.hand.copy(at);
+      return 0;
+    }
+    s.hand.lerp(at, reach / far);
+    m.upper.worldToLocal(this.pivot.localToWorld(SETTLE_AT.copy(s.hand))).sub(m.armL.position);
+    solveArm(m.armL, m.elbowL, m.offhand, SETTLE_AT, 1, -1);
+    m.armL.updateMatrixWorld(true);
+    return far - reach;
   }
 
   /**
@@ -1856,15 +1991,20 @@ export class Player {
         }
       }
       if (low >= floor) break;
+      // About the level line square to the weapon, so it only ever tips up or down on the wrist: turning each corner by
+      // its own line walks a broad head sideways. One pointed straight down (or a little past it) lies out in front.
       const r = FLOOR_LOW.sub(grip);
-      const len = r.length();
+      const along = FLOOR_ALONG.set(0, 0, 1).transformDirection(m.heldSlot.matrixWorld);
+      const end = r.dot(along) < 0 ? -1 : 1;
+      if (Math.abs(along.y) > 0.9) along.set(0, 0, end * -Math.sign(along.y)).transformDirection(this.pivot.matrixWorld);
+      FLOOR_AXIS.set(-along.z, 0, along.x).normalize();
+      const ahead = end * (r.x * FLOOR_AXIS.z - r.z * FLOOR_AXIS.x);
+      const len = Math.hypot(ahead, r.y);
       if (len < 1e-4) break;
-      const lift = Math.asin(clamp((floor - grip.y) / len, -1, 1)) - Math.asin(clamp(r.y / len, -1, 1));
-      if (lift <= 0) break;
-      // About the level line square to the low end, which turns that end straight up.
-      FLOOR_AXIS.set(-r.z, 0, r.x);
-      if (FLOOR_AXIS.lengthSq() < 1e-8) FLOOR_AXIS.set(1, 0, 0).applyQuaternion(this.pivot.quaternion);
-      FLOOR_TURN.setFromAxisAngle(FLOOR_AXIS.normalize(), lift + 0.005);
+      const rise = Math.asin(clamp((floor - grip.y) / len, -1, 1)) - Math.atan2(r.y, ahead);
+      if (rise <= 0) break;
+      const lift = end * (rise + 0.005);
+      FLOOR_TURN.setFromAxisAngle(FLOOR_AXIS, lift);
       m.heldSlot.getWorldQuaternion(FLOOR_ROT).premultiply(FLOOR_TURN);
       m.heldSlot.quaternion.copy(m.hand.getWorldQuaternion(LV_Q1).invert().multiply(FLOOR_ROT));
       turned = true;
@@ -1896,32 +2036,46 @@ export class Player {
   }
 
   /** Bend the string to the draw hand and keep a nocked arrow on it until the release. */
-  updateBowRig(k, step, drawW) {
+  updateBowRig(k, step, drawW, dt = 0) {
     const s = this.bowStr;
     if (!s) return;
     const m = this.model;
     const [tx, ty, tz] = s.userData.top;
     const [, by] = s.userData.bottom;
+    // The limbs bend with the draw and spring straight at the release.
+    const pull = k ? clamp(k.pull || 0, 0, 1.1) * clamp(drawW, 0, 1) : 0;
+    const bent = this.bowBend || 0;
+    this.bowBend = pull > bent ? pull : Math.max(pull, bent - dt * 14);
+    if (bent > 0.5 && pull < 0.1 && !(this.twangT < 0.05)) this.twangT = 0;
+    const limbs = s.parent;
+    limbs.scale.set(1, 1 - 0.055 * this.bowBend, 1 + 0.07 * this.bowBend);
     const mid = RIG_V3.set(tx, (ty + by) / 2 + NOCK_RISE, tz);
     let nock = null;
     if (k && drawW > 0.05) {
       m.armL.updateMatrixWorld(true);
       const hand = m.offhand.getWorldPosition(RIG_V1);
-      m.heldSlot.worldToLocal(hand);
+      limbs.updateWorldMatrix(true, false);
+      limbs.worldToLocal(hand);
       // The string never pushes forward of rest; it follows the hand back and sideways.
       hand.z = Math.min(hand.z, tz);
       nock = mid.clone().lerp(hand, clamp(drawW, 0, 1));
+    } else if (this.twangT < TWANG_S) {
+      // Let go, it hums to rest.
+      this.twangT += dt;
+      nock = mid.clone();
+      nock.z += TWANG * Math.exp(-this.twangT * 13) * Math.cos(this.twangT * 95);
     }
     bendBowString(s, nock);
     const arrow = this.nockArrow;
     if (!arrow) return;
-    const show = !!k && (k.arw || 0) > 0.5;
+    // It comes with the fingers that nock it, not before them.
+    const show = !!k && (k.arw || 0) > 0.5 && drawW > 0.4;
     arrow.visible = show;
     if (!show) return;
-    const tail = nock || mid;
+    const tail = (nock || mid).multiply(limbs.scale);
     arrow.position.copy(tail);
     // The shaft runs from the nock to the arrow rest just above the grip, on the riser's side.
-    const dir = RIG_V1.set(0.03 - tail.x, mid.y - 0.02 - tail.y, 0.05 - tail.z).normalize();
+    const dir = RIG_V1.set(0.03 - tail.x, (ty + by) / 2 + NOCK_RISE - 0.02 - tail.y, 0.05 - tail.z).normalize();
     arrow.quaternion.setFromUnitVectors(RIG_Z, dir);
   }
 
@@ -1953,7 +2107,17 @@ export class Player {
     const riding = !!this.mountModel;
     const mv = riding ? 0 : this.moveAmt;
     const run = Math.min(1.1, mv);
-    const step = gait(this.cycle, mv);
+    // Seen from the hips, which are themselves turned part of the way toward the travel.
+    const way = this.way;
+    const hipCos = Math.cos(this.legYaw);
+    const hipSin = Math.sin(this.legYaw);
+    const step0 = gait(this.cycle, mv, undefined, way.ahead * hipCos + way.across * hipSin, way.across * hipCos - way.ahead * hipSin);
+    // Shooting or casting on the move the legs walk on under the aim; standing, they take the stance the move is keyed for.
+    const walkW = riding ? 0 : smooth01((mv - 0.1) / 0.2);
+    let stepW = 0;
+    let keyLegs = null;
+    let acting = false;
+    const step = step0;
     const armSwing = step.arm * (0.38 + 0.24 * step.run);
     const heldBlade = BLADES.has(this.heldKind);
     const heldFamily = weaponFamily({ kind: 'melee' }, this.heldKind);
@@ -1976,6 +2140,9 @@ export class Player {
     let rate = 22;
     // The mining stroke's elbow and pick angle (minePose.js), applied with the joints below.
     let mineKeys = null;
+    let rodYaw = 0;
+    // The woodcutting stroke (chopPose.js): the arms follow the axe, in armRig.
+    let chopKeys = null;
 
     const idle = 1 - Math.min(1, mv * 2);
     // A carried scythe or staff leaves the other arm free until the swing (or, for a staff, the spell).
@@ -2017,9 +2184,16 @@ export class Player {
     let legR = step.legR;
     // Shoulders turn against the hips, in time with the arms.
     torsoYaw = step.arm * (0.1 + 0.1 * step.run);
-    lean = run * 0.1 + clamp(this.accSm * 0.0055, -0.14, 0.2);
+    lean = run * 0.1 * way.ahead + clamp(this.accSm * 0.0055, -0.14, 0.2);
     tilt = clamp(-this.yawRate * 0.012, -0.16, 0.16) * Math.min(1, run + 0.2);
-    hipX = step.sway + Math.sin(t * 0.8) * 0.012 * idle;
+    tilt -= run * 0.12 * way.across;
+    // Standing, the weight goes slowly from one leg to the other over feet that stay put (hunterSteps.js), one foot a
+    // little ahead of the other.
+    const shift = (Math.sin(t * 0.52) * 0.02 + Math.sin(t * 0.83 + 1) * 0.008) * idle;
+    hipX = step.sway + shift;
+    const stood = 1 - Math.min(1, mv * 5);
+    legL += 0.07 * stood;
+    legR -= 0.07 * stood;
     tilt += hipX * -1.5;
     armR += Math.sin(t * 2.2) * 0.03 * idle;
     armL += Math.sin(t * 2.2 + 1) * 0.04 * idle;
@@ -2074,11 +2248,16 @@ export class Player {
           legR = k.lR;
           headPitch = k.hp;
           if (it.kind === 'ranged') {
+            // The step's own drive (a lunge, a leap) keeps its stance; any other travel is walked.
+            stepW = walkW * (1 - Math.min(1, Math.abs(stepLunge(step, tt)) * 1.6)) * (1 - smooth01(atkHop / 0.08));
+            keyLegs = [legL, legR];
+            legL = lerp(legL, step0.legL, stepW);
+            legR = lerp(legR, step0.legR, stepW);
+            crouch *= 1 - stepW * 0.4;
             // Shooters keep their eyes on the line of fire while the torso turns side-on,
             // and the shot gives a small kick back through the shoulders.
             const kick = Math.exp(-Math.pow((tt - hitT) / 0.06, 2)) * (tt > hitT - 0.02 ? 1 : 0);
-            headYaw -= torsoYaw * 0.62;
-            headPitch -= lean * 0.2;
+            headPitch -= lean * 0.4;
             lean -= kick * (family === 'crossbow' ? 0.07 : 0.035);
             torsoYaw += kick * (family === 'bow' ? 0.06 : 0.03);
             break;
@@ -2092,8 +2271,7 @@ export class Player {
           const mass = family === 'heavy' ? 1.3 : family === 'scythe' ? 1.15 : family === 'spear' ? 0.85 : family === 'dual' ? 0.75 : 0.9;
           hipX += bodySide * (0.016 + impactPulse * 0.025) * followThrough * mass;
           tilt += bodySide * impactPulse * 0.04 * mass;
-          headYaw -= torsoYaw * 0.18;
-          headPitch -= lean * 0.1;
+          headPitch -= lean * 0.45;
           lean += impactPulse * 0.06 * mass;
           if (family !== 'dual') armLz += bodySide * impactPulse * 0.06;
           // Plant the lead foot and turn the rear foot through the cut.
@@ -2348,41 +2526,41 @@ export class Player {
           legL = k.legL;
           legR = k.legR;
         } else if (a.name === 'chop') {
-          if (u < 0.5) {
-            const p = ease(u / 0.5);
-            armR = lerp(-0.7, -3.0, p);
-            armL = lerp(-0.4, -2.75, p);
-            armRz = lerp(-0.05, 0.1, p);
-            armLz = lerp(0.05, -0.05, p);
-            lean = lerp(0.06, -0.3, p);
-            torsoYaw = lerp(0, 0.22, p);
-            legL = lerp(0.25, 0.5, p);
-            legR = lerp(-0.25, -0.2, p);
-            crouch = 0.02;
-            headPitch = lerp(0, -0.12, p);
-          } else if (u < 0.62) {
-            const f = ease((u - 0.5) / 0.12);
-            armR = lerp(-3.0, 0.1, f);
-            armL = lerp(-2.75, -0.1, f);
-            armRz = 0.1;
-            lean = lerp(-0.3, 0.62, f);
-            torsoYaw = lerp(0.22, -0.12, f);
-            legL = lerp(0.5, 0.85, f);
-            legR = lerp(-0.2, -0.55, f);
-            crouch = lerp(0.02, 0.13, f);
-            headPitch = lerp(-0.12, 0.2, f);
-          } else {
-            const q = ease((u - 0.62) / 0.38);
-            armR = lerp(0.1, -0.7, q);
-            armL = lerp(-0.1, -0.4, q);
-            armRz = 0.1 * (1 - q) - 0.05 * q;
-            lean = lerp(0.62, 0.06, q);
-            torsoYaw = lerp(-0.12, 0, q);
-            legL = lerp(0.85, 0.25, q);
-            legR = lerp(-0.55, -0.25, q);
-            crouch = lerp(0.13, 0.02, q);
-            headPitch = lerp(0.2, 0, q);
-          }
+          // Side cuts into the trunk, one side then the other (chopPose.js). Which side rides in `dip`, as for the
+          // pick, so every screen shows the same swing. The arms are brought to the axe in armRig.
+          const k = chopPose(u, a.dip);
+          chopKeys = k;
+          // Knees soft, feet planted well apart.
+          legL = 0.34;
+          legR = -0.3;
+          legLz = 0.1;
+          legRz = -0.1;
+          armR = -1.1;
+          armL = -1.1;
+          torsoYaw = k.yaw;
+          lean = k.lean;
+          crouch = k.crouch;
+          tilt = k.tilt;
+          hipX = k.hipX;
+          headYaw = k.headYaw;
+          headPitch = k.headPitch;
+        } else if (a.name === 'shear') {
+          // Down on one knee against the sheep: the left hand holds it by the wool, the right runs the shears along
+          // its side in two long closing strokes (gatherFx.js SNIP_AT) and draws back for the next.
+          const kneel = ease(clamp(this.stateT / 0.35, 0, 1));
+          const push = Math.sin(clamp(u / 0.8, 0, 1) * Math.PI);
+          const snip = Math.max(0, Math.sin(u * Math.PI * 2 * 3)) * (u < 0.8 ? 1 : 0);
+          crouch = 0.3 * kneel;
+          legL = 0.85 * kneel;
+          legR = -0.5 * kneel;
+          lean = (0.3 + 0.12 * push) * kneel;
+          headPitch = 0.3 * kneel;
+          headYaw = lerp(-0.12, 0.12, push);
+          armL = -1.25;
+          armLz = 0.3;
+          armR = lerp(-0.95, -1.4, push) + snip * 0.07;
+          armRz = lerp(-0.45, 0.12, push);
+          torsoYaw = lerp(-0.18, 0.14, push);
         } else if (a.name === 'cast') {
           const back = ease(clamp(u / 0.5, 0, 1));
           const fwd = ease(clamp((u - 0.5) / 0.16, 0, 1));
@@ -2407,14 +2585,33 @@ export class Player {
           headYaw = Math.sin(t * 0.7) * 0.12;
         } else if (a.name === 'bite') {
           const y1 = ease(clamp(u / 0.3, 0, 1));
-          const y2 = ease(clamp((u - 0.35) / 0.65, 0, 1));
-          armR = lerp(lerp(-1.05, -2.3, y1), -1.1, y2);
-          armL = lerp(-0.62, -1.5, y1) * (1 - y2) + -0.6 * y2;
-          lean = lerp(lerp(0.07, -0.34, y1), 0.07, y2);
-          torsoYaw = -0.12;
-          legL = 0.4 * (1 - y2) + 0.28 * y2;
-          legR = -0.4 * (1 - y2) - 0.28 * y2;
-          headPitch = lerp(0.14, -0.2, y1) * (1 - y2) + 0.14 * y2;
+          // The strike throws the rod back, then the hunter leans against the fish and it pulls (`dip`) until it gives.
+          const y2 = ease(clamp((u - 0.35) / 0.4, 0, 1));
+          const pull = a.dip || 0;
+          armR = lerp(lerp(-1.05, -2.3, y1), -1.72 + pull * 0.2, y2);
+          armL = lerp(lerp(-0.62, -1.5, y1), -1.2 + pull * 0.14, y2);
+          armLz = 0.16 * y1;
+          lean = lerp(lerp(0.07, -0.34, y1), -0.2 + pull * 0.07, y2);
+          torsoYaw = -0.12 + pull * 0.05 * y2;
+          legL = lerp(0.28, 0.42, y1);
+          legR = -lerp(0.28, 0.42, y1);
+          crouch = 0.05 * y1;
+          headPitch = lerp(lerp(0.14, -0.2, y1), 0.12, y2);
+        } else if (a.name === 'catch') {
+          const k = catchPose(u, a.dip > 0.5);
+          rate = 16;
+          armR = k.armR;
+          armRz = k.armRz;
+          armL = -0.62;
+          armLz = 0.12;
+          lean = k.lean;
+          torsoYaw = k.torsoYaw;
+          legL = k.legL;
+          legR = k.legR;
+          crouch = k.crouch;
+          headPitch = k.headPitch;
+          headYaw = k.headYaw;
+          rodYaw = k.rodYaw;
         } else if (a.name === 'net') {
           const rise = ease(clamp(u / 0.22, 0, 1));
           const dip = ease(clamp((u - 0.22) / 0.26, 0, 1));
@@ -2464,8 +2661,10 @@ export class Player {
       default:
     }
 
-    // A ranger's backward spring is keyed as a skill of its own; every other leap flies arms-high.
-    if ((this.leapArm || this.leapT > 0) && !(this.castT > 0 && this.castAnim === 'disengage')) {
+    // A leaping skill is keyed from take-off to landing; any other leap flies arms-high.
+    const inAir = this.leapArm || this.leapT > 0;
+    const castKeys = this.castT > 0 ? skillPose(this.castAnim, this.heldKind) : null;
+    if (inAir && !castKeys?.land) {
       const rising = this.vy > 0;
       armR = rising ? -2.6 : -0.4;
       armL = rising ? -2.6 : -0.2;
@@ -2473,12 +2672,22 @@ export class Player {
       legR = rising ? 0.2 : 0.7;
       lean = rising ? 0.45 : 0.15;
       torsoYaw = 0;
-    } else if (this.castT > 0 && skillPose(this.castAnim, this.heldKind)) {
-      const keyedPose = skillPose(this.castAnim, this.heldKind);
+    } else if (castKeys) {
+      const keyedPose = castKeys;
+      if (keyedPose.land) {
+        // Flown until the feet touch down, however far the ground falls away, then on from the landing.
+        const e = this.castDur - this.castT;
+        if (e < 0.05) this.castFlown = false;
+        if (this.leapArm) {
+          this.castFlown = true;
+          if (e > keyedPose.land - 0.02) this.castT = this.castDur - keyedPose.land + 0.02;
+        } else if (this.castFlown && e < keyedPose.land) this.castT = this.castDur - keyedPose.land;
+      }
       // Crafting loops its stroke for as long as the work runs (src/systems/craftWork.js).
-      const { v, w } = keyedPose.cycle ? sampleCycle(keyedPose, this._workT || 0, this.castT) : samplePose(keyedPose, clamp(1 - this.castT / (this.castDur || 1), 0, 1));
+      const { v, w } = keyedPose.cycle ? sampleCycle(keyedPose, this._workT || 0, this.castT) : performPose(keyedPose, clamp(1 - this.castT / (this.castDur || 1), 0, 1));
       // Walking keeps the legs; the upper body still plays the skill.
-      const legW = w * (1 - Math.min(1, mv * 1.5));
+      const legW = w * (inAir ? 1 : 1 - walkW);
+      acting = true;
       const mix = (cur, key, k) => (key === undefined ? cur : lerp(cur, key, k));
       armR = mix(armR, v.armR, w);
       armL = mix(armL, v.armL, w);
@@ -2489,11 +2698,25 @@ export class Player {
       tilt = mix(tilt, v.tilt, w);
       headPitch = mix(headPitch, v.head, w);
       headYaw = mix(headYaw, v.headYaw, w);
+      if (!keyedPose.cycle && v.aim === undefined) {
+        // Nobody holds power still: the raised arms float and the chest breathes with it, and an arm braced behind a
+        // weapon or a shield gives a little. By the cast's own clock, so it is the same on every screen.
+        const e = (this.castDur || 1) - this.castT;
+        const live = w * smooth01((e - castBeat(keyedPose)) / 0.2) * (SPELL_FAMILIES.has(heldFamily) ? 1 : 0.6);
+        armR += Math.sin(e * 10.5) * 0.035 * live;
+        armL += Math.sin(e * 9.3 + 1.9) * 0.055 * live;
+        armLz += Math.sin(e * 7.1) * 0.04 * live;
+        lean += Math.sin(e * 8.2 + 0.6) * 0.018 * live;
+        torsoYaw += Math.sin(e * 5.4) * 0.03 * live;
+      }
       crouch = mix(crouch, v.crouch, legW);
       legL = mix(legL, v.legL, legW);
       legR = mix(legR, v.legR, legW);
+      // The legs are on the sides their names say: the right one spreads to +z, the left one to -z.
+      legRz = mix(legRz, v.wide === undefined ? undefined : v.wide, legW);
+      legLz = mix(legLz, v.wide === undefined ? undefined : -v.wide, legW);
       pivotY += (v.hop || 0) * legW;
-      this.castPose = { eR: v.eR, eL: v.eL, w, spin: v.spin, lv: v.lv, wp: v.wp, wr: v.wr, wy: v.wy, two: v.two, aim: v.aim, dw: v.dw, pull: v.pull, arw: v.arw, dl: v.dl, oL: v.oL, oR: v.oR, xL: v.xL, xR: v.xR, tL: v.tL, tR: v.tR, uL: v.uL, uR: v.uR };
+      this.castPose = { py: keyedPose.cycle ? undefined : v.py, eR: v.eR, eL: v.eL, w, spin: v.spin, lv: v.lv, wp: v.wp, wr: v.wr, wy: v.wy, two: v.two, aim: v.aim, dw: v.dw, pull: v.pull, arw: v.arw, dl: v.dl, oL: v.oL, oR: v.oR, xL: v.xL, xR: v.xR, tL: v.tL, tR: v.tR, uL: v.uL, uR: v.uR };
     } else if (this.castT > 0) {
       if (this.castAnim === 'spin') {
         armR = -1.6;
@@ -2582,11 +2805,13 @@ export class Player {
     }
     const airborne = this.leapArm || this.leapT > 0;
     const locomoting = this.state !== 'attack' && this.state !== 'roll' && this.state !== 'dead' && !airborne;
+    if (locomoting) stepW = 1;
     const rangedAim = this.state === 'attack' && this.attackItem?.kind === 'ranged';
 
     const flexOf = (total) => 0.14 + clamp(-total - 0.5, 0, 2.6) * 0.3;
     let eR = flexOf(armR) + (this.state === 'attack' ? 0 : idleElbowR);
     if (mineKeys) eR = mineKeys.eR;
+    this.chopKeys = chopKeys;
     let eL = flexOf(armL) + (this.state === 'attack' ? 0 : idleElbowL);
     const cp = this.castT > 0 && skillPose(this.castAnim, this.heldKind) ? this.castPose : null;
     if (cp) {
@@ -2641,8 +2866,8 @@ export class Player {
     let kL = step.kneeL;
     let kR = step.kneeR;
     if (this.state === 'attack') {
-      kL = 0.1 + Math.abs(legL) * 0.45;
-      kR = 0.1 + Math.abs(legR) * 0.45;
+      kL = lerp(0.1 + Math.abs(keyLegs ? keyLegs[0] : legL) * 0.45, step.kneeL, stepW);
+      kR = lerp(0.1 + Math.abs(keyLegs ? keyLegs[1] : legR) * 0.45, step.kneeR, stepW);
     }
     if (airborne) {
       kL = this.vy > 0 ? 0.9 : 0.35;
@@ -2695,13 +2920,29 @@ export class Player {
     if (heldFamily === 'crossbow' && rangedAim && this.attackStep) {
       torsoYaw = torsoYaw * 0.2 + CROSSBOW_STANCE_YAW * this.atkPose.aim;
     }
-    const pelvis = torsoYaw * 0.3 + (locomoting ? step.pelvisYaw : 0);
-    const list = locomoting ? step.pelvisList : 0;
+    // The hips turn toward the way travelled, no further than the waist can twist under the aim.
+    const hipTurn = clamp(way.turn * stepW, torsoYaw * 0.7 - 1.15, torsoYaw * 0.7 + 1.15);
+    const keyed = this.state === 'attack' && this.attackStep;
+    // A swing turns the hips first and further, over the planted feet; the chest unwinds on top of them.
+    // A cast does the same, its hips on their own time ahead of the chest.
+    const castPy = acting && !keyed ? this.castPose.py : undefined;
+    const hipKey = keyed ? this.atkPose.py * (this.attackItem?.kind === 'melee' ? 0.45 : 0.34)
+      : castPy !== undefined ? lerp(torsoYaw * 0.3, castPy * (this.castPose.aim === undefined ? 0.42 : 0.32), this.castPose.w)
+        : torsoYaw * 0.3;
+    const pelvis = clamp(hipKey, torsoYaw - 0.8, torsoYaw + 0.8) + hipTurn + step.pelvisYaw * stepW;
+    // The hip rides up over the leg that carries the weight.
+    const list = step.pelvisList * stepW + (locomoting ? shift * 1.5 * stood : 0);
+    legLz += step.legLz * stepW;
+    legRz += step.legRz * stepW;
     const shoulderTargetR = armR + eR;
     const shoulderTargetL = armL + eL;
     const wA = rate;
-    const keyed = this.state === 'attack' && this.attackStep;
-    const keyBlend = keyed ? ease(clamp(this.stateT / (0.18 * this.stateDur), 0, 1)) : 0;
+    // A cast is eased into from wherever the arms were, and is on its keys by the beat its blow or bolt leaves on;
+    // afterwards the arms loosen and swing through the rest with some give.
+    const sinceBeat = acting ? this.castDur - this.castT - castBeat(castKeys) : 0;
+    const castOn = acting && !castKeys.cycle && !(flinch > 0) && this.state !== 'attack' && this.state !== 'roll' && this.state !== 'dead' && this.state !== 'stagger';
+    const keyBlend = keyed ? ease(clamp(this.stateT / (0.18 * this.stateDur), 0, 1))
+      : castOn ? ease(clamp((this.castDur - this.castT) / clamp(castBeat(castKeys) * 1.25, 0.12, 0.2), 0, 1)) * (1 - 0.6 * smooth01((sinceBeat - 0.02) / 0.1)) : 0;
     // Blend into the clip, then follow its timing so the hands arrive on
     // the contact frame. The key easing supplies the swing's acceleration.
     const jointPose = (key, target, frequency, damping) => {
@@ -2718,6 +2959,15 @@ export class Player {
     m.armL.rotation.z = jointPose('armLz', armLz, wA * 0.8, 0.8);
     m.elbowR.rotation.x = -jointPose('elR', eR, wA * 0.75, 0.55);
     m.elbowL.rotation.x = -jointPose('elL', eL, wA * 0.75, 0.55);
+    // The shoulder goes with the arm: up as it is raised overhead, forward as it reaches, and it lifts with a breath.
+    const girdle = (arm, x) => {
+      const rest = arm.userData.rest || (arm.userData.rest = arm.position.clone());
+      const up = smooth01((-x - 1.2) / 1.7);
+      const out = Math.sin(clamp(-x, 0, Math.PI));
+      arm.position.set(rest.x * (1 - 0.06 * up), rest.y + 0.035 * up + Math.sin(t * 1.9) * 0.003 * idle, rest.z + 0.022 * out);
+    };
+    girdle(m.armR, m.armR.rotation.x);
+    girdle(m.armL, m.armL.rotation.x);
     const aimed = heldFamily === 'bow' || heldFamily === 'crossbow';
     let weaponPitch = 0;
     let weaponYaw = 0;
@@ -2730,6 +2980,10 @@ export class Player {
     if (heldFamily === 'staff' && this.state === 'idle' && !this.sipping) {
       level = 1;
       weaponPitch = -0.6;
+    }
+    if (heldBlade && locomoting && step.amount > 0) {
+      // The wrist gives as the arm swings, so a blade carried at a run rides steady instead of waving with the fist.
+      weaponPitch -= (m.armR.rotation.x + m.elbowR.rotation.x + 1.09) * 0.6 * Math.min(1, step.amount);
     }
     this.levelRoll = 0;
     this.levelYaw = 0;
@@ -2753,7 +3007,9 @@ export class Player {
       const family = weaponFamily(this.attackItem, this.attackItem.held || this.heldKind);
       const weight = family === 'heavy' ? 1.3 : family === 'scythe' ? 1.15 : family === 'spear' ? 0.6 : family === 'dual' ? 0.75 : 0.7;
       // The wrist is keyed per step and trails the forearm a little after contact.
-      const reach = Math.exp(-Math.pow((tt - hitT) / 0.14, 2));
+      // (Driven into the ground, it stays down until it is heaved out again.)
+      const down = this.attackStep.ground || hitT;
+      const reach = Math.exp(-Math.pow((tt - clamp(tt, hitT, down)) / 0.14, 2));
       // Let the wrists drive the head or edge through the target as the
       // shoulders come forward. Thrusts already have a level weapon track.
       weaponPitch = (k.wp || 0) + (family === 'spear' ? 0 : reach * -k.aR * 0.68) + impact * 0.06 * weight;
@@ -2781,6 +3037,7 @@ export class Player {
       this.levelW = level;
     }
     if (mineKeys) weaponPitch = mineKeys.wp;
+    if (rodYaw) weaponYaw = rodYaw;
     this.levelPitch = weaponPitch;
     m.heldSlot.rotation.x = aimed ? -(m.armR.rotation.x + m.elbowR.rotation.x) : jointPose('weaponPitch', weaponPitch, rate * 0.72, 0.8);
     m.heldSlot.rotation.y = jointPose('weaponYaw', weaponYaw, rate * 0.68, 0.8);
@@ -2810,7 +3067,7 @@ export class Player {
     }
 
     // The stride is already a smooth curve; a stiff spring keeps the planted foot under the ground speed.
-    const striding = locomoting && mv > 0.2;
+    const striding = stepW > 0.5 && mv > 0.2;
     const rolling = this.state === 'roll';
     const legW = striding ? 70 : rolling ? 48 : this.state === 'attack' ? 30 : 26;
     const kneeW = striding ? 70 : rolling ? 48 : 30;
@@ -2818,8 +3075,8 @@ export class Player {
     m.legR.rotation.x = sp.step('legR', legR, dt, legW, striding ? 1 : 0.85);
     m.kneeL.rotation.x = sp.step('kL', kL, dt, kneeW, striding ? 1 : 0.8);
     m.kneeR.rotation.x = sp.step('kR', kR, dt, kneeW, striding ? 1 : 0.8);
-    m.legL.rotation.z = sp.step('legLz', legLz, dt, legW * 0.7, 0.8);
-    m.legR.rotation.z = sp.step('legRz', legRz, dt, legW * 0.7, 0.8);
+    m.legL.rotation.z = sp.step('legLz', legLz, dt, striding ? legW : legW * 0.7, striding ? 1 : 0.8);
+    m.legR.rotation.z = sp.step('legRz', legRz, dt, striding ? legW : legW * 0.7, striding ? 1 : 0.8);
     m.legL.position.y = 0;
     m.legR.position.y = 0;
     // Standing, casting or swinging, both feet stay on the floor whatever the stance (hunterFeet.js): the hip stands on
@@ -2828,7 +3085,7 @@ export class Player {
     const bodyRoll = this.pivot.rotation.z + (tilt * 0.4 - this.pivot.rotation.z) * Math.min(1, dt * 10);
     const hopNow = pivotY - 0.55 + atkHop;
     const grounded = !riding && !airborne && this.state !== 'roll' && this.state !== 'dead';
-    const plantW = grounded ? (this.state === 'attack' ? 1 : 1 - Math.min(1, mv * 1.5)) * (1 - smooth01(clamp((hopNow - 0.015) / 0.08, 0, 1))) : 0;
+    const plantW = grounded ? (this.state === 'attack' ? 1 - stepW : acting ? 1 - walkW : 1 - Math.min(1, mv * 1.5)) * (1 - smooth01(clamp((hopNow - 0.015) / 0.08, 0, 1))) : 0;
     const rollTan = Math.tan(bodyRoll);
     const floorOff = (leg) => (leg.position.x + m.hip.position.x) * rollTan;
     if (plantW > 0.001) {
@@ -2846,7 +3103,7 @@ export class Player {
       m.kneeR.rotation.x = lerp(m.kneeR.rotation.x, sol.kR, plantW);
     }
     this.plantW = plantW;
-    this.poseHandsAndFeet(dt, locomoting);
+    this.poseHandsAndFeet(dt, stepW > 0.5);
     // Articulate the wrist without applying the keyed weapon rotation twice.
     m.heldSlot.quaternion.premultiply(WRIST_Q.copy(m.wristR.quaternion).invert());
     if (DUAL_KINDS.has(this.heldKind)) {
@@ -2859,24 +3116,28 @@ export class Player {
       m.shieldG.rotation.z = -m.armL.rotation.z - m.elbowL.rotation.z - m.wristL.rotation.z;
     }
 
-    m.hip.rotation.y = sp.step('pelvis', pelvis, dt, 18, 0.8);
+    m.hip.rotation.y = jointPose('pelvis', pelvis, 18, 0.8);
+    this.legYaw = m.hip.rotation.y - step.pelvisYaw * stepW - (acting || rangedAim ? 0 : keyed ? hipKey : torsoYaw * 0.3);
     m.upper.rotation.y = jointPose('torsoY', torsoYaw - pelvis, rate * 0.75, 0.7);
     const meleeSwingOn = this.state === 'attack' && this.attackItem?.kind === 'melee';
     m.upper.rotation.x = jointPose('lean', lean, meleeSwingOn ? 24 : 16, 0.7);
     // The pelvis dips toward the swinging leg; the shoulders stay level over it.
     m.hip.rotation.z = sp.step('pelvisList', list, dt, 20, 0.8);
     m.upper.rotation.z = jointPose('tiltZ', tilt * 0.6, meleeSwingOn ? 18 : 12, 0.9) - m.hip.rotation.z * 1.3;
-    m.head.rotation.x = sp.step('headX', headPitch, dt, rolling ? 40 : 14, rolling ? 0.85 : 0.65);
+    m.head.rotation.x = sp.step('headX', headPitch, dt, rolling ? 40 : lerp(14, 26, this.gazeW || 0), rolling ? 0.85 : 0.7);
     const torsoWorld = m.hip.rotation.y + m.upper.rotation.y;
-    m.head.rotation.y = sp.step('headY', -torsoWorld * 0.55 + headYaw - m.hip.rotation.y * 0, dt, 12, 0.75);
+    // The eyes stay on the target while the shoulders turn under them, as far as the neck goes.
+    this.gazeW = lerp(this.gazeW || 0, this.state === 'attack' || acting ? 1 : 0, Math.min(1, dt * 18));
+    const neck = clamp(headYaw - torsoWorld * lerp(0.55, 1, this.gazeW), -NECK_TURN, NECK_TURN);
+    m.head.rotation.y = sp.step('headY', neck, dt, lerp(12, acting ? 52 : 34, this.gazeW), 0.85);
     m.upper.position.y = Math.sin(t * 1.9) * 0.006 * idle;
 
     const depth = (th, k) => m.thigh * Math.cos(th) + m.shin * Math.cos(th + k);
     if (this.state === 'roll' || this.state === 'dead') {
       m.hip.position.y = m.hipY - crouch + bobExtra;
     } else {
-      const d = Math.max(depth(m.legL.rotation.x, m.kneeL.rotation.x), depth(m.legR.rotation.x, m.kneeR.rotation.x));
-      let hipY = d + bobExtra + (locomoting ? step.flight : 0);
+      const d = Math.max(depth(m.legL.rotation.x, m.kneeL.rotation.x) * Math.cos(m.legL.rotation.z), depth(m.legR.rotation.x, m.kneeR.rotation.x) * Math.cos(m.legR.rotation.z));
+      let hipY = d + bobExtra + step.flight * stepW;
       // The planted height from the feet as they now are, ankles and all: the lower foot's sole on the floor.
       const reach = (leg, knee, ankle, side) => legDrop(footBox(m, side), leg.rotation.x, knee.rotation.x, ankle.rotation.x, leg.rotation.z) - floorOff(leg);
       const planted = grounded ? Math.max(reach(m.legL, m.kneeL, m.ankleL, -1), reach(m.legR, m.kneeR, m.ankleR, 1)) - 0.55 * (1 - Math.cos(bodyRoll)) / Math.cos(bodyRoll) : 0;
@@ -2893,6 +3154,29 @@ export class Player {
     this.pivot.rotation.y = this.state === 'attack' && this.attackStep ? this.atkPose.spin || 0 : cp?.spin || 0;
     this.pivot.rotation.z = bodyRoll;
     this.pivot.position.y = pivotY + atkHop;
+    // Striding across the facing, a turned hip and a leaning body swing a foot lower than its joint angles say.
+    if (!riding) {
+      // A leg reaching out to the side sets its foot down flat, not on its edge.
+      m.ankleL.rotation.z = -(m.legL.rotation.z + m.hip.rotation.z) * 0.85 * stepW;
+      m.ankleR.rotation.z = -(m.legR.rotation.z + m.hip.rotation.z) * 0.85 * stepW;
+    }
+    if (grounded && stepW > 0.01) {
+      const under = this.obj.position.y + Math.max(0, hopNow) - this.lowestSole();
+      if (under > 0) m.hip.position.y += under;
+    }
+    if (riding) this.steps = null;
+    else {
+      // The feet hold their ground while the body moves over them, and step to a new stance (hunterSteps.js).
+      const swinging = this.state === 'attack' && this.attackStep;
+      (this.steps || (this.steps = new FootSteps())).update(this, dt, plantW, {
+        quick: this.state === 'attack' || acting,
+        // The foot comes down with the blow, or as the bolt leaves the hand.
+        to: swinging ? this.attackHitFrac * this.stateDur - this.stateT : acting && !castKeys.cycle ? castBeat(castKeys) - (this.castDur - this.castT) : 0,
+        // A cast that turns the whole body is stepped round; only a swing's quicker whirl carries the feet with it.
+        turn: acting ? 21 : 5.4,
+        ahead: swinging ? lungeLeft(this.attackStep, this.stateT / this.stateDur) * this.stateDur * 0.75 : 0,
+      });
+    }
     if (m.capeG) {
       // The cape flares out behind a running hunter and settles when they stop. Under a quiver it stays strapped
       // to the back and only stirs.
@@ -3040,6 +3324,17 @@ const STOW_TIME = 0.85;
 const STOW_SEAT = 0.5;
 const DRAW_TIME = 0.32;
 
+/** Weapons shot or cast with, whose hands are kept to a speed an arm can reach (Player.settleWeapon). */
+const SHOOTER_FAMILIES = new Set(['bow', 'crossbow', 'staff', 'magic']);
+/** What a hunter may hold (or nothing) while working a spell or a call. */
+const SPELL_FAMILIES = new Set(['bow', 'crossbow', 'staff', 'magic', '']);
+const HAND_SPEED = 11;
+const WEAPON_TURN = 24;
+const SETTLE_AT = new THREE.Vector3();
+const SETTLE_Q = new THREE.Quaternion();
+/** How far a loosed bowstring overshoots, and for how long it hums. */
+const TWANG = 0.05;
+const TWANG_S = 0.3;
 const RIG_V1 = new THREE.Vector3();
 const RIG_V2 = new THREE.Vector3();
 const RIG_V3 = new THREE.Vector3();
@@ -3055,21 +3350,15 @@ const RIG_Q2 = new THREE.Quaternion();
 const WRIST_Q = new THREE.Quaternion();
 const gripBox = new THREE.Box3();
 
-let arrowParts = null;
-/** A nocked arrow: tail at the origin, pointing along +z. */
+let nockMat = null;
+/** A nocked arrow: the same arrow that will fly (src/systems/arrowMesh.js), tail at the origin, pointing along +z. */
 function buildArrow() {
-  if (!arrowParts) {
-    const box = (w, h, d, z) => new THREE.BoxGeometry(w, h, d).translate(0, 0, z);
-    arrowParts = [
-      [box(0.018, 0.018, 0.92, 0.46), new THREE.MeshLambertMaterial({ color: 0x8a6a42 })],
-      [box(0.04, 0.012, 0.08, 0.95), new THREE.MeshLambertMaterial({ color: 0x5c6168 })],
-      [box(0.004, 0.05, 0.11, 0.08), new THREE.MeshLambertMaterial({ color: 0xe2dccb })],
-      [box(0.05, 0.004, 0.11, 0.08), new THREE.MeshLambertMaterial({ color: 0xb8402e })],
-    ];
-  }
+  nockMat ||= new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   const g = new THREE.Group();
   g.name = 'nockArrow';
-  for (const [geo, mat] of arrowParts) g.add(new THREE.Mesh(geo, mat));
+  const arrow = buildArrowMesh({ fletch: COCK_FEATHER }, nockMat);
+  arrow.position.z = ARROW_TAIL;
+  g.add(arrow);
   return g;
 }
 
@@ -3086,11 +3375,22 @@ const FLOOR_GRIP = new THREE.Vector3();
 const FLOOR_CORNER = new THREE.Vector3();
 const FLOOR_LOW = new THREE.Vector3();
 const FLOOR_AXIS = new THREE.Vector3();
+const FLOOR_ALONG = new THREE.Vector3();
 const FLOOR_TURN = new THREE.Quaternion();
 const FLOOR_ROT = new THREE.Quaternion();
-const BLADES = new Set(['rexblade', 'rexgreatsword', 'rexhammer', 'rexspear', 'blade', 'axe', 'pick', 'hammer', 'budgeblade', 'budgemaul', 'darkscythe', 'darksword', 'budgegreatsword', 'darkgreatsword', 'budgedual', 'darkdual', 'darkhammer', 'budgespear', 'darkspear', 'volcsword', 'volcgreatsword', 'volcdual', 'volchammer', 'volcspear', 'volcscythe', 'yetisword', 'yetigreatsword', 'yetidual', 'yetihammer', 'yetispear', 'yetiscythe', 'yetikingaxe', 'volcanumwing', 'grandsword', 'grandgreatsword', 'granddual', 'grandhammer', 'grandspear', 'grandscythe', 'varksword', 'varkgreatsword', 'varkdual', 'varkhammer', 'varkarnhammer', 'varkspear', 'varkscythe', 'morrowsword', 'morrowgreatsword', 'morrowdual', 'morrowhammer', 'morrowspear', 'morrowscythe', 'morrowgauntscythe', 'bellsword', 'bellgreatsword', 'belldual', 'bellhammer', 'bellspear', 'bellscythe', 'bellwardenclaw', 'velthsword', 'velthgreatsword', 'velthdual', 'velthhammer', 'velthspear', 'velthscythe', 'velthrascythe', 'skyrsword', 'skyrgreatsword', 'skyrdual', 'skyrhammer', 'skyrspear', 'skyrscythe', 'skyrendglaive', 'quagsword', 'quaggreatsword', 'quagdual', 'quaghammer', 'quagspear', 'quagscythe', 'quagmawspear', 'grimsword', 'grimgreatsword', 'grimdual', 'grimhammer', 'grimspear', 'grimscythe', 'grimthreshscythe', 'sobeksword', 'sobekgreatsword', 'sobekdual', 'sobekhammer', 'sobekspear', 'sobekscythe', 'sobekarfangdagger', 'sobekdagger', 'demonsword', 'holyhammer', 'tigerclaws', 'tigerspear', 'raptorsaber', 'raptorscythe', 'piratecutlass', 'piratedual', 'piratecleaver', 'cursedblade', ...LEGEND_SWORDS.map((w) => w.id)]);
+import { RELIC_GEAR } from '../data/instanceRelics.js';
+const relicMelee = RELIC_GEAR.filter(g => g.item?.kind === 'melee');
+const BLADES = new Set([...relicMelee.map(g => g.id), 'gorrimaxe', 'gorrimhammer', 'gorrimdagger', 'blackrockaxe', 'blackrockmaul', 'blackrockhammer', 'vaelsaber', 'vaelgreatsword', 'vaeldagger', 'noctyrdual', 'noctyrgreatsword', 'noctyrblade', 'rexblade', 'rexgreatsword', 'rexhammer', 'rexspear', 'blade', 'axe', 'pick', 'hammer', 'budgeblade', 'budgemaul', 'darkscythe', 'darksword', 'budgegreatsword', 'darkgreatsword', 'budgedual', 'darkdual', 'darkhammer', 'budgespear', 'darkspear', 'volcsword', 'volcgreatsword', 'volcdual', 'volchammer', 'volcspear', 'volcscythe', 'yetisword', 'yetigreatsword', 'yetidual', 'yetihammer', 'yetispear', 'yetiscythe', 'yetikingaxe', 'volcanumwing', 'grandsword', 'grandgreatsword', 'granddual', 'grandhammer', 'grandspear', 'grandscythe', 'varksword', 'varkgreatsword', 'varkdual', 'varkhammer', 'varkarnhammer', 'varkspear', 'varkscythe', 'morrowsword', 'morrowgreatsword', 'morrowdual', 'morrowhammer', 'morrowspear', 'morrowscythe', 'morrowgauntscythe', 'bellsword', 'bellgreatsword', 'belldual', 'bellhammer', 'bellspear', 'bellscythe', 'bellwardenclaw', 'velthsword', 'velthgreatsword', 'velthdual', 'velthhammer', 'velthspear', 'velthscythe', 'velthrascythe', 'skyrsword', 'skyrgreatsword', 'skyrdual', 'skyrhammer', 'skyrspear', 'skyrscythe', 'skyrendglaive', 'quagsword', 'quaggreatsword', 'quagdual', 'quaghammer', 'quagspear', 'quagscythe', 'quagmawspear', 'grimsword', 'grimgreatsword', 'grimdual', 'grimhammer', 'grimspear', 'grimscythe', 'grimthreshscythe', 'sobeksword', 'sobekgreatsword', 'sobekdual', 'sobekhammer', 'sobekspear', 'sobekscythe', 'sobekarfangdagger', 'sobekdagger', 'cycdagger', 'magmadagger', 'cycsword', 'cychammer', 'urgothmaul', 'brakkscythe', 'magmasword', 'magmahammer', 'kharzulmaul', 'demonsword', 'holyhammer', 'tigerclaws', 'tigerspear', 'raptorsaber', 'raptorscythe', 'piratecutlass', 'piratedual', 'piratecleaver', 'cursedblade', ...LEGEND_SWORDS.map((w) => w.id)]);
+
+/** Every axe a tree is felled with: the plain axe and the smithed hatchets. */
+const AXE_KIND = /hatchet$|^axe$/;
 
 const TRAIL_SPEC = {
+  ...Object.fromEntries(relicMelee.map(g => [g.id, {
+    b: [0, 0, g.wtype === 'hammer' ? 0.43 : 0.16],
+    t: [0, 0, { hammer: 0.75, dagger: 0.54, onesword: 1 }[g.wtype]],
+    col: 0xffc576, hot: 0xfff3c8,
+  }])),
   blade: { b: [0, 0, 0.35], t: [0, 0, 1.25], col: 0xfff2c0, hot: 0xffd27a },
   axe: { b: [0, 0, 0.5], t: [0, 0, 1.1], col: 0xfff2c0, hot: 0xffd27a },
   pick: { b: [0, 0, 0.5], t: [0, 0, 1.1], col: 0xe6e0d0, hot: 0xffd27a },
@@ -3183,6 +3483,30 @@ const TRAIL_SPEC = {
   sobekspear: { b: [0, 0, 1.75], t: [0, 0, 2.35], col: 0x4fc0c8, hot: 0xeaf6f2 },
   sobekscythe: { b: [-0.1, 0, 1.5], t: [-0.6, 0, 1.2], col: 0x4fc0c8, hot: 0xeaf6f2 },
   sobekarfangdagger: { b: [0.02, 0, 0.3], t: [0.06, 0, 0.84], col: 0x6fd6ff, hot: 0xf2fbff },
+  // The Titan's Fold: ivory and the amber of the one eye. The Emberdeep: molten rock.
+  cycsword: { b: [0.02, 0, 0.3], t: [0.17, 0, 1.42], col: 0xfff2c0, hot: 0xffc83a },
+  cycdagger: { b: [0, 0, 0.2], t: [0.08, 0, 0.76], col: 0xfff2c0, hot: 0xffc83a },
+  magmadagger: { b: [0, 0, 0.2], t: [0, 0, 0.75], col: 0xff6a12, hot: 0xffd66a },
+  cychammer: { b: [0, 0, 0.52], t: [0, 0, 0.98], col: 0xfff2c0, hot: 0xffc83a },
+  urgothmaul: { b: [0, 0, 0.6], t: [0, 0, 1.6], col: 0xffc83a, hot: 0xfff2b0 },
+  brakkscythe: { b: [-0.05, 0, 1.5], t: [-0.5, 0, 1.3], col: 0xfff2c0, hot: 0xffc83a },
+  magmasword: { b: [0, 0, 0.3], t: [0, 0, 1.44], col: 0xff6a12, hot: 0xffd66a },
+  magmahammer: { b: [0, 0, 0.5], t: [0, 0, 0.9], col: 0xff6a12, hot: 0xffd66a },
+  kharzulmaul: { b: [0, 0, 0.95], t: [0, 0, 1.5], col: 0xff6a12, hot: 0xfff4c8 },
+  // The Sunless Court's rare blades: night-glass, with a violet trail.
+  vaelsaber: { b: [0, 0, 0.18], t: [-0.165, 0, 1.455], col: 0x9a5cff, hot: 0xe8dcff },
+  vaelgreatsword: { b: [0, 0, 0.195], t: [0, 0, 1.89], col: 0x9a5cff, hot: 0xe8dcff },
+  vaeldagger: { b: [0, 0, 0.15], t: [0, 0, 0.81], col: 0x9a5cff, hot: 0xe8dcff },
+  noctyrdual: { b: [0, 0, 0.15], t: [0, 0, 0.9], col: 0x9a5cff, hot: 0xe8dcff },
+  noctyrgreatsword: { b: [0, 0, 0.285], t: [0, 0, 1.92], col: 0x9a5cff, hot: 0xe8dcff },
+  noctyrblade: { b: [0, 0, 0.225], t: [0, 0, 1.5], col: 0x9a5cff, hot: 0xe8dcff },
+  // The Blackrock Delve's: black iron, with a trail the colour of the forge along the striking edge.
+  gorrimaxe: { b: [0.4, 0, 1.037], t: [0.389, 0, 1.642], col: 0xf25c0a, hot: 0xffb648 },
+  gorrimhammer: { b: [0, 0, 0.45], t: [0, 0, 0.735], col: 0xf25c0a, hot: 0xffb648 },
+  gorrimdagger: { b: [0.09, 0, 0.21], t: [0, 0, 0.825], col: 0xf25c0a, hot: 0xffb648 },
+  blackrockaxe: { b: [0.259, 0, 0.983], t: [0.259, 0, 1.739], col: 0xff8a2a, hot: 0xffd98a },
+  blackrockmaul: { b: [0, 0, 0.969], t: [0, 0, 1.326], col: 0xff8a2a, hot: 0xffd98a },
+  blackrockhammer: { b: [0, 0, 0.435], t: [0, 0, 0.78], col: 0xff8a2a, hot: 0xffd98a },
   tigerclaws: { b: [0, 0, 0.25], t: [-0.3, 0, 1.05], col: 0xff9a3a, hot: 0xfff0c0 },
   tigerspear: { b: [0, 0, 1.6], t: [-0.1, 0, 2.35], col: 0xff9a3a, hot: 0xfff0c0 },
   raptorsaber: { b: [0, 0, 0.35], t: [-0.33, 0, 1.42], col: 0xd2da72, hot: 0xfff6d0 },

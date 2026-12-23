@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { warband, GRIP } from './orc.js';
+import { warband, BLADE_GUARD, GRIP } from './orc.js';
 import { lit } from './sculptKit.js';
 
 const { U, kit, slab, mesh, tone, IRON, BRASS, RED, FUR, LEATHER, WOOD } = warband;
@@ -34,6 +34,8 @@ function face({ dwarf, rogue, hunter, mage, warrior, gem }) {
     line(m, [18 + s * 2, 9.7, 23.65], [18 + s * 4.6, 10.45, 23.5], dwarf ? 0.96 : 0.74, lit(gem));
     tube(m, [[18 + s, 11, 23.6], [x, 12, 23.5], [18 + s * 6, 12.6, 22]], 1.18, 0.65, dwarf ? hair[2] : ash[1]);
     if (!dwarf) {
+      // Two tapered strokes under each eye, following the cheekbone.
+      tube(m, [[18 + s * 3, 8.5, 23.2], [18 + s * 5.6, 5.6, 21.8]], 0.69, 0.32, rogue ? wine[3] : violet[2]);
       // Swept ears with a recessed inner rim and brass ear cuffs.
       const tip = [18 + 17 * s, 17, 11];
       tube(m, [[18 + 5 * s, 9, 16], [18 + 10 * s, 11, 15], tip], 3.25, 0.32, (t) => ash[t > 0.65 ? 4 : 3]);
@@ -85,25 +87,31 @@ function face({ dwarf, rogue, hunter, mage, warrior, gem }) {
           blob(m, x, 24.3, z, r, r, 1.2, c);
         }
         blob(m, x - 0.7, 25.2, 26.6, 0.9, 0.65, 0.55, 0xb9ffcb);
-      } else {
-        tube(m, [[18 + s * 8, 22, 15], [18 + s * 12, 24, 14], [18 + s * 13, 29, 11]], 2.4, 0.28, t => t < 0.25 ? BRASS[2] : IRON[t < 0.7 ? 1 : 2]);
       }
     }
     // Split cheek guards, a brow boss and two ridges over the helmet.
     for (const s of sides) {
       const trim = hunter ? pine : warrior ? RED : BRASS;
-      tube(m, [[18, 23, 26], [18 + 6*s, 26, 23], [18 + 7*s, 29, 16], [18 + 5*s, 26, 9]], 1.46, 0.58, trim[2]);
-      tube(m, [[18 + 8*s, 22, 22], [18 + 8*s, 16, 23], [18 + 6*s, 13, 24]], 1.63, 0.72, hunter ? pine[2] : IRON[2]);
-      line(m, [18 + 8*s, 20, 24], [18 + 7*s, 15, 25], 0.59, BRASS[3]);
+      tube(m, [[18, 23, hunter ? 22 : 26], [18 + 6 * s, 26, hunter ? 20 : 23], [18 + 7 * s, 29, 16], [18 + 5 * s, 26, 9]], 1.46, 0.58, trim[2]);
+      tube(m, [[18 + 8 * s, 22, 22], [18 + 8 * s, 16, 23], [18 + 6 * s, 13, 24]], 1.63, 0.72, hunter ? pine[2] : IRON[2]);
+      line(m, [18 + 8 * s, 20, 24], [18 + 7 * s, 15, 25], 0.59, BRASS[3]);
       if (!hunter) {
-        tube(m, [[18 + 8*s, 22, 16], [18 + 14*s, 25, 13], [18 + 15*s, 31, 10]],
-          2.32, 0.52, t => t < 0.35 ? BRASS[2] : t < 0.75 ? IRON[2] : FUR[4]);
+        const horn = curve([18 + 8 * s, 22, 16], [18 + 19 * s, 22, 13], [18 + 14 * s, warrior ? 34 : 30, 9], 20);
+        tube(m, horn, 3.1, 0.42, t => t < 0.26 ? BRASS[2] : t < 0.36 ? BRASS[0] : t < 0.75 ? IRON[2] : FUR[5]);
       }
-      tube(m, [[18 + 6*s, 12, 23], [18 + 7*s, 8, 25], [18 + 5*s, 4, 27]], 1.75, 0.63, hair[2]);
-      blob(m, 18 + 6*s, 6, 26, 1.53, 0.88, 1.45, BRASS[2]);
+      tube(m, [[18 + 6 * s, 12, 23], [18 + 7 * s, 8, 25], [18 + 5 * s, 4, 27]], 1.75, 0.63, hair[2]);
+      blob(m, 18 + 6 * s, 6, 26, 1.53, 0.88, 1.45, BRASS[2]);
     }
-    blob(m, 18, 24, 25.5, 2.5, 2.9, 1.5, shade(BRASS, 2));
-    blob(m, 18, 24, 27, 1.31, 1.8, 0.9, lit(gem));
+    if (hunter) {
+      // A stitched green hood wraps around the goggles, with a swept feather fan.
+      for (const s of sides) {
+        tube(m, [[18, 29, 21], [18 + s * 8, 28, 20], [18 + s * 11, 18, 17], [18 + s * 9, 12, 10]], 2.15, 1.6, pine[2]);
+        line(m, [18 + s * 8, 26, 23], [18 + s * 10, 19, 19], 0.7, BRASS[2]);
+      }
+    } else {
+      blob(m, 18, 24, 25.5, 2.5, 2.9, 1.5, shade(BRASS, 2));
+      blob(m, 18, 24, 27, 1.31, 1.8, 0.9, lit(gem));
+    }
     if (warrior) {
       // A swept oxblood crest and broad hinged cheek plates.
       for (let i = 0; i < 8; i++) {
@@ -116,8 +124,9 @@ function face({ dwarf, rogue, hunter, mage, warrior, gem }) {
       }
       line(m, [18, 20, 25], [18, 30, 19], 1.3, BRASS[2]);
     } else if (hunter) {
-      for (let i = 0; i < 3; i++)
-        tube(m, [[10, 23, 14], [6, 28, 10 + i], [4 + i * 2, 31 + i * 2, 4]], 1.58, 0.25, t => t > 0.6 ? FUR[5] : FUR[2 + i]);
+      for (let i = 0; i < 4; i++)
+        tube(m, [[10, 23, 14], [6 + i, 28 + i, 11], [1 + i * 4, 30 + i * 3, 6]], 2.15, 0.33,
+          t => t > 0.79 ? FUR[5] : i % 2 ? pine[3] : pine[2]);
     } else {
       tube(m, [[18, 20, 25], [18, 27, 23], [18, 30, 16], [18, 26, 8]], 1.6, 1.3, BRASS[2]);
       blob(m, 18, 23, 26.3, 1, 1.55, 0.9, lit(gem));
@@ -132,6 +141,16 @@ function face({ dwarf, rogue, hunter, mage, warrior, gem }) {
         tube(m, curve(start, [18 + s * 10, 23 - i, 14], [18 + s * (6 + i), 5 + i, 5]), 1.52, 0.48, crown[1 + i % 3]);
       }
       tube(m, [[18 + s * 5.8, 14, 21], [18 + s * 7, 10, 21], [18 + s * 6.5, 2, 23]], 1.44, 0.31, silver[3]);
+    }
+    // A chased metal comb, with twin temple chains and teardrop stones.
+    for (const s of sides) {
+      const trim = rogue ? IRON : mage ? BRASS : silver;
+      for (let n = 0; n < 3; n++) {
+        tube(m, [[18 + s * 5, 14 + n, 22], [18 + s * (8 + n), 17 + n, 18],
+          [18 + s * (9 + n), (rogue ? 19 : 24) - n * 2, 10 - n]], 1.2, 0.22, trim[1 + n]);
+      }
+      line(m, [18 + s * 9, 8, 17], [18 + s * 9, 4, 18], 0.55, trim[3]);
+      blob(m, 18 + s * 9, 4, 18, 1, 1.65, 1, lit(gem));
     }
     if (rogue) {
       // Deep hood with two stitched seams sweeping back from the brow.
@@ -188,10 +207,15 @@ function blade({ rogue, gem }, elbow, mat) {
       for (let x = -1; x <= 1; x++) m.set(Math.round(7 * K) + x, Math.round((h - 6) * K) - i, Math.round(z * K) + j, color);
     }
   }
+  for (const s of sides) {
+    tube(m, [[7, h - 5, 9], [7, h - 4, 9 + 5 * s], [7, h - 10, 9 + 8 * s]],
+      1.35, 0.53, t => t > 0.65 ? silver[4] : rogue ? wine[2] : silver[2]);
+    blob(m, 7 + s * 1.3, h - 5, 9, 0.9, 1.6, 1.2, lit(gem));
+  }
   const hand = new THREE.Group();
   hand.name = 'dagger';
   hand.position.set(0, -13 * U, 0.3 * U);
-  hand.rotation.y = 0.77;
+  hand.rotation.x = BLADE_GUARD.wrist;
   hand.add(mesh(m, 7, h, 9, mat));
   elbow.add(hand);
 }
@@ -257,6 +281,10 @@ const arcane = [0x4d2384, 0x8d45ea, 0xcc84ff, 0xffedff];
 function moonStaff() {
   const m = newModel(24, 68, 16);
   line(m, [12, 2, 8], [12, 50, 8], 1.35, IRON[1]);
+  for (const s of sides) {
+    tube(m, [[12, 39, 8], [12 + s * 4, 46, 8], [12 + s * 10, 50, 8], [12 + s * 11, 58, 8]], 1.5, 0.27, silver[3]);
+    blob(m, 12 + s * 7, 46, 8, 0.95, 1.8, 0.95, lit(arcane[2]));
+  }
   for (const y of [3, 14, 28, 39, 45, 48]) blob(m, 12, y, 8, 2, 1.2, 2, shade(BRASS, 2));
   for (const s of sides) {
     tube(m, [[12, 47, 8], [12 + s * 7, 51, 8], [12 + s * 8, 57, 8], [12 + s * 4, 64, 8]],
@@ -320,11 +348,24 @@ function raider(kind, cloth, gem) {
       for (const s of sides) {
         tube(m, [[32 + s * 8, 32, 25], [32 + s * 5, 29, 29], [32, 26, 30]], 1.9, 1.1, cloth[2]);
         if (dwarf) {
+          // Leather mantles for the trackers, steel over red enamel for the
+          // guard and vented bronze caps for the cannon crew.
+          const cap = hunter ? pine : warrior ? IRON : BRASS;
+          const cx = 32 + s * 15;
+          slab(m, cx, 32, 20, 7.7, 3.5, 9.1, shade(cap, 1.25), 3);
+          for (let j = 0; j < 3; j++) {
+            const x = cx + s * (j - 1) * 2.5;
+            tube(m, [[x, 31, 29], [x, 36, 24], [x, 36, 17], [x, 31, 11]], 1.1, 0.8,
+              j === 1 ? BRASS[2] : hunter ? pine[3] : warrior ? RED[2] : IRON[1]);
+          }
+          blob(m, cx, 31, 29, 2.9, 2.8, 1.1, BRASS[1]);
+          blob(m, cx, 31, 30, 2.1, 2, 0.9, IRON[0]);
+          blob(m, cx, 31, 30.8, 1.2, 1.35, 0.6, lit(gem));
           for (let i = 0; i < 3; i++) {
             const y = 22 + i * 3;
             const rim = [32 + s * 14, y + 5, 24];
             tube(m, [[32 + s * 4, y - 2, 29], [32 + s * 10, y, 28], rim], 2.2, 1.1, hunter ? pine[1] : IRON[1]);
-            tube(m, [[32 + s * 4, y - 3, 30], [32 + s * 10, y - 1, 29], rim], 0.82, 0.55, warrior ? RED[3] : BRASS[2]);
+            tube(m, [[32 + s * 4, y - 3, 30], [32 + s * 10, y - 1, 29], rim], 0.82, 0.55, i === 2 ? BRASS[2] : warrior ? RED[1] : LEATHER[1]);
           }
         }
         if (hunter) for (let i = 0; i < 3; i++) {
@@ -332,6 +373,20 @@ function raider(kind, cloth, gem) {
           line(m, [32 + s * 8, 25, 11], [x, 40 + i, 7], 0.7, WOOD[3]);
           blob(m, x, 39 + i, 7, 1, 2.4, 1, pine[3]);
         }
+      }
+      if (!dwarf) {
+        const metal = mage ? BRASS : silver;
+        for (const s of sides) {
+          // Overlapping gorget leaves close into one plate. Only the top one has a bright rim: a rim on each reads as ribs.
+          for (let n = 0; n < 3; n++) {
+            const y = 21 + 3 * n;
+            const tip = [32 + s * (12 - n), y + 8, 24];
+            tube(m, [[32, y - 2, 30], [32 + s * 7, y + 1, 29], tip], 2.3, 1.7, mage ? violet[n === 1 ? 2 : 1] : rogue ? wine[1] : IRON[n === 1 ? 2 : 1]);
+            tube(m, [[32, y - 3, 31], [32 + s * 7, y, 30], tip], n === 2 ? 0.8 : 0.5, 0.38, n === 2 ? metal[3] : mage ? BRASS[0] : metal[1]);
+          }
+          line(m, [32, 25, 32], [32 + s * 5, 29, 31], 0.75, metal[2]);
+        }
+        blob(m, 32, 19, 32, 0.95, 1.5, 0.8, lit(gem));
       }
       blob(m, 32, 26, 30.5, 2.1, 2.5, 1.1, BRASS[2]);
       blob(m, 32, 26, 31.5, 1.2, 1.5, 0.7, gem);
@@ -385,8 +440,9 @@ function raider(kind, cloth, gem) {
       if (dwarf) continue;
       const arm = p['arm' + side];
       arm.rotation.z = side === 'L' ? -0.13 : 0.13;
-      arm.rotation.x = side === 'L' && !rogue ? 0.06 : -0.3;
-      p['elbow' + side].rotation.x = rogue ? -0.5 : -0.35;
+      const armed = side === 'R' || rogue;
+      arm.rotation.x = armed ? BLADE_GUARD.arm : 0.06;
+      p['elbow' + side].rotation.x = armed ? BLADE_GUARD.elbow : -0.35;
     }
     if (mage) p.orb.position.set(0, -15 * U, 8 * U);
     if (mage || warrior) {

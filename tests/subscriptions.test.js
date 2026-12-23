@@ -62,13 +62,13 @@ test('empty records, huge totals and bad rows do not break the tracker', () => {
 test('the admin function serves the tracker to the guild master only, and the ledger shows it', () => {
   const fn = src('../supabase/functions/admin/index.ts');
   assert.match(fn, /if \(body\.op === "subscriptions"\) \{\s*const user = await seatStaff\(admin, body\);[\s\S]*?user\.role !== "master"[\s\S]*?return subscriptions\(admin\);/);
-  assert.match(fn, /allRows\(admin, "memberships", "user_id, expires_at", "user_id"\)/);
+  assert.match(fn, /allRows\(admin, "memberships", "user_id, expires_at, paid_expires_at", "user_id"\)/);
   assert.match(fn, /allRows\(admin, "membership_payments", "tx_hash, user_id, chain, product, amount_atomic::text, quote_id, created_at", "tx_hash"\)/);
   const view = src('../src/admin/view.js');
   for (const label of ['Active subscriptions', 'Inactive subscriptions', 'Total sales', 'Sales this month', 'Paid in ${esc(c.symbol)}', 'Purchase log', 'Subscribers']) assert.ok(view.includes(label), label);
   assert.match(view, /if \(ui\.tab === 'subscriptions'\) return subscriptionsHtml\(ui\);/);
   assert.match(view, /\$\{subscriptionCards\(ui\.subscriptions\)\}/, 'on the dashboard too');
-  assert.match(src('../src/admin/main.js'), /if \(state\.canPromote\) \{\s*state\.passCodes = await loadPassCodes\(session\);/);
+  assert.match(src('../src/admin/main.js'), /readSnapshot\(session, \{ loadLedger, loadPassCodes, loadSubscriptions \}\)/);
   assert.match(src('../admin.html'), /data-tab="subscriptions"/);
 });
 

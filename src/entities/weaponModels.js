@@ -42,6 +42,10 @@ import { skyrWeapons, skyrendEyeVoxels, SKYR_THEME } from './weaponsSkyrend.js';
 import { quagWeapons, quagmawLanternVoxels, QUAG_THEME } from './weaponsQuag.js';
 import { grimWeapons, grimthreshLanternVoxels, GRIM_THEME } from './weaponsGrim.js';
 import { sobekWeapons, sailcrestAegisVoxels, SOBEK_THEME } from './weaponsSobek.js';
+import { giantWeapons, hearthstoneSlabVoxels, urgothEyeVoxels, GIANT_THEME } from './weaponsGiant.js';
+import { magmaWeapons, calderawallVoxels, furnaceDoorVoxels, mountainHeartVoxels, MAGMA_THEME } from './weaponsMagma.js';
+import { courtWeapons, COURT_THEME } from './weaponsCourt.js';
+import { delveWeapons, DELVE_THEME } from './weaponsDelve.js';
 
 /** Weapons, shields and books are sculpted at half the character voxel size for finer detail. */
 export const WEAPON_SIZE = 0.015;
@@ -53,15 +57,19 @@ const J = (c, x, y, z, s = 0, a = 0.04) => jitter(c, a, hash3(x, y, z, s));
 const lerp = (a, b, t) => a + (b - a) * t;
 
 /** Held kinds that wield a matching blade in each hand. */
-export const DUAL_KINDS = new Set(['dual', 'budgedual', 'darkdual', 'yetidual', 'volcdual', 'granddual', 'varkdual', 'morrowdual', 'belldual', 'velthdual', 'skyrdual', 'quagdual', 'grimdual', 'sobekdual', ...JUNGLE_DUAL]);
+export const DUAL_KINDS = new Set(['noctyrdual', 'dual', 'budgedual', 'darkdual', 'yetidual', 'volcdual', 'granddual', 'varkdual', 'morrowdual', 'belldual', 'velthdual', 'skyrdual', 'quagdual', 'grimdual', 'sobekdual', ...JUNGLE_DUAL]);
 /** Held kinds whose model is taller than wide (bows). */
-export const TALL_KINDS = new Set(['rexbow', 'bow', 'budgebow', 'darkbow', 'budgeshortbow', 'darkshortbow', 'yetilongbow', 'yetishortbow', 'volcbow', 'volcshortbow', 'grandbow', 'grandshortbow', 'varkbow', 'varkshortbow', 'morrowbow', 'morrowshortbow', 'bellbow', 'bellshortbow', 'velthbow', 'velthshortbow', 'skyrbow', 'skyrshortbow', 'quagbow', 'quagshortbow', 'grimbow', 'grimshortbow', 'sobekbow', 'sobekshortbow', 'sobekarbow', ...JUNGLE_TALL]);
+import { buildRelicModel } from './relicModels.js';
+import { RELIC_GEAR } from '../data/instanceRelics.js';
+const relicKinds = type => RELIC_GEAR.filter(g => g.wtype === type).map(g => g.id);
+export const TALL_KINDS = new Set([...relicKinds('longbow'), 'vaelshortbow', 'noctyrbow', 'blackrockbow', 'rexbow', 'bow', 'budgebow', 'darkbow', 'budgeshortbow', 'darkshortbow', 'yetilongbow', 'yetishortbow', 'volcbow', 'volcshortbow', 'grandbow', 'grandshortbow', 'varkbow', 'varkshortbow', 'morrowbow', 'morrowshortbow', 'bellbow', 'bellshortbow', 'velthbow', 'velthshortbow', 'skyrbow', 'skyrshortbow', 'quagbow', 'quagshortbow', 'grimbow', 'grimshortbow', 'sobekbow', 'sobekshortbow', 'sobekarbow', 'cycbow', 'magmabow', ...JUNGLE_TALL]);
 
 /**
  * Swords are sculpted flat in the horizontal plane. Rolled a quarter turn,
  * the edge faces a side swing instead of the flat slapping into it.
  */
 const EDGE_HOLD = new Set([
+  ...relicKinds('onesword'), ...relicKinds('dagger'),
   'blade', 'dual',
   'budgeblade', 'budgegreatsword', 'budgedual',
   'darksword', 'darkgreatsword', 'darkdual',
@@ -75,7 +83,10 @@ const EDGE_HOLD = new Set([
   'quagsword', 'quaggreatsword', 'quagdual',
   'grimsword', 'grimgreatsword', 'grimdual',
   'sobeksword', 'sobekgreatsword', 'sobekdual', 'sobekarfangdagger',
+  'cycsword', 'magmasword',
   'orcblade', 'orcgreataxe',
+  'vaelsaber', 'vaelgreatsword', 'vaeldagger', 'noctyrdual', 'noctyrgreatsword', 'noctyrblade',
+  'gorrimaxe', 'gorrimdagger', 'blackrockaxe',
   'yetisword', 'yetigreatsword', 'yetidual', 'yetikingaxe', 'volcanumwing',
   'demonsword',
   'rexblade', 'rexgreatsword',
@@ -98,15 +109,18 @@ export const HIP_WEAPONS = new Set(['blade', 'hammer', ...GEAR.filter(g => (g.wt
  * The same quarter roll that stands a sword on its edge stands that bar
  * up and down. The iron mallet's face is already taller than it is wide.
  */
-const HAMMER_HOLD = new Set([...METALS.map(m => `${m.id}onehammer`),'rexhammer', 'budgemaul', 'darkhammer', 'yetihammer', 'holyhammer', 'volchammer', 'grandhammer', 'varkhammer', 'morrowhammer', 'bellhammer', 'velthhammer', 'skyrhammer', 'grimhammer', 'sobekhammer', 'varkarnhammer', 'quaghammer', 'tigerhammer', 'raptorhammer', 'piratehammer', 'cursedhammer', 'sandwormhammer', 'scorpionhammer', 'orcwarhammer', 'demonhammer', 'wardenhammer']);
+const HAMMER_HOLD = new Set([...relicKinds('hammer'), 'gorrimhammer', 'blackrockhammer', ...METALS.map(m => `${m.id}onehammer`),'rexhammer', 'budgemaul', 'darkhammer', 'yetihammer', 'holyhammer', 'volchammer', 'grandhammer', 'varkhammer', 'morrowhammer', 'bellhammer', 'velthhammer', 'skyrhammer', 'grimhammer', 'sobekhammer', 'cychammer', 'magmahammer', 'varkarnhammer', 'quaghammer', 'tigerhammer', 'raptorhammer', 'piratehammer', 'cursedhammer', 'sandwormhammer', 'scorpionhammer', 'orcwarhammer', 'demonhammer', 'wardenhammer']);
 
 /**
  * Resting roll of a weapon in the hand, around the grip.
  * Swords stand on their edge. Mauls stand with the striking bar upright. A pick is turned spike-down: at rest the
- * point hangs toward the ground, and through a mining stroke it leads the swing into the rock.
+ * point hangs toward the ground, and through a mining stroke it leads the swing into the rock. A hatchet is turned the
+ * same way, its edge down.
  */
 export function gripRoll(kind) {
   if (/pick/.test(kind || '')) return Math.PI;
+  // A hatchet has one cutting edge: it faces down and ahead, not back at the hunter.
+  if (/hatchet/.test(kind || '')) return Math.PI;
   return EDGE_HOLD.has(kind) || HAMMER_HOLD.has(kind) ? -Math.PI / 2 : 0;
 }
 
@@ -245,6 +259,13 @@ const THEMES = {
   // Grimthresh: rusted scythe iron honed pale, ash wood bound in harvest twine, woven wicker and burning coals.
   grim: GRIM_THEME,
   sobek: SOBEK_THEME,
+  // The Titan's Fold: giant's hide, tusk, copper and one amber eye. The Emberdeep: basalt crust, molten rock, gold.
+  cyclops: GIANT_THEME,
+  magma: MAGMA_THEME,
+  // The Sunless Court: night-glass with a violet edge, pale silver and the black sun.
+  court: COURT_THEME,
+  // The Blackrock Delve: black iron edged in gold, slagglass and heartcoals.
+  delve: DELVE_THEME,
   frost: {
     wrap: 0x8fb0cf, wrapLo: 0x5d84ac, wrapHi: 0xcfe6f6, blade: 0xa9dcff, edge: 0xf2fbff, dark: 0x5d84ac,
     guard: YETI.skin, guardHi: YETI.claw, glow: YETI.glow, glow2: YETI.glowHi, wood: YETI.leather, string: 0xdfeaf4,
@@ -1278,6 +1299,34 @@ function carvingKnife() {
   return c.done();
 }
 
+/** Sheep shears: a sprung steel bow in the fist and two long blades lying one over the other, a little open. */
+function sheepShears() {
+  const c = ctx();
+  // The spring: one band of steel bent round at the heel.
+  for (let a = 0; a <= 24; a++) {
+    const t = Math.PI * (0.5 + (a / 24));
+    const x = Math.round(Math.sin(t + Math.PI / 2) * 5);
+    const z = Math.round(-4 + Math.cos(t + Math.PI / 2) * -5);
+    for (let y = -1; y <= 1; y++) c.set(a % 2 ? x : Math.max(-5, Math.min(5, x)), y, Math.min(0, z), 0x7d858e);
+  }
+  // Two arms wrapped in leather where the hand squeezes.
+  for (let z = -3; z < 15; z++) {
+    const spread = 5 - Math.round(Math.max(0, z) * 0.16);
+    for (const s of [-1, 1]) for (let y = -1; y <= 1; y++) for (let k = 0; k < 2; k++) c.set(s * (spread - k), y, z, z >= 1 && z < 12 ? (z % 3 ? 0x8a4a34 : 0x6a3426) : 0x9aa2ab);
+  }
+  // The blades: broad at the root, ground to a point, one above the other.
+  for (let z = 15; z < 40; z++) {
+    const u = (z - 15) / 25;
+    const wide = Math.max(1, Math.round(5 * (1 - u * u)));
+    const open = Math.round(3 * (1 - u) + 1);
+    for (const s of [-1, 1]) for (let k = 0; k < wide; k++) {
+      const x = s * (open - k);
+      c.set(x, s > 0 ? 0 : -1, z, k === wide - 1 ? 0xffffff : k === 0 ? 0x8f98a2 : 0xcfd7de);
+    }
+  }
+  return c.done();
+}
+
 function tinderbox() {
   const c = ctx();
   for (let z = 0; z < 12; z++)
@@ -1373,6 +1422,7 @@ const BUILDERS = {
   large_reel: () => heavyFishingReel(false),
   ocean_reel: () => heavyFishingReel(true),
   tinder: tinderbox,
+  shears: sheepShears,
   hammer: ironHammer,
   wand: ashWand,
   tome: fieldTome,
@@ -1420,6 +1470,12 @@ const BUILDERS = {
   // Grimthresh's set, his two-handed maul and his own scythe (a rare drop).
   ...grimWeapons(KIT),
   ...sobekWeapons(KIT),
+  // The cyclopes of the Titan's Fold and the cinderkin of the Emberdeep: forged weapons and the bosses' rare drops.
+  ...giantWeapons(KIT),
+  ...magmaWeapons(KIT),
+  // The rare drops of the Sunless Court and the Blackrock Delve (src/data/courtDelveGear.js).
+  ...courtWeapons(KIT),
+  ...delveWeapons(KIT),
   ...rexWeapons(KIT),
   // The Ravenous Snow Yeti King's greataxe: the same model he carries.
   // A hunter's arms are shorter than his: the same axe, drawn smaller in the hand.
@@ -1449,7 +1505,7 @@ const BUILDERS = {
 
 /** Voxel model for the held weapons; null for kinds built elsewhere. */
 export function buildWeaponVoxels(kind) {
-  return BUILDERS[kind] ? BUILDERS[kind]() : null;
+  return BUILDERS[kind] ? BUILDERS[kind]() : buildRelicModel(kind);
 }
 
 /* ----------------------------- shields/books ------------------------ */
@@ -1467,6 +1523,8 @@ const themeOf = (setId) => {
   if (setId.startsWith('quag')) return THEMES.quag;
   if (setId.startsWith('grim')) return THEMES.grim;
   if (setId.startsWith('sobek')) return THEMES.sobek;
+  if (setId.startsWith('cyclops')) return THEMES.cyclops;
+  if (setId.startsWith('magma') || setId === 'skorrshield') return THEMES.magma;
   if (setId.startsWith('grand')) return THEMES.grandiose;
   if (setId.startsWith('yeti')) return THEMES.frost;
   return THEMES.budge;
@@ -1479,6 +1537,9 @@ export function buildShieldModel(setId) {
   if (Object.prototype.hasOwnProperty.call(alloyArmor, setId)) return alloyShield(ctx(), setId);
   if (JUNGLE_SHIELD_SETS.has(setId)) return jungleShield(KIT, setId);
   if (setId === 'sobekaraegis') return sailcrestAegisVoxels(KIT);
+  if (setId === 'cyclopsset') return hearthstoneSlabVoxels(KIT);
+  if (setId === 'magmaset') return calderawallVoxels(KIT);
+  if (setId === 'skorrshield') return furnaceDoorVoxels(KIT);
   const own = trophyShield(KIT, setId);
   if (own) return own;
   if (setId === 'adamite') return adamiteShield(ctx());
@@ -1531,17 +1592,21 @@ export function buildShieldModel(setId) {
 
 /** The Heart of Volcanum necklace (src/entities/weaponsVolcanum.js): flat for the catalog, or worn round the neck. */
 export function buildNecklaceModel(id, worn = false) {
+  if (id?.startsWith('relic')) return buildRelicModel(id, worn);
   if (id === 'volcanumheart') return volcanumHeartVoxels(KIT, { worn });
   if (id === 'bellwardenknell') return bellwardenKnellVoxels(KIT, { worn });
   if (id === 'velthrabloom') return velthraBloomVoxels(KIT, { worn });
   if (id === 'skyrendeye') return skyrendEyeVoxels(KIT, { worn });
   if (id === 'quagmawlantern') return quagmawLanternVoxels(KIT, { worn });
   if (id === 'grimthreshlantern') return grimthreshLanternVoxels(KIT, { worn });
+  if (id === 'urgotheye') return urgothEyeVoxels(KIT, { worn });
+  if (id === 'mountainheart') return mountainHeartVoxels(KIT, { worn });
   return null;
 }
 
 /** A worn cape (see capes.js); null for an unknown id. */
 export function buildCapeModel(id) {
+  if (id?.startsWith('relic')) return buildRelicModel(id);
   return capeVoxels(ctx, id);
 }
 

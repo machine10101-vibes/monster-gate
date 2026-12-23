@@ -1,4 +1,6 @@
-import { GEAR_DROPS, MATERIALS, MONSTERS, SLOT_LABEL, WEAPON_LABEL, gearById, gearSalePrice, setById } from '../data/catalog.js';
+import { relicSource } from '../data/instanceRelicLoot.js';
+import { ALL_GEAR_DROPS as GEAR_DROPS, MATERIALS, MONSTERS, SLOT_LABEL, WEAPON_LABEL, gearById, gearSalePrice, setById } from '../data/catalog.js';
+import { WEAVER } from '../data/weaving.js';
 import { GOODS } from '../data/gathering.js';
 import { healText } from '../data/healing.js';
 import { STYLE_LABEL } from '../data/skills.js';
@@ -23,7 +25,7 @@ export function gearQuality(g) {
   if (g.legend) return 'legend';
   if (PROC_MONSTER[g.id]) return 'rare';
   if (g.starter) return 'plain';
-  if (g.monster && g.monster !== 'smith') return 'monster';
+  if (g.monster && g.monster !== 'smith' && g.monster !== WEAVER) return 'monster';
   return 'metal';
 }
 
@@ -66,6 +68,7 @@ export function gearTipLines(g, progress = null) {
   const from = monsterName(g.monster);
   if (drop) {
     out.push(line(`Drop: ${from || g.monster}`, 'src'));
+    if (drop.instance) out.push(line(relicSource(drop), 'src'));
     out.push(line(`Drop Chance: ${Math.round(drop.chance * 1000) / 10}%`, 'src'));
   }
   if (g.bosses) out.push(line(`Forged from: ${g.bosses.map((id) => monsterName(id) || id).join(', ')}`, 'src'));
@@ -132,6 +135,9 @@ export function specTip(spec, name, n = 1, progress = null) {
   if (info?.price) lines.push(line(`Sell Price: ${info.price} gold`));
   return { name: name || info?.name || 'Item', quality: 'plain', lines };
 }
+
+/** Whether a hover card is on screen. */
+export const itemTipOpen = () => !!tipEl;
 
 export function hideItemTip() {
   tipEl?.remove();

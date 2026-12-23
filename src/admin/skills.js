@@ -28,6 +28,7 @@ const SECTIONS = ['xp', 'unlocks', 'rates'];
 const NOTES = {
   smithing: 'A bar\'s level also opens that metal\'s arrowheads and moves every piece forged from it by the same number of levels (a helm stays a few levels before its platebody). A piece\'s own level on the Balance page still wins.',
   fletching: 'Arrows open at their metal\'s Smithing level unless given their own here.',
+  weaving: 'A sheep\'s level also opens the wool, cloth and robes of that breed, and a fur\'s level its gloves, hat and cape, moved by the same number of levels. A piece\'s own level on the Balance page still wins.',
   cooking: 'At 1 a catch can be cooked by anyone, as before. Raise it to make hunters train Cooking first.',
   firemaking: 'The level to light a fire from each kind of log.',
 };

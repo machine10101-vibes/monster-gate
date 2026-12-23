@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { OAK_CLASS_TRAINERS, trainerHint } from '../src/data/classTrainers.js';
 import { nextPointLevel } from '../src/data/talents.js';
-import { SKILL_SLOTS, slotFallback, slotLabel } from '../src/data/skillSlots.js';
+import { SKILL_SLOTS, slotFallback, slotLabel, usesFury } from '../src/data/skillSlots.js';
 import { CLASS_LIST, trainerSkills } from '../src/data/skills.js';
 import { OAK_TRAINER_CAMPS } from '../src/world/trainerCamps.js';
 import { Journal } from '../src/systems/journal.js';
@@ -96,3 +96,30 @@ test('the reload banner sits at the top, clear of the hotbar and stamina bar', (
   assert.match(rule, /top: calc\(12px/);
   assert.doesNotMatch(rule, /bottom:/);
 });
+
+test('only Warriors (and classless hunters) have the Fury bar and the empty-slot Fury cast', () => {
+  for (const cls of CLASS_LIST) assert.equal(usesFury(cls.id), cls.resource === 'fury', cls.id);
+  assert.equal(usesFury(null), true);
+  for (const cls of ['mage', 'paladin']) {
+    assert.equal(slotLabel(0, cls), 'Spirit Bolt');
+    assert.equal(slotFallback(2, cls), null);
+    assert.equal(slotLabel(2, cls), 'Empty');
+  }
+  assert.equal(slotLabel(2, 'warrior'), 'Fury');
+  assert.equal(slotLabel(2, null), 'Fury');
+  const hud = src('src/ui/hud.js');
+  assert.match(hud, /const showFury = usesFury\(kit\)/);
+  assert.match(hud, /fury\.hidden = !showFury/);
+  assert.match(hud, /\.\.\.\(showFury \? \[\['fury', player\.fury, 100\]\] : \[\]\)/);
+  assert.match(src('src/ui/hunterHud.css'), /\.hunter-meter\[hidden\] \{ display: none; \}/);
+  assert.doesNotMatch(src('src/ui/spellbook.js'), /an empty 3 is Fury\./);
+});
+
+test('the title screen controls offer no class skill (Z Spirit Bolt, V Fury): not every class has them', () => {
+  const html = src('play/index.html');
+  const how = html.slice(html.indexOf('<div class="how">'), html.indexOf('</div>', html.indexOf('<div class="how">')));
+  assert.match(how, /<kbd>WASD<\/kbd> Move/);
+  assert.match(how, /<kbd>F<\/kbd> Talk/);
+  assert.doesNotMatch(how, /<kbd>[ZV]<\/kbd>|Fury|Spirit Bolt/);
+});
+

@@ -212,7 +212,9 @@ test('water, lava and lamps get cheap glow without a bloom pass', () => {
   assert.doesNotMatch(world, /#include <tonemapping_pars_fragment>/);
   assert.doesNotMatch(src('src/world/sky.js'), /#include <tonemapping_pars_fragment>/);
   assert.match(world, /cornerDist/);
-  assert.match(world, /smoothstep\(0\.48, 0\.04, d\)/);
+  assert.match(world, /1\.0 - smoothstep\(0\.04, 0\.48, d\)/);
+  assert.match(world, /waterLight\(col,vWorld/);
+  assert.match(world, /cloudShade\(p,uCloudTime,uCloudAmt\)/);
   assert.match(world, /WATER_SURFACE/);
   assert.match(world, /0x124a78/);
   assert.match(world, /0x4eb8c4/);
@@ -479,7 +481,7 @@ test('pass 41 waterline sits under shore sand with a thin foam line', () => {
   const terrain = src('src/world/terrain.js');
   assert.match(terrain, /WATER_SURFACE = 0\.28/);
   assert.match(world, /WATER_SURFACE/);
-  assert.match(world, /smoothstep\(0\.48, 0\.04, d\)/);
+  assert.match(world, /1\.0 - smoothstep\(0\.04, 0\.48, d\)/);
   assert.doesNotMatch(world, /smoothstep\(1\.15, 0\.10, d\)/);
   assert.match(jungle, /lerp\(ih, 0\.32/);
   assert.match(terrain, /nh < WATER_Y \+ 0\.02/);
@@ -770,7 +772,8 @@ test('melee combos layer full-body follow-through over each weapon chain', () =>
   const combat = src('src/entities/weaponCombat.js');
   assert.match(player, /Whole-body follow-through/);
   assert.match(player, /impactPulse/);
-  assert.match(player, /headYaw -= torsoYaw/);
+  // The neck undoes the turn of the shoulders, so the eyes stay on the target.
+  assert.match(player, /headYaw - torsoWorld \* lerp\(0\.55, 1, this\.gazeW\)/);
   assert.match(player, /headPitch -= lean/);
   assert.match(player, /family === 'bow'/);
   assert.match(player, /family === 'crossbow'/);

@@ -70,6 +70,9 @@ test('monster bows carry a drawable string', () => {
 });
 
 
+/** One-handed hammers a boss drops whole. */
+const RARE_HAMMERS = ['varkarnhammer', 'gorrimhammer', 'blackrockhammer'];
+
 test('all single-handed hammer catalog entries build valid voxel models', async () => {
   const { GEAR } = await import('../src/data/catalog.js');
   for (const g of GEAR.filter(g => g.wtype === 'hammer')) {
@@ -77,8 +80,9 @@ test('all single-handed hammer catalog entries build valid voxel models', async 
     assert.ok(v?.M?.data?.some(Boolean), g.id);
     assert.ok(v.size > 0, g.id);
     assert.equal(g.item.style, 'swordshield', g.id);
-    // Varkarn's Fortressbreaker is a rare drop: it is never forged and has no two-handed copy.
-    if (!g.starter && g.id !== 'varkarnhammer') assert.ok(Object.keys(g.recipe).length > 0 && !g.found, g.id);
+    // Varkarn's Fortressbreaker is a rare drop: it is never forged and has no two-handed copy. Nor are the hammers
+    // of the Slagmaster and the Dark Dwarf King (src/data/courtDelveGear.js).
+    if (!g.starter && !g.instance && !RARE_HAMMERS.includes(g.id)) assert.ok(Object.keys(g.recipe).length > 0 && !g.found, g.id);
   }
 });
 
@@ -137,12 +141,19 @@ function assertDifferentHammers(a, b, label) {
 
 test('forge and equipped hammer IDs resolve to distinct one- and two-hand silhouettes', async () => {
   const { GEAR } = await import('../src/data/catalog.js');
-  const singles = GEAR.filter(g => g.wtype === 'hammer' && !g.starter);
+  const singles = GEAR.filter(g => g.wtype === 'hammer' && !g.starter && !g.instance);
   const monsters = new Map();
   let metalShape;
   const metalPalettes = new Set();
   for (const single of singles) {
     const heavy = GEAR.find(g => g.wtype === 'twohammer' && g.monster === single.monster && g.metal === single.metal);
+    // The Slagmaster drops a one-handed hammer and no maul: it is only compared with the other monsters' hammers.
+    if (!heavy && single.id === 'gorrimhammer') {
+      const outline = hammerOutline(model(single.held));
+      for (const [id, other] of monsters) assertDifferentHammers(outline, other, single.id + ' and ' + id);
+      monsters.set(single.id, outline);
+      continue;
+    }
     assert.ok(heavy, single.id);
     assert.equal(single.held, single.item.held);
     assert.equal(heavy.held, heavy.item.held);

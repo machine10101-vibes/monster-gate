@@ -18,13 +18,16 @@ const SETS = ['grimthreshset', 'grimthreshleather', 'grimthreshcloth'];
 const RARE = ['grimthreshscythe', 'grimthreshlantern'];
 const FACTOR = 1.12;
 const grim = GEAR.filter((g) => g.monster === 'grimthresh');
-const forged = grim.filter((g) => !RARE.includes(g.id));
+const forged = grim.filter((g) => !g.found);
 const glow = (m) => { let n = 0; for (let i = 0; i < m.data.length; i++) if (m.data[i] & (1 << 25)) n++; return n; };
 /** The Velthra piece each Grimthresh piece answers: the same slot or weapon type in the matching set. */
 const VELTH_SET = { grimthreshset: 'velthraset', grimthreshleather: 'velthraleather', grimthreshcloth: 'velthracloth' };
 const velthOf = (g) => (g.type === 'weapon'
   ? GEAR.find((x) => x.monster === 'velthra' && x.type === 'weapon' && !x.legend && x.wtype === g.wtype && !x.found)
   : GEAR.find((x) => x.monster === 'velthra' && x.set === VELTH_SET[g.set] && x.slot === g.slot));
+
+// The giants of the Titan's Fold and the Emberdeep (hunter level 75 and 85) came later and outrank the Harvester.
+const ABOVE = ['cyclopsking', 'magmalord'];
 
 test('Grimthresh and the Strawlings drop parts with models', () => {
   for (const id of PARTS) {
@@ -95,14 +98,14 @@ test("Grimthresh weapons are Velthra's times 1.12 rounded up, his armour at leas
 
 test('Grimthresh weapons and armour outrank the forged gear of every other monster', () => {
   for (const g of forged.filter((x) => x.type === 'weapon')) {
-    const rivals = GEAR.filter((x) => x.type === 'weapon' && !x.legend && x.wtype === g.wtype && x.monster !== 'grimthresh' && !x.found && Object.keys(x.recipe || {}).length);
+    const rivals = GEAR.filter((x) => x.type === 'weapon' && !x.legend && x.wtype === g.wtype && x.monster !== 'grimthresh' && !ABOVE.includes(x.monster) && !x.found && Object.keys(x.recipe || {}).length);
     for (const r of rivals) assert.ok(g.item.dmg > r.item.dmg, `${g.id} (${g.item.dmg}) against ${r.id} (${r.item.dmg})`);
   }
   // Every armour piece outranks the forged piece in the same slot of the same kind (plate, leather or cloth) from any
   // other monster, Skyrend's (Velthra + 1) and Quagmaw's (Velthra + 2) included once they are merged in.
   const tierOf = (g) => ALL_SETS.find((s) => s.id === g.set)?.tier;
   for (const mine of forged.filter((g) => g.type === 'armor' && g.def > 0)) {
-    const rivals = GEAR.filter((x) => x.type === 'armor' && x.slot === mine.slot && tierOf(x) === tierOf(mine) && x.monster !== 'grimthresh' && !x.found && Object.keys(x.recipe || {}).length);
+    const rivals = GEAR.filter((x) => x.type === 'armor' && x.slot === mine.slot && tierOf(x) === tierOf(mine) && x.monster !== 'grimthresh' && !ABOVE.includes(x.monster) && !x.found && Object.keys(x.recipe || {}).length);
     assert.ok(rivals.length > 0, `${mine.id} has rivals`);
     for (const r of rivals) assert.ok(mine.def > r.def, `${mine.id} (${mine.def}) against ${r.id} (${r.def})`);
     // Skyrend's piece is Velthra's + 1 and Quagmaw's + 2: at + 3 or more this one is above both.

@@ -13,6 +13,8 @@ import { cleanZone, cleanLook } from './protocol.js';
 import { gearById } from '../src/data/catalog.js';
 import { normalizePvpLog } from '../src/data/pvpLog.js';
 import { FISH, ROCKS, TREES } from '../src/data/gathering.js';
+import { SHEEP, fleeceId } from '../src/data/weaving.js';
+import { SHEEP_SPOTS } from '../src/data/sheep.js';
 import { FISHING_CHARTER, CHARTER_FISH_SPOTS, inFishingCharter } from '../src/data/fishingCharter.js';
 import { TOWN_RETURN } from '../src/data/portals.js';
 import { SPECIAL_ORE_SITES } from '../src/data/specialOres.js';
@@ -32,8 +34,11 @@ import { SOBEKAR_DEN, inSobekarDen } from '../src/data/sobekarDen.js';
 import { PIRATE_COVE, coveGuardId, inPirateCove, pirateCoveFloorAt } from '../src/data/pirateCove.js';
 import { SUNLESS_COURT, courtGuardId, inSunlessCourt, sunlessCourtFloorAt } from '../src/data/sunlessCourt.js';
 import { DELVE_CREW_RESPAWN } from '../src/data/blackRock.js';
+import { FOLD_CREW_RESPAWN } from '../src/data/cyclopsKing.js';
+import { EMBER_CREW_RESPAWN } from '../src/data/magmaLord.js';
 import { TIDE_DEN, inTideDen, tideGuardPosts } from '../src/data/tideDen.js';
-import { darksycleFloorAt, darksycleGuardPosts } from '../src/data/darksycleDen.js';
+import { DARKSYCLE_DEN, DARKSYCLE_NEST, DARKSYCLE_SPAWN, darksycleFloorAt, darksycleGuardPosts, inDarksycleDen } from '../src/data/darksycleDen.js';
+import { instanceAt, instanceTuning } from '../src/data/instances.js';
 import { CAS_DENS, inCasDen, casDenFloor, denPosts, deepMineOres } from '../src/data/casindoraDens.js';
 import { CAS_FISH_SPOTS } from '../src/data/casindoraFishing.js';
 import { inKeep } from '../src/data/falenstine.js';
@@ -141,6 +146,18 @@ export const STATS = {
   darkdwarfbolt: { name: 'Blackrock Arbalest', level: 74, hp: 420, dmg: 9, speed: 3.0, aggro: 16, respawn: DELVE_CREW_RESPAWN },
   slagmaster: { name: 'Gorrim, the Slagmaster', level: 115, hp: 1900, dmg: 12, speed: 3.1, aggro: 17, respawn: DELVE_CREW_RESPAWN },
   blackrockking: { name: 'Black Rock, the Dark Dwarf King', level: 180, hp: 4000, dmg: 15, speed: 3.0, aggro: 30, respawn: 120 },
+  // The Titan's Fold, through the gate on the west side of the cyclops camp at Oneye Mesa.
+  cyclopsbrute: { name: 'One-Eyed Brute', level: 82, hp: 680, dmg: 9, speed: 3.3, aggro: 16, respawn: FOLD_CREW_RESPAWN },
+  cyclopshurler: { name: 'One-Eyed Hurler', level: 84, hp: 520, dmg: 10, speed: 3.0, aggro: 17, respawn: FOLD_CREW_RESPAWN },
+  herdmaster: { name: 'Brakk, the Herdmaster', level: 125, hp: 2200, dmg: 13, speed: 3.4, aggro: 18, respawn: FOLD_CREW_RESPAWN },
+  stoneseer: { name: 'Mogra, the Stone-Seer', level: 130, hp: 2400, dmg: 13, speed: 3.0, aggro: 19, respawn: FOLD_CREW_RESPAWN },
+  cyclopsking: { name: 'Urgoth, the Cyclops King', level: 200, hp: 4600, dmg: 16, speed: 3.1, aggro: 30, respawn: 120 },
+  // The Emberdeep, through the gate on the west side of Cindereye Camp on the caldera rim.
+  cinderthrall: { name: 'Cinder Thrall', level: 92, hp: 780, dmg: 10, speed: 3.4, aggro: 16, respawn: EMBER_CREW_RESPAWN },
+  embercaster: { name: 'Ember Caster', level: 94, hp: 600, dmg: 11, speed: 3.0, aggro: 17, respawn: EMBER_CREW_RESPAWN },
+  furnacewarden: { name: 'Skorr, the Furnace Warden', level: 135, hp: 2600, dmg: 14, speed: 3.3, aggro: 18, respawn: EMBER_CREW_RESPAWN },
+  flamecaller: { name: 'Ashara, the Flamecaller', level: 140, hp: 2800, dmg: 14, speed: 3.0, aggro: 19, respawn: EMBER_CREW_RESPAWN },
+  magmalord: { name: 'Kharzul, the Magma Lord', level: 220, hp: 5200, dmg: 17, speed: 3.1, aggro: 30, respawn: 120 },
 };
 
 /** Rocks whose wait is a range: World 1 picks from `respawn` to this many seconds each time one is mined (dragonite 3-5 min). */
@@ -181,7 +198,7 @@ function keepPosts(tx, tz, localCx, localCz, theta) {
 export function zoneAt(x, z, realm) {
   if (inFishingCharter(x, z)) return 'cave';
   if (realm === 'rift' || (x >= 1600 && x < 1636 && z >= 800 && z < 836)) return 'rift';
-  if (realm === 'cave' || (x >= 800 && x < 840 && z >= 800 && z < 832) || inVolcanoDen(x, z) || inIceDen(x, z) || inBudgeNest(x, z) || inVarkarnDen(x, z) || inMorrowDen(x, z) || inBellwardenDen(x, z) || inVelthraDen(x, z) || inSkyrendDen(x, z) || inQuagmawDen(x, z) || inGrimthreshDen(x, z) || inSobekarDen(x, z) || inPirateCove(x, z) || inSunlessCourt(x, z) || inTideDen(x, z) || inKeep(x, z) || Object.values(CAS_DENS).some((d) => inCasDen(d, x, z))) return 'cave';
+  if (realm === 'cave' || inDarksycleDen(x, z) || inVolcanoDen(x, z) || inIceDen(x, z) || inBudgeNest(x, z) || inVarkarnDen(x, z) || inMorrowDen(x, z) || inBellwardenDen(x, z) || inVelthraDen(x, z) || inSkyrendDen(x, z) || inQuagmawDen(x, z) || inGrimthreshDen(x, z) || inSobekarDen(x, z) || inPirateCove(x, z) || inSunlessCourt(x, z) || inTideDen(x, z) || inKeep(x, z) || Object.values(CAS_DENS).some((d) => inCasDen(d, x, z))) return 'cave';
   // Falenstine is open world: its streets are one zone, not a den.
   if (inRegion(x, z)) return 'Falenstine';
   const tx = STARTER_TX + Math.floor(Number(x) / TILE_SIZE);
@@ -239,11 +256,13 @@ export function spawnPoseFromRow(row, hello = {}) {
   const z = Number.isFinite(hunter.z) ? hunter.z : Number.isFinite(row?.z) ? row.z : 72.5;
   const yaw = Number.isFinite(hunter.yaw) ? hunter.yaw : 0;
   const realm = hunter.realm === 'cave' ? 'cave' : 'over';
+  // A hunter saved where the Darksycle Den's rock now stands (its cave was dug anew) comes back at its gate.
+  const walled = inDarksycleDen(x, z) && darksycleFloorAt(x, z) === null;
   return {
     name: row?.name || state.name || hello.name || 'Hunter',
-    x,
-    y,
-    z,
+    x: walled ? DARKSYCLE_SPAWN.x : x,
+    y: walled ? DARKSYCLE_DEN.floor : y,
+    z: walled ? DARKSYCLE_SPAWN.z : z,
     yaw,
     move: 0,
     anim: 0,
@@ -283,23 +302,6 @@ function standingHunter(session, realm) {
   };
 }
 
-const DEN_PLACES = [
-  ['volcano', inVolcanoDen],
-  ['ice', inIceDen],
-  ['budge', inBudgeNest],
-  ['varkarn', inVarkarnDen],
-  ['morrow', inMorrowDen],
-  ['bellwarden', inBellwardenDen],
-  ['velthra', inVelthraDen],
-  ['skyrend', inSkyrendDen],
-  ['quagmaw', inQuagmawDen],
-  ['grimthresh', inGrimthreshDen],
-  ['sobekar', inSobekarDen],
-  ['piratecove', inPirateCove],
-  ['sunlesscourt', inSunlessCourt],
-  ['tide', inTideDen],
-];
-
 /** The place a hunter, a fire, or a stack is standing in. Dens and Rift runs do not share one name. */
 export function activityPlace(entity) {
   const zone = String(entity?.zone || '');
@@ -309,9 +311,9 @@ export function activityPlace(entity) {
     const x = entity.x;
     const z = entity.z;
     if (inFishingCharter(x, z)) return 'charter';
-    for (const [name, inside] of DEN_PLACES) if (inside(x, z)) return name;
-    for (const [name, den] of Object.entries(CAS_DENS)) if (inCasDen(den, x, z)) return `cas:${name}`;
-    return 'cave';
+    const inst = instanceAt(x, z);
+    if (!inst || inst.id === 'darksycle') return 'cave';
+    return inst.land === 'Casindora' ? `cas:${inst.id}` : inst.id;
   }
   return zone;
 }
@@ -341,8 +343,19 @@ export function persistStateFromSession(session) {
   };
 }
 
+/**
+ * A monster's numbers where its home is: its type's, moved by the overall level the guild master gave the instance
+ * around it (src/data/instances.js). `blowMul` multiplies every blow it lands (server/world.js hurtByMonster).
+ */
+function tunedStats(type, zone, x, z) {
+  const stats = STATS[type];
+  const t = zone === 'cave' ? instanceTuning(type, x, z) : null;
+  return { maxHp: monsterHp(stats.hp * (t?.hpMul ?? 1)), level: t?.level ?? stats.level, blowMul: t?.blowMul ?? 1 };
+}
+
 function monster(id, type, x, z, y, zone, extras = {}) {
   const stats = STATS[type];
+  const { maxHp, level, blowMul } = tunedStats(type, zone, x, z);
   return {
     id,
     type,
@@ -352,9 +365,10 @@ function monster(id, type, x, z, y, zone, extras = {}) {
     z,
     yaw: extras.yaw || 0,
     // Monsters carry more health than their base stats (src/data/combatStats.js), as in solo play.
-    hp: monsterHp(stats.hp),
-    maxHp: monsterHp(stats.hp),
-    level: stats.level,
+    hp: maxHp,
+    maxHp,
+    level,
+    blowMul,
     dmg: stats.dmg,
     speed: stats.speed || 2.8,
     aggro: stats.aggro || 12,
@@ -400,11 +414,12 @@ export function applySpawnEdits(list, edits) {
 export function retuneMonster(entry) {
   const stats = STATS[entry?.type];
   if (!stats) return;
-  const maxHp = monsterHp(stats.hp);
+  const { maxHp, level, blowMul } = tunedStats(entry.type, entry.zone, entry.homeX, entry.homeZ);
   if (entry.maxHp > 0 && entry.hp > 0) entry.hp = Math.max(1, Math.min(maxHp, Math.round(entry.hp * (maxHp / entry.maxHp))));
   entry.maxHp = maxHp;
   if (entry.hp > maxHp) entry.hp = maxHp;
-  entry.level = stats.level;
+  entry.level = level;
+  entry.blowMul = blowMul;
   entry.dmg = stats.dmg;
   entry.speed = stats.speed || 2.8;
   entry.aggro = stats.aggro || 12;
@@ -444,8 +459,8 @@ export function createMonsters() {
   });
   const war = tileOrigin(3, 2);
   list.push(monster('keepwarden_0', 'keepwarden', war.x + 72.5, war.z + 72.5, 3.6, 'The Endless Field'));
-  list.push(monster('darksycle_0', 'darksycledragon', 820, 810, 3, 'cave'));
-  // The dragon's brood: Gate Wraiths and Void Slimes round the walls of the Darksycle Den.
+  list.push(monster('darksycle_0', 'darksycledragon', DARKSYCLE_NEST.x, DARKSYCLE_NEST.z, DARKSYCLE_DEN.nest.h, 'cave'));
+  // The dragon's brood: Gate Wraiths and Void Slimes in the hollows of the cave that leads to it.
   darksycleGuardPosts().forEach(([type, x, z], i) => list.push(monster(`darkbrood_${type}_${i}`, type, x, z, darksycleFloorAt(x, z), 'cave')));
   // Volcanum waits on the far shore of the lava lake; Lava Budge Dragons guard the long cave to him.
   VOLCANO_DEN.dragons.forEach(([x, z], i) => list.push(monster(`lavabudge_${i}`, 'lavabudgedragon', x, z, VOLCANO_DEN.floor, 'cave')));
@@ -610,6 +625,11 @@ function groveTrees() {
   return out;
 }
 
+/** Every sheep of the open world (src/data/sheep.js): shorn by one hunter, it is shorn for all until its fleece is back. */
+function sheepNodes() {
+  return SHEEP_SPOTS.map((s) => node(s.id, 'shear', s.type, s.x, s.z, s.y, zoneAt(s.x, s.z), SHEEP[s.type].respawn));
+}
+
 function fishSpots() {
   const lake = [
     { kind: 'net', type: 'shrimp', x: 56.6, z: 98.6 },
@@ -675,6 +695,10 @@ export function resourceNode(row) {
     if (!TREES[row.type]?.log) return null;
     return { ...node(row.id, 'chop', row.type, row.x, row.z, row.y ?? 3, zone, NODE_RESPAWN[row.type] ?? TREES[row.type].respawn), custom: true };
   }
+  if (row.kind === 'sheep') {
+    if (!SHEEP[row.type]) return null;
+    return { ...node(row.id, 'shear', row.type, row.x, row.z, row.y ?? 3, zone, SHEEP[row.type].respawn), custom: true };
+  }
   if (row.kind === 'fish') {
     const tool = row.tool === 'net' ? 'net' : row.tool === 'rod' ? 'rod' : '';
     const catches = (row.catches || []).filter((id) => FISH[id]?.tool === tool);
@@ -706,7 +730,7 @@ export function applyResourceEdits(base, edits) {
 }
 
 export function createNodes() {
-  return [...mineRocks(), ...groveTrees(), ...fishSpots()];
+  return [...mineRocks(), ...groveTrees(), ...fishSpots(), ...sheepNodes()];
 }
 
 /**
@@ -723,6 +747,10 @@ export function gatherYield(node, requestedType = null) {
   if (node.kind === 'chop') {
     const tree = TREES[node.type];
     return tree?.log ? { skill: 'woodcutting', id: tree.log, amount: 1, xp: Number(tree.xp) || 0 } : null;
+  }
+  if (node.kind === 'shear') {
+    const sheep = SHEEP[node.type];
+    return sheep ? { skill: 'weaving', id: fleeceId(sheep.id), amount: 1, xp: Number(sheep.xp) || 0 } : null;
   }
   if (node.kind === 'net' || node.kind === 'rod') {
     const fish = FISH[requestedType || node.type];

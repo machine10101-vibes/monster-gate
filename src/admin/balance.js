@@ -159,7 +159,7 @@ const GEAR_LABEL = {
   reqSmith: 'Smithing level',
 };
 /** The picker's group names for each kind of bag good a recipe may use. */
-const GOOD_GROUP = { bar: 'Bars', ore: 'Ores', log: 'Logs', part: 'Fletching parts', essence: 'Essences', bones: 'Bones' };
+const GOOD_GROUP = { bar: 'Bars', ore: 'Ores', log: 'Logs', part: 'Fletching parts', textile: 'Wool, cloth and fur', essence: 'Essences', bones: 'Bones' };
 const REQ_SHORT = { reqAttack: 'Att', reqLevel: 'Str', reqDefense: 'Def', reqAgility: 'Agi', reqSpirit: 'Spi' };
 
 /** A box's label: gear stats with their unit, requirements as "<Stat> level", monsters as they are. */
@@ -174,6 +174,8 @@ const fmt = (n) => (n == null ? '' : String(Math.round(n * 10000) / 10000));
 const cssId = (id) => String(id).replace(/["\\]/g, '\\$&');
 
 export async function mountBalance(stage, session) {
+  // A delayed import may finish after switching pages or signing out.
+  if (!session || stage.dataset.page !== 'balance' || stage.querySelector('.balance-root')) return;
   stage.innerHTML = '<div class="balance-root"><p class="empty">Opening the balance sheet…</p></div>';
   const root = stage.querySelector('.balance-root');
   let cat;
@@ -184,6 +186,7 @@ export async function mountBalance(stage, session) {
     root.innerHTML = `<p class="empty">${esc(err.message || 'The balance could not be loaded.')}</p>`;
     return;
   }
+  if (!root.isConnected) return;
   const focusId = stage.dataset.balanceFocus || '';
   delete stage.dataset.balanceFocus;
   const ui = { section: 'monsters', tradeKind: 'all', tradeShow: 'all', q: '', type: 'all', kind: 'all', sort: 'level', band: 'all', changedOnly: false, gapsOnly: false, shown: PAGE, sel: {}, pane: 'list', saving: false, message: '', error: '', recPick: '', recQ: '' };
@@ -206,12 +209,12 @@ export async function mountBalance(stage, session) {
   }
 
   /**
-   * What the Spawn Points and Portals tabs placed: monster posts, gathering nodes and portals. They share this
+   * What the other tabs hold: monster posts, gathering nodes, portals and instance levels. They share this
    * document but are not numbers, so resetting or restoring the numbers here must keep them.
    */
   /** How many numbers and recipes a document overrides, leaving placements out. */
-  const numbersIn = (doc) => countStatOverrides({ ...sanitizeStatOverrides(doc), spawns: null, resources: null, portals: null, xpRate: null, skills: null, bound: null });
-  const placedOf = (doc) => Object.fromEntries(['spawns', 'resources', 'portals', 'xpRate', 'skills', 'bound'].filter((k) => doc?.[k]).map((k) => [k, clone(doc[k])]));
+  const numbersIn = (doc) => countStatOverrides({ ...sanitizeStatOverrides(doc), spawns: null, resources: null, portals: null, instances: null, xpRate: null, skills: null, bound: null });
+  const placedOf = (doc) => Object.fromEntries(['spawns', 'resources', 'portals', 'instances', 'xpRate', 'skills', 'bound'].filter((k) => doc?.[k]).map((k) => [k, clone(doc[k])]));
 
   /* ---------------------------- bound or tradeable ---------------------------- */
   /** Whether an item will be bound after a save: the guild master's choice, else the game's own rule. */
@@ -1142,7 +1145,7 @@ export async function mountBalance(stage, session) {
       ui.message = '';
       draw();
     } else if (act === 'reset-all') {
-      if (!confirm('Clear every override, so each number and recipe goes back to its default? Placed spawn points, resource nodes, portals and the bound or tradeable choices are kept. Save to make it live.')) return;
+      if (!confirm('Clear every override, so each number and recipe goes back to its default? Placed spawn points, resource nodes, portals, instance levels and the bound or tradeable choices are kept. Save to make it live.')) return;
       draft = { ...placedOf(draft), monsters: {}, gear: {}, drops: {}, gearDrops: {}, recipes: {}, defaults: draft.defaults || {} };
       draw();
     } else if (act === 'save') {

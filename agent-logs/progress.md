@@ -1,11 +1,5 @@
 # Development loop progress
 
-### 2026-12-22 UTC · Blackrock art
-
-- Branch codex/blackrock-dwarf-art, implementation in this commit. See agent-logs/blackrock-art.md. Compared the seven dwarves and throne to 9426e33 in WebGL, with Orc Scout reference.
-- Passed node --test tests/dwarf-visuals.test.js server/tests/delve-crew.test.js and node server/scripts/smoke.mjs. Full build and suites via PR checks. Unpublished.
-- Proposal after reviewing past failures — verify a weapon's animated parent and muzzle across poses before relying on a generic arm movement assertion.
-
 ### Orc Scout visual update · 2026-12-19 UTC
 
 - Branch `codex/orc-scout-detail`, iteration 2. Implementation 149f85311fb5f782c92b73958b5b038156f49c4d.
@@ -6444,3 +6438,736 @@ Commit and push: see git log on `claude/sleepy-meitner-e3c3fp`. No pull request 
 - "World 1 production verification" on d0baa763: success.
 - Deploys: none needed. Client only (src/style.css, src/ui/smithy.js, src/ui/skilltree.js); this change touched no `server/`, shared `src/data` or Supabase edge function.
 - Not checked: a real phone.
+
+## 2026-12-22 UTC — Dark elf visuals, codex/dark-elf-court-finishes
+
+Seven elves, cached rank-specific armor and weapons. See agent-logs/dark-elf-art.md in this commit. Local node --test tests/dark-elf-art.test.js passed 2/2. WebGL comparisons checked against 9426e33 and Orc Scout. Partial source checkout, full build, suite and server smoke left to CI. No deployment.
+Proposal after reviewing recent visual and verification failures — add a reusable render sheet that fits the bounding box at every pose, including extended swords, and check each silhouette against the frame.
+## 2026-12-22 — Market windows on phones: the item merchant and the Gilantre Exchange
+
+- Item merchant (`mountMarket`, src/ui/hud.js): on phones the item name and count have their own line and the amount, Max and Sell share a full-width row; two columns in landscape. Before, at 390×844, the name wrapped a few letters per line. The search box, category, amount and Max now use the game's own input and button styles on every screen (Max was pale text on white).
+- Exchange (src/style.css only): tighter header and cards, Filters beside the search box in portrait. In landscape the header sits beside the tabs and each column scrolls by itself, so the window no longer scrolls inside a scroll. Body height at 844×390: browse 515 → 304, sell 477 → 304, my listings 428 → 304 (304 visible). Browse in portrait, 24 listings: 3094 → 2500.
+- Browser: 390×844, 844×390 and 667×375 with sample listings (browse, filters, sell, my listings); buy confirmation, away-from-Exchange and connecting states at the first two; both windows at 1280×800 desktop. A Max sale of 26 copper ore paid 104g.
+- Checks: `npm test` 2458 pass, 0 fail; server tests 310 pass, 0 fail; build ok; smoke ok.
+- Not checked: a real phone, a live World 1 trade, and the crypto payment steps in the new layout.
+## 2026-12-22 06:55 UTC — Published: the dark raiders of Casindora (#727)
+- Squash-merged as `334ff555` on the owner's go-ahead ("Yes merge and publish and deploy all updates"), after `test-and-build`, `verify` and `verify-xp-persistence` passed on the updated head `7c70352f`.
+- What players get: Dark Elf Scouts, Rogues and Mages and Dark Dwarf Warriors, Cannoneers and Hunters (levels 6 to 8) among the orcs at Ashfang, Emberjaw and Sandtusk, with drops, bestiary entries and quest credit. Each camp keeps eight enemies, so there are fewer Orc Scouts and Orc Warriors there.
+- The merge also adopts the "Enemy art direction" section in AGENTS.md; the owner was told of it before saying yes.
+- "Build and publish GitHub Pages" on 334ff555: success. "World 1 production verification" on 334ff555: success. The live game and admin scripts contain the new enemies.
+- World 1 Render deploy `dep-dcl1so3l550s7382gedg`: live at 06:54 UTC, `/healthz` build `9426e339d472` (main, with #727, #752 and #753), 0 players before and after.
+- Supabase: nothing to deploy and no migration. The review note above said the admin edge function was needed; that was wrong. `_shared/ledger.js` is read only by the admin page (`src/admin`), which publishes with the site; no edge function imports it.
+- Not checked: a signed-in fight at the camps on the live server. The two-hunter check ran on a local World 1.
+## 2026-12-22 — Player frame: Stamina instead of Fury for Rangers (and Rogues)
+- Request: "Fix the Fury label on the Ranger's resource bar".
+- Cause: the frame's third meter (`play/index.html`, `Hud.updateHunter`) always showed `player.fury` labelled Fury. Ranger skills are paid from stamina and Rangers never build fury, so it sat at "Fury 100 / 100".
+- Fix: the meter follows the class resource (`classMeter`): for stamina classes (Ranger, Rogue) it reads "Stamina", shows `player.stamina / maxStamina`, has a green fill and an aria-label of Stamina. Warrior, Mage and Paladin unchanged. No save change.
+- Test: `tests/skill-onboarding.test.js` (8/8).
+- Verification: `npm run build` ok; `npm test` 2451/2451; `node server/scripts/smoke.mjs` ok. Browser (debug guest): Ranger frame "Stamina 100 / 100", then "60 / 100" after spending 40 stamina, green fill; Warrior still "Fury 100 / 100", orange; no page errors.
+- Deploy needs: Pages only (client UI; no `src/data`, server, database or edge function change).
+
+## 2026-12-22 — Release: Player frame Stamina meter (#756)
+- Request: "Yes" (merge and publish).
+- Main merged into the branch twice (log-only conflicts in `progress.md`, both sides kept; the first refused merge is in `failures.md`). Local after the first merge: `npm run build` ok, `npm test` 2458/2458. CI `test-and-build` and `verify` passed on `d893455`.
+- Squash-merged as `1cdd1c2`. Pages run 50998444210 and World 1 production verification 50998444291 passed. `gh-pages` `version.json` is now `{"build":"d04684a"}` (#758, merged right after, includes this change).
+- No World 1 Render deploy (client-only change), no database or edge function change. Not checked: monstergate.online itself, real devices.
+
+## 2026-12-22 — Release: the item merchant and the Gilantre Exchange on phones (#758)
+
+- Merged #758 (squash d04684a2) into main, after merging the latest main into the branch and re-running the checks: `npm test` 2458 pass, 0 fail; `npm run build` ok; server tests 310 pass, 0 fail; smoke ok.
+- "Build and publish GitHub Pages" on d04684a2: success.
+- "World 1 production verification" on d04684a2: success.
+- Deploys: none needed. Client only (src/ui/hud.js, src/style.css); no `server/`, shared `src/data` or Supabase edge function changed.
+- Not checked: a real phone, a live World 1 trade, the crypto payment steps in the new layout.
+
+## 2026-12-22 09:05 UTC — Casindora pass: ground, water, roads, settlements (branch `claude/confident-gates-ox402l`)
+- Task: go over the whole second continent and make it complete, natural and well blended. Iteration 3. Surveyed it first with a full map (new `tools/cas-map.mjs`), the terrain audit and about 60 photos.
+- Ground: every patch border in `surface()` is now a dithered threshold, with a slow colour drift, mud and gravel strips on river banks, a narrow strand round lakes, wet sand and shingle on beaches, greener grass by water, sandstone ledges in the desert, warm desert gravel and closer ash/basalt/cinder shades. Roads take their biome's colour and have frayed, worn edges.
+- Pads: town, camp and gate grounds are a worn patch with rounded, uneven edges, no longer rectangles.
+- Water: lakes have bays and points (held straight beside fishing spots); the river no longer builds a levee ring or a bed inside a lake, and no foam line where river, lake and sea meet; river ribbons stop inside lakes.
+- Roads: 12 trails to places that had none (Ashfang, Emberjaw, Cindereye, Frostgaze, Oneye, Sandtusk, Sunwell, quarry, Briarheart, wreck, tithe barn, Thunderhold with a switchback and its own grade); the coast road reaches Gullhaven and the highland road reaches Frostvein Camp.
+- Settlements: dwarf towns, orc camps, mining camps, the two fishing landings, Mirewatch and Highmead got props and buildings. Highmead had none at all: its road blocked every placement, so they now step back from the road.
+- Two Glasmere/Aldwater fishing spots moved with the water (`fish_cas_1`, `fish_cas_13`). `server/roam-spots.js` regenerated (382 posts, 2189 spots).
+- Verification: `npm run build` passed. `npm test` 2459/2459. `node server/scripts/smoke.mjs` ok. Terrain audit: Casindora road steps 8 → 7 (all seven are the raised sides of bridge abutments, there before), roads stopping at a border 3 → 1 (Falenstine's own), 0 seam faults, 0 water faults. Browser check in the dev guest page (software GL): move, evade, attack and the village quest talk passed at the start village, and move, evade, attack on the Emberjaw trail, at Highmead, on Glasmere's shore and on the Thunderhold climb, with no page errors. Photos reviewed before and after for 30 places.
+- Not done: no shader blending between tiles (blending is dither and tint); high peaks stay plain snow; persistence tests not run (no persistence change).
+- Commit: see branch head. Not merged, not deployed. On release World 1 needs a Render deploy, since `src/data` and `server/roam-spots.js` changed.
+## 2026-12-22 — Exchange crypto payment screens on phones
+
+- CSS only (src/style.css), scoped to touch phones inside `.ex`; no payment code changed.
+- Payment window: in landscape it is wide with two columns, so price, amounts, time left and the pay button show together. Content height / visible at 844×390: DASH 554/348 → 368/368, quote 389/348 → 219/219, half-paid CRO 424/348 → 285/285. At 667×375 all fit too. Portrait fits as before, with each DASH code beside its amount. (The DASH "before" had an error line and no codes; the "after" has the codes.)
+- Close, Cancel, Copy, View and the wallet buttons were 12–31px tall; they are now 32–44px. "Pay in crypto" stays on one line, and a crypto sale shows its full amount in portrait (it was cut to "+…").
+- Browser: 390×844, 844×390 and 667×375 with stand-in orders: cards, coin picker, KLV quote, DASH quote, half-paid CRO, paid, my listings with payout wallets, and the sell form with crypto on.
+- Checks: `npm test` 2460 pass, 0 fail; server tests 310 pass, 0 fail; build ok; smoke ok.
+- Not checked: a real payment or wallet approval, real DASH codes (the QR library host is blocked here, so a stand-in image of the same size was used), a real phone, and the separate Gate Pass / character slot / mount payment window (src/wallet/).
+## 2026-12-22 — Release: Sunless Court weapons and armor, seven dark elves refined (#754)
+
+- Merged PR #754 as `a5be27b5` after merging main into its branch twice (conflicts only in `agent-logs/progress.md`, both sides kept). On head `e565fe09`: `npm test` 2461/2461 and `npm run build` ok locally; CI test-and-build and verify success. On main: build-and-publish, verify and Supabase Preview success.
+- GitHub Pages `version.json` serves `a5be27b`.
+- Client-only (`src/entities/darkElfModel.js`, `darkRaiders.js`, `pirates.js`; the server imports none of them): no World 1 Render deploy and no edge function deploy needed.
+## 2026-12-22 — Player frame: no third bar for Rangers and Rogues (replaces the Stamina meter of #756)
+- Request: "on hunters that do not use fury we will just get rid of the third bar as there is already a stamina bar at the bottom of the screen above the hotkey buttons."
+- Which classes: Rangers and Rogues (skills paid from stamina; their empty slot 3 casts nothing since #726/#743). Mage and Paladin keep the Fury bar: their empty slot 3 casts Fury once it is full, and hits fill it.
+- Change: `Hud.updateHunter` hides the Fury meter for stamina classes (`hidden`, `.hunter-meter[hidden] { display: none; }`) and stops updating it; the #756 Stamina label, value and green fill are removed. No save change.
+- Test: `tests/skill-onboarding.test.js` (8/8).
+- Verification: `npm run build` ok; `npm test` 2459/2459; `node server/scripts/smoke.mjs` ok. Browser (debug guest): Ranger frame shows Health and Spirit only (Fury meter `display: none`); Mage frame still shows Fury 100 / 100; no page errors.
+- Deploy needs: Pages only.
+
+## 2026-12-22 — Release: no third bar for Rangers and Rogues (#762)
+- Request: "Yes" (merge and publish).
+- Main (#754) merged into the branch cleanly; local after the merge: `npm run build` ok, `npm test` 2461/2461. CI `test-and-build` and `verify` passed on `4cc159e`.
+- Squash-merged as `fb7666f`. Pages run 51004990726 and World 1 production verification 51004990732 passed; `gh-pages` `version.json` `{"build":"fb7666f"}`.
+- No World 1 Render deploy (client-only), no database or edge function change. Not checked: monstergate.online itself, real devices.
+
+## 2026-12-22 — Release: the Exchange crypto payment screens on phones (#764)
+- Request: "Yes" (merge and publish).
+- The first merge was refused (HTTP 405, conflict in this log after #762 and #763 landed). Main merged into the branch again, all checks re-run: `npm test` 2462 pass, server tests 310 pass, build ok, smoke ok. CI `test-and-build` and `verify` passed.
+- Squash-merged as `082813c6`. Runs passed: Build and publish GitHub Pages 51009500064, World 1 production verification 51009499991.
+- No World 1 Render deploy, database or edge function change (CSS only). Not checked: monstergate.online itself, a real phone, a real payment, real DASH codes, the separate Gate Pass / character slot / mount payment window.
+
+## 2026-12-22 — Noreldin audit: roads, shores and borders across the whole continent
+- Request: go over all of Noreldin for terrain, asset and environment problems; roads should look real, join up and not suddenly triple in width; everything should blend; the continent's edges should be naturally shaped.
+- How it was audited: headless tools in `agent-logs/noreldin-audit/` build all 52 lands the way the game does and draw or measure them (`atlas.mjs` whole-continent map and road mask, `crop.mjs`, `blocks.mjs`, `roads.mjs` road widths and joins at borders, `coast.mjs` land cut at an open-sea tile line and ruled shore runs, `snap.mjs` per-land changed cells). `shots.mjs` takes in-game screenshots of the changed places (debug guest, photo mode).
+- Fixed, roads:
+  - Gilantre's west and east roads were as wide as the drawbridge (9 cells) for their whole length, three times any other road. They are now one road wide and flare only at the bridge (`gilantre.js` `onBridgeRoad`). The two arms from Eastleas and Hayfield bend onto it instead of meeting it as ruled diagonals.
+  - Long road legs were ruler straight. `stampRoad` now lets a leg of 22 cells or more stray up to 1.9 cells, back to nothing at every given point and near tile edges, so junctions, gates and borders did not move.
+  - Roads that arrived beside the road they should meet: Mirrormere/Brookside (2 cells off), Silverrun North/Crossing, Eastleas (a spike at its junction).
+  - Elderwood's road ran out to the open sea on a straight causeway and stopped; it ends in a glade inland.
+  - Cinderfall's road ran through a lava pool's cinder and doubled back in a hairpin at Dawnspire's border; it goes round the pool and crosses as one bend. (84, 108) is still its nearest point to the lair, so Volcanum's gate has not moved.
+- Fixed, shores (`coast.js`):
+  - No land now reaches a tile line that faces open sea (Silverrun Crossing's islet, Mistwood Neck, Runmouth and Silverleaf were cut square there).
+  - Ground kept dry beside a road was measured in grid steps, so a road near a coast gave ruled diagonal shores (Windward's cape); it is true distance now, and the width of that shoulder varies, so a road along a coast no longer draws a straight shore beside it (Runmouth, Ashen Road, Harefield).
+  - `RULED_SHORES`: extra coves on three west-coast stretches the shared line left straight.
+  - Greystone: the bay under the mountain cut a sea-level notch into its flank. On the two Greystone tiles (`massif`) high ground stands and meets the water as a cliff.
+- Fixed, blending (`landBlend.js`): the line between two kinds of ground (snow and grass north of Gilantre) was a row of even teeth. Lobes now differ in reach and the line is ragged in both directions.
+- Tests: new `tests/noreldin-shape.test.js` (no land cut at an open-sea tile line; no road jog over 2 cells at any border; Gilantre's west road 3 to 5 cells wide). `tests/silverrun-terrain.test.js` follows the islet path's new points.
+- Verification: `npm run build` ok; `npm test` 2462/2462; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0. In game (debug guest, local): Gilantre west and east roads and bridge, Eastleas arms, Elderwood glade, Crossing islet, Greystone flank, snowline, Runmouth and Ashen Road coasts, Mirrormere/Brookside join, a Goldmead road, Cinderfall's road; no page errors. Before and after maps in `agent-logs/noreldin-audit/before` and `after`, shots in `shots/`.
+- Seen on the maps but not changed (need a decision or a closer look in game): straight south beach along Shellbeach and Pirate Shore, and Mirrormere's north shore along the tile line; the dirt check pattern of the fields round Gilantre and Longacre's slanted field strips; rectangular deep water under Pirate Shore's piers; boxy sand strips in Elderwood and at the river mouth; Cinderfall's road is still hidden under ash for a stretch south of the lair; three one-cell width steps where roads cross borders.
+- Not checked: every land on foot (most were checked on the maps only), phones, monstergate.online. Trees, rocks and other dressing are placed from the terrain and were not individually reviewed.
+- Server: World 1 holds monster posts and roam spots with the ground baked in. `agent-logs/noreldin-audit/posts.mjs` compares them with the land: one Elderwood Timber Wolf stood on the removed causeway and would have been under water, so its post moved inland to (508.9, 359.2); 14 posts got their new ground height; `server/roam-spots.js` regenerated with `scripts/gen-roam-spots.mjs` (379 posts, 2166 spots). 48 other posts already differed from the land before this change (baked heights a half step off, 9 on a road); left as they were.
+- Final verification after the server files: `npm test` 2462/2462 (server tests 310/310 within it), build ok, smoke ok, quest-check exit 0.
+- Deploy needs: Pages and a World 1 Render deploy together (the moved wolf post and roam spots are server data; client land and server posts should go out at the same time). No database or edge function change. Not merged; on branch `claude/gifted-ptolemy-eb2tua`.
+
+## 2026-12-22 09:41 UTC — Casindora second pass (branch `claude/confident-gates-ox402l`)
+- Request: "Go over everything one more time making visual and detail improvements then merge and publish". Iteration 1.
+- Main merged in first (7 commits, including the Noreldin audit #768): log-only conflicts, both sides kept; `server/roam-spots.js` regenerated on the merged tree.
+- Snowfields on the peaks: frosted rock on faces and wind-scoured outcrops, blue ice in hollows, shaded drifts, and a snow line that thins over several cells of height. First try used dark stone and read as black stripes; lightened after the photo.
+- Softer edges on desert gravel; fen mud nearer the sedge's colour.
+- Scenery: stones along river and lake banks, twice the boulders on steep ground (desert rock in the desert), and a signpost where each of the twelve trails leaves its road.
+- Verification on this tree: `npm run build` passed, `npm test` 2465/2465, `node server/scripts/smoke.mjs` ok, Casindora tests 27/27, terrain audit unchanged (7 bridge-abutment steps, 1 Falenstine border stop, 0 seam and 0 water faults). Photos reviewed: peaks (twice), marsh, Aldwater bank, Emberjaw trail start, desert, snow line. The browser core-loop check was run on the first pass's tree, not again on this one: this pass changes ground tiles, tints and scenery only, no heights or roads.
+- Publish needs: Pages and a World 1 Render deploy (`src/data` and `server/roam-spots.js` changed). No edge function or database change.
+## 2026-12-22 — Release: Noreldin roads, shores and borders (#768)
+- Request: "Merge and publish".
+- Main merged into the branch first (one log-only conflict in this file, both sides kept). On the merged branch: `npm test` 2465/2465, `npm run build` ok, `node server/scripts/smoke.mjs` ok, `node tests/quest-check.mjs` exit 0. CI `test-and-build` and `verify` passed on `f2054aa`.
+- Squash-merged as `d23f66b`. Runs passed: Build and publish GitHub Pages 51015786899, World 1 production verification 51015786895.
+- World 1 Render deploy `dep-dcl3qk29lscs73b6q4rg` (needed for the moved wolf post and regenerated roam spots): `/healthz` build `d23f66bfd0b8`, 0 players before and after. No database or edge function change.
+- monstergate.online `version.json`: `{"build":"d23f66b"}`.
+- Not checked: walking the changed places on the live site, real devices.
+
+## 2026-12-22 — The Titan's Fold and the Emberdeep: two giant instances, their gear and rare drops
+
+- Two new Casindora instances on the Blackrock Delve's plan (three halls, each with a side chamber and a crew behind a ward that stands while one of them lives; two keepers; a boss kept to a ring in the last hall). The Titan's Fold opens from a gate on the west side of Oneye Mesa: One-Eyed Brutes and Hurlers, Brakk the Herdmaster, Mogra the Stone-Seer, and Urgoth, the Cyclops King (six attacks, the burning gaze only below half health). The Emberdeep opens from Cindereye Camp: Cinder Thralls and Ember Casters, Skorr the Furnace Warden, Ashara the Flamecaller, and Kharzul, the Magma Lord (six attacks, three rivers of fire below half health). Kharzul is an original design in the spirit of the owner's reference picture (flame crown, black rock bands over a molten body, spiked maul), not a copy of any existing game's character.
+- Six materials with models, two gate quests (Old Gorm; Ashka), bestiary entries, minimap labels, instance themes. World 1: stats, crews that return together, the four throwers on the shared ranged line, both bosses on the shared area-boss brain. No account, auth or progress system touched.
+- Gear (built by a helper, merged): a forged armour set and weapons per den from its materials (12 pieces each), three rare drops from each boss and one from each mini boss (ten in all, 1% each), with models, icons and procs.
+- Verified after the merge: `npm run build` ok; `npm test` 2486 pass, 0 fail (2490 pass, 0 fail after merging main at a5be27b); `npm run test:persistence` 62 pass, 0 fail; `node server/scripts/smoke.mjs` ok.
+- Seen in a browser (software rendering, guest hunt, `agent-logs/giant-dens/look.mjs`): both camp gates, every hall, the wards and both boss halls drew with no page errors; pictures in `agent-logs/giant-dens/titanfold.jpg` and `emberdeep.jpg`. Boss attack poses checked on contact sheets (`models.mjs`).
+- Two hunters on a local World 1 (`agent-logs/giant-dens/world1.mjs`, results in `world1-titanfold.json` and `world1-emberdeep.json`): the same giants in the same places on both screens (0 apart), the same windup and throw from a Hurler and a Caster with 7 shots seen on each screen, and the same three boss attacks with their windups on both screens. No problems reported in either den.
+- Not checked: the new gear worn, forged or dropped in the running game (models were reviewed on a static stage only); a real fight through the wards from the gate to the boss by hand; the enraged attacks on screen (covered by server and data tests only); Urgoth's hearth after it was moved back; a side-by-side with an orc under the game's light at gameplay scale; phones. The den fires and wards are plain shapes beside the Delve's dressing and could take another pass.
+- To release (not done, waiting for the owner): merge; World 1 deploy (server and shared data changed); apply `supabase/migrations/20261222120000_world_reward_giant_gear.sql` (until then a rare drop from these dens is refused as `invalid_gear`), then rename the file to the version `list_migrations` shows and update the three tests that read it by name (`giant-gear`, `ice-den`, `orc-drops`). Commit on branch `claude/nifty-mayer-e2xfgg`, pushed. No PR.
+
+## 2026-12-22 — Giant instances: second visual detail round (bosses, mini bosses, both dens)
+
+- Request: "Do another visual detail improvement round for all visuals on the bosses their armor and weapons as well as the instances them selfs".
+- Bosses (`src/entities/giantModel.js`): Urgoth has a bigger head, a jewelled and riveted crown with spearheads, a tusk collar, crossed studded straps with a shield boss, a skull buckle, a spiked shield pauldron, spiked bracers and knee caps, and tusks and copper bands on his club. Kharzul has obsidian horns ringed with fire, a brow, fangs and white-hot eyes, a burning core in his chest held by obsidian claws, a ridge of spines down his back, spiked cuffs and greaves, lit and cracked rock bands, and a maul with glass spikes. The four mini bosses got their own share (harness and bracers, clay paint and tusks, core and iron cuffs, ash gorget). What burns on them is drawn untouched by the tone curve, so the fire is orange in the game and not peach.
+- Dens (`src/world/wardedDen.js`, `titanFold.js`, `emberdeep.js`): every cone that stood for a rock is a flat-faced boulder or spike, every cone that stood for a fire is a fire of several tongues that flicker near the hunter and throw embers (one point cloud per den). No stalagmite stands in a doorway before a ward any more. Titan's Fold: painted standing stones with offerings, hide frames, skull totems, floor litter, richer bone heaps and loot, furs, shields and skulls on the seat, a rolled stone with painted rays and skull posts with fire bowls. Emberdeep: banded columns with rubble, ragged vents, lava pools, cracks of fire in the floor, gibbets, fuller slag falls, a toothed crucible with channels and braziers, and fire curtains of real flames under an arch with a burning skull.
+- Verified: `npm run build` ok; `npm test` 2490 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; `node server/scripts/smoke.mjs` ok. Browser look (software rendering, guest hunt, `look.mjs`) of both dens after the change: no page errors; pictures `dens-v2.jpg`, `titanfold-v2.jpg`, `emberdeep-v2.jpg`, `bosses-v2.jpg`, `cyclops-models-v2.jpg`, `cinderkin-models-v2.jpg` in `agent-logs/giant-dens/`.
+- Not checked: frame rate on a phone with the added props and flickering fires; the side chambers' new props one by one; a two-hunter World 1 run after this round (nothing in `server/` or `src/data` changed in it).
+
+## 2026-12-22 — Giant instances: gear detail pass merged, ready to release
+
+- Request: "Yes merge and publish" (merge, World 1 deploy, database change).
+- Gear art pass (built by a helper, merged): the Herdking Hide and Cindercrust Plate sets, the forged weapons of both dens, the hide mantle, and own icons for eight forged weapons. Pictures `gear-armor-v2.jpg`, `gear-weapons-v2.jpg` in `agent-logs/giant-dens/`.
+- Database: the live `grant_world_reward` matched `20261219145836` exactly (md5 of the body) before the change. Applied `world_reward_giant_gear` through the MCP tool; recorded as `20261222095334`, file renamed and three tests updated. After: the live body matches the file, permissions unchanged.
+- Main merged into the branch at 0e5b3b3 (one log conflict, both sides kept).
+- Verified on the combined code: `npm run build` ok; `npm test` 2494 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; `node server/scripts/smoke.mjs` ok.
+- Not checked: the new gear opened in the running game's forge, bag, vault, inspect and portraits; frame rate on a phone.
+
+## 2026-12-22 — Gate Pass payment window on phones (also character slot and mounts)
+
+- CSS only (src/wallet/membership.css, max-width 600px or max-height 520px); no payment code changed. The Gate Pass, character slot and mount purchases share this window.
+- Landscape: two columns (offer and codes left, payment right). Before, the buy button was below the fold in every state (content 547–758px in a 364px window at 844×390); now it is in view in every state. KLV, CRO, slot and mount fit without scrolling; DASH and open code boxes scroll a little under the pinned buttons.
+- All phones: the token picker sits above the amount, the button row is pinned to the bottom edge, buttons were 11–36px and are 36–44px (at 360px wide the plan rows are 34px), smallest text 7–8px is now 10px, code fields use 16px text so iOS does not zoom.
+- Browser: nine states (KLV quote, both code boxes open, DASH quote, DASH transaction id, CRO, price error, slot, mount, token warhorse) at 390×844, 360×640, 844×390 and 667×375 with stand-in server answers on a bare page with the game's stylesheets: no overlaps, no sideways spill, no page errors. Desktop 1280×800 measured the same before and after for the KLV, codes, CRO, error, slot and mount states.
+- Checks: `npm test` 2495 pass, 0 fail; server tests 316 pass, 0 fail; build ok; smoke ok.
+- Not checked: a real payment or wallet approval, a real phone, the window opened inside the running game.
+### Humanoid enemies hold their weapons properly · 2026-12-22 UTC
+
+- Branch `claude/humanoid-weapon-grips`. Asked for: go over every humanoid mob and boss, in and out of instances, and correct how they hold their weapons; orcs and elves held their blades straight down.
+- Warband rig (`orc.js`, `darkRaiders.js`, `monsters.js`): the Orc Scout, Dark Elf Scout and Dark Elf Rogue had no wrist, so the blade ran on from the forearm to the floor. They now share `BLADE_GUARD`: point up and forward at rest and walking, turned at the wrist through the swing.
+- Shared fighter rig (`pirates.js`, `pirateAI.js`): the resting pitch was below level. `GUARD` raises it for pirates, court elves, Blackrock dwarfs, the cyclops brute and the cinderkin with blades and mauls; the Pirate King and Dark Prince no longer trail their swords through the ground. The Herdmaster, Stone Seer and Flamecaller hold their staffs upright by the shaft (`parts.staff`); the arbalest carries his crossbow level and no longer throws it over his head as it looses. The builders stand in the same poses, so the codex and landing page match.
+- Checked and left alone: Orc Warrior and Warlock, dwarf warrior, cannoneer and hunter, dark elf mage, the three hammer kings (in play; their codex pose now shoulders the weapon too), the knights, Grimthresh, the Yeti King, strawlings. Damage, timing and reach are unchanged.
+- Verification: contact sheets of every humanoid at rest, walking, winding up and striking, all thirty boss-king skill poses, and codex portraits (`agent-logs/weapon-grips/sheets.mjs`; a sample in `before-after.jpg`). New `tests/weapon-grips.test.js` pins the holds. `npm test` files run in three parts: 2,498 passed, 0 failed. `npm run build` and `node server/scripts/smoke.mjs` passed. No live gameplay session. Pages needs publishing; the World 1 server is not changed.
+
+#### Release: humanoid weapon grips · 2026-12-22 UTC
+- PR #773 merged to main as `9ef68732` with `test-and-build` and `verify` green on the head.
+- Pages: `build-and-publish` and `verify` passed on the merge; the published `version.json` reads `9ef6873`.
+- World 1: not deployed, not needed (no server or shared data change). No edge function or database change.
+- Not checked: a live fight on monstergate.online (not reachable from the work environment).
+
+## 2026-12-22 — Release: the Titan's Fold and the Emberdeep (#771)
+
+- Merged #771 (squash b2868d2) into main. "Build and publish GitHub Pages" and "World 1 production verification" on b2868d2: success. monstergate.online `version.json` is `{"build":"b2868d2"}`.
+- World 1: Render deploy dep-dcl581a9lscs73bc6ep0 live at 10:43 UTC; `/healthz` answers ok with build b2868d27c178; startup log clean.
+- Database: `20261222095334_world_reward_giant_gear` applied before the merge. No edge function changed.
+- #770 (Casindora ground) reached main just before #771, so the combined main was tested before the World 1 deploy: `npm run build` ok; `npm test` 2494 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; smoke ok. Both camp gates photographed on the new ground: standing level and clear.
+- Two hunters on a local World 1 with the final branch code, both dens: no problems.
+- Not checked: a signed-in hunter in the live game, a live rare drop, the new gear in the game's menus, frame rate on phones.
+
+## 2026-12-22 — Release: the Gate Pass, character slot and mount payment window on phones (#774)
+- Request: "Merge and publish".
+- The first merge was refused (HTTP 405, conflict in this log after #773 landed). Main merged into the branch and all checks re-run: `npm test` 2499 pass, server tests 316 pass, build ok, smoke ok. A log-only commit (#775) was then merged in; CI `test-and-build` and `verify` passed on the final head.
+- Squash-merged as `18cbdbd1`. Runs: Build and publish GitHub Pages 51040694237 success, World 1 production verification 51040694199 success.
+- No World 1 Render deploy, database or edge function change (CSS only). Not checked: monstergate.online itself, a real phone, a real payment, the window opened inside the running game.
+
+## 2026-12-22 10:33 UTC — Frozen Throne art
+- Branch codex/frozen-throne-art, commit “Rework the Frozen Throne, Yeti King, snow wolves and glacier equipment”. Based on b2868d2. Art only, pending human review.
+- Verified 3 focused art tests, two-client smoke and WebGL pairs for the hall, both enemies and their poses, three armor styles, accessories, all 14 weapons and rare materials. Build and full suite delegated to PR checks. No physical phone frame timing.
+- Proposal after reviewing recent failures — include the expected actor animation inputs and per-pack triangle counts in future screenshot checks.
+
+## 2026-12-22 — Release: Frozen Throne visual overhaul (#772)
+- User requested merge and publication. Current main advanced after review, so main was merged into the branch with both append-only logs preserved. Pull-request and World 1 verification passed on the combined head.
+- Squash-merged #772 as `b130defe`. This release-note commit triggers the GitHub Pages publication workflow. No World 1 server or database change is required because this release changes client visuals only.
+- Physical phone frame timing remains untested.
+
+## 2026-12-22 — Release: Casindora ground, water, roads and settlements (#770)
+- Request: "Go over everything one more time making visual and detail improvements then merge and publish".
+- PR #770 was brought up to date with main twice (log-only conflicts, both sides kept; roam spots regenerated on the merged tree). CI `test-and-build` and `verify` passed on head `86c5e6d8`. Squash-merged as `dff496f6`.
+- On the merge commit: "Build and publish GitHub Pages" run 51028308529 success; "World 1 production verification" run 51028308617 success.
+- Pages: `gh-pages` `fd5e57e6` has `version.json` `{"build":"601db46"}` (a later main commit that contains `dff496f6`).
+- World 1: Render deploy `dep-dcl5psifngtc73a7vpa0`, started 11:20 UTC, about 2 hours after the merge (the session's worker restarted in between). Until then the live server ran the old roam spots against the new client land. `/healthz` now reports build `601db464857e`, 0 players.
+- No database or edge function change.
+- Not checked after release: monstergate.online itself in a browser, a real device, the browser core loop on the second pass's tree (run on the first pass only).
+- Owner follow-up: AGENTS.md rule proposed in `failures.md` (run the Casindora tests first after changing lake or river shape): waiting for approval, not applied.
+## 2026-12-22 — Budge Nest art
+- Branch codex/budge-nest-art, commit “Detail the Budge Nest and distinguish its giant and green dragons” from 78bfb3f. Client visuals only. Added forked elder horns, cheek spurs, raised snout plates, wing markings, new shell and straw models, moss, alpine flowers and path variations.
+- Compared original and revised Three.js scenes with identical lighting and cameras. Matched all 14 posts, 119 collision circles and every sampled cell height. Green 51902 triangles, Giant 56774. Both new Node tests and two-client server smoke passed. Full build and suite routed to PR CI for the complete checkout. No physical mobile timing or manual quest run. Unpublished pending review.
+- Critic reviewed 12 recent failure entries including the Frozen Throne wolf cost and dwarf face obstruction. Proposal for review only: record triangle counts beside a gameplay-angle and close-up render before committing creature edits. Verify on the next creature by comparing counts and checking facial visibility in both views.
+
+## 2026-12-22 — Giant dens' gear: third visual detail round (armor, trinkets, weapons)
+
+- Request: "Do another round of improvement on the visuals graphics and detail for the armor / trinkets and weapons".
+- Weapons, shields, trinkets, icons (`weaponsGiant.js`, `weaponsMagma.js`, `icons.js`): gold claws, glass hooks, fins, hoops, chains and drips on the cinderkin weapons; extra tusks, copper nails, amber eyes, thongs, fleece and spurs on the cyclops ones; a gold bezel and drops on the Heart, teeth and beads on the Eye, gold claws on the Signet, trim on all three shields; own icons for both two-handed mauls and both daggers.
+- Armor (built by a helper, merged; `armorGiant.js`, `armorMagma.js`, `capes.js`): Herdking Hide has a skull-crown helm with a brow eye and temple tusks, bone-dome pauldrons, pelt collar and back, a tabard kilt and bone knee cops; Cindercrust Plate has a furnace-mask helm with a glass fin and horns, cleaner plates with fire only where placed, lamed pauldrons with glass shards and a designed back; the King's Mantle is three pointed hide panels with a pelt yoke and a larger eye.
+- Fire and burning eyes on this gear and on a hunter wearing either set are drawn past the tone curve (`hot` on the sculpt, `HOT_WEAR` in `humanoid.js`).
+- Verified: `npm run build` ok; `npm test` 2499 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; `node server/scripts/smoke.mjs` ok. Sheets rendered with the game's builders with no page errors: `gear-armor-v3.jpg`, `gear-weapons-v3.jpg` in `agent-logs/giant-dens/`.
+- Not checked: the gear in the running game (forge, bag, vault, inspect, portraits, remote hunters), the new fire colour under the game's own renderer, attack animations, cape against the new back pieces, phones.
+- Not released: pushed to the branch only.
+
+## 2026-12-22 — Release: giant den armor, trinkets and weapons, third detail round (#780)
+
+- Merged #780 (squash 212724b9) into main. "Build and publish GitHub Pages" and "World 1 production verification" on 212724b9: success. monstergate.online `version.json` is `{"build":"212724b"}`.
+- Main merged into the branch first; one conflict in `capes.js` (the Frozen Throne's cape pattern and the hide cape's edge), both kept. After it: `npm run build` ok; `npm test` 2504 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; smoke ok.
+- Seen in the running game (guest hunt, software rendering, `agent-logs/giant-dens/worn.mjs`, picture `worn-v3.jpg`): both sets with sword, shield, necklace and mantle, front and back, and the bag, character sheet and portrait. Fire is orange; no page errors. The first run set the weapon without the level requirement, so the game kept the old sword in hand; the script now puts gear on as the bag does.
+- Deploys: no World 1 deploy, database or edge function change needed (client art only).
+- Not checked: the forge and inspect screens, other weapons in the running game, attack animations, a second hunter's screen, phones.
+
+## 2026-12-22 — Mage casts, ranger shots and footwork while fighting
+
+- Branch `claude/confident-gates-ox402l`. Looks only: hit moments, release beats, fire rate, damage and speeds are unchanged, and it all sits in the shared pose code, so other hunters show it too.
+- Footwork: the legs follow the way travelled (`steerLegs`, `gait` in `hunterGait.js`): hips turn part way, sidesteps reach across, backing off runs the stride in reverse. Shooting, basic casts and spells on the move now step instead of sliding. Foot slip as a share of travel, same measure before and after: sidestep 1.48 → 0.71-0.78, backing off 1.88 → 0.43, sidestep while shooting about 1.27 → 0.6. Lowest foot within 5 mm of the floor in the directions rechecked.
+- Hands and weapon travel (`settleWeapon`, `settleFreeHand` in `player.js`): the largest one-frame turn of a staff or wand was 130 degrees, now about 23 (icenova with a staff 28; the wand's third step whirls the whole body and is not counted).
+- Ranger: three different shots each for longbow, shortbow and crossbow (one repeated before); limbs bend, the string hums after the release, the arrow waits for the fingers.
+- Mage: staff and wand chains re-timed so the strike travels; meteor, inferno, ice nova, glacier, stormcall and thunderclap (wand) no longer freeze mid-spell; raised arms float. Howl, marked prey, call wolf and venom burst likewise.
+- Verified: `npm test` run in four parts 2509 pass, 0 fail; `npm run build` ok; server smoke ok. Live key-press loop as ranger and as mage (idle, walk, turn, attack, roll, skill): no page errors. `agent-logs/mage-rogue-anim/two-hunters.mjs` on a local World 1: both hunters' footwork, all three chain steps and the bow bend seen on both screens.
+- Not checked: phones, a real graphics card, quests and village by hand (covered by the test suite only), every one of the 34 skills by eye after the change.
+- Not released: pushed to the branch only.
+## 2026-12-22 — Two-handed hammers carried by the middle of the handle
+
+- Request: two-handed hammers were held far down the handle while just carried; hold them about halfway, as staffs are. Iteration 1.
+- Cause: the one-handed mid-haft carry covered staffs, scythes and two-handed axes only, so all 37 two-handed hammers fell back to the two-fisted guard with the fist 7–20% up from the end.
+- Change: `haftCarry` (weaponCombat.js) names two-handed axes and hammers, `haftSlide` (hunterArms.js) says how far each slides through the fist (axe 45%, unchanged; hammer 40% of the full length, about the middle of the bare handle since the head takes the last quarter to third). Used by the hunter in the world (and other players' hunters, which share it), the character-select camp and the menu pictures of a hunter. Menu pictures of two-handed axes now match the world too. Swings still slide the hands back to the end of the handle with both fists on it. One-handed hammers and pickaxes are unchanged.
+- Checks: `npm test` 2505 pass / 0 fail, server tests 316 pass / 0 fail, `npm run build` ok, `node server/scripts/smoke.mjs` ok. weapon-rig now checks every two-handed hammer in the catalog: fist position, free hand off the haft, clear of the body and the ground, both hands back for the swing. In a browser (solo debug game) the iron hammer measured 39–40% standing and running; looked at the camp with three hammers and the menu picture.
+- Not checked: two live clients side by side, a real phone.
+- Follow-up (same day): menu pictures of a hunter and of an armor set now hold staffs and scythes by the middle too (`haftHold` in src/ui/catalog.js, shared with axes and hammers); the world and the camp already did. Looked at two staffs, a scythe and three sets in a browser. The new test first failed on `staff` and `scythe`, which are not real item names; it now uses real ones.
+- Status: approved for merge and publish.
+
+## 2026-12-22 — Release: two-handed hammers, staffs and scythes held by the middle (#783)
+
+- Merged as 1c45c740. "Build and publish GitHub Pages" and "World 1 production verification" both succeeded on that commit.
+- Players see: a two-handed hammer is carried in one hand at about the middle of the handle, on their own hunter, other players' hunters, at character select and in menu pictures. Menu pictures of hunters and armor sets also hold staffs, scythes and two-handed axes by the middle. Swings are unchanged.
+- Deploys: no World 1 deploy, database or edge function change needed (client only).
+- Not checked: two live players side by side, a real phone, the live site itself (this session's network blocks it; the two runs are the evidence).
+- Then merged main (#783, long weapons held by the middle; only this log conflicted, both sides kept). After it: `npm test` in parts 2510 pass, 0 fail; build ok; smoke ok; the weapon-travel measure is unchanged.
+
+## 2026-12-22 — Release: mage casts, ranger shots and footwork while fighting (#785)
+
+- Merged #785 (squash a6a219f0) into main. "Build and publish GitHub Pages" and "World 1 production verification" on a6a219f0: success. monstergate.online `version.json` is `{"build":"a6a219f"}`.
+- PR checks `test-and-build` and `verify`: success on 37394666. Local checks are in the entry above.
+- Deploys: no World 1 deploy, database or edge function change needed for this (client pose code only; nothing under `server/`, `src/data` or `supabase/` changed).
+- Not checked: the live site by playing it, phones, a real graphics card, about half of the 34 skills by eye.
+## 2026-12-22 — Rare drops for the Sunless Court and the Blackrock Delve
+- Request: rare drops for the bosses and mini bosses of the dark elf and dark dwarf instances, since they have no monster parts: a full armor set and a full weapon set from each boss, five rare drops from each mini boss, one for each class.
+- Reading taken: each captain (Vael the Shadowguard, Gorrim the Slagmaster) drops five weapons, one per class. Each ruler (Prince Noctyr, King Black Rock) drops five weapons, one per class, and a five-piece armor set (helm, chest, arms, legs, boots) that any class may wear (it asks for Defense, not a class). 20 weapons and 10 armor pieces, found only, never forged. Each piece falls one kill in fifty (`COURT_DELVE_DROP_CHANCE` in `src/data/courtDelveGear.js`; the admin Balance tool can change it).
+- Vael: Shadowguard Sabre (Warrior), Veilkeeper greatsword (Paladin), Duskwatch Bow (Ranger), Veilglass Wand (Mage), Nightglass Stiletto (Rogue). Hit effect "Veilcut".
+- Gorrim: Slagmaster's Twinaxe (Warrior), Underforge Hammer (Paladin), Slagthrower crossbow (Ranger), Cinderglass Rod (Mage), Slagglass Shiv (Rogue). Hit effect "Slagburst".
+- Noctyr: Twin Eclipses (Warrior), Nightfall greatsword (Paladin), Sunless Longbow (Ranger), Staff of the Black Sun (Mage), Courtblade of Noctyr (Rogue), and the Regalia of the Sunless Court (+50 health, +50 mana, +24 stamina, +8% critical chance with all five). Hit effect "Black Sun".
+- Black Rock: Delvecleaver (Warrior), Black Rock's Runehammer (Paladin), Heartcoal Warbow (Ranger), Sceptre of the Delve (Mage), King's Gavel (Rogue), and the Plate of the Dark Dwarf King (+100 health, +30 mana, +20 stamina). Hit effect "Kingsfall".
+- Damage sits about a fifth above the forged weapon of the same kind at the captain's and ruler's place in the level order, and at or under Volcanum's forged line. Weapon effects fire on 12% of hits, each worn piece adds 3%, as for other rare drops.
+- Built: data in `src/data/courtDelveGear.js` (catalog, drop tables, sets), hit effects, 20 sculpted weapon models (`src/entities/weaponsCourt.js`, `weaponsDelve.js`), two armor painters (`armorNoctyr.js`, `armorBlackrock.js`), 20 bag icons, swing trails and slash colours for the 12 melee weapons, the World 1 reward list, and a database migration that adds the 30 ids to `grant_world_reward` (built on main's giant gear migration). Models were sculpted by four helper sessions, one file each; I reviewed every picture.
+- Changed after review: the short bow's recurve eased so its string clears the grip (`tests/weapon-rig.test.js` refused it); the Court weapons' glass lifted from black to dark indigo, in two steps, because they could not be seen against the bag's dark ground; five descriptions brought in line with the models.
+- Pinned lists updated in the same change: rare daggers, greatsword count (35 to 37), found hammers, the "newest reward migration" in `tests/ice-den.test.js`, `tests/orc-drops.test.js` and `tests/giant-gear.test.js`.
+- Verification on the branch after merging main (`4f8e5b00`): `npm run build` passed; client tests 2198/2198 (two halves); server tests 325/325; `npm run test:persistence` 62/62; `node server/scripts/smoke.mjs` ok. New tests: `tests/court-delve-drops.test.js` (10) and `server/tests/court-delve-drops.test.js` (9: a lucky kill of each of the four pays every piece and looting grants it; a roll just over one in fifty pays none; the record store pays each id once).
+- Two-client check (`agent-logs/court-delve-drops/world1.mjs`, local World 1, two browsers): both sets and all 20 weapons were drawn the same on the wearer's screen and the other hunter's, and the server's record matched; the bag and character sheet opened with the pieces; no server refusals or page errors. Each of the four hit effects, set off by one hunter's blow, was drawn on the other hunter's screen with the same counts of rings, shards, sparks and glows. Pictures of every weapon and both sets (item, in hand, each piece alone, mixed with other sets) were reviewed.
+- Not checked: the swing and bow-draw animations with the new weapons by eye (the trail positions come from the models' measurements and a test); each hit effect's look beyond one small picture; a mage's robe hem under the Regalia's chest; the character-select camp; real devices; drops on the live server.
+- Publish needs: Pages, a World 1 Render deploy (`src/data` and `server/persistence/rewardGear.js` changed), and the database migration applied to Supabase (applied as `20261222145749_world_reward_court_delve_gear.sql`, see the release entry). Until the migration is applied a dropped piece cannot be paid into a hunter's record on the live database, so the migration must go first.
+
+## 2026-12-23 — Visual pass: the Thunderhold Aerie, the Drowned Fen and the Last Sheaf
+
+- Request: "make graphics and visual improvements of the following instances and their monsters as well as the instances themselves": the Thunderhold Aerie, the Drowned Fen, the Last Sheaf.
+- Done by three parallel workers (one den each, own worktree), merged here. Details, numbers and every worker failure: agent-logs/aerie-art.md, agent-logs/fen-art.md, agent-logs/sheaf-art.md; before/after pictures in agent-logs/aerie-art/, fen-art/, sheaf-art/.
+- Aerie: Skyrend re-plumed (banded flight feathers, coverts, barred white breast, falcon head with hooked two-tone beak, copper crest and quills, clawed feet); Stormfledglings with masks, bibs and copper pin feathers; den in cream chalk with flint courses, a rebuilt woven nest with eggs, the arena's cliff fallen away east and west onto the storm sky, strike marks. Skyrend 125,316 → 135,852 tris; fledgling 11,848 → 12,744; den 641,339 → 692,739 tris, 235 → 185 meshes.
+- Fen: own green haze and top light (`sky.denMood`, a small hook in src/world/sky.js; other dens unaffected), pixel bog water with shallows and deeps, two mist layers, stepped peat banks, worn boardwalk with lantern stakes, drowned trees, foxfire, reeds, floating lanterns round the mire; Bogling with newt stripe and lit eyes; Quagmaw with scale rows, pale belly and three distinct heads (gator, toad, eel); windup glow reduced so models keep their colour. Bogling 7,880 → 8,276; Quagmaw 125,764 → 133,200; den 1,760,375 → 1,201,941 tris, 481 → 212 meshes.
+- Last Sheaf: painted floor (trodden earth, oak threshing floors, boarded hall with sun-wheel), warm lantern pools, basalt walls lined with planks and charred posts, bales, carts, sacks, tool racks, gourd lanterns; Grimthresh in a slate-blue greatcoat with thatch mantle, bound-straw limbs and a tall hat; Strawlings in red coats with button eyes. Grimthresh 147,480 → 158,160; Strawling 6,584 → 8,798; den 1,154,413 → 931,367 tris, 324 → 198 meshes.
+- Lead changes on top: shader `pow()` guard fix in the Aerie sky; the exit gate in the Aerie and the Last Sheaf now steps aside when the camera is behind it on arrival (as the Fen worker did for the Fen), with two test patterns widened for the new `update` signature.
+- Visual only: no change to stats, skills, hit shapes, drops, den floor plans, colliders, spawns, src/data or server/. Fen and Sheaf workers verified floor plan and colliders identical to before; Aerie walkable-cell count unchanged (4540). In the Aerie, non-walkable cells east and west of the arena are now low or a drop; boss marks that land outside the floor draw there as they previously drew on the wall top.
+- Checks on the merged branch: `npm test` 2542 pass / 0 fail; server tests 325 pass / 0 fail; `npm run build` ok; `node server/scripts/smoke.mjs` ok; each den entered in a browser (guest hunt, software rendering) with no page errors, pictures looked at.
+- Not checked: a real fight played by hand in any of the three dens; frame rate on a phone or any real GPU (counts only; the Fen's water and mist and the Sheaf's halos add see-through layers); two live players side by side; bestiary/catalog pictures of the six monsters at full size; death poses by eye.
+- Status: pushed to the branch; not merged or published.
+## 2026-12-23 — Release: rare drops for the Sunless Court and the Blackrock Delve (#782)
+- Request: "Merge and publish and add release note".
+- Database first: `world_reward_court_delve_gear` applied to Supabase through the MCP tool. `list_migrations` recorded it as `20261222145749`; the repo file was renamed to that version and the four tests that read it by name updated, in the same pull request. Checked after applying: one migration row, `grant_world_reward` names the 30 new ids and the giant gear, and only `service_role` may call it.
+- Main was merged into the branch three more times before the merge (#783 and #785 touched `player.js` and merged cleanly; the rest were log conflicts, both sides kept). On head `de62ce60`: client tests 2204/2204, `npm run build` ok, `node server/scripts/smoke.mjs` ok, CI `test-and-build` and `verify` passed. Server tests 324/325 in the run that shared the machine with the client tests and the build: `queued floods close the socket but keep the account place` failed on `joinQueue.entry(BEA)?.disconnectedAt`; `server/tests/join-queue.test.js` then passed 18/18 three times alone, and the 325 passed on the head before. Read as a timing failure under load, cause not confirmed. Persistence tests 62/62 on the head before.
+- The merged head `e8aa44c2` differs from `de62ce60` by `agent-logs/progress.md` only (a release note that landed on main), so CI was not waited for again on it.
+- Squash-merged as `bc6cbeaf`. Runs passed on it: Build and publish GitHub Pages 51094634180, World 1 production verification 51094633956.
+- World 1 Render deploy `dep-dclhpaifngtc73ch9i10`: `/healthz` build `bc6cbeaf7d79`, 0 players before and after. The server was on `601db464857e` before it.
+- monstergate.online `version.json`: `{"build":"bc6cbea"}`. No edge function imports the changed files; none redeployed.
+- Not checked: a kill of a captain or ruler on the live server, the new gear on the live site by eye, real devices. The two-handed pieces (Runehammer, both staffs, both twinaxes) were pictured before #783 moved the two-handed grip to the middle of the handle; tests pass on the merged code but the new hold was not looked at with these weapons.
+
+## 2026-12-22 — Monsters: wrists, ankles, hanging claws and leg timing
+
+- Request: improve hands, claws, wrists, ankles and the movement of arms and legs on all monsters; claws such as the Yeti King's must hang down, not stick straight out.
+- New `src/entities/limbJoints.js`: gives 55 monster types that had no foot joint one (and wrists on the humanoid ones; split legs on the budge dragons and the boar) by cutting the built limbs at the joint and closing the ends. The planted foot stays flat, the heel rises off the toes, the body rides on the standing foot, a free hand hangs and trails the arm. It all follows from the monster's shared pose, nothing random.
+- Knees now fold while the leg swings through (`kneeLift`) in the pirate, area boss, Black Rock, Dark Prince, Pirate King, knight, yeti and camp rigs.
+- Yetis: hands sculpted again on their own wrist, fingers and ice claws hanging; the King's axe hand is a fist round the haft. Demons: arms hang at the sides, feet flatter. Snow Yeti: its server strike now plays the claw rake (it showed no strike pose before).
+- Verified: `npm run build` ok; `npm test` 2512 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; `node server/scripts/smoke.mjs` ok. All 77 types run through idle, walk, strikes and death in Node without errors or foot jumps. Lower foot within 3% of body height of the ground on all 39 two-legged jointed rigs. Sheets (`agent-logs/monster-joints/sheets.mjs`) looked at for about 35 types; `before-after.jpg` beside it.
+- Not checked: the running game (live fights, two hunters side by side, frame rate in a crowd), phones, the types not drawn (mostly recolours on the same rigs; insects and crabs unchanged).
+- After merging main (#782, #785): build ok; `npm test` 2536 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; smoke ok. Released through #788.
+
+## 2026-12-23 — Release: monsters' wrists, ankles, hanging claws and leg timing (#788)
+
+- Request: "Yes merge and publish".
+- Squash-merged as `5bc0b1e5` after CI passed on the head `03789c01`. "Build and publish GitHub Pages" 51217180690 and "World 1 production verification" 51217180725: success. monstergate.online `version.json`: `{"build":"5bc0b1e"}`.
+- World 1 stays on `bc6cbeaf7d79`: nothing under `server/`, `src/data` or `supabase/` changed since, so no Render deploy, database or edge function change was needed.
+- What players see: yeti claws hang down, feet stay flat and roll off the toes, free hands hang and swing, knees bend as the leg comes forward, demons' arms hang at their sides, Snow Yetis swipe when they strike.
+- Not checked: live fights on the site, two players side by side, frame rate in a crowd, phones.
+## 2026-12-22 08:04 UTC — Review fixes for the dark elf art (follow-up to #754)
+- #754 was merged and published by another session while this review was running, so the fixes come as their own change. #754 gives the Sunless Court's Blade, Hexer, Shadowguard and Prince their own faces, armour, skirts, greaves and swords in place of the pirates', and adds jewellery, collars and guards to Casindora's three dark elves. Models only: no stats, posts, drops, server or shared data.
+- Fixes from the review: the Shadowguard's hair no longer shows through the helmet; the camp elves' collars are closed plates instead of rib-like stripes.
+- Cost against main: triangles between 18% fewer and 7% more per model, up to four more draw calls each, build time no slower. Pirates and dwarfs share the rig and are unchanged.
+- Verified: `npm run build`; client tests 2152 passed (one new: no hair through the helm or hood), 0 failed; server tests 310 passed, 0 failed (run before moving onto the newest main, which changed only the HUD and logs); `node server/scripts/smoke.mjs` ok. Court model sheets through every stroke of the four ranks, and the camp lineup.
+- Two hunters on a local World 1 through the whole Sunless Court (`agent-logs/sunless-court/world1.mjs`): "ok: both screens agree" on the third run (also before that move). Same guards, strokes, bolts and Prince attacks on both screens, and every veil fell for both. The first two runs failed on the check's own timing (see `failures.md`).
+- To release: the site only. No World 1, Supabase or migration change. Not merged or published.
+## 2026-12-23 — Release: the Shadowguard's helm and the camp elves' collars (#766)
+- Request: "Fix it so it doesn't conflict with main and then merge and publish".
+- Main merged into the branch. The only conflicts were in `agent-logs/failures.md` and `agent-logs/progress.md`; both sides kept, no line lost. The change against main is `src/entities/darkElfModel.js`, `src/entities/darkRaiders.js`, one new test, and the Sunless Court check script and its pictures.
+- On the merged head `f8e346db`: client tests 2212/2212, server tests 325/325, `npm run build` ok, `node server/scripts/smoke.mjs` ok. CI `test-and-build` and `verify` passed.
+- Main had reworked monster wrists and ankles (#788) since these models were drawn, so the Court's elves and the camp raiders were rendered again on the merged code and looked at: no hair through the Shadowguard's helmet, and the camp Scout, Rogue and Mage wear closed collars.
+- Squash-merged as `8c14a661`. Runs passed: Build and publish GitHub Pages 51257648512, World 1 production verification 51257648495. monstergate.online `version.json`: `{"build":"8c14a66"}`.
+- World 1 not deployed: nothing it imports changed since its running build `bc6cbeaf`. No database or edge function change.
+- Not checked: the two-hunter Court run was not repeated on the merged code (it passed before the merge); the live site by eye; real devices.
+
+
+## 2026-12-23 — Hunters: movement and attacks closer to how a person moves
+
+- Request: improve all movement and attacks for every hunter class with each weapon system, more realistic human movement.
+- New `src/entities/hunterSteps.js`: a planted foot keeps its spot and heading in the world, the heel rises as the leg runs out of reach, and the feet step one at a time to a new stance; the lead foot steps into a blow. Follows from the shared pose, so other screens show the same.
+- `attackCombos.js`: each blow runs hips, chest, arm, wrist and meets at contact. Leaps cut to human height and the whirls removed from ordinary cuts (the scythe finisher keeps its spin). The overhead finishers of the one-hand hammer, greatsword, axe and two-hand hammer land on the ground in front (`ground`); the maul used to end behind the hunter's legs.
+- `player.js`: the eyes stay on the target through a swing, shoulders rise and reach with the arms, weight shifts when standing, the blade is steadier at a run.
+- Looks only: damage timing, durations, reach and lunge speeds unchanged.
+- Measured (`agent-logs/hunter-motion/measure.mjs`, 3-step chain, before to after): floor contact slide sword 402 to 52 cm, greatsword 811 to 83, spear 761 to 124, longbow 336 to 25 (the rest is heel roll and spins; planted feet drag under 3 cm for all 15 weapons). Head off target on average 12-38 degrees to 9-13.
+- Verified: `npm run build` ok; `npm test` 2542 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; `node server/scripts/smoke.mjs` ok. `agent-logs/hunter-motion/live.mjs`: two real clients on a local World 1 (paladin with a maul, rogue with a dagger) walk, chain, roll and hop, all checks pass on both screens. Pose cost 0.022 to 0.025 ms per hunter per frame.
+- Looked at: chain strips of all 15 weapons, walking and running with four of them, 12 skill casts. `before-after.jpg` beside the tools.
+- Not checked: phones, the other skill casts by eye, quest progress and village by hand (code untouched; tests pass).
+- Status: committed on the branch, not merged or published.
+- After rebasing onto main (#766, #790): build ok; `npm test` 2543 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; smoke ok.
+
+## 2026-12-23 — Release: hunters move and fight more like people (#791)
+
+- Request: "Yes merge and publish".
+- Squash-merged as `1831cf82` after CI passed on the head `0c82f181`. "Build and publish GitHub Pages" 51268600621 and "World 1 production verification" 51268600610: success. monstergate.online `version.json`: `{"build":"1831cf8"}`.
+- World 1 stays on `bc6cbeaf7d79`: nothing under `server/`, `src/data` or `supabase/` changed. The server reads `attackCombos.js` through `combatMath.js`, so its attack timings, damage, reach and lunges were compared for every weapon and combo step (1077 rows) against the live build: identical. No Render deploy, database or edge function change was needed.
+- What players see: planted feet hold and step one at a time, blows run from the hips to the wrist, eyes stay on the target, heavy finishers land on the ground in front, no whirls or giant leaps on ordinary cuts.
+- Not checked: fights on the live site by eye, phones, most skill casts by eye.
+
+## 2026-12-23 — Visual pass, round 2: the Thunderhold Aerie, the Drowned Fen and the Last Sheaf
+
+- Request: "Do another round of improvements". Three parallel workers again, one den each, aimed at the weak spots of round 1 as seen from the game's own camera. Details: the "Round 2" sections of agent-logs/aerie-art.md, fen-art.md and sheaf-art.md; pictures `r2-before-*` / `r2-after-*` in each art folder.
+- Aerie: stepped chalk cliffs with ledges, turf and nests in place of flat walls; painted slab floor with puddles and a worn fight ring; cold storm light at every hour, far lightning, 16 braziers; sea stacks, an arch and a cloud sea past the fallen edges; markings on Skyrend's back, tail and wing tips; a rebuilt gate cairn. Skyrend 135,852 → 136,980 tris; fledgling 12,744 → 12,784; den 692,739 → 808,289 tris, 185 → 190 meshes.
+- Fen: a lit, living water surface with lily rafts, ripples and sunken bones; root-bound mud banks with moss in place of grey stone; a calm landing with a peat cutting and a shrine; pale wet rim on Quagmaw. Quagmaw 133,200 → 134,296; Bogling 8,276 unchanged; den 1,201,941 → 1,409,509 tris, 212 → 222 meshes.
+- Last Sheaf: wall tops dressed as a barn loft, warm lantern light at every hour, a lit sun-wheel, altar and gallery behind the boss, a standing tithe barn outside, Grimthresh's hat tipped back so his face shows from the follow camera. Grimthresh 158,160 → 159,834; Strawling 8,798 → 8,856; den 931,367 → 752,057 tris, 198 → 202 meshes.
+- Lead changes on top: the Aerie's spires, niches and benches and the Fen's banks stop shots again as on main (`coverH`), two tests that pin it, and `agent-logs/den-cover/` which compares ground, colliders and cover of all three dens with any revision. Merged main (#782 to #792) and looked at these models with main's new wrist and ankle joints: clean; the Bogling's heel-down feet at rest are the same on main.
+- Also fixed on top: the arches over the ways of all three dens stood lengthwise along the path with a post in the middle of it (an older bug, on main too), while their colliders are at the sides; they now span the way. And `src/world/denSight.js`: an arch, a vault rib of the Fen or a crow perch steps aside while it stands between the follow camera and the hunter. The same lengthwise arches are in `sobekarDen.js` and `velthraDen.js`; left alone, outside this request.
+- Visual only: no change to stats, skills, drops, spawns, src/data or server/. `node agent-logs/den-cover/cover.mjs origin/main <den>`: same ground, same colliders, same cover, all three dens.
+- Verification on the merged branch (main up to #792) with every change above: `npm test` 2561 pass / 0 fail, plus the 2 tests of tests/den-sight.test.js written while that ran; `cd server && npm test` 325 / 0; `npm run build` ok; `node server/scripts/smoke.mjs` ok; cover check clean for all three dens. In-game pictures of all three dens looked at from the follow camera, day and night for the Last Sheaf.
+- Not checked: a real fight played by hand, frame rate on a phone or a real graphics card, low quality on a phone, two live players side by side.
+- Status: committed and pushed on `claude/den-visuals-17979877973617`. Not merged, not published; waiting for the owner. Main has since gained #794, to be merged in and re-checked first. Client only, so no World 1 or edge function deploy is needed.
+## 2026-12-23 — Fishing: the catch is lifted, held up and put in a bag at the side
+- Request: smoother fishing, and when a fish is caught the hunter pulls it up, raises it in the hand and places it in the bag at their side.
+- New `src/systems/catchHaul.js`: a 2.8 s landing. The fish swings out of the water on a tight line (or up in the net or pot), dripping; the free hand takes it, holds it up while the hunter looks at it, then lowers it into a woven creel on a strap at the hip, whose lid opens and shuts. All 17 catches have their own hold. With a full bag it is let drop instead.
+- Same on every screen: the stroke is `catch` and the fish id is `fi` in the act (`src/net/hunterAct.js`); fish, bag and line are drawn from the figure itself. The landing page's angler does it too.
+- Smoother: the haul holds with the fish pulling until World 1 answers, instead of recasting and being pulled back; the landing runs inside the spot's own rest, so fishing is no slower.
+- Fixed: online, a fast answer left the bite marked as used, so every other bite never asked for a fish. The lines of the large and ocean reels were not drawn on other screens.
+- Checks after moving onto main at `7b1316c4`: `npm run build` ok; `npm test` 2557 pass, 0 fail; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0. Two hunters on a local World 1 (`agent-logs/fishing-catch/two-hunters.mjs`), rod: every fish granted was landed on both screens; walking off, evade and attack fine. The same for the net, before moving onto that main. Pictures in `agent-logs/fishing-catch/`.
+- Not checked: phones, live site, fishing from the charter boat or ice holes by eye, village visits by hand, `test:persistence` (nothing saved changed).
+- To release: the site and a World 1 deploy together (`cleanAct` is shared; an old World 1 drops the new stroke, so others would not see the landing). No database change. Not merged or published.
+
+## 2026-12-23 — Woodcutting: side cuts, edge first
+
+- Branch `claude/confident-gates-ox402l`. The owner asked: the axe blade faced backwards and the chop went straight up and down; make it side chops, one side then the other.
+- Cause: a hatchet's one cutting edge is sculpted along +y and `gripRoll` left it there, facing up and back. It is now turned edge down and ahead wherever a hatchet is held.
+- New stroke (`src/entities/chopPose.js`): the axe is worked free, lifted across, drawn over one shoulder and swung round into that side of the trunk; the next swing comes from the other side. First from the right of the screen, then the left. The axe is keyed and both hands are brought to it (`workAxe` in `hunterArms.js`), the upper hand sliding down the haft.
+- The side rides in the act's existing `dip`, so other screens show the same swing; the blend never changes side mid-swing.
+- The hunter now stands trunk radius + 1.04 m off (`chopStand`), at most as far as before: at the old 1.6 m the bit stopped short of thin trunks. Chop speed, chance, XP and logs are unchanged.
+- Verified: `npm test` in four parts, 2550 pass and 1 fail; that one pinned the old hatchet hold, was updated, and its file passes. `npm run build` ok; server smoke ok. Live key-press loop as a warrior (walk, attack, roll, skill): no page errors. `agent-logs/wood-chop/two-hunters.mjs` on a local World 1: both screens alternate sides with the edge to the trunk. Pictures in `agent-logs/wood-chop/`.
+- Not checked: phones, a real graphics card, chopping the wild tree types by eye (sizes measured only), quests and village by hand.
+- Not released: pushed to the branch only.
+
+## 2026-12-23 — Release: woodcutting side cuts (#794)
+
+- Merged #794 (squash 4cb0a0ac) into main. "Build and publish GitHub Pages" and "World 1 production verification" on 4cb0a0ac: success. monstergate.online `version.json` is `{"build":"4cb0a0a"}`.
+- PR checks `test-and-build` and `verify`: success on 2d07cdba. Local checks are in the entry above.
+- Deploys: no World 1 deploy, database or edge function change needed. The server uses only `cleanAct` from the changed files, and that is unchanged; World 1 runs bc6cbeaf with no difference to main in `server/`, `src/data` or `supabase/`.
+- Not checked: the live site by playing it, phones, a real graphics card, tree types other than birch, oak and maple by eye.
+
+## 2026-12-23 — Release: the fishing catch by hand (#793)
+- Request: "Merge and publish".
+- Main gained the woodcutting swing (#794) while CI ran. Conflicts in `player.js`, `gather.js` and the two logs were separate additions side by side; all kept. On the merged head `4a68787a`: build ok, `npm test` 2565 pass, 0 fail, smoke ok, quest check exit 0, the two-hunter runs for fishing (rod) and for woodcutting both "ALL PASS". CI `verify` and `test-and-build` passed.
+- Squash-merged as `3624caef`. Runs passed: Build and publish GitHub Pages 51278785846, World 1 production verification 51278785864.
+- World 1 deployed: Render `dep-dclns8bl550s73bc4t10`, live 07:56 UTC, `/healthz` build `a19fae51587a` (main with #793, #794 and the note #795). No database or edge function change.
+- The new fish models (`9887a5fc`, pushed to main separately) went live on top; the 26 fishing and shared-view tests pass with them and a salmon was looked at in the hand.
+- Not checked: fishing on the live site, phones, the charter boat and ice holes by eye.
+
+## 2026-12-23 — Release: den visuals, the Thunderhold Aerie, the Drowned Fen and the Last Sheaf (#798)
+- Request: "Merge and publish". Both rounds of the visual pass on the three dens and their monsters, the arches that now span the way, and `src/world/denSight.js`. Details are in the two "Visual pass" entries above.
+- Main had gained #793, #794 and the new fish models; merged in with no conflicts and nothing in common with the dens. On the merged head `90f136f7`: `npm test` 2586 pass / 0 fail, server tests 325 / 0, build ok, smoke ok, cover check clean for all three dens. PR checks `test-and-build` and `verify`: success.
+- Squash-merged as `7483ae50`. "Build and publish GitHub Pages" and "World 1 production verification" on it: success.
+- Deploys: none needed besides Pages. No change in `server/`, `src/data` or `supabase/`, and no database change.
+- Not checked: the live site itself (blocked from this session; the publish run is the evidence), a full fight played by hand, frame rate on a phone, two live players side by side. The Aerie and the Fen draw about 17% more triangles than after round 1, so those two are the ones to try on a phone.
+- Follow-up asked for by the owner: the same arch fix in Sobekar's and Velthra's dens, on its own branch.
+## 2026-12-23 — The inventory updates while it is open
+- Request: "The hunters inventory should automatically update even if they have the inventory window open", for example when a fish finishes cooking.
+- Cause: the bag was drawn when it opened and after a click in it, never when its contents changed. Cooking, fishing, mining and chopping set a `bagDirty` flag that nothing read; the flag is gone.
+- Now `src/ui/liveBag.js` compares what the hunter carries four times a second and redraws an open window only when it changed. The Inventory window and the Storage Crate (its Carried side and the box) use it. It covers anything that changes the bag: cooked, caught, mined and chopped goods, parts, gear, gold, potions.
+- What the player was doing is kept: the tab, sort menu, search text, scroll and hover card stay; an open item menu stays, with its count and drop amount following the stack, and closes when the last of that item is gone; a press or a drag is finished before the redraw.
+- Verified: `npm run build`; client, server and smoke checks as listed in the pull request; five new tests (`tests/live-bag.test.js`); a hunter on a local World 1 cooking with the window open (`agent-logs/live-inventory/check.mjs`): the raw fish goes and the cooked one appears with the window untouched, and each of the points above.
+- Not checked: real devices, touch by hand. The Forge, Smithy, Fletching and Character windows still redraw on their own actions only.
+- Not merged or published. To release: the site only; no World 1, database or edge function change.
+## 2026-12-23 — Release: the inventory updates while it is open (#796)
+- Request: "Yes merge and publish and add release note".
+- What players see: a fish that finishes cooking shows in an open inventory at once, and so does anything else that is caught, mined, chopped, looted or spent. The Storage Crate follows the same way. The tab, sorting, search, scroll and an open item menu stay as they were.
+- Main was merged in three more times (fishing visuals, #798, #799); only the logs conflicted, both sides kept.
+- Checked before merging: with the fishing visuals in, client tests 2246/2246, server tests 325/325, `npm run build` ok, `node server/scripts/smoke.mjs` ok. With #798 in (`a1e7b32a`), CI `test-and-build` and `verify` passed. The merged head `e3c83015` differs from that one by `agent-logs/progress.md` only, so CI was not waited for again.
+- The browser check on a local World 1 (`agent-logs/live-inventory/check.mjs`) passed on `e87a6d9e`; it was not repeated after the last three merges, which did not touch the inventory.
+- Squash-merged as `2445b98a`. Runs passed: Build and publish GitHub Pages 51283649398, World 1 production verification 51283649385. monstergate.online `version.json`: `{"build":"2445b98"}`.
+- World 1 not deployed: nothing it imports changed since its running build `a19fae51587a`. One player was online. No database or edge function change.
+- Not checked: cooking on the live site, real devices. The Forge, Smithy, Fletching and Character windows still redraw on their own actions only.
+
+
+## 2026-12-23 — Fishing catch checked on the charter boat and at the ice holes
+- Ice holes: the catch looks right; no change needed.
+- Charter boat, fixed: large fish came in through the ship's rail and now go over it (`catchHaul.js`); the line of the two reels left the pole short of its end and now leaves from the tip (`gatherFx.js`).
+- New test: every rod fish on the charter clears the real hull's rail and stays below the rod tip.
+- Checks: build ok, `npm test` 2594 pass, 0 fail, smoke ok, quest check exit 0 (on main `8f2ee560`). Two hunters on a local World 1, ALL PASS at `fish_ice_0`, `fish_charter_1` (lobster pot), `fish_charter_5` (squid) and `fish_charter_6` (tuna). Pictures: `agent-logs/fishing-catch/charter-and-ice.jpg`, `ice-two-screens.jpg`.
+- Not checked: phones, the live site, the Casindora ice holes. Site only: World 1 does not use these files. Not merged or published.
+
+## 2026-12-23 — Woodcutting checked on every wild tree type
+
+- Branch `claude/confident-gates-ox402l`. The owner asked to check the chop on pines, willows and the other trees.
+- Checked all 20 types, every model, smallest to largest, from 12 sides, both cuts (3000 stands). The bit rarely missed, but where trunks are wide or flared the axe head vanished inside them: baobab 88% of cuts, oak 58%, Worldheart 58%, palm 57%, redwood 39% (and 9% short), emberwood 23%. Pines and willows 7-8%.
+- Cause: one trunk size per type, but a trunk's thickness differs by side (one palm: 0.37 to 1.1 m).
+- Fix: `src/systems/chopStand.js` feels out the wood in front of the hunter when a chop starts, then steps back 10 cm at a time, and if need be a little round the trunk, until both cuts bite with the head in sight. Spots the hunter cannot stand on are passed over. About 0.7 ms on average, 11 ms at worst here. Now: baobab 11%, Worldheart 13%, redwood 9%, the rest 0-3%; no misses.
+- Verified: `npm test` in four parts 2569 pass, 0 fail; build ok; server smoke ok. `walk-up.mjs`: the hunter walks up to a wild pine, willow, palm, redwood, oak and baobab in the running game and chops from both sides. `two-hunters.mjs` on a local World 1: all pass. Pictures `agent-logs/wood-chop/wild-trees-*.jpg`.
+- Not checked: phones, a real graphics card, steep ground (measured as if level), quests and village by hand.
+- Known: among mangroves the hunter stands in the prop roots, as before.
+- Not released: pushed to the branch only.
+
+## 2026-12-23 — Sobekar's and Velthra's dens: the arches span the way
+- Request: "Fix the arches in Sobekar's and Velthra's dens too".
+- The fossil ribs over Sobekar's gorge and the briar arches in Velthra's tunnel (five in each den) were placed a quarter turn too far, so each ran along the path with a leg in the middle of it, while its colliders stood at the sides. Same cause and same fix as the three dens of #798: the extra quarter turn is gone, and an arch between the follow camera and the hunter steps aside (`stepAside` in src/world/denSight.js).
+- Drawing only. `agent-logs/den-cover/cover.mjs` now knows these two dens as well: same ground, same colliders, same cover as main.
+- Tests: tests/den-sight.test.js covers all five dens; the Sobekar den test pins the new `update(dt, at, game)`.
+- Looked at: seven views of each den before and after (`agent-logs/den-arches/look.mjs`, sheet `before-after.jpg`). The way is open under every arch looked at, and the hunter's view from the follow camera is the same as before.
+- Request: "Fix the exit gate in both dens too". The gate stands seven metres behind the arrival point, so the follow camera looked at its back and not at the hunter. It steps aside while the camera is on its far side, as in the dens of #798 (`exitGate` in both `update`s). Looked at: arriving in each den and facing the gate, before and after (`gates-before-after.jpg`); the gate still shows when a hunter turns to leave.
+
+## 2026-12-23 — Release: arches and exit gates in Sobekar's and Velthra's dens (#803)
+- Request: "Merge and publish" for the arches, then "Merge and publish the exit gate fix". Both went out in #803, since they touch the same two files.
+- On the merged head `f0e895d8` (main up to #804): `npm test` 2594 pass / 0 fail, server tests 325 / 0, build ok, smoke ok, cover check clean for both dens. PR checks `test-and-build` and `verify`: success.
+- Squash-merged as `e956a35c`. Runs passed: Build and publish GitHub Pages 51288794979, World 1 production verification 51288794938.
+- Deploys: none needed besides Pages. No change in `server/`, `src/data` or `supabase/`, and no database change.
+- The World 1 verification on the #800 note's commit `d53cfa6d` failed on tests/glow-nan-guard.test.js only: #802 had an unguarded `pow()` in src/world/campfireFx.js, fixed by #804.
+- Not checked: the live site itself (blocked from this session; the publish runs are the evidence), played by hand, phones.
+
+
+
+
+## 2026-12-23 — Every skill cast closer to how a person moves
+
+- Request: "Do the same improvement round for all the skill casts".
+- `skillPoses.js`: a cast now runs hips, chest, arm, hand and meets on its keys (`performPose`), with real rise and fall in hops. All warrior skills redrawn; Cleave, Hurl Axe, Leap, Worldsplitter, Charge, Shield Slam and Avatar of Rage have timelines of their own, with one- and two-handed versions. The other four classes: whirls are single turns that the feet step round, hops at human height, heavy blows land in front of the feet, elbows inside a shoulder's reach.
+- `player.js`: leaps and Disengage are flown and land with the feet (`land`), the eyes stay on the foe, a weapon driven into the ground lies out in front instead of swinging round, casters breathe through a held pose. `hunterSteps.js`: turns are stepped round.
+- `skillcast.js`: Hurl Axe leaves the hand as the arm comes over, 0.12 s after the press (it used to appear on the press). Damage, reach, costs, cooldowns and every other release are unchanged.
+- Measured over every class and weapon (`agent-logs/hunter-motion/casts.mjs`, before to after): planted feet slide 33 to 10 cm a cast on average, worst 760 to 77; highest hop 85 to 44 cm (Divine Ascension, which floats; the rest 20 or less); fastest turn 8.6 to 3.9 a second.
+- Verified: `npm run build` ok; `npm test` in two halves 1365 + 1237 = 2602 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; `node server/scripts/smoke.mjs` ok. New `tests/skill-human-motion.test.js`.
+- `agent-logs/hunter-motion/live-casts.mjs`, the running game on a local World 1: all five classes cast their skills with each kind of weapon (nine weapons), every joint sound, every leap lands with its blow, no page errors. The seven skills that need a foe near (Marked Prey, Venom Burst, Shadowstep, Death Mark, Chain Lightning, Stormcall, Tempest) were played outside the live game only. Pose cost while casting 0.028 to 0.035 ms per hunter per frame.
+- Looked at: strips of about 60 casts over all classes and weapon kinds. `casts-before-after.jpg` beside the tools.
+- Not checked: two real clients watching each other's casts (remote hunters play the same timelines), phones, quest progress and village by hand (code untouched; tests pass).
+- Nothing under `server/`, `src/data` or `supabase/` changed.
+- Status: committed on the branch, not merged or published.
+- After rebasing onto main (#803, #805): build ok; `npm test` in two halves 1365 + 1241 = 2606 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; smoke ok.
+
+
+## 2026-12-23 — Fury bar and empty-slot Fury are Warrior-only
+- Request: "Remove the Fury bar for Mage and Paladin too".
+- Fury is built and spent only by Warrior skills; a Mage or Paladin used it only through the bare Fury cast on an empty slot 3. So both go for them: `FURY_CLASSES` / `usesFury` in `src/data/skillSlots.js` decide the player frame's Fury bar (`Hud.updateHunter`) and the empty slot 3 cast. Mage and Paladin keep Spirit Bolt on an empty slot 1; their slot 3 reads Empty in the Talent Tree, Skill & Spell Book and skill buttons and casts nothing ("No skill equipped. Press K."). Warrior and a hunter with no class yet unchanged. The Skill Book note now lists each class's own empty-slot defaults. No save change.
+- Also: the pre-existing red campfire test (see `failures.md`) was fixed on main by #804 while this waited; main's version of `src/world/campfireFx.js` was kept and this branch's one-line guard dropped.
+- Test: `tests/skill-onboarding.test.js` (8/8; checks `usesFury` against each class's resource).
+- Verification: `npm run build` ok; `npm test` 2593/2593; `node server/scripts/smoke.mjs` ok. Browser (debug guest): Mage and Paladin frames have no Fury bar, slot 3 Empty in K and G, pressing it casts nothing with Fury at 100; Warrior keeps the bar and Fury casts (100 → 0); campfire flame added to the scene, 0 failed shader programs, no GL errors; combat smoke (move, evade, attack, death, respawn, Mira quest step) pass.
+- Deploy needs: Pages, plus World 1 (shared `src/data` changed).
+
+## 2026-12-23 — Release: woodcutting on every tree type (#805)
+
+- Merged #805 (squash c9aaab4e) into main. "Build and publish GitHub Pages" and "World 1 production verification" on c9aaab4e: success. monstergate.online `version.json` is `{"build":"c9aaab4"}`.
+- Before merging, on the branch merged with main at 8f2ee560: 2596 tests pass, 0 fail; build and server smoke ok; walk-up check passes on wild pine, willow, palm, redwood, oak and baobab. #803 (two dens) reached main just before the merge and touches none of the same files. PR checks `test-and-build` and `verify`: success.
+- Deploys: no World 1 deploy, database or edge function change needed; World 1 runs a19fae51.
+- Not checked: the live site by playing it, phones, a real graphics card, steep ground.
+
+## 2026-12-23 — Release: Fury bar and empty-slot Fury Warrior-only (#809)
+- Request: "Yes" (merge, publish and redeploy World 1).
+- Main merged into the branch twice. First: #804 had fixed the campfire shader on main, so main's `src/world/campfireFx.js` was kept and this branch's guard dropped; log conflicts kept both sides. Second (after a refused merge): release note #806, log only. One commit carried conflict markers in `failures.md` on the branch; fixed before merging (see `failures.md`). Local: `npm run build` ok, `npm test` 2597/2597. CI `test-and-build` and `verify` passed on the final head.
+- Squash-merged as `6269989`. Pages run 51293983768 and World 1 production verification 51293983671 passed.
+- World 1 Render deploy `dep-dclp2gnlk1mc73bkmjt0` (manual) built main at `cde4165` (#807, merged right after, contains this change): live, `/healthz` build `cde41658255a`. `gh-pages` `version.json` is now `{"build":"75caaa6"}` (a later release note, also containing this change).
+- No database or edge function change. Not checked: monstergate.online itself, real devices.
+
+
+## 2026-12-23 — Release: big catches clear the charter boat's rail (#807)
+- Request: "Merge and publish". Squash-merged as `cde41658`. On the merged head `7fa1aaae`: build ok, `npm test` 2598 pass, 0 fail, smoke ok, quest check exit 0; CI `verify` (second run) and `test-and-build` passed.
+- Runs passed: Build and publish GitHub Pages 51294946424, World 1 production verification 51294946469. monstergate.online served `75caaa6`, which includes it.
+- World 1 not deployed: it uses none of the files changed here. No database or edge function change.
+- Not checked: fishing on the live site, phones, the Casindora ice holes.
+
+## 2026-12-23 — Release: skill casts move more like a person (#810)
+
+- Request: "Yes" (merge the skill casts and publish them to monstergate.online).
+- Main (#805, #807, #809) merged into the branch first; on that head `f2d5028a`: `npm test` in two halves 1365 + 1242 = 2607 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; build and server smoke ok; CI passed.
+- Squash-merged as `acffce39`. "Build and publish GitHub Pages" 51297224640 and "World 1 production verification" 51297224689: success. monstergate.online `version.json`: `{"build":"acffce3"}`.
+- World 1 stays on `cde41658255a` (`/healthz` ok): nothing under `server/`, `src/data` or `supabase/` changed since that build. No Render deploy, database or edge function change was needed.
+- What players see: casts start in the hips and meet at the blow, warrior skills redrawn, whirls stepped round, hops at human height, leaps land with their blow, heavy blows in front of the feet. Hurl Axe leaves the hand 0.12 s after the press.
+- Not checked: casts on the live site by eye, phones, two real players watching each other cast, and the seven skills that need a foe near in a live fight.
+
+## 2026-12-23 — Arrowheads stack to 500 in the vault
+
+- Branch `claude/confident-gates-ox402l`. The owner asked for arrowheads to stack up to 500 in the vault. Was 99.
+- `storageStackMax(kind, id)` in `src/systems/stacks.js` now answers 500 for every metal's arrowhead; every vault action (store, merge, move to a tab, load a save, slots used) asks it with the item. Finished arrows, shafts, feathers and all else stay at 99, potions at 20, and arrowheads in the bag at 20.
+- Stacks already in the vault stay where they are and merge when dragged together; new arrowheads top up the first stack.
+- Verified: `npm test` in four parts 2612 pass, 0 fail (two new tests in `tests/mg-stack.test.js`); build and server smoke ok; the vault opened at the crate in the game with stacks of 500, desktop and phone width (pictures looked at with the next change).
+- No server or database change. Not checked: a real device.
+- Not released: pushed to the branch only.
+
+## 2026-12-23 — Feathers, arrows back from bodies, and fletching that adds up
+
+- Branch `claude/confident-gates-ox402l`. The owner asked for feathers at 99 a bag slot and 1000 a vault slot; a 50% chance to get back each arrow shot at a mob when its body is looted; and fletching where one head, one shaft and one feather make one arrow, ten at a time.
+- Feathers: `stackMaxOf` and `storageStackMax` in `src/systems/stacks.js`.
+- Arrows back (`src/data/arrowRecovery.js`): every bow or crossbow arrow spent is counted for the monster it is shot at, hit or miss. World 1 keeps the count for its monsters (`arrow_shot`, `server/combat-loot.js`), rolls each arrow at 50% when the monster falls and puts them on the body. They belong to the hunter who shot them: no party roll, nobody else sees or takes them, and a helper who does not own the body still gets theirs. Counted no faster than a bow shoots. Ranger skills spend no arrow, so they give none back.
+- Loading the quiver now tells World 1 the arrows left the bag. Without it, a sign-in could hand the same arrows out a second time.
+- Fletching fault found: with the bag at or past its 40 slots, ten of each part were used and fewer arrows came out (6 in one case); arrowheads and shafts could lose some the same way. All that is made now goes in the bag, and arrows the quiver has room for need no bag slot. The menu has Make 10, bundles are ten (were fifteen), and it counts arrows in the quiver too, where new arrows go first.
+- Also: a hunter seen by others threw an error on their screen when a swing arrived while the figure counted as fallen (`src/entities/remote.js`).
+- Verified before merging main: `npm test` in four parts 2625 pass, 0 fail; build and server smoke ok; 20,000 random fletches balance. Two signed-in browsers on a local World 1 server: every arrow spent was counted, each hunter found and took their own (7 shot, 4 back; 4 shot, 3 back), Make 10 turned 25 of each part into 15 and gave 10 arrows, no page errors.
+- Verified again with main merged in (Weaving, water, dashboard): 2653 pass, 0 fail; `npm run test:persistence` 62 pass once its packages were installed; build and smoke ok.
+- Not checked: a real device, crossbows in the game, a reconnect in the browser (a test covers the sums).
+- Publishing needs a World 1 deploy (`server/` changed). No database change. Not released.
+
+## 2026-12-23 — Release: exit gates in every den, arches in Morrowgaunt's den (#813)
+- Requests: "Check the exit gates in the older dens too", "Fix the arches in Morrowgaunt's den too", then "Merge and publish both fixes".
+- Measured in all 21 dens with an exit gate (`agent-logs/den-gates/look.mjs`). The gate hid the hunter completely on arriving in the Volcano Den, the Frozen Throne, the Budge Nest, Varkarn's, Morrowgaunt's and the Bellwarden's dens, Pirate Cove, the Sunless Court, Durnhal Deeps and the Sewers; and, on walking back out without turning the camera, in those and the Drowned Grotto, the deep mine, Blackrock Delve, Titanfold and Emberdeep. The Darksycle Den was fine. Castle Falenstine and the fishing grounds have no exit gate.
+- One rule for every den, `tendExitGate` in src/world/cave.js, in place of the five copies of #798 and #803. Two faults of those copies are gone: nothing marked the way out while the gate was not drawn (its swirl now lies on the ground there), and the gate's light went with it, which made lit materials compile again (Frozen Throne, software renderer: 334 ms and 7 programs, now 20 ms and none).
+- Morrowgaunt's trilithons were a quarter turn off, as the arches of #803 were; their colliders and lantern lights were already right. They span the passage, and one between the camera and the hunter steps aside. No other older den turns its arches that way (read through the code).
+- On the merged head `eec68ac8` (main up to `82dce673`): `npm test` 2601 pass / 0 fail, server tests 325 / 0, build ok, smoke ok, cover check clean for Morrowgaunt's den and the five dens whose own rule was taken out. PR checks `test-and-build`, `verify` and `verify-xp-persistence`: success. Main gained #810 and #815 before the merge; the World 1 verification below ran the tests on the two together.
+- Looked at: every den on arriving and on leaving, three with the camera turned to the gate, and Morrowgaunt's passage before and after (`agent-logs/den-gates/before-after.jpg`, `agent-logs/den-arches/morrowgaunt-before-after.jpg`).
+- Squash-merged as `0e6cd98e`. Runs passed: Build and publish GitHub Pages 51299112671, World 1 production verification 51299112277.
+- Deploys: none needed besides Pages. No change in `server/`, `src/data` or `supabase/`, and no database change.
+- Not checked: the live site itself (blocked from this session; the publish runs are the evidence), played by hand, phones.
+## 2026-12-23 — AGENTS.md: check every conflicted file for markers before committing
+- Request: "Yes add the rule to agents" (the proposal in `failures.md` after the third time conflict markers were committed: cba0e0d4, 555a87a5, ce11661).
+- Added under Constraints: "After a merge conflict, resolve every file `git diff --name-only --diff-filter=U` lists, and do not commit until `grep -nE '^(<<<<<<<|=======|>>>>>>>)'` finds nothing in any of them". The proposal in `failures.md` is marked approved.
+- Verification: the grep finds a line-start marker in a sample file and finds nothing in AGENTS.md (its own line has the markers mid-line), `failures.md` or `progress.md`. Docs only: nothing to build or deploy beyond the Pages run on merge.
+
+## 2026-12-23 — Weaving: a new skill, cloth armor and its trainer
+
+- Request: a system for creating cloth armor: materials to collect for wool, a weaver trainer, a Weaving skill that turns wool or fur into cloth and fur, armor for mages, capes, hats and gloves, and quests to start weavers off.
+- Branch `claude/weaving-skill`, main merged in at `0e6cd98e` (one conflict in `src/systems/gather.js`; main's new chopping stance and the shearing are both kept).
+- Collecting: 84 sheep of six breeds in twelve flocks (`src/data/sheep.js`), Weaving 1, 15, 30, 50, 70 and 85. They are World 1 nodes: the server checks the level and the shears, rolls the clip, pays and saves; a shorn sheep is bare on every screen until its fleece grows back.
+- Making (`src/data/weaving.js`, `src/ui/weaving.js`): the Weaving window spins fleece into wool, weaves wool into cloth and pelts with wool into five furs, and tailors 51 pieces: six mage robe sets with cloaks, and a fur cape, hat and gloves of each fur. Tailoring needs the pattern, taught for gold.
+- Trainer: Wilhelmina Weftwood, on the green behind Oakhollow's market stalls. Quests: ten, "One Long Thread" (`src/data/skillQuests/weaving.js`); the first gives the shears.
+- XP: `tools/progression-audit.mjs` has Weaving at 200 h to 99, on the shared pace.
+- Verified on the merged code: `npm run build` ok; `npm test` 2623/2623, plus one test added after that run (`tests/weaving.test.js`, 9/9: all ten quests finished in order through the journal); persistence 62/62; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` 0 problems. `agent-logs/weaving/check.mjs`, two signed-in hunters on a local World 1: refused without shears, then one fleece and 7 XP paid and saved, and the other hunter saw the kneel, the shears, the bare sheep, the spinning and the robes. In the browser as a new hunter: the first quest from the talk to the hand-in, a pattern learned and a piece sewn.
+- Not checked: `npm run test:shaders` skips here (puppeteer-core is not installed); phones, real graphics cards; quests three to ten by hand in the browser; the admin panel by clicking.
+- To release: the site; World 1 on Render (it holds the sheep, so the site must not go out without it); the `admin` edge function (its skill list is in `_shared/statBounds.js`). No database migration.
+- Not merged or published.
+
+
+
+## 2026-12-23 — The seven skills that need a foe near, cast at real World 1 monsters
+
+- Request: "Test the seven skills that need an enemy nearby". Testing only: no game code changed.
+- New `agent-logs/hunter-motion/foe-casts.mjs`: a local World 1, nine boars it runs itself, one hunter casting and a second watching; two weapons per class, 0 and 40 talent points, then a fight with boars at their own strength.
+- Pass, ranger (Marked Prey, Venom Burst) 45 checks and mage (Chain Lightning, Stormcall, Tempest): every check. Poses play through with sound joints on both screens; the right foes are struck (3 poisoned, 4, 5, 8); marks, stuns and spent poison agree on both screens; health agrees; refused at no cost with no foe; boars killed in the fight.
+- Rogue (Shadowstep, Death Mark): poses, marks, damage and the other hunter's view pass. Faults found, all in code older than the skill cast round, none fixed yet:
+  1. Head-on foe: `stepBehind` walks a straight line, meets the foe's own body and stops 1.35 m in front of it (foe yaw 0, from 5 and 9.6 m; from 0.3 rad off and more it comes out behind; from 3 m it does too).
+  2. Death Mark from 10 to 11 m: refused, "Monster is out of range", in 3 of 5 blows that did not miss. `sendMove` drops the new place when a walk pose went out under 84 ms before, so World 1 measures from the old one; its melee reach is 10 m, the skill's 11.
+  3. Death Mark, many talent points, weak weapon: "Hit is too strong" and no damage (`hitCap`). Live: 249 with an 8 damage dagger at 41 points and Cold Blood; 12 and 14 damage daggers pass. Worked out with the real skill code over levels: at Hunter 20 weapons of 10 damage or less, at 40 of 17 or less, at 50 and up of 18 or less.
+  4. A foe up a cliff: the step stops at the wall by design, but the stamina and cooldown are spent.
+- Balance, not faults: Chain Lightning ignores talent points (10/8/6/5 at 0 and at 40 points; Stormcall goes 11 to 34). Venom Burst and Death Mark are thrown as weapon blows, so they can miss.
+- Not checked: the live site, phones, other monster types and bosses. In the pictures menus cover much of the caster's own view; the effects on the other hunter's screen were seen for all seven.
+- Status: script and logs on the branch.
+
+
+## 2026-12-23 — Shadowstep and Death Mark: the four faults fixed
+
+- Request: "Yes fix all four bugs then merge and publish".
+- Correction to the entry above: the foe's body never stood in the way (movement does not collide with monsters). A tree stood on the line at the test spot; the step stopped at any trunk or rock, and at any slope that rose a metre above its start.
+  1. `stepBehind` (`skillcast.js`): walks with its feet on the ground, up slopes a step at a time, and goes round what stands between, up to 3.2 m to a side. Still never through a wall or up a cliff.
+  2. `MmoClient.sendStep` (`mmo.js`): the new place goes to World 1 at once, before the blow. Reach and speed limits on the server are unchanged.
+  3. `rogueSkillBlow` (`rogue.js`), used by `hitCap` (`server/damageCheck.js`, `server/world.js`): a Rogue's melee limit follows talent points earned and Strength when that is more than the weapon allows. It also refused Eviscerate and Ambush, more often than Death Mark. An honest blow over the 1500 ceiling now lands at 1500 (it was thrown away). A new Rogue, other classes and other kinds of hit keep their limits.
+  4. A foe that cannot be reached: "No way to reach it.", no stamina, no cooldown, nobody moved.
+- Tests: `tests/rogue-class.test.js` (trees, slope, cliff, wall at its back, order of step and blow, every Rogue skill at 12 levels against the limit) and `tests/mmo-client.test.js`. The three step tests fail on the old code.
+- Running game, `foe-casts.mjs rogue`: all pass: round a tree from 3, 5 and 9.6 m, Death Mark from 10.6 m eight times with none refused, cliff at no cost, 41 points with 8, 12 and 16 damage blades, a fight with boars, the second hunter's view.
+- `npm test` in two halves 1251 + 1376 = 2627 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; build and server smoke ok.
+- Left as they are: Chain Lightning ignores talent points; Venom Burst and Death Mark can miss.
+- Not checked: phones, bosses, two real players.
+
+
+- Merged as #819 and published; see the release entry below.
+
+## 2026-12-23 — Release: Weaving (#819)
+
+- Request: "Yes, merge and publish, and redeploy World 1".
+- Before merging, on the branch head `d0cf13fb` (main merged in at `6d8425b6`): the pull request's test-and-build, verify and verify-xp-persistence checks passed.
+- Squash-merged as `7275d159`. "Build and publish GitHub Pages" 51304974184: success; `gh-pages` `version.json` is `{"build":"7275d15"}`. "World 1 production verification" 51304974168: success.
+- World 1: Render deploy `dep-dclppluk1f9s738m0dv0`, live 10:07 UTC on `7275d159`, startup log clean, 0 hunters at start.
+- `admin` edge function: version 43 (only `_shared/statBounds.js` changed). Read back after the deploy: all ten files match the repo byte for byte. It went out a few minutes before the merge; it only accepts more names than before.
+- No database change.
+- Not checked: monstergate.online by playing it and the live `/healthz` (this session cannot reach either host), the admin page signed in, phones, real graphics cards.
+- Noticed: `npm audit` reports a critical advisory for vite 8.3.0 to 8.3.6 (GHSA-p4f5-76q4-ffq7). It is about a development server open to the network; production does not run one. Not changed here.
+
+- Not merged or published.
+
+## 2026-12-23 — Windward Haven: a teleport portal and a storage vault; the dashboard checks a portal's spot
+- Requests: "make sure we have a teleporting portal in the cold ridge fishing village as well as a hunter storage vault", then "admins ... from the admin dashboard can add teleport portals". Branch `claude/coldridge-portal-vault`.
+- Before: Windward Haven (Coldridge, tile 19) had neither. The dashboard could already place portals (the Portals page, guild master only, since #603), but nobody has saved one yet (`stat_overrides` has no `portals`). The live `admin` function is identical to the repo's files, so saving from the page works as it is.
+- Portal: `windward`, "Windward Haven Portal" at (660, -490), between the cottages and the road, opening on Captain Mera. Every hunter can attune it; the Tome is untouched.
+- Vault: the Windward Vault at (658.2, -473.4), door on the headland road, with a storage crate (the same storage box as every crate) and a keeper, Hedda Holt, who opens it too. The strand falls half a unit under its seaward end, so `placeVault` can now lay a stone footing.
+- Trees and rocks that stood on the two sites are taken out with their colliders (`world.clearGrounds`, gateClearing.js); the rest of the headland is unchanged.
+- Found on the way: `VoxelModel.box()` stops short of its end coordinate and the vault was written as if it did not, so Gilantre's vault had no iron bands, window bars, key sign, lock-box hasps or scales. Both vaults now have them. Collision is the same.
+- Dashboard: the Portals page now says whether the spot is usable and refuses one in water, on ground a hunter cannot walk, on a ledge, or with a tree or wall in the arch or where hunters arrive (on Add, Update and Save).
+- World 1 save fix: a hunter's saved record on World 1 dropped portals the guild had placed (it knew only the built-in ids). It keeps them now.
+- Tests: tests/windward-portal-vault.test.js (walks from the portal to Mera, the pier, the vault door and the crate; ground never above the floor; footing; clearing; refused spots; the saved record). Crate list updated in tests/deepwell-camp.test.js.
+- Browser, two hunters on a local World 1 (`agent-logs/windward-haven/check.mjs`): Ann attunes, travels Oakhollow to Windward Haven and back with no refusal; Bea sees her arrive; roof on outside and off inside; crate in reach, box opens, lid lifts; keeper behind the counter. `dashboard.mjs`: the sea and a cottage refused, open ground added and saved with the other balance changes kept (admin service answered locally). Pictures in the same folder.
+- Checks: client tests 2278 pass / 0 fail (two halves), server 325 / 0, persistence 62 / 0, build ok, smoke ok.
+- Not checked: the live dashboard signed in (needs the owner), phones.
+- Needs on release: Pages, and a World 1 deploy (it imports `src/data/portals.js` and `server/persistence/schema.js`). No Supabase change.
+
+
+## 2026-12-23 — The dashboard sets each instance's overall level
+- Request: "make it so the admin on the dashboard can edit and manage the overall level of each instance". Branch `claude/instance-levels`.
+- New Instances page in the dashboard (guild master only, like Balance, Spawns and Portals): all 21 instances with their boss, the level in force, and before and after for every monster inside. Saved as `instances: { <id>: { level } }` in the balance document, with the version check and change log every other page has. The Rift, the Colosseum and the fishing charter are not in it (the Rift already scales with its party).
+- Rule (`src/data/instances.js`): the overall level is the boss's level, and every monster inside moves by the same ratio. Health grows as level^0.75 and a blow's base as level^0.3, the curves the built-in instances already lie on (fitted: health 0.77 bosses / 0.72 guards, blows 0.31 / 0.28). Armor, chance to be hit, kill XP and gold follow the level. Drops, speed, sight and quests do not.
+- World 1 applies it to each monster by where its home is, not by its type: the lava dragons of the Volcano Den can change while those of the Durnhal Deeps stay. Guild-placed posts inside follow too. Live monsters change in place, keep their share of health, and are sent to hunters standing there at once.
+- The game takes a monster's level from World 1 (target frame, hit chance, armor). The bestiary page of a monster that lives in one instance only, and the "for hunters of level N" sign at the gate, follow the instance.
+- The list of dens in `activityPlace` (server/content.js) now comes from the same registry; the names it gives are unchanged.
+- Tests: tests/instance-levels.test.js (8), server/tests/instance-levels.test.js (a real kill over a socket pays the new level's XP and gold). The pinned list of master-only pages and the "reset keeps placements" test were updated.
+- Browser: `agent-logs/instance-levels/dashboard.mjs` (admin service answered locally; also an older service that drops the section, and a phone width) and `check.mjs` (two hunters in the Frozen Throne on a local World 1). Level 60 saved: both screens show the king at 60 (3900 to 1166 health) and the wolves at 30, the target frame and bestiary agree, a wolf's kill pays 216 XP, and the instance goes back. Both scripts pass.
+- Checks: client tests 2290 pass / 0 fail (two halves), server 326 / 0, persistence 62 / 0, build ok, smoke ok. The client half holding the last edits (page picture, one test pin) was run again after them.
+- Not checked: the live dashboard signed in (needs the owner), a real phone.
+- Known: quests still ask for the hunter level they did (`minLevel` in src/data/gateQuests.js).
+- Needs on release: Pages, a World 1 deploy, and a redeploy of the `admin` edge function (it cleans what is saved; until then the page says the level was not kept). No database migration.
+
+## 2026-12-23 — Vite 8.3.6 to 8.3.8: security fix
+
+- Request: "update Vite to fix the security warning" (GHSA-p4f5-76q4-ffq7: a development server open to the network can be made to run code; Vite 8.3.0 to 8.3.6, fixed in 8.3.7).
+- `package.json` and `package-lock.json` only. The newest 8.3 patch was taken, not 8.4. Vite stays under `dependencies`, so what World 1 and the workflows install does not move.
+- Verified: `npm ci` then `npm audit` finds 0 vulnerabilities; the production build is byte for byte the same as with 8.3.6; `npm test` 2623/2623; server smoke ok; the dev server on 8.3.8 opens the landing page, the admin page and the debug game in a browser with no page errors.
+- Release: nothing to deploy for players. World 1 does not run Vite, and the site's files do not change.
+- Merged into main at the owner's request ("Yes, merge the Vite update into main").
+- Not merged or published.
+
+## 2026-12-23 — Title screen controls: no "V Fury"
+- Request: "Remove the V Fury hint from the title screen controls".
+- Removed `<kbd>V</kbd> Fury` from the controls row in `play/index.html` (only Warriors have Fury since #809). The row is flex-wrapped, so no CSS change. Keybinds and in-game slot names unchanged.
+- Test: `tests/skill-onboarding.test.js` (9/9).
+- Verification: `npm run build` ok; `npm test` 2624/2624. Browser (dev server, title screen at 1440×900): the row reads "WASD Move · Click Attack · Shift Shield · Space / R-Click Evade · Z Spirit Bolt · 1-8 Items · F Talk"; no page errors.
+- Deploy needs: Pages only.
+
+## 2026-12-23 — Release note: Windward Haven's portal and vault (#811), and instance levels (#818)
+- For players: the fishing village in Coldridge has a teleport portal and a walk-in storage vault with a keeper, Hedda Holt. Gilantre's vault shows its iron bands, window bars and key sign again.
+- For the guild master: the dashboard's Portals page refuses a spot hunters could not arrive at. A new Instances page sets the overall level of each of the 21 instances. No instance level and no dashboard portal is set yet, so nothing in play changed by itself.
+- Merged: #811 as e4588ca0, #818 as 433733f5. Before that, main was merged in again (Weaving #819, the water visuals and two notes); conflicts were in the log files only.
+- Checks on the two together with that main: client tests 2308 pass / 0 fail (1233 + 1075), server 330 / 0, persistence 62 / 0, smoke ok, build ok, the Windward vault browser check ok. GitHub: `test-and-build` and `verify` passed on both heads.
+- Pages: runs 51308995521 (e4588ca0) and 51310585265 (433733f5) passed; monstergate.online/version.json says 433733f, and the live files hold the vault and the Instances page.
+- World 1: Render deploy dep-dclqaheq1p3s73c2j6a0, /healthz says build 433733f5a624; nobody was online when it was started. `World 1 production verification` run 51310585327 passed.
+- Supabase: `admin` redeployed, version 46, all ten files identical to main; a call with no sign-in and one with a made-up sign-in are both answered 401 "Sign in again." No migration. Version 45 was not made by this session. Version 44 appeared a minute after #819 merged, so Supabase's GitHub link probably deploys the functions by itself (not confirmed).
+- Not checked: the live dashboard signed in (needs the owner), a real phone, the portal and vault walked to on the live World 1.
+
+## 2026-12-23 — Release: title screen controls without "V Fury" (#823)
+- Request: "Yes" (merge and publish).
+- Main moved five times while this waited (water visuals, #820, #811, #818, #824 Vite 8.3.8); every merge of main was resolved per the AGENTS.md conflict rule (all conflicted files checked for markers, none committed). Merges were refused three times (see `failures.md`). CI `test-and-build` and `verify` passed on two earlier heads; the last two merges of main were verified locally on the exact merged tree instead (`npm ci` for Vite 8.3.8, `npm run build` ok, `npm test` 2639/2639) and merged at once.
+- Squash-merged as `e9f8380`. Pages run 51313675989 and World 1 production verification 51313675904 passed on it. `gh-pages` `version.json` is now `{"build":"a3b8cc5"}` (#822, merged after, contains this change).
+- No World 1 Render deploy (client-only), no database or edge function change. Not checked: monstergate.online itself, real devices.
+
+## 2026-12-23 — Release: fletching adds up, bigger stacks, arrows back from bodies (#828)
+- Request: "merge and publish".
+- Main merged in first (#822, #823, #824, #826), no conflicts; on that, 2658 tests and 62 persistence tests pass, build and server smoke ok, CI passed.
+- Squash-merged as `304dbf1`. #827 (feather and arrow art) reached main seconds before; the combined main was tested after the merge: 2665 pass, 0 fail, build and smoke ok. Pages run 51315721877 and World 1 production verification 51315722217 passed.
+- monstergate.online serves the new code (arrows on bodies, Make 10 found in its scripts). World 1 runs build 304dbf1e7ce5: Render deploy dep-dclqjvc0916s73a7ufmg, started through the API right after the merge, not by this session. No database or edge function change.
+- Not checked: playing on the live site, real devices, crossbows in the game, a reconnect in the browser.
+
+
+## 2026-12-23 — Feathers, arrow shafts and arrowheads redrawn in fine detail
+- Task: "improve on the visuals for feathers, arrow shafts and arrowheads making them look better more detailed higher resolution" (owner). Branch `claude/arrow-parts-art-1798020099`, from main `6d8425b6`.
+- Found first: the feather was broken, not only plain. Its vane was laid out with no height, so it drew as a stub and one stray dot. Most metals' arrowheads were washed out to nearly the same white.
+- New `src/world/arrowPartModels.js` holds every sculpt: a feather with barred vanes, splits, down and a cut quill; birch, oak and maple shafts with their own grain and bark, a string slot, a thread whipping and a whittled tenon; nine arrowheads with a riveted socket, binding ring, raised spine, ground bevels and barbs, each metal with its own finish (hammer marks, forge scale, pattern weld, engraving, facets, heat tint, gold scrolls, lit runes, lit cracks). Finished arrows are built from the same head. They are 88 or more voxels long; the old ones were 18 to 66.
+- Shown everywhere: menus, ground stacks and flying prizes go through one `goodsMesh`, which merges flat runs (the picture matched the plain mesh on ten goods, within 1.1% of drawn pixels). Menus lay these goods corner to corner so they fill the picture. The arrow in flight, on the bowstring and in the fletcher's hand is one mesh with the same head outline (`src/systems/arrowMesh.js`), shared between shots of one look. An ordinary arrow now has the red cock feather in flight too, as it had in the bag and on the string. The carver holds the real shaft and the fletcher the real feather.
+- Also fixed: taking a dropped stack off the ground threw `Cannot read properties of undefined (reading 'dispose')` in `Game.updatePickups` (see `failures.md`).
+- Checks: `npm run build` passed; `npm test` files 2617 of 2617 passed (run in two shards); `node server/scripts/smoke.mjs` passed. Browser (software renderer, solo `?debug=1`): bag, Fletching menu and forge pictures; five stacks on the ground, all picked up; carving and fletching poses; the bow drawn and loosed; nine shots with one shared shape and no growth in geometries beyond idling; move, evade and the quest window. No page errors.
+- Not checked: a real GPU or phone, a second hunter's screen, live World 1, village talk. The vault, market, codex and admin Content tab draw goods through the same `buildSubject` and were not opened.
+- Status: merged and published, see the release entry below.
+
+## 2026-12-23 — Release: feathers, arrow shafts and arrowheads (#827)
+- Asked for by the owner ("Merge and publish"). PR #827 squash-merged as `8146f267` at 11:00 UTC, after test-and-build, verify and verify-xp-persistence passed on its head `556df380`.
+- Main moved four times while the checks ran (#824, #823, #822 and notes). Three merges of main into the branch; only the two log files ever conflicted. The log entries were then taken out of the PR and are merged here.
+- Pages: the run for `8146f267` was cancelled because #828 merged 29 seconds later; the run for `304dbf1e`, which holds both, passed. The live site serves build `304dbf1`, and its file with the new sculpts is byte for byte the one built here from that commit.
+- World 1: no deploy needed for this change, the server loads none of its files. "World 1 production verification" passed on `8146f267`. `/healthz` showed build `304dbf1e7ce5` at 11:04 UTC (not deployed by this task). No Supabase migration or edge function.
+- Together with #828 (fletching, arrows back from bodies), whose own checks ran without this art, on `304dbf1e`: build ok, smoke ok, `npm test` files 2665 of 2665 (two shards). Browser, solo `?debug=1`: move, evade, nine shots with one shared shape, quest window, Fletching menu pictures all drawn, no page errors.
+- Not checked: signed in on the live site, a real GPU or phone, a second hunter's screen.
+
+## 2026-12-23 — Released: Shadowstep and Death Mark fixes (#822)
+
+- PR #822, squash `a3b8cc5d`; both GitHub checks passed. Last full run on the merged code: 1444 + 1198 = 2642 pass, 0 fail; persistence 62 pass; build and smoke ok.
+- Pages run 51314187954 and World 1 production verification 51314187949: success. monstergate.online `version.json` read `a3b8cc5`, then `304dbf1` after #828.
+- World 1: Render deploy `dep-dclqjvc0916s73a7ufmg` live at 11:03 UTC, `/healthz` build `304dbf1e7ce5`. It carries #822, and also #828 (arrows back from bodies), which had just merged and needed the same deploy. One hunter was online while it restarted.
+- No database or edge function change. Not checked: phones, bosses, two real players on the live world.
+
+
+
+## 2026-12-23 — Chain Lightning grows with talent points
+
+- Request: "Make Chain Lightning get stronger with talent points too".
+- Cause: talent points raise a skill's `power` (`scaledSkill`), and Chain Lightning has none: it keeps its own list, one number a jump. The list is now raised by the same `abilityMul`, 5% a point. With no points spent it is unchanged (11, 8, 6, 5).
+- Tests: `tests/chain-lightning.test.js`; both fail on the old code.
+- Running game, `foe-casts.mjs mage`: all 59 pass. First jump 11 with no points, 32 at 40 points; World 1 refused nothing and the second hunter saw the same health.
+- Known limit, shared with Storm Call and Tempest: World 1 allows a spell 120 damage or 9 times the weapon, whichever is more. With every bonus stacked, a mage of level 50 or more holding a weapon of 20 damage or less can pass it and have the hit refused. Not changed.
+- `npm test` in two halves 1301 + 1343 = 2644 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; build and server smoke ok.
+## 2026-12-23 — Title screen controls: no "Z Spirit Bolt"
+- Request: "Remove the Z Spirit Bolt hint too".
+- Removed `<kbd>Z</kbd> Spirit Bolt` from the controls row in `play/index.html` (Rangers and Rogues have no Spirit Bolt). The row now lists only controls every class shares. Keybinds and in-game slot names unchanged.
+- Test: `tests/skill-onboarding.test.js` now checks the row has no Z/V class skill (9/9).
+- Verification: `npm ci` (Vite 8.3.8), `npm run build` ok; `npm test` 2665/2665. Browser (dev server, title screen at 1440×900): "WASD Move · Click Attack · Shift Shield · Space / R-Click Evade · 1-8 Items · F Talk"; no page errors.
+- Deploy needs: Pages only.

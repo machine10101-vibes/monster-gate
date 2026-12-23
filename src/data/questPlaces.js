@@ -100,6 +100,8 @@ add('falenstine', FALENSTINE.ox + FALENSTINE.w / 2, FALENSTINE.oz + FALENSTINE.d
 }
 
 add('blackrock-door', CAS_DENS.blackrock.outer.landing.x, CAS_DENS.blackrock.outer.landing.z, 12, 'The Sundered Door');
+add('titanfold-gate', CAS_DENS.titanfold.outer.landing.x, CAS_DENS.titanfold.outer.landing.z, 12, 'The Rolled Stone');
+add('emberdeep-gate', CAS_DENS.emberdeep.outer.landing.x, CAS_DENS.emberdeep.outer.landing.z, 12, 'The Scorched Stair');
 
 /* Casindora's instances: every chamber of the Deeps, the Sewers and the Deep Mine. */
 for (const den of Object.values(CAS_DENS)) {

@@ -333,10 +333,25 @@ kbd {
 .pet-ico.agg { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%23ff8a6a' d='M2 2h2v2h2v2h2v2h2v2h2v2h-2v2h-2v-2H8v-2H6V8H4V6H2z'/%3E%3Cpath fill='%23ffd27a' d='M12 2h2v2h-2v2h-2V4h2zM2 12h2v2H2z'/%3E%3C/svg%3E"); }
 .pet-ico.def { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%237ec8ff' d='M3 2h10v7h-1v2h-1v1h-1v1H9v1H7v-1H6v-1H5v-1H4V9H3z'/%3E%3Cpath fill='%23dff2ff' d='M7 4h2v6H7z'/%3E%3C/svg%3E"); }
 .pet-ico.pounce { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%23ffd27a' d='M2 4h2v6H2zM6 2h2v6H6zM10 2h2v6h-2zM13 5h2v6h-2z'/%3E%3Cpath fill='%23c9967a' d='M5 10h6v2h1v2H4v-2h1z'/%3E%3C/svg%3E"); }
+.pet-btn[hidden] { display: none; }
+/* A Mage's elemental: its three skills as painted icons, and a line along the foot for the time it has left. */
+.pet-time { display: none; }
+#pet-bar.elemental { padding-bottom: 9px; box-shadow: 0 0 0 2px #0b0d10, 0 0 0 3px var(--el), 0 0 14px color-mix(in srgb, var(--el) 40%, transparent), 0 4px 10px rgba(0, 0, 0, 0.5); }
+#pet-bar.elemental .pet-name { color: var(--el); }
+#pet-bar.elemental .pet-time { display: block; position: absolute; left: 6px; right: 6px; bottom: 3px; height: 3px; border-radius: 2px; background: #0b0d10; overflow: hidden; }
+.pet-time i { display: block; width: 100%; height: 100%; background: var(--el); }
+.pet-power { width: 36px; height: 36px; padding: 0; justify-content: center; }
+.pet-power canvas { width: 100%; height: 100%; display: block; }
+.pet-power b { display: none; }
+.pet-power:hover { border-color: var(--el); }
+.pet-power em { font-size: 13px; }
 body.touch .pet-btn { height: 32px; padding: 0 10px 0 6px; }
+body.touch .pet-power { width: 42px; height: 42px; padding: 0; }
 @media (max-width: 700px) {
   .pet-btn b { display: none; }
   .pet-btn { padding: 0 6px; }
+  .pet-power { padding: 0; }
+  #pet-bar.elemental .pet-name { display: none; }
 }
 #hearts-row {
   display: flex;
@@ -7125,6 +7140,9 @@ body.voyaging #world-chat { display: none !important; }
 .en-name { display: flex; flex-direction: column; line-height: 1.15; }
 .en-name b { font-size: 14px; }
 .en-name small { font-size: 12px; color: #a99f8c; }
+.wv-swatch { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 6px; background: #0e0b11; overflow: hidden; }
+.wv-swatch canvas { width: 100%; height: 100%; display: block; }
+.en-row.locked .wv-swatch canvas { filter: grayscale(.85) brightness(.6); }
 .en-swatch { flex: 0 0 auto; width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, var(--en) 45%, #000 120%); box-shadow: 0 0 8px var(--en); animation: en-pulse 1.8s ease-in-out infinite; }
 @keyframes en-pulse { 0%, 100% { box-shadow: 0 0 4px var(--en); } 50% { box-shadow: 0 0 12px var(--en); } }
 .en-essence { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
@@ -7431,7 +7449,7 @@ body.voyaging #world-chat { display: none !important; }
 .petp-skill small { font-size: 11px; color: #9ab; }
 .petp-stance { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
 .petp-stance .petp-mode { border-radius: 6px; }
-.petp-roster-head { font-family: var(--font-px); font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; color: #ffe7a0; padding-bottom: 4px; border-bottom: 1px solid rgba(255, 210, 63, 0.3); }
+.petp-roster-head { font-family: var(--font-px); font-size: 9px; line-height: 1.5; letter-spacing: 0.08em; text-transform: uppercase; color: #ffe7a0; padding-bottom: 4px; border-bottom: 1px solid rgba(255, 210, 63, 0.3); }
 .petp-roster { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .petp-slot { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; text-align: left; color: #e8ecf2; background: linear-gradient(#23272e, #15181c); border: 2px solid #343842; border-radius: 6px; cursor: pointer; }
 .petp-slot b { font-size: 12px; }
@@ -7439,6 +7457,13 @@ body.voyaging #world-chat { display: none !important; }
 .petp-slot.active { border-color: #8a7340; box-shadow: 0 0 0 1px #8a7340; cursor: default; }
 .petp-slot.active small { color: #ffe7a0; }
 .petp-slot.locked { opacity: 0.55; cursor: not-allowed; }
+.petp-powers { display: flex; flex-direction: column; gap: 5px; margin-top: 4px; }
+.petp-power { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 5px 8px; background: #13151a; border: 1px solid #2f333c; border-radius: 6px; }
+.petp-power canvas { width: 38px; height: 38px; }
+.petp-power b { display: block; font-size: 12px; color: #fff; }
+.petp-power small { font-size: 11px; color: #9ab; }
+.petp-slot.el { cursor: default; align-items: center; text-align: center; }
+.petp-slot.el img { width: 96px; height: 96px; object-fit: contain; }
 .petp-note { margin: 0; font-size: 11px; color: #9ab; }
 @media (max-width: 640px) {
   .pvp-head { grid-template-columns: 48px minmax(0, 1fr); }
@@ -7793,4 +7818,124 @@ body.touch #first-run { top: calc(env(safe-area-inset-top, 0px) + 18% + 64px); }
 }
 @media (max-height: 520px) {
   body.touch .panel-card .carve-shop > .cat-muted { grid-column: 1 / -1; }
+}
+
+/* The item merchant (hud.js mountMarket). */
+.merchant-shop .alc-info b { font-size: 13px; }
+.merchant-shop .alc-info span { font-size: 12px; }
+
+/* The item merchant on a phone: the name on its own line, then amount, Max and Sell on a full-width row. */
+@media (max-height: 520px), (max-aspect-ratio: 1/1) {
+  body.touch .panel-card .merchant-shop .alc-gold { margin: 0 0 4px; font-size: 10px; }
+  body.touch .panel-card .merchant-shop .merchant-toolbar { margin: 0 0 4px; }
+  body.touch .panel-card .merchant-shop .merchant-row { flex-wrap: wrap; gap: 4px 6px; padding: 4px 6px; border: 1px solid #ffffff20; border-radius: 6px; }
+  body.touch .panel-card .merchant-shop .alc-info { flex: 1 1 calc(100% - 50px); }
+  body.touch .panel-card .merchant-shop .single .alc-info { flex: 1 1 0; }
+  body.touch .panel-card .merchant-shop .merchant-row .mg-input { flex: 0 0 60px; min-height: 36px; }
+  body.touch .panel-card .merchant-shop .merchant-row button { min-height: 36px; }
+  body.touch .panel-card .merchant-shop .merchant-row:not(.single) .alc-buy { flex: 1 1 0; min-width: 0; }
+}
+@media (max-height: 520px) {
+  body.touch .panel-card .merchant-shop .merchant-list { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 6px; align-items: start; }
+}
+
+/* The Gilantre Exchange on a phone: less air, the Filters button beside the search box, and in landscape
+   the header beside the tabs with each column scrolling on its own under them. */
+@media (max-height: 520px), (max-aspect-ratio: 1/1) {
+  body.touch .panel-card .ex { gap: 4px; min-height: 0; }
+  body.touch .panel-card .ex .ex-head { padding: 3px 8px; gap: 8px; }
+  body.touch .panel-card .ex .ex-crest b { font-size: 12px; }
+  body.touch .panel-card .ex .ex-crest small { display: block; line-height: 1.25; }
+  body.touch .panel-card .ex .ex-coin { font-size: 14px; }
+  body.touch .panel-card .ex .ex-tabs .mg-tab { min-height: 32px; }
+  body.touch .panel-card .ex .ex-browse, body.touch .panel-card .ex .ex-sell { gap: 6px; }
+  body.touch .panel-card .ex .ex-filters { padding: 6px; gap: 6px; }
+  body.touch .panel-card .ex .ex-chip { min-height: 28px; }
+  body.touch .panel-card .ex .ex-results { gap: 4px; }
+  body.touch .panel-card .ex .ex-grid { gap: 4px; }
+  body.touch .panel-card .ex .ex-card { grid-template-columns: 40px minmax(0, 1fr); gap: 3px 8px; padding: 5px 6px; }
+  body.touch .panel-card .ex .ex-card .ex-pic { width: 40px; height: 40px; }
+  body.touch .panel-card .ex .ex-card .ex-info { gap: 0; }
+  body.touch .panel-card .ex .ex-buy { padding-top: 3px; }
+  body.touch .panel-card .ex .ex-buy .mg-btn { min-height: 32px; }
+  body.touch .panel-card .ex .ex-form { gap: 6px; padding: 8px; }
+  body.touch .panel-card .ex .ex-hero { grid-template-columns: 56px minmax(0, 1fr); gap: 8px; }
+  body.touch .panel-card .ex .ex-pic.lg { width: 56px; height: 56px; }
+  body.touch .panel-card .ex .ex-qtyrow .mg-btn, body.touch .panel-card .ex .ex-mine-row .mg-btn { min-height: 34px; min-width: 34px; }
+  body.touch .panel-card .ex .ex-fee { padding: 5px 8px; }
+  body.touch .panel-card .ex .ex-mine { gap: 4px; max-height: none; }
+}
+@media (max-aspect-ratio: 1/1) and (max-width: 720px) {
+  body.touch .panel-card .ex .ex-filters .ex-search { flex: 1 1 0; min-width: 0; }
+  body.touch .panel-card .ex .ex-filters .ex-more { order: 1; flex: 0 0 auto; }
+  body.touch .panel-card .ex .ex-filters .ex-chips { order: 2; }
+  body.touch .panel-card .ex .ex-filters > .ex-field, body.touch .panel-card .ex .ex-filters > .mg-btn:not(.ex-more) { order: 3; }
+}
+@media (max-height: 520px) {
+  body.touch .panel-card .ex { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; }
+  body.touch .panel-card .ex > * { grid-column: 1 / -1; }
+  body.touch .panel-card .ex:has(> .ex-tabs) > .ex-head { grid-area: 1 / 2; }
+  body.touch .panel-card .ex:has(> .ex-tabs) > .ex-head .ex-crest b { display: none; }
+  body.touch .panel-card .ex > .ex-tabs { grid-area: 1 / 1; align-items: center; flex-wrap: nowrap; }
+  body.touch .panel-card .ex .ex-browse { grid-template-columns: minmax(150px, 210px) minmax(0, 1fr); }
+  body.touch .panel-card .ex .ex-sell { grid-template-columns: minmax(150px, 260px) minmax(0, 1fr); }
+  body.touch .panel-card .ex :is(.ex-filters, .ex-results, .ex-pick, .ex-form) { max-height: max(150px, calc(100dvh - 142px)); overflow-y: auto; overscroll-behavior: contain; }
+  body.touch .panel-card .ex .ex-filters { flex-direction: column; flex-wrap: nowrap; }
+  body.touch .panel-card .ex .ex-filters > * { flex: none; }
+  body.touch .panel-card .ex .ex-filters .ex-chips { flex-wrap: wrap; overflow: visible; }
+  body.touch .panel-card .ex .ex-grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); max-height: none; overflow: visible; padding: 0; }
+  body.touch .panel-card .ex .ex-results > *, body.touch .panel-card .ex .ex-form > *, body.touch .panel-card .ex .ex-pick > * { flex: none; }
+}
+
+/* Crypto on the Exchange on a phone (src/ui/exchangeCrypto.js): thumb-sized buttons, each DASH code beside its
+   amount, and in landscape a wide payment window in two columns, so the pay button is in view without scrolling. */
+@media (max-height: 520px), (max-aspect-ratio: 1/1) {
+  body.touch .panel-card .ex .ex-card { align-content: start; }
+  body.touch .panel-card .ex .ex-cbuy { padding-top: 3px; }
+  body.touch .panel-card .ex .ex-cbuy .mg-btn { min-height: 32px; padding: 4px 8px; font-size: 10px; letter-spacing: 0; white-space: nowrap; }
+  body.touch .panel-card .ex .ex-crypto { gap: 6px; padding: 8px; }
+  body.touch .panel-card .ex .ex-wallet .mg-btn { min-height: 34px; }
+  body.touch .panel-card .ex .ex-wallet-in { min-height: 34px; box-sizing: border-box; }
+  body.touch .panel-card .ex .ex-mine-row.crypto .ex-info b { white-space: normal; overflow-wrap: anywhere; }
+  body.touch .panel-card .ex .ex-mine-row a.mg-btn { display: inline-flex; align-items: center; }
+  body.touch .panel-card .ex .ex-wallet-box > summary { min-height: 34px; align-items: center; }
+
+  body.touch .panel-card .ex .ex-pay { gap: 8px; padding: 10px 12px 12px; }
+  body.touch .panel-card .ex .ex-pay-head { min-height: 40px; padding-right: 48px; }
+  body.touch .panel-card .ex .ex-pay-x { top: -4px; right: -6px; width: 44px; height: 44px; }
+  body.touch .panel-card .ex .ex-pay .ex-help { line-height: 1.35; }
+  body.touch .panel-card .ex .ex-pay-total { padding: 8px; }
+  body.touch .panel-card .ex .ex-pay-row { padding: 3px 2px; line-height: 1.3; }
+  body.touch .panel-card .ex .ex-pay .ex-go { min-height: 44px; font-size: 12px; letter-spacing: 0; }
+  body.touch .panel-card .ex .ex-ask-row .mg-btn { min-height: 40px; min-width: 88px; }
+  body.touch .panel-card .ex .ex-dash-leg { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; align-content: center; justify-items: center; padding: 6px 8px; }
+  body.touch .panel-card .ex .ex-dash-leg > * { grid-column: 2; }
+  body.touch .panel-card .ex .ex-dash-qr { grid-area: 1 / 1 / 5 / 2; align-self: center; }
+  body.touch .panel-card .ex .ex-dash-qr img { box-sizing: border-box; }
+  body.touch .panel-card .ex .ex-dash-qr:empty + * { grid-column: 1 / -1; }
+  body.touch .panel-card .ex .ex-dash-leg .mg-btn { min-height: 36px; font-size: 10px; letter-spacing: 0; }
+  body.touch .panel-card .ex .ex-copy { min-height: 34px; }
+  body.touch .panel-card .ex .ex-copy i { min-width: 0; overflow-wrap: anywhere; }
+  body.touch .panel-card .ex .ex-leg a { display: inline-flex; align-items: center; min-height: 36px; padding: 0 10px; }
+  body.touch .panel-card .ex .ex-leg { padding: 4px 4px 4px 9px; }
+  body.touch .panel-card .ex .ex-paste summary { padding: 10px 0; }
+  body.touch .panel-card .ex .ex-paste-row { margin-top: 0; }
+  body.touch .panel-card .ex .ex-paste-row > * { min-height: 36px; box-sizing: border-box; }
+}
+@media (max-height: 520px) {
+  body.touch .panel-card .ex .ex-pay-back { padding: 0; }
+  body.touch .panel-card .ex .ex-pay { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-auto-flow: row dense; align-content: start; gap: 6px 12px; width: min(760px, 96%); max-height: calc(100% - 8px); }
+  body.touch .panel-card .ex .ex-pay > * { grid-column: 1 / -1; }
+  body.touch .panel-card .ex .ex-pay > :is(.ex-pay-row, .ex-pay-left, .ex-pay-left + .ex-help, .ex-go, .ex-ask-row) { grid-column: auto; }
+  body.touch .panel-card .ex .ex-pay > .ex-pay-total { grid-column: 1; grid-row: span 2; }
+  body.touch .panel-card .ex .ex-pay > .ex-ask-row { align-items: center; }
+  body.touch .panel-card .ex .ex-pay > .ex-pay-done + .ex-ask-row { grid-column: 1 / -1; }
+  body.touch .panel-card .ex .ex-pay-coins { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+  body.touch .panel-card .ex .ex-dash-legs { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  body.touch .panel-card .ex .ex-dash-qr img { width: 112px; height: 112px; }
+  body.touch .panel-card .ex .ex-legs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+@media (max-height: 520px) and (max-width: 720px) {
+  body.touch .panel-card .ex .ex-pay { padding-bottom: 8px; }
+  body.touch .panel-card .ex .ex-pay .ex-go { font-size: 9px; }
 }

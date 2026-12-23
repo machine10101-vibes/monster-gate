@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import * as THREE from 'three';
 import { buildCave } from '../src/world/cave.js';
 import { CLEAR, INSTANCE_THEMES, buildInstanceLayer, lifePose, planInstance } from '../src/world/instanceLife.js';
-import { DARKSYCLE_DEN, darksycleFloorAt, darksycleGuardPosts } from '../src/data/darksycleDen.js';
+import { DARKSYCLE_DEN, DARKSYCLE_NEST, darksycleFloorAt, darksycleGuardPosts } from '../src/data/darksycleDen.js';
 import { TIDE_DEN, inGrandiosePool, onTideGround, tideGuardPosts } from '../src/data/tideDen.js';
 import { createMonsters } from '../server/content.js';
 import { denFloorStep } from '../server/world.js';
@@ -174,7 +174,7 @@ test('the server keeps both dens\' monsters on their floor: no step into the cav
   const [, hx, hz] = darksycleGuardPosts()[0];
   assert.equal(denFloorStep('wraith', hx, hz, hx + 0.5, hz), DARKSYCLE_DEN.floor);
   assert.equal(denFloorStep('wraith', hx, hz, DARKSYCLE_DEN.ox + 1, hz), null, 'the west wall');
-  assert.equal(denFloorStep('darksycledragon', 820, 810, 820.5, 810.5), DARKSYCLE_DEN.nest.h, 'the nest is raised');
+  assert.equal(denFloorStep('darksycledragon', DARKSYCLE_NEST.x, DARKSYCLE_NEST.z, DARKSYCLE_NEST.x + 0.5, DARKSYCLE_NEST.z + 0.5), DARKSYCLE_DEN.nest.h, 'the nest is raised');
   const [tx, tz] = tideGuardPosts()[1];
   assert.equal(denFloorStep('shellscuttler', tx, tz, tx + 0.3, tz), TIDE_DEN.floor);
   // Off the trail is open water.
@@ -189,7 +189,7 @@ test('creatures: bats loop over the Darksycle floor, above the hunters, the same
   const { world, den } = darksycle();
   const plan = planInstance(den, INSTANCE_THEMES.darksycle, nearCollider(world, 1));
   const bats = plan.life.filter((c) => c.kind === 'bat');
-  assert.equal(bats.length, 7);
+  assert.equal(bats.length, 14);
   for (const c of bats) {
     for (const t of [0, 1.3, 17.9, 600, 3599]) {
       const p = lifePose(c, t);

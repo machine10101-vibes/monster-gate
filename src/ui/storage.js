@@ -3,10 +3,11 @@ import { GOODS, GOODS_ORDER } from '../data/gathering.js';
 import { STORAGE_PAGE_SLOTS, STORAGE_TABS, STORAGE_TAB_NAME_MAX } from '../systems/progress.js';
 import { splitStacks, stackMaxOf } from '../systems/stacks.js';
 import { flushThumbs, renderThumb } from './catalog.js';
-import { amountEntries, closeItemMenu, openItemMenu } from './itemMenu.js';
+import { amountEntries, closeItemMenu, itemMenuOpen, openItemMenu } from './itemMenu.js';
 import { bindItemTip, hideItemTip, plainTip, specTip } from './itemTip.js';
 import { iconCanvas } from './icons.js';
 import { keptInBag } from '../systems/bagKit.js';
+import { watchBag } from './liveBag.js';
 
 const POTIONS = [
   { id: 'potion', name: 'Small Health Potion', held: 'potion' },
@@ -62,7 +63,7 @@ function thumbCanvas(spec, px) {
   return c;
 }
 
-/** What the hunter carries, one entry per visible stack (logs, fish and ore one each; other goods 20; arrows 99), with the item's whole count in `total`. */
+/** What the hunter carries, one entry per visible stack (logs, fish and ore one each; other goods 20; arrows and feathers 99), with the item's whole count in `total`. */
 function collect(game) {
   const pr = game.progress;
   const out = [];
@@ -130,6 +131,7 @@ export function mountStorage(body, game) {
   let query = '';
   let focusSearch = false;
   let renaming = -1;
+  let live = null;
 
   const repaint = () => paint();
 
@@ -337,12 +339,16 @@ export function mountStorage(body, game) {
     return strip;
   }
 
-  function paint() {
+  /** `fresh`: what the hunter carries changed under the open window, so only the two lists are swapped. */
+  function paint(fresh = false) {
     closeItemMenu();
+    if (fresh) hideItemTip();
+    live?.drawn();
     const count = pr.storageTabCount();
     if (tab !== 'all' && tab >= count) tab = 'all';
     const scroll = body.scrollTop;
-    body.innerHTML = '';
+    const oldCols = fresh ? body.querySelector(':scope > .stash > .stash-cols') : null;
+    if (!oldCols) body.innerHTML = '';
 
     const root = document.createElement('div');
     root.className = 'stash fl';
@@ -475,9 +481,12 @@ export function mountStorage(body, game) {
     dropTarget(right, (d) => d.from === 'bag', (d) => deposit(d, d.n));
 
     cols.append(left, right);
-    root.appendChild(cols);
-    body.appendChild(root);
-    body.scrollTop = scroll;
+    if (oldCols) oldCols.replaceWith(cols);
+    else {
+      root.appendChild(cols);
+      body.appendChild(root);
+    }
+    if (body.scrollTop !== scroll) body.scrollTop = scroll;
     flushThumbs(240);
     if (focusSearch) {
       focusSearch = false;
@@ -487,7 +496,9 @@ export function mountStorage(body, game) {
   }
 
   paint();
+  live = watchBag(game, () => paint(true), () => !!drag || renaming !== -1 || itemMenuOpen());
   return () => {
+    live.stop();
     drag = null;
     closeItemMenu();
   };

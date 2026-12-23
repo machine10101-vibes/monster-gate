@@ -20,6 +20,7 @@ import { GRIM_MATERIALS } from './materialsGrimthresh.js';
 import { SOBEK_MATERIALS } from './materialsSobekar.js';
 import { COURT_MATERIALS } from './materialsCourt.js';
 import { DELVE_MATERIALS } from './materialsDelve.js';
+import { GIANT_MATERIALS } from './materialsGiant.js';
 
 const J = (c, x, y, z, s = 0, a = 0.05) => jitter(c, a, hash3(x, y, z, s));
 const SZ = 0.06;
@@ -268,23 +269,22 @@ function furModel(mat) {
 }
 
 function yetiClawModel(mat) {
-  const M = new VoxelModel(26, 24, 8);
-  for (let i = 0; i < 28; i++) {
-    const t = i / 27;
-    const a = t * 1.5;
-    const x = Math.round(5 + Math.sin(a) * 16);
-    const y = Math.round(2 + (1 - Math.cos(a)) * 17);
-    const w = Math.max(0.6, 3.8 * (1 - t) + 0.5);
-    for (let dx = -3; dx <= 3; dx++)
-      for (let dy = -3; dy <= 3; dy++)
-        for (let z = 0; z < 6; z++) {
-          const d = Math.hypot(dx, dy, (z - 2.5) * 1.1);
-          if (d > w * 0.9) continue;
-          const col = t < 0.14 ? YETI.furLo : t > 0.7 ? YETI.clawTip : z < 2 ? YETI.clawDark : YETI.claw;
-          M.set(x + dx, y + dy, z + 1, J(col, x + dx, y + dy, z, 62, 0.03));
-        }
+  const M = new VoxelModel(54, 50, 22);
+  // A curved ivory hook, with rings of old growth and blue ice in its groove.
+  for (let i = 0; i <= 68; i++) {
+    const t = i / 68, a = 1.64 * t;
+    const cx = 10 + Math.sin(a) * 33, cy = 10 + (1 - Math.cos(a)) * 34;
+    const w = 8.7 * (1 - t ** 1.6) + 0.55;
+    for (let j = -10; j <= 10; j++) for (let k = -9; k <= 9; k++) {
+      if (Math.hypot(j, k * 1.18) > w) continue;
+      const x = Math.round(cx - Math.sin(a) * j), y = Math.round(cy + Math.cos(a) * j);
+      const groove = Math.abs(j / w + 0.24) < 0.18 && t < 0.79;
+      const col = t < 0.19 ? (i % 4 < 2 ? YETI.clawDark : YETI.furLo)
+        : groove ? YETI.ice : j < -w * 0.54 ? YETI.furLo : j > 0 ? YETI.clawTip : YETI.claw;
+      M.set(x, y, k + 10, J(col, x, y, k, 62, 0.025));
+    }
   }
-  return meshFrom(M, 13, 12, 4, mat, SZ);
+  return meshFrom(M, 26, 24, 10, mat, SZ / 2);
 }
 
 function yetiFangModel(mat) {
@@ -330,21 +330,29 @@ function frostShardModel(mat) {
 }
 
 function frostHeartModel(mat) {
-  const M = new VoxelModel(20, 24, 20);
-  for (let y = 0; y < 22; y++)
-    for (let x = 0; x < 20; x++)
-      for (let z = 0; z < 20; z++) {
-        const dx = (x + 0.5 - 10) / 7;
-        const dz = (z + 0.5 - 10) / 7;
-        const dy = (y - 11) / (10 - Math.abs(y - 11) * 0.15);
-        const d = Math.abs(dx) + Math.abs(dz) + Math.abs(dy) * 0.75;
-        if (d > 1.15) continue;
-        const rim = d > 0.8;
-        M.set(x, y + 1, z, J(rim ? YETI.glow : YETI.glowHi, x, y, z, 67, 0.04), !rim);
+  const M = new VoxelModel(40, 48, 40);
+  // A six-sided crystal with a luminous vein and a cluster of smaller shards.
+  const shard = (cx, cz, height, radius, lean) => {
+    for (let y = 0; y <= height; y++) {
+      const t = y / height;
+      const r = radius * Math.min(0.28 + 1.6 * t, 2.6 * (1 - t)) + 0.5;
+      for (let x = -radius; x <= radius; x++) for (let z = -radius; z <= radius; z++) {
+        const u = Math.abs(x), v = Math.abs(z);
+        const d = Math.max(u, u * 0.5 + v * 0.866);
+        if (d > r) continue;
+        const edge = Math.abs(u * 0.5 - v * 0.866) < 0.7;
+        const hot = u < 1 || t > 0.88 || Math.abs(u + Math.abs(y - 22) * 0.68 - 6) < 0.65;
+        const col = hot ? YETI.glowHi : edge ? YETI.glow : t > 0.62 ? YETI.ice : x < 0 ? 0x1cbacc : YETI.iceDeep;
+        M.set(cx + x + Math.round(t * lean), y + 1, cz + z, J(col, x, y, z, 67, 0.03), hot);
       }
-  for (let y = 0; y < 4; y++) for (let x = 5; x < 15; x++) for (let z = 5; z < 15; z++) if ((x + z + y) % 3 !== 0 && Math.hypot(x - 9.5, z - 9.5) < 5.2 - y) M.set(x, y, z, J(hash3(x, y, z, 68) > 0.5 ? YETI.furHi : YETI.fur, x, y, z, 68, 0.04));
-  for (const [dx, dy, dz] of [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]]) M.set(10 + dx, 12 + dy, 10 + dz, 0xffffff, true);
-  return meshFrom(M, 10, 12, 10, mat, SZ);
+    }
+  };
+  shard(20, 20, 45, 12, 0);
+  for (const s of [-1, 1]) {
+    shard(20 + s * 9, 21, 22 + s * 4, 5, s * 8);
+    shard(20 + s * 4, 29, 12 - s * 2, 4, s * 4);
+  }
+  return meshFrom(M, 20, 24, 20, mat, SZ / 2);
 }
 
 const YETI_HIDE = { scale: 0x9ab8d4, scaleLo: 0x5d84ac, scaleHi: 0xdcecf8, horn: YETI.leather, hornDark: YETI.leatherLo };
@@ -369,6 +377,7 @@ const BUILDERS = {
   ...SOBEK_MATERIALS,
   ...COURT_MATERIALS,
   ...DELVE_MATERIALS,
+  ...GIANT_MATERIALS,
   budgemembrane: (mat) => membraneModel(mat, BUDGE_MEMBRANE),
   yetihide: (mat) => hideModel(mat, YETI_HIDE),
   rimefur: furModel, glacierclaw: yetiClawModel, yetifang: yetiFangModel, frostshard: frostShardModel, frostheart: frostHeartModel,

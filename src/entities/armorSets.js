@@ -12,9 +12,12 @@ import * as titanium from './armorTitanium.js';
 import { makeSoftArmor } from './armorSoft.js';
 import { withDetail } from './armorDetail.js';
 import { demonPlate, holyPlate } from './armorKnights.js';
+import { noctyrPlate } from './armorNoctyr.js';
+import { blackrockPlate } from './armorBlackrock.js';
 import { JUNGLE_SETS, makeJungleArmor } from './armorJungle.js';
 import { STARTER_SETS, makeStarterArmor } from './armorStarter.js';
 import { BEAST_SETS, makeBeastArmor, withSignature } from './armorBeasts.js';
+import { WOVEN_ARMOR } from './armorWoven.js';
 import { alloyArmor } from './armorAlloys.js';
 import { METALS } from '../data/metals.js';
 
@@ -31,6 +34,8 @@ const BUILD = {
   rexset: () => makeMetalArmor({ plate: 0x56702e, plateLo: 0x3d5222, plateHi: 0x6f8a3a, trim: 0xe8dcbc, trimDk: 0x8a2a24, accent: 0xffa818 }),
   demonset: () => demonPlate,
   holyset: () => holyPlate,
+  noctyrset: () => noctyrPlate,
+  blackrockset: () => blackrockPlate,
   budgeleather: () => makeSoftArmor('budgeleather'),
   budgecloth: () => makeSoftArmor('budgecloth'),
   darkleather: () => makeSoftArmor('darkleather'),
@@ -43,6 +48,8 @@ const BUILD = {
   yeticloth: () => makeSoftArmor('yeticloth'),
   ...Object.fromEntries(JUNGLE_SETS.map((id) => [id, () => makeJungleArmor(id)])),
   ...Object.fromEntries(STARTER_SETS.map((id) => [id, () => makeStarterArmor(id)])),
+  // What a weaver makes: mage robes by breed, fur hats and gloves by beast.
+  ...WOVEN_ARMOR,
   // Bespoke monster sets last, so they replace the shared leather, cloth and metal templates.
   ...Object.fromEntries(BEAST_SETS.map((id) => [id, () => makeBeastArmor(id)])),
 };

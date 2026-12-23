@@ -6,6 +6,7 @@ import { blankSkills, holdsSkill, normalizeSkillState, pathPoints, skillPointsEa
 import { PETS, normalizePets } from '../data/pets.js';
 import { MOUNTS, MOUNT_ORDER, mountBlock, normalizeMounts, isMountKind, mountGearId, mountOfGear, ownedMounts, settleMountGear } from '../data/mounts.js';
 import { bowXp, craftSkillOf, isFletchedBow } from '../data/bowyer.js';
+import { SPINS, WEAVER, WEAVES, isWovenGear, patternById, patternGold } from '../data/weaving.js';
 import { arrowIdFor, arrowLevel, arrowXp, headIdFor } from '../data/fletching.js';
 import { ARROW_TYPES, GOODS, HEADS_PER_BAR, LEVEL_SKILLS, MAX_LEVEL, QUIVER_MAX, SHAFTS_PER_LOG, SHAFT_FROM_LOG, SHAFT_IDS, SKILL_ORDER, SMELTS, levelForXp, xpForLevel } from '../data/gathering.js';
 import { XP_CEILING } from '../../supabase/functions/_shared/statBounds.js';
@@ -88,6 +89,8 @@ const blank = () => ({
   quiverLoad: { id: null, n: 0 },
   enchants: {},
   enchantsKnown: {},
+  // Weaving patterns learned from the trainer: pattern id -> true.
+  patternsKnown: {},
   upgrades: {},
 });
 
@@ -155,6 +158,7 @@ export class Progress {
     this.data.ammo = normalizeAmmo(this.data.ammo);
     this.data.quiverLoad = normalizeLoad(this.data.quiverLoad);
     this.data.enchantsKnown = normalizeEnchantsKnown(this.data.enchantsKnown);
+    this.data.patternsKnown = normalizePatterns(this.data.patternsKnown);
     this.data.enchants = normalizeEnchants(this.data.enchants);
     this.data.upgrades = normalizeUpgrades(this.data.upgrades);
     releaseStoredGear(this.data);
@@ -313,7 +317,7 @@ export class Progress {
   }
 
   gearSeen(gear) {
-    if (gear.monster === 'smith' || gear.starter) return true;
+    if (gear.monster === 'smith' || gear.monster === WEAVER || gear.starter) return true;
     // A legendary sword is forged of several bosses: its recipe shows once the hunter has met them all.
     if (gear.bosses) return gear.bosses.every((id) => this.seen(id));
     return this.seen(gear.monster);
@@ -340,6 +344,7 @@ export class Progress {
 
   canCraft(gear) {
     if ((gear.reqSmith | 0) > this.level(craftSkillOf(gear))) return false;
+    if (isWovenGear(gear) && !this.knowsPattern(gear.pattern)) return false;
     return this.recipeReady(gear) && this.wouldFitCraft(gear);
   }
 
@@ -347,8 +352,9 @@ export class Progress {
     if (!gear || gear.found) return 'found';
     if (this.crafted(gear.id)) return 'crafted';
     const need = gear.reqSmith | 0;
-    // A bow is made by fletching: its level reads 'fletch:N'.
-    if (need && this.level(craftSkillOf(gear)) < need) return `${isFletchedBow(gear) ? 'fletch' : 'smith'}:${need}`;
+    // A bow is made by fletching and clothes by weaving: their levels read 'fletch:N' and 'weave:N'.
+    if (need && this.level(craftSkillOf(gear)) < need) return `${isFletchedBow(gear) ? 'fletch' : isWovenGear(gear) ? 'weave' : 'smith'}:${need}`;
+    if (isWovenGear(gear) && !this.knowsPattern(gear.pattern)) return 'pattern';
     if (!this.recipeReady(gear)) return 'parts';
     if (!this.wouldFitCraft(gear)) return 'full';
     return '';
@@ -396,7 +402,7 @@ export class Progress {
     const madeXp = isFletchedBow(g) ? bowXp(g) : g.forgeXp;
     if (madeXp > 0) this.addXp(craftSkillOf(g), madeXp);
     this.save();
-    this.act(isFletchedBow(g) ? 'bow' : 'forge', 1, id);
+    this.act(isFletchedBow(g) ? 'bow' : isWovenGear(g) ? 'tailor' : 'forge', 1, id);
     if (g.slot === 'quiver') {
       if (!this.data.ammo && this.good('iron_arrow') > 0) this.data.ammo = 'iron_arrow';
       this.refillQuiver();
@@ -921,6 +927,101 @@ export class Progress {
     return this.toggleWear(piece);
   }
 
+  /* -------------------------------- weaving -------------------------------- */
+  knowsPattern(id) {
+    return !!this.data.patternsKnown?.[id];
+  }
+
+  /** Why the Weaving Trainer will not teach a pattern yet, or '' when they can. */
+  learnPatternBlock(id) {
+    const p = patternById(id);
+    if (!p) return 'No such pattern.';
+    if (this.knowsPattern(id)) return 'Already learned.';
+    if (this.level('weaving') < p.level) return `Needs Weaving ${p.level}.`;
+    if (this.gold < patternGold(p)) return `Needs ${patternGold(p)} gold.`;
+    return '';
+  }
+
+  learnPattern(id) {
+    if (this.learnPatternBlock(id)) return false;
+    const cost = patternGold(patternById(id));
+    this.data.gold = this.gold - cost;
+    this.onSpend?.('gold', 'gold', cost);
+    this.data.patternsKnown = { ...this.data.patternsKnown, [id]: true };
+    this.save();
+    this.act('learn-pattern', 1, id);
+    return true;
+  }
+
+  /** The bag change `n` goes of a spin or weave recipe would make: { goods, materials }. */
+  textileCost(rec, n) {
+    const goods = {};
+    const materials = {};
+    for (const [id, need] of Object.entries(rec.goods)) goods[id] = -need * n;
+    for (const [id, need] of Object.entries(rec.parts)) materials[id] = -need * n;
+    goods[rec.out] = (goods[rec.out] || 0) + rec.n * n;
+    return { goods, materials };
+  }
+
+  /** How many goes of a spin or weave recipe the bag's materials cover. */
+  textileHave(rec) {
+    let n = Infinity;
+    for (const [id, need] of Object.entries(rec.goods)) n = Math.min(n, Math.floor(this.good(id) / need));
+    for (const [id, need] of Object.entries(rec.parts)) n = Math.min(n, Math.floor(this.count(id) / need));
+    return Number.isFinite(n) ? n : 0;
+  }
+
+  /** The most goes that can run now, by level, materials and bag room. */
+  textileCan(rec) {
+    if (!rec || this.level('weaving') < rec.level) return 0;
+    for (let n = this.textileHave(rec); n >= 1; n--) if (this.wouldFit(this.textileCost(rec, n))) return n;
+    return 0;
+  }
+
+  /** Why a spin or weave recipe cannot run: 'unknown', 'weave:N', 'parts', 'bag' or ''. */
+  textileLock(rec) {
+    if (!rec) return 'unknown';
+    if (this.level('weaving') < rec.level) return `weave:${rec.level}`;
+    if (this.textileHave(rec) < 1) return 'parts';
+    return this.textileCan(rec) < 1 ? 'bag' : '';
+  }
+
+  /**
+   * Run a recipe up to `all` times (true: as many as the bag allows, false: once). `batch` is how many goes a running
+   * batch still has to make, this one included: a step goes ahead when the whole rest of it fits, as smelt() does.
+   */
+  runTextile(rec, all, batch, act) {
+    if (!rec || this.level('weaving') < rec.level) return 0;
+    const have = this.textileHave(rec);
+    const fits = (k) => have >= k && this.wouldFit(this.textileCost(rec, k));
+    let n;
+    if (all === true) n = this.textileCan(rec);
+    else {
+      const want = Math.max(1, Math.floor(Number(all) || 1));
+      if (batch > want) n = fits(batch) ? want : 0;
+      else for (n = Math.min(have, want); n > 0 && !fits(n);) n--;
+    }
+    if (n < 1) return 0;
+    for (const [id, need] of Object.entries(rec.goods)) this.takeGood(id, need * n);
+    for (const [id, need] of Object.entries(rec.parts)) this.takePart(id, need * n);
+    // Room was checked above for the whole go: it is added straight, as smelt() does its bars.
+    this.data.goods[rec.out] = this.good(rec.out) + rec.n * n;
+    this.save();
+    this.addXp('weaving', rec.xp * n);
+    this.act(act, rec.n * n, rec.id);
+    return n * rec.n;
+  }
+
+  /** Spin fleece into wool. Returns how many skeins were made. */
+  spinWool(breed, all = false, batch = 0) {
+    return this.runTextile(SPINS[breed], all, batch, 'spin');
+  }
+
+  /** Weave wool into cloth, or pelts and wool into fur. Returns how many bolts were made. */
+  weaveCloth(id, all = false, batch = 0) {
+    return this.runTextile(WEAVES[id], all, batch, WEAVES[id]?.kind === 'fur' ? 'cure' : 'weave');
+  }
+
   /* ------------------------------- enchanting ------------------------------- */
   knowsEnchant(id) {
     return !!this.data.enchantsKnown?.[id];
@@ -1132,7 +1233,42 @@ export class Progress {
     const current = kind === 'good' ? this.good(id) : this.count(id);
     const used = this.bagSlotsUsed();
     const remaining = Math.max(0, BAG_SLOTS - used);
-    return roomForCount(current, remaining, kind === 'good' ? stackMaxOf(id) : undefined);
+    return roomForCount(current, remaining, kind === 'good' ? stackMaxOf(id) : undefined) + (kind === 'good' ? this.quiverRoom(id) : 0);
+  }
+
+  /** How many more of an arrow the worn quiver takes by itself, past what the bag holds: 0 for any it is not loaded with. */
+  quiverRoom(id) {
+    if (!this.data.armor?.quiver || !ARROW_TYPES.includes(id)) return 0;
+    if (this.data.ammo && this.data.ammo !== id) return 0;
+    const load = this.data.quiverLoad;
+    if (load?.n > 0 && load.id !== id) return 0;
+    return Math.max(0, QUIVER_MAX - (load?.n | 0));
+  }
+
+  /** Arrows of one kind the hunter carries, in the bag and in the quiver. */
+  arrowsCarried(id) {
+    const load = this.data.quiverLoad;
+    return this.good(id) + (load?.id === id ? load.n | 0 : 0);
+  }
+
+  /**
+   * The most of a craft, up to `cap`, that leaves a bag that fits: `goodsFor(n)` is what n of them add and take.
+   * A full bag may refuse one yet take ten, because the parts used up free their slots.
+   */
+  mostThatFit(cap, goodsFor) {
+    for (let n = cap; n >= 1; n--) if (this.wouldFit({ goods: goodsFor(n) })) return n;
+    return 0;
+  }
+
+  /**
+   * Puts what a craft made in the bag, all of it. Its room was checked before the parts were taken (mostThatFit);
+   * addGood would check again and lose what a bag past its slots cannot take, with the parts already gone.
+   */
+  bagMade(id, n) {
+    this.data.goods[id] = this.good(id) + n;
+    if (this.data.armor?.quiver && ARROW_TYPES.includes(id) && !this.data.ammo) this.data.ammo = id;
+    this.save();
+    if (id === this.data.ammo) this.refillQuiver();
   }
 
   /**
@@ -1143,6 +1279,7 @@ export class Progress {
   roomForBody(items = []) {
     let free = Math.max(0, BAG_SLOTS - this.bagSlotsUsed());
     const totals = new Map();
+    let quivered = false;
     const room = {};
     for (const it of items) {
       const i = Number(it?.i);
@@ -1164,10 +1301,13 @@ export class Progress {
       const key = (good ? 'good:' : 'part:') + id;
       const max = good ? stackMaxOf(id) : undefined;
       const current = totals.has(key) ? totals.get(key) : (good ? this.good(id) : this.count(id));
-      const fit = Math.min(amount, roomForCount(current, free, max));
+      // Arrows the quiver takes use no bag room. It holds one kind, so only the first kind here can go in it.
+      const loaded = good && !quivered ? Math.min(amount, this.quiverRoom(id)) : 0;
+      if (loaded) quivered = true;
+      const fit = Math.min(amount - loaded, roomForCount(current, free, max));
       free -= stackSlots(current + fit, max) - stackSlots(current, max);
       totals.set(key, current + fit);
-      room[i] = fit;
+      room[i] = loaded + fit;
     }
     return room;
   }
@@ -1314,15 +1454,11 @@ export class Progress {
     if (!metal || this.level('smithing') < metal.smith) return 0;
     const bar = metal.barId;
     const head = headIdFor(metalId);
-    let n = 0;
     const cap = all ? this.good(bar) : Math.min(1, this.good(bar));
-    while (n < cap) {
-      if (!this.wouldFit({ goods: { [bar]: -(n + 1), [head]: HEADS_PER_BAR * (n + 1) } })) break;
-      n += 1;
-    }
+    const n = this.mostThatFit(cap, (k) => ({ [bar]: -k, [head]: HEADS_PER_BAR * k }));
     if (n < 1) return 0;
     this.takeGood(bar, n);
-    this.addGood(head, n * HEADS_PER_BAR);
+    this.bagMade(head, n * HEADS_PER_BAR);
     this.act('arrowheads', n * HEADS_PER_BAR, metalId);
     return n * HEADS_PER_BAR;
   }
@@ -1345,16 +1481,11 @@ export class Progress {
   carveShafts(logId, all = false) {
     const shaftId = SHAFT_FROM_LOG[logId];
     if (!this.hasKit('knife') || !shaftId) return 0;
-    let n = 0;
     const cap = all ? this.good(logId) : Math.min(1, this.good(logId));
-    while (n < cap) {
-      const goods = { [logId]: -(n + 1), [shaftId]: SHAFTS_PER_LOG * (n + 1) };
-      if (!this.wouldFit({ goods })) break;
-      n += 1;
-    }
+    const n = this.mostThatFit(cap, (k) => ({ [logId]: -k, [shaftId]: SHAFTS_PER_LOG * k }));
     if (n < 1) return 0;
     this.takeGood(logId, n);
-    this.addGood(shaftId, n * SHAFTS_PER_LOG);
+    this.bagMade(shaftId, n * SHAFTS_PER_LOG);
     // Carving trains both parts of the work evenly: preparing timber and shaping ammunition. It is a small
     // award: the shafts are worth their XP when they are fletched into arrows.
     this.addXp('woodcutting', n * CARVING_XP_PER_SKILL);
@@ -1373,23 +1504,15 @@ export class Progress {
     const head = headIdFor(metalId);
     const arrow = arrowIdFor(metalId);
     const cap = Math.min(this.good(head), this.good(shaftId), this.good('feather'));
-    let n = 0;
     const want = all === true ? cap : Math.min(Math.max(1, Math.floor(Number(all) || 1)), cap);
-    while (n < want) {
-      const goods = {
-        [head]: -(n + 1),
-        [shaftId]: -(n + 1),
-        feather: -(n + 1),
-        [arrow]: n + 1,
-      };
-      if (!this.wouldFit({ goods })) break;
-      n += 1;
-    }
+    // The quiver takes what it has room for; only the rest needs the bag.
+    const loaded = this.quiverRoom(arrow);
+    const n = this.mostThatFit(want, (k) => ({ [head]: -k, [shaftId]: -k, feather: -k, [arrow]: Math.max(0, k - loaded) }));
     if (n < 1) return 0;
     this.takeGood(head, n);
     this.takeGood(shaftId, n);
     this.takeGood('feather', n);
-    this.addGood(arrow, n);
+    this.bagMade(arrow, n);
     this.addXp('fletching', n * arrowXp(metal));
     this.act('fletch', n, metalId);
     return n;
@@ -1416,6 +1539,8 @@ export class Progress {
       if (take > 0) {
         this.data.goods[type] = this.good(type) - take;
         load.n += take;
+        // They left the bag: World 1's record of the bag must drop them too, or the next sign-in hands them out again.
+        this.onSpend?.('good', type, take);
       }
       if (load.n !== before || ammoBefore !== type) this.save();
     } finally {
@@ -1453,13 +1578,14 @@ export class Progress {
     return (this.data.quiverLoad.n | 0) > 0;
   }
 
-  /** Spend one loaded arrow, then top the quiver back up from the bag. */
+  /** Spend one loaded arrow, then top the quiver back up from the bag. Returns the arrow's id, or false. */
   drawArrow() {
     if (!this.hasArrow()) return false;
+    const id = this.data.quiverLoad.id;
     this.data.quiverLoad.n -= 1;
     this.save();
     this.refillQuiver();
-    return true;
+    return id;
   }
 
   totalGoods() {
@@ -1546,11 +1672,11 @@ export class Progress {
     let remaining = n;
     for (const s of slots) {
       if (!s || s.k !== k || s.id !== id) continue;
-      remaining -= Math.max(0, storageStackMax(k) - (s.n | 0));
+      remaining -= Math.max(0, storageStackMax(k, id) - (s.n | 0));
       if (remaining <= 0) return true;
     }
     const empty = slots.filter((s) => !s).length;
-    return Math.ceil(remaining / storageStackMax(k)) <= empty;
+    return Math.ceil(remaining / storageStackMax(k, id)) <= empty;
   }
 
   /** Merge within the selected tab (or, with no tab, any open one), or take its first empty slot. Gear always uses its own slot. */
@@ -1565,15 +1691,15 @@ export class Progress {
     } else {
       let remaining = n;
       for (const s of slots) {
-        if (!s || s.k !== k || s.id !== id || s.n >= storageStackMax(k)) continue;
-        const add = Math.min(remaining, storageStackMax(k) - s.n);
+        if (!s || s.k !== k || s.id !== id || s.n >= storageStackMax(k, id)) continue;
+        const add = Math.min(remaining, storageStackMax(k, id) - s.n);
         s.n += add;
         remaining -= add;
         if (!remaining) break;
       }
       while (remaining > 0) {
         const at = slots.findIndex((s) => !s);
-        const add = Math.min(remaining, storageStackMax(k));
+        const add = Math.min(remaining, storageStackMax(k, id));
         this.data.storage[start + at] = { k, id, n: add };
         slots[at] = this.data.storage[start + at];
         remaining -= add;
@@ -1597,7 +1723,7 @@ export class Progress {
       this.data.storage[to] = a;
       this.data.storage[from] = null;
     } else if (a.k === b.k && a.id === b.id && a.k !== 'gear') {
-      const add = Math.min(a.n, storageStackMax(a.k) - b.n);
+      const add = Math.min(a.n, storageStackMax(a.k, a.id) - b.n);
       if (add < 1) return false;
       b.n += add;
       a.n -= add;
@@ -1682,6 +1808,12 @@ function normalizeXp(raw) {
       if (n > 0 && isFinite(n)) out[id] = Math.min(XP_CEILING, n);
     }
   }
+  return out;
+}
+
+function normalizePatterns(raw) {
+  const out = {};
+  if (raw && typeof raw === 'object') for (const id of Object.keys(raw)) if (raw[id] && patternById(id)) out[id] = true;
   return out;
 }
 
@@ -1770,13 +1902,39 @@ function normalizeStorage(raw) {
         ? i
         : slots.findIndex((s) => !s);
       if (at < 0) break;
-      const n = Math.min(remaining, storageStackMax(entry.k));
+      const n = Math.min(remaining, storageStackMax(entry.k, entry.id));
       slots[at] = { k: entry.k, id: entry.id, n };
       remaining -= n;
       first = false;
     }
   }
+  joinRaisedStacks(slots);
   return slots;
+}
+
+/**
+ * Items whose vault stack was raised past the usual 99 (feathers, arrowheads, shafts) may sit in piles of 99 from
+ * before: on each tab they join into the first pile, up to the new limit. Everything else stays where it was put.
+ */
+function joinRaisedStacks(slots) {
+  const open = new Map();
+  slots.forEach((s, i) => {
+    if (!s || s.k === 'gear') return;
+    const max = storageStackMax(s.k, s.id);
+    if (max <= STORAGE_MAX_STACK) return;
+    const key = `${Math.floor(i / STORAGE_PAGE_SLOTS)}:${s.k}:${s.id}`;
+    const into = open.get(key);
+    if (into) {
+      const add = Math.min(s.n, max - into.n);
+      into.n += add;
+      s.n -= add;
+      if (s.n < 1) {
+        slots[i] = null;
+        return;
+      }
+    }
+    open.set(key, s);
+  });
 }
 
 function releaseStoredGear(data) {

@@ -2,7 +2,7 @@ import { GEAR, SETS, SLOT_LABEL, WEAPON_LABEL, monsterById } from '../data/catal
 import { METALS } from '../data/metals.js';
 import { GOODS, HEADS_PER_BAR, xpForLevel } from '../data/gathering.js';
 import { headIdFor } from '../data/fletching.js';
-import { isFletchedBow } from '../data/bowyer.js';
+import { madeAtForge } from '../data/bowyer.js';
 import { gearReqs, reqText, unmetReqs } from '../data/gearReq.js';
 import { flushThumbs, renderThumb, spinViewer } from './catalog.js';
 import { smithingDurationMs } from './smithingQueue.js';
@@ -58,8 +58,8 @@ const forgeable = (g) => !g.found && Object.keys(g.recipe || {}).length > 0;
 function allPieces() {
   const out = [];
   for (const g of GEAR) {
-    // Short and long bows are made at the Fletching menu (src/ui/fletching.js), not here.
-    if (!forgeable(g) || isFletchedBow(g)) continue;
+    // Short and long bows are made at the Fletching menu and clothes at the Weaving menu, not here.
+    if (!forgeable(g) || !madeAtForge(g)) continue;
     const source = g.legend ? 'legend' : g.monster === 'smith' ? 'metal' : 'monster';
     out.push({ g, cat: g.type === 'weapon' ? 'weapons' : 'armor', kind: g.type === 'weapon' ? g.wtype : g.slot, source, need: g.reqSmith | 0, power: g.type === 'weapon' ? Number(g.item?.dmg) || 0 : Number(g.def) || 0 });
   }

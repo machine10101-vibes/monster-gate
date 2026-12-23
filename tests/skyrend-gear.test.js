@@ -19,9 +19,9 @@ const RARE = ['skyrendglaive', 'skyrendeye'];
 // Forged a tier above Velthra: every weapon's damage and armour piece's defence is hers times this, rounded up.
 const FACTOR = 1.04;
 // The round-2 monsters forged above Skyrend.
-const ABOVE = new Set(['quagmaw', 'grimthresh']);
+const ABOVE = new Set(['quagmaw', 'grimthresh', 'cyclopsking', 'magmalord']);
 const skyr = GEAR.filter((g) => g.monster === 'skyrend');
-const forged = skyr.filter((g) => !RARE.includes(g.id));
+const forged = skyr.filter((g) => !g.found);
 const glow = (m) => { let n = 0; for (let i = 0; i < m.data.length; i++) if (m.data[i] & (1 << 25)) n++; return n; };
 
 test('Skyrend and the Stormfledglings drop parts with models', () => {

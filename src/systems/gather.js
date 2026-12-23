@@ -1,8 +1,10 @@
 import { METALS, hatchetPower, pickaxePower } from '../data/metals.js';
 import * as THREE from 'three';
 import { FISH, GOODS, LEVEL_SKILLS, ROCKS, TREES, TREE_RARES, burnChance, burnXp, burntGoodId, chopChance, cookLevel, chopSwingTime, cookTime, fishChance, fishTickTime, isFishGood, lightChance, lightTime, mineChance, mineSwingTime, oreStrikeSucceeds, pickFish, treeByLog } from '../data/gathering.js';
-import { buildCampfire, goodsVoxels, poseFishingCatch } from '../world/gatherModels.js';
-import { meshFrom } from '../entities/humanoid.js';
+import { NEED_SHEARS, SHEEP, fleeceId, shearChance, shearSwingTime } from '../data/weaving.js';
+import { shearStand } from '../world/gatherSite.js';
+import { animateCampfire, campfireFlame } from '../world/campfireFx.js';
+import { buildHunterFire, goodsMesh, poseFishingCatch } from '../world/gatherModels.js';
 import { toonMaterial } from '../engine/materials.js';
 import { WATER_Y, ZONE } from '../world/terrain.js';
 import { INVENTORY_FULL } from './stacks.js';
@@ -12,8 +14,10 @@ import { boostedXp } from '../data/statOverrides.js';
 import { voiceAt } from '../net/hunterSound.js';
 import { clockEvents, sparkDice } from '../engine/sparkDice.js';
 import { worldSeconds } from '../world/worldClock.js';
-import { FishingLine, LIGHT_AT, lineFits, NET_DIP_AT, NET_LIFT_AT, NIBBLE_AT, STRIKE_AT, gatherSound, gotFx, levelUpFx, lineShape, nodeByServerId, playGatherFx, rodTip } from './gatherFx.js';
+import { FishingLine, LIGHT_AT, lineFits, NET_DIP_AT, NET_LIFT_AT, NIBBLE_AT, SNIP_AT, STRIKE_AT, gatherSound, gotFx, levelUpFx, lineShape, nodeByServerId, playGatherFx, rodTip, strokeEvents } from './gatherFx.js';
+import { CATCH_TIME, landsByHand } from './catchHaul.js';
 import { fishingStatus, nextCast, spotLine, staysOnSpot } from './fishFeel.js';
+import { chopStand } from './chopStand.js';
 
 /** The best smithed tool of a kind ('pickaxe' or 'hatchet') the hunter carries: owned and not left in storage. */
 function bestTool(pr, kind, power) {
@@ -39,7 +43,11 @@ export function bestHatchet(pr) {
 export const NEED_PICKAXE = 'You need a pickaxe to mine. Bram the blacksmith in Oakhollow will give you your first one.';
 export const NEED_HATCHET = 'You need a hatchet to chop trees. Bram the blacksmith in Oakhollow will give you your first one.';
 
-const TOOL_HELD = { mine: 'pick', net: 'fishnet', rod: 'fishrod', chop: 'axe', light: 'tinder' };
+const TOOL_HELD = { mine: 'pick', net: 'fishnet', rod: 'fishrod', chop: 'axe', light: 'tinder', shear: 'shears' };
+
+/** A net or pot is held up here for the catch, and a haul waits this long (seconds) for World 1's answer. */
+const NET_HOLD_AT = 0.86;
+const REPLY_HOLD = 3;
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const fmtXp = (n) => (Math.abs(n - Math.round(n)) < 0.05 ? String(Math.round(n)) : n.toFixed(1));
@@ -146,6 +154,14 @@ export class Gathering {
         best = { kind: 'chop', node: n, x: n.x, y: n.y + 2.4, z: n.z };
       }
     }
+    for (const n of w.sheepNodes || []) {
+      if (!n.ready) continue;
+      const d = Math.hypot(n.x - P.x, n.z - P.z);
+      if (d < 3 && d < bd && Math.abs(P.y - n.y) < 2) {
+        bd = d;
+        best = { kind: 'shear', node: n, x: n.x, y: n.y + 1.7, z: n.z };
+      }
+    }
     // Every other tree in the world: the hunter chops it from whichever side they walked up on.
     if (w.worldTrees) {
       for (const n of w.worldTrees.near(P.x, P.z, 5.5)) {
@@ -200,9 +216,18 @@ export class Gathering {
       if (!bestHatchet(pr)) return `${tree.name} tree<small>Needs a hatchet</small>`;
       return `${tree.name} tree<small>${ok ? 'F · chop' : `Needs Woodcutting Lv ${tree.level}`}</small>`;
     }
+    if (t.kind === 'shear') {
+      const sheep = SHEEP[t.node.type];
+      if (!this.hasShears()) return `${sheep.name}<small>Needs shears</small>`;
+      return `${sheep.name}<small>${pr.level('weaving') >= sheep.level ? 'F · shear' : `Needs Weaving Lv ${sheep.level}`}</small>`;
+    }
     if (t.kind === 'fire') return 'Campfire<small>F · cook</small>';
     const line = spotLine(t.node.catches, pr.level('fishing'), (id) => FISH[id], (fish) => this.canUseFishingTool(fish));
     return `${t.node.title}<small>${line.text}</small>`;
+  }
+
+  hasShears() {
+    return this.game.journal?.hasTool?.('shears') === true;
   }
 
   spotLevel(node) {
@@ -255,7 +280,24 @@ export class Gathering {
         g.hud.toast(NEED_HATCHET, 2800);
         return false;
       }
-      spec = { kind: 'chop', node: t.node, tree, go: { x: t.node.standX, z: t.node.standZ }, face: Math.atan2(t.node.x - t.node.standX, t.node.z - t.node.standZ) };
+      const at = new THREE.Vector3();
+      const go = chopStand(t.node, (x, z) => {
+        g.world.resolve(at.set(x, g.player.pos.y, z), 0.36);
+        return Math.hypot(at.x - x, at.z - z) < 0.05 && g.world.canStep(x, z, g.player.pos.y);
+      });
+      spec = { kind: 'chop', node: t.node, tree, go, face: Math.atan2(t.node.x - go.x, t.node.z - go.z) };
+    } else if (t.kind === 'shear') {
+      const sheep = SHEEP[t.node.type];
+      if (pr.level('weaving') < sheep.level) {
+        g.hud.toast(`You need Weaving level ${sheep.level} to shear a ${sheep.name.toLowerCase()}.`, 2200);
+        return false;
+      }
+      if (!this.hasShears()) {
+        g.hud.toast(NEED_SHEARS, 3200);
+        return false;
+      }
+      const go = shearStand(g.world, t.node, p.pos.x, p.pos.z);
+      spec = { kind: 'shear', node: t.node, sheep, go, face: Math.atan2(t.node.x - go.x, t.node.z - go.z) };
     } else {
       const need = this.spotLevel(t.node);
       if (pr.level('fishing') < need) {
@@ -352,6 +394,7 @@ export class Gathering {
       let note = s.ready ? 'Move to stop' : 'Walking over…';
       if (s.kind === 'mine') what = `Mining ${s.node.type}`;
       else if (s.kind === 'chop') what = `Chopping ${s.tree.name.toLowerCase()}`;
+      else if (s.kind === 'shear') what = `Shearing a ${s.sheep.name.toLowerCase()}`;
       else if (s.kind === 'light') what = `Lighting ${GOODS[s.log].name.toLowerCase()}`;
       else if (s.kind === 'cook') {
         what = `Cooking ${s.fish.name.toLowerCase()}`;
@@ -367,6 +410,7 @@ export class Gathering {
           site: s.node.site,
           netU: s.u,
           liftAt: NET_LIFT_AT,
+          spill: s.landed?.spill,
         });
         what = st.what;
         if (s.ready) note = st.note;
@@ -399,10 +443,11 @@ export class Gathering {
         s.prevU = 0;
       } else return;
     }
-    const skill = s.kind === 'mine' ? 'mining' : s.kind === 'chop' ? 'woodcutting' : s.kind === 'light' ? 'firemaking' : s.kind === 'cook' ? 'cooking' : 'fishing';
+    const skill = s.kind === 'mine' ? 'mining' : s.kind === 'chop' ? 'woodcutting' : s.kind === 'shear' ? 'weaving' : s.kind === 'light' ? 'firemaking' : s.kind === 'cook' ? 'cooking' : 'fishing';
     const lvl = g.progress.level(skill);
     if (s.kind === 'mine') this.runMine(s, dt, lvl);
     else if (s.kind === 'chop') this.runChop(s, dt, lvl);
+    else if (s.kind === 'shear') this.runShear(s, dt, lvl);
     else if (s.kind === 'light') this.runLight(s, dt, lvl);
     else if (s.kind === 'net') this.runNet(s, dt, lvl);
     else if (s.kind === 'cook') this.runCook(s, dt, lvl);
@@ -474,6 +519,7 @@ export class Gathering {
   /** The good a session yields: ore, log or the fish on the line. */
   yieldOf(s) {
     if (s?.kind === 'mine') return ROCKS[s.node?.type]?.ore || null;
+    if (s?.kind === 'shear') return SHEEP[s.node?.type] ? fleeceId(s.node.type) : null;
     if (s?.kind === 'chop') return s.tree?.log || TREES[s.node?.type]?.log || null;
     return s?.fish?.id || null;
   }
@@ -492,13 +538,14 @@ export class Gathering {
         // The flourish and the prize flying home come with World 1's 'gathered' word, on every screen at once (onGathered).
         // A rock or a tree is gone. A fishing spot comes back, so the hunter stays and casts again.
         if (this.session === s) {
+          if (staysOnSpot(s.kind) && this.landCatch(s, result.reward_id || catchId, !!result.spilled?.length)) return;
           if (staysOnSpot(s.kind)) this.settleSpot(s);
           else this.cancel();
         }
       }
       else if (result?.miss) {
         if (staysOnSpot(s.kind)) s.slip = 'Nothing takes it';
-        else if (Math.random() < 0.35) g.hud.toast('Your pickaxe did not uncover ore.', 700);
+        else if (Math.random() < 0.35) g.hud.toast(s.kind === 'shear' ? 'The sheep wriggles. The fleece holds on.' : 'Your pickaxe did not uncover ore.', 700);
       } else if (/^Requires .* \(your saved level is \d+\)/.test(result?.message || '') && this.localLevelMeets(n, catchId) && (s.syncTries = (s.syncTries || 0) + 1) <= 2) {
         // The hunter's screen is ahead of the saved account: save now, then the next try is judged on the new level.
         g.hud.toast('Saving your progress to World 1…', 1800);
@@ -546,6 +593,7 @@ export class Gathering {
   localLevelMeets(n, catchId) {
     const fish = FISH[catchId];
     if (fish) return this.game.progress.level('fishing') >= fish.level;
+    if (n.kind === 'shear') return this.game.progress.level('weaving') >= (SHEEP[n.type]?.level || 1);
     const rock = ROCKS[n.type];
     return !!rock && this.game.progress.level('mining') >= rock.level;
   }
@@ -581,7 +629,6 @@ export class Gathering {
     n.respawnT = rock.respawn || ROCKS[n.home]?.respawn || 12;
     n.full.visible = false;
     n.dead.visible = true;
-    g.bagDirty = true;
     this.cancel();
   }
 
@@ -594,8 +641,11 @@ export class Gathering {
     if (s.u >= 1) {
       s.u -= 1;
       s.prevU = 0;
+      // Swings alternate: a cut from one side, then one from the other (chopPose.js).
+      s.swing = ((s.swing || 0) + 1) % 2;
     }
-    this.game.player.gAnim = { name: 'chop', u: s.u };
+    // `dip` carries which side this one comes from, so other screens draw the same swing (hunterAct.js sends it).
+    this.game.player.gAnim = { name: 'chop', u: s.u, dip: s.swing || 0 };
   }
 
   chopStrike(s, lvl) {
@@ -649,7 +699,67 @@ export class Gathering {
     n.full.visible = false;
     n.full.rotation.z = 0;
     n.dead.visible = true;
-    g.bagDirty = true;
+    this.cancel();
+  }
+
+  /* -------------------------------- shearing -------------------------------- */
+  runShear(s, dt, lvl) {
+    const g = this.game;
+    s.prevU = s.u;
+    s.u += dt / shearSwingTime(lvl);
+    for (const at of SNIP_AT) if (s.prevU < at && s.u >= at) this.snip(s, lvl, at === SNIP_AT[SNIP_AT.length - 1]);
+    if (s.u >= 1) {
+      s.u -= 1;
+      s.prevU = 0;
+    }
+    g.player.gAnim = { name: 'shear', u: s.u };
+  }
+
+  /** One close of the shears. The last of each stroke is the one that can bring the fleece away. */
+  snip(s, lvl, last) {
+    const g = this.game;
+    const n = s.node;
+    if (this.session !== s) return;
+    if (!n.ready) {
+      this.cancel();
+      return;
+    }
+    playGatherFx(g, 'shear', g.player, { node: n });
+    gatherSound(g.audio, 'shear');
+    if (!last) return;
+    const mode = this.gatherMode();
+    // World 1 rolls the clip, as it does a pickaxe's.
+    if (mode === 'online') {
+      this.gatherOnline(s);
+      return;
+    }
+    if (mode !== 'local') return;
+    if (Math.random() >= shearChance(s.sheep, lvl)) {
+      if (Math.random() < 0.35) g.hud.toast('The sheep wriggles. The fleece holds on.', 700);
+      return;
+    }
+    this.shorn(s, s.sheep, n);
+  }
+
+  shorn(s, sheep, n) {
+    const g = this.game;
+    const P = g.player.pos;
+    const id = fleeceId(sheep.id);
+    const added = this.bagGood(id, 1, n.x, n.y + 1, n.z);
+    if (added) {
+      if (g.bounties?.onGather(id, 1) && g.hud.panelId === 'quest' && g.hud.journalRefresh) g.hud.journalRefresh();
+      noteLoot('good', id, added);
+      g.hud.toast(`You shear a ${GOODS[id].name.toLowerCase()}.`, 1800);
+      g.hud.floatText(...g.screenOf(P.x, P.y + 3.7, P.z), `+1 ${GOODS[id].name}`, 'gold');
+    }
+    this.train('weaving', sheep.xp, true);
+    g.audio.coin();
+    gatherSound(g.audio, 'bleat');
+    this.showGot('shear', n, g.player, added ? id : null);
+    n.ready = false;
+    n.respawnT = sheep.respawn;
+    n.full.visible = false;
+    n.dead.visible = true;
     this.cancel();
   }
 
@@ -781,7 +891,6 @@ export class Gathering {
     g.mmo?.lightFire?.({ x: fire.x, y: fire.y, z: fire.z, tree: s.tree.id, rot: fire.root.rotation.y });
     g.hud.toast('The fire catches.', 1600);
     gatherSound(g.audio, 'lit');
-    g.bagDirty = true;
     this.stepOffFire(n.x, n.z);
     this.cancel();
   }
@@ -808,16 +917,16 @@ export class Gathering {
    */
   spawnFire(x, y, z, tree, opts = {}) {
     const g = this.game;
-    const built = buildCampfire(tree.id);
+    const built = buildHunterFire(tree.id);
     const logs = this.fireGroup(built.logs);
-    const flame = this.fireGroup(built.flame);
+    const flame = campfireFlame();
     const root = new THREE.Group();
     root.add(logs, flame);
     root.position.set(x, y, z);
     root.rotation.y = Number.isFinite(opts.rot) ? opts.rot : Math.random() * Math.PI * 2;
     g.scene.add(root);
     const light = new THREE.PointLight(0xff7a22, 2.2, 8, 1.8);
-    light.position.set(x, y + 0.9, z);
+    light.position.set(x, y + 0.62, z);
     g.scene.add(light);
     const age = Math.max(0, Number(opts.age) || 0);
     // The flare of the fire catching, unless it was lit well before this hunter saw it.
@@ -829,6 +938,7 @@ export class Gathering {
       mine: !!opts.mine,
       serverId: opts.serverId || null,
     };
+    animateCampfire(fire, worldSeconds());
     this.fires.push(fire);
     return fire;
   }
@@ -840,6 +950,9 @@ export class Gathering {
     if (smoke) g.fx.burst(f.x, f.y + 0.3, f.z, [0x6a6a6a, 0x3a3a3a, 0xffe0b0], 10, 1.6, 0.08, 0.7, 1, 1.2);
     g.scene.remove(f.root);
     g.scene.remove(f.light);
+    // Fuel and wisp geometry belong to this fire. World materials are shared.
+    f.root.traverse((obj) => obj.geometry?.dispose());
+    f.flame.material.dispose();
     this.fires.splice(i, 1);
   }
 
@@ -894,14 +1007,12 @@ export class Gathering {
       f.t += dt;
       f.life -= dt;
       // The flicker and the embers go by World 1's clock and the fire's spot: the same fire burns the same everywhere.
-      const ft = (worldSeconds() % 3600) + f.x * 1.3 + f.z * 0.7;
-      const flick = 0.86 + Math.sin(ft * 17) * 0.08 + Math.sin(ft * 9.3) * 0.06;
-      f.flame.scale.set(1, flick, 1);
-      f.flame.position.y = (flick - 1) * 0.15;
-      f.light.intensity = 1.5 + Math.sin(ft * 13) * 0.45 + Math.sin(ft * 23) * 0.2;
-      if (g.started) {
-        for (const { R } of clockEvents((f.emberEv = f.emberEv || {}), 7, `fire:${Math.round(f.x * 2)}:${Math.round(f.z * 2)}`)) {
-          g.fx.burst(f.x + (R() - 0.5) * 0.3, f.y + 0.7 + R() * 0.4, f.z + (R() - 0.5) * 0.3, [0xfff2a0, 0xff8a22, 0x6a6a6a], 1, 0.7, 0.05, 0.8, -1.2, 1.1);
+      animateCampfire(f, worldSeconds());
+      if (g.started && f.life > 0 && g.fx.puff && Math.hypot(g.player.pos.x - f.x, g.player.pos.z - f.z) < 22) {
+        for (const { R } of clockEvents((f.emberEv ||= {}), 2, `fire:${Math.round(f.x * 2)}:${Math.round(f.z * 2)}`)) {
+          g.fx.puff(f.x + .18 * (R() - .5), f.y + .57, f.z + .18 * (R() - .5),
+            .09 + R() * .09, .46 + R() * .22, .04, 0x82766b, .28, 1.9,
+            { alpha: f.life < 3 ? .29 : .14, grow: 2.8, hot: .2, lift: .38, drag: .45, curl: .19 });
         }
       }
       if (f.life > 0) continue;
@@ -1036,7 +1147,6 @@ export class Gathering {
       this.cookFx(s.fire, made, burnt, g.player);
       g.mmo?.sendGatherFx?.('cook', { id: made, b: burnt ? 1 : 0 });
     } else gatherSound(g.audio, burnt ? 'burnt' : 'cooked');
-    g.bagDirty = true;
     if (g.progress.good(s.raw) < 1 || s.left <= 0) this.cancel(true);
   }
 
@@ -1045,6 +1155,11 @@ export class Gathering {
     const g = this.game;
     const p = g.player;
     const sp = s.node;
+    // The net is lifted clear before the hand goes in for the fish (or it has long been up, if word came late).
+    if (s.phase === 'catch' || (s.got && (s.u >= NET_HOLD_AT || s.u < NET_DIP_AT))) {
+      this.runCatch(s, dt);
+      return;
+    }
     if (s.phase === 'settle') {
       const next = nextCast(s, dt, sp.ready);
       s.phase = next.phase;
@@ -1062,6 +1177,9 @@ export class Gathering {
     const dur = fishTickTime(lvl) * 0.95;
     s.prevU = s.u;
     s.u += dt / dur;
+    // Something is in the net and World 1 has not answered yet: hold it up, dripping, a moment longer.
+    if (s.serverPending && s.u > NET_HOLD_AT && s.prevU <= NET_HOLD_AT && (s.held = (s.held || 0) + dt) < REPLY_HOLD) s.u = Math.min(s.u, NET_HOLD_AT);
+    else if (s.u < NET_LIFT_AT) s.held = 0;
     const wy = sp.y;
     const f = p.facing;
     const tx = p.pos.x + f.x * 1.55;
@@ -1094,9 +1212,65 @@ export class Gathering {
     s.sawDown = s.node?.ready === false;
     s.settleT = 0;
     s.u = 0;
+    s.prevU = 0;
     s.t = 0;
     s.slip = '';
+    // The next bite asks World 1 for its own fish.
+    s.struck = false;
+    s.got = null;
+    s.landed = null;
     this.hideLine();
+  }
+
+  /**
+   * The fish is the hunter's: once the haul in hand has played out, it is lifted from the water by hand and put in
+   * the bag (src/systems/catchHaul.js). Returns false when there is no fish to show.
+   */
+  landCatch(s, fishId, spill = false) {
+    if (!FISH[fishId]) return false;
+    s.got = { id: fishId, spill };
+    // The spot goes down while the fish is still being landed: remember seeing it.
+    s.sawDown = s.node?.ready === false;
+    return true;
+  }
+
+  /** The catch by hand, then on to the next cast. Runs for a rod, a net or a pot alike. */
+  runCatch(s, dt) {
+    const p = this.game.player;
+    const sp = s.node;
+    if (s.phase !== 'catch') {
+      s.phase = 'catch';
+      s.landed = s.got;
+      s.got = null;
+      s.u = 0;
+      s.prevU = 0;
+      s.slip = '';
+      s.struck = false;
+    }
+    if (sp.ready === false) s.sawDown = true;
+    s.u += dt / CATCH_TIME;
+    const prev = p.gAnim;
+    p.gAnim = { name: 'catch', u: Math.min(1, s.u), dip: s.landed.spill ? 1 : 0, fish: s.landed.id, at: [sp.x, sp.y, sp.z] };
+    this.playStrokes(prev, p, sp);
+    if (p.haul?.hooked) this.fline.haul(this.tipWorld(), p.haul.hook);
+    else this.hideLine();
+    if (s.u < 1) return;
+    const sawDown = s.sawDown;
+    const online = s.landed.online !== false;
+    this.settleSpot(s);
+    if (online) {
+      // The time spent landing it counts toward the wait for the spot.
+      s.sawDown = sawDown;
+      s.settleT = CATCH_TIME;
+    } else s.phase = s.kind === 'rod' ? 'cast' : 'work';
+  }
+
+  /** The splashes and sounds between two frames of a haul or a catch, the same ones other screens play. */
+  playStrokes(prev, p, sp) {
+    for (const ev of strokeEvents(prev, p.gAnim)) {
+      // The bite itself is played where it is rolled (runRod).
+      if (ev !== 'bite' && playGatherFx(this.game, ev, p, { at: [sp.x, sp.y, sp.z] })) gatherSound(this.game.audio, ev);
+    }
   }
 
   hideLine() {
@@ -1118,6 +1292,10 @@ export class Gathering {
     const bx = sp.x;
     const bz = sp.z;
     const wy = sp.y;
+    if (s.phase === 'catch' || (s.got && (s.phase !== 'bite' || s.u >= 1))) {
+      this.runCatch(s, dt);
+      return;
+    }
     if (s.phase === 'settle') {
       const next = nextCast(s, dt, sp.ready);
       s.phase = next.phase;
@@ -1160,6 +1338,7 @@ export class Gathering {
         if (s.tool !== tool) { s.tool = tool; p.setHeld(tool); }
         if (Math.random() <= fishChance(s.fish, lvl)) {
           s.phase = 'bite';
+          s.struck = false;
           s.t = 0;
           s.u = 0;
           s.slip = '';
@@ -1176,13 +1355,18 @@ export class Gathering {
     } else if (s.phase === 'bite') {
       s.u += dt / 1.05;
       const u = Math.min(1, s.u);
-      p.gAnim = { name: 'bite', u };
+      const prev = p.gAnim;
+      // The fish pulls against the rod, two or three times a second.
+      p.gAnim = { name: 'bite', u, dip: Math.sin(s.t * 13) * Math.min(1, s.t * 1.6) };
+      this.playStrokes(prev, p, sp);
       this.drawLine(s, bx, bz);
       if (s.u >= 0.45 && !s.struck) {
         s.struck = true;
         this.caught(s, sp, bx, bz);
       }
-      if (s.u >= 1 && s.phase === 'bite') {
+      // Landed, or World 1 has still to answer: keep hold of it rather than let go and be pulled back.
+      const hold = s.got || (s.serverPending && s.t < 1.05 + REPLY_HOLD);
+      if (s.u >= 1 && s.phase === 'bite' && !hold) {
         s.struck = false;
         s.phase = 'cast';
         s.u = 0;
@@ -1233,7 +1417,7 @@ export class Gathering {
     this.train('fishing', fish.xp, true);
     g.audio.coin();
     this.showGot(s.kind, sp, g.player, added ? fish.id : null);
-    g.bagDirty = true;
+    if (this.landCatch(s, fish.id, !added)) s.got.online = false;
   }
 
   /* ------------------------- what every screen nearby sees ------------------------- */
@@ -1243,6 +1427,8 @@ export class Gathering {
    * the node, then the prize (and a rare bonus) flying into them.
    */
   showGot(kind, n, actor, id, bonus = null) {
+    // A fish is landed by hand, splash and all, from the hunter's own stroke (src/systems/catchHaul.js).
+    if ((kind === 'rod' || kind === 'net') && landsByHand(actor)) return;
     const from = gotFx(this.game, kind, n, actor);
     if (!from || !actor?.pos) return;
     const fishy = kind === 'rod' || kind === 'net';
@@ -1271,7 +1457,8 @@ export class Gathering {
     if (!Number.isFinite(x) || !Number.isFinite(z)) return;
     // A world tree's node on the server has no height of its own; this screen's world has.
     const y = Number.isFinite(local?.y) ? local.y : (w?.heightAt?.(x, z) ?? (Number.isFinite(Number(msg.y)) ? Number(msg.y) : 0));
-    const kind = ['mine', 'chop', 'rod', 'net'].includes(msg.kind) ? msg.kind : 'mine';
+    const kind = ['mine', 'chop', 'shear', 'rod', 'net'].includes(msg.kind) ? msg.kind : 'mine';
+    if (kind === 'shear') gatherSound(actor === this.game.player ? this.game.audio : actor.game?.audio, 'bleat');
     this.showGot(kind, { x, y, z, type: local?.type || msg.node_type }, actor, msg.id, msg.bonus || null);
   }
 
@@ -1309,10 +1496,7 @@ export class Gathering {
   /** A prize flying from where it was won into the hunter (`to`: that hunter's position; the local hunter by default). */
   flyGood(id, x0, y0, z0, x1, y1, z1, dur, to = null) {
     const g = this.game;
-    if (!this.models[id]) {
-      const [m, size, ox, oy, oz] = goodsVoxels(id);
-      this.models[id] = meshFrom(m, ox, oy, oz, this.mat, size);
-    }
+    this.models[id] ||= goodsMesh(id, this.mat);
     const mesh = this.models[id].clone();
     const fishish = isFishGood(id);
     mesh.scale.setScalar(fishish ? (id.endsWith('sturgeon') || id.endsWith('tigershark') ? 0.7 : 0.9) : id.endsWith('_logs') ? 0.62 : 0.75);

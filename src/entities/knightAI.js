@@ -1,3 +1,4 @@
+import { kneeLift } from './limbJoints.js';
 import * as THREE from 'three';
 import { clamp } from '../engine/voxel.js';
 import { monsterEvents, monsterJitter } from './monsterDice.js';
@@ -320,8 +321,8 @@ export function animateKnight(m, dt, ctx) {
   const stepR = Math.sin(c + Math.PI) * 0.55 * gait;
   p.legL.rotation.x += (stepL - p.legL.rotation.x) * lk;
   p.legR.rotation.x += (stepR - p.legR.rotation.x) * lk;
-  p.kneeL.rotation.x += (Math.max(0, stepL) * 1.15 - p.kneeL.rotation.x) * lk;
-  p.kneeR.rotation.x += (Math.max(0, stepR) * 1.15 - p.kneeR.rotation.x) * lk;
+  p.kneeL.rotation.x += (kneeLift(c) * 0.8 * gait - p.kneeL.rotation.x) * lk;
+  p.kneeR.rotation.x += (kneeLift(c + Math.PI) * 0.8 * gait - p.kneeR.rotation.x) * lk;
 
   const st = m.state === 'dead' ? 'idle' : m.state;
   const atk = m.atk || 'smash';

@@ -4,14 +4,16 @@
  * Guest hunts stay on the device and never arrive here.
  */
 
-import { BUILT_IN_XP, cleanSkills, skillXpTable } from './statBounds.js';
+import { MONSTERS } from '../../../src/data/catalog.js';
+import { hunterLevel } from '../../../src/data/hunterLevel.js';
+import { SKILL_IDS, BUILT_IN_XP, cleanSkills, skillXpTable } from './statBounds.js';
 
 export const ADMIN_EMAIL = 'monstergateonline@gmail.com';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_LEVEL = 99;
 const DAY = 86_400_000;
-const CAP = 1_000_000_000;
+const CAP = Number.MAX_SAFE_INTEGER;
 
 /** Every class a hunter can swear to, in the order the game lists them (src/data/skills.js CLASS_LIST). */
 export const CLASS_DEFS = {
@@ -22,17 +24,7 @@ export const CLASS_DEFS = {
   rogue: { name: 'Rogue', color: '#a98bff' },
 };
 
-export const SKILL_DEFS = [
-  ['strength', 'Strength'],
-  ['agility', 'Agility'],
-  ['stamina', 'Stamina'],
-  ['mining', 'Mining'],
-  ['smithing', 'Smithing'],
-  ['fishing', 'Fishing'],
-  ['cooking', 'Cooking'],
-  ['woodcutting', 'Woodcutting'],
-  ['firemaking', 'Firemaking'],
-];
+export const SKILL_DEFS = SKILL_IDS.map(id => [id, id[0].toUpperCase() + id.slice(1)]);
 
 /**
  * Each class's three talent paths and the talents in them, as src/data/skills.js has them
@@ -56,34 +48,7 @@ export const PATHS = [
   { classId: 'rogue', id: 'shadow', name: 'Shadow', skills: ['shadowcloak', 'softstep', 'premeditation', 'elusive', 'nightstalker', 'cheatdeath', 'dirtytricks', 'shadowveil', 'shadowdance'] },
 ];
 
-export const CREATURES = {
-  chicken: 'Chicken',
-  slime: 'Gate Slime',
-  voidslime: 'Void Slime',
-  boar: 'Thorn Boar',
-  wraith: 'Gate Wraith',
-  budgedragon: 'Green Budge Dragon',
-  orcscout: 'Orc Scout',
-  orcwarrior: 'Orc Warrior',
-  orcwarlock: 'Orc Warlock',
-  darkelfscout: 'Dark Elf Scout',
-  darkelfrogue: 'Dark Elf Rogue',
-  darkelfmage: 'Dark Elf Mage',
-  darkdwarfwarrior: 'Dark Dwarf Warrior',
-  darkdwarfcannoneer: 'Dark Dwarf Cannoneer',
-  darkdwarfhunter: 'Dark Dwarf Hunter',
-  darksycledragon: 'Darksycle Dragon',
-  snowyeti: 'Ravenous Snow Yeti',
-  demonknight: 'Demon Knight',
-  holyknight: 'Holy Knight',
-  keepwarden: 'Keep Warden',
-  tiger: 'Bengal Tiger',
-  raptor: 'Battle Raptor',
-  pirate: 'Pirate',
-  sandworm: 'Sand Spine Worm',
-  scorpion: 'Desert Scorpion',
-  cursedpirate: 'Cursed Pirate',
-};
+export const CREATURES = Object.fromEntries(MONSTERS.map(({ id, name }) => [id, name]));
 
 export const BANDS = [
   { id: '1', label: '1–9' },
@@ -127,7 +92,7 @@ export function isAdminEmail(email) {
 
 export function creatureName(id) {
   const key = String(id || '').toLowerCase();
-  if (CREATURES[key]) return CREATURES[key];
+  if (Object.hasOwn(CREATURES, key)) return CREATURES[key];
   const spaced = key.replace(/[_-]+/g, ' ');
   return spaced ? spaced.charAt(0).toUpperCase() + spaced.slice(1) : 'Unknown';
 }
@@ -155,19 +120,22 @@ function countOf(value) {
   return Math.min(CAP, Math.floor(n));
 }
 
-function levelForXp(xp, skill) {
+// A save editor keeps the same curves throughout an edit, even if the dashboard refreshes.
+export function ledgerLevels() {
+  const tables = TABLES;
+  return {
+    levelForXp: (xp, skill) => levelForXp(xp, skill, tables),
+    xpForLevel: (level, skill) => (tables[skill] || BUILT_IN_XP)[Math.max(1, Math.min(MAX_LEVEL, level)) - 1],
+  };
+}
+
+function levelForXp(xp, skill, tables = TABLES) {
   const n = Number(xp);
   if (!Number.isFinite(n) || n <= 0) return 1;
-  const table = TABLES[skill] || BUILT_IN_XP;
+  const table = tables[skill] || BUILT_IN_XP;
   let level = 1;
   while (level < MAX_LEVEL && n >= table[level]) level++;
   return level;
-}
-
-function hunterLevel(xp) {
-  let total = 0;
-  for (const [id] of SKILL_DEFS) total += levelForXp(xp?.[id], id);
-  return Math.max(1, total - SKILL_DEFS.length + 1);
 }
 
 function levelBand(level) {
@@ -188,7 +156,7 @@ function goldBucket(gold) {
 }
 
 function classOf(id) {
-  if (CLASS_DEFS[id]) return { id, name: CLASS_DEFS[id].name, color: CLASS_DEFS[id].color };
+  if (Object.hasOwn(CLASS_DEFS, id)) return { id, name: CLASS_DEFS[id].name, color: CLASS_DEFS[id].color };
   return { id: '', name: 'Unsworn', color: '#8ea0b5' };
 }
 
@@ -232,7 +200,7 @@ function slainOf(raw) {
     if (n > 0) out.push({ id: id.toLowerCase(), name: creatureName(id), n });
   }
   out.sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
-  return out.slice(0, 24);
+  return out;
 }
 
 function skillsOf(xp) {
@@ -246,7 +214,13 @@ function stamp(value) {
 }
 
 function realmOf(value) {
-  return value === 'cave' ? 'cave' : 'over';
+  return typeof value === 'string' && /^[\w-]{1,50}$/.test(value) ? value : 'unknown';
+}
+
+export function realmName(id) {
+  if (id === 'cave') return 'Darksycle Den';
+  if (id === 'over') return 'Overworld';
+  return id && id !== 'unknown' ? id.replace(/[_-]/g, ' ') : 'Unrecorded';
 }
 
 function characterFrom(entry, hunt) {
@@ -258,7 +232,7 @@ function characterFrom(entry, hunt) {
   const learned = learnedOf(source.skills?.learned);
   const slain = slainOf(source.kills);
   const skills = skillsOf(source.xp);
-  const level = hunterLevel(source.xp);
+  const level = hunterLevel(id => levelForXp(source.xp?.[id], id));
   const rank = Math.max(0, Math.min(6, source.hunter?.rank | 0));
   const quest = String(source.hunter?.quest?.text || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 80);
   return {
@@ -291,7 +265,7 @@ function rosterFrom(progress) {
   }
   const roster = progress.roster;
   if (roster && Array.isArray(roster.chars)) {
-    for (const entry of roster.chars.slice(0, 8)) {
+    for (const entry of roster.chars) {
       const character = characterFrom(entry, entry?.hunt);
       if (character && !characters.some((row) => row.id === character.id)) characters.push(character);
     }
@@ -300,7 +274,6 @@ function rosterFrom(progress) {
         const name = cleanName(entry?.name, '');
         if (!name) continue;
         retired.push({ name, deletedAt: stamp(entry?.deletedAt) });
-        if (retired.length >= 20) break;
       }
     }
     return { characters, retired };
@@ -452,10 +425,9 @@ export function derive(players, now = Date.now()) {
   const creatures = [...creatureMap.values()]
     .map((row) => ({ id: row.id, name: row.name, kills: row.kills, hunters: row.seen.size }))
     .sort((a, b) => b.kills - a.kills || a.name.localeCompare(b.name));
-  const realms = [
-    { id: 'over', name: 'Overworld', n: characters.filter((character) => character.realm !== 'cave').length },
-    { id: 'cave', name: 'Darksycle Den', n: characters.filter((character) => character.realm === 'cave').length },
-  ];
+  const realmCounts = new Map();
+  for (const { realm } of characters) realmCounts.set(realm, (realmCounts.get(realm) || 0) + 1);
+  const realms = [...realmCounts].map(([id, n]) => ({ id, name: realmName(id), n }));
   const golds = list.map((player) => player.gold);
   const buckets = GOLD_BUCKETS.map((bucket) => ({
     ...bucket,
@@ -494,7 +466,7 @@ export function derive(players, now = Date.now()) {
       day,
       label: String(date.getUTCDate()),
       month: MONTHS[date.getUTCMonth()],
-      active: list.filter((player) => player.updatedAt && dayKey(player.updatedAt) === day).length,
+      active: list.filter((player) => player.updatedAt && player.updatedAt <= now && dayKey(player.updatedAt) === day).length,
       joined: list.filter((player) => player.createdAt && dayKey(player.createdAt) === day).length,
     });
   }
@@ -510,9 +482,9 @@ export function derive(players, now = Date.now()) {
     mean: list.length ? Math.round(gold / list.length) : 0,
     median: median(golds),
     active: {
-      h24: list.filter((player) => player.updatedAt >= now - DAY).length,
-      d7: list.filter((player) => player.updatedAt >= now - 7 * DAY).length,
-      d30: list.filter((player) => player.updatedAt >= now - 30 * DAY).length,
+      h24: list.filter((player) => player.updatedAt > 0 && player.updatedAt <= now && player.updatedAt >= now - DAY).length,
+      d7: list.filter((player) => player.updatedAt > 0 && player.updatedAt <= now && player.updatedAt >= now - 7 * DAY).length,
+      d30: list.filter((player) => player.updatedAt > 0 && player.updatedAt <= now && player.updatedAt >= now - 30 * DAY).length,
     },
     classes: classRows,
     levels,
@@ -544,17 +516,18 @@ export function filterPlayers(players, query = {}) {
   const realm = query.realm || '';
   const bucket = query.bucket || '';
   return (players || []).filter((player) => {
-    if (windowMs && player.updatedAt < now - windowMs) return false;
-    if (classId === 'unsworn') {
-      if (player.roster.length && player.roster.every((character) => character.classId)) return false;
-    } else if (classId && !player.roster.some((character) => character.classId === classId)) return false;
-    if (creature && !player.creatureIds.includes(creature)) return false;
-    if (band && !player.roster.some((character) => character.band === band)) return false;
-    if (pathId && !player.roster.some((character) => character.pathId === pathId)) return false;
-    if (realm && !player.roster.some((character) => character.realm === realm)) return false;
+    if (windowMs && (!player.updatedAt || player.updatedAt > now || player.updatedAt < now - windowMs)) return false;
+    // One character must satisfy every character filter. Amounts remain account totals.
+    if ((classId || creature || band || pathId || realm) && !player.roster.some(character =>
+      (!classId || (character.classId || 'unsworn') === classId) &&
+      (!creature || character.slain.some(row => row.id === creature)) &&
+      (!band || character.band === band) &&
+      (!pathId || character.pathId === pathId) &&
+      (!realm || character.realm === realm)
+    )) return false;
     if (bucket && goldBucket(player.gold) !== bucket) return false;
     if (!q) return true;
-    const hay = [player.name, player.email, player.address, player.sub, ...player.roster.map((character) => character.name)]
+    const hay = [player.name, player.email, player.address, player.walletAddress, player.userId, player.sub, ...player.roster.map((character) => character.name)]
       .join('\n')
       .toLowerCase();
     return hay.includes(q);
@@ -602,6 +575,6 @@ export function present(ledger, ui = {}) {
     players: filtered,
     total: players.length,
     staff: Array.isArray(ledger?.staff) ? ledger.staff : [],
-    selected: players.find((player) => player.id === ui.selected) || null,
+    selected: filtered.find((player) => player.id === ui.selected) || null,
   };
 }

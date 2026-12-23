@@ -1,3 +1,4 @@
+import { waterSky } from './waterDetail.js';
 import * as THREE from 'three';
 import { GeometryBatch, clamp, smoothstep, lerp } from '../engine/voxel.js';
 import { cloudShadowUniforms } from '../engine/materials.js';
@@ -211,6 +212,20 @@ export class Sky {
       this.fog.far = 72;
       this.sun.intensity *= 0.22;
       this.hemi.intensity *= 0.5;
+      // A den may ask for its own light this frame (set by its update, used once): see MOOD in quagmawDen.js.
+      const mood = this.denMood;
+      this.denMood = null;
+      if (mood) {
+        this.fog.color.setHex(mood.fog);
+        this.scene.background.setHex(mood.bg);
+        this.fog.near = mood.near;
+        this.fog.far = mood.far;
+        this.hemi.color.setHex(mood.sky);
+        this.hemi.groundColor.setHex(mood.ground);
+        this.hemi.intensity = mood.hemi;
+        this.sun.color.setHex(mood.sun);
+        this.sun.intensity = mood.sunI;
+      }
       this.skyMesh.visible = false;
       this.clouds.visible = false;
       cloudShadowUniforms.uCloudAmt.value = 0;
@@ -235,6 +250,9 @@ export class Sky {
       u.uTop.value.lerp(EMBER_TOP, ember * 0.8);
       u.uHor.value.lerp(EMBER_HOR, ember * 0.7);
     }
+    waterSky.uWaterSun.value.copy(lightDir);
+    waterSky.uWaterNight.value = night;
+    waterSky.uWaterHorizon.value.copy(u.uHor.value);
     u.uSun.value.copy(sunDir);
     u.uMoon.value.copy(moonDir);
     u.uSunCol.value.copy(s.sun);

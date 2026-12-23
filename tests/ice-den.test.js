@@ -133,7 +133,7 @@ test('the King wears a frozen crown and carries a giant frozen axe, and drops it
   const king = src('../src/entities/yetiKing.js');
   assert.match(king, /headG\.add\(crown\)/);
   assert.match(king, /buildWeaponVoxels\('yetikingaxe'\)/);
-  assert.match(king, /parts\.elbowR\.add\(grip\)/);
+  assert.match(king, /parts\.wristR\.add\(grip\)/);
   const built = buildYetiKing();
   assert.ok(built.parts.crown && built.parts.axe, 'crown on his head and axe in his fist');
   for (const k of ['body', 'head', 'jaw', 'cloth', 'armL', 'armR', 'elbowL', 'elbowR', 'legL', 'legR', 'kneeL', 'kneeR']) assert.ok(built.parts[k], `Snow Yeti part ${k}`);
@@ -180,7 +180,7 @@ test('the World 1 database migration only adds the Yeti King axe to the gear rew
   assert.ok(fn(before).includes(list));
   assert.equal(fn(after), fn(before).replace(list, next), 'nothing else in grant_world_reward changes');
   // Every gear drop World 1 can roll is on the newest list (later migrations only ever add to it).
-  const newest = src('../supabase/migrations/20261219145836_world_reward_orc_warband_gear.sql');
+  const newest = src('../supabase/migrations/20261222145749_world_reward_court_delve_gear.sql');
   const fnAny = (s) => s.slice(s.search(/create or replace function public\.grant_world_reward\(/i));
   for (const drops of Object.values(GEAR_DROPS)) for (const d of drops) assert.ok(fnAny(newest).includes(`'${d.id}'`), `${d.id} can be granted`);
 });

@@ -309,6 +309,67 @@ export function trailGreatsword(model, gripZ, tipZ, profile, hipHeight, sway, we
   else solveArm(armL, elbowL, offhand, TRAIL_GRIP.sub(armL.position), supportWeight, -1);
 }
 
+const AXE_BASIS = new THREE.Matrix4();
+const AXE_SIDE = new THREE.Vector3();
+const AXE_HAFT = new THREE.Vector3();
+const AXE_EDGE = new THREE.Vector3();
+const AXE_FIST = new THREE.Vector3();
+const AXE_LOW = new THREE.Vector3();
+const AXE_TURN = new THREE.Quaternion();
+/** Where the lower fist holds the haft, just above its foot, and the least room between the two fists. */
+const AXE_FOOT_GRIP = 0.04;
+const AXE_FISTS_APART = 0.15;
+
+/**
+ * Work a felling axe with both hands: the haft laid along `pose.haft` with the cutting edge toward `pose.edge` and the
+ * upper fist at `pose.fist` (chopPose.js; all in the frame of `body`, the hunter's pivot). The lower fist stays at the
+ * foot of the haft while the upper slides along it (`pose.grip`). `weight` eases the whole in from the keyed pose.
+ */
+export function workAxe(model, body, pose, foot, weight) {
+  if (weight < 0.005) return;
+  const { armR, elbowR, hand, armL, elbowL, offhand, upper, heldSlot, torsoBounds } = model;
+  const wristR = hand.parent;
+  // The hatchet is modelled with its haft along +Z and its cutting edge toward +Y.
+  AXE_HAFT.fromArray(pose.haft);
+  AXE_EDGE.fromArray(pose.edge);
+  AXE_SIDE.crossVectors(AXE_EDGE, AXE_HAFT);
+  AXE_TURN.setFromRotationMatrix(AXE_BASIS.makeBasis(AXE_SIDE, AXE_EDGE, AXE_HAFT));
+  // Into the torso's frame.
+  SHAFT_ROT.copy(upper.getWorldQuaternion(TRAIL_SLOT).invert()).multiply(body.getWorldQuaternion(BODY_ROT)).multiply(AXE_TURN);
+  AXE_HAFT.set(0, 0, 1).applyQuaternion(SHAFT_ROT);
+  upper.worldToLocal(body.localToWorld(AXE_FIST.fromArray(pose.fist)));
+  const apart = Math.max(AXE_FISTS_APART, pose.grip - foot - AXE_FOOT_GRIP);
+  // Both arms have to reach: the axe comes in as far as the shorter reach asks.
+  for (let pass = 0; pass < 3; pass++) {
+    limitReach(AXE_FIST, armR.position, (Math.abs(elbowR.position.y) + armGripOffset(hand).length()) * 0.97);
+    AXE_LOW.copy(AXE_FIST).addScaledVector(AXE_HAFT, -apart);
+    limitReach(AXE_LOW, armL.position, (Math.abs(elbowL.position.y) + armGripOffset(offhand).length()) * 0.97);
+    AXE_FIST.copy(AXE_LOW).addScaledVector(AXE_HAFT, apart);
+    // ...but never into the chest.
+    if (Math.abs(AXE_FIST.x) < torsoBounds.max.x + 0.04 && AXE_FIST.y < torsoBounds.max.y + 0.04) AXE_FIST.z = Math.max(AXE_FIST.z, torsoBounds.max.z + 0.05);
+  }
+
+  TRAIL_ARM.copy(armR.quaternion);
+  TRAIL_WRIST.copy(wristR.quaternion);
+  TRAIL_SLOT.copy(heldSlot.quaternion);
+  const elbowFrom = elbowR.rotation.x;
+  seatFist(upper, armR, elbowR, hand, AXE_FIST, AXE_HAFT, 1);
+  mountWeaponRotation(upper, hand, heldSlot);
+  if (weight < 0.995) {
+    armR.quaternion.copy(TRAIL_ARM.slerp(armR.quaternion, weight));
+    wristR.quaternion.copy(TRAIL_WRIST.slerp(wristR.quaternion, weight));
+    elbowR.rotation.x = lerp(elbowFrom, elbowR.rotation.x, weight);
+    heldSlot.quaternion.copy(TRAIL_SLOT.slerp(heldSlot.quaternion, weight));
+  }
+  if (heldSlot.children[0]) heldSlot.children[0].position.z = -(foot + AXE_FOOT_GRIP + apart) * weight;
+  // The lower fist follows the haft wherever the other has it.
+  heldSlot.updateWorldMatrix(true, false);
+  upper.worldToLocal(heldSlot.localToWorld(AXE_LOW.set(0, 0, -apart)));
+  AXE_HAFT.set(0, 0, 1).applyQuaternion(heldSlot.getWorldQuaternion(TRAIL_SLOT)).applyQuaternion(upper.getWorldQuaternion(BODY_ROT).invert());
+  if (weight > 0.99) seatFist(upper, armL, elbowL, offhand, AXE_LOW, AXE_HAFT, -1);
+  else solveArm(armL, elbowL, offhand, AXE_LOW.sub(armL.position), weight, -1);
+}
+
 const CARRY_SHAFT = new THREE.Vector3();
 const CARRY_BLADE = new THREE.Vector3();
 const CARRY_SIDE = new THREE.Vector3();
@@ -403,10 +464,17 @@ export function carryBow(model, dip, swing, weight) {
 
 /** Where the fist closes on a carried two-handed axe's haft, as a share of the haft's length from its foot. */
 export const AXE_CARRY_GRIP = 0.45;
+/** The same for a two-handed hammer: the middle of the bare handle, whose long head takes more of the length. */
+export const HAMMER_CARRY_GRIP = 0.4;
+
+/** How far to slide a two-handed axe or hammer (haftCarry's `kind`) back through the fist to carry it. */
+export function haftSlide(kind, foot, tip) {
+  return -(foot + (tip - foot) * (kind === 'hammer' ? HAMMER_CARRY_GRIP : AXE_CARRY_GRIP));
+}
 
 /**
- * Carry a two-handed axe in the weapon hand alone, as the scythe is carried: the arm low at the weapon-hand
- * side, the fist about halfway down the haft (the player slides the axe through the hand, AXE_CARRY_GRIP),
+ * Carry a two-handed axe or hammer in the weapon hand alone, as the scythe is carried: the arm low at the weapon-hand
+ * side, the fist about halfway down the haft (the player slides it through the hand, haftSlide),
  * the haft running forward and a little down past the hip with the head in front, and the blade standing
  * upright (`roll` turns a head that spreads along the model's X instead of its Y onto its edge). The other hand is free; it joins the haft for a swing.
  * `weight` eases the carry in from the keyed pose after a draw or a swing.

@@ -20,7 +20,7 @@ export const RES = DETAIL;
 
 /** Meshes a painted part with its pivot at the origin. Geometry is shared by every clone. */
 function meshOf(part) {
-  const g = greedyMesh(part.M, part.ox, part.oy, part.oz, templ, S / RES);
+  const g = greedyMesh(part.M, part.ox, part.oy, part.oz, templ, S / (part.res || RES), part.flat);
   g.traverse((o) => {
     if (o.isMesh) o.userData.sharedGeo = true;
   });
@@ -68,6 +68,33 @@ function limbPieces(key, make, joint) {
 }
 
 /**
+ * How a fighter on this rig holds a weapon between blows: shoulder, elbow, and the weapon's own pitch (0 level, down
+ * positive), from which the wrist follows. The point is up and forward, never at the floor.
+ */
+export const GUARD = { rx: -0.25, rz: 0.04, re: -0.95, rb: -0.7 };
+/** A weapon too heavy for that rests on the shoulder. */
+export const SHOULDERED = { rx: -0.55, rz: 0.22, re: -1.5, rb: -2.25 };
+/** A staff stands upright, held `parts.staff` voxels up its shaft. */
+export const STAFF_PITCH = -1.5;
+
+/** A crossbow is carried level before the body in the left hand. */
+export const LEVELLED = { lx: -0.4, lz: 0.02, le: -1.05 };
+
+/** The pose a model stands in before anything moves it: the codex, the landing page. */
+function standReady(parts) {
+  const g = parts.shouldered ? SHOULDERED : GUARD;
+  const rb = parts.staff ? STAFF_PITCH : g.rb;
+  parts.armR.rotation.set(g.rx, 0, g.rz);
+  parts.elbowR.rotation.x = g.re;
+  parts.handR.rotation.x = rb - g.rx - g.re;
+  if (parts.staff) parts.sword.position.z = -parts.staff * S;
+  if (parts.levelled) {
+    parts.armL.rotation.set(LEVELLED.lx, 0, -LEVELLED.lz);
+    parts.elbowL.rotation.x = LEVELLED.le;
+  }
+}
+
+/**
  * `variant` dresses the same rig differently: `tag` keys its meshes, `pal` lays its tones over the pirate's own, and
  * `extras(parts, piece)` may hang more pieces on the rig (the Pirate King's beard, plume, cape and blunderbuss).
  */
@@ -90,11 +117,11 @@ function rig(undead, variant) {
 
   const upper = new THREE.Group();
   hip.add(upper);
-  upper.add(piece('torso' + tag, () => paintTorso(undead)));
+  upper.add(piece('torso' + tag, variant?.torso ?? (() => paintTorso(undead))));
 
   const head = new THREE.Group();
   head.position.set(0, 26.6 * S, 0.2 * S);
-  head.add(piece('head' + tag, () => paintHead(undead)));
+  head.add(piece('head' + tag, variant?.head ?? (() => paintHead(undead))));
   upper.add(head);
 
   let jaw = null;
@@ -143,13 +170,13 @@ function rig(undead, variant) {
   const [armL, armR] = arms;
 
   const sword = new THREE.Group();
-  sword.add(piece('sword' + tag, () => paintSword(undead)));
+  if (variant?.sword !== null) sword.add(piece('sword' + tag, variant?.sword ?? (() => paintSword(undead))));
   sword.rotation.x = Math.PI / 2;
   armR.hand.add(sword);
 
   const legs = [];
   for (const side of [-1, 1]) {
-    const { upper: lu, lower: ll } = limbPieces(`leg${tag}${side}`, () => paintLeg(undead, side > 0 ? 1 : 0), LEG.knee);
+    const { upper: lu, lower: ll } = limbPieces(`leg${tag}${side}`, variant?.leg ?? (() => paintLeg(undead, side > 0 ? 1 : 0)), LEG.knee);
     const thigh = new THREE.Group();
     thigh.position.set(side * LEG_X * S, 0, 0);
     const knee = new THREE.Group();
@@ -165,7 +192,7 @@ function rig(undead, variant) {
   for (const side of [-1, 1]) {
     const g = new THREE.Group();
     g.position.set(0, 1 * S, 0);
-    g.add(piece(`cloth${tag}${side}`, () => paintCloth(undead, side)));
+    g.add(piece(`cloth${tag}${side}`, () => variant?.cloth ? variant.cloth(side) : paintCloth(undead, side)));
     hip.add(g);
     cloths.push(g);
   }
@@ -193,6 +220,7 @@ function rig(undead, variant) {
     clothR: cloths[1],
   };
   variant?.extras?.(parts, (key, make) => piece(key + tag, make));
+  if (parts.sword.visible || parts.levelled) standReady(parts);
 
   root.traverse((o) => {
     if (o.isMesh && o.material === templ) o.material = mat;

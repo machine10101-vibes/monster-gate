@@ -1,0 +1,97 @@
+{
+ "serverMonsters": 24,
+ "steps": [
+  {
+   "name": "first hall",
+   "types": [
+    "cinderthrall",
+    "cinderthrall",
+    "cinderthrall",
+    "embercaster",
+    "embercaster",
+    "cinderthrall",
+    "cinderthrall"
+   ],
+   "onEach": [
+    15,
+    15
+   ],
+   "apart": 0,
+   "localOnly": []
+  },
+  {
+   "name": "embercaster fights",
+   "ann": [
+    "windP",
+    "strikeP",
+    "recover",
+    "chase"
+   ],
+   "bea": [
+    "windP",
+    "strikeP",
+    "recover",
+    "chase"
+   ],
+   "hits": 7,
+   "shots": [
+    7,
+    7
+   ]
+  },
+  {
+   "name": "boss hall",
+   "types": [
+    "magmalord"
+   ],
+   "onEach": [
+    24,
+    24
+   ],
+   "apart": 0,
+   "localOnly": []
+  },
+  {
+   "name": "magmalord fights",
+   "ann": [
+    "lavasweepwind",
+    "lavasweep",
+    "recover",
+    "chase",
+    "eruptionwind",
+    "eruption",
+    "maulfallwind",
+    "maulfall"
+   ],
+   "bea": [
+    "lavasweepwind",
+    "lavasweep",
+    "recover",
+    "chase",
+    "eruptionwind",
+    "eruption",
+    "maulfallwind",
+    "maulfall"
+   ],
+   "hits": 15,
+   "shots": [
+    0,
+    0
+   ]
+  },
+  {
+   "name": "boss attacks on both screens",
+   "same": [
+    "lavasweepwind",
+    "lavasweep",
+    "recover",
+    "chase",
+    "eruptionwind",
+    "eruption",
+    "maulfallwind",
+    "maulfall"
+   ]
+  }
+ ],
+ "problems": []
+}

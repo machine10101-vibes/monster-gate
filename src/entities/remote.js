@@ -8,6 +8,7 @@ import { tickWorkFx } from '../systems/craftWork.js';
 import { dropRemoteFx, playRemoteSwingFx, remoteWeapon, tickRemoteFx } from '../net/remoteFx.js';
 import { dropRemoteGather, tickRemoteGather } from '../systems/gatherFx.js';
 import { dropBury } from '../systems/buryFx.js';
+import { dropCatch } from '../systems/catchHaul.js';
 import { WATER_Y } from '../world/terrain.js';
 import { cleanWornEnchants, wornEnchantDefs } from '../net/hunterFx.js';
 import { hunterVoice } from '../net/hunterSound.js';
@@ -423,6 +424,8 @@ export class RemoteHunter {
         b.game.audio.portal();
       },
     });
+    // A swing told for a figure that counts as fallen never started: there is no weapon to pose with.
+    if (b.state === 'attack' && !b.attackItem) b.state = 'idle';
     // The roll's rush of air (Player.tryRoll) and the cry of a fall (Game.onPlayerDeath), as their screen plays them.
     if (b.state !== was && this.clock > 0.5) {
       if (b.state === 'roll') b.game.audio.evade();
@@ -463,6 +466,7 @@ export class RemoteHunter {
     dropRemoteFx(this);
     dropRemoteGather(this);
     dropBury(this.body);
+    dropCatch(this.body);
     const b = this.body;
     // Their horse's geometry is shared by every horse of its kind: only the horse itself is let go.
     b.setMount(null, true);

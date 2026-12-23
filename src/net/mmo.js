@@ -1094,7 +1094,7 @@ export class MmoClient {
     const nodes = this.entities?.nodes || [];
     const world = this.game?.world;
     if (!nodes.length || !world) return;
-    for (const local of [...(world.rockNodes || []), ...(world.treeNodes || []), ...(world.fishSpots || [])]) {
+    for (const local of [...(world.rockNodes || []), ...(world.treeNodes || []), ...(world.fishSpots || []), ...(world.sheepNodes || [])]) {
       // An ore rock matches by its own ore (`home`): while it is a silver or gold deposit its `type` is not its own.
       const kindOf = (n) => n.home || n.type;
       const remote = nodes.find((entry) => entry.id === local.serverId)
@@ -1392,10 +1392,18 @@ export class MmoClient {
   attackMonster(monsterId, combo = 0, hit = null) {
     if (!this.ws || this.ws.readyState !== 1 || !monsterId) return false;
     this.view?.emitMove?.();
-    const melee = !hit || hit.kind === 'melee';
-    const attack_id = melee && this.game?.player?.attackItem?.kind === 'melee' ? this.game.player.attackId : undefined;
+    // The swing's number goes with its own contact alone; a skill, or a blow struck back, has none.
+    const p = this.game?.player;
+    const attack_id = (hit ? hit.kind === 'melee' && p?.swingContact : p?.attackItem?.kind === 'melee' && p.attackId) || undefined;
     const extra = hit ? { damage: hit.damage, kind: hit.kind, crit: hit.crit === true } : {};
     this.ws.send(encode('attack', { monster_id: String(monsterId), combo, attack_id, ...extra }));
+    return true;
+  }
+
+  /** Tell the server an arrow was shot at a shared monster: it may be found again on the body (server/combat-loot.js). */
+  sendArrowShot(monsterId, arrow) {
+    if (!this.ws || this.ws.readyState !== 1 || this.you?.guest !== false || !monsterId) return false;
+    this.ws.send(encode('arrow_shot', { monster_id: String(monsterId), arrow: String(arrow) }));
     return true;
   }
 
@@ -1630,6 +1638,12 @@ export class MmoClient {
       spirit_ratio: pose.spirit_ratio,
     }));
     return true;
+  }
+
+  /** The hunter is suddenly somewhere else (a Rogue's step): tell World 1 now, not at the next walk pose. */
+  sendStep() {
+    this.lastMoveAt = 0;
+    this.view?.emitMove?.();
   }
 
   sendChat(msg) {

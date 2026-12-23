@@ -190,7 +190,7 @@ function painter(P, kind) {
    */
   const scale = (u, v, seed, bias = 0, size = 4) => {
     // Diamond scales: cells on the two diagonals, so the seams cross the limb instead of ringing it.
-    const sz = size * 1.5;
+    const sz = size * (lava ? 1.5 : 1.8);
     const a = u + v;
     const b = u - v;
     const ca = Math.floor(a / sz);
@@ -228,10 +228,14 @@ function painter(P, kind) {
     return Math.abs(x) > w * 0.62 ? P.bellyDark : P.belly;
   };
 
-  const hornCol = (t, k) => {
+  const hornCol = (t) => {
     if (lava && t > 0.86) return lit(P.ember);
     if (t > 0.88) return P.claw;
-    if (giant && hash3(k, Math.floor(t * 9), 3, 44) > 0.86) return MOSS[1];
+    if (!lava) {
+      const ring = Math.floor(t * 12);
+      if (ring === 2 || ring === 6) return 0xffbe51;
+      return mix(P.hornDark, P.horn, Math.min(1, ring / 9));
+    }
     return Math.floor(t * 9) % 2 ? P.horn : P.hornDark;
   };
 
@@ -366,6 +370,18 @@ function buildParts(P, kind) {
       hornPath(H, [s * 9, 8, 1], [s * 16, 11, -5], [s * 18, 17, -19], 2.6, 0.6, (t) => K.hornCol(t, s + 5));
       for (let i = 0; i < 3; i++) hornPath(H, [s * 9.5, 2 - i * 2, 3], [s * 13, 1 - i * 2.5, -1], [s * (15 + i), -1 - i * 3, -7 - i], 1.7, 0.5, (t) => K.hornCol(t, i + 8));
     }
+    if (!lava) {
+      // Forks grow out of the brow horns only on the elder.
+      if (giant) {
+        hornPath(H, [s * 9, 21, -2], [s * 12, 30, 1], [s * 10, 37, -4], 2.5, 0.6, K.hornCol);
+        hornPath(H, [s * 12, 28, -11], [s * 18, 30, -13], [s * 20, 34, -19], 1.9, 0.6, K.hornCol);
+      }
+      // Swept cheek guards below the eyes, with a shorter inner spur.
+      for (let i = 0; i < 2; i++) {
+        hornPath(H, [s * 10, 5 - i * 3, 10], [s * 15, 4 - i * 4, 7],
+          [s * (giant ? 20 : 17), 8 - i * 6, -2 + i], 2.1, 0.5, K.hornCol);
+      }
+    }
     // Ear frill: a fan of four horn rays behind the cheek with membrane between them.
     const O = [s * 10, 6.5, 1];
     const R = giant ? 15 : 12.5;
@@ -390,6 +406,17 @@ function buildParts(P, kind) {
     const top = H.surf(1, 1, 0, z);
     if (top == null) continue;
     for (let dy = 1; dy <= h; dy++) for (let dz = 0; dz < Math.max(1, 3 - dy + 1); dz++) for (const x of [-1, 0]) H.set(x, top + dy, z - dz - Math.round(dy * 0.5), K.hornCol(dy / h, z));
+  }
+  // Raised chevrons follow the bridge of the muzzle down from the brow.
+  if (!lava) {
+    for (let z = 15; z <= 30; z++) for (let x = -5; x < 5; x++) {
+      const w = Math.abs(x + 0.5);
+      const y = H.surf(1, 1, x, z);
+      if (y == null || w > 5 - (z - 15) / 5) continue;
+      const lip = (z + Math.floor(w)) % 5 === 0;
+      H.set(x, y + 1, lip ? P.hornDark : P.scaleLo);
+      if (lip || w < 2) H.set(x, y + 2, lip ? 0xffc758 : P.scaleHi);
+    }
   }
   // The egg tooth.
   for (let k = 0; k < 2; k++) for (const x of [-1, 0]) H.set(x, 6 + k, 35 - k, k ? P.claw : P.horn);
@@ -518,6 +545,13 @@ function buildParts(P, kind) {
         if (streak < 0.14) c = lava || giant ? (hash3(x, 0, z, 9) > 0.45 ? lit(P.vein) : shade(P.membrane, 0.7)) : shade(P.membrane, 0.74);
         else if ((Math.round(Math.hypot(px - Wr[0], pz - Wr[1])) % 6) === 0) c = shade(c, 0.9);
         if (e < 1.3) c = P.membraneHi;
+        if (!lava) {
+          // Eye spots between the wing fingers and a band following the scallops.
+          const d = Math.min(Math.hypot(px - 33, pz + 6), Math.hypot(px - 29, pz + 14),
+            Math.hypot(px - 18, pz + 12) * 0.78);
+          if (e < 3) c = e < 1.5 ? 0xffce67 : K.dark;
+          if (d < 4) c = d > 3 ? K.dark : d > 2 ? 0xffda73 : d > 1 ? P.scaleLo : lit(P.vein);
+        }
         W.set(x, 0, z, c);
       }
     const bone = (a, b, r0, r1, col) => {
@@ -587,7 +621,14 @@ function buildParts(P, kind) {
 
 /* ------------------------------ assembly ------------------------------ */
 
-const PALETTES = { green: BUDGE, lava: LAVA_BUDGE, giant: GIANT_BUDGE };
+// Keep the dragon finishes local so crafted equipment retains its own palette.
+const PALETTES = {
+  green: { ...BUDGE, scaleLo: 0x10503e, scale: 0x179762, scaleHi: 0x77dda3, belly: 0xffda84,
+    hornDark: 0x935021, membrane: 0x103658, membraneHi: 0x2be2c8, vein: 0x9fffea },
+  lava: LAVA_BUDGE,
+  giant: { ...GIANT_BUDGE, scaleLo: 0x092e30, scale: 0x116047, scaleHi: 0x71ba55, belly: 0xffbf5d,
+    hornDark: 0x763813, membrane: 0x752337, membraneHi: 0xff9327, vein: 0xafff63 },
+};
 const KINDS = {};
 
 /** Geometry of one kind of Budge Dragon, built on first use. `tris` is the triangle count of one dragon. */

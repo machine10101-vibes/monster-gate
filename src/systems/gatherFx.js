@@ -6,15 +6,22 @@
 // rolls or saves anything. Sounds and camera shake stay with the hunter's own screen (gather.js).
 import * as THREE from 'three';
 import { ROCKS, TREES } from '../data/gathering.js';
+import { SHEEP } from '../data/weaving.js';
 import { sparkDice } from '../engine/sparkDice.js';
+import { CATCH_AT, ROD_TOOLS } from './catchHaul.js';
 
 /** The moment of a stroke when the tool lands, as a share of the stroke. */
 export const STRIKE_AT = 0.56;
+/** The shears close twice in a stroke (skillPoses.js shearPose). */
+export const SNIP_AT = [0.34, 0.68];
 export const LIGHT_AT = 0.62;
 export const NET_DIP_AT = 0.42;
 export const NET_LIFT_AT = 0.72;
 export const NIBBLE_AT = 0.55;
+/** While a hooked fish pulls, it breaks the water at these moments of the haul. */
+export const THRASH_AT = [0.4, 0.72];
 
+const REEL_TOOLS = new Set(['large_reel', 'ocean_reel']);
 const SPLASH = [0xbfeaff, 0xffffff];
 
 /* ------------------------------- the fishing line ------------------------------- */
@@ -22,7 +29,10 @@ const SPLASH = [0xbfeaff, 0xffffff];
 /** Where the line leaves the rod: the tip of whatever the hunter holds, in the world. */
 export function rodTip(player, out = new THREE.Vector3()) {
   player.obj.updateMatrixWorld(true);
-  out.set(0, 0.08, 1.96);
+  if (REEL_TOOLS.has(player.heldKind) && player.heldTipZ) {
+    // The reels are thick poles: the line leaves the end on the side facing the water, not from inside the wood.
+    out.set(0, -0.06, player.heldTipZ + 0.01);
+  } else out.set(0, 0.08, 1.96);
   player.model.heldSlot.localToWorld(out);
   return out;
 }
@@ -32,7 +42,7 @@ export function lineShape(a) {
   if (!a) return null;
   if (a.name === 'cast') return a.u > 0.52 ? { k: Math.min(1, (a.u - 0.52) / 0.26), dip: 0 } : null;
   if (a.name === 'wait') return { k: 1, dip: (a.dip || 0) * 0.12 };
-  if (a.name === 'bite') return { k: 1, dip: 0.1 * (1 - Math.min(1, a.u)) };
+  if (a.name === 'bite') return { k: 1, dip: 0.1 * (1 - Math.min(1, a.u)) + Math.max(0, a.dip || 0) * 0.16 };
   return null;
 }
 
@@ -91,6 +101,23 @@ export class FishingLine {
     this.line.visible = true;
   }
 
+  /** The line held tight from the rod tip to the fish hanging on it, the float riding just above. */
+  haul(tip, hook) {
+    const pts = this.pts;
+    const n = pts.length / 3;
+    for (let i = 0; i < n; i++) {
+      const u = i / (n - 1);
+      pts[i * 3] = tip.x + (hook.x - tip.x) * u;
+      pts[i * 3 + 1] = tip.y + (hook.y - tip.y) * u;
+      pts[i * 3 + 2] = tip.z + (hook.z - tip.z) * u;
+    }
+    this.line.geometry.attributes.position.needsUpdate = true;
+    this.line.visible = true;
+    const up = Math.min(0.5, 0.35 / Math.max(0.01, hook.distanceTo(tip)));
+    this.bobber.position.copy(hook).lerp(tip, up);
+    this.bobber.visible = true;
+  }
+
   hide() {
     this.bobber.visible = false;
     this.line.visible = false;
@@ -122,6 +149,8 @@ export function strokeEvents(prev, cur) {
   if (prev.name !== cur.name) {
     if (prev.name === 'cast' && cur.name === 'wait') return ['land'];
     if (prev.name === 'wait' && cur.name === 'bite') return ['bite'];
+    // Out of the water. A screen that missed the end of the bite still sees the fish come up.
+    if (cur.name === 'catch' && (cur.u || 0) < CATCH_AT.grab) return ['haul'];
     return [];
   }
   const a = prev.u || 0;
@@ -130,6 +159,8 @@ export function strokeEvents(prev, cur) {
     case 'mine':
     case 'chop':
       return crossed(a, b, STRIKE_AT) ? [cur.name] : [];
+    case 'shear':
+      return SNIP_AT.some((at) => crossed(a, b, at)) ? ['shear'] : [];
     case 'light':
       return crossed(a, b, LIGHT_AT) ? ['light'] : [];
     case 'net': {
@@ -140,6 +171,14 @@ export function strokeEvents(prev, cur) {
     }
     case 'wait':
       return crossed(a, b, NIBBLE_AT) ? ['nibble'] : [];
+    case 'bite':
+      return THRASH_AT.some((at) => crossed(a, b, at)) ? ['thrash'] : [];
+    case 'catch': {
+      const out = [];
+      if (crossed(a, b, CATCH_AT.grab)) out.push('grab');
+      if (crossed(a, b, CATCH_AT.sink)) out.push((cur.dip || 0) > 0.5 ? 'spill' : 'stow');
+      return out;
+    }
     default:
       return [];
   }
@@ -196,6 +235,19 @@ export function playGatherFx(game, ev, actor, ctx = {}) {
       }
       return true;
     }
+    case 'shear': {
+      const sheep = n && SHEEP[n.type];
+      if (!sheep) return false;
+      const hx = P.x + f.x * 0.72;
+      const hz = P.z + f.z * 0.72;
+      const hy = n.y + 0.72;
+      // Tufts of fleece coming away and drifting down.
+      fx.burst(hx, hy, hz, [sheep.look.wool, sheep.look.woolLo, 0xffffff], 7, 1.5, 0.085, 0.8, 2.2, 0.9);
+      if (sheep.glow) vfx?.sparks(hx, hy, hz, [sheep.look.horn, 0xffffff], 5, 1.8, 0.05, 0.5, 3, 0.8);
+      n.flinch = 1;
+      n.held = 1.6;
+      return true;
+    }
     case 'light': {
       const [x, y, z] = ctx.at || [];
       if (![x, y, z].every(Number.isFinite)) return false;
@@ -213,6 +265,22 @@ export function playGatherFx(game, ev, actor, ctx = {}) {
       } else fx.burst(tx, wy + 0.2, tz, SPLASH, 6, 2.4, 0.05, 0.5, 8, 2);
       return true;
     }
+    case 'haul': {
+      if (!ctx.at?.every?.(Number.isFinite)) return false;
+      const [x, y, z] = ctx.at;
+      gotFx(game, ROD_TOOLS.has(actor.heldKind) ? 'rod' : 'net', { x, y, z }, actor);
+      return true;
+    }
+    case 'grab':
+    case 'stow':
+    case 'spill': {
+      // Drops flick off the fish as the hand closes on it; a puff at the bag's mouth, or at the feet.
+      const h = actor.haul?.root?.position;
+      if (!h) return ev !== 'grab';
+      fx.burst(h.x, ev === 'spill' ? P.y + 0.1 : h.y, h.z, SPLASH, ev === 'grab' ? 8 : 5, ev === 'grab' ? 1.8 : 1, 0.045, 0.4, 8, 0.8);
+      return true;
+    }
+    case 'thrash':
     case 'land':
     case 'nibble':
     case 'bite': {
@@ -222,6 +290,10 @@ export function playGatherFx(game, ev, actor, ctx = {}) {
         fx.ring(bx, wy + 0.07, bz, 0xbfeaff, 10, 1.6, 0.07, 0.55);
         fx.burst(bx, wy + 0.1, bz, SPLASH, 6, 2, 0.06, 0.4, -4, 1);
       } else if (ev === 'nibble') fx.ring(bx, wy + 0.07, bz, 0xffffff, 8, 1.2, 0.06, 0.4);
+      else if (ev === 'thrash') {
+        fx.burst(bx, wy + 0.1, bz, SPLASH, 8, 2.4, 0.06, 0.5, 8, 1.8);
+        fx.ring(bx, wy + 0.07, bz, 0xbfeaff, 10, 1.6, 0.06, 0.45);
+      }
       else {
         fx.burst(bx, wy + 0.15, bz, SPLASH, 12, 2.8, 0.07, 0.6, -6, 2.2);
         fx.ring(bx, wy + 0.07, bz, 0xbfeaff, 12, 2.2, 0.08, 0.6);
@@ -250,6 +322,16 @@ export function gatherSound(audio, ev) {
       audio.tone(210, 0.07, 'triangle', 0.16, -70);
       audio.noise(0.07, 0.14, 900, 0.7);
       return true;
+    case 'shear':
+      // Two steel blades sliding shut.
+      audio.noise(0.05, 0.1, 5200, 1.4);
+      audio.tone(2300, 0.05, 'square', 0.035, -900, 0.02);
+      audio.noise(0.04, 0.08, 3600, 1.2);
+      return true;
+    case 'bleat':
+      audio.tone(430, 0.34, 'sawtooth', 0.05, -90);
+      audio.tone(446, 0.34, 'sawtooth', 0.04, -100, 0.03);
+      return true;
     case 'light':
       audio.noise(0.08, 0.1, 1800, 0.6);
       audio.tone(680, 0.05, 'square', 0.05, 200);
@@ -266,6 +348,21 @@ export function gatherSound(audio, ev) {
       return true;
     case 'bite':
       audio.tone(880, 0.08, 'triangle', 0.1, 400);
+      return true;
+    case 'thrash':
+      audio.noise(0.12, 0.08, 1100, 0.8);
+      return true;
+    case 'haul':
+      audio.noise(0.26, 0.13, 1000, 0.7);
+      return true;
+    case 'grab':
+      audio.noise(0.05, 0.12, 1700, 0.9);
+      audio.tone(190, 0.06, 'triangle', 0.08, -60);
+      return true;
+    case 'stow':
+    case 'spill':
+      audio.noise(0.09, 0.1, 420, 0.8);
+      audio.tone(120, 0.09, 'triangle', 0.1, -40);
       return true;
     case 'burnt':
       audio.noise(0.16, 0.12, 500, 0.7);
@@ -299,6 +396,14 @@ export function gotFx(game, kind, n, actor) {
     fx?.burst(n.x, n.y + 1.6, n.z, chip, 18, 3.8, 0.12, 0.9, 6, 2.2);
     fx?.shockwave(n.x, n.y, n.z, chip[0], 1.3);
     return [n.x, n.y + 1.2, n.z];
+  }
+  if (kind === 'shear') {
+    const look = SHEEP[n.type]?.look;
+    if (look) {
+      fx?.burst(n.x, n.y + 0.9, n.z, [look.wool, look.woolLo, 0xffffff], 20, 2.6, 0.12, 1.1, 3, 1.8);
+      fx?.shockwave(n.x, n.y, n.z, look.wool, 1.1);
+    }
+    return [n.x, n.y + 1, n.z];
   }
   // A catch: the rod's float sits on the spot; a net comes up in front of the hunter.
   const [tx, tz] = kind === 'net' && actor?.pos ? netPoint(actor) : [n.x, n.z];
@@ -334,7 +439,7 @@ export function levelUpFx(game, pos, color) {
 export function nodeByServerId(world, id) {
   if (!world || !id) return null;
   const key = String(id);
-  for (const n of [...(world.rockNodes || []), ...(world.treeNodes || []), ...(world.fishSpots || [])]) {
+  for (const n of [...(world.rockNodes || []), ...(world.treeNodes || []), ...(world.fishSpots || []), ...(world.sheepNodes || [])]) {
     if (n.serverId === key) return n;
   }
   return world.worldTrees?.byId?.get(key) || null;
@@ -357,6 +462,10 @@ export function struckNode(world, kind, pos, f) {
     for (const n of world.rockNodes || []) consider(n, Math.hypot(n.x - hx, n.z - hz));
     return best;
   }
+  if (kind === 'shear') {
+    for (const n of world.sheepNodes || []) consider(n, Math.hypot(n.x - hx, n.z - hz));
+    return best;
+  }
   for (const n of world.treeNodes || []) consider(n, Math.hypot(n.x - hx, n.z - hz));
   for (const n of world.worldTrees?.near?.(hx, hz, 5) || []) {
     if (TREES[n.type]) consider(n, Math.max(0, Math.hypot(n.x - hx, n.z - hz) - (n.reach || 0) + 0.3));
@@ -377,9 +486,13 @@ export function tickRemoteGather(game, remote) {
   const a = b.state === 'gather' && b.gatherReady ? b.gAnim : null;
   const spot = Array.isArray(remote.act?.fl) && remote.act.fl.length === 3 ? remote.act.fl : null;
   // The line, out to the same float.
-  const shape = spot && b.heldKind === 'fishrod' && b.obj?.visible !== false ? lineShape(a) : null;
+  const shape = spot && ROD_TOOLS.has(b.heldKind) && b.obj?.visible !== false ? lineShape(a) : null;
   const tip = shape && b.model?.heldSlot ? rodTip(b) : null;
-  if (tip && lineFits(tip, spot)) {
+  const hauled = a?.name === 'catch' && b.haul?.hooked && b.obj?.visible !== false ? b.haul.hook : null;
+  if (hauled) {
+    if (!st.line) st.line = new FishingLine(game.scene);
+    st.line.haul(rodTip(b), hauled);
+  } else if (tip && lineFits(tip, spot)) {
     if (!st.line) st.line = new FishingLine(game.scene);
     st.line.draw(tip, spot[0], spot[1], spot[2], shape.k, shape.dip, Number.isFinite(game.time) ? game.time : remote.clock || 0);
   } else st.line?.hide();
@@ -387,14 +500,14 @@ export function tickRemoteGather(game, remote) {
   if (a && st.prev && game.fx) {
     for (const ev of strokeEvents(st.prev, a)) {
       const ctx = {};
-      if (ev === 'mine' || ev === 'chop') ctx.node = struckNode(game.world, ev, b.pos, b.facing);
+      if (ev === 'mine' || ev === 'chop' || ev === 'shear') ctx.node = struckNode(game.world, ev, b.pos, b.facing);
       else if (ev === 'light') ctx.at = [b.pos.x, (game.world?.heightAt?.(b.pos.x, b.pos.z) ?? b.pos.y) + 0.6, b.pos.z];
       else ctx.at = spot;
       // The stroke's sound, as their own screen plays it with the same effect (gather.js), heard by distance.
       if (playGatherFx(game, ev, b, ctx)) gatherSound(b.game?.audio, ev);
     }
   }
-  st.prev = a ? { name: a.name, u: a.u } : null;
+  st.prev = a ? { name: a.name, u: a.u, dip: a.dip } : null;
 }
 
 /** Take another hunter's fishing line out of the world. */

@@ -30,11 +30,24 @@ export const RARE_PROCS = {
   grandiose: { name: 'Maelstrom', bonus: 0.6, text: 'a whirlpool opens under the foe: bonus damage, a slow, and lightning leaps to another' },
   morrowgaunt: { name: 'Grave Toll', bonus: 0.65, text: 'grasping hands of grave-fire tear up round the foe: bonus damage, a slow and a burn, and a ghost stag tramples the next foe' },
   bellwarden: { name: 'Tidetoll', bonus: 0.6, text: 'the drowned bell tolls: bonus damage, a ring of sound that stuns the foe and throws back everything close' },
+  // The Sunless Court and the Blackrock Delve: every piece a captain or a ruler drops carries its owner's proc.
+  shadowguard: { name: 'Veilcut', bonus: 0.5, text: 'a veil of night-glass shears through the foe: bonus damage and a slow' },
+  slagmaster: { name: 'Slagburst', bonus: 0.5, text: 'molten slag bursts from the blow: bonus damage and a burn on everything close' },
+  darkprince: { name: 'Black Sun', bonus: 0.65, text: 'a black sun opens over the foe and falls on it: bonus damage, a brief stun, and a slow on everything close' },
+  blackrockking: { name: 'Kingsfall', bonus: 0.65, text: 'the King\'s hammer falls with your blow and its runes burn: bonus damage, a stun, and a burn on everything close' },
   // Sobekar, the River King: one proc for each of his four rare drops, keyed by the item.
   sobekaraegis: { name: 'Sailguard', bonus: 0.4, chance: 0.08, text: 'the sail flares and a ring of scalding steam bursts round you: bonus damage, a burn on every foe close to you, and it mends you' },
   sobekarfang: { name: 'Death Roll', bonus: 0.9, text: 'the fang bites deep and rolls like the River King with his catch: heavy bonus damage, a bleed that poisons and a brief slow' },
   sobekarbow: { name: 'Spine Volley', bonus: 0.6, text: 'a fan of sail spines flies with the arrow: bonus damage to the foe and to every foe close to it' },
   sobekarquiver: { name: 'Riptide', bonus: 0.5, chance: 0.08, text: 'the arrow carries the river with it: bonus water damage and a slow, and the wave breaks over the foes close by' },
+  // The Titan's Fold: the Cyclops King and his two captains.
+  cyclopsking: { name: 'Clubfall', bonus: 0.75, text: 'the King\'s tree comes down out of nowhere: bonus damage, a stun, and the ground it breaks throws back and slows everything close' },
+  herdmaster: { name: 'Herd Hook', bonus: 0.55, text: 'the hook catches the foe by the neck and hauls: bonus damage, a deep slow, and a brief stun' },
+  stoneseer: { name: 'Stone Sight', bonus: 0.55, text: 'the stone opens its eye and a boulder falls where it looks: bonus damage and a stun, and the foes close by are struck by the pieces' },
+  // The Emberdeep: the Magma Lord and his two captains.
+  magmalord: { name: 'Caldera', bonus: 0.8, text: 'the floor splits and the mountain comes up through it: bonus damage and a long burn on everything close' },
+  furnacewarden: { name: 'Furnace Blast', bonus: 0.5, text: 'the door swings open: a blast of furnace heat burns every foe close to you, and it mends you' },
+  flamecaller: { name: 'Firebrand', bonus: 0.55, text: 'the brand writes on the foe in fire: bonus damage, a burn, and the fire leaps to another' },
   ...Object.fromEntries(LEGEND_SWORDS.map((s) => [s.id, { ...s.proc, ...(s.chance ? { chance: s.chance } : {}), legend: true }])),
 };
 

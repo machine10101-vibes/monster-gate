@@ -105,19 +105,22 @@ test('ranged steps keep the weapon tempo and release after a readable wind-up', 
       assert.equal(times.at(-1), 1);
     }
   }
-  // Casters chain three distinct flourishes; archers repeat one clean shot.
-  for (const style of ['staff', 'wand']) assert.equal(new Set(RANGED[style].map((s) => JSON.stringify(s.keys))).size, 3, style);
+  // Three distinct flourishes, three distinct shots.
+  for (const style of RANGED_STYLES) assert.equal(new Set(RANGED[style].map((s) => JSON.stringify(s.keys))).size, 3, style);
 });
 
 test('bows draw the string to full and loose the arrow exactly at the release', () => {
   for (const held of ['darkbow', 'darkshortbow']) {
-    const step = comboStep({ kind: 'ranged' }, held, 0);
+    for (let c = 0; c < 3; c++) {
+    const step = comboStep({ kind: 'ranged' }, held, c);
+    // Two frames before the release and just past it (sampleStep hands back fresh values).
     const before = sampleStep(step, step.hit - 0.02);
     const after = sampleStep(step, step.hit + 0.005);
     assert.ok(before.pull > 0.85, `${held} drawn`);
     assert.ok(before.arw > 0.5 && before.dw > 0.9, `${held} nocked and held`);
     assert.ok(after.pull < 0.05 && after.arw < 0.5, `${held} loosed`);
     assert.equal(sampleStep(step, 0).pull, 0);
+    }
   }
 });
 

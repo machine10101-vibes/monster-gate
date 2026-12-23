@@ -20,8 +20,10 @@
 - Never delete core player progress systems or auth without explicit instruction
 - Follow existing code style and architecture
 - Log every failure and retry reason in `agent-logs/`
+- Write each task's log entry as its own new file, `agent-logs/entries/<date>-<topic>.md`, with its progress, checks, failures and release status. Don't add to `progress.md` or `failures.md`; they stay as the archive of older entries
 - When adding dens, monsters or gear, grep `tests/` in the same change for lists and counts that pin the existing content (den lists, landing ids, gear and trophy counts) and update them
 - When a Supabase migration is applied through the MCP `apply_migration` tool, it is recorded under the apply time, not the version in the filename. In the same change, run `list_migrations`, rename the repo file to the version it shows, and update any test that reads the file by name. Otherwise the Supabase Preview check fails with "Remote migration versions not found in local migrations directory"
+- After a merge conflict, resolve every file `git diff --name-only --diff-filter=U` lists, and do not commit until `grep -nE '^(<<<<<<<|=======|>>>>>>>)'` finds nothing in any of them
 
 ## Tools you can use
 - Read/write files
@@ -30,7 +32,7 @@
 - Search codebase
 
 ## Self-improvement
-- When you fail, write the exact failure + root cause to `agent-logs/failures.md`
+- When you fail, write the exact failure + root cause in the task's entry file under `agent-logs/entries/`
 - Propose one concrete improvement to this file or a skill after 3 similar failures
 
 ## Required agent execution loop
@@ -44,10 +46,10 @@ Loop until done:
 2. Plan the smallest change.
 3. Make the change.
 4. Verify: build + relevant tests/smoke check pass + no obvious regressions.
-5. If fail: diagnose, log to `agent-logs/failures.md`, try a different approach.
+5. If fail: diagnose, log in the task's entry file, try a different approach.
 6. Max 6 iterations, then stop and escalate with clear status.
 
-Done only when verification passes. Commit when done. Record progress, verification evidence, commit and deployment status in `agent-logs/progress.md`. Never claim an unrun check passed.
+Done only when verification passes. Commit when done. Record progress, verification evidence, commit and deployment status in the task's entry file. Never claim an unrun check passed.
 
 ### Verification commands
 - `npm run build`

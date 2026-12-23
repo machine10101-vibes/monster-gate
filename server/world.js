@@ -20,8 +20,10 @@ import { createCombatLoot } from './combat-loot.js';
 import { GEAR_REQ_STATS, meetsGear, usableArmor } from './gearGate.js';
 import { createPvpRuntime } from './pvp.js';
 import { normalizePvpLog } from '../src/data/pvpLog.js';
+import { rollInstanceRelic } from '../src/data/instanceRelicLoot.js';
 import { GEAR_DROPS, MATERIALS, dropsOf, gearById } from '../src/data/catalog.js';
 import { FISH, GOODS, LEVEL_SKILLS, ROCKS, TREES, TREE_RARES, levelForXp, oreStrikeSucceeds } from '../src/data/gathering.js';
+import { NEED_SHEARS, SHEEP, shearChance } from '../src/data/weaving.js';
 import { ITEMS } from '../src/data/items.js';
 import { gatherRoomFor } from '../src/data/groundItems.js';
 import { METALS } from '../src/data/metals.js';
@@ -30,7 +32,8 @@ import { killXp } from '../src/data/skillXp.js';
 import { evadeFromUpgrades, normalizeUpgrades, rollDepositType } from '../src/data/preciousMetals.js';
 import { isPortalLanding, setPlacedPortals, TOWN_RETURN } from '../src/data/portals.js';
 import { CLASSES, SKILLS } from '../src/data/skills.js';
-import { COMBAT_STATS, armorReduction, mitigatedDamage, monsterHitDamage, normalizeFocus, strengthMultiplier } from '../src/data/combatStats.js';
+import { skillPointsEarned } from '../src/data/talents.js';
+import { COMBAT_STATS, armorReduction, hunterLevel, mitigatedDamage, monsterHitDamage, normalizeFocus, strengthMultiplier } from '../src/data/combatStats.js';
 import { applyStatOverrides, boostedXp } from '../src/data/statOverrides.js';
 import { cleanPortals, cleanResources, cleanSpawns } from '../supabase/functions/_shared/statBounds.js';
 import { attackContactInterval, rollMeleeDamage } from '../src/entities/combatMath.js';
@@ -63,6 +66,8 @@ import { PIRATE_COVE, inPirateCove, pirateCoveFloorAt } from '../src/data/pirate
 import { DARK_PRINCE_COOLDOWN, DARK_PRINCE_LUNGE, DARK_PRINCE_RAGE, DARK_PRINCE_SKILLS, DARK_PRINCE_STATES, darkPrinceSkillHits, pickDarkPrinceSkill } from '../src/data/darkPrince.js';
 import { SUNLESS_COURT, inSunlessCourt, sunlessCourtFloorAt } from '../src/data/sunlessCourt.js';
 import { BLACK_ROCK_COOLDOWN, BLACK_ROCK_LUNGE, BLACK_ROCK_RAGE, BLACK_ROCK_RING, BLACK_ROCK_SKILLS, BLACK_ROCK_STATES, blackRockSkillHits, pickBlackRockSkill } from '../src/data/blackRock.js';
+import { CYCLOPS_KING, CYCLOPS_KING_COOLDOWN, CYCLOPS_KING_LUNGE, CYCLOPS_KING_RAGE, CYCLOPS_KING_RING, CYCLOPS_KING_SKILLS, CYCLOPS_KING_STATES } from '../src/data/cyclopsKing.js';
+import { MAGMA_LORD, MAGMA_LORD_COOLDOWN, MAGMA_LORD_LUNGE, MAGMA_LORD_RAGE, MAGMA_LORD_RING, MAGMA_LORD_SKILLS, MAGMA_LORD_STATES } from '../src/data/magmaLord.js';
 import { cleanHunterFx, cleanTalents, cleanWornEnchants, hunterFxPoint } from '../src/net/hunterFx.js';
 import { ENCHANT_BY_ID, armorGuards } from '../src/data/enchanting.js';
 import { CHICKEN_FLEE_RANGE, CHICKEN_LEASH, CHICKEN_RUN, CHICKEN_WALK } from '../src/data/chickens.js';
@@ -128,6 +133,11 @@ const PIRATE_KING_KIT = { skills: PIRATE_KING_SKILLS, cooldown: PIRATE_KING_COOL
 const DARK_PRINCE_KIT = { skills: DARK_PRINCE_SKILLS, cooldown: DARK_PRINCE_COOLDOWN, rage: DARK_PRINCE_RAGE, hits: darkPrinceSkillHits, pick: pickDarkPrinceSkill, ring: SUNLESS_COURT.ring, speed: 3.4, lunge: DARK_PRINCE_LUNGE };
 /** King Black Rock's rush carries him forward, never out of his throne hall; `fissures` is his only once he is enraged. */
 const BLACK_ROCK_KIT = { skills: BLACK_ROCK_SKILLS, cooldown: BLACK_ROCK_COOLDOWN, rage: BLACK_ROCK_RAGE, hits: blackRockSkillHits, pick: pickBlackRockSkill, ring: BLACK_ROCK_RING, speed: 3.0, lunge: BLACK_ROCK_LUNGE };
+/** The Cyclops King and the Magma Lord fight the same way, each with his own attacks and each kept to his own hall. */
+const CYCLOPS_KING_KIT = { skills: CYCLOPS_KING_SKILLS, cooldown: CYCLOPS_KING_COOLDOWN, rage: CYCLOPS_KING_RAGE, hits: CYCLOPS_KING.hits, pick: CYCLOPS_KING.pick, ring: CYCLOPS_KING_RING, speed: 3.1, lunge: CYCLOPS_KING_LUNGE };
+const MAGMA_LORD_KIT = { skills: MAGMA_LORD_SKILLS, cooldown: MAGMA_LORD_COOLDOWN, rage: MAGMA_LORD_RAGE, hits: MAGMA_LORD.hits, pick: MAGMA_LORD.pick, ring: MAGMA_LORD_RING, speed: 3.1, lunge: MAGMA_LORD_LUNGE };
+/** The giants and cinderkin who stand off and throw down a marked line, as the Orc Warlock does. */
+const GIANT_SHOOTERS = new Set(['cyclopshurler', 'stoneseer', 'embercaster', 'flamecaller']);
 import { FISHING_CHARTER as CHARTER, inFishingCharter } from '../src/data/fishingCharter.js';
 import { TIDE_DEN, inGrandiosePool, inTideDen, onTideGround } from '../src/data/tideDen.js';
 import { darksycleFloorAt, inDarksycleDen } from '../src/data/darksycleDen.js';
@@ -406,12 +416,21 @@ export class World {
       },
       hitProfile: (player) => {
         const item = worldCombatItem(player);
-        return { weaponDmg: Number(item?.dmg) || 8, learned: player.skillsLearned || null, classId: player.classId || null };
+        const classId = player.classId || null;
+        // Skills grow with talent points and Strength, not the weapon, so the check knows both.
+        const levelOf = (stat) => levelForXp(player[`${stat}Xp`] || 0, stat);
+        const grown = classId
+          ? { points: skillPointsEarned(classId, hunterLevel(levelOf)), strength: strengthMultiplier(levelOf('strength')) } : null;
+        return { weaponDmg: Number(item?.dmg) || 8, learned: player.skillsLearned || null, classId, grown };
       },
       rangeFor: (player) => {
         const item = worldCombatItem(player);
         return item?.kind === 'ranged' ? 24 : Math.max(6, Number(item?.reach) || 2.8);
       },
+      // The saved weapon can lag a moment behind a swap, so the bow in hand counts too.
+      shootsArrows: (player) => [worldCombatItem(player), gearById(player.weapon)?.item]
+        .some((item) => item?.kind === 'ranged' && !item.proj && !item.spell),
+      arrowRandom: opts.arrowRandom,
       // A hen is worth what it is worth in solo play: a coin or two, and a feather (its drops).
       // Times the guild master's XP multiplier (double XP), whole numbers as kill shares are.
       xpFor: (monster) => Math.round(boostedXp(monster.passive ? 3 : killXp(monster.level))),
@@ -423,7 +442,7 @@ export class World {
         const kind = MATERIALS[drop.id] ? 'material' : GOODS[drop.id] ? 'good' : null;
         return kind ? [{ kind, id: drop.id, amount }] : [];
       }).concat((GEAR_DROPS[monster.type] || []).flatMap((drop) =>
-        Math.random() < drop.chance ? [{ kind: 'gear', id: drop.id, amount: 1 }] : [])),
+        Math.random() < drop.chance ? [{ kind: 'gear', id: drop.id, amount: 1 }] : [])).concat(rollInstanceRelic(monster)),
       broadcast: (frame, audience) => {
         const targets = Array.isArray(audience) ? audience : [...this.players.values()];
         for (const player of targets) {
@@ -491,7 +510,12 @@ export class World {
     const version = Number(row.version) || 0;
     if (version === this.statVersion) return false;
     applyStatOverrides(row.data, { stats: STATS, version });
-    for (const monster of this.monsters) retuneMonster(monster);
+    for (const monster of this.monsters) {
+      const { level, maxHp } = monster;
+      retuneMonster(monster);
+      // Hunters standing by see the new level and health now, not when it next moves.
+      if (monster.level !== level || monster.maxHp !== maxHp) this.dirtyMonsters.add(monster.id);
+    }
     this.reconcileSpawns(cleanSpawns(row.data?.spawns));
     this.reconcileResources(cleanResources(row.data?.resources));
     this.reconcilePortals(cleanPortals(row.data?.portals));
@@ -717,6 +741,7 @@ export class World {
       else if (msg.type === 'heal_target') this.healTarget(session, msg);
       else if (msg.type === 'attack') this.combatAction(session, msg).catch((err) => this.actionError(session, err));
       else if (msg.type === 'monster_move') this.moveMonster(session, msg);
+      else if (msg.type === 'arrow_shot') this.arrowShot(session, msg);
       else if (msg.type === 'monster_status') this.monsterStatus(session, msg);
       else if (msg.type === 'skill_cast') this.relaySkillCast(session, msg);
       else if (msg.type === 'swing') this.relaySwing(session, msg);
@@ -1516,6 +1541,14 @@ export class World {
     }
   }
 
+  /** A hunter's arrow was shot at a shared monster: counted, so some can be found again on its body. */
+  arrowShot(session, msg) {
+    if (session.gone || this.players.get(session.id) !== session || !session.userId || session.guest) return;
+    const limiter = session.limiter;
+    if (!(limiter.allowCombat ? limiter.allowCombat() : limiter.allowMove())) return;
+    this.combatLoot.arrowShot(session, String(msg.monster_id || ''), String(msg.arrow || ''));
+  }
+
   monsterStatus(session, msg) {
     if (session.gone || this.players.get(session.id) !== session || !session.userId || session.guest) return;
     const limiter = session.limiter;
@@ -1843,7 +1876,8 @@ export class World {
     try {
       const saved = await this.persist.loadCharacter(session.charId || session.userId);
       const requirement = node.kind === 'mine' ? ROCKS[node.type]?.level
-        : node.kind === 'chop' ? TREES[node.type]?.level : FISH[reward.id]?.level;
+        : node.kind === 'chop' ? TREES[node.type]?.level
+          : node.kind === 'shear' ? SHEEP[node.type]?.level : FISH[reward.id]?.level;
       let level = levelForXp(Number(saved?.state?.xp?.[reward.skill]) || 0, reward.skill);
       if (level < (requirement || 1)) {
         // The World 1 record only counts XP earned by gathering online. The hunter's real skill level lives in
@@ -1860,6 +1894,10 @@ export class World {
       if (toolKind && !ownsToolKind(saved?.state?.crafted, toolKind) && !(await this.rosterOwnsToolKind(session, toolKind))) {
         throw new ProtocolError('gather', `You need a ${toolKind} before you can ${node.kind === 'mine' ? 'mine' : 'chop'} that. Bram the blacksmith in Oakhollow has one for you.`);
       }
+      // Shearing needs the shears the Weaving Trainer's first quest gives.
+      if (node.kind === 'shear' && saved?.state?.journal?.ownedTools?.shears !== true && !(await this.rosterOwnsTool(session, 'shears'))) {
+        throw new ProtocolError('gather', NEED_SHEARS);
+      }
       if (reward.skill === 'fishing') {
         const fish = FISH[reward.id];
         // Every catch needs its tool: the small net and the fishing pole come from the Oakhollow quests.
@@ -1869,7 +1907,8 @@ export class World {
           throw new ProtocolError('gather', `You need ${fish.toolName || 'that fishing tool'} before you can catch that.`);
         }
       }
-      if (node.kind === 'mine' && !oreStrikeSucceeds(ROCKS[node.type]?.base || 0, level)) {
+      if ((node.kind === 'mine' && !oreStrikeSucceeds(ROCKS[node.type]?.base || 0, level))
+        || (node.kind === 'shear' && Math.random() >= shearChance(SHEEP[node.type], level))) {
         send(session.ws, 'gather_result', {
           request_id: String(msg.request_id || ''), ok: false, miss: true, node_id: node.id,
         });
@@ -2192,7 +2231,7 @@ export class World {
       const distance = Math.hypot(dx, dz);
       if (t < (monster.stunUntil || 0)) {
         // Stunned or flinching: no step, no strike (solo monsters do the same).
-        if (['windup', 'attack'].includes(monster.state) || GIANT_BUDGE_STATES.has(monster.state) || BELLWARDEN_STATES.has(monster.state) || MORROW_STATES.has(monster.state) || VELTHRA_STATES.has(monster.state) || SKYREND_STATES.has(monster.state) || QUAGMAW_STATES.has(monster.state) || GRIMTHRESH_STATES.has(monster.state) || SOBEKAR_STATES.has(monster.state) || PIRATE_KING_STATES.has(monster.state) || DARK_PRINCE_STATES.has(monster.state) || BLACK_ROCK_STATES.has(monster.state)) monster.state = 'recover';
+        if (['windup', 'attack'].includes(monster.state) || GIANT_BUDGE_STATES.has(monster.state) || BELLWARDEN_STATES.has(monster.state) || MORROW_STATES.has(monster.state) || VELTHRA_STATES.has(monster.state) || SKYREND_STATES.has(monster.state) || QUAGMAW_STATES.has(monster.state) || GRIMTHRESH_STATES.has(monster.state) || SOBEKAR_STATES.has(monster.state) || PIRATE_KING_STATES.has(monster.state) || DARK_PRINCE_STATES.has(monster.state) || BLACK_ROCK_STATES.has(monster.state) || CYCLOPS_KING_STATES.has(monster.state) || MAGMA_LORD_STATES.has(monster.state)) monster.state = 'recover';
         monster.recoverAt = Math.max(monster.recoverAt || 0, monster.stunUntil);
         monster.mv = 0;
         if (monster.state !== previous.state) this.dirtyMonsters.add(monster.id);
@@ -2253,6 +2292,14 @@ export class World {
         if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || monster.yaw !== previous.yaw || oldControllerId) this.dirtyMonsters.add(monster.id);
         continue;
       }
+      if (monster.type === 'cyclopsking' || monster.type === 'magmalord') {
+        const kit = monster.type === 'cyclopsking' ? CYCLOPS_KING_KIT : MAGMA_LORD_KIT;
+        const rage = monster.hp < monster.maxHp / 2;
+        // The shared brain with his own attacks; the last of them is his only once he is enraged.
+        this.tickAreaBoss(monster, { ...kit, pick: (d, roll, last) => kit.pick(d, roll, last, rage) }, target, distance, dx, dz, dt, t);
+        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || monster.yaw !== previous.yaw || oldControllerId) this.dirtyMonsters.add(monster.id);
+        continue;
+      }
       if (monster.type === 'blackrockking') {
         this.tickBlackRock(monster, target, distance, dx, dz, dt, t);
         if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || monster.yaw !== previous.yaw || oldControllerId) this.dirtyMonsters.add(monster.id);
@@ -2264,7 +2311,7 @@ export class World {
       // shadow and the Blackrock Arbalest looses a crossbow the same way, as do the dark raiders of Casindora's war
       // camps (mage, cannoneer, hunter): each stops at range and strikes from there, and a hunter who steps off the
       // line is missed.
-      const bolt = monster.type === 'orcwarlock' || monster.type === 'gunner' || monster.type === 'darkelfhexer' || monster.type === 'darkdwarfbolt' || monster.type === 'darkelfmage' || monster.type === 'darkdwarfcannoneer' || monster.type === 'darkdwarfhunter';
+      const bolt = monster.type === 'orcwarlock' || monster.type === 'gunner' || monster.type === 'darkelfhexer' || monster.type === 'darkdwarfbolt' || GIANT_SHOOTERS.has(monster.type) || monster.type === 'darkelfmage' || monster.type === 'darkdwarfcannoneer' || monster.type === 'darkdwarfhunter';
       const reach = swimmer ? TIDE_DEN.biteReach + 2.6 * TIDE_DEN.scale : bolt ? FEL_BOLT.reach : 2.5;
       const motion = motionProfile(monster);
       const toTarget = target ? Math.atan2(dx, dz) : monster.yaw || 0;
@@ -2757,7 +2804,7 @@ export class World {
     const barrier = t < (target.barrierUntil || 0) ? target.barrierDr || 0 : 0;
     const reduction = Math.min(0.72, armorReduction(armor, weapon) + barrier);
     // Every blow (ordinary, special, falling spike) grows with the monster's level (monsterHitDamage).
-    const blow = monsterHitDamage(Math.max(1, damage || 2), monster?.level);
+    const blow = monsterHitDamage(Math.max(1, damage || 2) * (monster?.blowMul || 1), monster?.level);
     target.hp = Math.max(0, oldHp - mitigatedDamage(blow, levelForXp(target.defenseXp || 0, 'defense'), reduction));
     target.lastMonsterHitAt = t;
     // Each blow earns the worn chance of each armor guard (claimGuard).

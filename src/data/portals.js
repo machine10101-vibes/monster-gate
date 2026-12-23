@@ -1,3 +1,4 @@
+import { DARKSYCLE_SPAWN } from './darksycleDen.js';
 import { VOLCANO_DEN } from './volcanoDen.js';
 import { ICE_DEN } from './iceDen.js';
 import { BUDGE_NEST } from './budgeNest.js';
@@ -102,6 +103,15 @@ export const PORTALS = [
     yaw: 0,
     banner: ['The Endless Field', 'Between the keeps'],
   },
+  {
+    id: 'windward',
+    name: 'Windward Haven Portal',
+    place: 'Coldridge, in the fishing village by the docks',
+    x: 660,
+    z: -490,
+    yaw: 0,
+    banner: ['The Cold Headland', 'Windward Haven'],
+  },
 ];
 
 export const PORTAL_IDS = new Set(PORTALS.map((p) => p.id));
@@ -155,7 +165,7 @@ export function arrivalOf(portal) {
  * equal to the spots the world builds.
  */
 export const DEN_LANDINGS = [
-  { id: 'darksycle-in', x: 820, z: 824 },
+  { id: 'darksycle-in', x: DARKSYCLE_SPAWN.x, z: DARKSYCLE_SPAWN.z },
   { id: 'darksycle-out', x: 96, z: 188 },
   { id: 'volcano-in', x: VOLCANO_DEN.spawn.x, z: VOLCANO_DEN.spawn.z },
   { id: 'volcano-out', x: VOLCANO_DEN.outer.landing.x, z: VOLCANO_DEN.outer.landing.z },

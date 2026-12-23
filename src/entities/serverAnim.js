@@ -16,9 +16,9 @@ export function serverAnimState(type, state) {
   // The Orc Warlock's strike is a thrown fel bolt: it gathers the fire (windup) and throws it (cast).
   if (type === 'orcwarlock' || type === 'darkelfmage' || type === 'darkdwarfcannoneer' || type === 'darkdwarfhunter') return s === 'attack' ? 'cast' : s;
   if (type === 'darksycledragon' || type === 'volcanum') return s === 'attack' ? 'windup' : s;
-  // The Frozen Throne: the wolves snap, and the Yeti King rakes with his axe hand.
+  // The Frozen Throne: the wolves snap, the Yeti King rakes with his axe hand, and a Snow Yeti with its claws.
   if (type === 'giantsnowwolf') return s === 'windup' ? 'snapwind' : s === 'attack' ? 'snap' : s === 'chase' ? 'circle' : s;
-  if (type === 'yetiking') return s === 'windup' ? 'rakewind' : s === 'attack' ? 'rake1' : s;
+  if (type === 'yetiking' || type === 'snowyeti') return s === 'windup' ? 'rakewind' : s === 'attack' ? 'rake1' : s;
   // The Budge Nest: the server sends the Giant's own attack states; a plain windup/attack plays the slam.
   if (type === 'giantbudgedragon') return s === 'windup' ? 'slamwind' : s === 'attack' ? 'slam' : s;
   // The Ironhide Hollow: the server sends Varkarn's own attack states; a plain windup/attack plays the gore.
@@ -77,6 +77,14 @@ export function serverAnimState(type, state) {
   if (type === 'darkdwarfbolt') return s === 'windup' ? 'windP' : s === 'attack' ? 'strikeP' : s;
   if (type === 'slagmaster') return s === 'windup' ? 'windO' : s === 'attack' ? 'strikeO' : s;
   if (type === 'blackrockking') return s === 'windup' ? 'hammerfallwind' : s === 'attack' ? 'hammerfall' : s;
+  // The Titan's Fold and the Emberdeep: the Brute and the Thrall hew across, the Herdmaster and the Furnace Warden
+  // chop overhead, and the Hurler, the Stone-Seer, the Ember Caster and the Flamecaller mark a line and throw down
+  // it. The bosses' own attack states come from the server; a plain windup/attack plays the first of them.
+  if (type === 'cyclopsbrute' || type === 'cinderthrall') return s === 'windup' ? 'windS' : s === 'attack' ? 'strikeS' : s;
+  if (type === 'cyclopshurler' || type === 'stoneseer' || type === 'embercaster' || type === 'flamecaller') return s === 'windup' ? 'windP' : s === 'attack' ? 'strikeP' : s;
+  if (type === 'herdmaster' || type === 'furnacewarden') return s === 'windup' ? 'windO' : s === 'attack' ? 'strikeO' : s;
+  if (type === 'cyclopsking') return s === 'windup' ? 'clubfallwind' : s === 'attack' ? 'clubfall' : s;
+  if (type === 'magmalord') return s === 'windup' ? 'maulfallwind' : s === 'attack' ? 'maulfall' : s;
   // The Drowned Grotto: Grandiose rears and bites from the water.
   if (type === 'grandiose') return s === 'windup' ? 'bitewind' : s === 'attack' ? 'bite' : s === 'chase' ? 'swim' : s;
   // The deep woods: the Grizzly Bear rears up on its hind legs and brings a paw down.

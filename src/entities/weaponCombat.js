@@ -1,13 +1,17 @@
 /** Weapon handling profiles shared by player animation, grip posing and audio. */
+import { RELIC_GEAR } from '../data/instanceRelics.js';
+import { comboStyle } from './attackCombos.js';
 import { METALS } from '../data/metals.js';
 import { LEGEND_SWORD_IDS } from '../data/legendSwords.js';
 
 const has = (value, pattern) => pattern.test(String(value || '').toLowerCase());
 const ONE_HANDED_HAMMERS = new Set([
+  ...RELIC_GEAR.filter(g => g.wtype === 'hammer').map(g => g.id),
   'squirehammer',
-  'budgemaul', 'darkhammer', 'yetihammer', 'volchammer', 'grandhammer', 'varkhammer', 'morrowhammer', 'bellhammer', 'velthhammer', 'skyrhammer', 'grimhammer', 'sobekhammer', 'varkarnhammer', 'quaghammer', 'rexhammer', 'holyhammer',
+  'budgemaul', 'darkhammer', 'yetihammer', 'volchammer', 'grandhammer', 'varkhammer', 'morrowhammer', 'bellhammer', 'velthhammer', 'skyrhammer', 'grimhammer', 'sobekhammer', 'cychammer', 'magmahammer', 'varkarnhammer', 'quaghammer', 'rexhammer', 'holyhammer',
   'tigerhammer', 'raptorhammer', 'piratehammer', 'cursedhammer',
   'sandwormhammer', 'scorpionhammer', 'orcwarhammer', 'demonhammer', 'wardenhammer',
+  'gorrimhammer', 'blackrockhammer',
   ...METALS.map((metal) => `${metal.id}onehammer`),
 ]);
 
@@ -33,6 +37,16 @@ export function weaponFamily(item = {}, heldKind = item.held || '') {
   if (style === 'swordshield' || has(held, /sword|blade|dagger|cutlass|saber/)) return 'sword';
   if (item.kind === 'ranged') return 'magic';
   return item.kind === 'throw' ? 'throw' : 'tool';
+}
+
+/**
+ * A two-handed axe or hammer (not a pickaxe or a one-handed hammer): 'axe', 'hammer' or null. Both are carried
+ * in one hand by the middle of the haft (hunterArms.js carryAxe) and worked with two.
+ */
+export function haftCarry(heldKind) {
+  if (/pick/.test(heldKind || '') || weaponFamily({ kind: 'melee' }, heldKind) !== 'heavy') return null;
+  const style = comboStyle({}, heldKind);
+  return style === 'axe' || style === 'hammer' ? style : null;
 }
 
 /**
