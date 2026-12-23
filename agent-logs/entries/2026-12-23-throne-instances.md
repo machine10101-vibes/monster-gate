@@ -32,7 +32,7 @@ All on 2026-12-23, task "the two throne instances". Each was found by a check an
 
 On the merged tree unless it says otherwise:
 
-- `npm run build`: passed. `npm test`, run in two parts: 2,830 of 2,830. `node server/scripts/smoke.mjs`: passed. `npm run test:persistence`: 62 of 62.
+- `npm run build`: passed. `npm test`, run in two parts: 2,864 of 2,864. `node server/scripts/smoke.mjs`: passed. `npm run test:persistence`: 62 of 62.
 - New tests: `tests/throne-halls.test.js`, `tests/throne-gear.test.js`, `tests/cutaway.test.js`, `server/tests/throne-crew.test.js`.
 - `agent-logs/throne-instances/ingame.mjs` (the running game, one guest): both gates can be walked to from outside, nothing is taken from either courtyard, all six wards hold and fall, in and out of both. No page errors. 0.9 to 2.6 M triangles in the halls.
 - `agent-logs/throne-instances/world1.mjs` (two hunters on a local World 1): both keeps passed before the merge. Both screens showed the same knights in the same places, the same blows and bolts, the same attacks of each lord in the same order, and the same wards. No step was refused by the server. Hellspire was run again after the merge and passed; Dawnspire was not: of the server, the merge changed only the limits on a hunter's blows (`server/damageCheck.js`).
@@ -47,8 +47,6 @@ On the merged tree unless it says otherwise:
 
 ## Release
 
-Not released. When it is, it needs:
-
-- The site and a World 1 deploy.
-- The migration `supabase/migrations/20261223200000_world_reward_throne_gear.sql`, so that World 1 may grant the ten pieces and ten trophies. Then rename the file to the version `list_migrations` shows and update the tests that name it: throne-gear, instance-relics, court-delve-drops, giant-gear, orc-drops, ice-den.
+- Database: the migration was applied on 2026-12-23 as `20261223173054` and its file renamed to match. The live function was the same as the last recorded version before it, and is the same as the file after it.
+- The site, World 1: to follow in this file after the merge.
 - No edge function: none of their files changed, and `statBounds.js` takes an instance by any id.

@@ -112,7 +112,7 @@ test('every piece has a bag icon drawn in the game\'s palette', () => {
 
 test('the database migration only adds the throne gear and its trophies to what World 1 may grant', () => {
   const before = src('../supabase/migrations/20261223110952_world_reward_instance_relics.sql');
-  const after = src('../supabase/migrations/20261223200000_world_reward_throne_gear.sql');
+  const after = src('../supabase/migrations/20261223173054_world_reward_throne_gear.sql');
   const fn = (s) => s.slice(s.search(/create or replace function public\.grant_world_reward\(/i));
   const ids = (s) => [...s.matchAll(/'([a-z_0-9]+)'/g)].map((m) => m[1]);
   const added = [...THRONE_GEAR_IDS, ...RELIC_GEAR.filter((g) => ['dawnthrone', 'hellthrone'].includes(g.instance)).map((g) => g.id)];
