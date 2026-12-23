@@ -6896,3 +6896,10 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Deploys: none needed besides Pages. No change in `server/`, `src/data` or `supabase/`, and no database change.
 - The World 1 verification on the #800 note's commit `d53cfa6d` failed on tests/glow-nan-guard.test.js only: #802 had an unguarded `pow()` in src/world/campfireFx.js, fixed by #804.
 - Not checked: the live site itself (blocked from this session; the publish runs are the evidence), played by hand, phones.
+## 2026-12-23 — Fury bar and empty-slot Fury are Warrior-only
+- Request: "Remove the Fury bar for Mage and Paladin too".
+- Fury is built and spent only by Warrior skills; a Mage or Paladin used it only through the bare Fury cast on an empty slot 3. So both go for them: `FURY_CLASSES` / `usesFury` in `src/data/skillSlots.js` decide the player frame's Fury bar (`Hud.updateHunter`) and the empty slot 3 cast. Mage and Paladin keep Spirit Bolt on an empty slot 1; their slot 3 reads Empty in the Talent Tree, Skill & Spell Book and skill buttons and casts nothing ("No skill equipped. Press K."). Warrior and a hunter with no class yet unchanged. The Skill Book note now lists each class's own empty-slot defaults. No save change.
+- Also: the pre-existing red campfire test (see `failures.md`) was fixed on main by #804 while this waited; main's version of `src/world/campfireFx.js` was kept and this branch's one-line guard dropped.
+- Test: `tests/skill-onboarding.test.js` (8/8; checks `usesFury` against each class's resource).
+- Verification: `npm run build` ok; `npm test` 2593/2593; `node server/scripts/smoke.mjs` ok. Browser (debug guest): Mage and Paladin frames have no Fury bar, slot 3 Empty in K and G, pressing it casts nothing with Fury at 100; Warrior keeps the bar and Fury casts (100 → 0); campfire flame added to the scene, 0 failed shader programs, no GL errors; combat smoke (move, evade, attack, death, respawn, Mira quest step) pass.
+- Deploy needs: Pages, plus World 1 (shared `src/data` changed).
