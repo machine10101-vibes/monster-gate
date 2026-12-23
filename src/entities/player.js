@@ -13,12 +13,13 @@ import { actorEvents } from '../engine/sparkDice.js';
 import { armGripOffset, bowCarryDip, braceCrossbow, braceSpear, carryAxe, carryBow, carryScythe, carryStaff, clearAttackGrip, clearFreeHand, clearStaffShaft, guardLongWeapon, haftSlide, pullLeadGrip, reachCarried, seatCarried, settleCarried, solveArm, supportGripZ, bladeProfile, trailGreatsword, CROSSBOW_STANCE_YAW, SCYTHE_CARRY_GRIP, STAFF_CARRY_GRIP, STAFF_CAST_GRIP, GREATSWORD_STANCE_YAW, SPEAR_STANCE_YAW, SUPPORT_FAMILIES } from './hunterArms.js';
 import { haftCarry, weaponFamily, isTwoHandedFamily, swingReaches } from './weaponCombat.js';
 import { rollMeleeDamage } from './combatMath.js';
-import { comboStyle, comboStep, sampleStep, stepLunge } from './attackCombos.js';
+import { comboStyle, comboStep, sampleStep, stepLunge, lungeLeft } from './attackCombos.js';
 import { skillPose, samplePose, sampleCycle } from './skillPoses.js';
 import { WORK_HOLD_S, WORK_REFRESH_S, aimWork, isWorkAnim, tickWorkFx } from '../systems/craftWork.js';
 import { disenchantGradeOf, tickDisenchantFx } from '../systems/disenchantFx.js';
 import { gait, gaitRate, steerLegs } from './hunterGait.js';
 import { THIGH_LEVEL, footBox, legDrop, plantFeet, standAnkle } from './hunterFeet.js';
+import { FootSteps } from './hunterSteps.js';
 import { READY_ELBOW, RELAXED_ELBOW, standingCrouch, swingElbowFloor, swingExtension, supportReach } from './hunterElbows.js';
 import { agilitySpeed, mitigatedDamage } from '../data/combatStats.js';
 import { scaleHeal } from '../data/healing.js';
@@ -39,6 +40,8 @@ const R = 0.32;
 const MOUNT_R = 0.55;
 const SEAT_LIFT = 0.075;
 const TREAD_UP = 0.012;
+/** How far the head turns on the shoulders to keep the eyes on something (radians). */
+const NECK_TURN = 1.2;
 const TAU = Math.PI * 2;
 
 function angDiff(a, b) {
@@ -2141,7 +2144,13 @@ export class Player {
     lean = run * 0.1 * way.ahead + clamp(this.accSm * 0.0055, -0.14, 0.2);
     tilt = clamp(-this.yawRate * 0.012, -0.16, 0.16) * Math.min(1, run + 0.2);
     tilt -= run * 0.12 * way.across;
-    hipX = step.sway + Math.sin(t * 0.8) * 0.012 * idle;
+    // Standing, the weight goes slowly from one leg to the other over feet that stay put (hunterSteps.js), one foot a
+    // little ahead of the other.
+    const shift = (Math.sin(t * 0.52) * 0.02 + Math.sin(t * 0.83 + 1) * 0.008) * idle;
+    hipX = step.sway + shift;
+    const stood = 1 - Math.min(1, mv * 5);
+    legL += 0.07 * stood;
+    legR -= 0.07 * stood;
     tilt += hipX * -1.5;
     armR += Math.sin(t * 2.2) * 0.03 * idle;
     armL += Math.sin(t * 2.2 + 1) * 0.04 * idle;
@@ -2205,8 +2214,7 @@ export class Player {
             // Shooters keep their eyes on the line of fire while the torso turns side-on,
             // and the shot gives a small kick back through the shoulders.
             const kick = Math.exp(-Math.pow((tt - hitT) / 0.06, 2)) * (tt > hitT - 0.02 ? 1 : 0);
-            headYaw -= torsoYaw * 0.62;
-            headPitch -= lean * 0.2;
+            headPitch -= lean * 0.4;
             lean -= kick * (family === 'crossbow' ? 0.07 : 0.035);
             torsoYaw += kick * (family === 'bow' ? 0.06 : 0.03);
             break;
@@ -2220,8 +2228,7 @@ export class Player {
           const mass = family === 'heavy' ? 1.3 : family === 'scythe' ? 1.15 : family === 'spear' ? 0.85 : family === 'dual' ? 0.75 : 0.9;
           hipX += bodySide * (0.016 + impactPulse * 0.025) * followThrough * mass;
           tilt += bodySide * impactPulse * 0.04 * mass;
-          headYaw -= torsoYaw * 0.18;
-          headPitch -= lean * 0.1;
+          headPitch -= lean * 0.45;
           lean += impactPulse * 0.06 * mass;
           if (family !== 'dual') armLz += bodySide * impactPulse * 0.06;
           // Plant the lead foot and turn the rear foot through the cut.
@@ -2837,14 +2844,17 @@ export class Player {
     }
     // The hips turn toward the way travelled, no further than the waist can twist under the aim.
     const hipTurn = clamp(way.turn * stepW, torsoYaw * 0.7 - 1.15, torsoYaw * 0.7 + 1.15);
-    const pelvis = torsoYaw * 0.3 + hipTurn + step.pelvisYaw * stepW;
-    const list = step.pelvisList * stepW;
+    const keyed = this.state === 'attack' && this.attackStep;
+    // A swing turns the hips first and further, over the planted feet; the chest unwinds on top of them.
+    const hipKey = keyed ? this.atkPose.py * (this.attackItem?.kind === 'melee' ? 0.45 : 0.34) : torsoYaw * 0.3;
+    const pelvis = clamp(hipKey, torsoYaw - 0.8, torsoYaw + 0.8) + hipTurn + step.pelvisYaw * stepW;
+    // The hip rides up over the leg that carries the weight.
+    const list = step.pelvisList * stepW + (locomoting ? shift * 1.5 * stood : 0);
     legLz += step.legLz * stepW;
     legRz += step.legRz * stepW;
     const shoulderTargetR = armR + eR;
     const shoulderTargetL = armL + eL;
     const wA = rate;
-    const keyed = this.state === 'attack' && this.attackStep;
     const keyBlend = keyed ? ease(clamp(this.stateT / (0.18 * this.stateDur), 0, 1)) : 0;
     // Blend into the clip, then follow its timing so the hands arrive on
     // the contact frame. The key easing supplies the swing's acceleration.
@@ -2862,6 +2872,15 @@ export class Player {
     m.armL.rotation.z = jointPose('armLz', armLz, wA * 0.8, 0.8);
     m.elbowR.rotation.x = -jointPose('elR', eR, wA * 0.75, 0.55);
     m.elbowL.rotation.x = -jointPose('elL', eL, wA * 0.75, 0.55);
+    // The shoulder goes with the arm: up as it is raised overhead, forward as it reaches, and it lifts with a breath.
+    const girdle = (arm, x) => {
+      const rest = arm.userData.rest || (arm.userData.rest = arm.position.clone());
+      const up = smooth01((-x - 1.2) / 1.7);
+      const out = Math.sin(clamp(-x, 0, Math.PI));
+      arm.position.set(rest.x * (1 - 0.06 * up), rest.y + 0.035 * up + Math.sin(t * 1.9) * 0.003 * idle, rest.z + 0.022 * out);
+    };
+    girdle(m.armR, m.armR.rotation.x);
+    girdle(m.armL, m.armL.rotation.x);
     const aimed = heldFamily === 'bow' || heldFamily === 'crossbow';
     let weaponPitch = 0;
     let weaponYaw = 0;
@@ -2874,6 +2893,10 @@ export class Player {
     if (heldFamily === 'staff' && this.state === 'idle' && !this.sipping) {
       level = 1;
       weaponPitch = -0.6;
+    }
+    if (heldBlade && locomoting && step.amount > 0) {
+      // The wrist gives as the arm swings, so a blade carried at a run rides steady instead of waving with the fist.
+      weaponPitch -= (m.armR.rotation.x + m.elbowR.rotation.x + 1.09) * 0.6 * Math.min(1, step.amount);
     }
     this.levelRoll = 0;
     this.levelYaw = 0;
@@ -2897,7 +2920,9 @@ export class Player {
       const family = weaponFamily(this.attackItem, this.attackItem.held || this.heldKind);
       const weight = family === 'heavy' ? 1.3 : family === 'scythe' ? 1.15 : family === 'spear' ? 0.6 : family === 'dual' ? 0.75 : 0.7;
       // The wrist is keyed per step and trails the forearm a little after contact.
-      const reach = Math.exp(-Math.pow((tt - hitT) / 0.14, 2));
+      // (Driven into the ground, it stays down until it is heaved out again.)
+      const down = this.attackStep.ground || hitT;
+      const reach = Math.exp(-Math.pow((tt - clamp(tt, hitT, down)) / 0.14, 2));
       // Let the wrists drive the head or edge through the target as the
       // shoulders come forward. Thrusts already have a level weapon track.
       weaponPitch = (k.wp || 0) + (family === 'spear' ? 0 : reach * -k.aR * 0.68) + impact * 0.06 * weight;
@@ -3003,17 +3028,20 @@ export class Player {
       m.shieldG.rotation.z = -m.armL.rotation.z - m.elbowL.rotation.z - m.wristL.rotation.z;
     }
 
-    m.hip.rotation.y = sp.step('pelvis', pelvis, dt, 18, 0.8);
-    this.legYaw = m.hip.rotation.y - step.pelvisYaw * stepW - (acting || rangedAim ? 0 : torsoYaw * 0.3);
+    m.hip.rotation.y = jointPose('pelvis', pelvis, 18, 0.8);
+    this.legYaw = m.hip.rotation.y - step.pelvisYaw * stepW - (acting || rangedAim ? 0 : keyed ? hipKey : torsoYaw * 0.3);
     m.upper.rotation.y = jointPose('torsoY', torsoYaw - pelvis, rate * 0.75, 0.7);
     const meleeSwingOn = this.state === 'attack' && this.attackItem?.kind === 'melee';
     m.upper.rotation.x = jointPose('lean', lean, meleeSwingOn ? 24 : 16, 0.7);
     // The pelvis dips toward the swinging leg; the shoulders stay level over it.
     m.hip.rotation.z = sp.step('pelvisList', list, dt, 20, 0.8);
     m.upper.rotation.z = jointPose('tiltZ', tilt * 0.6, meleeSwingOn ? 18 : 12, 0.9) - m.hip.rotation.z * 1.3;
-    m.head.rotation.x = sp.step('headX', headPitch, dt, rolling ? 40 : 14, rolling ? 0.85 : 0.65);
+    m.head.rotation.x = sp.step('headX', headPitch, dt, rolling ? 40 : lerp(14, 26, this.gazeW || 0), rolling ? 0.85 : 0.7);
     const torsoWorld = m.hip.rotation.y + m.upper.rotation.y;
-    m.head.rotation.y = sp.step('headY', -torsoWorld * 0.55 + headYaw - m.hip.rotation.y * 0, dt, 12, 0.75);
+    // The eyes stay on the target while the shoulders turn under them, as far as the neck goes.
+    this.gazeW = lerp(this.gazeW || 0, this.state === 'attack' || acting ? 1 : 0, Math.min(1, dt * 18));
+    const neck = clamp(headYaw - torsoWorld * lerp(0.55, 1, this.gazeW), -NECK_TURN, NECK_TURN);
+    m.head.rotation.y = sp.step('headY', neck, dt, lerp(12, 34, this.gazeW), 0.85);
     m.upper.position.y = Math.sin(t * 1.9) * 0.006 * idle;
 
     const depth = (th, k) => m.thigh * Math.cos(th) + m.shin * Math.cos(th + k);
@@ -3047,6 +3075,16 @@ export class Player {
     if (grounded && stepW > 0.01) {
       const under = this.obj.position.y + Math.max(0, hopNow) - this.lowestSole();
       if (under > 0) m.hip.position.y += under;
+    }
+    if (riding) this.steps = null;
+    else {
+      // The feet hold their ground while the body moves over them, and step to a new stance (hunterSteps.js).
+      const swinging = this.state === 'attack' && this.attackStep;
+      (this.steps || (this.steps = new FootSteps())).update(this, dt, plantW, {
+        quick: this.state === 'attack' || acting,
+        to: swinging ? (this.attackHitFrac * this.stateDur - this.stateT) : 0,
+        ahead: swinging ? lungeLeft(this.attackStep, this.stateT / this.stateDur) * this.stateDur * 0.75 : 0,
+      });
     }
     if (m.capeG) {
       // The cape flares out behind a running hunter and settles when they stop. Under a quiver it stays strapped

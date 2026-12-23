@@ -45,6 +45,7 @@
  *   fx      slash VFX shape: { tilt, flip, sweep, thrust, spin, heavy }
  *   leap    [height, from, to] the hunter leaves the ground between `from` and `to` (normally the
  *           hit frame): coil, spring, tuck the legs, and land with the blow
+ *   ground  a blow driven into the ground: the weapon stays where it struck until this time, then is lifted
  *   whirl   [from, to, dir] one full body turn (dir * 360 degrees) wound up over that span, so the
  *           weapon comes round into the target as the turn completes
  */
@@ -160,13 +161,13 @@ const COMBOS = {
     {
       // 3. Stepping overhead cleave from a full raise.
       dur: 1.3, hit: 0.56, side: 1, lunge: [5.6, 0.4, 0.58], cancel: 0.88, window: 0.3,
-      dmg: 1.5, reach: 1.2, knock: 1.5,
+      dmg: 1.5, reach: 1.2, knock: 1.5, ground: 0.7,
       fx: { heavy: true, tilt: 1.3 },
       keys: [
         { t: 0.34, e: 'out', aR: -3.05, aRz: 0.1, aL: -2.85, aLz: -0.04, eR: 0.5, eL: 0.5, ty: 0.16, ln: -0.32, hp: -0.16, lL: 0.2, lR: -0.02, wp: -0.22 },
         { t: 0.46, e: 'io', aR: -3.16, aL: -2.95, ln: -0.36, wp: -0.28 },
-        { t: 0.56, e: 'in', aR: -0.78, aRz: 0, aL: -0.8, eR: -0.05, eL: 0, ty: 0, ln: 0.6, cr: 0.18, lL: 0.96, lR: -0.9, hp: 0.26, wp: 0.12 },
-        { t: 0.7, e: 'out', aR: -0.4, aL: -0.45, ln: 0.62, cr: 0.2, wp: 0.05 },
+        { t: 0.56, e: 'in', aR: -1.4, aRz: 0, aL: -1.4, eR: -0.05, eL: 0, ty: 0, ln: 0.58, cr: 0.18, lL: 0.96, lR: -0.9, hp: 0.26, wp: 0.12 },
+        { t: 0.7, e: 'out', aR: -1.3, aL: -1.3, ln: 0.62, cr: 0.2, wp: 0.16 },
         { t: 1, e: 'io', reset: true },
       ],
     },
@@ -200,13 +201,13 @@ const COMBOS = {
     {
       // 3. Earth-splitting slam: full raise, rise on the toes, crash, hold in the ground.
       dur: 1.42, hit: 0.55, side: 1, lunge: [4.6, 0.4, 0.56], cancel: 0.9, window: 0.3,
-      dmg: 1.5, reach: 1.2, knock: 1.6,
+      dmg: 1.5, reach: 1.2, knock: 1.6, ground: 0.76,
       fx: { heavy: true, tilt: 1.4 },
       keys: [
         { t: 0.36, e: 'out', aR: -3.1, aRz: 0.06, aL: -2.95, aLz: -0.04, eR: 0.55, eL: 0.55, ty: 0.08, ln: -0.36, cr: -0.0, hp: -0.22, lL: 0.12, lR: 0.04, wp: -0.3 },
         { t: 0.46, e: 'io', aR: -3.2, aL: -3.05, ln: -0.4, wp: -0.34 },
-        { t: 0.55, e: 'in', aR: 0.04, aRz: 0, aL: 0.0, eR: 0, eL: 0, ty: 0, ln: 0.72, cr: 0.24, lL: 1.0, lR: -0.95, hp: 0.32, wp: 0.26 },
-        { t: 0.76, e: 'hold', ln: 0.68 },
+        { t: 0.55, e: 'in', aR: -1.52, aRz: 0, aL: -1.4, eR: 0.32, eL: 0, ty: 0.1, ln: 0.68, cr: 0.24, lL: 1.0, lR: -0.95, hp: 0.32, wp: 0.3 },
+        { t: 0.76, e: 'out', aR: -1.46, aL: -1.34, ln: 0.72 },
         { t: 1, e: 'io', reset: true },
       ],
     },
@@ -619,8 +620,8 @@ COMBOS.axe = [
   [
     { t: 0.34, e: 'out', aR: -3.02, aRz: 0.13, aL: -2.65, eR: 0.67, eL: 0.55, ty: 0.12, ln: -0.27, wp: -0.38 },
     { t: 0.5, e: 'io', aR: -2.91, eR: 0.65, wp: -0.34 },
-    { t: COMBOS.greatsword[2].hit, e: 'in', aR: -0.95, aRz: 0.03, aL: -1.0, eR: 0.07, eL: 0.11, ty: -0.1, ln: 0.42, cr: 0.12, wp: 0.24, lL: 0.67, lR: -0.62 },
-    { t: 0.72, e: 'out', aR: -0.49, aL: -0.63, ln: 0.37, wp: 0.3 },
+    { t: COMBOS.greatsword[2].hit, e: 'in', aR: -1.34, aRz: 0.03, aL: -1.34, eR: 0.07, eL: 0.11, ty: -0.1, ln: 0.5, cr: 0.12, wp: 0.24, lL: 0.67, lR: -0.62 },
+    { t: 0.72, e: 'out', aR: -1.26, aL: -1.26, ln: 0.54, wp: 0.28 },
   ],
 ].map((keys, i) => ({
   ...COMBOS.greatsword[i],
@@ -636,16 +637,14 @@ COMBOS.axe = [
  * Kept apart from the key tables so the hand-posed arms and torso stay as authored.
  */
 const FLAIR = {
-  sword: [null, null, { leap: 0.6 }],
-  greatsword: [{ whirl: -1 }, null, { leap: 0.8, air: 0.32 }],
-  hammer: [null, null, { leap: 1.0, air: 0.34 }],
-  spear: [null, { whirl: -1, turn: 0.3 }, { leap: 0.32, air: 0.24 }],
-  scythe: [null, null, { leap: 0.4, air: 0.3 }],
-  dual: [null, null, { leap: 0.65, whirl: -1, turn: 0.36 }],
-  claws: [null, null, { leap: 0.7, air: 0.3 }],
-  axe: [null, null, { leap: 0.75, air: 0.32 }],
-  staff: [null, null, { leap: 0.42, air: 0.36 }],
-  wand: [null, null, { leap: 0.28, whirl: 1, turn: 0.4 }],
+  sword: [null, null, { leap: 0.22, air: 0.24 }],
+  greatsword: [null, null, { leap: 0.2, air: 0.24 }],
+  hammer: [null, null, { leap: 0.24, air: 0.24 }],
+  spear: [null, null, { leap: 0.1, air: 0.16 }],
+  dual: [null, null, { leap: 0.24, air: 0.28 }],
+  claws: [null, null, { leap: 0.34, air: 0.26 }],
+  axe: [null, null, { leap: 0.22, air: 0.24 }],
+  staff: [null, null, { leap: 0.12, air: 0.26 }],
 };
 
 function resolve(style, steps) {
@@ -710,18 +709,69 @@ export function comboGuard(style) {
   return (RESOLVED[style] || RESOLVED.sword)[0].guard;
 }
 
+/**
+ * A person swings from the ground up: the feet and hips go first and are braced before the blow lands, the chest
+ * unwinds after them, then the shoulder and elbow, and the wrist lets the weapon go last. Afterwards the weapon runs on
+ * while the hips are already coming back. Each part reads the same keys a little ahead of the arm's time or behind it;
+ * they all meet at the start, at contact and at the end. As fractions of the fastest shift that never runs backwards.
+ */
+const AHEAD = {
+  lL: 0.85, lR: 0.85, cr: 0.62, tl: 0.6, ty: 0.7, ln: 0.5, hp: 0.4,
+  eR: -0.22, eL: -0.22, wp: -0.42, wy: -0.42, wr: -0.42, rl: 0,
+};
+/** Shots and casts are aimed: only the stance and the chest run ahead, and more gently. */
+const AHEAD_AIMED = { lL: 0.6, lR: 0.6, cr: 0.45, ty: 0.25, ln: 0.2 };
+
+/** Time as one part of the body has it: `lead` ahead of (or behind) t between the start, contact and the end. */
+function partTime(t, hit, lead) {
+  if (t < hit) return t + (lead * hit / Math.PI) * Math.sin(Math.PI * t / hit);
+  const rest = 1 - hit;
+  return t + (lead * 0.8 * rest / Math.PI) * Math.sin(Math.PI * (t - hit) / rest);
+}
+
+function trackAt(keys, c, at) {
+  let i = 1;
+  while (i < keys.length - 1 && keys[i].t < at) i++;
+  const a = keys[i - 1];
+  const b = keys[i];
+  const u = Math.min(1, Math.max(0, (at - a.t) / Math.max(1e-4, b.t - a.t)));
+  return a.p[c] + (b.p[c] - a.p[c]) * (EASE[b.e] || EASE.io)(u);
+}
+
+const PARTS = new Map();
+/** Channels grouped by how far they run ahead, so each group looks its keys up once. */
+function groups(table) {
+  let g = PARTS.get(table);
+  if (!g) {
+    const by = new Map();
+    for (const c of CHANNELS) {
+      const lead = table[c] || 0;
+      if (!by.has(lead)) by.set(lead, []);
+      by.get(lead).push(c);
+    }
+    PARTS.set(table, (g = [...by]));
+  }
+  return g;
+}
+
 /** Pose channels of a step at normalised time tt. Writes into `out`. */
 export function sampleStep(step, tt, out = {}) {
   const keys = step.keys;
   const t = Math.min(1, Math.max(0, tt));
-  let i = 1;
-  while (i < keys.length - 1 && keys[i].t < t) i++;
-  const a = keys[i - 1];
-  const b = keys[i];
-  const span = Math.max(1e-4, b.t - a.t);
-  const u = Math.min(1, Math.max(0, (t - a.t) / span));
-  const k = (EASE[b.e] || EASE.io)(u);
-  for (const c of CHANNELS) out[c] = a.p[c] + (b.p[c] - a.p[c]) * k;
+  for (const [lead, channels] of groups(step.aimMode ? AHEAD_AIMED : AHEAD)) {
+    const at = lead ? partTime(t, step.hit, lead) : t;
+    let i = 1;
+    while (i < keys.length - 1 && keys[i].t < at) i++;
+    const a = keys[i - 1];
+    const b = keys[i];
+    const span = Math.max(1e-4, b.t - a.t);
+    const u = Math.min(1, Math.max(0, (at - a.t) / span));
+    const k = (EASE[b.e] || EASE.io)(u);
+    for (const c of channels) out[c] = a.p[c] + (b.p[c] - a.p[c]) * k;
+  }
+  // The hips turn under the chest and are already braced as it comes round.
+  const hipAt = partTime(t, step.hit, step.aimMode ? 0.4 : 0.98);
+  out.py = trackAt(keys, 'ty', hipAt);
   if (step.leap) {
     const [h, t0, t1] = step.leap;
     const air = stepAir(step, t);
@@ -761,6 +811,15 @@ export function stepLunge(step, tt) {
   // Bell-shaped push: the step accelerates in and plants before recovery.
   const u = (tt - from) / (to - from);
   return speed * Math.sin(Math.PI * u) * 1.25;
+}
+
+/** How much of the step's drive is still to come, from tt to its end (times the step's seconds: world units). */
+export function lungeLeft(step, tt) {
+  const l = step.lunge;
+  if (!l || tt >= l[2] || l[0] < 0) return 0;
+  const [speed, from, to] = l;
+  const u = Math.max(0, (tt - from) / (to - from));
+  return speed * 1.25 * (to - from) * (1 + Math.cos(Math.PI * u)) / Math.PI;
 }
 
 export { COMBOS, RANGED, GUARD };

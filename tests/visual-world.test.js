@@ -770,7 +770,8 @@ test('melee combos layer full-body follow-through over each weapon chain', () =>
   const combat = src('src/entities/weaponCombat.js');
   assert.match(player, /Whole-body follow-through/);
   assert.match(player, /impactPulse/);
-  assert.match(player, /headYaw -= torsoYaw/);
+  // The neck undoes the turn of the shoulders, so the eyes stay on the target.
+  assert.match(player, /headYaw - torsoWorld \* lerp\(0\.55, 1, this\.gazeW\)/);
   assert.match(player, /headPitch -= lean/);
   assert.match(player, /family === 'bow'/);
   assert.match(player, /family === 'crossbow'/);
