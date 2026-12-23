@@ -294,8 +294,8 @@ function accessFacts(player, now, expanded) {
     <summary>Gate Pass &amp; wallet · ${PASS_LABEL[accountAccess(player, now)]}</summary>
     <dl class="facts">
       <div><dt>Gate Pass</dt><dd>${status(player.passKnown, player.membershipExpiresAt, 'Inactive')}</dd></div>
-      <div><dt>Paid term</dt><dd>${status(player.paidKnown, player.paidExpiresAt, 'Not active')}</dd></div>
-      <div><dt>Trial pass</dt><dd>${status(player.trialKnown, player.trialPassExpiresAt, 'Not used')}</dd></div>
+      <div><dt>Paid subscription</dt><dd>${status(player.paidKnown, player.paidExpiresAt, 'Not active')}</dd></div>
+      <div><dt>10-day trial pass</dt><dd>${status(player.trialKnown, player.trialPassExpiresAt, 'Not used')}</dd></div>
       <div><dt>Wallet</dt><dd>${esc(wallet)}</dd></div>
       <div><dt>Joined</dt><dd>${esc(dateLabel(player.createdAt))}</dd></div>
     </dl>

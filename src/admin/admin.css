@@ -1766,6 +1766,7 @@ html.ledger #drawer .drawer { max-height:calc(100dvh - 24px); overflow:auto; pad
 .account-access summary { cursor:pointer; color:var(--mg-gold-title); padding:10px 0; font-size:14px; }
 #drawer .facts { font-size:14px; }
 #drawer .facts dt { color:var(--mg-muted); }
+#drawer .account-access dt { font:13px var(--font-body); letter-spacing:normal; }
 @media (min-width:761px) {
   #stage[data-page="hunters"] th, #stage[data-page="accounts"] th { position:sticky; top:0; background:#18151f; z-index:1; }
   .hunters tr[data-player] td, #stage[data-page="hunters"] th { padding:10px 8px; }
