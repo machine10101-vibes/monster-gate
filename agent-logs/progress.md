@@ -6940,12 +6940,6 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Deploys: no World 1 deploy, database or edge function change needed; World 1 runs a19fae51.
 - Not checked: the live site by playing it, phones, a real graphics card, steep ground.
 
-## 2026-12-23 — Release: big catches clear the charter boat's rail (#807)
-- Request: "Merge and publish". Squash-merged as `cde41658`. On the merged head `7fa1aaae`: build ok, `npm test` 2598 pass, 0 fail, smoke ok, quest check exit 0; CI `verify` (second run) and `test-and-build` passed.
-- Runs passed: Build and publish GitHub Pages 51294946424, World 1 production verification 51294946469. monstergate.online served `75caaa6`, which includes it.
-- World 1 not deployed: it uses none of the files changed here. No database or edge function change.
-- Not checked: fishing on the live site, phones, the Casindora ice holes.
-
 ## 2026-12-23 — Release: Fury bar and empty-slot Fury Warrior-only (#809)
 - Request: "Yes" (merge, publish and redeploy World 1).
 - Main merged into the branch twice. First: #804 had fixed the campfire shader on main, so main's `src/world/campfireFx.js` was kept and this branch's guard dropped; log conflicts kept both sides. Second (after a refused merge): release note #806, log only. One commit carried conflict markers in `failures.md` on the branch; fixed before merging (see `failures.md`). Local: `npm run build` ok, `npm test` 2597/2597. CI `test-and-build` and `verify` passed on the final head.
@@ -6953,6 +6947,12 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - World 1 Render deploy `dep-dclp2gnlk1mc73bkmjt0` (manual) built main at `cde4165` (#807, merged right after, contains this change): live, `/healthz` build `cde41658255a`. `gh-pages` `version.json` is now `{"build":"75caaa6"}` (a later release note, also containing this change).
 - No database or edge function change. Not checked: monstergate.online itself, real devices.
 
+
+## 2026-12-23 — Release: big catches clear the charter boat's rail (#807)
+- Request: "Merge and publish". Squash-merged as `cde41658`. On the merged head `7fa1aaae`: build ok, `npm test` 2598 pass, 0 fail, smoke ok, quest check exit 0; CI `verify` (second run) and `test-and-build` passed.
+- Runs passed: Build and publish GitHub Pages 51294946424, World 1 production verification 51294946469. monstergate.online served `75caaa6`, which includes it.
+- World 1 not deployed: it uses none of the files changed here. No database or edge function change.
+- Not checked: fishing on the live site, phones, the Casindora ice holes.
 
 ## 2026-12-23 — Release: skill casts move more like a person (#810)
 
@@ -6962,3 +6962,14 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - World 1 stays on `cde41658255a` (`/healthz` ok): nothing under `server/`, `src/data` or `supabase/` changed since that build. No Render deploy, database or edge function change was needed.
 - What players see: casts start in the hips and meet at the blow, warrior skills redrawn, whirls stepped round, hops at human height, leaps land with their blow, heavy blows in front of the feet. Hurl Axe leaves the hand 0.12 s after the press.
 - Not checked: casts on the live site by eye, phones, two real players watching each other cast, and the seven skills that need a foe near in a live fight.
+
+## 2026-12-23 — Release: exit gates in every den, arches in Morrowgaunt's den (#813)
+- Requests: "Check the exit gates in the older dens too", "Fix the arches in Morrowgaunt's den too", then "Merge and publish both fixes".
+- Measured in all 21 dens with an exit gate (`agent-logs/den-gates/look.mjs`). The gate hid the hunter completely on arriving in the Volcano Den, the Frozen Throne, the Budge Nest, Varkarn's, Morrowgaunt's and the Bellwarden's dens, Pirate Cove, the Sunless Court, Durnhal Deeps and the Sewers; and, on walking back out without turning the camera, in those and the Drowned Grotto, the deep mine, Blackrock Delve, Titanfold and Emberdeep. The Darksycle Den was fine. Castle Falenstine and the fishing grounds have no exit gate.
+- One rule for every den, `tendExitGate` in src/world/cave.js, in place of the five copies of #798 and #803. Two faults of those copies are gone: nothing marked the way out while the gate was not drawn (its swirl now lies on the ground there), and the gate's light went with it, which made lit materials compile again (Frozen Throne, software renderer: 334 ms and 7 programs, now 20 ms and none).
+- Morrowgaunt's trilithons were a quarter turn off, as the arches of #803 were; their colliders and lantern lights were already right. They span the passage, and one between the camera and the hunter steps aside. No other older den turns its arches that way (read through the code).
+- On the merged head `eec68ac8` (main up to `82dce673`): `npm test` 2601 pass / 0 fail, server tests 325 / 0, build ok, smoke ok, cover check clean for Morrowgaunt's den and the five dens whose own rule was taken out. PR checks `test-and-build`, `verify` and `verify-xp-persistence`: success. Main gained #810 and #815 before the merge; the World 1 verification below ran the tests on the two together.
+- Looked at: every den on arriving and on leaving, three with the camera turned to the gate, and Morrowgaunt's passage before and after (`agent-logs/den-gates/before-after.jpg`, `agent-logs/den-arches/morrowgaunt-before-after.jpg`).
+- Squash-merged as `0e6cd98e`. Runs passed: Build and publish GitHub Pages 51299112671, World 1 production verification 51299112277.
+- Deploys: none needed besides Pages. No change in `server/`, `src/data` or `supabase/`, and no database change.
+- Not checked: the live site itself (blocked from this session; the publish runs are the evidence), played by hand, phones.
