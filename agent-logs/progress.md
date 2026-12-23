@@ -6785,6 +6785,35 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - World 1 stays on `bc6cbeaf7d79`: nothing under `server/`, `src/data` or `supabase/` changed. The server reads `attackCombos.js` through `combatMath.js`, so its attack timings, damage, reach and lunges were compared for every weapon and combo step (1077 rows) against the live build: identical. No Render deploy, database or edge function change was needed.
 - What players see: planted feet hold and step one at a time, blows run from the hips to the wrist, eyes stay on the target, heavy finishers land on the ground in front, no whirls or giant leaps on ordinary cuts.
 - Not checked: fights on the live site by eye, phones, most skill casts by eye.
+
+## 2026-12-23 — Fishing: the catch is lifted, held up and put in a bag at the side
+- Request: smoother fishing, and when a fish is caught the hunter pulls it up, raises it in the hand and places it in the bag at their side.
+- New `src/systems/catchHaul.js`: a 2.8 s landing. The fish swings out of the water on a tight line (or up in the net or pot), dripping; the free hand takes it, holds it up while the hunter looks at it, then lowers it into a woven creel on a strap at the hip, whose lid opens and shuts. All 17 catches have their own hold. With a full bag it is let drop instead.
+- Same on every screen: the stroke is `catch` and the fish id is `fi` in the act (`src/net/hunterAct.js`); fish, bag and line are drawn from the figure itself. The landing page's angler does it too.
+- Smoother: the haul holds with the fish pulling until World 1 answers, instead of recasting and being pulled back; the landing runs inside the spot's own rest, so fishing is no slower.
+- Fixed: online, a fast answer left the bite marked as used, so every other bite never asked for a fish. The lines of the large and ocean reels were not drawn on other screens.
+- Checks after moving onto main at `7b1316c4`: `npm run build` ok; `npm test` 2557 pass, 0 fail; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0. Two hunters on a local World 1 (`agent-logs/fishing-catch/two-hunters.mjs`), rod: every fish granted was landed on both screens; walking off, evade and attack fine. The same for the net, before moving onto that main. Pictures in `agent-logs/fishing-catch/`.
+- Not checked: phones, live site, fishing from the charter boat or ice holes by eye, village visits by hand, `test:persistence` (nothing saved changed).
+- To release: the site and a World 1 deploy together (`cleanAct` is shared; an old World 1 drops the new stroke, so others would not see the landing). No database change. Not merged or published.
+
+## 2026-12-23 — Woodcutting: side cuts, edge first
+
+- Branch `claude/confident-gates-ox402l`. The owner asked: the axe blade faced backwards and the chop went straight up and down; make it side chops, one side then the other.
+- Cause: a hatchet's one cutting edge is sculpted along +y and `gripRoll` left it there, facing up and back. It is now turned edge down and ahead wherever a hatchet is held.
+- New stroke (`src/entities/chopPose.js`): the axe is worked free, lifted across, drawn over one shoulder and swung round into that side of the trunk; the next swing comes from the other side. First from the right of the screen, then the left. The axe is keyed and both hands are brought to it (`workAxe` in `hunterArms.js`), the upper hand sliding down the haft.
+- The side rides in the act's existing `dip`, so other screens show the same swing; the blend never changes side mid-swing.
+- The hunter now stands trunk radius + 1.04 m off (`chopStand`), at most as far as before: at the old 1.6 m the bit stopped short of thin trunks. Chop speed, chance, XP and logs are unchanged.
+- Verified: `npm test` in four parts, 2550 pass and 1 fail; that one pinned the old hatchet hold, was updated, and its file passes. `npm run build` ok; server smoke ok. Live key-press loop as a warrior (walk, attack, roll, skill): no page errors. `agent-logs/wood-chop/two-hunters.mjs` on a local World 1: both screens alternate sides with the edge to the trunk. Pictures in `agent-logs/wood-chop/`.
+- Not checked: phones, a real graphics card, chopping the wild tree types by eye (sizes measured only), quests and village by hand.
+- Not released: pushed to the branch only.
+
+## 2026-12-23 — Release: woodcutting side cuts (#794)
+
+- Merged #794 (squash 4cb0a0ac) into main. "Build and publish GitHub Pages" and "World 1 production verification" on 4cb0a0ac: success. monstergate.online `version.json` is `{"build":"4cb0a0a"}`.
+- PR checks `test-and-build` and `verify`: success on 2d07cdba. Local checks are in the entry above.
+- Deploys: no World 1 deploy, database or edge function change needed. The server uses only `cleanAct` from the changed files, and that is unchanged; World 1 runs bc6cbeaf with no difference to main in `server/`, `src/data` or `supabase/`.
+- Not checked: the live site by playing it, phones, a real graphics card, tree types other than birch, oak and maple by eye.
+
 ## 2026-12-23 — The inventory updates while it is open
 - Request: "The hunters inventory should automatically update even if they have the inventory window open", for example when a fish finishes cooking.
 - Cause: the bag was drawn when it opened and after a click in it, never when its contents changed. Cooking, fishing, mining and chopping set a `bagDirty` flag that nothing read; the flag is gone.
