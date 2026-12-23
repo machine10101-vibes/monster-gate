@@ -234,8 +234,10 @@ export class World {
     const falls = land.kind === 'lagoon' && inFallsLake(Math.floor(x) + 0.5, Math.floor(z) + 0.5);
     return Math.max(0, (falls ? TIDE_FALLS.lake.surface : WATER_SURFACE) - h);
   }
+  /** Open water: the sea, a river, a lake. The water on a den's floor is not (it is ground there, and only looks wet). */
   isWater(x, z) {
-    return this.waterDepthAt(x, z) > 0;
+    const land = this.landAt(x, z);
+    return !!land && this.waterDepthAt(x, z, undefined, land) > 0;
   }
   /**
    * True on ground under the water line that the sea is held off: the Drowned Stair off Vinecrest

@@ -5,14 +5,14 @@
 
 ## What changed here
 
-- Main merged in at `9d645d24`, then at `73e09fe1` with no conflict. Conflicts: one import line in `src/world/world.js` (both sides kept) and the two log archives (both entries kept).
+- Main merged in at `9d645d24`, then at `73e09fe1` and `303b5afd` with no conflict. Conflicts: one import line in `src/world/world.js` (both sides kept) and the two log archives (both entries kept).
 - Feet follow the shore as it is drawn. #860 slopes the sand and the bed into each other, while the plan has a flat bed and a step: hunters stood up to their knees in the bed, or in the air over the water's edge (the second is live since #860). `World.footAt` reads the drawn beach and bed (`shoreAt` in `src/world/terrain.js`). Only where hunters stand uses it, their own and other players'; what can be walked still goes by `heightAt`.
 - A drawn beach is a way into the water, though the plan has a step of over 1.01 there.
 - Gilantre's moat is 1.23 deep instead of 0.28. The belt limit had opened it to hunters.
 
 ## Checks
 
-- On the final code (main at `73e09fe1`): `npm test` in four parts, 760 + 676 + 710 + 668 = 2814 pass, 0 fail; `npm run build` ok; `node server/scripts/smoke.mjs` ok; browser smoke of move, attack, evade, faint and return, village talk and a quest step ok. `npm run test:persistence` not run: nothing it covers changed.
+- With main at `73e09fe1`, before the change to the dens (the final run is under Release): `npm test` in four parts, 760 + 676 + 710 + 668 = 2814 pass, 0 fail; `npm run build` ok; `node server/scripts/smoke.mjs` ok; browser smoke of move, attack, evade, faint and return, village talk and a quest step ok. `npm run test:persistence` not run: nothing it covers changed.
 - All 52 lands of Noreldin, 923,000 samples where a hunter can wade: feet over 0.15 below the drawn bed in 0.3% (37% in Oakhollow's water with main merged in and nothing else done), against rock banks; on the beaches 1% off (30% in Oakhollow before).
 - Eight tiles round Casindora's rivers and lakes, feet against the mesh in the running game: within 0.15 but for 39 of 1,773 samples, 28 of them in the Coldbrook, up to 0.35 over its bed.
 - Nobody is stranded: every spot in the water that can be reached from Oakhollow has a way back, and so on the eight tiles of Casindora. One-way spots on dry land went from 165 cells to 31.
@@ -20,9 +20,9 @@
 - Seen in a browser: wading in Oakhollow's pond and lake, Southford's ford, the Silverrun, Mirrormere, Glasmere and the Emerald Pool; the water's edge and the moat beside the same views of the live build.
 - Not checked: a real phone or graphics card, two real players side by side.
 
-## For the owner to decide
+## Dens
 
-- Water slows a hunter in four dens now, where it never did: on average 11% in Quagmaw's fen, 13% in the Pirate Cove, 12% in Sobekar's den and 23% in Bellwarden's church (49% in its deepest part). Monsters there are not slowed.
+- The branch also slowed hunters in the water of four dens, where nothing did before: on average 11% in Quagmaw's fen, 12% in Sobekar's den, 13% in the Pirate Cove and 23% in Bellwarden's church (49% in its deepest part), and the monsters there were not slowed. The owner: "turn it off inside" the dens. Den water now ripples and splashes and does nothing else: full pace, running still trains Agility, and bones can still be buried there (the branch had stopped those two as well). Only `Player.inOpenWater` and `World.isWater` decide it.
 
 ## Failures and retries
 
@@ -31,4 +31,4 @@
 
 ## Release
 
-- Pushed to `gameplay/waist-deep-wading` for #825. Not merged or published: waiting for the owner's word. Site only: the server loads none of the changed files, and no database or edge function changed.
+- The owner: "turn it off inside [the dens] then merge and publish". Results follow in the release note. Site only: the server loads none of the changed files, and no database or edge function changed.

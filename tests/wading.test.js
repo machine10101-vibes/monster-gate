@@ -9,6 +9,7 @@ import { relaxLedges } from '../src/world/relax.js';
 import { generateSouthford, SOUTH_Z } from '../src/world/southford.js';
 import { TILE, toonMaterial } from '../src/engine/materials.js';
 import { generateRing } from '../src/world/ring.js';
+import { BELLWARDEN_DEN } from '../src/data/bellwardenDen.js';
 
 function valley() {
   const w = new World();
@@ -196,4 +197,21 @@ test("Gilantre's moat is too deep to wade", () => {
   w.lands = [land];
   // Due north of the city's middle, from the wall's foot to the outer bank.
   for (let r = 34; r < 42; r++) assert.equal(w.playable(431.5, 144 - r), false, `open at ${r}`);
+});
+
+test('water slows a hunter out in the lands, and not on the floor of a den', () => {
+  const w = valley();
+  const p = hunter(w, 45.5, 101.5);
+  p.updateGround(1 / 60);
+  assert.ok(p.wading && p.inOpenWater && w.isWater(45.5, 101.5));
+  assert.ok(p.wadePace() < 0.8);
+  // Bellwarden's church: water over the floor, and no land of the open world under it.
+  const { ox, oz, water } = BELLWARDEN_DEN;
+  w.bellwardenDen = { contains: (x, z) => x >= ox && z >= oz, wet: () => true, heightAt: () => water - 0.6 };
+  const d = hunter(w, ox + 5.5, oz + 5.5);
+  d.updateGround(1 / 60);
+  assert.ok(d.wading && Math.abs(d.wadeDepth - 0.6) < 1e-6, 'it still splashes');
+  assert.equal(d.inOpenWater, false);
+  assert.equal(d.wadePace(), 1);
+  assert.equal(w.isWater(ox + 5.5, oz + 5.5), false);
 });

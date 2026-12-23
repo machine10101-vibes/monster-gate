@@ -171,6 +171,7 @@ export class Player {
     this.dead = false;
     this.wading = false;
     this.wadeDepth = 0;
+    this.inOpenWater = false;
     this.aimYaw = 0;
     this.heldKind = null;
     this.sheathKind = null;
@@ -1094,7 +1095,7 @@ export class Player {
       }
     }
 
-    if (this.wading && this.state !== 'roll') speed *= 1 - 0.52 * this.wadeDepth / MAX_WADE_DEPTH;
+    if (this.state !== 'roll') speed *= this.wadePace();
     if (this.chillT > 0 && this.state !== 'roll') speed *= 0.6;
     if (this.leapT > 0) {
       this.leapT -= dt;
@@ -1147,7 +1148,7 @@ export class Player {
 
     this.updateGround(dt);
 
-    if (this.state === 'idle' && this.speed > 3.4 && !this.wading && !this.mountKind) {
+    if (this.state === 'idle' && this.speed > 3.4 && !this.inOpenWater && !this.mountKind) {
       this.runAcc = (this.runAcc || 0) + this.speed * dt;
       if (this.runAcc >= 12) {
         this.runAcc -= 12;
@@ -1346,6 +1347,15 @@ export class Player {
     this.wadeSurface = h + depth;
     this.wadeDepth = clamp(this.wadeSurface - this.pos.y, 0, Math.min(depth, MAX_WADE_DEPTH));
     this.wading = this.wadeDepth > 0.01;
+    this.inOpenWater = this.wading && !!this.game.world.landAt?.(this.pos.x, this.pos.z);
+  }
+
+  /**
+   * How much of a hunter's pace is left in water: less, the deeper it is. Only out in the open lands: the water on a
+   * den's floor ripples and splashes, and a fight in it goes as it would on dry stone.
+   */
+  wadePace() {
+    return this.inOpenWater ? 1 - 0.52 * this.wadeDepth / MAX_WADE_DEPTH : 1;
   }
 
   updateGround(dt) {
