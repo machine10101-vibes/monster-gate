@@ -37,7 +37,7 @@ import { DELVE_CREW_RESPAWN } from '../src/data/blackRock.js';
 import { FOLD_CREW_RESPAWN } from '../src/data/cyclopsKing.js';
 import { EMBER_CREW_RESPAWN } from '../src/data/magmaLord.js';
 import { TIDE_DEN, inTideDen, tideGuardPosts } from '../src/data/tideDen.js';
-import { darksycleFloorAt, darksycleGuardPosts } from '../src/data/darksycleDen.js';
+import { DARKSYCLE_DEN, DARKSYCLE_NEST, DARKSYCLE_SPAWN, darksycleFloorAt, darksycleGuardPosts, inDarksycleDen } from '../src/data/darksycleDen.js';
 import { instanceAt, instanceTuning } from '../src/data/instances.js';
 import { CAS_DENS, inCasDen, casDenFloor, denPosts, deepMineOres } from '../src/data/casindoraDens.js';
 import { CAS_FISH_SPOTS } from '../src/data/casindoraFishing.js';
@@ -198,7 +198,7 @@ function keepPosts(tx, tz, localCx, localCz, theta) {
 export function zoneAt(x, z, realm) {
   if (inFishingCharter(x, z)) return 'cave';
   if (realm === 'rift' || (x >= 1600 && x < 1636 && z >= 800 && z < 836)) return 'rift';
-  if (realm === 'cave' || (x >= 800 && x < 840 && z >= 800 && z < 832) || inVolcanoDen(x, z) || inIceDen(x, z) || inBudgeNest(x, z) || inVarkarnDen(x, z) || inMorrowDen(x, z) || inBellwardenDen(x, z) || inVelthraDen(x, z) || inSkyrendDen(x, z) || inQuagmawDen(x, z) || inGrimthreshDen(x, z) || inSobekarDen(x, z) || inPirateCove(x, z) || inSunlessCourt(x, z) || inTideDen(x, z) || inKeep(x, z) || Object.values(CAS_DENS).some((d) => inCasDen(d, x, z))) return 'cave';
+  if (realm === 'cave' || inDarksycleDen(x, z) || inVolcanoDen(x, z) || inIceDen(x, z) || inBudgeNest(x, z) || inVarkarnDen(x, z) || inMorrowDen(x, z) || inBellwardenDen(x, z) || inVelthraDen(x, z) || inSkyrendDen(x, z) || inQuagmawDen(x, z) || inGrimthreshDen(x, z) || inSobekarDen(x, z) || inPirateCove(x, z) || inSunlessCourt(x, z) || inTideDen(x, z) || inKeep(x, z) || Object.values(CAS_DENS).some((d) => inCasDen(d, x, z))) return 'cave';
   // Falenstine is open world: its streets are one zone, not a den.
   if (inRegion(x, z)) return 'Falenstine';
   const tx = STARTER_TX + Math.floor(Number(x) / TILE_SIZE);
@@ -256,11 +256,13 @@ export function spawnPoseFromRow(row, hello = {}) {
   const z = Number.isFinite(hunter.z) ? hunter.z : Number.isFinite(row?.z) ? row.z : 72.5;
   const yaw = Number.isFinite(hunter.yaw) ? hunter.yaw : 0;
   const realm = hunter.realm === 'cave' ? 'cave' : 'over';
+  // A hunter saved where the Darksycle Den's rock now stands (its cave was dug anew) comes back at its gate.
+  const walled = inDarksycleDen(x, z) && darksycleFloorAt(x, z) === null;
   return {
     name: row?.name || state.name || hello.name || 'Hunter',
-    x,
-    y,
-    z,
+    x: walled ? DARKSYCLE_SPAWN.x : x,
+    y: walled ? DARKSYCLE_DEN.floor : y,
+    z: walled ? DARKSYCLE_SPAWN.z : z,
     yaw,
     move: 0,
     anim: 0,
@@ -457,8 +459,8 @@ export function createMonsters() {
   });
   const war = tileOrigin(3, 2);
   list.push(monster('keepwarden_0', 'keepwarden', war.x + 72.5, war.z + 72.5, 3.6, 'The Endless Field'));
-  list.push(monster('darksycle_0', 'darksycledragon', 820, 810, 3, 'cave'));
-  // The dragon's brood: Gate Wraiths and Void Slimes round the walls of the Darksycle Den.
+  list.push(monster('darksycle_0', 'darksycledragon', DARKSYCLE_NEST.x, DARKSYCLE_NEST.z, DARKSYCLE_DEN.nest.h, 'cave'));
+  // The dragon's brood: Gate Wraiths and Void Slimes in the hollows of the cave that leads to it.
   darksycleGuardPosts().forEach(([type, x, z], i) => list.push(monster(`darkbrood_${type}_${i}`, type, x, z, darksycleFloorAt(x, z), 'cave')));
   // Volcanum waits on the far shore of the lava lake; Lava Budge Dragons guard the long cave to him.
   VOLCANO_DEN.dragons.forEach(([x, z], i) => list.push(monster(`lavabudge_${i}`, 'lavabudgedragon', x, z, VOLCANO_DEN.floor, 'cave')));

@@ -417,6 +417,10 @@ export function buildTerrainMeshes(data, material, opt = {}) {
   const { H, zone } = data;
   const { top, tint } = opt.feather ? featherGround(data, width, depth, ox, oz) : data;
   const group = new THREE.Group();
+  // A den can have its walls wear their own stone (opt.sides, by top tile), take the whole of its tint, and stand
+  // lighter or darker than their tops.
+  const sideTint = opt.sideTint ?? 0.55;
+  const sideGain = opt.sideGain ?? 1;
   const smooth = !!opt.smooth || !!data.smooth;
   const hAt = (x, z) => {
     if (x >= 0 && z >= 0 && x < width && z < depth) return H[z * width + x];
@@ -593,7 +597,7 @@ export function buildTerrainMeshes(data, material, opt = {}) {
 
           if (wetTop) continue;
 
-          const sideTiles = sideTilesFor(tl, top, width, depth, x, z);
+          const sideTiles = opt.sides?.get(tl) || sideTilesFor(tl, top, width, depth, x, z);
           const cornerEnd = (cx, cz, hh) => {
             if (!inTile(cx, cz)) return false;
             const ch = hAt(cx, cz);
@@ -712,9 +716,9 @@ export function buildTerrainMeshes(data, material, opt = {}) {
               const bot = matchTop ? 0.96 : (lastSeg ? 0.78 : 0.94);
               const topShade = seg === 0 ? 1.0 : 0.94;
               const lip = matchTop ? (dx !== 0 ? 0.97 : 0.99) : shadeSide;
-              const sr = matchTop ? tr : lerp(1, tr, 0.55);
-              const sg = matchTop ? tg : lerp(1, tg, 0.55);
-              const sb = matchTop ? tb : lerp(1, tb, 0.55);
+              const sr = matchTop ? tr : lerp(1, tr, sideTint) * sideGain;
+              const sg = matchTop ? tg : lerp(1, tg, sideTint) * sideGain;
+              const sb = matchTop ? tb : lerp(1, tb, sideTint) * sideGain;
               const jb = 0.94 + hash2(x * 3 + dx, z * 3 + dz, 19 + seg) * 0.12;
               const cTop = [sr * lip * topShade * jb, sg * lip * topShade * jb, sb * lip * topShade * jb];
               const cBot = [sr * lip * bot * jb, sg * lip * bot * jb, sb * lip * bot * jb];

@@ -120,12 +120,15 @@ test('a den\'s drifting bits are where World 1\'s clock says, whenever a screen 
     assert.ok(Math.abs(a.state[k].y - b.state[k].y) < 1e-3, `bit ${k}: same y`);
     assert.ok(Math.abs(a.state[k].age - b.state[k].age) < 1e-9, `bit ${k}: same age`);
   }
-  const dens = ['velthraDen', 'morrowgauntDen', 'quagmawDen', 'varkarnDen', 'skyrendDen', 'grimthreshDen', 'budgeNest', 'bellwardenDen', 'iceDen', 'volcanoDen'];
+  const dens = ['velthraDen', 'morrowgauntDen', 'quagmawDen', 'skyrendDen', 'grimthreshDen', 'budgeNest', 'bellwardenDen', 'iceDen', 'volcanoDen'];
   for (const d of dens) {
     const f = src(`../src/world/${d}.js`);
     assert.doesNotMatch(f, /Math\.random/, `${d} has no dice of its own`);
     assert.match(f, /clock\.tick\(k, s, T, respawn, move\);/, `${d} runs its bits on the clock`);
   }
+  // These four draw their dust, sparks, fire and falling sand from the clock alone: nothing is kept from frame to frame.
+  for (const d of ['darksycleDen', 'varkarnDen', 'wardedDen']) assert.match(src(`../src/world/${d}.js`), /time\.value = worldSeconds\(\) % 4096;/, `${d} runs its bits on the clock`);
+  for (const d of ['darksycleDen', 'darksycleProps', 'varkarnDen', 'hollowProps', 'wardedDen', 'titanFold', 'foldProps', 'emberdeep', 'emberProps', 'denCraft', 'denStone']) assert.doesNotMatch(src(`../src/world/${d}.js`), /Math\.random|performance\.now|Date\.now/, `${d} has no dice or clock of its own`);
 });
 
 test('a pet\'s stride rides with its owner\'s act, runs forward across the turn, and older acts still pass', () => {
