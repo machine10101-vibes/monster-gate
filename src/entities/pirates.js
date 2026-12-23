@@ -20,7 +20,7 @@ export const RES = DETAIL;
 
 /** Meshes a painted part with its pivot at the origin. Geometry is shared by every clone. */
 function meshOf(part) {
-  const g = greedyMesh(part.M, part.ox, part.oy, part.oz, templ, S / RES);
+  const g = greedyMesh(part.M, part.ox, part.oy, part.oz, templ, S / (part.res || RES), part.flat);
   g.traverse((o) => {
     if (o.isMesh) o.userData.sharedGeo = true;
   });

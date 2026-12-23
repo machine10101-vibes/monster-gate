@@ -1,3 +1,4 @@
+import { addWoodFire } from './woodFire.js';
 import { SURFACE_GLSL } from './waterDetail.js';
 import * as THREE from 'three';
 import { ClockBits, seedHash, spotSeed } from './ambientClock.js';
@@ -755,7 +756,8 @@ export function buildPirateCove(world) {
       taken.push([lx, lz, r]);
       const x = OX + lx;
       const z = OZ + lz;
-      add(parts, x, FLOOR, z, face, scale);
+      const prop = add(parts, x, FLOOR, z, face, scale);
+      if (parts.woodFireScale) addWoodFire(prop, world.mats, 0, 0, 0, 0, parts.woodFireScale);
       world.circle(x, z, r);
       if (light) lights.push({ x, y: FLOOR + lightY, z, color: light });
       item++;

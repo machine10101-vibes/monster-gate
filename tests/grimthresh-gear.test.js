@@ -18,7 +18,7 @@ const SETS = ['grimthreshset', 'grimthreshleather', 'grimthreshcloth'];
 const RARE = ['grimthreshscythe', 'grimthreshlantern'];
 const FACTOR = 1.12;
 const grim = GEAR.filter((g) => g.monster === 'grimthresh');
-const forged = grim.filter((g) => !RARE.includes(g.id));
+const forged = grim.filter((g) => !g.found);
 const glow = (m) => { let n = 0; for (let i = 0; i < m.data.length; i++) if (m.data[i] & (1 << 25)) n++; return n; };
 /** The Velthra piece each Grimthresh piece answers: the same slot or weapon type in the matching set. */
 const VELTH_SET = { grimthreshset: 'velthraset', grimthreshleather: 'velthraleather', grimthreshcloth: 'velthracloth' };

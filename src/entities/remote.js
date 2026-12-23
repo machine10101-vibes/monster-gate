@@ -387,7 +387,8 @@ export class RemoteHunter {
     const fall = (this.y - b.pos.y) / step;
     b.pos.set(this.x, this.y, this.z);
     b.yaw = this.yaw;
-    const h = this.game.world?.heightAt?.(this.x, this.z);
+    const w = this.game.world;
+    const h = (w?.footAt || w?.heightAt)?.call(w, this.x, this.z);
     b.updateWading(Number.isFinite(h) ? h : this.y);
     // The timers Player.update runs down.
     b.stateT += dt;
@@ -423,6 +424,8 @@ export class RemoteHunter {
         b.game.audio.portal();
       },
     });
+    // A swing told for a figure that counts as fallen never started: there is no weapon to pose with.
+    if (b.state === 'attack' && !b.attackItem) b.state = 'idle';
     // The roll's rush of air (Player.tryRoll) and the cry of a fall (Game.onPlayerDeath), as their screen plays them.
     if (b.state !== was && this.clock > 0.5) {
       if (b.state === 'roll') b.game.audio.evade();

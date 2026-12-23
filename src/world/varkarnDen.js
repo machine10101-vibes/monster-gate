@@ -1,24 +1,41 @@
 import * as THREE from 'three';
-import { ClockBits } from './ambientClock.js';
 import { worldSeconds } from './worldClock.js';
 import { TILE } from '../engine/materials.js';
-import { VoxelModel, hash3, jitter } from '../engine/voxel.js';
 import { buildTerrainMeshes } from './terrain.js';
 import { placeRuneGate } from './runeGate.js';
-import { bundle, buildCrystal } from './models.js';
-import { noise, vnoise, segDist } from './volcanoDen.js';
+import { archLine, stepAside } from './denSight.js';
+import { noise, vnoise, segDist } from '../data/denPlans.js';
 import { VARKARN_DEN as V } from '../data/varkarnDen.js';
 import { VARK } from '../data/varkarn.js';
+import {
+  DEN_LAND, archAcross, haloField, lampField, lightShafts, lin, moodBlend, moteField, paintStone, pourSheet, propYard, reachOf,
+  shelvesAt, skinGeometry, skinMesh, spacing, wallSpots, wayDist,
+} from './denCraft.js';
+import {
+  buildAgave, buildAmberCluster, buildBeastRibs, buildBurrowMouth, buildDigCamp, buildDryRoots, buildEggClutch, buildRoofSlab,
+  buildSandHeap, buildSandOutcrop, buildScarabStele, buildShedCase, buildShellShards, buildTuskArch, buildVeinHeart, buildWindPillar,
+} from './hollowProps.js';
 
+/**
+ * The Ironhide Hollow, built. The floor plan is in src/data/varkarnDen.js, shared with the World 1 server; this is what
+ * a hunter sees and walks on. Everything comes from fixed seeds and what moves runs on World 1's clock, so it is the
+ * same on every screen. The follow camera looks north from above and behind, so the rock on its side of the way is
+ * kept low and the rock one looks at climbs in shelves.
+ */
 const W = V.w;
 const D = V.d;
 const OX = V.ox;
 const OZ = V.oz;
 const FLOOR = V.floor;
-const WALL = V.wall;
-const J = (c, x, y, z, s = 0, a = 0.06) => jitter(c, a, hash3(x, y, z, s));
+const LOW = 4.6;
+const SHELF = 1.25;
+const AMBER = VARK.crystal;
+const HALL = { x: V.hall.x - OX, z: V.hall.z - OZ, r: V.hall.r };
+const HEART = { x: V.heart.x - OX, z: V.heart.z - OZ };
 
-const ROCK = { sand: 0xd8b878, sandHi: 0xecd096, sandLo: 0xb89858, stone: 0xa87848, stoneLo: 0x7a5432, dark: 0x4e3424 };
+/** The burrow, lit by the vein alone, and the vault, where the desert's own light falls in. */
+const MOOD = { fog: 0x3b1f10, bg: 0x1a0d07, near: 20, far: 80, sky: 0xffd8a6, ground: 0x7d4526, hemi: 1.28, sun: 0xffdcae, sunI: 0.72 };
+const MOOD_VAULT = { fog: 0x6b4526, bg: 0x2a170c, near: 32, far: 112, sky: 0xffeed2, ground: 0x9a683c, hemi: 1.5, sun: 0xfff0d2, sunI: 1.35 };
 
 const entryHall = (x, z) => x >= 30 && x < 42 && z >= 136 && z < D;
 
@@ -59,117 +76,21 @@ export function planVarkarnDen() {
   return { open, vault };
 }
 
-/* ------------------------------- voxel props ------------------------------- */
-
-/** A plate of chitin Varkarn has shed: a curved maroon shell as big as a house, banded in old gold, a row of horn spikes down its spine. */
-function buildShedPlate(seed) {
-  const L = 44;
-  const H = 40;
-  const T = 22;
-  const M = new VoxelModel(L, H, T);
-  for (let x = 0; x < L; x++) {
-    const u = (x + 0.5 - L / 2) / (L / 2);
-    for (let y = 0; y < H; y++) {
-      const v = y / (H - 1);
-      // A shell leaning back: an arc across, tapering to a rounded crown.
-      const half = Math.sqrt(Math.max(0, 1 - v * v * 0.92));
-      if (Math.abs(u) > half) continue;
-      const bow = (1 - u * u) * 7 + v * 9;
-      const z0 = Math.floor(2 + bow);
-      const edge = Math.abs(u) > half - 0.09 || y < 2;
-      const band = y % 11 === 9 || y % 11 === 10;
-      for (let k = 0; k < 3; k++) {
-        const z = z0 + k;
-        if (z >= T) continue;
-        let c = k === 0 ? VARK.plateLo : hash3(x >> 2, y >> 2, seed, 3) > 0.55 ? VARK.plateMid : VARK.plate;
-        if (k === 2 && hash3(x >> 1, y >> 1, seed, 4) > 0.86) c = VARK.plateHi;
-        if (edge || band) c = k === 2 ? (hash3(x, y, seed, 5) > 0.6 ? VARK.goldHi : VARK.gold) : VARK.goldLo;
-        // Cracks where it split from the hide, the vein's light still in them.
-        const crack = k === 2 && !edge && Math.abs(Math.sin(x * 0.37 + seed) * 9 + 14 - y + Math.sin(y * 0.5) * 2) < 0.6;
-        M.set(x, y, z, crack ? VARK.crystal : J(c, x, y, z, seed, 0.05), crack);
-      }
-      // Horn spikes down the spine.
-      if (Math.abs(u) < 0.06 && y % 9 === 4 && y > 6) {
-        for (let s = 0; s < 6; s++) {
-          const z = z0 + 3 + s;
-          if (z >= T) break;
-          const c = s > 3 ? VARK.tuskHi : s > 1 ? VARK.tusk : VARK.tuskLo;
-          M.set(x, y + (s >> 1), z, c);
-          if (s < 3) M.set(x + 1, y + (s >> 1), z, c);
-        }
-      }
-    }
-  }
-  return bundle([[M, 0.16, L / 2, 0, 4]]);
-}
-
-/** The heart of the crystal vein: a crown of great amber crystals bursting from the wall, the tallest as high as the vault. */
-function buildVeinHeart() {
-  const S = 56;
-  const H = 76;
-  const M = new VoxelModel(S, H, 30);
-  const spire = (bx, bz, h, r, lean, seed) => {
-    for (let y = 0; y < h; y++) {
-      const t = y / h;
-      const rr = t > 0.82 ? r * (1 - t) / 0.18 : r * (0.8 + 0.2 * Math.sin(t * 3));
-      const cx = bx + lean * y;
-      for (let z = Math.floor(bz - rr); z <= bz + rr; z++) {
-        for (let x = Math.floor(cx - rr); x <= cx + rr; x++) {
-          if (Math.abs(x + 0.5 - cx) + Math.abs(z + 0.5 - bz) > rr * 1.25) continue;
-          const core = Math.abs(x + 0.5 - cx) + Math.abs(z + 0.5 - bz) < rr * 0.5;
-          const facet = hash3(x >> 1, y >> 3, z >> 1, seed) > 0.5;
-          const c = core || t > 0.93 ? VARK.crystalHi : facet ? VARK.crystal : t < 0.25 ? VARK.crystalLo : 0xf09428;
-          M.set(x, y, z, c, true);
-        }
-      }
-    }
-  };
-  spire(28, 14, 74, 6.5, 0, 1);
-  spire(17, 16, 54, 5, -0.07, 2);
-  spire(39, 16, 58, 5.2, 0.07, 3);
-  spire(8, 18, 34, 4, -0.16, 4);
-  spire(48, 18, 38, 4, 0.14, 5);
-  spire(23, 22, 26, 3.2, -0.05, 6);
-  spire(34, 23, 22, 3, 0.06, 7);
-  // The rock it breaks out of.
-  for (let x = 0; x < S; x++) {
-    for (let z = 0; z < 30; z++) {
-      const top = 7 + vnoise(x * 0.2, z * 0.2, 9) * 7 - Math.abs(x - S / 2) * 0.12 - z * 0.1;
-      for (let y = 0; y < top; y++) {
-        if (M.get && M.get(x, y, z)) continue;
-        const c = hash3(x >> 1, y >> 1, z >> 1, 10) > 0.5 ? ROCK.stone : ROCK.stoneLo;
-        M.set(x, y, z, J(c, x, y, z, 11, 0.06));
-      }
-    }
-  }
-  return bundle([[M, 0.2, S / 2, 0, 15]]);
-}
-
-/** A clutch of Tusk Beetle eggs: amber globes glued to the floor in a crust of sand. */
-function buildEggClutch(seed) {
-  const M = new VoxelModel(24, 12, 24);
-  for (let k = 0; k < 7; k++) {
-    const cx = 5 + hash3(k, 1, seed, 2) * 14;
-    const cz = 5 + hash3(k, 2, seed, 2) * 14;
-    const r = 2.4 + hash3(k, 3, seed, 2) * 1.6;
-    for (let y = 0; y < r * 2; y++) {
-      for (let z = Math.floor(cz - r); z <= cz + r; z++) {
-        for (let x = Math.floor(cx - r); x <= cx + r; x++) {
-          const d = Math.hypot(x + 0.5 - cx, (y + 0.5 - r) * 0.8, z + 0.5 - cz);
-          if (d > r) continue;
-          // A dark grub curled in the middle of each, seen through the shell.
-          if (d < r * 0.4 && y < r) { M.set(x, y + 1, z, VARK.plate); continue; }
-          const lit = d > r * 0.8 && y > r;
-          M.set(x, y + 1, z, lit ? VARK.crystalHi : y > r * 0.7 ? VARK.crystal : 0xf09428, true);
-        }
-      }
-    }
-  }
-  for (let x = 0; x < 24; x++) for (let z = 0; z < 24; z++) {
-    if (Math.hypot(x - 12, z - 12) < 10 + hash3(x, 0, z, seed) * 2) M.set(x, 0, z, J(ROCK.sandLo, x, 0, z, seed, 0.06));
-  }
-  return bundle([[M, 0.1, 12, 0, 12]]);
-}
+/** Where the big pieces stand, in local cells: [x, z, yaw, scale]. */
+const EGGS = [
+  [57.2, 108.2, 0.3, 1.05], [55.4, 113.2, 1.4, 0.85], [56.6, 102.2, 2.2, 0.95], [51.6, 99.6, 0.9, 0.8],
+  [34.8, 80, 0.5, 0.95], [21.2, 91, 1.8, 1.05], [25, 93.4, 2.9, 0.8], [19.9, 85, 0.1, 0.85],
+  [16.4, 73.6, 1.1, 1], [16.4, 66.2, 2.4, 0.9], [21.2, 62.8, 0.7, 0.8], [29.6, 72.6, 1.6, 0.75],
+];
+const STELES = [[31.4, 137.4, 0.25, 1], [40.6, 137.4, -0.25, 1.05], [28.4, 48.2, 0.3, 1.15], [43.8, 48.2, -0.3, 1.15]];
+const SLABS = [[20.2, 42.2, 0.7, 1], [58.6, 20.4, -1.2, 0.95], [56, 38.4, 2.3, 0.85], [47.4, 120, 1.9, 0.7]];
+const SHARDS = [[17.5, 28.6, 0.4, 1], [54.4, 30.4, 1.6, 1.1], [27.4, 11, 2.2, 1], [45, 11.6, 0.8, 1.1], [44.4, 38.6, 2.8, 0.9], [28.6, 40.2, 1.3, 0.8], [40.4, 112, 0.6, 0.8]];
+const AGAVES = [[19, 24.4, 1, 1.1], [53.4, 22.6, 2, 1], [22.6, 38.6, 3, 1], [50.6, 33.8, 4, 1.2], [30.6, 45.6, 5, 0.9], [43.2, 45.4, 6, 1], [25.2, 17.6, 7, 0.9], [47.6, 16.8, 8, 1]];
+/** The bones of something Varkarn brought down, along the vault's south-east wall. */
+const RIBS = { x: 50.4, z: 42.6, yaw: 0.77 };
+const CAMP = { x: 32.3, z: 142.3, yaw: 0.12 };
+/** Tusk arches over the way: the stretch of the path each stands across, how far along it, and how high it is built. */
+const ARCHES = [[1, 0.1, 1], [4, 0.12, 1.02], [7, 0.5, 1.28]];
 
 /**
  * The Ironhide Hollow. A map of its own, far from the overworld: a sandstone burrow under the dunes, lit by
@@ -178,196 +99,108 @@ function buildEggClutch(seed) {
  */
 export function buildVarkarnDen(world) {
   const { open, vault } = planVarkarnDen();
+  const cellOpen = (x, z) => x >= 0 && z >= 0 && x < W && z < D && open[z * W + x] === 1;
+  const pillarAt = (x, z) => V.pillars.some(([px, pz, pr]) => Math.hypot(x + 0.5 - px, z + 0.5 - pz) < pr);
+  const way = (x, z) => wayDist([...V.path, [HALL.x, HALL.z]], x, z);
   const H = new Float32Array(W * D);
-  const zone = new Uint8Array(W * D);
-  const top = new Uint8Array(W * D);
-  const tint = new Float32Array(W * D * 3);
-  const pathMask = new Float32Array(W * D);
-  const slope = new Float32Array(W * D);
-  const forest = new Float32Array(W * D);
-  const hx = V.hall.x - OX;
-  const hz = V.hall.z - OZ;
-  // The vein runs through the walls in a few long seams; ground and rock near one glow amber.
-  const vein = (x, z) => {
-    const a = Math.abs(Math.sin(x * 0.11 + z * 0.05) * 14 + Math.sin(z * 0.09) * 6 - ((x + z * 0.4) % 23) + 11);
-    return Math.max(0, 1 - a / 3.2);
-  };
-  for (let z = 0; z < D; z++) {
-    for (let x = 0; x < W; x++) {
-      const i = z * W + x;
-      const n = noise(x, z, 72);
-      const patch = vnoise(x * 0.16, z * 0.16, 73) * 0.7 + vnoise(x * 0.45, z * 0.45, 74) * 0.3;
-      const glow = vein(x, z);
-      let h = FLOOR + n * 0.08;
-      let tile = patch < 0.3 ? TILE.GRAVEL : TILE.SAND;
-      let r = 0.98 + glow * 0.3;
-      let g = 0.86 + glow * 0.12;
-      let b = 0.66 - glow * 0.1;
-      if (vault[i]) {
-        // The middle of the vault is bright, drifted sand where the roof fell in.
-        const cd = Math.hypot(x + 0.5 - hx, z + 0.5 - hz);
-        const lit = Math.max(0, 1 - cd / 11);
-        tile = TILE.SAND;
-        r += lit * 0.2;
-        g += lit * 0.2;
-        b += lit * 0.2;
-        h += lit * 0.25 * vnoise(x * 0.3, z * 0.3, 75);
-      }
-      if (!open[i]) {
-        const cd = Math.hypot(x + 0.5 - hx, z + 0.5 - hz);
-        const beyond = cd - V.hall.r;
-        const strata = vnoise(x * 0.12, z * 0.14, 76) * 0.65 + vnoise(x * 0.4, z * 0.4, 81) * 0.35;
-        h = WALL + n * 0.9 + vnoise(x * 0.3, z * 0.3, 77) * 1.2;
-        // Round the vault the wall climbs in broken shelves to the hole in the roof; the pillars stand as tall.
-        if (cd < V.hall.r) h = 13.5 + n * 1.5;
-        else if (z < hz + V.hall.r + 6 && beyond < 12) h = (beyond < 2 ? 8.4 : beyond < 5 ? 11.6 : 15) + vnoise(x * 0.3, z * 0.3, 78);
-        // Sandstone in broad warm bands, darker toward the deep rock.
-        tile = strata > 0.66 ? TILE.DIRT : strata < 0.36 ? TILE.SAND : TILE.GRAVEL;
-        r = (tile === TILE.SAND ? 0.86 : tile === TILE.DIRT ? 1.0 : 1.12) + strata * 0.1 + glow * 0.5;
-        g = (tile === TILE.SAND ? 0.7 : tile === TILE.DIRT ? 0.74 : 0.82) + strata * 0.06 + glow * 0.2;
-        b = (tile === TILE.SAND ? 0.5 : tile === TILE.DIRT ? 0.52 : 0.56) - glow * 0.12;
-      }
-      H[i] = h;
-      top[i] = tile;
-      tint[i * 3] = r;
-      tint[i * 3 + 1] = g;
-      tint[i * 3 + 2] = b;
+  for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) {
+    const i = z * W + x;
+    if (!open[i]) {
+      H[i] = pillarAt(x, z) ? FLOOR : wallHeight(cellOpen, x, z);
+      continue;
     }
+    // Drifted sand: a low swell everywhere, a dune in the middle of the vault where the roof came in.
+    const lit = vault[i] ? Math.max(0, 1 - Math.hypot(x + 0.5 - HALL.x, z + 0.5 - HALL.z) / 11) : 0;
+    H[i] = FLOOR + noise(x, z, 72) * 0.05 + vnoise(x * 0.16, z * 0.16, 74) * 0.1 + lit * 0.25 * vnoise(x * 0.3, z * 0.3, 75);
   }
-  const data = { H, zone, top, tint, pathMask, slope, forest };
-  const land = buildTerrainMeshes(data, world.mats.terrain, { width: W, depth: D, ox: OX, oz: OZ });
   const group = new THREE.Group();
   group.name = 'varkarn-den';
-  group.add(land);
   group.visible = false;
 
-  const sample = (x, z) => {
+  const cell = (x, z) => {
     const lx = Math.floor(x - OX);
     const lz = Math.floor(z - OZ);
-    if (lx < 0 || lz < 0 || lx >= W || lz >= D) return WALL;
-    return H[lz * W + lx];
+    return lx < 0 || lz < 0 || lx >= W || lz >= D ? -1 : lz * W + lx;
   };
-  const cellOpen = (lx, lz) => lx >= 0 && lz >= 0 && lx < W && lz < D && open[lz * W + lx] === 1;
-
-  const add = (parts, x, y, z, rot = 0, scale = 1) => {
-    const g = new THREE.Group();
-    for (const p of parts) {
-      const mat = p.kind === 'glow' ? world.mats.glow : p.kind === 'window' ? world.mats.window : world.mats.solid;
-      if (!p.geo) continue;
-      g.add(new THREE.Mesh(p.geo, mat));
-    }
-    g.position.set(x, y, z);
-    g.rotation.y = rot;
-    g.scale.setScalar(scale);
-    group.add(g);
-    return g;
+  const sample = (x, z) => {
+    const i = cell(x, z);
+    return i < 0 ? V.wall : H[i];
   };
 
+  /* ------------------------------ what blocks a step, and what gives light ------------------------------ */
+  // Set out at once (the den's shared decor and the monsters keep clear of these); the models come with prepare().
   const lights = [];
-  const m = world.models;
-  const A = m.arctic;
-  const amber = [1, 2, 3].map((s) => buildCrystal(s + 40, VARK.crystal));
-
-  /* ------------------------------ the crystal vein ------------------------------ */
-  // Amber crystals grow out of the foot of the walls wherever a seam of the vein meets open ground,
-  // and light the burrow: there are no torches down here.
-  let grown = 0;
-  let lit = 0;
-  for (let z = 2; z < D - 2; z++) {
-    for (let x = 2; x < W - 2; x++) {
-      const i = z * W + x;
-      if (open[i]) continue;
-      const beside = open[i - 1] || open[i + 1] || open[i - W] || open[i + W];
-      if (!beside) continue;
-      const n = noise(x, z, 79);
-      if (vein(x, z) < 0.35 && n < 0.93) continue;
-      if (n < 0.45 || grown >= 150) continue;
-      const wx = OX + x + 0.5;
-      const wz = OZ + z + 0.5;
-      // Stand it on the floor just inside the wall, leaning on it.
-      const ox = open[i - 1] ? -0.55 : open[i + 1] ? 0.55 : 0;
-      const oz = open[i - W] ? -0.55 : open[i + W] ? 0.55 : 0;
-      add(amber[grown % 3], wx + ox, FLOOR - 0.1, wz + oz, n * 40, 1.6 + (grown % 4) * 0.55);
-      if (grown % 5 === 0 && lit < 26) {
-        lights.push({ x: wx + ox, y: FLOOR + 1.6, z: wz + oz, color: VARK.crystal });
-        lit++;
-      }
-      grown++;
-    }
-  }
-  // A few high on the vault's shelves and the pillars, so the light climbs the walls.
+  const lamps = [];
+  /** A lamp: seen as a light when it is one of the nearest, and always laid into the stone round it. */
+  const lamp = (lx, up, lz, color, r = 6.5, k = 1) => {
+    lights.push({ x: OX + lx, y: FLOOR + up, z: OZ + lz, color });
+    lamps.push({ x: lx, z: lz, r, k, color });
+  };
+  const circle = (lx, lz, r) => world.circle(OX + lx, OZ + lz, r);
   for (const [lx, lz, pr] of V.pillars) {
-    for (let k = 0; k < 5; k++) {
-      const a = k * 1.3 + lx;
-      const x = OX + lx + Math.cos(a) * (pr + 0.5);
-      const z = OZ + lz + Math.sin(a) * (pr + 0.5);
-      add(amber[k % 3], x, FLOOR - 0.1 + (k % 2) * 0.2, z, a, 1.8 + (k % 3) * 0.5);
-    }
-    world.circle(OX + lx, OZ + lz, pr + 0.9);
-    lights.push({ x: OX + lx, y: FLOOR + 2.4, z: OZ + lz + pr + 1, color: VARK.crystal });
+    circle(lx, lz, pr + 0.9);
+    lamp(lx + (lx < HALL.x ? 2.4 : -2.4), 2.4, lz + 1, AMBER, 7.5);
   }
-
-  /* ------------------------------- the heart ------------------------------- */
-  const heart = add(buildVeinHeart(), V.heart.x, FLOOR - 0.4, V.heart.z, 0, 1);
-  heart.name = 'varkarn-vein-heart';
   for (let dx = -5; dx <= 5; dx += 2) world.circle(V.heart.x + dx, V.heart.z + 0.6, 1.6);
-  lights.push({ x: V.heart.x, y: FLOOR + 5, z: V.heart.z + 4, color: VARK.crystalHi });
-  lights.push({ x: V.heart.x - 6, y: FLOOR + 3, z: V.heart.z + 5, color: VARK.crystal });
-  lights.push({ x: V.heart.x + 6, y: FLOOR + 3, z: V.heart.z + 5, color: VARK.crystal });
-
-  /* ------------------------------ shed plates ------------------------------ */
-  const plates = [buildShedPlate(1), buildShedPlate(2)];
-  V.plates.forEach(([lx, lz, yaw], k) => {
-    const x = OX + lx + 0.5;
-    const z = OZ + lz + 0.5;
-    // Lean each one back against the wall behind it, its outer face to the vault.
-    const face = Math.atan2(V.hall.x - x, V.hall.z - z);
-    const g = add(plates[k % 2], x, FLOOR - 0.2, z, face + yaw * 0.3, 1 + (k % 2) * 0.12);
-    g.rotation.order = 'YXZ';
-    g.rotation.x = -0.32;
-    g.name = 'varkarn-shed-plate';
-    for (let s = -2; s <= 2; s++) world.circle(x + Math.cos(face) * s * 1.5, z - Math.sin(face) * s * 1.5, 1.5);
+  lamp(HEART.x, 5, HEART.z + 4, VARK.crystalHi, 15, 1.5);
+  lamp(HEART.x - 6, 3, HEART.z + 5, AMBER, 9);
+  lamp(HEART.x + 6, 3, HEART.z + 5, AMBER, 9);
+  const cases = V.plates.map(([px, pz, turn], k) => {
+    const lx = px + 0.5;
+    const lz = pz + 0.5;
+    // Each leans back against the wall behind it, its outer face to the vault.
+    const face = Math.atan2(HALL.x - lx, HALL.z - lz);
+    for (let s = -2; s <= 2; s++) circle(lx + Math.cos(face) * s * 1.5, lz - Math.sin(face) * s * 1.5, 1.5);
+    return { lx, lz, yaw: face + turn * 0.3, scale: 1.02 + (k % 2) * 0.12, k };
   });
-
-  /* ------------------------------ beetle hollows ------------------------------ */
-  const eggs = [buildEggClutch(1), buildEggClutch(2), buildEggClutch(3)];
-  let clutch = 0;
-  for (const [px, pz, pr] of V.hollows) {
-    for (let k = 0; k < 4; k++) {
-      const a = k * 1.7 + px * 0.3;
-      const lx = Math.floor(px + Math.cos(a) * (pr - 2.2));
-      const lz = Math.floor(pz + Math.sin(a) * (pr - 2.2));
-      if (!cellOpen(lx, lz)) continue;
-      const x = OX + lx + 0.5;
-      const z = OZ + lz + 0.5;
-      add(eggs[clutch % 3], x, sample(x, z), z, a, 1 + (clutch % 2) * 0.25);
-      world.circle(x, z, 0.9);
-      if (k === 0) lights.push({ x, y: FLOOR + 1.2, z, color: VARK.crystalLo });
-      clutch++;
-    }
+  EGGS.forEach(([lx, lz, , s], k) => {
+    circle(lx, lz, 1.15 * s);
+    lamp(lx, 1.2, lz, k % 2 ? AMBER : 0xff8a2c, 5.4, 1.1);
+  });
+  for (const [lx, lz, , s] of STELES) {
+    circle(lx, lz, 0.85 * s);
+    lamp(lx, 3.2 * s, lz + 0.7, AMBER, 4, 0.6);
   }
-  // What the beetles have dragged down here, and what Varkarn has trodden on.
-  for (const [lx, lz, kind, s] of [[47, 112, 'ribCage', 0.5], [31, 90, 'tusks', 0.6], [19, 75, 'ribCage', 0.45], [26, 40, 'tusks', 0.8], [47, 38, 'ribCage', 0.7], [22, 22, 'tusks', 0.7], [50, 20, 'ribCage', 0.6]]) {
-    if (!cellOpen(lx, lz) || !A?.[kind]) continue;
-    const x = OX + lx + 0.5;
-    const z = OZ + lz + 0.5;
-    add(A[kind][(lx + lz) % A[kind].length], x, sample(x, z), z, lx, s);
-    world.circle(x, z, 0.7);
+  for (const [lx, lz, , s] of SLABS) circle(lx, lz, 1.7 * s);
+  for (let k = -2; k <= 2; k++) circle(RIBS.x + Math.cos(RIBS.yaw) * k * 1.7, RIBS.z - Math.sin(RIBS.yaw) * k * 1.7, 1.1);
+  circle(CAMP.x - 0.3, CAMP.z, 0.8);
+  circle(CAMP.x + 1.1, CAMP.z - 0.4, 0.5);
+  lamp(CAMP.x - 0.4, 1.4, CAMP.z + 0.3, 0xffd070, 7, 1.3);
+  const arches = ARCHES.map(([seg, t, tall], k) => {
+    const a = { ...archAcross(cellOpen, V.path[seg], V.path[seg + 1], t), tall, k };
+    for (const s of [-1, 1]) circle(a.x + a.nx * s * a.half, a.z + a.nz * s * a.half, 1);
+    lamp(a.x, 4.4, a.z, AMBER, 6, 0.6);
+    return a;
+  });
+  // Amber grows out of the foot of the walls wherever a seam of the vein meets open ground: there are no torches here.
+  const taken = [...EGGS, ...STELES, ...SLABS, ...V.pillars.map(([x, z]) => [x, z]), ...cases.map((c) => [c.lx, c.lz]), ...V.guards.map(([x, z]) => [x - OX, z - OZ])];
+  for (const a of arches) for (const s of [-1, 1]) taken.push([a.x + a.nx * s * a.half, a.z + a.nz * s * a.half]);
+  const free = (x, z, r) => !taken.some(([tx, tz]) => Math.hypot(tx - x, tz - z) < r)
+    && Math.hypot(x - RIBS.x, z - RIBS.z) > 7 && Math.hypot(x - CAMP.x, z - CAMP.z) > 3.6 && z < 138.5;
+  const spots = wallSpots(cellOpen, W, D, 79);
+  const apart = spacing();
+  const amber = [];
+  for (const s of spots) {
+    const lx = s.x + 0.5 + s.nx * 0.95;
+    const lz = s.z + 0.5 + s.nz * 0.95;
+    if (s.n < 0.4 || seam(s.x, s.z) < 0.12 || Math.hypot(lx - HEART.x, lz - HEART.z) < 9 || way(lx, lz) < 3.4) continue;
+    if (!free(lx, lz, 2.9) || !apart(lx, lz, 4.8)) continue;
+    const scale = 0.72 + ((s.n * 977) % 1) * 0.5 + (vault[Math.floor(lz) * W + Math.floor(lx)] ? 0.25 : 0);
+    amber.push({ lx, lz, yaw: s.n * 40, scale, k: Math.floor(s.n * 991) % 3 });
+    circle(lx, lz, 0.72 * scale);
+    lamp(lx, 1.8 * scale, lz, AMBER, 6.8);
   }
-  // Fallen rock along the walls, never in the walking line.
-  let rocks = 0;
-  for (let z = 3; z < D - 3; z++) {
-    for (let x = 3; x < W - 3; x++) {
-      const i = z * W + x;
-      if (!open[i] || rocks >= 46) continue;
-      const edge = !open[i - 1] || !open[i + 1] || !open[i - W] || !open[i + W];
-      if (!edge || noise(x, z, 80) > 0.07) continue;
-      const wx = OX + x + 0.5;
-      const wz = OZ + z + 0.5;
-      add(rocks % 3 === 0 ? m.boulders[rocks % 2] : m.rocks[rocks % 4], wx, sample(wx, wz), wz, x * z, 0.8 + (rocks % 3) * 0.3);
-      world.circle(wx, wz, 0.5);
-      rocks++;
-    }
+  // Sand runs down where the roof has cracked, and heaps up under it.
+  const falls = [];
+  const sandApart = spacing();
+  for (const s of spots) {
+    const lx = s.x + 0.5;
+    const lz = s.z + 1.5;
+    if (s.nz !== 1 || !cellOpen(s.x - 1, s.z + 1) || !cellOpen(s.x + 1, s.z + 1) || cellOpen(s.x - 1, s.z) || cellOpen(s.x + 1, s.z)) continue;
+    if (H[s.z * W + s.x] < 7.4 || way(lx, lz + 1) < 3.4 || !free(lx, lz, 3.4) || amber.some((a) => Math.hypot(a.lx - lx, a.lz - lz) < 3)) continue;
+    if (!sandApart(lx, lz, 9)) continue;
+    falls.push({ lx, lz: s.z + 1.06, h: H[s.z * W + s.x] - FLOOR, w: 0.9 + ((s.n * 53) % 1) * 0.7 });
+    circle(lx, lz + 0.4, 1.1);
   }
 
   // The way out is a rune gate across the entry hall. Walk into its opening to leave.
@@ -375,93 +208,92 @@ export function buildVarkarnDen(world) {
   const gateZ = V.gate.z;
   placeRuneGate(world, { name: 'varkarn-den-gate', parent: group, x: gateX, z: gateZ, y: FLOOR, yaw: Math.PI, collide: false });
   for (const lx of [-3.3, 3.3]) world.circle(gateX + lx, gateZ, 0.9);
-  lights.push({ x: gateX, y: FLOOR + 2.5, z: gateZ - 4, color: 0xffc070 });
+  lamp(gateX - OX, 2.5, gateZ - OZ - 4, 0xffc070, 8, 0.8);
+  // The desert's light, through the hole in the vault's roof.
+  lamp(HALL.x, 6, HALL.z, 0xffe2b0, 19, 1.3);
 
-  /* ------------------------------ the fallen roof ------------------------------ */
-  // Desert light falls through the hole in the vault's roof in a broad shaft.
-  const shaftMat = new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-    blending: THREE.AdditiveBlending,
-    fog: false,
-    uniforms: { uTime: { value: 0 } },
-    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: `
-      varying vec2 vUv; uniform float uTime;
-      void main(){
-        float ray = 0.55 + 0.45 * sin(vUv.x * 40.0 + sin(uTime * 0.3 + vUv.x * 9.0) * 2.0);
-        float a = smoothstep(0.0, 0.25, vUv.y) * (1.0 - vUv.y * 0.35) * ray * 0.1;
-        gl_FragColor = vec4(vec3(1.0, 0.9, 0.68) * a, a);
-      }`,
-  });
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(6.5, 10.5, 26, 24, 1, true), shaftMat);
-  shaft.position.set(V.hall.x, FLOOR + 13, V.hall.z);
-  shaft.name = 'varkarn-light-shaft';
-  shaft.renderOrder = 5;
-  group.add(shaft);
-  lights.push({ x: V.hall.x, y: FLOOR + 6, z: V.hall.z, color: 0xffe2b0 });
+  let made = null;
+  /** The land, the props and the light in the rock, built the first time a hunter goes in. */
+  const build = () => {
+    if (made) return made;
+    const time = { value: 0 };
+    group.add(buildLand(world, { open, vault, H, lamps, way, pillarAt }));
+    group.add(buildVeins({ open, H, time }));
+    const yard = propYard(world, group, { ox: OX, oz: OZ, name: 'varkarn' });
+    const floorAt = (lx, lz) => sample(OX + lx, OZ + lz);
 
-  /* ------------------------------- particles ------------------------------- */
-  // Motes of the vein's light drifting up through the burrow, and sand sifting down the shaft.
-  const BITS = 240;
-  const openCells = [];
-  const vaultCells = [];
-  for (let i = 0; i < W * D; i++) {
-    if (!open[i]) continue;
-    openCells.push(i);
-    if (vault[i] && Math.hypot((i % W) + 0.5 - hx, Math.floor(i / W) + 0.5 - hz) < 9) vaultCells.push(i);
-  }
-  const pos = new Float32Array(BITS * 3);
-  const col = new Float32Array(BITS * 3);
-  const size = new Float32Array(BITS);
-  const life = new Float32Array(BITS);
-  const state = Array.from({ length: BITS }, () => ({}));
-  // The bits run on World 1's clock with fixed dice (ClockBits), so every hunter in here sees the same ones.
-  const clock = new ClockBits(BITS, 0x7e23);
-  const R = clock.r;
-  const respawn = (k) => {
-    const s = state[k];
-    s.sand = k % 3 === 0;
-    const cells = s.sand ? vaultCells : openCells;
-    const i = cells[Math.floor(R() * cells.length)];
-    s.x = OX + (i % W) + R();
-    s.z = OZ + Math.floor(i / W) + R();
-    s.y = s.sand ? FLOOR + 10 + R() * 12 : FLOOR + 0.2 + R() * 3;
-    s.vy = s.sand ? -(1.6 + R() * 1.6) : 0.25 + R() * 0.5;
-    s.max = s.sand ? 6 + R() * 3 : 4 + R() * 5;
+    const crystals = [buildAmberCluster(1), buildAmberCluster(2, { n: 7, tall: 22 }), buildAmberCluster(3, { n: 5, tall: 25 })];
+    for (const a of amber) yard.put(crystals[a.k], a.lx, FLOOR - 0.1, a.lz, a.yaw, a.scale);
+    yard.one('varkarn-vein-heart', buildVeinHeart(), HEART.x, FLOOR - 0.3, HEART.z);
+    V.pillars.forEach(([lx, lz, r], k) => yard.one('varkarn-pillar', buildWindPillar(k + 1, r + 0.3, 13 + (k % 2) * 1.5), lx, FLOOR - 0.2, lz, k * 1.3));
+    const shells = [buildShedCase(1), buildShedCase(2)];
+    for (const c of cases) {
+      const g = yard.one('varkarn-shed-plate', shells[c.k % 2], c.lx, FLOOR - 0.35, c.lz, c.yaw, c.scale);
+      g.rotation.order = 'YXZ';
+      g.rotation.x = -0.3;
+    }
+    const clutches = [buildEggClutch(1), buildEggClutch(2), buildEggClutch(3)];
+    EGGS.forEach(([lx, lz, yaw, s], k) => yard.put(clutches[k % 3], lx, floorAt(lx, lz) - 0.12, lz, yaw, s));
+    const stones = [buildScarabStele(1), buildScarabStele(2)];
+    STELES.forEach(([lx, lz, yaw, s], k) => yard.put(stones[k % 2], lx, FLOOR - 0.05, lz, yaw, s, 0, k % 2 ? 0.05 : -0.04));
+    const slabs = [buildRoofSlab(1), buildRoofSlab(2)];
+    SLABS.forEach(([lx, lz, yaw, s], k) => yard.put(slabs[k % 2], lx, FLOOR - 0.1, lz, yaw, s));
+    const shards = [buildShellShards(1), buildShellShards(2)];
+    SHARDS.forEach(([lx, lz, yaw, s], k) => yard.put(shards[k % 2], lx, floorAt(lx, lz) + 0.02, lz, yaw, s));
+    const agaves = [buildAgave(1), buildAgave(2), buildAgave(3)];
+    AGAVES.forEach(([lx, lz, yaw, s], k) => yard.put(agaves[k % 3], lx, floorAt(lx, lz) - 0.05, lz, yaw, s));
+    yard.put(buildBeastRibs(2), RIBS.x, FLOOR - 0.3, RIBS.z, RIBS.yaw);
+    yard.one('varkarn-dig-camp', buildDigCamp(1), CAMP.x, FLOOR, CAMP.z, CAMP.yaw);
+    const heaps = [buildSandHeap(1), buildSandHeap(2)];
+    falls.forEach((f, k) => yard.put(heaps[k % 2], f.lx, FLOOR - 0.05, f.lz, 0, 0.9 + (k % 3) * 0.12));
+
+    // The walls themselves: shoulders of sandstone standing out of them, burrows, roots trailing over their edges.
+    const outcrops = [1, 2, 3, 4, 5, 6].map((s) => buildSandOutcrop(s));
+    const roots = [1, 2, 3].map((s) => buildDryRoots(s));
+    const mouths = [buildBurrowMouth(1, true), buildBurrowMouth(2), buildBurrowMouth(3, true)];
+    const room = spacing();
+    for (const c of cases) room(c.lx, c.lz, 0);
+    for (const f of falls) room(f.lx, f.lz - 1, 0);
+    for (const s of STELES) room(s[0], s[1], 0);
+    const hollow = (x, z) => V.hollows.some(([px, pz, pr]) => Math.hypot(x - px, z - pz) < pr + 2.5);
+    for (const s of spots) {
+      if (s.nz < 0 || s.z > D - 9 || pillarAt(s.x, s.z)) continue;
+      const h = H[s.z * W + s.x];
+      const x = s.x + 0.5;
+      const z = s.z + 0.5;
+      const v = (s.n * 997) % 1;
+      if (hollow(s.x, s.z) && s.n > 0.62 && s.n < 0.8 && h > 5 && room(x, z, 4.4)) yard.put(mouths[Math.floor(v * 3)], x + s.nx * 0.5, FLOOR + (v > 0.6 ? 0.1 : 0.5), z + s.nz * 0.5, s.yaw, 0.82 + v * 0.2);
+      else if (s.n < 0.22 && room(x, z, 3.6)) yard.put(outcrops[Math.floor(v * 6)], x + s.nx * 0.1, FLOOR - 0.15, z + s.nz * 0.1, s.yaw + (v - 0.5) * 0.5, 0.8 + ((s.n * 53) % 1) * 0.5);
+      else if (h > 6.8 && s.n > 0.8 && room(x, z, 2.6)) yard.put(roots[Math.floor(v * 3)], x + s.nx * 0.56, h + 0.06, z + s.nz * 0.56, s.yaw, 0.85 + v * 0.5);
+    }
+    yard.flush();
+    const archSight = arches.map((a) => {
+      const g = yard.one('varkarn-tusk-arch', buildTuskArch(a.half, a.k + 1), a.x, FLOOR - 0.2, a.z, a.along);
+      g.scale.y = a.tall;
+      return { g, line: archLine(g) };
+    });
+
+    /* what moves: sand running down the walls, the vein's light, dust in the sun */
+    const at = (lx, y, lz, more) => ({ x: OX + lx, y, z: OZ + lz, ...more });
+    group.add(pourSheet(falls.map((f) => at(f.lx, FLOOR + 0.7, f.lz, { yaw: 0, w: f.w, h: f.h - 0.7, out: 0.8 })), 'sand', time, 'varkarn-sand-falls'));
+    group.add(haloField([
+      ...amber.map((a) => at(a.lx, FLOOR + 1.5 * a.scale, a.lz, { r: 3 * a.scale, color: AMBER, k: 0.3 })),
+      ...EGGS.map(([lx, lz, , s]) => at(lx, FLOOR + 0.9, lz, { r: 2.4 * s, color: 0xff9a34, k: 0.3 })),
+      at(HEART.x, FLOOR + 5.5, HEART.z + 2.5, { r: 11, color: 0xff9a2c, k: 0.16 }),
+      at(CAMP.x - 0.4, FLOOR + 1, CAMP.z + 0.1, { r: 2, color: 0xffd070, k: 0.5, flicker: 0.3 }),
+    ], time, 'varkarn-halos'));
+    group.add(lightShafts([V.hall.x - 7, FLOOR + 25, V.hall.z - 9], [V.hall.x, FLOOR + 0.2, V.hall.z], [[5, 9, 0], [2.6, 4.6, -2.4], [2, 3.8, 3.2]], 0xffe6b4, 0.13, time, 'varkarn-light-shaft'));
+    group.add(moteField([
+      at(HALL.x - 2, FLOOR + 14, HALL.z - 2, { r: 8, rise: -14, n: 150, color: 0xffe6b0, size: 0.07, speed: 0.05, sway: 1 }),
+      ...falls.map((f) => at(f.lx, FLOOR + f.h - 0.4, f.lz + 0.5, { r: 0.7, rise: -f.h + 1, n: 16, color: 0xf0c078, size: 0.07, speed: 0.5, sway: 0.2 })),
+      ...amber.map((a) => at(a.lx, FLOOR + 0.6, a.lz, { r: 1.5, rise: 3.6, n: 7, color: 0xffb84c, size: 0.09, speed: 0.13, sway: 0.4 })),
+      at(HEART.x, FLOOR + 1, HEART.z + 3.5, { r: 5, rise: 11, n: 60, color: 0xffd27a, size: 0.12, speed: 0.1, sway: 0.7 }),
+    ], time, 'varkarn-motes'));
+    made = { time, archSight, yard };
+    return made;
   };
-  for (let k = 0; k < BITS; k++) {
-    const F = clock.fixed(k);
-    col.set(k % 3 === 0 ? [0.95, 0.84, 0.6] : k % 3 === 1 ? [1.0, 0.72, 0.26] : [1.0, 0.9, 0.62], k * 3);
-    size[k] = k % 3 === 0 ? 0.06 + F() * 0.05 : 0.1 + F() * 0.1;
-    state[k].phase = F() * Math.PI * 2;
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  geo.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
-  geo.setAttribute('aLife', new THREE.BufferAttribute(life, 1));
-  const bitMat = new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    uniforms: { uScale: { value: 600 } },
-    vertexShader: `
-      attribute vec3 color; attribute float aSize; attribute float aLife; uniform float uScale;
-      varying vec3 vCol; varying float vA;
-      void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = aSize * uScale / -mv.z; vCol = color; vA = aLife; gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `
-      varying vec3 vCol; varying float vA;
-      void main(){ vec2 c = gl_PointCoord - 0.5; if (abs(c.x) + abs(c.y) > 0.5) discard; gl_FragColor = vec4(vCol * vA, vA); }`,
-  });
-  const bits = new THREE.Points(geo, bitMat);
-  bits.frustumCulled = false;
-  bits.renderOrder = 6;
-  group.add(bits);
 
-  const minimap = paintHollowMap(open, vault);
-
+  let minimap = null;
   return {
     kind: 'varkarn',
     name: V.name,
@@ -470,7 +302,9 @@ export function buildVarkarnDen(world) {
     origin: { x: OX, z: OZ },
     w: W,
     d: D,
-    minimap,
+    get minimap() {
+      return (minimap ||= paintHollowMap(open, vault));
+    },
     lights,
     nest: { x: V.nest.x, z: V.nest.z },
     spawn: { x: V.spawn.x, z: V.spawn.z },
@@ -492,6 +326,9 @@ export function buildVarkarnDen(world) {
     cool: 0,
     respawn: 0,
     hinted: false,
+    prepare() {
+      build();
+    },
     heightAt: sample,
     contains(x, z) {
       return x >= OX && z >= OZ && x < OX + W && z < OZ + D;
@@ -502,31 +339,148 @@ export function buildVarkarnDen(world) {
       if (lx < 0 || lz < 0 || lx >= W || lz >= D) return false;
       return open[lz * W + lx] === 1;
     },
-    /** Drifts the motes and the falling sand. Called every frame while the hollow is on screen. */
-    update(dt) {
-      if (!group.visible) return;
-      shaftMat.uniforms.uTime.value += dt;
-      const T = worldSeconds();
-      const move = (s, dt) => {
-        s.age += dt;
-        s.x += Math.sin(s.age * 1.3 + s.phase) * 0.25 * dt;
-        s.y += s.vy * dt;
-        s.z += Math.cos(s.age * 1.1 + s.phase) * 0.25 * dt;
-      };
-      for (let k = 0; k < BITS; k++) {
-        const s = state[k];
-        clock.tick(k, s, T, respawn, move);
-        if (s.y < FLOOR) s.gone = true;
-        pos[k * 3] = s.x;
-        pos[k * 3 + 1] = s.y;
-        pos[k * 3 + 2] = s.z;
-        life[k] = Math.sin(Math.min(1, s.age / s.max) * Math.PI) * (s.sand ? 0.5 : 0.9);
-        if (s.gone) life[k] = 0;
-      }
-      geo.attributes.position.needsUpdate = true;
-      geo.attributes.aLife.needsUpdate = true;
+    /** The shared decor keeps off the middle of the way. */
+    noDecor(x, z) {
+      return wayDist(V.path, x - OX, z - OZ) < 1.6;
+    },
+    /** The vein's heartbeat, the falling sand and the sun, on World 1's clock. Called every frame while the hollow is on screen. */
+    update(dt, at = null, game = null) {
+      if (!group.visible || !made) return;
+      made.time.value = worldSeconds() % 4096;
+      if (game?.sky) game.sky.denMood = at ? moodBlend(MOOD, MOOD_VAULT, (HALL.r + 10 - Math.hypot(at.x - V.hall.x, at.z - V.hall.z)) / 13) : MOOD;
+      for (const { g } of made.archSight) g.visible = true;
+      if (at && game?.camera) stepAside(made.archSight, game.camera.position, at, 3.4);
+      if (game) made.yard.thin(game);
     },
   };
+}
+
+/** Where a seam of the vein runs through the rock, 0 to 1: a few long lines slanting across the hollow. */
+function seam(x, z) {
+  const a = Math.abs(Math.sin(x * 0.11 + z * 0.05) * 14 + Math.sin(z * 0.09) * 6 - ((x + z * 0.4) % 23) + 11);
+  return Math.max(0, 1 - a / 3.2);
+}
+
+/** How high the rock stands at a wall cell. Round the back of the vault it climbs to the hole in the roof. */
+function wallHeight(cellOpen, x, z) {
+  if (z >= 135) return LOW + SHELF * (noise(x >> 1, z >> 1, 65) > 0.6 ? 1 : 0);
+  const swell = vnoise(x * 0.24, z * 0.24, 77);
+  const out = Math.hypot(x + 0.5 - HALL.x, z + 0.5 - HALL.z) - HALL.r;
+  if (out < 12 && z < HALL.z + 8) {
+    const back = Math.max(0, Math.min(1, (HALL.z + 8 - z) / 22));
+    return LOW + SHELF * Math.max(0, Math.round(2 + back * (out < 1.4 ? 4 : out < 4 ? 6 : 8) + swell * 2) + (noise(x, z, 78) > 0.88 ? 1 : 0));
+  }
+  return LOW + SHELF * shelvesAt(cellOpen, x, z, { seed: 77 });
+}
+
+/** Colours the sand and the rock are painted in, as linear light. */
+const DUNE = { sand: lin(0xb98148), pale: lin(0xe0ae6c), sun: lin(0xf2cd8e), trod: lin(0xd6a262), damp: lin(0x8a5630), shale: lin(0x9c6238) };
+const BEDS = [lin(0x7c4524), lin(0x985a30), lin(0x6c3a22), lin(0xa86a3c), lin(0x8a4c2a), lin(0xb27a48)];
+const mix3 = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+
+/** The ground and the rock: drifted sand trodden pale down the middle of the way, grit at the walls, sandstone in bands. */
+function buildLand(world, { open, vault, H, lamps, way, pillarAt }) {
+  const flat = new Float32Array(W * D);
+  const land = { H, zone: new Uint8Array(W * D), top: new Uint8Array(W * D), tint: new Float32Array(W * D * 3), pathMask: flat, slope: flat, forest: flat };
+  const shedAt = lampField(lamps, W, D);
+  const shut = (x, z) => x < 0 || z < 0 || x >= W || z >= D || !open[z * W + x];
+  for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) {
+    const i = z * W + x;
+    const n = noise(x, z, 67);
+    const shed = shedAt(x + 0.5, z + 0.5);
+    if (open[i] || pillarAt(x, z)) {
+      const patch = vnoise(x * 0.16, z * 0.16, 73) * 0.7 + vnoise(x * 0.45, z * 0.45, 74) * 0.3;
+      const foot = shut(x - 1, z) || shut(x + 1, z) || shut(x, z - 1) || shut(x, z + 1);
+      const line = way(x + 0.5, z + 0.5);
+      let base = mix3(DUNE.sand, DUNE.pale, Math.max(0, Math.min(1, patch * 1.5 - 0.35)));
+      if (!vault[i]) base = mix3(base, DUNE.trod, 0.75 * Math.max(0, 1 - line / 3));
+      let tile = patch < 0.27 ? TILE.GRAVEL : TILE.SAND;
+      if (tile === TILE.GRAVEL) base = mix3(base, DUNE.shale, 0.5);
+      if (foot) {
+        tile = n > 0.55 ? TILE.GRAVEL : TILE.SAND;
+        base = mix3(base, DUNE.damp, 0.6);
+      }
+      const sun = vault[i] ? Math.max(0, 1 - Math.hypot(x + 0.5 - HALL.x, z + 0.5 - HALL.z) / 11) : 0;
+      base = mix3(base, DUNE.sun, sun * 0.8);
+      paintStone(land, i, tile, base.map((c) => c * (0.72 + n * 0.08)), shed, 0.85);
+      continue;
+    }
+    // Sandstone in broad warm bands that follow its shelves, redder where it is deep.
+    const bed = Math.floor(H[i] / SHELF + vnoise(x * 0.1, z * 0.1, 76) * 2.4);
+    const base = mix3(BEDS[((bed % 6) + 6) % 6], BEDS[(((bed + 1) % 6) + 6) % 6], vnoise(x * 0.3, z * 0.3, 81));
+    const high = Math.max(0, Math.min(1, (H[i] - 8) / 12));
+    const k = (0.8 + n * 0.1) * (1 + high * 0.3);
+    paintStone(land, i, bed % 3 === 0 ? TILE.PATH : bed % 3 === 1 ? TILE.SAND : TILE.GRAVEL, base.map((c) => c * k), shed, 1);
+  }
+  return buildTerrainMeshes(land, world.mats.terrain, { width: W, depth: D, ox: OX, oz: OZ, ...DEN_LAND });
+}
+
+/**
+ * The skin of the hollow: wind ripples over the sand, the beds of the sandstone, and the living vein, which beats like
+ * the heart it is: every few seconds light runs out along it from the vault to the gate.
+ */
+function buildVeins({ open, H, time }) {
+  const lens = [0];
+  for (let k = 1; k < V.path.length; k++) lens.push(lens[k - 1] + Math.hypot(V.path[k][0] - V.path[k - 1][0], V.path[k][1] - V.path[k - 1][1]));
+  const all = lens[lens.length - 1] + HALL.r * 2;
+  /** How far along the hollow a point is: 0 at the gate, 1 at the heart of the vein. */
+  const along = (x, z) => {
+    if (Math.hypot(x - HALL.x, z - HALL.z) < HALL.r + 1) return Math.max(0, 1 - Math.hypot(x - HEART.x, z - HEART.z) / all);
+    let best = Infinity;
+    let at = 0;
+    for (let k = 0; k < V.path.length - 1; k++) {
+      const [ax, az] = V.path[k];
+      const dx = V.path[k + 1][0] - ax;
+      const dz = V.path[k + 1][1] - az;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+      const far = Math.hypot(x - ax - dx * t, z - az - dz * t);
+      if (far < best) {
+        best = far;
+        at = lens[k] + (lens[k + 1] - lens[k]) * t;
+      }
+    }
+    return at / all;
+  };
+  const geo = skinGeometry({ open, reach: reachOf(open, W, D), H, W, D, ox: OX, oz: OZ, heat: seam, way: along, baseOf: () => 0 });
+  return skinMesh(geo, `
+    vec2 q = p + vec2(vn(p * 0.7), vn(p * 0.7 + 9.0)) * 1.5;
+    float field = vn(q * 0.3 + 3.1) * 0.7 + vn(q * 0.9 + 7.0) * 0.3;
+    float off = abs(field - 0.5);
+    float where = max(smoothstep(0.5, 0.68, vn(p * 0.12 + 40.0 + kind * 11.0)), smoothstep(0.1, 0.8, heat));
+    float thin = smoothstep(0.017, 0.007, off);
+    float halo = smoothstep(0.1, 0.0, off);
+    // The heart: a beat every seven seconds and a softer one close behind, running from the vault to the gate.
+    float run = 1.12 - fract(uTime / 7.0) * 1.3;
+    float beat = smoothstep(0.055, 0.0, abs(way - run)) + 0.6 * smoothstep(0.045, 0.0, abs(way - run - 0.09));
+    float strong = mix(0.4, 1.0, way * way) * (kind < 0.5 ? 0.55 : 1.0);
+    vec3 amber = mix(vec3(1.0, 0.3, 0.02), vec3(1.0, 0.74, 0.24), thin * (0.35 + 0.65 * beat));
+    col = amber * (thin * 0.8 + halo * 0.12) * where * strong * (0.7 + 1.5 * beat);
+    if (kind > 0.5 && kind < 1.5) {
+      // The rock lies in beds: uneven bands, a dark seam between them, a pale lip where one stands proud of the next.
+      float y = p.y + vn(vec2(p.x * 0.2, 3.0)) * 1.8 + vn(vec2(p.x * 1.1, 8.0)) * 0.3;
+      float bed = floor(y / 0.72);
+      float up = fract(y / 0.72);
+      float thick = 0.12 + 0.16 * h21(vec2(bed, 2.0));
+      dark = 0.36 * h21(vec2(bed, 5.0)) + 0.4 * step(up, thick) * step(0.25, vn(vec2(p.x * 0.8, bed)));
+      dark = max(dark, 0.42 * smoothstep(1.0, 0.0, p.y - 2.0));
+      // Pits the wind has worn in the soft beds.
+      float pit = vn(vec2(p.x * 2.6, y * 3.4));
+      dark = max(dark, 0.5 * step(0.8, pit) * step(0.5, h21(vec2(bed, 9.0))));
+      col += vec3(0.1, 0.055, 0.02) * step(0.84, up) * step(0.4, vn(vec2(p.x * 0.9, bed + 20.0)));
+    } else if (kind < 0.5) {
+      // Ripples in the sand, bent round whatever stood in the wind, broken where feet have crossed them.
+      vec2 w = p + vec2(vn(p * 0.35), vn(p * 0.35 + 5.0)) * 3.2;
+      float s = fract((w.x * 0.34 + w.y) * 1.05 + vn(w * 0.6) * 0.8);
+      float where2 = smoothstep(0.32, 0.6, vn(p * 0.17 + 60.0));
+      dark = 0.24 * smoothstep(0.62, 0.9, s) * where2;
+      col += vec3(0.12, 0.07, 0.03) * smoothstep(0.0, 0.1, s) * smoothstep(0.3, 0.1, s) * where2 * 0.8;
+      // The sun on the vault's floor: a broken circle, as the hole in the roof is, dimmed now and then by blown sand.
+      vec2 m = floor((vW.xz - uHall) * 10.0) / 10.0;
+      float edge = 8.6 + (vn(vec2(atan(m.y, m.x) * 2.6 + 9.0, 3.0)) - 0.5) * 4.0;
+      float sun = smoothstep(edge, edge - 0.9, length(m));
+      col += vec3(0.6, 0.42, 0.2) * sun * (0.5 + 0.22 * vn(vec2(uTime * 0.11, 2.0)) + 0.14 * vn(p * 0.5 + uTime * 0.16));
+    } else dark = 0.22 * step(0.62, vn(p * 1.9)) * step(0.5, vn(p * 0.4 + 30.0));
+  `, { uTime: time, uHall: { value: new THREE.Vector2(V.hall.x, V.hall.z) } }, 'varkarn-skin', 84);
 }
 
 function paintHollowMap(open, vault) {

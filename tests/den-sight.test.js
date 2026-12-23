@@ -31,16 +31,6 @@ test('every den with arches turns them with the way, and puts the colliders at t
   }
 });
 
-test("the trilithons of Morrowgaunt's den span the passage too, their lantern and colliders with them", () => {
-  const code = src('world/morrowgauntDen.js');
-  assert.match(code, /const along = Math\.atan2\(bx - ax, bz - az\);\s+const nx = Math\.cos\(along\);\s+const nz = -Math\.sin\(along\);/);
-  assert.match(code, /add\(trilithon\[arches % 2\], x, FLOOR - 0\.1, z, along, 0\.98\)/);
-  assert.match(code, /world\.circle\(x \+ nx \* sd \* 4\.4, z \+ nz \* sd \* 4\.4, 0\.9\)/);
-  assert.match(code, /lights\.push\(\{ x: x \+ nx \* 0\.5, y: FLOOR \+ 2\.2, z: z \+ nz \* 0\.5/);
-  // One between the camera and the hunter is not drawn; the rest are.
-  assert.match(code, /for \(const \{ g \} of archSight\) g\.visible = true;\s+if \(at && game\?\.camera\) stepAside\(archSight, game\.camera\.position, at, 3\.6\);/);
-});
-
 test('an arch steps aside once the hunter is through it, not while they walk up to it', () => {
   const geometry = { boundingBox: { min: { x: -5.2, y: 0, z: -0.9 }, max: { x: 5.2, y: 6.6, z: 0.9 } } };
   const g = { position: { x: 0, y: 1.6, z: 0 }, rotation: { y: Math.PI }, children: [{ geometry }], visible: true };

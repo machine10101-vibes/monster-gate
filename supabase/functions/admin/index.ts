@@ -7,6 +7,7 @@ import {
   takenBody,
   writeAccountSession,
 } from "../_shared/accountSession.js";
+import { readPages } from "../_shared/adminRows.js";
 import { summarizeSubscriptions, groupReferralPayouts, referralPayoutProblem } from "../_shared/subscriptions.js";
 import { countStatOverrides, describeStatChanges, sanitizeStatOverrides } from "../_shared/statBounds.js";
 import { applyAccountEdit, capWorldState, describeHuntEdit, sanitizeHuntEdit, worldRecordId } from "../_shared/adminEdit.js";
@@ -27,6 +28,7 @@ function json(body: unknown, status = 200): Response {
 
 type Admin = {
   from: (table: string) => any;
+  rpcQuery: (fn: string) => any;
   rpc: (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: { message?: string } | null }>;
 };
 
@@ -116,26 +118,19 @@ async function issuePassCode(admin: Admin, issuerId: string): Promise<Response> 
 
 /** Every row of a table, a page at a time (the data API hands back at most 1000 rows per request). */
 async function allRows(admin: Admin, table: string, columns: string, orderBy: string): Promise<{ rows: Record<string, unknown>[]; failed: boolean }> {
-  const rows: Record<string, unknown>[] = [];
-  for (let from = 0; from < 200000; from += 1000) {
-    const { data, error } = await admin.from(table).select(columns).order(orderBy, { ascending: true }).range(from, from + 999);
-    if (error) return { rows, failed: true };
-    const page = Array.isArray(data) ? data : [];
-    rows.push(...page);
-    if (page.length < 1000) break;
-  }
-  return { rows, failed: false };
+  return readPages(() => admin.from(table).select(columns, { count: "exact" }), orderBy);
 }
 
 async function subscriptions(admin: Admin): Promise<Response> {
-  const memberships = await allRows(admin, "memberships", "user_id, expires_at", "user_id");
+  const memberships = await allRows(admin, "memberships", "user_id, expires_at, paid_expires_at", "user_id");
   const payments = await allRows(admin, "membership_payments", "tx_hash, user_id, chain, product, amount_atomic::text, quote_id, created_at", "tx_hash");
   if (memberships.failed || payments.failed) return json({ error: "The subscription record could not be loaded." }, 503);
   // What each purchase cost in dollars (its quote) and who bought it, for the purchase log and subscriber list.
   const quotes = new Map<string, Record<string, unknown>>();
   const quoteIds = [...new Set(payments.rows.map((r) => r.quote_id).filter(Boolean).map(String))];
   for (let i = 0; i < quoteIds.length; i += 200) {
-    const { data } = await admin.from("membership_quotes").select("id, usd_amount, duration_days").in("id", quoteIds.slice(i, i + 200));
+    const { data, error } = await admin.from("membership_quotes").select("id, usd_amount, duration_days").in("id", quoteIds.slice(i, i + 200));
+    if (error || !Array.isArray(data)) return json({ error: "Purchase prices unavailable." }, 503);
     for (const q of data || []) quotes.set(String(q.id), q);
   }
   const people = new Map<string, { email: string; name: string }>();
@@ -146,6 +141,7 @@ async function subscriptions(admin: Admin): Promise<Response> {
       admin.from("hunter_accounts").select("user_id, email").in("user_id", ids),
       admin.from("characters").select("user_id, name").in("user_id", ids),
     ]);
+    if (accounts.error || chars.error) return json({ error: "Subscriber records unavailable." }, 503);
     for (const a of accounts.data || []) people.set(String(a.user_id), { email: String(a.email || ""), name: "" });
     for (const c of chars.data || []) {
       const who = people.get(String(c.user_id)) || { email: "", name: "" };
@@ -153,25 +149,27 @@ async function subscriptions(admin: Admin): Promise<Response> {
       people.set(String(c.user_id), who);
     }
   }
-  const owed = await admin.from("referral_rewards")
-    .select("id, referrer_id, chain, amount_atomic::text, usd_amount, payout_address, created_at")
-    .eq("status", "pending").order("created_at", { ascending: true }).limit(1000);
+  const owed = await readPages(() => admin.from("referral_rewards")
+    .select("id, referrer_id, chain, amount_atomic::text, usd_amount, payout_address, created_at", { count: "exact" })
+    .eq("status", "pending"), "id");
   return json({
     subscriptions: summarizeSubscriptions({ memberships: memberships.rows, payments: payments.rows, quotes, people }),
-    referralPayouts: owed.error ? null : await referralPayouts(admin, owed.data || []),
+    referralPayouts: owed.failed ? null : await referralPayouts(admin, owed.rows),
   });
 }
 
 /** Pending 5% referral rewards, one line per referrer and token, paid to the wallet connected now. */
 async function referralPayouts(admin: Admin, rows: Record<string, unknown>[]) {
-  const ids = [...new Set(rows.map((r) => String(r.referrer_id)))];
+  const users = [...new Set(rows.map((r) => String(r.referrer_id)))];
   const wallets = new Map<string, Record<string, unknown>>();
   const names = new Map<string, string>();
-  if (ids.length) {
+  for (let i = 0; i < users.length; i += 200) {
+    const ids = users.slice(i, i + 200);
     const [codes, chars] = await Promise.all([
       admin.from("referral_codes").select("user_id, payout_klv_address, payout_cro_address, payout_sol_address, payout_dash_address").in("user_id", ids),
       admin.from("characters").select("user_id, name").in("user_id", ids),
     ]);
+    if (codes.error || chars.error) return null;
     for (const c of codes.data || []) wallets.set(String(c.user_id), c);
     for (const c of chars.data || []) names.set(String(c.user_id), String(c.name || ""));
   }
@@ -271,10 +269,12 @@ async function hunterGet(admin: Admin, userId: string, extra: Record<string, unk
   const chars = rosterChars(hunt.progress);
   const ids = await worldRecordIds(admin, userId, chars);
   const world: Record<string, unknown> = {};
+  let worldUnread = !ids;
   if (ids && Object.keys(ids).length) {
     const { data: rows, error: rowsError } = await admin.from("characters")
       .select("user_id, name, zone, gold, last_seen, version, state").in("user_id", [...new Set(Object.values(ids))]);
-    if (!rowsError && Array.isArray(rows)) {
+    if (rowsError || !Array.isArray(rows)) worldUnread = true;
+    else {
       for (const [charId, recordId] of Object.entries(ids)) {
         const row = rows.find((r: Record<string, unknown>) => r.user_id === recordId);
         if (!row) continue;
@@ -289,7 +289,7 @@ async function hunterGet(admin: Admin, userId: string, extra: Record<string, unk
   return json({
     hunter: { userId, email: hunt.email, revision: Number(hunt.revision) || 0, updatedAt: hunt.updated_at, progress: hunt.progress },
     world,
-    worldUnread: !ids,
+    worldUnread,
     ...extra,
   });
 }
@@ -418,14 +418,17 @@ async function airdropAccount(admin: Admin, userId: string, charIds: string[], i
 }
 
 async function overview(admin: Admin, role: "master" | "moderator", sessionId = ""): Promise<Response> {
-  const accounts = await admin.rpc("admin_account_facts");
-  const wallets = await admin.rpc("admin_wallet_facts");
-  const staff = await admin.from("admins").select("email, role");
-  if (accounts.error || wallets.error || staff.error) return json({ error: "The ledger could not be opened." }, 503);
+  const [accounts, wallets, staff] = await Promise.all([
+    readPages(() => admin.rpcQuery("admin_account_facts"), "user_id"),
+    readPages(() => admin.rpcQuery("admin_wallet_facts"), "address"),
+    allRows(admin, "admins", "email, role", "email"),
+  ]);
+  if (accounts.failed || wallets.failed || staff.failed) return json({ error: "The ledger could not be opened." }, 503);
   return json({
-    accounts: Array.isArray(accounts.data) ? accounts.data : [],
-    wallets: Array.isArray(wallets.data) ? wallets.data : [],
-    staff: Array.isArray(staff.data) ? staff.data : [],
+    accounts: accounts.rows,
+    wallets: wallets.rows,
+    staff: staff.rows,
+    at: Date.now(),
     role,
     sessionId,
   });
@@ -473,7 +476,7 @@ export default {
     } catch {
       return json({ error: "The request was not understood." }, 400);
     }
-    const admin = timedAdmin(ctx.supabaseAdmin as unknown as Admin) as Admin;
+    const admin = timedAdmin(ctx.supabaseAdmin as unknown as Admin) as unknown as Admin;
     if (body.op === "overview") {
       const user = await seatStaff(admin, body);
       if (user instanceof Response) return user;

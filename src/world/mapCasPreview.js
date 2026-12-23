@@ -2,10 +2,11 @@ import * as THREE from 'three';
 import { W, buildTerrainMeshes } from './terrain.js';
 import { buildTileWater, buildTileRivers } from './casindoraWater.js';
 import { dressCasTile } from './casindoraDress.js';
-import { casPlan } from './casindoraTerrain.js';
+import { casPlan, underDeck } from './casindoraTerrain.js';
 import { casTileData } from './mapGround.js';
 import { CAS_ORIGIN, CAS_TILE as T } from '../data/casindora.js';
-import { blendIntoDrawn, drawnData } from './landBlend.js';
+import { blendIntoDrawn, drawnCell, drawnData } from './landBlend.js';
+import { relaxLedges } from './relax.js';
 import { falenstineLandAt } from './casindoraStream.js';
 
 /**
@@ -33,6 +34,7 @@ export function casPreview(key) {
 function dispose(p) {
   p.group.removeFromParent();
   p.group.traverse((o) => {
+    o.userData.ground?.dispose();
     if (o.isInstancedMesh) o.dispose();
     else if (o.isMesh || o.isPoints) o.geometry?.dispose();
   });
@@ -90,6 +92,7 @@ export function* buildCasPreview(world, cx, cz) {
   // Shaded into Falenstine's country at the border, as the streamed tile is.
   const drawn = { x0: info.x0, z0: info.z0, data };
   blendIntoDrawn(drawn, (x, z) => falenstineLandAt(world, x, z));
+  const shift = relaxLedges(data, { ox: info.x0, oz: info.z0, smooth: data.smooth });
   const group = new THREE.Group();
   group.name = `map-preview-${key}`;
   group.add(
@@ -97,6 +100,9 @@ export function* buildCasPreview(world, cx, cz) {
       ox: info.x0,
       oz: info.z0,
       smooth: data.smooth,
+      shift,
+      beyond: (x, z) => drawnCell(world.lands || [], info.x0 + x, info.z0 + z) || data.beyond(x, z),
+      under: (x, z) => underDeck(cx * T + x, cz * T + z),
       outside: (x, z) => {
         const k = x + ',' + z;
         if (data.ring?.has(k)) return data.ring.get(k);
@@ -107,7 +113,7 @@ export function* buildCasPreview(world, cx, cz) {
     })
   );
   yield;
-  const water = buildTileWater(data, cx, cz, world.waterMat);
+  const water = buildTileWater(data, cx, cz, world.waterMat, shift);
   if (water) group.add(water);
   const rivers = buildTileRivers(plan, cx, cz);
   if (rivers) group.add(rivers);

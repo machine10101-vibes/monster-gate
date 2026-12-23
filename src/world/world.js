@@ -1,6 +1,12 @@
+import { addWoodFire } from './woodFire.js';
 import { SURFACE_GLSL, waterSky, SKY_WATER_GLSL } from './waterDetail.js';
 import * as THREE from 'three';
 import { GeometryBatch, RNG, hash2, fbm, smoothstep, clamp } from '../engine/voxel.js';
+import { groundMaterial } from '../engine/ground.js';
+import { relaxLedges, shiftAt } from './relax.js';
+import { GroundCover } from './groundCover.js';
+import { layFields, plantFields, weatherRock } from './groundLook.js';
+import { shoreField, waterSheet } from './shoreField.js';
 import { buildAtlas, toonMaterial, patchHide, patchTerrainGlow, TILE, CLOUD_SHADOW_GLSL, cloudShadowUniforms } from '../engine/materials.js';
 import {
   W, CENTER, TOWN, GUILD, GATE, WATER_Y, WATER_SURFACE, MAX_WADE_DEPTH, PLAY_RADIUS, FARM, ZONE, SMOOTH_PATHS,
@@ -34,7 +40,7 @@ import { CAS_DENS } from '../data/casindoraDens.js';
 import { attachInstanceLife } from './instanceLife.js';
 import { buildFishingVillage } from './fishingVillage.js';
 import { buildFishingCharterDen } from './fishingCharterDen.js';
-import { TIDE_FALLS, inFallsLake, buildFallsLake, buildFalls } from './tideFalls.js';
+import { TIDE_FALLS, inFallsLake, overLip, buildFallsLake, buildFalls } from './tideFalls.js';
 import { dressFalenstine, buildFalenstineKeep } from './falenstine.js';
 import { generateFalenstineLands } from './falenstineLand.js';
 import { buildRift } from './rift.js';
@@ -65,7 +71,7 @@ import { placeTeleportPortals } from './teleport.js';
 import { placeRuneGate } from './runeGate.js';
 import { FISH_SPOTS, WOOD_GROVES, buildGatherSites, registerCharterSpots } from './gatherSite.js';
 import { seedHash, spotSeed } from './ambientClock.js';
-import { blendLandBorders, drawnData } from './landBlend.js';
+import { blendLandBorders, drawnCell, drawnData } from './landBlend.js';
 import { blendFalenstineRaster, falenstineArea, falOverlayAlpha } from './falMapBlend.js';
 
 /** Landscape detail chunk size, and how far from the hunter it draws per graphics quality. */
@@ -172,27 +178,37 @@ export class World {
     const land = this.landAt(x, z);
     // While a wilds gate is being dressed its Casindora tile is not loaded: its pad's level stands in for the ground.
     if (!land && this.buildGroundY != null) return this.buildGroundY;
-    if (land) {
-      if (land.data.smooth) {
-        const fx = clamp(x - land.x0, 0, W - 1.001);
-        const fz = clamp(z - land.z0, 0, W - 1.001);
-        const x0 = Math.floor(fx);
-        const z0 = Math.floor(fz);
-        const x1 = Math.min(W - 1, x0 + 1);
-        const z1 = Math.min(W - 1, z0 + 1);
-        const tx = fx - x0;
-        const tz = fz - z0;
-        const h00 = land.data.H[z0 * W + x0];
-        const h10 = land.data.H[z0 * W + x1];
-        const h01 = land.data.H[z1 * W + x0];
-        const h11 = land.data.H[z1 * W + x1];
-        return (h00 * (1 - tx) + h10 * tx) * (1 - tz) + (h01 * (1 - tx) + h11 * tx) * tz;
-      }
-      const lx = Math.floor(x) - land.x0;
-      const lz = Math.floor(z) - land.z0;
-      return land.data.H[lz * W + lx];
-    }
-    return 12;
+    return land ? this.landHeight(land, x, z) : 12;
+  }
+  /** The height of a land's own ground, with nothing built on it. */
+  landHeight(land, x, z) {
+    const H = land.data.H;
+    if (!land.data.smooth) return H[(Math.floor(z) - land.z0) * W + Math.floor(x) - land.x0];
+    const fx = clamp(x - land.x0, 0, W - 1.001);
+    const fz = clamp(z - land.z0, 0, W - 1.001);
+    const x0 = Math.floor(fx);
+    const z0 = Math.floor(fz);
+    const x1 = Math.min(W - 1, x0 + 1);
+    const z1 = Math.min(W - 1, z0 + 1);
+    const tx = fx - x0;
+    const tz = fz - z0;
+    const h00 = H[z0 * W + x0];
+    const h10 = H[z0 * W + x1];
+    const h01 = H[z1 * W + x0];
+    const h11 = H[z1 * W + x1];
+    return (h00 * (1 - tx) + h10 * tx) * (1 - tz) + (h01 * (1 - tx) + h11 * tx) * tz;
+  }
+  /**
+   * Where feet stand at a point: the ground's height, and along a shore the beach and the bed as they are drawn
+   * (terrain.js slopes the two into each other, which the plan's own heights do not). What can be walked still goes
+   * by `heightAt`. It hangs on the world alone, so a hunter stands alike on every screen.
+   */
+  footAt(x, z) {
+    const h = this.heightAt(x, z);
+    const land = this.landAt(x, z);
+    // A deck, a pier or a hall's floor carries its own height.
+    if (!land?.shoreAt || h !== this.landHeight(land, x, z)) return h;
+    return land.shoreAt(x - land.x0, z - land.z0) ?? h;
   }
   onDock(x, z, pad = 0) {
     const d = this.dock;
@@ -307,8 +323,8 @@ export class World {
   canStep(x, z, fromY) {
     const h = this.heightAt(x, z);
     if (h - fromY > 1.01) return false;
-    // A one-way drop into a shelf between a cliff and deep water would strand a hunter.
-    if (fromY - h > 1.01 && this.waterDepthAt(x, z, h) > 0) return false;
+    // A one-way drop into a shelf between a cliff and deep water would strand a hunter. A beach slopes down to its bed.
+    if (fromY - h > 1.01 && this.waterDepthAt(x, z, h) > 0 && fromY - this.footAt(x, z) > 1.01) return false;
     if (!this.playable(x, z)) return false;
     // The Budge Nest climbs above the overworld height cap; its authored
     // walkable cells already keep hunters on the path and out of the cloud sea.
@@ -419,6 +435,9 @@ export class World {
       if (!this.badPlaceWarned) console.warn('MG skipped a prop that is not a model', parts);
       this.badPlaceWarned = true;
       return;
+    }
+    if (parts.woodFireScale) {
+      addWoodFire(opts.fireParent || this.group, this.mats, x, y, z, rotY, scale * parts.woodFireScale);
     }
     const m = new THREE.Matrix4().compose(
       new THREE.Vector3(x, y, z),
@@ -563,6 +582,8 @@ export class World {
       ...generateFalenstineLands(),
     ];
     // Tile borders: each land's ground shades into its neighbour's, so the lands read as one country.
+    const fields = layFields(this.lands);
+    weatherRock(this.lands);
     blendLandBorders(this.lands);
     const atlas = buildAtlas();
     this.atlas = atlas;
@@ -573,6 +594,7 @@ export class World {
       glow: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
       window: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
     };
+    groundMaterial(this.mats.terrain);
     this.mats.solid.side = THREE.FrontSide;
 
     progress(0.12, 'Raising the mountains');
@@ -583,9 +605,13 @@ export class World {
         oz: land.z0,
         smooth: !!land.data.smooth || !!land.desert,
         feather: true,
+        shift: (land.shift = relaxLedges(land.data, { ox: land.x0, oz: land.z0, smooth: !!land.data.smooth || !!land.desert })),
         outside: (x, z) => sampleLands(this.lands, land.x0 + x, land.z0 + z),
+        beyond: (x, z) => drawnCell(this.lands, land.x0 + x, land.z0 + z),
+        waterAt: (x, z) => (inFallsLake(land.x0 + x + 0.5, land.z0 + z + 0.5) ? TIDE_FALLS.lake.surface : WATER_SURFACE),
       });
       this.group.add(mesh);
+      land.shoreAt = mesh.userData.shoreAt;
       if (land.role === 'oak') this.terrain = mesh;
       if (land.role === 'south') this.southTerrain = mesh;
     }
@@ -622,6 +648,7 @@ export class World {
     this.placeRuneGates();
     // Every tile to Oakhollow's fullness, each in its own biome. Runs last so it only fills free ground.
     enrichWorld(this);
+    plantFields(this, fields);
     // Willows by the water, acacias on the dry plains, frostwillows in the wastes, emberwood by the lava...
     try {
       plantWoodlands(this);
@@ -676,6 +703,8 @@ export class World {
     this.placeCampGate(this.emberdeep, CAS_DENS.emberdeep, 'emberdeep-gate', 0xff6a12);
     // Every den's decor and moving air, in its own theme (built the first time the den is shown).
     this.instanceLife = attachInstanceLife(this);
+    this.groundCover = new GroundCover(this);
+    this.group.add(this.groundCover.group);
     // Both dens are the 'cave' realm; `den` is the one the hunter is in.
     this.den = this.cave;
     this.rift = buildRift(this);
@@ -825,7 +854,8 @@ export class World {
           float offshore = smoothstep(0.25, 6.0, vShore);
           float macro = waterField(p*.061 + vec2(.012,-.019)*t).x;
           vec3 r = waterRipple(p,t,detail);
-          float depthK = smoothstep(.04, 1.65, vDepth + .24*offshore);
+          // The line of the deep water wanders with the swell instead of following the bed's plan.
+          float depthK = smoothstep(.04, 1.9, vDepth*(.72+.56*macro) + .24*offshore);
           vec3 col = mix(uShallow, uDeep, depthK);
           col *= mix(vec3(.73,1.12,.96),vec3(.48,.83,.95),offshore*depthK);
           col *= .86 + .25*macro;
@@ -850,10 +880,13 @@ export class World {
           col = mix(col,uFoam*(1.0-.78*uWaterNight),foam*.94);
           col *= uLight * mix(1.0,shadow,.42);
           float alpha = mix(0.97, 1.0, depthK);
-          alpha = mix(alpha - .19*shallows, 1.0, foam);
+          // Clear over the shallows, where the bed is drawn (terrain.js), and closed over the deep.
+          float clear = 1.0 - smoothstep(.1,1.05,vDepth);
+          alpha = mix(alpha - .19*shallows - .3*clear*(.4+.6*detail), 1.0, foam);
           gl_FragColor = vec4(col, alpha);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
+          #include <fog_fragment>
         }`,
     });
     Object.assign(mat.uniforms, waterSky);
@@ -863,6 +896,7 @@ export class World {
     mat.uniforms.uCloudDark = cloudShadowUniforms.uCloudDark;
     mat.uniforms.uCloudForce = cloudShadowUniforms.uCloudForce;
     const seen = new Set();
+    const moved = [0, 0];
     // Cells past a land's own edge are read from the land next door, so the shore foam does not
     // draw a line along every tile border. Open sea beyond the built world counts as deep water.
     const byCell = new Map();
@@ -888,61 +922,71 @@ export class World {
     // Ground the sea is held off (the Drowned Stair) has no water over it, and the surf breaks on its edge.
     const dryAt = (land, x, z) => !!land.data.dry && x >= 0 && z >= 0 && x < W && z < W && land.data.dry[z * W + x] === 1;
     const cellLand = (land, xx, zz) => hAt(land, xx, zz) >= WATER_SURFACE || dryAt(land, xx, zz);
-    const cornerDist = (land, gx, gz) => {
-      let best = 8;
-      for (let z = gz - 8; z < gz + 8; z++) {
-        for (let x = gx - 8; x < gx + 8; x++) {
-          if (!cellLand(land, x, z)) continue;
-          const dx = gx < x ? x - gx : gx > x + 1 ? gx - (x + 1) : 0;
-          const dz = gz < z ? z - gz : gz > z + 1 ? gz - (z + 1) : 0;
-          best = Math.min(best, Math.hypot(dx, dz));
-          if (best === 0) return 0;
-        }
-      }
-      return best;
-    };
     for (const land of this.lands || [{ x0: 0, z0: 0, data: this.data }, { x0: 0, z0: SOUTH_Z, data: this.south }]) {
       const key = land.x0 + ',' + land.z0;
       if (seen.has(key) || !land.data) continue;
       seen.add(key);
-      const pos = [];
-      const depth = [];
-      const shore = [];
-      const idx = [];
-      const step = this.quality?.id === 'low' ? 2 : 1;
-      for (let z = 0; z < W; z += step) {
-        for (let x = 0; x < W; x += step) {
+      if (!land.data.H.some((h) => h < WATER_SURFACE - 0.02)) continue;
+      const field = shoreField(W, W, (x, z) => cellLand(land, x, z), (x, z) => depthAt(land, x, z));
+      const cornerDist = field.shore;
+      const sheet = waterSheet();
+      // On Low open water is laid two cells at a time. Along a shore, and wherever a corner is drawn off the plan,
+      // it goes cell by cell: a wide cell beside a moved corner would leave a sliver of the bed showing.
+      const wide = this.quality?.id === 'low';
+      const openAt = (x, z) => {
+        for (let dz = -1; dz <= 2; dz++) for (let dx = -1; dx <= 2; dx++) {
+          const xx = x + dx;
+          const zz = z + dz;
+          if (xx < 0 || zz < 0 || xx >= W || zz >= W || hAt(land, xx, zz) >= WATER_SURFACE - 0.02 || dryAt(land, xx, zz)) return false;
+        }
+        for (let vz = z; land.shift && vz <= z + 2; vz++) for (let vx = x; vx <= x + 2; vx++) {
+          const v = (vz * (W + 1) + vx) * 2;
+          if (land.shift[v] || land.shift[v + 1]) return false;
+        }
+        return true;
+      };
+      for (let z = 0; z < W; z++) {
+        for (let x = 0; x < W; x++) {
+          const step = wide && openAt(x - (x & 1), z - (z & 1)) ? 2 : 1;
+          if (step === 2 && (x & 1 || z & 1)) continue;
           const h = hAt(land, x, z);
-          if (h >= WATER_SURFACE - 0.02) continue;
-          if (land.data.dry && (dryAt(land, x, z) || (step > 1 && (dryAt(land, x + 1, z) || dryAt(land, x, z + 1) || dryAt(land, x + 1, z + 1))))) continue;
+          if (h >= WATER_SURFACE - 0.02 || dryAt(land, x, z)) continue;
           const x0 = land.x0 + x;
           const z0 = land.z0 + z;
           // Mirrormere's lake lies in a gorge under sea level and draws its own surface.
-          if (inFallsLake(x0 + step / 2, z0 + step / 2)) continue;
-          const x1 = x0 + step;
-          const z1 = z0 + step;
-          const base = pos.length / 3;
-          pos.push(x0, WATER_SURFACE, z0, x0, WATER_SURFACE, z1, x1, WATER_SURFACE, z1, x1, WATER_SURFACE, z0);
-          depth.push(
-            depthAt(land, x, z),
-            depthAt(land, x, z + step),
-            depthAt(land, x + step, z + step),
-            depthAt(land, x + step, z)
-          );
-          shore.push(
-            cornerDist(land, x, z),
-            cornerDist(land, x, z + step),
-            cornerDist(land, x + step, z + step),
-            cornerDist(land, x + step, z)
-          );
-          idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+          if (inFallsLake(x0 + step / 2, z0 + step / 2) && !overLip(x0 + 0.5, z0 + 0.5, h)) continue;
+          let near = 9;
+          let mx = 0;
+          let mz = 0;
+          const corners = [[x, z], [x, z + step], [x + step, z + step], [x + step, z]];
+          // A wide cell has a corner halfway along each side it shares with narrow ones, so no crack opens there.
+          if (step === 2) {
+            if (!openAt(x, z - 2)) corners.push([x + 1, z]);
+            if (!openAt(x + 2, z)) corners.splice(3, 0, [x + 2, z + 1]);
+            if (!openAt(x, z + 2)) corners.splice(2, 0, [x + 1, z + 2]);
+            if (!openAt(x - 2, z)) corners.splice(1, 0, [x, z + 1]);
+          }
+          const ring = corners.map(([vx, vz]) => {
+            // The banks are drawn off the plan by this much (src/world/relax.js); the water's edge goes with them.
+            const at = land.shift ? shiftAt(land.shift, W, W, vx, vz, moved) : moved;
+            const d = cornerDist(vx, vz);
+            near = Math.min(near, d);
+            const px = land.x0 + vx + at[0];
+            const pz = land.z0 + vz + at[1];
+            mx += px / corners.length;
+            mz += pz / corners.length;
+            return [px, WATER_SURFACE, pz, field.deep(vx, vz), d];
+          });
+          const mid = corners.length > 4 || (near < 0.9 && step === 1) ? field.middle(x, z) : null;
+          sheet.cell(ring, mid && [mx, WATER_SURFACE, mz, mid[1], mid[0]]);
         }
       }
+      const { pos, idx } = sheet;
       if (!pos.length) continue;
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-      geo.setAttribute('aDepth', new THREE.Float32BufferAttribute(depth, 1));
-      geo.setAttribute('aShore', new THREE.Float32BufferAttribute(shore, 1));
+      geo.setAttribute('aDepth', new THREE.Float32BufferAttribute(sheet.deep, 1));
+      geo.setAttribute('aShore', new THREE.Float32BufferAttribute(sheet.shore, 1));
       geo.setIndex(pos.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
       geo.computeBoundingSphere();
       const mesh = new THREE.Mesh(geo, mat);
@@ -957,14 +1001,13 @@ export class World {
       const depth = [];
       const shore = [];
       const idx = [];
-      // Each tile is a fan from its centre to a rim with a vertex at every water step, the same spacing
+      // Each tile is a fan from its centre to a rim with a vertex at every cell, the same spacing
       // as the coast water beside it, so the two meet without hairline cracks.
-      const step = this.quality?.id === 'low' ? 2 : 1;
       const rim = [];
-      for (let k = 0; k < W; k += step) rim.push([k, 0]);
-      for (let k = 0; k < W; k += step) rim.push([W, k]);
-      for (let k = W; k > 0; k -= step) rim.push([k, W]);
-      for (let k = W; k > 0; k -= step) rim.push([0, k]);
+      for (let k = 0; k < W; k++) rim.push([k, 0]);
+      for (let k = 0; k < W; k++) rim.push([W, k]);
+      for (let k = W; k > 0; k--) rim.push([k, W]);
+      for (let k = W; k > 0; k--) rim.push([0, k]);
       for (const t of TILES) {
         if (t.built || t.biome !== 'sea') continue;
         const o = originOf(t);
@@ -1599,6 +1642,7 @@ export class World {
    * dense groves, meadows and outcrops of the detail pass appear as the hunter approaches.
    */
   updateDetail(x, z, radius = this.detailRadius || DETAIL_RADIUS.high, force = false) {
+    if (!force) this.groundCover?.follow(x, z);
     const list = this.detailMeshes;
     if (!list?.length) return;
     const at = this.detailAt;
@@ -1630,7 +1674,7 @@ export class World {
         for (const child of [...obj.children]) pull(child);
         return;
       }
-      if (obj.name === 'gilantre-colosseum-signup-board' || obj.name === 'mg-water' || obj.name === 'mirrormere-falls') return;
+      if (obj.name === 'gilantre-colosseum-signup-board' || obj.name === 'mg-water' || obj.name === 'mirrormere-falls' || obj.name === 'ground-cover') return;
       // Casindora streams its own tiles in and out.
       if (obj === this.casindora?.group) return;
       const sphere = meshSphere(obj);
@@ -2024,6 +2068,7 @@ export class World {
       if (crate.flag) crate.flag.rotation.y = Math.PI / 2 + Math.sin(t * 1.7) * 0.45;
     }
     this.waterMat.uniforms.uTime.value = t;
+    this.groundCover?.tick(t);
     this.falls?.update(t);
     this.waterMat.uniforms.uCloudTime.value = cloudShadowUniforms.uCloudTime.value;
     this.waterMat.uniforms.uCloudAmt.value = cloudShadowUniforms.uCloudAmt.value;
@@ -2145,7 +2190,7 @@ export class World {
     const g = this.bellwardenDen.outerGate;
     this.buildGroundY = BELLWARDEN_DEN.outer.y;
     placeRuneGate(this, { name: 'belfry-gate', x: g.x, z: g.z, yaw: g.yaw });
-    // The wreck, keel to the sky, on the seaward side; loose timbers from it nearer the gate.
+    // The wreck, heeled over on the seaward side.
     const wreck = buildBelfryWreck(3);
     const side = (d, f) => [g.x + Math.cos(g.yaw) * d + Math.sin(g.yaw) * f, g.z - Math.sin(g.yaw) * d + Math.cos(g.yaw) * f];
     const [wx, wz] = side(8.5, -1.5);

@@ -331,6 +331,8 @@ export function morrowgauntRingVoxels() {
 const RINGS = { grandiosering: grandioseRingVoxels, morrowgauntring: morrowgauntRingVoxels, kharzulring: () => calderaSignetVoxels(canvas, RING_SIZE) };
 
 /** A ring model for the catalog and bag, or null for an id with no model. */
+import { buildRelicModel } from './relicModels.js';
 export function buildRingModel(id) {
+  if (id?.startsWith('relic')) return buildRelicModel(id);
   return RINGS[id] ? RINGS[id]() : null;
 }

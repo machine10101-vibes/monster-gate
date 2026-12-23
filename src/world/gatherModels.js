@@ -1,6 +1,7 @@
 import { finfish } from './fishModels.js';
 import { VoxelModel, hash3, jitter, mix, shade, smoothstep } from '../engine/voxel.js';
 import { bundle } from './models.js';
+import { greedyMesh } from '../entities/greedyMesh.js';
 import { DULL, STONE, carveCrags, cragPlanes, creaseCrags, norm, rnd, scatter, surfaceOf } from './rockSculpt.js';
 import { METALS } from '../data/metals.js';
 import { SPECIAL_ORE_LIST } from '../data/specialOres.js';
@@ -9,6 +10,7 @@ import { arrowIdFor, headIdFor } from '../data/fletching.js';
 import { ESSENCE_GRADES } from '../data/enchanting.js';
 import { TEXTILE_MODELS } from './textileModels.js';
 import { bottleHeight, paintPotion, potionStyle } from './potionModels.js';
+import { arrowVoxels, featherVoxels, headVoxels, shaftVoxels } from './arrowPartModels.js';
 
 const J = (c, x, y, z, s = 0, a = 0.07) => jitter(c, a, hash3(x, y, z, s));
 
@@ -802,44 +804,6 @@ export function buildHunterFire(kind = 'birch') {
   return { logs: bundle([[bed, .029, center, 0, center]]) };
 }
 
-/** Crossed logs and a bright flame. Logs and flame are separate so the fire can flicker. */
-export function buildCampfire(kind = 'birch') {
-  const w = WOOD[kind] || WOOD.oak;
-  const logs = new VoxelModel(20, 8, 20);
-  const lay = (x0, z0, x1, z1, y) => {
-    const n = Math.max(Math.abs(x1 - x0), Math.abs(z1 - z0));
-    for (let i = 0; i <= n; i++) {
-      const x = Math.round(x0 + ((x1 - x0) * i) / n);
-      const z = Math.round(z0 + ((z1 - z0) * i) / n);
-      for (let dy = 0; dy < 3; dy++)
-        for (let t = -1; t <= 1; t++) {
-          const across = Math.abs(x1 - x0) > Math.abs(z1 - z0);
-          const px = across ? x : x + t;
-          const pz = across ? z + t : z;
-          const end = i < 2 || i > n - 2;
-          logs.set(px, y + dy, pz, end ? (dy === 1 ? w.cut : w.ring) : dy === 2 ? w.barkHi : w.bark);
-        }
-    }
-  };
-  lay(3, 7, 16, 12, 0);
-  lay(4, 13, 15, 6, 1);
-  const flame = new VoxelModel(20, 16, 20);
-  const hot = [0xfff6c0, 0xffc24a, 0xff6a18, 0xffe080];
-  for (let y = 3; y < 14; y++) {
-    const r = y < 6 ? 2.4 : Math.max(0.4, 2.5 - (y - 5) * 0.28);
-    for (let z = 6; z <= 13; z++)
-      for (let x = 6; x <= 13; x++) {
-        if (Math.hypot(x - 9.5, z - 9.5) > r) continue;
-        if (hash3(x, y, z, 70) < 0.25 && y > 6) continue;
-        flame.set(x, y, z, hot[(x + y + z) % hot.length], true);
-      }
-  }
-  return {
-    logs: bundle([[logs, 0.07, 10, 0, 10]]),
-    flame: bundle([[flame, 0.07, 10, 0, 10]]),
-  };
-}
-
 function logStack(kind) {
   const w = WOOD[kind];
   const seed = kind === 'birch' ? 11 : kind === 'maple' ? 13 : kind === 'oak' ? 12 : 14 + Object.keys(WOOD).indexOf(kind);
@@ -1088,14 +1052,14 @@ const GOODS_MODELS = {
   ...Object.fromEntries(METALS.map((m) => [m.barId, () => ingot(m)])),
   ...Object.fromEntries(PRECIOUS_LIST.map((p) => [p.bar, () => ingot(p)])),
   ...Object.fromEntries(METALS.flatMap((m) => [
-    [headIdFor(m.id), () => arrowHead(m.theme.plateHi, m.theme.plateLo)],
-    [arrowIdFor(m.id), () => ironArrow(m.theme.plateHi, m.theme.plateLo)],
+    [headIdFor(m.id), () => headVoxels(m)],
+    [arrowIdFor(m.id), () => arrowVoxels(m)],
   ])),
-  feather,
-  birch_shaft: () => arrowShaft('birch'),
-  oak_shaft: () => arrowShaft('oak'),
-  maple_shaft: () => arrowShaft('maple'),
-  arrow_shaft: () => arrowShaft('birch'),
+  feather: featherVoxels,
+  birch_shaft: () => shaftVoxels(WOOD.birch, 'birch'),
+  oak_shaft: () => shaftVoxels(WOOD.oak, 'oak'),
+  maple_shaft: () => shaftVoxels(WOOD.maple, 'maple'),
+  arrow_shaft: () => shaftVoxels(WOOD.birch, 'birch'),
   quiver: quiverModel,
   ...TEXTILE_MODELS,
   __debug_pouch: trophyPouch,
@@ -1193,129 +1157,6 @@ function ingot(metal) {
   return [M, 0.025, L + 1, 0, W + 1];
 }
 
-/**
- * An arrowhead, socket to point along x, matching the head on a fletched arrow (ironArrow below and the flying arrow
- * in src/systems/arrowMesh.js): a hollow socket collar with a bright binding ring, a short neck, a flat leaf
- * broadhead with honed bright edges and point, a raised spine down the middle, and two barbs swept back from the
- * blade's shoulders past the socket.
- */
-function arrowHead(metal = 0xb7c0c8, metalLo = null) {
-  const lo = metalLo ?? shade(metal, 0.62);
-  const hi = mix(metal, 0xffffff, 0.5);
-  const M = new VoxelModel(36, 22, 8);
-  const cy = 10;
-  const cz = 3;
-  // Socket: a square collar of darker metal, hollow at the back where the shaft goes in.
-  M.box(2, cy - 2, cz - 1, 11, cy + 4, cz + 3, (x, y, z) => J(y === cy + 3 ? mix(lo, metal, 0.4) : lo, x, y, z, 5, 0.05));
-  M.carve(2, cy - 1, cz, 4, cy + 3, cz + 2);
-  M.box(3, cy - 1, cz, 4, cy + 3, cz + 2, 0x16171a);
-  // A bright binding ring and a rivet through the collar.
-  M.box(8, cy - 2, cz - 1, 10, cy + 4, cz + 3, (x, y, z) => J(mix(metal, hi, 0.3), x, y, z, 4, 0.04));
-  M.set(5, cy + 3, cz + 1, hi);
-  // The neck narrows from the socket into the blade.
-  M.box(11, cy - 1, cz, 13, cy + 3, cz + 2, lo);
-  // The blade: a leaf, widest a third of the way along, two voxels thick; honed edges and the point catch the light.
-  const half = [3, 4, 5, 6, 7, 7, 7, 6, 6, 5, 5, 4, 4, 3, 3, 2, 2, 1, 1, 0];
-  const x0 = 13;
-  for (let i = 0; i < half.length; i++) {
-    const x = x0 + i;
-    const w = half[i];
-    const tip = i >= half.length - 3;
-    for (let y = cy - w; y < cy + 2 + w; y++) {
-      const out = Math.min(y - (cy - w), cy + 1 + w - y);
-      const c = tip || out === 0 ? hi : out === 1 ? mix(metal, hi, 0.28) : J(metal, x, y, cz, 5, 0.04);
-      M.box(x, y, cz, x + 1, y + 1, cz + 2, c);
-    }
-    // The raised spine: one voxel proud on either face, down the middle of the blade.
-    if (i < half.length - 2) for (const z of [cz - 1, cz + 2]) M.box(x, cy, z, x + 1, cy + 2, z + 1, i < 2 ? lo : mix(metal, hi, 0.35));
-  }
-  // Barbs: from the blade's shoulders, swept back past the socket.
-  for (const s of [-1, 1]) {
-    for (let k = 0; k < 5; k++) {
-      const x = x0 + 1 - k;
-      // Two voxels deep, so each step of the sweep shares a face with the last and the barb reads as one spur.
-      const y = s < 0 ? cy - 4 - Math.ceil(k * 0.6) : cy + 4 + Math.ceil(k * 0.6);
-      M.box(x, y, cz, x + 1, y + 2, cz + 2, (bx, by) => (k === 4 || by === (s < 0 ? y : y + 1) ? mix(lo, hi, 0.45) : lo));
-    }
-  }
-  return [M, 0.034, 18, 0, 4];
-}
-
-function arrowShaft(kind = 'birch') {
-  const w = WOOD[kind] || WOOD.birch;
-  const M = new VoxelModel(22, 6, 6);
-  M.box(1, 2, 2, 18, 4, 4, (x, y, z) => J(w.heart, x, y, z, 6, 0.05));
-  M.box(16, 1, 2, 20, 5, 4, w.bark);
-  return [M, 0.05, 11, 0, 3];
-}
-
-function feather() {
-  const M = new VoxelModel(18, 10, 6);
-  M.box(1, 4, 2, 5, 6, 4, 0xe7d2a4);
-  for (let x = 4; x <= 16; x++) {
-    const w = Math.max(0, 4 - Math.floor((x - 4) / 3));
-    M.box(x, 5 - w, 2, x, 5 + w, 3, x % 2 ? 0xfffaf0 : 0xe4e0d4);
-  }
-  M.set(17, 5, 2, 0xfffaf0);
-  return [M, 0.055, 9, 0, 3];
-}
-
-/**
- * A fletched arrow, nock to point along x: a two-voxel shaft with wood grain and painted cresting, three swept
- * feather vanes (a red cock feather standing up, two cream hen feathers either side), a dark split nock, and a
- * socketed leaf broadhead of the arrow's metal with honed edges, a raised spine and two barbs.
- */
-function ironArrow(metal = 0xd7dee6, metalLo = null) {
-  const lo = metalLo ?? shade(metal, 0.62);
-  const hi = mix(metal, 0xffffff, 0.5);
-  const M = new VoxelModel(66, 12, 10);
-  const cy = 5;
-  const cz = 4;
-  // Shaft: a long two-voxel dowel with a lighter top face and a darker grain line now and then.
-  M.box(5, cy, cz, 52, cy + 2, cz + 2, (x, y, z) => J(x % 9 === 4 ? 0xa97c46 : y === cy + 1 ? 0xd9b37c : 0xc29256, x, y, z, 7, 0.05));
-  // Cresting: red, black, red rings just ahead of the feathers.
-  M.box(20, cy - 1, cz - 1, 21, cy + 3, cz + 3, 0xc8321e);
-  M.box(21, cy - 1, cz - 1, 22, cy + 3, cz + 3, 0x24160c);
-  M.box(22, cy - 1, cz - 1, 23, cy + 3, cz + 3, 0xc8321e);
-  // Nock: a dark cap with a slot cut for the string.
-  M.box(2, cy - 1, cz - 1, 5, cy + 3, cz + 3, 0x2a2a30);
-  M.carve(2, cy, cz, 4, cy + 2, cz + 2);
-  M.box(4, cy, cz, 5, cy + 2, cz + 2, 0x3a3a42);
-  // Three vanes: the red cock feather straight up, two cream hens down either side, low and swept.
-  const vaneH = (x) => (x < 6 ? 0 : x <= 7 ? x - 4 : x <= 13 ? 3 : Math.max(0, 17 - x));
-  for (let x = 6; x <= 16; x++) {
-    const h = vaneH(x);
-    if (!h) continue;
-    for (let k = 1; k <= h; k++) M.set(x, cy + 1 + k, cz, k === h ? 0xff7656 : J(0xd23c26, x, k, cz, 3, 0.06));
-    for (const side of [-1, 1]) {
-      for (let k = 1; k <= h; k++) {
-        const z = side < 0 ? cz - k : cz + 1 + k;
-        const y = cy - Math.ceil(k / 2) + 1;
-        M.set(x, y, z, k === h ? 0xfffaf0 : J(0xe9dfc4, x, y, z, 4, 0.05));
-      }
-    }
-  }
-  // Socket: a short collar of dark metal where the head is set on the shaft.
-  M.box(52, cy - 1, cz - 1, 54, cy + 3, cz + 3, (x, y, z) => J(lo, x, y, z, 5, 0.05));
-  M.box(54, cy, cz, 55, cy + 2, cz + 2, lo);
-  // The head: a flat leaf standing up, two voxels thick, bright along its honed edges and point.
-  const half = [1, 2, 3, 3, 3, 2, 2, 1, 1, 0];
-  for (let i = 0; i < half.length; i++) {
-    const x = 55 + i;
-    const w = half[i];
-    for (let y = cy - w; y < cy + 2 + w; y++) {
-      const edge = y === cy - w || y === cy + 1 + w || i >= half.length - 2;
-      M.box(x, y, cz, x + 1, y + 1, cz + 2, edge && i >= 2 ? hi : y === cy || y === cy + 1 ? mix(metal, hi, 0.25) : J(metal, x, y, cz, 5, 0.04));
-    }
-  }
-  // Barbs swept back from the blade's shoulders, past the socket.
-  for (const [y, dy] of [[cy - 3, -1], [cy + 4, 1]]) {
-    M.box(54, y, cz, 56, y + 1, cz + 2, lo);
-    M.box(53, y + dy, cz, 54, y + dy + 1, cz + 2, lo);
-  }
-  return [M, 0.025, 33, 0, 5];
-}
-
 function quiverModel() {
   const M = new VoxelModel(16, 22, 12);
   M.box(4, 1, 3, 12, 18, 9, (x, y, z) => J(y % 3 === 0 ? 0x8a5a32 : 0x6a4328, x, y, z, 8, 0.05));
@@ -1384,4 +1225,10 @@ export function goodsVoxels(id) {
   const fn = GOODS_MODELS[id] || GOODS_MODELS.__debug_pouch;
   const out = fn();
   return Array.isArray(out) ? out : GOODS_MODELS.__debug_pouch();
+}
+
+/** A carried good as a mesh on `mat`, in the size it is drawn everywhere; flat runs of one tone share a face. */
+export function goodsMesh(id, mat) {
+  const [m, size, ox, oy, oz] = goodsVoxels(id);
+  return greedyMesh(m, ox, oy, oz, mat, size);
 }

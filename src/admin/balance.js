@@ -21,7 +21,7 @@
  * This screen owns its own DOM (it is never redrawn behind the master's back), so an edit in progress survives
  * the ledger's live refresh.
  */
-import { loadStats, saveStats } from './api.js';
+import { loadStats, reportEditorVersion, saveStats } from './api.js';
 import { GEAR_BONUS_FIELDS, GEAR_FIELDS, GEAR_REQ_FIELDS, MONSTER_FIELDS, RECIPE_MAX_ITEMS, RECIPE_QTY, cleanXpRate, describeStatChanges, sanitizeStatOverrides, countStatOverrides, countStatDefaults } from '../../supabase/functions/_shared/statBounds.js';
 import { describeBalance, gearGroup, levelBand } from './balanceAudit.js';
 import { esc } from './view.js';
@@ -164,6 +164,10 @@ const REQ_SHORT = { reqAttack: 'Att', reqLevel: 'Str', reqDefense: 'Def', reqAgi
 
 /** A box's label: gear stats with their unit, requirements as "<Stat> level", monsters as they are. */
 function labelOf(sec, f, spec) {
+  if (sec === 'monsters') {
+    const labels = { hp: 'Base health', dmg: 'Base damage', goldMin: 'Solo gold min', goldMax: 'Solo gold max' };
+    return labels[f] || spec?.label || f;
+  }
   if (sec !== 'gear') return spec?.label || f;
   if (spec?.req) return `${spec.label} level`;
   return GEAR_LABEL[f] || spec?.label || f;
@@ -174,6 +178,8 @@ const fmt = (n) => (n == null ? '' : String(Math.round(n * 10000) / 10000));
 const cssId = (id) => String(id).replace(/["\\]/g, '\\$&');
 
 export async function mountBalance(stage, session) {
+  // A delayed import may finish after switching pages or signing out.
+  if (!session || stage.dataset.page !== 'balance' || stage.querySelector('.balance-root')) return;
   stage.innerHTML = '<div class="balance-root"><p class="empty">Opening the balance sheet…</p></div>';
   const root = stage.querySelector('.balance-root');
   let cat;
@@ -184,11 +190,13 @@ export async function mountBalance(stage, session) {
     root.innerHTML = `<p class="empty">${esc(err.message || 'The balance could not be loaded.')}</p>`;
     return;
   }
+  if (!root.isConnected) return;
   const focusId = stage.dataset.balanceFocus || '';
   delete stage.dataset.balanceFocus;
   const ui = { section: 'monsters', tradeKind: 'all', tradeShow: 'all', q: '', type: 'all', kind: 'all', sort: 'level', band: 'all', changedOnly: false, gapsOnly: false, shown: PAGE, sel: {}, pane: 'list', saving: false, message: '', error: '', recPick: '', recQ: '' };
   let saved = sanitizeStatOverrides(server.overrides);
   let version = Number(server.version) || 0;
+  reportEditorVersion(root, version);
   let log = server.log || [];
   let draft = clone(saved);
 
@@ -310,7 +318,7 @@ export async function mountBalance(stage, session) {
       const lo = monsterNow(c, 'goldMin');
       const hi = monsterNow(c, 'goldMax');
       const parts = c.dossier?.parts?.length || 0;
-      return [`${fmt(monsterNow(c, 'hp'))} hp`, `${fmt(monsterNow(c, 'dmg'))} dmg`, lo != null ? `${fmt(lo)}–${fmt(hi)} gold` : '',
+      return [`${fmt(monsterNow(c, 'hp'))} base HP`, `${fmt(monsterNow(c, 'dmg'))} base damage`, lo != null ? `${fmt(lo)}–${fmt(hi)} solo gold` : '',
         `${parts} part${parts === 1 ? '' : 's'}`].filter(Boolean).join(' · ');
     }
     return c.dossier?.scan || '';
@@ -998,6 +1006,7 @@ export async function mountBalance(stage, session) {
         const result = await saveStats(session, next, version);
         saved = sanitizeStatOverrides(result.overrides);
         version = Number(result.version) || version;
+        reportEditorVersion(root, version);
         if (cleanXpRate(saved.xpRate) !== cleanXpRate(next.xpRate)) {
           ui.error = 'The server did not keep the 2× XP switch. The admin service needs updating (deploy the admin function) before it can be saved.';
         } else {
@@ -1157,6 +1166,7 @@ export async function mountBalance(stage, session) {
         const result = await saveStats(session, next, version);
         saved = sanitizeStatOverrides(result.overrides);
         version = Number(result.version) || version;
+        reportEditorVersion(root, version);
         // What the server kept, against what was sent: an older admin service drops a section it does not know.
         const lost = describeStatChanges(saved, next);
         draft = lost.length ? clone(next) : clone(saved);

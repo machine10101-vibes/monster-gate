@@ -3,7 +3,8 @@
  * Removing a built-in post and adding a new one are saved in the balance document (`spawns`)
  * and World 1 applies them on its next balance read. Solo play still fills regions as the hunter walks.
  */
-import { loadStats, saveStats } from './api.js';
+import { connectMap, loadGameMap, mapPrompt, mountGameMap } from './gameMap.js';
+import { loadStats, reportEditorVersion, saveStats } from './api.js';
 import { cleanResources, cleanSpawns, describeStatChanges, sanitizeStatOverrides } from '../../supabase/functions/_shared/statBounds.js';
 import { FISH_PRESETS, RESOURCE_KIND_NAMES, fishPreset, fishSiteAt, groundAt, loadCasWater, oreChoices, presetForWater, sheepChoices, treeChoices } from './resourcePlace.js';
 import { esc } from './view.js';
@@ -179,6 +180,7 @@ export async function mountSpawns(stage, session, stamp) {
   if (!current() || !root.isConnected) return;
   const savedDoc = sanitizeStatOverrides(server.overrides);
   let version = Number(server.version) || 0;
+  reportEditorVersion(root, version);
   let draft = { remove: [...(savedDoc.spawns?.remove || [])], add: (savedDoc.spawns?.add || []).map((row) => ({ ...row })) };
   const resDraftOf = (doc) => ({ remove: [...(doc.resources?.remove || [])], add: (doc.resources?.add || []).map((row) => ({ ...row, ...(row.catches ? { catches: [...row.catches] } : {}) })) });
   let resDraft = resDraftOf(savedDoc);
@@ -596,6 +598,7 @@ export async function mountSpawns(stage, session, stamp) {
       </div>
       <div class="sp-main">
         <div class="sp-map-wrap mg-frame">
+          ${mapPrompt()}
           <div class="sp-tools">
             ${useGame ? `<button type="button" class="act quiet" data-sp="gfocus">Go to selected</button>` : `<button type="button" class="act" data-sp="zin">Zoom in</button>
             <button type="button" class="act" data-sp="zout">Zoom out</button>
@@ -651,7 +654,6 @@ export async function mountSpawns(stage, session, stamp) {
   async function startGameMap() {
     let game;
     try {
-      const { loadGameMap, mountGameMap } = await import('./gameMap.js');
       game = await loadGameMap((p, text) => {
         ui.gmProgress = p;
         ui.gmStatus = `Building the game world for the map: ${text || ''} ${Math.round(p * 100)}%`;
@@ -722,13 +724,20 @@ export async function mountSpawns(stage, session, stamp) {
           if (read) read.textContent = gameCaption();
         },
       });
+      if (!current() || !root.isConnected) {
+        ui.gm?.destroy();
+        return;
+      }
+      // Do not rebuild the form over coordinates typed during loading.
       ui.gmStatus = '';
-      draw();
+      root.querySelector('[data-sp="readout"]').textContent = gameCaption();
+      ui.gm.refresh();
     } catch (err) {
       console.warn('spawn map', err);
       if (!current() || !root.isConnected) return;
       // No WebGL here (or the build failed): the painted land map instead.
       ui.gmFailed = true;
+      startLandMap();
       ui.message = `The game map could not be built here (${err?.message || err}); showing the land map instead.`;
       draw({ refit: true });
     }
@@ -953,7 +962,8 @@ export async function mountSpawns(stage, session, stamp) {
       const nextDoc = sanitizeStatOverrides({ ...savedDoc, spawns: draft, resources: resDraft });
       const lines = describeStatChanges(savedDoc, nextDoc);
       if (!lines.length || ui.saving) return;
-      if (!confirm(`Save spawn changes to World 1?\n\n${lines.slice(0, 8).join('\n')}`)) return;
+      const warning = ui.game ? '' : 'The map has not checked terrain or heights.\n\n';
+      if (!confirm(`${warning}Save spawn changes to World 1?\n\n${lines.slice(0, 8).join('\n')}`)) return;
       ui.saving = true;
       ui.error = '';
       draw();
@@ -964,6 +974,7 @@ export async function mountSpawns(stage, session, stamp) {
         savedDoc.spawns = fresh.spawns;
         savedDoc.resources = fresh.resources;
         version = Number(result.version) || version;
+        reportEditorVersion(root, version);
         draft = { remove: [...(fresh.spawns?.remove || [])], add: (fresh.spawns?.add || []).map((row) => ({ ...row })) };
         const kept = JSON.stringify(cleanResources(fresh.resources)) === wanted;
         if (!kept) {
@@ -1085,18 +1096,20 @@ export async function mountSpawns(stage, session, stamp) {
   });
   root.addEventListener('pointercancel', () => { gesture = null; });
 
-  loadSpawnChart((chart) => {
-    if (!current() || !root.isConnected) return;
-    ui.chart = chart;
-    paintLand();
-    const read = root.querySelector('[data-sp="readout"]');
-    if (read) read.textContent = viewCaption();
-  }).catch((err) => {
-    if (!current() || !root.isConnected) return;
-    ui.error = err.message || 'The land map could not be drawn.';
-    const read = root.querySelector('[data-sp="readout"]');
-    if (read) read.textContent = ui.error;
-  });
+  function startLandMap() {
+    loadSpawnChart((chart) => {
+      if (!current() || !root.isConnected) return;
+      ui.chart = chart;
+      paintLand();
+      const read = root.querySelector('[data-sp="readout"]');
+      if (read) read.textContent = viewCaption();
+    }).catch((err) => {
+      if (!current() || !root.isConnected) return;
+      ui.error = err.message || 'The land map could not be drawn.';
+      const read = root.querySelector('[data-sp="readout"]');
+      if (read) read.textContent = ui.error;
+    });
+  }
   const onResize = () => {
     if (!root.isConnected) {
       window.removeEventListener('resize', onResize);
@@ -1110,5 +1123,8 @@ export async function mountSpawns(stage, session, stamp) {
   bindFolds(root, () => draw());
 
   draw({ refit: true });
-  void startGameMap();
+  connectMap(stage, root, startGameMap, () => {
+    window.removeEventListener('resize', onResize);
+    ui.gm?.destroy();
+  });
 }

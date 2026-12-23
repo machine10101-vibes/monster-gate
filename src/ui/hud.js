@@ -24,6 +24,7 @@ import { flushThumbs, renderThumb, renderThumbNow } from './catalog.js';
 import { mountSpellbook } from './spellbook.js';
 import { mountPvp } from './pvp.js';
 import { mountPet } from './pet.js';
+import { paintSkillArt } from './skillIcons.js';
 import { mountPortalList, mountTeleport } from './teleport.js';
 import { mountCarve, mountSmithy } from './smithy.js';
 import { mountFletching } from './fletching.js';
@@ -188,7 +189,8 @@ function caveMapLabels(cave) {
   }
   return [
     { name: "Dragon's Nest", x: cave.nest.x, z: cave.nest.z - 3 },
-    { name: 'Darksycle Den', x: cave.origin.x + cave.w / 2, z: cave.origin.z + cave.d * 0.62, city: true },
+    ...(cave.rooms || []).map((r) => ({ name: r.name, x: r.x, z: r.z })),
+    { name: 'Darksycle Den', x: cave.origin.x + cave.w / 2, z: cave.origin.z + cave.d * 0.91, city: true },
   ];
 }
 
@@ -496,7 +498,7 @@ export class HUD {
         const btn = e.target.closest('[data-pet]');
         if (!btn) return;
         const what = btn.dataset.pet;
-        if (what === 'skill') game.petCommand?.('skill');
+        if (what === 'skill') game.petCommand?.('skill', Number(btn.dataset.n) || 1);
         else game.petCommand?.(what);
         game.audio?.select?.();
       });
@@ -505,10 +507,11 @@ export class HUD {
     const show = !!pet;
     if (bar.hidden === show) bar.hidden = !show;
     if (!show) return;
+    if (this.petShown !== pet.kind) this.dressPetBar(bar, pet);
     for (const b of this.petBtns) {
       const what = b.dataset.pet;
       if (what === 'skill') {
-        const cd = pet.skillCd;
+        const cd = pet.skills ? pet.skills[(Number(b.dataset.n) || 1) - 1].cd : pet.skillCd;
         b.classList.toggle('cooling', cd > 0);
         const label = cd > 0 ? String(Math.ceil(cd)) : '';
         const em = b.querySelector('em');
@@ -516,6 +519,45 @@ export class HUD {
       } else b.classList.toggle('on', pet.mode === what);
       b.setAttribute('aria-pressed', what !== 'skill' && pet.mode === what ? 'true' : 'false');
     }
+    // An elemental is only here for a while: how much of it is left.
+    if (pet.lifeMax) {
+      const w = `${Math.round(Math.max(0, Math.min(1, pet.life / pet.lifeMax)) * 100)}%`;
+      const fill = bar.querySelector('.pet-time i');
+      if (fill && fill.style.width !== w) fill.style.width = w;
+    }
+  }
+
+  /** The companion bar made up for whoever is out: a Ranger's pet and its one skill, or a Mage's elemental and its three. */
+  dressPetBar(bar, pet) {
+    this.petShown = pet.kind;
+    bar.classList.toggle('elemental', !!pet.elemental);
+    bar.style.setProperty('--el', pet.color || '#edc874');
+    const name = bar.querySelector('.pet-name');
+    if (name) name.textContent = pet.petName;
+    const time = bar.querySelector('.pet-time');
+    const own = bar.querySelector('[data-pet="skill"]:not([data-n])');
+    for (const b of bar.querySelectorAll('.pet-btn[data-n]')) b.remove();
+    if (own) own.hidden = !!pet.skills;
+    if (own && !pet.skills) {
+      own.querySelector('b').textContent = pet.skillName;
+      own.title = `${pet.skillName}: your pet leaps on its foe and stuns it`;
+    }
+    (pet.skills || []).forEach((s, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'pet-btn pet-skill pet-power';
+      b.dataset.pet = 'skill';
+      b.dataset.n = String(i + 1);
+      b.title = `${s.name}: ${s.desc}`;
+      b.setAttribute('aria-label', s.name);
+      const canvas = document.createElement('canvas');
+      paintSkillArt(canvas, { id: s.id, pathId: pet.path });
+      const label = document.createElement('b');
+      label.textContent = s.name;
+      b.append(canvas, label, document.createElement('em'));
+      bar.insertBefore(b, time);
+    });
+    this.petBtns = [...bar.querySelectorAll('[data-pet]')].filter((b) => !b.hidden);
   }
 
   setStamina(v, max) {
@@ -1323,7 +1365,7 @@ export class HUD {
       title.textContent = 'PvP · Arena Standing';
       this.cleanup = mountPvp(body, game);
     } else if (name === 'pet') {
-      title.textContent = 'Pet';
+      title.textContent = game.progress?.classId === 'mage' ? 'Elemental' : 'Pet';
       this.cleanup = mountPet(body, game);
     } else if (name === 'skills') {
       title.textContent = 'Talent Tree';

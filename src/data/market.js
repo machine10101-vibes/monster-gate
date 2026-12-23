@@ -1,4 +1,4 @@
-import { GEAR, MATERIALS, DROPS, MONSTERS, SLOT_LABEL, WEAPON_LABEL, gearById } from './catalog.js';
+import { ALL_GEAR_DROPS, GEAR, MATERIALS, DROPS, MONSTERS, SLOT_LABEL, WEAPON_LABEL, gearById } from './catalog.js';
 import { GOODS } from './gathering.js';
 import { ITEMS } from './items.js';
 import { CRYPTO_ERRORS } from './cryptoMarket.js';
@@ -60,11 +60,16 @@ function itemOf(kind, id) {
   return null;
 }
 
+// Whole rare drops always remain transferable, including previously equipped pieces.
+const rareGear = new Set(Object.values(ALL_GEAR_DROPS).flatMap(rows => rows.map(d => d.id)));
+const rareDrop = (kind, id) => kind === 'gear' && (id === 'orcblade' || rareGear.has(id));
+
 /**
  * The game's own rule, before the guild master's: mounts (`bound: true` in the catalog) and starter gear stay with
  * their hunter; everything else may change hands.
  */
 export function boundByDefault(kind, id) {
+  if (rareDrop(kind, id)) return false;
   const item = itemOf(kind, id);
   if (!item) return true;
   if (kind !== 'gear') return false;
@@ -77,6 +82,7 @@ export function boundByDefault(kind, id) {
  * traded, listed on the Exchange or shared on the ground.
  */
 export function itemBound(kind, id) {
+  if (rareDrop(kind, id)) return false;
   const item = itemOf(kind, id);
   if (!item) return true;
   if (typeof item.boundSet === 'boolean') return item.boundSet;

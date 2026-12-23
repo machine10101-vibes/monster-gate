@@ -34,8 +34,12 @@ function toGeometry(d) {
   return g;
 }
 
-/** Geometry for a model: origin (ox, oy, oz) in voxels becomes (0, 0, 0). Returns { solid, glow }, either may be null. */
-export function greedyGeometry(model, size = 1, ox = 0, oy = 0, oz = 0, aoStrength = 1) {
+/**
+ * Geometry for a model: origin (ox, oy, oz) in voxels becomes (0, 0, 0). Returns { solid, glow }, either may be null.
+ * `flat` shades each face one step of its occlusion instead of blending it across the face: on a finely carved, curved
+ * body the faces are small enough that it looks the same, and a fifth fewer triangles are needed.
+ */
+export function greedyGeometry(model, size = 1, ox = 0, oy = 0, oz = 0, aoStrength = 1, flat = false) {
   const { sx, sy, sz, data } = model;
   const dims = [sx, sy, sz];
   const out = { solid: { p: [], n: [], c: [], i: [] }, glow: { p: [], n: [], c: [], i: [] } };
@@ -84,6 +88,7 @@ export function greedyGeometry(model, size = 1, ox = 0, oy = 0, oz = 0, aoStreng
                   const cc = solidAt(q[0], q[1], q[2]);
                   ao |= (s1 && s2 ? 0 : 3 - (s1 + s2 + cc)) << (k * 2);
                 }
+                if (flat) ao = Math.round(((ao & 3) + ((ao >> 2) & 3) + ((ao >> 4) & 3) + ((ao >> 6) & 3)) / 4) * 85;
               }
               key = (val & 0xffffff) + ao * 16777216 + (isGlow ? 4294967296 : 0) + 8589934592;
               any = true;
@@ -139,8 +144,8 @@ export function greedyGeometry(model, size = 1, ox = 0, oy = 0, oz = 0, aoStreng
 }
 
 /** A group holding the greedy mesh of a model: solid voxels on `mat`, glowing ones unlit. Mirrors humanoid.meshFrom. */
-export function greedyMesh(model, ox, oy, oz, mat, size) {
-  const g = greedyGeometry(model, size, ox, oy, oz);
+export function greedyMesh(model, ox, oy, oz, mat, size, flat = false) {
+  const g = greedyGeometry(model, size, ox, oy, oz, 1, flat);
   const grp = new THREE.Group();
   if (g.solid) {
     const mesh = new THREE.Mesh(g.solid, mat);

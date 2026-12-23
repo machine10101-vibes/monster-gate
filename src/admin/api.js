@@ -7,12 +7,21 @@ import { buildLedger, setLedgerSkills } from '../../supabase/functions/_shared/l
 import { saveAccount, SESSION_TAKEN } from '../wallet/account.js';
 import { loadCloudConfig } from '../wallet/cloud.js';
 
-async function freshToken(session, cfg) {
+const renewing = new WeakMap();
+function freshToken(session, cfg) {
+  if (!renewing.has(session)) {
+    renewing.set(session, renew(session, cfg).finally(() => renewing.delete(session)));
+  }
+  return renewing.get(session);
+}
+
+async function renew(session, cfg) {
   const expires = Date.parse(session.expiresAt || '');
   if (session.accessToken && expires > Date.now() + 60_000) return session.accessToken;
   if (!session.refreshToken) return session.accessToken || '';
   const res = await fetch(`${cfg.url}/auth/v1/token?grant_type=refresh_token`, {
     method: 'POST',
+    signal: AbortSignal.timeout(20000),
     headers: {
       'content-type': 'application/json',
       apikey: cfg.key,
@@ -39,20 +48,29 @@ function fail(code, message) {
 
 /**
  * Hunters' levels in the ledger follow the guild master's skill tables (the Skills tab), read from the public balance
- * row as the game reads it. Without it the built-in tables are used.
+ * row as the game reads it. The catalog and level calculations share this version.
  */
-async function loadLedgerSkills(cfg) {
+const lastBalance = new WeakMap();
+async function loadLedgerBalance(cfg, session) {
   try {
-    const res = await fetch(`${cfg.url}/rest/v1/stat_overrides?id=eq.1&select=data`, { headers: { apikey: cfg.key, authorization: `Bearer ${cfg.key}` } });
+    const res = await fetch(`${cfg.url}/rest/v1/stat_overrides?id=eq.1&select=data,version`, { cache: 'no-store', signal: AbortSignal.timeout(10000), headers: { apikey: cfg.key, authorization: `Bearer ${cfg.key}` } });
     const rows = res.ok ? await res.json().catch(() => null) : null;
-    if (Array.isArray(rows)) setLedgerSkills(rows[0]?.data?.skills);
+    const row = Array.isArray(rows) && rows.length === 1 ? rows[0] : null;
+    if (row?.data && typeof row.data === 'object' && !Array.isArray(row.data)
+        && Number.isSafeInteger(row.version) && row.version >= 0) {
+      if (row.version < lastBalance.get(session)?.version) return null;
+      lastBalance.set(session, row);
+      return row;
+    }
   } catch {
     /* the levels keep the last tables seen */
   }
+  return null;
 }
 
 function packLedger(json) {
-  if (!Array.isArray(json.accounts) || !Array.isArray(json.wallets)) return null;
+  if (!Array.isArray(json.accounts) || !Array.isArray(json.wallets) || !Array.isArray(json.staff)
+      || !['master', 'moderator'].includes(json.role)) return null;
   const ledger = buildLedger({
     accounts: json.accounts,
     wallets: json.wallets,
@@ -74,6 +92,7 @@ async function postAdmin(session, body) {
   try {
     res = await fetch(`${cfg.url}/functions/v1/admin`, {
       method: 'POST',
+      signal: body.op === 'overview' ? AbortSignal.timeout(20000) : undefined,
       headers: {
         'content-type': 'application/json',
         apikey: cfg.key,
@@ -93,9 +112,13 @@ async function postAdmin(session, body) {
   if (res.status === 409 && json.taken) throw fail('taken', json.error || SESSION_TAKEN);
   if (res.status === 403) throw fail('denied', json.error || 'This gate is for the guild master.');
   if (!res.ok) throw fail('fail', json.error || 'The ledger could not be opened.');
-  await loadLedgerSkills(cfg);
+  const balance = await loadLedgerBalance(cfg, session);
+  setLedgerSkills(lastBalance.get(session)?.data.skills);
   const ledger = packLedger(json);
   if (!ledger) throw fail('fail', json.error || 'The ledger could not be opened.');
+  ledger.skillsCurrent = !!balance;
+  ledger.balance = balance;
+  if (Number.isFinite(json.at)) ledger.at = json.at;
   return ledger;
 }
 
@@ -118,6 +141,7 @@ async function postAdminData(session, body, fn = 'admin') {
   try {
     res = await fetch(`${cfg.url}/functions/v1/${fn}`, {
       method: 'POST',
+      signal: ['subscriptions', 'passcodes_list', 'analytics', 'stats_get', 'hunter_get'].includes(body.op) ? AbortSignal.timeout(20000) : undefined,
       headers: {
         'content-type': 'application/json',
         apikey: cfg.key,
@@ -142,7 +166,8 @@ async function postAdminData(session, body, fn = 'admin') {
 
 export async function loadPassCodes(session) {
   const result = await postAdminData(session, { op: 'passcodes_list' });
-  return Array.isArray(result.codes) ? result.codes : [];
+  if (!Array.isArray(result.codes)) throw fail('fail', 'Invalid pass history.');
+  return result.codes;
 }
 
 export async function issuePassCode(session) {
@@ -151,7 +176,10 @@ export async function issuePassCode(session) {
 
 export async function loadSubscriptions(session) {
   const result = await postAdminData(session, { op: 'subscriptions' });
-  if (!result.subscriptions || typeof result.subscriptions !== 'object') return null;
+  const sub = result.subscriptions;
+  if (!sub || !Array.isArray(sub.subscribers) || !Array.isArray(sub.purchases) ||
+      ![sub.active, sub.inactive, sub.activePaid, sub.activeFree, sub.usdTotal, sub.usdMonth].every(Number.isFinite)
+      || sub.activePaid + sub.activeFree !== sub.active) throw fail('fail', 'Incomplete subscription totals.');
   return { ...result.subscriptions, referralPayouts: Array.isArray(result.referralPayouts) ? result.referralPayouts : null };
 }
 
@@ -191,5 +219,15 @@ export async function sendAirdrop(session, targets, items) {
 /** Web traffic for the Traffic tab: totals, per-day new/returning, top lists, recent visits. */
 export async function loadAnalytics(session, days = 30) {
   const result = await postAdminData(session, { op: 'analytics', days }, 'traffic');
-  return result.analytics && typeof result.analytics === 'object' ? result.analytics : null;
+  const t = result.analytics?.totals;
+  if (!t || !Array.isArray(result.analytics.daily) ||
+      !['visitors', 'newVisitors', 'returningVisitors', 'visits', 'revisits', 'pageViews', 'bouncedVisits', 'activeNow', 'allTimeVisitors']
+        .every(k => Number.isFinite(t[k]) && t[k] >= 0)) throw fail('fail', 'Incomplete traffic data.');
+  return result.analytics;
+}
+
+// Editors own their drafts. Notify the shell of the revision loaded or just saved.
+export function reportEditorVersion(root, version) {
+  root.dataset.editorVersion = String(version);
+  root.dispatchEvent(new Event('editor-version', { bubbles: true }));
 }

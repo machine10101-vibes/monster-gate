@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CRATE_SCALE, buildStorageCrate } from './storageCrate.js';
-import { buildCampfire, buildOrePile } from './gatherModels.js';
+import { buildOrePile } from './gatherModels.js';
+import { placeCampFire } from './woodFire.js';
 
 /**
  * The Deepwell Mining Camp: a small camp on the sand north of the Great Dig's ramp (SAND_MINE in
@@ -93,11 +94,7 @@ export function placeDeepwellCamp(world) {
   // The crate's front faces +x at a quarter turn; the forge's mouth faces -x: both look in at the fire.
   const vault = placeVault(world, v.x, v.z, 0);
   const forge = placeForge(world, f.x, f.z, -Math.PI / 2);
-  const fire = buildCampfire('oak');
-  world.putAt(fire.logs, fireAt.x, fireAt.z, 0.4, 1.15);
-  world.putAt(fire.flame, fireAt.x, fireAt.z, 0.4, 1.15);
-  world.circle(fireAt.x, fireAt.z, 0.55);
-  world.lightSpots.push({ x: fireAt.x, y: world.heightAt(fireAt.x, fireAt.z) + 0.8, z: fireAt.z, color: 0xff9a3a });
+  placeCampFire(world, fireAt.x, fireAt.z, 0.4);
   // A miners' tent behind the fire, supplies by the vault and a heap of ore waiting by the forge.
   const m = world.models;
   const put = (parts, dx, dz, rot, scale, r) => {

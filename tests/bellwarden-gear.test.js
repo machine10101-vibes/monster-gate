@@ -15,7 +15,7 @@ const PARTS = ['coralplate', 'belfrystone', 'bellclaw', 'bellbronze', 'tidelight
 const SETS = ['bellwardenset', 'bellwardenleather', 'bellwardencloth'];
 const RARES = ['bellwardenclaw', 'bellwardenknell'];
 const bell = GEAR.filter((g) => g.monster === 'bellwarden');
-const crafted = bell.filter((g) => !RARES.includes(g.id));
+const crafted = bell.filter((g) => !g.found);
 
 test('Bellwarden and the Shellscuttlers drop parts with models', () => {
   for (const id of PARTS) {

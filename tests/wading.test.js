@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import * as THREE from 'three';
 import { Player } from '../src/entities/player.js';
 import { World } from '../src/world/world.js';
-import { DOCK, LAKE, MAX_WADE_DEPTH, POND, W, WATER_SURFACE, generateTile } from '../src/world/terrain.js';
+import { DOCK, LAKE, MAX_WADE_DEPTH, POND, W, WATER_SURFACE, ZONE, buildTerrainMeshes, generateTile } from '../src/world/terrain.js';
+import { groundMaterial } from '../src/engine/ground.js';
+import { relaxLedges } from '../src/world/relax.js';
 import { generateSouthford, SOUTH_Z } from '../src/world/southford.js';
-import { TILE } from '../src/engine/materials.js';
+import { TILE, toonMaterial } from '../src/engine/materials.js';
+import { generateRing } from '../src/world/ring.js';
 
 function valley() {
   const w = new World();
@@ -136,4 +140,60 @@ test('a shoreline collider cannot push a hunter into deep water', () => {
   w.circle(46.1, 101.5, 0.95);
   p.moveBy(0.05, 0);
   assert.ok(w.waterDepthAt(p.pos.x, p.pos.z) <= MAX_WADE_DEPTH);
+});
+
+/** A strand 16 cells wide: sand at 0.6 to the west, then the bed at `bed`, running north and south. */
+function strand(bed, sand = 0.6) {
+  const data = { H: new Float32Array(W * W).fill(bed), zone: new Uint8Array(W * W).fill(ZONE.WATER), top: new Uint8Array(W * W).fill(TILE.SAND), tint: new Float32Array(W * W * 3).fill(1) };
+  for (let z = 0; z < W; z++) for (let x = 0; x < 16; x++) {
+    data.H[z * W + x] = sand;
+    data.zone[z * W + x] = ZONE.FIELD;
+  }
+  const w = new World();
+  const shift = relaxLedges(data);
+  const mesh = buildTerrainMeshes(data, groundMaterial(toonMaterial()), { shift });
+  w.lands = [{ role: 'ring', x0: 0, z0: 0, data, shift, shoreAt: mesh.userData.shoreAt }];
+  return { w, mesh };
+}
+
+test('feet stand on the beach and the bed as they are drawn', () => {
+  const { w, mesh } = strand(-0.5);
+  mesh.updateMatrixWorld(true);
+  const ray = new THREE.Raycaster();
+  const drawn = (x, z) => {
+    ray.set(new THREE.Vector3(x, 5, z), new THREE.Vector3(0, -1, 0));
+    return ray.intersectObject(mesh, true)[0].point.y;
+  };
+  let off = 0;
+  for (let z = 40.13; z < 60; z += 1.37) for (let x = 14.1; x < 19; x += 0.31) off = Math.max(off, Math.abs(w.footAt(x, z) - drawn(x, z)));
+  assert.ok(off < 0.1, `feet ${off.toFixed(2)} off the drawn ground`);
+  // Back from the shore the plan's own height is the drawn one.
+  assert.equal(w.footAt(8.5, 50.5), w.heightAt(8.5, 50.5));
+});
+
+test('a hunter walks down a drawn beach into the water and back, though the plan has a tall step there', () => {
+  const { w } = strand(-0.5);
+  assert.ok(w.heightAt(15.5, 50.5) - w.heightAt(16.5, 50.5) > 1.01);
+  const p = hunter(w, 13.5, 50.5);
+  walk(p, 0.06, 0, 120);
+  assert.ok(p.pos.x > 18 && p.wading);
+  walk(p, -0.06, 0, 160);
+  assert.ok(p.pos.x < 13 && !p.wading);
+});
+
+test('a real bank is no way into the water, and no feet go under past the belt', () => {
+  const p = hunter(strand(-0.5, 1.5).w, 13.5, 50.5);
+  walk(p, 0.06, 0, 120);
+  assert.ok(p.pos.x < 16 && !p.wading);
+  const { w } = strand(-3);
+  for (let x = 14.05; x < 17; x += 0.1) for (let z = 40; z < 60; z += 0.7) assert.ok(w.footAt(x, z) >= WATER_SURFACE - MAX_WADE_DEPTH - 1e-6);
+});
+
+test("Gilantre's moat is too deep to wade", () => {
+  const oak = generateTile();
+  const land = generateRing(oak, generateSouthford(oak.H.slice(-W))).find((l) => l.kind === 'gilantreNw');
+  const w = new World();
+  w.lands = [land];
+  // Due north of the city's middle, from the wall's foot to the outer bank.
+  for (let r = 34; r < 42; r++) assert.equal(w.playable(431.5, 144 - r), false, `open at ${r}`);
 });

@@ -82,7 +82,7 @@ test('all single-handed hammer catalog entries build valid voxel models', async 
     assert.equal(g.item.style, 'swordshield', g.id);
     // Varkarn's Fortressbreaker is a rare drop: it is never forged and has no two-handed copy. Nor are the hammers
     // of the Slagmaster and the Dark Dwarf King (src/data/courtDelveGear.js).
-    if (!g.starter && !RARE_HAMMERS.includes(g.id)) assert.ok(Object.keys(g.recipe).length > 0 && !g.found, g.id);
+    if (!g.starter && !g.instance && !RARE_HAMMERS.includes(g.id)) assert.ok(Object.keys(g.recipe).length > 0 && !g.found, g.id);
   }
 });
 
@@ -141,7 +141,7 @@ function assertDifferentHammers(a, b, label) {
 
 test('forge and equipped hammer IDs resolve to distinct one- and two-hand silhouettes', async () => {
   const { GEAR } = await import('../src/data/catalog.js');
-  const singles = GEAR.filter(g => g.wtype === 'hammer' && !g.starter);
+  const singles = GEAR.filter(g => g.wtype === 'hammer' && !g.starter && !g.instance);
   const monsters = new Map();
   let metalShape;
   const metalPalettes = new Set();

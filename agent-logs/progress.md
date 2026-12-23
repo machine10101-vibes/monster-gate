@@ -6963,6 +6963,28 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - What players see: casts start in the hips and meet at the blow, warrior skills redrawn, whirls stepped round, hops at human height, leaps land with their blow, heavy blows in front of the feet. Hurl Axe leaves the hand 0.12 s after the press.
 - Not checked: casts on the live site by eye, phones, two real players watching each other cast, and the seven skills that need a foe near in a live fight.
 
+## 2026-12-23 — Arrowheads stack to 500 in the vault
+
+- Branch `claude/confident-gates-ox402l`. The owner asked for arrowheads to stack up to 500 in the vault. Was 99.
+- `storageStackMax(kind, id)` in `src/systems/stacks.js` now answers 500 for every metal's arrowhead; every vault action (store, merge, move to a tab, load a save, slots used) asks it with the item. Finished arrows, shafts, feathers and all else stay at 99, potions at 20, and arrowheads in the bag at 20.
+- Stacks already in the vault stay where they are and merge when dragged together; new arrowheads top up the first stack.
+- Verified: `npm test` in four parts 2612 pass, 0 fail (two new tests in `tests/mg-stack.test.js`); build and server smoke ok; the vault opened at the crate in the game with stacks of 500, desktop and phone width (pictures looked at with the next change).
+- No server or database change. Not checked: a real device.
+- Not released: pushed to the branch only.
+
+## 2026-12-23 — Feathers, arrows back from bodies, and fletching that adds up
+
+- Branch `claude/confident-gates-ox402l`. The owner asked for feathers at 99 a bag slot and 1000 a vault slot; a 50% chance to get back each arrow shot at a mob when its body is looted; and fletching where one head, one shaft and one feather make one arrow, ten at a time.
+- Feathers: `stackMaxOf` and `storageStackMax` in `src/systems/stacks.js`.
+- Arrows back (`src/data/arrowRecovery.js`): every bow or crossbow arrow spent is counted for the monster it is shot at, hit or miss. World 1 keeps the count for its monsters (`arrow_shot`, `server/combat-loot.js`), rolls each arrow at 50% when the monster falls and puts them on the body. They belong to the hunter who shot them: no party roll, nobody else sees or takes them, and a helper who does not own the body still gets theirs. Counted no faster than a bow shoots. Ranger skills spend no arrow, so they give none back.
+- Loading the quiver now tells World 1 the arrows left the bag. Without it, a sign-in could hand the same arrows out a second time.
+- Fletching fault found: with the bag at or past its 40 slots, ten of each part were used and fewer arrows came out (6 in one case); arrowheads and shafts could lose some the same way. All that is made now goes in the bag, and arrows the quiver has room for need no bag slot. The menu has Make 10, bundles are ten (were fifteen), and it counts arrows in the quiver too, where new arrows go first.
+- Also: a hunter seen by others threw an error on their screen when a swing arrived while the figure counted as fallen (`src/entities/remote.js`).
+- Verified before merging main: `npm test` in four parts 2625 pass, 0 fail; build and server smoke ok; 20,000 random fletches balance. Two signed-in browsers on a local World 1 server: every arrow spent was counted, each hunter found and took their own (7 shot, 4 back; 4 shot, 3 back), Make 10 turned 25 of each part into 15 and gave 10 arrows, no page errors.
+- Verified again with main merged in (Weaving, water, dashboard): 2653 pass, 0 fail; `npm run test:persistence` 62 pass once its packages were installed; build and smoke ok.
+- Not checked: a real device, crossbows in the game, a reconnect in the browser (a test covers the sums).
+- Publishing needs a World 1 deploy (`server/` changed). No database change. Not released.
+
 ## 2026-12-23 — Release: exit gates in every den, arches in Morrowgaunt's den (#813)
 - Requests: "Check the exit gates in the older dens too", "Fix the arches in Morrowgaunt's den too", then "Merge and publish both fixes".
 - Measured in all 21 dens with an exit gate (`agent-logs/den-gates/look.mjs`). The gate hid the hunter completely on arriving in the Volcano Den, the Frozen Throne, the Budge Nest, Varkarn's, Morrowgaunt's and the Bellwarden's dens, Pirate Cove, the Sunless Court, Durnhal Deeps and the Sewers; and, on walking back out without turning the camera, in those and the Drowned Grotto, the deep mine, Blackrock Delve, Titanfold and Emberdeep. The Darksycle Den was fine. Castle Falenstine and the fishing grounds have no exit gate.
@@ -6989,6 +7011,40 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Verified on the merged code: `npm run build` ok; `npm test` 2623/2623, plus one test added after that run (`tests/weaving.test.js`, 9/9: all ten quests finished in order through the journal); persistence 62/62; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` 0 problems. `agent-logs/weaving/check.mjs`, two signed-in hunters on a local World 1: refused without shears, then one fleece and 7 XP paid and saved, and the other hunter saw the kneel, the shears, the bare sheep, the spinning and the robes. In the browser as a new hunter: the first quest from the talk to the hand-in, a pattern learned and a piece sewn.
 - Not checked: `npm run test:shaders` skips here (puppeteer-core is not installed); phones, real graphics cards; quests three to ten by hand in the browser; the admin panel by clicking.
 - To release: the site; World 1 on Render (it holds the sheep, so the site must not go out without it); the `admin` edge function (its skill list is in `_shared/statBounds.js`). No database migration.
+- Not merged or published.
+
+
+
+## 2026-12-23 — The seven skills that need a foe near, cast at real World 1 monsters
+
+- Request: "Test the seven skills that need an enemy nearby". Testing only: no game code changed.
+- New `agent-logs/hunter-motion/foe-casts.mjs`: a local World 1, nine boars it runs itself, one hunter casting and a second watching; two weapons per class, 0 and 40 talent points, then a fight with boars at their own strength.
+- Pass, ranger (Marked Prey, Venom Burst) 45 checks and mage (Chain Lightning, Stormcall, Tempest): every check. Poses play through with sound joints on both screens; the right foes are struck (3 poisoned, 4, 5, 8); marks, stuns and spent poison agree on both screens; health agrees; refused at no cost with no foe; boars killed in the fight.
+- Rogue (Shadowstep, Death Mark): poses, marks, damage and the other hunter's view pass. Faults found, all in code older than the skill cast round, none fixed yet:
+  1. Head-on foe: `stepBehind` walks a straight line, meets the foe's own body and stops 1.35 m in front of it (foe yaw 0, from 5 and 9.6 m; from 0.3 rad off and more it comes out behind; from 3 m it does too).
+  2. Death Mark from 10 to 11 m: refused, "Monster is out of range", in 3 of 5 blows that did not miss. `sendMove` drops the new place when a walk pose went out under 84 ms before, so World 1 measures from the old one; its melee reach is 10 m, the skill's 11.
+  3. Death Mark, many talent points, weak weapon: "Hit is too strong" and no damage (`hitCap`). Live: 249 with an 8 damage dagger at 41 points and Cold Blood; 12 and 14 damage daggers pass. Worked out with the real skill code over levels: at Hunter 20 weapons of 10 damage or less, at 40 of 17 or less, at 50 and up of 18 or less.
+  4. A foe up a cliff: the step stops at the wall by design, but the stamina and cooldown are spent.
+- Balance, not faults: Chain Lightning ignores talent points (10/8/6/5 at 0 and at 40 points; Stormcall goes 11 to 34). Venom Burst and Death Mark are thrown as weapon blows, so they can miss.
+- Not checked: the live site, phones, other monster types and bosses. In the pictures menus cover much of the caster's own view; the effects on the other hunter's screen were seen for all seven.
+- Status: script and logs on the branch.
+
+
+## 2026-12-23 — Shadowstep and Death Mark: the four faults fixed
+
+- Request: "Yes fix all four bugs then merge and publish".
+- Correction to the entry above: the foe's body never stood in the way (movement does not collide with monsters). A tree stood on the line at the test spot; the step stopped at any trunk or rock, and at any slope that rose a metre above its start.
+  1. `stepBehind` (`skillcast.js`): walks with its feet on the ground, up slopes a step at a time, and goes round what stands between, up to 3.2 m to a side. Still never through a wall or up a cliff.
+  2. `MmoClient.sendStep` (`mmo.js`): the new place goes to World 1 at once, before the blow. Reach and speed limits on the server are unchanged.
+  3. `rogueSkillBlow` (`rogue.js`), used by `hitCap` (`server/damageCheck.js`, `server/world.js`): a Rogue's melee limit follows talent points earned and Strength when that is more than the weapon allows. It also refused Eviscerate and Ambush, more often than Death Mark. An honest blow over the 1500 ceiling now lands at 1500 (it was thrown away). A new Rogue, other classes and other kinds of hit keep their limits.
+  4. A foe that cannot be reached: "No way to reach it.", no stamina, no cooldown, nobody moved.
+- Tests: `tests/rogue-class.test.js` (trees, slope, cliff, wall at its back, order of step and blow, every Rogue skill at 12 levels against the limit) and `tests/mmo-client.test.js`. The three step tests fail on the old code.
+- Running game, `foe-casts.mjs rogue`: all pass: round a tree from 3, 5 and 9.6 m, Death Mark from 10.6 m eight times with none refused, cliff at no cost, 41 points with 8, 12 and 16 damage blades, a fight with boars, the second hunter's view.
+- `npm test` in two halves 1251 + 1376 = 2627 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; build and server smoke ok.
+- Left as they are: Chain Lightning ignores talent points; Venom Burst and Death Mark can miss.
+- Not checked: phones, bosses, two real players.
+
+
 - Merged as #819 and published; see the release entry below.
 
 ## 2026-12-23 — Release: Weaving (#819)
@@ -7033,6 +7089,88 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Not checked: the live dashboard signed in (needs the owner), a real phone.
 - Known: quests still ask for the hunter level they did (`minLevel` in src/data/gateQuests.js).
 - Needs on release: Pages, a World 1 deploy, and a redeploy of the `admin` edge function (it cleans what is saved; until then the page says the level was not kept). No database migration.
+
+## 2026-12-23 — Vite 8.3.6 to 8.3.8: security fix
+
+- Request: "update Vite to fix the security warning" (GHSA-p4f5-76q4-ffq7: a development server open to the network can be made to run code; Vite 8.3.0 to 8.3.6, fixed in 8.3.7).
+- `package.json` and `package-lock.json` only. The newest 8.3 patch was taken, not 8.4. Vite stays under `dependencies`, so what World 1 and the workflows install does not move.
+- Verified: `npm ci` then `npm audit` finds 0 vulnerabilities; the production build is byte for byte the same as with 8.3.6; `npm test` 2623/2623; server smoke ok; the dev server on 8.3.8 opens the landing page, the admin page and the debug game in a browser with no page errors.
+- Release: nothing to deploy for players. World 1 does not run Vite, and the site's files do not change.
+- Merged into main at the owner's request ("Yes, merge the Vite update into main").
+- Not merged or published.
+
+## 2026-12-23 — Title screen controls: no "V Fury"
+- Request: "Remove the V Fury hint from the title screen controls".
+- Removed `<kbd>V</kbd> Fury` from the controls row in `play/index.html` (only Warriors have Fury since #809). The row is flex-wrapped, so no CSS change. Keybinds and in-game slot names unchanged.
+- Test: `tests/skill-onboarding.test.js` (9/9).
+- Verification: `npm run build` ok; `npm test` 2624/2624. Browser (dev server, title screen at 1440×900): the row reads "WASD Move · Click Attack · Shift Shield · Space / R-Click Evade · Z Spirit Bolt · 1-8 Items · F Talk"; no page errors.
+- Deploy needs: Pages only.
+
+## 2026-12-23 — Release note: Windward Haven's portal and vault (#811), and instance levels (#818)
+- For players: the fishing village in Coldridge has a teleport portal and a walk-in storage vault with a keeper, Hedda Holt. Gilantre's vault shows its iron bands, window bars and key sign again.
+- For the guild master: the dashboard's Portals page refuses a spot hunters could not arrive at. A new Instances page sets the overall level of each of the 21 instances. No instance level and no dashboard portal is set yet, so nothing in play changed by itself.
+- Merged: #811 as e4588ca0, #818 as 433733f5. Before that, main was merged in again (Weaving #819, the water visuals and two notes); conflicts were in the log files only.
+- Checks on the two together with that main: client tests 2308 pass / 0 fail (1233 + 1075), server 330 / 0, persistence 62 / 0, smoke ok, build ok, the Windward vault browser check ok. GitHub: `test-and-build` and `verify` passed on both heads.
+- Pages: runs 51308995521 (e4588ca0) and 51310585265 (433733f5) passed; monstergate.online/version.json says 433733f, and the live files hold the vault and the Instances page.
+- World 1: Render deploy dep-dclqaheq1p3s73c2j6a0, /healthz says build 433733f5a624; nobody was online when it was started. `World 1 production verification` run 51310585327 passed.
+- Supabase: `admin` redeployed, version 46, all ten files identical to main; a call with no sign-in and one with a made-up sign-in are both answered 401 "Sign in again." No migration. Version 45 was not made by this session. Version 44 appeared a minute after #819 merged, so Supabase's GitHub link probably deploys the functions by itself (not confirmed).
+- Not checked: the live dashboard signed in (needs the owner), a real phone, the portal and vault walked to on the live World 1.
+
+## 2026-12-23 — Release: title screen controls without "V Fury" (#823)
+- Request: "Yes" (merge and publish).
+- Main moved five times while this waited (water visuals, #820, #811, #818, #824 Vite 8.3.8); every merge of main was resolved per the AGENTS.md conflict rule (all conflicted files checked for markers, none committed). Merges were refused three times (see `failures.md`). CI `test-and-build` and `verify` passed on two earlier heads; the last two merges of main were verified locally on the exact merged tree instead (`npm ci` for Vite 8.3.8, `npm run build` ok, `npm test` 2639/2639) and merged at once.
+- Squash-merged as `e9f8380`. Pages run 51313675989 and World 1 production verification 51313675904 passed on it. `gh-pages` `version.json` is now `{"build":"a3b8cc5"}` (#822, merged after, contains this change).
+- No World 1 Render deploy (client-only), no database or edge function change. Not checked: monstergate.online itself, real devices.
+
+## 2026-12-23 — Release: fletching adds up, bigger stacks, arrows back from bodies (#828)
+- Request: "merge and publish".
+- Main merged in first (#822, #823, #824, #826), no conflicts; on that, 2658 tests and 62 persistence tests pass, build and server smoke ok, CI passed.
+- Squash-merged as `304dbf1`. #827 (feather and arrow art) reached main seconds before; the combined main was tested after the merge: 2665 pass, 0 fail, build and smoke ok. Pages run 51315721877 and World 1 production verification 51315722217 passed.
+- monstergate.online serves the new code (arrows on bodies, Make 10 found in its scripts). World 1 runs build 304dbf1e7ce5: Render deploy dep-dclqjvc0916s73a7ufmg, started through the API right after the merge, not by this session. No database or edge function change.
+- Not checked: playing on the live site, real devices, crossbows in the game, a reconnect in the browser.
+
+
+## 2026-12-23 — Feathers, arrow shafts and arrowheads redrawn in fine detail
+- Task: "improve on the visuals for feathers, arrow shafts and arrowheads making them look better more detailed higher resolution" (owner). Branch `claude/arrow-parts-art-1798020099`, from main `6d8425b6`.
+- Found first: the feather was broken, not only plain. Its vane was laid out with no height, so it drew as a stub and one stray dot. Most metals' arrowheads were washed out to nearly the same white.
+- New `src/world/arrowPartModels.js` holds every sculpt: a feather with barred vanes, splits, down and a cut quill; birch, oak and maple shafts with their own grain and bark, a string slot, a thread whipping and a whittled tenon; nine arrowheads with a riveted socket, binding ring, raised spine, ground bevels and barbs, each metal with its own finish (hammer marks, forge scale, pattern weld, engraving, facets, heat tint, gold scrolls, lit runes, lit cracks). Finished arrows are built from the same head. They are 88 or more voxels long; the old ones were 18 to 66.
+- Shown everywhere: menus, ground stacks and flying prizes go through one `goodsMesh`, which merges flat runs (the picture matched the plain mesh on ten goods, within 1.1% of drawn pixels). Menus lay these goods corner to corner so they fill the picture. The arrow in flight, on the bowstring and in the fletcher's hand is one mesh with the same head outline (`src/systems/arrowMesh.js`), shared between shots of one look. An ordinary arrow now has the red cock feather in flight too, as it had in the bag and on the string. The carver holds the real shaft and the fletcher the real feather.
+- Also fixed: taking a dropped stack off the ground threw `Cannot read properties of undefined (reading 'dispose')` in `Game.updatePickups` (see `failures.md`).
+- Checks: `npm run build` passed; `npm test` files 2617 of 2617 passed (run in two shards); `node server/scripts/smoke.mjs` passed. Browser (software renderer, solo `?debug=1`): bag, Fletching menu and forge pictures; five stacks on the ground, all picked up; carving and fletching poses; the bow drawn and loosed; nine shots with one shared shape and no growth in geometries beyond idling; move, evade and the quest window. No page errors.
+- Not checked: a real GPU or phone, a second hunter's screen, live World 1, village talk. The vault, market, codex and admin Content tab draw goods through the same `buildSubject` and were not opened.
+- Status: merged and published, see the release entry below.
+
+## 2026-12-23 — Release: feathers, arrow shafts and arrowheads (#827)
+- Asked for by the owner ("Merge and publish"). PR #827 squash-merged as `8146f267` at 11:00 UTC, after test-and-build, verify and verify-xp-persistence passed on its head `556df380`.
+- Main moved four times while the checks ran (#824, #823, #822 and notes). Three merges of main into the branch; only the two log files ever conflicted. The log entries were then taken out of the PR and are merged here.
+- Pages: the run for `8146f267` was cancelled because #828 merged 29 seconds later; the run for `304dbf1e`, which holds both, passed. The live site serves build `304dbf1`, and its file with the new sculpts is byte for byte the one built here from that commit.
+- World 1: no deploy needed for this change, the server loads none of its files. "World 1 production verification" passed on `8146f267`. `/healthz` showed build `304dbf1e7ce5` at 11:04 UTC (not deployed by this task). No Supabase migration or edge function.
+- Together with #828 (fletching, arrows back from bodies), whose own checks ran without this art, on `304dbf1e`: build ok, smoke ok, `npm test` files 2665 of 2665 (two shards). Browser, solo `?debug=1`: move, evade, nine shots with one shared shape, quest window, Fletching menu pictures all drawn, no page errors.
+- Not checked: signed in on the live site, a real GPU or phone, a second hunter's screen.
+
+## 2026-12-23 — Released: Shadowstep and Death Mark fixes (#822)
+
+- PR #822, squash `a3b8cc5d`; both GitHub checks passed. Last full run on the merged code: 1444 + 1198 = 2642 pass, 0 fail; persistence 62 pass; build and smoke ok.
+- Pages run 51314187954 and World 1 production verification 51314187949: success. monstergate.online `version.json` read `a3b8cc5`, then `304dbf1` after #828.
+- World 1: Render deploy `dep-dclqjvc0916s73a7ufmg` live at 11:03 UTC, `/healthz` build `304dbf1e7ce5`. It carries #822, and also #828 (arrows back from bodies), which had just merged and needed the same deploy. One hunter was online while it restarted.
+- No database or edge function change. Not checked: phones, bosses, two real players on the live world.
+
+
+
+## 2026-12-23 — Chain Lightning grows with talent points
+
+- Request: "Make Chain Lightning get stronger with talent points too".
+- Cause: talent points raise a skill's `power` (`scaledSkill`), and Chain Lightning has none: it keeps its own list, one number a jump. The list is now raised by the same `abilityMul`, 5% a point. With no points spent it is unchanged (11, 8, 6, 5).
+- Tests: `tests/chain-lightning.test.js`; both fail on the old code.
+- Running game, `foe-casts.mjs mage`: all 59 pass. First jump 11 with no points, 32 at 40 points; World 1 refused nothing and the second hunter saw the same health.
+- Known limit, shared with Storm Call and Tempest: World 1 allows a spell 120 damage or 9 times the weapon, whichever is more. With every bonus stacked, a mage of level 50 or more holding a weapon of 20 damage or less can pass it and have the hit refused. Not changed.
+- `npm test` in two halves 1301 + 1343 = 2644 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; build and server smoke ok.
+## 2026-12-23 — Title screen controls: no "Z Spirit Bolt"
+- Request: "Remove the Z Spirit Bolt hint too".
+- Removed `<kbd>Z</kbd> Spirit Bolt` from the controls row in `play/index.html` (Rangers and Rogues have no Spirit Bolt). The row now lists only controls every class shares. Keybinds and in-game slot names unchanged.
+- Test: `tests/skill-onboarding.test.js` now checks the row has no Z/V class skill (9/9).
+- Verification: `npm ci` (Vite 8.3.8), `npm run build` ok; `npm test` 2665/2665. Browser (dev server, title screen at 1440×900): "WASD Move · Click Attack · Shift Shield · Space / R-Click Evade · 1-8 Items · F Talk"; no page errors.
+- Deploy needs: Pages only.
 
 ## 2026-12-23 — Waist-deep wading
 

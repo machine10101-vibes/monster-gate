@@ -16,6 +16,38 @@ const PHOTO_PX = 512;
 
 let loading = null;
 
+// Building the 3D world can block navigation on a slow device. Keep the lists
+// immediately usable and share one requested map across the two editors.
+export function mapPrompt() {
+  return `<div class="sp-map-prompt">
+    <button type="button" class="act" data-open-map>Open world map</button>
+    <small>Open the map to check terrain. Spawns and Portals share one map, which can take a minute to load.</small>
+  </div>`;
+}
+
+export function connectMap(stage, root, start, dispose) {
+  function open() {
+    root.classList.remove('map-closed');
+    root.removeEventListener('click', onClick);
+    void start();
+  }
+  function onClick(event) {
+    if (event.target.closest('[data-open-map]')) open();
+  }
+  if (loading) open();
+  else {
+    root.classList.add('map-closed');
+    root.addEventListener('click', onClick);
+  }
+  const observer = new MutationObserver(() => {
+    if (root.isConnected) return;
+    observer.disconnect();
+    root.removeEventListener('click', onClick);
+    dispose();
+  });
+  observer.observe(stage, { childList: true });
+}
+
 /**
  * Build (once) everything the map needs: the world, a renderer, the scene and the sky. `onProgress(p, text)` follows
  * the build. Resolves to a small stand-in for the game: { world, renderer, scene, sky, mapDetailStep }.
@@ -49,16 +81,6 @@ export function loadGameMap(onProgress) {
       // Like the game after loading: land far from the middle is parked, and each photo puts back what it shows.
       world.parkBeyond?.(72, 73, 96);
       const game = { world, renderer, scene, sky, mapDetailStep: null, quality };
-      // The photos are taken a square per frame, as the game takes them between its own frames.
-      const tick = () => {
-        try {
-          game.mapDetailStep?.();
-        } catch (err) {
-          console.warn('spawn map photo', err);
-        }
-        requestAnimationFrame(tick);
-      };
-      requestAnimationFrame(tick);
       return game;
     })();
     loading.catch(() => { loading = null; });
@@ -94,6 +116,7 @@ export async function mountGameMap(host, game, opts = {}) {
   const { landMapLabels } = await import('../ui/mapLabels.js');
   const { paintWorldMapMarks } = await import('../ui/mapMarks.js');
   const { visibleMonsterGates } = await import('../ui/gateMarkers.js');
+  if (!host.isConnected) return null;
   const world = game.world;
   const src = world.minimapCanvas;
   const ox = world.minimapOrigin?.x || 0;
@@ -409,6 +432,18 @@ export async function mountGameMap(host, game, opts = {}) {
     else if (event.key === '+' || event.key === '=') zoom(view.scale * 1.6);
     else if (event.key === '-' || event.key === '_') zoom(view.scale / 1.6);
   });
+  // Only the currently mounted map should keep photographing terrain.
+  let photoFrame;
+  function tick() {
+    if (!frame.isConnected) return;
+    try {
+      game.mapDetailStep?.();
+    } catch (err) {
+      console.warn('spawn map photo', err);
+    }
+    photoFrame = requestAnimationFrame(tick);
+  }
+  photoFrame = requestAnimationFrame(tick);
   const onResize = () => { if (frame.isConnected) { placeLabels(view.scale); apply(); } };
   window.addEventListener('resize', onResize);
 
@@ -456,6 +491,7 @@ export async function mountGameMap(host, game, opts = {}) {
       return { ...view };
     },
     destroy() {
+      cancelAnimationFrame(photoFrame);
       clearTimeout(labelTimer);
       window.removeEventListener('resize', onResize);
       detail.destroy();

@@ -28,6 +28,8 @@ const FLOOR = 3;
 const CITY_R = 26;
 const MOAT_IN = 33;
 const MOAT_OUT = 42;
+/** The moat's bed: past a hunter's belt from bank to bank (MAX_WADE_DEPTH in terrain.js), so the bridges are the way in. */
+const MOAT_BED = -0.95;
 const BRIDGE = 4.6;
 
 export const GILANTRE_SPOTS = {
@@ -740,7 +742,7 @@ function tagAt(dx, dz, r, original) {
   }
   if (r < MOAT_IN) return { h: FLOOR, tag: 'cobble' };
   if (bridge) return { h: FLOOR, tag: 'path' };
-  if (r < MOAT_OUT) return { h: 0, tag: 'water' };
+  if (r < MOAT_OUT) return { h: MOAT_BED, tag: 'water' };
   const ex = exchangeShape(CX + dx, CZ + dz, original, exchangeH, lerp(FLOOR, original, clamp((dx - MOAT_OUT) / 28, 0, 1)));
   if (ex) return ex;
   if (westRoad) {
@@ -1227,9 +1229,9 @@ function dressWild(world, land) {
     const roll = hash2(n, 4, spec.seed);
     const wooded = (data.forest[i] || 0) > 0.28;
     if (!wooded) {
-      if (data.top[i] === TILE.FARMLAND && roll > 0.4) {
-        world.putAt(m.wheat[n % m.wheat.length], x, z, roll * 4, 1, { cover: true });
-      } else if (data.top[i] === TILE.FLOWER_GRASS || roll > 0.55) {
+      // The fields plant their own wheat, in rows (groundLook.js).
+      if (data.top[i] === TILE.FARMLAND) continue;
+      if (data.top[i] === TILE.FLOWER_GRASS || roll > 0.55) {
         const parts = roll > 0.8 ? m.flowers[n % m.flowers.length] : m.tuftsGold[n % m.tuftsGold.length];
         world.putAt(parts, x, z, roll * 6, 1, { cover: true });
       } else if (roll < 0.12) {

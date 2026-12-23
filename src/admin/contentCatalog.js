@@ -8,14 +8,24 @@
  *   thumb  a spec for the game's renderer (src/ui/catalog.js): { kind, id }.
  *   text   lower-case words the search box matches.
  */
-import { DROPS, GEAR, GEAR_DROPS, MATERIALS, MATERIAL_ORDER, MONSTERS, SETS, SLOT_LABEL, TIER_LABEL, WEAPON_LABEL, WEAPON_ORDER, dropsOf, isToolGear } from '../data/catalog.js';
+import { DROPS, GEAR, ALL_GEAR_DROPS as GEAR_DROPS, MATERIALS, MATERIAL_ORDER, MONSTERS, SETS, SLOT_LABEL, TIER_LABEL, WEAPON_LABEL, WEAPON_ORDER, dropsOf, isToolGear } from '../data/catalog.js';
 import { DEFS } from '../entities/monsters.js';
-import { activityPlace, createMonsters } from '../../server/content.js';
+import { applyStatOverrides, boostedXp, clearStatOverrides } from '../data/statOverrides.js';
+import { sanitizeStatOverrides } from '../../supabase/functions/_shared/statBounds.js';
+import { instanceById, instanceLevel, bestiaryTuning } from '../data/instances.js';
+import { monsterHitDamage, monsterHp } from '../data/combatStats.js';
+import { itemBound, tradeInfo } from '../data/market.js';
+import { killXp } from '../data/skillXp.js';
+import { relicSource } from '../data/instanceRelicLoot.js';
+import { craftSkillLabel } from '../data/bowyer.js';
+import { activityPlace, applySpawnEdits, createMonsters, STATS } from '../../server/content.js';
 import { GOODS, GOODS_ORDER, TOOLS } from '../data/gathering.js';
 import { ITEMS } from '../data/items.js';
 import { gearReqs, reqText } from '../data/gearReq.js';
 import { MOUNTS, MOUNT_ORDER } from '../data/mounts.js';
+import { ELEMENTALS, ELEMENTAL_ORDER } from '../data/elementals.js';
 import { PETS, PET_ORDER } from '../data/pets.js';
+import { CLASSES, SKILLS } from '../data/skills.js';
 import { RIFT_COOLDOWN_MS, RIFT_MAX_PARTY, RIFT_WAVES } from '../data/rift.js';
 import { CAS_DENS } from '../data/casindoraDens.js';
 import { CHARTER_FISH_SPOTS, FISHING_CHARTER } from '../data/fishingCharter.js';
@@ -75,9 +85,11 @@ const STARTER_POTIONS = new Set(['potion', 'manapotion']);
 
 const pct = (chance) => {
   const n = Number(chance) * 100;
-  if (!(n > 0)) return '';
-  return n >= 10 ? `${Math.round(n)}%` : `${Number(n.toFixed(n >= 1 ? 1 : 2))}%`;
+  if (!Number.isFinite(n)) return '';
+  if (n === 0) return '0% (disabled)';
+  return n < 0.0001 ? '<0.0001%' : `${Number(n.toFixed(4))}%`;
 };
+const gearChance = drop => [pct(drop.chance), drop.instance && relicSource(drop)].filter(Boolean).join(' · ');
 const qtyText = (qty) => (Array.isArray(qty) ? (qty[0] === qty[1] ? `×${qty[0]}` : `×${qty[0]}–${qty[1]}`) : '');
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const words = (...parts) => parts.flat().filter((p) => p != null && p !== '').join(' ').toLowerCase();
@@ -90,31 +102,50 @@ export function contentCatalog() {
   return built;
 }
 
-function build() {
+// Admin editors need pristine defaults. Take a synchronous, value-only snapshot using the
+// same reversible changes as the game. Never yield to rendering or another editor in this block.
+export function savedCatalog(data) {
+  const doc = sanitizeStatOverrides(data);
+  try {
+    applyStatOverrides(doc, { defs: DEFS, stats: STATS });
+    return build(doc);
+  } finally {
+    clearStatOverrides();
+  }
+}
+
+function build(doc) {
   const monsterName = new Map(MONSTERS.map((m) => [m.id, m.name]));
   for (const [id, d] of Object.entries(DEFS)) if (!monsterName.has(id)) monsterName.set(id, d.name || id);
   const nameOf = (id) => monsterName.get(id) || id;
 
   // Where every World 1 monster stands at boot, bucketed by place: overworld zones, dens, Casindora instances.
-  const spawns = createMonsters();
+  const spawns = applySpawnEdits(createMonsters(), doc?.spawns);
   const placeOf = (m) => {
     const p = activityPlace(m);
     if (p === 'cave' && inDarksycleDen(m.x, m.z)) return 'darksycle';
     return p;
   };
+  const posts = new Map();
   const roster = new Map(); // place -> Map(type -> count)
   const spawnCount = new Map(); // type -> count
   for (const m of spawns) {
     const p = placeOf(m);
-    if (!roster.has(p)) roster.set(p, new Map());
+    if (!roster.has(p)) {
+      roster.set(p, new Map());
+      posts.set(p, new Map());
+    }
+    posts.get(p).set(m.type, m.level);
     const r = roster.get(p);
     r.set(m.type, (r.get(m.type) || 0) + 1);
     spawnCount.set(m.type, (spawnCount.get(m.type) || 0) + 1);
   }
-  const levelOf = (id) => MONSTERS.find((m) => m.id === id)?.level ?? null;
+  const levelOf = (id) => bestiaryTuning(id)?.level ?? STATS[id]?.level ?? MONSTERS.find((m) => m.id === id)?.level ?? null;
 
   const items = [];
   const add = (entry) => {
+    const kind = { weapons: 'gear', tools: 'gear', armor: 'gear', materials: 'material', resources: 'good' }[entry.cat];
+    if (kind && tradeInfo(kind, entry.id)) entry.facts.push(['Trade', itemBound(kind, entry.id) ? 'Bound' : 'Tradeable']);
     entry.key = `${entry.cat}:${entry.id}`;
     entry.facts = (entry.facts || []).filter(([, v]) => v != null && v !== '');
     entry.links = (entry.links || []).filter((l) => l.rows.length);
@@ -123,9 +154,12 @@ function build() {
     return entry;
   };
   const monsterRow = (id, note) => ({ key: `monsters:${id}`, name: nameOf(id), note, thumb: { kind: 'monster', id } });
-  const rosterRows = (r) => [...r.entries()]
-    .sort((a, b) => (levelOf(b[0]) || 0) - (levelOf(a[0]) || 0))
-    .map(([id, n]) => monsterRow(id, `×${n}${levelOf(id) != null ? ` · Lv ${levelOf(id)}` : ''}`));
+  const rosterRows = (r, place) => {
+    const level = id => posts.get(place)?.get(id) ?? levelOf(id);
+    return [...r.entries()]
+      .sort((a, b) => (level(b[0]) || 0) - (level(a[0]) || 0))
+      .map(([id, n]) => monsterRow(id, `×${n}${level(id) != null ? ` · Lv ${level(id)}` : ''}`));
+  };
   const rosterText = (r) => [...r.entries()].map(([id, n]) => `${n} ${nameOf(id)}`).join(', ');
 
   /* ------------------------------- instances ------------------------------- */
@@ -139,16 +173,17 @@ function build() {
   };
   for (const [place, den, land] of BOSS_DENS) {
     const r = roster.get(place) || new Map();
-    const boss = [...r.keys()].sort((a, b) => (levelOf(b) || 0) - (levelOf(a) || 0))[0];
+    const boss = instanceById(place)?.boss;
+    const top = levelOf(boss);
     const bossMon = MONSTERS.find((m) => m.id === boss);
     const e = add({
       cat: 'instances', id: place, name: den.name, group: 'Boss dens', thumb: boss ? { kind: 'monster', id: boss } : null,
-      level: bossMon?.level ?? den.level ?? null,
-      note: bossMon?.level != null ? `Boss Lv ${bossMon.level}` : '',
+      level: top ?? den.level ?? null,
+      note: top != null ? `Boss Lv ${top}` : '',
       sub: `${land} · ${den.banner?.[0] || ''}`,
       desc: bossMon?.habitat ? `Way in: ${bossMon.habitat.replace(/\.$/, '')}.` : '',
-      facts: [['Continent', land], ['Area', den.banner?.[0]], ['Entry level', den.level], ['Boss', boss ? `${nameOf(boss)}${bossMon?.level != null ? ` (Lv ${bossMon.level})` : ''}` : ''], ['Monsters', rosterText(r)]],
-      links: [{ title: 'Monsters inside', rows: rosterRows(r) }],
+      facts: [['Continent', land], ['Area', den.banner?.[0]], ['Entry level', den.level], ['Boss', boss ? `${nameOf(boss)}${top != null ? ` (Lv ${top})` : ''}` : ''], ['Monsters', rosterText(r)]],
+      links: [{ title: 'Monsters inside', rows: rosterRows(r, place) }],
     });
     if (boss) bossOf.set(boss, e.key);
     noteInstance(r, e.key);
@@ -156,15 +191,17 @@ function build() {
   for (const [name, den] of Object.entries(CAS_DENS)) {
     const place = `cas:${name}`;
     const r = roster.get(place) || new Map();
-    const lead = [...r.keys()].sort((a, b) => (levelOf(b) || 0) - (levelOf(a) || 0))[0];
+    const instance = instanceById(name);
+    const lead = instance?.boss;
+    const top = instance ? instanceLevel(instance) : den.level;
     const e = add({
       cat: 'instances', id: place, name: den.name, group: 'Casindora instances', thumb: lead ? { kind: 'monster', id: lead } : null,
-      level: den.level ?? null,
-      note: den.level != null ? `Lv ${den.level}+` : '',
+      level: top ?? null,
+      note: top != null ? `Boss Lv ${top}` : '',
       sub: `Casindora · ${den.banner?.[0] || ''}`,
       desc: [den.enterNote, den.hint].filter(Boolean).join(' '),
-      facts: [['Continent', 'Casindora'], ['Area', den.banner?.[0]], ['Entry level', den.level], ['Monsters', rosterText(r)]],
-      links: [{ title: 'Monsters inside', rows: rosterRows(r) }],
+      facts: [['Continent', 'Casindora'], ['Area', den.banner?.[0]], ['Entry level', den.level], ['Boss level', top], ['Monsters', rosterText(r)]],
+      links: [{ title: 'Monsters inside', rows: rosterRows(r, place) }],
     });
     noteInstance(r, e.key);
   }
@@ -195,11 +232,11 @@ function build() {
   }
 
   /* -------------------------------- monsters -------------------------------- */
-  const gearDroppers = new Map(); // gear id -> [{ monster, chance }]
+  const gearDroppers = new Map(); // gear id -> [{ monster, note }]
   for (const [mid, list] of Object.entries(GEAR_DROPS)) {
     for (const d of list) {
       if (!gearDroppers.has(d.id)) gearDroppers.set(d.id, []);
-      gearDroppers.get(d.id).push({ monster: mid, chance: d.chance });
+      gearDroppers.get(d.id).push({ monster: mid, note: gearChance(d) });
     }
   }
   const matDroppers = new Map(); // material id -> [{ monster, chance, qty }]
@@ -224,19 +261,28 @@ function build() {
   for (const id of monsterIds) {
     const m = MONSTERS.find((x) => x.id === id) || { id, name: nameOf(id) };
     const d = DEFS[id] || {};
+    const stats = STATS[id] || d;
+    const tuning = bestiaryTuning(id);
+    const level = levelOf(id);
+    const hp = stats.hp == null ? null : monsterHp(stats.hp * (tuning?.hpMul ?? 1));
+    const hit = stats.dmg == null ? null : monsterHitDamage(stats.dmg * (tuning?.blowMul ?? 1), level);
     const inside = instanceOf.get(id) || [];
     const insideSpawns = inside.reduce((n, key) => n + (roster.get(key.slice('instances:'.length))?.get(id) || 0), 0);
     const total = spawnCount.get(id) || 0;
     const group = bossOf.has(id) ? 'Den bosses' : total && insideSpawns * 2 > total ? 'Den & instance monsters' : 'Overworld';
     const gold = Array.isArray(d.gold) ? (d.gold[0] === d.gold[1] ? `${d.gold[0]}` : `${d.gold[0]}–${d.gold[1]}`) : '';
     add({
-      cat: 'monsters', id, name: m.name, group, thumb: { kind: 'monster', id }, level: m.level ?? null,
-      sub: [m.level != null ? `Lv ${m.level}` : '', m.style, m.temper].filter(Boolean).join(' · '),
+      cat: 'monsters', id, name: m.name, group, thumb: { kind: 'monster', id }, level,
+      sub: [level != null ? `Lv ${level}` : '', m.style, m.temper].filter(Boolean).join(' · '),
       desc: [m.desc, m.lore].filter(Boolean).join('\n\n'),
-      facts: [['Level', m.level], ['Health', d.hp], ['Damage', d.dmg], ['Speed', d.speed], ['Gold', gold], ['Temper', m.temper], ['Style', m.style], ['Habitat', m.habitat], ['World 1 spawns', total || 'None at boot']],
+      facts: [['Level', level], ['Health', hp], ['Hit before defense', hit], ['Base damage', stats.dmg],
+        ['Speed', stats.speed || 2.8], ['Respawn timer', `${Math.max(5, stats.respawn || 30)} s`],
+        ['World 1 gold', stats.passive ? '1–2' : Math.max(2, level * 5)],
+        ['World 1 kill XP', Math.round(boostedXp(stats.passive ? 3 : killXp(level)))],
+        ['Solo gold', id === 'orcscout' ? gold + ' (72%)' : gold], ['Temper', m.temper], ['Style', m.style], ['Habitat', m.habitat], ['Spawn points', total]],
       links: [
-        { title: 'Drops', rows: dropsOf(id).map((x) => partRow(x.id, [pct(x.chance), qtyText(x.qty), x.rate].filter(Boolean).join(' '))) },
-        { title: 'Rare gear drops', rows: (GEAR_DROPS[id] || []).map((x) => gearRow(x.id, pct(x.chance))) },
+        { title: 'Drops', rows: dropsOf(id).map((x) => partRow(x.id, [pct(x.chance), qtyText(x.qty)].filter(Boolean).join(' '))) },
+        { title: 'Rare gear drops', rows: (GEAR_DROPS[id] || []).map((x) => gearRow(x.id, gearChance(x))) },
         { title: 'Found in', rows: inside.map((key) => { const e = items.find((x) => x.key === key); return { key, name: e?.name || key, note: '', thumb: e?.thumb || null }; }) },
       ],
     });
@@ -261,7 +307,7 @@ function build() {
     const bonus = Object.entries(g.bonus || {}).filter(([, v]) => Number(v)).map(([k, v]) => `+${v} ${k}`).join(', ');
     facts.push(['Bonus', bonus], ['Requires', reqs || 'Nothing']);
     const forged = !g.found && Object.keys(g.recipe || {}).length > 0;
-    if (forged) facts.push(['Smithing', g.reqSmith || 1]);
+    if (forged) facts.push([craftSkillLabel(g), g.reqSmith || 1]);
     const droppers = gearDroppers.get(g.id) || [];
     facts.push(['Source', g.starter ? 'Starter gear' : forged ? 'Forged' : droppers.length ? 'Monster drop' : g.found ? 'Found' : '']);
     return facts;
@@ -270,7 +316,7 @@ function build() {
     const forged = !g.found && Object.keys(g.recipe || {}).length > 0;
     return [
       { title: 'Recipe', rows: forged ? Object.entries(g.recipe).map(([id, n]) => partRow(id, `×${n}`)) : [] },
-      { title: 'Dropped by', rows: (gearDroppers.get(g.id) || []).map((x) => monsterRow(x.monster, pct(x.chance))) },
+      { title: 'Dropped by', rows: (gearDroppers.get(g.id) || []).map((x) => monsterRow(x.monster, x.note)) },
       { title: 'Made from', rows: g.monster && DEFS[g.monster] && !(gearDroppers.get(g.id) || []).some((x) => x.monster === g.monster) ? [monsterRow(g.monster, 'parts')] : [] },
     ];
   }
@@ -346,11 +392,13 @@ function build() {
   /* ------------------------------ mounts and pets ----------------------------- */
   for (const id of MOUNT_ORDER) {
     const m = MOUNTS[id];
+    const gold = m.gold == null ? '' : Number(m.gold).toLocaleString('en-US');
+    const price = m.usd == null ? '' : `$${m.usd}${m.token ? ' in ' + m.token : ''}`;
     add({
       cat: 'mounts', id, name: m.name, group: 'Mounts', thumb: { kind: 'mount', id }, level: m.level ?? null,
-      sub: m.drop || `Riding ${m.level} · ${Number(m.gold).toLocaleString('en-US')} gold`,
+      sub: m.drop || `Riding ${m.level} · ${gold ? gold + ' gold' : price}`,
       desc: m.blurb || '',
-      facts: [['Gear piece', `${id}mount (Mount slot)`], ['Riding level', m.level], ['Speed', m.speed], m.drop ? ['Drop', m.drop] : ['Gold', Number(m.gold).toLocaleString('en-US')], ['Crypto price', m.usd != null ? `$${m.usd}` : '']],
+      facts: [['Gear piece', `${id}mount (Mount slot)`], ['Riding level', m.level], ['Speed', m.speed], m.drop ? ['Drop', m.drop] : ['Gold', gold], ['Crypto price', price], ['Total supply', m.supply]],
     });
   }
   for (const id of PET_ORDER) {
@@ -359,7 +407,18 @@ function build() {
       cat: 'mounts', id: `pet_${id}`, name: p.name, group: 'Ranger pets', thumb: { kind: 'pet', id }, level: p.level ?? null,
       sub: `Ranger pet · level ${p.level}${p.gold ? ` · ${p.gold} gold` : ''}`,
       desc: p.blurb || '',
-      facts: [['Level', p.level], ['Gold', p.gold || 'Free'], ['Bite', p.bite], ['Speed', p.speed], ['Toughness', p.tough], ['Skill', p.pounce?.name]],
+      facts: [['Level', p.level], ['Gold', p.gold || 'Free'], ['Bite', p.bite], ['Bite interval', `${p.biteGap} s`], ['Speed', p.speed], ['Toughness', p.tough], ['Skill', p.pounce?.name]],
+    });
+  }
+  const summon = SKILLS.summonelemental;
+  for (const id of ELEMENTAL_ORDER) {
+    const e = ELEMENTALS[id];
+    const tree = CLASSES.mage.paths.find((q) => q.id === e.path).name;
+    add({
+      cat: 'mounts', id: `elemental_${id}`, name: e.name, group: 'Mage elementals', thumb: { kind: 'elemental', id }, level: summon.level,
+      sub: `Mage elemental · ${tree} tree`,
+      desc: e.blurb,
+      facts: [['Talent tree', tree], ['Called by', `${summon.name} (level ${summon.level}, ${summon.dur} s)`], ['Attack', `${e.basic.name}: ${e.basic.desc}`], ...e.skills.map((a) => [a.name, `${a.desc} Every ${a.cd} s.`])],
     });
   }
 
@@ -389,7 +448,7 @@ function sortGroups(cat, names) {
         : cat === 'resources' ? GOODS_GROUPS.map(([, label]) => label)
           : cat === 'instances' ? ['Boss dens', 'Casindora instances', 'Gate Rift', 'Activities']
             : cat === 'monsters' ? ['Den bosses', 'Den & instance monsters', 'Overworld']
-              : cat === 'mounts' ? ['Mounts', 'Ranger pets'] : [];
+              : cat === 'mounts' ? ['Mounts', 'Ranger pets', 'Mage elementals'] : [];
   const rank = (n) => {
     const i = order.indexOf(n);
     return i < 0 ? order.length : i;

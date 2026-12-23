@@ -49,6 +49,10 @@ export function timedAdmin(admin, ms = DB_TIMEOUT_MS) {
     from(table) {
       return wrapBuilder(admin.from(table), ms);
     },
+    // Table-returning RPCs need order and range modifiers before the timeout starts.
+    rpcQuery(fn) {
+      return wrapBuilder(admin.rpc(fn, {}, { count: 'exact' }), ms);
+    },
     rpc(fn, args) {
       return withDbTimeout(admin.rpc(fn, args), ms);
     },

@@ -331,7 +331,7 @@ export class Rig {
             return cull.includes(this.ids[this.owner[j]]) ? 2 : 1;
           }
         : null;
-      const geo = greedyGeometry(M, size / k, pivot[0] * k - x0, pivot[1] * k - y0, pivot[2] * k - z0, opts.ao === undefined ? 1 : opts.ao, { faceMode, inner: opts.inner });
+      const geo = greedyGeometry(M, size / k, pivot[0] * k - x0, pivot[1] * k - y0, pivot[2] * k - z0, opts.ao === undefined ? 1 : opts.ao, { faceMode, inner: opts.inner, solidGlow: opts.solidGlow });
       return { geo, voxels: mine.length / 3 };
     }
     const geo = M.build(size / k, pivot[0] * k - x0, pivot[1] * k - y0, pivot[2] * k - z0, 1, opts);
@@ -356,7 +356,8 @@ export function makeKind(rig, spec, size, opts = undefined) {
 
 const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true });
 
-export function instantiate(kind, mat) {
+/** Stands a kind up on its joints. `glow` draws its glowing voxels, when a beast wants them drawn its own way. */
+export function instantiate(kind, mat, glow = glowMat) {
   const root = new THREE.Group();
   const groups = {};
   const pivots = {};
@@ -371,7 +372,7 @@ export function instantiate(kind, mat) {
     if (!geo) continue;
     for (const kk of ['solid', 'glow']) {
       if (!geo[kk]) continue;
-      const mesh = new THREE.Mesh(geo[kk], kk === 'solid' ? mat : glowMat);
+      const mesh = new THREE.Mesh(geo[kk], kk === 'solid' ? mat : glow);
       mesh.userData.sharedGeo = true;
       mesh.castShadow = kk === 'solid';
       g.add(mesh);
@@ -408,8 +409,9 @@ const G_AO = [0.5, 0.68, 0.84, 1.0];
  *               colour, so each cut joins into a few quads. They only ever show as the dark inside of a joint.
  *   innerCull   { part: [neighbours] }: such deep faces of `part` are left out altogether where they face one of
  *               the listed neighbours (a socket that the limb turning in it always fills).
+ *   solidGlow   glowing voxels are drawn opaque, so the solid faces behind them are left out.
  */
-export function greedyGeometry(model, size = 1, ox = 0, oy = 0, oz = 0, aoStrength = 1, { faceMode = null, inner = 0x241410 } = {}) {
+export function greedyGeometry(model, size = 1, ox = 0, oy = 0, oz = 0, aoStrength = 1, { faceMode = null, inner = 0x241410, solidGlow = false } = {}) {
   const { sx, sy, sz, data } = model;
   const dim = [sx, sy, sz];
   const stride = [1, sx, sx * sy];
@@ -439,7 +441,7 @@ export function greedyGeometry(model, size = 1, ox = 0, oy = 0, oz = 0, aoStreng
           const bz = z + fd.n[2];
           if (bx >= 0 && by >= 0 && bz >= 0 && bx < sx && by < sy && bz < sz) {
             const nv = data[bx + sx * (by + sy * bz)];
-            if (nv && (isGlow || !(nv & GLOW))) continue;
+            if (nv && (isGlow || solidGlow || !(nv & GLOW))) continue;
           }
           const mode = faceMode && !isGlow ? faceMode(x, y, z, fd.n) : 0;
           if (mode === 2) continue;

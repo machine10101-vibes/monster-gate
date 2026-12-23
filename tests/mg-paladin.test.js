@@ -16,7 +16,7 @@ test('paladin can be created with holy, juggernaut, and defender trees', () => {
   assert.equal(pal.name, 'Paladin');
   assert.equal(pal.resource, 'mana');
   assert.deepEqual(pal.paths.map((p) => p.name), ['Holy', 'Juggernaut', 'Defender']);
-  assert.equal(Object.keys(SKILLS).length, 205);
+  assert.equal(Object.keys(SKILLS).length, 206);
   assert.equal(pal.trainer.length, 14);
   for (const skill of pal.trainer) assert.equal(SKILLS[skill.id].source, 'trainer');
   for (const path of pal.paths) {

@@ -8,7 +8,7 @@
  * The admin page never applies the document, so the game's own objects here still hold the built-in values: they
  * are what every input shows as its default.
  */
-import { loadStats, saveStats } from './api.js';
+import { loadStats, reportEditorVersion, saveStats } from './api.js';
 import { esc } from './view.js';
 import { LEVEL_SKILLS, SKILL_ORDER } from '../data/gathering.js';
 import { SKILL_RATES } from '../data/combatStats.js';
@@ -89,6 +89,7 @@ export async function mountSkills(stage, session, stamp) {
   if (!current() || !root.isConnected) return;
   let savedDoc = sanitizeStatOverrides(server.overrides);
   let version = Number(server.version) || 0;
+  reportEditorVersion(root, version);
   let draft = draftOf(savedDoc);
   const ui = { sel: 'mining', saving: false, message: '', error: '', scale: 100 };
 
@@ -341,6 +342,7 @@ export async function mountSkills(stage, session, stamp) {
         const result = await saveStats(session, nextDoc, version);
         const fresh = sanitizeStatOverrides(result.overrides);
         version = Number(result.version) || version;
+        reportEditorVersion(root, version);
         if (diffCount(cleanSkills(fresh.skills), cleanSkills(nextDoc.skills))) {
           // An admin service older than this page drops the skills section: say so rather than lose the edits quietly.
           ui.error = 'Saved, but the admin service did not keep the skill settings: it needs updating first. Your changes are still here, unsaved.';

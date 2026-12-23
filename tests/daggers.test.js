@@ -17,7 +17,7 @@ const LINES = {
 
 /** Daggers a boss drops whole: outside the forged lines, with stats and a model of their own. */
 const RARE_DAGGERS = ['sobekarfang', 'vaeldagger', 'gorrimdagger'];
-const DAGGERS = GEAR.filter((g) => g.wtype === 'dagger');
+const DAGGERS = GEAR.filter((g) => g.wtype === 'dagger' && !g.instance);
 const byId = (id) => GEAR.find((g) => g.id === id);
 const lineWeapon = (monster, wtype) => GEAR.find((g) => g.monster === monster && g.wtype === wtype && !g.found);
 

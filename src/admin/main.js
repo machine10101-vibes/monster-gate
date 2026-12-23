@@ -11,6 +11,7 @@ import { clearSession } from '../wallet/klever.js';
 import { clearCloudToken } from '../wallet/cloud.js';
 import { clearRotationRecovery } from '../engine/rotationRecovery.js';
 import { changeStaff, issuePassCode, loadLedger, loadPassCodes, loadSubscriptions, markReferralPaid } from './api.js';
+import { readSnapshot, refreshQueue } from './snapshot.js';
 import { present } from '../../supabase/functions/_shared/ledger.js';
 import { DEFAULT_LIMIT, LIMITS, chipsHtml, drawerHtml, leadIndex, stageHtml, toolsNote, windowsHtml } from './view.js';
 import { bindFolds } from './fold.js';
@@ -21,7 +22,7 @@ if (typeof document !== 'undefined') document.documentElement.classList.add('led
 
 const TABS = ['ledger', 'hunters', 'coffers', 'bestiary', 'paths', 'passes', 'accounts', 'subscriptions', 'balance', 'skills', 'spawns', 'portals', 'instances', 'traffic', 'content'];
 const WINDOWS = ['all', '1', '7', '30'];
-const state = {
+const initial = {
   tab: 'ledger',
   query: '',
   window: 'all',
@@ -48,22 +49,82 @@ const state = {
   balanceFocus: '',
 };
 
+const state = { ...initial };
+const restricted = ['passes', 'subscriptions', 'balance', 'skills', 'spawns', 'portals', 'instances', 'traffic'];
+const recordTabs = ['ledger', 'hunters', 'accounts', 'paths', 'bestiary', 'coffers'];
 let session = null;
+let checkBuild;
 let timer = 0;
 let seatTimer = 0;
-let painting = false;
+let refreshing = false;
 let lastStage = { html: '', node: null };
 
 const $ = (id) => document.getElementById(id);
+
+// Both layouts share the same page order, permissions and keyboard destinations.
+function syncNavigation() {
+  const picker = $('page-pick');
+  const update = picker.dataset.role !== state.role;
+  if (update) {
+    picker.dataset.role = state.role;
+    picker.replaceChildren();
+  }
+  let group;
+  for (const item of $('rail').children) {
+    if (!item.dataset.tab) {
+      if (!update) continue;
+      group = document.createElement('optgroup');
+      group.label = item.textContent;
+      continue;
+    }
+    const tab = item.dataset.tab;
+    item.hidden = !state.canPromote && restricted.includes(tab);
+    item.classList.toggle('on', tab === state.tab);
+    if (tab === state.tab) item.setAttribute('aria-current', 'page');
+    else item.removeAttribute('aria-current');
+    if (!item.hidden && update) {
+      if (!group.parentNode) picker.append(group);
+      group.append(new Option(item.children[1].textContent, tab));
+    }
+  }
+  picker.value = state.tab;
+  $('q').parentElement.hidden = !recordTabs.includes(state.tab);
+}
+
+function checkEditor() {
+  const editor = $('stage').querySelector('[data-editor-version]');
+  const newer = editor && state.balance?.version > Number(editor.dataset.editorVersion);
+  $('editor-update').classList.toggle('hidden', !newer);
+}
 
 function model() {
   return present(state.ledger, state);
 }
 
+function syncStatus() {
+  const stamp = state.ledger?.at;
+  const time = stamp ? new Date(stamp).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'medium' }) : '';
+  const issue = state.warning || state.refreshError || state.passCodesError || state.subscriptionsError || state.ledger?.skillsCurrent === false;
+  const sync = $('sync');
+  sync.dataset.state = issue ? 'warn' : state.hold ? 'held' : refreshing ? 'busy' : 'ok';
+  const status = refreshing ? 'Updating' : state.refreshError ? 'Update failed' : issue ? 'Partial data' : state.hold ? 'Paused' : 'Auto · 30s';
+  sync.textContent = status + (time ? ' · Accounts ' + time : ' · No snapshot yet');
+  $('refresh').disabled = refreshing;
+}
+
 function paint() {
-  const view = state.ledger ? model() : null;
+  if (!state.canPromote && restricted.includes(state.tab)) state.tab = 'ledger';
+  if (!recordTabs.includes(state.tab)) state.selected = '';
+  const view = state.ledger && recordTabs.includes(state.tab) ? model() : null;
+  if (!view?.selected) state.selected = '';
   const stage = $('stage');
   const drawer = $('drawer');
+  if (stage && stage.dataset.page !== state.tab) {
+    stage.dataset.page = state.tab;
+    stage.scrollTop = 0;
+    for (const tab of ['traffic', 'spawns', 'portals', 'instances', 'skills', 'content']) delete stage.dataset[tab];
+    stage.replaceChildren();
+  }
   const board = $('board');
   if (stage && state.tab === 'traffic' && state.canPromote) {
     // Draws itself and refreshes every minute while open, so the ledger's 30-second redraw leaves it alone.
@@ -71,7 +132,7 @@ function paint() {
       const stamp = String(Date.now());
       stage.dataset.traffic = stamp;
       import('./traffic.js').then((m) => {
-        if (stage.dataset.traffic === stamp && state.tab === 'traffic') m.mountTraffic(stage, session);
+        if (stage.dataset.traffic === stamp && state.tab === 'traffic') m.mountTraffic(stage, session, { paused: () => state.hold });
       });
     }
   } else if (stage && state.tab === 'spawns' && state.canPromote) {
@@ -111,11 +172,17 @@ function paint() {
     }
   } else if (stage && state.tab === 'content') {
     // Read-only and self-drawn like Spawns, so the ledger's refresh never resets the open group or the 3D view.
-    if (!stage.querySelector('.content-root')) {
+    const content = stage.querySelector('.content-root');
+    if (content) content.dispatchEvent(new Event('catalog-sync'));
+    else {
       const stamp = String(Date.now());
       stage.dataset.content = stamp;
       import('./content.js').then((m) => {
-        if (stage.dataset.content === stamp) m.mountContent(stage, session, stamp, { canBalance: () => state.canPromote });
+        if (stage.dataset.content === stamp) return m.mountContent(stage, session, stamp, {
+          canBalance: () => state.canPromote, balance: () => state.balance,
+        });
+      }).catch(() => {
+        if (stage.dataset.content === stamp) stage.textContent = 'Catalog unavailable. Select Refresh to retry.';
       });
     }
   } else if (stage && state.tab === 'balance' && state.canPromote) {
@@ -138,10 +205,17 @@ function paint() {
     delete stage.dataset.traffic;
     delete stage.dataset.content;
     // Only rewritten when it changed, so a refresh with nothing new keeps an open drop-down and the focus.
-    const html = view ? stageHtml(view, state) : '<p class="empty">Opening the guild record…</p>';
+    const html = state.ledger ? stageHtml(view, state) : state.refreshError ? '<p class="empty">No account data available. Select Refresh to retry.</p>' : '<p class="empty">Opening the guild record…</p>';
     if (html !== lastStage.html || stage.firstElementChild !== lastStage.node || !stage.firstElementChild) {
       const top = stage.scrollTop;
+      const drafts = new Map([...stage.querySelectorAll('[data-reward-key]')].map(input =>
+        [input.dataset.rewardKey, { value: input.value, focused: input === document.activeElement }]));
       stage.innerHTML = html;
+      for (const input of stage.querySelectorAll('[data-reward-key]')) {
+        const draft = drafts.get(input.dataset.rewardKey);
+        if (draft) input.value = draft.value;
+        if (draft?.focused) input.focus({ preventScroll: true });
+      }
       stage.scrollTop = top;
       lastStage = { html, node: stage.firstElementChild };
     }
@@ -154,7 +228,7 @@ function paint() {
     $('windows').dataset.drawn = windows;
   }
   $('chips').innerHTML = chipsHtml(state);
-  $('note').textContent = view ? toolsNote(view) : '';
+  $('note').textContent = view ? toolsNote(view, state) : '';
   $('who').textContent = session?.email
     ? (state.role === 'moderator' ? `${session.email} · moderator` : session.email)
     : '';
@@ -163,16 +237,21 @@ function paint() {
   document.body.dataset.tab = state.tab;
   const pageTitle = $('page-title');
   if (pageTitle) pageTitle.textContent = pageTitles[state.tab] || 'Dashboard';
-  document.querySelectorAll('#rail button').forEach((button) => {
-    button.classList.toggle('on', button.dataset.tab === state.tab);
-  });
+  syncNavigation();
+  checkEditor();
   const hold = $('hold');
   hold.classList.toggle('on', !state.hold);
-  hold.textContent = state.hold ? 'Held' : 'Live';
+  hold.textContent = state.hold ? 'Resume' : 'Pause';
+  hold.title = 'Automatic account, catalog and traffic updates';
+  $('q').placeholder = state.tab === 'bestiary' ? 'Find a creature…' : 'Email, hunter or wallet…';
+  const term = state.tab === 'bestiary' ? state.beastQuery || '' : state.query;
+  if ($('q').value !== term) $('q').value = term;
+  syncStatus();
   hold.setAttribute('aria-pressed', state.hold ? 'true' : 'false');
   const banner = $('banner');
-  banner.textContent = state.error || '';
-  banner.classList.toggle('hidden', !state.error);
+  banner.textContent = [state.error, state.warning, state.refreshError, state.passCodesError, state.subscriptionsError,
+    state.ledger?.skillsCurrent === false && 'Balance unavailable. Levels and catalog details may be outdated.'].filter(Boolean).join(' ');
+  banner.classList.toggle('hidden', !banner.textContent);
   decorateAllFrames(document);
 }
 
@@ -191,43 +270,65 @@ function showGate(message) {
   decorateAllFrames($('gate'));
 }
 
-async function refresh() {
-  if (!session || painting) return;
-  painting = true;
-  try {
-    state.ledger = await loadLedger(session);
-    state.role = state.ledger.role === 'moderator' ? 'moderator' : 'master';
-    state.canPromote = state.role === 'master';
-    if (['balance', 'skills', 'spawns', 'portals', 'instances', 'traffic'].includes(state.tab) && !state.canPromote) state.tab = 'ledger';
-    if (state.canPromote) {
-      state.passCodes = await loadPassCodes(session);
-      try {
-        state.subscriptions = await loadSubscriptions(session);
-        state.subscriptionsError = '';
-      } catch (err) {
-        // The tracker is extra: the rest of the ledger still opens without it.
-        state.subscriptionsError = err.message || 'The subscription record could not be loaded.';
-      }
-    }
-    state.error = '';
-    if (state.selected && !state.ledger.players.some((player) => player.id === state.selected)) {
-      state.selected = '';
-    }
-  } catch (err) {
-    state.error = err.message || 'The ledger could not be opened.';
-    if (err.code === 'denied' || err.code === 'taken') {
-      const email = session?.email || '';
-      clearAccount();
-      session = null;
-      showGate(state.error);
-      if (email && $('email')) $('email').value = email;
-      painting = false;
-      return;
-    }
-  } finally {
-    painting = false;
+function clearDashboard() {
+  queue.invalidate();
+  session = null;
+  document.querySelectorAll('.ed-overlay').forEach(el => el.remove());
+  for (const key of Object.keys(state)) delete state[key];
+  Object.assign(state, initial);
+  for (const id of ['stage', 'drawer', 'who', 'sync', 'banner', 'chips', 'note']) $(id).replaceChildren();
+  for (const key of Object.keys($('stage').dataset)) delete $('stage').dataset[key];
+  $('q').value = '';
+  lastStage = { html: '', node: null };
+}
+
+function failed(err) {
+  if (err.code === 'denied' || err.code === 'taken') {
+    const email = session?.email || '';
+    clearAccount();
+    clearDashboard();
+    showGate(err.message);
+    $('email').value = email;
+    return;
   }
+  state.refreshError = state.ledger ? 'Refresh failed. Showing the previous snapshot.' : 'Could not load accounts.';
   paint();
+}
+
+const queue = refreshQueue(
+  () => readSnapshot(session, { loadLedger, loadPassCodes, loadSubscriptions }),
+  snapshot => {
+    const previous = state.ledger?.players.find(p => p.id === state.selected)?.roster[state.char]?.id;
+    const balance = snapshot.ledger.balance;
+    if (balance) state.balance = balance;
+    Object.assign(state, snapshot);
+    if (previous) {
+      const next = state.ledger.players.find(p => p.id === state.selected);
+      const index = next?.roster.findIndex(c => c.id === previous) ?? -1;
+      if (index < 0) state.selected = '';
+      else state.char = index;
+    }
+    if (!state.canPromote) state.newPassCode = '';
+    if (state.selected && !state.ledger.players.some(player => player.id === state.selected)) state.selected = '';
+    paint();
+  },
+  failed,
+  busy => { refreshing = busy; if (session) syncStatus(); },
+);
+
+function refresh() {
+  if (session) return queue.refresh();
+}
+
+function refreshAfterEdit() {
+  queue.invalidate();
+  return refresh();
+}
+
+function refreshVisible() {
+  checkBuild?.();
+  $('stage').querySelector('.traffic-root')?.dispatchEvent(new Event('traffic-refresh'));
+  return refresh();
 }
 
 function selectPlayer(id) {
@@ -242,6 +343,7 @@ function selectPlayer(id) {
 
 function clearFilter(key) {
   if (key === 'all') {
+    state.beastQuery = '';
     state.query = '';
     state.classId = '';
     state.creature = '';
@@ -253,6 +355,7 @@ function clearFilter(key) {
     $('q').value = '';
     return;
   }
+  if (key === 'beast') state.beastQuery = '';
   if (key === 'query') {
     state.query = '';
     $('q').value = '';
@@ -270,6 +373,7 @@ function onClick(event) {
   const button = event.target.closest('button, tr');
   if (!button) return;
   if (button.dataset.tab) state.tab = button.dataset.tab;
+  else if (button.closest('[data-own-folds], .content-root, [data-editor-version]') && !button.dataset.balance) return;
   if (['balance', 'skills', 'spawns', 'portals', 'instances', 'traffic'].includes(state.tab) && !state.canPromote) state.tab = 'ledger';
   if (button.dataset.window) state.window = button.dataset.window;
   if (button.dataset.class) {
@@ -315,14 +419,20 @@ function onClick(event) {
     if (session && state.canPromote) {
       const accounts = (state.ledger?.players || []).filter((row) => row.kind === 'account' && row.userId)
         .map((row) => ({ userId: row.userId, email: row.email || row.name }));
-      import('./airdrop.js').then((m) => m.openAirdrop(session, accounts, { onSent: () => refresh() }));
+      const owner = session;
+      import('./airdrop.js').then((m) => {
+        if (session === owner && state.canPromote) m.openAirdrop(owner, accounts, { onSent: refreshAfterEdit });
+      });
     }
     return;
   }
   if (button.dataset.inspect) {
     if (session && state.canPromote) {
       const id = button.dataset.inspect;
-      import('./editor.js').then((m) => m.openHunterEditor(session, id, { onSaved: () => refresh() }));
+      const owner = session;
+      import('./editor.js').then((m) => {
+        if (session === owner && state.canPromote) m.openHunterEditor(owner, id, { onSaved: refreshAfterEdit });
+      });
     }
     return;
   }
@@ -361,35 +471,43 @@ async function recordReferralPayout(index) {
     return;
   }
   if (!window.confirm(`Mark ${group.amount} ${group.symbol} to ${group.referrer} (${group.address}) as paid?`)) return;
+  const owner = session;
   state.payoutBusy = true;
   try {
     await markReferralPaid(session, group.rewardIds, tx, group.address);
-    state.subscriptions = await loadSubscriptions(session);
-    state.error = '';
+    if (session === owner) state.error = '';
   } catch (err) {
-    state.error = err.message || 'The payout could not be recorded.';
-    // A refused payout usually means the line changed (new wallet, already recorded): show the ledger as it is now.
-    try { state.subscriptions = await loadSubscriptions(session); } catch { /* keep the error above */ }
+    if (session === owner) state.error = err.message || 'The payout could not be recorded.';
   } finally {
-    state.payoutBusy = false;
-    paint();
+    if (session === owner) {
+      state.payoutBusy = false;
+      state.subscriptions = null;
+      queue.invalidate();
+      paint();
+      refresh();
+    }
   }
 }
 
 async function createPassCode() {
   if (!session || !state.canPromote || state.passCodeBusy) return;
+  const owner = session;
   state.passCodeBusy = true;
   state.error = '';
   paint();
   try {
     const result = await issuePassCode(session);
+    if (session !== owner) return;
     state.newPassCode = result.code || '';
-    state.passCodes = await loadPassCodes(session);
+    queue.invalidate();
+    refresh();
   } catch (err) {
-    state.error = err.message || 'A free pass code could not be issued.';
+    if (session === owner) state.error = err.message || 'A free pass code could not be issued.';
   } finally {
-    state.passCodeBusy = false;
-    paint();
+    if (session === owner) {
+      state.passCodeBusy = false;
+      paint();
+    }
   }
 }
 
@@ -398,22 +516,25 @@ async function setStaff(op, id) {
   const player = state.ledger?.players?.find((row) => row.id === id);
   const label = player?.name || 'this hunter';
   const ok = op === 'promote'
-    ? window.confirm(`Make ${label} a moderator? They keep hunting and can open the ledger.`)
+    ? window.confirm(`Make ${label} a moderator? They keep hunting and gain access to World Creator.`)
     : window.confirm(`Remove moderator from ${label}?`);
   if (!ok) return;
+  const owner = session;
   try {
-    state.ledger = await changeStaff(session, op, player?.userId || id);
-    state.role = state.ledger.role === 'moderator' ? 'moderator' : 'master';
-    state.canPromote = state.role === 'master';
+    await changeStaff(session, op, player?.userId || id);
+    if (session !== owner) return;
     state.error = '';
+    queue.invalidate();
+    refresh();
   } catch (err) {
+    if (session !== owner) return;
     state.error = err.message || 'The staff list could not be saved.';
+    paint();
   }
-  paint();
 }
 
 function move(step) {
-  const rows = model().players;
+  const rows = model().players.filter(p => state.tab !== 'accounts' || p.kind === 'account');
   if (!rows.length) return;
   const index = rows.findIndex((player) => player.id === state.selected);
   const next = rows[Math.max(0, Math.min(rows.length - 1, (index < 0 ? 0 : index + step)))];
@@ -426,6 +547,7 @@ function move(step) {
 }
 
 function onKey(event) {
+  if (!session) return;
   const typing = event.target.closest('input, textarea, select');
   const balance = state.tab === 'balance' ? document.querySelector('.balance-root') : null;
   if (event.key === 'Escape') {
@@ -444,7 +566,7 @@ function onKey(event) {
     event.preventDefault();
     if (balance) document.getElementById('bal-q')?.focus();
     else if (state.tab === 'content' && document.getElementById('ct-q')) document.getElementById('ct-q').focus();
-    else $('q').focus();
+    else if (recordTabs.includes(state.tab)) $('q').focus();
     return;
   }
   if (event.key >= '1' && event.key <= '9') {
@@ -452,14 +574,14 @@ function onKey(event) {
     paint();
     return;
   }
-  if (event.key === 'f' || event.key === 'F') {
+  if (recordTabs.includes(state.tab) && (event.key === 'f' || event.key === 'F')) {
     const index = WINDOWS.indexOf(state.window);
     state.window = WINDOWS[(index + 1) % WINDOWS.length];
     paint();
     return;
   }
   if (event.key === 'r' || event.key === 'R') {
-    refresh();
+    refreshVisible();
     return;
   }
   if (event.key === 'j' || event.key === 'J' || event.key === 'ArrowDown') {
@@ -476,16 +598,11 @@ function onKey(event) {
 
 async function watchSeat() {
   if (!session) return;
+  const owner = session;
   try {
-    await checkDevice(session);
+    await checkDevice(owner);
   } catch (err) {
-    if (err.code !== 'taken') return;
-    const email = session.email || '';
-    clearAccount();
-    session = null;
-    state.ledger = null;
-    showGate(err.message);
-    if (email && $('email')) $('email').value = email;
+    if (session === owner && err.code === 'taken') failed(err);
   }
 }
 
@@ -516,7 +633,7 @@ async function boot() {
   }
   arm();
   // A dashboard left open picks up newly published armor and weapon models (buildWatch.js).
-  watchBuild(() => !!session);
+  checkBuild = watchBuild(() => !!session);
 }
 
 $('login').addEventListener('submit', async (event) => {
@@ -542,6 +659,20 @@ $('login').addEventListener('submit', async (event) => {
   }
 });
 
+$('page-pick').addEventListener('change', event => {
+  if (!TABS.includes(event.target.value)) return;
+  state.tab = event.target.value;
+  paint();
+});
+$('stage').addEventListener('editor-version', event => {
+  checkEditor();
+  if (Number(event.target.dataset.editorVersion) > (state.balance?.version ?? -1) && !state.hold) refreshAfterEdit();
+});
+$('reload-editor').addEventListener('click', () => {
+  if (!confirm('Load the latest saved settings? Unsaved changes on this page will be discarded.')) return;
+  $('stage').replaceChildren();
+  paint();
+});
 $('app').addEventListener('click', onClick);
 // The drop-downs that replaced chip rows: time window, rows to show, sort.
 $('app').addEventListener('change', (event) => {
@@ -559,12 +690,17 @@ $('app').addEventListener('change', (event) => {
 bindFolds($('stage'), () => paint());
 document.addEventListener('keydown', onKey);
 $('q').addEventListener('input', () => {
-  state.query = $('q').value;
+  if (state.tab === 'bestiary') state.beastQuery = $('q').value;
+  else {
+    if (!recordTabs.includes(state.tab)) state.tab = 'accounts';
+    state.query = $('q').value;
+  }
   paint();
 });
-$('refresh').addEventListener('click', () => refresh());
+$('refresh').addEventListener('click', refreshVisible);
 $('hold').addEventListener('click', () => {
   state.hold = !state.hold;
+  if (!state.hold) refreshVisible();
   paint();
 });
 $('signout').addEventListener('click', () => {
@@ -574,13 +710,7 @@ $('signout').addEventListener('click', () => {
   clearSession();
   clearCloudToken();
   clearRotationRecovery(localStorage);
-  session = null;
-  state.ledger = null;
-  state.selected = '';
-  state.role = '';
-  state.canPromote = false;
-  state.passCodes = [];
-  state.subscriptions = null;
+  clearDashboard();
   $('app').classList.add('hidden');
   // Never reveal the legacy ledger login on explicit sign-out.
   const next = new URL(gameHref(), location.href);
@@ -588,7 +718,7 @@ $('signout').addEventListener('click', () => {
   location.replace(next.href);
 });
 document.addEventListener('visibilitychange', () => {
-  if (!state.hold && document.visibilityState === 'visible' && session) refresh();
+  if (!state.hold && document.visibilityState === 'visible' && session) refreshVisible();
 });
 
 if (location.pathname.endsWith('/admin.html') || location.pathname.endsWith('/admin')) boot();

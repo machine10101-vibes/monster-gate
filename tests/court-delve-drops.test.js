@@ -26,7 +26,7 @@ const CLASS_WTYPES = {
   mage: ['staff', 'wand'],
   rogue: Object.values(ROGUE_MASTERY_WTYPE),
 };
-const weaponsOf = (monster) => GEAR.filter((g) => g.type === 'weapon' && g.monster === monster && g.found);
+const weaponsOf = (monster) => COURT_DELVE_WEAPONS.filter(w => w.monster === monster).map(w => gearById(w.id));
 const filled = (v) => {
   let n = 0;
   for (let i = 0; i < v.M.data.length; i++) if (v.M.data[i]) n++;
@@ -264,6 +264,7 @@ test('the database migration only adds the thirty pieces to the gear World 1 may
   assert.equal(fn(after), fn(before).replace(list, `      'kharzulmaul','mountainheart','kharzulring','skorrshield','asharawand'${added}`), 'nothing else in grant_world_reward changes');
   const ids = [...added.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
   assert.deepEqual([...ids].sort(), [...COURT_DELVE_GEAR_IDS].sort(), 'exactly the thirty pieces');
-  for (const id of REWARD_GEAR) assert.ok(fn(after).includes(`'${id}'`), `${id} can be granted`);
-  assert.equal([...fn(after).matchAll(/'([a-z_0-9]+)'(?=[,\n])/g)].filter((m) => REWARD_GEAR.has(m[1])).length, REWARD_GEAR.size, 'and the server list names nothing else');
+  const current = src('../supabase/migrations/20261223110952_world_reward_instance_relics.sql');
+  for (const id of REWARD_GEAR) assert.ok(fn(current).includes(`'${id}'`), `${id} can be granted`);
+  assert.equal([...fn(current).matchAll(/'([a-z_0-9]+)'(?=[,\n])/g)].filter((m) => REWARD_GEAR.has(m[1])).length, REWARD_GEAR.size, 'and the server list names nothing else');
 });

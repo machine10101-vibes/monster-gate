@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { TREES } from '../src/data/gathering.js';
 import { Gathering } from '../src/systems/gather.js';
-import { buildCampfire, buildHunterFire } from '../src/world/gatherModels.js';
+import { buildHunterFire } from '../src/world/gatherModels.js';
 import { animateCampfire } from '../src/world/campfireFx.js';
 
 test('each tinderbox fuel has grounded logs and glowing coals within the existing cooking space', () => {
@@ -22,8 +22,6 @@ test('each tinderbox fuel has grounded logs and glowing coals within the existin
     }
   }
   assert.ok(colors.size >= Object.keys(TREES).length);
-  const camp = buildCampfire('oak');
-  assert.ok(camp.logs.length && camp.flame.length);
 });
 
 test('fire animation follows world time and lifetime, with independent cleanup and unchanged cooking range', () => {

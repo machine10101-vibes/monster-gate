@@ -15,6 +15,7 @@ import { haftCarry, weaponFamily, isTwoHandedFamily, swingReaches } from './weap
 import { rollMeleeDamage } from './combatMath.js';
 import { comboStyle, comboStep, sampleStep, stepLunge, lungeLeft } from './attackCombos.js';
 import { skillPose, performPose, castBeat, sampleCycle } from './skillPoses.js';
+import { ARROW_TAIL, COCK_FEATHER, buildArrowMesh } from '../systems/arrowMesh.js';
 import { WORK_HOLD_S, WORK_REFRESH_S, aimWork, isWorkAnim, tickWorkFx } from '../systems/craftWork.js';
 import { disenchantGradeOf, tickDisenchantFx } from '../systems/disenchantFx.js';
 import { gait, gaitRate, steerLegs } from './hunterGait.js';
@@ -1321,15 +1322,17 @@ export class Player {
     const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.4));
     for (let i = 0; i < steps; i++) {
       const { x, z } = this.pos;
+      // Feet on a sloping beach stand under the plan's own height there. What can be climbed goes by the plan.
+      const y = this.pos.y + Math.max(0, w.heightAt(x, z) - (w.footAt?.(x, z) ?? Infinity));
       const nx = x + dx / steps;
       const nz = z + dz / steps;
-      if (tryAxis(nx, nz)) {
+      if (tryAxis(nx, nz, y)) {
         this.pos.x = nx;
         this.pos.z = nz;
-      } else if (tryAxis(nx, z)) this.pos.x = nx;
-      else if (tryAxis(x, nz)) this.pos.z = nz;
+      } else if (tryAxis(nx, z, y)) this.pos.x = nx;
+      else if (tryAxis(x, nz, y)) this.pos.z = nz;
       // A shore prop can push the hunter sideways off a valid step.
-      if (w.resolve(this.pos, r) && !tryAxis(this.pos.x, this.pos.z) && w.isWater?.(this.pos.x, this.pos.z)) {
+      if (w.resolve(this.pos, r) && !tryAxis(this.pos.x, this.pos.z, y) && w.isWater?.(this.pos.x, this.pos.z)) {
         this.pos.x = x;
         this.pos.z = z;
         break;
@@ -1347,7 +1350,7 @@ export class Player {
 
   updateGround(dt) {
     const w = this.game.world;
-    const target = w.heightAt(this.pos.x, this.pos.z);
+    const target = (w.footAt || w.heightAt).call(w, this.pos.x, this.pos.z);
     if (target > this.pos.y) {
       this.pos.y += (target - this.pos.y) * Math.min(1, dt * 20);
       if (target - this.pos.y < 0.01) this.pos.y = target;
@@ -1384,6 +1387,17 @@ export class Player {
   }
 
   doAttackHit(it) {
+    // World 1 counts a swing once on each foe by its number, so only the swing's own contact is sent with it
+    // (src/net/mmo.js attackMonster): a skill cast beside it is a blow of its own.
+    this.swingContact = it.kind === 'melee' ? this.attackId : null;
+    try {
+      this.landAttack(it);
+    } finally {
+      this.swingContact = null;
+    }
+  }
+
+  landAttack(it) {
     const g = this.game;
     const f = this.facing;
     const mods = skillMods(g);
@@ -1473,8 +1487,11 @@ export class Player {
         g.spawnProjectile({ owner: 'player', ...this.shotOf(it, f), dmg, pierce, crit: aimed });
         g.audio.release(weaponFamily(it, it.held || this.heldKind));
       } else {
-        if (!g.progress.drawArrow()) return;
-        g.spawnProjectile({ owner: 'player', ...this.shotOf(it, f), dmg, crit: aimed, pierce });
+        const arrow = g.progress.drawArrow();
+        if (!arrow) return;
+        const shot = { owner: 'player', ...this.shotOf(it, f), dmg, crit: aimed, pierce };
+        g.arrowShot?.(shot, arrow);
+        g.spawnProjectile(shot);
         g.audio.release(weaponFamily(it, it.held || this.heldKind));
       }
     } else if (it.kind === 'throw') {
@@ -3361,21 +3378,15 @@ const RIG_Q2 = new THREE.Quaternion();
 const WRIST_Q = new THREE.Quaternion();
 const gripBox = new THREE.Box3();
 
-let arrowParts = null;
-/** A nocked arrow: tail at the origin, pointing along +z. */
+let nockMat = null;
+/** A nocked arrow: the same arrow that will fly (src/systems/arrowMesh.js), tail at the origin, pointing along +z. */
 function buildArrow() {
-  if (!arrowParts) {
-    const box = (w, h, d, z) => new THREE.BoxGeometry(w, h, d).translate(0, 0, z);
-    arrowParts = [
-      [box(0.018, 0.018, 0.92, 0.46), new THREE.MeshLambertMaterial({ color: 0x8a6a42 })],
-      [box(0.04, 0.012, 0.08, 0.95), new THREE.MeshLambertMaterial({ color: 0x5c6168 })],
-      [box(0.004, 0.05, 0.11, 0.08), new THREE.MeshLambertMaterial({ color: 0xe2dccb })],
-      [box(0.05, 0.004, 0.11, 0.08), new THREE.MeshLambertMaterial({ color: 0xb8402e })],
-    ];
-  }
+  nockMat ||= new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   const g = new THREE.Group();
   g.name = 'nockArrow';
-  for (const [geo, mat] of arrowParts) g.add(new THREE.Mesh(geo, mat));
+  const arrow = buildArrowMesh({ fletch: COCK_FEATHER }, nockMat);
+  arrow.position.z = ARROW_TAIL;
+  g.add(arrow);
   return g;
 }
 
@@ -3395,12 +3406,19 @@ const FLOOR_AXIS = new THREE.Vector3();
 const FLOOR_ALONG = new THREE.Vector3();
 const FLOOR_TURN = new THREE.Quaternion();
 const FLOOR_ROT = new THREE.Quaternion();
-const BLADES = new Set(['gorrimaxe', 'gorrimhammer', 'gorrimdagger', 'blackrockaxe', 'blackrockmaul', 'blackrockhammer', 'vaelsaber', 'vaelgreatsword', 'vaeldagger', 'noctyrdual', 'noctyrgreatsword', 'noctyrblade', 'rexblade', 'rexgreatsword', 'rexhammer', 'rexspear', 'blade', 'axe', 'pick', 'hammer', 'budgeblade', 'budgemaul', 'darkscythe', 'darksword', 'budgegreatsword', 'darkgreatsword', 'budgedual', 'darkdual', 'darkhammer', 'budgespear', 'darkspear', 'volcsword', 'volcgreatsword', 'volcdual', 'volchammer', 'volcspear', 'volcscythe', 'yetisword', 'yetigreatsword', 'yetidual', 'yetihammer', 'yetispear', 'yetiscythe', 'yetikingaxe', 'volcanumwing', 'grandsword', 'grandgreatsword', 'granddual', 'grandhammer', 'grandspear', 'grandscythe', 'varksword', 'varkgreatsword', 'varkdual', 'varkhammer', 'varkarnhammer', 'varkspear', 'varkscythe', 'morrowsword', 'morrowgreatsword', 'morrowdual', 'morrowhammer', 'morrowspear', 'morrowscythe', 'morrowgauntscythe', 'bellsword', 'bellgreatsword', 'belldual', 'bellhammer', 'bellspear', 'bellscythe', 'bellwardenclaw', 'velthsword', 'velthgreatsword', 'velthdual', 'velthhammer', 'velthspear', 'velthscythe', 'velthrascythe', 'skyrsword', 'skyrgreatsword', 'skyrdual', 'skyrhammer', 'skyrspear', 'skyrscythe', 'skyrendglaive', 'quagsword', 'quaggreatsword', 'quagdual', 'quaghammer', 'quagspear', 'quagscythe', 'quagmawspear', 'grimsword', 'grimgreatsword', 'grimdual', 'grimhammer', 'grimspear', 'grimscythe', 'grimthreshscythe', 'sobeksword', 'sobekgreatsword', 'sobekdual', 'sobekhammer', 'sobekspear', 'sobekscythe', 'sobekarfangdagger', 'sobekdagger', 'cycdagger', 'magmadagger', 'cycsword', 'cychammer', 'urgothmaul', 'brakkscythe', 'magmasword', 'magmahammer', 'kharzulmaul', 'demonsword', 'holyhammer', 'tigerclaws', 'tigerspear', 'raptorsaber', 'raptorscythe', 'piratecutlass', 'piratedual', 'piratecleaver', 'cursedblade', ...LEGEND_SWORDS.map((w) => w.id)]);
+import { RELIC_GEAR } from '../data/instanceRelics.js';
+const relicMelee = RELIC_GEAR.filter(g => g.item?.kind === 'melee');
+const BLADES = new Set([...relicMelee.map(g => g.id), 'gorrimaxe', 'gorrimhammer', 'gorrimdagger', 'blackrockaxe', 'blackrockmaul', 'blackrockhammer', 'vaelsaber', 'vaelgreatsword', 'vaeldagger', 'noctyrdual', 'noctyrgreatsword', 'noctyrblade', 'rexblade', 'rexgreatsword', 'rexhammer', 'rexspear', 'blade', 'axe', 'pick', 'hammer', 'budgeblade', 'budgemaul', 'darkscythe', 'darksword', 'budgegreatsword', 'darkgreatsword', 'budgedual', 'darkdual', 'darkhammer', 'budgespear', 'darkspear', 'volcsword', 'volcgreatsword', 'volcdual', 'volchammer', 'volcspear', 'volcscythe', 'yetisword', 'yetigreatsword', 'yetidual', 'yetihammer', 'yetispear', 'yetiscythe', 'yetikingaxe', 'volcanumwing', 'grandsword', 'grandgreatsword', 'granddual', 'grandhammer', 'grandspear', 'grandscythe', 'varksword', 'varkgreatsword', 'varkdual', 'varkhammer', 'varkarnhammer', 'varkspear', 'varkscythe', 'morrowsword', 'morrowgreatsword', 'morrowdual', 'morrowhammer', 'morrowspear', 'morrowscythe', 'morrowgauntscythe', 'bellsword', 'bellgreatsword', 'belldual', 'bellhammer', 'bellspear', 'bellscythe', 'bellwardenclaw', 'velthsword', 'velthgreatsword', 'velthdual', 'velthhammer', 'velthspear', 'velthscythe', 'velthrascythe', 'skyrsword', 'skyrgreatsword', 'skyrdual', 'skyrhammer', 'skyrspear', 'skyrscythe', 'skyrendglaive', 'quagsword', 'quaggreatsword', 'quagdual', 'quaghammer', 'quagspear', 'quagscythe', 'quagmawspear', 'grimsword', 'grimgreatsword', 'grimdual', 'grimhammer', 'grimspear', 'grimscythe', 'grimthreshscythe', 'sobeksword', 'sobekgreatsword', 'sobekdual', 'sobekhammer', 'sobekspear', 'sobekscythe', 'sobekarfangdagger', 'sobekdagger', 'cycdagger', 'magmadagger', 'cycsword', 'cychammer', 'urgothmaul', 'brakkscythe', 'magmasword', 'magmahammer', 'kharzulmaul', 'demonsword', 'holyhammer', 'tigerclaws', 'tigerspear', 'raptorsaber', 'raptorscythe', 'piratecutlass', 'piratedual', 'piratecleaver', 'cursedblade', ...LEGEND_SWORDS.map((w) => w.id)]);
 
 /** Every axe a tree is felled with: the plain axe and the smithed hatchets. */
 const AXE_KIND = /hatchet$|^axe$/;
 
 const TRAIL_SPEC = {
+  ...Object.fromEntries(relicMelee.map(g => [g.id, {
+    b: [0, 0, g.wtype === 'hammer' ? 0.43 : 0.16],
+    t: [0, 0, { hammer: 0.75, dagger: 0.54, onesword: 1 }[g.wtype]],
+    col: 0xffc576, hot: 0xfff3c8,
+  }])),
   blade: { b: [0, 0, 0.35], t: [0, 0, 1.25], col: 0xfff2c0, hot: 0xffd27a },
   axe: { b: [0, 0, 0.5], t: [0, 0, 1.1], col: 0xfff2c0, hot: 0xffd27a },
   pick: { b: [0, 0, 0.5], t: [0, 0, 1.1], col: 0xe6e0d0, hot: 0xffd27a },

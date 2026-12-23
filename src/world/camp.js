@@ -5,7 +5,7 @@ import { IdleLife } from '../entities/hunterIdle.js';
 import { SCYTHE_CARRY_GRIP, STAFF_CARRY_GRIP, bowCarryDip, carryAxe, carryBow, carryScythe, carryStaff, haftSlide } from '../entities/hunterArms.js';
 import { haftCarry, weaponFamily } from '../entities/weaponCombat.js';
 import { buildTent } from './models.js';
-import { buildCampfire } from './gatherModels.js';
+import { addWoodFire } from './woodFire.js';
 import { toonMaterial } from '../engine/materials.js';
 import { lookOptions } from '../systems/roster.js';
 import { placeRuneGate } from './runeGate.js';
@@ -18,7 +18,6 @@ import {
 const SPACING = 2.1;
 /** Where the new hunter stands while being made: in front of the fire, so the flames light them from behind. */
 const PREVIEW_Z = 2.9;
-const FIRE_COLORS = [0xfff2a0, 0xff8a22, 0xfff6e0];
 
 function rng(seed) {
   let a = seed >>> 0;
@@ -227,8 +226,6 @@ export function campCarry(held) {
   if (fam === 'staff' || fam === 'scythe' || fam === 'bow') return fam;
   return haftCarry(held);
 }
-const TONGUE_M = new THREE.Matrix4();
-const TONGUE_C = new THREE.Color();
 
 class CampFigure {
   constructor(id, look, armor, held, hd = true, kit = null) {
@@ -417,7 +414,6 @@ export class CampStage {
     this.cam = { x: 0, y: 2, z: 10, lx: 0, ly: 1.4, lz: -6 };
     this.sway = 0;
     this.fireT = 0;
-    this.spark = 0;
     this.focusShift = 0;
     this.createZoom = 1;
     game.scene.add(this.group);
@@ -495,23 +491,8 @@ export class CampStage {
       else this.mesh(M.reeds?.[i % 3], x, z, rand() * 6, 1.1 + rand() * 0.5, Math.max(POND.level - 0.2, campHeight(x, z)));
     }
 
-    const col = new THREE.Color();
-    const mtx = new THREE.Matrix4();
     this.mesh(buildFireRing(3), 0, 0, 0, 1, 0);
-    // Tongues of flame that climb and thin out above the logs.
-    this.tongueN = phone ? 8 : 18;
-    this.tongues = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({}), this.tongueN);
-    this.tongues.frustumCulled = false;
-    this.tonguePhase = Array.from({ length: this.tongueN }, () => rand());
-    for (let i = 0; i < this.tongueN; i++) {
-      this.tongues.setMatrixAt(i, mtx.makeScale(0, 0, 0));
-      this.tongues.setColorAt(i, col.setHex(0xff8a22));
-    }
-    this.group.add(this.tongues);
-
-    const fire = buildCampfire('oak');
-    this.logs = this.mesh(fire.logs, 0, 0, 0.5, 1.25);
-    this.flame = this.mesh(fire.flame, 0, 0, 0.5, 1.25);
+    addWoodFire(this.group, this.game.world.mats, 0, 0.09, 0, 0.5, 1.85);
     this.keyLight = new THREE.PointLight(0xfff0dc, 2.2, 26, 1.2);
     this.keyLight.position.set(2.5, 4.2, 10.5);
     this.group.add(this.keyLight);
@@ -1040,35 +1021,13 @@ export class CampStage {
   update(dt, t) {
     if (!this.active) return;
     this.fireT += dt;
-    const flick = 0.88 + Math.sin(this.fireT * 17) * 0.08 + Math.sin(this.fireT * 9.3) * 0.06;
-    this.flame?.scale.set(1.25, 1.25 * flick, 1.25);
     if (this.fireLight) this.fireLight.intensity = 4.6 + Math.sin(this.fireT * 13) * 0.9 + Math.sin(this.fireT * 23) * 0.4;
-    this.spark -= dt;
-    if (this.spark <= 0) {
-      this.spark = 0.07 + Math.random() * 0.08;
-      const o = this.origin;
-      this.game.fx.burst(o.x + (Math.random() - 0.5) * 0.5, 1.1, o.z + (Math.random() - 0.5) * 0.5, FIRE_COLORS, 1, 0.8, 0.05, 1.1, -1.4, 1.4);
-    }
     for (const pts of [this.fireflies, this.smoke, this.petals, this.mist, this.embers, this.spray]) if (pts) pts.material.uniforms.uTime.value = t;
     for (const m of this.waterMats || []) m.uniforms.uTime.value = t;
     if (this.wind) this.wind.uWind.value = t;
     for (const tr of this.trees || []) {
       tr.g.rotation.z = Math.sin(t * 0.7 + tr.phase) * 0.013 * tr.amp;
       tr.g.rotation.x = Math.sin(t * 0.52 + tr.phase * 1.7) * 0.01 * tr.amp;
-    }
-    if (this.tongues) {
-      for (let i = 0; i < this.tongueN; i++) {
-        const ph = this.tonguePhase[i];
-        const life = (t * (0.9 + ph * 0.7) + ph * 9) % 1;
-        const size = (1 - life) * (0.09 + ph * 0.1);
-        const swirl = (1 - life * 0.7) * 0.3;
-        TONGUE_M.makeScale(size, size * 1.5, size);
-        TONGUE_M.setPosition(Math.sin(ph * 40 + t * 2.2) * swirl, 0.5 + life * (1.2 + ph * 0.9), Math.cos(ph * 31 + t * 1.8) * swirl);
-        this.tongues.setMatrixAt(i, TONGUE_M);
-        this.tongues.setColorAt(i, TONGUE_C.setHex(life < 0.2 ? 0xffe08a : life < 0.55 ? 0xffa826 : 0xff5a14));
-      }
-      this.tongues.instanceMatrix.needsUpdate = true;
-      this.tongues.instanceColor.needsUpdate = true;
     }
     this.gate?.tick(t);
     for (const b of this.braziers || []) {

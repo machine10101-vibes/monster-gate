@@ -1,0 +1,334 @@
+import { VoxelModel } from '../engine/voxel.js';
+import { relicById } from '../data/instanceRelics.js';
+
+// Enamel, light-catching ridge, eye stone, horn or feather.
+const colors = {
+  darksycle: [0x34205a, 0x9475d5, 0xff57ee, 0xcbafff],
+  budge: [0x34744b, 0x9ac655, 0xffad24, 0xffe7ac],
+  sobekar: [0x226963, 0x65c3a3, 0xff812d, 0xe6583c],
+  piratecove: [0xe0c59a, 0xfff4cb, 0xff4343, 0x31263a],
+  sunlesscourt: [0x604881, 0xb897ef, 0xe257ff, 0xe5e0fc],
+  volcano: [0x362732, 0xa03d2e, 0xff6518, 0xffbc43],
+  ice: [0x5982ab, 0xc5efff, 0x27eaff, 0xfafcff],
+  tide: [0x124f82, 0x48cbcb, 0x5bffea, 0xe2fffd],
+  varkarn: [0x893829, 0xe59636, 0xff481d, 0xffd570],
+  morrow: [0xb9ab88, 0xf6ecc2, 0x4dffc0, 0xa17957],
+  velthra: [0x235844, 0xaac644, 0xff4761, 0xd52c51],
+  bellwarden: [0x9c522f, 0xf2ba5e, 0x2fffee, 0xf85036],
+  skyrend: [0x284885, 0x88caff, 0x36dbff, 0xffca4e],
+  quagmaw: [0x435527, 0x93b542, 0xd5ff34, 0x68c995],
+  grimthresh: [0xaf4319, 0xff922d, 0xffd337, 0xd59147],
+  sewers: [0x362259, 0x9377be, 0xd15fff, 0x6f65ed],
+  mine: [0x924326, 0xfba768, 0x34fce1, 0xf9e5b5],
+  deeps: [0x4a3885, 0xab82f7, 0xf073ff, 0x77e6ff],
+  blackrock: [0x434051, 0x9a9bb7, 0xff5622, 0xc05226],
+  titanfold: [0x975338, 0xe3a361, 0xffbc24, 0xffebbb],
+  emberdeep: [0x402b34, 0xa7462c, 0xff5011, 0xffb423],
+};
+const metals = { warrior: 0xd99148, ranger: 0xb9c38f, mage: 0xbfc9fe, paladin: 0xffcb63, rogue: 0x9691a2 };
+const dark = 0x171327, bone = 0xffebbe, gold = 0xf1af48;
+const shade = (c, k) => {
+  const ch = n => Math.min(255, ((c >> n) & 255) * k) | 0;
+  return ch(16) << 16 | ch(8) << 8 | ch(0);
+};
+const sides = [-1, 1];
+
+// Sculpt facing +Z, then orient the finished solid about the hand, neck or back.
+export function buildRelicModel(id, worn = false) {
+  const g = relicById(id);
+  if (!g) return null;
+  const key = g.instance;
+  const [body, ridge, eye, horn] = colors[key];
+  const metal = metals[g.cls];
+  const type = g.wtype || g.slot;
+  const vox = new Map();
+  let reverse = false;
+  let X = 0, Y = 0, Z = 0, scale = 1;
+  function dot(x,y,z,c,lit = false) {
+    x = Math.round(x); y = Math.round(y); z = Math.round(z);
+    vox.set((x+200)*160000+(y+200)*400+z+200, [x,y,z,c,lit]);
+  }
+  function oval(x,y,z,a,b,d,c,lit = false, cut = false) {
+    x=X+x*scale; y=Y+y*scale; z=Z+(reverse?-z:z)*scale;
+    a=Math.max(.78,a*scale); b=Math.max(.78,b*scale); d=Math.max(.78,d*scale);
+    for(let i=Math.ceil(-a+x);i<=a+x;i++) for(let j=Math.ceil(-b+y);j<=b+y;j++) {
+      const u=(i-x)/a, v=(j-y)/b;
+      const w=cut ? 1-Math.abs(u)-Math.abs(v) : Math.sqrt(1-u*u-v*v);
+      if(!(w>=0)) continue;
+      const tone=cut ? (u<0?1.15:.79)+(v>0?.22:-.09) : .83+.15*w+.19*v-.12*u;
+      const col=shade(c,tone);
+      for(let k=Math.round(z-w*d);k<=Math.round(z+w*d);k++) dot(i,j,k,col,lit);
+    }
+  }
+  function line(c,...p) {
+    for(let i=1;i<p.length;i++) {
+      const a=p[i-1], b=p[i];
+      const n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2])*scale*1.15)||1;
+      for(let j=0;j<=n;j++) {
+        const t=j/n, r=a[3]+(b[3]-a[3])*t;
+        oval(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t,r,r,r,c);
+      }
+    }
+  }
+  function hoop(x,y,z,a,b,r,c,plane='xy') {
+    const n=Math.ceil(6.4*Math.max(a,b)*scale);
+    for(let j=0;j<n;j++) {
+      const u=j*2*Math.PI/n, h=a*Math.cos(u), v=b*Math.sin(u);
+      oval(x+h,y+(plane==='xy'?v:0),z+(plane==='xy'?0:v),r,r,r,shade(c,1+.21*Math.sin(u*3)));
+    }
+  }
+  function jewel(x,y,z,a,b,c=eye) {
+    oval(x,y,z,a+1.4,b+1.5,2,metal,false,true);
+    oval(x,y,z+1,a,b,3,c,true,true);
+    oval(x-a*.24,y+b*.32,z+3,.8,1,.8,0xfffbe5,true);
+  }
+  function face(x,y,z,s) {
+    X=x;Y=y;Z=z;scale=s;
+    const is=(...keys)=>keys.includes(key);
+    const skull=is('morrow','piratecove');
+    const long=is('darksycle','budge','volcano','tide','sobekar','quagmaw','morrow','skyrend');
+    const shell=is('mine','deeps','varkarn');
+    const mask=is('bellwarden','sewers');
+    oval(0,0,0,14,14,6,dark);
+    oval(0,1,2,13,13,6,body);
+    for(const h of sides) {
+      const L=(c,...pts)=>line(c,...pts.map(([u,...p])=>[u*h,...p]));
+      const O=(u,...p)=>oval(u*h,...p);
+      if(is('darksycle','budge','volcano','tide')) {
+        const n=is('budge')?15:is('tide')?22:25;
+        L(is('volcano')?dark:horn,[8,8,2,4],[15,14,2,3],[17,n-4,3,2],[is('darksycle')?12:20,n,4,.6]);
+        for(let i=0;i<3;i++) {
+          L(i===1?ridge:body,[10,6-i*5,2,3],[is('tide')?23:18,12-i*7,0,.5]);
+          O(9,9-i*4,6,2,2,1,is('volcano')?eye:ridge);
+        }
+        if(is('budge')) L(bone,[9,9,8,1],[4,-2,10,.5]);
+        if(is('tide')) O(0,10,8,4,4,3,horn);
+        if(is('volcano')) L(eye,[13,12,5,1],[16,18,5,.6]);
+      }
+      if(is('sobekar','skyrend','emberdeep','ice')) {
+        for(let i=0;i<5;i++){
+          const tip=[3+i*4,24-i*3+(i%2)*3,0,.6];
+          L(is('sobekar')?horn:i%2?body:ridge,[i*2,8-i*2,0,4],tip);
+          L(is('emberdeep')?eye:is('sobekar')?bone:ridge,[i*2,8-i*2,4,1],tip);
+        }
+      }
+      if(is('morrow')) {
+        L(horn,[8,8,1,3],[16,13,0,2],[21,24,1,.6]);
+        L(bone,[14,12,1,2],[12,24,0,.6]);
+        L(horn,[18,17,1,1.5],[25,19,0,.5]);
+      }
+      if(is('quagmaw')) {
+        L(body,[6,-9,-1,4],[18,-4,0,4],[20,11,0,3]);
+        O(19,11,1,6,7,5,ridge);O(18,11,6,2,1,1,eye,true);
+        O(19,7,5,4,3,3,body);L(bone,[21,6,7,1],[21,2,7,.3]);
+      }
+      if(shell) {
+        for(let i=0;i<3;i++) L(ridge,[7,5-i*5,0,2],[16,9-i*5,0,1.6],[20,6-i*6,1,.5]);
+        L(horn,[9,-3,4,3],[14,-11,5,2.5],[7,-18,7,.5]);
+        O(6,8,5,5,9,3,ridge); O(6,9,7,4,7,2,body);
+        if(is('deeps')) jewel(8*h,15,6,3,9);
+        if(is('varkarn')) L(gold,[7,10,3,3],[12,17,4,2],[7,22,5,.6]);
+      }
+      if(is('velthra','bellwarden')) {
+        L(horn,[9,-7,0,2],[18,-1,0,3],[21,9,2,4],[16,18,4,.5]);
+        L(horn,[20,7,2,3],[15,11,4,.6]);
+        if(is('velthra')) for(let j=0;j<3;j++) O(j*4,15-j*j,4,4,6,3,j%2?horn:eye);
+      }
+      if(is('sunlesscourt','blackrock','ice','titanfold')) {
+        const hair=is('blackrock')?horn:is('ice','sunlesscourt')?bone:body;
+        for(let i=0;i<4;i++) L(hair,[10-i*2,is('blackrock')?-6:8,3,3],[15-i*3,-8,4,2.5],[13-i*3,-13-i*2,4,.5]);
+        if(is('sunlesscourt')) L(ridge,[10,2,3,3],[23,12,2,.5]);
+        if(is('ice','titanfold')) L(bone,[5,-10,8,2],[11,-7,10,2],[11,0,11,.6]);
+        if(!is('titanfold')) {
+          L(metal,[0,8,8,2],[12,11,6,2],[13,18,5,.5]);
+          L(metal,[0,8,8,3],[0,21,5,.6]); jewel(0,12,9,3,5);
+        }
+      }
+      if(is('grimthresh','piratecove')) {
+        const hat=is('piratecove')?horn:0x54332d;
+        L(hat,[0,11,3,6],[12,10,3,5],[20,is('piratecove')?17:9,3,1]);
+        L(gold,[0,7,9,1],[12,7,8,1],[20,is('piratecove')?17:9,4,.7]);
+        if(is('grimthresh')) L(horn,[9,3,0,2],[19,-5,0,.6]);
+      }
+      if(is('sewers')) L(ridge,[0,14,5,2],[11,6,6,2],[17,-15,5,.5]);
+      if(!mask && !is('titanfold')) {
+        O(5,0,8,4,3,2,dark);
+        if(!is('piratecove')||h===1) O(5,0,10,2,1.3,1,eye,true);
+        L(skull?ridge:metal,[2,2,9,1.3],[10,5,8,1.8],[14,8,7,.5]);
+      }
+      if(long && !is('skyrend','morrow')) L(bone,[5,-9,12,1.6],[6,-16,13,.45]);
+    }
+    if(long) {
+      const beak=is('skyrend');
+      oval(0,-7,9,beak?4:7,is('sobekar','morrow')?10:6,5,beak?horn:body);
+      if(beak) line(horn,[0,-7,12,3],[0,-15,14,.5]);
+      else for(const h of sides) oval(3*h,-9,14,1.3,1.7,1,dark);
+    } else if(is('titanfold')) {
+      oval(0,3,8,10,7,3,bone);oval(0,3,11,5,5,2,eye,true);oval(0,3,13,2,4,1,dark);
+    } else if(is('bellwarden')) {
+      for(let i=-8;i<10;i++) oval(0,i,6,10-i*.4,1,5,i%6===0?ridge:body);
+      oval(0,-9,6,16,2,7,ridge);oval(0,-13,6,3,3,3,eye,true);
+      hoop(0,12,2,4,5,2,gold);
+    } else if(is('sewers')) {
+      oval(0,0,7,10,12,3,0x100b1c);
+      for(const h of sides) oval(4*h,1,10,2,1,1,eye,true);
+    } else if(is('grimthresh','piratecove')) {
+      if(is('grimthresh')) line(0x4c302b,[0,13,2,7],[3,21,1,4],[11,22,1,.5]);
+      else jewel(0,13,8,3,4);
+      for(let i=-3;i<=3;i++) oval(i*2,-7+i*i*.25,8,1,i%2?2:1,1,skull?bone:eye,!skull);
+    } else if(is('emberdeep')) {
+      for(const h of sides) line(eye,[0,-10,7,1],[h*5,-5,8,1],[h*9,-7,7,.6]);
+      jewel(0,9,7,3,7);
+    } else if(shell||is('velthra')) jewel(0,7,9,3,6);
+    else oval(0,-4,8,2,3,2,ridge);
+    X=Y=Z=0;scale=1;
+  }
+
+  const seed=Object.keys(colors).indexOf(key);
+  const style=['warrior','ranger','mage','paladin','rogue'].indexOf(g.cls);
+  // The class settings are spikes, flights, prisms, sun rays and hooks.
+  function setting(y,z,wide) {
+    for(const h of sides) {
+      const x=wide*h;
+      if(style===0) {
+        for(let j=0;j<3;j++) line(metal,[x,y+j*4,z,2.3],[x+h*(5+j*2),y+j*7,z,.6]);
+      } else if(style===1) {
+        for(let j=0;j<4;j++) line(j%2?metal:ridge,[x,y+j*3,z,2],[x+h*(11-j),y+3+j*5,z+1,.5]);
+      } else if(style===2) {
+        line(metal,[x,y+7,z,1.5],[x+h*3,y-5,z,1]);
+        jewel(x+3*h,y-7,z,2.5,6);
+      } else if(style===3) {
+        for(let j=-3;j<=3;j++) line(j%2?metal:bone,[x,y+3*j,z,1.5],[x+h*(j%2?5:10),y+5*j,z,.5]);
+      } else {
+        line(metal,[x,y-6,z,2],[x+h*7,y+4,z,2.3],[x+h*5,y+13,z,1],[x+h*2,y+16,z,.5]);
+      }
+    }
+  }
+  let size=.01, origin=0, bowString;
+  if(type==='neck') {
+    size=.0056;
+    const n=worn?26:44;
+    for(let j=0;j<n;j++) {
+      const a=j*2*Math.PI/n;
+      hoop(23*Math.sin(a),worn?23+6*(1-Math.cos(a)):48-28*Math.cos(a),
+        worn?-20*(1-Math.cos(a)):0,j%2?2:3.5,j%2?3.5:2,1.15,j%2?metal:shade(metal,.72));
+    }
+    hoop(0,18,0,4,5,1.7,metal);hoop(0,0,0,17,17,2,metal);
+    for(let j=0;j<16;j++) oval(17*Math.cos(j*Math.PI/8),17*Math.sin(j*Math.PI/8),2,1,1,1,j%2?bone:ridge);
+    jewel(0,-20,0,4,7);
+    setting(0,0,16);
+    face(0,0,3,.88);
+  } else if(type==='ring') {
+    for(const y of [-4,0,4]) hoop(0,y,0,20,20,y?2.1:3,y?metal:body,'xz');
+    for(const h of sides) {
+      line(metal,[19*h,0,6,3],[15*h,0,17,5],[8*h,0,20,4]);
+      jewel(h*14,0,20,3,5);
+    }
+    setting(-2,16,13);
+    face(0,1,21,.7);
+  } else if(type==='cape') {
+    size=.012;
+    reverse=true;
+    for(let i=0;i<96;i++) {
+      const w=18+Math.min(i,65)*.21;
+      for(let j=-Math.floor(w);j<=w;j++) {
+        const a=j/w;
+        const bottom=84-([12*Math.abs(a),10*Math.cos(6*a),12*(1-Math.abs(a)),10*Math.abs(Math.sin(5*a)),8*Math.cos(a*10)][style]);
+        if(i>bottom) continue;
+        const fold=Math.sin(14*a+i*.02);
+        const depth=-6-i*.21+fold*3;
+        const seam=Math.abs(j)>w-2 || i>bottom-2;
+        const color=seam?metal:Math.abs(j)>w-5||i>bottom-5?ridge:shade(body,.66+.25*fold);
+        for(let z=0;z<3;z++) dot(j,-i,depth+z,color);
+      }
+    }
+    for(const h of sides) {
+      for(let j=0;j<10;j++) oval(h*j*2,-3-j*.55,-7,4,5,5,j%2?ridge:metal);
+      line(metal,[0,-62,-22,1],[h*21,-36,-19,1],[0,-12,-14,1]);
+      jewel(h*18,-9,-12,3,6);
+    }
+    setting(-38,-19,14);
+    face(0,-36,-19,1.04);
+    jewel(0,-62,-23,4,8);
+  } else if(type==='helm') {
+    size=.0096;origin=-20;
+    // Open lower face, continuous crown, cheek plates and a raised brow.
+    for(let y=-17;y<=24;y++) {
+      const r=24*Math.sqrt(1-(Math.max(0,y-4)/21)**2);
+      for(let j=0;j<170;j++) {
+        const a=j*Math.PI/85, v=Math.cos(a), u=Math.sin(a);
+        if(y<5 && v>.62 && Math.abs(u)<.7) continue;
+        const k=1+.17*Math.cos(10*a);
+        for(let d=0;d<3;d++) dot((r-d)*u,y,(r-d)*v,y===-17||y===5||y===6?metal:shade(body,k));
+      }
+    }
+    for(const h of sides) {
+      line(metal,[0,5,25,1],[17*h,8,18,2],[19*h,-14,17,2]);
+      for(let i=0;i<3;i++) line(i===1?metal:ridge,[h*20,5-i*6,9,4],[h*(30-i*2),17-i*9,-5,.6]);
+      jewel(20*h,-4,16,3,6);
+    }
+    setting(6,15,19);
+    face(0,14,20,.73);
+  } else {
+    const bow=type==='longbow', staff=type==='staff', hammer=type==='hammer', knife=type==='dagger';
+    size=bow?.011:knife?.009:staff?.012:.0115;
+    const bottom=bow?-12:staff?-43:-16;
+    line(0x583129,[0,bottom,0,3],[0,14,0,3]);
+    for(let y=bottom;y<=12;y+=3) hoop(0,y,0,3,3,.8,y%2?body:ridge,'xz');
+    for(const y of [bottom,13]) oval(0,y,0,5,2,5,metal);
+    if(bow) {
+      const sweep=20+seed%4*3;
+      for(const h of sides) {
+        const L=(c,...p)=>line(c,...p.map(([a,b,r])=>[a,h*b,0,r]));
+        L(metal,[0,11,4],[5,28,4],[-2,46,3],[-sweep,63,2],[-sweep+2,71,.7]);
+        L(body,[0,13,3],[7,28,3],[0,46,2],[-sweep,63,1]);
+        for(let j=0;j<3;j++) L(j%2?horn:ridge,[3,26+j*6,3],[18-j*3,38+j*6,.5]);
+        jewel(-4,46*h,3,2,4);
+      }
+      face(6,25,4,.6);jewel(5,-26,5,5,10);
+      bowString={ top:[0,63*size,-sweep*size], bottom:[0,-63*size,-sweep*size], color:bone };
+    } else if(staff) {
+      line(body,[0,-42,0,3],[0,63,0,3.5]);
+      for(let j=0;j<9;j++) hoop(0,17+5*j,0,3.5,3.5,1,j%3?ridge:metal,'xz');
+      for(const h of sides) line(metal,[0,50,0,3],[h*18,68,0,2],[h*(11+seed%5),90,0,.5]);
+      hoop(0,70,0,15,17,2,ridge);face(0,69,3,.89);
+      jewel(0,94,0,4,8);jewel(0,-44,2,3,6);
+    } else if(hammer) {
+      line(body,[0,12,0,3],[0,51,0,4]);
+      for(let i=16;i<45;i+=5) hoop(0,i,0,4,4,1,metal,'xz');
+      for(let x=-24;x<=24;x++) {
+        const w=Math.abs(x), a=10+Math.floor(w/6)+seed%4;
+        for(let y=-a;y<=a;y++) for(let z=-8;z<=8;z++) {
+          if(Math.abs(y)+Math.abs(z)>a+5) continue;
+          dot(x,52+y,z,w>21||w===16||Math.abs(y)===a?metal:w>16?ridge:body);
+        }
+      }
+      face(0,52,9,.87);
+    } else {
+      const len=knife?46:73;
+      for(let j=0;j<len;j++) {
+        const t=j/len, mid=Math.sin(t*3.14)*(seed%5-2)*2;
+        const w=(knife?7:8)*(1-Math.pow(t,3))+(seed%3===0?Math.sin(t*18)*1.6:0);
+        for(let x=-Math.ceil(w);x<=w;x++) {
+          const a=Math.abs(x)/w, d=Math.round(2.6*(1-a));
+          for(let z=-d;z<=d;z++) dot(x+mid,14+j,z,a>.83?bone:a>.54?metal:x===0?eye:x<0?ridge:body,x===0);
+        }
+      }
+      for(const h of sides) line(metal,[0,14,0,3],[h*13,14,0,2],[h*19,20+(seed%4)*2,0,.6]);
+      face(0,15,3,knife?.53:.66);
+    }
+    if(!bow&&!staff) jewel(0,-17,2,3,5);
+  }
+  const points=Array.from(vox.values());
+  const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+  for(const p of points) {
+    const [x,y,z]=p;
+    if(type==='longbow') {p[0]=-z;p[2]=x;}
+    else if(g.wtype) {p[1]=-z;p[2]=y;}
+    else if(type==='cape') p[2]=Math.min(z,-1);
+    for(let i=0;i<3;i++) {lo[i]=Math.min(lo[i],p[i]);hi[i]=Math.max(hi[i],p[i]);}
+  }
+  const M=new VoxelModel(...hi.map((n,i)=>n-lo[i]+3));
+  for(const [x,y,z,c,lit] of points) M.set(x-lo[0]+1,y-lo[1]+1,z-lo[2]+1,c,lit);
+  return {M, ox:1.5-lo[0], oy:1.5-lo[1]+origin, oz:1.5-lo[2], size, greedy:true, bowString};
+}

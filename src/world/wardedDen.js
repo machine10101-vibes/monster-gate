@@ -1,137 +1,199 @@
-import * as THREE from 'three';
 import { coveWardStep } from '../data/pirateCove.js';
-import { hash3 } from '../engine/voxel.js';
+import { noise, vnoise } from '../data/denPlans.js';
+import { buildTerrainMeshes } from './terrain.js';
+import { archLine, stepAside } from './denSight.js';
+import { worldSeconds } from './worldClock.js';
+import {
+  DEN_LAND, fireField, haloField, lampField, moodBlend, moteField, paintStone, propYard, reachOf, shelvesAt, skinGeometry, skinMesh,
+  spacing, wallSpots, wayDist,
+} from './denCraft.js';
 
-/** Flat-faced stone: a boulder, and a five-sided spike for stalagmites, crystals and tusks. */
-const facet = (g) => {
-  const out = g.index ? g.toNonIndexed() : g;
-  out.computeVertexNormals();
-  return out;
-};
-export const ROCK_GEO = facet(new THREE.DodecahedronGeometry(0.7, 0));
-export const SPIKE_GEO = facet(new THREE.ConeGeometry(0.7, 1, 5));
-/** A tongue of flame standing on y = 0, one unit tall: swollen low down and drawn to a point. */
-export const FLAME_GEO = (() => {
-  const pts = [];
-  for (let i = 0; i <= 9; i++) {
-    const t = i / 9;
-    pts.push(new THREE.Vector2(Math.max(0.001, Math.sin(Math.min(1, t * 1.9) * Math.PI * 0.5) * (1 - t) ** 0.8 * 0.92), t));
-  }
-  return facet(new THREE.LatheGeometry(pts, 6));
-})();
+/** The rock is cut in shelves this high: more than the metre under which the land's mesh rounds a step into a ramp. */
+const SHELF = 1.25;
+/** How far the lowest rock stands over the floor beside it. */
+const LIP = 2.6;
 
 /**
  * A Casindora den of three warded halls and a boss's hall (the layout of the Blackrock Delve): the Titan's Fold
- * (src/world/titanFold.js) and the Emberdeep (src/world/emberdeep.js). The ground, the water and lava and the way
- * in and out are built by src/world/casindoraDens.js; this adds what such a den has of its own:
+ * (src/world/titanFold.js) and the Emberdeep (src/world/emberdeep.js). The floor plan, the water and lava and the way
+ * in and out are src/world/casindoraDens.js's; this raises the rest, the first time a hunter goes in:
  *
- *   the halls   dressed by the den's own `dressHall`
+ *   the rock    cut in shelves, low on the camera's side of a floor and climbing beyond it
+ *   the halls   dressed by the den's own `dress`, their lamps laid into the stone, a skin of markings over it all
  *   the wards   something across the way out of each hall, shut while any of that hall's defenders stands
- *   the seat    what stands at the head of the last hall, raised the first time a hunter goes in
+ *
+ * All of it comes from fixed seeds, and what moves runs on World 1's clock: it is the same on every screen.
  *
  * `cfg`:
  *   def, kit            the den (CAS_DENS) and its denKit (src/data/areaBoss.js)
- *   tile, stuff         the den's stone, and its materials (made once, when the den is first dressed)
- *   dressHall(room, h)  h is what casindoraDens hands a den that dresses itself, plus S (the materials), `at`,
- *                       `claim` (a free spot that is not in a doorway) and `facing`
- *   tunnel(seg, t, S)   what lines the tunnels
- *   buildSeat(den, t, S)
- *   buildWard(group, w, y, S) -> { eye?, set(shut 0..1, dt) }
- *   seat                { x, z, hw, hd }, local cells: nothing else is put there
+ *   mood, moodBoss      the light in the halls and in the last one
+ *   dress(h)            sets everything out; `h` is made in `raise` below
+ *   walls(h, spot)      what stands out of the rock at one wall cell beside the floor
+ *   paint(cell)         -> { tile, rgb, gain }: the stone of one cell, rgb in linear light
+ *   skin                { body, uniforms }: what the den draws over its stone (see skinMesh)
+ *   ward(h, w, y)       -> { eye?, arch?, top?, set(shut 0..1, seconds) }: what shuts one way, `w.mouth` metres down it
+ *                       from its hall; `arch`, `top` metres high, hides when it is in the camera's way
+ *   seat                { x, z, hw, hd }, local cells: the shared decor keeps off it
  *   words               { opens, again(name), held(name, left) }
  *   color, dust, light  the ward's light, the dust as it opens, the lamp by each ward
  */
 export function buildWardedDen(world, buildCasDen, cfg) {
   const V = cfg.def;
   const K = cfg.kit;
-  let S = null;
-  let tools = null;
-  const flames = [];
-  const embers = [];
-  let fireMats = null;
-  let hot = null;
-  /**
-   * What the den's dressers draw with: `mesh` as casindoraDens gives it, except that a cone is never left a plain
-   * cone. One in a fire's colour becomes a standing fire of several tongues that flicker and throw embers; a squat
-   * one becomes a boulder; a tall one a faceted spike.
-   */
-  const upgrade = (t) => {
-    if (t.upgraded) return t;
-    fireMats ||= new Set([S.fire, S.fireHi, S.fireDeep, S.white].filter(Boolean));
-    hot ||= { deep: S.fireDeep || new THREE.MeshBasicMaterial({ color: cfg.fireDeep ?? 0xd8380a, toneMapped: false }), mid: S.fire, hi: S.fireHi, white: S.white || new THREE.MeshBasicMaterial({ color: 0xfff4c8, toneMapped: false }) };
-    const plain = t.mesh;
-    const tongue = (mat, x, y, z, r, tall, k) => {
-      const m = plain(FLAME_GEO, mat, x, y, z, r, tall, r, k * 1.3);
-      flames.push({ m, tall, r, ph: hash3(Math.round(x * 3), Math.round(z * 3), k, 71) * 6.28, sp: 5 + hash3(k, Math.round(x), Math.round(z), 72) * 5 });
-      return m;
-    };
-    /** A fire standing on (x, y, z): `r` across at its foot and `tall` high. */
-    const flame = (x, y, z, r, tall, core = false) => {
-      if (core) return tongue(hot.white, x, y, z, r, tall, 5);
-      tongue(hot.deep, x, y, z, r * 1.25, tall * 0.8, 0);
-      const m = tongue(hot.mid, x, y, z, r, tall, 1);
-      tongue(hot.hi, x, y + tall * 0.04, z, r * 0.6, tall * 0.7, 2);
-      for (let k = 0; k < 3; k++) {
-        const a = k * 2.1 + x;
-        tongue(k % 2 ? hot.mid : hot.deep, x + Math.cos(a) * r * 0.7, y, z + Math.sin(a) * r * 0.7, r * 0.5, tall * (0.42 + k * 0.1), 3 + k);
-      }
-      if (r > 0.5) for (let k = 0; k < Math.min(10, Math.ceil(r * 5)); k++) embers.push({ x, y: y + tall * 0.4, z, r, tall, ph: hash3(k, Math.round(x * 2), Math.round(z * 2), 73) });
-      return m;
-    };
-    const mesh = (geo, mat, x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0) => {
-      if (geo !== t.geo.cone) return plain(geo, mat, x, y, z, sx, sy, sz, ry, rx, rz);
-      const w = Math.max(sx, sz);
-      if (fireMats.has(mat)) return flame(x, y - sy / 2, z, w * 0.62, sy * 1.15, mat === S.fireHi || mat === S.white);
-      if (sy <= w * 0.9) {
-        const q = hash3(Math.round(x * 5), Math.round(y * 5), Math.round(z * 5), 74);
-        return plain(ROCK_GEO, mat, x, y - sy * 0.12, z, sx * 0.96, sy * 0.86, sz * 0.96, ry + q * 6, rx + (q - 0.5) * 0.7, rz + (hash3(Math.round(x * 7), 1, Math.round(z * 7), 75) - 0.5) * 0.7);
-      }
-      return plain(SPIKE_GEO, mat, x, y, z, sx, sy, sz, ry, rx, rz);
-    };
-    return { ...t, mesh, flame, plain, upgraded: true, geo: { ...t.geo, rock: ROCK_GEO, spike: SPIKE_GEO, flame: FLAME_GEO } };
+  const { w: W, d: D, ox: OX, oz: OZ } = V;
+  const time = { value: 0 };
+  const roomOf = Object.fromEntries(V.rooms.map((r) => [r.id, r]));
+  const boss = roomOf[V.posts[V.posts.length - 1][1]];
+  const behind = V.rooms[V.rooms.length - 1];
+  /** The lines hunters walk: down every tunnel, from the middle of one room to the middle of the next. */
+  const ways = V.tunnels.map(([a, b]) => [[roomOf[a].x, roomOf[a].z], [roomOf[b].x, roomOf[b].z]]);
+  const way = (x, z) => ways.reduce((d, line) => Math.min(d, wayDist(line, x, z)), Infinity);
+  let sights = [];
+  let wards = [];
+  let yard = null;
+
+  /** Round the last hall and the water behind it the rock climbs to the roof; elsewhere it keeps low on the camera's side. */
+  const rise = ({ x, z, base, cavern }) => {
+    const out = Math.min(Math.hypot(x + 0.5 - boss.x, z + 0.5 - boss.z) - boss.r, Math.hypot(x + 0.5 - behind.x, z + 0.5 - behind.z) - behind.r);
+    let up;
+    if (out < 14 && z < boss.z + 8) {
+      const back = Math.max(0, Math.min(1, (boss.z + 8 - z) / 26));
+      up = Math.max(0, Math.round(1.6 + back * (out < 2 ? 3 : out < 4.4 ? 5.4 : 8) + vnoise(x * 0.24, z * 0.24, 61) * 2.2) + (noise(x, z, 62) > 0.88 ? 1 : 0));
+    } else up = shelvesAt(cavern, x, z, { seed: 61 });
+    return base + LIP + SHELF * up;
   };
-  const den = buildCasDen(world, V, {
-    hewn: cfg.hewn !== false,
-    tile: cfg.tile,
-    room(room, t) {
-      S ||= cfg.stuff();
-      t = upgrade(t);
-      tools ||= t;
-      const inHall = (lx, lz) => den.roomAt(V.ox + lx, V.oz + lz) === room.name;
-      // The halls on the den's long axis are walked through from south to north: nothing stands in a doorway.
-      const onAxis = Math.abs(room.x - V.spawn.x) < 1;
-      const claim = (lx, lz, r, collide = r * 0.8) => {
-        if (!inHall(lx, lz) || !t.free(lx, lz, r)) return false;
-        if (onAxis && Math.abs(lx - room.x) < 3.6 + r && Math.abs(lz - room.z) > room.r * 0.55) return false;
-        t.taken.push({ x: lx, z: lz, r });
-        if (collide > 0) world.circle(t.OX + lx, t.OZ + lz, collide);
+
+  const den = buildCasDen(world, V, { rise, build: raise });
+
+  function raise({ group, lights, sample, P, H, near }) {
+    const isOpen = (x, z) => x >= 0 && z >= 0 && x < W && z < D && P.open[z * W + x] === 1;
+    yard = propYard(world, group, { ox: OX, oz: OZ, name: V.kind });
+    const lamps = [];
+    const fires = [];
+    const halos = [];
+    const motes = [];
+    const floorAt = (lx, lz) => sample(OX + lx, OZ + lz);
+    // Kept clear: the way in and out, the wards, and where every defender stands.
+    const taken = [[V.gate.x, V.gate.z, 4], [V.spawn.x, V.spawn.z, 2.4], ...K.gates.map((g) => [g.x - OX, g.z - OZ, g.half + 0.6])];
+    for (const p of den.posts) taken.push([p.x - OX, p.z - OZ, 1.7]);
+    const h = {
+      world, group, time, room: roomOf, OX, OZ, sample: floorAt, sights,
+      put: yard.put,
+      one: yard.one,
+      model: yard.model,
+      /** A thing `r` across at (lx, lz), if nothing else is there, on the floor and out of the way: true, and nobody walks through it. */
+      claim(lx, lz, r, { solid = r, gap = 2 } = {}) {
+        for (let k = 0; k < 8; k++) if (!isOpen(Math.floor(lx + Math.cos(k * 0.785) * r * 0.7), Math.floor(lz + Math.sin(k * 0.785) * r * 0.7))) return false;
+        if (!isOpen(Math.floor(lx), Math.floor(lz)) || way(lx, lz) < r + gap || taken.some(([tx, tz, tr]) => Math.hypot(tx - lx, tz - lz) < tr + r)) return false;
+        taken.push([lx, lz, r]);
+        if (solid > 0) world.circle(OX + lx, OZ + lz, solid);
         return true;
-      };
-      cfg.dressHall(room, {
-        ...t,
-        S,
-        room,
-        inHall,
-        claim,
-        at: (lx, lz) => [t.OX + lx, t.sample(t.OX + lx, t.OZ + lz), t.OZ + lz],
-        facing: (lx, lz) => Math.atan2(room.x - lx, room.z - lz),
+      },
+      /** Takes a place that is decided already. */
+      hold(lx, lz, r, solid = 0) {
+        taken.push([lx, lz, r]);
+        if (solid > 0) world.circle(OX + lx, OZ + lz, solid);
+      },
+      solid: (lx, lz, r) => world.circle(OX + lx, OZ + lz, r),
+      /** Stands something `r` across `inset` metres in from a room's wall, at `turn` or as near it as there is room. */
+      stand(room, turn, inset, r, fn, more) {
+        for (const nudge of [0, 0.08, -0.08, 0.16, -0.16, 0.25, -0.25, 0.36, -0.36]) {
+          const c = Math.cos(turn + nudge);
+          const s = Math.sin(turn + nudge);
+          let far = 2;
+          while (far < room.r + 5 && isOpen(Math.floor(room.x + c * far), Math.floor(room.z + s * far))) far += 0.25;
+          const lx = room.x + c * (far - inset);
+          const lz = room.z + s * (far - inset);
+          if (!h.claim(lx, lz, r, more)) continue;
+          fn(lx, floorAt(lx, lz), lz, Math.atan2(room.x - lx, room.z - lz));
+          return true;
+        }
+        return false;
+      },
+      /** A lamp: seen as a light when it is one of the nearest, and always laid into the stone round it. */
+      lamp(lx, up, lz, color, r = 8, k = 1) {
+        lights.push({ x: OX + lx, y: floorAt(lx, lz) + up, z: OZ + lz, color });
+        lamps.push({ x: lx, z: lz, r, k, color });
+      },
+      /** Light laid into the stone alone: what all the fires of a room come to in the middle of it. */
+      shed: (lx, lz, color, r, k) => lamps.push({ x: lx, z: lz, r, k, color }),
+      /** A standing flame `w` wide and `tall` high on (lx, y, lz), its sparks and the light round it. */
+      fire(lx, y, lz, w, tall, { r = 7 + tall * 2.4, k = 1.3, sparks = Math.round(4 + w * tall * 2.4), color = 0xff8a34 } = {}) {
+        fires.push({ x: OX + lx, y, z: OZ + lz, w, h: tall });
+        halos.push({ x: OX + lx, y: y + tall * 0.4, z: OZ + lz, r: 1.2 + tall * 1.25, color, k: 0.3, flicker: 0.35 });
+        motes.push({ x: OX + lx, y: y + tall * 0.4, z: OZ + lz, r: w * 0.4, rise: 1.6 + tall * 1.7, n: sparks, color: 0xffa040, size: 0.08, speed: 0.34, sway: 0.35 });
+        if (r) h.lamp(lx, y - floorAt(lx, lz) + tall * 0.6, lz, color, r, k);
+      },
+      halo: (lx, y, lz, r, color, k = 0.3, flicker = 0) => halos.push({ x: OX + lx, y, z: OZ + lz, r, color, k, flicker }),
+      motes: (lx, y, lz, more) => motes.push({ x: OX + lx, y, z: OZ + lz, ...more }),
+      isOpen,
+      way,
+    };
+
+    /** How far before a ward the way opens out into its hall, wide enough for a post either side of its mouth. */
+    const mouthOf = (w) => {
+      const open = (d, side) => isOpen(Math.floor(w.x - OX - w.nx * d - w.nz * side * 5.8), Math.floor(w.z - OZ - w.nz * d + w.nx * side * 5.8));
+      let d = 3;
+      while (d < 11 && !(open(d, 1) && open(d, -1))) d += 0.25;
+      return d + 0.7;
+    };
+    // The wards first: the dressing keeps clear of their posts.
+    wards = K.gates.map((gate) => {
+      const w = { ...gate, mouth: mouthOf(gate) };
+      const y = sample(w.x, w.z);
+      // Its posts stand in the tunnel's walls; nobody squeezes past them.
+      for (const side of [-1, 1]) world.circle(w.x - w.nz * side * (w.half - 0.2), w.z + w.nx * side * (w.half - 0.2), 1.1);
+      h.lamp(w.x - OX - w.nx * 2.2, 4.4, w.z - OZ - w.nz * 2.2, cfg.light, 8, 0.8);
+      const built = cfg.ward(h, w, y);
+      if (built.arch) sights.push({ g: built.arch, line: archLine(built.arch, w.half, built.top) });
+      built.set(1, 0);
+      return { ...w, y, ...built, ids: K.crew(w.crew).map(K.guardId), posts: K.crew(w.crew), shut: true, left: null, t: 1 };
+    });
+    cfg.dress(h);
+    const room = spacing();
+    for (const s of wallSpots(isOpen, W, D, 63)) {
+      // On the camera's side of a floor only its back would show; and nothing grows in a gateway.
+      if (s.nz < 0 || s.z > V.gate.z - 3 || K.gates.some((g) => Math.hypot(OX + s.x - g.x, OZ + s.z - g.z) < g.half + 2)) continue;
+      cfg.walls(h, { ...s, x: s.x + 0.5, z: s.z + 0.5, h: H[s.z * W + s.x], base: near[s.z * W + s.x], v: (s.n * 997) % 1, room });
+    }
+    yard.flush();
+
+    /* the land, painted with the light of every lamp in it */
+    const shedAt = lampField(lamps, W, D);
+    const flat = new Float32Array(W * D);
+    const land = { H, zone: new Uint8Array(W * D), top: new Uint8Array(W * D), tint: new Float32Array(W * D * 3), pathMask: flat, slope: flat, forest: flat };
+    for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) {
+      const i = z * W + x;
+      const open = P.open[i] === 1;
+      const foot = open && !(isOpen(x - 1, z) && isOpen(x + 1, z) && isOpen(x, z - 1) && isOpen(x, z + 1));
+      const cell = cfg.paint({
+        x, z, open, foot, wet: P.wet[i], kind: P.room[i] ? V.rooms[P.room[i] - 1].dressed : 'way', up: H[i] - near[i],
+        way: open ? way(x + 0.5, z + 0.5) : 99, n: noise(x, z, 64), patch: vnoise(x * 0.17, z * 0.17, 65) * 0.7 + vnoise(x * 0.45, z * 0.45, 66) * 0.3,
       });
-      // The cavern's own stalagmites come after this: none in a doorway, where a ward stands.
-      if (onAxis) for (const side of [-1, 1]) t.taken.push({ x: room.x, z: room.z + side * room.r, r: 6 });
-    },
-    tunnel(seg, t) {
-      S ||= cfg.stuff();
-      cfg.tunnel?.(seg, upgrade(t), S);
-    },
-  });
+      if (P.wet[i] === 1 || P.wet[i] === 2) land.zone[i] = 4;
+      paintStone(land, i, cell.tile, cell.rgb, shedAt(x + 0.5, z + 0.5), cell.gain ?? 1);
+    }
+    group.add(buildTerrainMeshes(land, world.mats.terrain, { width: W, depth: D, ox: OX, oz: OZ, ...DEN_LAND }));
+    const memo = new Map();
+    const heat = (x, z) => {
+      const key = z * (W + 1) + x;
+      if (!memo.has(key)) {
+        const s = shedAt(x, z);
+        memo.set(key, Math.min(1.6, s[0] * 0.8 + s[1] * 0.4));
+      }
+      return memo.get(key);
+    };
+    const geo = skinGeometry({ open: P.open, reach: reachOf(P.open, W, D), H, W, D, ox: OX, oz: OZ, heat, way: (x, z) => Math.min(9, way(x, z)), deep: 6, baseOf: (i) => near[i] });
+    group.add(skinMesh(geo, cfg.skin.body, { uTime: time, ...cfg.skin.uniforms }, `${V.kind}-skin`, 84));
+    if (fires.length) group.add(fireField(fires, time, `${V.kind}-fires`));
+    if (halos.length) group.add(haloField(halos, time, `${V.kind}-halos`));
+    if (motes.length) group.add(moteField(motes, time, `${V.kind}-sparks`));
+  }
 
   const sample = den.heightAt;
-  let wards = [];
   let wardCheck = 0;
   let wardSaid = 0;
   const wardFrom = { x: den.spawn.x, z: den.spawn.z };
-  const basePrepare = den.prepare;
-  let dressed = false;
 
   /** How many of a ward's defenders still stand, by World 1's word where it runs the den, else by the den's own posts. */
   const crewStanding = (game, ward) => {
@@ -168,8 +230,7 @@ export function buildWardedDen(world, buildCasDen, cfg) {
     }
     for (const w of wards) {
       w.t += ((w.shut ? 1 : 0) - w.t) * Math.min(1, dt * 1.8);
-      w.set(w.t, dt);
-      if (w.eye) w.eye.rotation.y += dt * 1.2;
+      w.set(w.t, time.value);
     }
     if (!at) return;
     for (const w of wards) {
@@ -190,68 +251,23 @@ export function buildWardedDen(world, buildCasDen, cfg) {
     wardFrom.z = at.z;
   };
 
-  /** The wards and the seat are raised with the rest, the first time a hunter goes in. */
-  den.prepare = () => {
-    basePrepare();
-    if (dressed || !tools) return;
-    dressed = true;
-    cfg.buildSeat(den, tools, S);
-    if (embers.length && !den.embers) {
-      // Sparks rising off every fire of any size: one cloud of points for the whole den.
-      const pos = new Float32Array(embers.length * 3);
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      den.embers = new THREE.Points(g, new THREE.PointsMaterial({ color: cfg.ember ?? 0xffb04a, size: 0.14, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false }));
-      den.embers.frustumCulled = false;
-      den.group.add(den.embers);
-    }
-    wards = K.gates.map((w) => {
-      const y = sample(w.x, w.z);
-      const built = cfg.buildWard(den.group, w, y, S, { ROCK_GEO, SPIKE_GEO, FLAME_GEO });
-      // Its posts stand in the tunnel's walls; nobody squeezes past them.
-      for (const side of [-1, 1]) {
-        const reach = w.half - 0.2;
-        world.circle(w.x - w.nz * side * reach, w.z + w.nx * side * reach, 1.1);
-      }
-      den.lights.push({ x: w.x - w.nx * 2.2, y: y + 4.4, z: w.z - w.nz * 2.2, color: cfg.light });
-      built.set(1, 0);
-      return { ...w, y, ...built, ids: K.crew(w.crew).map(K.guardId), posts: K.crew(w.crew), shut: true, left: null, t: 1 };
-    });
-  };
-
   const seat = cfg.seat;
   den.nest = { x: K.ring.x, z: K.ring.z };
   Object.defineProperty(den, 'wards', { get: () => wards });
-  /** Nothing the instance's own dressing puts down may stand on the seat, in the boss's ground or in a gateway. */
+  /** Nothing the instance's own dressing puts down may stand on the seat, in the boss's ground, in a gateway or on the way. */
   den.noDecor = (x, z) => Math.hypot(x - K.ring.x, z - K.ring.z) < K.ring.r + 1
     || (Math.abs(x - (V.ox + seat.x)) < seat.hw && Math.abs(z - (V.oz + seat.z)) < seat.hd)
-    || K.gates.some((w) => Math.hypot(x - w.x, z - w.z) < w.half + 1.5);
-  let clock = 0;
+    || K.gates.some((w) => Math.hypot(x - w.x, z - w.z) < w.half + 1.5)
+    || way(x - OX, z - OZ) < 1.6;
+  /** The fires, the light and the wards. Called every frame while the den is on screen. */
   den.update = (dt, at, game) => {
-    clock += dt;
-    // Fires near the hunter flicker; the rest stand still, unseen.
-    const px = at?.x ?? game?.player?.pos?.x;
-    const pz = at?.z ?? game?.player?.pos?.z;
-    for (const f of flames) {
-      const p = f.m.position;
-      if (px !== undefined && Math.abs(p.x - px) + Math.abs(p.z - pz) > 70) continue;
-      const k = 1 + Math.sin(clock * f.sp + f.ph) * 0.16 + Math.sin(clock * f.sp * 2.3 + f.ph * 2) * 0.07;
-      f.m.scale.y = f.tall * k;
-      f.m.scale.x = f.m.scale.z = f.r * (1.06 - (k - 1) * 0.5);
-      f.m.rotation.y += dt * 1.6;
-    }
-    if (den.embers) {
-      const pos = den.embers.geometry.attributes.position;
-      for (let i = 0; i < embers.length; i++) {
-        const e = embers[i];
-        const u = (clock * (0.22 + e.ph * 0.2) + e.ph * 7) % 1;
-        const a = e.ph * 40 + u * 3;
-        pos.setXYZ(i, e.x + Math.cos(a) * e.r * (0.4 + u * 0.9), e.y + u * (e.tall * 1.3 + 2.4), e.z + Math.sin(a) * e.r * (0.4 + u * 0.9));
-      }
-      pos.needsUpdate = true;
-    }
+    time.value = worldSeconds() % 4096;
+    if (game?.sky) game.sky.denMood = at ? moodBlend(cfg.mood, cfg.moodBoss, (boss.r + 11 - Math.hypot(at.x - OX - boss.x, at.z - OZ - boss.z)) / 14) : cfg.mood;
     if (!wards.length) return;
+    if (game) yard.thin(game);
     tendWards(game, dt, at);
+    for (const { g } of sights) g.visible = true;
+    if (at && game?.camera) stepAside(sights, game.camera.position, at, 3.4);
   };
   return den;
 }

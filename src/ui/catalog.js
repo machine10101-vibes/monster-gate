@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { PATTERNS, WEAVER, WOVEN_SETS, isWovenGear, wovenOf } from '../data/weaving.js';
-import { GEAR_DROPS, CORE_SLOTS, dropsOf, GEAR, MATERIALS, MATERIAL_ORDER, MONSTERS, SETS, SLOT_LABEL, TIER_LABEL, WEAPON_LABEL, armorPieces, gearById, monsterById, setById, weapons } from '../data/catalog.js';
+import { relicSource } from '../data/instanceRelicLoot.js';
+import { ALL_GEAR_DROPS as GEAR_DROPS, CORE_SLOTS, dropsOf, GEAR, MATERIALS, MATERIAL_ORDER, MONSTERS, SETS, SLOT_LABEL, TIER_LABEL, WEAPON_LABEL, armorPieces, gearById, monsterById, setById, weapons } from '../data/catalog.js';
 import { MONSTER_BUILDERS, MONSTER_STATS } from '../entities/monsters.js';
 import { monsterHitDamage, monsterLevel } from '../data/combatStats.js';
 import { bestiaryTuning } from '../data/instances.js';
@@ -11,9 +12,11 @@ import { TALL_KINDS, buildBookModel, buildNecklaceModel, buildCapeModel, buildQu
 import { toonMaterial } from '../engine/materials.js';
 import { buildMaterialModel } from '../entities/gearModels.js';
 import { buildRingModel } from '../entities/ringModels.js';
-import { goodsVoxels } from '../world/gatherModels.js';
+import { goodsMesh, goodsVoxels } from '../world/gatherModels.js';
+import { isArrowPart } from '../world/arrowPartModels.js';
 import { animateHorse, buildHorseModel, disposeHorseModel, layReins } from '../world/horseModels.js';
 import { animatePet, buildPetModel } from '../world/petModels.js';
+import { buildElementalModel, poseElemental } from '../world/elementalModels.js';
 import { GOODS, HEADS_PER_BAR, isFishGood } from '../data/gathering.js';
 import { headIdFor } from '../data/fletching.js';
 import { craftSkillLabel, craftSkillOf, isFletchedBow } from '../data/bowyer.js';
@@ -27,6 +30,7 @@ import { gearReqs, reqText, unmetReqs } from '../data/gearReq.js';
 function dropLine(g, m) {
   const d = (GEAR_DROPS[g.monster] || []).find((x) => x.id === g.id);
   const pct = d ? `${Math.round(d.chance * 1000) / 10}%` : 'rarely';
+  if (d?.instance) return `${m.name} · ${relicSource(d)} · ${pct} per kill. It cannot be forged.`;
   return `Only ${m.name} drops this, ${pct} of kills. It cannot be forged.`;
 }
 
@@ -79,6 +83,7 @@ export function buildSubject(spec, silhouette) {
   let pitch = 0.26;
 
   let bustHead = null;
+  let slanted = false;
   // Horses and pets share their geometry with every other copy in the game: a view of one frees only its own parts.
   let release = null;
   // A mount carried as gear (the bag, the Mount slot, the storage crate, the inspect window) is pictured as the
@@ -100,11 +105,17 @@ export function buildSubject(spec, silhouette) {
     yaw = 0.55;
     pitch = 0.18;
   } else if (spec.kind === 'good') {
-    const [gm, size, ox, oy, oz] = goodsVoxels(spec.id);
-    tilt.add(meshFrom(gm, ox, oy, oz, toonMaterial({ vertexColors: true }), size));
+    tilt.add(goodsMesh(spec.id, toonMaterial({ vertexColors: true })));
     const fishy = isFishGood(spec.id);
     yaw = fishy ? 0.75 : 0.6;
     pitch = fishy ? 0.3 : 0.24;
+    if (isArrowPart(spec.id)) {
+      // Long and thin, or all in one plane: laid corner to corner, face on, so it fills its picture.
+      tilt.rotation.z = 0.74;
+      yaw = 0.32;
+      pitch = 0.14;
+      slanted = true;
+    }
   } else if (spec.kind === 'weapon') {
     const g = gearById(spec.id);
     const held = buildHeld(g.held);
@@ -271,6 +282,14 @@ export function buildSubject(spec, silhouette) {
     release = () => {};
     yaw = 0.9;
     pitch = 0.16;
+  } else if (spec.kind === 'elemental') {
+    // A Mage's elemental at rest, as it stands in the world: the admin Content tab.
+    const el = buildElementalModel(spec.id);
+    tilt.add(el.root);
+    poseElemental(el, 2.4);
+    release = () => el.dispose();
+    yaw = 0.45;
+    pitch = 0.12;
   } else if (spec.kind === 'set') {
     // A set shows the shield or the book that belongs to it; one with neither (a ruler's regalia) shows none.
     const tierExtra = setById(spec.id).tier === 'metal' ? 'shield' : setById(spec.id).tier === 'cloth' ? 'book' : null;
@@ -316,7 +335,7 @@ export function buildSubject(spec, silhouette) {
       }
     });
   }
-  const fit = spec.kind === 'monster' ? (spec.id === 'volcanum' ? 0.52 : spec.id === 'grandiose' ? 0.5 : spec.id === 'darksycledragon' ? 0.78 : spec.id === 'snowyeti' ? 0.74 : spec.id === 'yetiking' ? 0.6 : spec.id === 'trex' ? 0.5 : spec.id === 'oasiscroc' ? 0.62 : spec.id === 'tiger' || spec.id === 'raptor' ? 0.78 : spec.id === 'demonknight' || spec.id === 'holyknight' ? 0.7 : 0.82) : spec.kind === 'set' || spec.kind === 'hunter' ? 0.9 : spec.kind === 'mount' ? 0.72 : 1;
+  const fit = spec.kind === 'monster' ? (spec.id === 'volcanum' ? 0.52 : spec.id === 'grandiose' ? 0.7 : spec.id === 'darksycledragon' ? 0.78 : spec.id === 'snowyeti' ? 0.74 : spec.id === 'yetiking' ? 0.6 : spec.id === 'trex' ? 0.5 : spec.id === 'oasiscroc' ? 0.62 : spec.id === 'tiger' || spec.id === 'raptor' ? 0.78 : spec.id === 'demonknight' || spec.id === 'holyknight' ? 0.7 : 0.82) : spec.kind === 'set' || spec.kind === 'hunter' ? 0.9 : spec.kind === 'mount' ? 0.72 : slanted ? 0.76 : 1;
   return { spin, radius: Math.max(0.1, sphere.radius * fit), yaw, pitch, release };
 }
 
@@ -847,7 +866,7 @@ export class Catalog {
         const c = el('button', 'cat-mini' + (pr.crafted(g.id) ? ' done' : ''));
         c.type = 'button';
         c.appendChild(getStage().thumb({ kind: g.type === 'weapon' ? 'weapon' : 'armor', id: g.id }, false, 96));
-        c.appendChild(el('span', null, `${esc(g.name)} <small>${Math.round(d.chance * 1000) / 10}%</small>`));
+        c.appendChild(el('span', null, `${esc(g.name)} <small>${Math.round(d.chance * 1000) / 10}%${d.instance ? " · " + esc(relicSource(d)) : ""}</small>`));
         c.onclick = () => this.goto({ type: 'gear', id: g.id }, g.type === 'weapon' ? 'weapons' : 'armor');
         mk.appendChild(c);
       }

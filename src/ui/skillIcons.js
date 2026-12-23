@@ -903,6 +903,77 @@ const ICONS = {
     for (const [sx, h, w] of [[11, 9, 4], [20, 13, 5], [30, 16, 6], [39, 11, 4]]) shard(x, sx, 40 - h, w, h, 0);
   },
 
+  /* mage · elementals: the calling, then the three skills of each */
+  summonelemental: (x) => {
+    arc(x, C, 38, 15, 0, Math.PI * 2, 'rgba(216,192,255,0.55)', 2);
+    glow(x, C, 20, 19, '#b48cff', 0.55);
+    shape(x, (c) => {
+      c.moveTo(9, 40);
+      c.quadraticCurveTo(7, 22, 15, 19);
+      c.quadraticCurveTo(16, 9, C, 8);
+      c.quadraticCurveTo(32, 9, 33, 19);
+      c.quadraticCurveTo(41, 22, 39, 40);
+    }, lin(x, 8, 0, 40, 0, [[0, '#ff7a2a'], [0.34, '#c8401a'], [0.5, '#e8f8ff'], [0.66, '#4a9ade'], [1, '#6a7cff']]), INK, 2);
+    for (const s of [-1, 1]) shape(x, (c) => { c.moveTo(C + s * 3, 19); c.lineTo(C + s * 8, 17); c.lineTo(C + s * 7, 21); }, '#ffffff', INK, 1.2);
+    star(x, C, 30, 5, '#ffffff');
+  },
+  volcanicslam: (x) => {
+    rock(x, C, 17, 11);
+    stroke(x, [[17, 12], [23, 18], [20, 24]], '#ffb040', 2.2);
+    stroke(x, [[23, 18], [30, 15]], '#ffb040', 1.8);
+    cracks(x, C, 37, '#ff8a1e');
+    for (const s of [-1, 1]) flame(x, C + s * 16, 34, 0.42);
+  },
+  magmabomb: (x) => {
+    for (let k = 0; k < 3; k++) stroke(x, [[5 + k * 2, 40 - k * 2], [14 + k * 2, 22 - k], [26, 15]], k % 2 ? 'rgba(255,210,100,0.8)' : 'rgba(255,90,30,0.8)', 5 - k);
+    glow(x, 31, 18, 15, '#ff6a1a', 0.85);
+    rock(x, 31, 18, 9);
+    stroke(x, [[26, 14], [31, 19], [36, 16]], '#ffd060', 2);
+    shape(x, (c) => c.ellipse(31, 41, 12, 3.4, 0, 0, Math.PI * 2), lin(x, 19, 0, 43, 0, [[0, '#ff4a1a'], [0.5, '#ffd060'], [1, '#ff4a1a']]), INK, 1.6);
+  },
+  livingfurnace: (x) => {
+    arc(x, C, C, 18, 0, Math.PI * 2, 'rgba(255,110,40,0.75)', 3);
+    heart(x, C, 26, 1, '#ffe070', '#e0401a');
+    flame(x, C, 27, 0.62, true);
+    for (const s of [-1, 1]) flame(x, C + s * 15, 33, 0.36);
+  },
+  glacialspikes: (x) => {
+    stroke(x, [[4, 42], [44, 42]], '#bfeaff', 2);
+    for (const [sx, h, w, r] of [[9, 7, 3.4, -0.18], [17, 11, 4.4, -0.08], [27, 16, 5.6, 0.06], [38, 20, 6, 0.16]]) shard(x, sx, 42 - h, w, h, r);
+    sparks(x, [[12, 14], [22, 9], [8, 24]], '#ffffff');
+  },
+  crystalprison: (x) => {
+    skull(x, C, 27, 0.72, '#8fb4d0');
+    for (const [sx, r] of [[11, -0.2], [37, 0.2]]) shard(x, sx, 25, 5, 18, r);
+    shard(x, 19, 28, 3.6, 15, -0.06, ['#ffffff', 'rgba(159,224,255,0.75)', 'rgba(47,122,184,0.7)']);
+    shard(x, 30, 27, 3.6, 16, 0.08, ['#ffffff', 'rgba(159,224,255,0.75)', 'rgba(47,122,184,0.7)']);
+    glow(x, C, 24, 18, '#7fd0ff', 0.4);
+  },
+  whiteout: (x) => {
+    whirl(x, C, C, 17, '#bfeaff');
+    snowflake(x, C, C, 11, '#ffffff');
+    for (const [sx, sy] of [[8, 12], [39, 15], [10, 37], [38, 36]]) snowflake(x, sx, sy, 4, '#dff4ff');
+  },
+  thunderdash: (x) => {
+    for (let k = 0; k < 3; k++) stroke(x, [[4, 15 + k * 9], [18 + k * 3, 15 + k * 9]], 'rgba(143,232,255,0.6)', 3 - k * 0.6);
+    glow(x, 34, C, 14, '#4ad0ff', 0.8);
+    bolt(x, [[8, 33], [19, 22], [22, 28], [40, 15]]);
+    shape(x, (c) => { c.moveTo(44, 12); c.lineTo(32, 13); c.lineTo(38, 23); }, '#eaffff', INK, 1.6);
+  },
+  balllightning: (x) => {
+    glow(x, C, C, 21, '#4ab8ff', 0.7);
+    shape(x, (c) => c.arc(C, C, 10, 0, Math.PI * 2), rad(x, C - 3, C - 3, 13, [[0, '#ffffff'], [0.45, '#a9f0ff'], [1, '#2f5cff']]), INK, 2);
+    arc(x, C, C, 15, 0.4, 2.2, '#c8f6ff', 2);
+    arc(x, C, C, 15, 3.5, 5.3, '#c8f6ff', 2);
+    bolt(x, [[33, 17], [38, 12], [37, 9], [43, 5]]);
+    bolt(x, [[15, 31], [10, 35], [11, 39], [5, 43]]);
+  },
+  eyeofthestorm: (x) => {
+    cloud(x, C, 13, 1, '#a9bcdc', '#3a4a70');
+    for (const [bx, h] of [[12, 40], [C, 44], [36, 40]]) bolt(x, [[bx + 2, 20], [bx - 2, 28], [bx + 2, 30], [bx - 1, h]]);
+    eye(x, C, 14, 0.62, '#8fe8ff');
+  },
+
   /* mage · lightning */
   static: (x) => {
     shape(x, (c) => c.arc(C, C, 8, 0, Math.PI * 2), rad(x, C - 2, C - 2, 10, [[0, '#ffffff'], [0.5, '#8fe8ff'], [1, '#2a4ab0']]), INK, 2);
