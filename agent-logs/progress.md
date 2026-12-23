@@ -6845,6 +6845,14 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - World 1 deployed: Render `dep-dclns8bl550s73bc4t10`, live 07:56 UTC, `/healthz` build `a19fae51587a` (main with #793, #794 and the note #795). No database or edge function change.
 - The new fish models (`9887a5fc`, pushed to main separately) went live on top; the 26 fishing and shared-view tests pass with them and a salmon was looked at in the hand.
 - Not checked: fishing on the live site, phones, the charter boat and ice holes by eye.
+
+## 2026-12-23 — Release: den visuals, the Thunderhold Aerie, the Drowned Fen and the Last Sheaf (#798)
+- Request: "Merge and publish". Both rounds of the visual pass on the three dens and their monsters, the arches that now span the way, and `src/world/denSight.js`. Details are in the two "Visual pass" entries above.
+- Main had gained #793, #794 and the new fish models; merged in with no conflicts and nothing in common with the dens. On the merged head `90f136f7`: `npm test` 2586 pass / 0 fail, server tests 325 / 0, build ok, smoke ok, cover check clean for all three dens. PR checks `test-and-build` and `verify`: success.
+- Squash-merged as `7483ae50`. "Build and publish GitHub Pages" and "World 1 production verification" on it: success.
+- Deploys: none needed besides Pages. No change in `server/`, `src/data` or `supabase/`, and no database change.
+- Not checked: the live site itself (blocked from this session; the publish run is the evidence), a full fight played by hand, frame rate on a phone, two live players side by side. The Aerie and the Fen draw about 17% more triangles than after round 1, so those two are the ones to try on a phone.
+- Follow-up asked for by the owner: the same arch fix in Sobekar's and Velthra's dens, on its own branch.
 ## 2026-12-23 — The inventory updates while it is open
 - Request: "The hunters inventory should automatically update even if they have the inventory window open", for example when a fish finishes cooking.
 - Cause: the bag was drawn when it opened and after a click in it, never when its contents changed. Cooking, fishing, mining and chopping set a `bagDirty` flag that nothing read; the flag is gone.
