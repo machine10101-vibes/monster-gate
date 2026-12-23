@@ -1,3 +1,4 @@
+import { SURFACE_GLSL } from './waterDetail.js';
 import * as THREE from 'three';
 import { toonMaterial } from '../engine/materials.js';
 import { hash3 } from '../engine/voxel.js';
@@ -192,6 +193,7 @@ function seaMaterial() {
       uniform float uFogNear;
       uniform float uFogFar;
       uniform vec3 uLight;
+      ${SURFACE_GLSL}
       uniform vec3 uSun;
       varying vec3 vWorld;
       varying vec3 vLocal;
@@ -205,9 +207,11 @@ function seaMaterial() {
         return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
       }
       void main() {
-        // The sea is drawn in blocks a third of a metre across, like the rest of the world.
-        vec2 cell = floor(vSea * 3.0) / 3.0;
-        vec2 slope = swellSlope(cell, uTime);
+        // Anchor the fine ripples to the swell as the boat moves.
+        vec2 cell = vSea;
+        float detail = 1.0 - smoothstep(18.0,90.0,distance(cameraPosition,vWorld));
+        vec3 ripple = waterRipple(cell,uTime,detail);
+        vec2 slope = swellSlope(cell, uTime) + ripple.yz*(.036+.107*detail);
         vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
         vec3 V = normalize(cameraPosition - vWorld);
         float facing = max(dot(n, V), 0.0);
@@ -215,10 +219,9 @@ function seaMaterial() {
         float chop = noise(cell * 0.9 + vec2(uTime * 0.35, -uTime * 0.22));
         vec3 col = mix(uDeep, uShallow, clamp(vH * 1.1 + 0.42 + (chop - 0.5) * 0.35, 0.0, 1.0) * 0.6 + lit * 0.22);
         col = mix(col, uSky, pow(clamp(1.0 - facing, 0.0, 1.0), 3.0) * 0.6);
-        // Sun on the water: hard little glints.
         vec3 Hh = normalize(uSun + V);
-        float glint = step(0.992 - 0.02 * hash(cell * 7.0 + floor(uTime * 3.0)), dot(n, Hh));
-        col += vec3(1.0, 0.95, 0.8) * glint * 0.55;
+        float glint = smoothstep(.995, .9998, dot(n,Hh));
+        col += vec3(1.0,.95,.81)*glint*glint*(.12+.79*detail);
         // Whitecaps on the crests.
         float cap = smoothstep(0.36, 0.5, vH + (noise(cell * 0.55 + uTime * 0.2) - 0.5) * 0.3);
         // The ship's wake: two arms opening from the bow, and the churned water astern.
@@ -232,7 +235,7 @@ function seaMaterial() {
         float lace = 0.45 + 0.55 * noise(cell * 1.6 + vec2(-uTime * 1.4, 0.0));
         float foam = max(cap * 0.75, max(max(arms, astern) * uSpeed, hullEdge * 0.35 * uSpeed) * lace);
         col = mix(col, vec3(0.94, 0.98, 1.0), clamp(foam, 0.0, 1.0));
-        col = floor(col * 18.0 + 0.5) / 18.0;
+        col += vec3(.32,.51,.54) * ripple.x * detail * foam * .32;
         col *= uLight;
         float fog = smoothstep(uFogNear, uFogFar, distance(cameraPosition, vWorld));
         gl_FragColor = vec4(mix(col, uFog, fog), 1.0);
