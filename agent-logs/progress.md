@@ -6989,4 +6989,15 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Verified on the merged code: `npm run build` ok; `npm test` 2623/2623, plus one test added after that run (`tests/weaving.test.js`, 9/9: all ten quests finished in order through the journal); persistence 62/62; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` 0 problems. `agent-logs/weaving/check.mjs`, two signed-in hunters on a local World 1: refused without shears, then one fleece and 7 XP paid and saved, and the other hunter saw the kneel, the shears, the bare sheep, the spinning and the robes. In the browser as a new hunter: the first quest from the talk to the hand-in, a pattern learned and a piece sewn.
 - Not checked: `npm run test:shaders` skips here (puppeteer-core is not installed); phones, real graphics cards; quests three to ten by hand in the browser; the admin panel by clicking.
 - To release: the site; World 1 on Render (it holds the sheep, so the site must not go out without it); the `admin` edge function (its skill list is in `_shared/statBounds.js`). No database migration.
-- Not merged or published.
+- Merged as #819 and published; see the release entry below.
+
+## 2026-12-23 — Release: Weaving (#819)
+
+- Request: "Yes, merge and publish, and redeploy World 1".
+- Before merging, on the branch head `d0cf13fb` (main merged in at `6d8425b6`): the pull request's test-and-build, verify and verify-xp-persistence checks passed.
+- Squash-merged as `7275d159`. "Build and publish GitHub Pages" 51304974184: success; `gh-pages` `version.json` is `{"build":"7275d15"}`. "World 1 production verification" 51304974168: success.
+- World 1: Render deploy `dep-dclppluk1f9s738m0dv0`, live 10:07 UTC on `7275d159`, startup log clean, 0 hunters at start.
+- `admin` edge function: version 43 (only `_shared/statBounds.js` changed). Read back after the deploy: all ten files match the repo byte for byte. It went out a few minutes before the merge; it only accepts more names than before.
+- No database change.
+- Not checked: monstergate.online by playing it and the live `/healthz` (this session cannot reach either host), the admin page signed in, phones, real graphics cards.
+- Noticed: `npm audit` reports a critical advisory for vite 8.3.0 to 8.3.6 (GHSA-p4f5-76q4-ffq7). It is about a development server open to the network; production does not run one. Not changed here.
