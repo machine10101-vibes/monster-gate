@@ -108,7 +108,7 @@ export function waterSheet() {
     deep,
     shore,
     idx,
-    /** `ring`: the four corners as [x, y, z, depth, shore], counter-clockwise seen from below. `mid` likewise, or null. */
+    /** `ring`: the corners as [x, y, z, depth, shore], counter-clockwise seen from below. `mid` likewise, or null for four. */
     cell(ring, mid) {
       const base = pos.length / 3;
       for (const p of ring) {
@@ -123,7 +123,8 @@ export function waterSheet() {
       pos.push(mid[0], mid[1], mid[2]);
       deep.push(mid[3]);
       shore.push(mid[4]);
-      for (let k = 0; k < 4; k++) idx.push(base + 4, base + k, base + ((k + 1) % 4));
+      const n = ring.length;
+      for (let k = 0; k < n; k++) idx.push(base + n, base + k, base + ((k + 1) % n));
     },
   };
 }

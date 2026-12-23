@@ -894,12 +894,27 @@ export class World {
       const field = shoreField(W, W, (x, z) => cellLand(land, x, z), (x, z) => depthAt(land, x, z));
       const cornerDist = field.shore;
       const sheet = waterSheet();
-      const step = this.quality?.id === 'low' ? 2 : 1;
-      for (let z = 0; z < W; z += step) {
-        for (let x = 0; x < W; x += step) {
+      // On Low open water is laid two cells at a time. Along a shore, and wherever a corner is drawn off the plan,
+      // it goes cell by cell: a wide cell beside a moved corner would leave a sliver of the bed showing.
+      const wide = this.quality?.id === 'low';
+      const openAt = (x, z) => {
+        for (let dz = -1; dz <= 2; dz++) for (let dx = -1; dx <= 2; dx++) {
+          const xx = x + dx;
+          const zz = z + dz;
+          if (xx < 0 || zz < 0 || xx >= W || zz >= W || hAt(land, xx, zz) >= WATER_SURFACE - 0.02 || dryAt(land, xx, zz)) return false;
+        }
+        for (let vz = z; land.shift && vz <= z + 2; vz++) for (let vx = x; vx <= x + 2; vx++) {
+          const v = (vz * (W + 1) + vx) * 2;
+          if (land.shift[v] || land.shift[v + 1]) return false;
+        }
+        return true;
+      };
+      for (let z = 0; z < W; z++) {
+        for (let x = 0; x < W; x++) {
+          const step = wide && openAt(x - (x & 1), z - (z & 1)) ? 2 : 1;
+          if (step === 2 && (x & 1 || z & 1)) continue;
           const h = hAt(land, x, z);
-          if (h >= WATER_SURFACE - 0.02) continue;
-          if (land.data.dry && (dryAt(land, x, z) || (step > 1 && (dryAt(land, x + 1, z) || dryAt(land, x, z + 1) || dryAt(land, x + 1, z + 1))))) continue;
+          if (h >= WATER_SURFACE - 0.02 || dryAt(land, x, z)) continue;
           const x0 = land.x0 + x;
           const z0 = land.z0 + z;
           // Mirrormere's lake lies in a gorge under sea level and draws its own surface.
@@ -907,18 +922,26 @@ export class World {
           let near = 9;
           let mx = 0;
           let mz = 0;
-          const ring = [[x, z], [x, z + step], [x + step, z + step], [x + step, z]].map(([vx, vz]) => {
+          const corners = [[x, z], [x, z + step], [x + step, z + step], [x + step, z]];
+          // A wide cell has a corner halfway along each side it shares with narrow ones, so no crack opens there.
+          if (step === 2) {
+            if (!openAt(x, z - 2)) corners.push([x + 1, z]);
+            if (!openAt(x + 2, z)) corners.splice(3, 0, [x + 2, z + 1]);
+            if (!openAt(x, z + 2)) corners.splice(2, 0, [x + 1, z + 2]);
+            if (!openAt(x - 2, z)) corners.splice(1, 0, [x, z + 1]);
+          }
+          const ring = corners.map(([vx, vz]) => {
             // The banks are drawn off the plan by this much (src/world/relax.js); the water's edge goes with them.
             const at = land.shift ? shiftAt(land.shift, W, W, vx, vz, moved) : moved;
             const d = cornerDist(vx, vz);
             near = Math.min(near, d);
             const px = land.x0 + vx + at[0];
             const pz = land.z0 + vz + at[1];
-            mx += px / 4;
-            mz += pz / 4;
+            mx += px / corners.length;
+            mz += pz / corners.length;
             return [px, WATER_SURFACE, pz, field.deep(vx, vz), d];
           });
-          const mid = near < 0.9 && step === 1 ? field.middle(x, z) : null;
+          const mid = corners.length > 4 || (near < 0.9 && step === 1) ? field.middle(x, z) : null;
           sheet.cell(ring, mid && [mx, WATER_SURFACE, mz, mid[1], mid[0]]);
         }
       }
@@ -942,14 +965,13 @@ export class World {
       const depth = [];
       const shore = [];
       const idx = [];
-      // Each tile is a fan from its centre to a rim with a vertex at every water step, the same spacing
+      // Each tile is a fan from its centre to a rim with a vertex at every cell, the same spacing
       // as the coast water beside it, so the two meet without hairline cracks.
-      const step = this.quality?.id === 'low' ? 2 : 1;
       const rim = [];
-      for (let k = 0; k < W; k += step) rim.push([k, 0]);
-      for (let k = 0; k < W; k += step) rim.push([W, k]);
-      for (let k = W; k > 0; k -= step) rim.push([k, W]);
-      for (let k = W; k > 0; k -= step) rim.push([0, k]);
+      for (let k = 0; k < W; k++) rim.push([k, 0]);
+      for (let k = 0; k < W; k++) rim.push([W, k]);
+      for (let k = W; k > 0; k--) rim.push([k, W]);
+      for (let k = W; k > 0; k--) rim.push([0, k]);
       for (const t of TILES) {
         if (t.built || t.biome !== 'sea') continue;
         const o = originOf(t);

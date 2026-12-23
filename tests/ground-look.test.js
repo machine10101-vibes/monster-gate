@@ -14,6 +14,7 @@ import { drawnCell } from '../src/world/landBlend.js';
 import { casPlan, genCasTile, underDeck } from '../src/world/casindoraTerrain.js';
 import { buildTileRivers } from '../src/world/casindoraWater.js';
 import { dressCasTile } from '../src/world/casindoraDress.js';
+import { World } from '../src/world/world.js';
 import { TILES } from '../src/world/tiles.js';
 
 const src = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
@@ -196,6 +197,42 @@ test('a gentle beach on stepped ground slopes to the water, with a waterline tha
       last = y;
     }
   }
+});
+
+test('the water on Low covers the same ground as on High, with no slivers between wide and narrow cells', () => {
+  const d = plain(3, TILE.SAND);
+  for (let z = 0; z < W; z++) for (let x = 0; x < W; x++) {
+    const r = Math.hypot(x - 70, z - 66) + Math.sin(x * 0.4) * 3;
+    if (r < 30) d.H[z * W + x] = r < 14 ? -4 : -1; // a step in the bed far from any bank is drawn off the plan too
+  }
+  const land = { x0: 0, z0: 0, data: d, shift: relaxLedges(d) };
+  const of = (id) => {
+    const group = new THREE.Group();
+    const w = Object.assign(Object.create(World.prototype), { lands: [land], group, quality: { id } });
+    w.buildWater();
+    return group.children.find((m) => m.name === 'mg-water' && m.geometry.index.count > 0);
+  };
+  const measure = (m) => {
+    const p = m.geometry.getAttribute('position');
+    const ix = m.geometry.index;
+    // Every edge of the sheet's inside is shared by two triangles that run it in opposite directions.
+    const edges = new Map();
+    const key = (i) => `${p.getX(i).toFixed(3)},${p.getZ(i).toFixed(3)}`;
+    let area = 0;
+    for (let i = 0; i < ix.count; i += 3) {
+      const [a, b, c] = [0, 1, 2].map((k) => ix.getX(i + k));
+      area += Math.abs((p.getX(b) - p.getX(a)) * (p.getZ(c) - p.getZ(a)) - (p.getX(c) - p.getX(a)) * (p.getZ(b) - p.getZ(a))) / 2;
+      for (const [u, v] of [[a, b], [b, c], [c, a]]) edges.set(`${key(u)}>${key(v)}`, 1);
+    }
+    let open = 0;
+    for (const e of edges.keys()) if (!edges.has(e.split('>').reverse().join('>'))) open++;
+    return { area, open, tris: ix.count / 3 };
+  };
+  const low = measure(of('low'));
+  const high = measure(of('high'));
+  assert.ok(Math.abs(low.area - high.area) < 0.01, `${low.area} against ${high.area}`);
+  assert.equal(low.open, high.open, 'an edge that only one side draws is a crack');
+  assert.ok(low.tris < high.tris * 0.75, `${low.tris} of ${high.tris} triangles`);
 });
 
 test('in rolling country the bank runs into the water with no wall between', () => {
