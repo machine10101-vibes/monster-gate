@@ -1,6 +1,8 @@
 import { SURFACE_GLSL, waterSky, SKY_WATER_GLSL, FALL_GLSL } from './waterDetail.js';
 import * as THREE from 'three';
 import { profileAt } from './casindoraTerrain.js';
+import { shiftAt } from './relax.js';
+import { shoreField, waterSheet } from './shoreField.js';
 import { CAS_ORIGIN, CAS_TILE, CAS_COLS, CAS_ROWS } from '../data/casindora.js';
 
 /**
@@ -75,7 +77,8 @@ function riverMaterial(base) {
         float white = smoothstep(.66,.92,eddy)*(.13+.65*fast)*detail;
         float bank = fringe*smoothstep(.16,.64,eddy+.24-edge);
         col = mix(col,uFoam*(1.0-.78*uWaterNight),max(white,bank*.87));
-        gl_FragColor = vec4(col*uLight, .84 + .16*edge);
+        // Clear at the banks, where the bed shows through, and closed over midstream.
+        gl_FragColor = vec4(col*uLight, max(.62 + .36*smoothstep(.05,.62,edge), max(white,bank)));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         #include <fog_fragment>
@@ -135,55 +138,52 @@ const wz = (Z) => Z + CAS_ORIGIN.z;
  * Sea and lake water for one tile, on the world's water material: a quad per wet cell at its own level, with the
  * depth and distance-to-shore the shader foams by. River cells are left to the ribbons.
  */
-export function buildTileWater(data, cx, cz, waterMat) {
+export function buildTileWater(data, cx, cz, waterMat, shift = null) {
   const { H, water, kind } = data;
   const N = T;
-  // Distance (cells, capped) from each water cell to dry ground, by two chamfer passes.
-  const dist = new Float32Array(N * N);
   const isWet = (i) => kind[i] === 1 || kind[i] === 2;
+  const near = (v) => Math.min(N - 1, Math.max(0, v));
+  const cellOf = (x, z) => near(z) * N + near(x);
+  let any = false;
+  for (let i = 0; i < N * N && !any; i++) any = isWet(i);
+  if (!any) return null;
   // A river's own cells are water too (its ribbon is drawn over them): no foam line where it meets a lake or the sea.
-  for (let i = 0; i < N * N; i++) dist[i] = isWet(i) || kind[i] === 3 ? 8 : 0;
-  for (let z = 0; z < N; z++)
-    for (let x = 0; x < N; x++) {
-      const i = z * N + x;
-      if (!dist[i]) continue;
-      if (x > 0) dist[i] = Math.min(dist[i], dist[i - 1] + 1);
-      if (z > 0) dist[i] = Math.min(dist[i], dist[i - N] + 1);
-    }
-  for (let z = N - 1; z >= 0; z--)
-    for (let x = N - 1; x >= 0; x--) {
-      const i = z * N + x;
-      if (!dist[i]) continue;
-      if (x < N - 1) dist[i] = Math.min(dist[i], dist[i + 1] + 1);
-      if (z < N - 1) dist[i] = Math.min(dist[i], dist[i + N] + 1);
-    }
-  const pos = [];
-  const depth = [];
-  const shore = [];
-  const idx = [];
+  // Past the tile's edge the ground is taken to run on as it is at the edge.
+  const field = shoreField(N, N, (x, z) => !kind[cellOf(x, z)], (x, z) => {
+    const i = cellOf(x, z);
+    return Math.max(0, water[i] - H[i]);
+  });
+  const sheet = waterSheet();
+  const moved = [0, 0];
   const X0 = wx(cx * T);
   const Z0 = wz(cz * T);
-  const at = (x, z) => dist[Math.min(N - 1, Math.max(0, z)) * N + Math.min(N - 1, Math.max(0, x))];
   for (let z = 0; z < N; z++) {
     for (let x = 0; x < N; x++) {
       const i = z * N + x;
       if (!isWet(i)) continue;
       const y = water[i];
-      const d = Math.max(0, y - H[i]);
-      const b = pos.length / 3;
-      pos.push(X0 + x, y, Z0 + z, X0 + x, y, Z0 + z + 1, X0 + x + 1, y, Z0 + z + 1, X0 + x + 1, y, Z0 + z);
-      depth.push(d, d, d, d);
-      // Corner shore distance: the least of the cells meeting there, less half a cell, so foam hugs the sand.
-      const c = (ax, az) => Math.max(0, Math.min(at(ax - 1, az - 1), at(ax, az - 1), at(ax - 1, az), at(ax, az)) - 0.5);
-      shore.push(c(x, z), c(x, z + 1), c(x + 1, z + 1), c(x + 1, z));
-      idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+      let least = 9;
+      let mx = 0;
+      let mz = 0;
+      const ring = [[x, z], [x, z + 1], [x + 1, z + 1], [x + 1, z]].map(([vx, vz]) => {
+        const at = shift ? shiftAt(shift, N, N, vx, vz, moved) : moved;
+        const d = field.shore(vx, vz);
+        least = Math.min(least, d);
+        const px = X0 + vx + at[0];
+        const pz = Z0 + vz + at[1];
+        mx += px / 4;
+        mz += pz / 4;
+        return [px, y, pz, field.deep(vx, vz), d];
+      });
+      const mid = least < 0.9 ? field.middle(x, z) : null;
+      sheet.cell(ring, mid && [mx, y, mz, mid[1], mid[0]]);
     }
   }
-  if (!pos.length) return null;
+  const { pos, idx } = sheet;
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('aDepth', new THREE.Float32BufferAttribute(depth, 1));
-  geo.setAttribute('aShore', new THREE.Float32BufferAttribute(shore, 1));
+  geo.setAttribute('aDepth', new THREE.Float32BufferAttribute(sheet.deep, 1));
+  geo.setAttribute('aShore', new THREE.Float32BufferAttribute(sheet.shore, 1));
   geo.setIndex(pos.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
   geo.computeBoundingSphere();
   const mesh = new THREE.Mesh(geo, waterMat);

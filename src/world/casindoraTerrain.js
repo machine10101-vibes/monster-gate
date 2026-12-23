@@ -1332,8 +1332,9 @@ export function* genCasTile(cx, cz, rowsPerSlice = 24) {
   casPlan();
   const X0 = cx * T;
   const Z0 = cz * T;
-  // One cell of margin all round, so slopes and the mesh's edge skirts see the neighbours' ground.
-  const M = 1;
+  // Three cells of margin all round, so slopes, the mesh's edge skirts and the blend of ground across the border
+  // see the neighbours' ground.
+  const M = 3;
   const w = T + M * 2;
   const n = w * w;
   const fx = rasterFeatures(X0 - M, Z0 - M, w, w);
@@ -1418,14 +1419,33 @@ export function* genCasTile(cx, cz, rowsPerSlice = 24) {
       }
     }
   }
-  // The ring of cells just outside, for the mesh's edge skirts while a neighbour tile is not built.
+  // The two rings of cells just outside, for the mesh's edge skirts and the ground's blend while a neighbour tile
+  // is not built.
   const ring = new Map();
-  for (let z = 0; z < w; z++) {
-    for (let x = 0; x < w; x++) {
-      if (x > 0 && z > 0 && x < w - 1 && z < w - 1) continue;
-      ring.set((x - M) + ',' + (z - M), Hm[z * w + x]);
+  const at = new Map();
+  const rim = { H: [], top: [], tint: [], forest: [] };
+  for (let z = -2; z < T + 2; z++) {
+    for (let x = -2; x < T + 2; x++) {
+      if (x >= 0 && z >= 0 && x < T && z < T) continue;
+      const j = (z + M) * w + (x + M);
+      const h = Hm[j];
+      const slope = Math.max(Math.abs(h - Hm[j - 1]), Math.abs(h - Hm[j + 1]), Math.abs(h - Hm[j - w]), Math.abs(h - Hm[j + w]));
+      const { g, c } = cells[j];
+      const s = surface(g.code, g, c, slope, X0 + x, Z0 + z);
+      const k = x + ',' + z;
+      ring.set(k, h);
+      at.set(k, rim.H.length);
+      rim.H.push(h);
+      rim.top.push(s.tile);
+      rim.tint.push(s.r, s.g, s.b);
+      rim.forest.push(s.forest * (slope > 1.2 ? 0 : 1));
     }
   }
+  /** The ground of a cell just past the tile's edge: `{ data, i }`, or null. */
+  data.beyond = (x, z) => {
+    const i = at.get(x + ',' + z);
+    return i === undefined ? null : { data: rim, i };
+  };
   data.ring = ring;
   data.smooth = true;
   return data;

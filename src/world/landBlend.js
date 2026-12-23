@@ -49,6 +49,15 @@ export function drawnData(land) {
   return land.look ? { ...land.data, top: land.look.top, tint: land.look.tint, forest: land.look.forest } : land.data;
 }
 
+/** The cell of the drawn ground at world (x, z): `{ data, i }`, or null where no land lies. */
+export function drawnCell(lands, x, z) {
+  for (const land of lands) {
+    if (x < land.x0 || z < land.z0 || x >= land.x0 + W || z >= land.z0 + W) continue;
+    return { data: drawnData(land), i: (Math.floor(z) - land.z0) * W + (Math.floor(x) - land.x0) };
+  }
+  return null;
+}
+
 const dry = (d, i) => d.H[i] >= WATER_Y + 0.05 && d.zone[i] !== ZONE.WATER && d.zone[i] !== ZONE.LAKE;
 const loose = (d, i) => dry(d, i) && LOOSE_GROUND.has(d.top[i]) && d.zone[i] !== ZONE.MINE;
 

@@ -1,0 +1,201 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import * as THREE from 'three';
+import { buildTerrainMeshes, W, ZONE, WATER_SURFACE } from '../src/world/terrain.js';
+import { TILE, toonMaterial } from '../src/engine/materials.js';
+import { GROUND_GLSL, groundMaterial, landTextures } from '../src/engine/ground.js';
+import { LAYER, LAYERS, SHEET_PX, paintSheet, topLayer } from '../src/engine/groundSheet.js';
+import { MAX_SHIFT, relaxLedges, shiftAt } from '../src/world/relax.js';
+import { shoreField } from '../src/world/shoreField.js';
+import { coverChunk } from '../src/world/groundCover.js';
+import { layFields } from '../src/world/groundLook.js';
+import { drawnCell } from '../src/world/landBlend.js';
+import { genCasTile } from '../src/world/casindoraTerrain.js';
+import { TILES } from '../src/world/tiles.js';
+
+const src = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+
+/** A land of one ground at one height, for the parts of a test to change. */
+function plain(h = 2, tile = TILE.GRASS) {
+  const n = W * W;
+  return {
+    H: new Float32Array(n).fill(h),
+    zone: new Uint8Array(n),
+    top: new Uint8Array(n).fill(tile),
+    tint: new Float32Array(n * 3).fill(1),
+    forest: new Float32Array(n),
+    pathMask: new Float32Array(n),
+    slope: new Float32Array(n),
+  };
+}
+const tileOf = (cx, cz) => {
+  const g = genCasTile(cx, cz);
+  let r = g.next();
+  while (!r.done) r = g.next();
+  return r.value;
+};
+
+test('every kind of ground has its own sheet, painted the same each time', () => {
+  assert.equal(Object.keys(LAYER).length, LAYERS);
+  for (const [name, tile] of Object.entries(TILE)) {
+    if (typeof tile !== 'number') continue;
+    const l = topLayer(tile);
+    assert.ok(l >= 0 && l < LAYERS, `${name} has a sheet`);
+  }
+  for (const layer of [LAYER.GRASS, LAYER.COBBLE, LAYER.SAND]) {
+    const a = paintSheet(layer);
+    assert.equal(a.length, SHEET_PX * SHEET_PX * 4);
+    assert.deepEqual(a, paintSheet(layer));
+  }
+});
+
+test('the ground shader hangs on world position and the shared plan alone', () => {
+  assert.doesNotMatch(GROUND_GLSL, /uTime|uCloudTime|uPlayer|random/i);
+  assert.match(src('src/world/world.js'), /groundMaterial\(this\.mats\.terrain\)/);
+  // Every land and every streamed tile draws with it, and a tile that goes takes its plan with it.
+  assert.match(src('src/world/casindoraStream.js'), /o\.userData\.ground\?\.dispose\(\)/);
+  assert.match(src('src/world/mapCasPreview.js'), /o\.userData\.ground\?\.dispose\(\)/);
+});
+
+test('the plan texture keeps a land and marks where two grounds meet', () => {
+  const d = plain();
+  for (let z = 40; z < 60; z++) for (let x = 40; x < 60; x++) d.top[z * W + x] = TILE.SAND;
+  const { plan, width } = landTextures(d, W, W);
+  const at = (x, z) => plan.image.data[((z + 2) * width + x + 2) * 4 + 3];
+  assert.equal(at(10, 10), LAYER.GRASS, 'plain turf, nothing to blend');
+  assert.equal(at(50, 50), LAYER.SAND, 'the middle of the sand');
+  assert.equal(at(40, 50), LAYER.SAND + 128, 'the edge of the sand is blended');
+  assert.equal(at(39, 50), LAYER.GRASS + 128, 'and so is the turf beside it');
+});
+
+test('across a border the ground reads the next land, so the blend runs on', () => {
+  const a = { x0: 0, z0: 0, data: plain(2, TILE.GRASS) };
+  const b = { x0: W, z0: 0, data: plain(2, TILE.SNOW) };
+  const next = drawnCell([a, b], W + 0.5, 3.5);
+  assert.equal(next.data.top[next.i], TILE.SNOW);
+  assert.equal(drawnCell([a, b], -5, 0), null);
+  const { plan, width } = landTextures(a.data, W, W, (x, z) => drawnCell([a, b], x, z));
+  assert.equal(plan.image.data[((5 + 2) * width + W - 1 + 2) * 4 + 3], LAYER.GRASS + 128);
+});
+
+test('a Casindora tile knows the ground just past its edge as its neighbour will build it', () => {
+  const a = tileOf(7, 3);
+  const b = tileOf(8, 3);
+  for (let z = 0; z < W; z += 3) {
+    const c = a.beyond(W, z);
+    assert.equal(c.data.top[c.i], b.top[z * W]);
+    assert.ok(Math.abs(c.data.H[c.i] - b.H[z * W]) < 1e-6);
+  }
+  assert.equal(a.beyond(W + 9, 0), null);
+});
+
+test('banks are drawn in slopes, never far from the plan, and not at a land border', () => {
+  const d = plain(3);
+  // A bank running down the land at an angle.
+  for (let z = 0; z < W; z++) for (let x = 0; x < W; x++) if (x + z > 140) d.H[z * W + x] = 1;
+  const shift = relaxLedges(d, { ox: 144, oz: 288 });
+  assert.deepEqual(shift, relaxLedges(d, { ox: 144, oz: 288 }), 'the same for everyone');
+  let far = 0;
+  let moved = 0;
+  for (const v of shift) {
+    assert.ok(Number.isFinite(v) && Math.abs(v) <= MAX_SHIFT + 1e-6);
+    far = Math.max(far, Math.abs(v));
+    if (v) moved++;
+  }
+  assert.ok(far > 0.15 && moved > 100, `the bank is moved (${moved}, ${far})`);
+  const vw = W + 1;
+  for (let k = 0; k <= W; k++) for (const v of [k, W * vw + k, k * vw, k * vw + W]) assert.equal(shift[v * 2] || shift[v * 2 + 1], 0);
+  assert.deepEqual(shiftAt(shift, W, W, 0, 20.5, [9, 9]), [0, 0]);
+  // Cobbles, fields and town ground keep their straight sides.
+  d.top.fill(TILE.COBBLE);
+  assert.ok(relaxLedges(d).every((v) => v === 0));
+});
+
+test('the plan keeps its heights: the drawn ground is a copy', () => {
+  const d = plain(3);
+  for (let z = 0; z < W; z++) for (let x = 0; x < W; x++) if (x + z > 140) d.H[z * W + x] = 1;
+  const before = { H: d.H.slice(), top: d.top.slice(), tint: d.tint.slice(), zone: d.zone.slice() };
+  buildTerrainMeshes(d, groundMaterial(toonMaterial()), { shift: relaxLedges(d), outside: () => 2 });
+  for (const k of Object.keys(before)) assert.deepEqual(d[k], before[k], k);
+});
+
+test('every wet cell near a bank has a bed under it, and ground above the water is never left out', () => {
+  const d = plain(1.5);
+  for (let z = 60; z < 80; z++) for (let x = 60; x < 80; x++) {
+    d.H[z * W + x] = x < 64 ? 0.5 : -0.5;
+    d.zone[z * W + x] = ZONE.WATER;
+    d.top[z * W + x] = TILE.SAND;
+  }
+  const g = buildTerrainMeshes(d, groundMaterial(toonMaterial()), { outside: () => 1.5 });
+  g.updateMatrixWorld(true);
+  const ray = new THREE.Raycaster();
+  const hit = (x, z) => {
+    ray.set(new THREE.Vector3(x, 20, z), new THREE.Vector3(0, -1, 0));
+    return ray.intersectObject(g, true)[0]?.point.y ?? null;
+  };
+  for (let z = 60.5; z < 80; z += 1) for (let x = 60.5; x < 80; x += 1) assert.ok(hit(x, z) != null, `a hole at ${x}, ${z}`);
+  // The shelf stands out of the water though the plan calls it water: it was a hole to the sky.
+  assert.ok(hit(61.5, 70.5) > WATER_SURFACE);
+  assert.ok(hit(70.5, 70.5) < WATER_SURFACE);
+});
+
+test('the water deepens smoothly from its banks', () => {
+  const f = shoreField(40, 40, (x) => x < 10, () => 2.4);
+  assert.equal(f.shore(10, 20), 0);
+  assert.equal(f.shore(14, 20), 4);
+  let last = -1;
+  for (let x = 10; x < 24; x++) {
+    const d = f.deep(x, 20);
+    assert.ok(d >= last - 1e-6, 'never shallower further out');
+    assert.ok(d - Math.max(0, last) < 0.75, 'and never a step');
+    last = d;
+  }
+  assert.ok(last > 2.2);
+  // A cell in the corner of a bank has all four corners on the shore. Its middle is not.
+  assert.ok(f.middle(10, 20)[0] > 0.4);
+});
+
+test('ground cover is the same for everyone, on dry open ground only', () => {
+  const data = plain(2);
+  for (let z = 0; z < 8; z++) for (let x = 0; x < 4; x++) data.H[(z + 16) * W + x + 16] = -1;
+  for (let z = 0; z < 8; z++) data.zone[(z + 16) * W + 23] = ZONE.FARM;
+  const land = { x0: 0, z0: 0, data };
+  const a = coverChunk(land, 2, 2);
+  assert.deepEqual(a, coverChunk(land, 2, 2));
+  assert.ok(a.blade.length > 80);
+  for (let i = 0; i < a.blade.length; i += 8) {
+    assert.ok(a.blade[i] >= 19.9 && a.blade[i] <= 23.1, 'none in the water or the farm');
+    assert.equal(a.blade[i + 1], 2, 'on the ground');
+  }
+  assert.equal(coverChunk(land, 2, 2, { blocked: () => true }).blade.length, 0, 'none through a floor');
+  assert.equal(coverChunk({ x0: 0, z0: 0, data: plain(2, TILE.BRICK) }, 2, 2).blade.length, 0, 'none on paving');
+  // It follows the hunter only in how far it is drawn.
+  const code = src('src/world/groundCover.js');
+  assert.doesNotMatch(code, /Math\.random|performance\.now|Date\.now/);
+});
+
+test("Gilantre's fields are drawn whole and leave the plan alone", () => {
+  const lands = TILES.filter((t) => t.kind === 'gilantreNe' || t.kind === 'gilantreSe').map((t) => ({ kind: t.kind, x0: 432, z0: t.kind === 'gilantreNe' ? 0 : W, data: plain(2) }));
+  for (const l of lands) for (let i = 0; i < W * W; i += 2) l.data.top[i] = TILE.FARMLAND;
+  const plan = lands.map((l) => l.data.top.slice());
+  const plots = layFields(lands);
+  assert.ok(plots.length >= 10, `${plots.length} plots`);
+  lands.forEach((l, k) => assert.deepEqual(l.data.top, plan[k]));
+  // No ploughed cell stands by itself.
+  for (const l of lands) {
+    const t = l.look.top;
+    for (let z = 1; z < W - 1; z++) for (let x = 1; x < W - 1; x++) {
+      const i = z * W + x;
+      if (t[i] === TILE.FARMLAND) assert.ok([i - 1, i + 1, i - W, i + W].some((j) => t[j] === TILE.FARMLAND));
+    }
+  }
+});
+
+test('the land fades into the foot of the sky, and the water with it', () => {
+  const sky = src('src/world/sky.js');
+  assert.match(sky, /col = mix\(col, uFog, haze/);
+  assert.match(sky, /u\.uFog\.value\.copy\(this\.fog\.color\)/);
+  assert.match(sky, /toneMapped: false/);
+  assert.match(src('src/world/world.js'), /#include <colorspace_fragment>\s*#include <fog_fragment>/);
+});

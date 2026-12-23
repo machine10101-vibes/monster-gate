@@ -228,7 +228,7 @@ test('water, lava and lamps get cheap glow without a bloom pass', () => {
   assert.doesNotMatch(world, /foamNoise/);
   assert.doesNotMatch(world, /fwidth|dFdx|dFdy/);
   assert.doesNotMatch(world, /max\(vShore, smoothstep/);
-  assert.match(world, /depthAt\(land, x \+ step, z \+ step\)/);
+  assert.match(world, /field\.deep\(vx, vz\)/);
 });
 
 function paintMock(tile, s = 48) {

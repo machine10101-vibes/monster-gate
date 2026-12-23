@@ -18,7 +18,7 @@ export function hideRadiusPx(bufferW, bufferH, playerPxH = 0) {
 }
 
 /** Tight screen-door of geometry that sits between the camera and the hero. */
-function injectCloudShadows(shader) {
+export function injectCloudShadows(shader) {
   if (shader.uniforms.uCloudTime) return;
   shader.uniforms.uCloudTime = cloudShadowUniforms.uCloudTime;
   shader.uniforms.uCloudAmt = cloudShadowUniforms.uCloudAmt;
@@ -191,6 +191,15 @@ export function cloudShadeAt(x, z, t, amt = 1) {
   return 1 + (CLOUD_DRIFT.dark - 1) * sh * amt;
 }
 
+export const GROUND_NOISE_GLSL = `
+float gdHash(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float gdNoise(vec2 p){
+  vec2 i = floor(p); vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(gdHash(i), gdHash(i + vec2(1.0, 0.0)), f.x), mix(gdHash(i + vec2(0.0, 1.0)), gdHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+`;
+
 /**
  * Ground detail, painted in world space so it never repeats from cell to cell and is the same for every
  * player. The atlas gives each cell one 16 px tile; on its own a meadow, a beach or a snowfield is that one
@@ -200,13 +209,7 @@ export function cloudShadeAt(x, z, t, amt = 1) {
  *  - on grass a slow drift between lush and sun-dried green, on sand wind ripples, on snow blue hollows.
  * Fine layers fade out as texels shrink below a pixel so a zoomed-out view does not shimmer.
  */
-export const GROUND_DETAIL_GLSL = `
-float gdHash(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
-float gdNoise(vec2 p){
-  vec2 i = floor(p); vec2 f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(gdHash(i), gdHash(i + vec2(1.0, 0.0)), f.x), mix(gdHash(i + vec2(0.0, 1.0)), gdHash(i + vec2(1.0, 1.0)), f.x), f.y);
-}
+export const GROUND_DETAIL_GLSL = `${GROUND_NOISE_GLSL}
 // A cell's top is one atlas tile however far it is tilted, so on the rolled slopes of the dunes and the oasis
 // cliffs a 16 px tile was smeared over a face many units tall. On steep tops (not walls, which are mapped by
 // height already) the tile is laid on by world position instead: across the slope and up it, one tile per unit.

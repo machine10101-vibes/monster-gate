@@ -5,7 +5,8 @@ import { buildTileWater, buildTileRivers, buildTileFalls, buildFarSea, tickCasin
 import { dressCasTile } from './casindoraDress.js';
 import { CAS_ORIGIN, CAS_TILE as T, CAS_COLS, CAS_ROWS, CAS_REGION, casindoraPlace, worldToCas } from '../data/casindora.js';
 import { CONTINENTS } from './continents.js';
-import { blendIntoDrawn, drawnData } from './landBlend.js';
+import { blendIntoDrawn, drawnCell, drawnData } from './landBlend.js';
+import { relaxLedges } from './relax.js';
 
 /**
  * Casindora beyond Falenstine's country is built around the hunter as they travel: the tiles within reach are made
@@ -273,10 +274,14 @@ export class CasindoraStream {
     // 2. The terrain mesh, reading the next tile's ground at the edges where it is built.
     const group = new THREE.Group();
     group.name = `cas-${info.key}`;
+    land.shift = relaxLedges(data, { ox: info.x0, oz: info.z0, smooth: data.smooth });
+    yield;
     const terrain = buildTerrainMeshes(drawnData(land), world.mats.terrain, {
       ox: info.x0,
       oz: info.z0,
       smooth: data.smooth,
+      shift: land.shift,
+      beyond: (x, z) => drawnCell(world.lands, info.x0 + x, info.z0 + z) || data.beyond(x, z),
       outside: (x, z) => {
         const k = x + ',' + z;
         if (data.ring.has(k)) return data.ring.get(k);
@@ -288,7 +293,7 @@ export class CasindoraStream {
     group.add(terrain);
     yield;
     // 3. Water: the sea and lakes, the rivers and the falls.
-    const water = buildTileWater(data, info.cx, info.cz, world.waterMat);
+    const water = buildTileWater(data, info.cx, info.cz, world.waterMat, land.shift);
     if (water) group.add(water);
     const rivers = buildTileRivers(this.plan, info.cx, info.cz);
     if (rivers) group.add(rivers);
@@ -411,6 +416,8 @@ export class CasindoraStream {
     }
     tile.group.removeFromParent();
     tile.group.traverse((o) => {
+      // The plan of this tile's ground goes with it; the ground sheets are shared and stay.
+      o.userData.ground?.dispose();
       if (o.isInstancedMesh) o.dispose();
       else if (o.isMesh || o.isPoints) {
         if (!o.userData.sharedGeo) o.geometry?.dispose();
