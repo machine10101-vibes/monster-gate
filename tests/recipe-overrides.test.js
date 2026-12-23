@@ -63,7 +63,7 @@ test('the game forges from the saved recipe: unknown items are left out, drops k
 
 test('every raw material can go in a recipe; finished goods cannot', () => {
   for (const id of Object.keys(MATERIALS)) assert.ok(isRecipeItem(id), id);
-  for (const id of ['iron_bar', 'iron_ore', 'oak_logs', 'feather', 'bones', 'essence_faint']) assert.ok(isRecipeItem(id), id);
+  for (const id of ['iron_bar', 'iron_ore', 'oak_logs', 'feather', 'bones', 'essence_faint', 'meadow_cloth', 'tiger_fur']) assert.ok(isRecipeItem(id), id);
   for (const id of ['cooked_trout', 'potion_medium', 'iron_arrow', '__debug_pouch']) assert.ok(!isRecipeItem(id), id);
   for (const id of Object.keys(GOODS).filter((g) => GEAR.some((x) => g in (x.recipe || {})))) assert.ok(isRecipeItem(id), `${id} is in a built-in recipe`);
 });

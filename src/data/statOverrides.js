@@ -2,6 +2,7 @@ import { DROPS, GEAR, GEAR_DROPS, MATERIALS, MONSTERS } from './catalog.js';
 import { BUILT_IN_XP_TABLE, FISH, GOODS, ROCKS, SMELTS, TREES, setSkillXpTable } from './gathering.js';
 import { SKILL_RATES, refreshMonsterLevels } from './combatStats.js';
 import { METALS } from './metals.js';
+import { FUR_LIST, SHEEP_LIST, WEAVER } from './weaving.js';
 import { ENCHANTS, ENCHANT_TARGET } from './enchanting.js';
 import { sanitizeStatOverrides, countStatOverrides, effectiveStatLayer, cleanXpRate, boostXp, skillXpTable, GEAR_BONUS_FIELDS, GEAR_REQ_FIELDS, SKILL_IDS, BOUND_KINDS } from '../../supabase/functions/_shared/statBounds.js';
 import { craftSkillLabel } from './bowyer.js';
@@ -36,7 +37,7 @@ function setProp(obj, key, value) {
 }
 
 /** The raw materials a recipe may ask for: every monster part, and these kinds of bag good. */
-export const RECIPE_GOOD_KINDS = ['bar', 'ore', 'log', 'part', 'essence', 'bones'];
+export const RECIPE_GOOD_KINDS = ['bar', 'ore', 'log', 'part', 'essence', 'bones', 'textile'];
 export const isRecipeItem = (id) => !!(MATERIALS[id] || (GOODS[id] && RECIPE_GOOD_KINDS.includes(GOODS[id].kind) && !String(id).startsWith('__')));
 
 function revertAll() {
@@ -94,6 +95,11 @@ export function skillUnlockTargets(skill) {
     case 'fletching':
       // A metal's arrows follow its Smithing level unless given their own.
       return METALS.map((m) => ({ id: m.id, name: `${m.name} arrows`, group: 'Arrows', obj: m, field: 'fletch', follows: 'smith' }));
+    case 'weaving':
+      return [
+        ...SHEEP_LIST.map((s) => ({ id: s.id, name: `${s.name} and ${s.word.toLowerCase()} cloth`, group: 'Wool and cloth', obj: s, field: 'level' })),
+        ...FUR_LIST.map((f) => ({ id: f.id, name: `${f.word} fur`, group: 'Furs', obj: f, field: 'level' })),
+      ];
     case 'enchanting':
       return ENCHANTS.map((e) => ({ id: e.id, name: e.name, group: ENCHANT_TARGET[e.target] ? `${ENCHANT_TARGET[e.target]} enchantments` : 'Enchantments', obj: e, field: 'level' }));
     default:
@@ -126,6 +132,7 @@ function applySkills(skills) {
       const t = targets.get(thing);
       if (!t) continue;
       if (id === 'smithing') moveMetalSmithing(thing, level);
+      if (id === 'weaving') moveWovenPieces(thing, level - t.obj.level);
       setProp(t.obj, t.field, level);
     }
   }
@@ -144,6 +151,16 @@ function moveMetalSmithing(metalId, level) {
   setProp(metal, 'smith', level);
   for (const g of GEAR) {
     if (g.metal !== metalId || g.found || !Object.keys(g.recipe || {}).length || !g.reqSmith) continue;
+    setProp(g, 'reqSmith', Math.min(99, Math.max(1, g.reqSmith + delta)));
+    syncGearStats(g);
+  }
+}
+
+/** A cloth or fur that moves takes the clothes cut from it along, each as far above the cloth as before. */
+function moveWovenPieces(patternId, delta) {
+  if (!delta) return;
+  for (const g of GEAR) {
+    if (g.monster !== WEAVER || g.pattern !== patternId) continue;
     setProp(g, 'reqSmith', Math.min(99, Math.max(1, g.reqSmith + delta)));
     syncGearStats(g);
   }

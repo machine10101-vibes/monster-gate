@@ -1,3 +1,4 @@
+import { waterSky } from './waterDetail.js';
 import * as THREE from 'three';
 import { GeometryBatch, clamp, smoothstep, lerp } from '../engine/voxel.js';
 import { cloudShadowUniforms } from '../engine/materials.js';
@@ -249,6 +250,9 @@ export class Sky {
       u.uTop.value.lerp(EMBER_TOP, ember * 0.8);
       u.uHor.value.lerp(EMBER_HOR, ember * 0.7);
     }
+    waterSky.uWaterSun.value.copy(lightDir);
+    waterSky.uWaterNight.value = night;
+    waterSky.uWaterHorizon.value.copy(u.uHor.value);
     u.uSun.value.copy(sunDir);
     u.uMoon.value.copy(moonDir);
     u.uSunCol.value.copy(s.sun);

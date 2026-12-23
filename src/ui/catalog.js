@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { PATTERNS, WEAVER, WOVEN_SETS, isWovenGear, wovenOf } from '../data/weaving.js';
 import { GEAR_DROPS, CORE_SLOTS, dropsOf, GEAR, MATERIALS, MATERIAL_ORDER, MONSTERS, SETS, SLOT_LABEL, TIER_LABEL, WEAPON_LABEL, armorPieces, gearById, monsterById, setById, weapons } from '../data/catalog.js';
 import { MONSTER_BUILDERS, MONSTER_STATS } from '../entities/monsters.js';
 import { monsterHitDamage, monsterLevel } from '../data/combatStats.js';
@@ -559,6 +560,7 @@ const SET_BLURB = {
   holyset: 'White plate trimmed in gold and marked with glowing blue crosses: a horned, gold-crested helm, a cross-bearing cuirass, gold-rimmed gauntlets, diamond-framed greaves and large sabatons. Dropped whole, and rarely, by the Holy Knight. The warrior set.',
   ...Object.fromEntries(METALS.map((m) => [m.setId, setBlurb(m)])),
   ...Object.fromEntries(COURT_DELVE_SETS.map((s) => [s.id, s.blurb])),
+  ...Object.fromEntries(WOVEN_SETS.map((s) => [s.id, s.blurb])),
   rexset: 'Olive-green scale plate raked with dark red stripes and trimmed in fang cream: a rex-skull helm with a fanged visor and amber eye studs, a scute-ridged cuirass, claw-knuckled gauntlets, fang-capped greaves and three-toed sabatons. The warrior set.',
   rexleather: 'Striped rex hide over a tan belly panel: a fang-templed cowl, sinew-laced jerkin, claw-bracer gloves, strapped leggings and three-toed boots. The ranger set.',
   rexcloth: 'Robes woven in olive and red stripes with fang-cream trim: a banded hood, fang-collared robe, wide cuffs, tied trousers and claw-toed slippers, plus an amber-eyed grimoire. The mage set.',
@@ -579,10 +581,13 @@ const SET_BLURB = {
   yeticloth: 'Layered rime-fur robes with frost-silk sashes and a hem of icicles: a shard-browed hood, frostheart-clasped robe, flared cuffs, sashed trousers and silent slippers, plus a frost-rimed grimoire. The mage set.',
 };
 
-function bonusText(b) {
+export function bonusText(b) {
   const out = [];
   if (b.mana) out.push(`+${b.mana} spirit`);
-  if (b.spell) out.push(`+${Math.round(b.spell * 100)}% spell`);
+  if (b.spell) out.push(`+${Math.round(b.spell * 1000) / 10}% spell`);
+  if (b.hp) out.push(`+${b.hp} health`);
+  if (b.stamina) out.push(`+${b.stamina} stamina`);
+  for (const [k, label] of [['melee', 'melee'], ['ranged', 'ranged'], ['crit', 'crit']]) if (b[k]) out.push(`+${Math.round(b[k] * 1000) / 10}% ${label}`);
   return out.join(', ');
 }
 
@@ -714,14 +719,23 @@ export class Catalog {
         const pieces = armorPieces(set.id);
         const done = pieces.filter((g) => pr.crafted(g.id)).length;
         const smith = set.monster === 'smith';
-        const known = smith || pr.seen(set.monster);
+        const woven = set.monster === WEAVER;
+        const known = smith || woven || pr.seen(set.monster);
         const complete = pr.setComplete(set.id);
-        const who = smith ? (set.name.replace(/ Plate$/, '') + ' smithing') : monsterById(set.monster).name;
+        const who = smith ? (set.name.replace(/ Plate$/, '') + ' smithing') : woven ? set.name.replace(/ Robes$/, '') + ' weaving' : monsterById(set.monster).name;
         grid.appendChild(this.heading(known ? `${who} - ${TIER_LABEL[set.tier]} (${set.role})` : '???'));
         const card = this.card(s.thumb({ kind: 'set', id: set.id }, !known), known ? set.name : '???', known ? `${done}/${pieces.length} pieces${complete ? '  -  Complete' : ''}` : 'Undiscovered', (known ? 'set' : 'locked') + (complete ? ' worn' : ''));
         card.onclick = () => this.goto({ type: 'set', id: set.id });
         grid.appendChild(card);
         for (const g of pieces) grid.appendChild(this.gearCard(g));
+        // The cloak cut from the same cloth is no part of the set, but this is where a hunter would look for it.
+        if (woven) for (const g of GEAR) if (g.monster === WEAVER && !g.set && pieces.some((p) => p.pattern === g.pattern)) grid.appendChild(this.gearCard(g));
+      }
+      // Fur gloves, hats and capes, by the beast whose pelt they are.
+      for (const p of PATTERNS) {
+        if (p.kind !== 'fur') continue;
+        grid.appendChild(this.heading(p.name));
+        for (const g of wovenOf(p.id)) grid.appendChild(this.gearCard(g));
       }
     }
     root.appendChild(grid);
@@ -797,7 +811,7 @@ export class Catalog {
       this.fillMonster(info, m, known);
     } else if (view.type === 'set') {
       const set = setById(view.id);
-      known = set.monster === 'smith' || pr.seen(set.monster);
+      known = set.monster === 'smith' || set.monster === WEAVER || pr.seen(set.monster);
       spec = { kind: 'set', id: set.id };
       this.fillSet(info, set, known);
     } else {
@@ -988,7 +1002,7 @@ export class Catalog {
     if (!known) {
       const m = monsterById(g.monster);
       info.innerHTML = !pr.smithKnown(g)
-        ? `<h3>???</h3><p class="cat-muted">A piece you will learn to ${isFletchedBow(g) ? 'fletch' : 'forge'} at ${craftSkillLabel(g)} ${g.reqSmith | 0}. Your ${craftSkillLabel(g)} is ${pr.level(craftSkillOf(g))}.</p>`
+        ? `<h3>???</h3><p class="cat-muted">A piece you will learn to ${isFletchedBow(g) ? 'fletch' : isWovenGear(g) ? 'sew' : 'forge'} at ${craftSkillLabel(g)} ${g.reqSmith | 0}. Your ${craftSkillLabel(g)} is ${pr.level(craftSkillOf(g))}.</p>`
         : g.bosses
           ? `<h3>???</h3><p class="cat-muted">A legendary two-hand sword forged from the parts of ${g.bosses.length} bosses. You have met ${g.bosses.filter((id) => pr.seen(id)).length} of them.</p>`
           : `<h3>???</h3><p class="cat-muted">A weapon or armor piece forged from the parts of a monster you have not discovered yet.</p>`;
@@ -997,7 +1011,8 @@ export class Catalog {
     }
     const smith = g.monster === 'smith';
     const metalName = g.metal ? `${g.metal} bars` : 'bars';
-    const m = smith ? { name: metalName } : g.starter ? { name: 'the Hunter Guild' } : g.bosses ? { name: g.bosses.map((id) => monsterById(id)?.name || id).join(', ') } : monsterById(g.monster);
+    const woven = isWovenGear(g);
+    const m = smith ? { name: metalName } : woven ? { name: 'the loom' } : g.starter ? { name: 'the Hunter Guild' } : g.bosses ? { name: g.bosses.map((id) => monsterById(id)?.name || id).join(', ') } : monsterById(g.monster);
     const set = g.set ? setById(g.set) : null;
     const stats =
       g.type === 'weapon'
@@ -1014,7 +1029,7 @@ export class Catalog {
       <div class="cat-stats">${stats}</div>`;
     if (g.found) info.appendChild(el('p', 'cat-muted', g.starter ? 'Issued by the Hunter Guild to new hunters of this class. It is not forged at the smithy.' : g.monster === 'orcscout' ? 'Orc Scouts drop this. It is not forged at the smithy.' : `${dropLine(g, m)}`));
     else {
-      info.appendChild(el('h4', null, g.monster === 'smith' ? 'Bars needed' : 'Parts and bars needed'));
+      info.appendChild(el('h4', null, g.monster === 'smith' ? 'Bars needed' : woven ? 'Cloth and fur needed' : 'Parts and bars needed'));
       info.appendChild(this.recipeChips(g));
     }
     const actions = el('div', 'cat-actions');
@@ -1026,9 +1041,11 @@ export class Catalog {
       const lock = pr.craftLock(g);
       // Bows are made at the Fletching menu in the Skill Tree, not at the forge.
       const bow = isFletchedBow(g);
-      const can = this.forge && !lock && !bow;
+      const can = this.forge && !lock && !bow && !woven;
       const label = bow
         ? 'Make at the Fletching menu'
+        : woven
+        ? 'Sew at the Weaving menu'
         : !this.forge
         ? 'Forge at the smithy'
         : lock.startsWith('smith:')
@@ -1059,7 +1076,8 @@ export class Catalog {
         });
       };
       actions.appendChild(b);
-      if (!this.forge) actions.appendChild(el('p', 'cat-muted', 'Weapons and armor are smithed on an anvil, in the smithy beside Greyrock Pit just outside Oakhollow or in any city smithy.'));
+      if (woven) actions.appendChild(el('p', 'cat-muted', 'Cloth and fur are sewn at the Weaving menu, from the Weaving tile on your Stats page. Wilhelmina Weftwood in Oakhollow teaches the patterns.'));
+      else if (!this.forge) actions.appendChild(el('p', 'cat-muted', 'Weapons and armor are smithed on an anvil, in the smithy beside Greyrock Pit just outside Oakhollow or in any city smithy.'));
     } else {
       const worn = pr.worn(g.id);
       const missing = worn ? [] : unmetReqs(g, (stat) => pr.level(stat));
@@ -1081,7 +1099,7 @@ export class Catalog {
 
   fillSet(info, set, known) {
     const pr = this.progress;
-    const m = set.monster === 'smith' ? { name: 'the smithy' } : monsterById(set.monster);
+    const m = set.monster === 'smith' ? { name: 'the smithy' } : set.monster === WEAVER ? { name: 'the loom' } : monsterById(set.monster);
     if (!known) {
       info.innerHTML = `<h3>???</h3><p class="cat-muted">Discover the ${esc(m.name)} to reveal this armor set.</p>`;
       return;

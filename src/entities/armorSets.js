@@ -17,6 +17,7 @@ import { blackrockPlate } from './armorBlackrock.js';
 import { JUNGLE_SETS, makeJungleArmor } from './armorJungle.js';
 import { STARTER_SETS, makeStarterArmor } from './armorStarter.js';
 import { BEAST_SETS, makeBeastArmor, withSignature } from './armorBeasts.js';
+import { WOVEN_ARMOR } from './armorWoven.js';
 import { alloyArmor } from './armorAlloys.js';
 import { METALS } from '../data/metals.js';
 
@@ -47,6 +48,8 @@ const BUILD = {
   yeticloth: () => makeSoftArmor('yeticloth'),
   ...Object.fromEntries(JUNGLE_SETS.map((id) => [id, () => makeJungleArmor(id)])),
   ...Object.fromEntries(STARTER_SETS.map((id) => [id, () => makeStarterArmor(id)])),
+  // What a weaver makes: mage robes by breed, fur hats and gloves by beast.
+  ...WOVEN_ARMOR,
   // Bespoke monster sets last, so they replace the shared leather, cloth and metal templates.
   ...Object.fromEntries(BEAST_SETS.map((id) => [id, () => makeBeastArmor(id)])),
 };

@@ -47,7 +47,7 @@ test('the built-in XP table is the game table, and a step table lays over it', (
 });
 
 test('every skill lists what its levels open, and the levels match the game before any change', () => {
-  for (const id of ['mining', 'smithing', 'fishing', 'cooking', 'woodcutting', 'firemaking', 'fletching', 'enchanting']) {
+  for (const id of ['mining', 'smithing', 'fishing', 'cooking', 'woodcutting', 'firemaking', 'fletching', 'enchanting', 'weaving']) {
     const targets = skillUnlockTargets(id);
     assert.ok(targets.length > 0, `${id} has things to open`);
     for (const t of targets) assert.ok(unlockLevelOf(t) >= 1 && unlockLevelOf(t) <= 99, `${id}.${t.id}`);

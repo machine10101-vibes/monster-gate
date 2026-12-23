@@ -1,3 +1,4 @@
+import { SURFACE_GLSL } from './waterDetail.js';
 import * as THREE from 'three';
 import { ClockBits } from './ambientClock.js';
 import { worldSeconds } from './worldClock.js';
@@ -824,6 +825,7 @@ function bogWaterMaterial() {
     fragmentShader: `
       varying vec2 vP; varying float vEdge; varying float vDepth; varying vec3 vGlow; varying float vDist; varying vec2 vMark;
       uniform float uTime; uniform float uRage; uniform vec3 uFog;
+      ${SURFACE_GLSL}
       ${NOISE_GLSL}
       void main(){
         vec2 cell = floor(vP * 5.0);
@@ -877,6 +879,7 @@ function bogWaterMaterial() {
         float gd = distance(f, mid) * 3.4;
         float drop = (smoothstep(0.1, 0.0, abs(gd - ph * 1.05)) + 0.5 * smoothstep(0.08, 0.0, abs(gd - ph * 0.55))) * (1.0 - ph) * step(0.4, h(g + cyc + 2.0));
         col += vec3(0.26, 0.44, 0.36) * drop * 0.55 * smoothstep(0.2, 0.4, deep);
+        col = poolDetail(col, vP, t*.42, vec3(.24,.39,.32), .28*(1.0-deep));
         // Lantern and wisp light lying on the water: a sheen, and streaks of it broken across the swell.
         float streak = step(0.6, n(vec2(q.x * 0.7, q.y * 3.2) + vec2(t * 0.12, 0.0)));
         col += vGlow * (0.45 + 0.9 * crest + 0.3 * b + 0.75 * streak);

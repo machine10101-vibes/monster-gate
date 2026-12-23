@@ -186,13 +186,13 @@ export function cleanSpawns(raw) {
 
 const CUSTOM_RESOURCE = /^res_[a-z0-9_]{1,40}$/;
 /** A built-in gathering node: an ore rock, a grove tree or a fishing spot (World 1's own ids). */
-const BUILT_RESOURCE = /^(ore|tree|fish)_[a-z0-9_]{1,40}$/;
-export const RESOURCE_KINDS = ['ore', 'tree', 'fish'];
+const BUILT_RESOURCE = /^(ore|tree|fish|sheep)_[a-z0-9_]{1,40}$/;
+export const RESOURCE_KINDS = ['ore', 'tree', 'fish', 'sheep'];
 export const FISH_TOOLS = ['net', 'rod'];
 
 /**
  * Added and removed gathering points: ore rocks, trees and fishing spots. The same idea as `spawns`:
- *   resources { remove: [<built-in node id>], add: [{ id: 'res_…', kind: 'ore'|'tree'|'fish', type, x, z, y,
+ *   resources { remove: [<built-in node id>], add: [{ id: 'res_…', kind: 'ore'|'tree'|'fish'|'sheep', type, x, z, y,
  *               tool?: 'net'|'rod', catches?: [<fish id>], standX?, standZ?, standY? }] }
  * `type` is the ore, the tree or the first fish caught. A fishing spot also names its tool, what it catches (up to
  * four fish) and the bank a hunter stands on to fish it. Unknown shapes are dropped; a custom id cannot hide a
@@ -298,7 +298,7 @@ export function cleanInstances(raw) {
 }
 
 /** Every skill a hunter levels, in the game's order (src/data/gathering.js SKILL_ORDER). */
-export const SKILL_IDS = ['strength', 'agility', 'stamina', 'attack', 'defense', 'spirit', 'mining', 'smithing', 'fishing', 'cooking', 'woodcutting', 'firemaking', 'fletching', 'enchanting'];
+export const SKILL_IDS = ['strength', 'agility', 'stamina', 'attack', 'defense', 'spirit', 'mining', 'smithing', 'fishing', 'cooking', 'woodcutting', 'firemaking', 'fletching', 'weaving', 'enchanting'];
 export const SKILL_MAX_LEVEL = 99;
 /** The XP one level may take (from the level below it), and the most XP a skill can ever hold. */
 export const XP_STEP = { min: 1, max: 2_000_000, int: true };

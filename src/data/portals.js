@@ -102,6 +102,15 @@ export const PORTALS = [
     yaw: 0,
     banner: ['The Endless Field', 'Between the keeps'],
   },
+  {
+    id: 'windward',
+    name: 'Windward Haven Portal',
+    place: 'Coldridge, in the fishing village by the docks',
+    x: 660,
+    z: -490,
+    yaw: 0,
+    banner: ['The Cold Headland', 'Windward Haven'],
+  },
 ];
 
 export const PORTAL_IDS = new Set(PORTALS.map((p) => p.id));

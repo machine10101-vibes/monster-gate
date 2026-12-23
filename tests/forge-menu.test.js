@@ -2,16 +2,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { GEAR } from '../src/data/catalog.js';
-import { isFletchedBow } from '../src/data/bowyer.js';
+import { madeAtForge } from '../src/data/bowyer.js';
 import { forgeGridIndex } from '../src/ui/forge.js';
 
 const src = readFileSync(new URL('../src/ui/forge.js', import.meta.url), 'utf8');
-// Short and long bows are made at the Fletching menu; everything else forgeable is at the forge.
-const forgeable = GEAR.filter((g) => !g.found && Object.keys(g.recipe || {}).length > 0 && !isFletchedBow(g));
+// Short and long bows are made at the Fletching menu and cloth and fur at the Weaving menu; everything else forgeable is at the forge.
+const forgeable = GEAR.filter((g) => !g.found && Object.keys(g.recipe || {}).length > 0 && madeAtForge(g));
 const listOf = (name) => [...src.match(new RegExp(`const ${name} = \\[(.*)\\];`))[1].matchAll(/\['(\w+)'/g)].map((m) => m[1]);
 
 test('the forge lists every forgeable piece, the quiver included, from one list', () => {
-  assert.match(src, /for \(const g of GEAR\) \{[^}]*?if \(!forgeable\(g\) \|\| isFletchedBow\(g\)\) continue;/, 'built straight from every forgeable piece but the bows');
+  assert.match(src, /for \(const g of GEAR\) \{[^}]*?if \(!forgeable\(g\) \|\| !madeAtForge\(g\)\) continue;/, 'built straight from every forgeable piece but the bows and the clothes');
   assert.ok(forgeable.some((g) => g.id === 'quiver'), 'the quiver is forgeable');
 });
 

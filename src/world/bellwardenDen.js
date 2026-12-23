@@ -1,3 +1,4 @@
+import { SURFACE_GLSL } from './waterDetail.js';
 import * as THREE from 'three';
 import { ClockBits, seedHash, spotSeed } from './ambientClock.js';
 import { worldSeconds } from './worldClock.js';
@@ -332,6 +333,7 @@ function waterMaterial() {
       attribute float aEdge; varying vec2 vP; varying float vEdge;
       void main(){ vP = position.xz; vEdge = aEdge; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: `
+      ${SURFACE_GLSL}
       varying vec2 vP; varying float vEdge; uniform float uTime;
       float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float n(vec2 p){ vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -341,9 +343,10 @@ function waterMaterial() {
         float a = n(p + vec2(uTime * 0.25, uTime * 0.12));
         float b = n(p * 1.7 - vec2(uTime * 0.18, -uTime * 0.21));
         float c = abs(a - b);
-        float caustic = smoothstep(0.12, 0.0, c);
+        float caustic = 1.0 - smoothstep(0.0, 0.12, c);
         vec3 col = mix(vec3(0.05, 0.28, 0.27), vec3(0.18, 0.58, 0.5), a * 0.6 + b * 0.4);
         col += vec3(0.55, 1.0, 0.9) * caustic * 0.5;
+        col = poolDetail(col, vP, uTime*.75, vec3(.43,.86,.87), .85);
         float foam = smoothstep(0.55, 0.0, vEdge) * (0.6 + 0.4 * sin(uTime * 1.7 + vP.x * 1.3 + vP.y));
         col = mix(col, vec3(0.85, 0.98, 0.96), foam * 0.6);
         float alpha = 0.42 + caustic * 0.22 + foam * 0.3;
