@@ -1,6 +1,6 @@
 import { VoxelModel, hash3, jitter, shade } from '../engine/voxel.js';
 import { bundle } from './models.js';
-import { buildRowboat } from './windwardModels.js';
+import { buildBollard, buildGangplank, buildHarborCrane, buildQuayEdge, buildRowboat } from './windwardModels.js';
 import { KS, cyl, ringV, cone, masonry } from './keepKit.js';
 
 /**
@@ -566,19 +566,6 @@ export function buildStatue() {
   return bundle([[m, 0.2, 10, 0, 10]]);
 }
 
-/** A gangway: a plank from the quay to the ship's rail, `len` units. Runs along +x. */
-export function buildGangway(len = 7) {
-  const L = Math.round(len / 0.2);
-  const m = new VoxelModel(L, 20, 12);
-  for (let x = 0; x < L; x++) {
-    const y = 2 + Math.round((x / L) * 8);
-    m.box(x, y, 2, x + 1, y + 1, 10, (xx, yy, z) => J(0xa07848, xx, yy, z, 51, 0.06));
-    if (x % 6 === 0) m.box(x, y + 1, 2, x + 1, y + 2, 10, 0x6a4a28);
-  }
-  for (const z of [2, 9]) for (let x = 0; x < L; x++) m.box(x, 2 + Math.round((x / L) * 8) + 2, z, x + 1, 2 + Math.round((x / L) * 8) + 3, z + 1, 0xece0bc);
-  return bundle([[m, 0.2, 0, 0, 6]]);
-}
-
 /** A street banner: a tall pole with a crossbar and a pennant, 7 units high. */
 export function buildBannerPole(color = 0x1f3a5f) {
   const m = new VoxelModel(22, 40, 8);
@@ -791,7 +778,10 @@ export function buildFalenstineModels() {
     stall: (c, g) => (kinds[`stall${c}${g}`] ||= buildStall(c, g)),
     fountain: () => (kinds.fountain ||= buildFountain()),
     statue: () => (kinds.statue ||= buildStatue()),
-    gangway: () => (kinds.gangway ||= buildGangway()),
+    gangway: (run, rise) => (kinds[`gangway${run}:${rise}`] ||= buildGangplank({ run, rise, wid: 1.3, seed: 3 })),
+    quayEdge: (len, steps, seed) => (kinds[`quay${len}:${steps}:${seed}`] ||= buildQuayEdge({ len, steps, seed })),
+    bollard: (v) => (kinds[`bollard${v}`] ||= buildBollard(v, v ? 3 : 1)),
+    crane: () => (kinds.crane ||= buildHarborCrane()),
     boat: () => (kinds.boat ||= buildBoat()),
     bannerPole: (c) => (kinds[`pole${c}`] ||= buildBannerPole(c)),
     bench: () => (kinds.bench ||= buildBench()),

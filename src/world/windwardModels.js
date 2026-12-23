@@ -14,6 +14,9 @@ const flo = Math.floor;
 const lerp = (a, b, t) => a + (b - a) * t;
 const pickC = (arr, x, y, z, s) => arr[flo(hash3(x, y, z, s) * arr.length) % arr.length];
 const ROPE = [0xd6c394, 0xb59f6e];
+/** A laid rope: strands winding round it, `k` voxels along and `row` across. */
+const LAY = [0xcfbb8a, 0xc6b17e, 0xb7a272];
+const lay = (k, row = 0) => LAY[(((k + row) % 3) + 3) % 3];
 const TAR = 0x3a2e24;
 const IRON = 0x33363d;
 const LAMP = 0xffc860;
@@ -60,8 +63,7 @@ class Rig {
     for (let i = 0; i <= n; i++) {
       const t = i / n;
       const x = this.ox + lerp(ax, bx, t) / this.s, y = this.oy + (lerp(ay, by, t) - Math.sin(t * Math.PI) * sag) / this.s, z = this.oz + lerp(az, bz, t) / this.s;
-      const c = color ?? ROPE[(i >> 2) & 1];
-      for (let k = 0; k < th; k++) this.M.set(flo(x), flo(y) + k, flo(z), c);
+      for (let k = 0; k < th; k++) this.M.set(flo(x), flo(y) + k, flo(z), color ?? lay(i >> 1, k));
     }
   }
 
@@ -266,6 +268,57 @@ function sail(R, pts, belly, P, seed, zAt = 0) {
       const c = reef ? (vx % 3 === 0 ? ROPE[1] : P.sailLo) : seamed ? P.sailLo : mix(P.sail, P.sailLo, 0.35 * hash3(vx >> 2, vy >> 2, 0, seed));
       R.M.set(vx, vy, R.Z(zb), J(c, vx, vy, 0, seed, 0.04));
     }
+}
+
+/** A gull standing on `y`, looking along `face` (-1 or 1) of x. */
+function gull(R, x, y, z, face = 1) {
+  const s = R.s;
+  const f = (a, b, c, d, e, g, col) => R.fill(x + face * a, x + face * b, y + c, y + d, z + e, z + g, col);
+  for (const e of [-s, 0]) f(0, s, 0, s, e, e + s, 0xe0a03a);
+  f(-2 * s, 2 * s, s, 3 * s, -s, s, 0xf4f4f0);
+  f(-3 * s, s, 2 * s, 3 * s, -1.5 * s, 1.5 * s, 0x9aa6b0);
+  f(-4 * s, -3 * s, 2 * s, 3 * s, -s, s, 0x2a2d33);
+  f(s, 3 * s, 3 * s, 5 * s, -s, s, 0xf8f8f4);
+  f(3 * s, 4 * s, 3 * s, 4 * s, -s / 2, s / 2, 0xe8a83a);
+}
+
+/** An iron horn cleat on y, lying along x, with a line made fast on it. */
+function cleat(R, x, y, z, seed) {
+  const s = R.s;
+  R.fill(x - s, x + s, y, y + s, z - s / 2, z + s / 2, iron(seed));
+  R.fill(x - 2 * s, x + 2 * s, y + s, y + 2 * s, z - s / 2, z + s / 2, iron(seed + 1));
+}
+
+/** The low timber that edges a quay or pier, `y` up on its blocks, along x between a and b; `gaps` are left open. */
+function kerb(R, a, b, z, seed, gaps = []) {
+  const s = R.s;
+  const open = (x) => gaps.some(([g0, g1]) => x > g0 && x < g1);
+  for (let x = R.X(a); x < R.X(b); x++) {
+    const xm = R.xm(x);
+    if (open(xm)) continue;
+    const block = (x - R.X(a)) % R.n(1.0) < R.n(0.3);
+    const joint = (x - R.X(a)) % R.n(3) === R.n(3) - 1;
+    for (let k = 0; k < 2; k++) {
+      const vz = R.Z(z) - 1 + k;
+      if (block) R.M.set(x, R.Y(0), vz, J(0x4f3220, x, 0, vz, seed, 0.1));
+      R.M.set(x, R.Y(0) + 1, vz, J(joint ? 0x4a3018 : mix(0x7d5733, 0x926a42, hash3(x >> 3, k, vz, seed)), x, 1, vz, seed + 1, 0.06));
+    }
+  }
+}
+
+/** A ladder of rungs between two stiles down a pier's side that faces z (`dir`), or its end when `alongX`. */
+function ladder(R, x, y0, y1, z, seed) {
+  const s = R.s;
+  for (const e of [-0.24, 0.24]) R.fill(x + e, x + e + s, y0, y1, z, z + s, wood(0x5a3b22, seed));
+  for (let y = y0 + 0.2; y < Math.min(0, y1); y += 0.3) R.fill(x - 0.24, x + 0.24 + s, y, y + s, z, z + s, wood(0x8a6238, seed + 1));
+}
+
+/** The colour of a trodden plank: paler down the middle where boots go, dark and mossy along the edges. */
+function worn(tone, across, x, z, seed) {
+  const r = hash3(x, z, 5, seed);
+  if (across > 0.8 && r > 0.93) return 0x5f6f3e;
+  if (across > 0.72) return shade(tone, 0.88 + 0.08 * hash3(x >> 2, z, 1, seed));
+  return across < 0.45 ? shade(mix(tone, 0xc0a47c, 0.16), 1.02) : tone;
 }
 
 /** A lantern: brass cage round a lit glass. */
@@ -893,7 +946,7 @@ function pile(R, x, z, bottom, top, seed, waterline, wrap = false) {
     cyl(R.M, R.ox + x / s, R.oz + z / s, y, y + 1, (ym < -1.2 ? 0.27 : 0.23) / s, (vx, vy, vz) => {
       const r = hash3(vx, vy, vz, seed);
       if (ym < 0.12 && ym > -0.28) return J(r > 0.3 ? 0x3a7a44 : 0x2f5f3a, vx, vy, vz, seed, 0.12);
-      if (ym <= -0.28) return r > 0.9 ? 0xb9b6a4 : J(mix(0x4a4a38, 0x3f5a42, hash3(vx, vy >> 2, vz, seed)), vx, vy, vz, seed, 0.1);
+      if (ym <= -0.28) return r > 0.84 ? (r > 0.93 ? 0xd2cfbe : 0xa09c8c) : J(mix(0x4a4a38, 0x3f5a42, hash3(vx, vy >> 2, vz, seed)), vx, vy, vz, seed, 0.1);
       if (ym < 0.45) return J(mix(0x4a3a2a, 0x5a4a34, r), vx, vy, vz, seed, 0.08);
       return J(mix(0x6a4a2c, 0x8a6238, hash3(vx >> 1, vy >> 3, vz >> 1, seed)), vx, vy, vz, seed, 0.07);
     });
@@ -901,7 +954,7 @@ function pile(R, x, z, bottom, top, seed, waterline, wrap = false) {
   // End grain on top, and an iron band under it.
   R.post(x, z, top, top + s, 0.2, (vx, vy, vz) => J(0xa5855a, vx, vy, vz, seed, 0.08));
   R.post(x, z, top - 0.3, top - 0.3 + s, 0.27, iron(seed));
-  if (wrap) for (let k = 0; k < 3; k++) R.post(x, z, top - 0.62 + k * s, top - 0.62 + (k + 1) * s, 0.28, (vx, vy, vz) => J(ROPE[(vx + vz + k) & 1], vx, vy, vz, seed, 0.06));
+  if (wrap) for (let k = 0; k < 3; k++) R.post(x, z, top - 0.62 + k * s, top - 0.62 + (k + 1) * s, 0.28, (vx, vy, vz) => J(lay(vx - vz, k), vx, vy, vz, seed, 0.06));
 }
 
 /**
@@ -909,12 +962,13 @@ function pile(R, x, z, bottom, top, seed, waterline, wrap = false) {
  * and the origin at its centre. `rope`: which sides ([-z, +z]) carry the rope rail. `berth`: -1 or 1 makes that
  * side a berth instead (bollards, a ladder to the water, fenders; `tie` puts a stanchion at its -x / +x end for the
  * neighbouring rail's ropes). `head`: the seaward end, with lamps on its
- * corner piles and a rail across. `shore`: the landward end, with a lamp arch over the walkway.
+ * corner piles, a ladder and a rail across. `shore`: the landward end, with a lamp arch over the walkway. `lamp`: a
+ * lamp post on that side's pile; `bird`: a gull on that side's pile.
  */
-export function buildPierPiece({ len = 6, wid = 4, drop = 3.9, waterline = -1.05, rope = [true, true], berth = 0, tie = [false, false], head = false, shore = false, lamp = 0, seed = 1 } = {}) {
+export function buildPierPiece({ len = 6, wid = 4, drop = 3.9, waterline = -1.05, rope = [true, true], berth = 0, tie = [false, false], head = false, shore = false, lamp = 0, bird = 0, seed = 1 } = {}) {
   const s = 0.1;
   const hz = wid / 2;
-  const R = new Rig(s, -len / 2, -drop, -hz - 0.7, len / 2, head || shore || lamp ? 3.5 : 1.3, hz + 0.7);
+  const R = new Rig(s, -len / 2, -drop, -hz - 0.7, len / 2 + (head ? 0.3 : 0), shore ? 3.9 : head || lamp ? 3.5 : 1.7, hz + 0.7);
   const M = R.M;
   const x0 = -len / 2, x1 = len / 2;
   // Stringers under the planks and a fascia along each edge.
@@ -938,7 +992,7 @@ export function buildPierPiece({ len = 6, wid = 4, drop = 3.9, waterline = -1.05
         continue;
       }
       const grain = (z + pi * 5) % 9 === 0 || hash3(x, z, pi, seed) > 0.96 ? 0.88 : 1;
-      M.set(x, top - 1, z, J(shade(tone, grain), x, top, z, seed + 4, 0.06));
+      M.set(x, top - 1, z, J(worn(shade(tone, grain), Math.abs(R.zm(z)) / hz, x, z, seed), x, top, z, seed + 4, 0.06));
       M.set(x, top - 2, z, J(shade(tone, 0.82), x, top, z, seed + 5, 0.06));
       if ((x - X0) % pitch === 1 && (z === Z0 + 2 || z === Z1 - 3 || z === ((Z0 + Z1) >> 1))) M.set(x, top - 1, z, 0x2a2420);
     }
@@ -950,6 +1004,16 @@ export function buildPierPiece({ len = 6, wid = 4, drop = 3.9, waterline = -1.05
   R.fill(px - 0.16, px + 0.16, -1.0, -0.62, -hz - 0.3, hz + 0.3, (x, y, z) => J(0x4f3220, x, y, z, seed + 8, 0.1));
   for (const side of [-1, 1]) pile(R, px, side * (hz + 0.3), -drop, postTop[side], seed + 10 + side, waterline, true);
   for (const dir of [-1, 1]) R.line(px, -1.1, dir * (hz + 0.15), px, -drop + 0.9, -dir * (hz + 0.15), (x, y, z) => J(0x4a3420, x, y, z, seed + 9, 0.1), 2);
+  // Knee braces along the pier from each pile up to the stringers, and a waler bolted low between the pair.
+  for (const side of [-1, 1]) for (const d of head ? [-1] : [-1, 1]) R.line(px, -1.5, side * (hz + 0.1), px + d * 1.1, -0.5, side * (hz + 0.02), (x, y, z) => J(0x55381f, x, y, z, seed + 9, 0.1), 2);
+  // The kerb along each edge, left open where a ladder comes up and under the landward arch.
+  for (const side of [-1, 1]) {
+    const gaps = berth === side ? [[0.62, 1.48]] : [];
+    if (shore) gaps.push([x0 - 1, x0 + 0.9]);
+    kerb(R, x0, x1, side * (hz - 0.12), seed + 40 + side, gaps);
+    if (berth !== side && !shore) cleat(R, (hash3(side + 3, seed, 1, 8) - 0.5) * (len - 3), 0.2, side * (hz - 0.12), seed);
+  }
+  if (bird && !lamp && !head) gull(R, px, postTop[bird] + s, bird * (hz + 0.3), seed % 2 ? 1 : -1);
   // Rope rails from pile to pile (the piece ends half way between two bents).
   for (const side of [-1, 1]) {
     const on = rope[side < 0 ? 0 : 1] && berth !== side;
@@ -960,8 +1024,8 @@ export function buildPierPiece({ len = 6, wid = 4, drop = 3.9, waterline = -1.05
       const t = Math.abs(R.xm(x)) / (len / 2);
       for (const [yy, sagM] of [[0.62, 0.3], [0.3, 0.16]]) {
         const y = R.Y(yy - Math.sin((t * Math.PI) / 2) * sagM);
-        M.set(x, y, R.Z(z), J(ROPE[(x >> 1) & 1], x, y, 0, seed, 0.06));
-        M.set(x, y + 1, R.Z(z), J(ROPE[((x >> 1) + 1) & 1], x, y, 1, seed, 0.06));
+        M.set(x, y, R.Z(z), J(lay(x), x, y, 0, seed, 0.05));
+        if (yy > 0.5) M.set(x, y + 1, R.Z(z), J(lay(x, 1), x, y, 1, seed, 0.05));
       }
     }
   }
@@ -979,11 +1043,10 @@ export function buildPierPiece({ len = 6, wid = 4, drop = 3.9, waterline = -1.05
     for (const bx of [-2.1, 2.1]) {
       R.post(bx, z - berth * 0.3, 0, 0.42, 0.13, iron(seed + 20));
       R.post(bx, z - berth * 0.3, 0.42, 0.5, 0.2, iron(seed + 20));
-      for (let k = 0; k < 2; k++) R.post(bx, z - berth * 0.3, 0.14 + k * s, 0.14 + (k + 1) * s, 0.19, (vx, vy, vz) => J(ROPE[(vx + vz) & 1], vx, vy, vz, seed, 0.06));
+      for (let k = 0; k < 2; k++) R.post(bx, z - berth * 0.3, 0.14 + k * s, 0.14 + (k + 1) * s, 0.19, (vx, vy, vz) => J(lay(vx - vz, k), vx, vy, vz, seed, 0.06));
     }
     const lz = z + berth * 0.16;
-    for (const e of [-0.24, 0.24]) R.fill(1.0 + e, 1.0 + e + s, waterline - 0.7, 0.75, lz, lz + s, wood(0x5a3b22, seed + 21));
-    for (let y = waterline - 0.5; y < 0; y += 0.3) R.fill(0.76, 1.24 + s, y, y + s, lz, lz + s, wood(0x8a6238, seed + 22));
+    ladder(R, 1.0, waterline - 0.7, 0.75, lz, seed + 21);
     for (const fxm of [-1.2, -0.3, 2.6]) fender(R, fxm, -0.15, z + berth * 0.26, 0.7);
     // Where the berth meets a railed length, a stanchion takes the end of its ropes.
     tie.forEach((on, i) => {
@@ -996,7 +1059,7 @@ export function buildPierPiece({ len = 6, wid = 4, drop = 3.9, waterline = -1.05
   if (head) {
     // The end beam, a rope across, and a lamp on each corner pile.
     R.fill(x1 - 0.12, x1 + 0.08, -0.5, -0.2, -hz, hz, (x, y, z) => J(0x7a4e2c, x, y, z, seed + 1, 0.07));
-    for (const [yy, sagM] of [[0.62, 0.2], [0.3, 0.1]]) R.rope(px, yy, -hz - 0.3, px, yy, hz + 0.3, sagM, null, 2);
+    for (const [yy, sagM] of [[0.62, 0.2], [0.3, 0.1]]) R.rope(px, yy, -hz - 0.3, px, yy, hz + 0.3, sagM, null, yy > 0.5 ? 2 : 1);
     for (const side of [-1, 1]) {
       const z = side * (hz + 0.3);
       R.fill(px - 0.05, px + 0.05, postTop[side], 2.6, z - 0.05, z + 0.05, wood(0x4f3220, seed + 23));
@@ -1004,8 +1067,16 @@ export function buildPierPiece({ len = 6, wid = 4, drop = 3.9, waterline = -1.05
       R.fill(px - s / 2, px + s / 2, 2.38, 2.5, z - side * 0.36, z - side * 0.36 + s, IRON);
       lantern(R, px, 2.0, z - side * 0.36 + s / 2, 0.3);
       R.rope(-len / 2, 0.32, z, px, 0.62, z, 0.12, null, 2);
-      R.rope(-len / 2, 0.14, z, px, 0.3, z, 0.06, null, 2);
+      R.rope(-len / 2, 0.14, z, px, 0.3, z, 0.06);
+      // Fenders over the end beam for boats that nose in.
+      fender(R, x1 + 0.14, -0.1, side * hz * 0.62, 0.75);
     }
+    // A ladder down the end, a life ring on the lamp post, a kerb across.
+    for (const e of [-0.24, 0.24]) R.fill(x1 + 0.06, x1 + 0.06 + s, waterline - 0.7, 0, e, e + s, wood(0x5a3b22, seed + 21));
+    for (let y = waterline - 0.5; y < 0; y += 0.3) R.fill(x1 + 0.06, x1 + 0.06 + s, y, y + s, -0.24, 0.24 + s, wood(0x8a6238, seed + 22));
+    lifeRing(R, px - 0.02, 1.35, -hz - 0.3 + s * 1.2);
+    R.fill(x1 - 0.2, x1, 0, 0.2, -hz + 0.2, -0.5, wood(0x7d5733, seed + 41));
+    R.fill(x1 - 0.2, x1, 0, 0.2, 0.5, hz - 0.2, wood(0x7d5733, seed + 42));
     coil(R, x1 - 1.5, 0, -0.9, 0.4, seed + 24);
   }
   if (shore) {
@@ -1022,6 +1093,18 @@ export function buildPierPiece({ len = 6, wid = 4, drop = 3.9, waterline = -1.05
       R.fill(x0 + 0.56, x0 + 0.56 + s, 2.55 - (i % 2) * 0.1, 2.84, z, z + s, ROPE[i & 1]);
       R.ball(x0 + 0.6, 2.46 - (i % 2) * 0.1, z + s / 2, 0.1, 0.12, 0.1, i % 2 ? 0xe07a2a : 0x3f8fb0);
     }
+    // A painted board over the lintel, a fish on both faces.
+    R.fill(x0 + 0.52, x0 + 0.64, 3.0, 3.7, -0.8, 0.8, (x, y, z) => J(shade(0x2f5f6e, (y - R.Y(3.0)) % 3 === 0 ? 0.84 : 1), x, y, z, seed + 27, 0.05));
+    for (const [z0, z1, y0, y1] of [[-0.85, 0.85, 3.68, 3.78], [-0.85, 0.85, 2.96, 3.04]]) R.fill(x0 + 0.5, x0 + 0.66, y0, y1, z0, z1, wood(0x8a6238, seed + 28));
+    const fish = ['...11111...1', '.111111111.1', '110111111111', '.111111111.1', '...11111...1'];
+    fish.forEach((row, j) => [...row].forEach((c, i) => {
+      if (c !== '1') return;
+      // Painted on, not nailed on: each face's own voxel. The head points the same way along the board on both.
+      for (const vx of [R.X(x0 + 0.52), R.X(x0 + 0.52) + R.n(0.12) - 1]) M.set(vx, R.Y(3.12) + 4 - j, R.Z(0) - 6 + i, 0xe9e2d0);
+    }));
+
+    // The way on: a header beam and a tread down to the ground.
+    R.fill(x0, x0 + 0.14, -0.5, -0.2, -hz, hz, wood(0x6a4424, seed + 29));
   }
   return bundle([R.entry()]);
 }
@@ -1038,9 +1121,10 @@ export function pierLamps({ len = 6, wid = 4, head = false, shore = false, lamp 
  * A square fishing stage at a pier's end: `size` m of planks on nine piles, its deck top at y 0 and the origin at
  * its centre. The pier joins it on the -x side, which stays open over the pier's width (`gate`); rope rails run
  * round the rest. Lamps stand on the two seaward corner piles; a gutting table stands in the middle, crates and
- * a keg in one landward corner and a rod rack in the other.
+ * a keg in one landward corner and a rod rack in the other. `gangway`: -1 or 1 opens that side's rail (z) just
+ * seaward of its middle pile, where a ship's gangplank comes aboard.
  */
-export function buildPierStage({ size = 10, gate = 3.4, drop = 3.6, waterline = -0.65, seed = 1, s = 0.125 } = {}) {
+export function buildPierStage({ size = 10, gate = 3.4, drop = 3.6, waterline = -0.65, seed = 1, s = 0.125, gangway = 0 } = {}) {
   const hs = size / 2;
   const R = new Rig(s, -hs - 0.7, -drop, -hs - 0.7, hs + 0.7, 3.5, hs + 0.7);
   const M = R.M;
@@ -1063,7 +1147,7 @@ export function buildPierStage({ size = 10, gate = 3.4, drop = 3.6, waterline = 
       const far = z >= butt;
       const t2 = far ? shade(tone, 0.93 + 0.14 * hash3(pi, 9, 1, seed)) : tone;
       const grain = (z + pi * 5) % 9 === 0 || hash3(x, z, pi, seed) > 0.96 || z === butt ? 0.86 : 1;
-      M.set(x, top - 1, z, J(shade(t2, grain), x, top, z, seed + 4, 0.06));
+      M.set(x, top - 1, z, J(worn(shade(t2, grain), Math.max(Math.abs(R.xm(x)), Math.abs(R.zm(z))) / hs - 0.12, x, z, seed), x, top, z, seed + 4, 0.06));
       M.set(x, top - 2, z, J(shade(t2, 0.82), x, top, z, seed + 5, 0.06));
       if ((x - X0) % pitch === 1 && (z === Z0 + 2 || z === Z1 - 3 || z === butt - 2 || z === butt + 2)) M.set(x, top - 1, z, 0x2a2420);
     }
@@ -1082,11 +1166,16 @@ export function buildPierStage({ size = 10, gate = 3.4, drop = 3.6, waterline = 
     for (const dir of [-1, 1]) R.line(px, -1.1, dir * hs, px, -drop + 0.9, 0, (x, y, z) => J(0x4a3420, x, y, z, seed + 9, 0.1), 2);
   }
   const rail = (ax, az, bx, bz) => {
-    for (const [yy, sagM] of [[0.62, 0.26], [0.3, 0.14]]) R.rope(ax, yy, az, bx, yy, bz, sagM, null, 2);
+    for (const [yy, sagM] of [[0.62, 0.26], [0.3, 0.14]]) R.rope(ax, yy, az, bx, yy, bz, sagM, null, yy > 0.5 ? 2 : 1);
   };
   for (const side of [-1, 1]) {
     for (let i = 0; i < 2; i++) {
-      rail(at[i], side * (hs + 0.3), at[i + 1], side * (hs + 0.3));
+      const z = side * (hs + 0.3);
+      if (side === gangway && i === 1) {
+        R.fill(1.64, 1.76, -0.4, 0.8, z - 0.06, z + 0.06, wood(0x5a3b22, seed + 26));
+        R.fill(1.62, 1.78, 0.8, 0.86, z - 0.08, z + 0.08, 0x8a6238);
+        rail(1.7, z, at[2], z);
+      } else rail(at[i], z, at[i + 1], z);
       rail(hs + 0.3, at[i], hs + 0.3, at[i + 1]);
     }
     // Landward side: railed from the corner in to a post at the pier's edge.
@@ -1101,6 +1190,17 @@ export function buildPierStage({ size = 10, gate = 3.4, drop = 3.6, waterline = 
     R.fill(px - 0.36, px - 0.36 + s, 2.38, 2.5, z - s / 2, z + s / 2, IRON);
     lantern(R, px - 0.36 + s / 2, 2.0, z, 0.3);
   }
+  // Kerbs, cleats, a life ring, fenders and a gull; braces from the piles to the planks.
+  for (const side of [-1, 1]) {
+    kerb(R, -hs, hs, side * (hs - 0.14), seed + 40 + side, side === gangway ? [[0.1, 1.65]] : []);
+    cleat(R, -2.4, 0.25, side * (hs - 0.14), seed);
+    cleat(R, 3.2, 0.25, side * (hs - 0.14), seed + 1);
+    for (const fx of [-3.4, 2.6]) fender(R, fx, -0.1, side * (hs + 0.24), 0.7);
+    for (const px of at) for (const d of [-1, 1]) if (Math.abs(px + d) < hs) R.line(px, -1.5, side * (hs + 0.1), px + d * 1.1, -0.5, side * hs, (x, y, z) => J(0x55381f, x, y, z, seed + 9, 0.1), 2);
+  }
+  R.fill(hs - 0.25, hs, 0, 0.25, -hs + 0.3, hs - 0.3, wood(0x7d5733, seed + 41));
+  lifeRing(R, hs + 0.28, 1.35, -hs - 0.3 + s * 1.2);
+  gull(R, hs + 0.3, tops[`${hs + 0.3},0`] + s, 0, -1);
   // The gutting table: a catch laid out, a knife, a bucket under it.
   R.fill(-0.7, 0.7, 0.74, 0.82, -0.45, 0.45, wood(0x8a6238, seed + 30));
   for (const tx of [-0.62, 0.56]) for (const tz of [-0.38, 0.32]) R.fill(tx, tx + 0.08, 0, 0.74, tz, tz + 0.08, wood(0x5a3b22, seed + 30));
@@ -1136,6 +1236,171 @@ export function buildPierStage({ size = 10, gate = 3.4, drop = 3.6, waterline = 
 export function buildMooringLine(len = 2, rise = 0, sag = 0.25) {
   const R = new Rig(0.0625, -0.1, Math.min(0, rise) - sag - 0.1, -0.1, len + 0.1, Math.max(0, rise) + 0.2, 0.1);
   R.rope(0, 0, 0, len, rise, 0, sag, null, 2);
+  return bundle([R.entry()]);
+}
+
+/**
+ * A gangplank from a quay up to a ship's rail: its foot at the origin, running `run` along +x and climbing `rise`.
+ * Two stringers under cleated boards, stanchions with rope hand lines, a roller at the foot and hooks over the rail.
+ */
+export function buildGangplank({ run = 5, rise = 2.3, wid = 1.1, seed = 1 } = {}) {
+  const s = 0.1;
+  const hz = wid / 2;
+  const R = new Rig(s, -0.4, -0.2, -hz - 0.3, run + 0.5, rise + 1.4, hz + 0.3);
+  const M = R.M;
+  const at = (xm) => 0.12 + rise * clamp(xm / run, 0, 1);
+  const n = R.n(run);
+  // A steep brow is a stair: its cleats come closer together.
+  const pitch = rise / run > 0.8 ? 3 : 4;
+  for (let i = 0; i < n; i++) {
+    const x = R.X(0) + i, y = R.Y(at(i * s)), y1 = R.Y(at((i + 1) * s));
+    for (let z = R.Z(-hz); z < R.Z(hz); z++) {
+      const edge = z === R.Z(-hz) || z === R.Z(hz) - 1;
+      const seam = (z - R.Z(-hz)) % 4 === 3;
+      for (let k = y; k <= Math.max(y, y1 - 1); k++) M.set(x, k, z, J(shade(edge ? 0x6a4424 : 0xa07848, seam ? 0.84 : 1), x, y, z, seed, 0.06));
+      if (edge) for (let k = 1; k <= 2; k++) M.set(x, y - k, z, J(0x5a3a24, x, y, z, seed, 0.08));
+      else if (i % pitch === 1) M.set(x, y + 1, z, J(0x6a4a28, x, y, z, seed + 1, 0.08));
+    }
+  }
+  const posts = Math.max(2, Math.round(Math.hypot(run, rise) / 1.5));
+  for (const side of [-1, 1]) {
+    const z = side * (hz + 0.05);
+    let last = null;
+    for (let i = 0; i <= posts; i++) {
+      const xm = 0.15 + ((run - 0.3) * i) / posts;
+      const y = at(xm);
+      R.fill(xm - s / 2, xm + s / 2, y - 0.1, y + 0.95, z - s / 2, z + s / 2, wood(0x5a3b22, seed + 2));
+      R.fill(xm - s / 2, xm + s / 2, y + 0.95, y + 1.05, z - s / 2, z + s / 2, 0xc9a23a);
+      if (last) for (const [h, sag] of [[0.9, 0.12], [0.5, 0.08]]) R.rope(last[0], last[1] + h, z, xm, y + h, z, sag);
+      last = [xm, y];
+    }
+    // The hooks that hold it over the ship's rail.
+    R.fill(run - 0.1, run + 0.35, rise + 0.02, rise + 0.12, side * (hz - 0.2) - s / 2, side * (hz - 0.2) + s / 2, iron(seed));
+    R.fill(run + 0.25, run + 0.35, rise - 0.2, rise + 0.12, side * (hz - 0.2) - s / 2, side * (hz - 0.2) + s / 2, iron(seed));
+  }
+  R.fill(-0.12, 0.08, 0, 0.16, -hz - 0.1, hz + 0.1, iron(seed + 3));
+  return bundle([R.entry()]);
+}
+
+/* ------------------------------------------------------------------ */
+/* Stone quays                                                         */
+/* ------------------------------------------------------------------ */
+
+const COPING = [0xcac4b4, 0xbdb7a7, 0xd3cdbd, 0xb2ac9d];
+const ASHLAR = [0xa8a294, 0x9b9588, 0xb1ab9c, 0x928c80];
+
+/**
+ * A length of stone quay edge, along x with the water on +z: the coping course that finishes the paving (its top at
+ * y 0, let in 0.7 m behind the edge), the dressed wall under it, stained and weeded at the waterline, timber
+ * fenders strapped to the wall and an iron mooring ring. `steps`: a ladder let into the wall.
+ */
+export function buildQuayEdge({ len = 8, drop = 3, waterline = -1.05, steps = false, seed = 1 } = {}) {
+  const s = 0.125;
+  const R = new Rig(s, -len / 2, -drop, -0.75, len / 2, 0.9, 0.7);
+  const M = R.M;
+  const X0 = R.X(-len / 2), X1 = R.X(len / 2);
+  const stone = R.n(1), course = R.n(0.5);
+  for (let x = X0; x < X1; x++) {
+    // Coping: metre blocks with a worn arris, proud of the wall by a hand.
+    const b = flo((x - X0) / stone);
+    const joint = (x - X0) % stone === 0;
+    const tone = COPING[flo(hash3(b, 0, 3, seed) * COPING.length)];
+    for (let z = R.Z(-0.7); z < R.Z(0.2); z++) for (let y = R.Y(-0.375); y < R.Y(0); y++) {
+      const lip = z === R.Z(0.2) - 1 && y === R.Y(0) - 1;
+      if (lip && hash3(x >> 1, b, 2, seed) > 0.8) continue;
+      const top = y === R.Y(0) - 1;
+      M.set(x, y, z, J(joint || z === R.Z(-0.7) ? 0x8a8474 : top && hash3(x, z, 0, seed) > 0.95 ? shade(tone, 0.86) : tone, x, y, z, seed, 0.05));
+    }
+    // The wall: half-bonded ashlar down to the bed.
+    for (let y = R.Y(-drop); y < R.Y(-0.375); y++) {
+      const row = flo((R.Y(-0.375) - 1 - y) / course);
+      const off = row % 2 ? stone >> 1 : 0;
+      const mortar = (R.Y(-0.375) - 1 - y) % course === course - 1 || (x - X0 + off) % stone === 0;
+      const ym = R.ym(y) - waterline;
+      const r = hash3(x, y, row, seed);
+      let c = mortar ? 0x6f695e : ASHLAR[flo(hash3(flo((x - X0 + off) / stone), row, 5, seed) * ASHLAR.length)];
+      if (ym < 0.15 && ym > -0.3) c = r > 0.35 ? 0x3f7446 : 0x355c3b;
+      else if (ym <= -0.3) c = r > 0.9 ? 0xb9b6a4 : mix(c, 0x3f5a42, 0.55);
+      else if (ym < 0.5) c = mix(c, 0x4f5a48, 0.4 * (1 - ym / 0.5) + 0.2 * r);
+      for (let z = R.Z(-0.1); z < R.Z(0.08); z++) M.set(x, y, z, J(c, x, y, z, seed + 1, 0.06));
+    }
+  }
+  // Fenders: squared timbers in iron straps, rubbed pale at a hull's height.
+  const at = steps ? [-len / 2 + 1, len / 2 - 1] : [-len / 4, len / 4];
+  for (const fx of at) {
+    R.fill(fx - 0.15, fx + 0.15, waterline - 0.9, -0.12, 0.08, 0.38, (x, y, z) => {
+      const ym = R.ym(y) - waterline;
+      return J(ym < 0.1 ? 0x3a5a3a : ym < 0.4 ? 0x4a3a2a : mix(0x6a4a2c, 0x9a7446, hash3(x, y >> 2, z, seed) * 0.8), x, y, z, seed + 6, 0.07);
+    });
+    for (const y of [-0.45, waterline + 0.12]) R.fill(fx - 0.2, fx + 0.2, y, y + s, 0.08, 0.42, iron(seed));
+  }
+  // A mooring ring hung from a staple.
+  const rx = steps ? 1.5 : 0;
+  R.fill(rx - 0.12, rx + 0.12, -0.62, -0.5, 0.08, 0.2, iron(seed + 2));
+  for (let a = 0; a < 24; a++) M.set(R.X(rx + Math.cos((a / 24) * (Math.PI * 2)) * 0.2), R.Y(-0.8 + Math.sin((a / 24) * (Math.PI * 2)) * 0.2), R.Z(0.16), J(0x5a4a3c, a, 0, 0, seed, 0.1));
+  if (steps) {
+    for (const e of [-0.28, 0.28]) {
+      R.fill(e - s / 2, e + s / 2, waterline - 0.8, 0.6, 0.22, 0.22 + s, iron(seed));
+      R.fill(e - s / 2, e + s / 2, 0.5, 0.62, -0.25, 0.22 + s, iron(seed));
+      R.fill(e - s / 2, e + s / 2, 0, 0.6, -0.25, -0.25 + s, iron(seed));
+    }
+    for (let y = waterline - 0.7; y < 0; y += 0.3) R.fill(-0.28, 0.28, y, y + s, 0.22, 0.22 + s, iron(seed + 1));
+  }
+  return bundle([R.entry()]);
+}
+
+/** A cast mooring bollard on a stone foot, rope turned round it. */
+export function buildBollard(seed = 1, turns = 3) {
+  const s = 0.0625;
+  const R = new Rig(s, -0.4, 0, -0.4, 0.4, 1, 0.4);
+  R.fill(-0.32, 0.32, 0, 0.1, -0.32, 0.32, (x, y, z) => J(0xb2ac9d, x, y, z, seed, 0.06));
+  R.post(0, 0, 0.1, 0.16, 0.27, iron(seed));
+  R.post(0, 0, 0.16, 0.6, 0.18, iron(seed));
+  R.post(0, 0, 0.6, 0.66, 0.24, iron(seed));
+  R.post(0, 0, 0.66, 0.74, 0.29, (x, y, z) => J(0x4a4d55, x, y, z, seed, 0.08));
+  R.post(0, 0, 0.74, 0.8, 0.2, (x, y, z) => J(0x6a6d75, x, y, z, seed, 0.08));
+  for (let k = 0; k < turns * 2; k++) R.post(0, 0, 0.2 + k * s, 0.2 + (k + 1) * s, 0.24, (x, y, z) => ((x - R.X(0)) ** 2 + (z - R.Z(0)) ** 2 < 8 ? null : J(lay(x - z, k), x, y, z, seed, 0.05)));
+  return bundle([R.entry()]);
+}
+
+/**
+ * A harbour crane: a timber post on a cobbled footing, braced, with a slung jib reaching out over the water on +z,
+ * the hand winch behind it and a crate hanging in the falls.
+ */
+export function buildHarborCrane(seed = 1) {
+  const s = 0.125;
+  const R = new Rig(s, -1.5, -1, -2.6, 1.5, 7.6, 5.4);
+  const beam = wood(0x6a4526, seed), dark = wood(0x5a3b22, seed + 1);
+  R.fill(-1.2, 1.2, 0, 0.3, -1.4, 1.2, (x, y, z) => J((x + z * 2) % 7 === 0 ? 0x8a8474 : COPING[flo(hash3(x >> 2, y, z >> 2, seed) * 4)], x, y, z, seed, 0.05));
+  R.fill(-0.22, 0.22, 0.3, 6.2, -0.22, 0.22, beam);
+  for (const y of [0.6, 2.2, 4.4, 5.8]) R.fill(-0.27, 0.27, y, y + s, -0.27, 0.27, iron(seed));
+  for (const e of [-1, 1]) {
+    R.line(e * 1.0, 0.3, 0, e * 0.15, 2.2, 0, dark, 2);
+    R.line(0, 0.3, -1.2, 0, 2.4, -0.15, dark, 2);
+  }
+  // The jib, its strut and the stays from the masthead.
+  for (const e of [-0.14, 0.14]) R.line(e, 4.4, 0, e, 6.2, 4.6, beam, 2);
+  R.line(0, 2.6, 0.2, 0, 5.2, 2.2, dark, 2);
+  R.rope(0, 6.3, 0, 0, 6.4, 4.5, 0.05);
+  R.rope(0, 6.2, 0, 0, 1.4, -1.9, 0.05);
+  R.post(0, 0, 6.2, 6.4, 0.32, iron(seed));
+  // Sheave at the jib's end, the falls, the hook and the load.
+  R.fill(-0.1, 0.1, 5.9, 6.2, 4.4, 4.7, iron(seed + 2));
+  R.line(0, 5.9, 4.6, 0, 2.6, 4.6, lay(1));
+  R.line(0, 5.8, 4.5, 0, 1.6, -1.2, lay(2));
+  R.fill(-0.06, 0.06, 2.4, 2.65, 4.5, 4.7, iron(seed));
+  for (const ex of [-0.45, 0.45]) for (const ez of [-0.45, 0.45]) R.line(0, 2.45, 4.6, ex, 1.75, 4.6 + ez, lay(0));
+  R.fill(-0.5, 0.5, 0.85, 1.75, 4.1, 5.1, (x, y, z) => {
+    const ex = x === R.X(-0.5) || x === R.X(0.5) - 1, ez = z === R.Z(4.1) || z === R.Z(5.1) - 1, ey = y === R.Y(0.85) || y === R.Y(1.75) - 1;
+    return J(ex + ez + ey > 1 ? 0x6a4424 : y % 3 === 0 ? 0x86623a : 0x9a7446, x, y, z, seed + 3, 0.06);
+  });
+  // The winch: two cheeks, a drum with its turns of rope, crank handles.
+  for (const e of [-0.6, 0.5]) R.fill(e, e + 0.12, 0.3, 1.5, -1.35, -0.95, dark);
+  R.sparX(-0.5, 0.5, 1.25, -1.15, 0.24, (x, y, z) => (x === R.X(-0.5) || x === R.X(0.5) - 1 ? 0x5a3b22 : lay(y - z, x)));
+  for (const e of [-1, 1]) {
+    R.fill(e * 0.62, e * 0.9, 1.2, 1.3, -1.2, -1.1, iron(seed));
+    R.fill(e * 0.86 - 0.05, e * 0.86 + 0.05, 1.25, 1.7, -1.2, -1.1, iron(seed));
+  }
   return bundle([R.entry()]);
 }
 
