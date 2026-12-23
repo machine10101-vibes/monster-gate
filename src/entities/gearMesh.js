@@ -233,14 +233,14 @@ export function gearMaterial(opts = {}) {
       .replace('#include <common>', '#include <common>\nvarying float vShine;')
       .replace('#include <opaque_fragment>', `{
   vec3 gearN = normalize(vNormal), gearV = normalize(vViewPosition);
-  float rim = pow(1.0 - clamp(dot(gearN, gearV), 0.0, 1.0), 3.0);
+  float rim = pow(clamp(1.0 - dot(gearN, gearV), 0.0, 1.0), 3.0);
   // What a polished face mirrors: pale sky above, dark ground below, seen in the camera's own frame.
   float sky = smoothstep(-0.25, 0.75, reflect(-gearV, gearN).y);
   vec3 glint = reflectedLight.indirectDiffuse * (sky * 0.75 + rim * 0.9 - 0.18);
   #if NUM_DIR_LIGHTS > 0
     for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
       float h = max(dot(gearN, normalize(directionalLights[i].direction + gearV)), 0.0);
-      glint += directionalLights[i].color * (0.10 * pow(h, 18.0) + 0.16 * smoothstep(0.985, 0.998, h)) * (0.35 + diffuseColor.rgb);
+      glint += directionalLights[i].color * (0.10 * pow(max(h, 0.0), 18.0) + 0.16 * smoothstep(0.985, 0.998, h)) * (0.35 + diffuseColor.rgb);
     }
   #endif
   outgoingLight = max(outgoingLight + glint * vShine, vec3(0.0));
