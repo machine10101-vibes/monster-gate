@@ -43,7 +43,23 @@ const ROCK = {
   clothLo: 0x26344a,
   trim: 0xc89a2c,
   red: 0x8a2a2a,
+  soot: 0x24222a,
+  down: 0xc9cfdc,
+  egg: 0xbcd3e2,
+  eggLo: 0x7f9db8,
+  eggHi: 0xe6f1f7,
 };
+
+/** How far below the floor the ground lies where the cliff has fallen away. */
+const DROP = -46;
+/**
+ * The two places where the arena's cliff wall has fallen away, east and west: 0 where the wall stands, rising to 1
+ * in the middle of each gap. dx, dz are measured from the middle of the arena.
+ */
+function cliffGap(dx, dz) {
+  const a = Math.atan2(dz, Math.abs(dx));
+  return Math.max(0, Math.min(1, (0.42 - Math.abs(a + 0.08)) / 0.14));
+}
 
 const entryHall = (x, z) => x >= 39 && x < 52 && z >= 165 && z < D;
 
@@ -111,12 +127,19 @@ function tubeM(M, pts, r, col, glow = false) {
 
 const line = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => [0, 1, 2].map((k) => a[k] + (b[k] - a[k]) * (i / n)));
 
-/** Chalk: creamy white in soft beds, a band of dark flint nodules every so often, and grey where the wind scours it. */
+/**
+ * Chalk: creamy white, laid down in beds a hand or two thick that differ a little in tone, each parted from the
+ * next by a grey seam, with a course of dark flint nodules every so often.
+ */
 function chalk(x, y, z, seed = 1) {
-  const bed = y + Math.round(Math.sin(x * 0.19 + z * 0.13 + seed) * 1.6);
-  if (bed % 13 === 0 && hash3(x >> 1, y, z >> 1, seed) > 0.42) return J(hash3(x, y, z, seed + 1) > 0.6 ? ROCK.flintHi : ROCK.flint, x, y, z, seed + 2, 0.05);
+  const bed = y + Math.round(Math.sin(x * 0.19 + z * 0.13 + seed) * 1.6) + 220;
+  const m = bed % 11;
+  if (m === 0 && hash3(x >> 1, bed, z >> 1, seed) > 0.3) return J(hash3(x, y, z, seed + 1) > 0.6 ? ROCK.flintHi : ROCK.flint, x, y, z, seed + 2, 0.05);
+  if (m === 5 && hash3(x >> 2, bed, z >> 2, seed + 6) > 0.35) return J(ROCK.chalkLo, x, y, z, seed + 4, 0.04);
+  const tone = hash3(Math.floor(bed / 5.5), seed, 7, seed + 5);
   const h = hash3(x >> 1, y >> 1, z >> 1, seed + 3);
-  return J(h > 0.82 ? ROCK.chalkHi : h > 0.45 ? ROCK.chalkMid : h > 0.14 ? ROCK.chalk : ROCK.chalkLo, x, y, z, seed + 4, 0.04);
+  const base = tone > 0.62 ? ROCK.chalkHi : tone > 0.28 ? ROCK.chalkMid : ROCK.chalk;
+  return J(h > 0.88 ? ROCK.chalkHi : h < 0.1 ? ROCK.chalkLo : base, x, y, z, seed + 4, 0.035);
 }
 
 /** A zigzag scorch mark of lightning running down a surface, from (x, y) at depth z. */
@@ -124,8 +147,11 @@ function scorchStreak(M, x, y, z, len, seed) {
   let cx = x;
   for (let k = 0; k < len; k++) {
     cx += Math.round((hash3(k, seed, 1, 801) - 0.5) * 2.4);
-    M.set(cx, y - k, z, k % 5 === 0 ? ROCK.scorchHi : ROCK.scorch);
+    M.set(cx - 1, y - k, z, ROCK.scorch);
     M.set(cx + 1, y - k, z, ROCK.scorch);
+    // Fulgurite: the glassy core still holds a little of the strike near the top.
+    if (k < len * 0.45 && k % 4 !== 3) M.set(cx, y - k, z, k % 3 ? SKY.bolt : SKY.boltHi, true);
+    else M.set(cx, y - k, z, k % 5 === 0 ? ROCK.scorchHi : ROCK.soot);
   }
 }
 
@@ -158,6 +184,38 @@ function tornBanner(M, x, y, z, w, h, seed, axis = 'x') {
       const c = edge ? ROCK.trim : (a + k) % 9 === 0 ? ROCK.clothLo : J(ROCK.cloth, a, k, seed, 805, 0.06);
       if (axis === 'x') M.set(x + a, y - k, z + sway, c);
       else M.set(x + sway, y - k, z + a, c);
+    }
+  }
+}
+
+/** A storm-blue egg, speckled darker, at (x, y, z) on its base; `whole` 0 leaves a hatched cup with a jagged rim. */
+function eggM(M, x, y, z, r, hgt, whole, seed) {
+  for (let dy = 0; dy <= hgt * 2; dy++)
+    for (let dz = -Math.ceil(r); dz <= Math.ceil(r); dz++)
+      for (let dx = -Math.ceil(r); dx <= Math.ceil(r); dx++) {
+        const t = (dy + 0.5) / (hgt * 2);
+        // Blunt at the bottom, narrower toward the top.
+        const rr = r * Math.sin(Math.PI * Math.pow(t, 0.82)) * 0.98 + 0.25;
+        const d = Math.hypot(dx, dz);
+        if (d > rr) continue;
+        if (!whole) {
+          if (t > 0.5 + (hash3(dx, seed, dz, 846) - 0.5) * 0.35) continue;
+          if (d < rr - 1.1 && dy > 0) continue;
+        }
+        const n = hash3(x + dx, dy, z + dz, 847 + seed);
+        M.set(x + dx, y + dy, z + dz, n > 0.86 ? ROCK.eggLo : n < 0.2 || dx + dz < -r * 0.6 ? ROCK.eggHi : ROCK.egg);
+      }
+}
+
+/** A shed feather lying at (x, y, z), pointing along angle a: a gold quill, a slate vane barred white, a dark tip. */
+function plumeM(M, x, y, z, a, len) {
+  const ca = Math.cos(a);
+  const sa = Math.sin(a);
+  for (let k = 0; k < len; k++) {
+    const w = k < 2 ? 0 : k > len - 2 ? 0 : 1;
+    for (let q = -w; q <= w; q++) {
+      const c = k < 2 ? SKY.goldLo : q === 0 ? SKY.whiteHi : k > len - 3 ? SKY.slateLo : (k >> 1) % 2 ? SKY.white : SKY.slateMid;
+      M.set(x + ca * k - sa * q, y, z + sa * k + ca * q, c);
     }
   }
 }
@@ -241,6 +299,27 @@ function buildSpire(seed, rU) {
   for (let y = 2; y < HH; y++)
     for (let z = 0; z < S; z++)
       for (let x = 0; x < S; x++) if (M.get(x, y, z) && !M.get(x, y + 1, z) && hash3(x, y, z, 823) > 0.35) M.set(x, y, z, J(ROCK.turf, x, y, z, 824));
+  // Its crown is burnt black by the strikes, and a copper strap winds down it from the rod to earth the lightning.
+  for (let y = HH - 12; y < HH; y++)
+    for (let z = 0; z < S; z++)
+      for (let x = 0; x < S; x++) {
+        if (!M.get(x, y, z)) continue;
+        const burn = (y - (HH - 12)) / 12 + (hash3(x, y, z, 825) - 0.5) * 0.5;
+        if (burn > 0.45) M.set(x, y, z, J(burn > 0.8 ? ROCK.soot : ROCK.scorch, x, y, z, 826, 0.05));
+      }
+  for (let y = 6; y < HH - 2; y++) {
+    const a = y * 0.16 + seed * 2;
+    for (let r = R + 3; r > 0; r -= 0.5) {
+      const x = Math.floor(c + Math.cos(a) * r);
+      const z = Math.floor(c + Math.sin(a) * r);
+      if (!M.get(x, y, z)) continue;
+      const px = Math.floor(c + Math.cos(a) * (r + 1));
+      const pz = Math.floor(c + Math.sin(a) * (r + 1));
+      const live = y % 17 === 0;
+      M.set(px, y, pz, live ? SKY.boltHi : y % 9 === 4 ? SKY.verdigris : y % 3 ? SKY.copper : SKY.copperHi, live);
+      break;
+    }
+  }
   scorchStreak(M, Math.round(c), HH - 2, Math.round(c + R * 0.55), 40, seed * 11);
   copperRod(M, Math.round(c), HH, Math.round(c), 12, seed);
   return { parts: bundle([[M, 0.2, c, 0, c]]), tip: (HH + 15) * 0.2 };
@@ -290,6 +369,10 @@ function buildNestLedge(seed) {
     M.set(bx, 3, bz, ROCK.boneLo);
     M.set(bx + 1, 3, bz, ROCK.bone);
   }
+  // A clutch of storm-blue eggs in the down, one of them hatched.
+  for (const [ex, ez, whole] of [[cx - 5, cz - 1, 1], [cx - 1, cz + 2, 1], [cx - 3, cz - 4, 0]]) eggM(M, ex, 2, ez, 2.4, 3.2, whole, seed + ex);
+  // Shed pin feathers.
+  for (let k = 0; k < 5; k++) plumeM(M, cx - 8 + k * 4.2, 2 + (k % 2), cz + 5 - (k % 3) * 5, k * 1.9 + seed, 6);
   // A skull.
   for (let y = 2; y < 5; y++) for (let z = 0; z < 3; z++) for (let x = 0; x < 4; x++) if (!(y === 3 && z === 0 && (x === 1 || x === 2))) M.set(cx + 4 + x, y, cz + 2 + z, y === 2 ? ROCK.boneLo : ROCK.bone);
   return bundle([[M, 0.16, cx, 0, cz]]);
@@ -301,103 +384,174 @@ function buildNestLedge(seed) {
  * copper rods stand round it, crackling.
  */
 function buildGreatNest() {
-  const S = 90;
-  const M = new VoxelModel(S, 34, S);
+  const S = 96;
+  const M = new VoxelModel(S, 46, S);
   const c = S / 2;
   const R = 36;
-  // The woven wall: many logs laid round the ring at a slant.
-  for (let k = 0; k < 420; k++) {
-    const a = hash3(k, 1, 1, 851) * Math.PI * 2;
-    const r = R - 6 + hash3(k, 1, 2, 852) * 12;
-    const y = 1 + Math.pow(hash3(k, 1, 3, 853), 0.8) * 14;
-    const len = 10 + hash3(k, 1, 4, 854) * 14;
-    const tA = a + Math.PI / 2 + (hash3(k, 1, 5, 855) - 0.5) * 1.2;
-    const p0 = [c + Math.cos(a) * r, y, c + Math.sin(a) * r];
-    const p1 = [p0[0] + Math.cos(tA) * len, y + (hash3(k, 1, 6, 856) - 0.4) * 6, p0[2] + Math.sin(tA) * len];
-    const col = hash3(k, 1, 7, 857) > 0.7 ? ROCK.drift : hash3(k, 1, 8, 858) > 0.45 ? ROCK.stickHi : ROCK.stick;
-    const thick = hash3(k, 1, 9, 859) > 0.8;
-    for (const [x, yy, z] of line(p0, p1, Math.ceil(len))) {
-      M.set(x, yy, z, J(col, x, yy, z, 860, 0.05));
-      if (thick) {
-        M.set(x, yy + 1, z, J(ROCK.stickLo, x, yy, z, 861, 0.05));
-        M.set(x + 1, yy, z, J(col, x, yy, z, 862, 0.05));
-      }
+  const WOOD = [ROCK.stick, ROCK.stickHi, ROCK.stickHi, 0xa08a66, ROCK.drift];
+  const bark = (k) => {
+    const col = WOOD[Math.floor(hash3(k, 1, 7, 857) * WOOD.length)];
+    return (t, d, x, y, z) => J(d > 0.8 && (x + y + z) % 3 === 0 ? ROCK.stick : (t < 0.04 || t > 0.96) && d < 0.6 ? ROCK.bone : col, x, y, z, 860, 0.05);
+  };
+  // The side that faces the arena (+z) is a low lip a hunter can see over; the wall climbs high behind.
+  const lip = (a) => Math.max(0, Math.sin(a) - 0.35) / 0.65;
+  // The woven wall: coil on coil of branches laid round the ring, each one riding in and out over the next, the
+  // wall bellying out at its middle.
+  const COILS = 8;
+  let n = 0;
+  for (let j = 0; j < COILS; j++) {
+    const segs = 20 + (j % 3);
+    for (let k = 0; k < segs; k++) {
+      n++;
+      const a0 = ((k + (j % 2) * 0.5) / segs) * Math.PI * 2;
+      if (j > COILS - 1 - Math.round(lip(a0 + 0.2) * 5)) continue;
+      const span = 0.42 + hash3(k, j, 1, 851) * 0.3;
+      const belly = Math.sin(((j + 0.5) / COILS) * Math.PI) * 4.5;
+      const r0 = R - 3.5 + belly + (hash3(k, j, 2, 852) - 0.5) * 3;
+      const y0 = 1.5 + j * 2.5 + (hash3(k, j, 3, 853) - 0.5) * 1.6;
+      const weave = (k + j) % 2 ? 1.6 : -1.6;
+      const pts = Array.from({ length: 13 }, (_, i) => {
+        const t = i / 12;
+        const a = a0 + span * t;
+        const r = r0 + Math.sin(t * Math.PI) * weave;
+        return [c + Math.cos(a) * r, y0 + t * 1.8 + Math.sin(t * Math.PI) * weave * 0.3, c + Math.sin(a) * r];
+      });
+      const thick = 1.5 + hash3(k, j, 4, 854) * 1.1;
+      tubeM(M, pts, (t) => thick * (1 - t * 0.35), bark(n));
     }
   }
-  // A few whole trees torn up by the roots, lying on the rim with their roots in the air.
-  for (let k = 0; k < 5; k++) {
-    const a = (k / 5) * Math.PI * 2 + 0.4;
-    const p0 = [c + Math.cos(a) * (R - 2), 6, c + Math.sin(a) * (R - 2)];
-    const p1 = [c + Math.cos(a + 0.7) * (R + 3), 14, c + Math.sin(a + 0.7) * (R + 3)];
-    tubeM(M, line(p0, p1, 30), (t) => 2.4 - t * 1.4, (t, d, x, y, z) => J(d > 0.7 ? ROCK.stickLo : ROCK.stick, x, y, z, 863, 0.05));
-    for (let r = 0; r < 6; r++) {
-      const ra = r * 1.05;
-      const q = [p0[0] + Math.cos(ra) * 5, p0[1] + 2 + Math.sin(ra) * 4, p0[2] + Math.sin(ra) * 5];
-      for (const [x, y, z] of line(p0, q, 6)) M.set(x, y, z, ROCK.stickLo);
+  // Broken ends stick out of it every way, bristling, pale where they snapped.
+  for (let k = 0; k < 46; k++) {
+    const a = hash3(k, 3, 1, 855) * Math.PI * 2;
+    const up = 1 - lip(a);
+    const y = 3 + hash3(k, 3, 2, 856) * (6 + 12 * up);
+    const r = R + 1;
+    const len = 6 + hash3(k, 3, 3, 858) * 8;
+    const skew = (hash3(k, 3, 4, 859) - 0.5) * 1.6;
+    const p0 = [c + Math.cos(a) * (r - 4), y, c + Math.sin(a) * (r - 4)];
+    const p1 = [c + Math.cos(a + skew * 0.2) * (r + len * 0.55), y + len * (0.35 + up * 0.5), c + Math.sin(a + skew * 0.2) * (r + len * 0.55)];
+    tubeM(M, line(p0, p1, Math.ceil(len * 1.4)), (t) => 1.3 - t * 0.7, (t, d, x, yy, z) => J(t > 0.9 ? ROCK.bone : t > 0.8 ? ROCK.stickHi : hash3(k, 4, 4, 861) > 0.6 ? ROCK.drift : ROCK.stick, x, yy, z, 862, 0.05));
+  }
+  // Whole trees torn up by the roots, built into the high back of the rim with their roots in the air.
+  for (let k = 0; k < 4; k++) {
+    const a = -2.5 + k * 0.62;
+    const p0 = [c + Math.cos(a) * (R - 1), 13, c + Math.sin(a) * (R - 1)];
+    const p1 = [c + Math.cos(a + 0.8) * (R + 6), 25 + (k % 2) * 4, c + Math.sin(a + 0.8) * (R + 6)];
+    tubeM(M, line(p0, p1, 34), (t) => 2.8 - t * 1.6, (t, d, x, y, z) => J(d > 0.8 ? ROCK.stick : (y + x) % 5 === 0 ? ROCK.drift : ROCK.stickHi, x, y, z, 863, 0.05));
+    for (let r = 0; r < 7; r++) {
+      const ra = r * 0.9;
+      const q = [p1[0] + Math.cos(ra) * 6, p1[1] + 3 + Math.sin(ra) * 5, p1[2] + Math.sin(ra * 1.3) * 6];
+      tubeM(M, line(p1, q, 9), (t) => 1.2 - t * 0.7, (t, d, x, y, z) => J(t > 0.7 ? ROCK.stickHi : ROCK.stick, x, y, z, 863, 0.06));
     }
   }
-  // The bowl: storm-grey down, darker where it is packed, and scattered with white and slate plumes.
+  // The bowl: a deep bed of storm-grey down heaped toward the wall, darker where it is packed, strewn with moulted
+  // flight feathers.
   for (let z = 0; z < S; z++)
     for (let x = 0; x < S; x++) {
       const d = Math.hypot(x + 0.5 - c, z + 0.5 - c);
-      if (d > R - 4) continue;
-      const y = 1 + Math.round((d / (R - 4)) * 3);
-      for (let yy = 0; yy <= y; yy++) M.set(x, yy, z, J(hash3(x, yy, z, 864) > 0.55 ? SKY.cloudHi : SKY.cloudMid, x, yy, z, 865, 0.05));
-      if (hash3(x, 9, z, 866) > 0.975) {
-        // A loose plume: a quill with a vane.
-        const a = hash3(x, 10, z, 867) * Math.PI;
-        for (let k = 0; k < 5; k++) M.set(x + Math.cos(a) * k, y + 1, z + Math.sin(a) * k, k === 0 ? SKY.goldLo : hash3(x, k, z, 868) > 0.5 ? SKY.white : SKY.slateHi);
+      if (d > R - 3) continue;
+      const y = 1 + Math.round(Math.pow(d / (R - 3), 2) * 5 + vnoise(x * 0.2, z * 0.2, 864) * 1.6);
+      const packed = vnoise(x * 0.13, z * 0.13, 865);
+      for (let yy = 0; yy <= y; yy++) {
+        if (M.get(x, yy, z) && yy > 1) continue;
+        const h = hash3(x, yy, z, 864);
+        M.set(x, yy, z, J(packed < 0.35 ? (h > 0.5 ? SKY.cloudMid : SKY.cloudHi) : h > 0.8 ? SKY.white : h > 0.4 ? ROCK.down : SKY.cloudHi, x, yy, z, 865, 0.04));
       }
     }
+  const bedY = (x, z) => {
+    for (let y = 12; y > 0; y--) if (M.get(x | 0, y, z | 0)) return y + 1;
+    return 1;
+  };
+  for (let k = 0; k < 16; k++) {
+    const a = k * 2.4;
+    const r = 6 + hash3(k, 5, 1, 866) * (R - 13);
+    const x = c + Math.cos(a) * r;
+    const z = c + Math.sin(a) * r;
+    plumeM(M, x, bedY(x, z), z, hash3(k, 5, 2, 867) * Math.PI * 2, 9 + (k % 3) * 2);
+  }
   // Bones: ribcages and long bones of oxen, deer and hunters.
-  for (let k = 0; k < 9; k++) {
-    const a = hash3(k, 2, 1, 871) * Math.PI * 2;
-    const r = 6 + hash3(k, 2, 2, 872) * (R - 14);
+  for (let k = 0; k < 8; k++) {
+    const a = 0.9 + k * 0.82;
+    const r = 15 + hash3(k, 2, 2, 872) * (R - 24);
     const bx = c + Math.cos(a) * r;
     const bz = c + Math.sin(a) * r;
-    const by = 3 + Math.round((r / (R - 4)) * 3);
+    const by = bedY(bx, bz);
     if (k % 3 === 0) {
       // A ribcage: a spine with arched ribs.
-      for (let s = 0; s < 12; s++) {
-        M.set(bx + s, by, bz, ROCK.boneLo);
-        if (s % 2 === 0 && s > 1 && s < 11)
-          for (let q = 0; q < 6; q++) {
-            const ang = (q / 5) * Math.PI;
-            M.set(bx + s, by + Math.sin(ang) * 4, bz + Math.cos(ang) * 4, ROCK.bone);
+      for (let q = 0; q < 14; q++) {
+        M.set(bx + q, by, bz, ROCK.boneLo);
+        if (q % 2 === 0 && q > 1 && q < 13)
+          for (let e = 0; e < 9; e++) {
+            const ang = (e / 8) * Math.PI;
+            M.set(bx + q, by + Math.sin(ang) * 5, bz + Math.cos(ang) * 4.5, e % 4 === 0 ? ROCK.boneLo : ROCK.bone);
           }
       }
     } else {
       const ang = hash3(k, 2, 3, 873) * Math.PI;
-      for (let s = 0; s < 9; s++) M.set(bx + Math.cos(ang) * s, by, bz + Math.sin(ang) * s, s === 0 || s === 8 ? ROCK.boneLo : ROCK.bone);
+      for (let q = 0; q < 11; q++) {
+        const end = q < 2 || q > 8;
+        M.set(bx + Math.cos(ang) * q, by, bz + Math.sin(ang) * q, end ? ROCK.boneLo : ROCK.bone);
+        if (end) M.set(bx + Math.cos(ang) * q, by + 1, bz + Math.sin(ang) * q, ROCK.bone);
+      }
     }
   }
-  // Shards of a great pale egg near the middle.
-  for (let k = 0; k < 4; k++) {
-    const ex = c - 4 + k * 3;
-    const ez = c + 6 - (k % 2) * 5;
-    for (let y = 0; y < 4; y++)
-      for (let z = 0; z < 4; z++)
-        for (let x = 0; x < 5; x++) {
-          const d = Math.hypot(x - 2, (y - 3) * 1.2, z - 2);
-          if (d > 2.6 || d < 1.6 || y > 3 - (k % 2)) continue;
-          M.set(ex + x, 5 + y, ez + z, (x + y + z) % 4 ? SKY.white : 0xb8d4e0);
-        }
+  // The clutch in the middle: two great storm-blue eggs, and the shell of one that has hatched.
+  eggM(M, c - 7, bedY(c - 7, c - 3) - 1, c - 3, 5, 6.5, 1, 1);
+  eggM(M, c + 5, bedY(c + 5, c - 6) - 1, c - 6, 5, 6.5, 1, 2);
+  eggM(M, c + 1, bedY(c + 1, c + 7) - 1, c + 7, 5, 6.5, 0, 3);
+  for (let k = 0; k < 6; k++) {
+    const x = c + 4 + Math.cos(k * 1.3) * 8;
+    const z = c + 9 + Math.sin(k * 1.3) * 6;
+    const y = bedY(x, z);
+    for (let q = 0; q < 3; q++) for (let e = 0; e < 2 + (k % 2); e++) M.set(x + q, y, z + e, (q + e + k) % 3 ? ROCK.egg : ROCK.eggHi);
   }
-  // Hunters' shields lying in the down, and their banners driven into the rim.
+  // Hunters' shields lying in the down, and their banners driven into the rim beside copper rods that draw the storm.
   for (let k = 0; k < 3; k++) {
-    const a = 2 + k * 1.6;
-    const sx = c + Math.cos(a) * 14;
-    const sz = c + Math.sin(a) * 14;
-    for (let z = -3; z <= 3; z++) for (let x = -3; x <= 3; x++) if (Math.hypot(x, z) < 3.4) M.set(sx + x, 6, sz + z, Math.hypot(x, z) > 2.4 ? SKY.goldLo : k === 1 ? ROCK.red : SKY.slateMid);
+    const a = 2.2 + k * 1.9;
+    const sx = c + Math.cos(a) * 20;
+    const sz = c + Math.sin(a) * 20;
+    const y = bedY(sx, sz);
+    for (let z = -4; z <= 4; z++)
+      for (let x = -4; x <= 4; x++) {
+        const d = Math.hypot(x, z);
+        if (d > 4.4) continue;
+        M.set(sx + x, y + (d < 1.5 ? 1 : 0), sz + z, d > 3.4 ? SKY.goldLo : d < 1.5 ? SKY.gold : x === 0 || z === 0 ? ROCK.trim : k === 1 ? ROCK.red : SKY.slateMid);
+      }
   }
   for (let k = 0; k < 4; k++) {
-    const a = -1.2 + k * 0.8;
-    const px = Math.round(c + Math.cos(a) * (R - 3));
-    const pz = Math.round(c + Math.sin(a) * (R - 3));
-    for (let y = 0; y < 26; y++) M.set(px, y, pz, ROCK.stickLo);
-    tornBanner(M, px + 1, 24, pz, 7, 14, k + 3, k % 2 ? 'x' : 'z');
+    const a = -2.4 + k * 0.55;
+    const px = Math.round(c + Math.cos(a) * (R - 4));
+    const pz = Math.round(c + Math.sin(a) * (R - 4));
+    for (let y = 0; y < 38; y++) M.set(px, y, pz, y % 9 === 0 ? ROCK.stickHi : ROCK.stickLo);
+    M.set(px, 38, pz, SKY.gold);
+    tornBanner(M, px + 1, 37, pz, 8, 16, k + 3, 'x');
   }
+  for (const a of [-0.35, Math.PI + 0.35]) copperRod(M, Math.round(c + Math.cos(a) * (R - 2)), 16, Math.round(c + Math.sin(a) * (R - 2)), 22, 9);
   return bundle([[M, 0.2, c, 0, c]]);
+}
+
+/** Where lightning struck the chalk: a star of soot with cracks running out of it, the glass in them still alight. */
+function buildStrike(seed) {
+  const S = 34;
+  const M = new VoxelModel(S, 1, S);
+  const c = S / 2;
+  for (let z = 0; z < S; z++)
+    for (let x = 0; x < S; x++) {
+      const dx = x + 0.5 - c;
+      const dz = z + 0.5 - c;
+      const d = Math.hypot(dx, dz) / c;
+      const a = Math.atan2(dz, dx);
+      const ray = Math.abs(Math.sin(a * 3.5 + seed + Math.sin(d * 9 + seed) * 0.5));
+      const reach = 0.34 + Math.pow(1 - ray, 5) * 0.66;
+      if (d > reach) continue;
+      const h = hash3(x, seed, z, 843);
+      // Soot thins to bare chalk at its edge.
+      if (d > reach * 0.55 && h < (d / reach - 0.55) * 1.8 && ray > 0.12) continue;
+      const vein = ray < 0.06 && d > 0.08 && d < 0.42 && (x + z) % 3 !== 0;
+      if (vein) M.set(x, 0, z, d < 0.2 ? SKY.bolt : SKY.boltLo, true);
+      else M.set(x, 0, z, J(d < 0.14 ? ROCK.scorch : d < 0.3 ? ROCK.scorchHi : 0x7c7a80, x, 0, z, 844, 0.06));
+    }
+  return bundle([[M, 0.14, c, 0, c]]);
 }
 
 /** A rain pool in the arena floor: dark slate water with a pale rim and the sky's light caught on it. */
@@ -415,6 +569,86 @@ function buildRainPool(r, seed) {
       M.set(x, 0, z, rim ? J(ROCK.chalkLo, x, 0, z, seed) : glint ? 0x6a8ab8 : J(0x34465e, x, 0, z, seed + 1, 0.05), !rim && glint);
     }
   return bundle([[M, 0.2, c, 0, c]]);
+}
+
+/**
+ * The bedding of the chalk, drawn on every cliff face of the terrain: thin grey seams between the beds, and every
+ * third one a course of dark flint nodules. One mesh for each third of the den, a hair proud of the rock.
+ */
+function buildStrata(H, material) {
+  const BED = 1.15;
+  const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  const flint = new THREE.Color(ROCK.flint);
+  const flintHi = new THREE.Color(ROCK.flintHi);
+  const seam = new THREE.Color(0x77736a);
+  const meshes = [];
+  const BANDS = 3;
+  for (let band = 0; band < BANDS; band++) {
+    const pos = [];
+    const nor = [];
+    const col = [];
+    const idx = [];
+    const quad = (x0, z0, x1, z1, y0, y1, nx, nz, c, shade) => {
+      const base = pos.length / 3;
+      if (nx > 0 || nz < 0) pos.push(x1, y0, z1, x0, y0, z0, x0, y1, z0, x1, y1, z1);
+      else pos.push(x0, y0, z0, x1, y0, z1, x1, y1, z1, x0, y1, z0);
+      for (let k = 0; k < 4; k++) {
+        nor.push(nx, 0, nz);
+        col.push(c.r * shade, c.g * shade, c.b * shade);
+      }
+      idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    };
+    const z0 = Math.floor((D * band) / BANDS);
+    const z1 = Math.floor((D * (band + 1)) / BANDS);
+    for (let z = z0; z < z1; z++)
+      for (let x = 0; x < W; x++) {
+        const lo = H[z * W + x];
+        if (lo < FLOOR - 1) continue;
+        for (const [dx, dz] of DIRS) {
+          const ax = x + dx;
+          const az = z + dz;
+          if (ax < 0 || az < 0 || ax >= W || az >= D) continue;
+          const hi = H[az * W + ax];
+          if (hi - lo < 1.3) continue;
+          // The face stands on the border between the two cells and looks back at the lower one.
+          // (The terrain's own wall stands 0.04 outside the higher cell.)
+          const off = 0.075;
+          const fx = dx > 0 ? x + 1 - off : dx < 0 ? x + off : x;
+          const fz = dz > 0 ? z + 1 - off : dz < 0 ? z + off : z;
+          const ex = dx ? 0 : 1;
+          const ez = dx ? 1 : 0;
+          // The beds dip gently across the den, so the courses run on from one face to the next.
+          const dip = Math.round((vnoise(ax * 0.07, az * 0.07, 301) * 2.4 + ax * 0.02) * 8) / 8;
+          for (let k = Math.ceil((lo + 0.3 - dip) / BED); k * BED + dip < hi - 0.2; k++) {
+            const y = k * BED + dip;
+            if (k % 3 === 0) {
+              // Flint: nodules, not a ruled line.
+              for (let q = 0; q < 3; q++) {
+                const hh = hash3(ax * 3 + q, k, az * 3 + q, 302);
+                if (hh < 0.36) continue;
+                const a = q / 3 + 0.02;
+                const b2 = (q + 1) / 3 - 0.02;
+                const yy = y + (hh - 0.6) * 0.1;
+                quad(OX + fx + ex * a, OZ + fz + ez * a, OX + fx + ex * b2, OZ + fz + ez * b2, yy, yy + 0.1 + hh * 0.1, -dx, -dz, hh > 0.8 ? flintHi : flint, 0.8 + hh * 0.3);
+              }
+            } else if (hash3(ax, k, az, 303) > 0.45) {
+              quad(OX + fx, OZ + fz, OX + fx + ex, OZ + fz + ez, y, y + 0.09, -dx, -dz, seam, 0.85 + hash3(ax, k, az, 304) * 0.25);
+            }
+          }
+        }
+      }
+    if (!idx.length) continue;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.setIndex(idx);
+    const mesh = new THREE.Mesh(geo, material);
+    mesh.name = 'skyrend-chalk-strata';
+    mesh.matrixAutoUpdate = false;
+    meshes.push(mesh);
+  }
+  return meshes;
 }
 
 /* ------------------------------- the den ------------------------------- */
@@ -435,38 +669,38 @@ export function buildSkyrendDen(world) {
   const forest = new Float32Array(W * D);
   const hx = V.hall.x - OX;
   const hz = V.hall.z - OZ;
+  const pathDist = (cx, cz) => {
+    let d = Infinity;
+    for (let k = 0; k < V.path.length - 1; k++) d = Math.min(d, segDist(cx, cz, V.path[k][0], V.path[k][1], V.path[k + 1][0], V.path[k + 1][1]));
+    return d;
+  };
   for (let z = 0; z < D; z++) {
     for (let x = 0; x < W; x++) {
       const i = z * W + x;
       const n = noise(x, z, 192);
       const patch = vnoise(x * 0.17, z * 0.17, 193) * 0.7 + vnoise(x * 0.5, z * 0.5, 194) * 0.3;
       let h = FLOOR + n * 0.06;
-      // A floor of chalk rubble and flint gravel, scoured clean by the wind.
-      let tile = patch > 0.62 ? TILE.GRAVEL : TILE.STONE;
-      let r = 1.22 + patch * 0.06;
-      let g = 1.2 + patch * 0.06;
-      let b = 1.16 + patch * 0.04;
-      if (tile === TILE.GRAVEL) {
-        r = 1.05;
-        g = 1.06;
-        b = 1.1;
-      }
+      // A floor of chalk scoured clean by the wind: pale where feet and talons have worn it, greyer in the lee.
+      // (The sand tile, tinted from yellow to cream, is the smoothest pale stone in the atlas: it reads as chalk.)
+      let tile = TILE.SAND;
+      const worn = Math.max(0, 1 - pathDist(x + 0.5, z + 0.5) / 3.2);
+      const lum = 0.86 + patch * 0.2 + worn * 0.12;
+      let r = 1.16 * lum;
+      let g = 1.32 * lum;
+      let b = 1.86 * lum;
       if (hall[i]) {
-        // The cliff top: windswept turf, worn to chalk where Skyrend paces.
+        // The cliff top: bare chalk where Skyrend paces, thin wet turf creeping in from the rim.
         const cd = Math.hypot(x + 0.5 - (V.nest.x - OX), z + 0.5 - (V.nest.z - OZ));
-        if (cd > 15 && patch > 0.4) {
-          tile = TILE.GRASS;
-          r = 0.82;
-          g = 0.9;
-          b = 0.86;
-        }
-        // Scorch where lightning has struck.
-        if (vnoise(x * 0.3, z * 0.3, 195) > 0.78) {
-          tile = TILE.DARK_STONE;
-          r = 0.9;
-          g = 0.9;
-          b = 1;
-        }
+        const rim = Math.hypot(x + 0.5 - hx, z + 0.5 - hz) / V.hall.r;
+        const pace = Math.max(0, 1 - cd / 16);
+        r *= 1 + pace * 0.14;
+        g *= 1 + pace * 0.14;
+        b *= 1 + pace * 0.14;
+        // Lichen and thin wet turf stain the chalk green-grey toward the rim.
+        const turf = Math.max(0, Math.min(1, (rim - 0.6 - patch * 0.3) / 0.12)) * (cd > 17 ? 1 : 0);
+        r *= 1 - turf * 0.5;
+        g *= 1 - turf * 0.32;
+        b *= 1 - turf * 0.62;
       }
       if (pool[i]) {
         h = FLOOR - 0.12;
@@ -483,11 +717,18 @@ export function buildSkyrendDen(world) {
         // The spires stand tall; round the arena the cliffs climb in great steps.
         if (cd < V.hall.r) h = 14 + n * 1.5;
         else if (z < hz + V.hall.r + 6 && beyond < 16) h = (beyond < 2 ? 9 : beyond < 6 ? 14 : 19) + vnoise(x * 0.3, z * 0.3, 199) * 1.4;
-        // Chalk cliffs, banded with flint, turf on the high ledges.
-        tile = strata > 0.7 ? TILE.DARK_STONE : h > 12 && strata < 0.4 ? TILE.GRASS : TILE.STONE;
-        r = tile === TILE.STONE ? 1.26 + strata * 0.06 : tile === TILE.GRASS ? 0.84 : 0.95;
-        g = tile === TILE.STONE ? 1.24 + strata * 0.06 : tile === TILE.GRASS ? 0.92 : 0.96;
-        b = tile === TILE.STONE ? 1.18 : tile === TILE.GRASS ? 0.84 : 1.05;
+        // East and west the cliff has fallen away: a broken lip of chalk, and beyond it the long drop into the storm.
+        const gap = cliffGap(x + 0.5 - hx, z + 0.5 - hz);
+        if (gap > 0 && cd >= V.hall.r) {
+          if (beyond < 2.2) h = Math.min(h, FLOOR + 0.5 + (1 - gap) * 7 + n * 1.3 + (hash3(x, 7, z, 200) > 0.7 ? 0.9 : 0));
+          else h = gap > 0.5 ? DROP : Math.min(h, FLOOR - 4 + (1 - gap) * 20);
+        }
+        // Chalk cliffs: cream, weathered grey in streaks, turf only on the high tops.
+        tile = TILE.SAND;
+        const wl = 1.18 + strata * 0.3 - (strata > 0.72 ? 0.3 : 0);
+        r = 1.3 * wl;
+        g = 1.48 * wl;
+        b = 2.08 * wl;
       }
       H[i] = h;
       top[i] = tile;
@@ -502,6 +743,7 @@ export function buildSkyrendDen(world) {
   group.name = 'skyrend-den';
   group.add(land);
   group.visible = false;
+  for (const mesh of buildStrata(H, world.mats.solid)) group.add(mesh);
 
   const sample = (x, z) => {
     const lx = Math.floor(x - OX);
@@ -523,6 +765,34 @@ export function buildSkyrendDen(world) {
     g.scale.setScalar(scale);
     group.add(g);
     return g;
+  };
+
+  /** Many of one prop in a single draw for each of its parts: list of [x, y, z, rot, scale]. */
+  const m4 = new THREE.Matrix4();
+  const q4 = new THREE.Quaternion();
+  const UP = new THREE.Vector3(0, 1, 0);
+  const addMany = (parts, list, name) => {
+    if (!list.length) return;
+    for (const p of parts) {
+      if (!p.geo) continue;
+      const mat = p.kind === 'glow' ? world.mats.glow : p.kind === 'window' ? world.mats.window : world.mats.solid;
+      const mesh = new THREE.InstancedMesh(p.geo, mat, list.length);
+      list.forEach(([x, y, z, rot, scale], k) => {
+        q4.setFromAxisAngle(UP, rot);
+        m4.compose(new THREE.Vector3(x, y, z), q4, new THREE.Vector3(scale, scale, scale));
+        mesh.setMatrixAt(k, m4);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.matrixAutoUpdate = false;
+      mesh.computeBoundingSphere();
+      mesh.name = name;
+      group.add(mesh);
+    }
+  };
+  const many = new Map();
+  const queue = (parts, x, y, z, rot, scale) => {
+    if (!many.has(parts)) many.set(parts, []);
+    many.get(parts).push([x, y, z, rot, scale]);
   };
 
   const lights = [];
@@ -588,7 +858,7 @@ export function buildSkyrendDen(world) {
         rods++;
       } else if (n < 0.16 && bits < 90) {
         const list = bits % 4 === 0 ? m.orcBones : bits % 4 === 1 ? m.rocks : bits % 4 === 2 ? m.tuftsForest : m.rocks;
-        add(list[bits % list.length], wx, sample(wx, wz), wz, n * 40, 0.9 + (bits % 3) * 0.2);
+        queue(list[bits % list.length], wx, sample(wx, wz), wz, n * 40, 0.9 + (bits % 3) * 0.2);
         bits++;
       }
     }
@@ -645,8 +915,28 @@ export function buildSkyrendDen(world) {
     const x = V.nest.x + Math.cos(a) * r;
     const z = V.nest.z + Math.sin(a) * r;
     if (!cellOpen(Math.floor(x - OX), Math.floor(z - OZ))) continue;
-    add(m.orcBones[k % m.orcBones.length], x, FLOOR, z, a, 1.1);
+    queue(m.orcBones[k % m.orcBones.length], x, FLOOR, z, a, 1.1);
   }
+  // Where the lightning has struck the cliff top, and the great feathers Skyrend has shed across it.
+  const strike = buildStrike(3);
+  const STRIKES = [[45, 48, 1.3], [31, 37, 1], [58, 33, 1.1], [38, 59, 0.9], [54, 62, 1], [66, 45, 0.9], [36, 27, 0.8], [29, 143, 0.9], [60, 107, 1], [53, 80, 0.8]];
+  STRIKES.forEach(([lx, lz, k], i) => {
+    if (cellOpen(lx, lz) && !pool[lz * W + lx]) queue(strike, OX + lx + 0.5, FLOOR + 0.05, OZ + lz + 0.5, i * 1.7, k);
+  });
+  const feather = buildFeather();
+  for (let k = 0; k < 34; k++) {
+    const inArena = k < 22;
+    const hol = V.hollows[k % V.hollows.length];
+    const a = seedHash(0x5f1, k) * Math.PI * 2;
+    const r = inArena ? 5 + seedHash(0x5f1, k, 1) * 22 : seedHash(0x5f1, k, 1) * (hol[2] - 2);
+    const x = (inArena ? V.nest.x : OX + hol[0]) + Math.cos(a) * r;
+    const z = (inArena ? V.nest.z + 4 : OZ + hol[1]) + Math.sin(a) * r;
+    const lx = Math.floor(x - OX);
+    const lz = Math.floor(z - OZ);
+    if (!cellOpen(lx, lz) || pool[lz * W + lx]) continue;
+    queue(feather, x, FLOOR + 0.07, z, a * 3, 0.55 + (k % 4) * 0.15);
+  }
+  for (const [parts, list] of many) addMany(parts, list, 'skyrend-scatter');
 
   /* ------------------------------- the great nest ------------------------------- */
   const nest = add(buildGreatNest(), V.eyrie.x, FLOOR - 0.4, V.eyrie.z, 0, 1);
@@ -661,6 +951,8 @@ export function buildSkyrendDen(world) {
   lights.push({ x: V.eyrie.x - 8, y: FLOOR + 3, z: V.eyrie.z + 6, color: SKY.copperHi });
   lights.push({ x: V.eyrie.x + 8, y: FLOOR + 3, z: V.eyrie.z + 6, color: SKY.copperHi });
   lights.push({ x: V.hall.x, y: FLOOR + 8, z: V.hall.z, color: 0xb8d8ff });
+  // Storm light comes in where the cliff has fallen away.
+  for (const sd of [-1, 1]) lights.push({ x: V.hall.x + sd * (V.hall.r - 3), y: FLOOR + 5, z: V.hall.z - 2, color: 0xc4dcff });
 
   // The way out is a rune gate across the entry hall. Walk into its opening to leave.
   const gateX = V.gate.x;
@@ -685,19 +977,32 @@ export function buildSkyrendDen(world) {
         return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
       float fbm(vec2 p){ float a = 0.0; float w = 0.5; for (int i = 0; i < 5; i++){ a += n(p) * w; p *= 2.03; w *= 0.5; } return a; }
       void main(){
-        vec2 uv = vDir.xz / (0.35 + vDir.y) * 1.6;
+        float up = vDir.y;
+        vec2 uv = vDir.xz / (0.35 + max(up, 0.0)) * 1.6;
         float t = uTime * 0.05;
         float c = fbm(uv + vec2(t, t * 0.6) + fbm(uv * 0.7 - t) * 1.4);
-        vec3 lo = vec3(0.10, 0.12, 0.18);
-        vec3 hi = vec3(0.34, 0.38, 0.50);
+        vec3 lo = vec3(0.11, 0.13, 0.20);
+        vec3 hi = vec3(0.40, 0.45, 0.58);
         vec3 col = mix(lo, hi, smoothstep(0.35, 0.8, c));
         // Light leaks through the thin places in the cloud when the lightning goes.
         col += vec3(0.55, 0.7, 1.0) * uFlash * smoothstep(0.45, 0.85, c) * 1.6;
-        col += vec3(0.05, 0.08, 0.14) * (1.0 - vDir.y);
+        col += vec3(0.05, 0.08, 0.14) * (1.0 - max(up, 0.0));
+        // Under the cloud deck a pale band of far weather lies along the horizon, torn by curtains of rain.
+        float band = exp(-pow((up - 0.03) / 0.11, 2.0));
+        float curtain = 0.55 + 0.45 * n(vec2(atan(vDir.z, vDir.x) * 9.0 + t * 0.6, up * 3.0));
+        col = mix(col, vec3(0.56, 0.63, 0.74) * curtain, band * 0.7);
+        col += vec3(0.55, 0.7, 1.0) * uFlash * band * 0.5;
+        // Below it, a sea of cloud far under the cliff, sinking into the dark.
+        if (up < 0.0) {
+          float d = clamp(-up / 0.6, 0.0, 1.0);
+          float sea = fbm(vDir.xz / (0.25 - up) * 2.2 + vec2(t * 0.7, -t));
+          vec3 deep = mix(vec3(0.30, 0.34, 0.45) * (0.7 + 0.6 * sea), vec3(0.086, 0.063, 0.122), smoothstep(0.1, 1.0, d));
+          col = mix(col, deep, smoothstep(0.0, 0.1, -up));
+        }
         gl_FragColor = vec4(col, 1.0);
       }`,
   });
-  const skyDome = new THREE.Mesh(new THREE.SphereGeometry(70, 32, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), skyMat);
+  const skyDome = new THREE.Mesh(new THREE.SphereGeometry(70, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.8), skyMat);
   skyDome.position.set(V.hall.x, FLOOR - 4, V.hall.z);
   skyDome.name = 'skyrend-storm-sky';
   skyDome.renderOrder = -1;
@@ -733,7 +1038,7 @@ export function buildSkyrendDen(world) {
 
   /* ------------------------------- rain and dust ------------------------------- */
   // Wind-driven rain over the arena, and chalk dust and static sparks drifting down the galleries.
-  const RAIN = 420;
+  const RAIN = 520;
   const rainPos = new Float32Array(RAIN * 6);
   const rainState = Array.from({ length: RAIN }, () => ({ x: 0, y: 0, z: 0, v: 0 }));
   // Each drop falls from 24 up on World 1's clock, and starts each fall where fixed dice for that fall say: the same
