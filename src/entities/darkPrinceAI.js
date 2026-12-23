@@ -1,3 +1,4 @@
+import { kneeLift } from './limbJoints.js';
 import { clamp } from '../engine/voxel.js';
 import { NOCT, DARK_PRINCE_COOLDOWN, DARK_PRINCE_RAGE, DARK_PRINCE_SCALE, DARK_PRINCE_SKILLS, DARK_PRINCE_STATES, pickDarkPrinceSkill, darkPrinceSkillHits } from '../data/darkPrince.js';
 import { SUNLESS_COURT, inSunlessCourt } from '../data/sunlessCourt.js';
@@ -421,8 +422,8 @@ export function animate(m, dt, ctx) {
       le: STAND.le - Math.max(0, sa) * 0.25,
       ll: sa,
       lr: sb,
-      kl: Math.max(0, sa) * 1.2,
-      kr: Math.max(0, sb) * 1.2,
+      kl: kneeLift(c) * 0.75 * gait,
+      kr: kneeLift(c + Math.PI) * 0.75 * gait,
     };
   }
   const sp = poseRig(m, T, dt, ctx, { gait, c, idle: st === 'idle', rate: hit ? 30 : wind ? 13 : 9 });

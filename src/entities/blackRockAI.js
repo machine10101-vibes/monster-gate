@@ -1,3 +1,4 @@
+import { kneeLift } from './limbJoints.js';
 import { clamp } from '../engine/voxel.js';
 import { BLACK_ROCK_COOLDOWN, BLACK_ROCK_RAGE, BLACK_ROCK_RING, BLACK_ROCK_SCALE, BLACK_ROCK_SKILLS, BLACK_ROCK_STATES, EMBER, blackRockBlastAt, blackRockLines, blackRockSkillHits, inBlackDelve, pickBlackRockSkill } from '../data/blackRock.js';
 import { TAU, angDiff, ease3, stateClock } from './beastMove.js';
@@ -533,8 +534,8 @@ export function animate(m, dt, ctx) {
       lx: T.lx - sa * (hit ? 0.1 : 0.3),
       ll: sa,
       lr: sb,
-      kl: Math.max(0, sa) * 1.3,
-      kr: Math.max(0, sb) * 1.3,
+      kl: kneeLift(c) * 0.825 * gait,
+      kr: kneeLift(c + Math.PI) * 0.825 * gait,
     };
   }
   const sp = poseRig(m, T, dt, ctx, { gait, c, idle: st === 'idle', rate: hit ? 30 : wind ? 13 : 9 });

@@ -6732,3 +6732,68 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Checks on the merged branch: `npm test` 2542 pass / 0 fail; server tests 325 pass / 0 fail; `npm run build` ok; `node server/scripts/smoke.mjs` ok; each den entered in a browser (guest hunt, software rendering) with no page errors, pictures looked at.
 - Not checked: a real fight played by hand in any of the three dens; frame rate on a phone or any real GPU (counts only; the Fen's water and mist and the Sheaf's halos add see-through layers); two live players side by side; bestiary/catalog pictures of the six monsters at full size; death poses by eye.
 - Status: pushed to the branch; not merged or published.
+## 2026-12-23 — Release: rare drops for the Sunless Court and the Blackrock Delve (#782)
+- Request: "Merge and publish and add release note".
+- Database first: `world_reward_court_delve_gear` applied to Supabase through the MCP tool. `list_migrations` recorded it as `20261222145749`; the repo file was renamed to that version and the four tests that read it by name updated, in the same pull request. Checked after applying: one migration row, `grant_world_reward` names the 30 new ids and the giant gear, and only `service_role` may call it.
+- Main was merged into the branch three more times before the merge (#783 and #785 touched `player.js` and merged cleanly; the rest were log conflicts, both sides kept). On head `de62ce60`: client tests 2204/2204, `npm run build` ok, `node server/scripts/smoke.mjs` ok, CI `test-and-build` and `verify` passed. Server tests 324/325 in the run that shared the machine with the client tests and the build: `queued floods close the socket but keep the account place` failed on `joinQueue.entry(BEA)?.disconnectedAt`; `server/tests/join-queue.test.js` then passed 18/18 three times alone, and the 325 passed on the head before. Read as a timing failure under load, cause not confirmed. Persistence tests 62/62 on the head before.
+- The merged head `e8aa44c2` differs from `de62ce60` by `agent-logs/progress.md` only (a release note that landed on main), so CI was not waited for again on it.
+- Squash-merged as `bc6cbeaf`. Runs passed on it: Build and publish GitHub Pages 51094634180, World 1 production verification 51094633956.
+- World 1 Render deploy `dep-dclhpaifngtc73ch9i10`: `/healthz` build `bc6cbeaf7d79`, 0 players before and after. The server was on `601db464857e` before it.
+- monstergate.online `version.json`: `{"build":"bc6cbea"}`. No edge function imports the changed files; none redeployed.
+- Not checked: a kill of a captain or ruler on the live server, the new gear on the live site by eye, real devices. The two-handed pieces (Runehammer, both staffs, both twinaxes) were pictured before #783 moved the two-handed grip to the middle of the handle; tests pass on the merged code but the new hold was not looked at with these weapons.
+
+## 2026-12-22 — Monsters: wrists, ankles, hanging claws and leg timing
+
+- Request: improve hands, claws, wrists, ankles and the movement of arms and legs on all monsters; claws such as the Yeti King's must hang down, not stick straight out.
+- New `src/entities/limbJoints.js`: gives 55 monster types that had no foot joint one (and wrists on the humanoid ones; split legs on the budge dragons and the boar) by cutting the built limbs at the joint and closing the ends. The planted foot stays flat, the heel rises off the toes, the body rides on the standing foot, a free hand hangs and trails the arm. It all follows from the monster's shared pose, nothing random.
+- Knees now fold while the leg swings through (`kneeLift`) in the pirate, area boss, Black Rock, Dark Prince, Pirate King, knight, yeti and camp rigs.
+- Yetis: hands sculpted again on their own wrist, fingers and ice claws hanging; the King's axe hand is a fist round the haft. Demons: arms hang at the sides, feet flatter. Snow Yeti: its server strike now plays the claw rake (it showed no strike pose before).
+- Verified: `npm run build` ok; `npm test` 2512 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; `node server/scripts/smoke.mjs` ok. All 77 types run through idle, walk, strikes and death in Node without errors or foot jumps. Lower foot within 3% of body height of the ground on all 39 two-legged jointed rigs. Sheets (`agent-logs/monster-joints/sheets.mjs`) looked at for about 35 types; `before-after.jpg` beside it.
+- Not checked: the running game (live fights, two hunters side by side, frame rate in a crowd), phones, the types not drawn (mostly recolours on the same rigs; insects and crabs unchanged).
+- After merging main (#782, #785): build ok; `npm test` 2536 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; smoke ok. Released through #788.
+
+## 2026-12-23 — Release: monsters' wrists, ankles, hanging claws and leg timing (#788)
+
+- Request: "Yes merge and publish".
+- Squash-merged as `5bc0b1e5` after CI passed on the head `03789c01`. "Build and publish GitHub Pages" 51217180690 and "World 1 production verification" 51217180725: success. monstergate.online `version.json`: `{"build":"5bc0b1e"}`.
+- World 1 stays on `bc6cbeaf7d79`: nothing under `server/`, `src/data` or `supabase/` changed since, so no Render deploy, database or edge function change was needed.
+- What players see: yeti claws hang down, feet stay flat and roll off the toes, free hands hang and swing, knees bend as the leg comes forward, demons' arms hang at their sides, Snow Yetis swipe when they strike.
+- Not checked: live fights on the site, two players side by side, frame rate in a crowd, phones.
+## 2026-12-22 08:04 UTC — Review fixes for the dark elf art (follow-up to #754)
+- #754 was merged and published by another session while this review was running, so the fixes come as their own change. #754 gives the Sunless Court's Blade, Hexer, Shadowguard and Prince their own faces, armour, skirts, greaves and swords in place of the pirates', and adds jewellery, collars and guards to Casindora's three dark elves. Models only: no stats, posts, drops, server or shared data.
+- Fixes from the review: the Shadowguard's hair no longer shows through the helmet; the camp elves' collars are closed plates instead of rib-like stripes.
+- Cost against main: triangles between 18% fewer and 7% more per model, up to four more draw calls each, build time no slower. Pirates and dwarfs share the rig and are unchanged.
+- Verified: `npm run build`; client tests 2152 passed (one new: no hair through the helm or hood), 0 failed; server tests 310 passed, 0 failed (run before moving onto the newest main, which changed only the HUD and logs); `node server/scripts/smoke.mjs` ok. Court model sheets through every stroke of the four ranks, and the camp lineup.
+- Two hunters on a local World 1 through the whole Sunless Court (`agent-logs/sunless-court/world1.mjs`): "ok: both screens agree" on the third run (also before that move). Same guards, strokes, bolts and Prince attacks on both screens, and every veil fell for both. The first two runs failed on the check's own timing (see `failures.md`).
+- To release: the site only. No World 1, Supabase or migration change. Not merged or published.
+## 2026-12-23 — Release: the Shadowguard's helm and the camp elves' collars (#766)
+- Request: "Fix it so it doesn't conflict with main and then merge and publish".
+- Main merged into the branch. The only conflicts were in `agent-logs/failures.md` and `agent-logs/progress.md`; both sides kept, no line lost. The change against main is `src/entities/darkElfModel.js`, `src/entities/darkRaiders.js`, one new test, and the Sunless Court check script and its pictures.
+- On the merged head `f8e346db`: client tests 2212/2212, server tests 325/325, `npm run build` ok, `node server/scripts/smoke.mjs` ok. CI `test-and-build` and `verify` passed.
+- Main had reworked monster wrists and ankles (#788) since these models were drawn, so the Court's elves and the camp raiders were rendered again on the merged code and looked at: no hair through the Shadowguard's helmet, and the camp Scout, Rogue and Mage wear closed collars.
+- Squash-merged as `8c14a661`. Runs passed: Build and publish GitHub Pages 51257648512, World 1 production verification 51257648495. monstergate.online `version.json`: `{"build":"8c14a66"}`.
+- World 1 not deployed: nothing it imports changed since its running build `bc6cbeaf`. No database or edge function change.
+- Not checked: the two-hunter Court run was not repeated on the merged code (it passed before the merge); the live site by eye; real devices.
+
+
+## 2026-12-23 — Hunters: movement and attacks closer to how a person moves
+
+- Request: improve all movement and attacks for every hunter class with each weapon system, more realistic human movement.
+- New `src/entities/hunterSteps.js`: a planted foot keeps its spot and heading in the world, the heel rises as the leg runs out of reach, and the feet step one at a time to a new stance; the lead foot steps into a blow. Follows from the shared pose, so other screens show the same.
+- `attackCombos.js`: each blow runs hips, chest, arm, wrist and meets at contact. Leaps cut to human height and the whirls removed from ordinary cuts (the scythe finisher keeps its spin). The overhead finishers of the one-hand hammer, greatsword, axe and two-hand hammer land on the ground in front (`ground`); the maul used to end behind the hunter's legs.
+- `player.js`: the eyes stay on the target through a swing, shoulders rise and reach with the arms, weight shifts when standing, the blade is steadier at a run.
+- Looks only: damage timing, durations, reach and lunge speeds unchanged.
+- Measured (`agent-logs/hunter-motion/measure.mjs`, 3-step chain, before to after): floor contact slide sword 402 to 52 cm, greatsword 811 to 83, spear 761 to 124, longbow 336 to 25 (the rest is heel roll and spins; planted feet drag under 3 cm for all 15 weapons). Head off target on average 12-38 degrees to 9-13.
+- Verified: `npm run build` ok; `npm test` 2542 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; `node server/scripts/smoke.mjs` ok. `agent-logs/hunter-motion/live.mjs`: two real clients on a local World 1 (paladin with a maul, rogue with a dagger) walk, chain, roll and hop, all checks pass on both screens. Pose cost 0.022 to 0.025 ms per hunter per frame.
+- Looked at: chain strips of all 15 weapons, walking and running with four of them, 12 skill casts. `before-after.jpg` beside the tools.
+- Not checked: phones, the other skill casts by eye, quest progress and village by hand (code untouched; tests pass).
+- Status: committed on the branch, not merged or published.
+- After rebasing onto main (#766, #790): build ok; `npm test` 2543 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; smoke ok.
+
+## 2026-12-23 — Release: hunters move and fight more like people (#791)
+
+- Request: "Yes merge and publish".
+- Squash-merged as `1831cf82` after CI passed on the head `0c82f181`. "Build and publish GitHub Pages" 51268600621 and "World 1 production verification" 51268600610: success. monstergate.online `version.json`: `{"build":"1831cf8"}`.
+- World 1 stays on `bc6cbeaf7d79`: nothing under `server/`, `src/data` or `supabase/` changed. The server reads `attackCombos.js` through `combatMath.js`, so its attack timings, damage, reach and lunges were compared for every weapon and combo step (1077 rows) against the live build: identical. No Render deploy, database or edge function change was needed.
+- What players see: planted feet hold and step one at a time, blows run from the hips to the wrist, eyes stay on the target, heavy finishers land on the ground in front, no whirls or giant leaps on ordinary cuts.
+- Not checked: fights on the live site by eye, phones, most skill casts by eye.

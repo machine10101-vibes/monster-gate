@@ -1,3 +1,4 @@
+import { kneeLift } from './limbJoints.js';
 import * as THREE from 'three';
 import { clamp } from '../engine/voxel.js';
 import { PIRATE_TIMES, CURSED_TIMES, S } from '../data/pirates.js';
@@ -920,8 +921,8 @@ export function animate(m, dt, ctx) {
       le: -0.25 - Math.max(0, sa) * 0.35,
       ll: sa,
       lr: sb,
-      kl: Math.max(0, sa) * 1.25,
-      kr: Math.max(0, sb) * 1.25,
+      kl: kneeLift(c) * (undead ? 0.5 : 0.58) * gait * 1.5,
+      kr: kneeLift(c + Math.PI) * (undead ? 0.5 : 0.58) * gait * 1.5,
     });
     if (undead) {
       T.hx = 0.1 + gait * 0.12;

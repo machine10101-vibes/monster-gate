@@ -1,3 +1,4 @@
+import { kneeLift } from './limbJoints.js';
 import { clamp } from '../engine/voxel.js';
 import { KING, PIRATE_KING_COOLDOWN, PIRATE_KING_RAGE, PIRATE_KING_SCALE, PIRATE_KING_SKILLS, PIRATE_KING_STATES, pickPirateKingSkill, pirateKingSkillHits } from '../data/pirateKing.js';
 import { PIRATE_COVE, inPirateCove } from '../data/pirateCove.js';
@@ -408,8 +409,8 @@ export function animate(m, dt, ctx) {
       le: STAND.le - Math.max(0, sa) * 0.25,
       ll: sa,
       lr: sb,
-      kl: Math.max(0, sa) * 1.2,
-      kr: Math.max(0, sb) * 1.2,
+      kl: kneeLift(c) * 0.75 * gait,
+      kr: kneeLift(c + Math.PI) * 0.75 * gait,
     };
   }
   const sp = poseRig(m, T, dt, ctx, { gait, c, idle: st === 'idle', rate: hit ? 30 : wind ? 13 : 9 });
