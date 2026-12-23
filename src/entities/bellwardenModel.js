@@ -168,7 +168,7 @@ function archD(lat, v, c, hw, v0, v1) {
 }
 /** The lancets: per face (0 front, 1 left, 2 back, 3 right), [centre, half width, sill, point]. */
 const LANCETS = [[], [[-5.4, 2.7, 12, 28], [5.4, 2.7, 12, 28], [0, 2.6, 29.4, 38]], [[-5.6, 2.8, 11, 32], [5.6, 2.8, 11, 32]], [[-5.4, 2.7, 12, 28], [5.4, 2.7, 12, 28], [0, 2.6, 29.4, 38]]];
-const DIAL = { v: 31.6, r: 6.4 };
+const DIAL = { v: 32, r: 7 };
 const DOOR = [[12.4, 1.5], [11.3, 3], [10.2, 9]];
 const doorD = (lat, v, hw) => archD(lat, v, 0, hw, -9, 22 + (hw - 10.2) * 1.2);
 
@@ -257,15 +257,14 @@ function dial(x, v) {
   const u = x;
   const w = v - DIAL.v;
   const r = Math.hypot(u, w);
-  if (r > DIAL.r - 1) return BRONZE[2];
+  if (r > DIAL.r - 1.1) return BRONZE[2];
   const a = Math.atan2(u, w) / (Math.PI * 2);
   const hand = (turn, len, wide) => {
     const along = u * Math.sin(turn) + w * Math.cos(turn);
     return along > -0.8 && along < len && Math.abs(u * Math.cos(turn) - w * Math.sin(turn)) < wide;
   };
-  if (r < 0.9 || hand(-1.05, 4.6, 0.42) || hand(-0.08, 3.1, 0.62)) return 0x14201e;
-  if (r > 4) return Math.abs(frac(a * 12 + 0.5) - 0.5) < 0.16 ? 0x123432 : SEA[1];
-  return r > 3.5 ? 0x1a6a5c : SEA[2];
+  if (r < 1 || hand(-1.05, 5, 0.5) || hand(-0.08, 3.6, 0.7)) return 0x101a18;
+  return r > 4.4 && Math.abs(frac(a * 12 + 0.5) - 0.5) < 0.17 ? 0x123432 : SEA[r > 4.4 ? 1 : 2];
 }
 
 function towerPaint(q) {
@@ -316,8 +315,12 @@ function shellForm() {
   }
   [[1, 1, 13], [-1, 1, 11.4], [1, -1, 5], [-1, -1, 12.4]].forEach(([x, z, tall], i) => {
     const [px, pz] = [x * 14.4, z * 14.4];
-    shapes.push(slab('trim', [px, 66, pz], [2.4, 2.4, 2.4], 0.3), i === 2 ? slab('trim', [px, 69, pz], [1.7, 2, 1.7], 0.4, { rot: [0.2, 0, 0.24] }) : horn('trim', [px, 67.4, pz], [0, 1, 0], tall, 2.3));
-    if (i !== 2) for (const k of [0.3, 0.55]) shapes.push(hoop('trim', [px, 67.4 + tall * k, pz], 2 * (1 - k) + 0.3, 0.55, 'y'));
+    shapes.push(slab('trim', [px, 66, pz], [2.4, 2.4, 2.4], 0.3), i === 2 ? slab('trim', [px, 69, pz], [1.7, 2, 1.7], 0.4, { rot: [0.2, 0, 0.24] }) : path('trim', [[px, 67, pz], [px, 67.4 + tall, pz]], 2.1, 0.5, { hard: true }));
+    // Leaves of stone curl off its edges, and a bud tops it.
+    if (i !== 2) {
+      shapes.push(ell('trim', [px, 68 + tall, pz], [1, 1.2, 1], { hard: true }));
+      for (const k of [0.24, 0.5, 0.74]) for (const [u, w] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) shapes.push(horn('trim', [px + u * 1.9 * (1 - k * 0.8), 67.4 + tall * k, pz + w * 1.9 * (1 - k * 0.8)], [u, 0.9, w], 1.5, 0.55));
+    }
     // Sea beasts look out from under the eaves.
     if (z > 0) shapes.push(path('trim', [[x * 14, 60.6, z * 14], [x * 18.4, 61.6, z * 18.4], [x * 20.8, 60.8, z * 20.8]], 2.1, 1.3, { hard: true }), path('trim', [[x * 19, 60, z * 19], [x * 21, 58.8, z * 21]], 0.9, 0.6, { hard: true }), horn('trim', [x * 18, 62.8, z * 18], [-x * 0.4, 1, -z * 0.4], 3, 0.8), ell('lit', [x * 20.6 - 0.9, 62, z * 20.6 + 0.4], 0.7, { hard: true }), ell('lit', [x * 20 + 0.6, 62, z * 20 - 0.9], 0.7, { hard: true }));
   });
@@ -335,9 +338,10 @@ function shellForm() {
     const { p, across } = onFace(f, lat, high ? 63 : 42, 0.6);
     shapes.push(...kelp(p, (high ? 9 : 12) + h1(n, 744) * 12, 2.4 + h1(n, 745) * 1.2, across, (h1(n, 746) - 0.5) * 3));
   }
-  // A chain belted round it, and an anchor hanging from the eaves on its left.
+  // A chain belted round it, parted across the front, and an anchor hanging from the eaves on its left.
   const c = [[16.6, 36, 16.6], [16.6, 33, -16.6], [-16.6, 36, -16.6], [-16.6, 34, 16.6]];
-  for (let i = 0; i < 4; i++) shapes.push(...links('chain', c[i], c[(i + 1) % 4], 5, 1.25));
+  for (let i = 0; i < 3; i++) shapes.push(...links('chain', c[i], c[i + 1], 5, 1.25));
+  shapes.push(...links('chain', c[0], [15.2, 20, 17.4], 0, 1.25), ...links('chain', c[3], [-15, 24, 17.4], 0, 1.25));
   shapes.push(...links('chain', [17, 61.6, 6], [18.6, 30, 5], 0, 1.2));
   const [ax, ay, az] = [18.8, 29, 5];
   shapes.push(hoop('chain', [ax, ay, az], 1.6, 0.6, 'x'), path('chain', [[ax, ay - 1, az], [ax, ay - 17, az]], 1.35, 1.35, { hard: true }), path('chain', [[ax, ay - 3.4, az - 6], [ax, ay - 3.4, az + 6]], 1, 1, { hard: true }));
