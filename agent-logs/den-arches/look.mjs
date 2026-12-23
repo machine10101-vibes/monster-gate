@@ -52,9 +52,11 @@ try {
     return den.group.children.filter((o) => /-arch$/.test(o.name)).map((o) => [o.position.x, o.position.z, o.rotation.y]);
   }, DEN);
   console.log('ARCHES', JSON.stringify(arches.map(([x, z, r]) => [+(x - V.ox).toFixed(1), +(z - V.oz).toFixed(1), +r.toFixed(2)])));
+  // Arrive: where a hunter first stands, and exit: turned round to face the exit gate (the camera on its near side).
   // On the way: the hunter stands on each stretch, seen by the follow camera. Span: a fixed camera on the way itself,
   // looking at an arch from 12 m off along the path.
-  const VIEWS = {};
+  const SP = [V.spawn.x - V.ox, V.spawn.z - V.oz];
+  const VIEWS = { arrive: [SP, null, null], exit: [[SP[0], SP[1] - 6], null, null, 0] };
   V.path.slice(0, -1).forEach(([ax, az], k) => {
     const [bx, bz] = V.path[k + 1];
     VIEWS[`way${k}`] = [[(ax + bx) / 2, (az + bz) / 2], null, null];
@@ -73,14 +75,14 @@ try {
     const F = V.floor ?? 1.7;
     VIEWS[`span${k}`] = [[x - V.ox - u[0] * 11, z - V.oz - u[1] * 11], [x - u[0] * 13, F + 5, z - u[1] * 13], [x, F + 4, z]];
   });
-  for (const [name, [[lx, lz], at, to]] of Object.entries(VIEWS)) {
+  for (const [name, [[lx, lz], at, to, yaw = Math.PI]] of Object.entries(VIEWS)) {
     if (ONLY && !ONLY.includes(name)) continue;
-    await page.evaluate(({ x, z, at, to }) => {
+    await page.evaluate(({ x, z, at, to, yaw }) => {
       const g = window.__game; const p = g.player;
       p.pos.x = x; p.pos.z = z; p.pos.y = g.world.heightAt(x, z); p.vel?.set?.(0, 0, 0);
       window.__cam = at ? { at, to } : null;
-      g.player.yaw = Math.PI; g.cam.targetYaw = 0; g.snapCamera?.();
-    }, { x: V.ox + lx, z: V.oz + lz, at, to });
+      g.player.yaw = yaw; g.cam.targetYaw = yaw - Math.PI; g.snapCamera?.();
+    }, { x: V.ox + lx, z: V.oz + lz, at, to, yaw });
     await sleep(800);
     await page.setViewportSize({ width: 1280, height: 720 });
     await sleep(WAIT);

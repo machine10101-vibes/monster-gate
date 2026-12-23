@@ -870,6 +870,7 @@ export function buildSobekarDen(world) {
   const gateX = V.gate.x;
   const gateZ = V.gate.z;
   placeRuneGate(world, { name: 'sobekar-den-gate', parent: group, x: gateX, z: gateZ, y: FLOOR, yaw: Math.PI, collide: false });
+  const exitGate = group.getObjectByName('sobekar-den-gate');
   for (const lx of [-3.3, 3.3]) world.circle(gateX + lx, gateZ, 0.9);
   lights.push({ x: gateX, y: FLOOR + 2.5, z: gateZ - 4, color: 0xd8ffd0 });
 
@@ -1045,6 +1046,9 @@ export function buildSobekarDen(world) {
       if (at) for (const a of archGroups) a.visible = Math.hypot(a.position.x - at.x, a.position.z - at.z) > 9;
       // And one that stands between the camera and the hunter further off.
       if (at && game?.camera) stepAside(archSight, game.camera.position, at, 3.6);
+      // The exit gate stands between a hunter who has just arrived and the camera behind them: it steps aside
+      // while the camera is on its far side (as in the Drowned Fen).
+      if (exitGate && game?.camera) exitGate.visible = game.camera.position.z < gateZ - 0.6;
       const T = worldSeconds();
       // The shaders get the shared clock wrapped to an hour: a float cannot hold the whole of it and still move.
       const ST = T % 3600;

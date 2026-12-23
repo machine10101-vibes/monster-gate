@@ -25,3 +25,13 @@ test('every den with arches turns them with the way, and puts the colliders at t
     assert.match(src, /stepAside\(archSight, game\.camera\.position, at, 3\.6\)/, den);
   }
 });
+
+test('the exit gate of those dens steps aside while the camera is on its far side', () => {
+  for (const den of ['skyrend', 'quagmaw', 'grimthresh', 'sobekar', 'velthra']) {
+    const src = readFileSync(new URL(`../src/world/${den}Den.js`, import.meta.url), 'utf8');
+    // The name the gate is placed under is the one it is looked up by, or it would never be found.
+    assert.match(src, new RegExp(`placeRuneGate\\(world, \\{ name: '${den}-den-gate', parent: group`), den);
+    assert.match(src, new RegExp(`const exitGate = group\\.getObjectByName\\('${den}-den-gate'\\);`), den);
+    assert.match(src, /update\(dt, at = null, game = null\) \{[^]*?if \(exitGate && game\?\.camera\) exitGate\.visible = game\.camera\.position\.z < gateZ - 0\.6;/, den);
+  }
+});
