@@ -1,127 +1,353 @@
 import * as THREE from 'three';
-import { hash3, jitter, mix } from '../engine/voxel.js';
+import { hash3 } from '../engine/voxel.js';
 import { toonMaterial } from '../engine/materials.js';
-import { Rig, makeKind, instantiate } from './beastKit.js';
+import { instantiate } from './beastKit.js';
+import { greedyGeometry } from './greedyMesh.js';
+import { GLOW } from './piratePaint.js';
+import { both, carveForm, ell, hoop, path, toneAt, vnoise } from './giantForm.js';
 import { VARK as C } from '../data/varkarn.js';
 
 /**
- * Varkarn the Unbreakable and the Tusk Beetles that guard its hollow. Both are sculpted with the beast kit:
- * one voxel body cut at its joints. +z is forward, +y is up, x > 0 is the creature's left. Design unit = one
- * voxel of S; the game scales the whole model up (VARKARN_SCALE, TUSKBEETLE_SCALE).
+ * Varkarn the Unbreakable and the Tusk Beetles that guard its hollow, carved with src/entities/giantForm.js. +z is
+ * forward, +y is up, x > 0 is the creature's left. A design unit is S metres; the game scales the whole model up
+ * (VARKARN_SCALE, TUSKBEETLE_SCALE).
  *
  * Varkarn is a mammoth fused with a beetle lord: a domed carapace of overlapping maroon plates edged in old
  * gold, rows of ivory horn spikes down its back, an armoured elephant skull with ruby compound eyes ringed in
  * gold, a banded trunk, two pairs of ivory tusks, shaggy tan fur under the plates and six armoured, clawed
- * legs. The living crystal vein it was born in glows in the seams between its plates.
+ * legs. The living crystal vein it was born in glows in the seams between its plates and grows out through them.
  */
 const S = 0.05;
 /** How much bigger than their models they are drawn. */
 export const VARKARN_SCALE = 2;
 export const TUSKBEETLE_SCALE = 1.3;
 
-const h = (x, y, z, s = 0) => hash3(Math.floor(x), Math.floor(y), Math.floor(z), s);
-const pick = (arr, r) => arr[Math.min(arr.length - 1, Math.floor(r * arr.length))];
+/* ------------------------------------------------------------ colours, dark to light ------------------------------------------------------------ */
+
+const PLATE = [0x1c0a0c, C.plateLo, 0x431719, C.plate, 0x6a2426, C.plateMid, C.plateHi];
+const GOLD = [0x3e2c10, 0x604818, C.goldLo, 0x9a7a30, C.gold, C.goldHi];
+const IVORY = [0x8c7446, C.tuskLo, C.tusk, 0xe6d2a0, C.tuskHi];
+const FUR = [0x4c3f26, C.furLo, 0x968056, C.fur, C.furHi];
+const HIDE = [0x18100c, C.hideLo, C.hide, 0x4e3a30];
+const RUBY = [0x2c040c, 0x5a0814, C.eye, 0xb41c30];
+const AMBER = [C.crystalLo, C.crystal, C.crystalHi].map((c) => c | GLOW);
+const VELVET = [0x3c0c1a, 0x5a1226, 0x731833, 0x8e2744];
+
 const frac = (v) => v - Math.floor(v);
+const h1 = (a, s = 0) => hash3(Math.floor(a), 0, 0, s);
 
-const PLATES = [C.plate, C.plateMid, C.plate, C.plateLo, C.plate, C.plateMid, C.plateLo, C.plate, C.plateHi, C.plateLo];
-const GOLDS = [C.gold, C.goldLo, C.gold, C.goldHi, C.goldLo, C.gold];
-const FURS = [C.fur, C.furHi, C.fur, C.furLo, C.fur];
-const IVORY = [C.tusk, C.tuskHi, C.tusk, C.tuskLo];
-/** A seam between plates: painted flat first, then some of it is lit as crystal vein by veins(). */
-const SEAM = 0x2e1417;
+/* ------------------------------------------------------------ what they are made of ------------------------------------------------------------ */
 
-/** Chitin: a mosaic of maroon tiles, the odd one worn to gold, brighter toward `hi` (0..1). */
-function chitin(x, y, z, hi = 0, tile = 2) {
-  const tx = x / tile;
-  const ty = y / tile;
-  const tz = z / tile;
-  let c = pick(PLATES, h(tx, ty, tz, 11));
-  if (h(tx, ty, tz, 12) > 0.955) c = C.goldLo;
-  if (hi > 0) c = mix(c, C.plateHi, hi * 0.3);
-  return jitter(c, 0.06, h(x, y, z, 13));
+/** Chitin: one deep polish over the whole plate, brighter where it turns to the sky, with fine lines where it grew. */
+const chitin = (q, grow, more = 0) => toneAt(PLATE, 0.34 + Math.max(-0.2, q.ny) * 0.34 + q.nz * 0.05 - q.crease * 0.16 + (vnoise(q.x * 0.16, q.y * 0.16, q.z * 0.16, 401) - 0.5) * 0.3 + more - (frac(grow) < 0.2 ? 0.13 : 0));
+const gold = (q, more = 0) => toneAt(GOLD, 0.5 + q.ny * 0.26 + more - q.crease * 0.16 + (vnoise(q.x * 0.4, q.y * 0.4, q.z * 0.4, 402) - 0.5) * 0.3);
+/** Fur in long locks, each its own shade, darker at the root. */
+const locks = (q, t) => toneAt(FUR, 0.2 + t * 0.42 + q.ny * 0.1 - q.crease * 0.34 + h1((q.shape.k ?? 0) * 7.7, 403) * 0.3);
+const hide = (q) => toneAt(HIDE, 0.45 + q.ny * 0.2 - (frac(q.y * 0.42 + Math.sin(q.x * 0.6) * 0.3) < 0.28 ? 0.24 : 0) + (vnoise(q.x * 0.3, q.y * 0.3, q.z * 0.3, 404) - 0.5) * 0.4);
+/** Ivory, ringed as it grew, paler toward the tip, a gold cuff round the root; `rings` grooves down its length. */
+function ivory(q, rings, cuff = 0.13) {
+  const t = q.shape.along(q.x, q.y, q.z);
+  if (t < cuff) return t > cuff * 0.72 ? GOLD[5] : gold(q);
+  return toneAt(IVORY, 0.3 + t * 0.5 + q.ny * 0.16 - (frac(t * rings) < 0.24 ? 0.3 : 0));
 }
-const gold = (x, y, z) => jitter(pick(GOLDS, h(x / 2, y / 2, z / 2, 21)), 0.06, h(x, y, z, 22));
-const fur = (x, y, z) => jitter(pick(FURS, h(x / 1.5, y / 3, z / 1.5, 31)), 0.07, h(x, y, z, 32));
-const hide = (x, y, z) => jitter(h(x / 2, y / 2, z / 2, 41) > 0.6 ? C.hideLo : C.hide, 0.08, h(x, y, z, 42));
-/** Ivory, ringed darker every `every` of its length, paler toward the tip; a gold cuff at the root. */
-const ivory = (every = 0.14, cuff = 0.1) => (x, y, z, t) => {
-  if (t < cuff) return gold(x, y, z);
-  const ring = frac(t / every) < 0.22;
-  const base = mix(C.tusk, C.tuskHi, t * 0.8);
-  return jitter(ring ? mix(base, C.tuskLo, 0.75) : h(x / 2, y / 2, z / 2, 51) > 0.7 ? mix(base, C.tuskLo, 0.3) : base, 0.05, h(x, y, z, 52));
-};
-/** A compound eye: dark ruby facets. */
-const facet = (x, y, z) => jitter(pick([C.eye, C.eye, 0x5a0814, 0xa81828], h(x, y, z, 61)), 0.1, h(x, y, z, 62));
-
-/** A chain of tapered capsules through `pts` with radii `rs`; fn sees t as 0..1 along the whole chain. */
-function chain(R, pts, rs, fn, squash) {
-  const n = pts.length - 1;
-  for (let i = 0; i < n; i++) R.cap(pts[i], pts[i + 1], rs[i], rs[i + 1], (x, y, z, t, u) => fn(x, y, z, (i + t) / n, u), squash);
+/** A compound eye: rows of ruby facets, each with a dark rim, a few of them lit from inside. */
+function facets(q, cx, cy, cz, size) {
+  const a = (Math.atan2(q.z - cz, q.x - cx) * Math.hypot(q.z - cz, q.x - cx)) / size;
+  const b = (q.y - cy) / size;
+  const row = Math.floor(b);
+  const u = frac(a + (row % 2) * 0.5) - 0.5;
+  const v = frac(b) - 0.5;
+  const lit = hash3(Math.floor(a + (row % 2) * 0.5), row, 0, 405);
+  if (Math.max(Math.abs(u), Math.abs(v)) > 0.36) return RUBY[0];
+  return lit > 0.86 ? C.eyeHi | GLOW : toneAt(RUBY, 0.4 + lit * 0.5 + q.ny * 0.2);
 }
+/** Crystal: hard faces, hot at the heart. */
+const amber = (q) => AMBER[Math.min(2, Math.floor((0.24 + q.shape.along(q.x, q.y, q.z) * 0.5 + Math.max(0, q.ny) * 0.3 + (vnoise(q.x * 0.7, q.y * 0.7, q.z * 0.7, 406) - 0.5) * 0.5) * 3))] ?? AMBER[0];
 
-/** Lights some of the seam voxels as living crystal, and paints the rest as dark chitin. */
-function veins(R, keep = 0.62) {
-  R.paint((x, y, z, col, owner, gx, gy, gz) => {
-    if (col !== SEAM) return null;
-    const r = h(gx / 3, gy / 3, gz / 3, 71);
-    if (r > keep && R.exposed(gx, gy, gz)) {
-      R.tintG(gx, gy, gz, pick([C.crystal, C.crystalHi, C.crystal, C.crystalLo], h(gx, gy, gz, 72)), true);
-      return null;
-    }
-    return jitter(C.plateLo, 0.08, h(gx, gy, gz, 73));
-  });
+/** A horn standing at `p` along `d`, `len` long, bent back at the tip by `bend`. */
+function horn(tag, p, d, len, r, bend = [0, 0, 0]) {
+  const l = Math.hypot(...d) || 1;
+  const at = (t) => p.map((v, i) => v + (d[i] / l) * len * t + bend[i] * t * t);
+  return path(tag, [at(-0.12), at(0.36), at(0.72), at(1)], r, 0.3, { hard: true });
 }
-
-// ---------------------------------------------------------------------------------------------- Varkarn
-
-/** The carapace: an ellipsoid dome of overlapping bands, each band's rear lip standing proud of the next. */
-const DOME = { c: [0, 39, -6], r: [29, 32, 41], band: 12, z0: -47 };
-const RIBS = [0, 0.56, 1.08];
-
-function carapace(x, y, z, t, u) {
-  const b = (z - DOME.z0) / DOME.band;
-  const f = frac(b); // 0 at the band's rear lip, 1 at its front edge
-  // Each plate is thickest at its rear lip and tucks under the plate behind it.
-  const lip = 0.9 + 0.1 * (1 - f) ** 0.7;
-  if (u > lip) return null;
-  const skirt = 33.5 + Math.max(0, z - 12) * 0.55 + Math.abs(Math.sin((z - DOME.z0) * Math.PI / DOME.band)) * 2.2;
-  if (y < skirt) return null;
-  if (y < skirt + 2.4) return gold(x, y, z);
-  const surf = u > lip - 0.07;
-  const a = Math.atan2(Math.abs(x) / DOME.r[0], (y - DOME.c[1]) / DOME.r[1]);
-  if (surf) {
-    if (f < 0.11) return gold(x, y, z);
-    if (f > 0.91) return SEAM;
-    for (const rib of RIBS) if (Math.abs(a - rib) < (rib ? 0.03 : 0.04)) return gold(x, y, z);
-    // Cross-bracing: a diagonal gold strap across every other plate.
-    const odd = Math.floor(b) % 2 === 0;
-    const v = a * 9 + (odd ? f : 1 - f) * 4.6;
-    if (odd && frac(v / 4.6) < 0.07) return jitter(C.goldLo, 0.08, h(x, y, z, 23));
+/** A cluster of crystal: a tall point and smaller ones leaning off it. */
+function cluster(p, d, len, s) {
+  const out = [];
+  for (let i = 0; i < 4; i++) {
+    const lean = i ? 0.75 : 0;
+    const a = i * 2.1 + h1(s, 407) * 6;
+    out.push(horn('amber', [p[0] + Math.cos(a) * lean * 2, p[1], p[2] + Math.sin(a) * lean * 2], [d[0] + Math.cos(a) * lean, d[1], d[2] + Math.sin(a) * lean], len * (i ? 0.62 - i * 0.07 : 1), i ? 1.15 : 1.7));
   }
-  return chitin(x, y, z, Math.max(0, (y - 48) / 18) * (0.4 + 0.6 * (1 - f)));
+  return out;
+}
+/** A hanging lock of fur from `p`, `len` long, leaning (`lx`, `lz`) at its tip. */
+function lock(p, len, r, lx = 0, lz = 0, k = 0) {
+  const s = path('lock', [p, [p[0] + lx * 0.3, p[1] - len * 0.5, p[2] + lz * 0.3], [p[0] + lx, p[1] - len, p[2] + lz]], r, 0.35, { hard: true });
+  s.k = k;
+  return s;
 }
 
-/** A point on the dome and its outward normal, at height angle `a` from the spine (signed) and depth z. */
+/** A limb in lapped sleeves: `n` of them down its length, each flaring `lip` at its lower edge over the one below. */
+function sleeves(tag, pts, r0, r1, n, lip) {
+  const base = path(tag, pts, r0, r1);
+  const s = { tag, hard: true, along: base.along, n };
+  s.d = (x, y, z) => {
+    const t = base.along(x, y, z);
+    // The round end of the limb goes on inside the next one: no lip there.
+    return base.d(x, y, z) - (t > 0.9995 ? 0 : lip * frac(t * n) ** 1.6);
+  };
+  return s;
+}
+/** Paints those: a gold rim on every lip, a dark or glowing seam under it, chitin between. */
+function sleevePaint(q, vein = 0) {
+  const down = q.shape.along(q.x, q.y, q.z);
+  if (down > 0.9995) return PLATE[1];
+  const t = down * q.shape.n;
+  const f = frac(t);
+  if (f > 0.84) return f > 0.94 ? GOLD[4] : gold(q);
+  if (f < 0.1) return vein && vnoise(q.x * 0.4, q.y * 0.4, q.z * 0.4, 408) > 0.5 ? AMBER[1] : PLATE[0];
+  return chitin(q, t * 4);
+}
+
+/** Living crystal is drawn in its own colour: the screen's tone curve would bleach the amber out of it. */
+const veinMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+
+/** Carves every joint of a creature: `make(joint)` returns the part that hangs from it. */
+function kindOf(spec, make) {
+  const geos = {};
+  let tris = 0;
+  for (const p of spec) {
+    const m = make(p);
+    const g = greedyGeometry(m.M, S / m.res, m.ox, m.oy, m.oz, 1, true);
+    geos[p.id] = { ...g, window: null };
+    for (const k of ['solid', 'glow']) if (g[k]) tris += g[k].index.count / 3;
+  }
+  return { spec, geos, size: S, tris };
+}
+
+/* ------------------------------------------------------------ Varkarn ------------------------------------------------------------ */
+
+const HIP_Y = 36;
+const KNEE_Y = 20;
+const K = 1.12;
+
+/** The carapace: a dome of overlapping bands, each band's rear lip standing proud of the next. */
+const DOME = { c: [0, 39, -6], r: [28, 31, 40], band: 12, z0: -47 };
+const RIBS = [0, 0.56, 1.08];
+const bandOf = (z) => (z - DOME.z0) / DOME.band;
+/** How low the dome's edge hangs at `z`, scalloped plate by plate. */
+const skirtAt = (z) => 33.2 + Math.max(0, z - 12) * 0.55 + Math.abs(Math.sin((z - DOME.z0) * Math.PI / DOME.band)) * 2.4;
+const sideOf = (x, y) => Math.atan2(Math.abs(x) / DOME.r[0], (y - DOME.c[1]) / DOME.r[1]);
+
+function carapace() {
+  const base = ell('shell', DOME.c, DOME.r);
+  return {
+    tag: 'shell',
+    hard: true,
+    d(x, y, z) {
+      const f = frac(bandOf(z));
+      let lift = 2.7 * (1 - f) ** 1.3 - 0.6;
+      const a = sideOf(x, y);
+      // Ribs run front to back over the plates, and a rolled rim along the bottom edge.
+      for (const r of RIBS) lift += 0.9 * Math.max(0, 1 - Math.abs(a - r) * 15);
+      const low = skirtAt(z) - y;
+      if (low > -3) lift += 0.8;
+      return Math.max(base.d(x, y, z) - lift, low);
+    },
+  };
+}
+
+function shellPaint(q) {
+  const { x, y, z } = q;
+  const b = bandOf(z);
+  const f = frac(b);
+  const n = Math.floor(b);
+  const a = sideOf(x, y);
+  if (y < skirtAt(z) + 2.6) return Math.abs(y - skirtAt(z) - 1.4) < 0.5 && frac(z / 2.4) < 0.5 ? GOLD[5] : gold(q);
+  if (f < 0.13) return f < 0.035 ? GOLD[5] : gold(q);
+  // The vein it was born in still burns under each plate's edge.
+  if (f > 0.93) return vnoise(x * 0.16, y * 0.16, n * 3.1, 411) > 0.42 ? (vnoise(x * 0.5, y * 0.5, z, 412) > 0.62 ? AMBER[2] : AMBER[1]) : PLATE[0];
+  for (const r of RIBS) if (Math.abs(a - r) < (r ? 0.036 : 0.045)) return gold(q, 0.08);
+  // Chased gold on every plate: a pair of curling lines and a boss between the ribs.
+  const cell = a < RIBS[1] ? (a - 0.02) / 0.52 : (a - RIBS[1]) / 0.52;
+  if (a < RIBS[2]) {
+    const curl = 0.5 + Math.sin((cell - 0.5) * Math.PI * 2) * 0.2 * (n % 2 ? 1 : -1);
+    if (Math.abs(f - curl) < 0.032 && cell > 0.12 && cell < 0.88) return GOLD[3];
+    const boss = Math.hypot((cell - 0.5) * 7, (f - 0.52) * 6.4);
+    if (boss < 0.95) return boss < 0.45 ? AMBER[1] : GOLD[4];
+  }
+  // Old claw marks, scored through the polish.
+  if (n === 2 && x > 0 && a > 0.62 && a < 1 && Math.abs(frac((a * 9 + f * 1.4)) - 0.5) < 0.07) return PLATE[0];
+  return chitin(q, b * 6, (0.5 - f) * 0.2);
+}
+
+/** A point on the dome at the angle `a` from the spine (signed) and depth `z`, and the way out from it. */
 function domeAt(a, z) {
   const [cx, cy, cz] = DOME.c;
   const [rx, ry, rz] = DOME.r;
   const s = Math.sqrt(Math.max(0.02, 1 - ((z - cz) / rz) ** 2));
   const p = [cx + rx * s * Math.sin(a), cy + ry * s * Math.cos(a), z];
-  // (the dome is cut off below the skirt, so flank spikes sit above it)
   const n = [(p[0] - cx) / (rx * rx), (p[1] - cy) / (ry * ry), (z - cz) / (rz * rz)];
   const l = Math.hypot(...n) || 1;
   return { p, n: n.map((v) => v / l) };
 }
-
-function spike(R, a, z, len, r0, back = 0.55) {
+function spike(a, z, len, r, back = 0.55) {
   const { p, n } = domeAt(a, z);
-  const d = [n[0], n[1] + 0.15, n[2] - back];
-  const l = Math.hypot(...d);
-  const tip = p.map((v, i) => v + (d[i] / l) * len);
-  const mid = p.map((v, i) => v + (d[i] / l) * len * 0.5 + n[i] * len * 0.08);
-  const root = p.map((v, i) => v - n[i] * 2);
-  R.ell(p, r0 + 0.4, (x, y, z) => jitter(C.goldLo, 0.1, h(x, y, z, 24)));
-  chain(R, [root, mid, tip], [r0, r0 * 0.62, 0.35], ivory(0.2, 0.16));
+  return horn('horn', p, [n[0], n[1] + 0.15, n[2] - back * 0.5], len, r, [0, 0, -len * back * 0.55]);
+}
+
+function vBody() {
+  const shapes = [
+    ell('fur', [0, 38, -5], [20.5, 15, 36.5]),
+    ell('fur', [0, 37, 21], [17.5, 14, 12]),
+    carapace(),
+    ell('collar', [0, 46.6, 27], [17, 15, 8.4], { hard: true }),
+  ];
+  // Horn spikes: a tall row down the spine and two shorter rows down each flank, staggered.
+  for (let i = 0; i < 6; i++) {
+    const z = -41 + i * DOME.band + 4;
+    const k = Math.sin(((i + 0.7) / 6.4) * Math.PI);
+    shapes.push(spike(0, z, 10 + 7 * k, 3.4 + 0.8 * k));
+    for (const s of [1, -1]) {
+      if (i < 5) shapes.push(spike(s * 0.56, z + 6, 8 + 5 * k, 3 + 0.5 * k));
+      if (i % 2 === 1) shapes.push(spike(s * 1.08, z, 6.5 + 3 * k, 2.6 + 0.3 * k, 0.4));
+    }
+  }
+  // Crystal has grown out through the seams of the shell.
+  [[0.3, -35], [-0.34, -23], [0.84, -23], [-0.82, 1], [0.3, 13], [-0.3, -11], [0.86, 13]].forEach(([a, z], i) => {
+    const { p, n } = domeAt(a, z);
+    shapes.push(...cluster(p, n, 6.6 + h1(i, 413) * 3, i));
+  });
+  // A shaggy belly, a fringe under the shell's rim and a ruff on the chest, lock by lock.
+  let n = 0;
+  for (let z = -35; z <= 28; z += 6.4) for (let x = -13; x <= 13.1; x += 6.5) {
+    const q = 1 - (x / 20.5) ** 2 - ((z + 5) / 36.5) ** 2;
+    if (q > 0.08) shapes.push(lock([x + (h1(n, 414) - 0.5) * 2, 39 - 15 * Math.sqrt(q), z], 6 + h1(n, 415) * 6, 3.1, (h1(n, 416) - 0.5) * 3, -2, n++));
+  }
+  for (let z = -40; z <= 30; z += 4.7) {
+    const s = Math.sqrt(Math.max(0.05, 1 - ((z + 6) / 43) ** 2));
+    for (const sd of [1, -1]) shapes.push(lock([sd * (26 * s - 2.4), 36, z], 7 + h1(n, 417) * 6, 2.8, sd * 0.8, -1.4, n++));
+  }
+  for (let x = -12; x <= 12; x += 4.8) for (let y = 32; y <= 41; y += 8.4) shapes.push(lock([x, y, 32 - Math.abs(x) * 0.25], 8 + h1(n, 418) * 5, 2.7, 0, 1.6, n++));
+  return carveForm({
+    K, pivot: [0, HIP_Y, 0], box: [-40, 40, 14, 92, -62, 40], shapes, shell: 0, blend: 2, core: PLATE[0], paint: (q) => {
+      if (q.d > 0) return 0;
+      const { tag, x, y, z } = q;
+      if (tag === 'shell') return shellPaint(q);
+      if (tag === 'horn') return ivory(q, 9);
+      if (tag === 'amber') return amber(q);
+      if (tag === 'lock') return locks(q, q.shape.along(x, y, z));
+      if (tag === 'collar') {
+        if (y < 37) return locks(q, 0.2);
+        const r = Math.hypot(x / 17, (y - 46.6) / 15);
+        return r > 0.86 ? (z > 27 ? gold(q, 0.1) : gold(q)) : Math.abs(r - 0.66) < 0.035 ? GOLD[3] : chitin(q, r * 9);
+      }
+      return locks(q, 0.1 + vnoise(x * 0.3, y * 0.12, z * 0.3, 419) * 0.5);
+    },
+  });
+}
+
+function vHead() {
+  const eye = [13, 46.6, 45.4];
+  const shapes = [
+    ell('face', [0, 44, 38], [14.5, 15, 13.5]),
+    ell('face', [0, 53.5, 35], [12, 9.5, 10.5]),
+    ell('face', [0, 39, 46.5], [9.5, 10.5, 8]),
+    // A crest of gold down the middle of the skull, and a sun set in the brow.
+    path('crest', [[0, 62, 28], [0, 62.6, 36], [0, 55, 45], [0, 45, 52.6], [0, 37, 54]], 1.9, 1.5, { hard: true }),
+    ell('sun', [0, 53.6, 46], [3.9, 3.9, 2.2], { hard: true, rot: [-0.6, 0, 0] }),
+    horn('horn', [0, 61, 33], [0, 0.9, 0.1], 12, 3, [0, 0, -6]),
+  ];
+  let n = 100;
+  for (const s of [1, -1]) {
+    // Cheek frill, ribbed like a fan.
+    shapes.push(ell('frill', [s * 14, 42.5, 32.4], [4.8, 12.4, 9.6], { hard: true }));
+    shapes.push(ell('socket', [s * 11.6, 46.6, 44], [4.4, 6, 5.6], { hard: true }), ell('eye', [s * eye[0], eye[1], eye[2]], [4.1, 4.9, 4.8], { hard: true }));
+    shapes.push(path('brow', [[s * 3.6, 51.4, 49], [s * 9.6, 53.6, 46.4], [s * 15.4, 51.6, 40.6]], 2.3, 1.7, { hard: true }));
+    // Horns: brow, crown, cheek and jaw.
+    shapes.push(path('horn', [[s * 8.5, 55, 38], [s * 13.4, 63, 35], [s * 15.4, 71, 29], [s * 14, 77, 23.6]], 3.4, 0.35, { hard: true }));
+    shapes.push(path('horn', [[s * 4.4, 59, 31], [s * 5.8, 66.4, 27.6], [s * 5.6, 73, 22]], 2.6, 0.35, { hard: true }));
+    shapes.push(path('horn', [[s * 14.4, 40, 36], [s * 21, 39, 34], [s * 27, 42.6, 30]], 2.9, 0.35, { hard: true }));
+    shapes.push(path('horn', [[s * 12.6, 33.6, 40], [s * 18.6, 29.6, 40], [s * 23, 29.6, 36.6]], 2.4, 0.35, { hard: true }));
+    // The great tusks: out, down and forward, then sweeping up; the smaller pair beneath them.
+    shapes.push(path('tusk', [[s * 8.4, 35, 44], [s * 14.5, 25.5, 54], [s * 19.5, 20, 63.5], [s * 20.5, 20.5, 72.5], [s * 17.5, 26.6, 80.4]], 4.9, 0.6, { hard: true, pow: 1.3 }));
+    shapes.push(path('tusklet', [[s * 5.5, 30.6, 48], [s * 9.5, 22.5, 54], [s * 11.5, 18.5, 60.5], [s * 11.4, 18.8, 65]], 2.7, 0.35, { hard: true }));
+    shapes.push(hoop('root', [s * 9.4, 33.4, 46], 4.4, 1.5, 'z', { h: 1.5 }));
+  }
+  for (let x = -9; x <= 9; x += 4.5) for (let z = 36; z <= 45; z += 4.5) shapes.push(lock([x, 32, z], 8 + h1(n, 421) * 6, 2.5, (h1(n, 422) - 0.5) * 2, 1.4, n++));
+  return carveForm({
+    K: 1.32, pivot: [0, 44, 27], box: [-31, 31, 14, 82, 20, 84], shapes, shell: 0, blend: 2.4, core: PLATE[0], paint: (q) => {
+      if (q.d > 0) return 0;
+      const { x, y, z, tag } = q;
+      const ax = Math.abs(x);
+      if (tag === 'horn' || tag === 'tusklet') return ivory(q, tag === 'horn' ? 10 : 8);
+      if (tag === 'tusk') {
+        // Two gold bands on each great tusk, and marks cut between them.
+        const t = q.shape.along(x, y, z);
+        for (const b of [0.34, 0.56]) if (Math.abs(t - b) < 0.022) return Math.abs(t - b) < 0.008 ? GOLD[5] : gold(q);
+        if (t > 0.38 && t < 0.52 && q.nx * Math.sign(x) > 0.3 && frac(t * 38) < 0.4 && frac(q.y * 0.4 + t * 9) < 0.6) return IVORY[0];
+        return ivory(q, 20, 0.11);
+      }
+      if (tag === 'eye') return facets(q, Math.sign(x) * (eye[0] - 5), eye[1], eye[2] - 4, 1.35);
+      if (tag === 'socket' || tag === 'root') return frac(Math.atan2(y - eye[1], z - eye[2]) * 2.6) < 0.2 ? GOLD[1] : gold(q);
+      if (tag === 'brow') return gold(q, 0.06);
+      if (tag === 'crest') return frac(q.shape.along(x, y, z) * 15) < 0.24 ? GOLD[1] : gold(q, 0.1);
+      if (tag === 'sun') {
+        const r = Math.hypot(x, y - 53.6);
+        return r < 1.7 ? (r < 0.9 ? AMBER[2] : AMBER[1]) : r < 2.4 ? GOLD[1] : gold(q, 0.16);
+      }
+      if (tag === 'lock') return locks(q, q.shape.along(x, y, z));
+      if (tag === 'frill') {
+        const a = Math.atan2(y - 40, 40 - z);
+        const r = Math.hypot((y - 42.5) / 12.4, (z - 32.4) / 9.6);
+        if (r > 0.88) return gold(q, 0.1);
+        return frac(a * 2.4) < 0.17 ? GOLD[2] : chitin(q, r * 6, frac(a * 2.4) * 0.16);
+      }
+      // The skull's plates: cut across by seams, gold on the edge of each.
+      const f = frac((y + ax * 0.24 - 1) / 7.4);
+      if (z > 36 && f < 0.12) return gold(q);
+      if (z > 36 && f > 0.92) return vnoise(x * 0.3, y * 0.3, z * 0.3, 423) > 0.55 ? AMBER[1] : PLATE[0];
+      if (z > 40 && Math.abs(ax - 5.4 - (f - 0.5) * 2) < 0.4) return GOLD[2];
+      return chitin(q, f * 3, 0.05);
+    },
+  });
+}
+
+const TRUNK = {
+  pts: [[0, 37, 50], [0, 29.5, 56], [0, 21, 58.5], [0, 12.8, 59.2], [0, 6, 61], [0, 3.6, 67.5]],
+  rs: [7.4, 6.6, 5.8, 5, 4.1, 3.1],
+};
+function vTrunk(i) {
+  const [a, b] = [TRUNK.pts[i], TRUNK.pts[i + 1]];
+  const [r0, r1] = [TRUNK.rs[i], TRUNK.rs[i + 1]];
+  const shapes = [sleeves('ring', [a, b], r0 - 0.5, r1 - 0.5, 3, 1.3), ell('joint', a, r0 * 0.94)];
+  if (i === 4) shapes.push(...both((k) => ell('lip', [k * 1.7, 4 + k * 0, 69.6], [1.5, 1.6, 1.9], { hard: true })), ell('lip', [0, 5.8, 69.8], [1.6, 1.3, 2], { hard: true }));
+  // Short spines stand along the front of the upper rings.
+  if (i < 4) for (const t of [0.3, 0.63, 0.96]) {
+    const p = a.map((v, j) => v + (b[j] - v) * t);
+    shapes.push(horn('spine', [p[0], p[1] + r0 * 0.1, p[2] + (r0 + (r1 - r0) * t) * 0.9], [0, 0.3, 1], 3.2 - i * 0.4, 1.2));
+  }
+  const m = r0 + 2.4;
+  return carveForm({
+    K: 1.35, pivot: a, shapes, blend: 0.6, core: HIDE[0], box: [-m, m, Math.min(a[1], b[1]) - m, Math.max(a[1], b[1]) + m, Math.min(a[2], b[2]) - m, Math.max(a[2], b[2]) + m + 2],
+    paint: (q) => {
+      if (q.d > 0) return 0;
+      if (q.tag === 'lip' || q.tag === 'joint') return hide(q);
+      if (q.tag === 'spine') return ivory(q, 4, 0.2);
+      // Armoured in front, bare wrinkled hide behind.
+      const back = i < 4 ? -q.nz : -q.ny;
+      return back > 0.42 ? hide(q) : sleevePaint(q, 1);
+    },
+  });
+}
+
+function vTail() {
+  const pts = [[0, 38, -42], [0, 31, -50], [0, 23, -53.4]];
+  return carveForm({
+    K: 1.25, pivot: [0, 37, -44], box: [-8, 8, 6, 44, -62, -36], core: PLATE[0], blend: 0.8,
+    shapes: [sleeves('ring', pts, 4.6, 2.2, 6, 1.1), ...[[0, 0], [1.9, 0.6], [-1.9, 0.6], [0.6, -1.7], [-0.8, 1.8]].map(([x, z], i) => lock([x, 24, -53.4 + z], 11 + h1(i, 431) * 4, 2.1, x, -2, i + 300)), hoop('cuff', [0, 23.6, -53.2], 2.4, 0.9)],
+    paint: (q) => (q.d > 0 ? 0 : q.tag === 'ring' ? sleevePaint(q) : q.tag === 'cuff' ? gold(q) : locks(q, q.shape.along(q.x, q.y, q.z))),
+  });
 }
 
 const LEGS = [
@@ -132,177 +358,77 @@ const LEGS = [
   { id: 'BL', s: 1, z: -31, f: 0.96 },
   { id: 'BR', s: -1, z: -31, f: 0.96 },
 ];
-const HIP_Y = 36;
-const KNEE_Y = 20;
-
-/** Armoured limb plate: chitin, banded with gold rings every few voxels down its length. */
-const limb = (every, off = 0) => (x, y, z) => {
-  const f = frac((y + off) / every);
-  if (f < 0.13) return gold(x, y, z);
-  if (f > 0.9) return SEAM;
-  return chitin(x, y, z, 0.1);
+const platePaint = (q) => {
+  if (q.d > 0) return 0;
+  if (q.tag === 'horn' || q.tag === 'claw') return ivory(q, q.tag === 'claw' ? 5 : 7, 0.18);
+  if (q.tag === 'sleeve') return sleevePaint(q, 1);
+  if (q.tag === 'cuff') return frac(Math.atan2(q.x, q.z) * 3) < 0.2 ? GOLD[1] : gold(q);
+  if (q.tag === 'sole') return hide(q);
+  if (q.tag === 'lock') return locks(q, q.shape.along(q.x, q.y, q.z));
+  return chitin(q, q.y * 0.5, 0.06);
 };
-
-function leg(R, L) {
-  const { s, z, f } = L;
-  const hx = s * 18;
+function vThigh({ s, z, f }) {
   const kx = s * 19.5;
-  R.own(`${L.id}u`);
-  R.cap([hx, HIP_Y + 2, z], [kx, KNEE_Y, z + 1], 8.8 * f, 7.6 * f, limb(9, 1));
-  // Pauldron: a flared plate over the shoulder with a gold rim and a horn.
-  R.ell([s * 20.5, HIP_Y - 1, z], [9.4 * f, 9.5 * f, 10.6 * f], (x, y, zz, t, u) => {
-    if (y < 27.5) return null;
-    if (y < 30) return gold(x, y, zz);
-    if (u > 0.9 && Math.abs(zz - z) > 8.6 * f) return gold(x, y, zz);
-    return chitin(x, y, zz, 0.35);
+  return carveForm({
+    K: 1.15, pivot: [s * 18, HIP_Y, z], box: s > 0 ? [6, 40, 14, 52, z - 14, z + 16] : [-40, -6, 14, 52, z - 14, z + 16], blend: 1, core: PLATE[0],
+    shapes: [
+      sleeves('sleeve', [[s * 18, HIP_Y + 2, z], [kx, KNEE_Y, z + 1]], 8.2 * f, 7.2 * f, 3, 1.4),
+      // A flared plate over the shoulder with a boss and a horn, and a guard on the knee.
+      ell('guard', [s * 20.5, HIP_Y - 0.6, z], [9.6 * f, 10 * f, 11 * f], { hard: true }),
+      hoop('rim', [s * 20.2, 29, z], 9 * f, 1.1, 'y', { sq: 1.12, h: 1.3 }),
+      ell('knee', [kx, KNEE_Y + 0.5, z + 1.6], [8.4 * f, 3.6, 9.2 * f], { hard: true }),
+      hoop('cuff', [kx, KNEE_Y + 3.4, z + 1.4], 8 * f, 0.9),
+      hoop('cuff', [kx, KNEE_Y - 2, z + 1.4], 8 * f, 0.9),
+      path('horn', [[s * 26, HIP_Y + 2, z - 1], [s * 31.6, HIP_Y + 5, z - 3], [s * 35.6, HIP_Y + 11, z - 7]], 3 * f, 0.35, { hard: true }),
+      path('horn', [[s * 26, HIP_Y - 3, z + 6], [s * 30, HIP_Y - 1, z + 8], [s * 32.6, HIP_Y + 3, z + 8]], 2 * f, 0.3, { hard: true }),
+      path('horn', [[kx, KNEE_Y, z + 8.5 * f], [kx, KNEE_Y + 2, z + 11.6 * f], [kx, KNEE_Y + 5.4, z + 13.6 * f]], 2.4, 0.35, { hard: true }),
+    ],
+    paint: (q) => {
+      if (q.tag === 'rim') return q.d > 0 ? 0 : gold(q, 0.08);
+      if (q.tag === 'guard') {
+        if (q.d > 0) return 0;
+        const r = Math.hypot((q.y - HIP_Y + 1) / 1, q.z - z);
+        if (q.y < 29) return hide(q);
+        // A scarab's wings chased into the plate.
+        return Math.abs(r - 6.6 * f) < 0.5 || (r < 6.4 * f && Math.abs(frac(Math.atan2(q.y - HIP_Y + 1, q.z - z) * 1.6) - 0.5) < 0.05) ? GOLD[3] : r < 1.8 ? AMBER[1] : chitin(q, r * 0.4, 0.08);
+      }
+      return platePaint(q);
+    },
   });
-  chain(R, [[s * 26, HIP_Y + 2, z - 1], [s * 31, HIP_Y + 5, z - 3], [s * 34.5, HIP_Y + 9.5, z - 6]], [2.6 * f, 1.7 * f, 0.35], ivory(0.22, 0.2));
-  // Knee guard.
-  R.ell([kx, KNEE_Y + 0.5, z + 1.6], [8.6 * f, 3.6, 9.2 * f], (x, y, zz) => (y < KNEE_Y - 0.6 || y > KNEE_Y + 2.2 ? gold(x, y, zz) : chitin(x, y, zz, 0.3)));
-  R.cap([kx, KNEE_Y, z + 8.5 * f], [kx, KNEE_Y + 3, z + 11.5 * f], 2.2, 0.5, ivory(0.3, 0.25));
-
-  R.own(`${L.id}l`);
-  R.cap([kx, KNEE_Y - 2.5, z + 1], [kx, 5, z + 0.5], 7.3 * f, 7 * f, limb(8, 3));
-  // Ankle cuff and the broad, clawed foot.
-  R.ell([kx, 7, z + 0.6], [8.3 * f, 2.2, 8.5 * f], gold);
-  R.ell([kx, 3, z + 2], [8.6 * f, 3.7, 9.6 * f], (x, y, zz) => (y < 1.1 ? hide(x, y, zz) : chitin(x, y, zz, 0)));
+}
+function vShin({ s, z, f }, i) {
+  const kx = s * 19.5;
+  const shapes = [
+    sleeves('sleeve', [[kx, KNEE_Y - 1, z + 1], [kx, 6, z + 0.5]], 6.8 * f, 6.6 * f, 3, 1.5),
+    hoop('cuff', [kx, 7, z + 0.6], 7.6 * f, 1.4, 'y', { h: 1.3 }),
+    ell('foot', [kx, 3.4, z + 2], [8.6 * f, 3.6, 9.6 * f], { hard: true }),
+    ell('sole', [kx, 1.4, z + 2], [8.4 * f, 1.5, 9.4 * f], { hard: true }),
+  ];
   for (const d of [-1, 0, 1]) {
     const cx = kx + d * 5.2 * f;
     const cz = z + 8.6 * f - Math.abs(d) * 1.6;
-    R.ell([cx, 3.2, cz], [2.7, 2.4, 3], gold);
-    R.cap([cx, 2.6, cz + 1], [cx + d * 0.8, 0.9, cz + 6.2], 2.3, 0.75, ivory(0.34, 0.12));
+    shapes.push(ell('cuff', [cx, 3.5, cz], [2.8, 2.6, 3], { hard: true }), path('claw', [[cx, 3.1, cz + 0.6], [cx + d * 0.6, 3, cz + 4], [cx + d * 1.1, 0.9, cz + 7.4]], 2.4, 0.5, { hard: true }));
   }
-}
-
-const TRUNK = {
-  pts: [[0, 37, 50], [0, 29.5, 56], [0, 21, 58.5], [0, 12.8, 59.2], [0, 6, 61], [0, 3.6, 67.5]],
-  rs: [7.4, 6.6, 5.8, 5, 4.1, 3.1],
-};
-
-function tuft(R, x, y, z, len, r, lean = [0, 0]) {
-  R.cap([x, y, z], [x + lean[0], y - len, z + lean[1]], r, 0.45, fur);
-}
-
-function sculptVarkarn() {
-  const R = new Rig(-40, -1, -64, 40, 84, 84, 1);
-
-  // Torso: the mammoth under the shell.
-  R.own('body');
-  R.ell([0, 38, -5], [20.5, 15.5, 37], fur);
-  R.ell([0, 37, 21], [17.5, 14.5, 12], fur);
-  R.ell(DOME.c, DOME.r, carapace);
-  // A collar plate where the shell meets the neck.
-  R.ell([0, 47, 27], [17, 15, 8], (x, y, z, t, u) => (y < 38 ? null : u > 0.86 && z > 30 ? gold(x, y, z) : chitin(x, y, z, 0.3)));
-
-  // Horn spikes: a tall row down the spine and two shorter rows down each flank, staggered.
-  for (let i = 0; i < 6; i++) {
-    const z = -41 + i * DOME.band + 4;
-    const k = Math.sin(((i + 0.7) / 6.4) * Math.PI);
-    spike(R, 0, z, 9 + 7 * k, 3.2 + 0.8 * k);
-    for (const s of [1, -1]) {
-      if (i < 5) spike(R, s * 0.56, z + 6, 7 + 5 * k, 2.8 + 0.5 * k);
-      if (i % 2 === 1) spike(R, s * 1.08, z, 5.5 + 3 * k, 2.4 + 0.3 * k, 0.4);
-    }
-  }
-
-  // Shaggy belly, a fringe under the shell's rim, and a ruff on the chest.
-  for (let z = -36; z <= 30; z += 5.6) {
-    for (let x = -15.5; x <= 16; x += 5.2) {
-      const q = 1 - (x / 20.5) ** 2 - ((z + 5) / 37) ** 2;
-      if (q <= 0.05) continue;
-      const r = h(x * 3, 7, z * 3, 81);
-      tuft(R, x + (r - 0.5) * 2, 38 - 15.5 * Math.sqrt(q) + 2, z + (h(x * 3, 9, z * 3, 82) - 0.5) * 2, 5 + r * 6.5, 2.8, [(r - 0.5) * 2, -1.5]);
-    }
-  }
-  for (let z = -40; z <= 30; z += 5.4) {
-    const s = Math.sqrt(Math.max(0.05, 1 - ((z + 6) / 43) ** 2));
-    for (const sd of [1, -1]) {
-      const r = h(z * 5, sd + 3, 4, 83);
-      tuft(R, sd * (26.5 * s - 2), 35, z, 5 + r * 5, 2.5, [sd * 0.5, -1]);
-    }
-  }
-  for (let x = -12; x <= 12; x += 4.8) for (let y = 31; y <= 39; y += 8) tuft(R, x, y, 31 - Math.abs(x) * 0.25, 6 + h(x * 3, y, 5, 84) * 5, 2.4, [0, 1.5]);
-
-  // A short armoured tail with a tuft.
-  R.own('tail');
-  chain(R, [[0, 37, -44], [0, 31, -50], [0, 24, -53]], [4.4, 3.2, 2], (x, y, z, t) => (frac(t * 5) < 0.2 ? gold(x, y, z) : chitin(x, y, z)));
-  for (const d of [[0, 0], [1.4, 0.6], [-1.4, 0.6], [0, -1.2]]) tuft(R, d[0], 24, -53 + d[1], 7, 1.5, [d[0] * 0.5, -1.5]);
-
-  // Head: an armoured elephant skull, domed crown, heavy brow.
-  R.own('head');
-  const face = (x, y, z, t, u) => {
-    if (Math.abs(x) < 1.3 && z > 34) return gold(x, y, z);
-    if (u > 0.82 && z > 40 && frac((y - 1) / 6.5) < 0.17) return gold(x, y, z);
-    if (u > 0.82 && frac((y - 1) / 6.5) > 0.9) return SEAM;
-    return chitin(x, y, z, Math.max(0, (y - 46) / 16));
-  };
-  R.ell([0, 44, 38], [14.5, 15, 13.5], face);
-  R.ell([0, 53.5, 35], [12, 9.5, 10.5], face);
-  R.ell([0, 39, 46.5], [9.5, 10.5, 8], face);
-  for (const s of [1, -1]) {
-    // Cheek frill.
-    R.ell([s * 13.5, 42, 33.5], [4.6, 10, 8.5], (x, y, z, t, u) => (u > 0.9 && z < 31 ? gold(x, y, z) : chitin(x, y, z, 0.2)));
-    // Brow ridge, the gold ring and the ruby compound eye.
-    R.ell([s * 11.6, 46.5, 44.2], [4.2, 5.6, 5.2], gold);
-    R.ell([s * 12.8, 46.5, 45.2], [3.9, 4.7, 4.5], facet);
-    R.set(s * 14.6, 48.5, 48, C.eyeHi, true);
-    R.set(s * 15.4, 47.5, 47, C.eyeHi, true);
-    R.set(s * 13.6, 45.5, 49, C.eyeHi, true);
-    R.cap([s * 5, 52.5, 46], [s * 14.5, 51.5, 41], 2.2, 1.8, gold);
-    // Horns: brow, crown and cheek.
-    chain(R, [[s * 8.5, 56, 38], [s * 12.5, 62.5, 35], [s * 14, 70, 30]], [3, 2, 0.35], ivory(0.2, 0.16));
-    chain(R, [[s * 4, 60, 32], [s * 5, 66, 28.5], [s * 5, 71, 24]], [2.4, 1.6, 0.35], ivory(0.22, 0.18));
-    chain(R, [[s * 15, 40, 36], [s * 20.5, 39, 34], [s * 25, 41.5, 31]], [2.5, 1.7, 0.35], ivory(0.22, 0.18));
-    chain(R, [[s * 13.5, 33.5, 40], [s * 18, 30, 40], [s * 21.5, 29.5, 37.5]], [2.1, 1.4, 0.35], ivory(0.22, 0.18));
-    // Great tusks: out, down and forward, then sweeping up.
-    R.ell([s * 9, 33.5, 46], [5.2, 5.2, 5.2], gold);
-    chain(R, [[s * 9, 34, 45.5], [s * 14.5, 25.5, 54], [s * 19.5, 20, 63.5], [s * 20.5, 20.5, 72.5], [s * 17.5, 26, 79.5]], [4.4, 4.1, 3.4, 2.4, 0.6], ivory(0.075, 0.07));
-    // The smaller pair beneath them.
-    chain(R, [[s * 5.5, 30, 48.5], [s * 9.5, 22.5, 54], [s * 11.5, 18.5, 60.5]], [2.4, 1.9, 0.45], ivory(0.16, 0.14));
-  }
-  // Beard under the jaw.
-  for (let x = -9; x <= 9; x += 4.5) for (let z = 36; z <= 45; z += 4.5) tuft(R, x, 31, z, 6 + h(x * 3, 2, z * 3, 85) * 5, 2.2, [0, 1]);
-
-  // Trunk: five armoured, gold-banded joints, bare hide down its back, curling forward at the tip.
-  for (let i = 0; i < 5; i++) {
-    R.own(`g${i + 1}`);
-    const a = TRUNK.pts[i];
-    const b = TRUNK.pts[i + 1];
-    R.cap(a, b, TRUNK.rs[i], TRUNK.rs[i + 1], (x, y, z, t, u) => {
-      const axisZ = a[2] + (b[2] - a[2]) * t;
-      const axisY = a[1] + (b[1] - a[1]) * t;
-      const rr = TRUNK.rs[i] + (TRUNK.rs[i + 1] - TRUNK.rs[i]) * t;
-      const behind = i < 4 ? z < axisZ - rr * 0.45 : y < axisY - rr * 0.45;
-      if (behind) return hide(x, y, z);
-      const f = frac(t * 2.999);
-      if (f < 0.2) return gold(x, y, z);
-      if (f > 0.88 && u > 0.7) return SEAM;
-      return chitin(x, y, z, 0.2);
-    });
-  }
-  R.ell([0, 3.6, 69.5], [2.2, 2.2, 1.6], () => C.hideLo);
-
-  for (const L of LEGS) leg(R, L);
-  veins(R);
-  return R;
+  for (let a = 0; a < 7; a++) shapes.push(lock([kx + Math.cos(a * 0.9 + 2.6) * 6.4 * f, 9.4, z + 0.6 + Math.sin(a * 0.9 + 2.6) * 6.4 * f], 6 + h1(a + i * 9, 432) * 2, 1.7, Math.cos(a * 0.9 + 2.6) * 1.6, Math.sin(a * 0.9 + 2.6) * 1.6, a + i * 9 + 400));
+  return carveForm({ K: 1.15, pivot: [kx, KNEE_Y, z + 1], box: [kx - 12, kx + 12, 0, 24, z - 12, z + 19], blend: 0.8, core: PLATE[0], shapes, paint: platePaint });
 }
 
 const VARKARN_SPEC = [
-  { id: 'body', parent: null, pivot: [0, HIP_Y, 0] },
-  { id: 'head', parent: 'body', pivot: [0, 44, 27] },
-  ...TRUNK.pts.slice(0, 5).map((p, i) => ({ id: `g${i + 1}`, parent: i ? `g${i}` : 'head', pivot: p })),
-  { id: 'tail', parent: 'body', pivot: [0, 37, -44] },
-  ...LEGS.flatMap((L) => [
-    { id: `${L.id}u`, parent: 'body', pivot: [L.s * 18, HIP_Y, L.z] },
-    { id: `${L.id}l`, parent: `${L.id}u`, pivot: [L.s * 19.5, KNEE_Y, L.z + 1] },
+  { id: 'body', parent: null, pivot: [0, HIP_Y, 0], make: vBody },
+  { id: 'head', parent: 'body', pivot: [0, 44, 27], make: vHead },
+  ...TRUNK.pts.slice(0, 5).map((p, i) => ({ id: `g${i + 1}`, parent: i ? `g${i}` : 'head', pivot: p, make: () => vTrunk(i) })),
+  { id: 'tail', parent: 'body', pivot: [0, 37, -44], make: vTail },
+  ...LEGS.flatMap((L, i) => [
+    { id: `${L.id}u`, parent: 'body', pivot: [L.s * 18, HIP_Y, L.z], make: () => vThigh(L) },
+    { id: `${L.id}l`, parent: `${L.id}u`, pivot: [L.s * 19.5, KNEE_Y, L.z + 1], make: () => vShin(L, i) },
   ]),
 ];
 
 let varkarnKind = null;
 export function buildVarkarn() {
-  if (!varkarnKind) varkarnKind = makeKind(sculptVarkarn(), VARKARN_SPEC, S, { cullGlow: true });
+  if (!varkarnKind) varkarnKind = kindOf(VARKARN_SPEC, (p) => p.make());
   const mat = toonMaterial({ vertexColors: true, emissive: new THREE.Color(0x000000) });
-  const { root, groups: g } = instantiate(varkarnKind, mat);
+  const { root, groups: g } = instantiate(varkarnKind, mat, veinMat);
   const parts = {
     body: g.body,
     head: g.head,
@@ -316,8 +442,9 @@ export function buildVarkarn() {
   return { root, mat, parts, tris: varkarnKind.tris };
 }
 
-// ------------------------------------------------------------------------------------------- Tusk Beetle
+/* ------------------------------------------------------------ Tusk Beetle ------------------------------------------------------------ */
 
+const BK = 1.5;
 const BLEGS = [
   { id: 'L1', s: 1, z: 12, dz: 4 },
   { id: 'R1', s: -1, z: 12, dz: 4 },
@@ -326,111 +453,155 @@ const BLEGS = [
   { id: 'L3', s: 1, z: -9, dz: -5 },
   { id: 'R3', s: -1, z: -9, dz: -5 },
 ];
+const CASE = { c: [0, 13.5, -6], r: [11.6, 9.6, 16.6] };
 
-function sculptTuskBeetle(mounted) {
-  const R = new Rig(-25, -1, -26, 25, 32, 46, 1);
-  R.own('body');
-  // Underside: dark hide with a tan fringe.
-  R.ell([0, 10, -4], [9, 5.5, 15], hide);
-  R.ell([0, 10, 10], [8, 5.5, 7], hide);
-  // Wing cases: two maroon shells meeting on a gold seam, banded like Varkarn's plates.
-  R.ell([0, 13.5, -6], [12, 10, 17], (x, y, z, t, u) => {
-    const f = frac((z + 23) / 7);
-    const lip = 0.9 + 0.1 * (1 - f) ** 0.7;
-    if (u > lip || y < 9.2) return null;
-    if (y < 10.6) return gold(x, y, z);
-    if (u > lip - 0.12) {
-      if (Math.abs(x) < 0.9) return gold(x, y, z);
-      if (f < 0.16) return gold(x, y, z);
-      if (f > 0.86) return SEAM;
-      if (Math.abs(Math.abs(x) - 6.2 + (z + 6) * (z + 6) * 0.006) < 0.55) return jitter(C.goldLo, 0.08, h(x, y, z, 23));
-    }
-    return chitin(x, y, z, Math.max(0, (y - 17) / 7), 1.5);
-  });
-  // Thorax shield.
-  R.ell([0, 13.5, 11], [10.5, 8.8, 7.6], (x, y, z, t, u) => {
-    if (y < 8.6) return null;
-    if (y < 9.9 || (u > 0.84 && (z < 6.6 || z > 15.6))) return gold(x, y, z);
-    if (u > 0.84 && Math.abs(x) < 0.9) return gold(x, y, z);
-    return chitin(x, y, z, Math.max(0, (y - 16) / 6), 1.5);
-  });
-  // Horn spikes down the seam and on the shoulders.
-  const horn = ivory(0.25, 0.2);
-  for (const [z, len] of mounted ? [[-16, 4.5]] : [[-16, 4.5], [-9, 6], [-2, 6.5], [4.5, 5]]) {
-    const top = 13.5 + 10 * Math.sqrt(Math.max(0, 1 - ((z + 6) / 17) ** 2)) - 1;
-    R.cap([0, top, z], [0, top + len, z - len * 0.55], 1.7, 0.3, horn);
-  }
+/** The wing cases: two ridged shells meeting on a raised seam, in three lapped bands. */
+function wingCases() {
+  const base = ell('case', CASE.c, CASE.r);
+  return {
+    tag: 'case',
+    hard: true,
+    d(x, y, z) {
+      const f = frac((z + 24.4) / 7);
+      const a = Math.atan2(Math.abs(x) / CASE.r[0], (y - CASE.c[1]) / CASE.r[1]);
+      let lift = 0.9 * (1 - f) ** 1.4 - 0.1 + 0.32 * Math.abs(Math.sin(a * 9));
+      lift += 0.7 * Math.max(0, 1 - Math.abs(x) * 0.9);
+      if (y < 10.9) lift += 0.5;
+      return Math.max(base.d(x, y, z) - lift, 9.2 - y);
+    },
+  };
+}
+
+function bBody(mounted) {
+  const shapes = [
+    ell('hide', [0, 10, -4], [9, 5.4, 15]), ell('hide', [0, 10, 10], [8, 5.4, 7]), wingCases(),
+    ell('thorax', [0, 13.4, 11], [10.4, 8.7, 7.4], { hard: true }), hoop('rim', [0, 12.6, 5.6], 9.2, 0.9, 'z', { sq: 0.88 }), hoop('rim', [0, 12.6, 16], 7.4, 0.85, 'z', { sq: 0.9 }),
+    path('keel', [[0, 21.4, 5], [0, 22.6, 11], [0, 18.6, 17.4]], 1.1, 0.8, { hard: true }),
+  ];
+  for (const [z, len] of mounted ? [[-16, 4.8]] : [[-16, 4.8], [-9, 6.4], [-2, 7], [4.5, 5.4]]) shapes.push(horn('horn', [0, 13.5 + 9.6 * Math.sqrt(Math.max(0, 1 - ((z + 6) / 16.6) ** 2)) - 0.6, z], [0, 1, -0.2], len, 1.8, [0, 0, -len * 0.5]));
+  let n = 500;
   for (const s of [1, -1]) {
-    R.cap([s * 7.5, 18, 11], [s * 12.5, 23, 8], 1.8, 0.3, horn);
-    for (let z = -16; z <= 12; z += 3.5) R.cap([s * (8.5 - Math.abs(z + 2) * 0.12), 9.5, z], [s * (9.5 - Math.abs(z + 2) * 0.12), 5.2 + h(z * 3, s + 2, 1, 86) * 2, z - 0.8], 1.1, 0.4, fur);
+    shapes.push(horn('horn', [s * 7.5, 18, 11], [s * 0.8, 0.7, -0.1], 7.4, 1.9, [0, 1, -3]), horn('horn', [s * 9.6, 14.6, 12], [s, 0.2, 0.2], 4.4, 1.4, [0, 1, -1]));
+    // Points of amber set in the shell.
+    for (const [a, z, r] of [[0.78, -14.6, 1.5], [0.86, -7.6, 1.8], [0.84, -0.8, 1.6]]) {
+      const k = Math.sqrt(1 - ((z + 6) / 16.6) ** 2);
+      shapes.push(ell('spot', [s * Math.sin(a) * 11.9 * k, 13.5 + Math.cos(a) * 9.9 * k, z], [r, r, r], { hard: true }));
+    }
+    for (let z = -17; z <= 13; z += 2.9) shapes.push(lock([s * (8.8 - Math.abs(z + 2) * 0.13), 10.4, z], 4.6 + h1(n, 441) * 2.4, 1.35, s * 0.9, -1, n++));
   }
-
   if (mounted) {
-    // Replace the dorsal spikes beneath the rider with a padded seat.
-    R.ell([0, 22, 0], [9, 2.8, 10], (x, y, z) => Math.hypot(x / 9, z / 10) > 0.82 ? gold(x, y, z) : 0x731833);
-    R.ell([0, 24, 0], [6, 1.7, 7], 0x562f29);
-    for (const z of [-6, 6]) {
-      R.cap([-4, 25, z], [4, 25, z], 1.6, 1.6, 0x351d21);
-      R.cap([-4, 26, z], [4, 26, z], 0.8, 0.8, gold);
-    }
+    // A padded seat, its pommel and cantle, a girth, and gold set with rubies.
+    shapes.push(ell('pad', [0, 22, 0], [9, 2.8, 10], { hard: true }), hoop('trim', [0, 22.2, 0], 8, 1.1, 'y', { sq: 1.12, h: 0.9 }), ell('seat', [0, 23.8, 0], [6, 1.8, 7], { hard: true }));
+    for (const z of [-6.2, 6.2]) shapes.push(path('roll', [[-4.6, 24.4, z], [0, 25.4, z], [4.6, 24.4, z]], 1.5, 1.5, { hard: true }), path('trim', [[-4, 26, z], [0, 27, z], [4, 26, z]], 0.65, 0.65, { hard: true }));
     for (const s of [-1, 1]) {
-      chain(R, [[s*4, 25, 1], [s*10, 21, 2], [s*12, 13, 4]], [1, 1, 0.7], () => 0x391e22);
-      R.cap([s*12, 13, 2], [s*12, 13, 6], 0.8, 0.8, gold);
-      R.ell([s*10, 20, 2], 2, gold);
-      R.ell([s*11, 20, 2], 1.3, facet);
-      R.ell([s*7, 20, -12], [2.5, 1.7, 3], gold);
-      R.ell([s*7, 21, -12], [1.6, 1.4, 2], facet);
+      shapes.push(path('girth', [[s * 5, 24, 1.4], [s * 10.6, 20.6, 2], [s * 12.6, 13, 4]], 1, 0.8, { hard: true }), hoop('trim', [s * 12.8, 11.4, 4], 1.7, 0.55, 'x'), ell('trim', [s * 10.6, 20, 2], [1.9, 2, 2], { hard: true }), ell('gem', [s * 11.6, 20.2, 2], [1.5, 1.3, 1.3], { hard: true }));
+      shapes.push(ell('trim', [s * 7, 19.8, -12], [2.5, 2, 3], { hard: true }), ell('gem', [s * 7.3, 21, -12], [1.6, 1.4, 2], { hard: true }));
     }
   }
+  return carveForm({
+    K: BK, pivot: [0, 10, 0], box: [-20, 20, 2, 32, -26, 21], shapes, blend: 1, core: PLATE[0], paint: (q) => {
+      if (q.d > 0) return 0;
+      const { x, y, z, tag } = q;
+      if (tag === 'case') {
+        const f = frac((z + 24.4) / 7);
+        if (Math.abs(x) < 0.85) return GOLD[4];
+        if (y < 10.7) return gold(q, 0.06);
+        if (f < 0.15) return f < 0.06 ? GOLD[5] : gold(q);
+        if (f > 0.91) return vnoise(x * 0.4, y * 0.4, z * 0.2, 442) > 0.56 ? AMBER[1] : PLATE[0];
+        const a = Math.atan2(Math.abs(x) / CASE.r[0], (y - CASE.c[1]) / CASE.r[1]);
+        return toneAt(PLATE, 0.36 + q.ny * 0.26 + (Math.abs(Math.sin(a * 9)) < 0.34 ? -0.2 : 0.04) + (0.5 - f) * 0.14);
+      }
+      if (tag === 'spot') return AMBER[q.ny > 0.75 ? 2 : 1];
+      if (tag === 'thorax') {
+        if (y < 9.8) return y < 8.6 ? hide(q) : gold(q);
+        const r = Math.hypot(Math.abs(x) - 5, (z - 11) * 1.1);
+        return Math.abs(r - 2.9) < 0.42 ? GOLD[3] : r < 0.9 ? AMBER[1] : chitin(q, r * 0.6, 0.05);
+      }
+      if (tag === 'rim' || tag === 'keel' || tag === 'trim') return y < 8 ? hide(q) : gold(q, 0.06);
+      if (tag === 'horn') return ivory(q, 5, 0.2);
+      if (tag === 'lock') return locks(q, q.shape.along(x, y, z));
+      if (tag === 'pad') return toneAt(VELVET, 0.5 + q.ny * 0.2 - (frac((x + z) / 3.2) < 0.18 || frac((x - z) / 3.2) < 0.18 ? 0.3 : 0));
+      if (tag === 'seat' || tag === 'roll' || tag === 'girth') return toneAt([0x2a1518, 0x43252a, 0x5e3836, 0x7a4d44], 0.44 + q.ny * 0.3);
+      if (tag === 'gem') return toneAt(RUBY, 0.4 + q.ny * 0.5);
+      return hide(q);
+    },
+  });
+}
 
-  // Head: horned, with the two forward tusks its kind is named for.
-  R.own('head');
-  R.ell([0, 11.2, 19.5], [6.8, 5.6, 5.8], (x, y, z, t, u) => (u > 0.8 && Math.abs(x) < 0.9 ? gold(x, y, z) : chitin(x, y, z, 0.2, 1.5)));
-  chain(R, [[0, 14.5, 20.5], [0, 20, 25.5], [0, 26, 25]], [2.3, 1.6, 0.3], ivory(0.2, 0.18));
+function bHead() {
+  const eye = [6, 12.8, 21.6];
+  const shapes = [
+    ell('skull', [0, 11.2, 19.5], [6.7, 5.5, 5.8]), ell('skull', [0, 9.6, 23], [4.6, 3.6, 3.6]),
+    path('horn', [[0, 14.4, 20.5], [0, 19, 25], [0, 23.4, 26.6], [0, 28, 25]], 2.5, 0.3, { hard: true }),
+    path('keel', [[0, 16.8, 16], [0, 16.4, 20.6], [0, 12.8, 25.6], [0, 8.6, 26.9]], 1, 0.8, { hard: true }),
+  ];
   for (const s of [1, -1]) {
-    R.ell([s * 5.2, 12.6, 21.4], [2.6, 2.9, 2.9], gold);
-    R.ell([s * 5.9, 12.6, 21.8], [2.2, 2.2, 2.3], facet);
-    R.set(s * 7.2, 13.5, 23, C.eyeHi, true);
-    R.ell([s * 3.8, 9, 23], [2.6, 2.6, 2.6], gold);
-    chain(R, [[s * 3.8, 9, 23], [s * 7.6, 7, 30.5], [s * 6.6, 8.6, 37], [s * 3.6, 13, 41.5]], [2.2, 2, 1.4, 0.3], ivory(0.11, 0.1));
-    R.cap([s * 5.5, 14.5, 18.5], [s * 9.5, 18, 16.5], 1.3, 0.3, horn);
+    shapes.push(ell('ring', [s * 5.2, 12.7, 21.2], [2.7, 3.1, 3.1], { hard: true }), ell('eye', [s * eye[0], eye[1], eye[2]], [2.3, 2.4, 2.5], { hard: true }), ell('ring', [s * 3.9, 9, 23.2], [2.5, 2.5, 2.4], { hard: true }));
+    // The two forward tusks its kind is named for, mandibles between them, and feelers that end in a fan.
+    shapes.push(path('tusk', [[s * 3.8, 9, 23], [s * 7.8, 6.8, 30.5], [s * 6.8, 8.4, 37], [s * 3.6, 13.2, 42]], 2.4, 0.3, { hard: true, pow: 1.2 }));
+    shapes.push(path('jaw', [[s * 2, 7.4, 24.4], [s * 3.2, 6.2, 27.6], [s * 0.9, 5.8, 29.6]], 1.1, 0.35, { hard: true }));
+    shapes.push(path('horn', [[s * 5.4, 14.4, 18.4], [s * 8.4, 16.8, 17], [s * 10, 20, 14.8]], 1.5, 0.3, { hard: true }));
+    shapes.push(path('feeler', [[s * 3.4, 14.6, 23.4], [s * 6.6, 17.6, 27], [s * 10.4, 18.6, 28.6]], 0.55, 0.5, { hard: true }));
+    for (const i of [-1, 0, 1]) shapes.push(path('fan', [[s * 10.2, 18.6, 28.6], [s * 12.6, 19 + i * 1.3, 29.6 + i * 0.9]], 0.55, 0.5, { hard: true }));
   }
-  for (const x of [-2.5, 0, 2.5]) R.cap([x, 7.5, 20], [x, 3.2, 21], 1.2, 0.4, fur);
+  [-3, -1, 1, 3].forEach((x, i) => shapes.push(lock([x, 7.4, 20.6], 4.4 + h1(i, 443) * 1.6, 1.3, 0, 0.8, i + 600)));
+  return carveForm({
+    K: BK + 0.15, pivot: [0, 11.5, 15.5], box: [-15, 15, 1, 30, 12.6, 44], shapes, blend: 1, core: PLATE[0], paint: (q) => {
+      if (q.d > 0) return 0;
+      const { x, y, z, tag } = q;
+      if (tag === 'horn') return ivory(q, 7, 0.16);
+      if (tag === 'tusk') return Math.abs(q.shape.along(x, y, z) - 0.42) < 0.03 ? gold(q) : ivory(q, 13, 0.12);
+      if (tag === 'jaw') return toneAt(HIDE, 0.6 + q.ny * 0.4);
+      if (tag === 'eye') return facets(q, Math.sign(x) * 3, eye[1], eye[2] - 2.4, 0.95);
+      if (tag === 'ring' || tag === 'keel') return gold(q, 0.04);
+      if (tag === 'feeler') return frac(q.shape.along(x, y, z) * 6) < 0.3 ? GOLD[3] : PLATE[1];
+      if (tag === 'fan') return PLATE[4];
+      if (tag === 'lock') return locks(q, q.shape.along(x, y, z));
+      const f = frac((z - 13) / 3.6);
+      return y < 8 ? hide(q) : f < 0.16 && z > 15 ? gold(q) : chitin(q, f * 2, 0.06);
+    },
+  });
+}
 
-  // Six jointed legs: thigh up and out, shin down to a clawed foot.
-  for (const L of BLEGS) {
-    const { s, z, dz } = L;
-    const knee = [s * 16, 13.5, z + dz];
-    R.own(`${L.id}u`);
-    R.cap([s * 7.5, 9, z], knee, 2.6, 2.1, (x, y, zz, t) => (frac(t * 3) < 0.22 ? gold(x, y, zz) : chitin(x, y, zz, 0.1, 1.5)));
-    R.ell(knee, 2.5, gold);
-    R.own(`${L.id}l`);
-    R.cap(knee, [s * 20, 2, z + dz * 1.9], 2.1, 1.3, (x, y, zz, t) => (t < 0.12 ? null : frac(t * 3) > 0.82 ? gold(x, y, zz) : chitin(x, y, zz, 0, 1.5)));
-    R.cap([s * 20, 2.2, z + dz * 1.9], [s * 21, 0.4, z + dz * 1.9 + 2.8], 1.2, 0.35, horn);
-  }
-  veins(R, 0.7);
-  return R;
+function bThigh({ s, z, dz }) {
+  const knee = [s * 16, 13.5, z + dz];
+  const mid = [s * 11.6, 12.6, z + dz * 0.45];
+  return carveForm({
+    K: BK, pivot: [s * 7.5, 9, z], box: [Math.min(s * 4, s * 20), Math.max(s * 4, s * 20), 5, 19, Math.min(z, z + dz) - 5, Math.max(z, z + dz) + 5], blend: 0.6, core: PLATE[0],
+    shapes: [sleeves('sleeve', [[s * 7, 8.8, z], mid, knee], 2.5, 1.9, 3, 0.8), hoop('cuff', knee, 1.9, 0.75, 'x', { h: 1.2 }), ell('plate', knee, 2.3, { hard: true }), horn('horn', [s * 13, 14.4, z + dz * 0.6], [s * 0.2, 1, 0], 2.8, 0.9), horn('horn', knee, [s * 0.5, 1, 0], 4.2, 1.1)],
+    paint: platePaint,
+  });
+}
+function bShin({ s, z, dz }) {
+  const knee = [s * 16, 13.5, z + dz];
+  const foot = [s * 20, 2, z + dz * 1.9];
+  const at = (t) => knee.map((v, i) => v + (foot[i] - v) * t);
+  const shapes = [sleeves('sleeve', [at(0.02), at(1)], 1.9, 1.2, 3, 0.7), ell('plate', at(1), [1.7, 1.4, 1.7], { hard: true })];
+  for (const t of [0.4, 0.68]) shapes.push(horn('horn', at(t), [s, 0.1, 0], 2.8, 0.75));
+  for (const k of [-1, 0, 1]) shapes.push(path('claw', [[foot[0], 2, foot[2]], [foot[0] + s * (k ? 0.7 : 1.4), 1.7, foot[2] + k * 1.7 + 1.1], [foot[0] + s * (k ? 0.9 : 1.9), 0.4, foot[2] + k * 2.6 + 2.2]], 1.05, 0.3, { hard: true }));
+  return carveForm({ K: BK, pivot: knee, box: [Math.min(s * 12, s * 25), Math.max(s * 12, s * 25), 0, 17, Math.min(knee[2], foot[2]) - 4, Math.max(knee[2], foot[2]) + 7], blend: 0.5, core: PLATE[0], shapes, paint: platePaint });
 }
 
 const BEETLE_SPEC = [
-  { id: 'body', parent: null, pivot: [0, 10, 0] },
-  { id: 'head', parent: 'body', pivot: [0, 11.5, 15.5] },
+  { id: 'body', parent: null, pivot: [0, 10, 0], make: bBody },
+  { id: 'head', parent: 'body', pivot: [0, 11.5, 15.5], make: bHead },
   ...BLEGS.flatMap((L) => [
-    { id: `${L.id}u`, parent: 'body', pivot: [L.s * 7.5, 9, L.z] },
-    { id: `${L.id}l`, parent: `${L.id}u`, pivot: [L.s * 16, 13.5, L.z + L.dz] },
+    { id: `${L.id}u`, parent: 'body', pivot: [L.s * 7.5, 9, L.z], make: () => bThigh(L) },
+    { id: `${L.id}l`, parent: `${L.id}u`, pivot: [L.s * 16, 13.5, L.z + L.dz], make: () => bShin(L) },
   ]),
 ];
 
 const beetles = new Map();
+/** The beetle's geometry, built once: `mounted` is the saddled one a hunter rides (src/world/horseModels.js). */
 export function tuskBeetleKind(mounted = false) {
-  if (!beetles.has(mounted)) beetles.set(mounted, makeKind(sculptTuskBeetle(mounted), BEETLE_SPEC, S, { cullGlow: true }));
+  if (!beetles.has(mounted)) beetles.set(mounted, kindOf(BEETLE_SPEC, (p) => p.make(mounted)));
   return beetles.get(mounted);
 }
 
 export function buildTuskBeetle(mounted = false) {
   const beetleKind = tuskBeetleKind(mounted);
   const mat = toonMaterial({ vertexColors: true, emissive: new THREE.Color(0x000000) });
-  const { root, groups: g } = instantiate(beetleKind, mat);
+  const { root, groups: g } = instantiate(beetleKind, mat, veinMat);
   const parts = {
     body: g.body,
     head: g.head,
@@ -438,4 +609,3 @@ export function buildTuskBeetle(mounted = false) {
   };
   return { root, mat, parts, tris: beetleKind.tris };
 }
-

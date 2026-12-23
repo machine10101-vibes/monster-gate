@@ -356,7 +356,8 @@ export function makeKind(rig, spec, size, opts = undefined) {
 
 const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true });
 
-export function instantiate(kind, mat) {
+/** Stands a kind up on its joints. `glow` draws its glowing voxels, when a beast wants them drawn its own way. */
+export function instantiate(kind, mat, glow = glowMat) {
   const root = new THREE.Group();
   const groups = {};
   const pivots = {};
@@ -371,7 +372,7 @@ export function instantiate(kind, mat) {
     if (!geo) continue;
     for (const kk of ['solid', 'glow']) {
       if (!geo[kk]) continue;
-      const mesh = new THREE.Mesh(geo[kk], kk === 'solid' ? mat : glowMat);
+      const mesh = new THREE.Mesh(geo[kk], kk === 'solid' ? mat : glow);
       mesh.userData.sharedGeo = true;
       mesh.castShadow = kk === 'solid';
       g.add(mesh);
