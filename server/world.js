@@ -417,9 +417,9 @@ export class World {
       hitProfile: (player) => {
         const item = worldCombatItem(player);
         const classId = player.classId || null;
-        // A Rogue's skills grow with talent points and Strength, not the weapon, so the check knows both.
+        // A Rogue's skills and a Mage's spells grow with talent points (and Strength), not the weapon, so the check knows both.
         const levelOf = (stat) => levelForXp(player[`${stat}Xp`] || 0, stat);
-        const grown = classId === 'rogue'
+        const grown = classId === 'rogue' || classId === 'mage'
           ? { points: skillPointsEarned(classId, hunterLevel(levelOf)), strength: strengthMultiplier(levelOf('strength')) } : null;
         return { weaponDmg: Number(item?.dmg) || 8, learned: player.skillsLearned || null, classId, grown };
       },

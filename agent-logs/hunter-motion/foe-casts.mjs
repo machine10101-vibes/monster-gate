@@ -261,6 +261,23 @@ try {
       refusals.length = 0;
     }
   }
+  if (only.includes('mage')) {
+    // The weakest wand, every point spent and the best robes, book and jewels (their sum): past what the wand allows.
+    await become(ann, 'mage', 'budgewand', 63); await sleep(1500);
+    await ann.evaluate(() => {
+      const pr = window.__game.progress; const l = pr.data.skills.learned;
+      for (const [id, n] of Object.entries({ searing: 2, wintersbite: 2, voltage: 2, wildfire: 3, permafrost: 3, stormborn: 3 })) l[id] = n;
+      const own = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(pr), 'gearBonus').get;
+      Object.defineProperty(pr, 'gearBonus', { configurable: true, get() { const b = own.call(this); return { ...b, spell: b.spell + 0.93 }; } });
+    });
+    for (const id of TODO.mage) {
+      await reset([ann, bea]); refusals.length = 0;
+      const o = await cast(ann, id); await sleep(300);
+      const most = Math.max(0, ...Object.values(lost()));
+      check(`${id} with the weakest wand and everything else at its best: World 1 takes it`, o.ok && most > 120 && !refusals.length, `${most} ${refusals[0] || ''}`);
+    }
+    await ann.evaluate(() => { delete window.__game.progress.gearBonus; });
+  }
   // A real fight: the boars get their own strength, chase and hit back, and the skills are cast until they fall.
   for (const cls of only) {
     await become(ann, cls, KIT[cls][0], 10); await sleep(1500);
