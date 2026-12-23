@@ -12,6 +12,7 @@ const { chromium } = req('playwright');
 const { createServer } = await import(`${ROOT}/node_modules/vite/dist/node/index.js`);
 const { startWorld } = await import(`${ROOT}/server/tests/lib/helpers.js`);
 const { createMonsters } = await import(`${ROOT}/server/content.js`);
+const { xpForLevel } = await import(`${ROOT}/src/data/gathering.js`);
 const { SKILLS } = await import(`${ROOT}/src/data/skills.js`);
 mkdirSync(OUT, { recursive: true });
 let failed = 0;
@@ -78,6 +79,8 @@ const session = () => [...srv.world.players.values()].find((p) => p.name === 'An
 const become = async (page, cls, weapon, spent, passives = []) => {
   // World 1 reads the class from the account's save, which this test world has none of.
   session().classId = cls;
+  // The level those talent points come from (one a level, two to start).
+  for (const stat of ['strength', 'agility', 'stamina', 'attack', 'defense']) session()[`${stat}Xp`] = xpForLevel(Math.max(1, spent - 1), stat);
   return page.evaluate(({ cls, weapon, spent, passives }) => {
   const g = window.__game; const pr = g.progress; const d = pr.data;
   const ids = Object.values(window.__skills).filter((s) => s.classId === cls && s.kind !== 'passive').map((s) => s.id);
@@ -229,18 +232,33 @@ try {
     }
   }
   if (only.includes('rogue')) {
-    // What an ordinary build runs into: a step up a cliff (Ann stands three metres down), and a weak blade late on.
     await become(ann, 'rogue', 'irondagger', 0); await sleep(1500);
-    for (const id of ['shadowstep', 'deathmark']) {
-      await reset([ann, bea], { x: 42.4, z: 44 }); refusals.length = 0;
+    // A tree stands on the straight line to a foe that faces the hunter (foe_6).
+    for (const id of TODO.rogue) for (const far of [3, 5, 9.6]) {
+      await reset([ann, bea], { x: 52, z: 47.2 + far }, 0); refusals.length = 0;
       const o = await cast(ann, id); await sleep(300);
-      console.log(`NOTE  ${id} at a foe up a cliff, 9.6 m off: cast ${o.ok}, moved ${(o.x - 42.4).toFixed(2)} m, stamina spent ${o.spent}, on cooldown ${o.cd}, damage ${JSON.stringify(lost())}, World 1: ${refusals.join('; ') || 'no refusal'}`);
+      const f = o.foes.find((x) => x.id === o.aim);
+      check(`${id}: round a tree to the back of a foe that faces the hunter, from ${far} m`, o.ok && o.z - f.z < -0.6 && f.d < 2.6 && !refusals.length, `${(o.z - f.z).toFixed(2)} along its facing ${refusals.join('; ')}`);
     }
-    for (const blade of ['orcdagger', 'piratedagger', 'yetidagger', 'budgeblade']) {
+    // From the far edge of Death Mark's reach, over and over: World 1 must always have the hunter there first.
+    let far = 0; let missed = 0;
+    for (let k = 0; k < 8; k++) {
+      await reset([ann, bea], { x: 52, z: 57.8 }, 2.2); refusals.length = 0;
+      const o = await cast(ann, 'deathmark'); await sleep(250);
+      if (refusals.length) far++; else if (o.miss) missed++;
+    }
+    check('deathmark from 10.6 m, eight times: World 1 never says out of range', far === 0, `${far} refused, ${missed} missed as a blade can`);
+    for (const id of TODO.rogue) {
+      await reset([ann, bea], { x: 41.4, z: 44 }); refusals.length = 0;
+      const o = await cast(ann, id); await sleep(300);
+      check(`${id}: a foe up a cliff is refused at no cost`, !o.ok && Math.hypot(o.x - 41.4, o.z - 44) < 0.05 && !o.spent && !o.cd && !o.sent.length && !Object.keys(lost()).length && !refusals.length, `spent ${o.spent}`);
+    }
+    for (const blade of ['orcdagger', 'piratedagger', 'budgeblade']) {
       await become(ann, 'rogue', blade, 41, ['coldblood', 'honededge']); await sleep(1800);
-      await reset([ann, bea]); refusals.length = 0;
-      await cast(ann, 'deathmark'); await sleep(300);
-      console.log(`NOTE  deathmark with ${blade}, 41 talent points and Cold Blood: damage ${JSON.stringify(lost())}, World 1: ${refusals.join('; ') || 'no refusal'}`);
+      let o; let hit;
+      for (let k = 0; k < 6 && !(hit > 0 || refusals.length); k++) { await reset([ann, bea]); refusals.length = 0; o = await cast(ann, 'deathmark'); await sleep(300); hit = Object.values(lost())[0]; }
+      check(`deathmark with ${blade}, 41 talent points and Cold Blood: World 1 takes the blow`, hit > 200 && !refusals.length, `${hit} ${refusals.join('; ')}`);
+      refusals.length = 0;
     }
   }
   // A real fight: the boars get their own strength, chase and hit back, and the skills are cast until they fall.

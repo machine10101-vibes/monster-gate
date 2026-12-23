@@ -7006,3 +7006,18 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Balance, not faults: Chain Lightning ignores talent points (10/8/6/5 at 0 and at 40 points; Stormcall goes 11 to 34). Venom Burst and Death Mark are thrown as weapon blows, so they can miss.
 - Not checked: the live site, phones, other monster types and bosses. In the pictures menus cover much of the caster's own view; the effects on the other hunter's screen were seen for all seven.
 - Status: script and logs on the branch.
+
+
+## 2026-12-23 — Shadowstep and Death Mark: the four faults fixed
+
+- Request: "Yes fix all four bugs then merge and publish".
+- Correction to the entry above: the foe's body never stood in the way (movement does not collide with monsters). A tree stood on the line at the test spot; the step stopped at any trunk or rock, and at any slope that rose a metre above its start.
+  1. `stepBehind` (`skillcast.js`): walks with its feet on the ground, up slopes a step at a time, and goes round what stands between, up to 3.2 m to a side. Still never through a wall or up a cliff.
+  2. `MmoClient.sendStep` (`mmo.js`): the new place goes to World 1 at once, before the blow. Reach and speed limits on the server are unchanged.
+  3. `rogueSkillBlow` (`rogue.js`), used by `hitCap` (`server/damageCheck.js`, `server/world.js`): a Rogue's melee limit follows talent points earned and Strength when that is more than the weapon allows. It also refused Eviscerate and Ambush, more often than Death Mark. An honest blow over the 1500 ceiling now lands at 1500 (it was thrown away). A new Rogue, other classes and other kinds of hit keep their limits.
+  4. A foe that cannot be reached: "No way to reach it.", no stamina, no cooldown, nobody moved.
+- Tests: `tests/rogue-class.test.js` (trees, slope, cliff, wall at its back, order of step and blow, every Rogue skill at 12 levels against the limit) and `tests/mmo-client.test.js`. The three step tests fail on the old code.
+- Running game, `foe-casts.mjs rogue`: all pass: round a tree from 3, 5 and 9.6 m, Death Mark from 10.6 m eight times with none refused, cliff at no cost, 41 points with 8, 12 and 16 damage blades, a fight with boars, the second hunter's view.
+- `npm test` in two halves 1251 + 1376 = 2627 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; build and server smoke ok.
+- Left as they are: Chain Lightning ignores talent points; Venom Burst and Death Mark can miss.
+- Not checked: phones, bosses, two real players.

@@ -2988,3 +2988,8 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Iteration 3: `Hit is too strong` with good daggers. Root cause: the test world has no account save, so no class, and a level 1 hunter fights bare-handed with a weapon that has a requirement. Outcome: class set, daggers without a requirement; the refusal stays for the weakest one and is a real fault (progress entry).
 - Iteration 3: the ranger died in the fight, `You are defeated.` Root cause: 20 health among nine boars. Outcome: health held up on World 1, fight passes.
 - Still failing, real faults left for a decision: the step at a head-on foe, Death Mark from 10 to 11 m.
+
+
+### 2026-12-23 — Shadowstep and Death Mark fixes
+- Task: fix the four faults. Iteration 1. Attempted approach: route the step round the foe's body, as reported. Exact finding: `moveBy` has no monster collision; a collider list showed a trunk at (51.8, 47.8) on the line. Root cause: the earlier report named a cause from the stopping place alone. Retry reason: fix what really blocks. Outcome: steps go round trees and up slopes; the user is told of the correction.
+- Iteration 1, damage limit: sized for Death Mark only it still refused Eviscerate and Ambush of the same hunter (724 at 21 points against 216). Root cause: the limit followed the weapon, the skills follow points and Strength. Outcome: sized from the real skill code over every Rogue skill and level.
