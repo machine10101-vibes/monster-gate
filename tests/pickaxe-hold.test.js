@@ -52,5 +52,5 @@ test('a pick is held spike-down: the point hangs at rest and leads the mining st
   const spike = new THREE.Vector3(0, 1, 0).applyEuler(slot.rotation);
   assert.ok(spike.y < -0.99, 'with the haft level, the spike points at the ground');
   assert.equal(gripRoll('irononehammer'), -Math.PI / 2, 'hammers keep their own hold');
-  assert.equal(gripRoll('ironhatchet'), 0);
+  assert.equal(gripRoll('ironhatchet'), Math.PI, 'a hatchet has one edge, sculpted along +y too: it faces down and ahead, not back at the hunter');
 });

@@ -183,7 +183,10 @@ export function blendAct(a, b, u) {
   let gu = b.g[1];
   // A looping stroke (chop, mine) runs 0..1 and starts again: never run it backwards across the wrap.
   if (gu < a.g[1] - 0.5) gu += 1;
-  const v = (a.g[1] + (gu - a.g[1]) * u) % 1;
+  const at = a.g[1] + (gu - a.g[1]) * u;
+  const v = at % 1;
+  // Which side a chop comes from changes with the stroke, never part way through one.
+  if (a.g[0] === 'chop') return { ...pick, g: [pick.g[0], v, gu >= 1 && at < 1 ? a.g[2] : b.g[2]] };
   return { ...pick, g: [pick.g[0], v, a.g[2] + (b.g[2] - a.g[2]) * u] };
 }
 

@@ -6795,3 +6795,14 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Checks after moving onto main at `7b1316c4`: `npm run build` ok; `npm test` 2557 pass, 0 fail; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0. Two hunters on a local World 1 (`agent-logs/fishing-catch/two-hunters.mjs`), rod: every fish granted was landed on both screens; walking off, evade and attack fine. The same for the net, before moving onto that main. Pictures in `agent-logs/fishing-catch/`.
 - Not checked: phones, live site, fishing from the charter boat or ice holes by eye, village visits by hand, `test:persistence` (nothing saved changed).
 - To release: the site and a World 1 deploy together (`cleanAct` is shared; an old World 1 drops the new stroke, so others would not see the landing). No database change. Not merged or published.
+
+## 2026-12-23 — Woodcutting: side cuts, edge first
+
+- Branch `claude/confident-gates-ox402l`. The owner asked: the axe blade faced backwards and the chop went straight up and down; make it side chops, one side then the other.
+- Cause: a hatchet's one cutting edge is sculpted along +y and `gripRoll` left it there, facing up and back. It is now turned edge down and ahead wherever a hatchet is held.
+- New stroke (`src/entities/chopPose.js`): the axe is worked free, lifted across, drawn over one shoulder and swung round into that side of the trunk; the next swing comes from the other side. First from the right of the screen, then the left. The axe is keyed and both hands are brought to it (`workAxe` in `hunterArms.js`), the upper hand sliding down the haft.
+- The side rides in the act's existing `dip`, so other screens show the same swing; the blend never changes side mid-swing.
+- The hunter now stands trunk radius + 1.04 m off (`chopStand`), at most as far as before: at the old 1.6 m the bit stopped short of thin trunks. Chop speed, chance, XP and logs are unchanged.
+- Verified: `npm test` in four parts, 2550 pass and 1 fail; that one pinned the old hatchet hold, was updated, and its file passes. `npm run build` ok; server smoke ok. Live key-press loop as a warrior (walk, attack, roll, skill): no page errors. `agent-logs/wood-chop/two-hunters.mjs` on a local World 1: both screens alternate sides with the edge to the trunk. Pictures in `agent-logs/wood-chop/`.
+- Not checked: phones, a real graphics card, chopping the wild tree types by eye (sizes measured only), quests and village by hand.
+- Not released: pushed to the branch only.

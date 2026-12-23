@@ -2892,3 +2892,8 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Root cause: the script, not the game. The test browser drew at a tenth of real speed; the angler's saved record had no fishing tool or level, so World 1 refused the fish; `tryRoll` and `tryAttack` were called with the wrong arguments. River: the watcher never saw the angler, most likely because World 1 did not take the long jump (not confirmed).
 - Retry reason: draw only the photographed frames, give the saved record its tools and level, call the moves properly, use the lake.
 - Outcome: rod and net both pass at the lake.
+
+### 2026-12-23 — Woodcutting stroke
+- Iteration 1. Attempted approach: mirror one backswing to both sides. Exact error: `ironhatchet at 0.43: fist outside the chest`. Root cause: over the far shoulder the lower hand could not reach, which dragged the axe back into the body. Retry reason: a tighter backswing for that side, and the fist is kept out of the chest. Outcome: passes.
+- Iteration 2. Found in pictures on real trees, not by a test: the axe stopped short of thin trunks. Root cause: tuned against a stand-in trunk nearer and thicker than the real ones. Outcome: stand distance follows the trunk; a test covers it.
+- Iteration 3. Full suite: `tests/pickaxe-hold.test.js` expected hatchet roll 0, got 3.14. Root cause: it pinned the backwards hold the owner asked to change. Outcome: expectation updated.
