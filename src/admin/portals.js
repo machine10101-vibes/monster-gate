@@ -8,7 +8,8 @@
  * the selected portal to move it, arrow keys nudge.
  */
 import { loadStats, saveStats } from './api.js';
-import { PORTALS } from '../data/portals.js';
+import { PORTALS, arrivalOf } from '../data/portals.js';
+import { groundAt, loadCasWater } from './resourcePlace.js';
 import { cleanPortals, describeStatChanges, sanitizeStatOverrides } from '../../supabase/functions/_shared/statBounds.js';
 import { bindFolds, foldHtml } from './fold.js';
 
@@ -40,6 +41,43 @@ export function newPortalId(taken = new Set()) {
   }
 }
 
+/** Half the room a hunter needs to stand, and how high above the arch's ground its arrival spot may lie. */
+const BODY = 0.35;
+const STEP = 1.01;
+
+/** True when something solid (a tree, a wall, a rock) covers (x, z) for a hunter-sized circle. */
+function solidAt(world, x, z, r = BODY) {
+  for (let bz = Math.floor((z - r) / 4); bz <= Math.floor((z + r) / 4); bz++) {
+    for (let bx = Math.floor((x - r) / 4); bx <= Math.floor((x + r) / 4); bx++) {
+      for (const c of world.buckets?.get(`${bx},${bz}`) || []) {
+        if (c.type === 'c' ? Math.hypot(x - c.x, z - c.z) < c.r + r : Math.abs(x - c.x) < c.hw + r && Math.abs(z - c.z) < c.hd + r) return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * What is wrong with a portal's spot, or '' when hunters can use it: the arch and the step in front of it (where
+ * everyone arrives) both have to be dry ground a hunter can stand on, on one level, with nothing solid in the way.
+ * `world` is the built game world and `cas` Casindora's terrain (loadCasWater); without the world nothing can be
+ * checked and the spot is taken as it is.
+ */
+export function portalSpotProblem(world, portal, cas) {
+  if (!world || !Number.isFinite(portal?.x) || !Number.isFinite(portal?.z)) return '';
+  const arch = groundAt(world, portal.x, portal.z, cas);
+  const out = arrivalOf(portal);
+  const step = groundAt(world, out.x, out.z, cas);
+  if (!arch?.land || !step?.land) return 'That spot is off the land.';
+  if (arch.water || step.water) return arch.water ? 'That spot is in the water.' : 'Hunters would arrive in the water: move it back, or change which way it opens.';
+  if (!arch.walkable) return 'Hunters cannot walk there.';
+  if (!step.walkable) return 'Hunters cannot stand where they would arrive: move it, or change which way it opens.';
+  if (Math.abs(arch.y - step.y) > STEP) return 'It opens onto a ledge: move it to level ground, or change which way it opens.';
+  if (solidAt(world, portal.x, portal.z)) return 'Something solid stands there (a tree, a rock or a wall): move it a few steps.';
+  if (solidAt(world, out.x, out.z)) return 'Something solid stands where hunters would arrive: move it, or change which way it opens.';
+  return '';
+}
+
 export async function mountPortals(stage, session, stamp) {
   const current = () => !stamp || stage.dataset.portals === stamp;
   stage.innerHTML = '<div class="portals-root" data-own-folds><p class="empty">Opening teleport portals…</p></div>';
@@ -58,9 +96,11 @@ export async function mountPortals(stage, session, stamp) {
   let version = Number(server.version) || 0;
   const copy = (doc) => cleanPortals(doc.portals).add.map((row) => ({ ...row }));
   let draft = copy(savedDoc);
-  const ui = { sel: '', place: null, name: '', where: '', facing: 's', saving: false, message: '', error: '', gm: null, gmWrap: null, gmStatus: 'Building the game world for the map…', gmFailed: false };
+  const ui = { sel: '', place: null, name: '', where: '', facing: 's', saving: false, message: '', error: '', gm: null, world: null, cas: null, gmWrap: null, gmStatus: 'Building the game world for the map…', gmFailed: false };
 
   const dirty = () => JSON.stringify(cleanPortals({ add: draft }).add) !== JSON.stringify(cleanPortals(savedDoc.portals).add);
+  /** The problem with a portal's spot, once the game world is built to check it against. */
+  const spotProblem = (p) => (p ? portalSpotProblem(ui.world, p, ui.cas || undefined) : '');
   const selected = () => draft.find((p) => p.id === ui.sel) || null;
 
   const pins = () => [
@@ -82,6 +122,8 @@ export async function mountPortals(stage, session, stamp) {
     const row = selected();
     const at = row || ui.place;
     const facing = row ? facingOf(row.yaw).id : ui.facing;
+    const bad = at && spotProblem({ x: at.x, z: at.z, yaw: PORTAL_FACINGS.find((f) => f.id === facing).yaw });
+    const ground = at && ui.world ? `<p class="sp-ground${bad ? ' warn' : ''}">${esc(bad || 'Open ground: hunters can arrive here.')}</p>` : '';
     return `<form class="pt-form" data-pt="form">
       <h3>${row ? `Edit ${esc(row.name)}` : 'Place a portal'}</h3>
       <p class="sp-note">${row ? 'Change it, or drag it on the map. Save to put it on World 1.' : 'Tap open ground on the map (or type X and Z), name it, then Add.'}</p>
@@ -91,6 +133,7 @@ export async function mountPortals(stage, session, stamp) {
         <label>X <input id="pt-x" type="number" step="0.1" value="${at ? esc(at.x) : ''}" /></label>
         <label>Z <input id="pt-z" type="number" step="0.1" value="${at ? esc(at.z) : ''}" /></label>
       </div>
+      ${ground}
       <label>Facing <select id="pt-facing">${PORTAL_FACINGS.map((f) => `<option value="${f.id}"${f.id === facing ? ' selected' : ''}>${esc(f.name)}</option>`).join('')}</select></label>
       <div class="pt-actions">
         ${row
@@ -101,7 +144,7 @@ export async function mountPortals(stage, session, stamp) {
   }
 
   function listHtml() {
-    if (!draft.length) return '<p class="empty">No placed portals yet. The six built-in portals show on the map in blue.</p>';
+    if (!draft.length) return `<p class="empty">No placed portals yet. The ${PORTALS.length} built-in portals show on the map in blue.</p>`;
     return `<ul class="pt-list">${draft.map((p) => `<li><button type="button" class="pt-item${p.id === ui.sel ? ' on' : ''}" data-pt="pick" data-id="${esc(p.id)}"><b>${esc(p.name)}</b><small>${esc(p.place || '')} · ${p.x}, ${p.z} · ${esc(facingOf(p.yaw).name.toLowerCase())}</small></button></li>`).join('')}</ul>`;
   }
 
@@ -147,8 +190,10 @@ export async function mountPortals(stage, session, stamp) {
         const msg = ui.gmWrap?.querySelector('.sp-gm-wait p');
         if (msg) msg.textContent = ui.gmStatus;
       });
+      ui.cas = await loadCasWater().catch(() => null);
       if (!current() || !root.isConnected) return;
       ui.gmWrap.innerHTML = '';
+      ui.world = game.world;
       ui.gm = await mountGameMap(ui.gmWrap, game, {
         pins,
         selected: () => ui.sel,
@@ -218,6 +263,12 @@ export async function mountPortals(stage, session, stamp) {
       draw();
       return;
     }
+    const bad = spotProblem(ok);
+    if (bad) {
+      ui.error = bad;
+      draw();
+      return;
+    }
     if (row) Object.assign(row, ok);
     else draft.push(ok);
     ui.sel = ok.id;
@@ -261,6 +312,18 @@ export async function mountPortals(stage, session, stamp) {
       const nextDoc = sanitizeStatOverrides({ ...savedDoc, portals: { add: draft } });
       const lines = describeStatChanges(savedDoc, nextDoc).filter((l) => l.startsWith('portals.'));
       if (!lines.length || ui.saving) return;
+      // A portal dragged or nudged since it was added: only spots that changed are checked.
+      const was = new Map(copy(savedDoc).map((p) => [p.id, p]));
+      const wrong = draft.find((p) => {
+        const old = was.get(p.id);
+        return (!old || old.x !== p.x || old.z !== p.z || old.yaw !== p.yaw) && spotProblem(p);
+      });
+      if (wrong) {
+        ui.sel = wrong.id;
+        ui.error = `${wrong.name}: ${spotProblem(wrong)}`;
+        draw();
+        return;
+      }
       if (!confirm(`Save teleport portals to World 1?\n\n${lines.slice(0, 10).join('\n')}`)) return;
       ui.saving = true;
       ui.error = '';

@@ -2993,3 +2993,10 @@ Improvement proposal: add a repository snapshot materialization command to the t
 ### 2026-12-23 — Shadowstep and Death Mark fixes
 - Task: fix the four faults. Iteration 1. Attempted approach: route the step round the foe's body, as reported. Exact finding: `moveBy` has no monster collision; a collider list showed a trunk at (51.8, 47.8) on the line. Root cause: the earlier report named a cause from the stopping place alone. Retry reason: fix what really blocks. Outcome: steps go round trees and up slopes; the user is told of the correction.
 - Iteration 1, damage limit: sized for Death Mark only it still refused Eviscerate and Ambush of the same hunter (724 at 21 points against 216). Root cause: the limit followed the weapon, the skills follow points and Strength. Outcome: sized from the real skill code over every Rogue skill and level.
+
+
+### 2026-12-23 — Windward Haven portal and vault
+- Timestamp: 2026-12-23, 09:00 to 09:25 UTC. Task: portal, vault and the dashboard's portal check.
+- Iteration 1. `a vault on level ground has no footing...`: `-0.699999988079071..-0.10000000149011612`. Root cause: `VoxelModel.box()` excludes its end coordinate; gilantreVault.js names the last block. The same slip had hidden the Gilantre vault's trim. Retry reason: a small wrapper in that file whose box and carve take in the last block. Outcome: passed, and the trim is drawn.
+- Iteration 1, browser check: `Cannot read properties of undefined (reading 'x')`. Root cause: an NPC keeps its place in `x`/`z`, not `pos` (the script's mistake). Outcome: fixed; the vault half run again and passed.
+- Iteration 1, dashboard check: `waiting for locator('.pt-save span')` timed out. Root cause: the signed-out dashboard redrew the element the page was mounted in. Retry reason: mount in an element of its own. Outcome: passed.
