@@ -323,50 +323,6 @@ export function kharzulMaulVoxels(K) {
   return { ...hot(c.done()), size: K.WEAPON_SIZE * 0.78 };
 }
 
-/** Ashara's Black-Glass Brand: a long shard of black glass, a thread of molten rock down its heart, flame at its point. */
-export function asharaBrandVoxels(K) {
-  const c = K.ctx();
-  wireGrip(c, -6, 14, 1.9, 7300);
-  emberCoal(c, [0, 0, -8], 2.6, 7301);
-  goldBand(c, 14, 2, 2, 7302);
-  // Claws of gold hold the root of the shard.
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * Math.PI * 2 + 0.4;
-    tube(c, curve((t) => [Math.cos(a) * (2.6 + Math.sin(t * Math.PI) * 1.2), Math.sin(a) * (2.6 + Math.sin(t * Math.PI) * 1.2), 16 + t * 7], 8), 0.8, (t) => (t > 0.7 ? P.goldHi : P.gold));
-  }
-  // The shard: six-sided, twisted a little, tapering to a needle.
-  const Z0 = 16, Z1 = 52;
-  for (let z = Z0; z <= Z1; z++) {
-    const f = (z - Z0) / (Z1 - Z0);
-    const r = 3.3 * (1 - f ** 1.6) + 0.5;
-    const tw = f * 0.9;
-    for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) {
-      const px = x + 0.5, py = y + 0.5;
-      const ang = Math.atan2(py, px) + tw;
-      const d = Math.hypot(px, py) * Math.cos(((((ang % (Math.PI / 3)) + Math.PI / 3) % (Math.PI / 3)) - Math.PI / 6));
-      if (d > r) continue;
-      const core = Math.hypot(px, py) < Math.max(0.8, r * 0.3);
-      c.set(x, y, z, core ? (f > 0.8 ? P.white : z % 3 ? P.fire : P.fireHi) : blackGlass(x, y, z, 7303, d > r - 0.9 && Math.abs((((ang % (Math.PI / 3)) + Math.PI / 3) % (Math.PI / 3)) - Math.PI / 6) > 0.4), core);
-    }
-  }
-  // Gold wire winds up the lower third of the shard, and two thorns of glass guard the hand.
-  for (let s = 0; s < 90; s++) {
-    const z = Z0 + 2 + s * 0.14;
-    const rr = 3.3 * (1 - ((z - Z0) / (Z1 - Z0)) ** 1.6) + 1.1;
-    c.set(Math.cos(s * 0.21) * rr - 0.5, Math.sin(s * 0.21) * rr - 0.5, z, s % 7 === 0 ? P.goldHi : P.gold);
-  }
-  for (const d of [-1, 1]) glassSpike(c, [d * 2.2, 0, 14], [d * 6.4, 0, 21], 1.2, 7304 + d);
-  // A tongue of flame stands at the point.
-  for (let s = 0; s < 10; s++) {
-    const r = 2.2 * (1 - s / 10) ** 0.8;
-    const w = Math.sin(s * 0.9) * 0.8;
-    for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) {
-      const d = Math.hypot(x + 0.5 - w, y + 0.5);
-      if (d <= r) c.set(x, y, Z1 + 1 + s, d < r * 0.45 ? P.white : s > 6 ? P.fireDeep : d < r * 0.8 ? P.fireHi : P.fire, true);
-    }
-  }
-  return hot(c.done());
-}
 
 /**
  * The Heart of the Mountain: a knot of molten rock under plates of its own crust, gripped by four shards of black
@@ -585,6 +541,5 @@ export function magmaWeapons(K) {
     magmastaff: () => magmaStaff(K),
     magmabow: () => hot(magmaBow(K)),
     kharzulmaul: () => kharzulMaulVoxels(K),
-    asharawand: () => asharaBrandVoxels(K),
   };
 }

@@ -5,7 +5,7 @@ import { BUDGE } from '../data/budge.js';
 import { DARK } from '../data/darksycle.js';
 import { VOLC } from '../data/volcanum.js';
 import { YETI } from '../data/yeti.js';
-import { holyHammerVoxels, demonSwordVoxels, demonShieldVoxels, holyKnightHammerVoxels } from './knightWeapons.js';
+import { demonShieldVoxels, holyKnightHammerVoxels } from './knightWeapons.js';
 import { bossTwoHammers } from './twoHammersBoss.js';
 import { beastTwoHammers } from './twoHammersBeast.js';
 import { foeTwoHammers } from './twoHammersFoe.js';
@@ -26,11 +26,17 @@ import { grandioseStaffVoxels, GRANDIOSE_SCALE } from './weaponsGrandiose.js';
 import { capeVoxels } from './capes.js';
 import { quiverVoxels } from './quivers.js';
 import { varkWeapons, VARK_THEME } from './weaponsVark.js';
-import { morrowWeapons, MORROW_THEME, gravelightVoxels } from './weaponsMorrow.js';
+import { morrowWeapons, MORROW_THEME } from './weaponsMorrow.js';
 import { bellWeapons, BELL_THEME, bellwardenClawVoxels, bellwardenKnellVoxels } from './weaponsBell.js';
 import { metalHandHammer, monsterHandHammers } from './handHammers.js';
 import { metalDagger, monsterDaggers, MONSTER_DAGGERS } from './daggers.js';
 import { metalGreatsword } from './greatswordsMetal.js';
+import { FORGED_METALS } from './forgedMetals.js';
+import { FORGED_BEASTS } from './forgedBeasts.js';
+import { FORGED_WILDS } from './forgedWilds.js';
+import { FORGED_HAMMERS } from './forgedHammers.js';
+import { FORGED_DAGGERS } from './forgedDaggers.js';
+import { FORGED_RARES } from './forgedRares.js';
 import { greyrockArmor, greyrockShield } from './armorGreyrock.js';
 import { legendGreatswords, LEGEND_GREATSWORDS } from './greatswordsLegend.js';
 import { rexWeapons } from './weaponsRex.js';
@@ -526,37 +532,6 @@ function sword(T, o) {
 }
 
 const SWORDS = {
-  blade: () => sword(THEMES.iron, { guardHalf: 8, b: { z1: 82, w0: 8, tip: 0.84 } }),
-  orcblade: () =>
-    sword(THEMES.orc, {
-      g0: -8, g1: 12, gr: 2.2, guardHalf: 11, cap: 'ball', pommel: 'ball',
-      b: { z1: 74, w0: 15, tip: 0.8, fuller: 'groove' },
-      after: (c) => {
-        for (let z = 24; z < 82; z++) {
-          const h = hash3(z, 1, 0, 61);
-          if (h < 0.2) for (let y = -3; y <= 2; y++) { c.clear(-6, y, z); if (h < 0.08) c.clear(-5, y, z); }
-          const h2 = hash3(z, 2, 0, 62);
-          if (h2 < 0.2) for (let y = -3; y <= 2; y++) { c.clear(5, y, z); if (h2 < 0.08) c.clear(4, y, z); }
-        }
-      },
-    }),
-  darksword: () =>
-    sword(THEMES.dark, { guardHalf: 11, sweep: 5, cap: 'fang', gem: THEMES.dark.glow2, pgem: THEMES.dark.glow2, b: { z1: 93, w0: 10, curve: 10, exp: 2.2, fuller: 'glow', glowEvery: 5, runes: 7, tip: 0.74 } }),
-  volcsword: () =>
-    sword(THEMES.volcanum, { guardHalf: 11, sweep: 5, cap: 'fang', gem: THEMES.volcanum.glow2, pgem: THEMES.volcanum.glow2, b: { z1: 96, w0: 11, curve: 8, exp: 2.1, fuller: 'glow', glowEvery: 4, serr: 5, tip: 0.74 } }),
-  volcdual: () =>
-    sword(THEMES.volcanum, { g0: -4, g1: 8, gr: 1.8, guardHalf: 8, sweep: 4, cap: 'fang', pommel: 'ball', pgem: THEMES.volcanum.glow2, b: { z1: 64, w0: 7, curve: 14, exp: 1.7, tip: 0.5, thick: 2, fuller: 'glow', glowEvery: 4 } }),
-  yetisword: () =>
-    sword(THEMES.frost, { guardHalf: 11, sweep: 4, cap: 'fang', pommel: 'claw', gem: THEMES.frost.glow2, pgem: THEMES.frost.glow2, b: { z1: 94, w0: 11, curve: 8, exp: 2, fuller: 'glow', glowEvery: 4, serr: 6, tip: 0.76 } }),
-  yetidual: () =>
-    sword(THEMES.frost, { g0: -4, g1: 8, gr: 1.8, guardHalf: 8, sweep: 3, cap: 'fang', pommel: 'claw', pgem: THEMES.frost.glow2, b: { z1: 64, w0: 7, curve: 14, exp: 1.7, tip: 0.5, thick: 2, fuller: 'glow', glowEvery: 5, serr: 5 } }),
-  budgeblade: () =>
-    sword(THEMES.budge, { g1: 12, guardHalf: 10, cap: 'fang', pommel: 'horn', gem: THEMES.budge.glow, pgem: THEMES.budge.glow, b: { z1: 92, w0: 10, fuller: 'glow', glowEvery: 6, serr: 7, tip: 0.8 } }),
-  budgedual: () =>
-    sword(THEMES.budge, { g0: -4, g1: 8, gr: 1.8, guardHalf: 7, cap: 'ball', pommel: 'horn', pgem: THEMES.budge.glow, b: { z1: 62, w0: 7, curve: -10, exp: 1.8, tip: 0.5, thick: 2, fuller: 'glow', glowEvery: 5, serr: 0 } }),
-  darkdual: () =>
-    sword(THEMES.dark, { g0: -4, g1: 8, gr: 1.8, guardHalf: 8, sweep: 4, cap: 'ball', pommel: 'ball', pgem: THEMES.dark.glow2, b: { z1: 62, w0: 7, curve: 16, exp: 1.7, tip: 0.5, thick: 2, fuller: 'glow', glowEvery: 5 } }),
-  dual: () => sword(THEMES.iron, { g0: -4, g1: 8, gr: 1.8, guardHalf: 6, b: { z1: 58, w0: 6, tip: 0.6, thick: 2, fuller: null } }),
 };
 
 /* ------------------------------ hafted weapons ------------------------------ */
@@ -584,24 +559,6 @@ function blockHead(c, T, o) {
   }
 }
 
-function maul(T, o) {
-  const c = ctx();
-  const dark = T === THEMES.dark || T === THEMES.frost || T === THEMES.volcanum;
-  haft(c, T, -14, 62, 2, T.wood, 0);
-  wrapRod(c, T, -12, 26, 2.2);
-  for (const z of [-12, 26, 40]) ringAt(c, z, 2.2, T.guard, z & 3);
-  for (let z = 44; z <= 56; z += 6) ringAt(c, z, 2.2, T.guard, z & 3);
-  pommelAt(c, T, -14, dark ? 'ball' : 'horn', T.glow);
-  blockHead(c, T, { z0: 54, z1: 84, hx: 8, hy: 9, bands: [[54, 57], [66, 69], [81, 84]], glow: true });
-  for (const dir of [-1, 1]) {
-    const ex = dir < 0 ? -8 : 7;
-    spike(c, 'x', dir, ex + dir, dark ? 18 : 15, 68, 3.4, 0.7, dark ? 6 : 8, (k) => (k > (dark ? 14 : 11) ? T.edge : k % 5 === 4 ? T.hornDark : T.horn));
-  }
-  spike(c, 'z', 1, 85, 20, 0, 3.2, 0.7, 0, (k) => (k > 16 ? T.edge : k % 6 === 5 ? T.hornDark : T.horn));
-  if (dark) for (const y of [-1, 0]) for (let z = 88; z <= 96; z += 2) c.set(-1, y, z, T.glow, true);
-  else for (let z = 90; z <= 100; z += 3) c.set(-1, -1, z, T.glow, true);
-  return c.done();
-}
 
 function metalHammer(T = THEMES.iron) {
   const c = ctx();
@@ -949,43 +906,6 @@ function darkStaff(T = THEMES.dark) {
 
 /* ------------------------------- wands ------------------------------ */
 
-function budgeWand() {
-  const T = THEMES.budge;
-  const c = ctx();
-  wrapRod(c, T, -6, 22, 1.8);
-  ringAt(c, -6, 1.8, T.guard, 1);
-  ringAt(c, 22, 1.8, T.guard, 2);
-  pommelAt(c, T, -7, 'horn', T.glow);
-  rod(c, 23, 27, 2.8, (x, y, z) => J(z === 25 ? T.guardHi : T.guard, x, y, z, 58, 0.04));
-  const pts = [];
-  for (let z = 28; z <= 58; z++) {
-    const t = (z - 28) / 30;
-    pts.push([-Math.round(t * t * 7), z, Math.max(0.8, 2.6 * (1 - t) + 0.7)]);
-  }
-  pathRod(c, pts, (x, y, z) => J(Math.floor(z) % 7 === 6 ? T.hornDark : T.horn, x, y, z, 59, 0.03));
-  for (let z = 30; z < 56; z += 4) c.set(0 - Math.round(((z - 28) / 30) ** 2 * 7) - 1, 0, z, T.glow, true);
-  orb(c, -7, 0, 63, 4.2, 0xfff2a0, T.glow2, 0xff7a1a);
-  for (const [x, y, z] of [[-12, 3, 66], [-3, -4, 67], [-10, -4, 59]]) ball(c, x, y, z, 1, T.glow2, true);
-  return c.done();
-}
-
-function darkWand(T = THEMES.dark) {
-  const c = ctx();
-  wrapRod(c, T, -6, 20, 1.8);
-  ringAt(c, -6, 1.8, T.guard, 1);
-  ringAt(c, 20, 1.8, T.guard, 2);
-  pommelAt(c, T, -7, 'ball', T.glow2);
-  rod(c, 21, 26, 2.6, (x, y, z) => J(z === 23 ? T.guardHi : T.guard, x, y, z, 60, 0.04));
-  for (const dir of [-1, 1]) for (let k = 0; k < 10; k++) ball(c, dir * (3 + k * 0.9), 0, 22 + k * 1.1 + k * k * 0.04, lerp(1.6, 0.5, k / 9), (x, y, z) => J(k > 7 ? T.edge : T.blade, x, y, z, 61, 0.03));
-  rod(c, 27, 42, 1.5, (x, y, z) => J(z % 5 === 4 ? T.guard : T.wrapHi, x, y, z, 62, 0.04));
-  ball(c, 0, 0, 50, 6.2, (x, y, z, d) => {
-    const m = Math.abs(x + 0.5) + Math.abs(y + 0.5) + Math.abs(z + 0.5 - 50) * 0.7;
-    return m < 6.2 ? (d < 0.45 ? T.glow2 : T.glow) : null;
-  }, true);
-  for (let a = 0; a < 4; a++) ball(c, Math.cos(a * 1.57 + 0.4) * 8.5, Math.sin(a * 1.57 + 0.4) * 8.5, 50 + (a % 2) * 5 - 2, 1, T.glow2, true);
-  return c.done();
-}
-
 /** Octahedral ice crystal stretched along z, hot core and pale edges. */
 function crystalAt(c, T, cx, cy, cz, r, stretch = 1.6) {
   ball(c, cx, cy, cz, r * 1.1, (x, y, z, d) => {
@@ -1014,36 +934,6 @@ function frostStaff() {
   }
   crystalAt(c, T, 0, 0, 110, 9, 1.7);
   for (let a = 0; a < 6; a++) crystalAt(c, T, Math.cos(a * 1.05) * 12, Math.sin(a * 1.05) * 12, 106 + Math.sin(a * 2.3) * 7, 2.4, 1.8);
-  return c.done();
-}
-
-function frostWand() {
-  const T = THEMES.frost;
-  const c = ctx();
-  wrapRod(c, T, -6, 20, 1.8);
-  ringAt(c, -6, 1.8, T.guard, 1);
-  ringAt(c, 20, 1.8, T.guard, 2);
-  pommelAt(c, T, -7, 'claw', T.glow2);
-  rod(c, 21, 26, 2.6, (x, y, z) => J(z === 23 ? T.guardHi : T.guard, x, y, z, 60, 0.04));
-  for (let a = 0; a < 3; a++) {
-    const ang = a * 2.094 + 1.1;
-    for (let k = 0; k < 11; k++) ball(c, Math.cos(ang) * (3 + k * 0.7), Math.sin(ang) * (3 + k * 0.7), 22 + k * 1.3, lerp(1.6, 0.5, k / 10), (x, y, z) => J(k > 8 ? T.edge : T.horn, x, y, z, 61, 0.03));
-  }
-  rod(c, 27, 40, 1.5, (x, y, z) => J(z % 5 === 4 ? T.guard : T.wrapHi, x, y, z, 62, 0.04));
-  crystalAt(c, T, 0, 0, 50, 6.4, 1.7);
-  for (let a = 0; a < 4; a++) crystalAt(c, T, Math.cos(a * 1.57 + 0.4) * 8.5, Math.sin(a * 1.57 + 0.4) * 8.5, 48 + (a % 2) * 6, 1.4, 1.6);
-  return c.done();
-}
-
-function ashWand() {
-  const T = THEMES.iron;
-  const c = ctx();
-  haft(c, T, -6, 50, 1.4, T.wood, 0);
-  wrapRod(c, T, -6, 14, 1.8);
-  ringAt(c, 14, 1.8, T.guard, 1);
-  for (let k = 0; k < 4; k++) c.set(k % 2 ? 1 : -2, k - 1, 26 + k * 6, J(T.wood, k, 0, 0, 63, 0.1));
-  for (const dir of [-1, 1]) for (let k = 0; k < 6; k++) c.set(dir < 0 ? -2 - k : 1 + k, 0, 48 + k, J(T.wrapHi, k, dir, 0, 64, 0.05));
-  orb(c, 0, 0, 56, 3.8, 0xf4fbff, 0x6fd4ff, 0x3a9ae0);
   return c.done();
 }
 
@@ -1168,15 +1058,6 @@ export function bendBowString(s, nock) {
 }
 
 const BOWS = {
-  bow: () => bow(THEMES.iron, { L: 34, D: 15, recurve: 4, style: 'wood' }),
-  budgebow: () => bow(THEMES.budge, { L: 40, D: 20, recurve: 6, style: 'horn' }),
-  darkbow: () => bow(THEMES.dark, { L: 44, D: 22, recurve: 7, style: 'dark' }),
-  volcbow: () => bow(THEMES.volcanum, { L: 46, D: 22, recurve: 7, style: 'dark' }),
-  budgeshortbow: () => bow(THEMES.budge, { L: 32, D: 14, recurve: 5, style: 'horn', grip: 5 }),
-  darkshortbow: () => bow(THEMES.dark, { L: 32, D: 14, recurve: 5, style: 'dark', grip: 5 }),
-  volcshortbow: () => bow(THEMES.volcanum, { L: 32, D: 14, recurve: 5, style: 'dark', grip: 5 }),
-  yetilongbow: () => bow(THEMES.frost, { L: 44, D: 21, recurve: 7, style: 'horn' }),
-  yetishortbow: () => bow(THEMES.frost, { L: 32, D: 14, recurve: 5, style: 'horn', grip: 5 }),
 };
 
 /* ----------------------------- crossbows ---------------------------- */
@@ -1401,9 +1282,7 @@ const BUILDERS = {
   ...Object.fromEntries(METALS.flatMap((m) => {
     const T = THEMES[m.id] || THEMES.iron;
     return [
-      [`${m.id}sword`, () => sword(T, { guardHalf: 8, b: { z1: 86, w0: 9, tip: 0.82 } })],
       [`${m.id}greatsword`, () => metalGreatsword(KIT, m)],
-      [`${m.id}spear`, () => spear(T, false)],
       [`${m.id}hammer`, () => forgedMaul(KIT, m)],
       [`${m.id}onehammer`, () => metalHandHammer(KIT, m)],
       [`${m.id}dagger`, () => metalDagger(KIT, T, m.rank)],
@@ -1411,8 +1290,7 @@ const BUILDERS = {
       [`${m.id}hatchet`, () => metalHatchet(T, m.rank)],
     ];
   })),
-  ironsword: () => sword(THEMES.iron, { guardHalf: 8, b: { z1: 86, w0: 9, tip: 0.82 } }),
-  ironspear: () => spear(THEMES.iron, false),
+  ...FORGED_METALS,
   pick: () => bigPick(ironPick()),
   fishrod: fishingPole,
   fishnet: fishingNet,
@@ -1424,35 +1302,13 @@ const BUILDERS = {
   tinder: tinderbox,
   shears: sheepShears,
   hammer: ironHammer,
-  wand: ashWand,
   tome: fieldTome,
   crossbow: () => crossbow(THEMES.iron, 'iron'),
-  budgemaul: () => maul(THEMES.budge),
-  darkhammer: () => maul(THEMES.dark),
-  volchammer: () => maul(THEMES.volcanum),
-  darkscythe: scythe,
-  volcscythe: () => scythe(THEMES.volcanum),
-  volcspear: () => spear(THEMES.volcanum, false),
   volcstaff: () => darkStaff(THEMES.volcanum),
-  volcwand: () => darkWand(THEMES.volcanum),
-  volccrossbow: () => crossbow(THEMES.volcanum, 'dark'),
-  budgespear: () => spear(THEMES.budge, true),
-  darkspear: () => spear(THEMES.dark, false),
   budgestaff: budgeStaff,
   darkstaff: darkStaff,
-  budgewand: budgeWand,
-  darkwand: darkWand,
-  budgecrossbow: () => crossbow(THEMES.budge, 'budge'),
-  darkcrossbow: () => crossbow(THEMES.dark, 'dark'),
-  yetihammer: () => maul(THEMES.frost),
-  yetiscythe: () => scythe(THEMES.frost),
-  yetispear: () => spear(THEMES.frost, false),
   yetistaff: frostStaff,
-  yetiwand: frostWand,
-  yeticrossbow: () => crossbow(THEMES.frost, 'dark'),
-  holyhammer: holyHammerVoxels,
-  demonsword: demonSwordVoxels,
-  // Bespoke monster sets: each weapon sculpted from its own monster's parts.
+  // The monsters' two-handed swords, staffs and two-handed mauls, each sculpted from its own monster's parts.
   ...budgeWeapons(KIT),
   ...duskWeapons(KIT),
   ...frostWeapons(KIT),
@@ -1461,13 +1317,9 @@ const BUILDERS = {
   ...varkWeapons(KIT),
   ...morrowWeapons(KIT),
   ...bellWeapons(KIT),
-  // Velthra's set, her two-handed maul and her own scythe-limb (a rare drop).
   ...velthWeapons(KIT),
-  // Skyrend's set, its two-handed maul and Pinionbolt, the glaive of its own pinion (a rare drop).
   ...skyrWeapons(KIT),
-  // Quagmaw's set, her two-handed maul and the gator head's own jaw on a spear (a rare drop).
   ...quagWeapons(KIT),
-  // Grimthresh's set, his two-handed maul and his own scythe (a rare drop).
   ...grimWeapons(KIT),
   ...sobekWeapons(KIT),
   // The cyclopes of the Titan's Fold and the cinderkin of the Emberdeep: forged weapons and the bosses' rare drops.
@@ -1487,8 +1339,6 @@ const BUILDERS = {
   volcanumwing: () => ({ ...volcanumWingVoxels(KIT), size: WEAPON_SIZE * 0.66 }),
   // Grandiose's rare drop: a staff of his spine, fins cupping a whirlpool round an abyssal pearl.
   grandiosestaff: () => ({ ...grandioseStaffVoxels(KIT), size: WEAPON_SIZE * GRANDIOSE_SCALE }),
-  // Morrowgaunt's rare drop: a great scythe of its own antler beam, its grave lanterns still burning.
-  morrowgauntscythe: () => ({ ...gravelightVoxels(KIT), size: WEAPON_SIZE * 0.9 }),
   // Bellwarden's rare drop: a greatsword of its cutting claw, a bronze bell at the guard.
   bellwardenclaw: () => bellwardenClawVoxels(KIT),
   // The ten legendary greatswords, each sculpted from the boss parts it is forged of.
@@ -1501,6 +1351,13 @@ const BUILDERS = {
   ...foeTwoHammers(KIT),
   // The Holy Knight's own great hammer, drawn at half its voxel size with the grip a hand above the pommel.
   holyhammer_twohand: () => { const r = holyKnightHammerVoxels(); return { ...r, oz: r.oz - 24, size: WEAPON_SIZE * 0.5 }; },
+  // The fine sculpts (forgeKit.js): the monsters' swords, pairs, spears, scythes, bows, wands, one-handed hammers and
+  // daggers, and what the older dens' bosses drop whole.
+  ...FORGED_BEASTS,
+  ...FORGED_WILDS,
+  ...FORGED_HAMMERS,
+  ...FORGED_DAGGERS,
+  ...FORGED_RARES,
 };
 
 /** Voxel model for the held weapons; null for kinds built elsewhere. */
