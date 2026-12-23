@@ -26,11 +26,12 @@ No change to saves, sign-in, character slots or what any button does. The rank m
 - About 15:33 to 15:50 UTC, iterations 5 to 7: the computer-size walk ran out of time (110 s, 115 s, then 100 s, passing each step it reached). Cause: software rendering at 1440x810, first with three browsers at once. Rerun alone at 1000x600, which has the same layout.
 - About 15:58 UTC, iteration 8 (found in the final pictures): on phones the character list covered part of the delete box. Cause: the list has `z-index: 5` and the box had none, an older fault also on main. The box now stands over it, with a test.
 
-## Checks (on the tree with main `651b6605` merged in)
-- Client tests 1113 + 1295 passed before the delete-box fix, 0 failed; server tests 345 passed; `npm run build` and `node server/scripts/smoke.mjs` ok. The client half holding this page's tests ran again after the fix.
-- `agent-logs/charselect-visuals/walk.mjs` in Chromium, phone sideways and computer layout (1000x600): create, choose, favourite, delete, restore, world box, enter the hunt; no page or shader errors, no button cut off. ALL OK on both. This ran before main was merged in.
-- `shots.mjs` pictures at computer, tablet, Pixel 7 both ways and iPhone SE sizes, looked at one by one.
-- Cost against main, same view with five hunters, side by side on this machine's software renderer: computer 1097 ms a frame against 1092, phone 316 against 306; scene objects 473 against 483, and 376 against 396.
+## Checks (on the tree with main `9d645d24` merged in, unless said)
+- Client tests 1190 + 1261 (run in two halves) and server tests 345 passed, 0 failed; `npm run build` and `node server/scripts/smoke.mjs` ok.
+- `agent-logs/charselect-visuals/walk.mjs` in Chromium: create, choose, favourite, delete, restore, world box, enter the hunt; no page or shader errors, no button cut off. Phone sideways ALL OK on this tree; the computer layout (920x570) ALL OK on the tree with main `651b6605`, not rerun after the last merge, which touched none of this page's own files.
+- `shots.mjs` pictures at computer, tablet, Pixel 7 both ways and iPhone SE sizes, looked at one by one; the computer lineup taken again on this tree.
+- Cost against main (measured before main was merged in), same view with five hunters, side by side on this machine's software renderer: computer 1097 ms a frame against 1092, phone 316 against 306; scene objects 473 against 483, and 376 against 396.
+- Not checked by hand: moving, fighting and village play beyond entering the hunt, which this change does not touch.
 - Not run: `npm run test:shaders` skips itself here (no `puppeteer-core`); `test:persistence` (nothing persistent changed); real phones.
 
 ## Release
