@@ -54,27 +54,29 @@ try {
   for (const stat of ['strength', 'agility', 'stamina', 'attack', 'defense']) session[`${stat}Xp`] = xpForLevel(99, stat);
   await page.evaluate(() => { const p = window.__game.player.pos; p.x = 50.2; p.z = 44; });
   await page.waitForFunction(() => window.__game.monsters.some((m) => m?.serverId === 'foe'), null, { timeout: 60000 });
-  // Live, nothing kept back: a swing, and Cleave a quarter of a second behind it, as a hunter presses them.
+  // Live, nothing kept back: a swing, and a skill close behind it, as a hunter presses them.
   const refusals = []; const real = srv.world.actionError.bind(srv.world);
   srv.world.actionError = (s, e) => { refusals.push(e?.message); return real(s, e); };
-  for (const wait of [250, 900]) {
-    const said = { cleave: 0, refused: 0 };
+  if (process.env.LIVE) for (const [cls, skill] of [['warrior', 'cleave'], ['paladin', 'crusader'], ['rogue', 'sinisterstrike']]) for (const wait of [0, 250, 900]) {
+    session.classId = cls;
+    const said = { cast: 0, refused: 0, landed: 0, sent: 0, other: [] };
     for (let k = 0; k < 8; k++) {
-      await page.evaluate(async (wait) => {
-        const g = window.__game; const p = g.player; const { castSkill } = await import('/src/systems/skillcast.js');
+      const foe = srv.world.monsters.find((m) => m.id === 'foe'); const was = foe.hitSeq || 0;
+      said.sent += await page.evaluate(async ({ cls, skill, wait }) => {
+        const g = window.__game; let sent = 0; g.mmo.attackMonster = (...a) => { sent += 1; return Object.getPrototypeOf(g.mmo).attackMonster.apply(g.mmo, a); }; const p = g.player; const { castSkill } = await import('/src/systems/skillcast.js');
         const m = g.monsters.find((x) => x?.serverId === 'foe'); const y = Math.atan2(m.x - p.pos.x, m.z - p.pos.z); p.yaw = y; p.facing.set(Math.sin(y), 0, Math.cos(y));
         p.pos.x = m.x - 1.7 * Math.sin(y); p.pos.z = m.z - 1.7 * Math.cos(y);
-        const P = Object.getPrototypeOf(g.progress); g.progress.hasSkill = (id) => id === 'cleave' || P.hasSkill.call(g.progress, id); g.progress.level = () => 99;
+        const P = Object.getPrototypeOf(g.progress); g.progress.data.skills.classId = cls; g.progress.hasSkill = (id) => id === skill || P.hasSkill.call(g.progress, id); g.progress.level = () => 99;
         const dice = Math.random; Math.random = () => 0.3; // every blow lands
         const it = g.items.find((x) => x?.kind === 'melee') || { kind: 'melee', dmg: 8, reach: 2.4, knock: 1, stam: 1, dur: 0.45, held: 'sword', style: 'swordshield' };
         p.attackItem = it; p.attackId = (p.attackId || 0) + 1; p.combo = 0; p.doAttackHit(it);
         await new Promise((r) => setTimeout(r, wait));
-        p.cds = {}; p.fury = 100; castSkill(g, 'cleave'); Math.random = dice;
-      }, wait);
+        p.cds = {}; p.fury = 100; p.stamina = p.maxStamina; p.mana = p.maxMana; castSkill(g, skill); await new Promise((r) => setTimeout(r, 700)); Math.random = dice; return sent;
+      }, { cls, skill, wait });
       await new Promise((r) => setTimeout(r, 900));
-      said.cleave++; said.refused += refusals.filter((x) => /resolved/.test(x)).length; refusals.length = 0;
+      said.cast++; said.landed += (foe.hitSeq || 0) - was; said.other.push(...refusals.filter((x) => !/resolved/.test(x))); said.refused += refusals.filter((x) => /resolved/.test(x)).length; refusals.length = 0;
     }
-    console.log(`live: Cleave ${wait} ms after a swing: ${said.refused} of ${said.cleave} refused with "Attack already resolved."`);
+    console.log(`live: ${cls} ${skill} ${wait} ms after a swing, ${said.cast} times: ${said.landed} of ${said.sent} hits sent landed, ${said.refused} refused with "Attack already resolved."${said.other.length ? `; ${said.other.join(", ")}` : ""}`);
   }
   if (process.env.LIVE) throw new Error('live check only');
   for (const weapon of weapons) {
@@ -98,8 +100,8 @@ try {
       if (!window.__hits) {
         window.__hits = [];
         g.mmo.attackMonster = (id, combo, hit) => {
-          const p = g.player; const melee = !hit || hit.kind === 'melee';
-          window.__hits.push({ t: Math.round(window.__now), ...hit, by: hit.kind === 'dot' ? 'burn' : g._enchProc || g._rareProc ? 'proc' : window.__swing ? 'swing' : p.castSkillId || window.__leap, id: melee && p.attackItem?.kind === 'melee' ? p.attackId : null });
+          const p = g.player; const melee = hit.kind === 'melee';
+          window.__hits.push({ t: Math.round(window.__now), ...hit, by: hit.kind === 'dot' ? 'burn' : g._enchProc || g._rareProc ? 'proc' : window.__swing ? 'swing' : p.castSkillId || window.__leap, id: melee ? p.swingContact || null : null });
         };
       }
       const it = g.items[g.sel];
