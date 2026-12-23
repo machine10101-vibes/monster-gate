@@ -6777,3 +6777,11 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Not checked: phones, the other skill casts by eye, quest progress and village by hand (code untouched; tests pass).
 - Status: committed on the branch, not merged or published.
 - After rebasing onto main (#766, #790): build ok; `npm test` 2543 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; smoke ok.
+
+## 2026-12-23 — Release: hunters move and fight more like people (#791)
+
+- Request: "Yes merge and publish".
+- Squash-merged as `1831cf82` after CI passed on the head `0c82f181`. "Build and publish GitHub Pages" 51268600621 and "World 1 production verification" 51268600610: success. monstergate.online `version.json`: `{"build":"1831cf8"}`.
+- World 1 stays on `bc6cbeaf7d79`: nothing under `server/`, `src/data` or `supabase/` changed. The server reads `attackCombos.js` through `combatMath.js`, so its attack timings, damage, reach and lunges were compared for every weapon and combo step (1077 rows) against the live build: identical. No Render deploy, database or edge function change was needed.
+- What players see: planted feet hold and step one at a time, blows run from the hips to the wrist, eyes stay on the target, heavy finishers land on the ground in front, no whirls or giant leaps on ordinary cuts.
+- Not checked: fights on the live site by eye, phones, most skill casts by eye.
