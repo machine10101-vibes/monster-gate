@@ -6946,3 +6946,13 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Squash-merged as `6269989`. Pages run 51293983768 and World 1 production verification 51293983671 passed.
 - World 1 Render deploy `dep-dclp2gnlk1mc73bkmjt0` (manual) built main at `cde4165` (#807, merged right after, contains this change): live, `/healthz` build `cde41658255a`. `gh-pages` `version.json` is now `{"build":"75caaa6"}` (a later release note, also containing this change).
 - No database or edge function change. Not checked: monstergate.online itself, real devices.
+
+
+## 2026-12-23 — Release: skill casts move more like a person (#810)
+
+- Request: "Yes" (merge the skill casts and publish them to monstergate.online).
+- Main (#805, #807, #809) merged into the branch first; on that head `f2d5028a`: `npm test` in two halves 1365 + 1242 = 2607 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; build and server smoke ok; CI passed.
+- Squash-merged as `acffce39`. "Build and publish GitHub Pages" 51297224640 and "World 1 production verification" 51297224689: success. monstergate.online `version.json`: `{"build":"acffce3"}`.
+- World 1 stays on `cde41658255a` (`/healthz` ok): nothing under `server/`, `src/data` or `supabase/` changed since that build. No Render deploy, database or edge function change was needed.
+- What players see: casts start in the hips and meet at the blow, warrior skills redrawn, whirls stepped round, hops at human height, leaps land with their blow, heavy blows in front of the feet. Hurl Axe leaves the hand 0.12 s after the press.
+- Not checked: casts on the live site by eye, phones, two real players watching each other cast, and the seven skills that need a foe near in a live fight.
