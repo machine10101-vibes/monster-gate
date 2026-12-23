@@ -12,7 +12,7 @@
 
 ## Checks
 
-- `npm test` in four parts, 737 + 653 + 667 + 710 = 2767 pass, 0 fail; `npm run build` ok; `node server/scripts/smoke.mjs` ok; browser smoke of move, attack, evade, faint and return, village talk and a quest step ok. `npm run test:persistence` not run: nothing it covers changed.
+- On the final code (main at `73e09fe1`): `npm test` in four parts, 760 + 676 + 710 + 668 = 2814 pass, 0 fail; `npm run build` ok; `node server/scripts/smoke.mjs` ok; browser smoke of move, attack, evade, faint and return, village talk and a quest step ok. `npm run test:persistence` not run: nothing it covers changed.
 - All 52 lands of Noreldin, 923,000 samples where a hunter can wade: feet over 0.15 below the drawn bed in 0.3% (37% in Oakhollow's water with main merged in and nothing else done), against rock banks; on the beaches 1% off (30% in Oakhollow before).
 - Eight tiles round Casindora's rivers and lakes, feet against the mesh in the running game: within 0.15 but for 39 of 1,773 samples, 28 of them in the Coldbrook, up to 0.35 over its bed.
 - Nobody is stranded: every spot in the water that can be reached from Oakhollow has a way back, and so on the eight tiles of Casindora. One-way spots on dry land went from 165 cells to 31.
