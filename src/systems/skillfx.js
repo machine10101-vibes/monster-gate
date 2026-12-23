@@ -5,6 +5,8 @@ import { diceBox } from '../engine/diceBox.js';
 import { worldSeconds } from '../world/worldClock.js';
 import { LEGEND_SWORDS } from '../data/legendSwords.js';
 import { COCK_FEATHER, aimArrow, buildArrowMesh } from './arrowMesh.js';
+import { ghostLine, ghostRun, leaveGhost } from '../engine/afterimage.js';
+import { axeBolt, crescentBolt, fireBolt, hammerBolt, iceBolt, orbBolt, rockBolt, shieldBolt, tickBolts, turnBolt, zapBolt } from './boltArt.js';
 
 const TAU = Math.PI * 2;
 // Every effect here rolls dice every World 1 screen agrees on (src/engine/sparkDice.js), never its own Math.random:
@@ -206,7 +208,7 @@ function castMotion(v, p, skill, color, duration) {
   detail(v, rays, Math.max(.52, Math.min(.95, duration + .24)), t => {
     if (p.dead) { rays.visible = false; return; }
     rays.position.copy(p.pos);
-    mat.opacity = .86*(1-THREE.MathUtils.smoothstep(t,.56,1));
+    mat.opacity = (holy ? .6 : .86)*(1-THREE.MathUtils.smoothstep(t,.56,1));
     for (let i = 0; i < n; i++) {
       const k = (i*.618034)%1;
       const u = THREE.MathUtils.clamp((t-.24*k)/.76,0,1);
@@ -216,8 +218,8 @@ function castMotion(v, p, skill, color, duration) {
       const h = holy ? .02 + u*(1.8+k) : earth ? .04 + pulse*(.18+.28*k) : .16+u*1.56+.3*k;
       part.position.set(Math.sin(a)*r,h,Math.cos(a)*r);
       part.rotation.set(0,a,holy ? 0 : earth ? u*3 : wind ? 1.3 : .7,'YXZ');
-      const w = (holy ? .032 : .017)*pulse;
-      part.scale.set(w, pulse*(holy ? .31+.69*k : wind ? .22 : .09+.08*k), w);
+      const w = (holy ? .02 : .017)*pulse;
+      part.scale.set(w, pulse*(holy ? .12+.26*k : wind ? .22 : .09+.08*k), w);
       part.updateMatrix();
       rays.setMatrixAt(i,part.matrix);
     }
@@ -329,10 +331,10 @@ const STYLES = {
   // The Blackrock Arbalest's quarrel: a streak of iron with a forge-hot head.
   ironbolt: { core: 0xffe8b0, c1: 0xff7a1a, size: 1.2, trail: [0x86888e, 0.42, 0.22], sparks: [0xffe8b0, 0xff7a1a, 0xffffff], rate: 40, coreSize: 0.16 },
   // A One-Eyed Hurler's boulder and the Stone-Seer's seeing-stone; an Ember Caster's fire and the Flamecaller's.
-  hurledrock: { core: 0x7c6e62, c1: 0x5e5248, size: 2.3, trail: [0xc8b08a, 0.34, 0.3], sparks: [0xc8b08a, 0x8c7e70, 0x5e5248], rate: 30, smoke: true, smokeCol: 0x6a5c4c, coreSize: 0.5 },
-  seeingstone: { core: 0x8c7e70, c1: 0xffc83a, size: 2.8, trail: [0xffc83a, 0.5, 0.3], sparks: [0xfff2b0, 0xffc83a, 0x8c7e70], rate: 46, smoke: true, smokeCol: 0x6a5c4c, light: 0xffc83a, coreSize: 0.6 },
-  emberbolt: { core: 0xfff4c8, c1: 0xff6a12, size: 2.3, trail: [0xff6a12, 0.5, 0.3], sparks: [0xffd66a, 0xff6a12, 0xc42a06], rate: 56, smoke: true, smokeCol: 0x1c1618, light: 0xff6a12, coreSize: 0.32 },
-  sunbolt: { core: 0xffffff, c1: 0xffd66a, size: 3.0, trail: [0xff8a1e, 0.62, 0.34], sparks: [0xfff4c8, 0xffd66a, 0xff6a12], rate: 70, smoke: true, smokeCol: 0x1c1618, light: 0xffb040, coreSize: 0.44 },
+  hurledrock: { core: 0x7c6e62, c1: 0x5e5248, size: 2.3, trail: [0xc8b08a, 0.34, 0.3], sparks: [0xc8b08a, 0x8c7e70, 0x5e5248], rate: 30, smoke: true, smokeCol: 0x6a5c4c, coreSize: 0.5, rock: 0x7c6e62 },
+  seeingstone: { core: 0x8c7e70, c1: 0xffc83a, size: 2.8, trail: [0xffc83a, 0.5, 0.3], sparks: [0xfff2b0, 0xffc83a, 0x8c7e70], rate: 46, smoke: true, smokeCol: 0x6a5c4c, light: 0xffc83a, coreSize: 0.6, rock: 0x8c7e70 },
+  emberbolt: { core: 0xfff4c8, c1: 0xff6a12, size: 2.3, trail: [0xff6a12, 0.5, 0.3], sparks: [0xffd66a, 0xff6a12, 0xc42a06], rate: 56, smoke: true, smokeCol: 0x1c1618, light: 0xff6a12, coreSize: 0.32, burns: true },
+  sunbolt: { core: 0xffffff, c1: 0xffd66a, size: 3.0, trail: [0xff8a1e, 0.62, 0.34], sparks: [0xfff4c8, 0xffd66a, 0xff6a12], rate: 70, smoke: true, smokeCol: 0x1c1618, light: 0xffb040, coreSize: 0.44, burns: true },
   hexbolt: { core: 0xf0e4ff, c1: 0xb06aff, size: 2.2, trail: [0x7e34cc, 0.5, 0.34], sparks: [0xe2c4ff, 0xb06aff, 0x6a2ad8], rate: 56, smoke: true, smokeCol: 0x1a0e2a, light: 0xb06aff, coreSize: 0.3 },
   // Velthra's staff and wand: a lobbed bead of glowing amber sap trailing pollen.
   sapbolt: { core: 0xfff6c8, c1: 0xffa21e, size: 2.5, trail: [0xffc23a, 0.6, 0.32], sparks: SAP, rate: 64, light: 0xffb02a, coreSize: 0.38 },
@@ -341,10 +343,11 @@ const STYLES = {
   // A Bogling's spit: a gob of black bog mud with a toxic green froth.
   mudspit: { core: 0x8ed636, c1: 0x3a3020, size: 2.0, trail: [0x4a4028, 0.42, 0.3], sparks: MUD, rate: 36, smoke: true, smokeCol: 0x2a2418, coreSize: 0.3 },
   // Grimthresh's staff and wand: a lobbed wisp of burning wicker trailing chaff and smoke.
-  wickerbolt: { core: 0xfff2c0, c1: 0xff6a1a, size: 2.6, trail: [0xff8a1e, 0.6, 0.3], sparks: CHAFF, rate: 66, smoke: true, smokeCol: 0x3a2c22, light: 0xff6a1a, coreSize: 0.4 },
+  wickerbolt: { core: 0xfff2c0, c1: 0xff6a1a, size: 2.6, trail: [0xff8a1e, 0.6, 0.3], sparks: CHAFF, rate: 66, smoke: true, smokeCol: 0x3a2c22, light: 0xff6a1a, coreSize: 0.4, burns: true },
   orb: { core: 0xf3d6ff, c1: 0xb04dff, size: 2.1, trail: [0xb04dff, 0.36, 0.3], sparks: VOID, rate: 45, coreSize: 0.28 },
   gloom: { core: 0xf0c8ff, c1: 0x7a34e0, size: 2.7, trail: [0x6a2cc8, 0.5, 0.45], sparks: VOID, rate: 55, smoke: true, smokeCol: 0x2a1c44, coreSize: 0.32, homing: true },
   crescent: { core: 0xe9e4ff, c1: 0xb25cff, size: 2.2, trail: [0xb25cff, 0.6, 0.3], sparks: VOID, rate: 50, coreSize: 0 },
+  hurlaxe: { core: 0xfff0c8, c1: 0xffa04a, size: 1.5, trail: [0xffb65e, 0.6, 0.34], sparks: [0xffffff, 0xffd27a, 0xff8a2a], rate: 46, light: 0xffa04a, coreSize: 0, axe: true },
   poisonvolley: { c1: 0x6dce4a, size: 1.0, trail: [0x7fe05a, 0.14, 0.3], sparks: TOXIN, rate: 22, arrow: { tip: 0x7fe05a, fletch: 0x4aa83a } },
   plaguearrow: { c1: 0x8a4ad0, size: 1.7, trail: [0x7a3ac8, 0.28, 0.5], sparks: [0xd7ffb0, 0x9a5ae0, 0x6dce4a], rate: 48, smoke: true, smokeCol: 0x2c4a2a, arrow: { tip: 0xb8ff7a, fletch: 0x8a4ad0, thick: 1.5 } },
   hunterbolt: { c1: 0x9cfc8a, size: 1, trail: [0x9cfc8a, 0.14, 0.24], rate: 0, arrow: { tip: 0xdfe6ee, fletch: 0x56bd68 } },
@@ -372,69 +375,35 @@ export function buildProjectileMesh(o) {
   const kind = o.kind;
   if (st.arrow) return buildArrowMesh(st.arrow);
   if (kind === 'stone') {
-    g.add(new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.22), new THREE.MeshBasicMaterial({ color: 0xa9a9b2 })));
+    rockBolt(g, 0.24, 0xa9a9b2);
     return g;
   }
   if (st.shield || kind === 'holyshield') {
-    const face = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.72, 0.08), new THREE.MeshBasicMaterial({ color: 0xfff6d0 }));
-    const rim = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.84, 0.04), new THREE.MeshBasicMaterial({ color: 0xffe08a }));
-    rim.position.z = -0.02;
-    const boss = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.12), new THREE.MeshBasicMaterial({ color: 0xfffef6 }));
-    boss.position.z = 0.06;
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.46, 0.06), new THREE.MeshBasicMaterial({ color: 0xfffef6 }));
-    const bar2 = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.08, 0.06), new THREE.MeshBasicMaterial({ color: 0xfffef6 }));
-    bar.position.z = 0.05;
-    bar2.position.z = 0.05;
-    g.add(rim, face, boss, bar, bar2);
+    shieldBolt(g);
     return g;
   }
   if (st.hammer) {
     // A war hammer of light, tumbling end over end (tickProjectile turns `tumble`).
     const tumble = new THREE.Group();
     tumble.name = 'tumble';
-    const k = st.hammer;
-    const haft = new THREE.Mesh(new THREE.BoxGeometry(0.07 * k, 0.62 * k, 0.07 * k), new THREE.MeshBasicMaterial({ color: 0xffe08a }));
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.2 * k, 0.24 * k, 0.5 * k), new THREE.MeshBasicMaterial({ color: 0xfffef6 }));
-    head.position.y = 0.36 * k;
-    const band = new THREE.Mesh(new THREE.BoxGeometry(0.24 * k, 0.1 * k, 0.3 * k), new THREE.MeshBasicMaterial({ color: st.c1 }));
-    band.position.y = 0.36 * k;
-    const pommel = new THREE.Mesh(new THREE.BoxGeometry(0.11 * k, 0.09 * k, 0.11 * k), new THREE.MeshBasicMaterial({ color: st.c1 }));
-    pommel.position.y = -0.33 * k;
-    tumble.add(haft, head, band, pommel);
+    hammerBolt(tumble, st.hammer, st.hammer > 1 ? 0xffb040 : 0xffe9a8);
     g.add(tumble);
     return g;
   }
+  if (st.axe) {
+    axeBolt(g);
+    return g;
+  }
   if (kind === 'crescent') {
-    const blade = new THREE.MeshBasicMaterial({ color: 0xf3eeff });
-    const edge = new THREE.MeshBasicMaterial({ color: 0xb25cff });
-    for (let i = 0; i < 9; i++) {
-      const a = -1.2 + i * 0.3;
-      const w = 0.3 - Math.abs(i - 4) * 0.045;
-      const seg = new THREE.Mesh(new THREE.BoxGeometry(w, 0.07, 0.16), blade);
-      seg.position.set(Math.sin(a) * 0.55, 0, Math.cos(a) * 0.55 - 0.4);
-      seg.rotation.y = a;
-      const rim = new THREE.Mesh(new THREE.BoxGeometry(w * 0.8, 0.05, 0.1), edge);
-      rim.position.set(Math.sin(a) * 0.66, 0, Math.cos(a) * 0.66 - 0.4);
-      rim.rotation.y = a;
-      g.add(seg, rim);
-    }
+    crescentBolt(g);
     return g;
   }
   const s = st.coreSize || 0.28;
-  const core = new THREE.Mesh(new THREE.BoxGeometry(s, s, s), new THREE.MeshBasicMaterial({ color: st.core }));
-  const inner = new THREE.Mesh(new THREE.BoxGeometry(s * 0.8, s * 0.8, s * 0.8), new THREE.MeshBasicMaterial({ color: st.c1 }));
-  inner.rotation.set(0.78, 0.78, 0);
-  inner.scale.setScalar(1.35);
-  g.add(inner, core);
-  if (st.shard) {
-    for (let i = 0; i < 4; i++) {
-      const sh = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.3), new THREE.MeshBasicMaterial({ color: 0xd7f4ff }));
-      const a = (i / 4) * TAU;
-      sh.position.set(Math.cos(a) * 0.2, Math.sin(a) * 0.2, 0);
-      sh.rotation.z = a;
-      g.add(sh);
-    }
-  }
+  if (st.rock) rockBolt(g, s, st.rock, st.c1 === 0xffc83a ? st.c1 : null);
+  else if (st.shard || st.sparks === ICE) iceBolt(g, s, st.c1);
+  else if (st.zap) zapBolt(g, s, st.core, st.c1);
+  else if (st.sparks === FIRE || st.burns) fireBolt(g, s, st.core, st.c1);
+  else orbBolt(g, s, st.core, st.c1, st.sparks === ARCANE || st.sparks === HOLY ? 2 : 1);
   return g;
 }
 
@@ -459,11 +428,16 @@ export function tickProjectile(game, p, dt) {
     const tumble = p.mesh.getObjectByName('tumble');
     if (tumble) tumble.rotation.x = p.age * 16;
   }
+  if (!st.arrow && p.mesh.children) {
+    tickBolts(worldSeconds());
+    turnBolt(p.mesh, p.age);
+  }
   if (p.trail) p.trail.add(m.x, m.y, m.z);
   if (st.size) {
     const pulse = 1 + Math.sin(p.age * 30) * 0.08;
-    vfx.glowNow(m.x, m.y, m.z, st.c1, st.size * pulse, 0.85);
-    if (st.coreSize || st.arrow) vfx.glowNow(m.x, m.y, m.z, 0xffffff, st.size * 0.38 * pulse, 0.7);
+    // The light it sheds round itself: soft enough that its own shape shows through.
+    vfx.glowNow(m.x, m.y, m.z, st.c1, st.size * pulse, st.arrow ? 0.7 : 0.42);
+    if (st.arrow) vfx.glowNow(m.x, m.y, m.z, 0xffffff, st.size * 0.34 * pulse, 0.6);
   }
   // Its sparks, smoke and crackle leave on World 1's clock with the clock's dice, the same on every screen.
   const ev = (p.fxEv = p.fxEv || {});
@@ -771,7 +745,6 @@ function voidBurstAt(game, x, y, z, s, color) {
   v.ring(x, y, z, { axis: 'cam', color, r0: 1.4 * s, r1: 0.1, life: 0.2, thick: 0.25, ease: 'lin' });
   v.ring(x, y, z, { axis: 'cam', color: 0xe8c8ff, r0: 0.1, r1: 1.5 * s, life: 0.3, thick: 0.14, delay: 0.1 });
   v.sparks(x, y, z, VOID, 12 * s, 4.5, 0.07, 0.6, 3);
-  for (let i = 0; i < 4; i++) game.fx.emit(x, y, z, R(-1.2, 1.2), R(0.5, 2), R(-1.2, 1.2), 0x2a1c44, R(0.14, 0.24), R(0.5, 0.8), -1);
   v.plume(x, y, z, { color: VOID_SMOKE, count: Math.round(3 + 2 * s), spread: 0.2 * s, out: 0.9 * s, up: 0.4, size: 0.35 * s + 0.1, grow: 2.8, life: 1.3, alpha: 0.5, lift: 0.4, drag: 1.8, curl: 0.5 });
   v.flash(x, y, z, 0x8a3ae0, 2, 0.2);
 }
@@ -995,8 +968,23 @@ function swingAt(game, p, it, combo, reach, shape) {
   const radius = Math.max(1.3, reach * 0.88);
   const thick = reach * (big ? 0.32 : 0.22);
   if (shape?.thrust) {
-    // A thrust reads as a narrow, long streak down the weapon line.
-    v.slashArc(x, p.pos.y + 1.1, z, yaw, { radius: radius * 1.08, thick: thick * (heavy ? 1.5 : 1.15), sweep: heavy ? 0.5 : 0.36, color: spec.c, hot: heavy ? 0xffd27a : spec.h, tilt: 0, life: heavy ? 0.24 : 0.16, sweepT: 0.06, tail: 0.95 });
+    // A thrust reads as a narrow, long streak down the weapon line, the air parting in rings off its point.
+    const ty = p.pos.y + 1.1;
+    const line = (k0, k1) => [{ x: x + f.x * radius * k1, y: ty, z: z + f.z * radius * k1 }, { x: x + f.x * radius * k0, y: ty, z: z + f.z * radius * k0 }];
+    v.streak?.(...line(0.35, 1.25), { color: spec.c, width: heavy ? 0.3 : 0.2, life: heavy ? 0.28 : 0.22 });
+    v.streak?.(...line(0.4, 1.36), { color: 0xffffff, width: 0.07, life: heavy ? 0.24 : 0.18 });
+    // The air is drawn in along the shaft and meets at the point.
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * TAU + combo * 0.5;
+      const w = heavy ? 0.5 : 0.36;
+      const out = Math.cos(a) * w;
+      const from = radius * (0.3 + (i % 3) * 0.12);
+      v.streak?.({ x: x + f.x * radius * 1.22, y: ty, z: z + f.z * radius * 1.22 }, { x: x + f.x * from - f.z * out, y: ty + Math.sin(a) * w, z: z + f.z * from + f.x * out }, { color: i % 2 ? spec.c : spec.h, width: 0.06, life: heavy ? 0.26 : 0.2 });
+    }
+    for (let i = 0; i < (heavy ? 3 : 2); i++) {
+      const d = radius * (1.05 - i * 0.24);
+      v.ring(x + f.x * d, ty, z + f.z * d, { axis: f, color: i ? spec.c : spec.h, r0: 0.06, r1: (heavy ? 0.62 : 0.4) + i * 0.12, life: 0.18 + i * 0.03, thick: 0.12, delay: i * 0.02, gain: 0.8 });
+    }
     if (heavy) {
       const gx = x + f.x * reach * 0.95;
       const gz = z + f.z * reach * 0.95;
@@ -1005,15 +993,15 @@ function swingAt(game, p, it, combo, reach, shape) {
     }
   } else if (shape?.spin) {
     // A full reaping circle around the hunter.
-    v.slashArc(x, p.pos.y + 1.0, z, yaw, { radius: radius * 1.02, thick: thick * 1.1, sweep: Math.PI * 2 - 0.2, color: spec.c, hot: 0xffd27a, tilt: 0, flip: -1, life: 0.36, sweepT: 0.22, tail: 0.9 });
+    v.slashArc(x, p.pos.y + 1.0, z, yaw, { radius: radius * 1.02, thick: thick * 1.1, sweep: Math.PI * 2 - 0.2, color: spec.c, hot: 0xffd27a, tilt: 0, flip: -1, life: 0.36, sweepT: 0.2, tail: 0.9, from: 0.15 });
     v.ring(x, game.world.heightAt(x, z) + 0.1, z, { color: spec.c, r0: 0.4, r1: radius * 1.1, life: 0.34, thick: 0.12, fill: 0.15 });
   } else if (heavy) {
     const tilt = shape?.tilt ?? 1.2;
-    v.slashArc(x, p.pos.y + 1.15, z, yaw, { radius: radius * 1.05, thick: thick * 1.15, sweep: 2.5, color: 0xffd27a, hot: spec.c, tilt, life: 0.32, sweepT: 0.17, grow: 0.15, tail: 0.85 });
+    v.slashArc(x, p.pos.y + 1.15, z, yaw, { radius: radius * 1.05, thick: thick * 1.15, sweep: 2.5, color: 0xffd27a, hot: spec.c, tilt, life: 0.32, sweepT: 0.12, grow: 0.15, tail: 0.85, from: 0.42 });
     if (shape?.cross) {
-      v.slashArc(x, p.pos.y + 1.15, z, yaw, { radius: radius * 1.0, thick: thick, sweep: 2.3, color: spec.c, hot: 0xffd27a, tilt: -tilt, flip: -1, life: 0.3, sweepT: 0.17, delay: 0 });
+      v.slashArc(x, p.pos.y + 1.15, z, yaw, { radius: radius * 1.0, thick: thick, sweep: 2.3, color: spec.c, hot: 0xffd27a, tilt: -tilt, flip: -1, life: 0.3, sweepT: 0.12, from: 0.42 });
     } else {
-      v.slashArc(x, p.pos.y + 1.0, z, yaw, { radius: radius * 0.9, thick: thick * 0.6, sweep: 2.2, color: spec.c, hot: spec.c, tilt: tilt * 0.92, life: 0.26, sweepT: 0.14, delay: 0 });
+      v.slashArc(x, p.pos.y + 1.0, z, yaw, { radius: radius * 0.9, thick: thick * 0.6, sweep: 2.2, color: spec.c, hot: spec.c, tilt: tilt * 0.92, life: 0.26, sweepT: 0.12, from: 0.42, gain: 0.7 });
     }
     const gx = x + f.x * reach * 0.85;
     const gz = z + f.z * reach * 0.85;
@@ -1024,9 +1012,9 @@ function swingAt(game, p, it, combo, reach, shape) {
     const dir = shape?.flip ?? (combo === 1 ? -1 : 1);
     const tilt = shape?.tilt ?? dir * 0.38;
     const sweep = shape?.sweep ?? 2.1 + (it.arc || 2) * 0.2;
-    v.slashArc(x, p.pos.y + 1.0, z, yaw, { radius, thick, sweep, color: spec.c, hot: spec.c, tilt, flip: dir, life: 0.2, sweepT: 0.11, gain: 0.7 });
+    v.slashArc(x, p.pos.y + 1.0, z, yaw, { radius, thick, sweep, color: spec.c, hot: spec.c, tilt, flip: dir, life: 0.24, sweepT: 0.09, from: 0.42, gain: 0.75 });
     if (it.style === 'dual' && !shape) {
-      v.slashArc(x, p.pos.y + 1.1, z, yaw, { radius: radius * 0.9, thick: thick * 0.8, sweep: 2.0, color: spec.c, hot: spec.h, tilt: -dir * 0.5, flip: -dir, life: 0.2, sweepT: 0.11, delay: 0 });
+      v.slashArc(x, p.pos.y + 1.1, z, yaw, { radius: radius * 0.9, thick: thick * 0.8, sweep: 2.0, color: spec.c, hot: spec.h, tilt: -dir * 0.5, flip: -dir, life: 0.24, sweepT: 0.09, from: 0.42, gain: 0.75 });
     }
   }
   const h = handPos(p);
@@ -1065,8 +1053,8 @@ function legendSwing(game, p, o) {
     const tilt = shape?.spin ? 0 : shape?.tilt ?? dir * 0.38;
     const sweep = shape?.spin ? Math.PI * 2 - 0.2 : heavy ? 2.6 : (shape?.sweep ?? 2.3);
     // Afterimage: a wider, softer crescent a beat behind the blade.
-    v.slashArc(x, y + 0.05, z, yaw, { radius: radius * 1.22, thick: thick * 0.55, sweep, color: au.c, hot: au.hot, tilt, flip: dir, life: heavy ? 0.36 : 0.24, sweepT: heavy ? 0.2 : 0.13, delay: 0.035, gain: heavy ? 0.85 : 0.55, tail: 0.9 });
-    if (heavy) v.slashArc(x, y + 0.1, z, yaw, { radius: radius * 1.42, thick: thick * 0.32, sweep, color: au.hot, hot: 0xffffff, tilt, flip: dir, life: 0.4, sweepT: 0.22, delay: 0.07, gain: 0.5, tail: 0.95 });
+    v.slashArc(x, y + 0.05, z, yaw, { radius: radius * 1.22, thick: thick * 0.55, sweep, color: au.c, hot: au.hot, tilt, flip: dir, life: heavy ? 0.36 : 0.24, sweepT: heavy ? 0.14 : 0.1, from: 0.3, delay: 0.035, gain: heavy ? 0.7 : 0.4, tail: 0.9 });
+    if (heavy) v.slashArc(x, y + 0.1, z, yaw, { radius: radius * 1.42, thick: thick * 0.32, sweep, color: au.hot, hot: 0xffffff, tilt, flip: dir, life: 0.4, sweepT: 0.16, from: 0.25, delay: 0.07, gain: 0.4, tail: 0.95 });
   }
   // Sparks flung off the cutting edge, fanned across the arc.
   const n = v.n(heavy ? 14 : 6);
@@ -1086,11 +1074,12 @@ function legendSwing(game, p, o) {
     const d = reach * (0.55 + i * 0.5);
     v.slashArc(x + f.x * d, y, z + f.z * d, yaw, { radius: radius * (0.7 - i * 0.08), thick: thick * (0.9 - i * 0.18), sweep: 1.7 - i * 0.2, color: au.c, hot: au.hot, tilt: shape?.tilt ?? 1.2, life: 0.22, sweepT: 0.08, delay: 0.05 + i * 0.045, gain: 0.8 - i * 0.15, tail: 0.9 });
   }
-  v.prism(gx, gy, gz, { w: 0.5, h: 3.4, segs: 5, color: au.c, core: au.hot, rise: 0.05, hold: 0.07, fall: 0.3, taper: 0.25, alpha: 0.6 });
+  v.prism(gx, gy, gz, { w: 0.42, h: 3.2, segs: 5, color: au.c, core: au.hot, rise: 0.05, hold: 0.06, fall: 0.26, taper: 0.25, alpha: 0.55 });
   v.ring(gx, gy + 0.12, gz, { color: au.hot, r0: 0.3, r1: 2.6, life: 0.42, thick: 0.1, delay: 0.06 });
   v.flash(gx, gy + 1, gz, au.c, 3.2, 0.2);
   if (step?.leap) {
-    // Landing out of a leap: the ground answers.
+    // Landing out of a leap: the ground answers, and the way down still hangs in the air behind.
+    leaveGhost(v, p, { color: au.c, hot: au.hot, life: 0.3, gain: 0.6 });
     const big = Math.min(1.6, 0.8 + step.leap[0]);
     v.ring(x, p.pos.y + 0.1, z, { color: au.c, r0: 0.4, r1: 3.2 * big, life: 0.5, thick: 0.2, fill: 0.12 });
     v.ring(x, p.pos.y + 0.14, z, { color: 0xffffff, r0: 0.2, r1: 2.0 * big, life: 0.3, thick: 0.12 });
@@ -1249,6 +1238,14 @@ const FLOURISH = {
   bladeflurry: [0xe8ecff, 'B'], vanish: [0x6a5a9c, 'B'], deathmark: [0xe2495f, 'R'], thousandcuts: [0xffd866, 'B'], shadowdance: [0x8a7bd8, 'B'],
 };
 
+/** The colour a skill's cast glows in, or null for anything that is not one. */
+export function skillColor(id) {
+  const skill = SKILLS[id];
+  const spec = FLOURISH[id] || FLOURISH[skill?.look?.[0]];
+  if (spec) return spec[0];
+  return skill?.color ? new THREE.Color(skill.color).getHex() : null;
+}
+
 /** World position of a hand: the right grip, or the left wrist. */
 function handWorld(p, side) {
   const m = p.model;
@@ -1268,8 +1265,7 @@ function launch(game, p, color, kind) {
   const f = p.facing;
   const h = shotPoint(p) ? bowPos(p) : focusPos(p);
   const gy = p.pos.y + 0.08;
-  v.ring(p.pos.x, gy, p.pos.z, { color, r0: 0.3, r1: 1.7, life: 0.45, thick: 0.08, fill: 0.18 });
-  v.ring(p.pos.x, gy + 0.02, p.pos.z, { color: 0xffffff, r0: 0.2, r1: 1.1, life: 0.3, thick: 0.12, delay: 0.05 });
+  v.ring(p.pos.x, gy, p.pos.z, { color, r0: 0.3, r1: 1.9, life: 0.36, thick: 0.1, fill: 0.1 });
   for (let i = 0; i < 3; i++) {
     const d = 0.5 + i * 0.45;
     v.ring(h.x + f.x * d, h.y, h.z + f.z * d, { axis: f, color: i ? color : 0xffffff, r0: 0.1, r1: 0.55 + i * 0.25, life: 0.2 + i * 0.05, thick: 0.16, delay: i * 0.035 });
@@ -1286,7 +1282,7 @@ function launch(game, p, color, kind) {
     v.prism(h.x, h.y - 0.3, h.z, { w: 0.22, h: 0.9, segs: 4, color: 0xff6a1a, core: 0xffd070, rise: 0.06, hold: 0.06, fall: 0.22, flicker: true });
     for (let i = 0; i < v.n(8); i++) v.spark(h.x + R(-0.2, 0.2), h.y, h.z + R(-0.2, 0.2), R(-0.6, 0.6), R(1.5, 3.2), R(-0.6, 0.6), i % 2 ? 0xffb040 : 0xff5a1a, 0.04, R(0.6, 1.1), -1.5, 0.6);
   } else if (kind === 'ice') {
-    for (let i = 0; i < v.n(6); i++) game.fx.emit(h.x + f.x * R(0.2, 1.2), h.y + R(-0.2, 0.2), h.z + f.z * R(0.2, 1.2), R(-0.4, 0.4), R(0.2, 0.7), R(-0.4, 0.4), 0xdff6ff, R(0.12, 0.22), R(0.5, 0.9), -0.4);
+    for (let i = 0; i < v.n(5); i++) v.puff?.(h.x + f.x * R(0.2, 1.2), h.y + R(-0.2, 0.2), h.z + f.z * R(0.2, 1.2), f.x * R(0.4, 1.4), R(0, 0.3), f.z * R(0.4, 1.4), 0xe4f6ff, R(0.25, 0.45), R(0.6, 1), { grow: 2.4, alpha: 0.3, lift: -0.15, curl: 0.3 });
   } else if (kind === 'zap') {
     for (let i = 0; i < 2; i++) {
       const a = R(-0.9, 0.9);
@@ -1321,23 +1317,25 @@ function legendCast(game, p, id, color, dur) {
   const R0 = great ? 2.3 : 1.55;
   const hold = Math.max(0.42, dur + 0.15);
   const at = (dy) => () => ({ x: p.pos.x, y: p.pos.y + 0.07 + dy, z: p.pos.z });
-  // The circle: a held outer line, a counter-turning inner line, and power drawn in to the body.
-  v.ring(x, gy, z, { color: au.c, r0: R0 * 0.96, r1: R0, life: hold, thick: 0.05, fill: 0.1, follow: at(0), spin: 1.4, fadePow: 2.2 });
-  v.ring(x, gy + 0.01, z, { color, r0: R0 * 0.7, r1: R0 * 0.74, life: hold, thick: 0.07, follow: at(0.01), spin: -2.2, fadePow: 2.2 });
-  v.ring(x, gy + 0.02, z, { color: au.hot, r0: R0 * 1.25, r1: 0.25, life: Math.min(0.34, hold * 0.7), thick: 0.12, ease: 'in', follow: at(0.02) });
-  v.ring(x, gy + 0.03, z, { color: 0xffffff, r0: 0.25, r1: R0 * 1.5, life: 0.34, thick: 0.1, delay: Math.min(0.3, hold * 0.6) });
+  // The class's own mark is drawn out over the ground in the skill's colour, power is drawn in along it to the body,
+  // and it breaks outward as the skill goes off.
+  const kind = CLASS_AURA[game.progress?.classId] ? game.progress.classId : 'warrior';
+  v.sigil?.(x, gy, z, { kind, color, hot: au.hot, r: R0, life: hold + 0.3, follow: at(0), spin: great ? 2.2 : 1.6, gain: great ? 1 : 0.9 });
+  v.ring(x, gy + 0.02, z, { color, r0: R0 * 1.15, r1: 0.25, life: Math.min(0.34, hold * 0.7), thick: 0.08, ease: 'in', follow: at(0.02), gain: 0.4 });
+  v.ring(x, gy + 0.03, z, { color, r0: 0.25, r1: R0 * 1.5, life: 0.34, thick: 0.1, delay: Math.min(0.3, hold * 0.6), gain: 0.8 });
   v.flash(x, p.pos.y + 1.1, z, color, great ? 4 : 2.4, 0.22);
-  // Rune marks standing on the circle.
-  const marks = v.n(great ? 8 : 5);
-  const a0 = R(0, TAU);
-  for (let i = 0; i < marks; i++) {
-    const a = a0 + (i / marks) * TAU;
-    const mx = x + Math.cos(a) * R0;
-    const mz = z + Math.sin(a) * R0;
-    v.prism(mx, gy, mz, { w: great ? 0.2 : 0.13, h: great ? 2.6 : 0.9, segs: great ? 5 : 3, color: i % 2 ? color : au.c, core: au.hot, rise: 0.08 + i * 0.012, hold: hold * 0.55, fall: 0.28, taper: 0.2, alpha: great ? 0.55 : 0.5 });
-  }
   if (great) {
-    v.prism(x, gy, z, { w: 1.1, h: 5.5, segs: 6, color: au.c, core: 0xffffff, rise: 0.1, hold: 0.12, fall: 0.4, taper: 0.15, alpha: 0.32 });
+    // A great skill draws a second, wider mark turning the other way, and shafts of light stand on its rim.
+    v.sigil?.(x, gy, z, { kind, color: au.c, hot: au.hot, r: R0 * 1.5, life: hold + 0.45, follow: at(0), spin: -1.1, gain: 0.45, delay: 0.08, draw: 0.34 });
+    const marks = v.n(6);
+    const a0 = R(0, TAU);
+    // A rogue's are shafts of shadow, low and violet, with none in the middle to give them away.
+    const dark = kind === 'rogue';
+    for (let i = 0; i < marks; i++) {
+      const a = a0 + (i / marks) * TAU;
+      v.prism(x + Math.cos(a) * R0, gy, z + Math.sin(a) * R0, { w: dark ? 0.3 : 0.2, h: dark ? 1.7 : 2.4, segs: 5, color: dark ? 0x5a2cc8 : i % 2 ? color : au.c, core: dark ? 0xa88aff : au.hot, rise: 0.08 + i * 0.02, hold: hold * 0.4, fall: 0.34, taper: 0.3, alpha: dark ? 0.34 : 0.42, kind: 'light' });
+    }
+    if (!dark) v.prism(x, gy, z, { w: 0.9, h: 5, segs: 6, color, core: au.hot, rise: 0.1, hold: 0.12, fall: 0.4, taper: 0.3, alpha: 0.26, kind: 'light' });
     game.shake?.(0.22);
   }
   // Motes climb off the circle for as long as the cast lasts.
@@ -1376,7 +1374,14 @@ export const SKILLFX = {
       const h = at(side);
       v.glow(h.x, h.y, h.z, 0xffffff, 0.9, 0.12, { grow: 0.6 });
       v.glow(h.x, h.y, h.z, color, 1.8, 0.28, { grow: 0.7 });
-      v.ring(h.x, h.y, h.z, { axis: 'cam', color, r0: 0.05, r1: 0.7, life: 0.22, thick: 0.18 });
+      // Light is thrown off the hand in short needles, all ways, rather than a plain hoop.
+      for (let i = 0; i < v.n(7); i++) {
+        const a = R(0, TAU);
+        const up = R(-0.5, 0.9);
+        const l = R(0.35, 0.75);
+        const at0 = (d) => ({ x: h.x + Math.cos(a) * d, y: h.y + up * d, z: h.z + Math.sin(a) * d });
+        v.streak?.(at0(0.12), at0(l), { color: i % 3 ? color : 0xffffff, width: 0.045, life: R(0.14, 0.24) });
+      }
       v.sparks(h.x, h.y, h.z, [0xffffff, color], 8, 3, 0.05, 0.35, 2);
       return { side, tr: v.trail(color, { width: 0.3, life: 0.3, pts: 22, white: 0.45 }) };
     });
@@ -1480,6 +1485,7 @@ export const SKILLFX = {
     game.fx.dust(p.pos.x, p.pos.y, p.pos.z, 8, radius * 1.3, 0xd9c9a0);
     // The spin drags the dust round with it and flings it out low.
     v.plume(p.pos.x, p.pos.y + 0.1, p.pos.z, { color: DUST, count: 9, ring: true, spread: radius * 0.6, out: radius * 1.4, up: 0.35, size: 0.45, grow: 2.6, life: 1.2, alpha: 0.4, lift: 0.1, drag: 2.2, curl: 0.9 });
+    ghostRun(v, p, { every: 0.1, time: 0.4, count: 3, color, hot, life: 0.2, gain: 0.3 });
     void t0;
   },
 
@@ -1530,6 +1536,7 @@ export const SKILLFX = {
     game.fx.dust(p.pos.x, p.pos.y, p.pos.z, 8, 1.8);
     v.plume(p.pos.x, p.pos.y + 0.1, p.pos.z, { color: DUST, count: 7, ring: true, spread: 0.4, out: 1.8, up: 0.4, size: 0.45, grow: 2.6, life: 1.2, alpha: 0.42, lift: 0.1, drag: 2.4 });
     v.sparks(p.pos.x, p.pos.y + 0.3, p.pos.z, [0xffd27a, 0xffffff], 8, 3, 0.07, 0.4, 5);
+    ghostRun(v, p, { gap: 1.1, time: 0.5, count: 4, color: 0xffa840, hot: 0xfff0c0, life: 0.3, gain: 0.6 });
     const tr = v.trail(0xffe0a0, { width: 0.55, life: 0.4, pts: 24, white: 0.4 });
     v.add({
       update: (dt, self) => {
@@ -1775,6 +1782,7 @@ export const SKILLFX = {
     // The spring kicks the dust forward off the ground the ranger left.
     v.plume(x, y + 0.1, z, { color: DUST, count: 5, spread: 0.3, out: 0.5, up: 0.4, size: 0.4, grow: 2.6, life: 1.2, alpha: 0.4, lift: 0.08, drag: 2.2, dir: { x: f.x * 2.4, z: f.z * 2.4 } });
     v.glow(x, y + 0.5, z, 0xbfeaff, 2.4, 0.3, { grow: 0.6 });
+    ghostRun(v, p, { gap: 1.1, time: 0.5, count: 4, color: 0x7fd8c0, hot: 0xf0fff4, life: 0.32, gain: 0.6 });
   },
 
   /** Threads of venom are pulled out of each poisoned foe toward the ranger's closing hand, and the foe bursts. */
@@ -2028,6 +2036,8 @@ export const SKILLFX = {
       v.glow(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k + 1, z0 + (z1 - z0) * k, 0x8fc8ff, 1.3, 0.22 + k * 0.2, { grow: 0.3, gain: 0.6 });
     }
     v.flash(x1, y1 + 1, z1, 0x9fd8ff, 3, 0.25);
+    // The mage's own likeness is left where they stood, and thinner along the way they went.
+    ghostLine(v, p, { x: x0, y: y0, z: z0 }, { x: x1, y: y1, z: z1 }, { count: 3, color: 0x5ab4ff, hot: 0xffffff, life: 0.42, gain: 0.8 });
   },
 
   /** A line of power from the focus into the sky: the call that brings a meteor, a storm or a blizzard down. */
@@ -2535,6 +2545,9 @@ export const SKILLFX = {
     v.glow(p.pos.x, p.pos.y + 1.1, p.pos.z, 0xc9b8ff, 2.8, 0.3, { grow: 0.5 });
     v.sparks(p.pos.x, p.pos.y + 1, p.pos.z, SHADE, 12, 3, 0.06, 0.5, 0, 1);
     rogueAura(game, 'evasion');
+    // Three of them for a breath: which one is real?
+    const f = p.facing;
+    for (const side of [-1, 1]) leaveGhost(v, p, { color: 0x8a7bd8, hot: 0xf0ecff, life: 0.55, gain: 0.8, drift: { x: -f.z * side * 2.7, z: f.x * side * 2.7 } });
     void dur;
   },
 
@@ -2545,6 +2558,7 @@ export const SKILLFX = {
     shadowPuff(game, to.x, to.y, to.z, true);
     for (const dy of [0.5, 1.0, 1.5]) v.streak({ x: from.x, y: from.y + dy, z: from.z }, { x: to.x, y: to.y + dy, z: to.z }, { color: dy === 1.0 ? 0xc9b8ff : 0x4a2c6a, width: dy === 1.0 ? 0.12 : 0.07, life: 0.26 });
     v.flash(to.x, to.y + 1, to.z, 0x8a7bd8, 2.4, 0.22);
+    ghostLine(v, p, from, to, { count: 4, color: 0x6a4ac8, hot: 0xd8c8ff, life: 0.5, gain: 0.75 });
   },
 
   fanofknives(game, p, radius) {
@@ -2590,6 +2604,7 @@ export const SKILLFX = {
     v.ring(p.pos.x, p.pos.y + 0.12, p.pos.z, { color: 0xffd866, r0: 0.3, r1: 1.8, life: 0.3, thick: 0.09 });
     v.plume(p.pos.x - f.x * 0.4, p.pos.y + 0.1, p.pos.z - f.z * 0.4, { color: DUST, count: 5, spread: 0.3, out: 0.8, up: 0.3, size: 0.4, grow: 2.4, life: 1, alpha: 0.4, lift: 0.08, drag: 2.2, dir: { x: -f.x * 2, z: -f.z * 2 } });
     rogueAura(game, 'sprint');
+    ghostRun(v, p, { gap: 1.3, time: 1.1, count: 5, color: 0xe0a820, hot: 0xfff4c0, life: 0.34, gain: 0.55 });
     void dur;
   },
 
@@ -2634,6 +2649,7 @@ export const SKILLFX = {
     v.ring(p.pos.x, p.pos.y + 0.12, p.pos.z, { color: 0xe8ecff, r0: 0.3, r1: 2, life: 0.3, thick: 0.08 });
     v.sparks(p.pos.x, y, p.pos.z, STEEL, 14, 5, 0.06, 0.4, 4, 0.6);
     rogueAura(game, 'flurry');
+    ghostRun(v, p, { every: 0.09, time: 0.4, count: 3, color: 0x8a6bff, hot: 0xffffff, life: 0.22, gain: 0.35 });
     void dur;
   },
 
@@ -2651,8 +2667,9 @@ export const SKILLFX = {
   vanish(game, p) {
     const v = game.vfx;
     shadowPuff(game, p.pos.x, p.pos.y, p.pos.z, false, 1.5);
-    v.prism(p.pos.x, p.pos.y, p.pos.z, { w: 0.7, h: 2.6, segs: 5, color: 0x4a2c6a, core: 0xc9b8ff, rise: 0.04, hold: 0.05, fall: 0.3, taper: 0.3, alpha: 0.45 });
+    v.prism(p.pos.x, p.pos.y, p.pos.z, { w: 0.8, h: 2.4, segs: 5, color: 0x4a1c9a, core: 0x9a78ff, rise: 0.04, hold: 0.05, fall: 0.3, taper: 0.3, alpha: 0.45 });
     v.flash(p.pos.x, p.pos.y + 1, p.pos.z, 0x8a7bd8, 3, 0.2);
+    leaveGhost(v, p, { color: 0x4a2c8a, hot: 0xc9b8ff, life: 0.7, gain: 0.8, drift: { x: 0, y: 0.7, z: 0 } });
   },
 
   deathmark(game, p, mon, from, to) {
@@ -2668,6 +2685,7 @@ export const SKILLFX = {
     v.glow(mon.x, y, mon.z, 0xe2495f, 4.4, 0.4, { grow: 0.6 });
     v.sparks(mon.x, y, mon.z, BLOOD, 22, 6, 0.08, 0.6, 6);
     v.flash(mon.x, y, mon.z, 0xe2495f, 5, 0.3);
+    ghostLine(v, p, from, to, { count: 4, color: 0xc02a48, hot: 0xffc8d0, life: 0.5, gain: 0.75 });
   },
 
   thousandcuts(game, p, radius, dur) {
@@ -2677,7 +2695,7 @@ export const SKILLFX = {
     v.glow(p.pos.x, p.pos.y + 1, p.pos.z, 0xffd866, 4, 0.36, { grow: 0.6 });
     v.plume(p.pos.x, p.pos.y + 0.1, p.pos.z, { color: DUST, count: 8, ring: true, spread: radius * 0.5, out: radius, up: 0.3, size: 0.4, grow: 2.4, life: 1.1, alpha: 0.38, lift: 0.1, drag: 2.2, curl: 0.9 });
     rogueAura(game, 'blur');
-    void dur;
+    ghostRun(v, p, { every: 0.22, time: Math.min(2.5, dur || 1), count: 10, color: 0xe0a030, hot: 0xfff0c0, life: 0.3, gain: 0.45 });
   },
 
   /** One beat of A Thousand Cuts: three cuts thrown from nowhere around the blur. */
@@ -2697,10 +2715,14 @@ export const SKILLFX = {
   shadowdance(game, p, dur) {
     const v = game.vfx;
     shadowPuff(game, p.pos.x, p.pos.y, p.pos.z, true, 1.4);
-    v.prism(p.pos.x, p.pos.y, p.pos.z, { w: 1.0, h: 4.2, segs: 6, color: 0x4a2c6a, core: 0xc9b8ff, rise: 0.12, hold: 0.16, fall: 0.45, taper: 0.35, alpha: 0.4, flicker: true });
+    v.prism(p.pos.x, p.pos.y, p.pos.z, { w: 1.0, h: 3.4, segs: 6, color: 0x4a1c9a, core: 0x9a78ff, rise: 0.12, hold: 0.16, fall: 0.45, taper: 0.35, alpha: 0.4, flicker: true });
     for (let i = 0; i < 3; i++) v.ring(p.pos.x, p.pos.y + 0.12, p.pos.z, { color: i === 1 ? 0xc9b8ff : 0x8a7bd8, r0: 0.3, r1: 1.6 + i * 0.7, life: 0.45, thick: 0.09, delay: i * 0.09 });
     v.flash(p.pos.x, p.pos.y + 1, p.pos.z, 0x8a7bd8, 3.5, 0.3);
     rogueAura(game, 'dance');
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * TAU;
+      leaveGhost(v, p, { color: 0x6a3ac8, hot: 0xe0d0ff, life: 0.75, gain: 0.8, drift: { x: Math.sin(a) * 1.9, z: Math.cos(a) * 1.9 } });
+    }
     void dur;
   },
 };

@@ -12,6 +12,7 @@ import { PETS } from '../data/pets.js';
 import { SKILLFX, arrowMuzzle, weaponMuzzle, atRelease, fireExplosion, focusPos, lightningArc, spellMuzzle, summonMeteor } from './skillfx.js';
 import { skillPose } from '../entities/skillPoses.js';
 import { actorEvents, clockEvents } from '../engine/sparkDice.js';
+import { zoneGround } from '../engine/sigil.js';
 import { diceBox } from '../engine/diceBox.js';
 import { callElemental, clearElementals, elementalSkill, elementalStatus, tickElementals } from './elementals.js';
 
@@ -1033,7 +1034,7 @@ function toxicCloud(game, s) {
   const x = p.pos.x + f.x * 3;
   const z = p.pos.z + f.z * 3;
   const y = game.world.heightAt(x, z);
-  const mesh = zoneMesh(game, false, x, y, z, s.radius);
+  const mesh = zoneMesh(game, false, x, z, s.radius);
   game.vfx.ring(x, y + 0.1, z, { color: 0x8fe35a, r0: 0.3, r1: s.radius * 1.3, life: 0.45, thick: 0.1, fill: 0.2 });
   game.vfx.glow(x, y + 0.7, z, 0x8fe35a, s.radius * 2.4, 0.5, { grow: 0.5, gain: 0.7 });
   game.vfx.sparks(x, y + 0.3, z, [0xd7ffb0, 0x8fe35a, 0x4aa83a], 16, 3, 0.08, 0.8, -0.5, 1, 0.8);
@@ -1352,7 +1353,7 @@ function consecration(game, s) {
   const x = p.pos.x;
   const z = p.pos.z;
   const y = game.world.heightAt(x, z);
-  const mesh = zoneMesh(game, true, x, y, z, s.radius);
+  const mesh = zoneMesh(game, true, x, z, s.radius);
   const st = world(game);
   const heal = (s.heal || 4) + (game.progress.hasSkill('beacon') ? 2 : 0);
   st.clouds.push({ x, z, y, r: s.radius, t: s.dur, acc: 0, dps: s.dps, heal, holy: true, mesh });
@@ -2770,23 +2771,9 @@ function dropCloud(game, c) {
   c.mesh = null;
 }
 
-/**
- * The glowing ground of a lasting zone: the toxic cloud's green pool or Consecration's holy light, a soft disc with
- * a brighter rim, laid on the ground at (x, y, z).
- */
-function zoneMesh(game, holy, x, y, z, r) {
-  const ground = (geo, color, opacity, offset, lift) => {
-    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: offset, polygonOffsetUnits: offset }));
-    m.rotation.x = -Math.PI / 2;
-    m.position.y = lift;
-    return m;
-  };
-  const mesh = new THREE.Group();
-  mesh.add(
-    holy ? ground(new THREE.CircleGeometry(r, 22), 0xffe08a, 0.22, -2, 0.06) : ground(new THREE.CircleGeometry(r, 18), 0x4aa83a, 0.2, -2, 0.06),
-    holy ? ground(new THREE.RingGeometry(r * 0.86, r, 28), 0xfff6c4, 0.7, -3, 0.08) : ground(new THREE.RingGeometry(r * 0.9, r, 24), 0x9aff6a, 0.55, -3, 0.07),
-  );
-  mesh.position.set(x, y, z);
+/** The glowing ground of a lasting zone (src/engine/sigil.js): the toxic cloud's green pool or Consecration's holy light. */
+function zoneMesh(game, holy, x, z, r) {
+  const mesh = zoneGround(game.world, holy, x, z, r);
   game.scene.add(mesh);
   return mesh;
 }
@@ -2832,7 +2819,7 @@ export function keepZones(game, told, add = true) {
         best.x = x;
         best.z = z;
         best.y = game.world.heightAt(x, z);
-        best.mesh?.position.set(x, best.y, z);
+        best.mesh?.userData.lay(x, z);
       }
       // Runs down on its own between poses; set again only when it has drifted.
       if (Math.abs(best.t - t) > 0.5) best.t = t;
@@ -2844,7 +2831,7 @@ export function keepZones(game, told, add = true) {
     const c = { x, z, y, r, t, acc: 0 };
     if (k === 'h' || k === 't') {
       c.holy = k === 'h';
-      c.mesh = zoneMesh(game, c.holy, x, y, z, r);
+      c.mesh = zoneMesh(game, c.holy, x, z, r);
     } else if (k === 'r') c.rain = true;
     else if (k === 'f') c.frost = true;
     else if (k === 'b') c.blight = true;
@@ -3115,9 +3102,7 @@ function zoneFx(game, c, dt) {
 
 function cloudFx(game, c, dt) {
   const v = game.vfx;
-  const pulse = 0.5 + Math.sin(c.t * 5) * 0.5;
-  c.mesh.children[0].material.opacity = 0.14 + pulse * 0.1;
-  c.mesh.children[1].material.opacity = 0.35 + pulse * 0.25;
+  c.mesh.userData.tick(dt, c.t, sceneClock());
   const holy = !!c.holy;
   D.each(zoneEvents(c, 'glow', 9, v.density), () => {
     const a = D.roll() * Math.PI * 2;
@@ -3134,7 +3119,8 @@ function cloudFx(game, c, dt) {
   D.each(zoneEvents(c, 'smoke', 5), () => {
     const a = D.roll() * Math.PI * 2;
     const d = Math.sqrt(D.roll()) * c.r;
-    game.fx.emit(c.x + Math.cos(a) * d, c.y + 0.2, c.z + Math.sin(a) * d, 0, 0.7, 0, holy ? 0xfff2c0 : 0x2f5a2a, 0.22, 1.1, -0.3);
+    const size = 0.5 + D.roll() * 0.5;
+    v.puff(c.x + Math.cos(a) * d, c.y + 0.3, c.z + Math.sin(a) * d, 0, 0.6, 0, holy ? 0xfff2c0 : 0x3f7a34, size, 1.5, { grow: 2, alpha: holy ? 0.14 : 0.36, lift: 0.3, curl: 0.4 });
   });
 }
 

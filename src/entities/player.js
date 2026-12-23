@@ -8,7 +8,7 @@ import { MAX_WADE_DEPTH } from '../world/terrain.js';
 import { WeaponTrail } from '../engine/trail.js';
 import { SpringSet, smooth01 } from '../engine/motion.js';
 import { applyPoison, skillMods } from '../systems/skillcast.js';
-import { SKILLFX, meleeSwing } from '../systems/skillfx.js';
+import { SKILLFX, meleeSwing, skillColor } from '../systems/skillfx.js';
 import { actorEvents } from '../engine/sparkDice.js';
 import { armGripOffset, bowCarryDip, braceCrossbow, braceSpear, carryAxe, carryBow, carryScythe, carryStaff, clearAttackGrip, clearFreeHand, clearStaffShaft, guardLongWeapon, haftSlide, pullLeadGrip, reachCarried, seatCarried, settleCarried, solveArm, supportGripZ, bladeProfile, trailGreatsword, workAxe, CROSSBOW_STANCE_YAW, SCYTHE_CARRY_GRIP, STAFF_CARRY_GRIP, STAFF_CAST_GRIP, GREATSWORD_STANCE_YAW, SPEAR_STANCE_YAW, SUPPORT_FAMILIES } from './hunterArms.js';
 import { haftCarry, weaponFamily, isTwoHandedFamily, swingReaches } from './weaponCombat.js';
@@ -2117,25 +2117,48 @@ export class Player {
     arrow.quaternion.setFromUnitVectors(RIG_Z, dir);
   }
 
+  /**
+   * The ribbon of cut air behind the weapon: in a swing around its blow, and through a skill struck with a blade. It
+   * shows as the edge gathers speed past the body and thins as it slows, so a wind-up or a carried blade leaves none.
+   */
   updateTrail(dt) {
     const tr = this.trail;
     const it = this.attackItem;
-    if (this.state === 'attack' && it && it.kind === 'melee' && !this.dead) {
+    const m = this.model;
+    const swing = this.state === 'attack' && it && it.kind === 'melee';
+    const skill = !swing && this.castT > 0 && (TRAIL_SPEC[this.heldKind] || BLADES.has(this.heldKind));
+    let on = false;
+    if ((swing || skill) && !this.dead && dt > 0 && m.heldSlot.children.length) {
       const tt = this.stateT / this.stateDur;
       const hitT = this.attackHitFrac;
-      const spin = this.attackStep?.fx?.spin;
-      if (tt > hitT - (spin ? 0.2 : 0.1) && tt < hitT + (1 - hitT) * (spin ? 0.4 : 0.3)) {
-        const spec = TRAIL_SPEC[this.heldKind] || TRAIL_SPEC.blade;
-        tr.setStyle(this.combo === 2 ? spec.hot : spec.col, 0.22);
-        this.obj.updateMatrixWorld(true);
-        this.tA.set(spec.b[0], spec.b[1], spec.b[2]);
-        this.tB.set(spec.t[0], spec.t[1], spec.t[2]);
-        this.model.heldSlot.localToWorld(this.tA);
-        this.model.heldSlot.localToWorld(this.tB);
-        tr.add(this.tA, this.tB);
+      on = !!skill || (tt > hitT - 0.24 && tt < hitT + (1 - hitT) * 0.5);
+      const spec = TRAIL_SPEC[this.heldKind] || bladeEdge(this.heldTipZ);
+      if (swing) tr.setStyle(this.combo === 2 ? spec.hot : spec.col, this.combo === 2 ? 0.28 : 0.22, this.combo === 2 ? 0xffffff : spec.hot);
+      else tr.setStyle(skillColor(this.castAnim) ?? spec.col, 0.28, 0xffffff);
+      this.obj.updateMatrixWorld(true);
+      this.cutAir(tr, m.heldSlot, spec, dt, on);
+      if (m.offhand?.children.length && m.offhand.visible) {
+        const two = tr.twin();
+        two.setStyle(tr.mat.uniforms.uCol.value, tr.life, tr.mat.uniforms.uHot.value);
+        this.cutAir(two, m.offhand, spec, dt, on);
       }
+    } else {
+      tr.tipWas = null;
+      if (tr.pair) tr.pair.tipWas = null;
     }
     tr.update(dt);
+  }
+
+  /** One blade's edge this frame, added to its ribbon as strongly as its tip is moving past the body. */
+  cutAir(tr, slot, spec, dt, on) {
+    // A scythe or spear sits slid along its shaft in the fist: measure from where the model actually is.
+    const slide = slot.children[0].position.z || 0;
+    slot.localToWorld(this.tA.set(spec.b[0], spec.b[1], spec.b[2] + slide));
+    slot.localToWorld(this.tB.set(spec.t[0], spec.t[1], spec.t[2] + slide));
+    const was = tr.tipWas;
+    const v = was ? Math.hypot(this.tB.x - this.pos.x - was.x, this.tB.y - this.pos.y - was.y, this.tB.z - this.pos.z - was.z) / dt : 0;
+    tr.tipWas = (was || new THREE.Vector3()).copy(this.tB).sub(this.pos);
+    if (on && was) tr.add(this.tA, this.tB, smooth01((v - 4) / 9));
   }
 
   pose(dt) {
@@ -2310,7 +2333,8 @@ export class Player {
           hipX += bodySide * (0.016 + impactPulse * 0.025) * followThrough * mass;
           tilt += bodySide * impactPulse * 0.04 * mass;
           headPitch -= lean * 0.45;
-          lean += impactPulse * 0.06 * mass;
+          lean += impactPulse * 0.09 * mass;
+          headPitch -= impactPulse * 0.03 * mass;
           if (family !== 'dual') armLz += bodySide * impactPulse * 0.06;
           // Plant the lead foot and turn the rear foot through the cut.
           legLz = -bodySide * (family === 'dual' ? 0.05 : 0.1) * (0.35 + impactPulse);
@@ -2748,6 +2772,23 @@ export class Player {
         torsoYaw += Math.sin(e * 5.4) * 0.03 * live;
       }
       crouch = mix(crouch, v.crouch, legW);
+      if (!keyedPose.cycle) {
+        // The body goes into it: the knees gather under the wind-up, and as the skill leaves the weight drives on after
+        // it, the longer skills the harder. A shot is only sunk into, so the line of fire holds.
+        const e = (this.castDur || 1) - this.castT;
+        const beat = castBeat(keyedPose);
+        const mass = clamp((keyedPose.dur || 0.7) / 0.75, 0.75, 1.35);
+        const gather = beat > 0.08 && e < beat ? Math.sin(Math.PI * Math.pow(clamp(e / beat, 0, 1), 1.6)) : 0;
+        const x = (e - beat) / 0.075;
+        const drive = x > 0 ? x * Math.exp(1 - x) : 0;
+        // Feet turning under a whirl keep their own height.
+        if (!v.spin) crouch += (gather * 0.022 + drive * 0.03) * mass * legW;
+        if (v.aim === undefined) {
+          lean += (drive * 0.075 - gather * 0.03) * mass * w;
+          headPitch -= (drive * 0.06 - gather * 0.03) * mass * w;
+          armLz += drive * 0.07 * mass * w;
+        }
+      }
       legL = mix(legL, v.legL, legW);
       legR = mix(legR, v.legR, legW);
       // The legs are on the sides their names say: the right one spreads to +z, the left one to -z.
@@ -3422,6 +3463,14 @@ const BLADES = new Set([...relicMelee.map(g => g.id), 'gorrimaxe', 'gorrimhammer
 
 /** Every axe a tree is felled with: the plain axe and the smithed hatchets. */
 const AXE_KIND = /hatchet$|^axe$/;
+
+/** The edge of a blade with no line of its own below, from how far its point reaches out of the hand. */
+const EDGES = new Map();
+function bladeEdge(tip) {
+  const t = Math.max(0.4, tip || 1.25);
+  if (!EDGES.has(t)) EDGES.set(t, { b: [0, 0, t * 0.3], t: [0, 0, t], col: 0xfff2c0, hot: 0xffd27a });
+  return EDGES.get(t);
+}
 
 const TRAIL_SPEC = {
   ...Object.fromEntries(relicMelee.map(g => [g.id, {

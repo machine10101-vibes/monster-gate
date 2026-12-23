@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { sparkDice } from './sparkDice.js';
 import { seedHash } from '../world/ambientClock.js';
+import { Sigils } from './sigil.js';
 
 const TAU = Math.PI * 2;
 // The dice of the effect being made: fixed by its spot (sparkDice) while one is made, so the same blow throws the same
@@ -20,7 +21,7 @@ function fixed(x, z, key, salt, fn) {
 }
 const MAX_GLOW = 300;
 const MAX_HOT = 620;
-const MAX_RINGS = 18;
+const MAX_RINGS = 28;
 /** Soft smoke, dust, steam and gas puffs, and solid chunks of debris, alive at once. */
 const MAX_PUFF = 240;
 const MAX_DEBRIS = 150;
@@ -64,60 +65,88 @@ function pixelGlowTexture() {
 }
 
 /**
- * A chunky pixel puff of smoke: a lumpy cloud mask in alpha, and in red how lit each pixel is (lighter up and to the
- * left, so a puff reads as a ball with volume rather than a flat disc). Built from fixed noise: the same everywhere.
+ * Fire or light standing up out of the ground: one sheet turned to face the camera about its own upright, with no edge
+ * to it anywhere. A warm colour burns, its sides drawn in and its top torn into tongues that climb; a pale one is a
+ * shaft of light, a white heart in a soft body with finer rays drifting up it. It covers a little of what is behind it,
+ * so it reads by day as well as by night. burn: 0 light, 1 fire.
  */
-/**
- * Fire or light standing up out of the ground: bright in the middle of each face and fading to nothing at its edges,
- * with ragged tongues licking up its top, so a pillar reads as flame or radiance and not as a coloured glass box.
- * h0..h1: this block's share of the whole pillar's height.
- */
-function energyMaterial(color, core, h0, h1, alpha, seed) {
+function energyMaterial(color, core, alpha, seed, taper, burn) {
   return new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    uniforms: { uCol: { value: color }, uCore: { value: new THREE.Color(core) }, uA: { value: alpha }, uTime: { value: 0 }, uH0: { value: h0 }, uH1: { value: h1 }, uSeed: { value: seed } },
-    vertexShader: `varying vec2 vUv; varying vec3 vN;
-      void main(){ vUv = uv; vN = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: `uniform vec3 uCol; uniform vec3 uCore; uniform float uA; uniform float uTime; uniform float uH0; uniform float uH1; uniform float uSeed;
-      varying vec2 vUv; varying vec3 vN;
-      float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233)) + uSeed) * 43758.5453); }
+    side: THREE.DoubleSide,
+    forceSinglePass: true,
+    premultipliedAlpha: true,
+    uniforms: { uCol: { value: color }, uCore: { value: new THREE.Color(core) }, uA: { value: alpha }, uTime: { value: 0 }, uSeed: { value: seed }, uTaper: { value: taper }, uBurn: { value: burn }, uSize: { value: new THREE.Vector2(1, 1) } },
+    vertexShader: `uniform vec2 uSize; varying vec2 vUv; varying vec2 vSize;
       void main(){
-        float side = step(abs(vN.y), 0.5);
-        float h = mix(uH0, uH1, mix(0.5, vUv.y, side));
-        float across = 1.0 - abs(vUv.x * 2.0 - 1.0);
-        float edge = smoothstep(0.0, 0.7, across) * side;
-        float cell = vUv.x * 6.0;
-        float t = uTime * 7.0 + uSeed*.04;
-        float lick = .5 + .24*sin(cell*2.1 - t*2. + h*6.) + .26*sin(cell*4.4 + h*10. - t*3.);
-        float grain = .5 + .5*sin(11.*cell + 34.*h - t*6.);
-        float top = 1. - smoothstep(.34,.98,h + (lick - .5)*.41);
-        float a = edge * top * (.89 + .11*grain) * uA * 1.75;
-        if (a < .01) discard;
-        float hot = clamp(edge * 0.95 - h * 0.55 + grain * 0.2, 0.0, 1.0);
-        gl_FragColor = vec4(mix(uCol, uCore, hot), a);
+        vUv = uv; vSize = uSize;
+        vec3 foot = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+        vec3 up = (modelMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+        vec3 side = cross(up, cameraPosition - foot);
+        side /= max(length(side), 0.0001);
+        gl_Position = projectionMatrix * viewMatrix * vec4(foot + up * uv.y * uSize.y + side * (uv.x - 0.5) * uSize.x, 1.0);
+      }`,
+    fragmentShader: `uniform vec3 uCol; uniform vec3 uCore; uniform float uA; uniform float uTime; uniform float uSeed; uniform float uTaper; uniform float uBurn;
+      varying vec2 vUv; varying vec2 vSize;
+      float hash(vec2 p){ vec3 a = fract(p.xyx * vec3(.1031, .103, .0973)); a += dot(a, a.yzx + 33.33); return fract((a.x + a.y) * a.z); }
+      float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0 - 2.0*f);
+        return mix(mix(hash(i), hash(i + vec2(1,0)), f.x), mix(hash(i + vec2(0,1)), hash(i + 1.0), f.x), f.y); }
+      void main(){
+        float h = vUv.y;
+        float x = vUv.x * 2.0 - 1.0;
+        // The licks are the same size in a campfire as in a wall of flame: measured in metres, never fewer than three.
+        vec2 p = vec2(vUv.x * max(3.2, vSize.x * 2.6) + uSeed, h * max(1.6, vSize.y * 0.9) - uTime * 3.4);
+        float n = noise(p) * 0.6 + noise(p * 2.3 + 7.0) * 0.4;
+        // Fire sways and is torn; light stands straight.
+        x += (noise(vec2(uSeed, h * 1.8 - uTime * 2.2)) - 0.5) * h * 0.55 * uBurn;
+        float wide = mix(0.86, 0.86 * uTaper, h);
+        float u = abs(x) / max(wide, 0.02);
+        float body = 1.0 - smoothstep(0.0, 1.0, u);
+        // A flame is round at the foot, fullest a little above it, and drawn to a point.
+        float round_ = 0.94 * smoothstep(-0.16, 0.2, h) * (1.0 - h * h * 0.85);
+        float uf = x / max(round_, 0.02);
+        float ray = 0.62 + 0.38 * noise(vec2(vUv.x * 13.0 + uSeed * 3.0, h * 1.2 - uTime * 1.1));
+        float shaft = (body * body * 0.75 * ray + exp(-u * u * 26.0) * 0.8) * (1.0 - smoothstep(0.35, 1.0, h));
+        float heat = (1.0 - uf * uf) * 0.8 - h * 0.62 + (n - 0.5) * (0.8 + h * 0.9);
+        float fire = smoothstep(0.04, 0.3, heat);
+        float a = mix(shaft, fire, uBurn) * smoothstep(0.0, mix(0.05, 0.14, uBurn), h) * uA * 1.35;
+        if (a < 0.004) discard;
+        float hot = mix(exp(-u * u * 14.0) * (1.0 - h * 0.8) * 0.75, smoothstep(0.42, 0.92, heat), uBurn);
+        // Its torn edges burn a deeper colour than its body.
+        vec3 col = mix(uCol * mix(vec3(1.0), vec3(1.0, 0.5, 0.34), uBurn * (1.0 - smoothstep(0.1, 0.42, heat))), uCore, clamp(hot, 0.0, 1.0));
+        a = min(a, 1.0);
+        gl_FragColor = vec4(col * a * mix(1.15, 1.0, uBurn), a * mix(0.4, 0.75, uBurn));
         #include <colorspace_fragment>
       }`,
   });
 }
 
+/**
+ * A puff of smoke: a billowing cloud mask in alpha, and in red how lit each pixel is (lighter up and to the
+ * left, so a puff reads as a ball with volume rather than a flat disc). Built from fixed noise: the same everywhere.
+ */
 function pixelPuffTexture() {
-  const n = 32;
+  const n = 64;
   const data = new Uint8Array(n * n * 4);
-  const lumps = [[0, 0, 0.62], [-0.32, 0.12, 0.42], [0.3, 0.16, 0.44], [-0.1, -0.3, 0.42], [0.18, -0.26, 0.38], [0.02, 0.36, 0.36]];
+  const cloud = (x, y, salt) => {
+    const ix = Math.floor(x);
+    const iy = Math.floor(y);
+    const s = (k) => k * k * (3 - 2 * k);
+    const fx = s(x - ix);
+    const fy = s(y - iy);
+    const at = (i, j) => seedHash(ix + i, iy + j, salt);
+    return (at(0, 0) * (1 - fx) + at(1, 0) * fx) * (1 - fy) + (at(0, 1) * (1 - fx) + at(1, 1) * fx) * fy;
+  };
   for (let y = 0; y < n; y++) {
     for (let x = 0; x < n; x++) {
       const u = (x + 0.5) / n * 2 - 1;
       const v = (y + 0.5) / n * 2 - 1;
-      let m = 0;
-      for (const [lx, ly, lr] of lumps) {
-        const d = Math.hypot(u - lx, v - ly) / lr;
-        m = Math.max(m, 1 - d);
-      }
-      const grain = seedHash(x * 7.1, y * 3.7, 91) * 0.3 + 0.85;
-      let a = Math.max(0, Math.min(1, m * 1.6 * grain));
-      a = a * a * (3 - 2 * a);
-      const lit = Math.max(0, Math.min(1, 0.55 + (-u * 0.45 + v * 0.55) * 0.5 + (seedHash(x, y, 17) - 0.5) * 0.15));
+      // Billows within billows, thinning to nothing well inside the edge.
+      const f = cloud(u * 2.2 + 9, v * 2.2 + 4, 91) * 0.5 + cloud(u * 4.6 + 3, v * 4.6 + 8, 57) * 0.3 + cloud(u * 9.5 + 5, v * 9.5 + 2, 23) * 0.2;
+      let a = Math.max(0, Math.min(1, (1 - Math.hypot(u, v)) * 1.75 + (f - 0.5) * 1.5 - 0.12));
+      a = a * a * (3 - 2 * a) * Math.max(0, Math.min(1, (1 - Math.hypot(u, v)) * 5));
+      const lit = Math.max(0, Math.min(1, 0.5 + (-u * 0.45 + v * 0.55) * 0.5 + (f - 0.5) * 0.9));
       const i = (y * n + x) * 4;
       data[i] = Math.round(lit * 255);
       data[i + 1] = 255;
@@ -133,10 +162,17 @@ function pixelPuffTexture() {
   return tex;
 }
 
+/**
+ * How deep in the picture a flat sprite stands, brought nearer by its own thickness: a glow or a puff is a ball, so
+ * the ground under it and the body in it do not cut it off along a straight line.
+ */
+const NEARER = `float nearer(vec4 mv, float by){ vec4 q = projectionMatrix * vec4(mv.xy, min(mv.z + by, -0.12), 1.0); return clamp(q.z / q.w, -1.0, 1.0); }`;
+
 /** Puffs: camera-facing, turned by their own spin, drawn with plain alpha (smoke darkens what is behind it). */
 const PUFF_VERT = `
   attribute float aA; attribute float aSpin; attribute float aHot;
   varying vec2 vUv; varying vec3 vCol; varying float vA; varying float vHot;
+  ${NEARER}
   void main(){
     vUv = uv; vCol = instanceColor; vA = aA; vHot = aHot;
     vec4 wp = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
@@ -146,6 +182,7 @@ const PUFF_VERT = `
     float n = sin(aSpin);
     mv.xy += vec2(position.x * c - position.y * n, position.x * n + position.y * c) * s;
     gl_Position = projectionMatrix * mv;
+    gl_Position.z = nearer(mv, s * 0.3) * gl_Position.w;
   }`;
 const PUFF_FRAG = `
   uniform sampler2D uMap; uniform vec3 uHotCol;
@@ -332,18 +369,55 @@ class Trail {
   }
 }
 
+/** The mark a blow, a fire or a frost leaves on the ground: a ragged burnt patch splashed outward, or a creep of rime. */
+function markMaterial(color, seed) {
+  const col = new THREE.Color(color);
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    uniforms: { uCol: { value: col }, uA: { value: 0 }, uSeed: { value: seed }, uRime: { value: col.r + col.g + col.b > 1.2 ? 1 : 0 } },
+    vertexShader: `varying vec2 q; void main(){ q = (uv - 0.5) * 2.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `uniform vec3 uCol; uniform float uA; uniform float uSeed; uniform float uRime; varying vec2 q;
+      float hash(vec2 p){ vec3 a = fract(p.xyx * vec3(.1031, .103, .0973)); a += dot(a, a.yzx + 33.33); return fract((a.x + a.y) * a.z); }
+      float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0 - 2.0*f);
+        return mix(mix(hash(i), hash(i + vec2(1,0)), f.x), mix(hash(i + vec2(0,1)), hash(i + 1.0), f.x), f.y); }
+      void main(){
+        float r = length(q);
+        vec2 dir = q / max(r, 0.001);
+        // Thrown out in splashes round the rim, blotched within.
+        float splash = noise(dir * 3.1 + uSeed) * 0.6 + noise(dir * 9.0 + uSeed) * 0.4;
+        float blot = noise(q * 5.0 + uSeed) * 0.6 + noise(q * 13.0 + uSeed) * 0.4;
+        float edge = 0.52 + splash * 0.46;
+        float a = 1.0 - smoothstep(edge - 0.26, edge, r + (blot - 0.5) * 0.24);
+        // Rime grows in fine feathered needles instead.
+        float ang = atan(q.y, q.x);
+        float needle = abs(sin(ang * 11.0 + uSeed + noise(q * 3.0 + uSeed) * 3.0));
+        float vein = 1.0 - smoothstep(0.0, 0.35, needle * r + abs(sin(r * 26.0 + ang * 3.0)) * 0.12);
+        a *= mix(0.55 + 0.45 * blot, 0.42 + 0.75 * vein, uRime);
+        if (a < 0.01) discard;
+        gl_FragColor = vec4(uCol * mix(0.8 + 0.4 * blot, 0.9 + 0.25 * vein, uRime), clamp(a * uA, 0.0, 1.0));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
 const RING_FRAG = `
-  uniform vec3 uCol; uniform float uA; uniform float uThick; uniform float uFill;
+  uniform vec3 uCol; uniform float uA; uniform float uThick; uniform float uFill; uniform float uSeed;
   varying vec2 vUv;
   void main(){
-    float r = length(vUv - 0.5) * 2.0;
-    float outer = 1.0 - smoothstep(0.94, 1.0, r);
-    float inner = smoothstep(1.0 - uThick - 0.06, 1.0 - uThick, r);
-    float band = inner * outer;
-    float fill = uFill * (1.0 - r) * outer;
-    float a = (band + fill) * uA;
-    a *= 0.36 + 0.52 * exp(-pow(abs((r - 1.0 + uThick * 0.5) / max(0.012, uThick * 0.19)), 2.0));
-    gl_FragColor = vec4(uCol * a, 1.0);
+    vec2 q = (vUv - 0.5) * 2.0;
+    float r = length(q);
+    if (r > 1.0) discard;
+    float ang = atan(q.y, q.x);
+    // A thin bright front with the force of it dragged out behind in uneven rays.
+    float rays = 0.55 + 0.25 * sin(ang * 9.0 + uSeed) + 0.2 * sin(ang * 23.0 - uSeed * 2.0);
+    float outer = 1.0 - smoothstep(0.955, 1.0, r);
+    float w = max(0.02, uThick);
+    float wake = smoothstep(1.0 - w * 1.9, 0.97, r) * outer;
+    float front = exp(-pow(abs((r - 0.955) / max(0.012, w * 0.16)), 2.0));
+    float fill = uFill * (0.35 + 0.65 * r) * outer * rays;
+    float a = (front * 0.95 + wake * wake * rays * 0.5 + fill * 0.55) * uA;
+    gl_FragColor = vec4(mix(uCol, vec3(1.0), front * 0.35) * a, a * 0.32);
   }`;
 
 /**
@@ -391,10 +465,11 @@ export class VFX {
     }
     this.stoneGeo.computeVertexNormals();
     this.planeGeo = new THREE.PlaneGeometry(1, 1);
-    this.circleGeo = new THREE.CircleGeometry(1, 10);
+    this.ballGeo = new THREE.SphereGeometry(1, 40, 26);
     this.initGlowMesh();
     this.initHotMesh();
     this.initRings();
+    this.sigils = new Sigils(this.scene, () => this.game.world);
     this.puffs = [];
     this.chunks = [];
     this.initPuffMesh();
@@ -424,6 +499,7 @@ export class VFX {
       blending: THREE.AdditiveBlending,
       uniforms: { uMap: { value: this.tex } },
       vertexShader: `varying vec2 vUv; varying vec3 vCol;
+        ${NEARER}
         void main(){
           vUv = uv;
           vec4 wp = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
@@ -431,6 +507,7 @@ export class VFX {
           vec4 mv = viewMatrix * wp;
           mv.xy += position.xy * s;
           gl_Position = projectionMatrix * mv;
+          gl_Position.z = nearer(mv, s * 0.45) * gl_Position.w;
           vCol = instanceColor;
         }`,
       fragmentShader: `uniform sampler2D uMap; varying vec2 vUv; varying vec3 vCol;
@@ -506,8 +583,9 @@ export class VFX {
         transparent: true,
         depthWrite: false,
         side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending,
-        uniforms: { uCol: { value: new THREE.Color() }, uA: { value: 0 }, uThick: { value: 0.18 }, uFill: { value: 0 } },
+        forceSinglePass: true,
+        premultipliedAlpha: true,
+        uniforms: { uCol: { value: new THREE.Color() }, uA: { value: 0 }, uThick: { value: 0.18 }, uFill: { value: 0 }, uSeed: { value: 0 } },
         vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
         fragmentShader: RING_FRAG,
       });
@@ -540,6 +618,7 @@ export class VFX {
     u.uThick.value = o.thick ?? 0.16;
     u.uFill.value = o.fill ?? 0;
     u.uA.value = 0;
+    u.uSeed.value = seedHash(x * 4, z * 4, 31) * TAU;
     m.position.set(x, y, z);
     m.rotation.set(0, 0, 0);
     if (!o.axis) m.rotation.x = -Math.PI / 2;
@@ -550,21 +629,26 @@ export class VFX {
     return slot;
   }
 
+  /** A class's circle of power on the ground (src/engine/sigil.js): kind is the class id. */
+  sigil(x, y, z, o) {
+    return this.sigils.add(x, y, z, o);
+  }
+
   /* ----------------------------- decals ----------------------------- */
   scorch(x, z, radius, color = 0x000000, opacity = 0.4, life = 4) {
     return fixed(x, z, color, 13 + Math.round(radius * 10), () => {
       const w = this.game.world;
       const y = w.heightAt(x, z) + 0.04;
       if (this.decals.length >= 14) this.dropDecal(this.decals.shift());
-      const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-      const mesh = new THREE.Mesh(this.circleGeo, mat);
+      const mat = markMaterial(color, R(0, 60));
+      const mesh = new THREE.Mesh(this.planeGeo, mat);
       mesh.rotation.x = -Math.PI / 2;
       mesh.rotation.z = R(0, TAU);
       mesh.position.set(x, y, z);
-      mesh.scale.setScalar(radius);
+      mesh.scale.setScalar(radius * 2.3);
       mesh.renderOrder = 2;
       this.scene.add(mesh);
-      this.decals.push({ mesh, t: 0, life, base: opacity, grow: radius });
+      this.decals.push({ mesh, t: 0, life, base: opacity, grow: radius * 2.3 });
     });
   }
 
@@ -868,8 +952,10 @@ export class VFX {
       const base = new THREE.Color(o.color ?? 0xff8a1e);
       const core = new THREE.Color(o.core ?? 0xfff2b0);
       // What it is made of: a solid spike is rock (lit by the sun, craggy, it sinks back into the ground) or, when it
-      // is pale blue, ice (a glinting crystal); anything else is fire or light, drawn as soft flickering tongues.
-      const kind = o.kind ?? (solid ? (base.b > base.r + 0.15 && base.b > 0.5 ? 'ice' : 'rock') : 'energy');
+      // is pale blue, ice (a glinting crystal); anything else is fire or light
+      // (kind 'light' for a shaft of light in a warm colour), one soft sheet.
+      const light = o.kind === 'light';
+      const kind = (light ? 'energy' : o.kind) ?? (solid ? (base.b > base.r + 0.15 && base.b > 0.5 ? 'ice' : 'rock') : 'energy');
       const seed = R(0, 100);
       // One unbroken hexagonal crystal with a pointed crown and a frosted rim.
       if (kind === 'ice') {
@@ -900,25 +986,30 @@ export class VFX {
         grp.add(crystal);
         mats.push(mat);
       }
-      for (let i = 0; kind !== 'ice' && i < segs; i++) {
+      let sheet = null;
+      if (kind === 'energy') {
+        const hsl = base.getHSL({ h: 0, s: 0, l: 0 });
+        const pale = Math.min(base.r, base.g, base.b) > 0.16 || hsl.l > 0.62 || (base.b > base.r * 1.05);
+        const mat = energyMaterial(base, core, 0, seed, Math.max(0.08, taper), light || pale ? 0 : 1);
+        sheet = new THREE.Mesh(this.planeGeo, mat);
+        sheet.frustumCulled = false;
+        sheet.renderOrder = 7;
+        grp.add(sheet);
+        mats.push(mat);
+      }
+      for (let i = 0; kind === 'rock' && i < segs; i++) {
         const u = i / segs;
         const w = w0 * (1 - u * (1 - taper) - u * u * (1 - taper) * 0.6);
         const sh = h / segs;
-        let mat;
-        if (kind === 'rock') {
-          // Each block of the spike its own shade of the stone, the tip a little paler where the light catches it.
-          const col = base.clone().lerp(core, u * 0.4).multiplyScalar(R(0.82, 1.08));
-          mat = new THREE.MeshLambertMaterial({ color: col });
-        } else {
-          mat = energyMaterial(base.clone().lerp(core, u * 0.5), core, u, (i + 1) / segs, o.alpha ?? 0.7, seed + i * 7.1);
-        }
-        const mesh = new THREE.Mesh(kind === 'rock' ? this.stoneGeo : this.boxGeo, mat);
+        // Each block of the spike its own shade of the stone, the tip a little paler where the light catches it.
+        const mat = new THREE.MeshLambertMaterial({ color: base.clone().lerp(core, u * 0.4).multiplyScalar(R(0.82, 1.08)) });
+        const mesh = new THREE.Mesh(this.stoneGeo, mat);
         mesh.scale.set(w, sh * 1.04, w);
         mesh.position.y = sh * (i + 0.5);
         mesh.rotation.y = R(0, TAU) * (solid ? 0.2 : 1);
         // Rock is never a straight column: each block sits a little off the one below.
-        const ox = kind === 'rock' ? R(-0.12, 0.12) * w : 0;
-        const oz = kind === 'rock' ? R(-0.12, 0.12) * w : 0;
+        const ox = R(-0.12, 0.12) * w;
+        const oz = R(-0.12, 0.12) * w;
         mesh.position.x = ox;
         mesh.position.z = oz;
         grp.add(mesh);
@@ -978,20 +1069,19 @@ export class VFX {
           }
           const fl = o.flicker ? 1 + Math.sin(self.t * 38 + x * 5) * 0.12 : 1;
           for (const m of meshes) {
-            m.mesh.scale.set(m.w * fl * (solid ? 1 : 1 + Math.sin(self.t * 26 + m.u * 6) * 0.1), m.sh * (kind === 'rock' ? 1.38 : 1.04) * Math.max(0.01, s) * (o.flicker ? 1 + Math.sin(self.t * 31 + m.u * 4) * 0.08 : 1), m.w * fl);
+            m.mesh.scale.set(m.w * fl * (solid ? 1 : 1 + Math.sin(self.t * 26 + m.u * 6) * 0.1), m.sh * 1.38 * Math.max(0.01, s) * (o.flicker ? 1 + Math.sin(self.t * 31 + m.u * 4) * 0.08 : 1), m.w * fl);
             m.mesh.position.y = m.sh * (meshes.indexOf(m) + 0.5) * Math.max(0.01, s);
           }
           if (kind === 'ice') {
             grp.scale.y = Math.max(.01, s);
             mats[0].uniforms.uTime.value = t;
           }
-          if (o.flicker) grp.rotation.y += dt * 2;
           if (kind === 'energy') {
-            const alpha = Math.max(0, (o.alpha ?? 0.7) * fade);
-            for (const mat of mats) {
-              mat.uniforms.uA.value = alpha;
-              mat.uniforms.uTime.value = self.t;
-            }
+            const u = sheet.material.uniforms;
+            u.uA.value = Math.max(0, (o.alpha ?? 0.7) * fade);
+            u.uTime.value = self.t;
+            // The sheet is wider than the pillar asked for by the soft light round it.
+            u.uSize.value.set(w0 * (u.uBurn.value ? 1.9 : 2.3) * fl * (0.7 + 0.3 * Math.min(1, s)), h * 1.12 * Math.max(0.01, s));
           } else {
             // Stone and ice do not turn to glass as they go: they break, then sink back into the ground.
             grp.position.y = y - (1 - fade) * (1 - fade) * h * 0.8;
@@ -1007,26 +1097,46 @@ export class VFX {
     });
   }
 
-  /** Faceted energy bubble that follows a position getter. */
+  /** A smooth shell of light, honeycombed, that follows a position getter. */
   dome(follow, o = {}) {
     const radius = o.radius ?? 1.5;
     const mat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      uniforms: { uCol: { value: new THREE.Color(o.color ?? 0x9fd8ff) }, uA: { value: 0 }, uTime: { value: 0 }, uHit: { value: 0 } },
-      vertexShader: `varying vec3 vN; varying vec3 vV; varying vec3 vW;
-        void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vW = wp.xyz; vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }`,
-      fragmentShader: `uniform vec3 uCol; uniform float uA; uniform float uTime; uniform float uHit; varying vec3 vN; varying vec3 vV; varying vec3 vW;
+      premultipliedAlpha: true,
+      uniforms: { uCol: { value: new THREE.Color(o.color ?? 0x9fd8ff) }, uA: { value: 0 }, uTime: { value: 0 }, uHit: { value: 0 }, uFoot: { value: -(o.lift ?? 1) / (radius * (o.squash ?? 1.18)) } },
+      vertexShader: `varying vec3 vN; varying vec3 vV; varying vec3 vP;
+        void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vP = position; vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }`,
+      fragmentShader: `uniform vec3 uCol; uniform float uA; uniform float uTime; uniform float uHit; uniform float uFoot; varying vec3 vN; varying vec3 vV; varying vec3 vP;
+        // Distance to the nearest edge of a honeycomb cell, and a number of its own for each cell.
+        vec2 comb(vec2 p){
+          vec2 s = vec2(1.0, 1.7320508);
+          vec4 c = floor(vec4(p, p - vec2(0.5, 1.0)) / s.xyxy) + 0.5;
+          vec4 h = vec4(p - c.xy * s, p - (c.zw + 0.5) * s);
+          bool near = dot(h.xy, h.xy) < dot(h.zw, h.zw);
+          vec2 g = near ? h.xy : h.zw; vec2 id = near ? c.xy : c.zw + 0.5;
+          id.x = mod(id.x, 14.0);
+          g = abs(g);
+          return vec2(0.5 - max(dot(g, s * 0.5), g.x), fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453));
+        }
         void main(){
           float f = pow(clamp(1.0 - abs(dot(normalize(vN), normalize(vV))), 0.0, 1.0), 2.2);
-          float band = step(0.82, fract(vW.y * 2.4 - uTime * 0.9)) * 0.35;
-          float a = (f * 0.9 + 0.1 + band * f + uHit * 0.5) * uA;
-          a = floor(a * 6.0 + 0.5) / 6.0;
-          gl_FragColor = vec4(mix(uCol, vec3(1.0), f * 0.4 + uHit * 0.5) * a, 1.0);
+          vec3 p = normalize(vP);
+          vec2 c = comb(vec2(atan(p.x, p.z) / 6.2831853 * 14.0, asin(clamp(p.y, -1.0, 1.0)) * 2.2282));
+          // The honeycomb thins out toward the crown, where its cells would pinch together.
+          float even = 1.0 - smoothstep(0.55, 0.9, abs(p.y));
+          float line = (1.0 - smoothstep(0.015, 0.06, c.x)) * even;
+          float cell = smoothstep(0.72, 1.0, sin(uTime * (1.2 + c.y * 1.6) + c.y * 40.0)) * smoothstep(0.02, 0.25, c.x) * even;
+          // A crest of light climbs it again and again; a blow taken lights the whole honeycomb.
+          float crest = exp(-abs(p.y - (fract(uTime * 0.55) * 2.8 - 1.4)) * 7.0);
+          float foot = exp(-abs(p.y - uFoot) * 9.0);
+          float a = f * 0.75 + 0.05 + line * (0.1 + f * 0.35 + crest * 0.5 + uHit * 0.8) + cell * 0.12 + crest * 0.08 + foot * 0.4 + uHit * (0.18 + f * 0.5);
+          a = clamp(a, 0.0, 1.0) * uA;
+          vec3 col = mix(uCol, vec3(1.0), clamp(f * 0.45 + line * crest * 0.6 + uHit * 0.5, 0.0, 1.0));
+          gl_FragColor = vec4(col * a, a * 0.3);
         }`,
     });
-    const mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), mat);
+    const mesh = new THREE.Mesh(this.ballGeo, mat);
     mesh.renderOrder = 7;
     mesh.frustumCulled = false;
     this.scene.add(mesh);
@@ -1044,9 +1154,9 @@ export class VFX {
         const grow = easeOutBack(Math.min(1, self.t / 0.22));
         const out = k > 0.9 ? 1 - (k - 0.9) / 0.1 : 1;
         mesh.position.set(pos.x, pos.y + (o.lift ?? 1), pos.z);
-        const pulse = 1 + Math.sin(self.t * 5) * 0.025;
+        const pulse = 1 + Math.sin(self.t * 5) * 0.012;
         mesh.scale.set(radius * grow * pulse, radius * grow * pulse * (o.squash ?? 1.18), radius * grow * pulse);
-        mesh.rotation.y += dt * 0.6;
+        mesh.rotation.y += dt * 0.35;
         mat.uniforms.uA.value = Math.max(0, out) * (0.8 + Math.sin(self.t * 7) * 0.08);
         mat.uniforms.uTime.value = self.t;
         mat.uniforms.uHit.value = Math.max(0, mat.uniforms.uHit.value - dt * 5);
@@ -1063,7 +1173,6 @@ export class VFX {
       },
       dispose: () => {
         this.scene.remove(mesh);
-        mesh.geometry.dispose();
         mat.dispose();
       },
     };
@@ -1073,13 +1182,14 @@ export class VFX {
 
   /**
    * Crescent slash. sweep is the arc length in radians, tilt rolls the plane around the
-   * facing axis so a swing can run flat, diagonal or overhead. spin keeps the arc turning.
+   * facing axis so a swing can run flat, diagonal or overhead. spin keeps the arc turning. from (0..1) is how much of
+   * the arc is already cut as it appears, for one drawn as the blade is passing its target.
    */
   slashArc(x, y, z, yaw, o = {}) {
     const radius = o.radius ?? 1.8;
     const thick = o.thick ?? 0.7;
     const sweep = o.sweep ?? 2.2;
-    const steps = 22;
+    const steps = Math.max(18, Math.ceil(sweep * 11));
     const pos = [];
     const uvs = [];
     const idx = [];
@@ -1104,18 +1214,26 @@ export class VFX {
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
+      forceSinglePass: true,
+      premultipliedAlpha: true,
       uniforms: { uCol: { value: new THREE.Color(o.color ?? 0xfff2c0) }, uHot: { value: new THREE.Color(o.hot ?? 0xffffff) }, uHead: { value: 0 }, uA: { value: 1 }, uTail: { value: o.tail ?? 0.7 } },
       vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
       fragmentShader: `uniform vec3 uCol; uniform vec3 uHot; uniform float uHead; uniform float uA; uniform float uTail; varying vec2 vUv;
         void main(){
           float behind = uHead - vUv.x;
-          float tail = clamp(1.0 - behind / uTail, 0.0, 1.0) * step(0.0, behind);
-          float edge = pow(max(vUv.y, 0.0), 1.6);
-          float a = tail * (0.25 + edge * 0.9) * uA;
-          a = floor(a * 6.0 + 0.5) / 6.0;
-          vec3 col = mix(uCol, uHot, edge * tail * 0.9);
-          gl_FragColor = vec4(col * a * 1.25, 1.0);
+          float tail = clamp(1.0 - behind / uTail, 0.0, 1.0) * smoothstep(0.0, 0.05, behind);
+          float ends = smoothstep(0.0, 0.06, vUv.x) * smoothstep(0.0, 0.06, 1.0 - vUv.x);
+          // Combed with the streaks a fast edge leaves, fraying from its back as it goes.
+          float e = max(vUv.y, 0.0);
+          float comb = 0.5 + 0.27 * sin(e * 37.0 + 0.7) + 0.23 * sin(e * 83.0 + vUv.x * 4.0);
+          float old = 1.0 - tail;
+          float fray = smoothstep(old * 1.2 - 0.35, old * 1.2 + 0.2, comb);
+          float body = pow(max(e, 0.0), 1.9) * (0.3 + 0.7 * comb) * fray;
+          float line = smoothstep(0.88, 0.965, e) * (1.0 - smoothstep(0.985, 1.0, e));
+          float head = smoothstep(0.72, 1.0, tail) * e;
+          float a = clamp(body * 0.85 + line + head * 0.3, 0.0, 1.0) * tail * ends * uA;
+          vec3 col = mix(uCol, uHot, clamp(line * 0.9 + head * 0.7 + body * tail * 0.3, 0.0, 1.0));
+          gl_FragColor = vec4(col * a * 1.3, a * 0.42);
         }`,
     });
     const mesh = new THREE.Mesh(geo, mat);
@@ -1129,16 +1247,22 @@ export class VFX {
     mesh.scale.x = o.flip === -1 ? -1 : 1;
     mesh.position.z = o.forward ?? 0;
     root.add(mesh);
+    root.visible = false;
     this.scene.add(root);
     const life = o.life ?? 0.26;
     const sweepT = o.sweepT ?? life * 0.62;
+    const delay = o.delay ?? 0;
+    const gain = o.gain ?? 1;
+    const from = (o.from ?? 0) * 1.35;
     return this.add({
       update: (dt, self) => {
-        const k = self.t / life;
+        const t = self.t - delay;
+        if (t < 0) return true;
+        const k = t / life;
         if (k >= 1) return false;
-        const head = Math.min(1.35, (self.t / sweepT) * 1.35);
-        mat.uniforms.uHead.value = head;
-        mat.uniforms.uA.value = k > 0.55 ? 1 - (k - 0.55) / 0.45 : 1;
+        root.visible = true;
+        mat.uniforms.uHead.value = Math.min(1.35 + (o.tail ?? 0.7) * 0.6 * k, from + (t / sweepT) * (1.35 - from));
+        mat.uniforms.uA.value = gain * (k > 0.45 ? 1 - (k - 0.45) / 0.55 : 1);
         if (o.spin) root.rotation.y += o.spin * dt;
         if (o.follow) {
           const p = o.follow();
@@ -1212,6 +1336,8 @@ export class VFX {
       if (r.spin) r.mesh.rotation.z += r.spin * dt;
     }
 
+    this.sigils.update(dt);
+
     for (let i = this.actors.length - 1; i >= 0; i--) {
       const a = this.actors[i];
       a.t += dt;
@@ -1237,7 +1363,7 @@ export class VFX {
         this.decals.splice(i, 1);
         continue;
       }
-      d.mesh.material.opacity = d.base * (k < 0.08 ? k / 0.08 : 1 - Math.max(0, (k - 0.5) / 0.5));
+      d.mesh.material.uniforms.uA.value = d.base * (k < 0.08 ? k / 0.08 : 1 - Math.max(0, (k - 0.5) / 0.5));
       d.mesh.scale.setScalar(d.grow * (0.7 + 0.3 * Math.min(1, d.t * 6)));
     }
 
@@ -1472,6 +1598,7 @@ export class VFX {
     this.hots.length = 0;
     this.puffs.length = 0;
     this.chunks.length = 0;
+    this.sigils.clear();
     for (const r of this.rings) {
       r.active = false;
       r.mesh.visible = false;
