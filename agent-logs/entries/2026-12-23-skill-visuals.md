@@ -26,5 +26,7 @@
 - cost.mjs against main (high): fewer draw calls for four classes of five (sword 84 to 75, staff 77 to 56), dagger 39 to 41. More triangles, for a moment, where afterimages show: at most 360k in one frame (Blink); on low they are off. Nothing left in memory after two rounds of every skill.
 - Not checked: a real phone or a real graphics card; everything here is drawn in software.
 
+- After bringing in main at d1bcbf57 (187 resculpted weapons among it; player.js merged without conflict): build and smoke ok, all tests 2,807 pass, 0 fail, and the ribbons still follow the new blades of six weapon kinds.
+
 ## Release
-- Pushed to the branch. No pull request, merge or publish: the owner has not asked for one.
+- The owner asked for this to be merged and published on 2026-12-23. No World 1 deploy: nothing it loads changed.
