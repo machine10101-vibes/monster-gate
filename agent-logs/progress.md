@@ -6739,3 +6739,11 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Verified: `npm run build` ok; `npm test` 2512 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; `node server/scripts/smoke.mjs` ok. All 77 types run through idle, walk, strikes and death in Node without errors or foot jumps. Lower foot within 3% of body height of the ground on all 39 two-legged jointed rigs. Sheets (`agent-logs/monster-joints/sheets.mjs`) looked at for about 35 types; `before-after.jpg` beside it.
 - Not checked: the running game (live fights, two hunters side by side, frame rate in a crowd), phones, the types not drawn (mostly recolours on the same rigs; insects and crabs unchanged).
 - After merging main (#782, #785): build ok; `npm test` 2536 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; smoke ok. Released through #788.
+
+## 2026-12-23 — Release: monsters' wrists, ankles, hanging claws and leg timing (#788)
+
+- Request: "Yes merge and publish".
+- Squash-merged as `5bc0b1e5` after CI passed on the head `03789c01`. "Build and publish GitHub Pages" 51217180690 and "World 1 production verification" 51217180725: success. monstergate.online `version.json`: `{"build":"5bc0b1e"}`.
+- World 1 stays on `bc6cbeaf7d79`: nothing under `server/`, `src/data` or `supabase/` changed since, so no Render deploy, database or edge function change was needed.
+- What players see: yeti claws hang down, feet stay flat and roll off the toes, free hands hang and swing, knees bend as the leg comes forward, demons' arms hang at their sides, Snow Yetis swipe when they strike.
+- Not checked: live fights on the site, two players side by side, frame rate in a crowd, phones.
