@@ -6947,6 +6947,27 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - World 1 Render deploy `dep-dclp2gnlk1mc73bkmjt0` (manual) built main at `cde4165` (#807, merged right after, contains this change): live, `/healthz` build `cde41658255a`. `gh-pages` `version.json` is now `{"build":"75caaa6"}` (a later release note, also containing this change).
 - No database or edge function change. Not checked: monstergate.online itself, real devices.
 
+
+## 2026-12-23 — Release: skill casts move more like a person (#810)
+
+- Request: "Yes" (merge the skill casts and publish them to monstergate.online).
+- Main (#805, #807, #809) merged into the branch first; on that head `f2d5028a`: `npm test` in two halves 1365 + 1242 = 2607 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; build and server smoke ok; CI passed.
+- Squash-merged as `acffce39`. "Build and publish GitHub Pages" 51297224640 and "World 1 production verification" 51297224689: success. monstergate.online `version.json`: `{"build":"acffce3"}`.
+- World 1 stays on `cde41658255a` (`/healthz` ok): nothing under `server/`, `src/data` or `supabase/` changed since that build. No Render deploy, database or edge function change was needed.
+- What players see: casts start in the hips and meet at the blow, warrior skills redrawn, whirls stepped round, hops at human height, leaps land with their blow, heavy blows in front of the feet. Hurl Axe leaves the hand 0.12 s after the press.
+- Not checked: casts on the live site by eye, phones, two real players watching each other cast, and the seven skills that need a foe near in a live fight.
+
+## 2026-12-23 — Release: exit gates in every den, arches in Morrowgaunt's den (#813)
+- Requests: "Check the exit gates in the older dens too", "Fix the arches in Morrowgaunt's den too", then "Merge and publish both fixes".
+- Measured in all 21 dens with an exit gate (`agent-logs/den-gates/look.mjs`). The gate hid the hunter completely on arriving in the Volcano Den, the Frozen Throne, the Budge Nest, Varkarn's, Morrowgaunt's and the Bellwarden's dens, Pirate Cove, the Sunless Court, Durnhal Deeps and the Sewers; and, on walking back out without turning the camera, in those and the Drowned Grotto, the deep mine, Blackrock Delve, Titanfold and Emberdeep. The Darksycle Den was fine. Castle Falenstine and the fishing grounds have no exit gate.
+- One rule for every den, `tendExitGate` in src/world/cave.js, in place of the five copies of #798 and #803. Two faults of those copies are gone: nothing marked the way out while the gate was not drawn (its swirl now lies on the ground there), and the gate's light went with it, which made lit materials compile again (Frozen Throne, software renderer: 334 ms and 7 programs, now 20 ms and none).
+- Morrowgaunt's trilithons were a quarter turn off, as the arches of #803 were; their colliders and lantern lights were already right. They span the passage, and one between the camera and the hunter steps aside. No other older den turns its arches that way (read through the code).
+- On the merged head `eec68ac8` (main up to `82dce673`): `npm test` 2601 pass / 0 fail, server tests 325 / 0, build ok, smoke ok, cover check clean for Morrowgaunt's den and the five dens whose own rule was taken out. PR checks `test-and-build`, `verify` and `verify-xp-persistence`: success. Main gained #810 and #815 before the merge; the World 1 verification below ran the tests on the two together.
+- Looked at: every den on arriving and on leaving, three with the camera turned to the gate, and Morrowgaunt's passage before and after (`agent-logs/den-gates/before-after.jpg`, `agent-logs/den-arches/morrowgaunt-before-after.jpg`).
+- Squash-merged as `0e6cd98e`. Runs passed: Build and publish GitHub Pages 51299112671, World 1 production verification 51299112277.
+- Deploys: none needed besides Pages. No change in `server/`, `src/data` or `supabase/`, and no database change.
+- Not checked: the live site itself (blocked from this session; the publish runs are the evidence), played by hand, phones.
+
 ## 2026-12-23 — The dashboard sets each instance's overall level
 - Request: "make it so the admin on the dashboard can edit and manage the overall level of each instance". Branch `claude/instance-levels`.
 - New Instances page in the dashboard (guild master only, like Balance, Spawns and Portals): all 21 instances with their boss, the level in force, and before and after for every monster inside. Saved as `instances: { <id>: { level } }` in the balance document, with the version check and change log every other page has. The Rift, the Colosseum and the fishing charter are not in it (the Rift already scales with its party).

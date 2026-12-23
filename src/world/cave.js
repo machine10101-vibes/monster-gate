@@ -234,6 +234,17 @@ export function updateCaveTravel(game, dt) {
   }
 }
 
+/**
+ * The way out of a den stands behind the arriving hunter, so the follow camera would look at its back and not at the
+ * hunter. While the camera is on its far side only its swirl is drawn, on the ground where a hunter walks out.
+ */
+export function tendExitGate(world, cam) {
+  for (const gate of world.runeGates || []) {
+    if (gate.parent !== world.den?.group) continue;
+    gate.show((cam.x - gate.x) * Math.sin(gate.yaw) + (cam.z - gate.z) * Math.cos(gate.yaw) > 0.6);
+  }
+}
+
 export function enterCave(game, den = game.world.cave) {
   const w = game.world;
   const P = game.player.pos;
