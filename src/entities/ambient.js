@@ -3,6 +3,7 @@ import { buildHumanoid, S } from './humanoid.js';
 import { buildFowl, buildButterfly, buildCow } from './creatures.js';
 import { clamp, RNG, shade } from '../engine/voxel.js';
 import { ZONE, WATER_Y } from '../world/terrain.js';
+import { WEAVER_FACING } from '../world/weaverCorner.js';
 import { worldSeconds } from '../world/worldClock.js';
 
 /** Talk / F range. Matches Lira's stall so Mira is not tighter than the crate. */
@@ -96,6 +97,8 @@ const NPC_DEFS = [
   { id: 'otr_rogue', name: 'Jory Latch', title: 'Rogue Trainer', spot: 'otr_rogue', service: 'trainer', trainerClass: 'rogue', yaw: -1.65, look: { skin: 0xd8b08a, hair: 0x2a2420, hairStyle: 'short', tunic: 0x2e2a3a, sleeve: 0x4a4038, pants: 0x2a2622, boots: 0x1c1814, hat: 'hood', hatColor: 0x242030, strap: 0x5a4630, belt: true, seed: 435, eye: 0x6a5a8a }, lines: ['You walked up the front of the camp. Everyone does, the first time.', 'I teach the first cuts and how to go unlooked at. Sabine Farrow in Gilantre teaches the rest.'] },
   // Oakhollow's Enchanting Trainer: teaches enchantments for gold as the hunter's Enchanting level rises.
   { id: 'otr_enchanter', name: 'Ysolde Runewright', title: 'Enchanting Trainer', spot: 'otr_enchanter', service: 'enchanter', yaw: 2.52, look: { skin: 0xe6c0a0, hair: 0x2a1a3a, hairStyle: 'long', tunic: 0x5a2a7a, sleeve: 0x8a5ab0, pants: 0x2a2038, boots: 0x1e1626, hat: 'hood', hatColor: 0x3a1a5a, belt: true, seed: 434, eye: 0xc27bff }, lines: ['Steel remembers what you teach it. Fire, frost, blood: I can show you how to bind them all.', 'Every enchantment costs gold to learn and a little more to bind. Open the Enchanting window from your Stats page.'] },
+  // Oakhollow's Weaving Trainer: gives out the shears, and teaches patterns for gold as Weaving rises.
+  { id: 'otr_weaver', name: 'Wilhelmina Weftwood', title: 'Weaving Trainer', spot: 'otr_weaver', service: 'weaver', yaw: WEAVER_FACING, look: { skin: 0xe2b08a, hair: 0xd8d0c4, hairStyle: 'long', tunic: 0xa84f6a, sleeve: 0xf0e4cc, pants: 0x5a4436, boots: 0x3a2a20, hat: 'cap', hatColor: 0xe58fb4, belt: true, seed: 436, eye: 0x5a7a4a }, lines: ['A sheep, a pair of shears and a dry afternoon. That is all any robe ever was, to begin with.', 'Spinning and weaving I give away. Patterns cost gold, because patterns are where the mistakes were made, and I made all of them.'] },
   { id: 'dalla', name: 'Dalla', title: 'Item Merchant', spot: 'dalla', service: 'market', yaw: Math.PI, look: { skin: 0xe8b892, hair: 0x6a4428, tunic: 0x89652e, sleeve: 0xe9dfc8, pants: 0x40352c, boots: 0x30251b, belt: true, seed: 71 }, lines: ['Bring your gathered goods and monster parts for gold.'] },
   {
     id: 'guild',
@@ -112,6 +115,7 @@ const NPC_DEFS = [
       'Monster parts can be smithed into gear. Bram the blacksmith keeps the smithy by Greyrock Pit, just outside town. The forge and the anvils are inside.',
       'Lira the alchemist sells healing draughts and spirit philters from her stall on the south road.',
       'Ysolde Runewright, on the cobbles south-west of the well, teaches enchanting. Blood, frost and lightning bound to your own blade.',
+      'Wilhelmina Weftwood keeps a loom on the green behind the market stalls, above the pond. Ask her for a pair of shears, and she will have you in a robe of your own making.',
       'When the hunt starts to stick, press K. Warrior, Ranger, Mage, Paladin, and Rogue each keep three paths, and the same points raise your attributes.',
       'The board in the hall pins three bounties that pay gold and training. They rotate. Do not try to turn the same stack in twice.',
       'Hellspire and Dawnspire are still at war on the Endless Field. If you have the guild mark, ask me about the keeps.',

@@ -7,6 +7,7 @@ import { SPECIAL_ORE_LIST } from '../data/specialOres.js';
 import { PRECIOUS_LIST } from '../data/preciousMetals.js';
 import { arrowIdFor, headIdFor } from '../data/fletching.js';
 import { ESSENCE_GRADES } from '../data/enchanting.js';
+import { TEXTILE_MODELS } from './textileModels.js';
 import { bottleHeight, paintPotion, potionStyle } from './potionModels.js';
 
 const J = (c, x, y, z, s = 0, a = 0.07) => jitter(c, a, hash3(x, y, z, s));
@@ -1096,6 +1097,7 @@ const GOODS_MODELS = {
   maple_shaft: () => arrowShaft('maple'),
   arrow_shaft: () => arrowShaft('birch'),
   quiver: quiverModel,
+  ...TEXTILE_MODELS,
   __debug_pouch: trophyPouch,
   ...Object.fromEntries(ESSENCE_GRADES.map((e) => [e.id, () => essenceCrystal(e.hi, e.lo, e.grade)])),
 };

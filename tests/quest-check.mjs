@@ -16,7 +16,7 @@ const src = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
 export const QUEST_LINES = ['kit', 'story', 'class', 'skill', 'gate'];
 export const CLASS_IDS = ['warrior', 'ranger', 'mage', 'paladin', 'rogue'];
-export const GATHER_SKILLS = ['mining', 'smithing', 'fishing', 'cooking', 'woodcutting', 'firemaking', 'fletching', 'enchanting'];
+export const GATHER_SKILLS = ['mining', 'smithing', 'fishing', 'cooking', 'woodcutting', 'firemaking', 'fletching', 'enchanting', 'weaving'];
 
 /** The lowest quest level that may ask a hunter to fight each monster. Every type here lives on the World 1 server. */
 export const MONSTER_MIN_LEVEL = {

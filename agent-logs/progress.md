@@ -6978,6 +6978,19 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Added under Constraints: "After a merge conflict, resolve every file `git diff --name-only --diff-filter=U` lists, and do not commit until `grep -nE '^(<<<<<<<|=======|>>>>>>>)'` finds nothing in any of them". The proposal in `failures.md` is marked approved.
 - Verification: the grep finds a line-start marker in a sample file and finds nothing in AGENTS.md (its own line has the markers mid-line), `failures.md` or `progress.md`. Docs only: nothing to build or deploy beyond the Pages run on merge.
 
+## 2026-12-23 — Weaving: a new skill, cloth armor and its trainer
+
+- Request: a system for creating cloth armor: materials to collect for wool, a weaver trainer, a Weaving skill that turns wool or fur into cloth and fur, armor for mages, capes, hats and gloves, and quests to start weavers off.
+- Branch `claude/weaving-skill`, main merged in at `0e6cd98e` (one conflict in `src/systems/gather.js`; main's new chopping stance and the shearing are both kept).
+- Collecting: 84 sheep of six breeds in twelve flocks (`src/data/sheep.js`), Weaving 1, 15, 30, 50, 70 and 85. They are World 1 nodes: the server checks the level and the shears, rolls the clip, pays and saves; a shorn sheep is bare on every screen until its fleece grows back.
+- Making (`src/data/weaving.js`, `src/ui/weaving.js`): the Weaving window spins fleece into wool, weaves wool into cloth and pelts with wool into five furs, and tailors 51 pieces: six mage robe sets with cloaks, and a fur cape, hat and gloves of each fur. Tailoring needs the pattern, taught for gold.
+- Trainer: Wilhelmina Weftwood, on the green behind Oakhollow's market stalls. Quests: ten, "One Long Thread" (`src/data/skillQuests/weaving.js`); the first gives the shears.
+- XP: `tools/progression-audit.mjs` has Weaving at 200 h to 99, on the shared pace.
+- Verified on the merged code: `npm run build` ok; `npm test` 2623/2623, plus one test added after that run (`tests/weaving.test.js`, 9/9: all ten quests finished in order through the journal); persistence 62/62; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` 0 problems. `agent-logs/weaving/check.mjs`, two signed-in hunters on a local World 1: refused without shears, then one fleece and 7 XP paid and saved, and the other hunter saw the kneel, the shears, the bare sheep, the spinning and the robes. In the browser as a new hunter: the first quest from the talk to the hand-in, a pattern learned and a piece sewn.
+- Not checked: `npm run test:shaders` skips here (puppeteer-core is not installed); phones, real graphics cards; quests three to ten by hand in the browser; the admin panel by clicking.
+- To release: the site; World 1 on Render (it holds the sheep, so the site must not go out without it); the `admin` edge function (its skill list is in `_shared/statBounds.js`). No database migration.
+- Not merged or published.
+
 ## 2026-12-23 — Windward Haven: a teleport portal and a storage vault; the dashboard checks a portal's spot
 - Requests: "make sure we have a teleporting portal in the cold ridge fishing village as well as a hunter storage vault", then "admins ... from the admin dashboard can add teleport portals". Branch `claude/coldridge-portal-vault`.
 - Before: Windward Haven (Coldridge, tile 19) had neither. The dashboard could already place portals (the Portals page, guild master only, since #603), but nobody has saved one yet (`stat_overrides` has no `portals`). The live `admin` function is identical to the repo's files, so saving from the page works as it is.

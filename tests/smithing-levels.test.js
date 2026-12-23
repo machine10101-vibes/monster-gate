@@ -7,7 +7,7 @@ import { GEAR_FIELDS, GEAR_REQ_FIELDS, sanitizeStatOverrides } from '../supabase
 import { applyStatOverrides, clearStatOverrides } from '../src/data/statOverrides.js';
 import { Progress } from '../src/systems/progress.js';
 import { xpForLevel } from '../src/data/gathering.js';
-import { isFletchedBow } from '../src/data/bowyer.js';
+import { madeAtForge } from '../src/data/bowyer.js';
 
 const src = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
@@ -40,7 +40,7 @@ test('metal gear keeps its metal\'s levels; a monster\'s gear starts at its base
 });
 
 test('a hunter sees a forge piece only at its Smithing level, or once they have made it', () => {
-  const g = GEAR.find((x) => forgeable(x) && !isFletchedBow(x) && x.reqSmith === 30);
+  const g = GEAR.find((x) => forgeable(x) && madeAtForge(x) && x.reqSmith === 30);
   assert.ok(g);
   assert.equal(smith(29).smithKnown(g), false);
   assert.equal(smith(30).smithKnown(g), true);
@@ -54,8 +54,8 @@ test('a hunter sees a forge piece only at its Smithing level, or once they have 
 });
 
 test('more pieces appear as Smithing rises', () => {
-  // Bows are made by fletching, so Smithing alone opens every forgeable piece but them.
-  const atForge = (g) => forgeable(g) && !isFletchedBow(g);
+  // Bows are made by fletching and clothes by weaving, so Smithing alone opens every other forgeable piece.
+  const atForge = (g) => forgeable(g) && madeAtForge(g);
   const seen = (lvl) => GEAR.filter(atForge).filter((g) => smith(lvl).smithKnown(g)).length;
   const counts = [1, 15, 30, 50, 70, 90, 99].map(seen);
   for (let i = 1; i < counts.length; i++) assert.ok(counts[i] > counts[i - 1], counts.join(' '));
