@@ -4982,12 +4982,12 @@ class Game {
    * Every hit on a monster. kind is 'melee', 'ranged', 'spell' or 'dot'. On World 1 the damage the
    * client worked out (exactly as in solo play) is sent to the server, which bounds and applies it.
    */
-  /** A companion order from the pet bar: 'aggressive', 'defensive' or 'skill' (the pet's own attack). */
-  petCommand(what) {
+  /** A companion order from its bar: 'aggressive', 'defensive' or 'skill' (the pet's own attack; n: which, for an elemental's three). */
+  petCommand(what, n = 1) {
     if (this.player?.dead) return false;
-    if (what === 'skill') return petSkill(this);
+    if (what === 'skill') return petSkill(this, n);
     if (!setPetMode(this, what)) return false;
-    const who = PETS[this.progress?.activePet]?.name || 'Pet';
+    const who = this.progress?.classId === 'mage' ? 'Elemental' : PETS[this.progress?.activePet]?.name || 'Pet';
     this.hud.toast(what === 'aggressive' ? `${who}: Aggressive. It attacks hostile monsters near you.` : `${who}: Defensive. It attacks only what strikes you.`, 1600);
     return true;
   }

@@ -181,6 +181,7 @@ const mage = {
     { id: 'spark', name: 'Spark', level: 3, gold: 37, kind: 'active', shape: 'spark', resource: 8, cd: 2, power: 7, desc: 'A quick, cheap bolt.' },
     { id: 'flamewave', name: 'Flame Wave', level: 5, gold: 85, kind: 'special', shape: 'wave', resource: 16, cd: 8, power: 12, reach: 3.3, dot: 0.25, desc: 'A cone of fire that burns.' },
     { id: 'icenova', name: 'Ice Nova', level: 6, gold: 118, kind: 'special', shape: 'nova', resource: 18, cd: 9, power: 9, radius: 3.2, desc: 'Frost bursts around you. Foes already chilled are frozen solid.' },
+    { id: 'summonelemental', name: 'Summon Elemental', level: 7, gold: 157, kind: 'special', shape: 'nova', look: ['meteor', 'icenova'], resource: 24, cd: 60, dur: 30, desc: 'An elemental fights at your side for 30 seconds, with three skills of its own. Your deepest talent tree decides which one answers: magma for Fire, frost for Ice, storm for Lightning.' },
     { id: 'chainlightning', name: 'Chain Lightning', level: 8, gold: 202, kind: 'special', shape: 'chain', resource: 16, cd: 7, desc: 'Lightning jumps across up to four foes.' },
     { id: 'blink', name: 'Blink', level: 10, gold: 310, kind: 'special', shape: 'spark', look: ['spark', 'leap'], resource: 12, cd: 10, desc: 'Vanish and step a short way forward in a flash of light. Foes where you stood are chilled.' },
     { id: 'meteor', name: 'Meteor', level: 12, gold: 442, kind: 'special', shape: 'fire', resource: 22, cd: 10, power: 24, desc: 'Call down a slow, heavy fireball. The blast burns everything it catches.' },

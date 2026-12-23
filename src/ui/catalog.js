@@ -16,6 +16,7 @@ import { goodsMesh, goodsVoxels } from '../world/gatherModels.js';
 import { isArrowPart } from '../world/arrowPartModels.js';
 import { animateHorse, buildHorseModel, disposeHorseModel, layReins } from '../world/horseModels.js';
 import { animatePet, buildPetModel } from '../world/petModels.js';
+import { buildElementalModel, poseElemental } from '../world/elementalModels.js';
 import { GOODS, HEADS_PER_BAR, isFishGood } from '../data/gathering.js';
 import { headIdFor } from '../data/fletching.js';
 import { craftSkillLabel, craftSkillOf, isFletchedBow } from '../data/bowyer.js';
@@ -281,6 +282,14 @@ export function buildSubject(spec, silhouette) {
     release = () => {};
     yaw = 0.9;
     pitch = 0.16;
+  } else if (spec.kind === 'elemental') {
+    // A Mage's elemental at rest, as it stands in the world: the admin Content tab.
+    const el = buildElementalModel(spec.id);
+    tilt.add(el.root);
+    poseElemental(el, 2.4);
+    release = () => el.dispose();
+    yaw = 0.45;
+    pitch = 0.12;
   } else if (spec.kind === 'set') {
     // A set shows the shield or the book that belongs to it; one with neither (a ruler's regalia) shows none.
     const tierExtra = setById(spec.id).tier === 'metal' ? 'shield' : setById(spec.id).tier === 'cloth' ? 'book' : null;

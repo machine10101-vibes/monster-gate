@@ -15,7 +15,7 @@ const DT = 1 / 60;
 const frames = (pose) => Array.from({ length: 101 }, (_, i) => i / 100).map((u) => ({ u, ...samplePose(pose, u) }));
 
 test('every mage spell works the free hand: it opens, turns at the wrist and closes as the pose hands back', () => {
-  assert.equal(ACTIVE.length, 17);
+  assert.equal(ACTIVE.length, 18);
   for (const id of ACTIVE) {
     const f = frames(SKILL_POSES[id]);
     const open = f.filter((x) => x.w === 1 && (x.v.oL || 0) > 0.5);
