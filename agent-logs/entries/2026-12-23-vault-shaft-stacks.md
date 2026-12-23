@@ -7,3 +7,4 @@
 - Failure, iteration 1: `Identifier 'STORAGE_MAX_STACK' has already been declared`. Root cause: it was imported already. Outcome: the extra line removed.
 - Not checked: a real device, the live site signed in.
 - Server: World 1 does not use these files, and its stack cap is 99,999, so no World 1, database or edge function change is needed.
+- Release: squash-merged as `eb5dd23` (#842), CI passed. Main had gained only the dashboard change #838 and a release note since the checks. Pages run 51332593669 passed and monstergate.online serves build eb5dd23, with the pile joining found in its scripts. No World 1, database or edge function deploy was needed.

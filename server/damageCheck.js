@@ -1,5 +1,5 @@
 import { SKILLS } from '../src/data/skills.js';
-import { ROGUE_HIT_ALLOWANCE, rogueSkillBlow } from '../src/systems/rogue.js';
+import { ROGUE_HIT_ALLOWANCE } from '../src/systems/rogue.js';
 
 /**
  * World 1 hits use the damage the hunter's client worked out, exactly as in solo play (combo,
@@ -8,8 +8,9 @@ import { ROGUE_HIT_ALLOWANCE, rogueSkillBlow } from '../src/systems/rogue.js';
  *
  *   - the source kind is known, and a named skill exists and is one the hunter has learned;
  *   - the target is within reach of that kind of hit;
- *   - one hit is no larger than the strongest hit the hunter's weapon allows (HIT_MULT covers
- *     the heavy combo step, a critical, the roll's top end and every stacked passive and buff);
+ *   - one hit is no larger than the strongest the hunter's weapon allows (HIT_MULT covers the heavy combo step, a
+ *     critical, the roll's top end and a new hunter's passives and buffs) or their class can land at their level
+ *     (STRONGEST);
  *   - each hunter's damage to one monster stays inside a rolling budget.
  *
  * A tampered client can therefore hit no harder than a strong honest build, and never one-shot a
@@ -29,37 +30,58 @@ export const RANGE = { melee: 10, ranged: 34, spell: 34, dot: 64 };
 
 /** Talent points a hunter can spend: every rank of every talent, attribute and mastery of a class. */
 const MOST_POINTS = 63;
-
 /**
- * The strongest spell a Mage can honestly land, whatever is in the hand. Spells grow with talent points, robes, book
- * and jewels, not with the weapon. points: talent points the hunter's level has earned. The slope is Arcana, the
- * masteries and the talents those points also buy; the best gear, a frozen foe and an ally's mark are counted.
- * server/tests/mage-limit.test.js holds this above a full build at every number of points.
+ * The strongest hits each class can honestly land, by talent points earned: [from, low, to, high] stays at low up to
+ * `from` points, climbs evenly to high at `to`, and stays there. A skill grows with points and gear and not with the
+ * weapon, so its numbers are damage before the 5% every point adds. A swing or a shot of the weapon in hand is
+ * counted in times the weapon. Both allow the best gear, every buff of the class, a critical at the top of its roll, a
+ * weakened foe and an ally's mark. Kinds left out stay under the limits every class has.
+ * server/tests/honest-hits.test.js plays every skill and weapon at every number of points against this.
  */
-export function mageSpellBlow(points = 0) {
-  const n = Math.min(MOST_POINTS, Math.max(0, Number(points) || 0));
-  return Math.round((90 + 7.7 * Math.min(34, n)) * (1 + n * 0.05));
+const STRONGEST = {
+  warrior: { skill: { melee: [0, 58, 47, 791], ranged: [25, 40, 26, 72] }, swing: { melee: [0, 12, 28, 80] } },
+  paladin: { skill: { melee: [0, 73, 13, 163], spell: [8, 285, 36, 1143] }, swing: { melee: [0, 12, 18, 29], spell: [1, 11, 24, 35] } },
+  rogue: { skill: { melee: [0, 100, 29, 797] }, swing: { melee: [0, 17, 17, 49] } },
+  mage: { skill: { spell: [0, 76, 46, 357] }, swing: { melee: [0, 9, 1, 9], spell: [0, 9, 41, 35] }, procs: 1.5 },
+  ranger: { skill: { spell: [0, 87, 31, 199], ranged: [6, 216, 21, 1167] }, swing: { melee: [0, 12, 1, 12], ranged: [0, 12, 24, 34] } },
+};
+/** What a hit can set off lands as a spell: Godslayer's judgment, the strongest, deals 1.2 times the hit. A Mage's Shatter adds a quarter. */
+const PROC_SHARE = 1.2;
+/** One tick of the strongest burn a hit can leave: a tenth of it, less the mark, which burns do not get. */
+const DOT_SHARE = 0.06;
+
+const ramp = ([from, low, to, high], n) => low + (high - low) * Math.min(1, Math.max(0, (n - from) / (to - from)));
+
+/** The strongest hit of this kind from the hunter's own hand at their level; 0 when class or level is not known. */
+function ownBlow(kind, weaponDmg, classId, grown) {
+  const best = STRONGEST[classId];
+  if (!best || !grown) return 0;
+  const n = Math.min(MOST_POINTS, Math.max(0, Number(grown.points) || 0));
+  const skill = best.skill[kind] ? ramp(best.skill[kind], n) * (1 + n * 0.05) : 0;
+  const swing = best.swing[kind] ? ramp(best.swing[kind], n) * weaponDmg : 0;
+  return Math.round(Math.max(skill, swing) * (kind === 'melee' ? Math.max(1, Number(grown.strength) || 1) : 1));
 }
 
-const skillBlow = (grown) => (grown ? rogueSkillBlow(grown.points, grown.strength) : 0);
+/** The same, with what the hit sets off. It can pass MAX_HIT: a full build's finisher does. */
+function honestBlow(kind, weaponDmg, classId, grown) {
+  if (kind !== 'spell' && kind !== 'dot') return ownBlow(kind, weaponDmg, classId, grown);
+  const most = Math.max(...['melee', 'ranged', 'spell'].map((k) => ownBlow(k, weaponDmg, classId, grown)));
+  return Math.round(most * (kind === 'dot' ? DOT_SHARE : STRONGEST[classId]?.procs || PROC_SHARE));
+}
 
 /**
  * Largest single hit of this kind for a weapon with base damage weaponDmg. A Rogue's melee blow may be a backstab
- * (double, and more with Cold Blood), so their melee cap is that much higher, and never below what their skills reach
- * at their own level (src/systems/rogue.js). A Mage's spell cap has the same kind of floor (mageSpellBlow).
- * grown: { points, strength }, what the hunter's level is worth.
+ * (double, and more with Cold Blood), so their melee cap is that much higher. classId and grown, { points, strength }
+ * (what the hunter's level is worth), raise it to what the class can land at that level.
  */
 export function hitCap(weaponDmg, kind, classId = null, grown = null) {
   const w = Math.max(10, Number(weaponDmg) || 0);
-  if (kind === 'dot') return DOT_CAP;
+  const honest = honestBlow(kind, w, classId, grown);
+  if (kind === 'dot') return Math.max(DOT_CAP, Math.min(Math.round(MAX_HIT * DOT_SHARE), honest));
   const weaponHit = Math.round(w * HIT_MULT);
-  if (kind !== 'melee') {
-    const spell = kind === 'spell' && classId === 'mage' && grown ? mageSpellBlow(grown.points) : 0;
-    return Math.min(MAX_HIT, Math.max(SKILL_FLOOR, weaponHit, spell));
-  }
+  if (kind !== 'melee') return Math.min(MAX_HIT, Math.max(SKILL_FLOOR, weaponHit, honest));
   const melee = Math.max(90, weaponHit);
-  if (classId !== 'rogue') return Math.min(MAX_HIT, melee);
-  return Math.min(MAX_HIT, Math.max(Math.round(melee * ROGUE_HIT_ALLOWANCE), skillBlow(grown)));
+  return Math.min(MAX_HIT, Math.max(classId === 'rogue' ? Math.round(melee * ROGUE_HIT_ALLOWANCE) : melee, honest));
 }
 
 /** How much one hunter may take off one monster inside BUDGET_WINDOW_MS. */
@@ -69,7 +91,7 @@ export function budgetFor(weaponDmg, classId = null, grown = null) {
 
 /**
  * Validates one client hit. learned is the hunter's learned skill map (or null when unknown);
- * classId is the hunter's saved class (or null), grown what a Rogue's or a Mage's level is worth (hitCap). recent is [{ t, dmg }] for this hunter and monster. Returns { ok, damage } or { ok: false, reason }.
+ * classId is the hunter's saved class (or null), grown what the hunter's level is worth (hitCap). recent is [{ t, dmg }] for this hunter and monster. Returns { ok, damage } or { ok: false, reason }.
  */
 export function checkClientHit({ kind, skill = null, damage, weaponDmg, learned = null, classId = null, grown = null, dist, recent = [], now = Date.now() }) {
   if (!KINDS.has(kind)) return { ok: false, reason: 'Unknown hit.' };
@@ -81,8 +103,8 @@ export function checkClientHit({ kind, skill = null, damage, weaponDmg, learned 
   }
   if (!(Number(dist) <= RANGE[kind])) return { ok: false, reason: 'Monster is out of range.' };
   const cap = hitCap(weaponDmg, kind, classId, grown);
-  // A Rogue's finisher with everything stacked can honestly pass the hard ceiling: it lands at the ceiling.
-  if (raw > cap && cap === MAX_HIT && kind === 'melee' && classId === 'rogue' && raw <= skillBlow(grown)) raw = cap;
+  // A full build can honestly pass the hard ceiling: the hit lands at the ceiling.
+  if (raw > cap && raw <= honestBlow(kind, Math.max(10, Number(weaponDmg) || 0), classId, grown)) raw = cap;
   if (raw > cap) return { ok: false, reason: 'Hit is too strong.' };
   const spent = recent.filter((h) => now - h.t < BUDGET_WINDOW_MS).reduce((s, h) => s + h.dmg, 0);
   if (spent + raw > budgetFor(weaponDmg, classId, grown)) return { ok: false, reason: 'Too much damage too fast.' };
