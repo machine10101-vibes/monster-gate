@@ -224,10 +224,17 @@ const ward = (crew) => V.wards.find((w) => w.crew === crew);
 const beside = (w, depth, side = 0) => [w.x + w.nx * depth - w.nz * side, w.z + w.nz * depth + w.nx * side];
 /** Both screens must say of ward `crew` what the server's crew says. */
 async function wardsAgree(label, crew) {
-  const [a, b] = await Promise.all(both.map(wardsOn));
-  const wa = a.find((w) => w.crew === crew);
-  const wb = b.find((w) => w.crew === crew);
-  const left = standing(crew);
+  // A screen recounts every quarter second of its own clock, which runs up to 2.5 s late on a page drawn at 3 frames
+  // a second: give it time to catch up before calling it a disagreement.
+  let wa; let wb; let left;
+  for (const until = Date.now() + 8000; ;) {
+    const [a, b] = await Promise.all(both.map(wardsOn));
+    wa = a.find((w) => w.crew === crew);
+    wb = b.find((w) => w.crew === crew);
+    left = standing(crew);
+    if ((wa.left === left && wb.left === left) || Date.now() > until) break;
+    await sleep(250);
+  }
   step(label, { ward: ward(crew).name, server: { standing: left }, ann: wa, bea: wb });
   if (wa.left !== left || wb.left !== left || wa.shut !== left > 0 || wb.shut !== left > 0) problem(`${label}: the screens say ${wa.left} and ${wb.left} of the crew stand, the server says ${left}`);
 }
@@ -390,10 +397,10 @@ await Promise.all(both.map((h) => h.page.evaluate((id) => { window.__told = { id
 await Promise.all(both.map((h) => startWatch(h, king.id)));
 const truth = [];
 const poll = setInterval(() => { const st = livePrince()?.state || 'idle'; if (truth[truth.length - 1] !== st) truth.push(st); }, 10);
-await sleep(40000);
-clearInterval(poll);
-await sleep(500);
+await sleep(40500);
 const told = await Promise.all(both.map((h) => h.page.evaluate(() => window.__told.run)));
+// The server's log runs until both screens are read: stopped sooner, it misses an attack the screens already have.
+clearInterval(poll);
 const [ka, kb] = await Promise.all(both.map(stopWatch));
 const realms = await Promise.all(both.map((h) => h.page.evaluate(() => window.__game.world.realm)));
 for (const h of both) console.log('realm changes', h.name, JSON.stringify(await h.page.evaluate(() => window.__realm.map((r) => `${r.to}@${r.at} hp ${r.hp} ${r.stack.split(' < ')[1] || ''}`))));

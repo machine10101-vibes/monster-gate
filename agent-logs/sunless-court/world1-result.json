@@ -26,7 +26,7 @@
   {
    "name": "seen-from-the-top",
    "bea": {
-    "x": 14.4,
+    "x": 15.4,
     "y": -10.5,
     "wading": false
    }
@@ -140,14 +140,12 @@
    "ann": [
     "windS",
     "strikeS",
-    "recover",
-    "chase"
+    "recover"
    ],
    "bea": [
     "windS",
     "strikeS",
-    "recover",
-    "chase"
+    "recover"
    ]
   },
   {
@@ -156,8 +154,7 @@
    "ann": [
     "windP",
     "strikeP",
-    "recover",
-    "chase"
+    "recover"
    ],
    "bea": [
     "windP",
@@ -207,7 +204,7 @@
     "crew": 1,
     "shut": false,
     "left": 0,
-    "drawn": 0.25
+    "drawn": 0.39
    }
   },
   {
@@ -250,13 +247,13 @@
     "crew": 2,
     "shut": false,
     "left": 0,
-    "drawn": 0.17
+    "drawn": 0.63
    },
    "bea": {
     "crew": 2,
     "shut": false,
     "left": 0,
-    "drawn": 0.15
+    "drawn": 0.5
    }
   },
   {
@@ -297,14 +294,12 @@
    "name": "shadowguard-strokes",
    "id": "courtshadowguard_13",
    "ann": [
-    "idle",
     "chase",
     "windO",
     "strikeO",
     "recover"
    ],
    "bea": [
-    "idle",
     "chase",
     "windO",
     "strikeO",
@@ -325,13 +320,13 @@
     "crew": 3,
     "shut": false,
     "left": 0,
-    "drawn": 0.31
+    "drawn": 0.63
    },
    "bea": {
     "crew": 3,
     "shut": false,
     "left": 0,
-    "drawn": 0.17
+    "drawn": 0.56
    }
   },
   {
@@ -348,8 +343,6 @@
   {
    "name": "prince-server",
    "attacks": [
-    "lancewind",
-    "eclipsewind",
     "shadowstepwind",
     "rendwind",
     "crescentwind",
@@ -359,14 +352,15 @@
     "crescentwind",
     "rendwind",
     "crescentwind",
-    "rendwind"
+    "rendwind",
+    "crescentwind",
+    "rendwind",
+    "crescentwind"
    ]
   },
   {
    "name": "prince-told",
    "ann": [
-    "lancewind",
-    "eclipsewind",
     "shadowstepwind",
     "rendwind",
     "crescentwind",
@@ -376,11 +370,12 @@
     "crescentwind",
     "rendwind",
     "crescentwind",
-    "rendwind"
+    "rendwind",
+    "crescentwind",
+    "rendwind",
+    "crescentwind"
    ],
    "bea": [
-    "lancewind",
-    "eclipsewind",
     "shadowstepwind",
     "rendwind",
     "crescentwind",
@@ -390,14 +385,15 @@
     "crescentwind",
     "rendwind",
     "crescentwind",
-    "rendwind"
+    "rendwind",
+    "crescentwind",
+    "rendwind",
+    "crescentwind"
    ]
   },
   {
    "name": "prince-played",
    "ann": [
-    "lancewind",
-    "eclipsewind",
     "shadowstepwind",
     "rendwind",
     "crescentwind",
@@ -407,11 +403,12 @@
     "crescentwind",
     "rendwind",
     "crescentwind",
-    "rendwind"
+    "rendwind",
+    "crescentwind",
+    "rendwind",
+    "crescentwind"
    ],
    "bea": [
-    "lancewind",
-    "eclipsewind",
     "shadowstepwind",
     "rendwind",
     "crescentwind",
@@ -421,33 +418,36 @@
     "crescentwind",
     "rendwind",
     "crescentwind",
-    "rendwind"
+    "rendwind",
+    "crescentwind",
+    "rendwind",
+    "crescentwind"
    ]
   },
   {
    "name": "prince-place",
    "ann": {
-    "x": 2395.4,
+    "x": 2395,
     "y": 2,
-    "z": 1243.2
+    "z": 1238.4
    },
    "bea": {
-    "x": 2395.4,
+    "x": 2395,
     "y": 2,
-    "z": 1243.2
+    "z": 1238.4
    },
    "server": {
-    "x": 2395.4,
+    "x": 2395,
     "y": 2,
-    "z": 1243.2
+    "z": 1238.4
    },
    "floorY": 2
   },
   {
    "name": "prince-picture",
-   "server": "rendwind",
-   "ann": "crescentwind",
-   "bea": "crescentwind"
+   "server": "crescentwind",
+   "ann": "recover",
+   "bea": "recover"
   },
   {
    "name": "crew-returns",
@@ -465,13 +465,13 @@
     "crew": 1,
     "shut": true,
     "left": 6,
-    "drawn": 0.93
+    "drawn": 0.78
    },
    "bea": {
     "crew": 1,
     "shut": true,
     "left": 6,
-    "drawn": 0.93
+    "drawn": 1
    }
   },
   {
@@ -505,13 +505,13 @@
   },
   {
    "name": "blows-landed",
-   "Beacourt<-darkelfblade": 74,
-   "Beacourt<-darkelfhexer": 40,
-   "Anncourt<-darkelfblade": 73,
-   "Anncourt<-darkelfhexer": 32,
-   "Anncourt<-shadowguard": 14,
-   "Anncourt<-darkprince": 18,
-   "Beacourt<-darkprince": 2
+   "Beacourt<-darkelfhexer": 47,
+   "Beacourt<-darkelfblade": 85,
+   "Anncourt<-darkelfblade": 83,
+   "Anncourt<-darkelfhexer": 38,
+   "Anncourt<-shadowguard": 17,
+   "Anncourt<-darkprince": 20,
+   "Beacourt<-darkprince": 1
   }
  ],
  "problems": [],

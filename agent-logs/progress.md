@@ -6747,3 +6747,10 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - World 1 stays on `bc6cbeaf7d79`: nothing under `server/`, `src/data` or `supabase/` changed since, so no Render deploy, database or edge function change was needed.
 - What players see: yeti claws hang down, feet stay flat and roll off the toes, free hands hang and swing, knees bend as the leg comes forward, demons' arms hang at their sides, Snow Yetis swipe when they strike.
 - Not checked: live fights on the site, two players side by side, frame rate in a crowd, phones.
+## 2026-12-22 08:04 UTC — Review fixes for the dark elf art (follow-up to #754)
+- #754 was merged and published by another session while this review was running, so the fixes come as their own change. #754 gives the Sunless Court's Blade, Hexer, Shadowguard and Prince their own faces, armour, skirts, greaves and swords in place of the pirates', and adds jewellery, collars and guards to Casindora's three dark elves. Models only: no stats, posts, drops, server or shared data.
+- Fixes from the review: the Shadowguard's hair no longer shows through the helmet; the camp elves' collars are closed plates instead of rib-like stripes.
+- Cost against main: triangles between 18% fewer and 7% more per model, up to four more draw calls each, build time no slower. Pirates and dwarfs share the rig and are unchanged.
+- Verified: `npm run build`; client tests 2152 passed (one new: no hair through the helm or hood), 0 failed; server tests 310 passed, 0 failed (run before moving onto the newest main, which changed only the HUD and logs); `node server/scripts/smoke.mjs` ok. Court model sheets through every stroke of the four ranks, and the camp lineup.
+- Two hunters on a local World 1 through the whole Sunless Court (`agent-logs/sunless-court/world1.mjs`): "ok: both screens agree" on the third run (also before that move). Same guards, strokes, bolts and Prince attacks on both screens, and every veil fell for both. The first two runs failed on the check's own timing (see `failures.md`).
+- To release: the site only. No World 1, Supabase or migration change. Not merged or published.
