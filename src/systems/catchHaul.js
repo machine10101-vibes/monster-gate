@@ -380,12 +380,17 @@ export function tickCatch(body, dt) {
   const p = h.root.position;
   let sx = 1;
   let sy = 1;
-  const k = span(u, rod ? 0 : 0.06, grab);
-  if (k < 1) {
+  const k = rod ? span(u, 0.02, grab * 0.84) : span(u, 0.06, grab);
+  if (u < grab) {
     haulFrom(body, a, FROM);
     p.lerpVectors(FROM, GRIP, k);
-    // On the line it swings up in an arc, high enough to clear the edge of a dock.
-    if (rod) p.y += Math.sin(k * Math.PI) * 0.9;
+    // On the line it is drawn up first and then swings in, over the edge of a dock or a ship's rail: the higher the
+    // hunter stands above the water, and the longer the fish, the higher it goes.
+    if (rod) {
+      const drop = clamp(body.pos.y - FROM.y - 0.25, 0, 1.4);
+      const lift = span(u, 0, grab * 0.5) * (1 - span(u, grab * 0.62, grab));
+      p.y = lerp(FROM.y, GRIP.y, span(u, 0, grab * 0.6)) + lift * (0.45 + drop * 0.7 * len);
+    }
     if (!rod) sx = sy = lerp(0.55, 1, k);
   } else p.copy(GRIP);
   h.hook.copy(p);
