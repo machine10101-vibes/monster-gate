@@ -49,12 +49,14 @@ try {
     const den = g.world[`${d}Den`];
     const { enterCave } = await import('/src/world/cave.js');
     enterCave(g, den);
+    den.cool = 1e9; // stay in, however close a view stands to the exit gate
+    setInterval(() => { den.cool = 1e9; }, 200);
     await new Promise((r) => setTimeout(r, 1200));
     return den.group.children.filter((o) => /-(arch|trilithon)$/.test(o.name)).map((o) => [o.position.x, o.position.z, o.rotation.y]);
   }, SHORT);
   console.log('ARCHES', JSON.stringify(arches.map(([x, z, r]) => [+(x - V.ox).toFixed(1), +(z - V.oz).toFixed(1), +r.toFixed(2)])));
   // Arrive: where a hunter first stands, and exit: turned round to face the exit gate (the camera on its near side).
-  // On the way: the hunter stands on each stretch, seen by the follow camera. Span: a fixed camera on the way itself,
+  // Near and under: the hunter 5 m short of an arch, and 3 m past it. On the way: the hunter stands on each stretch, seen by the follow camera. Span: a fixed camera on the way itself,
   // looking at an arch from 12 m off along the path.
   const SP = [V.spawn.x - V.ox, V.spawn.z - V.oz];
   const VIEWS = { arrive: [SP, null, null], exit: [[SP[0], SP[1] - 6], null, null, 0] };
@@ -73,6 +75,8 @@ try {
       if (!best || off < best.off) best = { off, u };
     });
     const { u } = best;
+    VIEWS[`near${k}`] = [[x - V.ox - u[0] * 5, z - V.oz - u[1] * 5], null, null];
+    VIEWS[`past${k}`] = [[x - V.ox + u[0] * 3, z - V.oz + u[1] * 3], null, null];
     const F = V.floor ?? 1.7;
     VIEWS[`span${k}`] = [[x - V.ox - u[0] * 11, z - V.oz - u[1] * 11], [x - u[0] * 13, F + 5, z - u[1] * 13], [x, F + 4, z]];
   });
