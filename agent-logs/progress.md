@@ -6806,3 +6806,10 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Verified: `npm test` in four parts, 2550 pass and 1 fail; that one pinned the old hatchet hold, was updated, and its file passes. `npm run build` ok; server smoke ok. Live key-press loop as a warrior (walk, attack, roll, skill): no page errors. `agent-logs/wood-chop/two-hunters.mjs` on a local World 1: both screens alternate sides with the edge to the trunk. Pictures in `agent-logs/wood-chop/`.
 - Not checked: phones, a real graphics card, chopping the wild tree types by eye (sizes measured only), quests and village by hand.
 - Not released: pushed to the branch only.
+
+## 2026-12-23 — Release: woodcutting side cuts (#794)
+
+- Merged #794 (squash 4cb0a0ac) into main. "Build and publish GitHub Pages" and "World 1 production verification" on 4cb0a0ac: success. monstergate.online `version.json` is `{"build":"4cb0a0a"}`.
+- PR checks `test-and-build` and `verify`: success on 2d07cdba. Local checks are in the entry above.
+- Deploys: no World 1 deploy, database or edge function change needed. The server uses only `cleanAct` from the changed files, and that is unchanged; World 1 runs bc6cbeaf with no difference to main in `server/`, `src/data` or `supabase/`.
+- Not checked: the live site by playing it, phones, a real graphics card, tree types other than birch, oak and maple by eye.
