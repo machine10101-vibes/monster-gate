@@ -22,6 +22,7 @@
 - Log every failure and retry reason in `agent-logs/`
 - When adding dens, monsters or gear, grep `tests/` in the same change for lists and counts that pin the existing content (den lists, landing ids, gear and trophy counts) and update them
 - When a Supabase migration is applied through the MCP `apply_migration` tool, it is recorded under the apply time, not the version in the filename. In the same change, run `list_migrations`, rename the repo file to the version it shows, and update any test that reads the file by name. Otherwise the Supabase Preview check fails with "Remote migration versions not found in local migrations directory"
+- After a merge conflict, resolve every file `git diff --name-only --diff-filter=U` lists, and do not commit until `grep -nE '^(<<<<<<<|=======|>>>>>>>)'` finds nothing in any of them
 
 ## Tools you can use
 - Read/write files

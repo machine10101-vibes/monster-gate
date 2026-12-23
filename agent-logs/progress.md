@@ -6956,3 +6956,8 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - World 1 stays on `cde41658255a` (`/healthz` ok): nothing under `server/`, `src/data` or `supabase/` changed since that build. No Render deploy, database or edge function change was needed.
 - What players see: casts start in the hips and meet at the blow, warrior skills redrawn, whirls stepped round, hops at human height, leaps land with their blow, heavy blows in front of the feet. Hurl Axe leaves the hand 0.12 s after the press.
 - Not checked: casts on the live site by eye, phones, two real players watching each other cast, and the seven skills that need a foe near in a live fight.
+
+## 2026-12-23 — AGENTS.md: check every conflicted file for markers before committing
+- Request: "Yes add the rule to agents" (the proposal in `failures.md` after the third time conflict markers were committed: cba0e0d4, 555a87a5, ce11661).
+- Added under Constraints: "After a merge conflict, resolve every file `git diff --name-only --diff-filter=U` lists, and do not commit until `grep -nE '^(<<<<<<<|=======|>>>>>>>)'` finds nothing in any of them". The proposal in `failures.md` is marked approved.
+- Verification: the grep finds a line-start marker in a sample file and finds nothing in AGENTS.md (its own line has the markers mid-line), `failures.md` or `progress.md`. Docs only: nothing to build or deploy beyond the Pages run on merge.
