@@ -47,7 +47,8 @@ test('Varkarn and the beetles keep the joints the game walks and strikes with', 
   // The one a hunter rides is the same beetle under a saddle: every joint in the same place.
   const [wild, ridden] = [tuskBeetleKind(false), tuskBeetleKind(true)];
   assert.deepEqual(ridden.spec.map((p) => [p.id, p.parent, p.pivot]), wild.spec.map((p) => [p.id, p.parent, p.pivot]));
-  assert.ok(ridden.tris < 50000);
+  // Carved finer, with its tack on, and still well under a riding horse.
+  assert.ok(ridden.tris > wild.tris && ridden.tris < 70000, `the battle beetle: ${ridden.tris} triangles`);
 });
 
 test('their feet reach the ground and nothing hangs below it', () => {

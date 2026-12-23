@@ -445,6 +445,8 @@ export function buildVarkarn() {
 /* ------------------------------------------------------------ Tusk Beetle ------------------------------------------------------------ */
 
 const BK = 1.5;
+/** The ridden one is carved finer: its rider sees it up close all day, and there is one to a hunter. */
+const MOUNT_K = 1.95;
 const BLEGS = [
   { id: 'L1', s: 1, z: 12, dz: 4 },
   { id: 'R1', s: -1, z: 12, dz: 4 },
@@ -472,6 +474,69 @@ function wingCases() {
   };
 }
 
+/* The tack of the one hunters ride: an embroidered cloth, a tufted seat, a bridle set with rubies. */
+const BLANKET = [0x3a2c1c, 0x5c4629, 0x7c6038, 0x9a7a4a];
+const LEATHER = [0x24120e, 0x3a1f17, 0x552f22, 0x744431, 0x94603f];
+const gemPaint = (q) => (q.ny > 0.62 && q.nx * 0.6 + q.nz > 0.1 ? 0xff8a90 : toneAt(RUBY, 0.45 + q.ny * 0.5 + q.nz * 0.12));
+const tasselPaint = (q) => (q.shape.along(q.x, q.y, q.z) < 0.34 ? gold(q, 0.1) : frac(Math.atan2(q.nx, q.nz) * 2.6) < 0.4 ? VELVET[1] : VELVET[3]);
+/** The saddlecloth lies from behind the shoulders to well back on the wing cases; its hem falls in four points a side. */
+const CLOTH = { z: -2.8, half: 11.2, sun: -7.6 };
+const clothHem = (z) => 13.4 + Math.abs(frac((z - CLOTH.z + CLOTH.half) / 5.6) - 0.5) * 4.4;
+function saddleCloth() {
+  const shell = ell('case', CASE.c, [CASE.r[0] + 1.7, CASE.r[1] + 1.7, CASE.r[2] + 1.2]);
+  const chest = ell('thorax', [0, 13.4, 11], [11.4, 9.7, 8.4]);
+  return { tag: 'cloth', hard: true, d: (x, y, z) => Math.max(Math.min(shell.d(x, y, z), chest.d(x, y, z)), Math.abs(z - CLOTH.z) - CLOTH.half, clothHem(z) - y) };
+}
+function clothPaint(q) {
+  const { x, y, z } = q;
+  const low = y - clothHem(z);
+  const rim = Math.min(low, CLOTH.half - Math.abs(z - CLOTH.z));
+  // A fringe, a band of gold braid and a line of cord, then quilted velvet with a sun worked over each flank.
+  if (low < 0.9) return frac(z * 1.1) < 0.34 ? GOLD[1] : GOLD[4];
+  if (rim < 1.9) return frac((z + y) * 0.62) < 0.3 ? GOLD[2] : gold(q, 0.12);
+  if (rim < 2.5) return VELVET[0];
+  if (rim < 3) return GOLD[4];
+  const r = Math.hypot(z - CLOTH.sun, (y - 18.8) * 1.1);
+  const ray = Math.abs(frac((Math.atan2(y - 18.8, z - CLOTH.sun) / Math.PI) * 4 + 0.5) - 0.5);
+  if (Math.abs(x) > 6 && (r < 1 || (r > 1.5 && r < 2) || (r > 2 && r < 3.5 - ray * 1.6 && ray < 0.24))) return r < 1 ? AMBER[1] : GOLD[5];
+  const seam = frac((z + y * 0.9) / 2.8) < 0.16 || frac((z - y * 0.9) / 2.8) < 0.16;
+  return toneAt(VELVET, 0.56 + q.ny * 0.22 - (seam ? 0.32 : 0));
+}
+/** Dressed leather: stitched along its edges, buttoned where it is padded, worn pale on top. */
+function tackPaint(q) {
+  const { x, y, z, tag } = q;
+  if (tag === 'seat') {
+    const [u, v] = [frac((x + z) / 3 + 0.5) - 0.5, frac((x - z) / 3 + 0.5) - 0.5];
+    if (Math.hypot(u, v) < 0.17 && q.ny > 0.5) return GOLD[4];
+    return toneAt(LEATHER, 0.62 + q.ny * 0.2 - (Math.min(Math.abs(Math.abs(u) - 0.5), Math.abs(Math.abs(v) - 0.5)) < 0.09 ? 0.32 : 0));
+  }
+  if (tag === 'pack') {
+    if (Math.abs(Math.abs(x) - 3.2) < 0.62) return Math.abs(Math.abs(x) - 3.2) < 0.2 && q.nz < -0.3 ? GOLD[4] : LEATHER[1];
+    if (Math.abs(x) > 6.1) return frac(Math.hypot(y - 24.6, z + 11) * 0.9) < 0.42 ? BLANKET[0] : BLANKET[3];
+    return toneAt(BLANKET, 0.45 + q.ny * 0.34 - (frac(x * 0.5) < 0.16 ? 0.2 : 0));
+  }
+  if (tag === 'flap') return Math.abs(Math.hypot((y - 19.6) / 4.4, (z - 1.8) / 3.7) - 0.8) < 0.06 && frac((y + z) * 0.8) < 0.6 ? GOLD[3] : toneAt(LEATHER, 0.46 + q.ny * 0.3);
+  return toneAt(LEATHER, (tag === 'girth' ? 0.34 : 0.56) + q.ny * 0.3);
+}
+function saddle() {
+  const out = [
+    saddleCloth(),
+    ell('flap', [0, 21.6, 0.6], [9.2, 3.4, 8.2], { hard: true }), hoop('trim', [0, 23, 0], 6.9, 0.7, 'y', { sq: 1.14, h: 0.8 }), ell('seat', [0, 23.7, 0], [6.4, 1.9, 7.2], { hard: true }),
+    // The bedroll strapped behind the cantle.
+    path('pack', [[-6.6, 24.6, -11], [6.6, 24.6, -11]], 2.1, 2.1, { flat: true, hard: true }),
+  ];
+  for (const z of [-6.4, 6.4]) out.push(path('roll', [[-5, 24, z], [0, 25.6, z], [5, 24, z]], 1.55, 1.55, { hard: true }), path('trim', [[-4.6, 25.4, z], [0, 27, z], [4.6, 25.4, z]], 0.6, 0.6, { hard: true }));
+  out.push(ell('gem', [0, 26.6, 7.6], [1.3, 1.2, 1], { hard: true }));
+  for (const s of [-1, 1]) {
+    out.push(ell('flap', [s * 8.5, 19.6, 1.8], [2.2, 4.4, 3.7], { hard: true, rot: [0, 0, s * 0.5] }));
+    out.push(path('girth', [[s * 9, 21, 1.6], [s * 12, 17, 3], [s * 12.9, 13, 4]], 0.85, 0.8, { hard: true }), hoop('trim', [s * 12.8, 11.2, 4], 1.8, 0.55, 'x'), hoop('trim', [s * 11.6, 18, 2.4], 1.15, 0.45, 'x'));
+    // Rubies in gold on the shoulder and the wing cases, and a tassel at each corner of the cloth.
+    out.push(hoop('trim', [s * 5.4, 19.4, -17], 1.7, 0.6, 'y'), ell('gem', [s * 5.4, 19.8, -17], [1.4, 1.3, 1.4], { hard: true }), ell('trim', [s * 6.6, 20.4, 10.4], [2, 1.5, 2], { hard: true }), ell('gem', [s * 6.9, 21.4, 10.5], [1.35, 1.2, 1.35], { hard: true }));
+    for (const z of [-13.4, 7.8]) out.push(path('tassel', [[s * 10.4, 16, z], [s * 11.4, 13.4, z], [s * 11.7, 10.6, z]], 0.75, 1.05, { flat: true, hard: true }));
+  }
+  return out;
+}
+
 function bBody(mounted) {
   const shapes = [
     ell('hide', [0, 10, -4], [9, 5.4, 15]), ell('hide', [0, 10, 10], [8, 5.4, 7]), wingCases(),
@@ -483,23 +548,15 @@ function bBody(mounted) {
   for (const s of [1, -1]) {
     shapes.push(horn('horn', [s * 7.5, 18, 11], [s * 0.8, 0.7, -0.1], 7.4, 1.9, [0, 1, -3]), horn('horn', [s * 9.6, 14.6, 12], [s, 0.2, 0.2], 4.4, 1.4, [0, 1, -1]));
     // Points of amber set in the shell.
-    for (const [a, z, r] of [[0.78, -14.6, 1.5], [0.86, -7.6, 1.8], [0.84, -0.8, 1.6]]) {
+    for (const [a, z, r] of mounted ? [[1.05, -17.4, 1.5]] : [[0.78, -14.6, 1.5], [0.86, -7.6, 1.8], [0.84, -0.8, 1.6]]) {
       const k = Math.sqrt(1 - ((z + 6) / 16.6) ** 2);
       shapes.push(ell('spot', [s * Math.sin(a) * 11.9 * k, 13.5 + Math.cos(a) * 9.9 * k, z], [r, r, r], { hard: true }));
     }
     for (let z = -17; z <= 13; z += 2.9) shapes.push(lock([s * (8.8 - Math.abs(z + 2) * 0.13), 10.4, z], 4.6 + h1(n, 441) * 2.4, 1.35, s * 0.9, -1, n++));
   }
-  if (mounted) {
-    // A padded seat, its pommel and cantle, a girth, and gold set with rubies.
-    shapes.push(ell('pad', [0, 22, 0], [9, 2.8, 10], { hard: true }), hoop('trim', [0, 22.2, 0], 8, 1.1, 'y', { sq: 1.12, h: 0.9 }), ell('seat', [0, 23.8, 0], [6, 1.8, 7], { hard: true }));
-    for (const z of [-6.2, 6.2]) shapes.push(path('roll', [[-4.6, 24.4, z], [0, 25.4, z], [4.6, 24.4, z]], 1.5, 1.5, { hard: true }), path('trim', [[-4, 26, z], [0, 27, z], [4, 26, z]], 0.65, 0.65, { hard: true }));
-    for (const s of [-1, 1]) {
-      shapes.push(path('girth', [[s * 5, 24, 1.4], [s * 10.6, 20.6, 2], [s * 12.6, 13, 4]], 1, 0.8, { hard: true }), hoop('trim', [s * 12.8, 11.4, 4], 1.7, 0.55, 'x'), ell('trim', [s * 10.6, 20, 2], [1.9, 2, 2], { hard: true }), ell('gem', [s * 11.6, 20.2, 2], [1.5, 1.3, 1.3], { hard: true }));
-      shapes.push(ell('trim', [s * 7, 19.8, -12], [2.5, 2, 3], { hard: true }), ell('gem', [s * 7.3, 21, -12], [1.6, 1.4, 2], { hard: true }));
-    }
-  }
+  if (mounted) shapes.push(...saddle());
   return carveForm({
-    K: BK, pivot: [0, 10, 0], box: [-20, 20, 2, 32, -26, 21], shapes, blend: 1, core: PLATE[0], paint: (q) => {
+    K: mounted ? MOUNT_K : BK, pivot: [0, 10, 0], box: [-20, 20, 2, 32, -26, 21], shapes, blend: 1, core: PLATE[0], paint: (q) => {
       if (q.d > 0) return 0;
       const { x, y, z, tag } = q;
       if (tag === 'case') {
@@ -520,15 +577,16 @@ function bBody(mounted) {
       if (tag === 'rim' || tag === 'keel' || tag === 'trim') return y < 8 ? hide(q) : gold(q, 0.06);
       if (tag === 'horn') return ivory(q, 5, 0.2);
       if (tag === 'lock') return locks(q, q.shape.along(x, y, z));
-      if (tag === 'pad') return toneAt(VELVET, 0.5 + q.ny * 0.2 - (frac((x + z) / 3.2) < 0.18 || frac((x - z) / 3.2) < 0.18 ? 0.3 : 0));
-      if (tag === 'seat' || tag === 'roll' || tag === 'girth') return toneAt([0x2a1518, 0x43252a, 0x5e3836, 0x7a4d44], 0.44 + q.ny * 0.3);
-      if (tag === 'gem') return toneAt(RUBY, 0.4 + q.ny * 0.5);
+      if (tag === 'cloth') return clothPaint(q);
+      if (tag === 'seat' || tag === 'flap' || tag === 'roll' || tag === 'girth' || tag === 'pack') return tackPaint(q);
+      if (tag === 'gem') return gemPaint(q);
+      if (tag === 'tassel') return tasselPaint(q);
       return hide(q);
     },
   });
 }
 
-function bHead() {
+function bHead(mounted) {
   const eye = [6, 12.8, 21.6];
   const shapes = [
     ell('skull', [0, 11.2, 19.5], [6.7, 5.5, 5.8]), ell('skull', [0, 9.6, 23], [4.6, 3.6, 3.6]),
@@ -544,13 +602,22 @@ function bHead() {
     shapes.push(path('feeler', [[s * 3.4, 14.6, 23.4], [s * 6.6, 17.6, 27], [s * 10.4, 18.6, 28.6]], 0.55, 0.5, { hard: true }));
     for (const i of [-1, 0, 1]) shapes.push(path('fan', [[s * 10.2, 18.6, 28.6], [s * 12.6, 19 + i * 1.3, 29.6 + i * 0.9]], 0.55, 0.5, { hard: true }));
   }
+  if (mounted) {
+    // A bridle: a band over the crown and one across the nose, bit rings, and a gold plate with a ruby on the brow.
+    shapes.push(hoop('strap', [0, 11, 17.4], 6.6, 0.7, 'z', { sq: 0.86, h: 0.8 }), path('strap', [[-4.9, 9.4, 22.9], [-3, 12.4, 24.8], [0, 13.2, 25.6], [3, 12.4, 24.8], [4.9, 9.4, 22.9]], 0.75, 0.75, { hard: true }));
+    shapes.push(ell('plate', [0, 15.9, 18.8], [2.9, 1.7, 2.3], { hard: true }), ell('gem', [0, 17.2, 18.4], [1.3, 1.1, 1.3], { hard: true }), hoop('plate', [0, 15.2, 20.9], 2.6, 0.7, 'y'));
+    for (const s of [1, -1]) shapes.push(path('strap', [[s * 6.5, 12.6, 17.6], [s * 6.9, 9.8, 20], [s * 6.2, 9.5, 22.6]], 0.65, 0.65, { hard: true }), hoop('plate', [s * 6.6, 9.5, 22.7], 1.15, 0.45, 'x'), ell('gem', [s * 6.9, 11.6, 17.6], [0.9, 1, 1], { hard: true }));
+  }
   [-3, -1, 1, 3].forEach((x, i) => shapes.push(lock([x, 7.4, 20.6], 4.4 + h1(i, 443) * 1.6, 1.3, 0, 0.8, i + 600)));
   return carveForm({
-    K: BK + 0.15, pivot: [0, 11.5, 15.5], box: [-15, 15, 1, 30, 12.6, 44], shapes, blend: 1, core: PLATE[0], paint: (q) => {
+    K: mounted ? MOUNT_K : BK + 0.15, pivot: [0, 11.5, 15.5], box: [-15, 15, 1, 30, 12.6, 44], shapes, blend: 1, core: PLATE[0], paint: (q) => {
       if (q.d > 0) return 0;
       const { x, y, z, tag } = q;
       if (tag === 'horn') return ivory(q, 7, 0.16);
       if (tag === 'tusk') return Math.abs(q.shape.along(x, y, z) - 0.42) < 0.03 ? gold(q) : ivory(q, 13, 0.12);
+      if (tag === 'strap') return frac((x + y + z) * 0.36) < 0.2 ? GOLD[4] : toneAt(LEATHER, 0.5 + q.ny * 0.3);
+      if (tag === 'plate') return gold(q, 0.14);
+      if (tag === 'gem') return gemPaint(q);
       if (tag === 'jaw') return toneAt(HIDE, 0.6 + q.ny * 0.4);
       if (tag === 'eye') return facets(q, Math.sign(x) * 3, eye[1], eye[2] - 2.4, 0.95);
       if (tag === 'ring' || tag === 'keel') return gold(q, 0.04);
@@ -563,31 +630,31 @@ function bHead() {
   });
 }
 
-function bThigh({ s, z, dz }) {
+function bThigh({ s, z, dz }, mounted) {
   const knee = [s * 16, 13.5, z + dz];
   const mid = [s * 11.6, 12.6, z + dz * 0.45];
   return carveForm({
-    K: BK, pivot: [s * 7.5, 9, z], box: [Math.min(s * 4, s * 20), Math.max(s * 4, s * 20), 5, 19, Math.min(z, z + dz) - 5, Math.max(z, z + dz) + 5], blend: 0.6, core: PLATE[0],
+    K: mounted ? MOUNT_K - 0.15 : BK, pivot: [s * 7.5, 9, z], box: [Math.min(s * 4, s * 20), Math.max(s * 4, s * 20), 5, 19, Math.min(z, z + dz) - 5, Math.max(z, z + dz) + 5], blend: 0.6, core: PLATE[0],
     shapes: [sleeves('sleeve', [[s * 7, 8.8, z], mid, knee], 2.5, 1.9, 3, 0.8), hoop('cuff', knee, 1.9, 0.75, 'x', { h: 1.2 }), ell('plate', knee, 2.3, { hard: true }), horn('horn', [s * 13, 14.4, z + dz * 0.6], [s * 0.2, 1, 0], 2.8, 0.9), horn('horn', knee, [s * 0.5, 1, 0], 4.2, 1.1)],
     paint: platePaint,
   });
 }
-function bShin({ s, z, dz }) {
+function bShin({ s, z, dz }, mounted) {
   const knee = [s * 16, 13.5, z + dz];
   const foot = [s * 20, 2, z + dz * 1.9];
   const at = (t) => knee.map((v, i) => v + (foot[i] - v) * t);
   const shapes = [sleeves('sleeve', [at(0.02), at(1)], 1.9, 1.2, 3, 0.7), ell('plate', at(1), [1.7, 1.4, 1.7], { hard: true })];
   for (const t of [0.4, 0.68]) shapes.push(horn('horn', at(t), [s, 0.1, 0], 2.8, 0.75));
   for (const k of [-1, 0, 1]) shapes.push(path('claw', [[foot[0], 2, foot[2]], [foot[0] + s * (k ? 0.7 : 1.4), 1.7, foot[2] + k * 1.7 + 1.1], [foot[0] + s * (k ? 0.9 : 1.9), 0.4, foot[2] + k * 2.6 + 2.2]], 1.05, 0.3, { hard: true }));
-  return carveForm({ K: BK, pivot: knee, box: [Math.min(s * 12, s * 25), Math.max(s * 12, s * 25), 0, 17, Math.min(knee[2], foot[2]) - 4, Math.max(knee[2], foot[2]) + 7], blend: 0.5, core: PLATE[0], shapes, paint: platePaint });
+  return carveForm({ K: mounted ? MOUNT_K - 0.15 : BK, pivot: knee, box: [Math.min(s * 12, s * 25), Math.max(s * 12, s * 25), 0, 17, Math.min(knee[2], foot[2]) - 4, Math.max(knee[2], foot[2]) + 7], blend: 0.5, core: PLATE[0], shapes, paint: platePaint });
 }
 
 const BEETLE_SPEC = [
   { id: 'body', parent: null, pivot: [0, 10, 0], make: bBody },
   { id: 'head', parent: 'body', pivot: [0, 11.5, 15.5], make: bHead },
   ...BLEGS.flatMap((L) => [
-    { id: `${L.id}u`, parent: 'body', pivot: [L.s * 7.5, 9, L.z], make: () => bThigh(L) },
-    { id: `${L.id}l`, parent: `${L.id}u`, pivot: [L.s * 16, 13.5, L.z + L.dz], make: () => bShin(L) },
+    { id: `${L.id}u`, parent: 'body', pivot: [L.s * 7.5, 9, L.z], make: (mounted) => bThigh(L, mounted) },
+    { id: `${L.id}l`, parent: `${L.id}u`, pivot: [L.s * 16, 13.5, L.z + L.dz], make: (mounted) => bShin(L, mounted) },
   ]),
 ];
 
