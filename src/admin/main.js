@@ -53,6 +53,7 @@ const state = { ...initial };
 const restricted = ['passes', 'subscriptions', 'balance', 'skills', 'spawns', 'portals', 'instances', 'traffic'];
 const recordTabs = ['ledger', 'hunters', 'accounts', 'paths', 'bestiary', 'coffers'];
 let session = null;
+let checkBuild;
 let timer = 0;
 let seatTimer = 0;
 let refreshing = false;
@@ -60,25 +61,61 @@ let lastStage = { html: '', node: null };
 
 const $ = (id) => document.getElementById(id);
 
+// Both layouts share the same page order, permissions and keyboard destinations.
+function syncNavigation() {
+  const picker = $('page-pick');
+  const update = picker.dataset.role !== state.role;
+  if (update) {
+    picker.dataset.role = state.role;
+    picker.replaceChildren();
+  }
+  let group;
+  for (const item of $('rail').children) {
+    if (!item.dataset.tab) {
+      if (!update) continue;
+      group = document.createElement('optgroup');
+      group.label = item.textContent;
+      continue;
+    }
+    const tab = item.dataset.tab;
+    item.hidden = !state.canPromote && restricted.includes(tab);
+    item.classList.toggle('on', tab === state.tab);
+    if (tab === state.tab) item.setAttribute('aria-current', 'page');
+    else item.removeAttribute('aria-current');
+    if (!item.hidden && update) {
+      if (!group.parentNode) picker.append(group);
+      group.append(new Option(item.children[1].textContent, tab));
+    }
+  }
+  picker.value = state.tab;
+  $('q').parentElement.hidden = !recordTabs.includes(state.tab);
+}
+
+function checkEditor() {
+  const editor = $('stage').querySelector('[data-editor-version]');
+  const newer = editor && state.balance?.version > Number(editor.dataset.editorVersion);
+  $('editor-update').classList.toggle('hidden', !newer);
+}
+
 function model() {
   return present(state.ledger, state);
 }
 
 function syncStatus() {
   const stamp = state.ledger?.at;
-  const time = stamp ? new Date(stamp).toLocaleString() : '';
+  const time = stamp ? new Date(stamp).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'medium' }) : '';
   const issue = state.warning || state.refreshError || state.passCodesError || state.subscriptionsError || state.ledger?.skillsCurrent === false;
   const sync = $('sync');
   sync.dataset.state = issue ? 'warn' : state.hold ? 'held' : refreshing ? 'busy' : 'ok';
   const status = refreshing ? 'Updating' : state.refreshError ? 'Update failed' : issue ? 'Partial data' : state.hold ? 'Paused' : 'Auto · 30s';
-  sync.textContent = status + (time ? ' · Account snapshot ' + time : ' · No snapshot yet');
+  sync.textContent = status + (time ? ' · Accounts ' + time : ' · No snapshot yet');
   $('refresh').disabled = refreshing;
 }
 
 function paint() {
   if (!state.canPromote && restricted.includes(state.tab)) state.tab = 'ledger';
   if (!recordTabs.includes(state.tab)) state.selected = '';
-  const view = state.ledger ? model() : null;
+  const view = state.ledger && recordTabs.includes(state.tab) ? model() : null;
   if (!view?.selected) state.selected = '';
   const stage = $('stage');
   const drawer = $('drawer');
@@ -135,11 +172,17 @@ function paint() {
     }
   } else if (stage && state.tab === 'content') {
     // Read-only and self-drawn like Spawns, so the ledger's refresh never resets the open group or the 3D view.
-    if (!stage.querySelector('.content-root')) {
+    const content = stage.querySelector('.content-root');
+    if (content) content.dispatchEvent(new Event('catalog-sync'));
+    else {
       const stamp = String(Date.now());
       stage.dataset.content = stamp;
       import('./content.js').then((m) => {
-        if (stage.dataset.content === stamp) m.mountContent(stage, session, stamp, { canBalance: () => state.canPromote });
+        if (stage.dataset.content === stamp) return m.mountContent(stage, session, stamp, {
+          canBalance: () => state.canPromote, balance: () => state.balance,
+        });
+      }).catch(() => {
+        if (stage.dataset.content === stamp) stage.textContent = 'Catalog unavailable. Select Refresh to retry.';
       });
     }
   } else if (stage && state.tab === 'balance' && state.canPromote) {
@@ -162,7 +205,7 @@ function paint() {
     delete stage.dataset.traffic;
     delete stage.dataset.content;
     // Only rewritten when it changed, so a refresh with nothing new keeps an open drop-down and the focus.
-    const html = view ? stageHtml(view, state) : state.refreshError ? '<p class="empty">No account data available. Select Refresh to retry.</p>' : '<p class="empty">Opening the guild record…</p>';
+    const html = state.ledger ? stageHtml(view, state) : state.refreshError ? '<p class="empty">No account data available. Select Refresh to retry.</p>' : '<p class="empty">Opening the guild record…</p>';
     if (html !== lastStage.html || stage.firstElementChild !== lastStage.node || !stage.firstElementChild) {
       const top = stage.scrollTop;
       const drafts = new Map([...stage.querySelectorAll('[data-reward-key]')].map(input =>
@@ -194,14 +237,12 @@ function paint() {
   document.body.dataset.tab = state.tab;
   const pageTitle = $('page-title');
   if (pageTitle) pageTitle.textContent = pageTitles[state.tab] || 'Dashboard';
-  document.querySelectorAll('#rail button').forEach((button) => {
-    button.hidden = !state.canPromote && restricted.includes(button.dataset.tab);
-    button.classList.toggle('on', button.dataset.tab === state.tab);
-  });
+  syncNavigation();
+  checkEditor();
   const hold = $('hold');
   hold.classList.toggle('on', !state.hold);
   hold.textContent = state.hold ? 'Resume' : 'Pause';
-  hold.title = 'Automatic account and traffic updates';
+  hold.title = 'Automatic account, catalog and traffic updates';
   $('q').placeholder = state.tab === 'bestiary' ? 'Find a creature…' : 'Email, hunter or wallet…';
   const term = state.tab === 'bestiary' ? state.beastQuery || '' : state.query;
   if ($('q').value !== term) $('q').value = term;
@@ -209,7 +250,7 @@ function paint() {
   hold.setAttribute('aria-pressed', state.hold ? 'true' : 'false');
   const banner = $('banner');
   banner.textContent = [state.error, state.warning, state.refreshError, state.passCodesError, state.subscriptionsError,
-    state.ledger?.skillsCurrent === false && 'Skill settings unavailable. Levels may be outdated.'].filter(Boolean).join(' ');
+    state.ledger?.skillsCurrent === false && 'Balance unavailable. Levels and catalog details may be outdated.'].filter(Boolean).join(' ');
   banner.classList.toggle('hidden', !banner.textContent);
   decorateAllFrames(document);
 }
@@ -258,6 +299,8 @@ const queue = refreshQueue(
   () => readSnapshot(session, { loadLedger, loadPassCodes, loadSubscriptions }),
   snapshot => {
     const previous = state.ledger?.players.find(p => p.id === state.selected)?.roster[state.char]?.id;
+    const balance = snapshot.ledger.balance;
+    if (balance) state.balance = balance;
     Object.assign(state, snapshot);
     if (previous) {
       const next = state.ledger.players.find(p => p.id === state.selected);
@@ -283,6 +326,7 @@ function refreshAfterEdit() {
 }
 
 function refreshVisible() {
+  checkBuild?.();
   $('stage').querySelector('.traffic-root')?.dispatchEvent(new Event('traffic-refresh'));
   return refresh();
 }
@@ -329,6 +373,7 @@ function onClick(event) {
   const button = event.target.closest('button, tr');
   if (!button) return;
   if (button.dataset.tab) state.tab = button.dataset.tab;
+  else if (button.closest('[data-own-folds], .content-root, [data-editor-version]') && !button.dataset.balance) return;
   if (['balance', 'skills', 'spawns', 'portals', 'instances', 'traffic'].includes(state.tab) && !state.canPromote) state.tab = 'ledger';
   if (button.dataset.window) state.window = button.dataset.window;
   if (button.dataset.class) {
@@ -471,7 +516,7 @@ async function setStaff(op, id) {
   const player = state.ledger?.players?.find((row) => row.id === id);
   const label = player?.name || 'this hunter';
   const ok = op === 'promote'
-    ? window.confirm(`Make ${label} a moderator? They keep hunting and can open the ledger.`)
+    ? window.confirm(`Make ${label} a moderator? They keep hunting and gain access to World Creator.`)
     : window.confirm(`Remove moderator from ${label}?`);
   if (!ok) return;
   const owner = session;
@@ -521,7 +566,7 @@ function onKey(event) {
     event.preventDefault();
     if (balance) document.getElementById('bal-q')?.focus();
     else if (state.tab === 'content' && document.getElementById('ct-q')) document.getElementById('ct-q').focus();
-    else $('q').focus();
+    else if (recordTabs.includes(state.tab)) $('q').focus();
     return;
   }
   if (event.key >= '1' && event.key <= '9') {
@@ -529,7 +574,7 @@ function onKey(event) {
     paint();
     return;
   }
-  if (event.key === 'f' || event.key === 'F') {
+  if (recordTabs.includes(state.tab) && (event.key === 'f' || event.key === 'F')) {
     const index = WINDOWS.indexOf(state.window);
     state.window = WINDOWS[(index + 1) % WINDOWS.length];
     paint();
@@ -588,7 +633,7 @@ async function boot() {
   }
   arm();
   // A dashboard left open picks up newly published armor and weapon models (buildWatch.js).
-  watchBuild(() => !!session);
+  checkBuild = watchBuild(() => !!session);
 }
 
 $('login').addEventListener('submit', async (event) => {
@@ -614,6 +659,20 @@ $('login').addEventListener('submit', async (event) => {
   }
 });
 
+$('page-pick').addEventListener('change', event => {
+  if (!TABS.includes(event.target.value)) return;
+  state.tab = event.target.value;
+  paint();
+});
+$('stage').addEventListener('editor-version', event => {
+  checkEditor();
+  if (Number(event.target.dataset.editorVersion) > (state.balance?.version ?? -1) && !state.hold) refreshAfterEdit();
+});
+$('reload-editor').addEventListener('click', () => {
+  if (!confirm('Load the latest saved settings? Unsaved changes on this page will be discarded.')) return;
+  $('stage').replaceChildren();
+  paint();
+});
 $('app').addEventListener('click', onClick);
 // The drop-downs that replaced chip rows: time window, rows to show, sort.
 $('app').addEventListener('change', (event) => {

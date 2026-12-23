@@ -3,7 +3,7 @@
  * Removing a built-in post and adding a new one are saved in the balance document (`spawns`)
  * and World 1 applies them on its next balance read. Solo play still fills regions as the hunter walks.
  */
-import { loadStats, saveStats } from './api.js';
+import { loadStats, reportEditorVersion, saveStats } from './api.js';
 import { cleanResources, cleanSpawns, describeStatChanges, sanitizeStatOverrides } from '../../supabase/functions/_shared/statBounds.js';
 import { FISH_PRESETS, RESOURCE_KIND_NAMES, fishPreset, fishSiteAt, groundAt, loadCasWater, oreChoices, presetForWater, sheepChoices, treeChoices } from './resourcePlace.js';
 import { esc } from './view.js';
@@ -179,6 +179,7 @@ export async function mountSpawns(stage, session, stamp) {
   if (!current() || !root.isConnected) return;
   const savedDoc = sanitizeStatOverrides(server.overrides);
   let version = Number(server.version) || 0;
+  reportEditorVersion(root, version);
   let draft = { remove: [...(savedDoc.spawns?.remove || [])], add: (savedDoc.spawns?.add || []).map((row) => ({ ...row })) };
   const resDraftOf = (doc) => ({ remove: [...(doc.resources?.remove || [])], add: (doc.resources?.add || []).map((row) => ({ ...row, ...(row.catches ? { catches: [...row.catches] } : {}) })) });
   let resDraft = resDraftOf(savedDoc);
@@ -964,6 +965,7 @@ export async function mountSpawns(stage, session, stamp) {
         savedDoc.spawns = fresh.spawns;
         savedDoc.resources = fresh.resources;
         version = Number(result.version) || version;
+        reportEditorVersion(root, version);
         draft = { remove: [...(fresh.spawns?.remove || [])], add: (fresh.spawns?.add || []).map((row) => ({ ...row })) };
         const kept = JSON.stringify(cleanResources(fresh.resources)) === wanted;
         if (!kept) {

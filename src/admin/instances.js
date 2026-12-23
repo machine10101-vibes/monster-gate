@@ -7,7 +7,7 @@
  * The admin page never applies the document, so the game's own tables here still hold the built-in values. Numbers
  * from the Balance tab are laid over them for the preview, as World 1 does.
  */
-import { loadStats, saveStats } from './api.js';
+import { loadStats, reportEditorVersion, saveStats } from './api.js';
 import { esc } from './view.js';
 import { MONSTERS } from '../data/catalog.js';
 import { INSTANCES, instanceAt, scaleToInstance } from '../data/instances.js';
@@ -65,6 +65,7 @@ export async function mountInstances(stage, session, stamp) {
   if (!current() || !root.isConnected) return;
   let savedDoc = sanitizeStatOverrides(server.overrides);
   let version = Number(server.version) || 0;
+  reportEditorVersion(root, version);
   const levelsOf = (doc) => Object.fromEntries(Object.entries(cleanInstances(doc?.instances)).map(([id, row]) => [id, row.level]));
   // What is typed for each instance (a number, or text that is no level yet); nothing for one at its own level.
   let draft = levelsOf(savedDoc);
@@ -222,6 +223,7 @@ export async function mountInstances(stage, session, stamp) {
         const result = await saveStats(session, nextDoc, version);
         savedDoc = sanitizeStatOverrides(result.overrides);
         version = Number(result.version) || version;
+        reportEditorVersion(root, version);
         layer = effectiveStatLayer(savedDoc);
         rosters = instanceRosters(savedDoc);
         if (describeStatChanges(nextDoc, savedDoc).some((l) => l.startsWith('instances.'))) {

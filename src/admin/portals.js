@@ -7,7 +7,7 @@
  * The map is the game's own world map (./gameMap.js), as on the Spawns page: tap open ground to choose a spot, drag
  * the selected portal to move it, arrow keys nudge.
  */
-import { loadStats, saveStats } from './api.js';
+import { loadStats, reportEditorVersion, saveStats } from './api.js';
 import { PORTALS, arrivalOf } from '../data/portals.js';
 import { groundAt, loadCasWater } from './resourcePlace.js';
 import { cleanPortals, describeStatChanges, sanitizeStatOverrides } from '../../supabase/functions/_shared/statBounds.js';
@@ -94,6 +94,7 @@ export async function mountPortals(stage, session, stamp) {
   if (!current() || !root.isConnected) return;
   let savedDoc = sanitizeStatOverrides(server.overrides);
   let version = Number(server.version) || 0;
+  reportEditorVersion(root, version);
   const copy = (doc) => cleanPortals(doc.portals).add.map((row) => ({ ...row }));
   let draft = copy(savedDoc);
   const ui = { sel: '', place: null, name: '', where: '', facing: 's', saving: false, message: '', error: '', gm: null, world: null, cas: null, gmWrap: null, gmStatus: 'Building the game world for the map…', gmFailed: false };
@@ -332,6 +333,7 @@ export async function mountPortals(stage, session, stamp) {
         const result = await saveStats(session, nextDoc, version);
         const fresh = sanitizeStatOverrides(result.overrides);
         version = Number(result.version) || version;
+        reportEditorVersion(root, version);
         const wanted = JSON.stringify(cleanPortals(nextDoc.portals).add);
         if (JSON.stringify(cleanPortals(fresh.portals).add) !== wanted) {
           // An admin service older than this page drops the portals section: say so rather than lose the edits quietly.
