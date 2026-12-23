@@ -414,7 +414,7 @@ function buildLand(world, { open, vault, cave, H, litAt }) {
  * which a light runs out from the throne; in the chamber the Stag's sign, three windings run together, cut across the
  * whole floor with a spoke to every stone of the ring; and walls of drystone over slabs cut with the old marks.
  */
-function buildSkin({ open, cave, H, time }) {
+function buildSkin({ cave, H, time }) {
   const way = new Map();
   // The middle of the way with its corners rounded off, so the plait bends with it.
   let line = V.path;
@@ -427,7 +427,6 @@ function buildSkin({ open, cave, H, time }) {
   const length = by(0, 0).length;
   // Floor to the skin is all that is floor to the eye: the cells in the walls too.
   const geo = skinGeometry({ open: cave, reach: reachOf(cave, W, D), H, W, D, ox: OX, oz: OZ, heat: (x, z) => by(x, z).along, way: (x, z) => by(x, z).off, baseOf: () => FLOOR });
-  void open;
   return skinMesh(geo, `
     vec2 m = floor((vW.xz - uHall) * 10.0) / 10.0;
     float r = length(m);

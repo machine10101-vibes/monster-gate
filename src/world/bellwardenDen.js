@@ -580,7 +580,7 @@ const BEDS = [lin(0x36474a), lin(0x465a5a), lin(0x2a383c), lin(0x546a68), lin(0x
 const mix3 = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 
 /** Sand and wet stone in the tunnel, black and white marble under the church's water, its masonry, and rock in beds. */
-function buildLand(world, { open, church, wet, bay, cave, H, litAt, sill }) {
+function buildLand(world, { church, wet, bay, cave, H, litAt, sill }) {
   const flat = new Float32Array(W * D);
   const land = { H, zone: new Uint8Array(W * D), top: new Uint8Array(W * D), tint: new Float32Array(W * D * 3), pathMask: flat, slope: flat, forest: flat };
   for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) {
@@ -607,7 +607,6 @@ function buildLand(world, { open, church, wet, bay, cave, H, litAt, sill }) {
         if (patch > 0.62 && line > 1.8) tile = TILE.MOSS_STONE;
         else if (patch < 0.3) tile = TILE.GRAVEL;
       }
-      void open;
       paintStone(land, i, tile, base.map((c) => c * (0.8 + n * 0.16)), shed, 0.75);
     } else {
       const nave = churchShape(x + 0.5, z + 0.5) < 1.7 && z < hz + 26;

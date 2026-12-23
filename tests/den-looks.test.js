@@ -9,11 +9,12 @@ import { buildCasDen } from '../src/world/casindoraDens.js';
 import { buildTideDen } from '../src/world/tideDen.js';
 import { buildMorrowDen } from '../src/world/morrowgauntDen.js';
 import { buildBellwardenDen } from '../src/world/bellwardenDen.js';
+import { archLine } from '../src/world/denSight.js';
 
 /**
- * The rebuilt instances (the Ironhide Hollow, the Titan's Fold, the Emberdeep, the Drowned Grotto, the Antlered Barrow, the Sunken Belfry) are dressed the first time a hunter goes
- * in. Whatever is set out in them, a hunter must be able to walk to everything there is to fight, the guards must have
- * room to stand, and every screen must be shown the same den.
+ * The rebuilt instances (the Ironhide Hollow, the Titan's Fold, the Emberdeep, the Drowned Grotto, the Antlered Barrow and
+ * the Sunken Belfry) are dressed the first time a hunter goes in. Whatever is set out in them, a hunter must be able to
+ * walk to everything there is to fight, the guards must have room to stand, and every screen must be shown the same den.
  */
 
 const ctx = new Proxy({}, {
@@ -135,9 +136,46 @@ for (const [name, build] of [['the Ironhide Hollow', buildVarkarnDen], ["the Tit
   });
 }
 
-test('what the giant dens leave out of the drawing is always past the end of the fog, however far back the camera stands', () => {
-  for (const build of [buildTitanFold, buildEmberdeep]) {
+test('the arches of the sea and barrow dens span the way: a leg at each side, the middle clear, and none between the camera and the hunter', () => {
+  for (const [build, name] of [[buildTideDen, /^tide-dragon-arch$/], [buildMorrowDen, /^morrowgaunt-trilithon$/], [buildBellwardenDen, /^bellwarden-(keel|jaw)-arch$/]]) {
+    const { den, colliders } = enter(build);
+    den.group.visible = true;
+    const arches = den.group.children.filter((o) => name.test(o.name));
+    assert.ok(arches.length >= 2, `${den.name} has its arches`);
+    let aside = 0;
+    for (const g of arches) {
+      const { x, z } = g.position;
+      const way = [Math.sin(g.rotation.y), Math.cos(g.rotation.y)];
+      for (const [lx, , lz] of archLine(g).slice(-2)) {
+        assert.ok(Math.abs((lx - x) * way[0] + (lz - z) * way[1]) < 1e-6, 'its legs are across the way, not along it');
+        assert.ok(!den.walkable(lx, lz) || colliders.some((c) => Math.hypot(c.x - lx, c.z - lz) < c.r + 0.9), `${den.name}: a leg at ${lx.toFixed(1)},${lz.toFixed(1)} stops a hunter`);
+      }
+      for (let k = -2; k <= 2; k += 0.5) {
+        const [px, pz] = [x + way[0] * k, z + way[1] * k];
+        assert.ok(den.walkable(px, pz) && !colliders.some((c) => Math.hypot(c.x - px, c.z - pz) < c.r + HUNTER), `${den.name}: the way under the arch at ${x.toFixed(0)},${z.toFixed(0)} is clear`);
+      }
+      // The follow camera stands south of the hunter and above. Just through the arch it is in the way; far short of it, not.
+      if (Math.abs(way[1]) < 0.6) continue;
+      const camera = new THREE.PerspectiveCamera(38, 16 / 9, 0.3, 240);
+      const seen = (south) => {
+        const at = new THREE.Vector3(x, den.heightAt(x, z), z + south);
+        camera.position.set(at.x, at.y + 14, at.z + 11);
+        camera.lookAt(at);
+        den.update(0.016, at, { camera, sky: {} });
+        return g.visible;
+      };
+      assert.ok(seen(9), 'an arch ahead of the hunter is drawn');
+      if (!seen(-3)) aside++;
+      assert.ok(seen(9), 'and is drawn again once it is clear of the view');
+    }
+    assert.ok(aside > 0, `${den.name}: an arch steps aside for the hunter who has come through it`);
+  }
+});
+
+test('what the dens leave out of the drawing is always past the end of the fog, however far back the camera stands', () => {
+  for (const build of [buildTitanFold, buildEmberdeep, buildTideDen, buildMorrowDen, buildBellwardenDen]) {
     const { den } = enter(build);
+    den.group.visible = true;
     const camera = new THREE.PerspectiveCamera(38, 16 / 9, 0.3, 240);
     let left = 0;
     // From the gate, looking down the den: over the shoulder, and at the free camera's full reach. Then turned about.

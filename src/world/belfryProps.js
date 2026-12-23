@@ -504,7 +504,6 @@ export function buildOrgan(seed = 1) {
   const H = 82;
   const T = 26;
   const M = new VoxelModel(W, H, T);
-  const c = W / 2;
   const wood = (x, y, z, more = 0) => {
     const n = hash3(x, y >> 2, z, seed);
     if (y < 14 && n > 0.74) return BARNACLE[Math.floor(n * 90) % 3];
@@ -544,7 +543,6 @@ export function buildOrgan(seed = 1) {
   for (const [tx, tall] of towers) for (let y = 0; y < 7; y++) for (let x = -8; x <= 8; x++) if (Math.abs(x) < 8 - y * 1.1) for (let z = 6; z < 15; z++) if (z < 14 || (x + y) % 3) M.set(tx + x, 29 + tall - 3 + y, z, y === 0 || Math.abs(x) > 6.4 - y * 1.1 ? GOLD[1 + ((x + y) & 1)] : wood(tx + x, y, z, 0.1));
   // Weed over one shoulder.
   for (let k = 0; k < 26; k++) for (let d = 0; d < 8 + hash3(k, 1, 1, seed) * 24; d++) M.set(4 + k + Math.sin(d * 0.4 + k) * 0.8, 29 - d, 17 + (k % 2), WEED[(d + k) % 4 === 0 ? 2 : 1]);
-  void c;
   return castVoxels(M, S, W / 2, 0, 2);
 }
 
