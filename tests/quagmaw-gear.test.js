@@ -20,7 +20,7 @@ const RARE = ['quagmawspear', 'quagmawlantern'];
 const ABOVE = ['grimthresh', 'cyclopsking', 'magmalord'];
 const FACTOR = 1.08;
 const quag = GEAR.filter((g) => g.monster === 'quagmaw');
-const forged = quag.filter((g) => !RARE.includes(g.id));
+const forged = quag.filter((g) => !g.found);
 const glow = (m) => { let n = 0; for (let i = 0; i < m.data.length; i++) if (m.data[i] & (1 << 25)) n++; return n; };
 const crafted = (g) => !g.found && Object.keys(g.recipe || {}).length > 0;
 

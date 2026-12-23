@@ -38,11 +38,11 @@ test('Varkarn and the Tusk Beetles drop parts with models, and no finished gear'
 });
 
 test('a full weapon rack and three armour sets are forged from those parts and the bars for their level', () => {
-  const types = new Set(weapons('varkarn').map((g) => g.wtype));
+  const types = new Set(weapons('varkarn').filter((g) => !g.found).map((g) => g.wtype));
   for (const t of WEAPON_ORDER.filter((w) => w !== 'twoaxe')) assert.ok(types.has(t), `a Varkarn ${t}`);
   assert.ok(vark.length >= 11 + 1 + 16 + 1);
   const rare = new Set(GEAR_DROPS.varkarn.map((d) => d.id));
-  for (const g of vark) {
+  for (const g of vark.filter((g) => !g.found)) {
     assert.ok(g.id.startsWith('vark'), g.id);
     if (rare.has(g.id)) continue;
     assert.ok(!g.found && Object.keys(g.recipe).length > 0, `${g.id} is crafted`);

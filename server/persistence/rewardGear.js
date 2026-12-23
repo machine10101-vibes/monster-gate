@@ -2,7 +2,10 @@
 // drops. A piece picked up off the ground (a reward id starting `ground:`) may be any gear in the catalog once
 // supabase/migrations/20261205123126_world_reward_ground_items.sql is applied; see server/ground.js.
 
+import { RELIC_GEAR } from '../../src/data/instanceRelics.js';
+
 export const REWARD_GEAR = new Set([
+  ...RELIC_GEAR.map(g => g.id),
   'demonhelm', 'demonchest', 'demonarms', 'demonlegs', 'demonboots', 'demonsword', 'demonshield',
   'holyhelm', 'holychest', 'holyarms', 'holylegs', 'holyboots', 'holyhammer', 'ashenbrand',
   'yetikingaxe', 'volcanumwing', 'volcanumheart', 'grandiosestaff', 'grandiosering',

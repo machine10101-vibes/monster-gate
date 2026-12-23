@@ -20,6 +20,7 @@ import { createCombatLoot } from './combat-loot.js';
 import { GEAR_REQ_STATS, meetsGear, usableArmor } from './gearGate.js';
 import { createPvpRuntime } from './pvp.js';
 import { normalizePvpLog } from '../src/data/pvpLog.js';
+import { rollInstanceRelic } from '../src/data/instanceRelicLoot.js';
 import { GEAR_DROPS, MATERIALS, dropsOf, gearById } from '../src/data/catalog.js';
 import { FISH, GOODS, LEVEL_SKILLS, ROCKS, TREES, TREE_RARES, levelForXp, oreStrikeSucceeds } from '../src/data/gathering.js';
 import { NEED_SHEARS, SHEEP, shearChance } from '../src/data/weaving.js';
@@ -441,7 +442,7 @@ export class World {
         const kind = MATERIALS[drop.id] ? 'material' : GOODS[drop.id] ? 'good' : null;
         return kind ? [{ kind, id: drop.id, amount }] : [];
       }).concat((GEAR_DROPS[monster.type] || []).flatMap((drop) =>
-        Math.random() < drop.chance ? [{ kind: 'gear', id: drop.id, amount: 1 }] : [])),
+        Math.random() < drop.chance ? [{ kind: 'gear', id: drop.id, amount: 1 }] : [])).concat(rollInstanceRelic(monster)),
       broadcast: (frame, audience) => {
         const targets = Array.isArray(audience) ? audience : [...this.players.values()];
         for (const player of targets) {

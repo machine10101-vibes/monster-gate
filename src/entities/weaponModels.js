@@ -59,13 +59,17 @@ const lerp = (a, b, t) => a + (b - a) * t;
 /** Held kinds that wield a matching blade in each hand. */
 export const DUAL_KINDS = new Set(['noctyrdual', 'dual', 'budgedual', 'darkdual', 'yetidual', 'volcdual', 'granddual', 'varkdual', 'morrowdual', 'belldual', 'velthdual', 'skyrdual', 'quagdual', 'grimdual', 'sobekdual', ...JUNGLE_DUAL]);
 /** Held kinds whose model is taller than wide (bows). */
-export const TALL_KINDS = new Set(['vaelshortbow', 'noctyrbow', 'blackrockbow', 'rexbow', 'bow', 'budgebow', 'darkbow', 'budgeshortbow', 'darkshortbow', 'yetilongbow', 'yetishortbow', 'volcbow', 'volcshortbow', 'grandbow', 'grandshortbow', 'varkbow', 'varkshortbow', 'morrowbow', 'morrowshortbow', 'bellbow', 'bellshortbow', 'velthbow', 'velthshortbow', 'skyrbow', 'skyrshortbow', 'quagbow', 'quagshortbow', 'grimbow', 'grimshortbow', 'sobekbow', 'sobekshortbow', 'sobekarbow', 'cycbow', 'magmabow', ...JUNGLE_TALL]);
+import { buildRelicModel } from './relicModels.js';
+import { RELIC_GEAR } from '../data/instanceRelics.js';
+const relicKinds = type => RELIC_GEAR.filter(g => g.wtype === type).map(g => g.id);
+export const TALL_KINDS = new Set([...relicKinds('longbow'), 'vaelshortbow', 'noctyrbow', 'blackrockbow', 'rexbow', 'bow', 'budgebow', 'darkbow', 'budgeshortbow', 'darkshortbow', 'yetilongbow', 'yetishortbow', 'volcbow', 'volcshortbow', 'grandbow', 'grandshortbow', 'varkbow', 'varkshortbow', 'morrowbow', 'morrowshortbow', 'bellbow', 'bellshortbow', 'velthbow', 'velthshortbow', 'skyrbow', 'skyrshortbow', 'quagbow', 'quagshortbow', 'grimbow', 'grimshortbow', 'sobekbow', 'sobekshortbow', 'sobekarbow', 'cycbow', 'magmabow', ...JUNGLE_TALL]);
 
 /**
  * Swords are sculpted flat in the horizontal plane. Rolled a quarter turn,
  * the edge faces a side swing instead of the flat slapping into it.
  */
 const EDGE_HOLD = new Set([
+  ...relicKinds('onesword'), ...relicKinds('dagger'),
   'blade', 'dual',
   'budgeblade', 'budgegreatsword', 'budgedual',
   'darksword', 'darkgreatsword', 'darkdual',
@@ -105,7 +109,7 @@ export const HIP_WEAPONS = new Set(['blade', 'hammer', ...GEAR.filter(g => (g.wt
  * The same quarter roll that stands a sword on its edge stands that bar
  * up and down. The iron mallet's face is already taller than it is wide.
  */
-const HAMMER_HOLD = new Set(['gorrimhammer', 'blackrockhammer', ...METALS.map(m => `${m.id}onehammer`),'rexhammer', 'budgemaul', 'darkhammer', 'yetihammer', 'holyhammer', 'volchammer', 'grandhammer', 'varkhammer', 'morrowhammer', 'bellhammer', 'velthhammer', 'skyrhammer', 'grimhammer', 'sobekhammer', 'cychammer', 'magmahammer', 'varkarnhammer', 'quaghammer', 'tigerhammer', 'raptorhammer', 'piratehammer', 'cursedhammer', 'sandwormhammer', 'scorpionhammer', 'orcwarhammer', 'demonhammer', 'wardenhammer']);
+const HAMMER_HOLD = new Set([...relicKinds('hammer'), 'gorrimhammer', 'blackrockhammer', ...METALS.map(m => `${m.id}onehammer`),'rexhammer', 'budgemaul', 'darkhammer', 'yetihammer', 'holyhammer', 'volchammer', 'grandhammer', 'varkhammer', 'morrowhammer', 'bellhammer', 'velthhammer', 'skyrhammer', 'grimhammer', 'sobekhammer', 'cychammer', 'magmahammer', 'varkarnhammer', 'quaghammer', 'tigerhammer', 'raptorhammer', 'piratehammer', 'cursedhammer', 'sandwormhammer', 'scorpionhammer', 'orcwarhammer', 'demonhammer', 'wardenhammer']);
 
 /**
  * Resting roll of a weapon in the hand, around the grip.
@@ -1501,7 +1505,7 @@ const BUILDERS = {
 
 /** Voxel model for the held weapons; null for kinds built elsewhere. */
 export function buildWeaponVoxels(kind) {
-  return BUILDERS[kind] ? BUILDERS[kind]() : null;
+  return BUILDERS[kind] ? BUILDERS[kind]() : buildRelicModel(kind);
 }
 
 /* ----------------------------- shields/books ------------------------ */
@@ -1588,6 +1592,7 @@ export function buildShieldModel(setId) {
 
 /** The Heart of Volcanum necklace (src/entities/weaponsVolcanum.js): flat for the catalog, or worn round the neck. */
 export function buildNecklaceModel(id, worn = false) {
+  if (id?.startsWith('relic')) return buildRelicModel(id, worn);
   if (id === 'volcanumheart') return volcanumHeartVoxels(KIT, { worn });
   if (id === 'bellwardenknell') return bellwardenKnellVoxels(KIT, { worn });
   if (id === 'velthrabloom') return velthraBloomVoxels(KIT, { worn });
@@ -1601,6 +1606,7 @@ export function buildNecklaceModel(id, worn = false) {
 
 /** A worn cape (see capes.js); null for an unknown id. */
 export function buildCapeModel(id) {
+  if (id?.startsWith('relic')) return buildRelicModel(id);
   return capeVoxels(ctx, id);
 }
 

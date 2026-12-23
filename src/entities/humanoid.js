@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { VoxelModel, hash3, jitter, shade, mix, clamp, RNG } from '../engine/voxel.js';
 import { toonMaterial } from '../engine/materials.js';
 import { BUDGE } from '../data/budge.js';
+import { buildRelicModel } from './relicModels.js';
 import { painterFor, PAINTER_SETS } from './armorSets.js';
 import { DARK } from '../data/darksycle.js';
 import { REAL, carryArmor, carryChest, quiverStrap, realArm, realLeg, realTorso } from './hunterReal.js';
@@ -534,6 +535,10 @@ export function buildHumanoid(o = {}) {
     };
     const sculpted = (R) => sculptHead(R, cells, { skin: c.skin, hair: c.hair, eye: c.eye, beard: c.beard, seed, rowY0: rowY(0) });
     head = meshPart(H, HC, rowY(0), HC, mat, hd, sculpt ? sculpted : c.armor?.helm ? null : face);
+    if (c.armor?.helm?.startsWith('relic')) {
+      const crown = buildRelicModel(c.armor.helm);
+      if (crown) head.add(meshGear(crown, mat));
+    }
     if (real) head.scale.setScalar(REAL.headScale);
   }
 
