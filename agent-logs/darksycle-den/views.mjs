@@ -15,6 +15,5 @@ export default ({ info, A, C }) => ({
   lair: { at: A(48, 48.5), cam: [C(48, 9.5, 56), C(48, 6.2, 18)] },
   lairHigh: { at: A(48, 47), cam: [C(48, 26, 60), C(48, 3, 28)] },
   dragon: { at: A(40, 46.5), cam: [C(56, 5.6, 40), C(47, 5.4, 24)] },
-  corner: { at: A(38, 48), cam: [C(66, 10, 48), C(42, 4, 22)] },
   top: { at: [info.spawn.x, info.spawn.z], cam: [C(info.w / 2 + 0.01, 138, info.d / 2), C(info.w / 2, 0, info.d / 2)], open: true },
 });

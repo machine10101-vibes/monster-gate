@@ -13,7 +13,7 @@ const req = createRequire('/opt/node22/lib/node_modules/');
 const { chromium } = req('playwright');
 const { createServer } = await import(`${ROOT}/node_modules/vite/dist/node/index.js`);
 (await import('node:fs')).mkdirSync(OUT, { recursive: true });
-const vite = await createServer({ root: ROOT, configFile: `${ROOT}/vite.config.js`, logLevel: 'error', cacheDir: `/tmp/claude-0/s/183195263864/scratchpad/vite-${PORT}`, server: { host: '127.0.0.1', port: PORT, strictPort: true, hmr: false, watch: { ignored: ['**/*'] }, fs: { strict: false } } });
+const vite = await createServer({ root: ROOT, configFile: `${ROOT}/vite.config.js`, logLevel: 'error', cacheDir: `${process.env.TMPDIR || '/tmp'}/mg-darksycle-vite-${PORT}`, server: { host: '127.0.0.1', port: PORT, strictPort: true, hmr: false, watch: { ignored: ['**/*'] }, fs: { strict: false } } });
 await vite.listen();
 const browser = await chromium.launch({ args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
