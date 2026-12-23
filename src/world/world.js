@@ -1,3 +1,4 @@
+import { addWoodFire } from './woodFire.js';
 import { SURFACE_GLSL, waterSky, SKY_WATER_GLSL } from './waterDetail.js';
 import * as THREE from 'three';
 import { GeometryBatch, RNG, hash2, fbm, smoothstep, clamp } from '../engine/voxel.js';
@@ -394,6 +395,9 @@ export class World {
       if (!this.badPlaceWarned) console.warn('MG skipped a prop that is not a model', parts);
       this.badPlaceWarned = true;
       return;
+    }
+    if (parts.woodFireScale) {
+      addWoodFire(opts.fireParent || this.group, this.mats, x, y, z, rotY, scale * parts.woodFireScale);
     }
     const m = new THREE.Matrix4().compose(
       new THREE.Vector3(x, y, z),

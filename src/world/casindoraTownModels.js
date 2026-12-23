@@ -15,7 +15,6 @@ const J = (c, x, y, z, s = 0, a = 0.05) => jitter(c, a, hash3(x, y, z, s));
 const TIMBER = 0x6a4628;
 const PLANK = [0x8a6238, 0x7e5832, 0x94693c];
 const IRON = 0x3e4046;
-const FIRE = 0xffa040;
 const plank = (x, y, z) => J(PLANK[(x >> 2) % PLANK.length], x, y, z, 17, 0.05);
 const stone = masonry([0x8a857e, 0x7e7a74, 0x948f88], 0x66625d, 91, 5, 3);
 const hide = (seed) => (x, y, z) => J([0x8a6a48, 0x7a5c3e, 0x9a7a56][(Math.floor(y / 3) + Math.floor((x + z) / 7)) % 3], x, y, z, seed, 0.07);
@@ -102,13 +101,9 @@ export function buildSpit() {
   m.box(2, 18, 9, 46, 19, 11, 0x5a3a22);
   // The roast: a long browned body.
   m.ellipsoid(24, 18, 10, 13, 5, 5, (x, y, z) => J(hash3(x, y, z, 3) > 0.8 ? 0x5a2a12 : 0x9a4a1e, x, y, z, 5, 0.08));
-  // Fire and coals.
-  m.ellipsoid(24, 1, 10, 9, 2, 6, (x, y, z) => J(0x2a2420, x, y, z, 8, 0.1));
-  for (let k = 0; k < 7; k++) {
-    const x = 18 + k * 2;
-    m.line(x, 2, 10, x + (k % 2 ? 1 : -1), 6 + (k % 3) * 2, 10, k % 2 ? FIRE : 0xffd060, 2, true);
-  }
-  return bundle([[m, S, 24, 0, 10]]);
+  const spit = bundle([[m, S, 24, 0, 10]]);
+  spit.woodFireScale = 3.15;
+  return spit;
 }
 
 /** The rib cage of some huge beast the giants have eaten, set up as an arch. */

@@ -409,7 +409,6 @@ export function buildCauldron(seed) {
   const S = 40;
   const M = new VoxelModel(S, 40, S);
   for (let k = 0; k < 3; k++) stone(M, 20 + Math.cos(k * 2.094 + 0.5) * 13, 4, 20 + Math.sin(k * 2.094 + 0.5) * 13, 5.4, seed + k, 0);
-  for (let k = 0; k < 7; k++) trunk(M, [20 + Math.cos(k * 0.9) * 13, 1, 20 + Math.sin(k * 0.9) * 13], [20 - Math.cos(k * 0.9) * 2, 3, 20 - Math.sin(k * 0.9) * 2], 1.5, seed + k);
   for (let y = 0; y < 22; y++) {
     const t = y / 21;
     const r = t < 0.72 ? 15.6 * Math.sqrt(1 - (1 - t / 0.72) ** 2 * 0.86) : 15.6 - Math.sin(((t - 0.72) / 0.28) * Math.PI) * 1.7;
@@ -520,7 +519,7 @@ export function buildLootHeap(seed) {
   return bundle([[M, 0.1, 21, 0, 21]]);
 }
 
-/** A fire on the floor: a ring of stones, whole logs burnt through, embers under them. The flame is drawn apart. */
+/** A fire on the floor: a ring of stones and embers. The logs and flame are drawn together. */
 export function buildFirePit(seed) {
   const S = 34;
   const M = new VoxelModel(S, 12, S);
@@ -531,15 +530,6 @@ export function buildFirePit(seed) {
     M.set(x, 0, z, hot ? (vnoise(x * 0.6, z * 0.6, seed + 1) > 0.55 ? 0xffb03a : 0xe0481a) : J(d > 9 ? 0x3a3230 : 0x5a5050, x, 0, z, seed, 0.16), hot);
   }
   for (let k = 0; k < 11; k++) stone(M, 17 + Math.cos(k * 0.571) * 13, 2, 17 + Math.sin(k * 0.571) * 13, 3.2 + hash3(k, 2, 7, seed) * 0.9, seed + k, 0);
-  for (let k = 0; k < 5; k++) {
-    const a = k * 1.257 + 0.4;
-    const from = [17 + Math.cos(a) * 9, 1.6, 17 + Math.sin(a) * 9];
-    const n = 16;
-    for (let q = 0; q <= n; q++) {
-      const t = q / n;
-      ball(M, from[0] + (17 - from[0]) * t, from[1] + t * 5.4, from[2] + (17 - from[2]) * t, 1.7, (x, y, z) => (t > 0.45 ? (hash3(x, y, z, seed) > 0.74 ? 0xff7a24 : SOOT) : bark(x, y, z, seed + k)));
-    }
-  }
   return bundle([[M, 0.1, 17, 0, 17]]);
 }
 
@@ -716,14 +706,6 @@ export function buildGreatHearth() {
     for (let y = 0; y < h; y++) M.set(x, y, z, hot && y === h - 1 ? (vnoise(x * 0.5, z * 0.5, 32) > 0.56 ? 0xffc04a : 0xe0481a) : J(0x4a4240, x, y, z, 34, 0.18), hot && y === h - 1);
   }
   for (let k = 0; k < 17; k++) stone(M, c + Math.cos(k * 0.3696) * 28, 3.4, c + Math.sin(k * 0.3696) * 28, 5.2 + hash3(k, 1, 8, 5) * 1.6, 40 + k, 0.12);
-  for (let k = 0; k < 7; k++) {
-    const a = k * 0.8976 + 0.3;
-    const n = 34;
-    for (let q = 0; q <= n; q++) {
-      const t = q / n;
-      ball(M, c + Math.cos(a) * 21 * (1 - t), 2 + t * 13, c + Math.sin(a) * 21 * (1 - t), 2.9 - t * 0.6, (x, y, z) => (t > 0.3 ? (hash3(x, y, z, 5) > 0.72 ? (hash3(x, y, z, 6) > 0.6 ? 0xffa030 : 0xe8541c) : SOOT) : bark(x, y, z, 50 + k)));
-    }
-  }
   return bundle([[M, V, c, 0, c]]);
 }
 

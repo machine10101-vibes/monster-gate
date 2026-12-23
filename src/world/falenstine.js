@@ -1,3 +1,4 @@
+import { addWoodFire } from './woodFire.js';
 import * as THREE from 'three';
 import { TILE } from '../engine/materials.js';
 import { hash3 } from '../engine/voxel.js';
@@ -421,7 +422,8 @@ export function buildFalenstineKeep(world) {
     const parts = furn[f.kind]?.(f);
     if (!parts) continue;
     const rot = f.kind === 'table' ? ((f.rot || 0) % 2 ? Math.PI / 2 : 0) : QUARTER[f.rot || 0];
-    put(parts, f.x, V.ground + (f.kind === 'banner' ? 2.2 : 0), f.z, rot);
+    const prop = put(parts, f.x, V.ground + (f.kind === 'banner' ? 2.2 : 0), f.z, rot);
+    if (f.kind === 'hearth') addWoodFire(prop, world.mats, 0, 0.2, 0.37, 0, 2.05);
   }
   const warps = FALENSTINE_WARPS.filter((w) => w.from === 'keep');
   for (const wp of warps) {

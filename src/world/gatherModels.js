@@ -804,44 +804,6 @@ export function buildHunterFire(kind = 'birch') {
   return { logs: bundle([[bed, .029, center, 0, center]]) };
 }
 
-/** Crossed logs and a bright flame. Logs and flame are separate so the fire can flicker. */
-export function buildCampfire(kind = 'birch') {
-  const w = WOOD[kind] || WOOD.oak;
-  const logs = new VoxelModel(20, 8, 20);
-  const lay = (x0, z0, x1, z1, y) => {
-    const n = Math.max(Math.abs(x1 - x0), Math.abs(z1 - z0));
-    for (let i = 0; i <= n; i++) {
-      const x = Math.round(x0 + ((x1 - x0) * i) / n);
-      const z = Math.round(z0 + ((z1 - z0) * i) / n);
-      for (let dy = 0; dy < 3; dy++)
-        for (let t = -1; t <= 1; t++) {
-          const across = Math.abs(x1 - x0) > Math.abs(z1 - z0);
-          const px = across ? x : x + t;
-          const pz = across ? z + t : z;
-          const end = i < 2 || i > n - 2;
-          logs.set(px, y + dy, pz, end ? (dy === 1 ? w.cut : w.ring) : dy === 2 ? w.barkHi : w.bark);
-        }
-    }
-  };
-  lay(3, 7, 16, 12, 0);
-  lay(4, 13, 15, 6, 1);
-  const flame = new VoxelModel(20, 16, 20);
-  const hot = [0xfff6c0, 0xffc24a, 0xff6a18, 0xffe080];
-  for (let y = 3; y < 14; y++) {
-    const r = y < 6 ? 2.4 : Math.max(0.4, 2.5 - (y - 5) * 0.28);
-    for (let z = 6; z <= 13; z++)
-      for (let x = 6; x <= 13; x++) {
-        if (Math.hypot(x - 9.5, z - 9.5) > r) continue;
-        if (hash3(x, y, z, 70) < 0.25 && y > 6) continue;
-        flame.set(x, y, z, hot[(x + y + z) % hot.length], true);
-      }
-  }
-  return {
-    logs: bundle([[logs, 0.07, 10, 0, 10]]),
-    flame: bundle([[flame, 0.07, 10, 0, 10]]),
-  };
-}
-
 function logStack(kind) {
   const w = WOOD[kind];
   const seed = kind === 'birch' ? 11 : kind === 'maple' ? 13 : kind === 'oak' ? 12 : 14 + Object.keys(WOOD).indexOf(kind);

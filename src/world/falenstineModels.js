@@ -709,9 +709,9 @@ export function buildBed(quilt = 0x2a6aa8) {
 export function buildHearth() {
   const m = new VoxelModel(34, 40, 16);
   m.box(0, 0, 0, 34, 40, 12, (x, y, z) => stoneAt(x, y, z));
+  // Open the mouth toward the hall (+z), with a soot-black lining.
   m.box(8, 1, 0, 26, 18, 12, 0x14100c);
-  m.box(11, 1, 2, 23, 6, 9, 0xff7a22, 1);
-  m.box(14, 4, 3, 20, 10, 8, 0xffd23f, 1);
+  m.carve(9, 1, 1, 25, 17, 12);
   m.box(0, 40, 0, 34, 42, 14, 0x8a857a);
   return bundle([[m, 0.2, 17, 0, 6]]);
 }

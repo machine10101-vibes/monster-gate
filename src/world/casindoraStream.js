@@ -334,7 +334,8 @@ export class CasindoraStream {
         world.instances = tile.buckets;
         const before = world.worldTrees?.list.length ?? 0;
         try {
-          world.place(parts, x, y, z, rot, scale, opts);
+          // Fire meshes must leave with the tile, just like its instanced props.
+          world.place(parts, x, y, z, rot, scale, parts.woodFireScale ? { ...opts, fireParent: tile.group } : opts);
         } finally {
           world.instances = keep;
         }
