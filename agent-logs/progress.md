@@ -6720,6 +6720,16 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Not checked: the swing and bow-draw animations with the new weapons by eye (the trail positions come from the models' measurements and a test); each hit effect's look beyond one small picture; a mage's robe hem under the Regalia's chest; the character-select camp; real devices; drops on the live server.
 - Publish needs: Pages, a World 1 Render deploy (`src/data` and `server/persistence/rewardGear.js` changed), and the database migration applied to Supabase (applied as `20261222145749_world_reward_court_delve_gear.sql`, see the release entry). Until the migration is applied a dropped piece cannot be paid into a hunter's record on the live database, so the migration must go first.
 
+## 2026-12-23 — Release: rare drops for the Sunless Court and the Blackrock Delve (#782)
+- Request: "Merge and publish and add release note".
+- Database first: `world_reward_court_delve_gear` applied to Supabase through the MCP tool. `list_migrations` recorded it as `20261222145749`; the repo file was renamed to that version and the four tests that read it by name updated, in the same pull request. Checked after applying: one migration row, `grant_world_reward` names the 30 new ids and the giant gear, and only `service_role` may call it.
+- Main was merged into the branch three more times before the merge (#783 and #785 touched `player.js` and merged cleanly; the rest were log conflicts, both sides kept). On head `de62ce60`: client tests 2204/2204, `npm run build` ok, `node server/scripts/smoke.mjs` ok, CI `test-and-build` and `verify` passed. Server tests 324/325 in the run that shared the machine with the client tests and the build: `queued floods close the socket but keep the account place` failed on `joinQueue.entry(BEA)?.disconnectedAt`; `server/tests/join-queue.test.js` then passed 18/18 three times alone, and the 325 passed on the head before. Read as a timing failure under load, cause not confirmed. Persistence tests 62/62 on the head before.
+- The merged head `e8aa44c2` differs from `de62ce60` by `agent-logs/progress.md` only (a release note that landed on main), so CI was not waited for again on it.
+- Squash-merged as `bc6cbeaf`. Runs passed on it: Build and publish GitHub Pages 51094634180, World 1 production verification 51094633956.
+- World 1 Render deploy `dep-dclhpaifngtc73ch9i10`: `/healthz` build `bc6cbeaf7d79`, 0 players before and after. The server was on `601db464857e` before it.
+- monstergate.online `version.json`: `{"build":"bc6cbea"}`. No edge function imports the changed files; none redeployed.
+- Not checked: a kill of a captain or ruler on the live server, the new gear on the live site by eye, real devices. The two-handed pieces (Runehammer, both staffs, both twinaxes) were pictured before #783 moved the two-handed grip to the middle of the handle; tests pass on the merged code but the new hold was not looked at with these weapons.
+
 ## 2026-12-22 — Monsters: wrists, ankles, hanging claws and leg timing
 
 - Request: improve hands, claws, wrists, ankles and the movement of arms and legs on all monsters; claws such as the Yeti King's must hang down, not stick straight out.
@@ -6728,4 +6738,4 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Yetis: hands sculpted again on their own wrist, fingers and ice claws hanging; the King's axe hand is a fist round the haft. Demons: arms hang at the sides, feet flatter. Snow Yeti: its server strike now plays the claw rake (it showed no strike pose before).
 - Verified: `npm run build` ok; `npm test` 2512 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; `node server/scripts/smoke.mjs` ok. All 77 types run through idle, walk, strikes and death in Node without errors or foot jumps. Lower foot within 3% of body height of the ground on all 39 two-legged jointed rigs. Sheets (`agent-logs/monster-joints/sheets.mjs`) looked at for about 35 types; `before-after.jpg` beside it.
 - Not checked: the running game (live fights, two hunters side by side, frame rate in a crowd), phones, the types not drawn (mostly recolours on the same rigs; insects and crabs unchanged).
-- Status: pushed to the branch only, not released.
+- After merging main (#782, #785): build ok; `npm test` 2536 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; smoke ok. Released through #788.
