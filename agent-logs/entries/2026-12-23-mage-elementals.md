@@ -41,4 +41,7 @@ skills, seen the same by every hunter online.
   cause: it was looked for among the shown buttons only. Now looked up in the bar itself; passed on the rerun.
 
 ## Release
-Not merged or published yet. Needs the World 1 server deploy with it (`src/data` and `src/net/hunterAct.js` are shared).
+- PR #855, squash `16406237`; GitHub checks passed. Pages run 51365413151 and World 1 production verification 51365413242:
+  success. monstergate.online `version.json` reads `1640623`, and its files hold the new skill.
+- World 1 deployed on Render (`dep-dclubbpksfps7394g4d0`); `/healthz` reports build `164062377a7a`. Nobody was online when it restarted.
+- No database or edge function change. Not checked: phones, two real players on the live world, balance in long play.

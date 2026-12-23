@@ -18,7 +18,7 @@ Cost: 61k triangles (22.6k before #848, 39.0k after it). The bay horse costs 118
 
 - Ridden in the game on the road by the riding stable, old beside new: `agent-logs/den-monsters/battle-beetle.jpg`, taken with `mount.mjs`. The hunter's seat, legs and reins fall where they did; the seat is within 0.03 m of the old height. The menus' picture shows the new one.
 - The 333 tests that touch the monsters, mounts and their parts: pass. `tests/den-monsters.test.js` now allows the ridden beetle 70k triangles.
-- Full `npm test`, build and smoke: see the release note for the result; `test-and-build` and `verify` must both pass before the merge.
+- Full `npm test`, build and smoke: pass (see Release).
 
 Not checked: a second player watching the rider on World 1 (it builds the same model), and frame rate on a real graphics card.
 
@@ -33,4 +33,8 @@ PR #848 changed the mount but was finished with only its saddle height measured.
 
 ## Release
 
-Client only: World 1 needs no deploy. The release note follows in its own change.
+PR #851, merged to `main` as `3fb0ef70` on 2026-12-23. `test-and-build` and `verify` passed before the merge.
+
+- Full `npm test` before the merge: 2,717 tests, 0 failures. Build and server smoke check: pass.
+- GitHub Pages: the run for `3fb0ef70` passed `verify` and `build-and-publish`; `https://monstergate.online/version.json` showed build `3fb0ef7` at 13:40 UTC.
+- Client only: no World 1 deploy, migration or edge function was needed.
