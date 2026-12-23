@@ -7,7 +7,7 @@ import { GEAR } from '../src/data/catalog.js';
 import { skillPose } from '../src/entities/skillPoses.js';
 import { STAFF_CARRY_GRIP } from '../src/entities/hunterArms.js';
 
-const MAGE = ['fireball', 'flamewave', 'meteor', 'cataclysm', 'inferno', 'frostbolt', 'icenova', 'absolutezero', 'blizzard', 'glacier', 'spark', 'arcanemissiles', 'chainlightning', 'stormcall', 'tempest', 'thunderclap', 'blink'];
+const MAGE = ['fireball', 'flamewave', 'meteor', 'cataclysm', 'inferno', 'frostbolt', 'icenova', 'absolutezero', 'blizzard', 'glacier', 'spark', 'arcanemissiles', 'chainlightning', 'stormcall', 'tempest', 'thunderclap', 'blink', 'summonelemental'];
 const STAVES = [...new Set(GEAR.filter(g => g.type === 'weapon' && g.item && weaponFamily(g.item, g.held) === 'staff').map(g => g.held))];
 
 /*

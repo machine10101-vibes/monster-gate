@@ -39,6 +39,7 @@ for (const classId of ids) test(`World 1 takes every honest hit of a ${classId},
     assert.ok(mean < 1.6, `${kind}: the limit stays near the hardest honest hit (${mean.toFixed(2)} times it)`);
   }
   for (const s of CLASSES[classId].paths.map((p) => p.skills.at(-1).id)) if (!SELF.has(s)) assert.ok(seen.has(s), `${s} struck`);
+  if (classId === 'mage') for (const kind of ['magma', 'frost', 'storm']) for (const n of [0, 1, 2, 3]) assert.ok(seen.has(`${kind} ${n}`), `the ${kind} elemental's attack ${n} struck`);
 });
 /** Capstones that strike nothing themselves. */
 const SELF = new Set(['avatarofrage', 'shadowdance']);

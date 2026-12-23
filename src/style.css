@@ -333,10 +333,25 @@ kbd {
 .pet-ico.agg { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%23ff8a6a' d='M2 2h2v2h2v2h2v2h2v2h2v2h-2v2h-2v-2H8v-2H6V8H4V6H2z'/%3E%3Cpath fill='%23ffd27a' d='M12 2h2v2h-2v2h-2V4h2zM2 12h2v2H2z'/%3E%3C/svg%3E"); }
 .pet-ico.def { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%237ec8ff' d='M3 2h10v7h-1v2h-1v1h-1v1H9v1H7v-1H6v-1H5v-1H4V9H3z'/%3E%3Cpath fill='%23dff2ff' d='M7 4h2v6H7z'/%3E%3C/svg%3E"); }
 .pet-ico.pounce { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%23ffd27a' d='M2 4h2v6H2zM6 2h2v6H6zM10 2h2v6h-2zM13 5h2v6h-2z'/%3E%3Cpath fill='%23c9967a' d='M5 10h6v2h1v2H4v-2h1z'/%3E%3C/svg%3E"); }
+.pet-btn[hidden] { display: none; }
+/* A Mage's elemental: its three skills as painted icons, and a line along the foot for the time it has left. */
+.pet-time { display: none; }
+#pet-bar.elemental { padding-bottom: 9px; box-shadow: 0 0 0 2px #0b0d10, 0 0 0 3px var(--el), 0 0 14px color-mix(in srgb, var(--el) 40%, transparent), 0 4px 10px rgba(0, 0, 0, 0.5); }
+#pet-bar.elemental .pet-name { color: var(--el); }
+#pet-bar.elemental .pet-time { display: block; position: absolute; left: 6px; right: 6px; bottom: 3px; height: 3px; border-radius: 2px; background: #0b0d10; overflow: hidden; }
+.pet-time i { display: block; width: 100%; height: 100%; background: var(--el); }
+.pet-power { width: 36px; height: 36px; padding: 0; justify-content: center; }
+.pet-power canvas { width: 100%; height: 100%; display: block; }
+.pet-power b { display: none; }
+.pet-power:hover { border-color: var(--el); }
+.pet-power em { font-size: 13px; }
 body.touch .pet-btn { height: 32px; padding: 0 10px 0 6px; }
+body.touch .pet-power { width: 42px; height: 42px; padding: 0; }
 @media (max-width: 700px) {
   .pet-btn b { display: none; }
   .pet-btn { padding: 0 6px; }
+  .pet-power { padding: 0; }
+  #pet-bar.elemental .pet-name { display: none; }
 }
 #hearts-row {
   display: flex;
@@ -7446,7 +7461,7 @@ body.voyaging #world-chat { display: none !important; }
 .petp-skill small { font-size: 11px; color: #9ab; }
 .petp-stance { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
 .petp-stance .petp-mode { border-radius: 6px; }
-.petp-roster-head { font-family: var(--font-px); font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; color: #ffe7a0; padding-bottom: 4px; border-bottom: 1px solid rgba(255, 210, 63, 0.3); }
+.petp-roster-head { font-family: var(--font-px); font-size: 9px; line-height: 1.5; letter-spacing: 0.08em; text-transform: uppercase; color: #ffe7a0; padding-bottom: 4px; border-bottom: 1px solid rgba(255, 210, 63, 0.3); }
 .petp-roster { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .petp-slot { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; text-align: left; color: #e8ecf2; background: linear-gradient(#23272e, #15181c); border: 2px solid #343842; border-radius: 6px; cursor: pointer; }
 .petp-slot b { font-size: 12px; }
@@ -7454,6 +7469,13 @@ body.voyaging #world-chat { display: none !important; }
 .petp-slot.active { border-color: #8a7340; box-shadow: 0 0 0 1px #8a7340; cursor: default; }
 .petp-slot.active small { color: #ffe7a0; }
 .petp-slot.locked { opacity: 0.55; cursor: not-allowed; }
+.petp-powers { display: flex; flex-direction: column; gap: 5px; margin-top: 4px; }
+.petp-power { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 5px 8px; background: #13151a; border: 1px solid #2f333c; border-radius: 6px; }
+.petp-power canvas { width: 38px; height: 38px; }
+.petp-power b { display: block; font-size: 12px; color: #fff; }
+.petp-power small { font-size: 11px; color: #9ab; }
+.petp-slot.el { cursor: default; align-items: center; text-align: center; }
+.petp-slot.el img { width: 96px; height: 96px; object-fit: contain; }
 .petp-note { margin: 0; font-size: 11px; color: #9ab; }
 @media (max-width: 640px) {
   .pvp-head { grid-template-columns: 48px minmax(0, 1fr); }
