@@ -5,6 +5,7 @@ import { TILE } from '../engine/materials.js';
 import { VoxelModel, hash3, jitter } from '../engine/voxel.js';
 import { buildTerrainMeshes } from './terrain.js';
 import { placeRuneGate } from './runeGate.js';
+import { archLine, stepAside } from './denSight.js';
 import { bundle } from './models.js';
 import { noise, vnoise, segDist } from './volcanoDen.js';
 import { VELTHRA_DEN as V } from '../data/velthraDen.js';
@@ -405,6 +406,7 @@ export function buildVelthraDen(world) {
   const arches = [buildRootArch(1), buildRootArch(2)];
   let archN = 0;
   const archGroups = [];
+  const archSight = [];
   for (let k = 0; k < V.path.length - 1; k++) {
     const [ax, az] = V.path[k];
     const [bx, bz] = V.path[k + 1];
@@ -415,9 +417,10 @@ export function buildVelthraDen(world) {
       const lz = az + (bz - az) * t;
       if (V.hollows.some(([px, pz, pr]) => Math.hypot(lx - px, lz - pz) < pr + 1)) continue;
       const along = Math.atan2(bx - ax, bz - az);
-      const g = add(arches[archN % 2], OX + lx, FLOOR - 0.3, OZ + lz, along + Math.PI / 2, 1);
+      const g = add(arches[archN % 2], OX + lx, FLOOR - 0.3, OZ + lz, along, 1);
       g.name = 'velthra-briar-arch';
       archGroups.push(g);
+      archSight.push({ g, line: archLine(g) });
       // The arch's feet stand just inside the tunnel walls.
       const nx = Math.cos(along);
       const nz = -Math.sin(along);
@@ -517,6 +520,7 @@ export function buildVelthraDen(world) {
   const gateX = V.gate.x;
   const gateZ = V.gate.z;
   placeRuneGate(world, { name: 'velthra-den-gate', parent: group, x: gateX, z: gateZ, y: FLOOR, yaw: Math.PI, collide: false });
+  const exitGate = group.getObjectByName('velthra-den-gate');
   for (const lx of [-3.3, 3.3]) world.circle(gateX + lx, gateZ, 0.9);
   lights.push({ x: gateX, y: FLOOR + 2.5, z: gateZ - 4, color: 0xd8ffb0 });
 
@@ -649,9 +653,14 @@ export function buildVelthraDen(world) {
      * Drifts the fireflies and the pollen. Called every frame while the hollow is on screen. `at` is the hunter: the
      * briar arch over them (and the next one back, where the follow camera looks down through it) steps aside.
      */
-    update(dt, at = null) {
+    update(dt, at = null, game = null) {
       if (!group.visible) return;
       if (at) for (const a of archGroups) a.visible = Math.hypot(a.position.x - at.x, a.position.z - at.z) > 9;
+      // And one that stands between the camera and the hunter further off.
+      if (at && game?.camera) stepAside(archSight, game.camera.position, at, 3.6);
+      // The exit gate stands between a hunter who has just arrived and the camera behind them: it steps aside
+      // while the camera is on its far side (as in the Drowned Fen).
+      if (exitGate && game?.camera) exitGate.visible = game.camera.position.z < gateZ - 0.6;
       shaftMat.uniforms.uTime.value += dt;
       const T = worldSeconds();
       const move = (s, dt) => {

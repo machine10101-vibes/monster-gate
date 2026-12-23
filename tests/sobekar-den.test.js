@@ -255,7 +255,7 @@ test('the gate stands by the Tyrant Rex in the Southmead jungle and the jump is 
 
 test('the rib arches over the gorge fade when the hunter walks under them', () => {
   const den = src('../src/world/sobekarDen.js');
-  assert.match(den, /update\(dt, at = null\) \{\n {6}if \(!group\.visible\) return;\n {6}if \(at\) for \(const a of archGroups\) a\.visible = Math\.hypot\(a\.position\.x - at\.x, a\.position\.z - at\.z\) > 9;/);
+  assert.match(den, /update\(dt, at = null, game = null\) \{\n {6}if \(!group\.visible\) return;\n {6}if \(at\) for \(const a of archGroups\) a\.visible = Math\.hypot\(a\.position\.x - at\.x, a\.position\.z - at\.z\) > 9;/);
 });
 
 test('the quest line sends a hunter through the gate, past the raptors, to the River King', () => {

@@ -6878,3 +6878,14 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - New test: every rod fish on the charter clears the real hull's rail and stays below the rod tip.
 - Checks: build ok, `npm test` 2594 pass, 0 fail, smoke ok, quest check exit 0 (on main `8f2ee560`). Two hunters on a local World 1, ALL PASS at `fish_ice_0`, `fish_charter_1` (lobster pot), `fish_charter_5` (squid) and `fish_charter_6` (tuna). Pictures: `agent-logs/fishing-catch/charter-and-ice.jpg`, `ice-two-screens.jpg`.
 - Not checked: phones, the live site, the Casindora ice holes. Site only: World 1 does not use these files. Not merged or published.
+
+## 2026-12-23 — Woodcutting checked on every wild tree type
+
+- Branch `claude/confident-gates-ox402l`. The owner asked to check the chop on pines, willows and the other trees.
+- Checked all 20 types, every model, smallest to largest, from 12 sides, both cuts (3000 stands). The bit rarely missed, but where trunks are wide or flared the axe head vanished inside them: baobab 88% of cuts, oak 58%, Worldheart 58%, palm 57%, redwood 39% (and 9% short), emberwood 23%. Pines and willows 7-8%.
+- Cause: one trunk size per type, but a trunk's thickness differs by side (one palm: 0.37 to 1.1 m).
+- Fix: `src/systems/chopStand.js` feels out the wood in front of the hunter when a chop starts, then steps back 10 cm at a time, and if need be a little round the trunk, until both cuts bite with the head in sight. Spots the hunter cannot stand on are passed over. About 0.7 ms on average, 11 ms at worst here. Now: baobab 11%, Worldheart 13%, redwood 9%, the rest 0-3%; no misses.
+- Verified: `npm test` in four parts 2569 pass, 0 fail; build ok; server smoke ok. `walk-up.mjs`: the hunter walks up to a wild pine, willow, palm, redwood, oak and baobab in the running game and chops from both sides. `two-hunters.mjs` on a local World 1: all pass. Pictures `agent-logs/wood-chop/wild-trees-*.jpg`.
+- Not checked: phones, a real graphics card, steep ground (measured as if level), quests and village by hand.
+- Known: among mangroves the hunter stands in the prop roots, as before.
+- Not released: pushed to the branch only.

@@ -2,11 +2,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
 import { chopPose, chopSide, DRAWN_AT, FREE_AT } from '../src/entities/chopPose.js';
+import { buildTree, buildWorldheart, NEW_TREE_TYPES } from '../src/world/treeModels.js';
 import { gripRoll } from '../src/entities/weaponModels.js';
 import { Player } from '../src/entities/player.js';
 import { RemoteHunter } from '../src/entities/remote.js';
 import { STRIKE_AT } from '../src/systems/gatherFx.js';
-import { Gathering, chopStand } from '../src/systems/gather.js';
+import { BITS, chopStand } from '../src/systems/chopStand.js';
+import { Gathering } from '../src/systems/gather.js';
 import { blendAct, captureAct, cleanAct } from '../src/net/hunterAct.js';
 
 const DT = 1 / 60;
@@ -62,6 +64,70 @@ test('the hunter stands where the bit reaches the trunk, thin or thick, and no f
       const bit = head(k).addScaledVector(at(k.edge), 0.25);
       assert.ok(Math.hypot(bit.x, bit.z - d) < trunk + 0.06, `trunk ${trunk}: the bit is in the wood (${Math.hypot(bit.x, bit.z - d).toFixed(2)})`);
     }
+  }
+});
+
+test('on real trees both cuts land in the wood with the axe head in sight, from every side', () => {
+  const ray = new THREE.Raycaster();
+  const up = new THREE.Vector3(0, 1, 0);
+  let cuts = 0;
+  let bad = 0;
+  for (const type of [...NEW_TREE_TYPES, 'worldheart']) {
+    const parts = type === 'worldheart' ? buildWorldheart(1) : buildTree(type, 1);
+    const tree = new THREE.Group();
+    const mat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+    for (const p of parts) tree.add(new THREE.Mesh(p.geo, mat));
+    const refs = parts.map((p) => ({ bucket: { geo: p.geo, matrices: [new THREE.Matrix4()] }, index: 0 }));
+    for (let i = 0; i < 6; i++) {
+      const a = i * 1.047;
+      const go = chopStand({ x: 0, y: 0, z: 0, standX: Math.sin(a) * 2, standZ: Math.cos(a) * 2, trunk: type === 'worldheart' ? 1.7 : 0.27, refs });
+      assert.ok(Math.hypot(go.x, go.z) < 4, `${type}: within reach`);
+      const yaw = Math.atan2(-go.x, -go.z);
+      for (const bit of BITS) {
+        const dir = at(bit.edge).normalize().applyAxisAngle(up, yaw);
+        const hits = bit.at.map((q) => {
+          ray.set(at(q).applyAxisAngle(up, yaw).add(new THREE.Vector3(go.x, 0, go.z)).addScaledVector(dir, -0.33), dir);
+          return ray.intersectObject(tree, true)[0];
+        });
+        const sunk = hits.filter((h) => h && h.face.normal.dot(dir) > 0).length;
+        cuts++;
+        if (sunk > 1 || !hits.some((h) => h && h.distance < 0.36)) bad++;
+      }
+    }
+  }
+  assert.ok(bad <= cuts * 0.05, `${bad} of ${cuts} cuts miss or bury the head`);
+});
+
+test('a spot the hunter cannot stand on is passed over', () => {
+  const parts = buildTree('ironbark', 1);
+  const refs = parts.map((p) => ({ bucket: { geo: p.geo, matrices: [new THREE.Matrix4()] }, index: 0 }));
+  const n = { x: 0, y: 0, z: 0, standX: 0, standZ: 1.35, trunk: 0.27, refs };
+  const go = chopStand(n, (x) => x > 0.2);
+  assert.ok(go.x > 0.2, 'round the side that is free');
+  const stuck = chopStand(n, () => false);
+  assert.ok(Math.abs(stuck.x) < 1e-9 && stuck.z > 1, 'nowhere free: where they came from');
+});
+
+test('the measured bit is where the posed axe puts it', () => {
+  const p = new Player({ scene: new THREE.Scene(), monsters: [], time: 0 });
+  p.setHeld('ironhatchet');
+  p.state = 'gather';
+  p.stateDur = 1e9;
+  p.gatherReady = true;
+  for (let i = 0; i <= 72 * 3 + 50; i++) {
+    const swing = Math.floor(i / 72) % 2;
+    p.gAnim = { name: 'chop', u: (i % 72) / 72, dip: swing };
+    p.game.time += DT; p.stateT += DT; p.tickStow(DT); p.pose(DT); p.syncObj();
+    if (i < 72 * 2 || i % 72 !== 50) continue;
+    p.obj.updateMatrixWorld(true);
+    const slot = p.model.heldSlot;
+    const edge = new THREE.Vector3(0, 1, 0).transformDirection(slot.matrixWorld);
+    assert.ok(edge.angleTo(at(BITS[swing].edge)) < 0.1, `swing ${swing}: the edge faces ${edge.toArray().map((x) => x.toFixed(2))}`);
+    [0.7, 0.98].forEach((k, n) => {
+      const bit = slot.localToWorld(new THREE.Vector3(0, 0.33, k + slot.children[0].position.z)).sub(p.obj.position);
+      // (Measured on the hunter in the game; builds differ by a few centimetres.)
+      assert.ok(bit.distanceTo(at(BITS[swing].at[n * 3])) < 0.1, `swing ${swing}: the bit is at ${bit.toArray().map((x) => x.toFixed(2))}`);
+    });
   }
 });
 
