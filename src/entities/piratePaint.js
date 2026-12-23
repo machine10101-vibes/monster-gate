@@ -487,7 +487,7 @@ export function paintFingers(side) {
 /** Units below the hip pivot of the knee. */
 export const LEG = { knee: 21 };
 
-export function paintLeg(undead, seed) {
+export function paintLeg(undead, seed, trim = null) {
   usePal(undead);
   const holes = [0, 1, 2].map((b) => {
     const a = hash3(b, seed, 1, 9) * Math.PI * 2;
@@ -508,6 +508,12 @@ export function paintLeg(undead, seed) {
         const top = 5.8 - Math.max(0, zf - 11.5) * 0.55;
         const wid = 5.1 - Math.max(0, zf - 14) * 0.5;
         foot = yy < top && zf > 2.4 && zf < 17.2 - (yy > 3.4 ? 0.8 : 0) && ax < wid && (zf > 3.4 || ax < 4.3);
+      }
+      if (trim && (shaft || foot)) {
+        if (cuff && yy > 16.1) return trim;
+        if (cuff && dz > 4 && ax < 2.4) return ax > 1.25 || Math.abs(yy - 14) > 1.1 ? trim : 0x23181a;
+        if (yy > 7.6 && yy < 9.1) return shade(trim, .64);
+        if (zf > 14 && yy > 1.8) return shade(trim, .66);
       }
       if (!shaft && !foot) return 0;
       if (yy < 1.1) return shade(C.leatherDark(x, y, z), 0.8);
