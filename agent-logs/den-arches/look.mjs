@@ -1,5 +1,5 @@
-// Pictures along the ways of Sobekar's and Velthra's dens, in a local (guest) hunt, from the game's own camera.
-// Run: node agent-logs/den-arches/look.mjs <sobekar|velthra> <tag>   (ONLY=way1,span1; OUT=dir; WAIT=ms a view; ROOT=another checkout)
+// Pictures along the ways of Sobekar's, Velthra's and Morrowgaunt's dens, in a local (guest) hunt, from the game's own camera.
+// Run: node agent-logs/den-arches/look.mjs <sobekar|velthra|morrowgaunt> <tag>   (ONLY=way1,span1; OUT=dir; WAIT=ms a view; ROOT=another checkout)
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -13,7 +13,8 @@ const PORT = 4700 + Math.floor(Math.random() * 250);
 mkdirSync(OUT, { recursive: true });
 const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright');
 const { createServer } = await import(`${ROOT}/node_modules/vite/dist/node/index.js`);
-const V = (await import(`${ROOT}/src/data/${DEN}Den.js`))[`${DEN.toUpperCase()}_DEN`];
+const SHORT = DEN === 'morrowgaunt' ? 'morrow' : DEN; // the name its layout and the world use
+const V = (await import(`${ROOT}/src/data/${DEN}Den.js`))[`${SHORT.toUpperCase()}_DEN`];
 const vite = await createServer({ root: ROOT, configFile: `${ROOT}/vite.config.js`, cacheDir: `${ROOT}/.vite-arches`, logLevel: 'error', server: { host: '127.0.0.1', port: PORT, strictPort: true, hmr: false, fs: { strict: false }, watch: { ignored: ['**/*'] } } });
 await vite.listen();
 const browser = await chromium.launch({ args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -49,8 +50,8 @@ try {
     const { enterCave } = await import('/src/world/cave.js');
     enterCave(g, den);
     await new Promise((r) => setTimeout(r, 1200));
-    return den.group.children.filter((o) => /-arch$/.test(o.name)).map((o) => [o.position.x, o.position.z, o.rotation.y]);
-  }, DEN);
+    return den.group.children.filter((o) => /-(arch|trilithon)$/.test(o.name)).map((o) => [o.position.x, o.position.z, o.rotation.y]);
+  }, SHORT);
   console.log('ARCHES', JSON.stringify(arches.map(([x, z, r]) => [+(x - V.ox).toFixed(1), +(z - V.oz).toFixed(1), +r.toFixed(2)])));
   // Arrive: where a hunter first stands, and exit: turned round to face the exit gate (the camera on its near side).
   // On the way: the hunter stands on each stretch, seen by the follow camera. Span: a fixed camera on the way itself,

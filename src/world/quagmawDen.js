@@ -1356,7 +1356,6 @@ export function buildQuagmawDen(world) {
   placeRuneGate(world, { name: 'quagmaw-den-gate', parent: group, x: gateX, z: gateZ, y: FLOOR + 0.3, yaw: Math.PI, collide: false });
   for (const lx of [-3.3, 3.3]) world.circle(gateX + lx, gateZ, 0.9);
   lights.push({ x: gateX, y: FLOOR + 2.5, z: gateZ - 4, color: 0xc8ffe8 });
-  const exitGate = group.getObjectByName('quagmaw-den-gate');
   // A wayside shrine on the lip of the west bank, looking down on the landing.
   for (let z = 171; z > 165; z--) {
     const i = z * W + 37;
@@ -1896,9 +1895,6 @@ export function buildQuagmawDen(world) {
         for (const f of ['near', 'far', 'hemi', 'sunI']) MOOD[f] = MOOD_FEN[f] + (MOOD_HALL[f] - MOOD_FEN[f]) * e;
         game.sky.denMood = MOOD;
       }
-      // The exit gate stands between a hunter who has just arrived and the camera behind them: it steps aside
-      // while the camera is on its far side, as the root arches do.
-      if (exitGate && game?.camera) exitGate.visible = game.camera.position.z < gateZ - 0.6;
       if (at) for (const a of archGroups) a.visible = Math.hypot(a.position.x - at.x, a.position.z - at.z) > 9;
       if (at && game?.camera) {
         // So does an arch, or a rib of the vault, that stands between the camera and the hunter.

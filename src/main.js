@@ -137,7 +137,7 @@ import { ZONE, GATE, GUILD, MINE, TOWN } from './world/terrain.js';
 import { OASIS } from './world/desert.js';
 import { FALENSTINE } from './data/falenstine.js';
 import { MARKET, STOCK_MAX } from './data/market.js';
-import { updateCaveTravel, tendCaveDragon, restoreOverworld, enterCave } from './world/cave.js';
+import { updateCaveTravel, tendCaveDragon, restoreOverworld, enterCave, tendExitGate } from './world/cave.js';
 import { updateFalenstine } from './world/falenstineTravel.js';
 import { offerVoyage } from './ui/voyage.js';
 import { updateCeilingSpikes } from './world/volcanoSpikes.js';
@@ -7562,6 +7562,7 @@ class Game {
     this.world.casindora?.update(this, dt, this.time);
     tendCaveDragon(this, dt);
     if (this.world.realm === 'cave') this.world.den.update?.(dt, this.player?.pos, this);
+    if (this.world.realm === 'cave') tendExitGate(this.world, this.camera.position);
     updateCeilingSpikes(this, dt);
     updateRift(this, dt);
     if (this.player) updateSkillWorld(this, dt);
