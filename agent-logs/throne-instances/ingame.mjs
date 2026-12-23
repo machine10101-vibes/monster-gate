@@ -15,7 +15,7 @@ await vite.listen();
 const browser = await chromium.launch({ args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const problems = [];
 async function check(kind) {
-const page = await (await browser.newContext({ viewport: { width: 960, height: 540 } })).newPage();
+const page = await (await browser.newContext({ viewport: { width: 960, height: 540 }, deviceScaleFactor: Number(process.env.SCALE) || 1 })).newPage();
 const errors = [];
 page.on('pageerror', (e) => { errors.push(e.message); console.log('PAGEERROR', e.message); });
 page.on('console', (m) => { if (m.type() === 'error' && !/503|Failed to load/.test(m.text())) { errors.push(m.text()); console.log('CONSOLE', m.text().slice(0, 300)); } });

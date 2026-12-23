@@ -2,7 +2,7 @@
 //   sheets  buildSubject (what the forge, bag, vault, inspect, trade, loot, codex and portraits all draw) laid out in
 //           contact sheets: each piece alone and on a hunter, each monster and its portrait
 //   game    a guest who owns and wears each keep's kit: the bag, the gear sheet, codex pages and the character select
-// Run: node agent-logs/throne-instances/ui.mjs <out-dir>     (about a minute)
+// Run: node agent-logs/throne-instances/ui.mjs <out-dir>     (under two minutes; PART=camp for the character select alone)
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -91,6 +91,15 @@ async function game() {
     const c = g.roster.chars[0]; g.charSelect.selectedId = c.id; g.enterWorld(c);
   });
   await page.waitForFunction(() => window.__game?.started, null, { timeout: 120000 });
+  // The menus are what is looked at: the world behind them is left standing so that a software-drawn page keeps up.
+  await page.evaluate(() => { const g = window.__game; window.__loop = g.loop; g.loop = () => {}; });
+  // A codex page turns its model on a canvas of its own: give it until something has been drawn there.
+  const drawn = () => page.waitForFunction(() => {
+    const cv = [...document.querySelectorAll('.cat-detail canvas')].sort((a, b) => b.width - a.width)[0];
+    if (!cv) return false;
+    const px = cv.getContext('2d')?.getImageData(cv.width >> 1, cv.height >> 1, 1, 1).data;
+    return !!px && px[3] > 0;
+  }, null, { timeout: 15000 }).catch(() => problems.push('game: a codex page never drew its model'));
   const shot = (n) => page.screenshot({ path: `${OUT}/game-${n}.jpg`, type: 'jpeg', quality: 85, timeout: 120000 });
   for (const [name, kit, lord, page2] of [
     ['dawn', ['juggernautmaul', 'dawnspiremantle', 'oathstar', 'juggernautring', 'aurelionstaff'], 'holyjuggernaut', 'juggernautmaul'],
@@ -111,23 +120,25 @@ async function game() {
     }, { kit, lord });
     console.log(name, JSON.stringify(got));
     if (got.refused.length) problems.push(`${name}: could not wear ${got.refused.join(', ')}`);
+    if (process.env.PART === 'camp') continue;
     for (const panel of ['bag', 'gear']) {
       const id = await page.evaluate((p) => { const g = window.__game; g.hud.openPanel(p, g); return g.hud.panelId; }, panel);
       if (id !== panel) problems.push(`${name}: the ${panel} panel did not open`);
-      await page.waitForTimeout(1500); await shot(`${name}-${panel}`);
+      await page.waitForTimeout(700); await shot(`${name}-${panel}`);
     }
     await page.evaluate(() => { const g = window.__game; g.hud.openPanel('catalog', g); });
     for (const [n, view] of [['lord', { type: 'monster', id: lord }], ['piece', { type: 'gear', id: page2 }]]) {
       const ok = await page.evaluate((view) => { const c = window.__game.catalog; c?.goto(view); return !!c; }, view);
       if (!ok) problems.push(`${name}: no codex to open`);
-      await page.waitForTimeout(1200); await shot(`${name}-codex-${n}`);
+      await drawn(); await shot(`${name}-codex-${n}`);
     }
     await page.evaluate(() => window.__game.hud.closePanel?.());
   }
-  await page.evaluate(() => { const g = window.__game; g.started = false; g.openCharacterSelect(); });
-  await page.waitForTimeout(6000); await shot('camp');
+  // The camp dresses hunters from their saves, which ?debug=1 freezes: let this one be written, in this throwaway browser.
+  await page.evaluate(async () => { (await import('/src/systems/saveio.js')).freezeSaves(false); const g = window.__game; g.progress.sessionOnly = false; g.loop = window.__loop; g.returnToCharacterSelect(); requestAnimationFrame((t) => g.loop(t)); });
+  await page.waitForTimeout(8000); await shot('camp');
   console.log('game', Date.now() - t0);
 }
-await Promise.all([sheets().catch((e) => problems.push(`sheets: ${e.message.slice(0, 400)}`)), game().catch((e) => problems.push(`game: ${e.message.slice(0, 400)}`))]);
+await Promise.all([!process.env.PART && sheets().catch((e) => problems.push(`sheets: ${e.message.slice(0, 400)}`)), game().catch((e) => problems.push(`game: ${e.message.slice(0, 400)}`))]);
 console.log(problems.length ? `PROBLEMS ${JSON.stringify([...new Set(problems)])}` : 'ok', 'total', Date.now() - t0);
 await browser.close(); await vite.close(); process.exit(problems.length ? 1 : 0);
