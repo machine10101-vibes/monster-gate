@@ -91,7 +91,7 @@ const cursed = {
   collar() {},
 };
 const rexH = stripes(REX.grn, REX.red, 5, 0.26);
-export const rex = {
+const rex = {
   glow: [REX.eye, 0xffe8a0, 0xb86808], ring: REX.boneLo, h: 2, bevel: 3,
   skin: ({ cut = 1 } = {}) => { const c = ivory(REX.fangLo, REX.fang, 0xffffff, { cut, grain: 0.2 }); return (p) => (p.t < 0.13 + Math.sin(p.s * 1.7) * 0.014 ? tone(p.t < 0.1 ? REX.gum : REX.red, 0.9 + hash3(Math.floor(p.s * 1.5 + 30), Math.floor(p.a / 3), 0, 3) * 0.2) : p.t < 0.15 ? REX.redLo : p.d < 0.95 ? REX.boneLo : c(p)); },
   teeth: () => [teeth(1, 2.7, 0.16, 0.94, 0.65), teeth(1, 2.7, 0.16, 0.94, 0.65)],
@@ -130,6 +130,9 @@ const plain = {
 };
 const woodLimb = (lo, hi) => (p) => (wrapT(p.a, 19) < 2.4 ? wraps.wind(0x9a7a50, 0x4a3018, 1)(p.a, 0) : p.d < 0.6 ? lo : tone(hi, 0.9 + Math.sin(p.s * 2.2 + Math.sin(p.a * 0.16) * 2) * 0.13));
 
+/** What the hammers of the same peoples are made of (forgedHammers.js). */
+export const WILDS = { tiger, raptor, pirate, cursed, rex, orc };
+
 export const FORGED_WILDS = {
   orcblade: sword(orc, { path: [[0, 13], [0, 76]], l: line([0, 6.4], [0.7, 8], [0.84, 7], [1, 0]), r: line([0, 6.4], [0.6, 7.6], [0.8, 7.4], [1, 0]) }),
   raptorsaber: sword(raptor, { x: [-27, 16], cut: -1, path: [[0, 13], [4, 40], [1, 72], [-22, 95]], l: taper(4.8, 0.85), r: taper(5.4, 0.85) }),
@@ -148,7 +151,7 @@ export const FORGED_WILDS = {
   rexbow: bow(rex, { limb: [[1, 4], [1, 20], [-8, 40], [-13, 54]], l: taper(3, 0.9), r: taper(3, 0.9), teeth: none, skin: (p) => { const k = wrapT(p.a, 8); return p.d < 0.5 ? REX.boneLo : k < 0.6 ? REX.boneLo : tone(REX.bone, 0.93 + Math.min(k, 8 - k) * 0.03); }, extra: (f, at, b, k) => { spikes(f, at, [0.2, 0.32, 0.44, 0.56, 0.68, 0.8], k, [4.4, 4.4, 4, 3.6, 3, 2.4], 1.2, horn(REX.fangLo, REX.fang, 0xffffff), 0.2); claw(f, [[-12, 0, 52 * k], [-8, 0, 55 * k], [-8, 0, 58 * k]], 1.3, REX.clawLo, REX.claw, REX.clawTip); }, riser: (f) => { eye(f, 1, 0, 1.6, REX.eye, { h: 2.4, rim: REX.grnHi }); } }),
   raptorcrossbow: crossbow(raptor, { span: 27, l: taper(3, 0.9), r: taper(3, 0.9), extra: (f, at, b, k) => { claw(f, [[k * 24, 0, 54], [k * 29, 0, 57], [k * 29, 0, 66]], 1.8, RAP.clawLo, RAP.claw, RAP.clawHi, 4); }, prow: (f) => { f.orb(0, 0, 65, 4.4, 3.8, 6, (dx, dy, dz, x, y, z) => scales(z, x, RAP.oliveLo, RAP.olive, RAP.tan, 2)); for (const k of [-1, 1]) { f.orb(k * 2.9, 2.4, 65, 1.1, 1.1, 1.1, lit(RAP.eye)); claw(f, [[k * 2, 0, 69], [k * 4.6, 0, 73], [k * 1.6, 0, 78]], 1.3, RAP.clawLo, RAP.claw, RAP.clawHi); } plume(f, 0, 58, Math.PI, 13, 2, { lo: RAP.oliveLo, mid: RAP.red, hi: RAP.tanHi, vein: RAP.tan }, { y: 4.4, h: 0.4 }); } }),
   rexcrossbow: crossbow(rex, { span: 26, l: taper(3.2, 0.9), r: taper(3.2, 0.9), teeth: none, skin: ivory(REX.boneLo, REX.bone, REX.fang, { rings: 7 }), extra: (f, at, b, k) => { claw(f, [[k * 23, 0, 53], [k * 28, 0, 56], [k * 28, 0, 63]], 1.7, REX.clawLo, REX.claw, REX.clawTip); }, prow: (f) => { for (const y of [-1, 1]) f.orb(0, y * 1.9, 67.4, 5, 2.3, 8, (dx, dy, dz, x, yy, z) => (wrapT(z * 0.2, 1) < 0.2 ? REX.red : scales(z, x, REX.grnLo, REX.grn, REX.grnHi, 2))); for (const k of [-1, 1]) { for (let i = 0; i < 5; i++) f.tube([[k * (4.4 - i * 0.5), 1.6, 64 + i * 2.3], [k * (4.4 - i * 0.5), -1.4, 64 + i * 2.3]], [0.85, 0.3], REX.fang); f.orb(k * 3, 3.6, 63, 1.4, 1.4, 1.4, lit(REX.eye)); } } }),
-  buccaneergun: crossbow({ ...pirate, haft: (z, ang) => (z > 6 ? tone(0x8a5a30, 0.92 + Math.sin(ang * 3 + z * 0.1) * 0.1) : PIR.redLo) }, { span: 24, sweep: 54, l: taper(2.4, 0.9), r: taper(2.4, 0.9), prow: (f) => {
+  buccaneergun: crossbow({ ...pirate, haft: (z, ang) => (z > 6 ? tone(0x8a5a30, 0.92 + Math.sin(ang * 3 + z * 0.1) * 0.1) : PIR.redLo) }, { reach: 118, span: 24, sweep: 54, l: taper(2.4, 0.9), r: taper(2.4, 0.9), prow: (f) => {
     // The bayonet: a short scimitar lashed under the prow.
     f.blade({ path: [[0, 60], [2.6, 82], [2, 100], [-7, 116]], l: prof([0, 2.4], [0.6, 2.8], [1, 0]), r: prof([0, 2.4], [0.65, 4.2], [1, 0]), h: 1.5, bevel: 2 }, pirate.skin({ cut: 1 }));
     f.block(0, 0, 62, 5, 3.8, 3.6, (x, y, z, e) => met(e < 0.5 ? PIR.goldHi : e < 0.9 ? PIR.goldLo : PIR.gold), 1.2); for (const z of [67, 70]) ring(f, z, 2.8, PIR.gold, { w: 0.9, flat: 0.8 });

@@ -506,7 +506,7 @@ const bow = (b, o) => () => {
   return f.done({ turn: true, bowString: { top: s, bottom: [s[0], -s[1], s[2]], color: o.string ?? b.string ?? 0xe8e0c8, glow: !!o.glowString } });
 };
 const crossbow = (b, o) => () => {
-  const span = o.span ?? 27, f = forge({ x: span + 6, y: [-13, 11], z: [-20, 80] });
+  const span = o.span ?? 27, f = forge({ x: span + 6, y: [-13, 11], z: [-20, o.reach ?? 80] });
   // Stock: a bar with a grooved track along the top, thickening to the butt.
   f.fill(-3.4, -5, -13, 3.4, 3, 66, (x, y, z) => {
     const w = z < 6 ? 2.6 : 2.4, lo = z < 0 ? -4.4 + ease(0, -12, z) * -0.4 : z < 16 ? lerp(-3.6, -2.4, z / 16) : -2.2;

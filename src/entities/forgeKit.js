@@ -459,7 +459,9 @@ export function flame(f, x, y, z, h, r, c, { lean = 0, seed = 1 } = {}) {
     const cx = x + lean * t * t + Math.sin(t * 7 + seed) * r * 0.24 * t;
     const d = Math.hypot(px - cx, (py - y) * 1.15) / r + (hash3(Math.floor(px * 1.5), Math.floor(py * 1.5), Math.floor(pz), seed) - 0.5) * 0.14;
     if (d > w || t < -0.1) return null;
-    return lit(d < w * 0.38 && t < 0.62 ? c[2] : d < w * 0.72 ? c[1] : c[0]);
+    // Hottest up the middle and at the foot, as it is seen from the side.
+    const heat = Math.abs(px - cx) / (r * w + 0.01) * 0.62 + t * 0.62 + (hash3(Math.floor(px * 1.2), 0, Math.floor(pz * 0.7), seed + 9) - 0.5) * 0.2;
+    return lit(heat < 0.36 ? c[2] : heat < 0.7 ? c[1] : c[0]);
   });
 }
 

@@ -34,6 +34,9 @@ import { metalGreatsword } from './greatswordsMetal.js';
 import { FORGED_METALS } from './forgedMetals.js';
 import { FORGED_BEASTS } from './forgedBeasts.js';
 import { FORGED_WILDS } from './forgedWilds.js';
+import { FORGED_HAMMERS } from './forgedHammers.js';
+import { FORGED_DAGGERS } from './forgedDaggers.js';
+import { FORGED_RARES } from './forgedRares.js';
 import { greyrockArmor, greyrockShield } from './armorGreyrock.js';
 import { legendGreatswords, LEGEND_GREATSWORDS } from './greatswordsLegend.js';
 import { rexWeapons } from './weaponsRex.js';
@@ -1503,6 +1506,9 @@ const BUILDERS = {
   holyhammer_twohand: () => { const r = holyKnightHammerVoxels(); return { ...r, oz: r.oz - 24, size: WEAPON_SIZE * 0.5 }; },
   ...FORGED_BEASTS,
   ...FORGED_WILDS,
+  ...FORGED_HAMMERS,
+  ...FORGED_DAGGERS,
+  ...FORGED_RARES,
 };
 
 /** Voxel model for the held weapons; null for kinds built elsewhere. */
