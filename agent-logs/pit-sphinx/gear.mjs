@@ -5,7 +5,7 @@
  *   ONLY=<sheet,...> node agent-logs/pit-sphinx/gear.mjs [out-dir] [tag]
  *
  * Sheets: hell-alone, tomb-alone (every weapon, both flats and an edge), hell-held, tomb-held (at rest and raised),
- * hell-shields, tomb-shields, hell-armor, tomb-armor (each set from the front, side and back), hell-close, tomb-close
+ * hell-shields, tomb-shields, hell-armor, tomb-armor (each set from the front, side and back), hell-close, tomb-close, hell-hands, tomb-hands
  * (head, chest, legs), materials, icons, and relics (the bag pictures of IDS). All of them without ONLY.
  */
 import { createRequire } from 'node:module';
@@ -116,6 +116,9 @@ try {
       if (want(`${n}-held`)) out[`${n}-held`] = sheet([0, 1].map((r) => ids.slice(r * 6, r * 6 + 6).flatMap((id) => [[id, hunter(worn(k.sets[0]), id), 0.9, 0.1], ['strike', hunter(worn(k.sets[0]), id, 'strike'), 1.2, 0.1]])), 190, 360);
       if (want(`${n}-shields`)) out[`${n}-shields`] = sheet([[['front', shield(k.sets[0]), 0, 0.02], ['3/4', shield(k.sets[0]), 0.7, 0.2], ['back', shield(k.sets[0]), P, 0.05], ['on the arm', hunter(worn(k.sets[0], { shield: k.sets[0] }), null, 'shield'), 0.5, 0.1]]], 440, 560);
       if (want(`${n}-armor`)) out[`${n}-armor`] = sheet(k.sets.map((s) => [[`${s} front`, hunter(worn(s)), 0, 0.06], ['3/4', hunter(worn(s)), 0.7, 0.1], ['side', hunter(worn(s)), P / 2, 0.06], ['back', hunter(worn(s)), P - 0.4, 0.1]]), 360, 560);
+      // The right hand on its own: outside, front, under the fist, palm.
+      const hand = (set) => () => { const h = buildHumanoid({ armor: worn(set), hd: true, style: 'real', kit: 'warrior' }), g = new THREE.Group(); h.wristR.removeFromParent(); h.wristR.position.set(0, 0, 0); g.add(h.wristR); return g; };
+      if (want(`${n}-hands`)) out[`${n}-hands`] = sheet(k.sets.map((s) => [[`${s} hand`, hand(s), P / 2, 0.1], ['front', hand(s), 0.5, 0.1], ['under', hand(s), 0.6, -1], ['palm', hand(s), -P / 2, -0.3]]), 300, 300);
       if (want(`${n}-close`)) out[`${n}-close`] = sheet(k.sets.map((s) => [[`${s} head`, hunter(worn(s)), 0.25, 0.05, [0.68, 1]], ['chest', hunter(worn(s)), 0.2, 0.05, [0.42, 0.8]], ['shoulder', hunter(worn(s)), 1.2, 0.2, [0.45, 0.9]], ['legs', hunter(worn(s)), 0.35, 0.08, [0, 0.52]]]), 430, 430);
     }
     if (want('materials')) out.materials = sheet([['hellhide', 'ravagerclaw', 'tyranthorn'], ['gravelinen', 'jackalfang', 'sunplume'], ['gianthide', 'urgothtusk', 'magmaheart']].map((r) => r.flatMap((id) => [0.5, 2.4].map((a) => [id, () => { const g = new THREE.Group(); g.add(buildMaterialModel(id)); return g; }, a, 0.2]))), 230, 260);

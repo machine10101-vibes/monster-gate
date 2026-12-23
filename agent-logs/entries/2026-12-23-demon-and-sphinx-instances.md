@@ -29,11 +29,21 @@ Read as: both on Casindora; one mini boss in each; five *rare* drops on each mai
 
 Triangles of each monster, beside those already live: Great Sphinx 159k, Pit Tyrant 165k (Magma Lord 155k, Cyclops King 166k); Sun-Vizier 91k, Chain-Warden 90k; Tomb Jackal 52k, Embalmer 55k, Ravager 67k, Hellcaller 40k (Cinder Thrall 56k, Orc Warrior 38k).
 
-COST_REST
+Views, same size and settings: the Hellmaw's heaviest hall 1.89M triangles in 586 calls, the Emberdeep's 1.94M in 670; boss halls 1.13M (Hellmaw) and up to 0.97M (Tomb), the Emberdeep's 1.44M. The Hellmaw's gate from the game's camera 2.04M in 245 calls, the Emberdeep's gate in the same land 2.88M in 324; from afar 4.18M and 4.58M. The Broken Seal itself is 99k in 24 pieces and the Buried Sphinx 67k in 15.
+
+Building a hunter in a new suit: 0.7 to 1.3 s the first time, 0.17 to 0.21 s after (Cindercrust Plate 0.7 s and 0.37 s). In Node, on the test machine.
 
 ## Checks
 
-CHECKS
+On the finished source, 2026-12-23:
+
+- `npm test`, every file, in parts: 2,860 pass, 0 fail. `npm run build`: pass. `node server/scripts/smoke.mjs`: "smoke ok". `npm run test:persistence`: 62 pass, 0 fail.
+- `node agent-logs/den-looks/shaders.mjs`: all 79 shaders of six dens compile, 25 of them these two dens'. `npm run test:shaders` was not run: `puppeteer-core` is not installed here.
+- Two hunters on a local World 1 watching each other, `agent-logs/giant-dens/world1.mjs` with `DEN=hellmaw` and `DEN=riddletomb`: "NO PROBLEMS" in both. The same crew, mini boss and boss on both screens, 0 apart, nothing local; the same bolts, and the same eight boss states.
+- Two hunters in the new gear, `agent-logs/pit-sphinx/world1-gear.mjs`: "both screens agree" for six suits, 22 weapons and both hit effects, with no page errors. Suits, effects and panels were run again after the gauntlets and shields changed, with the same result.
+- The gear drawn in the bag, the character sheet and portrait (`worn.mjs`, `world1-gear.mjs`) and the character-select camp (`camp.mjs`).
+- Monsters beside an Orc Warrior, at rest and through each stroke (`models.mjs`); gear from every side and held (`gear.mjs`).
+- Not checked: a real graphics card, a phone, or the live database. The migration has only been read by the tests.
 
 ## Failures and retries (all 2026-12-23)
 
@@ -51,7 +61,11 @@ CHECKS
   - `ankharetmaul step 3 support gap 0.074`: the second hand did not reach the haft. Cause: the haft ran 2 cm too far down. Shortened.
   - Eight sculpts had a few voxels touching nothing. Dropped, and a test now looks for them.
   - The lion on the Sunset Khopesh touched the hunter's upper fist. Raised.
-  Outcome: RESULT
+  Outcome: all six fixed; the later full runs are under Checks.
+- Full test run 2. Error: 1 of 2,860 failed, `apple-compat`: a second `Object.hasOwn`, in `weaponModels.js`. Cause: only the file named by the first failure was searched. Retry: search all of `src/`. Outcome: passes.
+- Gauntlets, seen in the two-hunter pictures. Error: a raised fist ended in a plain block. Cause: the sculpt stopped at the knuckles. Retry: four armoured fingers round the fist on all six suits (`fingers` in `regalia.js`). Outcome: closed gauntlets from every side, shields still clear of them.
+- Pitforged Plate, found by timing. Error: 1.5 s to build every time, against 0.3 to 0.4 s for older suits. Cause: a hunter carries two shields, each sculpted and meshed anew, and the Fiendmask worked out its relief for every voxel of a column. Retry: mesh a fine shield once and copy it, work a column out once. Outcome: 0.2 s after the first.
+- Camp pictures, iteration 1. Error: 112 s limit reached with no picture. Cause: a second browser was compiling at the same time. Retry: alone. Outcome: about 100 s, all four pictures.
 
 ## Reflection
 

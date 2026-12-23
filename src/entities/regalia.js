@@ -71,6 +71,17 @@ export const sideways = (f) => ({
   tube: (pts, r, paint, o) => f.tube(pts.map(([x, y, z]) => [y, x, z]), r, paint, o),
 });
 
+/**
+ * Four fingers closed round the grip, side by side along the weapon, from the back of the hand under the fist to the
+ * palm. `paint(t, i, y)` colours finger i at t of the way from knuckle to tip.
+ */
+export function fingers(f, paint, r = 2.3) {
+  for (let i = 0; i < 4; i++) {
+    const y = -5.2 + i * 4.3;
+    f.tube([[8.7, y, -2.6], [9.5, y, -8.4], [6.6, y, -12.4], [0, y, -13.2], [-6.4, y, -12.2], [-8.8, y, -8.2]], r, (t, q, X, Y) => paint(t, i, Math.abs(Y - y) / r), { flat: 0.94 });
+  }
+}
+
 /** Finish a piece: it stands up when it is hung (see humanoid.js). */
 export const stand = (f, o = {}) => ({ ...f.done(o), stand: true, broad: true });
 

@@ -2,7 +2,7 @@ import { hash3 } from '../engine/voxel.js';
 import { met, tone, blend, lerp, ease, prof, wraps, ring, horn, flame, chain } from './forgeKit.js';
 import { claw, wrapT } from './forgedBeasts.js';
 import { PIT as P, FIRE, HORN, CLAW, burn, mark, noise, skull, spike } from './forgedPit.js';
-import { GRAIN, piece, trunk, dome, sideways, stand } from './regalia.js';
+import { GRAIN, piece, trunk, dome, sideways, fingers, stand } from './regalia.js';
 
 /**
  * The three armours made from the demons of the Hellmaw (src/data/catalog.js):
@@ -157,7 +157,9 @@ const plate = {
     for (const z of [-10, -5]) claw(f, [[8, 3, z], [12.4, 4.6, z + 2], [13.6, 7, z + 7]], 1.8, P.hornLo, P.horn, P.hornTip);
     return stand(f);
   }], ['hand', () => {
-    const f = piece(GRAIN.limb, 12, [-15, 12], [-14, 3]);
+    const f = piece(GRAIN.limb, 14, [-15, 13], [-17, 3]);
+    // Lames down every finger, a slit of fire at the knuckle.
+    fingers(f, (t, i, e) => { const j = wrapT(t * 6 + (i & 1) * 0.3, 1); return Math.abs(t - 0.4) < 0.035 && e < 0.5 ? burn(0.9) : j < 0.2 ? met(P.ironLo) : j < 0.36 ? met(P.ironHi) : met(P.iron); });
     f.lathe(-7.4, 0.6, prof([-7.4, 7.4], [-4, 8.5], [0.6, 8]), (z, ang, q, x) => (x < 1.6 ? null : wrapT(z, 2.7) < 0.5 ? met(P.ironLo) : iron(x, ang * 8, z, 1.15)), { cy: 1 });
     for (const x of [-5.4, 0.2, 5.6]) claw(f, [[x, -5.4, -4.6], [x, -9.6, -5.4], [x, -11.6, -10]], 1.5, P.ironLo, P.ironMid, P.edge);
     return stand(f);
@@ -282,7 +284,9 @@ const leather = {
     f.tube(coil, 0.95, (t) => met(wrapT(t * 44, 1) < 0.3 ? P.ironLo : wrapT(t * 22, 1) < 0.5 ? P.edge : P.ironHi));
     return stand(f);
   }], ['hand', () => {
-    const f = piece(GRAIN.limb, 11, [-18, 11], [-13, 3]);
+    const f = piece(GRAIN.limb, 14, [-18, 13], [-17, 3]);
+    // Red hide stitched over the fingers, horn at the tips.
+    fingers(f, (t, i, e) => (t > 0.88 ? P.horn : wrapT(t * 5, 1) < 0.16 ? P.hornLo : e < 0.24 && wrapT(t * 15, 1) < 0.4 ? met(P.edge) : tone(P.hide, 0.92 + (i & 1) * 0.1)));
     f.lathe(-2.4, 0.4, 8.6, (z, ang) => (wrapT(ang * 2.55, 1) < 0.2 ? met(P.edge) : strap(z + 1, 1.6)), { cy: 1 });
     for (const x of [-5.4, 0.2, 5.6]) claw(f, [[x, -4.6, -2.6], [x * 1.05, -10.6, -2.8], [x * 1.1, -15, -7]], 1.8, P.hornLo, P.horn, P.hornTip);
     return stand(f);
@@ -384,7 +388,9 @@ const cloth = {
     }, { cy: 1.4 });
     return stand(f);
   }], ['hand', () => {
-    const f = piece(GRAIN.limb, 10, [-9, 11], [-9, 3]);
+    const f = piece(GRAIN.limb, 14, [-9, 13], [-17, 3]);
+    // Black wrappings, a ring of iron on each finger and one of fire on the third.
+    fingers(f, (t, i) => (Math.abs(t - 0.36) < 0.05 ? (i === 2 ? burn(0.85) : met(P.ironHi)) : wrapT(t * 9 + i * 0.4, 1) < 0.22 ? P.hornLo : P.horn), 2.15);
     const coil = []; for (let i = 0; i <= 16; i++) { const a = i * 1; coil.push([Math.cos(a) * 7.9, 1 + Math.sin(a) * 7.8, -6 + i * 0.36]); }
     f.tube(coil, 0.85, (t) => met(wrapT(t * 30, 1) < 0.3 ? P.ironLo : P.ironHi));
     return stand(f);

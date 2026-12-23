@@ -1004,7 +1004,16 @@ function fitHipSlot(slot, hip, torso, leg) {
   slot.userData.drop = HIP_HANG.y - ground;
 }
 
+/** The fine shields (forgedPit.js, forgedTomb.js), meshed once: a hunter carries two, one on the arm and one on the back. */
+const fineShields = new Map();
+
 function buildThemedShield(setId, mat) {
+  if (isRegalia(setId)) {
+    if (!fineShields.has(setId)) fineShields.set(setId, meshGear(buildShieldModel(setId), gearMaterial()));
+    const g = cloneHeld(fineShields.get(setId));
+    g.traverse((o) => { if (!o.isMesh) return; o.castShadow = true; if (!o.material.isMeshBasicMaterial) o.material = mat; });
+    return g;
+  }
   const sm = buildShieldModel(setId);
   const g = meshGear(sm, mat);
   g.traverse((o) => (o.castShadow = true));

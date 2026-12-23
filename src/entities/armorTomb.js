@@ -1,7 +1,7 @@
 import { met, tone, lerp, prof, ring } from './forgeKit.js';
 import { claw, wrapT } from './forgedBeasts.js';
 import { TOMB as T, cobra, feather, inlay, noise, scarab, shineOf, sign, sunDisc } from './forgedTomb.js';
-import { GRAIN, piece, trunk, dome, sideways, stand } from './regalia.js';
+import { GRAIN, piece, trunk, dome, sideways, fingers, stand } from './regalia.js';
 import { underlay } from './armorPit.js';
 
 /**
@@ -159,9 +159,11 @@ const plate = {
     for (let i = 0; i < 3; i++) { const x = 9.4 + i * 0.9; f.tube([[x, 4 - i * 2.6, -11], [x + 1.4, 6 - i * 2.6, -4], [x + 1.8, 9 - i * 2.4, 4]], [1.9, 0.6], (t) => (t > 0.86 ? T.turq : wrapT(t * 6, 1) < 0.4 ? T.lapis : met(T.goldMid)), { flat: 1.3 }); }
     return stand(f);
   }], ['hand', () => {
-    const f = piece(GRAIN.limb, 15, 13, [-12, 5]);
+    const f = piece(GRAIN.limb, 15, 13, [-17, 5]);
+    // Gold fingers, banded in lapis at every joint.
+    fingers(f, (t, i, e) => { const j = wrapT(t * 5, 1); return j < 0.2 ? (j > 0.05 && j < 0.15 ? T.lapis : met(T.goldHi)) : e > 0.8 ? met(T.goldLo) : met(T.gold); });
     f.lathe(-7.4, 0.6, prof([-7.4, 7.6], [-4, 8.6], [0.6, 8]), (z, ang, q, x) => (x < 1 ? null : z > -0.6 ? met(T.goldHi) : wrapT(z, 2.6) < 0.5 ? met(T.goldLo) : gold(ang * 8, 3, z)), { cy: 1 });
-    scarab(sideways(f), 1, -4, 0.62, { y: 9, thick: 2.2 });
+    scarab(sideways(f), 1, -4, 0.62, { y: 11.2, thick: 2.2 });
     return stand(f);
   }]],
   legs: [['thigh', () => {
@@ -278,7 +280,9 @@ const leather = {
     f.tube([[2, 8, -10], [3, 11, -13], [2, 11.6, -15.6]], [1.4, 1], T.linen, { flat: 0.4 });
     return stand(f);
   }], ['hand', () => {
-    const f = piece(GRAIN.limb, 11, [-18, 11], [-13, 3]);
+    const f = piece(GRAIN.limb, 14, [-18, 13], [-17, 3]);
+    // Linen bound round the fingers, a gold ring on each.
+    fingers(f, (t, i) => (Math.abs(t - 0.34) < 0.05 ? met(T.goldHi) : wrapT(t * 7 + i * 0.5, 1) < 0.2 ? T.linenLo : T.linen));
     f.lathe(-2.6, 0.4, 8.6, (z, ang) => (z > -0.6 ? met(T.goldHi) : T.linen), { cy: 1 });
     for (const x of [-5.4, 0.2, 5.6]) talon(f, [[x, -4.6, -2.6], [x * 1.05, -10.6, -2.8], [x * 1.1, -15, -7.4]], 1.7);
     return stand(f);
@@ -374,7 +378,9 @@ const cloth = {
     }, { cy: 1.4 });
     return stand(f);
   }], ['hand', () => {
-    const f = piece(GRAIN.limb, 11, [-16, 11], [-12, 3]);
+    const f = piece(GRAIN.limb, 14, [-16, 13], [-17, 3]);
+    // A robe's hand is wrapped, and wears its stones: carnelian and turquoise by turns.
+    fingers(f, (t, i, e) => (Math.abs(t - 0.34) < 0.07 ? (e < 0.5 ? (i & 1 ? T.turq : T.carn) : met(T.goldHi)) : wrapT(t * 7 + i * 0.5, 1) < 0.2 ? T.linenLo : T.linen), 2.15);
     f.lathe(-2.4, 0.6, 8.4, (z, ang) => (Math.abs(z + 0.9) > 0.8 ? met(T.goldHi) : inlay(ang * 8 + 40, 2.4)), { cy: 1 });
     talon(f, [[4.6, -5, -4.4], [5, -10, -4.6], [5, -13.4, -8]], 1.5);
     return stand(f);

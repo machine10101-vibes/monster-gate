@@ -56,8 +56,12 @@ await page.evaluate(() => {
 const SETS = {
   hide: { set: 'cyclopsset', weapon: 'cycsword', more: { neck: 'urgotheye', cape: 'urgothmantle' } },
   plate: { set: 'magmaset', weapon: 'magmasword', more: { neck: 'mountainheart', ring: 'kharzulring' } },
+  pit: { set: 'hellset', weapon: 'malzagothgreatsword', more: {} },
+  tomb: { set: 'sphinxset', weapon: 'ankharetgreatsword', more: {} },
 };
+// ONLY=pit,tomb picks suits; SETTLE is how long an open panel gets to draw.
 for (const [name, s] of Object.entries(SETS)) {
+  if (ONLY && !ONLY.includes(name)) continue;
   // Put on as the bag does it (wear, then applyGear), in the open, away from the village walls.
   const worn = await page.evaluate(async (s) => {
     const g = window.__game; const d = g.progress.data; const p = g.player;
@@ -76,7 +80,7 @@ for (const [name, s] of Object.entries(SETS)) {
   }, s);
   console.log(name, JSON.stringify(worn));
   await page.setViewportSize({ width: 900, height: 900 });
-  for (const [view, a] of [['front', 0.4], ['back', Math.PI + 0.5]]) {
+  for (const [view, a] of process.env.VIEWS === '0' ? [] : [['front', 0.4], ['back', Math.PI + 0.5]]) {
     await page.evaluate((a) => { const p = window.__game.player; const y = (p.yaw ?? p.root?.rotation.y ?? 0) + a; const q = p.pos; window.__cam = { at: [q.x + Math.sin(y) * 3.6, q.y + 1.7, q.z + Math.cos(y) * 3.6], to: [q.x, q.y + 1.0, q.z] }; }, a);
     await sleep(3000);
     await page.screenshot({ path: `${OUT}/worn-${name}-${view}.jpg`, type: 'jpeg', quality: 85 });
@@ -85,7 +89,7 @@ for (const [name, s] of Object.entries(SETS)) {
   await page.evaluate(() => { window.__game.setPhotoMode?.(false); });
   for (const panel of (process.env.PANELS ?? 'bag,gear').split(',').filter(Boolean)) {
     await page.evaluate((n) => window.__game.hud.openPanel(n, window.__game), panel);
-    await sleep(2500);
+    await sleep(Number(process.env.SETTLE || 2500));
     await page.screenshot({ path: `${OUT}/panel-${name}-${panel}.jpg`, type: 'jpeg', quality: 85 });
   }
   await page.evaluate(() => { const g = window.__game; (g.hud.closePanel || (() => g.hud.el.panel.classList.add('hidden'))).call(g.hud); g.setPhotoMode?.(true); });

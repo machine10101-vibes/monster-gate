@@ -436,8 +436,11 @@ export function fiendmaskShield() {
   const face = poly([[-20, -20], [-9, -25], [0, -23], [9, -25], [20, -20], [22, -6], [18, 8], [12, 20], [5, 27], [0, 29], [-5, 27], [-12, 20], [-18, 8], [-22, -6]]);
   const eyeAt = (x, z) => { const ax = Math.abs(x); return Math.hypot((ax - 9.4) / 5.6, (z + 5.4 + (ax - 9.4) * 0.42) / 2.7); };
   const mouth = (x, z) => Math.hypot(x / 11.4, (z - 12.6 + Math.abs(x) * 0.2) / 5.4);
-  const relief = (x, z) => {
-    const ax = Math.abs(x), d = -face(x, z);
+  // The fill below goes up each column in turn, so the shape of a column is worked out once.
+  const columns = new Map();
+  const column = (x, z) => { const k = x * 4096 + z; let c = columns.get(k); if (!c) { const d = -face(x, z); columns.set(k, (c = { d, h: d > 0 ? relief(x, z, d) : 0 })); } return c; };
+  const relief = (x, z, d = -face(x, z)) => {
+    const ax = Math.abs(x);
     let h = 3 + 4.6 * Math.sqrt(Math.max(0, 1 - (x / 24) ** 2)) * Math.min(1, d / 9);
     // Brow, two heavy plates that meet over the nose; the nose; the cheeks.
     const brow = Math.abs(z + 11.6 + (ax - 9) * 0.42 - 0);
@@ -448,10 +451,8 @@ export function fiendmaskShield() {
     return Math.max(1.4, h);
   };
   f.fill(-24, 0, -27, 24, 16, 31, (x, y, z) => {
-    const d = -face(x, z);
-    if (d <= 0) return null;
-    const h = relief(x, z);
-    if (y > h) return null;
+    const { d, h } = column(x, z);
+    if (d <= 0 || y > h) return null;
     const skin = h - y < 0.9, e = eyeAt(x, z), m = mouth(x, z);
     if (!skin) return met(P.ironLo);
     if (e < 1) return burn(1.15 - e * 0.8);
