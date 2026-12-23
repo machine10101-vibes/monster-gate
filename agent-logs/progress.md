@@ -6995,7 +6995,7 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 
 - Request: "Yes, merge and publish, and redeploy World 1".
 - Before merging, on the branch head `d0cf13fb` (main merged in at `6d8425b6`): the pull request's test-and-build, verify and verify-xp-persistence checks passed.
-- Squash-merged as `7275d159`. "Build and publish GitHub Pages" 51304974184: success; `gh-pages` `version.json` is `{"build":"7275d15"}`. "World 1 production verification" 51304974168: still running when this was written.
+- Squash-merged as `7275d159`. "Build and publish GitHub Pages" 51304974184: success; `gh-pages` `version.json` is `{"build":"7275d15"}`. "World 1 production verification" 51304974168: success.
 - World 1: Render deploy `dep-dclppluk1f9s738m0dv0`, live 10:07 UTC on `7275d159`, startup log clean, 0 hunters at start.
 - `admin` edge function: version 43 (only `_shared/statBounds.js` changed). Read back after the deploy: all ten files match the repo byte for byte. It went out a few minutes before the merge; it only accepts more names than before.
 - No database change.
