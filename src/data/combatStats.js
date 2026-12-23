@@ -9,19 +9,10 @@ import { blocksShield } from '../entities/weaponCombat.js';
  * Every monster has a level (the catalog's); it sets how hard it is to hit and how much armor it
  * wears, and monsters carry more health than their base stats.
  */
-export const COMBAT_STATS = ['strength', 'agility', 'stamina', 'attack', 'defense'];
+export { COMBAT_STATS, STAT_LEVELS_PER_HUNTER_LEVEL, hunterLevel } from './hunterLevel.js';
 
 /** Monster health relative to the base stats in MONSTER_STATS / the server STATS. */
 export const MONSTER_HP_MULT = 1.5;
-
-/** Combat stat levels gained (across all of them) for each overall hunter level. */
-export const STAT_LEVELS_PER_HUNTER_LEVEL = 5;
-
-/** Overall hunter level from a function that gives each stat's level. */
-export function hunterLevel(levelOf) {
-  const sum = COMBAT_STATS.reduce((n, id) => n + Math.max(1, Number(levelOf(id)) || 1), 0);
-  return 1 + Math.floor((sum - COMBAT_STATS.length) / STAT_LEVELS_PER_HUNTER_LEVEL);
-}
 
 /**
  * What every level of a combat skill gives. The guild master can change these from the ledger's Skills tab
