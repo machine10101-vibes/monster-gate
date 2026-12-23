@@ -1311,6 +1311,60 @@ function surface(code, g, c, slope, X, Z) {
   if (nearRoad < 7) forest *= smoothstep(3, 7, nearRoad);
   return { tile, r, g: gr, b, forest, zone };
 }
+/** Ground that lies in patches: a road, paving, ice and lava keep the cells they were given. */
+const PATCHY = new Set([
+  TILE.GRASS, TILE.FLOWER_GRASS, TILE.DIRT, TILE.SAND, TILE.GRAVEL, TILE.STONE, TILE.MOSS_STONE, TILE.DARK_STONE, TILE.SNOW,
+  TILE.FROST_GRASS, TILE.ASH, TILE.BASALT, TILE.CINDER,
+]);
+/**
+ * The ground cell `j` is drawn with. Each cell's own is drawn by lot near the line between two kinds, which left
+ * single cells of earth and sand strewn along every bank. Here a cell goes with most of its neighbours, so the
+ * specks gather into patches. What the cell is made of for digging and growing (data.top) does not change.
+ */
+function settle(skin, cells, Hm, w, j, out) {
+  const own = skin[j];
+  out.tile = own.tile;
+  out.r = own.r;
+  out.g = own.g;
+  out.b = own.b;
+  if (!PATCHY.has(own.tile)) return out;
+  const same = (t) => (t === TILE.FLOWER_GRASS ? TILE.GRASS : t);
+  const mine = same(own.tile);
+  const wet = !!cells[j].c.wet;
+  const votes = { [mine]: 1.6 };
+  let best = mine;
+  for (let dz = -1; dz <= 1; dz++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dz) continue;
+      const k = j + dz * w + dx;
+      const t = same(skin[k].tile);
+      if (!PATCHY.has(t) || !!cells[k].c.wet !== wet || Math.abs(Hm[k] - Hm[j]) > 1.3) continue;
+      votes[t] = (votes[t] || 0) + (dx && dz ? 0.7 : 1);
+    }
+  }
+  for (const t of Object.keys(votes).map(Number).sort((a, b) => a - b)) if (votes[t] > votes[best] + 1e-6) best = t;
+  if (best === mine) return out;
+  let n = 0;
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  for (let dz = -1; dz <= 1; dz++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      const s = skin[j + dz * w + dx];
+      if (same(s.tile) !== best) continue;
+      r += s.r;
+      g += s.g;
+      b += s.b;
+      n++;
+    }
+  }
+  out.tile = best;
+  out.r = r / n;
+  out.g = g / n;
+  out.b = b / n;
+  return out;
+}
+
 /** Ground a road's worn edge can spread onto. */
 const LOOSE_ROADSIDE = new Set([TILE.GRASS, TILE.FLOWER_GRASS, TILE.SNOW, TILE.SAND, TILE.DIRT, TILE.ASH, TILE.FROST_GRASS]);
 
@@ -1332,8 +1386,9 @@ export function* genCasTile(cx, cz, rowsPerSlice = 24) {
   casPlan();
   const X0 = cx * T;
   const Z0 = cz * T;
-  // One cell of margin all round, so slopes and the mesh's edge skirts see the neighbours' ground.
-  const M = 1;
+  // Four cells of margin all round, so slopes, the mesh's edge skirts and the blend of ground across the border
+  // see the neighbours' ground.
+  const M = 4;
   const w = T + M * 2;
   const n = w * w;
   const fx = rasterFeatures(X0 - M, Z0 - M, w, w);
@@ -1361,6 +1416,18 @@ export function* genCasTile(cx, cz, rowsPerSlice = 24) {
     if (z % rowsPerSlice === rowsPerSlice - 1) yield z;
   }
   void cell;
+  // The surface of every cell out to three past the edge.
+  const skin = new Array(n);
+  for (let z = 1; z < w - 1; z++) {
+    for (let x = 1; x < w - 1; x++) {
+      const j = z * w + x;
+      const h = Hm[j];
+      const slope = Math.max(Math.abs(h - Hm[j - 1]), Math.abs(h - Hm[j + 1]), Math.abs(h - Hm[j - w]), Math.abs(h - Hm[j + w]));
+      const { g, c } = cells[j];
+      skin[j] = surface(g.code, g, c, slope, X0 + x - M, Z0 + z - M);
+      skin[j].slope = slope;
+    }
+  }
   const N = T * T;
   const data = {
     H: new Float32Array(N),
@@ -1380,16 +1447,24 @@ export function* genCasTile(cx, cz, rowsPerSlice = 24) {
     water: new Float32Array(N).fill(-99),
     /** What the water in a cell is: 0 none, 1 sea, 2 lake, 3 river. */
     kind: new Uint8Array(N),
+    /** The ground as it is drawn (landBlend.js): `top` and `tint` with the specks settled into patches. */
+    drawn: { top: new Uint8Array(N), tint: new Float32Array(N * 3) },
   };
+  const drawn = {};
   const BIO = 'SMFJHPIVWECLR';
   for (let z = 0; z < T; z++) {
     for (let x = 0; x < T; x++) {
       const j = (z + M) * w + (x + M);
       const i = z * T + x;
       const h = Hm[j];
-      const slope = Math.max(Math.abs(h - Hm[j - 1]), Math.abs(h - Hm[j + 1]), Math.abs(h - Hm[j - w]), Math.abs(h - Hm[j + w]));
       const { g, c } = cells[j];
-      const s = surface(g.code, g, c, slope, X0 + x, Z0 + z);
+      const s = skin[j];
+      const slope = s.slope;
+      settle(skin, cells, Hm, w, j, drawn);
+      data.drawn.top[i] = drawn.tile;
+      data.drawn.tint[i * 3] = drawn.r;
+      data.drawn.tint[i * 3 + 1] = drawn.g;
+      data.drawn.tint[i * 3 + 2] = drawn.b;
       data.H[i] = h;
       data.slope[i] = slope;
       data.zone[i] = s.zone;
@@ -1418,14 +1493,32 @@ export function* genCasTile(cx, cz, rowsPerSlice = 24) {
       }
     }
   }
-  // The ring of cells just outside, for the mesh's edge skirts while a neighbour tile is not built.
+  // The two rings of cells just outside, for the mesh's edge skirts and the ground's blend while a neighbour tile
+  // is not built.
   const ring = new Map();
-  for (let z = 0; z < w; z++) {
-    for (let x = 0; x < w; x++) {
-      if (x > 0 && z > 0 && x < w - 1 && z < w - 1) continue;
-      ring.set((x - M) + ',' + (z - M), Hm[z * w + x]);
+  const at = new Map();
+  const rim = { H: [], top: [], tint: [], forest: [] };
+  for (let z = -2; z < T + 2; z++) {
+    for (let x = -2; x < T + 2; x++) {
+      if (x >= 0 && z >= 0 && x < T && z < T) continue;
+      const j = (z + M) * w + (x + M);
+      const h = Hm[j];
+      const s = skin[j];
+      settle(skin, cells, Hm, w, j, drawn);
+      const k = x + ',' + z;
+      ring.set(k, h);
+      at.set(k, rim.H.length);
+      rim.H.push(h);
+      rim.top.push(drawn.tile);
+      rim.tint.push(drawn.r, drawn.g, drawn.b);
+      rim.forest.push(s.forest * (s.slope > 1.2 ? 0 : 1));
     }
   }
+  /** The ground of a cell just past the tile's edge: `{ data, i }`, or null. */
+  data.beyond = (x, z) => {
+    const i = at.get(x + ',' + z);
+    return i === undefined ? null : { data: rim, i };
+  };
   data.ring = ring;
   data.smooth = true;
   return data;
@@ -1486,6 +1579,18 @@ export function* casMapRaster(step = 2, rowsPerSlice = 6) {
     if (z % rowsPerSlice === rowsPerSlice - 1) yield z;
   }
   return out;
+}
+
+/** The drawn ground lies this far under a bridge's deck at (X, Z), in the continent's own coordinates: a height, or null off every deck. */
+export function underDeck(X, Z) {
+  for (const b of casPlan().bridges) {
+    const ox = X - b.x;
+    const oz = Z - b.z;
+    const reach = b.span / 2 + b.width;
+    if (Math.abs(ox) > reach || Math.abs(oz) > reach) continue;
+    if (Math.abs(ox * b.dx + oz * b.dz) <= b.span / 2 - 0.5 && Math.abs(-ox * b.dz + oz * b.dx) <= b.width) return b.deck - 0.3;
+  }
+  return null;
 }
 
 /** Rivers, falls, bridges and lakes, for the water builder and the dressing. */

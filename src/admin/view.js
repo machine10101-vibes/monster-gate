@@ -117,7 +117,7 @@ export function chipsHtml(ui) {
     const purse = GOLD_BUCKETS.find((item) => item.id === ui.bucket);
     chips.push(['bucket', `Purse ${purse?.label || ui.bucket}`]);
   }
-  if (!chips.length) return '';
+  if (!chips.length && (!ui.window || ui.window === 'all')) return '';
   const items = chips.map(([key, label]) => (
     `<button type="button" class="chip" data-clear="${esc(key)}">${esc(label)} <b>×</b></button>`
   )).join('');
@@ -128,7 +128,8 @@ export function toolsNote(model, ui = {}) {
   const accounts = ui.tab === 'accounts';
   const shown = accounts ? model.view.accounts : model.players.length;
   const total = accounts ? model.pulse.accounts : model.total;
-  return `${formatCount(shown)} of ${formatCount(total)} ${accounts ? 'email accounts' : 'records'}`;
+  const scope = ui.classId || ui.band || ui.pathId || ui.creature || ui.realm;
+  return `${formatCount(shown)} of ${formatCount(total)} ${accounts ? 'email accounts' : 'records'}${scope ? ' · All characters on matching records' : ''}`;
 }
 
 function cards(model) {
@@ -145,30 +146,17 @@ function activityChart(activity) {
   const rows = activity || [];
   if (!rows.length) return '<p class="empty">No recent account activity yet.</p>';
   const max = Math.max(1, ...rows.map((day) => day.active));
-  const points = rows.map((day, index) => {
-    const x = rows.length === 1 ? 400 : 22 + (756 * index) / (rows.length - 1);
-    const y = 154 - (day.active / max) * 112;
-    return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)), day };
-  });
-  const line = points.map((point) => `${point.x},${point.y}`).join(' ');
-  const area = `22,164 ${line} 778,164`;
-  const ticks = [0, 1, 2, 3].map((index) => {
-    const y = 42 + index * 40;
-    return `<line x1="18" y1="${y}" x2="782" y2="${y}" class="chart-grid"/>`;
+  const total = rows.reduce((sum, day) => sum + day.active, 0);
+  const bars = rows.map(day => {
+    const date = esc(`${day.month} ${day.label}`);
+    const value = esc(formatCount(day.active));
+    return `<div class="day-column" title="${date} UTC · ${value} records" aria-label="${date} UTC, ${value} records" role="img">
+      <div class="day-track"><i style="height:${100 * day.active / max}%"></i><b>${value}</b></div>
+      <span>${esc(day.label)}</span></div>`;
   }).join('');
-  const labels = [points[0], points[Math.floor((points.length - 1) / 2)], points[points.length - 1]]
-    .filter((point, index, all) => all.findIndex((item) => item.x === point.x) === index)
-    .map((point) => `<span>${esc(point.day.month || '')} ${esc(point.day.label)}</span>`).join('');
   return `<div class="activity-chart">
-    <div class="chart-meta"><div><strong>${esc(formatCount(rows.reduce((sum, day) => sum + day.active, 0)))}</strong><small>records updated</small></div><span>14 days · UTC</span></div>
-    <svg viewBox="0 0 800 184" role="img" aria-label="Most recent update per record over 14 UTC days" preserveAspectRatio="none">
-      <defs><linearGradient id="activity-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#e7c56a" stop-opacity=".26"/><stop offset="100%" stop-color="#4aa0ff" stop-opacity=".015"/></linearGradient></defs>
-      ${ticks}
-      <polygon points="${area}" fill="url(#activity-fill)"/>
-      <polyline points="${line}" class="chart-line"/>
-      ${points.map((point) => `<circle cx="${point.x}" cy="${point.y}" r="3.2" class="chart-point"><title>${esc(point.day.month)} ${esc(point.day.label)}: ${esc(point.day.active)} updated</title></circle>`).join('')}
-    </svg>
-    <div class="chart-labels">${labels}</div>
+    <div class="day-summary"><strong>${esc(formatCount(total))} records</strong><span>${esc(rows[0].month)} ${esc(rows[0].label)} – ${esc(rows[rows.length - 1].month)} ${esc(rows[rows.length - 1].label)} UTC</span></div>
+    <div class="day-bars">${bars}</div>
   </div>`;
 }
 
@@ -184,17 +172,10 @@ function ledgerTab(model, ui) {
         <em>${esc(ago(player.updatedAt, model.now))}</em>
       </button>`).join('')
     : '<p class="empty">No matching updates.</p>';
-  const balanceCard = ui.canPromote
-    ? '<button type="button" class="card" data-tab="balance"><span>Balance</span><b>Sheet</b><small>Monsters, gear, drops</small></button>'
-    : '';
-  const spawnCard = ui.canPromote
-    ? '<button type="button" class="card" data-tab="spawns"><span>Spawns</span><b>Map</b><small>Where World 1 monsters stand</small></button>'
-    : '';
-  const trafficCard = ui.canPromote
-    ? '<button type="button" class="card" data-tab="traffic"><span>Traffic</span><b>Visits</b><small>Visitors, new vs returning, sources</small></button>'
-    : '';
   const tools = ui.canPromote
-    ? foldHtml({ id: 'dash-tools', open: false, title: 'Master tools', kicker: 'Shortcuts', meta: '3 pages', cls: 'fold-cards', body: () => `<div class="cards quick-cards">${trafficCard}${balanceCard}${spawnCard}</div>` })
+    ? foldHtml({ id: 'dash-tools', open: false, title: 'World tools', meta: 'Catalog & settings',
+        body: () => `<div class="tool-links">${['Content', 'Balance', 'Skills', 'Spawns', 'Portals', 'Instances'].map(name =>
+          `<button type="button" class="seg" data-tab="${name.toLowerCase()}">${name}</button>`).join('')}</div>` })
     : '';
   const sub = ui.canPromote ? ui.subscriptions : null;
   const sales = sub
@@ -208,16 +189,16 @@ function ledgerTab(model, ui) {
       <b>${formatCount(view.active.d7)} <small>7d</small></b>
       <b>${formatCount(view.active.d30)} <small>30d</small></b>
     </div>
+    <div class="split dash-primary">
+      ${foldHtml({ id: 'dash-activity', title: 'Last update by day', meta: '14 days', phone: true, body: activity })}
+      ${foldHtml({ id: 'dash-latest', title: 'Recent updates', meta: latest[0] ? ago(latest[0].updatedAt, model.now) : 'None yet', body: `<div class="recents">${rows}</div>` })}
+    </div>
     ${sales}
     <div class="split">
       ${foldHtml({ id: 'dash-paths', title: 'Classes', kicker: 'Characters', meta: plural(view.classes.filter(row => row.n).length, 'class', 'classes'), open: false, body: () => barList(view.classes, 'n', 'data-class', ui.classId) })}
       ${foldHtml({ id: 'dash-levels', title: 'Levels', open: false, kicker: 'Characters', meta: plural(view.levels.filter((row) => row.n).length, 'band'), body: () => barList(view.levels, 'n', 'data-band', ui.band) })}
     </div>
-    ${foldHtml({ id: 'dash-activity', title: 'Last update by day', kicker: 'Once per record', meta: '14 days · UTC', body: activity })}
-    <div class="split">
-      ${foldHtml({ id: 'dash-realms', title: 'Saved realms', open: false, kicker: 'Last save', meta: plural(realms.length, 'realm'), body: () => barList(realms, 'n', 'data-realm', ui.realm) })}
-      ${foldHtml({ id: 'dash-latest', title: 'Recent updates', phone: true, kicker: 'Account records', meta: latest[0] ? `${latest[0].name} · ${ago(latest[0].updatedAt, model.now)}` : 'None yet', body: `<div class="recents">${rows}</div>` })}
-    </div>
+    ${foldHtml({ id: 'dash-realms', title: 'Saved realms', open: false, kicker: 'Characters', meta: plural(realms.length, 'realm'), body: () => barList(realms, 'n', 'data-realm', ui.realm) })}
     ${tools}
     ${staffSheet(model, ui)}`;
 }
@@ -588,14 +569,14 @@ export function passCodesHtml(ui) {
 }
 
 export function stageHtml(model, ui) {
+  if (ui.tab === 'passes') return passCodesHtml(ui);
+  if (ui.tab === 'subscriptions') return subscriptionsHtml(ui);
   if (!model) return '<p class="empty">Opening the guild record…</p>';
   if (ui.tab === 'accounts') return accountsTab(model, ui);
   if (ui.tab === 'hunters') return huntersTab(model, ui);
   if (ui.tab === 'coffers') return coffersTab(model, ui);
   if (ui.tab === 'bestiary') return bestiaryTab(model, ui);
   if (ui.tab === 'paths') return pathsTab(model, ui);
-  if (ui.tab === 'passes') return passCodesHtml(ui);
-  if (ui.tab === 'subscriptions') return subscriptionsHtml(ui);
   return ledgerTab(model, ui);
 }
 

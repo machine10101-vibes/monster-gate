@@ -2,9 +2,8 @@ import * as THREE from 'three';
 import { hash3 } from '../engine/voxel.js';
 import { toonMaterial } from '../engine/materials.js';
 import { instantiate } from './beastKit.js';
-import { greedyGeometry } from './greedyMesh.js';
 import { GLOW } from './piratePaint.js';
-import { both, carveForm, ell, hoop, path, toneAt, vnoise } from './giantForm.js';
+import { both, carveForm, ell, formKind, hoop, horn, lock, path, sleeves, toneAt, vnoise } from './giantForm.js';
 import { VARK as C } from '../data/varkarn.js';
 
 /**
@@ -64,12 +63,6 @@ function facets(q, cx, cy, cz, size) {
 /** Crystal: hard faces, hot at the heart. */
 const amber = (q) => AMBER[Math.min(2, Math.floor((0.24 + q.shape.along(q.x, q.y, q.z) * 0.5 + Math.max(0, q.ny) * 0.3 + (vnoise(q.x * 0.7, q.y * 0.7, q.z * 0.7, 406) - 0.5) * 0.5) * 3))] ?? AMBER[0];
 
-/** A horn standing at `p` along `d`, `len` long, bent back at the tip by `bend`. */
-function horn(tag, p, d, len, r, bend = [0, 0, 0]) {
-  const l = Math.hypot(...d) || 1;
-  const at = (t) => p.map((v, i) => v + (d[i] / l) * len * t + bend[i] * t * t);
-  return path(tag, [at(-0.12), at(0.36), at(0.72), at(1)], r, 0.3, { hard: true });
-}
 /** A cluster of crystal: a tall point and smaller ones leaning off it. */
 function cluster(p, d, len, s) {
   const out = [];
@@ -80,25 +73,7 @@ function cluster(p, d, len, s) {
   }
   return out;
 }
-/** A hanging lock of fur from `p`, `len` long, leaning (`lx`, `lz`) at its tip. */
-function lock(p, len, r, lx = 0, lz = 0, k = 0) {
-  const s = path('lock', [p, [p[0] + lx * 0.3, p[1] - len * 0.5, p[2] + lz * 0.3], [p[0] + lx, p[1] - len, p[2] + lz]], r, 0.35, { hard: true });
-  s.k = k;
-  return s;
-}
-
-/** A limb in lapped sleeves: `n` of them down its length, each flaring `lip` at its lower edge over the one below. */
-function sleeves(tag, pts, r0, r1, n, lip) {
-  const base = path(tag, pts, r0, r1);
-  const s = { tag, hard: true, along: base.along, n };
-  s.d = (x, y, z) => {
-    const t = base.along(x, y, z);
-    // The round end of the limb goes on inside the next one: no lip there.
-    return base.d(x, y, z) - (t > 0.9995 ? 0 : lip * frac(t * n) ** 1.6);
-  };
-  return s;
-}
-/** Paints those: a gold rim on every lip, a dark or glowing seam under it, chitin between. */
+/** Paints a limb in lapped sleeves: a gold rim on every lip, a dark or glowing seam under it, chitin between. */
 function sleevePaint(q, vein = 0) {
   const down = q.shape.along(q.x, q.y, q.z);
   if (down > 0.9995) return PLATE[1];
@@ -111,19 +86,6 @@ function sleevePaint(q, vein = 0) {
 
 /** Living crystal is drawn in its own colour: the screen's tone curve would bleach the amber out of it. */
 const veinMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
-
-/** Carves every joint of a creature: `make(joint)` returns the part that hangs from it. */
-function kindOf(spec, make) {
-  const geos = {};
-  let tris = 0;
-  for (const p of spec) {
-    const m = make(p);
-    const g = greedyGeometry(m.M, S / m.res, m.ox, m.oy, m.oz, 1, true);
-    geos[p.id] = { ...g, window: null };
-    for (const k of ['solid', 'glow']) if (g[k]) tris += g[k].index.count / 3;
-  }
-  return { spec, geos, size: S, tris };
-}
 
 /* ------------------------------------------------------------ Varkarn ------------------------------------------------------------ */
 
@@ -426,7 +388,7 @@ const VARKARN_SPEC = [
 
 let varkarnKind = null;
 export function buildVarkarn() {
-  if (!varkarnKind) varkarnKind = kindOf(VARKARN_SPEC, (p) => p.make());
+  if (!varkarnKind) varkarnKind = formKind(VARKARN_SPEC, S);
   const mat = toonMaterial({ vertexColors: true, emissive: new THREE.Color(0x000000) });
   const { root, groups: g } = instantiate(varkarnKind, mat, veinMat);
   const parts = {
@@ -661,7 +623,7 @@ const BEETLE_SPEC = [
 const beetles = new Map();
 /** The beetle's geometry, built once: `mounted` is the saddled one a hunter rides (src/world/horseModels.js). */
 export function tuskBeetleKind(mounted = false) {
-  if (!beetles.has(mounted)) beetles.set(mounted, kindOf(BEETLE_SPEC, (p) => p.make(mounted)));
+  if (!beetles.has(mounted)) beetles.set(mounted, formKind(BEETLE_SPEC, S, (p) => p.make(mounted)));
   return beetles.get(mounted);
 }
 

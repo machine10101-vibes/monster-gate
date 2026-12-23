@@ -6,11 +6,15 @@ import { buildVarkarnDen } from '../src/world/varkarnDen.js';
 import { buildTitanFold } from '../src/world/titanFold.js';
 import { buildEmberdeep } from '../src/world/emberdeep.js';
 import { buildCasDen } from '../src/world/casindoraDens.js';
+import { buildTideDen } from '../src/world/tideDen.js';
+import { buildMorrowDen } from '../src/world/morrowgauntDen.js';
+import { buildBellwardenDen } from '../src/world/bellwardenDen.js';
+import { archLine } from '../src/world/denSight.js';
 
 /**
- * The rebuilt instances (the Ironhide Hollow, the Titan's Fold, the Emberdeep) are dressed the first time a hunter goes
- * in. Whatever is set out in them, a hunter must be able to walk to everything there is to fight, the guards must have
- * room to stand, and every screen must be shown the same den.
+ * The rebuilt instances (the Ironhide Hollow, the Titan's Fold, the Emberdeep, the Drowned Grotto, the Antlered Barrow and
+ * the Sunken Belfry) are dressed the first time a hunter goes in. Whatever is set out in them, a hunter must be able to
+ * walk to everything there is to fight, the guards must have room to stand, and every screen must be shown the same den.
  */
 
 const ctx = new Proxy({}, {
@@ -79,7 +83,7 @@ function walk({ den, colliders }) {
   return { floor, reached: seen.size, at: (x, z) => [-1, 0, 1].some((a) => [-1, 0, 1].some((b) => seen.has(`${Math.round(x * 2) + a},${Math.round(z * 2) + b}`))) };
 }
 
-for (const [name, build] of [['the Ironhide Hollow', buildVarkarnDen], ["the Titan's Fold", buildTitanFold], ['the Emberdeep', buildEmberdeep]]) {
+for (const [name, build] of [['the Ironhide Hollow', buildVarkarnDen], ["the Titan's Fold", buildTitanFold], ['the Emberdeep', buildEmberdeep], ['the Drowned Grotto', buildTideDen], ['the Antlered Barrow', buildMorrowDen], ['the Sunken Belfry', buildBellwardenDen]]) {
   const first = enter(build);
   const { den, colliders } = first;
 
@@ -96,11 +100,14 @@ for (const [name, build] of [['the Ironhide Hollow', buildVarkarnDen], ["the Tit
     const on = walk(first);
     assert.ok(on.reached > on.floor * 0.98, `${on.reached} of ${on.floor} spots can be reached`);
     for (const p of den.posts) {
+      // Grandiose lies in his pool: he comes to the platform, no hunter goes in to him.
+      if (p.type === 'grandiose') continue;
       assert.ok(on.at(p.x, p.z), `${p.type} at ${p.x},${p.z} can be reached`);
       const gap = Math.min(...colliders.map((c) => Math.hypot(c.x - p.x, c.z - p.z) - c.r));
       assert.ok(gap > 0.6, `${p.type} at ${p.x},${p.z} has room to stand: ${gap.toFixed(2)} m`);
     }
-    assert.ok(on.at(den.nest.x, den.nest.z), 'the boss');
+    const boss = den.nest || den.lairFloor;
+    assert.ok(on.at(boss.x, boss.z), 'where the boss is fought');
     assert.ok(on.at(den.gateX, den.exitZ - 1.2), 'the gate');
   });
 
@@ -129,30 +136,82 @@ for (const [name, build] of [['the Ironhide Hollow', buildVarkarnDen], ["the Tit
   });
 }
 
-test('what the giant dens leave out of the drawing is always past the end of the fog, however far back the camera stands', () => {
-  for (const build of [buildTitanFold, buildEmberdeep]) {
+test('the arches of the sea and barrow dens span the way: a leg at each side, the middle clear, and none between the camera and the hunter', () => {
+  for (const [build, name] of [[buildTideDen, /^tide-dragon-arch$/], [buildMorrowDen, /^morrowgaunt-trilithon$/], [buildBellwardenDen, /^bellwarden-(keel|jaw)-arch$/]]) {
+    const { den, colliders } = enter(build);
+    den.group.visible = true;
+    const arches = den.group.children.filter((o) => name.test(o.name));
+    assert.ok(arches.length >= 2, `${den.name} has its arches`);
+    let aside = 0;
+    for (const g of arches) {
+      const { x, z } = g.position;
+      const way = [Math.sin(g.rotation.y), Math.cos(g.rotation.y)];
+      for (const [lx, , lz] of archLine(g).slice(-2)) {
+        assert.ok(Math.abs((lx - x) * way[0] + (lz - z) * way[1]) < 1e-6, 'its legs are across the way, not along it');
+        assert.ok(!den.walkable(lx, lz) || colliders.some((c) => Math.hypot(c.x - lx, c.z - lz) < c.r + 0.9), `${den.name}: a leg at ${lx.toFixed(1)},${lz.toFixed(1)} stops a hunter`);
+      }
+      for (let k = -2; k <= 2; k += 0.5) {
+        const [px, pz] = [x + way[0] * k, z + way[1] * k];
+        assert.ok(den.walkable(px, pz) && !colliders.some((c) => Math.hypot(c.x - px, c.z - pz) < c.r + HUNTER), `${den.name}: the way under the arch at ${x.toFixed(0)},${z.toFixed(0)} is clear`);
+      }
+      // The follow camera stands south of the hunter and above. Just through the arch it is in the way; far short of it, not.
+      if (Math.abs(way[1]) < 0.6) continue;
+      const camera = new THREE.PerspectiveCamera(38, 16 / 9, 0.3, 240);
+      const seen = (south) => {
+        const at = new THREE.Vector3(x, den.heightAt(x, z), z + south);
+        camera.position.set(at.x, at.y + 14, at.z + 11);
+        camera.lookAt(at);
+        den.update(0.016, at, { camera, sky: {} });
+        return g.visible;
+      };
+      assert.ok(seen(9), 'an arch ahead of the hunter is drawn');
+      if (!seen(-3)) aside++;
+      assert.ok(seen(9), 'and is drawn again once it is clear of the view');
+    }
+    assert.ok(aside > 0, `${den.name}: an arch steps aside for the hunter who has come through it`);
+  }
+});
+
+test('what the dens leave out of the drawing is always off the picture or past the end of the fog, and comes back when looked at', () => {
+  for (const build of [buildVarkarnDen, buildTitanFold, buildEmberdeep, buildTideDen, buildMorrowDen, buildBellwardenDen]) {
     const { den } = enter(build);
+    den.group.visible = true;
+    const props = [];
+    den.group.traverse((o) => {
+      if (!o.isInstancedMesh || !/-prop-/.test(o.name)) return;
+      o.geometry.computeBoundingSphere();
+      const place = new THREE.Matrix4();
+      props.push({ o, copies: Array.from({ length: o.count }, (_, k) => { o.getMatrixAt(k, place); return { key: Array.from(place.elements).join(), ball: o.geometry.boundingSphere.clone().applyMatrix4(place) }; }) });
+    });
     const camera = new THREE.PerspectiveCamera(38, 16 / 9, 0.3, 240);
-    let left = 0;
-    // From the gate, looking down the den: over the shoulder, and at the free camera's full reach. Then turned about.
-    for (const [back, up, turn] of [[3, 2, 0], [11, 14, 0], [38, 12, 0], [11, 14, 2.2]]) {
-      const at = new THREE.Vector3(den.spawn.x, den.heightAt(den.spawn.x, den.spawn.z), den.spawn.z);
+    const place = new THREE.Matrix4();
+    const look = (x, z, back, up, turn) => {
+      const at = new THREE.Vector3(x, den.heightAt(x, z), z);
       camera.position.set(at.x + Math.sin(turn) * back, at.y + up, at.z + Math.cos(turn) * back);
       camera.lookAt(at.x, at.y + 1.5, at.z);
       const sky = {};
       den.update(0.016, at, { camera, sky });
+      return { far: sky.denMood.far, drawn: props.map(({ o }) => new Set(o.visible ? Array.from({ length: o.count }, (_, k) => { o.getMatrixAt(k, place); return Array.from(place.elements).join(); }) : [])) };
+    };
+    const nest = den.nest || den.lairFloor;
+    let left = 0;
+    let all = 0;
+    // From the gate, looking down the den: over the shoulder, and at the free camera's full reach. Then turned about, and at the boss.
+    for (const [x, z, back, up, turn] of [[den.spawn.x, den.spawn.z, 3, 2, 0], [den.spawn.x, den.spawn.z, 11, 14, 0], [den.spawn.x, den.spawn.z, 38, 12, 0], [den.spawn.x, den.spawn.z, 11, 14, 2.2], [nest.x, nest.z, 11, 14, 0.7]]) {
+      const { far, drawn } = look(x, z, back, up, turn);
+      camera.updateMatrixWorld();
+      const frustum = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
       const ahead = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
-      const place = new THREE.Matrix4();
-      const spot = new THREE.Vector3();
-      den.group.traverse((o) => {
-        if (!o.isInstancedMesh || !/-prop-/.test(o.name) || o.visible) return;
+      props.forEach(({ o, copies }, i) => copies.forEach(({ key, ball }) => {
+        all++;
+        if (drawn[i].has(key)) return;
         left++;
-        for (let k = 0; k < o.count; k++) {
-          o.getMatrixAt(k, place);
-          assert.ok(spot.setFromMatrixPosition(place).sub(camera.position).dot(ahead) > sky.denMood.far, `${den.name}: ${o.name} is within the fog`);
-        }
-      });
+        assert.ok(!frustum.intersectsSphere(ball) || ball.center.clone().sub(camera.position).dot(ahead) - ball.radius > far, `${den.name}: a copy of ${o.name} in plain sight is not drawn`);
+      }));
     }
-    assert.ok(left > 0, `${den.name}: nothing is left out from the gate`);
+    assert.ok(left > all * 0.3, `${den.name}: ${left} of ${all} copies are left out`);
+    const first = look(den.spawn.x, den.spawn.z, 11, 14, 0).drawn;
+    look(nest.x, nest.z, 11, 14, 0.7);
+    assert.deepEqual(look(den.spawn.x, den.spawn.z, 11, 14, 0).drawn, first, 'the same view draws the same copies again');
   }
 });

@@ -2,6 +2,7 @@ import { VoxelModel, RNG, hash3, jitter, mix, shade } from '../engine/voxel.js';
 import { bundle, J } from './models.js';
 import * as K from './treeKit.js';
 import { fieldRock } from './rockSculpt.js';
+import { buildDrift } from './driftModel.js';
 
 /** Props for the volcanic wasteland: charred trees, obsidian, vents, bones and the battlefield between the two keeps. */
 
@@ -139,15 +140,10 @@ export function buildBasaltRock(seed, big = false) {
   return fieldRock(seed, big, 'basalt', rx * 0.25 + 0.06, rz * 0.25 + 0.06, ry * 0.225 + 0.05);
 }
 
+/** Ash the wind has heaped, in the grey of the ashfield, with an ember or two still alive at its hem. */
+const DRIFT = [0x53555e, 0x585a63, 0x4f5159, 0x5d5f68];
 export function buildAshMound(seed) {
-  const rng = new RNG(seed * 19 + 4);
-  const M = new VoxelModel(30, 8, 30);
-  const n = rng.int(2, 4);
-  for (let i = 0; i < n; i++) {
-    blob(M, 15 + rng.range(-5, 5), 1, 15 + rng.range(-5, 5), rng.range(5, 10), rng.range(2, 3.6), rng.range(5, 10), (x, y, z) => ash(x, y, z, seed), seed + i, 0.7);
-  }
-  for (let z = 0; z < 30; z++) for (let x = 0; x < 30; x++) if (M.has(x, 0, z) && hash3(x, 0, z, seed + 9) > 0.93) M.set(x, 0, z, 0xe04a0a, true);
-  return bundle([[M, 0.125, 15, 0, 15]]);
+  return buildDrift(seed, (x, y, z, s) => jitter(DRIFT[Math.floor(hash3(x >> 1, y, z >> 1, 912 + s) * DRIFT.length)], 0.02, hash3(x, y, z, 913 + s)), 0xe04a0a);
 }
 
 export function buildMagmaVent(seed) {

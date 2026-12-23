@@ -48,7 +48,7 @@ export function* dressCasTile(world, tile, data, ctx, plan) {
   if (!M || !plan) return;
   const C = casindoraModels();
   const kits = (world.__casKits ||= {});
-  const kit = (name) => (kits[name] ||= kitFor(name, M));
+  const kit = (name) => (kits[name] ||= name === 'alpine' ? alpineKit(kitFor('arctic', M), M) : kitFor(name, M));
   const { x0: WX, z0: WZ } = tile.info;
   // Continent cells of the tile's corner.
   const X0 = WX - CAS_ORIGIN.x;
@@ -225,6 +225,8 @@ export function* dressCasTile(world, tile, data, ctx, plan) {
         kitName = 'strand';
         recipe = BIOME_DETAIL.strand;
       }
+      // Bare rock in a snowfield keeps its own planting, but what grows there stands in the snow.
+      if (kitName !== 'arctic' && inSnow(data, i)) kitName = 'alpine';
       const K = kit(kitName);
       const r = hash2(X * 1.3, Z * 1.7, seed + 2);
       const k = hash2(X * 0.7, Z * 0.9, seed + 3);
@@ -272,6 +274,18 @@ export function* dressCasTile(world, tile, data, ctx, plan) {
   }
 
   tile.after = after;
+}
+
+/** Does the ground at cell i look like snow: drawn as snow, or rock dusted white with frost? */
+function inSnow(data, i) {
+  if (SNOWY.has((data.drawn?.top || data.top)[i])) return true;
+  return data.top[i] === TILE.STONE && data.tint[i * 3] > 1.2;
+}
+
+/** What grows on the rock of a snowfield: the arctic kit, with only its evergreens for trees. */
+function alpineKit(arctic, M) {
+  const pines = [...M.snowPines, ...(M.arctic?.frostPines || M.snowPines)];
+  return { ...arctic, trees: pines, big: pines };
 }
 
 /** Is there open water within r cells of a dry cell? */
