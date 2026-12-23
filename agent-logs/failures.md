@@ -2909,6 +2909,11 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Retry reason: drop the phase check; a net has no other phase in which a fish can be waiting.
 - Outcome: fixed, see the progress entry for the checks.
 
+## 2026-12-23 — Merging the charter boat catch fix (#807)
+- Iteration 1. PR not mergeable (`dirty`): main had gained #803 and #805. Only the two logs clashed; both sides kept, all checks rerun.
+- Iteration 2. CI `verify` failed 1 of 2598: `server/tests/social.test.js` "friend request, accept, decline, remove, and presence", `waitUntil timeout`. The same test failed again (`test-and-build`) on the log-only release note #814. Retry: reran the failed job; #807 went green and merged.
+- Root cause (earlier entries here call it a timing flake under load): the test's wait for the second friend request was already met by the first one, so Bea could accept before the server had the new request, and nothing was accepted. Delaying that one message 60 ms gives the exact error every time. Outcome: fixed in the test, which now waits for the new request; passes with the same delay and 10/10 without. The game was not at fault.
+
 ## 2026-12-23 — Fishing catch by hand, two-screen check
 - Approach: teleport two test hunters to a spot on a local World 1 and fish for real.
 - Exact errors: `fish were caught 0 in the bag` (lake, three runs of causes below; river, one run); `dir.lengthSq is not a function`; `Cannot read properties of undefined (reading 'kind')`.
@@ -2967,6 +2972,7 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Iteration 1: hid the gate but left its light on, expecting the red glow to mark the way out. No error; in the pictures no glow could be seen. Root cause: the light is weak beside the dens' own. Retry reason: a hunter leaving without turning the camera saw no exit. Outcome: the gate's swirl laid on the ground, 0.08 up.
 - Iteration 2: the swirl did not show in the Last Sheaf and was cut at one edge in the Volcano Den. Root cause: the Last Sheaf's painted floor lies 0.075 up, and the ground rises to 0.08 in several dens. Retry reason: way out unmarked in one den. Outcome: raised to 0.12, seen in both.
 - Iteration 3, Morrowgaunt's arches: the close views of `agent-logs/den-arches/look.mjs` showed open sea, not the den. Root cause: the first arch stands by the arrival point, so 11 m short of it lies past the exit gate, and the hunter left. Retry reason: no picture showed an arch across the way. Outcome: the script keeps the den's gate shut and has views 5 m short of and 3 m past each arch; retaken before the merge.
+- Reflection (last 10–20 entries): this is the third time conflict markers were committed to the log files (cba0e0d4, 555a87a5, ce11661), each time from a resolve step that did not cover or check every conflicted file before the commit. Suggestion, for owner approval: add to AGENTS.md under Constraints: "After a merge conflict, resolve every file `git diff --name-only --diff-filter=U` lists, and do not commit until `grep -nE '^(<<<<<<<|=======|>>>>>>>)'` finds nothing in any of them." Approved by the owner on 2026-12-23 ("Yes add the rule to agents") and added to AGENTS.md.
 
 ### 2026-12-23 — Weaving skill
 - Iteration 1. Task: full suite after the skill went in. Attempted approach: `npm test`. Exact errors: `tigerfurcape health bonus is in the new scale (5 !== 0)`, `meadowslippers is in the forge`, `meadowslippers takes one kind of bar (0 !== 1)`, `mining, chopping and fishing each ask (4 !== 3)`, `meadow_cloth is in a built-in recipe`. Root cause: three fur bonuses were not round tens; the admin recipe editor did not know textiles; the other three pinned lists that predate woven gear and shearing. Retry reason: bonuses rounded, `textile` added to `RECIPE_GOOD_KINDS`, lists updated. Outcome: 2606/2606.
