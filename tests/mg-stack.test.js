@@ -38,13 +38,28 @@ test('45 of a stackable good splits into 20/20/5 and uses three slots', () => {
   assert.equal(bagSlotsFrom({ goods: { iron_bar: 45 } }), 3);
 });
 
+test('feathers stack to 99 in the bag and to 1000 in the vault', () => {
+  assert.equal(stackMaxOf('feather'), 99);
+  assert.equal(storageStackMax('good', 'feather'), 1000);
+  const p = hunt({ goods: { feather: 99 } });
+  assert.equal(p.bagSlotsUsed(), 1);
+  assert.equal(p.addGood('feather', 1), 1);
+  assert.equal(p.bagSlotsUsed(), 2);
+  assert.equal(p.putStorage('good', 'feather', 990), true);
+  assert.equal(p.putStorage('good', 'feather', 20), true);
+  assert.deepEqual(p.data.storage.filter(Boolean).map((s) => s.n), [1000, 10]);
+  assert.deepEqual(storageVisual(p.data.storage, STORAGE_SLOTS).filter(Boolean).map((c) => c.n), [1000, 10]);
+  const back = hunt(JSON.parse(JSON.stringify(p.data)));
+  assert.deepEqual(back.data.storage.filter(Boolean).map((s) => s.n), [1000, 10], 'a save keeps them all');
+});
+
 test('logs, fish and mined ore take one bag slot each', () => {
   assert.equal(RESOURCE_STACK, 1);
   for (const id of ['copper_ore', 'coal', 'iron_ore', 'birch_logs', 'shrimp', 'cooked_shrimp', 'burnt_shrimp']) {
     assert.equal(stackMaxOf(id), 1, id);
   }
   assert.equal(stackMaxOf('iron_bar'), MAX_STACK);
-  assert.equal(stackMaxOf('feather'), MAX_STACK);
+  assert.equal(stackMaxOf('feather'), 99);
   assert.equal(bagSlotsFrom({ goods: { copper_ore: 45, birch_logs: 3, shrimp: 2 } }), 50);
   assert.deepEqual(splitStacks(4, stackMaxOf('birch_logs')), [1, 1, 1, 1]);
 });
@@ -94,13 +109,13 @@ test('a full 40-slot bag rejects new stacks and leftover harvest', () => {
   assert.equal(p.good(ids[0]), 1);
   assert.equal(p.grantFound('orcblade'), false);
 
-  const stuffed = hunt({ goods: { feather: 20, iron_bar: 20 * (BAG_SLOTS - 1) } });
+  const stuffed = hunt({ goods: { feather: 99, iron_bar: 20 * (BAG_SLOTS - 1) } });
   assert.equal(stuffed.bagSlotsUsed(), BAG_SLOTS);
   const drops = stuffed.harvest('chicken');
   assert.equal(drops.got.length, 0);
   assert.ok(drops.leftover.length >= 1);
   assert.equal(drops.leftover[0].id, 'feather');
-  assert.equal(stuffed.good('feather'), 20);
+  assert.equal(stuffed.good('feather'), 99);
 });
 
 test('saves and the hunter function still store one total per item', () => {
@@ -203,7 +218,7 @@ test('arrowheads of every metal stack to 500 in the vault, and to 20 in the bag 
     assert.equal(storageStackMax('good', id), 500, id);
     assert.equal(stackMaxOf(id), MAX_STACK, id);
   }
-  for (const id of [...ARROW_IDS, 'feather', 'birch_shaft', 'iron_ore', 'iron_bar']) assert.equal(storageStackMax('good', id), 99, id);
+  for (const id of [...ARROW_IDS, 'birch_shaft', 'iron_ore', 'iron_bar']) assert.equal(storageStackMax('good', id), 99, id);
 
   const p = hunt();
   assert.equal(p.putStorage('good', 'arrowhead', 300), true);
@@ -226,7 +241,7 @@ test('arrowheads of every metal stack to 500 in the vault, and to 20 in the bag 
   assert.equal(p.moveStorage(0, 1), 500);
   assert.equal(p.data.storage[STORAGE_PAGE_SLOTS].n, 500);
   const full = hunt();
-  for (let i = 0; i < STORAGE_PAGE_SLOTS; i++) full.data.storage[i] = { k: 'good', id: 'feather', n: 99 };
+  for (let i = 0; i < STORAGE_PAGE_SLOTS; i++) full.data.storage[i] = { k: 'good', id: 'birch_shaft', n: 99 };
   full.data.storage[0] = { k: 'good', id: 'arrowhead', n: 99 };
   assert.equal(full.canFitStorage('good', 'arrowhead', 401), true);
   assert.equal(full.canFitStorage('good', 'arrowhead', 402), false);

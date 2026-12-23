@@ -75,6 +75,45 @@ test('fletching makes an arrow of the chosen metal from its head, any wood shaft
   assert.equal(p.good('feather'), 0);
 });
 
+test('ten heads, ten shafts and ten feathers make ten arrows, whatever the bag and the quiver hold', () => {
+  const total = (p) => p.arrowsCarried('iron_arrow');
+  const cases = [
+    { iron_arrow: 0 },
+    { iron_arrow: 95 }, // the ten cross into a second slot
+    { iron_arrow: 93, iron_bar: 20 * 40 }, // a bag past its slots used to swallow some of them
+    { iron_arrow: 0, iron_bar: 20 * 37 }, // full, but the parts free their own slots
+  ];
+  for (const extra of cases) for (const quiver of [null, 0, 40, 95, 99]) {
+    const p = bag({ arrowhead: 10, birch_shaft: 10, feather: 10, ...extra }, { fletching: xpForLevel(20) });
+    if (quiver !== null) {
+      p.data.armor.quiver = 'quiver';
+      p.data.ammo = 'iron_arrow';
+      p.data.quiverLoad = { id: 'iron_arrow', n: quiver };
+    }
+    const before = total(p);
+    const label = JSON.stringify({ extra, quiver });
+    assert.equal(p.fletchArrows('iron', 'birch_shaft', 10), 10, label);
+    assert.equal(total(p) - before, 10, label);
+    for (const id of ['arrowhead', 'birch_shaft', 'feather']) assert.equal(p.good(id), 0, `${id} ${label}`);
+  }
+});
+
+test('one bar always gives fifteen arrowheads and one log fifteen shafts, or nothing is used', () => {
+  // 41 slots: one past the bag, as an old save can be. The heads already there have room for only five more.
+  const heads = bag({ iron_bar: 1, arrowhead: 15, coal: 39 }, { smithing: xpForLevel(20) });
+  assert.equal(heads.forgeHeads('iron'), 15);
+  assert.equal(heads.good('arrowhead'), 30);
+  const over = bag({ iron_bar: 1, arrowhead: 15, coal: 45 }, { smithing: xpForLevel(20) });
+  const made = over.forgeHeads('iron');
+  assert.equal(over.good('arrowhead'), 15 + made);
+  assert.equal(over.good('iron_bar'), made ? 0 : 1);
+  const logs = bag({ oak_logs: 3, oak_shaft: 15, coal: 45 }, {});
+  logs.data.journal = { ...logs.data.journal, ownedTools: { knife: true } };
+  const cut = logs.carveShafts('oak_logs', true);
+  assert.equal(cut, 45);
+  assert.equal(logs.good('oak_shaft'), 60);
+});
+
 test('fletching gives Fletching experience per arrow, scaled by metal', () => {
   const p = bag({ copper_arrowhead: 4, birch_shaft: 4, feather: 4 }, {});
   const before = p.xp('fletching');
@@ -106,7 +145,9 @@ test('the Fletching menu opens from the Skill Tree tile and lists every arrow ty
   assert.match(hud, /name === 'fletching'[\s\S]{0,200}mountFletching\(body, game\)/);
   const menu = src('../src/ui/fletching.js');
   assert.match(menu, /METALS\.map|for \(const \w+ of METALS\)/);
-  assert.match(menu, /fletchArrows\(metal\.id, shaftId, per\)/);
+  assert.match(menu, /fletchArrows\(metal\.id, shaftId, Math\.min\(ARROWS_PER_STEP, total - made\)\)/);
+  assert.match(menu, /Make \$\{ARROWS_PER_STEP\}/);
+  assert.match(menu, /import \{[^}]*INVENTORY_FULL[^}]*\} from/);
   assert.match(menu, /Make 1/);
   assert.match(menu, /Make all/);
 });
@@ -129,19 +170,19 @@ test('the World 1 server keeps fletching goods and Fletching XP on save (it stri
   assert.ok(out.xp.fletching > 0, 'fletching is a saved skill');
 });
 
-test('arrows stack to 99 in a bag slot and in the quiver; other goods still stack to 20', async () => {
+test('arrows and feathers stack to 99 in a bag slot, and arrows in the quiver; other goods still stack to 20', async () => {
   const { ARROW_STACK, MAX_STACK, splitStacks, stackSlots, stackMaxOf, roomForCount, bagSlotsFrom } = await import('../src/systems/stacks.js');
   const { QUIVER_MAX } = await import('../src/data/gathering.js');
   assert.equal(ARROW_STACK, 99);
   assert.equal(QUIVER_MAX, 99);
-  for (const id of ARROW_IDS) assert.equal(stackMaxOf(id), 99, `${id} stacks to 99`);
-  for (const id of ['feather', 'birch_shaft', 'copper_arrowhead', 'arrowhead', 'iron_bar', 'bones']) assert.equal(stackMaxOf(id), MAX_STACK, `${id} stays at 20`);
+  for (const id of [...ARROW_IDS, 'feather']) assert.equal(stackMaxOf(id), 99, `${id} stacks to 99`);
+  for (const id of ['birch_shaft', 'copper_arrowhead', 'arrowhead', 'iron_bar', 'bones']) assert.equal(stackMaxOf(id), MAX_STACK, `${id} stays at 20`);
   assert.deepEqual(splitStacks(250, 99), [99, 99, 52]);
   assert.equal(stackSlots(99, 99), 1);
   assert.equal(stackSlots(100, 99), 2);
   assert.equal(roomForCount(50, 0, 99), 49, 'a part-filled arrow slot tops up to 99');
   assert.equal(roomForCount(0, 2, 99), 198);
-  assert.equal(bagSlotsFrom({ goods: { steel_arrow: 198, feather: 21 } }), 2 + 2);
+  assert.equal(bagSlotsFrom({ goods: { steel_arrow: 198, feather: 100, birch_shaft: 21 } }), 2 + 2 + 2);
 });
 
 test('the bag fills arrows to 99 per slot and refuses past a full bag', () => {
@@ -154,5 +195,6 @@ test('the bag fills arrows to 99 per slot and refuses past a full bag', () => {
   const full = bag({ steel_arrow: 99 }, {});
   const used = full.bagSlotsUsed();
   assert.equal(full.roomFor('good', 'steel_arrow'), (40 - used) * 99, 'room follows free slots at 99 each');
-  assert.equal(full.roomFor('good', 'feather'), (40 - used) * 20, 'feathers still use 20 a slot');
+  assert.equal(full.roomFor('good', 'birch_shaft'), (40 - used) * 20, 'shafts still use 20 a slot');
+  assert.equal(full.roomFor('good', 'feather'), (40 - used) * 99, 'feathers use 99 a slot too');
 });

@@ -1132,7 +1132,42 @@ export class Progress {
     const current = kind === 'good' ? this.good(id) : this.count(id);
     const used = this.bagSlotsUsed();
     const remaining = Math.max(0, BAG_SLOTS - used);
-    return roomForCount(current, remaining, kind === 'good' ? stackMaxOf(id) : undefined);
+    return roomForCount(current, remaining, kind === 'good' ? stackMaxOf(id) : undefined) + (kind === 'good' ? this.quiverRoom(id) : 0);
+  }
+
+  /** How many more of an arrow the worn quiver takes by itself, past what the bag holds: 0 for any it is not loaded with. */
+  quiverRoom(id) {
+    if (!this.data.armor?.quiver || !ARROW_TYPES.includes(id)) return 0;
+    if (this.data.ammo && this.data.ammo !== id) return 0;
+    const load = this.data.quiverLoad;
+    if (load?.n > 0 && load.id !== id) return 0;
+    return Math.max(0, QUIVER_MAX - (load?.n | 0));
+  }
+
+  /** Arrows of one kind the hunter carries, in the bag and in the quiver. */
+  arrowsCarried(id) {
+    const load = this.data.quiverLoad;
+    return this.good(id) + (load?.id === id ? load.n | 0 : 0);
+  }
+
+  /**
+   * The most of a craft, up to `cap`, that leaves a bag that fits: `goodsFor(n)` is what n of them add and take.
+   * A full bag may refuse one yet take ten, because the parts used up free their slots.
+   */
+  mostThatFit(cap, goodsFor) {
+    for (let n = cap; n >= 1; n--) if (this.wouldFit({ goods: goodsFor(n) })) return n;
+    return 0;
+  }
+
+  /**
+   * Puts what a craft made in the bag, all of it. Its room was checked before the parts were taken (mostThatFit);
+   * addGood would check again and lose what a bag past its slots cannot take, with the parts already gone.
+   */
+  bagMade(id, n) {
+    this.data.goods[id] = this.good(id) + n;
+    if (this.data.armor?.quiver && ARROW_TYPES.includes(id) && !this.data.ammo) this.data.ammo = id;
+    this.save();
+    if (id === this.data.ammo) this.refillQuiver();
   }
 
   /**
@@ -1143,6 +1178,7 @@ export class Progress {
   roomForBody(items = []) {
     let free = Math.max(0, BAG_SLOTS - this.bagSlotsUsed());
     const totals = new Map();
+    let quivered = false;
     const room = {};
     for (const it of items) {
       const i = Number(it?.i);
@@ -1164,10 +1200,13 @@ export class Progress {
       const key = (good ? 'good:' : 'part:') + id;
       const max = good ? stackMaxOf(id) : undefined;
       const current = totals.has(key) ? totals.get(key) : (good ? this.good(id) : this.count(id));
-      const fit = Math.min(amount, roomForCount(current, free, max));
+      // Arrows the quiver takes use no bag room. It holds one kind, so only the first kind here can go in it.
+      const loaded = good && !quivered ? Math.min(amount, this.quiverRoom(id)) : 0;
+      if (loaded) quivered = true;
+      const fit = Math.min(amount - loaded, roomForCount(current, free, max));
       free -= stackSlots(current + fit, max) - stackSlots(current, max);
       totals.set(key, current + fit);
-      room[i] = fit;
+      room[i] = loaded + fit;
     }
     return room;
   }
@@ -1314,15 +1353,11 @@ export class Progress {
     if (!metal || this.level('smithing') < metal.smith) return 0;
     const bar = metal.barId;
     const head = headIdFor(metalId);
-    let n = 0;
     const cap = all ? this.good(bar) : Math.min(1, this.good(bar));
-    while (n < cap) {
-      if (!this.wouldFit({ goods: { [bar]: -(n + 1), [head]: HEADS_PER_BAR * (n + 1) } })) break;
-      n += 1;
-    }
+    const n = this.mostThatFit(cap, (k) => ({ [bar]: -k, [head]: HEADS_PER_BAR * k }));
     if (n < 1) return 0;
     this.takeGood(bar, n);
-    this.addGood(head, n * HEADS_PER_BAR);
+    this.bagMade(head, n * HEADS_PER_BAR);
     this.act('arrowheads', n * HEADS_PER_BAR, metalId);
     return n * HEADS_PER_BAR;
   }
@@ -1345,16 +1380,11 @@ export class Progress {
   carveShafts(logId, all = false) {
     const shaftId = SHAFT_FROM_LOG[logId];
     if (!this.hasKit('knife') || !shaftId) return 0;
-    let n = 0;
     const cap = all ? this.good(logId) : Math.min(1, this.good(logId));
-    while (n < cap) {
-      const goods = { [logId]: -(n + 1), [shaftId]: SHAFTS_PER_LOG * (n + 1) };
-      if (!this.wouldFit({ goods })) break;
-      n += 1;
-    }
+    const n = this.mostThatFit(cap, (k) => ({ [logId]: -k, [shaftId]: SHAFTS_PER_LOG * k }));
     if (n < 1) return 0;
     this.takeGood(logId, n);
-    this.addGood(shaftId, n * SHAFTS_PER_LOG);
+    this.bagMade(shaftId, n * SHAFTS_PER_LOG);
     // Carving trains both parts of the work evenly: preparing timber and shaping ammunition. It is a small
     // award: the shafts are worth their XP when they are fletched into arrows.
     this.addXp('woodcutting', n * CARVING_XP_PER_SKILL);
@@ -1373,23 +1403,15 @@ export class Progress {
     const head = headIdFor(metalId);
     const arrow = arrowIdFor(metalId);
     const cap = Math.min(this.good(head), this.good(shaftId), this.good('feather'));
-    let n = 0;
     const want = all === true ? cap : Math.min(Math.max(1, Math.floor(Number(all) || 1)), cap);
-    while (n < want) {
-      const goods = {
-        [head]: -(n + 1),
-        [shaftId]: -(n + 1),
-        feather: -(n + 1),
-        [arrow]: n + 1,
-      };
-      if (!this.wouldFit({ goods })) break;
-      n += 1;
-    }
+    // The quiver takes what it has room for; only the rest needs the bag.
+    const loaded = this.quiverRoom(arrow);
+    const n = this.mostThatFit(want, (k) => ({ [head]: -k, [shaftId]: -k, feather: -k, [arrow]: Math.max(0, k - loaded) }));
     if (n < 1) return 0;
     this.takeGood(head, n);
     this.takeGood(shaftId, n);
     this.takeGood('feather', n);
-    this.addGood(arrow, n);
+    this.bagMade(arrow, n);
     this.addXp('fletching', n * arrowXp(metal));
     this.act('fletch', n, metalId);
     return n;
@@ -1416,6 +1438,8 @@ export class Progress {
       if (take > 0) {
         this.data.goods[type] = this.good(type) - take;
         load.n += take;
+        // They left the bag: World 1's record of the bag must drop them too, or the next sign-in hands them out again.
+        this.onSpend?.('good', type, take);
       }
       if (load.n !== before || ammoBefore !== type) this.save();
     } finally {
@@ -1453,13 +1477,14 @@ export class Progress {
     return (this.data.quiverLoad.n | 0) > 0;
   }
 
-  /** Spend one loaded arrow, then top the quiver back up from the bag. */
+  /** Spend one loaded arrow, then top the quiver back up from the bag. Returns the arrow's id, or false. */
   drawArrow() {
     if (!this.hasArrow()) return false;
+    const id = this.data.quiverLoad.id;
     this.data.quiverLoad.n -= 1;
     this.save();
     this.refillQuiver();
-    return true;
+    return id;
   }
 
   totalGoods() {

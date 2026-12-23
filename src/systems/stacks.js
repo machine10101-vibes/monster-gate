@@ -11,11 +11,15 @@ export const ARROW_STACK = 99;
 export const RESOURCE_STACK = 1;
 const ARROW_SET = new Set(ARROW_IDS);
 const HEAD_SET = new Set(HEAD_IDS);
+/** Feathers: 99 to a bag slot, 1000 to a vault slot. */
+export const FEATHER_STACK = 99;
+export const STORAGE_FEATHER_STACK = 1000;
 const RESOURCE_KINDS = new Set(['log', 'fish', 'ore']);
 
 /** How many of an item share one bag slot. */
 export function stackMaxOf(id) {
   if (ARROW_SET.has(id)) return ARROW_STACK;
+  if (id === 'feather') return FEATHER_STACK;
   const kind = GOODS[id]?.kind;
   if (kind && RESOURCE_KINDS.has(kind)) return RESOURCE_STACK;
   return MAX_STACK;
@@ -69,8 +73,9 @@ export function bagSlotsFrom({ goods = {}, materials = {}, crafted = {}, storedG
   return n;
 }
 
-/** How many of an item share one vault slot: arrowheads 500, other goods (logs, fish and ore too) and parts 99, potions 20. */
+/** How many of an item share one vault slot: feathers 1000, arrowheads 500, other goods (logs, fish and ore too) and parts 99, potions 20. */
 export function storageStackMax(kind, id) {
+  if (kind === 'good' && id === 'feather') return STORAGE_FEATHER_STACK;
   if (kind === 'good' && HEAD_SET.has(id)) return STORAGE_HEAD_STACK;
   return kind === 'good' || kind === 'part' ? STORAGE_MAX_STACK : MAX_STACK;
 }

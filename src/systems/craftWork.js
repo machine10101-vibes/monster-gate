@@ -20,7 +20,7 @@ import { METALS } from '../data/metals.js';
 export const WORK_HOLD_S = 4.5;
 export const WORK_REFRESH_S = 2.2;
 /** Fletching arrows: one bundle of up to this many per bar. */
-export const ARROWS_PER_STEP = 15;
+export const ARROWS_PER_STEP = 10;
 export const FLETCH_STEP_MS = 1800;
 
 const NAME = /^(carve|fletch|string)(?:-([a-z0-9_]{1,17}))?$/;
