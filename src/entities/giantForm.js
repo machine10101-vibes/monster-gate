@@ -1,4 +1,5 @@
 import { VoxelModel, hash3 } from '../engine/voxel.js';
+import { greedyGeometry } from './greedyMesh.js';
 import { GLOW } from './piratePaint.js';
 
 /**
@@ -190,6 +191,82 @@ export function hoop(tag, c, R, r, axis = 'y', o = OPTS) {
   };
 }
 
+// The nearest point of the triangle a b c, as the weights of b and c, left in W; returns how far off it is, squared.
+const W = [0, 0];
+function toTriangle(px, py, pz, a, ab, ac) {
+  const x = px - a[0];
+  const y = py - a[1];
+  const z = pz - a[2];
+  const d1 = ab[0] * x + ab[1] * y + ab[2] * z;
+  const d2 = ac[0] * x + ac[1] * y + ac[2] * z;
+  const bb = ab[0] * ab[0] + ab[1] * ab[1] + ab[2] * ab[2];
+  const cc = ac[0] * ac[0] + ac[1] * ac[1] + ac[2] * ac[2];
+  const bc = ab[0] * ac[0] + ab[1] * ac[1] + ab[2] * ac[2];
+  const det = bb * cc - bc * bc || 1e-9;
+  let v = (cc * d1 - bc * d2) / det;
+  let w = (bb * d2 - bc * d1) / det;
+  if (v < 0 || w < 0 || v + w > 1) {
+    // Off the face: the nearest point is on one of its three edges.
+    const e1 = clamp01(d1 / bb);
+    const e2 = clamp01(d2 / cc);
+    const e3 = clamp01((d2 - d1 + bb - bc) / (bb + cc - 2 * bc || 1e-9));
+    let best = 1e18;
+    for (let i = 0; i < 3; i++) {
+      const q = i === 0 ? e1 : i === 1 ? 0 : 1 - e3;
+      const r = i === 0 ? 0 : i === 1 ? e2 : e3;
+      const far = (x - ab[0] * q - ac[0] * r) ** 2 + (y - ab[1] * q - ac[1] * r) ** 2 + (z - ab[2] * q - ac[2] * r) ** 2;
+      if (far < best) {
+        best = far;
+        v = q;
+        w = r;
+      }
+    }
+  }
+  W[0] = v;
+  W[1] = w;
+  return (x - ab[0] * v - ac[0] * w) ** 2 + (y - ab[1] * v - ac[1] * w) ** 2 + (z - ab[2] * v - ac[2] * w) ** 2;
+}
+
+/**
+ * A thin sheet between two ribs, `a0` to `a1` and `b0` to `b1`: a fin's web, a hanging cloth. Its outer edge dips in
+ * between the ribs by `dip`. `at(x, y, z)` tells the painter where on it a point lies: { s } across it, { t } out along
+ * the ribs, { edge } how far inside its outer edge.
+ */
+export function web(tag, a0, a1, b0, b1, thick = 0.5, { dip = 0.3 } = OPTS) {
+  const sub = (p, q) => [p[0] - q[0], p[1] - q[1], p[2] - q[2]];
+  const [toA1, toB1, toB0] = [sub(a1, a0), sub(b1, a0), sub(b0, a0)];
+  const len = (Math.hypot(...toA1) + Math.hypot(...sub(b1, b0))) / 2 || 1;
+  const out = { s: 0, t: 0, edge: 0, d: 0 };
+  const find = (x, y, z) => {
+    let far = toTriangle(x, y, z, a0, toA1, toB1);
+    out.s = W[1];
+    out.t = W[0] + W[1];
+    const other = toTriangle(x, y, z, a0, toB1, toB0);
+    if (other < far) {
+      far = other;
+      out.s = W[0] + W[1];
+      out.t = W[0];
+    }
+    out.edge = (1 - dip * Math.sin(Math.PI * out.s) - out.t) * len;
+    out.d = Math.max(Math.sqrt(far) - thick, -out.edge);
+    return out;
+  };
+  return { tag, hard: true, d: (x, y, z) => find(x, y, z).d, at: find };
+}
+
+/** A horn standing at `p` along `d`, `len` long, bent back at the tip by `bend`. */
+export function horn(tag, p, d, len, r, bend = [0, 0, 0]) {
+  const l = Math.hypot(...d) || 1;
+  const at = (t) => p.map((v, i) => v + (d[i] / l) * len * t + bend[i] * t * t);
+  return path(tag, [at(-0.12), at(0.36), at(0.72), at(1)], r, 0.3, { hard: true });
+}
+/** A hanging lock of fur from `p`, `len` long, leaning (`lx`, `lz`) at its tip. */
+export function lock(p, len, r, lx = 0, lz = 0, k = 0) {
+  const s = path('lock', [p, [p[0] + lx * 0.3, p[1] - len * 0.5, p[2] + lz * 0.3], [p[0] + lx, p[1] - len, p[2] + lz]], r, 0.35, { hard: true });
+  s.k = k;
+  return s;
+}
+
 /** Both sides of a pair: `make(side)` for the left (-1) and the right (1). */
 export const both = (make) => [make(-1), make(1)].flat();
 
@@ -298,6 +375,22 @@ export function carveForm({ K, box: [x0, x1, y0, y1, z0, z1], shapes, paint, ble
     }
   }
   return { M, ox: (pivot[0] - x0) * K, oy: (pivot[1] - y0) * K, oz: (pivot[2] - z0) * K, res: K, flat: true };
+}
+
+/**
+ * Carves every joint of a creature: `spec` lists { id, parent, pivot } as src/entities/beastKit.js reads it, `make`
+ * returns the carved part that hangs from a joint, and `size` is a design unit in metres.
+ */
+export function formKind(spec, size, make = (p) => p.make()) {
+  const geos = {};
+  let tris = 0;
+  for (const p of spec) {
+    const m = make(p);
+    const g = greedyGeometry(m.M, size / m.res, m.ox, m.oy, m.oz, 1, true);
+    geos[p.id] = { ...g, window: null };
+    for (const k of ['solid', 'glow']) if (g[k]) tris += g[k].index.count / 3;
+  }
+  return { spec, geos, size, tris };
 }
 
 /**
