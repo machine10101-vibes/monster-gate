@@ -14,6 +14,8 @@ const CELL = 12;
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 /** Distance from trunk centre to where the hunter stands, at scale 1. */
 const REACH = { redwood: 2.5, baobab: 1.9, worldheart: 3.6, mangrove: 1.8 };
+/** How thick a trunk is at waist height (its radius at scale 1), so the axe reaches it. */
+const TRUNK = { redwood: 1.15, baobab: 0.72, worldheart: 1.7, mangrove: 0.5, emberwood: 0.4, palm: 0.34, birch: 0.18, maple: 0.2, acacia: 0.21 };
 
 /** The World 1 id of a world tree: its type and position, so every client names it the same way. */
 export function worldTreeId(type, x, z) {
@@ -59,6 +61,7 @@ export class WorldTrees {
       scale,
       refs,
       reach: (REACH[type] || 1.35) * Math.max(0.8, scale),
+      trunk: (TRUNK[type] || 0.27) * scale,
       standX: x,
       standZ: z,
       ready: true,
