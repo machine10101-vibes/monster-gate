@@ -1,3 +1,4 @@
+import { buildFishCrates, buildMooringLine, buildNetRack, buildPotStack, buildRopeCoil, buildRowboat } from './windwardModels.js';
 import { addWoodFire } from './woodFire.js';
 import * as THREE from 'three';
 import { TILE } from '../engine/materials.js';
@@ -67,6 +68,68 @@ function putter(group, mats) {
     group.add(g);
     return g;
   };
+}
+
+/** Where the galleon's gangplank comes ashore, a little aft of amidships: clear of her guns and of the arrival spot. */
+const GANGWAY = { x: 170.9, z: V.ship.z - 3.6 };
+
+/** Quay goods, in harbor cells: [kind, x, z, turn, radius]. Clear of the benches, the lamps, the folk and the anglers. */
+const QUAY_GOODS = [
+  ['crate0', 171.2, 178.6, 0.2, 0.6], ['crate1', 172.4, 179.4, 0.7, 0.6], ['barrel0', 170.6, 180.2, 0, 0.45], ['fish', 172, 190.2, 0.3, 0.6],
+  ['barrel1', 172.6, 215.4, 0.4, 0.45], ['crate0', 171.4, 216.2, 1.1, 0.6], ['crate1', 171.6, 217.7, 0.1, 0.6], ['coil', 169.9, 206.6, 0, 0], ['coil', 169.9, 188.4, 0, 0],
+  ['crate1', 172.2, 226, 0.5, 0.6], ['barrel0', 170.9, 226.6, 0, 0.45],
+  ['pots', 88.2, 180.4, 0.1, 0.8], ['fish', 88.6, 188, 1.2, 0.6], ['rack', 87.4, 201, 0, 1.4], ['fish', 89.2, 206.2, 0.2, 0.6], ['coil', 90.2, 203, 0, 0],
+  ['pots', 88.3, 217.4, -0.1, 0.8], ['barrel1', 88, 226.2, 0.3, 0.45], ['crate0', 89.2, 226.8, 0.9, 0.6],
+  ['crate0', 146.6, 173, 0.3, 0.6], ['crate1', 147.9, 172.4, 1, 0.6], ['crate0', 154.6, 172.6, 0.1, 0.6], ['barrel0', 155.8, 173.2, 0, 0.45], ['coil', 153.4, 174.6, 0, 0],
+];
+
+/**
+ * The harbor's stone quays: a coped edge on a weeded ashlar wall round the three sides of the basin, ladders let
+ * into it, bollards along it, the crane on the north quay, goods waiting for a hold, rowboats on the west side, and the
+ * galleon's lines and gangplank.
+ */
+function dressQuays(world, put, M, m) {
+  const y = V.quay;
+  const B = V.basin;
+  // Lengths of 8 along an edge from a to b, the last one cut to fit.
+  const edge = (a, b, at, seed) => {
+    for (let t = a, i = 0; t < b - 0.01; t += 8, i++) {
+      const len = Math.min(8, b - t);
+      at(t + len / 2, M.quayEdge(len, len === 8 && i % 3 === 1, seed + (i % 2)));
+    }
+  };
+  edge(B.z0, B.z1, (z, parts) => put(parts, B.x0, y, z, Math.PI / 2), 1);
+  edge(B.z0, B.z1, (z, parts) => put(parts, B.x1, y, z, -Math.PI / 2), 1);
+  edge(B.x0, B.x1, (x, parts) => put(parts, x, y, B.z0, 0), 3);
+  const bollard = (x, z, tied) => {
+    put(M.bollard(tied ? 1 : 0), x, y, z);
+    world.circle(V.ox + x, V.oz + z, 0.3);
+  };
+  // The anglers' stands on the west quay (casindoraFishing.js) keep the edge between the bollards.
+  for (const z of [181, 186, 194.5, 202, 209.5, 219, 225]) bollard(B.x0 - 1, z, z === 202);
+  for (const z of [180, 188, 194.5, 206.5, 214, 222]) bollard(B.x1 + 1, z, true);
+  for (let x = 100; x <= 164; x += 8) if (x !== 124 && x !== 132) bollard(x, B.z0 - 1, false);
+  put(M.crane(), 150.5, y, 174, 0);
+  world.box(V.ox + 150.5, V.oz + 173.8, 1.25, 1.4);
+  const kit = { crate0: pick(m.crate, 0), crate1: pick(m.crate, 1), barrel0: pick(m.barrel, 0), barrel1: pick(m.barrel, 1), fish: buildFishCrates(3), pots: buildPotStack(2), coil: buildRopeCoil(6), rack: buildNetRack(3) };
+  for (const [kind, x, z, turn, r] of QUAY_GOODS) {
+    put(kit[kind], x, y, z, turn);
+    if (r) world.circle(V.ox + x, V.oz + z, r);
+  }
+  const line = (a, b, sag) => put(buildMooringLine(Math.hypot(b[0] - a[0], b[2] - a[2]), b[1] - a[1], sag), a[0], a[1], a[2], Math.atan2(-(b[2] - a[2]), b[0] - a[0]));
+  // Rowboats on the west side, between the anglers.
+  for (const [z, scheme] of [[202, 'green'], [221.6, 'red']]) {
+    put(buildRowboat({ scheme, seed: 14 + Math.round(z), scale: 1.1 }), B.x0 + 1.7, WATER_Y, z, Math.PI / 2 + 0.05);
+    line([B.x0 - 0.75, y + 0.3, z === 202 ? 202 : 219], [B.x0 + 1.4, WATER_Y + 0.5, z - 2], 0.12);
+  }
+  // The galleon: her lines to the east quay's bollards, and the gangplank to her waist.
+  const X = V.ship.x, Z = V.ship.z, rail = WATER_Y + 3.45;
+  for (const [bz, along, half, h, sag] of [[180, -18.5, 4.2, 4.6, 0.3], [188, -11, 5.3, 4.4, 0.25], [206.5, 5.5, 5.7, 3.4, 0.2], [214, 12, 4.9, 3.6, 0.3], [222, 15.5, 4.1, 3.9, 0.6]]) {
+    line([B.x1 + 0.8, y + 0.35, bz], [X + half, WATER_Y + h, Z + along], sag);
+  }
+  const run = Math.round((GANGWAY.x - (X + 5.6)) * 10) / 10;
+  put(M.gangway(run, Math.round((rail - y - 0.1) * 10) / 10), GANGWAY.x, y, GANGWAY.z, Math.PI);
+  world.box(V.ox + (GANGWAY.x + B.x1) / 2, V.oz + GANGWAY.z, (GANGWAY.x - B.x1) / 2, 0.8);
 }
 
 /** The storage crate model as a group at (x, y, z). */
@@ -225,13 +288,7 @@ export function dressFalenstine(world) {
       light(x, 3.4, z);
     }
   }
-  for (let i = 0; i < 18; i++) {
-    const side = i % 2 ? 1 : -1;
-    const z = 176 + (i * 2.9) % 50;
-    const x = side > 0 ? 170 + hash3(i, 1, 2, 3) * 3 : 90 - hash3(i, 2, 3, 4) * 3;
-    if (side > 0 && Math.abs(z - V.ship.z) < 3.5) continue;
-    put(i % 3 ? pick(m.crate, i) : pick(m.barrel, i), x, V.quay, z, hash3(i, 5, 6, 7) * 6, 1);
-  }
+  dressQuays(world, put, M, m);
   // The royal galleon at the east quay, and its gangway.
   const J = m.jungle;
   const shipParts = J?.shipRoyal ? pick(J.shipRoyal, 0) : null;
@@ -240,7 +297,6 @@ export function dressFalenstine(world) {
     ship = put(shipParts, V.ship.x, WATER_Y, V.ship.z, -Math.PI / 2);
     for (const dz of [-14, -5, 5, 14]) light(V.ship.x, 6, V.ship.z + dz, 0xffd9a0);
   }
-  put(M.gangway(), 168.2, V.quay, V.ship.z, Math.PI);
   // Trees and gardens between the houses, pines on the hills outside, rocks on the beach.
   let tree = 0;
   for (let z = 36; z < 228; z += 2) {

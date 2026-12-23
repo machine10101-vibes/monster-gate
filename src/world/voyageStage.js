@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { toonMaterial } from '../engine/materials.js';
 import { hash3 } from '../engine/voxel.js';
 import { RemoteHunter } from '../entities/remote.js';
-import { buildPierPiece, fishingCutter } from './windwardModels.js';
+import { PIER_PIECE } from './jungleShips.js';
+import { buildBollard, buildHarborCrane, buildPierPiece, buildQuayEdge, fishingCutter } from './windwardModels.js';
 import { buildHarborArm, buildKeep, buildTower, buildWallPiece } from './falenstineModels.js';
 import { SWELL, cameraShot, hullMotion, planOf, sailSpeed, sailed, swellAt } from './voyageTrack.js';
 
@@ -445,11 +446,10 @@ export class VoyageStage {
       g.add(m);
       return m;
     };
-    const pier = (x, z0, z1, y = 1.3) => {
-      const b = new Boxes();
-      for (let z = z0; z < z1; z += 1) b.add(x, y, z + 0.5, 3.4, 0.24, 0.9, (Math.round(z) & 1) ? 0x8a6238 : 0x7a5630);
-      for (let z = z0 + 1; z < z1; z += 4) for (const dx of [-1.6, 1.6]) b.add(x + dx, y - 1.3, z, 0.36, 3.4, 0.36, 0x4a3320);
-      g.add(this.boxes(b));
+    // A pier of the coast's own lengths, running out to the berth: [options...], landward first, their planks at `y`.
+    const pier = (key, lengths, len, y, zEnd) => {
+      const parts = cached(key, () => lengths.map((o) => buildPierPiece({ len, waterline: -y, ...o })));
+      parts?.forEach((p, i) => g.add(this.model(p, 0, y, zEnd - len * (lengths.length - i - 0.5), -Math.PI / 2)));
     };
     const house = (b, x, y, z, w, d, h, wall, roof) => {
       b.add(x, y + h / 2, z, w, h, d, wall);
@@ -469,7 +469,8 @@ export class VoyageStage {
       };
       land({ x0: -150, x1: 130, z0: -150, z1: -14, height,
         color: (x, z, y) => (y < 1.6 ? (rnd(x | 0, 1, z | 0) < 0.12 ? 0xe2cf96 : 0xecdba6) : y < 5 ? 0x4f9a48 : y < 9 ? 0x3f8440 : 0x33703a) });
-      pier(0, -30, -6.5);
+      // The Pirate Shore's pier, in the lengths it is built of.
+      pier('piratePier', [{ bird: 1, seed: 4 }, { lamp: 1, seed: 5 }, { head: true, seed: 7 }].map((o) => ({ ...PIER_PIECE, ...o, waterline: -1.3 })), PIER_PIECE.len, 1.3, -6.5);
       // Palms on the sand and up the slope, shacks on the beach, a pirate ship at the next berth.
       const palms = [jungle.palms, jungle.palmsLean, jungle.palmsShort].filter(Boolean);
       let k = 0;
@@ -528,9 +529,20 @@ export class VoyageStage {
         if (Math.abs(x) < 6) continue;
         house(b, x, QUAY, -24 - rnd(i, 2, 3) * 5, 7 + rnd(i, 3, 4) * 3, 6, 4.2 + rnd(i, 4, 5) * 2.6, i % 3 ? 0xf0e6cc : 0xe4d6b4, i % 2 ? 0x2c5f8f : 0xa8452f);
       }
-      // Bollards and crates at the berth, and the gangway side of the quay.
-      for (let x = -40; x <= 40; x += 8) b.add(x, QUAY + 0.45, -8.6, 0.6, 0.9, 0.6, 0x3a3a40);
-      for (let i = 0; i < 9; i++) b.add(-18 + i * 4.4 + rnd(i, 7, 1), QUAY + 0.6, -13 - rnd(i, 8, 2) * 3, 1.2, 1.2, 1.2, i % 2 ? 0x9a7446 : 0x8a6238);
+      // The coped quay with its fenders and ladders, bollards, the crane, and goods waiting for a hold.
+      const edges = cached('quayEdges', () => [false, true, false].map((steps, i) => buildQuayEdge({ steps, seed: 1 + i, waterline: -QUAY, drop: QUAY + 1 })));
+      if (edges) for (let i = -10; i < 10; i++) g.add(this.model(edges[(i + 12) % 3], i * 8 + 4, QUAY, -7.5));
+      const bollard = cached('bollard', () => buildBollard(1));
+      if (bollard) for (let x = -44; x <= 44; x += 8) g.add(this.model(bollard, x, QUAY, -8.6));
+      const crane = cached('crane', () => buildHarborCrane());
+      if (crane) g.add(this.model(crane, A(-16), QUAY, -9.6));
+      const goods = [...(models.crate || []), ...(models.barrel || [])];
+      for (let i = 0; i < 9; i++) {
+        const x = -18 + i * 4.4 + rnd(i, 7, 1), z = -13 - rnd(i, 8, 2) * 3;
+        const parts = goods[i % Math.max(1, goods.length)];
+        if (parts) g.add(this.model(parts, x, QUAY, z, rnd(i, 9, 4) * 6, 1.1));
+        else b.add(x, QUAY + 0.6, z, 1.2, 1.2, 1.2, i % 2 ? 0x9a7446 : 0x8a6238);
+      }
       g.add(this.boxes(b));
       // The harbor arm and its lighthouse, passed on the way in (or out).
       if (arm) g.add(this.model(arm, A(104), 0, -34, side > 0 ? 0 : Math.PI));
@@ -548,9 +560,7 @@ export class VoyageStage {
       land({ x0: -130, x1: 130, z0: -150, z1: -12, height,
         color: (x, z, y) => (y < 1.4 ? 0x9a9a94 : y < 7 ? 0x5f9358 : y < 13 ? 0x6f7a78 : 0xe9eef2) });
       // Windward's own pier, laid in the same 6 m lengths as the village's: landward arch, two lengths, the lamp head.
-      const lengths = cached('windwardPier', () => [{ shore: true, waterline: -1.1 }, { waterline: -1.1 }, { waterline: -1.1, seed: 2 }, { head: true, waterline: -1.1 }].map((o) => buildPierPiece(o)));
-      if (lengths) lengths.forEach((parts, i) => g.add(this.model(parts, 0, 1.1, -25.5 + i * 6, -Math.PI / 2)));
-      else pier(0, -26, -4.5, 1.1);
+      pier('windwardPier', [{ shore: true }, {}, { seed: 2 }, { head: true }], 6, 1.1, -4.5);
       const b = new Boxes();
       [[-16, -30], [-5, -34], [9, -31], [21, -35], [34, -30]].forEach(([x, z], i) => house(b, x, height(x, z) ?? 1.6, z, 6, 5, 3, i % 2 ? 0xa0784a : 0x8f6a40, 0x52727a));
       g.add(this.boxes(b));

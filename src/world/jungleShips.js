@@ -962,8 +962,12 @@ export function buildShips(kit) {
     // The piers are built at full detail, not averaged down like the kit around them.
     // One plain length and one with a lamp on either side.
     pierSegment: [PIER({ seed: 3 }), PIER({ seed: 5, lamp: 1 }), PIER({ seed: 6, lamp: -1 })],
+    // A ship's berth on two lengths, on either side: [landward, seaward] for a ship on -z, then for one on +z. The seaward
+    // one carries a lamp across from the ship.
+    pierBerth: [-1, 1].flatMap((side) => [PIER({ seed: 8, berth: side, tie: [true, false] }), PIER({ seed: 9, berth: side, tie: [false, true], lamp: -side })]),
+    pierBird: [PIER({ seed: 4, bird: 1 })],
     pierEnd: [PIER({ seed: 7, head: true })],
-    pierPlatform: [buildPierStage({ size: 10, gate: PIER_PIECE.wid, drop: PIER_PIECE.drop, waterline: PIER_PIECE.waterline })],
+    pierPlatform: [buildPierStage({ size: 10, gate: PIER_PIECE.wid, drop: PIER_PIECE.drop, waterline: PIER_PIECE.waterline, gangway: -1 })],
     shack: L('shack', buildShacks),
   };
 }

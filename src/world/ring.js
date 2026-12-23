@@ -866,6 +866,11 @@ function silverrunOceanEdge() {
   return new Float32Array(W).fill(0.1);
 }
 
+// Distance in from either bank. Keep a shallow shelf before the deeper channel.
+function silverrunBed(inset) {
+  return -0.08 - 1.6 * smoothstep(0, 3.6, inset);
+}
+
 function silverrunFeature(h, x, z, spec) {
   const gx = spec.ox + x;
   const gz = spec.oz + z;
@@ -882,7 +887,7 @@ function silverrunFeature(h, x, z, spec) {
     const centre = silverrunRiverCenterX(gz);
     const width = 4.2 + 3.4 * smoothstep(500, 576, gz);
     const d = Math.abs(gx - centre);
-    if (d < width) return { h: -0.55, kind: WATER };
+    if (d < width) return { h: silverrunBed(width - d), kind: WATER };
     if (d < width + 10) return { h: lerp(0.15, Math.min(h, 2.8), (d - width) / 10), kind: AUTO };
   }
   return out;
@@ -1282,14 +1287,15 @@ function stitchSilverrunRiver(lands) {
         if (x === W - 1) worldXs.push(worldX + 1);
         if (z === 0) worldZs.push(worldZ - 1);
         if (z === W - 1) worldZs.push(worldZ + 1);
-        const inChannel = worldZs.some((sampleZ) => {
+        let inset = 0;
+        for (const sampleZ of worldZs) {
           const centre = silverrunRiverCenterX(sampleZ);
           const width = 4.2 + 3.4 * smoothstep(500, 576, sampleZ);
-          return worldXs.some((sampleX) => Math.abs(sampleX - centre) < width);
-        });
-        if (!inChannel) continue;
+          for (const sampleX of worldXs) inset = Math.max(inset, width - Math.abs(sampleX - centre));
+        }
+        if (inset <= 0) continue;
         const i = z * W + x;
-        H[i] = -0.55;
+        H[i] = silverrunBed(inset);
         zone[i] = ZONE.WATER;
         top[i] = TILE.SAND;
         pathMask[i] = 0;

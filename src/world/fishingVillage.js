@@ -85,7 +85,7 @@ function layPier(world, dock, index) {
     const opts = i === 0 ? { shore: true, seed: 3 + index }
       : i === n - 1 ? { head: true, seed: 5 + index }
         : berthed ? { berth: side, tie: [i === b0, i === b1], seed: 7 + (i % 2) }
-          : { seed: 11 + ((i + index) % 2) };
+          : { seed: 11 + ((i + index) % 2), ...(i === 2 + (index % 2) && { bird: index % 2 ? -1 : 1 }) };
     world.place(piece(opts), x, dock.y, zc, 0, 1);
     const lamps = pierLamps(opts);
     // One light for each pair of lamps.

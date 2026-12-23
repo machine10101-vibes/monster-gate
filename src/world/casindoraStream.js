@@ -1,3 +1,4 @@
+import { jettyFloor } from './casindoraJetty.js';
 import * as THREE from 'three';
 import { W, buildTerrainMeshes } from './terrain.js';
 import { casPlan, genCasTile, farGrid, codeAt, underDeck } from './casindoraTerrain.js';
@@ -79,6 +80,8 @@ export class CasindoraStream {
     this.placeT = 0;
     this.lastPlace = null;
     this.bridgeList = [];
+    /** The jetties of the tiles that are in (casindoraJetty.js): walkable planks over the water. */
+    this.jetties = [];
   }
 
   /** Continent bounds in world units. */
@@ -91,9 +94,13 @@ export class CasindoraStream {
     return x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r;
   }
 
-  /** The deck of a bridge under (x, z), or null. */
+  /** The deck of a bridge or a jetty under (x, z), or null. */
   floorAt(x, z) {
-    if (!this.awake || !this.bridgeList.length) return null;
+    if (!this.awake) return null;
+    if (this.jetties.length) {
+      const planks = jettyFloor(this.jetties, x, z);
+      if (planks != null) return planks;
+    }
     const X = x - CAS_ORIGIN.x;
     const Z = z - CAS_ORIGIN.z;
     for (const b of this.bridgeList) {
@@ -291,6 +298,7 @@ export class CasindoraStream {
         return null;
       },
     });
+    land.shoreAt = terrain.userData.shoreAt;
     group.add(terrain);
     yield;
     // 3. Water: the sea and lakes, the rivers and the falls.
@@ -359,6 +367,11 @@ export class CasindoraStream {
         tile.colliders.push(c);
       },
       add: (obj) => tile.group.add(obj),
+      deck: (jetty) => {
+        this.jetties.push(jetty);
+        (tile.jetties ||= []).push(jetty);
+        world.lightSpots?.push(...jetty.lights);
+      },
     };
   }
 
@@ -388,6 +401,11 @@ export class CasindoraStream {
     this.tiles.delete(key);
     const i = world.lands.indexOf(tile.land);
     if (i >= 0) world.lands.splice(i, 1);
+    if (tile.jetties) {
+      this.jetties = this.jetties.filter((j) => !tile.jetties.includes(j));
+      const out = new Set(tile.jetties.flatMap((j) => j.lights));
+      if (world.lightSpots) world.lightSpots = world.lightSpots.filter((l) => !out.has(l));
+    }
     // Colliders out of their buckets.
     if (tile.colliders.length) {
       const dead = new Set(tile.colliders);

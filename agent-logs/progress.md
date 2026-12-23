@@ -7171,3 +7171,9 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Test: `tests/skill-onboarding.test.js` now checks the row has no Z/V class skill (9/9).
 - Verification: `npm ci` (Vite 8.3.8), `npm run build` ok; `npm test` 2665/2665. Browser (dev server, title screen at 1440×900): "WASD Move · Click Attack · Shift Shield · Space / R-Click Evade · 1-8 Items · F Talk"; no page errors.
 - Deploy needs: Pages only.
+
+## 2026-12-23 — Waist-deep wading
+
+- Branch `gameplay/waist-deep-wading`. Client movement follows the bed, slows with immersion and stops at 0.90 units. Local and remote ripples use the water surface at the hunter. Shaped Oakhollow pond, Silverrun and Southford while retaining both fords. Check movement in short steps, keep safe banks accessible and recover old deep-water positions locally.
+- Verification in a partial checkout: production build, 155 focused tests in 18 files, two-client smoke and radial shore checks passed. See failures.md for the broader test limitation. No live device playtest. World 1 still receives client poses and enforces its existing speed checks.
+- Committed for review. No merge, deployment or persistence changes.

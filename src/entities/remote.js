@@ -9,7 +9,6 @@ import { dropRemoteFx, playRemoteSwingFx, remoteWeapon, tickRemoteFx } from '../
 import { dropRemoteGather, tickRemoteGather } from '../systems/gatherFx.js';
 import { dropBury } from '../systems/buryFx.js';
 import { dropCatch } from '../systems/catchHaul.js';
-import { WATER_Y } from '../world/terrain.js';
 import { cleanWornEnchants, wornEnchantDefs } from '../net/hunterFx.js';
 import { hunterVoice } from '../net/hunterSound.js';
 import { weaponFamily } from './weaponCombat.js';
@@ -388,8 +387,9 @@ export class RemoteHunter {
     const fall = (this.y - b.pos.y) / step;
     b.pos.set(this.x, this.y, this.z);
     b.yaw = this.yaw;
-    const h = this.game.world?.heightAt?.(this.x, this.z);
-    b.wading = Number.isFinite(h) && h < WATER_Y && !this.game.world?.isDry?.(this.x, this.z);
+    const w = this.game.world;
+    const h = (w?.footAt || w?.heightAt)?.call(w, this.x, this.z);
+    b.updateWading(Number.isFinite(h) ? h : this.y);
     // The timers Player.update runs down.
     b.stateT += dt;
     b.hurtT = Math.max(0, (b.hurtT || 0) - dt);

@@ -7,6 +7,7 @@ import { spawnRealmFolk } from '../entities/ambient.js';
 import { dressTown } from './casindoraTowns.js';
 import { casindoraTownModels } from './casindoraTownModels.js';
 import { CAS_FISH_SPOTS } from '../data/casindoraFishing.js';
+import { dressCoveLandings, jettySite, layJetty } from './casindoraJetty.js';
 
 /**
  * Dressing for one streamed Casindora tile: the plants and rocks of its biomes, then whatever of the plan stands on
@@ -117,6 +118,9 @@ export function* dressCasTile(world, tile, data, ctx, plan) {
     dressPad(p, { lx, lz, hw, hd, C, M, put, solid, claim, yAt, data, idx, inTile, after, world, WX, WZ, ctx });
     yield;
   }
+
+  // Landings down on the shore, away from their village.
+  dressCoveLandings({ put, claim, yAt, data, idx, inTile, WX, WZ, ctx }, X0, Z0);
 
   // The fishing banks (src/data/casindoraFishing.js): nothing grows or stands where a hunter fishes.
   for (const f of CAS_FISH_SPOTS) {
@@ -508,20 +512,8 @@ function dressPad(p, o) {
     case 'gullhaven': {
       // A landing: a dock out over the water from the shore side of the pad, nets and barrels, a few tents.
       camp(0, 3);
-      let best = null;
-      for (let k = 0; k < 16 && !best; k++) {
-        const a = (k / 16) * Math.PI * 2;
-        for (let d = Math.min(hw, hd); d < Math.max(hw, hd) + 30; d += 2) {
-          const x = lx + Math.cos(a) * d;
-          const z = lz + Math.sin(a) * d;
-          if (!o.inTile(x, z)) break;
-          if (data.kind[idx(x, z)] === 2 || data.kind[idx(x, z)] === 1) {
-            best = { x: x - Math.cos(a) * 4, z: z - Math.sin(a) * 4, a, w: data.water[idx(x, z)] };
-            break;
-          }
-        }
-      }
-      if (best) put(C.dock, best.x, best.z, Math.atan2(Math.cos(best.a), Math.sin(best.a)), 1, { y: best.w + 0.45 });
+      const site = jettySite(o, lx, lz, { from: Math.min(hw, hd), to: Math.max(hw, hd) + 45 });
+      if (site) layJetty(o, p.id, site, { boat: 1, scheme: 'plain', seed: 2 });
       // A fishing hamlet rather than a camp site: two huts, a drying rack, a boat drawn up, a lamp at the lane.
       cottage(pick(TM.fishHuts, 0), lx - hw + 4.5, lz - hd + 4, 0, 2.8, 2.4);
       cottage(pick(TM.fishHuts, 1), lx + hw - 4.5, lz - hd + 4.5, 0, 2.8, 2.4);

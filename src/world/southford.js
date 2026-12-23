@@ -172,7 +172,12 @@ function valley(x, z) {
 
   if (x >= bw && x <= be) {
     const h = riverHeight(z);
-    if (h < 0.35) return { h, kind: 'water' };
+    if (h < 0.35) {
+      // Both crossing lanes keep their original ford height.
+      const inset = Math.min(x - bw, be - x);
+      const shelf = ford ? 0 : smoothstep(0.4, 3.4, inset);
+      return { h: h - 1.25 * shelf, kind: 'water' };
+    }
     // Only the lane's own line over the lower ford is shingle road; the rest of that bar is bare shingle.
     return { h, kind: lineDist(x, z, WEST_LANE) <= TRAIL_HALF + 1 ? 'ford' : 'shingle' };
   }
