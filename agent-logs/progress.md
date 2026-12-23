@@ -6785,3 +6785,13 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - World 1 stays on `bc6cbeaf7d79`: nothing under `server/`, `src/data` or `supabase/` changed. The server reads `attackCombos.js` through `combatMath.js`, so its attack timings, damage, reach and lunges were compared for every weapon and combo step (1077 rows) against the live build: identical. No Render deploy, database or edge function change was needed.
 - What players see: planted feet hold and step one at a time, blows run from the hips to the wrist, eyes stay on the target, heavy finishers land on the ground in front, no whirls or giant leaps on ordinary cuts.
 - Not checked: fights on the live site by eye, phones, most skill casts by eye.
+
+## 2026-12-23 — Fishing: the catch is lifted, held up and put in a bag at the side
+- Request: smoother fishing, and when a fish is caught the hunter pulls it up, raises it in the hand and places it in the bag at their side.
+- New `src/systems/catchHaul.js`: a 2.8 s landing. The fish swings out of the water on a tight line (or up in the net or pot), dripping; the free hand takes it, holds it up while the hunter looks at it, then lowers it into a woven creel on a strap at the hip, whose lid opens and shuts. All 17 catches have their own hold. With a full bag it is let drop instead.
+- Same on every screen: the stroke is `catch` and the fish id is `fi` in the act (`src/net/hunterAct.js`); fish, bag and line are drawn from the figure itself. The landing page's angler does it too.
+- Smoother: the haul holds with the fish pulling until World 1 answers, instead of recasting and being pulled back; the landing runs inside the spot's own rest, so fishing is no slower.
+- Fixed: online, a fast answer left the bite marked as used, so every other bite never asked for a fish. The lines of the large and ocean reels were not drawn on other screens.
+- Checks after moving onto main at `7b1316c4`: `npm run build` ok; `npm test` 2557 pass, 0 fail; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0. Two hunters on a local World 1 (`agent-logs/fishing-catch/two-hunters.mjs`), rod: every fish granted was landed on both screens; walking off, evade and attack fine. The same for the net, before moving onto that main. Pictures in `agent-logs/fishing-catch/`.
+- Not checked: phones, live site, fishing from the charter boat or ice holes by eye, village visits by hand, `test:persistence` (nothing saved changed).
+- To release: the site and a World 1 deploy together (`cleanAct` is shared; an old World 1 drops the new stroke, so others would not see the landing). No database change. Not merged or published.

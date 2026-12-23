@@ -28,6 +28,7 @@ import { LEGEND_SWORDS } from '../data/legendSwords.js';
 import { BURY_AT, buryStage, tickBury } from '../systems/buryFx.js';
 import { STRIKE_AT, tickStation } from '../systems/stationFx.js';
 import { minePose } from './minePose.js';
+import { catchPose, landsByHand, reachCatch, tickCatch } from '../systems/catchHaul.js';
 import { animateHorse, buildHorseModel, disposeHorseModel, hoofFalls, layReins } from '../world/horseModels.js';
 import { MOUNTS, isMountKind } from '../data/mounts.js';
 import { ROGUE_TIMERS, SMOKE_REVEAL, STEALTH_PACE, isHidden } from '../systems/rogue.js';
@@ -1174,7 +1175,7 @@ export class Player {
     if (this.model.shieldG) this.model.shieldG.visible = shieldOnArm;
     if (this.model.shieldBack) this.model.shieldBack.visible = !shieldOnArm;
     if (this.model.offhand) this.model.offhand.visible = dualHeld && !this.shielding;
-    if (this.model.bookG) this.model.bookG.visible = !dualHeld && !twoHandHeld && !this.shielding;
+    if (this.model.bookG) this.model.bookG.visible = !dualHeld && !twoHandHeld && !this.shielding && !landsByHand(this);
   }
 
   /** Frost rising off a chilled hunter. */
@@ -1263,6 +1264,8 @@ export class Player {
     if (this._workHeld) aimWork(this);
     if (this.game.started) this._modelReady = true;
     this.syncObj();
+    // The fishing bag at the side and the fish in the hand follow the body where it now stands.
+    tickCatch(this, dt);
     this.updateTrail(dt);
 
     if (this.hurtT > 0) {
@@ -1792,6 +1795,7 @@ export class Player {
     // The string is only in the fingers once they have reached it.
     this.updateBowRig(shot || (ranged ? k : null), bowStep, drawW * (1 - smooth01(short / 0.1)), dt);
     if (this.stow) reachCarried(m, this.stow.grip, this.stow.w);
+    reachCatch(this);
   }
 
   /**
@@ -2100,6 +2104,7 @@ export class Player {
     let rate = 22;
     // The mining stroke's elbow and pick angle (minePose.js), applied with the joints below.
     let mineKeys = null;
+    let rodYaw = 0;
 
     const idle = 1 - Math.min(1, mv * 2);
     // A carried scythe or staff leaves the other arm free until the swing (or, for a staff, the spell).
@@ -2542,14 +2547,33 @@ export class Player {
           headYaw = Math.sin(t * 0.7) * 0.12;
         } else if (a.name === 'bite') {
           const y1 = ease(clamp(u / 0.3, 0, 1));
-          const y2 = ease(clamp((u - 0.35) / 0.65, 0, 1));
-          armR = lerp(lerp(-1.05, -2.3, y1), -1.1, y2);
-          armL = lerp(-0.62, -1.5, y1) * (1 - y2) + -0.6 * y2;
-          lean = lerp(lerp(0.07, -0.34, y1), 0.07, y2);
-          torsoYaw = -0.12;
-          legL = 0.4 * (1 - y2) + 0.28 * y2;
-          legR = -0.4 * (1 - y2) - 0.28 * y2;
-          headPitch = lerp(0.14, -0.2, y1) * (1 - y2) + 0.14 * y2;
+          // The strike throws the rod back, then the hunter leans against the fish and it pulls (`dip`) until it gives.
+          const y2 = ease(clamp((u - 0.35) / 0.4, 0, 1));
+          const pull = a.dip || 0;
+          armR = lerp(lerp(-1.05, -2.3, y1), -1.72 + pull * 0.2, y2);
+          armL = lerp(lerp(-0.62, -1.5, y1), -1.2 + pull * 0.14, y2);
+          armLz = 0.16 * y1;
+          lean = lerp(lerp(0.07, -0.34, y1), -0.2 + pull * 0.07, y2);
+          torsoYaw = -0.12 + pull * 0.05 * y2;
+          legL = lerp(0.28, 0.42, y1);
+          legR = -lerp(0.28, 0.42, y1);
+          crouch = 0.05 * y1;
+          headPitch = lerp(lerp(0.14, -0.2, y1), 0.12, y2);
+        } else if (a.name === 'catch') {
+          const k = catchPose(u, a.dip > 0.5);
+          rate = 16;
+          armR = k.armR;
+          armRz = k.armRz;
+          armL = -0.62;
+          armLz = 0.12;
+          lean = k.lean;
+          torsoYaw = k.torsoYaw;
+          legL = k.legL;
+          legR = k.legR;
+          crouch = k.crouch;
+          headPitch = k.headPitch;
+          headYaw = k.headYaw;
+          rodYaw = k.rodYaw;
         } else if (a.name === 'net') {
           const rise = ease(clamp(u / 0.22, 0, 1));
           const dip = ease(clamp((u - 0.22) / 0.26, 0, 1));
@@ -2950,6 +2974,7 @@ export class Player {
       this.levelW = level;
     }
     if (mineKeys) weaponPitch = mineKeys.wp;
+    if (rodYaw) weaponYaw = rodYaw;
     this.levelPitch = weaponPitch;
     m.heldSlot.rotation.x = aimed ? -(m.armR.rotation.x + m.elbowR.rotation.x) : jointPose('weaponPitch', weaponPitch, rate * 0.72, 0.8);
     m.heldSlot.rotation.y = jointPose('weaponYaw', weaponYaw, rate * 0.68, 0.8);
