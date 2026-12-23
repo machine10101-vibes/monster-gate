@@ -6226,7 +6226,7 @@ class Game {
       this.hud.toast('You cannot bury bones right now.', 1200);
       return 0;
     }
-    if (this.world?.isWater?.(p.pos.x, p.pos.z) || p.wading) {
+    if (this.world?.isWater?.(p.pos.x, p.pos.z) || p.inOpenWater) {
       this.hud.toast('You need dry ground to bury bones.', 1400);
       return 0;
     }

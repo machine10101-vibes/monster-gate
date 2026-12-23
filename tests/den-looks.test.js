@@ -215,3 +215,29 @@ test('what the dens leave out of the drawing is always off the picture or past t
     assert.deepEqual(look(den.spawn.x, den.spawn.z, 11, 14, 0).drawn, first, 'the same view draws the same copies again');
   }
 });
+
+test('the sea and barrow dens keep the colour painted on every cell: the marble of the drowned church stays chequered', () => {
+  // The game marks its terrain material, and marked ground is blended from cell to cell (src/engine/ground.js).
+  const mat = new THREE.MeshBasicMaterial();
+  mat.userData.ground = true;
+  for (const build of [buildTideDen, buildMorrowDen, buildBellwardenDen]) {
+    const world = { group: new THREE.Group(), mats: { terrain: mat, glow: new THREE.MeshBasicMaterial(), window: new THREE.MeshBasicMaterial(), solid: new THREE.MeshBasicMaterial() }, models: {}, circle() {} };
+    const den = build(world, buildCasDen);
+    den.prepare();
+    const shade = new Map();
+    den.group.traverse((o) => {
+      assert.notEqual(o.material?.name, 'ground', `${den.name} is drawn by the shader that blends its cells`);
+      if (o.material !== mat) return;
+      const { position: p, normal: n, color: c } = o.geometry.attributes;
+      for (let i = 0; i < p.count; i += 4) if (n.getY(i) > 0.9) shade.set(`${Math.floor((p.getX(i) + p.getX(i + 2)) / 2)},${Math.floor((p.getZ(i) + p.getZ(i + 2)) / 2)}`, c.getY(i));
+    });
+    assert.ok(new Set(shade.values()).size > 500, `${den.name}: its floor and rock have their own colours`);
+    if (build !== buildBellwardenDen) continue;
+    // Slabs two paces across, left of the aisle and clear of the walls.
+    const [x0, z0] = [Math.round(den.nest.x) - 12, Math.round(den.nest.z)];
+    for (let i = 0; i < 4; i++) {
+      const [a, b] = [shade.get(`${x0 + i * 2},${z0}`), shade.get(`${x0 + i * 2 + 2},${z0}`)];
+      assert.ok(Math.max(a, b) > Math.min(a, b) * 2, `slab ${i}: ${a} beside ${b}`);
+    }
+  }
+});

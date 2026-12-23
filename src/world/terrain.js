@@ -15,6 +15,8 @@ export const GATE = { x: 72, z: 33 };
 export const WATER_Y = 0.35;
 /** Water mesh Y. Shore sand lerps to ~0.3, so the pool sits just under the beach instead of a raised slab. */
 export const WATER_SURFACE = 0.28;
+// Hunter hips are 29 voxels (0.87 units) above the soles. Stop at the belt.
+export const MAX_WADE_DEPTH = 0.90;
 export const PLAY_RADIUS = 52;
 export const FARM = { x0: 90, z0: 84, x1: 108, z1: 99 };
 export const MINE = { x: 98, z: 66, pitR: 5.5, rimR: 10.5, blend: 5.5, rimH: 3, floorH: 1, rampX0: 88, rampHW: 1.5 };
@@ -139,7 +141,9 @@ export function generateWorld() {
       const lakeD = (Math.hypot((x + 0.5 - LAKE.x) / LAKE.rx, (z + 0.5 - LAKE.z) / LAKE.rz) - 1) * ((LAKE.rx + LAKE.rz) / 2);
       const waterD = Math.min(rd - 2.0, pd - POND.r, lakeD);
       const carve = 1 - smoothstep(-0.5, 3.2, waterD);
-      h = lerp(h, -0.5 - (lakeD < 0 ? clamp(-lakeD / 4, 0, 1) : 0), carve);
+      // Leave the brook fordable. The pond and lake shelve down past waist depth.
+      const basin = Math.min(lakeD, pd - POND.r);
+      h = lerp(h, -0.5 - clamp(-basin / 4, 0, 1), carve);
 
       const mdx = x + 0.5 - MINE.x;
       const mdz = z + 0.5 - MINE.z;
@@ -460,8 +464,9 @@ export function buildTerrainMeshes(data, material, opt = {}) {
     return outside == null ? -3 : outside;
   };
   // Ground drawn by the ground shader (src/engine/ground.js) carries what each face is; the land's plan goes to
-  // the shader as textures, so the tops need no colour of their own.
-  const ground = !!material.userData?.ground;
+  // the shader as textures, so the tops need no colour of their own. A land with `ownStone` paints every cell itself,
+  // joints and moss and lamplight and all: the shader would blend its slabs into each other, so it is drawn cell by cell.
+  const ground = !!material.userData?.ground && !opt.ownStone;
   // The bed under shallow water. The water over it is clear enough to see it (world.js), so it is drawn as far out
   // as it shows: down to BED_SHOWS under the surface, and a couple of cells from any bank however deep it is.
   const levelOf = opt.waterAt || ((x, z) => (data.water && data.water[z * width + x] > -90 ? data.water[z * width + x] : WATER_SURFACE));
@@ -545,6 +550,93 @@ export function buildTerrainMeshes(data, material, opt = {}) {
     for (const [cx, cz] of [[vx - 1, vz - 1], [vx - 1, vz], [vx, vz - 1], [vx, vz]]) if (isSunk(cx, cz)) y = Math.max(y, H[cz * width + cx]);
     return y;
   };
+
+  const skirtOk = (nt) => nt >= 0 && nt !== TILE.LAVA;
+  const tileAt = (tx, tz) => {
+    if (tx < 0 || tz < 0 || tx >= width || tz >= depth) return -1;
+    return top[tz * width + tx];
+  };
+  const inTile = (cx, cz) => cx >= 0 && cz >= 0 && cx < width && cz < depth;
+  // The welded height of cell (wx, wz)'s top at grid vertex (vx, vz).
+  const weldOf = (wx, wz, vx, vz) => {
+    const wh = hAt(wx, wz);
+    let y = wh;
+    if (!skirtOk(tileAt(wx, wz))) return y;
+    const beach = ground ? beachAt(vx, vz) : null;
+    if (beach != null) return Math.min(wh, beach);
+    for (const [cx, cz] of [[vx - 1, vz - 1], [vx - 1, vz], [vx, vz - 1], [vx, vz]]) {
+      if (cx === wx && cz === wz) continue;
+      // Never weld across a tile border. Neighbour tiles have their
+      // own mesh, so a shared T-junction showed fog 0xbfe0f4 as a
+      // pale-blue triangle at 1920x1200 / Social (Brookside BL).
+      if (!inTile(cx, cz)) continue;
+      const nh = hAt(cx, cz);
+      const drop = wh - nh;
+      // Cap at 1 wu even on water. Welding a 2–4 wu brook/lagoon drop
+      // into a ramp leaves paper-thin sky spikes at grazing angles
+      // (pass 40, x 60-90 y 690-750). Skirts close those walls.
+      if (drop <= 0 || drop > 1.001) continue;
+      // Never weld into the pool — a 0.4–1 wu shore/island drop
+      // became a sky-coloured sliver at the waterline. Leave mines
+      // welding; those 1 wu ramps are the oak tent terrace. Where the bed is drawn a strand runs right down.
+      if (nh < (ground ? WATER_SURFACE - 0.02 : WATER_Y + 0.02)) continue;
+      if (!skirtOk(tileAt(cx, cz))) continue;
+      y = Math.min(y, nh);
+    }
+    return y;
+  };
+  // Where the top of an in-tile neighbour cell really sits at a vertex (rolled, welded or flat).
+  const topAt = (wx, wz, vx, vz) => (ground && isSunk(wx, wz) ? bedAt(vx, vz) : smooth && !cliffCell(wx, wz) ? cornerH(vx, vz) : weldOf(wx, wz, vx, vz));
+  /** The four drawn corners of cell (cx, cz), if it is a bed or a beach that slopes into one. Null for any other ground. */
+  const shoreTops = (cx, cz) => {
+    if (!inTile(cx, cz)) return null;
+    const i = cz * width + cx;
+    const at = [[cx, cz], [cx, cz + 1], [cx + 1, cz + 1], [cx + 1, cz]];
+    if (!sunk[i]) {
+      if (data.dry?.[i] || cliffCell(cx, cz)) return null;
+      const meets = smooth
+        ? ([vx, vz]) => isSunk(vx - 1, vz - 1) || isSunk(vx - 1, vz) || isSunk(vx, vz - 1) || isSunk(vx, vz)
+        : ([vx, vz]) => beachAt(vx, vz) != null;
+      if (!at.some(meets)) return null;
+    }
+    return at.map(([vx, vz]) => topAt(cx, cz, vx, vz));
+  };
+  const back = [0, 0];
+  /**
+   * How high the drawn ground lies at a point of the shore, in the plan's own cells: the bed under the water and the
+   * beach running down to it, with their corners shifted as the mesh has them, and never deeper than a hunter wades.
+   * Null away from the shore, and against a real bank, where the plan's own height holds.
+   */
+  const shoreAt = (px, pz) => {
+    const cx = Math.floor(px);
+    const cz = Math.floor(pz);
+    const own = shoreTops(cx, cz);
+    if (!own) return null;
+    // The point of the plan that is drawn here.
+    let qx = px;
+    let qz = pz;
+    if (shift) {
+      for (let k = 0; k < 4; k++) {
+        shiftAt(shift, width, depth, qx, qz, back);
+        qx = px - back[0];
+        qz = pz - back[1];
+      }
+    }
+    let x = Math.floor(qx);
+    let z = Math.floor(qz);
+    let y = x === cx && z === cz ? own : shoreTops(x, z);
+    if (!y) {
+      y = own;
+      x = cx;
+      z = cz;
+    }
+    const fx = clamp(qx - x, 0, 1);
+    const fz = clamp(qz - z, 0, 1);
+    const h = fz > fx ? y[0] + (y[1] - y[0]) * fz + (y[2] - y[1]) * fx : y[0] + (y[3] - y[0]) * fx + (y[2] - y[3]) * fz;
+    // Where a bank is drawn back from a steep drop, the plan's edge lies out over the deep.
+    return isSunk(x, z) ? Math.max(h, levelOf(x, z) - MAX_WADE_DEPTH) : h;
+  };
+  if (ground) group.userData.shoreAt = shoreAt;
 
   const uvCache = {};
   const uvOf = (t) => (uvCache[t] ??= tileUV(t));
@@ -632,43 +724,7 @@ export function buildTerrainMeshes(data, material, opt = {}) {
           let y01 = roll ? cornerH(x, z + 1) : h;
           let y11 = roll ? cornerH(x + 1, z + 1) : h;
           let y10 = roll ? cornerH(x + 1, z) : h;
-          const skirtOk = (nt) => nt >= 0 && nt !== TILE.LAVA;
-          const tileAt = (tx, tz) => {
-            if (tx < 0 || tz < 0 || tx >= width || tz >= depth) return -1;
-            return top[tz * width + tx];
-          };
-          const inTile = (cx, cz) => cx >= 0 && cz >= 0 && cx < width && cz < depth;
-          // The welded height of cell (wx, wz)'s top at grid vertex (vx, vz).
-          const weldOf = (wx, wz, vx, vz) => {
-            const wh = hAt(wx, wz);
-            let y = wh;
-            if (!skirtOk(tileAt(wx, wz))) return y;
-            const beach = ground ? beachAt(vx, vz) : null;
-            if (beach != null) return Math.min(wh, beach);
-            for (const [cx, cz] of [[vx - 1, vz - 1], [vx - 1, vz], [vx, vz - 1], [vx, vz]]) {
-              if (cx === wx && cz === wz) continue;
-              // Never weld across a tile border. Neighbour tiles have their
-              // own mesh, so a shared T-junction showed fog 0xbfe0f4 as a
-              // pale-blue triangle at 1920x1200 / Social (Brookside BL).
-              if (!inTile(cx, cz)) continue;
-              const nh = hAt(cx, cz);
-              const drop = wh - nh;
-              // Cap at 1 wu even on water. Welding a 2–4 wu brook/lagoon drop
-              // into a ramp leaves paper-thin sky spikes at grazing angles
-              // (pass 40, x 60-90 y 690-750). Skirts close those walls.
-              if (drop <= 0 || drop > 1.001) continue;
-              // Never weld into the pool — a 0.4–1 wu shore/island drop
-              // became a sky-coloured sliver at the waterline. Leave mines
-              // welding; those 1 wu ramps are the oak tent terrace. Where the bed is drawn a strand runs right down.
-              if (nh < (ground ? WATER_SURFACE - 0.02 : WATER_Y + 0.02)) continue;
-              if (!skirtOk(tileAt(cx, cz))) continue;
-              y = Math.min(y, nh);
-            }
-            return y;
-          };
           const weldCorner = (vx, vz) => weldOf(x, z, vx, vz);
-          // Where the top of an in-tile neighbour cell really sits at a vertex (rolled, welded or flat).
-          const topAt = (wx, wz, vx, vz) => (ground && isSunk(wx, wz) ? bedAt(vx, vz) : smooth && !cliffCell(wx, wz) ? cornerH(vx, vz) : weldOf(wx, wz, vx, vz));
           if (!roll) {
             y00 = weldCorner(x, z);
             y01 = weldCorner(x, z + 1);

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
+import { World } from '../src/world/world.js';
+import { Player } from '../src/entities/player.js';
 import { TILE } from '../src/engine/materials.js';
 import { W, WATER_Y, WATER_SURFACE, generateTile } from '../src/world/terrain.js';
 import { generateSouthford, openSouthPass } from '../src/world/southford.js';
@@ -144,12 +146,20 @@ test('a hunter walks from the Vinecrest road down the stair to the gate, through
   assert.equal(seen[cell(l, S.topX + 2, S.z)], 1, 'by way of the head of the stair');
   // The sea bed beside the floor is not ground: nobody steps off the floor into the wall of water.
   assert.equal(seen[cell(l, S.well.x, S.z - S.well.r - 1.5)], 0);
-  // The world holds a hunter to this: sea is refused unless the land marks it dry, and nobody passes the gate's back.
-  const w = src('../src/world/world.js');
-  assert.match(w, /if \(h <= 0\.45\) return land\.data\.dry \? this\.isDry\(x, z\) : false;/);
-  assert.match(w, /return this\.heightAt\(x, z\) < WATER_Y && !this\.isDry\(x, z\);/, 'and dry ground under the water line is not water');
-  assert.match(src('../src/entities/player.js'), /this\.wading = h < WATER_Y && !w\.isDry\?\.\(this\.pos\.x, this\.pos\.z\);/, 'a hunter on the stair does not wade');
-  assert.match(src('../src/entities/remote.js'), /!this\.game\.world\?\.isDry\?\.\(this\.x, this\.z\)/, 'and neither does anyone they watch walk down it');
+  // Exercise the same depth sample for the player and remote figures.
+  const world = new World();
+  world.lands = [l];
+  const { x, z } = V.outer.landing;
+  const y = world.heightAt(x, z);
+  assert.ok(world.canStep(x, z, y));
+  assert.equal(world.isWater(x, z), false);
+  const body = { game: { world }, pos: { x, y, z } };
+  Player.prototype.updateWading.call(body, y);
+  assert.equal(body.wading, false);
+  assert.match(src('../src/entities/remote.js'), /b\.updateWading\(/);
+  const moatZ = S.z - S.well.r - 1.5;
+  assert.equal(world.isWater(S.well.x, moatZ), true);
+  assert.equal(world.playable(S.well.x, moatZ), false);
   assert.match(src('../src/world/sunlessCourt.js'), /Nobody walks through the gate's opening and out of its back\.\n\s+for \(let d = -4\.6; d <= 4\.61; d \+= 1\.15\) world\.circle\(/);
 });
 

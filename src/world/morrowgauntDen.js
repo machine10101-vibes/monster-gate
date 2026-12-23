@@ -406,7 +406,7 @@ function buildLand(world, { open, vault, cave, H, litAt }) {
       paintStone(land, i, turf ? TILE.MOSS_STONE : bed % 2 ? TILE.STONE : TILE.DARK_STONE, (turf ? mix3(base, EARTH.turf, 0.4) : base).map((c) => c * (0.86 + n * 0.12)), shed, 1.1);
     }
   }
-  return buildTerrainMeshes(land, world.mats.terrain, { width: W, depth: D, ox: OX, oz: OZ, ...DEN_LAND });
+  return buildTerrainMeshes(land, world.mats.terrain, { width: W, depth: D, ox: OX, oz: OZ, ...DEN_LAND, ownStone: true });
 }
 
 /**
