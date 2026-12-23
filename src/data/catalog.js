@@ -7,6 +7,7 @@ import { isFletchedBow } from './bowyer.js';
 import { WEAVER, WOVEN_GEAR, WOVEN_SETS } from './weaving.js';
 import { LEGEND_SWORDS, LEGEND_GROUP } from './legendSwords.js';
 import { COURT_DELVE_WEAPONS, COURT_DELVE_SETS } from './courtDelveGear.js';
+import { PIT_SPHINX_WEAPONS } from './pitSphinxGear.js';
 import { RELIC_DROPS, RELIC_GEAR } from './instanceRelics.js';
 export { GEAR_DROPS };
 // Discovery views also show room-specific trophies. Only the base list rolls unconditionally.
@@ -154,10 +155,16 @@ export const MATERIALS = {
   cinderstone: { name: 'Cinderstone', desc: 'A lump of black crust broken off a cinder thrall, light as pumice and still warm. Deep in its cracks something glows when it is breathed on.' },
   livingember: { name: 'Living Ember', desc: 'A coal that does not go out, in a cage of its own cooled rock. It brightens when it is carried toward the caldera and dims when it is carried away.' },
   magmaheart: { name: 'Magma Heart', desc: 'A knot of molten rock the size of two fists that never cools, turning slowly inside a shell of black glass. It beats, very slowly, like something asleep.' },
+  hellhide: { name: 'Hellhide', desc: 'A square of demon\'s hide, blood red and as thick as boot sole, with old brands in it. It does not burn, and it does not quite lie still.' },
+  ravagerclaw: { name: 'Ravager\'s Claw', desc: 'A black hooked claw as long as a hand, off one of the Hellmaw\'s Ravagers. It is warm at the root and leaves a scorched line on anything it is dragged along.' },
+  tyranthorn: { name: 'Pit Tyrant\'s Horn', desc: 'A length of ridged black horn as thick as a wrist, with a thread of hellfire burning up the core of it. Put an ear to the broken end and there is shouting, a long way down.' },
+  gravelinen: { name: 'Grave Linen', desc: 'A roll of tomb bandage, brown with resin and written on in small neat letters from one end to the other. It smells of cedar and will not rot.' },
+  jackalfang: { name: 'Jackal\'s Fang', desc: 'A tomb jackal\'s eye tooth, capped in gold where it met the jaw. The dead guard were buried with better teeth than they lived with.' },
+  sunplume: { name: 'Sphinx Plume', desc: 'A flight feather from the wing of the Great Sphinx, gold to the tip and barred in lapis, as long as an arm. It weighs almost nothing and it is always a little warm, like a stone in the sun.' },
   wolffang: { name: 'Timberfang Fang', desc: 'A long cream fang, yellowed at the root. Packs leave these in the bark of trees they have marked.' },
 };
 
-export const MATERIAL_ORDER = ['budgescale', 'budgefang', 'budgeclaw', 'budgehorn', 'budgehide', 'budgemembrane', 'giantbudgehorn', 'duskscale', 'duskclaw', 'scythehorn', 'gloommembrane', 'duskhide', 'gloomcore', 'cinderscale', 'lavavein', 'ashmembrane', 'obsidianclaw', 'spirehorn', 'hearthcore', 'cinderhide', 'tidescale', 'abyssalhide', 'finmembrane', 'coralclaw', 'crownspike', 'abyssalpearl', 'rimefur', 'yetihide', 'glacierclaw', 'yetifang', 'frostshard', 'frostheart', 'tigerskin', 'tigerclaw', 'raptorskin', 'raptorclaw', 'scimitar', 'pirategold', 'piratebone', 'sandspine', 'wormplate', 'scorpchitin', 'scorpsting', 'rexhide', 'rexfang', 'rexclaw', 'rexbone', 'sobekhide', 'sobekfang', 'sobekspine', 'sobeksail', 'sobekclaw', 'sicklequill', 'sickleclaw', 'crochide', 'croctooth', 'crocscute', 'crocamber', 'wolfpelt', 'wolffang', 'bearpelt', 'bearclaw', 'demonclaw', 'demonfang', 'greaterhorn', 'hellshackle', 'ironhideplate', 'colossusfur', 'varkarntusk', 'rubyfacet', 'veincrystal', 'beetleshell', 'beetletusk', 'morrowantler', 'gravebone', 'peathide', 'barrowbronze', 'shroudcloth', 'gravelight', 'houndfang', 'gloamchain', 'coralplate', 'belfrystone', 'bellclaw', 'bellbronze', 'tidelight', 'scuttlershell', 'brinegland', 'briarbark', 'blackthorn', 'queenwing', 'crimsonbloom', 'heartsap', 'thornlingcane', 'thornlingseed', 'tempesthide', 'stormplume', 'skyrtalon', 'stormquill', 'stormeye', 'fledgedown', 'staticpin', 'quaghide', 'quagfang', 'quagreed', 'quaglantern', 'quagwisp', 'boglingclay', 'boglinglure', 'grimwicker', 'grimiron', 'grimrag', 'grimplume', 'grimember', 'grimsheaf', 'grimsack', 'holydust', 'demonash', 'moonsilver', 'shadowsilk', 'eclipseshard', 'blackiron', 'slagglass', 'heartcoal', 'gianthide', 'giantknuckle', 'urgothtusk', 'cinderstone', 'livingember', 'magmaheart'];
+export const MATERIAL_ORDER = ['budgescale', 'budgefang', 'budgeclaw', 'budgehorn', 'budgehide', 'budgemembrane', 'giantbudgehorn', 'duskscale', 'duskclaw', 'scythehorn', 'gloommembrane', 'duskhide', 'gloomcore', 'cinderscale', 'lavavein', 'ashmembrane', 'obsidianclaw', 'spirehorn', 'hearthcore', 'cinderhide', 'tidescale', 'abyssalhide', 'finmembrane', 'coralclaw', 'crownspike', 'abyssalpearl', 'rimefur', 'yetihide', 'glacierclaw', 'yetifang', 'frostshard', 'frostheart', 'tigerskin', 'tigerclaw', 'raptorskin', 'raptorclaw', 'scimitar', 'pirategold', 'piratebone', 'sandspine', 'wormplate', 'scorpchitin', 'scorpsting', 'rexhide', 'rexfang', 'rexclaw', 'rexbone', 'sobekhide', 'sobekfang', 'sobekspine', 'sobeksail', 'sobekclaw', 'sicklequill', 'sickleclaw', 'crochide', 'croctooth', 'crocscute', 'crocamber', 'wolfpelt', 'wolffang', 'bearpelt', 'bearclaw', 'demonclaw', 'demonfang', 'greaterhorn', 'hellshackle', 'ironhideplate', 'colossusfur', 'varkarntusk', 'rubyfacet', 'veincrystal', 'beetleshell', 'beetletusk', 'morrowantler', 'gravebone', 'peathide', 'barrowbronze', 'shroudcloth', 'gravelight', 'houndfang', 'gloamchain', 'coralplate', 'belfrystone', 'bellclaw', 'bellbronze', 'tidelight', 'scuttlershell', 'brinegland', 'briarbark', 'blackthorn', 'queenwing', 'crimsonbloom', 'heartsap', 'thornlingcane', 'thornlingseed', 'tempesthide', 'stormplume', 'skyrtalon', 'stormquill', 'stormeye', 'fledgedown', 'staticpin', 'quaghide', 'quagfang', 'quagreed', 'quaglantern', 'quagwisp', 'boglingclay', 'boglinglure', 'grimwicker', 'grimiron', 'grimrag', 'grimplume', 'grimember', 'grimsheaf', 'grimsack', 'holydust', 'demonash', 'moonsilver', 'shadowsilk', 'eclipseshard', 'blackiron', 'slagglass', 'heartcoal', 'gianthide', 'giantknuckle', 'urgothtusk', 'cinderstone', 'livingember', 'magmaheart', 'gravelinen', 'jackalfang', 'sunplume', 'hellhide', 'ravagerclaw', 'tyranthorn'];
 
 /** chance is 0..1 per kill, qty is [min, max]. */
 export const DROPS = {
@@ -558,6 +565,46 @@ export const DROPS = {
     { id: 'livingember', chance: 1, qty: [8, 12], rate: 'Common' },
     { id: 'magmaheart', chance: 1, qty: [1, 2], rate: 'Uncommon' },
   ],
+  // The tomb's guard were buried in linen and gold teeth; the Sun-Vizier wears a feather of the Sphinx's, and she
+  // moults more than one. What she drops whole is in GEAR_DROPS.
+  tombjackal: [
+    { id: 'jackalfang', chance: 0.9, qty: [1, 3], rate: 'Common' },
+    { id: 'gravelinen', chance: 0.4, qty: [1, 2], rate: 'Uncommon' },
+  ],
+  embalmer: [
+    { id: 'gravelinen', chance: 0.9, qty: [1, 3], rate: 'Common' },
+    { id: 'jackalfang', chance: 0.35, qty: [1, 2], rate: 'Uncommon' },
+  ],
+  sunvizier: [
+    { id: 'gravelinen', chance: 1, qty: [5, 8], rate: 'Common' },
+    { id: 'jackalfang', chance: 1, qty: [3, 5], rate: 'Common' },
+    { id: 'sunplume', chance: 0.25, qty: [1, 1], rate: 'Rare' },
+  ],
+  greatsphinx: [
+    { id: 'gravelinen', chance: 1, qty: [10, 16], rate: 'Common' },
+    { id: 'jackalfang', chance: 1, qty: [8, 12], rate: 'Common' },
+    { id: 'sunplume', chance: 1, qty: [1, 2], rate: 'Uncommon' },
+  ],
+  // The Hellmaw's demons are hide and claws; horn like the Tyrant's grows only on him and his gaoler. What he drops
+  // whole is in GEAR_DROPS.
+  hellbrute: [
+    { id: 'hellhide', chance: 0.9, qty: [1, 3], rate: 'Common' },
+    { id: 'ravagerclaw', chance: 0.4, qty: [1, 2], rate: 'Uncommon' },
+  ],
+  hellcaller: [
+    { id: 'ravagerclaw', chance: 0.9, qty: [1, 3], rate: 'Common' },
+    { id: 'hellhide', chance: 0.35, qty: [1, 2], rate: 'Uncommon' },
+  ],
+  chainwarden: [
+    { id: 'hellhide', chance: 1, qty: [5, 8], rate: 'Common' },
+    { id: 'ravagerclaw', chance: 1, qty: [3, 5], rate: 'Common' },
+    { id: 'tyranthorn', chance: 0.25, qty: [1, 1], rate: 'Rare' },
+  ],
+  pittyrant: [
+    { id: 'hellhide', chance: 1, qty: [10, 16], rate: 'Common' },
+    { id: 'ravagerclaw', chance: 1, qty: [8, 12], rate: 'Common' },
+    { id: 'tyranthorn', chance: 1, qty: [1, 2], rate: 'Uncommon' },
+  ],
 };
 
 /** Every monster leaves bones, which the hunter can bury to train Spirit (see GOODS.bones). */
@@ -897,6 +944,46 @@ export const MONSTERS = [
     id: 'magmalord', name: 'Kharzul, the Magma Lord', level: 220, temper: 'Implacable', style: 'Breaker', habitat: 'The Heart of the Mountain, at the far end of the Emberdeep under the caldera',
     desc: 'A colossus of living fire four times a hunter\'s height, bound in bands of black rock: a burning skull behind a mask of basalt, horns of flame, shoulders that burn like beacons, a body that glows through every seam, and a maul of spiked obsidian with the mountain\'s fire in its cracks. He holds the floor before his crucible. He brings the maul down in front of him, sweeps it across, goes down the hall like a flow of lava, and scoops a ball of molten rock out of the floor and throws it. When he strikes the ground fire bursts up in a ring. Hurt, he sends three rivers of fire across the hall.',
     lore: 'The cyclopes of Cindereye have always said the mountain is a person and that it sleeps. The burning river over the north cliffs is its breath. Brontes the Forgemaster says it turned over in its sleep the year the dark dwarfs dug too deep, and that what stands in the heart of it now is the part that woke.',
+  },
+  {
+    id: 'tombjackal', name: 'Tomb Jackal', level: 97, temper: 'Dutiful', style: 'Melee', habitat: 'The Tomb of Riddles under the southern dunes of Casindora, reached by the monster gate between the paws of the Buried Sphinx, south of the Sunwell Oasis',
+    desc: 'One of the tomb\'s dead guard, twice a hunter\'s height: a lean black body in a gold collar and a pleated kilt, a jackal\'s head with a gold ear-ring and eyes like lamps, and a khopesh of green bronze held low. A Jackal walks up, draws the hook of the blade back, and brings it across.',
+    lore: 'They were chosen for the guard while they were alive and thanked the ones who chose them. The masks are not masks any more.',
+  },
+  {
+    id: 'embalmer', name: 'Embalmer', level: 99, temper: 'Patient', style: 'Ranged', habitat: 'The back of each hall of the Tomb of Riddles',
+    desc: 'A tomb priest wound in his own bandages, a gold mask with a painted smile over what is left of his face and a censer of black sand swinging from his hand. Embalmers stand behind the Jackals and will not close: they mark a line on the floor and send a swarm of gold scarabs down it. A step off the line and it goes past.',
+    lore: 'They did the work on everyone else in the tomb and then, very carefully, on each other. The last one had to manage by himself, and it shows.',
+  },
+  {
+    id: 'sunvizier', name: 'Horemkhu, the Sun-Vizier', level: 145, temper: 'Serene', style: 'Ranged', habitat: 'The Hall of Scales, the last hall before the Sanctum in the Tomb of Riddles',
+    desc: 'Falcon-headed, in a robe of white linen and lapis with a sun disc standing on his brow and gold wings folded down his back, nearly three times a hunter\'s height. Horemkhu does not hurry. He raises a gold staff, marks a line, and a lance of noon light goes down it. The door out of the Hall of Scales stays shut while he or any of his watch stand.',
+    lore: 'He weighed the hearts. There is a feather on one side of his scale and he will tell you, if you ask, that nobody has ever come out lighter than it, and that he has stopped checking.',
+  },
+  {
+    id: 'greatsphinx', name: 'Ankharet, the Great Sphinx', level: 230, temper: 'Curious', style: 'Breaker', habitat: 'The Sanctum of the Question, at the far end of the Tomb of Riddles under the southern dunes',
+    desc: 'A lion the size of a house with a queen\'s face: a gold-and-lapis headcloth, eyes like two small suns, a collar of beaten gold as wide as a cart, and wings barred in lapis that touch both walls when they open. She brings a paw down in front of her, rakes with both, and springs the length of the hall. Stand off and she looks up, and an obelisk comes down out of the dark. When her wings open the light goes out from under her in a ring. Hurt, she opens her eyes on the sun behind them.',
+    lore: 'The statue on the dunes is a warning, and it is life size. She asks everyone the same thing. The dune people say the question is easy and the trouble is that she has heard every answer.',
+  },
+  {
+    id: 'hellbrute', name: 'Hellmaw Ravager', level: 102, temper: 'Savage', style: 'Melee', habitat: 'The Hellmaw under the ash country of Casindora, reached by the monster gate in the Broken Seal, off the Emberjaw Trail',
+    desc: 'A demon twice a hunter\'s height, all shoulders: blood-red hide with old brands burned into it, black horns that sweep forward, a jaw of tusks, plates of black iron bolted on over the scars, and a cleaver as long as a door. A Ravager walks at you, hauls the cleaver back, and takes the ground in front of it.',
+    lore: 'They were let out first because they were nearest the door. The dwarfs of the Obsidian Works counted eleven before they stopped counting and started running.',
+  },
+  {
+    id: 'hellcaller', name: 'Hellcaller', level: 104, temper: 'Gleeful', style: 'Ranged', habitat: 'The back of each hall of the Hellmaw',
+    desc: 'A thin demon in a torn hood of its own skin, ribs showing, horns curling back over its head and a skull on a chain in its left hand with hellfire burning in it. Callers stand behind the Ravagers and will not close: they mark a line on the floor, whisper to the skull, and throw it. A step off the line and it goes past, laughing.',
+    lore: 'Every skull was somebody. The Callers know all their names and use them, which is how they get them to go so straight.',
+  },
+  {
+    id: 'chainwarden', name: 'Krazhul, the Chain-Warden', level: 150, temper: 'Cruel', style: 'Melee', habitat: 'The Warden\'s Gaol, the last hall before the Pit Throne in the Hellmaw',
+    desc: 'The Tyrant\'s gaoler, three times a hunter\'s height: an iron muzzle riveted over his face, a coat of keys and shackles, chains wound round both arms and dragging behind him, and a glaive with a hook on the back of it for pulling. Krazhul brings it over his head and down. The jaw on the way out of the Gaol stays shut while he or any of his host stand.',
+    lore: 'He has a key for every cage in the Hellmaw and one that fits nothing down there. He was wearing that one when the Seal was made, and he has been looking for its lock for nine hundred years.',
+  },
+  {
+    id: 'pittyrant', name: 'Malzagoth, the Pit Tyrant', level: 245, temper: 'Wrathful', style: 'Breaker', habitat: 'The Pit Throne, at the far end of the Hellmaw under the ash country',
+    desc: 'A demon lord five times a hunter\'s height: hide the red of a blood moon, a crown of black horns with hellfire burning between them, wings like the sails of a wrecked ship, hooves that crack the floor, and a sword of black iron with fire running down the middle of it. He brings it down in front of him and sweeps it across. Stand off and he comes down the hall behind his horns, or draws a ball of brimstone out of the air and throws it. When he stamps, hellfire goes out in a ring. Hurt, he breathes, and it covers most of the hall.',
+    lore: 'The Broken Seal was whole for nine hundred years. The words on it say who is under it and ask, politely, that nobody dig. Nobody did. He came up from the other side.',
   },
 ];
 
@@ -1246,6 +1333,28 @@ GEAR.push(
   weapon('magmabow', 'longbow', 'Emberstring Longbow', MAGMAL, 'A longbow of black basalt, a seam of fire running down the belly of each limb, hooked in black glass at the tips and strung with a thread of living ember that glows when it is drawn.', { cinderstone: 3, livingember: 3, magmaheart: 1 }, R('longbow', 82, 0.5, 8, 'A longbow. The string is a line of fire.'), { reqLevel: 86 }),
 );
 
+// The Tomb of Riddles (the dead guard under the southern dunes): gold, lapis, resin-brown linen and the Sphinx's own
+// plumes. Forged from the guard's parts; a step above the Emberdeep (Grimthresh's values x 1.32, rounded). What the
+// Great Sphinx drops whole is in src/data/pitSphinxGear.js.
+const SPHINX = 'greatsphinx';
+GEAR.push(
+  weapon('sphinxsword', 'onesword', 'Khopesh of the Watch', SPHINX, 'The sickle-sword of the tomb\'s guard remade in gold: a straight neck that hooks round into a bright outer edge, lapis laid down the spine, a jackal\'s fang set at the guard and a grip bound in written linen.', { jackalfang: 2, gravelinen: 3, sunplume: 1 }, M('swordshield', 95, 2.7, 2.1, 0.36, 0.15, 9, 8, 'Sword and shield. The hook brings the edge round.'), { reqLevel: 90 }),
+  weapon('sphinxhammer', 'hammer', 'Scarab Mace', SPHINX, 'A mace whose head is a great scarab of lapis in a cage of gold, its wing cases half open, a sun disc between its forelegs and four gold flanges behind it, on a haft of cedar bound in linen.', { jackalfang: 6, gravelinen: 3, sunplume: 1 }, M('swordshield', 129, 2.5, 2.0, 0.54, 0.24, 12, 11, 'One-handed. It rolls the sun, and anything else in the way.'), { reqLevel: 92 }),
+  weapon('sphinxstaff', 'staff', 'Sun-Disc Staff', SPHINX, 'A staff of dark cedar wound in linen and banded in gold, with a cobra rearing either side of its head and a disc of beaten gold between them that is never in shadow. It throws light.', { gravelinen: 4, jackalfang: 2, sunplume: 1 }, R('staff', 72, 0.62, 6, 'A war staff. Throws a lance of light.', { spell: true, proj: 'sunlance', shotLabel: 'Sunlight' }), { reqLevel: 90 }),
+  weapon('sphinxbow', 'longbow', 'Falconwing Longbow', SPHINX, 'A longbow of cedar and horn with a gold falcon\'s wing laid along the back of each limb, barred in lapis, the grip wrapped in linen under a small sun disc.', { gravelinen: 3, jackalfang: 3, sunplume: 1 }, R('longbow', 87, 0.5, 8, 'A longbow. Two gold wings and a straight line between them.'), { reqLevel: 91 }),
+);
+
+// The Hellmaw (the demons under the ash country): black iron, blood-red hide, claw and horn with hellfire in it. Forged
+// from the demons' parts; the strongest gear a smith can make from a monster (Grimthresh's values x 1.4, rounded).
+// What the Pit Tyrant drops whole is in src/data/pitSphinxGear.js.
+const HELLM = 'pittyrant';
+GEAR.push(
+  weapon('hellsword', 'onesword', 'Gaolbreaker', HELLM, 'A cleaving sword of black iron, broad toward the point, three Ravager\'s claws bolted along the back of it for teeth and a crack of hellfire down the flat, on a grip of red hide under a guard of black horn.', { ravagerclaw: 3, hellhide: 2, tyranthorn: 1 }, M('swordshield', 101, 2.7, 2.1, 0.36, 0.15, 9, 9, 'Sword and shield. It was made for opening cages.'), { reqLevel: 95 }),
+  weapon('hellhammer', 'hammer', 'Skullbrand Hammer', HELLM, 'A horned skull cast in black iron, hellfire in its eyes and between its teeth, a flat striking face behind it branded with the mark of the pit, on a haft of black iron wound in red hide.', { ravagerclaw: 6, hellhide: 3, tyranthorn: 1 }, M('swordshield', 137, 2.5, 2.0, 0.54, 0.24, 12, 12, 'One-handed. It leaves its face on things.'), { reqLevel: 97 }),
+  weapon('hellstaff', 'staff', 'Soulcage Staff', HELLM, 'A staff of black iron with a cage of claws at its head and a burning skull inside it that turns to look at whatever the staff is pointed at. It throws the fire. The skull stays.', { hellhide: 2, ravagerclaw: 4, tyranthorn: 1 }, R('staff', 76, 0.62, 6, 'A war staff. Throws hellfire.', { spell: true, proj: 'hellbolt', shotLabel: 'Hellfire' }), { reqLevel: 95 }),
+  weapon('hellbow', 'longbow', 'Hornspan Longbow', HELLM, 'A longbow of two black horns set root to root in a grip of iron and red hide, ridged down their length with hellfire in the ridges, claws at the nocks and a string that glows when it is drawn.', { hellhide: 3, ravagerclaw: 3, tyranthorn: 1 }, R('longbow', 92, 0.5, 8, 'A longbow. Two horns that want to straighten.'), { reqLevel: 96 }),
+);
+
 const GRAND = 'grandiose';
 GEAR.push(
   weapon('grandsword', 'onesword', 'Tidecutter', GRAND, 'A curved nacre saber with a tide-scale grip and a fuller that ripples like running water.', { crownspike: 2, tidescale: 2, coralclaw: 1 }, M('swordshield', 56, 2.6, 2.1, 0.36, 0.15, 9, 6, 'Sword and shield. A blade that runs like water.'), { reqLevel: 44 }),
@@ -1285,6 +1394,8 @@ GEAR.push(
   { id: 'sobekshield', type: 'armor', slot: 'shield', name: 'Riverhide Bulwark', monster: 'sobekar', set: 'sobekarset', def: 5, reqLevel: 34, desc: 'A long shield of banded river-slate hide on a frame of spine bone, a ring of fangs round an amber eye for a boss, a crest of sail spines webbed in orange membrane along the top and a hooked claw down each flank.', recipe: { sobekhide: 5, sobekfang: 2, sobekspine: 1 } },
   { id: 'cycshield', type: 'armor', slot: 'shield', name: 'Hearthstone Slab', monster: 'cyclopsking', set: 'cyclopsset', def: 14, reqLevel: 75, desc: 'A slab of mesa stone as tall as a hunter\'s chest, strapped in giant\'s hide and banded in hammered copper, an eye of amber set in a ring of knucklebones at its middle and a tusk curving up each flank.', recipe: { gianthide: 6, giantknuckle: 3, urgothtusk: 1 } },
   { id: 'magmashield', type: 'armor', slot: 'shield', name: 'Calderawall', monster: 'magmalord', set: 'magmaset', def: 15, reqLevel: 85, desc: 'A kite of lapped basalt plates with molten rock showing in every seam, black-glass spikes along its rim and a little caldera for a boss, fire welling in it.', recipe: { cinderstone: 6, livingember: 3, magmaheart: 1 } },
+  { id: 'sphinxshield', type: 'armor', slot: 'shield', name: 'Winged Sun Aegis', monster: 'greatsphinx', set: 'sphinxset', def: 16, reqLevel: 90, desc: 'A tall shield of cedar faced in beaten gold, a scarab of lapis at its middle holding up a sun disc, and two wings barred in lapis and turquoise folded down either flank.', recipe: { jackalfang: 6, gravelinen: 3, sunplume: 1 } },
+  { id: 'hellshield', type: 'armor', slot: 'shield', name: 'Fiendmask Shield', monster: 'pittyrant', set: 'hellset', def: 17, reqLevel: 95, desc: 'A shield of black iron beaten into a demon\'s face: a brow of bolted plates, two black horns curling out past the rim, fangs along the lower edge and hellfire behind the eyes and the teeth.', recipe: { hellhide: 6, ravagerclaw: 3, tyranthorn: 1 } },
   { id: 'yetishield', type: 'armor', slot: 'shield', name: 'Glacierplate Shield', monster: YETI_ARMOR, set: 'yetiset', def: 3, desc: 'A slab of frost-shard plate in a rime-fur rim, with a frostheart blue boss and a claw fin on each side.', recipe: { frostshard: 4, rimefur: 3, frostheart: 1 } },
 );
 
@@ -1535,6 +1646,48 @@ armorSetReq('magmalord', 'magmaset', 85, [
   ['arms', 'magmaarms', 'Cindercrust Gauntlets', 13, 'Basalt gauntlets with molten knuckles under pauldrons of piled crust, fire showing in the cracks.', { cinderstone: 5, livingember: 4 }],
   ['legs', 'magmalegs', 'Cindercrust Greaves', 17, 'Greaves of column basalt with a seam of fire down each thigh and a living ember caged at each knee.', { cinderstone: 8, livingember: 3 }],
   ['boots', 'magmaboots', 'Cindercrust Sabatons', 13, 'Broad sabatons of black crust, glowing at the sole as if they had just stepped out of the flow.', { cinderstone: 5, livingember: 2 }],
+]);
+armorSetReq('greatsphinx', 'sphinxset', 90, [
+  ['helm', 'sphinxhelm', 'Sunlord Nemes', 14, 'A headcloth beaten out of gold and striped in lapis, its lappets falling over the collar, a cobra and a vulture rearing from the brow over a gold mask with sunlight behind its eyes.', { jackalfang: 5, gravelinen: 3, sunplume: 1 }],
+  ['chest', 'sphinxchest', 'Sunlord Cuirass', 21, 'Gold scales laid like feathers over a broad collar of lapis, turquoise and carnelian, a winged sun across the breast and a pleated kilt with a jewelled apron hanging from the belt.', { jackalfang: 10, gravelinen: 4, sunplume: 1 }],
+  ['arms', 'sphinxarms', 'Sunlord Vambraces', 14, 'Gold vambraces banded in lapis with a scarab on the back of each hand, under pauldrons feathered in lapis, a gold falcon looking out from the top of each.', { jackalfang: 5, gravelinen: 4 }],
+  ['legs', 'sphinxlegs', 'Sunlord Greaves', 18, 'Greaves of gold plate over linen, ridged down the shin like a pillar, a sun disc for each knee cop.', { jackalfang: 8, gravelinen: 3 }],
+  ['boots', 'sphinxboots', 'Sunlord Sabatons', 14, 'Gold sabatons shaped like a lion\'s paw, lapis between the toes and a claw at the end of each.', { jackalfang: 5, gravelinen: 2 }],
+]);
+armorSetReq('greatsphinx', 'sphinxleather', 88, [
+  ['helm', 'sphinxleatherhelm', 'Jackal Hood', 11, 'A hood of black jackal hide with the ears still standing and the muzzle for a peak, gold round the face and a gold ring at either cheek.', { jackalfang: 4, gravelinen: 3 }],
+  ['chest', 'sphinxleatherchest', 'Jackal Harness', 16, 'Black hide laced close over the ribs, crossed by straps of gold-studded leather under a collar of gold and turquoise, with a short kilt of linen strips.', { jackalfang: 7, gravelinen: 5, sunplume: 1 }],
+  ['arms', 'sphinxleathergloves', 'Jackal Bracers', 11, 'Black hide bracers wound in written linen, three gold claws laid over the back of each hand.', { jackalfang: 4, gravelinen: 2 }],
+  ['legs', 'sphinxleatherlegs', 'Jackal Leggings', 13, 'Close black leggings bound at the thigh and shin in tomb linen, with gold at the knee.', { jackalfang: 5, gravelinen: 4 }],
+  ['boots', 'sphinxleatherboots', 'Jackal Treads', 11, 'Soft black boots with a gold claw at each toe and linen wound to the calf. They leave a dog\'s prints.', { jackalfang: 3, gravelinen: 3 }],
+]);
+armorSetReq('greatsphinx', 'sphinxcloth', 88, [
+  ['helm', 'sphinxclothhood', 'Riddlekeeper Crown', 9, 'A tall white crown with a band of gold, a sun disc standing between two plumes at its front and a veil of thin linen behind.', { gravelinen: 5, jackalfang: 1, sunplume: 1 }],
+  ['chest', 'sphinxclothrobe', 'Riddlekeeper Robe', 15, 'A robe of white pleated linen under a wide collar of lapis and gold, a girdle hung with scarabs, and the question written down the front of it in blue.', { gravelinen: 10, jackalfang: 2, sunplume: 1 }],
+  ['arms', 'sphinxclothgloves', 'Riddlekeeper Sleeves', 8, 'Wide pleated sleeves edged in lapis, with gold bands at the wrist and a finger-stall of gold on each hand.', { gravelinen: 5, jackalfang: 1 }],
+  ['legs', 'sphinxclothlegs', 'Riddlekeeper Skirts', 11, 'Pleated linen to the ankle with a blue sash and a gold tassel at each hip.', { gravelinen: 7, jackalfang: 1 }],
+  ['boots', 'sphinxclothboots', 'Riddlekeeper Sandals', 8, 'Gold sandals with a sun on the strap. The soles have her enemies painted on them, to be walked on.', { gravelinen: 4, jackalfang: 1 }],
+]);
+armorSetReq('pittyrant', 'hellset', 95, [
+  ['helm', 'hellhelm', 'Pitforged Helm', 15, 'A helm of black iron with a demon\'s brow and a jaw of iron fangs, two great black horns sweeping up from the temples and hellfire in the eye slits.', { hellhide: 5, ravagerclaw: 3, tyranthorn: 1 }],
+  ['chest', 'hellchest', 'Pitforged Cuirass', 22, 'Black iron plates bolted over red hide, a horned skull across the breast with fire in its eyes, chains slung from shoulder to belt and a skirt of iron tassets edged like teeth.', { hellhide: 10, ravagerclaw: 4, tyranthorn: 1 }],
+  ['arms', 'hellarms', 'Pitforged Gauntlets', 15, 'Iron gauntlets with a claw for every finger, under pauldrons that are horned skulls with black spikes standing behind them.', { hellhide: 5, ravagerclaw: 4 }],
+  ['legs', 'helllegs', 'Pitforged Greaves', 19, 'Greaves of black iron with a seam of hellfire down each shin and a fanged mouth for each knee.', { hellhide: 8, ravagerclaw: 3 }],
+  ['boots', 'hellboots', 'Pitforged Sabatons', 15, 'Heavy sabatons cloven like a hoof, shod in black iron, that leave a print that smokes.', { hellhide: 5, ravagerclaw: 2 }],
+]);
+armorSetReq('pittyrant', 'hellleather', 93, [
+  ['helm', 'hellleatherhelm', 'Ravager Cowl', 12, 'A cowl of blood-red hide with two short black horns sewn in over the brow and a half mask of iron teeth.', { hellhide: 4, ravagerclaw: 2 }],
+  ['chest', 'hellleatherchest', 'Ravager Jerkin', 17, 'Red demon hide with the brands still in it, laced up the sides with chain, black claws standing along the shoulders and an iron buckle like a biting mouth.', { hellhide: 9, ravagerclaw: 3, tyranthorn: 1 }],
+  ['arms', 'hellleathergloves', 'Ravager Grips', 12, 'Red hide gloves with a black claw strapped along each knuckle and chain wound to the elbow.', { hellhide: 3, ravagerclaw: 3 }],
+  ['legs', 'hellleatherlegs', 'Ravager Leggings', 14, 'Close red leggings with straps of black leather at the thigh and a claw bound across each knee.', { hellhide: 6, ravagerclaw: 2 }],
+  ['boots', 'hellleatherboots', 'Ravager Boots', 12, 'Black boots with red hide turned down at the calf and two claws at the toe.', { hellhide: 4, ravagerclaw: 2 }],
+]);
+armorSetReq('pittyrant', 'hellcloth', 93, [
+  ['helm', 'hellclothhood', 'Soulflame Hood', 10, 'A deep black hood edged in red, a ring of small black horns round the brow and one flame hanging over it.', { hellhide: 4, ravagerclaw: 1, tyranthorn: 1 }],
+  ['chest', 'hellclothrobe', 'Soulflame Robe', 16, 'Black robes that turn red toward the hem and end in tongues of flame, a stole of brands down the front and a burning skull for a clasp.', { hellhide: 9, ravagerclaw: 2, tyranthorn: 1 }],
+  ['arms', 'hellclothgloves', 'Soulflame Sleeves', 9, 'Long torn sleeves, black at the shoulder and burning at the cuff, over hands wound in thin chain.', { hellhide: 4, ravagerclaw: 2 }],
+  ['legs', 'hellclothlegs', 'Soulflame Skirts', 12, 'Layered black skirts, each layer a little redder than the one above, with a chain girdle hung with small keys.', { hellhide: 6, ravagerclaw: 1 }],
+  ['boots', 'hellclothboots', 'Soulflame Slippers', 9, 'Black slippers with a red flame up the back of each heel. They make no sound and a little smoke.', { hellhide: 3, ravagerclaw: 1 }],
 ]);
 armorSetReq(VOLC, 'volcanumset', 40, [
   ['helm', 'volchelm', 'Cinderscale Helm', 4, 'An obsidian helm with purple spines and eyes that glow like vents.', { cinderscale: 4, spirehorn: 1, lavavein: 1 }],
@@ -1998,6 +2151,8 @@ GEAR.push(
   weapon('sobekdagger', 'dagger', 'Gaffclaw Dirk', SOBEKAR, 'A hooked black claw from the River King\'s hand, short and thick, set in a knuckle of spine bone on a grip of banded hide with a teal crest feather tied at the pommel.', { sobekfang: 2, sobekhide: 2, sickleclaw: 1 }, DG(29, 'One-handed. A gaff for close work.'), { reqLevel: 34 }),
   weapon('cycdagger', 'dagger', 'Runt\'s Tusk', CYCLOPS, 'A young cyclops\'s tusk, short and thick, ground flat along the inside of its curve and set in a collar of hammered copper on a grip of stitched hide, a knucklebone for a pommel.', { giantknuckle: 3, gianthide: 2, urgothtusk: 1 }, DG(58, 'One-handed. A tusk ground to a point.'), { reqLevel: 78 }),
   weapon('magmadagger', 'dagger', 'Slagtooth', MAGMAL, 'A leaf of black glass knapped to an edge, a thread of molten rock still running down its heart, on a grip of cinderstone wound in gold wire.', { cinderstone: 3, livingember: 2, magmaheart: 1 }, DG(65, 'One-handed. Black glass with the fire still in it.'), { reqLevel: 88 }),
+  weapon('sphinxdagger', 'dagger', 'Tooth of the Watch', SPHINX, 'A tomb jackal\'s fang as long as a hand, ground to an edge on the inside of the curve, capped in gold with a lapis scarab at the guard and a grip of resin-stiff linen.', { jackalfang: 3, gravelinen: 2, sunplume: 1 }, DG(69, 'One-handed. It has kept its point for three thousand years.'), { reqLevel: 92 }),
+  weapon('helldagger', 'dagger', 'Hookclaw', HELLM, 'A Ravager\'s claw set in a knuckle guard of black iron, hellfire in the groove along its back, the grip wound in red hide with a link of chain hanging from the pommel.', { ravagerclaw: 3, hellhide: 2, tyranthorn: 1 }, DG(73, 'One-handed. It goes in easily and comes out unwillingly.'), { reqLevel: 97 }),
   weapon('holydagger', 'dagger', 'Dawnspire Misericorde', HOLY_K, 'A slim white blade in a gold guard shaped like a cross, with a blue rune lit down the flat and a cross for a pommel.', { steel_bar: 4 }, DG(19, 'One-handed. A slim rune-lit blade.'), BAR_DAGGER),
 );
 // Every piece of Budge gear, weapon or armor, needs one Giant Budge Horn from the Giant Budge Dragon. The Green
@@ -2134,6 +2289,12 @@ export const SETS = [
   set('sobekarcloth', 'Sailweave Robes', 'sobekar', 'cloth', 'Mage', { mana: 78, spell: 0.19 }, 'Full set: +78 max mana and +19% spell damage.'),
   set('cyclopsset', 'Herdking Hide', 'cyclopsking', 'metal', 'Warrior', { hp: 180, stamina: 30 }, 'Full set: +180 max health and +30 max stamina.'),
   set('magmaset', 'Cindercrust Plate', 'magmalord', 'metal', 'Warrior', { hp: 200, stamina: 34 }, 'Full set: +200 max health and +34 max stamina.'),
+  set('sphinxset', 'Sunlord Plate', 'greatsphinx', 'metal', 'Warrior', { hp: 214, stamina: 36 }, 'Full set: +214 max health and +36 max stamina.'),
+  set('sphinxleather', 'Jackalhide Leathers', 'greatsphinx', 'leather', 'Ranger, Rogue', { stamina: 118, crit: 0.2 }, 'Full set: +118 max stamina and +20% critical chance.'),
+  set('sphinxcloth', 'Riddlekeeper Robes', 'greatsphinx', 'cloth', 'Mage', { mana: 172, spell: 0.38 }, 'Full set: +172 max mana and +38% spell damage.'),
+  set('hellset', 'Pitforged Plate', 'pittyrant', 'metal', 'Warrior', { hp: 228, stamina: 38 }, 'Full set: +228 max health and +38 max stamina.'),
+  set('hellleather', 'Ravagerhide Leathers', 'pittyrant', 'leather', 'Ranger, Rogue', { stamina: 126, crit: 0.21 }, 'Full set: +126 max stamina and +21% critical chance.'),
+  set('hellcloth', 'Soulflame Robes', 'pittyrant', 'cloth', 'Mage', { mana: 182, spell: 0.4 }, 'Full set: +182 max mana and +40% spell damage.'),
   set('volcanumset', 'Cinderscale Plate', VOLC, 'metal', 'Warrior', { hp: 80, stamina: 16 }, 'Full set: +80 max health and +16 max stamina.'),
   set('volcanumleather', 'Ashhide Leathers', VOLC, 'leather', 'Ranger, Rogue', { stamina: 60, crit: 0.12 }, 'Full set: +60 max stamina and +12% critical chance.'),
   set('volcanumcloth', 'Magmaweave Robes', VOLC, 'cloth', 'Mage', { mana: 90, spell: 0.22 }, 'Full set: +90 max mana and +22% spell damage.'),
@@ -2312,10 +2473,11 @@ GEAR.push(
     stats: [['Damage', 50], ['Style', 'Wand'], ['Shot', 'Brand'], ['Requires', 'Spirit 86, Strength 80']],
   },
 );
-// The rare drops of the Sunless Court and the Blackrock Delve (src/data/courtDelveGear.js): found, never forged.
+// The rare drops of the Sunless Court and the Blackrock Delve (src/data/courtDelveGear.js), the Hellmaw and
+// the Tomb of Riddles (src/data/pitSphinxGear.js): found, never forged.
 const REQ_ROWS = [['reqAttack', 'Attack'], ['reqAgility', 'Agility'], ['reqSpirit', 'Spirit'], ['reqDefense', 'Defense'], ['reqLevel', 'Strength']];
 const requires = (g) => REQ_ROWS.filter(([key]) => g[key]).map(([key, label]) => `${label} ${g[key]}`).join(', ');
-for (const { id, wtype, name, monster, cls, desc, it, ...req } of COURT_DELVE_WEAPONS) {
+for (const { id, wtype, name, monster, cls, desc, it, ...req } of [...COURT_DELVE_WEAPONS, ...PIT_SPHINX_WEAPONS]) {
   const { blurb, shotLabel, ...rest } = it;
   const ranged = it.kind === 'ranged';
   const style = wtype === 'dagger' ? 'One-Handed' : it.style === 'staff' ? 'War Staff' : STYLE_LABEL[it.style];
@@ -2345,7 +2507,7 @@ for (const id of [...Object.values(GEAR_DROPS).flatMap((drops) => drops.map((d) 
 export const MONSTER_SMITH = {
   tiger: 8, pirate: 8, raptor: 10, scorpion: 12, sandworm: 14, cursedpirate: 16, budgedragon: 20, timberwolf: 24,
   snowyeti: 36, darksycledragon: 42, sobekar: 70, trex: 78, volcanum: 84, grandiose: 86, varkarn: 88,
-  cyclopsking: 92, magmalord: 92,
+  cyclopsking: 92, magmalord: 92, greatsphinx: 93, pittyrant: 94,
 };
 export const SMITH_SPREAD = 8;
 

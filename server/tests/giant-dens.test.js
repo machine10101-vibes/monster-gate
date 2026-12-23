@@ -7,13 +7,17 @@ import { FEL_BOLT, felBoltMs } from '../../src/data/orcWarband.js';
 import { casDenCell } from '../../src/data/casindoraDens.js';
 import { FOLD, CYCLOPS_KING, CYCLOPS_KING_RING, CYCLOPS_KING_SKILLS, FOLD_CREW_RESPAWN } from '../../src/data/cyclopsKing.js';
 import { DEEP, MAGMA_LORD, MAGMA_LORD_RING, MAGMA_LORD_SKILLS, EMBER_CREW_RESPAWN } from '../../src/data/magmaLord.js';
+import { PIT, PIT_TYRANT, PIT_TYRANT_RING, PIT_TYRANT_SKILLS, HELL_CREW_RESPAWN } from '../../src/data/pitTyrant.js';
+import { TOMB, GREAT_SPHINX, GREAT_SPHINX_RING, GREAT_SPHINX_SKILLS, TOMB_CREW_RESPAWN } from '../../src/data/greatSphinx.js';
 import { hello, open, startWorld } from './lib/helpers.js';
 
-/** The Titan's Fold and the Emberdeep on World 1: each hall's crew fall and return together, the throwers strike from range, and the bosses fight. */
+/** The Titan's Fold, the Emberdeep, the Hellmaw and the Tomb of Riddles on World 1: each hall's crew fall and return together, the throwers strike from range, and the bosses fight. */
 
 const DENS = [
   { key: 'titanfold', kit: FOLD, boss: 'cyclopsking', bossKit: CYCLOPS_KING, ring: CYCLOPS_KING_RING, skills: CYCLOPS_KING_SKILLS, rage: 'gaze', shooter: 'cyclopshurler', mini: 'stoneseer', respawn: FOLD_CREW_RESPAWN },
   { key: 'emberdeep', kit: DEEP, boss: 'magmalord', bossKit: MAGMA_LORD, ring: MAGMA_LORD_RING, skills: MAGMA_LORD_SKILLS, rage: 'firestorm', shooter: 'embercaster', mini: 'flamecaller', respawn: EMBER_CREW_RESPAWN },
+  { key: 'hellmaw', kit: PIT, boss: 'pittyrant', bossKit: PIT_TYRANT, ring: PIT_TYRANT_RING, skills: PIT_TYRANT_SKILLS, rage: 'hellbreath', shooter: 'hellcaller', mini: 'chainwarden', respawn: HELL_CREW_RESPAWN },
+  { key: 'riddletomb', kit: TOMB, boss: 'greatsphinx', bossKit: GREAT_SPHINX, ring: GREAT_SPHINX_RING, skills: GREAT_SPHINX_SKILLS, rage: 'sungaze', shooter: 'embalmer', mini: 'sunvizier', respawn: TOMB_CREW_RESPAWN },
 ];
 
 for (const D of DENS) {

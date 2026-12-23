@@ -7,7 +7,9 @@
  * cliff beside the King's Road, just below Durnhal Hold; its king and its gates are in src/data/blackRock.js), and
  * the two dens of giants entered from the cyclops camps: the Titan's Fold under Oneye Mesa (the Cyclops King,
  * src/data/cyclopsKing.js) and the Emberdeep under the caldera at Cindereye Camp (the Magma Lord,
- * src/data/magmaLord.js).
+ * src/data/magmaLord.js), and two that stand alone in the wilds: the Hellmaw under the Broken Seal in the ash country
+ * (the Pit Tyrant, src/data/pitTyrant.js) and the Tomb of Riddles under the Buried Sphinx on the southern dunes (the
+ * Great Sphinx, src/data/greatSphinx.js).
  *
  * Pure data and plain functions, shared by the client's den builder (src/world/casindoraDens.js), the World 1 server
  * (which spawns the dens' monsters and the mine's ore nodes, and cannot import the world builder) and the tests.
@@ -61,6 +63,14 @@ function campDoor(id) {
   const west = CAS_ORIGIN.x + (p.u - p.hu) * T + 2;
   const z = CAS_ORIGIN.z + p.v * T + 9.8;
   return { gate: { x: west + 0.4, z, yaw: Math.PI / 2 }, landing: { x: west + 5.2, z }, y: p.level };
+}
+
+/** A gate standing alone on its own level ground, `dz` metres south of the middle of it and facing south. */
+function lonelyDoor(id, dz) {
+  const p = padOf(id);
+  const x = CAS_ORIGIN.x + p.u * T;
+  const z = CAS_ORIGIN.z + p.v * T + dz;
+  return { gate: { x, z, yaw: 0 }, landing: { x, z: z + 4.8 }, y: p.level };
 }
 
 export const CAS_DENS = {
@@ -353,10 +363,115 @@ export const CAS_DENS = {
     delay: 150,
     level: 85,
   },
+  hellmaw: {
+    kind: 'hellmaw',
+    name: 'The Hellmaw',
+    banner: ['Under the Broken Seal', 'The Hellmaw'],
+    area: 'The Broken Seal',
+    areaBanner: ['The Ash Country', 'The Broken Seal'],
+    hint: 'The Broken Seal — Malzagoth, the Pit Tyrant, has torn open the ground of the ash country from below. For hunters of level 95 and up. Walk into the gate to go down.',
+    enterNote: 'Three halls of demons lie ahead, each shut by a jaw of fangs that opens only when every demon of that hall is down. Malzagoth sits on the Pit Throne beyond them.',
+    theme: 'cave',
+    // East of the Emberdeep and more than a screen's reach (96) from it.
+    ox: 3290,
+    oz: 1200,
+    w: 150,
+    d: 262,
+    wall: 7,
+    // The Red Mere behind the throne burns the colour of blood (src/world/casindoraDens.js buildFluids).
+    fluid: 'hellfire',
+    rooms: [
+      { id: 'door', name: 'The Broken Seal', x: 75, z: 250, r: 6, h: 2.0, dressed: 'breach' },
+      { id: 'chains', name: 'The Hall of Chains', x: 75, z: 222, r: 15, h: 2.0, dressed: 'chains' },
+      { id: 'cages', name: 'The Cages', x: 118, z: 213, r: 10, h: 2.2, dressed: 'cages' },
+      { id: 'nave', name: 'The Bone Nave', x: 75, z: 166, r: 18, h: 2.6, dressed: 'nave' },
+      { id: 'pyre', name: 'The Black Pyre', x: 30, z: 174, r: 11, h: 2.6, dressed: 'pyre' },
+      { id: 'gaol', name: "The Warden's Gaol", x: 75, z: 110, r: 18, h: 3.2, dressed: 'gaol' },
+      { id: 'reliquary', name: 'The Horn Reliquary', x: 119, z: 102, r: 10, h: 3.2, dressed: 'reliquary' },
+      { id: 'throne', name: 'The Pit Throne', x: 75, z: 48, r: 25, h: 4.0, dressed: 'throne' },
+      { id: 'mere', name: 'The Red Mere', x: 75, z: 16, r: 13, h: 4.0, lava: 9, dressed: 'mere' },
+    ],
+    tunnels: [
+      ['door', 'chains', 4.0], ['chains', 'cages', 3.4], ['chains', 'nave', 4.0], ['nave', 'pyre', 3.4],
+      ['nave', 'gaol', 4.0], ['gaol', 'reliquary', 3.4], ['gaol', 'throne', 4.2],
+    ],
+    spawn: { x: 75, z: 241 },
+    gate: { x: 75, z: 253.4 },
+    // [type, room, turn, out, host]. A host falls and returns together, and its hall's jaw stays shut while any of it
+    // stands (src/data/pitTyrant.js).
+    posts: [
+      ['hellbrute', 'chains', 4.0, 0.5, 1], ['hellbrute', 'chains', 5.4, 0.5, 1], ['hellbrute', 'chains', 4.7, 0.15, 1],
+      ['hellcaller', 'chains', 3.5, 0.72, 1], ['hellcaller', 'chains', 5.9, 0.72, 1],
+      ['hellbrute', 'cages', 0.5, 0.35, 1], ['hellbrute', 'cages', 5.6, 0.35, 1],
+      ['hellbrute', 'nave', 4.71, 0.3, 2], ['hellbrute', 'nave', 3.9, 0.5, 2], ['hellbrute', 'nave', 5.5, 0.5, 2], ['hellbrute', 'nave', 1.6, 0.4, 2],
+      ['hellcaller', 'nave', 3.3, 0.75, 2], ['hellcaller', 'nave', 6.1, 0.75, 2],
+      ['hellbrute', 'pyre', 3.7, 0.35, 2], ['hellcaller', 'pyre', 2.5, 0.35, 2],
+      ['chainwarden', 'gaol', 4.71, 0.3, 3], ['hellbrute', 'gaol', 3.9, 0.5, 3], ['hellbrute', 'gaol', 5.5, 0.5, 3], ['hellbrute', 'gaol', 1.57, 0.45, 3],
+      ['hellcaller', 'gaol', 3.3, 0.75, 3], ['hellcaller', 'gaol', 6.1, 0.75, 3],
+      ['hellbrute', 'reliquary', 0.4, 0.35, 3], ['hellcaller', 'reliquary', 5.6, 0.35, 3],
+      ['pittyrant', 'throne', 0, 0],
+    ],
+    delay: 150,
+    level: 95,
+  },
+  riddletomb: {
+    kind: 'riddletomb',
+    name: 'The Tomb of Riddles',
+    banner: ['Under the Buried Sphinx', 'The Tomb of Riddles'],
+    area: 'The Buried Sphinx',
+    areaBanner: ['The Southern Dunes', 'The Buried Sphinx'],
+    hint: 'The Buried Sphinx — Ankharet, the Great Sphinx, keeps the tomb under the southern dunes, and asks her question of everyone who comes. For hunters of level 90 and up. Walk into the gate to go down.',
+    enterNote: "Three halls of the tomb's dead guard lie ahead, each shut by a door of stone that sinks only when every guard of that hall is down. Ankharet lies in the Sanctum beyond them.",
+    theme: 'cave',
+    // Cut halls: square rooms and straight ways between them.
+    hewn: true,
+    // East of the Hellmaw and more than a screen's reach (96) from it.
+    ox: 3540,
+    oz: 1200,
+    w: 150,
+    d: 262,
+    wall: 7,
+    rooms: [
+      { id: 'door', name: 'The Buried Stair', x: 75, z: 250, r: 6, h: 2.0, square: true, dressed: 'stair' },
+      { id: 'court', name: 'The Court of Jackals', x: 75, z: 222, r: 14, h: 2.0, square: true, dressed: 'court' },
+      { id: 'linen', name: 'The House of Linen', x: 33, z: 222, r: 9, h: 2.2, square: true, dressed: 'linen' },
+      { id: 'pillars', name: 'The Hall of Pillars', x: 75, z: 166, r: 17, h: 2.6, square: true, dressed: 'pillars' },
+      { id: 'jars', name: 'The Chamber of Jars', x: 119, z: 166, r: 10, h: 2.6, square: true, dressed: 'jars' },
+      { id: 'scales', name: 'The Hall of Scales', x: 75, z: 110, r: 17, h: 3.2, square: true, dressed: 'scales' },
+      { id: 'treasury', name: 'The Sealed Treasury', x: 31, z: 110, r: 9, h: 3.2, square: true, dressed: 'treasury' },
+      { id: 'sanctum', name: 'The Sanctum of the Question', x: 75, z: 48, r: 24, h: 4.0, square: true, dressed: 'sanctum' },
+      // The moon pool behind the Sphinx's dais.
+      { id: 'mirror', name: 'The Sunken Mirror', x: 75, z: 14, r: 12, h: 4.0, square: true, pool: 8, dressed: 'mirror' },
+    ],
+    tunnels: [
+      ['door', 'court', 4.0], ['court', 'linen', 3.4], ['court', 'pillars', 4.0], ['pillars', 'jars', 3.4],
+      ['pillars', 'scales', 4.0], ['scales', 'treasury', 3.4], ['scales', 'sanctum', 4.2],
+    ],
+    spawn: { x: 75, z: 241 },
+    gate: { x: 75, z: 253.4 },
+    // [type, room, turn, out, watch]. A watch falls and returns together, and its hall's door stays up while any of it
+    // stands (src/data/greatSphinx.js).
+    posts: [
+      ['tombjackal', 'court', 4.0, 0.55, 1], ['tombjackal', 'court', 5.4, 0.55, 1], ['tombjackal', 'court', 4.7, 0.15, 1],
+      ['embalmer', 'court', 3.6, 0.8, 1], ['embalmer', 'court', 5.8, 0.8, 1],
+      ['tombjackal', 'linen', 2.6, 0.4, 1], ['embalmer', 'linen', 3.8, 0.45, 1],
+      ['tombjackal', 'pillars', 4.71, 0.3, 2], ['tombjackal', 'pillars', 3.9, 0.55, 2], ['tombjackal', 'pillars', 5.5, 0.55, 2], ['tombjackal', 'pillars', 1.6, 0.4, 2],
+      ['embalmer', 'pillars', 3.4, 0.8, 2], ['embalmer', 'pillars', 6.0, 0.8, 2],
+      ['tombjackal', 'jars', 5.6, 0.4, 2], ['embalmer', 'jars', 0.6, 0.4, 2],
+      ['sunvizier', 'scales', 4.71, 0.35, 3], ['tombjackal', 'scales', 3.9, 0.5, 3], ['tombjackal', 'scales', 5.5, 0.5, 3], ['tombjackal', 'scales', 1.57, 0.45, 3],
+      ['embalmer', 'scales', 3.4, 0.8, 3], ['embalmer', 'scales', 6.0, 0.8, 3],
+      ['tombjackal', 'treasury', 2.7, 0.4, 3], ['tombjackal', 'treasury', 3.7, 0.4, 3],
+      ['greatsphinx', 'sanctum', 0, 0],
+    ],
+    delay: 150,
+    level: 90,
+  },
 };
 
 CAS_DENS.titanfold.outer = campDoor('oneye');
 CAS_DENS.emberdeep.outer = campDoor('cindereye');
+CAS_DENS.hellmaw.outer = lonelyDoor('broken-seal', -9);
+CAS_DENS.riddletomb.outer = lonelyDoor('buried-sphinx', 6);
 CAS_DENS.blackrock.outer = blackrockDoor();
 CAS_DENS.deeps.outer = durnhalDoor();
 CAS_DENS.mine.outer = copperholdDoor();
@@ -454,7 +569,7 @@ export function planDen(den) {
         const cx = ax + (dx / L) * s;
         const cz = az + (dz / L) * s;
         const off = Math.hypot(px - cx, pz - cz);
-        const wob = den.theme === 'sewer' ? 0 : (denNoise(s * 0.12, t.hw * 7 + t.A.x, 5) - 0.5) * 1.6;
+        const wob = den.theme === 'sewer' || den.hewn ? 0 : (denNoise(s * 0.12, t.hw * 7 + t.A.x, 5) - 0.5) * 1.6;
         if (off > t.hw + wob) continue;
         const k = Math.max(0, Math.min(1, (s - t.A.r) / Math.max(1, L - t.A.r - t.B.r)));
         const h = t.A.h + (t.B.h - t.A.h) * k;

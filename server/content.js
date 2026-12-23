@@ -36,6 +36,8 @@ import { SUNLESS_COURT, courtGuardId, inSunlessCourt, sunlessCourtFloorAt } from
 import { DELVE_CREW_RESPAWN } from '../src/data/blackRock.js';
 import { FOLD_CREW_RESPAWN } from '../src/data/cyclopsKing.js';
 import { EMBER_CREW_RESPAWN } from '../src/data/magmaLord.js';
+import { HELL_CREW_RESPAWN } from '../src/data/pitTyrant.js';
+import { TOMB_CREW_RESPAWN } from '../src/data/greatSphinx.js';
 import { TIDE_DEN, inTideDen, tideGuardPosts } from '../src/data/tideDen.js';
 import { DARKSYCLE_DEN, DARKSYCLE_NEST, DARKSYCLE_SPAWN, darksycleFloorAt, darksycleGuardPosts, inDarksycleDen } from '../src/data/darksycleDen.js';
 import { instanceAt, instanceTuning } from '../src/data/instances.js';
@@ -158,6 +160,16 @@ export const STATS = {
   furnacewarden: { name: 'Skorr, the Furnace Warden', level: 135, hp: 2600, dmg: 14, speed: 3.3, aggro: 18, respawn: EMBER_CREW_RESPAWN },
   flamecaller: { name: 'Ashara, the Flamecaller', level: 140, hp: 2800, dmg: 14, speed: 3.0, aggro: 19, respawn: EMBER_CREW_RESPAWN },
   magmalord: { name: 'Kharzul, the Magma Lord', level: 220, hp: 5200, dmg: 17, speed: 3.1, aggro: 30, respawn: 120 },
+  // The dead guard of the Tomb of Riddles under Casindora's southern dunes (src/data/greatSphinx.js).
+  tombjackal: { name: 'Tomb Jackal', level: 97, hp: 840, dmg: 11, speed: 3.9, aggro: 16, respawn: TOMB_CREW_RESPAWN },
+  embalmer: { name: 'Embalmer', level: 99, hp: 650, dmg: 12, speed: 3.0, aggro: 17, respawn: TOMB_CREW_RESPAWN },
+  sunvizier: { name: 'Horemkhu, the Sun-Vizier', level: 145, hp: 3000, dmg: 15, speed: 3.1, aggro: 19, respawn: TOMB_CREW_RESPAWN },
+  greatsphinx: { name: 'Ankharet, the Great Sphinx', level: 230, hp: 5500, dmg: 17, speed: 3.4, aggro: 30, respawn: 120 },
+  // The demons of the Hellmaw under Casindora's ash country (src/data/pitTyrant.js).
+  hellbrute: { name: 'Hellmaw Ravager', level: 102, hp: 900, dmg: 11, speed: 3.5, aggro: 16, respawn: HELL_CREW_RESPAWN },
+  hellcaller: { name: 'Hellcaller', level: 104, hp: 700, dmg: 12, speed: 3.0, aggro: 17, respawn: HELL_CREW_RESPAWN },
+  chainwarden: { name: 'Krazhul, the Chain-Warden', level: 150, hp: 3200, dmg: 15, speed: 3.4, aggro: 18, respawn: HELL_CREW_RESPAWN },
+  pittyrant: { name: 'Malzagoth, the Pit Tyrant', level: 245, hp: 5900, dmg: 18, speed: 3.2, aggro: 30, respawn: 120 },
 };
 
 /** Rocks whose wait is a range: World 1 picks from `respawn` to this many seconds each time one is mined (dragonite 3-5 min). */

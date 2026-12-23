@@ -68,6 +68,8 @@ import { SUNLESS_COURT, inSunlessCourt, sunlessCourtFloorAt } from '../src/data/
 import { BLACK_ROCK_COOLDOWN, BLACK_ROCK_LUNGE, BLACK_ROCK_RAGE, BLACK_ROCK_RING, BLACK_ROCK_SKILLS, BLACK_ROCK_STATES, blackRockSkillHits, pickBlackRockSkill } from '../src/data/blackRock.js';
 import { CYCLOPS_KING, CYCLOPS_KING_COOLDOWN, CYCLOPS_KING_LUNGE, CYCLOPS_KING_RAGE, CYCLOPS_KING_RING, CYCLOPS_KING_SKILLS, CYCLOPS_KING_STATES } from '../src/data/cyclopsKing.js';
 import { MAGMA_LORD, MAGMA_LORD_COOLDOWN, MAGMA_LORD_LUNGE, MAGMA_LORD_RAGE, MAGMA_LORD_RING, MAGMA_LORD_SKILLS, MAGMA_LORD_STATES } from '../src/data/magmaLord.js';
+import { PIT_TYRANT, PIT_TYRANT_COOLDOWN, PIT_TYRANT_LUNGE, PIT_TYRANT_RAGE, PIT_TYRANT_RING, PIT_TYRANT_SKILLS, PIT_TYRANT_STATES } from '../src/data/pitTyrant.js';
+import { GREAT_SPHINX, GREAT_SPHINX_COOLDOWN, GREAT_SPHINX_LUNGE, GREAT_SPHINX_RAGE, GREAT_SPHINX_RING, GREAT_SPHINX_SKILLS, GREAT_SPHINX_STATES } from '../src/data/greatSphinx.js';
 import { cleanHunterFx, cleanTalents, cleanWornEnchants, hunterFxPoint } from '../src/net/hunterFx.js';
 import { ENCHANT_BY_ID, armorGuards } from '../src/data/enchanting.js';
 import { CHICKEN_FLEE_RANGE, CHICKEN_LEASH, CHICKEN_RUN, CHICKEN_WALK } from '../src/data/chickens.js';
@@ -133,11 +135,14 @@ const PIRATE_KING_KIT = { skills: PIRATE_KING_SKILLS, cooldown: PIRATE_KING_COOL
 const DARK_PRINCE_KIT = { skills: DARK_PRINCE_SKILLS, cooldown: DARK_PRINCE_COOLDOWN, rage: DARK_PRINCE_RAGE, hits: darkPrinceSkillHits, pick: pickDarkPrinceSkill, ring: SUNLESS_COURT.ring, speed: 3.4, lunge: DARK_PRINCE_LUNGE };
 /** King Black Rock's rush carries him forward, never out of his throne hall; `fissures` is his only once he is enraged. */
 const BLACK_ROCK_KIT = { skills: BLACK_ROCK_SKILLS, cooldown: BLACK_ROCK_COOLDOWN, rage: BLACK_ROCK_RAGE, hits: blackRockSkillHits, pick: pickBlackRockSkill, ring: BLACK_ROCK_RING, speed: 3.0, lunge: BLACK_ROCK_LUNGE };
-/** The Cyclops King and the Magma Lord fight the same way, each with his own attacks and each kept to his own hall. */
+/** The Cyclops King, the Magma Lord, the Pit Tyrant and the Great Sphinx fight the same way, each with their own attacks and each kept to their own hall. */
 const CYCLOPS_KING_KIT = { skills: CYCLOPS_KING_SKILLS, cooldown: CYCLOPS_KING_COOLDOWN, rage: CYCLOPS_KING_RAGE, hits: CYCLOPS_KING.hits, pick: CYCLOPS_KING.pick, ring: CYCLOPS_KING_RING, speed: 3.1, lunge: CYCLOPS_KING_LUNGE };
 const MAGMA_LORD_KIT = { skills: MAGMA_LORD_SKILLS, cooldown: MAGMA_LORD_COOLDOWN, rage: MAGMA_LORD_RAGE, hits: MAGMA_LORD.hits, pick: MAGMA_LORD.pick, ring: MAGMA_LORD_RING, speed: 3.1, lunge: MAGMA_LORD_LUNGE };
-/** The giants and cinderkin who stand off and throw down a marked line, as the Orc Warlock does. */
-const GIANT_SHOOTERS = new Set(['cyclopshurler', 'stoneseer', 'embercaster', 'flamecaller']);
+const PIT_TYRANT_KIT = { skills: PIT_TYRANT_SKILLS, cooldown: PIT_TYRANT_COOLDOWN, rage: PIT_TYRANT_RAGE, hits: PIT_TYRANT.hits, pick: PIT_TYRANT.pick, ring: PIT_TYRANT_RING, speed: 3.2, lunge: PIT_TYRANT_LUNGE };
+const GREAT_SPHINX_KIT = { skills: GREAT_SPHINX_SKILLS, cooldown: GREAT_SPHINX_COOLDOWN, rage: GREAT_SPHINX_RAGE, hits: GREAT_SPHINX.hits, pick: GREAT_SPHINX.pick, ring: GREAT_SPHINX_RING, speed: 3.4, lunge: GREAT_SPHINX_LUNGE };
+const AREA_BOSS_KITS = { cyclopsking: CYCLOPS_KING_KIT, magmalord: MAGMA_LORD_KIT, pittyrant: PIT_TYRANT_KIT, greatsphinx: GREAT_SPHINX_KIT };
+/** The giants, cinderkin, demons and tomb guards who stand off and throw down a marked line, as the Orc Warlock does. */
+const GIANT_SHOOTERS = new Set(['cyclopshurler', 'stoneseer', 'embercaster', 'flamecaller', 'hellcaller', 'embalmer', 'sunvizier']);
 import { FISHING_CHARTER as CHARTER, inFishingCharter } from '../src/data/fishingCharter.js';
 import { TIDE_DEN, inGrandiosePool, inTideDen, onTideGround } from '../src/data/tideDen.js';
 import { darksycleFloorAt, inDarksycleDen } from '../src/data/darksycleDen.js';
@@ -2231,7 +2236,7 @@ export class World {
       const distance = Math.hypot(dx, dz);
       if (t < (monster.stunUntil || 0)) {
         // Stunned or flinching: no step, no strike (solo monsters do the same).
-        if (['windup', 'attack'].includes(monster.state) || GIANT_BUDGE_STATES.has(monster.state) || BELLWARDEN_STATES.has(monster.state) || MORROW_STATES.has(monster.state) || VELTHRA_STATES.has(monster.state) || SKYREND_STATES.has(monster.state) || QUAGMAW_STATES.has(monster.state) || GRIMTHRESH_STATES.has(monster.state) || SOBEKAR_STATES.has(monster.state) || PIRATE_KING_STATES.has(monster.state) || DARK_PRINCE_STATES.has(monster.state) || BLACK_ROCK_STATES.has(monster.state) || CYCLOPS_KING_STATES.has(monster.state) || MAGMA_LORD_STATES.has(monster.state)) monster.state = 'recover';
+        if (['windup', 'attack'].includes(monster.state) || GIANT_BUDGE_STATES.has(monster.state) || BELLWARDEN_STATES.has(monster.state) || MORROW_STATES.has(monster.state) || VELTHRA_STATES.has(monster.state) || SKYREND_STATES.has(monster.state) || QUAGMAW_STATES.has(monster.state) || GRIMTHRESH_STATES.has(monster.state) || SOBEKAR_STATES.has(monster.state) || PIRATE_KING_STATES.has(monster.state) || DARK_PRINCE_STATES.has(monster.state) || BLACK_ROCK_STATES.has(monster.state) || CYCLOPS_KING_STATES.has(monster.state) || MAGMA_LORD_STATES.has(monster.state) || PIT_TYRANT_STATES.has(monster.state) || GREAT_SPHINX_STATES.has(monster.state)) monster.state = 'recover';
         monster.recoverAt = Math.max(monster.recoverAt || 0, monster.stunUntil);
         monster.mv = 0;
         if (monster.state !== previous.state) this.dirtyMonsters.add(monster.id);
@@ -2292,10 +2297,10 @@ export class World {
         if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || monster.yaw !== previous.yaw || oldControllerId) this.dirtyMonsters.add(monster.id);
         continue;
       }
-      if (monster.type === 'cyclopsking' || monster.type === 'magmalord') {
-        const kit = monster.type === 'cyclopsking' ? CYCLOPS_KING_KIT : MAGMA_LORD_KIT;
+      if (AREA_BOSS_KITS[monster.type]) {
+        const kit = AREA_BOSS_KITS[monster.type];
         const rage = monster.hp < monster.maxHp / 2;
-        // The shared brain with his own attacks; the last of them is his only once he is enraged.
+        // The shared brain with the boss's own attacks; the last of them is used only once enraged.
         this.tickAreaBoss(monster, { ...kit, pick: (d, roll, last) => kit.pick(d, roll, last, rage) }, target, distance, dx, dz, dt, t);
         if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || monster.yaw !== previous.yaw || oldControllerId) this.dirtyMonsters.add(monster.id);
         continue;
