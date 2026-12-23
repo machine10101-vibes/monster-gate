@@ -1,3 +1,4 @@
+import { addWoodFire } from './woodFire.js';
 import * as THREE from 'three';
 import { TILE } from '../engine/materials.js';
 import { hash3 } from '../engine/voxel.js';
@@ -75,7 +76,8 @@ function dress(h) {
   const plain = (list, scale = 1, sink = 0.08, turn = 0) => (lx, y, lz, yaw) => h.put(next(list), lx, y - sink, lz, yaw + turn, scale);
   const pit = (s, tall = 1.9) => (lx, y, lz, yaw) => {
     h.put(next(m.pits), lx, y - 0.02, lz, yaw, s);
-    h.fire(lx, y + 0.42 * s, lz, 1.7 * s, tall * s, { color: FIRE, k: 1.25 });
+    addWoodFire(h.group, h.world.mats, h.OX + lx, y + 0.1 * s - 0.02, h.OZ + lz, yaw, 1.8 * s);
+    h.lamp(lx, (0.42 + tall * 0.6) * s, lz, FIRE, 7 + tall * s * 2.4, 1.25);
   };
   const torch = (s = 1) => (lx, y, lz, yaw) => {
     h.put(next(m.torch), lx, y - 0.05, lz, yaw, s);
@@ -91,7 +93,8 @@ function dress(h) {
     h.put(next(m.racks), lx, y - 0.05, lz, yaw);
     if (!smoke) return;
     h.put(next(m.pits), lx, y - 0.04, lz, yaw, 0.55);
-    h.fire(lx, y + 0.16, lz, 0.9, 0.95, { r: 6, color: FIRE, sparks: 9 });
+    addWoodFire(h.group, h.world.mats, h.OX + lx, y + 0.015, h.OZ + lz, yaw, 1);
+    h.lamp(lx, 0.73, lz, FIRE, 6, 1.3);
   };
   const ram = (s) => (lx, y, lz, yaw) => {
     h.put(next(m.straw), lx, y + 0.01, lz, yaw, 1.5);
@@ -123,7 +126,8 @@ function dress(h) {
   for (const a of [-0.62, -2.52, 0.86, 2.28, 1.12, 2.02]) h.stand(R.larder, a, 2.1, 1.9, rack(false), { solid: 1.6 });
   for (const a of [-0.24, Math.PI + 0.1]) h.stand(R.larder, a, 3.4, 2.1, (lx, y, lz, yaw) => {
     h.put(m.pot[0], lx, y - 0.05, lz, yaw, 1.02);
-    h.fire(lx, y + 0.24, lz, 2.4, 1.25, { r: 9, color: FIRE, sparks: 14 });
+    addWoodFire(h.group, h.world.mats, h.OX + lx, y, h.OZ + lz, yaw, 1.9);
+    h.lamp(lx, 0.99, lz, FIRE, 9, 1.3);
     h.motes(lx, y + 3.5, lz, { r: 1.3, rise: 3, n: 18, color: 0x8a7a66, size: 0.22, speed: 0.16, sway: 0.5 });
   });
   h.stand(R.larder, 2.72, 2.4, 1.5, plain(m.block));
@@ -208,9 +212,8 @@ function buildSeat(h) {
   for (let k = 0; k < 14; k++) h.solid(HEARTH.x + Math.cos((k / 14) * 6.283) * 4.6, HEARTH.z + Math.sin((k / 14) * 6.283) * 4.6, 0.9);
   for (const s of [-1, 1]) h.solid(HEARTH.x + s * 6, HEARTH.z, 0.6);
   h.hold(HEARTH.x, HEARTH.z, 6.5, 3.2);
-  h.fire(HEARTH.x, y + 0.9, HEARTH.z - 0.3, 5.2, 4.6, { r: 22, k: 1.7, sparks: 70, color: FIRE });
-  h.fire(HEARTH.x - 1.7, y + 0.6, HEARTH.z + 1.5, 3, 2.7, { r: 0, sparks: 20 });
-  h.fire(HEARTH.x + 1.9, y + 0.6, HEARTH.z + 1.2, 2.8, 2.4, { r: 0, sparks: 20 });
+  addWoodFire(h.group, h.world.mats, h.OX + HEARTH.x, y + 0.24, h.OZ + HEARTH.z, 0.3, 5.9);
+  h.lamp(HEARTH.x, y - h.sample(HEARTH.x, HEARTH.z) + 3.66, HEARTH.z, FIRE, 22, 1.7);
   h.halo(HEARTH.x, y + 3, HEARTH.z, 12, FIRE, 0.22, 0.3);
   h.lamp(x, 9, z + 2, 0xffb468, 13, 0.9);
   // A bowl of fire at each foot of the seat.

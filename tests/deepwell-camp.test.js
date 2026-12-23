@@ -30,6 +30,8 @@ const blocked = (w, x, z, r = 0.35) =>
 test('the Deepwell camp has a storage vault and a smelting forge that hunters can use', () => {
   const w = fakeWorld();
   const camp = placeDeepwellCamp(w);
+  const fire = w.group.getObjectByName('wood-fire');
+  assert.ok(fire?.children.some(m => m.material.isShaderMaterial), 'animated campfire between vault and forge');
   assert.equal(w.deepwellCamp, camp);
   assert.equal(camp.crate, camp.vault);
   assert.equal(camp.vault.name, 'Deepwell Vault');

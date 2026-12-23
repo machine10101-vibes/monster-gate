@@ -1486,7 +1486,7 @@ export function buildOrcBanner(seed = 1) {
   return bundle([[M, 0.0625, 13, 0, 6]]);
 }
 
-/** Stone ring, stacked logs, and a glow that lights the yard. */
+/** The stone rim. The logs and flame are added when the ring is placed. */
 export function buildOrcFire(seed = 1) {
   const M = new VoxelModel(22, 16, 22);
   for (let a = 0; a < 12; a++) {
@@ -1495,16 +1495,9 @@ export function buildOrcFire(seed = 1) {
     const h = 3 + (a % 3);
     M.box(x - 1, 0, z - 1, x + 2, h, z + 2, (px, py, pz) => jitter(0x5a5854, 0.08, hash3(px, py, pz, seed + a)));
   }
-  M.box(7, 1, 8, 16, 3, 11, orcLog(seed));
-  M.box(8, 2, 6, 12, 4, 16, orcLog(seed + 1));
-  M.box(9, 3, 9, 14, 5, 13, (x, y, z) => ((x + z) % 2 ? 0xffb347 : 0xff5a1a), true);
-  for (let i = 0; i < 7; i++) {
-    const x = 9 + (i % 4);
-    const z = 9 + ((i * 2) % 4);
-    const h = 4 + (i % 4);
-    M.box(x, 5, z, x + 2, 5 + h, z + 2, (px, py) => (py > 7 ? 0xffe27a : 0xff8a1a), true);
-  }
-  return bundle([[M, 0.0625, 11, 0, 11]]);
+  const ring = bundle([[M, 0.0625, 11, 0, 11]]);
+  ring.woodFireScale = 0.72;
+  return ring;
 }
 
 /** Skulls stacked on a stake. */

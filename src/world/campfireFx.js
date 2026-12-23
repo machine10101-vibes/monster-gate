@@ -31,11 +31,12 @@ const vertexShader = `
     vec2 offset = uv - vec2(0.5, mode < 0.5 ? 0.0 : 0.5);
     if (mode < 0.5) {
       // Follow projected world-up, retaining some height at bird's-eye angles.
-      float upright = clamp(modelViewMatrix[1].y, 0.0, 1.0);
+      float upright = clamp(normalize(modelViewMatrix[1].xyz).y, 0.0, 1.0);
       offset.y *= mix(0.48, 1.0, upright);
       view.z += uv.y * size.y * modelViewMatrix[1].z;
     }
-    view.xy += offset * size;
+    // The anchors already include the model scale. Match the billboard to it.
+    view.xy += offset * size * length(modelViewMatrix[1].xyz);
     gl_Position = projectionMatrix * view;
   }
 `;

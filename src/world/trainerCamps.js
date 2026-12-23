@@ -1,6 +1,6 @@
 import { VoxelModel, hash3, jitter } from '../engine/voxel.js';
 import * as M from './models.js';
-import { buildCampfire } from './gatherModels.js';
+import { placeCampFire } from './woodFire.js';
 import { TOWN } from './terrain.js';
 
 const J = (c, x, y, z, s = 0, a = 0.06) => jitter(c, a, hash3(x, y, z, s));
@@ -158,7 +158,6 @@ function buildBedroll(seed, main) {
  */
 export function buildTrainerCamps(world) {
   const m = world.models;
-  const fire = buildCampfire('oak');
   const spots = {};
   world.trainerCamps = [];
   OAK_TRAINER_CAMPS.forEach((camp, i) => {
@@ -181,9 +180,8 @@ export function buildTrainerCamps(world) {
     put(buildBedroll(seed, camp.main), -2.6, -2.2, 0.5, 1.1);
     put(buildBanner(seed, camp.main, camp.accent), 2.7, -1.5, 0, 1.25, 0.2);
 
-    const f = put(fire.logs, 1.9, 1.5, 0.4, 1.15, 0.55);
-    put(fire.flame, 1.9, 1.5, 0.4, 1.15);
-    world.lightSpots.push({ x: f.x, y: world.heightAt(f.x, f.z) + 0.8, z: f.z, color: 0xff9a3a });
+    const f = at(1.9, 1.5);
+    placeCampFire(world, f.x, f.z, face + 0.4);
     for (let k = 0; k < 7; k++) {
       const a = (k / 7) * Math.PI * 2;
       put(m.rocks[k % m.rocks.length], 1.9 + Math.cos(a) * 0.85, 1.5 + Math.sin(a) * 0.85, k, 0.42);
