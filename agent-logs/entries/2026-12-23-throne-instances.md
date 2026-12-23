@@ -48,5 +48,7 @@ On the merged tree unless it says otherwise:
 ## Release
 
 - Database: the migration was applied on 2026-12-23 as `20261223173054` and its file renamed to match. The live function was the same as the last recorded version before it, and is the same as the file after it.
-- The site, World 1: to follow in this file after the merge.
+- PR #877 squash-merged as `e4049de6` once `test-and-build`, `verify` and `verify-xp-persistence` passed.
+- Site: `Build and publish GitHub Pages` passed; `version.json` on monstergate.online reads `e4049de`.
+- World 1: Render deploy `dep-dcm0f6l9fdbs73fot03g` live at 17:42 UTC. `/healthz` answers `ok`, build `e4049de6afea`.
 - No edge function: none of their files changed, and `statBounds.js` takes an instance by any id.
