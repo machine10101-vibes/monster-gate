@@ -190,7 +190,7 @@ export const HERO = {
   pants: 0x2f221b, boots: 0x2b2019, metal: 0x8a8b91, metalDark: 0x4b4c52, strap: 0x5d4332, hero: true, seed: 3,
 };
 
-const HOT_WEAR = new Set(['magmaset', 'cyclopsset', 'urgothmantle']);
+const HOT_WEAR = new Set(['magmaset', 'cyclopsset', 'urgothmantle', 'dawnspiremantle', 'shadowkingshroud']);
 
 export function buildHumanoid(o = {}) {
   const c = { ...HERO, ...o };

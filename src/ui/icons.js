@@ -2,6 +2,7 @@ import { relicById } from '../data/instanceRelics.js';
 import { buildRelicModel } from '../entities/relicModels.js';
 import { LEGEND_SWORDS } from '../data/legendSwords.js';
 import { COURT_DELVE_ICONS } from './iconsCourtDelve.js';
+import { THRONE_ICONS } from './iconsThrone.js';
 
 const PAL = {
   k: '#15120f', w: '#ffffff', l: '#e4e8ef', g: '#a4a9b4', G: '#646973', d: '#3a3e48',
@@ -2173,6 +2174,8 @@ ART.magmadagger = [
 ];
 // The rare weapons of the Sunless Court and the Blackrock Delve, each drawn by hand (src/ui/iconsCourtDelve.js).
 Object.assign(ART, COURT_DELVE_ICONS);
+// And those of the two throne instances (src/ui/iconsThrone.js).
+Object.assign(ART, THRONE_ICONS);
 
 // Project the actual item once per icon. Bows stand vertically and capes face away.
 function relicIcon(g) {

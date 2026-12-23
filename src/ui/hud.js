@@ -7,6 +7,7 @@ import { MATERIALS } from '../data/catalog.js';
 import { iconCanvas, iconURL, uiIconURL } from './icons.js';
 import { gearById, GEAR, gearSalePrice } from '../data/catalog.js';
 import { GOODS } from '../data/gathering.js';
+import { THRONE_HALLS } from '../data/throneHalls.js';
 import { isUnsellableGood } from '../debug/transient.js';
 import { mountStats } from './stats.js';
 import { mountToast } from './lootFeed.js';
@@ -161,6 +162,13 @@ function caveMapLabels(cave) {
     return [
       { name: cave.kind === 'titanfold' ? 'Urgoth, the Cyclops King' : 'Kharzul, the Magma Lord', x: cave.nest.x, z: cave.nest.z - 3 },
       ...(cave.rooms || []).filter((r) => r.r > 12).map((r) => ({ name: r.name, x: r.x, z: r.z })),
+    ];
+  }
+  const throne = THRONE_HALLS.find((h) => h.kind === cave.kind);
+  if (throne) {
+    return [
+      { name: throne.kind === 'dawnthrone' ? 'The Holy Juggernaut' : 'The Shadow King', x: throne.nest.x, z: throne.nest.z - 3 },
+      ...throne.halls.filter((h) => h.crew).map((h) => ({ name: h.name, x: h.x, z: h.z })),
     ];
   }
   if (cave.kind === 'sunlesscourt') {

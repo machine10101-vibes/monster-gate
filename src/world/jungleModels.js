@@ -221,7 +221,7 @@ class MeshOut {
 }
 
 /** Face-culled mesher that merges coplanar, similarly coloured, unoccluded faces into larger quads. */
-function greedyBuild(m, size, ox, oy, oz, tol) {
+export function greedyBuild(m, size, ox, oy, oz, tol) {
   const sx = m.sx;
   const sy = m.sy;
   const sz = m.sz;

@@ -65,7 +65,7 @@ export const GROUND_HIGH = 8.5;
 export function groundAt(world, x, z, cas = casTerrain) {
   const r1 = (v) => Math.round(v * 10) / 10;
   // A den, hall or arena has its own floor, read before the open land (as World 1's monsters stand on it).
-  const area = world && [...AREA_KEYS.map((key) => world[key]), ...(world.casDens || [])].find((a) => a?.contains?.(x, z));
+  const area = world && [...AREA_KEYS.map((key) => world[key]), ...(world.casDens || []), ...(world.throneDens || [])].find((a) => a?.contains?.(x, z));
   if (area) {
     const walkable = world.playable ? !!world.playable(x, z) : true;
     const y = world.heightAt(x, z);

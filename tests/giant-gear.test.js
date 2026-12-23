@@ -155,7 +155,7 @@ test('each boss drops exactly three rare pieces whole and each captain exactly o
   const fx = src('../src/systems/rareProcs.js');
   for (const type of DENS.flatMap((d) => Object.keys(d.drops))) assert.match(fx, new RegExp(`\\n  ${type}\\(game, m, dmg, x, y, z\\) \\{`));
   // Later migrations only ever add to the list: the newest carries every piece the server may grant.
-  const sql = src('../supabase/migrations/20261223110952_world_reward_instance_relics.sql');
+  const sql = src('../supabase/migrations/20261223173054_world_reward_throne_gear.sql');
   for (const id of REWARD_GEAR) assert.ok(sql.includes(`'${id}'`), `${id} can be granted`);
 });
 

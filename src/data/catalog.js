@@ -8,6 +8,7 @@ import { WEAVER, WOVEN_GEAR, WOVEN_SETS } from './weaving.js';
 import { LEGEND_SWORDS, LEGEND_GROUP } from './legendSwords.js';
 import { COURT_DELVE_WEAPONS, COURT_DELVE_SETS } from './courtDelveGear.js';
 import { RELIC_DROPS, RELIC_GEAR } from './instanceRelics.js';
+import { THRONE_GEAR } from './throneGear.js';
 export { GEAR_DROPS };
 // Discovery views also show room-specific trophies. Only the base list rolls unconditionally.
 export const ALL_GEAR_DROPS = { ...GEAR_DROPS };
@@ -377,6 +378,32 @@ export const DROPS = {
   demonknight: [
     { id: 'demonash', chance: 0.35, qty: [1, 2], rate: 'Uncommon' },
   ],
+  // The knights of the two throne instances shed what the knights of the keeps do, and more of it. Their arms, capes
+  // and trinkets fall whole (src/data/throneGear.js).
+  holythroneguard: [
+    { id: 'holydust', chance: 0.8, qty: [1, 3], rate: 'Common' },
+  ],
+  holylightbearer: [
+    { id: 'holydust', chance: 0.9, qty: [1, 3], rate: 'Common' },
+  ],
+  dawnmarshal: [
+    { id: 'holydust', chance: 1, qty: [5, 8], rate: 'Common' },
+  ],
+  holyjuggernaut: [
+    { id: 'holydust', chance: 1, qty: [10, 16], rate: 'Common' },
+  ],
+  demonthroneguard: [
+    { id: 'demonash', chance: 0.8, qty: [1, 3], rate: 'Common' },
+  ],
+  demonhellcaster: [
+    { id: 'demonash', chance: 0.9, qty: [1, 3], rate: 'Common' },
+  ],
+  hellmarshal: [
+    { id: 'demonash', chance: 1, qty: [5, 8], rate: 'Common' },
+  ],
+  shadowking: [
+    { id: 'demonash', chance: 1, qty: [10, 16], rate: 'Common' },
+  ],
   tiger: [
     { id: 'tigerskin', chance: 1, qty: [1, 3], rate: 'Common' },
     { id: 'tigerclaw', chance: 0.8, qty: [1, 3], rate: 'Common' },
@@ -738,6 +765,44 @@ export const MONSTERS = [
     id: 'holyknight', name: 'Holy Knight', level: 11, temper: 'Righteous', style: 'Brawler', habitat: 'The white castle on tile 23, in the volcanic wasteland',
     desc: 'A giant knight in white and gold plate with glowing blue crosses and a ragged gold-trimmed cape. It smashes the ground with a rune-lit stone war hammer and calls pillars of holy light down on wherever you stand. It drops no parts, only whole pieces of its own gear, and rarely.',
     lore: KNIGHT_LORE.holyknight,
+  },
+  {
+    id: 'holythroneguard', name: 'Holy Knight Throneguard', level: 34, temper: 'Righteous', style: 'Melee', habitat: 'The Throne of Dawnspire, the halls inside the white castle on tile 23, reached by the monster gate in its courtyard',
+    desc: 'A Holy Knight of the inner guard: white and gold plate over Dawnspire blue, a crest of blue horsehair, and a glaive with a sun cut through its blade. Throneguards stand in ranks down each hall and hold it together. They draw the glaive well back and bring it across. The ward out of a hall stays shut while any of its company stand.',
+    lore: 'The knights on the walls are chosen for their arms. The Throneguard are chosen for having been offered something once, and having said no.',
+  },
+  {
+    id: 'holylightbearer', name: 'Holy Knight Lightbearer', level: 36, temper: 'Patient', style: 'Ranged', habitat: 'The back of each hall of the Throne of Dawnspire',
+    desc: 'A knight in a white hood with a halo of gold behind it and a sun burning on the end of a staff. Lightbearers stand behind the Throneguard and will not close: they mark a line down the floor, let the light gather, and send a bolt along it. A step off the line and it goes past.',
+  },
+  {
+    id: 'dawnmarshal', name: 'Ser Aurelion, the Dawn Marshal', level: 55, temper: 'Steadfast', style: 'Melee', habitat: 'The Chapel of Oaths, the last hall before the Dawn Throne in Dawnspire',
+    desc: 'The Juggernaut\'s marshal, a head taller than his knights: gilded from helm to heel, a crown of gold fleurs let into his helm, and the Daystar in his hands, a staff with a burning star caged in gold rays. Ser Aurelion holds the chapel with his company, and the last ward stays shut while any of them stand.',
+    lore: 'Every knight of Dawnspire swears in front of him, and he has never once raised his voice while they do it. He keeps the Daystar lit himself. It is said that it was already lit when it was given to him, and that nobody can say who gave it.',
+  },
+  {
+    id: 'holyjuggernaut', name: 'The Holy Juggernaut', level: 80, temper: 'Unyielding', style: 'Breaker', habitat: 'The Dawn Throne, at the far end of the Throne of Dawnspire inside the white castle on tile 23',
+    desc: 'The leader of the Holy Knights, nearly twice their size: a walking castle of white marble plate edged in gold, battlements on his shoulders, a rose window burning blue in his chest and a gold sun standing behind his helm. He carries Dawnbreaker, a maul carved like a cathedral. He brings it down in front of him, sweeps it across, lowers his shoulder and runs the length of the hall, and calls pillars of light down on whoever stands far off. When he drives the maul into the floor holy fire runs out in a ring. Hurt, he calls the dawn down in lines across the hall.',
+    lore: 'Nobody living has seen his face, and the knights will tell you, if you ask politely, that they have not either. They say he has sat down on the throne only twice since the war began, and that both times the sun was late.',
+  },
+  {
+    id: 'demonthroneguard', name: 'Demon Knight Throneguard', level: 40, temper: 'Merciless', style: 'Melee', habitat: 'The Throne of Hellspire, the halls inside the obsidian fortress on tile 14, reached by the monster gate in its courtyard',
+    desc: 'A Demon Knight of the inner guard: jagged black plate, a bull\'s horns on the helm, a blood-red cape with a skull burnt into it, a serrated sword and a spiked shield. Throneguards stand in ranks down each hall and hold it together. They draw the sword well back and hew across. The ward out of a hall stays shut while any of its company stand.',
+    lore: 'A Demon Knight who breaks and runs is sent to the walls. One who does not is sent inside, and is not seen on the walls again.',
+  },
+  {
+    id: 'demonhellcaster', name: 'Demon Knight Hellcaster', level: 42, temper: 'Cruel', style: 'Ranged', habitat: 'The back of each hall of the Throne of Hellspire',
+    desc: 'A knight in a blood-red cowl with two thin horns grown up through it, a brand of hellfire in one hand and a burning coal turning over the other. Hellcasters stand behind the Throneguard and will not close: they mark a line down the floor, let the fire gather, and throw it. A step off the line and it goes past.',
+  },
+  {
+    id: 'hellmarshal', name: 'Malgrath, the Hell Marshal', level: 62, temper: 'Furious', style: 'Melee', habitat: 'The War Forge, the last hall before the Shadow Throne in Hellspire',
+    desc: 'The Shadow King\'s marshal, a head taller than his knights: a ram\'s horns, a crown of iron with hellfire standing in it, a skull on either shoulder, plate cracked through with fire, and a demon\'s own horn at his belt for a dagger. Malgrath holds the forge with his company, and the last ward stays shut while any of them stand.',
+    lore: 'Malgrath broke the horn off the last demon that would not kneel, and has worn it since so that the others remember. He was a man, once. He remembers that too, and it does not help.',
+  },
+  {
+    id: 'shadowking', name: 'The Shadow King', level: 95, temper: 'Unfathomable', style: 'Duelist', habitat: 'The Shadow Throne, at the far end of the Throne of Hellspire inside the obsidian fortress on tile 14',
+    desc: 'The leader of the Demon Knights, nearly twice their size: black armour with nothing inside it but violet light and the dark, a crown of nine spikes, and a cloak that comes apart into smoke. He carries Duskreaver, a greatsword split down its length by a rift. He cuts across his front, brings the blade down in a line, goes into his own shadow and comes up out of another, and sends hands of shadow up under whoever stands far off. A ring of dread runs out from him, and right beside him is safe. Hurt, he puts the lights out.',
+    lore: 'Hellspire had a king before him, and the throne still has the marks. The Demon Knights do not say that he took it. They say the old king was sitting there one evening, and that when the lamps were brought in it was someone else.',
   },
   {
     id: 'keepwarden', name: 'Keep Warden', level: 12, temper: 'Unending', style: 'Brawler', habitat: 'The Endless Field between Hellspire and Dawnspire',
@@ -2328,6 +2393,9 @@ for (const { id, wtype, name, monster, cls, desc, it, ...req } of COURT_DELVE_WE
 for (const s of COURT_DELVE_SETS) {
   for (const [slot, id, name, def, desc] of s.pieces) GEAR.push({ id, type: 'armor', slot, name, monster: s.monster, set: s.id, def, reqDefense: s.reqDefense, desc, recipe: {}, found: true });
 }
+
+// The rare drops of the two throne instances (src/data/throneGear.js): found, never forged.
+GEAR.push(...THRONE_GEAR);
 
 GEAR.push(...RELIC_GEAR);
 
