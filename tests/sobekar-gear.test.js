@@ -23,7 +23,7 @@ const SETS = ['sobekarset', 'sobekarleather', 'sobekarcloth'];
 const RARE = ['sobekaraegis', 'sobekarfang', 'sobekarbow', 'sobekarquiver'];
 const PROCS = { sobekaraegis: 'Sailguard', sobekarfang: 'Death Roll', sobekarbow: 'Spine Volley', sobekarquiver: 'Riptide' };
 const sobek = GEAR.filter((g) => g.monster === 'sobekar');
-const forged = sobek.filter((g) => !RARE.includes(g.id));
+const forged = sobek.filter((g) => !g.found);
 const filled = (m) => { let n = 0; for (let i = 0; i < m.data.length; i++) if (m.data[i]) n++; return n; };
 const shape = (m) => { const c = []; for (let i = 0; i < m.data.length; i++) if (m.data[i]) c.push(i); return `${m.sx}x${m.sy}x${m.sz}:${c.join(',')}`; };
 
