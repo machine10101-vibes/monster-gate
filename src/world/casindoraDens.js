@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { buildBlackrockDelve } from './blackrockDelve.js';
+import { buildEmberdeep } from './emberdeep.js';
+import { buildTitanFold } from './titanFold.js';
 import { TILE } from '../engine/materials.js';
 import { hash3 } from '../engine/voxel.js';
 import { buildTerrainMeshes } from './terrain.js';
@@ -658,12 +660,14 @@ export function buildCasDen(world, def, extra = null) {
   };
 }
 
-/** All four, in the order the world lists them. */
+/** All six, in the order the world lists them. */
 export function buildCasindoraDens(world) {
   return {
     deeps: buildCasDen(world, CAS_DENS.deeps),
     sewers: buildCasDen(world, CAS_DENS.sewers),
     mine: buildCasDen(world, CAS_DENS.mine),
     blackrock: buildBlackrockDelve(world, buildCasDen),
+    titanfold: buildTitanFold(world, buildCasDen),
+    emberdeep: buildEmberdeep(world, buildCasDen),
   };
 }

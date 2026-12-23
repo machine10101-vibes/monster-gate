@@ -1,4 +1,5 @@
-// node agent-logs/mage-rogue-anim/poses.mjs <tag> <mage|rogue> [skill,skill|all] [held,held|all]
+// node agent-logs/mage-rogue-anim/poses.mjs <tag> <mage|rogue|ranger> [skill,skill|all] [held,held|all]
+// MOVE=fwd|back|left|right keeps the hunter running that way (facing held) through each move.
 // Plays every class skill and the basic three-step chain in the real game, one frame at a time with the game loop held,
 // and writes a contact sheet per move (front three-quarter row, right side row) plus joint and foot numbers.
 import { createRequire } from 'node:module';
@@ -7,6 +8,7 @@ const ROOT = new URL('../../', import.meta.url).pathname;
 const req = createRequire('/opt/node22/lib/node_modules/');
 const { chromium } = req('playwright');
 const { createServer } = await import(`${ROOT}node_modules/vite/dist/node/index.js`);
+const MOVE = process.env.MOVE || '';
 const [tag = 'before', classId = 'mage', skillArg = 'all', heldArg = 'all'] = process.argv.slice(2);
 const OUT = `${ROOT}agent-logs/mage-rogue-anim/${tag}`;
 mkdirSync(OUT, { recursive: true });
@@ -32,7 +34,7 @@ await page.waitForFunction(() => window.__game.started, null, { timeout: 120000 
 await page.waitForTimeout(4000);
 
 // Hold the loop, find the app's own three.js, and set up the stepper.
-await page.evaluate(async () => {
+await page.evaluate(async (MOVE) => {
   const g = window.__game;
   const url = performance.getEntriesByType('resource').map((e) => e.name).find((n) => /\/deps\/three\.js/.test(n));
   const THREE = await import(url);
@@ -180,9 +182,20 @@ await page.evaluate(async () => {
     cam.aspect = saved.aspect;
     cam.updateProjectionMatrix();
   };
+  // Running one way while facing another, as a hunter does behind the mouse.
+  const input = g.input;
+  const drive = (dir) => {
+    if (!dir) { g.input = input; return; }
+    const move = { fwd: [0, -1], back: [0, 1], right: [1, 0], left: [-1, 0] }[dir];
+    g.input = Object.create(input, { moveX: { value: move[0] }, moveY: { value: move[1] }, aim: { value: { has: true } }, touch: { value: false }, strafe: { value: false }, attackHeld: { value: false }, shieldHeld: { value: false } });
+    g.cam.yaw = p.yaw + Math.PI;
+    p.aimDir = new THREE.Vector3(Math.sin(p.yaw), 0, Math.cos(p.yaw));
+  };
   const settle = (n = 90) => { for (let i = 0; i < n; i++) { g.time = (g.time || 0) + 1 / 60; p.update(1 / 60); } };
   const itemFor = (held) => ITEMS.find((i) => i.id === held && i.held === held) || GEAR.find((x) => x.item && x.item.held === held)?.item;
   const equip = (held) => {
+    drive(null);
+    p.pos.copy(W.home || (W.home = p.pos.clone()));
     p.sheathKind = held;
     p.setHeld(held);
     p.showHeld(held);
@@ -196,6 +209,7 @@ await page.evaluate(async () => {
     W.pivotY = p.pivot.position.y;
     W.base = Math.min(box.setFromObject(p.model.ankleL).min.y, box.setFromObject(p.model.ankleR).min.y);
     W.held = held;
+    if (MOVE) { drive(MOVE); settle(40); }
     return itemFor(held);
   };
   const header = (text, cols) => {
@@ -361,13 +375,30 @@ await page.evaluate(async () => {
       settle(60);
       return { png: sheet.toDataURL('image/jpeg', 0.86), frames };
     },
+    // Moving with the weapon carried, no move played: one gait cycle.
+    gait(held) {
+      equip(held);
+      header('', 9);
+      sheet.width = 9 * TW;
+      const frames = [];
+      const labels = [];
+      for (let f = 0; f < 36; f++) {
+        g.time += 1 / 60;
+        p.update(1 / 60);
+        frames.push({ ...metrics(), u: f / 36 });
+        if (f % 4 === 0) { render(f / 4); labels.push(`f ${f}`); }
+      }
+      label(9, labels, `moving ${MOVE || 'none'} · ${held}`);
+      return { png: sheet.toDataURL('image/jpeg', 0.86), frames };
+    },
   };
-});
+}, MOVE);
 
 const MAGE = ['fireball', 'frostbolt', 'spark', 'flamewave', 'icenova', 'chainlightning', 'blink', 'meteor', 'glacier', 'thunderclap', 'inferno', 'blizzard', 'stormcall', 'arcanemissiles', 'cataclysm', 'absolutezero', 'tempest'];
 const ROGUE = ['stealth', 'sinisterstrike', 'gouge', 'ambush', 'evasion', 'kidneyshot', 'shadowstep', 'fanofknives', 'cripplingpoison', 'sprint', 'eviscerate', 'smokebomb', 'bladeflurry', 'vanish', 'deathmark', 'thousandcuts', 'shadowdance'];
-const HELDS = classId === 'mage' ? ['wand', 'tome', 'darkstaff'] : ['irondagger', 'ironsword', 'irononehammer'];
-const skills = skillArg === 'all' ? (classId === 'mage' ? MAGE : ROGUE) : skillArg === 'none' ? [] : skillArg.split(',');
+const RANGER = ['callwolf', 'packtactics', 'howl', 'callofthewild', 'wildhunt', 'poisonvolley', 'multishot', 'aimedshot', 'plaguearrow', 'snipe', 'heartseeker', 'rainofarrows', 'disengage', 'markedprey', 'toxiccloud', 'venomburst', 'blightstorm'];
+const HELDS = classId === 'mage' ? ['wand', 'tome', 'darkstaff'] : classId === 'ranger' ? ['darkbow', 'darkshortbow', 'darkcrossbow'] : ['irondagger', 'ironsword', 'irononehammer'];
+const skills = skillArg === 'all' ? ({ mage: MAGE, ranger: RANGER }[classId] || ROGUE) : skillArg === 'none' ? [] : skillArg.split(',');
 const helds = heldArg === 'all' ? HELDS : heldArg.split(',');
 const report = {};
 if (process.env.FRAMES) {
@@ -392,6 +423,10 @@ for (const held of helds) {
       save(`${classId}-${id}-${held}`, r.png);
       report[`${id}/${held}`] = r.frames;
     }
+  }
+  if (MOVE) {
+    const r = await page.evaluate((h) => window.__pose.gait(h), held);
+    save(`${classId}-gait-${held}`, r.png);
   }
   if (process.env.CHAIN !== '0') {
     const r = await page.evaluate((h) => window.__pose.chain(h), held);

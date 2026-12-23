@@ -2765,6 +2765,16 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Iterations 1 and 2, two-client check. It reported `Bearaid's screen never showed the darkelfrogue wind up and strike` and `page.screenshot: Timeout 90000ms exceeded`. Root cause: the check read each monster once a frame, and software-drawn pages are slower than a 0.35 second stroke; the browser's screenshot also waited on those frames. Now it records each state where the game applies it, draws only for pictures and reads them from the canvas. Outcome: all three camps pass.
 - Same two iterations: once in each, the killer's screen still showed the fallen raider standing (`server true, screens false,true`), 0.5 s and 8 s after the kill. Root cause unknown; suspected backlog on the slow page. With the corrected check, 29 kills in a row fell on both screens, orcs included. A trace (`fall-trace`) now prints if it returns.
 
+## 2026-12-22 — The Titan's Fold and the Emberdeep (two giant instances)
+- Task: two boss instances (cyclops, molten lava lord) with mobs, mini bosses, gear and rare drops. Iteration 1, models. Exact error (by eye, contact sheet): the cinderkin read as solid fire, not rock. Root cause: my `seam()` lit about 55% of the surface. Retry reason: rewrote it as brick-bond seams 0.62 wide between larger plates, with calmer fire colours. Outcome: they read as cracked lava rock.
+- Iteration 1, models. By eye: the Cyclops King's mantle was a black slab; thralls and casters were orc-sized though the brief is giants; the Magma Lord's shoulder flames tipped over with his arms in every swing. Root causes: flat dark paint; scales copied from the Delve; pauldrons hung from the arms. Fixes: a fur ramp; scales 2.0/1.85 with radii to match; pauldrons hung from the body. Outcome: fixed, re-rendered.
+- Iteration 1, build. `vite` parse error at `src/data/catalog.js:874`. Root cause: a `sed` I ran replaced `hunter\'s` with an unescaped apostrophe inside a single-quoted string. Retry reason: re-escaped it. Outcome: catalog imports; lesson: edit quoted prose with an exact-match script, not sed.
+- Iteration 2, server patch. `AssertionError` from my own patch script on `server/world.js`, twice. Root cause: I matched the ranged-attack line as it was when the Delve landed; PR #727 has since added three raiders to it. Retry reason: matched a shorter piece of the line. Outcome: applied. The first failed run had already written four other server files, which were correct and kept.
+- Iteration 3, tests. `tests/blackrock-delve.test.js` (SHOOTERS line, casDens line) and `tests/dens.test.js` (landing ids) failed: `The input did not match the regular expression` / deep-equal on ids. Root cause: they pin lines and lists the new dens extend. Updated in the same change, as AGENTS.md asks. `tests/quest-integrity.test.js`: `emberdeep: level must be a whole number 1-99`; my quest said 105. Set to 99.
+- Iteration 3, by eye in the den: Urgoth stood in his own hearth fire. Root cause: the hearth was 7 from his post with stones out to 4.6 and he is 2.3 wide. Moved the hearth back to 11.5 from his post. Not re-photographed after the move.
+- Gear helper's report said 222 tests failed on the WIP commit with `TypeError ... (reading 'name')` at `server/content.js:349`. Root cause: its worktree was cut from the commit that had the den posts but not yet their server STATS. Not a fault once merged; the full run after the merge is the evidence (see progress.md).
+- Reflection (last 10–20 entries): three entries in this and the previous two instance tasks are "a test pins a line that the next den extends". Proposed improvement for the owner to approve (not applied): add to AGENTS.md "tests of shared lists should match with `[^\]]*` or `includes`, not the exact line", so a new den does not have to edit an older den's test.
+
 ## 2026-12-22 06:31 UTC — Dark elf art
 - Iteration 1. Git transport returned “self-signed certificate in certificate chain” then “could not read Username”. Used GitHub file reads at 9426e33 for the model dependency graph. Full checkout unavailable.
 - Iteration 1. “/usr/lib/chromium/chromium: not found” from a wrapper without a binary. Switched to packaged Chromium. “net::ERR_CONNECTION_REFUSED” across isolated commands resolved by starting the server with the check. “Cannot read properties of undefined (reading 'rotation')” in the preview came from assuming all rigs use sword. Guarded the pose by rig. WebGL succeeded.
@@ -2772,6 +2782,83 @@ Improvement proposal: add a repository snapshot materialization command to the t
 ### 2026-12-22 — Player frame Stamina release: merge refused
 - Task: merge PR #756 (Stamina meter). Iteration 1. Attempted approach: squash-merge after CI passed. Exact error: `gh: Pull Request has merge conflicts (HTTP 405)`. Root cause: main got release note #755 (log-only) while CI ran; both touched the end of `agent-logs/progress.md`. Retry reason: merged main again, kept both log entries; main's change is the log file only. Outcome: see the release note.
 
+### 2026-12-22 09:05 UTC — Casindora pass
+- Iteration 1, photo captures. Attempted: screenshots against the dev server while editing. Error: pages reloaded mid-capture and batches died. Root cause: vite hot reload on every source edit. Retry: serve a copied snapshot on its own port. First snapshot failed with an unresolved import of `supabase/functions/_shared/linkAuth.js` because the copy left `supabase/` out; copied the whole repo. Outcome: works.
+- Iteration 1, `tests/casindora-fishing.test.js`: `fish_cas_13: surface 16.154 vs 16.23`. Root cause: Skymere's new shore moved the Aldwater's level at the falls. Updated the spot's y. Outcome: passes.
+- Iteration 1, road test: `sunwell-path starts nowhere`. Root cause: it began at a road vertex that smoothing cuts off. Moved the start to mid-segment. Outcome: passes.
+- Iteration 1, audit: emberjaw-trail had a 0.88 step (its junction sat beside the Ember Watch pad's anchor) and thunderhold-climb cut a 20-deep trench (0.08 grade cap up a cliff). Moved the junction; added a per-road `grade` and a switchback. Outcome: both walk.
+- Iteration 2, captures: two of three browsers were killed. Root cause: kernel OOM with three software-GL browsers, the test suite and a debug browser at once. Retry: one browser at a time. Outcome: works.
+- Iteration 2, volcanic trail still tan at tint 0.6. Root cause: the path tile's own colour; switched volcanic roads to the gravel tile. Outcome: grey in photos.
+- Iteration 3, `npm test`: `fish_cas_1: bank in water`. Root cause: the bank stood on the river's levee inside Glasmere, which the outflow fix removed. Moved the spot and its bank to the true shore. Outcome: 2459/2459.
+- Iteration 3, Highmead showed no buildings. Root cause: its crossing road fails every `spotFree` check on the pad (so it was empty before too). Placements now step back from the road. Outcome: cottage, tent, well, lamp in the photo.
+- Reflection (latest entries): three of these were fishing spots or roads pinned to terrain that moved. Proposal, not applied: add to AGENTS.md "after changing Casindora lake or river shape, run `node --test tests/casindora*.test.js` before anything else". Needs human approval.
+## 2026-12-22 — Noreldin terrain audit, iteration 1
+- Task: "go over the entire continent" audit; narrowing Gilantre's bridge roads.
+- Attempted approach: new `onBridgeRoad` helper in `src/world/gilantre.js` using `smoothstep`.
+- Exact error: `ReferenceError: smoothstep is not defined` at `gilantre.js:725` (from `carveGilantre`), on the first headless land build.
+- Root cause: `gilantre.js` imported `lerp` and `clamp` from the voxel engine but not `smoothstep`; I did not check the import line before using it.
+- Retry reason: add the import. Outcome: fixed, headless build runs.
+
+### 2026-12-22 10:15 UTC · Humanoid weapon grips · iteration 1
+- Attempted: four copies of the contact-sheet script at once, one Vite server each.
+- Exact error: no output; every copy hit its 200 s timeout.
+- Root cause: not confirmed; probably the four servers contending for one Vite dependency cache.
+- Retry reason: the sheets were still needed. One server with a browser page for each group.
+- Outcome: all groups drawn in 21 s.
+
+### 2026-12-22 10:22 UTC · Humanoid weapon grips · iteration 1
+- Attempted: `npm test` in one piece beside the build, with a 280 s limit.
+- Exact error: exit 124 (timeout), no failing test reported.
+- Root cause: the whole suite takes longer than that limit on this 4-core machine.
+- Retry reason: a full result is required. Split the files into three parallel parts.
+- Outcome: 2,498 passed, 0 failed.
+- Reflection: no three similar failures in the latest entries I reviewed; no rule change proposed.
+
+### 2026-12-22 10:50 UTC — Giant instances release note: conflict with main
+- Task: release note PR #775. Iteration 1. Attempted approach: open the PR from the released commit. Exact state: `mergeable: false`, `dirty`; no CI run started. Root cause: another entry reached the end of `agent-logs/progress.md` on main at the same time. Retry reason: merged main and kept both entries. Outcome: pushed again, see the PR.
+
+## 2026-12-22 10:33 UTC — Frozen Throne visuals
+- Iteration 1. Local preview setup encountered "SyntaxError: closing parenthesis ']' does not match opening parenthesis '('", caused by escaping in the dependency scan. Used raw strings and resolved imports. "Cannot read properties of undefined (reading 'delay')" came from a partial workspace with old den data. Refreshed the den definitions from b2868d2.
+- Iteration 1. Preview harness hit "Cannot read properties of undefined (reading 'emit')" and an invisible King. Supplied the missing particle sink and lookSm input. Matched cameras now show the idle and rake poses.
+- Iteration 2. Local smoke returned "Cannot find package 'ws'" after temp dependencies expired and "Cannot read properties of undefined (reading 'name')" from older server stats. Restored dependencies and matching server content. Two-client smoke passed.
+- Iteration 2. The one-hand hammer used handHammers.js over the legacy builder. The scratch edit helper hit "ValueError: substring not found" when reading the original instead of the working copy. Corrected the input, removed the unused edit and checked the active hammer render.
+- Iteration 3. First snow wolf sculpt grew to 86394 triangles. Reduced sampling and merged deep faces for a 53454-triangle result. Pose and mesh checks passed.
+
+## 2026-12-22 12:45 UTC — Budge Nest visual review
+- Iteration 1. The first summit render showed a broad, straight dirt edge near the boss and straw cups overlapping at the back. A wide radial cutoff and oversized woven rims caused this. Iteration 2 reduced the rim height and radius and broke up the soil transition using local noise. Matching-camera WebGL renders showed distinct cups and a clearer grass arena. Collision and spawn comparison passed.
+
+### 2026-12-22 12:50 UTC — Giant gear third detail round: detached voxels on the Slagtooth
+- Task: third art round on the giant dens' weapons. Iteration 1. Attempted approach: a barb of black glass off each end of the magma dagger's guard, drawn with the tapering `glassSpike` tube. Exact error: `magmadagger has detached voxels` `1212 !== 1220` (tests/daggers.test.js:124). Root cause: the thin tip of each tube touched the rest only corner to corner. Retry reason: drew the barbs voxel by voxel, face to face. Outcome: dagger tests pass; full suite 2499 pass, 0 fail.
+- Same task: the armor helper stopped at a usage limit (HTTP 429) with its edits uncommitted; resumed after the reset and it finished.
+
+### 2026-12-22 — Release note #781 closed by a branch reset
+- Task: release note for #780. Iteration 1. Attempted approach: one script that waited for CI, merged if green, then reset the branch to main and force-pushed. Exact state: CI still `in_progress` when the wait ended, the merge was skipped, the reset ran anyway; GitHub closed #781 with 0 changed files. Root cause: the reset did not depend on the merge having succeeded. Retry reason: restored commit 4b58a9e7 to the branch and reopened #781. Outcome: nothing lost; main was never touched. Reset the branch only after the merge call returns `merged: true`.
+
+### 2026-12-22 — Fist through the chest, then a bow canted too far
+- Task: mage and ranger animations. Iteration 1. Attempted approach: limit how far the weapon hand moves in a frame. Exact error: `darkstaff step 1 frame 10: primary grip enters chest` (tests/weapon-rig.test.js). Root cause: the shortened path from one side to the other runs through the body. Retry reason: steer the fist round the torso (`clearAttackGrip`) after limiting it. Outcome: fixed.
+- Iteration 2. Exact error: `budgeshortbow step 2: the bow is up for the shot (0.79)`. Root cause: the new low shot canted the bow 0.85 rad; the test wants it upright at the release. Retry reason: cant reduced to 0.52, test unchanged. Outcome: passes.
+- Two-hunter check, iteration 1: `Cannot set property moveX of #<Input> which has only a getter`, 7 checks failed. Root cause: the harness's stand-in input had no setters and it read the wrong list of remote hunters. Outcome: harness fixed, all pass.
+## 2026-12-22 — Rare drops for the Sunless Court and the Blackrock Delve
+- Task: rare weapon and armor drops for the two captains and two rulers. Iteration 1, picture sheets. Attempted: two contact sheets back to back in one foreground command. Exact error: the command passed the 120 second limit and was moved to the background. Root cause: each sheet starts its own Vite and a software-drawn browser and takes one to two minutes. Retry reason: run one sheet per command with a longer limit. Outcome: works.
+- Iteration 1, `npm test` with the new data and placeholder models: 12 failures. Root cause: lists and counts that pin existing gear (`tests/daggers.test.js` rare dagger list, `tests/greatswords.test.js` count 35, `tests/ice-den.test.js` and `tests/orc-drops.test.js` "newest reward migration", `tests/monster-weapons.test.js` and `tests/rogue-class.test.js` "every hammer is forged"), plus placeholder models with no bow string and identical shapes. Retry reason: update the pinned lists in the same change, as AGENTS.md asks; the model failures wait for the real models. Outcome: see the progress entry.
+- Iteration 1, `server/tests/court-delve-drops.test.js`: `SyntaxError: The requested module '../persistence/memory.js' does not provide an export named 'createMemoryStore'`. Root cause: I guessed the export name; it is `createMemoryAdapter`. Outcome: fixed.
+- Iteration 2, same file: 8 of 9 failed with `<type> died`. Exact server reply: `Monster is in another area.` Root cause: `server/combat-loot.js` refuses a blow when the hunter's `zone` is not the monster's, and the test hunter was moved to the captain's x and z but left in the open world's zone. Retry reason: set the test session's zone to the monster's. Outcome: 9 of 9 pass.
+- Iteration 1, two-client check: `page.screenshot: Timeout 30000ms exceeded`. Root cause: two 1280 wide software-drawn pages photographed at once while four model jobs were also drawing; the same thing happened in the dark raiders check. Retry reason: one large page at a time, 180 second limit. Outcome: see the progress entry.
+- Iteration 3, `npm test` with the real models: `not ok - back carry and wrist grips stay aligned across the weapon catalog`, `vaelshortbow: the string rides on top (0.04)`. Root cause: the short bow's recurve brought its nocks back level with the grip, so the string sat only four hundredths behind it; the carry needs five. Retry reason: eased the recurve from 10 to 6 voxels. Outcome: passes.
+- Iteration 3, bag picture from the two-client check: the Court's weapons could hardly be seen. Root cause: night-glass was painted near black (0x15131d) and the bag's ground is near black; the picture sheets use a lighter ground, so the sculpting did not show it. Retry reason: lifted the glass, horn, wood and silk to dark indigo, in two steps, and looked at the bag again. Outcome: every weapon reads in the bag.
+- Iteration 3, merge of main: conflicts in `rewardGear.js`, `catalog.js`, `knights.js`, `player.js`, `weaponModels.js`, two tests and this log, all from the giant den gear landing in the same lists. Kept both sides. The reward migration was rebuilt on main's new `20261222095334_world_reward_giant_gear.sql`, and `tests/giant-gear.test.js` now reads the newest migration. Outcome: 2196 client and 325 server tests pass.
+- Iteration 4, two-client check, new hit-effect step: `ReferenceError: both is not defined`. Root cause: I used a name from an older check script that this one never declared. Outcome: declared; the step passes.
+- Reflection (latest entries): three sessions today each added rare gear and each had to re-point "the newest reward migration" in other dens' tests. Proposal, not applied: have those tests find the newest `*_world_reward_*.sql` by sorting the folder instead of naming it. It changes a test helper, not a rule; left for the owner to decide.
+
+### 2026-12-22 — Limb joints: test process killed for memory
+- Task: wrists and ankles for all monsters. Iteration 1. Attempted approach: cut meshes and move the free hand's props to the new wrist. Exact error: `signal: 'SIGKILL'` in tests/orc-warband.test.js, peak 13635 MB against 183 MB before. Root cause: the test compared `parts.orb.parent` with the elbow; the orb now hangs from the wrist, and node's assert ran out of memory printing the two scene trees. Retry reason: test expectation updated to the wrist. Outcome: passed.
+- Same task: `tests/ice-den.test.js` pinned `parts.elbowR.add(grip)`; the axe now hangs from the wrist, pin updated. Outcome: passed.
+- Same task: the knights got no feet (`demonknight feet 0 !== 2`). Root cause: the cutter skipped meshes without painted colours and the knights are textured. Now carries every attribute. Outcome: passed.
+- Same task: `snowyeti does not float as its legs part: 0.1175`. Root cause: a guessed limit in my own new test; the body does rise on its toes. Now measures the lower foot against the ground. Outcome: passed.
+- Same task: two sheet runs at once, six browser pages: `page.evaluate: Target crashed` (out of memory). Now two pages per run; the crash check of all types moved to Node. Outcome: passed.
+
+### 2026-12-23 — Merge of main committed with conflict markers in the logs
+- Task: release of the monster joints. Iteration 1. Attempted approach: a script to keep both sides, then commit and push in the same command. Exact error: `AssertionError` in the script; the commit ran anyway and pushed `<<<<<<<` lines in both log files (555a87a5). Root cause: the script's check also matched an older entry that quotes the markers, and the commit did not depend on the script passing. Retry reason: match markers at line starts only, stop on failure. Outcome: fixed in the next commit, before the merge.
 ## 2026-12-22 08:04 UTC — PR #754 review: dark elf art
 - Task: review and update the Court redesign. Iteration 1. Merging main conflicted in `agent-logs/progress.md`; kept both entries. Outcome: resolved.
 - Iteration 1, model sheets before and after. The Shadowguard's white crown showed through the top of the helmet, because the new head is as tall as the helm. Painted the crown in the helm's black steel. The camp elves' collars drew three bright rims over dark gaps with a row of studs down the middle and read as a bare ribcage. Closed the leaves into one plate with one bright rim and one stone. Outcome: both read correctly in the sheets.

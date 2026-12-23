@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { warband, GRIP } from './orc.js';
+import { warband, BLADE_GUARD, GRIP } from './orc.js';
 import { lit } from './sculptKit.js';
 
 const { U, kit, slab, mesh, tone, IRON, BRASS, RED, FUR, LEATHER, WOOD } = warband;
@@ -193,7 +193,7 @@ function blade({ rogue, gem }, elbow, mat) {
   const hand = new THREE.Group();
   hand.name = 'dagger';
   hand.position.set(0, -13 * U, 0.3 * U);
-  hand.rotation.y = 0.77;
+  hand.rotation.x = BLADE_GUARD.wrist;
   hand.add(mesh(m, 7, h, 9, mat));
   elbow.add(hand);
 }
@@ -382,8 +382,9 @@ function raider(kind, cloth, gem) {
       if (dwarf) continue;
       const arm = p['arm' + side];
       arm.rotation.z = side === 'L' ? -0.13 : 0.13;
-      arm.rotation.x = side === 'L' && !rogue ? 0.06 : -0.3;
-      p['elbow' + side].rotation.x = rogue ? -0.5 : -0.35;
+      const armed = side === 'R' || rogue;
+      arm.rotation.x = armed ? BLADE_GUARD.arm : 0.06;
+      p['elbow' + side].rotation.x = armed ? BLADE_GUARD.elbow : -0.35;
     }
     if (mage) p.orb.position.set(0, -15 * U, 8 * U);
     if (mage || warrior) {

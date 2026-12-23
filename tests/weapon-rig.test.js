@@ -3,7 +3,7 @@ import test from 'node:test';
 import * as THREE from 'three';
 import { Player } from '../src/entities/player.js';
 import { RemoteHunter } from '../src/entities/remote.js';
-import { weaponFamily } from '../src/entities/weaponCombat.js';
+import { haftCarry, weaponFamily } from '../src/entities/weaponCombat.js';
 import { SUPPORT_FAMILIES } from '../src/entities/hunterArms.js';
 import { ITEMS } from '../src/data/items.js';
 import { GEAR } from '../src/data/catalog.js';
@@ -18,6 +18,7 @@ test('back carry and wrist grips stay aligned across the weapon catalog', () => 
   const scythes = new Set();
   const staves = new Set();
   const axes = new Set();
+  const hammers = new Set();
   const bows = new Set();
   const catalog = GEAR.filter(gear => gear.type === 'weapon' && gear.item);
   const hotbar = ITEMS.filter(item => ['melee', 'ranged'].includes(item.kind))
@@ -65,9 +66,9 @@ test('back carry and wrist grips stay aligned across the weapon catalog', () => 
     } else if (family === 'staff') {
       assertStaffCarry(player, held);
       staves.add(held);
-    } else if (family === 'heavy' && comboStyle({}, held) === 'axe' && !/pick/.test(held)) {
+    } else if (haftCarry(held)) {
       assertAxeCarry(player, held);
-      axes.add(held);
+      (haftCarry(held) === 'hammer' ? hammers : axes).add(held);
     } else if (family === 'bow') {
       assertBowCarry(player, held);
       bows.add(held);
@@ -110,7 +111,7 @@ test('back carry and wrist grips stay aligned across the weapon catalog', () => 
       }
     }
     // The second hand comes onto a scythe's haft for the swing.
-    if (axes.has(held)) {
+    if (axes.has(held) || hammers.has(held)) {
       assert.ok(swingIk > 0.9, `${held}: both hands on the haft in the swing (${swingIk.toFixed(2)})`);
       assert.ok(Math.abs(m.heldSlot.children[0].position.z) < 0.05, `${held}: the hands go back to the foot of the haft for the swing`);
     }
@@ -119,6 +120,8 @@ test('back carry and wrist grips stay aligned across the weapon catalog', () => 
   assert.ok(carried.size > 100);
   assert.ok(scythes.size >= 15, `every scythe is carried in one hand (${scythes.size})`);
   for (const held of ['axe', 'yetikingaxe']) assert.ok(axes.has(held), `${held} is carried in one hand`);
+  for (const held of ['hammer', 'ironhammer', 'holyhammer_twohand', 'urgothmaul', 'kharzulmaul']) assert.ok(hammers.has(held), `${held} is carried in one hand by mid-haft`);
+  for (const held of ['irononehammer', 'holyhammer', 'pickaxe']) assert.ok(!hammers.has(held) && !axes.has(held), `${held} is a one-handed weapon`);
   assert.ok(staves.size >= 15, `every staff is carried in one hand (${staves.size})`);
   assert.ok(bows.size >= 25, `every bow is carried in one hand (${bows.size})`);
   assert.ok(trailed.size >= 30, `every greatsword trails (${trailed.size})`);
@@ -182,7 +185,7 @@ function assertTrailingGreatsword(player, label) {
  * ground without touching it.
  */
 /**
- * A two-handed axe at rest: carried in the weapon hand alone about halfway down the haft, the other hand off
+ * A two-handed axe or hammer at rest: carried in the weapon hand alone about halfway down the haft, the other hand off
  * it, the haft running forward past the hip with the head in front, the blade upright, clear of the ground.
  */
 function assertAxeCarry(player, label) {

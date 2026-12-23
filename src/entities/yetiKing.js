@@ -181,14 +181,13 @@ function paintTorso() {
   const bx = Math.floor(TX * K);
   const bz = frontZ(T, bx, by) + 1;
   if (KING) {
-    // An ice-rimed buckle where they cross.
-    for (let dy = -3; dy <= 3; dy++)
-      for (let dx = -3; dx <= 3; dx++) {
-        const m = Math.abs(dx) + Math.abs(dy);
-        if (m > 4) continue;
-        put(T, bx + dx, by + dy, bz, m > 2 ? J(P.iceDeep, dx, dy, 1, 43) : lit(P.eye));
-        if (m <= 2) put(T, bx + dx, by + dy, bz + 1, lit(m ? P.eye : P.eyeHi));
-      }
+    // A raised frostheart in a bronze-edged socket at the crossing.
+    for (let dy = -10; dy <= 10; dy++) for (let dx = -8; dx <= 8; dx++) {
+      const d = Math.abs(dx) + Math.abs(dy) * 0.78;
+      if (d > 8) continue;
+      const c = d > 6.5 ? 0xe5b06b : d > 4.5 ? 0x142b50 : d > 3 ? 0x127594 : lit(dx > 0 ? 0x45e6ff : P.eyeHi);
+      for (let z = bz - 5; z <= bz + 2 + (8 - d) * 0.55; z++) put(T, bx + dx, by + dy, z, c);
+    }
   } else {
     // Knotted over a toggle of old bone.
     tube(T, [[TX - 3.4, ty(15.4), bz / K + 1.2], [TX + 3.4, ty(13.4), bz / K + 1.2]], 1.15, 1.15, (t, x, y, z) => fangC(Math.abs(t - 0.5) > 0.36 ? 0 : 1, x, y, z));
@@ -384,11 +383,11 @@ function paintJaw() {
 }
 
 /* -------------------------------- crown ------------------------------- */
-/** A band of deep glacier ice with nine jagged shards, tall and short by turns, and a frost gem at the brow. */
+/** A band of deep glacier ice with ten jagged shards, tall and short by turns, and a frost gem at the brow. */
 function paintCrown() {
   const M = newModel(36, 30, 36);
   const C = 18 * K;
-  const points = 9;
+  const points = 10;
   for (let y = 0; y < M.sy; y++)
     for (let z = 0; z < M.sz; z++)
       for (let x = 0; x < M.sx; x++) {
@@ -400,7 +399,7 @@ function paintCrown() {
         const turn = (Math.atan2(dx, dz) / (Math.PI * 2) + 1) * points + 0.5;
         const idx = Math.floor(turn) % points;
         const k = Math.abs((turn % 1) - 0.5) * 2;
-        const tall = idx % 2 === 0 ? 20 + (idx % 4 === 0 ? 3 : 0) : 12.5;
+        const tall = idx % 2 === 0 ? idx === 0 ? 28 : 21 : 13;
         const peak = 4.6 + (tall - 4.6) * Math.max(0, 1 - k * 1.25);
         if (uy > peak) continue;
         // The ring flares as it rises and the shards thin toward their points.
@@ -409,10 +408,11 @@ function paintCrown() {
         if (d > r || d < r - thick) continue;
         const h = (uy - 4.6) / (tall - 4.6);
         let c;
-        if (uy < 4.6) c = uy < 0.8 || uy > 3.8 ? J(P.iceHi, x, y, z, 61) : J(hash3(x >> 1, y, z >> 1, 62) > 0.5 ? P.iceDeep : 0x3a76b4, x, y, z, 63);
+        if (uy < 4.6) c = J(uy < 0.8 || uy > 3.8 ? 0xeab977 : 0x193056, x, y, z, 61);
+        else if (k < 0.11 && h < 0.68) c = lit(0x4ffaff);
         else if (h > 0.82) c = lit(0xeafcff);
         else if (k > 0.72 * (1 - h)) c = J(P.iceHi, x, y, z, 64);
-        else c = J(h > 0.45 ? P.ice : hash3(x >> 1, y >> 1, z >> 1, 65) > 0.4 ? P.iceDeep : P.ice, x, y, z, 66);
+        else c = J(h > 0.48 ? 0x4aafda : turn % 1 > 0.5 ? 0x22477d : 0x287eae, x, y, z, 66);
         put(M, x, y, z, c);
       }
   // The gem and a rune-lit stud under each tall shard.
@@ -437,24 +437,26 @@ function paintArm(side) {
   furBlob(A, CX, 35, CZ, 7.6, 4.6, 7.4, 404, 0.94);
   furBlob(A, CX, 25, CZ + 0.5, 10.2, 10.5, 9.8, 405, 1);
   furBlob(A, CX, 14.5, CZ + 0.5, 7.4, 3.8, 7, 406, 0.92);
-  // The hand: a slab of bare knuckles with four hooked claws of ice and a thumb turned toward the body.
-  blob(A, CX, 9.5, CZ + 1.4, 9.6, 5.6, 8.2, (x, y, z, dx, dy) => (dy > 0.1 ? furC(x, y, z, 1.02) : skinC(x, y, z, 0.9)), 407, 0.08);
-  for (let i = 0; i < 4; i++) {
-    const fx = CX - 5.7 + i * 3.8;
-    const lean = (i - 1.5) * 0.5;
-    blob(A, fx, 6.4, CZ + 8, 2.1, 2.7, 3.4, (x, y, z) => skinC(x, y, z, 0.95), 408 + i, 0.05);
-    tube(A, curve([fx, 6, CZ + 10], [fx + lean, 6.4, CZ + 16], [fx + lean * 1.5, 0.8, CZ + 19.4], 8), 1.75, 0.18, clawC, 0.85);
-  }
-  const td = -side;
-  blob(A, CX + td * 8.6, 8.6, CZ + 3.4, 2.4, 2.6, 3, (x, y, z) => skinC(x, y, z, 0.95), 412, 0.05);
-  tube(A, curve([CX + td * 9.4, 8.4, CZ + 5], [CX + td * 13, 8.4, CZ + 9], [CX + td * 12.6, 3.6, CZ + 12.6], 7), 1.6, 0.18, clawC, 0.85);
-
   coat(A, [CX, 53, CZ], [9.8, 8.2, 9.6], 421, { n: 80, len: [3.5, 7], rad: [1.7, 2.5], dir: bristle, keep: (d) => d[1] > 0.1, ice: 0.18 });
   coat(A, [CX, 46, CZ], [9.4, 10.5, 9.2], 422, { n: 110, len: [3.5, 6.5], keep: (d) => d[1] < 0.5 });
   coat(A, [CX, 25, CZ + 0.5], [10.2, 10.5, 9.8], 423, { n: 150, len: [4, 8], rad: [1.7, 2.5], ice: 0.16 });
-  coat(A, [CX, 10, CZ + 1], [9.6, 5.6, 8.2], 424, { n: 50, len: [2, 4], keep: (d) => d[1] > 0.15 && d[2] < 0.6 });
   // Shards on the shoulder, a fan of them at the elbow, and a ridge down the forearm.
   if (KING) {
+    // Scalloped ice pauldrons and bronze-bound cuffs. Leave the elbow clear.
+    for (const [mid, radius, height] of [[55, 12, 6], [21, 11.5, 4]]) {
+      for (let y = Math.floor((mid - height - 3) * K); y < (mid + height) * K; y++) {
+        for (let x = 0; x < A.sx; x++) for (let z = 0; z < A.sz; z++) {
+          const dx = x / K - CX, dz = z / K - CZ;
+          const angle = Math.atan2(dx, dz) * 8;
+          const v = (y / K - mid + 1.4 * Math.cos(angle)) / height;
+          const r = radius - (mid > 30 ? 3 : 1.2) * v;
+          if (Math.abs(v) > 1 || Math.abs(Math.hypot(dx, dz) - r) > 1.2) continue;
+          const c = Math.abs(v) > 0.79 ? 0xe0b176 : Math.abs(v) > 0.6 ? 0x12223e
+            : Math.cos(angle) > 0.93 ? lit(0x52eaff) : Math.sin(angle) > 0 ? 0x214276 : 0x3478a0;
+          put(A, x, y, z, c);
+        }
+      }
+    }
     for (let k = 0; k < 3; k++) spike(A, CX - 4 + k * 4, 59.5, CZ - 1 + (k % 2) * 2.4, (k - 1) * 0.35 + side * 0.25, 1, -0.25, 6.5 + k * 1.3, 2.2, iceC);
     for (let k = 0; k < 3; k++) spike(A, CX + (k - 1) * 3.6, 35 + (k === 1 ? 1 : 0), CZ - 6.6, (k - 1) * 0.35, 0.15, -1, k === 1 ? 10 : 6.5, 2.1, iceC);
     for (let k = 0; k < 3; k++) spike(A, CX + side * 8.4, 30 - k * 5.4, CZ - 2, side * 1, 0.35, -0.5, 6.4 - k, 1.8, iceC);
@@ -464,6 +466,52 @@ function paintArm(side) {
     spike(A, CX, 35.6, CZ - 6.6, 0, 0.15, -1, 6.4, 2, iceC);
   }
   return A;
+}
+
+/** The hand, on its own joint: (x, y, z) is the wrist, `below` how far under the elbow it lies. */
+const HAND = { x: 23, y: 30, z: 20, below: 20 };
+
+/**
+ * A free hand hangs: a furred back, bare knuckles, four fingers curling loosely down and claws of ice hooked in toward
+ * the palm. The King's axe hand (`grip`) is a fist, the fingers wrapped round the haft that runs through it.
+ */
+function paintHand(side, grip) {
+  const H = newModel(46, 42, 46);
+  const { x: CX, y: WY, z: CZ } = HAND;
+  const td = -side;
+  furBlob(H, CX, WY + 0.5, CZ + 0.4, 6.6, 4, 6.2, 431, 0.92);
+  if (grip) {
+    // The haft lies along z and climbs a little as it goes forward (see the axe in `template`).
+    const hy = (z) => WY - 4.5 + (z - (CZ + 2.4)) * 0.36;
+    blob(H, CX + side * 1.4, WY - 3.6, CZ + 2, 6.4, 5.2, 7.4, (x, y, z, dx, dy) => (dy > 0.25 ? furC(x, y, z, 1.02) : skinC(x, y, z, 0.88)), 432, 0.06);
+    for (let i = 0; i < 4; i++) {
+      const z = CZ - 3 + i * 3.7;
+      const ring = [];
+      for (let k = 0; k <= 7; k++) {
+        const a = Math.PI * (0.05 - k * 0.17);
+        ring.push([CX + side * Math.cos(a) * 5.4, hy(z) + Math.sin(a) * 5, z]);
+      }
+      tube(H, ring, 2.1, 1.8, (t, x, y, zz) => skinC(x, y, zz, 0.94), 1);
+      const end = ring[ring.length - 1];
+      tube(H, curve(end, [end[0] + td * 1.6, end[1] + 3.4, z], [end[0] + side * 1.2, end[1] + 6, z], 5), 1.5, 0.2, clawC, 0.85);
+    }
+    tube(H, curve([CX + td * 4, WY - 1.4, CZ + 5], [CX + td * 6, WY - 1, CZ + 10], [CX + td * 1, WY + 1.4, CZ + 11.4], 6), 2.2, 1.6, (t, x, y, z) => skinC(x, y, z, 0.95), 1);
+  } else {
+    blob(H, CX, WY - 5, CZ + 0.6, 8.8, 5.6, 5.4, (x, y, z, dx, dy, dz) => (dz > -0.1 && dy > -0.45 ? furC(x, y, z, 1.02) : skinC(x, y, z, 0.86)), 432, 0.07);
+    for (let i = 0; i < 4; i++) {
+      const fx = CX - 6 + i * 4;
+      const lean = (i - 1.5) * 0.7;
+      const drop = i === 0 || i === 3 ? 0.9 : 0;
+      blob(H, fx, WY - 8.2, CZ + 2.6, 2.3, 2.5, 2.6, (x, y, z) => skinC(x, y, z, 1), 433 + i, 0.05);
+      tube(H, curve([fx, WY - 8, CZ + 2.2], [fx + lean, WY - 11.4 + drop, CZ + 4.6], [fx + lean, WY - 14 + drop, CZ + 2.6], 6), 2.1, 1.75, (t, x, y, z) => skinC(x, y, z, 0.95), 1);
+      tube(H, curve([fx + lean, WY - 13.4 + drop, CZ + 3], [fx + lean * 1.5, WY - 18 + drop, CZ + 4.8], [fx + lean * 1.4, WY - 21.6 + drop, CZ - 0.2], 8), 1.75, 0.18, clawC, 0.9);
+    }
+    // The thumb hangs in front of the palm, toward the body.
+    tube(H, curve([CX + td * 7, WY - 4, CZ + 2.6], [CX + td * 10.6, WY - 6.6, CZ + 4.6], [CX + td * 9.6, WY - 10, CZ + 4.6], 6), 2.2, 1.7, (t, x, y, z) => skinC(x, y, z, 0.95), 1);
+    tube(H, curve([CX + td * 9.6, WY - 9.6, CZ + 4.8], [CX + td * 10.4, WY - 13, CZ + 6], [CX + td * 7.8, WY - 15.4, CZ + 3], 6), 1.6, 0.18, clawC, 0.9);
+  }
+  coat(H, [CX, WY - 1, CZ + 0.6], [7.4, 4.4, 6.4], 441, { n: 60, len: [3, 5.5], keep: (d) => d[1] < 0.45 && (grip || d[2] > -0.5) });
+  return H;
 }
 
 /* -------------------------------- legs -------------------------------- */
@@ -549,9 +597,14 @@ function template(king) {
     const elbow = new THREE.Group();
     elbow.position.y = -(ARM.y - ARM.elbow) * U;
     elbow.add(pieces.lower);
+    const wrist = new THREE.Group();
+    wrist.position.y = -HAND.below * U;
+    wrist.userData.grip = king && side > 0;
+    wrist.add(kit.meshFrom(paintHand(side, king && side > 0), HAND.x, HAND.y, HAND.z, mat));
+    elbow.add(wrist);
     shoulder.add(pieces.upper, elbow);
     upper.add(shoulder);
-    arms.push({ shoulder, elbow });
+    arms.push({ shoulder, elbow, wrist });
   }
   const [armL, armR] = arms;
 
@@ -579,6 +632,8 @@ function template(king) {
     armR: armR.shoulder,
     elbowL: armL.elbow,
     elbowR: armR.elbow,
+    wristL: armL.wrist,
+    wristR: armR.wrist,
     legL: legL.thigh,
     legR: legR.thigh,
     kneeL: legL.knee,
@@ -594,12 +649,12 @@ function template(king) {
     const AXE = 0.026;
     const g = meshGear(axe, mat, AXE);
     const grip = new THREE.Group();
-    grip.position.set(0, -24.5 * U, 2.4 * U);
+    grip.position.set(0, (HAND.below - 24.5) * U, 2.4 * U);
     grip.rotation.x = -0.35;
     g.rotation.z = Math.PI / 2;
     g.position.z = -12 * AXE;
     grip.add(g);
-    parts.elbowR.add(grip);
+    parts.wristR.add(grip);
     parts.axe = grip;
   }
 
@@ -624,6 +679,7 @@ function build(king) {
     if (o.isMesh && o.material === src.mat) o.material = mat;
     if (o.name) parts[o.name] = o;
   });
+  parts.wrists = [parts.wristL, parts.wristR];
   return { root, mat, parts };
 }
 

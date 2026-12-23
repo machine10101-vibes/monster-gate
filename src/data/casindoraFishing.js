@@ -29,7 +29,7 @@ export const CAS_WATER_FISH = {
 
 const SPOTS = [
   { water: 'lake', body: "Glasmere", kind: 'net', catches: ['shrimp'], x: 2667.5, z: -190.2, y: 3, standX: 2669.5, standZ: -185.5, standY: 3.3 },
-  { water: 'lake', body: "Glasmere", kind: 'rod', catches: ['trout'], x: 2612.4, z: -262.3, y: 3, standX: 2609.5, standZ: -263.5, standY: 3.3 },
+  { water: 'lake', body: "Glasmere", kind: 'rod', catches: ['trout'], x: 2613, z: -265, y: 3, standX: 2609.5, standZ: -268.5, standY: 3.31 },
   { water: 'lake', body: "Glasmere", kind: 'net', catches: ['shrimp'], x: 2601.5, z: -213.5, y: 3, standX: 2597.5, standZ: -209.5, standY: 3.32 },
   { water: 'lake', body: "Glasmere", kind: 'rod', catches: ['trout'], x: 2729.5, z: -275.5, y: 3, standX: 2733.5, standZ: -279.5, standY: 3.32 },
   { water: 'lake', body: "Hollowmere", kind: 'net', catches: ['shrimp'], x: 3091.5, z: -234.8, y: 4.2, standX: 3093.5, standZ: -239.5, standY: 4.51 },
@@ -41,7 +41,7 @@ const SPOTS = [
   { water: 'ice', body: "Frostmere", kind: 'rod', catches: ['pike', 'sturgeon'], x: 3318.5, z: -448.5, y: 3.4, standX: 3318.5, standZ: -446.7, standY: 3.4 },
   { water: 'ice', body: "Frostmere", kind: 'rod', catches: ['pike', 'sturgeon'], x: 3346.5, z: -442.5, y: 3.4, standX: 3346.5, standZ: -440.7, standY: 3.4 },
   { water: 'ice', body: "Frostmere", kind: 'rod', catches: ['pike', 'sturgeon'], x: 3338.5, z: -430.5, y: 3.4, standX: 3338.5, standZ: -428.7, standY: 3.4 },
-  { water: 'river', body: "Aldwater Falls", kind: 'rod', catches: ['salmon'], x: 2525.5, z: -341.9, y: 16.23, standX: 2525.5, standZ: -345.5, standY: 16.76 },
+  { water: 'river', body: "Aldwater Falls", kind: 'rod', catches: ['salmon'], x: 2525.5, z: -341.9, y: 16.15, standX: 2525.5, standZ: -345.5, standY: 16.76 },
   { water: 'river', body: "The Aldwater", kind: 'net', catches: ['pikeminnow'], x: 2666.6, z: -158.5, y: 2.93, standX: 2662.5, standZ: -158.5, standY: 3.26 },
   { water: 'river', body: "The Aldwater", kind: 'rod', catches: ['salmon'], x: 2642.7, z: -26.9, y: 2.65, standX: 2646.5, standZ: -28.5, standY: 2.97 },
   { water: 'river', body: "The Vinewater", kind: 'net', catches: ['pikeminnow'], x: 1887.2, z: -227.5, y: 5.41, standX: 1882.5, standZ: -229.5, standY: 5.75 },

@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import * as THREE from 'three';
+import { Monster, MONSTER_BUILDERS } from '../src/entities/monsters.js';
+
+// Every two-legged enemy that carries a weapon in its right hand, by how it holds it between blows.
+const BLADES = ['orcscout', 'darkelfscout', 'darkelfrogue'];
+const GUARDED = ['pirate', 'corsair', 'cursedpirate', 'drownedpirate', 'gunner', 'firstmate', 'pirateking', 'darkelfblade', 'shadowguard', 'darkprince',
+  'darkdwarfaxe', 'slagmaster', 'cyclopsbrute', 'cinderthrall', 'furnacewarden'];
+const SHOULDERED = ['blackrockking', 'cyclopsking', 'magmalord'];
+const STAVES = ['herdmaster', 'stoneseer', 'flamecaller'];
+
+const quiet = () => new Proxy({}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : () => ({ mesh: new THREE.Object3D() })) });
+const field = () => ({
+  scene: new THREE.Scene(), monsters: [], fx: quiet(), vfx: quiet(), audio: quiet(), hud: quiet(), time: 0,
+  shake() {}, spawnProjectile() {}, screenOf: () => [0, 0, false],
+  world: { heightAt: () => 0, isWater: () => false, resolve: () => false, playable: () => true, clampToZone: (x, z) => [x, z], realm: 'over', canStep: () => true },
+  player: { pos: { x: 0, y: 0, z: 30 }, dead: false },
+});
+
+/** The way each held weapon points, from the fist to its head. */
+function weapons({ parts, root }) {
+  root.updateMatrixWorld(true);
+  const way = (o, x, y, z) => new THREE.Vector3(x, y, z).transformDirection(o.matrixWorld);
+  return parts.blades?.length ? parts.blades.map((b) => way(b, 0, -1, 0)) : [way(parts.handR, 0, 0, 1)];
+}
+
+/** Checks the hold as built (the codex and the landing page draw that), standing, and through a full stride. */
+function eachHold(type, check) {
+  check(weapons(MONSTER_BUILDERS[type]()), `${type} as built`);
+  const m = new Monster(field(), type, 0, 0);
+  m.spawnT = 0;
+  m.yaw = m.prevYaw = 0;
+  for (const [state, speed] of [['idle', 0], ['chase', 2.6]]) {
+    m.state = state;
+    for (let i = 1; i <= 90; i++) {
+      m.t = i / 60;
+      m.z += speed / 60;
+      m.animate(1 / 60, 12);
+      if (i > 30) check(weapons(m.model), `${type} ${state}`);
+    }
+  }
+}
+
+test('no blade, axe or club is carried pointing at the ground: up and forward, in guard', () => {
+  for (const type of [...BLADES, ...GUARDED]) {
+    eachHold(type, (ways, at) => {
+      assert.equal(ways.length, type === 'darkelfrogue' ? 2 : 1, at);
+      for (const w of ways) assert.ok(w.y > 0.25 && w.z > 0.4, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`);
+    });
+  }
+});
+
+test('the hammer kings carry their great weapons on the shoulder', () => {
+  for (const type of SHOULDERED) eachHold(type, ([w], at) => assert.ok(w.y > 0.5 && w.z < 0, `${at}: up ${w.y.toFixed(2)}, back ${w.z.toFixed(2)}`));
+});
+
+test('staffs stand upright, held by the shaft with the butt clear of the floor', () => {
+  for (const type of STAVES) {
+    eachHold(type, ([w], at) => assert.ok(w.y > 0.9, `${at}: up ${w.y.toFixed(2)}`));
+    const { parts, root } = MONSTER_BUILDERS[type]();
+    root.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(parts.sword, true);
+    const fist = parts.handR.getWorldPosition(new THREE.Vector3()).y;
+    assert.ok(box.min.y > 0, `${type}: butt at ${box.min.y.toFixed(2)}`);
+    assert.ok(fist - box.min.y > 0.3 && box.max.y - fist > 0.3, `${type}: held by the middle of the shaft`);
+  }
+});
+
+test('the arbalest carries his crossbow level', () => {
+  eachHold('darkdwarfbolt', () => {});
+  const { parts } = MONSTER_BUILDERS.darkdwarfbolt();
+  assert.ok(Math.abs(parts.armL.rotation.x + parts.elbowL.rotation.x + Math.PI / 2) < 0.2);
+});

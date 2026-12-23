@@ -104,8 +104,8 @@ function tailCoat(x, y, z, tipFrom) {
 /** Leaves a ragged outer shell so ruff, britches and tail read as shaggy fur. */
 const rough = (fn, thr, cut, seed) => (x, y, z, t, u) => (u > cut && h(x, y, z, seed) < thr ? null : fn(x, y, z));
 
-function sculpt() {
-  const R = new Rig(-15, 0, -52, 15, 62, 58, K);
+function sculpt(snow = false) {
+  const R = new Rig(-15, 0, -52, 15, 62, 58, snow ? 1.12 : K);
 
   // Deep narrow chest, tucked waist, lean hips: built for running all night.
   R.own('chest');
@@ -195,6 +195,32 @@ function sculpt() {
   R.own('tail3');
   R.cap([0, 29, -38.5], [0, 21.5, -42], 4.7, 1.4, rough((x, y, z) => tailCoat(x, y, z, 24.5), 0.42, 0.8, 30));
 
+  if (snow) {
+    // Layer the ruff over the shoulder, keeping each lock on its moving joint.
+    for (const s of [-1, 1]) {
+      R.own('chest');
+      for (let j = 0; j < 6; j++) {
+        const y = 47 - j * 2.7, x = 8 + Math.sin(j * 0.62) * 2;
+        R.cap([s * (x - 1), y, 18], [s * (x + 3), y - 4, 9 - j % 2 * 3], 3, 0.35,
+          (x, y, z, t) => t > 0.58 ? cream(x, y, z) : saddle(x, y, z));
+      }
+      R.own('neck');
+      for (let j = 0; j < 4; j++) {
+        R.cap([s * 6, 47 - j * 3, 26], [s * (11 + j * 0.6), 44 - j * 4, 19], 2.9, 0.24,
+          (x, y, z, t) => t < 0.4 ? grizzle(x, y, z, 0.25) : cream(x, y, z));
+      }
+      R.own('head');
+      for (let j = 0; j < 3; j++) {
+        R.cap([s * 5, 47 - j * 2, 38], [s * (9 + j), 48 - j * 4, 31], 2.3, 0.2,
+          (x, y, z, t) => j === 1 && t < 0.7 ? saddle(x, y, z) : cream(x, y, z));
+      }
+      R.cap([s * 2.4, 47.4, 42], [s * 6.4, 49, 38], 0.9, 1.25, ink);
+      R.cap([s * 2.3, 41.9, 49.6], [s * 2.6, 38, 50.4], 1, 0.23, () => C.tooth);
+      R.stamp([s * 4.45, 46.55, 42], [1.65, 1.05, 1.7], () => C.black, true);
+      R.stamp([s * 4.65, 46.6, 42.25], [1.45, 0.72, 1.55], () => C.eye, true, true);
+    }
+  }
+
   // Light from above: a slight sheen on top surfaces of the back.
   R.paint((x, y, z, c, id, gx, gy, gz) => ((id === 'chest' || id === 'hips' || id === 'neck') && !R.has(gx, gy + 1, gz) && h(x, y, z, 31) < 0.1 ? shade(c, 1.12) : null));
   return R;
@@ -247,19 +273,19 @@ let iceKind = null;
  */
 export function buildGiantSnowWolf() {
   if (!iceKind) {
-    iceKind = makeKind(sculpt(), SPEC, C.S);
+    iceKind = makeKind(sculpt(true), SPEC, C.S, { greedy: true, ao: 0.72, innerDepth: 2, inner: 0x2c3a4c });
     frostCoat(iceKind);
   }
   return wolfFrom(iceKind);
 }
 
 const FROST = {
-  dark: new THREE.Color(0x2c3a4c),
-  slate: new THREE.Color(0x7d93ab),
+  dark: new THREE.Color(0x0a162b),
+  slate: new THREE.Color(0x294465),
   frost: new THREE.Color(0xd6e6f4),
   snow: new THREE.Color(0xf8fbff),
   rime: new THREE.Color(0x9fd8ff),
-  eye: new THREE.Color(0x7fe8ff),
+  eye: new THREE.Color(0x15eaff),
   eyeHi: new THREE.Color(0xe6fbff),
 };
 
@@ -282,7 +308,7 @@ function frostCoat(k) {
         else if (l < 0.012) tmp.copy(FROST.dark);
         else {
           const t = Math.min(1, Math.max(0, (l - 0.02) / 0.5));
-          if (t < 0.35) tmp.copy(FROST.slate).lerp(FROST.frost, t / 0.35);
+          if (t < 0.35) tmp.copy(FROST.slate).lerp(FROST.frost, (t / 0.35) ** 1.65);
           else tmp.copy(FROST.frost).lerp(FROST.snow, (t - 0.35) / 0.65);
           // Rime in the fur: a blue cast on some of the coat, the same vertices every time.
           if (((v * 2654435761) >>> 0) % 7 === 0) tmp.lerp(FROST.rime, 0.35);

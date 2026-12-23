@@ -341,6 +341,7 @@ function yetiHammer(K) {
     const r = 11.2 + px * 0.045 - (ax > 15 ? (ax - 15) * 0.8 : 0);
     const m = hex(py, dz);
     if (m > r || ax > 21.5) return null;
+    if (ax > 10 && ax < 15) return ax < 11.5 || ax > 13.5 ? Y.trim : Y.iceDeep;
     if (ax > 20.5) return m < 3.2 ? { c: m < 1.6 ? Y.glowHi : Y.glow, g: true } : J(m > r - 1.2 ? Y.iceHi : mix(Y.ice, Y.iceHi, 0.5), x, y, z, 917, 0.02);
     const corner = Math.abs(Math.abs(dz) - (Math.abs(dz) * 0.5 + Math.abs(py) * 0.866)) < 0.75;
     if (corner) return J(Y.iceHi, x, y, z, 917, 0.02);

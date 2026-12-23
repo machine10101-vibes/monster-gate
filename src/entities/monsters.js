@@ -1,3 +1,4 @@
+import { JOINT_TYPES, addJoints, kneeLift, poseJoints, relaxJoints } from './limbJoints.js';
 import { buildDarkElfScout, buildDarkDwarfCannoneer, buildDarkElfRogue, buildDarkDwarfHunter, buildDarkElfMage, buildDarkDwarfWarrior, dwarfGrip } from './darkRaiders.js';
 import { TIDE_DEN, inGrandiosePool } from '../data/tideDen.js';
 import { worldClockSynced, worldMs } from '../world/worldClock.js';
@@ -35,11 +36,13 @@ import { SOBEKAR_SCALE, SICKLERAPTOR_SCALE } from './sobekarModel.js';
 import { PIRATE_KING_SCALE, CORSAIR_SCALE, DROWNED_SCALE, GUNNER_SCALE, FIRST_MATE_SCALE } from '../data/pirateKing.js';
 import { DARK_PRINCE_SCALE, DARK_BLADE_SCALE, DARK_HEXER_SCALE, SHADOWGUARD_SCALE } from '../data/darkPrince.js';
 import { BLACK_ROCK_SCALE, DARK_DWARF_SCALE, SLAGMASTER_SCALE } from '../data/blackRock.js';
+import { CYCLOPS_BRUTE_SCALE, CYCLOPS_HURLER_SCALE, CYCLOPS_KING_SCALE, HERDMASTER_SCALE, STONESEER_SCALE } from '../data/cyclopsKing.js';
+import { CINDER_THRALL_SCALE, EMBER_CASTER_SCALE, FLAMECALLER_SCALE, FURNACE_WARDEN_SCALE, MAGMA_LORD_SCALE } from '../data/magmaLord.js';
 import { GRIMTHRESH_SCALE, STRAWLING_SCALE } from './grimthreshModel.js';
 import { buildDarksycleDragon } from './darksycle.js';
 import { buildVolcanumDragon } from './volcanum.js';
 import { volcanumThink, volcanumPose } from './volcanumAI.js';
-import { buildOrcScout, buildOrcWarrior, buildOrcWarlock, GRIP } from './orc.js';
+import { buildOrcScout, buildOrcWarrior, buildOrcWarlock, BLADE_GUARD, GRIP } from './orc.js';
 import { FEL_BOLT, felBoltMs } from '../data/orcWarband.js';
 import { buildSnowYeti, buildYetiKing } from './yeti.js';
 import { buildHolyKnight, buildDemonKnight } from './knights.js';
@@ -253,6 +256,12 @@ for (const [type, fx] of Object.entries(Object.fromEntries([...FAMILY_BY_TYPE].m
   if (fx.tele) TELE_COL[type] = fx.tele;
 }
 
+// Every monster is built with its wrists, ankles and feet jointed (src/entities/limbJoints.js), wherever it is shown.
+for (const [type, d] of Object.entries(DEFS)) {
+  const build = d.build;
+  if (JOINT_TYPES.includes(type)) d.build = () => addJoints(type, build());
+}
+
 export const MONSTER_BUILDERS = Object.fromEntries(Object.entries(DEFS).map(([k, v]) => [k, v.build]));
 export const MONSTER_STATS = Object.fromEntries(Object.entries(DEFS).map(([k, v]) => [k, { hp: v.hp, dmg: v.dmg, speed: v.speed }]));
 
@@ -353,7 +362,7 @@ export class Monster {
     this.obj.add(built.root);
     game.scene.add(this.obj);
     this.obj.position.set(x, this.y, z);
-    this.baseScale = type === 'voidslime' ? 1.15 : type === 'lavabudgedragon' ? 1.45 : type === 'giantbudgedragon' ? 2.7 : type === 'darksycledragon' ? 2 : type === 'volcanum' ? 2.7 : type === 'trex' ? 3 : type === 'sandworm' ? 2.6 : type === 'oasiscroc' ? 1.1 : type === 'timberwolf' ? WOLF_SCALE : type === 'giantsnowwolf' ? WOLF_SCALE * 2.1 : type === 'yetiking' ? 3.2 : type === 'snowyeti' ? 2 : type === 'keepwarden' ? 1.12 : type === 'grandiose' ? TIDE_DEN.scale : type === 'varkarn' ? VARKARN_SCALE : type === 'tuskbeetle' ? TUSKBEETLE_SCALE : type === 'morrowgaunt' ? MORROW_SCALE : type === 'gloamhound' ? GLOAMHOUND_SCALE : type === 'bellwarden' ? BELLWARDEN_SCALE : type === 'shellscuttler' ? SHELLSCUTTLER_SCALE : type === 'velthra' ? VELTHRA_SCALE : type === 'thornling' ? THORNLING_SCALE : type === 'skyrend' ? SKYREND_SCALE : type === 'stormfledgling' ? STORMFLEDGLING_SCALE : type === 'quagmaw' ? QUAGMAW_SCALE : type === 'bogling' ? BOGLING_SCALE : type === 'grimthresh' ? GRIMTHRESH_SCALE : type === 'strawling' ? STRAWLING_SCALE : type === 'sobekar' ? SOBEKAR_SCALE : type === 'sickleraptor' ? SICKLERAPTOR_SCALE : type === 'pirateking' ? PIRATE_KING_SCALE : type === 'darkprince' ? DARK_PRINCE_SCALE : type === 'darkelfblade' ? DARK_BLADE_SCALE : type === 'darkelfhexer' ? DARK_HEXER_SCALE : type === 'shadowguard' ? SHADOWGUARD_SCALE : type === 'blackrockking' ? BLACK_ROCK_SCALE : type === 'slagmaster' ? SLAGMASTER_SCALE : type === 'darkdwarfaxe' || type === 'darkdwarfbolt' ? DARK_DWARF_SCALE : type === 'corsair' ? CORSAIR_SCALE : type === 'gunner' ? GUNNER_SCALE : type === 'firstmate' ? FIRST_MATE_SCALE : type === 'drownedpirate' ? DROWNED_SCALE : type === 'greaterdemon' ? GREATER_DEMON_SCALE : type === 'orcwarrior' ? 1.16 : type === 'orcwarlock' ? 1.04 : 1;
+    this.baseScale = type === 'voidslime' ? 1.15 : type === 'lavabudgedragon' ? 1.45 : type === 'giantbudgedragon' ? 2.7 : type === 'darksycledragon' ? 2 : type === 'volcanum' ? 2.7 : type === 'trex' ? 3 : type === 'sandworm' ? 2.6 : type === 'oasiscroc' ? 1.1 : type === 'timberwolf' ? WOLF_SCALE : type === 'giantsnowwolf' ? WOLF_SCALE * 2.1 : type === 'yetiking' ? 3.2 : type === 'snowyeti' ? 2 : type === 'keepwarden' ? 1.12 : type === 'grandiose' ? TIDE_DEN.scale : type === 'varkarn' ? VARKARN_SCALE : type === 'tuskbeetle' ? TUSKBEETLE_SCALE : type === 'morrowgaunt' ? MORROW_SCALE : type === 'gloamhound' ? GLOAMHOUND_SCALE : type === 'bellwarden' ? BELLWARDEN_SCALE : type === 'shellscuttler' ? SHELLSCUTTLER_SCALE : type === 'velthra' ? VELTHRA_SCALE : type === 'thornling' ? THORNLING_SCALE : type === 'skyrend' ? SKYREND_SCALE : type === 'stormfledgling' ? STORMFLEDGLING_SCALE : type === 'quagmaw' ? QUAGMAW_SCALE : type === 'bogling' ? BOGLING_SCALE : type === 'grimthresh' ? GRIMTHRESH_SCALE : type === 'strawling' ? STRAWLING_SCALE : type === 'sobekar' ? SOBEKAR_SCALE : type === 'sickleraptor' ? SICKLERAPTOR_SCALE : type === 'pirateking' ? PIRATE_KING_SCALE : type === 'darkprince' ? DARK_PRINCE_SCALE : type === 'darkelfblade' ? DARK_BLADE_SCALE : type === 'darkelfhexer' ? DARK_HEXER_SCALE : type === 'shadowguard' ? SHADOWGUARD_SCALE : type === 'cyclopsbrute' ? CYCLOPS_BRUTE_SCALE : type === 'cyclopshurler' ? CYCLOPS_HURLER_SCALE : type === 'herdmaster' ? HERDMASTER_SCALE : type === 'stoneseer' ? STONESEER_SCALE : type === 'cyclopsking' ? CYCLOPS_KING_SCALE : type === 'cinderthrall' ? CINDER_THRALL_SCALE : type === 'embercaster' ? EMBER_CASTER_SCALE : type === 'furnacewarden' ? FURNACE_WARDEN_SCALE : type === 'flamecaller' ? FLAMECALLER_SCALE : type === 'magmalord' ? MAGMA_LORD_SCALE : type === 'blackrockking' ? BLACK_ROCK_SCALE : type === 'slagmaster' ? SLAGMASTER_SCALE : type === 'darkdwarfaxe' || type === 'darkdwarfbolt' ? DARK_DWARF_SCALE : type === 'corsair' ? CORSAIR_SCALE : type === 'gunner' ? GUNNER_SCALE : type === 'firstmate' ? FIRST_MATE_SCALE : type === 'drownedpirate' ? DROWNED_SCALE : type === 'greaterdemon' ? GREATER_DEMON_SCALE : type === 'orcwarrior' ? 1.16 : type === 'orcwarlock' ? 1.04 : 1;
     this.air = false;
     this.attacking = false;
     this.chargeDir = new THREE.Vector3();
@@ -1898,16 +1907,17 @@ export class Monster {
       const stepR = Math.sin(c + Math.PI) * G.stride * gait;
       p.legL.rotation.x += (stepL - p.legL.rotation.x) * lk;
       p.legR.rotation.x += (stepR - p.legR.rotation.x) * lk;
-      p.kneeL.rotation.x += (Math.max(0, stepL) * 1.25 - p.kneeL.rotation.x) * lk;
-      p.kneeR.rotation.x += (Math.max(0, stepR) * 1.25 - p.kneeR.rotation.x) * lk;
+      p.kneeL.rotation.x += (kneeLift(c) * G.stride * gait * 1.5 - p.kneeL.rotation.x) * lk;
+      p.kneeR.rotation.x += (kneeLift(c + Math.PI) * G.stride * gait * 1.5 - p.kneeR.rotation.x) * lk;
       // The free arm swings with the stride; the warrior brings it up to the haft for the chop, the warlock lifts
       // its open hand and gathers the fel fire in it.
       let armL = 0.06 - stepL * 0.5;
       let armLZ = 0.1;
       let flexL = -0.28 - Math.max(0, -stepL) * 0.5;
-      // The weapon arm: the scout's blade low, the warrior's axe held out before him, the warlock's staff upright.
-      let chop = warrior ? -0.4 + Math.sin(c) * 0.06 * gait : warlock ? -0.12 + Math.sin(c) * 0.05 * gait : -0.25 + Math.sin(c) * 0.08 * gait;
-      let flex = warrior ? -1 : warlock ? -0.95 : -0.38;
+      // The weapon arm: the scouts' blades up in guard, the warrior's axe held out before him, the warlock's staff upright.
+      let chop = warrior ? -0.4 + Math.sin(c) * 0.06 * gait : warlock ? -0.12 + Math.sin(c) * 0.05 * gait : BLADE_GUARD.arm + Math.sin(c) * 0.08 * gait;
+      let flex = warrior ? -1 : warlock ? -0.95 : BLADE_GUARD.elbow;
+      let bladeWrist = BLADE_GUARD.wrist;
       let chopZ = warrior ? -0.08 : warlock ? -0.06 : -0.1;
       let orbS = 0;
       // The warrior's wrist: the axe upright in his fist, cocked back over the shoulder, then thrown out in line with
@@ -1925,14 +1935,16 @@ export class Monster {
         // Draw both blades apart, then cross them in one strike.
         const draw = this.state === 'bite' ? 1 - sk : wk;
         const slash = Math.sin(Math.PI * sk);
-        chop = -0.35 - 1.6 * draw - 0.65 * slash;
-        armL = -0.35 - 1.15 * draw - 0.85 * slash;
+        chop = BLADE_GUARD.arm - 1.6 * draw - 0.65 * slash;
+        armL = BLADE_GUARD.arm - 1.15 * draw - 0.85 * slash - stepL * 0.12;
         chopZ = 0.13 + 0.65 * draw - 0.78 * slash;
         armLZ = -chopZ;
         p.elbowR.rotation.z = -1.08 * slash;
         p.elbowL.rotation.z = 1.08 * slash;
-        flex = -0.55 + 0.38 * slash;
-        flexL = -0.48 + 0.31 * slash;
+        flex = BLADE_GUARD.elbow + 0.78 * slash;
+        flexL = flex;
+        // The points come forward as the blades cross.
+        bladeWrist += 1.3 * slash;
       } else if (p.gun) {
         const hunter = this.type === 'darkdwarfhunter';
         const kick = this.state === 'cast' ? 1 - sk : 0;
@@ -1991,15 +2003,13 @@ export class Monster {
         }
       } else if (this.state === 'windup') {
         const w = ease(Math.min(1, this.t / 0.42));
-        chop = -0.25 - w * 2.25;
-        flex = -0.38 - w * 0.5;
+        chop = BLADE_GUARD.arm - w * 2.2;
+        flex = BLADE_GUARD.elbow + w * 0.07;
       } else if (this.state === 'bite') {
         const u = ease(clamp(this.t / 0.2, 0, 1));
-        chop = -2.5 + u * 2.25;
+        chop = -2.5 + u * 1.9;
         flex = -0.88 + u * 0.55;
-      } else if (this.state === 'recover') {
-        chop = -0.25;
-        flex = -0.38;
+        bladeWrist += (BLADE_GUARD.cut - BLADE_GUARD.wrist) * u;
       }
       const swing = this.state === 'bite' || this.state === 'cast' ? 26 : 12;
       const ak = warrior || warlock ? Math.min(1, dt * swing) : lk;
@@ -2009,6 +2019,7 @@ export class Monster {
       p.armR.rotation.x += (chop - p.armR.rotation.x) * Math.min(1, dt * swing);
       p.armR.rotation.z += (chopZ - p.armR.rotation.z) * lk;
       p.elbowR.rotation.x += (flex - p.elbowR.rotation.x) * Math.min(1, dt * swing);
+      for (const blade of p.blades) blade.rotation.x += (bladeWrist - blade.rotation.x) * Math.min(1, dt * swing);
       if (warrior) p.hand.rotation.x += (wrist - p.hand.rotation.x) * Math.min(1, dt * swing);
       if (p.orb) {
         p.orb.visible = orbS > 0.01;
@@ -2335,13 +2346,14 @@ export class Monster {
         }
       }
     }
+    rootY = poseJoints(this, dt, rootY);
     m.root.rotation.x = rootX;
     m.root.rotation.y = hitPose ? hitPose.twist * hk : 0;
     m.root.rotation.z = rootZ;
     m.root.position.y = rootY;
     m.root.scale.set(rootSXY, rootSXY, rootSZ);
     if (this.flash > 0) this.model.mat.emissive.setRGB(0.38, 0.32, 0.22);
-    else if (!(this.type !== 'slime' && this.type !== 'voidslime' && this.state === 'windup') && !(this.type === 'scorpion' && this.state === 'stingwind') && !(this.type === 'sandworm' && this.state.endsWith('wind')) && !((this.type === 'varkarn' || this.type === 'tuskbeetle' || this.type === 'velthra' || this.type === 'thornling' || this.type === 'skyrend' || this.type === 'stormfledgling') && this.state.endsWith('wind')) && !((this.type === 'quagmaw' || this.type === 'bogling' || this.type === 'grizzly' || this.type === 'lesserdemon' || this.type === 'greaterdemon') && this.state.endsWith('wind')) && !((this.type === 'grimthresh' || this.type === 'strawling') && this.state.endsWith('wind')) && !(this.type === 'sobekar' || this.type === 'pirateking' || this.type === 'darkprince' || this.type === 'blackrockking' || (this.type === 'sickleraptor' && this.state.endsWith('wind'))) && !(this.type === 'grimthresh' && this.hp < this.maxHp / 2) && !((this.type === 'morrowgaunt' || this.type === 'gloamhound') && this.state.endsWith('wind')) && !(this.type === 'morrowgaunt' && this.hp < this.maxHp / 2) && !((this.type === 'bellwarden' || this.type === 'shellscuttler') && this.state.endsWith('wind')) && !(this.type === 'darksycledragon' && this.airCharge) && !(this.type === 'volcanum' && (this.state === 'breath' || this.state === 'air' || this.state === 'ascend')) && !(yeti && (this.state === 'hurlwind' || this.state === 'breathwind'))) this.model.mat.emissive.setRGB(0, 0, 0);
+    else if (!(this.type !== 'slime' && this.type !== 'voidslime' && this.state === 'windup') && !(this.type === 'scorpion' && this.state === 'stingwind') && !(this.type === 'sandworm' && this.state.endsWith('wind')) && !((this.type === 'varkarn' || this.type === 'tuskbeetle' || this.type === 'velthra' || this.type === 'thornling' || this.type === 'skyrend' || this.type === 'stormfledgling') && this.state.endsWith('wind')) && !((this.type === 'quagmaw' || this.type === 'bogling' || this.type === 'grizzly' || this.type === 'lesserdemon' || this.type === 'greaterdemon') && this.state.endsWith('wind')) && !((this.type === 'grimthresh' || this.type === 'strawling') && this.state.endsWith('wind')) && !(this.type === 'sobekar' || this.type === 'pirateking' || this.type === 'darkprince' || this.type === 'blackrockking' || this.type === 'cyclopsking' || this.type === 'magmalord' || (this.type === 'sickleraptor' && this.state.endsWith('wind'))) && !(this.type === 'grimthresh' && this.hp < this.maxHp / 2) && !((this.type === 'morrowgaunt' || this.type === 'gloamhound') && this.state.endsWith('wind')) && !(this.type === 'morrowgaunt' && this.hp < this.maxHp / 2) && !((this.type === 'bellwarden' || this.type === 'shellscuttler') && this.state.endsWith('wind')) && !(this.type === 'darksycledragon' && this.airCharge) && !(this.type === 'volcanum' && (this.state === 'breath' || this.state === 'air' || this.state === 'ascend')) && !(yeti && (this.state === 'hurlwind' || this.state === 'breathwind'))) this.model.mat.emissive.setRGB(0, 0, 0);
 
     if ((this.debugTank && !this.dead) || (dist < 14 && this.hp < this.maxHp)) {
       const [sx2, sy2, vis] = g.screenOf(this.x, this.y + this.hover + (this.type === 'chicken' ? 0.9 : this.type === 'boar' ? 1.5 : this.type === 'wraith' ? 2.5 : this.type === 'budgedragon' ? 2.1 : this.type === 'giantbudgedragon' ? 6.2 : this.type === 'darksycledragon' || this.type === 'volcanum' ? 7.2 : isCampFighter(this.type) ? (this.type === 'orcwarrior' ? 2.95 : this.type === 'orcwarlock' ? 2.85 : 2.55) : fam ? fam.FX[this.type].plateY : yeti ? (this.type === 'yetiking' ? 13.8 : 8.8) : knight ? 3.9 : 1.25), this.z, true);
@@ -2357,6 +2369,7 @@ export class Monster {
     const m = this.model;
     const fx = g.fx;
     this.deadT += dt;
+    relaxJoints(this, dt);
     const u = this.deadT;
     const dur = DEATH_DUR[this.type] || 0.6;
     const bs = this.baseScale;

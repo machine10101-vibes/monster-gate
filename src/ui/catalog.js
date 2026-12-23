@@ -3,8 +3,8 @@ import { GEAR_DROPS, CORE_SLOTS, dropsOf, GEAR, MATERIALS, MATERIAL_ORDER, MONST
 import { MONSTER_BUILDERS, MONSTER_STATS } from '../entities/monsters.js';
 import { monsterHitDamage, monsterLevel } from '../data/combatStats.js';
 import { buildHeld, buildHumanoid, meshFrom, meshGear } from '../entities/humanoid.js';
-import { BOW_CARRY_DIP, carryBow } from '../entities/hunterArms.js';
-import { weaponFamily } from '../entities/weaponCombat.js';
+import { BOW_CARRY_DIP, SCYTHE_CARRY_GRIP, STAFF_CARRY_GRIP, carryAxe, carryBow, carryScythe, carryStaff, haftSlide } from '../entities/hunterArms.js';
+import { haftCarry, weaponFamily } from '../entities/weaponCombat.js';
 import { TALL_KINDS, buildBookModel, buildNecklaceModel, buildCapeModel, buildQuiverModel, buildShieldModel, gripRoll } from '../entities/weaponModels.js';
 import { toonMaterial } from '../engine/materials.js';
 import { buildMaterialModel } from '../entities/gearModels.js';
@@ -17,6 +17,7 @@ import { headIdFor } from '../data/fletching.js';
 import { craftSkillLabel, craftSkillOf, isFletchedBow } from '../data/bowyer.js';
 import { METALS, setBlurb } from '../data/metals.js';
 import { LEGEND_GROUP } from '../data/legendSwords.js';
+import { COURT_DELVE_SETS } from '../data/courtDelveGear.js';
 import { startSmithingQueue, smithingDurationMs } from './smithingQueue.js';
 import { gearReqs, reqText, unmetReqs } from '../data/gearReq.js';
 
@@ -45,6 +46,29 @@ export const kitOfSet = (setId) => TIER_KIT[setById(setId)?.tier] || 'warrior';
 
 function removePart(node) {
   node?.parent?.remove(node);
+}
+
+/**
+ * How a menu picture holds a staff, a scythe or a two-handed axe or hammer: in one hand at the side, by the middle
+ * of the haft, as the hunter does in the world (Player.armRig). Slides the weapon through the fist now and returns
+ * the arm pose, to run once the figure stands; null for every other weapon, whose pose stays as it is.
+ */
+function haftHold(h, held, weapon) {
+  const family = weaponFamily({ kind: 'melee' }, held);
+  const kind = family === 'staff' || family === 'scythe' ? family : haftCarry(held);
+  if (!kind) return null;
+  const { min, max } = new THREE.Box3().setFromObject(weapon);
+  weapon.name = 'haftHeld';
+  weapon.position.z = kind === 'scythe' ? -SCYTHE_CARRY_GRIP * max.z
+    : kind === 'staff' ? -(min.z + (max.z - min.z) * STAFF_CARRY_GRIP) : haftSlide(kind, min.z, max.z);
+  // A head that spreads along X stands on its edge.
+  const wide = max.x - min.x > max.y - min.y;
+  return () => {
+    h.root.updateMatrixWorld(true);
+    if (kind === 'staff') carryStaff(h, gripRoll(held), 0, 1);
+    else if (kind === 'scythe') carryScythe(h, 0, 1);
+    else carryAxe(h, wide ? Math.PI / 2 : 0, 0, 1);
+  };
 }
 
 export function buildSubject(spec, silhouette) {
@@ -211,10 +235,13 @@ export function buildSubject(spec, silhouette) {
       h.armL.rotation.set(-0.55, 0.15, 0.2);
     }
     const bowHeld = spec.held && weaponFamily({ kind: 'melee' }, spec.held) === 'bow';
+    let hold = null;
     if (spec.held) {
       h.armR.rotation.x = bowHeld ? 0 : -0.85;
       h.heldSlot.rotation.z = gripRoll(spec.held);
-      h.heldSlot.add(buildHeld(spec.held));
+      const weapon = buildHeld(spec.held);
+      hold = haftHold(h, spec.held, weapon);
+      h.heldSlot.add(weapon);
     }
     tilt.add(h.root);
     // A bow is carried as in the world and the character-select camp: in the bow hand at the side,
@@ -223,6 +250,7 @@ export function buildSubject(spec, silhouette) {
       h.root.updateMatrixWorld(true);
       carryBow(h, BOW_CARRY_DIP, 0, 1);
     }
+    hold?.();
     yaw = 0.55;
     pitch = 0.16;
   } else if (spec.kind === 'mount') {
@@ -242,7 +270,9 @@ export function buildSubject(spec, silhouette) {
     yaw = 0.9;
     pitch = 0.16;
   } else if (spec.kind === 'set') {
-    const extra = setById(spec.id).tier === 'metal' ? 'shield' : setById(spec.id).tier === 'cloth' ? 'book' : null;
+    // A set shows the shield or the book that belongs to it; one with neither (a ruler's regalia) shows none.
+    const tierExtra = setById(spec.id).tier === 'metal' ? 'shield' : setById(spec.id).tier === 'cloth' ? 'book' : null;
+    const extra = tierExtra && (SHIELDLESS_SETS.has(spec.id) ? null : tierExtra);
     const h = buildHumanoid({ armor: Object.fromEntries([...CORE_SLOTS, ...(extra ? [extra] : [])].map((s) => [s, spec.id])), hd: true, style: 'real', kit: kitOfSet(spec.id) });
     h.armR.rotation.x = -0.9;
     h.heldSlot.rotation.z = gripRoll(SET_HELD[spec.id]);
@@ -251,8 +281,11 @@ export function buildSubject(spec, silhouette) {
       if (h.shieldBack) h.shieldBack.visible = false;
       h.armL.rotation.set(-0.75, 0, 0.35);
     } else h.shieldG?.parent?.remove(h.shieldG);
-    h.heldSlot.add(buildHeld(SET_HELD[spec.id]));
+    const weapon = buildHeld(SET_HELD[spec.id]);
+    const hold = haftHold(h, SET_HELD[spec.id], weapon);
+    h.heldSlot.add(weapon);
     tilt.add(h.root);
+    hold?.();
     yaw = 0.5;
     pitch = 0.14;
   }
@@ -506,6 +539,9 @@ function el(tag, cls, html) {
   return n;
 }
 
+/** Plate sets that come without a shield. */
+const SHIELDLESS_SETS = new Set(COURT_DELVE_SETS.map((s) => s.id));
+
 const SET_HELD = {
   budgeset: 'budgeblade', darksyceset: 'darkscythe', budgeleather: 'budgecrossbow', darkleather: 'darkcrossbow', budgecloth: 'budgestaff', darkcloth: 'darkstaff',
   yetiset: 'yetigreatsword', yetileather: 'yeticrossbow', yeticloth: 'yetistaff',
@@ -513,6 +549,7 @@ const SET_HELD = {
   pirateset: 'piratecutlass', piratecloth: 'bonestaff',
   rexset: 'rexgreatsword', rexleather: 'rexcrossbow', rexcloth: 'rexstaff',
   demonset: 'demonsword', holyset: 'holyhammer',
+  noctyrset: 'noctyrgreatsword', blackrockset: 'blackrockmaul',
   ...Object.fromEntries(METALS.map((m) => [m.setId, `${m.id}sword`])),
 };
 
@@ -520,6 +557,7 @@ const SET_BLURB = {
   demonset: 'Jagged black plate lit by cracks of red: a spike-crowned helm with burning eyes, a shard-layered cuirass with a row of spikes across the back, spiked gauntlets under huge pauldrons, spiked greaves and sabatons, with a demon-faced bulwark. Dropped whole, and rarely, by the Demon Knight. The warrior set.',
   holyset: 'White plate trimmed in gold and marked with glowing blue crosses: a horned, gold-crested helm, a cross-bearing cuirass, gold-rimmed gauntlets, diamond-framed greaves and large sabatons. Dropped whole, and rarely, by the Holy Knight. The warrior set.',
   ...Object.fromEntries(METALS.map((m) => [m.setId, setBlurb(m)])),
+  ...Object.fromEntries(COURT_DELVE_SETS.map((s) => [s.id, s.blurb])),
   rexset: 'Olive-green scale plate raked with dark red stripes and trimmed in fang cream: a rex-skull helm with a fanged visor and amber eye studs, a scute-ridged cuirass, claw-knuckled gauntlets, fang-capped greaves and three-toed sabatons. The warrior set.',
   rexleather: 'Striped rex hide over a tan belly panel: a fang-templed cowl, sinew-laced jerkin, claw-bracer gloves, strapped leggings and three-toed boots. The ranger set.',
   rexcloth: 'Robes woven in olive and red stripes with fang-cream trim: a banded hood, fang-collared robe, wide cuffs, tied trousers and claw-toed slippers, plus an amber-eyed grimoire. The mage set.',

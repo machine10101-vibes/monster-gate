@@ -38,7 +38,34 @@ export function coastOffset(gx, gz) {
   // The long sweep is squashed softly (not clamped) and the coves ride on top of it, so even a stretch where the
   // sweep sits at its shallowest still wanders instead of running along the tile edge in a straight line.
   const sweep = 9 + 40 / (1 + Math.exp(-big / 16));
-  return clamp(sweep + 7 + mid + fine, COAST_MIN, COAST_MAX);
+  return clamp(sweep + 7 + mid + fine, COAST_MIN, COAST_MAX) + raggedShore(gx, gz);
+}
+
+/**
+ * Stretches of shore the wandering line leaves ruled: where the long sweep sits against its limit for a hundred
+ * cells the coves on top of it are clipped off, and the west coast ran dead straight down Runmouth, Mistwood Neck
+ * and Ashen Road. Each entry is a stretch (world centre, half length along the shore) that gets its own coves
+ * and points, added after the limit and faded out at both ends so the shore outside it does not move.
+ */
+const RULED_SHORES = [
+  // Runmouth's west coast.
+  { x: -384, z: 216, along: 'z', half: 92, amp: 8, seed: 1.3 },
+  // Mistwood Neck's west coast.
+  { x: -390, z: -22, along: 'z', half: 66, amp: 6, seed: 4.1 },
+  // Ashen Road's and Harefield's west coast.
+  { x: -94, z: -108, along: 'z', half: 104, amp: 7, seed: 2.6 },
+];
+
+function raggedShore(gx, gz) {
+  let out = 0;
+  for (const r of RULED_SHORES) {
+    const s = r.along === 'z' ? gz - r.z : gx - r.x;
+    const across = r.along === 'z' ? gx - r.x : gz - r.z;
+    if (Math.abs(s) >= r.half || Math.abs(across) > 90) continue;
+    const win = smoothstep(r.half, r.half - 26, Math.abs(s)) * smoothstep(90, 60, Math.abs(across));
+    out += win * r.amp * (0.62 * Math.sin(s * 0.067 + r.seed) + 0.38 * Math.sin(s * 0.151 + r.seed * 2.7) + 0.2 * Math.sin(s * 0.31 + r.seed * 5.1));
+  }
+  return out;
 }
 
 /** Distance from a world point to an axis-aligned ocean tile square. */
@@ -181,42 +208,41 @@ const KEEP_TOPS = new Set([TILE.COBBLE, TILE.BRICK, TILE.FLAGSTONE]);
 
 /** Roads hold a wider shoulder of ground, so a road that meets the shore ends on a headland, not a causeway. */
 const ROAD_FADE = 26;
+/** Within this many cells of an open-ocean tile nothing holds the ground: the land ends in water before the grid line. */
+const EDGE_CLEAR = 3;
+/** On a land marked `massif` (Greystone's two tiles), ground from here up is mountainside the coast leaves standing. */
+const MASSIF_LOW = 5.5;
+const MASSIF_HIGH = 8.5;
 
 function keepDistance(data, roads = false) {
   const out = new Float32Array(W * W).fill(99);
-  const q = [];
-  const fade = roads ? ROAD_FADE : KEEP_FADE;
   for (let i = 0; i < W * W; i++) {
     const keepIt = roads
       ? data.pathMask && data.pathMask[i] > 0
       : (data.climb && data.climb[i]) || data.zone[i] === ZONE.TOWN || data.zone[i] === ZONE.MINE || KEEP_TOPS.has(data.top[i]);
-    if (!keepIt) continue;
-    out[i] = 0;
-    q.push(i);
+    if (keepIt) out[i] = 0;
   }
-  for (let h = 0; h < q.length; h++) {
-    const i = q[h];
-    const d = out[i] + 1;
-    if (d > fade) continue;
-    const x = i % W;
-    const z = (i / W) | 0;
-    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const nx = x + dx;
-      const nz = z + dz;
-      if (nx < 0 || nz < 0 || nx >= W || nz >= W) continue;
-      const j = nz * W + nx;
-      if (out[j] <= d) continue;
-      out[j] = d;
-      q.push(j);
-    }
+  // Two chamfer sweeps: near enough the true distance. Counting steps along the grid instead made every kept
+  // road's shoulder a diamond, so a headland with a road on it had ruled diagonal shores.
+  const D = Math.SQRT2;
+  const relax = (i, x, z, dx, dz) => {
+    const nx = x + dx;
+    const nz = z + dz;
+    if (nx < 0 || nz < 0 || nx >= W || nz >= W) return;
+    const d = out[nz * W + nx] + (dx && dz ? D : 1);
+    if (d < out[i]) out[i] = d;
+  };
+  for (let z = 0; z < W; z++) for (let x = 0; x < W; x++) {
+    const i = z * W + x;
+    relax(i, x, z, -1, 0); relax(i, x, z, 0, -1); relax(i, x, z, -1, -1); relax(i, x, z, 1, -1);
+  }
+  for (let z = W - 1; z >= 0; z--) for (let x = W - 1; x >= 0; x--) {
+    const i = z * W + x;
+    relax(i, x, z, 1, 0); relax(i, x, z, 0, 1); relax(i, x, z, 1, 1); relax(i, x, z, -1, 1);
   }
   return out;
 }
 
-/**
- * Reshapes one land's coast. land: { x0, z0, data, tx, tz }. rects from oceanRectsFor.
- * style: 'temperate' | 'arctic' | 'volcanic' | 'desert'. Returns the number of cells changed.
- */
 export function shapeCoast(land, rects, style = 'temperate', reslope = null) {
   if (!rects.length) return 0;
   const data = land.data;
@@ -243,7 +269,16 @@ export function shapeCoast(land, rects, style = 'temperate', reslope = null) {
       // Landmarks the coast must not touch (climbs, plazas, town paving) hold the ground, fading out over a few cells.
       if (keep[i] < KEEP_FADE) nh = Math.max(nh, lerp(before, nh, keep[i] / KEEP_FADE));
       // Roads keep their ground and a shoulder either side that eases back into the coast.
-      if (roadKeep[i] < ROAD_FADE) nh = Math.max(nh, lerp(before, nh, smoothstep(6, ROAD_FADE, roadKeep[i])));
+      // Never as far as the open-ocean tile itself: there the ground would stop square on the grid line.
+      // The shoulder is wider in some places than others. At one width, a road that runs along a coast drew the
+      // shore beside it as a ruled line a fixed step from the road, for the length of the road.
+      const reach = ROAD_FADE * (0.3 + 1.3 * fbm(gx * 0.045, gz * 0.045, 506, 2));
+      if (roadKeep[i] < reach && D > EDGE_CLEAR) nh = Math.max(nh, lerp(before, nh, Math.max(smoothstep(reach * 0.22, reach, roadKeep[i]), 1 - smoothstep(EDGE_CLEAR, EDGE_CLEAR + 8, D))));
+      // A mountain is not scooped out to sea level because the shoreline happens to cross it: on a land marked
+      // `massif` the mountainside stands wherever it is high, and meets the water as a cliff. Without this the bay under
+      // Greystone cut a sea-level notch into the mountain's flank, walled by the summit.
+      const massif = land.massif ? smoothstep(MASSIF_LOW, MASSIF_HIGH, before) * smoothstep(EDGE_CLEAR, EDGE_CLEAR + 8, D) : 0;
+      if (massif > 0) nh = Math.max(nh, lerp(nh, before, massif));
       if (!smooth) nh = Math.round(nh * 2) / 2;
       nh = Math.max(nh, OCEAN_FLOOR);
       if (nh >= before - 0.01 && part === 'blend') continue;

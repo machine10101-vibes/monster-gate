@@ -27,9 +27,10 @@ test('scout gear stays on the shared meshes with independent poses and hit mater
   assert.equal(elbowR.parent, armR);
   const [blade] = meshes(elbowR.getObjectByName('scoutHand'));
   const start = blade.getWorldPosition(new Vector3());
-  elbowR.rotation.x = -0.8;
+  const rest = b.parts.elbowR.rotation.x;
+  elbowR.rotation.x = rest + 0.8;
   head.rotation.y = 0.35;
   assert.ok(blade.getWorldPosition(new Vector3()).distanceTo(start) > 0.1);
-  assert.ok(b.parts.elbowR.rotation.x === 0);
+  assert.equal(b.parts.elbowR.rotation.x, rest);
   assert.ok(b.parts.head.rotation.y === 0);
 });
