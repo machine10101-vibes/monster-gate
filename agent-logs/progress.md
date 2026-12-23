@@ -6896,3 +6896,20 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Deploys: none needed besides Pages. No change in `server/`, `src/data` or `supabase/`, and no database change.
 - The World 1 verification on the #800 note's commit `d53cfa6d` failed on tests/glow-nan-guard.test.js only: #802 had an unguarded `pow()` in src/world/campfireFx.js, fixed by #804.
 - Not checked: the live site itself (blocked from this session; the publish runs are the evidence), played by hand, phones.
+
+
+
+
+## 2026-12-23 — Every skill cast closer to how a person moves
+
+- Request: "Do the same improvement round for all the skill casts".
+- `skillPoses.js`: a cast now runs hips, chest, arm, hand and meets on its keys (`performPose`), with real rise and fall in hops. All warrior skills redrawn; Cleave, Hurl Axe, Leap, Worldsplitter, Charge, Shield Slam and Avatar of Rage have timelines of their own, with one- and two-handed versions. The other four classes: whirls are single turns that the feet step round, hops at human height, heavy blows land in front of the feet, elbows inside a shoulder's reach.
+- `player.js`: leaps and Disengage are flown and land with the feet (`land`), the eyes stay on the foe, a weapon driven into the ground lies out in front instead of swinging round, casters breathe through a held pose. `hunterSteps.js`: turns are stepped round.
+- `skillcast.js`: Hurl Axe leaves the hand as the arm comes over, 0.12 s after the press (it used to appear on the press). Damage, reach, costs, cooldowns and every other release are unchanged.
+- Measured over every class and weapon (`agent-logs/hunter-motion/casts.mjs`, before to after): planted feet slide 33 to 10 cm a cast on average, worst 760 to 77; highest hop 85 to 44 cm (Divine Ascension, which floats; the rest 20 or less); fastest turn 8.6 to 3.9 a second.
+- Verified: `npm run build` ok; `npm test` in two halves 1365 + 1237 = 2602 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; `node server/scripts/smoke.mjs` ok. New `tests/skill-human-motion.test.js`.
+- `agent-logs/hunter-motion/live-casts.mjs`, the running game on a local World 1: all five classes cast their skills with each kind of weapon (nine weapons), every joint sound, every leap lands with its blow, no page errors. The seven skills that need a foe near (Marked Prey, Venom Burst, Shadowstep, Death Mark, Chain Lightning, Stormcall, Tempest) were played outside the live game only. Pose cost while casting 0.028 to 0.035 ms per hunter per frame.
+- Looked at: strips of about 60 casts over all classes and weapon kinds. `casts-before-after.jpg` beside the tools.
+- Not checked: two real clients watching each other's casts (remote hunters play the same timelines), phones, quest progress and village by hand (code untouched; tests pass).
+- Nothing under `server/`, `src/data` or `supabase/` changed.
+- Status: committed on the branch, not merged or published.

@@ -1468,13 +1468,16 @@ function cleave(game, s) {
 function hurlAxe(game, s) {
   const p = game.player;
   p.playCast('cast', 0.3);
-  const f = p.facing;
-  game.spawnProjectile({
-    owner: 'player', kind: 'crescent', skill: 'hurlaxe',
-    x: p.pos.x + f.x * 0.6, y: p.pos.y + 1.2, z: p.pos.z + f.z * 0.6,
-    vx: f.x * 19, vz: f.z * 19, dmg: s.power, life: 1.1, r: 0.55, pierce: true,
+  // The axe leaves the hand as the arm comes over, not on the press.
+  atRelease(game, p, looseAt(p, 'hurlaxe'), () => {
+    const f = p.facing;
+    game.spawnProjectile({
+      owner: 'player', kind: 'crescent', skill: 'hurlaxe',
+      x: p.pos.x + f.x * 0.6, y: p.pos.y + 1.2, z: p.pos.z + f.z * 0.6,
+      vx: f.x * 19, vz: f.z * 19, dmg: s.power, life: 1.1, r: 0.55, pierce: true,
+    });
+    game.audio.tone(260, 0.12, 'sawtooth', 0.09, -120);
   });
-  game.audio.tone(260, 0.12, 'sawtooth', 0.09, -120);
   return true;
 }
 
