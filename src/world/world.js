@@ -40,7 +40,7 @@ import { CAS_DENS } from '../data/casindoraDens.js';
 import { attachInstanceLife } from './instanceLife.js';
 import { buildFishingVillage } from './fishingVillage.js';
 import { buildFishingCharterDen } from './fishingCharterDen.js';
-import { TIDE_FALLS, inFallsLake, buildFallsLake, buildFalls } from './tideFalls.js';
+import { TIDE_FALLS, inFallsLake, overLip, buildFallsLake, buildFalls } from './tideFalls.js';
 import { dressFalenstine, buildFalenstineKeep } from './falenstine.js';
 import { generateFalenstineLands } from './falenstineLand.js';
 import { buildRift } from './rift.js';
@@ -918,7 +918,7 @@ export class World {
           const x0 = land.x0 + x;
           const z0 = land.z0 + z;
           // Mirrormere's lake lies in a gorge under sea level and draws its own surface.
-          if (inFallsLake(x0 + step / 2, z0 + step / 2)) continue;
+          if (inFallsLake(x0 + step / 2, z0 + step / 2) && !overLip(x0 + 0.5, z0 + 0.5, h)) continue;
           let near = 9;
           let mx = 0;
           let mz = 0;

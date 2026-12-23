@@ -22,8 +22,8 @@ export const TIDE_FALLS = {
   riverBed: -1.2,
   /** The lake in the gorge: an ellipse, its surface and its bed. */
   lake: { ...L(118, 36), rx: 9, rz: 7.5, surface: -2.2, bed: -4.4 },
-  /** The lip the river pours over: the north edge of the lake. */
-  lip: { ...L(117, 28.5), w: 5.6 },
+  /** The lip the river pours over: the north edge of the lake, as wide as the gap in the gorge's wall. */
+  lip: { ...L(118, 28.5), w: 7.9 },
   /** How far the gorge's walls reach past the lake's edge. */
   wall: 3.2,
 };
@@ -36,6 +36,12 @@ export function lakeNorm(x, z) {
 /** True for a world cell whose water is the lake's own surface, not the sea-level sheet. */
 export function inFallsLake(x, z) {
   return lakeNorm(x, z) < 1.16;
+}
+
+/** True for a cell the river still covers on its way to the lip, though it lies within the lake's rim. */
+export function overLip(x, z, bed) {
+  const { lip, lake } = TIDE_FALLS;
+  return inFallsLake(x, z) && z < lip.z + 0.5 && Math.abs(x - lip.x) < lip.w / 2 && bed > lake.surface;
 }
 
 function segDist(px, pz, ax, az, bx, bz) {

@@ -14,6 +14,7 @@ import { drawnCell } from '../src/world/landBlend.js';
 import { casPlan, genCasTile, underDeck } from '../src/world/casindoraTerrain.js';
 import { buildTileRivers } from '../src/world/casindoraWater.js';
 import { dressCasTile } from '../src/world/casindoraDress.js';
+import { overLip, TIDE_FALLS } from '../src/world/tideFalls.js';
 import { World } from '../src/world/world.js';
 import { TILES } from '../src/world/tiles.js';
 
@@ -233,6 +234,13 @@ test('the water on Low covers the same ground as on High, with no slivers betwee
   assert.ok(Math.abs(low.area - high.area) < 0.01, `${low.area} against ${high.area}`);
   assert.equal(low.open, high.open, 'an edge that only one side draws is a crack');
   assert.ok(low.tris < high.tris * 0.75, `${low.tris} of ${high.tris} triangles`);
+});
+
+test('the river runs to the very lip of the falls at Mirrormere', () => {
+  const { lip, lake } = TIDE_FALLS;
+  for (let x = lip.x - lip.w / 2 + 0.5; x < lip.x + lip.w / 2 - 0.4; x++) assert.ok(overLip(x, lip.z, -0.8), `dry at ${x}`);
+  assert.ok(!overLip(lip.x, lip.z + 1, lake.bed) && !overLip(lip.x, lip.z, lake.surface - 1), 'the lake keeps its own water');
+  assert.ok(!overLip(lip.x + lip.w / 2 + 1, lip.z, 0.2), 'and none lies out over the rock');
 });
 
 test('in rolling country the bank runs into the water with no wall between', () => {
