@@ -4,32 +4,24 @@
  * search box; a dense grid of tiles in collapsible groups; and a detail panel with a turning 3D view, the numbers,
  * and links to what it drops, what drops it, what it is made from and where it lives.
  *
- * Read-only: the numbers are the game's built-in ones (the Balance tab changes them). The screen owns its own DOM,
- * like Balance and Spawns, so the ledger's live refresh never redraws it.
+ * Read-only. Refresh facts when the saved version changes, keeping the current search and selection.
  */
-import { CATEGORIES, contentCatalog, filterContent, matchesSearch } from './contentCatalog.js';
+import { CATEGORIES, contentCatalog, filterContent, matchesSearch, savedCatalog } from './contentCatalog.js';
+import { BUILD_ID } from '../ui/buildId.js';
 import { esc } from './view.js';
 
-const THUMB_PX = 96;
-const ROW_PX = 48;
+const THUMB_PX = 144;
+const ROW_PX = 64;
 const OPEN_ALL_UNDER = 48;
 
 export async function mountContent(stage, session, stamp, opts = {}) {
   const current = () => stage.dataset.content === stamp;
   stage.innerHTML = '<div class="content-root"><p class="empty">Opening the content catalog…</p></div>';
   let catalog;
-  let thumbs = null;
-  try {
-    catalog = contentCatalog();
-    // The game's own renderer. Without it the tiles keep a letter, so the catalog still works.
-    thumbs = await import('../ui/catalog.js').catch((err) => {
-      console.warn('content: 3D renders unavailable', err);
-      return null;
-    });
-  } catch (err) {
-    if (current()) stage.innerHTML = `<div class="content-root"><p class="empty">${esc(err.message || 'The content catalog could not be built.')}</p></div>`;
-    return;
-  }
+  const thumbs = await import('../ui/catalog.js').catch((err) => {
+    console.warn('content: 3D renders unavailable', err);
+    return null;
+  });
   if (!current()) return;
   const root = stage.querySelector('.content-root');
   const canBalance = typeof opts.canBalance === 'function' ? opts.canBalance : () => false;
@@ -37,6 +29,38 @@ export async function mountContent(stage, session, stamp, opts = {}) {
   const ui = { cat: 'monsters', group: '', q: '', sort: '', sel: '', open: new Map(), sheet: false };
   let stopViewer = null;
   let observer = null;
+  let version = null;
+  let catalogError = false;
+
+  function syncCatalog() {
+    const row = opts.balance?.();
+    if (catalog && (!row || row.version === version)) return;
+    try {
+      catalog = row ? savedCatalog(row.data) : contentCatalog();
+      version = row?.version ?? null;
+      catalogError = false;
+    } catch (error) {
+      console.warn('content: could not apply balance', error);
+      catalogError = true;
+      catalog ??= contentCatalog();
+    }
+    if (!root.querySelector('.ct-bar')) return;
+    syncSearch();
+    if (!catalog.groups[ui.cat]?.includes(ui.group)) ui.group = '';
+    drawBar();
+    drawList();
+    const detail = root.querySelector('#ct-detail');
+    const top = detail.scrollTop;
+    drawDetail();
+    detail.scrollTop = top;
+    drawSource();
+  }
+  function drawSource() {
+    const status = root.querySelector('.ct-source');
+    const source = version == null ? 'Built-in values' : 'Saved balance v' + version;
+    status.textContent = [source, 'Models ' + BUILD_ID, catalogError && 'Update failed', !thumbs && '3D preview unavailable'].filter(Boolean).join(' · ');
+    status.classList.toggle('warn', catalogError || version == null || !thumbs);
+  }
 
   /* -------------------------------- thumbnails -------------------------------- */
   function paintThumb(el) {
@@ -71,7 +95,7 @@ export async function mountContent(stage, session, stamp, opts = {}) {
       observer = new IntersectionObserver((entries) => {
         let any = false;
         for (const e of entries) {
-          if (!e.isIntersecting) continue;
+          if (!e.isIntersecting || !root.contains(e.target)) continue;
           observer.unobserve(e.target);
           paintThumb(e.target);
           any = true;
@@ -179,23 +203,25 @@ export async function mountContent(stage, session, stamp, opts = {}) {
     stopViewer = null;
     const e = catalog.byKey.get(ui.sel);
     const cv = root.querySelector('.ct-spin');
-    if (!e?.thumb || !cv || !thumbs?.spinViewer) return;
+    if (!e?.thumb || !cv) return;
     try {
+      if (!thumbs?.spinViewer) throw new Error('3D renderer unavailable');
       stopViewer = thumbs.spinViewer(cv, e.thumb);
     } catch (err) {
       console.warn('content viewer', e.key, err);
-      cv.replaceWith(Object.assign(document.createElement('span'), { className: 'ct-thumb big', textContent: e.name.charAt(0) }));
+      cv.replaceWith(Object.assign(document.createElement('span'), { className: 'empty', textContent: '3D preview unavailable' }));
     }
   }
 
   /* ----------------------------------- draw ----------------------------------- */
   function draw() {
-    root.innerHTML = `<div class="ct-bar mg-frame">${barHtml()}<span class="ct-count" id="ct-count">${countText()}</span></div>
+    root.innerHTML = `<div class="ct-source" role="status"></div><div class="ct-bar mg-frame">${barHtml()}<span class="ct-count" id="ct-count">${countText()}</span></div>
       <div class="ct-main">
         <div class="ct-list" id="ct-list">${listHtml()}</div>
         <aside class="ct-detail mg-frame" id="ct-detail" aria-live="polite">${detailHtml()}</aside>
       </div>`;
     root.classList.toggle('sheet', ui.sheet && !!ui.sel);
+    drawSource();
     watch(root);
     startViewer();
   }
@@ -209,9 +235,18 @@ export async function mountContent(stage, session, stamp, opts = {}) {
       q?.setSelectionRange?.(q.value.length, q.value.length);
     }
   }
+  function unwatch(el) {
+    if (observer) el.querySelectorAll('.ct-thumb:not([data-done])').forEach(item => observer.unobserve(item));
+  }
   function drawList() {
+    if (ui.sel && !filterContent(catalog, ui).some(entry => entry.key === ui.sel)) {
+      ui.sel = '';
+      ui.sheet = false;
+      drawDetail();
+    }
     const el = root.querySelector('#ct-list');
     if (el) {
+      unwatch(el);
       el.innerHTML = listHtml();
       watch(el);
     }
@@ -221,6 +256,7 @@ export async function mountContent(stage, session, stamp, opts = {}) {
   function drawDetail() {
     const el = root.querySelector('#ct-detail');
     if (el) {
+      unwatch(el);
       el.innerHTML = detailHtml();
       el.scrollTop = 0;
       watch(el);
@@ -244,7 +280,7 @@ export async function mountContent(stage, session, stamp, opts = {}) {
     ui.sel = key;
     ui.sheet = narrow();
     if (!inView) drawBar();
-    drawList();
+    if (!root.querySelector(`.ct-card[data-ct-key="${CSS.escape(key)}"]`)?.closest('details[open]')) drawList();
     drawDetail();
     root.querySelector(`.ct-card[data-ct-key="${CSS.escape(key)}"]`)?.scrollIntoView({ block: 'nearest' });
   }
@@ -262,7 +298,8 @@ export async function mountContent(stage, session, stamp, opts = {}) {
   const closeSheet = () => {
     if (!ui.sheet) return;
     ui.sheet = false;
-    root.classList.remove('sheet');
+    ui.sel = '';
+    drawDetail();
   };
   root.addEventListener('change', (event) => {
     const t = event.target;
@@ -314,9 +351,7 @@ export async function mountContent(stage, session, stamp, opts = {}) {
     const t = event.target.closest('[data-ct-key], [data-ct-close], [data-ct-all]');
     if (!t) return;
     if (t.dataset.ctClose) {
-      ui.sheet = false;
-      if (narrow()) ui.sel = '';
-      drawDetail();
+      closeSheet();
       return;
     }
     if (t.dataset.ctAll) {
@@ -330,8 +365,7 @@ export async function mountContent(stage, session, stamp, opts = {}) {
   });
   root.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && ui.sheet) {
-      ui.sheet = false;
-      drawDetail();
+      closeSheet();
     }
   });
 
@@ -339,11 +373,18 @@ export async function mountContent(stage, session, stamp, opts = {}) {
   const alive = setInterval(() => {
     if (root.isConnected && current()) return;
     clearInterval(alive);
+    clearTimeout(typing);
     stopViewer?.();
     stopViewer = null;
     observer?.disconnect();
     observer = null;
   }, 1000);
 
-  draw();
+  try {
+    syncCatalog();
+    draw();
+    root.addEventListener('catalog-sync', syncCatalog);
+  } catch (err) {
+    root.innerHTML = `<p class="empty">${esc(err.message || 'The content catalog could not be built.')}</p>`;
+  }
 }

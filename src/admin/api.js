@@ -48,20 +48,24 @@ function fail(code, message) {
 
 /**
  * Hunters' levels in the ledger follow the guild master's skill tables (the Skills tab), read from the public balance
- * row as the game reads it. Without it the built-in tables are used.
+ * row as the game reads it. The catalog and level calculations share this version.
  */
-async function loadLedgerSkills(cfg) {
+const lastBalance = new WeakMap();
+async function loadLedgerBalance(cfg, session) {
   try {
-    const res = await fetch(`${cfg.url}/rest/v1/stat_overrides?id=eq.1&select=data`, { cache: 'no-store', signal: AbortSignal.timeout(10000), headers: { apikey: cfg.key, authorization: `Bearer ${cfg.key}` } });
+    const res = await fetch(`${cfg.url}/rest/v1/stat_overrides?id=eq.1&select=data,version`, { cache: 'no-store', signal: AbortSignal.timeout(10000), headers: { apikey: cfg.key, authorization: `Bearer ${cfg.key}` } });
     const rows = res.ok ? await res.json().catch(() => null) : null;
-    if (Array.isArray(rows)) {
-      setLedgerSkills(rows[0]?.data?.skills);
-      return true;
+    const row = Array.isArray(rows) && rows.length === 1 ? rows[0] : null;
+    if (row?.data && typeof row.data === 'object' && !Array.isArray(row.data)
+        && Number.isSafeInteger(row.version) && row.version >= 0) {
+      if (row.version < lastBalance.get(session)?.version) return null;
+      lastBalance.set(session, row);
+      return row;
     }
   } catch {
     /* the levels keep the last tables seen */
   }
-  return false;
+  return null;
 }
 
 function packLedger(json) {
@@ -108,10 +112,12 @@ async function postAdmin(session, body) {
   if (res.status === 409 && json.taken) throw fail('taken', json.error || SESSION_TAKEN);
   if (res.status === 403) throw fail('denied', json.error || 'This gate is for the guild master.');
   if (!res.ok) throw fail('fail', json.error || 'The ledger could not be opened.');
-  const skillsCurrent = await loadLedgerSkills(cfg);
+  const balance = await loadLedgerBalance(cfg, session);
+  setLedgerSkills(lastBalance.get(session)?.data.skills);
   const ledger = packLedger(json);
   if (!ledger) throw fail('fail', json.error || 'The ledger could not be opened.');
-  ledger.skillsCurrent = skillsCurrent;
+  ledger.skillsCurrent = !!balance;
+  ledger.balance = balance;
   if (Number.isFinite(json.at)) ledger.at = json.at;
   return ledger;
 }
@@ -218,4 +224,10 @@ export async function loadAnalytics(session, days = 30) {
       !['visitors', 'newVisitors', 'returningVisitors', 'visits', 'revisits', 'pageViews', 'bouncedVisits', 'activeNow', 'allTimeVisitors']
         .every(k => Number.isFinite(t[k]) && t[k] >= 0)) throw fail('fail', 'Incomplete traffic data.');
   return result.analytics;
+}
+
+// Editors own their drafts. Notify the shell of the revision loaded or just saved.
+export function reportEditorVersion(root, version) {
+  root.dataset.editorVersion = String(version);
+  root.dispatchEvent(new Event('editor-version', { bubbles: true }));
 }

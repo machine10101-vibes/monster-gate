@@ -7,7 +7,8 @@
  * The map is the game's own world map (./gameMap.js), as on the Spawns page: tap open ground to choose a spot, drag
  * the selected portal to move it, arrow keys nudge.
  */
-import { loadStats, saveStats } from './api.js';
+import { connectMap, loadGameMap, mapPrompt, mountGameMap } from './gameMap.js';
+import { loadStats, reportEditorVersion, saveStats } from './api.js';
 import { PORTALS, arrivalOf } from '../data/portals.js';
 import { groundAt, loadCasWater } from './resourcePlace.js';
 import { cleanPortals, describeStatChanges, sanitizeStatOverrides } from '../../supabase/functions/_shared/statBounds.js';
@@ -94,6 +95,7 @@ export async function mountPortals(stage, session, stamp) {
   if (!current() || !root.isConnected) return;
   let savedDoc = sanitizeStatOverrides(server.overrides);
   let version = Number(server.version) || 0;
+  reportEditorVersion(root, version);
   const copy = (doc) => cleanPortals(doc.portals).add.map((row) => ({ ...row }));
   let draft = copy(savedDoc);
   const ui = { sel: '', place: null, name: '', where: '', facing: 's', saving: false, message: '', error: '', gm: null, world: null, cas: null, gmWrap: null, gmStatus: 'Building the game world for the map…', gmFailed: false };
@@ -157,12 +159,16 @@ export async function mountPortals(stage, session, stamp) {
     </div>`;
   }
 
+  const mapHelp = 'Tap open ground to choose a spot. Blue: built-in portals. Green ring: placed by the guild.';
   function draw() {
     if (!root.isConnected) return;
     root.innerHTML = `<div class="sp-top mg-frame"><b>Teleport portals</b><span class="bal-count">${PORTALS.length} built-in · ${draft.length} placed</span></div>
       <div class="sp-main">
         <div class="sp-map-wrap mg-frame">
-          <div class="sp-tools"><span class="sp-readout">${esc(ui.gm ? 'Tap open ground to choose a spot. Blue: built-in portals. Green ring: placed by the guild.' : ui.gmStatus)}</span></div>
+          ${mapPrompt()}
+          <div class="pt-built"><h3>Built-in portals</h3>${PORTALS.map(p =>
+            `<div><span>${esc(p.name)}</span><small>X ${r1(p.x)} · Z ${r1(p.z)}</small></div>`).join('')}</div>
+          <div class="sp-tools"><span class="sp-readout">${esc(ui.gm ? mapHelp : ui.gmStatus)}</span></div>
           <div class="sp-gm-slot" data-pt="gm-slot"></div>
         </div>
         <div class="sp-side">
@@ -184,12 +190,12 @@ export async function mountPortals(stage, session, stamp) {
 
   async function startMap() {
     try {
-      const { loadGameMap, mountGameMap } = await import('./gameMap.js');
       const game = await loadGameMap((p, text) => {
         ui.gmStatus = `Building the game world for the map: ${text || ''} ${Math.round(p * 100)}%`;
         const msg = ui.gmWrap?.querySelector('.sp-gm-wait p');
         if (msg) msg.textContent = ui.gmStatus;
       });
+      if (!current() || !root.isConnected) return;
       ui.cas = await loadCasWater().catch(() => null);
       if (!current() || !root.isConnected) return;
       ui.gmWrap.innerHTML = '';
@@ -236,13 +242,21 @@ export async function mountPortals(stage, session, stamp) {
           ui.gm?.keepInView?.(at.x, at.z);
         },
       });
+      if (!current() || !root.isConnected) {
+        ui.gm?.destroy();
+        return;
+      }
+      // Keep all fields intact, including partially typed coordinates.
       ui.gmStatus = '';
-      draw();
+      root.querySelector('.sp-readout').textContent = mapHelp;
+      ui.gm.refresh();
     } catch (err) {
       console.warn('portal map', err);
       if (!current() || !root.isConnected) return;
       ui.gmFailed = true;
-      draw();
+      ui.gmStatus = 'Terrain checks unavailable.';
+      root.querySelector('.sp-readout').textContent = ui.gmStatus;
+      ui.gmWrap.innerHTML = '<p class="empty">The game map could not be built here. Type X and Z instead.</p>';
     }
   }
 
@@ -324,7 +338,8 @@ export async function mountPortals(stage, session, stamp) {
         draw();
         return;
       }
-      if (!confirm(`Save teleport portals to World 1?\n\n${lines.slice(0, 10).join('\n')}`)) return;
+      const warning = ui.world ? '' : 'The map has not checked the arrival spots.\n\n';
+      if (!confirm(`${warning}Save teleport portals to World 1?\n\n${lines.slice(0, 10).join('\n')}`)) return;
       ui.saving = true;
       ui.error = '';
       draw();
@@ -332,6 +347,7 @@ export async function mountPortals(stage, session, stamp) {
         const result = await saveStats(session, nextDoc, version);
         const fresh = sanitizeStatOverrides(result.overrides);
         version = Number(result.version) || version;
+        reportEditorVersion(root, version);
         const wanted = JSON.stringify(cleanPortals(nextDoc.portals).add);
         if (JSON.stringify(cleanPortals(fresh.portals).add) !== wanted) {
           // An admin service older than this page drops the portals section: say so rather than lose the edits quietly.
@@ -351,5 +367,5 @@ export async function mountPortals(stage, session, stamp) {
   });
 
   draw();
-  void startMap();
+  connectMap(stage, root, startMap, () => ui.gm?.destroy());
 }
