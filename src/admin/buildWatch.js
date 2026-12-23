@@ -81,4 +81,5 @@ export function watchBuild(isSignedIn) {
   setInterval(() => check(0), BUILD_CHECK_MS);
   document.addEventListener('visibilitychange', () => check(30_000));
   window.addEventListener('focus', () => check(30_000));
+  return () => check(0);
 }

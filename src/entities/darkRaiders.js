@@ -87,9 +87,30 @@ function face({ dwarf, rogue, hunter, mage, warrior, gem }) {
           blob(m, x, 24.3, z, r, r, 1.2, c);
         }
         blob(m, x - 0.7, 25.2, 26.6, 0.9, 0.65, 0.55, 0xb9ffcb);
-      } else {
-        tube(m, [[18 + s * 8, 22, 15], [18 + s * 12, 24, 14], [18 + s * 13, 29, 11]], 2.4, 0.28, t => t < 0.25 ? BRASS[2] : IRON[t < 0.7 ? 1 : 2]);
       }
+    }
+    // Split cheek guards, a brow boss and two ridges over the helmet.
+    for (const s of sides) {
+      const trim = hunter ? pine : warrior ? RED : BRASS;
+      tube(m, [[18, 23, hunter ? 22 : 26], [18 + 6 * s, 26, hunter ? 20 : 23], [18 + 7 * s, 29, 16], [18 + 5 * s, 26, 9]], 1.46, 0.58, trim[2]);
+      tube(m, [[18 + 8 * s, 22, 22], [18 + 8 * s, 16, 23], [18 + 6 * s, 13, 24]], 1.63, 0.72, hunter ? pine[2] : IRON[2]);
+      line(m, [18 + 8 * s, 20, 24], [18 + 7 * s, 15, 25], 0.59, BRASS[3]);
+      if (!hunter) {
+        const horn = curve([18 + 8 * s, 22, 16], [18 + 19 * s, 22, 13], [18 + 14 * s, warrior ? 34 : 30, 9], 20);
+        tube(m, horn, 3.1, 0.42, t => t < 0.26 ? BRASS[2] : t < 0.36 ? BRASS[0] : t < 0.75 ? IRON[2] : FUR[5]);
+      }
+      tube(m, [[18 + 6 * s, 12, 23], [18 + 7 * s, 8, 25], [18 + 5 * s, 4, 27]], 1.75, 0.63, hair[2]);
+      blob(m, 18 + 6 * s, 6, 26, 1.53, 0.88, 1.45, BRASS[2]);
+    }
+    if (hunter) {
+      // A stitched green hood wraps around the goggles, with a swept feather fan.
+      for (const s of sides) {
+        tube(m, [[18, 29, 21], [18 + s * 8, 28, 20], [18 + s * 11, 18, 17], [18 + s * 9, 12, 10]], 2.15, 1.6, pine[2]);
+        line(m, [18 + s * 8, 26, 23], [18 + s * 10, 19, 19], 0.7, BRASS[2]);
+      }
+    } else {
+      blob(m, 18, 24, 25.5, 2.5, 2.9, 1.5, shade(BRASS, 2));
+      blob(m, 18, 24, 27, 1.31, 1.8, 0.9, lit(gem));
     }
     if (warrior) {
       // A swept oxblood crest and broad hinged cheek plates.
@@ -103,8 +124,9 @@ function face({ dwarf, rogue, hunter, mage, warrior, gem }) {
       }
       line(m, [18, 20, 25], [18, 30, 19], 1.3, BRASS[2]);
     } else if (hunter) {
-      for (let i = 0; i < 3; i++)
-        tube(m, [[10, 23, 14], [6, 28, 10 + i], [4 + i * 2, 31 + i * 2, 4]], 1.58, 0.25, t => t > 0.6 ? FUR[5] : FUR[2 + i]);
+      for (let i = 0; i < 4; i++)
+        tube(m, [[10, 23, 14], [6 + i, 28 + i, 11], [1 + i * 4, 30 + i * 3, 6]], 2.15, 0.33,
+          t => t > 0.79 ? FUR[5] : i % 2 ? pine[3] : pine[2]);
     } else {
       tube(m, [[18, 20, 25], [18, 27, 23], [18, 30, 16], [18, 26, 8]], 1.6, 1.3, BRASS[2]);
       blob(m, 18, 23, 26.3, 1, 1.55, 0.9, lit(gem));
@@ -209,6 +231,9 @@ function rangedWeapon({ hunter, gem }, upper, mat) {
       const arc = curve([27, 14, 36], [27 + s * 17, 15, 37], tip, 16);
       tube(m, arc, 2.65, 0.98, t => t > 0.88 || t < 0.18 ? BRASS[2] : IRON[1]);
       tube(m, arc.map(([x, y, z]) => [x, y + 1.55, z]), 1.1, 0.41, pine[3]);
+      tube(m, [[27, 13, 32], [27 + s * 15, 13, 30], tip], 1.52, 0.6, BRASS[2]);
+      blob(m, ...tip, 2.55, 2, 2.65, shade(BRASS, 2));
+      blob(m, tip[0], 15, 27.2, 1.36, 1.46, 0.7, lit(gem));
       line(m, tip, [27, 15, 12], 0.45, FUR[4]);
     }
     line(m, [27, 16, 12], [27, 16, 43], 0.79, IRON[3]);
@@ -225,6 +250,14 @@ function rangedWeapon({ hunter, gem }, upper, mat) {
         const c = d < 5.15 ? soot : tone(band ? BRASS : IRON, 1.35 + y / 9, x, y, z, 15);
         m.set(Math.round(27 * K) + x, Math.round(14 * K) + y, z, c);
       }
+    }
+    // Longitudinal ribs and red-hot vents, leaving the bore open.
+    for (let i = 0; i < 8; i++) {
+      const angle = i * Math.PI / 4;
+      const x = 27 + 6.4 * Math.cos(angle), y = 14 + 6.4 * Math.sin(angle);
+      line(m, [x, y, 18], [x, y, 43], 0.91, IRON[2]);
+      for (const z of [24, 36]) line(m, [x, y, z - 2], [x, y, z + 2], 1, lit(gem));
+      blob(m, x, y, 44, 1.21, 1.21, 1.04, BRASS[3]);
     }
     for (const s of sides) for (const z of [11, 18, 31, 42])
       blob(m, 27 + s * 7.5, 14, z, 0.8, 1.1, 1.1, IRON[3]);
@@ -271,6 +304,10 @@ function runeHammer() {
   for (const s of sides) {
     slab(m, 9, 35, 16 + s * 8, 5.65, 6.5, 1.2, shade(BRASS, 1.8));
     slab(m, 9, 35, 16 + s * 11, 6.3, 6.8, 2.2, shade(IRON, 1.8), 4);
+    slab(m, 9, 35, 16 + s * 13.3, 5, 5.2, 0.76, shade(IRON, 0.7));
+    const z = 16 + s * 14;
+    tube(m, [[9, 31, z], [13, 35, z], [9, 39, z], [5, 35, z], [9, 31, z]], 0.87, 0.87, BRASS[2]);
+    line(m, [9, 33, z], [9, 37, z], 0.9, lit(0xff8e33));
     const x = 9 + 5 * s;
     tube(m, [[x, 30, 16], [x, 35, 12], [x, 40, 16], [x, 35, 20], [x, 30, 16]], 0.85, 0.85, BRASS[2]);
     line(m, [x, 33, 16], [x, 37, 16], 0.95, lit(0xff6932));
@@ -310,6 +347,27 @@ function raider(kind, cloth, gem) {
       const m = dye(gear.torso());
       for (const s of sides) {
         tube(m, [[32 + s * 8, 32, 25], [32 + s * 5, 29, 29], [32, 26, 30]], 1.9, 1.1, cloth[2]);
+        if (dwarf) {
+          // Leather mantles for the trackers, steel over red enamel for the
+          // guard and vented bronze caps for the cannon crew.
+          const cap = hunter ? pine : warrior ? IRON : BRASS;
+          const cx = 32 + s * 15;
+          slab(m, cx, 32, 20, 7.7, 3.5, 9.1, shade(cap, 1.25), 3);
+          for (let j = 0; j < 3; j++) {
+            const x = cx + s * (j - 1) * 2.5;
+            tube(m, [[x, 31, 29], [x, 36, 24], [x, 36, 17], [x, 31, 11]], 1.1, 0.8,
+              j === 1 ? BRASS[2] : hunter ? pine[3] : warrior ? RED[2] : IRON[1]);
+          }
+          blob(m, cx, 31, 29, 2.9, 2.8, 1.1, BRASS[1]);
+          blob(m, cx, 31, 30, 2.1, 2, 0.9, IRON[0]);
+          blob(m, cx, 31, 30.8, 1.2, 1.35, 0.6, lit(gem));
+          for (let i = 0; i < 3; i++) {
+            const y = 22 + i * 3;
+            const rim = [32 + s * 14, y + 5, 24];
+            tube(m, [[32 + s * 4, y - 2, 29], [32 + s * 10, y, 28], rim], 2.2, 1.1, hunter ? pine[1] : IRON[1]);
+            tube(m, [[32 + s * 4, y - 3, 30], [32 + s * 10, y - 1, 29], rim], 0.82, 0.55, i === 2 ? BRASS[2] : warrior ? RED[1] : LEATHER[1]);
+          }
+        }
         if (hunter) for (let i = 0; i < 3; i++) {
           const x = 32 + s * (10 + i * 1.7);
           line(m, [32 + s * 8, 25, 11], [x, 40 + i, 7], 0.7, WOOD[3]);

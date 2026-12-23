@@ -1253,6 +1253,7 @@ const FLOURISH = {
   multishot: [0xffe9b0, 'R'], heartseeker: [0xff4a6a, 'R'], rainofarrows: [0xfff2c0, 'R'], disengage: [0xbfeaff, 'B'],
   venomburst: [0x8fe35a, 'L'], blightstorm: [0x8fe35a, 'L'], callofthewild: [0xffd27a, 'B'], wildhunt: [0xff7a3a, 'B'],
   fireball: [0xff8a1e, 'R'], flamewave: [0xff7a1e, 'B'], meteor: [0xff5a1a, 'B'],
+  summonelemental: [0xc9a8ff, 'B'],
   blink: [0x9fd8ff, 'B'], arcanemissiles: [0xb46aff, 'R'], absolutezero: [0xe6f8ff, 'B'],
   frostbolt: [0x9fe0ff, 'R'], icenova: [0xbfeaff, 'B'], glacier: [0x9fe0ff, 'B'],
   spark: [0x8fe8ff, 'R'], chainlightning: [0x8fe8ff, 'R'], thunderclap: [0xb5ecff, 'B'],

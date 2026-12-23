@@ -7,15 +7,16 @@ const KEYS = [
   { h: 0, top: 0x070b24, hor: 0x16204a, fog: 0x121a3a, sun: 0x7f95ff, si: 0.48, hs: 0x2c3c86, hg: 0x161a38, hi: 0.82, exp: 1.0 },
   { h: 5, top: 0x1c2552, hor: 0x5a4a7e, fog: 0x4a4670, sun: 0xb090c0, si: 0.52, hs: 0x4a4a8a, hg: 0x2a2640, hi: 0.8, exp: 1.0 },
   { h: 6.5, top: 0x4a64a8, hor: 0xffa87a, fog: 0xe0a898, sun: 0xffb078, si: 1.25, hs: 0x9ab0e0, hg: 0x6a5a58, hi: 0.92, exp: 1.0 },
-  { h: 8.5, top: 0x3f9cf0, hor: 0xbfe4ff, fog: 0xc6e2f4, sun: 0xfff0d2, si: 1.95, hs: 0xa6d2ff, hg: 0x6c7a58, hi: 1.05, exp: 1.0 },
-  { h: 12, top: 0x2f8ef0, hor: 0xb4e2ff, fog: 0xbfe0f4, sun: 0xfff7e6, si: 2.15, hs: 0xa6d6ff, hg: 0x6f8058, hi: 1.12, exp: 1.0 },
-  { h: 16.5, top: 0x4a96e8, hor: 0xffe8c8, fog: 0xe6dcc4, sun: 0xffe0aa, si: 1.95, hs: 0xa2c8f4, hg: 0x7a7050, hi: 1.05, exp: 1.0 },
+  { h: 8.5, top: 0x4793dc, hor: 0xb4dcf6, fog: 0xbcd8ea, sun: 0xfff0d2, si: 1.95, hs: 0xa6d2ff, hg: 0x6c7a58, hi: 1.05, exp: 1.0 },
+  { h: 12, top: 0x3a88d8, hor: 0xa9d6f4, fog: 0xb0d2e8, sun: 0xfff7e6, si: 2.15, hs: 0xa6d6ff, hg: 0x6f8058, hi: 1.12, exp: 1.0 },
+  { h: 16.5, top: 0x4f8fd4, hor: 0xe6dcc6, fog: 0xdcd6c4, sun: 0xffe0aa, si: 1.95, hs: 0xa2c8f4, hg: 0x7a7050, hi: 1.05, exp: 1.0 },
   { h: 18.7, top: 0x5a62b0, hor: 0xff9a68, fog: 0xd89080, sun: 0xff8a50, si: 1.25, hs: 0x9a90d0, hg: 0x5a4a50, hi: 0.92, exp: 1.0 },
   { h: 20.3, top: 0x1c2458, hor: 0x5a4a88, fog: 0x3a3a70, sun: 0x8090ff, si: 0.6, hs: 0x4a54a8, hg: 0x2a2848, hi: 0.82, exp: 1.0 },
   { h: 22, top: 0x0a1030, hor: 0x1a2250, fog: 0x151d40, sun: 0x7f95ff, si: 0.48, hs: 0x2c3c86, hg: 0x161a38, hi: 0.82, exp: 1.0 },
   { h: 24, top: 0x070b24, hor: 0x16204a, fog: 0x121a3a, sun: 0x7f95ff, si: 0.48, hs: 0x2c3c86, hg: 0x161a38, hi: 0.82, exp: 1.0 },
 ];
-const COLD_FOG = new THREE.Color(0xdcebf6);
+const COLD_FOG = new THREE.Color(0xd3e2ee);
+const COLD_TOP = new THREE.Color(0x86b4dc);
 const COLD_HEMI = new THREE.Color(0xb8d4f2);
 const COLD_SUN = new THREE.Color(0xe4efff);
 const EMBER_FOG = new THREE.Color(0x452a26);
@@ -74,9 +75,13 @@ export class Sky {
       side: THREE.BackSide,
       depthWrite: false,
       fog: false,
+      // The haze over the land is not tone mapped, so neither is the sky it fades into.
+      toneMapped: false,
       uniforms: {
         uTop: { value: new THREE.Color() },
         uHor: { value: new THREE.Color() },
+        uFog: { value: new THREE.Color() },
+        uGloom: { value: 0 },
         uSun: { value: new THREE.Vector3(0, 1, 0) },
         uMoon: { value: new THREE.Vector3(0, -1, 0) },
         uSunCol: { value: new THREE.Color() },
@@ -86,9 +91,22 @@ export class Sky {
       vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position.z = gl_Position.w; }`,
       fragmentShader: `
         #include <common>
-        uniform vec3 uTop; uniform vec3 uHor; uniform vec3 uSun; uniform vec3 uMoon; uniform vec3 uSunCol; uniform float uNight; uniform float uTime;
+        uniform vec3 uTop; uniform vec3 uHor; uniform vec3 uFog; uniform vec3 uSun; uniform vec3 uMoon; uniform vec3 uSunCol; uniform float uNight; uniform float uTime; uniform float uGloom;
         varying vec3 vDir;
         float h31(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+        float h13(vec3 p){ vec3 q = fract(p * .1031); q += dot(q, q.zyx + 31.32); return fract((q.x + q.y) * q.z); }
+        float vn(vec3 p){
+          vec3 i = floor(p);
+          vec3 f = fract(p);
+          f = f*f*(3.0-2.0*f);
+          vec4 a = vec4(h13(i), h13(i+vec3(1,0,0)), h13(i+vec3(0,1,0)), h13(i+vec3(1,1,0)));
+          vec4 b = vec4(h13(i+vec3(0,0,1)), h13(i+vec3(1,0,1)), h13(i+vec3(0,1,1)), h13(i+vec3(1,1,1)));
+          vec4 c = mix(a, b, f.z);
+          vec2 e = mix(c.xz, c.yw, f.x);
+          return mix(e.x, e.y, f.y);
+        }
+        // Heaped cloud: a broad bank with smaller billows on it.
+        float heap(vec3 p){ return vn(p*.8 + 7.0)*.46 + vn(p*1.9 + 13.0)*.30 + vn(p*4.6 + 29.0)*.24; }
         float square(vec3 d, vec3 c, float size){
           if (dot(d, c) < 0.0) return 0.0;
           vec3 r = normalize(cross(vec3(0.0,1.0,0.0), c));
@@ -100,19 +118,10 @@ export class Sky {
         void main(){
           vec3 d = normalize(vDir);
           float h = clamp(d.y, 0.0, 1.0);
-          vec3 col = mix(uHor, uTop, pow(max(h, 0.0), 0.55));
-          float glow = pow(max(dot(d, uSun), 0.0), 18.0);
-          col += uSunCol * glow * 0.32 * (1.0 - uNight);
-          float below = smoothstep(0.0, -0.25, d.y);
-          col = mix(col, uHor * 0.9, below);
-          float hz = smoothstep(0.34, 0.02, abs(d.y - 0.12)) * step(d.y, 0.42);
-          float cx = d.x * 2.4 + d.z * 1.1 + uTime * 0.008;
-          float cz = d.z * 2.1 - d.x * 0.7 + uTime * 0.005;
-          float puffs = 0.0;
-          puffs += smoothstep(0.62, 0.18, length(vec2(fract(cx) - 0.5, fract(cz * 0.7) - 0.45)));
-          puffs += 0.7 * smoothstep(0.55, 0.16, length(vec2(fract(cx * 0.6 + 0.2) - 0.5, fract(cz * 0.85 + 0.35) - 0.5)));
-          puffs += 0.55 * smoothstep(0.48, 0.14, length(vec2(fract(cx * 1.3 + 0.55) - 0.48, fract(cz * 0.5 + 0.1) - 0.5)));
-          col = mix(col, vec3(0.56, 0.60, 0.68), clamp(puffs * hz * 0.82, 0.0, 0.78) * (1.0 - uNight * 0.6));
+          vec3 col = mix(uHor, uTop, smoothstep(0.02, 0.72, h) * .55 + .45 * pow(max(h, 0.0), 0.55));
+          float toward = max(dot(d, uSun), 0.0);
+          float glow = pow(max(toward, 0.0), 26.0) * .34 + pow(max(toward, 0.0), 5.0) * .10;
+          col += uSunCol * glow * (1.0 - uNight) * (1.0 - .6*uGloom);
           vec3 sd = floor(d * 120.0);
           float star = step(0.9965, h31(sd)) * smoothstep(0.1, 0.5, d.y) * uNight;
           star *= 0.6 + 0.4 * sin(uTime * 2.0 + h31(sd + 3.0) * 20.0);
@@ -121,8 +130,24 @@ export class Sky {
           col = mix(col, vec3(1.0, 0.97, 0.82), sunD);
           float moonD = square(d, uMoon, 0.03) * uNight;
           col = mix(col, vec3(0.88, 0.92, 1.0), moonD);
+          // Clouds in blocks, like everything else, wider than they are tall and lit from the sun's side.
+          float hz = smoothstep(.05, .2, d.y) * (1.0 - .55*smoothstep(.5, .95, d.y));
+          if (hz > 0.0) {
+            vec3 cp = (floor(d*64.0) + .5) / 64.0 * vec3(3.4, 8.2, 3.4) + uTime*vec3(.0062, 0.0, .0038);
+            float n = heap(cp);
+            float shade = heap(cp + (uSun + vec3(0.0,.7,0.0)) * vec3(.13,.32,.13));
+            float puffs = smoothstep(.535, .575, n)*.68 + smoothstep(.575, .65, n)*.3;
+            vec3 lit = mix(vec3(.93,.96,1.0), vec3(1.0,.985,.95), clamp(uSun.y*2.0,0.0,1.0));
+            lit = mix(lit * mix(vec3(1.0), uSunCol, .45*(1.0 - clamp(uSun.y*1.6,0.0,1.0))), uHor*1.35 + vec3(.012,.016,.03), uNight);
+            vec3 dim = mix(lit * mix(vec3(.72,.79,.88), uFog/max(max(uFog.r,uFog.g),max(uFog.b,.05)), .25), uHor*.95, uNight);
+            vec3 cloud = mix(lit, dim, smoothstep(-.10, .10, shade - n));
+            cloud = mix(cloud, uFog*1.2, uGloom*.92);
+            col = mix(col, cloud, clamp(puffs * hz, 0.0, .96));
+          }
+          // The foot of the sky is the haze the land fades into, so hills dissolve instead of standing out of it.
+          float haze = 1.0 - smoothstep(-.01, .17, d.y);
+          col = mix(col, uFog, haze*haze*(3.0-2.0*haze));
           gl_FragColor = vec4(col, 1.0);
-          #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
     });
@@ -246,6 +271,9 @@ export class Sky {
     const u = this.skyMat.uniforms;
     u.uTop.value.copy(s.top);
     u.uHor.value.copy(s.hor);
+    u.uFog.value.copy(this.fog.color);
+    u.uGloom.value = ember;
+    if (chill > 0.01) u.uTop.value.lerp(COLD_TOP, chill * 0.45 * (1 - night));
     if (ember > 0.01) {
       u.uTop.value.lerp(EMBER_TOP, ember * 0.8);
       u.uHor.value.lerp(EMBER_HOR, ember * 0.7);

@@ -1,6 +1,6 @@
 // Screenshots of a den in a local (guest) hunt: from the game's own camera as a hunter sees it, and from fixed cameras.
-// Run: DEN=varkarn|titanfold|emberdeep node agent-logs/den-looks/look.mjs <tag>
-// ROOT=checkout to photograph; ONLY=arrive,boss; OUT=dir; WAIT=ms per view; W/H=size; PORT. The views are in views.mjs beside this file.
+// Run: DEN=varkarn|titanfold|emberdeep|tide|morrowgaunt|bellwarden node agent-logs/den-looks/look.mjs <tag>
+// ROOT=checkout to photograph; HUD=1 keeps the health bars; ONLY=arrive,boss; OUT=dir; WAIT=ms per view; W/H=size; PORT. The views are in views.mjs beside this file.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 const HERE = new URL('.', import.meta.url).pathname;
@@ -50,6 +50,13 @@ try {
     g.sky.assignTorchLights = (l, x, z) => (window.__cam ? assign(l, window.__cam.to[0], window.__cam.to[2]) : assign(l, x, z));
     const tick = g.sky.update.bind(g.sky);
     g.sky.update = (...a) => { const r = tick(...a); if (window.__open) { g.sky.fog.near = 900; g.sky.fog.far = 1600; g.sky.hemi.intensity = 1.5; g.sky.sun.intensity = 1.2; } return r; };
+    // The den draws only what its camera can see, so it must be told of ours before the frame is drawn.
+    const live = den.update.bind(den);
+    den.update = (dt, at, game) => {
+      const c = window.__cam;
+      if (c) { g.camera.position.set(...c.at); g.camera.lookAt(...c.to); }
+      live(dt, at, game);
+    };
     const { enterCave } = await import('/src/world/cave.js');
     const t0 = performance.now();
     enterCave(g, den);
@@ -75,6 +82,7 @@ try {
   const { x: ox, z: oz } = info.origin;
   for (const [name, v] of Object.entries(views)) {
     if (ONLY && !ONLY.some((o) => name === o || (o.endsWith('*') && name.startsWith(o.slice(0, -1))))) continue;
+    if (process.env.HUD) v.hud = true;
     const at = v.at ? [ox + v.at[0], oz + v.at[1]] : [info.spawn.x, info.spawn.z];
     const cam = v.cam ? v.cam.map(([x, y, z]) => [ox + x, y, oz + z]) : null;
     await page.evaluate(({ v, at, cam }) => {

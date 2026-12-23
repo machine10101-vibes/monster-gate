@@ -13,7 +13,11 @@ import { SKILLFX, arrowMuzzle, weaponMuzzle, atRelease, fireExplosion, focusPos,
 import { skillPose } from '../entities/skillPoses.js';
 import { actorEvents, clockEvents } from '../engine/sparkDice.js';
 import { diceBox } from '../engine/diceBox.js';
+import { callElemental, clearElementals, elementalSkill, elementalStatus, tickElementals } from './elementals.js';
 
+/** What a hunter's skills have standing in the world: pet, elemental, clouds, arcs. */
+export { world as skillWorld };
+export { atRelease };
 function world(game) {
   if (!game.skillState) game.skillState = { wolf: null, clouds: [], arcs: [], petMode: loadPetMode(), petCd: 0 };
   return game.skillState;
@@ -37,10 +41,10 @@ function loadPetMode() {
   }
 }
 
-/** The summoned companion's state for the HUD: null when none is out. */
+/** The summoned companion's state for the HUD (a Ranger's pet or a Mage's elemental): null when none is out. */
 export function petStatus(game) {
   const st = world(game);
-  if (!st.wolf) return null;
+  if (!st.wolf) return elementalStatus(game, petMode(game));
   const cd = pounceCd(game);
   const pet = PETS[st.wolf.kind] || PETS.wolf;
   return { mode: st.petMode, life: st.wolf.life, skillCd: Math.max(0, st.petCd), skillMax: cd, skillName: pet.pounce.name, kind: pet.id, petName: pet.name };
@@ -57,6 +61,7 @@ export function setPetMode(game, mode) {
   const st = world(game);
   st.petMode = mode;
   if (st.wolf) st.wolf.guard = null;
+  if (st.elemental) st.elemental.guard = null;
   try {
     globalThis.localStorage?.setItem(PET_MODE_KEY, mode);
   } catch {
@@ -84,9 +89,13 @@ export function swapActivePet(game) {
   SKILLFX.callwolf(game, st.wolf.x, st.wolf.y, st.wolf.z);
 }
 
-/** Orders the wolf to Pounce: it leaps on the foe it is fighting, or the one nearest the hunter. */
-export function petSkill(game) {
+/**
+ * Orders the wolf to Pounce: it leaps on the foe it is fighting, or the one nearest the hunter. A Mage's elemental has
+ * three skills instead: n picks one of them.
+ */
+export function petSkill(game, n = 1) {
   const st = world(game);
+  if (st.elemental) return elementalSkill(game, n);
   const w = st.wolf;
   if (!w) {
     game.hud?.toast?.('No companion is out.');
@@ -620,6 +629,8 @@ function effect(game, s) {
       return leap(game, s);
     case 'warcry':
       return warCry(game, s);
+    case 'summonelemental':
+      return callElemental(game, s);
     case 'callwolf':
       return callWolf(game, s);
     case 'packtactics':
@@ -812,7 +823,7 @@ function coneHit(game, reach, dotMin, dmg, knock, fn, kind = 'melee') {
   return n;
 }
 
-function radiusHit(game, x, z, radius, dmg, knock, fn, kind = 'melee') {
+export function radiusHit(game, x, z, radius, dmg, knock, fn, kind = 'melee') {
   const dealt = dmg > 0 ? scaleDmg(game, dmg, kind) : 0;
   let n = 0;
   eachMonster(game, (mon) => {
@@ -827,7 +838,7 @@ function radiusHit(game, x, z, radius, dmg, knock, fn, kind = 'melee') {
   return n;
 }
 
-function nearest(game, x, z, range, skip) {
+export function nearest(game, x, z, range, skip) {
   let best = null;
   let bd = range;
   for (const mon of game.monsters) {
@@ -1173,9 +1184,10 @@ function ironCitadel(game) {
   return true;
 }
 
-function bloodstorm(game) {
+function bloodstorm(game, s) {
   const p = game.player;
-  const dmg = 8 + Math.round(p.fury / 8);
+  // A full bar of Fury makes it two and a half times as hard.
+  const dmg = Math.round(s.power * (1 + p.fury / 64));
   p.playCast('spin', 0.4);
   const n = radiusHit(game, p.pos.x, p.pos.z, 3.4, dmg, 6);
   SKILLFX.bloodstorm(game, p, 3.4);
@@ -1184,10 +1196,10 @@ function bloodstorm(game) {
   return true;
 }
 
-function earthquake(game) {
+function earthquake(game, s) {
   const p = game.player;
   p.playCast('slam', 0.34);
-  const n = radiusHit(game, p.pos.x, p.pos.z, 3.6, 16, 7, (mon) => {
+  const n = radiusHit(game, p.pos.x, p.pos.z, 3.6, s.power, 7, (mon) => {
     if (!mon.dead) mon.afflict('stun', 0.6);
   });
   SKILLFX.earthquake(game, p, 3.6);
@@ -1196,10 +1208,10 @@ function earthquake(game) {
   return true;
 }
 
-function howl(game) {
+function howl(game, s) {
   const p = game.player;
   p.playCast('cast', 0.28);
-  radiusHit(game, p.pos.x, p.pos.z, 4.5, 8, 3);
+  radiusHit(game, p.pos.x, p.pos.z, 4.5, s.power, 3);
   p.stamina = Math.min(p.maxStamina, p.stamina + 16);
   const wolf = world(game).wolf;
   if (wolf) wolf.bite = 0;
@@ -1208,12 +1220,12 @@ function howl(game) {
   return true;
 }
 
-function plagueArrow(game) {
+function plagueArrow(game, s) {
   const p = game.player;
   p.playCast('cast', 0.28);
   atRelease(game, p, looseAt(p, 'plaguearrow'), () => {
     const mz = arrowMuzzle(p, 0.55, 1.2);
-    game.spawnProjectile({ owner: 'player', kind: 'arrow', skill: 'plaguearrow', x: mz.x, y: mz.y, z: mz.z, vx: mz.dx * 22, vz: mz.dz * 22, dmg: 12, life: 1.4, r: 0.32, pierce: true });
+    game.spawnProjectile({ owner: 'player', kind: 'arrow', skill: 'plaguearrow', x: mz.x, y: mz.y, z: mz.z, vx: mz.dx * 22, vz: mz.dz * 22, dmg: s.power, life: 1.4, r: 0.32, pierce: true });
     SKILLFX.plaguearrow(game, p);
     game.audio.tone(540, 0.1, 'triangle', 0.08, -200);
   });
@@ -1221,10 +1233,10 @@ function plagueArrow(game) {
   return true;
 }
 
-function snipe(game) {
+function snipe(game, s) {
   const p = game.player;
   p.playCast('cast', 0.32);
-  const shot = consumeAim(game, 18);
+  const shot = consumeAim(game, s.power);
   atRelease(game, p, looseAt(p, 'snipe'), () => {
     const mz = arrowMuzzle(p, 0.55, 1.25);
     game.spawnProjectile({ owner: 'player', kind: 'arrow', skill: 'snipe', x: mz.x, y: mz.y, z: mz.z, vx: mz.dx * 32, vz: mz.dz * 32, dmg: shot.dmg, crit: shot.crit, life: 1.5, r: 0.28, pierce: true });
@@ -1235,7 +1247,7 @@ function snipe(game) {
   return true;
 }
 
-function meteor(game) {
+function meteor(game, s) {
   const p = game.player;
   p.playCast('cast', 0.34);
   const f = p.facing;
@@ -1246,7 +1258,7 @@ function meteor(game) {
   SKILLFX.skycall(game, p, 0xff7a1a, 0xfff0b0);
   game.vfx.ring(p.pos.x, p.pos.y + 0.1, p.pos.z, { color: 0xff7a1a, r0: 0.3, r1: 1.8, life: 0.4, thick: 0.12 });
   summonMeteor(game, tx, tz, () => {
-    radiusHit(game, tx, tz, 3.1 + (game.progress.hasSkill('combustion') ? 0.9 : 0), 24 + extra, 7, (mon) => applyBurn(game, mon, 4), 'spell');
+    radiusHit(game, tx, tz, 3.1 + (game.progress.hasSkill('combustion') ? 0.9 : 0), s.power + extra, 7, (mon) => applyBurn(game, mon, 4), 'spell');
     game.shake(0.5);
     game.hitstop(0.06);
     game.audio.tone(60, 0.3, 'sawtooth', 0.14, -20);
@@ -1255,10 +1267,10 @@ function meteor(game) {
   return true;
 }
 
-function glacier(game) {
+function glacier(game, s) {
   const p = game.player;
   p.playCast('cast', 0.32);
-  const n = coneHit(game, 4.2, 0.15, 11, 4, (mon) => applySlow(game, mon, 4, 0.4), 'spell');
+  const n = coneHit(game, 4.2, 0.15, s.power, 4, (mon) => applySlow(game, mon, 4, 0.4), 'spell');
   const f = p.facing;
   SKILLFX.glacier(game, p, 4.2);
   game.audio.tone(420, 0.16, 'triangle', 0.09, 80);
@@ -1266,10 +1278,10 @@ function glacier(game) {
   return true;
 }
 
-function thunderclap(game) {
+function thunderclap(game, s) {
   const p = game.player;
   p.playCast('cast', 0.28);
-  const n = radiusHit(game, p.pos.x, p.pos.z, 3.4, 13, 5, (mon) => {
+  const n = radiusHit(game, p.pos.x, p.pos.z, 3.4, s.power, 5, (mon) => {
     if (!mon.dead) mon.afflict('stun', 0.35);
   }, 'spell');
   SKILLFX.thunderclap(game, p, 3.4);
@@ -2395,12 +2407,12 @@ export function applyPoison(game, mon, time, dps) {
   if (game.progress.hasSkill('paralytic')) mon.afflict('slow', lasts, 0.5);
 }
 
-function applyBurn(game, mon, time) {
+export function applyBurn(game, mon, time) {
   if (!mon || mon.dead) return;
   mon.afflict('burn', time, skillMods(game).burnDps || 3);
 }
 
-function applySlow(game, mon, time, mul) {
+export function applySlow(game, mon, time, mul) {
   if (!mon || mon.dead) return;
   const mods = skillMods(game);
   mon.afflict('slow', Math.max(time, mods.slowTime || time), Math.min(mul, mods.slowMul ?? mul));
@@ -2846,6 +2858,7 @@ export function keepZones(game, told, add = true) {
 export function clearSkillWorld(game) {
   const st = world(game);
   dropWolf(game);
+  clearElementals(game);
   for (const c of st.clouds) dropCloud(game, c);
   st.clouds.length = 0;
   st.cuts = null;
@@ -2874,6 +2887,7 @@ export function updateSkillWorld(game, dt) {
   if (st.cuts) tickCuts(game, st, dt);
   st.petCd = Math.max(0, (st.petCd || 0) - dt);
   if (st.wolf && !st.wolf.puppet) tickWolf(game, st.wolf, dt);
+  tickElementals(game, dt);
   for (let i = st.clouds.length - 1; i >= 0; i--) {
     const c = st.clouds[i];
     c.t -= dt;

@@ -14,9 +14,13 @@ test('every pickaxe is drawn a little bigger than its sculpt; other tools keep t
   for (const kind of ['pick', ...METALS.map((m) => `${m.id}pickaxe`)]) {
     assert.equal(buildWeaponVoxels(kind).size, WEAPON_SIZE * PICK_SCALE, kind);
   }
-  for (const kind of ['axe', 'ironhatchet', 'ironhammer', 'ironsword']) {
+  for (const kind of ['axe', 'ironhatchet', 'ironhammer']) {
     assert.equal(buildWeaponVoxels(kind).size, WEAPON_SIZE, kind);
   }
+  // The sword is sculpted at a finer grain (forgeKit.js) but is as long as it was: about 1.3 m from the hand.
+  const sword = buildWeaponVoxels('ironsword');
+  const reach = (sword.M.sz - sword.oz) * sword.size;
+  assert.ok(sword.size < WEAPON_SIZE && Math.abs(reach - 1.3) < 0.06, `the sword reaches ${reach.toFixed(2)} m`);
 });
 
 test('in the hand the pickaxe is longer by the same factor, grip still at the hand', () => {

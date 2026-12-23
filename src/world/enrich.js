@@ -27,7 +27,7 @@ export const BIOME_DETAIL = {
   town: { grove: 0.26, trees: 0.28, under: 0.24, meadow: 0.3, tufts: 0.1, lone: 0.008, rocks: 0.005, timber: 0.003 },
   arctic: { grove: 0.34, trees: 0.28, under: 0.2, meadow: 0.2, tufts: 0.08, lone: 0.008, rocks: 0.012, timber: 0.004 },
   volcanic: { grove: 0.22, trees: 0.22, under: 0.2, meadow: 0.16, tufts: 0.06, lone: 0.006, rocks: 0.016, timber: 0.005 },
-  oasis: { grove: 0.42, trees: 0.22, under: 0.34, meadow: 0.18, tufts: 0.14, lone: 0.003, rocks: 0.034, timber: 0.004, camp: 0.0016, size: 1.12, rockSize: 1.6 },
+  oasis: { grove: 0.42, trees: 0.22, under: 0.34, meadow: 0.18, tufts: 0.14, lone: 0.003, rocks: 0.034, timber: 0.004, camp: 0.0016, size: 1.12, rockSize: 1.6, sparse: true },
   jungle: { grove: 0.4, trees: 0.2, under: 0.24, meadow: 0.22, tufts: 0.08, lone: 0.006, rocks: 0.006, timber: 0.003 },
   coast: { grove: 0.26, trees: 0.24, under: 0.24, meadow: 0.24, tufts: 0.08, lone: 0.008, rocks: 0.01, timber: 0.004 },
   // Open beach and shingle inside another biome's tile: no trees, just what the tide leaves.
@@ -239,11 +239,19 @@ export function enrichTile(world, tile, dens = 1) {
     return true;
   };
   // Giant canopies are landmark-sized already: they stand alone, at their own size, never in a grove.
+  // Desert plants stand in stands with bare sand between them, not evenly over the whole land. The snags that can
+  // be felled keep every place they had.
+  const bare = (parts, x, z) => {
+    if (!baseRecipe.sparse || !parts || parts.treeType) return false;
+    const stand = fbm(x * 0.055 + 31, z * 0.055, seed + 17, 2);
+    return hash2(x * 1.9, z * 2.3, seed + 19) > 0.1 + 0.75 * Math.min(1, Math.max(0, (stand - 0.42) / 0.2));
+  };
   const tree = (list, x, z, k, big = false) => {
+    if (bare(pick(list, k), x, z)) return;
     const s = ((big ? 0.9 : 0.85) + hash2(x * 7, z * 3, seed + 5) * (big ? 0.25 : 0.45)) * (baseRecipe.size || 1);
     if (put(pick(list, k), x, z, Math.floor(hash2(x, z, seed + 6) * 4) * (Math.PI / 2), s, 0.95 * s, 0.32 * s)) world.treeDots?.push({ x, z });
   };
-  const small = (list, x, z, k, scale, cover = true) => put(pick(list, k), x, z, hash2(x, z, seed + 8) * 6.28, scale * (baseRecipe.size ? Math.sqrt(baseRecipe.size) : 1), 0.35, 0, cover ? { cover: true } : undefined);
+  const small = (list, x, z, k, scale, cover = true) => !bare(pick(list, k), x, z) && put(pick(list, k), x, z, hash2(x, z, seed + 8) * 6.28, scale * (baseRecipe.size ? Math.sqrt(baseRecipe.size) : 1), 0.35, 0, cover ? { cover: true } : undefined);
 
   for (let gz = 1.5; gz < W - 1.5; gz += step) {
     for (let gx = 1.5; gx < W - 1.5; gx += step) {

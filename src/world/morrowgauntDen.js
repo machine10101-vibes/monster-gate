@@ -1,26 +1,42 @@
 import * as THREE from 'three';
-import { ClockBits } from './ambientClock.js';
 import { worldSeconds } from './worldClock.js';
 import { TILE } from '../engine/materials.js';
-import { VoxelModel, hash3, jitter, mix } from '../engine/voxel.js';
 import { buildTerrainMeshes } from './terrain.js';
 import { placeRuneGate } from './runeGate.js';
 import { archLine, stepAside } from './denSight.js';
-import { bundle } from './models.js';
-import { noise, vnoise, segDist } from './volcanoDen.js';
+import { noise, vnoise, segDist } from '../data/denPlans.js';
 import { MORROW_DEN as V } from '../data/morrowgauntDen.js';
 import { MORROW as C } from '../data/morrowgaunt.js';
+import {
+  DEN_LAND, archAcross, fireField, haloField, lampField, lightShafts, lin, mistSheet, moodBlend, moteField, paintMap, paintStone, propYard,
+  reachOf, shelvesAt, skinGeometry, skinMesh, spacing, wallSpots, wayAt, wayDist,
+} from './denCraft.js';
+import {
+  LANTERN_Y, THRONE_BOWLS, THRONE_LAMPS, buildBarrowGuardian, buildBarrowOutcrop, buildBarrowRoots, buildBoneNiche, buildCairnThrone, buildCandleStone,
+  buildFallenStone, buildGraveMound, buildGraveShip, buildGraveSwords, buildHerdRibs, buildHoundBed, buildKingBier, buildRingStone, buildShroud,
+  buildSkullHeap, buildStagTotem, buildStandingStone, buildTrilithon,
+} from './barrowProps.js';
 
+/**
+ * The Antlered Barrow, built. The floor plan is in src/data/morrowgauntDen.js, shared with the World 1 server; this is
+ * what a hunter sees and walks on. Everything comes from fixed seeds and what moves runs on World 1's clock, so it is
+ * the same on every screen. The follow camera looks north from above and behind, so the walls on its side of a floor are
+ * kept low and the ones one looks at climb in shelves.
+ */
 const W = V.w;
 const D = V.d;
 const OX = V.ox;
 const OZ = V.oz;
 const FLOOR = V.floor;
-const WALL = V.wall;
-const J = (c, x, y, z, s = 0, a = 0.06) => jitter(c, a, hash3(x, y, z, s));
+const LOW = FLOOR + 2.3;
+const SHELF = 1.25;
+const HX = V.hall.x - OX;
+const HZ = V.hall.z - OZ;
+const FIRE = { grave: C.fire, low: C.fireLo, pale: C.fireHi, candle: 0xffae5a, moon: 0xcfe2ff };
 
-/** Barrow stone: grey-green sarsen, darker in the cracks, furred with lichen and moss. */
-const ROCK = { stone: 0x6e7068, stoneHi: 0x8e9086, stoneLo: 0x4a4c46, dark: 0x2c2e2a, lichen: 0x8a9a5a, lichenHi: 0xb4bc78, peat: 0x2e2620, peatHi: 0x463a2e, root: 0x4a3626, rootLo: 0x2e2218 };
+/** The passage, lit by grave lanterns and candles, and the chamber, where the moon comes in through the broken dome. */
+const MOOD = { fog: 0x14211e, bg: 0x090f0e, near: 20, far: 78, sky: 0xc8dcd4, ground: 0x56604e, hemi: 1.42, sun: 0xc8dcf8, sunI: 0.6 };
+const MOOD_VAULT = { fog: 0x1d2e2f, bg: 0x0c1415, near: 28, far: 100, sky: 0xd4e6e6, ground: 0x56645a, hemi: 1.42, sun: 0xdce8ff, sunI: 1.15 };
 
 const entryHall = (x, z) => x >= 38 && x < 50 && z >= 162 && z < D;
 
@@ -61,680 +77,239 @@ export function planMorrowDen() {
   return { open, vault };
 }
 
-/* ------------------------------- voxel props ------------------------------- */
+/* ------------------------------------------------------------ what stands where, in local cells ------------------------------------------------------------ */
 
-/** Sarsen: grey stone in rough courses, lichen in pale blooms, moss on the tops. */
-function sarsen(x, y, z, seed, top = false) {
-  const n = hash3(x >> 1, y >> 1, z >> 1, seed);
-  if (top && n > 0.35) return J(n > 0.75 ? C.mossHi : C.moss, x, y, z, seed + 1, 0.08);
-  if (hash3(x >> 2, y >> 2, z >> 2, seed + 2) > 0.86) return J(n > 0.5 ? ROCK.lichenHi : ROCK.lichen, x, y, z, seed + 3, 0.06);
-  return J(n > 0.7 ? ROCK.stoneHi : n < 0.22 ? ROCK.stoneLo : ROCK.stone, x, y, z, seed + 4, 0.05);
-}
-
-/** A carved spiral on a stone face, faintly lit with grave-fire. True on the groove. */
-function spiral(u, v, r0 = 5) {
-  const r = Math.hypot(u, v);
-  if (r > r0) return false;
-  const a = Math.atan2(v, u);
-  const f = (r / 1.6 - a / (Math.PI * 2)) % 1;
-  return Math.abs((f + 1) % 1 - 0.5) < 0.12;
-}
-
-/**
- * A standing stone of the passage or the ring: a tall slab, rough-sided and leaning a little, with a carved
- * spiral on its face that glows grave-green.
- */
-function buildStandingStone(seed, H = 46, Wd = 14, T = 9) {
-  const M = new VoxelModel(Wd + 4, H + 2, T + 4);
-  const cx = (Wd + 4) / 2;
-  const cz = (T + 4) / 2;
-  for (let y = 0; y < H; y++) {
-    const t = y / H;
-    const hw = (Wd / 2) * (1 - t * t * 0.35) + (hash3(y >> 2, 1, seed, 2) - 0.5) * 1.4;
-    const ht = (T / 2) * (1 - t * 0.25);
-    const lean = t * t * 2.2 * (seed % 2 ? 1 : -1);
-    const crown = t > 0.88 ? (1 - (t - 0.88) / 0.12) : 1;
-    for (let x = 0; x < Wd + 4; x++)
-      for (let z = 0; z < T + 4; z++) {
-        const dx = (x + 0.5 - cx - lean) / (hw * Math.max(0.35, crown));
-        const dz = (z + 0.5 - cz) / ht;
-        if (dx * dx + dz * dz * dz * dz > 1) continue;
-        const face = z + 0.5 > cz + ht - 1.4;
-        if (face && y > H * 0.28 && y < H * 0.78 && spiral(x + 0.5 - cx - lean, y - H * 0.52, Math.min(hw, H * 0.22) - 0.5)) {
-          M.set(x, y, z, hash3(x, y, z, seed + 9) > 0.5 ? C.fire : C.fireLo, true);
-          continue;
-        }
-        M.set(x, y, z, sarsen(x, y, z, seed, y > H - 3 || (dx * dx > 0.7 && hash3(x, y, z, seed + 5) > 0.8)));
-      }
-  }
-  return bundle([[M, 0.16, cx, 0, cz]]);
-}
+/** Side chambers cut into the walls, a step up from the way and not walked into: [x, z, radius]. */
+const CELLS = [
+  [27.4, 151.4, 5], [43.6, 143, 5], [17.8, 123.2, 6.6], [42.4, 124.6, 5], [30, 108, 5.2], [45, 99.2, 7.6], [62.4, 70.4, 6], [38.4, 84.4, 5.2],
+  [33.4, 66.2, 4.3], [52.6, 65.4, 4.4], [16.4, 17.6, 5.2], [71.6, 17.6, 5.2], [12.2, 40, 5.2], [75.8, 40, 5.2],
+];
+/** What lies in them: the kings on their biers, the guardians cut from the rock, the ship, the shrines: [x, z, yaw, scale]. */
+const BIERS = [[26.6, 151, 0.34, 1], [42.8, 124.4, -0.4, 1], [38, 83.6, 0.3, 1.05], [11.8, 39.6, 0.9, 1.1], [76.2, 39.6, -0.9, 1.1]];
+const GUARDIANS = [[33.2, 65.4, 0.42, 0.9], [52.8, 64.6, -0.42, 0.9], [15.8, 17, 0.75, 1.25], [72.2, 17, -0.75, 1.25], [62.8, 68.8, -0.6, 1.15]];
+const TOTEMS = [[43.8, 142.4, -0.45, 1.1], [30, 107.2, 0.45, 1.15], [14.2, 121, 0.4, 1.1], [40.4, 167.2, 0.35, 0.8]];
+const SHIP = { x: 44.8, z: 98.6, yaw: 0.1, scale: 0.92 };
+const RIBS = { x: 19.6, z: 124, yaw: 0.3, scale: 0.72 };
+/** Trilithons over the passage: the stretch of the path each stands across, and how far along it. */
+const ARCHES = [[1, 0.24], [1, 0.86], [3, 0.72], [4, 0.36], [6, 0.12], [8, 0.62]];
+/** Where the hounds lie up. */
+const LAIRS = [[39.4, 151.4], [26.4, 130.4], [29.6, 134.6], [54.4, 105.6], [50.8, 80], [44, 66]];
 
 /**
- * A trilithon over the passage: two uprights and a heavy lintel across them, cracked by roots that hang down
- * in curtains, with a bronze grave lantern on a chain from its middle.
- */
-function buildTrilithon(seed) {
-  const L = 66;
-  const H = 46;
-  const T = 12;
-  const M = new VoxelModel(L, H, T);
-  const upright = (x0) => {
-    for (let y = 0; y < 34; y++)
-      for (let x = x0; x < x0 + 9; x++)
-        for (let z = 1; z < T - 1; z++) {
-          const edge = (x === x0 || x === x0 + 8) && (z === 1 || z === T - 2);
-          if (edge && hash3(x, y >> 2, z, seed) > 0.4) continue;
-          M.set(x, y, z, sarsen(x, y, z, seed + 10));
-        }
-  };
-  upright(2);
-  upright(L - 11);
-  // The lintel: a rough beam of stone, sagging a little, cracked down its middle by a root.
-  for (let x = 0; x < L; x++) {
-    const sag = Math.round(Math.sin((x / L) * Math.PI) * 1.2);
-    for (let y = 34 - sag; y < 42 - sag; y++)
-      for (let z = 0; z < T; z++) {
-        if ((x < 2 || x > L - 3) && hash3(x, y, z, seed + 11) > 0.5) continue;
-        const crack = Math.abs(x - L / 2 - Math.sin(y * 0.9) * 1.5) < 0.8;
-        if (crack && z > 2 && z < T - 3) {
-          M.set(x, y, z, J(ROCK.root, x, y, z, seed + 12));
-          continue;
-        }
-        M.set(x, y, z, sarsen(x, y, z, seed + 13, y === 41 - sag));
-      }
-  }
-  // Root curtains hanging from the lintel's underside, longest at the crack.
-  for (let x = 6; x < L - 6; x += 2) {
-    if (hash3(x, 0, seed, 14) < 0.35) continue;
-    const z = 2 + Math.floor(hash3(x, 1, seed, 15) * (T - 4));
-    const near = 1 - Math.min(1, Math.abs(x - L / 2) / (L / 2));
-    const len = 3 + Math.floor(hash3(x, 2, seed, 16) * 8 + near * 10);
-    let wx = x;
-    for (let k = 0; k < len; k++) {
-      if (hash3(x, k, seed, 17) > 0.8) wx += hash3(x, k, seed, 18) > 0.5 ? 1 : -1;
-      M.set(wx, 33 - k, z, J(k > len - 3 ? ROCK.rootLo : ROCK.root, wx, k, z, seed + 19));
-    }
-  }
-  // The grave lantern: a chain down from the lintel to a bronze cage with a green flame in it.
-  const lx = Math.floor(L / 2) + 3;
-  for (let y = 26; y < 34; y++) M.set(lx, y, 6, y % 2 ? C.iron : C.ironHi);
-  for (let y = 20; y < 26; y++)
-    for (let x = lx - 2; x <= lx + 2; x++)
-      for (let z = 4; z <= 8; z++) {
-        const rim = y === 20 || y === 25;
-        const bar = (x === lx - 2 || x === lx + 2) && (z === 4 || z === 8);
-        if (rim || bar) M.set(x, y, z, J(y === 25 ? C.verdigris : C.bronze, x, y, z, seed + 20));
-        else if (Math.abs(x - lx) <= 1 && z >= 5 && z <= 7 && y > 20 && y < 25) M.set(x, y, z, y > 22 ? C.fireHi : C.fire, true);
-      }
-  return bundle([[M, 0.16, L / 2, 0, T / 2]]);
-}
-
-/** A bone niche cut into the wall: a stone frame, and in it a heap of skulls and long bones and a corpse-candle. */
-function buildBoneNiche(seed) {
-  const M = new VoxelModel(22, 26, 10);
-  for (let y = 0; y < 26; y++)
-    for (let x = 0; x < 22; x++)
-      for (let z = 0; z < 10; z++) {
-        const inside = x > 3 && x < 18 && y > 3 && y < 21 && z > 2;
-        if (inside) continue;
-        if (z > 5 && !(x < 3 || x > 18 || y < 3 || y > 21)) continue;
-        M.set(x, y, z, sarsen(x, y, z, seed + 30, y === 25));
-      }
-  const skull = (bx, by, bz, r) => {
-    for (let y = -r; y <= r; y++)
-      for (let x = -r; x <= r; x++)
-        for (let z = -r; z <= r; z++) {
-          const d = Math.hypot(x, y * 1.1, z);
-          if (d > r + 0.3) continue;
-          const socket = z === r && y === 0 && Math.abs(x) === Math.max(1, r - 1);
-          M.set(bx + x, by + y, bz + z, socket ? C.fireLo : J(d > r - 0.6 ? C.bone : C.boneLo, bx + x, by + y, bz + z, seed + 31, 0.05), socket);
-        }
-  };
-  for (let k = 0; k < 6; k++) {
-    const bx = 6 + (k % 3) * 4 + Math.floor(hash3(k, seed, 1, 32) * 2);
-    const by = 6 + Math.floor(k / 3) * 5;
-    skull(bx, by, 6, 2);
-  }
-  // Long bones stacked under them like cordwood.
-  for (let y = 4; y < 6; y++) for (let x = 5; x < 17; x++) for (let z = 4; z < 9; z++) if ((z + y) % 2 === 0) M.set(x, y, z, J(x === 5 || x === 16 ? C.boneHi : C.bone, x, y, z, seed + 33));
-  // A stub of corpse-candle burning green on top.
-  for (let y = 16; y < 19; y++) M.set(15, y, 7, C.shroudHi);
-  M.set(15, 19, 7, C.fireHi, true);
-  M.set(15, 20, 7, C.fire, true);
-  return bundle([[M, 0.12, 11, 0, 9]]);
-}
-
-/** A heap of skulls, antler tines and grave goods on the floor. */
-function buildSkullPile(seed) {
-  const M = new VoxelModel(20, 10, 20);
-  for (let k = 0; k < 9; k++) {
-    const cx = 4 + hash3(k, 1, seed, 40) * 12;
-    const cz = 4 + hash3(k, 2, seed, 40) * 12;
-    const cy = 2 + (k > 5 ? 3 : 0);
-    const r = 2.1;
-    for (let y = -2; y <= 2; y++)
-      for (let z = -2; z <= 2; z++)
-        for (let x = -2; x <= 2; x++) {
-          if (Math.hypot(x, y, z) > r) continue;
-          const eye = y === 0 && z === 2 && Math.abs(x) === 1;
-          M.set(cx + x, cy + y, cz + z, eye ? ROCK.dark : J(C.bone, cx + x, cy + y, cz + z, seed + 41, 0.07));
-        }
-  }
-  // A broken antler tine across the heap.
-  for (let k = 0; k < 14; k++) M.set(3 + k, 4 + Math.round(Math.sin(k * 0.3) * 2), 10, J(k > 11 ? C.boneHi : C.boneLo, k, 4, 10, seed + 42));
-  for (let x = 0; x < 20; x++) for (let z = 0; z < 20; z++) if (Math.hypot(x - 10, z - 10) < 9 + hash3(x, 0, z, seed) * 1.5) M.set(x, 0, z, J(ROCK.peatHi, x, 0, z, seed + 43));
-  return bundle([[M, 0.12, 10, 0, 10]]);
-}
-
-/** A curving antler, drawn into a voxel model: a beam with tines off its upper side. */
-function antler(M, base, dir, len, r0, seed, fire = false) {
-  let [x, y, z] = base;
-  let [dx, dy, dz] = dir;
-  for (let s = 0; s < len; s++) {
-    const t = s / len;
-    const r = Math.max(0.6, r0 * (1 - t * 0.7));
-    for (let a = -r; a <= r; a++)
-      for (let b = -r; b <= r; b++)
-        for (let c = -r; c <= r; c++) {
-          if (a * a + b * b + c * c > r * r + 0.3) continue;
-          const lit = fire && t > 0.75;
-          M.set(x + a, y + b, z + c, lit ? (hash3(s, a, c, seed) > 0.5 ? C.fire : C.fireHi) : J(t > 0.8 ? C.boneHi : hash3(s, a, b, seed) > 0.8 ? C.moss : C.bone, x + a, y + b, z + c, seed, 0.06), lit);
-        }
-    if (s > 4 && s % 7 === 3 && t < 0.85) {
-      // A tine, up and out.
-      let tx = x;
-      let ty = y;
-      let tz = z;
-      const tl = Math.round((1 - t) * 8 + 3);
-      for (let k = 0; k < tl; k++) {
-        tx += dx * 0.3;
-        ty += 0.9;
-        tz += dz * 0.3;
-        M.set(tx, ty, tz, J(k > tl - 2 ? C.boneHi : C.bone, tx, ty, tz, seed + 1, 0.05));
-        if (k < tl / 2) M.set(tx + 1, ty, tz, J(C.bone, tx, ty, tz, seed + 2, 0.05));
-      }
-    }
-    x += dx;
-    y += dy;
-    z += dz;
-    dy += 0.06;
-    const l = Math.hypot(dx, dy, dz);
-    dx /= l;
-    dy /= l;
-    dz /= l;
-  }
-}
-
-/**
- * The cairn-throne: a stepped heap of grey stones as high as a house, heaped over with shed antlers, a great
- * arch of antlers behind it hung with grave lanterns and shrouds, and green fire burning in the stone bowls at
- * its foot.
- */
-function buildCairnThrone() {
-  const S = 80;
-  const H = 96;
-  const T = 44;
-  const M = new VoxelModel(S, H, T);
-  const cx = S / 2;
-  // The cairn: rough stones in tiers, broadest at the base.
-  for (let y = 0; y < 44; y++) {
-    const r = 34 - y * 0.62;
-    for (let z = 0; z < T; z++)
-      for (let x = 0; x < S; x++) {
-        const dx = (x + 0.5 - cx) / r;
-        const dz = (z + 0.5 - 14) / (r * 0.55);
-        if (dx * dx + dz * dz > 1) continue;
-        const block = hash3(x >> 2, y >> 2, z >> 2, 50);
-        if (block < 0.12 && dx * dx + dz * dz > 0.7) continue;
-        const seam = (x & 3) === 0 && (y & 3) === 0;
-        M.set(x, y, z, seam ? ROCK.dark : sarsen(x, y, z, 51, hash3(x, y + 1, z, 52) > 0.6 && y % 4 === 3));
-      }
-  }
-  // The seat: a slab cut into the front of the cairn, worn by the bulk of what rests there.
-  for (let y = 14; y < 26; y++) for (let x = cx - 12; x < cx + 12; x++) for (let z = 18; z < 30; z++) M.clear(x, y, z);
-  for (let x = cx - 13; x < cx + 13; x++) for (let z = 16; z < 31; z++) M.set(x, 13, z, sarsen(x, 13, z, 53, true));
-  // The arch of antlers behind it, both sides sweeping up and in, tines everywhere.
-  for (const s of [-1, 1]) {
-    antler(M, [cx + s * 18, 38, 8], [s * 0.55, 0.8, 0.15], 46, 3.2, 54 + s);
-    antler(M, [cx + s * 10, 42, 6], [s * 0.3, 0.95, -0.05], 38, 2.6, 56 + s);
-    antler(M, [cx + s * 26, 22, 18], [s * 0.85, 0.4, 0.3], 26, 2.2, 58 + s);
-  }
-  // Shed antlers heaped over the cairn's flanks.
-  for (let k = 0; k < 14; k++) {
-    const a = (k / 14) * Math.PI - Math.PI / 2 + (hash3(k, 0, 0, 60) - 0.5) * 0.3;
-    const bx = cx + Math.sin(a) * (22 + (k % 3) * 4);
-    const bz = 14 + Math.cos(a) * 12;
-    const by = 6 + (k % 4) * 7;
-    antler(M, [bx, by, bz], [Math.sin(a) * 0.7, 0.35, Math.cos(a) * 0.5], 12 + (k % 3) * 4, 1.4, 61 + k);
-  }
-  // Grave lanterns hanging from the arch, and shrouds draped between the tines.
-  for (const [lx, ly, lz] of [[cx - 30, 72, 18], [cx + 30, 72, 18], [cx - 16, 84, 10], [cx + 16, 84, 10], [cx, 70, 8]]) {
-    for (let y = ly; y < ly + 6; y++) M.set(lx, y, lz, y % 2 ? C.iron : C.ironHi);
-    for (let y = ly - 6; y < ly; y++)
-      for (let x = lx - 2; x <= lx + 2; x++)
-        for (let z = lz - 2; z <= lz + 2; z++) {
-          const frame = y === ly - 6 || y === ly - 1 || ((x === lx - 2 || x === lx + 2) && (z === lz - 2 || z === lz + 2));
-          if (frame) M.set(x, y, z, J(y === ly - 1 ? C.verdigris : C.bronze, x, y, z, 70));
-          else if (Math.abs(x - lx) <= 1 && Math.abs(z - lz) <= 1) M.set(x, y, z, y > ly - 4 ? C.fireHi : C.fire, true);
-        }
-  }
-  for (const s of [-1, 1]) {
-    for (let k = 0; k < 18; k++) {
-      const x0 = cx + s * (8 + k);
-      const sag = Math.sin((k / 18) * Math.PI) * 9;
-      for (let y = 0; y < 3 + (k % 4); y++) {
-        const yy = Math.round(60 - sag - y - k * 0.6);
-        M.set(x0, yy, 9, J(y > 2 ? C.shroudLo : k % 3 ? C.shroud : C.shroudHi, x0, yy, 9, 71, 0.05));
-      }
-    }
-  }
-  // Stone fire-bowls at its foot, full of green flame.
-  for (const s of [-1, 1]) {
-    const bx = cx + s * 22;
-    const bz = 34;
-    for (let y = 0; y < 8; y++) {
-      const r = y < 5 ? 2 + y * 0.4 : 4.2;
-      for (let x = Math.floor(bx - r); x <= bx + r; x++)
-        for (let z = Math.floor(bz - r); z <= bz + r; z++) {
-          const d = Math.hypot(x + 0.5 - bx, z + 0.5 - bz);
-          if (d > r) continue;
-          if (y >= 6 && d < r - 1.2) continue;
-          M.set(x, y, z, sarsen(x, y, z, 72));
-        }
-    }
-    for (let y = 6; y < 13; y++) {
-      const r = 3.2 - (y - 6) * 0.42;
-      for (let x = Math.floor(bx - r); x <= bx + r; x++)
-        for (let z = Math.floor(bz - r); z <= bz + r; z++) {
-          if (Math.hypot(x + 0.5 - bx, z + 0.5 - bz) > r || hash3(x, y, z, 73) < 0.2) continue;
-          M.set(x, y, z, y > 10 ? C.fireHi : y > 8 ? C.fire : C.fireLo, true);
-        }
-    }
-  }
-  return bundle([[M, 0.22, cx, 0, 14]]);
-}
-
-/** A low grave mound: a hump of peat and turf with a stone at its head. */
-function buildGraveMound(seed) {
-  const M = new VoxelModel(26, 14, 16);
-  for (let x = 0; x < 26; x++)
-    for (let z = 0; z < 16; z++) {
-      const d = ((x - 13) / 12) ** 2 + ((z - 8) / 7) ** 2;
-      if (d > 1) continue;
-      const top = Math.round((1 - d) * 5);
-      for (let y = 0; y <= top; y++) M.set(x, y, z, y === top ? J(hash3(x, 0, z, seed) > 0.55 ? C.moss : ROCK.peatHi, x, y, z, seed) : J(ROCK.peat, x, y, z, seed + 1));
-    }
-  for (let y = 0; y < 12; y++) for (let x = 0; x < 3; x++) for (let z = 6; z < 10; z++) if (!(y === 11 && x === 0)) M.set(x, y, z, sarsen(x, y, z, seed + 2, y === 11));
-  return bundle([[M, 0.14, 13, 0, 8]]);
-}
-
-/**
- * The Antlered Barrow. A map of its own, far from the overworld: a passage grave of standing stones under the
- * moor, lit by green corpse-lights and drifting with fog, where Gloamhounds lie up, opening into a round burial
- * chamber with a broken ring of stones. Morrowgaunt waits there before its cairn-throne of antlers.
+ * The Antlered Barrow. A map of its own, far from the overworld: a passage grave under the moor, trilithons over the way
+ * and the dead kings laid up in cells on both sides of it, where Gloamhounds lie up; and at its end a round burial
+ * chamber with a broken ring of stones, open to the moon, where Morrowgaunt waits before the throne of its own antlers.
  */
 export function buildMorrowDen(world) {
   const { open, vault } = planMorrowDen();
-  const H = new Float32Array(W * D);
-  const zone = new Uint8Array(W * D);
-  const top = new Uint8Array(W * D);
-  const tint = new Float32Array(W * D * 3);
-  const pathMask = new Float32Array(W * D);
-  const slope = new Float32Array(W * D);
-  const forest = new Float32Array(W * D);
-  const hx = V.hall.x - OX;
-  const hz = V.hall.z - OZ;
-  for (let z = 0; z < D; z++) {
-    for (let x = 0; x < W; x++) {
-      const i = z * W + x;
-      const n = noise(x, z, 92);
-      const patch = vnoise(x * 0.18, z * 0.18, 93) * 0.7 + vnoise(x * 0.5, z * 0.5, 94) * 0.3;
-      let h = FLOOR + n * 0.08;
-      // Peat and old flagstones, moss creeping over both.
-      let tile = patch < 0.32 ? TILE.MOSS_STONE : patch > 0.7 ? TILE.GRAVEL : TILE.DIRT;
-      let r = 0.62 + patch * 0.08;
-      let g = 0.66 + patch * 0.1;
-      let b = 0.6;
-      const dPath = (() => {
-        let best = Infinity;
-        for (let k = 0; k < V.path.length - 1; k++) best = Math.min(best, segDist(x + 0.5, z + 0.5, V.path[k][0], V.path[k][1], V.path[k + 1][0], V.path[k + 1][1]));
-        return best;
-      })();
-      // A worn way of flagstones down the middle of the passage.
-      if (dPath < 1.6 && z > 60) {
-        tile = TILE.FLAGSTONE;
-        r = 0.66;
-        g = 0.68;
-        b = 0.64;
-      }
-      if (vault[i]) {
-        const cd = Math.hypot(x + 0.5 - hx, z + 0.5 - hz);
-        // The chamber floor: a great disc of laid flagstones round a ring of grave-fire-scorched earth.
-        tile = cd < 9 ? TILE.DARK_STONE : cd < 10.5 ? TILE.GRAVEL : TILE.FLAGSTONE;
-        const ringGlow = Math.max(0, 1 - Math.abs(cd - 9.8) / 1.2);
-        r = 0.64 + ringGlow * 0.05;
-        g = 0.68 + ringGlow * 0.4;
-        b = 0.62 + ringGlow * 0.18;
-      }
-      if (!open[i]) {
-        const cd = Math.hypot(x + 0.5 - hx, z + 0.5 - hz);
-        const beyond = cd - V.hall.r;
-        const strata = vnoise(x * 0.12, z * 0.14, 96) * 0.65 + vnoise(x * 0.4, z * 0.4, 97) * 0.35;
-        h = WALL + n * 0.9 + vnoise(x * 0.3, z * 0.3, 98) * 1.4;
-        // Round the chamber the wall climbs in turf-topped steps to the dome of the barrow.
-        if (cd < V.hall.r) h = 12 + n * 1.5;
-        else if (z < hz + V.hall.r + 6 && beyond < 12) h = (beyond < 2 ? 9 : beyond < 5 ? 12.5 : 16) + vnoise(x * 0.3, z * 0.3, 99);
-        // Drystone walling low down, packed earth and roots above, moss on the steps.
-        tile = strata > 0.62 ? TILE.MOSS_STONE : strata < 0.36 ? TILE.DIRT : TILE.STONE;
-        r = (tile === TILE.DIRT ? 0.62 : 0.7) + strata * 0.08;
-        g = (tile === TILE.DIRT ? 0.58 : 0.74) + strata * 0.08;
-        b = (tile === TILE.DIRT ? 0.5 : 0.68) + strata * 0.04;
-      }
-      H[i] = h;
-      top[i] = tile;
-      tint[i * 3] = r;
-      tint[i * 3 + 1] = g;
-      tint[i * 3 + 2] = b;
-    }
+  const cave = Uint8Array.from(open);
+  for (let z = 4; z < D - 3; z++) for (let x = 3; x < W - 3; x++) {
+    const i = z * W + x;
+    for (const [cx, cz, r] of CELLS) if (!open[i] && Math.hypot(x + 0.5 - cx, z + 0.5 - cz) < r - noise(x, z, 101) * 0.9) cave[i] = 1;
   }
-  const data = { H, zone, top, tint, pathMask, slope, forest };
-  const land = buildTerrainMeshes(data, world.mats.terrain, { width: W, depth: D, ox: OX, oz: OZ });
+  // A ring stone stands on the chamber's floor, not on a shelf of rock.
+  for (const [sx, sz, r] of V.stones) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) if (Math.hypot(x + 0.5 - sx, z + 0.5 - sz) < r + 0.2) cave[z * W + x] = 1;
+  const cellOpen = (x, z) => x >= 0 && z >= 0 && x < W && z < D && open[z * W + x] === 1;
+  const inside = (x, z) => x >= 0 && z >= 0 && x < W && z < D && cave[z * W + x] === 1;
+  const offWall = reachOf(cave.map((c) => 1 - c), W, D, 12);
+  const H = new Float32Array(W * D);
+  for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) {
+    const i = z * W + x;
+    const n = noise(x, z, 92);
+    const vaulted = Math.hypot(x + 0.5 - HX, z + 0.5 - HZ) < V.hall.r + 11 && z < HZ + 22;
+    if (open[i]) H[i] = FLOOR + n * 0.03;
+    else if (cave[i]) H[i] = FLOOR + (vault[i - 1] || vault[i + 1] || vault[i - W] || vault[i + W] ? 0 : 0.34 + (offWall[i] > 2 ? 0.2 : 0)) + n * 0.03;
+    else H[i] = LOW + SHELF * shelvesAt(inside, x, z, { seed: 96, climb: vaulted ? 1.7 : 1.15 });
+  }
   const group = new THREE.Group();
   group.name = 'morrowgaunt-den';
-  group.add(land);
   group.visible = false;
-
   const sample = (x, z) => {
     const lx = Math.floor(x - OX);
     const lz = Math.floor(z - OZ);
-    if (lx < 0 || lz < 0 || lx >= W || lz >= D) return WALL;
+    if (lx < 0 || lz < 0 || lx >= W || lz >= D) return V.wall;
     return H[lz * W + lx];
   };
-  const cellOpen = (lx, lz) => lx >= 0 && lz >= 0 && lx < W && lz < D && open[lz * W + lx] === 1;
 
-  const add = (parts, x, y, z, rot = 0, scale = 1) => {
-    const g = new THREE.Group();
-    for (const p of parts) {
-      const mat = p.kind === 'glow' ? world.mats.glow : p.kind === 'window' ? world.mats.window : world.mats.solid;
-      if (!p.geo) continue;
-      g.add(new THREE.Mesh(p.geo, mat));
-    }
-    g.position.set(x, y, z);
-    g.rotation.y = rot;
-    g.scale.setScalar(scale);
-    group.add(g);
-    return g;
-  };
-
+  /* ------------------------------ what blocks a step, and what gives light ------------------------------ */
+  // Set out at once, so a hunter is stopped by the same stones on every screen; the models come with prepare().
   const lights = [];
-  const m = world.models;
-  const stoneKinds = [buildStandingStone(1), buildStandingStone(2, 52, 13, 8), buildStandingStone(3, 40, 15, 10)];
-
-  /* ------------------------------ the passage grave ------------------------------ */
-  // Trilithons across the passage at intervals, their lanterns the only light between the hollows.
-  const trilithon = [buildTrilithon(1), buildTrilithon(2)];
-  const archSight = [];
-  let arches = 0;
-  for (let k = 0; k < V.path.length - 1; k++) {
-    const [ax, az] = V.path[k];
-    const [bx, bz] = V.path[k + 1];
-    const len = Math.hypot(bx - ax, bz - az);
-    for (let s = 5; s < len - 3; s += 11) {
-      const t = s / len;
-      const lx = ax + (bx - ax) * t;
-      const lz = az + (bz - az) * t;
-      if (V.hollows.some(([px, pz, pr]) => Math.hypot(lx - px, lz - pz) < pr + 1)) continue;
-      if (lz < 62) continue;
-      // Turned with the way: the model runs along its own x, so it spans the passage with an upright on each side.
-      const along = Math.atan2(bx - ax, bz - az);
-      const nx = Math.cos(along);
-      const nz = -Math.sin(along);
-      const x = OX + lx;
-      const z = OZ + lz;
-      const g = add(trilithon[arches % 2], x, FLOOR - 0.1, z, along, 0.98);
-      g.name = 'morrowgaunt-trilithon';
-      archSight.push({ g, line: archLine(g) });
-      for (const sd of [-1, 1]) world.circle(x + nx * sd * 4.4, z + nz * sd * 4.4, 0.9);
-      lights.push({ x: x + nx * 0.5, y: FLOOR + 2.2, z: z + nz * 0.5, color: C.fire });
-      arches++;
-    }
-  }
-
-  // Bone niches and standing stones along the foot of the walls, facing into the passage.
-  const niches = [buildBoneNiche(1), buildBoneNiche(2)];
-  let placed = 0;
-  let stoodUp = 0;
-  for (let z = 4; z < D - 4; z++) {
-    for (let x = 3; x < W - 3; x++) {
-      const i = z * W + x;
-      if (open[i]) continue;
-      const toward = open[i - 1] ? [-1, 0] : open[i + 1] ? [1, 0] : open[i - W] ? [0, -1] : open[i + W] ? [0, 1] : null;
-      if (!toward) continue;
-      const n = noise(x, z, 95);
-      const wx = OX + x + 0.5 + toward[0] * 0.6;
-      const wz = OZ + z + 0.5 + toward[1] * 0.6;
-      const face = Math.atan2(toward[0], toward[1]);
-      if (vault[i - 1] || vault[i + 1] || vault[i - W] || vault[i + W]) continue;
-      if (n > 0.955 && placed < 26) {
-        add(niches[placed % 2], wx, FLOOR - 0.1, wz, face, 1.1);
-        world.circle(wx, wz, 0.6);
-        if (placed % 3 === 0) lights.push({ x: wx, y: FLOOR + 2.3, z: wz, color: C.fireLo });
-        placed++;
-      } else if (n < 0.03 && stoodUp < 22) {
-        add(stoneKinds[stoodUp % 3], wx, FLOOR - 0.2, wz, face, 0.8 + (stoodUp % 3) * 0.12);
-        world.circle(wx, wz, 0.9);
-        stoodUp++;
-      }
-    }
-  }
-
-  /* ------------------------------ the burial chamber ------------------------------ */
-  // The broken stone ring.
-  V.stones.forEach(([lx, lz], k) => {
-    const x = OX + lx + 0.5;
-    const z = OZ + lz + 0.5;
-    const face = Math.atan2(V.hall.x - x, V.hall.z - z);
-    const g = add(stoneKinds[k % 3], x, FLOOR - 0.3, z, face, 1.15 + (k % 2) * 0.15);
-    g.name = 'morrowgaunt-ring-stone';
-    lights.push({ x: x + Math.sin(face) * 1.8, y: FLOOR + 3.2, z: z + Math.cos(face) * 1.8, color: C.fireLo });
+  const lamps = [];
+  /** A lamp: seen as a light when it is one of the nearest, and always laid into the stone round it. */
+  const lamp = (lx, y, lz, color, r = 7, k = 1, seen = true) => {
+    if (seen) lights.push({ x: OX + lx, y, z: OZ + lz, color });
+    lamps.push({ x: lx, z: lz, r, k, color });
+  };
+  const arches = ARCHES.map(([seg, t], k) => {
+    const a = { ...archAcross(cellOpen, V.path[seg], V.path[seg + 1], t, 4.4, 5.6), k };
+    for (const s of [-1, 1]) world.circle(OX + a.x + a.nx * s * a.half, OZ + a.z + a.nz * s * a.half, 0.75);
+    lamp(a.x, FLOOR + 3, a.z, FIRE.grave, 9, 1.1);
+    return a;
   });
-  for (const [lx, lz, yaw] of V.fallen) {
-    const x = OX + lx + 0.5;
-    const z = OZ + lz + 0.5;
-    const g = add(stoneKinds[0], x, FLOOR + 0.6, z, yaw, 1.1);
-    g.rotation.order = 'YXZ';
-    g.rotation.x = Math.PI / 2 - 0.08;
-    g.name = 'morrowgaunt-fallen-stone';
-    for (let s = -2; s <= 2; s++) world.circle(x + Math.sin(yaw) * s * 1.2, z + Math.cos(yaw) * s * 1.2, 1);
-  }
-  // The cairn-throne.
-  const throne = add(buildCairnThrone(), V.throne.x, FLOOR - 0.4, V.throne.z, 0, 1);
-  throne.name = 'morrowgaunt-cairn-throne';
+  const stones = V.stones.map(([sx, sz], k) => {
+    const s = { x: sx, z: sz, yaw: Math.atan2(HX - sx, HZ + 10 - sz), k };
+    lamp(sx + Math.sin(s.yaw) * 2, FLOOR + 3, sz + Math.cos(s.yaw) * 2, FIRE.grave, 7, 0.9, k % 2 === 0);
+    return s;
+  });
+  for (const [lx, lz, yaw] of V.fallen) for (let s = -2; s <= 2; s++) world.circle(OX + lx + 0.5 + Math.sin(yaw) * s * 1.3, OZ + lz + 0.5 + Math.cos(yaw) * s * 1.3, 1);
   for (let dx = -7; dx <= 7; dx += 2) world.circle(V.throne.x + dx, V.throne.z + 1, 2.2);
-  for (const s of [-1, 1]) {
-    lights.push({ x: V.throne.x + s * 4.8, y: FLOOR + 3, z: V.throne.z + 4.5, color: C.fire });
-    world.circle(V.throne.x + s * 4.8, V.throne.z + 4.4, 1.1);
+  for (const [bx, , bz] of THRONE_BOWLS) {
+    world.circle(V.throne.x + bx, V.throne.z + bz, 0.8);
+    lamp(V.throne.x - OX + bx, FLOOR + 3, V.throne.z - OZ + bz + 0.6, FIRE.grave, 11, 1.5);
   }
-  lights.push({ x: V.throne.x, y: FLOOR + 14, z: V.throne.z + 3, color: C.fireHi });
-  // Grave mounds and skull heaps round the chamber's edge, outside the ring.
-  const mounds = [buildGraveMound(1), buildGraveMound(2)];
-  const piles = [buildSkullPile(1), buildSkullPile(2), buildSkullPile(3)];
-  for (let k = 0; k < 12; k++) {
-    const a = (k / 12) * Math.PI * 2 + 0.26;
-    const rr = V.hall.r - 3.2;
-    const lx = hx + Math.cos(a) * rr;
-    const lz = hz + Math.sin(a) * rr;
-    if (!cellOpen(Math.floor(lx), Math.floor(lz)) || lz > hz + V.hall.r - 6 && Math.abs(lx - hx) < 7) continue;
-    if (Math.hypot(lx - (V.throne.x - OX), lz - (V.throne.z - OZ)) < 10) continue;
-    const x = OX + lx;
-    const z = OZ + lz;
-    if (k % 2) add(mounds[k % 2], x, sample(x, z) - 0.05, z, a + Math.PI / 2, 1.2);
-    else add(piles[k % 3], x, sample(x, z), z, a, 1);
-    world.circle(x, z, k % 2 ? 1.6 : 0.8);
+  lamp(V.throne.x - OX, FLOOR + 10, V.throne.z - OZ + 5, FIRE.pale, 13, 0.6);
+  lamp(HX, FLOOR + 8, HZ, FIRE.moon, 17, 0.8);
+  for (const [x, z] of BIERS) lamp(x, FLOOR + 2, z + 1.6, FIRE.candle, 7, 1.5);
+  for (const [x, z, yaw] of GUARDIANS) lamp(x + Math.sin(yaw) * 2.4, FLOOR + 2.4, z + Math.cos(yaw) * 2.4, FIRE.grave, 6, 0.8);
+  for (const [x, z] of TOTEMS) lamp(x, FLOOR + 2.6, z + 1, FIRE.grave, 6.4, 1);
+  lamp(SHIP.x + 2, FLOOR + 3, SHIP.z + 4, FIRE.candle, 11, 1.6);
+  lamp(RIBS.x, FLOOR + 2, RIBS.z + 2, FIRE.grave, 7, 0.8);
+
+  // Mounds, skulls and swords round the edge of the chamber, outside the ring of stones and clear of the door.
+  const heaps = [];
+  for (let k = 0; k < 14; k++) {
+    const a = (k / 14) * Math.PI * 2 + 0.2;
+    const rr = V.hall.r - 2.3;
+    const x = HX + Math.cos(a) * rr;
+    const z = HZ + Math.sin(a) * rr;
+    if (!cellOpen(Math.floor(x), Math.floor(z)) || (z > HZ + 18 && Math.abs(x - HX) < 9)) continue;
+    if (Math.hypot(x - (V.throne.x - OX), z - (V.throne.z - OZ)) < 12.4 || V.stones.some(([sx, sz]) => Math.hypot(x - sx, z - sz) < 3.4)) continue;
+    const kind = k % 3;
+    heaps.push({ x, z, kind, k, yaw: Math.atan2(HX - x, HZ - z) });
+    world.circle(OX + x, OZ + z, [1.7, 0.9, 0.6][kind]);
   }
-  // Skull heaps in the hollows, where the hounds have dragged what they found.
-  let heaps = 0;
-  for (const [px, pz, pr] of V.hollows) {
-    for (let k = 0; k < 3; k++) {
-      const a = k * 2.1 + px * 0.2;
-      const lx = Math.floor(px + Math.cos(a) * (pr - 2.4));
-      const lz = Math.floor(pz + Math.sin(a) * (pr - 2.4));
-      if (!cellOpen(lx, lz)) continue;
-      const x = OX + lx + 0.5;
-      const z = OZ + lz + 0.5;
-      add(heaps % 2 ? piles[heaps % 3] : mounds[heaps % 2], x, sample(x, z), z, a, 0.9);
-      world.circle(x, z, 0.8);
-      if (k === 0) lights.push({ x, y: FLOOR + 1.4, z, color: C.fireLo });
-      heaps++;
-    }
+  // In the hollows, what the hounds have dragged together: hard by the wall, one side clear.
+  const kept = spacing();
+  for (const [x, z] of LAIRS) kept(x, z, 0);
+  for (const [px, pz, pr] of V.hollows) for (let k = 0; k < 7; k++) {
+    const a = k * 0.9 + px * 0.2;
+    let r = pr + 2;
+    while (r > 3 && !cellOpen(Math.floor(px + Math.cos(a) * r), Math.floor(pz + Math.sin(a) * r))) r -= 0.4;
+    const x = px + Math.cos(a) * (r - 0.9);
+    const z = pz + Math.sin(a) * (r - 0.9);
+    if (wayDist(V.path, x, z) < 4.6 || V.guards.some(([gx, gz]) => Math.hypot(gx - OX - x, gz - OZ - z) < 2.6) || !kept(x, z, 4.2)) continue;
+    heaps.push({ x, z, kind: 1 + (k % 2), k, yaw: Math.atan2(px - x, pz - z), small: true });
+    world.circle(OX + x, OZ + z, k % 2 ? 0.6 : 0.9);
   }
-  // Glowing grave-caps and fallen rock along the walls, never in the walking line.
-  let rocks = 0;
-  for (let z = 3; z < D - 3; z++) {
-    for (let x = 3; x < W - 3; x++) {
-      const i = z * W + x;
-      if (!open[i] || rocks >= 60) continue;
-      const edge = !open[i - 1] || !open[i + 1] || !open[i - W] || !open[i + W];
-      if (!edge || noise(x, z, 100) > 0.1) continue;
-      const wx = OX + x + 0.5;
-      const wz = OZ + z + 0.5;
-      const pick = rocks % 4;
-      const parts = pick === 0 ? m.boulders[rocks % 2] : pick === 1 ? m.mushGlow?.[rocks % 2] : m.rocks[rocks % 4];
-      if (!parts) continue;
-      add(parts, wx, sample(wx, wz), wz, x * z, pick === 1 ? 1.1 : 0.7 + (rocks % 3) * 0.3);
-      if (pick !== 1) world.circle(wx, wz, 0.5);
-      rocks++;
-    }
+
+  // Along the walls: bones laid up in niches, stones set on end, rock, roots and linen from the ledges, candles at their feet.
+  const wall = [];
+  const near = spacing();
+  for (const a of arches) for (const s of [-1, 1]) near(a.x + a.nx * s * (a.half + 1), a.z + a.nz * s * (a.half + 1), 0);
+  for (const s of wallSpots(inside, W, D, 95)) {
+    if (s.nz < 0 && s.n > 0.2 && (s.n < 0.42 || s.n > 0.46)) continue;
+    const x = s.x + 0.5;
+    const z = s.z + 0.5;
+    const h = H[s.z * W + s.x];
+    const v = (s.n * 997) % 1;
+    if (Math.hypot(x - (V.throne.x - OX), z - (V.throne.z - OZ)) < 10.5) continue;
+    if (s.nz >= 0 && s.n < 0.2 && h > FLOOR + 3.4 && near(x, z, 4.2)) wall.push({ ...s, x, z, v, kind: 'niche' });
+    else if (s.n > 0.42 && s.n < 0.5 && near(x, z, 3.4)) wall.push({ ...s, x, z, v, kind: 'candles' });
+    else if (s.nz >= 0 && s.n < 0.42 && near(x, z, 3)) wall.push({ ...s, x, z, v, kind: v < 0.62 ? 'stone' : 'rock' });
+    else if (h > FLOOR + 3.4 && s.n > 0.7 && near(x, z, 2)) wall.push({ ...s, x, z, v, h, kind: v < 0.6 ? 'roots' : 'shroud' });
   }
+  wall.filter((s) => s.kind === 'niche').forEach((s, k) => lamp(s.x + s.nx * 1.4, FLOOR + 1.8, s.z + s.nz * 1.4, FIRE.candle, 6.6, 1.8, k % 2 === 0));
+  wall.filter((s) => s.kind === 'candles').forEach((s, k) => lamp(s.x + s.nx * 1.2, FLOOR + 1.2, s.z + s.nz * 1.2, FIRE.candle, 5, 1.4, k % 3 === 0));
+  wall.filter((s) => s.kind === 'stone').forEach((s, k) => lamp(s.x + s.nx, FLOOR + 2, s.z + s.nz, FIRE.low, 4, 0.7, k % 4 === 0));
 
   // The way out is a rune gate across the entry hall. Walk into its opening to leave.
   const gateX = V.gate.x;
   const gateZ = V.gate.z;
   placeRuneGate(world, { name: 'morrowgaunt-den-gate', parent: group, x: gateX, z: gateZ, y: FLOOR, yaw: Math.PI, collide: false });
   for (const lx of [-3.3, 3.3]) world.circle(gateX + lx, gateZ, 0.9);
-  lights.push({ x: gateX, y: FLOOR + 2.5, z: gateZ - 4, color: 0x9affc8 });
+  lamp(gateX - OX, FLOOR + 2.5, gateZ - OZ - 4, 0x9affc8, 8, 0.7);
 
-  /* ------------------------------ the crack in the dome ------------------------------ */
-  // Moonlight comes down through a crack in the barrow's dome in a thin cold shaft.
-  const shaftMat = new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-    blending: THREE.AdditiveBlending,
-    fog: false,
-    uniforms: { uTime: { value: 0 } },
-    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: `
-      varying vec2 vUv; uniform float uTime;
-      void main(){
-        float ray = 0.5 + 0.5 * sin(vUv.x * 34.0 + sin(uTime * 0.25 + vUv.x * 7.0) * 2.0);
-        float a = smoothstep(0.0, 0.3, vUv.y) * (1.0 - vUv.y * 0.4) * ray * 0.08;
-        gl_FragColor = vec4(vec3(0.7, 0.92, 0.86) * a, a);
-      }`,
-  });
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 8.5, 24, 24, 1, true), shaftMat);
-  shaft.position.set(V.hall.x, FLOOR + 12, V.hall.z);
-  shaft.name = 'morrowgaunt-moon-shaft';
-  shaft.renderOrder = 5;
-  group.add(shaft);
-  lights.push({ x: V.hall.x, y: FLOOR + 6, z: V.hall.z, color: 0xd4dce8 });
+  let made = null;
+  /** The land, the props and the light in them, built the first time a hunter goes in. */
+  const build = () => {
+    if (made) return made;
+    const time = { value: 0 };
+    const litAt = lampField(lamps, W, D);
+    group.add(buildLand(world, { open, vault, cave, H, litAt }));
+    group.add(buildSkin({ open, cave, H, time }));
 
-  /* ------------------------------- fog ------------------------------- */
-  // Low banks of grave fog that creep along the floor of the passage and pool in the chamber.
-  const fogMat = new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.NormalBlending,
-    uniforms: { uTime: { value: 0 } },
-    vertexShader: `varying vec2 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `
-      varying vec2 vW; uniform float uTime;
-      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-      float n(vec2 p){ vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
-        return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), f.x), f.y); }
-      void main(){
-        vec2 p = vW * 0.12 + vec2(uTime * 0.05, uTime * 0.03);
-        float f = n(p) * 0.6 + n(p * 2.3 - uTime * 0.04) * 0.4;
-        float a = smoothstep(0.42, 0.85, f) * 0.32;
-        gl_FragColor = vec4(mix(vec3(0.55, 0.66, 0.62), vec3(0.62, 0.9, 0.74), f), a);
-      }`,
-  });
-  const fogLayers = [];
-  for (const [y, k] of [[FLOOR + 0.35, 0], [FLOOR + 0.85, 1]]) {
-    const fog = new THREE.Mesh(new THREE.PlaneGeometry(W - 4, D - 4), fogMat);
-    fog.rotation.x = -Math.PI / 2;
-    fog.position.set(OX + W / 2, y, OZ + D / 2 + k * 0.7);
-    fog.renderOrder = 4;
-    fog.name = 'morrowgaunt-fog';
+    const yard = propYard(world, group, { ox: OX, oz: OZ, name: 'morrowgaunt' });
+    const niches = [1, 2, 3].map((s) => buildBoneNiche(s));
+    const upright = [buildStandingStone(1, 30), buildStandingStone(2, 36), buildStandingStone(3, 33), buildStandingStone(4, 28), buildStandingStone(5, 34)];
+    const rocks = [1, 2, 3, 4, 5].map((s) => buildBarrowOutcrop(s));
+    const roots = [1, 2, 3].map((s) => buildBarrowRoots(s));
+    const linen = [1, 2, 3].map((s) => buildShroud(s));
+    const candles = [1, 2, 3].map((s) => buildCandleStone(s));
+    const pick = (list, v) => list[Math.floor(v * list.length) % list.length];
+    for (const s of wall) {
+      const base = sample(OX + s.x + s.nx, OZ + s.z + s.nz);
+      if (s.kind === 'niche') yard.put(pick(niches, s.v), s.x + s.nx * 0.24, base - 0.05, s.z + s.nz * 0.24, s.yaw, 1.12);
+      else if (s.kind === 'stone') yard.put(pick(upright, s.v), s.x + s.nx * 0.2, base - 0.2, s.z + s.nz * 0.2, s.yaw + (s.v - 0.5) * 0.4, 0.86 + s.v * 0.3, 0, (s.v - 0.4) * 0.12);
+      else if (s.kind === 'rock') yard.put(pick(rocks, s.v), s.x + s.nx * 0.16, base - 0.3, s.z + s.nz * 0.16, s.yaw + (s.v - 0.5) * 0.5, 0.7 + s.v * 0.5);
+      else if (s.kind === 'candles') yard.put(pick(candles, s.v), s.x + s.nx * 0.86, base - 0.02, s.z + s.nz * 0.86, s.v * 6, 0.95);
+      else yard.put(s.kind === 'roots' ? pick(roots, s.v) : pick(linen, s.v), s.x + s.nx * 0.56, s.h + 0.05, s.z + s.nz * 0.56, s.yaw, 0.9 + s.v * 0.5);
+      if (s.kind === 'niche') yard.put(pick(candles, s.n * 5), s.x + s.nx * 0.9 + s.nz * 1.5, base - 0.02, s.z + s.nz * 0.9 - s.nx * 1.5, s.v * 6, 0.8);
+    }
+    const mounds = [buildGraveMound(1), buildGraveMound(2)];
+    const skulls = [1, 2, 3].map((s) => buildSkullHeap(s));
+    const swords = [1, 2, 3].map((s) => buildGraveSwords(s));
+    for (const h of heaps) yard.put(pick([mounds, skulls, swords][h.kind], (h.k * 0.37) % 1), h.x, FLOOR - 0.04, h.z, h.yaw, h.kind === 0 ? 0.95 : h.small ? 0.8 : 1);
+    const beds = [buildHoundBed(1), buildHoundBed(2)];
+    LAIRS.forEach(([x, z], k) => yard.put(beds[k % 2], x, FLOOR + 0.02, z, k * 1.3, 1.1));
+    const biers = [buildKingBier(1), buildKingBier(2)];
+    BIERS.forEach(([x, z, yaw, s], k) => {
+      yard.put(biers[k % 2], x, sample(OX + x, OZ + z) - 0.04, z, yaw, s);
+      for (const d of [-1, 1]) yard.put(pick(candles, (k * 0.4 + d + 1) % 1), x + Math.cos(yaw) * d * 3.1, sample(OX + x, OZ + z) - 0.02, z - Math.sin(yaw) * d * 3.1 + 0.8, k + d, 0.95);
+      yard.put(pick(swords, (k * 0.3) % 1), x - Math.sin(yaw) * 2.2, sample(OX + x, OZ + z) - 0.04, z - Math.cos(yaw) * 2.2, yaw, 1);
+    });
+    const guardian = [buildBarrowGuardian(1), buildBarrowGuardian(2)];
+    GUARDIANS.forEach(([x, z, yaw, s], k) => yard.put(guardian[k % 2], x, sample(OX + x, OZ + z) - 0.1, z, yaw, s));
+    const totem = [buildStagTotem(1), buildStagTotem(2)];
+    TOTEMS.forEach(([x, z, yaw, s], k) => {
+      yard.put(totem[k % 2], x, sample(OX + x, OZ + z) - 0.05, z, yaw, s);
+      if (k < 3) yard.put(skulls[k], x + 2.2 * Math.cos(yaw), sample(OX + x, OZ + z) - 0.05, z + 1.4, k * 2, 0.7);
+    });
+    yard.put(buildHerdRibs(1), RIBS.x, FLOOR + 0.2, RIBS.z, RIBS.yaw, RIBS.scale);
+    yard.one('morrowgaunt-grave-ship', buildGraveShip(1), SHIP.x, FLOOR + 0.1, SHIP.z, SHIP.yaw, SHIP.scale).rotation.order = 'YXZ';
+    const ringStones = [buildRingStone(1), buildRingStone(2), buildRingStone(3)];
+    for (const s of stones) yard.one('morrowgaunt-ring-stone', ringStones[s.k % 3], s.x, FLOOR - 0.2, s.z, s.yaw, 0.98 + (s.k % 2) * 0.12);
+    V.fallen.forEach(([lx, lz, yaw], k) => yard.one('morrowgaunt-fallen-stone', buildFallenStone(k + 1), lx + 0.5, FLOOR - 0.1, lz + 0.5, yaw, 1.1));
+    yard.one('morrowgaunt-cairn-throne', buildCairnThrone(), V.throne.x - OX, FLOOR - 0.1, V.throne.z - OZ, 0, 1);
+    yard.flush();
+    const archSight = arches.map((a) => {
+      const g = yard.one('morrowgaunt-trilithon', buildTrilithon(a.half, a.k + 1), a.x, FLOOR - 0.15, a.z, a.along);
+      return { g, line: archLine(g) };
+    });
+
+    /* what moves: the fires, the fog along the floor, corpse-lights, the moon through the dome and the dust in it */
+    const at = (lx, y, lz, more) => ({ x: OX + lx, y, z: OZ + lz, ...more });
+    const throne = ([x, y, z], more) => ({ x: V.throne.x + x, y: FLOOR - 0.1 + y, z: V.throne.z + z, ...more });
+    group.add(fireField(THRONE_BOWLS.map((b) => throne(b, { w: 1.5, h: 2.1 })), time, 'morrowgaunt-fires', 'grave'));
+    group.add(haloField([
+      ...arches.map((a) => at(a.x, FLOOR + LANTERN_Y - 0.1, a.z, { r: 2.6, color: FIRE.grave, k: 0.3, flicker: 0.22 })),
+      ...stones.map((s) => at(s.x + Math.sin(s.yaw) * 1.1, FLOOR + 4.4, s.z + Math.cos(s.yaw) * 1.1, { r: 2.6, color: FIRE.grave, k: 0.2 })),
+      ...THRONE_BOWLS.map((b) => throne([b[0], b[1] + 0.9, b[2]], { r: 3.4, color: FIRE.grave, k: 0.22, flicker: 0.2 })),
+      ...THRONE_LAMPS.map((b) => throne([b[0], b[1] + 0.1, b[2]], { r: 1.9, color: FIRE.grave, k: 0.2, flicker: 0.2 })),
+      throne([0, 6, 2], { r: 9, color: 0x2ad87a, k: 0.045 }),
+      ...BIERS.map(([x, z]) => at(x, FLOOR + 1.7, z + 0.8, { r: 3.4, color: FIRE.candle, k: 0.24, flicker: 0.2 })),
+      ...TOTEMS.map(([x, z]) => at(x, FLOOR + 2.6, z + 0.6, { r: 2.6, color: FIRE.grave, k: 0.24, flicker: 0.2 })),
+      ...wall.filter((s) => s.kind === 'candles').map((s) => at(s.x + s.nx * 0.9, FLOOR + 0.8, s.z + s.nz * 0.9, { r: 1.3, color: FIRE.candle, k: 0.24, flicker: 0.25 })),
+      ...wall.filter((s) => s.kind === 'niche').map((s) => at(s.x + s.nx * 1.1, FLOOR + 1.7, s.z + s.nz * 1.1, { r: 1.7, color: FIRE.candle, k: 0.24, flicker: 0.25 })),
+    ], time, 'morrowgaunt-halos'));
+    const moon = lightShafts([V.hall.x + 9, FLOOR + 27, V.hall.z - 10], [V.hall.x, FLOOR, V.hall.z + 1], [[4.6, 8.4, 0], [2.2, 4.2, -3.4], [1.8, 3.4, 4.2]], FIRE.moon, 0.13, time, 'morrowgaunt-moon-shaft');
+    group.add(moon);
+    const fog = mistSheet({ x: OX + 2, y: FLOOR + 0.35, z: OZ + 2, w: W - 4, d: D - 4 }, { from: 0x5a7468, to: 0xb0d8c4, k: 0.26 }, time, 'morrowgaunt-fog');
     group.add(fog);
-    fogLayers.push(fog);
-  }
-
-  /* ------------------------------- particles ------------------------------- */
-  // Corpse-lights: big soft green wisps that drift along the passage; and motes of grave-dust falling from the dome.
-  const BITS = 260;
-  const openCells = [];
-  const vaultCells = [];
-  for (let i = 0; i < W * D; i++) {
-    if (!open[i]) continue;
-    openCells.push(i);
-    if (vault[i] && Math.hypot((i % W) + 0.5 - hx, Math.floor(i / W) + 0.5 - hz) < 8) vaultCells.push(i);
-  }
-  const pos = new Float32Array(BITS * 3);
-  const col = new Float32Array(BITS * 3);
-  const size = new Float32Array(BITS);
-  const life = new Float32Array(BITS);
-  const state = Array.from({ length: BITS }, () => ({}));
-  // The bits run on World 1's clock with fixed dice (ClockBits), so every hunter in here sees the same ones.
-  const clock = new ClockBits(BITS, 0x7e21);
-  const R = clock.r;
-  const respawn = (k) => {
-    const s = state[k];
-    s.kind = k % 9 === 0 ? 'wisp' : k % 3 === 0 ? 'dust' : 'mote';
-    const cells = s.kind === 'dust' ? vaultCells : openCells;
-    const i = cells[Math.floor(R() * cells.length)];
-    s.x = OX + (i % W) + R();
-    s.z = OZ + Math.floor(i / W) + R();
-    s.y = s.kind === 'dust' ? FLOOR + 9 + R() * 10 : s.kind === 'wisp' ? FLOOR + 1.2 + R() * 2.5 : FLOOR + 0.2 + R() * 2;
-    s.vy = s.kind === 'dust' ? -(0.8 + R()) : s.kind === 'wisp' ? (R() - 0.5) * 0.2 : 0.2 + R() * 0.4;
-    s.max = s.kind === 'wisp' ? 7 + R() * 5 : 4 + R() * 5;
+    group.add(moteField([
+      // Corpse-lights along the passage: a few large ones, slow, and a drift of small.
+      ...V.path.slice(1).map(([x, z]) => at(x, FLOOR + 1.1, z, { r: 5, rise: 1.6, n: 5, color: FIRE.grave, size: 0.34, speed: 0.05, sway: 1.6 })),
+      ...V.path.slice(1).map(([x, z]) => at(x, FLOOR + 0.2, z, { r: 7, rise: 3, n: 26, color: 0x7affb0, size: 0.075, speed: 0.12, sway: 0.7 })),
+      at(HX, FLOOR + 0.2, HZ, { r: 22, rise: 4, n: 90, color: 0x7affb0, size: 0.08, speed: 0.1, sway: 0.8 }),
+      at(HX, FLOOR + 0.6, HZ, { r: 18, rise: 2.4, n: 14, color: FIRE.grave, size: 0.36, speed: 0.05, sway: 2 }),
+      at(HX + 2, FLOOR + 16, HZ - 2, { r: 6, rise: -15, n: 80, color: 0xdce8ff, size: 0.06, speed: 0.1, sway: 0.5 }),
+      ...THRONE_BOWLS.map((b) => throne([b[0], b[1] + 0.6, b[2]], { r: 0.6, rise: 4.4, n: 22, color: 0x7affb0, size: 0.09, speed: 0.35, sway: 0.5 })),
+      ...BIERS.map(([x, z]) => at(x, FLOOR + 1.4, z + 0.6, { r: 2, rise: 2, n: 10, color: FIRE.candle, size: 0.05, speed: 0.16, sway: 0.4 })),
+    ], time, 'morrowgaunt-motes'));
+    made = { time, archSight, yard };
+    return made;
   };
-  for (let k = 0; k < BITS; k++) {
-    const F = clock.fixed(k);
-    const kind = k % 9 === 0 ? 'wisp' : k % 3 === 0 ? 'dust' : 'mote';
-    col.set(kind === 'wisp' ? [0.4, 1.0, 0.62] : kind === 'dust' ? [0.7, 0.78, 0.74] : [0.55, 0.95, 0.7], k * 3);
-    size[k] = kind === 'wisp' ? 0.55 + F() * 0.35 : kind === 'dust' ? 0.06 + F() * 0.05 : 0.09 + F() * 0.08;
-    state[k].phase = F() * Math.PI * 2;
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  geo.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
-  geo.setAttribute('aLife', new THREE.BufferAttribute(life, 1));
-  const bitMat = new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    uniforms: { uScale: { value: 600 } },
-    vertexShader: `
-      attribute vec3 color; attribute float aSize; attribute float aLife; uniform float uScale;
-      varying vec3 vCol; varying float vA; varying float vSoft;
-      void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = aSize * uScale / -mv.z; vCol = color; vA = aLife; vSoft = step(0.3, aSize); gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `
-      varying vec3 vCol; varying float vA; varying float vSoft;
-      void main(){
-        vec2 c = gl_PointCoord - 0.5;
-        if (vSoft > 0.5) { float d = length(c) * 2.0; if (d > 1.0) discard; float a = (1.0 - d) * (1.0 - d) * vA * 0.9; gl_FragColor = vec4(vCol * a, a); return; }
-        if (abs(c.x) + abs(c.y) > 0.5) discard; gl_FragColor = vec4(vCol * vA, vA); }`,
-  });
-  const bits = new THREE.Points(geo, bitMat);
-  bits.frustumCulled = false;
-  bits.renderOrder = 6;
-  group.add(bits);
 
-  const minimap = paintBarrowMap(open, vault);
-
+  let minimap = null;
   return {
     kind: 'morrowgaunt',
     name: V.name,
@@ -743,7 +318,9 @@ export function buildMorrowDen(world) {
     origin: { x: OX, z: OZ },
     w: W,
     d: D,
-    minimap,
+    get minimap() {
+      return (minimap ||= paintBarrowMap(open, vault));
+    },
     lights,
     nest: { x: V.nest.x, z: V.nest.z },
     spawn: { x: V.spawn.x, z: V.spawn.z },
@@ -765,6 +342,9 @@ export function buildMorrowDen(world) {
     cool: 0,
     respawn: 0,
     hinted: false,
+    prepare() {
+      build();
+    },
     heightAt: sample,
     contains(x, z) {
       return x >= OX && z >= OZ && x < OX + W && z < OZ + D;
@@ -775,37 +355,175 @@ export function buildMorrowDen(world) {
       if (lx < 0 || lz < 0 || lx >= W || lz >= D) return false;
       return open[lz * W + lx] === 1;
     },
-    /** Drifts the corpse-lights, the fog and the dust. Called every frame while the barrow is on screen. */
+    /** The grave-fire, the fog, the corpse-lights and the moon, on World 1's clock. Called every frame while the barrow is on screen. */
     update(dt, at = null, game = null) {
-      if (!group.visible) return;
+      if (!group.visible || !made) return;
+      made.time.value = worldSeconds() % 4096;
+      if (game?.sky) game.sky.denMood = at ? moodBlend(MOOD, MOOD_VAULT, (36 - Math.hypot(at.x - V.hall.x, at.z - V.hall.z)) / 10) : MOOD;
       // A trilithon that stands between the camera and the hunter steps aside.
-      for (const { g } of archSight) g.visible = true;
-      if (at && game?.camera) stepAside(archSight, game.camera.position, at, 3.6);
-      shaftMat.uniforms.uTime.value += dt;
-      fogMat.uniforms.uTime.value += dt;
-      const T = worldSeconds();
-      const move = (s, dt) => {
-        s.age += dt;
-        const drift = s.kind === 'wisp' ? 0.6 : 0.25;
-        s.x += Math.sin(s.age * (s.kind === 'wisp' ? 0.5 : 1.3) + s.phase) * drift * dt;
-        s.y += (s.vy + (s.kind === 'wisp' ? Math.sin(s.age * 1.7 + s.phase) * 0.25 : 0)) * dt;
-        s.z += Math.cos(s.age * (s.kind === 'wisp' ? 0.4 : 1.1) + s.phase) * drift * dt;
-      };
-      for (let k = 0; k < BITS; k++) {
-        const s = state[k];
-        clock.tick(k, s, T, respawn, move);
-        if (s.y < FLOOR) s.gone = true;
-        pos[k * 3] = s.x;
-        pos[k * 3 + 1] = s.y;
-        pos[k * 3 + 2] = s.z;
-        const flick = s.kind === 'wisp' ? 0.75 + Math.sin(s.age * 9 + s.phase) * 0.15 : 1;
-        life[k] = Math.sin(Math.min(1, s.age / s.max) * Math.PI) * (s.kind === 'dust' ? 0.45 : 0.85) * flick;
-        if (s.gone) life[k] = 0;
-      }
-      geo.attributes.position.needsUpdate = true;
-      geo.attributes.aLife.needsUpdate = true;
+      for (const { g } of made.archSight) g.visible = true;
+      if (at && game?.camera) stepAside(made.archSight, game.camera.position, at, 3.6);
+      if (game) made.yard.thin(game);
     },
   };
+}
+
+/** Colours the floor and the rock are painted in, as linear light. */
+const EARTH = { peat: lin(0x4a3e30), turf: lin(0x4c6238), flag: lin(0x8c938a), flagLo: lin(0x646e68), slab: lin(0x7a857e), slabHi: lin(0xa6aea2), ash: lin(0x39423e) };
+const BEDS = [lin(0x4a5354), lin(0x5f6966), lin(0x3b4344), lin(0x6f7873), lin(0x565a52), lin(0x858a7c)];
+const mix3 = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+
+/** Flagstones worn down the middle of the passage, peat and turf at its sides, the chamber's great paved disc, and rock in beds. */
+function buildLand(world, { open, vault, cave, H, litAt }) {
+  const flat = new Float32Array(W * D);
+  const land = { H, zone: new Uint8Array(W * D), top: new Uint8Array(W * D), tint: new Float32Array(W * D * 3), pathMask: flat, slope: flat, forest: flat };
+  for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) {
+    const i = z * W + x;
+    const n = noise(x, z, 67);
+    const shed = litAt(x + 0.5, z + 0.5);
+    const patch = vnoise(x * 0.18, z * 0.18, 93) * 0.7 + vnoise(x * 0.5, z * 0.5, 94) * 0.3;
+    if (cave[i]) {
+      const hall = Math.hypot(x + 0.5 - HX, z + 0.5 - HZ);
+      let base;
+      let tile;
+      if (vault[i] || (hall < V.hall.r && !open[i])) {
+        // Paved in rings: the slabs pale where the moon falls, blackened round the middle where the grave-fire runs.
+        const ring = hall < 9 ? EARTH.ash : Math.floor(hall / 3) % 2 ? EARTH.slab : EARTH.flagLo;
+        base = mix3(ring, EARTH.slabHi, Math.max(0, 0.5 - hall / 34));
+        if (hall > 23 && patch > 0.5) base = mix3(base, EARTH.turf, 0.6);
+        tile = hall > 23 && patch > 0.5 ? TILE.MOSS_STONE : TILE.STONE;
+      } else {
+        const line = wayDist(V.path, x + 0.5, z + 0.5);
+        const paved = open[i] && (line < 2.1 + patch * 1.4 || z > 160);
+        base = paved ? mix3(EARTH.flagLo, EARTH.flag, Math.max(0, 1 - line / 3)) : open[i] ? (patch > 0.5 ? EARTH.turf : EARTH.peat) : EARTH.flagLo;
+        tile = paved || !open[i] ? TILE.STONE : patch > 0.5 ? TILE.MOSS_STONE : TILE.DIRT;
+      }
+      paintStone(land, i, tile, base.map((c) => c * (0.8 + n * 0.14)), shed, 0.8);
+    } else {
+      const bed = Math.floor(H[i] / SHELF + vnoise(x * 0.1, z * 0.1, 76) * 2.4);
+      const base = mix3(BEDS[((bed % 6) + 6) % 6], BEDS[(((bed + 1) % 6) + 6) % 6], vnoise(x * 0.3, z * 0.3, 81));
+      const turf = vnoise(x * 0.2, z * 0.2, 83) > 0.64;
+      paintStone(land, i, turf ? TILE.MOSS_STONE : bed % 2 ? TILE.STONE : TILE.DARK_STONE, (turf ? mix3(base, EARTH.turf, 0.4) : base).map((c) => c * (0.86 + n * 0.12)), shed, 1.1);
+    }
+  }
+  return buildTerrainMeshes(land, world.mats.terrain, { width: W, depth: D, ox: OX, oz: OZ, ...DEN_LAND });
+}
+
+/**
+ * The skin of the barrow: flagstones, and down the middle of the way two strands of grave-fire plaited in a groove, along
+ * which a light runs out from the throne; in the chamber the Stag's sign, three windings run together, cut across the
+ * whole floor with a spoke to every stone of the ring; and walls of drystone over slabs cut with the old marks.
+ */
+function buildSkin({ cave, H, time }) {
+  const way = new Map();
+  // The middle of the way with its corners rounded off, so the plait bends with it.
+  let line = V.path;
+  for (let k = 0; k < 3; k++) line = [line[0], ...line.slice(1).flatMap(([x, z], i) => [[line[i][0] * 0.75 + x * 0.25, line[i][1] * 0.75 + z * 0.25], [line[i][0] * 0.25 + x * 0.75, line[i][1] * 0.25 + z * 0.75]]), line.at(-1)];
+  const by = (x, z) => {
+    const k = `${x},${z}`;
+    if (!way.has(k)) way.set(k, wayAt(line, x, z));
+    return way.get(k);
+  };
+  const length = by(0, 0).length;
+  // Floor to the skin is all that is floor to the eye: the cells in the walls too.
+  const geo = skinGeometry({ open: cave, reach: reachOf(cave, W, D), H, W, D, ox: OX, oz: OZ, heat: (x, z) => by(x, z).along, way: (x, z) => by(x, z).off, baseOf: () => FLOOR });
+  return skinMesh(geo, `
+    vec2 m = floor((vW.xz - uHall) * 10.0) / 10.0;
+    float r = length(m);
+    if (kind < 0.5) {
+      vec2 s = plates(p * 0.62);
+      float seam = smoothstep(0.075, 0.02, s.x);
+      if (r > ${(V.hall.r - 0.6).toFixed(1)}) {
+        float paved = smoothstep(3.1, 2.4, abs(way) - vn(p * 0.5) * 1.2);
+        dark = (0.62 * seam + 0.26 * h21(vec2(s.y * 90.0, 3.0))) * paved + 0.3 * (1.0 - paved) * step(0.55, vn(p * 2.3));
+        // The plait: two strands crossing, a dark groove round them, and the light that runs along it out of the chamber.
+        float L = heat * ${length.toFixed(1)};
+        float a = sin(L * 1.25) * 0.34;
+        float over = step(0.0, cos(L * 1.25));
+        float one = smoothstep(0.1, 0.055, abs(way - a));
+        float two = smoothstep(0.1, 0.055, abs(way + a));
+        float run = 0.0;
+        for (int k = 0; k < 3; k++) { float at = 1.06 - fract(uTime / 24.0 + float(k) / 3.0) * 1.12; run += smoothstep(0.08, 0.0, heat - at) * step(at, heat); }
+        float bed = smoothstep(0.62, 0.52, abs(way));
+        float edge = smoothstep(0.05, 0.02, abs(abs(way) - 0.57));
+        dark = mix(dark, 0.74, bed * 0.85);
+        dark = max(dark, 0.7 * edge);
+        float gone = step(0.24, vn(vec2(L * 0.35, 7.0)));
+        vec3 fire = vec3(0.02, 0.42, 0.18) + vec3(0.12, 1.0, 0.46) * run * 1.5;
+        col += fire * max(one * mix(0.55, 1.0, over), two * mix(1.0, 0.55, over)) * gone * bed;
+      } else {
+        // The chamber floor: slabs laid in rings.
+        float row = floor(r / 1.5);
+        float spun = atan(m.y, m.x) / 6.2832 + 0.5;
+        float many = floor(4.0 + row * 5.0);
+        float bit = fract(spun * many + h21(vec2(row, 3.0)));
+        float round = r * 6.2832 / many;
+        seam = max(smoothstep(0.07, 0.03, abs(fract(r / 1.5) * 1.5)), smoothstep(0.07, 0.03, min(bit, 1.0 - bit) * round));
+        dark = 0.6 * seam + 0.3 * h21(vec2(floor(spun * many + h21(vec2(row, 3.0))), row));
+        float beat = 0.55 + 0.45 * sin(uTime * 0.7 - r * 0.34);
+        float cut = 0.0;
+        // Three windings about the middle, each let into the next.
+        for (int k = 0; k < 3; k++) {
+          float b = float(k) * 2.0944 + 1.5708;
+          vec2 q = m - vec2(cos(b), sin(b)) * 5.1;
+          float qr = length(q);
+          float w = fract(qr / 1.32 - (atan(q.y, q.x) - b) / 6.2832);
+          cut = max(cut, smoothstep(0.19, 0.12, abs(w - 0.5)) * step(qr, 4.42));
+          cut = max(cut, smoothstep(0.16, 0.08, abs(qr - 4.6)));
+        }
+        cut = max(cut, smoothstep(0.16, 0.08, abs(r - 10.1)) + smoothstep(0.13, 0.06, abs(r - 10.7)));
+        // Cup marks between the rings, then a spoke out to every stone.
+        vec2 cup = vec2(fract(spun * 48.0) - 0.5, 0.0);
+        cut = max(cut, smoothstep(0.05, 0.0, abs(length(vec2(cup.x * r * 0.1309, r - 11.7)) - 0.34) - 0.03));
+        for (int k = 0; k < 6; k++) {
+          float b = 0.0 + float(k) * 1.0472;
+          vec2 d = vec2(cos(b), sin(b));
+          float u = dot(m, d);
+          float o = m.x * d.y - m.y * d.x;
+          cut = max(cut, smoothstep(0.13, 0.07, abs(o - 0.28 * sin(u * 1.5))) * step(12.4, u) * step(u, 20.2));
+        }
+        cut = max(cut, smoothstep(0.14, 0.07, abs(r - 23.2 - 0.3 * sin(spun * 6.2832 * 40.0))));
+        float worn = step(0.3, vn(p * 0.5 + 60.0));
+        float ring = smoothstep(2.6, 0.0, abs(r - fract(uTime / 11.0) * 30.0));
+        dark = mix(dark, 0.86, clamp(cut, 0.0, 1.0) * 0.9);
+        col += (vec3(0.03, 0.62, 0.27) * (0.5 + 0.5 * beat) + vec3(0.12, 0.95, 0.44) * ring) * clamp(cut, 0.0, 1.0) * worn;
+        // The moon lies on it, broken by the edge of the hole it comes in by.
+        float pool = smoothstep(8.8, 6.6, length(m - vec2(0.0, 1.0)) + (vn(m * 0.5) - 0.5) * 3.0);
+        col += vec3(0.12, 0.16, 0.22) * pool * (0.9 + 0.1 * sin(uTime * 0.4)) * (1.0 - 0.6 * seam);
+      }
+    } else if (kind < 1.5) {
+      float y = p.y;
+      float low = 1.95 + 0.35 * (h21(vec2(floor(p.x / 1.5), 5.0)) - 0.5);
+      if (y < low) {
+        // Slabs set on edge all along the foot of it, chevrons and rings pecked in some of them.
+        float slab = floor(p.x / 1.5);
+        float u = fract(p.x / 1.5) * 1.5;
+        float kindOf = h21(vec2(slab, 9.0));
+        dark = 0.2 + 0.24 * h21(vec2(slab, 2.0)) + 0.6 * smoothstep(0.1, 0.04, min(u, 1.5 - u)) + 0.6 * smoothstep(0.1, 0.03, low - y);
+        float mark = 0.0;
+        vec2 c = vec2(u - 0.75, y - 1.05);
+        if (kindOf > 0.72) mark = smoothstep(0.07, 0.03, abs(abs(c.x) * 0.8 - fract(y * 2.0) * 0.5)) * step(abs(c.x), 0.6) * step(abs(c.y), 0.75);
+        else if (kindOf > 0.44) { float q = length(c); mark = smoothstep(0.2, 0.1, abs(fract(q / 0.26 - atan(c.y, c.x) / 6.2832) - 0.5)) * step(q, 0.56); }
+        dark = mix(dark, 0.8, mark * 0.7);
+        col += vec3(0.02, 0.4, 0.17) * mark * (0.35 + 0.65 * sin(uTime * 0.6 + slab)) * step(0.5, h21(vec2(slab, 21.0))) * 0.9;
+      } else {
+        // Drystone over them, course on course, each stone its own length.
+        float course = floor((y - low) / 0.42);
+        float v = fract((y - low) / 0.42);
+        float off = h21(vec2(course, 4.0)) * 3.0;
+        float cell = floor((p.x + off) / 0.95);
+        float u = fract((p.x + off) / 0.95) * 0.95;
+        float gap = 0.06 + 0.05 * h21(vec2(cell, course));
+        dark = 0.34 * h21(vec2(cell, course + 7.0)) + 0.62 * max(step(v, 0.2), step(u, gap));
+        // Moss and wet run down from the ledges.
+        float moss = smoothstep(0.56, 0.7, vn(vec2(p.x * 0.7, p.y * 0.4 + 9.0)));
+        col += vec3(0.02, 0.055, 0.015) * moss * (1.0 - step(v, 0.2));
+      }
+    } else {
+      dark = 0.3 * step(0.6, vn(p * 1.9)) * step(0.45, vn(p * 0.4 + 30.0));
+      col += vec3(0.03, 0.05, 0.015) * step(0.66, vn(p * 2.6 + 4.0));
+    }
+  `, { uTime: time, uHall: { value: new THREE.Vector2(V.hall.x, V.hall.z) } }, 'morrowgaunt-skin', 82);
 }
 
 /**
@@ -820,15 +538,15 @@ export function placeBarrowMoor(world) {
   // Back and to the side, in the gate's frame.
   const at = (back, side) => ({ x: g.x - fx * back + fz * side, z: g.z - fz * back - fx * side });
   const mound = at(11, 0);
-  world.putAt(buildGraveMound(7), mound.x, mound.z, g.yaw + Math.PI / 2, 2.6);
+  world.putAt(buildGraveMound(7), mound.x, mound.z, g.yaw, 2.2);
   world.circle(mound.x, mound.z, 4.6);
   const door = at(6.4, 0);
-  world.putAt(buildTrilithon(3), door.x, door.z, g.yaw, 0.85);
+  world.putAt(buildTrilithon(3.8, 3), door.x, door.z, g.yaw, 1);
   for (const s of [-1, 1]) {
     const u = at(6.4, s * 3.8);
     world.circle(u.x, u.z, 0.7, door);
   }
-  const stones = [buildStandingStone(11), buildStandingStone(12, 52, 13, 8), buildStandingStone(13, 40, 15, 10)];
+  const stones = [buildStandingStone(11, 52), buildStandingStone(12, 58), buildStandingStone(13, 46)];
   const ring = [[-9, 1.05], [-6.6, 0.9], [-1.6, 1], [5.2, 0.95], [8.8, 1.1], [11.6, 0.8]];
   ring.forEach(([a, s], i) => {
     const ang = Math.PI + a * 0.16;
@@ -846,23 +564,11 @@ export function placeBarrowMoor(world) {
 }
 
 function paintBarrowMap(open, vault) {
-  const c = document.createElement('canvas');
-  c.width = W;
-  c.height = D;
+  const c = paintMap(W, D, (i) => (vault[i] ? [128, 140, 128] : open[i] ? [96, 104, 92] : [30, 32, 30]));
   const ctx = c.getContext('2d');
-  const img = ctx.createImageData(W, D);
-  for (let i = 0; i < W * D; i++) {
-    const rgb = vault[i] ? [128, 140, 128] : open[i] ? [96, 104, 92] : [30, 32, 30];
-    img.data[i * 4] = rgb[0];
-    img.data[i * 4 + 1] = rgb[1];
-    img.data[i * 4 + 2] = rgb[2];
-    img.data[i * 4 + 3] = 255;
-  }
-  ctx.putImageData(img, 0, 0);
   ctx.fillStyle = '#3cff8a';
   ctx.fillRect(V.throne.x - OX - 4, V.throne.z - OZ - 1, 8, 3);
   ctx.fillStyle = '#bcb294';
   ctx.fillRect(V.nest.x - OX - 2, V.nest.z - OZ - 2, 4, 4);
-  void mix;
   return c;
 }

@@ -42,7 +42,7 @@ export const FX = {
     accelFn: (m) => (FAST.has(m.state) ? 7 : 3.5),
     knock: 0,
     stun: 0,
-    plateY: 7.6,
+    plateY: 8.8,
     deathDur: 3,
     heavy: true,
     rage: 0.5,

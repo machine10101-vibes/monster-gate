@@ -18,7 +18,10 @@ export const NOISE_GLSL = `
     for (int z = -1; z <= 1; z++) for (int x = -1; x <= 1; x++) { vec2 c = vec2(float(x), float(z));
       vec2 o = c + 0.15 + 0.7 * vec2(h21(i + c), h21(i + c + 19.7)) - f; float d = dot(o, o);
       if (d < a) { b = a; a = d; id = h21(i + c + 5.3); } else if (d < b) b = d; }
-    return vec2(sqrt(b) - sqrt(a), id); }`;
+    return vec2(sqrt(b) - sqrt(a), id); }
+  // The net of light that moving water throws on whatever is under it or over it.
+  float web(vec2 p, float t){ vec2 q = p + vec2(vn(p * 0.5 + t * 0.06), vn(p * 0.5 + 7.0 - t * 0.05)) * 1.3;
+    return smoothstep(0.075, 0.0, abs(vn(q * 1.1 + vec2(t * 0.2, t * 0.12)) - vn(q * 1.45 - vec2(t * 0.15, t * 0.18)))); }`;
 
 /** The mean colour (linear light) of each stone's own texture, so a cell can be tinted to an exact colour. */
 const MEAN = new Map([
@@ -222,17 +225,17 @@ export function skinMesh(geo, body, uniforms, name, far = 76) {
 }
 
 /**
- * Puts voxel models into a den: `put` for a model that stands in many places (drawn as instances, one batch per model
- * and stretch of the den, so a stretch out of sight costs nothing), `one` for a piece on its own, `flush` when all are in.
+ * Puts voxel models into a den: `put` for a model that stands in many places (drawn as instances, one batch per model,
+ * and of each batch only the copies in sight), `one` for a piece on its own, `flush` when all are in.
  */
-export function propYard(world, group, { ox, oz, name, stretch = 46 }) {
+export function propYard(world, group, { ox, oz, name }) {
   const matOf = (kind) => (kind === 'glow' ? world.mats.glow : kind === 'window' ? world.mats.window : world.mats.solid);
   const batches = new Map();
   const e = new THREE.Euler(0, 0, 0, 'YXZ');
   const q = new THREE.Quaternion();
   const drawn = [];
-  const ahead = new THREE.Vector3();
-  const to = new THREE.Vector3();
+  const seen = new THREE.Matrix4();
+  const frustum = new THREE.Frustum();
   /** A model's meshes in a group of their own, for what moves. */
   const model = (parts) => {
     const g = new THREE.Group();
@@ -242,12 +245,9 @@ export function propYard(world, group, { ox, oz, name, stretch = 46 }) {
   return {
     model,
     put(parts, lx, y, lz, yaw = 0, scale = 1, pitch = 0, roll = 0) {
-      const key = `${Math.floor(lx / stretch)},${Math.floor(lz / stretch)}`;
-      if (!batches.has(parts)) batches.set(parts, new Map());
-      const places = batches.get(parts);
-      if (!places.has(key)) places.set(key, []);
+      if (!batches.has(parts)) batches.set(parts, []);
       q.setFromEuler(e.set(pitch, yaw, roll));
-      places.get(key).push(new THREE.Matrix4().compose(new THREE.Vector3(ox + lx, y, oz + lz), q, new THREE.Vector3(scale, scale, scale)));
+      batches.get(parts).push(new THREE.Matrix4().compose(new THREE.Vector3(ox + lx, y, oz + lz), q, new THREE.Vector3(scale, scale, scale)));
     },
     one(label, parts, lx, y, lz, yaw = 0, scale = 1) {
       const g = model(parts);
@@ -259,27 +259,60 @@ export function propYard(world, group, { ox, oz, name, stretch = 46 }) {
       return g;
     },
     flush() {
-      for (const [parts, places] of batches) {
-        for (const [key, at] of places) {
-          for (const p of parts) {
-            if (!p.geo) continue;
-            const mesh = new THREE.InstancedMesh(p.geo, matOf(p.kind), at.length);
-            at.forEach((m, k) => mesh.setMatrixAt(k, m));
-            mesh.computeBoundingSphere();
-            mesh.name = `${name}-prop-${key}`;
-            group.add(mesh);
-            drawn.push(mesh);
-          }
-        }
+      for (const [parts, at] of batches) {
+        const meshes = parts.filter((p) => p.geo).map((p) => {
+          const mesh = new THREE.InstancedMesh(p.geo, matOf(p.kind), at.length);
+          at.forEach((m, k) => mesh.setMatrixAt(k, m));
+          mesh.computeBoundingSphere();
+          mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+          mesh.name = `${name}-prop-${drawn.length}`;
+          group.add(mesh);
+          return mesh;
+        });
+        if (!meshes.length) continue;
+        // How much room each copy takes up, whichever of its parts is the biggest.
+        const whole = new THREE.Box3();
+        for (const p of parts) if (p.geo) whole.union(p.geo.boundingBox || (p.geo.computeBoundingBox(), p.geo.boundingBox));
+        const ball = whole.getBoundingSphere(new THREE.Sphere());
+        drawn.push({ meshes, all: meshes[0].instanceMatrix.array.slice(), balls: at.map((m) => ball.clone().applyMatrix4(m)), shown: new Uint8Array(at.length).fill(1) });
       }
       batches.clear();
     },
-    /** Leaves out the stretches that lie wholly past the end of the fog (`far`, measured the way the fog is): nothing of them shows. */
-    thin(camera, far) {
-      ahead.set(0, 0, -1).applyQuaternion(camera.quaternion);
-      for (const m of drawn) {
-        const { center, radius } = m.boundingSphere;
-        m.visible = to.subVectors(center, camera.position).dot(ahead) - radius < far;
+    /**
+     * Draws only the copies the camera can see: not those off the picture, nor those wholly past the end of the fog, of
+     * which nothing shows. A little to spare all round, for a camera that still moves this frame.
+     */
+    thin({ camera, sky }) {
+      if (!camera) return;
+      const far = Math.max(sky?.denMood?.far ?? Infinity, sky?.fog?.far ?? 0) + 4;
+      camera.updateMatrixWorld();
+      frustum.setFromProjectionMatrix(seen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      const [ex, ey, ez] = [seen.copy(camera.matrixWorld).elements[8], seen.elements[9], seen.elements[10]];
+      const { x: cx, y: cy, z: cz } = camera.position;
+      for (const { meshes, all, balls, shown } of drawn) {
+        let same = true;
+        let n = 0;
+        for (let k = 0; k < balls.length; k++) {
+          const { center: c, radius } = balls[k];
+          const deep = -((c.x - cx) * ex + (c.y - cy) * ey + (c.z - cz) * ez);
+          const spare = radius + 3 + Math.max(0, deep) * 0.08;
+          let on = deep - radius < far;
+          for (let i = 0; on && i < 6; i++) on = frustum.planes[i].distanceToPoint(c) > -spare;
+          if (shown[k] !== +on) {
+            shown[k] = +on;
+            same = false;
+          }
+          n += +on;
+        }
+        if (same) continue;
+        for (const mesh of meshes) {
+          const to = mesh.instanceMatrix.array;
+          let at = 0;
+          for (let k = 0; k < balls.length; k++) if (shown[k]) to.set(all.subarray(k * 16, k * 16 + 16), 16 * at++);
+          mesh.count = n;
+          mesh.visible = n > 0;
+          mesh.instanceMatrix.needsUpdate = true;
+        }
       }
     },
   };
@@ -312,15 +345,18 @@ function byStretch(list, size = 46) {
 }
 
 /** Colours a fire runs through from its edge to its heart, as GLSL. */
-const FIRE_RAMP = { ember: ['0.42, 0.02, 0.0', '1.0, 0.13, 0.01', '1.0, 0.42, 0.04', '1.0, 0.8, 0.28'] };
+const FIRE_RAMP = {
+  ember: ['0.42, 0.02, 0.0', '1.0, 0.13, 0.01', '1.0, 0.42, 0.04', '1.0, 0.8, 0.28', '1.0, 0.95, 0.68'],
+  grave: ['0.0, 0.16, 0.08', '0.01, 0.5, 0.2', '0.05, 0.95, 0.4', '0.5, 1.0, 0.66', '0.88, 1.0, 0.92'],
+};
 
 /**
  * Fires, drawn in pixels as the rest of the game is: each a flat flame that turns to face the camera, its tongues
- * climbing and tearing off. `fires`: { x, y, z, w, h } in world metres, standing on y.
+ * climbing and tearing off. `fires`: { x, y, z, w, h } in world metres, standing on y. `ramp` 'ember' or 'grave' (green).
  */
-export function fireField(fires, time, name = 'fires') {
+export function fireField(fires, time, name = 'fires', ramp = 'ember') {
   const base = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
-  const [edge, low, mid, hot] = FIRE_RAMP.ember;
+  const [edge, low, mid, hot, heart] = FIRE_RAMP[ramp];
   const mat = new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
     fog: false,
@@ -351,7 +387,7 @@ export function fireField(fires, time, name = 'fires') {
         if (f < 0.1) discard;
         float heat = f * (1.18 - p.y * 0.7);
         vec3 col = heat > 0.62 ? vec3(${hot}) : heat > 0.4 ? vec3(${mid}) : heat > 0.2 ? vec3(${low}) : vec3(${edge});
-        if (heat > 0.86) col = vec3(1.0, 0.95, 0.68);
+        if (heat > 0.86) col = vec3(${heart});
         gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>
       }`,
@@ -543,7 +579,7 @@ export function poolSheet(cells, kind, time, name) {
 }
 
 /**
- * Something pouring down a wall: `kind` 'lava' or 'sand'. `falls`: { x, y, z, yaw, w, h, out } in world metres - the
+ * Something pouring down a wall: `kind` 'lava', 'sand' or 'water'. `falls`: { x, y, z, yaw, w, h, out } in world metres - the
  * foot of it at (x, y, z), its face turned to `yaw`, leaning `out` metres from the wall at its foot.
  */
 export function pourSheet(falls, kind, time, name) {
@@ -596,7 +632,12 @@ export function pourSheet(falls, kind, time, name) {
         vec3 col = mix(vec3(0.12, 0.012, 0.005), vec3(0.8, 0.09, 0.006), smoothstep(0.1, 0.35, heat));
         col = mix(col, vec3(1.0, 0.33, 0.025), smoothstep(0.35, 0.6, heat));
         col = mix(col, vec3(1.0, 0.82, 0.36), smoothstep(0.6, 0.85, heat));
-        gl_FragColor = vec4(col, 1.0);` : `
+        gl_FragColor = vec4(col, 1.0);` : kind === 'water' ? `
+        // Ropes of it, white where they break up, and all of it white at the foot.
+        float s = vn(vec2(p.x * 3.4, p.y * 0.42 - uTime * 3.4)) * 0.6 + vn(vec2(p.x * 9.0, p.y * 1.0 - uTime * 5.2)) * 0.4;
+        float white = smoothstep(0.5, 0.86, s + vF.z * vF.z * 0.3 + vF.w * 0.12);
+        vec3 col = mix(vec3(0.05, 0.22, 0.28), vec3(0.72, 0.95, 1.0), white);
+        gl_FragColor = vec4(col, (1.0 - smoothstep(0.66, 1.0, vF.w)) * (0.42 + white * 0.5));` : `
         float s = vn(vec2(p.x * 5.0, p.y * 0.7 - uTime * 3.2)) * 0.6 + vn(vec2(p.x * 11.0, p.y * 1.6 - uTime * 5.0)) * 0.4;
         vec3 col = mix(vec3(0.42, 0.24, 0.08), vec3(0.95, 0.68, 0.32), s);
         gl_FragColor = vec4(col, (1.0 - smoothstep(0.55, 1.0, vF.w)) * (0.45 + s * 0.5) * mix(1.0, 0.55, vF.z));`}
@@ -607,6 +648,141 @@ export function pourSheet(falls, kind, time, name) {
   mesh.name = name;
   mesh.renderOrder = lava ? 0 : 4;
   return mesh;
+}
+
+/**
+ * Open water over a cave's bed: `cells` is a list of { x, y, z, deep } (world, one square metre each, x and z its low
+ * corner; deep 0 at the shore to 1 over the deeps). Its shallows are clear, its deeps dark, it breaks in foam along
+ * every shore, and it throws back the light `litAt(x, z)` ([r, g, b], linear) that falls on it. `P` is { shallow, deep,
+ * crest } as hex colours. `drips` opens rings on it where water falls from the roof; `foam` is how white its shores are.
+ */
+export function seaSheet(cells, P, litAt, time, name, { drips = false, foam = 1 } = {}) {
+  const wet = new Map(cells.map((c) => [`${c.x},${c.z}`, c]));
+  const memo = new Map();
+  const corner = (x, z) => {
+    const key = `${x},${z}`;
+    if (memo.has(key)) return memo.get(key);
+    let near = 5;
+    for (let dz = -5; dz < 5; dz++) for (let dx = -5; dx < 5; dx++) if (!wet.has(`${x + dx},${z + dz}`)) near = Math.min(near, Math.hypot(Math.max(0, dx > 0 ? dx : -dx - 1), Math.max(0, dz > 0 ? dz : -dz - 1)));
+    let deep = 0;
+    let n = 0;
+    for (const [dx, dz] of [[0, 0], [-1, 0], [0, -1], [-1, -1]]) {
+      const c = wet.get(`${x + dx},${z + dz}`);
+      if (c) {
+        deep += c.deep;
+        n++;
+      }
+    }
+    const out = { sea: [near / 4, deep / Math.max(1, n)], lit: [...litAt(x, z)] };
+    memo.set(key, out);
+    return out;
+  };
+  const pos = [];
+  const sea = [];
+  const glow = [];
+  const idx = [];
+  for (const c of cells) {
+    const base = pos.length / 3;
+    for (const [x, z] of [[c.x, c.z], [c.x, c.z + 1], [c.x + 1, c.z + 1], [c.x + 1, c.z]]) {
+      const at = corner(x, z);
+      pos.push(x, c.y, z);
+      sea.push(...at.sea);
+      glow.push(...at.lit);
+    }
+    idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('aSea', new THREE.Float32BufferAttribute(sea, 2));
+  geo.setAttribute('aLit', new THREE.Float32BufferAttribute(glow, 3));
+  geo.setIndex(idx);
+  geo.computeBoundingSphere();
+  const v3 = (hex) => `vec3(${lin(hex).map((c) => c.toFixed(4)).join(', ')})`;
+  const mat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    fog: true,
+    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uTime: time },
+    vertexShader: `
+      attribute vec2 aSea; attribute vec3 aLit; varying vec2 vSea; varying vec3 vLit; varying vec3 vW;
+      #include <fog_pars_vertex>
+      void main(){ vSea = aSea; vLit = aLit; vW = position; vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: `
+      varying vec2 vSea; varying vec3 vLit; varying vec3 vW; uniform float uTime;
+      #include <fog_pars_fragment>
+      ${NOISE_GLSL}
+      void main(){
+        vec2 p = floor(vW.xz * 8.0) / 8.0;
+        float swell = vn(p * 0.2 + vec2(uTime * 0.11, -uTime * 0.05));
+        float deep = clamp(vSea.y + (swell - 0.5) * 0.24, 0.0, 1.0);
+        float net = web(p * 0.62, uTime * 1.2);
+        float fine = web(p * 1.5 + 40.0, uTime * 1.5);
+        vec3 col = mix(${v3(P.shallow)}, ${v3(P.deep)}, smoothstep(0.02, 0.62, deep));
+        col += ${v3(P.crest)} * (net * (0.16 + 0.5 * swell) + fine * 0.12) * mix(1.0, 0.5, deep);
+        // The lamps, broken up in it.
+        col += vLit * (0.1 + 0.55 * net + 0.35 * fine + 0.5 * step(0.8, vn(p * 2.4 + vec2(uTime * 0.7, -uTime * 0.5))));
+        // Foam creeps up every shore and slides back, and a thinner line follows it in.
+        float wash = vSea.x + (vn(p * 1.4) - 0.5) * 0.2 - 0.05 * sin(uTime * 0.8 + vn(p * 0.2) * 12.0);
+        float torn = step(0.38, vn(p * 2.8 + uTime * 0.12));
+        float foam = smoothstep(0.17, 0.1, wash) * torn + 0.5 * smoothstep(0.05, 0.0, abs(wash - 0.36 - 0.05 * sin(uTime * 0.5))) * step(0.5, vn(p * 2.2 - uTime * 0.1));
+        col = mix(col, vec3(0.42, 0.66, 0.68) + vLit * 0.4, clamp(foam, 0.0, 1.0) * ${(0.7 * foam).toFixed(2)});
+        float glint = step(0.988, h21(floor(vW.xz * 8.0) + floor(uTime * 1.6))) * smoothstep(0.45, 0.8, swell);
+        col += vec3(0.5, 0.75, 0.8) * glint;
+        ${drips ? `
+        // Drops from the roof: a ring opens where each lands.
+        vec2 yard = floor(vW.xz / 2.6);
+        float beat = uTime * 0.42 + h21(yard) * 9.0;
+        vec2 fell = (yard + 0.3 + 0.4 * vec2(h21(yard + floor(beat)), h21(yard + floor(beat) + 7.0))) * 2.6;
+        float out1 = length(p - fell);
+        float age = fract(beat);
+        float ring = smoothstep(0.1, 0.03, abs(out1 - age * 1.1)) * (1.0 - age) * step(0.45, h21(yard + floor(beat) + 3.0));
+        col += vec3(0.4, 0.62, 0.62) * ring;
+        glint = max(glint, ring * 0.6);` : ''}
+        gl_FragColor = vec4(col, clamp(mix(0.42, 0.9, smoothstep(0.0, 0.5, deep)) + foam * ${(0.4 * foam).toFixed(2)} + glint, 0.0, 1.0));
+        #include <colorspace_fragment>
+        #include <fog_fragment>
+      }`,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.name = name;
+  mesh.renderOrder = 3;
+  return mesh;
+}
+
+/** Mist lying over a floor or a water, in two slow layers from `y`: `P` is { from, to, k } (colours as hex, k how thick). */
+export function mistSheet({ x, y, z, w, d }, P, time, name) {
+  const v3 = (hex) => `vec3(${lin(hex).map((c) => c.toFixed(4)).join(', ')})`;
+  const mat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    fog: false,
+    uniforms: { uTime: time },
+    vertexShader: 'varying vec3 vW; varying float vFar; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vec4 mv = viewMatrix * w; vFar = -mv.z; gl_Position = projectionMatrix * mv; }',
+    fragmentShader: `
+      varying vec3 vW; varying float vFar; uniform float uTime;
+      ${NOISE_GLSL}
+      void main(){
+        vec2 p = vW.xz * 0.11 + vec2(uTime * 0.035, uTime * 0.02) + vW.y;
+        p += vec2(vn(p * 0.8 + uTime * 0.02), vn(p * 0.8 + 5.0)) * 1.2;
+        float f = vn(p) * 0.55 + vn(p * 2.4 - uTime * 0.05) * 0.3 + vn(p * 5.1) * 0.15;
+        float a = smoothstep(0.42, 0.8, f) * ${P.k.toFixed(3)} * smoothstep(74.0, 34.0, vFar);
+        gl_FragColor = vec4(mix(${v3(P.from)}, ${v3(P.to)}, f), a);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const g = new THREE.Group();
+  g.name = name;
+  for (const [up, k] of [[0, 0], [0.6, 1]]) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat);
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(x + w / 2, y + up, z + d / 2 + k);
+    m.renderOrder = 4;
+    m.name = `${name}-layer`;
+    g.add(m);
+  }
+  return g;
 }
 
 /** Paints cell `i` with stone of colour `base` under a cave's own dusk and the lamps' light `shed` (from lampField). */
@@ -646,6 +822,26 @@ export function wayDist(path, x, z) {
     best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t));
   }
   return best;
+}
+
+/** Where a point lies by a line through `path`: `along` it 0..1, and how far `off` it, less than 0 on its left. */
+export function wayAt(path, x, z) {
+  const lens = [0];
+  for (let k = 1; k < path.length; k++) lens.push(lens[k - 1] + Math.hypot(path[k][0] - path[k - 1][0], path[k][1] - path[k - 1][1]));
+  let best = Infinity;
+  const out = { along: 0, off: 0, length: lens.at(-1) };
+  for (let k = 0; k < path.length - 1; k++) {
+    const [ax, az] = path[k];
+    const dx = path[k + 1][0] - ax;
+    const dz = path[k + 1][1] - az;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+    const far = Math.hypot(x - ax - dx * t, z - az - dz * t);
+    if (far >= best) continue;
+    best = far;
+    out.along = (lens[k] + (lens[k + 1] - lens[k]) * t) / out.length;
+    out.off = far * (dx * (z - az) - dz * (x - ax) < 0 ? -1 : 1);
+  }
+  return out;
 }
 
 /** Where an arch stands across the way: from wall to wall at a point `t` along the stretch from a to b. */

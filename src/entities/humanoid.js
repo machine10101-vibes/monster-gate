@@ -9,6 +9,7 @@ import { REAL, carryArmor, carryChest, quiverStrap, realArm, realLeg, realTorso 
 import { quiverLook } from './quivers.js';
 import { gearDetail, markGear, GEAR_BIT } from './gearDetail.js';
 import { greedyMesh } from './greedyMesh.js';
+import { fineMesh, gearMaterial } from './gearMesh.js';
 import { CELL, sculptHead } from './hunterHead.js';
 import { ARM_FORM, ARM_FORM_ARMORED, LEG_FORM, TORSO_DEPTH, fistIsBare, roundPart, sculptFist, sculptOpenHand } from './hunterForm.js';
 import { buildWeaponVoxels, buildShieldModel, buildBookModel, buildNecklaceModel, buildCapeModel, buildQuiverModel, buildTrophies, DUAL_KINDS, HIP_WEAPONS, addBowString, placeSheath } from './weaponModels.js';
@@ -127,6 +128,8 @@ const GEAR_HD_LIMIT = 20000;
  * double its sculpted resolution, with rounded edges and the fine detail pass.
  */
 export function meshGear(r, mat, size = r.size) {
+  // Sculpts from forgeKit.js are drawn at the fine grain to begin with and shaded by their own surface.
+  if (r.fine) return fineMesh(r, mat, size);
   // Dense, opaque lava channels can share faces and hide the solid geometry underneath.
   const mesh = r.greedy ? greedyMesh : meshFrom;
   let seed = 0;
@@ -1043,8 +1046,8 @@ function buildHeldPotion(kind, mat) {
 
 export function buildHeld(kind) {
   if (heldCache[kind]) return cloneHeld(heldCache[kind]);
-  const mat = toonMaterial({ vertexColors: true });
   const themed = buildWeaponVoxels(kind);
+  const mat = themed?.fine ? gearMaterial() : toonMaterial({ vertexColors: true });
   if (themed) {
     const g = meshGear(themed, mat);
     if (themed.bowString) addBowString(g, themed.bowString);

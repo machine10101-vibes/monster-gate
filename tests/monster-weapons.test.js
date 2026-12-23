@@ -45,15 +45,15 @@ test('monster weapons stay inside the size envelope the animations expect', () =
   const limit = { onesword: 1.6, twosword: 2.0, dual: 1.05, hammer: 1.7, spear: 2.45, staff: 2.1, wand: 1.15, crossbow: 1.2, scythe: 1.7 };
   for (const set of Object.values(MONSTERS)) {
     for (const [type, kind] of Object.entries(set)) {
-      const { M, oz } = model(kind);
+      const { M, oz, size = WEAPON_SIZE } = model(kind);
       if (type === 'shortbow' || type === 'longbow') {
-        const half = (M.sy * WEAPON_SIZE) / 2;
+        const half = (M.sy * size) / 2;
         assert.ok(half > 0.4 && half < 0.9, `${kind} bow span ${half.toFixed(2)}`);
         continue;
       }
-      const top = (M.sz - oz) * WEAPON_SIZE;
+      const top = (M.sz - oz) * size;
       assert.ok(top < limit[type], `${kind} reaches ${top.toFixed(2)}m`);
-      assert.ok(oz * WEAPON_SIZE < 0.65, `${kind} butt ${(oz * WEAPON_SIZE).toFixed(2)}m`);
+      assert.ok(oz * size < 0.65, `${kind} butt ${(oz * size).toFixed(2)}m`);
     }
   }
 });

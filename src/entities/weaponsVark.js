@@ -4,7 +4,7 @@
  * of tan mammoth fur at each collar, ruby compound eyes in gold rims, and shards of the amber crystal vein.
  */
 import { VARK as P } from '../data/varkarn.js';
-import { J, lerp, shade, mix, hash3, sweep, curve, tube, horn, crystal, furRing, bowShape, crossbowShape, pathBlade } from './monsterKit.js';
+import { J, shade, mix, hash3, curve, tube, horn, furRing } from './monsterKit.js';
 import { HILT, prof, outline, emboss, grip, wraps, lathe, shape, both, poly, gem } from './greatswordKit.js';
 import { shaft, staffGrip, band, coil, cutGem, motes } from './staffKit.js';
 
@@ -32,28 +32,10 @@ export function chitin(x, y, z, size = 8, across = 0, seed = 700) {
   return J(v === 2 ? P.plateHi : h < 0.35 ? P.plateMid : P.plate, x, y, z, seed + 5, 0.04);
 }
 
-/** Ringed ivory, as on the tusks: pale, with a darker growth ring every few voxels. */
-const ivory = (x, y, z, along, seed = 710) => J(along % 6 === 0 ? P.tuskLo : along % 6 === 3 ? P.tuskHi : P.tusk, x, y, z, seed, 0.03);
 
 /** A tusk: a ringed ivory horn through the given points. */
 function tusk(c, pts, r0, r1 = 0.5, ridges = 6, seed = 711) {
   horn(c, pts, r0, r1, V_TUSK, { ridges, seed, tipFrom: 0.84 });
-}
-
-/** A round shaft plated in gold-banded chitin. */
-function plateRod(K, c, z0, z1, r, size = 9, seed = 712) {
-  K.rod(c, z0, z1, r, (x, y, z) => chitin(x, y, z, size, 0, seed));
-}
-
-/** A grip bound in fur-side-out hide, with a gold ring at each end. */
-function furGrip(K, c, z0, z1, r) {
-  K.rod(c, z0, z1, r, (x, y, z) => {
-    const ang = Math.atan2(y + 0.5, x + 0.5);
-    const strip = Math.floor(z * 0.5 + ang * 1.3) & 1;
-    return J(strip ? P.furLo : hash3(x, y, z, 713) < 0.25 ? P.furHi : P.fur, x, y, z, 714, 0.05);
-  });
-  K.ringAt(c, z0, r, P.gold, 1);
-  K.ringAt(c, z1, r, P.gold, 2);
 }
 
 /** A gold pommel with a ruby facet set in its end. */
@@ -89,55 +71,15 @@ export function rubyEye(c, p, r, n = 1, s = 1, seed = 716) {
       }
 }
 
-/** A shard of the living vein. */
-function shard(c, p, axis, len, r, seed = 717, sides = 6) {
-  crystal(c, p, axis, len, r, V_CRYSTAL, { seed, sides, skinGlow: true });
-}
 
 /** A ruff of tan fur round the shaft at z. */
 function ruff(c, z, R, len, seed = 718, droop = 0.55) {
   furRing(c, z, R, len, V_FUR, seed, 1.15, droop);
 }
 
-/** Paint for a tusk blade: ivory with growth rings, a white ground edge, and a gold-banded chitin spine. */
-function tuskBlade(p, o = {}) {
-  const { spine = 0.34, upto = 0.72, seed = 720, size = 8 } = o;
-  const { ed, u, x, y, z, top, bot, t, side } = p;
-  if (ed < 1.2) return J(P.tuskHi, x, y, z, seed, 0.02);
-  const back = side === undefined ? u < spine : side < 0 && u > 0.12;
-  if (back && t < upto) {
-    const col = chitin(x, y, z, size, x, seed + 1);
-    return top || bot ? col : shade(col, 0.9);
-  }
-  // A thin gold line where chitin gives way to ivory.
-  const seam = side === undefined ? Math.abs(u - spine) < 0.06 : side < 0 && u <= 0.12;
-  if (seam && t < upto) return J(P.goldHi, x, y, z, seed + 2, 0.03);
-  return shade(ivory(x, y, z, z, seed + 3), top ? 1.05 : 0.92);
-}
 
 /* ------------------------------- swords ------------------------------- */
 
-/** Ironhide Tuskblade: one curved tusk ground to an edge, in a guard of gold-banded chitin. */
-function varkSword(K) {
-  const c = K.ctx();
-  furGrip(K, c, -6, 10, 2.1);
-  pommel(K, c, -7, 3);
-  // The guard: a chitin block, two short tusks for quillons, a ruby eye on each face.
-  K.rod(c, 10, 15, 3.8, (x, y, z) => (z === 10 || z === 15 ? J(P.gold, x, y, z, 721, 0.04) : J(z === 12 ? P.plateHi : P.plate, x, y, z, 722, 0.04)));
-  for (const d of [-1, 1]) tusk(c, curve((t) => [d * (3 + t * 9), 0, 12 + t * t * 9 + Math.sin(t * Math.PI) * 1.5], 14), 2.5, 0.5, 4);
-  rubyEye(c, [0, 3.2, 12.5], 2.7, 1, 1);
-  rubyEye(c, [0, -3.2, 12.5], 2.7, 1, -1, 723);
-  sweep(c, {
-    z0: 16, z1: 99,
-    right: (t) => 5.6 * (1 - t ** 2.2) + 0.4,
-    left: (t) => 4.2 * (1 - t ** 1.6) + 0.4,
-    bend: (t) => 10 * t ** 2,
-    thick: (t) => Math.round(lerp(5, 2, t)),
-    paint: (p) => tuskBlade(p, { spine: 0.3, upto: 0.66 }),
-  });
-  ruff(c, 17, 3.4, 5, 724, 0.3);
-  return c.done();
-}
 
 /** A beetle crest on both faces, framed by the colossus's swept tusks. */
 function greatswordCrest(c) {
@@ -241,78 +183,6 @@ function varkGreatsword(K) {
   return c.done();
 }
 
-/** Twin Gorers: a hooked beetle tusk in a gold-banded hilt, one for each hand. */
-function varkDual(K) {
-  const c = K.ctx();
-  furGrip(K, c, -4, 8, 1.8);
-  pommel(K, c, -5, 2.6);
-  K.rod(c, 9, 12, 3.2, (x, y, z) => (z === 10 || z === 11 ? J(P.plate, x, y, z, 740, 0.04) : J(P.gold, x, y, z, 741, 0.04)));
-  rubyEye(c, [0, 2.6, 10.5], 2, 1, 1, 742);
-  rubyEye(c, [0, -2.6, 10.5], 2, 1, -1, 743);
-  pathBlade(c, {
-    x0: 0, z0: 12, a0: 0.12, len: 54, turn: 1.15, side: -1,
-    thick: (f) => Math.round(lerp(5, 2, f)),
-    width: (f) => 5.6 * (1 - f ** 1.7) + 0.5,
-    paint: (p) => tuskBlade(p, { spine: 0.36, upto: 0.6, seed: 744, size: 6 }),
-  });
-  // A small spur of horn off the back, as on the beetles' jaws.
-  tusk(c, curve((t) => [2 + t * 6, 0, 16 + t * 7], 9), 1.8, 0.4, 2, 745);
-  return c.done();
-}
-
-/* ------------------------------- polearms ------------------------------ */
-
-/** Goring Pike: a long straight tusk between two shorter ones that curve forward, like a lowered head. */
-function varkSpear(K) {
-  const c = K.ctx();
-  plateRod(K, c, -30, 100, 2, 11, 746);
-  furGrip(K, c, -6, 30, 2.3);
-  furGrip(K, c, 52, 66, 2.3);
-  pommel(K, c, -31, 3);
-  // The socket: a chitin head ringed in gold with an eye on each face.
-  K.rod(c, 94, 105, 4, (x, y, z) => (z === 94 || z === 105 || z === 99 ? J(P.gold, x, y, z, 747, 0.04) : J(z > 99 ? P.plateHi : P.plate, x, y, z, 748, 0.04)));
-  rubyEye(c, [0, 3.6, 99.5], 2.6, 1, 1, 749);
-  rubyEye(c, [0, -3.6, 99.5], 2.6, 1, -1, 750);
-  ruff(c, 93, 3.6, 8, 751, 0.7);
-  tusk(c, curve((t) => [0, 0, 104 + t * 54], 54), 3.6, 0.5, 9, 752);
-  for (const d of [-1, 1]) tusk(c, curve((t) => [d * (3 + Math.sin(t * 1.5) * 9), 0, 101 + t * 30 + t * t * 4], 34), 2.6, 0.5, 6, 753);
-  return c.done();
-}
-
-/** Trunkreaper Scythe: one great tusk for a blade, horn spikes along its back. */
-function varkScythe(K) {
-  const c = K.ctx();
-  plateRod(K, c, -14, 92, 2.1, 11, 754);
-  furGrip(K, c, -10, 22, 2.3);
-  furGrip(K, c, 40, 54, 2.3);
-  pommel(K, c, -15, 3);
-  K.rod(c, 84, 95, 3.9, (x, y, z) => (z === 84 || z === 95 || z === 89 ? J(P.gold, x, y, z, 755, 0.04) : J(P.plate, x, y, z, 756, 0.04)));
-  rubyEye(c, [0, 3.5, 90], 2.6, 1, 1, 757);
-  rubyEye(c, [0, -3.5, 90], 2.6, 1, -1, 758);
-  ruff(c, 83, 3.6, 8, 759, 0.7);
-  const o = { x0: -2, z0: 94, a0: -1.15, len: 58, turn: -1.85, side: -1 };
-  pathBlade(c, {
-    ...o,
-    thick: (f) => Math.round(lerp(6, 2, f)),
-    width: (f) => 13 * (1 - f ** 1.3) + 0.6,
-    paint: (p) => tuskBlade(p, { spine: 0.3, upto: 0.78, seed: 760, size: 7 }),
-  });
-  // Walk the same spine to stand horn spikes along the back of the blade.
-  let { x0: x, z0: z, a0: a } = o;
-  for (let s = 0; s <= o.len * 0.7; s += 0.5) {
-    if (s > 4 && Math.abs((s % 11) - 5.5) < 0.26) {
-      const nx = Math.cos(a);
-      const nz = -Math.sin(a);
-      const len = 7 - s * 0.05;
-      const [bx, bz] = [x, z];
-      tusk(c, curve((t) => [bx + nx * t * len + Math.sin(a) * t * 2, 0, bz + nz * t * len + Math.cos(a) * t * 2], len), 2.2, 0.4, 2, 761);
-    }
-    x += Math.sin(a) * 0.5;
-    z += Math.cos(a) * 0.5;
-    a += (o.turn * 0.5) / o.len;
-  }
-  return c.done();
-}
 
 /* ---------------------------- staff and wand -------------------------- */
 
@@ -356,143 +226,14 @@ function varkStaff(K) {
   return c.done();
 }
 
-/** Tuskpoint Wand: a beetle tusk capped in gold, a splinter of the vein at its tip. */
-function varkWand(K) {
-  const c = K.ctx();
-  furGrip(K, c, -6, 19, 1.9);
-  pommel(K, c, -7, 2.6);
-  K.rod(c, 20, 25, 3, (x, y, z) => (z === 20 || z === 25 ? J(P.gold, x, y, z, 780, 0.04) : chitin(x, y, z, 6, 0, 781)));
-  rubyEye(c, [0, 2.6, 22.5], 1.9, 1, 1, 782);
-  rubyEye(c, [0, -2.6, 22.5], 1.9, 1, -1, 783);
-  tusk(c, curve((t) => [-Math.sin(t * 1.3) * 4, 0, 25 + t * 30], 31), 2.7, 1.1, 6, 784);
-  // A gold cap at the point holds the splinter.
-  tube(c, curve((t) => [-Math.sin((0.86 + t * 0.14) * 1.3) * 4, 0, 51 + t * 4], 5), 1.9, (t, d, x, y, z) => J(P.gold, x, y, z, 785, 0.04));
-  shard(c, [-4, 0, 61], [-0.12, 0, 1], 8, 3, 786);
-  for (const [x, y, z] of [[-8, 2, 62], [-1, -3, 65], [-5, 3, 68]]) K.ball(c, x, y, z, 0.9, P.crystalHi, true);
-  return c.done();
-}
 
 /* ----------------------------- bows ---------------------------------- */
 
-/** Tusk limbs on a gold-banded chitin riser, with a ruby eye either side of the grip. */
-function tuskBow(K, o) {
-  const { L, D, recurve, grip, riser, r0, seed } = o;
-  const limbZ = (a) => -Math.round(D * a ** 1.55) + (a > 0.78 ? Math.round(((a - 0.78) / 0.22) ** 1.3 * recurve) : 0);
-  return bowShape(K, {
-    L, grip,
-    limb: (a, g) => ({ z: limbZ(a), hw: g ? 3 : a < riser ? r0 + 0.6 : Math.max(1.2, r0 * (1 - (a - riser) / (1 - riser)) + 0.9), dz: g ? 4 : a < riser ? 4 : a < 0.7 ? 3 : 2 }),
-    paint: ({ a, x, y, z, grip: g }) => {
-      const ay = Math.floor(Math.abs(y + 0.5));
-      if (g) return J(((ay + x) & 1) ? P.furLo : hash3(x, y, z, seed) < 0.3 ? P.furHi : P.fur, x, y, z, seed + 1, 0.05);
-      if (a < riser) return chitin(x, z, ay, 5, 0, seed + 2);
-      if (a < riser + 0.03) return J(P.goldHi, x, y, z, seed + 3, 0.03);
-      if (a > 0.9) return J(P.tuskHi, x, y, z, seed + 4, 0.02);
-      if (Math.abs(a - 0.62) < 0.018) return J(P.gold, x, y, z, seed + 6, 0.04);
-      return ivory(x, y, z, ay, seed + 5);
-    },
-    decor: (c) => {
-      const ey = grip + (L * riser - grip) * 0.55;
-      for (const dir of [-1, 1]) {
-        const z = limbZ(ey / L);
-        rubyEye(c, [3.4, dir * ey, z], 2.4, 0, 1, seed + 8);
-        rubyEye(c, [-3.4, dir * ey, z], 2.4, 0, -1, seed + 9);
-      }
-      // A splinter of the vein glows through the arrow rest.
-      for (const y of [-1, 0]) for (let z = 1; z <= 3; z++) c.set(-1, y, z, z === 2 ? P.crystalHi : P.crystal, true);
-      if (o.decor) o.decor(c, limbZ);
-    },
-    string: { color: P.furHi, glow: false },
-  });
-}
-
-/** Beetlewing Shortbow: two beetle tusks on a wing-case riser. */
-function varkShortbow(K) {
-  return tuskBow(K, {
-    L: 32, D: 14, recurve: 7, grip: 5, riser: 0.36, r0: 2.2, seed: 790,
-    decor: (c, limbZ) => {
-      // Wing cases folded back off the riser: a pair of shell plates each side.
-      for (const dir of [-1, 1]) for (let k = 6; k <= 13; k++) {
-        const zc = limbZ(k / 32) + 2;
-        const reach = Math.round(Math.sin(((k - 6) / 7) * Math.PI) * 4) + 1;
-        for (let q = 1; q <= reach; q++) for (const x of [-1, 0]) c.set(x, dir * k, zc + q, q === reach ? J(P.gold, x, k, q, 791, 0.04) : J(q === 1 ? P.plateLo : P.plateMid, x, k, q, 792, 0.04));
-      }
-    },
-  });
-}
-
-/** Mammoth Tuskbow: a longbow whose limbs are a pair of Varkarn's tusks. */
-function varkBow(K) {
-  return tuskBow(K, {
-    L: 46, D: 22, recurve: 9, grip: 6, riser: 0.3, r0: 2.6, seed: 795,
-    decor: (c, limbZ) => {
-      // Horn spikes off the back of the riser, and a ruff of fur where each tusk is socketed.
-      for (const dir of [-1, 1]) {
-        for (const k of [8, 12]) tusk(c, curve((t) => [0, dir * (k + t * 2), limbZ(k / 46) + 2 + t * 5], 6), 1.5, 0.4, 2, 796);
-        const yy = dir * 46 * 0.31;
-        const zz = limbZ(0.31);
-        for (let s = 0; s < 14; s++) {
-          const ang = (s / 14) * Math.PI * 2;
-          const l = 3 + Math.round(hash3(s, dir, 1, 797) * 3);
-          for (let k = 0; k < l; k++) c.set(Math.cos(ang) * (3 + k * 0.5), yy - dir * k * 0.8, zz + Math.sin(ang) * (2.5 + k * 0.5), J(V_FUR[Math.min(3, k)], s, k, dir, 798, 0.04));
-        }
-      }
-    },
-  });
-}
-
-/** Carapace Arbalest: a stock plated in gold-banded chitin with tusk prods. */
-function varkCrossbow(K) {
-  return crossbowShape(K, {
-    span: 25,
-    stock: (x, y, z, pistol) => {
-      if (pistol) return J(((z + y) & 1) ? P.furLo : P.fur, x, y, z, 800, 0.05);
-      if (y === 2 && z < 14) return J(hash3(x, y, z, 801) < 0.4 ? P.furHi : P.fur, x, y, z, 802, 0.05);
-      return chitin(x, y, z, 9, 0, 803);
-    },
-    prod: (a) => ({ z: 60 - 9 * a ** 1.6 + (a > 0.84 ? ((a - 0.84) / 0.16) * 5 : 0), th: a < 0.2 ? 6 : a < 0.6 ? 5 : a < 0.85 ? 4 : 3 }),
-    prodPaint: ({ a, x, y, z }) => {
-      const ax = Math.floor(Math.abs(x + 0.5));
-      if (a > 0.9) return J(P.tuskHi, x, y, z, 804, 0.02);
-      if (a < 0.2) return chitin(z, y, ax, 4, 0, 805);
-      if (a < 0.24) return J(P.goldHi, x, y, z, 806, 0.03);
-      return ivory(x, y, z, ax, 807);
-    },
-    stringCol: P.furHi,
-    rail: (c) => {
-      for (let z = 22; z <= 66; z++) for (const x of [-1, 0]) c.set(x, 3, z, J(z % 9 === 0 ? P.goldHi : P.gold, x, z, 0, 808, 0.04));
-    },
-    decor: (c) => {
-      // The prod block: a chitin head with a gold brow, an eye each side and two small tusks thrust forward.
-      for (let x = -5; x <= 4; x++) for (let y = -3; y <= 3; y++) for (let z = 55; z <= 65; z++) {
-        if (y < -1 && Math.abs(x + 0.5) > 2.6) continue;
-        c.set(x, y, z, z === 55 || z === 65 || y === 3 ? J(P.gold, x, y, z, 809, 0.04) : J(Math.abs(x + 0.5) > 3.5 ? P.plateHi : P.plate, x, y, z, 810, 0.04));
-      }
-      rubyEye(c, [0, 4.4, 60], 2.6, 1, 1, 811);
-      for (const d of [-1, 1]) tusk(c, curve((t) => [d * (3.5 + Math.sin(t * 1.6) * 3), -2 + t * 1.5, 64 + t * 13], 14), 1.9, 0.4, 3, 812);
-      // A second eye over the trigger, and a gold butt cap.
-      rubyEye(c, [0, 3.4, 16], 2.2, 1, 1, 813);
-      K.rod(c, -13, -11, 3.6, (x, y, z) => J(P.gold, x, y, z, 814, 0.04));
-      // A fur cheek pad hanging off the comb of the stock.
-      for (let z = -8; z <= 10; z++) for (const x of [-3, 2]) {
-        const l = 2 + Math.round(hash3(x, z, 0, 815) * 3);
-        for (let k = 0; k < l; k++) c.set(x, 1 - k, z, J(V_FUR[Math.min(3, k + 1)], x, k, z, 816, 0.04));
-      }
-    },
-  });
-}
 
 export function varkWeapons(K) {
   return {
-    varksword: () => varkSword(K),
     varkgreatsword: () => varkGreatsword(K),
-    varkdual: () => varkDual(K),
-    varkspear: () => varkSpear(K),
-    varkscythe: () => varkScythe(K),
     varkstaff: () => varkStaff(K),
-    varkwand: () => varkWand(K),
-    varkshortbow: () => varkShortbow(K),
-    varkbow: () => varkBow(K),
-    varkcrossbow: () => varkCrossbow(K),
   };
 }
 

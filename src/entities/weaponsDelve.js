@@ -14,8 +14,8 @@ import { J, lerp, clamp01, shade, mix, hash3, vnoise, ridge, curve, tube, bowSha
 import { SHAFT } from './staffKit.js';
 
 const P = {
-  iron: 0x24232a, ironLo: 0x101014, ironMid: 0x2e2d35, ironHi: 0x3a3942, ironEdge: 0x55545f, scar: 0x74737f,
-  gold: 0xc9962e, goldLo: 0x8a6420, goldHi: 0xf4d26a,
+  iron: 0x262d40, ironLo: 0x111322, ironMid: 0x303a52, ironHi: 0x404d65, ironEdge: 0x687e97, scar: 0xa4b4c7,
+  gold: 0xe3a044, goldLo: 0x914821, goldHi: 0xffdb8c,
   ember: 0xf25c0a, emberHi: 0xffb648, emberDeep: 0xb82c06, emberDim: 0x6a2008, coal: 0x3a1408,
   glass: 0x15131b, glassLo: 0x09080c, glassHi: 0x3a3548, edgeGlass: 0x4c4760, glint: 0x7d789a,
   soot: 0x2a2420, sootLo: 0x171310, sootHi: 0x4a4038,
@@ -60,6 +60,41 @@ function heat(d, x, y, z, seed = 5030) {
   if (q < 4.5) return { c: J(P.emberDeep, x, y, z, seed + 2, 0.04), g: true };
   if (q < 6.6) return J(mix(P.emberDim, P.iron, (q - 4.5) / 2.1), x, y, z, seed + 3, 0.04);
   return null;
+}
+
+// A raised smith's mark, cut into both cheeks. Follow the existing surface
+// so the bezel sits flush on a blade bevel as well as a hammer block.
+function forgeSeal(c, cx, cz, width, height, royal = false) {
+  for (let x = cx - width; x < cx + width; x++) {
+    for (let z = cz - height; z < cz + height; z++) {
+      const d = Math.abs(x + 0.5 - cx) / width + Math.abs(z + 0.5 - cz) / height;
+      if (d > 1) continue;
+      for (const dir of [-1, 1]) {
+        const y = faceY(c, x, z, dir, 17);
+        if (y == null) continue;
+        const bevel = z < cz ? P.goldLo : royal ? P.goldHi : P.gold;
+        c.set(x, y, z, P.ironLo);
+        const ember = d < 0.48;
+        const facet = d < 0.21 ? P.emberHi : x < cx ? P.ember : P.emberDeep;
+        c.set(x, y + dir, z, ember ? facet : d < 0.7 ? P.ironLo : bevel, ember);
+        if (ember) c.set(x, y + 2 * dir, z, facet, true);
+      }
+    }
+  }
+}
+
+// Tapered iron vanes with a hot inner seam. The king's are gilt on the
+// outer edge. Each point grows from the socket, clear of the grip.
+function forgeVane(c, start, bend, end, radius, royal = false) {
+  const length = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
+  const path = curve(t => start.map((v, i) => lerp(lerp(v, bend[i], t), lerp(bend[i], end[i], t), t)),
+    length(start, bend) + length(bend, end));
+  tube(c, path, t => lerp(radius, 0.82, t ** 1.35), (t, d, x, y, z) => {
+    if (t > 0.8) return royal ? P.goldHi : P.scar;
+    if (t < 0.16 || (t > 0.36 && t < 0.45)) return royal ? P.gold : { c: P.ember, g: true };
+    if (d > 0.8) return royal ? gold(x, y, z, 5077) : P.ironEdge;
+    return P.ironMid;
+  });
 }
 
 /** A length of black iron bar round the z axis, lit down one side. */
@@ -323,6 +358,11 @@ function gorrimAxe(K) {
   hotRing(K, c, ZC - 14, 4.6, 5418, 2);
   slagLump(c, [0, 0, ZC + 7], 9.6, 5420, { squash: [0.95, 0.78, 1.35], shards: 10, hot: 1.5 });
   hotRing(K, c, ZC - 5, 4.9, 5421, 2);
+  // Twin vents echo the Slagmaster's mask. Long ribs brace the axe beards.
+  for (const side of [-1, 1]) {
+    forgeSeal(c, side * 18, ZC, 8, 12);
+    forgeVane(c, [side, 0, ZC - 24], [side * 12, 0, ZC - 11], [side * 30, 0, ZC - 25], 3.6);
+  }
   return { ...c.done(), size: K.WEAPON_SIZE * 0.72 };
 }
 
@@ -393,6 +433,14 @@ function gorrimHammer(K) {
   for (const y of [HY, -HY - 1]) for (const [x, z] of [[-3, ZH - 6], [2, ZH - 6], [-3, ZH + 5], [2, ZH + 5]]) c.set(x, y, z, P.goldHi);
   ringOf(K, c, ZH + HZ, 3.1, (x, y, z) => J(P.ironEdge, x, y, z, 5531, 0.04));
   hotRing(K, c, ZH - HZ - 2, 3.4, 5532, 2);
+  forgeSeal(c, 0, ZH, 6, 9);
+  // Three incandescent seams across the peen, perpendicular to the edge.
+  for (const x of [-17, -14, -11]) for (let z = ZH - 4; z < ZH + 4; z++) {
+    for (const dir of [-1, 1]) {
+      const y = faceY(c, x, z, dir);
+      if (y != null) c.set(x, y, z, z < ZH ? P.emberDeep : P.ember, true);
+    }
+  }
   return c.done();
 }
 
@@ -497,6 +545,21 @@ function gorrimCrossbow(K) {
             c.set(x, y, z, rivet ? P.goldHi : z === -11 ? J(P.ironEdge, x, y, z, 5634, 0.04) : blackIron(x, y, z, 5635, 1));
           }
       hotRing(K, c, -10, 3.4, 5636, 1);
+      // Paired brass winches at the prod ends, and raised guide rails
+      // flanking the bolt. The nut and the string path stay clear.
+      for (const side of [-1, 1]) {
+        const hub = 22 * side;
+        const z0 = Math.round(prodZ(22 / SPAN));
+        for (let x = hub - 4; x < hub + 4; x++) for (let z = z0 - 4; z < z0 + 4; z++) {
+          const r = Math.hypot(x + 0.5 - hub, z + 0.5 - z0);
+          if (r > 4) continue;
+          for (let y = -4; y <= 3; y++) {
+            const cap = y === -4 || y === 3;
+            c.set(x, y, z, cap && r < 1.6 ? P.emberHi : r > 2.9 ? P.gold : cap ? P.ironLo : P.ironHi, cap && r < 1.6);
+          }
+        }
+        tube(c, curve(t => [side * 2.8, 2.9, 31 + t * 22], 22), 1.05, t => t < 0.1 || t > 0.88 ? P.goldHi : P.goldLo);
+      }
     },
   });
 }
@@ -526,6 +589,9 @@ function gorrimWand(K) {
   for (const z of [-6, 13]) ringOf(K, c, z, 2.4, (x, y, zz) => J(P.ironEdge, x, y, zz, 5703, 0.04));
   hotRing(K, c, 15, 2.5, 5704, 2);
   hotRing(K, c, 34, 2.5, 5705, 2);
+  // Open slag tongs around the glass, leaving the original claws visible.
+  for (const side of [-1, 1])
+    forgeVane(c, [0, 0, 39], [side * 17, 0, 46], [side * 8, 0, 60], 3.1);
   slagButt(K, c, -7, 3, 5706);
   // The socket the claws spring from.
   K.rod(c, 39, 42, 3.3, (x, y, z) => (z === 39 || z === 42 ? J(P.ironEdge, x, y, z, 5707, 0.04) : blackIron(x, y, z, 5708, 1)));
@@ -603,6 +669,9 @@ function gorrimDagger(K) {
   }
   for (const y of [3, -4]) for (const x of [-3, 2]) c.set(x, y, 12, P.goldHi);
   hotRing(K, c, 9, 3.6, 5822, 1);
+  for (const side of [-1, 1])
+    forgeVane(c, [side * 4, 0, 12], [side * 13, 0, 11], [side * 14, 0, 19], 2.8);
+  forgeSeal(c, 0, 13, 5, 5);
   return c.done();
 }
 
@@ -676,6 +745,11 @@ function blackrockAxe(K) {
     return Math.abs(z + 0.5 - ZC - t * t * 2) < 0.8 ? J(P.ironEdge, x, y, z, 5925, 0.04) : blackIron(x, y, z, 5926, y >= 0 ? 1.1 : 0.9);
   }, false, 0.6);
   heartcoal(c, [0, 0, ZC], 7.2, 5930, [[0, 0, 1], [1, 0, 0]], [1, 0.9, 1]);
+  // The diamond of the royal plate straddles the rune on the crescent.
+  for (const side of [-1, 1]) {
+    forgeSeal(c, 22, ZC + side * 17, 6, 8, true);
+    forgeVane(c, [-4, 0, ZC], [-18, 0, ZC + side * 6], [-19, 0, ZC + side * 16], 3.8, true);
+  }
   // A gold point over the eye.
   for (let z = ZC + 13; z <= ZC + 25; z++) {
     const t = (z - ZC - 13) / 12;
@@ -815,6 +889,18 @@ function blackrockMaul(K) {
   // Inside the crown the top of the block is a low boss of iron with a gold stud.
   K.ball(c, 0, 0, Z0 + 11, 5, (x, y, z) => blackIron(x, y, z, 6065, 1.2), false, 0.6);
   K.ball(c, 0, 0, Z0 + 14, 2.2, (x, y, z) => gold(x, y, z, 6066, 1.1));
+  // Forge-hot bands divide each striking die from the crowned core.
+  for (const side of [-1, 1]) {
+    for (const offset of [18, 19]) {
+      const x = side > 0 ? offset : -offset - 1;
+      for (let z = Z0 - HZ; z < Z0 + HZ; z++) for (const dir of [-1, 1]) {
+        const y = faceY(c, x, z, dir);
+        if (y != null) c.set(x, y, z, offset === 18 ? P.emberDeep : P.ember, true);
+      }
+    }
+    forgeVane(c, [0, 0, Z0 - 19], [side * 10, 0, Z0 - 20], [side * 16, 0, Z0 - 12], 3.4, true);
+  }
+  forgeSeal(c, 0, Z0, 10, 11, true);
   return { ...c.done(), size: K.WEAPON_SIZE * 0.85 };
 }
 
@@ -891,6 +977,11 @@ function blackrockBow(K) {
         }
       }
       // The heartcoal, set through the grip so it shows from both sides and in front of the fist.
+      // Curved outer limbs form two open arches ahead of the string.
+      for (const side of [-1, 1]) {
+        forgeVane(c, [0, side * 11, 1], [0, side * 24, 14], [0, side * 39, faceZ(side * 39, true)], 3, true);
+        heartcoal(c, [0, side * 22, 5], 3.8, 6135, [[0, 1, 0]]);
+      }
       heartcoal(c, [0, 0, 6.5], 5.2, 6140, [[0, 1, 0]], [1, 1, 1]);
       // Gold claws from the riser above and below hold it there.
       for (const dir of [1, -1]) for (const sx of [-1, 1]) {
@@ -939,6 +1030,11 @@ function blackrockStaff(K) {
     });
   }
   const ZCOAL = S.head + 14;
+  // High gold horns frame the caged coal like the King's winged helm.
+  for (const side of [-1, 1]) {
+    forgeVane(c, [0, 0, S.head - 4], [side * 22, 0, ZCOAL - 7], [side * 14, 0, ZCOAL + 13], 4.1, true);
+    heartcoal(c, [side * 14, 0, ZCOAL], 3.5, 6217, [[0, 0, 1]]);
+  }
   heartcoal(c, [0, 0, ZCOAL], 6.6, 6220, [[0, 0, 1]]);
   // Six points rise from the band, bow out round the coal and close a little over it; gold down each outer edge.
   for (let i = 0; i < 6; i++) {
@@ -1004,6 +1100,11 @@ function blackrockHammer(K) {
       }
   }
   heartcoal(c, [0, 0, ZM], 7.6, 6320, [[0, 0, 1]]);
+  // An inset heartcoal on each broad flange faces out between the ribs.
+  for (let i = 0; i < 6; i++) {
+    const a = i * Math.PI / 3;
+    heartcoal(c, [10 * Math.cos(a), 10 * Math.sin(a), ZM + 2], 3.1, 6326 + i, [[0, 0, 1]], [1, 1, 1.55]);
+  }
   // The crown on top: a gold circlet and six points, one over each gap.
   K.rod(c, Z1 + 1, Z1 + 3, 5.2, (x, y, z) => (Math.hypot(x + 0.5, y + 0.5) < 3.4 ? blackIron(x, y, z, 6321, 1) : z === Z1 + 2 ? J(P.goldLo, x, y, z, 6322, 0.04) : gold(x, y, z, 6323, 1.08)));
   for (let i = 0; i < 6; i++) {

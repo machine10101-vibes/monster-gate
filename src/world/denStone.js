@@ -1,5 +1,6 @@
 import { RNG, VoxelModel, clamp, hash3, mix, shade } from '../engine/voxel.js';
 import { vnoise } from '../data/denPlans.js';
+import { greedyGeometry } from '../entities/greedyMesh.js';
 import { J, blob, bundle } from './models.js';
 
 /**
@@ -241,4 +242,42 @@ export function ribCage(seed, P) {
     for (let y = 0; y < h; y++) for (let d = 0; d < (y < h * 0.6 ? 2 : 1); d++) M.set(x + d, y + 1, z, mix(P.sprout[0], P.sprout[1], y / h), true);
   }
   return bundle([[M, 0.14, L / 2, 1.5, zc]]);
+}
+
+/** A form carved with src/entities/giantForm.js as a prop's parts, `size` metres to its unit. Paint it in flat tones: it is meshed greedily. */
+export function cast(form, size) {
+  const g = greedyGeometry(form.M, size / form.res, form.ox, form.oy, form.oz, 1, true);
+  return ['solid', 'glow'].filter((kind) => g[kind]).map((kind) => ({ geo: g[kind], kind }));
+}
+
+/** A voxel model painted in flat tones as a prop's parts, meshed greedily; (ox, oy, oz) in voxels is where it stands. */
+export const castVoxels = (M, size, ox, oy, oz) => cast({ M, res: 1, ox, oy, oz }, size);
+
+/**
+ * The same for a model whose every voxel is tinted a hair apart: neighbours of nearly one tone (within `near` in every
+ * channel) are given one, `clump` voxels at a time, so its faces can be joined. It looks the same and draws far fewer triangles.
+ */
+export function castCalm(M, size, ox, oy, oz, { near = 30, clump = 3 } = {}) {
+  const { sx, sy, sz, data } = M;
+  const rgb = (v) => [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+  const alike = (a, b, by) => Math.abs(a[0] - b[0]) < by && Math.abs(a[1] - b[1]) < by && Math.abs(a[2] - b[2]) < by;
+  const tones = [];
+  const held = new Map();
+  for (let z = 0; z < sz; z++) for (let y = 0; y < sy; y++) for (let x = 0; x < sx; x++) {
+    const i = x + sx * (y + sy * z);
+    const v = data[i];
+    if (!v) continue;
+    const k = Math.floor(x / clump) + 64 * (Math.floor(y / clump) + 64 * Math.floor(z / clump));
+    if (!held.has(k)) held.set(k, []);
+    const here = held.get(k);
+    const c = rgb(v);
+    let tone = here.find((t) => alike(t, c, near));
+    if (!tone) {
+      tone = tones.find((t) => alike(t, c, near * 0.4));
+      if (!tone) tones.push(tone = c);
+      here.push(tone);
+    }
+    data[i] = (v & ~0xffffff) | (tone[0] << 16) | (tone[1] << 8) | tone[2];
+  }
+  return castVoxels(M, size, ox, oy, oz);
 }

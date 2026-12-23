@@ -96,17 +96,17 @@ test('every dagger is one-handed, quick, and lighter than its line\'s sword', ()
 });
 
 test('every dagger has a model of its own, about half a sword long', () => {
-  const swordTop = (model('ironsword').M.sz - model('ironsword').oz) * WEAPON_SIZE;
+  const metres = (m, voxels) => voxels * (m.size ?? WEAPON_SIZE);
+  const swordTop = metres(model('ironsword'), model('ironsword').M.sz - model('ironsword').oz);
   for (const dagger of DAGGERS) {
     const m = model(dagger.held);
     assert.ok(m && m.M, `${dagger.id} has a model (${dagger.held})`);
     let filled = 0;
     for (let i = 0; i < m.M.data.length; i++) if (m.M.data[i]) filled++;
     assert.ok(filled > 400, `${dagger.id} is sculpted (${filled} voxels)`);
-    // Each at its own voxel: Malgrath's Fang is carved at half the usual one.
-    const top = (m.M.sz - m.oz) * m.size;
+    const top = metres(m, m.M.sz - m.oz);
     assert.ok(top > swordTop * 0.38 && top < swordTop * 0.66, `${dagger.id} reaches ${top.toFixed(2)}m, a sword ${swordTop.toFixed(2)}m`);
-    assert.ok(m.oz * m.size < 0.3, `${dagger.id} butt ${(m.oz * m.size).toFixed(2)}m`);
+    assert.ok(metres(m, m.oz) < 0.3, `${dagger.id} butt ${metres(m, m.oz).toFixed(2)}m`);
     assert.equal(dagger.item.icon, dagger.held, `${dagger.id} takes its icon from its model`);
   }
 });

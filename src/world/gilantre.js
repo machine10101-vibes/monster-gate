@@ -1227,9 +1227,9 @@ function dressWild(world, land) {
     const roll = hash2(n, 4, spec.seed);
     const wooded = (data.forest[i] || 0) > 0.28;
     if (!wooded) {
-      if (data.top[i] === TILE.FARMLAND && roll > 0.4) {
-        world.putAt(m.wheat[n % m.wheat.length], x, z, roll * 4, 1, { cover: true });
-      } else if (data.top[i] === TILE.FLOWER_GRASS || roll > 0.55) {
+      // The fields plant their own wheat, in rows (groundLook.js).
+      if (data.top[i] === TILE.FARMLAND) continue;
+      if (data.top[i] === TILE.FLOWER_GRASS || roll > 0.55) {
         const parts = roll > 0.8 ? m.flowers[n % m.flowers.length] : m.tuftsGold[n % m.tuftsGold.length];
         world.putAt(parts, x, z, roll * 6, 1, { cover: true });
       } else if (roll < 0.12) {

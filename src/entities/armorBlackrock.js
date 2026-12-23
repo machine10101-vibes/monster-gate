@@ -16,12 +16,14 @@ import { hash3, jitter, shade } from '../engine/voxel.js';
  *   legs   thigh plates framed in gold with a burning rune, hip plates and a gold knee cop
  *   boots  shin plates over square-toed sabatons with gold toe caps and embers along the sole
  */
-const IRON = [0x1e1d23, 0x24232a, 0x282730, 0x2d2c35];
+const IRON = [0x191b29, 0x24293a, 0x2d3449, 0x343e56];
 const DEEP = 0x101014;
-const EDGE = 0x3a3942;
-const GOLD = [0xc9962e, 0xd9aa3e, 0xbb8a28];
+const EDGE = 0x626f87;
+const GARNET = 0x87292c;
+const OXBLOOD = 0x461923;
+const GOLD = [0xda9d42, 0xeeb85e, 0xb06c31];
 const GOLD_HI = 0xf4d26a;
-const GOLD_LO = 0x8a6418;
+const GOLD_LO = 0x844623;
 const EMBER = 0xff7a1e;
 const EMBER_HI = 0xffd27a;
 const EMBER_DEEP = 0xc8401a;
@@ -174,7 +176,37 @@ function paintHelm(H, rowY) {
     for (const x of [2, 17]) set(x, 10, k, k === 9 ? EMBER_DEEP : EMBER, true);
   }
   for (let x = 8; x <= 11; x++) set(x, 8, 17, iron(x, 8, 17, 35));
+  // Twin stepped wings sweep up and back like the temples of the King's crown.
+  for (const side of [-1, 1]) {
+    const col = (a) => (side < 0 ? 9 - a : 10 + a);
+    for (let r = 8; r <= 19; r++) {
+      const t = r - 8;
+      const a = 6 + Math.floor(t / 3);
+      const nose = 15 - Math.floor(t * 0.55);
+      const span = 6 - Math.floor(t / 2);
+      for (let z = nose - span; z <= nose; z++) {
+        const tip = r >= 18;
+        set(col(a), r, z, tip || z === nose ? GOLD_HI : z === nose - span ? GOLD_LO : iron(a, r, z, 36, 1.3));
+        if (a < 9) set(col(a + 1), r, z, z === nose || z === nose - span ? GOLD_LO : gold(a, r, z, 37));
+      }
+    }
+    // Swept cheeks frame the dark vents underneath the eye slit.
+    for (let a = 2; a <= 5; a++) {
+      const r = a - 1;
+      set(col(a), r, 17, GOLD_LO);
+      set(col(a), r + 1, 17, edge(a, r, 17, 38));
+      if (a <= 3) set(col(a), r - 1, 17, DEEP);
+      set(col(a), 6 + Math.floor(a / 2), 17, gold(a, 6, 17, 39));
+    }
+    for (let r = 1; r < 6; r++) for (let z = 6; z <= 12; z++)
+      set(col(7), r, z, r === 1 ? GOLD_LO : r === 5 ? GOLD_HI : z % 2 ? DEEP : EDGE);
+  }
   heartcoal(set, 9, 9, 18);
+  for (const x of [9, 10]) {
+    set(x, 12, 18, GOLD_HI);
+    set(x, 13, 18, EMBER, true);
+    set(x, 14, 18, GOLD_LO);
+  }
 }
 
 function paintChest(T, ty) {
@@ -238,8 +270,30 @@ function paintChest(T, ty) {
       const frame = x === 11 || x === 14 || y === 0 || y === 5;
       front(x, y, 2, frame ? gold(x, y, 15, 79) : y === 2 || y === 3 ? goldLo(x, y, 15, 80) : deep(x, y, 15, 81));
     }
-  // The great heartcoal at the breast, banded in gold.
-  heartcoal(set, 11, 12, 15, 4);
+  // Faceted furnace door. Raised brass struts surround the coal, leaving a dark
+  // channel between it and the rim. The same stepped V repeats down the spine.
+  for (let x = 5; x <= 20; x++) {
+    const d = Math.floor(Math.abs(x - 12.5));
+    const rise = Math.floor(d * 0.65);
+    for (const y of [5, 8]) {
+      front(x, y + rise, 2, y === 8 ? gold(x, y, 15, 88) : EDGE);
+      front(x, y + rise + 1, 1, DEEP);
+      back(x, y + rise, 2, y === 8 ? GOLD_LO : EDGE);
+    }
+    const collar = 15 + Math.floor(d / 2);
+    front(x, collar, 2, GOLD_HI);
+    front(x, collar + 1, 2, d > 4 ? OXBLOOD : GARNET);
+    back(x, collar, 2, d > 4 ? GARNET : GOLD_LO);
+    for (let y = 9; y <= 18; y++) {
+      const r = d + Math.abs(y - 13.5);
+      if (r > 4.5) continue;
+      if (r === 4.5) front(x, y, 3, y > 13 ? GOLD_HI : GOLD_LO);
+      else if (r === 3.5) front(x, y, 3, DEEP);
+      else front(x, y, 4, r < 1 ? EMBER_HI : x > 12 && y < 14 ? EMBER_DEEP : EMBER, true);
+    }
+    if (d < 2) for (let y = -3; y < 1; y++) front(x, y, 2, y === -3 ? GOLD_LO : d ? GARNET : OXBLOOD);
+  }
+  heartcoal(set, 12, 2, 16);
   // Runes burn down the plates either side of it: one on the breast, clear of the pauldrons, one on the belly.
   [[14, 14], [8, 13]].forEach(([top, z], k) => {
     rune(set, NARROW_RUNES[k], 6, top, z);
@@ -263,7 +317,7 @@ function paintArm(A, set) {
   // The elbow, under a cop with a gold boss.
   box(set, 3, 12, 3, 9, 13, 10, (x, y, z) => iron(x, y, z, 99, 0.85));
   box(set, 10, 12, 4, 10, 14, 9, (x, y, z) => edge(x, y, z, 100));
-  for (const z of [6, 7]) set(11, 13, z, gold(11, 13, z, 101));
+  box(set, 9, 12, 5, 10, 14, 8, (x, y, z) => (y === 13 ? gold(x, y, z, 101) : EDGE));
   // Plate round the upper arm in two lames, run in under the pauldron to meet the chest.
   box(set, 2, 14, 3, 10, 19, 10, (x, y, z) => (x === 2 && y < 18 ? null : y === 16 ? edge(x, y, z, 102) : iron(x, y, z, 103, y === 17 ? 0.8 : 1)));
 
@@ -276,6 +330,30 @@ function paintArm(A, set) {
   });
   box(set, 2, 26, 2, 12, 26, 11, (x, y, z) => (x === 2 || x === 12 || z === 2 || z === 11 ? edge(x, y, z, 109) : iron(x, y, z, 110, 1.1)));
   box(set, 4, 27, 4, 10, 27, 9, (x, y, z) => iron(x, y, z, 111, 1.15));
+  // A stepped forge crest on the outside of each shoulder. Split the cap
+  // with channels of enamel, and carry the same motif around the back.
+  for (let x = 5; x <= 13; x++) {
+    const top = 26 + Math.floor((x - 4) / 3);
+    for (let y = 25; y <= top; y++) for (let z = 3; z <= 10; z++) {
+      const rib = z === 3 || z === 10;
+      set(x, y, z, rib ? (y === top ? GOLD_HI : GOLD_LO) : y === top ? EDGE : DEEP);
+    }
+    for (const z of [0, 13]) {
+      const y = 20 + Math.floor(Math.abs(x - 8) / 2);
+      set(x, y, z, gold(x, y, z, 112));
+      set(x, y + 1, z, x < 9 ? OXBLOOD : GARNET);
+    }
+  }
+  for (let y = 20; y <= 26; y++) for (let z = 3; z <= 10; z++) {
+    const d = Math.abs(y - 23) + Math.abs(z - 6.5);
+    if (d <= 3.5) set(13, y, z, d > 2.5 ? GOLD_HI : d > 1.5 ? DEEP : EMBER, d < 2);
+  }
+  for (let x = 4; x <= 8; x++) {
+    const y = 7 + Math.floor(Math.abs(x - 6) / 2);
+    set(x, y, 11, GOLD_LO);
+    set(x, y + 1, 11, EDGE);
+    set(x, y + 2, 11, DEEP);
+  }
   // A heartcoal is set in the face of it, in its gold band.
   heartcoal(set, 7, 22, 13);
   void A;
@@ -293,6 +371,15 @@ function paintLeg(set, flags) {
       return x === 3 || x === 9 ? goldLo(x, y, z, 125) : iron(x, y, z, 126, 1.08);
     });
     rune(set, RUNES[1], 5, 20, 11);
+    // Overlapping poleyn and an enamelled guard outside the thigh.
+    for (let x = 2; x <= 10; x++) {
+      const d = Math.abs(x - 6);
+      const y = 14 + Math.floor(d * 0.7);
+      set(x, y, 12, d === 4 ? GOLD_LO : GOLD_HI);
+      set(x, y - 1, 12, EDGE);
+    }
+    for (let y = 15; y <= 22; y++) for (let z = 4; z <= 8; z++)
+      set(12, y, z, y === 15 || y === 22 ? GOLD_LO : z === 6 ? GARNET : OXBLOOD);
     // A plate behind the thigh, and a hip plate hanging on the outside.
     box(set, 4, 15, 1, 8, 21, 1, (x, y, z) => (y === 15 ? goldLo(x, y, z, 136) : y === 21 ? edge(x, y, z, 137) : iron(x, y, z, 138, 1.08)));
     box(set, 11, 14, 3, 11, 23, 9, (x, y, z) => (y === 14 ? gold(x, y, z, 127) : y === 19 ? edge(x, y, z, 128) : iron(x, y, z, 129, 1.06)));
@@ -311,8 +398,23 @@ function paintLeg(set, flags) {
     box(set, 2, 0, 2, 11, 0, 13, (x, y, z) => deep(x, y, z, 145));
     box(set, 2, 1, 2, 11, 3, 13, (x, y, z) => (y === 3 ? iron(x, y, z, 146, 1.12) : iron(x, y, z, 147)));
     box(set, 3, 4, 9, 10, 4, 11, (x, y, z) => edge(x, y, z, 148));
+    // Chevron greave with a heated central ridge.
+    for (let x = 3; x <= 9; x++) {
+      const d = Math.abs(x - 6);
+      for (let y = 4; y <= 8; y++) {
+        const rim = y === 5 + d;
+        set(x, y, 12, rim ? GOLD_HI : d === 0 && y > 5 ? EMBER : d < 2 ? DEEP : EDGE, !d && y > 5);
+      }
+    }
     // The gold toe cap.
     box(set, 2, 1, 12, 11, 3, 13, (x, y, z) => (y === 3 && z === 13 ? goldHi(x, y, z, 149) : y === 1 ? goldLo(x, y, z, 150) : gold(x, y, z, 151)));
+    for (let x = 2; x <= 11; x++) {
+      const d = Math.abs(x - 6.5);
+      if (d > 3) continue;
+      set(x, 2, 14, d < 1 ? GOLD_HI : GOLD_LO);
+      set(x, 3, 14, d < 1 ? EDGE : DEEP);
+      set(x, 4, 13, d < 1 ? GOLD_HI : EDGE);
+    }
     // Embers along the sole: down both sides and round the heel.
     for (let z = 3; z <= 11; z++) for (const x of [2, 3, 11]) set(x, 1, z, z % 3 === 0 ? EMBER_DEEP : EMBER, true);
     for (let x = 4; x <= 9; x++) set(x, 1, 2, x % 3 === 0 ? EMBER_DEEP : EMBER, true);
