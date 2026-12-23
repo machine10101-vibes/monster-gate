@@ -74,7 +74,7 @@ function riverMaterial(base) {
         col += vec3(.08,.17,.12)*waterLace(flow+r.yz*.07,uTime*.55)*(1.0-edge)*detail;
         col = waterLight(col,vWorld,r,.086+.06*fast,detail,1.0);
         float fringe = 1.0 - smoothstep(.01,.19,edge + (r.x-.5)*.13);
-        float white = smoothstep(.66,.92,eddy)*(.13+.65*fast)*detail;
+        float white = smoothstep(.66,.92,eddy)*(.05+.73*fast)*detail;
         float bank = fringe*smoothstep(.16,.64,eddy+.24-edge);
         col = mix(col,uFoam*(1.0-.78*uWaterNight),max(white,bank*.87));
         // Clear at the banks, where the bed shows through, and closed over midstream.
@@ -238,7 +238,8 @@ export function buildTileRivers(plan, cx, cz) {
       const base = pos.length / 3;
       pos.push(wx(x - tz * w), L, wz(z + tx * w), wx(x + tz * w), L, wz(z - tx * w));
       flow.push(r.line.s[i], -1, speed, r.line.s[i], 1, speed);
-      if (prev >= 0) idx.push(prev, prev + 1, base, prev + 1, base + 1, base);
+      // Facing up: wound the other way the ribbon was culled, and a river was a hole down to the far sea.
+      if (prev >= 0) idx.push(prev, base, prev + 1, prev + 1, base, base + 1);
       prev = base;
       if (!inside) break;
     }

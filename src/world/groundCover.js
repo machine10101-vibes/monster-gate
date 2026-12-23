@@ -337,7 +337,7 @@ export class GroundCover {
         if (c.type === 'c' ? (x - c.x) ** 2 + (z - c.z) ** 2 < c.r * c.r : Math.abs(x - c.x) < c.hw + 0.1 && Math.abs(z - c.z) < c.hd + 0.1) return true;
       }
     }
-    return !this.world.free(x, z, 0.05);
+    return this.world.casindora?.floorAt(x, z) != null || !this.world.free(x, z, 0.05);
   }
 
   /** Draw the cover round (x, z). Called every frame; it does work only when a new chunk comes into reach. */

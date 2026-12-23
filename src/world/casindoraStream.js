@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { W, buildTerrainMeshes } from './terrain.js';
-import { casPlan, genCasTile, farGrid, codeAt } from './casindoraTerrain.js';
+import { casPlan, genCasTile, farGrid, codeAt, underDeck } from './casindoraTerrain.js';
 import { buildTileWater, buildTileRivers, buildTileFalls, buildFarSea, tickCasindoraWater } from './casindoraWater.js';
 import { dressCasTile } from './casindoraDress.js';
 import { CAS_ORIGIN, CAS_TILE as T, CAS_COLS, CAS_ROWS, CAS_REGION, casindoraPlace, worldToCas } from '../data/casindora.js';
@@ -282,6 +282,7 @@ export class CasindoraStream {
       smooth: data.smooth,
       shift: land.shift,
       beyond: (x, z) => drawnCell(world.lands, info.x0 + x, info.z0 + z) || data.beyond(x, z),
+      under: (x, z) => underDeck(info.cx * T + x, info.cz * T + z),
       outside: (x, z) => {
         const k = x + ',' + z;
         if (data.ring.has(k)) return data.ring.get(k);

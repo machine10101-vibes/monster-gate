@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { W, buildTerrainMeshes } from './terrain.js';
 import { buildTileWater, buildTileRivers } from './casindoraWater.js';
 import { dressCasTile } from './casindoraDress.js';
-import { casPlan } from './casindoraTerrain.js';
+import { casPlan, underDeck } from './casindoraTerrain.js';
 import { casTileData } from './mapGround.js';
 import { CAS_ORIGIN, CAS_TILE as T } from '../data/casindora.js';
 import { blendIntoDrawn, drawnCell, drawnData } from './landBlend.js';
@@ -102,6 +102,7 @@ export function* buildCasPreview(world, cx, cz) {
       smooth: data.smooth,
       shift,
       beyond: (x, z) => drawnCell(world.lands || [], info.x0 + x, info.z0 + z) || data.beyond(x, z),
+      under: (x, z) => underDeck(cx * T + x, cz * T + z),
       outside: (x, z) => {
         const k = x + ',' + z;
         if (data.ring?.has(k)) return data.ring.get(k);

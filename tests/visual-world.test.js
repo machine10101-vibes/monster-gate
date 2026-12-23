@@ -484,7 +484,7 @@ test('pass 41 waterline sits under shore sand with a thin foam line', () => {
   assert.match(world, /1\.0 - smoothstep\(0\.04, 0\.48, d\)/);
   assert.doesNotMatch(world, /smoothstep\(1\.15, 0\.10, d\)/);
   assert.match(jungle, /lerp\(ih, 0\.32/);
-  assert.match(terrain, /nh < WATER_Y \+ 0\.02/);
+  assert.match(terrain, /nh < \(ground \? WATER_SURFACE - 0\.02 : WATER_Y \+ 0\.02\)/);
   assert.match(terrain, /wetTop/);
 });
 

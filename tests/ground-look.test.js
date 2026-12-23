@@ -11,7 +11,8 @@ import { shoreField } from '../src/world/shoreField.js';
 import { coverChunk } from '../src/world/groundCover.js';
 import { layFields } from '../src/world/groundLook.js';
 import { drawnCell } from '../src/world/landBlend.js';
-import { genCasTile } from '../src/world/casindoraTerrain.js';
+import { casPlan, genCasTile, underDeck } from '../src/world/casindoraTerrain.js';
+import { buildTileRivers } from '../src/world/casindoraWater.js';
 import { TILES } from '../src/world/tiles.js';
 
 const src = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
@@ -84,10 +85,68 @@ test('a Casindora tile knows the ground just past its edge as its neighbour will
   const b = tileOf(8, 3);
   for (let z = 0; z < W; z += 3) {
     const c = a.beyond(W, z);
-    assert.equal(c.data.top[c.i], b.top[z * W]);
+    assert.equal(c.data.top[c.i], b.drawn.top[z * W]);
     assert.ok(Math.abs(c.data.H[c.i] - b.H[z * W]) < 1e-6);
   }
   assert.equal(a.beyond(W + 9, 0), null);
+});
+
+test("Casindora's ground is drawn in patches, and what it is made of stays as it was", () => {
+  const d = tileOf(10, 4);
+  let lone = [0, 0];
+  let moved = 0;
+  const grass = (t) => (t === TILE.FLOWER_GRASS ? TILE.GRASS : t);
+  [d.top, d.drawn.top].forEach((t, k) => {
+    for (let z = 1; z < W - 1; z++) for (let x = 1; x < W - 1; x++) {
+      const i = z * W + x;
+      if (d.pathMask[i] || d.wet[i]) continue;
+      if (![i - 1, i + 1, i - W, i + W].some((j) => grass(t[j]) === grass(t[i]))) lone[k]++;
+      if (k && d.top[i] !== t[i]) moved++;
+    }
+  });
+  assert.ok(moved > 50 && lone[1] < lone[0] * 0.5, `${lone[0]} lone cells, ${lone[1]} drawn`);
+  // Roads and paving are drawn where they are.
+  for (let i = 0; i < W * W; i++) if (d.top[i] === TILE.PATH || d.top[i] === TILE.COBBLE) assert.equal(d.drawn.top[i], d.top[i]);
+});
+
+test('the ground keeps clear of a bridge deck, and only there', () => {
+  const b = casPlan().bridges[0];
+  assert.ok(underDeck(b.x, b.z) < b.deck);
+  assert.equal(underDeck(b.x + b.span * 2, b.z + b.span * 2), null);
+  // Its two ends still meet the road.
+  assert.equal(underDeck(b.x + b.dx * b.span * 0.5, b.z + b.dz * b.span * 0.5), null);
+});
+
+test('a river is drawn face up', () => {
+  const [cx, cz] = [15, 2];
+  const m = buildTileRivers(casPlan(), cx, cz);
+  const p = m.geometry.getAttribute('position');
+  const v = [0, 1, 2].map(() => new THREE.Vector3());
+  const n = new THREE.Vector3();
+  for (let i = 0; i < m.geometry.index.count; i += 3) {
+    v.forEach((q, k) => q.fromBufferAttribute(p, m.geometry.index.getX(i + k)));
+    assert.ok(new THREE.Triangle(...v).getNormal(n).y > 0.5, 'from below it is culled');
+  }
+});
+
+test('in rolling country the bank runs into the water with no wall between', () => {
+  const d = plain(3, TILE.SAND);
+  d.smooth = true;
+  for (let z = 0; z < W; z++) for (let x = 0; x < W; x++) {
+    d.H[z * W + x] = Math.min(3, Math.max(-1.5, (Math.abs(x - 72) - 6) * 0.5));
+    if (d.H[z * W + x] < 0.2) d.zone[z * W + x] = ZONE.WATER;
+  }
+  const g = buildTerrainMeshes(d, groundMaterial(toonMaterial()), { smooth: true, outside: () => null });
+  g.updateMatrixWorld(true);
+  const ray = new THREE.Raycaster();
+  let last = null;
+  for (let x = 60; x < 84; x += 0.25) {
+    ray.set(new THREE.Vector3(x + 0.01, 20, 40.5), new THREE.Vector3(0, -1, 0));
+    const y = ray.intersectObject(g, true)[0]?.point.y;
+    assert.ok(y != null, `a hole at ${x}`);
+    if (last != null) assert.ok(Math.abs(y - last) < 0.3, `a step of ${Math.abs(y - last)} at ${x}`);
+    last = y;
+  }
 });
 
 test('banks are drawn in slopes, never far from the plan, and not at a land border', () => {

@@ -34,7 +34,7 @@ export const FACE = { TOP: 0, APRON: 1, WALL: 2 };
 export const wallFace = (axis, hang) => FACE.WALL + axis + hang * 2;
 
 /** Ground cut square into a rolling land (terrain.js draws it flat): ZONE.WATER, ZONE.MINE and ZONE.LAKE. */
-const CUT = new Set([4, 7, 8]);
+const CUT = new Set([7]);
 /** A drowned cell's own colour over its bed. */
 const BED_TINT = [0.98, 1.0, 0.94];
 const drowned = (d, i) => !d.dry?.[i] && d.H[i] < (d.water?.[i] > -90 ? d.water[i] : WATER_LINE) - 0.02;
@@ -49,6 +49,31 @@ const level = (h) => ((Math.round(h * 4) % 256) + 256) % 256;
  * a cell beside it differs). `state`: R nearness to water, G shade from higher ground beside it, B how deep in
  * the woods it is, A its level in quarter units.
  */
+/** Bare earth in snow country is frozen: grey and cold, not the warm tan of a summer road. */
+function chillPaths(plan, layer, w, d) {
+  if (!layer.includes(LAYER.SNOW)) return;
+  for (let z = 0; z < d; z++) {
+    for (let x = 0; x < w; x++) {
+      const j = z * w + x;
+      if (layer[j] !== LAYER.PATH && layer[j] !== LAYER.DIRT && layer[j] !== LAYER.GRAVEL) continue;
+      let cold = 0;
+      let n = 0;
+      for (let dz = -3; dz <= 3; dz++)
+        for (let dx = -3; dx <= 3; dx++) {
+          const xx = x + dx;
+          const zz = z + dz;
+          if (xx < 0 || zz < 0 || xx >= w || zz >= d) continue;
+          n++;
+          const l = layer[zz * w + xx];
+          if (l === LAYER.SNOW || l === LAYER.FROST || l === LAYER.ICE) cold++;
+        }
+      const k = clamp((cold / n - 0.12) / 0.34, 0, 1);
+      if (!k) continue;
+      for (let c = 0; c < 3; c++) plan[j * 4 + c] = clamp(Math.round(plan[j * 4 + c] * (1 - k * [0.22, 0.12, -0.12][c])), 0, 255);
+    }
+  }
+}
+
 export function landTextures(data, width, depth, beyond = null, smooth = !!data.smooth) {
   const w = width + PAD * 2;
   const d = depth + PAD * 2;
@@ -84,8 +109,8 @@ export function landTextures(data, width, depth, beyond = null, smooth = !!data.
       } else for (let k = 0; k < 3; k++) plan[j * 4 + k] = clamp(Math.round(src.tint[i * 3 + k] * 127.5), 0, 255);
       state[j * 4 + 2] = clamp(Math.round((src.forest ? src.forest[i] : 0) * 255), 0, 255);
       // Rolling ground has no steps to keep apart, however steep it is: it all counts as one level, and only what
-      // is cut into it (a pit, a mine, the water) stands at its own.
-      const cut = src.H[i] < WATER_LINE + 0.09 || (src.zone && CUT.has(src.zone[i]));
+      // is cut into it (a pit, a mine) stands at its own.
+      const cut = src.zone && CUT.has(src.zone[i]);
       state[j * 4 + 3] = smooth && !cut ? 128 : level(src.H[i]);
     }
   }
@@ -100,6 +125,7 @@ export function landTextures(data, width, depth, beyond = null, smooth = !!data.
       }
     }
   }
+  chillPaths(plan, layer, w, d);
   for (let z = 0; z < d; z++) {
     for (let x = 0; x < w; x++) {
       const j = z * w + x;
@@ -192,6 +218,8 @@ vec3 groundTop(vec3 wp, vec3 fn, vec3 shadeIn){
   float bloom = 0.0;
   float rim = 1.0;
   float lavaNear = 0.0;
+  float dust = 0.0;
+  vec3 dustTint = vec3(1.0);
   vec4 tex;
 
   if (vFace.y > 0.5) {
@@ -263,6 +291,12 @@ vec3 groundTop(vec3 wp, vec3 fn, vec3 shadeIn){
           if (isLayer(other, ${L.LAVA})) lavaNear = 1.0 - smoothstep(0.0, 0.7, abs(gap));
         }
       }
+      // Snow blows over whatever it lies beside.
+      if (!isLayer(layer, ${L.SNOW}) && !isLayer(layer, ${L.FROST}) && !isLayer(layer, ${L.LAVA})) {
+        vec4 white = w * max(step(abs(l - ${L.SNOW}), vec4(0.5)), step(abs(l - ${L.FROST}), vec4(0.5)));
+        dust = white.x + white.y + white.z + white.w;
+        if (dust > 0.0) dustTint = (a[0].rgb * white.x + a[1].rgb * white.y + a[2].rgb * white.z + a[3].rgb * white.w) * 2.0 / dust;
+      }
       vec4 same = w * step(abs(l - layer), vec4(0.5));
       float sum = same.x + same.y + same.z + same.w;
       tint = vec3(0.0);
@@ -332,6 +366,15 @@ vec3 groundTop(vec3 wp, vec3 fn, vec3 shadeIn){
   } else {
     col *= 1.0 + (broad - 0.5) * 0.16;
     col *= 1.0 + (floor(patchN * 4.0) / 3.0 - 0.5) * 0.08 * mid;
+  }
+
+  if (dust > 0.01) {
+    // It fills the ruts and the joints first, and thins out towards the middle.
+    float lie = dust * 1.7 + wob(q * 0.8 + 23.0) * 0.9 + wob(q * 3.4 + 67.0) * 0.5 - (tex.a - 0.5) * 0.5;
+    float cover = smoothstep(0.30, 0.46, lie) * 0.45 + smoothstep(0.58, 0.70, lie) * 0.45;
+    vec3 drift = textureGrad(uSheets, vec3(uv, ${L.SNOW}), gx, gy).rgb * dustTint;
+    col = mix(col, drift, cover);
+    rim = mix(rim, 1.0, cover);
   }
 
   // Wet ground is darker: a damp band that fades up from the water, its upper line broken like a wash mark.

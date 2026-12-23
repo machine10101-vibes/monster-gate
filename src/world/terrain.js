@@ -414,6 +414,8 @@ export function featherGround(data, width, depth, ox = 0, oz = 0) {
 const WHITE = [1, 1, 1];
 /** How far under the surface a bed is still seen through the water. */
 const BED_SHOWS = 2.1;
+/** Ground up to this far above the water slopes down to it. */
+const BEACH = 0.5;
 /** The ground shader's face for a wall of `tile` facing along x or z, from its lip down to its foot. */
 const sideFace = (tile, dx, lip, foot) => {
   const [layer, hang] = wallLayer(tile);
@@ -457,33 +459,9 @@ export function buildTerrainMeshes(data, material, opt = {}) {
     const outside = opt.outside?.(x, z);
     return outside == null ? -3 : outside;
   };
-  const cornerH = (x, z) => {
-    let s = 0;
-    let n = 0;
-    for (const dx of [-1, 0]) {
-      for (const dz of [-1, 0]) {
-        const h = hAt(x + dx, z + dz);
-        if (h == null || h < -2.5) continue;
-        s += h;
-        n += 1;
-      }
-    }
-    return n ? s / n : hAt(Math.max(0, Math.min(width - 1, x)), Math.max(0, Math.min(depth - 1, z)));
-  };
-  const cliffCell = (x, z) => {
-    if (x < 0 || z < 0 || x >= width || z >= depth) return true;
-    const i = z * width + x;
-    const zn = zone[i];
-    return zn === ZONE.WATER || zn === ZONE.MINE || zn === ZONE.LAKE || H[i] < WATER_Y + 0.02;
-  };
-  const chunks = [];
   // Ground drawn by the ground shader (src/engine/ground.js) carries what each face is; the land's plan goes to
   // the shader as textures, so the tops need no colour of their own.
   const ground = !!material.userData?.ground;
-  const mat = ground ? landMaterial({ ...data, top, tint }, { width, depth, ox, oz, beyond: opt.beyond, smooth }) : material;
-  // How far the drawn grid corners stand off the plan's (src/world/relax.js).
-  const shift = opt.shift || null;
-  const moved = [0, 0];
   // The bed under shallow water. The water over it is clear enough to see it (world.js), so it is drawn as far out
   // as it shows: down to BED_SHOWS under the surface, and a couple of cells from any bank however deep it is.
   const levelOf = opt.waterAt || ((x, z) => (data.water && data.water[z * width + x] > -90 ? data.water[z * width + x] : WATER_SURFACE));
@@ -495,6 +473,60 @@ export function buildTerrainMeshes(data, material, opt = {}) {
     }
   }
   const isSunk = (x, z) => x >= 0 && z >= 0 && x < width && z < depth && sunk[z * width + x] === 1;
+  // Rolling ground runs down into the water as one slope. Where the two meet it is held up to the water's level,
+  // so the shore lies where the water's own edge is.
+  const shoreH = (vx, vz, y) => {
+    let level = 99;
+    for (let k = 0; k < 4; k++) if (isSunk(vx - (k & 1), vz - (k >> 1))) level = Math.min(level, levelOf(vx - (k & 1), vz - (k >> 1)));
+    if (level > 98 || y >= level - 0.02) return y;
+    for (let k = 0; k < 4; k++) if (hAt(vx - (k & 1), vz - (k >> 1)) >= level - 0.02) return level - 0.02;
+    return y;
+  };
+  // A beach on stepped ground: the water's own level at a grid corner where low ground (up to BEACH above it) meets
+  // the water, for the sand and the bed to slope to alike. Null where a real bank stands there, or no water.
+  const beachAt = (vx, vz) => {
+    let level = 99;
+    for (let k = 0; k < 4; k++) if (isSunk(vx - (k & 1), vz - (k >> 1))) level = Math.min(level, levelOf(vx - (k & 1), vz - (k >> 1)));
+    if (level > 98) return null;
+    let land = false;
+    for (let k = 0; k < 4; k++) {
+      const x = vx - (k & 1);
+      const z = vz - (k >> 1);
+      if (x >= 0 && z >= 0 && x < width && z < depth && data.dry?.[z * width + x]) return null;
+      const h = hAt(x, z);
+      if (h > level + BEACH) return null;
+      if (h >= level - 0.02) land = true;
+    }
+    return land ? level - 0.02 : null;
+  };
+  const cornerH = (x, z) => {
+    let s = 0;
+    let n = 0;
+    for (const dx of [-1, 0]) {
+      for (const dz of [-1, 0]) {
+        const h = hAt(x + dx, z + dz);
+        if (h == null || h < -2.5) continue;
+        s += h;
+        n += 1;
+      }
+    }
+    const y = n ? s / n : hAt(Math.max(0, Math.min(width - 1, x)), Math.max(0, Math.min(depth - 1, z)));
+    if (!ground) return y;
+    // Under a bridge the ground keeps clear of the deck.
+    return Math.min(shoreH(x, z, y), opt.under?.(x, z) ?? 99);
+  };
+  const cliffCell = (x, z) => {
+    if (x < 0 || z < 0 || x >= width || z >= depth) return true;
+    const i = z * width + x;
+    const zn = zone[i];
+    if (ground) return zn === ZONE.MINE;
+    return zn === ZONE.WATER || zn === ZONE.MINE || zn === ZONE.LAKE || H[i] < WATER_Y + 0.02;
+  };
+  const chunks = [];
+  const mat = ground ? landMaterial({ ...data, top, tint }, { width, depth, ox, oz, beyond: opt.beyond, smooth }) : material;
+  // How far the drawn grid corners stand off the plan's (src/world/relax.js).
+  const shift = opt.shift || null;
+  const moved = [0, 0];
   const bedShows = (x, z) => {
     if (H[z * width + x] > levelOf(x, z) - BED_SHOWS) return true;
     for (let dz = -2; dz <= 2; dz++)
@@ -507,7 +539,9 @@ export function buildTerrainMeshes(data, material, opt = {}) {
   };
   /** The bed at a grid corner: the highest of the drowned cells round it, so the banks' feet always reach it. */
   const bedAt = (vx, vz) => {
-    let y = -99;
+    if (smooth) return cornerH(vx, vz);
+    let y = beachAt(vx, vz) ?? -99;
+    if (y > -99) return y;
     for (const [cx, cz] of [[vx - 1, vz - 1], [vx - 1, vz], [vx, vz - 1], [vx, vz]]) if (isSunk(cx, cz)) y = Math.max(y, H[cz * width + cx]);
     return y;
   };
@@ -609,6 +643,8 @@ export function buildTerrainMeshes(data, material, opt = {}) {
             const wh = hAt(wx, wz);
             let y = wh;
             if (!skirtOk(tileAt(wx, wz))) return y;
+            const beach = ground ? beachAt(vx, vz) : null;
+            if (beach != null) return Math.min(wh, beach);
             for (const [cx, cz] of [[vx - 1, vz - 1], [vx - 1, vz], [vx, vz - 1], [vx, vz]]) {
               if (cx === wx && cz === wz) continue;
               // Never weld across a tile border. Neighbour tiles have their
@@ -623,8 +659,8 @@ export function buildTerrainMeshes(data, material, opt = {}) {
               if (drop <= 0 || drop > 1.001) continue;
               // Never weld into the pool — a 0.4–1 wu shore/island drop
               // became a sky-coloured sliver at the waterline. Leave mines
-              // welding; those 1 wu ramps are the oak tent terrace.
-              if (nh < WATER_Y + 0.02) continue;
+              // welding; those 1 wu ramps are the oak tent terrace. Where the bed is drawn a strand runs right down.
+              if (nh < (ground ? WATER_SURFACE - 0.02 : WATER_Y + 0.02)) continue;
               if (!skirtOk(tileAt(cx, cz))) continue;
               y = Math.min(y, nh);
             }
@@ -632,7 +668,7 @@ export function buildTerrainMeshes(data, material, opt = {}) {
           };
           const weldCorner = (vx, vz) => weldOf(x, z, vx, vz);
           // Where the top of an in-tile neighbour cell really sits at a vertex (rolled, welded or flat).
-          const topAt = (wx, wz, vx, vz) => (smooth && !cliffCell(wx, wz) ? cornerH(vx, vz) : weldOf(wx, wz, vx, vz));
+          const topAt = (wx, wz, vx, vz) => (ground && isSunk(wx, wz) ? bedAt(vx, vz) : smooth && !cliffCell(wx, wz) ? cornerH(vx, vz) : weldOf(wx, wz, vx, vz));
           if (!roll) {
             y00 = weldCorner(x, z);
             y01 = weldCorner(x, z + 1);
@@ -771,6 +807,7 @@ export function buildTerrainMeshes(data, material, opt = {}) {
               }
             }
             if (!offTile && nh >= h) continue;
+            if (ground && !offTile && !border && !roll && !gap) continue;
             if (roll && !offTile && !cliffCell(nCellX, nCellZ)) continue;
             const nextWater = offTile || cliffCell(nCellX, nCellZ) || cliffCell(x, z);
             // Interior welded ramps stay skirt-less so the meadow reads smooth.

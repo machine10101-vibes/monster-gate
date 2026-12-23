@@ -1,6 +1,6 @@
 import { clamp, valueNoise } from '../engine/voxel.js';
 import { TILE } from '../engine/materials.js';
-import { W, WATER_Y, ZONE } from './terrain.js';
+import { W, WATER_SURFACE, ZONE } from './terrain.js';
 
 /**
  * Riverbanks, terraces and cliffs without the staircase.
@@ -33,10 +33,13 @@ export function relaxLedges(data, { width = W, depth = W, ox = 0, oz = 0, smooth
   const square = new Uint8Array(width * depth);
   for (let i = 0; i < cliff.length; i++) {
     const zn = zone[i];
-    cliff[i] = zn === ZONE.WATER || zn === ZONE.MINE || zn === ZONE.LAKE || H[i] < WATER_Y + 0.02 ? 1 : 0;
+    // In rolling country only the waterline and the rim of a mine are lines at all.
+    cliff[i] = !dry?.[i] && H[i] < (data.water?.[i] > -90 ? data.water[i] : WATER_SURFACE) - 0.02 ? 1 : smooth && zn === ZONE.MINE ? 2 : 0;
     square[i] = SQUARE.has(top[i]) || zn === ZONE.TOWN || zn === ZONE.GATE || zn === ZONE.FARM || dry?.[i] ? 1 : 0;
   }
-  const ledge = (i, j) => Math.abs(H[i] - H[j]) > LEDGE && (!smooth || cliff[i] === 1 || cliff[j] === 1);
+  const ledge = (i, j) => (smooth
+    ? cliff[i] !== cliff[j] && (cliff[i] + cliff[j] !== 2 || Math.abs(H[i] - H[j]) > LEDGE)
+    : cliff[i] !== cliff[j] || Math.abs(H[i] - H[j]) > LEDGE);
   // Which of the four grid lines at each corner carry a ledge: 1 north, 2 east, 4 south, 8 west.
   const links = new Uint8Array(n);
   const ends = [];
@@ -87,8 +90,11 @@ export function relaxLedges(data, { width = W, depth = W, ox = 0, oz = 0, smooth
     if (m === 1 || m === 2 || m === 4 || m === 8) continue;
     const x = (v % vw) + ox;
     const z = Math.floor(v / vw) + oz;
-    cur[v * 2] = clamp(cur[v * 2] + (valueNoise(x * 0.37, z * 0.37, 811) - 0.5) * 0.5, -MAX_SHIFT, MAX_SHIFT);
-    cur[v * 2 + 1] = clamp(cur[v * 2 + 1] + (valueNoise(x * 0.37, z * 0.37, 812) - 0.5) * 0.5, -MAX_SHIFT, MAX_SHIFT);
+    // A waterline wanders further than a ledge does.
+    const c = v - Math.floor(v / vw);
+    const wander = cliff[c] + cliff[c - 1] + cliff[c - width] + cliff[c - width - 1] ? 0.9 : 0.5;
+    cur[v * 2] = clamp(cur[v * 2] + (valueNoise(x * 0.37, z * 0.37, 811) - 0.5) * wander, -MAX_SHIFT, MAX_SHIFT);
+    cur[v * 2 + 1] = clamp(cur[v * 2 + 1] + (valueNoise(x * 0.37, z * 0.37, 812) - 0.5) * wander, -MAX_SHIFT, MAX_SHIFT);
   }
   return cur;
 }
