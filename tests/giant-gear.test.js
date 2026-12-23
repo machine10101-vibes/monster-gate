@@ -60,12 +60,12 @@ test('each den forges a five-piece armour set and a shield from its own three ma
   }
   assert.equal(SETS.filter((s) => ['cyclopsking', 'magmalord'].includes(s.monster)).length, 2, 'one set for each den');
   // The lava set is the deeper den's: every piece at least as strong as the cyclops piece for the same slot, and
-  // both above every other monster's forged piece for that slot.
+  // both above every other monster's forged piece for that slot but those of the two deeper dens that came after.
   const [cyc, magma] = DENS;
   for (let i = 0; i < SLOTS.length; i++) {
     const c = gearById(cyc.armor[i]), m = gearById(magma.armor[i]);
     assert.ok(m.def >= c.def, `${m.id} against ${c.id}`);
-    for (const r of GEAR.filter((x) => x.type === 'armor' && x.slot === SLOTS[i] && !x.found && !['cyclopsking', 'magmalord'].includes(x.monster))) {
+    for (const r of GEAR.filter((x) => x.type === 'armor' && x.slot === SLOTS[i] && !x.found && !['cyclopsking', 'magmalord', 'greatsphinx', 'pittyrant'].includes(x.monster))) {
       assert.ok(c.def >= r.def, `${c.id} (${c.def}) against ${r.id} (${r.def})`);
     }
   }
@@ -155,7 +155,7 @@ test('each boss drops exactly three rare pieces whole and each captain exactly o
   const fx = src('../src/systems/rareProcs.js');
   for (const type of DENS.flatMap((d) => Object.keys(d.drops))) assert.match(fx, new RegExp(`\\n  ${type}\\(game, m, dmg, x, y, z\\) \\{`));
   // Later migrations only ever add to the list: the newest carries every piece the server may grant.
-  const sql = src('../supabase/migrations/20261223110952_world_reward_instance_relics.sql');
+  const sql = src('../supabase/migrations/20261223200000_world_reward_pit_sphinx_gear.sql');
   for (const id of REWARD_GEAR) assert.ok(sql.includes(`'${id}'`), `${id} can be granted`);
 });
 

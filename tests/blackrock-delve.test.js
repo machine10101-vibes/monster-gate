@@ -383,7 +383,7 @@ test('the Sundered Door is a bay in the cliff beside the King\'s Road below Durn
   assert.ok(CAS_MAP_MARKS.some(([name]) => name === 'The Sundered Door'), 'named on the world map');
   const w = src('../src/world/world.js');
   assert.match(w, /this\.blackrockDelve = cas\.blackrock;/);
-  assert.match(w, /this\.casDens = \[cas\.deeps, cas\.sewers, cas\.mine, cas\.blackrock, cas\.titanfold, cas\.emberdeep\];/);
+  assert.match(w, /this\.casDens = \[cas\.deeps, cas\.sewers, cas\.mine, cas\.blackrock, cas\.titanfold, cas\.emberdeep, cas\.hellmaw, cas\.riddletomb\];/);
   assert.match(w, /this\.placeDelveGate\(\);/);
   assert.match(w, /placeRuneGate\(this, \{ name: 'blackrock-gate', x: g\.x, z: g\.z, y, yaw: g\.yaw \}\);/);
   assert.match(src('../src/world/casindoraDress.js'), /case 'blackrock-door': \{/);

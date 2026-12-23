@@ -51,7 +51,7 @@ test('real spawns in World 1 and solo award the same five exclusive 1% drops, ne
 });
 
 test('the drop tables, World 1 reward check and SQL allowlist agree', () => {
-  const sql = readFileSync(new URL('../supabase/migrations/20261223110952_world_reward_instance_relics.sql', import.meta.url), 'utf8');
+  const sql = readFileSync(new URL('../supabase/migrations/20261223200000_world_reward_pit_sphinx_gear.sql', import.meta.url), 'utf8');
   assert.deepEqual(REWARD_GEAR, new Set(Object.values(ALL_GEAR_DROPS).flat().map(d => d.id)));
   for (const id of REWARD_GEAR) assert.ok(sql.includes("'" + id + "'"), id);
 });

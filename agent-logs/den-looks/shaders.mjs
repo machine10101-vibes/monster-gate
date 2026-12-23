@@ -23,8 +23,9 @@ try {
     const models = new Proxy({}, { get: () => new Proxy([model, model, model, model], { get: (t, k) => (k in t ? t[k] : model) }) });
     const world = { mats, models, circle() {}, lightSpots: [], putAt() {}, heightAt: () => 0, putGroup() {}, scene: new THREE.Scene(), group: new THREE.Group() };
     const out = [];
-    for (const [f, b] of [['varkarnDen', 'buildVarkarnDen'], ['tideDen', 'buildTideDen'], ['morrowgauntDen', 'buildMorrowDen'], ['bellwardenDen', 'buildBellwardenDen']]) {
-      const den = (await import(`/src/world/${f}.js`))[b](world); den.prepare(); den.group.visible = true;
+    const { buildCasDen } = await import('/src/world/casindoraDens.js');
+    for (const [f, b] of [['varkarnDen', 'buildVarkarnDen'], ['tideDen', 'buildTideDen'], ['morrowgauntDen', 'buildMorrowDen'], ['bellwardenDen', 'buildBellwardenDen'], ['hellmaw', 'buildHellmaw'], ['riddleTomb', 'buildRiddleTomb']]) {
+      const den = (await import(`/src/world/${f}.js`))[b](world, buildCasDen); den.prepare(); den.group.visible = true;
       const cam = new THREE.PerspectiveCamera(60, 1, 0.1, 400);
       const s = new THREE.Scene(); s.fog = new THREE.Fog(0, 1, 50); s.add(new THREE.HemisphereLight());
       const once = new Set();

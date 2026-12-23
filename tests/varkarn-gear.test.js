@@ -64,7 +64,7 @@ test('Varkarn gear outranks the gear of every other den boss', () => {
   // Bosses that come after Varkarn (a higher monster level) are meant to outrank it in turn.
   // So are the giants of the Titan's Fold and the Emberdeep: lower monster levels, but dens for hunters of level 75
   // and 85, far past Varkarn's.
-  const later = new Set([...MONSTERS.filter((m) => m.level > 340).map((m) => m.id), 'cyclopsking', 'magmalord']);
+  const later = new Set([...MONSTERS.filter((m) => m.level > 340).map((m) => m.id), 'cyclopsking', 'magmalord', 'greatsphinx', 'pittyrant']);
   for (const g of vark.filter((x) => x.type === 'weapon')) {
     const rivals = GEAR.filter((x) => x.type === 'weapon' && !x.legend && x.wtype === g.wtype && x.monster !== 'varkarn' && x.monster !== 'velthra' && !later.has(x.monster) && !x.found && Object.keys(x.recipe || {}).length);
     for (const r of rivals) assert.ok(g.item.dmg >= r.item.dmg, `${g.id} (${g.item.dmg}) against ${r.id} (${r.item.dmg})`);
