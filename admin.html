@@ -7,14 +7,14 @@
     <meta name="theme-color" content="#070d16" />
     <title>Guild Ledger — Monster Gate</title>
     <link rel="icon" href="./brand/dragon/favicon.ico" sizes="any" />
-    <script type="module" crossorigin src="/assets/admin-CQ1_q64D.js"></script>
+    <script type="module" crossorigin src="/assets/admin-Ctqvburz.js"></script>
     <link rel="modulepreload" crossorigin href="/assets/base-4tVxZq34.js">
-    <link rel="modulepreload" crossorigin href="/assets/cloud-Bw2IfAAm.js">
-    <link rel="modulepreload" crossorigin href="/assets/account-CkAPlQBV.js">
-    <link rel="modulepreload" crossorigin href="/assets/rotationRecovery-D2E_0ntv.js">
-    <link rel="modulepreload" crossorigin href="/assets/buildId-B-YURKX7.js">
+    <link rel="modulepreload" crossorigin href="/assets/cloud-CNJRdrZB.js">
+    <link rel="modulepreload" crossorigin href="/assets/account-H_8YR20-.js">
+    <link rel="modulepreload" crossorigin href="/assets/rotationRecovery-Cxfk7jlP.js">
+    <link rel="modulepreload" crossorigin href="/assets/buildId-BWazQbkF.js">
     <link rel="stylesheet" crossorigin href="/assets/cloud-DPVRlMjo.css">
-    <link rel="stylesheet" crossorigin href="/assets/admin-BRwJbU_B.css">
+    <link rel="stylesheet" crossorigin href="/assets/admin-D-KK6iL0.css">
     <link rel="stylesheet" crossorigin href="/assets/glass-CP1mu5Qz.css">
   </head>
   <body>
@@ -40,7 +40,7 @@
           <span class="brand-mark">M</span>
           <span><b>MONSTER <em>GATE</em></b><small>GUILD LEDGER</small></span>
         </a>
-        <label class="side-search" for="q"><span aria-hidden="true">⌕</span><input id="q" type="search" placeholder="Search accounts…" autocomplete="off" spellcheck="false" maxlength="64" aria-label="Search accounts and hunters" /><kbd>/</kbd></label>
+        <label class="side-search" for="q"><span aria-hidden="true">⌕</span><input id="q" type="search" placeholder="Email, hunter or wallet…" autocomplete="off" spellcheck="false" maxlength="64" aria-label="Search accounts and hunters" /><kbd>/</kbd></label>
         <div class="nav-caption">GUILD</div>
         <nav id="rail" class="rail" aria-label="Ledger">
           <button type="button" data-tab="ledger"><span class="nav-icon">▦</span><span>Dashboard</span><kbd>1</kbd></button>
@@ -66,19 +66,20 @@
           <p>Keep watch over accounts, hunters, and Gate Pass access.</p>
           <a href="./">Return to the hunt ↗</a>
         </section>
-        <div class="side-foot"><span class="status-dot"></span> GUILD SYSTEM ONLINE</div>
+
       </aside>
 
       <main class="main-column">
         <header class="top">
-          <div class="page-heading"><span class="eyebrow">MONSTER GATE / CONTROL ROOM</span><h1 id="page-title">Dashboard</h1><p>Guild activity and account intelligence at a glance.</p></div>
+          <div class="page-heading"><span class="eyebrow">MONSTER GATE / CONTROL ROOM</span><h1 id="page-title">Dashboard</h1><p>Account saves, characters and Gate Pass access.</p></div>
           <div class="top-actions">
             <span id="who" class="who"></span>
             <button type="button" class="mini" id="refresh">↻ Refresh</button>
-            <button type="button" class="mini" id="hold" aria-pressed="false">● Live</button>
+            <button type="button" class="mini" id="hold" aria-pressed="false">Pause</button>
             <button type="button" class="mini" id="signout">Sign out</button>
           </div>
         </header>
+        <div id="sync" role="status" aria-live="polite"></div>
         <section class="tools" aria-label="Dashboard filters">
           <div id="windows" class="seg-row"></div>
           <div id="chips" class="chips"></div>
@@ -92,7 +93,7 @@
           </div>
         </section>
         <footer class="keys">
-          <span><kbd>1-7</kbd> pages</span><span><kbd>/</kbd> search</span><span><kbd>J K</kbd> hunters</span><span><kbd>F</kbd> span</span><span><kbd>R</kbd> refresh</span><span><kbd>Esc</kbd> close</span>
+          <span><kbd>1–9</kbd> pages</span><span><kbd>/</kbd> search</span><span><kbd>J K</kbd> hunters</span><span><kbd>F</kbd> span</span><span><kbd>R</kbd> refresh</span><span><kbd>Esc</kbd> close</span>
         </footer>
       </main>
     </div>
