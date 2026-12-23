@@ -18,10 +18,7 @@ import { SKY } from '../data/skyrend.js';
 import { QUAG } from '../data/quagmaw.js';
 import { GRIM } from '../data/grimthresh.js';
 import { TIDE } from './weaponsGrand.js';
-import {
-  forge, lit, met, lerp, ease, tone, blend, mottle, prof, line, saw, track, wraps, ring, gem, shard, plume, horn, pelt, flame, chain, bell, eye,
-  disc, poly, any, less, twin,
-} from './forgeKit.js';
+import { forge, lit, met, lerp, ease, tone, blend, prof, line, saw, track, wraps, ring, gem, shard, plume, horn, pelt, flame, chain, bell, eye, poly } from './forgeKit.js';
 
 /* ------------------------------ materials ------------------------------ */
 

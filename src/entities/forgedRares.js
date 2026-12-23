@@ -1,7 +1,7 @@
 /**
  * What the older dens' bosses drop whole: Skyrend's glaive, the Mire Hydra's jaw, the scythes of the Barrow Stag, the
- * Briar Queen and the Wicker Harvester, the Demon Knight's sword, Brakk's crook and Ashara's brand. Each is a piece of its owner, so each is
- * sculpted on its own rather than on the shared forms.
+ * Briar Queen and the Wicker Harvester, the Demon Knight's sword, Brakk's crook and Ashara's brand. Each is a piece of
+ * its owner, so each is sculpted on its own rather than on the shared forms.
  */
 import { hash3 } from '../engine/voxel.js';
 import { MORROW } from '../data/morrowgaunt.js';

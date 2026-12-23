@@ -20,8 +20,6 @@ export const ease = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); ret
 /** Keeps the flags of `c` while its colour is shaded. */
 export const tone = (c, f) => (c & ~rgb) | shade(c & rgb, f);
 export const blend = (a, b, t) => (a & ~rgb) | mix(a & rgb, b & rgb, clamp(t, 0, 1));
-/** Broad mottling, in patches `s` units across, for bone, hide and stone. */
-export const mottle = (c, x, y, z, s = 1.4, amt = 0.1, seed = 1) => tone(c, 1 + (hash3(Math.floor(x / s), Math.floor(y / s), Math.floor(z / s), seed) - 0.5) * 2 * amt);
 /** A smooth curve through [t, value] points. */
 export const prof = (...pts) => (t) => {
   if (t <= pts[0][0]) return pts[0][1];
