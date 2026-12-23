@@ -7129,3 +7129,14 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Pages run 51314187954 and World 1 production verification 51314187949: success. monstergate.online `version.json` read `a3b8cc5`, then `304dbf1` after #828.
 - World 1: Render deploy `dep-dclqjvc0916s73a7ufmg` live at 11:03 UTC, `/healthz` build `304dbf1e7ce5`. It carries #822, and also #828 (arrows back from bodies), which had just merged and needed the same deploy. One hunter was online while it restarted.
 - No database or edge function change. Not checked: phones, bosses, two real players on the live world.
+
+
+
+## 2026-12-23 — Chain Lightning grows with talent points
+
+- Request: "Make Chain Lightning get stronger with talent points too".
+- Cause: talent points raise a skill's `power` (`scaledSkill`), and Chain Lightning has none: it keeps its own list, one number a jump. The list is now raised by the same `abilityMul`, 5% a point. With no points spent it is unchanged (11, 8, 6, 5).
+- Tests: `tests/chain-lightning.test.js`; both fail on the old code.
+- Running game, `foe-casts.mjs mage`: all 59 pass. First jump 11 with no points, 32 at 40 points; World 1 refused nothing and the second hunter saw the same health.
+- Known limit, shared with Storm Call and Tempest: World 1 allows a spell 120 damage or 9 times the weapon, whichever is more. With every bonus stacked, a mage of level 50 or more holding a weapon of 20 damage or less can pass it and have the hit refused. Not changed.
+- `npm test` in two halves 1301 + 1343 = 2644 pass, 0 fail; `npm run test:persistence` 62 pass, 0 fail; build and server smoke ok.
