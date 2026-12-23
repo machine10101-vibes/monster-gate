@@ -57,9 +57,17 @@ test('Skyrend builds within its triangle budget with every part its animation re
   assert.deepEqual(WING.shoulder, [13, 55, 14]);
   const c = cost(a);
   assert.equal(c.tris, a.tris);
-  // Before the art pass: 125,316 triangles in 32 meshes. After: 135,852 in 33.
-  assert.ok(c.tris < 142000, `${c.tris} triangles`);
-  assert.ok(c.meshes <= 34, `${c.meshes} meshes`);
+  // Before the art pass: 125,316 triangles in 32 meshes. After round 1: 135,852 in 33. After round 2: 136,980 in 35
+  // (the dark ends of the primaries became a part of each hand).
+  assert.ok(c.tris < 141000, `${c.tris} triangles`);
+  assert.ok(c.meshes <= 36, `${c.meshes} meshes`);
+  // Those ends wear the crest's material, so they charge with it before a strike and while it rages; and they are
+  // solid only (no second glow mesh).
+  for (const w of p.wings) {
+    const tips = w.c.children.filter((o) => o.isGroup && o.children.some((q) => q.isMesh));
+    assert.equal(tips.length, 1);
+    assert.deepEqual(tips[0].children.filter((q) => q.isMesh).map((q) => q.material === p.crestMat), [true]);
+  }
   // Geometry is sculpted once and shared by every spawn.
   const b = buildSkyrend();
   const mesh = (m) => m.parts.head.children.find((o) => o.isMesh).geometry;
@@ -76,9 +84,9 @@ test('the Stormfledgling builds within its triangle budget with every part its a
   for (const L of p.legs) assert.ok(L.g.isObject3D);
   assert.equal(STORMFLEDGLING_SCALE, 1.4);
   const c = cost(a);
-  // Before the art pass: 11,848 triangles in 15 meshes. After: 12,744 in 15.
-  assert.ok(c.tris < 13600, `${c.tris} triangles`);
-  assert.ok(c.meshes <= 16, `${c.meshes} meshes`);
+  // Before the art pass: 11,848 triangles in 15 meshes. After round 1: 12,744 in 15. After round 2: 12,784 in 15.
+  assert.ok(c.tris < 13400, `${c.tris} triangles`);
+  assert.ok(c.meshes <= 15, `${c.meshes} meshes`);
 });
 
 test('both stay whole through every state: idle, walk, each windup and strike, enraged, death', () => {
@@ -106,4 +114,25 @@ test('the art pass leaves the ground a hunter walks on alone, and nothing in it 
   }
   assert.match(src, /name = 'skyrend-chalk-strata'/);
   assert.match(src, /new THREE\.InstancedMesh/);
+});
+
+test('round 2: the aerie has its own storm light, painted ground and far lightning, all on World 1\'s clock', () => {
+  const src = readFileSync(new URL('../src/world/skyrendDen.js', import.meta.url), 'utf8');
+  // Its own light, handed to the sky each frame it is on screen (as the Drowned Fen does).
+  assert.match(src, /game\.sky\.denMood = MOOD/);
+  // The painted floor and cliff tops are opaque overlays, a finger above the terrain and under every telegraph
+  // (which are drawn 0.1 above the ground).
+  assert.match(src, /name = 'skyrend-painted-ground'/);
+  assert.match(src, /const LIFT = 0\.02;/);
+  // Far lightning, the cloud sea and the feathers on the wind are functions of the shared clock, not of the frame.
+  assert.match(src, /const Tw = worldSeconds\(\);/);
+  assert.match(src, /const farSlot = Math\.floor\(Tw \/ 3\.7\);/);
+  assert.match(src, /blowFeathers\(Tw\);/);
+  assert.doesNotMatch(src, /uTime\.value \+= dt/);
+  // The lightning only washes over high rock: the floor a fight is read on is left out of it.
+  assert.match(src, /float high = smoothstep\(/);
+  // No new real-time lights: the braziers are emissive voxels and entries in the den's torch-light list.
+  assert.doesNotMatch(src, /new THREE\.(PointLight|SpotLight|DirectionalLight)/);
+  // No pow() in the den's shaders at all (a negative base is a NaN on some drivers).
+  assert.doesNotMatch(src, /(?<!Math\.)\bpow\(/);
 });

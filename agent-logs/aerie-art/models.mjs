@@ -2,7 +2,7 @@
  * Contact sheets of Skyrend, the Tempest Gryphon, and the Stormfledgling beside an Orc Warrior on a plain stage,
  * using the game's own builders and animation code, and their triangle and mesh counts.
  *
- *   node agent-logs/aerie-art/models.mjs <tag> [out-dir]     (ONLY=close|game|states|fledge for part of it)
+ *   node agent-logs/aerie-art/models.mjs <tag> [out-dir]     (ONLY=close|game|states|fledge|above|menu for part of it)
  */
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -141,6 +141,31 @@ try {
         [['fledgling 3/4', [[F, 'idle', 0]], 0.7, 6, 1, 0.2], ['side', [[F, 'idle', 0]], PI / 2, 6, 1, 0.1], ['back', [[F, 'idle', 0]], PI - 0.6, 6, 1, 0.25], ['front', [[F, 'idle', 0]], 0, 6, 1, 0.1]],
         [['hop', [[F, 'walk', 0.42]], 0.9, 6, 1, 0.2], ['peckwind', [[F, 'peckwind', 0.3]], 0.9, 6, 1, 0.2], ['gust', [[F, '>gustwind|gust', 0.1]], 0.6, 6, 1, 0.2], ['sparkwind', [[F, 'sparkwind', 0.4]], 0.9, 6, 1, 0.2]],
       ]);
+    }
+    if (!ONLY || ONLY === 'above') {
+      // Round 2: as the follow camera sees them, 53 degrees down from 20 m: mostly backs, wing tops, crests and tails.
+      const E = 1.31;
+      out.sheets.above = sheet([
+        [['game cam: facing the hunter', [[S, 'idle', 0], [O, 'idle', 0, -6, 0]], 0, 19, 2, E], ['from behind', [[S, 'idle', 0], [O, 'idle', 0, -6, 0]], PI, 19, 2, E], ['side on', [[S, 'idle', 0]], PI / 2, 19, 2, E], ['walking away', [[S, 'walk', 0.5]], PI - 0.6, 19, 2, E]],
+        [['storm windup', [[S, 'stormwind', SKYREND_SKILLS.storm.wind * 0.9]], PI - 0.5, 22, 2, E], ['enraged (30% hp)', [[S, 'walk', 0.4, 0, 0, 0.3]], PI - 0.5, 19, 2, E], ['staggering', [[S, 'dead', 0.6]], PI - 0.5, 19, 2, E], ['dead', [[S, 'dead', 2.6]], 0.5, 19, 1.5, E]],
+        [['fledglings and an orc', [[O, 'idle', 0, -2.4, 0.2], [F, 'idle', 0, -0.4, 0], [F, 'idle', 0, 1.8, PI]], 0, 7, 0.8, E], ['fledgling from behind', [[F, 'walk', 0.42]], PI - 0.4, 5, 0.6, E], ['sparkwind', [[F, 'sparkwind', 0.4]], PI - 0.4, 5, 0.6, E], ['dead', [[F, 'dead', 2.2]], 0.5, 5, 0.5, E]],
+      ]);
+    }
+    if (!ONLY || ONLY === 'menu') {
+      // The pictures the menus draw of them (the catalog's own stage).
+      const { renderThumbNow } = await import('/src/ui/catalog.js');
+      const cv = document.createElement('canvas');
+      cv.width = 512;
+      cv.height = 256;
+      const ctx = cv.getContext('2d');
+      ctx.fillStyle = '#1a1d24';
+      ctx.fillRect(0, 0, 512, 256);
+      [S, F].forEach((id, i) => {
+        const t = renderThumbNow({ kind: 'monster', id }, 256);
+        if (typeof t === 'string') out.thumbUrl = (out.thumbUrl || []).concat(t);
+        else if (t) ctx.drawImage(t, i * 256, 0, 256, 256);
+      });
+      out.sheets.menu = cv.toDataURL('image/jpeg', 0.9);
     }
     if (!ONLY || ONLY === 'states') {
       const keys = Object.keys(SKYREND_SKILLS);
