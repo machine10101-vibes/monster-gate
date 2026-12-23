@@ -7041,13 +7041,11 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Verified: `npm ci` then `npm audit` finds 0 vulnerabilities; the production build is byte for byte the same as with 8.3.6; `npm test` 2623/2623; server smoke ok; the dev server on 8.3.8 opens the landing page, the admin page and the debug game in a browser with no page errors.
 - Release: nothing to deploy for players. World 1 does not run Vite, and the site's files do not change.
 - Merged into main at the owner's request ("Yes, merge the Vite update into main").
+- Not merged or published.
 
-## 2026-12-23 — Feathers, arrow shafts and arrowheads redrawn in fine detail
-- Task: "improve on the visuals for feathers, arrow shafts and arrowheads making them look better more detailed higher resolution" (owner). Branch `claude/arrow-parts-art-1798020099`, from main `6d8425b6`.
-- Found first: the feather was broken, not only plain. Its vane was laid out with no height, so it drew as a stub and one stray dot. Most metals' arrowheads were washed out to nearly the same white.
-- New `src/world/arrowPartModels.js` holds every sculpt: a feather with barred vanes, splits, down and a cut quill; birch, oak and maple shafts with their own grain and bark, a string slot, a thread whipping and a whittled tenon; nine arrowheads with a riveted socket, binding ring, raised spine, ground bevels and barbs, each metal with its own finish (hammer marks, forge scale, pattern weld, engraving, facets, heat tint, gold scrolls, lit runes, lit cracks). Finished arrows are built from the same head. They are 88 or more voxels long; the old ones were 18 to 66.
-- Shown everywhere: menus, ground stacks and flying prizes go through one `goodsMesh`, which merges flat runs (the picture matched the plain mesh on ten goods, within 1.1% of drawn pixels). Menus lay these goods corner to corner so they fill the picture. The arrow in flight, on the bowstring and in the fletcher's hand is one mesh with the same head outline (`src/systems/arrowMesh.js`), shared between shots of one look. An ordinary arrow now has the red cock feather in flight too, as it had in the bag and on the string. The carver holds the real shaft and the fletcher the real feather.
-- Also fixed: taking a dropped stack off the ground threw `Cannot read properties of undefined (reading 'dispose')` in `Game.updatePickups` (see `failures.md`).
-- Checks: `npm run build` passed; `npm test` files 2617 of 2617 passed (run in two shards); `node server/scripts/smoke.mjs` passed. Browser (software renderer, solo `?debug=1`): bag, Fletching menu and forge pictures; five stacks on the ground, all picked up; carving and fletching poses; the bow drawn and loosed; nine shots with one shared shape and no growth in geometries beyond idling; move, evade and the quest window. No page errors.
-- Not checked: a real GPU or phone, a second hunter's screen, live World 1, village talk. The vault, market, codex and admin Content tab draw goods through the same `buildSubject` and were not opened.
-- Status: committed and pushed. Not merged, published or deployed.
+## 2026-12-23 — Title screen controls: no "V Fury"
+- Request: "Remove the V Fury hint from the title screen controls".
+- Removed `<kbd>V</kbd> Fury` from the controls row in `play/index.html` (only Warriors have Fury since #809). The row is flex-wrapped, so no CSS change. Keybinds and in-game slot names unchanged.
+- Test: `tests/skill-onboarding.test.js` (9/9).
+- Verification: `npm run build` ok; `npm test` 2624/2624. Browser (dev server, title screen at 1440×900): the row reads "WASD Move · Click Attack · Shift Shield · Space / R-Click Evade · Z Spirit Bolt · 1-8 Items · F Talk"; no page errors.
+- Deploy needs: Pages only.
