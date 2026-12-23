@@ -5,6 +5,7 @@ import { TILE } from '../engine/materials.js';
 import { VoxelModel, hash3, jitter } from '../engine/voxel.js';
 import { buildTerrainMeshes } from './terrain.js';
 import { placeRuneGate } from './runeGate.js';
+import { archLine, stepAside } from './denSight.js';
 import { markGateDressing } from './gateClearing.js';
 import { bundle } from './models.js';
 import { buildSculptedRock } from './rockSculpt.js';
@@ -652,6 +653,7 @@ export function buildSobekarDen(world) {
   const arches = [buildRibArch(1), buildRibArch(2)];
   let archN = 0;
   const archGroups = [];
+  const archSight = [];
   for (let k = 0; k < V.path.length - 1; k++) {
     const [ax, az] = V.path[k];
     const [bx, bz] = V.path[k + 1];
@@ -662,9 +664,10 @@ export function buildSobekarDen(world) {
       const lz = az + (bz - az) * t;
       if (V.hollows.some(([px, pz, pr]) => Math.hypot(lx - px, lz - pz) < pr + 1)) continue;
       const along = Math.atan2(bx - ax, bz - az);
-      const g = add(arches[archN % 2], OX + lx, FLOOR - 0.3, OZ + lz, along + Math.PI / 2, 1);
+      const g = add(arches[archN % 2], OX + lx, FLOOR - 0.3, OZ + lz, along, 1);
       g.name = 'sobekar-rib-arch';
       archGroups.push(g);
+      archSight.push({ g, line: archLine(g) });
       // The ribs' feet stand just inside the walls of the gorge.
       const nx = Math.cos(along);
       const nz = -Math.sin(along);
@@ -867,6 +870,7 @@ export function buildSobekarDen(world) {
   const gateX = V.gate.x;
   const gateZ = V.gate.z;
   placeRuneGate(world, { name: 'sobekar-den-gate', parent: group, x: gateX, z: gateZ, y: FLOOR, yaw: Math.PI, collide: false });
+  const exitGate = group.getObjectByName('sobekar-den-gate');
   for (const lx of [-3.3, 3.3]) world.circle(gateX + lx, gateZ, 0.9);
   lights.push({ x: gateX, y: FLOOR + 2.5, z: gateZ - 4, color: 0xd8ffd0 });
 
@@ -1037,9 +1041,14 @@ export function buildSobekarDen(world) {
      * Moves the water, the falls and the drifting bits. Called every frame while the basin is on screen. `at` is the
      * hunter: the fossil ribs over them (and the next back, where the follow camera looks down through them) step aside.
      */
-    update(dt, at = null) {
+    update(dt, at = null, game = null) {
       if (!group.visible) return;
       if (at) for (const a of archGroups) a.visible = Math.hypot(a.position.x - at.x, a.position.z - at.z) > 9;
+      // And one that stands between the camera and the hunter further off.
+      if (at && game?.camera) stepAside(archSight, game.camera.position, at, 3.6);
+      // The exit gate stands between a hunter who has just arrived and the camera behind them: it steps aside
+      // while the camera is on its far side (as in the Drowned Fen).
+      if (exitGate && game?.camera) exitGate.visible = game.camera.position.z < gateZ - 0.6;
       const T = worldSeconds();
       // The shaders get the shared clock wrapped to an hour: a float cannot hold the whole of it and still move.
       const ST = T % 3600;

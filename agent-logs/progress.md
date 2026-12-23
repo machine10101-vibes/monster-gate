@@ -6870,11 +6870,21 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Squash-merged as `2445b98a`. Runs passed: Build and publish GitHub Pages 51283649398, World 1 production verification 51283649385. monstergate.online `version.json`: `{"build":"2445b98"}`.
 - World 1 not deployed: nothing it imports changed since its running build `a19fae51587a`. One player was online. No database or edge function change.
 - Not checked: cooking on the live site, real devices. The Forge, Smithy, Fletching and Character windows still redraw on their own actions only.
+## 2026-12-23 — Woodcutting checked on every wild tree type
+
+- Branch `claude/confident-gates-ox402l`. The owner asked to check the chop on pines, willows and the other trees.
+- Checked all 20 types, every model, smallest to largest, from 12 sides, both cuts (3000 stands). The bit rarely missed, but where trunks are wide or flared the axe head vanished inside them: baobab 88% of cuts, oak 58%, Worldheart 58%, palm 57%, redwood 39% (and 9% short), emberwood 23%. Pines and willows 7-8%.
+- Cause: one trunk size per type, but a trunk's thickness differs by side (one palm: 0.37 to 1.1 m).
+- Fix: `src/systems/chopStand.js` feels out the wood in front of the hunter when a chop starts, then steps back 10 cm at a time, and if need be a little round the trunk, until both cuts bite with the head in sight. Spots the hunter cannot stand on are passed over. About 0.7 ms on average, 11 ms at worst here. Now: baobab 11%, Worldheart 13%, redwood 9%, the rest 0-3%; no misses.
+- Verified: `npm test` in four parts 2569 pass, 0 fail; build ok; server smoke ok. `walk-up.mjs`: the hunter walks up to a wild pine, willow, palm, redwood, oak and baobab in the running game and chops from both sides. `two-hunters.mjs` on a local World 1: all pass. Pictures `agent-logs/wood-chop/wild-trees-*.jpg`.
+- Not checked: phones, a real graphics card, steep ground (measured as if level), quests and village by hand.
+- Known: among mangroves the hunter stands in the prop roots, as before.
+- Not released: pushed to the branch only.
 
 ## 2026-12-23 — Fury bar and empty-slot Fury are Warrior-only
 - Request: "Remove the Fury bar for Mage and Paladin too".
 - Fury is built and spent only by Warrior skills; a Mage or Paladin used it only through the bare Fury cast on an empty slot 3. So both go for them: `FURY_CLASSES` / `usesFury` in `src/data/skillSlots.js` decide the player frame's Fury bar (`Hud.updateHunter`) and the empty slot 3 cast. Mage and Paladin keep Spirit Bolt on an empty slot 1; their slot 3 reads Empty in the Talent Tree, Skill & Spell Book and skill buttons and casts nothing ("No skill equipped. Press K."). Warrior and a hunter with no class yet unchanged. The Skill Book note now lists each class's own empty-slot defaults. No save change.
-- Also: `src/world/campfireFx.js` pow base guarded (pre-existing red test on main from #802; see `failures.md`).
+- Also: the pre-existing red campfire test (see `failures.md`) was fixed on main by #804 while this waited; main's version of `src/world/campfireFx.js` was kept and this branch's one-line guard dropped.
 - Test: `tests/skill-onboarding.test.js` (8/8; checks `usesFury` against each class's resource).
 - Verification: `npm run build` ok; `npm test` 2593/2593; `node server/scripts/smoke.mjs` ok. Browser (debug guest): Mage and Paladin frames have no Fury bar, slot 3 Empty in K and G, pressing it casts nothing with Fury at 100; Warrior keeps the bar and Fury casts (100 → 0); campfire flame added to the scene, 0 failed shader programs, no GL errors; combat smoke (move, evade, attack, death, respawn, Mira quest step) pass.
 - Deploy needs: Pages, plus World 1 (shared `src/data` changed).

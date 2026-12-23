@@ -65,7 +65,8 @@ const fragmentShader = `
     if (mode > 0.5) {
       float d = dot(p,p);
       if (d >= 1.0) discard;
-      alpha = mode > 1.5 ? 1.0 - d : 0.21 * pow(max(1.0-d, 0.0), 3.0);
+      float falloff = max(1.0 - d, 0.0);
+      alpha = mode > 1.5 ? falloff : 0.21 * falloff * falloff * falloff;
       color = mode > 1.5 ? vec3(1.0,0.39,0.034) : vec3(1.0,0.12,0.008);
     } else {
       float y = vUv.y;

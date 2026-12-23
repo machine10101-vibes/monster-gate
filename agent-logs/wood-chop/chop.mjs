@@ -87,7 +87,7 @@ const real = await page.evaluate(async (held) => {
   const lit = new THREE.Group(); const floor = new THREE.Mesh(new THREE.PlaneGeometry(9, 9), new THREE.MeshBasicMaterial({ color: 0x3a4a38 })); floor.rotation.x = -Math.PI / 2;
   const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(2, 4, -3); lit.add(floor, new THREE.HemisphereLight(0xffffff, 0x556070, 2.2), key);
   g.scene.fog = null; g.scene.background = new THREE.Color(0x222833);
-  const { chopStand } = await import('/src/systems/gather.js');
+  const { chopStand } = await import('/src/systems/chopStand.js');
   const W = g.world; const nodes = [];
   for (const type of ['birch', 'oak', 'maple']) { const n = W.treeNodes.find((t) => t.type === type); if (n) nodes.push(['grove ' + type, n]); }
   const cv = document.createElement('canvas'); cv.width = nodes.length * 340; cv.height = 4 * 300; const ctx = cv.getContext('2d');
