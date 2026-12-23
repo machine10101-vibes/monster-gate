@@ -15,7 +15,9 @@ import { GOODS, GOODS_ORDER, TOOLS } from '../data/gathering.js';
 import { ITEMS } from '../data/items.js';
 import { gearReqs, reqText } from '../data/gearReq.js';
 import { MOUNTS, MOUNT_ORDER } from '../data/mounts.js';
+import { ELEMENTALS, ELEMENTAL_ORDER } from '../data/elementals.js';
 import { PETS, PET_ORDER } from '../data/pets.js';
+import { CLASSES, SKILLS } from '../data/skills.js';
 import { RIFT_COOLDOWN_MS, RIFT_MAX_PARTY, RIFT_WAVES } from '../data/rift.js';
 import { CAS_DENS } from '../data/casindoraDens.js';
 import { CHARTER_FISH_SPOTS, FISHING_CHARTER } from '../data/fishingCharter.js';
@@ -362,6 +364,17 @@ function build() {
       facts: [['Level', p.level], ['Gold', p.gold || 'Free'], ['Bite', p.bite], ['Speed', p.speed], ['Toughness', p.tough], ['Skill', p.pounce?.name]],
     });
   }
+  const summon = SKILLS.summonelemental;
+  for (const id of ELEMENTAL_ORDER) {
+    const e = ELEMENTALS[id];
+    const tree = CLASSES.mage.paths.find((q) => q.id === e.path).name;
+    add({
+      cat: 'mounts', id: `elemental_${id}`, name: e.name, group: 'Mage elementals', thumb: { kind: 'elemental', id }, level: summon.level,
+      sub: `Mage elemental · ${tree} tree`,
+      desc: e.blurb,
+      facts: [['Talent tree', tree], ['Called by', `${summon.name} (level ${summon.level}, ${summon.dur} s)`], ['Attack', `${e.basic.name}: ${e.basic.desc}`], ...e.skills.map((a) => [a.name, `${a.desc} Every ${a.cd} s.`])],
+    });
+  }
 
   const byKey = new Map(items.map((e) => [e.key, e]));
   const counts = Object.fromEntries(CATEGORIES.map(([c]) => [c, items.filter((e) => e.cat === c).length]));
@@ -389,7 +402,7 @@ function sortGroups(cat, names) {
         : cat === 'resources' ? GOODS_GROUPS.map(([, label]) => label)
           : cat === 'instances' ? ['Boss dens', 'Casindora instances', 'Gate Rift', 'Activities']
             : cat === 'monsters' ? ['Den bosses', 'Den & instance monsters', 'Overworld']
-              : cat === 'mounts' ? ['Mounts', 'Ranger pets'] : [];
+              : cat === 'mounts' ? ['Mounts', 'Ranger pets', 'Mage elementals'] : [];
   const rank = (n) => {
     const i = order.indexOf(n);
     return i < 0 ? order.length : i;

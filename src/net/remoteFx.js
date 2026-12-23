@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { GEAR } from '../data/catalog.js';
 import { castSkillVisual, clearSkillWorld, keepZones, posePet, updateSkillWorld } from '../systems/skillcast.js';
+import { keepElemental } from '../systems/elementals.js';
 import { SKILLFX, keepBuffAuras, lightningArc, meleeSwing } from '../systems/skillfx.js';
 import { ENCHANT_BY_ID } from '../data/enchanting.js';
 import { enchantProcFx, fireGuard, phoenixFx, regenFx } from '../systems/enchanting.js';
@@ -138,7 +139,7 @@ export function remoteFxGame(game, remote) {
   return g;
 }
 
-/** Take away everything a remote hunter's effects left in the world (pet, clouds, arcs). */
+/** Take away everything a remote hunter's effects left in the world (pet, elemental, clouds, arcs). */
 export function dropRemoteFx(remote) {
   const g = remote.fxGame;
   if (!g) return;
@@ -221,11 +222,11 @@ function auraGame(remote) {
   return remote.auraGame;
 }
 
-/** Keep a remote hunter's lasting effects (buff glows, pet, clouds, a leap about to land, enchantment aura) moving. */
+/** Keep a remote hunter's lasting effects (buff glows, pet, elemental, clouds, a leap about to land, enchantment aura) moving. */
 export function tickRemoteFx(remote, dt) {
   const act = remote.act;
   // A pet, a buff or a ground zone already going when this hunter came into view still needs its stand-in game.
-  if (!remote.fxGame && (act?.pe || act?.bf || act?.zn) && remote.game?.vfx && remote.model) remoteFxGame(remote.game, remote);
+  if (!remote.fxGame && (act?.pe || act?.el || act?.bf || act?.zn) && remote.game?.vfx && remote.model) remoteFxGame(remote.game, remote);
   const g = remote.fxGame;
   if (g) {
     guard(remote, 'tick', () => {
@@ -250,6 +251,7 @@ export function tickRemoteFx(remote, dt) {
       keepBuffAuras(g);
       if (act?.pe) remote.petKind = act.pe[0];
       posePet(g, act?.pe || null, dt);
+      keepElemental(g, act?.el || null, dt);
       // Their ground zones where theirs lie, a zone cast before this hunter came into view included.
       keepZones(g, act?.zn, !grace);
       updateSkillWorld(g, dt);
