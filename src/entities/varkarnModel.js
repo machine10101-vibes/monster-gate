@@ -109,7 +109,10 @@ function sleevePaint(q, vein = 0) {
   return chitin(q, t * 4);
 }
 
-/** Builds a creature: `make[id]()` returns the part cut for that joint; both halves of a pair share one builder. */
+/** Living crystal is drawn in its own colour: the screen's tone curve would bleach the amber out of it. */
+const veinMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+
+/** Carves every joint of a creature: `make(joint)` returns the part that hangs from it. */
 function kindOf(spec, make) {
   const geos = {};
   let tris = 0;
@@ -425,7 +428,7 @@ let varkarnKind = null;
 export function buildVarkarn() {
   if (!varkarnKind) varkarnKind = kindOf(VARKARN_SPEC, (p) => p.make());
   const mat = toonMaterial({ vertexColors: true, emissive: new THREE.Color(0x000000) });
-  const { root, groups: g } = instantiate(varkarnKind, mat);
+  const { root, groups: g } = instantiate(varkarnKind, mat, veinMat);
   const parts = {
     body: g.body,
     head: g.head,
@@ -598,7 +601,7 @@ export function tuskBeetleKind(mounted = false) {
 export function buildTuskBeetle(mounted = false) {
   const beetleKind = tuskBeetleKind(mounted);
   const mat = toonMaterial({ vertexColors: true, emissive: new THREE.Color(0x000000) });
-  const { root, groups: g } = instantiate(beetleKind, mat);
+  const { root, groups: g } = instantiate(beetleKind, mat, veinMat);
   const parts = {
     body: g.body,
     head: g.head,
