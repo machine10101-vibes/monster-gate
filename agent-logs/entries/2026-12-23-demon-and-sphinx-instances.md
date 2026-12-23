@@ -35,14 +35,14 @@ Building a hunter in a new suit: 0.7 to 1.3 s the first time, 0.17 to 0.21 s aft
 
 ## Checks
 
-On the finished source, 2026-12-23:
+On the source as merged with main (`df214878`), 2026-12-23, unless a line says otherwise:
 
-- `npm test`, every file, in parts: 2,860 pass, 0 fail. `npm run build`: pass. `node server/scripts/smoke.mjs`: "smoke ok". `npm run test:persistence`: 62 pass, 0 fail.
+- `npm test`, every file, in parts: 2,917 pass, 0 fail. `npm run build`: pass. `node server/scripts/smoke.mjs`: "smoke ok". `npm run test:persistence`: 62 pass, 0 fail.
 - `node agent-logs/den-looks/shaders.mjs`: all 79 shaders of six dens compile, 25 of them these two dens'. `npm run test:shaders` was not run: `puppeteer-core` is not installed here.
 - Two hunters on a local World 1 watching each other, `agent-logs/giant-dens/world1.mjs` with `DEN=hellmaw` and `DEN=riddletomb`: "NO PROBLEMS" in both. The same crew, mini boss and boss on both screens, 0 apart, nothing local; the same bolts, and the same eight boss states.
-- Two hunters in the new gear, `agent-logs/pit-sphinx/world1-gear.mjs`: "both screens agree" for six suits, 22 weapons and both hit effects, with no page errors. Suits, effects and panels were run again after the gauntlets and shields changed, with the same result.
-- The gear drawn in the bag, the character sheet and portrait (`worn.mjs`, `world1-gear.mjs`) and the character-select camp (`camp.mjs`).
-- Monsters beside an Orc Warrior, at rest and through each stroke (`models.mjs`); gear from every side and held (`gear.mjs`).
+- Two hunters in the new gear, `agent-logs/pit-sphinx/world1-gear.mjs`: "both screens agree" for six suits, 22 weapons and both hit effects, with no page errors.
+- The gear drawn in the bag, the character sheet and portrait (`world1-gear.mjs`). Before the merge only: `worn.mjs` and the character-select camp (`camp.mjs`).
+- Gear from every side, hands and held weapons (`gear.mjs`). Before the merge only, and their models have not changed since: the monsters beside an Orc Warrior, at rest and through each stroke (`models.mjs`).
 - Not checked: a real graphics card, a phone, or the live database. The migration has only been read by the tests.
 
 ## Failures and retries (all 2026-12-23)
@@ -66,6 +66,17 @@ On the finished source, 2026-12-23:
 - Gauntlets, seen in the two-hunter pictures. Error: a raised fist ended in a plain block. Cause: the sculpt stopped at the knuckles. Retry: four armoured fingers round the fist on all six suits (`fingers` in `regalia.js`). Outcome: closed gauntlets from every side, shields still clear of them.
 - Pitforged Plate, found by timing. Error: 1.5 s to build every time, against 0.3 to 0.4 s for older suits. Cause: a hunter carries two shields, each sculpted and meshed anew, and the Fiendmask worked out its relief for every voxel of a column. Retry: mesh a fine shield once and copy it, work a column out once. Outcome: 0.2 s after the first.
 - Camp pictures, iteration 1. Error: 112 s limit reached with no picture. Cause: a second browser was compiling at the same time. Retry: alone. Outcome: about 100 s, all four pictures.
+
+### Merging main (from 19:50 UTC)
+
+Main had gained the two throne instances (#877) and armour fitted to the hunter (#879). 24 files conflicted; both sides were kept in each.
+
+- Maps, iteration 1. Attempt: keep the interiors where they were planned, at x 3290 and 3540. Error: `tests/throne-halls.test.js`, "nobody else lives there: 39 !== 19" and "23 !== 19". Cause: the live throne halls stand on the same ground, so my demons stood in both. Retry: move the Hellmaw to x 3690 and the Tomb to x 3940; the throne halls stay. Outcome: passes, and `tests/giant-dens.test.js` now measures every Casindora den against the throne halls too.
+- Migration, found by reading. Error: this branch's copy of `grant_world_reward` was written before the throne gear and would have taken twenty live items off the list World 1 may grant. Cause: each migration restates the whole list. Retry: written again on top of `20261223173054`. Outcome: a test shows it only adds its own twenty.
+- Hellcaller, found by reading. Error: two different bolts were named `hellbolt`. Cause: the throne's knights took the name first. Retry: this one is `pitbolt`. Outcome: both draw their own.
+- Throne test, iteration 1. Error: `relichellmawonesword can be granted` failed. Cause: it looked for every reward in the throne's own migration. Retry: it looks in the newest. Outcome: passes.
+- Suits on the fitted body, iteration 1. Error: dark sleeve showed through the Jackalhide's linen bracers, and up to 1 cm of it through three other suits' (measured 0.3 to 1.1 units of 1.5 cm). Cause: the fitted arm is wider than the one the pieces were made to. Retry: the four bracers let out by that much. Outcome: none stands out, and a test measures it. The test's own first two runs failed: it counted the hand as sleeve, then built the plain body that hunters never wear.
+- Two-hunter den checks after the merge, iteration 1. Attempt: both dens at the same time. Errors: `page.evaluate: Target crashed` in the Tomb, and "hellmaw_chainwarden_15 is missing from Ann's screen". Cause: each check opens two full game pages, and four of them ran this machine out of memory (`Memory cgroup out of memory: Killed process 4225 (chrome-headless)`); both Hellmaw screens were still showing the first hall's 15 monsters when they were compared. Retry: one den at a time. Outcome: "NO PROBLEMS" in both, 24 monsters on each screen at the mini boss.
 
 ## Reflection
 
