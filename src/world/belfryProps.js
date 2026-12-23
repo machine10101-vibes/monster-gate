@@ -807,18 +807,19 @@ export function buildWreck(seed = 1) {
   // Thwarts across her, and the stem post standing up at the bow.
   for (const x of [16, 28, 40]) for (let z = -9; z <= 9; z += 0.5) for (let k = 0; k < 2; k++) put(x + k, 11, zc + z, OAK[3]);
   for (let k = 0; k < 24; k++) for (let w = 0; w < 2; w++) put(L - 3 + Math.sin(k * 0.1) * 1.6, k, zc + w - 1, OAK[k % 6 === 0 ? 1 : 3]);
-  const hull = castVoxels(M, S, L / 2, 3, zc);
+  // Settled a hand's breadth into the ground.
+  const hull = castVoxels(M, S, L / 2, 6, zc);
   const gear = carveForm({
     K: 1, box: [-30, 34, -1, 34, -24, 28], blend: 0.8, core: OAK[0],
     shapes: [
-      path('oak', [[-8, 14, -4], [6, 20, 6], [22, 24, 16], [30, 25, 20]], 1.7, 1.1), path('oak', [[4, 26, -2], [16, 20, 20]], 1, 0.8, { hard: true }),
-      slab('sail', [9, 15, 14], [8, 9, 0.9], 0.5, { rot: [-0.5, 0.36, 0.1] }), slab('sail', [21, 14, 20], [5, 7, 0.9], 0.5, { rot: [-0.34, 0.5, -0.12] }),
-      ...[0, 1, 2, 3, 4].map((k) => path('net', [[-14 + k * 3, 15, 8], [-15 + k * 3.4, 7, 15], [-16 + k * 4, 0, 19]], 0.6, 0.6, { hard: true })),
-      ...[0, 1, 2, 3].map((k) => path('net', [[-15, 13 - k * 3.6, 9 + k * 2.6], [1, 12 - k * 3.6, 9 + k * 2.8]], 0.5, 0.5, { hard: true })),
+      path('oak', [[-8, 11, -4], [6, 17, 6], [22, 21, 16], [30, 22, 20]], 1.7, 1.1), path('oak', [[4, 23, -2], [16, 17, 20]], 1, 0.8, { hard: true }),
+      slab('sail', [9, 12, 14], [8, 9, 0.9], 0.5, { rot: [-0.5, 0.36, 0.1] }), slab('sail', [21, 11, 20], [5, 7, 0.9], 0.5, { rot: [-0.34, 0.5, -0.12] }),
+      ...[0, 1, 2, 3, 4].map((k) => path('net', [[-14 + k * 3, 12, 8], [-15 + k * 3.4, 5.6, 15], [-16 + k * 4, 0, 19]], 0.6, 0.6, { hard: true })),
+      ...[0, 1, 2, 3].map((k) => path('net', [[-15, 10.6 - k * 3, 9 + k * 2.6], [1, 9.8 - k * 3, 9 + k * 2.8]], 0.5, 0.5, { hard: true })),
       ...[0, 1, 2].map((k) => ell('float', [-12 + k * 6, 1.4, 19 + (k % 2)], [1.6, 1.6, 1.6], { hard: true })),
     ],
     paint(q) {
-      if (q.tag === 'sail') return grain(q.x * 0.24, q.y * 0.24, 3, seed) > 0.66 || (q.y < 9 && grain(q.x * 0.6, 2, 2, seed) > 0.5) ? 0 : toneAt(SAIL, 0.32 + (frac(q.x * 0.2) < 0.16 ? -0.24 : 0) + Math.sin(q.x * 0.9 + q.y * 0.1) * 0.14 + grain(q.x * 0.2, q.y * 0.2, 7, seed) * 0.2);
+      if (q.tag === 'sail') return grain(q.x * 0.24, q.y * 0.24, 3, seed) > 0.66 || (q.y < 6 && grain(q.x * 0.6, 2, 2, seed) > 0.5) ? 0 : toneAt(SAIL, 0.32 + (frac(q.x * 0.2) < 0.16 ? -0.24 : 0) + Math.sin(q.x * 0.9 + q.y * 0.1) * 0.14 + grain(q.x * 0.2, q.y * 0.2, 7, seed) * 0.2);
       if (q.tag === 'net') return ROPE[1];
       if (q.tag === 'float') return toneAt([0x2a6a5a, 0x46a08a, 0x9ae0c6], 0.5 + q.ny * 0.4);
       return common(q, seed);

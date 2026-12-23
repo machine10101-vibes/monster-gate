@@ -349,7 +349,7 @@ export function buildBellwardenDen(world) {
     for (const p of posts) yard.put(lampPost[p.k % 2], p.x, FLOOR - 0.05, p.z, p.yaw, 1);
     const hulls = [buildWreck(1), buildWreck(2), buildWreck(3)];
     V.wrecks.forEach(([lx, lz, yaw, s], k) => yard.one('bellwarden-wreck', hulls[k % 3], lx + 0.5, FLOOR - 0.12, lz + 0.5, yaw, s * 0.86));
-    HULLS.forEach(([x, z, yaw, s], k) => yard.put(hulls[(k + 1) % 3], x, POOL - 0.75, z, yaw, s, 0, k % 2 ? 0.09 : -0.1));
+    HULLS.forEach(([x, z, yaw, s], k) => yard.put(hulls[(k + 1) % 3], x, POOL - 0.36, z, yaw, s, 0, k % 2 ? 0.09 : -0.1));
     const clams = [buildGiantClam(1), buildGiantClam(2)];
     CLAMS.forEach(([x, z, yaw, s], k) => yard.put(clams[k % 2], x, POOL - 0.4, z, yaw, s));
     const frames = [buildBellFrame(1), buildBellFrame(2)];
