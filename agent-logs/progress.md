@@ -6785,3 +6785,11 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - World 1 stays on `bc6cbeaf7d79`: nothing under `server/`, `src/data` or `supabase/` changed. The server reads `attackCombos.js` through `combatMath.js`, so its attack timings, damage, reach and lunges were compared for every weapon and combo step (1077 rows) against the live build: identical. No Render deploy, database or edge function change was needed.
 - What players see: planted feet hold and step one at a time, blows run from the hips to the wrist, eyes stay on the target, heavy finishers land on the ground in front, no whirls or giant leaps on ordinary cuts.
 - Not checked: fights on the live site by eye, phones, most skill casts by eye.
+## 2026-12-23 — The inventory updates while it is open
+- Request: "The hunters inventory should automatically update even if they have the inventory window open", for example when a fish finishes cooking.
+- Cause: the bag was drawn when it opened and after a click in it, never when its contents changed. Cooking, fishing, mining and chopping set a `bagDirty` flag that nothing read; the flag is gone.
+- Now `src/ui/liveBag.js` compares what the hunter carries four times a second and redraws an open window only when it changed. The Inventory window and the Storage Crate (its Carried side and the box) use it. It covers anything that changes the bag: cooked, caught, mined and chopped goods, parts, gear, gold, potions.
+- What the player was doing is kept: the tab, sort menu, search text, scroll and hover card stay; an open item menu stays, with its count and drop amount following the stack, and closes when the last of that item is gone; a press or a drag is finished before the redraw.
+- Verified: `npm run build`; client, server and smoke checks as listed in the pull request; five new tests (`tests/live-bag.test.js`); a hunter on a local World 1 cooking with the window open (`agent-logs/live-inventory/check.mjs`): the raw fish goes and the cooked one appears with the window untouched, and each of the points above.
+- Not checked: real devices, touch by hand. The Forge, Smithy, Fletching and Character windows still redraw on their own actions only.
+- Not merged or published. To release: the site only; no World 1, database or edge function change.

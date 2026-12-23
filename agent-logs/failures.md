@@ -2878,3 +2878,8 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Iteration 4, `npm test`: `sandwormhammer_twohand step 3 support gap 0.063`. Root cause: the new maul slam reached further than the second arm. Retry reason: main elbow bent in two steps (0.061, then under 0.06). Outcome: passed.
 - Iteration 4, new tests: `over still feet` found a real fault, standing hunters shuffled 3 cm with each breath; threshold raised. `the feet are at most 66 cm apart between the two screens` was my test: it did not announce each swing as the world does. Outcome: both pass.
 - Iteration 5, live check: `Cannot read properties of undefined (reading 'lengthSq')` in tryRoll. Root cause: my script called it without a direction. Outcome: script fixed, all pass.
+
+### 2026-12-23 — Inventory updates while open: the browser check
+- Task: live inventory. Iteration 1. Attempted approach: browser check with a guessed sign-in token. Exact error: `World 1 join refused at sign-in: auth That sign-in is not valid.` Root cause: the test server takes `ann` and `bea`. Retry reason: right token. Outcome: signed in.
+- Iteration 2: `Terminated` after 400 s with no output. Root cause: a 900x700 page is too slow to draw in software, and `tail` held the output back. Retry reason: 420x360 page, log to a file, fewer fish, bag and storage as two runs side by side. Outcome: both halves finish.
+- Iteration 3: `PROBLEM storage Carried side follows` with 3 cooked and 1 raw drawn, and 3 and 1 held. Root cause: the check gave up waiting before the last fish was done; the window was right. Retry reason: compare what is drawn with what is held. Outcome: passed.
