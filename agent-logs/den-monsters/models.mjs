@@ -131,7 +131,7 @@ try {
         const v = new THREE.Vector3(x, y, z).sub(at);
         d = Math.max(d, Math.abs(v.dot(right)) / (tan * cam.aspect) + v.dot(dir), Math.abs(v.y) / tan + v.dot(dir));
       }
-      d *= head ? 1.02 : fill * (wide ? 0.94 : 1.04);
+      d *= head ? (type === 'morrowgaunt' ? 2.1 : 1.02) : fill * (wide ? 0.94 : 1.04);
       const rise = view === 'above' ? 0.95 : 0.16;
       cam.position.set(at.x + Math.sin(ang) * d * Math.cos(rise), at.y + d * Math.sin(rise), at.z + Math.cos(ang) * d * Math.cos(rise));
       cam.lookAt(at);
