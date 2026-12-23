@@ -1,3 +1,4 @@
+import { jettySite, layJetty } from './casindoraJetty.js';
 import { hash2 } from '../engine/voxel.js';
 import { casindoraTownModels } from './casindoraTownModels.js';
 import { spawnRealmFolk } from '../entities/ambient.js';
@@ -452,32 +453,15 @@ export function dressTown(p, o) {
       place(T.fishRack, lx + 3, lz + 2, -0.3, 1, 1.2);
       for (const [dx, dz, k] of [[-1, -4, 0], [1, -4.5, 1], [5, -3, 2], [-6, 4, 3]]) place([M.barrel[0], M.crate[0], M.barrel[1], M.crate[1]][k], lx + dx, lz + dz, k, 1, 0.5);
       // Which way is the sea?
-      let best = null;
-      for (let k = 0; k < 24 && !best; k++) {
-        const a = (k / 24) * TAU;
-        for (let d = Math.min(hw, hd); d < Math.max(hw, hd) + 40; d += 2) {
-          const x = lx + Math.cos(a) * d;
-          const z = lz + Math.sin(a) * d;
-          if (!o.inTile(x, z)) break;
-          const kk = data.kind[idx(x, z)];
-          if (kk === 1 || kk === 2) {
-            best = { x, z, a, w: data.water[idx(x, z)] };
-            break;
-          }
-        }
-      }
+      const best = jettySite(o, lx, lz, { from: Math.min(hw, hd), to: Math.max(hw, hd) + 40 });
       if (best) {
         const ux = Math.cos(best.a);
         const uz = Math.sin(best.a);
         const rot = Math.atan2(ux, uz);
-        for (const s of [-6, 6]) {
-          const x = best.x - ux * 4 - uz * s;
-          const z = best.z - uz * 4 + ux * s;
-          put(C.dock, x, z, rot, 1, { y: best.w + 0.45 });
-          // A rowboat tied alongside the end of each dock, afloat.
-          const bx = x + ux * 9 + uz * 3.2;
-          const bz = z + uz * 9 - ux * 3.2;
-          if (o.inTile(bx, bz) && data.kind[idx(bx, bz)]) put(pick(T.rowboats, s > 0 ? 1 : 0), bx, bz, rot, 1, { y: best.w - 0.1 });
+        // Two jetties a boat's length apart, each with a rowboat alongside. They lie on the sides turned away from the
+        // fishing bank between them (casindoraFishing.js).
+        for (const s of [-1, 1]) {
+          layJetty(o, p.id, { ...best, x: best.x - uz * s * 6, z: best.z + ux * s * 6 }, { boat: s, scheme: s > 0 ? 'sky' : 'plain', seed: 3 + s });
         }
         // Two more boats pulled up on the shore.
         for (const s of [-1, 1]) {

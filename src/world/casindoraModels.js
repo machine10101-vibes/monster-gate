@@ -5,7 +5,7 @@ import { cyl, ringV, cone, masonry, archHalf } from './keepKit.js';
 /**
  * Voxel models for Casindora: the dwarf hold of Durnhal (the great gate carved into the mountain, the stone kings
  * that guard it, the squat stone houses, the great forge, rune stones and braziers), the mines (adits, rails, carts,
- * cranes, scaffolds, ore piles and veins), stone bridges sized to each crossing, docks, camps and waymarks.
+ * cranes, scaffolds, ore piles and veins), stone bridges sized to each crossing, camps and waymarks.
  * One voxel is S world units unless a builder says otherwise. Everything faces +z unless noted.
  */
 
@@ -333,16 +333,6 @@ export function buildStoneBridge(span, width) {
   return parts;
 }
 
-/** A plank dock on posts, `len` units long along +z. */
-export function buildDock(len = 12) {
-  const L = Math.round(len / S);
-  const m = new VoxelModel(16, 16, L);
-  for (let z = 0; z < L; z++) for (let x = 1; x < 15; x++) m.set(x, 11, z, plank(x + (z % 2) * 3, 0, z));
-  for (let z = 2; z < L; z += 12) for (const x of [1, 13]) m.box(x, 0, z, x + 2, 12, z + 2, TIMBER);
-  m.box(1, 12, L - 2, 3, 15, L, TIMBER);
-  return bundle([[m, S, 8, 11, 0]]);
-}
-
 /** A wooden waymark post with arms pointing three ways. */
 export function buildWaymark() {
   const m = new VoxelModel(16, 22, 16);
@@ -412,7 +402,6 @@ export function casindoraModels() {
     scaffold: buildScaffold(8, 6),
     orePiles: [0xd08a3a, 0x6ad0ff, 0x8a3ad0, 0xd8d8e0].map((c, i) => buildOrePile(c, i + 1)),
     oreVeins: { copper: buildOreVein(0xe08a3a, 1), ice: buildOreVein(0x9ae8ff, 2), obsidian: buildOreVein(0x8a4ad8, 3), gold: buildOreVein(0xf0c040, 4), iron: buildOreVein(0xb8c0d0, 5) },
-    dock: buildDock(12),
     waymark: buildWaymark(),
     cairns: [1, 2].map((s) => buildCairn(s)),
     tents: [0xc8b48a, 0x8a6a4a, 0xa8b8c8].map((c) => buildMinerTent(c)),

@@ -10,7 +10,8 @@ import { DEEPWELL_ORE_BASE, DEEPWELL_SPOTS } from '../data/deepwellOres.js';
 import { CAS_FISH_SPOTS } from '../data/casindoraFishing.js';
 import { SAND_MINE } from './desert.js';
 import { originOf, TILES } from './tiles.js';
-import { buildDock, buildMineCart, buildMineFrame, buildOrePile, buildOreRock, buildWoodStump } from './gatherModels.js';
+import { buildMooringLine, buildPierPiece, buildRowboat, pierLamps } from './windwardModels.js';
+import { buildMineCart, buildMineFrame, buildOrePile, buildOreRock, buildWoodStump } from './gatherModels.js';
 import { buildOak } from './models.js';
 import { goodsVoxels } from './gatherModels.js';
 import { meshFrom } from '../entities/humanoid.js';
@@ -220,19 +221,30 @@ function hashAngle(n) {
 
 function buildLake(world) {
   const y = -1.5;
-  const cx = (DOCK.x0 + DOCK.x1) / 2;
-  const parts = buildDock({ length: DOCK.x1 - DOCK.x0, width: DOCK.hw * 2, baseY: y, deckY: DOCK.y });
-  world.place(parts, cx, y, DOCK.z, 0, 1);
+  // Laid in three of the coast's pier lengths, the landward arch at x1 and the lamp head out over the lake at x0. The
+  // pieces run out along +x, so each is turned about.
+  const len = (DOCK.x1 - DOCK.x0) / 3;
+  const base = { len, wid: DOCK.hw * 2, drop: DOCK.y - y, waterline: WATER_Y - DOCK.y };
+  const lengths = [{ shore: true, seed: 4 }, { berth: 1, tie: [true, true], seed: 6 }, { head: true, seed: 8 }];
+  lengths.forEach((o, i) => {
+    const opts = { ...base, ...o };
+    const x = DOCK.x1 - len * (i + 0.5);
+    world.place(buildPierPiece(opts), x, DOCK.y, DOCK.z, Math.PI, 1);
+    for (const [lx, ly, lz] of pierLamps(opts)) world.lightSpots.push({ x: x - lx, y: DOCK.y + ly, z: DOCK.z - lz, color: 0xffc766 });
+  });
   world.dock = { ...DOCK };
-
-  for (const k of [0, 1, 2, 3]) {
-    const px = DOCK.x0 + 0.35 + k * 3.35;
-    if (px > DOCK.x1 - 1) continue;
-    world.circle(px, DOCK.z - DOCK.hw - 0.05, 0.22);
-    world.circle(px, DOCK.z + DOCK.hw + 0.05, 0.22);
+  // The rope rails and the head's cross rail stop a hunter; the arch's posts stand either side of the way on.
+  for (const s of [-1, 1]) world.box((DOCK.x0 + DOCK.x1) / 2 - 0.4, DOCK.z + s * (DOCK.hw + 0.25), (DOCK.x1 - DOCK.x0) / 2 - 0.4, 0.12);
+  world.box(DOCK.x0 + 0.1, DOCK.z, 0.12, DOCK.hw + 0.3);
+  // A rowboat on the berth, clear of the fishing spots, made fast stem and stern.
+  const berthX = DOCK.x1 - len * 1.5;
+  const boatZ = DOCK.z - DOCK.hw - 1.1;
+  world.place(buildRowboat({ scheme: 'green', seed: 12, scale: 0.85 }), berthX - 0.5, WATER_Y, boatZ, Math.PI, 1);
+  for (const e of [-1, 1]) {
+    const from = { x: berthX + e * 1.25, z: DOCK.z - DOCK.hw + 0.3 };
+    const to = { x: berthX - 0.5 + e * 1.5, z: boatZ + 0.15 };
+    world.place(buildMooringLine(Math.hypot(to.x - from.x, to.z - from.z), WATER_Y + 0.4 - DOCK.y - 0.2, 0.08), from.x, DOCK.y + 0.2, from.z, Math.atan2(-(to.z - from.z), to.x - from.x), 1);
   }
-  world.lightSpots.push({ x: DOCK.x0 + 0.5, y: DOCK.y + 1.55, z: DOCK.z - DOCK.hw, color: 0xffc766 });
-  world.lightSpots.push({ x: DOCK.x0 + 0.5, y: DOCK.y + 1.55, z: DOCK.z + DOCK.hw, color: 0xffc766 });
   world.torch(DOCK.x1 + 0.9, DOCK.z - 2.1, 0xffa040);
   world.torch(DOCK.x1 + 0.9, DOCK.z + 2.1, 0xffa040);
   const m = world.models;

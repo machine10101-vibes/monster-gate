@@ -6,7 +6,7 @@ import { TILE } from '../engine/materials.js';
 import { W, ZONE, WATER_Y } from './terrain.js';
 import { markGateDressing } from './gateClearing.js';
 import { PIER_PIECE } from './jungleShips.js';
-import { pierLamps } from './windwardModels.js';
+import { buildGangplank, buildMooringLine, pierLamps } from './windwardModels.js';
 
 /**
  * The jungle block west of Brookside and Longacre: Mirrormere Oasis (53), Silverrun Canopy (52),
@@ -133,6 +133,14 @@ export function jungleFeature(h, x, z, spec) {
       const dune = zz < 108 ? (fbm((spec.ox + x) * 0.09, (spec.oz + z) * 0.09, spec.seed + 4, 2) - 0.5) * 0.9 : 0;
       out = { h: lerp(h, profile(zz) + dune, smoothstep(72, 92, zz)), kind: 0 };
       h = out.h;
+    }
+  }
+  // The beach is dug out under the piers' landward planks, which lie level with the sand (PIER_Y): it covered the boards.
+  if (spec.piers && h > PIER_Y - 0.5) {
+    for (const p of spec.piers) {
+      if (Math.abs(Math.floor(x) - p.x) > 1 || z < p.z0 || z > p.z1) continue;
+      h = PIER_Y - 0.5;
+      out = { h, kind: out?.kind ?? 0 };
     }
   }
   // Berths: the sea bed under each moored ship is dredged so the whole hull floats, but only where it is already sea.
@@ -674,7 +682,10 @@ function buildPier(world, land, spec, J, p, place, jun) {
     // Every other length carries a lamp, on the side away from the berthed ship; the last one is the pier head.
     const last = k === run - 1 && !platform && end;
     const lamp = !last && k % 2 === 1 ? (p.side > 0 ? 1 : 2) : 0;
-    const parts = last ? end : pick(J.pierSegment, lamp);
+    // Where the ship lies alongside there are bollards and a ladder instead of rails: the two lengths by her waist.
+    // The pier's own -z side faces +x in the world.
+    const berth = !platform && p.ship && J.pierBerth && (k === 2 || k === 3);
+    const parts = last ? end : berth ? pick(J.pierBerth, (p.side > 0 ? 0 : 2) + (k - 2)) : k === 0 && J.pierBird ? pick(J.pierBird, 0) : pick(J.pierSegment, lamp);
     const zc = zs + 4 + k * 8;
     world.place(parts, px, PIER_Y, zc, -Math.PI / 2, 1);
     // The pier runs out along +z, so a lamp at the model's (x, z) burns at world (px - z, zc + x).
@@ -707,6 +718,7 @@ function buildPier(world, land, spec, J, p, place, jun) {
       for (let z = sz + berth.stern; z <= sz + berth.bow; z += 4) world.occupy(sx, z, berth.beam + 2);
       world.box(sx, sz + (berth.stern + berth.bow) / 2, berth.beam - 0.6, (berth.bow - berth.stern) / 2 - 1);
       world.lightSpots.push({ x: sx, y: WATER_Y + 5, z: sz - 8 * p.side, color: 0xffb347 });
+      moorShip(world, p, px, zs, zEnd, sx, sz);
       if (royal) {
         // Captain Merrow waits on the pier by the ship; the voyage to Falenstine starts with him.
         (world.npcSpots ||= {})['merrow-shore'] = { x: px + SHORE_DOCK.captainDx, z: zs + SHORE_DOCK.captainDz };
@@ -734,6 +746,40 @@ function buildPier(world, land, spec, J, p, place, jun) {
     info.z1 = zEnd + 10;
     addPierFishing(world, px, zEnd, info);
   }
+}
+
+/** Half a moored ship's breadth at her rail, `along` metres forward of amidships. */
+const railHalf = (ship, along) => (ship === 'royal' ? 5.6 : 3.8) * (along > 6 ? Math.max(0.35, 1 - (along - 6) / (ship === 'royal' ? 22 : 11)) : along < -9 ? 0.92 : 1);
+
+/** A line from a point on the pier to one on the ship, sagging between. */
+function mooringLine(world, a, b, sag = 0.35) {
+  world.place(buildMooringLine(Math.hypot(b.x - a.x, b.z - a.z), b.y - a.y, sag), a.x, a.y, a.z, Math.atan2(-(b.z - a.z), b.x - a.x), 1);
+}
+
+/** What ties a ship to her pier: bow, stern and spring lines, and a gangplank up to her waist. */
+function moorShip(world, p, px, zs, zEnd, sx, sz) {
+  const royal = p.ship === 'royal';
+  const rail = WATER_Y + 3.45;
+  const hull = (along, y = rail) => ({ x: sx - p.side * (railHalf(p.ship, along) - 0.1), y, z: sz + along });
+  // The galleon lies off the fishing stage, the pirates close along the pier itself.
+  const edge = px + p.side * (royal ? 4.2 : 1.05);
+  const wz = royal ? zEnd + 5.85 : zs + 27.7;
+  const top = hull(wz - sz);
+  const run = Math.abs(top.x - edge);
+  world.place(buildGangplank({ run, rise: rail - PIER_Y - 0.1, wid: royal ? 1.2 : 0.9, seed: royal ? 4 : 2 }), edge, PIER_Y, wz, p.side > 0 ? 0 : Math.PI, 1);
+  world.box(px + p.side * (royal ? 4.7 : 1.45), wz, royal ? 0.5 : 0.3, royal ? 0.7 : 0.55);
+  if (royal) {
+    const post = (z) => ({ x: px + p.side * 5.3, y: PIER_Y + 0.55, z });
+    mooringLine(world, post(zEnd - 0.3), hull(-12, WATER_Y + 4.2), 0.7);
+    mooringLine(world, post(zEnd + 5), hull(3.6), 0.5);
+    mooringLine(world, post(zEnd + 10.3), hull(11, WATER_Y + 3.3), 0.8);
+    return;
+  }
+  const bollard = (z) => ({ x: px + p.side * 1.4, y: PIER_Y + 0.25, z });
+  mooringLine(world, bollard(zs + 17.9), hull(-10.5, WATER_Y + 4), 0.3);
+  mooringLine(world, bollard(zs + 22.1), hull(-6), 0.15);
+  mooringLine(world, bollard(zs + 30.1), hull(4), 0.3);
+  mooringLine(world, { x: px + p.side * 2, y: PIER_Y + 0.6, z: zEnd - 0.45 }, hull(11.5, WATER_Y + 3.4), 0.3);
 }
 
 const SEA_FISH = ['tuna', 'stingray', 'tigershark'];
