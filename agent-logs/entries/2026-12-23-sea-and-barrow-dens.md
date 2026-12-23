@@ -71,3 +71,4 @@ PR #860, a new way of drawing the ground, reached `main` while #863 waited for i
 - Change: `ownStone`, an option of `buildTerrainMeshes`, draws a land cell by cell in its own colours. The three dens use it. The Ironhide Hollow, the Titan's Fold, the Emberdeep and the Darksycle Den were compared both ways and stay on the new ground, which suits them.
 - Test: the three dens keep the colour painted on every cell, and the church's slabs differ. It fails without the change.
 - Photographed again: the three dens match the pictures in `agent-logs/den-looks/`, with no console errors. The gate scenes on the strand and the moor stand well on the new ground.
+- Released: PR #868, merged as `af527efe`, after 2,795 tests with 0 failures, build and smoke check. Its Pages run passed `verify` and `build-and-publish`; at 16:45 UTC the site showed build `303b5af`, the next commit on `main`, which holds it. Client only.
