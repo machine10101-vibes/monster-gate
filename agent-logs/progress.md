@@ -6919,3 +6919,9 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Before merging, on the branch merged with main at 8f2ee560: 2596 tests pass, 0 fail; build and server smoke ok; walk-up check passes on wild pine, willow, palm, redwood, oak and baobab. #803 (two dens) reached main just before the merge and touches none of the same files. PR checks `test-and-build` and `verify`: success.
 - Deploys: no World 1 deploy, database or edge function change needed; World 1 runs a19fae51.
 - Not checked: the live site by playing it, phones, a real graphics card, steep ground.
+
+## 2026-12-23 — Release: big catches clear the charter boat's rail (#807)
+- Request: "Merge and publish". Squash-merged as `cde41658`. On the merged head `7fa1aaae`: build ok, `npm test` 2598 pass, 0 fail, smoke ok, quest check exit 0; CI `verify` (second run) and `test-and-build` passed.
+- Runs passed: Build and publish GitHub Pages 51294946424, World 1 production verification 51294946469. monstergate.online served `75caaa6`, which includes it.
+- World 1 not deployed: it uses none of the files changed here. No database or edge function change.
+- Not checked: fishing on the live site, phones, the Casindora ice holes.
