@@ -7121,3 +7121,11 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Main moved five times while this waited (water visuals, #820, #811, #818, #824 Vite 8.3.8); every merge of main was resolved per the AGENTS.md conflict rule (all conflicted files checked for markers, none committed). Merges were refused three times (see `failures.md`). CI `test-and-build` and `verify` passed on two earlier heads; the last two merges of main were verified locally on the exact merged tree instead (`npm ci` for Vite 8.3.8, `npm run build` ok, `npm test` 2639/2639) and merged at once.
 - Squash-merged as `e9f8380`. Pages run 51313675989 and World 1 production verification 51313675904 passed on it. `gh-pages` `version.json` is now `{"build":"a3b8cc5"}` (#822, merged after, contains this change).
 - No World 1 Render deploy (client-only), no database or edge function change. Not checked: monstergate.online itself, real devices.
+
+
+## 2026-12-23 — Released: Shadowstep and Death Mark fixes (#822)
+
+- PR #822, squash `a3b8cc5d`; both GitHub checks passed. Last full run on the merged code: 1444 + 1198 = 2642 pass, 0 fail; persistence 62 pass; build and smoke ok.
+- Pages run 51314187954 and World 1 production verification 51314187949: success. monstergate.online `version.json` read `a3b8cc5`, then `304dbf1` after #828.
+- World 1: Render deploy `dep-dclqjvc0916s73a7ufmg` live at 11:03 UTC, `/healthz` build `304dbf1e7ce5`. It carries #822, and also #828 (arrows back from bodies), which had just merged and needed the same deploy. One hunter was online while it restarted.
+- No database or edge function change. Not checked: phones, bosses, two real players on the live world.
