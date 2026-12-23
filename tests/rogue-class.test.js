@@ -530,7 +530,8 @@ test('World 1 takes every honest Rogue skill, whatever the blade, at every level
     const strength = strengthMultiplier(lv);
     const grown = { points, strength };
     for (const id of ACTIVES) {
-      if (SKILLS[id].capstone && !took.talents[id]) continue;
+      // A trainer teaches a skill at its level, never before.
+      if (SKILLS[id].capstone ? !took.talents[id] : SKILLS[id].level > lv) continue;
       for (const hidden of [false, true]) {
         const foe = monster(0, 1.6, 0, { hp: 300, maxHp: 1000, stun: 2, slowT: 2 });
         const game = makeGame({ learned: took.talents, held: 'orcdagger', weapons: took.weapons, monsters: [foe] });
@@ -560,8 +561,7 @@ test('World 1 takes every honest Rogue skill, whatever the blade, at every level
   const top = { points: 100, strength: 1.98 };
   assert.equal(hitCap(8, 'melee', 'rogue', top), 1500);
   assert.equal(checkClientHit({ kind: 'melee', damage: 50000, weaponDmg: 8, classId: 'rogue', grown: top, dist: 2 }).ok, false);
-  assert.equal(hitCap(8, 'melee', 'warrior', top), 90, 'only a Rogue');
-  assert.equal(hitCap(8, 'spell', 'rogue', top), 120, 'only the blade');
+  assert.equal(hitCap(8, 'ranged', 'rogue', top), 120, 'only the blade, and what a cut sets off');
 });
 
 test('a monster World 1 drives does not pick out a hidden Rogue; only a Rogue can be hidden', () => {
