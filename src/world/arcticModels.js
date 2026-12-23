@@ -2,6 +2,7 @@ import { VoxelModel, RNG, hash3, jitter, mix, shade } from '../engine/voxel.js';
 import { bundle, J } from './models.js';
 import * as K from './treeKit.js';
 import { fieldRock } from './rockSculpt.js';
+import { buildDrift } from './driftModel.js';
 
 /** Props for the four Arctic tiles: frosted pines, ice, drifts, igloos, bones and the yeti nest. */
 
@@ -223,18 +224,10 @@ export function buildSnowRock(seed, big = false) {
   return fieldRock(seed, big, 'snow', rx * 0.25 + 0.06, rz * 0.25 + 0.06, ry * 0.225 + 0.05);
 }
 
+/** A snowdrift, in the snowfield's own white. */
+const DRIFT = [0xd2e2f6, 0xd8e6f8, 0xcddef4, 0xdeebfa];
 export function buildSnowMound(seed) {
-  const rng = new RNG(seed * 19 + 4);
-  const M = new VoxelModel(30, 10, 30);
-  const n = rng.int(2, 4);
-  for (let i = 0; i < n; i++) {
-    const rx = rng.range(5, 10);
-    const rz = rng.range(5, 10);
-    blob(M, 15 + rng.range(-5, 5), 1.2, 15 + rng.range(-5, 5), rx, rng.range(2.4, 4.4), rz, (x, y, z) => snowCol(x, y, z, seed), seed + i, 0.7);
-  }
-  for (let z = 0; z < 30; z++)
-    for (let x = 0; x < 30; x++) if (M.has(x, 0, z) && hash3(x, 0, z, seed + 9) > 0.8) M.set(x, 0, z, iceCol(x, 0, z, 0.6, seed));
-  return bundle([[M, 0.125, 15, 0, 15]]);
+  return buildDrift(seed, (x, y, z, s) => jitter(DRIFT[Math.floor(hash3(x >> 1, y, z >> 1, 702 + s) * DRIFT.length)], 0.012, hash3(x, y, z, 703 + s)));
 }
 
 export function buildCairn(seed) {

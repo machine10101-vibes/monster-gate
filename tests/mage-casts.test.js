@@ -17,7 +17,7 @@ function body(file, name) {
 }
 
 test('every active mage skill has its own animation for a wand hand and for a war staff', () => {
-  assert.equal(ACTIVE.length, 17);
+  assert.equal(ACTIVE.length, 18);
   const seen = new Map();
   for (const id of ACTIVE) {
     const pose = SKILL_POSES[id];

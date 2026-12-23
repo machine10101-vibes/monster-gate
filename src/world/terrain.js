@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { fbm, hash2, smoothstep, lerp, clamp, valueNoise } from '../engine/voxel.js';
 import { TILE, tileUV } from '../engine/materials.js';
+import { FACE, landMaterial, topLayer, wallFace, wallLayer } from '../engine/ground.js';
+import { shiftAt } from './relax.js';
 import { STARTER } from './tiles.js';
 
 export const W = 144;
@@ -409,6 +411,36 @@ export function featherGround(data, width, depth, ox = 0, oz = 0) {
   return { top, tint };
 }
 
+const WHITE = [1, 1, 1];
+/** How far under the surface a bed is still seen through the water. */
+const BED_SHOWS = 2.1;
+/** Ground up to this far above the water slopes down to it. */
+const BEACH = 0.5;
+/** The ground shader's face for a wall of `tile` facing along x or z, from its lip down to its foot. */
+const sideFace = (tile, dx, lip, foot) => {
+  const [layer, hang] = wallLayer(tile);
+  return [layer, wallFace(dx !== 0 ? 0 : 1, hang), lip, foot];
+};
+/** Turn the last wall's normal to face the way the shifted wall does. */
+function turnWall(pos, nor, base) {
+  const a = base * 3;
+  const dx = pos[a + 3] - pos[a];
+  const dz = pos[a + 5] - pos[a + 2];
+  const l = Math.hypot(dx, dz);
+  if (l < 1e-4) return;
+  // Walls are wound so that their outside lies to the right of the run from their first corner to their second.
+  let nx = -dz / l;
+  let nz = dx / l;
+  if (nx * nor[a] + nz * nor[a + 2] < 0) {
+    nx = -nx;
+    nz = -nz;
+  }
+  for (let k = 0; k < 4; k++) {
+    nor[a + k * 3] = nx;
+    nor[a + k * 3 + 2] = nz;
+  }
+}
+
 export function buildTerrainMeshes(data, material, opt = {}) {
   const width = opt.width || W;
   const depth = opt.depth || W;
@@ -427,6 +459,46 @@ export function buildTerrainMeshes(data, material, opt = {}) {
     const outside = opt.outside?.(x, z);
     return outside == null ? -3 : outside;
   };
+  // Ground drawn by the ground shader (src/engine/ground.js) carries what each face is; the land's plan goes to
+  // the shader as textures, so the tops need no colour of their own.
+  const ground = !!material.userData?.ground;
+  // The bed under shallow water. The water over it is clear enough to see it (world.js), so it is drawn as far out
+  // as it shows: down to BED_SHOWS under the surface, and a couple of cells from any bank however deep it is.
+  const levelOf = opt.waterAt || ((x, z) => (data.water && data.water[z * width + x] > -90 ? data.water[z * width + x] : WATER_SURFACE));
+  const sunk = ground ? new Uint8Array(width * depth) : null;
+  if (ground) {
+    for (let z = 0; z < depth; z++) for (let x = 0; x < width; x++) {
+      const i = z * width + x;
+      if (!data.dry?.[i] && H[i] < levelOf(x, z) - 0.02) sunk[i] = 1;
+    }
+  }
+  const isSunk = (x, z) => x >= 0 && z >= 0 && x < width && z < depth && sunk[z * width + x] === 1;
+  // Rolling ground runs down into the water as one slope. Where the two meet it is held up to the water's level,
+  // so the shore lies where the water's own edge is.
+  const shoreH = (vx, vz, y) => {
+    let level = 99;
+    for (let k = 0; k < 4; k++) if (isSunk(vx - (k & 1), vz - (k >> 1))) level = Math.min(level, levelOf(vx - (k & 1), vz - (k >> 1)));
+    if (level > 98 || y >= level - 0.02) return y;
+    for (let k = 0; k < 4; k++) if (hAt(vx - (k & 1), vz - (k >> 1)) >= level - 0.02) return level - 0.02;
+    return y;
+  };
+  // A beach on stepped ground: the water's own level at a grid corner where low ground (up to BEACH above it) meets
+  // the water, for the sand and the bed to slope to alike. Null where a real bank stands there, or no water.
+  const beachAt = (vx, vz) => {
+    let level = 99;
+    for (let k = 0; k < 4; k++) if (isSunk(vx - (k & 1), vz - (k >> 1))) level = Math.min(level, levelOf(vx - (k & 1), vz - (k >> 1)));
+    if (level > 98) return null;
+    let land = false;
+    for (let k = 0; k < 4; k++) {
+      const x = vx - (k & 1);
+      const z = vz - (k >> 1);
+      if (x >= 0 && z >= 0 && x < width && z < depth && data.dry?.[z * width + x]) return null;
+      const h = hAt(x, z);
+      if (h > level + BEACH) return null;
+      if (h >= level - 0.02) land = true;
+    }
+    return land ? level - 0.02 : null;
+  };
   const cornerH = (x, z) => {
     let s = 0;
     let n = 0;
@@ -438,15 +510,41 @@ export function buildTerrainMeshes(data, material, opt = {}) {
         n += 1;
       }
     }
-    return n ? s / n : hAt(Math.max(0, Math.min(width - 1, x)), Math.max(0, Math.min(depth - 1, z)));
+    const y = n ? s / n : hAt(Math.max(0, Math.min(width - 1, x)), Math.max(0, Math.min(depth - 1, z)));
+    if (!ground) return y;
+    // Under a bridge the ground keeps clear of the deck.
+    return Math.min(shoreH(x, z, y), opt.under?.(x, z) ?? 99);
   };
   const cliffCell = (x, z) => {
     if (x < 0 || z < 0 || x >= width || z >= depth) return true;
     const i = z * width + x;
     const zn = zone[i];
+    if (ground) return zn === ZONE.MINE;
     return zn === ZONE.WATER || zn === ZONE.MINE || zn === ZONE.LAKE || H[i] < WATER_Y + 0.02;
   };
   const chunks = [];
+  const mat = ground ? landMaterial({ ...data, top, tint }, { width, depth, ox, oz, beyond: opt.beyond, smooth }) : material;
+  // How far the drawn grid corners stand off the plan's (src/world/relax.js).
+  const shift = opt.shift || null;
+  const moved = [0, 0];
+  const bedShows = (x, z) => {
+    if (H[z * width + x] > levelOf(x, z) - BED_SHOWS) return true;
+    for (let dz = -2; dz <= 2; dz++)
+      for (let dx = -2; dx <= 2; dx++) {
+        const xx = x + dx;
+        const zz = z + dz;
+        if (xx >= 0 && zz >= 0 && xx < width && zz < depth && sunk[zz * width + xx] === 0) return true;
+      }
+    return false;
+  };
+  /** The bed at a grid corner: the highest of the drowned cells round it, so the banks' feet always reach it. */
+  const bedAt = (vx, vz) => {
+    if (smooth) return cornerH(vx, vz);
+    let y = beachAt(vx, vz) ?? -99;
+    if (y > -99) return y;
+    for (const [cx, cz] of [[vx - 1, vz - 1], [vx - 1, vz], [vx, vz - 1], [vx, vz]]) if (isSunk(cx, cz)) y = Math.max(y, H[cz * width + cx]);
+    return y;
+  };
 
   const uvCache = {};
   const uvOf = (t) => (uvCache[t] ??= tileUV(t));
@@ -458,15 +556,30 @@ export function buildTerrainMeshes(data, material, opt = {}) {
       const uv = [];
       const col = [];
       const idx = [];
+      const faces = [];
+      const shifts = [];
 
-      const quad = (p, n, uvs, cols) => {
+      // `face`: [layer, face code, and for a wall the height of its lip and its foot].
+      const quad = (p, n, uvs, cols, face) => {
         const base = pos.length / 3;
         for (let k = 0; k < 4; k++) {
-          pos.push(p[k][0], p[k][1], p[k][2]);
+          let px = p[k][0];
+          let pz = p[k][2];
+          if (shift) {
+            shiftAt(shift, width, depth, px - ox, pz - oz, moved);
+            px += moved[0];
+            pz += moved[1];
+            shifts.push(Math.round(moved[0] * 254), Math.round(moved[1] * 254), 0, 0);
+          } else if (ground) shifts.push(0, 0, 0, 0);
+          pos.push(px, p[k][1], pz);
           nor.push(n[0], n[1], n[2]);
-          uv.push(uvs[k][0], uvs[k][1]);
+          if (ground) {
+            const [layer, code, lip = 0, foot = 0] = face;
+            faces.push(layer, code, clamp(Math.round((lip - p[k][1]) * 16), 0, 255), clamp(Math.round((lip - foot) * 16), 0, 255));
+          } else uv.push(uvs[k][0], uvs[k][1]);
           col.push(cols[k][0], cols[k][1], cols[k][2]);
         }
+        if (shift && n[1] === 0) turnWall(pos, nor, base);
         idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
       };
 
@@ -482,6 +595,13 @@ export function buildTerrainMeshes(data, material, opt = {}) {
           const { u0, u1, vTop, vBot } = uvOf(tl);
 
           const grassy = tl === TILE.GRASS || tl === TILE.FLOWER_GRASS;
+          if (ground && sunk[i]) {
+            if (!bedShows(x, z)) continue;
+            const y = [bedAt(x, z), bedAt(x, z + 1), bedAt(x + 1, z + 1), bedAt(x + 1, z)];
+            const ps = [[x + ox, y[0], z + oz], [x + ox, y[1], z + oz + 1], [x + ox + 1, y[2], z + oz + 1], [x + ox + 1, y[3], z + oz]];
+            quad(ps, [0, 1, 0], null, [WHITE, WHITE, WHITE, WHITE], [topLayer(tl), FACE.TOP]);
+            continue;
+          }
           const aoAt = (sx, sz) => {
             const lift = grassy ? 1.4 : (smooth ? 0.85 : 0.55);
             const s1 = hAt(x + sx, z) > h + lift ? 1 : 0;
@@ -523,6 +643,8 @@ export function buildTerrainMeshes(data, material, opt = {}) {
             const wh = hAt(wx, wz);
             let y = wh;
             if (!skirtOk(tileAt(wx, wz))) return y;
+            const beach = ground ? beachAt(vx, vz) : null;
+            if (beach != null) return Math.min(wh, beach);
             for (const [cx, cz] of [[vx - 1, vz - 1], [vx - 1, vz], [vx, vz - 1], [vx, vz]]) {
               if (cx === wx && cz === wz) continue;
               // Never weld across a tile border. Neighbour tiles have their
@@ -537,8 +659,8 @@ export function buildTerrainMeshes(data, material, opt = {}) {
               if (drop <= 0 || drop > 1.001) continue;
               // Never weld into the pool — a 0.4–1 wu shore/island drop
               // became a sky-coloured sliver at the waterline. Leave mines
-              // welding; those 1 wu ramps are the oak tent terrace.
-              if (nh < WATER_Y + 0.02) continue;
+              // welding; those 1 wu ramps are the oak tent terrace. Where the bed is drawn a strand runs right down.
+              if (nh < (ground ? WATER_SURFACE - 0.02 : WATER_Y + 0.02)) continue;
               if (!skirtOk(tileAt(cx, cz))) continue;
               y = Math.min(y, nh);
             }
@@ -546,7 +668,7 @@ export function buildTerrainMeshes(data, material, opt = {}) {
           };
           const weldCorner = (vx, vz) => weldOf(x, z, vx, vz);
           // Where the top of an in-tile neighbour cell really sits at a vertex (rolled, welded or flat).
-          const topAt = (wx, wz, vx, vz) => (smooth && !cliffCell(wx, wz) ? cornerH(vx, vz) : weldOf(wx, wz, vx, vz));
+          const topAt = (wx, wz, vx, vz) => (ground && isSunk(wx, wz) ? bedAt(vx, vz) : smooth && !cliffCell(wx, wz) ? cornerH(vx, vz) : weldOf(wx, wz, vx, vz));
           if (!roll) {
             y00 = weldCorner(x, z);
             y01 = weldCorner(x, z + 1);
@@ -555,11 +677,16 @@ export function buildTerrainMeshes(data, material, opt = {}) {
           }
           const border = x === 0 || z === 0 || x === width - 1 || z === depth - 1;
           const pad = grassy ? (border ? 0.04 : 0.015) : 0;
+          // Cells drawn off the plan share their corners exactly. Only a land's outer edge laps over the next land.
+          const pw = ground && x > 0 ? 0 : pad;
+          const pe = ground && x < width - 1 ? 0 : pad;
+          const pn = ground && z > 0 ? 0 : pad;
+          const ps0 = ground && z < depth - 1 ? 0 : pad;
           const ps = [
-            [x + ox - pad, y00, z + oz - pad],
-            [x + ox - pad, y01, z + oz + 1 + pad],
-            [x + ox + 1 + pad, y11, z + oz + 1 + pad],
-            [x + ox + 1 + pad, y10, z + oz - pad],
+            [x + ox - pw, y00, z + oz - pn],
+            [x + ox - pw, y01, z + oz + 1 + ps0],
+            [x + ox + 1 + pe, y11, z + oz + 1 + ps0],
+            [x + ox + 1 + pe, y10, z + oz - pn],
           ];
           const e1x = ps[1][0] - ps[0][0];
           const e1y = ps[1][1] - ps[0][1];
@@ -572,8 +699,10 @@ export function buildTerrainMeshes(data, material, opt = {}) {
           let nz = e1x * e2y - e1y * e2x;
           const nl = Math.hypot(nx, ny, nz) || 1;
           const topN = [nx / nl, ny / nl, nz / nl];
-          const cs = aos.map((a) => [tr * a, tg * a, tb * a]);
-          const wetTop = zn === ZONE.WATER || zn === ZONE.LAKE;
+          const cs = aos.map((a) => (ground ? WHITE : [tr * a, tg * a, tb * a]));
+          const topFace = ground ? [topLayer(tl), FACE.TOP] : null;
+          // In ground mode the drowned cells are done with above: what is left here stands out of the water.
+          const wetTop = !ground && (zn === ZONE.WATER || zn === ZONE.LAKE);
           // Lakebed tops sit under the water plane. Drawing them made a teal
           // slab at the lagoon shore and sky holes at the palm island.
           if (!wetTop) {
@@ -584,15 +713,16 @@ export function buildTerrainMeshes(data, material, opt = {}) {
               topN[1] = 1;
               topN[2] = 0;
             }
-            if (!grassy && aos[0] + aos[2] > aos[1] + aos[3]) quad(ps, topN, uvs, cs);
+            if (!grassy && aos[0] + aos[2] > aos[1] + aos[3]) quad(ps, topN, uvs, cs, topFace);
             else if (!grassy) {
               quad(
                 [ps[1], ps[2], ps[3], ps[0]],
                 topN,
                 [uvs[1], uvs[2], uvs[3], uvs[0]],
-                [cs[1], cs[2], cs[3], cs[0]]
+                [cs[1], cs[2], cs[3], cs[0]],
+                topFace
               );
-            } else quad(ps, topN, uvs, cs);
+            } else quad(ps, topN, uvs, cs, topFace);
           }
 
           if (wetTop) continue;
@@ -636,6 +766,42 @@ export function buildTerrainMeshes(data, material, opt = {}) {
             let gapFloor = nh;
             let gap = false;
             const nTop = [nh, nh];
+            // Rolling ground beside flat ground (a pit's rim, a waterline): the rolled edge runs above and below
+            // its cell's own height, so the wall follows the two edges as they are drawn. A land's border is the
+            // same: a skirt hangs from the edge itself, under the next land, with no lip to show as a line.
+            const nRoll = smooth && !offTile && !cliffCell(nCellX, nCellZ);
+            if (ground && (offTile ? !voidEdge : roll || nRoll)) {
+              if (roll && nRoll) continue;
+              const ev = dx === 1 ? [[x + 1, z], [x + 1, z + 1]] : dx === -1 ? [[x, z], [x, z + 1]] : dz === 1 ? [[x, z + 1], [x + 1, z + 1]] : [[x, z], [x + 1, z]];
+              const [ea, eb] = edgeY[di];
+              const ny = offTile
+                ? [Math.min(ea, nh) - 0.24, Math.min(eb, nh) - 0.24]
+                : ev.map(([vx, vz]) => (isSunk(nCellX, nCellZ) ? bedAt(vx, vz) : topAt(nCellX, nCellZ, vx, vz)));
+              if (ea <= ny[0] + 0.001 && eb <= ny[1] + 0.001) continue;
+              const ia = dx === 1 || dz === -1 ? 1 : 0;
+              const ib = 1 - ia;
+              const lip = Math.max(ea, eb);
+              const foot = offTile ? Math.min(lip, nh) : Math.min(ny[0], ny[1]);
+              const jb = 0.94 + hash2(x * 3 + dx, z * 3 + dz, 19) * 0.12;
+              const wc = [lerp(1, tr, sideTint) * jb, lerp(1, tg, sideTint) * jb, lerp(1, tb, sideTint) * jb];
+              const wx = x + 0.5 + dx * 0.5 + ox;
+              const wz = z + 0.5 + dz * 0.5 + oz;
+              const hx = dz * 0.5;
+              const hz = -dx * 0.5;
+              quad(
+                [
+                  [wx - hx, Math.min(ny[ia], edgeY[di][ia]) - 0.06, wz - hz],
+                  [wx + hx, Math.min(ny[ib], edgeY[di][ib]) - 0.06, wz + hz],
+                  [wx + hx, edgeY[di][ib], wz + hz],
+                  [wx - hx, edgeY[di][ia], wz - hz],
+                ],
+                [dx, 0, dz],
+                null,
+                [wc, wc, wc, wc],
+                sideFace(sideTiles[0], dx, lip, foot)
+              );
+              continue;
+            }
             if (!offTile && !roll) {
               const ev = dx === 1 ? [[x + 1, z], [x + 1, z + 1]] : dx === -1 ? [[x, z], [x, z + 1]] : dz === 1 ? [[x, z + 1], [x + 1, z + 1]] : [[x, z], [x + 1, z]];
               for (let k = 0; k < 2; k++) {
@@ -646,6 +812,7 @@ export function buildTerrainMeshes(data, material, opt = {}) {
               }
             }
             if (!offTile && nh >= h) continue;
+            if (ground && !offTile && !border && !roll && !gap) continue;
             if (roll && !offTile && !cliffCell(nCellX, nCellZ)) continue;
             const nextWater = offTile || cliffCell(nCellX, nCellZ) || cliffCell(x, z);
             // Interior welded ramps stay skirt-less so the meadow reads smooth.
@@ -680,7 +847,8 @@ export function buildTerrainMeshes(data, material, opt = {}) {
                     [t.u1, t.vTop],
                     [t.u0, t.vTop],
                   ],
-                  [wc, wc, wc, wc]
+                  [wc, wc, wc, wc],
+                  ground ? sideFace(sideTiles[0], dx, h, h - 1) : null
                 );
               }
               continue;
@@ -740,7 +908,8 @@ export function buildTerrainMeshes(data, material, opt = {}) {
                   [t.u1, vh],
                   [t.u0, vh],
                 ],
-                [cBot, cBot, cTop, cTop]
+                [cBot, cBot, cTop, cTop],
+                ground ? sideFace(tile, dx, h, nh) : null
               );
               yt = yb;
               seg++;
@@ -768,7 +937,8 @@ export function buildTerrainMeshes(data, material, opt = {}) {
                   [tu.u1, tu.vTop],
                   [tu.u0, tu.vTop],
                 ],
-                [ac, ac, ac, ac]
+                [ac, ac, ac, ac],
+                ground ? [topLayer(tl), FACE.APRON] : null
               );
             }
           }
@@ -779,12 +949,15 @@ export function buildTerrainMeshes(data, material, opt = {}) {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-      g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      if (ground) {
+        g.setAttribute('aFace', new THREE.Uint8BufferAttribute(faces, 4));
+        g.setAttribute('aShift', new THREE.Int8BufferAttribute(shifts, 4, true));
+      } else g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
       g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
       g.setIndex(pos.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
       g.computeBoundingSphere();
       g.computeBoundingBox();
-      const mesh = new THREE.Mesh(g, material);
+      const mesh = new THREE.Mesh(g, mat);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       mesh.matrixAutoUpdate = false;
@@ -793,5 +966,6 @@ export function buildTerrainMeshes(data, material, opt = {}) {
     }
   }
   void zone;
+  if (ground) group.userData.ground = mat;
   return group;
 }

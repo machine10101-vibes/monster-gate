@@ -31,7 +31,7 @@ export const FX = {
   accelFn: (m) => (m.state === 'surge' || m.state === 'lunge' ? 40 : 6),
   knock: 0,
   stun: 0,
-  plateY: 10.6,
+  plateY: 11.9,
   deathDur: 4,
   heavy: true,
   rage: 0.5,

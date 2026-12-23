@@ -16,6 +16,7 @@ import { goodsMesh, goodsVoxels } from '../world/gatherModels.js';
 import { isArrowPart } from '../world/arrowPartModels.js';
 import { animateHorse, buildHorseModel, disposeHorseModel, layReins } from '../world/horseModels.js';
 import { animatePet, buildPetModel } from '../world/petModels.js';
+import { buildElementalModel, poseElemental } from '../world/elementalModels.js';
 import { GOODS, HEADS_PER_BAR, isFishGood } from '../data/gathering.js';
 import { headIdFor } from '../data/fletching.js';
 import { craftSkillLabel, craftSkillOf, isFletchedBow } from '../data/bowyer.js';
@@ -281,6 +282,14 @@ export function buildSubject(spec, silhouette) {
     release = () => {};
     yaw = 0.9;
     pitch = 0.16;
+  } else if (spec.kind === 'elemental') {
+    // A Mage's elemental at rest, as it stands in the world: the admin Content tab.
+    const el = buildElementalModel(spec.id);
+    tilt.add(el.root);
+    poseElemental(el, 2.4);
+    release = () => el.dispose();
+    yaw = 0.45;
+    pitch = 0.12;
   } else if (spec.kind === 'set') {
     // A set shows the shield or the book that belongs to it; one with neither (a ruler's regalia) shows none.
     const tierExtra = setById(spec.id).tier === 'metal' ? 'shield' : setById(spec.id).tier === 'cloth' ? 'book' : null;
@@ -326,7 +335,7 @@ export function buildSubject(spec, silhouette) {
       }
     });
   }
-  const fit = spec.kind === 'monster' ? (spec.id === 'volcanum' ? 0.52 : spec.id === 'grandiose' ? 0.5 : spec.id === 'darksycledragon' ? 0.78 : spec.id === 'snowyeti' ? 0.74 : spec.id === 'yetiking' ? 0.6 : spec.id === 'trex' ? 0.5 : spec.id === 'oasiscroc' ? 0.62 : spec.id === 'tiger' || spec.id === 'raptor' ? 0.78 : spec.id === 'demonknight' || spec.id === 'holyknight' ? 0.7 : 0.82) : spec.kind === 'set' || spec.kind === 'hunter' ? 0.9 : spec.kind === 'mount' ? 0.72 : slanted ? 0.76 : 1;
+  const fit = spec.kind === 'monster' ? (spec.id === 'volcanum' ? 0.52 : spec.id === 'grandiose' ? 0.7 : spec.id === 'darksycledragon' ? 0.78 : spec.id === 'snowyeti' ? 0.74 : spec.id === 'yetiking' ? 0.6 : spec.id === 'trex' ? 0.5 : spec.id === 'oasiscroc' ? 0.62 : spec.id === 'tiger' || spec.id === 'raptor' ? 0.78 : spec.id === 'demonknight' || spec.id === 'holyknight' ? 0.7 : 0.82) : spec.kind === 'set' || spec.kind === 'hunter' ? 0.9 : spec.kind === 'mount' ? 0.72 : slanted ? 0.76 : 1;
   return { spin, radius: Math.max(0.1, sphere.radius * fit), yaw, pitch, release };
 }
 

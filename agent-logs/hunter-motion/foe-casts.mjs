@@ -280,12 +280,13 @@ try {
   }
   // The weakest weapon, every point spent, the best gear (its sum), Strength 62 and the class's buffs.
   const BEST = {
+    mage: { weapon: 'budgewand', has: ['immolate', 'shatter'], ranks: { searing: 2, wintersbite: 2, voltage: 2, wildfire: 3, permafrost: 3, stormborn: 3 }, buffs: {}, near: 3, casts: [['meteor'], ['glacier'], ['thunderclap']] },
     paladin: { weapon: 'copperspear', has: ['wrathoflight', 'reckoning'], ranks: { purity: 2, sanctified: 3, vindication: 3, zealotsward: 2 }, buffs: { mightT: 8 }, near: 1.7,
       casts: [['crusader'], ['divinestorm'], ['smite'], ['judgment'], ['hammerofwrath'], ['holynova'], ['lightbringer'], ['lightbringer', true]] },
     warrior: { weapon: 'copperspear', has: ['bloodlust', 'savage', 'rampage', 'thickhide'], ranks: { ferocity: 2, crushingblows: 2, primal: 3, vengefulguard: 2 }, buffs: { warcryT: 8, avatarT: 8 }, near: 1.7,
-      casts: [['shieldbash'], ['whirlwind'], ['cleave'], ['shieldslam'], ['hurlaxe'], ['execute'], ['execute', true], ['worldsplitter']] },
+      casts: [['bloodstorm'], ['earthquake'], ['shieldbash'], ['whirlwind'], ['cleave'], ['shieldslam'], ['hurlaxe'], ['execute'], ['execute', true], ['worldsplitter']] },
     ranger: { weapon: 'budgecrossbow', has: ['deadeye', 'killshot', 'piercingshots'], ranks: { noxious: 2, steadyhand: 2, lethality: 3, feralbond: 3 }, buffs: { packT: 8, stillT: 9 }, near: 4,
-      casts: [['aimedshot'], ['snipe'], ['multishot'], ['venomburst'], ['wildhunt'], ['heartseeker']] },
+      casts: [['howl'], ['plaguearrow'], ['aimedshot'], ['snipe'], ['multishot'], ['venomburst'], ['wildhunt'], ['heartseeker']] },
   };
   for (const cls of only.filter((c) => BEST[c])) {
     const b = BEST[cls];
@@ -323,7 +324,7 @@ try {
             g.strikeMonster = strike;
           }, id !== 'swing');
         } else await cast(ann, id, id === 'venomburst' ? 'poison' : null);
-        await sleep(900);
+        await sleep(id === 'meteor' ? 2200 : 900);
         most = Math.max(0, ...srv.world.monsters.map((m) => was[m.id] - m.hp));
       }
       check(`${cls}: ${id}${weak ? ' on a weakened foe' : ''} with the weakest weapon and the rest at its best: World 1 takes it`, most > 0 && !refusals.length, `${most} ${refusals[0] || ''}`);

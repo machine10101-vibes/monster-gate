@@ -1,6 +1,6 @@
 /**
  * The tab row along the bottom of the character screen: Character, Inventory, Stats, Talent Tree, Skills, PvP,
- * and Pet for rangers. Each tab opens its own panel; the one showing is lit.
+ * Pet for rangers and Elemental for mages. Each tab opens its own panel; the one showing is lit.
  */
 export function characterTabList(game) {
   const tabs = [
@@ -12,6 +12,7 @@ export function characterTabList(game) {
     ['pvp', 'PvP'],
   ];
   if (game?.progress?.classId === 'ranger') tabs.push(['pet', 'Pet']);
+  if (game?.progress?.classId === 'mage') tabs.push(['pet', 'Elemental']);
   return tabs;
 }
 

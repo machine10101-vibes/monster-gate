@@ -1,4 +1,7 @@
 import { PETS, PET_ORDER } from '../data/pets.js';
+import { CLASSES, SKILLS } from '../data/skills.js';
+import { ELEMENTALS, ELEMENTAL_ORDER, elementalOf, pathPoints } from '../data/elementals.js';
+import { paintSkillArt } from './skillIcons.js';
 import { petMode, petStatus } from '../systems/skillcast.js';
 import { characterTabs } from './charTabs.js';
 import { petPortrait } from './trainer.js';
@@ -12,7 +15,97 @@ const STATS = [
   ['Bite rate', (p) => 1 / p.biteGap],
 ];
 
-/** The ranger's Pet tab on the character screen: the active companion, its stance and the tamed roster. */
+/** Aggressive or Defensive, for whichever companion this hunter has. */
+function stanceRow(game, mode, done) {
+  const stance = document.createElement('div');
+  stance.className = 'petp-stance';
+  stance.innerHTML = '<span>Stance</span>';
+  for (const [id, label, tip] of [
+    ['aggressive', 'Aggressive', 'Attacks hostile monsters near you.'],
+    ['defensive', 'Defensive', 'Attacks only what strikes you.'],
+  ]) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.stance = id;
+    b.className = 'cg-tab petp-mode' + (mode === id ? ' on' : '');
+    b.textContent = label;
+    b.title = tip;
+    b.setAttribute('aria-pressed', mode === id ? 'true' : 'false');
+    b.onclick = () => {
+      if (game.petCommand?.(id)) done();
+    };
+    stance.appendChild(b);
+  }
+  return stance;
+}
+
+/** A mage's Elemental tab: the one that answers now and its skills, then all three and the tree each belongs to. */
+function mageElementals(root, game, out, mode, portraitOf, done) {
+  const pr = game.progress;
+  const cls = CLASSES.mage;
+  const learned = pr.data?.skills?.learned;
+  const mine = elementalOf(cls, learned);
+  const def = ELEMENTALS[out?.kind || mine];
+  const knows = pr.hasSkill('summonelemental');
+  const main = document.createElement('div');
+  main.className = 'petp-main';
+  const img = document.createElement('img');
+  img.className = 'petp-img';
+  img.alt = def.name;
+  const url = portraitOf(def.id);
+  if (url) img.src = url;
+  const info = document.createElement('div');
+  info.className = 'petp-info';
+  const status = out ? `Out with you · ${Math.ceil(out.life)}s left`
+    : knows ? 'Waiting · use Summon Elemental to call it' : `Learn Summon Elemental from the Mage trainer at level ${SKILLS.summonelemental.level}`;
+  info.innerHTML = `<b class="petp-name" style="color:${def.color}">${esc(def.name)}</b><span class="petp-status${out ? ' out' : ''}">${esc(status)}</span><span class="petp-desc">${esc(def.blurb)} On its own it uses ${esc(def.basic.name)}: ${esc(def.basic.desc.charAt(0).toLowerCase() + def.basic.desc.slice(1))}</span>`;
+  const powers = document.createElement('div');
+  powers.className = 'petp-powers';
+  def.skills.forEach((a, i) => {
+    const row = document.createElement('div');
+    row.className = 'petp-power';
+    const canvas = document.createElement('canvas');
+    paintSkillArt(canvas, { id: a.id, pathId: def.path });
+    const cd = out ? Math.ceil(out.skills[i].cd) : 0;
+    const text = document.createElement('div');
+    text.innerHTML = `<b>${esc(a.name)}</b><small>${esc(a.desc)} ${cd > 0 ? `Ready in ${cd}s.` : `Every ${a.cd}s.`}</small>`;
+    const use = document.createElement('button');
+    use.type = 'button';
+    use.className = 'cat-btn go';
+    use.textContent = 'Use';
+    use.disabled = !out || cd > 0;
+    use.onclick = () => {
+      game.petCommand?.('skill', i + 1);
+      done();
+    };
+    row.append(canvas, text, use);
+    powers.appendChild(row);
+  });
+  info.append(powers, stanceRow(game, mode, done));
+  main.append(img, info);
+  root.appendChild(main);
+
+  const head = document.createElement('div');
+  head.className = 'petp-roster-head';
+  head.textContent = 'Your deepest talent tree decides which one answers';
+  root.appendChild(head);
+  const roster = document.createElement('div');
+  roster.className = 'petp-roster';
+  const points = pathPoints(cls, learned);
+  for (const id of ELEMENTAL_ORDER) {
+    const e = ELEMENTALS[id];
+    const n = points[e.path] || 0;
+    const card = document.createElement('div');
+    card.dataset.pet = id;
+    card.className = 'petp-slot el' + (id === mine ? ' active' : '');
+    const pic = portraitOf(id);
+    card.innerHTML = `${pic ? `<img alt="" src="${pic}">` : ''}<b style="color:${e.color}">${esc(e.name)}</b><small>${esc(cls.paths.find((q) => q.id === e.path).name)} · ${n} point${n === 1 ? '' : 's'}${id === mine ? ' · Answers now' : ''}</small>`;
+    roster.appendChild(card);
+  }
+  root.appendChild(roster);
+}
+
+/** The Pet tab on the character screen: a ranger's active companion, its stance and the tamed roster; a mage's elementals. */
 export function mountPet(body, game) {
   let alive = true;
   let shown = '';
@@ -35,17 +128,23 @@ export function mountPet(body, game) {
     if (!alive) return;
     const out = petStatus(game);
     const mode = out?.mode || petMode(game);
-    const key = JSON.stringify([pr.pets, mode, !!out, out ? Math.ceil(out.skillCd) : 0, out ? Math.ceil(out.life) : 0]);
+    const key = JSON.stringify([pr.classId === 'mage' ? [pr.data?.skills?.learned, pr.hasSkill('summonelemental'), out?.skills?.map((s) => Math.ceil(s.cd))] : 0, pr.pets, mode, !!out, out ? Math.ceil(out.skillCd) : 0, out ? Math.ceil(out.life) : 0]);
     if (!force && key === shown) return;
     shown = key;
     body.innerHTML = '';
     const root = document.createElement('div');
     root.className = 'petp';
 
+    if (pr.classId === 'mage') {
+      mageElementals(root, game, out, mode, portraitOf, () => paint(true));
+      root.appendChild(characterTabs(game, 'pet'));
+      body.appendChild(root);
+      return;
+    }
     if (pr.classId !== 'ranger') {
       const p = document.createElement('p');
       p.className = 'petp-note';
-      p.textContent = 'Only Rangers keep pets.';
+      p.textContent = 'Only Rangers keep pets, and only Mages call elementals.';
       root.append(p, characterTabs(game, 'pet'));
       body.appendChild(root);
       return;
@@ -80,25 +179,7 @@ export function mountPet(body, game) {
     };
     skill.appendChild(use);
 
-    const stance = document.createElement('div');
-    stance.className = 'petp-stance';
-    stance.innerHTML = '<span>Stance</span>';
-    for (const [id, label, tip] of [
-      ['aggressive', 'Aggressive', 'Attacks hostile monsters near you.'],
-      ['defensive', 'Defensive', 'Attacks only what strikes you.'],
-    ]) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.dataset.stance = id;
-      b.className = 'cg-tab petp-mode' + (mode === id ? ' on' : '');
-      b.textContent = label;
-      b.title = tip;
-      b.setAttribute('aria-pressed', mode === id ? 'true' : 'false');
-      b.onclick = () => {
-        if (game.petCommand?.(id)) paint(true);
-      };
-      stance.appendChild(b);
-    }
+    const stance = stanceRow(game, mode, () => paint(true));
     info.append(skill, stance);
     main.append(img, info);
     root.appendChild(main);

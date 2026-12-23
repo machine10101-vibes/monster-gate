@@ -70,8 +70,9 @@ export const INSTANCE_THEMES = {
   },
   tide: {
     life: [['jelly', 22], ['fish', 5]], waterY: 0.6, sigil: { r: 7.6, color: 0x4fe8d8 },
+    // The grotto grows its own reefs (tideDen.js): only what the tide drops along the stones is added here.
     rock: [0x1d3a44, 0x4f8a94],
-    wall: ['coral', 'coral', 'crystal:0x4fe8d8', 'mush:glow', 'shells'],
+    wall: ['shells', 'pebbles', 'shells', 'crystal:0x4fe8d8'],
     clutter: ['shells', 'pebbles'],
     wallRate: 0.2, clutterRate: 0.03, hoard: true, offset: 0.55,
     motes: { style: RISE, color: 0x8ff6ff, density: 0.3, size: 0.07, span: 5, speed: 0.28, additive: true },
@@ -87,7 +88,7 @@ export const INSTANCE_THEMES = {
   morrowgaunt: {
     life: [['bat', 9]], sigil: { r: 3.4, color: 0x9dffb0 },
     rock: [0x2c3530, 0x6f8274],
-    wall: ['stalag', 'candles', 'bones', 'mush:purple'],
+    wall: ['candles', 'bones', 'candles', 'pebbles'],
     clutter: ['bones', 'candles', 'urn', 'pebbles'],
     wallRate: 0.26, clutterRate: 0.045, hoard: true,
     motes: { style: DRIFT, color: 0x9dffb0, density: 0.35, size: 0.1, span: 3, speed: 0.25, additive: true },
@@ -95,7 +96,7 @@ export const INSTANCE_THEMES = {
   bellwarden: {
     life: [['bat', 6]], sigil: { r: 3.4, color: 0x5fd8ff },
     rock: [0x203038, 0x5f7c84],
-    wall: ['stalag', 'candles', 'crystal:0x5fd8ff', 'coral'],
+    wall: ['candles', 'shells', 'candles', 'crystal:0x5fd8ff'],
     clutter: ['candles', 'shells', 'pebbles'],
     wallRate: 0.24, clutterRate: 0.04, hoard: true,
     motes: { style: RISE, color: 0x9fe4ff, density: 0.3, size: 0.07, span: 5, speed: 0.25, additive: true },
