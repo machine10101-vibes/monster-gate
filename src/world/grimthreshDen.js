@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { ClockBits } from './ambientClock.js';
 import { worldSeconds } from './worldClock.js';
-import { TILE } from '../engine/materials.js';
-import { VoxelModel, hash3, jitter } from '../engine/voxel.js';
+import { TILE, toonMaterial, patchHide } from '../engine/materials.js';
+import { VoxelModel, hash3 } from '../engine/voxel.js';
+import { greedyGeometry } from '../entities/beastKit.js';
 import { buildTerrainMeshes } from './terrain.js';
 import { placeRuneGate } from './runeGate.js';
 import { markGateDressing } from './gateClearing.js';
-import { bundle } from './models.js';
 import { noise, vnoise, segDist } from './volcanoDen.js';
 import { GRIMTHRESH_DEN as V } from '../data/grimthreshDen.js';
 import { GRIM as C } from '../data/grimthresh.js';
@@ -17,13 +17,21 @@ const OX = V.ox;
 const OZ = V.oz;
 const FLOOR = V.floor;
 const WALL = V.wall;
-const J = (c, x, y, z, s = 0, a = 0.06) => jitter(c, a, hash3(x, y, z, s));
-const pick = (arr, r) => arr[Math.min(arr.length - 1, Math.floor(r * arr.length))];
 
 /** Cellar earth, old stone and dead corn. */
 const EARTH = { loam: 0x3a2c1e, loamLo: 0x261c12, stone: 0x6a645a, stoneLo: 0x4a4540, stoneHi: 0x8a8478 };
 const CORN = { lo: 0x4e4230, mid: 0x7a6844, hi: 0x9c8a5e, pale: 0xb8a878, leaf: 0x8a7a52, leafLo: 0x5e5238, cob: 0xc8a050, cobLo: 0x8a6a30 };
-const CHARS = [C.char, C.charHi, C.char, C.woodLo];
+/** Flat tone ramps, dark to light: one tone in long runs, so a prop reads as wood or straw and its faces fold up. */
+const CHAR_R = [0x0c0806, 0x16100c, C.char, 0x2a1f18, C.charHi];
+const WOOD_R = [0x24180e, C.woodLo, C.wood, 0x70502e, C.woodHi];
+const STRAW_R = [0x6e4e16, 0x9a7426, C.straw, C.strawMid, C.strawHi, C.strawPale];
+const STONE_R = [0x36322e, EARTH.stoneLo, 0x5a554c, EARTH.stone, EARTH.stoneHi];
+const SACK_R = [0x3e3020, C.sackLo, 0x74603f, C.sack, 0x9e8760, C.sackHi];
+const IRON_R = [0x1e1c1c, C.ironLo, C.iron, C.ironMid, C.ironHi];
+const BARN_RED = [0x3a1612, 0x53201a, 0x6a2a20, 0x7e3626];
+const ramp = (pal, lvl) => pal[Math.max(0, Math.min(pal.length - 1, Math.round(lvl)))];
+/** J(c): a colour as it is. Kept so old props read the same; the speckle it used to add is gone. */
+const J = (c) => c;
 
 const entryHall = (x, z) => x >= 39 && x < 52 && z >= 165 && z < D;
 
@@ -110,20 +118,83 @@ const line = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => [0, 1, 2].map(
 function charred(x, y, z, seed = 1, glowing = 0.012) {
   const r = hash3(x, y, z, seed);
   if (r < glowing) return { c: r < glowing * 0.4 ? C.flame : C.ember, g: true };
-  const grain = Math.abs(Math.sin(x * 0.7 + z * 0.9 + Math.sin(y * 0.15) * 1.5)) < 0.2;
-  if (grain) return J(0x140e0a, x, y, z, seed + 1, 0.04);
-  return J(pick(CHARS, hash3(x >> 1, y >> 2, z >> 1, seed + 2)), x, y, z, seed + 3, 0.05);
+  if (hash3(x, y >> 4, z, seed + 1) < 0.14) return CHAR_R[0];
+  return ramp(CHAR_R, 2.2 + (hash3(x >> 1, y >> 3, z >> 1, seed + 2) - 0.5) * 3.4);
 }
 /** Old oak, smoke-darkened but sound. */
 function oak(x, y, z, seed = 1) {
-  const grain = Math.abs(Math.sin(x * 0.6 + z * 0.8 + Math.sin(y * 0.2) * 1.2)) < 0.18;
-  if (grain) return J(C.woodLo, x, y, z, seed, 0.04);
-  return J(hash3(x >> 1, y >> 2, z >> 1, seed + 1) > 0.7 ? C.woodHi : C.wood, x, y, z, seed + 2, 0.05);
+  if (hash3(x, y >> 4, z, seed) < 0.14) return WOOD_R[0];
+  return ramp(WOOD_R, 2.2 + (hash3(x >> 1, y >> 3, z >> 1, seed + 1) - 0.5) * 3.2);
 }
-/** Straw for bales and sheaves: streaks running one way. */
+/** Straw for bales and sheaves: `a` across the stalks, `b` along them; each stalk one tone for a long run. */
 function strawCol(a, b, seed = 1) {
-  const r = hash3(Math.floor(a), Math.floor(b / 4), 0, seed);
-  return J(r > 0.85 ? C.strawPale : r > 0.6 ? C.strawHi : r > 0.25 ? C.straw : r > 0.08 ? C.strawMid : C.strawLo, a, b, seed, seed + 1, 0.06);
+  return ramp(STRAW_R, 0.7 + hash3(Math.floor(a), Math.floor(b / 6), 0, seed) * 4.5);
+}
+/** The parts of a voxel prop, greedy-meshed: flat runs of one tone cost two triangles. */
+function bundle(entries) {
+  const parts = [];
+  for (const [m, size, ox, oy, oz] of entries) {
+    const g = greedyGeometry(m, size, ox, oy, oz);
+    for (const kind of ['solid', 'glow']) if (g[kind]) parts.push({ geo: g[kind], kind });
+  }
+  return parts;
+}
+
+/** An iron candle lantern hanging from (x, y, z): a cap, four glowing panes between black corner bars, a base. */
+function lanternAt(M, x, y, z) {
+  for (let k = 0; k < 3; k++) M.set(x, y - k, z, C.ironLo);
+  M.box(x - 1, y - 4, z - 1, x + 2, y - 3, z + 2, C.ironLo);
+  M.box(x - 2, y - 5, z - 2, x + 3, y - 4, z + 3, C.iron);
+  for (let yy = y - 10; yy < y - 5; yy++)
+    for (let dz = -2; dz <= 2; dz++)
+      for (let dx = -2; dx <= 2; dx++) {
+        const ex = Math.abs(dx) === 2;
+        const ez = Math.abs(dz) === 2;
+        if (ex && ez) M.set(x + dx, yy, z + dz, C.ironLo);
+        else if (ex || ez) M.set(x + dx, yy, z + dz, yy === y - 8 || yy === y - 7 ? C.flameCore : yy === y - 10 ? C.flame : C.flameHi, true);
+      }
+  M.box(x - 2, y - 11, z - 2, x + 3, y - 10, z + 3, C.iron);
+}
+
+/** A gourd sitting at (x, y, z); `carved` cuts a lit grinning face in its +z side. */
+function gourdAt(M, x, y, z, r, pal, carved = false) {
+  M.ellipsoid(x, y + r * 0.8, z, r, r * 0.8, r, (xx, yy, zz) => {
+    const dx = xx + 0.5 - x;
+    const dy = yy + 0.5 - (y + r * 0.8);
+    const dz = zz + 0.5 - z;
+    if (carved && dz > r * 0.45) {
+      const eye = Math.abs(Math.abs(dx) - r * 0.38) < r * 0.2 && dy > r * 0.02 && dy < r * 0.34;
+      const mouth = Math.abs(dx) < r * 0.62 && dy < -r * 0.14 + (dx / r) ** 2 * r * 0.5 && dy > -r * 0.46 + (dx / r) ** 2 * r * 0.5 && !(Math.abs(Math.abs(dx) - r * 0.26) < 0.6 && dy > -r * 0.3);
+      if (eye || mouth) return null;
+    }
+    if (Math.cos(Math.atan2(dz, dx) * 6) > 0.72) return pal[0];
+    return dy > r * 0.3 ? pal[2] : pal[1];
+  });
+  if (carved) {
+    // The candle inside: glow fills the hollow behind the cuts.
+    M.ellipsoid(x, y + r * 0.8, z, r - 1.2, r * 0.8 - 1.2, r - 1.2, (xx, yy) => (yy > y + r * 0.8 ? C.flame : C.flameHi), true);
+  }
+  for (let k = 0; k < 2; k++) M.set(x, y + Math.round(r * 1.6) + k, z - (k ? 1 : 0), C.stalk);
+}
+const G_ORANGE = [C.gourdLo, C.gourd, C.gourdHi];
+const G_PALE = [0xa89868, 0xd8c890, 0xf0e4b0];
+const G_GREEN = [0x3e5226, 0x5e7a3a, 0x86a050];
+
+/** A plump grain sack standing at (x, y, z), tied at the neck. */
+function sackAt(M, x, y, z, r, seed, lying = false) {
+  const rx = lying ? r * 1.5 : r;
+  const ry = lying ? r * 0.75 : r * 1.25;
+  M.ellipsoid(x, y + ry, z, rx, ry, r * 0.9, (xx, yy, zz) => {
+    if (!lying && Math.abs(xx + 0.5 - x) < 0.6 && zz > z) return SACK_R[1];
+    return ramp(SACK_R, 2.6 + (yy - y - ry) / ry * 1.4 + (hash3(xx >> 1, yy >> 1, zz >> 1, seed) - 0.5) * 1.6);
+  });
+  if (lying) {
+    M.box(Math.round(x + rx) - 1, Math.round(y + ry) - 1, Math.round(z) - 1, Math.round(x + rx) + 1, Math.round(y + ry) + 1, Math.round(z) + 1, C.twine);
+    return;
+  }
+  const ty = Math.round(y + ry * 2) - 1;
+  M.box(Math.round(x) - 1, ty, Math.round(z) - 1, Math.round(x) + 1, ty + 1, Math.round(z) + 1, C.twine);
+  M.box(Math.round(x) - 2, ty + 1, Math.round(z) - 1, Math.round(x) + 2, ty + 3, Math.round(z) + 1, (xx, yy, zz) => ramp(SACK_R, 3 + ((xx + zz) & 1) * 2));
 }
 
 /** One drying sheaf hung head-down on twine: a tied bundle of stalks with the grain heads drooping below. */
@@ -182,24 +253,29 @@ function buildTimberArch(seed) {
     const x = 14 + Math.round((k / (n - 1)) * (L - 28));
     hungSheaf(M, x, H - 10, zc + ((k % 2) * 2 - 1), 3 + Math.round(hash3(k, seed, 1, 806) * 6), seed * 10 + k);
   }
-  // A corn dolly or a lantern in the middle.
+  // A candle lantern hangs from the middle of every frame; on some a corn dolly hangs beside it.
   const mx = Math.round(L / 2);
+  lanternAt(M, mx, H - 10, zc);
   if (seed % 2) {
-    for (let k = 0; k < 6; k++) M.set(mx, H - 10 - k, zc, C.twine);
+    const dxo = mx + 9;
+    for (let k = 0; k < 5; k++) M.set(dxo, H - 10 - k, zc, C.twine);
     for (let y = -10; y <= 0; y++)
       for (let dz = -2; dz <= 2; dz++)
         for (let dx = -2; dx <= 2; dx++) {
           const w = y > -3 ? 1.3 : y > -6 ? 2 : 2.5 - (y + 10) * 0.1;
           if (Math.hypot(dx, dz) > w) continue;
-          M.set(mx + dx, H - 17 + y, zc + dz, y === -3 || y === -6 ? C.twine : strawCol(dx + dz, y, 807));
+          M.set(dxo + dx, H - 16 + y, zc + dz, y === -3 || y === -6 ? C.twine : strawCol(dx + dz, y, 807));
         }
-  } else {
-    for (let k = 0; k < 4; k++) M.set(mx, H - 10 - k, zc, C.ironLo);
-    M.box(mx - 2, H - 20, zc - 2, mx + 3, H - 14, zc + 3, (x, y, z) => ((x === mx - 2 || x === mx + 2) && (z === zc - 2 || z === zc + 2) ? C.ironLo : y === H - 20 || y === H - 15 ? C.iron : null));
-    M.set(mx, H - 18, zc, C.wax);
-    M.set(mx, H - 17, zc, C.flameHi, true);
-    M.set(mx, H - 16, zc, C.flame, true);
   }
+  // A sickle and a flail hung on pegs on the posts.
+  for (let k = 0; k < 7; k++) M.set(10, 30 - k, zc + 3, k < 2 ? C.twine : WOOD_R[3]);
+  for (let k = 0; k < 9; k++) {
+    const a2 = (k / 8) * Math.PI;
+    M.set(10 + Math.round(Math.sin(a2) * 4), 23 - Math.round((1 - Math.cos(a2)) * 3.5), zc + 3, k > 5 ? C.edge : C.ironMid);
+  }
+  for (let k = 0; k < 12; k++) M.set(L - 11, 32 - k, zc + 3, k === 0 ? C.twine : WOOD_R[4]);
+  for (let k = 0; k < 3; k++) M.set(L - 11 + (k === 1 ? 1 : 0), 20 - k, zc + 3, C.twine);
+  for (let k = 0; k < 7; k++) M.set(L - 10, 17 - k, zc + 3, WOOD_R[2]);
   // A crow on the beam.
   const cx = 10 + Math.round(hash3(seed, 2, 3, 808) * (L - 20));
   crowAt(M, cx, H - 2 - Math.round(Math.sin(((cx - 2) / (L - 4)) * Math.PI) * 1.4), zc, seed);
@@ -222,70 +298,289 @@ function buildCornClump(seed) {
   const H = 34;
   const M = new VoxelModel(L, H, L);
   const c = L / 2;
-  const n = 6 + (seed % 4);
+  const n = 5 + (seed % 3);
   for (let k = 0; k < n; k++) {
     const a = hash3(k, seed, 1, 811) * Math.PI * 2;
-    const r = hash3(k, seed, 2, 812) * 8;
+    const r = 1.5 + hash3(k, seed, 2, 812) * 6.5;
     const bx = c + Math.cos(a) * r;
     const bz = c + Math.sin(a) * r;
     const h = 20 + Math.round(hash3(k, seed, 3, 813) * 12);
-    const lean = (hash3(k, seed, 4, 814) - 0.5) * 0.25;
-    const lz = (hash3(k, seed, 5, 815) - 0.5) * 0.25;
+    const lean = (hash3(k, seed, 4, 814) - 0.5) * 0.22;
+    const lz = (hash3(k, seed, 5, 815) - 0.5) * 0.22;
     for (let y = 0; y < h; y++) {
-      const x = bx + lean * y;
-      const z = bz + lz * y;
-      const col = y % 5 === 0 ? CORN.lo : y > h - 4 ? CORN.pale : hash3(k, y, seed, 816) > 0.5 ? CORN.mid : CORN.hi;
+      const x = Math.round(bx + lean * y);
+      const z = Math.round(bz + lz * y);
+      // A stalk two fingers thick, dark at the foot and bleached toward the tassel, a dark ring at every node.
+      const col = y % 6 === 0 ? CORN.lo : y < h * 0.3 ? CORN.mid : y > h - 5 ? CORN.pale : CORN.hi;
       M.set(x, y, z, col);
-      if (y < 6) M.set(x + 1, y, z, CORN.lo);
-      // Leaves from the nodes, hanging down and out like rags.
-      if (y % 5 === 0 && y > 3 && y < h - 3) {
+      if (y < h * 0.7) {
+        M.set(x + 1, y, z, y % 6 === 0 ? CORN.lo : CORN.mid);
+        M.set(x, y, z + 1, col);
+        M.set(x + 1, y, z + 1, CORN.lo);
+      }
+      // Leaves from the nodes: broad blades that arch out and hang like rags, pale along the rib.
+      if (y % 6 === 0 && y > 3 && y < h - 3) {
         const la = a + y * 1.3 + k;
-        const len = 5 + Math.round(hash3(k, y, 3, 817) * 4);
+        const len = 6 + Math.round(hash3(k, y, 3, 817) * 4);
+        const px = -Math.sin(la);
+        const pz = Math.cos(la);
         for (let s = 1; s <= len; s++) {
-          const droop = (s / len) ** 2 * 5;
-          M.set(x + Math.cos(la) * s, y + 1 - droop, z + Math.sin(la) * s, s > len - 2 ? CORN.leafLo : hash3(s, y, k, 818) > 0.6 ? CORN.pale : CORN.leaf);
+          const droop = (s / len) ** 2 * 6 - Math.sin((s / len) * Math.PI) * 1.5;
+          const lx = x + Math.cos(la) * s;
+          const lzz = z + Math.sin(la) * s;
+          M.set(lx, y + 1 - droop, lzz, s > len - 2 ? CORN.leafLo : CORN.pale);
+          if (s < len - 1) M.set(lx + px, y + 1 - droop, lzz + pz, CORN.leaf);
+          if (s > 1 && s < len - 2) M.set(lx - px, y - droop, lzz - pz, CORN.leafLo);
         }
       }
     }
     // A tassel, and a cob for some.
-    const tx = bx + lean * h;
-    const tz = bz + lz * h;
-    for (let s = 0; s < 4; s++) M.set(tx + (s - 1.5) * 0.7, h + 1 - Math.abs(s - 1.5), tz, CORN.pale);
-    if (hash3(k, seed, 6, 819) > 0.45) {
+    const tx = Math.round(bx + lean * h);
+    const tz = Math.round(bz + lz * h);
+    for (let s = 0; s < 5; s++) {
+      M.set(tx + (s - 2), h + 1 - Math.abs(s - 2), tz, CORN.pale);
+      M.set(tx, h + 1 - Math.abs(s - 2), tz + (s - 2), CORN.hi);
+    }
+    if (hash3(k, seed, 6, 819) > 0.4) {
       const cy = Math.round(h * 0.5);
-      for (let y = 0; y < 5; y++) {
-        M.set(bx + lean * cy + 1, cy - y, bz + lz * cy, y === 0 ? CORN.leafLo : hash3(y, k, seed, 820) > 0.4 ? CORN.cob : CORN.cobLo);
-        M.set(bx + lean * cy + 2, cy - y, bz + lz * cy, y < 2 ? CORN.leaf : CORN.cobLo);
+      const kx = Math.round(bx + lean * cy);
+      const kz = Math.round(bz + lz * cy);
+      for (let y = 0; y < 6; y++) {
+        M.set(kx + 2, cy - y, kz, y === 0 ? CORN.leafLo : y % 2 ? CORN.cob : CORN.cobLo);
+        M.set(kx + 2, cy - y, kz + 1, y === 0 ? CORN.leafLo : y % 2 ? CORN.cobLo : CORN.cob);
+        M.set(kx + 3, cy - y, kz, y < 2 ? CORN.leaf : CORN.cobLo);
+        if (y > 1) M.set(kx + 3, cy - y, kz + 1, CORN.leaf);
       }
     }
   }
   return bundle([[M, 0.15, c, 0, c]]);
 }
 
-/** Hay bales stacked two or three high, twine round each, loose straw at the foot. */
-function buildBaleStack(seed) {
-  const L = 40;
-  const H = 26;
-  const T = 18;
-  const M = new VoxelModel(L, H, T);
-  const bale = (x0, y0, z0, w, h, d, s) => M.box(x0, y0, z0, x0 + w, y0 + h, z0 + d, (x, y, z) => {
+/** One hay bale in a prop, lying along x: packed stalks end to end, rounded edges, two turns of twine. */
+function baleAt(M, x0, y0, z0, w, h, d, s) {
+  M.box(x0, y0, z0, x0 + w, y0 + h, z0 + d, (x, y, z) => {
+    const ey = Math.min(y - y0, y0 + h - 1 - y);
+    const ez = Math.min(z - z0, z0 + d - 1 - z);
+    if (ey === 0 && ez === 0) return null;
     const bx = x - x0;
-    if (bx === 3 || bx === w - 4) return y === y0 + h - 1 || z === z0 || z === z0 + d - 1 ? C.twine : strawCol(z * 3, y, s);
-    if (x === x0 || x === x0 + w - 1) return hash3(x, y, z, s) > 0.6 ? C.strawLo : C.straw;
-    return strawCol(z + y * 7, x, s);
+    if (bx === 3 || bx === w - 4) return C.twine;
+    if (bx === 2 || bx === w - 3) return STRAW_R[0];
+    if (x === x0 || x === x0 + w - 1) return STRAW_R[1 + ((hash3(y, z, 0, s) * 3) | 0)];
+    return ramp(STRAW_R, 0.9 + hash3(y, z, Math.floor((x + hash3(y, z, 1, s) * 8) / 8), s) * 3.6 + (y === y0 + h - 1 ? 1 : 0));
   });
-  bale(0, 0, 1, 13, 8, 16, seed);
-  bale(13, 0, 0, 13, 8, 16, seed + 1);
-  bale(26, 0, 2, 13, 8, 15, seed + 2);
-  bale(6, 8, 1, 13, 8, 16, seed + 3);
-  if (seed % 2) bale(20, 8, 2, 13, 8, 15, seed + 4);
-  if (seed % 3 === 0) bale(12, 16, 2, 13, 8, 15, seed + 5);
-  for (let k = 0; k < 40; k++) {
-    const x = hash3(k, seed, 1, 821) * L;
-    const z = hash3(k, seed, 2, 822) * T;
-    M.set(x, 0, z, hash3(k, 3, seed, 823) > 0.5 ? C.strawHi : C.straw);
+}
+/** A round bale lying on its side along z: stalks wound round it, the coil showing on its ends. */
+function roundBaleAt(M, cx, cy, cz, r, len, s) {
+  for (let z = cz; z < cz + len; z++)
+    for (let y = Math.floor(cy - r); y <= cy + r; y++)
+      for (let x = Math.floor(cx - r); x <= cx + r; x++) {
+        const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy);
+        if (d > r) continue;
+        const end = z === cz || z === cz + len - 1;
+        const band = z === cz + 2 || z === cz + len - 3;
+        let c;
+        if (end) c = Math.floor(d) % 2 ? STRAW_R[1] : STRAW_R[3];
+        else if (band) c = C.twine;
+        else c = ramp(STRAW_R, 1 + hash3(Math.floor(Math.atan2(y + 0.5 - cy, x + 0.5 - cx) * 5), Math.floor(z / 5), 0, s) * 3.4 + (y > cy + r * 0.5 ? 0.8 : 0));
+        M.set(x, y, z, c);
+      }
+}
+/** Loose straw trodden about the foot of a prop. */
+function strewAt(M, L, T, seed, n = 40) {
+  for (let k = 0; k < n; k++) {
+    const x = Math.floor(hash3(k, seed, 1, 821) * (L - 3));
+    const z = Math.floor(hash3(k, seed, 2, 822) * (T - 3));
+    const c = STRAW_R[2 + ((hash3(k, 3, seed, 823) * 3) | 0)];
+    const along = hash3(k, 4, seed, 824) > 0.5;
+    for (let q = 0; q < 3; q++) if (!M.has(x + (along ? q : 0), 0, z + (along ? 0 : q))) M.set(x + (along ? q : 0), 0, z + (along ? 0 : q), c);
   }
+}
+
+/** Hay bales stacked two or three high, twine round each, a round bale leaned on some, loose straw at the foot. */
+function buildBaleStack(seed) {
+  const L = 44;
+  const H = 26;
+  const T = 22;
+  const M = new VoxelModel(L, H, T);
+  baleAt(M, 2, 0, 3, 13, 8, 16, seed);
+  baleAt(M, 15, 0, 2, 13, 8, 16, seed + 1);
+  baleAt(M, 28, 0, 4, 13, 8, 15, seed + 2);
+  baleAt(M, 8, 8, 3, 13, 8, 16, seed + 3);
+  if (seed % 2) baleAt(M, 22, 8, 4, 13, 8, 15, seed + 4);
+  else roundBaleAt(M, 28, 13.5, 5, 5.5, 12, seed + 6);
+  if (seed % 3 === 0) baleAt(M, 14, 16, 4, 13, 8, 15, seed + 5);
+  // A pitchfork stuck in the top bale.
+  if (seed % 3 === 1) {
+    for (let k = 0; k < 14; k++) M.set(13, 12 + k, 10 - Math.round(k * 0.3), WOOD_R[3]);
+    for (const dx of [-1, 0, 1]) for (let k = 0; k < 4; k++) M.set(13 + dx, 12 - k + (dx ? 0 : 1), 10, k === 3 ? C.ironHi : C.ironMid);
+  }
+  strewAt(M, L, T, seed, 46);
   return bundle([[M, 0.15, L / 2, 0, T / 2]]);
+}
+
+/**
+ * The tithe cart: two tall spoked wheels, a plank bed between stake sides, its shafts down on the ground, loaded
+ * with the tenth of the harvest (sheaves, sacks and gourds) that was never carried off; a lantern on its front post.
+ */
+function buildTitheCart(seed) {
+  const L = 44;
+  const H = 34;
+  const T = 26;
+  const M = new VoxelModel(L, H, T);
+  const zc = T / 2;
+  const ax = 15;
+  const ay = 7;
+  // The bed, tipped a little forward onto its shafts.
+  const bedY = (x) => 9 - Math.round((x - ax) * 0.12);
+  for (let x = 4; x < 28; x++) {
+    const by = bedY(x);
+    for (let z = zc - 6; z <= zc + 6; z++) {
+      M.set(x, by, z, WOOD_R[1 + (((z + 30) >> 1) % 3)]);
+      if (Math.abs(z - zc) === 4 || x % 8 === 0) M.set(x, by - 1, z, WOOD_R[0]);
+    }
+    // The sides: a rail on stakes.
+    for (const sz of [zc - 6, zc + 6]) {
+      M.set(x, by + 5, sz, WOOD_R[3]);
+      M.set(x, by + 2, sz, WOOD_R[2]);
+      if (x % 5 === 4) for (let y = 1; y <= 6; y++) M.set(x, by + y, sz, WOOD_R[y === 6 ? 4 : 2]);
+    }
+  }
+  for (let z = zc - 6; z <= zc + 6; z++) for (let y = 1; y <= 4; y++) M.set(4, bedY(4) + y, z, WOOD_R[1 + (y & 1)]);
+  // The wheels: an iron tyre on a wooden rim, eight spokes and a hub.
+  for (const wz of [zc - 8, zc + 8]) {
+    for (let y = 0; y <= 14; y++)
+      for (let x = ax - 7; x <= ax + 7; x++) {
+        const d = Math.hypot(x + 0.5 - ax - 0.5, y + 0.5 - ay - 0.5);
+        const a = Math.atan2(y - ay, x - ax);
+        if (d > 7.2) continue;
+        if (d > 6.2) M.set(x, y, wz, IRON_R[1 + ((Math.floor(a * 3) & 1))]);
+        else if (d > 5) M.set(x, y, wz, WOOD_R[2 + (Math.floor(a * 2.5) & 1)]);
+        else if (d < 1.8) M.set(x, y, wz, d < 1 ? IRON_R[3] : WOOD_R[1]);
+        else if (Math.abs(((a / (Math.PI * 2)) * 8 + 80) % 1 - 0.5) > 0.38) M.set(x, y, wz, WOOD_R[3]);
+      }
+    M.set(ax, ay, wz + (wz < zc ? -1 : 1), IRON_R[2]);
+  }
+  for (let z = zc - 7; z <= zc + 7; z++) M.set(ax, ay, z, WOOD_R[1]);
+  // The shafts, their ends on the ground.
+  for (let x = 28; x < L - 1; x++) for (const sz of [zc - 4, zc + 4]) {
+    const y = Math.max(0, Math.round(bedY(27) - (x - 27) * 0.42));
+    M.set(x, y, sz, WOOD_R[3]);
+    M.set(x, Math.max(0, y - 1), sz, WOOD_R[1]);
+  }
+  // The load.
+  const top = bedY(12) + 1;
+  for (let k = 0; k < 5; k++) {
+    const z = zc - 4 + k * 2;
+    tubeM(M, line([6, top + 1 + (k & 1) * 2, z], [20, top + 3 + (k & 1) * 2, z + (k % 3) - 1], 18), 1.6, (t, d, x, y, zz) => (t > 0.76 ? (hash3(x, y, zz, 831) > 0.5 ? C.grainHi : C.grain) : Math.abs(t - 0.4) < 0.05 ? C.twine : strawCol(y + zz, x, 833 + k)));
+  }
+  sackAt(M, 23, bedY(23) + 1, zc - 2.5, 3, seed + 1);
+  sackAt(M, 23.5, bedY(23) + 1, zc + 3, 2.8, seed + 2);
+  gourdAt(M, 9, top + 5, zc + 1, 3, seed % 2 ? G_ORANGE : G_PALE);
+  if (seed % 2) gourdAt(M, 16, top + 6, zc - 2, 2.4, G_GREEN);
+  // A lantern on a hooked post at the front.
+  for (let y = 0; y < 15; y++) M.set(28, bedY(27) + y, zc + 6, y > 12 ? IRON_R[1] : WOOD_R[2]);
+  for (let k = 0; k < 4; k++) M.set(28, bedY(27) + 15, zc + 6 + k, IRON_R[1]);
+  lanternAt(M, 28, bedY(27) + 15, zc + 9);
+  strewAt(M, L, T, seed + 9, 30);
+  return bundle([[M, 0.15, 20, 0, T / 2]]);
+}
+
+/** Grain sacks heaped against the wall, one slumped over and split, its grain run out on the floor. */
+function buildSacks(seed) {
+  const L = 32;
+  const H = 22;
+  const T = 22;
+  const M = new VoxelModel(L, H, T);
+  sackAt(M, 8, 0, 8, 4, seed);
+  sackAt(M, 17, 0, 7, 4.4, seed + 1);
+  sackAt(M, 12, 0, 15, 3.8, seed + 2);
+  sackAt(M, 12.5, 8, 9, 3.6, seed + 3, true);
+  if (seed % 2) sackAt(M, 24, 0, 13, 3.6, seed + 4, true);
+  // Spilled grain.
+  for (let z = 0; z < T; z++)
+    for (let x = 0; x < L; x++) {
+      const d = Math.hypot(x - 23, (z - 6) * 1.2);
+      if (d < 5.5 && !M.has(x, 0, z)) {
+        M.set(x, 0, z, hash3(x, 0, z, 835) > 0.5 ? C.grain : C.grainHi);
+        if (d < 2.6) M.set(x, 1, z, C.grainHi);
+      }
+    }
+  if (seed % 3 === 0) gourdAt(M, 26, 0, 16, 2.6, G_ORANGE);
+  return bundle([[M, 0.15, L / 2, 0, T / 2]]);
+}
+
+/** Gourds heaped for the harvest feast: the biggest carved into a grinning lantern with a candle in it. */
+function buildGourds(seed) {
+  const L = 26;
+  const H = 18;
+  const M = new VoxelModel(L, H, L);
+  gourdAt(M, 12, 0, 13, 5.2, G_ORANGE, true);
+  gourdAt(M, 5, 0, 8, 3, seed % 2 ? G_PALE : G_GREEN);
+  gourdAt(M, 20, 0, 9, 3.4, seed % 2 ? G_GREEN : G_ORANGE, seed % 3 === 0);
+  if (seed % 2) gourdAt(M, 16, 0, 4, 2.4, G_PALE);
+  // Ears of corn and a wheat sheaf laid beside them.
+  for (let k = 0; k < 5; k++) M.box(3 + k * 2, 0, 17 + (k & 1), 4 + k * 2, 1, 21 + (k & 1), k & 1 ? CORN.cob : CORN.cobLo);
+  strewAt(M, L, L, seed + 3, 16);
+  return bundle([[M, 0.14, L / 2, 0, L / 2]]);
+}
+
+/** A lantern post: a crooked pole with an iron bracket and a candle lantern, a crow on top, a gourd at its foot. */
+function buildLanternPost(seed) {
+  const L = 22;
+  const H = 40;
+  const M = new VoxelModel(L, H, L);
+  const c = L / 2;
+  tubeM(M, bezier([c, 0, c], [c - 1 + (seed % 3), 16, c], [c, H - 8, c], 40), 1.3, (t, d, x, y, z) => oak(x, y, z, 851));
+  for (let k = 0; k < 7; k++) M.set(c + k, H - 9, c, k === 6 ? C.ironLo : C.iron);
+  for (let k = 1; k < 4; k++) M.set(c + k, H - 9 - k, c, C.ironLo);
+  lanternAt(M, c + 6, H - 10, c);
+  if (seed % 2) crowAt(M, c - 1, H - 7, c, seed);
+  M.box(c - 2, 0, c - 2, c + 3, 2, c + 3, (x, y, z) => STONE_R[1 + ((x + z + y) % 3)]);
+  gourdAt(M, c - 5, 0, c + 4, 2.6, seed % 2 ? G_ORANGE : G_PALE);
+  // A twist of wheat tied to the pole.
+  for (let k = 0; k < 6; k++) M.set(c - 1 - (k > 3 ? 1 : 0), 18 + k, c + 1, k === 1 ? C.twine : k > 3 ? C.grainHi : C.straw);
+  return bundle([[M, 0.15, c, 0, c]]);
+}
+
+/** A tool rack: a rail on two posts with the harvest tools leaned and hung on it (scythe, hay rake, pitchfork, flail). */
+function buildToolRack(seed) {
+  const L = 36;
+  const H = 34;
+  const T = 16;
+  const M = new VoxelModel(L, H, T);
+  const zr = 4;
+  for (const px of [3, L - 4]) for (let y = 0; y < 22; y++) for (let dz = 0; dz < 2; dz++) for (let dx = 0; dx < 2; dx++) M.set(px + dx, y, zr + dz, oak(px + dx, y, zr + dz, 853));
+  for (let x = 1; x < L - 1; x++) for (let dy = 0; dy < 2; dy++) M.set(x, 19 + dy, zr + 2, WOOD_R[3 - dy]);
+  const lean = (x, len) => line([x, 0, zr + 9], [x, len, zr + 3 - (len - 20) * 0.3], len * 2);
+  // A scythe: its long snath, and the blade curving out from the top.
+  for (const [x, y, z] of lean(8, 30)) M.set(x, y, z, WOOD_R[3]);
+  for (let k = 0; k < 12; k++) {
+    const t = k / 11;
+    for (let w = 0; w < 3 - Math.round(t * 2); w++) M.set(8 + k, 30 - Math.round(t * t * 6) - w, zr + 1, w === 2 - Math.round(t * 2) || k === 11 ? C.edge : k % 3 ? C.rust : C.ironMid);
+  }
+  // A hay rake, head up.
+  for (const [x, y, z] of lean(16, 27)) M.set(x, y, z, WOOD_R[4]);
+  for (let dx = -4; dx <= 4; dx++) {
+    M.set(16 + dx, 27, zr + 1, WOOD_R[2]);
+    if (dx % 2 === 0) for (let k = 1; k < 4; k++) M.set(16 + dx, 27 + k, zr + 1, WOOD_R[3]);
+  }
+  // A pitchfork.
+  for (const [x, y, z] of lean(23, 25)) M.set(x, y, z, WOOD_R[2]);
+  for (const dx of [-2, 0, 2]) for (let k = 0; k < 6; k++) M.set(23 + dx, 25 + k - (dx ? 0 : -1), zr + 1, k > 4 ? C.ironHi : C.ironMid);
+  for (let dx = -2; dx <= 2; dx++) M.set(23 + dx, 25, zr + 1, C.iron);
+  // A flail hung over the rail, and a coil of rope.
+  for (let k = 0; k < 12; k++) M.set(29, 20 - k, zr + 3, WOOD_R[3]);
+  for (let k = 0; k < 3; k++) M.set(29 + (k === 1 ? 1 : 0), 21 + (k === 1 ? 1 : 0), zr + 1 + k, C.twine);
+  for (let k = 0; k < 8; k++) M.set(30, 19 - k, zr + 1, WOOD_R[1]);
+  for (let a = 0; a < 6.3; a += 0.3) M.set(Math.round(12 + Math.cos(a) * 2.4), Math.round(15 + Math.sin(a) * 2.6), zr + 3, a % 0.6 < 0.3 ? C.twine : C.twineLo);
+  // A wooden bucket of grain at the foot.
+  M.box(28, 0, zr + 8, 33, 5, zr + 13, (x, y, z) => {
+    const edge = x === 28 || x === 32 || z === zr + 8 || z === zr + 12;
+    if (!edge) return y === 3 ? C.grain : y < 3 ? WOOD_R[1] : null;
+    return y === 1 || y === 3 ? IRON_R[2] : WOOD_R[2 + ((x + z) & 1)];
+  });
+  void seed;
+  return bundle([[M, 0.15, L / 2, 0, zr + 1]]);
 }
 
 /** A stook: sheaves of grain leaned together heads-up, tied round the middle. */
@@ -385,6 +680,14 @@ function buildPost(seed) {
   // A ring and a length of chain, with a sheaf hung from it.
   for (let k = 0; k < 14; k++) M.set(c + 6, H - 34 - k, c, k % 2 ? C.iron : C.rust);
   hungSheaf(M, c + 6, H - 48, c, 2, seed);
+  // An iron bracket low on the post with a candle lantern, and a scythe hung by its blade on the other face.
+  for (let k = 0; k < 8; k++) M.set(c, 34, c + 5 + k, C.ironLo);
+  for (let k = 1; k < 5; k++) M.set(c, 34 - k, c + 5 + k, C.iron);
+  lanternAt(M, c, 33, c + 12);
+  for (let k = 0; k < 30; k++) M.set(c - 6, 12 + k, c + (k > 24 ? 1 : 0), WOOD_R[3]);
+  for (let k = 0; k < 10; k++) M.set(c - 6, 41 - Math.round((k / 9) ** 2 * 5), c - 1 - k, k > 7 ? C.edge : k % 3 ? C.rust : C.ironMid);
+  // Iron straps round the trunk.
+  for (const sy of [22, 58]) for (let dz = -6; dz <= 5; dz++) for (let dx = -6; dx <= 5; dx++) if (dx === -6 || dx === 5 || dz === -6 || dz === 5) M.set(c + dx, sy, c + dz, (dx + dz) & 1 ? C.rust : C.iron);
   return bundle([[M, 0.16, c, 0, c]]);
 }
 
@@ -563,25 +866,402 @@ function buildFallenJoist(seed) {
   return bundle([[M, 0.2, 0, 0, T / 2]]);
 }
 
-/** A threshing floor: a round of worn oak boards laid on the earth, grain and chaff trodden into it, a flail on it. */
-function buildThreshingFloor(r, seed) {
-  const S = Math.ceil((r * 2) / 0.2) + 4;
-  const M = new VoxelModel(S, 3, S);
-  const c = S / 2;
-  for (let z = 0; z < S; z++)
-    for (let x = 0; x < S; x++) {
-      const d = Math.hypot(x + 0.5 - c, z + 0.5 - c) * 0.2;
-      if (d > r + (vnoise(x * 0.2, z * 0.2, seed) - 0.5) * 0.5) continue;
-      const board = Math.floor(x / 3);
-      const seam = x % 3 === 0;
-      const col = seam ? C.woodLo : hash3(board, z >> 3, 0, seed) > 0.6 ? C.woodHi : C.wood;
-      M.set(x, 0, z, J(col, x, 0, z, seed + 1, 0.05));
-      const g = hash3(x, 1, z, seed + 2);
-      if (g > 0.86) M.set(x, 1, z, g > 0.95 ? C.grainHi : g > 0.9 ? C.husk : C.straw);
+/* ------------------------------- walls and floor ------------------------------- */
+
+/** Where dusk light falls into the hall through the burned barn floor: [dx, dz from the hall's middle, top and foot radius]. */
+const SHAFTS = [[0, -2, 4, 7], [-13, 8, 2, 3.6], [12, 12, 2.4, 4], [9, -14, 1.8, 3]];
+
+/** How brightly the candles and lanterns light a spot, 0 to about 1: what is painted into the walls and props. */
+function lampGlow(pools, x, y, z) {
+  let e = 0;
+  for (const q of pools) {
+    const d = Math.hypot(x - q.x, (y - q.y) * 0.8, z - q.z) / (q.r * 1.15);
+    if (d < 1) e += q.k * (1 - d) * (1 - d);
+  }
+  return Math.min(1.1, e);
+}
+
+/**
+ * The den's own lit material: the world's solid material (it fades between the camera and the hunter the same way)
+ * that also glows by `aGlow`, a number on each vertex or each instance saying how much lamplight falls there. So
+ * walls and stacks near a lantern stand out of the dark warm, with no lamp of their own.
+ */
+function lamplitMaterial() {
+  const mat = patchHide(toonMaterial({ vertexColors: true }), 'sheaf');
+  const base = mat.onBeforeCompile;
+  mat.onBeforeCompile = (shader, renderer) => {
+    base?.(shader, renderer);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float aGlow;\nvarying float vSheafGlow;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSheafGlow = aGlow;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vSheafGlow;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.72, 0.42) * (vSheafGlow * 1.5);');
+  };
+  const key = mat.customProgramCacheKey;
+  mat.customProgramCacheKey = function sheafKey() {
+    return `${key ? key.call(this) : ''}sheaf-lamplit`;
+  };
+  mat.side = THREE.FrontSide;
+  return mat;
+}
+
+/**
+ * The cellar walls' lining, as merged boxes with painted corners (one mesh for each stretch of the den): a footing
+ * of field stone, upright planks above it burned to ragged heights and black with soot toward the top, a rail
+ * along them and a charred post every few strides. Round the harvest hall the footing is three courses of big
+ * blocks and the planks stand taller. It stands a hand's breadth in front of the earth; nothing collides with it.
+ */
+function buildCladding(open, hall, H, pools) {
+  const bufs = [0, 1, 2, 3].map(() => ({ p: [], n: [], c: [], i: [], e: [] }));
+  const col = new THREE.Color();
+  const rgb = (hex) => {
+    col.setHex(hex);
+    return [col.r, col.g, col.b];
+  };
+  /**
+   * A box standing against a wall face. (ax, az) is the face's start, (ux, uz) runs along it, (nx, nz) points out
+   * into the open; it spans u0..u1 along the face, y0..y1 up and `out` thick. cTop/cBot shade it top to bottom.
+   */
+  const slab = (B, ax, az, ux, uz, nx, nz, u0, u1, y0, y1, out, cBot, cTop) => {
+    const b = rgb(cBot);
+    const t = rgb(cTop);
+    const P = (u, y, o) => [OX + ax + ux * u + nx * o, y, OZ + az + uz * u + nz * o];
+    const quad = (v0, v1, v2, v3, n, cols) => {
+      const base = B.p.length / 3;
+      for (const v of [v0, v1, v2, v3]) {
+        B.p.push(...v);
+        B.e.push(lampGlow(pools, v[0], v[1], v[2]));
+      }
+      for (let k = 0; k < 4; k++) B.n.push(...n);
+      for (const c of cols) B.c.push(...c);
+      B.i.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    };
+    // Front, top and the two ends (the back is against the earth).
+    quad(P(u1, y0, out), P(u0, y0, out), P(u0, y1, out), P(u1, y1, out), [nx, 0, nz], [b, b, t, t]);
+    const lit = t.map((v) => Math.min(1, v * 1.25 + 0.004));
+    quad(P(u1, y1, out), P(u0, y1, out), P(u0, y1, 0), P(u1, y1, 0), [0, 1, 0], [lit, lit, lit, lit]);
+    const dk = (c) => c.map((v) => v * 0.7);
+    quad(P(u0, y0, out), P(u0, y0, 0), P(u0, y1, 0), P(u0, y1, out), [-ux, 0, -uz], [dk(b), dk(b), dk(t), dk(t)]);
+    quad(P(u1, y0, 0), P(u1, y0, out), P(u1, y1, out), P(u1, y1, 0), [ux, 0, uz], [dk(b), dk(b), dk(t), dk(t)]);
+  };
+  const isOpen = (x, z) => x >= 0 && z >= 0 && x < W && z < D && open[z * W + x] === 1;
+  const y0 = FLOOR - 0.1;
+  // The four faces of a cell: [neighbour dx, dz, face start, along, outward].
+  const FACES = [
+    [-1, 0, 0, 1, 0, -1, 1, 0],
+    [1, 0, 1, 0, 0, 1, -1, 0],
+    [0, -1, 1, 0, -1, 0, 0, 1],
+    [0, 1, 0, 1, 1, 0, 0, -1],
+  ];
+  /** Upright planks from `from` up past `to`, burned to ragged ends, sooty toward the top; a rail every few feet. */
+  const planks = (B, f, run, seed, from, to, dark) => {
+    const [ax, az, ux, uz, nx, nz] = f;
+    for (let k = 0; k < 2; k++) {
+      const burnt = hash3(run * 2 + k, seed, 2, 946) > 0.9;
+      const top = to + 0.15 + hash3(run * 2 + k, seed, 1, 946) * 0.5 - (burnt ? 1.1 : 0);
+      if (top < from + 0.3) continue;
+      const tone = WOOD_R[(dark ? 0 : 1) + ((hash3(run * 2 + k, seed, 3, 947) * 3.99) | 0)];
+      slab(B, ax, az, ux, uz, nx, nz, k * 0.5 + 0.03, k * 0.5 + 0.47, from, top, 0.12, tone, burnt ? CHAR_R[1] : CHAR_R[2 + ((run + k) & 1)]);
     }
-  // A flail left lying on the boards.
-  for (let k = 0; k < 14; k++) M.set(c - 8 + k, 1, c + 2 + Math.round(k * 0.15), k < 9 ? C.woodHi : k === 9 ? C.twine : C.wood);
-  return bundle([[M, 0.2, c, 0, c]]);
+    for (let y = from + 1.3; y < to - 0.5; y += 2.4) slab(B, ax, az, ux, uz, nx, nz, 0, 1, y, y + 0.24, 0.22, WOOD_R[dark ? 2 : 3], WOOD_R[dark ? 3 : 4]);
+  };
+  for (let z = 0; z < D; z++)
+    for (let x = 0; x < W; x++) {
+      const i = z * W + x;
+      const B = bufs[Math.min(3, Math.floor(z / 45))];
+      FACES.forEach(([dx, dz, sx, sz, ux, uz, nx, nz], fi) => {
+        const qx = x + dx;
+        const qz = z + dz;
+        if (qx < 0 || qz < 0 || qx >= W || qz >= D || isOpen(qx, qz)) return;
+        const top = H[qz * W + qx];
+        const f = [x + sx, z + sz, ux, uz, nx, nz];
+        // A running number along the wall, so planks and stones do not line up face to face.
+        const run = ux ? x : z;
+        const seed = fi * 131 + (ux ? z : x) * 17;
+        if (!open[i]) {
+          // A step in the earth behind the wall: boarded too, so no bare rock shows above the lining.
+          if (top - H[i] > 1.2) planks(B, f, run, seed, H[i] - 0.15, top, true);
+          return;
+        }
+        // The pit and the posts are closed ground too, but they are not walls.
+        if (V.posts.some(([px, pz, pr]) => Math.hypot(qx + 0.5 - px, qz + 0.5 - pz) < pr + 1.5)) return;
+        if (Math.hypot(qx + 0.5 - (V.pit.x - OX), qz + 0.5 - (V.pit.z - OZ)) < V.pit.r + 1.5) return;
+        const [ax, az] = f;
+        const inHall = hall[i] === 1 || entryHall(x, z);
+        let foot;
+        if (inHall) {
+          // Three courses of field stone, each block its own tone, the courses breaking joint.
+          for (let c = 0; c < 3; c++) {
+            const wide = hash3(run + c, seed, c, 941) > 0.5;
+            const tone = STONE_R[1 + ((hash3(run >> (wide ? 1 : 0), seed, c, 942) * 3.99) | 0)];
+            slab(B, ax, az, ux, uz, nx, nz, 0.02, 0.98, y0 + c * 0.82, y0 + c * 0.82 + 0.78, 0.3 - c * 0.05, c ? tone : STONE_R[2], tone);
+          }
+          foot = y0 + 2.46;
+        } else {
+          const stoneH = 0.55 + hash3(run, seed, 1, 945) * 0.3;
+          slab(B, ax, az, ux, uz, nx, nz, 0.02, 0.98, y0, y0 + stoneH, 0.26, STONE_R[1], STONE_R[2 + ((hash3(run, seed, 2, 945) * 2.99) | 0)]);
+          foot = y0 + 0.5;
+        }
+        planks(B, f, run, seed, foot, top, false);
+        // A charred post every fourth stride, a glowing crack in some.
+        if (run % 4 === 0) {
+          slab(B, ax, az, ux, uz, nx, nz, 0.3, 0.7, y0, top + 0.5 + hash3(run, seed, 5, 948) * 0.4, 0.42, WOOD_R[2], CHAR_R[2]);
+          if (hash3(run, seed, 6, 949) > 0.55) slab(B, ax, az, ux, uz, nx, nz, 0.46, 0.54, y0 + 1.1, y0 + 1.9, 0.44, C.ember, C.emberLo);
+        }
+      });
+    }
+  return bufs.filter((B) => B.p.length).map((B) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(B.p, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(B.n, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(B.c, 3));
+    g.setAttribute('aGlow', new THREE.Float32BufferAttribute(B.e, 1));
+    g.setIndex(B.i);
+    g.computeBoundingSphere();
+    return g;
+  });
+}
+
+/** Pixels a stride of the laid floor's picture. */
+const FLOOR_PX = 6;
+const EARTH_F = [0x1e1811, 0x2a2118, 0x372c1f, 0x453827, 0x544530];
+const PLANK_F = [0x241710, 0x3e2a1a, 0x543a24, 0x6a4c30, 0x80603e, 0x94734c];
+const FLAG_F = [0x2c2824, 0x3b3530, 0x4a433c, 0x595148, 0x696054];
+const STRAW_F = [0x8a6a26, 0xb08a36, 0xd0a848, 0xe8c868];
+const CHAFF_F = [0xc8a850, 0xe0c880, 0xf2e0a4];
+
+/**
+ * The colour of the laid floor at a spot (local strides), as [r, g, b], or null where there is no floor. The way
+ * down is trodden earth strewn with straw, worn pale along its middle and dark against the walls; each threshing
+ * floor is a round of oak boards in a kerb of field stone, chaff and grain trodden into it; the harvest hall is
+ * flagged round its rim and boarded inside a stone kerb (the ground Grimthresh keeps to), with a sun-wheel of pale
+ * wood inlaid where he stands and the boards scorched black round the pit. Pure, and the same on every screen.
+ */
+export function sheafFloorAt(wx, wz, open, hall, wallDist) {
+  const cx = Math.floor(wx);
+  const cz = Math.floor(wz);
+  if (cx < 0 || cz < 0 || cx >= W || cz >= D || !open[cz * W + cx]) return null;
+  const px = Math.floor(wx * FLOOR_PX);
+  const pz = Math.floor(wz * FLOOR_PX);
+  const one = 1 / FLOOR_PX;
+  const hp = hash3(px, 7, pz, 951);
+  const wd = wallDist[cz * W + cx];
+  const shade = wd <= 1 ? 1.3 - Math.min(frac1(wx), 1 - frac1(wx), frac1(wz), 1 - frac1(wz)) * 0.6 : wd === 2 ? 0.5 : 0;
+  let hex;
+  let boards = false;
+  const planks = (u, v, seed, lift = 0) => {
+    u *= 0.5;
+    const b = Math.floor(u / 0.5);
+    const along = v + hash3(b, 1, 0, seed) * 3;
+    const seg = Math.floor(along / 2.6);
+    if (frac1(u / 0.5) < one * 1.05 || frac1(along / 2.6) * 2.6 < one * 1.05) return PLANK_F[1];
+    // A nail at each end of a board.
+    const fa = frac1(along / 2.6) * 2.6;
+    if (fa < 0.34 && fa > 0.17 && Math.abs(frac1(u / 0.5) - 0.5) < 0.09) return PLANK_F[1];
+    return ramp(PLANK_F, 2.2 + hash3(b, seg, 0, seed) * 1.5 + lift + (hp - 0.5) * 0.45);
+  };
+  const flags = (seed) => {
+    const row = Math.floor(wz / 1.3);
+    const fx = wx + (row & 1) * 0.85 + hash3(row, 0, 0, seed) * 0.5;
+    const id = Math.floor(fx / 1.7);
+    if (frac1(fx / 1.7) * 1.7 < one * 1.05 || frac1(wz / 1.3) * 1.3 < one * 1.05) return FLAG_F[0];
+    return ramp(FLAG_F, 1.2 + hash3(id, row, 0, seed) * 2.6 + (hp - 0.5) * 0.8);
+  };
+  const kerb = (a, r, seed) => {
+    const n = Math.floor((a + Math.PI) * r / 0.8);
+    if (frac1((a + Math.PI) * r / 0.8) * 0.8 < one * 1.05) return FLAG_F[0];
+    return ramp(FLAG_F, 1.8 + hash3(n, 3, 0, seed) * 2.6);
+  };
+  let chaff = 0;
+  let straw = 0.08;
+  const hollow = V.hollows.findIndex(([fx, fz, fr]) => Math.hypot(wx - fx, wz - fz) < fr - 1.9);
+  if (hall[cz * W + cx]) {
+    const nx = V.nest.x - OX;
+    const nz = V.nest.z - OZ;
+    const dn = Math.hypot(wx - nx, wz - nz);
+    const an = Math.atan2(wz - nz, wx - nx);
+    if (dn < 6.2) {
+      // The sun-wheel: a hub, twelve spokes and a rim of pale wood let into dark boards.
+      const spoke = Math.abs(frac1((an / (Math.PI * 2)) * 12 + 0.5) - 0.5) * dn < 0.2;
+      if (dn < 1.3 || (dn > 5.3 && dn < 5.95) || (spoke && dn < 5.4)) hex = hp > 0.5 ? 0xb89456 : 0xa07e44;
+      else if (dn >= 5.95) hex = PLANK_F[0];
+      else hex = ramp(PLANK_F, 1 + hash3(Math.floor(an * 6), Math.floor(dn / 1.4), 0, 953) * 1.6);
+      boards = true;
+    } else if (dn < V.ring.r - 0.7) {
+      const band = Math.abs(dn - 12) < 0.17 || Math.abs(dn - 18) < 0.17;
+      hex = band ? PLANK_F[0] : planks(wx, wz, 954, dn < 12 ? 0.3 : 0);
+      boards = true;
+      chaff = 0.012;
+      straw = 0.035;
+    } else if (dn < V.ring.r + 0.3) hex = kerb(an, V.ring.r, 955);
+    else {
+      hex = flags(956);
+      straw = 0.12;
+    }
+  } else if (hollow >= 0) {
+    const [fx, fz, fr] = V.hollows[hollow];
+    const d = Math.hypot(wx - fx, wz - fz);
+    if (d > fr - 2.5) hex = kerb(Math.atan2(wz - fz, wx - fx), fr - 2.2, 957 + hollow);
+    else {
+      // The boards of each floor run one way, square to the map, so their seams stay crisp.
+      hex = hollow & 1 ? planks(wx, wz, 960 + hollow, (1 - d / fr) * 0.6) : planks(wz, wx, 960 + hollow, (1 - d / fr) * 0.6);
+      boards = true;
+      chaff = 0.015 + (1 - d / fr) * 0.03;
+      straw = 0.04;
+      // Heaps of threshed grain.
+      if (vnoise(wx * 0.6, wz * 0.6, 963 + hollow) > 0.86) hex = hp > 0.6 ? C.grainHi : hp > 0.25 ? C.grain : C.husk;
+    }
+  } else if (entryHall(cx, cz)) {
+    hex = flags(964);
+    straw = 0.06;
+  } else {
+    let dPath = Infinity;
+    for (let k = 0; k < V.path.length - 1; k++) dPath = Math.min(dPath, segDist(wx, wz, V.path[k][0], V.path[k][1], V.path[k + 1][0], V.path[k + 1][1]));
+    const trail = Math.max(0, 1 - dPath / 2.4);
+    hex = ramp(EARTH_F, 1.6 + (vnoise(wx * 0.4, wz * 0.4, 965) - 0.5) * 2.4 + trail * 1.2 + (hash3(px >> 1, 3, pz >> 1, 966) - 0.5) * 1.1);
+    straw = 0.1 + trail * 0.22 + (vnoise(wx * 0.22, wz * 0.22, 967) - 0.5) * 0.14;
+  }
+  // Straw trodden in: short stalks lying every way.
+  const sx = px >> 2;
+  const sz = pz >> 2;
+  const sh = hash3(sx, 11, sz, 968);
+  if (sh < straw) {
+    const dir = Math.floor(hash3(sx, 12, sz, 969) * 4);
+    const lx = px & 3;
+    const lz = pz & 3;
+    if (dir === 0 ? lz === 1 : dir === 1 ? lx === 2 : dir === 2 ? lx === lz : lx === 3 - lz) hex = STRAW_F[Math.floor(hash3(sx, 13, sz, 970) * 4)];
+  } else if (hp < chaff) hex = CHAFF_F[Math.floor(hash3(px, 14, pz, 971) * 3)];
+  let r = (hex >> 16) & 255;
+  let g = (hex >> 8) & 255;
+  let b = hex & 255;
+  // Scorched black round the pit, embers still alive in the boards.
+  if (hall[cz * W + cx]) {
+    const pd = Math.hypot(wx - (V.pit.x - OX), wz - (V.pit.z - OZ));
+    const sc = Math.max(0, Math.min(1, 1 - (pd - 3.4) / 6.5)) * (0.75 + vnoise(wx * 0.8, wz * 0.8, 972) * 0.5);
+    if (sc > 0) {
+      const k = Math.min(0.9, sc);
+      r = r * (1 - k) + 14 * k;
+      g = g * (1 - k) + 10 * k;
+      b = b * (1 - k) + 8 * k;
+      if (hp < sc * 0.05) [r, g, b] = [242, 82, 14];
+    }
+    // Paler where the dusk falls through the roof.
+    for (const [dx, dz, , r1] of SHAFTS) {
+      const sd = Math.hypot(wx - (V.hall.x - OX + dx) - 1.2, wz - (V.hall.z - OZ + dz)) / (r1 * 1.15);
+      if (sd < 1) {
+        const k = (1 - sd) * 0.22;
+        r += (255 - r) * k * 0.9;
+        g += (226 - g) * k * 0.8;
+        b += (170 - b) * k * 0.5;
+      }
+    }
+  }
+  const dim = 1 - shade * (boards ? 0.22 : 0.3);
+  return [r * dim, g * dim, b * dim];
+}
+const frac1 = (v) => v - Math.floor(v);
+
+/** How many cells each open cell is from the nearest wall (1 = against it; capped at 3). */
+export function sheafWallDist(open) {
+  const dist = new Uint8Array(W * D).fill(3);
+  for (let pass = 1; pass <= 2; pass++)
+    for (let z = 0; z < D; z++)
+      for (let x = 0; x < W; x++) {
+        const i = z * W + x;
+        if (!open[i] || dist[i] < pass) continue;
+        let near = false;
+        for (let dz = -1; dz <= 1 && !near; dz++)
+          for (let dx = -1; dx <= 1; dx++) {
+            const qx = x + dx;
+            const qz = z + dz;
+            const closed = qx < 0 || qz < 0 || qx >= W || qz >= D || !open[qz * W + qx];
+            if (pass === 1 ? closed : !closed && dist[qz * W + qx] === 1) {
+              near = true;
+              break;
+            }
+          }
+        if (near) dist[i] = pass;
+      }
+  return dist;
+}
+
+/**
+ * Lays the floor: one flat sheet over the whole den carrying the picture sheafFloorAt paints (drawn here, never
+ * fetched), cut away wherever the ground is not open, and warmed by a second, small picture of where the candles
+ * and lanterns throw their light, so the pools of light need no lamps of their own.
+ */
+function layFloor(open, hall, pools) {
+  const cw = W * FLOOR_PX;
+  const ch = D * FLOOR_PX;
+  const canvas = document.createElement('canvas');
+  canvas.width = cw;
+  canvas.height = ch;
+  const ctx = canvas.getContext('2d');
+  const img = ctx.createImageData(cw, ch);
+  const wallDist = sheafWallDist(open);
+  for (let pz = 0; pz < ch; pz++)
+    for (let px = 0; px < cw; px++) {
+      const c = sheafFloorAt((px + 0.5) / FLOOR_PX, (pz + 0.5) / FLOOR_PX, open, hall, wallDist);
+      if (!c) continue;
+      const o = (pz * cw + px) * 4;
+      img.data[o] = c[0];
+      img.data[o + 1] = c[1];
+      img.data[o + 2] = c[2];
+      img.data[o + 3] = 255;
+    }
+  ctx.putImageData(img, 0, 0);
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.flipY = false;
+  map.magFilter = THREE.NearestFilter;
+  map.minFilter = THREE.LinearMipmapLinearFilter;
+  map.anisotropy = 4;
+  // The light: two pixels a stride is plenty for something this soft.
+  const lc = document.createElement('canvas');
+  lc.width = W * 2;
+  lc.height = D * 2;
+  const lx = lc.getContext('2d');
+  lx.fillStyle = '#000';
+  lx.fillRect(0, 0, lc.width, lc.height);
+  lx.globalCompositeOperation = 'lighter';
+  for (const q of pools) {
+    const x = (q.x - OX) * 2;
+    const z = (q.z - OZ) * 2;
+    const g = lx.createRadialGradient(x, z, 0, x, z, q.r * 2);
+    const c = new THREE.Color(q.color);
+    const css = (a) => `rgba(${Math.round(c.r * 255)},${Math.round(c.g * 255)},${Math.round(c.b * 255)},${a})`;
+    g.addColorStop(0, css(q.k));
+    g.addColorStop(0.35, css(q.k * 0.5));
+    g.addColorStop(1, css(0));
+    lx.fillStyle = g;
+    lx.fillRect(x - q.r * 2, z - q.r * 2, q.r * 4, q.r * 4);
+  }
+  const light = new THREE.CanvasTexture(lc);
+  light.flipY = false;
+  const flicker = { value: 1 };
+  const mat = toonMaterial({ map, alphaTest: 0.5 });
+  mat.polygonOffset = true;
+  mat.polygonOffsetFactor = -3;
+  mat.polygonOffsetUnits = -3;
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uSheafLight = { value: light };
+    shader.uniforms.uSheafFlicker = flicker;
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform sampler2D uSheafLight;\nuniform float uSheafFlicker;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef USE_MAP\n{ vec3 pool = texture2D(uSheafLight, vMapUv).rgb; pool = mix(vec3(dot(pool, vec3(0.45, 0.4, 0.15))) * vec3(1.0, 0.8, 0.55), pool, 0.4); totalEmissiveRadiance += diffuseColor.rgb * pool * pool * (2.4 * uSheafFlicker); }\n#endif');
+  };
+  mat.customProgramCacheKey = () => 'sheaf-floor';
+  const geo = new THREE.BufferGeometry();
+  const y = FLOOR + 0.075;
+  geo.setAttribute('position', new THREE.Float32BufferAttribute([OX, y, OZ, OX + W, y, OZ, OX + W, y, OZ + D, OX, y, OZ + D], 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
+  geo.setIndex([0, 2, 1, 0, 3, 2]);
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.receiveShadow = true;
+  mesh.name = 'grimthresh-floor';
+  return { mesh, flicker };
 }
 
 /* ------------------------------- the den ------------------------------- */
@@ -610,43 +1290,32 @@ export function buildGrimthreshDen(world) {
       const n = noise(x, z, 192);
       const patch = vnoise(x * 0.17, z * 0.17, 193) * 0.7 + vnoise(x * 0.5, z * 0.5, 194) * 0.3;
       let h = FLOOR + n * 0.06;
-      // Beaten earth strewn with straw and chaff, darker where the fire went through.
-      let tile = patch > 0.55 ? TILE.PATH : patch < 0.3 ? TILE.DIRT : TILE.FARMLAND;
-      let r = 0.95 + patch * 0.1;
-      let g = 0.82 + patch * 0.1;
-      let b = 0.55;
-      if (tile === TILE.DIRT) {
-        r = 0.78;
-        g = 0.66;
-        b = 0.52;
-      }
-      if (floor[i]) {
-        tile = TILE.PATH;
-        r = 1.05;
-        g = 0.92;
-        b = 0.6;
-      }
-      if (hall[i]) {
-        // The hall's floor: trodden straw, gold under the shafts of light, scorched round the pit.
-        const pd = Math.hypot(x + 0.5 - (V.pit.x - OX), z + 0.5 - (V.pit.z - OZ));
-        const scorch = Math.max(0, 1 - pd / 9);
-        if (scorch > 0.1) tile = TILE.ASH;
-        r += 0.12 - scorch * 0.4;
-        g += 0.06 - scorch * 0.4;
-        b -= scorch * 0.25;
-      }
+      // Beaten earth under the laid floor (see paintFloor): one dark tile, so nothing patchy shows at its edges.
+      let tile = TILE.DIRT;
+      let r = 0.5 + patch * 0.08;
+      let g = 0.4 + patch * 0.06;
+      let b = 0.3;
       if (!open[i]) {
         const cd = Math.hypot(x + 0.5 - hx, z + 0.5 - hz);
         const beyond = cd - V.hall.r;
-        const strata = vnoise(x * 0.13, z * 0.11, 195) * 0.65 + vnoise(x * 0.45, z * 0.45, 196) * 0.35;
+        const strata = vnoise(x * 0.09, z * 0.07, 195) * 0.8 + vnoise(x * 0.3, z * 0.3, 196) * 0.2;
         h = WALL + n * 0.9 + vnoise(x * 0.3, z * 0.3, 197) * 1.4;
         // Round the hall the cellar walls climb in old stone footings to the barn floor.
-        if (cd < V.hall.r) h = 12 + n * 1.2;
-        else if (z < hz + V.hall.r + 6 && beyond < 14) h = (beyond < 2 ? 8 : beyond < 5 ? 11 : 14) + vnoise(x * 0.3, z * 0.3, 198) * 1.2;
-        tile = strata > 0.62 ? TILE.STONE : strata < 0.32 ? TILE.DIRT : TILE.GRAVEL;
-        r = tile === TILE.DIRT ? 0.7 + strata * 0.1 : 0.7;
-        g = tile === TILE.DIRT ? 0.56 + strata * 0.08 : 0.64;
-        b = tile === TILE.DIRT ? 0.44 : 0.56;
+        let footing = false;
+        if (cd < V.hall.r) {
+          h = 12 + n * 1.2;
+          footing = true;
+        } else if (z < hz + V.hall.r + 6 && beyond < 14) {
+          h = (beyond < 2 ? 8 : beyond < 5 ? 11 : 14) + vnoise(x * 0.3, z * 0.3, 198) * 1.2;
+          footing = beyond < 5;
+        }
+        // Smoke-stained earth in broad bands, darker behind the hall's footings: warm and dim, never speckled grey.
+        // (Basalt, because its sides are basalt too: bare earth shows grey stone below its top yard.)
+        tile = TILE.BASALT;
+        const soot = (footing ? 0.8 : 0.9) + strata * 0.25;
+        r = 1.0 * soot;
+        g = 0.82 * soot;
+        b = 0.7 * soot;
       }
       H[i] = h;
       top[i] = tile;
@@ -670,6 +1339,7 @@ export function buildGrimthreshDen(world) {
   };
   const cellOpen = (lx, lz) => lx >= 0 && lz >= 0 && lx < W && lz < D && open[lz * W + lx] === 1;
 
+  /** One prop on its own, for the few that are named or switched on and off. */
   const add = (parts, x, y, z, rot = 0, scale = 1) => {
     const g = new THREE.Group();
     for (const p of parts) {
@@ -683,12 +1353,32 @@ export function buildGrimthreshDen(world) {
     group.add(g);
     return g;
   };
+  // Everything else is drawn instanced: one draw for every copy of a prop in a stretch of the den (four stretches
+  // from the hall to the gate, so the ones far behind the hunter are culled together).
+  const batches = new Map();
+  const UP = new THREE.Vector3(0, 1, 0);
+  const put = (parts, x, y, z, rot = 0, scale = 1) => {
+    const stretch = Math.max(0, Math.min(3, Math.floor((z - OZ) / 45)));
+    const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(UP, rot), new THREE.Vector3(scale, scale, scale));
+    for (const p of parts) {
+      if (!p.geo) continue;
+      const key = `${p.geo.uuid}:${stretch}`;
+      if (!batches.has(key)) batches.set(key, { part: p, at: [] });
+      batches.get(key).at.push(m);
+    }
+  };
 
   const lights = [];
+  /** Where candlelight falls: painted into the floor as warm pools and hung in the air as soft halos. */
+  const pools = [];
+  const lamp = (x, y, z, color, r = 6.5, k = 0.8, light = true) => {
+    pools.push({ x, y, z, color, r, k });
+    if (light) lights.push({ x, y, z, color });
+  };
 
   /* ------------------------------ granary frames ------------------------------ */
   // A charred granary frame spans the way down every dozen strides or so, set square across it (spaced out so the
-  // follow camera is seldom behind one; the one over the hunter steps aside, see update).
+  // follow camera is seldom behind one; the one over the hunter steps aside, see update). A lantern hangs from each.
   const arches = [buildTimberArch(1), buildTimberArch(2)];
   let archN = 0;
   const archGroups = [];
@@ -709,18 +1399,37 @@ export function buildGrimthreshDen(world) {
       const nx = Math.cos(along);
       const nz = -Math.sin(along);
       for (const sd of [-1, 1]) world.circle(OX + lx + nx * sd * 5.2, OZ + lz + nz * sd * 5.2, 0.6);
-      if (archN % 2 === 1) lights.push({ x: OX + lx, y: FLOOR + 5.5, z: OZ + lz, color: 0xffa040 });
+      lamp(OX + lx, FLOOR + 5.5, OZ + lz, 0xffa040, 7, 0.75);
       archN++;
     }
   }
 
   /* --------------------------- dead corn, bales and candles --------------------------- */
-  // Dead corn stands higher than a man along every wall of the way; bales are stacked against it here and there,
-  // and harvest candles burn among them.
+  // Dead corn stands higher than a man along the walls of the way; against them the harvest is stacked (bales, the
+  // tithe carts, grain sacks, tool racks), and harvest candles, carved gourds and lantern posts burn among it.
   const corn = [1, 2, 3, 4].map((s) => buildCornClump(s));
   const bales = [buildBaleStack(1), buildBaleStack(2), buildBaleStack(3)];
+  const carts = [buildTitheCart(1), buildTitheCart(2)];
+  const sacks = [buildSacks(1), buildSacks(2), buildSacks(3)];
+  const racks = [buildToolRack(1)];
+  const gourds = [buildGourds(1), buildGourds(2), buildGourds(3)];
+  const posts1 = [buildLanternPost(1), buildLanternPost(2)];
   const stooks = [buildStook(1), buildStook(2)];
   const candles = [buildCandles(1), buildCandles(2), buildCandles(3)];
+  /** Which way is out into the open from a cell by the wall (so a prop there faces the hunter). */
+  const outward = (x, z) => {
+    let dx = 0;
+    let dz = 0;
+    for (let b = -2; b <= 2; b++)
+      for (let a2 = -2; a2 <= 2; a2++)
+        if (x + a2 >= 0 && z + b >= 0 && x + a2 < W && z + b < D && open[(z + b) * W + x + a2]) {
+          dx += a2;
+          dz += b;
+        }
+    return Math.atan2(dx, dz);
+  };
+  // What stands at each stack against the wall, in turn. Every one fills the same ground a bale stack did.
+  const STACKS = [bales[0], carts[0], sacks[0], bales[1], racks[0], bales[2], sacks[1], carts[1], bales[0], sacks[2]];
   let cornN = 0;
   let baleN = 0;
   let candleN = 0;
@@ -735,23 +1444,33 @@ export function buildGrimthreshDen(world) {
       const wz = OZ + z + 0.5;
       if (entryHall(x, z) && z > D - 8) continue;
       if (n < 0.05 && baleN < 26) {
-        add(bales[baleN % 3], wx, sample(wx, wz), wz, n * 90 + x, 1);
+        const what = STACKS[baleN % STACKS.length];
+        // Bales lie as they fell; carts, sacks and racks are set with their backs to the wall.
+        put(what, wx, sample(wx, wz), wz, bales.includes(what) ? n * 90 + x : carts.includes(what) ? outward(x, z) + Math.PI / 2 + (n * 40 - 1) * 0.3 : outward(x, z), 1);
+        if (carts.includes(what)) lamp(wx, FLOOR + 2.2, wz, 0xffb050, 5, 0.6, false);
         world.circle(wx, wz, 1.3);
         baleN++;
       } else if (n > 0.93 && candleN < 30) {
-        add(candles[candleN % 3], wx, sample(wx, wz), wz, n * 60, 1);
-        if (candleN % 2 === 0) lights.push({ x: wx, y: FLOOR + 1.4, z: wz, color: 0xffb050 });
+        // Candles on a crate, a heap of carved gourds or a lantern post, in turn: every one a light.
+        const kind = candleN % 3;
+        if (kind === 0) put(candles[candleN % 3], wx, sample(wx, wz), wz, n * 60, 1);
+        else if (kind === 1) put(gourds[(candleN >> 1) % 3], wx, sample(wx, wz), wz, outward(x, z), 1);
+        else put(posts1[(candleN >> 1) % 2], wx, sample(wx, wz), wz, outward(x, z) - Math.PI / 2, 1);
+        lamp(wx, FLOOR + (kind === 2 ? 4 : 1.4), wz, kind === 1 ? 0xff8a2a : 0xffb050, kind === 2 ? 7 : 5, kind === 2 ? 0.8 : 0.65, candleN % 2 === 0 || kind === 2);
         candleN++;
       } else if (n < 0.5 && cornN < 170 && (x + z) % 2 === 0) {
-        add(corn[cornN % 4], wx, sample(wx, wz) - 0.1, wz, n * 70, 0.95 + (cornN % 3) * 0.12);
+        // Mostly corn; now and then a stook of sheaves or a few sacks stood among it.
+        const pick2 = cornN % 9;
+        if (pick2 === 4) put(stooks[cornN % 2], wx, sample(wx, wz), wz, n * 70, 0.9);
+        else if (pick2 === 7) put(sacks[cornN % 3], wx, sample(wx, wz), wz, outward(x, z), 0.8);
+        else put(corn[cornN % 4], wx, sample(wx, wz) - 0.1, wz, n * 70, 0.95 + (cornN % 3) * 0.12);
         cornN++;
       }
     }
   }
-  // The threshing floors: a round of boards in each, stooks round the edge and a crow perch.
+  // The threshing floors: a round of boards in each (painted into the floor), stooks round the edge and a crow perch.
   const perches = [buildCrowPerch(1), buildCrowPerch(2)];
   V.hollows.forEach(([px, pz, pr], h) => {
-    add(buildThreshingFloor(pr - 2.4, 920 + h), OX + px, FLOOR + 0.02, OZ + pz, h, 1);
     for (let k = 0; k < 4; k++) {
       const a = k * 1.57 + px * 0.2 + 0.6;
       const lx = Math.floor(px + Math.cos(a) * (pr - 1.6));
@@ -759,12 +1478,14 @@ export function buildGrimthreshDen(world) {
       if (!cellOpen(lx, lz)) continue;
       const x = OX + lx + 0.5;
       const z = OZ + lz + 0.5;
-      if (k === 1) add(perches[h % 2], x, sample(x, z), z, a, 1);
-      else if (k === 3) add(candles[h % 3], x, sample(x, z), z, a, 1.2);
-      else add(stooks[k % 2], x, sample(x, z), z, a, 1);
+      if (k === 1) put(perches[h % 2], x, sample(x, z), z, a, 1);
+      else if (k === 3) {
+        put(candles[h % 3], x, sample(x, z), z, a, 1.2);
+        lamp(x, FLOOR + 1.6, z, 0xffb050, 5, 0.65, false);
+      } else put(stooks[k % 2], x, sample(x, z), z, a, 1);
       world.circle(x, z, 0.7);
     }
-    lights.push({ x: OX + px, y: FLOOR + 3, z: OZ + pz, color: 0xffc070 });
+    lamp(OX + px, FLOOR + 3, OZ + pz, 0xffc070, 9, 0.5);
   });
 
   /* ------------------------------ the harvest hall ------------------------------ */
@@ -782,16 +1503,17 @@ export function buildGrimthreshDen(world) {
     g.rotation.y = -a + Math.PI;
     g.name = 'grimthresh-joist';
   }
-  // The charred posts that hold the floor up.
+  // The charred posts that hold the floor up, a lantern on each.
   const posts = [buildPost(1), buildPost(2)];
   V.posts.forEach(([lx, lz, pr], k) => {
     const g = add(posts[k % 2], OX + lx, FLOOR - 0.2, OZ + lz, k * 0.4, 1);
     g.name = 'grimthresh-post';
     world.circle(OX + lx, OZ + lz, pr + 0.4);
-    add(candles[k % 3], OX + lx + pr + 1, FLOOR, OZ + lz + 1, k, 1.3);
-    lights.push({ x: OX + lx, y: FLOOR + 2.2, z: OZ + lz + pr + 1.4, color: 0xff9a3a });
+    put(candles[k % 3], OX + lx + pr + 1, FLOOR, OZ + lz + 1, k, 1.3);
+    lamp(OX + lx + Math.sin(k * 0.4) * 1.9, FLOOR + 4.2, OZ + lz + Math.cos(k * 0.4) * 1.9, 0xff9a3a, 9, 0.85);
   });
-  // Bales and stooks round the hall's rim, between the joists.
+  // The tithe round the hall's rim, between the joists: carts, bales, sacks, racks of tools and stooks.
+  const RIM = [carts[0], bales[1], sacks[0], stooks[0], racks[0], bales[2], sacks[1], carts[1], bales[0], stooks[1], sacks[2], bales[1], racks[0], carts[0]];
   for (let k = 0; k < 14; k++) {
     const a = (k / 14) * Math.PI * 2 + 0.11;
     const s = Math.atan2(Math.sin(a), Math.cos(a));
@@ -800,27 +1522,40 @@ export function buildGrimthreshDen(world) {
     const x = V.hall.x + Math.cos(a) * rr;
     const z = V.hall.z + Math.sin(a) * rr;
     if (!cellOpen(Math.floor(x - OX), Math.floor(z - OZ))) continue;
-    add(k % 3 === 0 ? stooks[k % 2] : bales[k % 3], x, FLOOR, z, -a + Math.PI / 2, 1);
+    const what = RIM[k];
+    // Facing the middle of the hall; a cart stands side on.
+    put(what, x, FLOOR, z, bales.includes(what) || stooks.includes(what) ? -a + Math.PI / 2 : carts.includes(what) ? -a + Math.PI : -a - Math.PI / 2, 1);
+    if (carts.includes(what)) lamp(x, FLOOR + 2.2, z, 0xffb050, 6, 0.7, false);
     world.circle(x, z, 1.2);
+    // Carved gourds grin out of the dark between the stacks.
+    const a2 = a + Math.PI / 14;
+    const gx = V.hall.x + Math.cos(a2) * (rr + 0.8);
+    const gz = V.hall.z + Math.sin(a2) * (rr + 0.8);
+    if (k % 2 === 0 && cellOpen(Math.floor(gx - OX), Math.floor(gz - OZ))) {
+      put(gourds[k % 3], gx, FLOOR, gz, -a2 - Math.PI / 2, 1.15);
+      lamp(gx, FLOOR + 1.2, gz, 0xff8a2a, 4.5, 0.6, false);
+    }
   }
 
   /* ------------------------------- altar and pit ------------------------------- */
   const altar = add(buildAltar(), V.altar.x, FLOOR - 0.4, V.altar.z - 1.5, 0, 1);
   altar.name = 'grimthresh-altar';
   for (let dx = -6; dx <= 6; dx += 2) world.circle(V.altar.x + dx, V.altar.z - 0.5, 1.6);
-  lights.push({ x: V.altar.x, y: FLOOR + 5, z: V.altar.z + 3, color: 0xff8a2a });
-  lights.push({ x: V.altar.x - 6, y: FLOOR + 3, z: V.altar.z + 2, color: 0xffc060 });
-  lights.push({ x: V.altar.x + 6, y: FLOOR + 3, z: V.altar.z + 2, color: 0xffc060 });
+  lamp(V.altar.x, FLOOR + 5, V.altar.z + 3, 0xff8a2a, 11, 0.9);
+  lamp(V.altar.x - 6, FLOOR + 3, V.altar.z + 2, 0xffc060, 7, 0.6);
+  lamp(V.altar.x + 6, FLOOR + 3, V.altar.z + 2, 0xffc060, 7, 0.6);
   const pit = add(buildEffigyPit(V.pit.r), V.pit.x, FLOOR - 0.05, V.pit.z, 0.3, 1);
   pit.name = 'grimthresh-effigy-pit';
-  lights.push({ x: V.pit.x, y: FLOOR + 1.6, z: V.pit.z, color: 0xff5a1a });
+  lamp(V.pit.x, FLOOR + 1.6, V.pit.z, 0xff5a1a, 10, 1);
+  // A last warmth in the sun-wheel where Grimthresh stands, so the middle of the hall is never black.
+  pools.push({ x: V.nest.x, y: FLOOR + 0.5, z: V.nest.z, color: 0xffa050, r: 13, k: 0.45, floor: true });
 
   // The way out is a rune gate across the entry hall. Walk into its opening to leave.
   const gateX = V.gate.x;
   const gateZ = V.gate.z;
   placeRuneGate(world, { name: 'grimthresh-den-gate', parent: group, x: gateX, z: gateZ, y: FLOOR, yaw: Math.PI, collide: false });
   for (const lx of [-3.3, 3.3]) world.circle(gateX + lx, gateZ, 0.9);
-  lights.push({ x: gateX, y: FLOOR + 2.5, z: gateZ - 4, color: 0xffd8a0 });
+  lamp(gateX, FLOOR + 2.5, gateZ - 4, 0xffd8a0, 7, 0.6);
 
   /* ------------------------------ shafts of light ------------------------------ */
   // Dusk light falls in through the holes the fire burned in the barn floor overhead.
@@ -841,7 +1576,7 @@ export function buildGrimthreshDen(world) {
       }`,
   });
   const shafts = [];
-  for (const [dx, dz, r0, r1] of [[0, -2, 4, 7], [-13, 8, 2, 3.6], [12, 12, 2.4, 4], [9, -14, 1.8, 3]]) {
+  for (const [dx, dz, r0, r1] of SHAFTS) {
     const shaft = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, 24, 20, 1, true), shaftMat);
     shaft.position.set(V.hall.x + dx, FLOOR + 12, V.hall.z + dz);
     shaft.rotation.z = 0.1;
@@ -850,7 +1585,77 @@ export function buildGrimthreshDen(world) {
     group.add(shaft);
     shafts.push(shaft);
     lights.push({ x: V.hall.x + dx, y: FLOOR + 6, z: V.hall.z + dz, color: 0xffc890 });
+    // The dusk it lets in lies on the boards as a pale pool (at night, when the hall is at its darkest, too).
+    pools.push({ x: V.hall.x + dx + 1.2, y: FLOOR + 0.5, z: V.hall.z + dz, color: 0xffc890, r: r1 * 2.2, k: 0.5, floor: true });
   }
+
+  /* ------------------------------ instanced props ------------------------------ */
+  const lamplit = lamplitMaterial();
+  const spot = new THREE.Vector3();
+  for (const { part, at } of batches.values()) {
+    let geo = part.geo;
+    if (part.kind !== 'glow') {
+      // The same buffers, with each copy's share of the lamplight alongside.
+      geo = new THREE.BufferGeometry();
+      geo.setIndex(part.geo.index);
+      for (const name of Object.keys(part.geo.attributes)) geo.setAttribute(name, part.geo.attributes[name]);
+      geo.boundingBox = part.geo.boundingBox;
+      geo.boundingSphere = part.geo.boundingSphere;
+      geo.setAttribute('aGlow', new THREE.InstancedBufferAttribute(new Float32Array(at.map((m) => {
+        spot.setFromMatrixPosition(m);
+        return lampGlow(pools, spot.x, spot.y + 1.2, spot.z) * 0.8;
+      })), 1));
+    }
+    const mesh = new THREE.InstancedMesh(geo, part.kind === 'glow' ? world.mats.glow : lamplit, at.length);
+    at.forEach((m, k) => mesh.setMatrixAt(k, m));
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingBox();
+    mesh.computeBoundingSphere();
+    mesh.name = 'grimthresh-props';
+    group.add(mesh);
+  }
+
+  /* ------------------------------ walls and floor ------------------------------ */
+  for (const geo of buildCladding(open, hall, H, pools)) {
+    const mesh = new THREE.Mesh(geo, lamplit);
+    mesh.name = 'grimthresh-walls';
+    group.add(mesh);
+  }
+  const laid = layFloor(open, hall, pools);
+  group.add(laid.mesh);
+
+  // Halos: a soft glow in the dusty air round every lantern and candle. One draw; no lights.
+  const haloGeo = new THREE.BufferGeometry();
+  const glows = pools.filter((q) => !q.floor);
+  haloGeo.setAttribute('position', new THREE.Float32BufferAttribute(glows.flatMap((q) => [q.x, q.y, q.z]), 3));
+  haloGeo.setAttribute('color', new THREE.Float32BufferAttribute(glows.flatMap((q) => new THREE.Color(q.color).toArray()), 3));
+  haloGeo.setAttribute('aSize', new THREE.Float32BufferAttribute(glows.map((q) => q.r * 0.42), 1));
+  haloGeo.setAttribute('aPhase', new THREE.Float32BufferAttribute(glows.map((q, k) => hash3(k, 7, 1, 931) * 6.283), 1));
+  const haloMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    fog: false,
+    uniforms: { uScale: { value: 600 }, uTime: { value: 0 } },
+    vertexShader: `
+      attribute vec3 color; attribute float aSize; attribute float aPhase; uniform float uScale; uniform float uTime;
+      varying vec3 vCol; varying float vA;
+      void main(){
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        gl_PointSize = min(aSize * uScale / -mv.z, 220.0);
+        vCol = color;
+        vA = (0.86 + 0.14 * sin(uTime * 6.0 + aPhase) * sin(uTime * 2.3 + aPhase * 2.0)) * smoothstep(70.0, 40.0, -mv.z);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `
+      varying vec3 vCol; varying float vA;
+      void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard; float a = (1.0 - d) * (1.0 - d) * 0.22 * vA; gl_FragColor = vec4(vCol * a, a); }`,
+  });
+  const halos = new THREE.Points(haloGeo, haloMat);
+  halos.frustumCulled = false;
+  halos.renderOrder = 4;
+  halos.name = 'grimthresh-halos';
+  group.add(halos);
 
   /* ------------------------------- particles ------------------------------- */
   // Chaff and dust drifting in the air down the way, and embers rising from the pit and floating up the shafts.
@@ -890,8 +1695,8 @@ export function buildGrimthreshDen(world) {
   };
   for (let k = 0; k < BITS; k++) {
     const F = clock.fixed(k);
-    col.set(k % 3 === 0 ? [1.0, 0.5, 0.15] : k % 3 === 1 ? [0.95, 0.82, 0.5] : [0.8, 0.7, 0.5], k * 3);
-    size[k] = k % 3 === 0 ? 0.06 + F() * 0.06 : 0.07 + F() * 0.08;
+    col.set(k % 3 === 0 ? [1.0, 0.5, 0.15] : k % 3 === 1 ? [1.0, 0.84, 0.46] : [0.9, 0.74, 0.44], k * 3);
+    size[k] = k % 3 === 0 ? 0.07 + F() * 0.07 : 0.08 + F() * 0.1;
     state[k].phase = F() * Math.PI * 2;
   }
   const geo = new THREE.BufferGeometry();
@@ -968,6 +1773,9 @@ export function buildGrimthreshDen(world) {
       if (at) for (const a of archGroups) a.visible = Math.hypot(a.position.x - at.x, a.position.z - at.z) > 9;
       shaftMat.uniforms.uTime.value += dt;
       const T = worldSeconds();
+      // The candlelight wavers on World 1's clock, the same for everyone.
+      haloMat.uniforms.uTime.value = T % 3600;
+      laid.flicker.value = 0.93 + 0.07 * Math.sin((T % 3600) * 5.3) * Math.sin((T % 3600) * 1.7);
       const move = (s, dt) => {
         s.age += dt;
         const wob = s.ember ? 0.4 : 0.5;
@@ -984,7 +1792,7 @@ export function buildGrimthreshDen(world) {
         pos[k * 3 + 2] = s.z;
         const fade = Math.sin(Math.min(1, s.age / s.max) * Math.PI);
         // Embers flicker; chaff just glints as it turns.
-        life[k] = s.ember ? fade * (0.5 + 0.5 * Math.max(0, Math.sin(s.age * 9 + s.phase * 3))) : fade * 0.32;
+        life[k] = s.ember ? fade * (0.5 + 0.5 * Math.max(0, Math.sin(s.age * 9 + s.phase * 3))) : fade * 0.4;
         if (s.gone) life[k] = 0;
       }
       geo.attributes.position.needsUpdate = true;
@@ -1037,10 +1845,18 @@ function buildBarnRuin() {
   const ruin = (x, z, base) => base - Math.round(vnoise(x * 0.18 + z * 0.18, 0, 941) * base * 0.75 + hash3(x, 0, z, 942) * 2);
   const wallAt = (x, y, z, hgt, seed) => {
     if (y >= hgt) return;
-    const plank = (x + z) % 3 === 0;
-    const v = charred(x, y, z, seed, y > hgt - 3 ? 0.06 : 0.01);
+    // Boards four fingers wide with a dark seam between: barn red still on the lowest of them, weathered oak
+    // above, and burned black toward the ragged top where embers still sit in the grain.
+    const along = x + z;
+    const board = Math.floor(along / 4);
+    const burn = y / Math.max(1, hgt) + (hash3(board, 0, 0, seed + 3) - 0.5) * 0.3;
+    const v = charred(x, y, z, seed, y > hgt - 3 ? 0.06 : 0.004);
     if (typeof v === 'object') M.set(x, y, z, v.c, v.g);
-    else M.set(x, y, z, plank ? 0x140e0a : y < 3 ? oak(x, y, z, seed + 1) : v);
+    else if (along % 4 === 0) M.set(x, y, z, CHAR_R[1]);
+    else if (burn > 0.84) M.set(x, y, z, ramp(CHAR_R, 2.6 + (hash3(board, y >> 3, 0, seed + 4) - 0.5) * 2.4));
+    else if (burn > 0.62) M.set(x, y, z, WOOD_R[(board + (y >> 3)) % 2]);
+    else if (y === 9 || y === 10) M.set(x, y, z, WOOD_R[3]);
+    else M.set(x, y, z, burn < 0.45 && board % 3 !== 1 ? BARN_RED[1 + ((hash3(board, y >> 3, 1, seed + 5) * 2.99) | 0)] : WOOD_R[1 + ((hash3(board, y >> 3, 2, seed + 6) * 2.99) | 0)]);
   };
   // Stone footings all round.
   for (let z = back; z <= front; z++)
@@ -1063,7 +1879,8 @@ function buildBarnRuin() {
     for (let y = 0; y < ph; y++)
       for (let dz = -1; dz <= 1; dz++)
         for (let dx = -1; dx <= 1; dx++) {
-          const v = charred(px + dx, y, pz + dz, 948, 0.015);
+          // Sound oak at the foot, charred above.
+          const v = y < ph * 0.6 - (dx + dz) * 2 ? oak(px + dx, y, pz + dz, 948) : charred(px + dx, y, pz + dz, 948, 0.015);
           if (typeof v === 'object') M.set(px + dx, y, pz + dz, v.c, v.g);
           else M.set(px + dx, y, pz + dz, v);
         }
@@ -1100,23 +1917,62 @@ function buildBarnRuin() {
 
 /** A scarecrow on its pole at the field's edge, arms out, a crow on its hat: a hint of what waits below. */
 function buildScarecrow() {
-  const L = 30;
-  const H = 46;
-  const T = 10;
+  const L = 34;
+  const H = 48;
+  const T = 14;
   const M = new VoxelModel(L, H, T);
   const zc = T / 2;
   const cx = L / 2;
-  for (let y = 0; y < 40; y++) M.set(cx, y, zc, oak(cx, y, zc, 961));
-  for (let x = 2; x < L - 2; x++) M.set(x, 28, zc, oak(x, 28, zc, 962));
-  // A sack coat, straw at the cuffs and the hem.
-  M.box(cx - 4, 18, zc - 2, cx + 5, 30, zc + 3, (x, y, z) => (y === 21 ? C.twine : hash3(x, y, z, 963) > 0.8 ? C.patch : C.coat));
-  for (let x = 3; x < L - 3; x++) for (const dy of [-1, 0, 1]) if (Math.abs(x - cx) > 4) M.set(x, 28 + dy, zc, Math.abs(x - cx) > 11 ? C.straw : C.coatMid);
-  for (let x = cx - 4; x <= cx + 4; x++) for (let y = 14; y < 18; y++) if (hash3(x, y, 0, 964) > 0.3) M.set(x, y, zc, C.strawHi);
-  // A sack head with button eyes, and a hat.
-  M.ellipsoid(cx + 0.5, 34, zc + 0.5, 3.5, 3.8, 3.2, (x, y, z) => (z > zc + 2 && y === 35 && (x === cx - 1 || x === cx + 2) ? C.button : C.sack));
-  for (let z = zc - 6; z <= zc + 6; z++) for (let x = cx - 6; x <= cx + 6; x++) if (Math.hypot(x - cx, z - zc) < 6.2) M.set(x, 38, z, C.hat);
-  M.box(cx - 2, 39, zc - 2, cx + 3, 43, zc + 3, C.hat);
-  crowAt(M, cx - 1, 43, zc, 965);
+  // The pole and the cross-bar, lashed with twine where they meet.
+  M.box(cx - 1, 0, zc - 1, cx + 1, 40, zc + 1, (x, y, z) => oak(x, y, z, 961));
+  M.box(2, 27, zc - 1, L - 2, 29, zc + 1, (x, y, z) => (Math.abs(x - cx) < 2 ? C.twine : oak(y, x, z, 962)));
+  // A canvas coat, hanging in pleats, patched, a rope round the waist, the hem in rags.
+  for (let y = 12; y < 31; y++) {
+    const flare = y < 22 ? (22 - y) * 0.22 : 0;
+    const hw = 5 + flare;
+    for (let x = Math.floor(cx - hw); x <= Math.ceil(cx + hw - 1); x++)
+      for (let z = zc - 3; z <= zc + 2; z++) {
+        const rag = y < 15 && hash3(x, 0, z, 963) > 0.5 + (y - 12) * 0.15;
+        if (rag) continue;
+        const pleat = (x + 40) % 3 === 0;
+        const patch = x > cx + 1 && x < cx + 5 && y > 22 && y < 27 && z === zc + 2;
+        M.set(x, y, z, y === 21 ? C.twine : patch ? C.patch : pleat ? C.coatLo : y > 27 ? C.coatMid : C.coat);
+      }
+  }
+  // Sleeves along the bar, straw bursting from the cuffs and hanging from the hem.
+  for (let x = 3; x < L - 3; x++) {
+    const d = Math.abs(x + 0.5 - cx);
+    if (d < 5) continue;
+    for (let dy = -2; dy <= 1; dy++) for (let dz = -2; dz <= 1; dz++) {
+      if (d > 12) {
+        if (hash3(x, dy, dz, 964) > 0.35) M.set(x, 28 + dy - (d > 13 ? 1 : 0), zc + dz, STRAW_R[2 + ((hash3(x, dy, dz, 965) * 3.99) | 0)]);
+      } else M.set(x, 28 + dy, zc + dz, d > 11 ? C.twine : dy === -2 ? C.coatLo : C.coatMid);
+    }
+  }
+  for (let x = cx - 5; x <= cx + 4; x++) for (let z = zc - 2; z <= zc + 1; z++) {
+    const len = 2 + Math.round(hash3(x, 1, z, 966) * 4);
+    for (let y = 0; y < len; y++) M.set(x, 12 - y, z, STRAW_R[1 + ((hash3(x, y >> 1, z, 967) * 3.99) | 0)]);
+  }
+  // A sack head tied at the neck, button eyes and a stitched grin, under a crooked hat with a crow on it.
+  M.ellipsoid(cx, 35, zc, 4.4, 4.6, 4, (x, y, z) => {
+    if (y < 32) return C.twine;
+    if (z >= zc + 2) {
+      if (y === 36 && (x === cx - 2 || x === cx + 1)) return C.button;
+      if (y === 33 && Math.abs(x + 0.5 - cx) < 3) return (x & 1) ? SACK_R[0] : C.sackLo;
+    }
+    return SACK_R[2 + ((hash3(x >> 1, y >> 1, z >> 1, 968) * 2.99) | 0)];
+  });
+  for (let z = zc - 7; z <= zc + 6; z++) for (let x = cx - 7; x <= cx + 6; x++) {
+    const d = Math.hypot(x + 0.5 - cx, z + 0.5 - zc);
+    if (d < 7) M.set(x, d > 5 ? 38 : 39, z, d > 6 ? C.hatLo : C.hat);
+  }
+  for (let y = 40; y < 46; y++) {
+    const r = 3.2 - (y - 40) * 0.45;
+    const lean = Math.round((y - 40) * 0.5);
+    for (let z = zc - 4; z <= zc + 3; z++) for (let x = cx - 4; x <= cx + 6; x++)
+      if (Math.hypot(x + 0.5 - cx - lean, z + 0.5 - zc) < r) M.set(x, y, z, y === 40 ? C.patch : C.hat);
+  }
+  crowAt(M, cx - 5, 39, zc, 965);
   return bundle([[M, 0.14, cx, 0, zc]]);
 }
 
@@ -1153,12 +2009,17 @@ export function placeTitheBarn(world) {
   const bale = at(-1.5, 10.5);
   world.putAt(buildBaleStack(4), bale.x, bale.z, g.yaw + 0.3, 1);
   world.circle(bale.x, bale.z, 1.4);
+  // Tithe sacks left against the bales, and gourds at the scarecrow's foot (small things, inside what already blocks).
+  const sack = at(-1.9, 9.2);
+  world.putAt(buildSacks(2), sack.x, sack.z, g.yaw + 2.6, 0.9);
   const stook = at(-4, -10);
   world.putAt(buildStook(3), stook.x, stook.z, g.yaw, 1.1);
   world.circle(stook.x, stook.z, 0.7);
   const crow = at(-7, 11);
   world.putAt(buildScarecrow(), crow.x, crow.z, g.yaw - 0.5, 1.15);
   world.circle(crow.x, crow.z, 0.4);
+  const gourd = at(-7.5, 10.2);
+  world.putAt(buildGourds(2), gourd.x, gourd.z, g.yaw + 0.4, 0.9);
   world.lightSpots.push({ x: g.x + fx * 2, y: world.heightAt(g.x, g.z) + 2.4, z: g.z + fz * 2, color: 0xff8a3a });
   const inside = at(4, 0);
   world.lightSpots.push({ x: inside.x, y: world.heightAt(inside.x, inside.z) + 1.2, z: inside.z, color: 0xff5a1a });
