@@ -617,8 +617,8 @@ const SLEGS = [
 ];
 /** The three things the sea gave them to live in. */
 export const SCUTTLER_SHELLS = ['lantern', 'helmet', 'jar'];
-const SK = 2.5;
-const HOME = { K: 2.3, pivot: [0, 6, -3], blend: 0.6 };
+const SK = 2.2;
+const HOME = { K: 1.9, pivot: [0, 6, -3], blend: 0.6 };
 
 /** A ship's stern lantern: six glowing panes in a frame of brass, a crown to it and a ring to hang it by. */
 function lanternShell() {
@@ -717,7 +717,7 @@ function sBody() {
 function sHead() {
   const eyes = [1, -1].map((s) => [s * 2.6, 12.5, 9.3]);
   return carveForm({
-    K: SK + 0.3, pivot: [0, 7.5, 8], box: [-8, 8, 6, 15, 6.6, 18], blend: 0.4, core: CORAL[0],
+    K: SK + 0.5, pivot: [0, 7.5, 8], box: [-8, 8, 6, 15, 6.6, 18], blend: 0.4, core: CORAL[0],
     shapes: both((s) => [sleeves('sleeve', [[s * 1.6, 7.8, 8], [s * 2.5, 11.4, 9]], 0.95, 0.8, 2, 0.25), ell('eye', eyes[s > 0 ? 0 : 1], [1.35, 1.5, 1.35], { hard: true }), path('feeler', [[s * 0.8, 7.4, 9.6], [s * 2.6, 9.4, 13], [s * 5, 11, 15.6], [s * 7, 11.4, 17]], 0.5, 0.26, { hard: true })]),
     paint: (q) => (q.d > 0 ? 0 : q.tag === 'eye' ? eyePaint(q, eyes[q.x > 0 ? 0 : 1], 1.4) : crab(q)),
   });
