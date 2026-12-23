@@ -7052,3 +7052,18 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Checks: client tests 2278 pass / 0 fail (two halves), server 325 / 0, persistence 62 / 0, build ok, smoke ok.
 - Not checked: the live dashboard signed in (needs the owner), phones.
 - Needs on release: Pages, and a World 1 deploy (it imports `src/data/portals.js` and `server/persistence/schema.js`). No Supabase change.
+
+
+## 2026-12-23 — The dashboard sets each instance's overall level
+- Request: "make it so the admin on the dashboard can edit and manage the overall level of each instance". Branch `claude/instance-levels`.
+- New Instances page in the dashboard (guild master only, like Balance, Spawns and Portals): all 21 instances with their boss, the level in force, and before and after for every monster inside. Saved as `instances: { <id>: { level } }` in the balance document, with the version check and change log every other page has. The Rift, the Colosseum and the fishing charter are not in it (the Rift already scales with its party).
+- Rule (`src/data/instances.js`): the overall level is the boss's level, and every monster inside moves by the same ratio. Health grows as level^0.75 and a blow's base as level^0.3, the curves the built-in instances already lie on (fitted: health 0.77 bosses / 0.72 guards, blows 0.31 / 0.28). Armor, chance to be hit, kill XP and gold follow the level. Drops, speed, sight and quests do not.
+- World 1 applies it to each monster by where its home is, not by its type: the lava dragons of the Volcano Den can change while those of the Durnhal Deeps stay. Guild-placed posts inside follow too. Live monsters change in place, keep their share of health, and are sent to hunters standing there at once.
+- The game takes a monster's level from World 1 (target frame, hit chance, armor). The bestiary page of a monster that lives in one instance only, and the "for hunters of level N" sign at the gate, follow the instance.
+- The list of dens in `activityPlace` (server/content.js) now comes from the same registry; the names it gives are unchanged.
+- Tests: tests/instance-levels.test.js (8), server/tests/instance-levels.test.js (a real kill over a socket pays the new level's XP and gold). The pinned list of master-only pages and the "reset keeps placements" test were updated.
+- Browser: `agent-logs/instance-levels/dashboard.mjs` (admin service answered locally; also an older service that drops the section, and a phone width) and `check.mjs` (two hunters in the Frozen Throne on a local World 1). Level 60 saved: both screens show the king at 60 (3900 to 1166 health) and the wolves at 30, the target frame and bestiary agree, a wolf's kill pays 216 XP, and the instance goes back. Both scripts pass.
+- Checks: client tests 2290 pass / 0 fail (two halves), server 326 / 0, persistence 62 / 0, build ok, smoke ok. The client half holding the last edits (page picture, one test pin) was run again after them.
+- Not checked: the live dashboard signed in (needs the owner), a real phone.
+- Known: quests still ask for the hunter level they did (`minLevel` in src/data/gateQuests.js).
+- Needs on release: Pages, a World 1 deploy, and a redeploy of the `admin` edge function (it cleans what is saved; until then the page says the level was not kept). No database migration.

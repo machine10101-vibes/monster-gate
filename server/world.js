@@ -505,7 +505,12 @@ export class World {
     const version = Number(row.version) || 0;
     if (version === this.statVersion) return false;
     applyStatOverrides(row.data, { stats: STATS, version });
-    for (const monster of this.monsters) retuneMonster(monster);
+    for (const monster of this.monsters) {
+      const { level, maxHp } = monster;
+      retuneMonster(monster);
+      // Hunters standing by see the new level and health now, not when it next moves.
+      if (monster.level !== level || monster.maxHp !== maxHp) this.dirtyMonsters.add(monster.id);
+    }
     this.reconcileSpawns(cleanSpawns(row.data?.spawns));
     this.reconcileResources(cleanResources(row.data?.resources));
     this.reconcilePortals(cleanPortals(row.data?.portals));
@@ -2785,7 +2790,7 @@ export class World {
     const barrier = t < (target.barrierUntil || 0) ? target.barrierDr || 0 : 0;
     const reduction = Math.min(0.72, armorReduction(armor, weapon) + barrier);
     // Every blow (ordinary, special, falling spike) grows with the monster's level (monsterHitDamage).
-    const blow = monsterHitDamage(Math.max(1, damage || 2), monster?.level);
+    const blow = monsterHitDamage(Math.max(1, damage || 2) * (monster?.blowMul || 1), monster?.level);
     target.hp = Math.max(0, oldHp - mitigatedDamage(blow, levelForXp(target.defenseXp || 0, 'defense'), reduction));
     target.lastMonsterHitAt = t;
     // Each blow earns the worn chance of each armor guard (claimGuard).
