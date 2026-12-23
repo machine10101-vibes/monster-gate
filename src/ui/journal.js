@@ -1,4 +1,5 @@
 import { MONSTERS } from '../data/catalog.js';
+import { bestiaryTuning } from '../data/instances.js';
 import { QUESTS, questById } from '../data/quests.js';
 import { rewardText } from '../data/questRewards.js';
 import { LEVEL_SKILLS } from '../data/gathering.js';
@@ -281,6 +282,7 @@ export function mountJournal(body, game) {
     }
   };
 
+  const beastLevel = (m) => bestiaryTuning(m.id)?.level ?? m.level;
   const fillBeasts = (list) => {
     let rows = MONSTERS.filter((m) => {
       const known = game.progress.seen(m.id);
@@ -288,7 +290,7 @@ export function mountJournal(body, game) {
       if (!known && !state.unknown) return false;
       return true;
     });
-    rows = [...rows].sort((a, b) => state.beastSort === 'level' ? a.level - b.level || a.name.localeCompare(b.name) : a.name.localeCompare(b.name));
+    rows = [...rows].sort((a, b) => state.beastSort === 'level' ? beastLevel(a) - beastLevel(b) || a.name.localeCompare(b.name) : a.name.localeCompare(b.name));
     if (!rows.some((m) => m.id === state.selected)) state.selected = rows[0]?.id || null;
     if (!rows.length) {
       list.appendChild(el('p', 'qj-empty', 'No beasts match these filters.'));
@@ -298,7 +300,7 @@ export function mountJournal(body, game) {
       const known = game.progress.seen(m.id);
       const btn = el('button', 'qj-item ' + (known ? 'done' : 'locked') + (state.selected === m.id ? ' on' : ''));
       btn.type = 'button';
-      btn.innerHTML = `<i class="qj-gem beast"></i><span><b>${known ? m.name : '???'}</b><small>${known ? 'Level ' + m.level : 'Not met'}</small></span>`;
+      btn.innerHTML = `<i class="qj-gem beast"></i><span><b>${known ? m.name : '???'}</b><small>${known ? 'Level ' + beastLevel(m) : 'Not met'}</small></span>`;
       btn.addEventListener('click', () => {
         state.selected = m.id;
         state.detail = true;
