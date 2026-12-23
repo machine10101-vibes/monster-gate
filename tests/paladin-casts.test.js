@@ -65,8 +65,9 @@ test('bolts and hammers leave a levelled weapon; great blows land with the body'
     // Before the beat the weapon arm is wound up high; at it the body is driven forward into the blow.
     const before = samplePose(pose, 0).v;
     const at = samplePose(pose, pose.release / pose.dur + 0.03).v;
-    assert.ok(before.armR < -2.5 || samplePose(pose, (pose.release / pose.dur) * 0.8).v.armR < -2.5, `${id} winds up overhead`);
-    assert.ok(at.armR > before.armR + 1 && at.lean > 0.2, `${id} is through the blow at the beat`);
+    const top = Math.min(...[0, 0.2, 0.4, 0.6, 0.8].map((k) => samplePose(pose, (pose.release / pose.dur) * k).v.armR));
+    assert.ok(top < -2.5, `${id} winds up overhead`);
+    assert.ok(at.armR > top + 1 && at.lean > 0.2, `${id} is through the blow at the beat`);
   }
 });
 

@@ -91,7 +91,8 @@ export class FootSteps {
    * After the pose is set: plant, step or let go.
    * planted  0..1 how far the feet belong to the floor (walking, hopping and rolling carry them themselves)
    * pace     how the steps are timed: { to: seconds until a stance must be ready (a blow landing), quick: fighting,
-   *          ahead: how much further the body will be driven by then }
+   *          ahead: how much further the body will be driven by then, turn: the fastest whole-body turn (radians a
+   *          second) the feet still step round with }
    */
   update(p, dt, planted, pace) {
     const m = p.model;
@@ -100,7 +101,7 @@ export class FootSteps {
     const spin = p.pivot.rotation.y;
     const face = p.yaw + spin;
     // A whole-body turn carries the feet round with it.
-    const spinning = Math.abs(wrap(spin - (this.spin ?? spin))) > 0.09;
+    const spinning = Math.abs(wrap(spin - (this.spin ?? spin))) > (pace.turn || 5.4) * Math.max(dt, 1e-3);
     this.spin = spin;
     // The slowest walk leaves a little of the standing pose in; its feet belong to the stride all the same.
     const hold = planted > 0.7 && !spinning;
