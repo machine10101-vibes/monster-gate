@@ -2154,7 +2154,7 @@ export class World {
     const g = this.bellwardenDen.outerGate;
     this.buildGroundY = BELLWARDEN_DEN.outer.y;
     placeRuneGate(this, { name: 'belfry-gate', x: g.x, z: g.z, yaw: g.yaw });
-    // The wreck, keel to the sky, on the seaward side; loose timbers from it nearer the gate.
+    // The wreck, heeled over on the seaward side.
     const wreck = buildBelfryWreck(3);
     const side = (d, f) => [g.x + Math.cos(g.yaw) * d + Math.sin(g.yaw) * f, g.z - Math.sin(g.yaw) * d + Math.cos(g.yaw) * f];
     const [wx, wz] = side(8.5, -1.5);

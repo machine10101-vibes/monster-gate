@@ -289,7 +289,7 @@ export function buildVarkarnDen(world) {
       ...amber.map((a) => at(a.lx, FLOOR + 0.6, a.lz, { r: 1.5, rise: 3.6, n: 7, color: 0xffb84c, size: 0.09, speed: 0.13, sway: 0.4 })),
       at(HEART.x, FLOOR + 1, HEART.z + 3.5, { r: 5, rise: 11, n: 60, color: 0xffd27a, size: 0.12, speed: 0.1, sway: 0.7 }),
     ], time, 'varkarn-motes'));
-    made = { time, archSight };
+    made = { time, archSight, yard };
     return made;
   };
 
@@ -350,6 +350,7 @@ export function buildVarkarnDen(world) {
       if (game?.sky) game.sky.denMood = at ? moodBlend(MOOD, MOOD_VAULT, (HALL.r + 10 - Math.hypot(at.x - V.hall.x, at.z - V.hall.z)) / 13) : MOOD;
       for (const { g } of made.archSight) g.visible = true;
       if (at && game?.camera) stepAside(made.archSight, game.camera.position, at, 3.4);
+      if (game) made.yard.thin(game);
     },
   };
 }
