@@ -1546,11 +1546,11 @@ export class Progress {
     let remaining = n;
     for (const s of slots) {
       if (!s || s.k !== k || s.id !== id) continue;
-      remaining -= Math.max(0, storageStackMax(k) - (s.n | 0));
+      remaining -= Math.max(0, storageStackMax(k, id) - (s.n | 0));
       if (remaining <= 0) return true;
     }
     const empty = slots.filter((s) => !s).length;
-    return Math.ceil(remaining / storageStackMax(k)) <= empty;
+    return Math.ceil(remaining / storageStackMax(k, id)) <= empty;
   }
 
   /** Merge within the selected tab (or, with no tab, any open one), or take its first empty slot. Gear always uses its own slot. */
@@ -1565,15 +1565,15 @@ export class Progress {
     } else {
       let remaining = n;
       for (const s of slots) {
-        if (!s || s.k !== k || s.id !== id || s.n >= storageStackMax(k)) continue;
-        const add = Math.min(remaining, storageStackMax(k) - s.n);
+        if (!s || s.k !== k || s.id !== id || s.n >= storageStackMax(k, id)) continue;
+        const add = Math.min(remaining, storageStackMax(k, id) - s.n);
         s.n += add;
         remaining -= add;
         if (!remaining) break;
       }
       while (remaining > 0) {
         const at = slots.findIndex((s) => !s);
-        const add = Math.min(remaining, storageStackMax(k));
+        const add = Math.min(remaining, storageStackMax(k, id));
         this.data.storage[start + at] = { k, id, n: add };
         slots[at] = this.data.storage[start + at];
         remaining -= add;
@@ -1597,7 +1597,7 @@ export class Progress {
       this.data.storage[to] = a;
       this.data.storage[from] = null;
     } else if (a.k === b.k && a.id === b.id && a.k !== 'gear') {
-      const add = Math.min(a.n, storageStackMax(a.k) - b.n);
+      const add = Math.min(a.n, storageStackMax(a.k, a.id) - b.n);
       if (add < 1) return false;
       b.n += add;
       a.n -= add;
@@ -1770,7 +1770,7 @@ function normalizeStorage(raw) {
         ? i
         : slots.findIndex((s) => !s);
       if (at < 0) break;
-      const n = Math.min(remaining, storageStackMax(entry.k));
+      const n = Math.min(remaining, storageStackMax(entry.k, entry.id));
       slots[at] = { k: entry.k, id: entry.id, n };
       remaining -= n;
       first = false;

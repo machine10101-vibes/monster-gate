@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { ARROW_IDS, HEAD_IDS } from '../src/data/fletching.js';
 import { GOODS_ORDER } from '../src/data/gathering.js';
-import { Progress, BAG_SLOTS, CARVING_XP_PER_SKILL, STORAGE_SLOTS } from '../src/systems/progress.js';
+import { Progress, BAG_SLOTS, CARVING_XP_PER_SKILL, STORAGE_PAGE_SLOTS, STORAGE_SLOTS } from '../src/systems/progress.js';
 import {
   MAX_STACK,
   RESOURCE_STACK,
@@ -195,4 +196,47 @@ test('carving a log splits XP evenly between Woodcutting and Fletching', () => {
   assert.equal(p.good('birch_shaft'), 15);
   assert.equal(p.data.xp.woodcutting, CARVING_XP_PER_SKILL);
   assert.equal(p.data.xp.fletching, CARVING_XP_PER_SKILL);
+});
+
+test('arrowheads of every metal stack to 500 in the vault, and to 20 in the bag as before', () => {
+  for (const id of HEAD_IDS) {
+    assert.equal(storageStackMax('good', id), 500, id);
+    assert.equal(stackMaxOf(id), MAX_STACK, id);
+  }
+  for (const id of [...ARROW_IDS, 'feather', 'birch_shaft', 'iron_ore', 'iron_bar']) assert.equal(storageStackMax('good', id), 99, id);
+
+  const p = hunt();
+  assert.equal(p.putStorage('good', 'arrowhead', 300), true);
+  assert.equal(p.putStorage('good', 'arrowhead', 250), true);
+  assert.deepEqual(p.data.storage.filter(Boolean).map((s) => s.n), [500, 50]);
+  assert.equal(p.storageUsed(), 2);
+  assert.deepEqual(storageVisual(p.data.storage, STORAGE_SLOTS).filter(Boolean).map((c) => c.n), [500, 50]);
+  assert.equal(p.putStorage('good', 'copper_arrowhead', 10), true, 'each metal keeps its own stack');
+  assert.equal(p.storageUsed(), 3);
+
+  // Stacks from before, 99 to a slot, merge when one is dropped on another.
+  const old = hunt();
+  old.data.storage[0] = { k: 'good', id: 'steel_arrowhead', n: 99 };
+  old.data.storage[1] = { k: 'good', id: 'steel_arrowhead', n: 99 };
+  assert.equal(old.arrangeStorage(1, 0), true);
+  assert.deepEqual(old.data.storage.filter(Boolean).map((s) => s.n), [198]);
+
+  // Another tab takes the whole stack, and a full tab still takes what tops one up.
+  p.addStorageTab('Fletching');
+  assert.equal(p.moveStorage(0, 1), 500);
+  assert.equal(p.data.storage[STORAGE_PAGE_SLOTS].n, 500);
+  const full = hunt();
+  for (let i = 0; i < STORAGE_PAGE_SLOTS; i++) full.data.storage[i] = { k: 'good', id: 'feather', n: 99 };
+  full.data.storage[0] = { k: 'good', id: 'arrowhead', n: 99 };
+  assert.equal(full.canFitStorage('good', 'arrowhead', 401), true);
+  assert.equal(full.canFitStorage('good', 'arrowhead', 402), false);
+});
+
+test('a saved stack of 500 arrowheads loads as it was, with nothing lost', () => {
+  const p = hunt();
+  p.putStorage('good', 'dragonite_arrowhead', 500);
+  const back = hunt(JSON.parse(JSON.stringify(p.data)));
+  assert.deepEqual(back.data.storage.filter(Boolean), [{ k: 'good', id: 'dragonite_arrowhead', n: 500 }]);
+  const over = hunt({ ...JSON.parse(JSON.stringify(p.data)), storage: [{ k: 'good', id: 'arrowhead', n: 1200 }] });
+  assert.deepEqual(over.data.storage.filter(Boolean).map((s) => s.n), [500, 500, 200]);
 });

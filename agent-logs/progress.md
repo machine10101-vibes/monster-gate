@@ -6956,3 +6956,12 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - World 1 stays on `cde41658255a` (`/healthz` ok): nothing under `server/`, `src/data` or `supabase/` changed since that build. No Render deploy, database or edge function change was needed.
 - What players see: casts start in the hips and meet at the blow, warrior skills redrawn, whirls stepped round, hops at human height, leaps land with their blow, heavy blows in front of the feet. Hurl Axe leaves the hand 0.12 s after the press.
 - Not checked: casts on the live site by eye, phones, two real players watching each other cast, and the seven skills that need a foe near in a live fight.
+
+## 2026-12-23 — Arrowheads stack to 500 in the vault
+
+- Branch `claude/confident-gates-ox402l`. The owner asked for arrowheads to stack up to 500 in the vault. Was 99.
+- `storageStackMax(kind, id)` in `src/systems/stacks.js` now answers 500 for every metal's arrowhead; every vault action (store, merge, move to a tab, load a save, slots used) asks it with the item. Finished arrows, shafts, feathers and all else stay at 99, potions at 20, and arrowheads in the bag at 20.
+- Stacks already in the vault stay where they are and merge when dragged together; new arrowheads top up the first stack.
+- Verified: `npm test` in four parts 2612 pass, 0 fail (two new tests in `tests/mg-stack.test.js`); build and server smoke ok; the vault opened in the game with stacks of 500, desktop and phone width, no page errors.
+- No server or database change. Not checked: a real device.
+- Not released: pushed to the branch only.
