@@ -5,7 +5,6 @@ import { shaft, staffGrip, band, sculpt, ball3, limb3, box3, melt3, cut3, pair3,
 
 const J = (c, x, y, z, s = 0, a = 0.04) => jitter(c, a, hash3(x, y, z, s));
 const lerp = (a, b, t) => a + (b - a) * t;
-const lum = (c) => ((c >> 16) & 255) * 0.3 + ((c >> 8) & 255) * 0.59 + (c & 255) * 0.11;
 
 /** Held kinds of the jungle and pirate gear. */
 export const JUNGLE_DUAL = ['tigerclaws', 'piratedual'];
@@ -14,16 +13,6 @@ export const JUNGLE_EDGE = ['tigerclaws', 'raptorsaber', 'piratecutlass', 'pirat
 export const JUNGLE_SHIELD_SETS = new Set(['pirateset']);
 export const JUNGLE_BOOK_SETS = new Set(['tigercloth', 'raptorcloth', 'piratecloth']);
 
-const TIGER = {
-  wrap: 0xe07a1c, wrapLo: 0x17110d, wrapHi: 0xf59a40, blade: 0xe8821f, edge: 0xf6ecd0, dark: 0x17110d,
-  guard: 0x1d1510, guardHi: 0x34261a, glow: 0xf2d64a, glow2: 0xfff3a0, wood: 0x2a1c12, string: 0xe9dfc2,
-  membrane: 0xf2eee4, membraneHi: 0xffffff, claw: 0xf6ecd0, horn: 0xe27a1c, hornDark: 0xb85a12,
-};
-const RAPTOR = {
-  wrap: 0x7d8438, wrapLo: 0x555c26, wrapHi: 0xbba76a, blade: 0xe9dfbc, edge: 0xfffbe6, dark: 0x9c8e66,
-  guard: 0x676a60, guardHi: 0xa6aaae, glow: 0xe8962a, glow2: 0xffd27a, wood: 0x5b522e, string: 0xd9cfa8,
-  membrane: 0xbba76a, membraneHi: 0xd8c890, claw: 0xe9dfbc, horn: 0xc9c2a8, hornDark: 0x6e6a58,
-};
 const PIRATE = {
   wrap: 0x7a4a26, wrapLo: 0x4a2c14, wrapHi: 0x9a6532, blade: 0xc6ccd6, edge: 0xf4f8ff, dark: 0x7d8693,
   guard: 0xd2a22c, guardHi: 0xffd95a, glow: 0xffd95a, glow2: 0xfff0b0, wood: 0x7a4e2c, string: 0xe8e0c8,
@@ -35,50 +24,6 @@ const CURSED = {
   guard: 0xcfc6a6, guardHi: 0xf3ecd2, glow: 0x4cf08a, glow2: 0xc8ffd8, wood: 0xd5ccaa, string: 0xcfc6a6,
   membrane: 0x2a3550, membraneHi: 0x41507a, claw: 0xe8e0c8, horn: 0xdcd3b4, hornDark: 0xa89f84,
 };
-
-const mosaic = (T, seed = 91) => (x, y, z) => {
-  const h = hash3(x >> 1, y >> 1, z >> 1, seed);
-  return J(h < 0.36 ? T.wrap : h < 0.7 ? T.wrapLo : T.wrapHi, x, y, z, seed + 1, 0.03);
-};
-
-/** Re-colours every voxel `test` accepts. */
-function recolor(c, test, fn) {
-  c.each((x, y, z, col, g) => {
-    if (g) return;
-    if (test(x, y, z, col)) c.set(x, y, z, fn(x, y, z, col));
-  });
-}
-
-/** Round gold shell guard, domed toward the blade, with radial ribs. */
-function shellGuard(c, T, z, R, o = {}) {
-  const { thick = 2, dome = 2, ribs = 0.4 } = o;
-  for (let y = -R; y < R; y++)
-    for (let x = -R; x < R; x++) {
-      const d = Math.hypot(x + 0.5, y + 0.5);
-      if (d > R) continue;
-      const ang = Math.atan2(y + 0.5, x + 0.5);
-      const rib = Math.floor((ang + Math.PI) * R * ribs) % 2 === 0;
-      const dz = Math.round(dome * (1 - d / R));
-      for (let k = 0; k < thick; k++) {
-        const col = d > R - 1.3 ? T.guardHi : rib ? T.guard : shade(T.guard, 0.82);
-        c.set(x, y, z + k + dz, J(col, x, y, z + k, 140, 0.04));
-      }
-    }
-}
-
-/** Curved knuckle bow joining a guard to the pommel on the +x side. */
-function knuckleBow(c, T, zGuard, zPommel, out, r = 0.95) {
-  const n = 22;
-  for (let i = 0; i <= n; i++) {
-    const t = i / n;
-    const x = 3 + out * Math.sin(Math.PI * t) ** 0.8;
-    const z = lerp(zGuard, zPommel, t);
-    for (let a = 0; a < 6; a++) {
-      const ang = (a / 6) * Math.PI * 2;
-      c.set(Math.round(x + Math.cos(ang) * r * 0.6), Math.round(Math.sin(ang) * r * 0.7), Math.round(z), J(i % 5 === 0 ? T.guardHi : T.guard, i, a, 0, 141, 0.04));
-    }
-  }
-}
 
 /** A skull over crossed bones, for the captain's mark. */
 const JOLLY = [' ### ', '#####', '# # #', '#####', ' # # ', '     ', '#   #', ' # # ', '  #  ', ' # # ', '#   #'];
@@ -136,52 +81,6 @@ function captainCutlass(K) {
     },
   });
   stamp(c, JOLLY, -3, z0 + 2, { '#': T.guardHi });
-  return c.done();
-}
-
-function tigerBands(c, z0, period, duty, T = TIGER) {
-  recolor(c, (x, y, z, col) => z >= z0 && (z - z0) % period < duty && lum(col) < 200, (x, y, z) => J(T.dark, x, y, z, 150, 0.03));
-}
-
-function stripedBow(T) {
-  return (c) => {
-    recolor(
-      c,
-      (x, y, z, col) => Math.abs(y + 0.5) > 7 && Math.abs(y + 0.5) < 34 && (Math.floor(Math.abs(y + 0.5) + 1) % 7) < 2 && lum(col) < 200 && x >= -2 && x <= 1,
-      (x, y, z) => J(T.dark, x, y, z, 151, 0.03),
-    );
-  };
-}
-
-function tigerSpear(K) {
-  const T = TIGER;
-  const c = K.ctx();
-  K.haft(c, T, -30, 108, 2, T.wood, 0);
-  K.wrapRod(c, T, -8, 36, 2.25);
-  K.wrapRod(c, T, 58, 92, 2.25);
-  for (const z of [-8, 36, 58, 92]) K.ringAt(c, z, 2.25, T.guard, z & 3);
-  K.pommelAt(c, T, -30, 'claw', T.glow);
-  K.rod(c, 96, 104, 3.2, (x, y, z) => J(z === 100 ? T.guardHi : T.guard, x, y, z, 160, 0.04));
-  const Tc = { ...T, blade: 0xf0e6c8, edge: 0xfffbea, dark: 0x3a2e22 };
-  K.blade(c, Tc, { z0: 105, z1: 156, w0: 0, wf: K.leaf(11, 0.7, 0.75), curve: 10, exp: 2, fuller: null, thick: 4 });
-  recolor(c, (x, y, z) => z >= 105 && z < 118, (x, y, z) => J(((z >> 1) & 1) ? T.dark : T.blade, x, y, z, 161, 0.03));
-  for (const dir of [-1, 1]) {
-    for (let k = 0; k < 13; k++) {
-      const t = k / 12;
-      const r = lerp(2.1, 0.6, t);
-      K.ball(c, dir * (3.5 + k * 0.55) + (dir > 0 ? 0.5 : -0.5), 0, 104 + k * 0.35 + t * t * 6, r, (x, y, z) => J(k > 9 ? T.edge : T.claw, x, y, z, 162, 0.03));
-    }
-  }
-  for (let i = 0; i < 70; i++) {
-    const a = hash3(i, 1, 0, 163) * Math.PI * 2;
-    const rr = 2.6 + hash3(i, 2, 0, 164) * 3.2;
-    const len = 5 + Math.floor(hash3(i, 3, 0, 165) * 9);
-    for (let k = 0; k < len; k++) {
-      const x = Math.cos(a) * (rr + k * 0.28);
-      const y = Math.sin(a) * (rr + k * 0.28);
-      c.set(Math.round(x), Math.round(y), 100 - k, J(k > len - 3 ? 0xffffff : k % 3 === 0 ? 0xe8e4da : T.membrane, i, k, 0, 166, 0.03));
-    }
-  }
   return c.done();
 }
 
@@ -254,23 +153,6 @@ function boneStaff(K) {
   return c.done();
 }
 
-function cursedAfter(g1) {
-  return (c) => {
-    c.each((x, y, z, col, g) => {
-      if (g || z < g1 + 7) return;
-      const h = hash3(x, y, z, 180);
-      if (h < 0.14) c.set(x, y, z, J(0x6e3d1c, x, y, z, 181, 0.05));
-      else if (h < 0.2) c.set(x, y, z, J(0x8a5a2e, x, y, z, 182, 0.05));
-      if (z < g1 + 52 && x > -2 && hash3(x, y, z, 183) < 0.3 && lum(col) < 190) c.set(x, y, z, J(0x6a1414, x, y, z, 184, 0.05));
-    });
-    for (let z = g1 + 20; z < g1 + 76; z++) {
-      const h = hash3(z, 1, 0, 185);
-      if (h < 0.16) for (let y = -2; y <= 1; y++) c.clear(-6, y, z);
-      const h2 = hash3(z, 2, 0, 186);
-      if (h2 < 0.14) for (let y = -2; y <= 1; y++) c.clear(4, y, z);
-    }
-  };
-}
 
 function boneBook(K, setId) {
   const c = K.ctx();
@@ -399,88 +281,8 @@ function pirateBuckler(K) {
 
 /** Held weapon builders keyed by held id. `K` is the weaponModels toolkit. */
 export function jungleWeapons(K) {
-  const gripMosaic = (T, g0, g1, gr) => (c) => {
-    recolor(c, (x, y, z) => z >= g0 && z <= g1 && Math.hypot(x + 0.5, y + 0.5) <= gr + 0.1, mosaic(T, 94));
-  };
   return {
-    tigerclaws: () =>
-      K.sword(TIGER, {
-        g0: -4, g1: 8, gr: 1.8, guardHalf: 6, sweep: 2, cap: 'ball', pommel: 'claw', pgem: TIGER.glow,
-        b: { z1: 68, w0: 0, wf: (t) => Math.max(1, Math.round(10 * (1 - t) ** 0.6)), curve: 20, exp: 1.5, thick: 2, fuller: null },
-        after: (c) => tigerBands(c, 14, 8, 3),
-      }),
-    tigershortbow: () => K.bow(TIGER, { L: 32, D: 14, recurve: 5, style: 'horn', grip: 5, after: stripedBow(TIGER) }),
-    tigerspear: () => tigerSpear(K),
-
-    raptorsaber: () => {
-      const T = RAPTOR;
-      const mos = gripMosaic(T, -6, 10, 2);
-      return K.sword(T, {
-        g0: -6, g1: 10, gr: 2, guardHalf: 7, sweep: 2, cap: 'ball', pommel: 'claw', pgem: T.glow,
-        b: { z1: 94, w0: 0, wf: (t) => Math.max(1, Math.round(13 * (1 - t) ** 0.7)), curve: 22, exp: 1.8, fuller: null, thick: 4 },
-        after: (c) => {
-          mos(c);
-          recolor(c, (x, y, z) => z >= 15 && z < 40, (x, y, z, col) => mix(col, 0x8a7a50, 0.7 - (z - 15) * 0.026));
-          recolor(c, (x, y, z, col) => z >= 15 && z < 22 && lum(col) > 200, (x, y, z) => J(0xa8905a, x, y, z, 95, 0.03));
-        },
-      });
-    },
-    raptorcrossbow: () => {
-      const T = RAPTOR;
-      const mos = mosaic(T, 96);
-      return K.crossbow(T, 'plain', (c) => {
-        recolor(c, (x, y, z) => z >= -9 && z <= 66 && y <= 3 && x >= -3 && x <= 2 && !(y === 3), mos);
-        recolor(c, (x, y, z) => z >= 45 && Math.abs(x + 0.5) > 6, (x, y, z, col) => (Math.abs(x + 0.5) > 14 ? J(0xeee4c2, x, y, z, 97, 0.03) : J(T.guard, x, y, z, 98, 0.03)));
-        for (const dir of [-1, 1]) K.spike(c, 'z', 1, 58, 11, dir * 25 - (dir < 0 ? 1 : 0), 1.9, 0.5, 0, (k) => (k > 7 ? 0xfffbe6 : 0xe9dfbc));
-      });
-    },
-    raptorscythe: () => {
-      const T = RAPTOR;
-      const mos = mosaic(T, 99);
-      return K.scythe(T, {
-        plain: true,
-        after: (c) => recolor(c, (x, y, z) => z >= -12 && z <= 83 && Math.hypot(x + 0.5, y + 0.5) <= 2.4, mos),
-      });
-    },
-
-    piratecutlass: () => {
-      const T = PIRATE;
-      return K.sword(T, {
-        g0: -6, g1: 10, gr: 2, guardHalf: 4, cap: 'ball', pommel: 'ball',
-        b: { z1: 86, w0: 10, curve: 12, exp: 2, tip: 0.72, fuller: 'groove' },
-        after: (c) => {
-          shellGuard(c, T, 12, 6, { dome: 3 });
-          knuckleBow(c, T, 12, -6, 3.6);
-        },
-      });
-    },
-    piratedual: () => {
-      const T = PIRATE;
-      return K.sword(T, {
-        g0: -4, g1: 8, gr: 1.8, guardHalf: 5, sweep: 2, cap: 'ball', pommel: 'ball',
-        b: { z1: 68, w0: 8, curve: 16, exp: 1.5, tip: 0.55, thick: 2, fuller: null },
-        after: (c) => shellGuard(c, T, 9, 4, { dome: 2, ribs: 0.5 }),
-      });
-    },
     piratecleaver: () => captainCutlass(K),
-    buccaneergun: () => {
-      const T = PIRATE;
-      return K.crossbow(T, 'iron', (c) => {
-        recolor(c, (x, y, z) => z >= 14 && z <= 58 && z % 11 < 2 && x >= -2 && x <= 1 && y <= 2 && y >= -2, (x, y, z) => J(T.guard, x, y, z, 230, 0.03));
-        for (let z = 15; z <= 62; z += 2) c.set(-1, 3, z, J(T.guardHi, z, 0, 0, 231, 0.03));
-        K.rod(c, 70, 76, 2.4, (x, y, z) => J(z === 73 ? T.guardHi : T.guard, x, y, z, 233, 0.04));
-        K.blade(c, T, { z0: 77, z1: 116, w0: 6, curve: 7, exp: 1.8, tip: 0.55, thick: 2, fuller: null });
-      });
-    },
-
-    cursedblade: () => {
-      const T = CURSED;
-      return K.sword(T, {
-        g0: -6, g1: 10, gr: 2, guardHalf: 8, sweep: 3, cap: 'ball', pommel: 'horn', pgem: T.glow,
-        b: { z1: 90, w0: 10, curve: 10, exp: 2, tip: 0.74, fuller: 'glow', glowEvery: 4 },
-        after: cursedAfter(10),
-      });
-    },
     bonestaff: () => boneStaff(K),
   };
 }
