@@ -6870,3 +6870,11 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Squash-merged as `2445b98a`. Runs passed: Build and publish GitHub Pages 51283649398, World 1 production verification 51283649385. monstergate.online `version.json`: `{"build":"2445b98"}`.
 - World 1 not deployed: nothing it imports changed since its running build `a19fae51587a`. One player was online. No database or edge function change.
 - Not checked: cooking on the live site, real devices. The Forge, Smithy, Fletching and Character windows still redraw on their own actions only.
+
+## 2026-12-23 — Fury bar and empty-slot Fury are Warrior-only
+- Request: "Remove the Fury bar for Mage and Paladin too".
+- Fury is built and spent only by Warrior skills; a Mage or Paladin used it only through the bare Fury cast on an empty slot 3. So both go for them: `FURY_CLASSES` / `usesFury` in `src/data/skillSlots.js` decide the player frame's Fury bar (`Hud.updateHunter`) and the empty slot 3 cast. Mage and Paladin keep Spirit Bolt on an empty slot 1; their slot 3 reads Empty in the Talent Tree, Skill & Spell Book and skill buttons and casts nothing ("No skill equipped. Press K."). Warrior and a hunter with no class yet unchanged. The Skill Book note now lists each class's own empty-slot defaults. No save change.
+- Also: `src/world/campfireFx.js` pow base guarded (pre-existing red test on main from #802; see `failures.md`).
+- Test: `tests/skill-onboarding.test.js` (8/8; checks `usesFury` against each class's resource).
+- Verification: `npm run build` ok; `npm test` 2593/2593; `node server/scripts/smoke.mjs` ok. Browser (debug guest): Mage and Paladin frames have no Fury bar, slot 3 Empty in K and G, pressing it casts nothing with Fury at 100; Warrior keeps the bar and Fury casts (100 → 0); campfire flame added to the scene, 0 failed shader programs, no GL errors; combat smoke (move, evade, attack, death, respawn, Mira quest step) pass.
+- Deploy needs: Pages, plus World 1 (shared `src/data` changed).

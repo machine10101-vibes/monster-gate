@@ -38,8 +38,9 @@ export function mountSpellbook(body, game) {
 
     const note = document.createElement('p');
     note.className = 'book-note';
-    const empties = slotFallback(0, pr.classId)
-      ? ' An empty 1 is Spirit Bolt and an empty 3 is Fury.'
+    const defaults = SKILL_SLOTS.map((_, i) => slotFallback(i, pr.classId)).map((f, i) => f && `an empty ${i + 1} is ${f}`).filter(Boolean);
+    const empties = defaults.length
+      ? ` ${defaults.join(' and ').replace(/^a/, 'A')}; any other empty slot does nothing.`
       : ' An empty slot does nothing until you place a skill on it.';
     note.textContent = `Tap a number on a skill to place it on the round action buttons beside your health. ${SKILL_SLOTS.map((s) => s.key).join(', ')} cast those buttons.${empties} You can also drag a skill onto a slot or onto a button.`;
     root.appendChild(note);
