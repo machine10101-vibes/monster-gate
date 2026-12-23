@@ -7121,3 +7121,10 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Main moved five times while this waited (water visuals, #820, #811, #818, #824 Vite 8.3.8); every merge of main was resolved per the AGENTS.md conflict rule (all conflicted files checked for markers, none committed). Merges were refused three times (see `failures.md`). CI `test-and-build` and `verify` passed on two earlier heads; the last two merges of main were verified locally on the exact merged tree instead (`npm ci` for Vite 8.3.8, `npm run build` ok, `npm test` 2639/2639) and merged at once.
 - Squash-merged as `e9f8380`. Pages run 51313675989 and World 1 production verification 51313675904 passed on it. `gh-pages` `version.json` is now `{"build":"a3b8cc5"}` (#822, merged after, contains this change).
 - No World 1 Render deploy (client-only), no database or edge function change. Not checked: monstergate.online itself, real devices.
+
+## 2026-12-23 — Release: fletching adds up, bigger stacks, arrows back from bodies (#828)
+- Request: "merge and publish".
+- Main merged in first (#822, #823, #824, #826), no conflicts; on that, 2658 tests and 62 persistence tests pass, build and server smoke ok, CI passed.
+- Squash-merged as `304dbf1`. #827 (feather and arrow art) reached main seconds before; the combined main was tested after the merge: 2665 pass, 0 fail, build and smoke ok. Pages run 51315721877 and World 1 production verification 51315722217 passed.
+- monstergate.online serves the new code (arrows on bodies, Make 10 found in its scripts). World 1 runs build 304dbf1e7ce5: Render deploy dep-dclqjvc0916s73a7ufmg, started through the API right after the merge, not by this session. No database or edge function change.
+- Not checked: playing on the live site, real devices, crossbows in the game, a reconnect in the browser.
