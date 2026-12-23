@@ -15,6 +15,9 @@ function cleanup() {
   offs = [];
 }
 
+/** Whether the list or the "how many?" box is open. */
+export const itemMenuOpen = () => !!(menuEl || promptEl);
+
 export function closeItemMenu() {
   menuEl?.remove();
   menuEl = null;

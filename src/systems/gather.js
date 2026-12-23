@@ -600,7 +600,6 @@ export class Gathering {
     n.respawnT = rock.respawn || ROCKS[n.home]?.respawn || 12;
     n.full.visible = false;
     n.dead.visible = true;
-    g.bagDirty = true;
     this.cancel();
   }
 
@@ -671,7 +670,6 @@ export class Gathering {
     n.full.visible = false;
     n.full.rotation.z = 0;
     n.dead.visible = true;
-    g.bagDirty = true;
     this.cancel();
   }
 
@@ -803,7 +801,6 @@ export class Gathering {
     g.mmo?.lightFire?.({ x: fire.x, y: fire.y, z: fire.z, tree: s.tree.id, rot: fire.root.rotation.y });
     g.hud.toast('The fire catches.', 1600);
     gatherSound(g.audio, 'lit');
-    g.bagDirty = true;
     this.stepOffFire(n.x, n.z);
     this.cancel();
   }
@@ -1058,7 +1055,6 @@ export class Gathering {
       this.cookFx(s.fire, made, burnt, g.player);
       g.mmo?.sendGatherFx?.('cook', { id: made, b: burnt ? 1 : 0 });
     } else gatherSound(g.audio, burnt ? 'burnt' : 'cooked');
-    g.bagDirty = true;
     if (g.progress.good(s.raw) < 1 || s.left <= 0) this.cancel(true);
   }
 
@@ -1330,7 +1326,6 @@ export class Gathering {
     g.audio.coin();
     this.showGot(s.kind, sp, g.player, added ? fish.id : null);
     if (this.landCatch(s, fish.id, !added)) s.got.online = false;
-    g.bagDirty = true;
   }
 
   /* ------------------------- what every screen nearby sees ------------------------- */

@@ -2920,3 +2920,8 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Iteration 1. Attempted approach: mirror one backswing to both sides. Exact error: `ironhatchet at 0.43: fist outside the chest`. Root cause: over the far shoulder the lower hand could not reach, which dragged the axe back into the body. Retry reason: a tighter backswing for that side, and the fist is kept out of the chest. Outcome: passes.
 - Iteration 2. Found in pictures on real trees, not by a test: the axe stopped short of thin trunks. Root cause: tuned against a stand-in trunk nearer and thicker than the real ones. Outcome: stand distance follows the trunk; a test covers it.
 - Iteration 3. Full suite: `tests/pickaxe-hold.test.js` expected hatchet roll 0, got 3.14. Root cause: it pinned the backwards hold the owner asked to change. Outcome: expectation updated.
+
+### 2026-12-23 — Inventory updates while open: the browser check
+- Task: live inventory. Iteration 1. Attempted approach: browser check with a guessed sign-in token. Exact error: `World 1 join refused at sign-in: auth That sign-in is not valid.` Root cause: the test server takes `ann` and `bea`. Retry reason: right token. Outcome: signed in.
+- Iteration 2: `Terminated` after 400 s with no output. Root cause: a 900x700 page is too slow to draw in software, and `tail` held the output back. Retry reason: 420x360 page, log to a file, fewer fish, bag and storage as two runs side by side. Outcome: both halves finish.
+- Iteration 3: `PROBLEM storage Carried side follows` with 3 cooked and 1 raw drawn, and 3 and 1 held. Root cause: the check gave up waiting before the last fish was done; the window was right. Retry reason: compare what is drawn with what is held. Outcome: passed.
