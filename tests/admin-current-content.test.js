@@ -65,3 +65,37 @@ test('daily bars count only the visible records and a time-only filter can be cl
   assert.equal(values.reduce((sum, n) => sum + n, 0), 3);
   assert.match(chipsHtml(ui), /data-clear="all"/);
 });
+
+test('map waits for an explicit request and releases the detached viewer', async (t) => {
+  const { connectMap } = await import('../src/admin/gameMap.js');
+  const previous = globalThis.MutationObserver;
+  t.after(() => {
+    if (previous === undefined) delete globalThis.MutationObserver;
+    else globalThis.MutationObserver = previous;
+  });
+  let changed;
+  let started = 0;
+  let released = 0;
+  globalThis.MutationObserver = class {
+    constructor(fn) { changed = fn; }
+    observe() {}
+    disconnect() { changed = null; }
+  };
+  const root = new EventTarget();
+  root.isConnected = true;
+  root.classList = { add() {}, remove() {} };
+  root.closest = () => null;
+  connectMap({}, root, () => started++, () => released++);
+  root.dispatchEvent(new Event('click'));
+  assert.equal(started, 0);
+  root.closest = selector => selector === '[data-open-map]';
+  root.dispatchEvent(new Event('click'));
+  root.dispatchEvent(new Event('click'));
+  assert.equal(started, 1);
+  changed();
+  assert.equal(released, 0);
+  root.isConnected = false;
+  changed();
+  assert.equal(released, 1);
+  assert.equal(changed, null);
+});
