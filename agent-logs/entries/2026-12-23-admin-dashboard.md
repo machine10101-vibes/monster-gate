@@ -1,0 +1,12 @@
+# Admin dashboard reliability and simplification
+
+- Branch codex/admin-dashboard-consistency. Commit “Align dashboard totals with saves and make refresh failures visible”.
+- Design goal: scoped account totals, honest timestamps, matching game levels, and visible partial data even on phones.
+- Implementation: share the hunter formula and XP curves, include all skills and kills, isolate auxiliary feeds and sessions, guard traffic ranges, count ordered pages, distinguish paid terms from historical purchases, and flag missing prices and World 1 reads. Admin read paths only. No schema or player record changes.
+- Tester: 14 passing Node tests across admin-ledger, admin-folds and admin-snapshot. Chromium with synthetic accounts at 390 and 1360 px checked no horizontal overflow, account search, partial feeds, paused refresh and resume, session loss and a late traffic response. Read-only production aggregate comparisons checked access, prices, primary character gold and seven-day traffic. Deno checked admin/index.ts using locally installed Supabase packages. Full build, tests and server smoke delegated to branch CI. No production writes or manual gameplay.
+- Iteration 1, 2026-12-23 11:39 UTC. Dashboard fixture run failed with ENOENT src/admin/spawns.js because of the partial checkout. Retrieved the referenced modules and reran successfully.
+- Iteration 1, 11:41 UTC. Aggregate comparison failed with 42883 operator does not exist double precision ->> unknown. A record alias matched a coordinate. Qualified the JSON column and the read passed.
+- Iteration 1, 11:44 UTC. Browser launcher failed with /usr/lib/chromium/chromium: not found. Installed a separate Chromium binary for verification. A partial traffic fixture exposed NaN% when fields were missing. Added validation, ran with a complete fixture and confirmed the newest range won.
+- Iteration 2, 11:46 UTC. Local TypeScript check lacked Deno globals and inferred never[] for subscription input. Registry access stalled and direct local type files had unresolved dependencies (TS2307). Added JS input types, installed the dependencies outside the checkout and ran Deno with a local import map successfully.
+- Critic reviewed 12 prior failure entries. Suggest keeping an offline synthetic admin browser test that delays one feed, changes the selected window, then verifies the displayed totals and session cleanup. No workflow change applied.
+- Human review pending. Deploy the admin Edge Function and client together after approval. No release in this task.
