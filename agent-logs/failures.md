@@ -2929,3 +2929,8 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Iteration 1. Attempted approach: stand off by a measured trunk radius, then by limits on the bit's depth. Result: still up to 88% of cuts buried on wide trunks, or up to 63% short. Root cause: the head comes in from the side, so one radius cannot tell whether it is buried. Retry reason: test the cuts themselves. Outcome: the step-back search.
 - Iteration 2. `the measured bit is where the posed axe puts it`: `the bit is at 0.12,0.79,1.05`, 9 cm off. Root cause: a test hunter is built a little differently from the one measured in the game. Outcome: tolerance 10 cm.
 - Harness, `walk-up.mjs`: all failed with `ok: false` (hatchet given to the wrong object), then the first tree timed out during page start-up, then the baobab list was skipped past. Outcome: fixed; all pass.
+
+### 2026-12-23 — Releasing the den fixes (#800, #803)
+- Timestamp: 2026-12-23, about 08:20 to 08:35 UTC. Task: merge the release note #800 and the den fixes #803.
+- Iteration 1, #800: `Pull Request has merge conflicts (HTTP 405)`. Root cause: `agent-logs/progress.md` is `merge=union` in git's attributes, which GitHub ignores, so two entries added at the end merge cleanly on a computer and conflict on GitHub. Retry reason: main merged in locally and pushed. Outcome: merged. For #803 the log entry was kept out of the code pull request and put in the release note.
+- Iteration 1, #803: `npm test` 2592 pass, 1 fail: `src/world/campfireFx.js:68: pow(1.0-d, ...)`. Root cause: #802 reached main with that test failing. Nothing was merged. Retry reason: #804 fixed it on main; merged in and every check run again. Outcome: merged.
