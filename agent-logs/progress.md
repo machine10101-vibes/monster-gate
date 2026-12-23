@@ -7128,3 +7128,11 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Squash-merged as `304dbf1`. #827 (feather and arrow art) reached main seconds before; the combined main was tested after the merge: 2665 pass, 0 fail, build and smoke ok. Pages run 51315721877 and World 1 production verification 51315722217 passed.
 - monstergate.online serves the new code (arrows on bodies, Make 10 found in its scripts). World 1 runs build 304dbf1e7ce5: Render deploy dep-dclqjvc0916s73a7ufmg, started through the API right after the merge, not by this session. No database or edge function change.
 - Not checked: playing on the live site, real devices, crossbows in the game, a reconnect in the browser.
+
+
+## 2026-12-23 — Released: Shadowstep and Death Mark fixes (#822)
+
+- PR #822, squash `a3b8cc5d`; both GitHub checks passed. Last full run on the merged code: 1444 + 1198 = 2642 pass, 0 fail; persistence 62 pass; build and smoke ok.
+- Pages run 51314187954 and World 1 production verification 51314187949: success. monstergate.online `version.json` read `a3b8cc5`, then `304dbf1` after #828.
+- World 1: Render deploy `dep-dclqjvc0916s73a7ufmg` live at 11:03 UTC, `/healthz` build `304dbf1e7ce5`. It carries #822, and also #828 (arrows back from bodies), which had just merged and needed the same deploy. One hunter was online while it restarted.
+- No database or edge function change. Not checked: phones, bosses, two real players on the live world.
