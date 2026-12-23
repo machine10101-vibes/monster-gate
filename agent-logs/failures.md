@@ -2849,3 +2849,14 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Iteration 3, merge of main: conflicts in `rewardGear.js`, `catalog.js`, `knights.js`, `player.js`, `weaponModels.js`, two tests and this log, all from the giant den gear landing in the same lists. Kept both sides. The reward migration was rebuilt on main's new `20261222095334_world_reward_giant_gear.sql`, and `tests/giant-gear.test.js` now reads the newest migration. Outcome: 2196 client and 325 server tests pass.
 - Iteration 4, two-client check, new hit-effect step: `ReferenceError: both is not defined`. Root cause: I used a name from an older check script that this one never declared. Outcome: declared; the step passes.
 - Reflection (latest entries): three sessions today each added rare gear and each had to re-point "the newest reward migration" in other dens' tests. Proposal, not applied: have those tests find the newest `*_world_reward_*.sql` by sorting the folder instead of naming it. It changes a test helper, not a rule; left for the owner to decide.
+
+### 2026-12-23 — Den art pass (Aerie, Fen, Last Sheaf), integration
+- Timestamp: 2026-12-23 UTC. Task: visual pass on the Thunderhold Aerie, the Drowned Fen and the Last Sheaf. Iteration 1 (integration of three worker branches).
+- Attempted: merged the Fen and Aerie branches and ran `npm test`.
+- Exact error: `not ok 894 - every GLSL pow() base is guarded against negative values` — `src/world/skyrendDen.js:991: pow((up - 0.03) / 0.11, ...)`.
+- Root cause: the Aerie's new storm-sky shader squared a signed value with `pow(x, 2.0)`; the worker ran only the den's own tests, not the full suite, so the repo-wide shader guard never ran.
+- Retry reason: replace with a plain multiply (`bandAt * bandAt`), same result, no negative base.
+- Outcome: fixed; full suite passes.
+- Iteration 2. Attempted: ported the Fen's "exit gate steps aside when the camera is behind it" to the Aerie and the Last Sheaf. Exact error: `not ok - the arches over the way down fade when the hunter walks under them` (grimthresh-den) and `not ok - the gate stands on the open down…` (skyrend-den). Root cause: both tests pin the exact text `update(dt, at = null) {`; the port added a `game` parameter. Retry reason: the pinned behaviour (arches fade) is unchanged, so the patterns now accept the new signature. Outcome: pass.
+- The three workers' own failures and retries are in agent-logs/aerie-art.md, agent-logs/fen-art.md and agent-logs/sheaf-art.md.
+- Proposed improvement (needs owner approval, not applied): when art work is split across workers, each worker's brief should require the full `npm test`, not only the tests that name its files. Verify by planting an unguarded `pow()` in a den shader and checking the worker's report catches it.

@@ -1554,6 +1554,7 @@ export function buildGrimthreshDen(world) {
   const gateX = V.gate.x;
   const gateZ = V.gate.z;
   placeRuneGate(world, { name: 'grimthresh-den-gate', parent: group, x: gateX, z: gateZ, y: FLOOR, yaw: Math.PI, collide: false });
+  const exitGate = group.getObjectByName('grimthresh-den-gate');
   for (const lx of [-3.3, 3.3]) world.circle(gateX + lx, gateZ, 0.9);
   lamp(gateX, FLOOR + 2.5, gateZ - 4, 0xffd8a0, 7, 0.6);
 
@@ -1768,8 +1769,11 @@ export function buildGrimthreshDen(world) {
      * Drifts the chaff and the embers. Called every frame while the cellars are on screen. `at` is the hunter: the
      * granary frame over them (and the next one back, where the follow camera looks down through it) steps aside.
      */
-    update(dt, at = null) {
+    update(dt, at = null, game = null) {
       if (!group.visible) return;
+      // The exit gate stands between a hunter who has just arrived and the camera behind them: it steps aside
+      // while the camera is on its far side (as in the Drowned Fen).
+      if (exitGate && game?.camera) exitGate.visible = game.camera.position.z < gateZ - 0.6;
       if (at) for (const a of archGroups) a.visible = Math.hypot(a.position.x - at.x, a.position.z - at.z) > 9;
       shaftMat.uniforms.uTime.value += dt;
       const T = worldSeconds();

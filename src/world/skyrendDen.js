@@ -958,6 +958,7 @@ export function buildSkyrendDen(world) {
   const gateX = V.gate.x;
   const gateZ = V.gate.z;
   placeRuneGate(world, { name: 'skyrend-den-gate', parent: group, x: gateX, z: gateZ, y: FLOOR, yaw: Math.PI, collide: false });
+  const exitGate = group.getObjectByName('skyrend-den-gate');
   for (const lx of [-3.3, 3.3]) world.circle(gateX + lx, gateZ, 0.9);
   lights.push({ x: gateX, y: FLOOR + 2.5, z: gateZ - 4, color: 0xd8ecff });
 
@@ -1167,8 +1168,11 @@ export function buildSkyrendDen(world) {
      * while the aerie is on screen. `at` is the hunter: the chalk arch over them (and the next one back, where the
      * follow camera looks down through it) steps aside.
      */
-    update(dt, at = null) {
+    update(dt, at = null, game = null) {
       if (!group.visible) return;
+      // The exit gate stands between a hunter who has just arrived and the camera behind them: it steps aside
+      // while the camera is on its far side (as in the Drowned Fen).
+      if (exitGate && game?.camera) exitGate.visible = game.camera.position.z < gateZ - 0.6;
       if (at) for (const a of archGroups) a.visible = Math.hypot(a.position.x - at.x, a.position.z - at.z) > 9;
       const arena = nearArena(at);
       skyDome.visible = arena;
