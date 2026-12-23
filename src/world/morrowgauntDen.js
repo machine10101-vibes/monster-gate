@@ -363,7 +363,7 @@ export function buildMorrowDen(world) {
       // A trilithon that stands between the camera and the hunter steps aside.
       for (const { g } of made.archSight) g.visible = true;
       if (at && game?.camera) stepAside(made.archSight, game.camera.position, at, 3.6);
-      if (game?.camera) made.yard.thin(game.camera, MOOD_VAULT.far + 4);
+      if (game) made.yard.thin(game);
     },
   };
 }

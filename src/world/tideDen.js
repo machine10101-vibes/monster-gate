@@ -419,7 +419,7 @@ export function buildTideDen(world) {
       if (game?.sky) game.sky.denMood = at ? moodBlend(MOOD, MOOD_POOL, (30 - Math.hypot(at.x - V.platform.x, at.z - V.platform.z)) / 14) : MOOD;
       for (const { g } of made.archSight) g.visible = true;
       if (at && game?.camera) stepAside(made.archSight, game.camera.position, at, 3.4);
-      if (game?.camera) made.yard.thin(game.camera, MOOD_POOL.far + 4);
+      if (game) made.yard.thin(game);
       for (const k of made.swaying) {
         const p = k.userData.phase;
         k.rotation.z = Math.sin(t * 0.8 + p) * 0.09;

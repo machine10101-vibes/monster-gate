@@ -50,6 +50,13 @@ try {
     g.sky.assignTorchLights = (l, x, z) => (window.__cam ? assign(l, window.__cam.to[0], window.__cam.to[2]) : assign(l, x, z));
     const tick = g.sky.update.bind(g.sky);
     g.sky.update = (...a) => { const r = tick(...a); if (window.__open) { g.sky.fog.near = 900; g.sky.fog.far = 1600; g.sky.hemi.intensity = 1.5; g.sky.sun.intensity = 1.2; } return r; };
+    // The den draws only what its camera can see, so it must be told of ours before the frame is drawn.
+    const live = den.update.bind(den);
+    den.update = (dt, at, game) => {
+      const c = window.__cam;
+      if (c) { g.camera.position.set(...c.at); g.camera.lookAt(...c.to); }
+      live(dt, at, game);
+    };
     const { enterCave } = await import('/src/world/cave.js');
     const t0 = performance.now();
     enterCave(g, den);

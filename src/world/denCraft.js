@@ -225,17 +225,17 @@ export function skinMesh(geo, body, uniforms, name, far = 76) {
 }
 
 /**
- * Puts voxel models into a den: `put` for a model that stands in many places (drawn as instances, one batch per model
- * and stretch of the den, so a stretch out of sight costs nothing), `one` for a piece on its own, `flush` when all are in.
+ * Puts voxel models into a den: `put` for a model that stands in many places (drawn as instances, one batch per model,
+ * and of each batch only the copies in sight), `one` for a piece on its own, `flush` when all are in.
  */
-export function propYard(world, group, { ox, oz, name, stretch = 46 }) {
+export function propYard(world, group, { ox, oz, name }) {
   const matOf = (kind) => (kind === 'glow' ? world.mats.glow : kind === 'window' ? world.mats.window : world.mats.solid);
   const batches = new Map();
   const e = new THREE.Euler(0, 0, 0, 'YXZ');
   const q = new THREE.Quaternion();
   const drawn = [];
-  const ahead = new THREE.Vector3();
-  const to = new THREE.Vector3();
+  const seen = new THREE.Matrix4();
+  const frustum = new THREE.Frustum();
   /** A model's meshes in a group of their own, for what moves. */
   const model = (parts) => {
     const g = new THREE.Group();
@@ -245,12 +245,9 @@ export function propYard(world, group, { ox, oz, name, stretch = 46 }) {
   return {
     model,
     put(parts, lx, y, lz, yaw = 0, scale = 1, pitch = 0, roll = 0) {
-      const key = `${Math.floor(lx / stretch)},${Math.floor(lz / stretch)}`;
-      if (!batches.has(parts)) batches.set(parts, new Map());
-      const places = batches.get(parts);
-      if (!places.has(key)) places.set(key, []);
+      if (!batches.has(parts)) batches.set(parts, []);
       q.setFromEuler(e.set(pitch, yaw, roll));
-      places.get(key).push(new THREE.Matrix4().compose(new THREE.Vector3(ox + lx, y, oz + lz), q, new THREE.Vector3(scale, scale, scale)));
+      batches.get(parts).push(new THREE.Matrix4().compose(new THREE.Vector3(ox + lx, y, oz + lz), q, new THREE.Vector3(scale, scale, scale)));
     },
     one(label, parts, lx, y, lz, yaw = 0, scale = 1) {
       const g = model(parts);
@@ -262,27 +259,60 @@ export function propYard(world, group, { ox, oz, name, stretch = 46 }) {
       return g;
     },
     flush() {
-      for (const [parts, places] of batches) {
-        for (const [key, at] of places) {
-          for (const p of parts) {
-            if (!p.geo) continue;
-            const mesh = new THREE.InstancedMesh(p.geo, matOf(p.kind), at.length);
-            at.forEach((m, k) => mesh.setMatrixAt(k, m));
-            mesh.computeBoundingSphere();
-            mesh.name = `${name}-prop-${key}`;
-            group.add(mesh);
-            drawn.push(mesh);
-          }
-        }
+      for (const [parts, at] of batches) {
+        const meshes = parts.filter((p) => p.geo).map((p) => {
+          const mesh = new THREE.InstancedMesh(p.geo, matOf(p.kind), at.length);
+          at.forEach((m, k) => mesh.setMatrixAt(k, m));
+          mesh.computeBoundingSphere();
+          mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+          mesh.name = `${name}-prop-${drawn.length}`;
+          group.add(mesh);
+          return mesh;
+        });
+        if (!meshes.length) continue;
+        // How much room each copy takes up, whichever of its parts is the biggest.
+        const whole = new THREE.Box3();
+        for (const p of parts) if (p.geo) whole.union(p.geo.boundingBox || (p.geo.computeBoundingBox(), p.geo.boundingBox));
+        const ball = whole.getBoundingSphere(new THREE.Sphere());
+        drawn.push({ meshes, all: meshes[0].instanceMatrix.array.slice(), balls: at.map((m) => ball.clone().applyMatrix4(m)), shown: new Uint8Array(at.length).fill(1) });
       }
       batches.clear();
     },
-    /** Leaves out the stretches that lie wholly past the end of the fog (`far`, measured the way the fog is): nothing of them shows. */
-    thin(camera, far) {
-      ahead.set(0, 0, -1).applyQuaternion(camera.quaternion);
-      for (const m of drawn) {
-        const { center, radius } = m.boundingSphere;
-        m.visible = to.subVectors(center, camera.position).dot(ahead) - radius < far;
+    /**
+     * Draws only the copies the camera can see: not those off the picture, nor those wholly past the end of the fog, of
+     * which nothing shows. A little to spare all round, for a camera that still moves this frame.
+     */
+    thin({ camera, sky }) {
+      if (!camera) return;
+      const far = Math.max(sky?.denMood?.far ?? Infinity, sky?.fog?.far ?? 0) + 4;
+      camera.updateMatrixWorld();
+      frustum.setFromProjectionMatrix(seen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      const [ex, ey, ez] = [seen.copy(camera.matrixWorld).elements[8], seen.elements[9], seen.elements[10]];
+      const { x: cx, y: cy, z: cz } = camera.position;
+      for (const { meshes, all, balls, shown } of drawn) {
+        let same = true;
+        let n = 0;
+        for (let k = 0; k < balls.length; k++) {
+          const { center: c, radius } = balls[k];
+          const deep = -((c.x - cx) * ex + (c.y - cy) * ey + (c.z - cz) * ez);
+          const spare = radius + 3 + Math.max(0, deep) * 0.08;
+          let on = deep - radius < far;
+          for (let i = 0; on && i < 6; i++) on = frustum.planes[i].distanceToPoint(c) > -spare;
+          if (shown[k] !== +on) {
+            shown[k] = +on;
+            same = false;
+          }
+          n += +on;
+        }
+        if (same) continue;
+        for (const mesh of meshes) {
+          const to = mesh.instanceMatrix.array;
+          let at = 0;
+          for (let k = 0; k < balls.length; k++) if (shown[k]) to.set(all.subarray(k * 16, k * 16 + 16), 16 * at++);
+          mesh.count = n;
+          mesh.visible = n > 0;
+          mesh.instanceMatrix.needsUpdate = true;
+        }
       }
     },
   };

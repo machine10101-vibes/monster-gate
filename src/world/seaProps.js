@@ -2,8 +2,8 @@ import { RNG, VoxelModel, clamp, hash3, mix, shade } from '../engine/voxel.js';
 import { vnoise } from '../data/denPlans.js';
 import { GLOW } from '../entities/piratePaint.js';
 import { carveForm, ell, toneAt, vnoise as grain } from '../entities/giantForm.js';
-import { ball, beddedRock, cast, curveSolid, outcrop, prismCluster, rootFall } from './denStone.js';
-import { J, blob, bundle } from './models.js';
+import { ball, beddedRock, cast, castCalm, curveSolid, outcrop, prismCluster, rootFall } from './denStone.js';
+import { J, blob } from './models.js';
 
 /**
  * What grows and lies in the sea caves, as voxel models: the Drowned Grotto (src/world/tideDen.js) and the Sunken
@@ -53,7 +53,7 @@ export function buildSeaStack(seed, tall = 26) {
       M.set(x, y, z, green ? J(WEED[hash3(x, y, z, seed) > 0.6 ? 3 : 2], x, y, z, seed, 0.1) : rock(x, y, z, seed, 0.25 + t * 0.5));
     }
   }
-  return bundle([[M, 0.16, c0, 0, c0]]);
+  return castCalm(M, 0.16, c0, 0, c0);
 }
 
 /** A shoulder of wet rock standing out of the cave's wall. `veins`: some have a seam of light in them. */
@@ -85,7 +85,7 @@ export function buildDripstone(seed) {
     }
   }
   blob(M, 13, 0, 13, 11, 2.6, 11, (x, y, z) => wetRock(x, y, z, seed, 0.3), seed, 0.6);
-  return bundle([[M, 0.12, 13, 0.5, 13]]);
+  return castCalm(M, 0.12, 13, 0.5, 13);
 }
 
 /* ------------------------------------------------------------ corals and sponges ------------------------------------------------------------ */
@@ -128,7 +128,7 @@ export function buildStaghorn(seed, hue = 0, tall = 24) {
     grow(17 + Math.cos(a) * 2.6, 0, 17 + Math.sin(a) * 2.6, Math.cos(a) * 0.4, 0.9, Math.sin(a) * 0.4, tall * rng.range(0.28, 0.38), 1.9, 2);
   }
   blob(M, 17, 0, 17, 7, 2.4, 7, (x, y, z) => wetRock(x, y, z, seed, 0.4), seed, 0.6);
-  return bundle([[M, 0.085, 17, 0.5, 17]]);
+  return castCalm(M, 0.085, 17, 0.5, 17);
 }
 
 /** A sea fan: one flat sheet of lace, its ribs branching from a stalk, the net between them see-through. */
@@ -159,7 +159,7 @@ export function buildSeaFan(seed, hue = 1) {
   }
   for (let y = 0; y < 8; y++) ball(M, c0, y, 3, 1.6 - y * 0.08, shade(C[0], 1.2));
   blob(M, c0, 0, 3, 6, 2, 3.4, (x, y, z) => wetRock(x, y, z, seed, 0.4), seed, 0.5);
-  return bundle([[M, 0.09, c0, 0.5, 3.5]]);
+  return castCalm(M, 0.09, c0, 0.5, 3.5);
 }
 
 /** Tube sponges: open pipes standing in a clump, light down in their throats. */
@@ -193,7 +193,7 @@ export function buildTubeSponge(seed, hue = 3) {
     }
   }
   blob(M, 14, 0, 14, 9, 2.2, 9, (x, y, z) => wetRock(x, y, z, seed, 0.4), seed, 0.6);
-  return bundle([[M, 0.095, 14, 0.5, 14]]);
+  return castCalm(M, 0.095, 14, 0.5, 14);
 }
 
 /** Brain coral: a boulder of it, folded all over like its name. */
@@ -208,7 +208,7 @@ export function buildBrainCoral(seed, hue = 4) {
     if (d > (fold > 0.42 ? 1 : 0.92) || d < 0.72) continue;
     M.set(x, y, z, fold > 0.42 ? mix(C[1], C[2], clamp(y / 15 + (fold - 0.4) * 0.5, 0, 1)) : shade(C[0], 0.6));
   }
-  return bundle([[M, 0.11, 13, 1, 13]]);
+  return castCalm(M, 0.11, 13, 1, 13);
 }
 
 /** A bed of anemones on a hump of rock: fringed discs, open, each arm a bead of light at its end. */
@@ -236,7 +236,7 @@ export function buildAnemoneBed(seed, hue = 0) {
     }
     M.set(cx, y0 + h, cz, P[3], true);
   }
-  return bundle([[M, 0.085, 14, 0.5, 14]]);
+  return castCalm(M, 0.085, 14, 0.5, 14);
 }
 
 /** Kelp: long ribbons from the bed, ruffled at the edge, on stalks with a float at each leaf. Rooted at y 0. */
@@ -266,7 +266,7 @@ export function buildKelp(seed, tall = 52) {
     }
   }
   blob(M, 11, 0, 11, 5, 1.8, 5, (x, y, z) => wetRock(x, y, z, seed, 0.35), seed, 0.6);
-  return bundle([[M, 0.1, 11, 0.5, 11]]);
+  return castCalm(M, 0.1, 11, 0.5, 11);
 }
 
 /** A tuft of weed and grass-wrack, to break the line where rock meets floor. */
@@ -279,7 +279,7 @@ export function buildWrack(seed) {
     const lean = 0.2 + hash3(k, 4, 1, seed) * 0.5;
     for (let y = 0; y < h; y++) M.set(12 + Math.cos(a) * (r + y * lean), y - (y / h > 0.8 ? 1 : 0), 12 + Math.sin(a) * (r + y * lean), mix(WEED[1], WEED[3], clamp(y / h + (hash3(k, 5, 1, seed) - 0.5) * 0.5, 0, 1)));
   }
-  return bundle([[M, 0.075, 12, 0, 12]]);
+  return castCalm(M, 0.075, 12, 0, 12);
 }
 
 /* ------------------------------------------------------------ shells ------------------------------------------------------------ */
@@ -349,7 +349,7 @@ export function buildNautilus(seed) {
     return J(face ? mix(0x5c6660, 0xc8c4ac, rib ? 0.75 : 0.35) : 0x707468, x, y, z, seed, 0.06);
   }, 260);
   blob(M, cx, 2, 9, 19, 9, 8, (x, y, z) => tideRock(4)(x, y, z, seed, 0.35), seed, 0.5);
-  return bundle([[M, 0.1, cx, 1, 9]]);
+  return castCalm(M, 0.1, cx, 1, 9);
 }
 
 /** Shells and a starfish on wet sand, flat enough to walk over. */
@@ -373,5 +373,5 @@ export function buildShellLitter(seed) {
     if (k % 2) for (let q = 0; q < 3; q++) M.set(x + q, 0, z, shade(c, 1 - q * 0.12));
     else for (let q = 0; q < 6; q++) M.set(x + (q % 3), q === 4 ? 1 : 0, z + (q > 2 ? 1 : 0), q % 2 ? shade(c, 0.8) : c);
   }
-  return bundle([[M, 0.07, 14, 0, 14]]);
+  return castCalm(M, 0.07, 14, 0, 14);
 }

@@ -172,31 +172,46 @@ test('the arches of the sea and barrow dens span the way: a leg at each side, th
   }
 });
 
-test('what the dens leave out of the drawing is always past the end of the fog, however far back the camera stands', () => {
-  for (const build of [buildTitanFold, buildEmberdeep, buildTideDen, buildMorrowDen, buildBellwardenDen]) {
+test('what the dens leave out of the drawing is always off the picture or past the end of the fog, and comes back when looked at', () => {
+  for (const build of [buildVarkarnDen, buildTitanFold, buildEmberdeep, buildTideDen, buildMorrowDen, buildBellwardenDen]) {
     const { den } = enter(build);
     den.group.visible = true;
+    const props = [];
+    den.group.traverse((o) => {
+      if (!o.isInstancedMesh || !/-prop-/.test(o.name)) return;
+      o.geometry.computeBoundingSphere();
+      const place = new THREE.Matrix4();
+      props.push({ o, copies: Array.from({ length: o.count }, (_, k) => { o.getMatrixAt(k, place); return { key: Array.from(place.elements).join(), ball: o.geometry.boundingSphere.clone().applyMatrix4(place) }; }) });
+    });
     const camera = new THREE.PerspectiveCamera(38, 16 / 9, 0.3, 240);
-    let left = 0;
-    // From the gate, looking down the den: over the shoulder, and at the free camera's full reach. Then turned about.
-    for (const [back, up, turn] of [[3, 2, 0], [11, 14, 0], [38, 12, 0], [11, 14, 2.2]]) {
-      const at = new THREE.Vector3(den.spawn.x, den.heightAt(den.spawn.x, den.spawn.z), den.spawn.z);
+    const place = new THREE.Matrix4();
+    const look = (x, z, back, up, turn) => {
+      const at = new THREE.Vector3(x, den.heightAt(x, z), z);
       camera.position.set(at.x + Math.sin(turn) * back, at.y + up, at.z + Math.cos(turn) * back);
       camera.lookAt(at.x, at.y + 1.5, at.z);
       const sky = {};
       den.update(0.016, at, { camera, sky });
+      return { far: sky.denMood.far, drawn: props.map(({ o }) => new Set(o.visible ? Array.from({ length: o.count }, (_, k) => { o.getMatrixAt(k, place); return Array.from(place.elements).join(); }) : [])) };
+    };
+    const nest = den.nest || den.lairFloor;
+    let left = 0;
+    let all = 0;
+    // From the gate, looking down the den: over the shoulder, and at the free camera's full reach. Then turned about, and at the boss.
+    for (const [x, z, back, up, turn] of [[den.spawn.x, den.spawn.z, 3, 2, 0], [den.spawn.x, den.spawn.z, 11, 14, 0], [den.spawn.x, den.spawn.z, 38, 12, 0], [den.spawn.x, den.spawn.z, 11, 14, 2.2], [nest.x, nest.z, 11, 14, 0.7]]) {
+      const { far, drawn } = look(x, z, back, up, turn);
+      camera.updateMatrixWorld();
+      const frustum = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
       const ahead = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
-      const place = new THREE.Matrix4();
-      const spot = new THREE.Vector3();
-      den.group.traverse((o) => {
-        if (!o.isInstancedMesh || !/-prop-/.test(o.name) || o.visible) return;
+      props.forEach(({ o, copies }, i) => copies.forEach(({ key, ball }) => {
+        all++;
+        if (drawn[i].has(key)) return;
         left++;
-        for (let k = 0; k < o.count; k++) {
-          o.getMatrixAt(k, place);
-          assert.ok(spot.setFromMatrixPosition(place).sub(camera.position).dot(ahead) > sky.denMood.far, `${den.name}: ${o.name} is within the fog`);
-        }
-      });
+        assert.ok(!frustum.intersectsSphere(ball) || ball.center.clone().sub(camera.position).dot(ahead) - ball.radius > far, `${den.name}: a copy of ${o.name} in plain sight is not drawn`);
+      }));
     }
-    assert.ok(left > 0, `${den.name}: nothing is left out from the gate`);
+    assert.ok(left > all * 0.3, `${den.name}: ${left} of ${all} copies are left out`);
+    const first = look(den.spawn.x, den.spawn.z, 11, 14, 0).drawn;
+    look(nest.x, nest.z, 11, 14, 0.7);
+    assert.deepEqual(look(den.spawn.x, den.spawn.z, 11, 14, 0).drawn, first, 'the same view draws the same copies again');
   }
 });

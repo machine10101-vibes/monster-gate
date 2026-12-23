@@ -264,8 +264,7 @@ export function buildWardedDen(world, buildCasDen, cfg) {
     time.value = worldSeconds() % 4096;
     if (game?.sky) game.sky.denMood = at ? moodBlend(cfg.mood, cfg.moodBoss, (boss.r + 11 - Math.hypot(at.x - OX - boss.x, at.z - OZ - boss.z)) / 14) : cfg.mood;
     if (!wards.length) return;
-    // Four metres over the longest fog of the den: the camera may still move this frame.
-    if (game?.camera) yard.thin(game.camera, Math.max(cfg.mood.far, cfg.moodBoss.far) + 4);
+    if (game) yard.thin(game);
     tendWards(game, dt, at);
     for (const { g } of sights) g.visible = true;
     if (at && game?.camera) stepAside(sights, game.camera.position, at, 3.4);
