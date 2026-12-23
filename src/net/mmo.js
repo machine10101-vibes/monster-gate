@@ -1399,6 +1399,13 @@ export class MmoClient {
     return true;
   }
 
+  /** Tell the server an arrow was shot at a shared monster: it may be found again on the body (server/combat-loot.js). */
+  sendArrowShot(monsterId, arrow) {
+    if (!this.ws || this.ws.readyState !== 1 || this.you?.guest !== false || !monsterId) return false;
+    this.ws.send(encode('arrow_shot', { monster_id: String(monsterId), arrow: String(arrow) }));
+    return true;
+  }
+
   /** Tell the server a shared monster was stunned or slowed (server/world.js bounds it). */
   sendMonsterStatus(monsterId, kind, time, power = 0) {
     if (!this.ws || this.ws.readyState !== 1 || this.you?.guest !== false || !monsterId) return false;
@@ -1630,6 +1637,12 @@ export class MmoClient {
       spirit_ratio: pose.spirit_ratio,
     }));
     return true;
+  }
+
+  /** The hunter is suddenly somewhere else (a Rogue's step): tell World 1 now, not at the next walk pose. */
+  sendStep() {
+    this.lastMoveAt = 0;
+    this.view?.emitMove?.();
   }
 
   sendChat(msg) {

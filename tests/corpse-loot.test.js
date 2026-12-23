@@ -56,6 +56,7 @@ test('on World 1 the client asks the server and a party sees Roll instead of Tak
   assert.match(src('../src/net/mmo.js'), /const frame = \{ corpse_id: String\(corpseId\), index: which === 'all' \? 'all' : Number\(which\) \};/);
   assert.match(src('../src/net/mmo.js'), /encode\('loot_corpse', frame\)/);
   const win = src('../src/ui/lootWindow.js');
-  assert.match(win, /take\.textContent = loot\.party \? 'Roll' : 'Take';/);
-  assert.match(win, /all\.textContent = loot\.party \? 'Roll for all' : 'Loot all';/);
+  assert.match(win, /const rolls = \(it\) => loot\.party && !it\.own;/, 'a hunter\'s own arrows are never rolled for');
+  assert.match(win, /take\.textContent = rolls\(it\) \? 'Roll' : 'Take';/);
+  assert.match(win, /all\.textContent = loot\.items\.some\(rolls\) \? 'Roll for all' : 'Loot all';/);
 });

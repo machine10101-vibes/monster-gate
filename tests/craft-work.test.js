@@ -65,12 +65,16 @@ test('other screens keep the work up while it runs and let it go when it stops',
   assert.ok(p.castT <= 0.3);
 });
 
-test('arrows are fletched in bundles of up to fifteen behind a bar', () => {
+test('arrows are fletched in bundles of ten behind a bar', () => {
   const p = new Progress();
   p.loadRaw({ goods: { copper_arrowhead: 40, birch_shaft: 40, feather: 40 }, xp: { fletching: xpForLevel(5) }, crafted: {}, materials: {} });
-  assert.equal(p.fletchArrows('copper', 'birch_shaft', ARROWS_PER_STEP), 15);
+  assert.equal(p.fletchArrows('copper', 'birch_shaft', ARROWS_PER_STEP), 10);
+  assert.equal(p.good('copper_arrow'), 10);
+  assert.equal(p.good('copper_arrowhead'), 30);
+  assert.equal(p.good('birch_shaft'), 30);
+  assert.equal(p.good('feather'), 30);
   assert.equal(p.fletchArrows('copper', 'birch_shaft', 1), 1);
-  assert.equal(p.fletchArrows('copper', 'birch_shaft', true), 24, 'all that is left');
+  assert.equal(p.fletchArrows('copper', 'birch_shaft', true), 29, 'all that is left');
   assert.equal(p.fletchArrows('copper', 'birch_shaft', ARROWS_PER_STEP), 0);
   assert.ok(FLETCH_STEP_MS >= 1000);
 });
@@ -90,7 +94,7 @@ test('every arrowhead is a socketed broadhead model in its metal', () => {
     const id = headIdFor(m.id);
     assert.ok(hasGoodsModel(id), id);
     const [M, scale] = goodsVoxels(id);
-    assert.ok(scale > 0.02 && scale < 0.06, id);
+    assert.ok(M.sx * scale > 1 && M.sx * scale < 1.4, `${id} is ${(M.sx * scale).toFixed(2)} long`);
     const n = M.data.filter((v) => v !== 0).length;
     assert.ok(n > 200, `${id} has ${n} voxels`);
     // Each barb is one connected spur: no voxel off the blade touches the rest only at a corner.

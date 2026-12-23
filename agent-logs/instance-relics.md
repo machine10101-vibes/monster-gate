@@ -13,4 +13,6 @@ The production client build passed. All 176 targeted checks passed in the local 
 - 10:59 · Tests reported “darkprince: one weapon for each class” and “relicdarksyclewarrior can be granted”. Separated the previous weapon family assertions from the new encounter pool and checked the latest SQL allowlist. Fetched missing historical migrations and quiver renderer after ENOENT and a null model. All 115 focused tests passed.
 - 11:02 · Extended server checks exposed missing groundPrivate, a stale combat-loot bag check and “b.updateWading is not a function” in the mixed snapshot. Synced the matching modules. Four forced-roll checks still expected only the prior drops. Updated them to check the exact union and confirm delivery. All 176 checks passed.
 
-For future checks, start with a complete revision-matched working copy to avoid stale module failures. Commit and review status are tracked by the containing pull request.
+- 11:05 · Integrated main at 304dbf1 into the feature branch after changes overlapped the progress log. The first local run reported ERR_MODULE_NOT_FOUND for textileModels.js and MISSING_EXPORT for shearStand, SNIP_AT and itemMenuOpen. Restored the matching gathering and menu modules in the local verification copy. The build and 176 tests passed.
+
+For future checks, start with a complete revision-matched working copy to avoid stale module failures. Feature commit 7d5a8c2 is in PR #830, pending review.

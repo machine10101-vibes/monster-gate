@@ -32,7 +32,8 @@ import { killXp } from '../src/data/skillXp.js';
 import { evadeFromUpgrades, normalizeUpgrades, rollDepositType } from '../src/data/preciousMetals.js';
 import { isPortalLanding, setPlacedPortals, TOWN_RETURN } from '../src/data/portals.js';
 import { CLASSES, SKILLS } from '../src/data/skills.js';
-import { COMBAT_STATS, armorReduction, mitigatedDamage, monsterHitDamage, normalizeFocus, strengthMultiplier } from '../src/data/combatStats.js';
+import { skillPointsEarned } from '../src/data/talents.js';
+import { COMBAT_STATS, armorReduction, hunterLevel, mitigatedDamage, monsterHitDamage, normalizeFocus, strengthMultiplier } from '../src/data/combatStats.js';
 import { applyStatOverrides, boostedXp } from '../src/data/statOverrides.js';
 import { cleanPortals, cleanResources, cleanSpawns } from '../supabase/functions/_shared/statBounds.js';
 import { attackContactInterval, rollMeleeDamage } from '../src/entities/combatMath.js';
@@ -415,12 +416,21 @@ export class World {
       },
       hitProfile: (player) => {
         const item = worldCombatItem(player);
-        return { weaponDmg: Number(item?.dmg) || 8, learned: player.skillsLearned || null, classId: player.classId || null };
+        const classId = player.classId || null;
+        // A Rogue's skills grow with talent points and Strength, not the weapon, so the check knows both.
+        const levelOf = (stat) => levelForXp(player[`${stat}Xp`] || 0, stat);
+        const grown = classId === 'rogue'
+          ? { points: skillPointsEarned(classId, hunterLevel(levelOf)), strength: strengthMultiplier(levelOf('strength')) } : null;
+        return { weaponDmg: Number(item?.dmg) || 8, learned: player.skillsLearned || null, classId, grown };
       },
       rangeFor: (player) => {
         const item = worldCombatItem(player);
         return item?.kind === 'ranged' ? 24 : Math.max(6, Number(item?.reach) || 2.8);
       },
+      // The saved weapon can lag a moment behind a swap, so the bow in hand counts too.
+      shootsArrows: (player) => [worldCombatItem(player), gearById(player.weapon)?.item]
+        .some((item) => item?.kind === 'ranged' && !item.proj && !item.spell),
+      arrowRandom: opts.arrowRandom,
       // A hen is worth what it is worth in solo play: a coin or two, and a feather (its drops).
       // Times the guild master's XP multiplier (double XP), whole numbers as kill shares are.
       xpFor: (monster) => Math.round(boostedXp(monster.passive ? 3 : killXp(monster.level))),
@@ -731,6 +741,7 @@ export class World {
       else if (msg.type === 'heal_target') this.healTarget(session, msg);
       else if (msg.type === 'attack') this.combatAction(session, msg).catch((err) => this.actionError(session, err));
       else if (msg.type === 'monster_move') this.moveMonster(session, msg);
+      else if (msg.type === 'arrow_shot') this.arrowShot(session, msg);
       else if (msg.type === 'monster_status') this.monsterStatus(session, msg);
       else if (msg.type === 'skill_cast') this.relaySkillCast(session, msg);
       else if (msg.type === 'swing') this.relaySwing(session, msg);
@@ -1528,6 +1539,14 @@ export class World {
       if (observer.id === session.id || observer.gone || !inAoi(observer, session, this.aoi)) continue;
       this._send(observer.ws, 'hunter_fx', { caster_id: session.id, ...fx });
     }
+  }
+
+  /** A hunter's arrow was shot at a shared monster: counted, so some can be found again on its body. */
+  arrowShot(session, msg) {
+    if (session.gone || this.players.get(session.id) !== session || !session.userId || session.guest) return;
+    const limiter = session.limiter;
+    if (!(limiter.allowCombat ? limiter.allowCombat() : limiter.allowMove())) return;
+    this.combatLoot.arrowShot(session, String(msg.monster_id || ''), String(msg.arrow || ''));
   }
 
   monsterStatus(session, msg) {

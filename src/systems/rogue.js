@@ -68,3 +68,14 @@ export const SURE_CRIT_MULT = 1.8;
  * Blood. The smaller passives fit in the headroom every class's stacked buffs already have.
  */
 export const ROGUE_HIT_ALLOWANCE = BACKSTAB_MULT * 1.2;
+
+/**
+ * The strongest blow a Rogue's skills can honestly land, whatever is in the hand: Eviscerate, Ambush and Death Mark
+ * grow with talent points and Strength, not with the weapon. Points spent also buy the passives that stack on them
+ * (most are in by about twenty). `points`: talent points the hunter's level has earned. `strength`: the Strength
+ * multiplier. tests/rogue-class.test.js holds this above a full build at every level.
+ */
+export function rogueSkillBlow(points = 0, strength = 1) {
+  const n = Math.max(0, Number(points) || 0);
+  return Math.round((110 + 18 * Math.min(21, n)) * (1 + n * 0.05) * Math.max(1, Number(strength) || 1));
+}

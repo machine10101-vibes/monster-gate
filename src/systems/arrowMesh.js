@@ -1,16 +1,28 @@
 import * as THREE from 'three';
+import { hash3 } from '../engine/voxel.js';
+import { HEAD, leadAt, trailAt } from '../world/arrowPartModels.js';
 
 /**
- * The arrow that flies from a bow: a round wooden shaft with painted cresting bands, a socketed broadhead with two
- * swept-back barbs, three feather vanes (the cock feather in the shot's own colour) and a split nock. Every part is
- * baked into one mesh with vertex colours and a little light from above, so a volley of arrows stays one draw call
- * each. The arrow points down +z; its middle sits at the origin.
+ * The arrow that flies from a bow, sits on its string and lies in a fletcher's hand: a round grained shaft with
+ * thread bindings and painted cresting, a socketed broadhead with a raised spine, ground bevels and two swept-back
+ * barbs, three barred feather vanes (the cock feather in the shot's own colour) and a split nock. Every part is baked
+ * into one mesh with vertex colours and a little light from above, so a volley of arrows stays one draw call each.
+ * The arrow points down +z; its middle sits at the origin.
  */
 
 const WOOD = 0xc89a5c;
-const WOOD_DARK = 0x8a5f34;
+const WOOD_HI = 0xdcb27a;
+const WOOD_DARK = 0x9c6e3c;
+const THREAD = 0xe9dcbc;
+const THREAD_DARK = 0x9a7e56;
+const GILT = 0xe0ac34;
 const BAND_DARK = 0x3a2414;
 const NOCK = 0x2a2a30;
+
+/** The red cock feather of an ordinary arrow, in the bag, on the string and in flight. */
+export const COCK_FEATHER = 0xc8321e;
+/** How far the string's slot sits behind the arrow's middle. */
+export const ARROW_TAIL = 0.42;
 
 const col = new THREE.Color();
 const tint = new THREE.Color();
@@ -47,67 +59,143 @@ function rod(r0, r1, z0, z1, seg = 7) {
   return geo;
 }
 
-/** A flat, double-faced polygon in the y-z plane (x = 0), turned `roll` about the shaft. */
-function flat(points, roll, depth = 0.004) {
-  const shape = new THREE.Shape(points.map(([z, y]) => new THREE.Vector2(z, y)));
-  const geo = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false });
-  // Shape x is the shaft's z, shape y stands off the shaft; extrude depth is across the vane.
-  geo.translate(0, 0, -depth / 2);
-  geo.rotateY(-Math.PI / 2);
-  geo.rotateZ(roll);
-  return geo;
+/** Add loose triangles, given as corners in turn (three to a face), in one colour. */
+function facets(out, corners, hex, shade = 1) {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(corners, 3));
+  push(out, geo, hex, shade);
+}
+
+/** The four corners of a face as two triangles. */
+const quad = (a, b, c, d) => [...a, ...b, ...c, ...a, ...c, ...d];
+
+/** The shaft from `z0` to `z1`: a round dowel whose sides are split into lengths of lighter and darker grain. */
+function grainedShaft(out, r0, r1, z0, z1) {
+  const sides = 10;
+  const parts = 6;
+  const at = (s, k) => {
+    const a = (s / sides) * Math.PI * 2;
+    const r = r0 + (r1 - r0) * (k / parts);
+    return [Math.cos(a) * r, Math.sin(a) * r, z0 + ((z1 - z0) * k) / parts];
+  };
+  for (let s = 0; s < sides; s++)
+    for (let k = 0; k < parts; k++) {
+      const n = hash3(s, k, 0, 91);
+      facets(out, quad(at(s, k), at(s + 1, k), at(s + 1, k + 1), at(s, k + 1)), n > 0.8 ? WOOD_DARK : n > 0.45 ? WOOD : WOOD_HI);
+    }
+}
+
+/** Turns of waxed thread (or paint) round the shaft: one short ring per colour, from `z` on. */
+function rings(out, r, z, step, colours) {
+  colours.forEach((c, i) => push(out, rod(r, r, z + i * step, z + (i + 1) * step, 10), c));
 }
 
 /**
- * Build the arrow geometry. `tip` colours the head, `fletch` the cock feather and the cresting, `thick` scales its
- * girth (skill arrows fly a little heavier).
+ * The broadhead, in the outline of the forged arrowhead the hunter carries (HEAD in src/world/arrowPartModels.js):
+ * flats falling away from a raised spine, a bright ground bevel to a honed edge, and barbs swept back past the neck.
+ * `zAt` places a head unit along the arrow and `w` is the width of one.
  */
-export function arrowGeometry({ tip = 0xdfe6ee, fletch = 0xf2efe6, thick = 1 } = {}) {
+function broadhead(out, zAt, w, { flat, edge, dark }) {
+  const steps = [HEAD.barb, 8.6, 10.4, 12, 14, 17, 21, 25, 29, HEAD.tip];
+  const row = (u) => {
+    // The blade's back edge curves: find where it starts at this point along the head.
+    let v0 = 0;
+    while (v0 < HEAD.wide && trailAt(v0) > u + 1e-3) v0 += 0.1;
+    const v2 = Math.max(0, leadAt(u));
+    v0 = Math.min(v0, v2);
+    const v1 = Math.max(v0, v2 - 2.1);
+    const spine = (1 - (u - HEAD.barb) / (HEAD.tip - HEAD.barb)) * 1.5 + 0.12;
+    const rise = (v) => spine * (0.3 + 0.7 * Math.max(0, 1 - v / 3));
+    return { z: zAt(u), v0, v1, v2, h0: rise(v0), h1: v1 >= v2 ? 0 : rise(v1) * 0.9 };
+  };
+  for (let i = 0; i + 1 < steps.length; i++) {
+    const a = row(steps[i]);
+    const b = row(steps[i + 1]);
+    for (const up of [1, -1])
+      for (const face of [1, -1]) {
+        const p = (r, v, h) => [face * h * w, up * v * w, r.z];
+        // Wound so the face looks outward whichever half and side it is on.
+        const four = (c0, c1, c2, c3) => (up * face > 0 ? quad(c0, c3, c2, c1) : quad(c0, c1, c2, c3));
+        facets(out, four(p(a, a.v0, a.h0), p(b, b.v0, b.h0), p(b, b.v1, b.h1), p(a, a.v1, a.h1)), i < 2 ? dark : flat, up > 0 ? 1.06 : 0.92);
+        facets(out, four(p(a, a.v1, a.h1), p(b, b.v1, b.h1), p(b, b.v2, 0), p(a, a.v2, 0)), edge, up > 0 ? 1.1 : 0.98);
+      }
+  }
+}
+
+/**
+ * One feather vane turned `roll` about the shaft: a parabolic cut made of slanted barbs, with bars across it, a
+ * broken edge and a split or two. Its quill runs along the shaft.
+ */
+function vane(out, roll, r, th, z0, z1, hex, seed) {
+  const n = 15;
+  const c = Math.cos(roll);
+  const s = Math.sin(roll);
+  const at = (h, z) => [c * h, s * h, z];
+  const cut = (t) => 0.071 * th * Math.min(1, t / 0.16) ** 0.8 * Math.max(0, 1 - t ** 1.7) ** 0.8;
+  const step = (z1 - z0) / n;
+  const bar = mixHex(hex, 0x3a2014, 0.42);
+  const light = mixHex(hex, 0xffffff, 0.3);
+  for (let i = 0; i < n; i++) {
+    // A barb leans back toward the nock, so its tip stands behind its root.
+    const h0 = cut((i + 0.02) / n) * (0.95 + 0.1 * hash3(i, seed, 0, 92));
+    const h1 = cut((i + 1) / n) * (0.95 + 0.1 * hash3(i, seed, 1, 92));
+    const za = z0 + step * i;
+    const split = i === 5 + seed || i === 10 - seed ? 0.55 : 0.04;
+    const zb = za + step;
+    const lean = (h) => h * 0.45;
+    const tone = Math.floor(i / 2.5) % 2 ? bar : i % 2 ? hex : light;
+    facets(out, quad(at(r, za), at(r, zb), at(r + h1, zb - lean(h1) - step * split), at(r + h0, za - lean(h0))), tone, 1.05);
+  }
+  // The quill, bound along the shaft.
+  const q = 0.0035 * th;
+  facets(out, [
+    ...quad([c * r - s * q, s * r + c * q, z0], [c * r - s * q, s * r + c * q, z1], at(r + q * 2.4, z1), at(r + q * 2.4, z0)),
+    ...quad(at(r + q * 2.4, z0), at(r + q * 2.4, z1), [c * r + s * q, s * r - c * q, z1], [c * r + s * q, s * r - c * q, z0]),
+  ], mixHex(hex, 0xead6a8, 0.6), 0.95);
+}
+
+/**
+ * Build the arrow geometry. `tip` colours the head's bevel and edge, `flat` its flats and `socket` its socket (both
+ * follow the tip unless given), `fletch` the cock feather and the cresting; `thick` scales its girth (skill arrows
+ * fly a little heavier).
+ */
+export function arrowGeometry({ tip = 0xdfe6ee, flat = null, socket = null, fletch = 0xf2efe6, thick = 1 } = {}) {
   const out = { p: [], c: [] };
   const th = thick;
   const r = 0.019 * th;
   const tail = -0.4;
-  const neck = 0.3;
+  const neck = 0.29;
+  const thread = [THREAD, THREAD_DARK, THREAD, THREAD_DARK, THREAD];
 
-  // The shaft, a touch thinner at the tail, with a darker grain band near each end.
-  push(out, rod(r * 0.92, r, tail + 0.02, neck), WOOD);
-  push(out, rod(r * 1.04, r * 1.04, tail + 0.08, tail + 0.1), WOOD_DARK);
+  // The shaft, a touch thinner at the tail, then the bindings either end of the feathers and behind the head.
+  grainedShaft(out, r * 0.9, r, tail + 0.02, neck + 0.02);
+  rings(out, r * 1.18, tail + 0.034, 0.006, thread);
+  rings(out, r * 1.2, -0.139, 0.006, thread);
+  rings(out, r * 1.22, neck - 0.028, 0.006, thread);
   // Cresting: the fletcher's painted rings just ahead of the feathers.
-  push(out, rod(r * 1.12, r * 1.12, -0.13, -0.105), fletch, 0.95);
-  push(out, rod(r * 1.12, r * 1.12, -0.1, -0.09), BAND_DARK);
-  push(out, rod(r * 1.12, r * 1.12, -0.085, -0.07), fletch, 0.95);
+  rings(out, r * 1.1, -0.1, 0.01, [fletch, BAND_DARK, GILT, BAND_DARK, fletch]);
 
-  // The socket the head is set on, then the head: a flat, leaf-shaped broadhead with a raised spine.
-  const head = tip;
-  const headDark = mixHex(tip, 0x1a1c20, 0.45);
+  // The head on its socket, laid out in the same units as the arrowhead in the bag.
+  const unit = 0.0081 * (0.9 + th * 0.1);
+  const zAt = (u) => neck - 0.005 + u * unit;
+  const dark = socket ?? mixHex(tip, 0x1a1c20, 0.45);
   const edge = mixHex(tip, 0xffffff, 0.55);
-  push(out, rod(r * 1.05, r * 1.35, neck - 0.01, neck + 0.05), headDark);
-  push(out, rod(r * 1.35, r * 1.1, neck + 0.05, neck + 0.07), head);
-  const L = 0.19 * (0.9 + th * 0.1);
-  const W = 0.062 * th;
-  const z0 = neck + 0.05;
-  const blade = [[z0, 0], [z0 + L * 0.18, W], [z0 + L * 0.5, W * 0.78], [z0 + L, 0]];
-  for (const roll of [0, Math.PI]) push(out, flat(blade, roll, 0.007 * th), head);
-  // The bright honed edges on the leading half, and a ridge down the middle.
-  const hone = [[z0 + L * 0.45, W * 0.8], [z0 + L, 0], [z0 + L * 0.82, W * 0.16], [z0 + L * 0.42, W * 0.6]];
-  for (const roll of [0, Math.PI]) push(out, flat(hone, roll, 0.009 * th), edge, 1.08);
-  push(out, rod(r * 0.9, 0.001, z0, z0 + L * 1.02, 4), edge, 1.05);
-  // Two barbs swept back from the blade's shoulders.
-  const barb = [[z0 + L * 0.2, W * 0.92], [z0 - 0.045, W * 1.2], [z0 + L * 0.06, W * 0.55]];
-  for (const roll of [0, Math.PI]) push(out, flat(barb, roll, 0.006 * th), headDark, 1.05);
+  const w = 0.0078 * th;
+  push(out, rod(r * 1.42, r * 1.34, zAt(0), zAt(1), 10), mixHex(dark, tip, 0.4));
+  push(out, rod(r * 1.3, r * 1.05, zAt(1), zAt(HEAD.neck), 10), dark);
+  push(out, rod(r * 1.36, r * 1.32, zAt(HEAD.ring), zAt(HEAD.ring + 1.5), 10), tip, 1.05);
+  push(out, rod(r * 1.05, r * 0.72, zAt(HEAD.neck), zAt(HEAD.blade + 1), 8), dark, 1.05);
+  broadhead(out, zAt, w, { flat: flat ?? mixHex(tip, 0x2a3038, 0.18), edge, dark });
+  // The spine runs on from the neck and thins to the point.
+  push(out, rod(r * 0.62, 0.001, zAt(HEAD.blade), zAt(HEAD.tip + 0.2), 4), edge, 1.02);
 
-  // Three vanes, 120 degrees apart, swept back from the cresting to the nock: the cock feather in the shot's colour.
-  const vane = [[tail + 0.06, r], [tail + 0.035, 0.075 * th], [tail + 0.1, 0.085 * th], [-0.16, 0.05 * th], [-0.135, r]];
-  const hen = mixHex(fletch, 0xfaf6ea, 0.6);
-  for (let i = 0; i < 3; i++) {
-    const roll = Math.PI / 2 + (i * Math.PI * 2) / 3;
-    push(out, flat(vane, roll, 0.005), i === 0 ? fletch : hen, i === 0 ? 1 : 1.02);
-    // A thin darker quill where each feather is glued to the shaft.
-    push(out, flat([[tail + 0.05, r], [-0.14, r], [-0.14, r + 0.008], [tail + 0.05, r + 0.008]], roll, 0.008), mixHex(i === 0 ? fletch : hen, 0x000000, 0.3));
-  }
+  // Three vanes, 120 degrees apart, from the nock's binding to the cresting: the cock feather in the shot's colour.
+  const hen = mixHex(fletch, 0xfaf6ea, 0.75);
+  for (let i = 0; i < 3; i++) vane(out, Math.PI / 2 + (i * Math.PI * 2) / 3, r * 0.95, th, tail + 0.062, -0.112, i === 0 ? fletch : hen, i);
 
-  // The nock: a dark cap with a slot for the string.
-  push(out, rod(r * 1.15, r * 1.15, tail - 0.005, tail + 0.03), NOCK);
+  // The nock: a dark horn cap with a slot for the string.
+  push(out, rod(r * 1.15, r * 1.12, tail - 0.005, tail + 0.034, 10), NOCK);
+  push(out, rod(r * 1.2, r * 1.2, tail + 0.024, tail + 0.03, 10), mixHex(NOCK, 0xd8c8a0, 0.5));
   for (const s of [-1, 1]) {
     const ear = new THREE.BoxGeometry(r * 0.8, r * 2.2, 0.03);
     ear.translate(s * r * 0.75, 0, tail - 0.02);
@@ -117,18 +205,31 @@ export function arrowGeometry({ tip = 0xdfe6ee, fletch = 0xf2efe6, thick = 1 } =
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(out.p, 3));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(out.c, 3));
+  geo.computeVertexNormals();
   geo.computeBoundingSphere();
+  return geo;
+}
+
+const shapes = new Map();
+let bright = null;
+
+/** One geometry per style, shared by every arrow of it: a volley builds its shape once. */
+function arrowShape(style) {
+  const key = [style.tip, style.flat, style.socket, style.fletch, style.thick].join();
+  let geo = shapes.get(key);
+  if (!geo) shapes.set(key, (geo = arrowGeometry(style)));
   return geo;
 }
 
 /**
  * A ready arrow: an outer group the game aims and moves, and an inner mesh named `spin` that turns about the shaft
- * in flight, as a fletched arrow does.
+ * in flight, as a fletched arrow does. It is drawn at full brightness unless given a lit material of its own.
  */
-export function buildArrowMesh(style = {}) {
+export function buildArrowMesh(style = {}, material = null) {
   const g = new THREE.Group();
-  const mesh = new THREE.Mesh(arrowGeometry(style), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+  const mesh = new THREE.Mesh(arrowShape(style), material || (bright ||= new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })));
   mesh.name = 'spin';
+  mesh.userData.sharedGeo = true;
   g.add(mesh);
   // Yaw first, then pitch, so the nose can follow the flight path up and down.
   g.rotation.order = 'YXZ';

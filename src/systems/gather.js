@@ -4,8 +4,7 @@ import { FISH, GOODS, LEVEL_SKILLS, ROCKS, TREES, TREE_RARES, burnChance, burnXp
 import { NEED_SHEARS, SHEEP, fleeceId, shearChance, shearSwingTime } from '../data/weaving.js';
 import { shearStand } from '../world/gatherSite.js';
 import { animateCampfire, campfireFlame } from '../world/campfireFx.js';
-import { buildHunterFire, goodsVoxels, poseFishingCatch } from '../world/gatherModels.js';
-import { meshFrom } from '../entities/humanoid.js';
+import { buildHunterFire, goodsMesh, poseFishingCatch } from '../world/gatherModels.js';
 import { toonMaterial } from '../engine/materials.js';
 import { WATER_Y, ZONE } from '../world/terrain.js';
 import { INVENTORY_FULL } from './stacks.js';
@@ -1497,10 +1496,7 @@ export class Gathering {
   /** A prize flying from where it was won into the hunter (`to`: that hunter's position; the local hunter by default). */
   flyGood(id, x0, y0, z0, x1, y1, z1, dur, to = null) {
     const g = this.game;
-    if (!this.models[id]) {
-      const [m, size, ox, oy, oz] = goodsVoxels(id);
-      this.models[id] = meshFrom(m, ox, oy, oz, this.mat, size);
-    }
+    this.models[id] ||= goodsMesh(id, this.mat);
     const mesh = this.models[id].clone();
     const fishish = isFishGood(id);
     mesh.scale.setScalar(fishish ? (id.endsWith('sturgeon') || id.endsWith('tigershark') ? 0.7 : 0.9) : id.endsWith('_logs') ? 0.62 : 0.75);

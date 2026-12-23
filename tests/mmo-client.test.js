@@ -212,6 +212,13 @@ test('a burst of attack poses stays at or under 12 moves per second', async () =
   const moves = client.ws.sent.slice(before).map((raw) => parseFrame(raw)).filter((m) => m.type === 'move');
   assert.ok(moves.length <= 12, `burst sent ${moves.length} moves in 1s (gap ${COMBAT_MOVE_GAP_MS}ms)`);
   assert.ok(moves.length >= 11, `gap must still allow ~12/s, got ${moves.length}`);
+  // A step (Shadowstep, Death Mark) is told at once, however lately a walk pose went out.
+  const n = client.ws.sent.length;
+  client.view.emitMove = () => client.sendMove({ ...pose, x: 80 });
+  assert.equal(client.sendMove(pose), false, 'a walk pose waits its turn');
+  client.sendStep();
+  assert.equal(client.ws.sent.length, n + 1);
+  assert.equal(parseFrame(client.ws.sent.at(-1)).x, 80);
   client.dispose();
 });
 
