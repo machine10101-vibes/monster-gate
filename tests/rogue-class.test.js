@@ -15,6 +15,7 @@ import { checkClientHit, hitCap } from '../server/damageCheck.js';
 import { arenaBackstab } from '../server/pvp.js';
 import { hiddenRogue } from '../server/world.js';
 import { cleanLook } from '../server/protocol.js';
+import { ENCHANTS } from '../src/data/enchanting.js';
 import { armoredDamage, hunterLevel, strengthMultiplier } from '../src/data/combatStats.js';
 import { skillPointsEarned } from '../src/data/talents.js';
 import { Player } from '../src/entities/player.js';
@@ -512,6 +513,9 @@ test('World 1 knows the class, allows a Rogue\'s backstab, and holds every other
 });
 
 test('World 1 takes every honest Rogue skill, whatever the blade, at every level', () => {
+  const best = {};
+  for (const g of GEAR) if (g.type !== 'weapon' && g.bonus?.melee) best[g.slot] = Math.max(best[g.slot] || 0, g.bonus.melee);
+  const bestGear = (1 + Object.values(best).reduce((n, v) => n + v, 0)) * (1 + Math.max(...ENCHANTS.map((e) => e.stats?.melee || 0)));
   const weak = GEAR.find((g) => g.type === 'weapon' && g.wtype === 'dagger' && g.item.dmg <= 8).item.dmg;
   for (const lv of [1, 5, 10, 13, 15, 20, 30, 40, 50, 60, 75, 99]) {
     // The hardest build of its level: the damage path, Might and the mastery first, then all the rest.
@@ -540,8 +544,8 @@ test('World 1 takes every honest Rogue skill, whatever the blade, at every level
         p.deathMark = { mon: foe, t: 8 };
         castSkill(game, id);
         for (const h of foe.hits.filter((x) => x.kind === 'melee')) {
-          // Marked for death, and a tenth more from an enchantment and as much again from a set.
-          const damage = armoredDamage(Math.round(h.dmg * 1.3 * 1.2), 1);
+          // An ally's mark at its strongest, and from level 5 the best piece in every slot and the best enchantment.
+          const damage = armoredDamage(Math.round(h.dmg * 1.7 * (lv < 5 ? 1.03 : bestGear)), 1);
           const r = checkClientHit({ kind: 'melee', damage, weaponDmg: weak, classId: 'rogue', grown, dist: 2 });
           assert.equal(r.ok, true, `${id} at ${lv}: ${damage} (${r.reason})`);
           assert.equal(r.damage, Math.min(1500, damage), `${id} at ${lv}`);

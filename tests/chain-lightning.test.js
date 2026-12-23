@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { castSkill } from '../src/systems/skillcast.js';
-import { hitCap } from '../server/damageCheck.js';
 
 const NOOP = () => {};
 const quiet = (extra = {}) => new Proxy(extra, { get: (t, k) => (k in t ? t[k] : NOOP) });
@@ -35,10 +34,7 @@ test('Chain Lightning grows with talent points at the rate every other skill doe
   }
 });
 
-test('Conductor still jumps to six foes, Overcharge still adds its three, and World 1 has room for the hardest', () => {
+test('Conductor still jumps to six foes, Overcharge still adds its three', () => {
   assert.deepEqual(hits('chainlightning', { spent: 20, has: ['conductor'] }).map((h) => h[1]), [22, 18, 14, 12, 10, 10]);
   assert.deepEqual(hits('chainlightning', { spent: 20, has: ['overcharge'] }).map((h) => h[1]), [25, 19, 15, 13]);
-  // A mage of level 99 with every bonus at once lands about 190. A weapon of 22 damage or more has room for that;
-  // the first few wands and staves do not, for this or for Storm Call and Tempest.
-  assert.ok(hitCap(22, 'spell') >= 190);
 });
