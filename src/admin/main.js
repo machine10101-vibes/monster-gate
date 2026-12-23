@@ -13,7 +13,7 @@ import { clearRotationRecovery } from '../engine/rotationRecovery.js';
 import { changeStaff, issuePassCode, loadLedger, loadPassCodes, loadSubscriptions, markReferralPaid } from './api.js';
 import { readSnapshot, refreshQueue } from './snapshot.js';
 import { present } from '../../supabase/functions/_shared/ledger.js';
-import { DEFAULT_LIMIT, LIMITS, chipsHtml, drawerHtml, leadIndex, stageHtml, toolsNote, windowsHtml } from './view.js';
+import { DEFAULT_LIMIT, LIMITS, chipsHtml, drawerHtml, leadIndex, recordPage, stageHtml, toolsNote, windowsHtml } from './view.js';
 import { bindFolds } from './fold.js';
 import { decorateAllFrames } from '../ui/theme.js';
 import { watchBuild } from './buildWatch.js';
@@ -25,6 +25,9 @@ const WINDOWS = ['all', '1', '7', '30'];
 const initial = {
   tab: 'ledger',
   query: '',
+  dayField: 'updated',
+  recordDay: null,
+  previewMonster: '',
   window: 'all',
   classId: '',
   creature: '',
@@ -35,6 +38,8 @@ const initial = {
   sort: 'updated',
   dir: 'desc',
   limit: DEFAULT_LIMIT,
+  page: 0,
+  access: '',
   selected: '',
   char: 0,
   hold: false,
@@ -112,15 +117,78 @@ function syncStatus() {
   $('refresh').disabled = refreshing;
 }
 
+let listKey = '';
+let shownRecord = '';
+const narrowDrawer = matchMedia('(max-width: 1200px)');
+
+function syncDrawerMode() {
+  const modal = !!shownRecord && narrowDrawer.matches;
+  for (const node of document.querySelectorAll('.sidebar, .main-column > :not(.work), #stage')) node.inert = modal;
+  const drawer = $('drawer');
+  if (modal) {
+    drawer.setAttribute('role', 'dialog');
+    drawer.setAttribute('aria-modal', 'true');
+    drawer.setAttribute('aria-label', 'Hunter details');
+  } else {
+    drawer.removeAttribute('role');
+    drawer.removeAttribute('aria-modal');
+    drawer.removeAttribute('aria-label');
+  }
+}
+narrowDrawer.addEventListener('change', syncDrawerMode);
+
+function drawRecord(view) {
+  const drawer = $('drawer');
+  const id = view?.selected?.id || '';
+  if (!id && !shownRecord) return;
+  const same = id === shownRecord;
+  const top = same ? drawer.querySelector('.drawer')?.scrollTop : 0;
+  const expanded = same ? drawer.querySelector('details')?.open : undefined;
+  const focused = drawer.contains(document.activeElement) ? document.activeElement : null;
+  const oldId = shownRecord;
+  drawer.innerHTML = id ? drawerHtml(view, state) : '';
+  shownRecord = id;
+  syncDrawerMode();
+  if (!id) {
+    if (focused || narrowDrawer.matches) {
+      const link = [...$('stage').querySelectorAll('button[data-player]')].find(el => el.dataset.player === oldId);
+      (link || $('stage').querySelector('.list-bar'))?.focus({ preventScroll: true });
+    }
+    return;
+  }
+  if (expanded != null && drawer.querySelector('details')) drawer.querySelector('details').open = expanded;
+  drawer.querySelector('.drawer').scrollTop = top;
+  if (!same || focused) {
+    const target = focused?.matches('summary') ? 'summary' : focused?.matches('[data-char]') ? '.char-tab.on'
+      : focused?.matches('[data-inspect]') ? '[data-inspect]' : focused?.matches('[data-copy]') ? '[data-copy]' : '[data-clear]';
+    drawer.querySelector(target)?.focus({ preventScroll: true });
+  }
+}
+
+function syncPage(view) {
+  if (state.tab !== 'accounts') state.access = '';
+  const key = JSON.stringify([state.tab, state.query, state.beastQuery, state.limit, state.sort, state.dir,
+    state.window, state.recordDay, state.classId, state.pathId, state.creature, state.band, state.realm, state.bucket, state.access]);
+  if (listKey !== key) {
+    state.page = 0;
+    if (view?.selected) state.char = leadIndex(view.selected);
+    listKey = key;
+  }
+  if (!view || !['accounts', 'hunters', 'bestiary'].includes(state.tab)) return;
+  if (view.selected && state.tab !== 'bestiary') state.page = Math.floor(view.players.indexOf(view.selected) / state.limit);
+  else state.page = recordPage(view, state).page;
+}
+
 function paint() {
   if (!state.canPromote && restricted.includes(state.tab)) state.tab = 'ledger';
   if (!recordTabs.includes(state.tab)) state.selected = '';
   const view = state.ledger && recordTabs.includes(state.tab) ? model() : null;
   if (!view?.selected) state.selected = '';
+  syncPage(view);
   const stage = $('stage');
-  const drawer = $('drawer');
   if (stage && stage.dataset.page !== state.tab) {
     stage.dataset.page = state.tab;
+    if (state.tab !== 'content') state.previewMonster = '';
     stage.scrollTop = 0;
     for (const tab of ['traffic', 'spawns', 'portals', 'instances', 'skills', 'content']) delete stage.dataset[tab];
     stage.replaceChildren();
@@ -180,6 +248,7 @@ function paint() {
       import('./content.js').then((m) => {
         if (stage.dataset.content === stamp) return m.mountContent(stage, session, stamp, {
           canBalance: () => state.canPromote, balance: () => state.balance,
+          previewMonster: state.previewMonster, stale: () => !!state.refreshError || state.ledger?.skillsCurrent === false,
         });
       }).catch(() => {
         if (stage.dataset.content === stamp) stage.textContent = 'Catalog unavailable. Select Refresh to retry.';
@@ -208,6 +277,10 @@ function paint() {
     const html = state.ledger ? stageHtml(view, state) : state.refreshError ? '<p class="empty">No account data available. Select Refresh to retry.</p>' : '<p class="empty">Opening the guild record…</p>';
     if (html !== lastStage.html || stage.firstElementChild !== lastStage.node || !stage.firstElementChild) {
       const top = stage.scrollTop;
+      const table = stage.querySelector('.table-wrap');
+      const scroll = lastStage.key === listKey && lastStage.page === state.page ? table?.scrollTop : 0;
+      const activePick = stage.contains(document.activeElement) && document.activeElement.matches('select.pick')
+        ? [...stage.querySelectorAll('select.pick')].indexOf(document.activeElement) : -1;
       const drafts = new Map([...stage.querySelectorAll('[data-reward-key]')].map(input =>
         [input.dataset.rewardKey, { value: input.value, focused: input === document.activeElement }]));
       stage.innerHTML = html;
@@ -216,18 +289,22 @@ function paint() {
         if (draft) input.value = draft.value;
         if (draft?.focused) input.focus({ preventScroll: true });
       }
+      if (scroll && stage.querySelector('.table-wrap')) stage.querySelector('.table-wrap').scrollTop = scroll;
+      if (activePick >= 0) stage.querySelectorAll('select.pick')[activePick]?.focus({ preventScroll: true });
       stage.scrollTop = top;
-      lastStage = { html, node: stage.firstElementChild };
+      lastStage = { html, node: stage.firstElementChild, key: listKey, page: state.page };
     }
   }
-  if (drawer) drawer.innerHTML = view ? drawerHtml(view, state) : '';
+  drawRecord(view);
   board?.classList.toggle('open', !!view?.selected);
-  const windows = windowsHtml(state);
+  const windows = state.tab === 'ledger' ? '' : windowsHtml(state);
   if ($('windows').dataset.drawn !== windows) {
     $('windows').innerHTML = windows;
     $('windows').dataset.drawn = windows;
   }
   $('chips').innerHTML = chipsHtml(state);
+  $('windows').hidden = state.tab === 'ledger';
+  $('windows').parentElement.classList.toggle('no-filters', state.tab === 'ledger' && !$('chips').childElementCount);
   $('note').textContent = view ? toolsNote(view, state) : '';
   $('who').textContent = session?.email
     ? (state.role === 'moderator' ? `${session.email} · moderator` : session.email)
@@ -276,6 +353,9 @@ function clearDashboard() {
   document.querySelectorAll('.ed-overlay').forEach(el => el.remove());
   for (const key of Object.keys(state)) delete state[key];
   Object.assign(state, initial);
+  listKey = shownRecord = '';
+  syncDrawerMode();
+  $('board').classList.remove('open');
   for (const id of ['stage', 'drawer', 'who', 'sync', 'banner', 'chips', 'note']) $(id).replaceChildren();
   for (const key of Object.keys($('stage').dataset)) delete $('stage').dataset[key];
   $('q').value = '';
@@ -337,11 +417,13 @@ function selectPlayer(id) {
     return;
   }
   state.selected = id;
-  const player = state.ledger?.players?.find((row) => row.id === id);
+  const player = model().selected;
   state.char = leadIndex(player);
 }
 
 function clearFilter(key) {
+  if (key === 'all') state.access = '';
+  if (key === 'day' || key === 'all') state.recordDay = null;
   if (key === 'all') {
     state.beastQuery = '';
     state.query = '';
@@ -370,12 +452,47 @@ function clearFilter(key) {
 }
 
 function onClick(event) {
+  if (event.target === $('drawer') && narrowDrawer.matches) {
+    state.selected = '';
+    paint();
+    return;
+  }
   const button = event.target.closest('button, tr');
   if (!button) return;
-  if (button.dataset.tab) state.tab = button.dataset.tab;
+  if (button.dataset.pageGo != null) {
+    state.selected = '';
+    state.page = Number(button.dataset.pageGo);
+    paint();
+    const bar = $('stage').querySelector('.list-bar');
+    const table = $('stage').querySelector('.table-wrap');
+    if (table) table.scrollTop = 0;
+    bar?.focus({ preventScroll: true });
+    bar?.scrollIntoView({ block: 'nearest' });
+    return;
+  }
+  if (button.dataset.tab) {
+    state.selected = '';
+    state.tab = button.dataset.tab;
+  }
   else if (button.closest('[data-own-folds], .content-root, [data-editor-version]') && !button.dataset.balance) return;
   if (['balance', 'skills', 'spawns', 'portals', 'instances', 'traffic'].includes(state.tab) && !state.canPromote) state.tab = 'ledger';
-  if (button.dataset.window) state.window = button.dataset.window;
+  if (button.dataset.dayField) {
+    state.dayField = button.dataset.dayField;
+    state.recordDay = null;
+  }
+  if (button.dataset.recordDay) {
+    state.recordDay = Number(button.dataset.recordDay);
+    state.tab = 'hunters';
+    state.selected = '';
+  }
+  if (button.dataset.previewMonster) {
+    state.previewMonster = button.dataset.previewMonster;
+    state.tab = 'content';
+  }
+  if (button.dataset.window) {
+    state.recordDay = null;
+    state.window = button.dataset.window;
+  }
   if (button.dataset.class) {
     state.classId = state.classId === button.dataset.class ? '' : button.dataset.class;
     state.tab = 'hunters';
@@ -405,6 +522,7 @@ function onClick(event) {
     state.tab = 'hunters';
   }
   if (button.dataset.sort) {
+    state.selected = '';
     if (state.sort === button.dataset.sort) state.dir = state.dir === 'asc' ? 'desc' : 'asc';
     else {
       state.sort = button.dataset.sort;
@@ -534,10 +652,11 @@ async function setStaff(op, id) {
 }
 
 function move(step) {
-  const rows = model().players.filter(p => state.tab !== 'accounts' || p.kind === 'account');
+  const rows = model().players;
   if (!rows.length) return;
   const index = rows.findIndex((player) => player.id === state.selected);
-  const next = rows[Math.max(0, Math.min(rows.length - 1, (index < 0 ? 0 : index + step)))];
+  const start = ['hunters', 'accounts'].includes(state.tab) ? state.page * state.limit : 0;
+  const next = rows[Math.max(0, Math.min(rows.length - 1, (index < 0 ? start : index + step)))];
   if (!next) return;
   state.selected = next.id;
   state.char = leadIndex(next);
@@ -561,8 +680,8 @@ function onKey(event) {
     paint();
     return;
   }
-  if (typing) return;
-  if (event.key === '/') {
+  if (typing || event.altKey || event.metaKey || event.ctrlKey || event.defaultPrevented) return;
+  if (event.key === '/' && !(shownRecord && narrowDrawer.matches)) {
     event.preventDefault();
     if (balance) document.getElementById('bal-q')?.focus();
     else if (state.tab === 'content' && document.getElementById('ct-q')) document.getElementById('ct-q').focus();
@@ -570,12 +689,14 @@ function onKey(event) {
     return;
   }
   if (event.key >= '1' && event.key <= '9') {
+    state.selected = '';
     state.tab = TABS[Number(event.key) - 1];
     paint();
     return;
   }
   if (recordTabs.includes(state.tab) && (event.key === 'f' || event.key === 'F')) {
     const index = WINDOWS.indexOf(state.window);
+    state.recordDay = null;
     state.window = WINDOWS[(index + 1) % WINDOWS.length];
     paint();
     return;
@@ -584,6 +705,7 @@ function onKey(event) {
     refreshVisible();
     return;
   }
+  if (!balance && !recordTabs.includes(state.tab)) return;
   if (event.key === 'j' || event.key === 'J' || event.key === 'ArrowDown') {
     event.preventDefault();
     if (balance) balance.dispatchEvent(new CustomEvent('bal-key', { detail: event.key }));
@@ -661,6 +783,7 @@ $('login').addEventListener('submit', async (event) => {
 
 $('page-pick').addEventListener('change', event => {
   if (!TABS.includes(event.target.value)) return;
+  state.selected = '';
   state.tab = event.target.value;
   paint();
 });
@@ -678,18 +801,24 @@ $('app').addEventListener('click', onClick);
 $('app').addEventListener('change', (event) => {
   const el = event.target;
   if (!el?.matches?.('select.pick')) return;
-  if (el.dataset.windowPick !== undefined && WINDOWS.includes(el.value)) state.window = el.value;
+  if (el.dataset.windowPick !== undefined && WINDOWS.includes(el.value)) {
+    state.recordDay = null;
+    state.window = el.value;
+  }
+  else if (el.dataset.accessPick !== undefined) state.access = el.value;
   else if (el.dataset.limitPick !== undefined && LIMITS.includes(Number(el.value))) state.limit = Number(el.value);
   else if (el.dataset.sortPick !== undefined) {
     state.sort = el.value;
     state.dir = el.value === 'name' || el.value === 'class' ? 'asc' : 'desc';
   } else return;
+  state.selected = '';
   paint();
 });
 // A closed section is not drawn; opening one draws the page again with it open.
 bindFolds($('stage'), () => paint());
 document.addEventListener('keydown', onKey);
 $('q').addEventListener('input', () => {
+  state.selected = '';
   if (state.tab === 'bestiary') state.beastQuery = $('q').value;
   else {
     if (!recordTabs.includes(state.tab)) state.tab = 'accounts';

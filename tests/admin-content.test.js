@@ -111,6 +111,7 @@ test('content: the dashboard has a Content tab that draws itself', () => {
   assert.match(main, /content: 'Content'/);
   const ui = read('src/admin/content.js');
   // Only tiles on screen are rendered, and the 3D view stops when the tab closes.
-  assert.match(ui, /IntersectionObserver/);
+  assert.match(ui, /watchPreviews\(root/);
+  assert.match(read('src/admin/previews.js'), /new IntersectionObserver/);
   assert.match(ui, /stopViewer\?\.\(\)/);
 });
