@@ -7001,3 +7001,11 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - No database change.
 - Not checked: monstergate.online by playing it and the live `/healthz` (this session cannot reach either host), the admin page signed in, phones, real graphics cards.
 - Noticed: `npm audit` reports a critical advisory for vite 8.3.0 to 8.3.6 (GHSA-p4f5-76q4-ffq7). It is about a development server open to the network; production does not run one. Not changed here.
+
+## 2026-12-23 — Vite 8.3.6 to 8.3.8: security fix
+
+- Request: "update Vite to fix the security warning" (GHSA-p4f5-76q4-ffq7: a development server open to the network can be made to run code; Vite 8.3.0 to 8.3.6, fixed in 8.3.7).
+- `package.json` and `package-lock.json` only. The newest 8.3 patch was taken, not 8.4. Vite stays under `dependencies`, so what World 1 and the workflows install does not move.
+- Verified: `npm ci` then `npm audit` finds 0 vulnerabilities; the production build is byte for byte the same as with 8.3.6; `npm test` 2623/2623; server smoke ok; the dev server on 8.3.8 opens the landing page, the admin page and the debug game in a browser with no page errors.
+- Release: nothing to deploy for players. World 1 does not run Vite, and the site's files do not change.
+- Not merged.
