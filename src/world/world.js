@@ -674,7 +674,8 @@ export class World {
     this.sunlessCourt = buildSunlessCourt(this);
     this.tideDen = buildTideDen(this);
     // Casindora's underground instances: the Durnhal Deeps, the Falenstine Sewers, the Copperhold Deep Mine and
-    // the Blackrock Delve, and the two dens of giants under the cyclops camps: the Titan's Fold and the Emberdeep.
+    // the Blackrock Delve, the two dens of giants under the cyclops camps (the Titan's Fold and the Emberdeep), the
+    // Hellmaw under the Broken Seal and the Tomb of Riddles under the Buried Sphinx.
     const cas = buildCasindoraDens(this);
     this.durnhalDeeps = cas.deeps;
     this.falenstineSewers = cas.sewers;
@@ -682,7 +683,9 @@ export class World {
     this.blackrockDelve = cas.blackrock;
     this.titanFold = cas.titanfold;
     this.emberdeep = cas.emberdeep;
-    this.casDens = [cas.deeps, cas.sewers, cas.mine, cas.blackrock, cas.titanfold, cas.emberdeep];
+    this.hellmaw = cas.hellmaw;
+    this.riddleTomb = cas.riddletomb;
+    this.casDens = [cas.deeps, cas.sewers, cas.mine, cas.blackrock, cas.titanfold, cas.emberdeep, cas.hellmaw, cas.riddletomb];
     // The mine's ore are World 1 nodes: registered now so node states reach them before anyone goes down.
     cas.mine.registerNodes();
     this.fishingCharter = buildFishingCharterDen(this);
@@ -703,6 +706,8 @@ export class World {
     this.placeDelveGate();
     this.placeCampGate(this.titanFold, CAS_DENS.titanfold, 'titanfold-gate', 0xffc83a);
     this.placeCampGate(this.emberdeep, CAS_DENS.emberdeep, 'emberdeep-gate', 0xff6a12);
+    this.placeCampGate(this.hellmaw, CAS_DENS.hellmaw, 'hellmaw-gate', 0xff2a3c);
+    this.placeCampGate(this.riddleTomb, CAS_DENS.riddletomb, 'riddletomb-gate', 0xffc84a);
     // Every den's decor and moving air, in its own theme (built the first time the den is shown).
     this.instanceLife = attachInstanceLife(this);
     this.groundCover = new GroundCover(this);
@@ -2284,8 +2289,9 @@ export class World {
   }
 
   /**
-   * A rune gate on the west side of a cyclops camp's level ground, facing into the camp: the way down into the
-   * Titan's Fold (Oneye Mesa, src/world/titanFold.js) or the Emberdeep (Cindereye Camp, src/world/emberdeep.js).
+   * A rune gate at the side of a level piece of ground, facing into it: the way down into the Titan's Fold (Oneye
+   * Mesa, src/world/titanFold.js), the Emberdeep (Cindereye Camp, src/world/emberdeep.js), the Hellmaw (the Broken
+   * Seal, src/world/hellmaw.js) or the Tomb of Riddles (the Buried Sphinx, src/world/riddleTomb.js).
    */
   placeCampGate(den, def, name, color) {
     if (!den || !this.lands?.some((l) => l.kind === 'falenstine')) return;

@@ -36,6 +36,8 @@ const LIP = 2.6;
  *   seat                { x, z, hw, hd }, local cells: the shared decor keeps off it
  *   words               { opens, again(name), held(name, left) }
  *   color, dust, light  the ward's light, the dust as it opens, the lamp by each ward
+ *   fire                { ramp, color, spark }: what colour its fires burn, if not the common orange
+ *   rise                (cell, base) -> how high the rock stands there, for a den whose halls are cut and not caves
  */
 export function buildWardedDen(world, buildCasDen, cfg) {
   const V = cfg.def;
@@ -54,6 +56,7 @@ export function buildWardedDen(world, buildCasDen, cfg) {
 
   /** Round the last hall and the water behind it the rock climbs to the roof; elsewhere it keeps low on the camera's side. */
   const rise = ({ x, z, base, cavern }) => {
+    if (cfg.rise) return cfg.rise({ x, z, cavern }, base + LIP, SHELF);
     const out = Math.min(Math.hypot(x + 0.5 - boss.x, z + 0.5 - boss.z) - boss.r, Math.hypot(x + 0.5 - behind.x, z + 0.5 - behind.z) - behind.r);
     let up;
     if (out < 14 && z < boss.z + 8) {
@@ -118,10 +121,10 @@ export function buildWardedDen(world, buildCasDen, cfg) {
       /** Light laid into the stone alone: what all the fires of a room come to in the middle of it. */
       shed: (lx, lz, color, r, k) => lamps.push({ x: lx, z: lz, r, k, color }),
       /** A standing flame `w` wide and `tall` high on (lx, y, lz), its sparks and the light round it. */
-      fire(lx, y, lz, w, tall, { r = 7 + tall * 2.4, k = 1.3, sparks = Math.round(4 + w * tall * 2.4), color = 0xff8a34 } = {}) {
+      fire(lx, y, lz, w, tall, { r = 7 + tall * 2.4, k = 1.3, sparks = Math.round(4 + w * tall * 2.4), color = cfg.fire?.color ?? 0xff8a34 } = {}) {
         fires.push({ x: OX + lx, y, z: OZ + lz, w, h: tall });
         halos.push({ x: OX + lx, y: y + tall * 0.4, z: OZ + lz, r: 1.2 + tall * 1.25, color, k: 0.3, flicker: 0.35 });
-        motes.push({ x: OX + lx, y: y + tall * 0.4, z: OZ + lz, r: w * 0.4, rise: 1.6 + tall * 1.7, n: sparks, color: 0xffa040, size: 0.08, speed: 0.34, sway: 0.35 });
+        motes.push({ x: OX + lx, y: y + tall * 0.4, z: OZ + lz, r: w * 0.4, rise: 1.6 + tall * 1.7, n: sparks, color: cfg.fire?.spark ?? 0xffa040, size: 0.08, speed: 0.34, sway: 0.35 });
         if (r) h.lamp(lx, y - floorAt(lx, lz) + tall * 0.6, lz, color, r, k);
       },
       halo: (lx, y, lz, r, color, k = 0.3, flicker = 0) => halos.push({ x: OX + lx, y, z: OZ + lz, r, color, k, flicker }),
@@ -185,7 +188,7 @@ export function buildWardedDen(world, buildCasDen, cfg) {
     };
     const geo = skinGeometry({ open: P.open, reach: reachOf(P.open, W, D), H, W, D, ox: OX, oz: OZ, heat, way: (x, z) => Math.min(9, way(x, z)), deep: 6, baseOf: (i) => near[i] });
     group.add(skinMesh(geo, cfg.skin.body, { uTime: time, ...cfg.skin.uniforms }, `${V.kind}-skin`, 84));
-    if (fires.length) group.add(fireField(fires, time, `${V.kind}-fires`));
+    if (fires.length) group.add(fireField(fires, time, `${V.kind}-fires`, cfg.fire?.ramp));
     if (halos.length) group.add(haloField(halos, time, `${V.kind}-halos`));
     if (motes.length) group.add(moteField(motes, time, `${V.kind}-sparks`));
   }
