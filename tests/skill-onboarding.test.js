@@ -114,3 +114,11 @@ test('only Warriors (and classless hunters) have the Fury bar and the empty-slot
   assert.match(src('src/ui/hunterHud.css'), /\.hunter-meter\[hidden\] \{ display: none; \}/);
   assert.doesNotMatch(src('src/ui/spellbook.js'), /an empty 3 is Fury\./);
 });
+
+test('the title screen controls do not offer V Fury, which only Warriors have', () => {
+  const html = src('play/index.html');
+  const how = html.slice(html.indexOf('<div class="how">'), html.indexOf('</div>', html.indexOf('<div class="how">')));
+  assert.match(how, /<kbd>Z<\/kbd> Spirit Bolt/);
+  assert.doesNotMatch(how, /<kbd>V<\/kbd>|Fury/);
+});
+

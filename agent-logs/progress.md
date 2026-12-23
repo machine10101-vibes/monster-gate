@@ -7041,3 +7041,11 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Verified: `npm ci` then `npm audit` finds 0 vulnerabilities; the production build is byte for byte the same as with 8.3.6; `npm test` 2623/2623; server smoke ok; the dev server on 8.3.8 opens the landing page, the admin page and the debug game in a browser with no page errors.
 - Release: nothing to deploy for players. World 1 does not run Vite, and the site's files do not change.
 - Merged into main at the owner's request ("Yes, merge the Vite update into main").
+- Not merged or published.
+
+## 2026-12-23 — Title screen controls: no "V Fury"
+- Request: "Remove the V Fury hint from the title screen controls".
+- Removed `<kbd>V</kbd> Fury` from the controls row in `play/index.html` (only Warriors have Fury since #809). The row is flex-wrapped, so no CSS change. Keybinds and in-game slot names unchanged.
+- Test: `tests/skill-onboarding.test.js` (9/9).
+- Verification: `npm run build` ok; `npm test` 2624/2624. Browser (dev server, title screen at 1440×900): the row reads "WASD Move · Click Attack · Shift Shield · Space / R-Click Evade · Z Spirit Bolt · 1-8 Items · F Talk"; no page errors.
+- Deploy needs: Pages only.
