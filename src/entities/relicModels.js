@@ -24,6 +24,8 @@ const colors = {
   blackrock: [0x434051, 0x9a9bb7, 0xff5622, 0xc05226],
   titanfold: [0x975338, 0xe3a361, 0xffbc24, 0xffebbb],
   emberdeep: [0x402b34, 0xa7462c, 0xff5011, 0xffb423],
+  hellmaw: [0x8a1c26, 0xd8403a, 0xff4038, 0x3a2a30],
+  riddletomb: [0xe2ab36, 0x2d5cc8, 0x5cf0dc, 0xffe9a6],
 };
 const metals = { warrior: 0xd99148, ranger: 0xb9c38f, mage: 0xbfc9fe, paladin: 0xffcb63, rogue: 0x9691a2 };
 const dark = 0x171327, bone = 0xffebbe, gold = 0xf1af48;
@@ -150,6 +152,20 @@ export function buildRelicModel(id, worn = false) {
         L(gold,[0,7,9,1],[12,7,8,1],[20,is('piratecove')?17:9,4,.7]);
         if(is('grimthresh')) L(horn,[9,3,0,2],[19,-5,0,.6]);
       }
+      if(is('hellmaw')) {
+        // Black horns swept up from the temples, a brow of iron, tusks.
+        L(horn,[9,8,1,4.6],[19,10,1,4],[25,20,1,2.6],[20,32,3,.6]);
+        for(const i of [0,1,2]) L(eye,[14+i*4,8+i*3.4,4,.7],[14+i*4,12+i*3.4,4,.5]);
+        L(horn,[12,-3,2,3],[20,-7,2,1.6],[23,-2,3,.5]);
+        L(dark,[0,4,9,2.2],[7,8,9,2.4],[13,12,6,1.4]);
+        L(bone,[8,-12,8,1.8],[12,-8,10,1.4],[12,1,11,.5]);
+      }
+      if(is('riddletomb')) {
+        // The striped headcloth, down either side of the face.
+        for(let i=0;i<9;i++) L(i%2?ridge:body,[4,16-i*3.8,1,3],[15+Math.min(i,4)*1.1-Math.max(0,i-4)*.9,11-i*3.8,1,3]);
+        for(let i=0;i<4;i++) L(i%2?gold:ridge,[12-i,-17-i*2.6,4,2.6],[15-i,-17-i*2.6,4,2.2]);
+        L(ridge,[2.4,3.6,9.6,.9],[6,5,9.4,1.1],[11,3.4,7.4,.8]);
+      }
       if(is('sewers')) L(ridge,[0,14,5,2],[11,6,6,2],[17,-15,5,.5]);
       if(!mask && !is('titanfold')) {
         O(5,0,8,4,3,2,dark);
@@ -165,6 +181,16 @@ export function buildRelicModel(id, worn = false) {
       else for(const h of sides) oval(3*h,-9,14,1.3,1.7,1,dark);
     } else if(is('titanfold')) {
       oval(0,3,8,10,7,3,bone);oval(0,3,11,5,5,2,eye,true);oval(0,3,13,2,4,1,dark);
+    } else if(is('hellmaw')) {
+      // A furnace of a mouth, teeth above and below it.
+      oval(0,-8,8,8,5,3,eye,true);
+      for(let i=-2;i<=2;i++) { line(bone,[i*3.2,-3.6,11,1.3],[i*3.2,-7,12,.4]); if(i<2) line(bone,[i*3.2+1.6,-12.6,11,1.3],[i*3.2+1.6,-9,12,.4]); }
+      jewel(0,12,8,2.4,4);
+    } else if(is('riddletomb')) {
+      line(gold,[0,3,10,1.2],[0,-3,12,1.6]);
+      line(dark,[-3,-7,10,.8],[3,-7,10,.8]);
+      line(ridge,[0,-12,9,2],[0,-17,10,1.8],[0,-22,11,1.2]);line(horn,[0,-15,11,.8],[0,-19,12,.8]);
+      line(gold,[0,14,7,2],[0,17,11,2.2],[0,22,9,2.8],[0,26,12,1.4]);oval(0,21,12,1.6,2.6,1,eye,true);
     } else if(is('bellwarden')) {
       for(let i=-8;i<10;i++) oval(0,i,6,10-i*.4,1,5,i%6===0?ridge:body);
       oval(0,-9,6,16,2,7,ridge);oval(0,-13,6,3,3,3,eye,true);

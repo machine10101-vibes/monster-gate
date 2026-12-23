@@ -157,9 +157,10 @@ function caveMapLabels(cave) {
       ...(cave.rooms || []).filter((r) => r.r > 8).map((r) => ({ name: r.name, x: r.x, z: r.z })),
     ];
   }
-  if (cave.kind === 'titanfold' || cave.kind === 'emberdeep') {
+  const keeper = { titanfold: 'Urgoth, the Cyclops King', emberdeep: 'Kharzul, the Magma Lord', hellmaw: 'Malzagoth, the Pit Tyrant', riddletomb: 'Ankharet, the Great Sphinx' }[cave.kind];
+  if (keeper) {
     return [
-      { name: cave.kind === 'titanfold' ? 'Urgoth, the Cyclops King' : 'Kharzul, the Magma Lord', x: cave.nest.x, z: cave.nest.z - 3 },
+      { name: keeper, x: cave.nest.x, z: cave.nest.z - 3 },
       ...(cave.rooms || []).filter((r) => r.r > 12).map((r) => ({ name: r.name, x: r.x, z: r.z })),
     ];
   }

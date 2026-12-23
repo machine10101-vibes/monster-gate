@@ -12,7 +12,7 @@ import { greedyMesh } from './greedyMesh.js';
 import { fineMesh, gearMaterial } from './gearMesh.js';
 import { CELL, sculptHead } from './hunterHead.js';
 import { ARM_FORM, ARM_FORM_ARMORED, LEG_FORM, TORSO_DEPTH, fistIsBare, roundPart, sculptFist, sculptOpenHand } from './hunterForm.js';
-import { buildWeaponVoxels, buildShieldModel, buildBookModel, buildNecklaceModel, buildCapeModel, buildQuiverModel, buildTrophies, DUAL_KINDS, HIP_WEAPONS, addBowString, placeSheath } from './weaponModels.js';
+import { buildWeaponVoxels, buildShieldModel, buildBookModel, buildNecklaceModel, buildCapeModel, buildQuiverModel, buildTrophies, isRegalia, DUAL_KINDS, HIP_WEAPONS, addBowString, placeSheath } from './weaponModels.js';
 import { bottleHeight, paintPotion, potionGlass, potionStyle } from '../world/potionModels.js';
 
 const legFlags = (armor, id) => ({ legs: armor?.legs === id, boots: armor?.boots === id });
@@ -841,6 +841,12 @@ export function buildHumanoid(o = {}) {
       shieldG.position.set(0, -0.096, 0);
       shieldG.children[0].position.y += 0.16;
     }
+    if (isRegalia(c.armor?.arms) || isRegalia(c.armor?.shield)) {
+      // The same for a sculpted gauntlet, whose plates and claws stand further off the arm.
+      const y = shieldG.children[0].position.y;
+      shieldG.position.set(0, -0.096, 0);
+      shieldG.children[0].position.y = Math.max(y, isRegalia(c.armor?.arms) ? 0.2 : 0.12);
+    }
   }
   const bookG = new THREE.Group();
   bookG.position.set(0, handY, 0);
@@ -868,9 +874,12 @@ export function buildHumanoid(o = {}) {
   upper.add(backTrophy);
   const trophyJoints = {
     head: [[headG, 'head']],
+    chest: [[upper, 'torso']],
     back: [[backTrophy, 'torso']],
     shoulder: [[armR, 'armR'], [armL, 'armL']],
     forearm: [[elbowR, 'armR'], [elbowL, 'armL']],
+    hand: [[wristR, 'armR'], [wristL, 'armL']],
+    thigh: [[legR, 'legR'], [legL, 'legL']],
     knee: [[kneeR, 'legR'], [kneeL, 'legL']],
     foot: [[ankleR, 'legR'], [ankleL, 'legL']],
   };
@@ -880,7 +889,7 @@ export function buildHumanoid(o = {}) {
       trophyJoints[t.at].forEach(([joint, part], i) => {
         if (!need(part)) return;
         // Already sculpted three times finer than the body, so they are meshed as they are.
-        const g = meshFrom(t.r.M, t.r.ox, t.r.oy, t.r.oz, mat, t.r.size);
+        const g = t.r.fine ? fineTrophy(t.r) : meshFrom(t.r.M, t.r.ox, t.r.oy, t.r.oz, mat, t.r.size);
         g.traverse((o) => (o.castShadow = true));
         // Sculpted for the realistic body; the older, larger head needs them a size up.
         if (t.at === 'head' && !real) g.scale.setScalar(1 / REAL.headScale);
@@ -1009,6 +1018,20 @@ function buildShield(mat) {
 /* ------------------------------------------------------------------ */
 /* Held items                                                          */
 /* ------------------------------------------------------------------ */
+
+/** A piece of fine armour (regalia.js), meshed once and copied for each hunter who wears it. */
+const fineCache = new WeakMap();
+function fineTrophy(r) {
+  if (!fineCache.has(r)) {
+    const g = meshGear(r, gearMaterial());
+    // Sculpted with its height along z and its front at -y.
+    if (r.stand) g.rotation.x = -Math.PI / 2;
+    // Hellfire and sunlight keep their own colour.
+    g.traverse((o) => { if (o.isMesh && o.material?.isMeshBasicMaterial) o.material.toneMapped = false; });
+    fineCache.set(r, g);
+  }
+  return cloneHeld(fineCache.get(r));
+}
 
 const heldCache = {};
 

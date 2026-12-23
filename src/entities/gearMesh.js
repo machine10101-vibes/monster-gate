@@ -36,7 +36,7 @@ const far = (a, b) => Math.abs(((a >> 16) & 255) - ((b >> 16) & 255)) + Math.abs
 const PAD = 2;
 
 /** Paints the finest layer of a padded model in place: seams, brushed metal, grain. */
-function finishGear(R, seed = 0) {
+function finishGear(R, seed = 0, strokes = true) {
   const { sx, sy, sz, data } = R;
   const src = data.slice();
   const around = [1, -1, sx, -sx, sx * sy, -sx * sy];
@@ -57,7 +57,8 @@ function finishGear(R, seed = 0) {
         const a = (axis === 0 ? x : axis === 1 ? y : z) - PAD, u = (axis === 0 ? y : x) - PAD, w = (axis === 2 ? y : z) - PAD;
         let f = seam ? 0.8 : 1;
         // Long strokes, so that neighbours share a tone and mesh into one face.
-        if (kind === 2) f *= 1 + (hash3(u >> 1, w >> 1, a >> 4, seed + 71) - 0.5) * 0.06;
+        if (!strokes) /* the sculpt has its own */;
+        else if (kind === 2) f *= 1 + (hash3(u >> 1, w >> 1, a >> 4, seed + 71) - 0.5) * 0.06;
         else if (kind === 1) f *= (1 + (hash3(u, w, a >> 4, seed + 75) - 0.5) * 0.14) * (hash3(u, w, 0, seed + 77) > 0.86 ? 0.9 : 1);
         if (f !== 1) data[i] = (v & ~0xffffff) | shade(v & 0xffffff, f);
       }
@@ -68,6 +69,8 @@ const AXES = [[0, 1, 2, 1], [0, 2, 1, -1], [1, 2, 0, 1], [1, 0, 2, -1], [2, 0, 1
 const CORNERS = [[0, 0], [1, 0], [1, 1], [0, 1]];
 const SHINE = [0.16, 0.04, 1];
 const Q = 31;
+/** Keys of faces whose shading changes across them lie above this. */
+const SLOPED = 3 * 16777216;
 
 /** Room for `faces` separate faces; filled from the front. */
 const buffers = (faces) => ({ quads: 0, p: new Float32Array(faces * 12), n: new Float32Array(faces * 12), c: new Float32Array(faces * 12), s: new Float32Array(faces * 4), i: new Uint32Array(faces * 6) });
@@ -87,9 +90,9 @@ function toGeometry(d, shiny) {
 
 /**
  * Meshes a padded model: { solid, glow }, either may be null. Origin (ox, oy, oz) in voxels becomes (0, 0, 0).
- * Neighbouring faces of one tone on one flat surface are drawn as one.
+ * Neighbouring faces of one tone on one flat surface are drawn as one, and so is a run of them along a fold or a barrel.
  */
-function gearGeometry(model, size, ox, oy, oz) {
+function gearGeometry(model, size, ox, oy, oz, facets = Q) {
   const { sx, sy, sz, data } = model;
   const dims = [sx, sy, sz];
   const org = [ox, oy, oz];
@@ -131,7 +134,7 @@ function gearGeometry(model, size, ox, oy, oz) {
     }
     const l = Math.hypot(nx, ny, nz) || 1;
     const hollow = Math.max(0, Math.min(7, Math.round(3 + (n / FULL - 0.5) * 11)));
-    const pack = (v) => Math.round((v / l) * Q) + Q;
+    const pack = (v) => Math.round((Math.round((v / l) * facets) / facets) * Q) + Q;
     return (corners[id] = 1 + pack(nx) + 64 * pack(ny) + 4096 * pack(nz) + 262144 * hollow);
   };
   const col = new THREE.Color();
@@ -158,8 +161,8 @@ function gearGeometry(model, size, ox, oy, oz) {
             quad[q] = corner(c); quad[q + 1] = corner(c + du); quad[q + 2] = corner(c + du + dv); quad[q + 3] = corner(c + dv);
             flat = quad[q] === quad[q + 1] && quad[q] === quad[q + 2] && quad[q] === quad[q + 3];
           }
-          // Faces with a slope across them stand alone: a key of their own.
-          keys[f] = 1 + (val & 0xffffff) + (glow ? 1 : flat ? 2 : 3) * 16777216 + (flat || glow ? 0 : (f + 1) * 67108864);
+          // A face with a slope across it joins its neighbours only along the slope's own contour (see `run`).
+          keys[f] = 1 + (val & 0xffffff) + (glow ? 1 : flat ? 2 : 3) * 16777216;
         }
       for (let v = v0; v <= v1; v++)
         for (let u = u0; u <= u1; u++) {
@@ -171,10 +174,18 @@ function gearGeometry(model, size, ox, oy, oz) {
           const q0 = quad[f * 4];
           const same = (o) => keys[o] === key && (glow || quad[o * 4] === q0);
           let w = 1, h = 1;
-          while (u + w < nu && same(f + w)) w++;
-          grow: while (v + h < nv) {
-            for (let k = 0; k < w; k++) if (!same(f + k + nu * h)) break grow;
-            h++;
+          if (key > SLOPED) {
+            const q = f * 4, a = quad[q], b = quad[q + 1], c = quad[q + 2], e = quad[q + 3];
+            // Along u its two edges look the same, or along v: a fold of cloth, the side of a barrel. One face draws the run.
+            const run = (o) => keys[o] === key && quad[o * 4] === a && quad[o * 4 + 1] === b && quad[o * 4 + 2] === c && quad[o * 4 + 3] === e;
+            if (a === b && e === c) while (u + w < nu && run(f + w)) w++;
+            else if (a === e && b === c) while (v + h < nv && run(f + nu * h)) h++;
+          } else {
+            while (u + w < nu && same(f + w)) w++;
+            grow: while (v + h < nv) {
+              for (let k = 0; k < w; k++) if (!same(f + k + nu * h)) break grow;
+              h++;
+            }
           }
           for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) keys[f + x + nu * y] = 0;
           const t = glow ? out.glow : out.solid;
@@ -256,7 +267,7 @@ export function fineMesh(r, mat, size = r.size) {
   const { sx, sy, sz, data } = r.M;
   const R = new VoxelModel(sx + PAD * 2, sy + PAD * 2, sz + PAD * 2);
   for (let z = 0; z < sz; z++) for (let y = 0; y < sy; y++) R.data.set(data.subarray(sx * (y + sy * z), sx * (y + 1 + sy * z)), R.idx(PAD, y + PAD, z + PAD));
-  const g = gearGeometry(finishGear(R, (sx * 31 + sz) & 1023), size, r.ox + PAD, r.oy + PAD, r.oz + PAD);
+  const g = gearGeometry(finishGear(R, (sx * 31 + sz) & 1023, !r.broad), size, r.ox + PAD, r.oy + PAD, r.oz + PAD, r.broad ? 5 : Q);
   const out = new THREE.Group();
   if (g.solid) {
     const mesh = new THREE.Mesh(g.solid, mat);
