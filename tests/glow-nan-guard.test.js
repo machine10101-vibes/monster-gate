@@ -26,6 +26,23 @@ test('every GLSL pow() base is guarded against negative values', () => {
   assert.deepEqual(bad, [], `wrap the base in max(..., 0.0) or clamp(..., 0.0, 1.0):\n${bad.join('\n')}`);
 });
 
+// A shader that will not compile is not reported in the game: its mesh is simply never drawn. These read as ordinary
+// names in JavaScript and are reserved in GLSL ES 3.00.
+const RESERVED = 'active|asm|cast|class|common|enum|extern|external|filter|fixed|goto|half|inline|input|interface|long|namespace|noinline|output|packed|partition|public|resource|sample|short|sizeof|static|superp|template|this|typedef|union|unsigned|using|volatile';
+
+test('no shader names a variable with a word GLSL keeps for itself', () => {
+  const bad = [];
+  const named = new RegExp(`\\b(?:float|int|bool|vec[234]|mat[234])\\s+(?:\\w+\\s*=[^;]*,\\s*)?(${RESERVED})\\s*[=;,(]`);
+  for (const file of jsFiles('src')) {
+    readFileSync(file, 'utf8').split('\n').forEach((line, i) => {
+      const m = !/^\s*(\/\/|\*|\/\*)/.test(line) && line.match(named);
+      if (m) bad.push(`${file}:${i + 1}: ${m[1]}`);
+    });
+  }
+  assert.deepEqual(bad, [], `rename:\n${bad.join('\n')}`);
+  assert.match('float long = k;', named, 'the check catches one');
+});
+
 test('the tour cleans invalid pixels before the bloom', async () => {
   const src = readFileSync('src/landing/showcasePost.js', 'utf8');
   const render = src.indexOf('new RenderPass(');

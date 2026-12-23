@@ -143,6 +143,33 @@ export function slab(tag, c, h, round = 0.6, o = OPTS) {
   };
 }
 
+/**
+ * A shape turned about an axis: `prof` lists [distance along it from `c`, radius]. `axis` 'y' runs down from `c` (a bell
+ * hung by its crown), 'x' and 'z' run up them. With `wall` it is hollow from its far end, that thick.
+ */
+export function lathe(tag, c, prof, axis = 'y', { wall = 0, hard = true } = {}) {
+  const end = prof[prof.length - 1][0];
+  const at = (v) => {
+    if (v <= prof[0][0]) return prof[0][1];
+    for (let i = 1; i < prof.length; i++) if (v <= prof[i][0]) return prof[i - 1][1] + ((prof[i][1] - prof[i - 1][1]) * (v - prof[i - 1][0])) / (prof[i][0] - prof[i - 1][0]);
+    return prof[prof.length - 1][1];
+  };
+  const along = (x, y, z) => (axis === 'y' ? c[1] - y : axis === 'x' ? x - c[0] : z - c[2]);
+  return {
+    tag,
+    hard,
+    d(x, y, z) {
+      const v = along(x, y, z);
+      const r = axis === 'y' ? Math.hypot(x - c[0], z - c[2]) : axis === 'x' ? Math.hypot(y - c[1], z - c[2]) : Math.hypot(x - c[0], y - c[1]);
+      const R = at(v);
+      let d = Math.max((r - R) * 0.86, prof[0][0] - v, v - end);
+      if (wall) d = Math.max(d, Math.min(R - wall - r > 0 && v > wall * 2 ? R - wall - r : -1, v - wall * 2));
+      return d;
+    },
+    along: (x, y, z) => (along(x, y, z) - prof[0][0]) / (end - prof[0][0]),
+  };
+}
+
 /** A ring round the axis `axis` ('x', 'y' or 'z') through `c`: `R` across, `r` thick, `h` stretches it along the axis. */
 export function hoop(tag, c, R, r, axis = 'y', o = OPTS) {
   const sq = o.sq ?? 1;

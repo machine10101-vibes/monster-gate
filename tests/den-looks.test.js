@@ -8,9 +8,10 @@ import { buildEmberdeep } from '../src/world/emberdeep.js';
 import { buildCasDen } from '../src/world/casindoraDens.js';
 import { buildTideDen } from '../src/world/tideDen.js';
 import { buildMorrowDen } from '../src/world/morrowgauntDen.js';
+import { buildBellwardenDen } from '../src/world/bellwardenDen.js';
 
 /**
- * The rebuilt instances (the Ironhide Hollow, the Titan's Fold, the Emberdeep, the Drowned Grotto, the Antlered Barrow) are dressed the first time a hunter goes
+ * The rebuilt instances (the Ironhide Hollow, the Titan's Fold, the Emberdeep, the Drowned Grotto, the Antlered Barrow, the Sunken Belfry) are dressed the first time a hunter goes
  * in. Whatever is set out in them, a hunter must be able to walk to everything there is to fight, the guards must have
  * room to stand, and every screen must be shown the same den.
  */
@@ -81,7 +82,7 @@ function walk({ den, colliders }) {
   return { floor, reached: seen.size, at: (x, z) => [-1, 0, 1].some((a) => [-1, 0, 1].some((b) => seen.has(`${Math.round(x * 2) + a},${Math.round(z * 2) + b}`))) };
 }
 
-for (const [name, build] of [['the Ironhide Hollow', buildVarkarnDen], ["the Titan's Fold", buildTitanFold], ['the Emberdeep', buildEmberdeep], ['the Drowned Grotto', buildTideDen], ['the Antlered Barrow', buildMorrowDen]]) {
+for (const [name, build] of [['the Ironhide Hollow', buildVarkarnDen], ["the Titan's Fold", buildTitanFold], ['the Emberdeep', buildEmberdeep], ['the Drowned Grotto', buildTideDen], ['the Antlered Barrow', buildMorrowDen], ['the Sunken Belfry', buildBellwardenDen]]) {
   const first = enter(build);
   const { den, colliders } = first;
 

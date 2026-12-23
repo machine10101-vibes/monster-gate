@@ -56,8 +56,8 @@ export function buildSeaStack(seed, tall = 26) {
   return bundle([[M, 0.16, c0, 0, c0]]);
 }
 
-/** A shoulder of wet rock standing out of the cave's wall. */
-export const buildSeaOutcrop = (seed) => outcrop(seed, { rock: tideRock(7), glow: 0x3fe0d0, glowHi: 0xc8fff6, cover: WEED[2] });
+/** A shoulder of wet rock standing out of the cave's wall. `veins`: some have a seam of light in them. */
+export const buildSeaOutcrop = (seed, veins = true) => outcrop(seed, { rock: tideRock(7), glow: 0x3fe0d0, glowHi: 0xc8fff6, cover: WEED[2], veins });
 /** Clear blue-green crystal, as the sea caves grow it. */
 export const buildSeaCrystal = (seed, shape = {}) => prismCluster(seed, { lo: 0x0b4a5c, mid: 0x1fa8b8, hi: 0x7af0e8, tip: 0xeafffc }, wetRock, shape);
 /** Weed trailing over the edge of a ledge. */

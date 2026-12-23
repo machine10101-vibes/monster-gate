@@ -624,9 +624,9 @@ export function pourSheet(falls, kind, time, name) {
  * Open water over a cave's bed: `cells` is a list of { x, y, z, deep } (world, one square metre each, x and z its low
  * corner; deep 0 at the shore to 1 over the deeps). Its shallows are clear, its deeps dark, it breaks in foam along
  * every shore, and it throws back the light `litAt(x, z)` ([r, g, b], linear) that falls on it. `P` is { shallow, deep,
- * crest } as hex colours.
+ * crest } as hex colours. `drips` opens rings on it where water falls from the roof; `foam` is how white its shores are.
  */
-export function seaSheet(cells, P, litAt, time, name) {
+export function seaSheet(cells, P, litAt, time, name, { drips = false, foam = 1 } = {}) {
   const wet = new Map(cells.map((c) => [`${c.x},${c.z}`, c]));
   const memo = new Map();
   const corner = (x, z) => {
@@ -697,10 +697,20 @@ export function seaSheet(cells, P, litAt, time, name) {
         float wash = vSea.x + (vn(p * 1.4) - 0.5) * 0.2 - 0.05 * sin(uTime * 0.8 + vn(p * 0.2) * 12.0);
         float torn = step(0.38, vn(p * 2.8 + uTime * 0.12));
         float foam = smoothstep(0.17, 0.1, wash) * torn + 0.5 * smoothstep(0.05, 0.0, abs(wash - 0.36 - 0.05 * sin(uTime * 0.5))) * step(0.5, vn(p * 2.2 - uTime * 0.1));
-        col = mix(col, vec3(0.42, 0.66, 0.68) + vLit * 0.4, clamp(foam, 0.0, 1.0) * 0.7);
+        col = mix(col, vec3(0.42, 0.66, 0.68) + vLit * 0.4, clamp(foam, 0.0, 1.0) * ${(0.7 * foam).toFixed(2)});
         float glint = step(0.988, h21(floor(vW.xz * 8.0) + floor(uTime * 1.6))) * smoothstep(0.45, 0.8, swell);
         col += vec3(0.5, 0.75, 0.8) * glint;
-        gl_FragColor = vec4(col, clamp(mix(0.42, 0.9, smoothstep(0.0, 0.5, deep)) + foam * 0.4 + glint, 0.0, 1.0));
+        ${drips ? `
+        // Drops from the roof: a ring opens where each lands.
+        vec2 yard = floor(vW.xz / 2.6);
+        float beat = uTime * 0.42 + h21(yard) * 9.0;
+        vec2 fell = (yard + 0.3 + 0.4 * vec2(h21(yard + floor(beat)), h21(yard + floor(beat) + 7.0))) * 2.6;
+        float out1 = length(p - fell);
+        float age = fract(beat);
+        float ring = smoothstep(0.1, 0.03, abs(out1 - age * 1.1)) * (1.0 - age) * step(0.45, h21(yard + floor(beat) + 3.0));
+        col += vec3(0.4, 0.62, 0.62) * ring;
+        glint = max(glint, ring * 0.6);` : ''}
+        gl_FragColor = vec4(col, clamp(mix(0.42, 0.9, smoothstep(0.0, 0.5, deep)) + foam * ${(0.4 * foam).toFixed(2)} + glint, 0.0, 1.0));
         #include <colorspace_fragment>
         #include <fog_fragment>
       }`,
