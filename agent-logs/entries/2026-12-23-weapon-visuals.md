@@ -19,3 +19,28 @@
 - 2026-12-23, `tests/weapon-rig.test.js`, iteration 1. "velthrascythe: the blade clears the ground (0.02)". Cause: the new blade hung 15 cm lower when carried. Retry: the three great scythes' blades shortened to 0.7 m. Passed.
 - 2026-12-23, `tests/glow-nan-guard.test.js`, iteration 1. "wrap the base in max(..., 0.0) or clamp(..., 0.0, 1.0): src/entities/gearMesh.js:236". Cause: two powers in the new metal glint. Retry: both clamped. Passed.
 - 2026-12-23, build time of a weapon, iteration 1. Meshing one took about four times as long as before. Cause: six passes over the whole box of the model. Retry: look only where there are faces, on a padded grid. Twice as fast; the geometry of 11 weapons compared number by number is the same.
+- 2026-12-23, in-game checks, iteration 1. "Cannot read properties of undefined (reading 'kind')" from `tryAttack`. Cause: the check called it without an item; the game always passes one. Retry: the catalog's own item, 1.2 seconds a swing (a software-drawn browser runs about a frame a second). Passed.
+- 2026-12-23, final look at the pictures, iteration 1. A bare chain under the Twin Gravefangs and a stray speck by the Galecleaver. Retry: both removed.
+
+## Checks
+
+- Client tests: the full suite was run in three parts. 2,387 of 2,389 passed; the two failures (`pickaxe-hold`, `glow-nan-guard`) are listed above, fixed and passing.
+- After the last source edits, every test file that touches a weapon model or a shader was run again: 275 of 275 passed.
+- Server tests: 345 of 345 passed. `node server/scripts/smoke.mjs`: passed. `npm run build`: passed, after the last source edit.
+- New `tests/forged-weapons.test.js`: every new sculpt belongs to one table and one piece of gear, has the finer grain, is solid at the hand and stays under the triangle limit; no two metals share a blade; and loose specks are dropped where a model must be whole.
+- In a browser, in the real game as a guest: a sword, scythe, spear, hammer and bow in the hand; a sword swing, a scythe swing and a bow drawn with its arrow; a sword on the belt; another hunter with Gravelight; the forge and its turning preview beside the anvil; three hunters in the character-select camp. No page errors.
+- The bag, vault, character window and inspect window draw items through the same builder as the forge (`buildHeld`). Their item pictures were looked at through that builder, not by opening each window.
+- Not measured: frame rate on a real graphics card. The weapons carry 24,000 to 73,000 triangles each; the heaviest weapon already in the game has about 90,000.
+
+## Pictures
+
+`agent-logs/weapon-art/01` to `12`: all 187 weapons, before above and after below. `13`: six of them in the game.
+
+## Reflection
+
+- Three test files broke for one reason: they turned voxels into metres with a fixed size and not the model's own. All three now read `size` from the model. Proposal, for a person to approve: add to `AGENTS.md`, "a model's `size` is its own; never multiply its voxels by a fixed size".
+
+## Release
+
+- Client drawing only: no server, World 1 or database change.
+- Branch `claude/weapon-visuals-17980369875108`. Not merged; waiting for approval.
