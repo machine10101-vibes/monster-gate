@@ -23,7 +23,7 @@ import { FURS, SHEEP } from '../data/weaving.js';
 export const WORK_HOLD_S = 4.5;
 export const WORK_REFRESH_S = 2.2;
 /** Fletching arrows: one bundle of up to this many per bar. */
-export const ARROWS_PER_STEP = 15;
+export const ARROWS_PER_STEP = 10;
 export const FLETCH_STEP_MS = 1800;
 /** Weaving: how long one skein takes to spin and one bolt takes to weave. */
 export const SPIN_STEP_MS = 1600;

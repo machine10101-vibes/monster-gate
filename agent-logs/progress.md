@@ -6963,6 +6963,28 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - What players see: casts start in the hips and meet at the blow, warrior skills redrawn, whirls stepped round, hops at human height, leaps land with their blow, heavy blows in front of the feet. Hurl Axe leaves the hand 0.12 s after the press.
 - Not checked: casts on the live site by eye, phones, two real players watching each other cast, and the seven skills that need a foe near in a live fight.
 
+## 2026-12-23 — Arrowheads stack to 500 in the vault
+
+- Branch `claude/confident-gates-ox402l`. The owner asked for arrowheads to stack up to 500 in the vault. Was 99.
+- `storageStackMax(kind, id)` in `src/systems/stacks.js` now answers 500 for every metal's arrowhead; every vault action (store, merge, move to a tab, load a save, slots used) asks it with the item. Finished arrows, shafts, feathers and all else stay at 99, potions at 20, and arrowheads in the bag at 20.
+- Stacks already in the vault stay where they are and merge when dragged together; new arrowheads top up the first stack.
+- Verified: `npm test` in four parts 2612 pass, 0 fail (two new tests in `tests/mg-stack.test.js`); build and server smoke ok; the vault opened at the crate in the game with stacks of 500, desktop and phone width (pictures looked at with the next change).
+- No server or database change. Not checked: a real device.
+- Not released: pushed to the branch only.
+
+## 2026-12-23 — Feathers, arrows back from bodies, and fletching that adds up
+
+- Branch `claude/confident-gates-ox402l`. The owner asked for feathers at 99 a bag slot and 1000 a vault slot; a 50% chance to get back each arrow shot at a mob when its body is looted; and fletching where one head, one shaft and one feather make one arrow, ten at a time.
+- Feathers: `stackMaxOf` and `storageStackMax` in `src/systems/stacks.js`.
+- Arrows back (`src/data/arrowRecovery.js`): every bow or crossbow arrow spent is counted for the monster it is shot at, hit or miss. World 1 keeps the count for its monsters (`arrow_shot`, `server/combat-loot.js`), rolls each arrow at 50% when the monster falls and puts them on the body. They belong to the hunter who shot them: no party roll, nobody else sees or takes them, and a helper who does not own the body still gets theirs. Counted no faster than a bow shoots. Ranger skills spend no arrow, so they give none back.
+- Loading the quiver now tells World 1 the arrows left the bag. Without it, a sign-in could hand the same arrows out a second time.
+- Fletching fault found: with the bag at or past its 40 slots, ten of each part were used and fewer arrows came out (6 in one case); arrowheads and shafts could lose some the same way. All that is made now goes in the bag, and arrows the quiver has room for need no bag slot. The menu has Make 10, bundles are ten (were fifteen), and it counts arrows in the quiver too, where new arrows go first.
+- Also: a hunter seen by others threw an error on their screen when a swing arrived while the figure counted as fallen (`src/entities/remote.js`).
+- Verified before merging main: `npm test` in four parts 2625 pass, 0 fail; build and server smoke ok; 20,000 random fletches balance. Two signed-in browsers on a local World 1 server: every arrow spent was counted, each hunter found and took their own (7 shot, 4 back; 4 shot, 3 back), Make 10 turned 25 of each part into 15 and gave 10 arrows, no page errors.
+- Verified again with main merged in (Weaving, water, dashboard): 2653 pass, 0 fail; `npm run test:persistence` 62 pass once its packages were installed; build and smoke ok.
+- Not checked: a real device, crossbows in the game, a reconnect in the browser (a test covers the sums).
+- Publishing needs a World 1 deploy (`server/` changed). No database change. Not released.
+
 ## 2026-12-23 — Release: exit gates in every den, arches in Morrowgaunt's den (#813)
 - Requests: "Check the exit gates in the older dens too", "Fix the arches in Morrowgaunt's den too", then "Merge and publish both fixes".
 - Measured in all 21 dens with an exit gate (`agent-logs/den-gates/look.mjs`). The gate hid the hunter completely on arriving in the Volcano Den, the Frozen Throne, the Budge Nest, Varkarn's, Morrowgaunt's and the Bellwarden's dens, Pirate Cove, the Sunless Court, Durnhal Deeps and the Sewers; and, on walking back out without turning the camera, in those and the Drowned Grotto, the deep mine, Blackrock Delve, Titanfold and Emberdeep. The Darksycle Den was fine. Castle Falenstine and the fishing grounds have no exit gate.

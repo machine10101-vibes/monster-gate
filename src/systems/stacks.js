@@ -1,7 +1,7 @@
 /** View-layer bag stacks. Saves and the server still store one total per item. */
 
 import { gearById, isToolGear } from '../data/catalog.js';
-import { ARROW_IDS } from '../data/fletching.js';
+import { ARROW_IDS, HEAD_IDS } from '../data/fletching.js';
 import { GOODS } from '../data/gathering.js';
 
 export const MAX_STACK = 20;
@@ -10,16 +10,23 @@ export const ARROW_STACK = 99;
 /** Chopped logs, fish and mined ore take a bag slot each. The vault still holds 99. */
 export const RESOURCE_STACK = 1;
 const ARROW_SET = new Set(ARROW_IDS);
+const HEAD_SET = new Set(HEAD_IDS);
+/** Feathers: 99 to a bag slot, 1000 to a vault slot. */
+export const FEATHER_STACK = 99;
+export const STORAGE_FEATHER_STACK = 1000;
 const RESOURCE_KINDS = new Set(['log', 'fish', 'ore']);
 
 /** How many of an item share one bag slot. */
 export function stackMaxOf(id) {
   if (ARROW_SET.has(id)) return ARROW_STACK;
+  if (id === 'feather') return FEATHER_STACK;
   const kind = GOODS[id]?.kind;
   if (kind && RESOURCE_KINDS.has(kind)) return RESOURCE_STACK;
   return MAX_STACK;
 }
 export const STORAGE_MAX_STACK = 99;
+/** Arrowheads of any metal pack tighter in the vault: a bar makes fifteen. In the bag they stay at 20. */
+export const STORAGE_HEAD_STACK = 500;
 export const BAG_SLOTS = 40;
 export const INVENTORY_FULL = 'No inventory space';
 
@@ -66,8 +73,10 @@ export function bagSlotsFrom({ goods = {}, materials = {}, crafted = {}, storedG
   return n;
 }
 
-/** Gathered goods and parts use 99 per vault slot, including logs, fish and ore. Potions stay at 20. */
-export function storageStackMax(kind) {
+/** How many of an item share one vault slot: feathers 1000, arrowheads 500, other goods (logs, fish and ore too) and parts 99, potions 20. */
+export function storageStackMax(kind, id) {
+  if (kind === 'good' && id === 'feather') return STORAGE_FEATHER_STACK;
+  if (kind === 'good' && HEAD_SET.has(id)) return STORAGE_HEAD_STACK;
   return kind === 'good' || kind === 'part' ? STORAGE_MAX_STACK : MAX_STACK;
 }
 
@@ -92,7 +101,7 @@ export function storageVisual(slots, cap) {
       cells.push({ k: s.k, id: s.id, n: 1, src });
       return;
     }
-    for (const part of splitStorageStacks(s.n, storageStackMax(s.k))) cells.push({ k: s.k, id: s.id, n: part, src });
+    for (const part of splitStorageStacks(s.n, storageStackMax(s.k, s.id))) cells.push({ k: s.k, id: s.id, n: part, src });
   });
   const size = Math.max(cap | 0, cells.length);
   while (cells.length < size) cells.push(null);
@@ -101,5 +110,5 @@ export function storageVisual(slots, cap) {
 
 export function storageStackSlots(s) {
   if (!s) return 0;
-  return s.k === 'gear' ? 1 : Math.ceil(Math.max(0, s.n | 0) / storageStackMax(s.k));
+  return s.k === 'gear' ? 1 : Math.ceil(Math.max(0, s.n | 0) / storageStackMax(s.k, s.id));
 }

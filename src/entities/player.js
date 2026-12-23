@@ -1448,8 +1448,11 @@ export class Player {
         g.spawnProjectile({ owner: 'player', ...this.shotOf(it, f), dmg, pierce, crit: aimed });
         g.audio.release(weaponFamily(it, it.held || this.heldKind));
       } else {
-        if (!g.progress.drawArrow()) return;
-        g.spawnProjectile({ owner: 'player', ...this.shotOf(it, f), dmg, crit: aimed, pierce });
+        const arrow = g.progress.drawArrow();
+        if (!arrow) return;
+        const shot = { owner: 'player', ...this.shotOf(it, f), dmg, crit: aimed, pierce };
+        g.arrowShot?.(shot, arrow);
+        g.spawnProjectile(shot);
         g.audio.release(weaponFamily(it, it.held || this.heldKind));
       }
     } else if (it.kind === 'throw') {

@@ -1,4 +1,5 @@
 import { DEFAULT_PVP_RATING, rankIndex, rankLetter } from './data/pvpRank.js';
+import { arrowMark, recoverArrows, tallyArrow } from './data/arrowRecovery.js';
 import { buryXp } from './data/skillXp.js';
 import '@fontsource/press-start-2p/400.css';
 import '@fontsource/pixelify-sans/400.css';
@@ -3785,6 +3786,20 @@ class Game {
     initProjectile(this, proj);
   }
 
+  /** A bow or crossbow has spent an arrow on this shot. The monster it is shot at may give it back (src/data/arrowRecovery.js). */
+  arrowShot(shot, arrow) {
+    const t = this.targeting?.current;
+    const mark = arrowMark(this.monsters, shot, t?.kind === 'monster' ? t.ref : null);
+    if (mark) this.noteArrow(mark, arrow);
+    else shot.stray = arrow;
+  }
+
+  /** Counts an arrow shot at a monster. World 1 keeps the count for its own monsters and rolls it when they fall. */
+  noteArrow(m, arrow) {
+    if (m.serverAuthoritative && m.serverId && this.mmo?.sendArrowShot?.(m.serverId, arrow)) return;
+    m.arrowShots = tallyArrow(m.arrowShots, arrow);
+  }
+
   killProjectile(p, fx = true, ground = false) {
     noteProjectileEnd(this, p);
     p.dead = true;
@@ -3885,6 +3900,11 @@ class Game {
           const dz = mon.z - m.position.z;
           if (Math.hypot(dx, dz) < mon.radius + p.r && Math.abs(m.position.y - (mon.y + (mon.hover || 0) + 0.8)) < 1.6 + ((mon.hover || 0) > 2.5 ? mon.hover : 0)) {
             p.hit.add(mon);
+            // An arrow loosed at nothing in particular counts for the first monster it meets.
+            if (p.stray) {
+              this.noteArrow(mon, p.stray);
+              p.stray = null;
+            }
             const d = Math.hypot(p.vx, p.vz) || 1;
             const mods = skillMods(this);
             let dealt = scaleDmg(this, Math.round(p.dmg * (0.9 + Math.random() * 0.25)), p.spell ? 'spell' : 'ranged');
@@ -3956,6 +3976,7 @@ class Game {
       const fresh = !this.progress.seen(m.type);
       this.progress.recordKill(m.type);
       loot.push(...this.progress.rollDrops(m.type));
+      loot.push(...recoverArrows(m.arrowShots).map((it) => ({ ...it, own: true })));
       if (fresh) this.hud.banner('Catalog updated', m.name, 3000);
       m.loot = loot.length && !m.debugTank ? { items: loot.map((it, i) => ({ i, ...it })) } : null;
       if (m.debugTank) grantDebugTankLoot(this, m);
@@ -4175,7 +4196,7 @@ class Game {
     if (!f?.corpse_id || !f.monster_id) return;
     const loot = {
       server: true, corpseId: f.corpse_id, party: !!f.party, expiresAt: Number(f.expires_at) || 0,
-      items: (f.items || []).map(({ i, kind, id, amount }) => ({ i, kind, id, amount })),
+      items: (f.items || []).map(({ i, kind, id, amount, own }) => ({ i, kind, id, amount, own: !!own })),
     };
     for (const [k, v] of this.serverCorpses) if (v.expiresAt && v.expiresAt < Date.now()) this.serverCorpses.delete(k);
     const dying = this.monsters.find((m) => m.serverId === f.monster_id && m.dead);
@@ -4192,7 +4213,7 @@ class Game {
 
   onServerCorpseUpdate(f) {
     const c = this.corpses.find((x) => x.loot?.corpseId === f.corpse_id);
-    const items = (f.items || []).map(({ i, kind, id, amount }) => ({ i, kind, id, amount }));
+    const items = (f.items || []).map(({ i, kind, id, amount, own }) => ({ i, kind, id, amount, own: !!own }));
     if (c) {
       c.loot.items = items;
       refreshLootWindow(c);
@@ -5056,6 +5077,10 @@ class Game {
     if (serverMob && serverMob.distance <= 18) {
       m.serverId = serverMob.candidate.id;
       m.serverAuthoritative = true;
+      // Arrows counted before World 1's own monster was known go to its count now.
+      const shots = m.arrowShots || {};
+      m.arrowShots = null;
+      for (const [id, n] of Object.entries(shots)) for (let i = 0; i < n; i++) this.noteArrow(m, id);
       this.mmo.attackMonster(serverMob.candidate.id, this.player?.combo || 0, hit);
       return true;
     }
