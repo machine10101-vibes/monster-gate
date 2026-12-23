@@ -6912,3 +6912,10 @@ Proposal after reviewing recent visual and verification failures — add a reusa
 - Test: `tests/skill-onboarding.test.js` (8/8; checks `usesFury` against each class's resource).
 - Verification: `npm run build` ok; `npm test` 2593/2593; `node server/scripts/smoke.mjs` ok. Browser (debug guest): Mage and Paladin frames have no Fury bar, slot 3 Empty in K and G, pressing it casts nothing with Fury at 100; Warrior keeps the bar and Fury casts (100 → 0); campfire flame added to the scene, 0 failed shader programs, no GL errors; combat smoke (move, evade, attack, death, respawn, Mira quest step) pass.
 - Deploy needs: Pages, plus World 1 (shared `src/data` changed).
+
+## 2026-12-23 — Release: woodcutting on every tree type (#805)
+
+- Merged #805 (squash c9aaab4e) into main. "Build and publish GitHub Pages" and "World 1 production verification" on c9aaab4e: success. monstergate.online `version.json` is `{"build":"c9aaab4"}`.
+- Before merging, on the branch merged with main at 8f2ee560: 2596 tests pass, 0 fail; build and server smoke ok; walk-up check passes on wild pine, willow, palm, redwood, oak and baobab. #803 (two dens) reached main just before the merge and touches none of the same files. PR checks `test-and-build` and `verify`: success.
+- Deploys: no World 1 deploy, database or edge function change needed; World 1 runs a19fae51.
+- Not checked: the live site by playing it, phones, a real graphics card, steep ground.
