@@ -64,7 +64,9 @@ function render() {
   close.addEventListener('click', () => handlers?.onClose?.());
   head.append(title, close);
   root.appendChild(head);
-  if (loot.party) {
+  // Arrows a hunter gets back are theirs alone: they never go to a party roll.
+  const rolls = (it) => loot.party && !it.own;
+  if (loot.items.some(rolls)) {
     const note = document.createElement('p');
     note.className = 'lw-note';
     note.textContent = 'Party loot: what you take goes to a roll.';
@@ -77,11 +79,11 @@ function render() {
     row.className = 'lw-row';
     const name = document.createElement('span');
     name.className = 'lw-name';
-    name.textContent = `${lootItemName(it)}${it.amount > 1 ? ` ×${it.amount}` : ''}`;
+    name.textContent = `${lootItemName(it)}${it.amount > 1 ? ` ×${it.amount}` : ''}${it.own ? ' (your arrows)' : ''}`;
     const take = document.createElement('button');
     take.type = 'button';
     take.className = 'lw-take';
-    take.textContent = loot.party ? 'Roll' : 'Take';
+    take.textContent = rolls(it) ? 'Roll' : 'Take';
     take.addEventListener('click', () => {
       holdButton(take);
       handlers?.onTake?.(it.i);
@@ -95,7 +97,7 @@ function render() {
   const all = document.createElement('button');
   all.type = 'button';
   all.className = 'lw-all';
-  all.textContent = loot.party ? 'Roll for all' : 'Loot all';
+  all.textContent = loot.items.some(rolls) ? 'Roll for all' : 'Loot all';
   all.addEventListener('click', () => {
     holdButton(all);
     handlers?.onTakeAll?.();

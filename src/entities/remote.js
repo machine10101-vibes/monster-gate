@@ -424,6 +424,8 @@ export class RemoteHunter {
         b.game.audio.portal();
       },
     });
+    // A swing told for a figure that counts as fallen never started: there is no weapon to pose with.
+    if (b.state === 'attack' && !b.attackItem) b.state = 'idle';
     // The roll's rush of air (Player.tryRoll) and the cry of a fall (Game.onPlayerDeath), as their screen plays them.
     if (b.state !== was && this.clock > 0.5) {
       if (b.state === 'roll') b.game.audio.evade();

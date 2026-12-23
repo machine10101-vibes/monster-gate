@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { SKILL_POSES } from '../entities/skillPoses.js';
 import { buildHeld } from '../entities/humanoid.js';
-import { buildArrowMesh } from './arrowMesh.js';
+import { COCK_FEATHER, buildArrowMesh } from './arrowMesh.js';
+import { goodsMesh } from '../world/gatherModels.js';
 import { METALS } from '../data/metals.js';
 import { FURS, SHEEP } from '../data/weaving.js';
 
@@ -22,7 +23,7 @@ import { FURS, SHEEP } from '../data/weaving.js';
 export const WORK_HOLD_S = 4.5;
 export const WORK_REFRESH_S = 2.2;
 /** Fletching arrows: one bundle of up to this many per bar. */
-export const ARROWS_PER_STEP = 15;
+export const ARROWS_PER_STEP = 10;
 export const FLETCH_STEP_MS = 1800;
 /** Weaving: how long one skein takes to spin and one bolt takes to weave. */
 export const SPIN_STEP_MS = 1600;
@@ -78,21 +79,27 @@ function buildKnife() {
   return g;
 }
 
-/** A length of log being shaved: bark at the far end, pale shaved wood nearer the hand and a trimmed point. */
+const partMat = () => new THREE.MeshLambertMaterial({ vertexColors: true });
+
+/** The shaft being shaved, the same as the one it goes into the bag as: bark at the far end, trimmed end by the hand. */
 function buildStick(what) {
-  const w = woodOf(what);
   const g = new THREE.Group();
-  g.add(box(0.05, 0.05, 0.22, 0, 0, 0.17, lambert(w.bark)));
-  g.add(box(0.042, 0.042, 0.22, 0, 0, -0.04, lambert(w.cut)));
-  g.add(box(0.028, 0.028, 0.06, 0, 0, -0.17, lambert(w.heart)));
+  const id = `${WOODS[what] ? what : 'birch'}_shaft`;
+  const shaft = goodsMesh(id, partMat());
+  shaft.scale.setScalar(0.46);
+  shaft.rotation.y = Math.PI / 2;
+  g.add(shaft);
   return g;
 }
 
-/** The feather the right hand lays along the shaft. */
+/** The feather the right hand lays along the shaft: the one from the bag, held by the quill, its vane up and over the nock. */
 function buildFeather() {
   const g = new THREE.Group();
-  g.add(box(0.006, 0.006, 0.17, 0, 0, 0.06, lambert(0xe7d2a4)));
-  g.add(box(0.004, 0.04, 0.13, 0, 0.022, 0.07, lambert(0xfffaf0)));
+  const feather = goodsMesh('feather', partMat());
+  feather.scale.setScalar(0.36);
+  feather.rotation.y = Math.PI / 2;
+  feather.position.set(0, 0.02, -0.17);
+  g.add(feather);
   return g;
 }
 
@@ -179,7 +186,7 @@ export const PROP_AIM = {
   knife: { z: [0.55, -0.35, 0.75], y: [0, 1, 0], slide: 0.02 },
   stick: { z: [-0.6, 0.12, 0.78], y: [0, 1, 0], slide: 0.1 },
   arrow: { z: [1, 0.08, 0.3], y: [0, 1, 0], slide: -0.02 },
-  feather: { z: [1, 0.1, 0.3], y: [0, 1, 0], slide: 0.04 },
+  feather: { z: [0.8, -0.62, -0.1], y: [0, 1, 0], slide: 0 },
   bow: { z: [0, 0, 1], y: [0, 1, -0.1], slide: 0 },
   distaff: { z: [-0.25, 0.95, 0.2], y: [0, 0, 1], slide: -0.02 },
   spindle: { z: [0, 0, 1], y: [0, 1, 0], slide: 0 },
@@ -211,7 +218,7 @@ function propsFor(p, anim) {
   } else if (base === 'fletch') {
     // An arrow of the metal being fletched, held level at its middle; the right hand lays a feather along it.
     const m = metalOf(what);
-    const arrow = buildArrowMesh({ tip: m.theme.plateHi, fletch: 0xc8321e });
+    const arrow = buildArrowMesh({ tip: m.theme.plateHi, flat: m.theme.plate, socket: m.theme.plateLo, fletch: COCK_FEATHER });
     arrow.scale.setScalar(0.85);
     hold(left, arrow, 'arrow');
     hold(right, buildFeather(), 'feather');
