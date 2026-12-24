@@ -154,7 +154,7 @@ const FULL = new Map();
 export function arenaSkill(id) {
   if (FULL.has(id)) return FULL.get(id);
   const s = SKILLS[id];
-  const a = Object.hasOwn(ARENA_SKILLS, id) ? ARENA_SKILLS[id] : null;
+  const a = Object.prototype.hasOwnProperty.call(ARENA_SKILLS, id) ? ARENA_SKILLS[id] : null;
   const sheet = s && a && s.kind !== 'passive' ? {
     id, name: s.name, cls: s.classId, level: s.level || 0, capstone: !!s.capstone, cd: (s.cd || 1) * 1000,
     reach: s.reach || 0, dot: s.dot ?? 0, radius: s.radius || 0, range: s.range || SHOT_RANGE, dur: s.dur || 0,

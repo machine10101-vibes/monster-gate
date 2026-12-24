@@ -414,7 +414,7 @@ export function arenaView(game, caster) {
     spawnProjectile: () => (o) => game.spawnProjectile({ ...o, dmg: 0, splash: o.splash ? 1 : 0, cosmetic: true, homing: 0, seek: seekOf(caster.seek, o) }),
   };
   return new Proxy(game, {
-    get(target, k) { return Object.hasOwn(over, k) ? over[k]() : target[k]; },
+    get(target, k) { return Object.prototype.hasOwnProperty.call(over, k) ? over[k]() : target[k]; },
     set(target, k, v) { target[k] = v; return true; },
   });
 }

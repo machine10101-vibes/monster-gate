@@ -134,7 +134,7 @@ function shrineAt(world, spot, arenaId, signs, time) {
       void main(){
         vec2 p = floor(vec2(vU.x * 34.0, vU.y * 60.0));
         float streak = vn(vec2(p.x * 0.9, p.y * 0.07 - uTime * 1.6)) * 0.7 + vn(vec2(p.x * 2.3, p.y * 0.16 - uTime * 2.7)) * 0.5;
-        float up = pow(1.0 - vU.y, 1.7);
+        float up = pow(max(0.0, 1.0 - vU.y), 1.7);
         float b = step(uBurst, 1.0) * (1.0 - uBurst);
         float k = up * smoothstep(0.35, 0.95, streak) * (0.4 + vF * 0.75) * uGlow + up * b * 0.5 * (0.5 + vF);
         gl_FragColor = vec4(mix(uColor, vec3(1.0), b * 0.4) * k, 1.0);
