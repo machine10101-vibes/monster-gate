@@ -1094,16 +1094,24 @@ export function syncCarriedWeapon(model, kind) {
   if (bounds && DUAL_KINDS.has(kind)) {
     const other = otherOf(kind);
     const twin = other === kind ? weapon.clone() : buildHeld(other);
-    if (other !== kind) {
-      twin.traverse((object) => { object.castShadow = true; });
-      twin.position.copy(weapon.position);
-      twin.quaternion.copy(weapon.quaternion);
-    }
     weapon.position.x -= 0.12;
-    twin.position.x += 0.12;
-    backSlot.add(twin);
     bounds.min.x -= 0.12;
     bounds.max.x += 0.12;
+    if (other === kind) twin.position.x += 0.12;
+    else {
+      // The other blade is stowed as the first is, and the two of them sit midway on the back together.
+      twin.traverse((object) => { object.castShadow = true; });
+      const beside = placeSheath(twin, kind, hipSlot.userData.drop);
+      twin.position.x += 0.12;
+      bounds.max.x -= 0.24;
+      bounds.union(beside.translate(new THREE.Vector3(0.12, 0, 0)));
+      const off = (bounds.min.x + bounds.max.x) / 2;
+      weapon.position.x -= off;
+      twin.position.x -= off;
+      bounds.min.x -= off;
+      bounds.max.x -= off;
+    }
+    backSlot.add(twin);
   }
   if (bounds && shieldBounds) {
     bounds.translate(backSlot.position);

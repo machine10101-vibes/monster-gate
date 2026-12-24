@@ -48,12 +48,14 @@ const plain = (q) => (q.d > 0 ? 0 : stuff(q));
 
 /* ------------------------------------------------------------ her front ------------------------------------------------------------ */
 
-const EYES = [[2.5, 15.6, 12.9, 1.75], [6, 16.2, 10, 1.4], [1.9, 19.7, 11.9, 1.25], [4.9, 19.9, 9.6, 1.1]];
+const EYES = [[3.1, 15.5, 12.7, 1.6], [6.6, 16.3, 9.6, 1.2], [2.2, 19.6, 11.8, 1.05], [5.2, 19.8, 9.3, 0.95]];
 const CROWN = [0, 20, 0.6];
 function body() {
   const shapes = [
     ell('lac', [0, 14, -0.4], [8.8, 6.4, 10.4]), ell('lac', [0, 16.4, 7.4], [7.6, 6.4, 6]), ell('lac', [0, 11.2, 1], [7.4, 4, 9]), path('lac', [[0, 14.6, -8], [0, 15, -12]], 3.2, 2.8),
     hoop('silver', [0, 19.6, 0.6], 5, 0.95, 'y'), ell('wax', [0, 20, 0.6], [5.4, 1.6, 5.4], { hard: true }),
+    // The bridge between her eyes.
+    path('lid', [[0, 20, 11.4], [0, 17.4, 13.8], [0, 14, 14]], 0.8, 1, { hard: true }),
   ];
   for (const s of [1, -1]) for (const [x, y, z, r] of EYES) shapes.push(ell('eye', [s * x, y, z], r, { hard: true }), path('lid', [[s * x - r * 1.1, y + r * 0.5, z + r * 0.3], [s * x, y + r * 1.1, z + r * 0.55], [s * x + r * 1.1, y + r * 0.5, z + r * 0.3]], 0.62, 0.62, { hard: true }));
   for (let i = 0; i < 8; i++) {
@@ -113,11 +115,12 @@ function backPaint(q) {
     if (a < 8 && abs(x) < 0.8 + a * 0.62) return (a > 7.1 || abs(x) > a * 0.62 - 0.1 ? RED[2] : RED[3]) | GLOW;
     if (a < 8.8 && abs(x) < 1.7 + a * 0.62) return LACQUER[0];
   }
-  // White web over black, drawn in to the middle of her back.
-  const turn = (atan2(x, y) / TAU) * 14;
-  const spoke = abs(turn - Math.round(turn)) * (TAU / 14) * hypot(x, y);
-  const sag = z + cos(turn * TAU) * 0.9;
-  if (q.ny > -0.62 && hypot(x, y) > 3 && ((spoke < 0.42 && (hypot(x, y) > 6.4 || Math.round(turn) % 2 === 0)) || abs(frac(sag / 5.2) - 0.5) * 5.2 < 0.42)) return SILVER[3];
+  // White web over black: twelve lines drawn in to the middle of her back, and rings hung from each to the next.
+  const far = hypot(x, y);
+  const turn = (atan2(x, y) / TAU) * 12;
+  const spoke = abs(turn - Math.round(turn)) * (TAU / 12) * far;
+  const sag = z - 2.1 * (1 - (2 * abs(turn - Math.round(turn))) ** 2) * min(1, far / 9);
+  if (q.y > 9.4 && ((spoke < 0.5 && (far > 5.4 || Math.round(turn) % 3 === 0)) || (far > 3 && abs(frac(sag / 5.4) - 0.5) * 5.4 < 0.5))) return SILVER[q.ny > 0.2 ? 5 : 4];
   return lacquer(q);
 }
 const back = () => carveForm({

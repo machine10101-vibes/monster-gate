@@ -514,8 +514,10 @@ function firePistol(m, ax, ay, az, looksOnly) {
   const rock = GIANTS.has(m.type);
   const fire = CINDERKIN.has(m.type);
   const tint = DEMONS.has(m.type) ? HELL : ENTOMBED.has(m.type) ? SUN : null;
+  const star = ORRERY.has(m.type);
+  const blood = CASTLE.has(m.type);
   // The hexer's bolt leaves the knot of shadow in its hand; a giant's boulder, a cinderkin's fire and the rest leave theirs.
-  if (gun && (hex || rock || fire || tint)) gun.getWorldPosition(at);
+  if (gun && (hex || rock || fire || tint || star || blood)) gun.getWorldPosition(at);
   const dist = Math.hypot(ax - m.x, az - m.z);
   m.shotAt = [ax, ay, az];
   const T = looksOnly ? Math.max(0.12, felBoltMs(dist) / 1000 - (m.t || 0)) : Math.max(0.12, dist / FEL_BOLT.speed);
@@ -550,6 +552,22 @@ function firePistol(m, ax, ay, az, looksOnly) {
     scatter(g, at.x, at.y, at.z, demon ? [HELL.white, HELL.fireHi, HELL.fire, HELL.fireDeep] : [SUN.white, SUN.sunHi, SUN.gold, SUN.lapis], 12, 5, 0.09, 0.3, -1, 0.6);
     g.audio.tone(demon ? 260 : 680, 0.3, demon ? 'sawtooth' : 'triangle', 0.1, demon ? -170 : 240);
     g.audio.tone(demon ? 54 : 340, 0.25, 'triangle', 0.08, 30);
+    return;
+  }
+  if (star) {
+    // A star let go: it rings.
+    g.vfx?.flash?.(at.x, at.y, at.z, BRASS.star, 2.4, 0.16);
+    scatter(g, at.x, at.y, at.z, [BRASS.starHi, BRASS.star, BRASS.starDeep], 12, 4.4, 0.08, 0.4, -0.5, 0.6);
+    g.audio.tone(880, 0.3, 'triangle', 0.09, 320);
+    g.audio.tone(1320, 0.22, 'sine', 0.05, -120);
+    return;
+  }
+  if (blood) {
+    // Blood flung out of the jug: nothing burns, it only falls.
+    g.vfx?.flash?.(at.x, at.y, at.z, BLOOD.blood, 1.6, 0.14);
+    scatter(g, at.x, at.y, at.z, [BLOOD.bloodHi, BLOOD.blood, BLOOD.bloodDeep], 14, 3.6, 0.1, 0.45, 9, 1.2);
+    g.audio.tone(190, 0.22, 'sine', 0.12, -90);
+    g.audio.tone(420, 0.1, 'triangle', 0.06, -240);
     return;
   }
   if (quarrel) {
@@ -808,7 +826,7 @@ export const easeOut = (t) => 1 - (1 - t) * (1 - t);
 
 /**
  * lean/twist/roll: torso. rx/rz/re: sword shoulder and elbow. rb: absolute blade pitch (the wrist is solved from it),
- * rr: blade roll. lx/lz/le: free arm. ll/lr/kl/kr: thighs and knees. crouch: how far the hips sink.
+ * rr: blade roll. lx/lz/le: free arm. hy: how far what the left hand carries upright is tipped. ll/lr/kl/kr: thighs and knees. crouch: how far the hips sink.
  */
 export const READY = { lean: 0.05, twist: 0, roll: 0, ...GUARD, rr: 0, lx: 0.05, lz: 0.08, le: -0.25, ll: 0, lr: 0, kl: 0, kr: 0, crouch: 0, hx: 0, hy: 0 };
 const KEYS = Object.keys(READY);
@@ -951,12 +969,62 @@ function dressed(p, sp, t, c, gait) {
     const [l, r] = [sp.lean + sp.lx + sp.le, sp.lean + sp.rx + sp.re];
     [l, r].forEach((a, i) => { p.sleeves[i].rotation.x = clamp(-a * 0.82, -0.6, 2.1) + Math.sin(t * 2.2 + i * 1.7) * 0.03; });
   }
+  // What is carried upright (a branched candlestick, a jug) stays upright in the hand.
+  if (p.upright) p.upright.rotation.set(-(sp.lean + sp.lx + sp.le) + sp.hy + Math.sin(c * 2) * 0.03 * gait, 0, sp.lz * 0.8 + (p.tip || 0));
   const tick = Math.floor(t) + ease(clamp((t % 1) / 0.16, 0, 1));
   if (p.key) p.key.rotation.z = tick * 0.42;
   if (p.rings) {
     p.rings[0].rotation.y = t * 0.9;
     p.rings[1].rotation.set(0.5, t * -1.7, 0);
   }
+}
+
+const _g = { a: new THREE.Vector3(), d: new THREE.Vector3(), v: new THREE.Vector3(), w: new THREE.Vector3(), m: new THREE.Matrix4(), q: new THREE.Quaternion(), r: new THREE.Quaternion(), z: new THREE.Vector3(0, 0, 1), one: new THREE.Quaternion() };
+/** Turns the wrist up until nothing of the weapon is in the floor. `p.reach`: [along it, out to its edge] of what goes lowest. */
+function offFloor(p, sp) {
+  const roll = Math.max(0, Math.cos(sp.rr));
+  for (let i = 0; i < 40; i++) {
+    _g.m.makeTranslation(0, p.hip.position.y, 0);
+    for (const o of [p.body, p.armR, p.elbowR, p.handR]) { o.updateMatrix(); _g.m.multiply(o.matrix); }
+    const e = _g.m.elements;
+    const along = p.sword.position.z;
+    let low = 1;
+    for (const [z, x] of p.reach) low = Math.min(low, e[13] + e[9] * (z * S + along) - Math.abs(e[5]) * x * S * roll);
+    if (low > 0.02) return;
+    p.handR.rotation.x -= 0.035;
+  }
+}
+/**
+ * The left hand on the haft that the right one swings: `p.second.at` voxels along it from the right fist (below 0 toward
+ * the butt), or as near to that as the arm reaches. `w` is how far it has taken hold, 0 to 1.
+ */
+function grasp(p, w) {
+  const [upper, fore] = [-p.elbowL.position.y, -p.handL.position.y];
+  _g.m.identity();
+  for (const o of [p.armR, p.elbowR, p.handR]) { o.updateMatrix(); _g.m.multiply(o.matrix); }
+  _g.a.setFromMatrixPosition(_g.m).sub(p.armL.position);
+  _g.d.setFromMatrixColumn(_g.m, 2).normalize();
+  // Along the haft, the stretch of it within reach.
+  const far = (upper + fore) * 0.985;
+  const mid = -_g.a.dot(_g.d);
+  const off2 = _g.a.lengthSq() - mid * mid;
+  const half = Math.sqrt(Math.max(0, far * far - off2));
+  const at = clamp(p.second.at * S, mid - half, mid + half);
+  _g.v.copy(_g.a).addScaledVector(_g.d, at);
+  const reach = clamp(_g.v.length(), Math.abs(upper - fore) + 0.02, far);
+  const bend = -Math.acos(clamp((reach * reach - upper * upper - fore * fore) / (2 * upper * fore), -1, 1));
+  _g.v.normalize();
+  _g.w.set(0, -upper - fore * Math.cos(bend), -fore * Math.sin(bend)).normalize();
+  _g.q.setFromUnitVectors(_g.w, _g.v);
+  // The elbow stands a little out from the ribs.
+  _g.q.premultiply(_g.r.setFromAxisAngle(_g.v, p.second.out ?? 0.5));
+  p.armL.quaternion.slerp(_g.q, w);
+  p.elbowL.rotation.x += (bend - p.elbowL.rotation.x) * w;
+  // The fist turns to the haft, by the shorter way.
+  _g.q.copy(p.armL.quaternion).multiply(p.elbowL.quaternion).invert();
+  _g.d.applyQuaternion(_g.q);
+  if (_g.d.z < 0) _g.d.negate();
+  p.handL.quaternion.copy(_g.one).slerp(_g.r.setFromUnitVectors(_g.z, _g.d), w);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1041,6 +1109,13 @@ export function animate(m, dt, ctx) {
   const sp = poseRig(m, T, dt, { hk, t, lookSm }, { undead, gait, c, idle: st === 'idle', rate: attacking ? 14 + 60 * clamp((s + windDur) / 0.12, 0, 1) : 11 });
 
   if (p.guard) dressed(p, sp, t, c, gait);
+  if (p.reach) offFloor(p, sp);
+  if (p.second) {
+    const idle = p.second.idle ?? 1;
+    m.held2 ??= idle;
+    m.held2 += ((attacking || gait > 0.15 || st === 'chase' ? 1 : idle) - m.held2) * Math.min(1, dt * (attacking ? 20 : 9));
+    grasp(p, m.held2);
+  }
 
   if (undead) {
     const talk = st === 'idle' || st === 'chase' ? Math.max(0, Math.sin(t * 15)) * (Math.sin(t * 0.8) > 0.2 ? 0.14 : 0.02) : 0;

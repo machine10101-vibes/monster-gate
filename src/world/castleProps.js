@@ -629,9 +629,9 @@ export function buildBanner(kind = 0, seed = 1, w = 1.5, tall = 3.8) {
     const v = y + tall * 0.42;
     const r = Math.hypot(x, v);
     if (kind === 0) {
-      // A crescent in a ring of eight thorns.
+      // A crescent, its horns up, in a ring of eight thorns.
       const t = Math.abs(mod(Math.atan2(v, x) * 1.2732, 1) - 0.5);
-      return (r < 0.36 && Math.hypot(x - 0.15, v - 0.06) > 0.29) || (r > 0.44 && r < 0.6 - t * 0.5) || Math.abs(r - 0.46) < 0.035;
+      return (r < 0.36 && Math.hypot(x, v - 0.16) > 0.29) || (r > 0.44 && r < 0.6 - t * 0.5) || Math.abs(r - 0.46) < 0.035;
     }
     if (kind === 1) return (v > 0 && v < 0.4 && Math.abs(x) < 0.3 - Math.max(0, 0.24 - v) * 0.8) || (Math.abs(x) < 0.05 && v > -0.3 && v < 0.1) || (v < -0.24 && v > -0.36 && Math.abs(x) < 0.22);
     if (kind === 2) return r < 0.4 && Math.abs(mod(r * 7 + Math.atan2(v, x) * 0.9, 1) - 0.5) > 0.16;
@@ -1462,7 +1462,7 @@ export function buildAltar(seed = 1) {
     const v = y - 3.05;
     const r = Math.hypot(x, v);
     const t = Math.abs(mod(Math.atan2(v, x) * 1.9099, 1) - 0.5);
-    return (r < 0.62 && Math.hypot(x - 0.26, v - 0.1) > 0.5) || (r > 0.7 && r < 0.93 - t * 0.44) || (Math.abs(x) < 0.07 && v < -0.6) ? -1 : 1;
+    return (r < 0.62 && Math.hypot(x, v - 0.28) > 0.5) || (r > 0.7 && r < 0.93 - t * 0.44) || (Math.abs(x) < 0.07 && v < -0.6) ? -1 : 1;
   }, (x, y) => (Math.hypot(x, y - 3.05) > 0.68 ? SILVER[2] : SILVER[5]));
   for (const [x, h] of [[-1.9, 0.5], [-1.55, 0.34], [-1.2, 0.62], [1.2, 0.62], [1.55, 0.34], [1.9, 0.5]]) { Y.rod(x, 0.36, 1.5, 1.6, 0.1, SILVER[4]); candle(Y, x, 1.6, 0.36, h, 0.065); }
   for (let k = 0; k < 9; k++) candle(Y, -2.6 + (k % 3) * 0.24, 0.2, 1.1 + Math.floor(k / 3) * 0.24, 0.2 + h1(k, seed) * 0.4, 0.06);

@@ -34,7 +34,7 @@ const OF = {
   scorpion: 'venom', velthra: 'blood', thornling: 'blood', skyrend: 'storm', stormfledgling: 'storm', quagmaw: 'bog', bogling: 'bog', grimthresh: 'fire', strawling: 'bone', varkarn: 'stone', tuskbeetle: 'stone', morrowgaunt: 'ghost', gloamhound: 'ghost',
   bellwarden: 'deep', shellscuttler: 'deep', wraith: 'shadow',
   // The Starfall Orrery's, then Castle Sangrave's.
-  lanternmaiden: 'star', brassbull: 'gold', stararcher: 'star', twainblade: 'star', tidecrab: 'water', weigher: 'gold', midnightsting: 'venom', clockworklion: 'gold', starwright: 'storm', sunwyrm: 'sun',
+  lanternmaiden: 'star', brassbull: 'gold', stararcher: 'star', twainblade: 'star', tidecrab: 'water', weigher: 'gold', midnightsting: 'shadow', clockworklion: 'gold', starwright: 'storm', sunwyrm: 'sun',
   brasssentinel: 'gold', starreader: 'star', springwinder: 'gold', clockhound: 'gold', cogmite: 'gold',
   bleedingknight: 'blood', moonbound: 'moon', larderthing: 'stone', redhuntress: 'blood', bloodabbess: 'blood', headsman: 'steel', maskedcount: 'silver', chandelierwidow: 'fire', belfryfiend: 'stone', undyinglord: 'blood',
   palefootman: 'steel', redhandmaid: 'blood', castlehalberd: 'steel', kennelhound: 'blood', candlecrawler: 'fire',

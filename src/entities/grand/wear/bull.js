@@ -406,7 +406,9 @@ const weapons = {
     hosed(f, [[-10, 0, Z + 2], [-16, 0, Z + 4], [-18.4, 0, Z + 10]], 2.3, 2);
     f.lathe(Z + 9, Z + 16, prof([Z + 9, 3.4], [Z + 12, 3.4], [Z + 13, 2.4], [Z + 16, 3.2]), (z) => (z > Z + 15 ? met(O.brassWhite) : z > Z + 12 ? met(O.brass) : met(O.brassHi)), { cx: -18.4 });
     steam(f, [[-18.4, 0, Z + 15], [-17, 0.4, Z + 20], [-20.4, -0.6, Z + 24], [-17.4, 0, Z + 29]], 2.7);
-    return f.done({ whole: true, size: (0.015 / 2) * 0.94 });
+    // Held a little nearer its foot, where the other hand reaches it all the way round a swing.
+    const r = f.done({ whole: true, size: (0.015 / 2) * 0.94 });
+    return { ...r, oz: r.oz - 5 };
   },
 };
 
@@ -441,5 +443,5 @@ export const bull = {
   cover: { brassbullset: { skin: hideUnder, belt: (x, y, z, b) => (b ? O.brassHi : I.iron) } },
   weapons,
   rings: { korvausring },
-  trails: { korvausmaul: { b: [0, 0, 1.02], t: [0, 0, 1.62], col: 0xff7a20, hot: 0xfff0c0 } },
+  trails: { korvausmaul: { b: [0, 0, 1.05], t: [0, 0, 1.65], col: 0xff7a20, hot: 0xfff0c0 } },
 };
