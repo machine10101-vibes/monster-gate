@@ -162,7 +162,7 @@ const stance = (m) => m.windAt || m;
 const STAND = P({ lean: 0.1, twist: 0.3, rx: -0.66, rz: -0.2, re: -1.25, rb: -1.05, aim: 1, ay: 1.0, rr: 0.1, lx: -0.55, lz: 0.05, le: -0.85, grip: 1, ll: -0.2, lr: 0.2, kl: 0.18, kr: 0.2, crouch: 0.06, hx: 0.1 });
 
 const HELD = P({ lean: -0.24, twist: 0.18, rx: -2.78, rz: -0.34, re: -0.5, rb: -2.05, aim: 1, lx: -2.65, le: -0.5, grip: 1, ll: -0.36, lr: 0.36, kl: 0.1, kr: 0.12, up: 0.04, hx: -0.34 });
-const SUNK = P({ lean: 0.78, twist: 0.12, rx: -1.02, rz: -0.36, re: -0.2, rb: 0.4, aim: 1, lx: -1.0, le: -0.3, grip: 1, ll: -0.72, lr: 0.56, kl: 0.66, kr: 0.42, crouch: 0.24, fwd: 0.14, hx: 0.1 });
+const SUNK = P({ lean: 0.78, twist: 0.12, rx: -1.02, rz: -0.36, re: -0.2, rb: 0.02, aim: 1, lx: -1.0, le: -0.3, grip: 1, ll: -0.72, lr: 0.56, kl: 0.66, kr: 0.42, crouch: 0.24, fwd: 0.14, hx: 0.1 });
 const LEVEL = P({ lean: 0.2, twist: 0.4, rx: -1.15, rz: 0.1, re: -0.4, rb: 0.08, rr: -1.57, aim: 1, ay: 0.7, lx: -1.25, lz: -0.2, le: -0.3, grip: 1, ll: -0.42, lr: 0.42, kl: 0.4, kr: 0.4, crouch: 0.22, hx: 0.05 });
 const FLUNG = P({ lean: -0.06, twist: 0, rx: -1.0, rz: 1.35, re: -0.12, rb: -0.5, rr: 1.2, aim: 0.8, ay: 1.1, lx: -1.0, lz: 1.4, le: -0.1, ll: -0.36, lr: 0.36, kl: 0.3, kr: 0.3, crouch: 0.16, hx: -0.3 });
 
@@ -175,8 +175,8 @@ const moves = {
       [-0.42, HELD],
       [-0.13, but(HELD, { lean: -0.3, rb: -2.2, up: 0.07, hx: -0.4 })],
       [0, SUNK, 'in'],
-      [0.1, but(SUNK, { lean: 0.84, rb: 0.46, crouch: 0.3, hx: 0.2 }), 'out'],
-      [0.55, but(SUNK, { lean: 0.7, rb: 0.38 })],
+      [0.1, but(SUNK, { lean: 0.8, rb: 0.07, crouch: 0.28, hx: 0.2 }), 'out'],
+      [0.55, but(SUNK, { lean: 0.7, rb: 0.04 })],
       [1.2, null],
     ],
     live(m, i) {

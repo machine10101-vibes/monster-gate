@@ -205,7 +205,7 @@ export const SANGRAVE_TRINKETS = [
     desc: "Ser Aldric's war banner, worn as a cloak since he lost the pole: crimson with a white rose on it, slashed to ribbons below the knee, held at the shoulders by two silver thorns." },
   { id: 'lupharrneck', slot: 'neck', name: 'The Broken Collar', monster: 'moonbound', def: 4, req: { reqAgility: 90 }, bonus: { crit: 0.1, stamina: 35 },
     desc: 'A heavy collar of silver with the lock torn out of it, a length of broken chain hanging from the ring and a moonstone set where the key went.' },
-  { id: 'gristlering', slot: 'ring', name: "The Cook's Ring", monster: 'larderthing', def: 4, req: { reqDefense: 91 }, bonus: { hp: 88, stamina: 24 },
+  { id: 'gristlering', slot: 'ring', name: "The Cook's Ring", monster: 'larderthing', def: 4, req: { reqDefense: 91 }, bonus: { hp: 90, stamina: 24 },
     desc: "A plain thick band of pewter with a crossed knife and spoon on it. It was found inside him, and it was not the only one." },
   { id: 'thorneneck', slot: 'neck', name: 'Rose Under Glass', monster: 'redhuntress', def: 3, req: { reqAgility: 92 }, bonus: { ranged: 0.08, crit: 0.08 },
     desc: 'A red rose no bigger than a coin under a dome of glass on a choker of black ribbon. It has one petal left to drop and has not dropped it.' },
@@ -217,11 +217,11 @@ export const SANGRAVE_TRINKETS = [
     desc: 'A silver signet with a little white mask on it. The mask is smiling when it is put on and is not smiling when it is taken off.' },
   { id: 'widowcape', slot: 'cape', name: "Widow's Veil", monster: 'chandelierwidow', def: 4, req: { reqSpirit: 93 }, bonus: { mana: 56, spell: 0.1, crit: 0.05 },
     desc: 'A long veil of white web over black, beaded with wax, a small black spider in jet at each shoulder to hold it and eight candles\' worth of light caught in the hem.' },
-  { id: 'noctharyxneck', slot: 'neck', name: 'The Quiet Clapper', monster: 'belfryfiend', def: 6, req: { reqDefense: 93 }, bonus: { hp: 116, stamina: 32 },
+  { id: 'noctharyxneck', slot: 'neck', name: 'The Quiet Clapper', monster: 'belfryfiend', def: 6, req: { reqDefense: 93 }, bonus: { hp: 120, stamina: 32 },
     desc: "The clapper out of the cracked bell, cut down to the size of a thumb and hung on a chain of green bronze between two little stone wings. Without it the bell rings anyway." },
   { id: 'sangravecape', slot: 'cape', name: 'Mantle of the Long Winter', monster: 'undyinglord', def: 8, req: { reqDefense: 97 }, bonus: { hp: 200, melee: 0.09, spell: 0.1, stamina: 30 },
     desc: "Lord Vorkhail's own cloak: black outside and blood red within, a collar that stands up behind the head in two points, held by a silver bat with its wings shut. The hem is always a little behind, and it is never still." },
-  { id: 'sangravering', slot: 'ring', name: 'The Bargain', monster: 'undyinglord', def: 4, req: { reqDefense: 97 }, bonus: { hp: 84, mana: 50, crit: 0.09 },
+  { id: 'sangravering', slot: 'ring', name: 'The Bargain', monster: 'undyinglord', def: 4, req: { reqDefense: 97 }, bonus: { hp: 80, mana: 50, crit: 0.09 },
     desc: 'A silver ring of thorns that grow inward as well as out, round one drop of red that has not dried. It was signed for. There is a name engraved inside, and lately it is not his.' },
 ];
 

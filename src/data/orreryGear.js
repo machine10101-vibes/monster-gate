@@ -172,7 +172,7 @@ export const ORRERY_SUITS = [
 /** Whole shields that are nobody's suit: the Crab's and the Scorpion's armour. */
 export const ORRERY_SHIELDS = [
   {
-    id: 'brachyonshield', name: 'The Tide Gate', monster: 'tidecrab', def: 17, req: { reqDefense: 92 }, bonus: { hp: 96, stamina: 20 },
+    id: 'brachyonshield', name: 'The Tide Gate', monster: 'tidecrab', def: 17, req: { reqDefense: 92 }, bonus: { hp: 100, stamina: 20 },
     desc: "The door of the lock that fed the Tide Engine, off its hinges: a broad arched slab of green brass and wet black oak, a wheel in the middle to open it, barnacles up to the high-water line, and Brachyon's own great claw closed over the top edge.",
   },
   {
@@ -185,15 +185,15 @@ export const ORRERY_SHIELDS = [
 export const ORRERY_TRINKETS = [
   { id: 'ilvaneneck', slot: 'neck', name: 'The Littlest Lantern', monster: 'lanternmaiden', def: 4, req: { reqSpirit: 88 }, bonus: { mana: 62, spell: 0.13 },
     desc: 'A lantern the size of a thumbnail on a chain of brass links, blue glass on eight sides, with a moth asleep in it. It wakes when somebody is lost.' },
-  { id: 'korvausring', slot: 'ring', name: "Korvaus's Nose Ring", monster: 'brassbull', def: 3, req: { reqDefense: 90 }, bonus: { hp: 82, melee: 0.07 },
+  { id: 'korvausring', slot: 'ring', name: "Korvaus's Nose Ring", monster: 'brassbull', def: 3, req: { reqDefense: 90 }, bonus: { hp: 80, melee: 0.07 },
     desc: "A heavy open band of brass with a ball at each end of it, hot on the inside. It was never clear who had the nerve to put it in." },
   { id: 'serethacloak', slot: 'cape', name: 'Cloak of Falling Stars', monster: 'stararcher', def: 5, req: { reqAgility: 90 }, bonus: { ranged: 0.07, crit: 0.08, stamina: 24 },
     desc: 'A long cloak of midnight feathers that turns to night sky below the knee: small lights come loose at the shoulders, fall the length of it and go out at the hem.' },
   { id: 'vaelisring', slot: 'ring', name: 'The Other Half', monster: 'twainblade', def: 2, req: { reqAttack: 90 }, bonus: { crit: 0.1, melee: 0.05 },
     desc: 'Half of it gold and half of it silver, with a break in the band where the two do not meet. There was another one. He was wearing that too.' },
-  { id: 'brachyonneck', slot: 'neck', name: 'Tide Gauge', monster: 'tidecrab', def: 5, req: { reqDefense: 90 }, bonus: { hp: 112, stamina: 30 },
+  { id: 'brachyonneck', slot: 'neck', name: 'Tide Gauge', monster: 'tidecrab', def: 5, req: { reqDefense: 90 }, bonus: { hp: 110, stamina: 30 },
     desc: 'A brass tube of green water with a float in it, hung upright on a cord of tarred rope. It rises when the sea does, wherever the sea is.' },
-  { id: 'oramundneck', slot: 'neck', name: 'Feather and Weight', monster: 'weigher', def: 5, req: { reqDefense: 92 }, bonus: { hp: 104, melee: 0.08 },
+  { id: 'oramundneck', slot: 'neck', name: 'Feather and Weight', monster: 'weigher', def: 5, req: { reqDefense: 92 }, bonus: { hp: 100, melee: 0.08 },
     desc: 'A little pair of scales on a blue ribbon, a gold feather in one pan and a lead weight in the other. They balance. He would not say which of them had been altered.' },
   { id: 'skathrixring', slot: 'ring', name: 'Midnight Band', monster: 'midnightsting', def: 2, req: { reqAgility: 91 }, bonus: { crit: 0.1, ranged: 0.07 },
     desc: 'A band of blue-black chitin that closes on the finger by itself, a violet bead held up over it on a curved sting. Point it away from friends.' },

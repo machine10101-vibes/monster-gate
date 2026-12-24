@@ -158,6 +158,11 @@ Each: task / iteration / what was tried / error / cause / why again / outcome. A
     saved as it stood, eight started afresh on the open parts / going on.
 13. The Star Archer / 1 / bow upright beside her / "its feet are -0.29 from the floor" / the bow's lower limb went through
     the floor / hand raised, bow laid over in the crouch / 3 of 3.
+14. Health on shields and trinkets / 1 / seven new pieces gave 96, 82, 112 and so on / `tests/balance-rescale.test.js`:
+    "brachyonshield health bonus is in the new scale" / the game's gear gives health in tens / rounded to tens / 4 of 4.
+15. Whole suite with sculpts still missing / 1 / three parts and the build at once / stopped by the 10 minute limit with
+    one part unfinished (2,992 passed, 16 failed: 14 for missing sculpts, one boss half made, and no. 14) / four cores
+    shared with eight helpers / to be run whole once every sculpt is in / open.
 
 ## Release status
 
