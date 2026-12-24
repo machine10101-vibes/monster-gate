@@ -90,3 +90,7 @@ Approved by the owner on 2026-12-24: "Merge and publish and update database and 
 
 - Database: the live `grant_world_reward` was the same as the file of `20261223173054` before, so the migration adds twenty ids and changes nothing else. Applied as `20261224003808` and the file renamed to match; the live function is the same as the file after it, with the same permissions.
 - No edge function: none of their files changed. `_shared/ledger.js` reads the catalog, but only the dashboard page loads it, not a function.
+- PR #881 squash-merged as `1e1def19` once `test-and-build`, `verify` and `verify-xp-persistence` passed.
+- Site: `Build and publish GitHub Pages` (run 51477075682) and the production verification (51477075777) passed; `version.json` on monstergate.online reads `1e1def1`, and both bosses, both mini bosses and the forged gear are in its scripts. The Supabase check on main passed with the renamed migration.
+- World 1: Render deploy `dep-dcm785oae00c7390ug40` live at 01:25 UTC on 2026-12-24, with nobody online. `/healthz` answers `ok`, build `1e1def19dcd5`.
+- Not checked: a phone, a real graphics card, or a hunter walking into either den on the live world.
