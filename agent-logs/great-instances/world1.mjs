@@ -192,6 +192,15 @@ async function compare(name, list, cx, cz) {
     if (apart <= 1 && !wrong.length) break;
   }
   wrong.forEach(problem);
+  if (wrong.length) {
+    // What each screen was told of them, and what it has drawn instead.
+    const ids = list.map((m) => m.id);
+    for (const h of both) console.log(h.name, JSON.stringify(await h.page.evaluate((ids) => {
+      const g = window.__game;
+      const mine = g.monsters.filter((m) => m?.serverId);
+      return { at: [g.player.pos.x, g.player.pos.z].map(Math.round), den: g.world.den?.kind, told: g.mmo.entities.monsters.filter((e) => ids.includes(e.id)).map((e) => [e.id, e.alive, e.hp, e.zone]), drawn: mine.filter((m) => ids.includes(m.serverId)).map((m) => [m.serverId, m.dead, m.state]), all: mine.length, twice: mine.length - new Set(mine.map((m) => m.serverId)).size, errors: window.__loadErrors || 0 };
+    }, ids)));
+  }
   const extra = (await Promise.all(both.map(strays))).flat();
   step(name, { types: list.map((m) => m.type), onEach: [a.length, b.length], apart: +apart.toFixed(2), localOnly: extra });
   if (apart > 1) problem(`${name}: a monster stands ${apart.toFixed(1)} apart on the two screens`);
@@ -224,7 +233,9 @@ async function fight(m, gap, ms, want) {
 
 for (const type of TYPES) {
   if (type === 'guards') {
-    const first = monsters.filter((m) => m.crew === `${DEN}1`), n = first.length;
+    // A host may hold two halls, further apart than a hunter sees: they stand in the one with the caster.
+    const host = monsters.filter((m) => m.crew === `${DEN}1`), eye = host.find((m) => m.type === SHOOTER);
+    const first = host.filter((m) => Math.hypot(m.x - eye.x, m.z - eye.z) < 60), n = first.length;
     const cx = first.reduce((k, m) => k + m.x, 0) / n, cz = first.reduce((k, m) => k + m.z, 0) / n;
     await compare('first host', first, cx, cz + 4);
     const shooter = monsters.find((m) => m.type === SHOOTER);

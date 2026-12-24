@@ -26,6 +26,10 @@ Read as: both on Casindora; "each box" is each boss, "lower" is lore, "monster g
 
 - Saved places. A hunter who left the game anywhere on the south-east of Casindora or in any of its instances was saved at z 900 at most, off the map (`WORLD_BOUNDS` in `server/persistence/schema.js` stopped short of the instances). This was already so for the older instances. The bounds now hold the whole map, and a hunter already saved in the wrong place comes back at the entrance of the instance they were in line with (`lostInstance` in `server/content.js`).
 
+## Cost
+
+Triangles of each monster: the twenty bosses 47k (Omm) to 136k (the Duke), the guards 23k to 42k. Beside those already live: Great Sphinx 159k, Pit Tyrant 165k, Cinder Thrall 56k, Orc Warrior 38k.
+
 @@CHECKS@@
 
 ## Failures and retries (all 2026-12-24, UTC)
@@ -40,6 +44,7 @@ Read as: both on Casindora; "each box" is each boss, "lower" is lore, "monster g
 - 08:20, two hunters on World 1, iteration 1. Error: `gravehusk_9 is drawn 5.5 from where World 1 has it`. Cause: the check looked while the guard was still walking back to its post. Retry: look again until it stands. Outcome: 0 apart.
 - 08:24, merging main (#888 to #891). Five files conflicted (`server/world.js`, `vfx.js`, `areaBossAI.js`, `monsters.js`, `pirateAI.js`). Both sides were kept. My nine new strokes and ten many-legged bodies were moved to main's blow clock (`strokes.js`), so the weapon arrives with the damage.
 - 08:26, `tests/monster-blows.test.js` (new on main), iteration 1. Error: `something shows as it lands` for six bosses, and `easeOut is not defined`. Causes: main no longer imported `easeOut` where the leap needs it; and a real fault of mine from the start: on World 1 none of the twenty bosses drew its marks or its strikes, because the function was exported as `grandBossState` and the game calls `serverState`. My server tests could not see it, and my pictures had been taken with the solo brain. Retry: right name. Outcome: 26 of 26, and `tests/great-bosses-screen.test.js` now checks every attack's marks and strike on a World 1 hunter's screen.
+- 08:32 to 08:36, main's film tool (`agent-logs/monster-attacks/film.mjs`), all 104 attacks of the twenty bosses and six guards. No errors, but the pictures showed: beams burnt to white; Khezzik's sting left standing in the air as it struck; no ribbon behind the bare hands of Grimmaul, Vorgrath, Patchwork and the Gravehusks, because the hands are carved with the forearm and the ribbon was asked of the empty hand joint; powder smoke from the priests' and moth-callers' spells; a thrust's light starting where the head had been; the centipede's ribbon behind its feelers. All mended and filmed again. The new test also asks for a ribbon.
 
 ## Reflection
 
