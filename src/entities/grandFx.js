@@ -130,9 +130,9 @@ export function strikeGrand(m, skill, api) {
   const run = ['line', 'fan', 'cross'].includes(s.shape);
   // What reaches out from it to where it lands: spit, a thrown net, a bolt.
   if (kind.bolt || ['spit', 'volley', 'breath', 'beam', 'thrust', 'sting'].includes(s.part)) {
-    // A sting leaves the end of the tail; the rest leaves the head.
+    // A sting leaves the end of the tail, a thrust the blade held low before it; the rest leaves the head.
     const tail = s.part === 'sting' && m.model?.parts?.tail?.at(-1);
-    const from = tail ? tail.getWorldPosition(new THREE.Vector3()) : api.headPoint(m);
+    const from = tail ? tail.getWorldPosition(new THREE.Vector3()) : s.part === 'thrust' ? api.bodyPoint(m, 0.9 * SCALE, 0.7 * SCALE) : api.headPoint(m);
     const to = run ? api.kit.lines(skill, at.yaw).map((yaw) => ({ x: at.x + Math.sin(yaw) * s.l, z: at.z + Math.cos(yaw) * s.l })) : spots.filter((p) => p.big || kind.bolt);
     // Many at once are thinner, or where they start would only be white.
     const thin = Math.min(1, 3.4 / Math.max(1, to.length));
