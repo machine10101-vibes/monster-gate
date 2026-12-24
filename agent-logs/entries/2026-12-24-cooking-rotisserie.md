@@ -34,4 +34,8 @@
 
 ## Release
 
-- Not merged, published or deployed. World 1 needs a deploy at release (`src/net/hunterAct.js`): until then it would drop `serve`, and other hunters would not see the fish pulled off.
+- PR #888 squash-merged on 2026-12-24 as `8ffa2e9a`, once `test-and-build` and `verify` passed.
+- Site: `verify` and `Build and publish GitHub Pages` passed for `8ffa2e9a` (run 51526889948), and its `version.json` read `8ffa2e9`. #889 (monster attacks) was merged after it, from another session, and changed none of this work's files; monstergate.online now reads `7eae505`, which holds both, and the live game files hold the cooking code.
+- World 1: deployed on Render at `7eae5059`, which holds #888 (`dep-dcmc6alckfvc73ekukag`, live 07:03 UTC). `/healthz` ok, build `7eae50590f2a`. A second deploy of the same version (`dep-dcmc6fe6927c738g15t0`) was queued behind it: both releases needed one.
+- No database or edge function change.
+- Not checked on the live site: cooking a fish while signed in. That was checked in a local World 1 only.
