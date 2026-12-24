@@ -948,7 +948,11 @@ export function buildTerrainMeshes(data, material, opt = {}) {
                 const tb2 = edgeY[di][ib] + 0.01;
                 const ba = Math.min(nTop[ia], edgeY[di][ia]) - 0.06;
                 const bb = Math.min(nTop[ib], edgeY[di][ib]) - 0.06;
-                const wc = [tr, tg, tb];
+                // On turf, snow and sand the wedge is a piece of the slope itself: it wears the top's ground and
+                // takes the slope's light. Drawn as a wall (earth, lit from the side) every one of them stood
+                // out dark, a row of saw teeth up each grassy bank.
+                const turf = ground && (sideTiles[0] === TILE.GRASS_SIDE || sideTiles[0] === TILE.SNOW_SIDE || sideTiles[0] === TILE.SAND);
+                const wc = turf ? WHITE : [tr, tg, tb];
                 quad(
                   [
                     [wx0 - wrx + ox, ba, wz0 - wrz + oz],
@@ -956,7 +960,7 @@ export function buildTerrainMeshes(data, material, opt = {}) {
                     [wx0 + wrx + ox, tb2, wz0 + wrz + oz],
                     [wx0 - wrx + ox, ta, wz0 - wrz + oz],
                   ],
-                  [dx, 0, dz],
+                  turf ? [dx * 0.5, 0.866, dz * 0.5] : [dx, 0, dz],
                   [
                     [t.u0, t.vBot],
                     [t.u1, t.vBot],
@@ -964,7 +968,7 @@ export function buildTerrainMeshes(data, material, opt = {}) {
                     [t.u0, t.vTop],
                   ],
                   [wc, wc, wc, wc],
-                  ground ? sideFace(sideTiles[0], dx, h, h - 1) : null
+                  turf ? topFace : ground ? sideFace(sideTiles[0], dx, h, h - 1) : null
                 );
               }
               continue;

@@ -278,7 +278,7 @@ export function dressSeawind(world, land, spec) {
       if (grove < 0.52 && hash2(n, 9, spec.seed) > 0.12) return false;
       const [x, z] = at(lx, lz);
       if (!world.free(x, z, 1.7)) return false;
-      const top = data.top[lz * W + lx];
+      const top = (land.look?.top || data.top)[lz * W + lx];
       const frosty = top === TILE.SNOW || top === TILE.FROST_GRASS;
       const roll = hash2(n, 4, spec.seed);
       let parts = pickM(m.oaks, n);
@@ -305,7 +305,7 @@ export function dressSeawind(world, land, spec) {
       if (!ok(lx, lz, 1.2, 6.5)) return false;
       const [x, z] = at(lx, lz);
       if (!world.free(x, z, 0.45)) return false;
-      const top = data.top[lz * W + lx];
+      const top = (land.look?.top || data.top)[lz * W + lx];
       const roll = hash2(n, 5, spec.seed);
       const parts = top === TILE.SNOW || top === TILE.FROST_GRASS ? (A ? pickM(A.frostFlowers, n) : null) : roll > 0.5 ? pickM(m.flowers, n) : pickM(m.tufts, n);
       if (!parts) return false;

@@ -6,6 +6,7 @@ import { TILES } from './tiles.js';
 import { ARCTIC_SPECS, arcticFeature, paintArcticCell, dressArctic } from './arctic.js';
 import { JUNGLE_SPECS, jungleFeature, paintJungleCell, dressJungle, finishJungle, raiseSeaRock } from './jungle.js';
 import { VOLCANIC_SPECS, volcanicFeature, paintVolcanicCell, dressVolcanic, emberAmount, gradeCinderCone } from './volcanic.js';
+import { KEEP_HALF } from './keeps.js';
 import { DESERT_SPECS, desertFeature, paintDesertCell, dressDesert, carveDesert, openLongacreSouth, openDunesEast } from './desert.js';
 import { buildHouse } from './models.js';
 import { NORTH_JUNGLE_SPECS, northFeature, paintNorthCell, dressNorthJungle, northEmber, northChill, sinkDrownedStair } from './northJungle.js';
@@ -1558,6 +1559,19 @@ export function generateRing(oak, south) {
   stitchSilverrunToGilantre(lands);
   stitchSilverrunRiver(lands);
   blendSilverrunEcotones(lands);
+  // A castle's ground is held against the sea. The shared coast cut a bay under the south-east corner of the
+  // Demon Knight's fortress, and a tower and a length of curtain wall stood in open water with nothing under them.
+  for (const land of lands) {
+    const keep = SPECS[land.kind]?.keep;
+    if (!keep) continue;
+    const hold = (land.data.hold = new Uint8Array(W * W));
+    // A rounded square that clears the corner towers, its edge uneven so the shore below it is not ruled.
+    for (let z = 0; z < W; z++)
+      for (let x = 0; x < W; x++) {
+        const d = ((x - keep.cx) ** 4 + (z - keep.cz) ** 4) ** 0.25;
+        if (d < KEEP_HALF + 9 + (fbm(x * 0.06, z * 0.06, 977, 2) - 0.5) * 26) hold[z * W + x] = 1;
+      }
+  }
   shapeCoasts(lands);
   raiseSeaRock(lands, reslope);
   sinkDrownedStair(lands, reslope);

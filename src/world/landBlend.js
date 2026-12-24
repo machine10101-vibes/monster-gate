@@ -181,7 +181,9 @@ export function countryOf(land) {
     const n = [0, 0, 0, 0, 0];
     for (let i = 0; i < d.top.length; i++) if (dry(d, i)) n[COUNTRY.get(d.top[i]) || 0]++;
     let best = 1;
-    for (let c = 2; c <= 4; c++) if (n[c] > n[best]) best = c;
+    for (let c = 2; c <= 3; c++) if (n[c] > n[best]) best = c;
+    // A green coast with broad beaches is still a green land: sand names a land only where little else grows.
+    if (n[4] > n[best] && n[4] > n[1] * 2) best = 4;
     land.country = best;
   }
   return land.country;

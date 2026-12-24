@@ -2,6 +2,7 @@ import { hash2 } from '../engine/voxel.js';
 import { TILE } from '../engine/materials.js';
 import { W, WATER_Y, ZONE } from './terrain.js';
 import { GRID } from './tiles.js';
+import { countryOf } from './landBlend.js';
 
 /**
  * Where two lands meet, their woods used to stop on the tile line: a wall of oaks, then bare meadow; green crowns,
@@ -104,7 +105,10 @@ function climateOf(tile) {
 function climateAt(land, x, z, plan = false) {
   const i = cellOf(land, x, z);
   if (i < 0) return 0;
-  return climateOf((!plan && land.look?.top ? land.look.top : land.data.top)[i]);
+  const tile = (!plan && land.look?.top ? land.look.top : land.data.top)[i];
+  // In the ash country bare earth and cinder gravel are burnt ground like the ash beside them.
+  if ((tile === TILE.DIRT || tile === TILE.GRAVEL) && countryOf(land) === 3) return 3;
+  return climateOf(tile);
 }
 
 function cellOf(land, x, z) {
