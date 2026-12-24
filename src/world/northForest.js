@@ -359,7 +359,10 @@ export function dressNorthForest(world, land, spec) {
   const data = land.data;
   const D = spec.dress;
   const at = (lx, lz) => [land.x0 + lx + 0.5, land.z0 + lz + 0.5];
-  const topAt = (lx, lz) => data.top[lz * W + lx];
+  // The ground as it is drawn: the border with a snow land is drawn out of true (landBlend.js), and what stands
+  // on the ground goes by what the ground looks like.
+  const drawnTop = land.look?.top || data.top;
+  const topAt = (lx, lz) => drawnTop[lz * W + lx];
   const ok = (lx, lz, lo, hi) => {
     const i = lz * W + lx;
     const h = data.H[i];

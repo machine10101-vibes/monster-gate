@@ -487,6 +487,8 @@ function dressMine(world, land, D, m) {
       const pz = z + dz;
       if (!world.free(px, pz, rad * 0.55)) continue;
       if (world.overLedge(px, pz, 0.45 * scale)) continue;
+      // The pit's south rim runs down the beach: nothing of the works stands in the sea.
+      if (world.isWater(px, pz)) continue;
       world.putAt(parts, px, pz, rot, scale);
       world.circle(px, pz, rad * 0.5);
       world.occupy(px, pz, rad);
@@ -517,7 +519,8 @@ function dressMine(world, land, D, m) {
   const piles = [
     [cx + rimR * 0.55, cz - rimR * 0.2],
     [cx - rimR * 0.45, cz + rimR * 0.4],
-    [cx + 6, cz + rimR + 4],
+    // On the south bank of the pit: the sea is a dozen steps beyond it.
+    [cx + 6, cz + pitR + 2.5],
   ];
   piles.forEach(([x, z], i) => place(buildOrePile(3 + i), x, z, i * 0.6, 3.6, 2.2, true));
   for (let a = 0; a < 16; a++) {
@@ -525,7 +528,7 @@ function dressMine(world, land, D, m) {
     const x = cx + Math.cos(ang) * (rimR - 1.5);
     const z = cz + Math.sin(ang) * (rimR - 1.5);
     if (Math.abs(x - cx) < rampHW + 1 && z < cz - pitR) continue;
-    if (!world.free(x, z, 0.4)) continue;
+    if (!world.free(x, z, 0.4) || world.isWater(x, z)) continue;
     world.torch(x, z, 0xffb060);
   }
   // A miners' yard north of the ramp: tents, crates, an anvil.

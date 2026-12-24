@@ -352,6 +352,7 @@ export function sideTilesFor(tl, top, width, depth, x, z) {
 }
 
 const CHUNK = 24;
+const UP = [0, 1, 0];
 
 // Natural ground that can creep into its neighbour: snow drifts over the rim of a frozen pond as shingle
 // spills onto sand. Laid or worked ground (paths, cobbles, brick, flagstones, furrows) and lava keep the edge
@@ -687,6 +688,58 @@ export function buildTerrainMeshes(data, material, opt = {}) {
   const uvCache = {};
   const uvOf = (t) => (uvCache[t] ??= tileUV(t));
 
+  // Where the top of each cell is drawn at its four corners (north-west, south-west, south-east, north-east),
+  // worked out once: the slopes are lit from them.
+  const tops = new Float64Array(width * depth * 4);
+  const lean = new Float64Array(width * depth * 2);
+  for (let z = 0; z < depth; z++) {
+    for (let x = 0; x < width; x++) {
+      const i = z * width + x;
+      if (ground && sunk[i]) {
+        tops.fill(NaN, i * 4, i * 4 + 4);
+        continue;
+      }
+      const roll = smooth && !cliffCell(x, z);
+      const at = roll ? cornerH : (vx, vz) => weldOf(x, z, vx, vz);
+      const y00 = (tops[i * 4] = at(x, z));
+      const y01 = (tops[i * 4 + 1] = at(x, z + 1));
+      const y11 = (tops[i * 4 + 2] = at(x + 1, z + 1));
+      const y10 = (tops[i * 4 + 3] = at(x + 1, z));
+      // How the cell's top leans: the fall along x and along z, over its four corners.
+      lean[i * 2] = (y10 + y11 - y00 - y01) / 2;
+      lean[i * 2 + 1] = (y01 + y11 - y00 - y10) / 2;
+    }
+  }
+  /**
+   * The way the ground faces at a grid corner, for the cell whose top stands at height `y` there: the lean of
+   * every cell that meets it at that height, taken together. A bank that crosses the plan at an angle is a chain
+   * of sloping cells set corner to corner; lit one by one they showed as a row of dark teeth, lit this way the
+   * bank is one slope.
+   */
+  const facing = (vx, vz, y, own) => {
+    let gx = 0;
+    let gz = 0;
+    let n = 0;
+    for (let k = 0; k < 4; k++) {
+      const cx = vx - (k === 0 || k === 1 ? 1 : 0);
+      const cz = vz - (k === 0 || k === 3 ? 1 : 0);
+      if (!inTile(cx, cz)) continue;
+      const c = cz * width + cx;
+      // The corner of that cell which lies on this grid corner.
+      const yc = tops[c * 4 + (k === 0 ? 2 : k === 1 ? 3 : k === 2 ? 0 : 1)];
+      if (!(Math.abs(yc - y) < 0.02)) continue;
+      gx += lean[c * 2];
+      gz += lean[c * 2 + 1];
+      n += 1;
+    }
+    if (!n) return own;
+    gx /= n;
+    gz /= n;
+    if (gx === 0 && gz === 0) return UP;
+    const l = Math.hypot(gx, 1, gz);
+    return [-gx / l, 1 / l, -gz / l];
+  };
+
   for (let cz = 0; cz < depth; cz += CHUNK) {
     for (let cx = 0; cx < width; cx += CHUNK) {
       const pos = [];
@@ -698,7 +751,7 @@ export function buildTerrainMeshes(data, material, opt = {}) {
       const shifts = [];
 
       // `face`: [layer, face code, and for a wall the height of its lip and its foot].
-      const quad = (p, n, uvs, cols, face) => {
+      const quad = (p, n, uvs, cols, face, each = null) => {
         const base = pos.length / 3;
         for (let k = 0; k < 4; k++) {
           let px = p[k][0];
@@ -710,7 +763,8 @@ export function buildTerrainMeshes(data, material, opt = {}) {
             shifts.push(Math.round(moved[0] * 254), Math.round(moved[1] * 254), 0, 0);
           } else if (ground) shifts.push(0, 0, 0, 0);
           pos.push(px, p[k][1], pz);
-          nor.push(n[0], n[1], n[2]);
+          const nk = each ? each[k] : n;
+          nor.push(nk[0], nk[1], nk[2]);
           if (ground) {
             const [layer, code, lip = 0, foot = 0] = face;
             faces.push(layer, code, clamp(Math.round((lip - p[k][1]) * 16), 0, 255), clamp(Math.round((lip - foot) * 16), 0, 255));
@@ -766,17 +820,11 @@ export function buildTerrainMeshes(data, material, opt = {}) {
           ];
           const uvs = [0, 1, 2, 3].map((k) => baseUV[(k + rot) % 4]);
           const roll = smooth && !cliffCell(x, z);
-          let y00 = roll ? cornerH(x, z) : h;
-          let y01 = roll ? cornerH(x, z + 1) : h;
-          let y11 = roll ? cornerH(x + 1, z + 1) : h;
-          let y10 = roll ? cornerH(x + 1, z) : h;
+          const y00 = tops[i * 4];
+          const y01 = tops[i * 4 + 1];
+          const y11 = tops[i * 4 + 2];
+          const y10 = tops[i * 4 + 3];
           const weldCorner = (vx, vz) => weldOf(x, z, vx, vz);
-          if (!roll) {
-            y00 = weldCorner(x, z);
-            y01 = weldCorner(x, z + 1);
-            y11 = weldCorner(x + 1, z + 1);
-            y10 = weldCorner(x + 1, z);
-          }
           const border = x === 0 || z === 0 || x === width - 1 || z === depth - 1;
           const pad = grassy ? (border ? 0.04 : 0.015) : 0;
           // Cells drawn off the plan share their corners exactly. Only a land's outer edge laps over the next land.
@@ -815,16 +863,29 @@ export function buildTerrainMeshes(data, material, opt = {}) {
               topN[1] = 1;
               topN[2] = 0;
             }
-            if (!grassy && aos[0] + aos[2] > aos[1] + aos[3]) quad(ps, topN, uvs, cs, topFace);
-            else if (!grassy) {
+            // A sloping top is lit corner by corner, each corner facing the way the ground round it does.
+            const level = y00 === y01 && y00 === y11 && y00 === y10;
+            // (A level top beside a slope shares the slope's corners, and faces their way there.)
+            let ns = [facing(x, z, y00, topN), facing(x, z + 1, y01, topN), facing(x + 1, z + 1, y11, topN), facing(x + 1, z, y10, topN)];
+            if (grassy) for (let k = 0; k < 4; k++) if (ns[k][1] < 0.55) ns[k] = UP;
+            if (level && ns.every((v) => v === UP)) ns = null;
+            // It folds along the diagonal that lies more nearly level, so a single dropped corner is a clipped
+            // corner whichever way the bank runs. Level stone still turns its fold to its darkest corners.
+            const d02 = Math.abs(y00 - y11);
+            const d13 = Math.abs(y01 - y10);
+            // Rolling lands keep the fold rolledHeight stands a hunter on.
+            const turned = level || d02 === d13 || (roll && data.smooth) ? !grassy && !(aos[0] + aos[2] > aos[1] + aos[3]) : d02 > d13;
+            if (!turned) quad(ps, topN, uvs, cs, topFace, ns);
+            else {
               quad(
                 [ps[1], ps[2], ps[3], ps[0]],
                 topN,
                 [uvs[1], uvs[2], uvs[3], uvs[0]],
                 [cs[1], cs[2], cs[3], cs[0]],
-                topFace
+                topFace,
+                ns && [ns[1], ns[2], ns[3], ns[0]]
               );
-            } else quad(ps, topN, uvs, cs, topFace);
+            }
           }
 
           if (wetTop) continue;
@@ -934,7 +995,11 @@ export function buildTerrainMeshes(data, material, opt = {}) {
                 const tb2 = edgeY[di][ib] + 0.01;
                 const ba = Math.min(nTop[ia], edgeY[di][ia]) - 0.06;
                 const bb = Math.min(nTop[ib], edgeY[di][ib]) - 0.06;
-                const wc = [tr, tg, tb];
+                // On turf, snow and sand the wedge is a piece of the slope itself: it wears the top's ground and
+                // takes the slope's light. Drawn as a wall (earth, lit from the side) every one of them stood
+                // out dark, a row of saw teeth up each grassy bank.
+                const turf = ground && (sideTiles[0] === TILE.GRASS_SIDE || sideTiles[0] === TILE.SNOW_SIDE || sideTiles[0] === TILE.SAND);
+                const wc = turf ? WHITE : [tr, tg, tb];
                 quad(
                   [
                     [wx0 - wrx + ox, ba, wz0 - wrz + oz],
@@ -942,7 +1007,7 @@ export function buildTerrainMeshes(data, material, opt = {}) {
                     [wx0 + wrx + ox, tb2, wz0 + wrz + oz],
                     [wx0 - wrx + ox, ta, wz0 - wrz + oz],
                   ],
-                  [dx, 0, dz],
+                  turf ? [dx * 0.5, 0.866, dz * 0.5] : [dx, 0, dz],
                   [
                     [t.u0, t.vBot],
                     [t.u1, t.vBot],
@@ -950,7 +1015,7 @@ export function buildTerrainMeshes(data, material, opt = {}) {
                     [t.u0, t.vTop],
                   ],
                   [wc, wc, wc, wc],
-                  ground ? sideFace(sideTiles[0], dx, h, h - 1) : null
+                  turf ? topFace : ground ? sideFace(sideTiles[0], dx, h, h - 1) : null
                 );
               }
               continue;

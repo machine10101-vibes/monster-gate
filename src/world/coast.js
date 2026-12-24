@@ -219,7 +219,7 @@ function keepDistance(data, roads = false) {
   for (let i = 0; i < W * W; i++) {
     const keepIt = roads
       ? data.pathMask && data.pathMask[i] > 0
-      : (data.climb && data.climb[i]) || data.zone[i] === ZONE.TOWN || data.zone[i] === ZONE.MINE || KEEP_TOPS.has(data.top[i]);
+      : (data.climb && data.climb[i]) || data.hold?.[i] || data.zone[i] === ZONE.TOWN || data.zone[i] === ZONE.MINE || KEEP_TOPS.has(data.top[i]);
     if (keepIt) out[i] = 0;
   }
   // Two chamfer sweeps: near enough the true distance. Counting steps along the grid instead made every kept

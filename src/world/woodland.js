@@ -102,6 +102,21 @@ export class WorldTrees {
     return node;
   }
 
+  /** Forget a tree, or the part of one that `refs` draw (a tree taken out again before the world is drawn). */
+  remove(node, refs) {
+    if (!node || this.byId.get(node.id) !== node) return;
+    if (refs && refs.length < node.refs.length) {
+      node.refs = node.refs.filter((r) => !refs.includes(r));
+      return;
+    }
+    this.byId.delete(node.id);
+    const at = this.list.indexOf(node);
+    if (at >= 0) this.list.splice(at, 1);
+    const cell = this.grid.get(Math.floor(node.x / CELL) + ',' + Math.floor(node.z / CELL));
+    const i = cell ? cell.indexOf(node) : -1;
+    if (i >= 0) cell.splice(i, 1);
+  }
+
   /** Trees with trunks within r of (x, z). */
   near(x, z, r) {
     const out = [];

@@ -163,35 +163,6 @@ export function paintArcticCell(out, H, x, z, kind, isPath, n, spec) {
   }
 }
 
-/** Soft frost creeping onto the east edge of Goldmead, so Snowfall blends in. */
-export function frostGoldmead(data) {
-  const { top, tint, forest } = data;
-  const x0 = W - 36;
-  for (let z = 0; z < W; z++) {
-    for (let x = x0; x < W; x++) {
-      const i = z * W + x;
-      if (data.pathMask[i]) continue;
-      const t = top[i];
-      if (t !== TILE.GRASS && t !== TILE.FLOWER_GRASS && t !== TILE.DIRT) continue;
-      const ramp = smoothstep(x0, W - 1, x);
-      const v = ramp * 0.75 + (fbm(x * 0.12, z * 0.12, 91, 2) - 0.5) * 0.9;
-      if (v > 0.62) {
-        top[i] = TILE.SNOW;
-        tint[i * 3] = 0.95;
-        tint[i * 3 + 1] = 0.97;
-        tint[i * 3 + 2] = 1;
-        forest[i] = 0;
-      } else if (v > 0.32) {
-        top[i] = TILE.FROST_GRASS;
-        tint[i * 3] = 0.88;
-        tint[i * 3 + 1] = 0.98;
-        tint[i * 3 + 2] = 0.92;
-        forest[i] = forest[i] * 0.5;
-      }
-    }
-  }
-}
-
 /* ------------------------------ dressing ------------------------------ */
 
 export function dressArctic(world, land, spec) {
@@ -239,7 +210,20 @@ export function dressArctic(world, land, spec) {
     }
     return placed;
   };
-  const snowAmt = (lx, lz) => snowCoverAt(spec, lx, lz);
+  // How much snow lies at a cell, as the ground there is drawn. The border with a greener land is drawn out of
+  // true (landBlend.js), so the plan alone put snow mounds and ice on what is drawn as meadow, and left the
+  // drawn snow beside them bare.
+  const drawnTop = land.look?.top || data.top;
+  const snowy = (lx, lz) => {
+    const t = drawnTop[lz * W + lx];
+    return t === TILE.SNOW || t === TILE.FROST_GRASS || t === TILE.ICE;
+  };
+  const snowAmt = (lx, lz) => {
+    const plan = snowCoverAt(spec, lx, lz);
+    if (!spec.blend) return plan;
+    if (!snowy(lx, lz)) return Math.min(plan, 0.25);
+    return Math.max(plan, drawnTop[lz * W + lx] === TILE.FROST_GRASS ? 0.55 : 0.85);
+  };
   const pad = (lx, lz) => (spec.pads || []).some(([cx, cz, r]) => Math.hypot(lx - cx, lz - cz) < r * 1.2);
 
   scatter(D.pines, 1, D.pines * 14, (lx, lz, n) => {
@@ -292,12 +276,12 @@ export function dressArctic(world, land, spec) {
   });
 
   scatter(D.rocks, 7, D.rocks * 10, (lx, lz, n) => {
-    if (!cellOk(lx, lz, 1.4, 8) || pad(lx, lz)) return false;
+    if (!cellOk(lx, lz, 1.4, 8) || pad(lx, lz) || !snowy(lx, lz)) return false;
     return place(A.snowRocks[n % A.snowRocks.length], lx, lz, n, 0.7 + hash2(n, 3, seed) * 0.5, { r: 0.9, collide: 0.5, occ: 0.8 });
   });
 
   scatter(D.boulders, 8, D.boulders * 12, (lx, lz, n) => {
-    if (!cellOk(lx, lz, 1.6, 8.2) || pad(lx, lz) || onMesaTop(lx, lz)) return false;
+    if (!cellOk(lx, lz, 1.6, 8.2) || pad(lx, lz) || onMesaTop(lx, lz) || !snowy(lx, lz)) return false;
     return place(A.snowBoulders[n % A.snowBoulders.length], lx, lz, n, 0.9 + hash2(n, 3, seed) * 0.5, { r: 1.5, collide: 0.9, occ: 1.4 });
   });
 

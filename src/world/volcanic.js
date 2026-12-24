@@ -283,6 +283,8 @@ export function dressVolcanic(world, land, spec) {
     const z = land.z0 + lz + 0.5;
     if (!world.free(x, z, o.r ?? 1)) return false;
     if (world.overLedge(x, z, 0.45 * scale)) return false;
+    // The ash country's stones and vents stand on its ground: none are sunk in the sea off its shore.
+    if (world.isWater(x, z)) return false;
     world.putAt(parts, x, z, rot, scale, o.opts);
     if (o.collide) world.circle(x, z, o.collide);
     if (o.occ) world.occupy(x, z, o.occ);
@@ -311,7 +313,18 @@ export function dressVolcanic(world, land, spec) {
     }
     return placed;
   };
-  const vAt = (lz) => volcAmount(spec, lz);
+  // How burnt a cell is, as its ground is drawn. The plan fades the ash country out by distance south alone, on
+  // one straight line, while the ground is drawn across that line in lobes (and the border is drawn out of true:
+  // landBlend.js). So burnt trunks and spires stood in green meadow, and green oaks in the ash beside them.
+  const drawnTop = land.look?.top || data.top;
+  const vAt = (lz, lx) => {
+    const plan = volcAmount(spec, lz);
+    if (!spec.blend || lx == null) return plan;
+    const t = drawnTop[lz * W + lx];
+    if (t === TILE.GRASS || t === TILE.FLOWER_GRASS) return Math.min(plan, 0.2);
+    if (t === TILE.ASH || t === TILE.BASALT || t === TILE.CINDER) return Math.max(plan, 0.85);
+    return plan;
+  };
 
   for (const pool of spec.lava || []) {
     const [lx, lz, r] = pool;
@@ -361,7 +374,7 @@ export function dressVolcanic(world, land, spec) {
   }
 
   scatter(D.oaks || 0, 1, (D.oaks || 0) * 14, (lx, lz, n) => {
-    const v = vAt(lz);
+    const v = vAt(lz, lx);
     if (!cellOk(lx, lz, 1.4, 7.2) || v > 0.7) return false;
     if (hash2(n, 8, seed) > 1 - v * 1.2 + 0.12) return false;
     const dying = v > 0.3;
@@ -377,7 +390,7 @@ export function dressVolcanic(world, land, spec) {
   });
 
   scatter(D.ash, 2, D.ash * 20, (lx, lz, n) => {
-    if (!cellOk(lx, lz, 1.2, 8.5) || vAt(lz) < 0.4) return false;
+    if (!cellOk(lx, lz, 1.2, 8.5) || vAt(lz, lx) < 0.4) return false;
     const grove = fbm(lx * 0.04, lz * 0.04, seed + 5, 3);
     if (grove < 0.34 + hash2(n, 3, seed) * 0.12) return false;
     const ok = place(V.ashTrees[n % V.ashTrees.length], lx, lz, n * 1.7, 0.8 + hash2(n, 3, seed) * 0.6, { r: 1.4, collide: 0.35, occ: 1.2 });
@@ -385,15 +398,15 @@ export function dressVolcanic(world, land, spec) {
     return ok;
   });
   scatter(D.thorns, 3, D.thorns * 12, (lx, lz, n) => {
-    if (!cellOk(lx, lz, 1.2, 7) || vAt(lz) < 0.4) return false;
+    if (!cellOk(lx, lz, 1.2, 7) || vAt(lz, lx) < 0.4) return false;
     return place(V.thornBushes[n % 3], lx, lz, n, 0.8 + hash2(n, 5, seed) * 0.5, { r: 0.8, collide: 0.35, occ: 0.7 });
   });
   scatter(D.blooms, 4, D.blooms * 12, (lx, lz, n) => {
-    if (!cellOk(lx, lz, 1.2, 6.5) || vAt(lz) < 0.5) return false;
+    if (!cellOk(lx, lz, 1.2, 6.5) || vAt(lz, lx) < 0.5) return false;
     return place(V.emberBlooms[n % 3], lx, lz, n, 1.1, { r: 0.5, opts: { cover: true }, light: n % 6 === 0 ? [0xff7a24, 0.35] : null });
   });
   scatter(D.spires, 5, D.spires * 16, (lx, lz, n) => {
-    if (!cellOk(lx, lz, 1.2, 7.6) || vAt(lz) < 0.7) return false;
+    if (!cellOk(lx, lz, 1.2, 7.6) || vAt(lz, lx) < 0.7) return false;
     const s = 0.9 + hash2(n, 3, seed) * 0.9;
     return place(V.obsidianSpires[n % 3], lx, lz, n * 1.3, s, { r: 2.6 * s, collide: 1.0 * s, occ: 2.2 * s, light: n % 3 === 0 ? [0xff6a1a, 1.6 * s] : null });
   });
@@ -410,15 +423,15 @@ export function dressVolcanic(world, land, spec) {
     return place(V.ashMounds[n % 4], lx, lz, n * 0.9, 0.8 + hash2(n, 3, seed) * 0.7, { r: 0.7, opts: { cover: true } });
   });
   scatter(D.vents, 9, D.vents * 40, (lx, lz, n) => {
-    if (!cellOk(lx, lz, 1.4, 6) || vAt(lz) < 0.8) return false;
+    if (!cellOk(lx, lz, 1.4, 6) || vAt(lz, lx) < 0.8) return false;
     return place(V.vents[n % 2], lx, lz, n, 1.1 + hash2(n, 3, seed) * 0.4, { r: 2.4, collide: 1.2, occ: 2, light: [0xff6a1a, 1.5] });
   });
   scatter(D.logs, 10, D.logs * 24, (lx, lz, n) => {
-    if (!cellOk(lx, lz, 1.4, 7) || vAt(lz) < 0.4) return false;
+    if (!cellOk(lx, lz, 1.4, 7) || vAt(lz, lx) < 0.4) return false;
     return place(V.logs[n % 2], lx, lz, n * 1.1, 0.95, { r: 1.8, collide: 0.8, occ: 1.4 });
   });
   scatter(D.bones, 11, D.bones * 40, (lx, lz, n) => {
-    if (!cellOk(lx, lz, 1.4, 7) || vAt(lz) < 0.5) return false;
+    if (!cellOk(lx, lz, 1.4, 7) || vAt(lz, lx) < 0.5) return false;
     return place(V.ribs[n % 2], lx, lz, n * 1.3, 1.0, { r: 5, collide: 0.8, occ: 4 });
   });
 

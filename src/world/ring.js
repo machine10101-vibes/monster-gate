@@ -3,9 +3,10 @@ import { fbm, hash2, lerp, clamp, smoothstep } from '../engine/voxel.js';
 import { TILE } from '../engine/materials.js';
 import { W, ZONE } from './terrain.js';
 import { TILES } from './tiles.js';
-import { ARCTIC_SPECS, arcticFeature, paintArcticCell, frostGoldmead, dressArctic } from './arctic.js';
+import { ARCTIC_SPECS, arcticFeature, paintArcticCell, dressArctic } from './arctic.js';
 import { JUNGLE_SPECS, jungleFeature, paintJungleCell, dressJungle, finishJungle, raiseSeaRock } from './jungle.js';
 import { VOLCANIC_SPECS, volcanicFeature, paintVolcanicCell, dressVolcanic, emberAmount, gradeCinderCone } from './volcanic.js';
+import { KEEP_HALF } from './keeps.js';
 import { DESERT_SPECS, desertFeature, paintDesertCell, dressDesert, carveDesert, openLongacreSouth, openDunesEast } from './desert.js';
 import { buildHouse } from './models.js';
 import { NORTH_JUNGLE_SPECS, northFeature, paintNorthCell, dressNorthJungle, northEmber, northChill, sinkDrownedStair } from './northJungle.js';
@@ -631,8 +632,10 @@ const SPECS = {
     banner: ['East Fields', 'Eastleas'], shade: 0, forest: 0.18, amp: 2.6, base: 3.2, seed: 56,
     rim: { e: true },
     knolls: [[80, 40, 8, 4], [110, 80, 7, 3.5], [50, 110, 6, -1.3], [90, 60, 5, 2]],
-    ponds: [[104, 34, 12.2, 9.5], [112, 120, 8.1, 5.4]],
-    brooks: [[[104, 34], [114, 58], [106, 86], [112, 120]]],
+    // The brook ends in a pool north of the Gilantre road. It used to run on to a pond at (112, 120), which the
+    // road was later laid straight through: the brook stopped dead at the road's bank and half a pond lay beyond.
+    ponds: [[104, 34, 12.2, 9.5], [104, 88, 7.6, 5.2]],
+    brooks: [[[104, 34], [114, 58], [108, 74], [104, 88]]],
     crags: [[30, 36, 14.5, 6.0]],
     // Ends where the Gilantre road takes over (openGilantreWest), already turning south-east to meet it.
     roads: [[[0, 94], [40, 90], [56, 84], [64, 80]]],
@@ -923,12 +926,17 @@ function authoredFeature(h, x, z, spec) {
     const d = Math.hypot(x - cx, z - cz);
     if (d < r && h < 11) return { h: lerp(3.2, h, d / r), kind: AUTO };
   }
+  // A brook's water comes before a pond's shore: the brook runs through the shore into the pond. The shore used
+  // to win, and every brook stopped at a bank of grass some six steps short of the pond it was drawn to.
+  const stream = brookWater(h, x, z, spec);
   if (spec.pond) {
     const [cx, cz, rx, rz] = spec.pond;
     const d = Math.hypot((x - cx) / rx, (z - cz) / rz) / pondEdge(x - cx, z - cz, cx + cz);
     if (d < 1.4 && h < 10) {
       if (d < 0.72) return { h: lerp(-1.6, -0.2, (d / 0.72) ** 2), kind: WATER };
-      return { h: lerp(0.3, Math.min(h, 3.4), (d - 0.72) / 0.68), kind: AUTO };
+      if (stream) return stream;
+      // Where the brook comes through, the shore falls to the brook's own bank.
+      return { h: Math.min(lerp(0.3, Math.min(h, 3.4), (d - 0.72) / 0.68), brookBank(h, x, z, spec) ?? 99), kind: AUTO };
     }
   }
   // Authored landscape (as on Oakhollow): extra ponds, winding brooks between them, rocky crags.
@@ -938,33 +946,76 @@ function authoredFeature(h, x, z, spec) {
     // Deep beds read deep blue under the water plane, as Oakhollow's do.
     if (d < 1.4 && h < 10) {
       if (d < 0.72) return { h: lerp(-1.6, -0.2, (d / 0.72) ** 2), kind: WATER };
-      return { h: lerp(0.3, Math.min(h, 3.4), (d - 0.72) / 0.68), kind: AUTO };
+      if (stream) return stream;
+      // Where the brook comes through, the shore falls to the brook's own bank.
+      return { h: Math.min(lerp(0.3, Math.min(h, 3.4), (d - 0.72) / 0.68), brookBank(h, x, z, spec) ?? 99), kind: AUTO };
     }
   }
-  for (const brook of brookLines(spec)) {
-    const d = lineDist(x, z, brook.line);
-    if (d < 6.6 && h < 9) {
-      // Pools and narrows along its length, and an end that is not in a pond thins away to a spring.
-      let wide = 2.3 * (0.72 + 0.6 * fbm(x * 0.11, z * 0.11, spec.seed + 71, 2));
-      for (const [ex, ez] of brook.springs) wide *= smoothstep(0, 9, Math.hypot(x - ex, z - ez));
-      if (d < wide) return { h: lerp(-1.2, -0.15, (d / wide) ** 2), kind: WATER };
-      if (d < wide + 3.5) return { h: lerp(0.4, Math.min(h, 3.3), (d - wide) / 3.5), kind: AUTO };
-    }
-  }
+  if (stream) return stream;
+  const bank = brookBank(h, x, z, spec, false);
+  if (bank != null) return { h: bank, kind: AUTO };
   for (const [cx, cz, r, amp] of spec.crags || []) {
     const wob = 1 + Math.sin(Math.atan2(z - cz, x - cx) * 5 + cx) * 0.14 + Math.sin(Math.atan2(z - cz, x - cx) * 3 + cz) * 0.1;
     const d = Math.hypot(x - cx, z - cz) / (r * wob);
     if (d < 1) return { h: h + amp * (1 - d * d), kind: d < 0.86 ? STONE : AUTO };
   }
   if (spec.brook && x > 22 && x < 118 && h < 8) {
-    const cz = 84 + Math.sin(x * 0.045) * 7 + Math.sin(x * 0.19 + 1.3) * 1.1;
-    const d = Math.abs(z - cz);
-    // It runs from pond to pond: fuller in the middle, thinning into each, never a strip with squared ends.
-    const wide = 1.5 * (0.75 + 0.55 * fbm(x * 0.11, z * 0.11, spec.seed + 71, 2)) * smoothstep(22, 31, x) * smoothstep(118, 109, x);
-    if (d < wide + 3.5 && wide > 0.2) {
-      if (d < wide) return { h: lerp(-1.1, -0.15, (d / wide) ** 2), kind: WATER };
-      return { h: lerp(0.4, Math.min(h, 3.2), (d - wide) / 3.5), kind: AUTO };
+    const [d, wide] = oldBrook(x, z, spec);
+    if (d < wide + 3.5 && wide > 0.2) return { h: lerp(0.4, Math.min(h, 3.2), (d - wide) / 3.5), kind: AUTO };
+  }
+  return null;
+}
+
+/** How high a brook's bank stands at a point beside its water, or null away from any brook. */
+function brookBank(h, x, z, spec, own = true) {
+  let y = null;
+  if (h < 9) {
+    for (const brook of brookLines(spec)) {
+      const d = lineDist(x, z, brook.line);
+      if (d >= 6.6) continue;
+      const wide = brookWidth(brook, x, z, spec);
+      if (d < wide + 3.5) {
+        y = Math.min(y ?? 99, lerp(0.4, Math.min(h, 3.3), Math.max(0, d - wide) / 3.5));
+        // Away from a pond the first brook's bank is the ground, as it always was.
+        if (!own) return y;
+      }
     }
+  }
+  if (own && spec.brook && x > 22 && x < 118 && h < 8) {
+    const [d, wide] = oldBrook(x, z, spec);
+    if (d < wide + 3.5 && wide > 0.2) y = Math.min(y ?? 99, lerp(0.4, Math.min(h, 3.2), Math.max(0, d - wide) / 3.5));
+  }
+  return y;
+}
+
+/** How wide a brook's water is at a point: pools and narrows along it, and an end not in a pond thins to a spring. */
+function brookWidth(brook, x, z, spec) {
+  let wide = 2.3 * (0.72 + 0.6 * fbm(x * 0.11, z * 0.11, spec.seed + 71, 2));
+  for (const [ex, ez] of brook.springs) wide *= smoothstep(0, 9, Math.hypot(x - ex, z - ez));
+  return wide;
+}
+
+/** Brookside's own brook: how far a point lies from its course, and how wide its water is there. */
+function oldBrook(x, z, spec) {
+  const cz = 84 + Math.sin(x * 0.045) * 7 + Math.sin(x * 0.19 + 1.3) * 1.1;
+  // It runs from pond to pond: fuller in the middle, thinning into each, never a strip with squared ends.
+  const wide = 1.5 * (0.75 + 0.55 * fbm(x * 0.11, z * 0.11, spec.seed + 71, 2)) * smoothstep(22, 31, x) * smoothstep(118, 109, x);
+  return [Math.abs(z - cz), wide];
+}
+
+/** The bed of a brook at a point that lies in its water, or null on its banks and beyond. */
+function brookWater(h, x, z, spec) {
+  if (h < 9) {
+    for (const brook of brookLines(spec)) {
+      const d = lineDist(x, z, brook.line);
+      if (d >= 6.6) continue;
+      const wide = brookWidth(brook, x, z, spec);
+      if (d < wide) return { h: lerp(-1.2, -0.15, (d / wide) ** 2), kind: WATER };
+    }
+  }
+  if (spec.brook && x > 22 && x < 118 && h < 8) {
+    const [d, wide] = oldBrook(x, z, spec);
+    if (wide > 0.2 && d < wide) return { h: lerp(-1.1, -0.15, (d / wide) ** 2), kind: WATER };
   }
   return null;
 }
@@ -1491,7 +1542,9 @@ export function generateRing(oak, south) {
           : () => 0,
     });
   }
-  frostGoldmead(made.goldmead);
+  // Goldmead is not frosted from its side as well. Snowfall already lets its snow thin out into meadow over its
+  // own west quarter (arctic.js snowCoverAt); with snow laid on Goldmead's east edge too, the walk east went
+  // grass, snow, grass, snow.
   carveDesert(lands.filter((l) => DESERT_SPECS[l.kind]));
   carveGilantre(lands);
   // Gilantre's carving can touch its east column after Seawind Leas copied it; copy it again.
@@ -1506,6 +1559,19 @@ export function generateRing(oak, south) {
   stitchSilverrunToGilantre(lands);
   stitchSilverrunRiver(lands);
   blendSilverrunEcotones(lands);
+  // A castle's ground is held against the sea. The shared coast cut a bay under the south-east corner of the
+  // Demon Knight's fortress, and a tower and a length of curtain wall stood in open water with nothing under them.
+  for (const land of lands) {
+    const keep = SPECS[land.kind]?.keep;
+    if (!keep) continue;
+    const hold = (land.data.hold = new Uint8Array(W * W));
+    // A rounded square that clears the corner towers, its edge uneven so the shore below it is not ruled.
+    for (let z = 0; z < W; z++)
+      for (let x = 0; x < W; x++) {
+        const d = ((x - keep.cx) ** 4 + (z - keep.cz) ** 4) ** 0.25;
+        if (d < KEEP_HALF + 9 + (fbm(x * 0.06, z * 0.06, 977, 2) - 0.5) * 26) hold[z * W + x] = 1;
+      }
+  }
   shapeCoasts(lands);
   raiseSeaRock(lands, reslope);
   sinkDrownedStair(lands, reslope);
