@@ -39,6 +39,7 @@ import { FORGED_DAGGERS } from './forgedDaggers.js';
 import { FORGED_RARES } from './forgedRares.js';
 import { FORGED_PIT, fiendmaskShield } from './forgedPit.js';
 import { FORGED_TOMB, wingedSunAegis } from './forgedTomb.js';
+import { FORGED_GRAND } from './forgedGrand.js';
 import { PIT_REGALIA } from './armorPit.js';
 import { TOMB_REGALIA } from './armorTomb.js';
 import { greyrockArmor, greyrockShield } from './armorGreyrock.js';
@@ -73,15 +74,17 @@ export const DUAL_KINDS = new Set(['noctyrdual', 'dual', 'budgedual', 'darkdual'
 /** Held kinds whose model is taller than wide (bows). */
 import { buildRelicModel } from './relicModels.js';
 import { RELIC_GEAR } from '../data/instanceRelics.js';
+/** Weapons of the two great instances whose ids end in one of these. */
+const grandKinds = (...ends) => Object.keys(FORGED_GRAND).filter((id) => ends.some((e) => id.endsWith(e)));
 const relicKinds = type => RELIC_GEAR.filter(g => g.wtype === type).map(g => g.id);
-export const TALL_KINDS = new Set([...relicKinds('longbow'), 'hellbow', 'sphinxbow', 'malzagothbow', 'ankharetbow', 'vaelshortbow', 'noctyrbow', 'blackrockbow', 'rexbow', 'bow', 'budgebow', 'darkbow', 'budgeshortbow', 'darkshortbow', 'yetilongbow', 'yetishortbow', 'volcbow', 'volcshortbow', 'grandbow', 'grandshortbow', 'varkbow', 'varkshortbow', 'morrowbow', 'morrowshortbow', 'bellbow', 'bellshortbow', 'velthbow', 'velthshortbow', 'skyrbow', 'skyrshortbow', 'quagbow', 'quagshortbow', 'grimbow', 'grimshortbow', 'sobekbow', 'sobekshortbow', 'sobekarbow', 'cycbow', 'magmabow', ...JUNGLE_TALL]);
+export const TALL_KINDS = new Set([...relicKinds('longbow'), ...grandKinds('bow'), 'hellbow', 'sphinxbow', 'malzagothbow', 'ankharetbow', 'vaelshortbow', 'noctyrbow', 'blackrockbow', 'rexbow', 'bow', 'budgebow', 'darkbow', 'budgeshortbow', 'darkshortbow', 'yetilongbow', 'yetishortbow', 'volcbow', 'volcshortbow', 'grandbow', 'grandshortbow', 'varkbow', 'varkshortbow', 'morrowbow', 'morrowshortbow', 'bellbow', 'bellshortbow', 'velthbow', 'velthshortbow', 'skyrbow', 'skyrshortbow', 'quagbow', 'quagshortbow', 'grimbow', 'grimshortbow', 'sobekbow', 'sobekshortbow', 'sobekarbow', 'cycbow', 'magmabow', ...JUNGLE_TALL]);
 
 /**
  * Swords are sculpted flat in the horizontal plane. Rolled a quarter turn,
  * the edge faces a side swing instead of the flat slapping into it.
  */
 const EDGE_HOLD = new Set([
-  ...relicKinds('onesword'), ...relicKinds('dagger'),
+  ...relicKinds('onesword'), ...relicKinds('dagger'), ...grandKinds('sword', 'dagger'),
   'blade', 'dual',
   'budgeblade', 'budgegreatsword', 'budgedual',
   'darksword', 'darkgreatsword', 'darkdual',
@@ -123,7 +126,7 @@ export const HIP_WEAPONS = new Set(['blade', 'hammer', ...GEAR.filter(g => (g.wt
  * The same quarter roll that stands a sword on its edge stands that bar
  * up and down. The iron mallet's face is already taller than it is wide.
  */
-const HAMMER_HOLD = new Set([...relicKinds('hammer'), 'hellhammer', 'hellhammer_twohand', 'malzagothmaul', 'sphinxhammer', 'sphinxhammer_twohand', 'ankharetmaul', 'gorrimhammer', 'blackrockhammer', ...METALS.map(m => `${m.id}onehammer`),'rexhammer', 'budgemaul', 'darkhammer', 'yetihammer', 'holyhammer', 'volchammer', 'grandhammer', 'varkhammer', 'morrowhammer', 'bellhammer', 'velthhammer', 'skyrhammer', 'grimhammer', 'sobekhammer', 'cychammer', 'magmahammer', 'varkarnhammer', 'quaghammer', 'tigerhammer', 'raptorhammer', 'piratehammer', 'cursedhammer', 'sandwormhammer', 'scorpionhammer', 'orcwarhammer', 'demonhammer', 'wardenhammer']);
+const HAMMER_HOLD = new Set([...relicKinds('hammer'), ...grandKinds('maul'), 'hellhammer', 'hellhammer_twohand', 'malzagothmaul', 'sphinxhammer', 'sphinxhammer_twohand', 'ankharetmaul', 'gorrimhammer', 'blackrockhammer', ...METALS.map(m => `${m.id}onehammer`),'rexhammer', 'budgemaul', 'darkhammer', 'yetihammer', 'holyhammer', 'volchammer', 'grandhammer', 'varkhammer', 'morrowhammer', 'bellhammer', 'velthhammer', 'skyrhammer', 'grimhammer', 'sobekhammer', 'cychammer', 'magmahammer', 'varkarnhammer', 'quaghammer', 'tigerhammer', 'raptorhammer', 'piratehammer', 'cursedhammer', 'sandwormhammer', 'scorpionhammer', 'orcwarhammer', 'demonhammer', 'wardenhammer']);
 
 /**
  * Resting roll of a weapon in the hand, around the grip.
@@ -1371,6 +1374,8 @@ const BUILDERS = {
   // The Hellmaw's and the Tomb of Riddles' forged gear and what their bosses drop whole.
   ...FORGED_PIT,
   ...FORGED_TOMB,
+  // Everything the twenty bosses of Castle Hollowmere and the Loomdeep leave.
+  ...FORGED_GRAND,
 };
 
 /** Voxel model for the held weapons; null for kinds built elsewhere. */
