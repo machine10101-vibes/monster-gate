@@ -98,6 +98,26 @@ test('wood and fish gathering stays server-owned for two nearby players', async 
   a.close(); b.close(); await srv.close();
 });
 
+test("a high-level hunter can fish every kind of hole off Windward Haven's piers, the smallest fish and the biggest", async () => {
+  const srv = await startWorld();
+  const a = await open(srv.url);
+  const got = [];
+  collect(a, got);
+  const w = await hello(a, 'ann', { name: 'Ann' });
+  const tools = { fishnet: true, fishrod: true, large_net: true, lobster_pot: true, crab_pot: true, large_reel: true, ocean_reel: true };
+  await srv.persist.saveCharacter(ANN, { journal: { ownedTools: tools }, xp: { fishing: 5_000_000 } }, { immediate: true });
+  const holes = new Map(createNodes().filter((n) => n.id.startsWith('fish_windward_')).map((n) => [n.catches[0], n]));
+  assert.ok(holes.size >= 11);
+  for (const [fish, hole] of holes) {
+    const node = srv.world.byNode.get(hole.id);
+    Object.assign(srv.world.players.get(w.you.id), { x: node.x, z: node.z, zone: 'Windward Haven' });
+    a.send(encode('gather', { node_id: node.id, catch_id: fish, request_id: fish }));
+    await waitUntil(() => got.some((m) => m.request_id === fish));
+    assert.equal(got.find((m) => m.request_id === fish).reward_id, fish, JSON.stringify(got.find((m) => m.request_id === fish)));
+  }
+  a.close(); await srv.close();
+});
+
 test('monster attack pose and movement reach nearby players across a tile label', async () => {
   let clock = 10_000;
   const srv = await startWorld({ now: () => clock });

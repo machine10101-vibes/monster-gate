@@ -70,7 +70,7 @@ import { clearGateGrounds, markGateDressing } from './gateClearing.js';
 import { buildKeepModels } from './keeps.js';
 import { placeTeleportPortals } from './teleport.js';
 import { placeRuneGate } from './runeGate.js';
-import { FISH_SPOTS, WOOD_GROVES, buildGatherSites, registerCharterSpots } from './gatherSite.js';
+import { FISH_SPOTS, WOOD_GROVES, buildGatherSites, registerCharterSpots, registerWindwardSpots } from './gatherSite.js';
 import { seedHash, spotSeed } from './ambientClock.js';
 import { blendLandBorders, drawnCell, drawnData } from './landBlend.js';
 import { blendFalenstineRaster, falenstineArea, falOverlayAlpha } from './falMapBlend.js';
@@ -661,6 +661,7 @@ export class World {
       console.warn('MG woodland planting skipped', e);
     }
     buildFishingVillage(this);
+    registerWindwardSpots(this);
     this.cave = buildCave(this);
     this.volcano = buildVolcanoDen(this);
     this.iceDen = buildIceDen(this);

@@ -784,10 +784,12 @@ function moorShip(world, p, px, zs, zEnd, sx, sz) {
 
 const SEA_FISH = ['tuna', 'stingray', 'tigershark'];
 
-function addPierFishing(world, px, zEnd, info) {
+export function addPierFishing(world, px, zEnd, info) {
   if (!world.fishGeo || !world.fishMats) return;
   const spots = [];
-  const add = (x, z, standX, standZ) => spots.push({ x, z, standX, standZ });
+  // Named as World 1 names them (server/content.js), whatever other spots were laid before these.
+  const first = (world.pendingSeaSpots || []).length;
+  const add = (x, z, standX, standZ) => spots.push({ x, z, standX, standZ, serverId: `fish_sea_${first + spots.length}` });
   for (const s of [-1, 1]) {
     for (const dz of [-14, -4]) add(px + s * 3.5, zEnd + dz, px + s * 1.15, zEnd + dz);
     add(px + s * 7.8, zEnd + 3, px + s * 4.4, zEnd + 3);

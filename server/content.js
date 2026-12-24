@@ -44,6 +44,7 @@ import { DARKSYCLE_DEN, DARKSYCLE_NEST, DARKSYCLE_SPAWN, darksycleFloorAt, darks
 import { instanceAt, instanceTuning } from '../src/data/instances.js';
 import { CAS_DENS, inCasDen, casDenFloor, denPosts, deepMineOres } from '../src/data/casindoraDens.js';
 import { CAS_FISH_SPOTS } from '../src/data/casindoraFishing.js';
+import { WINDWARD_FISH_SPOTS } from '../src/data/windwardFishing.js';
 import { inKeep } from '../src/data/falenstine.js';
 import { inRegion } from '../src/data/falenstineCountry.js';
 import { chickenPosts, CHICKEN_RESPAWN, CHICKEN_RUN } from '../src/data/chickens.js';
@@ -710,7 +711,13 @@ function fishSpots() {
     spot.catches = [...s.catches];
     return spot;
   });
-  return [...lake, ...river, ...ice, ...sea, ...charter, ...casindora];
+  // Windward Haven's piers (src/data/windwardFishing.js): one kind of fish to a hole.
+  const windward = WINDWARD_FISH_SPOTS.map((s) => {
+    const spot = node(s.id, s.kind, s.catches[0], s.x, s.z, s.y, 'Windward Haven', NODE_RESPAWN[s.catches[0]] ?? 15);
+    spot.catches = [...s.catches];
+    return spot;
+  });
+  return [...lake, ...river, ...ice, ...sea, ...charter, ...casindora, ...windward];
 }
 
 /**

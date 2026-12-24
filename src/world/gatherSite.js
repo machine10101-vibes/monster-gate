@@ -8,6 +8,7 @@ import { CHARTER_FISH_SPOTS, FISHING_CHARTER } from '../data/fishingCharter.js';
 import { SPECIAL_ORE_SITES } from '../data/specialOres.js';
 import { DEEPWELL_ORE_BASE, DEEPWELL_SPOTS } from '../data/deepwellOres.js';
 import { CAS_FISH_SPOTS } from '../data/casindoraFishing.js';
+import { WINDWARD_FISH_SPOTS } from '../data/windwardFishing.js';
 import { SAND_MINE } from './desert.js';
 import { originOf, TILES } from './tiles.js';
 import { buildMooringLine, buildPierPiece, buildRowboat, pierLamps } from './windwardModels.js';
@@ -314,6 +315,12 @@ function addFishSpot(world, def, y) {
 export function registerCharterSpots(world) {
   if (!world.fishingCharter || !world.fishSpots) return;
   for (const def of CHARTER_FISH_SPOTS) addFishSpot(world, { ...def, look: def.kind, run: 1.2, from: 0.8 }, FISHING_CHARTER.waterY);
+}
+
+/** Windward Haven's fishing holes, off its three piers. */
+export function registerWindwardSpots(world) {
+  if (!world.fishSpots) return;
+  for (const { id, y, ...def } of WINDWARD_FISH_SPOTS) addFishSpot(world, { ...def, site: 'windward', serverId: id, reach: 3, run: 0.9, from: 0 }, y);
 }
 
 function buildRiver(world) {

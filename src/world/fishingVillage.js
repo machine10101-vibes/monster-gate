@@ -155,7 +155,10 @@ export function buildFishingVillage(world) {
     title: 'Fishing Charter Captain', service: 'voyage', voyage: 'fishing_charter',
     yaw: Math.PI / 2,
     look: { skin: 0xc68a66, hair: 0x363437, tunic: 0x315e73, sleeve: 0x5a808b, pants: 0x273d42, boots: 0x252d31, belt: true, seed: 88 },
-    lines: ['The Windward grounds have deep water and rare catches. Book a charter when you are ready.'],
+    lines: [
+      'The Windward grounds have deep water and rare catches. Book a charter when you are ready.',
+      'No coin for the fare? Fish the piers. Shrimp and bait fish by the shore, crab and lobster further out, and the big ones off the ends.',
+    ],
   });
   const vault = placeWindwardVault(world);
   world.group.add(group);

@@ -157,7 +157,7 @@ export const LEVEL_SKILLS = {
     id: 'fishing',
     name: 'Fishing',
     color: '#4ec8ff',
-    blurb: 'Fish Mirrormere from the dock and work the Silverrun river with a net or pole. Ice holes on the Glimmerfrost lake give up pike and sturgeon, and the long pirate dock on the jungle coast gives up tuna, stingray and tiger shark. Follow the Tide Ledger from Mira in Oak Hallow to unlock advanced gear. Book a charter at Windward Haven to fish the reef, cold seabed, warm current, and deep sea. Cook your catches for Cooking experience.',
+    blurb: 'Fish Mirrormere from the dock and work the Silverrun river with a net or pole. Ice holes on the Glimmerfrost lake give up pike and sturgeon, and the long pirate dock on the jungle coast gives up tuna, stingray and tiger shark. Follow the Tide Ledger from Mira in Oak Hallow to unlock advanced gear. The three piers at Windward Haven have holes for every level, from shrimp to jellyfish. Book a charter there for the warm current and the deep sea. Cook your catches for Cooking experience.',
     effect: (lvl) => `${Math.round(fishChance(FISH.shrimp, lvl) * 100)}% shrimp catch chance`,
     get unlocks() { return Object.values(FISH).map((fish) => [fish.level, `${fish.name} (${fish.toolName})`]).sort((a, b) => a[0] - b[0]); },
   },

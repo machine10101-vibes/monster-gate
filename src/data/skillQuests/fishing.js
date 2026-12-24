@@ -154,7 +154,7 @@ export const FISHING = [
     opening: 'Merrow lays out two pieces of gear: a heavy reel for the reef edge and a lobster pot for the stone below.',
     steps: [
       { id: 'reef-ask', kind: 'talk', npc: 'merrow-shore', toolReward: 'lobster_pot', objective: 'Ask Merrow about reef gear',
-        lines: ['A grouper is a stubborn stone that swims. Use a large fishing reel at Fishing 24.', 'Take this lobster pot to the Windward charter at Fishing 32 and set it on the reef seabed. Keep your fingers clear of the claws when you bring it in.',
+        lines: ['A grouper is a stubborn stone that swims. Use a large fishing reel at Fishing 24.', 'Take this lobster pot to Windward Haven at Fishing 32 and set it on the seabed, off the piers or from the charter. Keep your fingers clear of the claws when you bring it in.',
           'One condition, and it is mine, not the sea\'s. The pot stays dry until the ledger says Fishing 36. A pot hauled badly takes the hauler down with it, and I am short of hunters as it is.'],
         journal: 'Merrow taught me the reef routes. Grouper need a large reel at Fishing 24; lobster need a lobster pot at 32. He will not have the pot wetted before Fishing 36, and he said so twice.' },
       { id: 'grouper-catch', kind: 'gather', fish: 'grouper', count: 1, objective: 'Reel in a grouper at the reef (Fishing 24, large reel)',
