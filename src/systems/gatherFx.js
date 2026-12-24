@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { ROCKS, TREES } from '../data/gathering.js';
 import { SHEEP } from '../data/weaving.js';
 import { sparkDice } from '../engine/sparkDice.js';
-import { CATCH_AT, ROD_TOOLS } from './catchHaul.js';
+import { CATCH_AT, ROD_TOOLS, SERVE_AT } from './catchHaul.js';
 
 /** The moment of a stroke when the tool lands, as a share of the stroke. */
 export const STRIKE_AT = 0.56;
@@ -20,9 +20,14 @@ export const NET_LIFT_AT = 0.72;
 export const NIBBLE_AT = 0.55;
 /** While a hooked fish pulls, it breaks the water at these moments of the haul. */
 export const THRASH_AT = [0.4, 0.72];
+/** Fat drips off a fish on the spit and hisses in the fire. */
+export const SIZZLE_AT = [0.36, 0.6, 0.84];
 
 const REEL_TOOLS = new Set(['large_reel', 'ocean_reel']);
 const SPLASH = [0xbfeaff, 0xffffff];
+const CRUMBS = [0xffd9a0, 0xb8742e];
+const COOKED = [0xfff2a0, 0xff8a22, 0xffe0b0];
+const BURNT = [0x2a2a2a, 0x6a6a6a, 0xffe0b0];
 
 /* ------------------------------- the fishing line ------------------------------- */
 
@@ -151,6 +156,8 @@ export function strokeEvents(prev, cur) {
     if (prev.name === 'wait' && cur.name === 'bite') return ['bite'];
     // Out of the water. A screen that missed the end of the bite still sees the fish come up.
     if (cur.name === 'catch' && (cur.u || 0) < CATCH_AT.grab) return ['haul'];
+    // Done: it comes off the spit cooked, or burnt.
+    if (prev.name === 'cook' && cur.name === 'serve') return [String(cur.fish).startsWith('burnt_') ? 'burnt' : 'cooked'];
     return [];
   }
   const a = prev.u || 0;
@@ -173,10 +180,14 @@ export function strokeEvents(prev, cur) {
       return crossed(a, b, NIBBLE_AT) ? ['nibble'] : [];
     case 'bite':
       return THRASH_AT.some((at) => crossed(a, b, at)) ? ['thrash'] : [];
-    case 'catch': {
+    case 'cook':
+      return SIZZLE_AT.some((at) => crossed(a, b, at)) ? ['sizzle'] : [];
+    case 'catch':
+    case 'serve': {
+      const at = cur.name === 'serve' ? SERVE_AT : CATCH_AT;
       const out = [];
-      if (crossed(a, b, CATCH_AT.grab)) out.push('grab');
-      if (crossed(a, b, CATCH_AT.sink)) out.push((cur.dip || 0) > 0.5 ? 'spill' : 'stow');
+      if (crossed(a, b, at.grab)) out.push('grab');
+      if (crossed(a, b, at.sink)) out.push((cur.dip || 0) > 0.5 ? 'spill' : 'stow');
       return out;
     }
     default:
@@ -274,10 +285,20 @@ export function playGatherFx(game, ev, actor, ctx = {}) {
     case 'grab':
     case 'stow':
     case 'spill': {
-      // Drops flick off the fish as the hand closes on it; a puff at the bag's mouth, or at the feet.
+      // Drops flick off the fish as the hand closes on it (crumbs, off a cooked one); a puff at the bag's mouth, or at the feet.
       const h = actor.haul?.root?.position;
       if (!h) return ev !== 'grab';
-      fx.burst(h.x, ev === 'spill' ? P.y + 0.1 : h.y, h.z, SPLASH, ev === 'grab' ? 8 : 5, ev === 'grab' ? 1.8 : 1, 0.045, 0.4, 8, 0.8);
+      fx.burst(h.x, ev === 'spill' ? P.y + 0.1 : h.y, h.z, /^(cooked|burnt)_/.test(actor.haul.fish) ? CRUMBS : SPLASH, ev === 'grab' ? 8 : 5, ev === 'grab' ? 1.8 : 1, 0.045, 0.4, 8, 0.8);
+      return true;
+    }
+    case 'sizzle':
+    case 'cooked':
+    case 'burnt': {
+      // At the fish on the spit (src/systems/cookSpit.js).
+      const at = actor.spit?.seat?.mid;
+      if (!at) return false;
+      if (ev === 'sizzle') fx.burst(at.x, at.y - 0.3, at.z, COOKED, 6, 1.3, 0.04, 0.4, 3, 1);
+      else fx.burst(at.x, at.y, at.z, ev === 'burnt' ? BURNT : COOKED, 12, 1.8, ev === 'burnt' ? 0.07 : 0.06, 0.6, 2, 1.4);
       return true;
     }
     case 'thrash':
@@ -363,6 +384,9 @@ export function gatherSound(audio, ev) {
     case 'spill':
       audio.noise(0.09, 0.1, 420, 0.8);
       audio.tone(120, 0.09, 'triangle', 0.1, -40);
+      return true;
+    case 'sizzle':
+      audio.noise(0.3, 0.05, 5200, 0.6);
       return true;
     case 'burnt':
       audio.noise(0.16, 0.12, 500, 0.7);

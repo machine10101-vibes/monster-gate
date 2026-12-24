@@ -1,7 +1,9 @@
 import { GRAND_MOBS } from '../data/grandMobs.js';
 import { clamp } from '../engine/voxel.js';
 import { TAU, angDiff, stateClock } from './beastMove.js';
+import { blowTime, worldBlow } from './blow.js';
 import { buildCrawler, crawl, crawlerDead } from './crawlerAI.js';
+import { attackClock } from './strokes.js';
 
 /**
  * A Silkling, one of Ysmera's lesser daughters: it comes fast, rears up over a hunter and brings its fangs down. On
@@ -69,8 +71,10 @@ function animate(m, dt, ctx) {
   const wind = st === 'windup' ? 'bite' : null;
   const hit = st === 'attack' ? 'bite' : null;
   m.gaitC = (m.gaitC || 0) + dt * (spd > 0.05 ? 1 + ((spd / MOB.scale / p.unit) * 0.62 * TAU) / (2 * (p.stride || 7)) : 0.4);
+  const atk = wind || hit || (st === 'recover' ? 'bite' : null);
+  const [s, windS] = atk ? attackClock(worldBlow(m), blowTime(m), { state: wind ? 'wind' : hit ? 'hit' : 'rest', bt, wind: WIND, strike: BITE }) : [0, 1];
   if (m.flash <= 0) m.model.mat.emissive.setRGB(wind ? 0.05 : 0, 0, wind ? 0.1 : 0);
-  return crawl(m, p, { dt, t: ctx.t, st, spd, ctx, wind, hit, windAs: wind && 'slam', hitAs: hit && 'slam', wk: clamp(bt / WIND, 0, 1), sk: clamp(bt / BITE, 0, 1), bt, last: 'slam', gait: Math.min(1, spd / 1.4), c: m.gaitC, enraged: false, scale: MOB.scale });
+  return crawl(m, p, { dt, t: ctx.t, st, spd, ctx, wind, hit, windAs: wind && 'slam', hitAs: hit && 'slam', sk: clamp(bt / BITE, 0, 1), last: 'slam', atk, s, windS, strike: BITE, gait: Math.min(1, spd / 1.4), c: m.gaitC, enraged: false, scale: MOB.scale });
 }
 
 function dead(m, dt, c) {

@@ -3,6 +3,7 @@ import { monsterVoice } from '../net/hunterSound.js';
 import { BEAR, BEAR_CHAINS, BEAR_UNIT, BEAR_JAW_OPEN, BEAR_REST } from './bearModel.js';
 import { TAU, turn, tween, stateClock, chainEnd, strike, ease3, angDiff } from './beastMove.js';
 import { momentOf } from './monsterDice.js';
+import { shock } from './impactFx.js';
 
 /**
  * Grizzly Bear: a lone man-eater of the deep woods.
@@ -84,7 +85,7 @@ function slam(m) {
   const fx = m.x + Math.sin(m.yaw) * 1.5 * bs;
   const fz = m.z + Math.cos(m.yaw) * 1.5 * bs;
   try {
-    g.fx.shockwave(fx, m.y, fz, DUST, 1.5 * bs);
+    shock(g, fx, m.y, fz, DUST, 1.5 * bs);
     g.fx.dust(fx, m.y, fz, 9, 2.2, DUST);
     const v = voice(m);
     v.tone(52, 0.24, 'square', 0.12, -22);

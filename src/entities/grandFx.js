@@ -1,6 +1,7 @@
 import { sparkDice } from '../engine/sparkDice.js';
 import { BROOD, COURT } from '../data/grandMobs.js';
 import { PROPS } from './grandProps.js';
+import { burns, gust, scatter, shock } from './impactFx.js';
 import { monsterEvents } from './monsterDice.js';
 
 /**
@@ -98,11 +99,16 @@ export function spotsOf(api, skill, at) {
   return out;
 }
 
-/** The parts whose stroke cuts the air: how high, how far round and how it leans, at the size of the one who swings. */
+/**
+ * The strokes that cut wider than the weapon that makes them, as far as the mark goes: how high, how far round and how
+ * it leans. The weapon's own path is drawn from where it really is (src/entities/strikeFx.js).
+ */
 const ARCS = {
-  slam: { up: 0.62, sweep: 2.3, tilt: 1.45, r: 1.12 }, sweep: { up: 0.42, sweep: 3.0, tilt: 0.08, flip: -1, wide: true }, rake: { up: 0.6, sweep: 2.5, tilt: 0.42, flip: -1, wide: true, twice: true },
-  whirl: { up: 0.44, sweep: 6.1, tilt: 0.05, flip: -1, wide: true, twice: true }, spin: { up: 0.3, sweep: 6.1, tilt: 0.05, flip: -1, wide: true, twice: true }, lash: { up: 0.7, sweep: 1.7, tilt: 1.3, r: 1.7 }, clamp: { up: 0.35, sweep: 2.4, tilt: 0.12, r: 1.2, twice: true }, sting: { up: 0.9, sweep: 1.9, tilt: 1.5, r: 1.5 },
+  sweep: { up: 0.42, sweep: 3.0, tilt: 0.08, flip: -1 }, rake: { up: 0.6, sweep: 2.5, tilt: 0.42, flip: -1, twice: true }, whirl: { up: 0.44, sweep: 6.1, tilt: 0.05, flip: -1, twice: true }, spin: { up: 0.3, sweep: 6.1, tilt: 0.05, flip: -1, twice: true },
 };
+
+/** What the floor throws up under an attack of this kind, and the light left in its cracks. */
+const soilIn = (kind) => ({ chips: kind.debris.slice(0, 3), dust: kind.dust, hot: burns(kind.glow[0]) ? kind.glow[0] : 0 });
 
 /** A strike lands. `api` is the boss's own (src/entities/areaBossAI.js). */
 export function strikeGrand(m, skill, api) {
@@ -115,8 +121,9 @@ export function strikeGrand(m, skill, api) {
   const arc = ARCS[s.part];
   const [color, hot] = [kind.tele, kind.glow[1]];
   if (arc) {
-    const radius = arc.wide ? s.l || s.r : arc.r * SCALE;
-    for (let i = 0; i < (arc.twice ? 2 : 1); i++) g.vfx.slashArc(m.x, y + (arc.up + i * 0.14) * SCALE, m.z, m.yaw, { radius: radius * (1 - i * 0.12), thick: 2.4 - i * 0.6, sweep: arc.sweep, color, hot, tilt: arc.tilt * (i ? -0.8 : 1), flip: (arc.flip || 1) * (i ? -1 : 1), life: 0.36 + i * 0.08, sweepT: 0.18, tail: 0.96 });
+    const radius = s.l || s.r;
+    gust(g, at.x, y, at.z, at.yaw, radius, soilIn(kind), { flip: arc.flip, wide: Math.min(1.5, arc.sweep * 0.27) });
+    for (let i = 0; i < (arc.twice ? 2 : 1); i++) g.vfx.slashArc(m.x, y + (arc.up + i * 0.14) * SCALE, m.z, m.yaw, { radius: radius * (1 - i * 0.12), thick: 1.7 - i * 0.5, sweep: arc.sweep, color, hot, tilt: arc.tilt * (i ? -0.8 : 1), flip: (arc.flip || 1) * (i ? -1 : 1), life: 0.36 + i * 0.08, sweepT: 0.18, tail: 0.96 });
   }
   const spots = spotsOf(api, skill, at);
   const run = ['line', 'fan', 'cross'].includes(s.shape);
@@ -133,13 +140,13 @@ export function strikeGrand(m, skill, api) {
   if (s.shape === 'ring') {
     g.vfx.ring(at.x, y + 0.12, at.z, { r0: s.r0, r1: s.r, life: 0.6, color, thick: 0.34 });
     g.vfx.ring(at.x, y + 0.2, at.z, { r0: s.r0 * 0.6, r1: s.r, life: 0.8, color: kind.glow[1], thick: 0.16 });
-    g.fx.shockwave(at.x, y + 0.05, at.z, kind.glow[0], s.r);
+    shock(g, at.x, y + 0.05, at.z, kind.glow[0], s.r);
   } else if (s.shape === 'blast') {
     const c = api.kit.blastAt(skill, at.x, at.z, at.yaw);
-    g.fx.shockwave(c.x, y + 0.05, c.z, color, s.r);
+    shock(g, c.x, y + 0.05, c.z, color, s.r);
     g.vfx.ring(c.x, y + 0.12, c.z, { r0: 0.5, r1: s.r, life: 0.45, color: kind.glow[1], thick: 0.3 });
     if (kind.scorch) g.vfx.scorch(c.x, c.z, s.r * 0.8, kind.scorch, 0.5, 5);
-    g.fx.burst(c.x, y + 0.4, c.z, kind.debris, 26, 7, 0.17, 0.9, 14, 6);
+    scatter(g, c.x, y + 0.4, c.z, kind.debris, 26, 7, 0.17, 0.9, 14, 6);
   } else if (run && s.part === 'rush') g.vfx.streak({ x: at.x, y: y + 1.4, z: at.z }, { x: at.x + Math.sin(at.yaw) * s.l, y: y + 1.4, z: at.z + Math.cos(at.yaw) * s.l }, { color, width: 3.4, life: 0.3 });
   if (kind.rings) for (let i = 0; i < 3; i++) g.vfx.ring(m.x, y + 0.6 * SCALE, m.z, { r0: 0.6, r1: (s.r || s.l) * (0.7 + i * 0.16), life: 0.6 + i * 0.16, color: kind.glow[i % 2], thick: 0.14, delay: i * 0.08 });
 
@@ -159,9 +166,10 @@ function erupt(g, kind, p, y, i, total) {
   const R = sparkDice(p.x, p.z, 'grand', i, total);
   const few = total > 14;
   const delay = p.k * 0.16;
-  g.fx.burst(p.x, y + 0.25, p.z, kind.debris, p.big ? 14 : few ? 5 : 8, p.big ? 6 : 4.4, 0.13, 0.8, 13, 5);
-  g.fx.burst(p.x, y + 0.25, p.z, kind.glow, p.big ? 12 : few ? 4 : 6, 5, 0.1, 0.55, 3, 4);
+  scatter(g, p.x, y + 0.25, p.z, kind.debris, p.big ? 14 : few ? 5 : 8, p.big ? 6 : 4.4, 0.13, 0.8, 13, 5);
+  scatter(g, p.x, y + 0.25, p.z, kind.glow, p.big ? 12 : few ? 4 : 6, 5, 0.1, 0.55, 3, 4);
   if (i % 2 === 0) g.fx.dust(p.x, y, p.z, p.big ? 4 : 2, 1.6, kind.dust);
+  if (p.big || (p.k > 0 && i % 3 === 1)) g.vfx.crack?.(p.x, p.z, Math.max(1.2, p.r * 1.25), { hot: soilIn(kind).hot, life: 3.2 });
   if (kind.scorch && (p.big || i % 3 === 0)) g.vfx.scorch(p.x, p.z, Math.max(1.3, p.r * 1.3), kind.scorch, 0.5, 5);
   if (kind.plume && (!few || i % 2 === 0)) g.vfx.plume(p.x, y + 0.3, p.z, { ...kind.plume, spread: p.r * 0.7, out: p.r * 0.6 });
   if (kind.wave) g.vfx.glow(p.x, y + 0.7, p.z, kind.glow[0], 2.4, 0.4 + delay);

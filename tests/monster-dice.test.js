@@ -18,7 +18,10 @@ function screen() {
   const vfxLog = [];
   const vfx = new Proxy({}, {
     get: (_, k) => (k === 'n' ? (n) => n : (...a) => {
-      vfxLog.push([k, JSON.parse(JSON.stringify(a))]);
+      // What a trail hangs on is a part of the model: each screen has its own copy of that.
+      vfxLog.push([k, JSON.parse(JSON.stringify(a, function (key, v) {
+        return this[key]?.isObject3D ? 'model' : v;
+      }))]);
     }),
   });
   fx.vfx = vfx;

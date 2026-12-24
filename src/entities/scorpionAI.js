@@ -1,5 +1,6 @@
 import { clamp } from '../engine/voxel.js';
 import { TAU, turn, strike } from './beastMove.js';
+import { spray } from './impactFx.js';
 
 /**
  * Desert Scorpion.
@@ -124,7 +125,7 @@ export function think(m, dt, c) {
     if (m.t >= DUR.stingwind) {
       m.clearWarn();
       done('sting');
-      g.fx.ring(m.x + Math.sin(m.yaw) * 1.6, m.y + 0.15, m.z + Math.cos(m.yaw) * 1.6, 0xe8d080, 10, 1.8, 0.08, 0.35);
+      spray(g, m.x + Math.sin(m.yaw) * 1.6, m.y + 0.15, m.z + Math.cos(m.yaw) * 1.6, 0xe8d080, 10, 1.8, 0.08, 0.35);
     }
     return [0, 0];
   }
@@ -168,21 +169,27 @@ export function animate(m, dt, ctx) {
   });
   const k = Math.min(1, dt * 10);
   let gap = 0.2;
-  if (st === 'windup') gap = 0.2 + clamp(m.t / 0.38, 0, 1) * 0.55;
-  if (st === 'snap') gap = -0.35;
+  if (st === 'windup') gap = 0.2 + clamp(m.t / 0.38, 0, 1) * 0.6;
+  if (st === 'snap') gap = m.t < 0.09 ? 0.8 : -0.35;
+  const quick = st === 'snap' || st === 'sting' ? Math.min(1, dt * 38) : k;
   p.uppers.forEach((finger) => {
-    finger.rotation.x += (gap - finger.rotation.x) * k;
+    finger.rotation.x += (gap - finger.rotation.x) * quick;
   });
   p.lowers.forEach((finger) => {
-    finger.rotation.x += (-gap - finger.rotation.x) * k;
+    finger.rotation.x += (-gap - finger.rotation.x) * quick;
   });
-  const reach = st === 'snap' ? 0.45 : st === 'windup' ? 0.2 : 0;
-  p.claws[0].rotation.y = -reach;
-  p.claws[1].rotation.y = reach;
+  // The claws are drawn wide, then slammed together on whatever is between them; it lifts them to sting over them.
+  const reach = st === 'snap' ? 0.5 : st === 'windup' ? -0.42 * clamp(m.t / 0.3, 0, 1) : st === 'stingwind' ? -0.3 : 0;
+  m.pinch = (m.pinch || 0) + (reach - (m.pinch || 0)) * quick;
+  p.claws[0].rotation.y = -m.pinch;
+  p.claws[1].rotation.y = m.pinch;
 
-  const curl = st === 'stingwind' ? -0.9 * clamp(m.t / 0.62, 0, 1) : st === 'sting' ? 0.85 * (1 - clamp(m.t / 0.2, 0, 1)) : -0.35;
+  // Drawn right back with the sting quivering, then whipped over its head, held in, and pulled free.
+  const drawn = clamp(m.t / 0.42, 0, 1);
+  const curl = st === 'stingwind' ? -0.35 - 0.55 * drawn + Math.sin(m.t * 52) * 0.02 * drawn : st === 'sting' ? 0.4 * (1 - clamp((m.t - 0.26) / 0.22, 0, 1)) - 0.35 : -0.35;
   p.tail.forEach((seg, i) => {
-    seg.rotation.x += (curl * (0.5 + i * 0.18) - seg.rotation.x) * k;
+    // Each joint follows the one below it, so the whip runs out to the tip.
+    seg.rotation.x += (curl * (0.5 + i * 0.18) - seg.rotation.x) * (st === 'sting' ? Math.min(1, dt * (46 - i * 5)) : k);
   });
   p.sting.rotation.x += ((st === 'sting' ? 0.8 : curl * 0.4) - p.sting.rotation.x) * k;
   p.head.rotation.y = (ctx.lookSm || 0) * 0.4;

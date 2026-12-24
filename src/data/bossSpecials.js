@@ -1,0 +1,193 @@
+/**
+ * The signature attack of every instance boss: one each, on top of the attacks it has always had.
+ *
+ * World 1 runs them (server/world.js tickBossSpecial). The boss winds up (state `<name>wind`), then strikes (state
+ * `<name>`). A strike is a set of marks on the ground, each landing at its own moment `at`, in seconds from the start of
+ * the strike. Every mark is drawn from the start of the windup and fills until it lands (src/entities/bossSpecials.js),
+ * so a hunter can always see what is coming and when. One attack hurts a hunter once at most.
+ *
+ *   wind, strike   seconds of windup and strike; an enraged boss winds up faster (SPECIAL_RAGE)
+ *   rest           seconds it stands open afterwards
+ *   dmg, knock     what it deals, before the boss's level is counted, and how hard it throws a hunter back
+ *   range          [nearest, farthest] a hunter may be for it to start
+ *   aimed          it is thrown at where the hunter stands as it begins; `keep` is how far inside the ring that must be
+ *   move           it carries the boss to (ax, az) between `from` and `to` seconds of the strike; `d`: that is a run of
+ *                  so many metres ahead, as far as its ring lets it
+ *   marks(b)       the marks, from b = { x, z, yaw, ax, az }: where the boss stands and faces, and where it aims
+ */
+const TAU = Math.PI * 2;
+const circle = (x, z, r, at = 0) => ({ shape: 'circle', x, z, r0: 0, r, at });
+const ring = (x, z, r0, r, at = 0) => ({ shape: 'circle', x, z, r0, r, at });
+const cone = (x, z, yaw, a, r0, r, at = 0) => ({ shape: 'cone', x, z, yaw, a, r0, r, at });
+/** A straight strip `w` wide, from `from` to `to` metres out along `yaw`. */
+const line = (x, z, yaw, w, from, to, at = 0) => ({ shape: 'line', x: x + Math.sin(yaw) * from, z: z + Math.cos(yaw) * from, yaw, w, l: to - from, at });
+/** The spot `fwd` metres ahead of (x, z) and `side` metres to the left of the way `yaw` faces. */
+const off = (x, z, yaw, fwd, side = 0) => [x + Math.sin(yaw) * fwd + Math.cos(yaw) * side, z + Math.cos(yaw) * fwd - Math.sin(yaw) * side];
+const times = (n, fn) => Array.from({ length: n }, (_, i) => fn(i));
+
+export const SPECIAL_RAGE = 1.25;
+/** Seconds between two of them (calm, enraged), and from the start of a fight to the first. */
+export const SPECIAL_COOLDOWN = { calm: [15, 20], enraged: [11, 15], first: [7, 10] };
+
+export const BOSS_SPECIALS = {
+  // She bounds into the air and comes down flat on whoever she was looking at; the ground jumps all round her.
+  giantbudgedragon: {
+    name: 'bellyflop', title: 'Belly Flop', wind: 1.1, strike: 1.7, rest: 1.8, dmg: 8, knock: 1.5, range: [3, 13], aimed: true, keep: 3,
+    move: { from: 0.05, to: 0.8 },
+    marks: (b) => [circle(b.ax, b.az, 5, 0.8), ring(b.ax, b.az, 5, 9, 1.15)],
+  },
+  // A cage of dusk crystal bursts up round the hunter, then breaks inward.
+  darksycledragon: {
+    name: 'crystalcage', title: 'Crystal Cage', wind: 1.2, strike: 1.6, rest: 1.6, dmg: 7, knock: 0.8, range: [0, 16], aimed: true,
+    marks: (b) => [ring(b.ax, b.az, 3.2, 5.4, 0.05), circle(b.ax, b.az, 3.2, 1.05)],
+  },
+  // The floor opens under the hunter, then in a ring round where they stood.
+  volcanum: {
+    name: 'lavaspouts', title: 'Lava Spouts', wind: 1.2, strike: 1.7, rest: 1.7, dmg: 15, knock: 1.2, range: [0, 18], aimed: true,
+    marks: (b) => [circle(b.ax, b.az, 2.8, 0.05), ...times(6, (i) => circle(...off(b.ax, b.az, b.yaw + (i / 6) * TAU, 5.4), 2.4, 0.4 + i * 0.13))],
+  },
+  // Three walls of ice, one behind the other, running out from his fists.
+  yetiking: {
+    name: 'avalanche', title: 'Avalanche', wind: 1.25, strike: 1.3, rest: 1.8, dmg: 15, knock: 1.6, range: [0, 17],
+    marks: (b) => [cone(b.x, b.z, b.yaw, 0.52, 2, 7.5, 0), cone(b.x, b.z, b.yaw, 0.52, 7.5, 13, 0.28), cone(b.x, b.z, b.yaw, 0.52, 13, 18.5, 0.56)],
+  },
+  // He goes under and leaps clear of the water: one great wave ahead, then the backwash on either side of it.
+  grandiose: {
+    name: 'tidalbreach', title: 'Tidal Breach', wind: 1.35, strike: 1.8, rest: 2, dmg: 20, knock: 2.2, range: [0, 17],
+    marks: (b) => [cone(b.x, b.z, b.yaw, 0.32, 0, 21, 0.75), cone(b.x, b.z, b.yaw - 0.68, 0.32, 0, 18, 1.25), cone(b.x, b.z, b.yaw + 0.68, 0.32, 0, 18, 1.25)],
+  },
+  // He throws himself down and rolls the length of the basin, over and over.
+  sobekar: {
+    name: 'deathroll', title: 'Death Roll', wind: 1.1, strike: 1.25, rest: 1.9, dmg: 15, knock: 2, range: [2, 16],
+    move: { d: 14, from: 0.05, to: 0.85 },
+    marks: (b) => times(3, (i) => line(b.x, b.z, b.yaw, 5, i * 6, i * 6 + 6, 0.12 + i * 0.27)),
+  },
+  // The ghost of his ship fires three rows of guns across the deck.
+  pirateking: {
+    name: 'broadside', title: 'Ghost Broadside', wind: 1.3, strike: 1.5, rest: 1.7, dmg: 13, knock: 1.4, range: [0, 14], aimed: true, keep: 4.5,
+    marks: (b) => times(12, (i) => circle(...off(b.ax, b.az, b.yaw, (((i / 4) | 0) - 1) * 4.2, ((i % 4) - 1.5) * 3.7 + (((i / 4) | 0) % 2 ? 0.9 : -0.9)), 1.75, ((i / 4) | 0) * 0.42 + (i % 4) * 0.05)),
+  },
+  // Five shadows of himself cut a star through the hall.
+  darkprince: {
+    name: 'phantomwaltz', title: 'Phantom Waltz', wind: 1.15, strike: 1.35, rest: 1.7, dmg: 14, knock: 1.2, range: [0, 13],
+    marks: (b) => times(5, (i) => line(b.x, b.z, b.yaw + ((i * 2) % 5) * (TAU / 5), 2.6, 0, 13, i * 0.17)),
+  },
+  // The hammer goes out along the floor, and comes back.
+  blackrockking: {
+    name: 'hominghammer', title: 'Homing Hammer', wind: 1.1, strike: 1.7, rest: 1.7, dmg: 15, knock: 1.6, range: [2, 16],
+    marks: (b) => [...times(3, (i) => line(b.x, b.z, b.yaw, 3.4, 1 + i * 5, 6 + i * 5, 0.1 + i * 0.16)), line(b.x, b.z, b.yaw, 3.4, 1, 16, 1.15)],
+  },
+  // Fist after fist, and then the pair of them.
+  cyclopsking: {
+    name: 'tantrum', title: 'Tantrum', wind: 1, strike: 1.9, rest: 2, dmg: 16, knock: 1.5, range: [0, 11],
+    marks: (b) => [
+      circle(...off(b.x, b.z, b.yaw, 4, 3), 3.8, 0), circle(...off(b.x, b.z, b.yaw, 4, -3), 3.8, 0.36),
+      circle(...off(b.x, b.z, b.yaw, 6.5, 0), 3.8, 0.72), circle(...off(b.x, b.z, b.yaw, 4, 0), 7.6, 1.3),
+    ],
+  },
+  // Everything in him goes out along the floor; then the heart of him goes off.
+  magmalord: {
+    name: 'coreburst', title: 'Core Burst', wind: 1.35, strike: 1.5, rest: 1.9, dmg: 18, knock: 1.8, range: [0, 12],
+    marks: (b) => [ring(b.x, b.z, 4.6, 12.5, 0), circle(b.x, b.z, 4.6, 0.85)],
+  },
+  // Up on his wings, down on his prey, and a cross of hellfire from where he lands.
+  pittyrant: {
+    name: 'skydive', title: 'Hellfall', wind: 1.1, strike: 1.8, rest: 1.8, dmg: 19, knock: 1.8, range: [3, 17], aimed: true, keep: 3,
+    move: { from: 0.1, to: 0.85 },
+    marks: (b) => [circle(b.ax, b.az, 5.2, 0.85), ...times(4, (i) => line(b.ax, b.az, b.yaw + (i / 4) * TAU, 2.4, 4.8, 13, 1.25))],
+  },
+  // Four spokes of sunlight, and then the four between them.
+  greatsphinx: {
+    name: 'sunwheel', title: 'Wheel of the Sun', wind: 1.35, strike: 1.5, rest: 1.8, dmg: 18, knock: 1.2, range: [0, 14],
+    marks: (b) => times(8, (i) => cone(b.x, b.z, b.yaw + (i / 8) * TAU, TAU / 16, 1.5, 15, i % 2 ? 0.85 : 0)),
+  },
+  // A hammer of light the size of a house, and the cross it leaves in the floor.
+  holyjuggernaut: {
+    name: 'heavenhammer', title: "Heaven's Hammer", wind: 1.35, strike: 1.3, rest: 1.9, dmg: 13, knock: 1.7, range: [0, 17], aimed: true,
+    marks: (b) => [circle(b.ax, b.az, 5, 0.1), ...times(4, (i) => line(b.ax, b.az, b.yaw + (i / 4) * TAU, 2.6, 4.6, 12, 0.6))],
+  },
+  // Blades of shadow stand up out of the floor along eight lines, four at a time.
+  shadowking: {
+    name: 'bladestorm', title: 'Bladestorm', wind: 1.2, strike: 1.3, rest: 1.7, dmg: 13, knock: 1.1, range: [0, 13],
+    marks: (b) => times(8, (i) => line(b.x, b.z, b.yaw + (i / 8) * TAU, 2.3, 1.5, 14, i % 2 ? 0.55 : 0)),
+  },
+  // He shakes the spines off his back, and they come down all about the hunter.
+  varkarn: {
+    name: 'spinerain', title: 'Rain of Spines', wind: 1.1, strike: 1.6, rest: 1.7, dmg: 16, knock: 0.9, range: [0, 18], aimed: true,
+    marks: (b) => [[0, 0], [3.6, 2.4], [-1.2, 4.2], [2.2, -3.6], [-4.4, 1], [-2.8, -3.2], [6.4, -1], [0.8, 7.2], [-0.6, -7]].map(([f, s], i) => circle(...off(b.ax, b.az, b.yaw, f, s), 2.1, 0.3 + i * 0.09)),
+  },
+  // Three stags of cold light run down the hall, one after another.
+  morrowgaunt: {
+    name: 'palehunt', title: 'The Pale Hunt', wind: 1.2, strike: 1.6, rest: 1.8, dmg: 17, knock: 1.8, range: [0, 18],
+    marks: (b) => [0, 5.6, -5.6].map((side, i) => line(...off(b.x, b.z, b.yaw, 0, side), b.yaw, 3.6, -2, 21, 0.2 + i * 0.38)),
+  },
+  // The drowned church gives up its water: a ring of brine close in, then a wider one.
+  bellwarden: {
+    name: 'brinegeysers', title: 'Drowned Bells', wind: 1.2, strike: 1.4, rest: 1.8, dmg: 16, knock: 1.3, range: [0, 12],
+    marks: (b) => [...times(5, (i) => circle(...off(b.x, b.z, b.yaw + (i / 5) * TAU, 5), 2.2, 0)), ...times(8, (i) => circle(...off(b.x, b.z, b.yaw + ((i + 0.5) / 8) * TAU, 9.4), 2.2, 0.6))],
+  },
+  // Two cuts that cross over the hunter.
+  velthra: {
+    name: 'crossscythe', title: 'Crossing Scythes', wind: 1, strike: 1.2, rest: 1.6, dmg: 17, knock: 1.1, range: [0, 11],
+    marks: (b) => [1, -1].map((side, i) => {
+      const [x, z] = off(b.x, b.z, b.yaw, 5.5);
+      return line(x, z, b.yaw + side * 0.8, 2.9, -7.5, 7.5, i * 0.4);
+    }),
+  },
+  // It beats its wings and a fan of storm feathers flies.
+  skyrend: {
+    name: 'feathervolley', title: 'Feather Volley', wind: 1.05, strike: 1.3, rest: 1.6, dmg: 16, knock: 1, range: [0, 17],
+    marks: (b) => [-2, 2, -1, 1, 0].map((k, i) => line(b.x, b.z, b.yaw + k * 0.3, 2, 1.5, 20, i * 0.12)),
+  },
+  // Each head has its turn: the bog's poison, the wisps' cold light, and fire.
+  quagmaw: {
+    name: 'triplebreath', title: 'Three Breaths', wind: 1.15, strike: 1.6, rest: 1.8, dmg: 17, knock: 1, range: [0, 14],
+    marks: (b) => [-1, 1, 0].map((k, i) => cone(b.x, b.z, b.yaw + k * 0.62, 0.3, 1.5, 15, i * 0.45)),
+  },
+  // The scythe leaves his hands and goes round him twice, the second time wider. Close in, it passes overhead.
+  grimthresh: {
+    name: 'harvestmoon', title: 'Harvest Moon', wind: 1.2, strike: 1.7, rest: 1.8, dmg: 18, knock: 1.3, range: [0, 13],
+    marks: (b) => [ring(b.x, b.z, 3.4, 8, 0.25), ring(b.x, b.z, 8, 12.8, 0.95)],
+  },
+};
+
+/** The special a boss is in: `{ sp, phase }` with phase 'wind' or 'strike', or null. */
+export function specialIn(type, state) {
+  const sp = BOSS_SPECIALS[type];
+  if (!sp || !state) return null;
+  return state === sp.name ? { sp, phase: 'strike' } : state === `${sp.name}wind` ? { sp, phase: 'wind' } : null;
+}
+
+/** Seconds of windup. */
+export const specialWind = (sp, enraged) => sp.wind / (enraged ? SPECIAL_RAGE : 1);
+
+/** Where a boss that began at `b` stands `s` seconds into the strike: [x, z]. */
+export function specialPath(sp, b, s) {
+  const mv = sp.move;
+  if (!mv) return [b.x, b.z];
+  const k = Math.min(1, Math.max(0, (s - mv.from) / (mv.to - mv.from)));
+  return [b.x + (b.ax - b.x) * k, b.z + (b.az - b.z) * k];
+}
+
+const PAD = 0.3;
+/** Whether a hunter standing at (px, pz) is in a mark. */
+export function inMark(k, px, pz) {
+  const dx = px - k.x;
+  const dz = pz - k.z;
+  if (k.shape === 'line') {
+    const [s, c] = [Math.sin(k.yaw), Math.cos(k.yaw)];
+    const along = dx * s + dz * c;
+    return along >= -PAD && along <= k.l + PAD && Math.abs(dx * c - dz * s) <= k.w / 2 + PAD;
+  }
+  const d = Math.hypot(dx, dz);
+  if (d > k.r + PAD || d < k.r0) return false;
+  if (k.shape !== 'cone' || d < 0.6) return true;
+  const a = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - k.yaw), Math.cos(Math.atan2(dx, dz) - k.yaw)));
+  return a <= k.a + Math.asin(Math.min(1, PAD / d));
+}
+
+/** Where the blow of a mark comes from, for the way it throws a hunter: back down a line or a cone, or out from a middle. */
+export function markFrom(k) {
+  if (k.shape === 'circle') return { x: k.x, z: k.z };
+  return { x: k.x - Math.sin(k.yaw) * 3, z: k.z - Math.cos(k.yaw) * 3 };
+}

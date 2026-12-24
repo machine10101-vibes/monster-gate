@@ -8,6 +8,8 @@
  */
 import { RemoteHunter } from '../entities/remote.js';
 import { Monster } from '../entities/monsters.js';
+import { noteSpecial } from '../entities/bossSpecials.js';
+import { BOSS_SPECIALS, inMark, specialWind } from '../data/bossSpecials.js';
 import { playRemoteSkillFx } from '../net/remoteFx.js';
 import { SKILLS } from '../data/skills.js';
 import { METALS } from '../data/metals.js';
@@ -1257,7 +1259,10 @@ export class Showcase {
     m.game = a.guard || (a.guard = this.guardGame(a));
     m.puppet = false;
     try {
-      m.update(dt);
+      if (a.boss) a.sigIn = (a.sigIn ?? rnd(5, 8)) - dt;
+      if (m.dead) a.sig = null;
+      if (a.sig || (a.sigIn <= 0 && this.startSignature(a, T))) this.runSignature(a, dt);
+      else m.update(dt);
     } catch (err) {
       a.aiOff = true;
       console.warn('MG showcase monster AI off', m.type, err);
@@ -1269,6 +1274,53 @@ export class Showcase {
     if (m.teleSlot && m.teleSlot !== a.tele) this.warn(a, 0.5, a.boss ? 9 : 4.5);
     a.tele = m.teleSlot;
     return !a.aiOff;
+  }
+
+  /** A boss begins its signature attack (src/data/bossSpecials.js): what World 1 does in the game, done here for show. */
+  startSignature(a, T) {
+    const m = a.m;
+    const sp = BOSS_SPECIALS[m.type];
+    if (!sp || m.dead || (m.state !== 'chase' && m.state !== 'idle') || (m.hover || 0) > 0.5 || Math.hypot(T.x - m.x, T.z - m.z) > sp.range[1]) return false;
+    const yaw = Math.atan2(T.x - m.x, T.z - m.z);
+    const wind = specialWind(sp, m.enraged || m.hp < m.maxHp / 2);
+    a.sig = { sp, s: -wind, left: sp.marks({ x: m.x, z: m.z, yaw, ax: T.x, az: T.z }) };
+    m.serverSp = [m.x, m.z, yaw, T.x, T.z, (a.sigs = (a.sigs || 0) + 1)];
+    m.yaw = yaw;
+    m.vx = m.vz = 0;
+    m.clearWarn();
+    this.setSignature(m, `${sp.name}wind`);
+    this.warn(a, wind + a.sig.left[0].at, 9);
+    return true;
+  }
+
+  setSignature(m, state) {
+    m.state = state;
+    m.t = 0;
+    noteSpecial(m, state);
+  }
+
+  /** One frame of it: the boss moves through it, and each mark strikes whoever stands in it as it lands. */
+  runSignature(a, dt) {
+    const m = a.m;
+    const g = a.sig;
+    const before = g.s;
+    g.s += dt;
+    m.t += dt;
+    m.flash = Math.max(0, m.flash - dt);
+    m.hitT = Math.max(0, m.hitT - dt);
+    if (before < 0 && g.s >= 0) this.setSignature(m, g.sp.name);
+    const due = g.left.filter((k) => k.at <= g.s);
+    g.left = g.left.filter((k) => k.at > g.s);
+    for (const h of due.length ? this.hunters : []) {
+      if (!h.dead && !h.gone && due.some((k) => inMark(k, h.x, h.z))) this.hit(a, h, rnd(18, 30), { reach: 99 });
+    }
+    if (g.s >= g.sp.strike) {
+      a.sig = null;
+      a.sigIn = rnd(11, 16);
+      this.setSignature(m, 'idle');
+      m.cd = 1.4;
+    }
+    m.animate(dt, 99);
   }
 
   /** Run `fn` on a tour monster while it sees the guarded game (for the game's own methods that act through it). */

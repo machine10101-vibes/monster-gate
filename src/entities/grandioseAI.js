@@ -4,6 +4,8 @@ import { turn, angDiff } from './beastMove.js';
 import { TIDE_DEN, inGrandiosePool, onTideGround } from '../data/tideDen.js';
 import { buildGrandiose } from './grandioseModel.js';
 import { GRAND } from './grandiosePalette.js';
+import { geyser as column, scatter, spray, wave as breaker } from './impactFx.js';
+import { blowTime, keysAt, worldBlow } from './blow.js';
 
 /**
  * Grandiose, the water dragon of the Drowned Grotto. He is huge (TIDE_DEN.scale times his model, some 26 cells
@@ -126,7 +128,7 @@ function brineBolt(m, g, P, spread) {
     vx: Math.sin(a) * sp, vz: Math.cos(a) * sp, vy: (P.pos.y + 0.8 - o.y) / T,
     gravity: 0, dmg: Math.max(10, m.def.dmg - 3), life: T + 0.6, r: 0.85,
   });
-  g.fx.burst(o.x, o.y, o.z, GRAND.foam, 6, 3, 0.1, 0.35);
+  scatter(g, o.x, o.y, o.z, GRAND.foam, 6, 3, 0.1, 0.35);
 }
 
 /**
@@ -152,9 +154,9 @@ function tickHazards(m, dt, g, P) {
     if (h.kind === 'blast' && h.t <= 0 && !h.done) {
       h.done = true;
       const k = h.size || 1;
-      g.fx.burst(h.x, TIDE_DEN.floor + 0.4, h.z, GRAND.foam, Math.round(18 * k), 6.5 * k, 0.14, 0.8);
-      g.fx.burst(h.x, TIDE_DEN.floor + 0.6, h.z, GRAND.water, Math.round(10 * k), 5 * k, 0.12, 0.6);
-      g.fx.ring(h.x, TIDE_DEN.floor + 0.1, h.z, GRAND.water, 14, h.r * 1.4, 0.1, 0.45);
+      scatter(g, h.x, TIDE_DEN.floor + 0.4, h.z, GRAND.foam, Math.round(18 * k), 6.5 * k, 0.14, 0.8);
+      scatter(g, h.x, TIDE_DEN.floor + 0.6, h.z, GRAND.water, Math.round(10 * k), 5 * k, 0.12, 0.6);
+      spray(g, h.x, TIDE_DEN.floor + 0.1, h.z, GRAND.water, 14, h.r * 1.4, 0.1, 0.45);
       g.audio?.tone?.(k > 1 ? 70 : 180, 0.2 * k, 'sine', 0.05 * k);
       if (k > 1 && Math.hypot(P.pos.x - h.x, P.pos.z - h.z) < 26) g.shake?.(0.25 + 0.1 * k);
       if (Math.hypot(P.pos.x - h.x, P.pos.z - h.z) < h.r) P.hurt(Math.round(dmg * h.dmg), h.x, h.z, h.knock);
@@ -168,7 +170,7 @@ function tickHazards(m, dt, g, P) {
         h.x += (dx / d) * Math.min(d, h.sp * dt);
         h.z += (dz / d) * Math.min(d, h.sp * dt);
         h.tick -= dt;
-        if (Math.random() < dt * 40) g.fx.burst(h.x + (Math.random() - 0.5) * h.r, TIDE_DEN.floor + Math.random() * 5, h.z + (Math.random() - 0.5) * h.r, Math.random() < 0.5 ? GRAND.foam : GRAND.water, 1, 2.4, 0.1, 0.4);
+        if (Math.random() < dt * 40) scatter(g, h.x + (Math.random() - 0.5) * h.r, TIDE_DEN.floor + Math.random() * 5, h.z + (Math.random() - 0.5) * h.r, Math.random() < 0.5 ? GRAND.foam : GRAND.water, 1, 2.4, 0.1, 0.4);
         if (h.tick <= 0 && Math.hypot(P.pos.x - h.x, P.pos.z - h.z) < h.r) {
           h.tick = 0.5;
           P.hurt(Math.round(dmg * 0.6), h.x, h.z, 2.5);
@@ -195,7 +197,7 @@ function tickWaves(m, dt, g, P) {
       const s = (i / 4) * w.half;
       const px = fx + Math.cos(w.yaw) * s;
       const pz = fz - Math.sin(w.yaw) * s;
-      if (Math.random() < 0.6) g.fx.burst(px, TIDE_DEN.floor + 0.6 + Math.random() * 2.4, pz, i % 2 ? GRAND.foam : GRAND.water, 1, 3.4, 0.14, 0.45);
+      if (Math.random() < 0.6) scatter(g, px, TIDE_DEN.floor + 0.6 + Math.random() * 2.4, pz, i % 2 ? GRAND.foam : GRAND.water, 1, 3.4, 0.14, 0.45);
     }
     // Player position in the wave's frame.
     const rx = P.pos.x - w.x;
@@ -224,9 +226,9 @@ function tickBeam(m, dt, g, P) {
   const sz = Math.cos(m.yaw);
   for (let i = 0; i < 9; i++) {
     const u = Math.random() * b.len;
-    g.fx.burst(o.x + sx * u, TIDE_DEN.floor + 0.4 + Math.max(0, (o.y - TIDE_DEN.floor) * (1 - u / 8)), o.z + sz * u, i % 3 ? GRAND.water : GRAND.foam, 1, 1.6, 0.16, 0.25);
+    scatter(g, o.x + sx * u, TIDE_DEN.floor + 0.4 + Math.max(0, (o.y - TIDE_DEN.floor) * (1 - u / 8)), o.z + sz * u, i % 3 ? GRAND.water : GRAND.foam, 1, 1.6, 0.16, 0.25);
   }
-  if (Math.random() < dt * 20) g.fx.burst(o.x + sx * b.len, TIDE_DEN.floor + 0.3, o.z + sz * b.len, GRAND.foam, 3, 3.5, 0.1, 0.4);
+  if (Math.random() < dt * 20) scatter(g, o.x + sx * b.len, TIDE_DEN.floor + 0.3, o.z + sz * b.len, GRAND.foam, 3, 3.5, 0.1, 0.4);
   b.tick -= dt;
   const rx = P.pos.x - o.x;
   const rz = P.pos.z - o.z;
@@ -276,9 +278,9 @@ function rest(m, base) {
 function snap(m, g, P) {
   const o = mouth(m);
   const d = Math.hypot(P.pos.x - o.x, P.pos.z - o.z);
-  if (d < 1.9 * scaleOf(m) && P.hurt(Math.round(m.def.dmg * 1.7), m.x, m.z, 9)) g.fx.burst(P.pos.x, P.pos.y + 1, P.pos.z, GRAND.foam, 14, 4.5, 0.12, 0.5);
-  g.fx.ring(o.x, TIDE_DEN.water + 0.1, o.z, GRAND.foam, 12, 3.2, 0.12, 0.45);
-  g.fx.burst(o.x, TIDE_DEN.water + 0.4, o.z, GRAND.water, 10, 4, 0.12, 0.5);
+  if (d < 1.9 * scaleOf(m) && P.hurt(Math.round(m.def.dmg * 1.7), m.x, m.z, 9)) scatter(g, P.pos.x, P.pos.y + 1, P.pos.z, GRAND.foam, 14, 4.5, 0.12, 0.5);
+  spray(g, o.x, TIDE_DEN.water + 0.1, o.z, GRAND.foam, 12, 3.2, 0.12, 0.45);
+  scatter(g, o.x, TIDE_DEN.water + 0.4, o.z, GRAND.water, 10, 4, 0.12, 0.5);
 }
 
 /** The roar on enraging: rears up and rings the platform with geysers. */
@@ -329,7 +331,7 @@ export function think(m, dt, c) {
   if (st === 'roar') {
     faceP(2);
     m.rear = Math.min(1.3, m.t / 0.4 * 1.3);
-    if (Math.random() < dt * 25) g.fx.ring(m.x, TIDE_DEN.water + 0.1, m.z, GRAND.foam, 10, 4 + m.t * 8, 0.12, 0.4);
+    if (Math.random() < dt * 25) spray(g, m.x, TIDE_DEN.water + 0.1, m.z, GRAND.foam, 10, 4 + m.t * 8, 0.12, 0.4);
     if (m.t >= DUR.roar) rest(m, 0.8);
     return [0, 0];
   }
@@ -361,7 +363,7 @@ export function think(m, dt, c) {
     // He heaves his bulk up out of the water, higher than for a bite, then comes down on the rim.
     turn(m, Math.atan2(m.slamAt.x - m.x, m.slamAt.z - m.z), 3, dt);
     m.rear = Math.min(1.6, (m.t / DUR.slamwind) * 1.6);
-    if (Math.random() < dt * 20) g.fx.burst(m.x, TIDE_DEN.water + 0.3, m.z, GRAND.foam, 2, 3, 0.1, 0.4);
+    if (Math.random() < dt * 20) scatter(g, m.x, TIDE_DEN.water + 0.3, m.z, GRAND.foam, 2, 3, 0.1, 0.4);
     if (m.t >= DUR.slamwind) start(m, 'slam');
     return [0, 0];
   }
@@ -369,8 +371,8 @@ export function think(m, dt, c) {
     m.rear = Math.max(-0.4, 1.6 - m.t * 12);
     if (!m.hitDone && m.t > 0.12) {
       m.hitDone = true;
-      g.fx.ring(m.slamAt.x, TIDE_DEN.floor + 0.1, m.slamAt.z, GRAND.foam, 18, 9, 0.14, 0.55);
-      g.fx.ring(m.slamAt.x, TIDE_DEN.floor + 0.2, m.slamAt.z, GRAND.water, 14, 6, 0.12, 0.5);
+      spray(g, m.slamAt.x, TIDE_DEN.floor + 0.1, m.slamAt.z, GRAND.foam, 18, 9, 0.14, 0.55);
+      spray(g, m.slamAt.x, TIDE_DEN.floor + 0.2, m.slamAt.z, GRAND.water, 14, 6, 0.12, 0.5);
     }
     if (m.t >= DUR.slam) rest(m, 1.8);
     return [0, 0];
@@ -428,7 +430,7 @@ export function think(m, dt, c) {
     m.rear = Math.min(0.9, m.t / DUR.breathwind);
     if (Math.random() < dt * 30) {
       const o = mouth(m);
-      g.fx.burst(o.x, o.y, o.z, GRAND.eye, 1, 1.2, 0.1, 0.3);
+      scatter(g, o.x, o.y, o.z, GRAND.eye, 1, 1.2, 0.1, 0.3);
     }
     if (m.t >= DUR.breathwind) {
       start(m, 'breath');
@@ -458,7 +460,7 @@ export function think(m, dt, c) {
   if (st === 'dive') {
     // He sinks out of sight, leaving a ring of foam.
     m.sub = Math.min(1, m.t / DUR.dive);
-    if (m.t < dt * 1.5) g.fx.ring(m.x, TIDE_DEN.water + 0.1, m.z, GRAND.foam, 16, 6, 0.14, 0.5);
+    if (m.t < dt * 1.5) spray(g, m.x, TIDE_DEN.water + 0.1, m.z, GRAND.foam, 16, 6, 0.14, 0.5);
     if (m.t >= DUR.dive) {
       start(m, 'under');
       m.diveTo = ringPoint(Math.atan2(P.pos.x - PF.x, P.pos.z - PF.z), jawReach(s) * 0.75);
@@ -471,7 +473,7 @@ export function think(m, dt, c) {
     const dx = m.diveTo.x - m.x;
     const dz = m.diveTo.z - m.z;
     const d = Math.hypot(dx, dz);
-    if (Math.random() < dt * 14) g.fx.ring(m.x, TIDE_DEN.water + 0.05, m.z, GRAND.foam, 8, 2.5, 0.1, 0.5);
+    if (Math.random() < dt * 14) spray(g, m.x, TIDE_DEN.water + 0.05, m.z, GRAND.foam, 8, 2.5, 0.1, 0.5);
     if (d < 1.5 || m.t >= DUR.under) {
       faceP(50);
       start(m, 'breachwind');
@@ -494,10 +496,10 @@ export function think(m, dt, c) {
   if (st === 'breachwind') {
     m.sub = 1;
     turn(m, Math.atan2(m.slamAt.x - m.x, m.slamAt.z - m.z), 6, dt);
-    if (Math.random() < dt * 30) g.fx.burst(m.x + (Math.random() - 0.5) * 6, TIDE_DEN.water + 0.2, m.z + (Math.random() - 0.5) * 6, GRAND.foam, 1, 2.5, 0.12, 0.4);
+    if (Math.random() < dt * 30) scatter(g, m.x + (Math.random() - 0.5) * 6, TIDE_DEN.water + 0.2, m.z + (Math.random() - 0.5) * 6, GRAND.foam, 1, 2.5, 0.12, 0.4);
     if (m.t >= DUR.breachwind) {
       start(m, 'breach');
-      g.fx.burst(m.x, TIDE_DEN.water + 1, m.z, GRAND.foam, 30, 9, 0.16, 0.9);
+      scatter(g, m.x, TIDE_DEN.water + 1, m.z, GRAND.foam, 30, 9, 0.16, 0.9);
       g.audio?.tone?.(60, 0.6, 'sine', 0.08);
     }
     return [0, 0];
@@ -538,7 +540,7 @@ export function think(m, dt, c) {
     m.surgeCd = rage ? 4 : 6.5;
     start(m, 'surge');
     m.surgeTo = ringPoint(pa + (Math.random() < 0.5 ? -1 : 1) * (0.9 + Math.random() * 0.8), jawReach(s));
-    g.fx.ring(m.x, TIDE_DEN.water + 0.1, m.z, GRAND.foam, 12, 5, 0.12, 0.4);
+    spray(g, m.x, TIDE_DEN.water + 0.1, m.z, GRAND.foam, 12, 5, 0.12, 0.4);
     goal = m.surgeTo;
   }
   if (engaged && m.cd <= 0 && m.state === 'swim') {
@@ -628,7 +630,7 @@ export function think(m, dt, c) {
   if (surging && Math.random() < dt * 18) {
     const bx = m.x - Math.sin(m.yaw) * 4 * s;
     const bz = m.z - Math.cos(m.yaw) * 4 * s;
-    g.fx.burst(bx, TIDE_DEN.water + 0.3, bz, GRAND.foam, 2, 3, 0.12, 0.45);
+    scatter(g, bx, TIDE_DEN.water + 0.3, bz, GRAND.foam, 2, 3, 0.12, 0.45);
   }
   const v = Math.min(sp * fast, d * 1.6);
   // He swims where his head points, so turns are wide arcs, not slides; if his heading would run him into the
@@ -649,6 +651,39 @@ export function think(m, dt, c) {
   return [hx * v, hz * v];
 }
 
+/** The poses here keep the blow's own time on World 1 (src/entities/blow.js). */
+export const LEAD = 0;
+
+/**
+ * World 1's bite: he heaves up out of the water with the jaws wide, hangs there, and throws his whole front down on
+ * the hunter, the mouth shutting as it lands and the pool going up round him. Keys as in keysAt (src/entities/blow.js).
+ */
+const REST = { rear: 0, neck: 0, jaw: 0.05, roll: 0 };
+const BITE = [
+  [-0.55, REST], [-0.24, { rear: 1.7, neck: -0.55, jaw: 0.8, roll: 0.16 }, 'out'], [-0.12, { rear: 1.8, neck: -0.62, jaw: 0.95, roll: 0.18 }, 'lin'],
+  [0, { rear: -0.35, neck: 0.42, jaw: 0.12, roll: -0.05 }, 'in'], [0.09, { rear: -0.6, neck: 0.3, jaw: 0, roll: -0.08 }, 'out'], [0.6, REST],
+];
+
+function worldBite(m) {
+  const b = m.serverAuthoritative && !m.dead ? worldBlow(m) : null;
+  const s = b ? blowTime(m) : null;
+  if (s === null) return null;
+  const [from, to, k] = keysAt(BITE, s, b.wind);
+  const pose = Object.fromEntries(Object.keys(REST).map((key) => [key, from[key] + (to[key] - from[key]) * k]));
+  if (s >= 0 && !b.splash) {
+    b.splash = true;
+    try {
+      const g = m.game;
+      const bs = scaleOf(m);
+      const [fx, fz] = [Math.sin(m.yaw), Math.cos(m.yaw)];
+      const sea = { color: GRAND.water, foam: GRAND.foam };
+      for (const side of [-1, 1]) column(g, m.x + fx * 1.6 * bs + fz * side * 0.9 * bs, TIDE_DEN.water, m.z + fz * 1.6 * bs - fx * side * 0.9 * bs, 1.3 * bs, { ...sea, tall: 0.85 });
+      for (const off of [-0.5, 0, 0.5]) breaker(g, m.x, TIDE_DEN.water, m.z, m.yaw + off, 2.2 * bs, 4.6 * bs, { ...sea, w: 1.6 * bs, secs: 0.2, tall: 0.8 });
+    } catch { /* node tests stub fx */ }
+  }
+  return pose;
+}
+
 /** Swim undulation, wing-fin beats, rearing out of the water, diving under it and the open jaw. */
 export function animate(m, dt, ctx) {
   const p = m.model.parts;
@@ -657,9 +692,12 @@ export function animate(m, dt, ctx) {
   const swim = Math.min(1, spd / 4) * 0.7 + 0.3;
   m.swimC = (m.swimC || 0) + dt * (1.4 + spd * 0.8);
   const c = m.swimC;
+  const bite = worldBite(m);
+  if (bite) m.rear = bite.rear;
+  else if (m.serverAuthoritative) m.rear = 0;
   const rear = m.rear || 0;
   const lift = Math.max(0, rear);
-  const lk = Math.min(1, dt * 10);
+  const lk = bite ? Math.min(1, dt * 40) : Math.min(1, dt * 10);
   // A travelling wave down the body, growing toward the tail; turning bends the whole body into the turn.
   const bend = clamp(m.yawRate || 0, -2, 2) * 0.05;
   p.segs.forEach((s, i) => {
@@ -683,15 +721,15 @@ export function animate(m, dt, ctx) {
   p.legs.forEach((leg, i) => {
     leg.rotation.x = Math.sin(c * 1.2 + (i % 2) * Math.PI) * 0.35;
   });
-  const jaw = st === 'bitewind' || st === 'bite2wind' ? 0.75 * Math.min(1, m.t / 0.3)
+  const jaw = bite ? bite.jaw : st === 'bitewind' || st === 'bite2wind' ? 0.75 * Math.min(1, m.t / 0.3)
     : st === 'bite' ? 0.05
     : st === 'jet' || st === 'jetwind' || st === 'breath' ? 0.6
     : st === 'breathwind' ? 0.35 * Math.min(1, m.t / 0.6)
     : st === 'roar' || st === 'slamwind' || st === 'breach' ? 0.7
     : st === 'wavewind' || st === 'spoutwind' ? 0.45 : 0.05 + Math.sin(t * 1.3) * 0.04;
-  p.jaw.rotation.x += (jaw - p.jaw.rotation.x) * Math.min(1, dt * 16);
-  const neck = st === 'bite' ? 0.45 : st === 'bitewind' || st === 'bite2wind' ? -0.25 : st === 'jet' || st === 'breath' ? 0.15 : st === 'slam' ? 0.5 : st === 'roar' ? -0.35 : 0;
-  p.neck.rotation.x += (neck - p.neck.rotation.x) * Math.min(1, dt * 12);
+  p.jaw.rotation.x += (jaw - p.jaw.rotation.x) * Math.min(1, dt * (bite ? 45 : 16));
+  const neck = bite ? bite.neck : st === 'bite' ? 0.45 : st === 'bitewind' || st === 'bite2wind' ? -0.25 : st === 'jet' || st === 'breath' ? 0.15 : st === 'slam' ? 0.5 : st === 'roar' ? -0.35 : 0;
+  p.neck.rotation.x += (neck - p.neck.rotation.x) * Math.min(1, dt * (bite ? 40 : 12));
   p.head.rotation.y = (ctx.lookSm || 0) * 0.5 + (st === 'roar' ? Math.sin(t * 9) * 0.12 : 0);
   if (st && WIND.has(st)) m.model.mat.emissive.setRGB(0.02, 0.12 + Math.sin(t * 22) * 0.06, 0.18);
   else if (m.raged) m.model.mat.emissive.setRGB(0.01, 0.04 + Math.sin(t * 3) * 0.02, 0.07);
@@ -701,7 +739,7 @@ export function animate(m, dt, ctx) {
   const bs = scaleOf(m);
   const surface = TIDE_DEN.water - 0.25 * bs - m.y;
   const sub = m.sub || 0;
-  return { rootY: surface + Math.sin(t * 1.4) * 0.12 * bs + lift * 0.6 * bs - sub * 3.2 * bs, rootX: 0 };
+  return { rootY: surface + Math.sin(t * 1.4) * 0.12 * bs + lift * 0.6 * bs - sub * 3.2 * bs, rootX: 0, spin: bite ? bite.roll : 0 };
 }
 
 export function dead(m, dt, c) {

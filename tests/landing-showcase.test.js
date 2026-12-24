@@ -225,7 +225,10 @@ test('tour monsters fight with their own AI, for show only', () => {
   assert.match(mon, /if \(this\.puppet\) \{\s+\/\/[^\n]*\n\s+if \(this\.drive\?\.\(dt\)\) return;/);
   assert.match(tour, /m\.drive = \(dt\) => this\.runAI\(a, dt\)/);
   // While the AI runs the monster is briefly not a puppet, and always a puppet again afterwards.
-  assert.match(tour, /m\.puppet = false;\s+try \{\s+m\.update\(dt\);[\s\S]*?\} finally \{\s+m\.puppet = true;\s+m\.game = real;/);
+  assert.match(tour, /m\.puppet = false;\s+try \{[^}]*?else m\.update\(dt\);[\s\S]*?\} finally \{\s+m\.puppet = true;\s+m\.game = real;/);
+  // Now and then a boss does its signature attack, drawn by the same code as in the game; its marks hurt only the tour's hunters.
+  assert.match(tour, /if \(a\.sig \|\| \(a\.sigIn <= 0 && this\.startSignature\(a, T\)\)\) this\.runSignature\(a, dt\);/);
+  assert.match(tour, /inMark\(k, h\.x, h\.z\)\)\) this\.hit\(a, h,/);
   // What the AI sees: a stand-in quarry, no network or World 1 link, shots that are drawn only.
   const guard = tour.match(/guardGame\(a\) \{[\s\S]*?\n  \}/)[0];
   for (const k of ['player:', 'net: null', 'remotes: null', 'mmo: null', 'spawnProjectile:']) assert.ok(guard.includes(k), k);

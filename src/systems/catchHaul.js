@@ -4,6 +4,9 @@
 // Everything is worked out from the figure and its stroke (`gAnim`: { name: 'catch', u, dip, fish, at }), which rides
 // in the act every screen gets (src/net/hunterAct.js), so the hunter's own screen and everyone else's draw the same
 // haul with the same code. Looks only: World 1 has already granted the fish by the time this plays.
+//
+// A fish cooked on the rotisserie (src/systems/cookSpit.js) goes the same way home: the 'serve' stroke starts at the
+// spit instead of the water, and from the hand on it is this very catch.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { VoxelModel, clamp, hash3, jitter, lerp, shade } from '../engine/voxel.js';
@@ -19,6 +22,20 @@ export const CATCH_TIME = 2.8;
 /** The moments of a catch, as shares of it. `dip` 1 is a catch the full bag could not take: it is let drop instead. */
 export const CATCH_AT = { grab: 0.3, high: 0.46, look: 0.62, over: 0.79, sink: 0.84, stow: 0.92, unhook: 0.52 };
 
+/** How long serving a cooked fish takes, in seconds: pulled off the spit, held up, put in the bag. */
+export const SERVE_TIME = 2.2;
+
+/** The moments of a serving, as shares of it, named as a catch's are. */
+export const SERVE_AT = { grab: 0.16, high: 0.4, look: 0.6, over: 0.78, sink: 0.83, stow: 0.91, unhook: 0 };
+
+/**
+ * The moments of cooking a fish on the spit, as shares of the 'cook' stroke: the hand is in the bag for it until `bag`,
+ * it is on the spit by `seat`, and goes round `turns` times until it is done.
+ */
+export const COOK_AT = { bag: 0.08, seat: 0.22, turns: 2 };
+
+const momentsOf = (a) => (a.name === 'serve' ? SERVE_AT : CATCH_AT);
+
 export const ROD_TOOLS = new Set(['fishrod', 'large_reel', 'ocean_reel']);
 const FISHING_TOOLS = new Set([...ROD_TOOLS, 'fishnet', 'large_net', 'lobster_pot', 'crab_pot']);
 const FISHING_ANIMS = new Set(['cast', 'wait', 'bite', 'net', 'catch']);
@@ -27,6 +44,15 @@ const FISHING_ANIMS = new Set(['cast', 'wait', 'bite', 'net', 'catch']);
 export function landsByHand(body) {
   return body?.state === 'gather' && !!body.gatherReady && FISHING_ANIMS.has(body.gAnim?.name) && FISHING_TOOLS.has(body.heldKind);
 }
+
+/** Whether a hunter is at a campfire with a fish on the rotisserie, or taking it off by hand. */
+export function cooksByHand(body) {
+  const a = body?.gAnim;
+  return body?.state === 'gather' && !!body.gatherReady && (a?.name === 'cook' || a?.name === 'serve') && hasGoodsModel(a.fish);
+}
+
+/** Whether the bag at the side is out: at the water, and at the fire. */
+export const bagOut = (body) => landsByHand(body) || cooksByHand(body);
 
 const span = (u, a, b) => smooth01(clamp((u - a) / (b - a), 0, 1));
 
@@ -188,9 +214,9 @@ export function fishBag(model) {
   return model.fishBag;
 }
 
-/** How far the lid stands open (0..1) at `u` of a catch. */
-export function lidOpen(u) {
-  return span(u, CATCH_AT.look, CATCH_AT.over - 0.03) * (1 - span(u, CATCH_AT.stow - 0.02, 0.97));
+/** How far the lid stands open (0..1) at `u` of a catch (or of a serving, `at` its moments). */
+export function lidOpen(u, at = CATCH_AT) {
+  return span(u, at.look, at.over - 0.03) * (1 - span(u, at.stow - 0.02, 0.97));
 }
 
 /* -------------------------------------- the left hand -------------------------------------- */
@@ -201,11 +227,11 @@ const HIGH = new THREE.Vector3(-0.36, 1.04, 0.32);
 const SWING = new THREE.Vector3(-0.74, 0.62, 0.42);
 const DROP = new THREE.Vector3(-0.2, 0.3, 0.56);
 
-/** Where the left hand is at `u` of a catch, in the chest's frame. */
-export function catchHand(u, mouth, spill = false, out = new THREE.Vector3()) {
-  const { grab, high, look, over, sink, stow } = CATCH_AT;
-  if (u <= grab) return out.copy(REACH);
-  if (u <= look) return out.lerpVectors(REACH, HIGH, span(u, grab, high));
+/** Where the left hand is at `u` of a catch, in the chest's frame. A serving has its own moments, and takes the fish at `from`. */
+export function catchHand(u, mouth, spill = false, out = new THREE.Vector3(), at = CATCH_AT, from = REACH) {
+  const { grab, high, look, over, sink, stow } = at;
+  if (u <= grab) return out.copy(from);
+  if (u <= look) return out.lerpVectors(from, HIGH, span(u, grab, high));
   if (spill) return out.lerpVectors(HIGH, DROP, span(u, look, over));
   const lift = 0.24;
   if (u <= over) {
@@ -271,7 +297,8 @@ export function heldFish(id) {
     const [m, size, ox, oy, oz] = goodsVoxels(id);
     const mesh = meshFrom(m, ox, oy, oz, fishMat, size);
     const box = new THREE.Box3().setFromObject(mesh);
-    const hold = HOLD[id] || {};
+    // Cooked or burnt, it is held as it was raw.
+    const hold = HOLD[id.replace(/^(cooked|burnt)_/, '')] || {};
     const d = new THREE.Vector3(...AXES[hold.down || 'x']);
     const n = new THREE.Vector3(...AXES[hold.front || 'z']);
     const e1 = new THREE.Vector3().crossVectors(n, d);
@@ -300,7 +327,10 @@ const MOUTH = new THREE.Vector3();
 const TURN = new THREE.Quaternion();
 const SWAY = new THREE.Quaternion();
 const EUL = new THREE.Euler();
+const HANG = new THREE.Quaternion();
 const DRIP = [0xbfeaff, 0xffffff];
+const STEAM = [0xf4efe6, 0xd9d2c6];
+const SMOKE = [0x4a4643, 0x2e2b29];
 
 /** Where the fish starts: on the hook under the float, or in the head of the net or pot. */
 function haulFrom(body, a, out) {
@@ -320,25 +350,29 @@ export function dropCatch(body) {
   body.haul = null;
 }
 
-/** Each frame of a figure, after it is posed: its fishing bag, and the fish it is landing. */
+/** Each frame of a figure, after it is posed: the bag at its side, and the fish it is landing or taking off the fire. */
 export function tickCatch(body, dt) {
   const m = body.model;
   if (!m?.upper) return;
   const a = body.gAnim;
-  const fishing = landsByHand(body);
-  // The bag is slung on at the water and taken off again on leaving it.
-  const kit = fishing ? fishBag(m) : m.fishBag;
+  const slung = bagOut(body);
+  // The bag is slung on at the water or the fire and taken off again on leaving it.
+  const kit = slung ? fishBag(m) : m.fishBag;
   if (kit) {
-    kit.w = clamp(kit.w + (fishing ? dt : -dt) * 5, 0, 1);
+    kit.w = clamp(kit.w + (slung ? dt : -dt) * 5, 0, 1);
     kit.root.visible = kit.w > 0;
   }
-  const on = fishing && a.name === 'catch' && !!a.fish;
+  const serve = slung && a.name === 'serve';
+  const on = slung && (serve || a.name === 'catch') && !!a.fish;
+  const at = on ? momentsOf(a) : CATCH_AT;
   if (kit) {
-    const open = on && !(a.dip > 0.5) ? lidOpen(a.u) : 0;
+    // Open too while the raw fish comes out of it, for the spit.
+    const fetch = slung && a.name === 'cook' ? span(a.u, 0, COOK_AT.bag * 0.6) * (1 - span(a.u, COOK_AT.bag * 1.6, COOK_AT.seat)) : 0;
+    const open = on && !(a.dip > 0.5) ? lidOpen(a.u, at) : fetch;
     kit.lid.rotation.z = -1.9 * open;
     const grow = smooth01(kit.w);
     // It sinks a little on its strap as the fish drops in.
-    const thump = on && !(a.dip > 0.5) ? Math.sin(clamp((a.u - CATCH_AT.sink) / 0.1, 0, 1) * Math.PI) : 0;
+    const thump = on && !(a.dip > 0.5) ? Math.sin(clamp((a.u - at.sink) / 0.1, 0, 1) * Math.PI) : 0;
     kit.root.scale.setScalar(Math.max(0.01, grow));
     kit.body.position.y = kit.mouth.y - 0.02 * thump;
     kit.body.scale.set(1 + 0.06 * thump, 1 - 0.05 * thump, 1 + 0.04 * thump);
@@ -369,10 +403,12 @@ export function tickCatch(body, dt) {
     scene.add(root);
     h = body.haul = { root, fish: a.fish, u: a.u, hook: new THREE.Vector3(), from: null, drip: 0, done: false };
   }
-  const { grab, high, look, over, sink, stow, unhook } = CATCH_AT;
+  const { grab, high, look, over, sink, stow, unhook } = at;
   const u = a.u;
   const spill = a.dip > 0.5;
-  const rod = ROD_TOOLS.has(body.heldKind);
+  const rod = !serve && ROD_TOOLS.has(body.heldKind);
+  // Where the fish lies on the spit, while this hunter has one up.
+  const seat = serve ? body.spit?.seat : null;
   body.obj.updateMatrixWorld(true);
   m.offhand.getWorldPosition(GRIP);
   GRIP.y += 0.05;
@@ -381,7 +417,13 @@ export function tickCatch(body, dt) {
   let sx = 1;
   let sy = 1;
   const k = rod ? span(u, 0.02, grab * 0.84) : span(u, 0.06, grab);
-  if (u < grab) {
+  if (serve) {
+    // Still on the spit until the hand closes on it, then away with the hand.
+    const off = seat ? span(u, grab, grab + 0.07) : 1;
+    if (off < 1) p.lerpVectors(seat.grip, GRIP, off);
+    else p.copy(GRIP);
+    sx = sy = seat ? lerp(seat.fit, 1, span(u, grab, high)) : 1;
+  } else if (u < grab) {
     haulFrom(body, a, FROM);
     p.lerpVectors(FROM, GRIP, k);
     // On the line it is drawn up first and then swings in, over the edge of a dock or a ship's rail: the higher the
@@ -415,18 +457,28 @@ export function tickCatch(body, dt) {
   h.done = sx <= 0.01;
   h.root.visible = !h.done && body.obj.visible !== false;
   h.root.scale.set(Math.max(0.001, sx), Math.max(0.001, sy), Math.max(0.001, sx));
-  // It hangs from the hook or the hand and thrashes, less and less, until it goes in the bag.
-  const fight = (1 - span(u, look - 0.08, over)) * lerp(1, 0.4, span(u, grab, look));
+  // It hangs from the hook or the hand and thrashes, less and less, until it goes in the bag. A cooked one only swings.
+  const fight = (1 - span(u, look - 0.08, over)) * lerp(1, 0.4, span(u, grab, look)) * (serve ? 0.3 * span(u, grab, high) : 1);
   const swing = Math.sin(u * 62) * 0.34 * fight + (rod ? Math.sin(k * Math.PI) * 0.3 : 0);
   body.pivot.getWorldQuaternion(TURN);
   SWAY.setFromEuler(EUL.set((rod ? 0.5 : 0) * Math.sin(k * Math.PI), Math.sin(u * 41) * 0.5 * fight - 0.25 * span(u, grab, high), swing));
   h.root.quaternion.copy(TURN).multiply(SWAY);
-  // Water runs off it on the way up: a drop for every step of the stroke, so every screen has as many.
+  if (seat) {
+    // It swings from lying along the spit to hanging from the hand.
+    const turn = span(u, grab, grab + (high - grab) * 0.6);
+    if (turn < 1) h.root.quaternion.slerpQuaternions(seat.turn, HANG.copy(h.root.quaternion), turn);
+  }
+  // Water runs off it on the way up (steam off a cooked one, smoke off a burnt one): a drop for every step of the
+  // stroke, so every screen has as many.
   const step = Math.floor(u * 60);
   const fx = body.game?.fx;
   if (fx?.emit && h.root.visible && u < look && step > h.drip) {
     const r = hash3(step, len * 100, 3, 71);
-    fx.emit(p.x + (r - 0.5) * 0.12, p.y - len * (0.4 + 0.6 * hash3(step, 5, 9, 72)), p.z + (hash3(step, 1, 2, 73) - 0.5) * 0.12, (r - 0.5) * 0.5, -0.4, 0, DRIP[step & 1], 0.045, 0.55, 9);
+    const y = p.y - len * (0.4 + 0.6 * hash3(step, 5, 9, 72));
+    const x = p.x + (r - 0.5) * 0.12;
+    const z = p.z + (hash3(step, 1, 2, 73) - 0.5) * 0.12;
+    if (!serve) fx.emit(x, y, z, (r - 0.5) * 0.5, -0.4, 0, DRIP[step & 1], 0.045, 0.55, 9);
+    else if (step % 2 === 0 && u > grab) fx.emit(x, y, z, (r - 0.5) * 0.3, 0.5, 0, (a.fish.startsWith('burnt_') ? SMOKE : STEAM)[(step >> 1) & 1], 0.05, 0.7, -0.6);
   }
   h.drip = step;
   h.u = u;

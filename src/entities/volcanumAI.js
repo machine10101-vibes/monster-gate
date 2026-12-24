@@ -1,6 +1,7 @@
 import { clamp } from '../engine/voxel.js';
 import { bendWing } from './dragonWing.js';
 import { monsterJitter } from './monsterDice.js';
+import { scatter, shock, spray } from './impactFx.js';
 
 /**
  * Volcanum, the dragon of Cinderfall.
@@ -116,8 +117,8 @@ function roar(m, g) {
   g.audio.tone(70, 1.0, 'sawtooth', 0.18, -35);
   g.audio.tone(140, 0.7, 'square', 0.06, -60);
   g.shake(0.35);
-  g.fx.shockwave(m.x, m.y, m.z, 0xff8a24, 3.4);
-  g.fx.ring(m.x, m.y + 0.4, m.z, LAVA, 20, 6, 0.12, 0.55);
+  shock(g, m.x, m.y, m.z, 0xff8a24, 3.4);
+  spray(g, m.x, m.y + 0.4, m.z, LAVA, 20, 6, 0.12, 0.55);
 }
 
 /**
@@ -210,25 +211,25 @@ export function volcanumThink(m, dt, { g, P, dx, dz, dist, sees, toP }) {
         g.shake(0.2);
       } else if (m.atk === 'tail') {
         const a = Math.atan2(dx, dz);
-        if (dist < 8.2 && P.hurt(m.def.dmg + 3, m.x, m.z, 14)) g.fx.burst(P.pos.x, P.pos.y + 1, P.pos.z, [LAVA_HOT, LAVA], 8, 3, 0.1, 0.35);
+        if (dist < 8.2 && P.hurt(m.def.dmg + 3, m.x, m.z, 14)) scatter(g, P.pos.x, P.pos.y + 1, P.pos.z, [LAVA_HOT, LAVA], 8, 3, 0.1, 0.35);
         g.vfx.slashArc(m.x, m.y + m.hover + 1.2, m.z, a + 1.2, { radius: 6.2, thick: 2.2, sweep: 4.4, color: LAVA, hot: LAVA_HOT, life: 0.38, sweepT: 0.2, tail: 0.9, follow: () => ({ x: m.x, y: m.y + m.hover, z: m.z }) });
         g.fx.dust(m.x, m.y, m.z, 5, 2.2, 0xff6a12);
-        g.fx.ring(m.x, m.y + 0.5, m.z, LAVA, 18, 7, 0.1, 0.45);
+        spray(g, m.x, m.y + 0.5, m.z, LAVA, 18, 7, 0.1, 0.45);
         g.shake(0.3);
         m.state = 'recover';
         m.t = 0;
         m.cd = 1.05;
       } else {
-        if (dist < 8.6 && P.hurt(m.def.dmg + 4, m.x, m.z, 16)) g.fx.burst(P.pos.x, P.pos.y + 1, P.pos.z, [LAVA_HOT, 0xfff2c0], 10, 3.2, 0.1, 0.4);
+        if (dist < 8.6 && P.hurt(m.def.dmg + 4, m.x, m.z, 16)) scatter(g, P.pos.x, P.pos.y + 1, P.pos.z, [LAVA_HOT, 0xfff2c0], 10, 3.2, 0.1, 0.4);
         // The forefeet come down from the rear-up: the ground cracks and spits lava.
         const fx = m.x + Math.sin(m.yaw) * 3.2;
         const fz = m.z + Math.cos(m.yaw) * 3.2;
-        g.fx.shockwave(fx, m.y, fz, 0xff8a24, 2.8);
+        shock(g, fx, m.y, fz, 0xff8a24, 2.8);
         g.vfx.scorch(fx, fz, 2.4, 0x1a0a04, 0.55, 4);
-        g.fx.burst(fx, m.y + 0.3, fz, [LAVA, LAVA_HOT, 0x2a1612], 16, 5, 0.14, 0.7, 12, 2.5);
+        scatter(g, fx, m.y + 0.3, fz, [LAVA, LAVA_HOT, 0x2a1612], 16, 5, 0.14, 0.7, 12, 2.5);
         g.shake(0.4);
         g.punch(0.25);
-        g.fx.ring(m.x, m.y + m.hover - 0.2, m.z, LAVA, 16, 7.6, 0.1, 0.4);
+        spray(g, m.x, m.y + m.hover - 0.2, m.z, LAVA, 16, 7.6, 0.1, 0.4);
         g.vfx.slashArc(m.x, m.y + m.hover + 1.8, m.z, Math.atan2(dx, dz), { radius: 6.4, thick: 2.6, sweep: 5.4, color: LAVA, hot: LAVA_HOT, life: 0.4, sweepT: 0.22, tail: 0.95, follow: () => ({ x: m.x, y: m.y + m.hover, z: m.z }) });
         g.fx.dust(m.x, m.y, m.z, 6, 2.4, 0xff8a24);
         m.vx = -ux * 8;
@@ -284,7 +285,7 @@ export function volcanumThink(m, dt, { g, P, dx, dz, dist, sees, toP }) {
   }
 
   if (frenzy && m.state !== 'breath' && Math.random() < dt * 4) {
-    g.fx.burst(m.x, m.y + m.hover + 1.2, m.z, [LAVA, 0x1a1010], 1, 0.7, 0.1, 0.55, -0.4, 0.4);
+    scatter(g, m.x, m.y + m.hover + 1.2, m.z, [LAVA, 0x1a1010], 1, 0.7, 0.1, 0.55, -0.4, 0.4);
   }
   return [mvx, mvz];
 }

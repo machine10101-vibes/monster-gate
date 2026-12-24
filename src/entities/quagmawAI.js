@@ -5,6 +5,8 @@ import { QUAGMAW_DEN, inQuagmawDen } from '../data/quagmawDen.js';
 import { QUAGMAW_VENTS_M } from './quagmawModel.js';
 import { TAU, angDiff, ease3, stateClock } from './beastMove.js';
 import { heldEvents, monsterDice, monsterEvents } from './monsterDice.js';
+import { blaze, geyser, gust, later, scatter, wave } from './impactFx.js';
+import { soilOf } from './strikeFx.js';
 
 /**
  * Quagmaw, the Mire Hydra, in the Drowned Fen. She keeps to the flooded cavern (QUAGMAW_DEN.ring), her three necks
@@ -170,6 +172,14 @@ function clearDecals(m) {
   clearSlots(m);
 }
 
+/** Off this screen with its pools still out (the hunter went far away): they are hers, so they go with her. */
+export function gone(m) {
+  if (!m.qd) return;
+  clearDecals(m);
+  for (const mesh of [m.qd.cone, ...m.qd.pools.map((p) => p.mesh), ...m.qd.globs.map((b) => b.mesh)]) mesh.parent?.remove(mesh);
+  m.qd = null;
+}
+
 function clearSlots(m) {
   const d = m.qd;
   if (!d) return;
@@ -276,9 +286,9 @@ function snap(m, kind, k) {
   const fx = Math.sin(m.yaw);
   const fz = Math.cos(m.yaw);
   const gy = safeHeight(g, at.x, at.z);
-  g.vfx.slashArc(at.x - fx * 1.2, Math.max(gy + 1, at.y - 0.6), at.z - fz * 1.2, m.yaw, { radius: 2.6, thick: 1.1, sweep: 1.6, color: kind === 'eel' ? QUAG.wisp : kind === 'toad' ? QUAG.toxic : QUAG.toothHi, hot: 0xffffff, tilt: Math.PI / 2 + (k - 1) * 0.3, life: 0.22, sweepT: 0.08, forward: 1.2 });
+  geyser(g, at.x, gy, at.z, 1.3, { color: kind === 'eel' ? QUAG.wispLo : kind === 'toad' ? QUAG.toxicLo : 0x46604a, foam: kind === 'eel' ? QUAG.wispHi : kind === 'toad' ? QUAG.toxicHi : 0xa8c0a8, tall: 0.55 });
   g.vfx.sparks(at.x, Math.max(gy + 0.6, at.y - 1), at.z, kind === 'eel' ? WISP : kind === 'toad' ? SPIT : [QUAG.toothHi, QUAG.tooth, 0xffffff], 8, 5, 0.08, 0.3);
-  g.fx.burst(at.x, gy + 0.3, at.z, SPLASH, 8, 3.5, 0.12, 0.5, 8, 2.2);
+  scatter(g, at.x, gy + 0.3, at.z, SPLASH, 8, 3.5, 0.12, 0.5, 8, 2.2);
   g.audio.tone(kind === 'gator' ? 120 : kind === 'toad' ? 170 : 230, 0.12, 'square', 0.1, -80);
 }
 
@@ -288,8 +298,12 @@ function sweepFx(m) {
   const g = m.game;
   const s = QUAGMAW_SKILLS.sweep;
   const y = safeHeight(g, m.x, m.z);
-  g.vfx.slashArc(m.x, y + 2.2, m.z, m.yaw - 1.2, { radius: s.r * 0.9, thick: 2, sweep: 4.4, color: QUAG.slick, hot: QUAG.wispHi, tilt: 0, life: 0.45, sweepT: 0.22, forward: 0 });
-  g.vfx.ring(m.x, y + 0.2, m.z, { color: QUAG.wisp, r0: 1, r1: s.r * 1.05, life: 0.5, thick: 0.3, gain: 0.7 });
+  // The tail drives a wall of bog water round with it.
+  for (const half of [0, Math.PI]) gust(g, m.x, y, m.z, m.yaw + half, s.r * 1.15, soilOf(m.type), { wide: Math.PI / 2, flip: 1, secs: 0.24 });
+  for (let i = 0; i < 9; i++) {
+    const a = m.yaw + (i / 9) * TAU;
+    later(g, (i / 9) * 0.26, () => g.vfx.plume(m.x + Math.sin(a) * s.r * 0.75, y + 0.3, m.z + Math.cos(a) * s.r * 0.75, { color: [0x46604a, 0x6a8468, 0x9ab49a], count: 4, spread: 0.8, out: 1, up: 3.6, size: 0.95, life: 0.75, grow: 1.7, alpha: 0.6, lift: -3.4, drag: 1.2, dir: { x: Math.sin(a) * 4, z: Math.cos(a) * 4 } }));
+  }
   for (let i = 0; i < 18; i++) {
     const a = (i / 18) * TAU;
     const x = m.x + Math.cos(a) * s.r * 0.8;
@@ -305,9 +319,10 @@ function eruptFx(m) {
   const s = QUAGMAW_SKILLS.submerge;
   const at = m.eruptTo || { x: m.x, z: m.z };
   const y = safeHeight(g, at.x, at.z);
-  g.fx.shockwave(at.x, y, at.z, 0x3a4a34, s.r * 0.8);
+  geyser(g, at.x, y, at.z, s.r * 0.75, { color: 0x3a4a34, foam: 0x9ab49a, tall: 1.4 });
+  for (let k = 0; k < 6; k++) wave(g, at.x, y, at.z, (k / 6) * TAU, 1.4, s.r, { w: 2.6, color: 0x46604a, foam: 0xa8c0a8, secs: 0.16, tall: 0.75 });
   g.vfx.ring(at.x, y + 0.15, at.z, { color: TOXIC, r0: 0.6, r1: s.r * 1.05, life: 0.55, thick: 0.3, gain: 0.85 });
-  g.fx.burst(at.x, y + 0.4, at.z, [...SPLASH, ...MUD], 44, 8, 0.18, 1, 8, 6);
+  scatter(g, at.x, y + 0.4, at.z, [...SPLASH, ...MUD], 44, 8, 0.18, 1, 8, 6);
   g.vfx.flash(at.x, y + 2, at.z, QUAG.wisp, 4, 0.25);
   g.audio.tone(50, 0.8, 'sawtooth', 0.2, -20);
   const P = g.player?.pos;
@@ -328,7 +343,7 @@ function strikeFx(m, skill) {
       const spots = m.spitTo || quagmawPools(m.windAt?.x ?? m.x, m.windAt?.z ?? m.z, m.yaw);
       for (const p of spots) {
         const py = safeHeight(g, p.x, p.z);
-        g.fx.burst(p.x, py + 0.3, p.z, SPIT, 16, 5, 0.14, 0.7, 8, 3);
+        scatter(g, p.x, py + 0.3, p.z, SPIT, 16, 5, 0.14, 0.7, 8, 3);
         g.vfx.ring(p.x, py + 0.15, p.z, { color: TOXIC, r0: 0.3, r1: s.r, life: 0.4, thick: 0.24, gain: 0.8 });
       }
       layPools(m, spots);
@@ -340,6 +355,13 @@ function strikeFx(m, skill) {
     } else if (skill === 'gas') {
       m.gasT = 0;
       const at = mouthOf(m, 'eel');
+      // The breath itself: marsh gas rolling out over the cone, thick at the mouth and spreading as it goes.
+      const fx = Math.sin(m.yaw);
+      const fz = Math.cos(m.yaw);
+      for (let k = 0; k < 6; k++) {
+        const d = 2.5 + k * 1.7;
+        later(g, 0.05 + k * 0.11, () => g.vfx.plume(m.x + fx * d, y + 1.1, m.z + fz * d, { color: [QUAG.wispLo, QUAG.toxicLo, 0x9ab86a, 0xc8d8a0], count: 8, spread: d * 0.42, out: 0.6, up: 0.5, size: 1.1 + k * 0.14, life: 1.7, grow: 2, alpha: 0.5, lift: 0.35, drag: 1.1, stagger: 0.15, dir: { x: fx * 5, z: fz * 5 } }));
+      }
       g.vfx.glow(at.x, at.y, at.z, QUAG.wispHi, 3, 0.4, { grow: 1 });
       g.audio.tone(200, 0.9, 'triangle', 0.1, -120);
     } else if (skill === 'ignite') {
@@ -351,11 +373,12 @@ function strikeFx(m, skill) {
           g.fx.emit(x, safeHeight(g, x, z) + 0.2, z, Math.cos(a) * 1.5, 5 + R() * 4, Math.sin(a) * 1.5, FLAME[i % 4], 0.22, 0.7 + R() * 0.3, -2);
         }
       }
-      g.vfx.ring(m.x, y + 0.2, m.z, { color: QUAG.flame, r0: 0.8, r1: s.r * 1.05, life: 0.6, thick: 0.4, gain: 1 });
+      for (const [rad, n] of [[3.2, 6], [6.2, 10], [s.r - 0.8, 14]]) later(g, rad * 0.022, () => blaze(g, m.x, y, m.z, rad, [QUAG.flameHi, QUAG.flame], { n, turn: rad, tall: 1.15, size: 1.25 }));
+      g.vfx.ring(m.x, y + 0.2, m.z, { color: QUAG.flame, r0: 0.8, r1: s.r * 1.05, life: 0.5, thick: 0.24, gain: 0.6 });
       g.vfx.flash(m.x, y + 4, m.z, QUAG.flameHi, 6, 0.35);
       for (let i = 0; i < QUAGMAW_VENTS_M.length; i++) {
         const v = ventAt(m, i);
-        g.fx.burst(v.x, v.y, v.z, FLAME, 8, 5, 0.16, 0.7, -3, 4);
+        scatter(g, v.x, v.y, v.z, FLAME, 8, 5, 0.16, 0.7, -3, 4);
       }
       g.audio.tone(55, 1, 'sawtooth', 0.2, 60);
     }
@@ -613,7 +636,7 @@ function lob(m, flight) {
     b.mesh.position.set(from.x, from.y, from.z);
   });
   safe(() => {
-    g.fx.burst(from.x, from.y, from.z, SPIT, 14, 4, 0.12, 0.5, 6, 1);
+    scatter(g, from.x, from.y, from.z, SPIT, 14, 4, 0.12, 0.5, 6, 1);
     g.audio.tone(260, 0.2, 'square', 0.08, -160);
   });
 }
@@ -880,7 +903,7 @@ export function animate(m, dt, ctx) {
       r.fx = 1;
       safe(() => {
         const at = mouthOf(m, 'gator');
-        g.fx.burst(at.x, at.y, at.z, [QUAG.hideLo, QUAG.mouth, QUAG.peat, QUAG.moss, QUAG.toothHi], 40, 7, 0.2, 1.1, 9, 3);
+        scatter(g, at.x, at.y, at.z, [QUAG.hideLo, QUAG.mouth, QUAG.peat, QUAG.moss, QUAG.toothHi], 40, 7, 0.2, 1.1, 9, 3);
         g.vfx.flash(at.x, at.y, at.z, QUAG.wisp, 3, 0.2);
         g.audio.tone(90, 0.6, 'sawtooth', 0.16, -40);
         g.shake(0.4);
@@ -897,7 +920,7 @@ export function animate(m, dt, ctx) {
       r.fx = 2;
       safe(() => {
         const at = mouthOf(m, 'gator');
-        g.fx.burst(at.x, at.y, at.z, FLAME, 30, 6, 0.18, 0.8, 4, 2);
+        scatter(g, at.x, at.y, at.z, FLAME, 30, 6, 0.18, 0.8, 4, 2);
         g.audio.tone(70, 1.1, 'sawtooth', 0.18, 50);
         g.shake(0.5);
       });
@@ -996,8 +1019,8 @@ export function dead(m, dt, c) {
     fl.land = true;
     safe(() => {
       const g = m.game;
-      g.fx.shockwave(m.x, m.y, m.z, 0x3a4a34, 8);
-      g.fx.burst(m.x, m.y + 3, m.z, [...SPLASH, ...MUD, QUAG.reed], 54, 6, 0.18, 1.6, 6, 3);
+      shock(g, m.x, m.y, m.z, 0x3a4a34, 8);
+      scatter(g, m.x, m.y + 3, m.z, [...SPLASH, ...MUD, QUAG.reed], 54, 6, 0.18, 1.6, 6, 3);
       g.world?.quagmawDen?.setRage?.(0);
       g.shake(0.6);
       g.punch?.(0.4);

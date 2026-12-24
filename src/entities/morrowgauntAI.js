@@ -4,6 +4,8 @@ import { MORROW, MORROW_COOLDOWN, MORROW_LUNGE, MORROW_RAGE, MORROW_SKILLS, MORR
 import { MORROW_DEN, inMorrowDen } from '../data/morrowgauntDen.js';
 import { TAU, angDiff, ease3 } from './beastMove.js';
 import { monsterDice, monsterEvents } from './monsterDice.js';
+import { crater, gust, rupture, scatter, shock, upheaval } from './impactFx.js';
+import { soilOf } from './strikeFx.js';
 
 /**
  * Morrowgaunt, the Barrow Stag, in the burial chamber of the Antlered Barrow. It keeps to the chamber floor
@@ -89,6 +91,12 @@ function ghostStag(m) {
   m.ghosts.push({ obj: copy, mat, t: 0, life: 0.9, vx: -Math.sin(m.yaw) * 1.5, vz: -Math.cos(m.yaw) * 1.5 });
 }
 
+/** Off this screen in the middle of a charge: the ghosts behind him go with him. */
+export function gone(m) {
+  for (const gh of m.ghosts || []) gh.obj.parent?.remove(gh.obj);
+  m.ghosts = null;
+}
+
 function tickGhosts(m, dt) {
   if (!m.ghosts?.length) return;
   for (const gh of m.ghosts) {
@@ -116,45 +124,47 @@ function strikeFx(m, skill) {
   const fx = Math.sin(m.yaw);
   const fz = Math.cos(m.yaw);
   const v = g.vfx;
+  const soil = { ...soilOf(m.type), chips: [PEAT, MORROW.moss, MORROW.boneLo], dust: 0x6a6656 };
   try {
     if (skill === 'sweep') {
-      // The antlers rake the ground: a broad pale arc, bone splinters and torn turf.
-      v.slashArc(m.x + fx * 2.5, m.y + 1.4, m.z + fz * 2.5, m.yaw, { radius: s.l * 0.9, thick: 2.6, sweep: 2.4, color: PALE, hot: 0xffffff, tilt: 0, life: 0.38, sweepT: 0.24, forward: 1 });
-      v.slashArc(m.x + fx * 2.5, m.y + 0.6, m.z + fz * 2.5, m.yaw, { radius: s.l * 0.7, thick: 1.4, sweep: 2.2, color: GREEN, hot: PALE, tilt: 0, life: 0.32, sweepT: 0.2, forward: 1 });
+      // The antlers rake the ground: five furrows torn through the turf, one tine to each, with grave-fire down in them.
+      gust(g, m.x, m.y, m.z, m.yaw, s.l * 1.25, soil, { wide: 1.1, flip: 1, secs: 0.2 });
       for (let k = -2; k <= 2; k++) {
         const a = m.yaw + k * 0.45;
-        g.fx.burst(m.x + Math.sin(a) * s.l * 0.7, y + 0.3, m.z + Math.cos(a) * s.l * 0.7, [PEAT, MORROW.moss, MORROW.bone], 6, 4, 0.14, 0.5, 9, 2);
+        scatter(g, m.x + Math.sin(a) * s.l * 0.7, y + 0.3, m.z + Math.cos(a) * s.l * 0.7, [PEAT, MORROW.moss, MORROW.bone], 6, 4, 0.14, 0.5, 9, 2);
       }
       g.audio.tone(140, 0.32, 'sawtooth', 0.12, -60);
     } else if (skill === 'stamp') {
       // Both hooves come down: the ground cracks and a ring of grave-fire runs out to the edge of the marking.
-      g.fx.shockwave(m.x + fx * 2.5, y, m.z + fz * 2.5, PEAT, s.r * 0.6);
+      for (const side of [-1, 1]) crater(g, m.x + fx * 2.6 + fz * side * 1.2, m.y, m.z + fz * 2.6 - fx * side * 1.2, s.r * 0.26, soil);
+      upheaval(g, m.x, m.y, m.z, s.r * 0.4, s.r * 0.96, soil, { n: 12, secs: 0.2 });
       v.ring(m.x, y + 0.1, m.z, { color: GREEN, r0: 0.8, r1: s.r * 1.05, life: 0.6, thick: 0.3, gain: 1.1 });
-      v.ring(m.x, y + 0.12, m.z, { color: PALE, r0: 0.5, r1: s.r * 0.75, life: 0.5, thick: 0.16, gain: 0.8, delay: 0.06 });
-      v.ring(m.x, y + 0.14, m.z, { color: MORROW.fireDeep, r0: 1, r1: s.r * 1.12, life: 0.75, thick: 0.5, gain: 0.5, delay: 0.1 });
       for (let i = 0; i < v.n(14); i++) {
         const a = (i / 14) * TAU;
         const r = s.r * 0.9;
         v.prism(m.x + Math.cos(a) * r, y - 0.1, m.z + Math.sin(a) * r, { w: 0.55, h: 2.4 + (i % 3) * 0.6, segs: 4, color: GREEN, core: PALE, rise: 0.08, hold: 0.12, fall: 0.4, taper: 0.4, alpha: 0.75 });
       }
       v.scorch?.(m.x, m.z, s.r * 0.9, 0x0a1a10, 0.4, 5);
-      g.fx.burst(m.x + fx * 2, y + 0.4, m.z + fz * 2, [PEAT, MORROW.boneLo, GREEN], 30, 7, 0.18, 0.9);
+      scatter(g, m.x + fx * 2, y + 0.4, m.z + fz * 2, [PEAT, MORROW.boneLo, GREEN], 30, 7, 0.18, 0.9);
       g.audio.tone(50, 0.8, 'sawtooth', 0.2, -25);
     } else if (skill === 'charge') {
       for (let k = 0; k <= 7; k++) {
         const d = (k / 7) * s.l;
         const x = m.x + fx * d;
         const z = m.z + fz * d;
-        g.fx.burst(x, y + 0.5, z, [PEAT, MIST, GREEN], 6, 4.5, 0.16, 0.6, 2, 1);
-        v.ring(x, y + 0.15, z, { color: GREEN, r0: 0.4, r1: s.w * 0.6, life: 0.45, thick: 0.16, gain: 0.6, delay: k * 0.06 });
+        // Grave-fire stands up in its hoofprints.
+        v.prism(x + fz * (k % 2 ? 0.9 : -0.9), y - 0.2, z - fx * (k % 2 ? 0.9 : -0.9), { w: 0.6, h: 2.2 + (k % 3) * 0.5, segs: 4, color: GREEN, core: PALE, rise: 0.07, hold: 0.16, fall: 0.45, taper: 0.35, alpha: 0.75, delay: k * 0.065 });
       }
+      for (const side of [-1, 1]) rupture(g, m.x + fz * side * 1.1, m.y, m.z - fx * side * 1.1, m.yaw, 0.5, s.l, soil, { w: 1.5, secs: 0.5 });
+      v.plume(m.x, y + 1.2, m.z, { color: [MIST, 0x8aa89a], count: 14, spread: 2, out: 1.4, up: 0.8, size: 1.3, life: 1.3, grow: 2, alpha: 0.4, dir: { x: fx * 6, z: fz * 6 } });
       g.audio.tone(70, 0.7, 'sawtooth', 0.16, -15);
     } else if (skill === 'toll') {
       // Grasping hands of green fire tear up out of the ground in the marked circle; spirit bolts rain into it.
       const c = tollCentre(m.x, m.z, m.yaw);
       const gy = g.world.heightAt(c.x, c.z);
       v.ring(c.x, gy + 0.1, c.z, { color: GREEN, r0: s.r * 1.1, r1: 0.4, life: 0.55, thick: 0.3, gain: 1, ease: 'lin' });
-      v.ring(c.x, gy + 0.12, c.z, { color: PALE, r0: 0.3, r1: s.r * 1.05, life: 0.5, thick: 0.18, gain: 0.8, delay: 0.25 });
+      upheaval(g, c.x, gy, c.z, 0.6, s.r, soil, { n: 10, secs: 0.18 });
+      v.plume(c.x, gy + 0.4, c.z, { color: [MIST, 0x7ab894, MORROW.fireDeep], count: 16, spread: s.r * 0.7, out: 0.8, up: 2.2, size: 1.3, life: 1.4, grow: 2, alpha: 0.45, lift: 1.2 });
       for (let i = 0; i < v.n(9); i++) {
         const a = (i / 9) * TAU + 0.3;
         const r = (i % 3 === 0 ? 0.6 : 0.55 + (i % 2) * 0.35) * s.r;
@@ -173,15 +183,17 @@ function strikeFx(m, skill) {
         const r = R() * s.r;
         v.spark(c.x + Math.cos(a) * r, gy + 8 + R() * 3, c.z + Math.sin(a) * r, 0, -18, 0, i % 2 ? GREEN : PALE, 0.18, 0.5, 20, 0.9);
       }
-      g.fx.burst(c.x, gy + 0.4, c.z, [PEAT, GREEN, MORROW.boneLo], 22, 6, 0.16, 0.8);
+      scatter(g, c.x, gy + 0.4, c.z, [PEAT, GREEN, MORROW.boneLo], 22, 6, 0.16, 0.8);
       g.audio.tone(220, 0.6, 'triangle', 0.12, -120);
       g.audio.tone(330, 0.8, 'sine', 0.08, -160);
     } else if (skill === 'bellow') {
       // A mournful bellow: rings of pale mist roll down the line, and grave-dust is blown off the floor.
       for (let k = 1; k <= 6; k++) {
         const d = (k / 6) * s.l;
-        v.ring(m.x + fx * d, m.y + 2.2, m.z + fz * d, { axis: { x: fx, y: 0, z: fz }, color: k % 2 ? MIST : GREEN, r0: 0.6 + k * 0.4, r1: 1.4 + k * 0.75, life: 0.45, thick: 0.22, gain: 0.7, delay: k * 0.05 });
-        g.fx.burst(m.x + fx * d, y + 0.3, m.z + fz * d, [MIST, PEAT], 5, 3, 0.14, 0.6, 1, 0.6);
+        v.ring(m.x + fx * d, m.y + 2.2, m.z + fz * d, { axis: { x: fx, y: 0, z: fz }, color: k % 2 ? MIST : GREEN, r0: 0.6 + k * 0.4, r1: 1.4 + k * 0.75, life: 0.45, thick: 0.22, gain: 0.45, delay: k * 0.05 });
+        // Its breath: cold mist rolling down the line, tearing the moss off the floor as it goes.
+        v.plume(m.x + fx * d, y + 1.3, m.z + fz * d, { color: [MIST, 0x9ac8b0, 0xd8e8e0], count: 6, spread: 0.7 + k * 0.4, out: 0.8, up: 0.5, size: 1 + k * 0.16, life: 1.1, grow: 2, alpha: 0.5, lift: 0.5, drag: 1.3, stagger: 0.08, dir: { x: fx * 11, z: fz * 11 } });
+        v.debris(m.x + fx * d, y + 0.2, m.z + fz * d, { color: soil.chips, count: 4, speed: 3, size: [0.06, 0.16], up: 3, spread: k * 0.35, life: 1.4, dir: { x: fx * 2, z: fz * 2 } });
       }
       g.audio.tone(90, 1.1, 'sawtooth', 0.14, -30);
       g.audio.tone(60, 1.2, 'triangle', 0.1, -10);
@@ -458,23 +470,29 @@ export function animate(m, dt, ctx) {
     swingAmp = 3;
   } else if (wind === 'bellow') {
     // It draws back, the chest swelling, the jaw slowly falling open.
-    neckX = -0.2 * we;
-    headX = -0.45 * we;
-    bodyX = -0.06 * we;
+    neckX = -0.55 * we;
+    headX = -0.5 * we;
+    bodyX = -0.12 * we;
+    rear = 0.16 * we;
     jaw = 0.1 + 0.45 * we;
     crouch = 0.12 * we;
   } else if (hit === 'bellow') {
-    neckX = 0.15;
-    headX = 0.05 + Math.sin(sk * 40) * 0.03;
-    jaw = 0.75;
-    bodyX = 0.04;
+    // The whole neck is thrown forward behind it, and shakes with the sound until the breath runs out.
+    const thrust = ease3(clamp(sk / 0.16, 0, 1)) * (1 - ease3(clamp((sk - 0.8) / 0.2, 0, 1)));
+    neckX = -0.55 + 1.2 * thrust + 0.4 * clamp((sk - 0.8) / 0.2, 0, 1);
+    headX = -0.5 + 0.35 * thrust + Math.sin(sk * 58) * 0.05 * thrust;
+    headZ = Math.sin(sk * 47) * 0.05 * thrust;
+    jaw = 0.3 + 0.65 * thrust;
+    bodyX = 0.1 * thrust;
+    crouch = 0.3 * thrust;
+    swingAmp = 2.2;
     fast = kf;
     for (const { R } of monsterEvents(m, 'crownmist', 30)) {
       try {
         const g = m.game;
         const hx = m.x + Math.sin(m.yaw) * 5.6 * scale / 2;
         const hz = m.z + Math.cos(m.yaw) * 5.6 * scale / 2;
-        g.fx.burst(hx, m.y + 7, hz, [MIST, GREEN, 0xffffff], 3, 6, 0.2, 0.7, -0.5, 0.2);
+        scatter(g, hx, m.y + 7, hz, [MIST, GREEN, 0xffffff], 3, 6, 0.2, 0.7, -0.5, 0.2);
       } catch { /* node tests stub fx */ }
     }
   } else if (st === 'recover') {
@@ -562,7 +580,7 @@ export function animate(m, dt, ctx) {
       if (R() >= (6 + walk * 10) / 16) continue;
       const a = R() * TAU;
       const r = 1.4 + R() * 1.8;
-      g.fx.burst(m.x + Math.cos(a) * r, m.y + 0.4 + R() * 2, m.z + Math.sin(a) * r, [MIST, 0xb8d8cc, 0x7aa898], 1, 0.4, 0.42, 1.8, -0.3, 0.25);
+      scatter(g, m.x + Math.cos(a) * r, m.y + 0.4 + R() * 2, m.z + Math.sin(a) * r, [MIST, 0xb8d8cc, 0x7aa898], 1, 0.4, 0.42, 1.8, -0.3, 0.25);
     }
     // Hoofbeats throw up peat when it charges.
     for (const { R } of monsterEvents(m, 'peat', 30, charging)) g.fx.dust(m.x - Math.sin(m.yaw) * 2 + (R() - 0.5) * 4, m.y, m.z - Math.cos(m.yaw) * 2 + (R() - 0.5) * 4, 2, 1.6, PEAT);
@@ -573,14 +591,14 @@ export function animate(m, dt, ctx) {
       const fx = Math.sin(m.yaw);
       const fz = Math.cos(m.yaw);
       const side = 1.2 * scale;
-      g.fx.burst(m.x + fz * side * s + fx * 0.6, m.y + 5.6, m.z - fx * side * s + fz * 0.6, [GREEN, PALE, MORROW.fireLo], 1, 0.6, 0.15, 0.7, -2, 0.6);
+      scatter(g, m.x + fz * side * s + fx * 0.6, m.y + 5.6, m.z - fx * side * s + fz * 0.6, [GREEN, PALE, MORROW.fireLo], 1, 0.6, 0.15, 0.7, -2, 0.6);
     }
     for (const { R } of monsterEvents(m, 'crownfire', 14, enraged)) {
       const s = R() < 0.5 ? 1 : -1;
       const fx = Math.sin(m.yaw);
       const fz = Math.cos(m.yaw);
       const out = (1.2 + R() * 3) * scale * 0.6;
-      g.fx.burst(m.x + fz * out * s + fx * 2.2, m.y + 11 + R() * 3, m.z - fx * out * s + fz * 2.2, [GREEN, PALE, 0xffffff], 1, 0.8, 0.18, 0.6, -3, 0.8);
+      scatter(g, m.x + fz * out * s + fx * 2.2, m.y + 11 + R() * 3, m.z - fx * out * s + fz * 2.2, [GREEN, PALE, 0xffffff], 1, 0.8, 0.18, 0.6, -3, 0.8);
     }
   } catch { /* node tests stub fx */ }
 
@@ -638,8 +656,8 @@ export function dead(m, dt, c) {
     fl.land = true;
     try {
       const g = m.game;
-      g.fx.shockwave(m.x, m.y, m.z, PEAT, 8);
-      g.fx.burst(m.x, m.y + 1.2, m.z, [PEAT, MORROW.bone, GREEN, PALE], 36, 8, 0.2, 1.1, 6, 3);
+      shock(g, m.x, m.y, m.z, PEAT, 8);
+      scatter(g, m.x, m.y + 1.2, m.z, [PEAT, MORROW.bone, GREEN, PALE], 36, 8, 0.2, 1.1, 6, 3);
       g.vfx?.ring?.(m.x, m.y + 0.15, m.z, { color: GREEN, r0: 1, r1: 11, life: 0.8, thick: 0.3, gain: 1 });
       g.shake(0.8);
       g.punch?.(0.4);

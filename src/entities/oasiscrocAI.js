@@ -1,6 +1,7 @@
 import { clamp } from '../engine/voxel.js';
 import { TAU, turn, strike, angDiff } from './beastMove.js';
 import { OASIS } from '../world/desert.js';
+import { spray } from './impactFx.js';
 
 /**
  * Oasis Crocodile.
@@ -190,7 +191,7 @@ export function think(m, dt, c) {
     if (m.t >= DUR.tailwind) {
       m.clearWarn();
       done('tail');
-      g.fx.ring(m.x, m.y + 0.2, m.z, 0xd8c89a, 12, 4.6, 0.08, 0.35);
+      spray(g, m.x, m.y + 0.2, m.z, 0xd8c89a, 12, 4.6, 0.08, 0.35);
     }
     return [0, 0];
   }
@@ -275,21 +276,28 @@ export function animate(m, dt, ctx) {
   let head = 0;
   if (st === 'idle' && !swim) jaw = Math.max(0, Math.sin(m.step * 0.35)) > 0.97 ? 0.6 : 0.05; // a bask-gape now and then
   if (st === 'bitewind') {
-    jaw = 0.75 * clamp(m.t / DUR.bitewind, 0, 1);
-    head = -0.18;
+    const w = clamp(m.t / DUR.bitewind, 0, 1);
+    jaw = 0.95 * w;
+    head = -0.18 - 0.2 * w;
   }
-  if (st === 'bite') jaw = 0.75 * (1 - clamp(m.t / 0.1, 0, 1));
+  if (st === 'bite') {
+    jaw = 0.95 * (1 - clamp((m.t - 0.05) / 0.07, 0, 1));
+    head = 0.12;
+  }
   if (st === 'lungewind') {
     jaw = 0.35;
     head = -0.1;
   }
-  if (st === 'lunge') jaw = m.hitDone ? 0 : 0.85;
+  if (st === 'lunge') jaw = m.hitDone || (m.serverAuthoritative && m.t > 0.23) ? 0 : 0.95;
   if (st === 'stalk') head = 0.06;
   ease(p.jaw.rotation, 'x', jaw, Math.min(1, dt * (st === 'bite' ? 30 : 12)));
   ease(p.head.rotation, 'x', head);
-  p.head.rotation.y = (ctx.lookSm || 0) * 0.25 + (moving ? Math.sin(m.step) * 0.06 : 0);
+  // Once its jaws are shut it wrenches from side to side to tear loose what they hold.
+  const wrench = st === 'bite' && m.t > 0.12 ? Math.exp(-(m.t - 0.12) * 4) * Math.sin((m.t - 0.12) * 27) : 0;
+  p.head.rotation.y = (ctx.lookSm || 0) * 0.25 + (moving ? Math.sin(m.step) * 0.06 : 0) + wrench * 0.42;
   // The body snakes a little against the tail as it walks.
-  p.body.rotation.y = moving && !swim ? Math.sin(m.step) * 0.07 : 0;
+  p.body.rotation.y = (moving && !swim ? Math.sin(m.step) * 0.07 : 0) - wrench * 0.16;
+  p.body.rotation.z = wrench * 0.3;
 
   if (WIND.has(st)) {
     const pulse = 0.1 + Math.sin(m.t * 26) * 0.05;
@@ -298,7 +306,10 @@ export function animate(m, dt, ctx) {
   // In the water it rides low: only the back plates, the eyes and the ridge of the snout show.
   m.sink = (m.sink || 0) + ((swim && !BUSY.has(st) ? 1 : 0) - (m.sink || 0)) * Math.min(1, dt * 3);
   const bob = swim ? Math.sin(m.tailPh * 0.5) * 0.03 : moving ? Math.abs(Math.sin(m.step)) * 0.03 : 0;
-  return { rootY: bob - m.sink * SINK, rootX: st === 'lunge' ? -0.05 : 0 };
+  // The lunge leaves the ground: the tail and all four legs throw it.
+  const fly = st === 'lunge' && m.serverAuthoritative ? Math.sin(clamp(m.t / DUR.lunge, 0, 1) * Math.PI) : 0;
+  const gape = st === 'bitewind' ? -0.13 * clamp(m.t / DUR.bitewind, 0, 1) : st === 'bite' ? 0.05 : 0;
+  return { rootY: bob - m.sink * SINK + fly * 0.34, rootX: (st === 'lunge' ? -0.05 : 0) - fly * 0.14 + gape };
 }
 
 export function dead(m, dt, c) {

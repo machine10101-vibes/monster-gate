@@ -111,6 +111,15 @@ const OWN = {
   },
 };
 
+/** Those who fight with their own hands: the ribbon behind a stroke comes off the claws (src/entities/strikeFx.js). */
+const BARE = new Set(['grimmaul', 'vorgrath', 'patchwork']);
+const bareHanded = (rig) => () => {
+  const model = rig();
+  const { handL, handR } = model.parts;
+  model.parts.strikers = [handR, handL].map((node) => ({ node, kind: 'claw' }));
+  return model;
+};
+
 function make(type) {
   const b = GRAND_BOSSES[type];
   const own = OWN[type];
@@ -124,7 +133,7 @@ function make(type) {
   let boss = null;
   const cfg = {
     type,
-    def: { name: b.name, hp: b.hp, radius: b.radius, speed: b.speed, dmg: b.dmg, gold: b.gold, aggro: b.lord ? 31 : 21, build: man ? COURT_RIGS[type] || BROOD_RIGS[type] : () => buildCrawler(type) },
+    def: { name: b.name, hp: b.hp, radius: b.radius, speed: b.speed, dmg: b.dmg, gold: b.gold, aggro: b.lord ? 31 : 21, build: man ? BARE.has(type) ? bareHanded(COURT_RIGS[type]) : COURT_RIGS[type] || BROOD_RIGS[type] : () => buildCrawler(type) },
     fx: { spark: [heart, light, 0xffffff], burst: [chip, light, heart], death: [chip, chip2, light, heart, 0xffffff], plateY, deathDur: b.lord ? 3.6 : 3.2, rageText: b.rage },
     scale, kit, ring: kit.ring, inside: b.den === 'hollowmere' ? inHollowmere : inLoomdeep,
     cooldown: b.lord ? GRAND_LORD_COOLDOWN : GRAND_COOLDOWN, rage: GRAND_RAGE, roles, pal,
@@ -164,6 +173,8 @@ const BOSSES = Object.fromEntries(GRAND_TYPES.map((t) => [t, make(t)]));
 const all = [...Object.values(BOSSES), silkling];
 const of = (m) => BOSSES[m.type] || silkling;
 
+/** The poses keep the blow's own time (src/entities/strokes.js): Monster.animate need not show them ahead of it. */
+export const LEAD = 0;
 export const TYPES = new Set(all.flatMap((b) => [...b.TYPES]));
 export const DEFS = Object.assign({}, ...all.map((b) => b.DEFS));
 export const FX = Object.assign({}, ...all.map((b) => b.FX));
@@ -172,4 +183,5 @@ export const holdsWarn = (m) => of(m).holdsWarn(m);
 export const think = (m, dt, c) => of(m).think(m, dt, c);
 export const animate = (m, dt, c) => of(m).animate(m, dt, c);
 export const dead = (m, dt, c) => of(m).dead(m, dt, c);
-export const grandBossState = (m, state) => of(m).serverState?.(m, state);
+/** World 1 has put the boss into `state`: its marks are laid, or its strike is drawn (Monster.applyServerAnimState). */
+export const serverState = (m, state) => of(m).serverState?.(m, state);

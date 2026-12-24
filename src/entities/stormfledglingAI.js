@@ -2,6 +2,7 @@ import { clamp } from '../engine/voxel.js';
 import { SKY } from '../data/skyrend.js';
 import { TAU, turn, strike, angDiff, stateClock, ease3, packmates } from './beastMove.js';
 import { monsterEvents } from './monsterDice.js';
+import { scatter } from './impactFx.js';
 
 /**
  * Stormfledgling: half-grown gryphon chicks that roost in packs on the nest ledges of the Thunderhold Aerie,
@@ -45,7 +46,7 @@ function gust(m, P) {
   const fz = Math.cos(m.yaw);
   try {
     for (let k = 0; k < 3; k++) g.vfx.ring(m.x + fx * (1.5 + k * 1.6), m.y + 0.9, m.z + fz * (1.5 + k * 1.6), { color: 0xdce8f4, r0: 0.4, r1: 1.4 + k * 0.4, life: 0.4, thick: 0.12, gain: 0.5, delay: k * 0.05, axis: { x: fx, y: 0, z: fz } });
-    g.fx.burst(m.x + fx * 2, m.y + 0.5, m.z + fz * 2, [SKY.whiteLo, SKY.cloudHi, 0xd8d4c6], 10, 6, 0.08, 0.4, 3, 1);
+    scatter(g, m.x + fx * 2, m.y + 0.5, m.z + fz * 2, [SKY.whiteLo, SKY.cloudHi, 0xd8d4c6], 10, 6, 0.08, 0.4, 3, 1);
     g.audio.tone(160, 0.25, 'triangle', 0.05, 60);
   } catch { /* node tests stub fx */ }
   if (P.dead) return;
@@ -63,7 +64,7 @@ function fling(m, P) {
   const a = Math.atan2(P.pos.x - m.x, P.pos.z - m.z);
   g.spawnProjectile({ owner: 'enemy', kind: 'spark', skill: 'spark', x: m.x + Math.sin(a) * 0.8, y: m.y + 1.2, z: m.z + Math.cos(a) * 0.8, vx: Math.sin(a) * SPARK.speed, vz: Math.cos(a) * SPARK.speed, vy: 0, dmg: Math.max(2, m.def.dmg - 1), life: 1.0, r: 0.35 });
   try {
-    g.fx.burst(m.x + Math.sin(a) * 0.8, m.y + 1.3, m.z + Math.cos(a) * 0.8, [SKY.boltHi, SKY.bolt, 0xffffff], 10, 4, 0.07, 0.3);
+    scatter(g, m.x + Math.sin(a) * 0.8, m.y + 1.3, m.z + Math.cos(a) * 0.8, [SKY.boltHi, SKY.bolt, 0xffffff], 10, 4, 0.07, 0.3);
     g.audio.tone(1100, 0.1, 'square', 0.04, -600);
   } catch { /* node tests stub fx */ }
 }

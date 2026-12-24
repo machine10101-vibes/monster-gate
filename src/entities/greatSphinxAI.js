@@ -4,6 +4,7 @@ import { makeAreaBoss } from './areaBossAI.js';
 import { ease3 } from './beastMove.js';
 import { monsterEvents } from './monsterDice.js';
 import { buildGreatSphinx } from './sphinxModel.js';
+import { scatter } from './impactFx.js';
 
 /**
  * Ankharet, the Great Sphinx, before her dais at the end of the Tomb of Riddles. She keeps to the middle of her hall
@@ -217,7 +218,7 @@ function dead(m, dt, c, { safe, sfx, fl }) {
     fl.bossFell = true;
     safe(() => {
       for (let i = 0; i < 6; i++) g.fx.dust(m.x + Math.sin(i) * 4, m.y, m.z + Math.cos(i) * 4, 4, 2, SUN.sand);
-      g.fx.burst(m.x, m.y + 2, m.z, LIGHT, 34, 6, 0.14, 1.2, 1, 4);
+      scatter(g, m.x, m.y + 2, m.z, LIGHT, 34, 6, 0.14, 1.2, 1, 4);
       g.shake(0.4);
       sfx(g, 60, 1, 'triangle', 0.2, -16);
     });
@@ -262,6 +263,8 @@ const boss = makeAreaBoss({
 });
 
 export const { TYPES, DEFS, FX, busy, holdsWarn, think, animate, serverState } = boss;
+/** Her paw starts down this long before the blow lands (Monster.animate). */
+export const LEAD = 0.14;
 export const greatSphinxState = serverState;
 const { dead: fallen } = boss;
 export { fallen as dead };

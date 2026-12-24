@@ -7,7 +7,14 @@ import { monsterEvents } from './monsterDice.js';
 import { buildDarkPrince } from './darkElfModel.js';
 import { S } from '../data/pirates.js';
 import { HIP_Y } from './pirates.js';
-import { K, easeIn, easeOut, mixPose, poseRig } from './pirateAI.js';
+import { K, easeOut, poseRig } from './pirateAI.js';
+import { blowTime, worldBlow } from './blow.js';
+import { rigPose } from './bossSpecials.js';
+import { attackClock, howOf, swingPose } from './strokes.js';
+import { gust, rupture, scatter, shock, upheaval } from './impactFx.js';
+
+/** The floor of his hall: black marble, with violet light under it. */
+const HALL = { chips: [0x2a2438, 0x3c3450, 0x1a1626], dust: 0x5c5470, hot: NOCT.violet };
 
 /**
  * Prince Noctyr, the Dark Prince, before his throne at the end of the Sunless Court. He keeps to the middle of the
@@ -23,6 +30,8 @@ import { K, easeIn, easeOut, mixPose, poseRig } from './pirateAI.js';
  * area; the client only shows the windups and the strikes (`darkPrinceState`).
  */
 export const TYPES = new Set(['darkprince']);
+/** The poses keep the blow's own time (src/entities/strokes.js). */
+export const LEAD = 0;
 
 export const DEFS = {
   // Level 160: above the Pirate King (hp 3200, dmg 13). Quicker than him, and his reach is longer.
@@ -106,12 +115,7 @@ function rendFx(m) {
   const at = m.windAt || m;
   const fx = Math.sin(m.yaw);
   const fz = Math.cos(m.yaw);
-  g.vfx.slashArc(m.x + fx * 0.5, m.y + 2.6, m.z + fz * 0.5, m.yaw, { radius: 4.5, thick: 1.8, sweep: 2.5, color: NOCT.violet, hot: NOCT.violetHi, tilt: 1.45, life: 0.32, sweepT: 0.13, tail: 0.95 });
-  for (let k = 0; k < 4; k++) {
-    const d = 2.2 + (k / 3) * (s.l - 2.6);
-    g.fx.burst(at.x + fx * d, m.y + 0.2, at.z + fz * d, DUSK, 8, 4, 0.11, 0.6, 6, 2.6);
-  }
-  g.fx.shockwave(at.x + fx * 3.6, m.y + 0.05, at.z + fz * 3.6, NOCT.violet, 2.6);
+  rupture(g, at.x, m.y, at.z, m.yaw, 2.4, s.l, HALL, { w: s.w * 0.6, secs: 0.12 });
   sfx(g, 170, 0.22, 'square', 0.13, -120);
   sfx(g, 60, 0.3, 'sawtooth', 0.1, -20);
   shakeNear(m, 0.35);
@@ -121,8 +125,8 @@ function rendFx(m) {
 function crescentFx(m) {
   const g = m.game;
   const s = SK.crescent;
-  g.vfx.slashArc(m.x, m.y + 2.0, m.z, m.yaw, { radius: s.r, thick: 1.7, sweep: TAU, color: NOCT.violet, hot: NOCT.violetHi, tilt: 0.06, flip: -1, life: 0.42, sweepT: 0.3, tail: 0.98 });
   g.vfx.ring(m.x, m.y + 0.1, m.z, { r0: 1, r1: s.r, life: 0.45, color: NOCT.violetDeep, thick: 0.24 });
+  gust(g, m.x, m.y, m.z, m.yaw, s.r, HALL, { wide: Math.PI, flip: -1, secs: 0.34 });
   sfx(g, 240, 0.4, 'triangle', 0.11, -160);
   shakeNear(m, 0.25);
 }
@@ -139,9 +143,9 @@ function lanceFx(m) {
   g.vfx.streak(a, b, { color: NOCT.violetHi, width: 0.9, life: 0.18 });
   g.vfx.streak(a, b, { color: NOCT.violetDeep, width: 2.6, life: 0.26 });
   g.vfx.flash(a.x, a.y, a.z, NOCT.violet, 5, 0.22, 18);
-  g.fx.burst(a.x, a.y, a.z, LIGHT, 20, 8, 0.12, 0.3, 0, 0.6);
+  scatter(g, a.x, a.y, a.z, LIGHT, 20, 8, 0.12, 0.3, 0, 0.6);
   for (let k = 0; k < 4; k++) g.vfx.puff(a.x + fx * k * 0.7, a.y + 0.1 * k, a.z + fz * k * 0.7, fx * (1.4 - k * 0.2), 0.4, fz * (1.4 - k * 0.2), SHADE[k % 3], 1 + k * 0.2, 1.3);
-  for (let k = 1; k <= 6; k++) g.fx.burst(at.x + fx * (s.l * k) / 6, m.y + 0.6, at.z + fz * (s.l * k) / 6, DUSK, 5, 3, 0.09, 0.45, 0, 1.6);
+  for (let k = 1; k <= 6; k++) scatter(g, at.x + fx * (s.l * k) / 6, m.y + 0.6, at.z + fz * (s.l * k) / 6, DUSK, 5, 3, 0.09, 0.45, 0, 1.6);
   sfx(g, 320, 0.35, 'triangle', 0.16, -220);
   sfx(g, 70, 0.4, 'sawtooth', 0.1, 20);
   shakeNear(m, 0.4);
@@ -156,7 +160,7 @@ function stepFx(m) {
   const fz = Math.cos(m.yaw);
   for (let k = 0; k < 5; k++) g.vfx.puff(at.x + (k - 2) * 0.3, m.y + 0.6 + k * 0.5, at.z, 0, 0.9, 0, SHADE[k % 3], 1.5, 1.2);
   g.vfx.streak({ x: at.x, y: m.y + 1.6, z: at.z }, { x: at.x + fx * s.l, y: m.y + 1.6, z: at.z + fz * s.l }, { color: NOCT.violetDeep, width: 3, life: 0.3 });
-  for (let k = 1; k <= 5; k++) g.fx.burst(at.x + fx * (s.l * k) / 5, m.y + 1, at.z + fz * (s.l * k) / 5, DUSK, 7, 3.4, 0.1, 0.5, 0, 2);
+  for (let k = 1; k <= 5; k++) scatter(g, at.x + fx * (s.l * k) / 5, m.y + 1, at.z + fz * (s.l * k) / 5, DUSK, 7, 3.4, 0.1, 0.5, 0, 2);
   sfx(g, 60, 0.6, 'sawtooth', 0.16, 60);
   sfx(g, 420, 0.25, 'triangle', 0.08, -300);
   shakeNear(m, 0.3);
@@ -174,9 +178,10 @@ function eclipseFx(m) {
     const x = at.x + Math.cos(a) * r;
     const z = at.z + Math.sin(a) * r;
     g.vfx.streak({ x, y: m.y + 9, z }, { x, y: m.y + 0.2, z }, { color: k % 2 ? NOCT.violet : NOCT.violetDeep, width: 1.6, life: 0.28 });
-    g.fx.burst(x, m.y + 0.4, z, LIGHT, 12, 6, 0.13, 0.5, 6, 4);
+    scatter(g, x, m.y + 0.4, z, LIGHT, 12, 6, 0.13, 0.5, 6, 4);
     if (k % 3 === 0) g.vfx.flash(x, m.y + 1, z, NOCT.violet, 4, 0.25, 14);
   }
+  upheaval(g, at.x, m.y, at.z, s.r0, s.r, HALL, { n: 8 });
   g.vfx.ring(at.x, m.y + 0.1, at.z, { r0: s.r0, r1: s.r, life: 0.5, color: NOCT.violet, thick: 0.3 });
   sfx(g, 90, 0.5, 'square', 0.18, -40);
   sfx(g, 520, 0.4, 'triangle', 0.1, -380);
@@ -193,9 +198,9 @@ function nightfallFx(m) {
   for (let k = 0; k < 16; k++) {
     const a = (k / 16) * TAU;
     const r = 2 + (k % 3) * 2.4;
-    g.fx.burst(at.x + Math.cos(a) * r, m.y + 0.3, at.z + Math.sin(a) * r, DUSK, 10, 6.5, 0.14, 0.8, -2, 4.5);
+    scatter(g, at.x + Math.cos(a) * r, m.y + 0.3, at.z + Math.sin(a) * r, DUSK, 10, 6.5, 0.14, 0.8, -2, 4.5);
   }
-  g.fx.shockwave(at.x, m.y + 0.06, at.z, NOCT.violet, s.r);
+  shock(g, at.x, m.y + 0.06, at.z, NOCT.violet, s.r);
   g.vfx.flash(at.x, m.y + 1.6, at.z, NOCT.violetDeep, 4, 0.4, 18);
   sfx(g, 42, 1.0, 'sawtooth', 0.2, -10);
   sfx(g, 150, 0.5, 'square', 0.1, -90);
@@ -375,6 +380,8 @@ const POSES = {
     K({ lean: 0.55, rx: -0.9, rz: -0.2, re: -0.9, rb: 1.57, lx: -0.9, lz: -0.3, le: -1.0, ll: 0.5, lr: -0.4, kl: 0.3, kr: 0.3, crouch: 0.4, hx: 0.3 }),
   ],
 };
+/** How each is swung (src/entities/strokes.js). */
+const KIND = { rend: 'slam', crescent: 'sweep', lance: 'cast', shadowstep: 'rush', eclipse: 'cast', nightfall: 'slam' };
 /** Where the open left hand points (0 level, positive down) in each attack: [windup, stroke]. It hangs at 1.2 otherwise. */
 const GUN = { lance: [0, -0.2], eclipse: [-1.5, -1.3] };
 
@@ -403,10 +410,13 @@ export function animate(m, dt, ctx) {
   m.gaitC = (m.gaitC || 0) + dt * (hit === 'shadowstep' ? 12 : 2.2 + stride * 1.7);
   const c = m.gaitC;
 
+  // His blow keeps World 1's time (src/entities/strokes.js): the blade is on its mark as it lands.
+  const atk = wind || hit || (st === 'recover' && POSES[m.atk] ? m.atk : null);
+  const [at, windS] = atk ? attackClock(worldBlow(m), blowTime(m), { state: wind ? 'wind' : hit ? 'hit' : 'rest', bt, wind: SK[atk].wind / rage, strike: SK[atk].strike }) : [0, 1];
+  const special = rigPose(m, STAND);
   let T;
-  if (wind) T = mixPose(STAND, POSES[wind][0], ease3(Math.min(1, wk * 1.6)));
-  else if (hit) T = mixPose(POSES[hit][0], POSES[hit][1], hit === 'shadowstep' ? easeOut(clamp(sk * 3, 0, 1)) : easeIn(clamp(sk * (hit === 'crescent' ? 3 : 1.7), 0, 1)));
-  else if (st === 'recover' && POSES[m.atk]) T = mixPose(POSES[m.atk][1], STAND, ease3(clamp((bt - 0.1) / 0.5, 0, 1)));
+  if (special) T = special;
+  else if (atk) T = swingPose(STAND, POSES[atk][0], POSES[atk][1], at, windS, howOf(KIND[atk], SK[atk].strike));
   else {
     // The walk: long and unhurried, the sabre up in guard before him, the coat and the cape following.
     const sa = Math.sin(c) * 0.5 * gait;
@@ -426,10 +436,11 @@ export function animate(m, dt, ctx) {
       kr: kneeLift(c + Math.PI) * 0.75 * gait,
     };
   }
-  const sp = poseRig(m, T, dt, ctx, { gait, c, idle: st === 'idle', rate: hit ? 30 : wind ? 13 : 9 });
+  const sp = poseRig(m, T, dt, ctx, { gait, c, idle: st === 'idle', rate: special ? 45 : atk ? 14 + 60 * clamp((at + windS) / 0.14, 0, 1) : 9 });
 
   // The turn: his whole body goes round once with the blade held out. Set outright so the turn does not unwind.
-  p.hip.rotation.y = hit === 'crescent' ? -TAU * easeOut(sk) : 0;
+  // The whirl: he is a quarter round as the blow lands.
+  p.hip.rotation.y = atk === 'crescent' ? -TAU * ease3(clamp((at + 0.2) / 0.62, 0, 1)) : 0;
 
   // The left hand: its wrist is solved from where the palm should point, as the sword's is.
   const gp = wind && GUN[wind] ? GUN[wind][0] : hit && GUN[hit] ? GUN[hit][0] + (GUN[hit][1] - GUN[hit][0]) * easeOut(clamp(sk * 4, 0, 1)) : 1.2;
@@ -537,8 +548,8 @@ export function dead(m, dt, c) {
     fl.princeFell = true;
     safe(() => {
       const at = bodyPoint(m, 2.2, 0);
-      g.fx.shockwave(at.x, m.y + 0.05, at.z, NOCT.violet, 3.4);
-      g.fx.burst(at.x, m.y + 0.5, at.z, [NOCT.silver, NOCT.violet, 0xffffff], 26, 5, 0.12, 1.0, 9, 4);
+      shock(g, at.x, m.y + 0.05, at.z, NOCT.violet, 3.4);
+      scatter(g, at.x, m.y + 0.5, at.z, [NOCT.silver, NOCT.violet, 0xffffff], 26, 5, 0.12, 1.0, 9, 4);
       g.shake(0.5);
       g.punch?.(0.3);
       sfx(g, 44, 0.8, 'square', 0.18, -15);

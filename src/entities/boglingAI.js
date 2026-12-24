@@ -1,6 +1,7 @@
 import { clamp } from '../engine/voxel.js';
 import { QUAG } from '../data/quagmaw.js';
 import { TAU, turn, strike, angDiff, stateClock, ease3, packmates } from './beastMove.js';
+import { scatter, shock } from './impactFx.js';
 
 /**
  * Bogling: squat newt-things of mud and reed that lie in packs in the reeds along the boardwalk of the Drowned
@@ -45,15 +46,15 @@ function spit(m, P) {
   const d = Math.hypot(P.pos.x - m.x, P.pos.z - m.z);
   const life = d / SPIT.speed + 0.25;
   g.spawnProjectile({ owner: 'enemy', kind: 'mudspit', skill: 'mudspit', x: m.x + Math.sin(a) * 1, y: m.y + 0.9, z: m.z + Math.cos(a) * 1, vx: Math.sin(a) * SPIT.speed, vz: Math.cos(a) * SPIT.speed, vy: 2.4, gravity: 4.4, dmg: Math.max(2, m.def.dmg - 1), life, r: 0.35, slow: SPIT.slow });
-  g.fx.burst(m.x + Math.sin(a) * 1, m.y + 0.9, m.z + Math.cos(a) * 1, MUD, 8, 3, 0.1, 0.4);
+  scatter(g, m.x + Math.sin(a) * 1, m.y + 0.9, m.z + Math.cos(a) * 1, MUD, 8, 3, 0.1, 0.4);
   g.audio.tone(160, 0.14, 'square', 0.05, -120);
 }
 
 /** The belly-flop: a ring of mud and water thrown up round it. */
 function slamFx(m) {
   const g = m.game;
-  g.fx.shockwave(m.x, m.y, m.z, 0x3a4a34, SLAM.r * 0.8);
-  g.fx.burst(m.x, m.y + 0.3, m.z, [...MUD, 0x46604a], 16, 4, 0.12, 0.6, 8, 2.5);
+  shock(g, m.x, m.y, m.z, 0x3a4a34, SLAM.r * 0.8);
+  scatter(g, m.x, m.y + 0.3, m.z, [...MUD, 0x46604a], 16, 4, 0.12, 0.6, 8, 2.5);
   g.audio.tone(80, 0.25, 'sawtooth', 0.08, -30);
 }
 

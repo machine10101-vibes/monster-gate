@@ -469,7 +469,9 @@ export function animate(m, dt, ctx) {
 
   if (st === 'windup') m.model.mat.emissive.setRGB(0.32 + Math.sin(t * 28) * 0.12, 0.05, 0.02);
 
-  return { rootY, rootX: lean * 0.55 };
+  // World 1 leaves the height of the leap to the screen.
+  const fly = st === 'leap' && m.serverAuthoritative ? Math.sin(clamp(sc / (m.leapT || 0.4), 0, 1) * Math.PI) * 0.95 : 0;
+  return { rootY: rootY + fly, rootX: lean * 0.55 };
 }
 
 /* -------------------------------- death -------------------------------- */

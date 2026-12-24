@@ -1,6 +1,8 @@
 import { clamp } from '../engine/voxel.js';
 import { TAU, ease3 } from './beastMove.js';
 import { CRAWLERS, FACES, buildCrawler, placeFoot } from './crawlerModel.js';
+import { scatter, shock } from './impactFx.js';
+import { howOf, strokeAt, turning } from './strokes.js';
 
 /**
  * How the many-legged brood of the Loomdeep moves (src/entities/crawlerModel.js). One posture for all of them: a body
@@ -42,31 +44,39 @@ const POSES = {
   raise: [K({ y: -5, z: 2, p: 0.24, hp: 0.2, tb: 0.1, au: -0.5, wo: 0.6 }), K({ y: 6, z: -2, p: -0.52, hp: -0.1, j: 0.9, tb: 0.05, au: 0.8, as: 0.5, ac: 1, f: 1, fy: 44, fz: 8, wo: 1, wb: 1 })],
 };
 
-const mix = (a, b, k) => {
-  const out = {};
-  for (const n of KEYS) out[n] = a[n] + (b[n] - a[n]) * k;
-  return out;
-};
 const lerp = (a, b, k) => a + (b - a) * k;
+
+/** How each part is swung (src/entities/strokes.js), and what of the body leads, follows and comes round last in it. */
+const KIND = { slam: 'slam', sweep: 'sweep', rush: 'rush', spit: 'cast', breath: 'cast', stomp: 'stomp', spin: 'whirl', sting: 'lash', clamp: 'rake', fan: 'cast', scream: 'cast', raise: 'raise' };
+const PART = { hp: 'head', j: 'head', tb: 'arm', tc: 'blade', tw: 'arm', au: 'arm', as: 'arm', f: 'arm', fy: 'arm', fz: 'arm', fe: 'fore', he: 'fore', ac: 'blade' };
+function swung(coil, end, name, s, wind, strike) {
+  const share = strokeAt(s, wind, howOf(KIND[name], strike));
+  const out = {};
+  for (const n of KEYS) {
+    const [a, b, c] = share(PART[n] || 'body');
+    out[n] = STAND[n] * a + coil[n] * b + end[n] * c;
+  }
+  // The front legs and the jaws go only as far as they can, however far the weight of it swings on.
+  out.f = clamp(out.f, 0, 1);
+  out.j = clamp(out.j, 0, 1.1);
+  return out;
+}
 
 /** How far a leg swings in a stride, in design units, by how long it is. */
 const strideOf = (p) => (p.stride ??= p.legs.length ? Math.min(9, 0.3 * Math.max(...p.legs.map((l) => Math.hypot(l.foot[0], l.foot[2] - l.hip[2])))) : 6);
 
 /**
  * Moves every joint for this frame. `at` is where it is in an attack, as src/entities/areaBossAI.js tells it (or as
- * src/entities/grandMobAI.js does for a silkling); `own` a boss's own changes to a pose, `{ part: [wind, stroke] }`.
+ * src/entities/silklingAI.js does): `name` the part it plays and `s` seconds from the moment it lands; `own` a boss's own changes to a pose, `{ part: [wind, stroke] }`.
  */
 export function crawl(m, p, at, own = {}) {
-  const { dt, t, st, wind, hit, windAs, hitAs, wk, sk, bt, last, gait, c, enraged } = at;
+  const { dt, t, st, wind, hit, windAs, hitAs, sk, last, gait, c, enraged, atk, s, windS, strike } = at;
   const part = (name, i) => (own[name]?.[i] ? { ...POSES[name][i], ...own[name][i] } : POSES[name][i]);
-  const held = hitAs === 'breath' || hitAs === 'spin' || hitAs === 'scream' || hitAs === 'raise' || hitAs === 'rush';
-  let T;
-  if (wind && POSES[windAs]) T = mix(STAND, part(windAs, 0), ease3(Math.min(1, wk * 1.6)));
-  else if (hit && POSES[hitAs]) T = mix(part(hitAs, 0), part(hitAs, 1), clamp(sk * (held ? 3 : 2.2), 0, 1) ** 1.6);
-  else if (st === 'recover' && POSES[last]) T = mix(part(last, 1), STAND, ease3(clamp((bt - 0.1) / 0.5, 0, 1)));
-  else T = { ...STAND };
+  const as = atk ? windAs || hitAs || last : null;
+  // The blow keeps World 1's time (src/entities/strokes.js): what strikes is on its mark as it lands.
+  const T = POSES[as] ? swung(part(as, 0), part(as, 1), as, s, windS, strike) : { ...STAND };
   const sp = m.pose || (m.pose = { ...T });
-  const lk = Math.min(1, dt * (hit ? 26 : wind ? 12 : 8));
+  const lk = Math.min(1, dt * (as ? 12 + 62 * clamp((s + windS) / 0.14, 0, 1) : 8));
   for (const n of KEYS) sp[n] += (T[n] - sp[n]) * lk;
 
   const u = p.unit;
@@ -77,7 +87,7 @@ export function crawl(m, p, at, own = {}) {
   const shake = (hitAs === 'raise' || hitAs === 'scream' || hitAs === 'breath') && hit ? Math.sin(t * 46) * 0.05 * (1 - sk) : 0;
   const bob = p.worm ? 0 : Math.abs(Math.sin(c * 2)) * 0.8 * gait;
   p.body.position.set(0, p.baseY + (sp.y + breathe + hover + bob) * u, sp.z * u);
-  const spin = hitAs === 'spin' ? -ease3(Math.min(1, sk * 1.1)) * TAU * 2 : 0;
+  const spin = as === 'spin' ? turning(s, strike) : 0;
   p.body.rotation.set(sp.p + (p.hover ? gait * 0.16 : 0) + shake, sp.w + spin, sp.r + Math.sin(c) * 0.035 * gait);
 
   const look = st === 'idle' ? Math.sin(t * 0.7) * 0.3 : (at.ctx?.lookSm || 0) * 0.5;
@@ -207,8 +217,8 @@ export function crawlerDead(m, dt, c, { safe, sfx, bodyPoint, fl }, scale, pal) 
     fl.bossFell = true;
     safe(() => {
       const at = bodyPoint(m, 0.2 * scale, 0);
-      g.fx.shockwave(at.x, m.y + 0.05, at.z, pal.tele, 5);
-      g.fx.burst(at.x, m.y + 0.5, at.z, [...pal.debris.slice(0, 2), pal.glow[0], 0xffffff], 34, 6, 0.14, 1.0, 9, 4);
+      shock(g, at.x, m.y + 0.05, at.z, pal.tele, 5);
+      scatter(g, at.x, m.y + 0.5, at.z, [...pal.debris.slice(0, 2), pal.glow[0], 0xffffff], 34, 6, 0.14, 1.0, 9, 4);
       g.shake(0.7);
       g.punch?.(0.3);
       sfx(g, 40, 0.9, 'square', 0.2, -12);

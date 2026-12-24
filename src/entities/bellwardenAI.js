@@ -4,6 +4,8 @@ import { BELLWARDEN_DEN, inBellwardenDen } from '../data/bellwardenDen.js';
 import { BELLWARDEN_POINTS } from './bellwardenModel.js';
 import { TAU, angDiff, ease3 } from './beastMove.js';
 import { monsterDice, monsterEvents } from './monsterDice.js';
+import { crater, geyser, gust, later, scatter, shock, wave } from './impactFx.js';
+import { soilOf } from './strikeFx.js';
 
 /**
  * Bellwarden, the Drowned Belfry, in the Sunken Belfry beneath Greywatch Strand. It keeps to the drowned nave
@@ -100,39 +102,44 @@ function strikeFx(m, skill) {
   const y = m.y + 0.2;
   const fx = Math.sin(m.yaw);
   const fz = Math.cos(m.yaw);
+  const soil = { ...soilOf(m.type), chips: [STONE, BELL.barnacle, FOAM], dust: 0x9ab4b0 };
   try {
     if (skill === 'crush') {
       const [cx, , cz] = at(m, BELLWARDEN_POINTS.crusher);
       const x = (cx + m.x + fx * s.l * 0.6) / 2;
       const z = (cz + m.z + fz * s.l * 0.6) / 2;
-      g.vfx.slashArc(m.x + fx * 2, m.y + 3, m.z + fz * 2, m.yaw, { radius: s.l * 0.6, thick: 2.2, sweep: 1.3, color: BELL.coralHi, hot: 0xffffff, tilt: 1.45, life: 0.3, sweepT: 0.14, forward: 2 });
-      g.fx.shockwave(x, y, z, FOAM, s.w * 0.55);
-      g.vfx.ring(x, y + 0.1, z, { color: SEA, r0: 0.5, r1: s.w * 0.8, life: 0.45, thick: 0.2, gain: 0.7 });
-      g.fx.burst(x, y + 0.4, z, [FOAM, BRINE, STONE, BELL.barnacle], 30, 7, 0.16, 0.8, 9, 4);
+      // The great claw comes down like a hammer: the flags break under it and the water in them bursts up.
+      crater(g, x, m.y, z, s.w * 0.42, soil);
+      geyser(g, x, m.y, z, s.w * 0.4, { color: BRINE, foam: FOAM, tall: 0.75 });
+      scatter(g, x, y + 0.4, z, [FOAM, BRINE, STONE, BELL.barnacle], 30, 7, 0.16, 0.8, 9, 4);
       g.audio.tone(70, 0.5, 'sawtooth', 0.16, -30);
     } else if (skill === 'sweep') {
-      g.vfx.slashArc(m.x, m.y + 1.8, m.z, m.yaw, { radius: s.r * 0.92, thick: 2, sweep: TAU, color: BELL.boneHi, hot: 0xffffff, tilt: 0, life: 0.45, sweepT: 0.32, forward: 0 });
-      g.vfx.slashArc(m.x, m.y + 1.2, m.z, m.yaw + 0.4, { radius: s.r * 0.75, thick: 1.2, sweep: TAU, color: BRINE, hot: FOAM, tilt: 0, life: 0.4, sweepT: 0.32, forward: 0 });
+      // The blade claw goes right round it, driving the water off the floor in a ring.
+      for (const half of [0, Math.PI]) gust(g, m.x, m.y, m.z, m.yaw + half, s.r * 1.15, { ...soil, dust: 0xb8dce4 }, { wide: Math.PI / 2, flip: 1, secs: 0.3 });
       for (let k = 0; k < 10; k++) {
         const a = (k / 10) * TAU;
-        g.fx.burst(m.x + Math.sin(a) * s.r * 0.8, y + 0.4, m.z + Math.cos(a) * s.r * 0.8, [FOAM, BRINE], 4, 3.5, 0.13, 0.5, 6, 2);
+        scatter(g, m.x + Math.sin(a) * s.r * 0.8, y + 0.4, m.z + Math.cos(a) * s.r * 0.8, [FOAM, BRINE], 4, 3.5, 0.13, 0.5, 6, 2);
       }
       g.audio.tone(210, 0.3, 'sawtooth', 0.1, -120);
     } else if (skill === 'toll') {
       tollRings(m, s.r, 1.2);
-      g.fx.shockwave(m.x, y, m.z, FOAM, s.r * 0.75);
-      g.fx.burst(m.x, y + 0.5, m.z, [FOAM, BRINE, SEA], 34, 9, 0.16, 0.8, 8, 3);
+      // Every pool on the floor jumps as the note goes through it, the nearest first.
+      for (const [rad, n] of [[s.r * 0.42, 6], [s.r * 0.72, 9], [s.r * 0.98, 12]]) {
+        later(g, rad * 0.035, () => {
+          for (let k = 0; k < n; k++) {
+            const a = (k / n) * TAU + rad;
+            const [px, pz] = [m.x + Math.cos(a) * rad, m.z + Math.sin(a) * rad];
+            g.vfx.plume(px, y + 0.2, pz, { color: [BRINE, FOAM], count: 2, spread: 0.4, out: 0.6, up: 4.6, size: 0.8, life: 0.6, grow: 1.6, alpha: 0.55, lift: -4, drag: 1 });
+            g.vfx.sparks(px, y + 0.3, pz, [FOAM, SEA], 5, 1.6, 0.11, 0.7, 11, 5.5);
+          }
+        });
+      }
+      shock(g, m.x, y, m.z, FOAM, s.r * 0.4);
       bellNote(g, 1.2);
       g.punch?.(0.25);
     } else if (skill === 'surge') {
       // A wall of brine runs down the line ahead of it.
-      for (let k = 0; k <= 7; k++) {
-        const d = (k / 7) * s.l;
-        const x = m.x + fx * d;
-        const z = m.z + fz * d;
-        g.fx.burst(x, y + 0.6, z, [FOAM, BRINE, 0x6ab8d8], 10, 6, 0.18, 0.7, 7, 5);
-        g.vfx.ring(x, y + 0.15, z, { color: BRINE, r0: 0.5, r1: s.w * 0.65, life: 0.45, thick: 0.16, gain: 0.6, delay: k * 0.06 });
-      }
+      wave(g, m.x, m.y, m.z, m.yaw, 1.5, s.l, { w: s.w, color: BRINE, foam: FOAM, secs: 0.46, tall: 1.35 });
       g.audio.tone(60, 0.8, 'sawtooth', 0.14, -15);
       g.audio.tone(320, 0.6, 'square', 0.03, -200);
     } else {
@@ -140,13 +147,22 @@ function strikeFx(m, skill) {
       const [mx, my, mz] = at(m, BELLWARDEN_POINTS.mouth);
       const [bx, by, bz] = at(m, BELLWARDEN_POINTS.belfry);
       const R = monsterDice(m, 'spray');
+      // The jet itself: a fan of brine from the mouth, with the shell it carries.
+      for (let k = 0; k < 9; k++) {
+        const a = m.yaw + (k / 8 - 0.5) * 0.62;
+        const far = s.l * (0.86 + (k % 2) * 0.12);
+        const [tx, tz] = [m.x + Math.sin(a) * far, m.z + Math.cos(a) * far];
+        g.vfx.streak({ x: mx, y: my, z: mz }, { x: tx, y: y + 0.4, z: tz }, { color: k % 2 ? FOAM : BRINE, width: 0.55, life: 0.42 });
+        later(g, 0.06 + (k % 3) * 0.05, () => geyser(g, tx, m.y, tz, 1.1, { color: BRINE, foam: FOAM, tall: 0.4 }));
+      }
+      g.vfx.plume(mx, my, mz, { color: [BRINE, FOAM], count: 12, spread: 0.6, out: 2, up: 0.4, size: 0.9, life: 0.7, grow: 2.2, alpha: 0.55, lift: -1.5, drag: 1.2, dir: { x: fx * 13, z: fz * 13 } });
       for (let k = 0; k < 26; k++) {
         const a = m.yaw + (R() - 0.5) * 0.7;
         const sp = 14 + R() * 10;
         const from = k % 3 ? [mx, my, mz] : [bx, by, bz];
         g.fx.emit(from[0], from[1], from[2], Math.sin(a) * sp, 2 + R() * 3, Math.cos(a) * sp, k % 4 ? BRINE : BELL.barnacle, 0.12 + R() * 0.1, 0.65, 9);
       }
-      for (let k = 1; k <= 4; k++) g.fx.burst(m.x + fx * (s.l * k) / 4, y + 0.3, m.z + fz * (s.l * k) / 4, [FOAM, BRINE, BELL.barnacle], 8, 4, 0.12, 0.5, 6, 2);
+      for (let k = 1; k <= 4; k++) scatter(g, m.x + fx * (s.l * k) / 4, y + 0.3, m.z + fz * (s.l * k) / 4, [FOAM, BRINE, BELL.barnacle], 8, 4, 0.12, 0.5, 6, 2);
       g.audio.tone(400, 0.45, 'sawtooth', 0.05, -300);
     }
     const P = g.player?.pos;
@@ -224,8 +240,8 @@ function geysers(m, dt, P, hurt) {
     }
     m.geyser = null;
     g.vfx.prism(q.x, y, q.z, { color: BRINE, core: FOAM, w: GEYSER.r * 0.9, h: 7, segs: 5, rise: 0.12, hold: 0.35, fall: 0.4, alpha: 0.6 });
-    g.fx.burst(q.x, y + 0.4, q.z, [FOAM, BRINE, 0x6ab8d8], 30, 6, 0.18, 1, 9, 9);
-    g.fx.shockwave(q.x, y, q.z, FOAM, GEYSER.r);
+    scatter(g, q.x, y + 0.4, q.z, [FOAM, BRINE, 0x6ab8d8], 30, 6, 0.18, 1, 9, 9);
+    shock(g, q.x, y, q.z, FOAM, GEYSER.r);
     g.audio.tone(180, 0.5, 'sawtooth', 0.06, -150);
     if (hurt && !P.dead && Math.hypot(P.pos.x - q.x, P.pos.z - q.z) < GEYSER.r + 0.3) P.hurt(GEYSER.dmg, q.x, q.z, GEYSER.knock);
   } catch { /* node tests stub fx */ }
@@ -287,7 +303,7 @@ export function bellwardenThink(m, dt, { g, P, dist, sees, toP }) {
       m.t = 0;
       m.lungeSide = Math.random() < 0.5 ? -1 : 1;
       m.lungeCd = rand(LUNGE.every) / rage;
-      g.fx.burst(m.x, m.y + 0.4, m.z, [FOAM, BRINE], 12, 4, 0.14, 0.5, 6, 2);
+      scatter(g, m.x, m.y + 0.4, m.z, [FOAM, BRINE], 12, 4, 0.14, 0.5, 6, 2);
       g.audio.tone(110, 0.25, 'sawtooth', 0.08, -60);
     } else if (huntIn) {
       // The heavy sideways scuttle: it keeps its claws to the hunter and circles in.
@@ -633,8 +649,8 @@ export function dead(m, dt, c) {
     fl.land = true;
     try {
       const g = m.game;
-      g.fx.shockwave(m.x, m.y, m.z, FOAM, 8);
-      g.fx.burst(m.x, m.y + 0.8, m.z, [FOAM, BRINE, STONE, BELL.coral, BELL.verdi], 40, 8, 0.2, 1.1, 8, 4);
+      shock(g, m.x, m.y, m.z, FOAM, 8);
+      scatter(g, m.x, m.y + 0.8, m.z, [FOAM, BRINE, STONE, BELL.coral, BELL.verdi], 40, 8, 0.2, 1.1, 8, 4);
       tollRings(m, 9, 0.8);
       g.shake(0.75);
       g.punch?.(0.4);

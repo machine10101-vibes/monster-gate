@@ -714,6 +714,13 @@ export function buildCrawler(type) {
     }),
     baseY: g.body.position.y, unit: S,
   };
+  // What each strikes with, for the ribbon behind it (src/entities/strikeFx.js).
+  const front = parts.legs.filter((l) => l.row === 0).map((l) => ({ node: l.l, kind: 'blade' }));
+  const end = { node: tail[tail.length - 1], kind: 'tail' };
+  parts.strikers = {
+    khezzik: [...parts.hands.map((h) => ({ node: h.g, kind: 'claw' })), end], siccara: (parts.hands.length ? parts.hands : parts.fores).map((h) => ({ node: h.g, kind: 'blade' })), vesskir: [end, ...front],
+    lumivane: parts.wings.map((w) => ({ node: w.g, kind: 'blade' })), omm: [{ node: parts.head, kind: 'claw' }], skolath: [{ node: parts.head, kind: 'claw' }, ...front],
+  }[type] || front;
   return { root, mat, parts, tris: kind.tris };
 }
 

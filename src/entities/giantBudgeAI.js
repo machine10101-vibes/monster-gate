@@ -1,5 +1,7 @@
 import { GIANT_BUDGE_COOLDOWN, GIANT_BUDGE_RAGE, GIANT_BUDGE_SKILLS, giantSkillHits, pickGiantSkill } from '../data/giantBudge.js';
 import { BUDGE_NEST } from '../data/budgeNest.js';
+import { crater, gust, scatter, shock, upheaval } from './impactFx.js';
+import { soilOf } from './strikeFx.js';
 
 /**
  * The Giant Budge Dragon of the Budge Nest. It keeps to its nest and fights with three attacks that hit
@@ -41,22 +43,26 @@ function strikeFx(m, skill) {
   const y = m.y + 0.2;
   try {
     if (skill === 'sweep') {
-      g.vfx.slashArc(m.x, m.y + 0.9, m.z, m.yaw, { radius: s.r * 0.85, thick: 1.6, sweep: TAU, color: 0xd8f6c0, hot: 0xffffff, tilt: 0, life: 0.38, sweepT: 0.26, forward: 0 });
-      g.fx.shockwave(m.x, y, m.z, DUST, s.r * 0.7);
+      // The tail scythes right round it and drives the turf out in a circle.
+      for (const half of [0, Math.PI]) gust(g, m.x, m.y, m.z, m.yaw + half, s.r * 1.1, soilOf(m.type), { wide: Math.PI / 2, flip: -1, secs: 0.24 });
+      shock(g, m.x, y, m.z, DUST, s.r * 0.45);
       g.audio.tone(110, 0.35, 'sawtooth', 0.12, -60);
     } else if (skill === 'gust') {
       for (let k = 1; k <= 6; k++) {
         const d = (k / 6) * s.l;
         const x = m.x + Math.sin(m.yaw) * d;
         const z = m.z + Math.cos(m.yaw) * d;
-        g.fx.burst(x, y + 0.8, z, [WIND, 0xffffff, 0x9fe0a0], 6, 4, 0.12, 0.45, 2, 1);
-        g.vfx.ring(x, y + 0.2, z, { color: WIND, r0: 0.3, r1: s.w * 0.55, life: 0.35, thick: 0.12, gain: 0.5, delay: k * 0.03 });
+        // Leaves, torn grass and dust tumbling along in front of the wind.
+        g.vfx.plume(x, y + 0.7, z, { color: [0xdcead0, DUST], count: 4, spread: s.w * 0.36, out: 0.6, up: 0.9, size: 0.7 + k * 0.1, life: 0.75, grow: 2.2, alpha: 0.42, lift: 0.4, drag: 1.2, dir: { x: Math.sin(m.yaw) * 9, z: Math.cos(m.yaw) * 9 } });
+        g.vfx.debris(x, y + 0.6, z, { color: [0x5a9a3a, 0x7ab84a, DUST], count: 4, speed: 3, size: [0.05, 0.14], up: 3, spread: s.w * 0.3, life: 1.4, dir: { x: Math.sin(m.yaw) * 2, z: Math.cos(m.yaw) * 2 } });
+        for (const off of [-0.32, 0.05, 0.3]) g.vfx.streak({ x: x - Math.sin(m.yaw) * 2 + Math.cos(m.yaw) * off * s.w, y: y + 0.7 + (k % 3) * 0.5, z: z - Math.cos(m.yaw) * 2 - Math.sin(m.yaw) * off * s.w }, { x: x + Math.sin(m.yaw) * 1.6 + Math.cos(m.yaw) * off * s.w * 1.15, y: y + 0.8 + (k % 3) * 0.5, z: z + Math.cos(m.yaw) * 1.6 - Math.sin(m.yaw) * off * s.w * 1.15 }, { color: WIND, width: 0.1, life: 0.26 + k * 0.03 });
       }
       g.audio.tone(260, 0.4, 'triangle', 0.1, -180);
     } else {
-      g.fx.shockwave(m.x, y, m.z, DUST, s.r * 0.75);
-      g.vfx.ring(m.x, y + 0.1, m.z, { color: GREEN, r0: 0.5, r1: s.r * 1.1, life: 0.5, thick: 0.2, gain: 0.7 });
-      g.fx.burst(m.x, y + 0.3, m.z, [DUST, 0x6a5232, 0x8cff6a], 22, 6, 0.16, 0.7);
+      crater(g, m.x, m.y, m.z, s.r * 0.5, soilOf(m.type));
+      upheaval(g, m.x, m.y, m.z, s.r * 0.5, s.r * 0.98, soilOf(m.type), { n: 12, secs: 0.16 });
+      g.vfx.ring(m.x, y + 0.1, m.z, { color: GREEN, r0: 0.5, r1: s.r * 1.1, life: 0.5, thick: 0.2, gain: 0.5 });
+      scatter(g, m.x, y + 0.3, m.z, [DUST, 0x6a5232, 0x8cff6a], 22, 6, 0.16, 0.7);
       g.audio.tone(70, 0.5, 'sawtooth', 0.16, -30);
     }
     const P = g.player?.pos;
@@ -180,6 +186,6 @@ export function giantBudgeThink(m, dt, { g, P, dx, dz, dist, sees, toP }) {
     mvx = 0;
     mvz = 0;
   }
-  if (m.enraged && Math.random() < dt * 5) g.fx.burst(m.x + Math.sin(m.yaw) * 3, m.y + 2.4, m.z + Math.cos(m.yaw) * 3, [0x9a9a9a, 0x6a6a6a], 1, 0.8, 0.16, 0.7, -0.6, 0.5);
+  if (m.enraged && Math.random() < dt * 5) scatter(g, m.x + Math.sin(m.yaw) * 3, m.y + 2.4, m.z + Math.cos(m.yaw) * 3, [0x9a9a9a, 0x6a6a6a], 1, 0.8, 0.16, 0.7, -0.6, 0.5);
   return [mvx, mvz];
 }

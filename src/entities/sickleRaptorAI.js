@@ -2,6 +2,7 @@ import { clamp } from '../engine/voxel.js';
 import { SOBEK } from '../data/sobekar.js';
 import { TAU, turn, strike, angDiff, stateClock, ease3, packmates } from './beastMove.js';
 import { monsterEvents } from './monsterDice.js';
+import { scatter } from './impactFx.js';
 
 /**
  * Sickleclaw Raptor: man-high feathered hunters, russet barred in black with a teal crest, that nest in packs along
@@ -226,7 +227,7 @@ export function animate(m, dt, ctx) {
       m.lastFoot = foot;
       try {
         const den = g.world?.sobekarDen;
-        if (den?.wet?.(m.x, m.z)) g.fx.burst(m.x, den.waterY + 0.1, m.z, [SOBEK.waterHi, SOBEK.foam, SOBEK.water], 4, 2.4, 0.08, 0.4, 9, 2);
+        if (den?.wet?.(m.x, m.z)) scatter(g, m.x, den.waterY + 0.1, m.z, [SOBEK.waterHi, SOBEK.foam, SOBEK.water], 4, 2.4, 0.08, 0.4, 9, 2);
         else if (run > 0.3) g.fx.dust(m.x, m.y, m.z, 1, 0.5);
       } catch { /* node tests and the model viewer stub fx */ }
     }
