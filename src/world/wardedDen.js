@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { coveWardStep } from '../data/pirateCove.js';
-import { tunnelLine } from '../data/casindoraDens.js';
+import { roomSpan, tunnelLine } from '../data/casindoraDens.js';
 import { noise, vnoise } from '../data/denPlans.js';
 import { buildTerrainMeshes } from './terrain.js';
 import { archLine, stepAside } from './denSight.js';
@@ -43,6 +43,8 @@ const LIP = 2.6;
  *   fire                { ramp, color, spark }: what colour its fires burn, if not the common orange
  *   rise                (cell, base) -> how high the rock stands there, for a den whose halls are cut and not caves
  *   stood(kind, x, z)   how far something built on the floor raises the ground it stands on (a hedge, a wall), if at all
+ *   moods               { room id: mood }: rooms with a light of their own, met as a hunter comes up to them
+ *   tick(seconds, at, game)  what turns, swings or drips, every frame the den is on screen, on World 1's clock
  */
 export function buildWardedDen(world, buildCasDen, cfg) {
   const V = cfg.def;
@@ -297,6 +299,20 @@ export function buildWardedDen(world, buildCasDen, cfg) {
     wardFrom.z = at.z;
   };
 
+  const lit = V.rooms.filter((r) => cfg.moods?.[r.id]);
+  /** The light where a hunter stands: the halls', a room's own as one comes up to it, and the last hall's. */
+  const moodAt = (at) => {
+    const [x, z] = [at.x - OX, at.z - OZ];
+    let mood = cfg.mood;
+    let most = 0;
+    for (const r of lit) {
+      const k = (roomSpan(r) + 8 - Math.hypot(x - r.x, z - r.z)) / 11;
+      if (k <= most) continue;
+      most = k;
+      mood = moodBlend(cfg.mood, cfg.moods[r.id], k);
+    }
+    return moodBlend(mood, cfg.moodBoss, (boss.r + 11 - Math.hypot(x - boss.x, z - boss.z)) / 14);
+  };
   const seat = cfg.seat;
   den.nest = { x: K.ring.x, z: K.ring.z };
   Object.defineProperty(den, 'wards', { get: () => wards });
@@ -308,8 +324,9 @@ export function buildWardedDen(world, buildCasDen, cfg) {
   /** The fires, the light and the wards. Called every frame while the den is on screen. */
   den.update = (dt, at, game) => {
     time.value = worldSeconds() % 4096;
-    if (game?.sky) game.sky.denMood = at ? moodBlend(cfg.mood, cfg.moodBoss, (boss.r + 11 - Math.hypot(at.x - OX - boss.x, at.z - OZ - boss.z)) / 14) : cfg.mood;
+    if (game?.sky) game.sky.denMood = at ? moodAt(at) : cfg.mood;
     if (!wards.length) return;
+    cfg.tick?.(time.value, at, game);
     if (game) yard.thin(game);
     tendWards(game, dt, at);
     for (const { g } of sights) g.visible = true;
