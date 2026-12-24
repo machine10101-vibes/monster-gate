@@ -58,7 +58,7 @@ test('every skill a hunter can press has its place in the arena, and is told wit
     if (['around', 'zone', 'spot'].includes(a.on)) assert.ok(a.radius > 0, `${id} has a radius`);
     if (a.on === 'zone') assert.ok(a.dur > 0 && a.every > 0, `${id} lasts`);
     if (a.on === 'shot') assert.ok(a.speed > 0 && a.hit > 0, `${id} flies`);
-    assert.ok(a.hit <= 3.5, `${id} does not end a fight alone`);
+    assert.ok(a.hit <= 2.6, `${id} does not end a fight alone`);
     assert.ok(a.hit || a.self || a.stun || a.slow || a.mark || a.pet || a.move, `${id} does something`);
   }
   assert.equal(arenaSkill('fortify'), null, 'a talent is not a skill to press');
@@ -194,6 +194,15 @@ test('wards, might, marks, iron and thorns all have their say in a blow', () => 
     assert.equal(hp - w.p('bea').hp, 1);
     assert.equal(w.on('bea').includes('iron'), left > 0);
   }
+});
+
+test('no one blow of a skill fells a hunter who is whole, whatever stands behind it', () => {
+  const w = pit({ hp: 20, cls: { ann: 'ranger' } });
+  w.match.states.set('ann', new Map([['might', { until: w.t + 60_000, v: 0.3 }]]));
+  w.match.states.set('bea', new Map([['mark', { until: w.t + 60_000, v: 0.25 }]]));
+  w.cast('ann', 'heartseeker', { target_id: 'bea' });
+  w.wait(1200);
+  assert.equal(w.p('bea').hp, 8, 'three fifths of their health, and no more');
 });
 
 test('burns and poison go on by themselves, count for whoever left them, and can finish somebody', () => {

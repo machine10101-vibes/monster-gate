@@ -367,7 +367,7 @@ export class Coliseum {
       const f = this.fighter(msg.by);
       if (f) {
         this.note({ kind: 'shrine', who: { name: f.name, team: f.team }, power: msg.power });
-        m.shout = { title: power.name, line: f.id === this.me ? power.line : `${f.name} takes it`, team: f.team, at: t };
+        m.shout = { title: power.name, line: f.id === this.me ? power.line : `${f.name} takes it`, team: f.team, at: t, power: msg.power };
       }
       if (msg.by === this.me) g?.audio?.victory?.();
       else g?.audio?.crowd?.(0.6);

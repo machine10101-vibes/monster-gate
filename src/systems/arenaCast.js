@@ -1,5 +1,5 @@
 import { arenaResolve, arenaSight } from '../data/arenas.js';
-import { AHEAD, ARENA_STATES, CAST_GAP_MS, SEEN_WITHIN, arenaSkill } from '../data/arenaSkills.js';
+import { AHEAD, ARENA_STATES, CAST_GAP_MS, SEEN_WITHIN, arenaSkill, lasts } from '../data/arenaSkills.js';
 import { SKILLS } from '../data/skills.js';
 import { BUFFS } from '../net/hunterAct.js';
 import { canPay, castSkillVisual, clearSkillWorld, pay, poorToast } from './skillcast.js';
@@ -236,6 +236,7 @@ export class ArenaCaster {
     this.seek = a.on === 'shot' ? { id: aimed.fighterId, skill: id, fan: !!a.fan } : null;
     // A step behind somebody is over once the skill has played; World 1 hears of the skill first, and of the step after.
     const from = { x: p.pos.x, z: p.pos.z };
+    const ran = SELF_TIMERS.map((k) => p[k] || 0);
     let ok = false;
     try {
       ok = castSkillVisual(this.view, id);
@@ -243,6 +244,8 @@ export class ArenaCaster {
       this.prey = null;
     }
     if (!ok) return false;
+    // What it leaves on the hunter goes when World 1 has it go, not when it would in the open world.
+    SELF_TIMERS.forEach((k, i) => { if (k !== 'ironHits' && p[k] > ran[i]) p[k] = Math.max(ran[i], Math.min(p[k], lasts(a))); });
     if (a.move === 'leap' && aimed) p.leapT = Math.max(0.12, Math.min(p.leapT, (Math.hypot(aimed.x - from.x, aimed.z - from.z) - LEAP_SHORT) / LEAP_SPEED));
     const ally = a.ally ? this.ally() : null;
     c.mmo.sendPvp('pvp_cast', { skill: id, yaw: p.yaw, n: p.fxSeq, ...(aimed?.fighterId ? { target_id: aimed.fighterId } : {}), ...(ally ? { ally_id: ally } : {}), ...(at ? { at } : {}) });

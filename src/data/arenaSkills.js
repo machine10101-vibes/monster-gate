@@ -49,7 +49,7 @@ export const ARENA_SKILLS = {
   rallyingcry: { on: 'self', self: { mend: 3 }, team: 6 },
   titansguard: { on: 'around', hit: 1.5, stun: 1.2, self: { guard: [0.5, 8] } },
   avatarofrage: { on: 'self', self: { might: [0.4, 8] } },
-  worldsplitter: { on: 'around', hit: 3, stun: 1.2, lands: 880, move: 'leap' },
+  worldsplitter: { on: 'around', hit: 2.6, stun: 1.2, lands: 880, move: 'leap' },
 
   /* ---- Ranger ---- */
   callwolf: { on: 'self', pet: 30 },
@@ -68,7 +68,7 @@ export const ARENA_SKILLS = {
   multishot: { on: 'shot', hit: 1.4, speed: 22, fan: 0.9 },
   wildhunt: { on: 'around', hit: 1.6, slow: 3, pet: 60 },
   blightstorm: { on: 'zone', hit: 0.55, every: 900, slow: 1.2 },
-  heartseeker: { on: 'shot', hit: 3.4, speed: 36, pierce: true, mark: [0.25, 6] },
+  heartseeker: { on: 'shot', hit: 2.6, speed: 36, pierce: true, mark: [0.25, 6] },
 
   /* ---- Mage ---- */
   fireball: { on: 'shot', hit: 1.2, speed: 14, splash: 0.7, burn: [0.4, 4] },
@@ -86,7 +86,7 @@ export const ARENA_SKILLS = {
   blizzard: { on: 'zone', hit: 0.5, every: 900, slow: 1.2 },
   stormcall: { on: 'near', count: 5, hit: 1.6, stun: 0.35 },
   arcanemissiles: { on: 'shot', hit: 1.6, speed: 18, range: 13 },
-  cataclysm: { on: 'spot', count: 5, hit: 3, lands: 870, stagger: 160, burn: [1, 5] },
+  cataclysm: { on: 'spot', count: 5, hit: 2.6, lands: 870, stagger: 160, burn: [1, 5] },
   absolutezero: { on: 'around', hit: 2, stun: 1.5, slow: 5 },
   tempest: { on: 'near', count: 8, hit: 2.6, stun: 0.5 },
 
@@ -129,6 +129,8 @@ export const ARENA_SKILLS = {
   shadowdance: { on: 'self', self: { dance: 8 } },
 };
 
+/** The most of a hunter's full health that one blow of a skill takes, whatever stands behind it: nobody falls to one from whole. */
+export const BLOW_MOST = 0.6;
 /** The beat between two skills. World 1 holds everybody to it (a little short of what screens wait, for the wire). */
 export const CAST_GAP_MS = 700;
 /** No stun lasts longer than this against a hunter, and once it is over nothing stuns them again for a while. */
@@ -169,6 +171,12 @@ export function strayMeteor(i, x, z, yaw) {
   const a = yaw + (i - 2) * 0.5;
   const d = 5 + (i % 2) * 2;
   return { x: x + Math.sin(a) * d, z: z + Math.cos(a) * d };
+}
+
+/** How many seconds a skill's good to its own hunter lasts here, which is seldom as long as in the open world. */
+export function lasts(a) {
+  const each = Object.entries(a.self || {}).filter(([k]) => k !== 'mend').map(([, v]) => (Array.isArray(v) ? v.at(-1) : v));
+  return Math.max(0, a.on === 'zone' ? a.dur : 0, ...each);
 }
 
 /** Skills that need an opponent within reach and sight to be cast at all. */

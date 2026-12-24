@@ -3,7 +3,7 @@ import { ARENA_CENTRE, ARENA_RADIUS, arenaSight } from '../src/data/arenas.js';
 import { hunterLevel } from '../src/data/combatStats.js';
 import { levelForXp } from '../src/data/gathering.js';
 import { isBehind } from '../src/systems/rogue.js';
-import { AHEAD, BODY, CAST_GAP_MS, PET_BITE, PET_POUNCE, RELEASE_MS, SEEN_WITHIN, STUN_MOST_S, STUN_SAFE_MS, arenaSkill, inFront, needsFoe, strayMeteor } from '../src/data/arenaSkills.js';
+import { AHEAD, BLOW_MOST, BODY, CAST_GAP_MS, PET_BITE, PET_POUNCE, RELEASE_MS, SEEN_WITHIN, STUN_MOST_S, STUN_SAFE_MS, arenaSkill, inFront, needsFoe, strayMeteor } from '../src/data/arenaSkills.js';
 
 /** A press that comes this much early is let through: the screen's clock and World 1's are never quite the same. */
 const EARLY_MS = 160;
@@ -141,7 +141,7 @@ export function createArenaSkills(rules) {
       let n = times;
       if (a.low && target.hp < (target.maxHp || 20) * a.low[0]) n *= a.low[1];
       if (a.back && (unseen || isBehind(target.x, target.z, target.yaw, session.x, session.z))) n *= a.back;
-      damage = Math.min(target.hp, weigh(match, session, target, blow(session, target, n)));
+      damage = Math.min(target.hp, Math.ceil((target.maxHp || 20) * BLOW_MOST), weigh(match, session, target, blow(session, target, n)));
       land(match, session.id, target, damage, { skill: a.id });
       if (a.leech && damage) mend(match, session, session, Math.max(1, Math.round(damage * a.leech)));
     }

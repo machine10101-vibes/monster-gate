@@ -164,7 +164,8 @@ export function mountBattle(root, coliseum) {
       const s = on && !m.result && m.shout && clock() - m.shout.at < SHOUT_MS ? m.shout : null;
       // The names at the edge give way while something is called out where they stand.
       arrows.classList.toggle('quiet', !!s);
-      put(shout, s ? `<div class="t${s.team}" data-at="${Math.round(s.at)}"><b>${esc(s.title)}</b><span>${esc(s.line)}</span></div>` : '');
+      root.classList.toggle('shouting', !!s);
+      put(shout, s ? `<div class="t${s.team}"${s.power ? ` style="--tc:${powerColor(s.power)}"` : ''} data-at="${Math.round(s.at)}">${s.power ? powerIcon(s.power) : ''}<b>${esc(s.title)}</b><span>${esc(s.line)}</span></div>` : '');
     },
   };
 }
