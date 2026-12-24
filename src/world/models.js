@@ -520,16 +520,18 @@ export function buildLilyPad(seed, flower = false) {
  * a brown seed head under a pale spike. `seed` picks the stand; the three stands differ in width and height.
  */
 export function buildCattail(seed) {
+  // Each stem is a column of single voxels, four faces a voxel, and a pond has dozens of stands: the voxels are
+  // kept large and the stems few so a bank of reeds costs about a thousand triangles a stand.
   const rng = new RNG(seed * 13 + 5);
-  const M = new VoxelModel(17, 30, 17);
-  const stems = 8 + (seed % 3) * 3;
+  const M = new VoxelModel(13, 23, 13);
+  const stems = 6 + (seed % 3) * 2;
   for (let i = 0; i < stems; i++) {
     const a = rng.next() * Math.PI * 2;
-    const r = rng.range(0.5, 5.2);
-    const bx = Math.round(8 + Math.cos(a) * r);
-    const bz = Math.round(8 + Math.sin(a) * r);
+    const r = rng.range(0.4, 3.9);
+    const bx = Math.round(6 + Math.cos(a) * r);
+    const bz = Math.round(6 + Math.sin(a) * r);
     const head = i % 3 !== 2;
-    const h = head ? rng.int(17, 26) : rng.int(9, 17);
+    const h = head ? rng.int(13, 19) : rng.int(7, 13);
     // Leaves lean out from the middle of the stand as they rise.
     const lean = head ? 0 : rng.range(0.1, 0.24);
     for (let y = 0; y < h; y++) {
@@ -540,11 +542,11 @@ export function buildCattail(seed) {
       M.set(x, y, z, J(c, x, y, z, seed, 0.08));
     }
     if (head) {
-      for (let y = h - 6; y < h - 1; y++) {
-        const c = J(y === h - 6 || y === h - 2 ? 0x5a3a1e : 0x6f4a26, bx, y, bz, seed, 0.06);
+      for (let y = h - 5; y < h - 1; y++) {
+        const c = J(y === h - 5 || y === h - 2 ? 0x5a3a1e : 0x6f4a26, bx, y, bz, seed, 0.06);
         M.set(bx, y, bz, c);
         // A seed head is thicker than its stem.
-        if (y > h - 6 && y < h - 2) {
+        if (y > h - 5 && y < h - 2) {
           M.set(bx + 1, y, bz, shade(c, 0.9));
           M.set(bx, y, bz + 1, shade(c, 1.08));
         }
@@ -553,7 +555,7 @@ export function buildCattail(seed) {
       M.set(bx, h, bz, 0xd8cf9a);
     }
   }
-  return bundle([[M, 0.075, 8.5, 0, 8.5]]);
+  return bundle([[M, 0.1, 6.5, 0, 6.5]]);
 }
 
 /** Stones at a waterline: three to six rounded cobbles of different sizes, the low ones dark and wet, one or two mossed. */
