@@ -1,0 +1,7 @@
+visible-crash {"popup":true,"expected":true,"ok":true,"offerLeft":true,"markNow":{"stage":"world","t":1798077800276,"q":"high","hidden":false}}
+hidden-end {"popup":false,"expected":false,"ok":true,"offerLeft":false,"markNow":{"stage":"boot","t":1798077809512,"hidden":false,"pid":"d2e64d6d-accb-425a-a54c-55cdb2c11dee"}}
+no-mark {"popup":false,"expected":false,"ok":true,"offerLeft":false,"markNow":{"stage":"boot","t":1798077825969,"hidden":false,"pid":"75e33db2-6664-4e61-a997-ed2577a56ef6"}}
+pc-visible-end {"popup":false,"expected":false,"ok":true,"offerLeft":false,"markNow":{"stage":"boot","t":1798077844007,"hidden":false,"pid":"9b17000c-5488-46e0-9096-889b9eeed0d3"}}
+pc-offer-left-by-an-older-build {"popup":false,"expected":false,"ok":true,"offerLeft":false,"markNow":{"stage":"boot","t":1798077860520,"hidden":false,"pid":"4131fa29-d26d-4be4-994d-4f0999aa6ca4"}}
+problems []
+all ok true
