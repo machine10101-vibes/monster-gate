@@ -1,4 +1,5 @@
 /** Everything the Hunter Catalog knows about: monsters, their parts, and what the parts make. */
+import { GRAND_MONSTERS } from './grandBestiary.js';
 import { KNIGHT_LORE, GEAR_DROPS } from './knights.js';
 import { procLine, PROC_MONSTER } from './rareProcs.js';
 import { CAPE_GEAR } from './capes.js';
@@ -1055,6 +1056,7 @@ export const MONSTERS = [
     desc: 'A demon lord five times a hunter\'s height: hide the red of a blood moon, a crown of black horns with hellfire burning between them, wings like the sails of a wrecked ship, hooves that crack the floor, and a sword of black iron with fire running down the middle of it. He brings it down in front of him and sweeps it across. Stand off and he comes down the hall behind his horns, or draws a ball of brimstone out of the air and throws it. When he stamps, hellfire goes out in a ring. Hurt, he breathes, and it covers most of the hall.',
     lore: 'The Broken Seal was whole for nine hundred years. The words on it say who is under it and ask, politely, that nobody dig. Nobody did. He came up from the other side.',
   },
+  ...GRAND_MONSTERS,
 ];
 
 /** Core slots make up a set; shield and book are extras worn alongside any set. */

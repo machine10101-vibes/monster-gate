@@ -29,6 +29,8 @@ const sets = [
   ['riddletomb', 'greatsphinx', 5, 'CNWHR', 'A winged sun over a lapis headcloth', ['Dune Lion', 'Falcon Eye', 'Unasked Question', 'Tomb Guardian', 'Scarab']],
   ['dawnthrone', 'holyjuggernaut', 3, 'WNCHR', 'A white great helm crossed with blue light, a gold sun standing behind it', ['Dawn Oath', 'Rose Window', 'Lantern Hour', 'White Bastion', 'Quiet Blessing']],
   ['hellthrone', 'shadowking', 4, 'HWNRW', 'A faceless helm of black iron, violet eyes in it, a crown of nine spikes above', ['Black Regent', 'Umbral Reach', 'Lightless Star', 'Broken Vow', 'Shadow Step']],
+  ['hollowmere', 'sunlessduke', 5, 'WRNCH', 'A crowned helm of black iron before a black sun', ['Long Night', 'Batwing', 'Last Hour', 'Sunset', 'Bloodless']],
+  ['loomdeep', 'ysmera', 5, 'HCWNR', 'A pale mask of many eyes with eight silver-ringed legs behind it', ['Eightfold', 'Silkstride', 'First Knot', 'Loomward', 'Spindle']],
 ];
 
 function attributes(cls, t) {

@@ -140,12 +140,15 @@ export const SETTLEMENT_FOLK = {
     ]],
     ['faelar', 'Faelar Swiftbow', 'Warden', -10, 5, ELF(2, 0x2e6a3a, { bracer: true }), [
       'Cyclopes camp on the ice to the north. They throw boulders the size of your house. Keep your distance.',
+      'The wolves run west from Hollowmere at dusk. A wolf does not run for exercise.',
     ]],
     ['ilyra', 'Ilyra Silverleaf', 'Weaver', 9, 4, ELF(3, 0x6a3a8a), [
       'This cloth is spun from moon-moth silk. It keeps the rain off and the sorrow out.',
+      'Every weaver starts with the same knot. Ask one of them who taught it to us, and watch them change the subject.',
     ]],
     ['thaon', 'Thaon Starglass', 'Scholar', 7, -5, ELF(4, 0x2a3a6a, { hat: 'hood', hatColor: 0x2a3a6a }), [
       'The dwarves dig down for treasure. We look up for it. Both of us are usually disappointed.',
+      'There was a duchy where Hollowmere is. The road is still there. It goes in at the south shore and does not come out.',
     ]],
     ['naeris', 'Naeris Dawnpetal', 'Gardener', -6, -3, ELF(5, 0x4a7a3a, { apron: 0x7a9a5a }), [
       'Every flower in Sylvaranth was planted by hand. Some of them by my hand, three hundred years ago.',
@@ -154,6 +157,7 @@ export const SETTLEMENT_FOLK = {
   elandor: [
     ['caelith', 'Caelith Fernsong', 'Elder of Elandor', 0, 3, ELF(6, 0x2e6a3a, { hat: 'hood', hatColor: 0x2e6a3a }), [
       'Elandor watches the western forest for the city. Nothing walks the Greenway that we do not see.',
+      'There is a well by the Temple of the Vine. It has a lid on it. Leave the lid where it is.',
     ]],
     ['miravel', 'Miravel Thornbriar', 'Herbalist', -5, -2, ELF(7, 0x6a8a3a), [
       'The Temple of the Vine lies west of here, deep in the jungle. The vines there are older than the temple.',

@@ -28,6 +28,8 @@ const colors = {
   riddletomb: [0xe2ab36, 0x2d5cc8, 0x5cf0dc, 0xffe9a6],
   dawnthrone: [0xc4cad6, 0xf4f6fb, 0x5ab4ff, 0xe3b23b],
   hellthrone: [0x2a2436, 0x5a4c78, 0xb060ff, 0x8a80a4],
+  hollowmere: [0x2c2238, 0x9c2438, 0xff6a30, 0xe4b860],
+  loomdeep: [0x261c38, 0x6e5c9c, 0xb8a8ff, 0xd4dcf4],
 };
 const metals = { warrior: 0xd99148, ranger: 0xb9c38f, mage: 0xbfc9fe, paladin: 0xffcb63, rogue: 0x9691a2 };
 const dark = 0x171327, bone = 0xffebbe, gold = 0xf1af48;
@@ -92,7 +94,7 @@ export function buildRelicModel(id, worn = false) {
     const skull=is('morrow','piratecove');
     const long=is('darksycle','budge','volcano','tide','sobekar','quagmaw','morrow','skyrend');
     const shell=is('mine','deeps','varkarn');
-    const mask=is('bellwarden','sewers','dawnthrone','hellthrone');
+    const mask=is('bellwarden','sewers','dawnthrone','hellthrone','hollowmere','loomdeep');
     oval(0,0,0,14,14,6,dark);
     oval(0,1,2,13,13,6,body);
     for(const h of sides) {
@@ -183,6 +185,26 @@ export function buildRelicModel(id, worn = false) {
         L(horn,[0,11,8,1.4],[13,8,5,1.4]);
         L(body,[12,2,5,3],[11,-10,6,2.6],[3,-20,8,.6]);
       }
+      // The Duke's crowned helm before a black sun: rays round the rim of it, bat's wings at the jaw.
+      if(is('hollowmere')) {
+        for(let i=0;i<6;i++) {
+          const a=.26+i*.5, r=i%2?21:27;
+          L(i%2?eye:horn,[17*Math.sin(a),3+17*Math.cos(a),-3,2.2],[r*Math.sin(a),3+r*Math.cos(a),-3,.5]);
+        }
+        for(let i=1;i<4;i++) L(horn,[i*3.6,10,5,1.8],[i*4.4,19-i*1.4,4,.5]);
+        L(horn,[0,9.4,9,1.6],[12,7,6,1.6]);
+        L(ridge,[11,3,5,2.6],[10,-9,7,2.4],[3,-18,8,.8]);
+      }
+      // The Loom-Mother: a pale mask, eight silver-ringed legs arched behind it.
+      if(is('loomdeep')) {
+        for(let i=0;i<4;i++) {
+          const y=9-i*6, up=16-i*8;
+          L(i%2?ridge:body,[8,y,-1,2.6],[19,up+4,-2,2.2],[25-i,up-9,0,.6]);
+          O(19,up+4,-2,2.8,1.4,2.8,horn);
+        }
+        L(horn,[2,-13,8,2],[5,-18,10,1.6],[2.4,-22,11,.5]);
+        L(horn,[0,13,6,1.6],[9,17,3,1.4],[13,24,2,.5]);
+      }
       if(is('sewers')) L(ridge,[0,14,5,2],[11,6,6,2],[17,-15,5,.5]);
       if(!mask && !is('titanfold')) {
         O(5,0,8,4,3,2,dark);
@@ -227,6 +249,23 @@ export function buildRelicModel(id, worn = false) {
       for(const h of sides) {oval(4.5*h,1,11,2.6,1,1,eye,true);oval(3.4*h,.6,12,.8,.8,.8,0xf4e4ff,true);}
       for(let i=0;i<4;i++) line(eye,[0,-6-i*2.6,10,.8],[(i%2?2:-2),-8-i*2.6,10,.6]);
       jewel(0,12,9,2.6,4);
+    } else if(is('hollowmere')) {
+      hoop(0,3,-3,17,17,1.6,eye);
+      oval(0,3,-4,17,17,1.5,0x09070d);
+      line(horn,[0,10,6,2],[0,24,5,.5]);
+      oval(0,-3,7,9.4,11,3,0x120c18);
+      for(let i=-2;i<=2;i++) line(i%2?horn:ridge,[i*3.2,3,10,1],[i*2.8,-13+Math.abs(i),11,.9]);
+      for(const h of sides) oval(4.4*h,1.4,10.6,3,1.1,1,eye,true);
+      jewel(0,11,9,2.6,4);
+    } else if(is('loomdeep')) {
+      oval(0,-1,7,9,12,3.4,horn);
+      for(const h of sides) {
+        oval(4*h,1.6,10,2.8,1.5,1,dark);oval(4*h,1.6,11,1.5,.9,1,eye,true);
+        oval(5.4*h,6,9.4,1.3,1.1,1,eye,true);oval(2.2*h,7.4,10,1.1,1,1,eye,true);oval(7.2*h,-2,8.6,1,1,1,eye,true);
+        line(ridge,[1.5*h,-5,10.4,.7],[3.6*h,-10,9.6,.7]);
+      }
+      line(dark,[0,-1,11,.8],[0,-4.6,11,.8]);line(dark,[-2.6,-8,10.4,.8],[2.6,-8,10.4,.8]);
+      jewel(0,13,8,2.4,4);
     } else if(is('sewers')) {
       oval(0,0,7,10,12,3,0x100b1c);
       for(const h of sides) oval(4*h,1,10,2,1,1,eye,true);

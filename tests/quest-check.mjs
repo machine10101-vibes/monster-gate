@@ -25,6 +25,8 @@ export const MONSTER_MIN_LEVEL = {
   keepwarden: 12, snowyeti: 12, holythroneguard: 34, holylightbearer: 34, dawnmarshal: 38, holyjuggernaut: 38, demonthroneguard: 40, demonhellcaster: 40, hellmarshal: 44, shadowking: 44, giantbudgedragon: 15, sickleraptor: 22, oasiscroc: 30, lavabudgedragon: 45, giantsnowwolf: 45,
   tuskbeetle: 48, greaterdemon: 48, sandworm: 50, sobekar: 50, corsair: 50, gunner: 50, drownedpirate: 55, firstmate: 60, pirateking: 60, darkelfblade: 60, darkelfhexer: 60, shadowguard: 65, darkprince: 65, darkdwarfaxe: 65, darkdwarfbolt: 65, slagmaster: 70, blackrockking: 70,
   cyclopsbrute: 75, cyclopshurler: 75, herdmaster: 80, stoneseer: 80, cyclopsking: 80, cinderthrall: 85, embercaster: 85, furnacewarden: 90, flamecaller: 90, magmalord: 90, trex: 60, varkarn: 70, volcanum: 75, yetiking: 75, grandiose: 85,
+  courtthrall: 90, bloodacolyte: 90, gravehusk: 90, gravewright: 95, grimmaul: 95, headsman: 95, sercorvin: 95, countess: 95, vorgrath: 95, doctorthorne: 95, patchwork: 95, evaine: 97, sunlessduke: 99,
+  silkling: 92, hiveguard: 92, mothcaller: 92, khezzik: 95, siccara: 95, brannoch: 95, quillmarrow: 95, vesskir: 95, lumivane: 95, omm: 95, skolath: 97, oletha: 97, ysmera: 99,
 };
 
 /** Every id a person in the world answers to, named the way each builder names its people. */
