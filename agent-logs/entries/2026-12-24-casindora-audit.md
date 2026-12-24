@@ -94,8 +94,17 @@ Before and after sheets: `agent-logs/casindora-audit/ba-top-1.jpg`, `ba-top-2.jp
 
 ## Release status
 
-Committed and pushed to `claude/nifty-mayer-e2xfgg`. Not merged, not published: waiting for the owner's word.
-A release needs the site, then a World 1 deploy (`server/roam-spots.js` and the shared `src/data` changed).
+Released 2026-12-24 on the owner's word ("Merge publish and deploy").
+
+- PR #899 squash-merged as `b7e09173`. `test-and-build` and `verify` passed; no review comments.
+- Site: "Build and publish GitHub Pages" run 51611133844 passed; `version.json` served `b7e0917`.
+- World 1: Render deploy `dep-dcmjdurrjlhs73c3k9k0`; `/healthz` reports build `690b2794f56a`, 0 players at the
+  time. Main had moved by then to `690b2794` (#900, another session's release note), which contains this change.
+- "World 1 production verification" run 51611133921 (`b7e09173`) passed; the runs for `690b2794` passed too.
+- Live files checked: the tarn stream (`from: skymere`), the fishing spot's new height and the new cactus colour
+  are in the published bundle (by then build `690b279`).
+- No Supabase change.
+- Not run: a manual play-through on the live game.
 
 ## Monster roam spots
 
