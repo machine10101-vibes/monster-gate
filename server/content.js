@@ -277,6 +277,19 @@ export function rosterAppearance(roster, name) {
   return { look, armor, held };
 }
 
+/**
+ * Where a hunter goes whose saved place is in an instance but on no instance's map, or null when it is on one. Until
+ * the saved range reached them, a place inside a Casindora instance was cut off at z 900: the instance in line with it
+ * is the one they were in, and they come back at its entrance. Any other comes back in Oakhollow.
+ */
+function lostInstance(x, z) {
+  if (zoneAt(x, z) === 'cave') return null;
+  const den = Object.values(CAS_DENS).find((d) => x >= d.ox && x < d.ox + d.w);
+  if (!den) return { x: 72, y: 3.2, z: 72.5 };
+  const at = { x: den.ox + den.spawn.x, z: den.oz + den.spawn.z };
+  return { ...at, y: casDenFloor(den, at.x, at.z) };
+}
+
 export function spawnPoseFromRow(row, hello = {}) {
   const state = row?.state && typeof row.state === 'object' ? row.state : {};
   const hunter = state.hunter && typeof state.hunter === 'object' ? state.hunter : {};
@@ -288,11 +301,11 @@ export function spawnPoseFromRow(row, hello = {}) {
   const realm = hunter.realm === 'cave' ? 'cave' : 'over';
   // A hunter saved where the Darksycle Den's rock now stands (its cave was dug anew) comes back at its gate.
   const walled = inDarksycleDen(x, z) && darksycleFloorAt(x, z) === null;
+  const back = realm === 'cave' ? lostInstance(x, z) : null;
+  const at = walled ? { x: DARKSYCLE_SPAWN.x, y: DARKSYCLE_DEN.floor, z: DARKSYCLE_SPAWN.z } : back || { x, y, z };
   return {
     name: row?.name || state.name || hello.name || 'Hunter',
-    x: walled ? DARKSYCLE_SPAWN.x : x,
-    y: walled ? DARKSYCLE_DEN.floor : y,
-    z: walled ? DARKSYCLE_SPAWN.z : z,
+    ...at,
     yaw,
     move: 0,
     anim: 0,
@@ -301,7 +314,7 @@ export function spawnPoseFromRow(row, hello = {}) {
     sheath: null,
     look: appear.look,
     armor: appear.armor,
-    zone: hello.zone && hello.zone !== 'Oakhollow' ? cleanZone(hello.zone) : zoneAt(x, z, realm),
+    zone: back ? zoneAt(at.x, at.z) : hello.zone && hello.zone !== 'Oakhollow' ? cleanZone(hello.zone) : zoneAt(x, z, realm),
     hp: Number.isFinite(hunter.hp) ? hunter.hp : 20,
     movedAt: 0,
   };

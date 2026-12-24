@@ -40,8 +40,9 @@ export const MAX_HP = 5000;
 export const MAX_MANA = 400;
 export const MAX_STAMINA = 400;
 export const DEFAULT_POS = { zone: 'over', x: 72, y: 3, z: 72.5, yaw: 0 };
-// maxX reaches Casindora (Falenstine stands near x 2300).
-export const WORLD_BOUNDS = { minX: -800, maxX: 4200, minY: -40, maxY: 120, minZ: -800, maxZ: 900 };
+// As far as World 1 lets a hunter walk (WORLD_MAX_X and WORLD_MAX in server/protocol.js): Casindora's instances lie
+// south of z 1200 and run east to the Loomdeep. Anything short of that puts a hunter who leaves inside one off the map.
+export const WORLD_BOUNDS = { minX: -800, maxX: 5000, minY: -40, maxY: 120, minZ: -800, maxZ: 1700 };
 export const ZONES = new Set(['over', 'cave']);
 export const POTION_IDS = new Set(['potion', 'manapotion']);
 export const LOOK_LIMITS = { skin: 5, hair: 7, style: 4, tunic: 7 };
