@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ARENA_CENTRE } from '../src/data/arenas.js';
 import { recordPvpBattle } from '../src/data/pvpLog.js';
-import { hunterMenuItems } from '../src/social/ui.js';
+import { hunterMenuItems, worldId } from '../src/social/ui.js';
 import { Coliseum, EVADE_GAP_MS } from '../src/systems/coliseum.js';
 import { readPvpPrefs, writePvpPref } from '../src/systems/pvpPrefs.js';
 import { againState } from '../src/ui/coliseum.js';
-import { edgePoint } from '../src/ui/coliseumBattle.js';
+import { edgePoint, spread } from '../src/ui/coliseumBattle.js';
 import { callLine } from '../src/ui/coliseumNotices.js';
 import { ago, battlesHtml, standingsHtml } from '../src/ui/coliseumRecord.js';
 
@@ -28,7 +28,11 @@ function hall(fighters = TEAMS, more = {}) {
 }
 
 test('a call to arms is shown to a hunter who is free, and to nobody else', () => {
-  const { c } = hall();
+  const { c, game } = hall();
+  game.firstRun = { active: true };
+  c.onCall({ mode: '2v2', waiting: 2, needed: 2 });
+  assert.equal(c.call, null, 'not to one who is still learning to walk');
+  game.firstRun.active = false;
   c.onCall({ mode: '2v2', waiting: 2, needed: 2 });
   assert.deepEqual([c.call.mode, c.call.needed], ['2v2', 2]);
   c.dropCall();
@@ -80,6 +84,16 @@ test('a duel is offered in the player menu only where World 1 holds them, and ne
   const acts = (caps, about) => hunterMenuItems(caps, about).map((i) => i.act);
   assert.deepEqual(acts({}, { canDuel: true }), ['trade', 'inspect', 'follow', 'duel', 'friend', 'party', 'mute']);
   for (const about of [{}, { canDuel: true, isGuest: true }, { canDuel: true, isSelf: true }, { canDuel: true, offline: true }]) assert.ok(!acts({}, about).includes('duel'));
+});
+
+test('the player menu names a hunter the way World 1 does, from a plate, a click on them or the chat', () => {
+  assert.equal(worldId('wv:u_2222'), 'u_2222');
+  assert.equal(worldId('u_2222'), 'u_2222');
+  assert.equal(worldId('wv:g_1').startsWith('g_'), true, 'a guest is still known for one');
+  assert.equal(worldId(undefined), '');
+  const ui = src('social/ui.js');
+  assert.match(ui, /const player = \{ \.\.\.who, id: worldId\(who\.id\) \};/);
+  assert.match(ui, /follow\(`wv:\$\{player\.id\}`\)/, 'following goes by the figure');
 });
 
 test('going again: the list for a match with points, the same opponent for a duel', () => {
@@ -166,6 +180,14 @@ test('arrows point the way to whoever is out of view', () => {
     near(e.y, y);
   }
   near(edgePoint(3, 0, 0, -1).turn, Math.PI / 2);
+  // Three the same way ahead stand side by side round where they are; two at the side, one above the other.
+  const pins = [{ x: 0, y: -90, half: 20 }, { x: 4, y: -90, half: 30 }, { x: -3, y: -90, half: 20 }, { x: 200, y: 5, half: 20 }, { x: 200, y: -5, half: 20 }];
+  spread(pins, 200);
+  const row = pins.slice(0, 3).sort((a, b) => a.x - b.x);
+  for (let i = 1; i < 3; i++) assert.ok(row[i].x - row[i - 1].x >= row[i].half + row[i - 1].half + 8 - 1e-6);
+  assert.ok(Math.abs(row[1].x) < 40);
+  assert.ok(pins[3].y - pins[4].y >= 58 - 1e-6);
+  assert.equal(pins[3].x, 200);
 });
 
 test('the standings and the last battles read as they should, with names made safe', () => {
@@ -191,4 +213,15 @@ test('the board opens anywhere, and only the one at the sign closes when the hun
   assert.match(src('main.js'), /pvpPanelOpen && !this\.mmo\.pvpPanelAway && !this\.mmo\.pvpProposalId\) this\.mmo\.hidePvpPanel\(\)/);
   assert.match(src('ui/pvp.js'), /showPvpPanel\(\{ away: true \}\)/);
   assert.match(readFileSync(new URL('../server/world.js', import.meta.url), 'utf8'), /pvp_duels: true/);
+});
+
+test('a thumb on the Colosseum\'s panels neither walks the hunter nor clicks the world behind them', () => {
+  const ui = src('engine/input.js').match(/t\.closest\('(\.tbtn[^']+)'\)\) return;/)[1].split(', ');
+  for (const part of ['#coliseum-ui', '#first-run', '#loot-window', 'button']) assert.ok(ui.includes(part), part);
+});
+
+test('a call to arms waits for the window to be closed; a challenge does not', () => {
+  const notices = src('ui/coliseumNotices.js');
+  assert.match(notices, /const calling = [^;]*!coliseum\.game\?\.hud\?\.panelOpen;/);
+  assert.equal(notices.match(/panelOpen/g).length, 1);
 });

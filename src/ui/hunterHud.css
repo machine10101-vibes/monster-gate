@@ -120,6 +120,8 @@ body.mmo-view #hud #top-left {
 }
 #minimap-wrap #minimap { width: 100%; height: auto; aspect-ratio: 1; }
 #minimap-wrap #area-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+/* A phone's map is small: the name fills its width and, when it is long, runs out to the left. */
+body.touch #minimap-wrap #area-label { left: auto; right: 0; min-width: 100%; max-width: 150px; padding-inline: 6px; text-align: center; transform: none; }
 #center-bottom #cast-buttons {
   position: absolute;
   left: calc(100% + 12px);

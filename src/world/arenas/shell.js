@@ -165,6 +165,9 @@ export const jointAt = (k, out = 0) => {
   return { a, x: ARENA_CENTRE.x + Math.sin(a) * r, z: ARENA_CENTRE.z + Math.cos(a) * r };
 };
 
+/** The darkest a cut face is drawn (linear, brightest channel). */
+const SECTION_LEAST = 0.05;
+
 /**
  * What closes the stands where they are cut down for the camera (src/world/cutaway.js): a slab over every bay, tier by
  * tier, with the gates, the boxes and the posts, each as high as it stands.
@@ -204,10 +207,14 @@ function sections(T, group, cut) {
   const mesh = cut.section(cells, (x, z) => {
     const d = tops.get(`${x}|${z}`);
     color.setHex(shade(T.wall(Math.round(x * 4), 3, Math.round(z * 4)), 0.4 - Math.max(0, d) * 0.018 + hash2(Math.round(x * 9), Math.round(z * 9), 3) * 0.05));
+    // Dark stone still reads as stone where it is cut, not as a hole in the stands.
+    const bright = Math.max(color.r, color.g, color.b, 1e-4);
+    if (bright < SECTION_LEAST) color.multiplyScalar((SECTION_LEAST * (0.86 + 0.14 * (bright / SECTION_LEAST))) / bright);
     return [color.r, color.g, color.b];
   });
   mesh.name = 'coliseum-section';
-  mesh.receiveShadow = true;
+  // What would shade it is the stone that has been cut away.
+  mesh.receiveShadow = false;
   group.add(mesh);
 }
 

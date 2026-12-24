@@ -139,7 +139,7 @@ export function mountPvp(body, game) {
       game.hud.openPanel('friends', game);
     };
     const note = document.createElement('small');
-    note.textContent = 'You can also sign up at the board in Gilantre. Wins earn the Combat Points your rank is read from. Weeks reset Monday 00:00 UTC.';
+    note.textContent = 'Wins earn the Combat Points that set your rank. Weeks reset Monday 00:00 UTC.';
     foot.append(manage, note);
     root.appendChild(foot);
 

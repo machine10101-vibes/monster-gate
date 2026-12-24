@@ -49,6 +49,7 @@
 
 /* ---------- buttons ---------- */
 .col-btn {
+  white-space: nowrap;
   padding: 10px 16px;
   min-height: 40px;
   font-size: 14px;
@@ -302,6 +303,7 @@
 .col-life s { display: block; height: 4px; margin-top: 3px; overflow: hidden; background: rgba(0, 0, 0, 0.6); border-radius: 2px; }
 .col-life s em { position: static; display: block; height: 100%; background: #8a7340; transition: none; }
 .col-life s.full em { background: #ffe08a; box-shadow: 0 0 6px #ffe08a; }
+.col-bar-row.out s { display: none; }
 .col-bar-row.out { opacity: 0.62; filter: grayscale(0.85); }
 .col-bar-row.out b { text-decoration: line-through; }
 .col-clock { min-width: 128px; padding: 7px 12px 8px; text-align: center; background: linear-gradient(180deg, rgba(38, 31, 50, 0.94), rgba(12, 9, 18, 0.94)); border: 1px solid rgba(237, 200, 116, 0.6); border-radius: 9px; }
@@ -327,7 +329,8 @@
 .col-foot [hidden] { display: none; }
 
 /* Where the opponents are who are not in view. */
-.col-arrows { position: absolute; inset: 0; overflow: hidden; }
+.col-arrows { position: absolute; inset: 0; overflow: hidden; transition: opacity 0.2s; }
+.col-arrows.quiet { opacity: 0; }
 .col-arrow { position: absolute; left: 0; top: 0; display: none; place-items: center; will-change: transform; }
 .col-arrow.on { display: grid; }
 .col-arrow > * { grid-area: 1 / 1; }
@@ -395,6 +398,9 @@
 .col-results footer { flex-wrap: wrap; margin-top: 14px; padding: 0 16px; }
 
 /* ---------- the rest of the screen while a match is on ---------- */
+/* Nothing to fight with once down: only the view, and whom to watch. */
+body.col-fallen :is(#stick, #touch-btns, #hotbar, #stamina) { visibility: hidden; }
+body.col-fallen .col-foot { bottom: calc(26px + var(--safe-b)); }
 body.in-coliseum .slot.no-arena { opacity: 0.32; filter: grayscale(1); }
 body.in-coliseum #tb-evade { --turn: var(--wait, 0deg); }
 body.in-coliseum #tb-evade::after { content: ''; position: absolute; inset: -3px; border-radius: 50%; background: conic-gradient(rgba(6, 5, 10, 0.72) var(--turn), transparent 0); pointer-events: none; }
@@ -466,9 +472,17 @@ body.in-coliseum :is(#quest, #party-dock, #minimap-wrap, #target-frame, #cast-bu
   .col-tabs button { padding: 5px 13px 7px; font-size: 13.5px; }
   .col-empty { min-height: 130px; }
   .col-chips { margin-bottom: 7px; }
-  .col-notice { padding: 9px 13px 8px; }
-  .col-notice .col-row { margin: 7px 0 5px; }
-  .col-notice .who { margin: 4px 0; }
+  /* A slim strip along the top, so the hunter and the fight buttons stay clear of it. */
+  .col-notice { width: clamp(370px, calc(100vw - 440px), 500px); padding: 7px 10px 7px 14px; }
+  .col-notice.on { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: center; text-align: left; }
+  .col-notice > div:first-child b, .col-notice .who b { font-size: 14.5px; }
+  .col-notice > div:first-child span, .col-notice .who div span { font-size: 12.5px; }
+  .col-notice .col-row { grid-column: 2; grid-row: 1 / span 3; gap: 7px; margin: 0; }
+  .col-notice .col-btn { min-width: 0; padding: 7px 13px; font-size: 13.5px; }
+  .col-notice .col-link { justify-self: start; }
+  .col-notice .who { justify-content: flex-start; margin: 1px 0; }
+  .col-notice p, .col-notice small { font-size: 12px; }
+  .col-notice .col-fuse { grid-column: 1 / -1; margin-top: 5px; }
   .col-shout { top: 25%; }
   .col-fun { padding: 0 14px; align-self: center; }
   .col-head h2 { margin-top: 3px !important; font-size: 13px; }

@@ -105,7 +105,8 @@ export class Coliseum {
   /* ------------------------------------------------ calls and challenges ------------------------------------------------ */
 
   onCall(msg) {
-    if (this.match || this.queue || this.offer || this.challenged) return;
+    // Nor to a hunter still being shown how to walk.
+    if (this.match || this.queue || this.offer || this.challenged || this.game?.firstRun?.active) return;
     this.call = { mode: msg.mode, waiting: msg.waiting | 0, needed: Math.max(1, msg.needed | 0), until: clock() + CALL_SHOWN_MS };
     this.game?.audio?.drum?.(2);
     this.changed();

@@ -7457,6 +7457,7 @@ body.voyaging #world-chat { display: none !important; }
 .ins-pvp > div { flex: 1; min-width: 0; }
 .ins-pvp b { display: block; font-size: 13.5px; color: #fff; }
 .ins-pvp small { font-size: 12px; color: #aeb6c8; }
+.ins-pvp .pvp-link { padding: 9px 0 9px 12px; }
 .ins-pvp .pvp-letter { min-width: 24px; padding: 4px 6px; font-size: 13px; }
 .petp-main { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 14px; padding: 10px 12px; background: linear-gradient(#23272e, #15181c); border: 2px solid #3a3f4a; border-radius: 6px; }
 .petp-img { width: 100%; aspect-ratio: 1; object-fit: contain; background: radial-gradient(#2a2f37, #0f1115 70%); border: 2px solid #8a7340; border-radius: 6px; }
@@ -7550,6 +7551,16 @@ body:not(.hunting) #first-run { display: none; }
    bottom) it sits under the banner instead. */
 body:not(.touch) #first-run { top: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 112px); }
 body.touch #first-run { top: calc(env(safe-area-inset-top, 0px) + 18% + 64px); }
+/* A phone on its side: one slim strip above the hunter, clear of the stick and the fight buttons. */
+@media (max-height: 560px) {
+  body.touch #first-run { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 14px; align-items: center; top: calc(env(safe-area-inset-top, 0px) + 72px); width: min(440px, calc(100vw - 372px)); padding: 7px 12px; }
+  body.touch #first-run .fr-text { grid-column: 1; margin: 0; font-size: 13px; line-height: 1.3; }
+  body.touch #first-run .fr-head { justify-content: flex-start; }
+  body.touch #first-run .fr-foot { display: contents; }
+  body.touch #first-run .fr-dots { display: none; }
+  body.touch #first-run .fr-skip { grid-column: 2; grid-row: 1 / span 2; }
+  body.touch:not(.hunting) #first-run { display: none; }
+}
 
 /* Inventory on a phone: a short header, one row of small tabs with the sort beside them, and packed slots. */
 @media (max-height: 520px) {

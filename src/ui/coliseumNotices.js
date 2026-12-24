@@ -21,7 +21,7 @@ export function mountNotices(root, coliseum, press, boardOpen) {
   const call = el('col-notice', `<div><b data-title></b><span data-line></span></div>
     <div class="col-row"><button type="button" class="col-btn" data-join>Sign up</button><button type="button" class="col-btn quiet" data-no>Not now</button></div>
     <button type="button" class="col-link" data-mute>Stop telling me</button>`);
-  const duel = el('col-notice duel', `<small>You are challenged</small><div class="who" data-who></div><p>A friendly duel. No points are won or lost.</p>
+  const duel = el('col-notice duel', `<small>You are challenged</small><div class="who" data-who></div><p>A friendly duel. No points at stake.</p>
     <div class="col-row"><button type="button" class="col-btn" data-yes>Fight</button><button type="button" class="col-btn quiet" data-no>Not now</button></div><i class="col-fuse"><em></em></i>`);
   duel.setAttribute('role', 'alertdialog');
   call.setAttribute('role', 'status');
@@ -55,7 +55,8 @@ export function mountNotices(root, coliseum, press, boardOpen) {
       asked.classList.toggle('on', !!a && !quiet);
       if (a) text(asked.querySelector('[data-text]'), `Waiting for ${a.name} to answer · ${mmss(a.until - t)}`);
       if (c && t > c.until) coliseum.call = null;
-      const calling = !!coliseum.call && !quiet && !queue && !d && !boardOpen();
+      // Never over a window the hunter has open.
+      const calling = !!coliseum.call && !quiet && !queue && !d && !boardOpen() && !coliseum.game?.hud?.panelOpen;
       call.classList.toggle('on', calling);
       if (calling) {
         const say = callLine(c);

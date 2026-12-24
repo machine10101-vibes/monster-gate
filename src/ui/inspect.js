@@ -184,7 +184,7 @@ export function mountInspect(body, game, data) {
     if (!g) {
       const p = document.createElement('p');
       p.className = 'ins-hint';
-      p.textContent = picked ? `${slotLabel(picked)} is empty.` : 'Hover or click a piece of equipment to read its stats.';
+      p.textContent = picked ? `${slotLabel(picked)} is empty.` : `${document.body.classList.contains('touch') ? 'Tap' : 'Hover or click'} a piece of equipment to read its stats.`;
       info.appendChild(p);
       return;
     }

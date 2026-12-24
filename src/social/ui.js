@@ -5,6 +5,9 @@ import { PRESENCE, errorMessage, cleanHunterName, socialOfflinePrompt } from './
 
 const CORNERS = ['nw', 'ne', 'sw', 'se'];
 
+/** The id World 1 knows a hunter by. The figure drawn for them, and the plate over it, carry it behind `wv:`. */
+export const worldId = (id) => String(id || '').replace(/^wv:/, '');
+
 function el(tag, className, html) {
   const n = document.createElement(tag);
   if (className) n.className = className;
@@ -446,8 +449,9 @@ export function mountSocialHud(game) {
   const off = social?.subscribe?.(onSnap);
   onSnap(social?.snapshot?.());
 
-  const openMenu = (player, ev) => {
-    if (!player?.name) return;
+  const openMenu = (who, ev) => {
+    if (!who?.name) return;
+    const player = { ...who, id: worldId(who.id) };
     const snap = social?.snapshot?.() || {};
     const offline = !social || snap.mode === 'offline';
     const caps = snap.caps || {};
@@ -491,7 +495,7 @@ export function mountSocialHud(game) {
     if (followBtn) {
       followBtn.onclick = () => {
         hideMenu();
-        game.targeting?.follow(player.id);
+        game.targeting?.follow(`wv:${player.id}`);
       };
     }
     menu.querySelector('[data-act="friend"]').onclick = async () => {
