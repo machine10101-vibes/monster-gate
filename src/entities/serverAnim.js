@@ -1,3 +1,4 @@
+import { GRAND_MOBS } from '../data/grandMobs.js';
 import { THRONE_GUARDS } from '../data/throneLords.js';
 
 /**
@@ -98,6 +99,10 @@ export function serverAnimState(type, state) {
   if (type === 'chainwarden') return s === 'windup' ? 'windO' : s === 'attack' ? 'strikeO' : s;
   if (type === 'pittyrant') return s === 'windup' ? 'hellcleavewind' : s === 'attack' ? 'hellcleave' : s;
   if (type === 'greatsphinx') return s === 'windup' ? 'pawfallwind' : s === 'attack' ? 'pawfall' : s;
+  // Castle Hollowmere and the Loomdeep: those who strike hew across, those who cast throw down a marked line, and a
+  // Silkling keeps the server's names. The twenty bosses' own states come from the server.
+  if (GRAND_MOBS[type]?.kind === 'melee') return s === 'windup' ? 'windS' : s === 'attack' ? 'strikeS' : s;
+  if (GRAND_MOBS[type]?.kind === 'caster') return s === 'windup' ? 'windP' : s === 'attack' ? 'strikeP' : s;
   // The Drowned Grotto: Grandiose rears and bites from the water.
   if (type === 'grandiose') return s === 'windup' ? 'bitewind' : s === 'attack' ? 'bite' : s === 'chase' ? 'swim' : s;
   // The deep woods: the Grizzly Bear rears up on its hind legs and brings a paw down.

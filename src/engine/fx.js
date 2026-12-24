@@ -7,6 +7,8 @@ import { sparkDice } from './sparkDice.js';
 export { sparkDice };
 
 const MAX_P = 320;
+/** Ground marks alive at once: two great bosses' widest attacks (src/data/grandBosses.js) and a hall full of guards. */
+const MAX_TELE = 40;
 
 export class FX {
   constructor(scene, quality) {
@@ -86,7 +88,8 @@ export class FX {
     const geo = new THREE.PlaneGeometry(1, 1);
     geo.rotateX(-Math.PI / 2);
     this.tele = [];
-    for (let i = 0; i < 6; i++) {
+    // Six are always there; an attack that marks more ground at once (a rain, a cross) adds what it needs.
+    this.addTelegraph = () => {
       const mat = new THREE.ShaderMaterial({
         transparent: true,
         depthWrite: false,
@@ -129,7 +132,9 @@ export class FX {
       mesh.renderOrder = 5;
       this.scene.add(mesh);
       this.tele.push({ mesh, t: 0, dur: 1, active: false });
-    }
+      return this.tele[this.tele.length - 1];
+    };
+    for (let i = 0; i < 6; i++) this.addTelegraph();
   }
 
   /**
@@ -138,7 +143,7 @@ export class FX {
    */
   telegraph(x, y, z, yaw, shape, w, l, color, dur) {
     let slot = this.tele.find((s) => !s.active);
-    if (!slot) slot = this.tele[0];
+    if (!slot) slot = this.tele.length < MAX_TELE ? this.addTelegraph() : this.tele[0];
     const m = slot.mesh;
     slot.active = true;
     slot.t = 0;

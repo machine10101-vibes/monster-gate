@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { GRAND_BOSSES, GRAND_TYPES } from '../data/grandBosses.js';
+import { GRAND_MOBS } from '../data/grandMobs.js';
 import { THRONE_GUARDS, THRONE_LORDS } from '../data/throneLords.js';
 
 /**
@@ -203,7 +205,7 @@ export function cutLimb(group, y, stops, carry = []) {
 }
 
 /* ------------------------------- the rigs ------------------------------- */
-const PIRATE_RIG = ['pirate', 'cursedpirate', 'corsair', 'drownedpirate', 'gunner', 'firstmate', 'pirateking', 'darkelfblade', 'darkelfhexer', 'shadowguard', 'darkprince', 'darkdwarfaxe', 'darkdwarfbolt', 'slagmaster', 'blackrockking', 'cyclopsbrute', 'cyclopshurler', 'herdmaster', 'stoneseer', 'cyclopsking', 'cinderthrall', 'embercaster', 'furnacewarden', 'flamecaller', 'magmalord', 'hellbrute', 'hellcaller', 'chainwarden', 'pittyrant', 'tombjackal', 'embalmer', 'sunvizier'];
+const PIRATE_RIG = ['pirate', 'cursedpirate', 'corsair', 'drownedpirate', 'gunner', 'firstmate', 'pirateking', 'darkelfblade', 'darkelfhexer', 'shadowguard', 'darkprince', 'darkdwarfaxe', 'darkdwarfbolt', 'slagmaster', 'blackrockking', 'cyclopsbrute', 'cyclopshurler', 'herdmaster', 'stoneseer', 'cyclopsking', 'cinderthrall', 'embercaster', 'furnacewarden', 'flamecaller', 'magmalord', 'hellbrute', 'hellcaller', 'chainwarden', 'pittyrant', 'tombjackal', 'embalmer', 'sunvizier', ...GRAND_TYPES.filter((t) => GRAND_BOSSES[t].form === 'man'), ...Object.keys(GRAND_MOBS).filter((t) => GRAND_MOBS[t].kind !== 'crawler')];
 const ORC_RIG = ['orcscout', 'orcwarrior', 'orcwarlock', 'darkelfscout', 'darkelfmage', 'darkelfrogue', 'darkdwarfcannoneer', 'darkdwarfhunter', 'darkdwarfwarrior'];
 const KNIGHT_RIG = ['demonknight', 'holyknight', 'keepwarden', ...THRONE_GUARDS, ...THRONE_LORDS];
 /** Their left hands hold something aimed: the wrist stays firm. */

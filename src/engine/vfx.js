@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { sparkDice } from './sparkDice.js';
 import { seedHash } from '../world/ambientClock.js';
 import { Sigils } from './sigil.js';
+import { Risers } from './risers.js';
 
 const TAU = Math.PI * 2;
 // The dice of the effect being made: fixed by its spot (sparkDice) while one is made, so the same blow throws the same
@@ -470,6 +471,7 @@ export class VFX {
     this.initHotMesh();
     this.initRings();
     this.sigils = new Sigils(this.scene, () => this.game.world);
+    this.risers = new Risers(this.scene);
     this.puffs = [];
     this.chunks = [];
     this.initPuffMesh();
@@ -627,6 +629,11 @@ export class VFX {
     m.scale.setScalar(slot.r0 * 2);
     m.visible = o.delay ? false : true;
     return slot;
+  }
+
+  /** Something solid out of the floor, or flying (src/engine/risers.js): `make` carves one the first time. */
+  rise(name, make, x, y, z, o) {
+    this.risers.add(name, make, x, y, z, o);
   }
 
   /** A class's circle of power on the ground (src/engine/sigil.js): kind is the class id. */
@@ -1337,6 +1344,7 @@ export class VFX {
     }
 
     this.sigils.update(dt);
+    this.risers.update(dt);
 
     for (let i = this.actors.length - 1; i >= 0; i--) {
       const a = this.actors[i];
@@ -1599,6 +1607,7 @@ export class VFX {
     this.puffs.length = 0;
     this.chunks.length = 0;
     this.sigils.clear();
+    this.risers.clear();
     for (const r of this.rings) {
       r.active = false;
       r.mesh.visible = false;

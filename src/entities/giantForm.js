@@ -299,11 +299,10 @@ export const both = (make) => [make(-1), make(1)].flat();
  * `blend` is how softly the shapes run into each other, `shell` how far outside the skin the painter may build,
  * `K` the voxels carved per unit, `core` the colour inside, `pivot` the point the finished part hangs from.
  */
-export function carveForm({ K, box: [x0, x1, y0, y1, z0, z1], shapes, paint, blend = 1.2, shell = 0, core = 0x201814, pivot = [0, 0, 0] }) {
+export function carveForm({ K, box: [x0, x1, y0, y1, z0, z1], shapes, paint, blend = 1.2, shell = 0, core = 0x201814, pivot = [0, 0, 0], skin = 1.5 / K }) {
   const M = new VoxelModel(Math.ceil((x1 - x0) * K), Math.ceil((y1 - y0) * K), Math.ceil((z1 - z0) * K));
   const B = 3;
   const reach = ((B / K) * Math.sqrt(3)) / 2;
-  const skin = 1.5 / K;
   let near = shapes;
   const hit = { d: 0, shape: null, gap: 0 };
   /** The distance to the blended body, the shape nearest, and how much nearer it is than the next. */

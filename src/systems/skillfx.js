@@ -338,6 +338,8 @@ const STYLES = {
   // A Hellcaller's burning skull; the Embalmer's gold scarabs; the Sun-Vizier's spear of noon. Then the two that hunters
   // throw from what is forged of Malzagoth and Ankharet.
   skullbolt: { core: 0xffe4d4, c1: 0xff2a3c, size: 2.4, trail: [0xff2a3c, 0.5, 0.32], sparks: [0xffa08a, 0xff2a3c, 0x9a0a1c], rate: 58, smoke: true, smokeCol: 0x1a1014, light: 0xff2a3c, coreSize: 0.36, burns: true },
+  bloodbolt: { core: 0xffe8ea, c1: 0xd8142e, size: 2.3, trail: [0xb0101c, 0.52, 0.34], sparks: [0xff6a72, 0xd8142e, 0x6a0616], rate: 58, light: 0xff2a3c, coreSize: 0.34 },
+  mothbolt: { core: 0xffffff, c1: 0xb0d0ff, size: 2.4, trail: [0x9a8ae0, 0.5, 0.4], sparks: [0xf0f8ff, 0xb0d0ff, 0xa45aff], rate: 64, light: 0xb0d0ff, coreSize: 0.36 },
   scarabbolt: { core: 0xfff0b0, c1: 0xffc84a, size: 1.9, trail: [0xe2a630, 0.46, 0.3], sparks: [0xfff0b0, 0xffc84a, 0x2ec4b4], rate: 62, light: 0xffc84a, coreSize: 0.28 },
   noonlance: { core: 0xffffff, c1: 0xffe08a, size: 3.0, trail: [0xffc84a, 0.6, 0.36], sparks: [0xfffae0, 0xfff0b0, 0xffc84a], rate: 72, light: 0xffd87a, coreSize: 0.44 },
   pitbolt: { core: 0xffe4d4, c1: 0xff2a3c, size: 2.7, trail: [0xe01428, 0.6, 0.34], sparks: [0xffa08a, 0xff2a3c, 0x9a0a1c], rate: 68, smoke: true, smokeCol: 0x1a1014, light: 0xff3040, coreSize: 0.4, burns: true },
@@ -618,6 +620,15 @@ export function endProjectile(game, p, ground) {
       vfx.ring(x, y, z, { axis: 'cam', color: 0xff5a5a, r0: 0.1, r1: 1.1, life: 0.24, thick: 0.12 });
       if (ground) vfx.scorch(x, z, 0.8, 0x14060a, 0.4, 3);
       break;
+    case 'bloodbolt':
+    case 'mothbolt': {
+      const [hi, mid, low] = key === 'bloodbolt' ? [0xff6a72, 0xd8142e, 0x6a0616] : [0xf0f8ff, 0xb0d0ff, 0xa45aff];
+      vfx.glow(x, y, z, 0xffffff, 1.2, 0.14, { grow: 0.5 });
+      vfx.glow(x, y, z, mid, 2.2, 0.32, { grow: 0.45, gain: 0.65 });
+      vfx.sparks(x, y, z, [hi, mid, low], 15, 5, 0.09, 0.55, key === 'bloodbolt' ? 9 : 2);
+      vfx.ring(x, y, z, { axis: 'cam', color: hi, r0: 0.1, r1: 1.2, life: 0.26, thick: 0.12 });
+      break;
+    }
     case 'scarabbolt':
     case 'noonlance':
     case 'sunlance':

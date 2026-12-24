@@ -1,8 +1,8 @@
-import { buildPirateRig } from './pirates.js';
 import * as DEEP from './cinderModel.js';
 import * as FOLD from './cyclopsModel.js';
 import * as HELL from './hellModel.js';
 import * as TOMB from './tombModel.js';
+import { rigOf } from './giantRig.js';
 
 /**
  * The giants of the Titan's Fold, the cinderkin of the Emberdeep, the demons of Hellmaw and the dead guard of the Tomb
@@ -33,15 +33,6 @@ import * as TOMB from './tombModel.js';
  * The Embalmer            wound in his own bandages, a gold mask with a smile painted on it, a censer in his left hand.
  * Horemkhu, the Sun-Vizier  a falcon in white linen, gold wings folded down his back, the sun on his brow and in his hand.
  */
-const rigOf = (tag, extras) => () => {
-  const model = buildPirateRig(false, { tag: 'gx', extras: (parts, piece) => extras(parts, (key, make) => piece(`${tag}-${key}`, make)) });
-  // What burns on them (an eye, a seam of fire) is drawn in its own colour: the screen's tone curve would bleach it.
-  model.root.traverse((o) => {
-    if (o.isMesh && o.material?.isMeshBasicMaterial) o.material.toneMapped = false;
-  });
-  return model;
-};
-
 export const buildCyclopsBrute = rigOf('cb', FOLD.bruteExtras);
 export const buildCyclopsHurler = rigOf('ch', FOLD.hurlerExtras);
 export const buildHerdmaster = rigOf('hm', FOLD.herdmasterExtras);

@@ -4,7 +4,8 @@
  *   Castle Hollowmere   the court of Duke Valdric Corvane, who sold the morning
  *   The Loomdeep        the hive under the Temple of the Vine, and Ysmera who weaves it
  *
- * Their maps are in src/data/greatDens.js, and how each fights on its ground in src/data/greatKits.js. Shared by the client (models, windups, the solo brain) and the World 1 server, which runs them. An attack is one of
+ * Their maps are in src/data/greatDens.js, and how each fights on its ground in src/data/greatKits.js. Shared by the
+ * client (models, windups, the solo brain) and the World 1 server, which runs them. An attack is one of
  * the shapes of src/data/areaBoss.js and hits every hunter who stands in it. Beside the shape each names:
  *   part    the stroke the body makes (src/entities/areaBossAI.js, src/entities/crawlerAI.js)
  *   fx      what breaks out of the floor where it lands (src/entities/grandFx.js)
