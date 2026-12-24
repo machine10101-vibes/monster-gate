@@ -67,5 +67,8 @@ All on 2026-12-24 (UTC), times to the nearest few minutes. Times before 04:20 we
 
 ## Release
 
-- On branch `claude/nifty-mayer-e2xfgg`. Not merged: waiting for the owner's word.
-- Release needs World 1 restarted as well as the site: `server/world.js`, `server/protocol.js` and `src/data/bossSpecials.js` run there. Database and edge functions: not touched.
+- PR #889 squash-merged on 2026-12-24 as `7eae5059`, once `test-and-build` and `verify` passed. #888 (the cooking rotisserie) reached main in between; it shares no file with this. The two together were tested first: 3,102 passed, 0 failed, build and smoke passed.
+- Site: `Build and publish GitHub Pages` passed; `version.json` on monstergate.online reads `7eae505`, and the live `/play/` files hold the new boss attacks.
+- World 1: deployed after the site (Render `dep-dcmc6alckfvc73ekukag`), with nobody playing; `/healthz` reads build `7eae50590f2a`.
+- Database and edge functions: not touched.
+- Still not seen on the live World 1: a boss using its new attack in a real fight.
