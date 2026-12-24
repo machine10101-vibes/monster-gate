@@ -10,14 +10,19 @@ import { GRID } from './tiles.js';
  *
  * Each border gets a wandering edge of its own, a slow wave some sixteen steps to either side of the tile line with
  * a finer ripple on it. Ground between the tile line and that edge belongs, for its trees, to the land across the
- * line: trees standing there turn into the neighbour's kinds, and where the neighbour's wood is the thicker one,
- * its trees are planted out over the free ground. Everything is worked out from the place itself, so every hunter
- * sees the same wood.
+ * line: trees standing there turn into the neighbour's kinds, where the neighbour's wood is the thicker one its
+ * trees are planted out over the free ground, and where it is the thinner one trees make way. Where the two lands'
+ * ground differs, the ground is already drawn across the line in lobes, and the trees follow the ground instead.
+ * Everything is worked out from the place itself, so every hunter sees the same wood.
  */
 
 const REACH = 16; // how far the wandering edge strays from the tile line
 const RIPPLE = 5; // the finer ripple on it
 const BAND = REACH + RIPPLE + 1;
+/** How far inside a land its ground may be another country's: the plan's own rim, and the drawn border (landBlend.js). */
+const FAR = 64;
+/** How far a tree looks for the wood that belongs on the ground it stands on. */
+const KIN = 30;
 const CELL = 8;
 const LOOK = 20; // how far round a spot the neighbour's wood is sampled
 const STEP = 2.6; // the planting lattice
@@ -74,17 +79,32 @@ class Grid {
     if (!c) this.cells.set(k, (c = []));
     c.push(t);
   }
-  /** Trees of one land within r of a spot. */
+  /** Trees of one land (or of any, with no land given) within r of a spot. */
   near(x, z, r, land, out = []) {
     out.length = 0;
     for (let cz = Math.floor((z - r) / CELL); cz <= Math.floor((z + r) / CELL); cz++)
       for (let cx = Math.floor((x - r) / CELL); cx <= Math.floor((x + r) / CELL); cx++) {
         const c = this.cells.get(cx + ',' + cz);
         if (!c) continue;
-        for (const t of c) if (t.land === land && !t.gone && (t.x - x) ** 2 + (t.z - z) ** 2 <= r * r) out.push(t);
+        for (const t of c) if ((!land || t.land === land) && !t.gone && (t.x - x) ** 2 + (t.z - z) ** 2 <= r * r) out.push(t);
       }
     return out;
   }
+}
+
+/** The country a kind of ground belongs to: 1 green, 2 snow, 3 ash. Sand, rock and laid ground belong to none. */
+function climateOf(tile) {
+  if (tile === TILE.GRASS || tile === TILE.FLOWER_GRASS || tile === TILE.DIRT) return 1;
+  if (tile === TILE.SNOW || tile === TILE.FROST_GRASS || tile === TILE.ICE) return 2;
+  if (tile === TILE.ASH || tile === TILE.BASALT || tile === TILE.CINDER) return 3;
+  return 0;
+}
+
+/** The country of the ground at a spot: as it is drawn, or (with `plan`) as the land's own plan has it. */
+function climateAt(land, x, z, plan = false) {
+  const i = cellOf(land, x, z);
+  if (i < 0) return 0;
+  return climateOf((!plan && land.look?.top ? land.look.top : land.data.top)[i]);
 }
 
 function cellOf(land, x, z) {
@@ -144,7 +164,7 @@ function wild(world, land, x, z) {
  */
 export function blendWoodEdges(world) {
   const log = world.treeLog;
-  const done = { turned: 0, planted: 0, cleared: 0 };
+  const done = { turned: 0, planted: 0, cleared: 0, suited: 0 };
   if (!log?.length) return done;
   const landOf = new Map();
   // Noreldin's own grid: Oakhollow is its tile (4, 5).
@@ -155,6 +175,28 @@ export function blendWoodEdges(world) {
     t.land = world.landAt(t.x, t.z);
     if (t.land) grid.add(t);
   }
+  // What ground each kind of tree is at home on, read off where its trees stand across the continent.
+  const home = new Map();
+  for (const t of log) {
+    const c = t.land && !t.keep ? climateAt(t.land, t.x, t.z, true) : 0;
+    if (!c) continue;
+    let tally = home.get(t.parts);
+    if (!tally) home.set(t.parts, (tally = [0, 0, 0, 0]));
+    tally[c]++;
+    tally[0]++;
+  }
+  const homeOf = (parts) => {
+    const tally = home.get(parts);
+    if (!tally || tally[0] < 8) return 0;
+    for (let c = 1; c <= 3; c++) if (tally[c] >= tally[0] * 0.6) return c;
+    return 0;
+  };
+  /** A tree may be planted, or stand in for another, only on the kind of ground its own wood grows on. */
+  const suits = (tree, land, x, z) => {
+    const ground = climateAt(land, x, z);
+    const at = homeOf(tree.parts);
+    return !ground || !at || ground === at;
+  };
   const keepOff = [...(world.npcSpots || []), ...(world.monsterSpawns || []), ...(world.fishSpots || [])].filter((s) => Number.isFinite(s?.x) && Number.isFinite(s?.z));
   const donors = [];
   const own = [];
@@ -173,13 +215,14 @@ export function blendWoodEdges(world) {
   const border = (a, b, vertical) => {
     const line = vertical ? b.x0 : b.z0;
     const from = vertical ? a.z0 : a.x0;
+    /** Whose trees grow at a spot that lies in `here`: `here`'s own, or those of the land across the line. */
+    const ownerAt = (here, x, z) => ((vertical ? x : z) - line > woodEdgeOffset(line, vertical, x, z) ? b : a);
     // Trees standing on the far side of the wandering edge from their own land take the neighbour's kinds.
     for (const t of log) {
       if (t.gone || t.keep || t.turned || (t.land !== a && t.land !== b)) continue;
       const d = (vertical ? t.x : t.z) - line;
       if (Math.abs(d) > BAND) continue;
-      const off = woodEdgeOffset(line, vertical, t.x, t.z);
-      const owner = d > off ? b : a;
+      const owner = ownerAt(t.land, t.x, t.z);
       if (owner === t.land || FIXED.has(t.parts.treeType)) continue;
       const i = cellOf(t.land, t.x, t.z);
       if (i < 0 || BLOCKED.has(t.land.data.zone[i])) continue;
@@ -187,7 +230,9 @@ export function blendWoodEdges(world) {
       const reach = owner === b ? 8 : -8;
       const got = borrow(owner, t.land, t.x, t.z, vertical ? line + reach : t.x, vertical ? t.z : line + reach);
       // A thin wood takes over only as many trees as it would grow itself; the rest make way for its open ground.
-      const share = got ? got.theirs / Math.max(1, grid.near(t.x, t.z, LOOK, t.land, own).length) : 0;
+      // (Both woods are counted the same way: as they stand just inside their own side of the line.)
+      const mine = grid.near(vertical ? line - reach : t.x, vertical ? t.z : line - reach, LOOK, t.land, own).length;
+      const share = got ? (got.theirs / Math.max(1, mine)) * 1.15 : 0;
       if (hash2(Math.round(t.x * 2), Math.round(t.z * 2), 59) > share) {
         if (share < 0.6) {
           world.unplaceTree(t, true);
@@ -195,7 +240,7 @@ export function blendWoodEdges(world) {
         }
         continue;
       }
-      if (got.tree.parts.treeType === t.parts.treeType) continue;
+      if (got.tree.parts.treeType === t.parts.treeType || !suits(got.tree, t.land, t.x, t.z)) continue;
       const scale = got.tree.scale;
       world.unplaceTree(t);
       world.place(got.tree.parts, t.x, t.y, t.z, t.rotY, scale, { ...got.tree.opts, y: undefined });
@@ -216,18 +261,17 @@ export function blendWoodEdges(world) {
         const z = Math.round(((vertical ? s : line + d) + jz) * 2) / 2 + 0.25;
         const dd = (vertical ? x : z) - line;
         const here = dd >= 0 ? b : a;
-        const off = woodEdgeOffset(line, vertical, x, z);
-        const owner = dd > off ? b : a;
+        const owner = ownerAt(here, x, z);
         if (owner === here || !wild(world, here, x, z)) continue;
         const reach = owner === b ? 8 : -8;
         const got = borrow(owner, here, x, z, vertical ? line + reach : x, vertical ? z : line + reach);
         if (!got || got.theirs < got.ours * 1.4 + 2) continue;
-        // As thick as the wood it comes from, thinning toward the wandering edge.
+        // As thick as the wood it comes from.
         const area = Math.PI * LOOK * LOOK * 0.5;
         const want = ((got.theirs - got.ours) / area) * STEP * STEP * 1.15;
-        const depth = Math.min(1, Math.abs(dd - off) / 5 + 0.35);
-        if (hash2(Math.round(x * 4), Math.round(z * 4), 83) > want * depth) continue;
+        if (hash2(Math.round(x * 4), Math.round(z * 4), 83) > want) continue;
         const tree = got.tree;
+        if (!suits(tree, here, x, z)) continue;
         const scale = tree.scale * (0.86 + hash2(Math.round(x * 4), Math.round(z * 4), 84) * 0.2);
         const room = Math.max(1.5, 1.25 * scale);
         if (!world.free(x, z, room) || world.overLedge(x, z, 0.5 * scale) || world.isWater(x, z)) continue;
@@ -251,6 +295,42 @@ export function blendWoodEdges(world) {
     const south = landOf.get(land.x0 + ',' + (land.z0 + W));
     if (east) border(land, east, true);
     if (south) border(land, south, false);
+  }
+
+  // Then every tree near a border stands on its own kind of ground. A land's snow, ash or grass does not stop at
+  // its tile: the plan runs a rim of the neighbour's ground inside the edge, and the drawn border sends lobes of
+  // it further. Each land still planted its own trees over all of it, so oaks stood in the snow, frozen pines
+  // on the meadow and burnt trunks in green grass. Such a tree turns into one of the wood that grows nearest on
+  // that ground.
+  const kin = [];
+  for (const t of log) {
+    if (t.gone || t.keep || !t.land || !landOf.has(t.land.x0 + ',' + t.land.z0) || FIXED.has(t.parts.treeType)) continue;
+    const lx = t.x - t.land.x0;
+    const lz = t.z - t.land.z0;
+    const near = (lx < FAR && landOf.has(t.land.x0 - W + ',' + t.land.z0)) || (lx > W - FAR && landOf.has(t.land.x0 + W + ',' + t.land.z0))
+      || (lz < FAR && landOf.has(t.land.x0 + ',' + (t.land.z0 - W))) || (lz > W - FAR && landOf.has(t.land.x0 + ',' + (t.land.z0 + W)));
+    if (!near) continue;
+    const ground = climateAt(t.land, t.x, t.z);
+    const at = homeOf(t.parts);
+    if (!ground || !at || ground === at) continue;
+    grid.near(t.x, t.z, KIN, null, kin);
+    let n = 0;
+    for (const o of kin) if (!o.keep && !FIXED.has(o.parts.treeType) && homeOf(o.parts) === ground && climateAt(o.land, o.x, o.z) === ground) kin[n++] = o;
+    if (!n) continue;
+    // The nearer woods count for more: the pick is among the closest few.
+    kin.length = n;
+    kin.sort((p, q) => (p.x - t.x) ** 2 + (p.z - t.z) ** 2 - ((q.x - t.x) ** 2 + (q.z - t.z) ** 2) || p.x - q.x || p.z - q.z);
+    const pick = kin[Math.floor(hash2(Math.round(t.x * 2), Math.round(t.z * 2), 401) * Math.min(n, 6))];
+    world.unplaceTree(t);
+    world.place(pick.parts, t.x, t.y, t.z, t.rotY, pick.scale, { ...pick.opts, y: undefined });
+    const put = log[log.length - 1];
+    if (put && put.x === t.x && put.z === t.z) {
+      put.land = t.land;
+      put.turned = true;
+      put.keep = true;
+    }
+    done.turned += 1;
+    done.suited += 1;
   }
   return done;
 }

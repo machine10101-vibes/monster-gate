@@ -89,6 +89,27 @@ test('two different woods trade trees across the line, each keeping its own away
   assert.ok(!world.treeLog.some((t) => !t.gone && !t.turned && t.parts === oak && t.x > W));
 });
 
+test('near a border every tree stands on its own kind of ground: pines on the snow, oaks on the grass', () => {
+  const { world, oak, pine } = twoLands({ eastTrees: true });
+  const [west, east] = world.lands;
+  // The east land is snow country, with a rim of grass inside its own edge between z 40 and z 80, as the plan
+  // gives the snow lands; and the drawn border sends a lobe of snow 20 cells into the west land below z 30.
+  east.data.top.fill(TILE.SNOW);
+  for (let z = 40; z < 80; z++) for (let x = 0; x < 24; x++) east.data.top[z * W + x] = TILE.GRASS;
+  west.look = { top: west.data.top.slice() };
+  for (let z = 0; z < 30; z++) for (let x = W - 20; x < W; x++) west.look.top[z * W + x] = TILE.SNOW;
+  const done = blendWoodEdges(world);
+  const standing = world.treeLog.filter((t) => !t.gone);
+  const rim = standing.filter((t) => t.x > W && t.x < W + 24 && t.z >= 40 && t.z < 80);
+  assert.ok(rim.length > 40 && rim.every((t) => t.parts === oak), 'oaks on the snow land\'s rim of grass');
+  const lobe = standing.filter((t) => t.x > W - 20 && t.x < W && t.z < 30);
+  assert.ok(lobe.length > 20 && lobe.every((t) => t.parts === pine), 'pines on the snow drawn into the oak wood');
+  const snow = standing.filter((t) => t.x > W + 24);
+  assert.ok(snow.every((t) => t.parts === pine), 'no oak anywhere on the snow');
+  assert.ok(standing.filter((t) => t.x < W - 20).every((t) => t.parts === oak), 'no pine in the meadow behind');
+  assert.ok(done.suited > 60, `trees that changed for the ground: ${done.suited}`);
+});
+
 test('nothing is planted in a town, on a road or in water, and kept trees are left alone', () => {
   const town = twoLands({ town: true });
   assert.equal(blendWoodEdges(town.world).planted, 0, 'no trees in a town');

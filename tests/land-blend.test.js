@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { blendLandBorders, blendIntoDrawn, drawnData, BLEND_BAND } from '../src/world/landBlend.js';
+import { blendLandBorders, blendIntoDrawn, drawnData, warpEdge, countryOf, BLEND_BAND } from '../src/world/landBlend.js';
 import { W, ZONE } from '../src/world/terrain.js';
 import { TILE } from '../src/engine/materials.js';
 import { groundAt } from '../src/world/casindoraTerrain.js';
@@ -86,4 +86,58 @@ test('Casindora biomes meet in a mottled band instead of switching on one line',
   }
   assert.ok(seen.size >= 2, `the walk crosses a border (${[...seen]})`);
   assert.ok(flips > 2, `the border is ragged, not one switch (${flips} flips)`);
+});
+
+test('a snow line ruled straight inside a land\'s own edge is drawn as a wandering one', () => {
+  // As Snowfall has it: a rim of grass inside its west edge, and the snow beginning 20 cells in on one line.
+  const a = mk(0, 0, TILE.GRASS, [0.6, 1, 0.4]);
+  const b = mk(W, 0, TILE.SNOW, [1, 1, 1]);
+  for (let z = 0; z < W; z++) for (let x = 0; x < 20; x++) b.data.top[z * W + x] = TILE.GRASS;
+  // A road crosses the line.
+  b.data.pathMask = new Float32Array(W * W);
+  for (let x = 0; x < W; x++) b.data.pathMask[70 * W + x] = 1;
+  assert.notEqual(countryOf(a), countryOf(b));
+  const plan = b.data.top.slice();
+  blendLandBorders([a, b]);
+  const top = drawnData(b).top;
+  const first = [];
+  for (let z = 16; z < W - 16; z++) {
+    if (z === 70) continue;
+    let x = 0;
+    while (x < 60 && top[z * W + x] !== TILE.SNOW) x++;
+    first.push(x);
+  }
+  const spread = Math.max(...first) - Math.min(...first);
+  assert.ok(spread >= 14, `the snow line wanders ${spread} cells (${Math.min(...first)}..${Math.max(...first)})`);
+  assert.ok(new Set(first).size >= 10, 'through many depths');
+  // As much snow as before, give or take: the line moved, the countries did not grow or shrink.
+  const count = (t) => { let n = 0; for (let i = 0; i < W * W; i++) if (t[i] === TILE.SNOW) n++; return n; };
+  assert.ok(Math.abs(count(top) - count(plan)) < count(plan) * 0.04);
+  // Nothing far from the border moved, the road kept its ground, and the plan is untouched.
+  for (let z = 0; z < W; z++) for (let x = BLEND_BAND; x < W; x++) assert.equal(top[z * W + x], plan[z * W + x]);
+  for (let x = 0; x < W; x++) assert.equal(top[70 * W + x], plan[70 * W + x]);
+  assert.deepEqual(b.data.top, plan);
+  // The same world every time: the wandering hangs on the place alone.
+  const a2 = mk(0, 0, TILE.GRASS, [0.6, 1, 0.4]);
+  const b2 = mk(W, 0, TILE.SNOW, [1, 1, 1]);
+  for (let z = 0; z < W; z++) for (let x = 0; x < 20; x++) b2.data.top[z * W + x] = TILE.GRASS;
+  warpEdge(a2, b2, 'x');
+  warpEdge(a2, b2, 'x');
+  assert.ok(drawnData(b2).top.some((t, i) => t !== b2.data.top[i]));
+});
+
+test('two lands of one country keep their ground where the plan put it', () => {
+  const a = mk(0, 0, TILE.GRASS, [0.6, 1, 0.4]);
+  const b = mk(W, 0, TILE.GRASS, [0.6, 1, 0.4]);
+  // A ring of sand round an oasis that straddles the border.
+  for (const l of [a, b]) for (let z = 50; z < 90; z++) for (let x = 0; x < W; x++) {
+    const d = Math.hypot(l.x0 + x - W, z - 70);
+    if (d > 12 && d < 18) l.data.top[z * W + x] = TILE.SAND;
+  }
+  assert.equal(countryOf(a), countryOf(b));
+  const before = [a.data.top.slice(), b.data.top.slice()];
+  blendLandBorders([a, b]);
+  let moved = 0;
+  for (const [n, l] of [a, b].entries()) drawnData(l).top.forEach((t, i) => { if (t !== before[n][i]) moved++; });
+  assert.ok(moved < 60, `only the border speckle moves (${moved} cells)`);
 });

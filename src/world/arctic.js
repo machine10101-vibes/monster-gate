@@ -163,35 +163,6 @@ export function paintArcticCell(out, H, x, z, kind, isPath, n, spec) {
   }
 }
 
-/** Soft frost creeping onto the east edge of Goldmead, so Snowfall blends in. */
-export function frostGoldmead(data) {
-  const { top, tint, forest } = data;
-  const x0 = W - 36;
-  for (let z = 0; z < W; z++) {
-    for (let x = x0; x < W; x++) {
-      const i = z * W + x;
-      if (data.pathMask[i]) continue;
-      const t = top[i];
-      if (t !== TILE.GRASS && t !== TILE.FLOWER_GRASS && t !== TILE.DIRT) continue;
-      const ramp = smoothstep(x0, W - 1, x);
-      const v = ramp * 0.75 + (fbm(x * 0.12, z * 0.12, 91, 2) - 0.5) * 0.9;
-      if (v > 0.62) {
-        top[i] = TILE.SNOW;
-        tint[i * 3] = 0.95;
-        tint[i * 3 + 1] = 0.97;
-        tint[i * 3 + 2] = 1;
-        forest[i] = 0;
-      } else if (v > 0.32) {
-        top[i] = TILE.FROST_GRASS;
-        tint[i * 3] = 0.88;
-        tint[i * 3 + 1] = 0.98;
-        tint[i * 3 + 2] = 0.92;
-        forest[i] = forest[i] * 0.5;
-      }
-    }
-  }
-}
-
 /* ------------------------------ dressing ------------------------------ */
 
 export function dressArctic(world, land, spec) {

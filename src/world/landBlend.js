@@ -157,7 +157,102 @@ export function blendLandBorders(lands) {
       n++;
     }
   }
+  // Then every border's ground is drawn out of true, so no line near it runs straight.
+  for (const a of at.values()) {
+    const east = at.get(`${a.x0 + W},${a.z0}`);
+    const south = at.get(`${a.x0},${a.z0 + W}`);
+    if (east && countryOf(a) !== countryOf(east)) warpEdge(a, east, 'x');
+    if (south && countryOf(a) !== countryOf(south)) warpEdge(a, south, 'z');
+  }
   return n;
+}
+
+const COUNTRY = new Map([
+  [TILE.GRASS, 1], [TILE.FLOWER_GRASS, 1], [TILE.DIRT, 1],
+  [TILE.SNOW, 2], [TILE.FROST_GRASS, 2], [TILE.ICE, 2],
+  [TILE.ASH, 3], [TILE.BASALT, 3], [TILE.CINDER, 3],
+  [TILE.SAND, 4],
+]);
+
+/** What a land mostly is: 1 green, 2 snow, 3 ash, 4 sand. Two lands of one country have no line between them to bend. */
+export function countryOf(land) {
+  if (land.country == null) {
+    const d = land.data;
+    const n = [0, 0, 0, 0, 0];
+    for (let i = 0; i < d.top.length; i++) if (dry(d, i)) n[COUNTRY.get(d.top[i]) || 0]++;
+    let best = 1;
+    for (let c = 2; c <= 4; c++) if (n[c] > n[best]) best = c;
+    land.country = best;
+  }
+  return land.country;
+}
+
+/** How far the ground near a border is drawn from where the plan has it, in cells: across the border, and along it. */
+const WARP_ACROSS = 15;
+const WARP_ALONG = 7;
+/** Rock and sand lie where the land's shape puts them most of all. */
+const SHAPED = new Set([TILE.STONE, TILE.MOSS_STONE, TILE.DARK_STONE, TILE.GRAVEL, TILE.SAND]);
+
+/**
+ * Draw the ground either side of a border out of true.
+ *
+ * The blend above trades ground between the two cells that face each other across the border, which bends the
+ * line only where the two lands differ right at the border itself. Many lands change a few steps inside their own
+ * edge instead (the snow country keeps a rim of grass, the ash country a rim of scorched earth), and that line
+ * stayed as the plan ruled it: straight, parallel to the border, the full width of the tile. Here every cell near
+ * a border is drawn with the ground of a cell some way off, across and along the border, by a slow noise. Whatever
+ * line lies in the band, on either side or on the border itself, comes out as a wandering one, with the same
+ * ground either side of it as before.
+ *
+ * Only loose, dry ground off the roads moves, and only the look: heights, zones and each land's own `top` stay.
+ */
+export function warpEdge(a, b, axis) {
+  const da = a.data;
+  const db = b.data;
+  if (!da?.top || !db?.top || da.top.length !== W * W || db.top.length !== W * W) return 0;
+  const la = lookOf(a);
+  const lb = lookOf(b);
+  const from = { a: { top: la.top.slice(), tint: la.tint.slice() }, b: { top: lb.top.slice(), tint: lb.tint.slice() } };
+  const edge = axis === 'x' ? b.x0 : b.z0;
+  // Cell (k along, s across): s < 0 lies in `a`, -1 against the border; s >= 0 in `b`.
+  const cell = (k, s) => (s < 0
+    ? [da, la, from.a, axis === 'x' ? k * W + (W + s) : (W + s) * W + k]
+    : [db, lb, from.b, axis === 'x' ? k * W + s : s * W + k]);
+  const still = (d, i) => !loose(d, i) || d.pathMask?.[i] > 0.05 || d.zone[i] === ZONE.TOWN || d.zone[i] === ZONE.FARM || d.zone[i] === ZONE.GATE;
+  let moved = 0;
+  for (let k = 0; k < W; k++) {
+    const along = (axis === 'x' ? a.z0 : a.x0) + k;
+    // Where four lands meet, each border leaves the corner to the plan.
+    const ends = Math.min(1, k / 14, (W - 1 - k) / 14);
+    for (let s = -BLEND_BAND; s < BLEND_BAND; s++) {
+      const [d, look, , i] = cell(k, s);
+      if (still(d, i)) continue;
+      const wx = axis === 'x' ? edge + s + 0.5 : along + 0.5;
+      const wz = axis === 'x' ? along + 0.5 : edge + s + 0.5;
+      const fade = (1 - smoothstep(26, BLEND_BAND - 2, Math.abs(s + 0.5))) * ends;
+      if (fade <= 0) continue;
+      // (Smooth noise keeps to the middle of its range; stretched, it uses the whole reach.)
+      const swing = (seed, f) => Math.max(-1, Math.min(1, (valueNoise(wx * f, wz * f, seed) - 0.5) * 3.6));
+      const across = (swing(7411, 0.045) * WARP_ACROSS + swing(7413, 0.13) * 4) * fade;
+      const slide = swing(7417, 0.05) * WARP_ALONG * fade;
+      const k2 = Math.max(0, Math.min(W - 1, Math.round(k + slide)));
+      const s2 = Math.max(-BLEND_BAND, Math.min(BLEND_BAND - 1, Math.round(s + across)));
+      if (k2 === k && s2 === s) continue;
+      const [d2, , src, j] = cell(k2, s2);
+      if (still(d2, j)) continue;
+      const kind = src.top[j];
+      // Ground goes with the lie of the land (snow on a summit, sand on a shore): it is drawn out of place only
+      // over ground of about the same height.
+      if (Math.abs(d.H[i] - d2.H[j]) > (SHAPED.has(kind) || SHAPED.has(look.top[i]) ? 0.75 : 1.5)) continue;
+      // Grass on grass keeps its own tuft or flower; its colour moves, so a scorched or frosted rim wanders too.
+      if (!sameGround(kind, look.top[i])) {
+        look.top[i] = kind;
+        moved++;
+      }
+      for (let c = 0; c < 3; c++) look.tint[i * 3 + c] = src.tint[j * 3 + c];
+    }
+  }
+  return moved;
 }
 
 /**
