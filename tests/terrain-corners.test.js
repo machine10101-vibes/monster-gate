@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
-import { W, CORNER_LAP, generateTile, buildTerrainMeshes } from '../src/world/terrain.js';
+import { W, CORNER_LAP, generateTile, buildTerrainMeshes, rolledCorners, rolledHeight } from '../src/world/terrain.js';
 import { openSouthPass } from '../src/world/southford.js';
 import { openRingPasses } from '../src/world/ring.js';
 
@@ -96,4 +96,35 @@ test('the wedges that close a staircase of turf are part of the slope, not a row
     }
   });
   assert.ok(leaning >= 200, `only ${leaning} wedge corners lean with the slope`);
+});
+
+test('rolling grass is drawn on the fold a hunter stands on', () => {
+  // rolledHeight reads a cell's two triangles split from its north-west corner to its south-east one. A mesh that
+  // chose its fold cell by cell would leave feet above or below the grass on a hillside.
+  const n = W * W;
+  const data = { smooth: true, H: new Float32Array(n), zone: new Uint8Array(n), top: new Uint8Array(n), tint: new Float32Array(n * 3).fill(1) };
+  for (let z = 0; z < W; z++) for (let x = 0; x < W; x++) data.H[z * W + x] = 8 + Math.sin(x * 0.7 + z * 0.5) * 1.5 + Math.cos(z * 0.8 - x * 0.6) * 1.5;
+  const corners = rolledCorners(data.H, W, W, () => null);
+  const ground = new THREE.MeshBasicMaterial();
+  ground.userData.ground = true;
+  let checked = 0;
+  let worst = 0;
+  buildTerrainMeshes(data, ground, { smooth: true }).traverse((m) => {
+    const pos = m.geometry?.attributes?.position;
+    const nor = m.geometry?.attributes?.normal;
+    const ix = m.geometry?.index;
+    if (!pos || !nor || !ix) return;
+    for (let t = 0; t < ix.count; t += 3) {
+      const v = [0, 1, 2].map((k) => ix.getX(t + k));
+      if (v.some((i) => nor.getY(i) < 0.3)) continue;
+      const mean = (get) => (get(v[0]) + get(v[1]) + get(v[2])) / 3;
+      const x = mean((i) => pos.getX(i));
+      const z = mean((i) => pos.getZ(i));
+      if (x < 20 || z < 20 || x > 124 || z > 124) continue;
+      checked++;
+      worst = Math.max(worst, Math.abs(mean((i) => pos.getY(i)) - rolledHeight(data.H, data.zone, corners, W, W, x, z)));
+    }
+  });
+  assert.ok(checked > 10000, `${checked} triangles looked at`);
+  assert.ok(worst < 0.03, `drawn ground is ${worst.toFixed(3)} off the height stood on`);
 });

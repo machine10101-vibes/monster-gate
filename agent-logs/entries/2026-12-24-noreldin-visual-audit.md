@@ -75,6 +75,15 @@ Looked at and left alone, with the reason: Ashroad's "stretched cliff texture" i
 - **Retry reason:** use Oakhollow's own ground and the ground material, and count wedge corners that lean with the slope.
 - **Outcome:** passes with the fix, fails with it switched off (`only 0 wedge corners lean with the slope`).
 
+### Failure: a clean merge that would have lifted feet off the grass in Casindora
+
+- **When:** 2026-12-24, task Noreldin visual audit, release: merging main (#894 to #900) into the branch.
+- **Attempted:** `git merge origin/main`; no conflicts reported.
+- **Exact result:** with main's `rolledHeight` (#899) a hunter on rolling ground stands on a cell folded north-west to south-east, while this branch's mesh chose the fold cell by cell. New test with the fix off: `drawn ground is 0.357 off the height stood on`.
+- **Root cause:** two changes to different parts of `terrain.js` that depend on each other; git sees text, not that.
+- **Retry reason:** rolling lands (`data.smooth`) keep main's fold; the per-cell fold is for terraced ground only. The test's first version used hills too gentle to tell the folds apart and passed with the fix off, so they were made sharper.
+- **Outcome:** `tests/terrain-corners.test.js` 4 pass; the new test fails with the fix off.
+
 ## Reflection
 
 Three of this task's failures are one kind: a check that passed without exercising the thing it was about (the wood-edge pass skipped inside try/catch, the wedge test on ground with no wedges, the draw-cost numbers that followed the camera history). Proposed improvement, for human approval, not applied: add to AGENTS.md "For a new test, switch the fix off once and see the test fail; for a new world pass, read its result back from the running game."

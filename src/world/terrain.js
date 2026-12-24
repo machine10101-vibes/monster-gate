@@ -873,7 +873,8 @@ export function buildTerrainMeshes(data, material, opt = {}) {
             // corner whichever way the bank runs. Level stone still turns its fold to its darkest corners.
             const d02 = Math.abs(y00 - y11);
             const d13 = Math.abs(y01 - y10);
-            const turned = level || d02 === d13 ? !grassy && !(aos[0] + aos[2] > aos[1] + aos[3]) : d02 > d13;
+            // Rolling lands keep the fold rolledHeight stands a hunter on.
+            const turned = level || d02 === d13 || (roll && data.smooth) ? !grassy && !(aos[0] + aos[2] > aos[1] + aos[3]) : d02 > d13;
             if (!turned) quad(ps, topN, uvs, cs, topFace, ns);
             else {
               quad(
