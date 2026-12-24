@@ -54,6 +54,7 @@ import { THRONE_SCALE } from '../data/throneLords.js';
 import { yetiThink, animateYeti, yetiHoldsWarn, YETI_BUSY, YETI_WIND } from './yetiAI.js';
 import { FAMILY_DEFS, FAMILY_BY_TYPE, familyFx } from './mobFamilies.js';
 import { clamp, lerp, RNG } from '../engine/voxel.js';
+import { bendWing } from './dragonWing.js';
 import { statusFx } from '../systems/skillfx.js';
 import { isHidden } from '../systems/rogue.js';
 import { clockPhase, monsterDice, monsterEvents } from './monsterDice.js';
@@ -2086,10 +2087,13 @@ export class Monster {
         sg.rotation.x = i === 0 ? -0.12 : 0.05;
       });
       const flying = this.state === 'chase' || this.state === 'bite';
+      const wl = Math.min(1, dt * 18);
       p.wings.forEach((w, i) => {
         const sgn = i === 0 ? -1 : 1;
-        const tgt = winding ? sgn * (1.05 + Math.sin(t * 14) * 0.1 * wk) : sgn * (flying ? 0.5 + Math.sin(t * 11) * 0.42 : 0.7 + Math.sin(t * 2.5) * 0.06);
-        w.rotation.z += (tgt - w.rotation.z) * Math.min(1, dt * 18);
+        const tgt = winding ? sgn * (1.05 + Math.sin(t * 14) * 0.1 * wk) : sgn * (flying ? 0.74 + Math.sin(t * 11) * 0.62 : 1.22 + Math.sin(t * 2.5) * 0.06);
+        w.rotation.z += (tgt - w.rotation.z) * wl;
+        // Thrown wide to threaten, beating in a charge, folded when it stands.
+        bendWing(p.wingJoints[i], sgn, winding ? { ph: t * 14, beat: 0.25 * wk, fold: 0.7 - 0.62 * wk } : flying ? { ph: t * 11, beat: 1, fold: 0.08 } : { ph: t * 2.5, beat: 0.08, fold: 0.6 }, wl);
       });
       let headX = Math.sin(t * 1.7) * 0.04;
       let jawX = 0.05 + Math.max(0, Math.sin(t * 0.9 + this.phase)) * 0.06;
@@ -2139,7 +2143,11 @@ export class Monster {
           p.tail.forEach((sg, i) => (sg.rotation.y = -0.6 - i * 0.1));
         } else if (this.state === 'gust') {
           lean = -0.25;
-          p.wings.forEach((w, i) => (w.rotation.z = (i === 0 ? -1 : 1) * (0.2 + Math.abs(Math.sin(this.t * 22)) * 1.1)));
+          p.wings.forEach((w, i) => {
+            const sgn = i === 0 ? -1 : 1;
+            w.rotation.z = sgn * (0.2 + Math.abs(Math.sin(this.t * 22)) * 1.1);
+            bendWing(p.wingJoints[i], sgn, { ph: this.t * 44 - Math.PI / 2, beat: 1 });
+          });
         } else if (this.state === 'slam') {
           const k = Math.min(1, this.t / 0.12);
           lean = 0.35 * k;
@@ -2253,13 +2261,13 @@ export class Monster {
         const stroke = lava ? Math.sin(t * flapRate) + 0.3 * Math.sin(2 * t * flapRate) : Math.sin(t * flapRate);
         w.rotation.z = sgn * (base + stroke * amp);
         w.rotation.y = sgn * (sweep - Math.cos(t * flapRate) * sweepAmp);
-        const og = p.wingsOuter[i];
-        // Wrist sections lag the shoulder through each power stroke and
-        // fold inward on the recovery stroke, like a membrane under tension.
-        const wristPhase = t * flapRate - 1.1;
-        og.rotation.z = sgn * (Math.sin(wristPhase) * amp * 0.8 - (diving ? 0.5 : 0.12) + Math.max(0, Math.cos(wristPhase)) * 0.12);
-        og.rotation.y = sgn * (-0.08 - Math.cos(wristPhase) * sweepAmp * 0.8 - (diving ? 0.3 : 0));
-        og.rotation.x = Math.sin(wristPhase) * (inAir ? 0.08 : 0.035);
+        // The outer wing follows the shoulder through each stroke; it closes in a dive and half closes at a walk.
+        const still = lava && !flying && !winding && this.state !== 'breath';
+        bendWing(p.wingJoints[i], sgn, {
+          ph: t * flapRate,
+          beat: diving ? 0.1 : still ? 0.32 : winding || this.state === 'breath' ? 0.4 : 1 - chargeK * 0.6,
+          fold: diving ? 0.45 + dive * 0.5 : still ? 0.5 : 0.06,
+        });
       });
       let headX = 0.08 + Math.sin(t * 1.6) * 0.04;
       let jawX = lava ? 0.38 : 0.05;
@@ -2557,6 +2565,7 @@ export class Monster {
       p.head.rotation.x = -0.65 * kr * (1 - kt) + 0.25 * kt;
       p.jaw.rotation.x = 0.9 * (1 - kt) + 0.25 * kt;
       p.wings.forEach((wg, i) => (wg.rotation.z = (i === 0 ? -1 : 1) * (1.15 * (1 - kt) + 1.5 * kt + Math.sin(u * 14) * 0.08 * (1 - kt))));
+      p.wingJoints.forEach((joints, i) => bendWing(joints, i === 0 ? -1 : 1, { ph: u * 14, beat: 0.4 * (1 - kt), fold: 0.15 + kt * 0.7 }, Math.min(1, dt * 14)));
       p.legs.forEach((l, i) => (l.rotation.x = Math.sin(u * 22 + i) * 0.6 * Math.max(0, 1 - u / 0.9)));
       p.tail.forEach((sg, i) => (sg.rotation.y = Math.sin(u * 5 - i * 0.9) * 0.4 * Math.max(0.15, 1 - u / 1.3)));
       if (!fl.land && u > 0.74) {
@@ -2594,6 +2603,7 @@ export class Monster {
       p.wings.forEach((wg, i) => {
         const sg = i === 0 ? -1 : 1;
         wg.rotation.z = sg * (0.9 + Math.sin(u * 22) * 0.6 * (air ? 1 : 0) + kt * 0.7);
+        bendWing(p.wingJoints[i], sg, { ph: u * 22, beat: air ? 1 : 0, fold: air ? 0.1 : 0.25 + kt * 0.6 }, Math.min(1, dt * 14));
       });
       p.tail.forEach((sg, i) => (sg.rotation.y = Math.sin(u * 9 - i) * 0.5 * Math.max(0.1, 1 - u / 1.4)));
       const flick = Math.max(0, 1 - u / 1.2) * (0.5 + 0.5 * Math.sin(u * 40));

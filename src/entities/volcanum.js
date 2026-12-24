@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { hash3, shade, mix } from '../engine/voxel.js';
 import { toonMaterial } from '../engine/materials.js';
 import { vnoise } from './monsterKit.js';
+import { bendWing } from './dragonWing.js';
 import { Sculpt, bend, blend, clamp01, cut, ell, lerp, limb, lit, plateAt, scaleRow, scoop, skin, step, tone } from './dragonSculpt.js';
 
 /**
@@ -345,12 +346,19 @@ function paintShin(big, seed) {
 const WRIST_X = 17;
 const LEAD0 = 14;
 const WRIST_Z = 21;
+// The knuckle in the long fingers, where the outer sail bends again.
+const KNUCK_X = 32.5;
+const KNUCK_Z = 23.6;
 
 function paintWings() {
-  // Drawn as one sail from the shoulder, then cut at the wrist, where the outer half folds. x is the span, z fore.
-  const inner = new Sculpt(R, -3, -4, -6, WRIST_X, 8, 34);
-  const outer = new Sculpt(R, WRIST_X, -4, -6, 52, 8, 34);
-  const both = (fn) => [inner, outer].forEach(fn);
+  // Drawn as one sail from the shoulder, then cut at the wrist and at the knuckle, where it folds. x is the span, z fore.
+  // Bone runs a little way past each joint, and the sail a hair, so a folded wing shows no gap.
+  const [inner, outer, hand] = [[-3, WRIST_X], [WRIST_X, KNUCK_X], [KNUCK_X, 52]].map(([a, b]) => {
+    const M = new Sculpt(R, a === -3 ? a : a - 0.8, -4, -6, b === 52 ? b : b + 0.8, 8, 34);
+    M.span = [a, b];
+    return M;
+  });
+  const both = (fn) => [inner, outer, hand].forEach(fn);
   const tips = [[0, 4], [20, -2], [31, 3], [41, 12], [48, 28]];
   const trailing = (x) => {
     for (let i = 0; i < tips.length - 1; i++) {
@@ -370,8 +378,8 @@ function paintWings() {
     const t = clamp01(((x - x0) * (x1 - x0) + (z - z0) * (z1 - z0)) / ((x1 - x0) ** 2 + (z1 - z0) ** 2));
     return Math.hypot(x - x0 - t * (x1 - x0), z - z0 - t * (z1 - z0));
   }));
-  // The skin bellies up between the bones, and lies flat at the wrist so that the fold has no step in it.
-  const lift = (x, z) => 0.5 * Math.min(nearBone(x, z), Math.max(0, z - trailing(x)) * 0.5, Math.abs(x - WRIST_X), 5) * 0.94;
+  // The skin bellies up between the bones, and lies flat at the joints so that a fold has no step in it.
+  const lift = (x, z) => 0.5 * Math.min(nearBone(x, z), Math.max(0, z - trailing(x)) * 0.5, Math.abs(x - WRIST_X), Math.abs(x - KNUCK_X), 5) * 0.94;
   const sail = skin([0.4, -1, -5, 47.6, 5, 30], (x, y, z) => [x, z, (y - lift(x, z)) * 0.86], (x, z) => Math.max(trailing(x) - z, z - leading(x)) * 0.7, 0.92);
   const skinC = (x, y, z) => {
     const d = Math.min(nearBone(x, z), leading(x) - z);
@@ -387,7 +395,7 @@ function paintWings() {
     const fold = Math.cos(a * 30);
     return tone(C.sail, clamp01(Math.min(d, 6) * 0.13 + fold * 0.14 + clamp01(hem / 26) * 0.14), 1);
   };
-  both((M) => M.add(sail, skinC));
+  both((M) => M.add(cut(sail, (x) => Math.max(M.span[0] - 0.4 - x, x - M.span[1] - 0.4)), skinC));
   // Arm and finger bones: black rock, a vein of lava down the back of each.
   const bone = (pts, r0, r1, seed) => both((M) => {
     const line = pts.map(([x, z]) => [x, 0.5, z]);
@@ -401,12 +409,13 @@ function paintWings() {
   bone([[0.5, LEAD0 - 2], [2, 5]], 0.95, 0.4, 80);
   // Wrist knuckle, thumb claws, and blades along the leading edge.
   both((M) => {
-    M.add(ell(WRIST_X, 0.5, WRIST_Z, 2.3, 1.9, 2.3), rock(81, 0.5));
+    if (M !== hand) M.add(ell(WRIST_X, 0.5, WRIST_Z, 2.3, 1.9, 2.3), rock(81, 0.5));
     M.horn(bend([WRIST_X, 0.9, WRIST_Z + 1], [WRIST_X + 2.5, 2.2, WRIST_Z + 9], [WRIST_X + 7.4, 0.2, WRIST_Z + 8.8], 9), ridged(1.5, 0.2, 7), hornC(7));
     M.horn(bend([WRIST_X - 1, 0.9, WRIST_Z + 1], [WRIST_X - 1.8, 2.2, WRIST_Z + 5], [WRIST_X - 0.4, 0.9, WRIST_Z + 7]), [0.9, 0.18], clawC);
-    for (const x of [5, 10.5, 24, 30, 36, 42]) M.horn(bend([x, 0.8, leading(x)], [x + 0.6, 1.9, leading(x) + 2], [x + 1.8, 1.4, leading(x) + (x < WRIST_X ? 4 : 3.2)], 5), [0.9, 0.18], bladeC);
+    if (M !== inner) M.add(ell(KNUCK_X, 0.5, KNUCK_Z, 1.5, 1.3, 1.5), rock(82, 0.5));
+    for (const x of [5, 10.5, 24, 29, 36, 42]) if (x > M.span[0] && x < M.span[1]) M.horn(bend([x, 0.8, leading(x)], [x + 0.6, 1.9, leading(x) + 2], [x + 1.8, 1.4, leading(x) + (x < WRIST_X ? 4 : 3.2)], 5), [0.9, 0.18], bladeC);
   });
-  return { inner, outer };
+  return { inner, outer, hand };
 }
 
 /* -------------------------------- tail -------------------------------- */
@@ -473,6 +482,7 @@ function kind() {
     shins: [paintShin(false, 100).geometry(U0), paintShin(true, 105).geometry(U0)],
     inner: wing.inner.geometry(U0, [0, 0, LEAD0]),
     outer: wing.outer.geometry(U0, [WRIST_X, 0, WRIST_Z]),
+    hand: wing.hand.geometry(U0, [KNUCK_X, 0, KNUCK_Z]),
     tail: [...segs.map((s) => tailSeg(...s)), tailMace()].map((m) => m.geometry(U0)),
     tailLen: [...segs.map((s) => s[2]), 30],
   };
@@ -525,6 +535,7 @@ export function buildVolcanumDragon() {
 
   const wings = [];
   const wingsOuter = [];
+  const wingJoints = [];
   for (const side of [-1, 1]) {
     const g = new THREE.Group();
     g.position.set(side * 7.4 * U0, (16.4 - BO.y) * U0, (25 - BO.z) * U0);
@@ -535,15 +546,21 @@ export function buildVolcanumDragon() {
     og.position.set(side * WRIST_X * U0, 0, (WRIST_Z - LEAD0) * U0);
     const om = meshFrom(G.outer, mat, glow);
     om.scale.x = side;
-    og.add(om);
+    const kg = new THREE.Group();
+    kg.position.set(side * (KNUCK_X - WRIST_X) * U0, 0, (KNUCK_Z - WRIST_Z) * U0);
+    const km = meshFrom(G.hand, mat, glow);
+    km.scale.x = side;
+    kg.add(km);
+    og.add(om, kg);
     g.add(og);
-    og.rotation.z = side * -0.28;
+    bendWing([og, kg], side, { fold: 0.55 });
     g.rotation.z = side * 1.05;
     // Bigger sails, closer to the reference's span.
     g.scale.setScalar(1.22);
     bodyG.add(g);
     wings.push(g);
     wingsOuter.push(og);
+    wingJoints.push([og, kg]);
   }
 
   const legs = [];
@@ -582,5 +599,5 @@ export function buildVolcanumDragon() {
     tail.push(g);
   });
 
-  return { root, mat, parts: { body, bodyG, neck, head, jaw, legs, knees, tail, wings, wingsOuter, glowMats: [glow] } };
+  return { root, mat, parts: { body, bodyG, neck, head, jaw, legs, knees, tail, wings, wingsOuter, wingJoints, glowMats: [glow] } };
 }

@@ -83,11 +83,11 @@ export function cloudSea({ x, y, z }, { time, light, sun, fog }, name) {
 
 /** Budge Dragons far off, wheeling over the mountain. `birds`: { x, y, z, r, size, turn (radians a second), phase }. */
 export function wheelingDragons(birds, { time, light, fog }, name) {
-  // One dragon, nose to +z: [x, y, z, how far out along the wing].
+  // One dragon, nose to +z: [x, y, z, how far along the wing to the elbow, how far past it].
   const P = {
     nose: [0, 0.02, 1.5, 0], neck: [0.1, 0.1, 0.7, 0], neckB: [-0.1, 0.1, 0.7, 0], hipA: [0.16, 0, -0.5, 0], hipB: [-0.16, 0, -0.5, 0], tail: [0, 0, -2, 0], belly: [0, -0.18, 0.1, 0],
-    a1: [0.7, 0, 0.62, 0.42], a2: [1.7, 0, 0.3, 1], a3: [1.25, 0, -0.5, 0.75], a4: [0.6, 0, -0.42, 0.36],
-    b1: [-0.7, 0, 0.62, 0.42], b2: [-1.7, 0, 0.3, 1], b3: [-1.25, 0, -0.5, 0.75], b4: [-0.6, 0, -0.42, 0.36],
+    a1: [0.7, 0, 0.62, 0.42, 0], a2: [1.7, 0, 0.3, 0.42, 0.58], a3: [1.25, 0, -0.5, 0.42, 0.33], a4: [0.6, 0, -0.42, 0.36, 0],
+    b1: [-0.7, 0, 0.62, 0.42, 0], b2: [-1.7, 0, 0.3, 0.42, 0.58], b3: [-1.25, 0, -0.5, 0.42, 0.33], b4: [-0.6, 0, -0.42, 0.36, 0],
   };
   const faces = ['nose neck neckB', 'neck hipA hipB', 'neck hipB neckB', 'hipA tail hipB', 'neck belly hipA', 'neckB belly hipB', 'neck a1 a4', 'neck a4 hipA', 'a1 a2 a3', 'a1 a3 a4', 'neckB b1 b4', 'neckB b4 hipB', 'b1 b2 b3', 'b1 b3 b4'];
   const pos = [];
@@ -95,15 +95,15 @@ export function wheelingDragons(birds, { time, light, fog }, name) {
   const at = [];
   const fly = [];
   for (const b of birds) for (const f of faces) for (const k of f.split(' ')) {
-    const [px, py, pz, w] = P[k];
+    const [px, py, pz, arm, hand = 0] = P[k];
     pos.push(px * b.size, py * b.size, pz * b.size);
-    wing.push(w * b.size);
+    wing.push(arm * b.size, hand * b.size);
     at.push(b.x, b.y, b.z, b.r);
     fly.push(b.turn, b.phase);
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('aWing', new THREE.Float32BufferAttribute(wing, 1));
+  geo.setAttribute('aWing', new THREE.Float32BufferAttribute(wing, 2));
   geo.setAttribute('aAt', new THREE.Float32BufferAttribute(at, 4));
   geo.setAttribute('aFly', new THREE.Float32BufferAttribute(fly, 2));
   const mat = new THREE.ShaderMaterial({
@@ -111,11 +111,14 @@ export function wheelingDragons(birds, { time, light, fog }, name) {
     fog: false,
     uniforms: { uTime: time, uLight: light, uFog: fog },
     vertexShader: `
-      attribute float aWing; attribute vec4 aAt; attribute vec2 aFly; uniform float uTime; varying float vFar; varying float vUp;
+      attribute vec2 aWing; attribute vec4 aAt; attribute vec2 aFly; uniform float uTime; varying float vFar; varying float vUp;
       void main(){ float a = uTime * aFly.x + aFly.y; float s = sign(aFly.x);
         // A few beats of the wings, then a long glide.
-        float beat = sin(uTime * 3.6 + aFly.y * 9.0) * smoothstep(0.0, 0.4, sin(uTime * 0.5 + aFly.y * 5.0));
-        vec3 q = position; q.y += aWing * (0.22 + beat * 0.55); q.xy += vec2(-q.y, q.x) * 0.24 * -s;
+        float ph = uTime * 3.6 + aFly.y * 9.0; float work = smoothstep(0.0, 0.4, sin(uTime * 0.5 + aFly.y * 5.0));
+        float beat = sin(ph) * work;
+        // The outer half trails the arm: up as the wing comes down, hanging and drawn in as it lifts.
+        float hang = cos(ph - 0.7) * work;
+        vec3 q = position; q.y += aWing.x * (0.38 + beat * 0.85) + aWing.y * (0.02 + beat * 0.5 - hang * 0.62); q.x *= 1.0 - max(hang, 0.0) * 0.16 * step(0.01, aWing.y); q.xy += vec2(-q.y, q.x) * 0.24 * -s;
         // Nose along the ring it flies.
         vec3 ahead = vec3(-sin(a) * s, 0.0, cos(a) * s); vec3 side = vec3(ahead.z, 0.0, -ahead.x);
         vec3 w = aAt.xyz + vec3(cos(a), 0.0, sin(a)) * aAt.w + vec3(0.0, sin(uTime * 0.3 + aFly.y * 7.0) * 2.4, 0.0) + side * q.x + vec3(0.0, q.y, 0.0) + ahead * q.z;

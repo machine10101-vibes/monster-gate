@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { VoxelModel, hash3, jitter, shade, mix, clamp, RNG } from '../engine/voxel.js';
+import { bendWing } from './dragonWing.js';
 import { toonMaterial } from '../engine/materials.js';
 
 /**
@@ -328,17 +329,23 @@ const WZ = 4;
 const WRIST_X = 17;
 const LEAD0 = 14;
 const WRIST_Z = 21;
+// The knuckle in the long fingers, where the outer sail bends again.
+const KNUCK_X = 32;
+const KNUCK_Z = 24;
 
 function paintWings() {
   const inner = new VoxelModel(WRIST_X + 2, 8, 40);
-  const outer = new VoxelModel(34, 8, 40);
+  // Each piece past a joint starts one voxel inside the one before it, so a folded wing shows no gap.
+  const outer = new VoxelModel(KNUCK_X - WRIST_X + 1, 8, 40);
+  const hand = new VoxelModel(21, 8, 40);
   const put = (x, y, z, c, glow = false) => {
     const zz = z + WZ;
     if (zz < 0 || zz >= 40) return;
     if (x < WRIST_X) inner.set(x, y, zz, c, glow);
-    else outer.set(x - WRIST_X, y, zz, c, glow);
+    if (x >= WRIST_X - 1 && x < KNUCK_X) outer.set(x - WRIST_X + 1, y, zz, c, glow);
+    if (x >= KNUCK_X - 1) hand.set(x - KNUCK_X + 1, y, zz, c, glow);
   };
-  const has = (x, y, z) => (x < WRIST_X ? inner.has(x, y, z + WZ) : outer.has(x - WRIST_X, y, z + WZ));
+  const has = (x, y, z) => (x < WRIST_X ? inner.has(x, y, z + WZ) : x < KNUCK_X ? outer.has(x - WRIST_X + 1, y, z + WZ) : hand.has(x - KNUCK_X + 1, y, z + WZ));
 
   const tips = [
     [0, 4],
@@ -436,7 +443,7 @@ function paintWings() {
     const z = rng.int(Math.ceil(trailing(x)) + 1, Math.floor(leading(x)) - 2);
     if (has(x, 2, z) && nearBone(x, z) > 3) put(x, 2, z, C.m3, false);
   }
-  return { inner, outer };
+  return { inner, outer, hand };
 }
 
 /* -------------------------------- tail -------------------------------- */
@@ -516,9 +523,10 @@ export function buildDarksycleDragon() {
   jaw.add(meshFrom(paintJaw(), 9, 4, 3, mat));
   head.add(jaw);
 
-  const { inner, outer } = paintWings();
+  const { inner, outer, hand } = paintWings();
   const wings = [];
   const wingsOuter = [];
+  const wingJoints = [];
   for (const side of [-1, 1]) {
     const g = new THREE.Group();
     g.position.set(side * 7.4 * S, (16.4 - BO.y) * S, (25 - BO.z) * S);
@@ -527,15 +535,21 @@ export function buildDarksycleDragon() {
     g.add(m);
     const og = new THREE.Group();
     og.position.set(side * WRIST_X * S, 0, (WRIST_Z - LEAD0) * S);
-    const om = meshFrom(outer, 0, 2, WRIST_Z + WZ, mat);
+    const om = meshFrom(outer, 1, 2, WRIST_Z + WZ, mat);
     om.scale.x = side;
-    og.add(om);
+    const kg = new THREE.Group();
+    kg.position.set(side * (KNUCK_X - WRIST_X) * S, 0, (KNUCK_Z - WRIST_Z) * S);
+    const km = meshFrom(hand, 1, 2, KNUCK_Z + WZ, mat);
+    km.scale.x = side;
+    kg.add(km);
+    og.add(om, kg);
     g.add(og);
-    og.rotation.z = side * -0.12;
-    g.rotation.z = side * 0.45;
+    bendWing([og, kg], side, { fold: 0.45 });
+    g.rotation.z = side * 0.9;
     bodyG.add(g);
     wings.push(g);
     wingsOuter.push(og);
+    wingJoints.push([og, kg]);
   }
 
   const legs = [];
@@ -578,5 +592,5 @@ export function buildDarksycleDragon() {
     tail.push(g);
   });
 
-  return { root, mat, parts: { body, bodyG, head, jaw, legs, knees, tail, wings, wingsOuter } };
+  return { root, mat, parts: { body, bodyG, head, jaw, legs, knees, tail, wings, wingsOuter, wingJoints } };
 }

@@ -1,4 +1,5 @@
 import { clamp } from '../engine/voxel.js';
+import { bendWing } from './dragonWing.js';
 import { turn, angDiff } from './beastMove.js';
 import { TIDE_DEN, inGrandiosePool, onTideGround } from '../data/tideDen.js';
 import { buildGrandiose } from './grandioseModel.js';
@@ -673,9 +674,11 @@ export function animate(m, dt, ctx) {
   p.fluke.rotation.y = Math.sin(c - 6.5) * 0.45 * swim;
   const beatRate = st === 'surge' || st === 'under' ? 7 : 4.2;
   p.wings.forEach(([l, r], i) => {
-    const beat = Math.sin(t * beatRate - i * 0.7) * (0.3 + lift * 0.25);
+    const ph = t * beatRate - i * 0.7;
+    const beat = 0.12 + Math.sin(ph) * (0.36 + lift * 0.25);
     l.rotation.z = beat;
     r.rotation.z = -beat;
+    p.wingJoints[i].forEach((joints, q) => bendWing(joints, q ? -1 : 1, { ph, beat: 1, fold: st === 'under' ? 0.4 : 0.12 }, lk));
   });
   p.legs.forEach((leg, i) => {
     leg.rotation.x = Math.sin(c * 1.2 + (i % 2) * Math.PI) * 0.35;
@@ -712,10 +715,10 @@ export function dead(m, dt, c) {
   p.segs.forEach((s, i) => {
     s.rotation.y = side * 0.1 * i * k;
   });
+  p.wingJoints.forEach((pair) => pair.forEach((joints, q) => bendWing(joints, q ? -1 : 1, { fold: 0.9 }, Math.min(1, dt * 5))));
   p.jaw.rotation.x = 0.5 * k;
   m.hz = null;
   m.wave = null;
   const k2 = dissolve(1.6, 0.8, [GRAND.scale, GRAND.foam, GRAND.nacre, GRAND.water], 6);
   o.scale.setScalar(bs * (1 - k2 * k2));
-  void dt;
 }

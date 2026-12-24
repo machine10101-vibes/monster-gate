@@ -320,14 +320,20 @@ function segForm(i) {
 
 /** Where a wing or a leg joins the body. */
 const WING = (i, s) => [s * 5, CY + 2, (SEGS[i][0] + SEGS[i][1]) / 2 + 2];
-function wingForm(i, s) {
+const REACH = [0, 18, 14.4, 11.4, 8.8];
+/** Where a wing bends, partway out along its spines. */
+const WRIST = (i, s) => [s * (SEGS[i][2] * 0.78 + REACH[i] * 0.4), CY + 2.4 + REACH[i] * 0.09, WING(i, s)[2] - 1];
+/** One wing in two pieces, from the body to the joint (`out` false) and from the joint to the tips; each runs a little past the joint. */
+function wingForm(i, s, out) {
   const p = WING(i, s);
   const root = [s * SEGS[i][2] * 0.78, p[1] + 0.4, p[2]];
-  const L = [0, 18, 14.4, 11.4, 8.8][i];
+  const L = REACH[i];
+  const w = WRIST(i, s);
   const ribs = [[1, 0.34, 0.34], [1, 0.26, -0.08], [0.9, 0.16, -0.5], [0.66, 0.06, -0.86], [0.36, -0.02, -1]].map((d, j) => [[root[0], root[1] - j * 0.2, root[2] - j * 0.9], norm([s * d[0], d[1], d[2]]), L * [0.92, 1, 0.94, 0.82, 0.66][j]]);
-  const x = s > 0 ? [1, 26] : [-26, -1];
+  const [from, to] = out ? [Math.abs(w[0]) - 0.7, 27] : [1, Math.abs(w[0]) + 0.7];
+  const x = s > 0 ? [from, to] : [-to, -from];
   return carveForm({
-    K: 1.5, pivot: p, box: [...x, CY - 6, CY + 14, p[2] - 21, p[2] + 11], blend: 0.8, core: DARK,
+    K: 1.5, pivot: out ? w : p, box: [...x, CY - 6, CY + 14, p[2] - 21, p[2] + 11], blend: 0.8, core: DARK,
     shapes: [...fin(ribs, { reach: 0.8, r: 0.95, dip: 0.2, thick: 0.46 }), ell('knuckle', root, [2.4, 2, 2.8], { hard: true })],
     paint: (q) => (q.d > 0 ? 0 : q.tag === 'knuckle' ? hidePaint(q) : finPaint(q)),
   });
@@ -367,7 +373,8 @@ const SPEC = [
   { id: 'head', parent: 'neck', pivot: [0, HY, 34], make: headForm },
   { id: 'jaw', parent: 'head', pivot: [0, HY - 3.4, 38], make: jawForm },
   ...SEGS.slice(1).map(([z0], i) => ({ id: `s${i + 1}`, parent: `s${i}`, pivot: [0, CY, z0], make: () => segForm(i + 1) })),
-  ...[1, 2, 3, 4].flatMap((i) => [1, -1].map((s) => ({ id: `w${i}${s > 0 ? 'L' : 'R'}`, parent: `s${i}`, pivot: WING(i, s), make: () => wingForm(i, s) }))),
+  ...[1, 2, 3, 4].flatMap((i) => [1, -1].map((s) => ({ id: `w${i}${s > 0 ? 'L' : 'R'}`, parent: `s${i}`, pivot: WING(i, s), make: () => wingForm(i, s, false) }))),
+  ...[1, 2, 3, 4].flatMap((i) => [1, -1].map((s) => ({ id: `t${i}${s > 0 ? 'L' : 'R'}`, parent: `w${i}${s > 0 ? 'L' : 'R'}`, pivot: WRIST(i, s), make: () => wingForm(i, s, true) }))),
   { id: 'fluke', parent: 's9', pivot: [0, CY, SEGS[9][1] + 1], make: flukeForm },
   ...Object.entries(LIMBS).map(([id, L]) => ({ id, parent: `s${L[1]}`, pivot: [L[0] * 5, CY - 2, SEGS[L[1]][1] + 4], make: () => limbForm(L) })),
 ];
@@ -387,6 +394,7 @@ export function buildGrandiose() {
     body: g.s0,
     segs: SEGS.map((_, i) => g[`s${i}`]),
     wings: [1, 2, 3, 4].map((i) => [g[`w${i}L`], g[`w${i}R`]]),
+    wingJoints: [1, 2, 3, 4].map((i) => [[g[`t${i}L`]], [g[`t${i}R`]]]),
     fluke: g.fluke,
     legs: [g.FL, g.FR, g.BL, g.BR],
   };

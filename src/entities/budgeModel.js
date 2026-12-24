@@ -3,6 +3,7 @@ import { hash3, shade, mix } from '../engine/voxel.js';
 import { toonMaterial } from '../engine/materials.js';
 import { BUDGE, LAVA_BUDGE, GIANT_BUDGE } from '../data/budge.js';
 import { vnoise } from './monsterKit.js';
+import { bendWing } from './dragonWing.js';
 import { Sculpt, bend, blend, clamp01, cut, ell, hornTone, lerp, limb, lit, plateAt, ringed, scaleRow, scoop, skin, step, tone } from './dragonSculpt.js';
 
 /**
@@ -28,6 +29,9 @@ import { Sculpt, bend, blend, clamp01, cut, ell, hornTone, lerp, limb, lit, plat
 const S_OLD = 0.054;
 /** The unit the parts below are written in: half an old voxel. */
 const S = S_OLD / 2;
+/** Where a wing bends, [x, z] from the shoulder. */
+const ELBOW = [13, 5];
+const WRIST = [25, 3.5];
 /** Voxels to a unit. The giant stands 2.7 times as big in the world, so his are cut finer. */
 const FINE = { green: 1.1, lava: 1.1, giant: 1.7 };
 
@@ -375,14 +379,21 @@ function buildParts(P, kind) {
     return L;
   };
 
-  /* ---- wing, built for the +x side: pivot at the shoulder, lying flat at y = 0, trailing edge toward -z ---- */
+  /* ---- wing, built for the +x side: pivot at the shoulder, lying flat at y = 0, trailing edge toward -z ----
+     Drawn whole, then cut across at the elbow and the wrist, where it bends: the arm, the forearm and the hand. */
   const makeWing = () => {
     const Sh = [0, 0];
-    const El = [13, 5];
-    const Wr = [25, 3.5];
+    const El = ELBOW;
+    const Wr = WRIST;
     const tips = [[43, -1], [38.5, -17], [27, -26], [3, -17]];
     const poly = [Sh, El, Wr, ...tips];
-    const W = new Sculpt(R, -4, -5, -30, 46, 8, 14);
+    // Bone and knuckle run a little way past each joint, and the sail a hair, so a bent wing shows no gap.
+    const [arm, fore, hand] = [[-4, El[0]], [El[0], Wr[0]], [Wr[0], 46]].map(([a, b]) => {
+      const M = new Sculpt(R, a === -4 ? a : a - 1.7, -5, -30, b === 46 ? b : b + 1.7, 8, 14);
+      M.inSlab = (x) => Math.max(a - 0.5 - x, x - b - 0.5);
+      return M;
+    });
+    const all = [arm, fore, hand];
     /** How far a point is outside the sail: its straight edges, then the scallops between the finger tips. */
     const edge = (x, z) => {
       let inn = false;
@@ -412,12 +423,12 @@ function buildParts(P, kind) {
       const t = clamp01(((x - a[0]) * (b[0] - a[0]) + (z - a[1]) * (b[1] - a[1])) / ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2));
       return Math.hypot(x - a[0] - t * (b[0] - a[0]), z - a[1] - t * (b[1] - a[1]));
     }));
-    // The skin bellies up between the bones that hold it.
-    const lift = (x, z) => 0.5 + Math.min(1.7, bone(x, z) * 0.34);
+    // The skin bellies up between the bones that hold it, and lies flat where the wing bends.
+    const lift = (x, z) => 0.5 + Math.min(1.7, bone(x, z) * 0.34, Math.abs(x - El[0]) * 0.4, Math.abs(x - Wr[0]) * 0.4);
     const holes = giant ? (x, z) => (vnoise(x * 0.24, 3, z * 0.24, 5) - 0.7) * 14 : () => -9;
     const sail = skin([-1, -1, -29, 45, 4, 9], (x, y, z) => [x, z, (y - lift(x, z)) * 0.9], (x, z) => Math.max(edge(x, z), bone(x, z) > 1.2 ? holes(x, z) : -9), 1.25);
     const spots = [[33.4, -7.4, 3.3], [27, -14.8, 3.6], [15.6, -9.8, 4]];
-    W.add(sail, (x, y, z) => {
+    const skinCol = (x, y, z) => {
       const e = -edge(x, z);
       const b = bone(x, z);
       if (e < 0.95) return lava ? lit(0xffa030) : P.membraneRim;
@@ -429,20 +440,21 @@ function buildParts(P, kind) {
       const fold = Math.cos(a * 22);
       if (lava && Math.abs(Math.sin(a * 11 + vnoise(x * 0.12, 0, z * 0.12, 3) * 2.4)) < 0.07 && b > 1.6) return lit(0xc23a08);
       return tone(P.sail, clamp01(0.1 + Math.min(b, 6) * 0.1 + fold * 0.13 + (6 - Math.min(6, e)) * 0.05), 1);
-    });
-    const arm = (t, x, y, z) => K.hide(x, y, z, (y + z) * 1.1, -x, 0.34 + (0.5 - y) * 0.06, 3.2, false);
-    W.horn([[-1, 0.5, 0], [6, 1, 3.6], [El[0], 0.5, El[1]]], [2.9, 2.2], arm);
-    W.horn([[El[0], 0.5, El[1]], [19, 0.9, 4.8], [Wr[0], 0.5, Wr[1]]], [2.2, 1.8], arm);
-    W.add(ell(El[0], 0.5, El[1], 2.7, 2.4, 2.7), (x, y, z) => arm(0, x, y, z));
-    W.add(ell(Wr[0], 0.5, Wr[1], 2.4, 2.1, 2.4), (x, y, z) => arm(0, x, y, z));
+    };
+    for (const M of all) M.add(cut(sail, M.inSlab), skinCol);
+    const limbCol = (t, x, y, z) => K.hide(x, y, z, (y + z) * 1.1, -x, 0.34 + (0.5 - y) * 0.06, 3.2, false);
+    for (const M of [arm, fore]) M.horn([[-1, 0.5, 0], [6, 1, 3.6], [El[0], 0.5, El[1]]], [2.9, 2.2], limbCol);
+    for (const M of all) M.horn([[El[0], 0.5, El[1]], [19, 0.9, 4.8], [Wr[0], 0.5, Wr[1]]], [2.2, 1.8], limbCol);
+    for (const M of [arm, fore]) M.add(ell(El[0], 0.5, El[1], 2.7, 2.4, 2.7), (x, y, z) => limbCol(0, x, y, z));
+    for (const M of [fore, hand]) M.add(ell(Wr[0], 0.5, Wr[1], 2.4, 2.1, 2.4), (x, y, z) => limbCol(0, x, y, z));
     // The finger bones, knuckled where they bend, ending in small claws.
     const fing = (t) => (t > 0.93 ? K.claw(1) : lava ? (t < 0.5 ? P.ramp[0] : P.ramp[1]) : tone([P.bands[1], P.bands[0]], t));
-    for (const [a, b] of fingers.slice(0, 3)) W.horn([[a[0], 0.5, a[1]], [lerp(a[0], b[0], 0.5), 1, lerp(a[1], b[1], 0.5)], [b[0], 0.4, b[1]]], (t) => lerp(1.5, 0.62, t) + (Math.abs(t - 0.45) < 0.05 ? 0.4 : 0), fing);
-    W.horn([[0, 0.5, 0], [3, 0.4, -17]], [1.4, 0.6], fing);
-    W.horn(bend([Wr[0], 0.8, Wr[1] + 1], [Wr[0] + 1.4, 2.6, Wr[1] + 6], [Wr[0] + 5, 0.4, Wr[1] + 8.4]), [1.6, 0.4], K.hornCol);
-    W.horn(bend([El[0], 1, El[1] + 1.4], [El[0] - 0.6, 2.4, El[1] + 4], [El[0] - 2.4, 1.4, El[1] + 6]), [1.3, 0.36], K.hornCol);
-    W.add(ell(0, 0.6, 0.4, 3.6, 2.9, 3.8), (x, y, z) => arm(0, x, y, z));
-    return W;
+    for (const [a, b] of fingers.slice(0, 3)) hand.horn([[a[0], 0.5, a[1]], [lerp(a[0], b[0], 0.5), 1, lerp(a[1], b[1], 0.5)], [b[0], 0.4, b[1]]], (t) => lerp(1.5, 0.62, t) + (Math.abs(t - 0.45) < 0.05 ? 0.4 : 0), fing);
+    arm.horn([[0, 0.5, 0], [3, 0.4, -17]], [1.4, 0.6], fing);
+    hand.horn(bend([Wr[0], 0.8, Wr[1] + 1], [Wr[0] + 1.4, 2.6, Wr[1] + 6], [Wr[0] + 5, 0.4, Wr[1] + 8.4]), [1.6, 0.4], K.hornCol);
+    arm.horn(bend([El[0], 1, El[1] + 1.4], [El[0] - 0.6, 2.4, El[1] + 4], [El[0] - 2.4, 1.4, El[1] + 6]), [1.3, 0.36], K.hornCol);
+    arm.add(ell(0, 0.6, 0.4, 3.6, 2.9, 3.8), (x, y, z) => limbCol(0, x, y, z));
+    return all;
   };
 
   /* ---- tail: three segments, each reaching toward -z from its joint ---- */
@@ -536,11 +548,11 @@ export function budgeKind(kind = 'green') {
     jaw: geo(parts.jaw),
     legFront: geo(parts.legFront),
     legRear: geo(parts.legRear),
-    wing: geo(parts.wing),
+    wing: parts.wing.map((M, i) => M.geometry(S, [[0, 0, 0], [ELBOW[0], 0.5, ELBOW[1]], [WRIST[0], 0.5, WRIST[1]]][i])),
     tail: parts.tail.map(geo),
   };
   const count = (e) => ['solid', 'glow'].reduce((n, k) => n + (e[k] ? e[k].index.count / 3 : 0), 0);
-  const tris = count(g.body) + count(g.head) + count(g.jaw) + 2 * count(g.legFront) + 2 * count(g.legRear) + 2 * count(g.wing) + g.tail.reduce((n, e) => n + count(e), 0);
+  const tris = count(g.body) + count(g.head) + count(g.jaw) + 2 * count(g.legFront) + 2 * count(g.legRear) + 2 * g.wing.reduce((n, e) => n + count(e), 0) + g.tail.reduce((n, e) => n + count(e), 0);
   KINDS[kind] = { geo: g, tris };
   return KINDS[kind];
 }
@@ -584,15 +596,28 @@ export function buildBudge(kind = 'green') {
   head.add(jaw);
 
   const wings = [];
+  const wingJoints = [];
   for (const side of [-1, 1]) {
     const g = new THREE.Group();
     g.position.set(side * 5.4 * U, 13 * U, 4 * U);
-    const m = meshOf(geo.wing, mat);
-    m.scale.x = side;
-    g.add(m);
-    g.rotation.z = side * 0.7;
+    const [arm, fore, hand] = geo.wing.map((e) => {
+      const m = meshOf(e, mat);
+      m.scale.x = side;
+      return m;
+    });
+    const elbow = new THREE.Group();
+    elbow.position.set(side * ELBOW[0] * S, 0.5 * S, ELBOW[1] * S);
+    elbow.add(fore);
+    const wrist = new THREE.Group();
+    wrist.position.set(side * (WRIST[0] - ELBOW[0]) * S, 0, (WRIST[1] - ELBOW[1]) * S);
+    wrist.add(hand);
+    elbow.add(wrist);
+    g.add(arm, elbow);
+    g.rotation.z = side * 1.25;
+    bendWing([elbow, wrist], side, { fold: 0.55 });
     bodyG.add(g);
     wings.push(g);
+    wingJoints.push([elbow, wrist]);
   }
 
   const legs = [];
@@ -616,5 +641,5 @@ export function buildBudge(kind = 'green') {
     tail.push(g);
   });
 
-  return { root, mat, parts: { body, bodyG, head, jaw, legs, tail, wings } };
+  return { root, mat, parts: { body, bodyG, head, jaw, legs, tail, wings, wingJoints } };
 }

@@ -6,7 +6,9 @@ test('Budge Nest dragons share geometry but keep separate rig and damage state',
   for (const kind of ['green', 'giant']) {
     const { geo, tris } = budgeKind(kind);
     assert.ok(tris < (kind === 'giant' ? 160000 : 60000), kind + ' exceeds the nest mesh budget');
-    assert.ok(geo.wing.glow && geo.wing.solid);
+    assert.equal(geo.wing.length, 3, 'arm, forearm and hand');
+    for (const piece of geo.wing) assert.ok(piece.solid);
+    assert.ok(geo.wing.some((piece) => piece.glow));
     const a = buildBudge(kind);
     const b = buildBudge(kind);
     assert.equal(a.parts.wings.length, 2);
@@ -21,7 +23,8 @@ test('Budge Nest dragons share geometry but keep separate rig and damage state',
       assert.ok(o.userData.sharedGeo);
       meshes.add(o.geometry);
     });
-    assert.ok(meshes.has(geo.wing.glow) && meshes.has(geo.head.solid));
+    for (const piece of geo.wing) for (const part of [piece.solid, piece.glow]) assert.ok(!part || meshes.has(part));
+    assert.ok(meshes.has(geo.head.solid));
     b.root.traverse(o => {
       if (o.isMesh) assert.ok(meshes.has(o.geometry));
     });
