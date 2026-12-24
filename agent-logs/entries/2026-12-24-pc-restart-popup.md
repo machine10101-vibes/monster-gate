@@ -34,4 +34,7 @@ All on 2026-12-24 (UTC).
 
 ## Release
 
-Not released. On branch `claude/nifty-mayer-e2xfgg`, waiting for approval to merge. Website only: World 1, the database and the edge functions do not change.
+- Merged on 2026-12-24 at the owner's word. PR #883 squash-merged as `6aca5fa8` once `test-and-build`, `verify` and `verify-xp-persistence` passed.
+- Site: `Build and publish GitHub Pages` passed. `version.json` on monstergate.online reads `6aca5fa` since 02:18 UTC, and the live `index-DG_CeZqx.js` holds the new rule.
+- World 1: no deploy needed, none of the files it runs changed. `/healthz` answers `ok`, build `1e1def19dcd5`.
+- Database and edge functions: not touched.
