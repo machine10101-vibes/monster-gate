@@ -27,7 +27,9 @@ export const RIVERS = [
     id: 'aldwater-high',
     name: 'Aldwater Falls',
     w: [1.4, 2.6],
-    source: 17.2,
+    // It leaves Skymere Tarn at the tarn's own level. (Given only a source height it took the tarn's bed for its
+    // ground and started a block lower: the tarn's water stood above the stream it fed, with no fall between.)
+    from: 'skymere',
     to: 'glasmere',
     pts: [[9.22, 2.2], [9.36, 2.4], [9.52, 2.62], [9.7, 2.8], [9.88, 2.98], [10.1, 3.18]],
   },

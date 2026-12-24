@@ -11,6 +11,8 @@ import { buildAtlas, toonMaterial, patchHide, patchTerrainGlow, TILE, CLOUD_SHAD
 import {
   W, CENTER, TOWN, GUILD, GATE, WATER_Y, WATER_SURFACE, MAX_WADE_DEPTH, PLAY_RADIUS, FARM, ZONE, SMOOTH_PATHS,
   generateTile, buildTerrainMeshes,
+  rolledCorners,
+  rolledHeight,
 } from './terrain.js';
 import { STARTER, TILES, originOf, tileAt } from './tiles.js';
 import { CASINDORA_TX0, continentById } from './continents.js';
@@ -186,19 +188,10 @@ export class World {
   landHeight(land, x, z) {
     const H = land.data.H;
     if (!land.data.smooth) return H[(Math.floor(z) - land.z0) * W + Math.floor(x) - land.x0];
-    const fx = clamp(x - land.x0, 0, W - 1.001);
-    const fz = clamp(z - land.z0, 0, W - 1.001);
-    const x0 = Math.floor(fx);
-    const z0 = Math.floor(fz);
-    const x1 = Math.min(W - 1, x0 + 1);
-    const z1 = Math.min(W - 1, z0 + 1);
-    const tx = fx - x0;
-    const tz = fz - z0;
-    const h00 = H[z0 * W + x0];
-    const h10 = H[z0 * W + x1];
-    const h01 = H[z1 * W + x0];
-    const h11 = H[z1 * W + x1];
-    return (h00 * (1 - tx) + h10 * tx) * (1 - tz) + (h01 * (1 - tx) + h11 * tx) * tz;
+    // Rolling ground is stood on where it is drawn. The corners are worked out once for a land: its heights do not
+    // change, and past its edge it reads the ring of cells it was made with, or the land beside it.
+    const corners = (land.corners ||= rolledCorners(H, W, W, (cx, cz) => land.data.ring?.get(cx + ',' + cz) ?? sampleLands(this.lands, land.x0 + cx, land.z0 + cz)));
+    return rolledHeight(H, land.data.zone, corners, W, W, x - land.x0, z - land.z0);
   }
   /**
    * Where feet stand at a point: the ground's height, and along a shore the beach and the bed as they are drawn

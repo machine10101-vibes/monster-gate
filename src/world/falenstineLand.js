@@ -222,8 +222,14 @@ export function regionTerrain() {
           g = 0.94 + p * 0.12;
           r = 0.96 + rough * 0.06;
           // Woods: dense in the north and in the west and east, thin by the roads, none on the farms or the beach.
-          let f = (fbm(lx * 0.02, lz * 0.02, 23, 3) - 0.4) * 2.4 + north * 0.6 + (lx < -20 || lx > 300 ? 0.25 : 0);
+          // (West and east come on over a stretch of ground: a step there drew a ruled line through the woods.)
+          let f = (fbm(lx * 0.02, lz * 0.02, 23, 3) - 0.4) * 2.4 + north * 0.6 + (smoothstep(0, -40, lx) + smoothstep(280, 320, lx)) * 0.25;
           f *= smoothstep(6, 14, rd) * (1 - smoothstep(0, 0.2, clear[i]));
+          // The woods thin out into meadow before the country's border, on a ragged edge of their own. They used to
+          // stand at full strength to within ten cells of it and stop there on a ruled line, with the meadow of the
+          // land beyond on the other side.
+          const dEdge = Math.min(rx, rz, R - 1 - rx, R - 1 - rz);
+          if (dEdge < 52) f *= smoothstep(3, 12 + fbm(lx * 0.045, lz * 0.045, 37, 3) * 38, dEdge);
           f *= 1 - smoothstep(196, 226, lz);
           const dWall = Math.max(C.x0 - lx, lx - C.x1, C.z0 - lz, 0);
           f *= smoothstep(8, 20, dWall);
