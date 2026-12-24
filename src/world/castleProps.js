@@ -188,7 +188,7 @@ export function buildPier(seed, w, d, tall = 7, { ribs = 0.9, lit = true, ramp =
   }, (x, y, z) => {
     const a = Math.atan2(z / hd, x / hw);
     const rib = Math.abs(mod(a / (Math.PI / 4) + 0.5, 1) - 0.5) * Math.hypot(x, z) * 0.78 < 0.17 || Math.hypot(x, z) < 0.3;
-    return rib ? ramp[4] : y > top - 0.2 ? ramp[0] : ramp[1 + (Math.floor(y / 0.38) & 1)];
+    return rib ? ramp[4] : y > top - 0.2 ? ramp[2] : ramp[1 + (Math.floor(y / 0.38) & 1)];
   });
   if (lit) for (const s of [-1, 1]) {
     // An iron bracket on the face that looks south, and one on either hand.
@@ -197,6 +197,14 @@ export function buildPier(seed, w, d, tall = 7, { ribs = 0.9, lit = true, ramp =
       candle(Y, x, 2.7, z, 0.5, 0.07);
     }
   }
+  return Y.done();
+}
+
+/** The foot of a pier and nothing over it, `w` by `d` metres. */
+export function buildPlinth(w, d) {
+  const Y = yard(8, [-w / 2, w / 2, 0, 1, -d / 2, d / 2]);
+  Y.box(-w / 2, w / 2, 0, 0.5, -d / 2, d / 2, (x, y, z) => ASH[2 + (Math.floor((x + z + 20) / 1.1) & 1)]);
+  Y.box(-w / 2 + 0.15, w / 2 - 0.15, 0.5, 0.72, -d / 2 + 0.15, d / 2 - 0.15, ASH[4]);
   return Y.done();
 }
 
@@ -1698,5 +1706,497 @@ export function buildShackles(seed = 1) {
     Y.form(x - 0.15, x + 0.15, 1.94 - l, 2.24 - l, 0.04, 0.16, (a, y) => Math.abs(Math.hypot(a - x, y - 2.09 + l) - 0.12) - 0.045, SILVER[2]);
   }
   for (let k = 0; k < 4; k++) for (let i = 0; i < 5; i++) if (i < 4) Y.box(-0.3 + i * 0.09, -0.26 + i * 0.09 + 0.02, 0.6 + k * 0.32, 0.8 + k * 0.32, 0, 0.05, BONE[2]); else Y.bar([-0.34, 0.62 + k * 0.32, 0.03], [0.04, 0.78 + k * 0.32, 0.03], 0.035, BONE[2]);
+  return Y.done();
+}
+
+/* ------------------------------------------------------------ walls, stacks and glasses that stand on the floor ------------------------------------------------------------ */
+
+/** Two metres of wall two metres thick, along x, battlements on it. `end` 1 finishes it with a taller block at +x. */
+export function buildRampart(seed = 1, end = 0) {
+  const Y = yard(9, [-1, 1, 0, 4.2, -1.1, 1.1]);
+  const stone = ashlar(seed, { w: 1, h: 0.5, j: 0.12, lift: 1 });
+  Y.box(-1, 1, 0, 0.35, -1, 1, (x, y, z) => (Math.abs(z) > 0.9 && y > 0.25 ? ASH[4] : ASH[2]));
+  Y.box(-1, 1, 0.35, 2.5, -0.86, 0.86, stone);
+  // The walk along the top, and what a man could stand behind.
+  Y.box(-1, 1, 2.5, 2.72, -1.1, 1.1, (x, y, z) => (Math.abs(z) > 0.98 ? ASH[5] : mod(x, 0.66) < 0.11 ? ASH[1] : ASH[3]));
+  for (const s of [-1, 1]) {
+    Y.box(-1, 1, 2.72, 3, s * 0.86 - 0.18, s * 0.86 + 0.18, ASH[3]);
+    Y.box(-0.62, 0.38, 3, 3.62, s * 0.86 - 0.18, s * 0.86 + 0.18, stone);
+    Y.box(-0.7, 0.46, 3.62, 3.75, s * 0.86 - 0.24, s * 0.86 + 0.24, ASH[5]);
+  }
+  if (end) {
+    Y.box(-0.2, 1, 2.72, 3.9, -1, 1, stone);
+    Y.box(-0.3, 1, 3.9, 4.1, -1.1, 1.1, ASH[5]);
+  }
+  for (let k = 0; k < 3; k++) Y.form(-0.8, 0.8, 0.4, 2.4, 0.84, 1, (x, y) => Math.abs(x - (h1(k, seed) - 0.5) * 1.5 - Math.sin(y * 3 + k) * 0.1) - 0.12 * (1 - Math.abs(y - 1.2) / 1.4), LEAF);
+  return Y.done();
+}
+
+/** The wall between two cells: two metres by five and as high as a grille, a lamp on the end that looks to +z. */
+export function buildCellWall(seed = 1) {
+  const Y = yard(9, [-1, 1, 0, 5.1, -2.5, 2.9]);
+  const stone = ashlar(seed, { w: 1.05, h: 0.6, j: 0.12 });
+  Y.box(-1, 1, 0, 0.4, -2.5, 2.5, ASH[2]);
+  Y.box(-0.9, 0.9, 0.4, 4.5, -2.5, 2.4, stone);
+  Y.box(-1, 1, 4.5, 4.75, -2.5, 2.5, (x, y, z) => (Math.abs(x) > 0.88 || z > 2.38 ? ASH[5] : ASH[3]));
+  for (let z = -2; z < 2.4; z += 0.9) Y.box(-0.62, 0.62, 4.75, 5, z, z + 0.5, ASH[2]);
+  Y.box(-0.2, 0.2, 2.1, 2.25, 2.4, 2.8, JET[4]);
+  Y.box(-0.06, 0.06, 1.7, 2.1, 2.4, 2.52, JET[4]);
+  candle(Y, 0, 2.25, 2.62, 0.42, 0.1);
+  return Y.done();
+}
+
+const SPINES = [0x4c0c18, 0x701022, 0x2a3350, 0x3e4c74, 0x2c3a2c, 0x46583c, 0x5a3d2f, 0x7a5636, 0x8a6a3a, 0x3a2c48, 0x54406a, 0xa08c68];
+/** Books on a shelf face: `u` along it, `y` up, shelves `s` apart. */
+const books = (seed, s = 0.52) => (u, y) => {
+  const row = Math.floor(y / s);
+  const v = mod(y, s);
+  if (v < 0.1) return OAK[4];
+  const k = Math.floor((u + 20) / 0.17);
+  const n = h1(k, seed, row);
+  if (n > 0.93) return OAK[0];
+  const tall = 0.26 + h1(k, seed + 1, row) * 0.14;
+  if (v - 0.1 > tall) return OAK[0];
+  return Math.abs(v - 0.1 - tall * 0.72) < 0.045 && n > 0.4 ? GILT[3] : SPINES[Math.floor(h1(k, seed + 2, row) * SPINES.length)];
+};
+
+/**
+ * A stack of books `w` by `l` metres, read from both long sides: black oak, a cornice, more books lying on the top of it
+ * and `silk` over one shoulder of it. Runs along z. `chained` ones have a bar across every shelf.
+ */
+export function buildStack(seed = 1, w = 2, l = 5, tall = 3.2, { silk = false, chained = false } = {}) {
+  const Y = yard(10, [-w / 2 - 0.1, w / 2 + 0.1, 0, tall + 0.9, -l / 2 - 0.1, l / 2 + 0.1]);
+  const [hw, hl] = [w / 2, l / 2];
+  const spine = books(seed);
+  Y.box(-hw, hw, 0, 0.24, -hl, hl, OAK[1]);
+  Y.box(-hw, hw, 0.24, tall, -hl, hl, (x, y, z) => {
+    const e = hl - Math.abs(z);
+    const f = hw - Math.abs(x);
+    // Its ends are panelled, its sides open between uprights.
+    if (e < 0.14) return Math.abs(Math.abs(x) - hw) < 0.16 || mod(y, 1.4) < 0.16 ? OAK[4] : OAK[2];
+    if (mod(z + hl, 1.25) < 0.12) return f < 0.1 ? OAK[4] : OAK[1];
+    if (f > 0.24) return OAK[0];
+    if (chained && f < 0.1) return Math.abs(mod(y - 0.24, 0.52) - 0.3) < 0.05 ? SILVER[2] : 0;
+    return f < 0.1 ? (mod(y - 0.24, 0.52) < 0.1 ? OAK[4] : 0) : spine(z + (x < 0 ? 9 : 0), y - 0.24);
+  });
+  Y.box(-hw - 0.1, hw + 0.1, tall, tall + 0.16, -hl - 0.1, hl + 0.1, (x, y, z) => (Math.abs(x) > hw - 0.02 || Math.abs(z) > hl - 0.02 ? OAK[5] : OAK[3]));
+  // What nobody ever put back.
+  for (let k = 0; k < Math.round(l * 1.6); k++) {
+    const [cx, cz] = [(h1(k, seed, 5) - 0.5) * (w - 0.6), (h1(k, seed, 6) - 0.5) * (l - 0.7)];
+    let y = tall + 0.16;
+    for (let i = 0; i < 1 + Math.floor(h1(k, seed, 7) * 3); i++) {
+      const c = SPINES[Math.floor(h1(k, seed, 8 + i) * SPINES.length)];
+      const [a, b] = h1(k, seed, 12 + i) > 0.5 ? [0.17, 0.24] : [0.23, 0.17];
+      Y.box(cx - a, cx + a, y, y + 0.14, cz - b, cz + b, (x, yy, z) => (Math.abs(x - cx) > a - 0.09 || Math.abs(z - cz) > b - 0.09 ? c : mix(c, 0x000000, 0.25)));
+      y += 0.14;
+    }
+    if (k === 1) candle(Y, cx, y, cz, 0.26, 0.06);
+  }
+  if (silk) Y.form(-hw - 0.1, hw + 0.1, 0.5, tall + 0.32, -hl - 0.1, hl + 0.1, (x, y, z) => {
+    // It hangs off the cornice in swags, each to its own length.
+    const out = Math.max(Math.abs(x) - hw, Math.abs(z) - hl);
+    const u = Math.abs(x) > hw - 0.02 ? z : x;
+    const drop = 0.5 + vnoise(u * 0.9, x > 0 ? 3 : 7, seed, 1960) * 2.2;
+    if (y > tall + 0.16) return vnoise(x * 1.1, z * 1.1, seed, 1961) - 0.46;
+    return out > -0.02 && tall - y < drop && mod(u + (tall - y) * 0.16, 0.3) < 0.14 ? -1 : 1;
+  }, (x, y, z) => (vnoise(x * 5, y * 5, z * 5, seed) > 0.5 ? LINEN[4] : LINEN[2]));
+  return Y.done();
+}
+
+/** Three metres of shelves against a wall, a metre deep and higher than a ladder. Back to -z. */
+export function buildWallBooks(seed = 1, chained = false) {
+  const tall = 5;
+  const Y = yard(10, [-1.5, 1.5, 0, tall + 0.7, 0, 1.1]);
+  const spine = books(seed + 40);
+  Y.box(-1.5, 1.5, 0, 0.8, 0, 1, (x, y, z) => (z > 0.88 && Math.abs(mod(x + 0.75, 1.5) - 0.75) < 0.56 && y > 0.16 && y < 0.64 ? OAK[1] : OAK[3]));
+  Y.box(-1.5, 1.5, 0.8, 0.92, 0, 1.08, OAK[5]);
+  Y.box(-1.5, 1.5, 0.92, tall, 0, 0.8, (x, y, z) => {
+    if (Math.abs(x) > 1.36 || Math.abs(x) < 0.07) return z > 0.7 ? OAK[4] : OAK[1];
+    if (chained && z > 0.7) return Math.abs(mod(y - 0.92, 0.52) - 0.3) < 0.05 ? SILVER[2] : 0;
+    return z > 0.7 ? (mod(y - 0.92, 0.52) < 0.1 ? OAK[4] : 0) : z > 0.6 ? spine(x, y - 0.92) : OAK[0];
+  });
+  Y.box(-1.5, 1.5, tall, tall + 0.2, 0, 1, (x, y, z) => (z > 0.9 ? OAK[5] : OAK[3]));
+  for (let k = 0; k < 4; k++) {
+    const [cx, c] = [-1.1 + k * 0.7 + h1(k, seed, 60) * 0.3, SPINES[Math.floor(h1(k, seed, 61) * SPINES.length)]];
+    Y.box(cx - 0.24, cx + 0.24, tall + 0.2, tall + 0.36, 0.3, 0.7, c);
+    if (h1(k, seed, 62) > 0.5) Y.box(cx - 0.18, cx + 0.2, tall + 0.36, tall + 0.5, 0.34, 0.68, SPINES[(k * 5 + seed) % SPINES.length]);
+  }
+  return Y.done();
+}
+
+/** Three metres of looking-glass on both sides of a gilded frame a metre thick. Runs along z. */
+export function buildMirrorRun(seed = 1, tall = 4.2) {
+  const Y = yard(10, [-0.5, 0.5, 0, tall + 0.7, -1.5, 1.5]);
+  Y.box(-0.5, 0.5, 0, 0.36, -1.5, 1.5, (x, y) => (y > 0.26 ? GILT[3] : JET[2]));
+  Y.box(-0.36, 0.36, 0.36, tall, -1.5, 1.5, (x, y, z) => {
+    const v = 1.5 - Math.abs(z);
+    if (v < 0.16 || y > tall - 0.2 || y < 0.5) return GILT[2 + (Math.floor((y + z) * 3 + 40) & 1)];
+    if (Math.abs(x) < 0.26) return JET[1];
+    // A paler room than this one, a candle a long way down it, and somebody.
+    const u = z + (x > 0 ? 0 : 0.4);
+    const man = Math.abs(u - 0.3) < 0.24 - Math.abs(y - 1.4) * 0.09 && y < 2.4 && y > 0.6;
+    if (Math.hypot(u + 0.6, y - 2.6) < 0.12) return FLAME;
+    if (man) return JET[2];
+    const bar = mod(z * 0.9 + y * 0.6, 1.5);
+    return bar < 0.2 ? MOON : bar < 0.36 ? 0xbcd0f0 : mix(0x3c4c74, 0x8aa0cc, Math.min(1, y / tall));
+  });
+  Y.box(-0.44, 0.44, tall, tall + 0.18, -1.5, 1.5, GILT[4]);
+  for (const z of [-1, 0, 1]) Y.ball(0, tall + 0.36, z, 0.17, 0.26, 0.17, GILT);
+  bloom(Y, 0.44, tall + 0.05, 0, 0.18, 'x', seed);
+  return Y.done();
+}
+
+/** A trough down the middle of the stables, two metres by five, a rack of hay over it and a saddle thrown on that. Along z. */
+export function buildManger(seed = 1) {
+  const Y = yard(10, [-1, 1, 0, 2.7, -2.5, 2.5]);
+  Y.box(-1, 1, 0.2, 0.86, -2.4, 2.4, (x, y, z) => (Math.abs(x) > 0.86 || Math.abs(z) > 2.26 || y < 0.32 ? planks(seed, 0.34, y, z, 1) : 0));
+  Y.box(-0.86, 0.86, 0.32, 0.66, -2.26, 2.26, (x, y, z) => (y < 0.56 + vnoise(x * 3, z * 3, seed, 1962) * 0.2 ? GILT[vnoise(x * 6, z * 4, seed, 1963) > 0.5 ? 3 : 2] : 0));
+  for (const z of [-2, 0, 2]) {
+    Y.box(-0.9, 0.9, 0, 0.2, z - 0.12, z + 0.12, OAK[1]);
+    Y.box(-0.09, 0.09, 0.8, 2.3, z - 0.09, z + 0.09, OAK[3]);
+  }
+  Y.box(-0.12, 0.12, 2.3, 2.44, -2.4, 2.4, OAK[4]);
+  for (const s of [-1, 1]) for (let z = -2.2; z <= 2.2; z += 0.4) Y.bar([s * 0.12, 1.1, z], [s * 0.7, 2.2, z], 0.045, OAK[4]);
+  for (const s of [-1, 1]) Y.box(s * 0.7 - 0.06, s * 0.7 + 0.06, 2.12, 2.26, -2.4, 2.4, OAK[4]);
+  Y.form(-0.75, 0.75, 1.2, 2.5, -2.3, 2.3, (x, y, z) => Math.abs(x) - (y - 1.1) * 0.5 + (y > 2.05 ? vnoise(x * 2.4, z * 2.4, seed, 1964) * 0.9 - 0.2 : 0), (x, y, z) => GILT[vnoise(x * 5, y * 5, z * 5, seed + 1965) > 0.5 ? 4 : 3]);
+  const z = 0.9;
+  Y.form(-0.5, 0.5, 1.9, 2.66, z - 0.4, z + 0.4, (x, y, c) => Math.abs(Math.hypot(x * 0.9, y - 1.96) - 0.6) - 0.08, (x, y, c) => (Math.abs(c - z) > 0.3 ? SILVER[3] : VELVET[3]));
+  return Y.done();
+}
+
+/* ------------------------------------------------------------ the library's silk ------------------------------------------------------------ */
+
+/** Something wound up in silk and hung head down from a cornice: a chair, a globe, a librarian. Hangs from y 0. */
+export function buildCocoon(seed = 1) {
+  const Y = yard(9, [-0.7, 0.7, -4.4, 0, -0.7, 0.7]);
+  Y.rod(0, 0, -2, 0, 0.06, LINEN[3]);
+  Y.form(-0.7, 0.7, -4.4, -1.8, -0.7, 0.7, (x, y, z) => {
+    const t = (y + 4.4) / 2.6;
+    const r = Math.sin(Math.min(1, t * 1.06) * Math.PI) ** 0.7 * 0.52 * (1 + (vnoise(y * 1.6, seed, 3, 1966) - 0.5) * 0.4);
+    return Math.hypot(x, z) - r;
+  }, (x, y, z) => {
+    const w = mod(y * 1.6 + Math.atan2(z, x) * 0.28 * (seed % 2 ? 1 : -1) + seed, 0.42);
+    return w < 0.1 ? LINEN[1] : w < 0.26 ? LINEN[3] : LINEN[4];
+  });
+  if (seed % 2) Y.box(0.1, 0.34, -3.3, -3.16, 0.36, 0.56, GILT[4]);
+  return Y.done();
+}
+
+/** A web a grown man could not break, `r` metres to its ends, slung flat between the stacks. Lies about y 0. */
+export function buildWeb(seed = 1, r = 4) {
+  const Y = yard(8, [-r, r, -0.9, 0.3, -r, r]);
+  const sag = (o) => -0.8 * (1 - (o / r) ** 2);
+  const n = 11;
+  Y.form(-r, r, -0.9, 0.2, -r, r, (x, y, z) => {
+    const o = Math.hypot(x, z);
+    if (o > r) return 1;
+    const a = mod(Math.atan2(z, x) / 6.2832 * n + seed * 0.3, n);
+    const off = Math.abs(a - Math.floor(a) - 0.5);
+    const spoke = off * o * 6.2832 / n < 0.075;
+    // Each ring sags between two spokes.
+    const turn = Math.abs(mod(o + (0.5 - off) * -0.7, 0.62) - 0.31) < 0.065 && o > 0.4 && o < r * 0.86;
+    return (spoke || turn) && Math.abs(y - sag(o)) < 0.07 ? -1 : 1;
+  }, (x, y, z) => (hash3(Math.floor(x * 5), 1, Math.floor(z * 5), seed) > 0.8 ? 0xffffff : LINEN[4]));
+  return Y.done();
+}
+
+/* ------------------------------------------------------------ the belfry ------------------------------------------------------------ */
+
+/** How far a bell comes out `t` of the way down it (0 the crown, 1 the lip), of its own radius. */
+const bellSide = (t) => (t < 0.1 ? 0.3 + t * 2.4 : t < 0.72 ? 0.54 + (t - 0.1) * 0.24 : 0.69 + ((t - 0.72) / 0.28) ** 1.7 * 0.31);
+
+/** A bell `r` metres at the lip, hung from y 0 by its crown: bands, the house's thorns round it, its tongue under it. */
+export function buildBell(seed = 1, r = 2.2) {
+  const tall = r * 1.7;
+  const K = r > 1.6 ? 8 : 10;
+  const Y = yard(K, [-r - 0.1, r + 0.1, -tall - 1.2, 0, -r - 0.1, r + 0.1]);
+  for (const a of [0, 1.571]) Y.form(-0.6, 0.6, -0.66, 0, -0.6, 0.6, (x, y, z) => { const [u, v] = a ? [z, x] : [x, z]; return Math.max(Math.abs(Math.hypot(u, y + 0.34) - 0.26) - 0.1, Math.abs(v) - 0.1); }, BRONZE[4]);
+  const top = -0.55;
+  Y.form(-r, r, top - tall, top, -r, r, (x, y, z) => {
+    const t = (top - y) / tall;
+    const o = Math.hypot(x, z);
+    const R = bellSide(t) * r;
+    return Math.max(o - R, t > 0.17 ? R - 0.26 - o : -1);
+  }, (x, y, z) => {
+    const t = (top - y) / tall;
+    const o = Math.hypot(x, z);
+    if (t > 0.14 && o < bellSide(t) * r - 0.14) return BRONZE[0];
+    const a = Math.atan2(z, x);
+    if (Math.abs(t - 0.14) < 0.022 || Math.abs(t - 0.66) < 0.02 || Math.abs(t - 0.74) < 0.02 || t > 0.95) return BRONZE[5];
+    if (t > 0.18 && t < 0.3) return Math.abs(mod(a * 1.9099 * 2 + 20, 1) - 0.5) < 0.26 ? BRONZE[4] : BRONZE[2];
+    // Green where the wet ran down it.
+    if (vnoise(a * 3, t * 1.2, seed, 1970) > 0.6 + t * 0.06) return mix(BRONZE[2], 0x5c8a78, 0.7);
+    return toneAt(BRONZE, 0.56 - (x / r) * 0.2 + (z / r) * 0.12);
+  });
+  Y.rod(0, 0, top - tall - 0.3, top - 0.4, 0.09, JET[3]);
+  Y.ball(0, top - tall - 0.3, 0, 0.32, 0.36, 0.32, JET);
+  return Y.done();
+}
+
+/** The oak that carries the great bell: two beams and a headstock seven metres across, iron at every joint. Its underside is at y 0. */
+export function buildBellFrame() {
+  const Y = yard(8, [-7, 7, 0, 1.7, -2.4, 2.4]);
+  for (const s of [-1, 1]) Y.box(-7, 7, 0.1, 0.7, s * 1.9 - 0.3, s * 1.9 + 0.3, (x, y, z) => (Math.abs(mod(x, 3.5) - 1.75) < 0.14 ? JET[4] : planks(3, 0.3, y + z, x, 1)));
+  for (const x of [-5.4, 5.4]) Y.box(x - 0.24, x + 0.24, 0, 0.6, -2.4, 2.4, (a, y, z) => planks(5, 0.24, y + a, z, 1));
+  Y.box(-0.44, 0.44, 0.7, 1.4, -2.3, 2.3, (x, y, z) => (Math.abs(Math.abs(z) - 1.9) < 0.18 || Math.abs(z) < 0.14 ? JET[4] : planks(7, 0.3, x, z, 2)));
+  // The wheel its rope runs on.
+  Y.form(0.5, 0.75, 0, 1.7, -0.95, 0.95, (x, y, z) => (Math.abs(Math.hypot(y - 0.86, z) - 0.76) < 0.1 || (Math.hypot(y - 0.86, z) < 0.78 && (Math.abs(z) < 0.06 || Math.abs(y - 0.86) < 0.06)) ? -1 : 1), OAK[5]);
+  return Y.done();
+}
+
+/** Rope as thick as a wrist let fall in a coil, its tail lying where it fell. */
+export function buildRope(seed = 1) {
+  const Y = yard(11, [-1.1, 1.1, 0, 0.6, -1.1, 1.1]);
+  for (const [k, R] of [[0, 0.62], [1, 0.56], [2, 0.48]]) Y.ring((h1(k, seed) - 0.5) * 0.14, 0.09 + k * 0.15, (h1(k, seed, 1) - 0.5) * 0.14, R, 0.085, (x, y, z) => (mod(Math.atan2(z, x) * 5 + y * 6, 1) < 0.3 ? BONE[0] : BONE[2]));
+  Y.bar([0.6, 0.08, 0], [1, 0.08, -0.8], 0.08, BONE[2]);
+  Y.box(-0.1, 0.12, 0, 0.42, -0.1, 0.12, VELVET[3]);
+  return Y.done();
+}
+
+/* ------------------------------------------------------------ the last hall and what is behind it ------------------------------------------------------------ */
+
+/** The high seat: black oak and tarnished silver, wings of a bat for its back, oxblood where he sits. Three metres broad; faces +z. */
+export function buildHighSeat() {
+  const Y = yard(12, [-2.5, 2.5, 0, 6.2, -0.9, 1.6]);
+  for (const [y, w, z] of [[0, 1.75, 1.55], [0.22, 1.5, 1.25]]) Y.box(-w, w, y, y + 0.22, -0.9, z, (x, b, c) => (c > z - 0.12 || Math.abs(x) > w - 0.12 ? SILVER[3] : JET[2]));
+  Y.box(-0.95, 0.95, 0.44, 1.2, -0.7, 0.8, (x, y, z) => (z > 0.7 ? (Math.abs(x) > 0.8 || y > 1.08 ? SILVER[3] : Math.hypot(x, y - 0.8) < 0.2 ? RED : VELVET[1]) : OAK[1]));
+  Y.box(-0.78, 0.78, 1.2, 1.42, -0.5, 0.78, (x, y, z) => (Math.abs(x) > 0.68 || z > 0.68 ? VELVET[4] : VELVET[3]));
+  for (const s of [-1, 1]) {
+    Y.box(s * 0.98 - 0.16, s * 0.98 + 0.16, 0.44, 1.86, -0.6, 0.7, (x, y, z) => (y > 1.74 ? OAK[5] : mod(z, 0.42) < 0.1 ? SILVER[2] : OAK[2]));
+    Y.ball(s * 0.98, 1.96, 0.62, 0.2, 0.2, 0.22, SILVER);
+    Y.rod(s * 1.12, -0.6, 0.44, 4.5, 0.16, (x, y) => (mod(y, 0.9) < 0.12 ? SILVER[4] : OAK[3]));
+    candle(Y, s * 1.12, 4.5, -0.6, 0.4, 0.09);
+    // A wing: three fingers and the skin between them.
+    Y.form(s < 0 ? -2.5 : 0.8, s < 0 ? -0.8 : 2.5, 2.3, 6.1, -0.86, -0.62, (x, y) => {
+      const u = (Math.abs(x) - 0.8) / 1.7;
+      const head = 4.1 + u * 1.7 - u ** 3 * 0.5;
+      const foot = 2.5 + u * 1.7 + Math.abs(mod(u * 3, 1) - 0.5) * 0.8;
+      return Math.max(y - head, foot - y);
+    }, (x, y, z) => {
+      const u = (Math.abs(x) - 0.8) / 1.7;
+      const head = 4.1 + u * 1.7 - u ** 3 * 0.5;
+      return head - y < 0.18 || Math.abs(mod(u * 3 + 0.5, 1) - 0.5) < 0.09 ? SILVER[z > -0.74 ? 4 : 2] : VELVET[1 + (Math.floor(y * 2) & 1)];
+    });
+  }
+  Y.form(-1, 1, 1.42, 5.2, -0.86, -0.5, (x, y) => y - 4.9 + Math.abs(x) ** 1.6 * 0.9, (x, y, z) => {
+    if (Math.abs(x) > 0.84 || y > 4.7 - Math.abs(x) ** 1.6 * 0.9) return SILVER[3];
+    const [u, v] = [mod(x + (Math.floor(y / 0.4) & 1) * 0.2, 0.4) - 0.2, mod(y, 0.4) - 0.2];
+    return Math.hypot(u, v) < 0.07 ? SILVER[4] : VELVET[Math.abs(u) + Math.abs(v) > 0.3 ? 1 : 3];
+  });
+  // The house's crescent over his head.
+  Y.form(-0.8, 0.8, 4.6, 6.1, -0.8, -0.56, (x, y) => Math.max(Math.hypot(x, y - 5.3) - 0.72, 0.56 - Math.hypot(x, y - 5.52)), SILVER[5]);
+  Y.ball(0, 5.36, -0.66, 0.2, 0.2, 0.16, RED);
+  return Y.done();
+}
+
+/** A metre of silvered lip along a runnel, let in flush with the floor but for a finger: its outer side is +z. */
+export function buildLip(kind = 0) {
+  const Y = yard(12, [-0.5, 0.5, 0, 0.34, -0.12, 0.42]);
+  Y.box(-0.5, 0.5, 0, 0.17, -0.1, 0.42, (x, y, z) => (z > 0.3 ? SILVER[3] : z < 0 ? JET[3] : SILVER[2]));
+  if (kind) { Y.ball(0, 0.18, 0.2, 0.13, 0.15, 0.13, SILVER); }
+  return Y.done();
+}
+
+/** A bat's face in black stone, its mouth a spout: 1.5 m broad, the lip at 1.9 m. Back to -z. */
+export function buildSpout() {
+  return cast(carveForm({
+    K: 10, box: [-1.1, 1.1, 0.9, 3.9, -0.3, 1.2], blend: 0.12, core: JET[1],
+    shapes: [
+      slab('back', [0, 2.3, -0.12], [0.95, 1.2, 0.14], 0.08), ell('face', [0, 2.36, 0.2], [0.6, 0.6, 0.5]), ell('face', [0, 2.12, 0.6], [0.34, 0.24, 0.36]), ell('mouth', [0, 1.9, 0.72], [0.24, 0.1, 0.34], { hard: true }),
+      ...both((k) => [ell('eye', [k * 0.25, 2.54, 0.6], [0.11, 0.08, 0.1], { hard: true }), path('face', [[k * 0.46, 2.7, 0.12], [k * 0.62, 3.2, 0.06], [k * 0.72, 3.6, 0.02]], 0.22, 0.06), path('fang', [[k * 0.17, 1.98, 0.92], [k * 0.15, 1.7, 0.94]], 0.05, 0.03, { hard: true })]),
+    ],
+    paint: (q) => (q.d > 0 ? 0 : q.tag === 'eye' ? RED : q.tag === 'fang' ? BONE[4] : q.tag === 'mouth' ? VELVET[1] : q.tag === 'back' ? (Math.max(Math.abs(q.x) - 0.75, Math.abs(q.y - 2.3) - 1) > 0 ? ASH[4] : ASH[2]) : turned(JET, q, 0.2)),
+  }), 1);
+}
+
+/** A little stand of silver with a card on it, a name on the card in silver ink; a candle beside it. Faces +z. */
+export function buildCardStand() {
+  const Y = yard(16, [-0.5, 0.5, 0, 1.9, -0.4, 0.4]);
+  Y.rod(0, 0, 0, 0.1, 0.3, SILVER[2]);
+  Y.rod(0, 0, 0.1, 0.22, 0.16, SILVER);
+  Y.rod(0, 0, 0.22, 1.1, 0.055, SILVER[3]);
+  Y.ball(0, 0.66, 0, 0.1, 0.1, 0.1, SILVER);
+  Y.form(-0.44, 0.44, 1, 1.62, -0.3, 0.3, (x, y, z) => Math.abs(y - 1.2 + z * 0.9) - 0.06, SILVER[2]);
+  Y.form(-0.34, 0.34, 1, 1.7, -0.24, 0.24, (x, y, z) => Math.abs(y - 1.3 + z * 0.9) - 0.045, (x, y, z) => (Math.abs(x) > 0.29 || Math.abs(z) > 0.2 ? SILVER[4] : Math.abs(z + 0.06) < 0.035 && Math.abs(x) < 0.2 ? JET[2] : Math.hypot(x, z - 0.09) < 0.06 ? ROSE[2] : LINEN[5]));
+  Y.box(0.36, 0.5, 1.08, 1.14, -0.07, 0.07, SILVER[4]);
+  candle(Y, 0.43, 1.14, 0, 0.26, 0.06);
+  return Y.done();
+}
+
+/** The false moon: a drum of silvered glass `r` across its half with a lamp in it that nobody trims, in a ring of silver thorns. Its middle is at y 0; faces +z. */
+export function buildMoon(r = 2.4) {
+  const Y = yard(9, [-r - 0.6, r + 0.6, -r - 0.6, r + 0.6, -0.4, 0.6]);
+  Y.form(-r, r, -r, r, -0.2, 0.5, (x, y, z) => Math.hypot(x, y, z * 3.4) - r, (x, y) => {
+    const sea = vnoise(x * 0.9 + 4, y * 0.9, 3, 1980) * 0.7 + vnoise(x * 2.4, y * 2.4, 5, 1981) * 0.3;
+    return (sea > 0.6 ? 0x9ab4e0 : sea > 0.5 ? 0xc0d4f4 : 0xe8f2ff) | GLOW;
+  });
+  Y.form(-r - 0.6, r + 0.6, -r - 0.6, r + 0.6, -0.3, 0.2, (x, y) => {
+    const o = Math.hypot(x, y);
+    const a = Math.abs(mod(Math.atan2(y, x) / 6.2832 * 20, 1) - 0.5);
+    return Math.max(r - 0.05 - o, o - r - 0.18 - Math.max(0, 0.42 - a * 1.8));
+  }, (x, y) => (x + y > 0 ? SILVER[2] : SILVER[4]));
+  return Y.done();
+}
+
+/* ------------------------------------------------------------ the doors ------------------------------------------------------------ */
+
+/** One leaf of a door `w` broad and `tall`: black oak in planks, iron strapped over it, a ring to pull. Hinged at x 0 and reaching to +x. */
+export function buildDoorLeaf(w = 3.9, tall = 6.4, flip = false) {
+  const Y = yard(9, [0, w, 0, tall, -0.3, 0.3]);
+  // Two leaves make one pointed head between them.
+  const head = (x) => tall - ((w - x) / w) ** 2 * 2.1;
+  Y.form(0, w, 0.06, tall, -0.18, 0.18, (x, y) => y - head(x), (x, y) => (x > w - 0.14 || head(x) - y < 0.16 || x < 0.12 ? OAK[4] : planks(flip ? 5 : 3, 0.48, x, y, 0)));
+  for (const y of [0.7, 2.6, 4.2]) {
+    Y.form(0, w, y - 0.5, y + 0.5, -0.27, 0.27, (x, b) => (b > head(x) - 0.1 ? 1 : Math.abs(b - y) - (x > w - 0.8 ? 0.13 + Math.max(0, 0.24 - Math.abs(x - w + 0.5)) : 0.13)), (x, b) => (Math.abs(mod(x, 0.6) - 0.3) < 0.07 && Math.abs(b - y) < 0.07 ? SILVER[4] : JET[4]));
+  }
+  for (const s of [-1, 1]) Y.form(w - 0.75, w - 0.1, 1.2, 1.95, s * 0.24 - 0.06, s * 0.24 + 0.06, (x, y) => Math.abs(Math.hypot(x - w + 0.42, y - 1.6) - 0.24) - 0.065, SILVER[3]);
+  // Half of the house's crescent on each, thorned.
+  Y.form(w - 1.2, w, 3, 4, -0.24, 0.24, (x, y) => Math.abs(Math.hypot(x - w, y - 3.45) - 0.66) - 0.11, SILVER[3]);
+  return Y.done();
+}
+
+/** What stands round a door in a hall: a clustered pier on either hand and a pointed arch between them, thorns and a socket for its eye at the head. `half` metres to the middle of each pier. */
+export function buildGateway(half = 5.6) {
+  const top = 9.4;
+  const Y = yard(8, [-half - 1.3, half + 1.3, 0, top + 1, -0.9, 0.9]);
+  const stone = ashlar(9, { w: 1.1, h: 0.7, j: 0.13 });
+  const spring = 3.5;
+  const inner = half - 0.9;
+  // Struck from the far side of either pier.
+  const R = inner * 1.06;
+  const arc = (x, y) => Math.hypot(Math.abs(x) + R - inner, y - spring) - R;
+  for (const s of [-1, 1]) {
+    const cx = s * half;
+    Y.box(cx - 1.2, cx + 1.2, 0, 0.6, -0.9, 0.9, ASH[2]);
+    Y.box(cx - 1.1, cx + 1.1, 0.6, 0.8, -0.8, 0.8, ASH[4]);
+    Y.form(cx - 1.1, cx + 1.1, 0.8, spring - 0.7, -0.9, 0.9, (x, y, z) => Math.min(Math.max(Math.abs(x - cx) - 0.72, Math.abs(z) - 0.52), Math.hypot(Math.abs(x - cx) - 0.6, Math.abs(z) - 0.42) - 0.26, Math.hypot(x - cx, Math.abs(z) - 0.5) - 0.24), stone);
+    Y.form(cx - 1.2, cx + 1.2, spring - 0.7, spring, -0.9, 0.9, (x, y, z) => Math.max(Math.abs(x - cx) - 0.86 - (y - spring + 0.7) * 0.4, Math.abs(z) - 0.62 - (y - spring + 0.7) * 0.36), (x, y, z) => (y > spring - 0.16 ? ASH[5] : Math.abs(mod(x + z, 0.44) - 0.22) < 0.07 ? ASH[1] : ASH[3]));
+    // A pinnacle over each.
+    Y.form(cx - 0.8, cx + 0.8, spring, 8.4, -0.8, 0.8, (x, y, z) => Math.max(Math.abs(x - cx), Math.abs(z)) - (y < 6 ? 0.52 : 0.62 * (1 - (y - 6) / 2.4)), (x, y, z) => (y > 5.8 && mod(y, 0.6) < 0.16 ? ASH[5] : stone(x, y, z)));
+    for (const z of [0.72, -0.72]) {
+      Y.box(cx - 0.18, cx + 0.18, 2.6, 2.78, Math.min(z, z * 1.2), Math.max(z, z * 1.2), JET[4]);
+      candle(Y, cx, 2.78, z * 1.04, 0.5, 0.1);
+    }
+  }
+  Y.form(-half, half, spring, top + 1, -0.62, 0.62, (x, y) => Math.max(-arc(x, y), arc(x, y) - 1.05), (x, y, z) => {
+    const d = arc(x, y);
+    if (d < 0.2 || d > 0.88) return ASH[4];
+    if (Math.abs(z) > 0.5) return ASH[mod(Math.atan2(y - spring, Math.abs(x) + R - inner) * R, 0.9) < 0.13 ? 1 : 3];
+    return ASH[2];
+  });
+  // Thorns of iron up the back of it.
+  for (let k = 0; k < 9; k++) for (const s of [-1, 1]) {
+    const a = 0.12 + k * 0.095;
+    const [x, y] = [s * (Math.cos(a) * (R + 1.05) - R + inner), spring + Math.sin(a) * (R + 1.05)];
+    if (s * x > 0.8 && y < top + 0.6) Y.bar([x, y - 0.1, 0], [x + s * Math.cos(a) * 0.5, y + Math.sin(a) * 0.5 + 0.16, 0], 0.075, SILVER[2]);
+  }
+  // The key of it: a ring for the red glass.
+  const ky = spring + Math.sqrt(R * R - (R - inner) ** 2) + 0.55;
+  Y.form(-1.1, 1.1, ky - 1.1, ky + 1.1, -0.8, 0.8, (x, y, z) => Math.max(Math.hypot(x, y - ky) - 0.98, 0.64 - Math.hypot(x, y - ky) - (Math.abs(z) < 0.5 ? 9 : 0)), (x, y, z) => (Math.abs(z) > 0.68 ? SILVER[3] : JET[2]));
+  return { parts: Y.done(), eye: ky, top };
+}
+
+/** The door behind the high seat, one leaf of it standing open on the dark: seven metres of black stone with a red thread at its foot. Back to -z. */
+export function buildFontDoor(half = 3) {
+  const Y = yard(9, [-half - 1.4, half + 1.4, 0, 8, -0.5, 0.6]);
+  const stone = ashlar(12, { w: 1.1, h: 0.6, ramp: JET, lift: 1, j: 0.12 });
+  const spring = 2.8;
+  const R = half * 1.15;
+  const arc = (x, y) => (y < spring ? Math.abs(x) - half : Math.hypot(Math.abs(x) + R - half, y - spring) - R);
+  Y.form(-half - 1.2, half + 1.2, 0, 8, -0.5, 0.4, (x, y) => Math.max(-arc(x, y), arc(x, y) - 1.1), (x, y, z) => { const d = arc(x, y); return d < 0.24 ? SILVER[3] : d > 0.9 ? JET[4] : stone(x, y, z); });
+  for (let k = 0; k < 11; k++) { const a = 0.05 + k * 0.304; bloom(Y, Math.cos(a) * (half + 0.55), spring + Math.sin(a) * (half + 0.95), 0.4, 0.2, 'z', k); }
+  return Y.done();
+}
+
+/* ------------------------------------------------------------ what still stands out of the wood ------------------------------------------------------------ */
+
+/** A round tower of the gatehouse, gone down to its upper windows and leaning `dx`, `dz` metres over its height: 3.4 m across its half, battlements round its head. `cap` 1 keeps the roof on. */
+export function buildSunkTower(seed = 1, dx = 0.8, dz = -0.4, cap = 0) {
+  const R = 3.3;
+  const wall = 6.4;
+  const tall = cap ? 14.6 : 9.4;
+  const Y = yard(5, [-5.4, 5.4, -1.4, tall, -5.4, 5.4]);
+  const inner = (y) => [dx * (y / 9), dz * (y / 9)];
+  const stone = ashlar(seed, { w: 1.3, h: 0.8, ramp: JET, lift: 1, j: 0.2 });
+  Y.form(-5.4, 5.4, -1.4, tall, -5.4, 5.4, (x, y, z) => {
+    const [ox, oz] = inner(y);
+    const [px, pz] = [x - ox, z - oz];
+    const o = Math.hypot(px, pz);
+    const a = Math.atan2(pz, px);
+    if (y < wall) {
+      // A plinth, a string half way, and four windows looking out just over the leaves.
+      const swell = y < 0.5 ? 0.3 : Math.abs(y - 3.6) < 0.2 ? 0.22 : 0;
+      const w = Math.abs(mod(a / 1.5708 + 0.5, 1) - 0.5) * 1.5708 * R;
+      if (y > 0.7 && y < 3 && w < 0.52 - Math.max(0, y - 2.3) * 0.7 && o > R - 0.45) return 1;
+      return o - R - swell;
+    }
+    // Corbels, a walk, and the teeth of it.
+    if (y < 7.4) return o - R - (y - wall) * 0.75;
+    if (cap && y > 8.6) return o - (R + 0.5) * (1 - (y - 8.6) / 5.6);
+    const lip = Math.max(o - R - 0.75, y < 7.7 ? -1 : R + 0.05 - o);
+    if (y < 8.2) return lip;
+    return y < 9.2 && mod(a * 1.9099 + 0.2, 1) < 0.58 && hash3(Math.floor(a * 1.9099 + 0.2 + 9), 2, seed, 44) > 0.14 ? lip : 1;
+  }, (x, y, z) => {
+    const [ox, oz] = inner(y);
+    const [px, pz] = [x - ox, z - oz];
+    const o = Math.hypot(px, pz);
+    const a = Math.atan2(pz, px);
+    const lit = 0.1 * (px / R) + 0.12 * (pz / R);
+    if (cap && y > 8.6) return mod(y + (Math.floor(a * 6) & 1) * 0.3, 0.8) < 0.22 ? 0x20222e : lit > 0 ? 0x4a5068 : 0x363a50;
+    if (y > 0.7 && y < 3 && o < R - 0.4) return Math.abs(mod(a / 1.5708 + 0.5, 1) - 0.5) < 0.03 || Math.abs(y - 1.7) < 0.12 ? JET[2] : RED;
+    if (y > wall) return y < 7.4 && Math.abs(mod(a * 3.8197, 1) - 0.5) < 0.2 ? JET[1] : Math.abs(y - 7.5) < 0.12 || y > 9 ? ASH[4] : mix(JET[4], ASH[2], 0.5);
+    if (y < 0.5 || Math.abs(y - 3.6) < 0.2) return ASH[2];
+    // The wood has been at it: moss on the weather side, ivy up out of the leaves.
+    if (vnoise(a * 1.6, y * 0.7, seed, 1990) > 0.56 + y * 0.04) return LEAF[1 + (hash3(Math.floor(a * 5), Math.floor(y * 3), 4, seed) > 0.5 ? 1 : 0)];
+    return stone(a * R, y, 0);
+  });
+  return Y.done();
+}
+
+const RUST = [0x2a2024, 0x3e2a26, 0x5e3a2a, 0x865034];
+/** The front between the towers: seven metres of black wall, broken battlements on it, a rusted portcullis down in an arch filled with earth. Faces +z. */
+export function buildSunkFront(seed = 1) {
+  const Y = yard(6, [-4.6, 4.6, -1, 9.2, -1.8, 2]);
+  const stone = ashlar(seed, { w: 1.3, h: 0.7, ramp: JET, lift: 1, j: 0.16 });
+  const arch = (x, y) => (y < 1.5 ? Math.abs(x) - 3 : Math.hypot(Math.abs(x) + 1.2, y - 1.5) - 4.2);
+  Y.form(-4.6, 4.6, -1, 7, -1.5, 1.2, (x, y, z) => (z > 0 && arch(x, y) < 0 ? 1 : -1), (x, y, z) => {
+    const d = arch(x, y);
+    if (z > -0.2 && d < 0.5) return Math.abs(mod(Math.atan2(y - 2.6, x) * 4, 1) - 0.5) < 0.1 ? ASH[1] : ASH[4];
+    if (z <= 0.2 && d < 0) return JET[1];
+    if (Math.abs(y - 6.8) < 0.2) return ASH[4];
+    return vnoise(x * 0.8, y * 0.6, seed, 1991) > 0.62 + y * 0.02 ? LEAF[1] : stone(x, y, z);
+  });
+  // The portcullis, let down when the castle went and never got up again.
+  for (let x = -2.7; x <= 2.71; x += 0.9) Y.form(x - 0.12, x + 0.12, -0.2, 6, 0.36, 0.66, (a, y) => arch(a, y) + 0.05, (a, y) => (vnoise(y * 1.4, x, seed, 1992) > 0.55 ? RUST[2] : RUST[1]));
+  for (let y = 0.7; y < 5.6; y += 1.05) Y.form(-3, 3, y - 0.12, y + 0.12, 0.4, 0.74, (x, b) => arch(x, b) + 0.05, (x) => (mod(x, 0.9) < 0.2 ? RUST[3] : RUST[vnoise(x * 1.4, 3, seed, 1993) > 0.5 ? 2 : 0]));
+  // The walk over it: a parapet with half its teeth gone, and the house's crescent under that.
+  Y.box(-4.6, 4.6, 7, 7.3, -1.7, 1.6, ASH[3]);
+  Y.box(-4.6, 4.6, 7.3, 7.8, 1.1, 1.6, stone);
+  for (let k = 0; k < 6; k++) if (k !== 3) Y.box(-4.4 + k * 1.55, -3.5 + k * 1.55, 7.8, k === 4 ? 8.2 : 8.9, 1.1, 1.6, (x, y) => (y > 8.7 ? ASH[4] : JET[4]));
+  Y.form(-0.8, 0.8, 5.6, 7.2, 1.2, 1.6, (x, y) => Math.max(Math.hypot(x, y - 6.36) - 0.68, 0.5 - Math.hypot(x, y - 6.58)), SILVER[4]);
+  return Y.done();
+}
+
+/** Leaves swept into a heap as high as a hunter's belt, and red roses growing on it. */
+export function buildLeafHeap(seed = 1, w = 1.8) {
+  const Y = yard(9, [-w - 0.2, w + 0.2, 0, 1.7, -w - 0.2, w + 0.2]);
+  const gold = [0x5a3418, 0x7c4a1e, 0x9a6226, 0xb47a30, 0x8a3a22];
+  Y.form(-w, w, 0, 1.2, -w, w, (x, y, z) => y - 1.05 * Math.max(0, 1 - (Math.hypot(x, z * 1.15) / w) ** 1.6) - (vnoise(x * 3, z * 3, seed, 1995) - 0.5) * 0.24, (x, y, z) => gold[Math.floor(vnoise(x * 4, y * 4, z * 4, seed + 1996) * 4.99)]);
+  for (let k = 0; k < 7; k++) {
+    const a = k * 2.4 + seed;
+    const r = 0.2 + (k / 7) * w * 0.62;
+    const [x, z] = [Math.cos(a) * r, Math.sin(a) * r];
+    const y = 1.05 * Math.max(0, 1 - (r / w) ** 1.6);
+    Y.bar([x, y - 0.1, z], [x + Math.cos(a) * 0.16, y + 0.34, z + Math.sin(a) * 0.16], 0.05, LEAF[2]);
+    bloom(Y, x + Math.cos(a) * 0.16, y + 0.42, z + Math.sin(a) * 0.16, 0.17, 'y', k + seed);
+  }
+  return Y.done();
+}
+
+/** What a broom leaves: a wind-row of leaves along the edge of a path, two metres of it along z. */
+export function buildLeafRow(seed = 1) {
+  const Y = yard(9, [-0.5, 0.5, 0, 0.4, -1, 1]);
+  const gold = [0x5a3418, 0x7c4a1e, 0x9a6226, 0xb47a30, 0x8a3a22];
+  Y.form(-0.5, 0.5, 0, 0.36, -1, 1, (x, y, z) => y - 0.3 * (1 - Math.abs(x + Math.sin(z * 2.4 + seed) * 0.1) * 2.4) - (vnoise(x * 5, z * 5, seed, 1997) - 0.5) * 0.24, (x, y, z) => gold[Math.floor(vnoise(x * 5, y * 5, z * 5, seed + 1998) * 4.99)]);
   return Y.done();
 }
