@@ -778,7 +778,7 @@ export class World {
       else if (msg.type === 'pvp_leave') this.pvp.leave(session);
       else if (msg.type === 'pvp_status') this.pvp.status(session);
       else if (msg.type === 'pvp_again') this.pvp.again(session);
-      else if (msg.type === 'pvp_challenge') this.pvp.calls.challenge(session, msg.target_id).catch((err) => this.actionError(session, err));
+      else if (msg.type === 'pvp_challenge') this.pvp.calls.challenge(session, msg.target_id);
       else if (msg.type === 'pvp_challenge_answer') this.pvp.calls.answer(session, msg.id, msg.accept === true);
       else if (msg.type === 'pvp_challenge_cancel') this.pvp.calls.withdraw(session);
       else if (msg.type === 'pvp_prefs') this.pvp.calls.prefs(session, msg);

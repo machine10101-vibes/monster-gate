@@ -21,6 +21,7 @@ import { refreshStatOverrides } from './statLoad.js';
 import { appliedStatVersion } from '../data/statOverrides.js';
 import { Coliseum } from '../systems/coliseum.js';
 import { mountColiseum } from '../ui/coliseum.js';
+import { readPvpPrefs } from '../systems/pvpPrefs.js';
 
 export { PROTOCOL, TYPES, HELLO_CAPS, encode, parseFrame, parseWorldFlags, resolveWorldUrl };
 
@@ -231,9 +232,12 @@ export class MmoClient {
     this.updatePvpBoard();
   }
 
-  showPvpPanel() {
+  /** `away`: opened from the hunter's own menus, not at the sign in Gilantre, so walking off does not close it. */
+  showPvpPanel({ away = false, tab = 'fight' } = {}) {
     const ui = this.pvpBoard;
     if (!ui || this.you?.guest !== false) return;
+    this.pvpPanelAway = away;
+    ui.open?.(tab);
     ui.root.style.display = 'block';
     const panel = ui.q('[data-panel]');
     if (panel) panel.style.display = 'block';
@@ -262,6 +266,11 @@ export class MmoClient {
     this.ws.send(encode(type, extra));
     return true;
   }
+
+  /** Ask another hunter to a duel that costs nobody anything (server/pvpCalls.js). */
+  challengePvp(id) { return this.sendPvp('pvp_challenge', { target_id: String(id || '').replace(/^wv:/, '') }); }
+  /** What this hunter wants to hear of the Colosseum: told on joining, and when they change it in Options. */
+  sendPvpPrefs(prefs = readPvpPrefs()) { return this.ws?.readyState === 1 && this.sendPvp('pvp_prefs', prefs); }
 
   queuePvp(mode) { return this.sendPvp('pvp_queue', { mode }); }
 
@@ -606,6 +615,11 @@ export class MmoClient {
     }
     if (msg.type === 'pvp_waiting') { this.coliseum.onWaiting(msg); return; }
     if (msg.type === 'pvp_status') { this.coliseum.onStatus(msg); return; }
+    if (msg.type === 'pvp_call') { this.mountPvpBoard(); this.coliseum.onCall(msg); return; }
+    if (msg.type === 'pvp_challenged') { this.mountPvpBoard(); this.coliseum.onChallenged(msg); return; }
+    if (msg.type === 'pvp_challenge') { this.mountPvpBoard(); this.coliseum.onChallenge(msg); return; }
+    if (msg.type === 'pvp_again') { this.coliseum.onAgain(msg); return; }
+    if (msg.type === 'pvp_standings') { this.coliseum.onStandings(msg); return; }
     if (msg.type === 'pvp_roll') return;
     if (msg.type === 'pvp_match_found') {
       this.pvpProposalId = msg.proposal_id;
@@ -935,6 +949,8 @@ export class MmoClient {
       this.game?.clearGroundItems?.();
       this.updatePvpBoard();
       this.game?.syncPvpRank?.();
+      this.pvpDuels = msg.pvp_duels === true;
+      if (this.pvpDuels) this.sendPvpPrefs();
       this.features = Array.isArray(msg.features) ? msg.features.slice() : [];
       this.canSaveLogoutPosition = msg.logout_position === true;
       this.canSplitMarket = msg.market_dual_prices === true;
@@ -985,7 +1001,7 @@ export class MmoClient {
     } else if (msg.type === TYPES.error) {
       if (String(msg.code || '').startsWith('pvp')) {
         // In a match these are strikes and steps that came a moment too soon or too far off: the next one lands.
-        if (this.pvpMatchId) return;
+        if (this.pvpMatchId && !this.coliseum.match?.result) return;
         this.coliseum.refused(msg.message || 'The Colosseum turned that down.');
         toast(this.game, msg.message || 'The Colosseum turned that down.', 2600);
         return;

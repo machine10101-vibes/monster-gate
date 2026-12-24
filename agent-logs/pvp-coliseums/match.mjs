@@ -52,6 +52,8 @@ async function hunter(who) {
   await page.evaluate((token) => localStorage.setItem('monster-gate-account-session', JSON.stringify({ accessToken: token })), who);
   await page.evaluate(async () => { const g = window.__game; history.replaceState({}, '', `${location.pathname}${location.search}&mmo=1`); g.hud.closePanel?.(); await g.ensureOnlineClient(); });
   await page.waitForFunction(() => window.__game?.worldView?.status === 'online' && !window.__game.worldHold.held, null, { timeout: 120000 });
+  // The live site boots with friends and parties online; a debug page has to be told once it is.
+  await page.evaluate(async () => { const g = window.__game; g.social?.uiOff?.(); g.social = null; (await import('/src/social/index.js')).attachSocial(g, '?mmo=1'); });
   await page.evaluate(() => {
     window.__frames = [];
     window.__game.mmo.ws.addEventListener('message', (e) => { try { const m = JSON.parse(e.data); if (String(m.type).startsWith('pvp') || m.type === 'error') window.__frames.push(m); } catch { /* not JSON */ } });

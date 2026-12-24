@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { encode } from '../protocol.js';
 import { createPvpRuntime } from '../pvp.js';
 import { ARENAS, ARENA_CENTRE as C } from '../../src/data/arenas.js';
 import { BATTLES_KEPT, normalizePvpLog, recordPvpBattle } from '../../src/data/pvpLog.js';
 import { openPersistence } from '../store.js';
+import { hello, once, open, startWorld } from './lib/helpers.js';
 
 /** Getting a fight, and what is kept of it: challenges, calls to arms, going again, the last battles and the standings. */
 function hall({ names = ['ann', 'bea', 'cal'], parties = [], rows = [], blocked = [] } = {}) {
@@ -15,8 +17,7 @@ function hall({ names = ['ann', 'bea', 'cal'], parties = [], rows = [], blocked 
     dirty: new Set(),
     social: {
       parties: { partyOf: (id) => w.parties.find((p) => p.members.some((m) => m.id === id)) || null }, onZone() {},
-      findOnline: (ref) => [...w.world.players.values()].find((p) => p.id === ref || p.name === ref) || null,
-      blocked: async (a, b) => blocked.includes(`${a}>${b}`), ignored: async () => false,
+      unwelcome: (target, actor) => blocked.includes(`${target}>${actor}`),
     },
     _send: (ws, type, data) => w.frames.push({ to: ws, type, ...data }),
     sendSnapshot() {}, persistPose() {},
@@ -37,8 +38,8 @@ function hall({ names = ['ann', 'bea', 'cal'], parties = [], rows = [], blocked 
     w.t += 1000;
     return w.pvp.attack(w.p(a), b);
   };
-  w.duel = async (a, b) => {
-    await w.pvp.calls.challenge(w.p(a), b);
+  w.duel = (a, b) => {
+    w.pvp.calls.challenge(w.p(a), b);
     return w.pvp.calls.answer(w.p(b), w.last(b, 'pvp_challenged').id, true);
   };
   return w;
@@ -47,7 +48,7 @@ const refused = (code, words) => (err) => err.code === code && words.test(err.me
 
 test('a hunter challenges another, who fights them at once and for no points', async () => {
   const w = hall();
-  await w.pvp.calls.challenge(w.p('ann'), 'bea');
+  w.pvp.calls.challenge(w.p('ann'), 'bea');
   assert.equal(w.last('ann', 'pvp_challenge').status, 'sent');
   const asked = w.last('bea', 'pvp_challenged');
   assert.deepEqual([asked.status, asked.from.name, asked.from.rating, asked.expires_in], ['open', 'Ann', 1000, 30_000]);
@@ -67,45 +68,45 @@ test('a hunter challenges another, who fights them at once and for no points', a
 
 test('a challenge can be turned down, withdrawn, left to run out and answered by one back', async () => {
   const w = hall();
-  await w.pvp.calls.challenge(w.p('ann'), 'bea');
+  w.pvp.calls.challenge(w.p('ann'), 'bea');
   w.pvp.calls.answer(w.p('bea'), w.last('bea', 'pvp_challenged').id, false);
   assert.deepEqual([w.last('ann', 'pvp_challenge').status, w.last('ann', 'pvp_challenge').message], ['declined', 'Bea said not now.']);
   w.t += 5000;
-  await assert.rejects(w.pvp.calls.challenge(w.p('ann'), 'bea'), refused('pvp_challenge', /not now/), 'and is not asked again at once');
+  assert.throws(() => w.pvp.calls.challenge(w.p('ann'), 'bea'), refused('pvp_challenge', /not now/), 'and is not asked again at once');
   w.t += 60_000;
   w.pvp.tick();
-  await w.pvp.calls.challenge(w.p('ann'), 'bea');
-  await assert.rejects(w.pvp.calls.challenge(w.p('cal'), 'bea'), refused('pvp_challenge', /already has/));
+  w.pvp.calls.challenge(w.p('ann'), 'bea');
+  assert.throws(() => w.pvp.calls.challenge(w.p('cal'), 'bea'), refused('pvp_challenge', /already has/));
   w.pvp.calls.withdraw(w.p('ann'));
   assert.equal(w.last('bea', 'pvp_challenged').status, 'gone');
   w.t += 3000;
-  await w.pvp.calls.challenge(w.p('ann'), 'bea');
+  w.pvp.calls.challenge(w.p('ann'), 'bea');
   w.t += 30_000;
   w.pvp.tick();
   assert.equal(w.last('ann', 'pvp_challenge').status, 'expired');
   assert.equal(w.pvp.calls.challenges.size, 0);
-  await w.pvp.calls.challenge(w.p('ann'), 'bea');
+  w.pvp.calls.challenge(w.p('ann'), 'bea');
   w.t += 3000;
-  await w.pvp.calls.challenge(w.p('bea'), 'ann');
+  w.pvp.calls.challenge(w.p('bea'), 'ann');
   assert.equal(w.pvp.matches.size, 1, 'two hunters who challenge each other are fighting');
 });
 
 test('nobody is challenged who cannot or will not fight', async () => {
   const w = hall({ blocked: ['u-cal>u-ann'] });
-  await assert.rejects(w.pvp.calls.challenge(w.p('ann'), 'ann'), refused('pvp_challenge', /yourself/));
-  await assert.rejects(w.pvp.calls.challenge(w.p('ann'), 'nobody'), refused('pvp_challenge', /not online/));
-  await assert.rejects(w.pvp.calls.challenge(w.p('ann'), 'cal'), refused('pvp_challenge', /not taking challenges/), 'a hunter who blocked them does not hear of it, nor is it said why');
+  assert.throws(() => w.pvp.calls.challenge(w.p('ann'), 'ann'), refused('pvp_challenge', /yourself/));
+  assert.throws(() => w.pvp.calls.challenge(w.p('ann'), 'nobody'), refused('pvp_challenge', /not online/));
+  assert.throws(() => w.pvp.calls.challenge(w.p('ann'), 'cal'), refused('pvp_challenge', /not taking challenges/), 'a hunter who blocked them does not hear of it, nor is it said why');
   w.t += 3000;
   w.pvp.calls.prefs(w.p('bea'), { duels: false });
-  await assert.rejects(w.pvp.calls.challenge(w.p('ann'), 'bea'), refused('pvp_challenge', /not taking challenges/));
+  assert.throws(() => w.pvp.calls.challenge(w.p('ann'), 'bea'), refused('pvp_challenge', /not taking challenges/));
   w.pvp.calls.prefs(w.p('bea'), {});
   w.p('bea').riftRunId = 'r1';
   w.t += 3000;
-  await assert.rejects(w.pvp.calls.challenge(w.p('ann'), 'bea'), refused('pvp_challenge', /in the middle/));
+  assert.throws(() => w.pvp.calls.challenge(w.p('ann'), 'bea'), refused('pvp_challenge', /in the middle/));
   w.p('bea').riftRunId = null;
-  await assert.rejects(w.pvp.calls.challenge(w.p('ann'), 'bea'), refused('pvp_challenge', /Wait a moment/));
+  assert.throws(() => w.pvp.calls.challenge(w.p('ann'), 'bea'), refused('pvp_challenge', /Wait a moment/));
   w.t += 3000;
-  await w.pvp.calls.challenge(w.p('ann'), 'bea');
+  w.pvp.calls.challenge(w.p('ann'), 'bea');
   w.world.players.get('ann').gone = true;
   assert.throws(() => w.pvp.calls.answer(w.p('bea'), w.last('bea', 'pvp_challenged').id, true), refused('pvp_challenge', /no longer online/));
 });
@@ -113,14 +114,14 @@ test('nobody is challenged who cannot or will not fight', async () => {
 test('a duel takes both off the lists they were waiting on, but never a party with them', async () => {
   const w = hall({ names: ['ann', 'bea', 'cal', 'dan'], parties: [['cal', 'dan']] });
   w.pvp.enqueue(w.p('bea'), '1v1');
-  await w.duel('ann', 'bea');
+  w.duel('ann', 'bea');
   assert.equal(w.pvp.queues.get('1v1').length, 0);
   assert.equal(w.pvp.matches.size, 1);
   w.pvp.enqueue(w.p('cal'), '3v3');
   w.p('ann').pvpMatchId = null;
   w.p('ann').zone = 'Oakhollow';
   w.t += 3000;
-  await assert.rejects(w.pvp.calls.challenge(w.p('ann'), 'dan'), refused('pvp_challenge', /signed up with their party/));
+  assert.throws(() => w.pvp.calls.challenge(w.p('ann'), 'dan'), refused('pvp_challenge', /signed up with their party/));
 });
 
 test('hunters who are free hear that somebody is waiting, without a name, and not too often', () => {
@@ -177,7 +178,7 @@ test('from the results a hunter goes straight back on the list, and a leader tak
 
 test('after a duel the same two go again once both have asked, and hear when the other has gone', async () => {
   const w = hall();
-  await w.duel('ann', 'bea');
+  w.duel('ann', 'bea');
   const first = w.last('ann', 'pvp_match_start').match_id;
   w.fell('ann', 'bea');
   w.pvp.again(w.p('bea'));
@@ -251,4 +252,29 @@ test('the store lists only hunters who have fought, best first', async () => {
   await store.saveCharacter(ids[1], { pvp: { rating: 1200, wins: 4, losses: 1 } }, { immediate: true });
   assert.deepEqual((await store.pvpStandings()).map((r) => [r.name, r.pvp.rating]), [['Bea', 1200], ['Ann', 1016]]);
   await store.close();
+});
+
+test('over the wire: a challenge by name, one the other has shut out, and the standings', async (t) => {
+  const { url, world, close } = await startWorld({ monsters: [], pvpCountdownMs: 0 });
+  t.after(close);
+  const [a, b] = [await open(url), await open(url)];
+  t.after(() => { a.close(); b.close(); });
+  const ann = await hello(a, 'ann', { name: 'Ann' });
+  const bea = await hello(b, 'bea', { name: 'Bea' });
+  assert.equal(ann.pvp_duels, true, 'the page is told that this World 1 holds duels');
+  const [sa, sb] = [world.players.get(ann.you.id), world.players.get(bea.you.id)];
+  world.social.blocked.set(sb.userId, new Set([sa.userId]));
+  const no = once(a, 'error');
+  a.send(encode('pvp_challenge', { target_id: 'bea' }));
+  assert.match((await no).message, /not taking challenges/);
+  world.social.blocked.clear();
+  sa.pvpChallengeAt = undefined;
+  const asked = once(b, 'pvp_challenged');
+  a.send(encode('pvp_challenge', { target_id: 'bea' }));
+  const begins = [a, b].map((ws) => once(ws, 'pvp_match_start'));
+  b.send(encode('pvp_challenge_answer', { id: (await asked).id, accept: true }));
+  for (const m of await Promise.all(begins)) assert.equal(m.friendly, true);
+  const table = once(a, 'pvp_standings');
+  a.send(encode('pvp_standings', { board: '1v1' }));
+  assert.deepEqual([(await table).board, (await table).rows], ['1v1', []]);
 });

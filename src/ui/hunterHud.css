@@ -243,6 +243,7 @@ body.touch #hud #world-chat .wc-stack { min-height: 0; }
 #target-frame[hidden] { display: none; }
 #target-name { font-size: 14px; }
 #target-sub { color: #e8c287; font-size: 10px; white-space: nowrap; }
+#target-frame[data-kind="hunter"] { cursor: pointer; }
 #target-frame[data-kind="monster"] .hunter-vitals { border-color: #9a4a3a; }
 #target-frame[data-kind="monster"] .hunter-meter.health i { background: linear-gradient(#d65a4a, #8c2a24); }
 #target-frame[data-kind="hunter"] .hunter-meter.health i { background: linear-gradient(#58c45e, #2a7a34); }

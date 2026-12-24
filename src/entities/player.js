@@ -928,7 +928,11 @@ export class Player {
     if (this.state === 'gather' && !this.dead) this.game.gather.cancel();
     if (this.dead || this.state === 'roll' || this.state === 'stagger') return false;
     if (this.stamina < 18) return this.tellNeed('evade') && false;
-    if (this.game.mmo?.pvpMatchId && !this.game.mmo.sendPvp('pvp_roll')) return false;
+    // In the Colosseum World 1 shields the roll, once in so long: a roll it would not shield is not made.
+    if (this.game.mmo?.pvpMatchId) {
+      if (!this.game.mmo.coliseum.evadeReady() || !this.game.mmo.sendPvp('pvp_roll')) return false;
+      this.game.mmo.coliseum.evaded();
+    }
     this.spend(Math.round(ROLL_STAMINA * (skillMods(this.game).rollCost || 1)));
     this.game.gather.train('agility', rollXp(this.game.progress?.level?.('agility')).agility);
     this.stamDelay = 0.8;

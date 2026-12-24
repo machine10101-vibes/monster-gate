@@ -46,9 +46,10 @@ export function createPvpCalls(world, hall) {
     return null;
   };
 
-  async function challenge(session, ref) {
+  function challenge(session, ref) {
     if (!session.userId || session.guest) throw new ProtocolError('auth', 'Sign in to challenge another hunter.');
-    const target = world.players.get(String(ref || '')) || world.social.findOnline?.(ref);
+    const name = String(ref || '').toLowerCase();
+    const target = world.players.get(String(ref || '')) || [...world.players.values()].find((p) => p.name?.toLowerCase() === name);
     if (!target || !live(world, target.id)) throw new ProtocolError('pvp_challenge', 'That hunter is not online.');
     if (target.id === session.id) throw new ProtocolError('pvp_challenge', 'You cannot challenge yourself.');
     if (target.guest || !target.userId) throw new ProtocolError('pvp_challenge', 'Guests cannot enter the Colosseum.');
@@ -57,17 +58,13 @@ export function createPvpCalls(world, hall) {
     session.pvpChallengeAt = t;
     const why = unfree(session, true) || unfree(target, false);
     if (why) throw new ProtocolError('pvp_challenge', why);
-    if (!wants(target, 'duels')) throw new ProtocolError('pvp_challenge', `${target.name} is not taking challenges.`);
+    // A hunter who has blocked or ignored them does not hear of it, and nor is it said why.
+    if (!wants(target, 'duels') || world.social.unwelcome(target.userId, session.userId)) throw new ProtocolError('pvp_challenge', `${target.name} is not taking challenges.`);
     if (t < (declined.get(`${session.id}>${target.id}`) || 0)) throw new ProtocolError('pvp_challenge', `${target.name} said not now. Give them a minute.`);
-    const social = world.social;
-    if (social.blocked && (await social.blocked(session.userId, target.userId) || await social.blocked(target.userId, session.userId) || await social.ignored(target.userId, session.userId))) {
-      throw new ProtocolError('pvp_challenge', `${target.name} is not taking challenges.`);
-    }
     // Whoever has just been challenged by the hunter they are challenging has the answer: yes.
     const mutual = [...challenges.values()].find((c) => c.from === target.id && c.to === session.id);
     if (mutual) return answer(session, mutual.id, true);
     if ([...challenges.values()].some((c) => c.to === target.id)) throw new ProtocolError('pvp_challenge', `${target.name} already has a challenge to answer.`);
-    if (!live(world, session.id) || !live(world, target.id) || unfree(session, true) || unfree(target, false)) throw new ProtocolError('pvp_challenge', 'That hunter is no longer free.');
     for (const c of of(session.id)) if (c.from === session.id) drop(c, 'cancelled');
     const c = { id: randomBytes(9).toString('hex'), from: session.id, to: target.id, fromName: session.name, toName: target.name, expiresAt: now() + CHALLENGE_MS };
     challenges.set(c.id, c);

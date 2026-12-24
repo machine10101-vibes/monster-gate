@@ -5172,8 +5172,19 @@ class Game {
     this.zone = 'colosseum';
     this.hud.setArea(arena.plan.name);
     document.body?.classList?.add('in-coliseum');
+    this.foldChat(true);
     this.refreshHud?.();
     return true;
+  }
+
+  /** The chat is put away for a match and comes back as it was; it can still be opened during one. */
+  foldChat(on) {
+    const view = this.worldView;
+    if (!view || (on ? this.chatWas !== undefined : this.chatWas === undefined)) return;
+    if (on) this.chatWas = !!view.collapsed;
+    view.collapsed = on || this.chatWas;
+    if (!on) this.chatWas = undefined;
+    view.paintHud?.();
   }
 
   leavePvpArenaFromServer(info) {
@@ -5182,6 +5193,7 @@ class Game {
     arena.group.visible = false;
     arena.lower();
     document.body?.classList?.remove('in-coliseum');
+    this.foldChat(false);
     const zone = String(pose?.zone || 'Oakhollow');
     const realm = zone === 'cave' ? 'cave' : zone === 'rift' ? 'rift' : 'over';
     w.realm = realm;
@@ -6804,7 +6816,7 @@ class Game {
     } else {
       this.hud.removePlate('colosseum');
       // Out of reach of the board it closes; a hunter who signed up keeps their place, shown at the top of the screen.
-      if (this.mmo?.pvpPanelOpen && !this.mmo.pvpProposalId) this.mmo.hidePvpPanel();
+      if (this.mmo?.pvpPanelOpen && !this.mmo.pvpPanelAway && !this.mmo.pvpProposalId) this.mmo.hidePvpPanel();
     }
   }
 
@@ -7176,7 +7188,7 @@ class Game {
       }
     }
     if (!hud.panelOpen) hud.panelId = null;
-    this.uiBlocking = hud.panelOpen || !this.started || !!this.mmo?.coliseum?.blocking;
+    this.uiBlocking = hud.panelOpen || !this.started || !!this.mmo?.coliseum?.blocking || !!(this.mmo?.pvpPanelOpen && this.mmo.pvpPanelAway);
 
     if (inp.slotSelect >= 0) {
       const slot = inp.slotSelect;

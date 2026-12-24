@@ -188,5 +188,6 @@ test('a new match starts with an empty kill feed', () => {
   put(node, '<p>Dan felled Bea</p>');
   put(node, '');
   assert.equal(node.innerHTML, '');
-  assert.equal((src('ui/coliseum.js').match(/dataset\.h = /g) || []).length, 1, 'only put() writes the mark');
+  const screens = ['coliseum', 'coliseumBits', 'coliseumBattle', 'coliseumNotices', 'coliseumRecord'].map((f) => src(`ui/${f}.js`)).join('\n');
+  assert.equal((screens.match(/dataset\.h = /g) || []).length, 1, 'only put() writes the mark');
 });

@@ -5,6 +5,7 @@ import { flushThumbs, renderThumb, spinViewer } from './catalog.js';
 import { lookFrom } from '../entities/remote.js';
 import { bindItemTip, gearTip, tipCard } from './itemTip.js';
 import { mountFacts } from '../data/mounts.js';
+import { RANK_LETTERS, rankIndex } from '../data/pvpRank.js';
 
 /**
  * Inspecting another hunter: their character window with equipment only, no stats. Every slot can be hovered or
@@ -112,6 +113,7 @@ export function mountInspect(body, game, data) {
     const info = document.createElement('aside');
     info.className = 'cg-info ins-info';
     paintInfo(info);
+    if (data?.pvp) main.appendChild(standing());
     root.append(main, info);
     body.appendChild(root);
     flushThumbs(200);
@@ -154,6 +156,27 @@ export function mountInspect(body, game, data) {
       return b;
     }
   };
+
+  /** Their Colosseum standing, and a duel for the asking. */
+  function standing() {
+    const { rating, wins, losses } = data.pvp;
+    const r = rankIndex(rating);
+    const box = document.createElement('div');
+    box.className = 'ins-pvp';
+    box.innerHTML = `<em class="pvp-letter r${r}">${RANK_LETTERS[r]}</em><div><b>${Math.round(rating).toLocaleString('en-US')} Combat Points</b><small>${wins || losses ? `${wins} won, ${losses} lost in the Colosseum` : 'Has not fought in the Colosseum yet'}</small></div>`;
+    if (game.mmo?.pvpDuels && data.id && data.id !== game.mmo.you?.id) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'pvp-link';
+      b.textContent = 'Challenge to a duel';
+      b.onclick = () => {
+        game.hud.closePanel();
+        game.mmo.challengePvp(data.id);
+      };
+      box.appendChild(b);
+    }
+    return box;
+  }
 
   function paintInfo(info) {
     info.replaceChildren();

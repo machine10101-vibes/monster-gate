@@ -11,8 +11,18 @@ export const REVEAL_LEAVES_MS = 3600;
 /** World 1 refuses a strike sooner than this after the last (server/pvp.js), so none is sent. */
 const STRIKE_GAP_MS = 665;
 const SHOT_GAP_MS = 965;
+/** World 1 lets a hunter evade again after 1.2 s; asked any sooner the roll would shield them from nothing. */
+export const EVADE_GAP_MS = 1300;
 /** How long a fallen hunter lies there before the camera goes to a teammate still fighting. */
 const FALL_MS = 2200;
+/** A call to arms stays up this long. */
+const CALL_SHOWN_MS = 15_000;
+/** Falls this close together are one streak. */
+const STREAK_MS = 10_000;
+const STREAKS = { 2: 'Double kill', 3: 'Triple kill' };
+/** Marks the opponent a blow would go to. */
+const AIM_COLOR = 0xffc81f;
+const RING_STEPS = 30;
 
 /**
  * A hunter's side of the Colosseum: the sign-up list, the ready check and the match, as World 1 tells them
@@ -31,10 +41,21 @@ export class Coliseum {
     /** The last thing World 1 said about signing up. */
     this.notice = '';
     this.resultsHidden = false;
+    /** Somebody is waiting for an opponent: { mode, waiting, needed, until }. */
+    this.call = null;
+    /** A duel this hunter is asked to: { id, from, until, span }, and the one they have asked for: { id, name, until }. */
+    this.challenged = null;
+    this.challenging = null;
+    /** The standings as last read, by board. */
+    this.standings = {};
     this.ui = null;
     this.rings = new Map();
     this.pending = [];
     this.struckAt = 0;
+    this.evadedAt = -Infinity;
+    this.aim = null;
+    this.aimAt = 0;
+    this.mark = null;
   }
 
   get game() { return this.mmo.game; }
@@ -81,6 +102,59 @@ export class Coliseum {
     this.changed();
   }
 
+  /* ------------------------------------------------ calls and challenges ------------------------------------------------ */
+
+  onCall(msg) {
+    if (this.match || this.queue || this.offer || this.challenged) return;
+    this.call = { mode: msg.mode, waiting: msg.waiting | 0, needed: Math.max(1, msg.needed | 0), until: clock() + CALL_SHOWN_MS };
+    this.game?.audio?.drum?.(2);
+    this.changed();
+  }
+  dropCall() {
+    this.call = null;
+    this.changed();
+  }
+
+  onChallenged(msg) {
+    if (msg.status === 'open') {
+      const span = Number(msg.expires_in) || 30000;
+      this.challenged = { id: msg.id, from: msg.from || {}, until: clock() + span, span };
+      this.call = null;
+      this.game?.audio?.horn?.();
+    } else if (this.challenged?.id === msg.id) this.challenged = null;
+    this.changed();
+  }
+  answerChallenge(accept) {
+    const c = this.challenged;
+    if (!c) return false;
+    if (accept && this.game?.voyage) { this.game.hud?.toast?.('Finish your crossing first', 1800); return false; }
+    this.challenged = null;
+    this.changed();
+    return this.mmo.sendPvp('pvp_challenge_answer', { id: c.id, accept: !!accept });
+  }
+
+  onChallenge(msg) {
+    if (msg.status === 'sent') this.challenging = { id: msg.id, name: msg.name || 'Hunter', until: clock() + (Number(msg.expires_in) || 30000) };
+    else if (this.challenging?.id === msg.id) {
+      this.challenging = null;
+      if (msg.message) this.game?.hud?.toast?.(msg.message, 2600);
+    }
+    this.changed();
+  }
+
+  /** After a duel: who has asked for another, or that the other has gone home. */
+  onAgain(msg) {
+    const r = this.match?.result;
+    if (!r || (msg.match_id && msg.match_id !== this.match.id)) return;
+    r.again = msg.gone ? { gone: true, ids: [] } : { ids: msg.ids || [] };
+    this.changed();
+  }
+
+  onStandings(msg) {
+    this.standings[msg.board] = { rows: msg.rows || [], you: msg.you || null, total: msg.total | 0, at: clock() };
+    this.changed();
+  }
+
   refused(message) {
     this.notice = message || '';
     this.changed();
@@ -92,13 +166,18 @@ export class Coliseum {
     const t = clock();
     this.queue = null;
     this.offer = null;
+    this.call = null;
+    this.challenged = null;
+    this.challenging = null;
     this.notice = '';
     this.resultsHidden = false;
+    this.evadedAt = -Infinity;
     const fighters = new Map();
     for (const f of msg.fighters || []) fighters.set(f.id, { ...f, maxHp: f.max_hp, out: false, left: false });
     this.match = {
       id: msg.match_id, mode: msg.mode, team: msg.team, arena: msg.arena, name: msg.arena_name || arenaById(msg.arena).name, plan: arenaById(msg.arena), fighters,
       startsAt: t + (Number(msg.starts_in) || 0), suddenAt: t + (Number(msg.sudden_in) || 240000), begun: false, sudden: false, count: 0, feed: [], fellAt: 0, result: null,
+      friendly: !!msg.friendly, falls: 0, streaks: new Map(), shout: null, watch: null,
     };
     this.pending = [];
     this.struckAt = 0;
@@ -149,6 +228,27 @@ export class Coliseum {
   ready(ranged) { return clock() - this.struckAt >= (ranged ? SHOT_GAP_MS : STRIKE_GAP_MS); }
   struck() { this.struckAt = clock(); }
 
+  /** Whether World 1 would shield the hunter if they evaded now, and how far on they are to it (0-1). */
+  evadeReady() { return clock() - this.evadedAt >= EVADE_GAP_MS; }
+  evaded() { this.evadedAt = clock(); }
+  evadeShare() { return Math.max(0, Math.min(1, (clock() - this.evadedAt) / EVADE_GAP_MS)); }
+
+  /** Pick an opponent to strike before any other in reach. */
+  pick(id) {
+    const f = this.fighter(id);
+    const ref = this.game?.remotes?.get?.(REMOTE + id);
+    if (!f || f.out || f.team === this.match.team || !ref) return false;
+    this.game.targeting?.select?.('hunter', ref);
+    this.aimAt = 0;
+    this.changed();
+    return true;
+  }
+  get picked() {
+    const id = String(this.game?.targeting?.hunter?.id || '').replace(/^wv:/, '');
+    const f = id && this.fighter(id);
+    return f && !f.out && f.team !== this.match.team ? id : null;
+  }
+
   /** Whether another hunter is on this hunter's side: 0 or 1 for their team, null outside a match. */
   teamOf(id) { return this.fighter(id)?.team ?? null; }
 
@@ -163,6 +263,7 @@ export class Coliseum {
       target.out = true;
       if (target.id === this.me) m.fellAt = clock();
       this.note({ kind: 'kill', by: attacker ? { name: attacker.name, team: attacker.team } : null, who: { name: target.name, team: target.team }, ranged: !!msg.ranged });
+      this.callOut(attacker, target);
     }
     if (msg.sudden && !m.sudden) m.sudden = true;
     // The blow is shown when it is seen to land: at the cut, or when the shot gets there.
@@ -241,6 +342,9 @@ export class Coliseum {
   onDrop() {
     this.queue = null;
     this.offer = null;
+    this.call = null;
+    this.challenged = null;
+    this.challenging = null;
     if (!this.match) { this.changed(); return; }
     const g = this.game;
     g?.leavePvpArenaFromServer?.({ return_pose: g.pvpHome || null, hp: g.player?.hp });
@@ -257,16 +361,53 @@ export class Coliseum {
     if (m.feed.length > 5) m.feed.shift();
   }
 
-  /** Whom a fallen hunter's camera is with: a teammate still fighting. */
+  /**
+   * A fall worth calling out: { title, line, team, at }. Told from World 1's own order of blows, so every fighter
+   * hears the same; only the hunter who is left alone is told so, and only while there is still something to fight for.
+   */
+  callOut(attacker, target) {
+    const m = this.match;
+    m.falls++;
+    const up = [this.standing(0), this.standing(1)];
+    if (attacker) {
+      const s = m.streaks.get(attacker.id);
+      m.streaks.set(attacker.id, { n: s && clock() - s.at < STREAK_MS ? s.n + 1 : 1, at: clock() });
+    }
+    if (!up[0] || !up[1]) return;
+    const streak = attacker ? STREAKS[m.streaks.get(attacker.id).n] : '';
+    const line = attacker ? `${attacker.name} fells ${target.name}` : `${target.name} falls`;
+    const size = Number(m.mode?.[0]) || 1;
+    const alone = up[m.team] === 1 && target.team === m.team && !this.fighter(this.me)?.out;
+    const title = alone ? `You are the last of ${TEAM_NAMES[m.team]}` : streak || (m.falls === 1 ? 'First blood' : up[1 - m.team] === 1 && target.team !== m.team && size > 1 ? 'One opponent left' : '');
+    if (title) m.shout = { title, line, team: alone ? target.team : attacker ? attacker.team : target.team, at: clock() };
+    if (alone) this.game?.audio?.horn?.();
+  }
+
+  /** Teammates still fighting whom a fallen hunter can watch. */
+  mates() {
+    const m = this.match;
+    if (!m) return [];
+    return [...m.fighters.values()].filter((f) => f.team === m.team && !f.out && f.id !== this.me && this.game?.remotes?.get?.(REMOTE + f.id)?.ready);
+  }
+  /** Whom a fallen hunter's camera is with: the teammate they chose, or the first still fighting. */
   watching() {
     const m = this.match;
     if (!m || m.result || !m.fellAt || clock() - m.fellAt < FALL_MS) return null;
-    for (const f of m.fighters.values()) {
-      if (f.team !== m.team || f.out || f.id === this.me) continue;
-      const r = this.game?.remotes?.get?.(REMOTE + f.id);
-      if (r?.ready) return r;
-    }
-    return null;
+    const mates = this.mates();
+    const f = mates.find((x) => x.id === m.watch) || mates[0];
+    return f ? this.game.remotes.get(REMOTE + f.id) : null;
+  }
+  /** Watch another teammate: a given one, or the next (1) or last (-1) along. */
+  watch(id, step = 0) {
+    const m = this.match;
+    const mates = this.mates();
+    if (!m?.fellAt || !mates.length) return false;
+    const now = Math.max(0, mates.findIndex((x) => x.id === m.watch));
+    const f = step ? mates[(now + step + mates.length) % mates.length] : mates.find((x) => x.id === id);
+    if (!f) return false;
+    m.watch = f.id;
+    this.changed();
+    return true;
   }
 
   standing(team) {
@@ -286,6 +427,8 @@ export class Coliseum {
   frame() {
     const m = this.match;
     const t = clock();
+    this.frameAim(t);
+    this.ui?.frame?.();
     if (this.pending.length) {
       const due = this.pending.filter((p) => p.at <= t);
       this.pending = this.pending.filter((p) => p.at > t);
@@ -317,7 +460,65 @@ export class Coliseum {
       ring.visible = !!p && !f?.out;
       if (p) ring.position.set(p.x, p.y + 0.045, p.z);
       ring.rotation.z = (id === this.me ? 1 : -0.4) * (t / 1000);
+      // The hunter's own ring is whole when they can evade, and fills again after they have.
+      if (id === this.me) for (const part of ring.userData.fill) part.setDrawRange(0, Math.ceil(this.evadeShare() * RING_STEPS) * 6);
     }
+  }
+
+  /** Who the next blow goes to, looked up a few times a second, with a mark at their feet: bright in reach, dim out of it. */
+  frameAim(t) {
+    const m = this.match;
+    const on = !!m && m.begun && !m.result && !this.fighter(this.me)?.out;
+    if (on && t - this.aimAt > 110) {
+      this.aimAt = t;
+      const reach = this.game.items?.[this.game.sel]?.kind === 'ranged' ? 13 : 4.5;
+      const near = this.foe(reach)?.id || null;
+      const id = near || this.picked;
+      this.aim = id ? { id, near: !!near } : null;
+    }
+    if (!on) this.aim = null;
+    const p = this.aim && this.whereIs(this.aim.id);
+    if (!p) { if (this.mark) this.mark.visible = false; return; }
+    const mark = this.mark ||= this.buildMark();
+    if (!mark) return;
+    mark.visible = true;
+    mark.position.set(p.x, p.y + 0.06, p.z);
+    mark.rotation.y = t / 900;
+    const beat = this.aim.near ? 1 + Math.sin(t / 130) * 0.06 : 1.16;
+    mark.scale.set(beat, 1, beat);
+    mark.userData.mat.opacity = this.aim.near ? 1 : 0.45;
+    mark.userData.rim.opacity = this.aim.near ? 0.85 : 0.35;
+  }
+  /** Four arrowheads that point in at a hunter's feet, rimmed dark so they show on sand and snow as on basalt. */
+  buildMark() {
+    const scene = this.game?.scene;
+    if (!scene) return null;
+    const head = (pts) => new THREE.ShapeGeometry(new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y))));
+    const paint = (color) => new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+    const parts = [
+      [head([[0, 0.8], [0.34, 1.33], [0, 1.2], [-0.34, 1.33]]), paint(0x1a0c04), 2],
+      [head([[0, 0.89], [0.24, 1.25], [0, 1.13], [-0.24, 1.25]]), paint(AIM_COLOR), 3],
+    ];
+    const mark = new THREE.Group();
+    mark.name = 'coliseum-mark';
+    Object.assign(mark.userData, { rim: parts[0][1], mat: parts[1][1] });
+    for (let k = 0; k < 4; k++) {
+      for (const [geo, mat, order] of parts) {
+        const arrow = new THREE.Mesh(geo, mat);
+        arrow.rotation.set(-Math.PI / 2, 0, (k * Math.PI) / 2);
+        arrow.renderOrder = order;
+        mark.add(arrow);
+      }
+    }
+    scene.add(mark);
+    return mark;
+  }
+  clearMark() {
+    if (!this.mark) return;
+    this.mark.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
+    this.mark.removeFromParent();
+    this.mark = null;
+    this.aim = null;
   }
 
   /** A ring of the team's colour under each fighter, so nobody mistakes a friend for a foe. The hunter's own is whole. */
@@ -329,20 +530,23 @@ export class Coliseum {
       const mine = f.id === this.me;
       const parts = mine ? 1 : 3;
       const group = new THREE.Group();
+      const fill = [];
       const mat = new THREE.MeshBasicMaterial({ color: TEAM_COLORS[f.team], transparent: true, opacity: mine ? 0.95 : 0.8, depthWrite: false, side: THREE.DoubleSide });
       const back = new THREE.MeshBasicMaterial({ color: 0x05060a, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide });
       for (let k = 0; k < parts; k++) {
         const arc = (Math.PI * 2) / parts;
         const len = mine ? arc : arc * 0.78;
-        const rim = new THREE.Mesh(new THREE.RingGeometry(0.6, 0.72, 30, 1, k * arc, len), mat);
-        const dark = new THREE.Mesh(new THREE.RingGeometry(0.56, 0.76, 30, 1, k * arc, len), back);
+        const rim = new THREE.Mesh(new THREE.RingGeometry(0.6, 0.72, RING_STEPS, 1, k * arc, len), mat);
+        const dark = new THREE.Mesh(new THREE.RingGeometry(0.56, 0.76, RING_STEPS, 1, k * arc, len), back);
         dark.position.z = -0.01;
         rim.renderOrder = 2;
         dark.renderOrder = 1;
         group.add(dark, rim);
+        if (mine) fill.push(rim.geometry);
       }
       const flat = new THREE.Group();
       flat.name = 'coliseum-ring';
+      flat.userData.fill = fill;
       flat.add(group);
       flat.rotation.x = -Math.PI / 2;
       scene.add(flat);
@@ -357,7 +561,10 @@ export class Coliseum {
     ring.removeFromParent();
     this.rings.delete(id);
   }
-  clearRings() { for (const id of [...this.rings.keys()]) this.dropRing(id); }
+  clearRings() {
+    for (const id of [...this.rings.keys()]) this.dropRing(id);
+    this.clearMark();
+  }
 
   /** The winners' colours over the stands. Dealt from the match's own number, so every fighter sees the same ones. */
   fireworks(team) {

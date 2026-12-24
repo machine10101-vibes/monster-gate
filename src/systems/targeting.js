@@ -104,8 +104,7 @@ export class Targeting {
     const hit = this.pick(clientX, clientY);
     if (!hit || hit.kind !== 'hunter') return false;
     this.select('hunter', hit.ref);
-    const open = this.game.worldView?._onPlayerActivate;
-    if (typeof open === 'function') open({ id: hit.ref.id, name: hit.ref.name }, { clientX, clientY });
+    this.game.social?.openHunterMenu?.({ id: hit.ref.id, name: hit.ref.name }, { clientX, clientY });
     return true;
   }
 
