@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { buildBlackrockDelve } from './blackrockDelve.js';
 import { buildEmberdeep } from './emberdeep.js';
 import { buildHellmaw } from './hellmaw.js';
+import { buildHollowmere } from './hollowmere.js';
 import { buildRiddleTomb } from './riddleTomb.js';
 import { buildTitanFold } from './titanFold.js';
 import { TILE } from '../engine/materials.js';
@@ -26,6 +27,8 @@ import { worldSeconds } from './worldClock.js';
  */
 
 const WATER = { 1: 'lake', 2: 'lava', 3: 'channel', 4: 'pool' };
+/** How far down the rock goes where a floor has none: past the light, so that its bottom is never seen. */
+const DROP = 20;
 
 /** Build the den object for one of CAS_DENS. */
 /**
@@ -101,6 +104,7 @@ export function buildCasDen(world, def, extra = null) {
         else if (f >= 0 && wet === 1) H[i] = f - 1.4 - n * 0.6;
         else if (f >= 0 && wet === 2) H[i] = f - 0.9;
         else if (f >= 0 && wet === 4) H[i] = f - 1.6;
+        else if (f >= 0 && wet === 5) H[i] = f - DROP;
         else {
           const base = near[i] < 0 ? 2 : near[i];
           if (extra?.rise) {
@@ -233,7 +237,7 @@ export function buildCasDen(world, def, extra = null) {
       for (let x = 0; x < W; x++) {
         const i = z * W + x;
         const wet = P.wet[i];
-        if (!wet) continue;
+        if (!wet || wet === 5) continue;
         const f = P.floor[i];
         (cells[WATER[wet]] ||= []).push({ x: OX + x, y: wet === 2 ? f - 0.45 : wet === 3 ? f - 0.12 : f - 0.35, z: OZ + z });
       }
@@ -616,7 +620,8 @@ export function buildCasDen(world, def, extra = null) {
       const wet = P.wet[i];
       let rgb = [34, 32, 40];
       if (wet === 1 || wet === 4) rgb = [40, 90, 130];
-      else if (wet === 2) rgb = [230, 100, 30];
+      else if (wet === 2) rgb = { blood: [170, 24, 36], ichor: [226, 158, 40] }[def.fluid] ?? [230, 100, 30];
+      else if (wet === 5) rgb = [8, 6, 12];
       else if (wet === 3) rgb = [90, 110, 60];
       else if (P.open[i]) rgb = def.theme === 'mine' ? [150, 126, 100] : def.theme === 'sewer' ? [140, 136, 128] : [120, 124, 136];
       img.data[i * 4] = rgb[0];
@@ -703,5 +708,6 @@ export function buildCasindoraDens(world) {
     emberdeep: buildEmberdeep(world, buildCasDen),
     hellmaw: buildHellmaw(world, buildCasDen),
     riddletomb: buildRiddleTomb(world, buildCasDen),
+    hollowmere: buildHollowmere(world, buildCasDen),
   };
 }
