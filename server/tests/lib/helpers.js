@@ -50,6 +50,7 @@ export async function startWorld(extra = {}) {
     now: extra.now,
     combatRandom: extra.combatRandom,
     arenaRandom: extra.arenaRandom,
+    shrineRandom: extra.shrineRandom,
     // Matches open at once in tests, unless a test is about the countdown.
     pvpCountdownMs: extra.pvpCountdownMs ?? 0,
     spikeRandom: extra.spikeRandom,
