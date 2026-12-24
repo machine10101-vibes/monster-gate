@@ -9,6 +9,11 @@
  * with its sessionStorage. So the mark notes whether the page was hidden, and only a page that ended while it was
  * being looked at counts as a crash (restartCause).
  *
+ * On a computer the mark proves nothing. A browser closed (or a PC shut down) with the game on screen is not told to
+ * leave the page: Chrome brings the tab back with the mark still in it, though nothing went wrong. A computer also
+ * never reloads a tab that ran out of memory by itself, as an iPad does; the browser shows its own error page. So a
+ * computer reports the restart and is never offered lower graphics.
+ *
  * A duplicated tab copies the running tab's sessionStorage, mark included, while that tab is still running. Each mark
  * names its page (pid), and a new page that finds a mark asks the page it names whether it is still alive
  * (askPageAlive); a page that answers was not restarted.
@@ -95,13 +100,15 @@ export function askPageAlive(pid, { open = openChannel, wait = PAGE_ALIVE_WAIT_M
 /**
  * Why the last page ended without being left: 'duplicate' (it has not ended: this tab is a copy of a running one),
  * 'discarded' (the browser unloaded the tab itself), 'background' (it ended while hidden: a tab unloaded or a browser
- * closed in the background, not a crash in play), 'crash', or null.
+ * closed in the background, not a crash in play), 'closed' (it ended on screen on a computer: almost always the
+ * browser or the PC was shut), 'crash', or null.
  */
-export function restartCause(run, { discarded = false, alive = false } = {}) {
+export function restartCause(run, { discarded = false, alive = false, computer = false } = {}) {
   if (!run) return null;
   if (alive) return 'duplicate';
   if (discarded) return 'discarded';
   if (run.hidden) return 'background';
+  if (computer) return 'closed';
   return 'crash';
 }
 
@@ -117,7 +124,8 @@ export function playRestartNote(run, now = Date.now()) {
 
 /**
  * Offer Low graphics after a crash at any stage (loading, title, World 1, entering, in the world), unless the game
- * already runs on Low. A page the browser unloaded or closed in the background is not offered it. On the owner's iPad most restarts came while loading or before entering, not only on entry.
+ * already runs on Low. A computer, or a page the browser unloaded or closed in the background, is not offered it. On
+ * the owner's iPad most restarts came while loading or before entering, not only on entry.
  */
 export function offerLowerGraphics(run, qualityId, context = {}) {
   return restartCause(run, context) === 'crash' && qualityId !== 'low';
