@@ -64,7 +64,7 @@ export const ARENA_SKILLS = {
   snipe: { on: 'shot', hit: 2, speed: 32, pierce: true, mark: [0.2, 5] },
   callofthewild: { on: 'around', slow: 3, pet: 30 },
   venomburst: { on: 'near', count: 6, hit: 2.4, needs: 'poison' },
-  rainofarrows: { on: 'zone', hit: 0.7, every: 600 },
+  rainofarrows: { on: 'zone', hit: 0.5, every: 600 },
   multishot: { on: 'shot', hit: 1.4, speed: 22, fan: 0.9 },
   wildhunt: { on: 'around', hit: 1.6, slow: 3, pet: 60 },
   blightstorm: { on: 'zone', hit: 0.55, every: 900, slow: 1.2 },

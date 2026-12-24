@@ -75,6 +75,11 @@ test('no class has much more to throw than another over a fight', () => {
     Object.values(SKILLS).filter((s) => s.classId === cls && s.kind !== 'passive' && !s.capstone).map((s) => worth(arenaSkill(s.id))).sort((x, y) => y - x).slice(0, 5).reduce((n, x) => n + x, 0)]));
   const all = Object.values(sums);
   assert.ok(Math.max(...all) < Math.min(...all) * 1.75, JSON.stringify(sums));
+  // Nor is ground that burns or rains arrows as good as a win to whoever is caught on it.
+  for (const s of Object.values(SKILLS)) {
+    const a = s.kind !== 'passive' && !s.capstone && arenaSkill(s.id);
+    if (a?.on === 'zone') assert.ok(a.hit / a.every * 1000 <= 0.9 && a.hit * Math.floor((a.dur * 1000) / a.every) <= 2.7 + 1e-9, s.id);
+  }
 });
 
 test('a blow ahead strikes who stands ahead, once, and everybody in the match is told of it', () => {
