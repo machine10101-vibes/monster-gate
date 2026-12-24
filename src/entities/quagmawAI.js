@@ -1019,8 +1019,11 @@ export function dead(m, dt, c) {
     fl.land = true;
     safe(() => {
       const g = m.game;
-      shock(g, m.x, m.y, m.z, 0x3a4a34, 8);
-      scatter(g, m.x, m.y + 3, m.z, [...SPLASH, ...MUD, QUAG.reed], 54, 6, 0.18, 1.6, 6, 3);
+      // Off the top of the water and out past her own bulk, or she hides it.
+      const y = safeHeight(g, m.x, m.z);
+      shock(g, m.x, y, m.z, 0x3a4a34, 12);
+      for (let k = 0; k < 8; k++) wave(g, m.x, y, m.z, m.yaw + (k / 8) * TAU, 5, 12, { w: 4.5, color: 0x46604a, foam: 0xa8c0a8, secs: 0.3, tall: 1.2 });
+      scatter(g, m.x, y + 2.5, m.z, [...SPLASH, ...MUD, QUAG.reed], 60, 11, 0.22, 1.6, 8, 7);
       g.world?.quagmawDen?.setRage?.(0);
       g.shake(0.6);
       g.punch?.(0.4);
