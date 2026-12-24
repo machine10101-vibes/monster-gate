@@ -74,3 +74,26 @@ test('a bank that crosses the plan at an angle is lit as one slope, not as a row
   }
   assert.ok(shared > 500 && leaning > 100, `corners checked: ${shared} shared, ${leaning} on the bank`);
 });
+
+test('the wedges that close a staircase of turf are part of the slope, not a row of dark walls', () => {
+  // Where a welded slope steps down, a small wedge closes the gap between two cells. Drawn as an earth wall lit
+  // from the side, every wedge stood out dark against the lit grass around it: saw teeth up each grassy bank.
+  // On turf it now leans with the slope (60 degrees up) and wears the top's ground.
+  const oak = generateTile();
+  openSouthPass(oak);
+  openRingPasses(oak);
+  // The game's ground material, so the mesh is built the way the game builds it.
+  const ground = new THREE.MeshBasicMaterial();
+  ground.userData.ground = true;
+  let leaning = 0;
+  buildTerrainMeshes(oak, ground).traverse((m) => {
+    const nor = m.geometry?.attributes?.normal;
+    if (!nor) return;
+    for (let i = 0; i < nor.count; i++) {
+      if (Math.abs(nor.getY(i) - 0.866) > 0.002) continue;
+      const along = Math.abs(nor.getX(i)) + Math.abs(nor.getZ(i));
+      if (Math.abs(along - 0.5) < 0.002 && Math.min(Math.abs(nor.getX(i)), Math.abs(nor.getZ(i))) < 0.002) leaning++;
+    }
+  });
+  assert.ok(leaning >= 200, `only ${leaning} wedge corners lean with the slope`);
+});

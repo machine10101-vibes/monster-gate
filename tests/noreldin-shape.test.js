@@ -152,3 +152,20 @@ test('walking east out of Goldmead the snow begins once, on a wandering line', (
   // Roads, and the plan itself, are left as they were.
   for (let i = 0; i < W * W; i++) if (snow.data.pathMask[i] > 0.05) assert.equal(top[i], (snow.data.drawn?.top || snow.data.top)[i]);
 });
+
+test('a castle stands on dry ground, towers and all: the shared coast does not cut under it', async () => {
+  const { VOLCANIC_SPECS } = await import('../src/world/volcanic.js');
+  const { KEEP_HALF } = await import('../src/world/keeps.js');
+  let castles = 0;
+  for (const [kind, spec] of Object.entries(VOLCANIC_SPECS)) {
+    if (!spec.keep) continue;
+    castles++;
+    const H = byKind[kind].data.H;
+    const reach = KEEP_HALF + 4;
+    let wet = 0;
+    for (let z = spec.keep.cz - reach; z <= spec.keep.cz + reach; z++)
+      for (let x = spec.keep.cx - reach; x <= spec.keep.cx + reach; x++) if (H[z * W + x] < WATER_Y + 0.4) wet++;
+    assert.equal(wet, 0, `${kind}: ${wet} cells of the castle's footprint are in the water`);
+  }
+  assert.equal(castles, 2);
+});
