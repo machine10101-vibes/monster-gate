@@ -217,7 +217,7 @@ test('every piece has an icon made from its own sculpt, or the set icon it is li
 test('the database lets World 1 grant all twenty new pieces and changes nothing else', () => {
   const fn = (s) => s.slice(s.search(/create or replace function public\.grant_world_reward\(/i));
   const before = fn(src('../supabase/migrations/20261223173054_world_reward_throne_gear.sql'));
-  const after = fn(src('../supabase/migrations/20261223200000_world_reward_pit_sphinx_gear.sql'));
+  const after = fn(src('../supabase/migrations/20261224003808_world_reward_pit_sphinx_gear.sql'));
   const lines = (s) => s.split('\n').map((l) => l.replace(/,$/, ''));
   const had = new Set(lines(before));
   const added = lines(after).filter((l) => !had.has(l)).join('\n');

@@ -86,8 +86,7 @@ Two proposals from earlier entries are still waiting for a person (two browsers 
 
 ## Release status
 
-On `claude/demon-and-sphinx-instances`. Not merged and not published. Publishing needs, in this order:
+Approved by the owner on 2026-12-24: "Merge and publish and update database and deploy".
 
-1. The migration `supabase/migrations/20261223200000_world_reward_pit_sphinx_gear.sql` (adds twenty ids to what World 1 may grant and changes nothing else). Not applied. Rename the file to the version Supabase records, and the tests that read it.
-2. The merge and its Pages run.
-3. A World 1 deploy, as `server/` and `src/data/` changed.
+- Database: the live `grant_world_reward` was the same as the file of `20261223173054` before, so the migration adds twenty ids and changes nothing else. Applied as `20261224003808` and the file renamed to match; the live function is the same as the file after it, with the same permissions.
+- No edge function: none of their files changed. `_shared/ledger.js` reads the catalog, but only the dashboard page loads it, not a function.
