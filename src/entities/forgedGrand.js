@@ -25,7 +25,7 @@ const maul = (H, head, { z1 = 84 } = {}) => () => {
   const K = 2, Z = 90, f = forge({ K, x: 34, y: 19, z: [-20, 130] }), B = BIND[H.id];
   f.lathe(-12, z1, 2.3, H.haft);
   for (const [a, c] of [[-9, 16], [30, 50]]) { f.lathe(a, c, 2.8, H.wrap); ring(f, a, 2.6, H.ring); ring(f, c, 2.6, H.ring); }
-  B.pommel(f, -11, 1.15);
+  B.pommel(f, -11, 1);
   B.collar(f, Z - 22, Z - 11);
   head(f, Z);
   return tidy(f.done({ size: (0.015 / K) * 0.88 }));

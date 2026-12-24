@@ -544,6 +544,9 @@ export const GRAND_WEAPONS = HOUSES.flatMap(({ key, monster, level, lord, made, 
   return { id: key + kind, wtype: WTYPE[kind], name, monster, cls: CLS[kind], ...NEEDS[kind](level), desc, ...(made ? { recipe: made[kind] } : {}), it: strike(kind, level, lord, feel, blurb, key, shotLabel) };
 }));
 
+/** Their two-handed swords, whose names do not say so: another hunter's figure knows a weapon by its id alone. */
+export const GRAND_GREATSWORDS = GRAND_WEAPONS.filter((w) => w.wtype === 'twosword').map((w) => w.id);
+
 /** Suits: { id, name, monster, tier, role, stats, bonus, blurb, reqDefense, pieces: [slot, id, name, defense, about, recipe] }. */
 export const GRAND_SETS = HOUSES.flatMap(({ key, monster, level, lord, made, suits }) => suits.map(([nth, name, tier, stats, blurb, pieces, recipe = made]) => ({
   id: `${key}set${nth}`, name, monster, tier, role: ROLE[tier], stats, bonus: says(stats), blurb, reqDefense: needsDefense(tier, level),

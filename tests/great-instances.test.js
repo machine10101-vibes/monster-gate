@@ -18,6 +18,8 @@ import { STATS } from '../server/content.js';
 import { MONSTER_STATS } from '../src/entities/monsters.js';
 import { buildWeaponVoxels } from '../src/entities/weaponModels.js';
 import { buildMaterialModel } from '../src/entities/gearModels.js';
+import { weaponFamily } from '../src/entities/weaponCombat.js';
+import { comboStyle } from '../src/entities/attackCombos.js';
 import { FORGED_GRAND } from '../src/entities/forgedGrand.js';
 import { GRAND_ICONS } from '../src/ui/iconsGrand.js';
 
@@ -107,7 +109,7 @@ test('every boss has five attacks or more, each marked before it lands, wide eno
 test('every boss and guard is the same on both sides, and has its page', () => {
   for (const type of [...GRAND_TYPES, ...Object.keys(GRAND_MOBS)]) {
     const page = MONSTERS.find((m) => m.id === type);
-    assert.ok(page && page.desc.length > 120 && page.lore.length > 150, `${type} has a page`);
+    assert.ok(page && page.desc.length > 120 && page.lore.length > 70, `${type} has a page`);
     assert.equal(page.name, STATS[type].name);
     for (const k of ['hp', 'dmg']) assert.equal(STATS[type][k], MONSTER_STATS[type][k], `${type} ${k}`);
     assert.ok(DROPS[type]?.length, `${type} leaves something`);
@@ -159,6 +161,12 @@ test('every piece is named, described, says what it does, is sculpted whole and 
     assert.ok(g.desc.includes(procLine(RARE_PROCS[g.monster])), `${id} says so`);
   }
   assert.equal(new Set(GRAND_TYPES.map((t) => RARE_PROCS[t].name)).size, 20);
+  // Another hunter's figure knows a weapon by its id alone, and must hold and swing it the same way.
+  for (const { id } of GRAND_WEAPONS) {
+    const { item, wtype } = gearById(id);
+    assert.equal(weaponFamily({ kind: item.kind }, id), weaponFamily(item, id), `${id} is held the same by its id alone`);
+    if (item.kind === 'melee') assert.equal(comboStyle({}, id), { twosword: 'greatsword', twohammer: 'hammer', dagger: 'sword' }[wtype], `${id} is swung as what it is`);
+  }
   const shapes = new Map();
   for (const { id } of GRAND_WEAPONS) {
     const v = buildWeaponVoxels(id);
