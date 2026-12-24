@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { TEAM_COLORS, TEAM_NAMES, arenaById, arenaSight } from '../data/arenas.js';
+import { ARENA_CENTRE, TEAM_COLORS, TEAM_NAMES, arenaById, arenaSight } from '../data/arenas.js';
 import { seededRng } from '../world/ambientClock.js';
 import { textSeed } from '../engine/sparkDice.js';
 import { SHRINE_POWERS, arenaSkill } from '../data/arenaSkills.js';
@@ -191,6 +191,7 @@ export class Coliseum {
     this.struckAt = 0;
     this.game?.enterPvpArenaFromServer?.(msg);
     this.skills.begin();
+    this.game?.world?.colosseum?.shrine?.();
     this.placeRings();
     this.changed();
   }
@@ -380,7 +381,7 @@ export class Coliseum {
     if (!s?.power || (s.state !== 'wake' && s.state !== 'lit') || this.match.result) return null;
     const c = this.game?.world?.colosseum?.arena;
     const at = this.match.plan.shrines[s.at];
-    return c ? { x: c.x + at.x, y: 2.2, z: c.z + at.z, power: s.power, state: s.state, left: Math.max(0, s.until - clock()), span: s.span } : null;
+    return c ? { x: c.x + at.x, y: ARENA_CENTRE.y, z: c.z + at.z, power: s.power, state: s.state, left: Math.max(0, s.until - clock()), span: s.span } : null;
   }
 
   onOut(msg) {

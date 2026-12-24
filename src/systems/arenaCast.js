@@ -3,7 +3,7 @@ import { AHEAD, ARENA_STATES, CAST_GAP_MS, SEEN_WITHIN, arenaSkill } from '../da
 import { SKILLS } from '../data/skills.js';
 import { BUFFS } from '../net/hunterAct.js';
 import { canPay, castSkillVisual, clearSkillWorld, pay, poorToast } from './skillcast.js';
-import { statusFx } from './skillfx.js';
+import { boonFx, statusFx } from './skillfx.js';
 
 const REMOTE = 'wv:';
 const NOOP = () => {};
@@ -367,7 +367,9 @@ export class ArenaCaster {
     if (!m || !p || !this.view) return;
     for (const f of m.fighters.values()) if (!f.out) {
       const figure = this.figure(f.id);
-      if (!figure.dead && g.vfx) statusFx(g, figure, dt);
+      if (figure.dead || !g.vfx) continue;
+      statusFx(g, figure, dt);
+      if (!this.hidden(f.id)) boonFx(g, figure, { might: this.left(f.id, 'might'), guard: this.left(f.id, 'guard'), rush: this.left(f.id, 'rush'), renew: this.left(f.id, 'renew') });
     }
     if (m.begun && !m.result && !p.dead) p.mana = Math.min(p.maxMana, p.mana + SPIRIT_PER_S * dt);
     // Held for as long as World 1 says, whatever else would have moved them on.

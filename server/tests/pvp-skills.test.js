@@ -287,6 +287,68 @@ test('a companion bites as often as World 1 lets it, near its hunter, while it i
   assert.equal(w.pvp.pet(w.p('ann'), { target_id: 'bea' }), false, 'gone home');
 });
 
+test('chain lightning goes from one to the next only as far as it jumps', () => {
+  const w = pit({ mode: '2v2', cls: { ann: 'mage' } });
+  const [near, next] = w.foes;
+  w.put(w.mate, 0, 16);
+  w.put('ann', -6, 13);
+  w.put(near, -3, 13);
+  w.put(next, 1, 13);
+  w.cast('ann', 'chainlightning', { target_id: near });
+  assert.deepEqual(w.last('pvp_cast').targets, [near, next]);
+  w.wait(20_000);
+  w.put(next, 4, 13);
+  w.cast('ann', 'chainlightning', { target_id: near });
+  assert.deepEqual(w.last('pvp_cast').targets, [near], 'the other is too far from the first, though the mage could reach them');
+});
+
+test('a blink is taken whole, and one time only; nobody else covers such ground', () => {
+  const w = pit({ cls: { ann: 'mage' } });
+  // What World 1 lets a hunter on foot do in one word of where they are, and what their screen said.
+  const go = (x, z, onFoot) => {
+    const s = w.p('ann');
+    const told = { x: C.x + x, y: C.y, z: C.z + z };
+    const pose = { ...told, x: s.x + (told.x - s.x) * onFoot, z: s.z + (told.z - s.z) * onFoot };
+    const no = w.pvp.step(s, pose, told);
+    if (!no) Object.assign(s, pose);
+    return no;
+  };
+  w.put('ann', -3, 12);
+  w.put('bea', 6, 12);
+  assert.equal(go(3, 12, 0.3), null);
+  assert.ok(Math.abs(w.p('ann').x - C.x + 1.2) < 0.01, 'on foot, only as far as feet go');
+  w.put('ann', -3, 12);
+  w.cast('ann', 'blink');
+  assert.equal(go(3, 12, 0.3), null);
+  assert.ok(Math.abs(w.p('ann').x - C.x - 3) < 0.01, 'all of the blink');
+  assert.equal(go(-3, 12, 0.3), null);
+  assert.ok(w.p('ann').x - C.x > 1, 'the next step is a step');
+  w.wait(12_000);
+  w.put('ann', -8, 12);
+  w.cast('ann', 'blink');
+  go(6, 12, 0.1);
+  assert.ok(w.p('ann').x - C.x < -6, 'no further than a blink goes');
+});
+
+test('a sky full of meteors comes down in turn, and nobody is struck twice by it', () => {
+  const w = pit({ cls: { ann: 'mage' } });
+  const at = [w.p('bea').x, w.p('bea').z];
+  w.cast('ann', 'cataclysm', { target_id: 'bea', at });
+  assert.equal(w.got('pvp_hit').length, 0, 'it has yet to fall');
+  w.wait(3000);
+  assert.equal(w.got('pvp_hit').filter((f) => f.skill === 'cataclysm' && f.damage > 0).length, 1);
+});
+
+test('what an elemental strikes with all round it, it strikes each of them with', () => {
+  const w = pit({ mode: '2v2', cls: { ann: 'mage' } });
+  w.put(w.foes[1], 1.6, 13.4, Math.PI);
+  w.cast('ann', 'summonelemental');
+  w.wait(1500);
+  assert.ok(w.pvp.pet(w.p('ann'), { target_id: w.foes[0] }));
+  assert.ok(w.pvp.pet(w.p('ann'), { target_id: w.foes[1] }), 'the other, in the same moment');
+  assert.equal(w.pvp.pet(w.p('ann'), { target_id: w.foes[0] }), false, 'not the first again so soon');
+});
+
 test('one shrine wakes at a time, in sight of all, and whoever reaches it first has its power', () => {
   const w = pit();
   const [east, west] = w.match.arena.shrines;
