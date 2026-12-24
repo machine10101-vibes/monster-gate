@@ -29,7 +29,8 @@ import { GREAT_ICONS } from '../src/ui/iconsGreat.js';
  */
 const src = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const KEYS = ['hollowmere', 'loomdeep'];
-const other = Object.entries(CAS_DENS).filter(([k]) => !KEYS.includes(k));
+/** Every other instance but the two built beside them, which are as large (src/data/grandDens.js). */
+const other = Object.entries(CAS_DENS).filter(([k]) => ![...KEYS, 'orrery', 'sangrave'].includes(k));
 
 /** The cells a hunter can walk to from the gate, wards in `gates` standing. */
 function reach(kit, gates = []) {
@@ -48,7 +49,7 @@ function reach(kit, gates = []) {
 for (const key of KEYS) {
   const kit = greatDenKit(key), { den } = kit, posts = kit.posts();
 
-  test(`${den.name}: larger than any other instance, nine lieutenants and a lord, and a fight in nearly every hall`, () => {
+  test(`${den.name}: larger than any older instance, nine lieutenants and a lord, and a fight in nearly every hall`, () => {
     for (const [name, o] of other) assert.ok(den.w * den.d > o.w * o.d && den.rooms.length > o.rooms.length && den.posts.length > o.posts.length, `larger than ${name}`);
     const bosses = greatBossesOf(key);
     assert.equal(bosses.length, 10);
