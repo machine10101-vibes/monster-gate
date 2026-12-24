@@ -140,6 +140,10 @@ export function raiseKeep(world, land, keep) {
     world.putAt(banners[Math.abs(lx) % 2], x, z, theta + Math.PI, 0.9);
     world.circle(x, z, 0.3);
   }
+  // The whole of the castle is taken ground, walls and paved court alike. Only the towers, the keep and the
+  // fountain were marked, so the trees planted over the land afterwards (woodlandPlant.js) came up through the
+  // curtain wall and out of the courtyard's paving.
+  for (let lz = -H - 2; lz <= H + 2; lz += 4) for (let lx = -H - 2; lx <= H + 2; lx += 4) world.occupy(...F.at(lx, lz), 3);
   // Three in the courtyard, clear of the fountain at (0, 12) and the keep at (0, -12),
   // and three on the ground in front of the gate. The wall sits at +H.
   const posts = [[-9, 10], [9, 10], [0, 22], [-16, H + 8], [16, H + 8], [0, H + 16]].map(([lx, lz]) => {

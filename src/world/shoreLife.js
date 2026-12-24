@@ -178,9 +178,11 @@ export function dressShores(world) {
         // Lily pads: in patches, on still fresh shallows a step or two off the bank. Oakhollow has its own.
         if (S.wet[g] !== 1 || far < 2 || far > 4 || land.kind === 'oakhollow') continue;
         if (valueNoise(wx * 0.09, wz * 0.09, 631) < 0.6 || k > 0.3) continue;
-        // Still water only: a pond is wet for some way round, a brook is two banks close together.
-        if (S.far[g - 3] < 2 && S.far[g + 3] < 2) continue;
-        if (S.far[g - 3 * N] < 2 && S.far[g + 3 * N] < 2) continue;
+        // Still water only: round a spot in a pond most of what lies within six steps is water; a brook, however
+        // broad, is a strip of it between two banks.
+        let around = 0;
+        for (let dz = -6; dz <= 6; dz++) for (let dx = -6; dx <= 6; dx++) if (S.wet[g + dz * N + dx]) around++;
+        if (around < 169 * 0.5) continue;
         if (world.onDock(x, z, 1.6) || nearFish(x, z) || world.waterDepthAt(x, z) <= 0) continue;
         world.putAt(k2 < 0.18 ? m.lily[2] : pick(m.lily.slice(0, 2), k2 * 5), x, z, rot, 0.9 + k2 * 0.35, { y: WATER_SURFACE + 0.02, cover: true, detail: true });
         done.lilies++;
