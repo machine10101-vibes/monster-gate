@@ -80,13 +80,18 @@ Another session had answered the same request with two instances of its own, and
 - 60 files conflicted. Both sides were kept in each. The floor plan of every den was then compared cell by cell with that of the branch it came from: all twelve are the same.
 - One reward list. Each migration states the whole list, so the later one wins: this one now holds theirs and mine, and a test checks that it takes nothing out of 20261224114856.
 
+Failures while fitting in:
+
+- `tests/grand-bosses.test.js`, iteration 1. Error: `its feet are 0.27 from the floor` for #894's Winder. Cause: moving the shared body helper into `src/entities/giantRig.js`, its finer meshing for #894's six guards was left behind. Retry: moved with it. Outcome: 70 pass.
+- `tests/great-instances.test.js`, iteration 1. Error: `larger than orrery`. Cause: these were no longer larger than every other instance, only than every older one. The test says so now.
+- `strikeFx.js`: both sides had added a `moon`; one is kept.
+
 ## Not checked
 
 - Frame rate on a real phone or graphics card: only software rendering is available here. Triangle counts are under Cost.
 - A whole instance played from the gate to its lord by a party. The bosses, wards, drops and quests are each tested, and each fight was met by two hunters who were set down in the hall.
 - How hard the fights are for real hunters at levels 96 to 98.
-- The new migration against the live database. It is checked by the tests that read it, not applied.
 
 ## Release status
 
-On the branch `claude/two-great-instances` only. Not merged, not published, no deploy. To publish it needs, in this order: the migration `20261224120000_world_reward_great_instances_gear.sql` on the live database (without it the new drops cannot be granted), the merge to main (which publishes the site), and a redeploy of World 1. If the migration is recorded under another time, the file is renamed to match.
+The combined reward list is on the live database as `20261224130506` (13:05 UTC; read back, the function is the file's to the letter, and only the server may call it). #894 is on main and on World 1. The merge, the publish and the World 1 deploy of this branch follow in the release note.
