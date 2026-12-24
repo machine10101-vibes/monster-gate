@@ -29,7 +29,8 @@ import { LEGEND_SWORDS } from '../data/legendSwords.js';
 import { BURY_AT, buryStage, tickBury } from '../systems/buryFx.js';
 import { STRIKE_AT, tickStation } from '../systems/stationFx.js';
 import { minePose } from './minePose.js';
-import { catchPose, landsByHand, reachCatch, tickCatch } from '../systems/catchHaul.js';
+import { bagOut, catchPose, reachCatch, tickCatch } from '../systems/catchHaul.js';
+import { cookPose, reachSpit, servePose, tickSpit } from '../systems/cookSpit.js';
 import { chopPose } from './chopPose.js';
 import { animateHorse, buildHorseModel, disposeHorseModel, hoofFalls, layReins } from '../world/horseModels.js';
 import { MOUNTS, isMountKind } from '../data/mounts.js';
@@ -1179,7 +1180,7 @@ export class Player {
     if (this.model.shieldG) this.model.shieldG.visible = shieldOnArm;
     if (this.model.shieldBack) this.model.shieldBack.visible = !shieldOnArm;
     if (this.model.offhand) this.model.offhand.visible = dualHeld && !this.shielding;
-    if (this.model.bookG) this.model.bookG.visible = !dualHeld && !twoHandHeld && !this.shielding && !landsByHand(this);
+    if (this.model.bookG) this.model.bookG.visible = !dualHeld && !twoHandHeld && !this.shielding && !bagOut(this);
   }
 
   /** Frost rising off a chilled hunter. */
@@ -1268,7 +1269,8 @@ export class Player {
     if (this._workHeld) aimWork(this);
     if (this.game.started) this._modelReady = true;
     this.syncObj();
-    // The fishing bag at the side and the fish in the hand follow the body where it now stands.
+    // The rotisserie, the bag at the side and the fish in the hand follow the body where it now stands.
+    tickSpit(this, dt);
     tickCatch(this, dt);
     this.updateTrail(dt);
 
@@ -1851,6 +1853,7 @@ export class Player {
     this.workFellingAxe(dt, !!haft);
     if (this.stow) reachCarried(m, this.stow.grip, this.stow.w);
     reachCatch(this);
+    reachSpit(this, dt);
   }
 
   /** Both hands on the axe for a woodcutting stroke, eased in as the hunter sets to and out as they stop. */
@@ -2692,18 +2695,21 @@ export class Player {
           legR = -0.35 * dip * (1 - lift) - 0.2;
           torsoYaw = -0.1;
           headPitch = 0.2 * dip * (1 - lift);
-        } else if (a.name === 'cook') {
-          const turn = Math.sin(u * Math.PI * 2);
-          crouch = 0.2;
-          lean = 0.42;
-          armR = -1.15 + turn * 0.18;
-          armL = -0.85 - turn * 0.16;
-          armRz = 0.15;
-          armLz = -0.1;
-          legL = 0.7;
-          legR = -0.25;
-          headPitch = 0.42;
-          torsoYaw = turn * 0.1;
+        } else if (a.name === 'cook' || a.name === 'serve') {
+          // At the rotisserie (cookSpit.js), then taking the fish off it. The hands are brought to it in reachSpit.
+          const k = a.name === 'cook' ? cookPose(u) : servePose(u, a.dip > 0.5);
+          rate = 16;
+          armR = k.armR;
+          armRz = k.armRz;
+          armL = k.armL;
+          armLz = k.armLz;
+          lean = k.lean;
+          torsoYaw = k.torsoYaw;
+          legL = k.legL;
+          legR = k.legR;
+          crouch = k.crouch;
+          headPitch = k.headPitch;
+          headYaw = k.headYaw;
         } else if (a.name === 'light') {
           const rise = ease(clamp(u / 0.4, 0, 1));
           const strike = ease(clamp((u - 0.48) / 0.16, 0, 1));
