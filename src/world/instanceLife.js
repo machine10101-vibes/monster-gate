@@ -47,9 +47,10 @@ export const INSTANCE_THEMES = {
   volcano: {
     sigil: { r: 3.4, color: 0xff7a2a },
     rock: [0x1c1514, 0x4a302a],
-    wall: ['stalag', 'magma', 'crystal:0xff7a2a', 'stalag'],
-    clutter: ['pebbles', 'magma', 'bones'],
-    wallRate: 0.22, clutterRate: 0.03, hoard: true,
+    // The den lays its own lava, glass and hoards (volcanoDen.js): only loose rock is added here.
+    wall: ['stalag', 'rock', 'stalag', 'pebbles'],
+    clutter: ['pebbles'],
+    wallRate: 0.08, clutterRate: 0.01, hoard: false,
     motes: { style: RISE, color: 0xff8c3a, density: 0.35, size: 0.08, span: 7, speed: 0.55, additive: true },
   },
   ice: {
@@ -63,9 +64,10 @@ export const INSTANCE_THEMES = {
   budge: {
     life: [['gull', 5]], sigil: { r: 3.4, color: 0xffd27a },
     rock: [0x5a4a3e, 0xa08870],
-    wall: ['rock', 'stalag', 'crystal:0xffb347'],
-    clutter: ['pebbles', 'bones'],
-    wallRate: 0.12, clutterRate: 0.02, hoard: true,
+    // The nest grows its own grass, bones and eggs (budgeNest.js): only loose rock is added here.
+    wall: ['rock', 'pebbles'],
+    clutter: ['pebbles'],
+    wallRate: 0.06, clutterRate: 0.01, hoard: false,
     motes: { style: DRIFT, color: 0xfff1d8, density: 0.25, size: 0.11, span: 4, speed: 0.5, additive: true },
   },
   tide: {

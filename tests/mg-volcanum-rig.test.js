@@ -13,6 +13,7 @@ test('Volcanum exposes independent neck, skull, jaw and articulated limb pivots'
   assert.equal(knees.length, 4, 'each limb should have a separate elbow/knee pivot');
   assert.equal(wings.length, 2);
   assert.equal(wingsOuter.length, 2, 'each wing should have an independently moving wrist section');
+  assert.deepEqual(model.parts.wingJoints.map((w) => w.length), [2, 2], 'a wrist and a knuckle to each wing');
   assert.ok(tail.length >= 4, 'the tail should remain segmented');
 
   let triangles = 0;

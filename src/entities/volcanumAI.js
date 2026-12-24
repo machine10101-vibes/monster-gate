@@ -1,4 +1,5 @@
 import { clamp } from '../engine/voxel.js';
+import { bendWing } from './dragonWing.js';
 import { monsterJitter } from './monsterDice.js';
 
 /**
@@ -317,6 +318,8 @@ export function volcanumPose(m, p, t, dt, { flying, diving, dive, flapRate, wind
   let jawX = null;
   let wingBase = null;
   let wingSweep = 0;
+  // How far the wings close at the wrist and the knuckle in a held pose, 0 (thrown wide) to 1.
+  let wingFold = 0;
   let neckYaw = 0;
   let twist = 0;
   let frontThigh = null;
@@ -341,6 +344,7 @@ export function volcanumPose(m, p, t, dt, { flying, diving, dive, flapRate, wind
     jawX = 0.25 * w;
     wingBase = 0.35 + 0.7 * w;
     wingSweep = -0.28 * w;
+    wingFold = 0.5 * (1 - w);
   } else if (m.state === 'breath') {
     // Lunge into the stream; the head rakes across with the fire.
     lean = 0.22 + Math.sin(t * 18) * 0.02;
@@ -350,6 +354,7 @@ export function volcanumPose(m, p, t, dt, { flying, diving, dive, flapRate, wind
     neckYaw = Math.sin(m.t * 3.4) * 0.22;
     wingBase = 0.7;
     wingSweep = 0.15;
+    wingFold = 0.18;
   } else if (winding && m.atk === 'slash') {
     // Rear up onto the hind legs, forefeet raised.
     const w = ease(clamp(m.t / 0.42, 0, 1));
@@ -402,6 +407,7 @@ export function volcanumPose(m, p, t, dt, { flying, diving, dive, flapRate, wind
     lean = 0.2 * c;
     wingBase = 0.95;
     wingSweep = 0.1;
+    wingFold = 0.35 + 0.45 * c;
   }
 
   towards(p.bodyG.position, 'y', bodyY, 12);
@@ -411,13 +417,21 @@ export function volcanumPose(m, p, t, dt, { flying, diving, dive, flapRate, wind
   if (p.neck) p.neck.rotation.y += neckYaw * k(8);
   if (headX != null) towards(p.head.rotation, 'x', headX, 12);
   if (jawX != null) towards(p.jaw.rotation, 'x', jawX, 18);
+  // The shared rig sets the wings afresh every frame, so a held pose is eased in and out over it.
+  const hold = (m.wingHold ??= { k: 0, base: 0, sweep: 0, fold: 0 });
   if (wingBase != null) {
-    p.wings.forEach((w, i) => {
-      const sgn = i === 0 ? -1 : 1;
-      towards(w.rotation, 'z', sgn * (wingBase + Math.sin(t * flapRate) * 0.08), 10);
-      towards(w.rotation, 'y', sgn * wingSweep, 10);
-    });
+    const kw = hold.k < 0.01 ? 1 : k(12);
+    hold.base += (wingBase - hold.base) * kw;
+    hold.sweep += (wingSweep - hold.sweep) * kw;
+    hold.fold += (wingFold - hold.fold) * kw;
   }
+  hold.k += ((wingBase != null ? 1 : 0) - hold.k) * k(9);
+  if (hold.k > 0.01) p.wings.forEach((w, i) => {
+    const sgn = i === 0 ? -1 : 1;
+    w.rotation.z += (sgn * (hold.base + Math.sin(t * flapRate) * 0.08) - w.rotation.z) * hold.k;
+    w.rotation.y += (sgn * hold.sweep - w.rotation.y) * hold.k;
+    bendWing(p.wingJoints[i], sgn, { ph: t * flapRate, beat: 0.25, fold: hold.fold }, hold.k);
+  });
   p.legs.forEach((l, i) => {
     const front = i < 2;
     if (front && frontThigh != null) towards(l.rotation, 'x', frontThigh, 14);

@@ -1,6 +1,6 @@
 /**
- * Portraits of the monsters of six dens (the Ironhide Hollow, the Titan's Fold, the Emberdeep, the Drowned Grotto, the
- * Antlered Barrow and the Sunken Belfry), one picture a file, on a plain
+ * Portraits of the monsters of eight dens (the Ironhide Hollow, the Titan's Fold, the Emberdeep, the Drowned Grotto, the
+ * Antlered Barrow, the Sunken Belfry, the Volcano Den and the Budge Nest), one picture a file, on a plain
  * stage beside an Orc Warrior under the same light. Uses the game's own builders and animation code.
  *
  *   ONLY=cyclopsbrute,varkarn VIEWS=front,back,head node agent-logs/den-monsters/models.mjs [out-dir]
@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = (process.env.ROOT || fileURLToPath(new URL('../..', import.meta.url))).replace(/\/?$/, '/');
 const OUT = process.argv[2] || `${ROOT}agent-logs/den-monsters/shots`;
 mkdirSync(OUT, { recursive: true });
-const ALL = ['cyclopsbrute', 'cyclopshurler', 'herdmaster', 'stoneseer', 'cyclopsking', 'cinderthrall', 'embercaster', 'furnacewarden', 'flamecaller', 'magmalord', 'tuskbeetle', 'varkarn', 'grandiose', 'morrowgaunt', 'gloamhound', 'bellwarden', 'shellscuttler'];
+const ALL = ['cyclopsbrute', 'cyclopshurler', 'herdmaster', 'stoneseer', 'cyclopsking', 'cinderthrall', 'embercaster', 'furnacewarden', 'flamecaller', 'magmalord', 'tuskbeetle', 'varkarn', 'grandiose', 'morrowgaunt', 'gloamhound', 'bellwarden', 'shellscuttler', 'budgedragon', 'lavabudgedragon', 'giantbudgedragon', 'volcanum'];
 const TYPES = process.env.ONLY?.split(',') || ALL;
 const VIEWS = process.env.VIEWS?.split(',') || ['front', 'side', 'back', 'head'];
 const SIZE = +(process.env.SIZE || 640);
@@ -47,6 +47,7 @@ try {
       cinderthrall: ML.CINDER_THRALL_SCALE, embercaster: ML.EMBER_CASTER_SCALE, furnacewarden: ML.FURNACE_WARDEN_SCALE, flamecaller: ML.FLAMECALLER_SCALE, magmalord: ML.MAGMA_LORD_SCALE,
       varkarn: VM.VARKARN_SCALE, tuskbeetle: VM.TUSKBEETLE_SCALE, battlebeetle: 1,
       grandiose: TIDE_DEN.scale, morrowgaunt: MM.MORROW_SCALE, gloamhound: MM.GLOAMHOUND_SCALE, bellwarden: BM.BELLWARDEN_SCALE, shellscuttler: BM.SHELLSCUTTLER_SCALE,
+      budgedragon: 1, lavabudgedragon: 1.45, giantbudgedragon: 2.7, volcanum: 2.7,
     };
     const canvas = document.createElement('canvas');
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
@@ -99,7 +100,7 @@ try {
     // How each view looks at the model: round it, up it, and how much of it fills the frame.
     const LOOK = { front: [0.42, 0.52, 1], side: [Math.PI / 2, 0.52, 1], left: [-0.7, 0.52, 1], back: [Math.PI - 0.55, 0.52, 1], head: [0.42, 0.8, 0.36], headside: [1.35, 0.8, 0.36], torso: [0.3, 0.6, 0.5], legs: [0.5, 0.2, 0.5], above: [0.3, 0.5, 1.5], hand: [1.2, 0.5, 0.4], size: [0.3, 0.5, 1.25] };
     /** The part a `head` picture is of, for bodies whose head is not simply their top. */
-    const FACE = { grandiose: (p) => p.head, morrowgaunt: (p) => p.jaw, gloamhound: (p) => p.head, bellwarden: (p) => p.head, shellscuttler: (p) => p.head };
+    const FACE = { grandiose: (p) => p.head, morrowgaunt: (p) => p.jaw, gloamhound: (p) => p.head, bellwarden: (p) => p.head, shellscuttler: (p) => p.head, budgedragon: (p) => p.head, lavabudgedragon: (p) => p.head, giantbudgedragon: (p) => p.head, volcanum: (p) => p.head };
     window.shoot = (type, view, pose) => {
       const obj = stand(type, pose);
       obj.updateMatrixWorld(true);

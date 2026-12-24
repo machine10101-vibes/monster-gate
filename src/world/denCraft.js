@@ -207,7 +207,7 @@ export function skinMesh(geo, body, uniforms, name, far = 76) {
       void main(){ vS = aSurf; vE = aExtra; vW = position; vec4 mv = modelViewMatrix * vec4(position, 1.0); vFar = -mv.z; gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `
       varying vec3 vS; varying vec2 vE; varying vec3 vW; varying float vFar;
-      uniform float uTime; ${Object.keys(uniforms).filter((k) => k !== 'uTime').map((k) => `uniform ${uniforms[k].value?.isVector2 ? 'vec2' : 'float'} ${k};`).join(' ')}
+      uniform float uTime; ${Object.keys(uniforms).filter((k) => k !== 'uTime').map((k) => `uniform ${uniforms[k].value?.isVector3 ? 'vec3' : uniforms[k].value?.isVector2 ? 'vec2' : 'float'} ${k};`).join(' ')}
       ${NOISE_GLSL}
       void main(){
         vec2 p = floor(vS.xy * 10.0) / 10.0;
@@ -494,6 +494,111 @@ export function moteField(from, time, name = 'motes') {
   return points;
 }
 
+/** The light on what a den's own shaders draw, where no other is given: none held back. A den under the open sky passes its daylight. */
+const PLAIN = { value: new THREE.Vector3(1, 1, 1) };
+
+/**
+ * Fire thrown up out of a throat and falling back, on World 1's clock: `from` is a list of { x, y, z, r, vy, out, n, size }
+ * in world metres - `n` gouts leave a mouth `r` across at up to `vy` metres a second, straying `out` sideways. Each cools
+ * from white through orange to a black clinker as it flies.
+ */
+export function fountainField(from, time, name = 'fountains', g = 9) {
+  const pos = [];
+  const fly = [];
+  const look = [];
+  from.forEach((f, q) => {
+    for (let k = 0; k < f.n; k++) {
+      const a = noise(k, q, 311) * 6.283;
+      const r = Math.sqrt(noise(k, q, 312)) * f.r;
+      const b = noise(k, q, 313) * 6.283;
+      const o = noise(k, q, 314) * f.out;
+      const vy = f.vy * (0.45 + 0.55 * Math.sqrt(noise(k, q, 315)));
+      pos.push(f.x + Math.cos(a) * r, f.y, f.z + Math.sin(a) * r);
+      fly.push(Math.cos(b) * o, vy, Math.sin(b) * o, (2 * vy) / g + 0.25);
+      look.push((f.size ?? 0.3) * (0.5 + noise(k, q, 316)), noise(k, q, 317));
+    }
+  });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('aFly', new THREE.Float32BufferAttribute(fly, 4));
+  geo.setAttribute('aLook', new THREE.Float32BufferAttribute(look, 2));
+  const mat = new THREE.ShaderMaterial({
+    fog: false,
+    uniforms: { uTime: time },
+    vertexShader: `
+      attribute vec4 aFly; attribute vec2 aLook; varying vec3 vC; uniform float uTime;
+      void main(){ float u = fract(uTime / aFly.w + aLook.y); float t = u * aFly.w;
+        vec3 q = position + aFly.xyz * t - vec3(0.0, ${(g / 2).toFixed(2)} * t * t, 0.0);
+        float heat = 1.0 - u * 0.95 - aLook.y * 0.12;
+        vC = heat > 0.8 ? vec3(1.0, 0.86, 0.46) : heat > 0.58 ? vec3(1.0, 0.46, 0.05) : heat > 0.34 ? vec3(1.0, 0.15, 0.01) : vec3(0.4, 0.025, 0.004);
+        vec4 mv = viewMatrix * vec4(q, 1.0);
+        gl_PointSize = max(1.0, aLook.x * (1.0 - u * 0.5) * 640.0 / -mv.z); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `
+      varying vec3 vC;
+      void main(){ gl_FragColor = vec4(vC, 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const points = new THREE.Points(geo, mat);
+  points.name = name;
+  points.frustumCulled = false;
+  return points;
+}
+
+/**
+ * Smoke, steam or cloud rolling up in lumps, from the clock alone. `from`: { x, y, z, r, rise, n, size, speed, drift } in
+ * world metres, each puff growing as it climbs; `P` is { low, high, k }: its colour at the foot and at the top (hex), and how thick it is.
+ */
+export function smokeField(from, P, time, name = 'smoke', light = null) {
+  const pos = [];
+  const move = [];
+  const look = [];
+  from.forEach((f, q) => {
+    for (let k = 0; k < f.n; k++) {
+      const a = noise(k, q, 321) * 6.283;
+      const r = Math.sqrt(noise(k, q, 322)) * f.r;
+      pos.push(f.x + Math.cos(a) * r, f.y, f.z + Math.sin(a) * r);
+      move.push(f.rise * (0.7 + noise(k, q, 323) * 0.6), (f.speed ?? 0.12) * (0.75 + noise(k, q, 324) * 0.5), noise(k, q, 325), f.drift ?? 1);
+      look.push((f.size ?? 2) * (0.7 + noise(k, q, 326) * 0.6), noise(k, q, 327));
+    }
+  });
+  const v3 = (hex) => `vec3(${lin(hex).map((c) => c.toFixed(4)).join(', ')})`;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('aMove', new THREE.Float32BufferAttribute(move, 4));
+  geo.setAttribute('aLook', new THREE.Float32BufferAttribute(look, 2));
+  const mat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    fog: false,
+    uniforms: { uTime: time, uLight: light ?? PLAIN },
+    vertexShader: `
+      attribute vec4 aMove; attribute vec2 aLook; varying float vU; varying float vA; varying float vN; uniform float uTime;
+      void main(){ float u = fract(uTime * aMove.y + aMove.z); vU = u; vN = aLook.y;
+        vec3 q = position + vec3((u * 0.8 + sin(u * 4.0 + aMove.z * 30.0) * 0.3) * aMove.w, u * aMove.x, cos(u * 3.0 + aMove.z * 50.0) * 0.4 * aMove.w);
+        vec4 mv = viewMatrix * vec4(q, 1.0);
+        vA = sin(min(1.0, u * 1.02) * 3.1416) * smoothstep(1.5, 7.0, -mv.z);
+        gl_PointSize = clamp(aLook.x * (0.45 + u) * 640.0 / -mv.z, 1.0, 420.0); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `
+      varying float vU; varying float vA; varying float vN; uniform vec3 uLight;
+      ${NOISE_GLSL}
+      void main(){
+        vec2 c = floor(gl_PointCoord * 14.0) / 14.0 + 0.036 - 0.5;
+        float lump = vn(c * 5.0 + vN * 40.0 + vU * 1.4) * 0.6 + vn(c * 11.0 + vN * 20.0) * 0.4;
+        float a = smoothstep(0.5, 0.16, length(c) + (lump - 0.5) * 0.34);
+        a = floor(a * 4.0 + 0.5) / 4.0;
+        if (a < 0.1) discard;
+        gl_FragColor = vec4(mix(${v3(P.low)}, ${v3(P.high)}, clamp(vU * 1.5 + (lump - 0.5) * 0.5 - c.y * 0.4, 0.0, 1.0)) * uLight, a * vA * ${P.k.toFixed(3)});
+        #include <colorspace_fragment>
+      }`,
+  });
+  const points = new THREE.Points(geo, mat);
+  points.name = name;
+  points.frustumCulled = false;
+  points.renderOrder = 5;
+  return points;
+}
+
 /** The colour of molten rock at a point: plates of black crust adrift, the fire bright in the gaps and at the shore. */
 const LAVA_GLSL = `
   vec3 molten(vec2 p, float edge, float t){
@@ -586,7 +691,7 @@ export function poolSheet(cells, kind, time, name) {
  * Something pouring down a wall: `kind` 'lava', 'hellfire', 'sand' or 'water'. `falls`: { x, y, z, yaw, w, h, out } in world metres - the
  * foot of it at (x, y, z), its face turned to `yaw`, leaning `out` metres from the wall at its foot.
  */
-export function pourSheet(falls, kind, time, name) {
+export function pourSheet(falls, kind, time, name, light = null) {
   const pos = [];
   const uv = [];
   const idx = [];
@@ -619,10 +724,10 @@ export function pourSheet(falls, kind, time, name) {
     transparent: !lava,
     depthWrite: lava,
     fog: false,
-    uniforms: { uTime: time },
+    uniforms: { uTime: time, uLight: light ?? PLAIN },
     vertexShader: 'attribute vec4 aFall; varying vec4 vF; void main(){ vF = aFall; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `
-      varying vec4 vF; uniform float uTime;
+      varying vec4 vF; uniform float uTime; uniform vec3 uLight;
       ${NOISE_GLSL}
       ${LAVA_GLSL}
       void main(){
@@ -642,7 +747,7 @@ export function pourSheet(falls, kind, time, name) {
         float s = vn(vec2(p.x * 3.4, p.y * 0.42 - uTime * 3.4)) * 0.6 + vn(vec2(p.x * 9.0, p.y * 1.0 - uTime * 5.2)) * 0.4;
         float white = smoothstep(0.5, 0.86, s + vF.z * vF.z * 0.3 + vF.w * 0.12);
         vec3 col = mix(vec3(0.05, 0.22, 0.28), vec3(0.72, 0.95, 1.0), white);
-        gl_FragColor = vec4(col, (1.0 - smoothstep(0.66, 1.0, vF.w)) * (0.42 + white * 0.5));` : `
+        gl_FragColor = vec4(col * uLight, (1.0 - smoothstep(0.66, 1.0, vF.w)) * (0.42 + white * 0.5));` : `
         float s = vn(vec2(p.x * 5.0, p.y * 0.7 - uTime * 3.2)) * 0.6 + vn(vec2(p.x * 11.0, p.y * 1.6 - uTime * 5.0)) * 0.4;
         vec3 col = mix(vec3(0.42, 0.24, 0.08), vec3(0.95, 0.68, 0.32), s);
         gl_FragColor = vec4(col, (1.0 - smoothstep(0.55, 1.0, vF.w)) * (0.45 + s * 0.5) * mix(1.0, 0.55, vF.z));`}
