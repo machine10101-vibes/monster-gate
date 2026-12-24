@@ -691,7 +691,8 @@ export class World {
     this.hellmaw = cas.hellmaw;
     this.riddleTomb = cas.riddletomb;
     this.hollowmere = cas.hollowmere;
-    this.casDens = [cas.deeps, cas.sewers, cas.mine, cas.blackrock, cas.titanfold, cas.emberdeep, cas.hellmaw, cas.riddletomb, cas.hollowmere];
+    this.loomdeep = cas.loomdeep;
+    this.casDens = [cas.deeps, cas.sewers, cas.mine, cas.blackrock, cas.titanfold, cas.emberdeep, cas.hellmaw, cas.riddletomb, cas.hollowmere, cas.loomdeep];
     // The mine's ore are World 1 nodes: registered now so node states reach them before anyone goes down.
     cas.mine.registerNodes();
     this.fishingCharter = buildFishingCharterDen(this);
@@ -716,6 +717,7 @@ export class World {
     this.placeCampGate(this.hellmaw, CAS_DENS.hellmaw, 'hellmaw-gate', 0xff2a3c);
     this.placeCampGate(this.riddleTomb, CAS_DENS.riddletomb, 'riddletomb-gate', 0xffc84a);
     this.placeCampGate(this.hollowmere, CAS_DENS.hollowmere, 'hollowmere-gate', 0xff3a44);
+    this.placeCampGate(this.loomdeep, CAS_DENS.loomdeep, 'loomdeep-gate', 0xc8a8ff);
     // Every den's decor and moving air, in its own theme (built the first time the den is shown).
     this.instanceLife = attachInstanceLife(this);
     this.groundCover = new GroundCover(this);

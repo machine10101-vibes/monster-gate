@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { TILE } from '../engine/materials.js';
 import { hash3 } from '../engine/voxel.js';
 import { HOLLOWMERE, HOLLOWMERE_KIT } from '../data/greatKits.js';
-import { lin, mistSheet, pourSheet } from './denCraft.js';
+import { lin, mirrored, mistSheet, pourSheet, roomLight as lit } from './denCraft.js';
 import { buildWardedDen } from './wardedDen.js';
 import * as P from './castleProps.js';
 
@@ -28,7 +28,6 @@ const THRONE = { x: 150, z: 18.4 };
 
 /* ------------------------------------------------------------ the light, room by room ------------------------------------------------------------ */
 
-const lit = (fog, bg, sky, ground, sun, more = {}) => ({ fog, bg, near: 26, far: 96, sky, ground, hemi: 1.6, sun, sunI: 0.95, ...more });
 const TEAL = lit(0x0e2630, 0x040c12, 0xc8dce8, 0x4a6e7c, 0xd4ecff);
 const MOODS = {
   gatehouse: TEAL, causeway: TEAL,
@@ -567,9 +566,7 @@ function ward(h, w, y) {
     const tower = h.model(M.tower[side > 0 ? 1 : 0]);
     tower.position.set(side * 5.7, -0.1, 0);
     // The haunch springs toward +x: the right-hand tower is the left one turned in a glass.
-    if (side > 0) tower.scale.x = -1;
-    for (const m of tower.children) if (side > 0) m.material = m.material.side === THREE.DoubleSide ? m.material : twoSided(m.material);
-    arch.add(tower);
+    arch.add(side > 0 ? mirrored(tower) : tower);
     h.hold(...at(side * 5.7, -w.mouth), 1.9, 1.7);
     const [bx, bz] = at(side * 7.9, -w.mouth - 1.8);
     if (h.claim(bx, bz, 0.7, { gap: 0 })) {
@@ -601,13 +598,6 @@ function ward(h, w, y) {
     },
   };
 }
-const turned = new Map();
-/** The same paint drawn from behind too, for what is turned in a glass. */
-function twoSided(mat) {
-  if (!turned.has(mat)) turned.set(mat, Object.assign(mat.clone(), { side: THREE.DoubleSide }));
-  return turned.get(mat);
-}
-
 /** Castle Hollowmere as one of Casindora's dens. `buildCasDen` is passed in (it imports this file). */
 export function buildHollowmere(world, buildCasDen) {
   return buildWardedDen(world, buildCasDen, {

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { toonMaterial } from '../engine/materials.js';
 import { hash3 } from '../engine/voxel.js';
 import { instantiate } from './beastKit.js';
-import { both, carveForm, ell, hoop, horn, lerp, path, plates, shine, slab, toneAt, vnoise, web } from './giantForm.js';
+import { both, carveForm, ell, formKind, hoop, horn, lerp, path, plates, shine, slab, toneAt, vnoise, web } from './giantForm.js';
 import { GLOW } from './piratePaint.js';
 
 /**

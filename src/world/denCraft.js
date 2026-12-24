@@ -1049,3 +1049,20 @@ export function paintMap(W, D, at) {
   ctx.putImageData(img, 0, 0);
   return c;
 }
+
+/** The light of one kind of room, for a den's `moods` (src/world/wardedDen.js): fog, the dark behind it, the light from above and below, the lamp over all. */
+export const roomLight = (fog, bg, sky, ground, sun, more = {}) => ({ fog, bg, near: 26, far: 96, sky, ground, hemi: 1.6, sun, sunI: 0.95, ...more });
+
+const bothSides = new Map();
+/** The same paint drawn from behind too, for a model turned in a glass (a scale of -1). */
+export function twoSided(mat) {
+  if (mat.side === THREE.DoubleSide) return mat;
+  if (!bothSides.has(mat)) bothSides.set(mat, Object.assign(mat.clone(), { side: THREE.DoubleSide }));
+  return bothSides.get(mat);
+}
+/** Turns a model of the prop yard's in a glass, left for right. */
+export function mirrored(g) {
+  g.scale.x *= -1;
+  for (const m of g.children) m.material = twoSided(m.material);
+  return g;
+}

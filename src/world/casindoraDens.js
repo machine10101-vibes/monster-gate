@@ -3,6 +3,7 @@ import { buildBlackrockDelve } from './blackrockDelve.js';
 import { buildEmberdeep } from './emberdeep.js';
 import { buildHellmaw } from './hellmaw.js';
 import { buildHollowmere } from './hollowmere.js';
+import { buildLoomdeep } from './loomdeep.js';
 import { buildRiddleTomb } from './riddleTomb.js';
 import { buildTitanFold } from './titanFold.js';
 import { TILE } from '../engine/materials.js';
@@ -709,5 +710,6 @@ export function buildCasindoraDens(world) {
     hellmaw: buildHellmaw(world, buildCasDen),
     riddletomb: buildRiddleTomb(world, buildCasDen),
     hollowmere: buildHollowmere(world, buildCasDen),
+    loomdeep: buildLoomdeep(world, buildCasDen),
   };
 }
