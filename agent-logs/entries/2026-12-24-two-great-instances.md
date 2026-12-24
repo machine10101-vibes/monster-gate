@@ -66,6 +66,10 @@ All on the branch with main at `86a74a50` (#888 to #891) merged in.
 
 The missing marks went unseen for hours because each check looked at one half: the server, or the solo screen. Proposed improvement (needs approval): a new boss counts as checked only once a test drives its screen with World 1's messages.
 
+## After main's PvP release (#892) was merged in
+
+No conflicts. The coliseums stand at x 1720 and these halls from x 4200, so the new arena collision never meets them. On the merged source: 3,308 tests pass, 0 fail; build, smoke and persistence (62) pass; two hunters met the first hall and the lord of each instance again.
+
 ## Not checked
 
 - Frame rate on a real phone or graphics card: only software rendering is available here. Triangle counts are under Cost.
