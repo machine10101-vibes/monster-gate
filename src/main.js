@@ -5133,8 +5133,8 @@ class Game {
     return true;
   }
 
-  /** World 1 has drawn the hunter into a match: down to the sand, with everything they were doing put aside. */
   enterPvpArenaFromServer(info) {
+    // World 1 has drawn the hunter into a match: down to the sand, with everything they were doing put aside.
     const w = this.world, arena = w?.colosseum, pose = info?.pose;
     if (!w || !arena || !pose || !this.player || w.realm === 'rift') return false;
     const p = this.player;
@@ -7667,9 +7667,9 @@ class Game {
     this.world.casindora?.update(this, dt, this.time);
     tendCaveDragon(this, dt);
     if (this.world.realm === 'cave') this.world.den.update?.(dt, this.player?.pos, this);
+    if (this.world.realm === 'cave') tendExitGate(this.world, this.camera.position);
     if (this.world.realm === 'colosseum') this.world.colosseum.update(dt, this, this.mmo?.coliseum?.watching?.() || this.player.pos);
     this.mmo?.coliseum?.frame();
-    if (this.world.realm === 'cave') tendExitGate(this.world, this.camera.position);
     updateCeilingSpikes(this, dt);
     updateRift(this, dt);
     if (this.player) updateSkillWorld(this, dt);

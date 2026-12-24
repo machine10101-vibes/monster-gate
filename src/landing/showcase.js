@@ -689,6 +689,7 @@ export class Showcase {
     if (!arena?.group || !w.group || !!this.arenaShown === on) return;
     this.arenaShown = on;
     if (on) arena.raise('grand');
+    else arena.lower?.(); // it gives its memory back: a phone shows this tour too
     arena.group.visible = on;
     w.group.visible = !on;
     if (this.game.sky) this.game.sky.indoors = on;

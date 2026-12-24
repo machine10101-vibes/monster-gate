@@ -279,7 +279,8 @@ const FROST = {
   pole: 0xd8cdb0,
   mood: { fog: 0x21406a, bg: 0x0c1a34, near: 38, far: 130, sky: 0xbfe0ff, ground: 0x6aa0cc, hemi: 1.3, sun: 0xd4e8ff, sunI: 1.7, dir: [0.4, 0.8, -0.44] },
   dome: { top: 0x081430, low: 0x2a5a8a, stars: 1, aurora: 1 },
-  fire: 'ember', fireHex: 0xffb060,
+  // Snow gives back nearly all the light it gets: a full lamp there is only a white glare.
+  fire: 'ember', fireHex: 0xffb060, lightHex: 0x6b4522,
   wall: (x, y, d) => (y > 10 + Math.sin(x * 0.4) ? snowOf(x, y, d) : iceBrick(x, y, d)),
   trim: snowOf,
   seat: (x, y, d, tier, edge) => (edge ? iceOf(x, y, d) : tier >= 0 && hash2(x >> 3, tier, 5) > 0.45 ? hide(x, y, d) : snowOf(x, y, d)),

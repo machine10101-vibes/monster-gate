@@ -10,9 +10,11 @@ import { createRequire } from 'node:module';
 const ROOT = process.env.ROOT || new URL('../../', import.meta.url).pathname.replace(/\/$/, '');
 const PORT = Number(process.env.PORT || 4391);
 const WHO = (process.env.WHO || 'ann,bea').split(',').filter(Boolean);
+/** Hunters who play on a phone. */
+const PHONES = (process.env.PHONE || '').split(',').filter(Boolean);
 const CLS = { ann: 'warrior', bea: 'ranger', cal: 'mage' };
 const LOOK = { ann: { skin: 1, hair: 1, style: 2, tunic: 0, beard: false }, bea: { skin: 2, hair: 3, style: 1, tunic: 2, beard: false }, cal: { skin: 0, hair: 2, style: 0, tunic: 3, beard: true } };
-const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright');
+const { chromium, devices } = createRequire('/opt/node22/lib/node_modules/')('playwright');
 const { createServer } = await import(`${ROOT}/node_modules/vite/dist/node/index.js`);
 const { startWorld, open, hello } = await import(`${ROOT}/server/tests/lib/helpers.js`);
 const { encode } = await import(`${ROOT}/server/protocol.js`);
@@ -27,7 +29,7 @@ const srv = await startWorld({ monsters: [], tickMs: 50, pvpCountdownMs: 9000, a
 const browser = await chromium.launch({ args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const pages = {};
 async function hunter(who) {
-  const ctx = await browser.newContext({ viewport: { width: 480, height: 270 } });
+  const ctx = await browser.newContext(PHONES.includes(who) ? { ...devices['iPhone 13'] } : { viewport: { width: 480, height: 270 } });
   const page = await ctx.newPage();
   const logs = [];
   page.on('pageerror', (e) => logs.push(`PAGEERROR ${e.message} ${String(e.stack).split('\n')[1] || ''}`));
@@ -125,7 +127,7 @@ http.createServer(async (req, res) => {
       await P.page.setViewportSize({ width: w, height: h });
       await sleep(Number(u.searchParams.get('wait') || 900));
       await P.page.screenshot({ path: u.searchParams.get('file'), type: 'jpeg', quality: 86, timeout: 60000 });
-      if (!u.searchParams.get('keep')) await P.page.setViewportSize({ width: 480, height: 270 });
+      if (!u.searchParams.get('keep') && !PHONES.includes(u.searchParams.get('who'))) await P.page.setViewportSize({ width: 480, height: 270 });
       out = 'ok';
     }
     res.end(JSON.stringify(out ?? null));

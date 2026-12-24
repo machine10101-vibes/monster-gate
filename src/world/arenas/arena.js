@@ -404,7 +404,7 @@ function skyDome(D, time) {
       void main(){
         vec3 d = normalize(vD);
         float h = clamp(d.y, 0.0, 1.0);
-        vec3 col = mix(uLow, uTop, pow(h, 0.55));
+        vec3 col = mix(uLow, uTop, pow(max(h, 0.0), 0.55));
         vec2 sky = d.xz / (h + 0.25);
         ${D.stars ? `
         vec2 g = floor(vec2(atan(d.z, d.x) * cos(floor(d.y * 12.0) / 12.0 * 1.3), asin(d.y)) * 210.0); float s = h21(g);
@@ -485,7 +485,7 @@ export function buildArena(world, arena, time, cheer, cut = null) {
     halos.push({ x: at.x, y: y0 + 0.8, z: at.z, r: 3.2, color: T.fireHex, k: 0.34, flicker: 0.3 });
     lamps.push({ x: at.x - CX, z: at.z - CZ, r: 8.5, k: T.lampK ?? 0, color: T.fireHex });
   }
-  const lights = lamps.map((l) => ({ x: CX + l.x * 0.95, y: y0 - 1.4, z: CZ + l.z * 0.95, color: T.fireHex }));
+  const lights = lamps.map((l) => ({ x: CX + l.x * 0.95, y: y0 - 1.4, z: CZ + l.z * 0.95, color: T.lightHex ?? T.fireHex }));
   const motes = [{ x: CX, y: FLOOR + 0.3, z: CZ, r: 18, ...T.motes }];
   for (const o of arena.obstacles) {
     const X = CX + o.x;

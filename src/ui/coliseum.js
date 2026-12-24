@@ -246,14 +246,14 @@ export function mountColiseum(coliseum) {
   /* ------------------------------------------------ the battle ------------------------------------------------ */
 
   const hud = el('col-hud', `<div class="col-team t0"></div>
-      <div class="col-clock"><b data-clock></b><small data-under></small></div>
+      <div class="col-clock"><b data-clock></b><small><span data-under></span><span data-ground></span></small><button type="button" class="col-flag" data-leave>Leave</button></div>
       <div class="col-team t1"></div>`);
   const feed = el('col-feed');
   const foot = el('col-foot', '<span data-say></span><button type="button" class="col-btn quiet" data-results>Results</button><button type="button" class="col-btn quiet" data-leave>Leave the arena</button>');
   root.append(hud, feed, foot);
   let sure = 0;
   press(foot.querySelector('[data-results]'), () => coliseum.hideResults(false));
-  press(foot.querySelector('[data-leave]'), () => {
+  const leave = () => {
     const m = coliseum.match;
     const me = coliseum.fighter(coliseum.me);
     // Walking out on a match that is still open is a loss: ask once.
@@ -264,7 +264,9 @@ export function mountColiseum(coliseum) {
     }
     sure = 0;
     mmo.sendPvp('pvp_leave');
-  });
+  };
+  press(foot.querySelector('[data-leave]'), leave);
+  press(hud.querySelector('[data-leave]'), leave);
   let hudFor = '';
   const paintHud = () => {
     const m = coliseum.match;
@@ -295,14 +297,15 @@ export function mountColiseum(coliseum) {
     const toSudden = m.suddenAt - Math.max(t, m.startsAt);
     text(hud.querySelector('[data-clock]'), m.sudden ? 'Sudden death' : mmss(Math.ceil(toSudden / 1000) * 1000));
     hud.querySelector('.col-clock').classList.toggle('hot', m.sudden || toSudden < 30000);
-    text(hud.querySelector('[data-under]'), `${coliseum.standing(0)} v ${coliseum.standing(1)} · ${m.name}`);
+    text(hud.querySelector('[data-under]'), `${coliseum.standing(0)} v ${coliseum.standing(1)}`);
+    text(hud.querySelector('[data-ground]'), ` · ${m.name}`);
     put(feed, m.feed.filter((r) => t - r.at < 6500).map((r) => (r.kind === 'kill'
       ? `<p>${r.by ? `<b class="t${r.by.team}">${esc(r.by.name)}</b><i class="${r.ranged ? 'shot' : 'cut'}"></i>` : '<b>The sand</b><i class="cut"></i>'}<b class="t${r.who.team}">${esc(r.who.name)}</b></p>`
       : `<p><b class="t${r.who.team}">${esc(r.who.name)}</b> left the arena</p>`)).join(''));
     const me = coliseum.fighter(coliseum.me);
     const watched = coliseum.watching();
     text(foot.querySelector('[data-say]'), m.result ? '' : me?.out ? (watched ? `You have fallen. Watching ${watched.name}.` : 'You have fallen. Your team fights on.') : t < sure ? 'Leaving now counts as a loss.' : '');
-    foot.classList.toggle('loud', !!me?.out || t < sure);
+    foot.classList.toggle('loud', m.result ? coliseum.resultsHidden : !!me?.out || t < sure);
     foot.querySelector('[data-results]').hidden = !m.result;
     text(foot.querySelector('[data-leave]'), !m.result && !me?.out && t < sure ? 'Leave anyway' : 'Leave the arena');
   };
