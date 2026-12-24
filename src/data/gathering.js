@@ -6,6 +6,7 @@ import { SKILL_RATES, defenseReduction, hitChance, spiritMana, staminaHp, stamin
 import { ARROW_IDS, HEAD_IDS, arrowLevel, fletchingGoods, topArrowMetal } from './fletching.js';
 import { CLOTH_IDS, FLEECE_IDS, FUR_IDS, SHEEP, WOOL_IDS, shearChance, topCloth, weavingGoods, weavingUnlocks } from './weaving.js';
 import { ENCHANTS, ESSENCE_GRADES, enchantUnlocks, topEnchant } from './enchanting.js';
+import { GRAND_FLASKS } from './grandGear.js';
 import { BUILT_IN_XP } from '../../supabase/functions/_shared/statBounds.js';
 
 export const MAX_LEVEL = 99;
@@ -548,6 +549,8 @@ for (const fish of Object.values(FISH)) {
 }
 
 Object.assign(GOODS, {
+  // What the people of the two grand instances carry on them (src/data/grandGear.js): only ever found.
+  ...GRAND_FLASKS,
   birch_logs: { id: 'birch_logs', name: 'Birch logs', desc: 'Pale wood from the meadow west of Oakhollow. Light it with a tinderbox, or shave it into birch arrow shafts.', price: 4, kind: 'log', tree: 'birch' },
   oak_logs: { id: 'oak_logs', name: 'Oak logs', desc: 'Heavy timber from the oak grove. Light it with a tinderbox, or shave it into oak arrow shafts.', price: 8, kind: 'log', tree: 'oak' },
   maple_logs: { id: 'maple_logs', name: 'Maple logs', desc: 'Red maple wood. Light it with a tinderbox once Firemaking is 10, or shave it into maple arrow shafts.', price: 16, kind: 'log', tree: 'maple' },
@@ -583,7 +586,7 @@ export const GOODS_ORDER = [
   ...ORE_IDS, 'coal', ...PRECIOUS_LIST.map((p) => p.ore),
   ...BAR_IDS, ...PRECIOUS_LIST.map((p) => p.bar),
   'feather', 'birch_shaft', 'oak_shaft', 'maple_shaft', ...HEAD_IDS, ...ARROW_IDS,
-  ...FISH_GOODS, 'burnt_fish', 'bones', 'raptorwhistle', 'beetlewhistle', 'potion_medium', 'potion_large', 'potion_great', ...TREE_LIST.map((t) => t.log), 'bloodthorn_sap',
+  ...FISH_GOODS, 'burnt_fish', 'bones', 'raptorwhistle', 'beetlewhistle', 'potion_medium', 'potion_large', 'potion_great', ...Object.keys(GRAND_FLASKS), ...TREE_LIST.map((t) => t.log), 'bloodthorn_sap',
   ...FLEECE_IDS, ...WOOL_IDS, ...CLOTH_IDS, ...FUR_IDS,
   ...ESSENCE_GRADES.map((e) => e.id),
 ];

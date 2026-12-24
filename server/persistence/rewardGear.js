@@ -3,9 +3,12 @@
 // supabase/migrations/20261205123126_world_reward_ground_items.sql is applied; see server/ground.js.
 
 import { RELIC_GEAR } from '../../src/data/instanceRelics.js';
+import { GRAND_GEAR_IDS } from '../../src/data/grandGear.js';
 
 export const REWARD_GEAR = new Set([
   ...RELIC_GEAR.map(g => g.id),
+  // The Starfall Orrery and Castle Sangrave: whole suits, weapons, shields and trinkets.
+  ...GRAND_GEAR_IDS,
   'demonhelm', 'demonchest', 'demonarms', 'demonlegs', 'demonboots', 'demonsword', 'demonshield',
   'holyhelm', 'holychest', 'holyarms', 'holylegs', 'holyboots', 'holyhammer', 'ashenbrand',
   'yetikingaxe', 'volcanumwing', 'volcanumheart', 'grandiosestaff', 'grandiosering',

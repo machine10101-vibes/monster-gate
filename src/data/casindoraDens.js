@@ -9,7 +9,9 @@
  * src/data/cyclopsKing.js) and the Emberdeep under the caldera at Cindereye Camp (the Magma Lord,
  * src/data/magmaLord.js), and two that stand alone in the wilds: the Hellmaw under the Broken Seal in the ash country
  * (the Pit Tyrant, src/data/pitTyrant.js) and the Tomb of Riddles under the Buried Sphinx on the southern dunes (the
- * Great Sphinx, src/data/greatSphinx.js).
+ * Great Sphinx, src/data/greatSphinx.js), and the two grand ones, larger than any other and with nine lesser bosses each
+ * before the master of the place (src/data/grandDens.js): the Starfall Orrery under the Fallen Sphere in the meadows,
+ * and Castle Sangrave under the sunken gatehouse in the dark wood east of Sylvaranth.
  *
  * Pure data and plain functions, shared by the client's den builder (src/world/casindoraDens.js), the World 1 server
  * (which spawns the dens' monsters and the mine's ore nodes, and cannot import the world builder) and the tests.
@@ -20,6 +22,7 @@
  */
 import { PADS, CAS_ORIGIN, CAS_TILE } from './casindora.js';
 import { FALENSTINE } from './falenstine.js';
+import { ORRERY_DEN, SANGRAVE_DEN } from './grandDens.js';
 
 const T = CAS_TILE;
 const padOf = (id) => PADS.find((p) => p.id === id);
@@ -466,8 +469,13 @@ export const CAS_DENS = {
     delay: 150,
     level: 90,
   },
+  // The two grand instances, each of nine lesser bosses and a master (src/data/grandDens.js).
+  orrery: ORRERY_DEN,
+  sangrave: SANGRAVE_DEN,
 };
 
+CAS_DENS.orrery.outer = lonelyDoor('fallen-sphere', 5);
+CAS_DENS.sangrave.outer = lonelyDoor('sable-gatehouse', 5);
 CAS_DENS.titanfold.outer = campDoor('oneye');
 CAS_DENS.emberdeep.outer = campDoor('cindereye');
 CAS_DENS.hellmaw.outer = lonelyDoor('broken-seal', -9);
@@ -506,19 +514,81 @@ export function denNoise(x, z, s = 0) {
 
 const roomById = (den, id) => den.rooms.find((r) => r.id === id);
 
-/** How far out a room's wall is in the direction of angle a: round rooms wobble, the sewer's square rooms do not. */
+/**
+ * How far out a room's wall is in the direction of angle a: round rooms wobble, the sewer's square rooms do not. A
+ * square one may be longer than it is wide (`rx`, `rz`), and a cut one may have any number of `sides`, `r` from the
+ * middle to each.
+ */
 function roomReach(room, dx, dz) {
-  if (room.square) return Math.max(Math.abs(dx), Math.abs(dz)) / room.r;
+  if (room.square) return Math.max(Math.abs(dx) / (room.rx || room.r), Math.abs(dz) / (room.rz || room.r));
   const a = Math.atan2(dz, dx);
+  if (room.sides) {
+    const step = (Math.PI * 2) / room.sides;
+    return (Math.hypot(dx, dz) * Math.cos(a - Math.round(a / step) * step)) / room.r;
+  }
   const wob = 1 + (denNoise(Math.cos(a) * 2.2 + room.x, Math.sin(a) * 2.2 + room.z, 11) - 0.5) * 0.24;
   return Math.hypot(dx, dz) / (room.r * wob);
 }
 
+/** How far a room reaches from its middle, at most. */
+export const roomSpan = (r) => Math.max(r.r, r.rx || 0, r.rz || 0);
+
+/** The line a tunnel is walked along: from the middle of one room to the middle of the other, by the bends in it. */
+export const tunnelLine = (den, [a, b, , more]) => {
+  const A = roomById(den, a);
+  const B = roomById(den, b);
+  return [[A.x, A.z], ...(more?.via || []), [B.x, B.z]];
+};
+
+/** Calls `fn(i)` for every cell of a map `W` by `D` inside a shape: { x, z, r }, { x, z, r0, r, a, w } (a stretch `w`
+ * radians to either side of `a`) or { x, z, hw, hd, yaw }. */
+function eachCell(shape, W, D, fn) {
+  const far = shape.r ?? Math.hypot(shape.hw, shape.hd);
+  const [s, c] = [Math.sin(shape.yaw || 0), Math.cos(shape.yaw || 0)];
+  for (let z = Math.max(0, Math.floor(shape.z - far)); z <= Math.min(D - 1, Math.ceil(shape.z + far)); z++) {
+    for (let x = Math.max(0, Math.floor(shape.x - far)); x <= Math.min(W - 1, Math.ceil(shape.x + far)); x++) {
+      const dx = x + 0.5 - shape.x;
+      const dz = z + 0.5 - shape.z;
+      if (shape.r) {
+        const d = Math.hypot(dx, dz);
+        if (d > shape.r || d < (shape.r0 || 0)) continue;
+        if (shape.w) {
+          const off = Math.atan2(dz, dx) - shape.a;
+          if (Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) > shape.w) continue;
+        }
+      } else if (Math.abs(dx * c - dz * s) > shape.hw || Math.abs(dx * s + dz * c) > shape.hd) continue;
+      fn(z * W + x);
+    }
+  }
+}
+
 const plans = new Map();
+/** A cell or two that something built has cut off from the rest of the floor belongs to what cut it off. */
+function fillNooks(den, open, block, W, D) {
+  const seen = new Uint8Array(W * D);
+  const todo = [Math.floor(den.spawn.z) * W + Math.floor(den.spawn.x)];
+  seen[todo[0]] = 1;
+  while (todo.length) {
+    const i = todo.pop();
+    for (const j of [i - 1, i + 1, i - W, i + W]) if (open[j] && !seen[j]) { seen[j] = 1; todo.push(j); }
+  }
+  for (let i = 0; i < W * D; i++) {
+    if (!open[i] || seen[i]) continue;
+    open[i] = 0;
+    block[i] = block[i - 1] || block[i + 1] || block[i - W] || block[i + W];
+  }
+}
+
 /**
  * The den's ground plan, made once: `open` (1 where a hunter can stand), `floor` (the floor level of every open or
  * near-open cell), `wet` (1 lake water, 2 lava, 3 sewer channel, 4 cistern pool) and `room` (the index + 1 of the
  * room a cell is in, 0 in tunnels and walls).
+ *
+ * The two grand instances (src/data/grandDens.js) ask for more. A tunnel's fourth entry is { via, over }: the bends in
+ * it, and how far to either side of it the floor has fallen away. `den.pits` are holes in the floor (`wet` 2, or 4
+ * where `pool` is set), `den.decks` the ways across them, and `den.blocks` what stands on the floor and has to be
+ * walked round ({ k, ...shape }). Their plan also has `deck` (1 on a way across) and `block` (the index + 1, in
+ * `den.blockKinds`, of what stands on a cell).
  */
 export function planDen(den) {
   if (plans.has(den.kind)) return plans.get(den.kind);
@@ -527,11 +597,24 @@ export function planDen(den) {
   const floor = new Float32Array(W * D).fill(-1);
   const wet = new Uint8Array(W * D);
   const room = new Uint8Array(W * D);
-  const tun = den.tunnels.map(([a, b, hw]) => {
-    const A = roomById(den, a);
-    const B = roomById(den, b);
-    const m = hw + 2;
-    return { A, B, hw, x0: Math.min(A.x, B.x) - m, x1: Math.max(A.x, B.x) + m, z0: Math.min(A.z, B.z) - m, z1: Math.max(A.z, B.z) + m };
+  const grand = !!(den.pits || den.decks || den.blocks);
+  const deck = grand ? new Uint8Array(W * D) : null;
+  const block = grand ? new Uint8Array(W * D) : null;
+  // Every straight stretch of every tunnel, `from` metres along the whole of it.
+  const tun = den.tunnels.flatMap((t) => {
+    const [a, b, hw, more] = t;
+    const line = tunnelLine(den, t);
+    const total = line.slice(1).reduce((n, p, k) => n + Math.hypot(p[0] - line[k][0], p[1] - line[k][1]), 0);
+    const over = more?.over || 0;
+    const m = Math.max(hw, over) + 2;
+    let from = 0;
+    return line.slice(1).map((q, k) => {
+      const p = line[k];
+      const L = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      const seg = { A: roomById(den, a), B: roomById(den, b), p, q, L, from, total, hw, over, x0: Math.min(p[0], q[0]) - m, x1: Math.max(p[0], q[0]) + m, z0: Math.min(p[1], q[1]) - m, z1: Math.max(p[1], q[1]) + m };
+      from += L;
+      return seg;
+    });
   });
   for (let z = 0; z < D; z++) {
     for (let x = 0; x < W; x++) {
@@ -542,7 +625,8 @@ export function planDen(den) {
       let best = null;
       for (let k = 0; k < den.rooms.length; k++) {
         const r = den.rooms[k];
-        if (Math.abs(px - r.x) > r.r * 1.15 || Math.abs(pz - r.z) > r.r * 1.15) continue;
+        const span = roomSpan(r) * 1.15;
+        if (Math.abs(px - r.x) > span || Math.abs(pz - r.z) > span) continue;
         const t = roomReach(r, px - r.x, pz - r.z);
         if (t <= 1 && (!best || t < best.t)) best = { r, t, k };
       }
@@ -560,28 +644,43 @@ export function planDen(den) {
       // Tunnels: the floor eases from one room's level to the other's between their walls.
       for (const t of tun) {
         if (px < t.x0 || px > t.x1 || pz < t.z0 || pz > t.z1) continue;
-        const ax = t.A.x;
-        const az = t.A.z;
-        const dx = t.B.x - ax;
-        const dz = t.B.z - az;
-        const L = Math.hypot(dx, dz);
+        const [ax, az] = t.p;
+        const dx = t.q[0] - ax;
+        const dz = t.q[1] - az;
+        const L = t.L;
         const s = Math.max(0, Math.min(L, ((px - ax) * dx + (pz - az) * dz) / L));
         const cx = ax + (dx / L) * s;
         const cz = az + (dz / L) * s;
         const off = Math.hypot(px - cx, pz - cz);
         const wob = den.theme === 'sewer' || den.hewn ? 0 : (denNoise(s * 0.12, t.hw * 7 + t.A.x, 5) - 0.5) * 1.6;
-        if (off > t.hw + wob) continue;
-        const k = Math.max(0, Math.min(1, (s - t.A.r) / Math.max(1, L - t.A.r - t.B.r)));
+        if (off > Math.max(t.hw + wob, t.over)) continue;
+        const k = Math.max(0, Math.min(1, (t.from + s - t.A.r) / Math.max(1, t.total - t.A.r - t.B.r)));
         const h = t.A.h + (t.B.h - t.A.h) * k;
+        if (off > t.hw + wob) {
+          // Beside a way over a drop: nothing to stand on.
+          if (!open[i]) {
+            floor[i] = h;
+            wet[i] = 2;
+          }
+          continue;
+        }
         if (!open[i] || h < floor[i]) floor[i] = h;
         open[i] = 1;
+        if (t.over) deck[i] = 1;
         if (den.channel && off < den.channel) wet[i] = 3;
+        else if (t.over || grand) wet[i] = 0;
       }
     }
   }
+  if (grand) {
+    for (const s of den.pits || []) eachCell(s, W, D, (i) => { if (open[i]) wet[i] = s.pool ? 4 : 2; });
+    for (const s of den.decks || []) eachCell(s, W, D, (i) => { if (open[i] && wet[i]) { wet[i] = 0; deck[i] = 1; } });
+    for (const s of den.blocks || []) eachCell(s, W, D, (i) => { if (open[i] && !wet[i]) { open[i] = 0; block[i] = den.blockKinds.indexOf(s.k) + 1; } });
+  }
   // Water and lava cannot be stood in; the sewer's channel can (it is shallow).
   for (let i = 0; i < W * D; i++) if (wet[i] === 1 || wet[i] === 2 || wet[i] === 4) open[i] = 0;
-  const plan = { open, floor, wet, room, W, D };
+  if (grand) fillNooks(den, open, block, W, D);
+  const plan = { open, floor, wet, room, deck, block, W, D };
   plans.set(den.kind, plan);
   return plan;
 }
@@ -636,7 +735,7 @@ export function casDenFloor(den, x, z) {
 export function roomSpot(den, roomId, turn, out) {
   const P = planDen(den);
   const r = roomById(den, roomId);
-  const want = { x: r.x + Math.cos(turn) * r.r * out, z: r.z + Math.sin(turn) * r.r * out };
+  const want = { x: r.x + Math.cos(turn) * (r.rx || r.r) * out, z: r.z + Math.sin(turn) * (r.rz || r.r) * out };
   let best = null;
   for (let dz = -6; dz <= 6; dz++) {
     for (let dx = -6; dx <= 6; dx++) {

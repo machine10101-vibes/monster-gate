@@ -38,6 +38,7 @@ import { FOLD_CREW_RESPAWN } from '../src/data/cyclopsKing.js';
 import { EMBER_CREW_RESPAWN } from '../src/data/magmaLord.js';
 import { HELL_CREW_RESPAWN } from '../src/data/pitTyrant.js';
 import { TOMB_CREW_RESPAWN } from '../src/data/greatSphinx.js';
+import { GRAND_STATS } from '../src/data/grandBosses.js';
 import { THRONE_CREW_RESPAWN, THRONE_HALLS, inDawnThrone, inHellThrone } from '../src/data/throneHalls.js';
 import { TIDE_DEN, inTideDen, tideGuardPosts } from '../src/data/tideDen.js';
 import { DARKSYCLE_DEN, DARKSYCLE_NEST, DARKSYCLE_SPAWN, darksycleFloorAt, darksycleGuardPosts, inDarksycleDen } from '../src/data/darksycleDen.js';
@@ -172,6 +173,8 @@ export const STATS = {
   hellcaller: { name: 'Hellcaller', level: 104, hp: 700, dmg: 12, speed: 3.0, aggro: 17, respawn: HELL_CREW_RESPAWN },
   chainwarden: { name: 'Krazhul, the Chain-Warden', level: 150, hp: 3200, dmg: 15, speed: 3.4, aggro: 18, respawn: HELL_CREW_RESPAWN },
   pittyrant: { name: 'Malzagoth, the Pit Tyrant', level: 245, hp: 5900, dmg: 18, speed: 3.2, aggro: 30, respawn: 120 },
+  // The Starfall Orrery and Castle Sangrave, nine lesser bosses and a master in each (src/data/grandBosses.js).
+  ...GRAND_STATS,
   // The Throne of Dawnspire, through the monster gate in Dawnspire's courtyard.
   holythroneguard: { name: 'Holy Knight Throneguard', level: 34, hp: 400, dmg: 5, speed: 3.3, aggro: 15, respawn: THRONE_CREW_RESPAWN },
   holylightbearer: { name: 'Holy Knight Lightbearer', level: 36, hp: 320, dmg: 6, speed: 3.0, aggro: 16, respawn: THRONE_CREW_RESPAWN },
