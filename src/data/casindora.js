@@ -132,8 +132,8 @@ export const PADS = [
   { id: 'broken-seal', name: 'The Broken Seal', u: 6.55, v: 2.45, hu: 0.13, hv: 0.13, level: 5.0, edge: 8, kind: 'ash' },
   { id: 'buried-sphinx', name: 'The Buried Sphinx', u: 14.8, v: 7.45, hu: 0.155, hv: 0.155, level: 2.6, edge: 12, kind: 'sand' },
   // The Fallen Sphere, which came up through the high meadows from the Starfall Orrery, and the Sable Gatehouse, all
-  // that shows of Castle Sangrave, in the dark wood east of Sylvaranth (src/data/grandDens.js).
-  { id: 'fallen-sphere', name: 'The Fallen Sphere', u: 11.7, v: 5.05, hu: 0.155, hv: 0.155, level: 3.0, edge: 12, kind: 'grass' },
+  // that shows of Castle Sangrave, in the dark wood east of Sylvaranth (src/data/grandDens.js). `scar`: metres of bare earth about the middle.
+  { id: 'fallen-sphere', name: 'The Fallen Sphere', u: 11.7, v: 5.05, hu: 0.155, hv: 0.155, level: 3.0, edge: 12, kind: 'grass', scar: 12.4 },
   { id: 'sable-gatehouse', name: 'The Sable Gatehouse', u: 16.75, v: 3.25, hu: 0.15, hv: 0.15, level: 4.6, edge: 12, kind: 'grass' },
 
   // The settlements of Casindora (see SETTLEMENTS below for who lives in each). `town` names how a pad is dressed.
@@ -248,7 +248,7 @@ export const ROADS = [
   { id: 'seal-trail', name: 'The Seal Trail', half: 1.5, trail: true, pts: [[6.6, 2.9125], [6.57, 2.76], [6.55, 2.6]] },
   // Down through the meadows and round the crater to the front of the Fallen Sphere; up through the wood to the Gatehouse.
   { id: 'sphere-path', name: 'The Fallen Star Path', half: 1.5, trail: true, pts: [[11.62, 4.532], [11.6, 4.68], [11.655, 4.79], [11.6, 4.9], [11.568, 5.0], [11.58, 5.1], [11.635, 5.15], [11.69, 5.145]] },
-  { id: 'sable-walk', name: 'The Sable Walk', half: 1.5, trail: true, pts: [[16.63, 3.686], [16.585, 3.58], [16.65, 3.475], [16.71, 3.41], [16.748, 3.345]] },
+  { id: 'sable-walk', name: 'The Sable Walk', half: 1.5, trail: true, pts: [[16.63, 3.686], [16.585, 3.58], [16.63, 3.5], [16.7, 3.452], [16.746, 3.4], [16.75, 3.3]] },
   { id: 'sunwell-path', name: 'Sunwell Path', half: 1.5, trail: true, pts: [[14.29, 6.94], [14.2, 7.03]] },
   { id: 'quarry-track', name: 'The Quarry Track', half: 1.8, trail: true, pts: [[8.14, 3.78], [8.36, 3.8], [8.6, 3.76], [8.79, 3.73]] },
   { id: 'briarheart-path', name: 'Briarheart Path', half: 1.5, trail: true, pts: [[5.7, 4.6], [5.66, 4.48], [5.62, 4.37]] },

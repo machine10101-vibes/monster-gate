@@ -230,12 +230,12 @@ const shooter = first.find((m) => m.type === SHOOTER);
 const sh = await fight(shooter, 7, 14000, (st) => (st.includes('windP') || st.includes('strikeP') || st.some((s) => /wind|strike|attack/i.test(s)) ? true : 'was never shown winding up or throwing'));
 if (sh.shots.some((n) => n < 1)) problem(`${SHOOTER}: a screen saw no ${SHOT} in flight (${sh.shots.join(', ')})`);
 
-// A den with one keeper: he strikes on both screens too.
-if (MINI) {
-  const mini = monsters.find((m) => m.type === MINI);
-  await compare('keeper', [mini], mini.x, mini.z + 8);
+// A den with keepers or guards of note: they strike on both screens too. (MINI=type,type picks others.)
+for (const type of (process.env.MINI || MINI || '').split(',').filter(Boolean)) {
+  const mini = monsters.find((m) => m.type === type);
+  await compare(type, [mini], mini.x, mini.z + 8);
   await fight(mini, 4, 14000, (st) => (st.some((s) => /wind|strike|attack/i.test(s)) ? true : 'was never shown striking'));
-  await shot(bea, `w1-${DEN}-keeper.jpg`, { at: [mini.x + 8, mini.y + 6, mini.z + 10], to: [mini.x, mini.y + 3, mini.z] });
+  await shot(bea, `w1-${DEN}-${type}.jpg`, { at: [mini.x + 8, mini.y + 6, mini.z + 10], to: [mini.x, mini.y + 3, mini.z] });
 }
 
 const boss = monsters.find((m) => m.type === BOSS);
