@@ -17,6 +17,8 @@ function twoLands({ eastTrees = false, town = false } = {}) {
   const pine = Object.assign([{ geo: {} }], { treeType: 'pine' });
   const world = {
     lands, treeLog: [], treeDots: [], buckets: new Map(), placed: [], taken: [], colliders: [],
+    // As the game keeps them: people by name, the rest in lists.
+    npcSpots: { keeper: { x: 10, z: 10 } }, monsterSpawns: [{ x: 20, z: 20 }], fishSpots: [],
     landAt: (x, z) => lands.find((l) => x >= l.x0 && x < l.x0 + W && z >= 0 && z < W) || null,
     free(x, z, r) { return !this.taken.some((t) => (t.x - x) ** 2 + (t.z - z) ** 2 < (t.r + r) ** 2); },
     occupy(x, z, r) { this.taken.push({ x, z, r }); },

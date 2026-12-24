@@ -197,7 +197,9 @@ export function blendWoodEdges(world) {
     const at = homeOf(tree.parts);
     return !ground || !at || ground === at;
   };
-  const keepOff = [...(world.npcSpots || []), ...(world.monsterSpawns || []), ...(world.fishSpots || [])].filter((s) => Number.isFinite(s?.x) && Number.isFinite(s?.z));
+  // People are kept by name, monsters and fishing spots in lists.
+  const spots = (v) => (Array.isArray(v) ? v : v && typeof v === 'object' ? Object.values(v) : []);
+  const keepOff = [...spots(world.npcSpots), ...spots(world.monsterSpawns), ...spots(world.fishSpots)].filter((s) => Number.isFinite(s?.x) && Number.isFinite(s?.z));
   const donors = [];
   const own = [];
 
