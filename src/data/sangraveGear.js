@@ -31,7 +31,7 @@ export const SANGRAVE_FLASKS = {
   abbeyred: { id: 'abbeyred', name: 'Abbey Red', desc: "A bottle from the Abbess's own press. It is wine. It has been tested, and it is wine. Drink to restore 80% of your health (at least 80).", price: 90, heal: 80, kind: 'potion', drink: true },
   lastmeal: { id: 'lastmeal', name: 'The Last Cup', desc: "The Headsman gave one to everybody who came up the steps, and was offended if they did not finish it. Drink to restore 85% of your health (at least 85).", price: 100, heal: 85, kind: 'potion', drink: true },
   masquefizz: { id: 'masquefizz', name: 'Masque Fizz', desc: 'Pale gold, in a narrow bottle with a ribbon on it. It has not gone flat in three hundred years and it is not going to start now. Drink to restore 85% of your health (at least 85).', price: 100, heal: 85, kind: 'potion', drink: true },
-  sangravevintage: { id: 'sangravevintage', name: 'Sangrave, the Long Winter', desc: "The last bottle of the year of the bargain, from the head of the table. Lord Vorkhail was keeping it for a special occasion, and you were it. Drink to restore all of your health.", price: 160, heal: 100, kind: 'potion', drink: true },
+  sangravevintage: { id: 'sangravevintage', name: 'Sangrave, the Long Winter', desc: "The last bottle of the year of the bargain, from the head of the table. Lord Vorkhail was keeping it for a special occasion, and you were it. Drink to restore 100% of your health (at least 100).", price: 160, heal: 100, kind: 'potion', drink: true },
 };
 
 /** Whole weapons. `cls` is who each is made for; nothing stops another from carrying it. */
@@ -49,7 +49,7 @@ export const SANGRAVE_WEAPONS = [
   {
     id: 'lupharrdagger', wtype: 'dagger', name: "Moon's Claw", monster: 'moonbound', cls: 'rogue', reqLevel: 94, reqAttack: 91,
     desc: "Lupharr's dewclaw, a black hook as long as a hand honed bright along the inside, bound with a cuff of broken silver chain to a grip of grey fur. When the moon is full it is a little longer.",
-    it: melee('swordshield', 89, 2.0, 1.6, 0.3, 0.11, 5, 3, "One-handed. A Rogue's dagger; it wants you to run."),
+    it: melee('swordshield', 89, 2.0, 1.6, 0.3, 0.11, 5, 2, "One-handed. A Rogue's dagger; it wants you to run."),
   },
   {
     id: 'thornebow', wtype: 'longbow', name: 'Briar Rose', monster: 'redhuntress', cls: 'ranger', reqLevel: 94, reqAgility: 93,

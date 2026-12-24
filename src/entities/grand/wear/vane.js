@@ -248,7 +248,7 @@ const weapons = {
       vine(f, [[k * 3, 0, 8.6], [k * 10, 0, 7], [k * 17, 0, 9.4], [k * 22, 0, 15.4], [k * 21, 0, 20.6]], 1.75, { every: 4.8, thorn: 3.4, out: [k * 0.1, 0, 1], lo: C.silverLo });
       vine(f, [[k * 4, 0, 10], [k * 9, 1.6, 12.6], [k * 13, -1.4, 10.6], [k * 18, 1, 13]], 0.8, { every: 5, thorn: 2.2 });
       f.orb(k * 20.6, 0, 21.4, 1.6, 1.6, 2, met(C.silverHi));
-      bloom(f, 0, k * 3.4, 9, 4.6, { to: [0, k, 0], leaves: 5, glow: true });
+      bloom(f, 0, k * 3.4, 11.6, 4.4, { to: [0, k, 0.12], leaves: 5, glow: true });
       weep(f, [[k * 1.2, k * 3.4, 13], [k * 0.4, k * 2.8, 17.4]], 0.8, 0);
     }
     f.orb(0, 0, 8.8, 5, 3.6, 3.6, met(C.silverMid));
