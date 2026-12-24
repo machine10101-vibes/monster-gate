@@ -1,6 +1,6 @@
 // Two hunters on a local World 1 stand in one of the giants' dens. The check is that both screens show the
 // same giants in the same places, the same throws from the ranged ones, and the same attacks from the boss.
-// Run: DEN=titanfold|emberdeep|hellmaw|riddletomb node agent-logs/giant-dens/world1.mjs   (OUT=dir for the screenshots and the json)
+// Run: DEN=titanfold|emberdeep|hellmaw|riddletomb|orrery|sangrave node agent-logs/giant-dens/world1.mjs   (OUT=dir for the screenshots and the json)
 import { createRequire } from 'node:module';
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -14,12 +14,16 @@ const { createServer } = await import(`${ROOT}/node_modules/vite/dist/node/index
 const { startWorld } = await import(`${ROOT}/server/tests/lib/helpers.js`);
 const { createMonsters } = await import(`${ROOT}/server/content.js`);
 const { CAS_DENS } = await import(`${ROOT}/src/data/casindoraDens.js`);
+const { GRAND_TYPES, GRAND_MOB_TYPES } = await import(`${ROOT}/src/data/grandBosses.js`);
+const GRAND = [...GRAND_TYPES, ...GRAND_MOB_TYPES];
 const V = CAS_DENS[DEN];
 const [BOSS, SHOOTER, SHOT, MINI] = {
   titanfold: ['cyclopsking', 'cyclopshurler', 'hurledrock'],
   emberdeep: ['magmalord', 'embercaster', 'emberbolt'],
   hellmaw: ['pittyrant', 'hellcaller', 'skullbolt', 'chainwarden'],
   riddletomb: ['greatsphinx', 'embalmer', 'scarabbolt', 'sunvizier'],
+  orrery: ['sunwyrm', 'starreader', 'starbolt', 'springwinder'],
+  sangrave: ['undyinglord', 'redhandmaid', 'blooddrop', 'castlehalberd'],
 }[DEN];
 const monsters = createMonsters().filter((m) => m.id.startsWith(`${DEN}_`));
 const vite = await createServer({ root: ROOT, configFile: `${ROOT}/vite.config.js`, logLevel: 'error', server: { host: '127.0.0.1', port: PORT, strictPort: true, hmr: false, watch: { ignored: ['**/*'] } } });
@@ -115,7 +119,7 @@ async function place(h, x, z) {
 }
 
 const seen = (h) => h.page.evaluate(() => window.__game.monsters.filter((m) => m && m.serverId && !m.dead).map((m) => ({ id: m.serverId, type: m.type, x: m.x, y: m.y, z: m.z })));
-const strays = (h) => h.page.evaluate(() => window.__game.monsters.filter((m) => m && !m.serverId && /^(cyclops|cinder|ember|herd|stone|furnace|flame|magma|hell|chain|pit|tomb|embalm|sunviz|greatsph)/.test(m.type)).map((m) => m.type));
+const strays = (h) => h.page.evaluate((GRAND) => window.__game.monsters.filter((m) => m && !m.serverId && (GRAND.includes(m.type) || /^(cyclops|cinder|ember|herd|stone|furnace|flame|magma|hell|chain|pit|tomb|embalm|sunviz|greatsph)/.test(m.type))).map((m) => m.type), GRAND);
 
 /** Every state this screen puts one monster into, taken where it is applied: a stroke is shorter than a slow frame. */
 const startWatch = (h, id) => h.page.evaluate((id) => {
@@ -214,7 +218,9 @@ async function fight(m, gap, ms, want) {
   return { states, shots: shots1.map((x, i) => (x[SHOT] || 0) - (shots0[i][SHOT] || 0)) };
 }
 
-const first = monsters.filter((m) => m.crew === `${DEN}1`);
+const held = monsters.filter((m) => m.crew === `${DEN}1`);
+// The first hall whose guards include one that throws, or simply the first.
+const first = held.some((m) => m.type === SHOOTER) ? held : monsters.filter((m) => m.crew === monsters.find((q) => q.crew && q.type === SHOOTER).crew);
 const cx = first.reduce((n, m) => n + m.x, 0) / first.length;
 const cz = first.reduce((n, m) => n + m.z, 0) / first.length;
 await compare('first hall', first, cx, cz + 8);

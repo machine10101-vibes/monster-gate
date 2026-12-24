@@ -105,7 +105,7 @@ function covered(H) {
 /* ------------------------------ how she moves ------------------------------ */
 
 /** Easy on one hip, the bow upright beside her, her left hand at her belt: she has all night. */
-const STAND = P({ lean: -0.04, twist: 0.22, roll: 0.03, rx: -0.42, rz: 0.34, re: -0.5, rb: -0.06, rr: 0.1, aim: 1, lx: 0.22, lz: 0.5, le: -1.3, ll: -0.2, lr: 0.16, kl: 0.14, kr: 0.06, hx: 0.02, hy: -0.16 });
+const STAND = P({ lean: -0.04, twist: 0.22, roll: 0.03, rx: -0.5, rz: 0.4, re: -0.86, rb: -0.1, rr: 0.16, aim: 1, lx: 0.22, lz: 0.5, le: -1.3, ll: -0.2, lr: 0.16, kl: 0.14, kr: 0.06, hx: 0.02, hy: -0.16 });
 /** Side on, the bow arm out before her and the string at her cheek. */
 const DRAWN = { twist: -0.86, rx: -1.5, rz: 0.86, re: -0.06, aim: 1, hy: 0.72 };
 /** Where the attack was aimed when she began it. */
@@ -230,8 +230,8 @@ const moves = {
   vault: {
     rows: [
       [-0.8, null],
-      [-0.42, P({ lean: 0.5, twist: -0.5, rx: -0.5, rz: 0.5, re: -0.8, rb: 0.5, rr: 0.5, aim: 1, draw: 0.1, ll: -0.7, lr: 0.5, kl: 1.3, kr: 1.2, crouch: 0.58, hx: -0.36, hy: 0.4 })],
-      [-0.16, P({ lean: 0.56, twist: -0.6, rx: -0.5, rz: 0.5, re: -0.8, rb: 0.6, rr: 0.4, aim: 1, draw: 0.3, ll: -0.76, lr: 0.5, kl: 1.4, kr: 1.3, crouch: 0.62, hx: -0.4, hy: 0.44 })],
+      [-0.42, P({ lean: 0.5, twist: -0.5, rx: -1.0, rz: 0.7, re: -0.8, rb: 0.3, rr: 1.35, aim: 1, draw: 0.1, ll: -0.7, lr: 0.5, kl: 1.3, kr: 1.2, crouch: 0.58, hx: -0.36, hy: 0.4 })],
+      [-0.16, P({ lean: 0.56, twist: -0.6, rx: -1.04, rz: 0.74, re: -0.8, rb: 0.3, rr: 1.4, aim: 1, draw: 0.3, ll: -0.76, lr: 0.5, kl: 1.4, kr: 1.3, crouch: 0.62, hx: -0.4, hy: 0.44 })],
       [0, P({ lean: 0.5, twist: -0.8, rx: -1.0, rz: 0.8, re: -0.04, rb: 1.05, aim: 1, draw: 0, lx: 0.1, lz: 1.6, le: -0.2, ll: -1.1, lr: -0.5, kl: 1.5, kr: 1.2, up: 0.95, tip: -0.22, hx: 0.36, hy: 0.6 }), 'in'],
       [0.2, P({ lean: 0.3, twist: -0.7, rx: -1.0, rz: 0.72, re: -0.1, rb: 0.9, aim: 1, lx: 0.4, lz: 1.5, le: -0.4, ll: -1.3, lr: -0.9, kl: 1.7, kr: 1.6, up: 1.2, tip: -0.34, hx: 0.3, hy: 0.5 }), 'out'],
       [0.42, P({ lean: 0.1, twist: -0.4, rx: -0.8, rz: 0.8, re: -0.3, rb: 0.5, aim: 1, lx: -0.2, lz: 1.1, le: -0.4, ll: -0.5, lr: 0.1, kl: 0.7, kr: 0.6, up: 0.5, tip: -0.1, hx: 0.12, hy: 0.3 })],
