@@ -91,8 +91,8 @@ const moves = {
       [-1.25, null],
       [-0.75, P({ y: -10, fwd: -3, rear: 0.5, nx: -0.24, hx: 0.42, jaw: 0.16, tx: -0.4, bristle: -0.6, fl: on(-9, 0, 1), fr: on(-5, 0, 1), bl: on(7, 0, 3), br: on(4, 0, 3) })],
       [-0.14, P({ y: -11, fwd: -5, rear: 0.62, nx: -0.4, hx: 0.62, jaw: 0.24, tx: -0.5, bristle: -1, fl: on(-11, 0, 1), fr: on(-7, 0, 1), bl: on(7, 0, 3), br: on(4, 0, 3) })],
-      [0, P({ y: -2, fwd: 5, rear: 0.24, nx: -0.12, hx: -0.5, jaw: 1.05, tx: 0.6, bristle: 1.25, fl: on(8, 0, 5), fr: on(2, 0, 5), bl: on(1, 0, 3), br: on(4, 0, 3) }), 'in'],
-      [0.75, P({ y: -1, fwd: 3, rear: 0.2, nx: -0.16, hx: -0.46, jaw: 0.95, tx: 0.5, bristle: 1.1, fl: on(8, 0, 5), fr: on(2, 0, 5), bl: on(1, 0, 3), br: on(4, 0, 3) })],
+      [0, P({ y: -1, fwd: 6, rear: 0.4, nx: -0.26, hx: -0.6, jaw: 1.15, tx: 0.7, bristle: 1.45, fl: on(9, 0, 6), fr: on(3, 0, 6), bl: on(1, 0, 3), br: on(4, 0, 3) }), 'in'],
+      [0.75, P({ y: -1, fwd: 4, rear: 0.34, nx: -0.28, hx: -0.54, jaw: 1.02, tx: 0.6, bristle: 1.3, fl: on(9, 0, 6), fr: on(3, 0, 6), bl: on(1, 0, 3), br: on(4, 0, 3) })],
       [1.35, null],
     ],
     body(p, at) {
@@ -176,10 +176,10 @@ const moves = {
   sunmouth: {
     rows: [
       [-1.15, null],
-      [-0.66, BRACED],
-      [-0.14, but(BRACED, { y: -8, fwd: -8, nx: -0.1, hx: 0.06, jaw: 0.6, bristle: 1, tx: 0.4 })],
-      [0, P({ y: -10, fwd: 7, x: 0.12, nx: 0.24, hx: -0.12, jaw: 1.1, bristle: 1.35, tx: 0.8, fl: on(7, 0, 5), fr: on(5, 0, 5), bl: on(-3, 0, 3, 0.2), br: on(-5, 0, 3, 0.2) }), 'in'],
-      [0.72, P({ y: -9, fwd: 4, x: 0.1, nx: 0.22, hx: -0.12, jaw: 1, bristle: 1.2, tx: 0.7, fl: on(7, 0, 5), fr: on(5, 0, 5), bl: on(-3, 0, 3, 0.1), br: on(-5, 0, 3, 0.1) })],
+      [-0.66, but(BRACED, { rear: 0.2, nx: -0.2, bristle: -0.4 })],
+      [-0.14, but(BRACED, { y: -8, fwd: -10, rear: 0.34, nx: -0.44, hx: -0.12, jaw: 0.6, bristle: 0.9, tx: 0.1 })],
+      [0, P({ y: -12, fwd: 9, x: 0.16, nx: 0.3, hx: -0.12, jaw: 1.1, bristle: 1.35, tx: 0.8, fl: on(7, 0, 5), fr: on(5, 0, 5), bl: on(-3, 0, 3, 0.2), br: on(-5, 0, 3, 0.2) }), 'in'],
+      [0.72, P({ y: -11, fwd: 5, x: 0.13, nx: 0.27, hx: -0.12, jaw: 1, bristle: 1.2, tx: 0.7, fl: on(7, 0, 5), fr: on(5, 0, 5), bl: on(-3, 0, 3, 0.1), br: on(-5, 0, 3, 0.1) })],
       [1.35, null],
     ],
     body(p, at) {

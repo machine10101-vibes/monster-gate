@@ -1,4 +1,4 @@
-import { both, carveForm, ell, hoop, path, vnoise } from '../giantForm.js';
+import { both, carveForm, ell, hoop, lathe, path, vnoise } from '../giantForm.js';
 import { IRON, alloy, around, fire, forged, forgedKind, mod, wheel } from './bullForm.js';
 import { legOf } from './fourLegs.js';
 import { helix } from './lionForm.js';
@@ -466,6 +466,34 @@ const blade = (L, k) => (s) => {
     },
   });
 };
+
+/* ------------------------------------------------------------ what falls in from the roof ------------------------------------------------------------ */
+
+/** A piece of the Orrery's works as the stage wants it, `size` metres to a design unit, standing on its own middle. */
+const thing = (make, size) => () => forged(forgedKind([{ id: 'it', parent: null, pivot: [0, 0, 0], make }], size)).root;
+const BRASS = [O.brassLo, O.brassDim, O.brass, O.brassMid, O.brassHi];
+/** A great wheel, a blued one, a clock weight with its hook, and a bob off a pendulum. Each is some five metres over. */
+export const WORKS = [
+  thing(() => wheel({ r: 12, teeth: 22, spokes: 6, thick: 1.6, axis: 'z', K: 1.5, ramp: BRASS, hub: 0.26 }), 0.21),
+  thing(() => wheel({ r: 12, teeth: 16, spokes: 5, thick: 1.9, axis: 'z', K: 1.5, ramp: [...BLUE, 0xa8c8f8], hub: 0.3 }), 0.2),
+  thing(() => carveForm({
+    K: 1.5, box: [-7, 7, -13, 15, -7, 7], core: O.brassLo,
+    shapes: [lathe('weight', [0, -12, 0], [[0, 4], [1.4, 5.6], [3, 5.6], [3.4, 4.9], [18, 4.9], [18.4, 5.6], [20, 5.6], [21.6, 3.4]], 'y'), path('hook', [[0, 9, 0], [0, 12, 0], [2.6, 13.6, 0]], 1.2, 0.9, { hard: true })],
+    paint: (q) => (q.d > 0 ? 0 : q.tag === 'hook' ? IRON[2] : hypot(q.x, q.z) > 5 ? O.brassHi : mod(q.y, 5) < 0.7 ? O.brassDim : mod(atan2(q.x, q.z), PI / 2) < 0.24 ? O.brassMid : O.brass),
+  }), 0.2),
+  thing(() => carveForm({
+    K: 1.5, box: [-13, 13, -13, 13, -4, 4], core: O.brassLo,
+    shapes: [ell('bob', [0, 0, 0], [11, 11, 3]), hoop('rim', [0, 0, 0], 11, 1.3, 'z')],
+    paint(q) {
+      if (q.d > 0) return 0;
+      if (q.tag === 'rim') return O.brassHi;
+      // The sun's face, as every bob in the hall has it.
+      const r = hypot(q.x, q.y);
+      const ray = abs(mod((atan2(q.x, q.y) / TAU) * 12, 1) - 0.5) * 2;
+      return r < 4.4 ? GOLD[4] : r < 5.2 ? BLUE[0] : ray > r * 0.085 ? GOLD[3] : BLUE[r < 9.6 ? 1 : 0];
+    },
+  }), 0.2),
+];
 
 /* ------------------------------------------------------------ putting him together ------------------------------------------------------------ */
 
