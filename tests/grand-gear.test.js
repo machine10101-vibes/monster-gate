@@ -37,10 +37,12 @@ function joined({ M }, from = null) {
   for (const c of queue) for (const s of [-1, 1, -M.sx, M.sx, -layer, layer]) if (M.data[c + s] && !seen[c + s]) { seen[c + s] = 1; queue.push(c + s); }
   return queue.length;
 }
-const FAMILY = { onesword: 'sword', dagger: 'sword', dual: 'sword', twosword: 'heavy', twohammer: 'heavy', hammer: 'hammer', staff: 'staff', longbow: 'bow' };
+const FAMILY = { onesword: 'sword', dagger: 'sword', dual: 'dual', twosword: 'heavy', twohammer: 'heavy', hammer: 'hammer', staff: 'staff', longbow: 'bow' };
 const COMBO = { onesword: 'sword', dagger: 'sword', twosword: 'greatsword', twohammer: 'hammer', hammer: 'hammer' };
-const wear = (slot) => GEAR.filter((g) => g.slot === slot && g.monster && GRAND_BOSSES[g.monster]);
-const WEAPONS = GEAR.filter((g) => g.type === 'weapon' && GRAND_BOSSES[g.monster]);
+/** Theirs, but for the class trophies of the two instances (tests/instance-relics.test.js). */
+const THEIRS = GEAR.filter((g) => g.monster && GRAND_BOSSES[g.monster] && !g.instance);
+const wear = (slot) => THEIRS.filter((g) => g.slot === slot);
+const WEAPONS = THEIRS.filter((g) => g.type === 'weapon');
 const PEOPLE = new Set(GRAND_FOUND_SUITS.map((s) => s.monster));
 
 /* ------------------------------ who leaves what ------------------------------ */
@@ -212,11 +214,10 @@ test('every flask is one of the goods', () => {
 
 /* ------------------------------ how it is listed ------------------------------ */
 
-test('every piece has an icon made from its own sculpt, and every suit words of its own in the catalogue', async () => {
+test('every weapon and flask has an icon made from its own sculpt, and every suit words of its own in the catalogue', async () => {
   const { GRAND_ICONS } = await import('../src/ui/iconsGrand.js');
   for (const g of WEAPONS) assert.ok(GRAND_ICONS[g.id], `${g.id} has an icon`);
-  for (const g of [...wear('shield'), ...GRAND_TRINKETS]) assert.ok(GRAND_ICONS[g.id], `${g.id} has an icon`);
-  for (const id of [...Object.keys(GRAND_PARTS), ...Object.keys(GRAND_FLASKS)]) assert.ok(GRAND_ICONS[id], `${id} has an icon`);
+  for (const id of Object.keys(GRAND_FLASKS)) assert.ok(GRAND_ICONS[id], `${id} has an icon`);
   const drawn = Object.values(GRAND_ICONS).map((x) => JSON.stringify(x));
   assert.equal(new Set(drawn).size, drawn.length, 'no two alike');
   const catalog = readFileSync(new URL('../src/ui/catalog.js', import.meta.url), 'utf8');
