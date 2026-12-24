@@ -116,7 +116,15 @@ try {
     }
     const trinkets = GEAR.filter((x) => ['ring', 'neck', 'cape'].includes(x.slot) && keys.some((k) => x.id === `${k}${x.slot}`));
     if (want('trinkets')) { const cells = trinkets.map((t) => [t.id, jewel(t.id, t.slot), t.slot === 'cape' ? P - 0.3 : 0.4, t.slot === 'cape' ? 0.1 : 0.7]), rows = []; for (let i = 0; i < cells.length; i += 8) rows.push(cells.slice(i, i + 8)); out.trinkets = sheet(rows, 210, 260); }
-    if (want('worn')) { const rows = []; trinkets.forEach((t, i) => (rows[Math.floor(i / 8)] ||= []).push([t.id, hunter(worn(setsOf(t.id.replace(/(ring|neck|cape)$/, ''))[0], { [t.slot]: t.id })), t.slot === 'cape' ? P - 0.5 : 0.2, 0.08, t.slot === 'neck' ? [0.5, 0.95] : null])); out.worn = sheet(rows, 230, 380); }
+    if (want('worn')) {
+      // A ring is not drawn on the hand. A cape from behind and from the side, over its own suit; a necklace from the front.
+      const cells = trinkets.filter((t) => t.slot !== 'ring').flatMap((t) => {
+        const on = hunter(worn(setsOf(t.id.replace(/(neck|cape)$/, ''))[0], { [t.slot]: t.id }));
+        return t.slot === 'cape' ? [[t.id, on, P - 0.4, 0.08], ['', on, P / 2 + 0.3, 0.05]] : [[t.id, on, 0.25, 0.08, [0.5, 0.95]]];
+      }), rows = [];
+      for (let k = 0; k < cells.length; k += 8) rows.push(cells.slice(k, k + 8));
+      if (rows.length) out.worn = sheet(rows, 230, 380);
+    }
     if (want('parts')) { const ids = Object.keys(MATERIALS).filter((id) => /^(kennelpelt|kennelfang|weepingstone|gargoylehorn|stitchedhide|stormrod|amberchitin|amberbarb|palechitin|reapingclaw|hornetplate|matriarchsting|moondust|moonfeeler|birthsilk|milktooth|centiplate|centileg|starsilk|silverspinneret|loommotherleg)$/.test(id)), rows = []; ids.forEach((id, i) => (rows[Math.floor(i / 7)] ||= []).push([id, () => { const g = new THREE.Group(); g.add(buildMaterialModel(id)); return g; }, 0.5, 0.2])); out.parts = sheet(rows, 230, 260); }
     if (want('icons')) out.icons = sheet(keys.map((k) => ['sword', 'maul', 'bow', 'staff', 'dagger', 'helm', 'chest', 'arms', 'legs', 'boots', 'ring', 'neck', 'cape'].filter((s) => GEAR.some((x) => x.id === `${k}${s}`)).map((s) => [`${k}${s}`.slice(0, 14), () => iconCanvas(`${k}${s}`), 64])), 92, 96);
     return out;

@@ -2,6 +2,7 @@
 import { COURT_DELVE_DROPS } from './courtDelveGear.js';
 import { PIT_SPHINX_DROPS } from './pitSphinxGear.js';
 import { THRONE_DROPS } from './throneGear.js';
+import { GRAND_DROPS } from './grandGear.js';
 
 export const HOLY = {
   plate: [0xdfe1e6, 0xd0d3da, 0xc2c6ce, 0xb3b8c1, 0xa4aab6],
@@ -184,6 +185,9 @@ export const GEAR_DROPS = {
   // The two throne instances: a weapon, a cape, a necklace and a ring from each lord and a weapon from each marshal,
   // one kill in a hundred for each piece (src/data/throneGear.js).
   ...THRONE_DROPS,
+  // The twenty bosses of Castle Hollowmere and the Loomdeep: a suit, five weapons and a trinket from each of the
+  // people, a trinket from each of the monsters, whose suits and weapons are forged (src/data/grandGear.js).
+  ...GRAND_DROPS,
 };
 
 export const KNIGHT_TYPES = new Set(['demonknight', 'holyknight', 'keepwarden']);

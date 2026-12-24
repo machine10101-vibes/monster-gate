@@ -889,7 +889,7 @@ export function buildHumanoid(o = {}) {
   if (c.armor?.cape) {
     const cm = buildCapeModel(c.armor.cape);
     if (cm) {
-      const mesh = meshGear(cm, mat);
+      const mesh = cm.fine ? fineTrophy(cm) : meshGear(cm, mat);
       mesh.traverse((o) => (o.castShadow = true));
       capeG.add(mesh);
       backSlot.position.z -= 0.07;
@@ -1017,7 +1017,7 @@ export function buildHumanoid(o = {}) {
   upper.add(neckG);
   if (c.armor?.neck) {
     const nm = buildNecklaceModel(c.armor.neck, true);
-    if (nm) neckG.add(meshGear(nm, mat, NECKLACE.size));
+    if (nm) neckG.add(nm.fine ? fineTrophy(nm) : meshGear(nm, mat, NECKLACE.size));
   }
 
   // Monster trophies: the horns, fins, crystals, fur and claws of the monster each worn piece was made from.
@@ -1036,11 +1036,13 @@ export function buildHumanoid(o = {}) {
     foot: [[ankleR, 'legR'], [ankleL, 'legL']],
   };
   const outfit = ['helm', 'chest', 'arms', 'legs', 'boots'].map((slot) => c.armor?.[slot] || '').join();
+  const coat = [];
   for (const slot of ['helm', 'chest', 'arms', 'legs', 'boots']) {
     if (!c.armor?.[slot]) continue;
     for (const [n, t] of buildTrophies(c.armor[slot], slot).entries()) {
       trophyJoints[t.at].forEach(([joint, part], i) => {
         if (!need(part)) return;
+        if (t.r.fine && t.at === 'chest') coat.push(t.r);
         // Already sculpted three times finer than the body, so they are meshed as they are.
         const g = t.r.fine ? fineTrophy(t.r) : meshFrom(t.r.M, t.r.ox, t.r.oy, t.r.oz, mat, t.r.size);
         g.userData.trophy = t.at;
@@ -1053,6 +1055,22 @@ export function buildHumanoid(o = {}) {
         if (i === 1) g.scale.x *= -1;
         joint.add(g);
       });
+    }
+  }
+  // A suit sculpted whole is thicker than the body under it: a cape, a necklace and whatever is carried on the back
+  // hang on the suit. A cape lies out over a skirt that is wider than the shoulders, and is cut a little fuller.
+  if (coat.length) {
+    const reach = (side, lo, hi) => Math.max(0, ...coat.map((r) => coatReach(r, side, lo, hi)));
+    neckG.position.z = Math.max(neckG.position.z, reach('front', 0.24, 0.45) + 0.03);
+    const carry = Math.max(0, reach('back', 0.1, 0.5) + backZ);
+    for (const g of [quiverG, backSlot, shieldBack]) g.position.z -= carry;
+    if (capeG.children.length) {
+      const top = capeG.position.y, at = reach('back', top - 0.14, top + 0.04), seat = capeG.children[0];
+      capeG.position.z = Math.min(capeG.position.z, -at - 0.004);
+      let lean = 0;
+      for (let h = 0.16; h < 0.92; h += 0.06) lean = Math.max(lean, Math.atan2(reach('back', top - h - 0.06, top - h) - at, h));
+      seat.rotation.x += Math.min(0.42, lean);
+      seat.scale.x *= 1.16;
     }
   }
 
@@ -1197,6 +1215,24 @@ function fineTrophy(r) {
     fineCache.set(r, g);
   }
   return cloneHeld(fineCache.get(r));
+}
+
+/** How far a sculpted cuirass or robe stands out in 'front' or at the 'back' between two heights, along its middle. */
+const coats = new WeakMap();
+const COAT_STEP = 0.04;
+function coatReach(r, side, lo, hi) {
+  if (!coats.has(r)) {
+    const { M, size } = r, bands = { front: {}, back: {} };
+    for (let k = 0; k < M.sz; k++) for (let j = 0; j < M.sy; j++) for (let i = 0; i < M.sx; i++) {
+      if (!M.data[M.idx(i, j, k)] || Math.abs(i - r.ox) * size > 0.12) continue;
+      const band = Math.floor(((k - r.oz) * size) / COAT_STEP), y = (j - r.oy) * size, to = y < 0 ? bands.front : bands.back;
+      to[band] = Math.max(to[band] || 0, Math.abs(y));
+    }
+    coats.set(r, bands);
+  }
+  let out = 0;
+  for (let b = Math.floor(lo / COAT_STEP); b <= Math.floor(hi / COAT_STEP); b++) out = Math.max(out, coats.get(r)[side][b] || 0);
+  return out;
 }
 
 const heldCache = {};

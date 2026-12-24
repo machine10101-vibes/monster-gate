@@ -10,6 +10,7 @@ import { BOW_CARRY_DIP, SCYTHE_CARRY_GRIP, STAFF_CARRY_GRIP, carryAxe, carryBow,
 import { haftCarry, weaponFamily } from '../entities/weaponCombat.js';
 import { TALL_KINDS, buildBookModel, buildNecklaceModel, buildCapeModel, buildQuiverModel, buildShieldModel, gripRoll } from '../entities/weaponModels.js';
 import { toonMaterial } from '../engine/materials.js';
+import { gearMaterial } from '../entities/gearMesh.js';
 import { buildMaterialModel } from '../entities/gearModels.js';
 import { buildRingModel } from '../entities/ringModels.js';
 import { goodsMesh, goodsVoxels } from '../world/gatherModels.js';
@@ -23,6 +24,7 @@ import { craftSkillLabel, craftSkillOf, isFletchedBow } from '../data/bowyer.js'
 import { METALS, setBlurb } from '../data/metals.js';
 import { LEGEND_GROUP } from '../data/legendSwords.js';
 import { COURT_DELVE_SETS } from '../data/courtDelveGear.js';
+import { GRAND_SETS } from '../data/grandGear.js';
 import { THRONE_SCALE } from '../data/throneLords.js';
 import { startSmithingQueue, smithingDurationMs } from './smithingQueue.js';
 import { gearReqs, reqText, unmetReqs } from '../data/gearReq.js';
@@ -54,6 +56,9 @@ export const kitOfSet = (setId) => TIER_KIT[setById(setId)?.tier] || 'warrior';
 function removePart(node) {
   node?.parent?.remove(node);
 }
+
+/** A ring, a necklace or a cape: the finely sculpted ones have metal that catches the light. */
+const meshTrinket = (r) => meshGear(r, r.fine ? gearMaterial() : toonMaterial({ vertexColors: true }));
 
 /**
  * How a menu picture holds a staff, a scythe or a two-handed axe or hammer: in one hand at the side, by the middle
@@ -142,14 +147,14 @@ export function buildSubject(spec, silhouette) {
   } else if (spec.kind === 'armor' && gearById(spec.id)?.slot === 'neck') {
     // A necklace laid out flat, the pendant facing the viewer.
     const nm = buildNecklaceModel(spec.id, false);
-    if (nm) tilt.add(meshGear(nm, toonMaterial({ vertexColors: true })));
+    if (nm) tilt.add(meshTrinket(nm));
     yaw = 0.28;
     pitch = 0.08;
   } else if (spec.kind === 'armor' && gearById(spec.id)?.slot === 'cape') {
     // A cape seen from behind, hanging as it does when worn.
     const cm = buildCapeModel(spec.id);
     if (cm) {
-      const mesh = meshGear(cm, toonMaterial({ vertexColors: true }));
+      const mesh = meshTrinket(cm);
       mesh.rotation.y = Math.PI;
       mesh.position.y = 0.42;
       tilt.add(mesh);
@@ -159,7 +164,7 @@ export function buildSubject(spec, silhouette) {
   } else if (spec.kind === 'armor' && gearById(spec.id)?.slot === 'ring') {
     // A ring stood upright, turned so the pearl and the dragon's head face the viewer.
     const rm = buildRingModel(spec.id);
-    if (rm) tilt.add(meshGear(rm, toonMaterial({ vertexColors: true })));
+    if (rm) tilt.add(meshTrinket(rm));
     yaw = 0.45;
     pitch = 0.15;
   } else if (spec.kind === 'armor' && gearById(spec.id)?.slot === 'quiver') {
@@ -585,7 +590,7 @@ function el(tag, cls, html) {
 }
 
 /** Plate sets that come without a shield. */
-const SHIELDLESS_SETS = new Set(COURT_DELVE_SETS.map((s) => s.id));
+const SHIELDLESS_SETS = new Set([...COURT_DELVE_SETS, ...GRAND_SETS].map((s) => s.id));
 
 const SET_HELD = {
   budgeset: 'budgeblade', darksyceset: 'darkscythe', budgeleather: 'budgecrossbow', darkleather: 'darkcrossbow', budgecloth: 'budgestaff', darkcloth: 'darkstaff',
@@ -597,6 +602,7 @@ const SET_HELD = {
   hellset: 'hellsword', hellleather: 'hellbow', hellcloth: 'hellstaff', sphinxset: 'sphinxsword', sphinxleather: 'sphinxbow', sphinxcloth: 'sphinxstaff',
   noctyrset: 'noctyrgreatsword', blackrockset: 'blackrockmaul',
   ...Object.fromEntries(METALS.map((m) => [m.setId, `${m.id}sword`])),
+  ...Object.fromEntries(GRAND_SETS.map((s) => [s.id, s.id.replace(/set2?$/, { metal: 'sword', leather: 'bow', cloth: 'staff' }[s.tier])])),
 };
 
 const SET_BLURB = {
@@ -609,7 +615,7 @@ const SET_BLURB = {
   demonset: 'Jagged black plate lit by cracks of red: a spike-crowned helm with burning eyes, a shard-layered cuirass with a row of spikes across the back, spiked gauntlets under huge pauldrons, spiked greaves and sabatons, with a demon-faced bulwark. Dropped whole, and rarely, by the Demon Knight. The warrior set.',
   holyset: 'White plate trimmed in gold and marked with glowing blue crosses: a horned, gold-crested helm, a cross-bearing cuirass, gold-rimmed gauntlets, diamond-framed greaves and large sabatons. Dropped whole, and rarely, by the Holy Knight. The warrior set.',
   ...Object.fromEntries(METALS.map((m) => [m.setId, setBlurb(m)])),
-  ...Object.fromEntries(COURT_DELVE_SETS.map((s) => [s.id, s.blurb])),
+  ...Object.fromEntries([...COURT_DELVE_SETS, ...GRAND_SETS].map((s) => [s.id, s.blurb])),
   ...Object.fromEntries(WOVEN_SETS.map((s) => [s.id, s.blurb])),
   rexset: 'Olive-green scale plate raked with dark red stripes and trimmed in fang cream: a rex-skull helm with a fanged visor and amber eye studs, a scute-ridged cuirass, claw-knuckled gauntlets, fang-capped greaves and three-toed sabatons. The warrior set.',
   rexleather: 'Striped rex hide over a tan belly panel: a fang-templed cowl, sinew-laced jerkin, claw-bracer gloves, strapped leggings and three-toed boots. The ranger set.',

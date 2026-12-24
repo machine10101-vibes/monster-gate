@@ -1,10 +1,14 @@
 import { GEAR_DROPS } from './knights.js';
 import { LEGEND_SWORDS } from './legendSwords.js';
+import { GRAND_OWNER } from './grandGear.js';
 
 /**
  * Rare drops strike back with the monster they fell from. Every rare-drop item a hunter has in
  * hand or on (GEAR_DROPS) adds to the chance that a landed hit calls its monster's proc: a burst of
  * bonus damage, a lingering effect and a visual of its own (src/systems/rareProcs.js).
+ *
+ * What is forged from the monsters of Castle Hollowmere and the Loomdeep carries their procs as well
+ * (src/data/grandGear.js).
  *
  * The legendary greatswords (src/data/legendSwords.js) each carry a proc of their own in the same way, kept
  * under the sword's id where a rare drop's is kept under its monster.
@@ -56,6 +60,27 @@ export const RARE_PROCS = {
   // The Tomb of Riddles and the Hellmaw: every weapon a boss drops carries its owner's proc.
   greatsphinx: { name: 'Eye of the Sun', bonus: 0.8, text: 'the sun opens its eye over the foe and looks down: bonus damage and a stun, the light burns everything close, and it mends you' },
   pittyrant: { name: 'Hellgate', bonus: 0.85, text: 'the floor opens like a mouth and hellfire comes up through its teeth: bonus damage, a long burn and a slow on everything close' },
+  // Castle Hollowmere and the Loomdeep: a boss's gear carries its proc whether it was found or forged of its parts.
+  gravewright: { name: 'Open Grave', bonus: 0.6, text: 'the ground opens like a grave and cold hands come up out of it: bonus damage and a deep slow' },
+  grimmaul: { name: 'Kennels Out', bonus: 0.65, text: 'hounds made of dark run in and pull the foe down: bonus damage and a bleed, and the pack worries everything close' },
+  headsman: { name: 'Last Word', bonus: 0.8, text: 'a great axe falls out of nowhere: heavy bonus damage and a brief stun' },
+  sercorvin: { name: 'Ride Through', bonus: 0.65, text: 'a horseman of soul fire rides through the foe: bonus damage and a brief stun, and everything close is trampled' },
+  countess: { name: 'Drawn Bath', bonus: 0.65, text: 'red rises out of the foe and comes to you: bonus damage, a bite out of everything close, and it mends you' },
+  vorgrath: { name: 'Stone Rain', bonus: 0.7, text: 'the rain comes in and turns to stone as it lands: bonus damage and a stun, and a slow on everything close' },
+  doctorthorne: { name: 'Second Dose', bonus: 0.6, text: 'a green flask breaks at the foe\'s feet: bonus damage and a long poison on everything close' },
+  patchwork: { name: 'Stormstruck', bonus: 0.7, text: 'lightning comes down looking for the rod: bonus damage and a stun, and it walks to the foes close by' },
+  evaine: { name: 'Undertow', bonus: 0.65, text: 'the lake rises round the foe with a white hand in it: bonus damage and a deep slow on everything close' },
+  sunlessduke: { name: 'Nightfall', bonus: 0.95, text: 'a black sun rises over the foe and sets on it: bonus damage and a stun, a burn and a slow on everything close, and it mends you' },
+  khezzik: { name: 'Set in Amber', bonus: 0.65, text: 'amber wells up round the foe and sets: bonus damage, a stun and a poison' },
+  siccara: { name: 'Fold and Reap', bonus: 0.75, text: 'two pale sickles close through the foe in a fall of petals: heavy bonus damage and a bleed' },
+  brannoch: { name: 'Sporebloom', bonus: 0.6, text: 'violet caps burst up round the foe and puff: bonus damage, and a poison and a slow on everything close' },
+  quillmarrow: { name: 'Hive Mind', bonus: 0.6, text: 'the hive comes out to see who did that: bonus damage and a poison on everything close' },
+  vesskir: { name: 'Royal Sting', bonus: 0.75, text: 'three green stings come down on the foe at once: heavy bonus damage and a long poison' },
+  lumivane: { name: 'Moonfall', bonus: 0.65, text: 'a pale moon comes down on the foe and bursts into dust: bonus damage and a brief stun, and a slow on everything close' },
+  omm: { name: 'First Cry', bonus: 0.7, text: 'a mouth full of new teeth opens under the foe and screams: bonus damage and a stun, and it throws back everything close' },
+  skolath: { name: 'Hundred Steps', bonus: 0.7, text: 'a centipede bursts out of the floor and runs a ring round the foe: bonus damage, and a poison on everything close' },
+  oletha: { name: 'Cocoon', bonus: 0.65, text: 'silk whips round the foe and pulls tight: bonus damage and a long stun, and a slow on everything close' },
+  ysmera: { name: 'All One Thread', bonus: 0.95, text: 'eight silver legs come down round the foe and join it to everything close: bonus damage and a stun, every foe on the thread feels part of the blow and is slowed, and it mends you' },
   ...Object.fromEntries(LEGEND_SWORDS.map((s) => [s.id, { ...s.proc, ...(s.chance ? { chance: s.chance } : {}), legend: true }])),
 };
 
@@ -65,6 +90,7 @@ export const RARE_PROCS = {
  */
 export const PROC_MONSTER = Object.fromEntries([
   ...Object.entries(GEAR_DROPS).flatMap(([monster, drops]) => drops.filter((d) => RARE_PROCS[d.id] || RARE_PROCS[monster]).map((d) => [d.id, RARE_PROCS[d.id] ? d.id : monster])),
+  ...Object.entries(GRAND_OWNER),
   ...LEGEND_SWORDS.map((s) => [s.id, s.id]),
 ]);
 

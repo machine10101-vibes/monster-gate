@@ -24,6 +24,7 @@ import { volcWeapons } from './weaponsVolc.js';
 import { grandWeapons, TIDE_THEME } from './weaponsGrand.js';
 import { grandioseStaffVoxels, GRANDIOSE_SCALE } from './weaponsGrandiose.js';
 import { capeVoxels } from './capes.js';
+import { grandNecklace, grandCape } from './grandTrinkets.js';
 import { quiverVoxels } from './quivers.js';
 import { varkWeapons, VARK_THEME } from './weaponsVark.js';
 import { morrowWeapons, MORROW_THEME } from './weaponsMorrow.js';
@@ -1481,13 +1482,13 @@ export function buildNecklaceModel(id, worn = false) {
   if (id === 'mountainheart') return mountainHeartVoxels(KIT, { worn });
   if (id === 'oathstar') return oathStarVoxels(KIT, { worn });
   if (id === 'eclipseheart') return eclipseHeartVoxels(KIT, { worn });
-  return null;
+  return grandNecklace(id, worn);
 }
 
 /** A worn cape (see capes.js); null for an unknown id. */
 export function buildCapeModel(id) {
   if (id?.startsWith('relic')) return buildRelicModel(id);
-  return capeVoxels(ctx, id);
+  return grandCape(id) || capeVoxels(ctx, id);
 }
 
 /** A quiver worn on the back (see quivers.js); null for an unknown id. */

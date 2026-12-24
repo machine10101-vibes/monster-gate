@@ -17,7 +17,7 @@ import { TOMB as T, feather, sign } from './forgedTomb.js';
 
 let mat = null;
 /** Meshes a sculpt with its foot on the ground, `tall` metres high (or wide, whichever is more). */
-function stood(r, tall = 1.25) {
+export function stood(r, tall = 1.25) {
   const { sx, sy, sz } = r.M, size = tall / Math.max(sx, sz);
   const g = meshGear({ ...r, ox: sx / 2, oy: sy / 2, oz: 1 }, (mat ||= gearMaterial()), size);
   g.traverse((o) => { if (o.isMesh && o.material.isMeshBasicMaterial) o.material.toneMapped = false; });
