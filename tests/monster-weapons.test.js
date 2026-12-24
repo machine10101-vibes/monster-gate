@@ -71,7 +71,7 @@ test('monster bows carry a drawable string', () => {
 
 
 /** One-handed hammers a boss drops whole. */
-const RARE_HAMMERS = ['varkarnhammer', 'gorrimhammer', 'blackrockhammer'];
+const RARE_HAMMERS = ['varkarnhammer', 'gorrimhammer', 'blackrockhammer', 'oramundhammer', 'orsolenhammer', 'vanehammer'];
 
 test('all single-handed hammer catalog entries build valid voxel models', async () => {
   const { GEAR } = await import('../src/data/catalog.js');
@@ -81,7 +81,8 @@ test('all single-handed hammer catalog entries build valid voxel models', async 
     assert.ok(v.size > 0, g.id);
     assert.equal(g.item.style, 'swordshield', g.id);
     // Varkarn's Fortressbreaker is a rare drop: it is never forged and has no two-handed copy. Nor are the hammers
-    // of the Slagmaster and the Dark Dwarf King (src/data/courtDelveGear.js).
+    // of the Slagmaster and the Dark Dwarf King (src/data/courtDelveGear.js), or the people's in the Starfall Orrery and
+    // Castle Sangrave (src/data/grandGear.js).
     if (!g.starter && !g.instance && !RARE_HAMMERS.includes(g.id)) assert.ok(Object.keys(g.recipe).length > 0 && !g.found, g.id);
   }
 });
@@ -147,8 +148,8 @@ test('forge and equipped hammer IDs resolve to distinct one- and two-hand silhou
   const metalPalettes = new Set();
   for (const single of singles) {
     const heavy = GEAR.find(g => g.wtype === 'twohammer' && g.monster === single.monster && g.metal === single.metal);
-    // The Slagmaster drops a one-handed hammer and no maul: it is only compared with the other monsters' hammers.
-    if (!heavy && single.id === 'gorrimhammer') {
+    // Some drop a one-handed hammer and no maul: it is only compared with the other monsters' hammers.
+    if (!heavy && RARE_HAMMERS.includes(single.id)) {
       const outline = hammerOutline(model(single.held));
       for (const [id, other] of monsters) assertDifferentHammers(outline, other, single.id + ' and ' + id);
       monsters.set(single.id, outline);

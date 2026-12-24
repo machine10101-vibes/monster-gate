@@ -19,6 +19,7 @@ test('a spot offers only the fish this hunter can take', () => {
   assert.deepEqual(spotLine(['trout'], 1, byId, rodOnly), { ok: false, text: 'Needs Fishing Lv 3' });
   assert.deepEqual(spotLine(['tuna', 'grouper'], 40, byId, (entry) => entry.toolName !== 'large fishing reel'), { ok: true, text: 'F · catch tuna' });
   assert.equal(spotLine(['grouper'], 30, byId, () => false).text, 'Needs a large fishing reel');
+  assert.equal(spotLine(['tuna'], 30, () => ({ name: 'Tuna', level: 18, tool: 'rod', toolName: 'ocean fishing reel' }), () => false).text, 'Needs an ocean fishing reel');
 });
 
 test('the nameplate follows the cast, the wait, the twitch, and the haul', () => {

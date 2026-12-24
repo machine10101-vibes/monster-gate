@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { buildBlackrockDelve } from './blackrockDelve.js';
+import { buildCastleSangrave } from './castleSangrave.js';
 import { buildEmberdeep } from './emberdeep.js';
 import { buildHellmaw } from './hellmaw.js';
 import { buildHollowmere } from './hollowmere.js';
 import { buildLoomdeep } from './loomdeep.js';
 import { buildRiddleTomb } from './riddleTomb.js';
+import { buildStarfallOrrery } from './starfallOrrery.js';
 import { buildTitanFold } from './titanFold.js';
 import { TILE } from '../engine/materials.js';
 import { hash3 } from '../engine/voxel.js';
@@ -28,6 +30,10 @@ import { worldSeconds } from './worldClock.js';
  */
 
 const WATER = { 1: 'lake', 2: 'lava', 3: 'channel', 4: 'pool' };
+/** How far under the floor what fills a hole in it lies, its bed and its face, where that is not lava. */
+const DEPTHS = { stars: [3.4, 2.4], blood: [1.8, 0.6] };
+/** ... and its colour on the map. */
+const ON_MAP = { stars: [24, 30, 84], blood: [132, 14, 30], tide: [44, 150, 156], gore: [170, 24, 36], ichor: [226, 158, 40] };
 /** How far down the rock goes where a floor has none: past the light, so that its bottom is never seen. */
 const DROP = 20;
 
@@ -41,6 +47,7 @@ const DROP = 20;
  *
  * or builds all of it itself, water and way out aside (src/world/wardedDen.js):
  *   rise({ x, z, base, cavern })               how high the rock stands at a wall cell, `base` the floor nearest it
+ *   stood(kind, x, z)                          how far something built on the floor (`def.blocks`) raises the ground there
  *   build(ground)                              the land and everything on it
  */
 export function buildCasDen(world, def, extra = null) {
@@ -103,9 +110,11 @@ export function buildCasDen(world, def, extra = null) {
         const wet = P.wet[i];
         if (f >= 0 && P.open[i]) H[i] = wet === 3 ? f - 0.4 : f + (sewer ? 0 : (n - 0.5) * 0.08);
         else if (f >= 0 && wet === 1) H[i] = f - 1.4 - n * 0.6;
-        else if (f >= 0 && wet === 2) H[i] = f - 0.9;
+        else if (f >= 0 && wet === 2) H[i] = f - (DEPTHS[def.fluid]?.[0] ?? 0.9);
         else if (f >= 0 && wet === 4) H[i] = f - 1.6;
         else if (f >= 0 && wet === 5) H[i] = f - DROP;
+        // Something built stands here, on the floor.
+        else if (P.block?.[i]) H[i] = f + (extra?.stood?.(def.blockKinds[P.block[i] - 1], x, z) ?? 0);
         else {
           const base = near[i] < 0 ? 2 : near[i];
           if (extra?.rise) {
@@ -240,13 +249,14 @@ export function buildCasDen(world, def, extra = null) {
         const wet = P.wet[i];
         if (!wet || wet === 5) continue;
         const f = P.floor[i];
-        (cells[WATER[wet]] ||= []).push({ x: OX + x, y: wet === 2 ? f - 0.45 : wet === 3 ? f - 0.12 : f - 0.35, z: OZ + z });
+        (cells[WATER[wet]] ||= []).push({ x: OX + x, y: wet === 2 ? f - (DEPTHS[def.fluid]?.[1] ?? 0.45) : wet === 3 ? f - 0.12 : f - 0.35, z: OZ + z });
       }
     }
     for (const [k, list] of Object.entries(cells)) {
       if (k !== 'channel') {
         const time = { value: 0 };
-        const sheet = poolSheet(list, k === 'lava' ? def.fluid ?? 'lava' : 'water', time, `${def.kind}-${k}`);
+        const hub = def.hub ? [OX + def.hub.x, OZ + def.hub.z] : undefined;
+        const sheet = poolSheet(list, k === 'lava' ? def.fluid ?? 'lava' : k === 'pool' ? def.pool ?? 'water' : 'water', time, `${def.kind}-${k}`, hub);
         sheet.onBeforeRender = () => {
           time.value = worldSeconds() % 4096;
         };
@@ -620,10 +630,12 @@ export function buildCasDen(world, def, extra = null) {
     for (let i = 0; i < W * D; i++) {
       const wet = P.wet[i];
       let rgb = [34, 32, 40];
-      if (wet === 1 || wet === 4) rgb = [40, 90, 130];
-      else if (wet === 2) rgb = { blood: [170, 24, 36], ichor: [226, 158, 40] }[def.fluid] ?? [230, 100, 30];
+      if (wet === 1 || wet === 4) rgb = ON_MAP[def.pool] ?? [40, 90, 130];
+      else if (wet === 2) rgb = ON_MAP[def.fluid] ?? [230, 100, 30];
       else if (wet === 5) rgb = [8, 6, 12];
       else if (wet === 3) rgb = [90, 110, 60];
+      else if (P.block?.[i]) rgb = [74, 72, 82];
+      else if (P.deck?.[i]) rgb = [158, 146, 124];
       else if (P.open[i]) rgb = def.theme === 'mine' ? [150, 126, 100] : def.theme === 'sewer' ? [140, 136, 128] : [120, 124, 136];
       img.data[i * 4] = rgb[0];
       img.data[i * 4 + 1] = rgb[1];
@@ -709,6 +721,8 @@ export function buildCasindoraDens(world) {
     emberdeep: buildEmberdeep(world, buildCasDen),
     hellmaw: buildHellmaw(world, buildCasDen),
     riddletomb: buildRiddleTomb(world, buildCasDen),
+    orrery: buildStarfallOrrery(world, buildCasDen),
+    sangrave: buildCastleSangrave(world, buildCasDen),
     hollowmere: buildHollowmere(world, buildCasDen),
     loomdeep: buildLoomdeep(world, buildCasDen),
   };

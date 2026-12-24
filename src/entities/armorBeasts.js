@@ -16,6 +16,7 @@ import { sobekArmor, SOBEK_COVER } from './armorSobekar.js';
 import { giantArmor, GIANT_COVER } from './armorGiant.js';
 import { magmaArmor, MAGMA_COVER } from './armorMagma.js';
 import { pitArmor, PIT_COVER } from './armorPit.js';
+import { grandArmor, GRAND_COVER } from './grand/wardrobe.js';
 import { tombArmor, TOMB_COVER } from './armorTomb.js';
 import { greatArmor, GREAT_COVER } from './armorGreat.js';
 
@@ -795,6 +796,7 @@ const BEAST_BUILD = {
   ...pitArmor({ box, capShell, hoodShell, sweep, hornCurve, bodyShell, shoulderTop, skirt, limb }),
   ...tombArmor({ box, capShell, hoodShell, sweep, hornCurve, bodyShell, shoulderTop, skirt, limb }),
   ...greatArmor({ capShell, hoodShell, bodyShell, shoulderTop, limb }),
+  ...grandArmor({ box, capShell, hoodShell, sweep, hornCurve, bodyShell, shoulderTop, skirt, limb }),
 };
 
 /** Painters may return null for "no voxel here"; never let that reach a model as black. */
@@ -835,6 +837,7 @@ const COVER = {
   ...PIT_COVER,
   ...TOMB_COVER,
   ...GREAT_COVER,
+  ...GRAND_COVER,
 };
 
 function coverArm(set, cover) {

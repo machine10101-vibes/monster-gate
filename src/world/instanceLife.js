@@ -226,6 +226,24 @@ export const INSTANCE_THEMES = {
     wallRate: 0.05, clutterRate: 0.008, hoard: false,
     motes: { style: DRIFT, color: 0xffe6b0, density: 0.24, size: 0.08, span: 5, speed: 0.18, additive: true },
   },
+  orrery: {
+    sigil: { r: 3.4, color: 0xffd27a },
+    // The wheels, the glass and the Engine are the Orrery's own: only the foot of its walls is dressed here.
+    rock: [0x3a4260, 0x8a92b0],
+    wall: ['pebbles', 'rock'],
+    clutter: ['pebbles'],
+    wallRate: 0.03, clutterRate: 0.004, hoard: false,
+    motes: { style: DRIFT, color: 0xffe9b0, density: 0.3, size: 0.07, span: 6, speed: 0.2, additive: true },
+  },
+  sangrave: {
+    life: [['bat', 14]], sigil: { r: 3.4, color: 0xff3048 },
+    // The hedges, the tables and the bells are the castle's own: only the foot of its walls is dressed here.
+    rock: [0x2a262c, 0x665c62],
+    wall: ['candles', 'bones', 'pebbles', 'candles'],
+    clutter: ['pebbles', 'bones'],
+    wallRate: 0.07, clutterRate: 0.006, hoard: false,
+    motes: { style: DRIFT, color: 0xffc8b0, density: 0.22, size: 0.07, span: 5, speed: 0.16, additive: true },
+  },
   hollowmere: {
     life: [['bat', 18]], sigil: { r: 3.4, color: 0xff3a44 },
     // Everything on its floors is the castle's own: only the foot of its walls is dressed here.

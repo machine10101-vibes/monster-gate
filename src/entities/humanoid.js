@@ -14,8 +14,9 @@ import { density, finishArmor, fitArm, fitCasque, fitHelm, fitLeg, fitTorso, lim
 import { seatTrophy } from './trophySeat.js';
 import { CELL, sculptHead } from './hunterHead.js';
 import { ARM_FORM, ARM_FORM_ARMORED, LEG_FORM, TORSO_DEPTH, fistIsBare, roundPart, sculptFist, sculptOpenHand } from './hunterForm.js';
+import { GRAND_OFFHAND } from './grand/wardrobe.js';
 import { buildWeaponVoxels, buildShieldModel, buildBookModel, buildNecklaceModel, buildCapeModel, buildQuiverModel, buildTrophies, isRegalia, DUAL_KINDS, HIP_WEAPONS, addBowString, placeSheath } from './weaponModels.js';
-import { bottleHeight, paintPotion, potionGlass, potionStyle } from '../world/potionModels.js';
+import { POTION_STYLES, bottleHeight, paintPotion, potionGlass, potionStyle } from '../world/potionModels.js';
 
 const legFlags = (armor, id) => ({ legs: armor?.legs === id, boots: armor?.boots === id });
 
@@ -1044,7 +1045,7 @@ export function buildHumanoid(o = {}) {
         if (!need(part)) return;
         if (t.r.fine && t.at === 'chest') coat.push(t.r);
         // Already sculpted three times finer than the body, so they are meshed as they are.
-        const g = t.r.fine ? fineTrophy(t.r) : meshFrom(t.r.M, t.r.ox, t.r.oy, t.r.oz, mat, t.r.size);
+        const g = t.r.fine ? fineTrophy(t.r, c.shared) : meshFrom(t.r.M, t.r.ox, t.r.oy, t.r.oz, mat, t.r.size);
         g.userData.trophy = t.at;
         g.traverse((o) => (o.castShadow = true));
         const on = seats[trophyJoints[t.at][0][1]];
@@ -1085,8 +1086,10 @@ export function buildHumanoid(o = {}) {
   return { hipY: legTop * S, thigh: (legTop - kneeY) * S, shin: kneeY * S, root, torso, torsoBounds, neckG, hip, upper, head: headG, armL, armR, elbowL, elbowR, wristL, wristR, fistL: aL.tip, fistR: aR.tip, openL: aL.open || null, openR: aR.open || null, legL, legR, kneeL, kneeR, ankleL, ankleR, hand, heldSlot, backSlot, hipSlot, shieldBack, shieldG, offhand, bookG, backTrophy, capeG, quiverG, mat };
 }
 
+/** The other blade of a pair: most are two of the same, a few are not. */
+const otherOf = (kind) => GRAND_OFFHAND[kind] || kind;
 export function buildOffhand(kind) {
-  const twin = buildHeld(kind);
+  const twin = buildHeld(otherOf(kind));
   twin.scale.x = -1;
   twin.traverse((object) => { object.castShadow = true; });
   return twin;
@@ -1107,12 +1110,26 @@ export function syncCarriedWeapon(model, kind) {
   const bounds = placeSheath(weapon, kind, hipSlot.userData.drop);
   (HIP_WEAPONS.has(kind) ? hipSlot : backSlot).add(weapon);
   if (bounds && DUAL_KINDS.has(kind)) {
-    const twin = weapon.clone();
+    const other = otherOf(kind);
+    const twin = other === kind ? weapon.clone() : buildHeld(other);
     weapon.position.x -= 0.12;
-    twin.position.x += 0.12;
-    backSlot.add(twin);
     bounds.min.x -= 0.12;
     bounds.max.x += 0.12;
+    if (other === kind) twin.position.x += 0.12;
+    else {
+      // The other blade is stowed as the first is, and the two of them sit midway on the back together.
+      twin.traverse((object) => { object.castShadow = true; });
+      const beside = placeSheath(twin, kind, hipSlot.userData.drop);
+      twin.position.x += 0.12;
+      bounds.max.x -= 0.24;
+      bounds.union(beside.translate(new THREE.Vector3(0.12, 0, 0)));
+      const off = (bounds.min.x + bounds.max.x) / 2;
+      weapon.position.x -= off;
+      twin.position.x -= off;
+      bounds.min.x -= off;
+      bounds.max.x -= off;
+    }
+    backSlot.add(twin);
   }
   if (bounds && shieldBounds) {
     bounds.translate(backSlot.position);
@@ -1203,9 +1220,12 @@ function buildShield(mat) {
 /* Held items                                                          */
 /* ------------------------------------------------------------------ */
 
-/** A piece of fine armour (regalia.js), meshed once and copied for each hunter who wears it. */
+/**
+ * A piece of fine armour (regalia.js), meshed once and copied for each hunter who wears it. The boss it is taken from
+ * wears the one it was meshed as (`shared`): there is only ever one of him, and it is a heavy thing to have twice.
+ */
 const fineCache = new WeakMap();
-function fineTrophy(r) {
+function fineTrophy(r, shared = false) {
   if (!fineCache.has(r)) {
     const g = meshGear(r, gearMaterial());
     // Sculpted with its height along z and its front at -y.
@@ -1214,7 +1234,10 @@ function fineTrophy(r) {
     g.traverse((o) => { if (o.isMesh && o.material?.isMeshBasicMaterial) o.material.toneMapped = false; });
     fineCache.set(r, g);
   }
-  return cloneHeld(fineCache.get(r));
+  if (!shared) return cloneHeld(fineCache.get(r));
+  const own = fineCache.get(r).clone(true);
+  own.traverse((o) => { if (o.isMesh) o.userData.sharedGeo = true; });
+  return own;
 }
 
 /** How far a sculpted cuirass or robe stands out in 'front' or at the 'back' between two heights, along its middle. */
@@ -1245,12 +1268,12 @@ function cloneHeld(src) {
   return g;
 }
 
-/** Held bottle kinds: the hotbar potions and the larger health potions (named for their goods). */
-export const POTION_HELD = new Set(['potion', 'manapotion', 'potion_medium', 'potion_large', 'potion_great']);
+/** Held bottle kinds: the hotbar potions, the larger health potions and the flasks of the grand instances (named for their goods). */
+export const POTION_HELD = new Set(Object.keys(POTION_STYLES));
 
 /**
  * A potion in the hand: the bottle from src/world/potionModels.js at half-voxel detail, standing along the hand's
- * +z from just above the grip, inside a see-through glass shell.
+ * +z from just above the grip, inside a see-through glass shell unless it is a metal one.
  */
 function buildHeldPotion(kind, mat) {
   const res = 2;
@@ -1260,6 +1283,7 @@ function buildHeldPotion(kind, mat) {
   const M = new VoxelModel(half * 2 + 1, half * 2 + 1, foot + Math.ceil(bottleHeight(st) * res) + 2);
   paintPotion((a, b, h, c, glow) => M.set(half + a, half + b, foot + h, c, glow), kind, { res, glass: 'shell' });
   const g = meshFrom(M, half, half, 0, mat, S / res);
+  if (st.metal) return g;
   const glass = potionGlass(kind, S);
   const stand = new THREE.Group();
   stand.rotation.x = Math.PI / 2;

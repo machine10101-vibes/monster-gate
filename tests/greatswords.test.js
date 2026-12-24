@@ -7,6 +7,7 @@ import { METALS } from '../src/data/metals.js';
 import { HILT } from '../src/entities/greatswordKit.js';
 import { LEGEND_BY_ID, LEGEND_SWORDS } from '../src/data/legendSwords.js';
 import { greatSwing } from '../src/systems/greatBolts.js';
+import { GRAND_SLASHES, GRAND_TRAILS } from '../src/entities/grand/wardrobe.js';
 
 const src = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const GREATSWORDS = GEAR.filter((g) => g.wtype === 'twosword').map((g) => g.held);
@@ -34,7 +35,7 @@ function* voxels(kind) {
 }
 
 test('the catalog lists every two-handed sword this suite covers', () => {
-  assert.equal(GREATSWORDS.length, 60);
+  assert.equal(GREATSWORDS.length, 68);
   for (const m of METALS) assert.ok(GREATSWORDS.includes(`${m.id}greatsword`), `${m.id} greatsword`);
   assert.equal(LEGEND_SWORDS.length, 10);
   for (const w of LEGEND_SWORDS) assert.ok(GREATSWORDS.includes(w.id), `${w.id} is in the catalog`);
@@ -132,13 +133,16 @@ test('each two-handed sword has its own swing trail and slash colour', () => {
       assert.ok(legend.col > 0 && legend.hot > 0, `${kind} has its colours`);
       continue;
     }
-    const trail = new RegExp(`\\b${kind}: \\{ b: \\[[^\\]]+\\], t: \\[([^\\]]+)\\]`).exec(player);
+    // Those of the grand instances keep theirs with their sculpts (src/entities/grand/wardrobe.js), for both tables.
+    const grand = GRAND_TRAILS[kind];
+    const trail = grand || new RegExp(`\\b${kind}: \\{ b: \\[[^\\]]+\\], t: \\[([^\\]]+)\\]`).exec(player);
     assert.ok(trail, `${kind} has no trail`);
     // The trail must end at the point of the blade it follows.
-    const tipZ = Number(trail[1].split(',')[2]);
+    const tipZ = grand ? grand.t[2] : Number(trail[1].split(',')[2]);
     let top = -Infinity;
     for (const v of voxels(kind)) top = Math.max(top, v.z + 1);
     assert.ok(Math.abs(tipZ - top * WEAPON_SIZE) < 0.06, `${kind} trail ends at ${tipZ}m, blade at ${(top * WEAPON_SIZE).toFixed(2)}m`);
-    assert.match(fx, new RegExp(`\\b${kind}: \\{ c: 0x`), `${kind} has no slash colour`);
+    if (grand) assert.ok(GRAND_SLASHES[kind].c > 0 && GRAND_SLASHES[kind].h > 0, `${kind} has no slash colour`);
+    else assert.match(fx, new RegExp(`\\b${kind}: \\{ c: 0x`), `${kind} has no slash colour`);
   }
 });

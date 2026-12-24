@@ -18,6 +18,7 @@ import { greatBossesOf } from './greatBosses.js';
 import { DAWN_THRONE, HELL_THRONE } from './throneHalls.js';
 import { DAWN_GUARDS, HELL_GUARDS } from './throneLords.js';
 import { CAS_DENS, inCasDen } from './casindoraDens.js';
+import { GRAND_BOSSES, GRAND_MOBS } from './grandBosses.js';
 
 /**
  * Every instance, and the overall level the guild master may set for each (the balance document's `instances`).
@@ -31,6 +32,8 @@ import { CAS_DENS, inCasDen } from './casindoraDens.js';
  * `own`: the monsters found nowhere else, whose bestiary page therefore shows the instance's level.
  */
 const cas = (id, boss, own = []) => ({ id, name: CAS_DENS[id].name, land: 'Casindora', boss, own, contains: (x, z) => inCasDen(CAS_DENS[id], x, z) });
+/** Everything that lives in one of the two grand instances, and nowhere else. */
+const typesOf = (den) => Object.entries({ ...GRAND_MOBS, ...GRAND_BOSSES }).filter(([, m]) => m.den === den).map(([type]) => type);
 const den = (id, name, boss, own, contains) => ({ id, name, land: 'Noreldin', boss, own, contains });
 export const INSTANCES = [
   den('darksycle', 'Darksycle Cave', 'darksycledragon', ['darksycledragon'], inDarksycleDen),
@@ -58,6 +61,8 @@ export const INSTANCES = [
   cas('emberdeep', 'magmalord', ['cinderthrall', 'embercaster', 'furnacewarden', 'flamecaller', 'magmalord']),
   cas('hellmaw', 'pittyrant', ['hellbrute', 'hellcaller', 'chainwarden', 'pittyrant']),
   cas('riddletomb', 'greatsphinx', ['tombjackal', 'embalmer', 'sunvizier', 'greatsphinx']),
+  cas('orrery', 'sunwyrm', typesOf('orrery')),
+  cas('sangrave', 'undyinglord', typesOf('sangrave')),
   cas('hollowmere', 'sunlessduke', ['courtthrall', 'bloodacolyte', 'gravehusk', ...greatBossesOf('hollowmere')]),
   cas('loomdeep', 'ysmera', ['silkling', 'hiveguard', 'mothcaller', ...greatBossesOf('loomdeep')]),
 ];

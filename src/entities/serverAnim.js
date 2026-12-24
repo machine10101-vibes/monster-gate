@@ -1,4 +1,5 @@
 import { GREAT_MOBS } from '../data/greatMobs.js';
+import { GRAND_BOSSES, GRAND_MOBS } from '../data/grandBosses.js';
 import { THRONE_GUARDS } from '../data/throneLords.js';
 
 /**
@@ -22,6 +23,11 @@ const LEADS = { wraith: 0, demonknight: 0.05, holyknight: 0.05, keepwarden: 0.05
 const O = ['windO', 'strikeO'];
 const S = ['windS', 'strikeS'];
 const L = ['windL', 'dash'];
+const POUNCE = ['pouncewind', 'pounce', 0.26];
+const BITE = ['bitewind', 'bite', 0.1];
+/** How the lesser creatures of the Starfall Orrery and Castle Sangrave go about it (src/data/grandBosses.js GRAND_MOBS). */
+const HOW = { side: [S, L, O], overhead: [O, S], four: [POUNCE, BITE], many: [BITE, POUNCE] };
+const GRAND = Object.fromEntries(Object.entries(GRAND_MOBS).filter(([, g]) => !g.thrower).map(([type, g]) => [type, HOW[g.stroke] || HOW[g.rig]]));
 const STROKES = {
   pirate: [O, S, L], corsair: [S, L, O], firstmate: [O, S], cursedpirate: [['windC', 'strikeC1'], ['windG', 'strikeG']], drownedpirate: [['windG', 'strikeG'], ['windC', 'strikeC1']],
   // The beasts: jaws, claws and the whole weight of them, each as it hunts.
@@ -34,6 +40,7 @@ const STROKES = {
   gloamhound: [['pouncewind', 'pounce', 0.28], ['bitewind', 'bite', 0.1]], sickleraptor: [['pouncewind', 'pounce', 0.2]],
   darkelfblade: [S, L, O], shadowguard: [O, S], darkdwarfaxe: [S, O], slagmaster: [O, S], cyclopsbrute: [S, O], herdmaster: [O, S], cinderthrall: [S, O], furnacewarden: [O, S], hellbrute: [S, O], chainwarden: [O, S], tombjackal: [S, L, O],
   courtthrall: [S, O], gravehusk: [S, O], hiveguard: [S, L, O],
+  ...GRAND,
 };
 export const strokesOf = (type) => STROKES[type]?.length || 1;
 /** How long before the blow lands a body is shown striking, in seconds. */
@@ -133,6 +140,10 @@ export function serverAnimState(type, state, stroke = 0) {
   // Silkling keeps the server's names. The twenty bosses' own states come from the server.
   if (GREAT_MOBS[type]?.kind === 'melee') return s === 'windup' ? 'windS' : s === 'attack' ? 'strikeS' : s;
   if (GREAT_MOBS[type]?.kind === 'caster') return s === 'windup' ? 'windP' : s === 'attack' ? 'strikeP' : s;
+  // The Starfall Orrery and Castle Sangrave: the readers and handmaids mark a line and throw down it, the rest have
+  // strokes above. The bosses' own states come from the server; a plain windup plays the first of each one's attacks.
+  if (GRAND_MOBS[type]?.thrower) return s === 'windup' ? 'windP' : s === 'attack' ? 'strikeP' : s;
+  if (GRAND_BOSSES[type] && (s === 'windup' || s === 'attack')) return Object.keys(GRAND_BOSSES[type].skills)[0] + (s === 'windup' ? 'wind' : '');
   // The Drowned Grotto: Grandiose rears and bites from the water.
   if (type === 'grandiose') return s === 'windup' ? 'bitewind' : s === 'attack' ? 'bite' : s === 'chase' ? 'swim' : s;
   // The deep woods: the Grizzly Bear rears up on its hind legs and brings a paw down.

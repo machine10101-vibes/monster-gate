@@ -190,7 +190,7 @@ test('World 1 and its database may grant everything found here, and the newest m
   for (const id of [...GREAT_FOUND_IDS, ...trophies]) assert.ok(REWARD_GEAR.has(id), id);
   const fn = (s) => s.slice(s.search(/create or replace function public\.grant_world_reward\(/i));
   const lines = (s) => s.split('\n').map((l) => l.replace(/,$/, ''));
-  const before = lines(fn(src('../supabase/migrations/20261224003808_world_reward_pit_sphinx_gear.sql')));
+  const before = lines(fn(src('../supabase/migrations/20261224114856_world_reward_grand_instances.sql')));
   const after = lines(fn(src('../supabase/migrations/20261224120000_world_reward_great_instances_gear.sql')));
   assert.deepEqual(before.filter((l) => !after.includes(l)), [], 'nothing is taken out');
   const added = after.filter((l) => !before.includes(l)).join('\n');

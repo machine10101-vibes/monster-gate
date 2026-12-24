@@ -1,4 +1,4 @@
--- Extend the 20261224003808 World 1 grant allowlist with the finished gear left by the bosses of Castle Hollowmere and
+-- Extend the 20261224114856 World 1 grant allowlist with the finished gear left by the bosses of Castle Hollowmere and
 -- the Loomdeep (GREAT_FOUND_IDS, src/data/greatGear.js) and the ten class trophies of those two instances
 -- (src/data/instanceRelics.js).
 CREATE OR REPLACE FUNCTION public.grant_world_reward(p_reward_id text, p_user_id uuid, p_kind text, p_item_id text, p_amount integer)
@@ -110,6 +110,28 @@ begin
     'malzagothgreatsword','malzagothmaul','malzagothbow','malzagothstaff','malzagothdagger',
     'relichellmawonesword','relichellmawranger','relichellmawmage','relichellmawpaladin','relichellmawrogue',
     'relicriddletombwarrior','relicriddletombranger','relicriddletombstaff','relicriddletombpaladin','relicriddletombrogue',
+    'lanternhelm','lanternchest','lanternarms','lanternlegs','lanternboots','ilvaneneck','ilvanestaff','ilvanedagger',
+    'farshothelm','farshotchest','farshotarms','farshotlegs','farshotboots','serethacloak','serethabow','serethadagger',
+    'twainhelm','twainchest','twainarms','twainlegs','twainboots','vaelisring','vaelisdual','vaelisgreatsword',
+    'weigherhelm','weigherchest','weigherarms','weigherlegs','weigherboots','weighershield','oramundneck','oramundhammer','oramundgreatsword',
+    'starwrighthelm','starwrightchest','starwrightarms','starwrightlegs','starwrightboots','orsolenring','orsolenstaff','orsolenhammer',
+    'vanehelm','vanechest','vanearms','vanelegs','vaneboots','vaneshield','vanecape','vanegreatsword','vanehammer',
+    'thornehelm','thornechest','thornearms','thornelegs','thorneboots','thorneneck','thornebow','thornedagger',
+    'marrowhelm','marrowchest','marrowarms','marrowlegs','marrowboots','marrowneck','marrowstaff','marrowdagger',
+    'headsmanhelm','headsmanchest','headsmanarms','headsmanlegs','headsmanboots','mordrakering','mordrakegreatsword','mordrakemaul',
+    'veyhelm','veychest','veyarms','veylegs','veyboots','veyring','veydual','veygreatsword',
+    'sangravehelm','sangravechest','sangravearms','sangravelegs','sangraveboots','sangraveshield','sangravecape','sangravering','sangravegreatsword','sangravestaff',
+    'brachyonshield','brachyonneck',
+    'skathrixshield','skathrixring',
+    'gristleshield','gristlering',
+    'korvausring','korvausmaul',
+    'reguloncape','regulongreatsword',
+    'auronaxneck','auronaxring','auronaxgreatsword',
+    'lupharrneck','lupharrdagger',
+    'widowcape','veshkarastaff',
+    'noctharyxneck','noctharyxmaul',
+    'relicorrerywarrior','relicorreryranger','relicorrerystaff','relicorrerypaladin','relicorreryrogue',
+    'relicsangraveonesword','relicsangraveranger','relicsangravemage','relicsangravepaladin','relicsangraverogue',
     'gravewrighthelm','gravewrightchest','gravewrightarms','gravewrightlegs','gravewrightboots','gravewrightsword',
     'gravewrightmaul','gravewrightbow','gravewrightstaff','gravewrightdagger','gravewrightneck','kennelneck',
     'haskhelm','haskchest','haskarms','hasklegs','haskboots','hasksword',

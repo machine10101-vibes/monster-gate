@@ -41,12 +41,14 @@ import { TOMB_CREW_RESPAWN } from '../src/data/greatSphinx.js';
 import { GREAT_BOSSES } from '../src/data/greatBosses.js';
 import { GREAT_MOB_RESPAWN, GREAT_MOBS } from '../src/data/greatMobs.js';
 import { GREAT_CREW_RESPAWN, GREAT_LORD_RESPAWN } from '../src/data/greatDens.js';
+import { GRAND_STATS } from '../src/data/grandBosses.js';
 import { THRONE_CREW_RESPAWN, THRONE_HALLS, inDawnThrone, inHellThrone } from '../src/data/throneHalls.js';
 import { TIDE_DEN, inTideDen, tideGuardPosts } from '../src/data/tideDen.js';
 import { DARKSYCLE_DEN, DARKSYCLE_NEST, DARKSYCLE_SPAWN, darksycleFloorAt, darksycleGuardPosts, inDarksycleDen } from '../src/data/darksycleDen.js';
 import { instanceAt, instanceTuning } from '../src/data/instances.js';
 import { CAS_DENS, inCasDen, casDenFloor, denPosts, deepMineOres } from '../src/data/casindoraDens.js';
 import { CAS_FISH_SPOTS } from '../src/data/casindoraFishing.js';
+import { WINDWARD_FISH_SPOTS } from '../src/data/windwardFishing.js';
 import { inKeep } from '../src/data/falenstine.js';
 import { inRegion } from '../src/data/falenstineCountry.js';
 import { chickenPosts, CHICKEN_RESPAWN, CHICKEN_RUN } from '../src/data/chickens.js';
@@ -178,6 +180,8 @@ export const STATS = {
   // in each (src/data/greatBosses.js, src/data/greatMobs.js).
   ...Object.fromEntries(Object.entries(GREAT_MOBS).map(([type, m]) => [type, { name: m.name, level: m.level, hp: m.hp, dmg: m.dmg, speed: m.speed, aggro: m.aggro, respawn: GREAT_MOB_RESPAWN }])),
   ...Object.fromEntries(Object.entries(GREAT_BOSSES).map(([type, b]) => [type, { name: b.name, level: b.level, hp: b.hp, dmg: b.dmg, speed: b.speed, aggro: b.lord ? 31 : 21, respawn: b.lord ? GREAT_LORD_RESPAWN : GREAT_CREW_RESPAWN }])),
+  // The Starfall Orrery and Castle Sangrave, nine lesser bosses and a master in each (src/data/grandBosses.js).
+  ...GRAND_STATS,
   // The Throne of Dawnspire, through the monster gate in Dawnspire's courtyard.
   holythroneguard: { name: 'Holy Knight Throneguard', level: 34, hp: 400, dmg: 5, speed: 3.3, aggro: 15, respawn: THRONE_CREW_RESPAWN },
   holylightbearer: { name: 'Holy Knight Lightbearer', level: 36, hp: 320, dmg: 6, speed: 3.0, aggro: 16, respawn: THRONE_CREW_RESPAWN },
@@ -730,7 +734,13 @@ function fishSpots() {
     spot.catches = [...s.catches];
     return spot;
   });
-  return [...lake, ...river, ...ice, ...sea, ...charter, ...casindora];
+  // Windward Haven's piers (src/data/windwardFishing.js): one kind of fish to a hole.
+  const windward = WINDWARD_FISH_SPOTS.map((s) => {
+    const spot = node(s.id, s.kind, s.catches[0], s.x, s.z, s.y, 'Windward Haven', NODE_RESPAWN[s.catches[0]] ?? 15);
+    spot.catches = [...s.catches];
+    return spot;
+  });
+  return [...lake, ...river, ...ice, ...sea, ...charter, ...casindora, ...windward];
 }
 
 /**

@@ -516,7 +516,7 @@ export function buildLoomdeep(world, buildCasDen) {
     def: V,
     kit: LOOMDEEP_KIT,
     mood: ROOTS,
-    moods: MOODS,
+    kindMoods: MOODS,
     moodBoss: MOOD_LOOM,
     dress,
     walls,

@@ -2,6 +2,8 @@ import * as DEEP from './cinderModel.js';
 import * as FOLD from './cyclopsModel.js';
 import * as HELL from './hellModel.js';
 import * as TOMB from './tombModel.js';
+import * as BRASS from './grand/mobs/orreryGuard.js';
+import * as BLOOD from './grand/mobs/castleGuard.js';
 import { rigOf } from './giantRig.js';
 
 /**
@@ -50,3 +52,9 @@ export const buildPitTyrant = rigOf('pt', HELL.pitTyrantExtras);
 export const buildTombJackal = rigOf('tj', TOMB.jackalExtras);
 export const buildEmbalmer = rigOf('em', TOMB.embalmerExtras);
 export const buildSunVizier = rigOf('sv', TOMB.vizierExtras);
+export const buildBrassSentinel = rigOf('bs', BRASS.sentinelExtras, true);
+export const buildStarReader = rigOf('sr', BRASS.readerExtras, true);
+export const buildSpringwinder = rigOf('sw', BRASS.winderExtras, true);
+export const buildPaleFootman = rigOf('pf', BLOOD.footmanExtras, true);
+export const buildRedHandmaid = rigOf('rh', BLOOD.handmaidExtras, true);
+export const buildCastleHalberd = rigOf('hd', BLOOD.halberdExtras, true);

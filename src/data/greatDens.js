@@ -43,7 +43,7 @@ export const HOLLOWMERE_DEN = {
   d: 442,
   wall: 8,
   // The baths, and the moat's colour (src/world/casindoraDens.js buildFluids).
-  fluid: 'blood',
+  fluid: 'gore',
   rooms: [
     { id: 'door', name: 'The Drowned Gatehouse', x: 150, z: 428, r: 8, box: [9, 8], h: 2.0, dressed: 'gatehouse' },
     { id: 'causeway', name: 'The Causeway', x: 150, z: 397, r: 15, box: [46, 15], h: 2.0, dressed: 'causeway' },
@@ -72,7 +72,7 @@ export const HOLLOWMERE_DEN = {
     ['hall', 'cloister', 3.6], ['cloister', 'armory', 3.0], ['cloister', 'infirmary', 3.2], ['infirmary', 'stitchery', 3.4],
     ['hall', 'chapel', 4.0], ['chapel', 'throne', 4.0],
   ],
-  pits: [
+  hollows: [
     // The moat: a causeway that doubles back on itself is all that crosses it.
     [1, 150, 397, 46, 15],
     // The Countess's baths, let into the floor round the walls of her hall.
@@ -163,7 +163,7 @@ export const LOOMDEEP_DEN = {
     ['span', 'grotto', 3.4], ['grotto', 'larder', 3.4], ['grotto', 'moulthall', 2.8],
     ['span', 'tangle', 3.8], ['tangle', 'cloister', 3.6], ['cloister', 'webcells', 3.0], ['cloister', 'spindles', 3.0], ['cloister', 'loom', 4.0],
   ],
-  pits: [
+  hollows: [
     // The Span: a floor of silk in the middle of a drop, and four ropes of it to the walls.
     [5, 165, 260, 32.5],
     // What the Beekeeper's hives have run into, and what is left in the Larder.

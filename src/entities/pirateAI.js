@@ -14,7 +14,8 @@ import { HURLED_ROCK, OGRE } from '../data/cyclopsKing.js';
 import { EMBER_BOLT, MAGMA } from '../data/magmaLord.js';
 import { HELL, HELL_BOLT } from '../data/pitTyrant.js';
 import { SUN, TOMB_BOLT } from '../data/greatSphinx.js';
-import { buildChainWarden, buildCinderThrall, buildCyclopsBrute, buildCyclopsHurler, buildEmbalmer, buildEmberCaster, buildFlamecaller, buildFurnaceWarden, buildHellcaller, buildHerdmaster, buildRavager, buildStoneSeer, buildSunVizier, buildTombJackal } from './giantModel.js';
+import { BLOOD, BLOOD_BOLT, BRASS, GRAND_MOBS, STAR_BOLT } from '../data/grandBosses.js';
+import { buildBrassSentinel, buildCastleHalberd, buildChainWarden, buildCinderThrall, buildCyclopsBrute, buildCyclopsHurler, buildEmbalmer, buildEmberCaster, buildFlamecaller, buildFurnaceWarden, buildHellcaller, buildHerdmaster, buildPaleFootman, buildRavager, buildRedHandmaid, buildSpringwinder, buildStarReader, buildStoneSeer, buildSunVizier, buildTombJackal } from './giantModel.js';
 import { BROOD, COURT, COURT_BOLT, GREAT_CASTERS, GREAT_MOBS } from '../data/greatMobs.js';
 import { BROOD_RIGS } from './broodModel.js';
 import { COURT_RIGS } from './courtModel.js';
@@ -66,9 +67,9 @@ const GREAT_GUARDS = Object.keys(GREAT_MOBS).filter((t) => GREAT_MOBS[t].kind !=
 
 /** The poses here keep the blow's own time (src/entities/strokes.js): Monster.animate need not show them ahead of it. */
 export const LEAD = 0;
-export const TYPES = new Set(['pirate', 'cursedpirate', 'corsair', 'drownedpirate', 'gunner', 'firstmate', 'darkelfblade', 'darkelfhexer', 'shadowguard', 'darkdwarfaxe', 'darkdwarfbolt', 'slagmaster', 'cyclopsbrute', 'cyclopshurler', 'herdmaster', 'stoneseer', 'cinderthrall', 'embercaster', 'furnacewarden', 'flamecaller', 'hellbrute', 'hellcaller', 'chainwarden', 'tombjackal', 'embalmer', 'sunvizier', ...GREAT_GUARDS]);
-/** Those who stand off and shoot down a marked line: the gunner's pistol, the hexer's bolt of shadow, the arbalest's crossbow, a giant's boulder, a cinderkin's fire, a demon's burning skull, the tomb's scarabs and its noon. */
-const SHOOTERS = new Set(['gunner', 'darkelfhexer', 'darkdwarfbolt', 'cyclopshurler', 'stoneseer', 'embercaster', 'flamecaller', 'hellcaller', 'embalmer', 'sunvizier', ...GREAT_CASTERS]);
+export const TYPES = new Set(['pirate', 'cursedpirate', 'corsair', 'drownedpirate', 'gunner', 'firstmate', 'darkelfblade', 'darkelfhexer', 'shadowguard', 'darkdwarfaxe', 'darkdwarfbolt', 'slagmaster', 'cyclopsbrute', 'cyclopshurler', 'herdmaster', 'stoneseer', 'cinderthrall', 'embercaster', 'furnacewarden', 'flamecaller', 'hellbrute', 'hellcaller', 'chainwarden', 'tombjackal', 'embalmer', 'sunvizier', 'brasssentinel', 'starreader', 'springwinder', 'palefootman', 'redhandmaid', 'castlehalberd', ...GREAT_GUARDS]);
+/** Those who stand off and shoot down a marked line: the gunner's pistol, the hexer's bolt of shadow, the arbalest's crossbow, a giant's boulder, a cinderkin's fire, a demon's burning skull, the tomb's scarabs and its noon, a star, a drop of blood. */
+const SHOOTERS = new Set(['gunner', 'darkelfhexer', 'darkdwarfbolt', 'cyclopshurler', 'stoneseer', 'embercaster', 'flamecaller', 'hellcaller', 'embalmer', 'sunvizier', 'starreader', 'redhandmaid', ...GREAT_CASTERS]);
 /** The dark elves: their steel leaves violet light, not gold. */
 const ELVES = new Set(['darkelfblade', 'darkelfhexer', 'shadowguard']);
 /** The dark dwarfs: their iron leaves the light of the forge. */
@@ -80,6 +81,9 @@ const CINDERKIN = new Set(['cinderthrall', 'embercaster', 'furnacewarden', 'flam
 /** The demons of Hellmaw and the dead guard of the Tomb of Riddles: blood-red fire, and gold. */
 const DEMONS = new Set(['hellbrute', 'hellcaller', 'chainwarden']);
 const ENTOMBED = new Set(['tombjackal', 'embalmer', 'sunvizier']);
+/** The guards of the Starfall Orrery and of Castle Sangrave: starlight off brass, and blood off silver. */
+const ORRERY = new Set(['brasssentinel', 'starreader', 'springwinder']);
+const CASTLE = new Set(['palefootman', 'redhandmaid', 'castlehalberd']);
 /** What each shooter throws, and the line it marks first. */
 const SHOT = {
   darkelfhexer: ['hexbolt', HEX_BOLT], darkdwarfbolt: ['ironbolt', IRON_BOLT],
@@ -87,6 +91,12 @@ const SHOT = {
   embercaster: ['emberbolt', EMBER_BOLT], flamecaller: ['sunbolt', EMBER_BOLT],
   hellcaller: ['skullbolt', HELL_BOLT], embalmer: ['scarabbolt', TOMB_BOLT], sunvizier: ['noonlance', TOMB_BOLT],
   bloodacolyte: ['bloodbolt', COURT_BOLT], mothcaller: ['mothbolt', COURT_BOLT],
+  starreader: ['starbolt', STAR_BOLT], redhandmaid: ['blooddrop', BLOOD_BOLT],
+};
+/** What src/data/grandBosses.js says of one of the guards of the two great halls. */
+const guard = (type, build) => {
+  const { name, level, hp, radius, speed, dmg, aggro } = GRAND_MOBS[type];
+  return { name, hp, radius, speed, dmg, gold: [Math.round(level * 1.5), Math.round(level * 2.1)], aggro, build };
 };
 
 export const DEFS = {
@@ -119,6 +129,13 @@ export const DEFS = {
   embalmer: { name: 'The Embalmer', hp: 650, radius: 0.95, speed: 3.0, dmg: 12, gold: [190, 260], aggro: 17, build: buildEmbalmer },
   sunvizier: { name: 'Horemkhu, the Sun-Vizier', hp: 3000, radius: 1.25, speed: 3.1, dmg: 15, gold: [780, 1040], aggro: 19, build: buildSunVizier },
   ...Object.fromEntries(GREAT_GUARDS.map((t) => { const { name, hp, radius, speed, dmg, gold, aggro } = GREAT_MOBS[t]; return [t, { name, hp, radius, speed, dmg, gold, aggro, build: COURT_RIGS[t] || BROOD_RIGS[t] }]; })),
+  // The guards of the Starfall Orrery and Castle Sangrave (level 108 and up).
+  brasssentinel: guard('brasssentinel', buildBrassSentinel),
+  starreader: guard('starreader', buildStarReader),
+  springwinder: guard('springwinder', buildSpringwinder),
+  palefootman: guard('palefootman', buildPaleFootman),
+  redhandmaid: guard('redhandmaid', buildRedHandmaid),
+  castlehalberd: guard('castlehalberd', buildCastleHalberd),
 };
 
 export const FX = {
@@ -188,6 +205,14 @@ FX.bloodacolyte = { ...COURT_FX, burst: [COURT.cloth, COURT.clothHi, COURT.blood
 FX.gravehusk = { ...COURT_FX, burst: [COURT.fleshDeep, COURT.bone, COURT.earth], death: [COURT.earth, COURT.bone, COURT.fleshDeep, COURT.soul], plateY: GREAT_MOBS.gravehusk.plateY };
 FX.hiveguard = { ...BROOD_FX, burst: [BROOD.chitin, BROOD.chitinHi, BROOD.amber], death: [BROOD.chitinDeep, BROOD.chitinHi, BROOD.amber, BROOD.venom], plateY: GREAT_MOBS.hiveguard.plateY };
 FX.mothcaller = { ...BROOD_FX, burst: [BROOD.silkDeep, BROOD.silk, BROOD.moon], death: [BROOD.silkDeep, BROOD.silk, BROOD.moon, 0xffffff], plateY: GREAT_MOBS.mothcaller.plateY };
+const STAR_FX = { spark: [BRASS.starHi, BRASS.star, 0xffffff], tele: BRASS.star };
+FX.brasssentinel = { ...FX.pirate, ...STAR_FX, burst: [BRASS.brass, BRASS.brassHi, BRASS.star], death: [BRASS.brass, BRASS.brassHi, BRASS.night, BRASS.star], plateY: 3.1 };
+FX.starreader = { ...FX.pirate, ...STAR_FX, burst: [BRASS.night, BRASS.nightHi, BRASS.star], death: [BRASS.nightDeep, BRASS.night, BRASS.star, BRASS.starHi], plateY: 3.2 };
+FX.springwinder = { ...FX.pirate, ...STAR_FX, burst: [BRASS.brass, BRASS.steel, BRASS.gold], death: [BRASS.brassDeep, BRASS.brass, BRASS.night, BRASS.sun], plateY: 4.2, heavy: true };
+const BLOOD_FX = { spark: [BLOOD.white, BLOOD.bloodHi, 0xffffff], tele: BLOOD.blood };
+FX.palefootman = { ...FX.pirate, ...BLOOD_FX, burst: [BLOOD.wine, BLOOD.silverHi, BLOOD.blood], death: [BLOOD.wine, BLOOD.silver, BLOOD.pale, BLOOD.blood], plateY: 3 };
+FX.redhandmaid = { ...FX.pirate, ...BLOOD_FX, burst: [BLOOD.cloth, BLOOD.pale, BLOOD.blood], death: [BLOOD.black, BLOOD.pale, BLOOD.blood, BLOOD.bloodDeep], plateY: 2.9 };
+FX.castlehalberd = { ...FX.pirate, ...BLOOD_FX, burst: [BLOOD.black, BLOOD.silver, BLOOD.blood], death: [BLOOD.black, BLOOD.silverDeep, BLOOD.wine, BLOOD.blood], plateY: 4.2, heavy: true };
 FX.drownedpirate = {
   ...FX.cursedpirate,
   spark: [0xd0f6ff, 0x6ae8ff, 0xffffff],
@@ -506,8 +531,10 @@ function firePistol(m, ax, ay, az, looksOnly) {
   const rock = GIANTS.has(m.type);
   const fire = CINDERKIN.has(m.type);
   const tint = DEMONS.has(m.type) ? HELL : ENTOMBED.has(m.type) ? SUN : null;
+  const star = ORRERY.has(m.type);
+  const blood = CASTLE.has(m.type);
   // The hexer's bolt leaves the knot of shadow in its hand; a giant's boulder, a cinderkin's fire and the rest leave theirs.
-  if (gun && (hex || rock || fire || tint)) gun.getWorldPosition(at);
+  if (gun && (hex || rock || fire || tint || star || blood)) gun.getWorldPosition(at);
   const dist = Math.hypot(ax - m.x, az - m.z);
   m.shotAt = [ax, ay, az];
   const T = looksOnly ? Math.max(0.12, felBoltMs(dist) / 1000 - (m.t || 0)) : Math.max(0.12, dist / FEL_BOLT.speed);
@@ -542,6 +569,22 @@ function firePistol(m, ax, ay, az, looksOnly) {
     scatter(g, at.x, at.y, at.z, demon ? [HELL.white, HELL.fireHi, HELL.fire, HELL.fireDeep] : [SUN.white, SUN.sunHi, SUN.gold, SUN.lapis], 12, 5, 0.09, 0.3, -1, 0.6);
     g.audio.tone(demon ? 260 : 680, 0.3, demon ? 'sawtooth' : 'triangle', 0.1, demon ? -170 : 240);
     g.audio.tone(demon ? 54 : 340, 0.25, 'triangle', 0.08, 30);
+    return;
+  }
+  if (star) {
+    // A star let go: it rings.
+    g.vfx?.flash?.(at.x, at.y, at.z, BRASS.star, 2.4, 0.16);
+    scatter(g, at.x, at.y, at.z, [BRASS.starHi, BRASS.star, BRASS.starDeep], 12, 4.4, 0.08, 0.4, -0.5, 0.6);
+    g.audio.tone(880, 0.3, 'triangle', 0.09, 320);
+    g.audio.tone(1320, 0.22, 'sine', 0.05, -120);
+    return;
+  }
+  if (blood) {
+    // Blood flung out of the jug: nothing burns, it only falls.
+    g.vfx?.flash?.(at.x, at.y, at.z, BLOOD.blood, 1.6, 0.14);
+    scatter(g, at.x, at.y, at.z, [BLOOD.bloodHi, BLOOD.blood, BLOOD.bloodDeep], 14, 3.6, 0.1, 0.45, 9, 1.2);
+    g.audio.tone(190, 0.22, 'sine', 0.12, -90);
+    g.audio.tone(420, 0.1, 'triangle', 0.06, -240);
     return;
   }
   if (quarrel) {
@@ -809,11 +852,13 @@ export const easeOut = (t) => 1 - (1 - t) * (1 - t);
 
 /**
  * lean/twist/roll: torso. rx/rz/re: sword shoulder and elbow. rb: absolute blade pitch (the wrist is solved from it),
- * rr: blade roll. lx/lz/le: free arm. ll/lr/kl/kr: thighs and knees. crouch: how far the hips sink.
+ * rr: blade roll. lx/lz/le: free arm. hy: how far what the left hand carries upright is tipped. ll/lr/kl/kr: thighs and knees. crouch: how far the hips sink.
  */
 export const READY = { lean: 0.05, twist: 0, roll: 0, ...GUARD, rr: 0, lx: 0.05, lz: 0.08, le: -0.25, ll: 0, lr: 0, kl: 0, kr: 0, crouch: 0, hx: 0, hy: 0 };
 const KEYS = Object.keys(READY);
 export const K = (o) => ({ ...READY, ...o });
+/** How this body carries its weapon between blows, where it has a way of its own (`parts.guard`). */
+const standOf = (p) => (p.guard ? (p.standing ||= K(p.guard)) : READY);
 export const mixPose = (a, b, u) => {
   const out = {};
   for (const k of KEYS) out[k] = a[k] + (b[k] - a[k]) * u;
@@ -854,17 +899,19 @@ const STAGGER = K({ lean: -0.3, twist: -0.3, rx: -0.6, rz: 0.7, re: -0.6, rb: -0
 const IN_BLOW = new Set(['windO', 'strikeO', 'windS', 'strikeS', 'windL', 'dash', 'windP', 'strikeP', 'windC', 'strikeC1', 'windG', 'strikeG', 'recover']);
 
 /** The heavier the weapon, the further it is drawn back and the longer it takes to come round. */
-const HEAVY = new Set(['firstmate', 'shadowguard', 'slagmaster', 'cyclopsbrute', 'herdmaster', 'furnacewarden', 'hellbrute', 'chainwarden']);
+const HEAVY = new Set(['firstmate', 'shadowguard', 'slagmaster', 'cyclopsbrute', 'herdmaster', 'furnacewarden', 'hellbrute', 'chainwarden', 'springwinder', 'castlehalberd']);
 
 /** `s` seconds from the moment the blow lands, `wind` seconds of windup before it. */
 function pirateTarget(m, st, s, wind) {
   if (st === 'stagger') return STAGGER;
   if (!IN_BLOW.has(st)) return null;
   const atk = m.atk || 'overhead';
-  if (atk === 'shot') return castPose(READY, PIRATE_POSES.P0, PIRATE_POSES.P1, s, wind);
+  const own = m.model.parts.poses;
+  const stand = standOf(m.model.parts);
+  if (atk === 'shot') return castPose(stand, own?.P0 || PIRATE_POSES.P0, own?.P1 || PIRATE_POSES.P1, s, wind);
   const [from, to, how] = SWINGS[atk] || SWINGS.overhead;
-  const end = ((m.baseScale || 1) > 1.5 && LOW[to]) || PIRATE_POSES[to];
-  return swingPose(READY, PIRATE_POSES[from], end, s, wind, HEAVY.has(m.type) ? { ...how, swing: 0.2, past: how.past * 1.25, hold: how.hold + 0.08 } : how);
+  const end = own?.[to] || ((m.baseScale || 1) > 1.5 && LOW[to]) || PIRATE_POSES[to];
+  return swingPose(stand, own?.[from] || PIRATE_POSES[from], end, s, wind, HEAVY.has(m.type) ? { ...how, swing: 0.2, past: how.past * 1.25, hold: how.hold + 0.08 } : how);
 }
 
 function cursedTarget(m, st, s, wind, u) {
@@ -935,6 +982,77 @@ export function poseRig(m, T, dt, { hk, t, lookSm }, { undead = false, gait = 0,
 }
 
 
+/**
+ * What hangs from the guards of the great halls and what turns in them, by World 1's clock (`t`) and the stride `c`:
+ * a gown follows the knee that goes ahead, sleeves and strips of cloth hang down whichever way the body leans, and
+ * clockwork goes a tooth at a time.
+ */
+function dressed(p, sp, t, c, gait) {
+  const sway = Math.sin(t * 1.7) * 0.02;
+  if (p.gown) p.gown.rotation.set(Math.min(sp.ll, sp.lr) * 0.42 + gait * 0.07 + sway * 0.6 - sp.crouch * 0.12, 0, Math.sin(c) * 0.035 * gait);
+  if (p.tails) p.tails.forEach((g, i) => { g.rotation.x = -sp.lean * 0.9 + 0.03 + gait * 0.06 + Math.sin(t * 1.9 + i * 2) * 0.025 + Math.sin(c * 2 + i) * 0.05 * gait; });
+  if (p.sleeves) {
+    const [l, r] = [sp.lean + sp.lx + sp.le, sp.lean + sp.rx + sp.re];
+    [l, r].forEach((a, i) => { p.sleeves[i].rotation.x = clamp(-a * 0.82, -0.6, 2.1) + Math.sin(t * 2.2 + i * 1.7) * 0.03; });
+  }
+  // What is carried upright (a branched candlestick, a jug) stays upright in the hand.
+  if (p.upright) p.upright.rotation.set(-(sp.lean + sp.lx + sp.le) + sp.hy + Math.sin(c * 2) * 0.03 * gait, 0, sp.lz * 0.8 + (p.tip || 0));
+  const tick = Math.floor(t) + ease(clamp((t % 1) / 0.16, 0, 1));
+  if (p.key) p.key.rotation.z = tick * 0.42;
+  if (p.rings) {
+    p.rings[0].rotation.y = t * 0.9;
+    p.rings[1].rotation.set(0.5, t * -1.7, 0);
+  }
+}
+
+const _g = { a: new THREE.Vector3(), d: new THREE.Vector3(), v: new THREE.Vector3(), w: new THREE.Vector3(), m: new THREE.Matrix4(), q: new THREE.Quaternion(), r: new THREE.Quaternion(), z: new THREE.Vector3(0, 0, 1), one: new THREE.Quaternion() };
+/** Turns the wrist up until nothing of the weapon is in the floor. `p.reach`: [along it, out to its edge] of what goes lowest. */
+function offFloor(p, sp) {
+  const roll = Math.max(0, Math.cos(sp.rr));
+  for (let i = 0; i < 40; i++) {
+    _g.m.makeTranslation(0, p.hip.position.y, 0);
+    for (const o of [p.body, p.armR, p.elbowR, p.handR]) { o.updateMatrix(); _g.m.multiply(o.matrix); }
+    const e = _g.m.elements;
+    const along = p.sword.position.z;
+    let low = 1;
+    for (const [z, x] of p.reach) low = Math.min(low, e[13] + e[9] * (z * S + along) - Math.abs(e[5]) * x * S * roll);
+    if (low > 0.02) return;
+    p.handR.rotation.x -= 0.035;
+  }
+}
+/**
+ * The left hand on the haft that the right one swings: `p.second.at` voxels along it from the right fist (below 0 toward
+ * the butt), or as near to that as the arm reaches. `w` is how far it has taken hold, 0 to 1.
+ */
+function grasp(p, w) {
+  const [upper, fore] = [-p.elbowL.position.y, -p.handL.position.y];
+  _g.m.identity();
+  for (const o of [p.armR, p.elbowR, p.handR]) { o.updateMatrix(); _g.m.multiply(o.matrix); }
+  _g.a.setFromMatrixPosition(_g.m).sub(p.armL.position);
+  _g.d.setFromMatrixColumn(_g.m, 2).normalize();
+  // Along the haft, the stretch of it within reach.
+  const far = (upper + fore) * 0.985;
+  const mid = -_g.a.dot(_g.d);
+  const off2 = _g.a.lengthSq() - mid * mid;
+  const half = Math.sqrt(Math.max(0, far * far - off2));
+  const at = clamp(p.second.at * S, mid - half, mid + half);
+  _g.v.copy(_g.a).addScaledVector(_g.d, at);
+  const reach = clamp(_g.v.length(), Math.abs(upper - fore) + 0.02, far);
+  const bend = -Math.acos(clamp((reach * reach - upper * upper - fore * fore) / (2 * upper * fore), -1, 1));
+  _g.v.normalize();
+  _g.w.set(0, -upper - fore * Math.cos(bend), -fore * Math.sin(bend)).normalize();
+  _g.q.setFromUnitVectors(_g.w, _g.v);
+  // The elbow stands a little out from the ribs.
+  _g.q.premultiply(_g.r.setFromAxisAngle(_g.v, p.second.out ?? 0.5));
+  p.armL.quaternion.slerp(_g.q, w);
+  p.elbowL.rotation.x += (bend - p.elbowL.rotation.x) * w;
+  // The fist turns to the haft, by the shorter way.
+  _g.q.copy(p.armL.quaternion).multiply(p.elbowL.quaternion).invert();
+  _g.d.applyQuaternion(_g.q);
+  if (_g.d.z < 0) _g.d.negate();
+  p.handL.quaternion.copy(_g.one).slerp(_g.r.setFromUnitVectors(_g.z, _g.d), w);
+}
+
 /* ------------------------------------------------------------------ */
 /* Animation                                                            */
 /* ------------------------------------------------------------------ */
@@ -996,6 +1114,10 @@ export function animate(m, dt, ctx) {
     }
   }
 
+  if (p.guard && !attacking) {
+    const stand = standOf(p);
+    for (const k of ['rx', 'rz', 're', 'rb', 'rr', 'lx', 'lz', 'le']) T[k] += stand[k] - READY[k];
+  }
   if (p.levelled) {
     // A crossbow stays level: before the body between shots, and with a short kick as it looses.
     if (!attacking) Object.assign(T, LEVELLED, { lx: LEVELLED.lx - Math.sin(c) * 0.05 * gait });
@@ -1008,7 +1130,18 @@ export function animate(m, dt, ctx) {
     p.sword.position.z += ((melee ? 0 : -p.staff * S) - p.sword.position.z) * Math.min(1, dt * 10);
   }
 
+  if (p.hobble) for (const k of ['ll', 'lr', 'kl', 'kr']) T[k] *= p.hobble;
+
   const sp = poseRig(m, T, dt, { hk, t, lookSm }, { undead, gait, c, idle: st === 'idle', rate: attacking ? 14 + 60 * clamp((s + windDur) / 0.12, 0, 1) : 11 });
+
+  if (p.guard) dressed(p, sp, t, c, gait);
+  if (p.reach) offFloor(p, sp);
+  if (p.second) {
+    const idle = p.second.idle ?? 1;
+    m.held2 ??= idle;
+    m.held2 += ((attacking || gait > 0.15 || st === 'chase' ? 1 : idle) - m.held2) * Math.min(1, dt * (attacking ? 20 : 9));
+    grasp(p, m.held2);
+  }
 
   if (undead) {
     const talk = st === 'idle' || st === 'chase' ? Math.max(0, Math.sin(t * 15)) * (Math.sin(t * 0.8) > 0.2 ? 0.14 : 0.02) : 0;
@@ -1044,6 +1177,8 @@ export function animate(m, dt, ctx) {
     if (ELVES.has(m.type)) m.model.mat.emissive.setRGB(k * 0.62, k * 0.2, k);
     else if (DEMONS.has(m.type)) m.model.mat.emissive.setRGB(k * 0.72, k * 0.08, k * 0.1);
     else if (ENTOMBED.has(m.type)) m.model.mat.emissive.setRGB(k * 0.56, k * 0.4, k * 0.09);
+    else if (ORRERY.has(m.type)) m.model.mat.emissive.setRGB(k * 0.2, k * 0.36, k * 0.66);
+    else if (CASTLE.has(m.type)) m.model.mat.emissive.setRGB(k * 0.72, k * 0.05, k * 0.09);
     else if (DWARFS.has(m.type) || CINDERKIN.has(m.type)) m.model.mat.emissive.setRGB(k * 1.1, k * 0.42, 0.0);
     else if (m.type === 'stoneseer') m.model.mat.emissive.setRGB(k, k * 0.7, 0.05);
     else m.model.mat.emissive.setRGB(k, 0.1, 0.0);

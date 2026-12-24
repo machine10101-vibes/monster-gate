@@ -60,6 +60,28 @@ export const RARE_PROCS = {
   // The Tomb of Riddles and the Hellmaw: every weapon a boss drops carries its owner's proc.
   greatsphinx: { name: 'Eye of the Sun', bonus: 0.8, text: 'the sun opens its eye over the foe and looks down: bonus damage and a stun, the light burns everything close, and it mends you' },
   pittyrant: { name: 'Hellgate', bonus: 0.85, text: 'the floor opens like a mouth and hellfire comes up through its teeth: bonus damage, a long burn and a slow on everything close' },
+  // The Starfall Orrery: the nine Keepers and the Wyrm (their effects are in src/systems/grandProcs.js).
+  lanternmaiden: { name: 'Lights Out', bonus: 0.55, text: 'a lamp comes down out of the dark on the foe and goes out: bonus damage and a slow, and its moths carry on to the next foe' },
+  brassbull: { name: 'Full Steam', bonus: 0.6, text: 'the boiler lets go: bonus damage, and scalding steam burns the foe and everything close' },
+  stararcher: { name: 'Shooting Star', bonus: 0.6, text: 'a star comes down on the foe: bonus damage and a brief stun, and two more fall on the foes close by' },
+  twainblade: { name: 'The Other Half', bonus: 0.6, text: 'a second blade strikes from the far side: bonus damage, and half as much again to the next foe' },
+  tidecrab: { name: 'Spring Tide', bonus: 0.6, text: 'the sea comes up through the ground: bonus damage and a deep slow on everything close' },
+  weigher: { name: 'Found Wanting', bonus: 0.7, text: 'a great brass weight comes down: bonus damage and a stun, and the ground it breaks strikes everything close' },
+  midnightsting: { name: 'Midnight', bonus: 0.6, text: 'a tail made of stars comes over and goes in: bonus damage, a strong poison and a slow' },
+  clockworklion: { name: 'Ninth Roar', bonus: 0.6, text: 'the lion roars out of the blow: bonus damage and a stun, and everything close is slowed' },
+  starwright: { name: 'Falling World', bonus: 0.65, text: 'a little brass world he never got round to hanging falls on the foe: bonus damage and a brief stun, and the pieces strike the foes close by' },
+  sunwyrm: { name: 'Stroke of Noon', bonus: 0.9, text: 'the Sun Engine strikes twelve over the foe: bonus damage, a stun, and a long burn on everything close' },
+  // Castle Sangrave: the nine of the household and its lord.
+  bleedingknight: { name: 'Blood Oath', bonus: 0.6, text: 'the wound will not close: bonus damage and a long bleed, and it mends you' },
+  moonbound: { name: 'Moonrise', bonus: 0.65, text: 'the moon comes up behind the foe and claws go down across it: bonus damage, a deep bleed and a brief slow' },
+  larderthing: { name: 'On the Hook', bonus: 0.65, text: 'a hook on a chain takes hold of the foe and a cleaver follows it: bonus damage, a stun and a slow' },
+  redhuntress: { name: 'Full Bloom', bonus: 0.55, text: 'black briar closes round the foe and a rose opens on it: bonus damage, and a bleed and a slow on everything close' },
+  bloodabbess: { name: 'Communion', bonus: 0.6, text: 'nine red beads rise out of the wound and come to you: bonus damage, and it mends you well' },
+  headsman: { name: 'The Long Drop', bonus: 0.85, text: 'an axe the size of a door comes straight down: heavy bonus damage and a brief stun' },
+  maskedcount: { name: 'Change of Partners', bonus: 0.55, text: 'four masks bow and lunge through the foe: bonus damage, and up to three foes close by are run through as well' },
+  chandelierwidow: { name: 'Falling Light', bonus: 0.65, text: 'a chandelier lets go of the ceiling: bonus damage, and a burn and a slow on everything close' },
+  belfryfiend: { name: 'Thirteenth Bell', bonus: 0.65, text: 'a cracked bell tolls over the foe: bonus damage and a stun, and the sound strikes everything close' },
+  undyinglord: { name: "The Lord's Due", bonus: 0.9, text: 'bats pour up out of the wound and bring back what they drank: bonus damage, a deep bleed and a slow on everything close, and it mends you' },
   // Castle Hollowmere and the Loomdeep: a boss's gear carries its proc whether it was found or forged of its parts.
   gravewright: { name: 'Open Grave', bonus: 0.6, text: 'the ground opens like a grave and cold hands come up out of it: bonus damage and a deep slow' },
   grimmaul: { name: 'Kennels Out', bonus: 0.65, text: 'hounds made of dark run in and pull the foe down: bonus damage and a bleed, and the pack worries everything close' },

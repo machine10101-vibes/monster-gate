@@ -12,6 +12,7 @@
 import { THRONE_GUARDS, THRONE_LORDS } from '../src/data/throneLords.js';
 import { GREAT_BOSSES, GREAT_TYPES } from '../src/data/greatBosses.js';
 import { GREAT_MOBS } from '../src/data/greatMobs.js';
+import { GRAND_BODY, GRAND_HEAVY } from '../src/data/grandBosses.js';
 
 export const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -24,7 +25,7 @@ const HEAVY = new Set([
   'darkprince', 'shadowguard', 'blackrockking', 'slagmaster',
   'cyclopsking', 'herdmaster', 'stoneseer', 'cyclopsbrute', 'cyclopshurler', 'magmalord', 'furnacewarden', 'flamecaller', 'cinderthrall', 'embercaster',
   'pittyrant', 'chainwarden', 'hellbrute', 'hellcaller', 'greatsphinx', 'sunvizier', 'embalmer',
-  ...THRONE_GUARDS, ...THRONE_LORDS, ...GREAT_TYPES, 'courtthrall', 'hiveguard',
+  ...THRONE_GUARDS, ...THRONE_LORDS, ...GREAT_TYPES, ...GRAND_HEAVY, 'courtthrall', 'hiveguard',
 ]);
 
 /** How far apart two monsters keep (each one's share of it), by kind; 0.7 for the rest. */
@@ -38,6 +39,7 @@ const BODY = {
   holythroneguard: 0.95, holylightbearer: 0.9, dawnmarshal: 1.15, holyjuggernaut: 1.8,
   demonthroneguard: 0.95, demonhellcaster: 0.9, hellmarshal: 1.15, shadowking: 1.8,
   orcwarrior: 0.85, darkdwarfwarrior: 0.85,
+  ...GRAND_BODY,
 };
 
 /** Share of full speed for an amble round the post, and for the walk home after a hunt. */

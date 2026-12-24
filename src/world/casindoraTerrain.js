@@ -1244,6 +1244,13 @@ function surface(code, g, c, slope, X, Z) {
   if (g.pad) {
     forest = 0;
     zone = ZONE.TOWN;
+    // Where something came down and tore the turf off, nothing grows.
+    if (g.pad.scar && Math.hypot(X - (g.pad.x0 + g.pad.x1) / 2, Z - (g.pad.z0 + g.pad.z1) / 2) < g.pad.scar + n3 * 1.5 - 0.75) {
+      tile = TILE.DIRT;
+      r = 0.62;
+      gr = 0.58;
+      b = 0.52;
+    }
   }
   // River banks: mud, shingle and sand in a strip that breaks up into the grass.
   if (c.riverWater === null && nearRiver < 3.6 && !c.road && !g.pad && !g.canyon && !g.lake && h >= WATER_SURFACE) {

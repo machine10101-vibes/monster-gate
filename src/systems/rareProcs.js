@@ -1,6 +1,7 @@
 import { RARE_PROCS, procChances } from '../data/rareProcs.js';
 import { fireExplosion, holyBurst, iceBurst, lightningArc, voidBurst, zapBurst } from './skillfx.js';
 import { greatProcs } from './greatProcs.js';
+import { grandProcs } from './grandProcs.js';
 
 const TAU = Math.PI * 2;
 const near = (game, m, r) => (game.monsters || []).filter((o) => o !== m && !o.dead && Math.hypot(o.x - m.x, o.z - m.z) <= r);
@@ -806,6 +807,9 @@ Object.assign(FIRE, {
 });
 
 Object.assign(FIRE, greatProcs({ near, bonusHit, mend }));
+
+// The Starfall Orrery's and Castle Sangrave's twenty (src/systems/grandProcs.js).
+Object.assign(FIRE, grandProcs({ near, nearest, chest, bonusHit, mend }));
 
 /** Fires one monster's proc on m. Returns false if there is no such proc. */
 export function fireRareProc(game, monster, m, dmg) {

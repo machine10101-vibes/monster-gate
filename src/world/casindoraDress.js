@@ -3,7 +3,9 @@ import { TILE } from '../engine/materials.js';
 import { CAS_ORIGIN, CAS_TILE } from '../data/casindora.js';
 import { kitFor, BIOME_DETAIL } from './enrich.js';
 import { casindoraModels, buildStoneBridge } from './casindoraModels.js';
+import { dressFallenSphere } from './fallenSphere.js';
 import { dressBrokenSeal, dressBuriedSphinx, dressDrownedRoad, dressSilentWell } from './gateLandmarks.js';
+import { dressSableGatehouse } from './sableGatehouse.js';
 import { spawnRealmFolk } from '../entities/ambient.js';
 import { dressTown } from './casindoraTowns.js';
 import { casindoraTownModels } from './casindoraTownModels.js';
@@ -575,6 +577,12 @@ function dressPad(p, o) {
       break;
     case 'buried-sphinx':
       dressBuriedSphinx(o);
+      break;
+    case 'fallen-sphere':
+      dressFallenSphere(o);
+      break;
+    case 'sable-gatehouse':
+      dressSableGatehouse(o);
       break;
     case 'drowned-road':
       dressDrownedRoad(o);

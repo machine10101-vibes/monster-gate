@@ -335,7 +335,7 @@ function dress(h) {
     const z = room.z + (hash3(k, room.z, 2, 77) - 0.5) * 1.8 * (room.box?.[1] ?? room.r * 0.8);
     if (room.dressed !== 'maze' && room.dressed !== 'causeway') h.set(x, z, 0.8, k, (a, y, b, yaw) => h.put(pick(k % 5 === 4 ? 'rubble' : 'scraps'), a, y + 0.01, b, yaw, k % 5 === 4 ? 0.4 : 1.1), { solid: 0, gap: 0 });
   }
-  h.group.add(pourSheet(falls, 'water', h.time, 'hollowmere-leaks'), pourSheet(bleeds, 'blood', h.time, 'hollowmere-bleeds'));
+  h.group.add(pourSheet(falls, 'water', h.time, 'hollowmere-leaks'), pourSheet(bleeds, 'gore', h.time, 'hollowmere-bleeds'));
 }
 const k0 = (x) => (x * 7.3) % 6.28;
 
@@ -604,7 +604,7 @@ export function buildHollowmere(world, buildCasDen) {
     def: V,
     kit: HOLLOWMERE_KIT,
     mood: TEAL,
-    moods: MOODS,
+    kindMoods: MOODS,
     moodBoss: MOOD_DUKE,
     dress,
     walls,

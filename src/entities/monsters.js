@@ -43,6 +43,7 @@ import { BLACK_ROCK_SCALE, DARK_DWARF_SCALE, SLAGMASTER_SCALE } from '../data/bl
 import { CYCLOPS_BRUTE_SCALE, CYCLOPS_HURLER_SCALE, CYCLOPS_KING_SCALE, HERDMASTER_SCALE, STONESEER_SCALE } from '../data/cyclopsKing.js';
 import { CINDER_THRALL_SCALE, EMBER_CASTER_SCALE, FLAMECALLER_SCALE, FURNACE_WARDEN_SCALE, MAGMA_LORD_SCALE } from '../data/magmaLord.js';
 import { CHAIN_WARDEN_SCALE, HELL_BRUTE_SCALE, HELL_CALLER_SCALE, PIT_TYRANT_SCALE } from '../data/pitTyrant.js';
+import { GRAND_BOSSES, GRAND_MOBS, GRAND_SCALE } from '../data/grandBosses.js';
 import { EMBALMER_SCALE, GREAT_SPHINX_SCALE, SUN_VIZIER_SCALE, TOMB_JACKAL_SCALE } from '../data/greatSphinx.js';
 import { GRIMTHRESH_SCALE, STRAWLING_SCALE } from './grimthreshModel.js';
 import { buildDarksycleDragon } from './darksycle.js';
@@ -316,8 +317,8 @@ export function turnStepSpeed(yawRate, radius = 0.8, state = 'idle') {
 /** The screen's own steady clock (ms) for drawing World 1 monsters between server updates. */
 const motionClock = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
-/** How big the demons of Hellmaw, the guard of the Tomb of Riddles and all of the two great instances stand. */
-const DEN_SCALE = { hellbrute: HELL_BRUTE_SCALE, hellcaller: HELL_CALLER_SCALE, chainwarden: CHAIN_WARDEN_SCALE, pittyrant: PIT_TYRANT_SCALE, tombjackal: TOMB_JACKAL_SCALE, embalmer: EMBALMER_SCALE, sunvizier: SUN_VIZIER_SCALE, greatsphinx: GREAT_SPHINX_SCALE, ...Object.fromEntries([...Object.entries(GREAT_BOSSES), ...Object.entries(GREAT_MOBS)].map(([k, b]) => [k, b.scale])) };
+/** How big the demons of Hellmaw, the guard of the Tomb of Riddles and all of the four great instances stand. */
+const DEN_SCALE = { hellbrute: HELL_BRUTE_SCALE, hellcaller: HELL_CALLER_SCALE, chainwarden: CHAIN_WARDEN_SCALE, pittyrant: PIT_TYRANT_SCALE, tombjackal: TOMB_JACKAL_SCALE, embalmer: EMBALMER_SCALE, sunvizier: SUN_VIZIER_SCALE, greatsphinx: GREAT_SPHINX_SCALE, ...GRAND_SCALE, ...Object.fromEntries([...Object.entries(GREAT_BOSSES), ...Object.entries(GREAT_MOBS)].map(([k, b]) => [k, b.scale])) };
 
 
 export class Monster {
@@ -1080,6 +1081,7 @@ export class Monster {
     if (home !== here || otherDen) {
       this.obj.visible = false;
       dropSpecial(this);
+      FAMILY_BY_TYPE.get(this.type)?.hide?.(this);
       if (this.dead) this.deadAnim(dt);
       return;
     }
@@ -1094,6 +1096,7 @@ export class Monster {
       if (!state) {
         this.obj.visible = false;
         dropSpecial(this);
+        FAMILY_BY_TYPE.get(this.type)?.hide?.(this);
         this.t += dt;
         this.flash = Math.max(0, this.flash - dt);
         this.hitT = Math.max(0, this.hitT - dt);
@@ -2462,7 +2465,7 @@ export class Monster {
     m.root.position.y = rootY;
     m.root.scale.set(rootSXY, rootSXY, rootSZ);
     if (this.flash > 0) this.model.mat.emissive.setRGB(0.38, 0.32, 0.22);
-    else if (!(this.type !== 'slime' && this.type !== 'voidslime' && this.state === 'windup') && !(this.type === 'scorpion' && this.state === 'stingwind') && !(this.type === 'sandworm' && this.state.endsWith('wind')) && !((this.type === 'varkarn' || this.type === 'tuskbeetle' || this.type === 'velthra' || this.type === 'thornling' || this.type === 'skyrend' || this.type === 'stormfledgling') && this.state.endsWith('wind')) && !((this.type === 'quagmaw' || this.type === 'bogling' || this.type === 'grizzly' || this.type === 'lesserdemon' || this.type === 'greaterdemon') && this.state.endsWith('wind')) && !((this.type === 'grimthresh' || this.type === 'strawling') && this.state.endsWith('wind')) && !(this.type === 'sobekar' || this.type === 'pirateking' || this.type === 'darkprince' || this.type === 'blackrockking' || this.type === 'cyclopsking' || this.type === 'magmalord' || this.type === 'pittyrant' || this.type === 'greatsphinx' || isGreatBoss(this.type) || this.type === 'holyjuggernaut' || this.type === 'shadowking' || (this.type === 'sickleraptor' && this.state.endsWith('wind'))) && !(this.type === 'grimthresh' && this.hp < this.maxHp / 2) && !((this.type === 'morrowgaunt' || this.type === 'gloamhound') && this.state.endsWith('wind')) && !(this.type === 'morrowgaunt' && this.hp < this.maxHp / 2) && !((this.type === 'bellwarden' || this.type === 'shellscuttler') && this.state.endsWith('wind')) && !(this.type === 'darksycledragon' && this.airCharge) && !(this.type === 'volcanum' && (this.state === 'breath' || this.state === 'air' || this.state === 'ascend')) && !(yeti && (this.state === 'hurlwind' || this.state === 'breathwind'))) this.model.mat.emissive.setRGB(0, 0, 0);
+    else if (!(this.type !== 'slime' && this.type !== 'voidslime' && this.state === 'windup') && !(this.type === 'scorpion' && this.state === 'stingwind') && !(this.type === 'sandworm' && this.state.endsWith('wind')) && !((this.type === 'varkarn' || this.type === 'tuskbeetle' || this.type === 'velthra' || this.type === 'thornling' || this.type === 'skyrend' || this.type === 'stormfledgling') && this.state.endsWith('wind')) && !((this.type === 'quagmaw' || this.type === 'bogling' || this.type === 'grizzly' || this.type === 'lesserdemon' || this.type === 'greaterdemon') && this.state.endsWith('wind')) && !((this.type === 'grimthresh' || this.type === 'strawling') && this.state.endsWith('wind')) && !(this.type === 'sobekar' || this.type === 'pirateking' || this.type === 'darkprince' || this.type === 'blackrockking' || this.type === 'cyclopsking' || this.type === 'magmalord' || this.type === 'pittyrant' || this.type === 'greatsphinx' || this.type === 'holyjuggernaut' || this.type === 'shadowking' || GRAND_BOSSES[this.type] || isGreatBoss(this.type) || ((this.type === 'sickleraptor' || GRAND_MOBS[this.type]) && this.state.endsWith('wind'))) && !(this.type === 'grimthresh' && this.hp < this.maxHp / 2) && !((this.type === 'morrowgaunt' || this.type === 'gloamhound') && this.state.endsWith('wind')) && !(this.type === 'morrowgaunt' && this.hp < this.maxHp / 2) && !((this.type === 'bellwarden' || this.type === 'shellscuttler') && this.state.endsWith('wind')) && !(this.type === 'darksycledragon' && this.airCharge) && !(this.type === 'volcanum' && (this.state === 'breath' || this.state === 'air' || this.state === 'ascend')) && !(yeti && (this.state === 'hurlwind' || this.state === 'breathwind'))) this.model.mat.emissive.setRGB(0, 0, 0);
     glowSpecial(this);
 
     if ((this.debugTank && !this.dead) || (dist < 14 && this.hp < this.maxHp)) {
