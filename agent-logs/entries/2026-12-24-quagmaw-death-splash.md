@@ -21,4 +21,7 @@ When Quagmaw fell, her splash, the mud, the wave and the shake never showed. The
 
 ## Release status
 
-Client only: no server file, shared data, migration or edge function changed, so World 1 needs no deploy for it.
+- Asked for by the owner on 2026-12-24. Merged to main as `173865cd` (#902) after `test-and-build` and `verify` passed.
+- Pages run 51617502468 published `173865cd`. On main, together with #901, the build and Quagmaw's tests pass.
+- Client only: no server file, shared data, migration or edge function changed, so World 1 was not redeployed for it.
+- Not done: seeing her fall on the live game.
