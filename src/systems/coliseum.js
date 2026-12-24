@@ -185,7 +185,7 @@ export class Coliseum {
     this.match = {
       id: msg.match_id, mode: msg.mode, team: msg.team, arena: msg.arena, name: msg.arena_name || arenaById(msg.arena).name, plan: arenaById(msg.arena), fighters,
       startsAt: t + (Number(msg.starts_in) || 0), suddenAt: t + (Number(msg.sudden_in) || 240000), begun: false, sudden: false, count: 0, feed: [], fellAt: 0, result: null,
-      friendly: !!msg.friendly, falls: 0, streaks: new Map(), shout: null, watch: null, shrine: null,
+      friendly: !!msg.friendly, skills: !!msg.skills, falls: 0, streaks: new Map(), shout: null, watch: null, shrine: null,
     };
     this.pending = [];
     this.struckAt = 0;

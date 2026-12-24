@@ -138,7 +138,10 @@ export function mountBattle(root, coliseum) {
       const m = coliseum.match;
       const me = coliseum.fighter(coliseum.me);
       document.body.classList.toggle('col-fallen', on && !m.result && !!me?.out);
-      if (on) top = root.querySelector('.col-hud').getBoundingClientRect().bottom;
+      if (on) {
+        top = root.querySelector('.col-hud').getBoundingClientRect().bottom;
+        boons.style.setProperty('--under', `${Math.round(root.querySelector('.col-team.t0').getBoundingClientRect().bottom)}px`);
+      }
       low.classList.toggle('on', on && !m.result && !!me && !me.out && me.hp > 0 && me.hp / (me.maxHp || 1) < 0.3);
       // The shrine that stirs, under the clock: whose it is to take, and how long there is.
       const wake = on ? coliseum.shrineAt() : null;

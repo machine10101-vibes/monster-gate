@@ -437,6 +437,7 @@
 body.col-fallen :is(#stick, #touch-btns, #hotbar, #stamina) { visibility: hidden; }
 body.col-fallen .col-foot { bottom: calc(26px + var(--safe-b)); }
 body.in-coliseum .slot.no-arena { opacity: 0.32; filter: grayscale(1); }
+body.in-coliseum :is(.cast, .tbtn).cd[data-left]::before { content: attr(data-left); position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; font-family: var(--font-body); font-size: 17px; font-weight: 800; line-height: 1; color: #fff; background: none; border: 0; text-shadow: 0 0 3px #000, 0 1px 3px #000, 0 0 6px #000; pointer-events: none; }
 body.in-coliseum #tb-evade { --turn: var(--wait, 0deg); }
 body.in-coliseum #tb-evade::after { content: ''; position: absolute; inset: -3px; border-radius: 50%; background: conic-gradient(rgba(6, 5, 10, 0.72) var(--turn), transparent 0); pointer-events: none; }
 body.in-coliseum :is(#quest, #party-dock, #minimap-wrap, #target-frame, #first-run) { display: none !important; }
@@ -521,8 +522,11 @@ body.in-coliseum :is(#quest, #party-dock, #minimap-wrap, #target-frame, #first-r
   .col-shout { top: 25%; }
   .col-shout .col-ic { display: none; }
   .shouting > .col-feed { visibility: hidden; }
-  .col-boons { bottom: calc(86px + var(--safe-b)); }
-  .col-boons > div { padding: 3px 8px 6px 5px; }
+  /* Under the bars at the left: the foot of a short screen is the hotbar's, a companion's and the thumbs'. */
+  .col-boons { left: calc(8px + var(--safe-l)); top: calc(var(--under, 40px) + 6px); bottom: auto; flex-wrap: wrap; justify-content: flex-start; gap: 5px; max-width: 36vw; transform: none; }
+  .col-boons > div { gap: 5px; padding: 2px 7px 5px 4px; }
+  .col-boons .col-ic { width: 18px; height: 18px; }
+  .col-boons b, .col-boons small { font-size: 12px; }
   .col-shrine { min-width: 0; padding: 4px 11px 5px 8px; }
   .col-shrine .col-ic { width: 22px; height: 22px; }
   .col-shrine b { font-size: 13px; }
@@ -578,7 +582,7 @@ body.in-coliseum :is(#quest, #party-dock, #minimap-wrap, #target-frame, #first-r
 }
 /* A phone held upright is asked to turn: the battle waits behind that. */
 @media (orientation: portrait) and (max-width: 699px) {
-  body.touch #coliseum-ui :is(.col-hud, .col-feed, .col-foot, .col-count, .col-arrows, .col-shout, .col-low) { display: none; }
+  body.touch #coliseum-ui :is(.col-hud, .col-feed, .col-foot, .col-count, .col-arrows, .col-shout, .col-low, .col-shrine, .col-boons) { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .col-strip { animation: none; transform: translateY(-1000%); }

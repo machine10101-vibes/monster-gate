@@ -12,7 +12,7 @@ import { remoteFxGame } from '../src/net/remoteFx.js';
 
 const src = (path) => readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8');
 const row = (id, team) => ({ id, name: id, team, level: 5, hp: 20, max_hp: 20 });
-const START = { match_id: 'm1', mode: '2v2', team: 0, arena: 'grand', fighters: [row('me', 0), row('pal', 0), row('foe', 1), row('far', 1)], starts_in: 0, sudden_in: 240000 };
+const START = { match_id: 'm1', mode: '2v2', team: 0, arena: 'grand', fighters: [row('me', 0), row('pal', 0), row('foe', 1), row('far', 1)], starts_in: 0, sudden_in: 240000, skills: true };
 
 /** A match without a screen, with what skills read of the game. */
 function match() {
@@ -59,6 +59,10 @@ test('a skill with nobody in reach is not cast, and costs nothing', () => {
   assert.equal(m.s.cast('fireball'), false);
   assert.match(m.toasts.at(-1), /No opponent/);
   assert.deepEqual([m.sent.length, m.p.mana, m.p.cds.fireball], [0, 100, undefined]);
+  m.near('foe', 0, 8);
+  m.c.match.skills = false;
+  assert.equal(m.s.cast('fireball'), false, 'nor on a World 1 that knows nothing of it');
+  assert.match(m.toasts.at(-1), /disabled/);
 });
 
 test('what World 1 will not have is given back', () => {
@@ -199,7 +203,6 @@ test('every shrine lies on open ground a hunter can stand on, and every state an
 
 test('skills are shown in the arena, and the board says so', () => {
   assert.doesNotMatch(src('ui/coliseum.js'), /No skills/);
-  assert.doesNotMatch(src('main.js'), /Skills are disabled/);
   assert.doesNotMatch(src('ui/coliseum.css'), /in-coliseum[^{]*#cast-buttons[^{]*\{ display: none/);
   for (const id of Object.keys(ARENA_SKILLS)) assert.equal(arenaSkill(id).name, SKILLS[id].name);
 });

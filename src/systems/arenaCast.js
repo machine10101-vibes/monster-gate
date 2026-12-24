@@ -209,6 +209,8 @@ export class ArenaCaster {
     const a = arenaSkill(id);
     const s = SKILLS[id];
     if (!a || !p || !m || !this.view || m.result || !m.begun || !g.progress.hasSkill(id)) return false;
+    // A World 1 from before skills were let into the arena settles none.
+    if (!m.skills) return this.no('Skills are disabled in the Colosseum');
     if (p.dead || p.state === 'roll' || p.state === 'stagger') return false;
     const wait = Math.max((p.cds[id] || 0) * 1000, this.castAt + CAST_GAP_MS - clock(), 0);
     if (wait > 0) {
