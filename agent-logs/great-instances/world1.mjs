@@ -1,7 +1,7 @@
-// Two hunters on a local World 1 meet the bosses of Castle Hollowmere or the Loomdeep, one after another. The check is
+// Two hunters on a local World 1 meet the bosses of one of the four great instances, one after another. The check is
 // that both screens show the same boss in the same place using the same attacks, that its blows land on both hunters
 // standing side by side, and that the priests' and moth-callers' bolts fly on both.
-// Run: DEN=hollowmere|loomdeep ONLY=type,type node agent-logs/great-instances/world1.mjs   (OUT=dir for the pictures and
+// Run: DEN=hollowmere|loomdeep|orrery|sangrave ONLY=type,type node agent-logs/great-instances/world1.mjs   (OUT=dir for the pictures and
 // the json; about 20 s a boss after 25 s to start. ONLY=guards for the first host and a caster.) From giant-dens/world1.mjs.
 import { createRequire } from 'node:module';
 import { writeFileSync } from 'node:fs';
@@ -19,9 +19,11 @@ const { CAS_DENS } = await import(`${ROOT}/src/data/casindoraDens.js`);
 const V = CAS_DENS[DEN];
 const { greatBossesOf } = await import(`${ROOT}/src/data/greatBosses.js`);
 const { GREAT_MOBS } = await import(`${ROOT}/src/data/greatMobs.js`);
-const [SHOOTER, SHOT] = { hollowmere: ['bloodacolyte', 'bloodbolt'], loomdeep: ['mothcaller', 'mothbolt'] }[DEN];
-const TYPES = process.env.ONLY ? process.env.ONLY.split(',') : ['guards', ...greatBossesOf(DEN)];
-const LOCAL = [...greatBossesOf('hollowmere'), ...greatBossesOf('loomdeep'), ...Object.keys(GREAT_MOBS)];
+const { GRAND_TYPES, GRAND_MOB_TYPES, grandDenOf } = await import(`${ROOT}/src/data/grandBosses.js`);
+const bossesOf = (den) => [...greatBossesOf(den), ...GRAND_TYPES.filter((t) => grandDenOf(t) === den)];
+const [SHOOTER, SHOT] = { hollowmere: ['bloodacolyte', 'bloodbolt'], loomdeep: ['mothcaller', 'mothbolt'], orrery: ['starreader', 'starbolt'], sangrave: ['redhandmaid', 'blooddrop'] }[DEN];
+const TYPES = process.env.ONLY ? process.env.ONLY.split(',') : ['guards', ...bossesOf(DEN)];
+const LOCAL = [...greatBossesOf('hollowmere'), ...greatBossesOf('loomdeep'), ...Object.keys(GREAT_MOBS), ...GRAND_TYPES, ...GRAND_MOB_TYPES];
 const monsters = createMonsters().filter((m) => m.id.startsWith(`${DEN}_`));
 const vite = await createServer({ root: ROOT, configFile: `${ROOT}/vite.config.js`, logLevel: 'error', server: { host: '127.0.0.1', port: PORT, strictPort: true, hmr: false, watch: { ignored: ['**/*'] } } });
 await vite.listen();
@@ -234,7 +236,7 @@ async function fight(m, gap, ms, want) {
 for (const type of TYPES) {
   if (type === 'guards') {
     // A host may hold two halls, further apart than a hunter sees: they stand in the one with the caster.
-    const host = monsters.filter((m) => m.crew === `${DEN}1`), eye = host.find((m) => m.type === SHOOTER);
+    const eye = monsters.find((m) => m.type === SHOOTER && m.crew), host = monsters.filter((m) => m.crew === eye.crew);
     const first = host.filter((m) => Math.hypot(m.x - eye.x, m.z - eye.z) < 60), n = first.length;
     const cx = first.reduce((k, m) => k + m.x, 0) / n, cz = first.reduce((k, m) => k + m.z, 0) / n;
     await compare('first host', first, cx, cz + 4);

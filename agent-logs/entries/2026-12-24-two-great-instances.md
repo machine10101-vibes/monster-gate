@@ -18,7 +18,7 @@ Read as: both on Casindora; "each box" is each boss, "lower" is lore, "monster g
 
 - Every boss has five attacks (the lords seven, one only in a rage), each with its own stroke of the body and its own effect on the floor, marked before it lands. All of them strike every hunter in their area.
 - Ten bosses are people. They leave finished pieces: a suit, five weapons (one for each class) and a trinket; the Duke three trinkets. Ten are monsters. They always leave their own parts, which a smith makes into a suit (two of Ysmera's) and five weapons, and their trinkets drop whole. Chances: 5% a piece of armour, 3% a weapon, 3% a trinket.
-- In all: 100 weapons, 21 suits, 24 trinkets, 21 new materials (`src/data/grandGear.js`), 20 effects on hit (`src/systems/grandProcs.js`), 10 class trophies, 26 bestiary pages.
+- In all: 100 weapons, 21 suits, 24 trinkets, 21 new materials (`src/data/greatGear.js`), 20 effects on hit (`src/systems/greatProcs.js`), 10 class trophies, 26 bestiary pages.
 - Halls branch: in the castle both wings must fall before the chapel opens; in the hive the way of honey and the way of moths. There are bridges, pits, a maze and pools.
 - Server side: bosses on the shared brain (`tickAreaBoss`), wards, drops, wear and equip checks, reward list. Ground marks, strikes and effects are drawn from World 1's own words and with shared dice, so every hunter sees the same.
 
@@ -50,7 +50,7 @@ All on the branch with main at `86a74a50` (#888 to #891) merged in.
 
 - 07:47 to 08:06, greatswords, iteration 1. Attempt: photograph the twenty new greatswords in the hand. Error: blades 4.3 m long. Cause: `done({ size })` in the forge is the size of a fine voxel, not of a coarse one. Retry: 0.00702. Outcome: tips at 1.63 to 1.77 m, as the older greatswords.
 - 07:47 to 08:06, loose pieces. Error: the Headsman's sword had no hilt (7,628 voxels gone), and bees, spines and pommels were missing from other weapons. Cause: `tidy` drops whatever touches nothing, and these parts did not touch the blade. Retry: a tang through the guard, parts fastened, and `tidy` now records the largest piece it drops. Outcome: 120 voxels at most.
-- 08:06, `tests/weapon-rig.test.js`. Error: `gravewrightsword: support grip is in front of the chest`. Cause: another hunter's screen knows a weapon by its id alone, and the new greatswords were not on the two-handed list. Retry: `GRAND_GREATSWORDS`. Outcome: 3 pass.
+- 08:06, `tests/weapon-rig.test.js`. Error: `gravewrightsword: support grip is in front of the chest`. Cause: another hunter's screen knows a weapon by its id alone, and the new greatswords were not on the two-handed list. Retry: `GREAT_GREATSWORDS`. Outcome: 3 pass.
 - 08:06, same test. Error: `olethamaul step 3 support gap 0.060`. Cause: butts too long. Retry: shorter. Outcome: 0.057 at most.
 - 08:06, `tests/daggers.test.js`. Error: new daggers with a reach and timing of their own. Cause: every dagger in the game keeps one rhythm. Retry: the even feel for all. Outcome: 9 pass.
 - 08:06, honest hits. Error: World 1 refused honest blows with the new weapons. Cause: `server/damageCheck.js` allows no more than the strongest gear there was. Retry: limits raised to the new strongest. Outcome: passes for every class.
@@ -69,6 +69,16 @@ The missing marks went unseen for hours because each check looked at one half: t
 ## After main's PvP release (#892) was merged in
 
 No conflicts. The coliseums stand at x 1720 and these halls from x 4200, so the new arena collision never meets them. On the merged source: 3,308 tests pass, 0 fail; build, smoke and persistence (62) pass; two hunters met the first hall and the lord of each instance again.
+
+## Fitted in beside #894 (the Starfall Orrery and Castle Sangrave)
+
+Another session had answered the same request with two instances of its own, and its reward list was live by 11:48 UTC. The owner chose to keep all four ("Yes, keep all four, then merge, publish and redeploy"). Theirs were left as they are; mine moved out of the way.
+
+- Names. Both sides had used `GRAND_*`, `grand*` files and a boss called the headsman. Everything here is now `GREAT_*` / `great*`, Hask's things are `hask*`, and five names that both sides had thought of were changed here ("The Chopping Block", "The Signature", "The Gibbet", "The Axe Falls", "Patchwork Hide").
+- Ground. Both had been put at x 4190 to 4900. Hollowmere is now at x 5000 and the Loomdeep at x 5400; the world's edge is x 5800 in `server/protocol.js` and `server/persistence/schema.js`.
+- Two fields meant different things on each side and now have a name each: floors that fall away are `hollows` here (`pits` are theirs), and room light by kind of room is `kindMoods` here (`moods` by room id is theirs). Hollowmere's pools are `gore`, so they keep their own look beside Sangrave's `blood`.
+- 60 files conflicted. Both sides were kept in each. The floor plan of every den was then compared cell by cell with that of the branch it came from: all twelve are the same.
+- One reward list. Each migration states the whole list, so the later one wins: this one now holds theirs and mine, and a test checks that it takes nothing out of 20261224114856.
 
 ## Not checked
 
