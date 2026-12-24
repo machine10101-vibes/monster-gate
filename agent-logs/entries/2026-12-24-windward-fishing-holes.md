@@ -24,4 +24,4 @@
 
 ## Release status
 - `npm test` 2944 of 2944 pass; build, `node server/scripts/smoke.mjs` and `node tests/quest-check.mjs` pass.
-- Pushed to `claude/gifted-ptolemy-eb2tua`. Not merged, not published. World 1 needs a deploy with it: the holes are in `server/content.js` too.
+- Released on 2026-12-24 with #894 (`45426972`): published to Pages, and World 1 deployed (`dep-dcmhg16i0phs738hra2g`, build `45426972b22f`).
