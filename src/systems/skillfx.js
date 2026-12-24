@@ -4,6 +4,7 @@ import { actorDice, actorEvents, clockEvents, sparkDice } from '../engine/sparkD
 import { diceBox } from '../engine/diceBox.js';
 import { worldSeconds } from '../world/worldClock.js';
 import { LEGEND_SWORDS } from '../data/legendSwords.js';
+import { GRAND_SLASHES } from '../entities/grand/wardrobe.js';
 import { COCK_FEATHER, aimArrow, buildArrowMesh } from './arrowMesh.js';
 import { ghostLine, ghostRun, leaveGhost } from '../engine/afterimage.js';
 import { axeBolt, crescentBolt, fireBolt, hammerBolt, iceBolt, orbBolt, rockBolt, shieldBolt, tickBolts, turnBolt, zapBolt } from './boltArt.js';
@@ -997,6 +998,7 @@ const SWING = {
   noctyrdual: { c: 0x9a5cff, h: 0xe8dcff },
   noctyrgreatsword: { c: 0x9a5cff, h: 0xe8dcff },
   noctyrblade: { c: 0x9a5cff, h: 0xe8dcff },
+  ...GRAND_SLASHES,
   hellsword: { c: 0xff2a3c, h: 0xffe4d4 },
   helldagger: { c: 0xff2a3c, h: 0xffe4d4 },
   hellhammer: { c: 0xff2a3c, h: 0xffe4d4 },

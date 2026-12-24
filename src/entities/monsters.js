@@ -43,6 +43,7 @@ import { BLACK_ROCK_SCALE, DARK_DWARF_SCALE, SLAGMASTER_SCALE } from '../data/bl
 import { CYCLOPS_BRUTE_SCALE, CYCLOPS_HURLER_SCALE, CYCLOPS_KING_SCALE, HERDMASTER_SCALE, STONESEER_SCALE } from '../data/cyclopsKing.js';
 import { CINDER_THRALL_SCALE, EMBER_CASTER_SCALE, FLAMECALLER_SCALE, FURNACE_WARDEN_SCALE, MAGMA_LORD_SCALE } from '../data/magmaLord.js';
 import { CHAIN_WARDEN_SCALE, HELL_BRUTE_SCALE, HELL_CALLER_SCALE, PIT_TYRANT_SCALE } from '../data/pitTyrant.js';
+import { GRAND_SCALE } from '../data/grandBosses.js';
 import { EMBALMER_SCALE, GREAT_SPHINX_SCALE, SUN_VIZIER_SCALE, TOMB_JACKAL_SCALE } from '../data/greatSphinx.js';
 import { GRIMTHRESH_SCALE, STRAWLING_SCALE } from './grimthreshModel.js';
 import { buildDarksycleDragon } from './darksycle.js';
@@ -314,8 +315,8 @@ export function turnStepSpeed(yawRate, radius = 0.8, state = 'idle') {
 /** The screen's own steady clock (ms) for drawing World 1 monsters between server updates. */
 const motionClock = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
-/** How big the demons of Hellmaw and the guard of the Tomb of Riddles stand. */
-const DEN_SCALE = { hellbrute: HELL_BRUTE_SCALE, hellcaller: HELL_CALLER_SCALE, chainwarden: CHAIN_WARDEN_SCALE, pittyrant: PIT_TYRANT_SCALE, tombjackal: TOMB_JACKAL_SCALE, embalmer: EMBALMER_SCALE, sunvizier: SUN_VIZIER_SCALE, greatsphinx: GREAT_SPHINX_SCALE };
+/** How big the demons of Hellmaw, the guard of the Tomb of Riddles and the Houses of the Orrery and the castle stand. */
+const DEN_SCALE = { hellbrute: HELL_BRUTE_SCALE, hellcaller: HELL_CALLER_SCALE, chainwarden: CHAIN_WARDEN_SCALE, pittyrant: PIT_TYRANT_SCALE, tombjackal: TOMB_JACKAL_SCALE, embalmer: EMBALMER_SCALE, sunvizier: SUN_VIZIER_SCALE, greatsphinx: GREAT_SPHINX_SCALE, ...GRAND_SCALE };
 
 
 export class Monster {
@@ -1078,6 +1079,7 @@ export class Monster {
     if (home !== here || otherDen) {
       this.obj.visible = false;
       dropSpecial(this);
+      FAMILY_BY_TYPE.get(this.type)?.hide?.(this);
       if (this.dead) this.deadAnim(dt);
       return;
     }
@@ -1092,6 +1094,7 @@ export class Monster {
       if (!state) {
         this.obj.visible = false;
         dropSpecial(this);
+        FAMILY_BY_TYPE.get(this.type)?.hide?.(this);
         this.t += dt;
         this.flash = Math.max(0, this.flash - dt);
         this.hitT = Math.max(0, this.hitT - dt);

@@ -1017,7 +1017,7 @@ export function buildHumanoid(o = {}) {
   upper.add(neckG);
   if (c.armor?.neck) {
     const nm = buildNecklaceModel(c.armor.neck, true);
-    if (nm) neckG.add(meshGear(nm, mat, NECKLACE.size));
+    if (nm) neckG.add(meshGear(nm, mat, nm.fine ? nm.size : NECKLACE.size));
   }
 
   // Monster trophies: the horns, fins, crystals, fur and claws of the monster each worn piece was made from.
@@ -1042,7 +1042,7 @@ export function buildHumanoid(o = {}) {
       trophyJoints[t.at].forEach(([joint, part], i) => {
         if (!need(part)) return;
         // Already sculpted three times finer than the body, so they are meshed as they are.
-        const g = t.r.fine ? fineTrophy(t.r) : meshFrom(t.r.M, t.r.ox, t.r.oy, t.r.oz, mat, t.r.size);
+        const g = t.r.fine ? fineTrophy(t.r, c.shared) : meshFrom(t.r.M, t.r.ox, t.r.oy, t.r.oz, mat, t.r.size);
         g.userData.trophy = t.at;
         g.traverse((o) => (o.castShadow = true));
         const on = seats[trophyJoints[t.at][0][1]];
@@ -1185,9 +1185,12 @@ function buildShield(mat) {
 /* Held items                                                          */
 /* ------------------------------------------------------------------ */
 
-/** A piece of fine armour (regalia.js), meshed once and copied for each hunter who wears it. */
+/**
+ * A piece of fine armour (regalia.js), meshed once and copied for each hunter who wears it. The boss it is taken from
+ * wears the one it was meshed as (`shared`): there is only ever one of him, and it is a heavy thing to have twice.
+ */
 const fineCache = new WeakMap();
-function fineTrophy(r) {
+function fineTrophy(r, shared = false) {
   if (!fineCache.has(r)) {
     const g = meshGear(r, gearMaterial());
     // Sculpted with its height along z and its front at -y.
@@ -1196,7 +1199,10 @@ function fineTrophy(r) {
     g.traverse((o) => { if (o.isMesh && o.material?.isMeshBasicMaterial) o.material.toneMapped = false; });
     fineCache.set(r, g);
   }
-  return cloneHeld(fineCache.get(r));
+  if (!shared) return cloneHeld(fineCache.get(r));
+  const own = fineCache.get(r).clone(true);
+  own.traverse((o) => { if (o.isMesh) o.userData.sharedGeo = true; });
+  return own;
 }
 
 const heldCache = {};

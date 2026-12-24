@@ -69,19 +69,21 @@ const J = (c, x, y, z, s = 0, a = 0.04) => jitter(c, a, hash3(x, y, z, s));
 const lerp = (a, b, t) => a + (b - a) * t;
 
 /** Held kinds that wield a matching blade in each hand. */
-export const DUAL_KINDS = new Set(['noctyrdual', 'dual', 'budgedual', 'darkdual', 'yetidual', 'volcdual', 'granddual', 'varkdual', 'morrowdual', 'belldual', 'velthdual', 'skyrdual', 'quagdual', 'grimdual', 'sobekdual', ...JUNGLE_DUAL]);
+export const DUAL_KINDS = new Set([...grandHeld('dual'), 'noctyrdual', 'dual', 'budgedual', 'darkdual', 'yetidual', 'volcdual', 'granddual', 'varkdual', 'morrowdual', 'belldual', 'velthdual', 'skyrdual', 'quagdual', 'grimdual', 'sobekdual', ...JUNGLE_DUAL]);
 /** Held kinds whose model is taller than wide (bows). */
 import { buildRelicModel } from './relicModels.js';
 import { RELIC_GEAR } from '../data/instanceRelics.js';
+import { grandHeld } from '../data/grandGear.js';
+import { GRAND_CAPE_MODELS, GRAND_NECK_MODELS, GRAND_REGALIA, GRAND_SHIELD_MODELS, GRAND_WEAPON_MODELS } from './grand/wardrobe.js';
 const relicKinds = type => RELIC_GEAR.filter(g => g.wtype === type).map(g => g.id);
-export const TALL_KINDS = new Set([...relicKinds('longbow'), 'hellbow', 'sphinxbow', 'malzagothbow', 'ankharetbow', 'vaelshortbow', 'noctyrbow', 'blackrockbow', 'rexbow', 'bow', 'budgebow', 'darkbow', 'budgeshortbow', 'darkshortbow', 'yetilongbow', 'yetishortbow', 'volcbow', 'volcshortbow', 'grandbow', 'grandshortbow', 'varkbow', 'varkshortbow', 'morrowbow', 'morrowshortbow', 'bellbow', 'bellshortbow', 'velthbow', 'velthshortbow', 'skyrbow', 'skyrshortbow', 'quagbow', 'quagshortbow', 'grimbow', 'grimshortbow', 'sobekbow', 'sobekshortbow', 'sobekarbow', 'cycbow', 'magmabow', ...JUNGLE_TALL]);
+export const TALL_KINDS = new Set([...relicKinds('longbow'), ...grandHeld('longbow'), 'hellbow', 'sphinxbow', 'malzagothbow', 'ankharetbow', 'vaelshortbow', 'noctyrbow', 'blackrockbow', 'rexbow', 'bow', 'budgebow', 'darkbow', 'budgeshortbow', 'darkshortbow', 'yetilongbow', 'yetishortbow', 'volcbow', 'volcshortbow', 'grandbow', 'grandshortbow', 'varkbow', 'varkshortbow', 'morrowbow', 'morrowshortbow', 'bellbow', 'bellshortbow', 'velthbow', 'velthshortbow', 'skyrbow', 'skyrshortbow', 'quagbow', 'quagshortbow', 'grimbow', 'grimshortbow', 'sobekbow', 'sobekshortbow', 'sobekarbow', 'cycbow', 'magmabow', ...JUNGLE_TALL]);
 
 /**
  * Swords are sculpted flat in the horizontal plane. Rolled a quarter turn,
  * the edge faces a side swing instead of the flat slapping into it.
  */
 const EDGE_HOLD = new Set([
-  ...relicKinds('onesword'), ...relicKinds('dagger'),
+  ...relicKinds('onesword'), ...relicKinds('dagger'), ...grandHeld('onesword', 'twosword', 'dual', 'dagger'),
   'blade', 'dual',
   'budgeblade', 'budgegreatsword', 'budgedual',
   'darksword', 'darkgreatsword', 'darkdual',
@@ -123,7 +125,7 @@ export const HIP_WEAPONS = new Set(['blade', 'hammer', ...GEAR.filter(g => (g.wt
  * The same quarter roll that stands a sword on its edge stands that bar
  * up and down. The iron mallet's face is already taller than it is wide.
  */
-const HAMMER_HOLD = new Set([...relicKinds('hammer'), 'hellhammer', 'hellhammer_twohand', 'malzagothmaul', 'sphinxhammer', 'sphinxhammer_twohand', 'ankharetmaul', 'gorrimhammer', 'blackrockhammer', ...METALS.map(m => `${m.id}onehammer`),'rexhammer', 'budgemaul', 'darkhammer', 'yetihammer', 'holyhammer', 'volchammer', 'grandhammer', 'varkhammer', 'morrowhammer', 'bellhammer', 'velthhammer', 'skyrhammer', 'grimhammer', 'sobekhammer', 'cychammer', 'magmahammer', 'varkarnhammer', 'quaghammer', 'tigerhammer', 'raptorhammer', 'piratehammer', 'cursedhammer', 'sandwormhammer', 'scorpionhammer', 'orcwarhammer', 'demonhammer', 'wardenhammer']);
+const HAMMER_HOLD = new Set([...relicKinds('hammer'), ...grandHeld('hammer', 'twohammer'), 'hellhammer', 'hellhammer_twohand', 'malzagothmaul', 'sphinxhammer', 'sphinxhammer_twohand', 'ankharetmaul', 'gorrimhammer', 'blackrockhammer', ...METALS.map(m => `${m.id}onehammer`),'rexhammer', 'budgemaul', 'darkhammer', 'yetihammer', 'holyhammer', 'volchammer', 'grandhammer', 'varkhammer', 'morrowhammer', 'bellhammer', 'velthhammer', 'skyrhammer', 'grimhammer', 'sobekhammer', 'cychammer', 'magmahammer', 'varkarnhammer', 'quaghammer', 'tigerhammer', 'raptorhammer', 'piratehammer', 'cursedhammer', 'sandwormhammer', 'scorpionhammer', 'orcwarhammer', 'demonhammer', 'wardenhammer']);
 
 /**
  * Resting roll of a weapon in the hand, around the grip.
@@ -1371,6 +1373,8 @@ const BUILDERS = {
   // The Hellmaw's and the Tomb of Riddles' forged gear and what their bosses drop whole.
   ...FORGED_PIT,
   ...FORGED_TOMB,
+  // The Starfall Orrery's and Castle Sangrave's (grand/wardrobe.js).
+  ...GRAND_WEAPON_MODELS,
 };
 
 /** Voxel model for the held weapons; null for kinds built elsewhere. */
@@ -1412,6 +1416,7 @@ export function buildShieldModel(setId) {
   if (setId === 'skorrshield') return furnaceDoorVoxels(KIT);
   if (setId === 'hellset') return fiendmaskShield();
   if (setId === 'sphinxset') return wingedSunAegis();
+  if (Object.prototype.hasOwnProperty.call(GRAND_SHIELD_MODELS, setId)) return GRAND_SHIELD_MODELS[setId]();
   const own = trophyShield(KIT, setId);
   if (own) return own;
   if (setId === 'adamite') return adamiteShield(ctx());
@@ -1465,6 +1470,7 @@ export function buildShieldModel(setId) {
 /** The Heart of Volcanum necklace (src/entities/weaponsVolcanum.js): flat for the catalog, or worn round the neck. */
 export function buildNecklaceModel(id, worn = false) {
   if (id?.startsWith('relic')) return buildRelicModel(id, worn);
+  if (Object.prototype.hasOwnProperty.call(GRAND_NECK_MODELS, id || '')) return GRAND_NECK_MODELS[id](worn);
   if (id === 'volcanumheart') return volcanumHeartVoxels(KIT, { worn });
   if (id === 'bellwardenknell') return bellwardenKnellVoxels(KIT, { worn });
   if (id === 'velthrabloom') return velthraBloomVoxels(KIT, { worn });
@@ -1481,6 +1487,7 @@ export function buildNecklaceModel(id, worn = false) {
 /** A worn cape (see capes.js); null for an unknown id. */
 export function buildCapeModel(id) {
   if (id?.startsWith('relic')) return buildRelicModel(id);
+  if (Object.prototype.hasOwnProperty.call(GRAND_CAPE_MODELS, id || '')) return GRAND_CAPE_MODELS[id]();
   return capeVoxels(ctx, id);
 }
 
@@ -1490,7 +1497,7 @@ export function buildQuiverModel(id) {
 }
 
 /** Armour sculpted whole at the fine grain of the weapons, by set and slot (regalia.js). */
-const REGALIA = { ...PIT_REGALIA, ...TOMB_REGALIA };
+const REGALIA = { ...PIT_REGALIA, ...TOMB_REGALIA, ...GRAND_REGALIA };
 const regaliaCache = {};
 /** Whether a set's pieces are sculpted whole, and so stand further off the body than painted ones. */
 export const isRegalia = (setId) => Object.prototype.hasOwnProperty.call(REGALIA, setId || '');

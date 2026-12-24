@@ -64,6 +64,9 @@ for (const g of [...GRAND_FOUND_ARMOR, ...GRAND_WEAPONS]) {
 /** Every whole piece's id, for the server's list and the database's. */
 export const GRAND_GEAR_IDS = Object.values(GRAND_GEAR_DROPS).flatMap((drops) => drops.map((d) => d.id));
 
+/** The held kinds of the weapons of these types (src/entities/weaponModels.js); a forged hammer has a two-handed twin. */
+export const grandHeld = (...types) => [...GRAND_WEAPONS, ...GRAND_FORGED_WEAPONS].filter((w) => types.includes(w.wtype)).flatMap((w) => (w.wtype === 'hammer' && w.recipe ? [w.id, `${w.id}_twohand`] : [w.id]));
+
 /** The Smithing level each beast's gear starts from (MONSTER_SMITH in src/data/catalog.js). */
 export const GRAND_SMITH = {
   brassbull: 94, tidecrab: 94, midnightsting: 95, clockworklion: 94, sunwyrm: 96,
