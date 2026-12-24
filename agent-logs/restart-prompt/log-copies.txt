@@ -1,0 +1,4 @@
+duplicate-of-running-tab {"shownAtFirst":true,"popupAtEnd":false,"ok":true,"newPid":true}
+copied-mark-page-gone {"popup":true,"expected":true,"ok":true,"offerLeft":true,"markNow":{"stage":"world","t":1798077471693,"q":"high","hidden":false,"pid":"gone-page"}}
+problems []
+all ok true

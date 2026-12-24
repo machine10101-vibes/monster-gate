@@ -286,6 +286,11 @@ function pageWasDiscarded() {
   try { return document.wasDiscarded === true; } catch { return false; }
 }
 
+/** A PC or laptop, not a phone or tablet: a page that ended here is no sign of a crash (see systems/playRun.js). */
+function onComputer() {
+  return isDesktopGraphics() && !isIOS() && !isTablet();
+}
+
 /** How this page was loaded: navigate, reload, back_forward or prerender ('' where the browser does not say). */
 function navigationType() {
   try { return String(performance.getEntriesByType('navigation')?.[0]?.type || ''); } catch { return ''; }
@@ -427,7 +432,7 @@ class Game {
       // Back from the back/forward cache: pagehide cleared the mark, so set it again.
       window.addEventListener('pageshow', (e) => { if (e.persisted) this.markRun(this.started ? 'world' : 'title'); });
       if (this.lastRun) {
-        const cause = restartCause(this.lastRun, { discarded: pageWasDiscarded(), alive: !!bootRestart?.alive });
+        const cause = restartCause(this.lastRun, { discarded: pageWasDiscarded(), alive: !!bootRestart?.alive, computer: onComputer() });
         sendClientNote('play-restart', { ...playRestartNote(this.lastRun), cause, nav: navigationType(), build: BUILD_ID });
       }
     }
@@ -7772,13 +7777,17 @@ async function offerLowGraphicsBeforeLoad() {
   try { memory = localStorage; } catch { return; }
   const saved = readSavedQuality(memory)?.id || 'high';
   const { run, alive, late } = await readBootRestart();
-  if (offerLowerGraphics(run, saved, { discarded: pageWasDiscarded(), alive })) rememberLowOffer(memory, run);
+  const computer = onComputer();
+  const how = { discarded: pageWasDiscarded(), alive, computer };
+  if (offerLowerGraphics(run, saved, how)) rememberLowOffer(memory, run);
   if (!pendingLowOffer(memory)) return;
-  if (saved === 'low') { clearLowOffer(memory); return; }
+  // On a computer an unanswered offer can only be left from an older build that asked there too.
+  if (saved === 'low' || computer) { clearLowOffer(memory); return; }
   const offer = pendingLowOffer(memory);
   const pick = await askLowGraphics(document, { withdraw: late });
   clearLowOffer(memory);
-  sendClientNote('low-offer', { pick, stage: offer?.stage || '', build: BUILD_ID });
+  // With the cause: World 1 takes one note every two seconds, so the play-restart note right behind this one is lost.
+  sendClientNote('low-offer', { pick, stage: offer?.stage || '', cause: restartCause(run, how), secs: playRestartNote(run)?.secs ?? null, nav: navigationType(), build: BUILD_ID });
   if (pick !== 'low') return;
   try {
     memory.setItem(QUALITY_KEY, 'low');

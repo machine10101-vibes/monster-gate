@@ -53,6 +53,19 @@ test('a page the browser unloaded, or that ended in the background, is not calle
   assert.equal(offerLowerGraphics({ stage: 'entering', hidden: false }, 'high', { discarded: false }), true);
 });
 
+// Owner, 2026-12-24: it came up on the PC again. Closing the browser or shutting the PC down with the game on screen
+// leaves a visible mark, and the browser brings the tab back with it.
+test('a computer is never offered Low graphics: a closed browser looks the same as a crash there', () => {
+  for (const stage of ['boot', 'title', 'entering', 'world']) {
+    assert.equal(restartCause({ stage, hidden: false }, { computer: true }), 'closed', stage);
+    assert.equal(offerLowerGraphics({ stage, hidden: false }, 'high', { computer: true }), false, stage);
+    assert.equal(offerLowerGraphics({ stage, hidden: false }, 'high', { computer: false }), true, `${stage} on an iPad`);
+  }
+  assert.equal(restartCause({ stage: 'world' }, { computer: true, alive: true }), 'duplicate');
+  assert.equal(restartCause({ stage: 'world', hidden: true }, { computer: true }), 'background');
+  assert.equal(restartCause(null, { computer: true }), null);
+});
+
 test('the mark follows the page into and out of the background, and is not brought back after it is left', () => {
   const s = store();
   notePlayRunHidden(s, true, 10);
@@ -148,7 +161,8 @@ test('the game marks each stage, reports a restart, and asks before the world is
   assert.match(main, /this\.lastRun = inTourFrame \? null : \(bootRestart \? bootRestart\.run : readPlayRun\(tabStorage\(\)\)\);/);
   assert.match(main, /markPlayRun\(tabStorage\(\), 'boot', \{ hidden: document\.hidden, pid: PAGE_ID \}\);\s*\/\/ Kept on the game[^\n]*\n\s*this\.stopAliveAnswer = answerPageAlive\(PAGE_ID\);\s*window\.addEventListener\('pagehide', \(\) => clearPlayRun\(tabStorage\(\)\)\);/);
   assert.match(main, /const alive = run\?\.pid \? await askPageAlive\(run\.pid, \{\s*late: PAGE_ALIVE_LATE_MS,\s*onLate: \(\) => \{ if \(bootRestart\) bootRestart\.alive = true; lateAnswer\(\); \},\s*\}\) : false;/);
-  assert.match(main, /restartCause\(this\.lastRun, \{ discarded: pageWasDiscarded\(\), alive: !!bootRestart\?\.alive \}\)/);
+  assert.match(main, /restartCause\(this\.lastRun, \{ discarded: pageWasDiscarded\(\), alive: !!bootRestart\?\.alive, computer: onComputer\(\) \}\)/);
+  assert.match(main, /function onComputer\(\) \{\s*return isDesktopGraphics\(\) && !isIOS\(\) && !isTablet\(\);/);
   assert.match(main, /document\.addEventListener\('visibilitychange', \(\) => notePlayRunHidden\(tabStorage\(\), document\.hidden\)\);/);
   assert.match(main, /sendClientNote\('play-restart', \{ \.\.\.playRestartNote\(this\.lastRun\), cause, nav: navigationType\(\), build: BUILD_ID \}\);/);
   assert.match(main, /if \(!this\.started\) this\.markRun\('title'\);/);
@@ -157,10 +171,11 @@ test('the game marks each stage, reports a restart, and asks before the world is
   // Before `new Game()`: the world is built at whatever the player picked.
   assert.match(main, /await offerLowGraphicsBeforeLoad\(\);\s*let game;\s*try \{\s*game = new Game\(\);/);
   const ask = main.slice(main.indexOf('async function offerLowGraphicsBeforeLoad() {'), main.indexOf('async function startGame() {'));
-  assert.match(ask, /const \{ run, alive, late \} = await readBootRestart\(\);\s*if \(offerLowerGraphics\(run, saved, \{ discarded: pageWasDiscarded\(\), alive \}\)\) rememberLowOffer\(memory, run\);/);
+  assert.match(ask, /const \{ run, alive, late \} = await readBootRestart\(\);\s*const computer = onComputer\(\);\s*const how = \{ discarded: pageWasDiscarded\(\), alive, computer \};\s*if \(offerLowerGraphics\(run, saved, how\)\) rememberLowOffer\(memory, run\);/);
+  assert.match(ask, /if \(saved === 'low' \|\| computer\) \{ clearLowOffer\(memory\); return; \}\s*const offer/, 'an offer left from an older build is dropped on a computer');
   assert.match(ask, /const pick = await askLowGraphics\(document, \{ withdraw: late \}\);\s*clearLowOffer\(memory\);/);
   assert.match(ask, /if \(pick !== 'low'\) return;\s*try \{\s*memory\.setItem\(QUALITY_KEY, 'low'\);\s*memory\.setItem\(QUALITY_CHOICE_KEY, '1'\);/);
-  assert.match(ask, /sendClientNote\('low-offer', \{ pick, stage: offer\?\.stage \|\| '', build: BUILD_ID \}\);/);
+  assert.match(ask, /sendClientNote\('low-offer', \{ pick, stage: offer\?\.stage \|\| '', cause: restartCause\(run, how\), secs: playRestartNote\(run\)\?\.secs \?\? null, nav: navigationType\(\), build: BUILD_ID \}\);/);
   // Nothing else lowers the graphics after a restart.
   assert.doesNotMatch(main, /offerLowerGraphicsAfterRestart|crash-note/);
   assert.match(read('src/engine/quality.js'), /void killed;/, 'boot quality still ignores a crash');
