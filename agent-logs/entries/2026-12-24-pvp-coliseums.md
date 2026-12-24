@@ -14,7 +14,7 @@
 
 ## Checks
 
-- On the final code: `npm test` in four parts 729 + 653 + 800 + 790 = 2,972 pass, 0 fail; `npm run build` ok; `node server/scripts/smoke.mjs` ok; `npm run test:persistence` 62 pass; browser smoke of move, attack, evade, faint and return, village talk and quest step ok.
+- On the final code with main merged in (7eae505): `npm test` in four parts 687 + 767 + 815 + 866 = 3,135 pass, 0 fail; `npm run build` ok; `node server/scripts/smoke.mjs` ok; `npm run test:persistence` 62 pass; browser smoke of move, attack, evade, faint and return, village talk and quest step ok.
 - The browser smoke was cut off by its own 100-second limit the first time, before it had reported anything; run again with longer, it passed.
 
 - Played on a local World 1 with two real browsers and four stand-in hunters (`agent-logs/pvp-coliseums/match.mjs`): 1v1, 2v2 and 3v3; all five coliseums; sign-up, a ready check nobody answered (the ready ones went back to the front of the list), the countdown, blade and bow, a fall and watching a teammate, victory and defeat, leaving in the middle, going home to the same spot with full health. No page errors. One browser was an emulated iPhone 13.
@@ -30,6 +30,9 @@
 - 06:35, `npm test`: 3 of 2,972 failed. `combat-stats`: a comment had come between two methods the test cuts the source by. `den-sight`: a line between the den's update and its exit gate, then `EISDIR: illegal operation on a directory, read`, as the test read every entry of `src/world/` as a file. `glow-nan-guard`: an unguarded `pow(h, ...)` in the new sky. Outcome: lines moved, the pow guarded, the test reads only `.js` files.
 - `tests/mmo-client.test.js` expected the whole sign-up board to open when a match is found. The ready check is a card of its own now, so the test asks for that.
 - Earlier, on the server and the art: a symmetry test failed on a rounding edge (grid offset), a thin fence was missed by the step check (finer samples), old PvP tests changed for team sign-up and the countdown, `Duplicated export 'clump'` (it was exported already).
+
+- 07:00 UTC, second match in a row. Error: the last match's falls were still listed when the next one began. Root cause: the new match cleared the feed's mark (`dataset.h`) but not the feed, so `put()` thought it was already empty. Retry: only `put()` writes the mark, with a test. Outcome: fixed, seen empty on screen in a second match.
+- The first sign-ups after each restart of the local world ran out: the browsers draw about a frame a second here and answered the ready check too late. The hunters who did answer went back to the front of the list, as they should.
 
 ## Release
 

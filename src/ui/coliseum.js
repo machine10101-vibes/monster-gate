@@ -66,7 +66,7 @@ function el(cls, html = '', tag = 'div') {
   return d;
 }
 /** Set markup only when it changed, so a hover or an animation is not cut short ten times a second. */
-function put(node, html) {
+export function put(node, html) {
   if (node.dataset.h === html) return false;
   node.dataset.h = html;
   node.innerHTML = html;
@@ -281,7 +281,6 @@ export function mountColiseum(coliseum) {
         box.innerHTML = [...m.fighters.values()].filter((f) => f.team === team).map((f) => `<div class="col-bar-row${f.id === coliseum.me ? ' me' : ''}" data-id="${esc(f.id)}"><div class="col-face"></div><div class="col-life"><span><b>${esc(f.name)}</b><small data-hp></small></span><i><u></u><em></em></i></div></div>`).join('');
       }
       for (const f of m.fighters.values()) portrait(hud.querySelector(`[data-id="${CSS.escape(f.id)}"] .col-face`), f);
-      feed.dataset.h = '';
     }
     if (!on) return;
     for (const f of m.fighters.values()) {

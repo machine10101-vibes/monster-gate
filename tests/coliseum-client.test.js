@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ARENAS, ARENA_CENTRE, TEAM_NAMES, arenaBlocked } from '../src/data/arenas.js';
 import { Coliseum, REVEAL_LEAVES_MS } from '../src/systems/coliseum.js';
-import { EVENTS, endLine, mmss, resultTeams, signUpState } from '../src/ui/coliseum.js';
+import { EVENTS, endLine, mmss, put, resultTeams, signUpState } from '../src/ui/coliseum.js';
 import { bracketTeam } from '../src/ui/pvp.js';
 import { buildColosseum } from '../src/world/colosseum.js';
 
@@ -180,4 +180,13 @@ test('every coliseum has its picture, and a match never saves where it is fought
   const main = src('main.js');
   assert.match(main, /captureHunter[\s\S]{0,900}pvpHome/);
   assert.match(main, /import '\.\/ui\/coliseum\.css'/);
+});
+
+test('a new match starts with an empty kill feed', () => {
+  // What a node holds and what put() believes it holds never part company, or the last match's falls stay up in the next.
+  const node = { dataset: {}, innerHTML: '' };
+  put(node, '<p>Dan felled Bea</p>');
+  put(node, '');
+  assert.equal(node.innerHTML, '');
+  assert.equal((src('ui/coliseum.js').match(/dataset\.h = /g) || []).length, 1, 'only put() writes the mark');
 });
