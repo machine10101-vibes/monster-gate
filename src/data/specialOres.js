@@ -60,16 +60,17 @@ export function specialOreGood(ore) {
 
 /**
  * Local tile coordinates. The irregular spacing is intentional.
- * Silverleaf is tile 32 (tx=1,tz=3); its village radius ends at 97 local x.
+ * Silverleaf is tile 32 (tx=1,tz=3); its village is 25 round (72, 70) and its east shore runs near local x 100.
+ * The pit lies south-east of the village, beside the path, on dry ground.
  */
 export const SPECIAL_ORE_SITES = [
   {
     kind: 'silverleaf',
     type: 'rune',
     name: 'Silverleaf Rune Pit',
-    center: [111, 84],
+    center: [86, 110],
     pit: true,
-    spots: [[107.5, 80.5], [111.5, 78.5], [115.5, 82.5], [114, 87], [109, 88.5]],
+    spots: [[82.5, 106.5], [86.5, 104.5], [90.5, 108.5], [89, 113], [84, 114.5]],
   },
   {
     kind: 'cinderfall',

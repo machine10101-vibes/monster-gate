@@ -114,12 +114,23 @@ function layPier(world, dock, index) {
   }
 }
 
+/**
+ * The piers' decks, known to the world before the forest round them is planted, so that no bush or stone is put
+ * down where a pier will stand and left poking up through its boards.
+ */
+export function reserveFishingPiers(world) {
+  if (world.fishingPiers) return world.fishingPiers;
+  const docks = PIERS.map(({ x0, x1, z0, z1, y }) => ({ x0, x1, z0, z1, y }));
+  world.docks = [...(world.docks || []), ...docks];
+  world.fishingPiers = docks;
+  return docks;
+}
+
 /** Three usable piers with the fleet's cutters moored alongside; the road ends at the quay. */
 export function buildFishingVillage(world) {
   const group = new THREE.Group();
   group.name = 'windward-haven';
-  const docks = PIERS.map(({ x0, x1, z0, z1, y }) => ({ x0, x1, z0, z1, y }));
-  world.docks = [...(world.docks || []), ...docks];
+  const docks = reserveFishingPiers(world);
   PIERS.forEach((dock, i) => layPier(world, dock, i));
 
   const goods = { pots: buildPotStack(3), crates: [buildFishCrates(2), buildFishCrates(5)], coil: buildRopeCoil(4), barrel: [buildBarrel(1), buildBarrel(2)] };

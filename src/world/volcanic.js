@@ -283,6 +283,8 @@ export function dressVolcanic(world, land, spec) {
     const z = land.z0 + lz + 0.5;
     if (!world.free(x, z, o.r ?? 1)) return false;
     if (world.overLedge(x, z, 0.45 * scale)) return false;
+    // The ash country's stones and vents stand on its ground: none are sunk in the sea off its shore.
+    if (world.isWater(x, z)) return false;
     world.putAt(parts, x, z, rot, scale, o.opts);
     if (o.collide) world.circle(x, z, o.collide);
     if (o.occ) world.occupy(x, z, o.occ);

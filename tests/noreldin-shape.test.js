@@ -79,3 +79,20 @@ test("Gilantre's west road is one road wide, not the width of its drawbridge", (
     assert.ok(wide >= 3 && wide <= 5, `road is ${wide} cells wide at x=${x}`);
   }
 });
+
+test('the Silverleaf Rune Pit and all its ore stand on dry ground, off the road', async () => {
+  const { SPECIAL_ORE_SITES } = await import('../src/data/specialOres.js');
+  const site = SPECIAL_ORE_SITES.find((s) => s.type === 'rune');
+  const d = byKind.silverleaf.data;
+  const dry = (x, z) => d.H[Math.floor(z) * W + Math.floor(x)] > WATER_Y + 0.5;
+  const [cx, cz] = site.center;
+  for (const [x, z] of site.spots) assert.ok(dry(x, z), `rune rock at ${x},${z} is on dry ground`);
+  // The pit's ring of boulders and its torches (gatherSite.js dressRunePit).
+  for (let k = 0; k < 24; k++) {
+    const a = (k / 24) * Math.PI * 2;
+    const x = cx + Math.cos(a) * 10.2;
+    const z = cz + Math.sin(a) * 10.2;
+    assert.ok(dry(x, z), `the pit's rim at ${x.toFixed(1)},${z.toFixed(1)} is on dry ground`);
+  }
+  for (const [x, z] of site.spots) assert.ok(!(d.pathMask[Math.floor(z) * W + Math.floor(x)] > 0.3), 'no ore on the road');
+});

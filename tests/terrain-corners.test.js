@@ -37,3 +37,40 @@ test('terrace walls run past outer corners so no sky slit shows down the corner'
   const exact = vs.filter((v) => (v.nx !== 0 ? Math.abs(v.z - Math.round(v.z)) < 0.002 : Math.abs(v.x - Math.round(v.x)) < 0.002)).length;
   assert.ok(exact > vs.length * 0.5, 'interior walls are unchanged');
 });
+
+test('a bank that crosses the plan at an angle is lit as one slope, not as a row of teeth', () => {
+  // Grass one unit higher north-west of the diagonal x + z = W: a staircase of one-unit steps on the plan.
+  const n = W * W;
+  const data = { H: new Float32Array(n), zone: new Uint8Array(n), top: new Uint8Array(n), tint: new Float32Array(n * 3).fill(1) };
+  for (let z = 0; z < W; z++) for (let x = 0; x < W; x++) data.H[z * W + x] = x + z < W ? 4 : 3;
+  const at = new Map();
+  buildTerrainMeshes(data, new THREE.MeshBasicMaterial()).traverse((m) => {
+    const pos = m.geometry?.attributes?.position;
+    const nor = m.geometry?.attributes?.normal;
+    if (!pos || !nor) return;
+    for (let i = 0; i < pos.count; i++) {
+      if (nor.getY(i) < 0.3) continue;
+      const x = Math.round(pos.getX(i));
+      const z = Math.round(pos.getZ(i));
+      if (x < 40 || z < 40 || x > 104 || z > 104) continue;
+      const key = `${x},${z},${pos.getY(i).toFixed(2)}`;
+      if (!at.has(key)) at.set(key, []);
+      at.get(key).push([nor.getX(i), nor.getY(i), nor.getZ(i)]);
+    }
+  });
+  let shared = 0;
+  let leaning = 0;
+  for (const [key, list] of at) {
+    // Every top that meets at a corner faces the same way there: no seam of light between two cells of one slope.
+    for (const v of list) for (let k = 0; k < 3; k++) assert.ok(Math.abs(v[k] - list[0][k]) < 1e-6, `one facing at ${key}`);
+    if (list.length > 1) shared += 1;
+    const [x, z] = key.split(',').map(Number);
+    if (list[0][1] < 0.999) {
+      leaning += 1;
+      // The slope faces down the bank, south-east, evenly: as much east as south.
+      assert.ok(list[0][0] > 0 && list[0][2] > 0 && Math.abs(list[0][0] - list[0][2]) < 0.12, `the bank faces south-east at ${key}`);
+      assert.ok(Math.abs(x + z - W) <= 2, 'only the bank leans');
+    } else assert.ok(Math.abs(x + z - W) >= 1, `level ground faces up at ${key}`);
+  }
+  assert.ok(shared > 500 && leaning > 100, `corners checked: ${shared} shared, ${leaning} on the bank`);
+});

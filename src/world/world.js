@@ -39,7 +39,8 @@ import { buildTideDen } from './tideDen.js';
 import { buildCasindoraDens } from './casindoraDens.js';
 import { CAS_DENS } from '../data/casindoraDens.js';
 import { attachInstanceLife } from './instanceLife.js';
-import { buildFishingVillage } from './fishingVillage.js';
+import { buildFishingVillage, reserveFishingPiers } from './fishingVillage.js';
+import { blendWoodEdges } from './woodEdge.js';
 import { buildFishingCharterDen } from './fishingCharterDen.js';
 import { TIDE_FALLS, inFallsLake, overLip, buildFallsLake, buildFalls } from './tideFalls.js';
 import { dressFalenstine, buildFalenstineKeep } from './falenstine.js';
@@ -455,7 +456,9 @@ export class World {
       // A tree of a woodcutting type: remember its instances so it can be felled.
       if (parts.treeType && Array.isArray(refs) && refs.length && !opts.noChop) {
         try {
-          (this.worldTrees ||= new WorldTrees(this)).add(parts.treeType, x, y, z, rotY, scale, refs);
+          const node = (this.worldTrees ||= new WorldTrees(this)).add(parts.treeType, x, y, z, rotY, scale, refs);
+          // Until the woods' edges are blended, every tree is remembered with the instances that draw it.
+          this.treeLog?.push({ parts, x, y, z, rotY, scale, opts, refs, node, keep: !!this.treeKeep });
         } catch (e) {
           console.warn('MG world tree skipped', e);
         }
@@ -467,6 +470,24 @@ export class World {
       const target = p.kind === 'solid' ? (opts.cover ? b.cover : b.solid) : b[p.kind];
       target.add(p.geo, m, opts.tint || null);
     }
+  }
+
+  /** Take a tree that is not yet drawn out of the world again (its place stays taken: another is put there). */
+  unplaceTree(t, clear = false) {
+    for (const r of t.refs) r.bucket.matrices[r.index].makeScale(0, 0, 0);
+    this.worldTrees?.remove(t.node, t.refs);
+    t.gone = true;
+    if (!clear) return true;
+    // Nothing takes its place: its trunk no longer stops anyone, and the ground is free again.
+    const near = this.buckets.get(Math.floor(t.x / 4) + ',' + Math.floor(t.z / 4)) || [];
+    const trunk = near.find((c) => c.type === 'c' && c.x === t.x && c.z === t.z) || near.find((c) => c.type === 'c' && c.r < 1.5 && (c.x - t.x) ** 2 + (c.z - t.z) ** 2 < 0.36);
+    if (trunk) this.removeCollider(trunk);
+    const cell = this.occupied.get(Math.floor(t.x / 2) + ',' + Math.floor(t.z / 2));
+    const at = cell ? cell.findIndex((o) => o.x === t.x && o.z === t.z) : -1;
+    if (at >= 0) cell.splice(at, 1);
+    const dot = this.treeDots.findIndex((d) => d.x === t.x && d.z === t.z);
+    if (dot >= 0) this.treeDots.splice(dot, 1);
+    return !!trunk;
   }
 
   /** Keep one copy of a prop and stamp it with a matrix. A baked copy of every palm is what runs the tablet out of memory at the loading screen. */
@@ -525,7 +546,8 @@ export class World {
   }
 
   putAt(parts, x, z, rotY = 0, scale = 1, opts = {}) {
-    const y = opts.y ?? this.heightAt(x, z);
+    // A beach is drawn sloping down to the water: a prop stands on that slope, not on the plan's step above it.
+    const y = opts.y ?? (this.isWater(x, z) ? this.heightAt(x, z) : this.footAt(x, z));
     this.place(parts, x, y, z, rotY, scale, opts);
   }
 
@@ -644,11 +666,13 @@ export class World {
 
     progress(0.65, 'Scattering flowers and mushrooms');
     await nextFrame();
+    this.treeLog = [];
     this.scatterTrees();
     await nextFrame();
     this.scatterCover();
     this.scatterBiomeDetail();
     placeTeleportPortals(this);
+    reserveFishingPiers(this);
     dressSouthford(this);
     dressRing(this);
     this.placeRuneGates();
@@ -657,10 +681,13 @@ export class World {
     plantFields(this, fields);
     // Willows by the water, acacias on the dry plains, frostwillows in the wastes, emberwood by the lava...
     try {
+      // These few stand where they belong (by water, on the peaks, beside a mine) and stay as planted.
+      this.treeKeep = true;
       plantWoodlands(this);
     } catch (e) {
       console.warn('MG woodland planting skipped', e);
     }
+    this.treeKeep = false;
     buildFishingVillage(this);
     this.cave = buildCave(this);
     this.volcano = buildVolcanoDen(this);
@@ -727,6 +754,13 @@ export class World {
 
     progress(0.85, 'Painting the final touches');
     await nextFrame();
+    // Last of all, with everything built: the woods cross the lines between the lands.
+    try {
+      this.woodEdges = blendWoodEdges(this);
+    } catch (e) {
+      console.warn('MG wood edges skipped', e);
+    }
+    this.treeLog = null;
     this.finalize();
     this.buildMinimap();
     // The rest of Casindora: built around the hunter once they travel there (see casindoraStream.js).
