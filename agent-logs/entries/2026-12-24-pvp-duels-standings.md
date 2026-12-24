@@ -38,4 +38,8 @@
 
 ## Release
 
-- Not released. World 1 changed, so it needs a deploy with the site. No migration.
+- Released on 2026-12-24 in #892, squash merge 305dc73, together with the five coliseums (`2026-12-24-pvp-coliseums.md`). The checks on the pull request passed: `test-and-build`, `verify`, `verify-xp-persistence`; Supabase Preview was skipped, as there is no migration.
+- Site: "Build and publish GitHub Pages" passed, and `version.json` reads 305dc73. The live code has the duels, the call-outs and all five coliseums, and their pictures load.
+- World 1: "World 1 production verification" passed. Render deploy dep-dcmg43p42hec73egiro0 went live at 11:31 UTC with nobody online; `/healthz` reads 305dc73bd9b1 and the log shows no errors.
+- No migration and no edge function changed. The standings query was run read-only against the live database: 11 hunters, none with a match yet, so the standings start empty.
+- Not checked live: a match between two signed-in hunters.
