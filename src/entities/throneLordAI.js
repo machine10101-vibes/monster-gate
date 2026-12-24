@@ -1,12 +1,15 @@
 import { clamp } from '../engine/voxel.js';
 import { DAWN_THRONE, HELL_THRONE } from '../data/throneHalls.js';
 import { DAWN, HOLY_JUGGERNAUT, SHADE, SHADOW_KING, THRONE_COOLDOWN, THRONE_LORDS, THRONE_RAGE } from '../data/throneLords.js';
-import { TAU, ease3 } from './beastMove.js';
+import { TAU } from './beastMove.js';
 import { kneeLift } from './limbJoints.js';
 import { monsterEvents } from './monsterDice.js';
 import { makeAreaBoss } from './areaBossAI.js';
-import { easeIn, easeOut } from './pirateAI.js';
+import { blowTime, worldBlow } from './blow.js';
+import { specialKeys } from './bossSpecials.js';
+import { attackClock, howOf, strokeAt } from './strokes.js';
 import { buildHolyJuggernaut, buildShadowKing } from './throneLordModels.js';
+import { scatter, shock } from './impactFx.js';
 
 /**
  * The lords of the two thrones: the Holy Juggernaut, leader of the Holy Knights, and the Shadow King, leader of the
@@ -68,6 +71,15 @@ const JUG = {
       P({ pos: [0.04, 0.12, 0.94], dir: [0, 0.16, 1], lean: 0.6, ll: -0.9, lr: 0.5, kl: 1.15, kr: 0.6, crouch: 0.4, hx: -0.1 }),
     ],
   },
+  // The Heaven Hammer (src/data/bossSpecials.js): his maul goes up to the light, and what comes down is not only his.
+  special: [
+    [-1.3, null],
+    [-0.75, P({ pos: [0.1, 1.12, 0.4], dir: [0, 1, 0.02], lean: -0.26, ll: 0.16, lr: -0.18, hx: -0.55 })],
+    [-0.14, P({ pos: [0.08, 1.16, 0.3], dir: [0, 0.9, -0.55], lean: -0.34, ll: 0.22, lr: -0.24, crouch: 0.02, hx: -0.6 })],
+    [0.1, P({ pos: [0.04, 0.08, 0.96], dir: [0, 0.06, 1], lean: 0.66, ll: -0.95, lr: 0.52, kl: 1.2, kr: 0.6, crouch: 0.44, hx: -0.12 }), 'in'],
+    [0.85, P({ pos: [0.04, 0.09, 0.96], dir: [0, 0.07, 1], lean: 0.62, ll: -0.95, lr: 0.52, kl: 1.2, kr: 0.6, crouch: 0.42, hx: -0.2 })],
+    [1.5, null],
+  ],
 };
 
 /** The Shadow King: quick, long and never quite still. The sword does the work, and his open hand commands the dark. */
@@ -107,13 +119,37 @@ const KING = {
       P({ pos: [0.03, 0.4, 0.96], dir: [0, -0.8, 0.7], lean: 0.34, ll: -0.9, lr: 0.5, kl: 1.15, kr: 0.6, crouch: 0.36, hx: 0.1 }),
     ],
   },
+  // The Blade Storm (src/data/bossSpecials.js): his open hand goes down to the floor and up, and up again, and every
+  // shadow in it comes up as a sword.
+  special: [
+    [-1.1, null],
+    [-0.5, P({ pos: [0.6, 0.1, 0.62], dir: [0.8, 0.6, -0.3], free: [-0.5, -0.5, 0.95], lean: 0.5, twist: 0.3, ll: -0.75, lr: 0.5, kl: 1, kr: 0.7, crouch: 0.36, hx: 0.2 })],
+    [-0.12, P({ pos: [0.6, 0.06, 0.6], dir: [0.8, 0.55, -0.35], free: [-0.46, -0.62, 0.98], lean: 0.56, twist: 0.34, ll: -0.8, lr: 0.52, kl: 1.05, kr: 0.75, crouch: 0.4, hx: 0.24 })],
+    [0.03, P({ pos: [0.86, 0.5, 0.4], dir: [0.7, 1, 0.1], free: [-0.8, 1.55, 0.6], lean: -0.2, twist: -0.2, ll: 0.16, lr: -0.16, hx: -0.4 }), 'out'],
+    [0.26, P({ pos: [0.86, 0.5, 0.4], dir: [0.7, 1, 0.1], free: [-0.8, 1.5, 0.6], lean: -0.18, twist: -0.2, ll: 0.16, lr: -0.16, hx: -0.36 })],
+    [0.44, P({ pos: [0.62, 0.16, 0.62], dir: [0.8, 0.7, -0.2], free: [-0.5, -0.4, 0.96], lean: 0.42, twist: 0.26, ll: -0.65, lr: 0.45, kl: 0.9, kr: 0.6, crouch: 0.3, hx: 0.16 })],
+    [0.58, P({ pos: [0.9, 0.62, 0.36], dir: [0.6, 1, 0.1], free: [-0.92, 1.66, 0.5], lean: -0.26, twist: -0.26, ll: 0.2, lr: -0.2, hx: -0.46 }), 'out'],
+    [1.05, P({ pos: [0.9, 0.6, 0.36], dir: [0.6, 1, 0.1], free: [-0.92, 1.6, 0.5], lean: -0.24, twist: -0.26, ll: 0.2, lr: -0.2, hx: -0.42 })],
+    [1.6, null],
+  ],
 };
 /** Which attacks carry him down the hall, and which swing flat. */
 const RUNS = new Set(['crusade', 'shadowstep']);
 const FLAT = new Set(['dawnsweep', 'reaping']);
 
-/** How far through the change from the windup to the blow he is at `sk` (0..1 through the strike). */
-const blow = (skill, sk) => (RUNS.has(skill) ? easeOut(clamp(sk * 4, 0, 1)) : easeIn(clamp(sk * (FLAT.has(skill) ? 2.3 : 3.2), 0, 1)));
+/** The stroke on this rig: the shoulders and the feet lead, the hands follow, and the weapon's head comes round last. */
+function swing(a, b, c, share, HI) {
+  const by = (part, x, y, z) => {
+    const [i, j, k] = share(part);
+    return x * i + y * j + z * k;
+  };
+  const vec = (part, x, y, z) => x.map((v, i) => by(part, v, y[i], z[i]));
+  const out = { pos: vec('arm', a.pos, b.pos, c.pos), dir: vec('blade', a.dir, b.dir, c.dir), face: vec('fore', a.face, b.face, c.face) };
+  for (const k of NUM) out[k] = by(k === 'hx' ? 'head' : 'body', a[k], b[k], c[k]);
+  for (const k of ['hi', 'lo']) if (a[k] != null || b[k] != null || c[k] != null) out[k] = by('arm', a[k] ?? HI[k], b[k] ?? HI[k], c[k] ?? HI[k]);
+  if (a.free || b.free || c.free) out.free = vec('arm', a.free || onHaft(a, HI.reach), b.free || onHaft(b, HI.reach), c.free || onHaft(c, HI.reach));
+  return out;
+}
 
 const safe = (fn) => {
   try {
@@ -136,11 +172,13 @@ function animateLord(LORD, api, m, dt, ctx) {
   m.gaitC = (m.gaitC || 0) + dt * (run ? 12 : 1.4 + stride * LORD.walk);
   const c = m.gaitC;
 
-  const last = LORD.poses[m.atk];
+  // The blow keeps World 1's time (src/entities/strokes.js): the weapon is on its mark as it lands.
+  const atk = wind || hit || (st === 'recover' && LORD.poses[m.atk] ? m.atk : null);
+  const [s, windS] = atk ? attackClock(worldBlow(m), blowTime(m), { state: wind ? 'wind' : hit ? 'hit' : 'rest', bt, wind: api.SK[atk].wind / (at.enraged ? THRONE_RAGE : 1), strike: api.SK[atk].strike }) : [0, 1];
+  const sig = specialKeys(m, LORD.special);
   let T;
-  if (wind) T = mix(LORD.stand, LORD.poses[wind][0], ease3(Math.min(1, wk * 1.35)), HI);
-  else if (hit) T = mix(LORD.poses[hit][0], LORD.poses[hit][1], blow(hit, sk), HI);
-  else if (st === 'recover' && last) T = mix(last[1], LORD.stand, ease3(clamp((bt - 0.1) / 0.5, 0, 1)), HI);
+  if (sig) T = mix(sig[0] || LORD.stand, sig[1] || LORD.stand, sig[2], HI);
+  else if (atk) T = swing(LORD.stand, LORD.poses[atk][0], LORD.poses[atk][1], strokeAt(s, windS, howOf(RUNS.has(atk) ? 'rush' : FLAT.has(atk) ? 'sweep' : 'slam', api.SK[atk].strike)), HI);
   else T = mix(LORD.stand, LORD.stand, 0, HI);
 
   // Breath, and the weight of the walk.
@@ -155,7 +193,7 @@ function animateLord(LORD, api, m, dt, ctx) {
   T.kr += kneeLift(c + Math.PI) * 0.72 * gait;
 
   // Followed, not set, so one pose runs into the next (the weapon and the body on the same clock).
-  const lk = Math.min(1, dt * (hit ? 34 : wind ? 14 : 9));
+  const lk = Math.min(1, dt * (sig ? 45 : atk ? 14 + 60 * clamp((s + windS) / 0.14, 0, 1) : 9));
   const sp = m.lordPose;
   if (!sp) m.lordPose = T;
   else {
@@ -223,8 +261,8 @@ function pillarFx(m, { SK, kit, stance, sfx, shakeNear }) {
   }
   g.vfx.ring(c.x, y + 0.12, c.z, { r0: 0.6, r1: s.r, life: 0.45, color: DAWN.gold, thick: 0.32 });
   g.vfx.ring(c.x, y + 0.14, c.z, { r0: 0.3, r1: s.r * 0.75, life: 0.6, color: DAWN.blue, thick: 0.2 });
-  g.fx.shockwave(c.x, y + 0.05, c.z, DAWN.dust, s.r);
-  g.fx.burst(c.x, y + 0.4, c.z, SUNFIRE, 34, 7, 0.14, 0.9, 2, 7);
+  shock(g, c.x, y + 0.05, c.z, DAWN.dust, s.r);
+  scatter(g, c.x, y + 0.4, c.z, SUNFIRE, 34, 7, 0.14, 0.9, 2, 7);
   g.vfx.flash(c.x, y + 2, c.z, DAWN.gold, 7, 0.35, 22);
   sfx(g, 880, 0.6, 'sine', 0.13, -560);
   sfx(g, 64, 0.5, 'square', 0.16, -24);
@@ -290,7 +328,7 @@ function claspFx(m, { SK, kit, stance, sfx, shakeNear }) {
     const a = (k / 9) * TAU + 0.2;
     const r = s.r * (k % 2 ? 0.86 : 0.6);
     g.vfx.prism(c.x + Math.cos(a) * r, y - 0.15, c.z + Math.sin(a) * r, { kind: 'rock', solid: true, h: k % 2 ? 4.2 : 5.6, w: k % 2 ? 0.8 : 1.05, segs: 4, taper: 0.4, tilt: 0.3, color: SHADE.shadowHi, core: SHADE.violet, delay: k * 0.012, rise: 0.09, hold: 0.36, fall: 0.4 });
-    g.fx.burst(c.x + Math.cos(a) * r, y + 0.3, c.z + Math.sin(a) * r, GLOAM, 7, 4, 0.11, 0.6, 1, 5);
+    scatter(g, c.x + Math.cos(a) * r, y + 0.3, c.z + Math.sin(a) * r, GLOAM, 7, 4, 0.11, 0.6, 1, 5);
   }
   g.vfx.prism(c.x, y - 0.1, c.z, { h: 6.5, w: 2.2, segs: 4, color: SHADE.violet, core: SHADE.violetHi, alpha: 0.6, rise: 0.08, hold: 0.2, fall: 0.45 });
   g.vfx.ring(c.x, y + 0.12, c.z, { r0: s.r, r1: 0.6, life: 0.4, color: SHADE.violet, thick: 0.3 });
@@ -314,7 +352,7 @@ function stepFx(m, { SK, stance, sfx, shakeNear }) {
   for (let k = 1; k <= 8; k++) {
     const d = (k / 8) * s.l;
     g.vfx.plume(at.x + fx * d, m.y + 0.5, at.z + fz * d, { color: [SHADE.shadow, SHADE.shadowHi], count: 3, spread: 0.9, out: 0.8, up: 0.9, size: 1, life: 1.1 });
-    g.fx.burst(at.x + fx * d, m.y + 1.2, at.z + fz * d, GLOAM, 6, 4, 0.1, 0.45, 1, 2);
+    scatter(g, at.x + fx * d, m.y + 1.2, at.z + fz * d, GLOAM, 6, 4, 0.1, 0.45, 1, 2);
   }
   sfx(g, 320, 0.35, 'sawtooth', 0.12, -240);
   sfx(g, 60, 0.5, 'triangle', 0.14, 50);
@@ -335,7 +373,7 @@ function eclipseFx(m, { SK, stance, sfx, shakeNear }) {
     const x = at.x + Math.cos(a) * s.r * 0.78;
     const z = at.z + Math.sin(a) * s.r * 0.78;
     g.vfx.plume(x, y + 0.4, z, { color: [SHADE.shadow, SHADE.shadowDeep, SHADE.violetDeep], count: 3, spread: 0.7, out: 1.2, up: 1.6, size: 1.2, life: 1.3 });
-    g.fx.burst(x, y + 0.4, z, k % 2 ? GLOAM : DARK, 8, 6, 0.13, 0.7, 3, 5);
+    scatter(g, x, y + 0.4, z, k % 2 ? GLOAM : DARK, 8, 6, 0.13, 0.7, 3, 5);
   }
   g.vfx.scorch(at.x, at.z, s.r * 0.85, SHADE.shadowDeep, 0.6, 6);
   g.vfx.flash(at.x, y + 2.4, at.z, SHADE.violet, 7, 0.4, 24);
@@ -368,8 +406,6 @@ const king = makeAreaBoss({
     shadowstep: stepFx, grasp: claspFx, eclipse: eclipseFx,
     // The floor splits along the line the sword came down on.
     execution(m, api) {
-      const g = m.game;
-      g.vfx.slashArc(m.x + Math.sin(m.yaw) * 0.6, m.y + 2.6, m.z + Math.cos(m.yaw) * 0.6, m.yaw, { radius: 5.2, thick: 2.2, sweep: 2.3, color: SHADE.violet, hot: SHADE.violetHi, tilt: 1.45, life: 0.3, sweepT: 0.12, tail: 0.95 });
       api.linesFx(m, 'execution', false);
     },
   },
@@ -425,7 +461,7 @@ function juggernautDies(m, dt, c) {
   if (!fl.lordKnees && u > 0.6) {
     fl.lordKnees = true;
     safe(() => {
-      g.fx.shockwave(m.x, m.y + 0.05, m.z, DAWN.dust, 5);
+      shock(g, m.x, m.y + 0.05, m.z, DAWN.dust, 5);
       g.fx.dust(m.x, m.y, m.z, 12, 3, DAWN.dust);
       g.audio.tone(52, 0.5, 'square', 0.18, -20);
       g.shake(0.45);
@@ -436,7 +472,7 @@ function juggernautDies(m, dt, c) {
     safe(() => {
       g.vfx.prism(m.x, m.y - 0.2, m.z, { h: 20, w: 3, segs: 5, taper: 0.88, color: DAWN.gold, core: DAWN.white, alpha: 0.75, rise: 0.12, hold: 0.7, fall: 0.8 });
       g.vfx.ring(m.x, m.y + 0.12, m.z, { r0: 0.6, r1: 8, life: 0.7, color: DAWN.gold, thick: 0.24 });
-      g.fx.burst(m.x, m.y + 3, m.z, SUNFIRE, 40, 6, 0.14, 1.2, -1, 5);
+      scatter(g, m.x, m.y + 3, m.z, SUNFIRE, 40, 6, 0.14, 1.2, -1, 5);
       g.vfx.flash(m.x, m.y + 3, m.z, DAWN.gold, 7, 0.6, 26);
       g.audio.tone(660, 1.2, 'sine', 0.14, 220);
     });
@@ -491,10 +527,10 @@ function kingDies(m, dt, c) {
   if (!fl.lordFell && u > 1.12) {
     fl.lordFell = true;
     safe(() => {
-      g.fx.shockwave(m.x, m.y + 0.05, m.z, SHADE.dust, 6);
+      shock(g, m.x, m.y + 0.05, m.z, SHADE.dust, 6);
       g.vfx.ring(m.x, m.y + 0.12, m.z, { r0: 0.6, r1: 8, life: 0.7, color: SHADE.violet, thick: 0.24 });
       g.vfx.plume(m.x, m.y + 0.8, m.z, { color: [SHADE.shadow, SHADE.shadowHi, SHADE.violetDeep], count: 20, spread: 1.8, out: 2.4, up: 2.2, size: 1.6, life: 2, tall: 2 });
-      g.fx.burst(m.x, m.y + 0.8, m.z, [...DARK, SHADE.violet], 34, 6, 0.15, 1.0, 9, 4);
+      scatter(g, m.x, m.y + 0.8, m.z, [...DARK, SHADE.violet], 34, 6, 0.15, 1.0, 9, 4);
       g.audio.tone(40, 1.0, 'sawtooth', 0.2, -14);
       g.shake(0.6);
     });
@@ -511,6 +547,8 @@ const LORDS = {
   shadowking: { boss: king, body: KING, dies: kingDies },
 };
 export const TYPES = new Set(THRONE_LORDS);
+/** The poses keep the blow's own time (src/entities/strokes.js). */
+export const LEAD = 0;
 export const DEFS = { ...juggernaut.DEFS, ...king.DEFS };
 export const FX = { ...juggernaut.FX, ...king.FX };
 const of = (m) => LORDS[m.type];

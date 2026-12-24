@@ -412,19 +412,22 @@ export function animate(m, dt, ctx) {
     gaitAmp = 0;
   } else if (st === 'snapwind') {
     const w = clamp(sc / dur(m, st), 0, 1);
-    crouch = 0.5 + w * 0.2;
-    neckX = 0.55;
-    headX = -0.3;
-    jaw = 0.3 + w * 0.5;
+    crouch = 0.5 + w * 0.42;
+    neckX = 0.55 - w * 0.5;
+    headX = -0.3 - w * 0.16 + Math.sin(sc * 47) * 0.02;
+    jaw = 0.3 + w * 0.7;
     tailLow = 0.05;
     ears = 1;
     gaitAmp = 0;
   } else if (st === 'snap') {
     const u = clamp(sc / DUR.snap, 0, 1);
-    crouch = 0.2;
-    neckX = 0.1 - u * 0.2;
-    headX = 0.1;
-    jaw = 0.85 * (1 - clamp(u * 3, 0, 1)) + 0.05;
+    const hold = 1 - clamp((sc - 0.24) / 0.2, 0, 1);
+    crouch = 0.16;
+    stretch = 0.42 * hold;
+    // The whole neck goes out after the bite, and it shakes what it has.
+    neckX = -0.05 + 0.34 * hold;
+    headX = 0.16 * hold + (sc > 0.11 ? Math.sin(sc * 52) * 0.09 * hold : 0);
+    jaw = 1.0 * (1 - clamp((u - 0.28) * 4.5, 0, 1)) + 0.05;
     tailLow = 0.05;
     ears = 1;
     rise = 0.2;
@@ -444,7 +447,7 @@ export function animate(m, dt, ctx) {
     stretch = clamp(Math.sin(u * Math.PI) * 1.1, 0, 1);
     neckX = -0.1;
     headX = 0.05;
-    jaw = m.hitDone ? 0.1 : 0.85;
+    jaw = m.hitDone || (m.serverAuthoritative && sc > 0.23) ? 0.1 : 0.95;
     tailLow = -0.15;
     tailSway = 0.02;
     ears = 1;
@@ -530,7 +533,7 @@ export function animate(m, dt, ctx) {
   } else {
     m._gD = 0;
     m._gA = 0;
-    rootY = Math.sin(clamp(sc / DUR.lunge, 0, 1) * Math.PI) * 0.35;
+    rootY = Math.sin(clamp(sc / DUR.lunge, 0, 1) * Math.PI) * (m.serverAuthoritative ? 0.5 : 0.35);
   }
   rootY += Math.abs(Math.sin(cyc)) * 0.02 * gaitK * (0.4 + gallop);
 

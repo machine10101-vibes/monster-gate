@@ -1,4 +1,5 @@
 import { cleanAct } from '../src/net/hunterAct.js';
+import { specialIn } from '../src/data/bossSpecials.js';
 /** Protocol v1 helpers. See server/PROTOCOL.md. */
 
 /** Highest health a hunter can have: 20 base, 10 per Stamina level to 99, gear and talents on top. */
@@ -356,6 +357,9 @@ export function monsterView(m, now = null) {
     alive: m.hp > 0,
     // Where a thrown attack was aimed, while it is being thrown (the Orc Warlock's fel bolt, src/data/orcWarband.js).
     ...(Array.isArray(m.aim) && m.state === 'attack' ? { aim: m.aim } : {}),
+    // A boss in its signature attack (src/data/bossSpecials.js): where it began and faced, where it aims, and which cast
+    // of it this is. Every screen lays the same marks from it.
+    ...(m.special && specialIn(m.type, m.state) ? { sp: [m.special.x, m.special.z, m.special.yaw, m.special.ax, m.special.az, m.special.n] } : {}),
   };
 }
 

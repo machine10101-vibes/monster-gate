@@ -91,9 +91,10 @@ export class FX {
         transparent: true,
         depthWrite: false,
         depthTest: true,
+        // Drawn well in front of the floor: a painted one (the Wicker Harvester's barn) is pulled forward itself, by 3.
         polygonOffset: true,
-        polygonOffsetFactor: -1,
-        polygonOffsetUnits: -1,
+        polygonOffsetFactor: -6,
+        polygonOffsetUnits: -6,
         side: THREE.DoubleSide,
         uniforms: { uProg: { value: 0 }, uA: { value: 0 }, uCol: { value: new THREE.Color(0xff4a3a) }, uShape: { value: 0 }, uInner: { value: 0 } },
         vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,

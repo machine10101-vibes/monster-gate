@@ -2,6 +2,7 @@ import { clamp } from '../engine/voxel.js';
 import { GRIM } from '../data/grimthresh.js';
 import { TAU, turn, strike, angDiff, stateClock, ease3, packmates } from './beastMove.js';
 import { monsterEvents } from './monsterDice.js';
+import { scatter } from './impactFx.js';
 
 /**
  * Strawling: child-sized scarecrows of straw and sackcloth, button-eyed, sickles for hands, that stand in packs on
@@ -46,7 +47,7 @@ function hurl(m, P) {
   const y0 = m.y + 1.4;
   const vy = (P.pos.y + 0.8 - y0 + 0.5 * G * T * T) / T;
   g.spawnProjectile({ owner: 'enemy', kind: 'ember', x: m.x + Math.sin(a) * 0.7, y: y0, z: m.z + Math.cos(a) * 0.7, vx: Math.sin(a) * THROW.speed, vz: Math.cos(a) * THROW.speed, vy, gravity: G, dmg: Math.max(2, m.def.dmg - 1), life: T + 0.8, r: 0.4 });
-  g.fx.burst(m.x + Math.sin(a) * 0.7, y0, m.z + Math.cos(a) * 0.7, [GRIM.flameHi, GRIM.ember, GRIM.strawHi], 10, 3, 0.09, 0.4);
+  scatter(g, m.x + Math.sin(a) * 0.7, y0, m.z + Math.cos(a) * 0.7, [GRIM.flameHi, GRIM.ember, GRIM.strawHi], 10, 3, 0.09, 0.4);
   g.audio.tone(260, 0.16, 'triangle', 0.05, -160);
 }
 

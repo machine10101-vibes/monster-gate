@@ -4,6 +4,8 @@ import { FEL_BOLT, felBoltMs } from '../data/orcWarband.js';
 import { DAWN, DAWN_GUARDS, HELL_BOLT, LIGHT_BOLT, THRONE_CASTERS, THRONE_GUARDS } from '../data/throneLords.js';
 import { KNIGHT_BUSY, animateKnight, knightDur, knightHoldsWarn, knightThink } from './knightAI.js';
 import { buildDawnMarshal, buildHellMarshal, buildHellThroneguard, buildHellcaster, buildHolyThroneguard, buildLightbearer } from './throneGuards.js';
+import { gust, scatter, shock, spray } from './impactFx.js';
+import { soilOf } from './strikeFx.js';
 
 /**
  * The knights sworn to the two thrones (src/data/throneHalls.js): Dawnspire's before the Holy Juggernaut, Hellspire's
@@ -85,12 +87,13 @@ function throwBolt(m, ax, ay, az, looksOnly) {
     from.localToWorld(at.set(0, 0, m.model.headAt || 1));
   }
   const dist = Math.hypot(ax - m.x, az - m.z);
+  m.shotAt = [ax, ay, az];
   const T = looksOnly ? Math.max(0.12, felBoltMs(dist) / 1000 - (m.t || 0)) : Math.max(0.12, dist / FEL_BOLT.speed);
   const life = looksOnly ? T : T + (FEL_BOLT.carry + 2) / FEL_BOLT.speed;
   const col = light ? LIGHT : FIRE;
   g.spawnProjectile?.({ owner: 'enemy', kind: light ? 'lightbolt' : 'hellbolt', x: at.x, y: at.y, z: at.z, vx: (ax - at.x) / T, vy: (ay - at.y) / T, vz: (az - at.z) / T, dmg: looksOnly ? 0 : m.def.dmg, life, r: 0.3, ...(looksOnly ? { cosmetic: true, pierce: true } : {}) });
   g.vfx?.flash?.(at.x, at.y, at.z, light ? DAWN.gold : 0xff5a1a, 2.8, 0.18);
-  g.fx.burst(at.x, at.y, at.z, col, 14, 5, 0.09, 0.32, 0, 0.6);
+  scatter(g, at.x, at.y, at.z, col, 14, 5, 0.09, 0.32, 0, 0.6);
   g.audio.tone(light ? 720 : 200, 0.3, light ? 'triangle' : 'sawtooth', 0.11, light ? -260 : -110);
   g.audio.tone(light ? 240 : 62, 0.25, 'triangle', 0.07, 30);
 }
@@ -179,13 +182,12 @@ export function serverState(m, next) {
     } else if (holy(m)) {
       const ix = m.x + s * 2.2 * k;
       const iz = m.z + c * 2.2 * k;
-      g.vfx.slashArc(m.x + s * 0.4, m.y + 2.2 * k, m.z + c * 0.4, m.yaw, { radius: 2.8 * k, thick: 1.3, sweep: 2.3, color: DAWN.gold, hot: 0xffffff, tilt: 1.45, life: 0.28, sweepT: 0.12, tail: 0.92 });
-      g.fx.ring(ix, m.y + 0.25, iz, DAWN.blue, 16, 3.6 * k, 0.1, 0.4);
-      g.fx.burst(ix, m.y + 0.4, iz, LIGHT, 14, 4, 0.11, 0.6, 6, 2);
+      spray(g, ix, m.y + 0.25, iz, DAWN.blue, 16, 3.6 * k, 0.1, 0.4);
+      scatter(g, ix, m.y + 0.4, iz, LIGHT, 14, 4, 0.11, 0.6, 6, 2);
       g.audio.tone(58, 0.4, 'square', 0.13, -20);
     } else {
-      g.vfx.slashArc(m.x + s * 0.4, m.y + 1.6 * k, m.z + c * 0.4, m.yaw, { radius: 3.1 * k, thick: 1.5, sweep: 2.9, color: 0xff3a1a, hot: 0xffd0a0, tilt: 0.3, life: 0.32, sweepT: 0.15, tail: 0.9 });
-      g.fx.burst(m.x + s * 2.1 * k, m.y + 1.0, m.z + c * 2.1 * k, FIRE, 12, 4, 0.1, 0.55, 3, 2);
+      gust(g, m.x, m.y, m.z, m.yaw, 3.1 * k, soilOf(m.type), { wide: 1, flip: 1, secs: 0.12 });
+      scatter(g, m.x + s * 2.1 * k, m.y + 1.0, m.z + c * 2.1 * k, FIRE, 12, 4, 0.1, 0.55, 3, 2);
       g.audio.tone(170, 0.2, 'square', 0.12, -120);
     }
   } catch { /* node tests and the model viewer stub fx */ }
@@ -221,8 +223,8 @@ export function dead(m, dt, { u, dissolve, ease, bs, fl }) {
   }
   if (!fl.land && u > 0.58) {
     fl.land = true;
-    g.fx.shockwave(m.x, m.y, m.z, light ? 0xfff0d0 : 0x6a5a58, 3 * bs);
-    g.fx.ring(m.x, m.y + 0.3, m.z, light ? DAWN.blue : 0xff3a1a, 20, 5, 0.12, 0.5);
+    shock(g, m.x, m.y, m.z, light ? 0xfff0d0 : 0x6a5a58, 3 * bs);
+    spray(g, m.x, m.y + 0.3, m.z, light ? DAWN.blue : 0xff3a1a, 20, 5, 0.12, 0.5);
     g.shake(0.3);
   }
   const k2 = dissolve(1.2, 0.9, FX[m.type].death, 5);

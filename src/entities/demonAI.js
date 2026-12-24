@@ -4,6 +4,7 @@ import { monsterVoice } from '../net/hunterSound.js';
 import { buildLesserDemon, buildGreaterDemon, DEMON_COLORS, DEMON_LEG, DEMON_UNIT, CHAIN_SEG, GREATER_DEMON_SCALE } from './demonModel.js';
 import { TAU, turn, tween, stateClock, chainEnd, strike, ease3, angDiff } from './beastMove.js';
 import { momentOf } from './monsterDice.js';
+import { shock } from './impactFx.js';
 
 /**
  * The demons of the volcanic wastes. Both walk upright, hunched, with their shackled arms hanging and the broken
@@ -119,7 +120,7 @@ function land(m) {
   try {
     const v = voice(m);
     if (K.both) {
-      g.fx.shockwave(fx, m.y, fz, 0xff5a1a, 1.7 * bs);
+      shock(g, fx, m.y, fz, 0xff5a1a, 1.7 * bs);
       g.fx.dust(fx, m.y, fz, 11, 2.4, 0x4a3a36);
       v.tone(48, 0.28, 'square', 0.13, -20);
       v.tone(1500, 0.09, 'square', 0.04, -700);
