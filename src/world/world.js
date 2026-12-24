@@ -680,7 +680,8 @@ export class World {
     this.tideDen = buildTideDen(this);
     // Casindora's underground instances: the Durnhal Deeps, the Falenstine Sewers, the Copperhold Deep Mine and
     // the Blackrock Delve, the two dens of giants under the cyclops camps (the Titan's Fold and the Emberdeep), the
-    // Hellmaw under the Broken Seal and the Tomb of Riddles under the Buried Sphinx.
+    // Hellmaw under the Broken Seal, the Tomb of Riddles under the Buried Sphinx, Castle Hollowmere under its lake and
+    // the Loomdeep under the Silent Well.
     const cas = buildCasindoraDens(this);
     this.durnhalDeeps = cas.deeps;
     this.falenstineSewers = cas.sewers;
@@ -2307,7 +2308,8 @@ export class World {
   /**
    * A rune gate at the side of a level piece of ground, facing into it: the way down into the Titan's Fold (Oneye
    * Mesa, src/world/titanFold.js), the Emberdeep (Cindereye Camp, src/world/emberdeep.js), the Hellmaw (the Broken
-   * Seal, src/world/hellmaw.js) or the Tomb of Riddles (the Buried Sphinx, src/world/riddleTomb.js).
+   * Seal, src/world/hellmaw.js), the Tomb of Riddles (the Buried Sphinx, src/world/riddleTomb.js), Castle Hollowmere
+   * (the Drowned Road, src/world/hollowmere.js) or the Loomdeep (the Silent Well, src/world/loomdeep.js).
    */
   placeCampGate(den, def, name, color) {
     if (!den || !this.lands?.some((l) => l.kind === 'falenstine')) return;
