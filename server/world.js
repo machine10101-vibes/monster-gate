@@ -72,6 +72,8 @@ import { PIT_TYRANT, PIT_TYRANT_COOLDOWN, PIT_TYRANT_LUNGE, PIT_TYRANT_RAGE, PIT
 import { GREAT_SPHINX, GREAT_SPHINX_COOLDOWN, GREAT_SPHINX_LUNGE, GREAT_SPHINX_RAGE, GREAT_SPHINX_RING, GREAT_SPHINX_SKILLS, GREAT_SPHINX_STATES } from '../src/data/greatSphinx.js';
 import { throneHallAt } from '../src/data/throneHalls.js';
 import { THRONE_CASTERS, THRONE_KITS, THRONE_STATES } from '../src/data/throneLords.js';
+import { GRAND_KITS } from '../src/data/greatKits.js';
+import { GRAND_CASTERS } from '../src/data/grandMobs.js';
 import { cleanHunterFx, cleanTalents, cleanWornEnchants, hunterFxPoint } from '../src/net/hunterFx.js';
 import { ENCHANT_BY_ID, armorGuards } from '../src/data/enchanting.js';
 import { CHICKEN_FLEE_RANGE, CHICKEN_LEASH, CHICKEN_RUN, CHICKEN_WALK } from '../src/data/chickens.js';
@@ -142,10 +144,10 @@ const CYCLOPS_KING_KIT = { skills: CYCLOPS_KING_SKILLS, cooldown: CYCLOPS_KING_C
 const MAGMA_LORD_KIT = { skills: MAGMA_LORD_SKILLS, cooldown: MAGMA_LORD_COOLDOWN, rage: MAGMA_LORD_RAGE, hits: MAGMA_LORD.hits, pick: MAGMA_LORD.pick, ring: MAGMA_LORD_RING, speed: 3.1, lunge: MAGMA_LORD_LUNGE };
 const PIT_TYRANT_KIT = { skills: PIT_TYRANT_SKILLS, cooldown: PIT_TYRANT_COOLDOWN, rage: PIT_TYRANT_RAGE, hits: PIT_TYRANT.hits, pick: PIT_TYRANT.pick, ring: PIT_TYRANT_RING, speed: 3.2, lunge: PIT_TYRANT_LUNGE };
 const GREAT_SPHINX_KIT = { skills: GREAT_SPHINX_SKILLS, cooldown: GREAT_SPHINX_COOLDOWN, rage: GREAT_SPHINX_RAGE, hits: GREAT_SPHINX.hits, pick: GREAT_SPHINX.pick, ring: GREAT_SPHINX_RING, speed: 3.4, lunge: GREAT_SPHINX_LUNGE };
-/** The bosses the shared brain runs (tickAreaBoss), by type: the two giants, the two of Casindora's newest dens, the Holy Juggernaut and the Shadow King. */
-const AREA_BOSS_KITS = { cyclopsking: CYCLOPS_KING_KIT, magmalord: MAGMA_LORD_KIT, pittyrant: PIT_TYRANT_KIT, greatsphinx: GREAT_SPHINX_KIT, ...THRONE_KITS };
+/** The bosses the shared brain runs (tickAreaBoss), by type: the two giants, the Pit Tyrant and the Great Sphinx, the Holy Juggernaut and the Shadow King, and the twenty of Castle Hollowmere and the Loomdeep. */
+const AREA_BOSS_KITS = { ...GRAND_KITS, cyclopsking: CYCLOPS_KING_KIT, magmalord: MAGMA_LORD_KIT, pittyrant: PIT_TYRANT_KIT, greatsphinx: GREAT_SPHINX_KIT, ...THRONE_KITS };
 /** The giants, cinderkin, demons, tomb guards and throne knights who stand off and throw down a marked line, as the Orc Warlock does. */
-const GIANT_SHOOTERS = new Set(['cyclopshurler', 'stoneseer', 'embercaster', 'flamecaller', 'hellcaller', 'embalmer', 'sunvizier', ...THRONE_CASTERS]);
+const GIANT_SHOOTERS = new Set(['cyclopshurler', 'stoneseer', 'embercaster', 'flamecaller', 'hellcaller', 'embalmer', 'sunvizier', ...THRONE_CASTERS, ...GRAND_CASTERS]);
 import { FISHING_CHARTER as CHARTER, inFishingCharter } from '../src/data/fishingCharter.js';
 import { TIDE_DEN, inGrandiosePool, inTideDen, onTideGround } from '../src/data/tideDen.js';
 import { darksycleFloorAt, inDarksycleDen } from '../src/data/darksycleDen.js';

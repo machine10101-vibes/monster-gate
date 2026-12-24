@@ -4,6 +4,8 @@ import { normalizeFocus, splitWhole } from '../src/data/combatStats.js';
 import { isArrow, recoverArrows, tallyArrow } from '../src/data/arrowRecovery.js';
 import { splitGold, splitXp } from '../src/social/rewards.js';
 import { THRONE_GUARDS, THRONE_LORDS } from '../src/data/throneLords.js';
+import { GRAND_TYPES } from '../src/data/grandBosses.js';
+import { GRAND_MOB_TYPES } from '../src/data/grandMobs.js';
 
 const MAX_DAMAGE = 250;
 const ATTACK_RANGE = 6;
@@ -25,7 +27,7 @@ export function areaIsolated(zone) {
 /** Monsters that keep their attack through a hit (solo: Monster.takeHit heavy types). */
 /** How long the fallen of a crew wait for a fight that was abandoned before they return anyway. */
 const CREW_STALE_MS = 240000;
-const HEAVY = new Set(['budgedragon', 'giantbudgedragon', 'varkarn', 'tuskbeetle', 'morrowgaunt', 'gloamhound', 'bellwarden', 'shellscuttler', 'velthra', 'thornling', 'skyrend', 'stormfledgling', 'quagmaw', 'bogling', 'grimthresh', 'strawling', 'sobekar', 'sickleraptor', 'pirateking', 'drownedpirate', 'firstmate', 'darkprince', 'shadowguard', 'blackrockking', 'slagmaster', 'cyclopsking', 'herdmaster', 'stoneseer', 'cyclopsbrute', 'cyclopshurler', 'magmalord', 'furnacewarden', 'flamecaller', 'cinderthrall', 'embercaster', 'lavabudgedragon', 'darksycledragon', 'volcanum', 'snowyeti', 'yetiking', 'giantsnowwolf', 'demonknight', 'holyknight', 'keepwarden', ...THRONE_GUARDS, ...THRONE_LORDS, 'trex', 'sandworm', 'pittyrant', 'chainwarden', 'hellbrute', 'hellcaller', 'greatsphinx', 'sunvizier', 'embalmer']);
+const HEAVY = new Set([...GRAND_TYPES, ...GRAND_MOB_TYPES, 'budgedragon', 'giantbudgedragon', 'varkarn', 'tuskbeetle', 'morrowgaunt', 'gloamhound', 'bellwarden', 'shellscuttler', 'velthra', 'thornling', 'skyrend', 'stormfledgling', 'quagmaw', 'bogling', 'grimthresh', 'strawling', 'sobekar', 'sickleraptor', 'pirateking', 'drownedpirate', 'firstmate', 'darkprince', 'shadowguard', 'blackrockking', 'slagmaster', 'cyclopsking', 'herdmaster', 'stoneseer', 'cyclopsbrute', 'cyclopshurler', 'magmalord', 'furnacewarden', 'flamecaller', 'cinderthrall', 'embercaster', 'lavabudgedragon', 'darksycledragon', 'volcanum', 'snowyeti', 'yetiking', 'giantsnowwolf', 'demonknight', 'holyknight', 'keepwarden', ...THRONE_GUARDS, ...THRONE_LORDS, 'trex', 'sandworm', 'pittyrant', 'chainwarden', 'hellbrute', 'hellcaller', 'greatsphinx', 'sunvizier', 'embalmer']);
 
 function distance(a, b) { return Math.hypot((a.x || 0) - (b.x || 0), (a.z || 0) - (b.z || 0)); }
 function orderedMembers(party, players, zone, runId = null) {

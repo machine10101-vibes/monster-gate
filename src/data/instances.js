@@ -14,6 +14,7 @@ import { inSobekarDen } from './sobekarDen.js';
 import { inPirateCove } from './pirateCove.js';
 import { inSunlessCourt } from './sunlessCourt.js';
 import { inTideDen } from './tideDen.js';
+import { grandBossesOf } from './grandBosses.js';
 import { DAWN_THRONE, HELL_THRONE } from './throneHalls.js';
 import { DAWN_GUARDS, HELL_GUARDS } from './throneLords.js';
 import { CAS_DENS, inCasDen } from './casindoraDens.js';
@@ -57,6 +58,8 @@ export const INSTANCES = [
   cas('emberdeep', 'magmalord', ['cinderthrall', 'embercaster', 'furnacewarden', 'flamecaller', 'magmalord']),
   cas('hellmaw', 'pittyrant', ['hellbrute', 'hellcaller', 'chainwarden', 'pittyrant']),
   cas('riddletomb', 'greatsphinx', ['tombjackal', 'embalmer', 'sunvizier', 'greatsphinx']),
+  cas('hollowmere', 'sunlessduke', ['courtthrall', 'bloodacolyte', 'gravehusk', ...grandBossesOf('hollowmere')]),
+  cas('loomdeep', 'ysmera', ['silkling', 'hiveguard', 'mothcaller', ...grandBossesOf('loomdeep')]),
 ];
 
 const BY_ID = new Map(INSTANCES.map((i) => [i.id, i]));

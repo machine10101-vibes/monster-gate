@@ -10,7 +10,8 @@ import { denPosts } from './casindoraDens.js';
  * The den's side of it: who stands where, which hall each belongs to, and the wards between the halls.
  *   den       one of CAS_DENS
  *   boss      the boss's monster type
- *   wards     [crew, fromRoom, toRoom, tunnelHalfWidth] for each ward, in the order they are met
+ *   wards     [crew, fromRoom, toRoom, tunnelHalfWidth, name] for each ward, in the order they are met; `name` where
+ *             the crew it waits for is not that of the hall it hangs in
  *   ring      { room, dz, r }: the ground the boss keeps to, round the middle of his hall moved `dz` cells
  */
 export function denKit(den, boss, wards, ring) {
@@ -26,7 +27,7 @@ export function denKit(den, boss, wards, ring) {
    * middle of the ward, (nx, nz) the way on, `half` its half width (wider than the tunnel, so it cannot be walked
    * round). The same shape as the pirate cove's wards, so `coveWardStep` (src/data/pirateCove.js) keeps them.
    */
-  const gates = wards.map(([n, from, to, hw]) => {
+  const gates = wards.map(([n, from, to, hw, name]) => {
     const A = room(from);
     const B = room(to);
     const dx = B.x - A.x;
@@ -35,8 +36,8 @@ export function denKit(den, boss, wards, ring) {
     const nx = dx / L;
     const nz = dz / L;
     // Clear of the hall's wall (a wall wobbles up to 12% past its radius) by a few strides.
-    const s = A.r * 1.12 + 3.5;
-    return { crew: n, name: A.name, room: from, x: den.ox + A.x + nx * s, z: den.oz + A.z + nz * s, nx, nz, half: hw + 2.6 };
+    const s = (A.box ? Math.min(A.box[0] / Math.max(0.001, Math.abs(nx)), A.box[1] / Math.max(0.001, Math.abs(nz))) : A.r * 1.12) + 3.5;
+    return { crew: n, name: name || A.name, room: from, x: den.ox + A.x + nx * s, z: den.oz + A.z + nz * s, nx, nz, half: hw + 2.6 };
   });
   const R = room(ring.room);
   return {
@@ -59,7 +60,9 @@ export function denKit(den, boss, wards, ring) {
  * The boss's side of it. `skills` maps a name to one attack:
  *   blast   a circle of radius `r` round a point `off` ahead of him
  *   line    a band `w` wide and `l` long from his feet, straight ahead
- *   fan     three such bands, one straight ahead and one `spread` to either side
+ *   fan     such bands spread before him, `spread` apart: three of them, or as many as `arms`
+ *   cross   such bands all the way round him, `arms` of them evenly spaced, the first straight ahead
+ *   rain    `n` circles of radius `r` evenly round him, `out` from his feet, the first straight ahead
  *   ring    the ground from `r0` to `r` round him (right beside him is safe)
  * with `dmg`, `knock`, `wind` and `strike` (seconds), the `range` it is used within, `min` where it is only for
  * hunters some way off, `lunge` where the strike carries him forward, and `rage` where it is his only once he is
@@ -84,12 +87,25 @@ export function bossKit(skills) {
     return fresh[Math.min(fresh.length - 1, Math.floor(roll * fresh.length))];
   };
 
-  /** The yaws of the bands an attack is made of: one for a line, three for a fan. */
+  /** The yaws of the bands an attack is made of: one for a line, three or more for a fan, all round him for a cross. */
   const lines = (skill, yaw) => {
     const s = skills[skill];
     if (!s) return [];
-    if (s.shape === 'fan') return [yaw - s.spread, yaw, yaw + s.spread];
+    const n = s.arms || 3;
+    if (s.shape === 'fan') return Array.from({ length: n }, (_, i) => yaw + (i - (n - 1) / 2) * s.spread);
+    if (s.shape === 'cross') return Array.from({ length: n }, (_, i) => yaw + (i * Math.PI * 2) / n);
     return s.shape === 'line' ? [yaw] : [];
+  };
+
+  /** The middles of the circles an attack is made of: one for a blast, `n` for a rain. */
+  const spots = (skill, x, z, yaw) => {
+    const s = skills[skill];
+    if (s?.shape === 'blast') return [blastAt(skill, x, z, yaw)];
+    if (s?.shape !== 'rain') return [];
+    return Array.from({ length: s.n }, (_, i) => {
+      const a = yaw + (i * Math.PI * 2) / s.n;
+      return { x: x + Math.sin(a) * s.out, z: z + Math.cos(a) * s.out };
+    });
   };
 
   /** The middle of an attack's circle, for those that land away from him. */
@@ -110,6 +126,7 @@ export function bossKit(skills) {
       const c = blastAt(skill, x, z, yaw);
       return Math.hypot(px - c.x, pz - c.z) <= s.r + pad;
     }
+    if (s.shape === 'rain') return spots(skill, x, z, yaw).some((c) => Math.hypot(px - c.x, pz - c.z) <= s.r + pad);
     return lines(skill, yaw).some((a) => {
       const fx = Math.sin(a);
       const fz = Math.cos(a);
@@ -119,5 +136,5 @@ export function bossKit(skills) {
     });
   };
 
-  return { skills, states, lunge, pick, lines, blastAt, hits };
+  return { skills, states, lunge, pick, lines, spots, blastAt, hits };
 }

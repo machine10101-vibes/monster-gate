@@ -10,6 +10,8 @@
  */
 
 import { THRONE_GUARDS, THRONE_LORDS } from '../src/data/throneLords.js';
+import { GRAND_BOSSES, GRAND_TYPES } from '../src/data/grandBosses.js';
+import { GRAND_MOBS } from '../src/data/grandMobs.js';
 
 export const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -22,11 +24,12 @@ const HEAVY = new Set([
   'darkprince', 'shadowguard', 'blackrockking', 'slagmaster',
   'cyclopsking', 'herdmaster', 'stoneseer', 'cyclopsbrute', 'cyclopshurler', 'magmalord', 'furnacewarden', 'flamecaller', 'cinderthrall', 'embercaster',
   'pittyrant', 'chainwarden', 'hellbrute', 'hellcaller', 'greatsphinx', 'sunvizier', 'embalmer',
-  ...THRONE_GUARDS, ...THRONE_LORDS,
+  ...THRONE_GUARDS, ...THRONE_LORDS, ...GRAND_TYPES, 'courtthrall', 'hiveguard',
 ]);
 
 /** How far apart two monsters keep (each one's share of it), by kind; 0.7 for the rest. */
 const BODY = {
+  ...Object.fromEntries([...Object.entries(GRAND_BOSSES), ...Object.entries(GRAND_MOBS)].map(([type, b]) => [type, b.radius])),
   trex: 2.2, snowyeti: 1.4, yetiking: 3, budgedragon: 1.2, lavabudgedragon: 1.2, giantbudgedragon: 3, sandworm: 1.4,
   varkarn: 2.4, morrowgaunt: 2.2, bellwarden: 2.4, quagmaw: 2.4, grimthresh: 2, velthra: 2, skyrend: 2.2,
   tiger: 0.9, oasiscroc: 1, giantsnowwolf: 1, demonknight: 0.9, holyknight: 0.9, keepwarden: 1, grizzly: 1.3, lesserdemon: 0.8, greaterdemon: 1.3, sobekar: 2.6, sickleraptor: 0.9, pirateking: 1.3, firstmate: 1, darkprince: 1.3, shadowguard: 1, blackrockking: 1.5, slagmaster: 1.1,

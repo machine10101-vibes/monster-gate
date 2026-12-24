@@ -9,7 +9,8 @@
  * src/data/cyclopsKing.js) and the Emberdeep under the caldera at Cindereye Camp (the Magma Lord,
  * src/data/magmaLord.js), and two that stand alone in the wilds: the Hellmaw under the Broken Seal in the ash country
  * (the Pit Tyrant, src/data/pitTyrant.js) and the Tomb of Riddles under the Buried Sphinx on the southern dunes (the
- * Great Sphinx, src/data/greatSphinx.js).
+ * Great Sphinx, src/data/greatSphinx.js), and the two great ones, ten bosses in each: Castle Hollowmere and the
+ * Loomdeep (src/data/greatDens.js).
  *
  * Pure data and plain functions, shared by the client's den builder (src/world/casindoraDens.js), the World 1 server
  * (which spawns the dens' monsters and the mine's ore nodes, and cannot import the world builder) and the tests.
@@ -20,6 +21,7 @@
  */
 import { PADS, CAS_ORIGIN, CAS_TILE } from './casindora.js';
 import { FALENSTINE } from './falenstine.js';
+import { HOLLOWMERE_DEN, LOOMDEEP_DEN } from './greatDens.js';
 
 const T = CAS_TILE;
 const padOf = (id) => PADS.find((p) => p.id === id);
@@ -466,12 +468,16 @@ export const CAS_DENS = {
     delay: 150,
     level: 90,
   },
+  hollowmere: HOLLOWMERE_DEN,
+  loomdeep: LOOMDEEP_DEN,
 };
 
 CAS_DENS.titanfold.outer = campDoor('oneye');
 CAS_DENS.emberdeep.outer = campDoor('cindereye');
 CAS_DENS.hellmaw.outer = lonelyDoor('broken-seal', -9);
 CAS_DENS.riddletomb.outer = lonelyDoor('buried-sphinx', 6);
+CAS_DENS.hollowmere.outer = lonelyDoor('drowned-road', -7);
+CAS_DENS.loomdeep.outer = lonelyDoor('silent-well', -5);
 CAS_DENS.blackrock.outer = blackrockDoor();
 CAS_DENS.deeps.outer = durnhalDoor();
 CAS_DENS.mine.outer = copperholdDoor();
@@ -506,19 +512,90 @@ export function denNoise(x, z, s = 0) {
 
 const roomById = (den, id) => den.rooms.find((r) => r.id === id);
 
-/** How far out a room's wall is in the direction of angle a: round rooms wobble, the sewer's square rooms do not. */
+/** How far out a room's wall is in the direction of angle a: round rooms wobble, the sewer's square rooms and a `box: [halfWidth, halfDepth]` do not. */
 function roomReach(room, dx, dz) {
+  if (room.box) return Math.max(Math.abs(dx) / room.box[0], Math.abs(dz) / room.box[1]);
   if (room.square) return Math.max(Math.abs(dx), Math.abs(dz)) / room.r;
   const a = Math.atan2(dz, dx);
   const wob = 1 + (denNoise(Math.cos(a) * 2.2 + room.x, Math.sin(a) * 2.2 + room.z, 11) - 0.5) * 0.24;
   return Math.hypot(dx, dz) / (room.r * wob);
 }
 
+/**
+ * A maze laid over a `box` room: `maze: { cell, wall, seed, loops, wander, clear }`, ways `cell - wall` wide between walls
+ * `wall` thick, `loops` the share of dead ends opened into their neighbour, `wander` how far its walls stray from the
+ * straight, `clear` [x, z, r] a round clearing. Every tunnel that reaches the box has a way in. Returns
+ * (x, z) -> true where it is wall. The same maze on every screen and on the server.
+ */
+function layMaze(den, room) {
+  const { cell, wall, seed = 1, loops = 0.3, wander = 0, clear } = room.maze;
+  const [hw, hd] = room.box;
+  const cols = Math.floor((hw * 2) / cell);
+  const rows = Math.floor((hd * 2) / cell);
+  const x0 = room.x - (cols * cell) / 2;
+  const z0 = room.z - (rows * cell) / 2;
+  const at = (c, r) => r * cols + c;
+  const links = new Set();
+  const join = (a, b) => links.add(a < b ? `${a}:${b}` : `${b}:${a}`);
+  const joined = (a, b) => links.has(a < b ? `${a}:${b}` : `${b}:${a}`);
+  const around = (c, r) => [[c, r - 1], [c + 1, r], [c, r + 1], [c - 1, r]].filter(([a, b]) => a >= 0 && b >= 0 && a < cols && b < rows);
+  // Grown from the middle, always from the newest cell that still has an unvisited neighbour.
+  const seen = new Set([at(cols >> 1, rows >> 1)]);
+  const trail = [[cols >> 1, rows >> 1]];
+  for (let n = 0; trail.length; n++) {
+    const [c, r] = trail[trail.length - 1];
+    const next = around(c, r).filter(([a, b]) => !seen.has(at(a, b)));
+    if (!next.length) {
+      trail.pop();
+      continue;
+    }
+    const [a, b] = next[Math.floor(hash(c * 7 + n, r * 13 + n, seed) * next.length)];
+    join(at(c, r), at(a, b));
+    seen.add(at(a, b));
+    trail.push([a, b]);
+  }
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const near = around(c, r);
+    const shut = near.filter(([a, b]) => !joined(at(c, r), at(a, b)));
+    if (near.length - shut.length === 1 && shut.length && hash(c, r, seed + 5) < loops) join(at(c, r), at(...shut[Math.floor(hash(c, r, seed + 6) * shut.length)]));
+  }
+  // Where each tunnel comes in: the cell of the rim its line crosses.
+  const doors = new Set();
+  for (const [a, b] of den.tunnels) {
+    if (a !== room.id && b !== room.id) continue;
+    const o = roomById(den, a === room.id ? b : a);
+    const dx = o.x - room.x;
+    const dz = o.z - room.z;
+    const k = Math.min(hw / Math.max(0.001, Math.abs(dx)), hd / Math.max(0.001, Math.abs(dz)));
+    const c = Math.max(0, Math.min(cols - 1, Math.floor((room.x + dx * k - x0) / cell)));
+    const r = Math.max(0, Math.min(rows - 1, Math.floor((room.z + dz * k - z0) / cell)));
+    doors.add(Math.abs(dx) * hd > Math.abs(dz) * hw ? `${dx > 0 ? cols : -1}:${r}` : `${c}:${dz > 0 ? rows : -1}`);
+  }
+  const way = (c, r, a, b) => (a < 0 || b < 0 || a >= cols || b >= rows ? doors.has(`${a}:${b}`) : joined(at(c, r), at(a, b)));
+  return (px, pz) => {
+    if (clear && Math.hypot(px - clear[0], pz - clear[1]) < clear[2]) return false;
+    const x = px + (wander ? (denNoise(px * 0.21, pz * 0.21, seed + 8) - 0.5) * wander : 0) - x0;
+    const z = pz + (wander ? (denNoise(px * 0.21, pz * 0.21, seed + 9) - 0.5) * wander : 0) - z0;
+    const c = Math.max(0, Math.min(cols - 1, Math.floor(x / cell)));
+    const r = Math.max(0, Math.min(rows - 1, Math.floor(z / cell)));
+    const u = x - c * cell;
+    const v = z - r * cell;
+    const e = wall / 2;
+    const side = u < e ? -1 : u > cell - e ? 1 : 0;
+    const end = v < e ? -1 : v > cell - e ? 1 : 0;
+    if (side && end) return true;
+    return side ? !way(c, r, c + side, r) : end ? !way(c, r, c, r + end) : false;
+  };
+}
+
 const plans = new Map();
 /**
  * The den's ground plan, made once: `open` (1 where a hunter can stand), `floor` (the floor level of every open or
- * near-open cell), `wet` (1 lake water, 2 lava, 3 sewer channel, 4 cistern pool) and `room` (the index + 1 of the
- * room a cell is in, 0 in tunnels and walls).
+ * near-open cell), `wet` (1 lake water, 2 lava, 3 sewer channel, 4 cistern pool, 5 a drop with no floor), `room` (the
+ * index + 1 of the room a cell is in, 0 in tunnels and walls) and `hedge` (1 on a maze's walls).
+ *
+ * A den may also set down `pits`, [wet, x, z, r] or [wet, x, z, halfWidth, halfDepth], ground nobody can stand on, and
+ * `bridges`, [halfWidth, [x, z], [x, z], ...], and `islands`, [x, z, r], dry ground left in them.
  */
 export function planDen(den) {
   if (plans.has(den.kind)) return plans.get(den.kind);
@@ -527,6 +604,8 @@ export function planDen(den) {
   const floor = new Float32Array(W * D).fill(-1);
   const wet = new Uint8Array(W * D);
   const room = new Uint8Array(W * D);
+  const hedge = new Uint8Array(W * D);
+  const mazes = den.rooms.map((r) => (r.maze ? layMaze(den, r) : null));
   const tun = den.tunnels.map(([a, b, hw]) => {
     const A = roomById(den, a);
     const B = roomById(den, b);
@@ -542,12 +621,16 @@ export function planDen(den) {
       let best = null;
       for (let k = 0; k < den.rooms.length; k++) {
         const r = den.rooms[k];
-        if (Math.abs(px - r.x) > r.r * 1.15 || Math.abs(pz - r.z) > r.r * 1.15) continue;
+        if (Math.abs(px - r.x) > (r.box ? r.box[0] : r.r * 1.15) || Math.abs(pz - r.z) > (r.box ? r.box[1] : r.r * 1.15)) continue;
         const t = roomReach(r, px - r.x, pz - r.z);
         if (t <= 1 && (!best || t < best.t)) best = { r, t, k };
       }
       if (best) {
         const r = best.r;
+        if (mazes[best.k]?.(px, pz)) {
+          hedge[i] = 1;
+          continue;
+        }
         open[i] = 1;
         floor[i] = r.h;
         room[i] = best.k + 1;
@@ -571,7 +654,8 @@ export function planDen(den) {
         const off = Math.hypot(px - cx, pz - cz);
         const wob = den.theme === 'sewer' || den.hewn ? 0 : (denNoise(s * 0.12, t.hw * 7 + t.A.x, 5) - 0.5) * 1.6;
         if (off > t.hw + wob) continue;
-        const k = Math.max(0, Math.min(1, (s - t.A.r) / Math.max(1, L - t.A.r - t.B.r)));
+        const from = roomEdge(t.A, dx / L, dz / L);
+        const k = Math.max(0, Math.min(1, (s - from) / Math.max(1, L - from - roomEdge(t.B, dx / L, dz / L))));
         const h = t.A.h + (t.B.h - t.A.h) * k;
         if (!open[i] || h < floor[i]) floor[i] = h;
         open[i] = 1;
@@ -579,11 +663,43 @@ export function planDen(den) {
       }
     }
   }
+  layPits(den, { open, wet, W, D });
   // Water and lava cannot be stood in; the sewer's channel can (it is shallow).
-  for (let i = 0; i < W * D; i++) if (wet[i] === 1 || wet[i] === 2 || wet[i] === 4) open[i] = 0;
-  const plan = { open, floor, wet, room, W, D };
+  for (let i = 0; i < W * D; i++) if (wet[i] === 1 || wet[i] === 2 || wet[i] === 4 || wet[i] === 5) open[i] = 0;
+  const plan = { open, floor, wet, room, hedge, W, D };
   plans.set(den.kind, plan);
   return plan;
+}
+
+/** How far from its middle a room ends along the unit direction (nx, nz). */
+function roomEdge(room, nx, nz) {
+  return room.box ? Math.min(room.box[0] / Math.max(0.001, Math.abs(nx)), room.box[1] / Math.max(0.001, Math.abs(nz))) : room.r;
+}
+
+/** Sinks a den's `pits` into its open floor, all but where its `bridges` cross them. */
+function layPits(den, { open, wet, W, D }) {
+  for (const [kind, x, z, r, hd] of den.pits || []) {
+    const hw = r + 1;
+    const hz = (hd ?? r) + 1;
+    for (let lz = Math.max(0, Math.floor(z - hz)); lz < Math.min(D, z + hz); lz++) for (let lx = Math.max(0, Math.floor(x - hw)); lx < Math.min(W, x + hw); lx++) {
+      const i = lz * W + lx;
+      const [px, pz] = [lx + 0.5, lz + 0.5];
+      if (!open[i]) continue;
+      const inside = hd === undefined ? Math.hypot(px - x, pz - z) < r + (denNoise(px * 0.23, pz * 0.23, 17) - 0.5) * 1.4 : Math.abs(px - x) < r && Math.abs(pz - z) < hd;
+      if (!inside) continue;
+      const over = (den.bridges || []).some(([half, ...pts]) => pts.some((a, k) => k && segmentDist(px, pz, pts[k - 1], a) < half));
+      if (!over) wet[i] = kind;
+    }
+  }
+  for (const [x, z, r] of den.islands || []) for (let lz = Math.floor(z - r); lz <= z + r; lz++) for (let lx = Math.floor(x - r); lx <= x + r; lx++) {
+    if (Math.hypot(lx + 0.5 - x, lz + 0.5 - z) < r) wet[lz * W + lx] = 0;
+  }
+}
+function segmentDist(px, pz, [ax, az], [bx, bz]) {
+  const dx = bx - ax;
+  const dz = bz - az;
+  const k = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz || 1)));
+  return Math.hypot(px - ax - dx * k, pz - az - dz * k);
 }
 
 /** True for a world position inside the den's map. */
