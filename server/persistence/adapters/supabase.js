@@ -49,6 +49,18 @@ export function createSupabaseAdapter({ url, serviceRoleKey, client } = {}) {
       return { granted: !!row?.granted, version: Number(row?.version) || undefined };
     },
 
+    /** Hunters who have fought in the Colosseum, best first. */
+    async pvpStandings(limit = 200) {
+      const { data, error } = await db.from('characters')
+        .select('user_id, name, pvp:state->pvp, cls:state->skills->>classId')
+        .is('retired_at', null)
+        .or('state->pvp->wins.gt.0,state->pvp->losses.gt.0')
+        .order('state->pvp->rating', { ascending: false })
+        .limit(limit);
+      if (error) throw wrap(error);
+      return (data || []).map((row) => ({ key: row.user_id, name: row.name, cls: row.cls || null, pvp: row.pvp || {} }));
+    },
+
     /** The guild master's balance overrides ({ data, version }), or null when none were ever saved. */
     async loadStatOverrides() {
       const { data, error } = await db.from('stat_overrides').select('data, version').eq('id', 1).maybeSingle();

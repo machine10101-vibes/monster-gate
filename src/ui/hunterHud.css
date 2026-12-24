@@ -120,6 +120,8 @@ body.mmo-view #hud #top-left {
 }
 #minimap-wrap #minimap { width: 100%; height: auto; aspect-ratio: 1; }
 #minimap-wrap #area-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+/* A phone's map is small: the name fills its width and, when it is long, runs out to the left. */
+body.touch #minimap-wrap #area-label { left: auto; right: 0; min-width: 100%; max-width: 150px; padding-inline: 6px; text-align: center; transform: none; }
 #center-bottom #cast-buttons {
   position: absolute;
   left: calc(100% + 12px);
@@ -243,6 +245,7 @@ body.touch #hud #world-chat .wc-stack { min-height: 0; }
 #target-frame[hidden] { display: none; }
 #target-name { font-size: 14px; }
 #target-sub { color: #e8c287; font-size: 10px; white-space: nowrap; }
+#target-frame[data-kind="hunter"] { cursor: pointer; }
 #target-frame[data-kind="monster"] .hunter-vitals { border-color: #9a4a3a; }
 #target-frame[data-kind="monster"] .hunter-meter.health i { background: linear-gradient(#d65a4a, #8c2a24); }
 #target-frame[data-kind="hunter"] .hunter-meter.health i { background: linear-gradient(#58c45e, #2a7a34); }

@@ -1396,7 +1396,11 @@ export class WorldView {
     const d = Math.hypot(r.x - g.player.pos.x, r.z - g.player.pos.z);
     const bubble = row.say && row.sayT > 0 ? `<i class="say">${escapeHtml(row.say)}</i>` : '';
     const mate = g.social?.isPartyMember?.(r.id, row.name);
-    const plate = g.hud.plate(r.id, `${escapeHtml(row.name)}${bubble}`, mate ? 'hunter party' : 'hunter');
+    // In a match the name carries its team's colour and the health World 1 counts.
+    const id = String(r.id).startsWith(REMOTE_PREFIX) ? String(r.id).slice(REMOTE_PREFIX.length) : String(r.id);
+    const fighter = g.mmo?.coliseum?.fighter?.(id);
+    const life = fighter && !fighter.out ? `<i class="col-plate"><em style="width:${Math.round(Math.max(0, Math.min(1, fighter.hp / (fighter.maxHp || 1))) * 100)}%"></em></i>` : '';
+    const plate = g.hud.plate(r.id, `${escapeHtml(row.name)}${life}${bubble}`, fighter ? `hunter col-t${fighter.team}` : mate ? 'hunter party' : 'hunter');
     if (plate) plate.dataset.pname = row.name;
     return { id: r.id, sx, sy, vis, d };
   }

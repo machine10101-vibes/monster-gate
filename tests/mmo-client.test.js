@@ -644,8 +644,8 @@ test('the Colosseum menu is not pinned to the HUD', () => {
   client.hidePvpPanel();
   assert.equal(root.style.display, 'none');
   client.onFrame(JSON.stringify({ v: 1, type: 'pvp_match_found', proposal_id: 'proposal-9', mode: '1v1' }));
-  assert.equal(root.style.display, 'block');
-  assert.equal(panel.style.display, 'block');
+  assert.equal(root.style.display, 'none', 'the ready check is a card of its own: it does not bring the whole board up over the game');
+  assert.equal(client.coliseum.offer.id, 'proposal-9');
 });
 
 test('Colosseum match offers require an explicit confirmation frame', () => {
