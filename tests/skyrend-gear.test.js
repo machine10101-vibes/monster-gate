@@ -9,6 +9,7 @@ import { BEAST_SETS } from '../src/entities/armorBeasts.js';
 import { trophyFamily } from '../src/entities/monsterTrophies.js';
 import { weaponFamily } from '../src/entities/weaponCombat.js';
 import { gearReqs } from '../src/data/gearReq.js';
+import { GRAND_TYPES } from '../src/data/grandBosses.js';
 
 /** Gear made from Skyrend, the Tempest Gryphon, and its Stormfledglings: forged from their parts, and two rare drops. */
 
@@ -19,7 +20,7 @@ const RARE = ['skyrendglaive', 'skyrendeye'];
 // Forged a tier above Velthra: every weapon's damage and armour piece's defence is hers times this, rounded up.
 const FACTOR = 1.04;
 // The round-2 monsters forged above Skyrend.
-const ABOVE = new Set(['quagmaw', 'grimthresh', 'cyclopsking', 'magmalord', 'greatsphinx', 'pittyrant']);
+const ABOVE = new Set(['quagmaw', 'grimthresh', 'cyclopsking', 'magmalord', 'greatsphinx', 'pittyrant', ...GRAND_TYPES]);
 const skyr = GEAR.filter((g) => g.monster === 'skyrend');
 const forged = skyr.filter((g) => !g.found);
 const glow = (m) => { let n = 0; for (let i = 0; i < m.data.length; i++) if (m.data[i] & (1 << 25)) n++; return n; };

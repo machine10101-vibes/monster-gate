@@ -15,7 +15,7 @@ export const both = (fn) => { fn(-1); fn(1); };
 /**
  * Drop what hangs in the air: all but the largest piece of a finished sculpt. `least` keeps the pieces that have that
  * many voxels too (they rest on the hunter, or on the piece below), and counts voxels that meet at a corner as joined,
- * so that nets stay whole.
+ * so that nets stay whole. `lost` is the size of the largest piece that went.
  */
 export function tidy(r, least = 0) {
   const { M } = r, d = M.data, of = new Int32Array(d.length), runs = [0], steps = [];
@@ -28,7 +28,7 @@ export function tidy(r, least = 0) {
   }
   const most = Math.max(...runs), keep = runs.map((n) => n && (n === most || (least && n >= least)));
   if (runs.length > 2) for (let i = 0; i < d.length; i++) if (d[i] && !keep[of[i]]) d[i] = 0;
-  r.loose = keep.filter((v, i) => i && !v).length;
+  r.lost = Math.max(0, ...runs.filter((n, i) => i && !keep[i]));
   return r;
 }
 

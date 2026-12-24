@@ -666,6 +666,7 @@ export function planDen(den) {
   layPits(den, { open, wet, W, D });
   // Water and lava cannot be stood in; the sewer's channel can (it is shallow).
   for (let i = 0; i < W * D; i++) if (wet[i] === 1 || wet[i] === 2 || wet[i] === 4 || wet[i] === 5) open[i] = 0;
+  if (den.pits) sinkLedges(den, { open, wet, W, D });
   const plan = { open, floor, wet, room, hedge, W, D };
   plans.set(den.kind, plan);
   return plan;
@@ -674,6 +675,27 @@ export function planDen(den) {
 /** How far from its middle a room ends along the unit direction (nx, nz). */
 function roomEdge(room, nx, nz) {
   return room.box ? Math.min(room.box[0] / Math.max(0.001, Math.abs(nx)), room.box[1] / Math.max(0.001, Math.abs(nz))) : room.r;
+}
+
+/** Slivers of floor a pit has cut off from the way in, between it and a wall, go down with it. */
+function sinkLedges(den, { open, wet, W, D }) {
+  const near = [1, -1, W, -W];
+  const flood = (from, seen, ok) => {
+    while (from.length) {
+      const i = from.pop();
+      for (const o of near) if (ok(i + o) && !seen[i + o]) { seen[i + o] = seen[i]; from.push(i + o); }
+    }
+  };
+  const start = Math.floor(den.spawn.z) * W + Math.floor(den.spawn.x);
+  const reached = new Uint8Array(W * D);
+  reached[start] = 1;
+  flood([start], reached, (i) => open[i]);
+  // Each takes the kind of the pit beside it, spread in from its edge.
+  const kind = new Uint8Array(W * D);
+  const edge = [];
+  for (let i = 0; i < W * D; i++) if (!open[i] && [1, 2, 5].includes(wet[i])) { kind[i] = wet[i]; edge.push(i); }
+  flood(edge, kind, (i) => open[i] && !reached[i]);
+  for (let i = 0; i < W * D; i++) if (open[i] && !reached[i]) { open[i] = 0; wet[i] = kind[i]; }
 }
 
 /** Sinks a den's `pits` into its open floor, all but where its `bridges` cross them. */

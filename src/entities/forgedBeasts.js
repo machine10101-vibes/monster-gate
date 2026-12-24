@@ -430,14 +430,17 @@ function grip(f, b, z0, z1, r) {
   ring(f, z0 + 0.4, r, b.ring, { w: 0.9 });
   ring(f, z1 - 0.4, r, b.ring, { w: 0.9 });
 }
+/** `o.hilt` is where the grip ends: further down for a second hand. */
 const sword = (b, o) => () => {
-  const f = forge({ x: o.x ?? 20, y: 8, z: [-19, 103] });
+  const end = o.hilt ?? -6, f = forge({ x: o.x ?? 20, y: 8, z: [end - 13, 103] });
   const at = edgeOf(f, b, { cut: 1, ...o });
-  grip(f, b, -6, 9.4, 1.95);
-  b.pommel(f, -6.4, 1);
+  grip(f, b, end, 9.4, 1.95);
+  // A longer hilt has its tang carried up through the guard.
+  if (o.hilt) f.lathe(9, 13.4, 1.7, met(b.ring));
+  b.pommel(f, end - 0.4, 1);
   b.guard(f, 12.2, 1);
   o.extra?.(f, at, b);
-  return f.done();
+  return f.done(o.size ? { size: o.size } : undefined);
 };
 const dual = (b, o) => () => {
   const f = forge({ x: o.x, y: 7, z: [-16, 74] });

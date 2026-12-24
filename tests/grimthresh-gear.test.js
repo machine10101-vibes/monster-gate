@@ -9,6 +9,7 @@ import { BEAST_SETS } from '../src/entities/armorBeasts.js';
 import { trophyFamily } from '../src/entities/monsterTrophies.js';
 import { weaponFamily } from '../src/entities/weaponCombat.js';
 import { gearReqs } from '../src/data/gearReq.js';
+import { GRAND_TYPES } from '../src/data/grandBosses.js';
 
 /** Gear made from Grimthresh, the Wicker Harvester, and his Strawlings: forged from their parts, and two rare drops. */
 
@@ -27,7 +28,7 @@ const velthOf = (g) => (g.type === 'weapon'
   : GEAR.find((x) => x.monster === 'velthra' && x.set === VELTH_SET[g.set] && x.slot === g.slot));
 
 // The giants of the Titan's Fold and the Emberdeep (hunter level 75 and 85) came later and outrank the Harvester.
-const ABOVE = ['cyclopsking', 'magmalord', 'greatsphinx', 'pittyrant'];
+const ABOVE = ['cyclopsking', 'magmalord', 'greatsphinx', 'pittyrant', ...GRAND_TYPES];
 
 test('Grimthresh and the Strawlings drop parts with models', () => {
   for (const id of PARTS) {

@@ -6,6 +6,7 @@ import { METALS } from '../src/data/metals.js';
 import { isWovenGear } from '../src/data/weaving.js';
 import { LEGEND_SWORDS, LEGEND_GROUP } from '../src/data/legendSwords.js';
 import { PIT_SPHINX_WEAPONS } from '../src/data/pitSphinxGear.js';
+import { GRAND_WEAPONS } from '../src/data/grandGear.js';
 import { PROC_CHANCE, PROC_MONSTER, RARE_PROCS, procChances } from '../src/data/rareProcs.js';
 import { fireRareProc, rollRareProcs } from '../src/systems/rareProcs.js';
 import { cleanHunterFx } from '../src/net/hunterFx.js';
@@ -38,8 +39,9 @@ test('there are ten legendary two-hand swords, each forged from the parts of at 
 });
 
 test('the legendary swords outrank every other forged two-hand sword and sit at the top of Smithing', () => {
-  // Two are not forged and stand above them: what Malzagoth and Ankharet drop whole, for a hunter thirty levels on.
-  const drops = new Set(PIT_SPHINX_WEAPONS.map((g) => g.id));
+  // Those of the four last instances stand above them, for a hunter thirty levels on: what Malzagoth and Ankharet drop
+  // whole, and the swords of Castle Hollowmere and the Loomdeep.
+  const drops = new Set([...PIT_SPHINX_WEAPONS, ...GRAND_WEAPONS].map((g) => g.id));
   const best = Math.max(...GEAR.filter((g) => g.wtype === 'twosword' && !g.legend && !drops.has(g.id)).map((g) => g.item.dmg));
   for (const g of legends()) {
     assert.ok(g.item.dmg > best, `${g.id} (${g.item.dmg}) against ${best}`);

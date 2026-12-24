@@ -84,7 +84,7 @@ export const GRAND_PART_DROPS = {
 /** What a hunter's gear is at level 90, and what each level past it adds. The Hellmaw's rare drops are level 95. */
 const LADDER = { sword: [155, 1.8], maul: [178, 2], bow: [99, 1.2], staff: [83, 1], dagger: [80, 1.2] };
 const LORDLY = 1.08;
-/** A weapon's own way of being swung: the same work done in heavier, quicker, longer or wider blows. */
+/** A weapon's own way of being swung: the same work done in heavier, quicker, longer or wider blows. Every dagger in the game keeps one rhythm. */
 const FEEL = {
   even: {}, heavy: { dmg: 1.08, dur: 1.08, knock: 3 }, swift: { dmg: 0.93, dur: 0.93, knock: -2 }, long: { reach: 0.2, arc: -0.3 }, wide: { reach: -0.1, arc: 0.3 },
 };
@@ -109,7 +109,7 @@ const SLOTS = ['helm', 'chest', 'arms', 'legs', 'boots'];
 const round = (n, d = 0) => Math.round(n * 10 ** d) / 10 ** d;
 
 function strike(kind, level, lord, feel, blurb, key, shotLabel) {
-  const [base, step] = LADDER[kind], f = FEEL[feel];
+  const [base, step] = LADDER[kind], f = kind === 'dagger' ? FEEL.even : FEEL[feel];
   const dmg = Math.round((base + (level - 90) * step) * (lord ? LORDLY : 1) * (f.dmg || 1));
   if (kind === 'bow') return { kind: 'ranged', style: 'longbow', dmg, dur: round(0.5 * (f.dur || 1), 2), stam: 8, blurb };
   if (kind === 'staff') return { kind: 'ranged', style: 'staff', dmg, dur: round(0.62 * (f.dur || 1), 2), stam: 6, blurb, spell: true, proj: `${key}bolt`, shotLabel };
@@ -394,7 +394,7 @@ const HOUSES = [
   },
   {
     key: 'quill', monster: 'quillmarrow', level: 93,
-    suits: [['', 'The Beekeeper\'s Canvas', 'leather', { stamina: 122, ranged: 0.14, crit: 0.13 }, 'Quill Marrow\'s old canvas suit, patched and waxed and stung through a thousand times: a straw hat and veil, comb on the shoulders, jars on the belt and a skep on the back with somebody at home.', [
+    suits: [['', 'The Beekeeper\'s Canvas', 'leather', { stamina: 122, ranged: 0.1, crit: 0.13 }, 'Quill Marrow\'s old canvas suit, patched and waxed and stung through a thousand times: a straw hat and veil, comb on the shoulders, jars on the belt and a skep on the back with somebody at home.', [
       ['The Beekeeper\'s Veil', 'A wide straw hat with a mesh veil all round it, a few bees sitting on the brim. The veil has never been enough, and they have never minded.'],
       ['The Beekeeper\'s Smock', 'A long smock of pale canvas with a leather strap, a panel of full comb over the heart, jars of honey at the belt and a straw skep carried on the back. Do not lean against walls.'],
       ['The Beekeeper\'s Gauntlets', 'Canvas gauntlets to the elbow under two shoulders of wild comb, still dripping. The bees do that part.'],
@@ -408,7 +408,7 @@ const HOUSES = [
       ['The Honey Dipper', 'A dipper as tall as a hunter, grooved and loaded, with honey standing between the rings and running off the end in ropes that never quite reach the ground.', 'A war staff. A Mage\'s staff; it is slow to pour, and then it is everywhere.', 'heavy', 'Honey'],
       ['The Hive Tool', 'A keeper\'s pry bar, hooked at one end and sharp down the side, with a glaze of honey and a bee on the guard who has seen everything.', 'One-handed. A Rogue\'s dagger; it opens what was stuck shut.', 'even'],
     ],
-    trinkets: [['neck', 'The Queen\'s Cell', 3, { hp: 110, stamina: 36, ranged: 0.12, crit: 0.07 }, 'A single cell of wax capped in gold, hung on a waxed cord, with a small sound coming from inside it. Bees leave its wearer alone. All of them. They are waiting.']],
+    trinkets: [['neck', 'The Queen\'s Cell', 3, { hp: 110, stamina: 36, ranged: 0.1, crit: 0.07 }, 'A single cell of wax capped in gold, hung on a waxed cord, with a small sound coming from inside it. Bees leave its wearer alone. All of them. They are waiting.']],
   },
   {
     key: 'vesskir', monster: 'vesskir', level: 94, made: cost('hornetplate', 'matriarchsting'),

@@ -15,6 +15,7 @@ import { BEAST_SETS } from '../src/entities/armorBeasts.js';
 import { painterFor } from '../src/entities/armorSets.js';
 import { PIT_SPHINX_ICONS } from '../src/ui/iconsPitSphinx.js';
 import { REWARD_GEAR } from '../server/persistence/rewardGear.js';
+import { GRAND_TYPES } from '../src/data/grandBosses.js';
 
 /**
  * Gear of the Tomb of Riddles (Ankharet, the Great Sphinx) and the Hellmaw (Malzagoth, the Pit Tyrant). Each den
@@ -60,12 +61,12 @@ test('each den forges plate, leather and cloth of five pieces each, and a shield
   }
 });
 
-test('the forged gear stands above every other monster\'s, and the Hellmaw\'s above the Tomb\'s', () => {
+test('the forged gear stands above every older monster\'s, and the Hellmaw\'s above the Tomb\'s', () => {
   const forged = (g) => !g.found && !g.legend && Object.keys(g.recipe || {}).length > 0;
   for (const g of GEAR.filter((x) => isNew(x) && forged(x))) {
     const same = (x) => x.type === g.type && forged(x) && x.monster && (g.type === 'weapon' ? x.wtype === g.wtype : x.slot === g.slot && tier(x) === tier(g));
     const worth = (x) => (x.type === 'weapon' ? x.item.dmg : x.def);
-    for (const r of GEAR.filter((x) => same(x) && !isNew(x))) assert.ok(worth(g) > worth(r), `${g.id} (${worth(g)}) against ${r.id} (${worth(r)})`);
+    for (const r of GEAR.filter((x) => same(x) && !isNew(x) && !GRAND_TYPES.includes(x.monster))) assert.ok(worth(g) > worth(r), `${g.id} (${worth(g)}) against ${r.id} (${worth(r)})`);
     if (g.monster === 'greatsphinx') {
       const deeper = GEAR.find((x) => same(x) && x.monster === 'pittyrant');
       assert.ok(worth(deeper) > worth(g), `${deeper.id} against ${g.id}`);

@@ -8,6 +8,7 @@ import { buildWeaponVoxels, buildNecklaceModel, buildShieldModel, buildBookModel
 import { BEAST_SETS } from '../src/entities/armorBeasts.js';
 import { trophyFamily } from '../src/entities/monsterTrophies.js';
 import { gearReqs } from '../src/data/gearReq.js';
+import { GRAND_TYPES } from '../src/data/grandBosses.js';
 
 /** Gear grown from Velthra, the Briar Queen, and her Thornlings: forged from their parts, and two rare drops. */
 
@@ -60,7 +61,7 @@ test('a full weapon rack and three armour sets are forged from those parts and t
 });
 
 // Skyrend, Quagmaw and Grimthresh (round 2) are forged a tier above Velthra; their own gear tests rank them over her.
-const ABOVE = new Set(['skyrend', 'quagmaw', 'grimthresh', 'cyclopsking', 'magmalord', 'greatsphinx', 'pittyrant']);
+const ABOVE = new Set(['skyrend', 'quagmaw', 'grimthresh', 'cyclopsking', 'magmalord', 'greatsphinx', 'pittyrant', ...GRAND_TYPES]);
 test('Velthra gear outranks Varkarn gear, the strongest below her', () => {
   for (const g of forged.filter((x) => x.type === 'weapon')) {
     const rivals = GEAR.filter((x) => x.type === 'weapon' && !x.legend && x.wtype === g.wtype && x.monster !== 'velthra' && !ABOVE.has(x.monster) && !x.found && Object.keys(x.recipe || {}).length);
