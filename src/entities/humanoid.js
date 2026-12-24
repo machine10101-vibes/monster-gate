@@ -14,8 +14,9 @@ import { density, finishArmor, fitArm, fitCasque, fitHelm, fitLeg, fitTorso, lim
 import { seatTrophy } from './trophySeat.js';
 import { CELL, sculptHead } from './hunterHead.js';
 import { ARM_FORM, ARM_FORM_ARMORED, LEG_FORM, TORSO_DEPTH, fistIsBare, roundPart, sculptFist, sculptOpenHand } from './hunterForm.js';
+import { GRAND_OFFHAND } from './grand/wardrobe.js';
 import { buildWeaponVoxels, buildShieldModel, buildBookModel, buildNecklaceModel, buildCapeModel, buildQuiverModel, buildTrophies, isRegalia, DUAL_KINDS, HIP_WEAPONS, addBowString, placeSheath } from './weaponModels.js';
-import { bottleHeight, paintPotion, potionGlass, potionStyle } from '../world/potionModels.js';
+import { POTION_STYLES, bottleHeight, paintPotion, potionGlass, potionStyle } from '../world/potionModels.js';
 
 const legFlags = (armor, id) => ({ legs: armor?.legs === id, boots: armor?.boots === id });
 
@@ -889,7 +890,7 @@ export function buildHumanoid(o = {}) {
   if (c.armor?.cape) {
     const cm = buildCapeModel(c.armor.cape);
     if (cm) {
-      const mesh = meshGear(cm, mat);
+      const mesh = cm.fine ? fineTrophy(cm) : meshGear(cm, mat);
       mesh.traverse((o) => (o.castShadow = true));
       capeG.add(mesh);
       backSlot.position.z -= 0.07;
@@ -1017,7 +1018,7 @@ export function buildHumanoid(o = {}) {
   upper.add(neckG);
   if (c.armor?.neck) {
     const nm = buildNecklaceModel(c.armor.neck, true);
-    if (nm) neckG.add(meshGear(nm, mat, NECKLACE.size));
+    if (nm) neckG.add(nm.fine ? fineTrophy(nm) : meshGear(nm, mat, NECKLACE.size));
   }
 
   // Monster trophies: the horns, fins, crystals, fur and claws of the monster each worn piece was made from.
@@ -1036,13 +1037,15 @@ export function buildHumanoid(o = {}) {
     foot: [[ankleR, 'legR'], [ankleL, 'legL']],
   };
   const outfit = ['helm', 'chest', 'arms', 'legs', 'boots'].map((slot) => c.armor?.[slot] || '').join();
+  const coat = [];
   for (const slot of ['helm', 'chest', 'arms', 'legs', 'boots']) {
     if (!c.armor?.[slot]) continue;
     for (const [n, t] of buildTrophies(c.armor[slot], slot).entries()) {
       trophyJoints[t.at].forEach(([joint, part], i) => {
         if (!need(part)) return;
+        if (t.r.fine && t.at === 'chest') coat.push(t.r);
         // Already sculpted three times finer than the body, so they are meshed as they are.
-        const g = t.r.fine ? fineTrophy(t.r) : meshFrom(t.r.M, t.r.ox, t.r.oy, t.r.oz, mat, t.r.size);
+        const g = t.r.fine ? fineTrophy(t.r, c.shared) : meshFrom(t.r.M, t.r.ox, t.r.oy, t.r.oz, mat, t.r.size);
         g.userData.trophy = t.at;
         g.traverse((o) => (o.castShadow = true));
         const on = seats[trophyJoints[t.at][0][1]];
@@ -1053,6 +1056,22 @@ export function buildHumanoid(o = {}) {
         if (i === 1) g.scale.x *= -1;
         joint.add(g);
       });
+    }
+  }
+  // A suit sculpted whole is thicker than the body under it: a cape, a necklace and whatever is carried on the back
+  // hang on the suit. A cape lies out over a skirt that is wider than the shoulders, and is cut a little fuller.
+  if (coat.length) {
+    const reach = (side, lo, hi) => Math.max(0, ...coat.map((r) => coatReach(r, side, lo, hi)));
+    neckG.position.z = Math.max(neckG.position.z, reach('front', 0.24, 0.45) + 0.03);
+    const carry = Math.max(0, reach('back', 0.1, 0.5) + backZ);
+    for (const g of [quiverG, backSlot, shieldBack]) g.position.z -= carry;
+    if (capeG.children.length) {
+      const top = capeG.position.y, at = reach('back', top - 0.14, top + 0.04), seat = capeG.children[0];
+      capeG.position.z = Math.min(capeG.position.z, -at - 0.004);
+      let lean = 0;
+      for (let h = 0.16; h < 0.92; h += 0.06) lean = Math.max(lean, Math.atan2(reach('back', top - h - 0.06, top - h) - at, h));
+      seat.rotation.x += Math.min(0.42, lean);
+      seat.scale.x *= 1.16;
     }
   }
 
@@ -1067,8 +1086,10 @@ export function buildHumanoid(o = {}) {
   return { hipY: legTop * S, thigh: (legTop - kneeY) * S, shin: kneeY * S, root, torso, torsoBounds, neckG, hip, upper, head: headG, armL, armR, elbowL, elbowR, wristL, wristR, fistL: aL.tip, fistR: aR.tip, openL: aL.open || null, openR: aR.open || null, legL, legR, kneeL, kneeR, ankleL, ankleR, hand, heldSlot, backSlot, hipSlot, shieldBack, shieldG, offhand, bookG, backTrophy, capeG, quiverG, mat };
 }
 
+/** The other blade of a pair: most are two of the same, a few are not. */
+const otherOf = (kind) => GRAND_OFFHAND[kind] || kind;
 export function buildOffhand(kind) {
-  const twin = buildHeld(kind);
+  const twin = buildHeld(otherOf(kind));
   twin.scale.x = -1;
   twin.traverse((object) => { object.castShadow = true; });
   return twin;
@@ -1089,12 +1110,26 @@ export function syncCarriedWeapon(model, kind) {
   const bounds = placeSheath(weapon, kind, hipSlot.userData.drop);
   (HIP_WEAPONS.has(kind) ? hipSlot : backSlot).add(weapon);
   if (bounds && DUAL_KINDS.has(kind)) {
-    const twin = weapon.clone();
+    const other = otherOf(kind);
+    const twin = other === kind ? weapon.clone() : buildHeld(other);
     weapon.position.x -= 0.12;
-    twin.position.x += 0.12;
-    backSlot.add(twin);
     bounds.min.x -= 0.12;
     bounds.max.x += 0.12;
+    if (other === kind) twin.position.x += 0.12;
+    else {
+      // The other blade is stowed as the first is, and the two of them sit midway on the back together.
+      twin.traverse((object) => { object.castShadow = true; });
+      const beside = placeSheath(twin, kind, hipSlot.userData.drop);
+      twin.position.x += 0.12;
+      bounds.max.x -= 0.24;
+      bounds.union(beside.translate(new THREE.Vector3(0.12, 0, 0)));
+      const off = (bounds.min.x + bounds.max.x) / 2;
+      weapon.position.x -= off;
+      twin.position.x -= off;
+      bounds.min.x -= off;
+      bounds.max.x -= off;
+    }
+    backSlot.add(twin);
   }
   if (bounds && shieldBounds) {
     bounds.translate(backSlot.position);
@@ -1185,9 +1220,12 @@ function buildShield(mat) {
 /* Held items                                                          */
 /* ------------------------------------------------------------------ */
 
-/** A piece of fine armour (regalia.js), meshed once and copied for each hunter who wears it. */
+/**
+ * A piece of fine armour (regalia.js), meshed once and copied for each hunter who wears it. The boss it is taken from
+ * wears the one it was meshed as (`shared`): there is only ever one of him, and it is a heavy thing to have twice.
+ */
 const fineCache = new WeakMap();
-function fineTrophy(r) {
+function fineTrophy(r, shared = false) {
   if (!fineCache.has(r)) {
     const g = meshGear(r, gearMaterial());
     // Sculpted with its height along z and its front at -y.
@@ -1196,7 +1234,28 @@ function fineTrophy(r) {
     g.traverse((o) => { if (o.isMesh && o.material?.isMeshBasicMaterial) o.material.toneMapped = false; });
     fineCache.set(r, g);
   }
-  return cloneHeld(fineCache.get(r));
+  if (!shared) return cloneHeld(fineCache.get(r));
+  const own = fineCache.get(r).clone(true);
+  own.traverse((o) => { if (o.isMesh) o.userData.sharedGeo = true; });
+  return own;
+}
+
+/** How far a sculpted cuirass or robe stands out in 'front' or at the 'back' between two heights, along its middle. */
+const coats = new WeakMap();
+const COAT_STEP = 0.04;
+function coatReach(r, side, lo, hi) {
+  if (!coats.has(r)) {
+    const { M, size } = r, bands = { front: {}, back: {} };
+    for (let k = 0; k < M.sz; k++) for (let j = 0; j < M.sy; j++) for (let i = 0; i < M.sx; i++) {
+      if (!M.data[M.idx(i, j, k)] || Math.abs(i - r.ox) * size > 0.12) continue;
+      const band = Math.floor(((k - r.oz) * size) / COAT_STEP), y = (j - r.oy) * size, to = y < 0 ? bands.front : bands.back;
+      to[band] = Math.max(to[band] || 0, Math.abs(y));
+    }
+    coats.set(r, bands);
+  }
+  let out = 0;
+  for (let b = Math.floor(lo / COAT_STEP); b <= Math.floor(hi / COAT_STEP); b++) out = Math.max(out, coats.get(r)[side][b] || 0);
+  return out;
 }
 
 const heldCache = {};
@@ -1209,12 +1268,12 @@ function cloneHeld(src) {
   return g;
 }
 
-/** Held bottle kinds: the hotbar potions and the larger health potions (named for their goods). */
-export const POTION_HELD = new Set(['potion', 'manapotion', 'potion_medium', 'potion_large', 'potion_great']);
+/** Held bottle kinds: the hotbar potions, the larger health potions and the flasks of the grand instances (named for their goods). */
+export const POTION_HELD = new Set(Object.keys(POTION_STYLES));
 
 /**
  * A potion in the hand: the bottle from src/world/potionModels.js at half-voxel detail, standing along the hand's
- * +z from just above the grip, inside a see-through glass shell.
+ * +z from just above the grip, inside a see-through glass shell unless it is a metal one.
  */
 function buildHeldPotion(kind, mat) {
   const res = 2;
@@ -1224,6 +1283,7 @@ function buildHeldPotion(kind, mat) {
   const M = new VoxelModel(half * 2 + 1, half * 2 + 1, foot + Math.ceil(bottleHeight(st) * res) + 2);
   paintPotion((a, b, h, c, glow) => M.set(half + a, half + b, foot + h, c, glow), kind, { res, glass: 'shell' });
   const g = meshFrom(M, half, half, 0, mat, S / res);
+  if (st.metal) return g;
   const glass = potionGlass(kind, S);
   const stand = new THREE.Group();
   stand.rotation.x = Math.PI / 2;

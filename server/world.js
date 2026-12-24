@@ -72,6 +72,9 @@ import { PIT_TYRANT, PIT_TYRANT_COOLDOWN, PIT_TYRANT_LUNGE, PIT_TYRANT_RAGE, PIT
 import { GREAT_SPHINX, GREAT_SPHINX_COOLDOWN, GREAT_SPHINX_LUNGE, GREAT_SPHINX_RAGE, GREAT_SPHINX_RING, GREAT_SPHINX_SKILLS, GREAT_SPHINX_STATES } from '../src/data/greatSphinx.js';
 import { throneHallAt } from '../src/data/throneHalls.js';
 import { THRONE_CASTERS, THRONE_KITS, THRONE_STATES } from '../src/data/throneLords.js';
+import { GREAT_KITS } from '../src/data/greatKits.js';
+import { GREAT_CASTERS } from '../src/data/greatMobs.js';
+import { GRAND_KITS, GRAND_STATES, GRAND_THROWERS } from '../src/data/grandBosses.js';
 import { cleanHunterFx, cleanTalents, cleanWornEnchants, hunterFxPoint } from '../src/net/hunterFx.js';
 import { ENCHANT_BY_ID, armorGuards } from '../src/data/enchanting.js';
 import { CHICKEN_FLEE_RANGE, CHICKEN_LEASH, CHICKEN_RUN, CHICKEN_WALK } from '../src/data/chickens.js';
@@ -142,8 +145,12 @@ const CYCLOPS_KING_KIT = { skills: CYCLOPS_KING_SKILLS, cooldown: CYCLOPS_KING_C
 const MAGMA_LORD_KIT = { skills: MAGMA_LORD_SKILLS, cooldown: MAGMA_LORD_COOLDOWN, rage: MAGMA_LORD_RAGE, hits: MAGMA_LORD.hits, pick: MAGMA_LORD.pick, ring: MAGMA_LORD_RING, speed: 3.1, lunge: MAGMA_LORD_LUNGE };
 const PIT_TYRANT_KIT = { skills: PIT_TYRANT_SKILLS, cooldown: PIT_TYRANT_COOLDOWN, rage: PIT_TYRANT_RAGE, hits: PIT_TYRANT.hits, pick: PIT_TYRANT.pick, ring: PIT_TYRANT_RING, speed: 3.2, lunge: PIT_TYRANT_LUNGE };
 const GREAT_SPHINX_KIT = { skills: GREAT_SPHINX_SKILLS, cooldown: GREAT_SPHINX_COOLDOWN, rage: GREAT_SPHINX_RAGE, hits: GREAT_SPHINX.hits, pick: GREAT_SPHINX.pick, ring: GREAT_SPHINX_RING, speed: 3.4, lunge: GREAT_SPHINX_LUNGE };
-/** The bosses the shared brain runs (tickAreaBoss), by type: the two giants, the two of Casindora's newest dens, the Holy Juggernaut and the Shadow King. */
-const AREA_BOSS_KITS = { cyclopsking: CYCLOPS_KING_KIT, magmalord: MAGMA_LORD_KIT, pittyrant: PIT_TYRANT_KIT, greatsphinx: GREAT_SPHINX_KIT, ...THRONE_KITS };
+/**
+ * The bosses the shared brain runs (tickAreaBoss), by type: the two giants, the Pit Tyrant and the Great Sphinx, the Holy
+ * Juggernaut and the Shadow King, the twenty of the Starfall Orrery and Castle Sangrave, and the twenty of Castle
+ * Hollowmere and the Loomdeep.
+ */
+const AREA_BOSS_KITS = { cyclopsking: CYCLOPS_KING_KIT, magmalord: MAGMA_LORD_KIT, pittyrant: PIT_TYRANT_KIT, greatsphinx: GREAT_SPHINX_KIT, ...THRONE_KITS, ...GRAND_KITS, ...GREAT_KITS };
 /** The ground each boss keeps its signature attack to (src/data/bossSpecials.js): its ring, or this far round where it lives. */
 const SPECIAL_RINGS = Object.fromEntries(Object.entries({
   giantbudgedragon: GIANT_BUDGE_KIT, varkarn: VARKARN_KIT, morrowgaunt: MORROW_KIT, bellwarden: BELLWARDEN_KIT, velthra: VELTHRA_KIT, skyrend: SKYREND_KIT,
@@ -151,7 +158,7 @@ const SPECIAL_RINGS = Object.fromEntries(Object.entries({
 }).map(([type, kit]) => [type, kit.ring]));
 const SPECIAL_LEASH = 30;
 /** The giants, cinderkin, demons, tomb guards and throne knights who stand off and throw down a marked line, as the Orc Warlock does. */
-const GIANT_SHOOTERS = new Set(['cyclopshurler', 'stoneseer', 'embercaster', 'flamecaller', 'hellcaller', 'embalmer', 'sunvizier', ...THRONE_CASTERS]);
+const GIANT_SHOOTERS = new Set(['cyclopshurler', 'stoneseer', 'embercaster', 'flamecaller', 'hellcaller', 'embalmer', 'sunvizier', ...THRONE_CASTERS, ...GREAT_CASTERS, ...GRAND_THROWERS]);
 import { BOSS_SPECIALS, SPECIAL_COOLDOWN, inMark, markFrom, specialIn, specialPath, specialWind } from '../src/data/bossSpecials.js';
 import { FISHING_CHARTER as CHARTER, inFishingCharter } from '../src/data/fishingCharter.js';
 import { TIDE_DEN, inGrandiosePool, inTideDen, onTideGround } from '../src/data/tideDen.js';
@@ -481,7 +488,7 @@ export class World {
       partyMax: opts.partyMax,
       inviteTtl: opts.inviteTtl,
     });
-    this.pvp = opts.pvp || createPvpRuntime(this, { random: opts.combatRandom, arenaRandom: opts.arenaRandom, countdownMs: opts.pvpCountdownMs });
+    this.pvp = opts.pvp || createPvpRuntime(this, { random: opts.combatRandom, arenaRandom: opts.arenaRandom, shrineRandom: opts.shrineRandom, countdownMs: opts.pvpCountdownMs });
     this.market = new WorldMarket(this, { chain: opts.cryptoChain });
     this.trade = new WorldTrade(this);
     // Items dropped from bags: one list for the whole world (server/ground.js).
@@ -774,6 +781,9 @@ export class World {
       else if (msg.type === 'pvp_confirm') this.pvp.confirm(session, msg.proposal_id, msg.accept === true);
       else if (msg.type === 'pvp_cancel') this.pvp.cancel(session);
       else if (msg.type === 'pvp_attack') this.pvp.attack(session, msg.target_id);
+      else if (msg.type === 'pvp_cast' || msg.type === 'pvp_pet') {
+        if (session.limiter.allowCombat ? session.limiter.allowCombat() : session.limiter.allowMove()) this.pvp[msg.type === 'pvp_cast' ? 'cast' : 'pet'](session, msg);
+      }
       else if (msg.type === 'pvp_roll') this.pvp.roll(session);
       else if (msg.type === 'pvp_leave') this.pvp.leave(session);
       else if (msg.type === 'pvp_status') this.pvp.status(session);
@@ -1366,9 +1376,8 @@ export class World {
     if (now - (session.healAt || 0) < HEAL_GAP_MS) return;
     if (Math.hypot((target.x || 0) - (session.x || 0), (target.z || 0) - (session.z || 0)) > HEAL_RANGE) return;
     if (!sameActivityArea(session.zone, target.zone) || !sameRiftRun(session, target)) return;
-    if (session.pvpMatchId || target.pvpMatchId) {
-      if (session.pvpMatchId !== target.pvpMatchId || session.pvpTeam !== target.pvpTeam) return;
-    }
+    // In the Colosseum World 1 alone mends anybody (server/pvpSkills.js).
+    if (session.pvpMatchId || target.pvpMatchId) return;
     const amount = Math.max(1, Math.min(healCap(target.maxHp), Math.round(Number(msg.amount) || 0)));
     session.healAt = now;
     send(target.ws, 'healed', { from_id: session.id, from_name: session.name, amount });
@@ -1419,7 +1428,7 @@ export class World {
       return;
     }
     if (session.pvpMatchId) {
-      const held = this.pvp.step(session, result.pose);
+      const held = this.pvp.step(session, result.pose, next);
       if (held) {
         send(session.ws, errorFrame(held, 'Stay inside the Colosseum.'));
         // Put their screen back where World 1 has them, or every step after this one would be refused too.
@@ -2263,7 +2272,7 @@ export class World {
       const distance = Math.hypot(dx, dz);
       if (t < (monster.stunUntil || 0)) {
         // Stunned or flinching: no step, no strike (solo monsters do the same).
-        if (['windup', 'attack'].includes(monster.state) || GIANT_BUDGE_STATES.has(monster.state) || BELLWARDEN_STATES.has(monster.state) || MORROW_STATES.has(monster.state) || VELTHRA_STATES.has(monster.state) || SKYREND_STATES.has(monster.state) || QUAGMAW_STATES.has(monster.state) || GRIMTHRESH_STATES.has(monster.state) || SOBEKAR_STATES.has(monster.state) || PIRATE_KING_STATES.has(monster.state) || DARK_PRINCE_STATES.has(monster.state) || BLACK_ROCK_STATES.has(monster.state) || CYCLOPS_KING_STATES.has(monster.state) || MAGMA_LORD_STATES.has(monster.state) || PIT_TYRANT_STATES.has(monster.state) || GREAT_SPHINX_STATES.has(monster.state) || THRONE_STATES.has(monster.state) || specialIn(monster.type, monster.state)) monster.state = 'recover';
+        if (['windup', 'attack'].includes(monster.state) || GIANT_BUDGE_STATES.has(monster.state) || BELLWARDEN_STATES.has(monster.state) || MORROW_STATES.has(monster.state) || VELTHRA_STATES.has(monster.state) || SKYREND_STATES.has(monster.state) || QUAGMAW_STATES.has(monster.state) || GRIMTHRESH_STATES.has(monster.state) || SOBEKAR_STATES.has(monster.state) || PIRATE_KING_STATES.has(monster.state) || DARK_PRINCE_STATES.has(monster.state) || BLACK_ROCK_STATES.has(monster.state) || CYCLOPS_KING_STATES.has(monster.state) || MAGMA_LORD_STATES.has(monster.state) || PIT_TYRANT_STATES.has(monster.state) || GREAT_SPHINX_STATES.has(monster.state) || GRAND_STATES.has(monster.state) || THRONE_STATES.has(monster.state) || specialIn(monster.type, monster.state)) monster.state = 'recover';
         monster.recoverAt = Math.max(monster.recoverAt || 0, monster.stunUntil);
         monster.mv = 0;
         if (monster.state !== previous.state) this.dirtyMonsters.add(monster.id);
@@ -2703,9 +2712,11 @@ export class World {
         const yaw = monster.skillYaw ?? monster.yaw ?? 0;
         const hx = monster.homeX ?? monster.x;
         const hz = monster.homeZ ?? monster.z;
-        for (let d = reach; d > 0; d -= 0.5) {
-          const x = monster.x + Math.sin(yaw) * d;
-          const z = monster.z + Math.cos(yaw) * d;
+        // Below zero it leaps back.
+        const way = Math.sign(reach);
+        for (let d = Math.abs(reach); d > 0; d -= 0.5) {
+          const x = monster.x + Math.sin(yaw) * d * way;
+          const z = monster.z + Math.cos(yaw) * d * way;
           if (Math.hypot(x - hx, z - hz) > kit.ring.r - 2) continue;
           monster.x = x;
           monster.z = z;
@@ -3109,6 +3120,7 @@ export async function createWorldServer(options = {}) {
     now: options.now,
     combatRandom: options.combatRandom,
     arenaRandom: options.arenaRandom,
+    shrineRandom: options.shrineRandom,
     pvpCountdownMs: options.pvpCountdownMs,
     spikeRandom: options.spikeRandom,
     tickMs: options.tickMs,

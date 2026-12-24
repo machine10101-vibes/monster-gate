@@ -612,7 +612,8 @@ function surfaceCode(list, land, X, Z, n2, n3) {
   let sum = 0;
   for (const [c, w] of list) if (c !== 'S') { parts.push([c, w]); sum += w; }
   parts.sort((a, b) => (a[0] < b[0] ? -1 : 1));
-  const r = clamp(0.5 + (n2 - 0.5) * 1.4 + (n3 - 0.5) * 1.6 + (hash2(X, Z, 113) - 0.5) * 0.12, 0, 0.9999);
+  // (The last term frays the line between two biomes over a few cells; at a third of this it was drawn as one clean outline.)
+  const r = clamp(0.5 + (n2 - 0.5) * 1.4 + (n3 - 0.5) * 1.6 + (hash2(X, Z, 113) - 0.5) * 0.34 + (fbm(X * 0.31, Z * 0.31, 115, 1) - 0.5) * 0.22, 0, 0.9999);
   if (r < meadow) return 'M';
   let acc = meadow;
   for (const [c, w] of parts) {
@@ -632,7 +633,7 @@ export function groundAt(X, Z, opt = {}) {
   const n1 = fbm(X * 0.0055, Z * 0.0055, 11, 4);
   const n2 = fbm(X * 0.016, Z * 0.016, 23, 3);
   const n3 = fbm(X * 0.06, Z * 0.06, 31, 2);
-  const code = surfaceCode(list, land, X, Z, n2, n3);
+  let code = surfaceCode(list, land, X, Z, n2, n3);
   const rg = 1 - Math.abs(fbm(X * 0.0085, Z * 0.0085, 41, 4) * 2 - 1);
   let h = 0;
   let wsum = 0;
@@ -653,15 +654,28 @@ export function groundAt(X, Z, opt = {}) {
   if (coast < 0) {
     h = lerp(0.1, SEA_FLOOR, smoothstep(0, 12, -coast));
   } else {
-    const rocky = cliffy > 0.45 && n2 > 0.42;
-    if (rocky) {
-      // A sea cliff: the land holds its height almost to the water.
-      h = lerp(-0.6, h, smoothstep(0.5, 3.5, coast));
+    // How much of a sea cliff this stretch of coast is: 1 holds the land's height almost to the water, 0 is a beach.
+    // The two run into each other along the shore. (It used to be one or the other: where they met the ground
+    // jumped from clifftop to sand in one cell, and a sliver of cliff a few cells thick stood up out of a beach.)
+    const rocky = smoothstep(0.4, 0.5, cliffy) * smoothstep(0.38, 0.46, n2);
+    const reach = 14 + n2 * 14;
+    const cliffH = lerp(-0.6, h, smoothstep(0.5, 3.5, coast));
+    const beachH = lerp(0.5, h, smoothstep(2, reach, coast));
+    h = lerp(beachH, cliffH, rocky);
+    if (rocky > 0.5) {
+      // A clifftop is the land's own ground right to the edge. Where the sea had the larger share of the mix it
+      // was drawn as shore, and a strip of beach sand ran along it and down the face of the cliff.
+      if (code === 'S') code = list.find(([c]) => c !== 'S')?.[0] ?? code;
     } else {
-      const reach = 14 + n2 * 14;
-      h = lerp(0.5, h, smoothstep(2, reach, coast));
       beach = coast < reach * 0.55;
       beachK = coast / (reach * 0.55);
+      // A beach is low ground. At a mountain's foot the land climbs from the water faster than a beach is wide, and
+      // the sand ran on up the slope in sheer sandy steps: there it stops a little way up, and the slope is the land's own.
+      if (h > 2.7 + n3 * 1.1) {
+        beach = false;
+        beachK = 9;
+        if (code === 'S') code = list.find(([c]) => c !== 'S')?.[0] ?? code;
+      }
     }
   }
   // Outside the map: sea.
@@ -734,6 +748,8 @@ export function groundAt(X, Z, opt = {}) {
         else if (out.h > p.level) out.h = lerp(out.h, p.level, t);
       } else out.h = lerp(out.h, p.level, t);
       if (d === 0) out.pad = p;
+      // How far outside the nearest pad this is (0 on it), for the clearing round it.
+      if (!p.cliff) out.padOut = Math.min(out.padOut ?? 99, d);
       // How worn to the pad's own ground this cell is: 1 well inside, 0 a few cells out. A cut terrace is its
       // whole rectangle; any other pad is a rounded, ragged patch trodden into the land (see surface()).
       if (p.cliff) {
@@ -837,6 +853,8 @@ function composeCell(X, Z, g, fx, out) {
   out.road = road;
   out.bridge = bridge;
   out.riverWater = riverWater;
+  // The water's level beside this cell, for a bank that is not itself under water.
+  out.riverLevel = fx.river ? profileAt(fx.river.r.line, fx.river.r.level, fx.river.s) : null;
   out.lava = lava;
   out.lake = g.lake && !g.frozen ? g.lake : null;
   return out;
@@ -1205,7 +1223,8 @@ function surface(code, g, c, slope, X, Z) {
   } else if (g.shore) {
     // A narrow strand at the water's edge that thins out into the land behind it.
     const e = g.shoreE ?? 1.2;
-    if (!past(e, 1.2, 0.16)) {
+    // Only as far as the bank is low: a tarn under a mountain wall keeps the wall's own rock, not a sheet of sand up it.
+    if (!past(e, 1.2, 0.16) && h < g.shore.level + 1.5 + dith * 0.5) {
       if (g.shore.frozen) tile = TILE.SNOW;
       else if (code === 'J' || code === 'H') {
         tile = TILE.DIRT;
@@ -1241,13 +1260,28 @@ function surface(code, g, c, slope, X, Z) {
     }
     forest = 0;
   }
+  // The wood stands back from a pad on a ragged, round-cornered line of its own (the same one the planting keeps
+  // clear, casindoraDress.js): cleared to the pad's rectangle alone, every camp in a forest was a ruled square on
+  // the ground and on the map.
+  if (g.padOut !== undefined && !g.pad && g.padOut < 2.5 + fbm(X * 0.11, Z * 0.11, 143, 2) * 10) {
+    forest = 0;
+    if (zone === ZONE.FOREST) zone = ZONE.FIELD;
+  }
   if (g.pad) {
     forest = 0;
     zone = ZONE.TOWN;
+    // Where something came down and tore the turf off, nothing grows.
+    if (g.pad.scar && Math.hypot(X - (g.pad.x0 + g.pad.x1) / 2, Z - (g.pad.z0 + g.pad.z1) / 2) < g.pad.scar + n3 * 1.5 - 0.75) {
+      tile = TILE.DIRT;
+      r = 0.62;
+      gr = 0.58;
+      b = 0.52;
+    }
   }
   // River banks: mud, shingle and sand in a strip that breaks up into the grass.
   if (c.riverWater === null && nearRiver < 3.6 && !c.road && !g.pad && !g.canyon && !g.lake && h >= WATER_SURFACE) {
-    if (!past(nearRiver, 1.7, 1.5)) {
+    // Only the low bank: where the river runs under a rock wall, mud and sand ran up the wall in streaks.
+    if (!past(nearRiver, 1.7, 1.5) && h < (c.riverLevel ?? Infinity) + 1.5 + dith * 0.7) {
       if (code === 'I') tile = dith > 0.7 ? TILE.GRAVEL : TILE.SNOW;
       else if (code === 'V') tile = TILE.BASALT;
       else if (code === 'E' || code === 'W') tile = dith > 0.75 ? TILE.GRAVEL : TILE.SAND;
@@ -1309,6 +1343,38 @@ function surface(code, g, c, slope, X, Z) {
     forest = 0;
   }
   if (nearRoad < 7) forest *= smoothstep(3, 7, nearRoad);
+  // Open ground is not one flat colour: patches a few strides across (sun-dried and lush grass, damp and dry sand,
+  // blown and settled snow, coarse and fine ash) and a grain from cell to cell, with wind ripples across sand.
+  if (c.road !== 1 && c.riverWater === null && !c.lava) {
+    const mot = fbm(X * 0.19, Z * 0.19, 157, 2) - 0.5;
+    const grain = hash2(X, Z, 159) - 0.5;
+    if (tile === TILE.GRASS || tile === TILE.FLOWER_GRASS || tile === TILE.FROST_GRASS) {
+      r += mot * 0.15 + grain * 0.03;
+      gr += mot * 0.05 + grain * 0.025;
+      b -= mot * 0.04;
+    } else if (tile === TILE.SAND) {
+      const ripple = Math.sin(X * 0.83 + Z * 0.47 + fbm(X * 0.05, Z * 0.05, 161, 2) * 9) * (h > 1.2 ? 0.022 : 0);
+      const k = mot * 0.06 + grain * 0.02 + ripple;
+      r += k;
+      gr += k;
+      b += k * 1.25;
+    } else if (tile === TILE.SNOW) {
+      const k = mot * 0.05 + grain * 0.012;
+      r += k;
+      gr += k * 0.9;
+      b += k * 0.35;
+    } else if (tile === TILE.ASH || tile === TILE.CINDER || tile === TILE.BASALT || tile === TILE.STONE || tile === TILE.DARK_STONE || tile === TILE.MOSS_STONE || tile === TILE.GRAVEL) {
+      const k = mot * 0.08 + grain * 0.03;
+      r += k;
+      gr += k;
+      b += k;
+    } else if (tile === TILE.DIRT) {
+      const k = mot * 0.09 + grain * 0.03;
+      r += k;
+      gr += k * 0.9;
+      b += k * 0.7;
+    }
+  }
   return { tile, r, g: gr, b, forest, zone };
 }
 /** Ground that lies in patches: a road, paving, ice and lava keep the cells they were given. */
@@ -1426,6 +1492,16 @@ export function* genCasTile(cx, cz, rowsPerSlice = 24) {
       const { g, c } = cells[j];
       skin[j] = surface(g.code, g, c, slope, X0 + x - M, Z0 + z - M);
       skin[j].slope = slope;
+      // Relief: a hollow, a gully and the foot of a cliff lie in a little shade and a crest or a terrace's lip
+      // catches the light, read from how the ground two cells round stands against this cell. Flat ground and an
+      // even slope are untouched; water keeps its own colour.
+      if (x > 1 && z > 1 && x < w - 2 && z < w - 2 && !c.wet && h >= WATER_SURFACE) {
+        const round = (Hm[j - 2] + Hm[j + 2] + Hm[j - 2 * w] + Hm[j + 2 * w]) / 6 + (Hm[j - 2 * w - 2] + Hm[j - 2 * w + 2] + Hm[j + 2 * w - 2] + Hm[j + 2 * w + 2]) / 12;
+        const lit = 1 - clamp((round - h) * 0.055, -0.075, 0.13);
+        skin[j].r *= lit;
+        skin[j].g *= lit;
+        skin[j].b *= lit;
+      }
     }
   }
   const N = T * T;

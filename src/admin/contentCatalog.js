@@ -228,7 +228,7 @@ function build(doc) {
       cat: 'instances', id: 'charter', name: FISHING_CHARTER.name, group: 'Activities', thumb: catches[0] ? { kind: 'good', id: catches[0] } : null,
       note: `${FISHING_CHARTER.fare} gold`,
       sub: `Boat from ${FISHING_CHARTER.village} · ${FISHING_CHARTER.fare} gold`,
-      desc: `A fishing charter. The captain at ${FISHING_CHARTER.village} sails hunters out to deep water for the catches no shore spot gives.`,
+      desc: `A fishing charter. The captain at ${FISHING_CHARTER.village} sails hunters out to deep water for sea turtles and giant squid, which no shore spot gives.`,
       facts: [['Leaves from', FISHING_CHARTER.village], ['Fare', `${FISHING_CHARTER.fare} gold`], ['Crossing', `${FISHING_CHARTER.crossingSeconds} s`], ['Spots', CHARTER_FISH_SPOTS.length]],
       links: [{ title: 'Catches', rows: catches.map((id) => ({ key: `resources:${id}`, name: GOODS[id].name, thumb: { kind: 'good', id } })) }],
     });

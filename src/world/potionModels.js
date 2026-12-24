@@ -14,6 +14,10 @@ const J = (c, x, y, z, s = 0, a = 0.07) => jitter(c, a, hash3(x, y, z, s));
 /**
  * The bottles. `profile` is [height, outer radius] from the foot up to the lip; `square` bottles have four flat
  * sides; `fill` is the liquid level (height); `deep` the colour at the bottom of the liquid.
+ *
+ * A few are not plain glass: `metal` is a vessel you cannot see into but for a small window (and `dents` where it has
+ * been knocked), `split` holds a second brew on the right, `mark` is a line cut round it at the level, `tint` coloured
+ * glass, and `stars` lights that hang in the drink.
  */
 export const POTION_STYLES = {
   // Small health: a round-bellied flask.
@@ -45,6 +49,74 @@ export const POTION_STYLES = {
     brew: 0xffc21a, deep: 0xa85a00, fill: 8, sparkle: true,
     profile: [[0, 2.6], [0.6, 3.6], [2.6, 4.3], [5, 4.3], [7, 3.6], [8.4, 2.4], [9.2, 1.35], [11.6, 1.3], [12, 1.8], [12.6, 1.8]],
     cork: 0x6a3a1a, wax: 0xb0182a, collar: 0xe0b040, gem: 0x2ad0ff,
+  },
+
+  /* What the people of the Starfall Orrery and Castle Sangrave carried (GRAND_FLASKS in src/data/grandGear.js). */
+  // Ilvane's milk bottle, a wide mouth and a collar of silver.
+  moonmilk: {
+    brew: 0xfaf4ff, deep: 0xb4b0ee, fill: 7.2, stars: 0xffe9a8,
+    profile: [[0, 2.6], [0.5, 3.1], [3, 3.2], [6.6, 3.1], [8, 2.4], [9, 1.7], [10.6, 1.6], [11, 2.1], [11.7, 2.1]],
+    cork: 0xd8d0e8, wax: 0x8fb4ff, collar: 0xb8c4e0, gem: 0xbfe0ff,
+  },
+  // Elven white: tall, slim, long in the neck, small lights hanging in it.
+  starfallwine: {
+    brew: 0xc8d4ff, deep: 0x343e9c, fill: 8.6, stars: 0xffffff,
+    profile: [[0, 1.9], [0.4, 2.5], [5.6, 2.5], [8.4, 1.7], [10.2, 1], [14, 0.95], [14.4, 1.35], [15, 1.35]],
+    cork: 0x9a7a50, wax: 0x26347c, collar: 0xc8d4f4,
+  },
+  // One drink in two halves, white and black, on one cord.
+  twindraught: {
+    brew: 0xfff6e0, deep: 0xd8b878, fill: 6, split: { brew: 0x3a3060, deep: 0x0e0a20 },
+    profile: [[0, 2.2], [0.6, 3.3], [2.4, 3.8], [4.6, 3.3], [6, 2.4], [7.2, 1.5], [9.4, 1.4], [9.8, 1.8], [10.4, 1.8]],
+    cork: 0x6a4a2c, cord: 0xe0b040,
+  },
+  // Square, sealed, and full exactly to the line.
+  measureddram: {
+    brew: 0x4a9ad8, deep: 0x143470, fill: 5.4, square: true, mark: 0xffe6a0,
+    profile: [[0, 2.7], [0.4, 3], [6.2, 3], [7, 2.3], [7.6, 1.4], [9, 1.35], [9.4, 1.9], [10, 1.9]],
+    cork: 0x7d899c, wax: 0xc8943c, cord: 0xb07c2c,
+  },
+  // An oil can, with a gauge in the side of it.
+  wrightstonic: {
+    brew: 0xa8e860, deep: 0x2c5a18, fill: 4.8, metal: 0xb07c2c, sheen: 0xeec878,
+    profile: [[0, 3.6], [0.6, 4], [3, 4], [4, 3.4], [5.6, 2], [8, 1.3], [12.4, 0.8], [12.8, 1.2], [13.4, 1.2]],
+    cork: 0x55360f, cord: 0x2a3e80,
+  },
+  // A knight's silver flask. He took a mouthful before every prayer.
+  penitentscordial: {
+    brew: 0xe02840, deep: 0x4a0a18, fill: 6.4, metal: 0x8b91a8, sheen: 0xd8dcec, dents: true,
+    profile: [[0, 2.2], [0.5, 2.9], [3, 3.4], [6, 3.3], [7.6, 2.5], [8.6, 1.4], [10, 1.3], [10.4, 1.7], [11, 1.7]],
+    cork: 0x3a3642, cord: 0x8c1628,
+  },
+  // A squat jar of something thick, a rose hip set in the front.
+  rosehipsyrup: {
+    brew: 0x8c1034, deep: 0x1a040c, fill: 5.2,
+    profile: [[0, 3], [0.5, 3.9], [1.6, 4.2], [4.4, 3.9], [6, 2.9], [6.8, 2], [8, 1.9], [8.4, 2.4], [9, 2.4]],
+    cork: 0x4a2e1c, cord: 0x5c7844, collar: 0x4c6a34, gem: 0xff5a4a,
+  },
+  // An onion bottle from the abbey press, labelled so that nobody need ask.
+  abbeyred: {
+    brew: 0xb8182c, deep: 0x3a040e, fill: 5.6, tint: 0xa8c8a4,
+    profile: [[0, 3.2], [0.5, 4], [2.2, 4.4], [4.2, 3.9], [5.8, 2.4], [7.2, 1.3], [11.6, 1.05], [12, 1.5], [12.6, 1.5]],
+    cork: 0x9a6a3a, wax: 0xf2ead8, label: 0xf4ecdc, ink: 0x8c1628,
+  },
+  // A pewter cup with a lid on it.
+  lastmeal: {
+    brew: 0xf08a30, deep: 0x6a2a0c, fill: 6.2, metal: 0x5e5a68, sheen: 0xa8a4b2,
+    profile: [[0, 2.7], [0.6, 2.9], [1.3, 2.1], [2.4, 2.5], [7.2, 3.3], [7.8, 3.2], [8.2, 3.6], [8.8, 3.6]],
+    cork: 0x3a2a22, wax: 0x211d28,
+  },
+  // Pale gold in a narrow bottle, foil on the cork and a ribbon round the neck.
+  masquefizz: {
+    brew: 0xffe490, deep: 0xc08a28, fill: 8.2, sparkle: true, tint: 0xe0ecb8,
+    profile: [[0, 2.2], [0.5, 2.7], [6.4, 2.7], [8.4, 2], [10, 1.15], [13, 1.05], [13.4, 1.5], [14.2, 1.5]],
+    cork: 0xc8a070, wax: 0xe8b84a, cord: 0xae1e32, collar: 0xe0b040,
+  },
+  // The last of the year: square shoulders, black wax and a black label.
+  sangravevintage: {
+    brew: 0xc80c2a, deep: 0x240208, fill: 7.4, tint: 0x5a7a5a,
+    profile: [[0, 2.7], [0.4, 3.1], [7.2, 3.1], [8.4, 2.5], [9, 1.3], [12.8, 1.2], [13.2, 1.6], [14, 1.6]],
+    cork: 0x2a1a14, wax: 0x141016, collar: 0xb8bccc, label: 0x1c1620, ink: 0xe0e4f0,
   },
 };
 
@@ -103,9 +175,29 @@ export function paintPotion(put, kind, { res = 2, glass = 'shell', seed = 7 } = 
           if (R <= 0 || d > R) continue;
           const inner = R - wall;
           const inGlass = d > inner;
+          if (st.metal && h <= lipTop - 0.7) {
+            // Beaten metal: a bright side, a dark side, knocks in it, and one round window on what is inside.
+            if (!inGlass || (st.cord && h > lipTop - 2.2 && h < lipTop - 1.4)) {
+              if (inGlass) put(av, bv, hv, J(st.cord, av, bv, hv, seed + 3, 0.1));
+              continue;
+            }
+            const pane = b < 0 ? Math.hypot(a, h - Math.min(2.6, surface * 0.46)) : 9;
+            if (pane < 1.15) { put(av, bv, hv, mix(st.brew, 0xffffff, a < -0.2 && h > 2.4 ? 0.6 : 0.05), true); continue; }
+            // A knock: its upper lip in shadow, its lower lip catching the light.
+            const [kx, ky, kr] = st.dents ? (a > 0 ? [1.5, 5.2, 1.3] : [-1.5, 6, 1]) : [0, 0, 0];
+            const knock = kr && b < 0 ? Math.hypot(a - kx, h - ky) / kr : 9;
+            const side = (a * 0.8 + b * 0.35) / R;
+            const seam = pane < 1.6 || (!st.dents && Math.abs(h - 1.3) < 0.3);
+            put(av, bv, hv, J(seam ? st.sheen : knock < 1 ? (h > ky - 0.2 ? shade(st.metal, 0.6) : st.sheen) : side < -0.5 && side > -0.8 ? st.sheen : shade(st.metal, side > 0.45 ? 0.72 : side > 0 ? 0.9 : 1.06), av, bv, hv, seed + 2, 0.03));
+            continue;
+          }
+          if (st.mark && inGlass && Math.abs(h - st.fill) < 0.6 / res + 0.02) {
+            put(av, bv, hv, st.mark, true);
+            continue;
+          }
           // Lip ring: thick glass at the mouth.
           if (h > lipTop - 0.7) {
-            if (d > neckR - 0.35) put(av, bv, hv, J(mix(0xe8f6ff, st.brew, 0.08), av, bv, hv, seed, 0.04));
+            if (d > neckR - 0.35) put(av, bv, hv, J(st.metal ? st.sheen : mix(st.tint ? mix(st.tint, 0xffffff, 0.45) : 0xe8f6ff, st.brew, 0.08), av, bv, hv, seed, 0.04));
             continue;
           }
           // Wax over the cork's top edge or a cord tied round the neck.
@@ -123,12 +215,16 @@ export function paintPotion(put, kind, { res = 2, glass = 'shell', seed = 7 } = 
             // The brew: dark at the foot and at the edges, bright near the top, with rising bubbles.
             const depth = Math.min(1, h / surface);
             const edge = Math.min(1, d / Math.max(0.5, inner));
-            let c = mix(st.deep, st.brew, 0.5 + depth * 0.5);
+            const other = st.split && a > 0;
+            if (st.split && Math.abs(a) < 0.3) { put(av, bv, hv, 0xe8f6ff); continue; }
+            const brew = other ? st.split.brew : st.brew;
+            let c = mix(other ? st.split.deep : st.deep, brew, 0.5 + depth * 0.5);
             c = shade(c, 1.05 - edge * 0.25);
             if (h > surface - 0.6) c = mix(c, 0xffffff, 0.35);
             const bub = hash3(av, bv, hv, seed + 11);
-            if (bub > 0.965 && d < inner - 0.5) c = mix(st.brew, 0xffffff, 0.7);
+            if (bub > 0.965 && d < inner - 0.5) c = mix(brew, 0xffffff, 0.7);
             if (st.sparkle && bub < 0.02) c = 0xfff6c0;
+            if (st.stars && bub < 0.05 && d > inner - 1) c = st.stars;
             put(av, bv, hv, J(c, av, bv, hv, seed + 1, 0.05), true);
             continue;
           }
@@ -158,7 +254,10 @@ export function paintPotion(put, kind, { res = 2, glass = 'shell', seed = 7 } = 
             if (glass === 'voxel') {
               const liquid = h < surface;
               // Brew seen through the glass: lit, darker toward the foot, paler at the rim of the glass.
-              const tint = liquid ? mix(mix(st.deep, st.brew, 0.45 + 0.55 * Math.min(1, h / surface)), 0xffffff, 0.12) : 0xd4ecf6;
+              const half = st.split && a > 0 ? st.split : st;
+              const clear = st.split && Math.abs(a) < 0.3 ? 0xe8f6ff : st.tint || 0xd4ecf6;
+              const tint = liquid && !(st.split && Math.abs(a) < 0.3) ? mix(mix(half.deep, half.brew, 0.45 + 0.55 * Math.min(1, h / surface)), st.tint || 0xffffff, st.tint ? 0.2 : 0.12) : clear;
+              if (st.stars && liquid && hash3(av, bv, hv, seed + 12) < 0.05) { put(av, bv, hv, st.stars, true); continue; }
               put(av, bv, hv, J(tint, av, bv, hv, seed + 2, 0.04));
             }
             // With a shell, a thin ring of pale glass at the foot keeps the base solid-looking.
@@ -180,19 +279,21 @@ export function paintPotion(put, kind, { res = 2, glass = 'shell', seed = 7 } = 
   return st;
 }
 
-/** Shared see-through glass for every bottle shell. */
-let glassMat = null;
-function glassMaterial() {
-  glassMat ||= new THREE.MeshPhongMaterial({
-    color: 0xdff2ff,
-    specular: 0xffffff,
-    shininess: 140,
-    transparent: true,
-    opacity: 0.22,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-  });
-  return glassMat;
+/** Shared see-through glass for every bottle shell of one colour. */
+const glassMats = new Map();
+function glassMaterial(tint = 0xdff2ff) {
+  if (!glassMats.has(tint)) {
+    glassMats.set(tint, new THREE.MeshPhongMaterial({
+      color: tint,
+      specular: 0xffffff,
+      shininess: 140,
+      transparent: true,
+      opacity: tint === 0xdff2ff ? 0.22 : 0.34,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }));
+  }
+  return glassMats.get(tint);
 }
 
 /**
@@ -204,7 +305,7 @@ export function potionGlass(kind, unit) {
   const pts = st.profile.map(([h, r]) => new THREE.Vector2((r + 0.05) * unit, h * unit));
   pts.unshift(new THREE.Vector2(0, 0));
   const geo = new THREE.LatheGeometry(pts, st.square ? 4 : 18);
-  const mesh = new THREE.Mesh(geo, glassMaterial());
+  const mesh = new THREE.Mesh(geo, glassMaterial(st.tint));
   if (st.square) {
     mesh.rotation.y = Math.PI / 4;
     // A lathe of four sides reaches the radius at its corners; widen it so the flat faces sit at the radius.

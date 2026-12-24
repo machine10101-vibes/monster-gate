@@ -8,6 +8,7 @@ import { SPECIAL_ORE_LIST } from '../data/specialOres.js';
 import { PRECIOUS_LIST } from '../data/preciousMetals.js';
 import { arrowIdFor, headIdFor } from '../data/fletching.js';
 import { ESSENCE_GRADES } from '../data/enchanting.js';
+import { GRAND_FLASKS } from '../data/grandGear.js';
 import { TEXTILE_MODELS } from './textileModels.js';
 import { bottleHeight, paintPotion, potionStyle } from './potionModels.js';
 import { arrowVoxels, featherVoxels, headVoxels, shaftVoxels } from './arrowPartModels.js';
@@ -931,6 +932,7 @@ const GOODS_MODELS = {
   potion_medium: () => potionBottle('potion_medium'),
   potion_large: () => potionBottle('potion_large'),
   potion_great: () => potionBottle('potion_great'),
+  ...Object.fromEntries(Object.keys(GRAND_FLASKS).map((id) => [id, () => potionBottle(id)])),
   shrimp: shrimpModel,
   ...Object.fromEntries(['trout', 'pikeminnow', 'salmon', 'pike', 'sturgeon', 'tuna', 'baitfish', 'grouper', 'giant_eel']
     .map((id) => [id, () => finfish(id)])),

@@ -1400,4 +1400,658 @@ export const GATE_QUESTS = [
       },
     ],
   },
+  // ------------------------------------------------------------------------------------ Casindora's two grand instances
+  {
+    id: 'orrery-fallen',
+    line: 'gate',
+    giverNpc: 'cas_copperhold_hesta',
+    level: 97,
+    size: 2,
+    name: 'Something Fell Up',
+    series: 'The Starfall Orrery',
+    kind: 'quest',
+    points: 3,
+    giver: 'Hesta Coalbright',
+    requires: [],
+    minLevel: 95,
+    blurb: 'A brass ball as big as a house has come up through the high meadows, and a shepherd has sold a piece of it to the assayer at Copperhold. It ticks.',
+    opening:
+      'The shepherds of the high meadows heard a star come down in the night, except that it came from the wrong direction. In the morning there was a hole in the grass, something brass in it as big as a house, and a Monster Gate standing in the break.',
+    steps: [
+      {
+        id: 'orrery-ask',
+        kind: 'talk',
+        npc: 'cas_copperhold_hesta',
+        objective: 'Speak with Hesta Coalbright, the assayer in Copperhold',
+        lines: [
+          'You are a hunter. Good. Hold this to your ear. Go on, it does not bite. It ticks. I have been an assayer for thirty years and no metal has ever been in a hurry before.',
+          'A shepherd brought it down from the high meadows and asked what it was worth. It is brass, mostly. Dwarven, and nobody has mixed it that way since before this town had a name. And it is full of starlight. I do not have a column in the book for starlight.',
+          'He says a star fell in the night. Then he says it fell upward. He had been drinking, but so had everyone else who saw it, and they were all standing in different places.',
+          'There is a ball of the stuff lying up there as big as a house, split like an egg, with a Monster Gate in the crack. South of the Highland Road. Go and look at it for me. Do not lick anything.',
+        ],
+        journal:
+          'Hesta Coalbright of Copperhold has a lump of old dwarven brass that ticks and is full of starlight. It came off a ball as big as a house that is lying split open in the high meadows, south of the Highland Road, with a Monster Gate in the break. She would like to know what it is. I am not to lick it.',
+      },
+      {
+        id: 'orrery-gate',
+        kind: 'visit',
+        spot: 'orrery-gate',
+        radius: 12,
+        objective: 'Go to the Fallen Sphere in the high meadows',
+        journal:
+          'It is not a ball, it is a world. Somebody has engraved seas on it, and mountains, and one very small town. It is lying in the hole it came up by with the turf hanging over the edge, and it is still trying to turn. There are words round the middle in two scripts. One is dwarven. I know somebody who can read the other.',
+      },
+      {
+        id: 'orrery-thaon',
+        kind: 'talk',
+        npc: 'cas_sylvaranth_thaon',
+        objective: 'Ask Thaon Starglass in Sylvaranth what the sphere is',
+        lines: [
+          "Write it out for me. No, the elven. ... 'Fourth from the lamp. Please return.' Oh dear.",
+          'There was a quarrel once, between my people and the dwarves of Durnhal, about whether the stars were nailed on. Neither side would give way, so they built a model to settle it. It is the only thing the two of us have ever made together, and we have never agreed whose idea it was.',
+          'They did it too well. Make a thing exactly like the heavens, wheel for wheel, and after a time the heavens cannot tell which of you is the original. While the Starfall Orrery was wound, the stars kept their places. So nine Keepers were set to wind it, a House for each, and a sun in the middle.',
+          'And then, I am ashamed to say, each side thought the other was looking after it. That was nine hundred years ago. Something in there has broken. It is running ahead of itself, and the pieces have begun to come loose.',
+          'Go down and tell me how bad it is. If you hear ticking, that is as it should be. If it stops, run.',
+        ],
+        journal:
+          "Thaon Starglass read the words: 'Fourth from the lamp. Please return.' The elves and the dwarves once built a model of the heavens to settle an argument, and it came out so exact that the stars took to following it. Nine Keepers wind it, each in a House of their own. Nobody has looked in for nine hundred years. It is called the Starfall Orrery, and it is coming apart.",
+      },
+      {
+        id: 'orrery-vestibule',
+        kind: 'visit',
+        spot: 'orrery-vestibule',
+        radius: 16,
+        objective: 'Go down through the gate to the Vestibule of Hours',
+        journal:
+          'The shaft it came up by goes down a long way. At the bottom is a round hall with a water clock in the middle of it, telling a time I have never heard of. The floor is blue stone and brass, and where the floor has gone there are stars. I dropped a copper into them. I have not heard it land.',
+      },
+      {
+        id: 'orrery-watch',
+        kind: 'kill',
+        types: ['cogmite', 'clockhound', 'brasssentinel'],
+        count: 8,
+        objective: 'Slay 8 Cogmites, Clockwork Hounds or Brass Sentinels',
+        journal:
+          'Nothing down there is alive and all of it is busy. The cogmites run along the wall and jump. The hounds wind themselves back first, and you can hear the spring. A Sentinel takes two steps, brings the blade back, and cuts where you were standing, always in the same time. Anyone who can count to three can live through a Sentinel.',
+      },
+      {
+        id: 'orrery-told',
+        kind: 'talk',
+        npc: 'cas_copperhold_hesta',
+        objective: 'Return to Hesta Coalbright',
+        lines: [
+          'A clock. The sky is run by a clock, it is under a sheep field, and nobody has oiled it since before my grandmother\'s grandmother. I am going to sit down.',
+          'Berric wants to know if it can be mined. I told him what would happen to the stars. He asked whether it would affect the night shift.',
+          'Here is your pay. I weighed the shepherd\'s lump again while you were gone, and it is lighter. It is ticking itself away. I should think whatever it came from is doing the same, only larger. Go and tell your elf.',
+        ],
+        journal:
+          'Hesta has decided not to write it in the book. Her lump of brass is lighter than it was: it is ticking itself away, and so is the rest of the machine. Foreman Berric has been told that he may not mine it. Thaon Starglass will want to hear.',
+      },
+    ],
+  },
+  {
+    id: 'orrery-keepers',
+    line: 'gate',
+    giverNpc: 'cas_sylvaranth_thaon',
+    level: 99,
+    size: 4,
+    name: 'The Nine Keepers',
+    series: 'The Starfall Orrery',
+    kind: 'quest',
+    points: 8,
+    giver: 'Thaon Starglass',
+    requires: ['orrery-fallen'],
+    minLevel: 95,
+    blurb: 'The Starfall Orrery has nine Houses with a Keeper in each, wound up with the rest of the works and unable to stop. Thaon Starglass would like somebody to let them sit down.',
+    opening:
+      'Nine Houses stand round the wheel of the Orrery: the Lantern, the Bull, the Archer, the Twins, the Tide, the Scales, the Sting, the Lion and the Wright. Each has a Keeper. None of them has sat down in nine hundred years.',
+    steps: [
+      {
+        id: 'keepers-ask',
+        kind: 'talk',
+        npc: 'cas_sylvaranth_thaon',
+        objective: 'Speak with Thaon Starglass in Sylvaranth',
+        lines: [
+          'I have found the plans. Well. I have found the menu they were drawn on the back of. Roast duck, and then the universe.',
+          'The Houses stand round the rim and you take them in order, from the Lantern to the Wright\'s. Brass rings shut the way on out of each, and they fold up when the Keeper and the household are down. Not before.',
+          'Four of the Keepers were elves, if you count the Twins as one, and you should not do that to their faces. One was a dwarf. Four were built. They were good company, by their letters. They were wound with the rest of it and cannot stop, and it has been a long time.',
+          'Mind the floors. Every gallery has a side that is still there and a side that is not, and a wheel in the middle that will not wait for you. And watch what they mark out before they strike. They are Keepers. They were always punctual.',
+          'The ones who were people will leave what they wore, whole, and I think they would like it worn. The ones who were built will come to pieces, and a good smith can do something with the pieces.',
+        ],
+        journal:
+          'Thaon Starglass found the plans of the Orrery on the back of a menu. Nine Houses stand round the rim, and each is shut until its Keeper and household are down: Ilvane of the Lantern, Korvaus the Brass Bull, Seretha Farshot, Vaelis Twainblade, Brachyon the Tide Engine, Justicar Oramund, Skathrix the Midnight Sting, Regulon the Clockwork Lion, and Orsolen the Starwright. The five who were people leave their gear whole. The four who were built leave parts.',
+      },
+      {
+        id: 'keepers-lantern',
+        kind: 'kill',
+        types: ['lanternmaiden'],
+        count: 1,
+        objective: 'Defeat Ilvane in the House of the Lantern',
+        journal:
+          'She said good evening. She carries a lantern on a crook, and every lamp in the hall bent toward it. Then she put them out, one at a time, starting with the ones near me. When the last of the light went out from her in a ring I was standing at her feet, which was the only safe place in the room. She looked relieved.',
+      },
+      {
+        id: 'keepers-bull',
+        kind: 'kill',
+        types: ['brassbull'],
+        count: 1,
+        objective: 'Defeat Korvaus in the House of the Bull',
+        journal:
+          'He has a furnace where you would want a heart, and he has been round that ring so often that he has worn a path in the brass. Stand off and he comes at you. Stand behind him and he kicks. When the pipes on his back whistled I got out from in front of his face. His legs went on walking for some time after he was down.',
+      },
+      {
+        id: 'keepers-archer',
+        kind: 'kill',
+        types: ['stararcher'],
+        count: 1,
+        objective: 'Defeat Seretha Farshot in the House of the Archer',
+        journal:
+          'The roof of that House is mostly holes. She did them. She shoots at whatever crosses the hall, and for nine hundred years nothing had, so I was very welcome. When I got close she was suddenly somewhere else and there was an arrow in the place where I had been. She missed me by a hand, once, and apologised for it.',
+      },
+      {
+        id: 'keepers-twins',
+        kind: 'kill',
+        types: ['twainblade'],
+        count: 1,
+        objective: 'Defeat Vaelis Twainblade in the House of the Twins',
+        journal:
+          'One half of him is gold and the other half is silver, and they are not on speaking terms. The swords come from both sides and cross in the middle, so that is not the place to be. When he threw them I thought I had him. They came back. At the end both halves said the same thing at the same time, which I gather was a first.',
+      },
+      {
+        id: 'keepers-tide',
+        kind: 'kill',
+        types: ['tidecrab'],
+        count: 1,
+        objective: 'Defeat Brachyon in the House of the Tide',
+        journal:
+          'There is a moat in there with real sea in it, coming in and going out by the clock. The crab that sees to it is as big as a cottage and has a pump house on its back. It only goes sideways, and it does that very fast. When the tide went out in a ring I stood right against the shell, and it went over my head and off to the walls.',
+      },
+      {
+        id: 'keepers-scales',
+        kind: 'kill',
+        types: ['weigher'],
+        count: 1,
+        objective: 'Defeat Justicar Oramund in the House of the Scales',
+        journal:
+          'He asked me to stand on the scales before we began, and I did, and he wrote it down. He is blindfolded, so everything he does is fair. He gives his verdict straight ahead, and then he gives it to both sides. When he held up the balance the only place in the hall that was not guilty was next to him. I was found wanting by about a pound.',
+      },
+      {
+        id: 'keepers-sting',
+        kind: 'kill',
+        types: ['midnightsting'],
+        count: 1,
+        objective: 'Defeat Skathrix in the House of the Sting',
+        journal:
+          'It is dark in that House, and I took the lights for stars, and then they turned round. They are on its back. The sting comes down a good way in front of it, so it is safer close in, which is not what any part of me wanted to hear. Once it went under the floor. I watched the floor.',
+      },
+      {
+        id: 'keepers-lion',
+        kind: 'kill',
+        types: ['clockworklion'],
+        count: 1,
+        objective: 'Defeat Regulon in the House of the Lion',
+        journal:
+          'He was sitting up when I came in, like something over a gate. He pounced, he shook his mane out in every direction, and he opened his mouth and the sun was in it. Then he sat back and breathed in, and I ran for the wall. It was the ninth roar. When it was over the clock in his chest went on to ten, and he lay down and put his head on his paws.',
+      },
+      {
+        id: 'keepers-wright',
+        kind: 'kill',
+        types: ['starwright'],
+        count: 1,
+        objective: "Defeat Orsolen in the Wright's House",
+        journal:
+          'An old elf with chalk on his sleeves, who asked me to hold something for a moment. It was a planet. He throws whatever he is working on, and none of it is finished, so it goes where it likes. He told me twice that he knows how to stop it all and that he has written it down. Afterwards I looked through his pockets. It was a shopping list.',
+      },
+      {
+        id: 'keepers-told',
+        kind: 'talk',
+        npc: 'cas_sylvaranth_thaon',
+        objective: 'Return to Thaon Starglass',
+        lines: [
+          'All nine. Then for one night nobody is winding it. Come to the window. ... There. Did you see that one go? It was not due until the spring.',
+          'They will be back at their posts by breakfast. The machine winds its Keepers up again for as long as it turns, and it turns for as long as the mainspring holds. So it is the mainspring we have to see about.',
+          "Orsolen's list. May I? Chalk, oil, string, 'tell somebody about the wyrm'. Underlined twice. ... What wyrm?",
+        ],
+        journal:
+          "With the nine Keepers down the stars over Sylvaranth began to slip, and Thaon made me watch. The Orrery winds its Keepers up again for as long as it turns. The trouble is in the middle, at the mainspring. On Orsolen's shopping list, under chalk, oil and string, it says to tell somebody about the wyrm. Nobody was told.",
+      },
+    ],
+  },
+  {
+    id: 'orrery-sunwyrm',
+    line: 'gate',
+    giverNpc: 'cas_sylvaranth_thaon',
+    level: 99,
+    size: 4,
+    name: 'The Sunwound Wyrm',
+    series: 'The Starfall Orrery',
+    kind: 'quest',
+    points: 6,
+    giver: 'Thaon Starglass',
+    requires: ['orrery-keepers'],
+    minLevel: 95,
+    blurb: 'The mainspring of the heavens is cracked, and according to a shopping list there is a wyrm in it. The dwarves of Durnhal may have the other half of the plans.',
+    opening:
+      'The elves drew the heavens and the dwarves made the spring. If anybody knows what is coiled round the sun at the middle of the Starfall Orrery, it is written down in Durnhal Hold, under a pile of something.',
+    steps: [
+      {
+        id: 'sunwyrm-ask',
+        kind: 'talk',
+        npc: 'cas_sylvaranth_thaon',
+        objective: 'Speak with Thaon Starglass in Sylvaranth',
+        lines: [
+          'I have been through everything Orsolen ever wrote, and it is mostly ducks. My people did the heavens part. The dwarves did the spring. So there must be a dwarven half to the plans, and it will be in Durnhal.',
+          'Try Dvalin Runecarver. He keeps the old drawings. Ask politely. Say that the elves of Sylvaranth would be obliged for a sight of them.',
+          'If that does not work, say we have always understood that the whole thing was our idea. He will be so cross that he will fetch them to prove you wrong.',
+        ],
+        journal:
+          'The elves drew the heavens and the dwarves made the spring, so the other half of the plans must be in Durnhal Hold. Thaon Starglass says to ask Dvalin Runecarver politely. If that does not work I am to say it was all the elves\' idea.',
+      },
+      {
+        id: 'sunwyrm-dvalin',
+        kind: 'talk',
+        npc: 'durnhal_dvalin',
+        objective: 'Ask Dvalin Runecarver in Durnhal Hold for the dwarven plans',
+        lines: [
+          'Their idea. THEIR idea. Wait there.',
+          "Sheet nine, the Sun Engine. One mainspring, blue steel, four hundred paces of it, wound round one brass sun. And here in the corner, in the old hand: 'Something has crawled in and gone to sleep round the sun. It is warm there and does no harm. Have allowed for it in the reckoning.'",
+          'They built him in. A live wyrm. They counted him as a part. And when the spring cracked, it cracked across whatever was lying on it. Nine hundred years wound up in that, hunter. You would be in a temper too.',
+          'The songs call him Auronax. He bites a long way in front of him and breathes further. The tail goes right round once. When he throws his head back, look up: the works are coming down, and they come down behind him as well.',
+          'The Escapement is held by Winders. That is what we did with old dwarves, and we do not talk about it. Be quick with them.',
+        ],
+        journal:
+          'Dvalin Runecarver fetched the dwarven plans at a run. A wyrm called Auronax crawled into the Orrery while it was being built and went to sleep round the brass sun, and the makers allowed for him in the reckoning and wound the mainspring over him. Now it has cracked across his back. Winders hold the Escapement on the way in. The dwarves made them out of old dwarves and would rather not talk about it.',
+      },
+      {
+        id: 'sunwyrm-winders',
+        kind: 'kill',
+        types: ['springwinder', 'starreader'],
+        count: 8,
+        objective: 'Slay 8 Winders or Lost Star-Readers',
+        journal:
+          'A Winder lifts the key over its head, holds it there, and brings it down, and then it looks to see whether it has wound anything. The Star-Readers stand at the back, mark a line on the floor and send a star along it. One of them told me my fortune. I am to beware of a tall ship. It was somebody else\'s.',
+      },
+      {
+        id: 'sunwyrm-escapement',
+        kind: 'visit',
+        spot: 'orrery-escapement',
+        radius: 13,
+        objective: 'Go through the Escapement, past the Wright\'s House',
+        journal:
+          'This is where the tick comes from. You do not hear it so much as get shaken by it. The whole weight of the sky leans on one tooth, and lets go, and leans on the next. It skips one now and then, and everyone in the world who is asleep turns over.',
+      },
+      {
+        id: 'sunwyrm-engine',
+        kind: 'visit',
+        spot: 'orrery-sun',
+        radius: 30,
+        objective: 'Enter the Sun Engine at the hub of the wheel',
+        journal:
+          'Nine pylons stand round the hub, one for each House, and between them there is no floor. The sun hangs in the middle in its rings, broken open and still too bright to look at. I took the thing coiled underneath it for part of the works. So had everybody. Then it raised its head.',
+      },
+      {
+        id: 'sunwyrm-kill',
+        kind: 'kill',
+        types: ['sunwyrm'],
+        count: 1,
+        objective: 'Defeat Auronax, the Sunwound Wyrm',
+        journal:
+          'He is six times my height, and there is a spring down the length of him that he was never meant to have. I kept off the marks: the bite, the breath in three tongues, the tail going round, the wings, the wheels coming down out of the roof. When he was hurt he struck the hours, one line of light after another round the floor like the hand of a clock, and I walked round ahead of it. Then he uncoiled, all the way, for the first time in nine hundred years, and lay there.',
+      },
+      {
+        id: 'sunwyrm-spring',
+        kind: 'visit',
+        spot: 'orrery-mainspring',
+        radius: 12,
+        objective: 'Look at the broken Mainspring behind the Sun Engine',
+        journal:
+          'The spring is as wide as a road and it goes round until you lose count. The crack is about as long as my hand. Somebody has been here before me, a long time ago, and tied a piece of string round it.',
+      },
+      {
+        id: 'sunwyrm-back',
+        kind: 'talk',
+        npc: 'cas_sylvaranth_thaon',
+        objective: 'Return to Thaon Starglass',
+        lines: [
+          'String. He was so proud of that string.',
+          'Auronax will be back round his sun, I am afraid. The Orrery counts him as a part, and it replaces its parts. Take what he sheds. There is nine hundred years of daylight in those scales, and a smith will not need to light the forge.',
+          'So it comes down to the spring. Dvalin writes that Durnhal could draw a new one. It would take forty years, and they want it in writing that the Orrery was their idea.',
+          'Or we leave it alone, and it runs down by itself in a thousand years or so, and we find out whether the sky needs it. What do you think?',
+        ],
+        choices: [
+          {
+            id: 'wind',
+            label: 'Put it in writing. Forty years is not long, for the sky.',
+            reply:
+              "I was afraid that you would say that. Very well. 'The Starfall Orrery was the idea of the dwarves of Durnhal.' Look at my hand, it is shaking. ... 'With some help.' There. It has only taken us nine hundred years, and it is the second thing we have ever done together.",
+            journal:
+              "Auronax will wind himself round his sun again, because the Orrery counts him as a part. I told Thaon Starglass to put it in writing, and he did: the Starfall Orrery was the idea of the dwarves of Durnhal, with some help. They will start drawing a new mainspring in the spring. It will take forty years, and until then there is Orsolen's piece of string.",
+          },
+          {
+            id: 'rest',
+            label: 'Let it run down. The sky can keep its own time.',
+            reply:
+              'And if it turns out that the stars were following it all along? ... No. You may be right. My teacher used to say that the best clock is the one nobody has to look at. We shall find out, in a thousand years. Write your name down somewhere, so that they know whom to thank. Or otherwise.',
+            journal:
+              'Auronax will wind himself round his sun again, because the Orrery counts him as a part. I told Thaon Starglass to let the spring run down by itself, and the sky can keep its own time. We shall find out in about a thousand years whether I was right. He has written my name down so that they know whom to thank, or otherwise.',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'sangrave-invitation',
+    line: 'gate',
+    giverNpc: 'cas_sylvaranth_faelar',
+    level: 98,
+    size: 3,
+    name: 'An Invitation to Dinner',
+    series: 'Castle Sangrave',
+    kind: 'quest',
+    points: 4,
+    giver: 'Faelar Swiftbow',
+    requires: [],
+    minLevel: 97,
+    blurb: 'Bells ring under the eastern woods at midnight, and invitations to dinner have begun to arrive in Sylvaranth. They are for people three hundred years dead. One is for you.',
+    opening:
+      'The wardens of Sylvaranth found the first one pinned to a beech in the eastern woods: a black card, red wax and silver ink. Lord Vorkhail Sangrave requests the pleasure of your company at dinner. There has been nobody of that name in those woods for three hundred years.',
+    steps: [
+      {
+        id: 'sangrave-ask',
+        kind: 'talk',
+        npc: 'cas_sylvaranth_faelar',
+        objective: 'Speak with Faelar Swiftbow, the Warden of Sylvaranth',
+        lines: [
+          'This came for you. It was pinned to a tree a day from the nearest road, so I would not take it as a comment on your fame. Black card, red wax, silver ink. The ink is still wet.',
+          'Lord Vorkhail Sangrave, at dinner, this evening. We have had nineteen of these. Eighteen were for elves who have been dead for three centuries. One was for my mother, who is not, and who wants to know what to wear.',
+          'At midnight there are bells. Under the ground. I have walked those woods for two hundred years and I know every stone in them, and last month there was a new one. It is the top of a gatehouse. Two black towers, a rusted portcullis, roses all over it, and a Monster Gate standing in the doorway.',
+          'My wardens will not go near it. The deer will not either, and the deer have more sense. Go and look. Do not accept anything to drink.',
+        ],
+        journal:
+          'Faelar Swiftbow gave me an invitation to dinner with Lord Vorkhail Sangrave, for this evening. Eighteen more came for elves three hundred years dead. Bells ring under the eastern woods at midnight, and the top of a gatehouse has come up among the trees with a Monster Gate in its doorway. I am not to accept anything to drink.',
+      },
+      {
+        id: 'sangrave-gate',
+        kind: 'visit',
+        spot: 'sangrave-gate',
+        radius: 12,
+        objective: 'Go to the Sable Gatehouse in the eastern woods',
+        journal:
+          'Two black towers lean together among the trees, sunk up to their top windows. The roses on them are red, and they should not be out at this time of year. Nothing sings there. The Monster Gate stands between the towers, and somebody has swept the leaves off the path in front of it.',
+      },
+      {
+        id: 'sangrave-lirien',
+        kind: 'talk',
+        npc: 'cas_sylvaranth_lirien',
+        objective: 'Ask Lirien Moonwhisper who the Sangraves were',
+        lines: [
+          'Sangrave. I had hoped that the moonwell had forgotten that name. Some nights it shows me a lighted window. It is a long way down.',
+          'They held those woods before we would have them back, and Vorkhail was the best of them. Then came the Long Winter, the hardest there had ever been. He opened his gates. He took in everyone he could find, two hundred of them, and there was food in the castle for sixty.',
+          'There is a font under that castle, and it is older than the castle. Something in it made him an offer: that nobody under his roof would die. He was a good lord. He drank to it. By morning the whole place had gone down into the ground, as quietly as a stone into a pond.',
+          'It kept its word. Nobody has died in there. Not one, not of anything, in three hundred years. Think about that for a moment, hunter. And then think about what they have been having for dinner.',
+        ],
+        journal:
+          'Lirien Moonwhisper knew the name. In the Long Winter Lord Vorkhail Sangrave took two hundred people in out of the snow, and something in an old font under his castle promised him that nobody beneath his roof would die. He drank to it. The castle sank into the wood that same night. Nobody in it has died in three hundred years, and nobody has left it either.',
+      },
+      {
+        id: 'sangrave-porch',
+        kind: 'visit',
+        spot: 'sangrave-gatehouse',
+        radius: 12,
+        objective: 'Go down through the gate to Castle Sangrave',
+        journal:
+          'The gate lets you out in a porch with the candles lit. There was a card on a stand with my name on it, in that silver ink, and a small drawing of where I would be sitting. It is very clean down there. A long way off people were laughing at something. I listened for a while, and it was always the same laugh.',
+      },
+      {
+        id: 'sangrave-footmen',
+        kind: 'kill',
+        types: ['palefootman', 'kennelhound'],
+        count: 8,
+        objective: 'Slay 8 Sangrave Footmen or Kennel Hounds',
+        journal:
+          'The footmen bow first. The cut comes out of the bow, and I have learned not to bow back. The hounds do not bark at all. When one of them flattens itself on the floor and looks the other way, it is not being shy.',
+      },
+      {
+        id: 'sangrave-aldric',
+        kind: 'kill',
+        types: ['bleedingknight'],
+        count: 1,
+        objective: 'Defeat Ser Aldric Vane in the Barbican',
+        journal:
+          'He was standing in the middle of the yard with his sword point down, and he asked me, very civilly, to try harder than the last one. He cleaves, he comes in behind the point, and where he has bled the floor stands up in spikes. When he knelt on his sword I went and stood beside him, and the ring went out past me. He thanked me. He was already getting up again when I left.',
+      },
+      {
+        id: 'sangrave-told',
+        kind: 'talk',
+        npc: 'cas_sylvaranth_faelar',
+        objective: 'Return to Faelar Swiftbow',
+        lines: [
+          'So they are all still in there, laying the table. My grandfather used to ride with Aldric Vane. He said it was the only human he ever met who was never late.',
+          'He swore to hold that gate until his lord was dead. There it is, then. While the bargain stands not one of them can lie down, and the bargain stands for as long as Vorkhail sits at the head of the table.',
+          'Lirien wants you. She has been at the well since you left, and she has drawn eight more faces. She looks tired. Take her something that is not a flower. Everybody takes her flowers.',
+        ],
+        journal:
+          'Ser Aldric swore to hold the gate until his lord was dead, and his lord cannot die, and so nor can he. The bargain stands for as long as Lord Vorkhail sits at the head of his table. Lirien Moonwhisper has seen eight more of the household in the moonwell and wants to speak to me.',
+      },
+    ],
+  },
+  {
+    id: 'sangrave-household',
+    line: 'gate',
+    giverNpc: 'cas_sylvaranth_lirien',
+    level: 99,
+    size: 4,
+    name: 'The Household',
+    series: 'Castle Sangrave',
+    kind: 'quest',
+    points: 8,
+    giver: 'Lirien Moonwhisper',
+    requires: ['sangrave-invitation'],
+    minLevel: 97,
+    blurb: 'Eight of the household keep the doors between Lord Sangrave\'s gate and his table. None of them can die. Lirien Moonwhisper would like somebody to give them an evening off.',
+    opening:
+      'The moonwell has shown Lirien eight faces, one to a night, each in a lighted room a long way down: the master of the hunt, the cook, the lady of the garden, the abbess, the headsman, a guest, something in the library, and something in the bells.',
+    steps: [
+      {
+        id: 'household-ask',
+        kind: 'talk',
+        npc: 'cas_sylvaranth_lirien',
+        objective: 'Speak with Lirien Moonwhisper by the moonwell in Sylvaranth',
+        lines: [
+          'Eight of them. I have drawn the rooms as well as I could. Most of the halls come in pairs, one either side: the kennels and the larder, the chapel and the dungeon, the ballroom and the library. A door does not open until everyone who holds it is down. Whoever built the place liked things to match.',
+          'The garden is a maze. Rosaline Thorne planted it, and she did not want anyone to find the way out. No gap is ever opposite the next. Keep walking, and do not pick the roses. She counts them.',
+          'Each of them was somebody. The cook had two hundred to feed. The abbess said the words. The Count only came for the evening, and he was dancing when it happened. Be quick, and be kind if there is time.',
+          'They will show you where the blow is going to fall. They were brought up properly. What those people wore they leave to you as it is; what the beasts leave you will have to take to a forge.',
+        ],
+        journal:
+          'Lirien Moonwhisper drew me the castle. The kennels and the larder lie either side of the drowned ward, the chapel and the dungeon either side of the Red Garden, the ballroom and the library either side of the Great Hall, and the Belfry comes after them. Each door opens when everyone who holds it is down. The household leave the clothes they stood in, whole, and the beasts leave what a forge can use.',
+      },
+      {
+        id: 'household-kennels',
+        kind: 'kill',
+        types: ['moonbound'],
+        count: 1,
+        objective: 'Defeat Lupharr in the Kennels',
+        journal:
+          'The moon is out in the Kennels, and there is no window. He was the master of the hunt. Somebody had put him on a silver chain, for everyone\'s good, and the chain had not lasted. He leaps half the room. When he howled I went over backward. When he swung what was left of the chain I was right underneath it, which is where to be.',
+      },
+      {
+        id: 'household-larder',
+        kind: 'kill',
+        types: ['larderthing'],
+        count: 1,
+        objective: 'Defeat Gristle in the Larder',
+        journal:
+          'There was a feast that night, and nothing in the castle would die, and that turned out to include the feast. The cook made the best of it. It is as big as a barn, it is sewn up with kitchen string, and it wanted to give me something to eat. Mind the hook, which brings back whatever it finds. Mind the ceiling too.',
+      },
+      {
+        id: 'household-garden',
+        kind: 'kill',
+        types: ['redhuntress'],
+        count: 1,
+        objective: 'Defeat Rosaline Thorne in the Red Garden',
+        journal:
+          'It took me a long time to find her, and she had been watching for all of it. She shoots roses. They arrive thorns first. When she shut the thicket round herself I was inside it, and we looked at each other for a while. I asked if the roses had always been red. She said no, they had been white, and I should ask her how she did it. I did not ask.',
+      },
+      {
+        id: 'household-chapel',
+        kind: 'kill',
+        types: ['bloodabbess'],
+        count: 1,
+        objective: 'Defeat Abbess Marrowen in the Chapel of the Long Night',
+        journal:
+          'She does not touch the floor. She was reading the office for the dead to a chapel full of people who were not, and she did not lose her place when I came in. The cups on the floor fill up by themselves. When the bell tolls the place to be is right beside her, and if you get there in time she says bless you.',
+      },
+      {
+        id: 'household-dungeon',
+        kind: 'kill',
+        types: ['headsman'],
+        count: 1,
+        objective: 'Defeat Mordrake in the Dungeon',
+        journal:
+          'He has a list. One name a day for three hundred years, and every one of them has got up again, so he ticks them off and starts over. He apologised for the state of the axe. It falls in one straight line, and there is time to leave it. When the chains go out, stand between two of them. He seemed glad of a new face.',
+      },
+      {
+        id: 'household-ballroom',
+        kind: 'kill',
+        types: ['maskedcount'],
+        count: 1,
+        objective: 'Defeat Count Lucent Vey in the Ballroom',
+        journal:
+          'He asked if I danced, and I said that I did not, and he said that it was only walking with better manners, and then he was fifteen paces nearer with the point at my collar. For a time there were five of him. When he took his bow I was close enough to be bowed to, and it went over my head. He kissed the sword and fell down beautifully.',
+      },
+      {
+        id: 'household-library',
+        kind: 'kill',
+        types: ['chandelierwidow'],
+        count: 1,
+        objective: 'Defeat Veshkara in the Library',
+        journal:
+          'The spider in the library wears a chandelier, and she is better read than I am. She asked me what had happened since the third shelf. I was telling her about the Falenstine sewers when she drew her legs in and looked up. So did I, and we both got out of the way of it. The little ones come down on threads with their candles lit.',
+      },
+      {
+        id: 'household-belfry',
+        kind: 'kill',
+        types: ['belfryfiend'],
+        count: 1,
+        objective: 'Defeat Noctharyx in the Belfry',
+        journal:
+          'It was carved to frighten things away, and it had been waiting three hundred years for something to frighten. I did what I could. It dives the length of the tower and pulls the masonry down. When it hits the bell with its own fist the sound goes out like a wall, and right underneath it is quite quiet. That was the bell they hear in Sylvaranth.',
+      },
+      {
+        id: 'household-told',
+        kind: 'talk',
+        npc: 'cas_sylvaranth_lirien',
+        objective: 'Return to Lirien Moonwhisper',
+        lines: [
+          'The window went dark for an hour. Do you know how long I have waited for one of them to put out a light and go to bed?',
+          'They will be up again. You know that. Nobody lies down for good under that roof while the bargain stands. But an hour is an hour.',
+          'Lord Aerendil wants to see you. He has asked me four times what you found down there, and each time he pretended that he was asking about something else. He knew Vorkhail. He will not tell you about it unless you ask him about the chair.',
+        ],
+        journal:
+          'For one hour the window in the moonwell was dark, and Lirien Moonwhisper cried and said that it was the smoke. The household will be up again. Lord Aerendil knew Lord Vorkhail, and he will not talk about it unless I ask him about the chair.',
+      },
+    ],
+  },
+  {
+    id: 'sangrave-lord',
+    line: 'gate',
+    giverNpc: 'cas_sylvaranth_aerendil',
+    level: 99,
+    size: 4,
+    name: 'The Last Course',
+    series: 'Castle Sangrave',
+    kind: 'quest',
+    points: 6,
+    giver: 'Lord Aerendil',
+    requires: ['sangrave-household'],
+    minLevel: 97,
+    blurb: 'Lord Aerendil was asked to dinner at Castle Sangrave three hundred years ago, and he did not go. There is still a chair with his name on it. He would like somebody to make his apologies.',
+    opening:
+      'There is an empty chair at Lord Sangrave\'s right hand, and the card in front of it has gone yellow. Lord Aerendil has known about it for three hundred years. He has never spoken of it, because nobody has ever asked.',
+    steps: [
+      {
+        id: 'lord-ask',
+        kind: 'talk',
+        npc: 'cas_sylvaranth_aerendil',
+        objective: 'Ask Lord Aerendil of Sylvaranth about the empty chair',
+        lines: [
+          'At his right hand. With a card. ... Yes. That one is mine.',
+          'He sent a rider to us in the Long Winter. He had two hundred people and food for sixty, and he asked us for grain. I was a careful lord. I wrote back that the matter would be considered.',
+          'So he asked me to dinner, to see for myself. I did not go. I told myself that it was the snow.',
+          'A good man asked his neighbour for help, and then he asked the thing in the font. The font answered first. I have had three hundred years to consider the matter.',
+          'He will be polite. The courtesies come first, and they have a long reach. He goes to mist and comes out of it behind you. When he lifts the cup, everything in the hall that bleeds goes to him, and the only safe place is at his feet.',
+          'Give him my apologies. Then put an end to dinner.',
+        ],
+        journal:
+          "The empty chair beside Lord Sangrave is Lord Aerendil's. In the Long Winter Vorkhail asked him for grain, and he answered that the matter would be considered. So Vorkhail asked the font. Aerendil wants me to make his apologies, and then to put an end to dinner.",
+      },
+      {
+        id: 'lord-guard',
+        kind: 'kill',
+        types: ['castlehalberd', 'redhandmaid', 'candlecrawler'],
+        count: 10,
+        objective: 'Slay 10 Castle Halberdiers, Crimson Handmaids or Candle Crawlers',
+        journal:
+          'The guard salutes before it lifts the halberd, and then holds it up there long enough to be fair. The handmaids keep to the far side of the room and flick something off their fingers, and they say that it is only the light. The candles have grown legs. Somebody had to carry them.',
+      },
+      {
+        id: 'lord-table',
+        kind: 'visit',
+        spot: 'sangrave-throne',
+        radius: 28,
+        objective: 'Pass the last door and stand before the Long Table',
+        journal:
+          'It is the last hall and the greatest. The banners go up further than I could see, and down either side of the floor there is a channel with something red going slowly along it to a door behind the high seat. He was on his feet with a cup in his hand. He was waiting for me to find my place, because he would not sit down first.',
+      },
+      {
+        id: 'lord-kill',
+        kind: 'kill',
+        types: ['undyinglord'],
+        count: 1,
+        objective: 'Defeat Lord Vorkhail Sangrave, the Undying',
+        journal:
+          "I made Lord Aerendil's apologies. He thought about it, and said that it had been a very bad winter and he quite understood, and then he picked up his sword. I kept off the marks: the long cut, the mist, the blow that went out in six directions, the bats out of his cloak in three. When he drank I stood at his feet. When he was hurt the night came in from the walls, and the last of it closed where he was standing. Then he sat down in his chair, carefully, as if somebody were asleep, and the cup went over.",
+      },
+      {
+        id: 'lord-font',
+        kind: 'visit',
+        spot: 'sangrave-font',
+        radius: 9,
+        objective: 'Look into the Font behind the high seat',
+        journal:
+          'Behind the high seat is a small bare room with a basin in the floor, and that is where the red goes. It was quite still. It showed me my own face. Then it asked me, in a very reasonable voice, whether there was anybody I would rather did not die. I thought of several. Then I went back upstairs.',
+      },
+      {
+        id: 'lord-back',
+        kind: 'talk',
+        npc: 'cas_sylvaranth_aerendil',
+        objective: 'Return to Lord Aerendil',
+        lines: [
+          'You told him. What did he say?',
+          'A very bad winter. Yes. He would say that. He always let other people off.',
+          'And the font asked you as well. It asks everyone. He will be back in his chair by tonight, hunter, and so the question is what should be done about it.',
+          'I can have it filled with stone, and every one of them will go, in their beds, as they ought to have gone that spring. Or it can be let alone. You have met them. I have only written letters.',
+        ],
+        choices: [
+          {
+            id: 'stone',
+            label: 'Fill it with stone. They have been ready for a long time.',
+            reply:
+              'Then I shall go down and see to it myself, and sit in that chair while it is done. It will take years. Whatever we drop in, it will give back in the morning, very politely. But I have the time, and this once I am not going to consider the matter.',
+            journal:
+              'Lord Aerendil has sent for masons. He means to fill the font with stone, and to sit in his own chair at that table until it is done, which will take years, because the font gives everything back in the morning. Until then Lord Vorkhail will be in his place every evening, and there will be a card with my name on it.',
+          },
+          {
+            id: 'ask',
+            label: 'Ask them. It is their dinner.',
+            reply:
+              'Ask them. ... In three hundred years that did not occur to one of us. Very well. I shall accept the invitation. I shall take some grain with me, and go round the table, and write down what each of them says. It will be slow. Most of them only have a moment before the soup.',
+            journal:
+              'Lord Aerendil has accepted the invitation at last. He is taking a sack of grain, and he means to go round the table and ask every one of them what they want done about the font. It will be slow, because most of them only have a moment before the soup. Until he is finished Lord Vorkhail will be in his place every evening, and there will be a card with my name on it.',
+          },
+        ],
+      },
+    ],
+  },
 ];

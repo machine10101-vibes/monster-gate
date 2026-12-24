@@ -3,6 +3,7 @@ import { RELIC_GEAR } from '../data/instanceRelics.js';
 import { comboStyle } from './attackCombos.js';
 import { METALS } from '../data/metals.js';
 import { LEGEND_SWORD_IDS } from '../data/legendSwords.js';
+import { GREAT_GREATSWORDS } from '../data/greatGear.js';
 
 const has = (value, pattern) => pattern.test(String(value || '').toLowerCase());
 const ONE_HANDED_HAMMERS = new Set([
@@ -12,15 +13,16 @@ const ONE_HANDED_HAMMERS = new Set([
   'tigerhammer', 'raptorhammer', 'piratehammer', 'cursedhammer',
   'sandwormhammer', 'scorpionhammer', 'orcwarhammer', 'demonhammer', 'wardenhammer',
   'gorrimhammer', 'blackrockhammer', 'hellhammer', 'sphinxhammer',
+  'oramundhammer', 'orsolenhammer', 'vanehammer', 'tidehammer', 'stinghammer', 'wyrmhammer', 'larderhammer',
   ...METALS.map((metal) => `${metal.id}onehammer`),
 ]);
 
-/** The legendary greatswords are named for themselves, so their kind cannot be read from the name. */
-const LEGEND_HELD = new Set(LEGEND_SWORD_IDS);
+/** Greatswords named for themselves or for their boss, so their kind cannot be read from the name. */
+const NAMED_GREATSWORDS = new Set([...LEGEND_SWORD_IDS, ...GREAT_GREATSWORDS]);
 
 export function weaponFamily(item = {}, heldKind = item.held || '') {
   const held = String(heldKind || item.held || item.id || '').toLowerCase();
-  if (LEGEND_HELD.has(held)) return 'heavy';
+  if (NAMED_GREATSWORDS.has(held)) return 'heavy';
   const style = String(item.style || '').toLowerCase();
   if (has(held, /crossbow|gun/) || style === 'crossbow') return 'crossbow';
   if (has(held, /bow/) || style.includes('bow')) return 'bow';

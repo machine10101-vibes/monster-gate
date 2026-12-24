@@ -41,7 +41,7 @@ const SPOTS = [
   { water: 'ice', body: "Frostmere", kind: 'rod', catches: ['pike', 'sturgeon'], x: 3318.5, z: -448.5, y: 3.4, standX: 3318.5, standZ: -446.7, standY: 3.4 },
   { water: 'ice', body: "Frostmere", kind: 'rod', catches: ['pike', 'sturgeon'], x: 3346.5, z: -442.5, y: 3.4, standX: 3346.5, standZ: -440.7, standY: 3.4 },
   { water: 'ice', body: "Frostmere", kind: 'rod', catches: ['pike', 'sturgeon'], x: 3338.5, z: -430.5, y: 3.4, standX: 3338.5, standZ: -428.7, standY: 3.4 },
-  { water: 'river', body: "Aldwater Falls", kind: 'rod', catches: ['salmon'], x: 2525.5, z: -341.9, y: 16.15, standX: 2525.5, standZ: -345.5, standY: 16.76 },
+  { water: 'river', body: "Aldwater Falls", kind: 'rod', catches: ['salmon'], x: 2525.5, z: -341.9, y: 17.2, standX: 2525.5, standZ: -345.5, standY: 17.7 },
   { water: 'river', body: "The Aldwater", kind: 'net', catches: ['pikeminnow'], x: 2666.6, z: -158.5, y: 2.93, standX: 2662.5, standZ: -158.5, standY: 3.26 },
   { water: 'river', body: "The Aldwater", kind: 'rod', catches: ['salmon'], x: 2642.7, z: -26.9, y: 2.65, standX: 2646.5, standZ: -28.5, standY: 2.97 },
   { water: 'river', body: "The Vinewater", kind: 'net', catches: ['pikeminnow'], x: 1887.2, z: -227.5, y: 5.41, standX: 1882.5, standZ: -229.5, standY: 5.75 },

@@ -39,11 +39,11 @@ const MOST_POINTS = 63;
  * server/tests/honest-hits.test.js plays every skill and weapon at every number of points against this.
  */
 const STRONGEST = {
-  warrior: { skill: { melee: [0, 105, 47, 791], ranged: [25, 40, 26, 72] }, swing: { melee: [0, 12, 28, 80] } },
-  paladin: { skill: { melee: [0, 73, 13, 163], spell: [8, 297, 36, 1191] }, swing: { melee: [0, 12, 18, 29], spell: [1, 11, 24, 35] } },
-  rogue: { skill: { melee: [0, 100, 29, 797] }, swing: { melee: [0, 17, 17, 49] } },
-  mage: { skill: { spell: [0, 107, 41, 436] }, swing: { melee: [0, 9, 1, 9], spell: [0, 9, 41, 35] }, procs: 1.5 },
-  ranger: { skill: { spell: [0, 87, 31, 199], ranged: [6, 216, 21, 1167] }, swing: { melee: [0, 12, 1, 12], ranged: [0, 12, 24, 34] } },
+  warrior: { skill: { melee: [0, 109, 47, 814], ranged: [25, 49, 26, 88] }, swing: { melee: [0, 12.3, 28, 82] } },
+  paladin: { skill: { melee: [0, 77, 13, 171], spell: [8, 311, 36, 1245] }, swing: { melee: [0, 12.5, 18, 30.2], spell: [1, 11.8, 24, 37.4] } },
+  rogue: { skill: { melee: [0, 106, 29, 840] }, swing: { melee: [0, 17.6, 17, 51] } },
+  mage: { skill: { spell: [0, 111, 41, 450] }, swing: { melee: [0, 9, 1, 9], spell: [0, 9.6, 41, 37] }, procs: 1.5 },
+  ranger: { skill: { spell: [0, 91, 31, 207], ranged: [6, 225, 21, 1213] }, swing: { melee: [0, 12.7, 1, 12.7], ranged: [0, 12.6, 24, 35.7] } },
 };
 /** What a hit can set off lands as a spell: Godslayer's judgment, the strongest, deals 1.2 times the hit. A Mage's Shatter adds a quarter. */
 const PROC_SHARE = 1.2;

@@ -1,6 +1,8 @@
 import { VoxelModel, hash3, jitter, mix } from '../engine/voxel.js';
 import { calderaSignetVoxels } from './weaponsMagma.js';
 import { dawnspireSignetVoxels, kingsBandVoxels } from './throneTrinkets.js';
+import { greatRing } from './greatTrinkets.js';
+import { GRAND_RING_MODELS } from './grand/wardrobe.js';
 
 /**
  * Rings, shown only as catalog and bag pictures (a ring is never drawn on the hunter's body).
@@ -339,5 +341,5 @@ const RINGS = {
 import { buildRelicModel } from './relicModels.js';
 export function buildRingModel(id) {
   if (id?.startsWith('relic')) return buildRelicModel(id);
-  return RINGS[id] ? RINGS[id]() : null;
+  return RINGS[id] ? RINGS[id]() : GRAND_RING_MODELS[id]?.() || greatRing(id);
 }

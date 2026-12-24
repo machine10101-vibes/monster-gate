@@ -6,6 +6,8 @@ import { GEAR } from '../src/data/catalog.js';
 import { METALS } from '../src/data/metals.js';
 import { HILT } from '../src/entities/greatswordKit.js';
 import { LEGEND_BY_ID, LEGEND_SWORDS } from '../src/data/legendSwords.js';
+import { greatSwing } from '../src/systems/greatBolts.js';
+import { GRAND_SLASHES, GRAND_TRAILS } from '../src/entities/grand/wardrobe.js';
 
 const src = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const GREATSWORDS = GEAR.filter((g) => g.wtype === 'twosword').map((g) => g.held);
@@ -33,7 +35,7 @@ function* voxels(kind) {
 }
 
 test('the catalog lists every two-handed sword this suite covers', () => {
-  assert.equal(GREATSWORDS.length, 40);
+  assert.equal(GREATSWORDS.length, 68);
   for (const m of METALS) assert.ok(GREATSWORDS.includes(`${m.id}greatsword`), `${m.id} greatsword`);
   assert.equal(LEGEND_SWORDS.length, 10);
   for (const w of LEGEND_SWORDS) assert.ok(GREATSWORDS.includes(w.id), `${w.id} is in the catalog`);
@@ -115,7 +117,14 @@ test('each two-handed sword has its own swing trail and slash colour', () => {
   // The legendary swords keep their trail and slash colours in their own list, which both tables read.
   assert.match(player, /\.\.\.Object\.fromEntries\(LEGEND_SWORDS\.map\(\(w\) => \[w\.id, \{ b: \[0, 0, 0\.22\], t: \[w\.tip\[0\], 0, w\.tip\[1\]\], col: w\.col, hot: w\.hot \}\]\)\)/);
   assert.match(fx, /\.\.\.Object\.fromEntries\(LEGEND_SWORDS\.map\(\(w\) => \[w\.id, \{ c: w\.col, h: w\.hot \}\]\)\)/);
+  // Those of Castle Hollowmere and the Loomdeep take the light of their house, on a trail measured from the blade itself.
+  assert.match(player, /const spec = TRAIL_SPEC\[[^\]]+\] \|\| bladeEdge\(/);
+  assert.match(fx, /SWING\[it\.held\] \|\| greatSwing\(it\.held\)/);
+  const grand = GREATSWORDS.filter((kind) => greatSwing(kind));
+  assert.equal(grand.length, 20);
+  for (const kind of grand) assert.ok(greatSwing(kind).c > 0 && greatSwing(kind).h > greatSwing(kind).c, `${kind} has its colours`);
   for (const kind of GREATSWORDS) {
+    if (greatSwing(kind)) continue;
     const legend = LEGEND_BY_ID[kind];
     if (legend) {
       let top = -Infinity;
@@ -124,13 +133,16 @@ test('each two-handed sword has its own swing trail and slash colour', () => {
       assert.ok(legend.col > 0 && legend.hot > 0, `${kind} has its colours`);
       continue;
     }
-    const trail = new RegExp(`\\b${kind}: \\{ b: \\[[^\\]]+\\], t: \\[([^\\]]+)\\]`).exec(player);
+    // Those of the grand instances keep theirs with their sculpts (src/entities/grand/wardrobe.js), for both tables.
+    const grand = GRAND_TRAILS[kind];
+    const trail = grand || new RegExp(`\\b${kind}: \\{ b: \\[[^\\]]+\\], t: \\[([^\\]]+)\\]`).exec(player);
     assert.ok(trail, `${kind} has no trail`);
     // The trail must end at the point of the blade it follows.
-    const tipZ = Number(trail[1].split(',')[2]);
+    const tipZ = grand ? grand.t[2] : Number(trail[1].split(',')[2]);
     let top = -Infinity;
     for (const v of voxels(kind)) top = Math.max(top, v.z + 1);
     assert.ok(Math.abs(tipZ - top * WEAPON_SIZE) < 0.06, `${kind} trail ends at ${tipZ}m, blade at ${(top * WEAPON_SIZE).toFixed(2)}m`);
-    assert.match(fx, new RegExp(`\\b${kind}: \\{ c: 0x`), `${kind} has no slash colour`);
+    if (grand) assert.ok(GRAND_SLASHES[kind].c > 0 && GRAND_SLASHES[kind].h > 0, `${kind} has no slash colour`);
+    else assert.match(fx, new RegExp(`\\b${kind}: \\{ c: 0x`), `${kind} has no slash colour`);
   }
 });

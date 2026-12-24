@@ -124,9 +124,11 @@ export function reachOf(open, W, D, most = 9) {
 /**
  * A skin over the floor, the walls and the tops of the shelves near them, for a den's own shader to draw seams, cracks
  * and markings on. Attributes: aSurf = (u, v, kind) in metres, kind 0 floor, 1 wall (v is height above `base`), 2 top;
- * aHeat = heat(x, z) at the vertex; aWay = way(x, z).
+ * aHeat = heat(x, z) at the vertex; aWay = way(x, z). For a large den: `part` [x0, z0, x1, z1] the cells to cover,
+ * `skip(i)` those that need none (the bed under a pool), `floor(i)` closed cells that are floor all the same (the foot of
+ * something that stands on it), and `drop(i)` those where the floor has fallen away: its sides are walls, `v` below 0.
  */
-export function skinGeometry({ open, reach, H, W, D, ox, oz, heat = () => 0, way = () => 0, deep = 7, baseOf = () => 0 }) {
+export function skinGeometry({ open, reach, H, W, D, ox, oz, heat = () => 0, way = () => 0, deep = 7, baseOf = () => 0, skip = null, floor = null, drop = null, part = [0, 0, W, D] }) {
   const pos = [];
   const surf = [];
   const extra = [];
@@ -152,17 +154,19 @@ export function skinGeometry({ open, reach, H, W, D, ox, oz, heat = () => 0, way
     idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
   };
   const e = 0.055;
-  for (let z = 0; z < D; z++) {
-    for (let x = 0; x < W; x++) {
+  for (let z = part[1]; z < Math.min(D, part[3]); z++) {
+    for (let x = part[0]; x < Math.min(W, part[2]); x++) {
       const i = z * W + x;
-      if (reach[i] > deep) continue;
+      if (reach[i] > deep || skip?.(i) || drop?.(i)) continue;
       const h = H[i];
+      const flat = open[i] || floor?.(i);
       const lift = 0.03;
-      quad([[x, weld(x, z, x, z) + lift, z, x, z], [x, weld(x, z, x, z + 1) + lift, z + 1, x, z + 1], [x + 1, weld(x, z, x + 1, z + 1) + lift, z + 1, x + 1, z + 1], [x + 1, weld(x, z, x + 1, z) + lift, z, x + 1, z]], open[i] ? 0 : 2);
-      if (open[i]) continue;
+      quad([[x, weld(x, z, x, z) + lift, z, x, z], [x, weld(x, z, x, z + 1) + lift, z + 1, x, z + 1], [x + 1, weld(x, z, x + 1, z + 1) + lift, z + 1, x + 1, z + 1], [x + 1, weld(x, z, x + 1, z) + lift, z, x + 1, z]], flat ? 0 : 2);
+      if (flat && !drop) continue;
       const b = baseOf(i);
       const low = (cx, cz) => {
         const n = at(cx, cz);
+        if (flat && !drop(cz * W + cx)) return null;
         return n !== null && h - n > 1.001 ? n : null;
       };
       let y = low(x, z + 1);
@@ -187,9 +191,9 @@ export function skinGeometry({ open, reach, H, W, D, ox, oz, heat = () => 0, way
 /**
  * The skin's material. `body` is GLSL that sets `col` (light added) and `dark` (0..1, how much of the stone under it is
  * held back), from: p (metres on a 1/10 m grid, as the stone's own texture is), kind, heat, way, vW (world position)
- * and uTime.
+ * and uTime. `head` is GLSL set before it, for functions of its own.
  */
-export function skinMesh(geo, body, uniforms, name, far = 76) {
+export function skinMesh(geo, body, uniforms, name, far = 76, head = '') {
   const mat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -207,8 +211,9 @@ export function skinMesh(geo, body, uniforms, name, far = 76) {
       void main(){ vS = aSurf; vE = aExtra; vW = position; vec4 mv = modelViewMatrix * vec4(position, 1.0); vFar = -mv.z; gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `
       varying vec3 vS; varying vec2 vE; varying vec3 vW; varying float vFar;
-      uniform float uTime; ${Object.keys(uniforms).filter((k) => k !== 'uTime').map((k) => `uniform ${uniforms[k].value?.isVector3 ? 'vec3' : uniforms[k].value?.isVector2 ? 'vec2' : 'float'} ${k};`).join(' ')}
+      uniform float uTime; ${Object.keys(uniforms).filter((k) => k !== 'uTime').map((k) => `uniform ${uniforms[k].value?.isTexture ? 'sampler2D' : uniforms[k].value?.isVector3 ? 'vec3' : uniforms[k].value?.isVector2 ? 'vec2' : 'float'} ${k};`).join(' ')}
       ${NOISE_GLSL}
+      ${head}
       void main(){
         vec2 p = floor(vS.xy * 10.0) / 10.0;
         float kind = vS.z; float heat = vE.x; float way = vE.y;
@@ -615,11 +620,81 @@ const LAVA_GLSL = `
   // The same fire as it burns in the Pit: the red of blood, white hot at the heart of it.
   vec3 hellish(vec3 c){ float hot = smoothstep(0.45, 1.0, c.g); return vec3(c.r, c.g * 0.12 + hot * 0.6, c.r * 0.075 + hot * 0.5); }`;
 
+/** What a still pool or a fall that is neither on fire nor in POOL_LOOK is coloured with: its deep, its shallow, the light on it, its rim, and how clear it is. */
+const LIQUID = {
+  water: { deep: '0.004, 0.012, 0.018', high: '0.012, 0.045, 0.06', gleam: '0.16, 0.3, 0.32', ring: '0.4, 0.5, 0.45', rim: '0.11, 0.16, 0.13', clear: ['0.94', '0.7'], fall: ['0.05, 0.22, 0.28', '0.72, 0.95, 1.0'], pace: 1 },
+  gore: { deep: '0.07, 0.002, 0.006', high: '0.3, 0.008, 0.02', gleam: '0.95, 0.2, 0.2', ring: '0.7, 0.08, 0.1', rim: '0.5, 0.02, 0.035', clear: ['1.0', '0.97'], fall: ['0.2, 0.004, 0.012', '0.92, 0.09, 0.1'], pace: 0.5 },
+  ichor: { deep: '0.4, 0.15, 0.008', high: '0.95, 0.46, 0.03', gleam: '1.0, 0.86, 0.42', ring: '1.0, 0.7, 0.2', rim: '1.0, 0.62, 0.1', clear: ['1.0', '0.97'], fall: ['0.6, 0.24, 0.01', '1.0, 0.78, 0.26'], pace: 0.26 },
+};
+
+/**
+ * No floor at all, and a long way down the sky the Starfall Orrery was built to hold: clouds of light, sheets of stars
+ * at three depths that slide over one another as the camera moves, a figure drawn between some of them, all of it
+ * wheeling slowly round `hub`.
+ */
+const HEAVENS_GLSL = `
+  mat2 turned(float a){ float c = cos(a); float s = sin(a); return mat2(c, -s, s, c); }
+  float seg(vec2 p, vec2 a, vec2 b){ vec2 d = b - a; return length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0)); }
+  vec2 starIn(vec2 c, float k){ return c + 0.5 + (vec2(h21(c + 3.1 + k), h21(c + 7.7 + k)) - 0.5) * 0.66; }
+  vec3 heavens(vec3 at, vec3 eye, vec2 hub, float t){
+    vec3 ray = normalize(at - eye); vec2 slide = ray.xz / max(0.3, -ray.y);
+    vec2 q = turned(t * 0.004) * (at.xz + slide * 30.0 - hub);
+    float n = vn(q * 0.05) * 0.6 + vn(q * 0.13 + 7.0) * 0.4; float m = vn(q * 0.038 + 31.0);
+    vec3 col = vec3(0.004, 0.006, 0.024);
+    col += mix(vec3(0.012, 0.03, 0.17), vec3(0.12, 0.018, 0.2), smoothstep(0.35, 0.65, m)) * smoothstep(0.38, 0.8, n);
+    col += vec3(0.0, 0.1, 0.13) * smoothstep(0.6, 0.92, vn(q * 0.07 - 12.0)) + vec3(0.2, 0.09, 0.02) * smoothstep(0.74, 0.96, vn(q * 0.055 + 63.0));
+    for (int i = 0; i < 3; i++) {
+      float k = float(i); float wide = 1.15 + k * 0.5;
+      vec2 s = turned(t * (0.012 - k * 0.003)) * (at.xz + slide * (4.0 + k * 9.0) - hub);
+      s = floor(s * 10.0) / 10.0;
+      vec2 c = floor(s / wide); float id = h21(c + k * 17.0);
+      if (id > 0.42) {
+        vec2 d = abs(s - starIn(c, k) * wide); float big = step(0.9, id);
+        float lit = step(max(d.x, d.y), 0.075) + big * step(min(d.x, d.y), 0.05) * step(max(d.x, d.y), 0.26) * 0.7;
+        float beat = 0.55 + 0.45 * sin(t * (1.2 + id * 2.0) + id * 40.0);
+        col += mix(vec3(0.6, 0.8, 1.0), vec3(1.0, 0.82, 0.46), step(0.68, fract(id * 7.0))) * min(1.0, lit) * beat * (1.05 - k * 0.24);
+      }
+    }
+    // The figures: from one star to the next, in gold.
+    vec2 f = turned(t * 0.009) * (at.xz + slide * 9.0 - hub) / 5.2; vec2 c = floor(f); float line = 9.0; float star = 9.0;
+    for (int z = -1; z <= 1; z++) for (int x = -1; x <= 1; x++) {
+      vec2 o = c + vec2(float(x), float(z)); float id = h21(o + 51.0); vec2 a = starIn(o, 90.0);
+      if (id > 0.4) star = min(star, length(f - a));
+      if (id > 0.55 && h21(o + vec2(1.0, 0.0) + 51.0) > 0.4) line = min(line, seg(f, a, starIn(o + vec2(1.0, 0.0), 90.0)));
+      if (id > 0.4 && id < 0.8 && h21(o + vec2(0.0, 1.0) + 51.0) > 0.4) line = min(line, seg(f, a, starIn(o + vec2(0.0, 1.0), 90.0)));
+    }
+    col += vec3(0.62, 0.4, 0.1) * smoothstep(0.016, 0.006, line) * 0.5 + vec3(1.0, 0.8, 0.4) * smoothstep(0.045, 0.02, star);
+    return col; }`;
+
+/** What a pool that is neither water nor fire looks like: GLSL that sets `col`, and `a` where it can be seen through. */
+const POOL_LOOK = {
+  // Broken floor round it catches the light from below.
+  stars: `col = heavens(vW, cameraPosition, uHub, uTime); col += vec3(0.1, 0.2, 0.42) * smoothstep(0.55, 0.0, lip) * (0.5 + 0.2 * sin(uTime * 0.6 + p.x * 0.2));`,
+  // Thick, all but black until light lies on it, its skin drawn tight and slipping.
+  blood: `
+    vec2 q = p + (vec2(vn(p * 0.3 + uTime * 0.03), vn(p * 0.3 + 5.0 - uTime * 0.025)) - 0.5) * 3.4;
+    float m = vn(q * 0.5 + uTime * 0.045); float n = vn(q * 0.8 - uTime * 0.04);
+    col = mix(vec3(0.045, 0.001, 0.005), vec3(0.24, 0.006, 0.016), m);
+    col += vec3(0.5, 0.02, 0.035) * smoothstep(0.07, 0.0, abs(m - n)) * 0.8 + vec3(1.0, 0.42, 0.38) * smoothstep(0.014, 0.0, abs(m - n)) * 0.55;
+    vec2 c = floor(p / 3.1); float seed = h21(c); float t = fract(uTime * (0.07 + seed * 0.07) + seed);
+    float d = length(p - (c + 0.5 + (vec2(h21(c + 3.0), h21(c + 5.0)) - 0.5) * 0.6) * 3.1);
+    if (seed > 0.4) { col = mix(col, vec3(0.36, 0.012, 0.022), step(d, t * 0.5) * step(t, 0.6)); col += vec3(0.8, 0.2, 0.18) * step(abs(d - 0.45 - (t - 0.6) * 1.6), 0.06) * step(0.6, t) * (1.0 - t); }
+    col = mix(col, vec3(0.02, 0.0, 0.003), smoothstep(0.32, 0.0, lip) * 0.85);`,
+  // Clear, cold, and never quite still: the bed shows through it and the light nets over it.
+  tide: `
+    float m = vn(p * 0.6 + vec2(uTime * 0.12, uTime * 0.08));
+    col = mix(vec3(0.004, 0.07, 0.1), vec3(0.02, 0.2, 0.21), m);
+    col += vec3(0.42, 0.92, 0.86) * web(p, uTime) * 0.34;
+    col = mix(col, vec3(0.62, 0.95, 0.9), step(lip, 0.16 + 0.07 * sin(uTime * 1.3 + p.x * 0.7 + p.y * 0.5)) * 0.6);
+    a = mix(0.84, 0.6, smoothstep(0.4, 0.0, lip));`,
+};
+
 /**
  * Still pools: `cells` is a list of { x, y, z } (world, one square metre each, x and z its low corner). `kind` is
- * 'lava', 'hellfire' (crimson) or 'water'. The distance of every corner from the shore lights its edge.
+ * 'lava', 'hellfire' (crimson), 'water', 'tide' (clear and sea green), 'blood', 'gore', 'ichor' (honey, and what spiders keep) or 'stars' (no floor, and the sky far
+ * under it, turning round `hub`). The distance of every corner from the shore lights its edge.
  */
-export function poolSheet(cells, kind, time, name) {
+export function poolSheet(cells, kind, time, name, hub = [0, 0]) {
   const wet = new Set(cells.map((c) => `${c.x},${c.z}`));
   const edgeAt = (x, z) => {
     let best = 4;
@@ -647,20 +722,27 @@ export function poolSheet(cells, kind, time, name) {
   geo.computeVertexNormals();
   geo.computeBoundingSphere();
   const lava = kind === 'lava' || kind === 'hellfire';
+  const own = POOL_LOOK[kind];
+  const solid = lava || (own && kind !== 'tide');
+  const L = LIQUID[kind];
   const mat = new THREE.ShaderMaterial({
-    transparent: !lava,
-    depthWrite: lava,
+    transparent: !solid,
+    depthWrite: !!solid,
     fog: false,
-    uniforms: { uTime: time },
+    uniforms: { uTime: time, uHub: { value: new THREE.Vector2(...hub) } },
     vertexShader: 'attribute float aEdge; varying float vE; varying vec3 vW; varying float vFar; void main(){ vE = aEdge; vW = position; vec4 mv = modelViewMatrix * vec4(position, 1.0); vFar = -mv.z; gl_Position = projectionMatrix * mv; }',
     fragmentShader: `
-      varying float vE; varying vec3 vW; varying float vFar; uniform float uTime;
+      varying float vE; varying vec3 vW; varying float vFar; uniform float uTime; uniform vec2 uHub;
       ${NOISE_GLSL}
       ${LAVA_GLSL}
+      ${kind === 'stars' ? HEAVENS_GLSL : ''}
       void main(){
         vec2 p = floor(vW.xz * 8.0) / 8.0;
         float lip = vE + (vn(p * 2.0) - 0.5) * 0.24;
-        ${lava ? `
+        ${own ? `
+        vec3 col; float a = 1.0;
+        ${own}
+        gl_FragColor = vec4(col * mix(0.4, 1.0, smoothstep(110.0, 40.0, vFar)), a);` : lava ? `
         vec3 col = molten(p, lip, uTime);
         // A bubble swells and bursts here and there.
         vec2 c = floor(p / 2.6); float seed = h21(c); float t = fract(uTime * (0.14 + seed * 0.12) + seed);
@@ -671,24 +753,24 @@ export function poolSheet(cells, kind, time, name) {
         gl_FragColor = vec4(col * mix(0.5, 1.0, smoothstep(110.0, 40.0, vFar)), 1.0);` : `
         float a = vn(p * 0.8 + vec2(uTime * 0.1, uTime * 0.06));
         float b = vn(p * 1.3 - vec2(uTime * 0.07, uTime * 0.09));
-        vec3 col = mix(vec3(0.004, 0.012, 0.018), vec3(0.012, 0.045, 0.06), a);
-        col += vec3(0.16, 0.3, 0.32) * smoothstep(0.04, 0.0, abs(a - b)) * 0.34;
+        vec3 col = mix(vec3(${L.deep}), vec3(${L.high}), a);
+        col += vec3(${L.gleam}) * smoothstep(0.04, 0.0, abs(a - b)) * 0.34;
         vec2 c = floor(p / 3.4); float seed = h21(c); float t = fract(uTime * (0.14 + seed * 0.1) + seed);
         vec2 at = (c + 0.5 + (vec2(h21(c + 3.0), h21(c + 5.0)) - 0.5) * 0.7) * 3.4;
-        col += vec3(0.4, 0.5, 0.45) * smoothstep(0.09, 0.0, abs(length(p - at) - t * 1.8)) * (1.0 - t) * 0.4;
-        col = mix(col, vec3(0.11, 0.16, 0.13), smoothstep(0.3, 0.0, lip) * 0.7);
-        gl_FragColor = vec4(col, mix(0.94, 0.7, smoothstep(0.3, 0.0, lip)));`}
+        col += vec3(${L.ring}) * smoothstep(0.09, 0.0, abs(length(p - at) - t * 1.8)) * (1.0 - t) * 0.4;
+        col = mix(col, vec3(${L.rim}), smoothstep(0.3, 0.0, lip) * 0.7);
+        gl_FragColor = vec4(col, mix(${L.clear[0]}, ${L.clear[1]}, smoothstep(0.3, 0.0, lip)));`}
         #include <colorspace_fragment>
       }`,
   });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = name;
-  mesh.renderOrder = lava ? 0 : 3;
+  mesh.renderOrder = solid ? 0 : 3;
   return mesh;
 }
 
 /**
- * Something pouring down a wall: `kind` 'lava', 'hellfire', 'sand' or 'water'. `falls`: { x, y, z, yaw, w, h, out } in world metres - the
+ * Something pouring down a wall: `kind` 'lava', 'hellfire', 'blood', 'sand', 'stars' (light, falling), or one of LIQUID. `falls`: { x, y, z, yaw, w, h, out } in world metres - the
  * foot of it at (x, y, z), its face turned to `yaw`, leaning `out` metres from the wall at its foot.
  */
 export function pourSheet(falls, kind, time, name, light = null) {
@@ -718,7 +800,8 @@ export function pourSheet(falls, kind, time, name, light = null) {
   geo.setAttribute('aFall', new THREE.Float32BufferAttribute(uv, 4));
   geo.setIndex(idx);
   geo.computeBoundingSphere();
-  const lava = kind === 'lava' || kind === 'hellfire';
+  const lava = kind === 'lava' || kind === 'hellfire' || kind === 'blood';
+  const L = LIQUID[kind];
   const mat = new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
     transparent: !lava,
@@ -732,7 +815,7 @@ export function pourSheet(falls, kind, time, name, light = null) {
       ${LAVA_GLSL}
       void main(){
         vec2 p = floor(vF.xy * 8.0) / 8.0;
-        float rag = vn(vec2(p.x * 0.7, p.y * 0.8 - uTime * ${lava ? '0.5' : '2.2'})) - 0.5;
+        float rag = vn(vec2(p.x * 0.7, p.y * 0.8 - uTime * ${(lava ? 0.5 : 2.2 * (L?.pace ?? 1)).toFixed(2)})) - 0.5;
         if (vF.w > 0.92 + rag * 0.4) discard;
         ${lava ? `
         // Slow, thick ropes of it, the crust drawn out long.
@@ -742,12 +825,19 @@ export function pourSheet(falls, kind, time, name, light = null) {
         col = mix(col, vec3(1.0, 0.33, 0.025), smoothstep(0.35, 0.6, heat));
         col = mix(col, vec3(1.0, 0.82, 0.36), smoothstep(0.6, 0.85, heat));
         ${kind === 'hellfire' ? 'col = hellish(col);' : ''}
-        gl_FragColor = vec4(col, 1.0);` : kind === 'water' ? `
+        ${kind === 'blood' ? 'col = mix(vec3(0.05, 0.001, 0.005), vec3(0.34, 0.008, 0.02), smoothstep(0.15, 0.6, heat)) + vec3(0.9, 0.3, 0.28) * smoothstep(0.72, 0.9, heat) * 0.6;' : ''}
+        gl_FragColor = vec4(col, 1.0);` : kind === 'stars' ? `
+        // Motes of it, some falling faster than others, in a thin blue veil.
+        float s = 0.0;
+        for (int i = 0; i < 3; i++) { float k = float(i); vec2 g = vec2(p.x * (2.2 + k), p.y * 0.9 - uTime * (1.4 + k * 0.9)); vec2 c = floor(g); s += step(0.72, h21(c + k * 9.0)) * step(length(fract(g) - 0.5), 0.22) * (1.0 - k * 0.2); }
+        float veil = vn(vec2(p.x * 1.6, p.y * 0.3 - uTime * 0.8));
+        vec3 col = mix(vec3(0.1, 0.24, 0.6), vec3(1.0, 0.92, 0.66), min(1.0, s));
+        gl_FragColor = vec4(col, (1.0 - smoothstep(0.5, 1.0, vF.w)) * max(veil * 0.34, min(1.0, s)) * mix(1.0, 0.35, vF.z));` : L ? `
         // Ropes of it, white where they break up, and all of it white at the foot.
-        float s = vn(vec2(p.x * 3.4, p.y * 0.42 - uTime * 3.4)) * 0.6 + vn(vec2(p.x * 9.0, p.y * 1.0 - uTime * 5.2)) * 0.4;
+        float s = vn(vec2(p.x * 3.4, p.y * 0.42 - uTime * ${(3.4 * L.pace).toFixed(2)})) * 0.6 + vn(vec2(p.x * 9.0, p.y * 1.0 - uTime * ${(5.2 * L.pace).toFixed(2)})) * 0.4;
         float white = smoothstep(0.5, 0.86, s + vF.z * vF.z * 0.3 + vF.w * 0.12);
-        vec3 col = mix(vec3(0.05, 0.22, 0.28), vec3(0.72, 0.95, 1.0), white);
-        gl_FragColor = vec4(col * uLight, (1.0 - smoothstep(0.66, 1.0, vF.w)) * (0.42 + white * 0.5));` : `
+        vec3 col = mix(vec3(${L.fall[0]}), vec3(${L.fall[1]}), white);
+        gl_FragColor = vec4(col * uLight, (1.0 - smoothstep(0.66, 1.0, vF.w)) * (${kind === 'water' ? '0.42' : '0.8'} + white * 0.5));` : `
         float s = vn(vec2(p.x * 5.0, p.y * 0.7 - uTime * 3.2)) * 0.6 + vn(vec2(p.x * 11.0, p.y * 1.6 - uTime * 5.0)) * 0.4;
         vec3 col = mix(vec3(0.42, 0.24, 0.08), vec3(0.95, 0.68, 0.32), s);
         gl_FragColor = vec4(col, (1.0 - smoothstep(0.55, 1.0, vF.w)) * (0.45 + s * 0.5) * mix(1.0, 0.55, vF.z));`}
@@ -1036,4 +1126,21 @@ export function paintMap(W, D, at) {
   }
   ctx.putImageData(img, 0, 0);
   return c;
+}
+
+/** The light of one kind of room, for a den's `kindMoods` (src/world/wardedDen.js): fog, the dark behind it, the light from above and below, the lamp over all. */
+export const roomLight = (fog, bg, sky, ground, sun, more = {}) => ({ fog, bg, near: 26, far: 96, sky, ground, hemi: 1.6, sun, sunI: 0.95, ...more });
+
+const bothSides = new Map();
+/** The same paint drawn from behind too, for a model turned in a glass (a scale of -1). */
+export function twoSided(mat) {
+  if (mat.side === THREE.DoubleSide) return mat;
+  if (!bothSides.has(mat)) bothSides.set(mat, Object.assign(mat.clone(), { side: THREE.DoubleSide }));
+  return bothSides.get(mat);
+}
+/** Turns a model of the prop yard's in a glass, left for right. */
+export function mirrored(g) {
+  g.scale.x *= -1;
+  for (const m of g.children) m.material = twoSided(m.material);
+  return g;
 }

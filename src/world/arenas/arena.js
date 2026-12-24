@@ -5,6 +5,7 @@ import { ARENA_CENTRE, obstacleDistance } from '../../data/arenas.js';
 import { fireField, haloField, lightShafts, lin, mistSheet, moteField, NOISE_GLSL, poolSheet, smokeField } from '../denCraft.js';
 import { clump, tube } from '../jungleModels.js';
 import { buildPiece, ICE, partsOf, SLATE, SUNK } from './pieces.js';
+import { buildShrines } from './shrine.js';
 import { buildCrowd, buildFlags, buildStands, FACE, jointAt, SIDES } from './shell.js';
 import { POST_TOP, THEMES } from './themes.js';
 
@@ -550,7 +551,9 @@ export function buildArena(world, arena, time, cheer, cut = null) {
   if (T.snow) group.add(snowfall(time));
   if (T.mist) group.add(mistSheet({ x: CX - 21, y: FLOOR + 0.35, z: CZ - 21, w: 42, d: 42 }, T.mist, time, 'coliseum-mist'));
   if (T.shafts) group.add(lightShafts([CX + 11, FLOOR + 24, CZ - 8], [CX - 3, FLOOR, CZ + 3], [[1.2, 3, 0], [0.8, 2, 7], [0.9, 2.4, -8]], T.shafts, 0.09, time, 'coliseum-light'));
-  return { id: arena.id, group, lights, mood: T.mood, crowd };
+  const shrines = buildShrines(world, arena, time);
+  group.add(shrines.group);
+  return { id: arena.id, group, lights, mood: T.mood, crowd, shrines };
 }
 
 /** Frees everything a coliseum made for itself; what it borrowed (the world's own models and materials) stays. */

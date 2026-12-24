@@ -971,6 +971,12 @@ function bigLeaves(seed, kind) {
         : null,
     });
   }
+  // The crown the stalks rise from. A thin stalk's foot was averaged away at the size the plant is drawn, and one
+  // of the four stood a third of a block clear of the ground.
+  for (let y = 0; y < 4; y++) for (let dz = -2; dz < 2; dz++) for (let dx = -2; dx < 2; dx++) {
+    if (y === 3 && (dx === -2 || dx === 1) && (dz === -2 || dz === 1)) continue;
+    M.set(cx + dx, y, cz + dz, J(y < 2 ? 0x3b8a40 : 0x4aa04a, cx + dx, y, cz + dz, seed, 0.08));
+  }
   return bundle([[M, vox, cx, 0, cz]]);
 }
 

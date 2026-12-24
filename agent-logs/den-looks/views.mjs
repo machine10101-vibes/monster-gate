@@ -1,3 +1,4 @@
+import { CAS_DENS } from '../../src/data/casindoraDens.js';
 // What look.mjs photographs in each den, in local cells: `at` is where the hunter stands (the arrival point when missing),
 // `cam` a fixed camera ([from, to]) or none for the game's own. The same views serve the pictures before and after.
 const warded = (side) => ({
@@ -18,7 +19,20 @@ const warded = (side) => ({
   top: { cam: [[75, 200, 134.01], [75, 0, 134]], open: true },
   topBoss: { cam: [[75, 62, 74], [75, 4, 40]], open: true, at: [75, 70] },
 });
+// The two great instances have too many rooms to list: each is seen from the game's own camera and from one above its south wall.
+const rooms = (kind) => {
+  const plan = CAS_DENS[kind], views = { arrive: { turn: 0, hud: true } };
+  for (const r of plan.rooms) {
+    const deep = r.rz || r.r;
+    views[r.id] = { at: [r.x, r.z + deep * 0.4], turn: 0 };
+    views[`${r.id}High`] = { at: [r.x, r.z + deep * 0.5], cam: [[r.x, 9 + deep * 0.7, r.z + deep * 1.15], [r.x, r.h, r.z - deep * 0.25]] };
+  }
+  const x = plan.rooms.reduce((a, r) => a + r.x, 0) / plan.rooms.length, z = plan.rooms.reduce((a, r) => a + r.z, 0) / plan.rooms.length;
+  return { ...views, top: { cam: [[x, 420, z + 0.01], [x, 0, z]], open: true } };
+};
 export default {
+  orrery: rooms('orrery'),
+  sangrave: rooms('sangrave'),
   varkarn: {
     arrive: { turn: 0, hud: true },
     look: { cam: [[36, 9.6, 146], [36, 3, 126]] },
@@ -89,7 +103,7 @@ export default {
   riddletomb: warded(1),
   // The other Casindora dens, for their water and lava only.
   deeps: { lake: { at: [50, 136], cam: [[50, 14, 142], [50, 3, 118]] }, magma: { at: [190, 126], cam: [[190, 15, 132], [190, 4, 112]] } },
-  blackdelve: { firelake: { at: [75, 34], cam: [[75, 16, 36], [75, 3, 16]] } },
+  blackdelve: { firelake: { at: [75, 34], cam: [[62, 26, 62], [78, 0, 16]] } },
   volcano: {
     arrive: { turn: 0, hud: true },
     look: { cam: [[32, 9.6, 141], [31, 2.6, 121]] },
@@ -124,5 +138,67 @@ export default {
     eggs: { at: [26, 22], cam: [[37, 16, 19], [30, 12.4, 13]] },
     far: { at: [32, 60], cam: [[78, 30, 96], [28, 6, 50]] },
     top: { cam: [[32, 124, 65.01], [32, 0, 65]], open: true },
+  },
+  hollowmere: {
+    arrive: { turn: 0, hud: true },
+    top: { cam: [[150, 330, 222], [150, 0, 221]], open: true },
+    causeway: { at: [150, 409], turn: 0 },
+    causewayLow: { at: [150, 405], cam: [[166, 13, 414], [140, 2, 392]] },
+    lych: { at: [150, 366], turn: 0 },
+    lychLow: { at: [150, 352], cam: [[168, 12, 366], [142, 3, 340]] },
+    crypt: { at: [98, 361], turn: 0 },
+    maze: { at: [150, 292], turn: 0 },
+    mazeHigh: { at: [150, 290], cam: [[150, 30, 312], [150, 2, 272]] },
+    kennels: { at: [56, 290], turn: 0 },
+    gallows: { at: [244, 290], turn: 0 },
+    hall: { at: [150, 222], turn: 0 },
+    hallLow: { at: [150, 214], cam: [[166, 13, 226], [140, 5, 184]] },
+    gallery: { at: [101, 210], turn: 0 },
+    library: { at: [101, 158], turn: 0 },
+    baths: { at: [54, 204], turn: 0 },
+    bathsLow: { at: [54, 200], cam: [[70, 13, 212], [48, 4, 182]] },
+    parapet: { at: [54, 128], turn: 0 },
+    ward: { at: [199, 210], turn: 0 },
+    armory: { at: [199, 158], turn: 0 },
+    infirmary: { at: [246, 204], turn: 0 },
+    stitchery: { at: [246, 128], turn: 0 },
+    chapel: { at: [150, 136], turn: 0 },
+    chapelLow: { at: [150, 128], cam: [[164, 13, 144], [144, 5, 98]] },
+    throne: { at: [150, 58], turn: 0 },
+    throneLow: { at: [150, 54], cam: [[164, 13, 66], [148, 8, 22]] },
+    gate: { at: [150, 324], turn: 0 },
+  },
+  loomdeep: {
+    arrive: { turn: 0, hud: true },
+    top: { cam: [[165, 340, 216], [165, 0, 215]], open: true },
+    rootway: { at: [165, 398], turn: 0 },
+    nursery: { at: [116, 398], turn: 0 },
+    spores: { at: [214, 398], turn: 0 },
+    warrens: { at: [165, 344], turn: 0 },
+    warrensHigh: { at: [165, 344], cam: [[165, 30, 364], [165, 2, 326]] },
+    amber: { at: [66, 344], turn: 0 },
+    amberLow: { at: [66, 340], cam: [[82, 13, 350], [58, 3, 322]] },
+    reaping: { at: [264, 344], turn: 0 },
+    reapingLow: { at: [264, 340], cam: [[250, 12, 352], [272, 3, 322]] },
+    span: { at: [165, 272], turn: 0 },
+    spanHigh: { at: [165, 270], cam: [[184, 26, 296], [160, -2, 252]] },
+    apiary: { at: [62, 268], turn: 0 },
+    apiaryLow: { at: [62, 266], cam: [[76, 12, 276], [52, 3, 244]] },
+    combs: { at: [62, 188], turn: 0 },
+    combsLow: { at: [62, 186], cam: [[76, 12, 196], [54, 4, 162]] },
+    vault: { at: [108, 214], turn: 0 },
+    grotto: { at: [268, 268], turn: 0 },
+    grottoLow: { at: [268, 266], cam: [[254, 12, 276], [278, 3, 244]] },
+    moults: { at: [222, 214], turn: 0 },
+    larder: { at: [268, 188], turn: 0 },
+    larderLow: { at: [268, 184], cam: [[254, 12, 194], [276, 3, 162]] },
+    tangle: { at: [165, 182], turn: 0 },
+    tangleLow: { at: [165, 180], cam: [[180, 13, 192], [158, 3, 158]] },
+    cloister: { at: [165, 116], turn: 0 },
+    cloisterLow: { at: [165, 114], cam: [[180, 12, 126], [160, 4, 92]] },
+    cells: { at: [114, 116], turn: 0 },
+    spindles: { at: [216, 116], turn: 0 },
+    loom: { at: [165, 58], turn: 0 },
+    loomLow: { at: [165, 52], cam: [[182, 14, 64], [162, 7, 18]] },
   },
 };

@@ -89,6 +89,13 @@ const HOWS = {
   rush: { swing: 0.18, past: 0.05, late: 0.02 },
   stomp: { swing: 0.2, past: 0.08, hold: 0.4 },
   cast: { swing: 0.14, past: 0.16, late: 0.02, hold: 0.4 },
+  // The courts of Hollowmere and the Loomdeep (src/entities/greatBossAI.js): both hands across, a turn on the spot, a
+  // long point, an arm like a whip, and what is hauled up out of the floor.
+  rake: { swing: 0.24, late: 0.1, past: 0.16, hold: 0.32 },
+  whirl: { swing: 0.22, late: 0, past: 0.04 },
+  thrust: { swing: 0.16, late: 0.01, past: 0.07, hold: 0.38 },
+  lash: { swing: 0.2, late: 0.03, past: 0.2, hold: 0.32 },
+  raise: { swing: 0.24, late: 0.02, past: 0.08, hold: 0.5 },
 };
 
 /**
@@ -101,9 +108,15 @@ export function attackClock(told, s, { state, bt, wind, strike }) {
 }
 export const howOf = (kind, strike = 0.5) => {
   const h = HOWS[kind] || HOWS.cast;
-  // What carries him forward is held for as long as he runs; the rest are held as long as the blow lasts, at most.
-  return { ...h, hold: kind === 'rush' ? strike : Math.min(Math.max(h.hold, strike * 0.8), 0.75), back: 0.6 };
+  // What carries him forward, or round, is held for as long as he goes; the rest are held as long as the blow lasts, at most.
+  return { ...h, hold: kind === 'rush' || kind === 'whirl' ? strike : Math.min(Math.max(h.hold, strike * 0.8), 0.75), back: 0.6 };
 };
+
+/** How far round he is in a whirl, `s` seconds from the moment it lands: twice, and he is already turning as it does. */
+export function turning(s, strike) {
+  const off = 0.2;
+  return -smooth(clamp((s + off) / (off + strike * 0.92), 0, 1)) * Math.PI * 4;
+}
 
 /**
  * A shot or a thrown spell: drawn up to the aim early, held there breathing while it gathers, let go at 0 with a kick

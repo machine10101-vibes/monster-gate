@@ -1,4 +1,6 @@
+import * as THREE from 'three';
 import { coveWardStep } from '../data/pirateCove.js';
+import { roomSpan, tunnelLine } from '../data/casindoraDens.js';
 import { noise, vnoise } from '../data/denPlans.js';
 import { buildTerrainMeshes } from './terrain.js';
 import { archLine, stepAside } from './denSight.js';
@@ -27,10 +29,13 @@ const LIP = 2.6;
  * `cfg`:
  *   def, kit            the den (CAS_DENS) and its denKit (src/data/areaBoss.js)
  *   mood, moodBoss      the light in the halls and in the last one
+ *   kindMoods           the light of its rooms by what they are `dressed` as, for a den whose rooms are each their own
  *   dress(h)            sets everything out; `h` is made in `raise` below
- *   walls(h, spot)      what stands out of the rock at one wall cell beside the floor
- *   paint(cell)         -> { tile, rgb, gain }: the stone of one cell, rgb in linear light
- *   skin                { body, uniforms }: what the den draws over its stone (see skinMesh)
+ *   walls(h, spot)      what stands out of the rock at one wall cell beside the floor, `spot.kind` what that floor is dressed as
+ *   paint(cell)         -> { tile, rgb, gain }: the stone of one cell, rgb in linear light. The cell: { x, z, open, foot,
+ *                       wet, kind, up, way, n, patch }, and in a den with things built on its floor `block` (which kind
+ *                       of thing, or null), `deck` (on a way over a drop) and `brink` (beside one)
+ *   skin                { body, uniforms, head }: what the den draws over its stone (see skinMesh)
  *   ward(h, w, y)       -> { eye?, arch?, top?, set(shut 0..1, seconds) }: what shuts one way, `w.mouth` metres down it
  *                       from its hall; `arch`, `top` metres high, hides when it is in the camera's way
  *   seat                { x, z, hw, hd }, local cells: the shared decor keeps off it
@@ -38,6 +43,9 @@ const LIP = 2.6;
  *   color, dust, light  the ward's light, the dust as it opens, the lamp by each ward
  *   fire                { ramp, color, spark }: what colour its fires burn, if not the common orange
  *   rise                (cell, base) -> how high the rock stands there, for a den whose halls are cut and not caves
+ *   stood(kind, x, z)   how far something built on the floor raises the ground it stands on (a hedge, a wall), if at all
+ *   moods               { room id: mood }: rooms with a light of their own, met as a hunter comes up to them
+ *   tick(seconds, at, game)  what turns, swings or drips, every frame the den is on screen, on World 1's clock
  */
 export function buildWardedDen(world, buildCasDen, cfg) {
   const V = cfg.def;
@@ -47,8 +55,10 @@ export function buildWardedDen(world, buildCasDen, cfg) {
   const roomOf = Object.fromEntries(V.rooms.map((r) => [r.id, r]));
   const boss = roomOf[V.posts[V.posts.length - 1][1]];
   const behind = V.rooms[V.rooms.length - 1];
-  /** The lines hunters walk: down every tunnel, from the middle of one room to the middle of the next. */
-  const ways = V.tunnels.map(([a, b]) => [[roomOf[a].x, roomOf[a].z], [roomOf[b].x, roomOf[b].z]]);
+  /** The lines hunters walk: down every tunnel, from the middle of one room to the middle of the next by its bends, and over every bridge. */
+  const ways = V.tunnels.map((t) => tunnelLine(V, t)).concat((V.bridges || []).map(([, ...pts]) => pts));
+  /** How far across a room is, its corners and all. */
+  const breadth = (r) => (r.box ? Math.hypot(...r.box) : r.r);
   const way = (x, z) => ways.reduce((d, line) => Math.min(d, wayDist(line, x, z)), Infinity);
   let sights = [];
   let wards = [];
@@ -56,7 +66,7 @@ export function buildWardedDen(world, buildCasDen, cfg) {
 
   /** Round the last hall and the water behind it the rock climbs to the roof; elsewhere it keeps low on the camera's side. */
   const rise = ({ x, z, base, cavern }) => {
-    if (cfg.rise) return cfg.rise({ x, z, cavern }, base + LIP, SHELF);
+    if (cfg.rise) return cfg.rise({ x, z, cavern, base }, base + LIP, SHELF);
     const out = Math.min(Math.hypot(x + 0.5 - boss.x, z + 0.5 - boss.z) - boss.r, Math.hypot(x + 0.5 - behind.x, z + 0.5 - behind.z) - behind.r);
     let up;
     if (out < 14 && z < boss.z + 8) {
@@ -66,13 +76,17 @@ export function buildWardedDen(world, buildCasDen, cfg) {
     return base + LIP + SHELF * up;
   };
 
-  const den = buildCasDen(world, V, { rise, build: raise });
+  const den = buildCasDen(world, V, { rise, build: raise, stood: cfg.stood });
 
   function raise({ group, lights, sample, P, H, near }) {
     const isOpen = (x, z) => x >= 0 && z >= 0 && x < W && z < D && P.open[z * W + x] === 1;
+    const wetAt = (x, z) => (x >= 0 && z >= 0 && x < W && z < D ? P.wet[z * W + x] : 0);
+    /** A den with things built on its floor: a cell a hunter cannot stand on is then not always rock. */
+    const grand = !!P.block;
+    const rock = (i) => !P.open[i] && !(grand && (P.block[i] || P.wet[i]));
     yard = propYard(world, group, { ox: OX, oz: OZ, name: V.kind });
     const lamps = [];
-    const fires = [];
+    const fires = {};
     const halos = [];
     const motes = [];
     const floorAt = (lx, lz) => sample(OX + lx, OZ + lz);
@@ -104,7 +118,7 @@ export function buildWardedDen(world, buildCasDen, cfg) {
           const c = Math.cos(turn + nudge);
           const s = Math.sin(turn + nudge);
           let far = 2;
-          while (far < room.r + 5 && isOpen(Math.floor(room.x + c * far), Math.floor(room.z + s * far))) far += 0.25;
+          while (far < breadth(room) + 5 && isOpen(Math.floor(room.x + c * far), Math.floor(room.z + s * far))) far += 0.25;
           const lx = room.x + c * (far - inset);
           const lz = room.z + s * (far - inset);
           if (!h.claim(lx, lz, r, more)) continue;
@@ -112,6 +126,27 @@ export function buildWardedDen(world, buildCasDen, cfg) {
           return true;
         }
         return false;
+      },
+      /** Stands something `r` across at (lx, lz) turned to `yaw`, if there is room for it there. */
+      set(lx, lz, r, yaw, fn, more) {
+        if (!h.claim(lx, lz, r, more)) return false;
+        fn(lx, floorAt(lx, lz), lz, yaw);
+        return true;
+      },
+      /** The same against one side of a `box` room ('n', 'e', 's' or 'w'), `u` metres along it from its middle, facing in. */
+      side(room, side, u, inset, r, fn, more) {
+        const [hw, hd] = room.box;
+        const [dx, dz] = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] }[side];
+        return h.set(room.x + dx * (hw - inset) + (dx ? 0 : u), room.z + dz * (hd - inset) + (dz ? 0 : u), r, Math.atan2(-dx, -dz), fn, more);
+      },
+      /** Something long and narrow with its middle at (lx, lz): `half` its half length along its own `yaw`, `r` its half breadth. */
+      long(lx, lz, half, r, yaw, fn, { gap = 1 } = {}) {
+        const n = Math.max(1, Math.ceil(half / r));
+        const at = Array.from({ length: n * 2 + 1 }, (_, k) => [lx + (Math.sin(yaw) * half * (k - n)) / (n + 0.6), lz + (Math.cos(yaw) * half * (k - n)) / (n + 0.6)]);
+        if (at.some(([x, z]) => !isOpen(Math.floor(x), Math.floor(z)) || way(x, z) < r + gap || taken.some(([tx, tz, tr]) => Math.hypot(tx - x, tz - z) < tr + r))) return false;
+        for (const [x, z] of at) h.hold(x, z, r, r);
+        fn(lx, floorAt(lx, lz), lz, yaw);
+        return true;
       },
       /** A lamp: seen as a light when it is one of the nearest, and always laid into the stone round it. */
       lamp(lx, up, lz, color, r = 8, k = 1) {
@@ -121,16 +156,28 @@ export function buildWardedDen(world, buildCasDen, cfg) {
       /** Light laid into the stone alone: what all the fires of a room come to in the middle of it. */
       shed: (lx, lz, color, r, k) => lamps.push({ x: lx, z: lz, r, k, color }),
       /** A standing flame `w` wide and `tall` high on (lx, y, lz), its sparks and the light round it. */
-      fire(lx, y, lz, w, tall, { r = 7 + tall * 2.4, k = 1.3, sparks = Math.round(4 + w * tall * 2.4), color = cfg.fire?.color ?? 0xff8a34 } = {}) {
-        fires.push({ x: OX + lx, y, z: OZ + lz, w, h: tall });
+      fire(lx, y, lz, w, tall, { r = 7 + tall * 2.4, k = 1.3, sparks = Math.round(4 + w * tall * 2.4), color = cfg.fire?.color ?? 0xff8a34, ramp = cfg.fire?.ramp ?? 'ember' } = {}) {
+        (fires[ramp] ||= []).push({ x: OX + lx, y, z: OZ + lz, w, h: tall });
         halos.push({ x: OX + lx, y: y + tall * 0.4, z: OZ + lz, r: 1.2 + tall * 1.25, color, k: 0.3, flicker: 0.35 });
-        motes.push({ x: OX + lx, y: y + tall * 0.4, z: OZ + lz, r: w * 0.4, rise: 1.6 + tall * 1.7, n: sparks, color: cfg.fire?.spark ?? 0xffa040, size: 0.08, speed: 0.34, sway: 0.35 });
+        motes.push({ x: OX + lx, y: y + tall * 0.4, z: OZ + lz, r: w * 0.4, rise: 1.6 + tall * 1.7, n: sparks, color: ramp === 'grave' ? 0x7affb0 : cfg.fire?.spark ?? 0xffa040, size: 0.08, speed: 0.34, sway: 0.35 });
         if (r) h.lamp(lx, y - floorAt(lx, lz) + tall * 0.6, lz, color, r, k);
       },
       halo: (lx, y, lz, r, color, k = 0.3, flicker = 0) => halos.push({ x: OX + lx, y, z: OZ + lz, r, color, k, flicker }),
       motes: (lx, y, lz, more) => motes.push({ x: OX + lx, y, z: OZ + lz, ...more }),
       isOpen,
+      wetAt,
       way,
+      /** What was built on the floor, by its kind (`den.blocks`). */
+      blocks: (kind) => (V.blocks || []).filter((b) => b.k === kind),
+      /** Every floor cell beside a hole or a pool, once for each side it is on: { x, z, nx, nz, yaw, wet, deck, n }, turned out over it. */
+      brinks() {
+        const out = [];
+        for (let z = 1; z < D - 1; z++) for (let x = 1; x < W - 1; x++) if (isOpen(x, z)) for (const [nx, nz] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) {
+          const wet = wetAt(x + nx, z + nz);
+          if (wet === 2 || wet === 4) out.push({ x: x + 0.5, z: z + 0.5, nx, nz, yaw: Math.atan2(nx, nz), wet, deck: P.deck?.[z * W + x] === 1, n: noise(x * 3 + nx, z * 3 + nz, 67) });
+        }
+        return out;
+      },
     };
 
     /** How far before a ward the way opens out into its hall, wide enough for a post either side of its mouth. */
@@ -157,7 +204,9 @@ export function buildWardedDen(world, buildCasDen, cfg) {
     for (const s of wallSpots(isOpen, W, D, 63)) {
       // On the camera's side of a floor only its back would show; and nothing grows in a gateway.
       if (s.nz < 0 || s.z > V.gate.z - 3 || K.gates.some((g) => Math.hypot(OX + s.x - g.x, OZ + s.z - g.z) < g.half + 2)) continue;
-      cfg.walls(h, { ...s, x: s.x + 0.5, z: s.z + 0.5, h: H[s.z * W + s.x], base: near[s.z * W + s.x], v: (s.n * 997) % 1, room });
+      if (grand && !rock(s.z * W + s.x)) continue;
+      const front = P.room[Math.floor(s.z + s.nz) * W + Math.floor(s.x + s.nx)];
+      cfg.walls(h, { ...s, kind: front ? V.rooms[front - 1].dressed : 'way', x: s.x + 0.5, z: s.z + 0.5, h: H[s.z * W + s.x], base: near[s.z * W + s.x], v: (s.n * 997) % 1, room });
     }
     yard.flush();
 
@@ -170,8 +219,13 @@ export function buildWardedDen(world, buildCasDen, cfg) {
       const open = P.open[i] === 1;
       const foot = open && !(isOpen(x - 1, z) && isOpen(x + 1, z) && isOpen(x, z - 1) && isOpen(x, z + 1));
       const cell = cfg.paint({
-        x, z, open, foot, wet: P.wet[i], kind: P.room[i] ? V.rooms[P.room[i] - 1].dressed : 'way', up: H[i] - near[i],
+        x, z, open, foot, wet: P.wet[i], hedge: P.hedge[i] === 1, kind: P.room[i] ? V.rooms[P.room[i] - 1].dressed : 'way', up: H[i] - near[i],
         way: open ? way(x + 0.5, z + 0.5) : 99, n: noise(x, z, 64), patch: vnoise(x * 0.17, z * 0.17, 65) * 0.7 + vnoise(x * 0.45, z * 0.45, 66) * 0.3,
+        ...(grand && {
+          block: P.block[i] ? V.blockKinds[P.block[i] - 1] : null,
+          deck: P.deck[i] === 1,
+          brink: open && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => wetAt(x + dx, z + dz) === 2),
+        }),
       });
       if (P.wet[i] === 1 || P.wet[i] === 2) land.zone[i] = 4;
       paintStone(land, i, cell.tile, cell.rgb, shedAt(x + 0.5, z + 0.5), cell.gain ?? 1);
@@ -186,9 +240,26 @@ export function buildWardedDen(world, buildCasDen, cfg) {
       }
       return memo.get(key);
     };
-    const geo = skinGeometry({ open: P.open, reach: reachOf(P.open, W, D), H, W, D, ox: OX, oz: OZ, heat, way: (x, z) => Math.min(9, way(x, z)), deep: 6, baseOf: (i) => near[i] });
-    group.add(skinMesh(geo, cfg.skin.body, { uTime: time, ...cfg.skin.uniforms }, `${V.kind}-skin`, 84));
-    if (fires.length) group.add(fireField(fires, time, `${V.kind}-fires`, cfg.fire?.ramp));
+    // Laid in tiles, so that what is off the picture costs nothing.
+    const skin = {
+      open: P.open, reach: reachOf(P.open, W, D), H, W, D, ox: OX, oz: OZ, heat, way: (x, z) => Math.min(9, way(x, z)), deep: 6, baseOf: (i) => near[i],
+      drop: P.wet.includes(5) ? (i) => P.wet[i] === 5 : null,
+      ...(grand && { skip: (i) => P.wet[i] === 2 || P.wet[i] === 4, floor: (i) => P.block[i] > 0 && H[i] - near[i] < 0.5 }),
+    };
+    const cut = grand ? 60 : W * D > 40000 ? 72 : Math.max(W, D);
+    let first = null;
+    for (let z = 0; z < D; z += cut) for (let x = 0; x < W; x += cut) {
+      const geo = skinGeometry({ ...skin, part: [x, z, x + cut, z + cut] });
+      if (!geo.index.count) continue;
+      if (!first) group.add((first = skinMesh(geo, cfg.skin.body, { uTime: time, ...cfg.skin.uniforms }, `${V.kind}-skin`, 84, cfg.skin.head)));
+      else {
+        const more = new THREE.Mesh(geo, first.material);
+        more.name = first.name;
+        more.renderOrder = first.renderOrder;
+        group.add(more);
+      }
+    }
+    for (const [ramp, list] of Object.entries(fires)) group.add(fireField(list, time, `${V.kind}-fires`, ramp));
     if (halos.length) group.add(haloField(halos, time, `${V.kind}-halos`));
     if (motes.length) group.add(moteField(motes, time, `${V.kind}-sparks`));
   }
@@ -254,6 +325,20 @@ export function buildWardedDen(world, buildCasDen, cfg) {
     wardFrom.z = at.z;
   };
 
+  const lit = V.rooms.filter((r) => cfg.moods?.[r.id]);
+  /** The light where a hunter stands: the halls', a room's own as one comes up to it, and the last hall's. */
+  const moodAt = (at) => {
+    const [x, z] = [at.x - OX, at.z - OZ];
+    let mood = cfg.mood;
+    let most = 0;
+    for (const r of lit) {
+      const k = (roomSpan(r) + 8 - Math.hypot(x - r.x, z - r.z)) / 11;
+      if (k <= most) continue;
+      most = k;
+      mood = moodBlend(cfg.mood, cfg.moods[r.id], k);
+    }
+    return moodBlend(mood, cfg.moodBoss, (boss.r + 11 - Math.hypot(x - boss.x, z - boss.z)) / 14);
+  };
   const seat = cfg.seat;
   den.nest = { x: K.ring.x, z: K.ring.z };
   Object.defineProperty(den, 'wards', { get: () => wards });
@@ -262,11 +347,24 @@ export function buildWardedDen(world, buildCasDen, cfg) {
     || (Math.abs(x - (V.ox + seat.x)) < seat.hw && Math.abs(z - (V.oz + seat.z)) < seat.hd)
     || K.gates.some((w) => Math.hypot(x - w.x, z - w.z) < w.half + 1.5)
     || way(x - OX, z - OZ) < 1.6;
+  /** The same for a den with `kindMoods`: the boss's hall's own light near it, else that of the room they are in, come to slowly. */
+  const light = { from: null, to: null, now: cfg.mood, t: 1 };
+  const moodByKind = (dt, at) => {
+    const near1 = (boss.r + 11 - Math.hypot(at.x - OX - boss.x, at.z - OZ - boss.z)) / 14;
+    if (near1 > 0) return (light.now = moodBlend(light.to ?? cfg.mood, cfg.moodBoss, near1));
+    const room = V.rooms.find((r) => (r.box ? Math.abs(at.x - OX - r.x) < r.box[0] && Math.abs(at.z - OZ - r.z) < r.box[1] : Math.hypot(at.x - OX - r.x, at.z - OZ - r.z) < r.r));
+    // In the ways between it stays as it was in the last room, until the next.
+    const to = room ? cfg.kindMoods[room.dressed] ?? cfg.mood : light.to ?? cfg.mood;
+    if (to !== light.to) Object.assign(light, { from: light.to ? light.now : to, to, t: 0 });
+    light.t = Math.min(1, light.t + dt * 0.7);
+    return (light.now = moodBlend(light.from, to, light.t));
+  };
   /** The fires, the light and the wards. Called every frame while the den is on screen. */
   den.update = (dt, at, game) => {
     time.value = worldSeconds() % 4096;
-    if (game?.sky) game.sky.denMood = at ? moodBlend(cfg.mood, cfg.moodBoss, (boss.r + 11 - Math.hypot(at.x - OX - boss.x, at.z - OZ - boss.z)) / 14) : cfg.mood;
+    if (game?.sky) game.sky.denMood = !at ? cfg.mood : cfg.kindMoods ? moodByKind(dt, at) : moodAt(at);
     if (!wards.length) return;
+    cfg.tick?.(time.value, at, game);
     if (game) yard.thin(game);
     tendWards(game, dt, at);
     for (const { g } of sights) g.visible = true;

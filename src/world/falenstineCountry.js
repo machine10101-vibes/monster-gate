@@ -41,8 +41,8 @@ export function dressCountry(world, ctx) {
   };
 
   /* ----------------------------------- the woods ----------------------------------- */
-  for (let rz = 10; rz < R - 10; rz += 4) {
-    for (let rx = 10; rx < R - 10; rx += 4) {
+  for (let rz = 2; rz < R - 2; rz += 4) {
+    for (let rx = 2; rx < R - 2; rx += 4) {
       const i = rz * R + rx;
       const f = T.forest[i];
       if (f < 0.28) continue;

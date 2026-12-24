@@ -38,12 +38,17 @@ import { FOLD_CREW_RESPAWN } from '../src/data/cyclopsKing.js';
 import { EMBER_CREW_RESPAWN } from '../src/data/magmaLord.js';
 import { HELL_CREW_RESPAWN } from '../src/data/pitTyrant.js';
 import { TOMB_CREW_RESPAWN } from '../src/data/greatSphinx.js';
+import { GREAT_BOSSES } from '../src/data/greatBosses.js';
+import { GREAT_MOB_RESPAWN, GREAT_MOBS } from '../src/data/greatMobs.js';
+import { GREAT_CREW_RESPAWN, GREAT_LORD_RESPAWN } from '../src/data/greatDens.js';
+import { GRAND_STATS } from '../src/data/grandBosses.js';
 import { THRONE_CREW_RESPAWN, THRONE_HALLS, inDawnThrone, inHellThrone } from '../src/data/throneHalls.js';
 import { TIDE_DEN, inTideDen, tideGuardPosts } from '../src/data/tideDen.js';
 import { DARKSYCLE_DEN, DARKSYCLE_NEST, DARKSYCLE_SPAWN, darksycleFloorAt, darksycleGuardPosts, inDarksycleDen } from '../src/data/darksycleDen.js';
 import { instanceAt, instanceTuning } from '../src/data/instances.js';
 import { CAS_DENS, inCasDen, casDenFloor, denPosts, deepMineOres } from '../src/data/casindoraDens.js';
 import { CAS_FISH_SPOTS } from '../src/data/casindoraFishing.js';
+import { WINDWARD_FISH_SPOTS } from '../src/data/windwardFishing.js';
 import { inKeep } from '../src/data/falenstine.js';
 import { inRegion } from '../src/data/falenstineCountry.js';
 import { chickenPosts, CHICKEN_RESPAWN, CHICKEN_RUN } from '../src/data/chickens.js';
@@ -171,6 +176,12 @@ export const STATS = {
   hellcaller: { name: 'Hellcaller', level: 104, hp: 700, dmg: 12, speed: 3.0, aggro: 17, respawn: HELL_CREW_RESPAWN },
   chainwarden: { name: 'Krazhul, the Chain-Warden', level: 150, hp: 3200, dmg: 15, speed: 3.4, aggro: 18, respawn: HELL_CREW_RESPAWN },
   pittyrant: { name: 'Malzagoth, the Pit Tyrant', level: 245, hp: 5900, dmg: 18, speed: 3.2, aggro: 30, respawn: 120 },
+  // Castle Hollowmere under the lake and the Loomdeep under the Temple of the Vine: ten bosses and three kinds of guard
+  // in each (src/data/greatBosses.js, src/data/greatMobs.js).
+  ...Object.fromEntries(Object.entries(GREAT_MOBS).map(([type, m]) => [type, { name: m.name, level: m.level, hp: m.hp, dmg: m.dmg, speed: m.speed, aggro: m.aggro, respawn: GREAT_MOB_RESPAWN }])),
+  ...Object.fromEntries(Object.entries(GREAT_BOSSES).map(([type, b]) => [type, { name: b.name, level: b.level, hp: b.hp, dmg: b.dmg, speed: b.speed, aggro: b.lord ? 31 : 21, respawn: b.lord ? GREAT_LORD_RESPAWN : GREAT_CREW_RESPAWN }])),
+  // The Starfall Orrery and Castle Sangrave, nine lesser bosses and a master in each (src/data/grandBosses.js).
+  ...GRAND_STATS,
   // The Throne of Dawnspire, through the monster gate in Dawnspire's courtyard.
   holythroneguard: { name: 'Holy Knight Throneguard', level: 34, hp: 400, dmg: 5, speed: 3.3, aggro: 15, respawn: THRONE_CREW_RESPAWN },
   holylightbearer: { name: 'Holy Knight Lightbearer', level: 36, hp: 320, dmg: 6, speed: 3.0, aggro: 16, respawn: THRONE_CREW_RESPAWN },
@@ -270,6 +281,19 @@ export function rosterAppearance(roster, name) {
   return { look, armor, held };
 }
 
+/**
+ * Where a hunter goes whose saved place is in an instance but on no instance's map, or null when it is on one. Until
+ * the saved range reached them, a place inside a Casindora instance was cut off at z 900: the instance in line with it
+ * is the one they were in, and they come back at its entrance. Any other comes back in Oakhollow.
+ */
+function lostInstance(x, z) {
+  if (zoneAt(x, z) === 'cave') return null;
+  const den = Object.values(CAS_DENS).find((d) => x >= d.ox && x < d.ox + d.w);
+  if (!den) return { x: 72, y: 3.2, z: 72.5 };
+  const at = { x: den.ox + den.spawn.x, z: den.oz + den.spawn.z };
+  return { ...at, y: casDenFloor(den, at.x, at.z) };
+}
+
 export function spawnPoseFromRow(row, hello = {}) {
   const state = row?.state && typeof row.state === 'object' ? row.state : {};
   const hunter = state.hunter && typeof state.hunter === 'object' ? state.hunter : {};
@@ -281,11 +305,11 @@ export function spawnPoseFromRow(row, hello = {}) {
   const realm = hunter.realm === 'cave' ? 'cave' : 'over';
   // A hunter saved where the Darksycle Den's rock now stands (its cave was dug anew) comes back at its gate.
   const walled = inDarksycleDen(x, z) && darksycleFloorAt(x, z) === null;
+  const back = realm === 'cave' ? lostInstance(x, z) : null;
+  const at = walled ? { x: DARKSYCLE_SPAWN.x, y: DARKSYCLE_DEN.floor, z: DARKSYCLE_SPAWN.z } : back || { x, y, z };
   return {
     name: row?.name || state.name || hello.name || 'Hunter',
-    x: walled ? DARKSYCLE_SPAWN.x : x,
-    y: walled ? DARKSYCLE_DEN.floor : y,
-    z: walled ? DARKSYCLE_SPAWN.z : z,
+    ...at,
     yaw,
     move: 0,
     anim: 0,
@@ -294,7 +318,7 @@ export function spawnPoseFromRow(row, hello = {}) {
     sheath: null,
     look: appear.look,
     armor: appear.armor,
-    zone: hello.zone && hello.zone !== 'Oakhollow' ? cleanZone(hello.zone) : zoneAt(x, z, realm),
+    zone: back ? zoneAt(at.x, at.z) : hello.zone && hello.zone !== 'Oakhollow' ? cleanZone(hello.zone) : zoneAt(x, z, realm),
     hp: Number.isFinite(hunter.hp) ? hunter.hp : 20,
     movedAt: 0,
   };
@@ -710,7 +734,13 @@ function fishSpots() {
     spot.catches = [...s.catches];
     return spot;
   });
-  return [...lake, ...river, ...ice, ...sea, ...charter, ...casindora];
+  // Windward Haven's piers (src/data/windwardFishing.js): one kind of fish to a hole.
+  const windward = WINDWARD_FISH_SPOTS.map((s) => {
+    const spot = node(s.id, s.kind, s.catches[0], s.x, s.z, s.y, 'Windward Haven', NODE_RESPAWN[s.catches[0]] ?? 15);
+    spot.catches = [...s.catches];
+    return spot;
+  });
+  return [...lake, ...river, ...ice, ...sea, ...charter, ...casindora, ...windward];
 }
 
 /**

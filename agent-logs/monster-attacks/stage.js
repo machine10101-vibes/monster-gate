@@ -86,7 +86,7 @@ function list() {
   for (const type of Object.keys(DEFS)) {
     if (type === 'chicken') continue;
     const kit = kits.of(type);
-    if (kit) for (const [attack, s] of Object.entries(kit)) out.push({ type, attack, wind: s.wind, strike: s.strike, rest: 0.8, lunge: s.lunge || 0, reach: s.special ? reachOf(s) : s.l || (s.off || s.at || 0) + (s.r || 6), kit: true, special: s.special });
+    if (kit) for (const [attack, s] of Object.entries(kit)) out.push({ type, attack, wind: s.wind, strike: s.strike, rest: 0.8, lunge: s.lunge || 0, reach: s.special ? reachOf(s) : Array.isArray(s.at) ? Math.max(...s.at.map(([f, side, r]) => Math.hypot(f, side) + r)) : s.l || (s.off || s.at || 0) + (s.r || 6), kit: true, special: s.special });
     if (!kit || kits.PLAIN.has(type)) {
       const bolt = kits.SHOOTERS.has(type);
       for (let i = 0; i < (kits.variants?.(type) || 1); i++) {
@@ -215,6 +215,7 @@ function shoot(job, { W, H, zoom = 1 }) {
     timed(k, shown.map((v) => [Math.min(v, k - 0.02), `${v.toFixed(2)} s`]));
     if (m.special?.failed) errors.push(`effects: ${m.special.failed.stack.split('\n').slice(0, 3).join(' ')}`);
   } else timed(k, [[Math.min(0.07, k * 0.2), 'strikes'], [k * 0.45, 'lands'], [k * 0.92, 'follows through']]);
+  if (m.broke) errors.push(`effects: ${m.broke.split('\n').slice(0, 3).join(' ')}`);
   tell('recover');
   timed(job.rest, [[Math.min(0.3, job.rest * 0.4), 'recovers']]);
 

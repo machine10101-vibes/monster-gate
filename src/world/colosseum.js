@@ -99,7 +99,16 @@ export function buildColosseum(world) {
     spawn: { x: cx, z: cz + 15.6 },
     arena: { x: cx, z: cz },
     get plan() { return plan; },
-    get lights() { return built?.lights || []; },
+    /** What throws light here: a shrine that burns too, for as long as it does. */
+    get lights() {
+      if (!built) return [];
+      const { lamps } = built.shrines;
+      if (built.lit !== lamps) {
+        built.lit = lamps;
+        built.all = lamps.length ? [...lamps, ...built.lights] : built.lights;
+      }
+      return built.all;
+    },
     /** Which coliseum stands here now; `raise` also builds it. */
     choose(id) { plan = arenaById(id); },
     raise,
@@ -123,12 +132,15 @@ export function buildColosseum(world) {
     stopsShot: (x, z) => Math.hypot(x - cx, z - cz) > WALL_FACE || plan.obstacles.some((o) => o.kind === 'tall' && obstacleDistance(o, x - cx, z - cz) < 0),
     /** The crowd gets to its feet: `k` 0 to 1, dying away by itself. */
     roar(k = 1) { cheer.value = Math.max(cheer.value, k); },
+    /** What World 1 says of a power shrine: which, its power, what it does now and for how many seconds. Nothing puts both out. */
+    shrine(at, power, state, secs) { built?.shrines.tell(at, power, state, secs); },
     /** Called every frame while a coliseum is on screen. */
     update(dt, game = null, at = game?.player?.pos) {
       if (!group.visible) return;
       time.value = worldSeconds() % 4096;
       cheer.value *= Math.exp(-dt * 0.45);
       if (game?.sky && built) game.sky.denMood = built.mood;
+      built?.shrines.tick(dt);
       if (at && game?.camera && inside(at.x, at.z)) cut.aim(at, game.camera.position, dt);
     },
   };

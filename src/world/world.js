@@ -11,6 +11,8 @@ import { buildAtlas, toonMaterial, patchHide, patchTerrainGlow, TILE, CLOUD_SHAD
 import {
   W, CENTER, TOWN, GUILD, GATE, WATER_Y, WATER_SURFACE, MAX_WADE_DEPTH, PLAY_RADIUS, FARM, ZONE, SMOOTH_PATHS,
   generateTile, buildTerrainMeshes,
+  rolledCorners,
+  rolledHeight,
 } from './terrain.js';
 import { STARTER, TILES, originOf, tileAt } from './tiles.js';
 import { CASINDORA_TX0, continentById } from './continents.js';
@@ -72,7 +74,7 @@ import { clearGateGrounds, markGateDressing } from './gateClearing.js';
 import { buildKeepModels } from './keeps.js';
 import { placeTeleportPortals } from './teleport.js';
 import { placeRuneGate } from './runeGate.js';
-import { FISH_SPOTS, WOOD_GROVES, buildGatherSites, registerCharterSpots } from './gatherSite.js';
+import { FISH_SPOTS, WOOD_GROVES, buildGatherSites, registerCharterSpots, registerWindwardSpots } from './gatherSite.js';
 import { seedHash, spotSeed } from './ambientClock.js';
 import { blendLandBorders, drawnCell, drawnData } from './landBlend.js';
 import { blendFalenstineRaster, falenstineArea, falOverlayAlpha } from './falMapBlend.js';
@@ -188,19 +190,10 @@ export class World {
   landHeight(land, x, z) {
     const H = land.data.H;
     if (!land.data.smooth) return H[(Math.floor(z) - land.z0) * W + Math.floor(x) - land.x0];
-    const fx = clamp(x - land.x0, 0, W - 1.001);
-    const fz = clamp(z - land.z0, 0, W - 1.001);
-    const x0 = Math.floor(fx);
-    const z0 = Math.floor(fz);
-    const x1 = Math.min(W - 1, x0 + 1);
-    const z1 = Math.min(W - 1, z0 + 1);
-    const tx = fx - x0;
-    const tz = fz - z0;
-    const h00 = H[z0 * W + x0];
-    const h10 = H[z0 * W + x1];
-    const h01 = H[z1 * W + x0];
-    const h11 = H[z1 * W + x1];
-    return (h00 * (1 - tx) + h10 * tx) * (1 - tz) + (h01 * (1 - tx) + h11 * tx) * tz;
+    // Rolling ground is stood on where it is drawn. The corners are worked out once for a land: its heights do not
+    // change, and past its edge it reads the ring of cells it was made with, or the land beside it.
+    const corners = (land.corners ||= rolledCorners(H, W, W, (cx, cz) => land.data.ring?.get(cx + ',' + cz) ?? sampleLands(this.lands, land.x0 + cx, land.z0 + cz)));
+    return rolledHeight(H, land.data.zone, corners, W, W, x - land.x0, z - land.z0);
   }
   /**
    * Where feet stand at a point: the ground's height, and along a shore the beach and the bed as they are drawn
@@ -690,6 +683,7 @@ export class World {
     }
     this.treeKeep = false;
     buildFishingVillage(this);
+    registerWindwardSpots(this);
     this.cave = buildCave(this);
     this.volcano = buildVolcanoDen(this);
     this.iceDen = buildIceDen(this);
@@ -709,7 +703,9 @@ export class World {
     this.tideDen = buildTideDen(this);
     // Casindora's underground instances: the Durnhal Deeps, the Falenstine Sewers, the Copperhold Deep Mine and
     // the Blackrock Delve, the two dens of giants under the cyclops camps (the Titan's Fold and the Emberdeep), the
-    // Hellmaw under the Broken Seal and the Tomb of Riddles under the Buried Sphinx.
+    // Hellmaw under the Broken Seal, the Tomb of Riddles under the Buried Sphinx, and the four largest: the Starfall
+    // Orrery under the Fallen Sphere, Castle Sangrave under the Sable Gatehouse, Castle Hollowmere under its lake and the
+    // Loomdeep under the Silent Well.
     const cas = buildCasindoraDens(this);
     this.durnhalDeeps = cas.deeps;
     this.falenstineSewers = cas.sewers;
@@ -719,7 +715,11 @@ export class World {
     this.emberdeep = cas.emberdeep;
     this.hellmaw = cas.hellmaw;
     this.riddleTomb = cas.riddletomb;
-    this.casDens = [cas.deeps, cas.sewers, cas.mine, cas.blackrock, cas.titanfold, cas.emberdeep, cas.hellmaw, cas.riddletomb];
+    this.starfallOrrery = cas.orrery;
+    this.castleSangrave = cas.sangrave;
+    this.hollowmere = cas.hollowmere;
+    this.loomdeep = cas.loomdeep;
+    this.casDens = [cas.deeps, cas.sewers, cas.mine, cas.blackrock, cas.titanfold, cas.emberdeep, cas.hellmaw, cas.riddletomb, cas.orrery, cas.sangrave, cas.hollowmere, cas.loomdeep];
     // The mine's ore are World 1 nodes: registered now so node states reach them before anyone goes down.
     cas.mine.registerNodes();
     this.fishingCharter = buildFishingCharterDen(this);
@@ -743,6 +743,10 @@ export class World {
     this.placeCampGate(this.emberdeep, CAS_DENS.emberdeep, 'emberdeep-gate', 0xff6a12);
     this.placeCampGate(this.hellmaw, CAS_DENS.hellmaw, 'hellmaw-gate', 0xff2a3c);
     this.placeCampGate(this.riddleTomb, CAS_DENS.riddletomb, 'riddletomb-gate', 0xffc84a);
+    this.placeCampGate(this.starfallOrrery, CAS_DENS.orrery, 'orrery-gate', 0xffd27a);
+    this.placeCampGate(this.castleSangrave, CAS_DENS.sangrave, 'sangrave-gate', 0xff3048);
+    this.placeCampGate(this.hollowmere, CAS_DENS.hollowmere, 'hollowmere-gate', 0xff3a44);
+    this.placeCampGate(this.loomdeep, CAS_DENS.loomdeep, 'loomdeep-gate', 0xc8a8ff);
     // Every den's decor and moving air, in its own theme (built the first time the den is shown).
     this.instanceLife = attachInstanceLife(this);
     this.groundCover = new GroundCover(this);
@@ -2352,7 +2356,9 @@ export class World {
   /**
    * A rune gate at the side of a level piece of ground, facing into it: the way down into the Titan's Fold (Oneye
    * Mesa, src/world/titanFold.js), the Emberdeep (Cindereye Camp, src/world/emberdeep.js), the Hellmaw (the Broken
-   * Seal, src/world/hellmaw.js) or the Tomb of Riddles (the Buried Sphinx, src/world/riddleTomb.js).
+   * Seal, src/world/hellmaw.js), the Tomb of Riddles (the Buried Sphinx, src/world/riddleTomb.js), the Starfall Orrery
+   * (the Fallen Sphere, src/world/starfallOrrery.js), Castle Sangrave (the Sable Gatehouse, src/world/castleSangrave.js),
+   * Castle Hollowmere (the Drowned Road, src/world/hollowmere.js) or the Loomdeep (the Silent Well, src/world/loomdeep.js).
    */
   placeCampGate(den, def, name, color) {
     if (!den || !this.lands?.some((l) => l.kind === 'falenstine')) return;

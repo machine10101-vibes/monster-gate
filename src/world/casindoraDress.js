@@ -1,9 +1,12 @@
 import { hash2, fbm } from '../engine/voxel.js';
 import { TILE } from '../engine/materials.js';
+import { rolledCorners, rolledHeight } from './terrain.js';
 import { CAS_ORIGIN, CAS_TILE } from '../data/casindora.js';
 import { kitFor, BIOME_DETAIL } from './enrich.js';
 import { casindoraModels, buildStoneBridge } from './casindoraModels.js';
-import { dressBrokenSeal, dressBuriedSphinx } from './gateLandmarks.js';
+import { dressFallenSphere } from './fallenSphere.js';
+import { dressBrokenSeal, dressBuriedSphinx, dressDrownedRoad, dressSilentWell } from './gateLandmarks.js';
+import { dressSableGatehouse } from './sableGatehouse.js';
 import { spawnRealmFolk } from '../entities/ambient.js';
 import { dressTown } from './casindoraTowns.js';
 import { casindoraTownModels } from './casindoraTownModels.js';
@@ -57,21 +60,10 @@ export function* dressCasTile(world, tile, data, ctx, plan) {
   const Z0 = WZ - CAS_ORIGIN.z;
   const box = [X0, Z0, X0 + T, Z0 + T];
   const idx = (lx, lz) => Math.min(T - 1, Math.max(0, Math.floor(lz))) * T + Math.min(T - 1, Math.max(0, Math.floor(lx)));
-  /** Ground height under a tile-local point, the way the world reads smooth land. */
-  const yAt = (lx, lz) => {
-    const fx = Math.min(T - 1.001, Math.max(0, lx));
-    const fz = Math.min(T - 1.001, Math.max(0, lz));
-    const ax = Math.floor(fx);
-    const az = Math.floor(fz);
-    const bx = Math.min(T - 1, ax + 1);
-    const bz = Math.min(T - 1, az + 1);
-    const tx = fx - ax;
-    const tz = fz - az;
-    const H = data.H;
-    const a = H[az * T + ax] * (1 - tx) + H[az * T + bx] * tx;
-    const b = H[bz * T + ax] * (1 - tx) + H[bz * T + bx] * tx;
-    return a * (1 - tz) + b * tz;
-  };
+  /** Ground height under a tile-local point, where the rolling ground is drawn (as the world reads it: world.landHeight). */
+  const corners = tile.land?.corners || rolledCorners(data.H, T, T, (x, z) => data.ring?.get(x + ',' + z) ?? null);
+  if (tile.land) tile.land.corners = corners;
+  const yAt = (lx, lz) => rolledHeight(data.H, data.zone, corners, T, T, lx, lz);
   const inTile = (lx, lz) => lx >= 0.5 && lz >= 0.5 && lx < T - 0.5 && lz < T - 0.5;
   // A coarse claim grid (2 cells) so nothing stands in anything else.
   const OCC = T / 2;
@@ -108,10 +100,18 @@ export function* dressCasTile(world, tile, data, ctx, plan) {
     const cx = (p.x0 + p.x1) / 2;
     const cz = (p.z0 + p.z1) / 2;
     // The whole pad and a margin stay clear of trees, in every tile it reaches into (a pad can straddle a tile edge).
-    if (p.x1 + 4 < box[0] || p.x0 - 4 >= box[2] || p.z1 + 4 < box[1] || p.z0 - 4 >= box[3]) continue;
+    // The margin is a ragged one with rounded corners, read from the place itself so both tiles of a straddling
+    // pad agree: four cells all round drew every clearing in a wood as a ruled square.
+    const PM = 13;
+    if (p.x1 + PM < box[0] || p.x0 - PM >= box[2] || p.z1 + PM < box[1] || p.z0 - PM >= box[3]) continue;
     const [a0, b0] = L(p.x0, p.z0);
     const [a1, b1] = L(p.x1, p.z1);
-    for (let z = b0 - 4; z <= b1 + 4; z += 2) for (let x = a0 - 4; x <= a1 + 4; x += 2) claim(x, z, 0.5);
+    for (let z = Math.floor((b0 - PM) / 2) * 2; z <= b1 + PM; z += 2) {
+      for (let x = Math.floor((a0 - PM) / 2) * 2; x <= a1 + PM; x += 2) {
+        const out = Math.hypot(Math.max(a0 - x, 0, x - a1), Math.max(b0 - z, 0, z - b1));
+        if (out < 2.5 + fbm((X0 + x) * 0.11, (Z0 + z) * 0.11, 143, 2) * 10) claim(x + 1, z + 1, 0.5);
+      }
+    }
     if (!within(cx, cz, box)) continue;
     const [lx, lz] = L(cx, cz);
     const hw = (p.x1 - p.x0) / 2;
@@ -248,14 +248,27 @@ export function* dressCasTile(world, tile, data, ctx, plan) {
         claim(lx, lz, 1.2 * s);
       };
       const small = (list, s) => put(pick(list, k), lx, lz, hash2(X, Z, seed + 8) * 6.28, s, { cover: true, detail: true });
+      // Meadow flowers grow in drifts: up to three more of the kind round the first, each on open ground of its own.
+      const drift = (list, s) => {
+        small(list, s);
+        const more = Math.floor(hash2(X * 3.3, Z * 5.1, seed + 61) * 4);
+        for (let q = 0; q < more; q++) {
+          const ax = lx + (hash2(X + q * 7.1, Z, seed + 62) - 0.5) * 3.4;
+          const az = lz + (hash2(X, Z + q * 5.3, seed + 63) - 0.5) * 3.4;
+          if (!inTile(ax, az) || taken(ax, az)) continue;
+          const a = idx(ax, az);
+          if (data.kind[a] || data.wet[a] || data.pathMask[a] || BARE.has(data.top[a]) || data.nearRoad[a] < 2.2 || data.slope[a] > 1.1 || data.nearRiver[a] < 1.6) continue;
+          put(pick(list, hash2(X + q, Z - q, seed + 64)), ax, az, hash2(X - q, Z + q, seed + 65) * 6.28, s * (0.8 + hash2(X + q, Z + q, seed + 66) * 0.45), { cover: true, detail: true });
+        }
+      };
       if (grove > forestLine && slope < 1.1) {
         if (r < recipe.trees) tree(K.trees, false);
         else if (r < recipe.trees + recipe.under) small(K.under, 0.9 + k * 0.4);
       } else if (grove > forestLine - 0.06) {
         if (r < recipe.trees * 0.3) tree(K.trees, false);
         else if (r < recipe.trees * 0.3 + recipe.under * 0.6) small(K.under, 0.85 + k * 0.4);
-        else if (r < recipe.trees * 0.3 + recipe.under * 0.6 + recipe.meadow * 0.5) small(K.meadow, 1);
-      } else if (patch > 0.56 && r < recipe.meadow) small(K.meadow, 1);
+        else if (r < recipe.trees * 0.3 + recipe.under * 0.6 + recipe.meadow * 0.5) drift(K.meadow, 1);
+      } else if (patch > 0.56 && r < recipe.meadow) drift(K.meadow, 1);
       else if (r < recipe.tufts) small(K.tufts, 0.9 + k * 0.3);
       else if (r > 1 - recipe.lone) tree(K.big, true);
       else if (r > 1 - recipe.lone - recipe.rocks) {
@@ -575,6 +588,18 @@ function dressPad(p, o) {
       break;
     case 'buried-sphinx':
       dressBuriedSphinx(o);
+      break;
+    case 'fallen-sphere':
+      dressFallenSphere(o);
+      break;
+    case 'sable-gatehouse':
+      dressSableGatehouse(o);
+      break;
+    case 'drowned-road':
+      dressDrownedRoad(o);
+      break;
+    case 'silent-well':
+      dressSilentWell(o);
       break;
     default:
       if (p.town) dressTown(p, o);

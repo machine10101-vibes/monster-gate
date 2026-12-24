@@ -4,7 +4,9 @@ import { actorDice, actorEvents, clockEvents, sparkDice } from '../engine/sparkD
 import { diceBox } from '../engine/diceBox.js';
 import { worldSeconds } from '../world/worldClock.js';
 import { LEGEND_SWORDS } from '../data/legendSwords.js';
+import { GRAND_SLASHES } from '../entities/grand/wardrobe.js';
 import { COCK_FEATHER, aimArrow, buildArrowMesh } from './arrowMesh.js';
+import { GREAT_STYLES, greatBody, greatBurst, greatSwing } from './greatBolts.js';
 import { ghostLine, ghostRun, leaveGhost } from '../engine/afterimage.js';
 import { axeBolt, crescentBolt, fireBolt, hammerBolt, iceBolt, orbBolt, rockBolt, shieldBolt, tickBolts, turnBolt, zapBolt } from './boltArt.js';
 
@@ -307,6 +309,7 @@ const FEL = [0xdcffb4, 0x86ff4e, 0x3cc624, 0x1f6a16];
 /* ------------------------------------------------------------------ */
 
 const STYLES = {
+  ...GREAT_STYLES,
   fireball: { core: 0xfff4c0, c1: 0xff8a1e, size: 2.5, trail: [0xff6a1a, 0.55, 0.38], sparks: FIRE, rate: 60, smoke: true, light: 0xff8a2a, coreSize: 0.34 },
   frostbolt: { core: 0xffffff, c1: 0x7fd0ff, size: 2.1, trail: [0x9fdcff, 0.4, 0.35], sparks: ICE, rate: 50, light: 0x8fd4ff, coreSize: 0.3, shard: true },
   spark: { core: 0xffffff, c1: 0x4ad0ff, size: 1.7, trail: [0x8fe4ff, 0.26, 0.2], sparks: ZAP, rate: 70, coreSize: 0.22, zap: true },
@@ -338,10 +341,27 @@ const STYLES = {
   // A Hellcaller's burning skull; the Embalmer's gold scarabs; the Sun-Vizier's spear of noon. Then the two that hunters
   // throw from what is forged of Malzagoth and Ankharet.
   skullbolt: { core: 0xffe4d4, c1: 0xff2a3c, size: 2.4, trail: [0xff2a3c, 0.5, 0.32], sparks: [0xffa08a, 0xff2a3c, 0x9a0a1c], rate: 58, smoke: true, smokeCol: 0x1a1014, light: 0xff2a3c, coreSize: 0.36, burns: true },
+  bloodbolt: { core: 0xffe8ea, c1: 0xd8142e, size: 2.3, trail: [0xb0101c, 0.52, 0.34], sparks: [0xff6a72, 0xd8142e, 0x6a0616], rate: 58, light: 0xff2a3c, coreSize: 0.34 },
+  mothbolt: { core: 0xffffff, c1: 0xb0d0ff, size: 2.4, trail: [0x9a8ae0, 0.5, 0.4], sparks: [0xf0f8ff, 0xb0d0ff, 0xa45aff], rate: 64, light: 0xb0d0ff, coreSize: 0.36 },
   scarabbolt: { core: 0xfff0b0, c1: 0xffc84a, size: 1.9, trail: [0xe2a630, 0.46, 0.3], sparks: [0xfff0b0, 0xffc84a, 0x2ec4b4], rate: 62, light: 0xffc84a, coreSize: 0.28 },
   noonlance: { core: 0xffffff, c1: 0xffe08a, size: 3.0, trail: [0xffc84a, 0.6, 0.36], sparks: [0xfffae0, 0xfff0b0, 0xffc84a], rate: 72, light: 0xffd87a, coreSize: 0.44 },
   pitbolt: { core: 0xffe4d4, c1: 0xff2a3c, size: 2.7, trail: [0xe01428, 0.6, 0.34], sparks: [0xffa08a, 0xff2a3c, 0x9a0a1c], rate: 68, smoke: true, smokeCol: 0x1a1014, light: 0xff3040, coreSize: 0.4, burns: true },
   sunlance: { core: 0xffffff, c1: 0xffd25a, size: 2.7, trail: [0xffc84a, 0.6, 0.34], sparks: [0xfffae0, 0xffc84a, 0x3664cc], rate: 66, light: 0xffd25a, coreSize: 0.38 },
+  // The Starfall Orrery: the Star-Reader's falling star, then what hunters throw from its staves: a lit moth, a spark off
+  // the Wright's coil, a jet of the brass sea, a drop of midnight, and a piece of the sun.
+  starbolt: { core: 0xffffff, c1: 0x8fc0ff, size: 2.4, trail: [0x4a86e8, 0.52, 0.36], sparks: [0xf2faff, 0x8fc0ff, 0xf0cc7a], rate: 60, light: 0x8fc0ff, coreSize: 0.32, shard: true },
+  mothlight: { core: 0xffffff, c1: 0xffd98a, size: 2.3, trail: [0x8fc0ff, 0.48, 0.42], sparks: [0xfff2c8, 0xffd98a, 0x8fc0ff], rate: 62, light: 0xffd98a, coreSize: 0.3 },
+  starspark: { core: 0xffffff, c1: 0xa8ccff, size: 2.4, trail: [0xf0cc7a, 0.42, 0.26], sparks: [0xffffff, 0xa8ccff, 0xf0cc7a], rate: 74, light: 0xa8ccff, coreSize: 0.3, zap: true },
+  tidejet: { core: 0xe8fff8, c1: 0x34b49a, size: 2.6, trail: [0x5ad0b4, 0.62, 0.34], sparks: [0xe8fff8, 0x5ad0b4, 0x1c6a5c], rate: 70, light: 0x4ac8ac, coreSize: 0.38 },
+  venomstar: { core: 0xf0dcff, c1: 0x9a5cff, size: 2.4, trail: [0x5a3ad0, 0.54, 0.36], sparks: [0xe2c4ff, 0x9a5cff, 0xbfe0ff], rate: 62, light: 0x9a6aff, coreSize: 0.32, shard: true },
+  sunshot: { core: 0xffffff, c1: 0xffb63a, size: 2.8, trail: [0xffa020, 0.64, 0.34], sparks: [0xfff6da, 0xffc860, 0xf08a1a], rate: 72, light: 0xffb84a, coreSize: 0.42, burns: true },
+  // Castle Sangrave: the Red Handmaid's drop of the vintage, then the hunters' own: a bead of the Abbess's rosary, a
+  // candle's flame, what the Marrow Chalice pours, and a gob of dripping from the Larder.
+  blooddrop: { core: 0xff8a7a, c1: 0xd01428, size: 2.3, trail: [0xa00c1c, 0.5, 0.36], sparks: [0xff8a7a, 0xd01428, 0x5a0814], rate: 52, light: 0xd01428, coreSize: 0.32 },
+  bloodbead: { core: 0xffc8c0, c1: 0xe02438, size: 2.2, trail: [0xc01024, 0.44, 0.4], sparks: [0xffc8c0, 0xe02438, 0xf0d8a0], rate: 60, light: 0xe02438, coreSize: 0.28 },
+  candleflame: { core: 0xffffff, c1: 0xffc46a, size: 2.4, trail: [0xffa03a, 0.52, 0.32], sparks: [0xfff0c0, 0xffc46a, 0xe8e0d0], rate: 60, smoke: true, smokeCol: 0x5a5450, light: 0xffc46a, coreSize: 0.32, burns: true },
+  chalicebolt: { core: 0xffe0d8, c1: 0xd81830, size: 2.8, trail: [0x9a0818, 0.66, 0.38], sparks: [0xff9a8a, 0xd81830, 0xd8d8e4], rate: 72, smoke: true, smokeCol: 0x20060c, light: 0xe02038, coreSize: 0.42 },
+  gristlebolt: { core: 0xffd8c8, c1: 0xb03a4a, size: 2.4, trail: [0x7a2434, 0.56, 0.3], sparks: [0xffd8c8, 0xc04a5a, 0x5a1a2a], rate: 48, smoke: true, smokeCol: 0x3a2026, light: 0xc04a4a, coreSize: 0.4 },
   hexbolt: { core: 0xf0e4ff, c1: 0xb06aff, size: 2.2, trail: [0x7e34cc, 0.5, 0.34], sparks: [0xe2c4ff, 0xb06aff, 0x6a2ad8], rate: 56, smoke: true, smokeCol: 0x1a0e2a, light: 0xb06aff, coreSize: 0.3 },
   // The throne casters: a Lightbearer's bolt of white-gold light in a blue shell, a Hellcaster's burning coal.
   lightbolt: { core: 0xfffef2, c1: 0xffd66a, size: 2.6, trail: [0x6fb8ff, 0.52, 0.34], sparks: [0xfffef2, 0xffd66a, 0x6fb8ff], rate: 58, light: 0xffd66a, coreSize: 0.32 },
@@ -408,12 +428,14 @@ export function buildProjectileMesh(o) {
     crescentBolt(g);
     return g;
   }
+  if (st.body) greatBody(g, st.body);
+  if (st.body && !st.coreSize) return g;
   const s = st.coreSize || 0.28;
   if (st.rock) rockBolt(g, s, st.rock, st.c1 === 0xffc83a ? st.c1 : null);
   else if (st.shard || st.sparks === ICE) iceBolt(g, s, st.c1);
   else if (st.zap) zapBolt(g, s, st.core, st.c1);
   else if (st.sparks === FIRE || st.burns) fireBolt(g, s, st.core, st.c1);
-  else orbBolt(g, s, st.core, st.c1, st.sparks === ARCANE || st.sparks === HOLY ? 2 : 1);
+  else orbBolt(g, s, st.core, st.c1, st.rings || (st.sparks === ARCANE || st.sparks === HOLY ? 2 : 1));
   return g;
 }
 
@@ -486,6 +508,7 @@ export function endProjectile(game, p, ground) {
   const { x, y, z } = m;
   const key = p.skill || p.kind;
   if (p.splash) return;
+  if (st.grand) return void greatBurst(game, st, x, y, z, ground, R);
   switch (key) {
     case 'frostbolt':
     case 'frost':
@@ -618,6 +641,15 @@ export function endProjectile(game, p, ground) {
       vfx.ring(x, y, z, { axis: 'cam', color: 0xff5a5a, r0: 0.1, r1: 1.1, life: 0.24, thick: 0.12 });
       if (ground) vfx.scorch(x, z, 0.8, 0x14060a, 0.4, 3);
       break;
+    case 'bloodbolt':
+    case 'mothbolt': {
+      const [hi, mid, low] = key === 'bloodbolt' ? [0xff6a72, 0xd8142e, 0x6a0616] : [0xf0f8ff, 0xb0d0ff, 0xa45aff];
+      vfx.glow(x, y, z, 0xffffff, 1.2, 0.14, { grow: 0.5 });
+      vfx.glow(x, y, z, mid, 2.2, 0.32, { grow: 0.45, gain: 0.65 });
+      vfx.sparks(x, y, z, [hi, mid, low], 15, 5, 0.09, 0.55, key === 'bloodbolt' ? 9 : 2);
+      vfx.ring(x, y, z, { axis: 'cam', color: hi, r0: 0.1, r1: 1.2, life: 0.26, thick: 0.12 });
+      break;
+    }
     case 'scarabbolt':
     case 'noonlance':
     case 'sunlance':
@@ -982,6 +1014,7 @@ const SWING = {
   noctyrdual: { c: 0x9a5cff, h: 0xe8dcff },
   noctyrgreatsword: { c: 0x9a5cff, h: 0xe8dcff },
   noctyrblade: { c: 0x9a5cff, h: 0xe8dcff },
+  ...GRAND_SLASHES,
   hellsword: { c: 0xff2a3c, h: 0xffe4d4 },
   helldagger: { c: 0xff2a3c, h: 0xffe4d4 },
   hellhammer: { c: 0xff2a3c, h: 0xffe4d4 },
@@ -1016,7 +1049,7 @@ function swingAt(game, p, it, combo, reach, shape) {
   const v = game.vfx;
   const f = p.facing;
   const yaw = yawOf(f);
-  const spec = SWING[it.held] || SWING.blade;
+  const spec = SWING[it.held] || greatSwing(it.held) || SWING.blade;
   const heavy = shape ? !!shape.heavy : combo === 2;
   const x = p.pos.x;
   const z = p.pos.z;
@@ -2867,7 +2900,8 @@ export function statusFx(game, mon, dt) {
   const v = game.vfx;
   if (!v || mon.dead) return;
   const cy = mon.y + (mon.hover || 0);
-  const h = Math.max(0.9, (mon.radius || 0.5) * 2.1);
+  // A hunter (in the Colosseum) is taller than they are broad.
+  const h = mon.tall || Math.max(0.9, (mon.radius || 0.5) * 2.1);
   const r = mon.radius || 0.5;
   // Flames, poison and frost leave the monster on World 1's clock with its dice (by the monster's World 1 id).
   const ev = (mon.statusEv = mon.statusEv || { burn: {}, poison: {}, slow: {} });
@@ -2915,6 +2949,61 @@ export function statusFx(game, mon, dt) {
       const a = t + (i / 3) * TAU;
       v.glowNow(mon.x + Math.cos(a) * 0.55, y + Math.sin(a * 2) * 0.05, mon.z + Math.sin(a) * 0.55, 0xffe27a, 0.55, 1);
     }
+  }
+}
+
+/**
+ * A shrine's power on a hunter in the Colosseum (src/data/arenaSkills.js), as every screen sees it: blades of light that
+ * turn about them for might, a ring of shields for warding, gold running up from the feet for haste, green for renewal.
+ */
+export function boonFx(game, mon, left) {
+  const v = game.vfx;
+  if (!v || mon.dead) return;
+  const wt = worldSeconds() % 3600;
+  const ev = (mon.boonEv = mon.boonEv || { might: {}, guard: {}, rush: {}, renew: {} });
+  // It gutters before it goes, so whoever is against them can tell.
+  const life = (t) => (t > 2.5 ? 1 : 0.45 + 0.55 * Math.abs(Math.sin(wt * 7)));
+  if (left.might > 0) {
+    const k = life(left.might);
+    v.glowNow(mon.x, mon.y + 0.15, mon.z, 0xff4a2a, 2.1, 0.4 * k);
+    for (let i = 0; i < 2; i++) {
+      const a = wt * 3.4 + i * Math.PI;
+      for (let q = 0; q < 5; q++) v.glowNow(mon.x + Math.cos(a - q * 0.13) * 0.72, mon.y + 0.55 + q * 0.2, mon.z + Math.sin(a - q * 0.13) * 0.72, q > 2 ? 0xffc890 : 0xff5a3a, 0.36 - q * 0.02, 0.85 * k);
+    }
+    D.each(actorEvents(mon, ev.might, 16, 'might', v.density), () => {
+      const a = R(0, TAU);
+      v.spark(mon.x + Math.cos(a) * 0.4, mon.y + R(0.1, 0.8), mon.z + Math.sin(a) * 0.4, 0, R(1.2, 2.4), 0, D.pick(FIRE), R(0.05, 0.09), R(0.4, 0.8), -0.5, 0.2);
+    });
+  }
+  if (left.guard > 0) {
+    const k = life(left.guard);
+    v.glowNow(mon.x, mon.y + 0.15, mon.z, 0x3f9cff, 2.1, 0.35 * k);
+    for (let i = 0; i < 6; i++) {
+      const a = wt * 1.5 + (i / 6) * TAU;
+      const [cx, cz] = [mon.x + Math.cos(a) * 0.8, mon.z + Math.sin(a) * 0.8];
+      v.glowNow(cx, mon.y + 0.95, cz, 0x5ab8ff, 0.62, 0.7 * k);
+      v.glowNow(cx, mon.y + 0.95, cz, 0xe8f6ff, 0.24, 0.9 * k);
+      v.glowNow(cx, mon.y + 0.72, cz, 0x2f7fe0, 0.36, 0.7 * k);
+    }
+  }
+  if (left.rush > 0) {
+    const k = life(left.rush);
+    v.glowNow(mon.x, mon.y + 0.12, mon.z, 0xffc020, 1.8, 0.45 * k);
+    D.each(actorEvents(mon, ev.rush, 34, 'rush', v.density), () => {
+      const a = R(0, TAU);
+      const r = R(0.25, 0.6);
+      v.spark(mon.x + Math.cos(a) * r, mon.y + R(0.05, 0.4), mon.z + Math.sin(a) * r, -Math.sin(a) * 1.6, R(1.4, 3), Math.cos(a) * 1.6, D.pick([0xfff6c4, 0xffd23f, 0xe8a020]), R(0.05, 0.09), R(0.3, 0.6), -0.5, 0.2);
+    });
+  }
+  if (left.renew > 0) {
+    v.glowNow(mon.x, mon.y + 0.15, mon.z, 0x3fd070, 2, 0.4 * life(left.renew));
+    D.each(actorEvents(mon, ev.renew, 18, 'renew', v.density), () => {
+      const a = R(0, TAU);
+      const r = R(0.3, 0.8);
+      const [px, pz] = [mon.x + Math.cos(a) * r, mon.z + Math.sin(a) * r];
+      v.glow(px, mon.y + R(0.1, 0.9), pz, 0x7dff9a, R(0.3, 0.5), R(0.7, 1.1), { vy: R(0.8, 1.6), gain: 0.9 });
+      v.spark(px, mon.y + 0.2, pz, 0, R(1, 2), 0, 0xd8ffe0, 0.06, 0.8, -0.4, 0.2);
+    });
   }
 }
 

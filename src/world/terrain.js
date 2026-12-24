@@ -446,6 +446,52 @@ function turnWall(pos, nor, base) {
   }
 }
 
+/**
+ * The height of rolling ground at each corner of the grid, as it is drawn: the mean of the cells round the corner
+ * (buildTerrainMeshes' own `cornerH`, before it holds a shore to the water). `outside(x, z)` gives the height of a
+ * cell past the land's edge, or null. Returns `(width + 1) * (depth + 1)` heights.
+ */
+export function rolledCorners(H, width, depth, outside) {
+  const vw = width + 1;
+  const out = new Float32Array(vw * (depth + 1));
+  const hAt = (x, z) => (x >= 0 && z >= 0 && x < width && z < depth ? H[z * width + x] : outside?.(x, z) ?? -3);
+  for (let z = 0; z <= depth; z++) {
+    for (let x = 0; x <= width; x++) {
+      let s = 0;
+      let n = 0;
+      for (let k = 0; k < 4; k++) {
+        const h = hAt(x - (k & 1), z - (k >> 1));
+        if (h == null || h < -2.5) continue;
+        s += h;
+        n += 1;
+      }
+      out[z * vw + x] = n ? s / n : hAt(Math.max(0, Math.min(width - 1, x)), Math.max(0, Math.min(depth - 1, z)));
+    }
+  }
+  return out;
+}
+
+/**
+ * How high rolling ground is drawn at a point of a land (in its own cells): the two triangles of the cell there,
+ * between its four corners. A mine's wall is drawn in steps, so there the cell's own height holds. This is where a
+ * hunter, a monster and a tree stand: read off the cells themselves, the height lay half a cell to one side of the
+ * ground on the screen, and on a hillside everything hung in the air or sank into the slope.
+ */
+export function rolledHeight(H, zone, corners, width, depth, px, pz) {
+  const fx = clamp(px, 0, width - 0.001);
+  const fz = clamp(pz, 0, depth - 0.001);
+  const x = Math.floor(fx);
+  const z = Math.floor(fz);
+  if (zone[z * width + x] === ZONE.MINE) return H[z * width + x];
+  const vw = width + 1;
+  const i = z * vw + x;
+  const tx = fx - x;
+  const tz = fz - z;
+  const y0 = corners[i];
+  const y2 = corners[i + vw + 1];
+  return tz > tx ? y0 + (corners[i + vw] - y0) * tz + (y2 - corners[i + vw]) * tx : y0 + (corners[i + 1] - y0) * tx + (y2 - corners[i + 1]) * tz;
+}
+
 export function buildTerrainMeshes(data, material, opt = {}) {
   const width = opt.width || W;
   const depth = opt.depth || W;

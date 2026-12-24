@@ -27,7 +27,9 @@ export const RIVERS = [
     id: 'aldwater-high',
     name: 'Aldwater Falls',
     w: [1.4, 2.6],
-    source: 17.2,
+    // It leaves Skymere Tarn at the tarn's own level. (Given only a source height it took the tarn's bed for its
+    // ground and started a block lower: the tarn's water stood above the stream it fed, with no fall between.)
+    from: 'skymere',
     to: 'glasmere',
     pts: [[9.22, 2.2], [9.36, 2.4], [9.52, 2.62], [9.7, 2.8], [9.88, 2.98], [10.1, 3.18]],
   },
@@ -131,6 +133,14 @@ export const PADS = [
   // southern dunes, over the Tomb of Riddles (their gates: src/data/casindoraDens.js).
   { id: 'broken-seal', name: 'The Broken Seal', u: 6.55, v: 2.45, hu: 0.13, hv: 0.13, level: 5.0, edge: 8, kind: 'ash' },
   { id: 'buried-sphinx', name: 'The Buried Sphinx', u: 14.8, v: 7.45, hu: 0.155, hv: 0.155, level: 2.6, edge: 12, kind: 'sand' },
+  // The Fallen Sphere, which came up through the high meadows from the Starfall Orrery, and the Sable Gatehouse, all
+  // that shows of Castle Sangrave, in the dark wood east of Sylvaranth (src/data/grandDens.js). `scar`: metres of bare earth about the middle.
+  { id: 'fallen-sphere', name: 'The Fallen Sphere', u: 11.7, v: 5.05, hu: 0.155, hv: 0.155, level: 3.0, edge: 12, kind: 'grass', scar: 12.4 },
+  { id: 'sable-gatehouse', name: 'The Sable Gatehouse', u: 16.75, v: 3.25, hu: 0.15, hv: 0.15, level: 4.6, edge: 12, kind: 'grass' },
+  // The Drowned Road on the south shore of Hollowmere, which goes on under the water to Castle Hollowmere, and the Silent
+  // Well in the jungle behind the Temple of the Vine, over the Loomdeep (src/data/greatDens.js).
+  { id: 'drowned-road', name: 'The Drowned Road', u: 13.42, v: 3.74, hu: 0.14, hv: 0.12, level: 4.9, edge: 10, kind: 'grass' },
+  { id: 'silent-well', name: 'The Silent Well', u: 3.62, v: 3.32, hu: 0.13, hv: 0.13, level: 5.4, edge: 10, kind: 'ruin' },
 
   // The settlements of Casindora (see SETTLEMENTS below for who lives in each). `town` names how a pad is dressed.
   // Dwarven outskirt towns round the foot of Mount Durnhal.
@@ -242,6 +252,11 @@ export const ROADS = [
   { id: 'sandtusk-trail', name: 'The Sandtusk Trail', half: 1.5, trail: true, pts: [[15.4, 6.66], [15.4, 6.8]] },
   { id: 'riddlers-path', name: "The Riddler's Path", half: 1.5, trail: true, pts: [[14.9, 6.86], [15.0, 7.04], [15.04, 7.28], [15.0, 7.5], [14.92, 7.56]] },
   { id: 'seal-trail', name: 'The Seal Trail', half: 1.5, trail: true, pts: [[6.6, 2.9125], [6.57, 2.76], [6.55, 2.6]] },
+  // Down through the meadows and round the crater to the front of the Fallen Sphere; up through the wood to the Gatehouse.
+  { id: 'sphere-path', name: 'The Fallen Star Path', half: 1.5, trail: true, pts: [[11.62, 4.532], [11.6, 4.68], [11.655, 4.79], [11.6, 4.9], [11.568, 5.0], [11.58, 5.1], [11.635, 5.15], [11.69, 5.145]] },
+  { id: 'sable-walk', name: 'The Sable Walk', half: 1.5, trail: true, pts: [[16.63, 3.686], [16.585, 3.58], [16.63, 3.5], [16.7, 3.452], [16.746, 3.4], [16.75, 3.3]] },
+  { id: 'drowned-road-spur', name: 'The Drowned Road', half: 1.8, trail: true, pts: [[13.6, 4.12], [13.5, 4.02], [13.43, 3.92], [13.42, 3.82]] },
+  { id: 'weavers-path', name: "The Weavers' Path", half: 1.5, trail: true, pts: [[3.56, 3.72], [3.68, 3.6], [3.67, 3.48], [3.62, 3.38]] },
   { id: 'sunwell-path', name: 'Sunwell Path', half: 1.5, trail: true, pts: [[14.29, 6.94], [14.2, 7.03]] },
   { id: 'quarry-track', name: 'The Quarry Track', half: 1.8, trail: true, pts: [[8.14, 3.78], [8.36, 3.8], [8.6, 3.76], [8.79, 3.73]] },
   { id: 'briarheart-path', name: 'Briarheart Path', half: 1.5, trail: true, pts: [[5.7, 4.6], [5.66, 4.48], [5.62, 4.37]] },
@@ -260,6 +275,10 @@ export const PLACES = [
   ['The Sundered Door', 8.03, 3.712, 0.07],
   ['The Broken Seal', 6.55, 2.45, 0.17],
   ['The Buried Sphinx', 14.8, 7.45, 0.2],
+  ['The Fallen Sphere', 11.7, 5.05, 0.2],
+  ['The Sable Gatehouse', 16.75, 3.25, 0.2],
+  ['The Drowned Road', 13.42, 3.74, 0.14],
+  ['The Silent Well', 3.62, 3.32, 0.16],
   ['Durnhal Gate', 8.2, 3.3, 0.18],
   ['Durnhal Hold', 8.2, 3.53, 0.3],
   ['Mount Durnhal', 8.6, 2.2, 0.9],
@@ -354,6 +373,10 @@ export const CAS_MAP_MARKS = [
   ['The Sundered Door', 8.03, 3.712, 'minor'],
   ['The Broken Seal', 6.55, 2.45, 'minor'],
   ['The Buried Sphinx', 14.8, 7.45, 'minor'],
+  ['The Fallen Sphere', 11.7, 5.05, 'minor'],
+  ['The Sable Gatehouse', 16.75, 3.25, 'minor'],
+  ['The Drowned Road', 13.42, 3.74, 'minor'],
+  ['The Silent Well', 3.62, 3.32, 'minor'],
   ['Mount Durnhal', 8.6, 2.2, 'minor'],
   ['Skymere Tarn', 9.16, 2.12, 'minor'],
   ['Aldwater Falls', 9.6, 2.7, 'minor'],

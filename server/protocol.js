@@ -40,9 +40,11 @@ export const WORLD_MIN = -800;
 export const WORLD_MAX = 1700;
 /**
  * Far edge for x (east). Casindora runs from x = 1152 to 4032, with Falenstine, its castle and its
- * instance doors all east of 1700; the saved-pose bounds (persistence/schema.js) already reach 4200.
+ * instance doors all east of 1700. Its instances' own maps go on past its east shore: Castle Sangrave ends at 4894
+ * (src/data/grandDens.js) and the Loomdeep, the last of them, short of 5800 (src/data/greatDens.js). A hunter who leaves
+ * inside an instance is saved where they stand: WORLD_BOUNDS in persistence/schema.js keeps the same edges.
  */
-export const WORLD_MAX_X = 4200;
+export const WORLD_MAX_X = 5800;
 
 export const MOVE_PER_SEC = 12;
 export const CHAT_PER_SEC = 2;
