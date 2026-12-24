@@ -30,6 +30,8 @@ Read as: both on Casindora; "each box" is each boss, "lower" is lore, "monster g
 
 Triangles of each monster: the twenty bosses 47k (Omm) to 136k (the Duke), the guards 23k to 42k. Beside those already live: Great Sphinx 159k, Pit Tyrant 165k, Cinder Thrall 56k, Orc Warrior 38k.
 
+Whole views at high quality: Hollowmere 178 to 721 draw calls and 0.68 to 1.96 million triangles over four views; the Loomdeep 249 to 747 calls and 0.71 to 1.99 million over four.
+
 ## Checks
 
 All on the branch with main at `86a74a50` (#888 to #891) merged in.
@@ -38,7 +40,8 @@ All on the branch with main at `86a74a50` (#888 to #891) merged in.
 - Shaders of every instance compiled in a browser (`agent-logs/den-looks/shaders.mjs`): 13 instances, no failures (Hollowmere 14 shaders, the Loomdeep 12).
 - New tests: `tests/great-instances.test.js` (12), `server/tests/great-instances.test.js` (21), `tests/great-bosses-screen.test.js` (24), `server/tests/saved-place.test.js` (3).
 - Two hunters on a local World 1 (`agent-logs/great-instances/world1.mjs`), side by side against each of the twenty bosses and a caster: every monster 0 apart on the two screens, the same attacks shown on both, blows landed on both hunters by every boss (3 to 8 times each in 14 s), the same number of thrown bolts on both. In the Loomdeep's first hall six monsters were reported missing, twice. World 1 had told neither hunter of them: that host holds two halls 200 apart and the check stood between them, beyond the 96 a hunter sees. It now stands in one hall; no problems.
-@@GEAR@@
+- Two hunters on a local World 1 in all the gear: 21 suits with their trinkets, 20 hit effects and all 100 weapons (fifty pairs, in three slices) are the same on both screens, no errors.
+- Menus, looked at: character sheet, bag, storage crate, inspect window and the forge at an anvil. The forge lists the new recipes to a smith of the right level. Its small pictures are drawn one a frame, after those still waiting from the list before, so on software rendering they take 20 to 30 s to fill; counted, all of them do (Khezzik 9 of 9, the older Ankharet 21 of 21).
 - Films of all 104 attacks as World 1 plays them (`agent-logs/monster-attacks/film.mjs`), looked at one by one.
 - The suits and weapons in the character-select camp (`agent-logs/great-instances/camp.mjs`), the weapons held and struck with (`gear.mjs`).
 - Older instances, because their shared code changed: halls and boss rooms of the Titanfold, Emberdeep, Hellmaw and Tomb look as before; the Blackrock Delve photographed on the old code and the new, the same. The Hellmaw's and the Tomb's suits in the camp, capes included.
