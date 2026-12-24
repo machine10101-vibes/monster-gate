@@ -9,6 +9,7 @@ import { WeaponTrail } from '../engine/trail.js';
 import { SpringSet, smooth01 } from '../engine/motion.js';
 import { applyPoison, skillMods } from '../systems/skillcast.js';
 import { SKILLFX, meleeSwing, skillColor } from '../systems/skillfx.js';
+import { GRAND_MELEE, grandSwing } from '../systems/grandBolts.js';
 import { actorEvents } from '../engine/sparkDice.js';
 import { armGripOffset, bowCarryDip, braceCrossbow, braceSpear, carryAxe, carryBow, carryScythe, carryStaff, clearAttackGrip, clearFreeHand, clearStaffShaft, guardLongWeapon, haftSlide, pullLeadGrip, reachCarried, seatCarried, settleCarried, solveArm, supportGripZ, bladeProfile, trailGreatsword, workAxe, CROSSBOW_STANCE_YAW, SCYTHE_CARRY_GRIP, STAFF_CARRY_GRIP, STAFF_CAST_GRIP, GREATSWORD_STANCE_YAW, SPEAR_STANCE_YAW, SUPPORT_FAMILIES } from './hunterArms.js';
 import { haftCarry, weaponFamily, isTwoHandedFamily, swingReaches } from './weaponCombat.js';
@@ -2132,7 +2133,7 @@ export class Player {
       const tt = this.stateT / this.stateDur;
       const hitT = this.attackHitFrac;
       on = !!skill || (tt > hitT - 0.24 && tt < hitT + (1 - hitT) * 0.5);
-      const spec = TRAIL_SPEC[this.heldKind] || bladeEdge(this.heldTipZ);
+      const spec = TRAIL_SPEC[this.heldKind] || bladeEdge(this.heldTipZ, this.heldKind);
       if (swing) tr.setStyle(this.combo === 2 ? spec.hot : spec.col, this.combo === 2 ? 0.28 : 0.22, this.combo === 2 ? 0xffffff : spec.hot);
       else tr.setStyle(skillColor(this.castAnim) ?? spec.col, 0.28, 0xffffff);
       this.obj.updateMatrixWorld(true);
@@ -3459,17 +3460,20 @@ const FLOOR_TURN = new THREE.Quaternion();
 const FLOOR_ROT = new THREE.Quaternion();
 import { RELIC_GEAR } from '../data/instanceRelics.js';
 const relicMelee = RELIC_GEAR.filter(g => g.item?.kind === 'melee');
-const BLADES = new Set([...relicMelee.map(g => g.id), 'hellsword', 'hellhammer', 'hellhammer_twohand', 'helldagger', 'malzagothgreatsword', 'malzagothmaul', 'malzagothdagger', 'sphinxsword', 'sphinxhammer', 'sphinxhammer_twohand', 'sphinxdagger', 'ankharetgreatsword', 'ankharetmaul', 'ankharetdagger', 'juggernautmaul', 'shadowkinggreatsword', 'malgrathdagger', 'gorrimaxe', 'gorrimhammer', 'gorrimdagger', 'blackrockaxe', 'blackrockmaul', 'blackrockhammer', 'vaelsaber', 'vaelgreatsword', 'vaeldagger', 'noctyrdual', 'noctyrgreatsword', 'noctyrblade', 'rexblade', 'rexgreatsword', 'rexhammer', 'rexspear', 'blade', 'axe', 'pick', 'hammer', 'budgeblade', 'budgemaul', 'darkscythe', 'darksword', 'budgegreatsword', 'darkgreatsword', 'budgedual', 'darkdual', 'darkhammer', 'budgespear', 'darkspear', 'volcsword', 'volcgreatsword', 'volcdual', 'volchammer', 'volcspear', 'volcscythe', 'yetisword', 'yetigreatsword', 'yetidual', 'yetihammer', 'yetispear', 'yetiscythe', 'yetikingaxe', 'volcanumwing', 'grandsword', 'grandgreatsword', 'granddual', 'grandhammer', 'grandspear', 'grandscythe', 'varksword', 'varkgreatsword', 'varkdual', 'varkhammer', 'varkarnhammer', 'varkspear', 'varkscythe', 'morrowsword', 'morrowgreatsword', 'morrowdual', 'morrowhammer', 'morrowspear', 'morrowscythe', 'morrowgauntscythe', 'bellsword', 'bellgreatsword', 'belldual', 'bellhammer', 'bellspear', 'bellscythe', 'bellwardenclaw', 'velthsword', 'velthgreatsword', 'velthdual', 'velthhammer', 'velthspear', 'velthscythe', 'velthrascythe', 'skyrsword', 'skyrgreatsword', 'skyrdual', 'skyrhammer', 'skyrspear', 'skyrscythe', 'skyrendglaive', 'quagsword', 'quaggreatsword', 'quagdual', 'quaghammer', 'quagspear', 'quagscythe', 'quagmawspear', 'grimsword', 'grimgreatsword', 'grimdual', 'grimhammer', 'grimspear', 'grimscythe', 'grimthreshscythe', 'sobeksword', 'sobekgreatsword', 'sobekdual', 'sobekhammer', 'sobekspear', 'sobekscythe', 'sobekarfangdagger', 'sobekdagger', 'cycdagger', 'magmadagger', 'cycsword', 'cychammer', 'urgothmaul', 'brakkscythe', 'magmasword', 'magmahammer', 'kharzulmaul', 'demonsword', 'holyhammer', 'tigerclaws', 'tigerspear', 'raptorsaber', 'raptorscythe', 'piratecutlass', 'piratedual', 'piratecleaver', 'cursedblade', ...LEGEND_SWORDS.map((w) => w.id)]);
+const BLADES = new Set([...relicMelee.map(g => g.id), ...GRAND_MELEE, 'hellsword', 'hellhammer', 'hellhammer_twohand', 'helldagger', 'malzagothgreatsword', 'malzagothmaul', 'malzagothdagger', 'sphinxsword', 'sphinxhammer', 'sphinxhammer_twohand', 'sphinxdagger', 'ankharetgreatsword', 'ankharetmaul', 'ankharetdagger', 'juggernautmaul', 'shadowkinggreatsword', 'malgrathdagger', 'gorrimaxe', 'gorrimhammer', 'gorrimdagger', 'blackrockaxe', 'blackrockmaul', 'blackrockhammer', 'vaelsaber', 'vaelgreatsword', 'vaeldagger', 'noctyrdual', 'noctyrgreatsword', 'noctyrblade', 'rexblade', 'rexgreatsword', 'rexhammer', 'rexspear', 'blade', 'axe', 'pick', 'hammer', 'budgeblade', 'budgemaul', 'darkscythe', 'darksword', 'budgegreatsword', 'darkgreatsword', 'budgedual', 'darkdual', 'darkhammer', 'budgespear', 'darkspear', 'volcsword', 'volcgreatsword', 'volcdual', 'volchammer', 'volcspear', 'volcscythe', 'yetisword', 'yetigreatsword', 'yetidual', 'yetihammer', 'yetispear', 'yetiscythe', 'yetikingaxe', 'volcanumwing', 'grandsword', 'grandgreatsword', 'granddual', 'grandhammer', 'grandspear', 'grandscythe', 'varksword', 'varkgreatsword', 'varkdual', 'varkhammer', 'varkarnhammer', 'varkspear', 'varkscythe', 'morrowsword', 'morrowgreatsword', 'morrowdual', 'morrowhammer', 'morrowspear', 'morrowscythe', 'morrowgauntscythe', 'bellsword', 'bellgreatsword', 'belldual', 'bellhammer', 'bellspear', 'bellscythe', 'bellwardenclaw', 'velthsword', 'velthgreatsword', 'velthdual', 'velthhammer', 'velthspear', 'velthscythe', 'velthrascythe', 'skyrsword', 'skyrgreatsword', 'skyrdual', 'skyrhammer', 'skyrspear', 'skyrscythe', 'skyrendglaive', 'quagsword', 'quaggreatsword', 'quagdual', 'quaghammer', 'quagspear', 'quagscythe', 'quagmawspear', 'grimsword', 'grimgreatsword', 'grimdual', 'grimhammer', 'grimspear', 'grimscythe', 'grimthreshscythe', 'sobeksword', 'sobekgreatsword', 'sobekdual', 'sobekhammer', 'sobekspear', 'sobekscythe', 'sobekarfangdagger', 'sobekdagger', 'cycdagger', 'magmadagger', 'cycsword', 'cychammer', 'urgothmaul', 'brakkscythe', 'magmasword', 'magmahammer', 'kharzulmaul', 'demonsword', 'holyhammer', 'tigerclaws', 'tigerspear', 'raptorsaber', 'raptorscythe', 'piratecutlass', 'piratedual', 'piratecleaver', 'cursedblade', ...LEGEND_SWORDS.map((w) => w.id)]);
 
 /** Every axe a tree is felled with: the plain axe and the smithed hatchets. */
 const AXE_KIND = /hatchet$|^axe$/;
 
 /** The edge of a blade with no line of its own below, from how far its point reaches out of the hand. */
 const EDGES = new Map();
-function bladeEdge(tip) {
-  const t = Math.max(0.4, tip || 1.25);
-  if (!EDGES.has(t)) EDGES.set(t, { b: [0, 0, t * 0.3], t: [0, 0, t], col: 0xfff2c0, hot: 0xffd27a });
-  return EDGES.get(t);
+function bladeEdge(tip, held) {
+  const t = Math.max(0.4, tip || 1.25), key = `${held}${t}`;
+  if (EDGES.has(key)) return EDGES.get(key);
+  // What is forged of the great instances' bosses cuts in the light of its house, a maul only where its head is.
+  const own = grandSwing(held);
+  EDGES.set(key, { b: [0, 0, t * (own && held.endsWith('maul') ? 0.72 : 0.3)], t: [0, 0, t], col: own ? own.c : 0xfff2c0, hot: own ? own.h : 0xffd27a });
+  return EDGES.get(key);
 }
 
 const TRAIL_SPEC = {

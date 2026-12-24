@@ -1,5 +1,6 @@
 import { RARE_PROCS, procChances } from '../data/rareProcs.js';
 import { fireExplosion, holyBurst, iceBurst, lightningArc, voidBurst, zapBurst } from './skillfx.js';
+import { grandProcs } from './grandProcs.js';
 
 const TAU = Math.PI * 2;
 const near = (game, m, r) => (game.monsters || []).filter((o) => o !== m && !o.dead && Math.hypot(o.x - m.x, o.z - m.z) <= r);
@@ -803,6 +804,8 @@ Object.assign(FIRE, {
     for (const o of near(game, m, 3.6)) { o.afflict('slow', 2.5, 0.6); bonusHit(game, o, dmg * 0.35); }
   },
 });
+
+Object.assign(FIRE, grandProcs({ near, bonusHit, mend }));
 
 /** Fires one monster's proc on m. Returns false if there is no such proc. */
 export function fireRareProc(game, monster, m, dmg) {

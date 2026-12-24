@@ -331,6 +331,8 @@ export function axeBolt(g) {
 /** Turn what turns on a shot of this age: the splinters round a lance, the hoops round a spark, a tumbling stone. */
 export function turnBolt(m, age) {
   for (const c of m.children) {
+    // A sculpted body (grandBolts.js) hangs on an arm of its own, so that several can go round together.
+    if (c.isGroup && !c.name) turnBolt(c, age + c.position.x * 0.4);
     if (c.name === 'roll') c.rotation.z = age * 9;
     else if (c.name === 'hoop') c.rotation.set(age * 11 + m.children.indexOf(c) * 1.9, age * 7, 0);
     else if (c.name === 'flip') c.rotation.x = age * 19;

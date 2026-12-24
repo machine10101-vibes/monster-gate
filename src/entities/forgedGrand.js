@@ -864,5 +864,3 @@ const FORGED_LIST = Object.entries(WEAPONS).map(([id, fn]) => [id, fn(HOUSE[id])
 /** Gear id key of each boss: ids lead with these, not with names other sets already start with. */
 export const GRAND_KEY = { gravewright: 'gravewright', grimmaul: 'kennel', headsman: 'headsman', sercorvin: 'corvin', countess: 'countess', vorgrath: 'gargoyle', doctorthorne: 'plague', patchwork: 'patchwork', evaine: 'evaine', sunlessduke: 'duke', khezzik: 'khezzik', siccara: 'siccara', brannoch: 'brannoch', quillmarrow: 'quill', vesskir: 'vesskir', lumivane: 'lumivane', omm: 'omm', skolath: 'skolath', oletha: 'oletha', ysmera: 'ysmera' };
 export const FORGED_GRAND = Object.fromEntries(FORGED_LIST.flatMap(([id, set]) => Object.entries(set).map(([kind, build]) => [`${GRAND_KEY[id]}${kind}`, build])));
-/** What a swing of each leaves in the air: where along the weapon, its colour and whether it burns. */
-export const GRAND_TRAIL = Object.fromEntries(Object.keys(WEAPONS).flatMap((id) => ['sword', 'maul', 'bow', 'staff', 'dagger'].map((kind) => [`${GRAND_KEY[id]}${kind}`, { c: HOUSE[id].glow[2], h: HOUSE[id].glow[3] }])));

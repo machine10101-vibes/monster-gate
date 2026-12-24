@@ -3,6 +3,7 @@ import { buildRelicModel } from '../entities/relicModels.js';
 import { LEGEND_SWORDS } from '../data/legendSwords.js';
 import { COURT_DELVE_ICONS } from './iconsCourtDelve.js';
 import { PIT_SPHINX_ICONS } from './iconsPitSphinx.js';
+import { GRAND_ICONS } from './iconsGrand.js';
 import { THRONE_ICONS } from './iconsThrone.js';
 
 const PAL = {
@@ -2219,9 +2220,11 @@ function sculptIcon({ pal, rows }) {
   return c;
 }
 
+const SCULPT_ICONS = { ...PIT_SPHINX_ICONS, ...GRAND_ICONS };
+
 export function iconCanvas(name) {
   if (!cache[name] && relicById(name)) cache[name] = relicIcon(relicById(name));
-  if (!cache[name] && Object.prototype.hasOwnProperty.call(PIT_SPHINX_ICONS, name)) cache[name] = sculptIcon(PIT_SPHINX_ICONS[name]);
+  if (!cache[name] && Object.prototype.hasOwnProperty.call(SCULPT_ICONS, name)) cache[name] = sculptIcon(SCULPT_ICONS[name]);
   if (!cache[name]) cache[name] = make(ART[name] || ART.empty);
   return cache[name];
 }

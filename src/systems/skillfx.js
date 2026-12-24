@@ -5,6 +5,7 @@ import { diceBox } from '../engine/diceBox.js';
 import { worldSeconds } from '../world/worldClock.js';
 import { LEGEND_SWORDS } from '../data/legendSwords.js';
 import { COCK_FEATHER, aimArrow, buildArrowMesh } from './arrowMesh.js';
+import { GRAND_STYLES, grandBody, grandBurst, grandSwing } from './grandBolts.js';
 import { ghostLine, ghostRun, leaveGhost } from '../engine/afterimage.js';
 import { axeBolt, crescentBolt, fireBolt, hammerBolt, iceBolt, orbBolt, rockBolt, shieldBolt, tickBolts, turnBolt, zapBolt } from './boltArt.js';
 
@@ -307,6 +308,7 @@ const FEL = [0xdcffb4, 0x86ff4e, 0x3cc624, 0x1f6a16];
 /* ------------------------------------------------------------------ */
 
 const STYLES = {
+  ...GRAND_STYLES,
   fireball: { core: 0xfff4c0, c1: 0xff8a1e, size: 2.5, trail: [0xff6a1a, 0.55, 0.38], sparks: FIRE, rate: 60, smoke: true, light: 0xff8a2a, coreSize: 0.34 },
   frostbolt: { core: 0xffffff, c1: 0x7fd0ff, size: 2.1, trail: [0x9fdcff, 0.4, 0.35], sparks: ICE, rate: 50, light: 0x8fd4ff, coreSize: 0.3, shard: true },
   spark: { core: 0xffffff, c1: 0x4ad0ff, size: 1.7, trail: [0x8fe4ff, 0.26, 0.2], sparks: ZAP, rate: 70, coreSize: 0.22, zap: true },
@@ -410,12 +412,14 @@ export function buildProjectileMesh(o) {
     crescentBolt(g);
     return g;
   }
+  if (st.body) grandBody(g, st.body);
+  if (st.body && !st.coreSize) return g;
   const s = st.coreSize || 0.28;
   if (st.rock) rockBolt(g, s, st.rock, st.c1 === 0xffc83a ? st.c1 : null);
   else if (st.shard || st.sparks === ICE) iceBolt(g, s, st.c1);
   else if (st.zap) zapBolt(g, s, st.core, st.c1);
   else if (st.sparks === FIRE || st.burns) fireBolt(g, s, st.core, st.c1);
-  else orbBolt(g, s, st.core, st.c1, st.sparks === ARCANE || st.sparks === HOLY ? 2 : 1);
+  else orbBolt(g, s, st.core, st.c1, st.rings || (st.sparks === ARCANE || st.sparks === HOLY ? 2 : 1));
   return g;
 }
 
@@ -488,6 +492,7 @@ export function endProjectile(game, p, ground) {
   const { x, y, z } = m;
   const key = p.skill || p.kind;
   if (p.splash) return;
+  if (st.grand) return void grandBurst(game, st, x, y, z, ground, R);
   switch (key) {
     case 'frostbolt':
     case 'frost':
@@ -1027,7 +1032,7 @@ function swingAt(game, p, it, combo, reach, shape) {
   const v = game.vfx;
   const f = p.facing;
   const yaw = yawOf(f);
-  const spec = SWING[it.held] || SWING.blade;
+  const spec = SWING[it.held] || grandSwing(it.held) || SWING.blade;
   const heavy = shape ? !!shape.heavy : combo === 2;
   const x = p.pos.x;
   const z = p.pos.z;
