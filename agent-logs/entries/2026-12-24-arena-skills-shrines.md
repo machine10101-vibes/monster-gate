@@ -41,4 +41,8 @@
 
 ## Release status
 
-- On branch `claude/nice-gates-cvllk8`, on top of main at `4542697`. Not merged, not published, World 1 not redeployed: waiting for approval. World 1 must be redeployed with it, since it settles the skills. Until it is, a new page tells hunters skills are disabled, as before.
+- Approved by the owner on 2026-12-24. Merged to main as `1e105a8` (#895) after `test-and-build`, `verify` and `verify-xp-persistence` passed.
+- Pages run 51593126086 and World 1 production verification run 51593126035 passed. The live game page holds the arena skills and shrines; `version.json` showed `3ba226e`, the release note merged right after this one, which includes it.
+- World 1 redeployed by hand on Render (`dep-dcmhskvlot8c739rtvlg`), with nobody online. Live at 13:31 UTC; `/healthz` ok on build `3ba226e8b9c4`, no errors in the start log.
+- No migration and no edge function changed.
+- Not done: a signed-in match on the live game.
