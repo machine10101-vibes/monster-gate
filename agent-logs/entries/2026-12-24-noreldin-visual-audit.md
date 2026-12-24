@@ -90,6 +90,9 @@ Three of this task's failures are one kind: a check that passed without exercisi
 
 ## Release status
 
-- Branch `claude/noreldin-visual-audit-1798115591`, pushed. Not merged, not published: waiting for the go-ahead.
-- At release World 1 needs a deploy: `src/data/specialOres.js` (the rune pit's place) is loaded by the server. Until then the rune rocks on screen and on the server would disagree.
-- Not checked: a phone, a real graphics card, frame rate.
+- Merged to main as `d6bd1f77` (#901, squash) on 2026-12-24, after main (#894 to #900) was merged into the branch. The PR's `test-and-build` and `verify` runs passed on the merged code; they took longer than the ship script's nine-minute wait, so the wait was run a second time.
+- Browser check of the merged code before release: wood edge and shore passes ran, all 12 Casindora instances loaded, walking in Oakhollow village worked, no page errors.
+- Published: the Pages run `build-and-publish` passed for `d6bd1f77`; monstergate.online serves build `25bbe7e`, which contains it.
+- World 1 deployed (Render `dep-dcmjraavcj2c739nuopg`, commit `25bbe7e3`), for the rune pit's place in `src/data/specialOres.js`. `/healthz`: `ok`, build `25bbe7e3ab62`, nobody online at the time.
+- No database change and no Supabase function changed.
+- Not checked: a phone, a real graphics card, frame rate, and the live game signed in.
