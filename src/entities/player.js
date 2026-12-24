@@ -737,6 +737,8 @@ export class Player {
   paceMul(g) {
     let mul = skillMods(g).run || 1;
     if (this.sprintT > 0) mul *= 1.5;
+    // A Shrine of Haste (src/data/arenaSkills.js); World 1 lets nobody run faster than this.
+    if (g.mmo?.pvpMatchId) mul = Math.min(1.75, mul * (1 + (g.mmo.coliseum?.skills?.rush || 0)));
     if (this.stealthT > 0 && !(this.danceT > 0) && !g.progress?.hasSkill?.('shadowcloak')) mul *= STEALTH_PACE;
     return mul;
   }
@@ -901,7 +903,7 @@ export class Player {
     this.spend(item.stam);
     this.stamDelay = 0.7;
     const mods = skillMods(this.game);
-    const swing = mods.speed ?? 1;
+    const swing = (mods.speed ?? 1) * (this.game.mmo?.pvpMatchId ? 1 - (this.game.mmo.coliseum?.skills?.rush || 0) : 1);
     const melee = item.kind === 'melee';
     const step = melee || item.kind === 'ranged' ? comboStep(item, item.held || this.heldKind, combo) : null;
     this.attackStep = step;

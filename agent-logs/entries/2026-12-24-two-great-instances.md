@@ -84,6 +84,7 @@ Failures while fitting in:
 
 - `tests/grand-bosses.test.js`, iteration 1. Error: `its feet are 0.27 from the floor` for #894's Winder. Cause: moving the shared body helper into `src/entities/giantRig.js`, its finer meshing for #894's six guards was left behind. Retry: moved with it. Outcome: 70 pass.
 - `tests/great-instances.test.js`, iteration 1. Error: `larger than orrery`. Cause: these were no longer larger than every other instance, only than every older one. The test says so now.
+- GitHub's `test-and-build` on #897, iteration 1. Error: `The action 'Run tests' has timed out after 15 minutes`; no test had failed. Cause: 3,540 tests now, and `tests/staff-casts.test.js` alone, which swings every staff in the game, takes 221 s there. Retry: the limit is 25 minutes (it was raised to 15 in #884 in the same way).
 - `strikeFx.js`: both sides had added a `moon`; one is kept.
 
 ## Not checked

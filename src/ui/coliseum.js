@@ -6,6 +6,8 @@ import { readPvpPrefs, writePvpPref } from '../systems/pvpPrefs.js';
 import { className, clock, el, esc, mmss, num, picture, put, text } from './coliseumBits.js';
 import { mountBattle } from './coliseumBattle.js';
 import { mountNotices } from './coliseumNotices.js';
+import { powerIcon, stateIcon } from './coliseumIcons.js';
+import { SHRINE_POWERS } from '../data/arenaSkills.js';
 import { BOARDS, battlesHtml, standingsHtml } from './coliseumRecord.js';
 import { paintHunterPortrait } from './hunterPortrait.js';
 
@@ -117,7 +119,7 @@ export function mountColiseum(coliseum) {
         <label><input type="checkbox" data-pref="calls"> Tell me when a hunter is waiting for an opponent</label>
         <label><input type="checkbox" data-pref="duels"> Let hunters challenge me to a duel</label>
       </div>
-      <footer class="col-rules" data-page="fight"><span>The last team standing wins Combat Points, which set your Hunter rank.</span><span>No skills or potions on the sand.</span><button type="button" class="col-link" data-manage-team>Manage your party</button></footer>
+      <footer class="col-rules" data-page="fight"><span>The last team standing wins Combat Points, which set your Hunter rank.</span><span>Class skills work on the sand; potions and talents do not. First to a waking shrine takes its power.</span><button type="button" class="col-link" data-manage-team>Manage your party</button></footer>
     </div>`, 'section');
   board.id = 'gilantre-pvp-board';
   board.style.display = 'none';
@@ -312,7 +314,7 @@ export function mountColiseum(coliseum) {
       for (const team of [0, 1]) {
         const box = hud.querySelector(`.col-team.t${team}`);
         box.classList.toggle('mine', team === m.team);
-        box.innerHTML = [...m.fighters.values()].filter((f) => f.team === team).map((f) => `<div class="col-bar-row${f.id === coliseum.me ? ' me' : ''}" data-id="${esc(f.id)}"><div class="col-face"></div><div class="col-life"><span><b>${esc(f.name)}</b><small data-hp></small></span><i><u></u><em></em></i>${f.id === coliseum.me ? '<s title="Evade"><em></em></s>' : ''}</div></div>`).join('');
+        box.innerHTML = [...m.fighters.values()].filter((f) => f.team === team).map((f) => `<div class="col-bar-row${f.id === coliseum.me ? ' me' : ''}" data-id="${esc(f.id)}"><div class="col-face"></div><div class="col-life"><span><b>${esc(f.name)}</b><small data-hp></small></span><i><u></u><em></em></i>${f.id === coliseum.me ? '<s title="Evade"><em></em></s>' : ''}</div><div class="col-on" data-on></div></div>`).join('');
       }
       for (const f of m.fighters.values()) portrait(hud.querySelector(`[data-id="${CSS.escape(f.id)}"] .col-face`), f);
     }
@@ -335,6 +337,9 @@ export function mountColiseum(coliseum) {
       const w = `scaleX(${(f.out ? 0 : k).toFixed(3)})`;
       row.querySelector('em').style.transform = w;
       row.querySelector('u').style.transform = w;
+      // What they are under, but not where somebody lost to sight has gone.
+      put(row.querySelector('[data-on]'), f.out ? '' : coliseum.skills.under(f.id).slice(0, 5).map((s) => stateIcon(s.kind)).join(''));
+      row.classList.toggle('unseen', coliseum.skills.hidden(f.id));
       text(row.querySelector('[data-hp]'), f.left ? 'Left' : f.out ? 'Fallen' : Math.ceil(f.hp));
     }
     const toSudden = m.suddenAt - Math.max(t, m.startsAt);
@@ -343,7 +348,8 @@ export function mountColiseum(coliseum) {
     text(hud.querySelector('[data-under]'), `${coliseum.standing(0)} v ${coliseum.standing(1)}`);
     text(hud.querySelector('[data-ground]'), ` · ${m.name}`);
     put(feed, m.feed.filter((r) => t - r.at < 6500).map((r) => (r.kind === 'kill'
-      ? `<p>${r.by ? `<b class="t${r.by.team}">${esc(r.by.name)}</b><i class="${r.ranged ? 'shot' : 'cut'}"></i>` : '<b>The sand</b><i class="cut"></i>'}<b class="t${r.who.team}">${esc(r.who.name)}</b></p>`
+      ? `<p>${r.by ? `<b class="t${r.by.team}">${esc(r.by.name)}</b><i class="${r.ranged ? 'shot' : 'cut'}"></i>` : '<b>The sand</b><i class="cut"></i>'}<b class="t${r.who.team}">${esc(r.who.name)}</b>${r.how ? `<small>${esc(r.how)}</small>` : ''}</p>`
+      : r.kind === 'shrine' ? `<p>${powerIcon(r.power)}<b class="t${r.who.team}">${esc(r.who.name)}</b> took the ${esc(SHRINE_POWERS[r.power].name)}</p>`
       : `<p><b class="t${r.who.team}">${esc(r.who.name)}</b> left the arena</p>`)).join(''));
     const me = coliseum.fighter(coliseum.me);
     for (const b of foot.querySelectorAll('[data-watch]')) b.hidden = !watched || coliseum.mates().length < 2;
@@ -375,13 +381,13 @@ export function mountColiseum(coliseum) {
       const pct = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : '–');
       const cell = (label, value) => `<td data-l="${label}">${value}</td>`;
       const change = (f) => { const d = f.points - f.points_before; return `<em class="${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '+' : ''}${d}</em>`; };
-      const team = (T) => `<tbody class="t${T.team}"><tr class="col-team-row"><th colspan="${m.friendly ? 8 : 9}"><b>${T.name}</b><span>${T.won ? 'Last standing' : 'Defeated'}</span></th></tr>${T.fighters.map((f) => `
+      const team = (T) => `<tbody class="t${T.team}"><tr class="col-team-row"><th colspan="${m.friendly ? 11 : 12}"><b>${T.name}</b><span>${T.won ? 'Last standing' : 'Defeated'}</span></th></tr>${T.fighters.map((f) => `
         <tr class="${f.id === coliseum.me ? 'me' : ''}${f.standing ? '' : ' fell'}"><th data-id="${esc(f.id)}"><div class="col-face"></div><div><b>${esc(f.name)}</b><small>Level ${f.level | 0} ${esc(className(f.cls))}${f.left ? ' · left early' : ''}</small></div>${f.mvp ? '<i class="col-mvp">MVP</i>' : ''}</th>
-        ${cell('Kills', f.kills)}${cell('Assists', f.assists)}${cell('Damage', num(f.dealt))}${cell('Taken', num(f.taken))}${cell('Hits', `${f.hits}/${f.strikes} <small>${pct(f.hits, f.strikes)}</small>`)}${cell('Evades', f.evades)}${cell('Survived', f.standing ? 'Standing' : mmss(f.survived_ms))}${m.friendly ? '' : cell('Points', change(f))}</tr>`).join('')}</tbody>`;
+        ${cell('Kills', f.kills)}${cell('Assists', f.assists)}${cell('Damage', num(f.dealt))}${cell('Taken', num(f.taken))}${cell('Hits', `${f.hits}/${f.strikes} <small>${pct(f.hits, f.strikes)}</small>`)}${cell('Skills', f.casts | 0)}${cell('Healed', num(f.healed || 0))}${cell('Shrines', f.shrines | 0)}${cell('Evades', f.evades)}${cell('Survived', f.standing ? 'Standing' : mmss(f.survived_ms))}${m.friendly ? '' : cell('Points', change(f))}</tr>`).join('')}</tbody>`;
       results.innerHTML = `<div class="col-shade"></div><div class="col-card wide ${r.won ? 'won' : 'lost'}${r.fighters.length > 4 ? ' full' : ''}" role="dialog" aria-label="Battle results">
         <header class="col-verdict"><img src="${picture(m.arena)}" alt=""><div><small>${m.friendly ? 'Friendly duel' : esc(m.mode)} · ${esc(m.name)} · ${mmss(r.duration_ms)}</small><h1>${r.won ? 'Victory' : 'Defeat'}</h1><p>${esc(endLine(r))}</p></div></header>
         ${m.friendly ? '<p class="col-fun">A duel for its own sake. Nobody won or lost Combat Points.</p>' : mine ? `<section class="col-award${rose ? (gain >= 0 ? ' rose' : ' dropped') : ''}"><span class="col-rank r-${after.letter}">${after.letter}</span><div><b class="col-gain ${gain >= 0 ? 'up' : 'down'}">${gain >= 0 ? '+' : ''}${gain} Combat Points</b><i class="col-bar"><em style="width:${((rose ? (gain >= 0 ? 0 : 1) : before.into) * 100).toFixed(1)}%"></em></i><small>${rose ? `${gain >= 0 ? 'You rose to' : 'You fell to'} rank ${after.letter}. ` : ''}${num(mine.points)} points${after.next ? `, ${num(after.left)} to rank ${after.next}` : ', the highest rank'}</small></div></section>` : ''}
-        <div class="col-table"><table><thead><tr><th>Hunter</th><th>Kills</th><th>Assists</th><th>Damage</th><th>Taken</th><th>Hits</th><th>Evades</th><th>Survived</th>${m.friendly ? '' : '<th>Points</th>'}</tr></thead>${resultTeams(r).map(team).join('')}</table></div>
+        <div class="col-table"><table><thead><tr><th>Hunter</th><th>Kills</th><th>Assists</th><th>Damage</th><th>Taken</th><th>Hits</th><th>Skills</th><th>Healed</th><th>Shrines</th><th>Evades</th><th>Survived</th>${m.friendly ? '' : '<th>Points</th>'}</tr></thead>${resultTeams(r).map(team).join('')}</table></div>
         <footer class="col-row"><span class="col-again" data-again-note></span><button type="button" class="col-btn quiet big" data-look>Look round the arena</button><button type="button" class="col-btn quiet big" data-again></button><button type="button" class="col-btn big" data-leave>Leave Arena</button></footer></div>`;
       for (const f of r.fighters) portrait(results.querySelector(`[data-id="${CSS.escape(f.id)}"] .col-face`), f);
       press(results.querySelector('[data-leave]'), () => mmo.sendPvp('pvp_leave'));

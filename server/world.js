@@ -488,7 +488,7 @@ export class World {
       partyMax: opts.partyMax,
       inviteTtl: opts.inviteTtl,
     });
-    this.pvp = opts.pvp || createPvpRuntime(this, { random: opts.combatRandom, arenaRandom: opts.arenaRandom, countdownMs: opts.pvpCountdownMs });
+    this.pvp = opts.pvp || createPvpRuntime(this, { random: opts.combatRandom, arenaRandom: opts.arenaRandom, shrineRandom: opts.shrineRandom, countdownMs: opts.pvpCountdownMs });
     this.market = new WorldMarket(this, { chain: opts.cryptoChain });
     this.trade = new WorldTrade(this);
     // Items dropped from bags: one list for the whole world (server/ground.js).
@@ -781,6 +781,9 @@ export class World {
       else if (msg.type === 'pvp_confirm') this.pvp.confirm(session, msg.proposal_id, msg.accept === true);
       else if (msg.type === 'pvp_cancel') this.pvp.cancel(session);
       else if (msg.type === 'pvp_attack') this.pvp.attack(session, msg.target_id);
+      else if (msg.type === 'pvp_cast' || msg.type === 'pvp_pet') {
+        if (session.limiter.allowCombat ? session.limiter.allowCombat() : session.limiter.allowMove()) this.pvp[msg.type === 'pvp_cast' ? 'cast' : 'pet'](session, msg);
+      }
       else if (msg.type === 'pvp_roll') this.pvp.roll(session);
       else if (msg.type === 'pvp_leave') this.pvp.leave(session);
       else if (msg.type === 'pvp_status') this.pvp.status(session);
@@ -1373,9 +1376,8 @@ export class World {
     if (now - (session.healAt || 0) < HEAL_GAP_MS) return;
     if (Math.hypot((target.x || 0) - (session.x || 0), (target.z || 0) - (session.z || 0)) > HEAL_RANGE) return;
     if (!sameActivityArea(session.zone, target.zone) || !sameRiftRun(session, target)) return;
-    if (session.pvpMatchId || target.pvpMatchId) {
-      if (session.pvpMatchId !== target.pvpMatchId || session.pvpTeam !== target.pvpTeam) return;
-    }
+    // In the Colosseum World 1 alone mends anybody (server/pvpSkills.js).
+    if (session.pvpMatchId || target.pvpMatchId) return;
     const amount = Math.max(1, Math.min(healCap(target.maxHp), Math.round(Number(msg.amount) || 0)));
     session.healAt = now;
     send(target.ws, 'healed', { from_id: session.id, from_name: session.name, amount });
@@ -1426,7 +1428,7 @@ export class World {
       return;
     }
     if (session.pvpMatchId) {
-      const held = this.pvp.step(session, result.pose);
+      const held = this.pvp.step(session, result.pose, next);
       if (held) {
         send(session.ws, errorFrame(held, 'Stay inside the Colosseum.'));
         // Put their screen back where World 1 has them, or every step after this one would be refused too.
@@ -3118,6 +3120,7 @@ export async function createWorldServer(options = {}) {
     now: options.now,
     combatRandom: options.combatRandom,
     arenaRandom: options.arenaRandom,
+    shrineRandom: options.shrineRandom,
     pvpCountdownMs: options.pvpCountdownMs,
     spikeRandom: options.spikeRandom,
     tickMs: options.tickMs,

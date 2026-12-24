@@ -22,13 +22,15 @@ export const TEAM_COLORS = [0xe2483d, 0x3f8cff];
  *   pit   lava, water, an open grave: no walking in, nothing in the way of a shot
  * Shapes: `r` a circle; `hw`, `hd` (and `a`, a turn in radians) a box; `r0`, `r1`, `a0`, `a1` a piece of a ring round
  * its own middle. `piece` names what is built there. Everything in `pairs` stands twice, the second turned half way
- * round the middle.
+ * round the middle. `shrine` is how far to either side of the middle the two power shrines lie: on the line between the
+ * teams, so both have as far to run to each.
  */
 const LAYOUTS = [
   {
     id: 'grand',
     name: 'Gilantre Grand Coliseum',
     line: 'Sun, sand and a full house. Fight round the Champion and his columns.',
+    shrine: 9.2,
     centre: [{ kind: 'tall', piece: 'champion', x: 0, z: 0, r: 1.9 }],
     pairs: [
       { kind: 'tall', piece: 'column', x: 7, z: 5.6, r: 0.95 },
@@ -43,6 +45,7 @@ const LAYOUTS = [
     id: 'crucible',
     name: 'The Molten Crucible',
     line: 'A ring of lava, four bridges, one anvil. Hold the middle or starve them out of it.',
+    shrine: 11,
     centre: [{ kind: 'tall', piece: 'anvil', x: 0, z: 0, r: 1.6 }],
     pairs: [
       { kind: 'pit', piece: 'lava', x: 0, z: 0, r0: 5.2, r1: 8, a0: 0.26, a1: 1.31 },
@@ -58,6 +61,7 @@ const LAYOUTS = [
     id: 'frostfang',
     name: 'Frostfang Rink',
     line: 'A frozen lake under the northern lights. Mind the open water and use the ice.',
+    shrine: 10.6,
     centre: [{ kind: 'tall', piece: 'fang', x: 0, z: 0, r: 1.7 }],
     pairs: [
       { kind: 'pit', piece: 'icewater', x: 6.4, z: 2.2, r: 2.1 },
@@ -73,6 +77,7 @@ const LAYOUTS = [
     id: 'verdant',
     name: 'The Verdant Ruins',
     line: 'The jungle took this one back. Broken walls, still pools and one very old tree.',
+    shrine: 6.8,
     centre: [{ kind: 'tall', piece: 'oldtree', x: 0, z: 0, r: 1.8 }],
     pairs: [
       { kind: 'tall', piece: 'ruinwall', x: -6, z: 7.2, hw: 2.8, hd: 0.55 },
@@ -87,6 +92,7 @@ const LAYOUTS = [
     id: 'gravehollow',
     name: 'Gravehollow',
     line: 'The dead came early for good seats. Tombs for cover, open graves for the careless.',
+    shrine: 13.6,
     centre: [{ kind: 'tall', piece: 'reaper', x: 0, z: 0, r: 1.7 }],
     pairs: [
       { kind: 'tall', piece: 'crypt', x: 10, z: 4, hw: 1.7, hd: 2.1 },
@@ -103,8 +109,9 @@ const LAYOUTS = [
 
 const half = (o) => ({ ...o, x: -o.x, z: -o.z, ...(o.r1 ? { a0: o.a0 + Math.PI, a1: o.a1 + Math.PI } : { a: (o.a || 0) + Math.PI }) });
 
-export const ARENAS = LAYOUTS.map(({ pairs, centre, ...rest }) => ({
+export const ARENAS = LAYOUTS.map(({ pairs, centre, shrine, ...rest }) => ({
   ...rest,
+  shrines: [{ x: shrine, z: 0 }, { x: -shrine, z: 0 }],
   obstacles: [...centre, ...pairs.flatMap((o) => [o, half(o)])],
 }));
 export const ARENA_IDS = ARENAS.map((a) => a.id);
