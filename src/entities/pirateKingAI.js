@@ -7,7 +7,15 @@ import { monsterEvents } from './monsterDice.js';
 import { buildPirateKing } from './pirateKingModel.js';
 import { S } from '../data/pirates.js';
 import { HIP_Y } from './pirates.js';
-import { K, easeIn, easeOut, mixPose, poseRig } from './pirateAI.js';
+import { K, easeOut, poseRig } from './pirateAI.js';
+import { blowTime, worldBlow } from './blow.js';
+import { rigPose } from './bossSpecials.js';
+import { attackClock, howOf, swingPose } from './strokes.js';
+import { gust, rupture, scatter, shock, upheaval } from './impactFx.js';
+
+/** The deck: planks, splinters and spray. */
+const DECK = { chips: [0x8a6a44, 0xb08a58, 0x5a4430], dust: 0xb0a48c, hot: 0 };
+const BLAST = { ...DECK, hot: 0xff8a2a };
 
 /**
  * Captain Blacktide, the Pirate King, on the deck of his wrecked flagship at the end of Blacktide Cove. He keeps
@@ -22,6 +30,8 @@ import { K, easeIn, easeOut, mixPose, poseRig } from './pirateAI.js';
  * the client only shows the windups and the strikes (`pirateKingState`).
  */
 export const TYPES = new Set(['pirateking']);
+/** The poses keep the blow's own time (src/entities/strokes.js). */
+export const LEAD = 0;
 
 export const DEFS = {
   // Level 140: above Sobekar (hp 2800, dmg 12). A swordsman, quicker on his feet than the great beasts.
@@ -105,12 +115,7 @@ function cleaveFx(m) {
   const at = m.windAt || m;
   const fx = Math.sin(m.yaw);
   const fz = Math.cos(m.yaw);
-  g.vfx.slashArc(m.x + fx * 0.5, m.y + 2.6, m.z + fz * 0.5, m.yaw, { radius: 4.4, thick: 1.9, sweep: 2.5, color: 0xffe2a0, hot: 0xffffff, tilt: 1.45, life: 0.32, sweepT: 0.13, tail: 0.95 });
-  for (let k = 0; k < 4; k++) {
-    const d = 2.2 + (k / 3) * (s.l - 2.6);
-    g.fx.burst(at.x + fx * d, m.y + 0.2, at.z + fz * d, [0x8a6a44, 0xb08a58, 0x5a4430], 7, 4, 0.11, 0.6, 12, 2.6);
-  }
-  g.fx.shockwave(at.x + fx * 3.6, m.y + 0.05, at.z + fz * 3.6, 0xd9c9a0, 2.6);
+  rupture(g, at.x, m.y, at.z, m.yaw, 2.4, s.l, DECK, { w: s.w * 0.6, secs: 0.12 });
   sfx(g, 150, 0.22, 'square', 0.14, -110);
   sfx(g, 60, 0.3, 'sawtooth', 0.1, -20);
   shakeNear(m, 0.35);
@@ -120,8 +125,8 @@ function cleaveFx(m) {
 function sweepFx(m) {
   const g = m.game;
   const s = SK.sweep;
-  g.vfx.slashArc(m.x, m.y + 2.0, m.z, m.yaw, { radius: s.r, thick: 1.7, sweep: TAU, color: 0xe6f0ff, hot: 0xffffff, tilt: 0.06, flip: -1, life: 0.42, sweepT: 0.3, tail: 0.98 });
   g.vfx.ring(m.x, m.y + 0.1, m.z, { r0: 1, r1: s.r, life: 0.45, color: 0xffe2a0, thick: 0.2 });
+  gust(g, m.x, m.y, m.z, m.yaw, s.r, DECK, { wide: Math.PI, flip: -1, secs: 0.34 });
   sfx(g, 220, 0.4, 'square', 0.11, -150);
   shakeNear(m, 0.25);
 }
@@ -138,9 +143,9 @@ function shotFx(m) {
   g.vfx.streak(a, b, { color: KING.flashHi, width: 1.1, life: 0.16 });
   g.vfx.streak(a, b, { color: KING.flash, width: 2.4, life: 0.22 });
   g.vfx.flash(a.x, a.y, a.z, KING.flash, 5, 0.22, 18);
-  g.fx.burst(a.x, a.y, a.z, POWDER, 22, 9, 0.12, 0.3, 2, 0.6);
+  scatter(g, a.x, a.y, a.z, POWDER, 22, 9, 0.12, 0.3, 2, 0.6);
   for (let k = 0; k < 5; k++) g.vfx.puff(a.x + fx * k * 0.7, a.y + 0.1 * k, a.z + fz * k * 0.7, fx * (1.6 - k * 0.2), 0.5, fz * (1.6 - k * 0.2), SMOKE[k % 3], 1.1 + k * 0.22, 1.5);
-  for (let k = 1; k <= 5; k++) g.fx.burst(at.x + fx * (s.l * k) / 5, m.y + 0.3, at.z + fz * (s.l * k) / 5, [KING.spark, 0x8a6a44], 5, 3.4, 0.09, 0.4, 9, 1.6);
+  for (let k = 1; k <= 5; k++) scatter(g, at.x + fx * (s.l * k) / 5, m.y + 0.3, at.z + fz * (s.l * k) / 5, [KING.spark, 0x8a6a44], 5, 3.4, 0.09, 0.4, 9, 1.6);
   sfx(g, 90, 0.35, 'square', 0.2, -60);
   sfx(g, 900, 0.12, 'sawtooth', 0.08, -700);
   shakeNear(m, 0.45);
@@ -157,10 +162,11 @@ function powderFx(m) {
     const r = mid + (k % 2 ? 1.6 : -1.4);
     const x = at.x + Math.cos(a) * r;
     const z = at.z + Math.sin(a) * r;
-    g.fx.burst(x, m.y + 0.4, z, POWDER, 14, 7, 0.13, 0.5, 8, 4);
+    scatter(g, x, m.y + 0.4, z, POWDER, 14, 7, 0.13, 0.5, 8, 4);
     g.vfx.puff(x, m.y + 0.8, z, 0, 1.4, 0, SMOKE[k % 3], 1.6, 1.6);
     if (k % 3 === 0) g.vfx.flash(x, m.y + 1, z, KING.fire, 4, 0.25, 14);
   }
+  upheaval(g, at.x, m.y, at.z, s.r0, s.r, BLAST, { n: 8 });
   g.vfx.ring(at.x, m.y + 0.1, at.z, { r0: s.r0, r1: s.r, life: 0.5, color: KING.fire, thick: 0.3 });
   sfx(g, 70, 0.5, 'square', 0.2, -30);
   sfx(g, 40, 0.7, 'sawtooth', 0.14, -10);
@@ -177,9 +183,9 @@ function tideFx(m) {
   for (let k = 0; k < 14; k++) {
     const a = (k / 14) * TAU;
     const r = 2 + (k % 3) * 2.2;
-    g.fx.burst(at.x + Math.cos(a) * r, m.y + 0.3, at.z + Math.sin(a) * r, TIDE, 10, 6.5, 0.14, 0.8, 10, 4.5);
+    scatter(g, at.x + Math.cos(a) * r, m.y + 0.3, at.z + Math.sin(a) * r, TIDE, 10, 6.5, 0.14, 0.8, 10, 4.5);
   }
-  g.fx.shockwave(at.x, m.y + 0.06, at.z, KING.tideFoam, s.r);
+  shock(g, at.x, m.y + 0.06, at.z, KING.tideFoam, s.r);
   g.vfx.flash(at.x, m.y + 1.6, at.z, KING.tideHi, 4, 0.4, 18);
   sfx(g, 46, 1.0, 'sawtooth', 0.2, -12);
   sfx(g, 130, 0.5, 'square', 0.1, -80);
@@ -362,6 +368,8 @@ const POSES = {
     K({ lean: 0.55, rx: -0.9, rz: -0.2, re: -0.9, rb: 1.57, lx: -0.9, lz: -0.3, le: -1.0, ll: 0.5, lr: -0.4, kl: 0.3, kr: 0.3, crouch: 0.4, hx: 0.3 }),
   ],
 };
+/** How each is swung (src/entities/strokes.js). */
+const KIND = { cleave: 'slam', sweep: 'sweep', shot: 'cast', board: 'rush', powder: 'cast', tide: 'slam' };
 /** Where the blunderbuss points (0 level, positive down) in each attack: [windup, stroke]. It hangs at 1.2 otherwise. */
 const GUN = { shot: [0, -0.35], powder: [-1.5, -1.3] };
 
@@ -390,10 +398,13 @@ export function animate(m, dt, ctx) {
   m.gaitC = (m.gaitC || 0) + dt * (hit === 'board' ? 12 : 2.2 + stride * 1.7);
   const c = m.gaitC;
 
+  // His blow keeps World 1's time (src/entities/strokes.js): the blade is on its mark as it lands.
+  const atk = wind || hit || (st === 'recover' && POSES[m.atk] ? m.atk : null);
+  const [at, windS] = atk ? attackClock(worldBlow(m), blowTime(m), { state: wind ? 'wind' : hit ? 'hit' : 'rest', bt, wind: SK[atk].wind / rage, strike: SK[atk].strike }) : [0, 1];
+  const special = rigPose(m, STAND);
   let T;
-  if (wind) T = mixPose(STAND, POSES[wind][0], ease3(Math.min(1, wk * 1.6)));
-  else if (hit) T = mixPose(POSES[hit][0], POSES[hit][1], hit === 'board' ? easeOut(clamp(sk * 3, 0, 1)) : easeIn(clamp(sk * (hit === 'sweep' ? 3 : 1.7), 0, 1)));
-  else if (st === 'recover' && POSES[m.atk]) T = mixPose(POSES[m.atk][1], STAND, ease3(clamp((bt - 0.1) / 0.5, 0, 1)));
+  if (special) T = special;
+  else if (atk) T = swingPose(STAND, POSES[atk][0], POSES[atk][1], at, windS, howOf(KIND[atk], SK[atk].strike));
   else {
     // The walk: a heavy, rolling stride, the cutlass up in guard before him, the coat and the cape following.
     const sa = Math.sin(c) * 0.5 * gait;
@@ -413,10 +424,11 @@ export function animate(m, dt, ctx) {
       kr: kneeLift(c + Math.PI) * 0.75 * gait,
     };
   }
-  const sp = poseRig(m, T, dt, ctx, { gait, c, idle: st === 'idle', rate: hit ? 30 : wind ? 13 : 9 });
+  const sp = poseRig(m, T, dt, ctx, { gait, c, idle: st === 'idle', rate: special ? 45 : atk ? 14 + 60 * clamp((at + windS) / 0.14, 0, 1) : 9 });
 
   // The whirl: his whole body goes round once with the blade held out. Set outright so the turn does not unwind.
-  p.hip.rotation.y = hit === 'sweep' ? -TAU * easeOut(sk) : 0;
+  // The whirl: he is a quarter round as the blow lands.
+  p.hip.rotation.y = atk === 'sweep' ? -TAU * ease3(clamp((at + 0.2) / 0.62, 0, 1)) : 0;
 
   // The blunderbuss: its wrist is solved from where the barrel should point, as the sword's is.
   const gp = wind && GUN[wind] ? GUN[wind][0] : hit && GUN[hit] ? GUN[hit][0] + (GUN[hit][1] - GUN[hit][0]) * easeOut(clamp(sk * 4, 0, 1)) : 1.2;
@@ -512,8 +524,8 @@ export function dead(m, dt, c) {
     fl.kingFell = true;
     safe(() => {
       const at = bodyPoint(m, 2.2, 0);
-      g.fx.shockwave(at.x, m.y + 0.05, at.z, 0xd9c9a0, 3.4);
-      g.fx.burst(at.x, m.y + 0.5, at.z, [KING.gold, KING.flash, 0xffffff], 26, 5, 0.12, 1.0, 9, 4);
+      shock(g, at.x, m.y + 0.05, at.z, 0xd9c9a0, 3.4);
+      scatter(g, at.x, m.y + 0.5, at.z, [KING.gold, KING.flash, 0xffffff], 26, 5, 0.12, 1.0, 9, 4);
       g.shake(0.5);
       g.punch?.(0.3);
       sfx(g, 44, 0.8, 'square', 0.18, -15);

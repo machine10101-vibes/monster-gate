@@ -44,11 +44,22 @@ export class WeaponTrail {
       side: THREE.DoubleSide,
       forceSinglePass: true,
       premultipliedAlpha: true,
-      uniforms: { uCol: { value: new THREE.Color(0xfff2c0) }, uHot: { value: new THREE.Color(0xffffff) } },
+      uniforms: { uCol: { value: new THREE.Color(0xfff2c0) }, uHot: { value: new THREE.Color(0xffffff) }, uRake: { value: 0 } },
       vertexShader: `attribute float aAlpha; attribute float aEdge; attribute float aOld; varying float vA; varying float vE; varying float vO;
         void main(){ vA = aAlpha; vE = aEdge; vO = aOld; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-      fragmentShader: `uniform vec3 uCol; uniform vec3 uHot; varying float vA; varying float vE; varying float vO;
+      fragmentShader: `uniform vec3 uCol; uniform vec3 uHot; uniform float uRake; varying float vA; varying float vE; varying float vO;
         void main(){
+          if (uRake > 0.5) {
+            // Claws: a stroke for each, thinning to nothing behind it.
+            float lane = abs(fract(vE * uRake) - 0.5) * 2.0;
+            float w = 0.62 * (1.0 - vO * 0.8);
+            float cut = 1.0 - smoothstep(w * 0.45, w, lane);
+            float heart = 1.0 - smoothstep(0.0, w * 0.4, lane);
+            float r = cut * vA * (1.0 - vO * 0.4);
+            if (r < 0.01) discard;
+            gl_FragColor = vec4(mix(uCol, uHot, heart * (1.0 - vO)) * r * 1.2, r * 0.7);
+            return;
+          }
           float comb = 0.5 + 0.22 * sin(vE * 23.0 + 1.3) + 0.16 * sin(vE * 47.0 + vO * 4.0) + 0.12 * sin(vE * 9.0 - 2.0);
           float fray = smoothstep(vO * 1.2 - 0.55, vO * 1.2 + 0.2, comb + vE * 0.25);
           float body = vE * vE * (0.62 + 0.38 * comb) * fray;
@@ -75,9 +86,11 @@ export class WeaponTrail {
     return (this.pair ||= new WeaponTrail(this.scene));
   }
 
-  setStyle(color, life = 0.2, hot = 0xffffff) {
+  /** `rake`: how many claws cut it, from the base point to the tip point; 0 for one edge. */
+  setStyle(color, life = 0.2, hot = 0xffffff, rake = 0) {
     this.mat.uniforms.uCol.value.set(color);
     this.mat.uniforms.uHot.value.set(hot);
+    this.mat.uniforms.uRake.value = rake;
     this.life = life;
   }
 

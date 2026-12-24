@@ -3,6 +3,8 @@ import { SOBEK, SOBEKAR_COOLDOWN, SOBEKAR_RAGE, SOBEKAR_SKILLS, SOBEKAR_STATES, 
 import { SOBEKAR_DEN, inSobekarDen } from '../data/sobekarDen.js';
 import { TAU, angDiff, ease3, stateClock } from './beastMove.js';
 import { monsterDice, monsterEvents } from './monsterDice.js';
+import { crater, geyser, gust, later, scatter, shock, spray, wave } from './impactFx.js';
+import { soilOf } from './strikeFx.js';
 
 /**
  * Sobekar, the River King, in the flooded hall at the bottom of the Primeval Basin. He keeps to the hall
@@ -93,10 +95,10 @@ const isWet = (g, x, z) => !!g.world?.sobekarDen?.wet?.(x, z);
 function splash(g, x, z, size = 1) {
   const wet = isWet(g, x, z);
   const y = groundAt(g, x, z);
-  g.fx.burst(x, y + 0.2, z, wet ? WATER : MUD, Math.round(10 * size), 4.5 * size, 0.13, 0.7, 11, 3.2 * size);
+  scatter(g, x, y + 0.2, z, wet ? WATER : MUD, Math.round(10 * size), 4.5 * size, 0.13, 0.7, 11, 3.2 * size);
   if (wet) {
     g.vfx.ring(x, y + 0.06, z, { r0: 0.4, r1: 2.6 * size, life: 0.7, color: SOBEK.foam, thick: 0.22 });
-    g.fx.burst(x, y + 0.2, z, FOAM, Math.round(6 * size), 2.5, 0.09, 0.5, 6, 1);
+    scatter(g, x, y + 0.2, z, FOAM, Math.round(6 * size), 2.5, 0.09, 0.5, 6, 1);
   } else g.fx.dust(x, y, z, Math.round(5 * size), 1.6 * size);
 }
 
@@ -113,7 +115,7 @@ function snapFx(m) {
   }
   const jx = at.x + fx * (s.l - 1.5);
   const jz = at.z + fz * (s.l - 1.5);
-  g.fx.burst(jx, m.y + 2.4, jz, [SOBEK.toothHi, SOBEK.foam, 0xffffff], 16, 6, 0.11, 0.4, 4, 1);
+  scatter(g, jx, m.y + 2.4, jz, [SOBEK.toothHi, SOBEK.foam, 0xffffff], 16, 6, 0.11, 0.4, 4, 1);
   g.vfx.flash(jx, m.y + 2.4, jz, SOBEK.waterHi, 2.5, 0.2, 10);
   sfx(g, 190, 0.14, 'square', 0.14, -150);
   sfx(g, 70, 0.3, 'sawtooth', 0.1, -30);
@@ -129,8 +131,7 @@ function rakeFx(m, side) {
   const fz = Math.cos(m.yaw);
   const cx = at.x + fx * 2.5;
   const cz = at.z + fz * 2.5;
-  g.vfx.slashArc(cx, m.y + 1.3, cz, m.yaw, { radius: s.l - 2.2, thick: 2.2, sweep: 2.5, color: SOBEK.claw, hot: SOBEK.toothHi, tilt: side * 0.22, life: 0.34, sweepT: 0.18, forward: 0, flip: side });
-  g.vfx.slashArc(cx, m.y + 0.8, cz, m.yaw, { radius: s.l - 3.4, thick: 1.2, sweep: 2.3, color: SOBEK.waterHi, hot: 0xffffff, tilt: side * 0.3, life: 0.3, sweepT: 0.16, forward: 0, flip: side });
+  gust(g, at.x, m.y, at.z, m.yaw, s.l * 1.2, { ...soilOf(m.type), chips: MUD }, { wide: 1, flip: side, secs: 0.16 });
   for (let k = 0; k < 5; k++) {
     const a = m.yaw + side * (-1 + (k / 4) * 2);
     splash(g, cx + Math.sin(a) * (s.l - 3), cz + Math.cos(a) * (s.l - 3), 0.6);
@@ -143,11 +144,14 @@ function rakeFx(m, side) {
 function tailFx(m) {
   const g = m.game;
   const s = SOBEKAR_SKILLS.tail;
-  g.vfx.slashArc(m.x, m.y + 1.5, m.z, m.yaw + Math.PI, { radius: s.r, thick: 3, sweep: TAU, color: SOBEK.hideHi, hot: SOBEK.foam, tilt: 0.05, life: s.strike * 0.75, sweepT: s.strike * 0.6, forward: 0 });
-  g.vfx.slashArc(m.x, m.y + 0.9, m.z, m.yaw + Math.PI, { radius: s.r * 0.8, thick: 1.6, sweep: TAU, color: SOBEK.water, hot: SOBEK.waterHi, tilt: -0.04, life: s.strike * 0.7, sweepT: s.strike * 0.6, forward: 0 });
   for (let k = 0; k < 12; k++) {
     const a = m.yaw + Math.PI + (k / 12) * TAU;
-    splash(g, m.x + Math.sin(a) * s.r * 0.82, m.z + Math.cos(a) * s.r * 0.82, 0.75);
+    // Behind the tail as it goes round, not all at once.
+    later(g, (k / 12) * s.strike * 0.55, () => {
+      const [px, pz] = [m.x + Math.sin(a) * s.r * 0.82, m.z + Math.cos(a) * s.r * 0.82];
+      splash(g, px, pz, 0.75);
+      g.vfx.plume(px, groundAt(g, px, pz) + 0.3, pz, { color: isWet(g, px, pz) ? [SOBEK.water, SOBEK.foam] : [0xa89c78, 0x8a7a5a], count: 4, spread: 0.7, out: 1, up: 2.8, size: 0.9, life: 0.8, grow: 1.8, alpha: 0.5, lift: isWet(g, px, pz) ? -3 : 0.3, drag: 1.4, dir: { x: Math.sin(a) * 4, z: Math.cos(a) * 4 } });
+    });
   }
   sfx(g, 120, 0.5, 'triangle', 0.12, -70);
   shakeNear(m, 0.3);
@@ -166,7 +170,9 @@ function torrentFx(m) {
   g.vfx.streak(a, b, { color: 0xffffff, width: 1.1, life: s.strike * 0.8 });
   g.vfx.streak(a, b, { color: SOBEK.water, width: 4.2, life: s.strike * 0.6 });
   g.vfx.flash(a.x, a.y, a.z, SOBEK.waterHi, 4, 0.4, 16);
-  g.fx.burst(b.x, b.y + 0.4, b.z, WATER, 40, 8, 0.15, 0.9, 10, 4);
+  scatter(g, b.x, b.y + 0.4, b.z, WATER, 40, 8, 0.15, 0.9, 10, 4);
+  geyser(g, b.x, b.y - 0.4, b.z, 2.6, { color: SOBEK.water, foam: SOBEK.foam });
+  wave(g, at.x, m.y, at.z, m.yaw, 7, s.l, { w: s.w, color: SOBEK.water, foam: SOBEK.foam, secs: 0.24, tall: 0.6 });
   g.vfx.ring(b.x, b.y, b.z, { r0: 0.5, r1: 5, life: 0.6, color: SOBEK.foam, thick: 0.22 });
   sfx(g, 420, s.strike, 'sawtooth', 0.09, -260);
   sfx(g, 90, s.strike, 'square', 0.07, 20);
@@ -180,7 +186,8 @@ function quakeFx(m) {
   const R = monsterDice(m, 'quake');
   const fx = m.x + Math.sin(m.yaw) * 3.4;
   const fz = m.z + Math.cos(m.yaw) * 3.4;
-  g.fx.shockwave(fx, groundAt(g, fx, fz) + 0.1, fz, SOBEK.foam, s.r * 0.55);
+  crater(g, fx, groundAt(g, fx, fz), fz, s.r * 0.3, { ...soilOf(m.type), chips: MUD });
+  geyser(g, fx, groundAt(g, fx, fz), fz, 2.8, { color: SOBEK.water, foam: SOBEK.foam, tall: 0.9 });
   g.vfx.ring(m.x, groundAt(g, m.x, m.z) + 0.1, m.z, { r0: s.r0, r1: s.r, life: 0.55, color: SOBEK.waterHi, thick: 0.22 });
   g.vfx.ring(m.x, groundAt(g, m.x, m.z) + 0.15, m.z, { r0: s.r0 * 0.8, r1: s.r * 0.92, life: 0.7, color: SOBEK.foam, thick: 0.22, delay: 0.08 });
   for (const rr of [0.42, 0.68, 0.94]) {
@@ -192,7 +199,7 @@ function quakeFx(m) {
       const z = m.z + Math.cos(a) * r;
       const y = groundAt(g, x, z);
       g.vfx.prism(x, y - 0.2, z, { w: 0.55 + R() * 0.35, h: 2.2 + R() * 2.2, segs: 4, color: SOBEK.water, core: SOBEK.foam, taper: 0.55, rise: 0.1, hold: 0.16, fall: 0.4, delay: rr * 0.28 });
-      if (k % 2 === 0) g.fx.burst(x, y + 0.4, z, WATER, 5, 5, 0.12, 0.8, 11, 5);
+      if (k % 2 === 0) scatter(g, x, y + 0.4, z, WATER, 5, 5, 0.12, 0.8, 11, 5);
     }
   }
   g.vfx.debris(fx, groundAt(g, fx, fz) + 0.2, fz, { color: MUD, count: 16, speed: 8 });
@@ -208,9 +215,9 @@ function roarFx(m) {
   const s = SOBEKAR_SKILLS.roar;
   const y = groundAt(g, m.x, m.z) + 0.15;
   for (let k = 0; k < 4; k++) g.vfx.ring(m.x, y + k * 0.05, m.z, { r0: 1, r1: s.r, life: 0.5 + k * 0.08, color: k % 2 ? SOBEK.sailGlowHi : SOBEK.sailGlow, thick: 0.22, delay: k * 0.14 });
-  g.fx.shockwave(m.x, y, m.z, SOBEK.sailGlowHi, s.r * 0.7);
-  g.fx.ring(m.x, m.y + 0.6, m.z, SOBEK.foam, 40, s.r * 1.6, 0.14, 0.7);
-  g.fx.burst(m.x, m.y + 7.5, m.z, FIRE, 60, 9, 0.16, 1.3, -1.5, 3);
+  shock(g, m.x, y, m.z, SOBEK.sailGlowHi, s.r * 0.7);
+  spray(g, m.x, m.y + 0.6, m.z, SOBEK.foam, 40, s.r * 1.6, 0.14, 0.7);
+  scatter(g, m.x, m.y + 7.5, m.z, FIRE, 60, 9, 0.16, 1.3, -1.5, 3);
   g.vfx.flash(m.x, m.y + 6, m.z, SOBEK.sailGlow, 6, 0.6, 30);
   for (let k = 0; k < 10; k++) {
     const a = (k / 10) * TAU;
@@ -232,6 +239,8 @@ function strikeFx(m, skill) {
     else if (skill === 'tail') tailFx(m);
     else if (skill === 'torrent') torrentFx(m);
     else if (skill === 'rush') {
+      const at = m.windAt || m;
+      for (const side of [-1, 1]) wave(g, at.x + Math.cos(m.yaw) * side * 1.7, m.y, at.z - Math.sin(m.yaw) * side * 1.7, m.yaw + side * 0.06, 1, SOBEKAR_SKILLS.rush.l * 0.8, { w: 2.2, color: SOBEK.water, foam: SOBEK.foam, secs: 0.5, tall: 1.1 });
       sfx(g, 48, 0.8, 'sawtooth', 0.16, 30);
       shakeNear(m, 0.3);
     }
@@ -967,7 +976,7 @@ export function dead(m, dt, c) {
         const at = bodyPoint(m, -9 + i * 2.2, 0, side * -2.5);
         splash(g, at.x, at.z, 1.3);
       }
-      g.fx.shockwave(m.x, m.y + 0.1, m.z, SOBEK.foam, 9);
+      shock(g, m.x, m.y + 0.1, m.z, SOBEK.foam, 9);
       g.shake(0.8);
       g.punch?.(0.4);
       sfx(g, 40, 0.9, 'square', 0.2, -15);

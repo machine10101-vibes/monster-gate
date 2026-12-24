@@ -46,4 +46,6 @@ const boss = makeAreaBoss({
 });
 
 export const { TYPES, DEFS, FX, busy, holdsWarn, think, animate, dead, serverState } = boss;
+/** The poses keep the blow's own time (src/entities/strokes.js). */
+export const LEAD = 0;
 export const cyclopsKingState = serverState;

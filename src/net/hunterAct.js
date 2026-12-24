@@ -15,7 +15,10 @@ const STATE_SET = new Set(ACT_STATES);
 export const ZONE_LETTERS = ['t', 'h', 'r', 'f', 'b', 's'];
 const ZONES = new Set(ZONE_LETTERS);
 const KIND = /^[a-z0-9_-]{1,24}$/;
-const GATHER_ANIMS = new Set(['mine', 'chop', 'shear', 'light', 'cook', 'net', 'cast', 'wait', 'bite', 'catch', 'bury', 'smith', 'smelt']);
+const GATHER_ANIMS = new Set(['mine', 'chop', 'shear', 'light', 'cook', 'net', 'cast', 'wait', 'bite', 'catch', 'serve', 'bury', 'smith', 'smelt']);
+
+/** The strokes with a fish in them: landed (src/systems/catchHaul.js), turned on the spit, or taken off it (cookSpit.js). */
+const FISH_ANIMS = new Set(['catch', 'cook', 'serve']);
 
 const num = (v, lo, hi, d = 0) => {
   const n = Number(v);
@@ -61,8 +64,8 @@ export function captureAct(p, extra = {}) {
   if (p.state === 'gather' && p.gAnim && GATHER_ANIMS.has(p.gAnim.name)) {
     a.g = [p.gAnim.name, r2(p.gAnim.u || 0), r2(p.gAnim.dip || 0)];
     a.gr = p.gatherReady ? 1 : 0;
-    // The fish being landed (src/systems/catchHaul.js).
-    if (p.gAnim.name === 'catch' && p.gAnim.fish) a.fi = p.gAnim.fish;
+    // The fish being landed or cooked.
+    if (FISH_ANIMS.has(p.gAnim.name) && p.gAnim.fish) a.fi = p.gAnim.fish;
   }
   if (p.sipping) {
     a.sip = 1;
@@ -123,7 +126,7 @@ export function cleanAct(raw) {
   if (Array.isArray(raw.g) && GATHER_ANIMS.has(raw.g[0])) {
     a.g = [raw.g[0], num(raw.g[1], 0, 1), num(raw.g[2], -1, 1)];
     a.gr = raw.gr ? 1 : 0;
-    if (raw.g[0] === 'catch' && kind(raw.fi)) a.fi = raw.fi;
+    if (FISH_ANIMS.has(raw.g[0]) && kind(raw.fi)) a.fi = raw.fi;
   }
   if (raw.sip) {
     a.sip = 1;
@@ -142,7 +145,8 @@ export function cleanAct(raw) {
   if (raw.tc) a.tc = 1;
   if (Array.isArray(raw.lp)) a.lp = [raw.lp[0] ? 1 : 0, num(raw.lp[1], 0, 5)];
   if (raw.vy != null) a.vy = num(raw.vy, -60, 60);
-  // The water spot a hunter fishes, [x, y, z] (Gathering.shareLine): their line and splashes are drawn out to it.
+  // The water spot a hunter fishes, or the fire they cook on, [x, y, z] (Gathering.shareLine): their line and
+  // splashes are drawn out to it, their rotisserie stands over it.
   if (Array.isArray(raw.fl) && raw.fl.length === 3) a.fl = raw.fl.map((v) => num(v, -4000, 4000));
   if (raw.bf && typeof raw.bf === 'object' && !Array.isArray(raw.bf)) {
     let bf = null;
@@ -209,9 +213,11 @@ export function blendAct(a, b, u) {
   if (!(a.g && b.g && a.g[0] === b.g[0] && a.s === b.s)) return pick;
   let gu = b.g[1];
   // A looping stroke (chop, mine) runs 0..1 and starts again: never run it backwards across the wrap.
-  if (gu < a.g[1] - 0.5) gu += 1;
+  const wraps = gu < a.g[1] - 0.5;
+  if (wraps) gu += 1;
   const at = a.g[1] + (gu - a.g[1]) * u;
-  const v = at % 1;
+  // One that plays once (a catch, a fish cooked and served) ends at 1: that is its end, not its start again.
+  const v = wraps ? at % 1 : at;
   // Which side a chop comes from changes with the stroke, never part way through one.
   if (a.g[0] === 'chop') return { ...pick, g: [pick.g[0], v, gu >= 1 && at < 1 ? a.g[2] : b.g[2]] };
   return { ...pick, g: [pick.g[0], v, a.g[2] + (b.g[2] - a.g[2]) * u] };

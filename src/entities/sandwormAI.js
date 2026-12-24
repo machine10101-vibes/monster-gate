@@ -2,6 +2,7 @@ import { TILE } from '../engine/materials.js';
 import { W, ZONE } from '../world/terrain.js';
 import { clamp } from '../engine/voxel.js';
 import { TAU, angDiff, turn, stateClock, ease3 } from './beastMove.js';
+import { scatter, spray as burstOut } from './impactFx.js';
 
 /**
  * Sand Spine Worm: a level 125 dune predator.
@@ -77,7 +78,7 @@ function column(g, x, y, z, h = 9) {
     const r = Math.random() * 1.2;
     g.fx.emit(x + Math.cos(a) * r, y + 0.2, z + Math.sin(a) * r, Math.cos(a) * 1.2, h * (0.5 + Math.random() * 0.6), Math.sin(a) * 1.2, SAND[i % SAND.length], 0.12 + Math.random() * 0.1, 0.9, 12);
   }
-  g.fx.ring(x, y + 0.2, z, 0xe6b04a, 16, 4.2, 0.12, 0.5);
+  burstOut(g, x, y + 0.2, z, 0xe6b04a, 16, 4.2, 0.12, 0.5);
 }
 
 /** Hit the hunter if they stand on the ground inside a circle (or an arc of it). */
@@ -90,7 +91,7 @@ function smash(m, c, x, z, r, dmg, knock, arc = Math.PI) {
   if (arc < Math.PI && Math.abs(angDiff(m.yaw, Math.atan2(dx, dz))) > arc) return false;
   if (P.pos.y > g.world.heightAt(P.pos.x, P.pos.z) + 1.8) return false;
   if (!P.hurt(dmg, x, z, knock)) return false;
-  g.fx.burst(P.pos.x, P.pos.y + 1, P.pos.z, COL, 12, 4, 0.1, 0.5);
+  scatter(g, P.pos.x, P.pos.y + 1, P.pos.z, COL, 12, 4, 0.1, 0.5);
   g.audio.hit?.();
   return true;
 }
@@ -240,7 +241,7 @@ export function think(m, dt, c) {
       done('erupt');
       const y = gy(m.x, m.z);
       column(g, m.x, y, m.z, 12);
-      g.fx.ring(m.x, y + 0.3, m.z, 0xffd27a, 22, 6, 0.14, 0.5);
+      burstOut(g, m.x, y + 0.3, m.z, 0xffd27a, 22, 6, 0.14, 0.5);
       g.shake(0.5);
       g.audio.tone(60, 0.7, 'sawtooth', 0.16, -30);
       smash(m, c, m.x, m.z, ERUPT_R, m.def.dmg + 8, 14);
@@ -315,7 +316,7 @@ export function think(m, dt, c) {
         const side = Math.abs(dx * Math.cos(m.yaw) - dz * Math.sin(m.yaw));
         if (along > -0.5 && along < SLAM_L + 0.5 && side < SLAM_W * 0.55 + 0.4 && P.pos.y < gy(P.pos.x, P.pos.z) + 1.8) {
           if (P.hurt(m.def.dmg + 5, m.x, m.z, 11)) {
-            g.fx.burst(P.pos.x, P.pos.y + 1, P.pos.z, COL, 12, 4, 0.1, 0.5);
+            scatter(g, P.pos.x, P.pos.y + 1, P.pos.z, COL, 12, 4, 0.1, 0.5);
             g.audio.hit?.();
           }
         }
@@ -476,9 +477,9 @@ export function animate(m, dt, ctx) {
       m.model.mat.emissive.setRGB(hot, hot * 0.6, 0.02);
     }
     if (st === 'spew') pose.head += Math.sin(t * 30) * 0.03;
-    const coil = st === 'sweepwind' ? -0.7 : st === 'sweep' ? 0.55 : Math.sin(t * 1.1) * 0.1;
-    p.front.rotation.y += (coil - p.front.rotation.y) * k;
-    p.neck.rotation.y += ((st === 'sweep' ? 0.35 : 0) - p.neck.rotation.y) * k;
+    const coil = st === 'sweepwind' ? -0.95 : st === 'sweep' ? 1.0 : Math.sin(t * 1.1) * 0.1;
+    p.front.rotation.y += (coil - p.front.rotation.y) * (st === 'sweep' ? Math.min(1, dt * 13) : k);
+    p.neck.rotation.y += ((st === 'sweep' ? 0.35 : st === 'sweepwind' ? -0.3 : 0) - p.neck.rotation.y) * k;
   }
 
   p.front.rotation.x += (pose.b1 - p.front.rotation.x) * k;
