@@ -1,6 +1,6 @@
 import { GEAR_DROPS } from './knights.js';
 import { LEGEND_SWORDS } from './legendSwords.js';
-import { GRAND_OWNER } from './grandGear.js';
+import { GREAT_OWNER } from './greatGear.js';
 
 /**
  * Rare drops strike back with the monster they fell from. Every rare-drop item a hunter has in
@@ -8,7 +8,7 @@ import { GRAND_OWNER } from './grandGear.js';
  * bonus damage, a lingering effect and a visual of its own (src/systems/rareProcs.js).
  *
  * What is forged from the monsters of Castle Hollowmere and the Loomdeep carries their procs as well
- * (src/data/grandGear.js).
+ * (src/data/greatGear.js).
  *
  * The legendary greatswords (src/data/legendSwords.js) each carry a proc of their own in the same way, kept
  * under the sword's id where a rare drop's is kept under its monster.
@@ -63,7 +63,7 @@ export const RARE_PROCS = {
   // Castle Hollowmere and the Loomdeep: a boss's gear carries its proc whether it was found or forged of its parts.
   gravewright: { name: 'Open Grave', bonus: 0.6, text: 'the ground opens like a grave and cold hands come up out of it: bonus damage and a deep slow' },
   grimmaul: { name: 'Kennels Out', bonus: 0.65, text: 'hounds made of dark run in and pull the foe down: bonus damage and a bleed, and the pack worries everything close' },
-  headsman: { name: 'Last Word', bonus: 0.8, text: 'a great axe falls out of nowhere: heavy bonus damage and a brief stun' },
+  hask: { name: 'The Axe Falls', bonus: 0.8, text: 'a great axe falls out of nowhere: heavy bonus damage and a brief stun' },
   sercorvin: { name: 'Ride Through', bonus: 0.65, text: 'a horseman of soul fire rides through the foe: bonus damage and a brief stun, and everything close is trampled' },
   countess: { name: 'Drawn Bath', bonus: 0.65, text: 'red rises out of the foe and comes to you: bonus damage, a bite out of everything close, and it mends you' },
   vorgrath: { name: 'Stone Rain', bonus: 0.7, text: 'the rain comes in and turns to stone as it lands: bonus damage and a stun, and a slow on everything close' },
@@ -90,7 +90,7 @@ export const RARE_PROCS = {
  */
 export const PROC_MONSTER = Object.fromEntries([
   ...Object.entries(GEAR_DROPS).flatMap(([monster, drops]) => drops.filter((d) => RARE_PROCS[d.id] || RARE_PROCS[monster]).map((d) => [d.id, RARE_PROCS[d.id] ? d.id : monster])),
-  ...Object.entries(GRAND_OWNER),
+  ...Object.entries(GREAT_OWNER),
   ...LEGEND_SWORDS.map((s) => [s.id, s.id]),
 ]);
 

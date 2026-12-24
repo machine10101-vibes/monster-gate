@@ -24,7 +24,7 @@ import { volcWeapons } from './weaponsVolc.js';
 import { grandWeapons, TIDE_THEME } from './weaponsGrand.js';
 import { grandioseStaffVoxels, GRANDIOSE_SCALE } from './weaponsGrandiose.js';
 import { capeVoxels } from './capes.js';
-import { grandNecklace, grandCape } from './grandTrinkets.js';
+import { greatNecklace, greatCape } from './greatTrinkets.js';
 import { quiverVoxels } from './quivers.js';
 import { varkWeapons, VARK_THEME } from './weaponsVark.js';
 import { morrowWeapons, MORROW_THEME } from './weaponsMorrow.js';
@@ -40,10 +40,10 @@ import { FORGED_DAGGERS } from './forgedDaggers.js';
 import { FORGED_RARES } from './forgedRares.js';
 import { FORGED_PIT, fiendmaskShield } from './forgedPit.js';
 import { FORGED_TOMB, wingedSunAegis } from './forgedTomb.js';
-import { FORGED_GRAND } from './forgedGrand.js';
+import { FORGED_GREAT } from './forgedGreat.js';
 import { PIT_REGALIA } from './armorPit.js';
 import { TOMB_REGALIA } from './armorTomb.js';
-import { GRAND_REGALIA } from './armorGrand.js';
+import { GREAT_REGALIA } from './armorGreat.js';
 import { greyrockArmor, greyrockShield } from './armorGreyrock.js';
 import { legendGreatswords, LEGEND_GREATSWORDS } from './greatswordsLegend.js';
 import { rexWeapons } from './weaponsRex.js';
@@ -77,16 +77,16 @@ export const DUAL_KINDS = new Set(['noctyrdual', 'dual', 'budgedual', 'darkdual'
 import { buildRelicModel } from './relicModels.js';
 import { RELIC_GEAR } from '../data/instanceRelics.js';
 /** Weapons of the two great instances whose ids end in one of these. */
-const grandKinds = (...ends) => Object.keys(FORGED_GRAND).filter((id) => ends.some((e) => id.endsWith(e)));
+const greatKinds = (...ends) => Object.keys(FORGED_GREAT).filter((id) => ends.some((e) => id.endsWith(e)));
 const relicKinds = type => RELIC_GEAR.filter(g => g.wtype === type).map(g => g.id);
-export const TALL_KINDS = new Set([...relicKinds('longbow'), ...grandKinds('bow'), 'hellbow', 'sphinxbow', 'malzagothbow', 'ankharetbow', 'vaelshortbow', 'noctyrbow', 'blackrockbow', 'rexbow', 'bow', 'budgebow', 'darkbow', 'budgeshortbow', 'darkshortbow', 'yetilongbow', 'yetishortbow', 'volcbow', 'volcshortbow', 'grandbow', 'grandshortbow', 'varkbow', 'varkshortbow', 'morrowbow', 'morrowshortbow', 'bellbow', 'bellshortbow', 'velthbow', 'velthshortbow', 'skyrbow', 'skyrshortbow', 'quagbow', 'quagshortbow', 'grimbow', 'grimshortbow', 'sobekbow', 'sobekshortbow', 'sobekarbow', 'cycbow', 'magmabow', ...JUNGLE_TALL]);
+export const TALL_KINDS = new Set([...relicKinds('longbow'), ...greatKinds('bow'), 'hellbow', 'sphinxbow', 'malzagothbow', 'ankharetbow', 'vaelshortbow', 'noctyrbow', 'blackrockbow', 'rexbow', 'bow', 'budgebow', 'darkbow', 'budgeshortbow', 'darkshortbow', 'yetilongbow', 'yetishortbow', 'volcbow', 'volcshortbow', 'grandbow', 'grandshortbow', 'varkbow', 'varkshortbow', 'morrowbow', 'morrowshortbow', 'bellbow', 'bellshortbow', 'velthbow', 'velthshortbow', 'skyrbow', 'skyrshortbow', 'quagbow', 'quagshortbow', 'grimbow', 'grimshortbow', 'sobekbow', 'sobekshortbow', 'sobekarbow', 'cycbow', 'magmabow', ...JUNGLE_TALL]);
 
 /**
  * Swords are sculpted flat in the horizontal plane. Rolled a quarter turn,
  * the edge faces a side swing instead of the flat slapping into it.
  */
 const EDGE_HOLD = new Set([
-  ...relicKinds('onesword'), ...relicKinds('dagger'), ...grandKinds('sword', 'dagger'),
+  ...relicKinds('onesword'), ...relicKinds('dagger'), ...greatKinds('sword', 'dagger'),
   'blade', 'dual',
   'budgeblade', 'budgegreatsword', 'budgedual',
   'darksword', 'darkgreatsword', 'darkdual',
@@ -128,7 +128,7 @@ export const HIP_WEAPONS = new Set(['blade', 'hammer', ...GEAR.filter(g => (g.wt
  * The same quarter roll that stands a sword on its edge stands that bar
  * up and down. The iron mallet's face is already taller than it is wide.
  */
-const HAMMER_HOLD = new Set([...relicKinds('hammer'), ...grandKinds('maul'), 'hellhammer', 'hellhammer_twohand', 'malzagothmaul', 'sphinxhammer', 'sphinxhammer_twohand', 'ankharetmaul', 'gorrimhammer', 'blackrockhammer', ...METALS.map(m => `${m.id}onehammer`),'rexhammer', 'budgemaul', 'darkhammer', 'yetihammer', 'holyhammer', 'volchammer', 'grandhammer', 'varkhammer', 'morrowhammer', 'bellhammer', 'velthhammer', 'skyrhammer', 'grimhammer', 'sobekhammer', 'cychammer', 'magmahammer', 'varkarnhammer', 'quaghammer', 'tigerhammer', 'raptorhammer', 'piratehammer', 'cursedhammer', 'sandwormhammer', 'scorpionhammer', 'orcwarhammer', 'demonhammer', 'wardenhammer']);
+const HAMMER_HOLD = new Set([...relicKinds('hammer'), ...greatKinds('maul'), 'hellhammer', 'hellhammer_twohand', 'malzagothmaul', 'sphinxhammer', 'sphinxhammer_twohand', 'ankharetmaul', 'gorrimhammer', 'blackrockhammer', ...METALS.map(m => `${m.id}onehammer`),'rexhammer', 'budgemaul', 'darkhammer', 'yetihammer', 'holyhammer', 'volchammer', 'grandhammer', 'varkhammer', 'morrowhammer', 'bellhammer', 'velthhammer', 'skyrhammer', 'grimhammer', 'sobekhammer', 'cychammer', 'magmahammer', 'varkarnhammer', 'quaghammer', 'tigerhammer', 'raptorhammer', 'piratehammer', 'cursedhammer', 'sandwormhammer', 'scorpionhammer', 'orcwarhammer', 'demonhammer', 'wardenhammer']);
 
 /**
  * Resting roll of a weapon in the hand, around the grip.
@@ -1377,7 +1377,7 @@ const BUILDERS = {
   ...FORGED_PIT,
   ...FORGED_TOMB,
   // Everything the twenty bosses of Castle Hollowmere and the Loomdeep leave.
-  ...FORGED_GRAND,
+  ...FORGED_GREAT,
 };
 
 /** Voxel model for the held weapons; null for kinds built elsewhere. */
@@ -1482,13 +1482,13 @@ export function buildNecklaceModel(id, worn = false) {
   if (id === 'mountainheart') return mountainHeartVoxels(KIT, { worn });
   if (id === 'oathstar') return oathStarVoxels(KIT, { worn });
   if (id === 'eclipseheart') return eclipseHeartVoxels(KIT, { worn });
-  return grandNecklace(id, worn);
+  return greatNecklace(id, worn);
 }
 
 /** A worn cape (see capes.js); null for an unknown id. */
 export function buildCapeModel(id) {
   if (id?.startsWith('relic')) return buildRelicModel(id);
-  return grandCape(id) || capeVoxels(ctx, id);
+  return greatCape(id) || capeVoxels(ctx, id);
 }
 
 /** A quiver worn on the back (see quivers.js); null for an unknown id. */
@@ -1497,7 +1497,7 @@ export function buildQuiverModel(id) {
 }
 
 /** Armour sculpted whole at the fine grain of the weapons, by set and slot (regalia.js). */
-const REGALIA = { ...PIT_REGALIA, ...TOMB_REGALIA, ...GRAND_REGALIA };
+const REGALIA = { ...PIT_REGALIA, ...TOMB_REGALIA, ...GREAT_REGALIA };
 const regaliaCache = {};
 /** Whether a set's pieces are sculpted whole, and so stand further off the body than painted ones. */
 export const isRegalia = (setId) => Object.prototype.hasOwnProperty.call(REGALIA, setId || '');

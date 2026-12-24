@@ -16,13 +16,13 @@ const { chromium } = req('playwright');
 const { createServer } = await import(`${ROOT}/node_modules/vite/dist/node/index.js`);
 const { startWorld } = await import(`${ROOT}/server/tests/lib/helpers.js`);
 const { GEAR } = await import(`${ROOT}/src/data/catalog.js`);
-const { GRAND_SETS, GRAND_WEAPONS, GRAND_TRINKETS } = await import(`${ROOT}/src/data/grandGear.js`);
-const { GRAND_BOSSES, GRAND_TYPES, grandBossesOf } = await import(`${ROOT}/src/data/grandBosses.js`);
-const from = (list, den) => list.filter((g) => GRAND_BOSSES[g.monster].den === den);
+const { GREAT_SETS, GREAT_WEAPONS, GREAT_TRINKETS } = await import(`${ROOT}/src/data/greatGear.js`);
+const { GREAT_BOSSES, GREAT_TYPES, greatBossesOf } = await import(`${ROOT}/src/data/greatBosses.js`);
+const from = (list, den) => list.filter((g) => GREAT_BOSSES[g.monster].den === den);
 const doing = (part) => !process.env.PART || process.env.PART.split(',').includes(part);
 const TIER_ARM = { metal: 'sword', leather: 'bow', cloth: 'staff' };
 /** A suit, the weapon that suits it and the trinkets of the same boss. */
-const outfit = (set) => set && { id: set.id, tier: set.tier, ids: [set.id.replace(/set2?$/, TIER_ARM[set.tier]), ...set.pieces.map((p) => p[1]), ...GRAND_TRINKETS.filter((t) => t.monster === set.monster).map((t) => t.id)] };
+const outfit = (set) => set && { id: set.id, tier: set.tier, ids: [set.id.replace(/set2?$/, TIER_ARM[set.tier]), ...set.pieces.map((p) => p[1]), ...GREAT_TRINKETS.filter((t) => t.monster === set.monster).map((t) => t.id)] };
 
 const vite = await createServer({ root: ROOT, configFile: `${ROOT}/vite.config.js`, logLevel: 'error', server: { host: '127.0.0.1', port: PORT, strictPort: true, hmr: false, watch: { ignored: ['**/*'] } } });
 await vite.listen();
@@ -173,7 +173,7 @@ try {
   const mid = [(A.x + B.x) / 2, ya + 1.1, A.z];
   const cam = { at: [mid[0], ya + 1.6, A.z + 4.6], to: mid };
   const back = { at: [mid[0], ya + 1.6, A.z - 4.6], to: mid };
-  const hall = from(GRAND_SETS, 'hollowmere').map(outfit), brood = from(GRAND_SETS, 'loomdeep').map(outfit);
+  const hall = from(GREAT_SETS, 'hollowmere').map(outfit), brood = from(GREAT_SETS, 'loomdeep').map(outfit);
   for (let i = 0; doing('suits') && i < Math.max(hall.length, brood.length); i++) {
     const pair = [[ann, bea, hall[i % hall.length]], [bea, ann, brood[i % brood.length]]];
     const refused = (await Promise.all(pair.map(([h, , o]) => wear(h, o.ids)))).flat();
@@ -189,7 +189,7 @@ try {
   }
 
   // Every weapon in turn: the castle's on Ann, the hive's on Bea, both at once.
-  const courtW = from(GRAND_WEAPONS, 'hollowmere').map((g) => g.id), delveW = from(GRAND_WEAPONS, 'loomdeep').map((g) => g.id);
+  const courtW = from(GREAT_WEAPONS, 'hollowmere').map((g) => g.id), delveW = from(GREAT_WEAPONS, 'loomdeep').map((g) => g.id);
   const weapons = [];
   const [lo, hi] = (process.env.PAIRS || `0-${courtW.length}`).split('-').map(Number);
   for (let i = lo; i < (doing('weapons') ? Math.min(hi, courtW.length) : 0); i++) {
@@ -219,7 +219,7 @@ try {
     g.strikeMonster = (m, ...rest) => (m?.practice ? undefined : strike(m, ...rest));
   });
   const fxSeen = [];
-  for (const type of doing('effects') ? GRAND_TYPES : []) {
+  for (const type of doing('effects') ? GREAT_TYPES : []) {
     for (const h of both) await h.page.evaluate(() => { window.__fx = {}; });
     const fired = await ann.page.evaluate(async ({ type, at }) => {
       const g = window.__game;

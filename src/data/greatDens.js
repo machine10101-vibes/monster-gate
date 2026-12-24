@@ -1,6 +1,6 @@
 /**
  * The two great instances of Casindora, the largest there are: ten bosses in each, nine lieutenants and a lord
- * (src/data/grandBosses.js), a maze, narrow ways over water and nothing, side rooms, and something on guard in all of it.
+ * (src/data/greatBosses.js), a maze, narrow ways over water and nothing, side rooms, and something on guard in all of it.
  *
  *   Castle Hollowmere   under the lake it made, by the Drowned Road on Hollowmere's south shore
  *   The Loomdeep        under the Temple of the Vine, by the Silent Well in the western jungle
@@ -100,7 +100,7 @@ export const HOLLOWMERE_DEN = {
     acolyte('maze', 3.14, 1.15), acolyte('maze', 0.02, 1.15), husk('maze', 2.75, 1.35), husk('maze', 0.38, 1.35), thrall('maze', 3.55, 1.4), thrall('maze', 5.88, 1.4), acolyte('maze', 4.71, 0.12),
     // the Kennels and the Headsman's Yard, one host between them: both must fall to open the hall
     ['grimmaul', 'kennels', 3.14, 0.12, 2], husk('kennels', 2.2, 0.6, 2), husk('kennels', 4.1, 0.6, 2), husk('kennels', 0.9, 0.6, 2), husk('kennels', 5.4, 0.6, 2),
-    ['headsman', 'gallows', 0, 0.12, 2], thrall('gallows', 2.2, 0.6, 2), thrall('gallows', 4.1, 0.6, 2), thrall('gallows', 0.8, 0.6, 2), acolyte('gallows', 5.5, 0.66, 2),
+    ['hask', 'gallows', 0, 0.12, 2], thrall('gallows', 2.2, 0.6, 2), thrall('gallows', 4.1, 0.6, 2), thrall('gallows', 0.8, 0.6, 2), acolyte('gallows', 5.5, 0.66, 2),
     // the Great Hall
     ['sercorvin', 'hall', 4.71, 0.2, 3], thrall('hall', 2.6, 0.72, 3), thrall('hall', 0.55, 0.72, 3), thrall('hall', 3.7, 0.72, 3), thrall('hall', 5.72, 0.72, 3), acolyte('hall', 4.25, 0.9, 3), acolyte('hall', 5.18, 0.9, 3),
     // the west wing

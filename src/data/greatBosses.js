@@ -8,7 +8,7 @@
  * client (models, windups, the solo brain) and the World 1 server, which runs them. An attack is one of
  * the shapes of src/data/areaBoss.js and hits every hunter who stands in it. Beside the shape each names:
  *   part    the stroke the body makes (src/entities/areaBossAI.js, src/entities/crawlerAI.js)
- *   fx      what breaks out of the floor where it lands (src/entities/grandFx.js)
+ *   fx      what breaks out of the floor where it lands (src/entities/greatFx.js)
  *   label   its name, for the bestiary
  */
 
@@ -22,16 +22,16 @@ const rain = (n, out, r, dmg, knock, wind, strike, range, more) => ({ shape: 'ra
 const ring = (r0, r, dmg, knock, wind, strike, range, more) => ({ shape: 'ring', r0, r, dmg, knock, wind, strike, range, ...more });
 
 /** Seconds between attacks, calm and enraged; and how much shorter an enraged windup is. */
-export const GRAND_COOLDOWN = { calm: [1.4, 2.3], enraged: [0.7, 1.25] };
-export const GRAND_LORD_COOLDOWN = { calm: [1.25, 2.0], enraged: [0.55, 1.0] };
-export const GRAND_RAGE = 1.3;
+export const GREAT_COOLDOWN = { calm: [1.4, 2.3], enraged: [0.7, 1.25] };
+export const GREAT_LORD_COOLDOWN = { calm: [1.25, 2.0], enraged: [0.55, 1.0] };
+export const GREAT_RAGE = 1.3;
 
 /**
  * `form`: 'man' stands on the swordsman's skeleton (src/entities/courtModel.js, broodModel.js), 'crawler' goes on as
  * many legs as it has (src/entities/crawlerModel.js). `humanoid` bosses leave finished gear; the others leave the
- * parts of themselves it is made from (src/data/grandGear.js).
+ * parts of themselves it is made from (src/data/greatGear.js).
  */
-export const GRAND_BOSSES = {
+export const GREAT_BOSSES = {
   /* ------------------------------------------------------------ Castle Hollowmere ------------------------------------------------------------ */
   gravewright: {
     den: 'hollowmere', room: 'lychyard', name: 'Mortimer Vane, the Gravewright', short: 'Mortimer Vane', humanoid: true, form: 'man',
@@ -55,7 +55,7 @@ export const GRAND_BOSSES = {
       frenzy: sk('Frenzy', 'whirl', 'claw', blast(0, 7.6, 15, 13, 0.95, 0.75, 7)),
     },
   },
-  headsman: {
+  hask: {
     den: 'hollowmere', room: 'gallows', name: 'Hask, the Red Headsman', short: 'Hask', humanoid: true, form: 'man',
     level: 162, hp: 3600, dmg: 15, speed: 3.0, scale: 3.25, radius: 1.8, gold: [870, 1170], rage: 'Heads Will Roll!',
     skills: {
@@ -261,7 +261,7 @@ export const GRAND_BOSSES = {
   },
 };
 
-export const GRAND_TYPES = Object.keys(GRAND_BOSSES);
-export const isGrandBoss = (type) => GRAND_TYPES.includes(type);
+export const GREAT_TYPES = Object.keys(GREAT_BOSSES);
+export const isGreatBoss = (type) => GREAT_TYPES.includes(type);
 /** The ten of one instance, its lord last. */
-export const grandBossesOf = (den) => GRAND_TYPES.filter((t) => GRAND_BOSSES[t].den === den);
+export const greatBossesOf = (den) => GREAT_TYPES.filter((t) => GREAT_BOSSES[t].den === den);

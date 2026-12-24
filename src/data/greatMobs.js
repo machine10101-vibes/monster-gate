@@ -11,7 +11,7 @@
  */
 import { GREAT_GUARD_RESPAWN } from './greatDens.js';
 
-export const GRAND_MOBS = {
+export const GREAT_MOBS = {
   courtthrall: { den: 'hollowmere', name: 'Court Thrall', kind: 'melee', level: 110, hp: 980, dmg: 12, speed: 3.4, aggro: 16, scale: 2.0, radius: 1.1, gold: [205, 280], plateY: 4.9 },
   bloodacolyte: { den: 'hollowmere', name: 'Blood Acolyte', kind: 'caster', level: 112, hp: 760, dmg: 13, speed: 3.0, aggro: 17, scale: 1.9, radius: 0.95, gold: [215, 295], plateY: 4.7 },
   gravehusk: { den: 'hollowmere', name: 'Gravehusk', kind: 'melee', level: 108, hp: 900, dmg: 12, speed: 4.1, aggro: 16, scale: 1.95, radius: 1.0, gold: [200, 275], plateY: 4.4 },
@@ -19,10 +19,10 @@ export const GRAND_MOBS = {
   hiveguard: { den: 'loomdeep', name: 'Hive Guard', kind: 'melee', level: 116, hp: 1060, dmg: 13, speed: 3.6, aggro: 16, scale: 2.05, radius: 1.1, gold: [220, 300], plateY: 5.0 },
   mothcaller: { den: 'loomdeep', name: 'Moth-Caller', kind: 'caster', level: 118, hp: 800, dmg: 13, speed: 3.1, aggro: 17, scale: 1.9, radius: 0.95, gold: [230, 310], plateY: 4.8 },
 };
-export const GRAND_MOB_TYPES = Object.keys(GRAND_MOBS);
+export const GREAT_MOB_TYPES = Object.keys(GREAT_MOBS);
 /** Those who stand off and throw down a marked line, as the Orc Warlock does (server/world.js). */
-export const GRAND_CASTERS = GRAND_MOB_TYPES.filter((t) => GRAND_MOBS[t].kind === 'caster');
-export const GRAND_MOB_RESPAWN = GREAT_GUARD_RESPAWN;
+export const GREAT_CASTERS = GREAT_MOB_TYPES.filter((t) => GREAT_MOBS[t].kind === 'caster');
+export const GREAT_MOB_RESPAWN = GREAT_GUARD_RESPAWN;
 /** The line a caster's bolt is thrown down, as a screen marks it. World 1 runs it on the fel bolt's clock. */
 export const COURT_BOLT = { markWidth: 1.5, markLength: 10 };
 

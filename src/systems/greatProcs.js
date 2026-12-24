@@ -1,18 +1,18 @@
-import { HOUSE } from '../entities/grandHouse.js';
-import { PROPS } from '../entities/grandProps.js';
+import { HOUSE } from '../entities/greatHouse.js';
+import { PROPS } from '../entities/greatProps.js';
 import { lightningArc, zapBurst } from './skillfx.js';
 
 /**
  * The rare effects of what the twenty bosses of Castle Hollowmere and the Loomdeep leave behind (src/data/rareProcs.js has
  * their names and what they say they do). Each is a small piece of its boss's own fight, in the colours of its house, and
- * most bring up something solid (src/entities/grandProps.js). No dice: the same blow looks the same on every screen.
+ * most bring up something solid (src/entities/greatProps.js). No dice: the same blow looks the same on every screen.
  */
 const TAU = Math.PI * 2;
 /** n of them round the foe: fn(angle, i, cos, sin). */
 const round = (n, fn, a0 = 0) => { for (let i = 0; i < n; i++) { const a = a0 + (i / n) * TAU; fn(a, i, Math.cos(a), Math.sin(a)); } };
 
 /** kit: { near, bonusHit, mend } from rareProcs.js. */
-export function grandProcs({ near, bonusHit, mend }) {
+export function greatProcs({ near, bonusHit, mend }) {
   const dot = (dmg, k) => Math.max(1, dmg * k);
   /** Every other foe within r feels `share` of the blow, and whatever `also` does to it. */
   const splash = (game, m, r, dmg, share, also) => { for (const o of near(game, m, r)) { also?.(o); if (share) bonusHit(game, o, dmg * share); } };
@@ -50,8 +50,8 @@ export function grandProcs({ near, bonusHit, mend }) {
       splash(game, m, 3.4, dmg, 0.35);
     },
     // A great axe falls out of nowhere.
-    headsman(game, m, dmg, x, y, z) {
-      const { v, gy, mid, hot } = burst(game, HOUSE.headsman, x, y, z, 2.6);
+    hask(game, m, dmg, x, y, z) {
+      const { v, gy, mid, hot } = burst(game, HOUSE.hask, x, y, z, 2.6);
       up(v, 'axefall', x, gy + 4.6, z, { size: 1.15, life: 0.24, vel: [0, -19, 0] });
       up(v, 'axefall', x, gy - 0.25, z, { size: 1.15, life: 1.05, delay: 0.23, deep: 0, tilt: 0.12 });
       v.streak({ x, y: gy + 5.4, z }, { x, y: gy + 0.2, z }, { color: hot, width: 0.5, life: 0.3 });

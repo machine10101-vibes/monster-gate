@@ -34,7 +34,7 @@ const OF = {
   yetiking: 'ice', snowyeti: 'ice', giantsnowwolf: 'ice', oasiscroc: 'hide', trex: 'hide', sobekar: 'gold', sickleraptor: 'gold', darksycledragon: 'shadow', volcanum: 'fire', lavabudgedragon: 'fire', grandiose: 'water', sandworm: 'stone',
   scorpion: 'venom', velthra: 'blood', thornling: 'blood', skyrend: 'storm', stormfledgling: 'storm', quagmaw: 'bog', bogling: 'bog', grimthresh: 'fire', strawling: 'bone', varkarn: 'stone', tuskbeetle: 'stone', morrowgaunt: 'ghost', gloamhound: 'ghost',
   bellwarden: 'deep', shellscuttler: 'deep', wraith: 'shadow',
-  gravewright: 'soul', grimmaul: 'claw', headsman: 'blood', sercorvin: 'soul', countess: 'blood', vorgrath: 'stone', doctorthorne: 'venom', patchwork: 'storm', evaine: 'water', sunlessduke: 'blood',
+  gravewright: 'soul', grimmaul: 'claw', hask: 'blood', sercorvin: 'soul', countess: 'blood', vorgrath: 'stone', doctorthorne: 'venom', patchwork: 'storm', evaine: 'water', sunlessduke: 'blood',
   courtthrall: 'steel', bloodacolyte: 'blood', gravehusk: 'bone', khezzik: 'amber', siccara: 'petal', brannoch: 'spore', quillmarrow: 'amber', vesskir: 'venom', lumivane: 'moon', omm: 'bog', skolath: 'venom', oletha: 'silk', ysmera: 'shadow',
   silkling: 'shadow', hiveguard: 'amber', mothcaller: 'moon',
 };
@@ -91,7 +91,7 @@ function strikersOf(m) {
   const p = m.model?.parts || {};
   const out = [];
   const add = (node, kind) => node?.isObject3D && out.push({ node, kind });
-  // A body that says itself what it strikes with (src/entities/grandBossAI.js).
+  // A body that says itself what it strikes with (src/entities/greatBossAI.js).
   if (p.strikers) {
     for (const s of p.strikers) add(s.node, s.kind);
     return out;

@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import { sparkDice } from '../engine/sparkDice.js';
-import { BROOD, COURT } from '../data/grandMobs.js';
-import { PROPS } from './grandProps.js';
+import { BROOD, COURT } from '../data/greatMobs.js';
+import { PROPS } from './greatProps.js';
 import { burns, gust, scatter, shock } from './impactFx.js';
 import { monsterEvents } from './monsterDice.js';
 
 /**
  * What breaks out of the floor when a boss of Castle Hollowmere or the Loomdeep strikes. An attack names a kind (`fx` in
- * src/data/grandBosses.js); a kind is the colours it is drawn in, what comes up where it lands (src/entities/grandProps.js)
+ * src/data/greatBosses.js); a kind is the colours it is drawn in, what comes up where it lands (src/entities/greatProps.js)
  * and what flies. Where it lands is the attack's own shape: every spot below lies inside the ground it was marked on.
  *
  *   tele glow debris dust scorch   the mark, the light, the chips, the dust and the burn
@@ -112,7 +112,7 @@ const ARCS = {
 const soilIn = (kind) => ({ chips: kind.debris.slice(0, 3), dust: kind.dust, hot: burns(kind.glow[0]) ? kind.glow[0] : 0 });
 
 /** A strike lands. `api` is the boss's own (src/entities/areaBossAI.js). */
-export function strikeGrand(m, skill, api) {
+export function strikeGreat(m, skill, api) {
   const g = m.game;
   const s = api.SK[skill];
   const kind = KINDS[s.fx];
@@ -205,7 +205,7 @@ function launch(g, kind, s, skill, api, at, y) {
 }
 
 /** Through a windup: light and grit drawn to the hands, or the mouth, that will strike. */
-export function gatherGrand(m, { g, wind, wk, headPoint, bodyPoint }, api) {
+export function gatherGreat(m, { g, wind, wk, headPoint, bodyPoint }, api) {
   if (!wind) return;
   const s = api.SK[wind];
   const kind = KINDS[s.fx];

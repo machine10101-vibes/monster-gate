@@ -12,7 +12,7 @@ import { ROOT, stage } from '../throne-instances/stage.mjs';
 const OUT = process.argv[2] || `${ROOT}agent-logs/great-instances/shots`;
 mkdirSync(OUT, { recursive: true });
 const RAW = process.env.RAW === '1';
-const MODS = ['/src/entities/crawlerModel.js', '/src/data/grandBosses.js', '/src/data/grandMobs.js', '/src/entities/orc.js', ...(RAW ? [] : ['/src/entities/mobFamilies.js', '/src/entities/monsters.js', '/src/entities/limbJoints.js'])];
+const MODS = ['/src/entities/crawlerModel.js', '/src/data/greatBosses.js', '/src/data/greatMobs.js', '/src/entities/orc.js', ...(RAW ? [] : ['/src/entities/mobFamilies.js', '/src/entities/monsters.js', '/src/entities/limbJoints.js'])];
 const { page, close } = await stage(MODS, OUT, `types=${process.env.TYPES || 'khezzik'}&mode=${process.env.MODE || 'turn'}&tw=${process.env.TW || 420}${process.env.ONLY ? `&only=${process.env.ONLY}` : ''}`);
 try {
   const shots = await page.evaluate(async () => {
@@ -35,12 +35,12 @@ try {
     key.position.set(2, 4, 3);
     scene.add(key, new THREE.GridHelper(40, 40, 0x8a8f99, 0x4a4f58));
     const cam = new THREE.PerspectiveCamera(30, TW / TH, 0.1, 400);
-    const { GRAND_BOSSES } = KIT['/src/data/grandBosses.js'];
-    const { GRAND_MOBS } = KIT['/src/data/grandMobs.js'];
+    const { GREAT_BOSSES } = KIT['/src/data/greatBosses.js'];
+    const { GREAT_MOBS } = KIT['/src/data/greatMobs.js'];
     const C = KIT['/src/entities/crawlerModel.js'];
     const MON = KIT['/src/entities/monsters.js'];
     const build = (t) => (C.CRAWLERS.includes(t) ? C.buildCrawler(t) : MON.MONSTER_BUILDERS[t]());
-    const scaleOf = (t) => (GRAND_BOSSES[t] || GRAND_MOBS[t]).scale;
+    const scaleOf = (t) => (GREAT_BOSSES[t] || GREAT_MOBS[t]).scale;
     const orc = KIT['/src/entities/orc.js'].buildOrcWarrior?.();
     const log = [];
     const shoot = (obj, ang, size, look = 0.45, zoom = 1) => {
@@ -69,7 +69,7 @@ try {
       obj.add(model.root);
       const bs = scaleOf(type);
       obj.scale.setScalar(bs);
-      const m = { type, id: type, model, obj, state: 'idle', hp: 1, maxHp: 1, flash: 0, x: GRAND_BOSSES[type]?.ring?.x || 0, y: 0, z: GRAND_BOSSES[type]?.ring?.z || 0, yaw: 0, t: 0, baseScale: bs, puppet: true, game: STUB, warn() {}, clearWarn() {} };
+      const m = { type, id: type, model, obj, state: 'idle', hp: 1, maxHp: 1, flash: 0, x: GREAT_BOSSES[type]?.ring?.x || 0, y: 0, z: GREAT_BOSSES[type]?.ring?.z || 0, yaw: 0, t: 0, baseScale: bs, puppet: true, game: STUB, warn() {}, clearWarn() {} };
       const fam = KIT['/src/entities/mobFamilies.js'].FAMILY_BY_TYPE.get(type);
       const { poseJoints } = KIT['/src/entities/limbJoints.js'];
       for (const [st, secs, spd = 0] of plan) {
@@ -102,13 +102,13 @@ try {
       }
     } else {
       for (const t of types) {
-        const size = GRAND_BOSSES[t]?.form === 'crawler' ? scaleOf(t) * 3 : scaleOf(t) * 2.9;
+        const size = GREAT_BOSSES[t]?.form === 'crawler' ? scaleOf(t) * 3 : scaleOf(t) * 2.9;
         const far = (s) => size * (s.part === 'leap' ? 1.7 : 1);
         const rows = [];
         if (mode === 'dead') rows.push([0.4, 0.9, 1.5, 2.2, 3].map((u) => [`${t} dead ${u}`, () => shoot(posed(t, [['idle', 0.3], ['dead', u]]), 0.7, size)]));
         else {
           rows.push([[`${t} idle`, () => shoot(posed(t, [['idle', 0.6]]), 0.6, size)], ['walk', () => shoot(posed(t, [['chase', 0.7, 3]]), 0.9, size)], ['walk 2', () => shoot(posed(t, [['chase', 1.0, 3]]), 0.9, size)], ['walk side', () => shoot(posed(t, [['chase', 1.3, 3]]), Math.PI / 2, size)]]);
-          for (const [k, s] of Object.entries(GRAND_BOSSES[t]?.skills || {}).filter(([k]) => !ONLY || ONLY.includes(k))) rows.push([[`${k} (${s.part}) wind`, () => shoot(posed(t, [['idle', 0.2], [`${k}wind`, s.wind]]), 0.6, far(s))], ['wind side', () => shoot(posed(t, [['idle', 0.2], [`${k}wind`, s.wind]]), Math.PI / 2, far(s))], ['strike', () => shoot(posed(t, [['idle', 0.2], [`${k}wind`, s.wind], [k, s.strike * 0.45]]), 0.6, far(s))], ['end side', () => shoot(posed(t, [['idle', 0.2], [`${k}wind`, s.wind], [k, s.strike]]), Math.PI / 2, far(s))]]);
+          for (const [k, s] of Object.entries(GREAT_BOSSES[t]?.skills || {}).filter(([k]) => !ONLY || ONLY.includes(k))) rows.push([[`${k} (${s.part}) wind`, () => shoot(posed(t, [['idle', 0.2], [`${k}wind`, s.wind]]), 0.6, far(s))], ['wind side', () => shoot(posed(t, [['idle', 0.2], [`${k}wind`, s.wind]]), Math.PI / 2, far(s))], ['strike', () => shoot(posed(t, [['idle', 0.2], [`${k}wind`, s.wind], [k, s.strike * 0.45]]), 0.6, far(s))], ['end side', () => shoot(posed(t, [['idle', 0.2], [`${k}wind`, s.wind], [k, s.strike]]), Math.PI / 2, far(s))]]);
         }
         out[`${t}-${mode}`] = sheet(rows);
       }

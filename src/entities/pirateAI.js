@@ -15,7 +15,7 @@ import { EMBER_BOLT, MAGMA } from '../data/magmaLord.js';
 import { HELL, HELL_BOLT } from '../data/pitTyrant.js';
 import { SUN, TOMB_BOLT } from '../data/greatSphinx.js';
 import { buildChainWarden, buildCinderThrall, buildCyclopsBrute, buildCyclopsHurler, buildEmbalmer, buildEmberCaster, buildFlamecaller, buildFurnaceWarden, buildHellcaller, buildHerdmaster, buildRavager, buildStoneSeer, buildSunVizier, buildTombJackal } from './giantModel.js';
-import { BROOD, COURT, COURT_BOLT, GRAND_CASTERS, GRAND_MOBS } from '../data/grandMobs.js';
+import { BROOD, COURT, COURT_BOLT, GREAT_CASTERS, GREAT_MOBS } from '../data/greatMobs.js';
 import { BROOD_RIGS } from './broodModel.js';
 import { COURT_RIGS } from './courtModel.js';
 import { monsterDice, monsterEvents } from './monsterDice.js';
@@ -50,7 +50,7 @@ import { scatter, shock, spray } from './impactFx.js';
  * whose shot is a boulder or a bolt of fire thrown from the left hand. So do the demons of Hellmaw and the dead guard of
  * the Tomb of Riddles: the Ravager and the Tomb Jackal as corsairs, Krazhul the Chain-Warden as the First Mate, and the
  * Hellcaller, the Embalmer and Horemkhu the Sun-Vizier as gunners. The guards of the two great instances
- * (src/data/grandMobs.js) are the last of them: the Court Thrall, the Gravehusk and the Hive Guard as corsairs, the Blood
+ * (src/data/greatMobs.js) are the last of them: the Court Thrall, the Gravehusk and the Hive Guard as corsairs, the Blood
  * Acolyte and the Moth-Caller as gunners.
  *
  * Solo, `think` runs them. On World 1 the server runs them and sends `windup` and `attack`, which
@@ -62,13 +62,13 @@ const DEEP = [0x6ae8ff, 0xb8f4ff, 0x3ab8d8];
 const BONES = [0xd9cfb4, 0xe6dcc2, 0xa09474, 0x6aff9a];
 
 /** Those of the two great instances who go on two legs; the Silkling is src/entities/silklingAI.js. */
-const GREAT_GUARDS = Object.keys(GRAND_MOBS).filter((t) => GRAND_MOBS[t].kind !== 'crawler');
+const GREAT_GUARDS = Object.keys(GREAT_MOBS).filter((t) => GREAT_MOBS[t].kind !== 'crawler');
 
 /** The poses here keep the blow's own time (src/entities/strokes.js): Monster.animate need not show them ahead of it. */
 export const LEAD = 0;
 export const TYPES = new Set(['pirate', 'cursedpirate', 'corsair', 'drownedpirate', 'gunner', 'firstmate', 'darkelfblade', 'darkelfhexer', 'shadowguard', 'darkdwarfaxe', 'darkdwarfbolt', 'slagmaster', 'cyclopsbrute', 'cyclopshurler', 'herdmaster', 'stoneseer', 'cinderthrall', 'embercaster', 'furnacewarden', 'flamecaller', 'hellbrute', 'hellcaller', 'chainwarden', 'tombjackal', 'embalmer', 'sunvizier', ...GREAT_GUARDS]);
 /** Those who stand off and shoot down a marked line: the gunner's pistol, the hexer's bolt of shadow, the arbalest's crossbow, a giant's boulder, a cinderkin's fire, a demon's burning skull, the tomb's scarabs and its noon. */
-const SHOOTERS = new Set(['gunner', 'darkelfhexer', 'darkdwarfbolt', 'cyclopshurler', 'stoneseer', 'embercaster', 'flamecaller', 'hellcaller', 'embalmer', 'sunvizier', ...GRAND_CASTERS]);
+const SHOOTERS = new Set(['gunner', 'darkelfhexer', 'darkdwarfbolt', 'cyclopshurler', 'stoneseer', 'embercaster', 'flamecaller', 'hellcaller', 'embalmer', 'sunvizier', ...GREAT_CASTERS]);
 /** The dark elves: their steel leaves violet light, not gold. */
 const ELVES = new Set(['darkelfblade', 'darkelfhexer', 'shadowguard']);
 /** The dark dwarfs: their iron leaves the light of the forge. */
@@ -118,7 +118,7 @@ export const DEFS = {
   tombjackal: { name: 'Tomb Jackal', hp: 840, radius: 1, speed: 3.9, dmg: 11, gold: [180, 250], aggro: 16, build: buildTombJackal },
   embalmer: { name: 'The Embalmer', hp: 650, radius: 0.95, speed: 3.0, dmg: 12, gold: [190, 260], aggro: 17, build: buildEmbalmer },
   sunvizier: { name: 'Horemkhu, the Sun-Vizier', hp: 3000, radius: 1.25, speed: 3.1, dmg: 15, gold: [780, 1040], aggro: 19, build: buildSunVizier },
-  ...Object.fromEntries(GREAT_GUARDS.map((t) => { const { name, hp, radius, speed, dmg, gold, aggro } = GRAND_MOBS[t]; return [t, { name, hp, radius, speed, dmg, gold, aggro, build: COURT_RIGS[t] || BROOD_RIGS[t] }]; })),
+  ...Object.fromEntries(GREAT_GUARDS.map((t) => { const { name, hp, radius, speed, dmg, gold, aggro } = GREAT_MOBS[t]; return [t, { name, hp, radius, speed, dmg, gold, aggro, build: COURT_RIGS[t] || BROOD_RIGS[t] }]; })),
 };
 
 export const FX = {
@@ -183,11 +183,11 @@ FX.embalmer = { ...FX.pirate, ...TOMB_FX, burst: [SUN.linen, SUN.linenDeep, SUN.
 FX.sunvizier = { ...FX.pirate, ...TOMB_FX, burst: [SUN.linen, SUN.gold, SUN.lapis], death: [SUN.linen, SUN.gold, SUN.lapis, SUN.sunHi], plateY: 7.4 };
 const COURT_FX = { ...FX.pirate, spark: [COURT.white, COURT.blood, 0xffffff], tele: COURT.blood, heavy: true };
 const BROOD_FX = { ...FX.pirate, spark: [BROOD.violetHi, BROOD.silver, 0xffffff], tele: BROOD.violet, heavy: true };
-FX.courtthrall = { ...COURT_FX, burst: [COURT.plate, COURT.plateHi, COURT.clothHi], death: [COURT.plateDeep, COURT.plateHi, COURT.clothHi, COURT.blood], plateY: GRAND_MOBS.courtthrall.plateY };
-FX.bloodacolyte = { ...COURT_FX, burst: [COURT.cloth, COURT.clothHi, COURT.blood], death: [COURT.cloth, COURT.clothHi, COURT.trim, COURT.bloodHi], plateY: GRAND_MOBS.bloodacolyte.plateY };
-FX.gravehusk = { ...COURT_FX, burst: [COURT.fleshDeep, COURT.bone, COURT.earth], death: [COURT.earth, COURT.bone, COURT.fleshDeep, COURT.soul], plateY: GRAND_MOBS.gravehusk.plateY };
-FX.hiveguard = { ...BROOD_FX, burst: [BROOD.chitin, BROOD.chitinHi, BROOD.amber], death: [BROOD.chitinDeep, BROOD.chitinHi, BROOD.amber, BROOD.venom], plateY: GRAND_MOBS.hiveguard.plateY };
-FX.mothcaller = { ...BROOD_FX, burst: [BROOD.silkDeep, BROOD.silk, BROOD.moon], death: [BROOD.silkDeep, BROOD.silk, BROOD.moon, 0xffffff], plateY: GRAND_MOBS.mothcaller.plateY };
+FX.courtthrall = { ...COURT_FX, burst: [COURT.plate, COURT.plateHi, COURT.clothHi], death: [COURT.plateDeep, COURT.plateHi, COURT.clothHi, COURT.blood], plateY: GREAT_MOBS.courtthrall.plateY };
+FX.bloodacolyte = { ...COURT_FX, burst: [COURT.cloth, COURT.clothHi, COURT.blood], death: [COURT.cloth, COURT.clothHi, COURT.trim, COURT.bloodHi], plateY: GREAT_MOBS.bloodacolyte.plateY };
+FX.gravehusk = { ...COURT_FX, burst: [COURT.fleshDeep, COURT.bone, COURT.earth], death: [COURT.earth, COURT.bone, COURT.fleshDeep, COURT.soul], plateY: GREAT_MOBS.gravehusk.plateY };
+FX.hiveguard = { ...BROOD_FX, burst: [BROOD.chitin, BROOD.chitinHi, BROOD.amber], death: [BROOD.chitinDeep, BROOD.chitinHi, BROOD.amber, BROOD.venom], plateY: GREAT_MOBS.hiveguard.plateY };
+FX.mothcaller = { ...BROOD_FX, burst: [BROOD.silkDeep, BROOD.silk, BROOD.moon], death: [BROOD.silkDeep, BROOD.silk, BROOD.moon, 0xffffff], plateY: GREAT_MOBS.mothcaller.plateY };
 FX.drownedpirate = {
   ...FX.cursedpirate,
   spark: [0xd0f6ff, 0x6ae8ff, 0xffffff],
@@ -551,7 +551,7 @@ function firePistol(m, ax, ay, az, looksOnly) {
     g.audio.tone(140, 0.16, 'triangle', 0.1, -60);
     return;
   }
-  if (GRAND_CASTERS.includes(m.type)) {
+  if (GREAT_CASTERS.includes(m.type)) {
     // The Duke's priests cast blood, the moth-callers moonlight: light and motes off the hand, and no powder smoke.
     const moon = m.type === 'mothcaller';
     g.vfx?.flash?.(at.x, at.y, at.z, moon ? BROOD.moon : COURT.blood, 2.6, 0.16);

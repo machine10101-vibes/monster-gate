@@ -12,7 +12,7 @@ await vite.listen();
 const browser = await chromium.launch({ args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const errs = [];
 const HUNTERS = {
-  court: [['dukeset', 'dukesword', 'warrior'], ['kennelset', 'kennelbow', 'ranger'], ['countessset', 'countessstaff', 'mage'], ['headsmanset', 'headsmanmaul', 'paladin'], ['plagueset', 'plaguedagger', 'rogue']],
+  court: [['dukeset', 'dukesword', 'warrior'], ['kennelset', 'kennelbow', 'ranger'], ['countessset', 'countessstaff', 'mage'], ['haskset', 'haskmaul', 'paladin'], ['plagueset', 'plaguedagger', 'rogue']],
   castle: [['corvinset', 'corvinsword', 'warrior'], ['gravewrightset', 'gravewrightbow', 'ranger'], ['evaineset', 'evainestaff', 'mage'], ['gargoyleset', 'gargoylemaul', 'paladin'], ['patchworkset', 'patchworkdagger', 'rogue']],
   hive: [['khezzikset', 'khezziksword', 'warrior'], ['quillset', 'quillbow', 'ranger'], ['ysmeraset', 'ysmerastaff', 'mage'], ['brannochset', 'brannochmaul', 'paladin'], ['siccaraset', 'siccaradagger', 'rogue']],
   brood: [['skolathset', 'skolathsword', 'warrior'], ['vesskirset', 'vesskirbow', 'ranger'], ['lumivaneset', 'lumivanestaff', 'mage'], ['ommset', 'ommmaul', 'paladin'], ['ysmeraset2', 'ysmeradagger', 'rogue']],

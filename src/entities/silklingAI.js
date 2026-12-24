@@ -1,4 +1,4 @@
-import { GRAND_MOBS } from '../data/grandMobs.js';
+import { GREAT_MOBS } from '../data/greatMobs.js';
 import { clamp } from '../engine/voxel.js';
 import { TAU, angDiff, stateClock } from './beastMove.js';
 import { blowTime, worldBlow } from './blow.js';
@@ -10,7 +10,7 @@ import { attackClock } from './strokes.js';
  * World 1 the server runs it (`windup`, `attack`); solo, `think` does. It moves as the great ones of its kind do
  * (src/entities/crawlerAI.js).
  */
-const MOB = GRAND_MOBS.silkling;
+const MOB = GREAT_MOBS.silkling;
 const WIND = 0.55;
 const BITE = 0.32;
 const REACH = 2.9;

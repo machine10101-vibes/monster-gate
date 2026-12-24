@@ -3,7 +3,7 @@ import { RELIC_GEAR } from '../data/instanceRelics.js';
 import { comboStyle } from './attackCombos.js';
 import { METALS } from '../data/metals.js';
 import { LEGEND_SWORD_IDS } from '../data/legendSwords.js';
-import { GRAND_GREATSWORDS } from '../data/grandGear.js';
+import { GREAT_GREATSWORDS } from '../data/greatGear.js';
 
 const has = (value, pattern) => pattern.test(String(value || '').toLowerCase());
 const ONE_HANDED_HAMMERS = new Set([
@@ -17,7 +17,7 @@ const ONE_HANDED_HAMMERS = new Set([
 ]);
 
 /** Greatswords named for themselves or for their boss, so their kind cannot be read from the name. */
-const NAMED_GREATSWORDS = new Set([...LEGEND_SWORD_IDS, ...GRAND_GREATSWORDS]);
+const NAMED_GREATSWORDS = new Set([...LEGEND_SWORD_IDS, ...GREAT_GREATSWORDS]);
 
 export function weaponFamily(item = {}, heldKind = item.held || '') {
   const held = String(heldKind || item.held || item.id || '').toLowerCase();

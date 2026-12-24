@@ -1,11 +1,11 @@
 import { hash3 } from '../engine/voxel.js';
-import { BROOD } from '../data/grandMobs.js';
+import { BROOD } from '../data/greatMobs.js';
 import { both, carveForm, ell, hoop, horn, links, path, slab, toneAt, vnoise, web } from './giantForm.js';
 import { greedyGeometry } from './greedyMesh.js';
 import { GLOW } from './piratePaint.js';
 
 /**
- * What the attacks of the two great instances bring up out of the floor or send across it (src/entities/grandFx.js,
+ * What the attacks of the two great instances bring up out of the floor or send across it (src/entities/greatFx.js,
  * drawn by src/engine/risers.js). Each stands on y = 0 and is about two metres tall at size 1, facing +z.
  */
 const U = 0.1;
@@ -73,7 +73,7 @@ export const PROPS = {
   bat: carve(1.6, [-11, 11, -3, 5, -4, 5], [ell('body', [0, 0.6, 0], [1.5, 1.6, 2.8]), ...both((s) => [web('wing', [s * 1, 0.6, 1], [s * 10, 2.6, 0], [s * 1, 0.4, -2], [s * 7, 1.4, -3.4], 0.5, { dip: 0.3 }), horn('ear', [s * 0.8, 1.6, 2], [s * 0.4, 1, 0], 2.2, 0.6)])], (q) => (q.tag === 'body' && q.z > 2.2 && Math.abs(Math.abs(q.x) - 0.7) < 0.4 ? lamp(0xff3048) : q.tag === 'wing' ? toneAt([0x1a0a14, 0x34101e, 0x541828], q.shape.at(q.x, q.y, q.z).t * 0.9) : 0x1c1218)),
   bee: carve(2, [-3, 3, -2, 3, -3, 3], [ell('body', [0, 0, 0], [1.2, 1.1, 2]), ...both((s) => web('wing', [s * 0.4, 0.9, 0.4], [s * 2.6, 2.2, 0.6], [s * 0.4, 0.9, -0.4], [s * 2.2, 2, -1.2], 0.3))], (q) => (q.tag === 'wing' ? 0xf4ecd0 : Math.abs(((q.z + 9) % 1.4) - 0.7) < 0.35 ? 0x201408 : lamp(0xffb020))),
   blade: carve(1.8, [-7, 7, -1, 2, -4, 6], [path('arc', [[-6, 0, -2], [-3, 0, 2.6], [0, 0, 4], [3, 0, 2.6], [6, 0, -2]], 0.8, 0.8, { hard: true })], () => lamp(0xffffff)),
-  // What the bosses' own weapons call up (src/systems/grandProcs.js).
+  // What the bosses' own weapons call up (src/systems/greatProcs.js).
   hound: carve(1.5, [-5, 5, 0, 14, -10, 11], [ell('body', [0, 7.6, 1], [2.3, 2.5, 5.4]), ell('body', [0, 8.4, 4.4], [2.7, 2.9, 2.7]), path('neck', [[0, 9, 5], [0, 10.6, 7]], 2, 1.7), ell('head', [0, 10.8, 8], [1.9, 1.7, 2]), slab('jaw', [0, 10, 9.8], [1.1, 0.7, 1.4], 0.4), ...both((k) => [horn('ear', [k * 1.2, 12, 7.2], [k * 0.4, 1, -0.5], 2.4, 0.8), path('leg', [[k * 1.6, 6.6, 5], [k * 1.8, 3.4, 7], [k * 1.8, 0.6, 9]], 1, 0.6), path('leg', [[k * 1.5, 6.8, -3], [k * 1.8, 4, -6.6], [k * 1.8, 1, -8.4]], 1.2, 0.6)]), path('tail', [[0, 8.6, -4], [0, 10, -7], [0, 12.6, -8.6]], 0.8, 0.3)], (q) => (q.tag === 'head' && q.z > 8.8 && q.y > 10.8 && Math.abs(Math.abs(q.x) - 0.9) < 0.5 ? lamp(0xffb43a) : q.tag === 'jaw' && q.y < 9.8 ? 0xe8dcc0 : flat([0x0e0b0a, 0x1c1614, 0x2c2320, 0x40342e], q))),
   axefall: carve(1.6, [-15, 15, -1, 34, -3, 3], [path('haft', [[0, 8, 0], [0, 33, 0]], 0.9, 0.9, { hard: true }), ...both((k) => web('edge', [k * 1, 13, 0], [k * 13, 18, 0], [k * 1, 6, 0], [k * 12, 0, 0], 0.7, { dip: 0 })), slab('eye', [0, 9.6, 0], [2.2, 4.6, 1.6], 0.5), hoop('eye', [0, 32, 0], 1.6, 0.6, 'z')], (q) => (q.tag === 'edge' ? (Math.abs(q.x) > 11.2 ? lamp(0xff4a58) : Math.abs(q.x) > 9.4 ? 0xe4e8f4 : flat([0x4a4c58, 0x6a6e7c, 0x8c92a4, 0xb0b6c4], q, 0.1)) : q.tag === 'haft' ? (Math.abs(Math.sin(q.y * 1.1 + q.x)) < 0.24 ? 0x8a1420 : flat(WOOD, q)) : flat(IRON, q, 0.2))),
   rider: carve(1.4, [-8, 8, 0, 34, -16, 17], [ell('horse', [0, 14, -1], [3.4, 3.6, 8]), path('horse', [[0, 15, 5], [0, 20, 9], [0, 22, 11]], 2.8, 1.6), ell('horse', [0, 21, 13], [1.5, 1.7, 3]), ...both((k) => [path('horse', [[k * 2, 12, 5], [k * 2.2, 8, 9], [k * 2.2, 3, 12]], 1.3, 0.7), path('horse', [[k * 2, 12, -7], [k * 2.4, 7, -11], [k * 2.4, 2, -14]], 1.5, 0.7), path('man', [[k * 2, 18, 0], [k * 4, 13, 2]], 1.4, 1)]), web('mane', [0, 24, 10], [0, 17, 2], [0, 21, 11], [0, 15, 4], 0.7), web('tail', [0, 16, -8], [0, 13, -15], [0, 12, -8], [0, 7, -14], 0.7), slab('man', [0, 23, -0.6], [3.2, 4.4, 2], 1), ...both((k) => ell('man', [k * 3.6, 26, -0.6], [1.8, 1.7, 1.8])), hoop('neck', [0, 27.8, -0.6], 1.2, 0.6), path('lance', [[4.4, 21, -6], [4, 22, 16]], 0.7, 0.2, { hard: true })], (q) => (q.tag === 'neck' || q.tag === 'mane' || q.tag === 'tail' || (q.tag === 'lance' && q.z > 9) ? lamp(q.y > 26 ? 0xd8fff0 : 0x3cd8b8) : q.tag === 'horse' && q.z > 13 && q.y > 21.4 && Math.abs(q.x) > 0.8 ? lamp(0x7af4dc) : flat(q.tag === 'horse' ? [0x0c0f16, 0x161c28, 0x242e40, 0x384660] : [0x1c2536, 0x33415c, 0x5a6c8c, 0x96a8c6], q, 0.06))),

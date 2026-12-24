@@ -1,12 +1,12 @@
 /**
  * Small things sculpted again and again on what the bosses of Castle Hollowmere and the Loomdeep leave: skulls, grave
- * lamps, mushrooms, webs, bees, a centipede's body, the black sun. `H` is the house (grandHouse.js) whose colours they
+ * lamps, mushrooms, webs, bees, a centipede's body, the black sun. `H` is the house (greatHouse.js) whose colours they
  * take; `f` is any sheet of forgeKit's or regalia's.
  */
 import { hash3 } from '../engine/voxel.js';
 import { met, tone, lerp, track, disc, chain, smooth } from './forgeKit.js';
 import { wrapT } from './forgedBeasts.js';
-import { HOUSE, at } from './grandHouse.js';
+import { HOUSE, at } from './greatHouse.js';
 
 export const TAU = Math.PI * 2;
 export const round = (n, fn, o = 0) => { for (let i = 0; i < n; i++) { const a = (i / n) * TAU + o; fn(Math.cos(a), Math.sin(a), i, a); } };

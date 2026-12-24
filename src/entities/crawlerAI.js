@@ -7,7 +7,7 @@ import { howOf, strokeAt, turning } from './strokes.js';
 /**
  * How the many-legged brood of the Loomdeep moves (src/entities/crawlerModel.js). One posture for all of them: a body
  * that rears, crouches, twists and springs; feet that stay where they are put while it does; and whatever else each
- * has to fight with. Their attacks play these parts (src/entities/areaBossAI.js, src/data/grandBosses.js):
+ * has to fight with. Their attacks play these parts (src/entities/areaBossAI.js, src/data/greatBosses.js):
  *
  *   slam    reared up on the back legs, then all of it down      sting   the tail drawn up, then over its head
  *   sweep   wound round to one side, then across                 clamp   the arms spread wide, then shut

@@ -1,13 +1,13 @@
 import { hash3 } from '../engine/voxel.js';
 import { forge, met, tone, blend, lerp, prof } from './forgeKit.js';
 import { wrapT } from './forgedBeasts.js';
-import { HOUSE, at, cell } from './grandHouse.js';
-import { TAU, both, round, drip } from './grandParts.js';
+import { HOUSE, at, cell } from './greatHouse.js';
+import { TAU, both, round, drip } from './greatParts.js';
 import { stood } from './materialsPitTomb.js';
 
 /**
  * Catalog, bag, Exchange and ground models of what the ten monsters of Castle Hollowmere and the Loomdeep leave behind
- * (src/data/grandGear.js), in the fine grain and the colours of what is made from them (grandHouse.js). Sculpted
+ * (src/data/greatGear.js), in the fine grain and the colours of what is made from them (greatHouse.js). Sculpted
  * standing, as the parts from the Hellmaw and the Tomb of Riddles are (materialsPitTomb.js).
  */
 
@@ -300,7 +300,7 @@ function loommotherleg() {
   return stood(f.done(), 1.4);
 }
 
-export const GRAND_PARTS = {
+export const GREAT_PARTS = {
   kennelpelt, kennelfang, weepingstone, gargoylehorn, stitchedhide, stormrod, amberchitin, amberbarb, palechitin, reapingclaw, hornetplate, matriarchsting,
   moondust, moonfeeler, birthsilk, milktooth, centiplate, centileg, starsilk, silverspinneret, loommotherleg,
 };

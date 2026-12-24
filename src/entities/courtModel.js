@@ -7,7 +7,7 @@ import { rigOf } from './giantRig.js';
 /**
  * The court of Castle Hollowmere, on the swordsman's skeleton: the Duke who sold the morning, the nine who serve him,
  * and the thralls, chaplains and husks who guard his halls. What they are wearing when they fall is what they leave
- * (src/data/grandGear.js), so each has a cut and a colour of its own. Lengths are in the skeleton's units; +z is the
+ * (src/data/greatGear.js), so each has a cut and a colour of its own. Lengths are in the skeleton's units; +z is the
  * way they face; every ramp runs dark to light.
  */
 
@@ -28,7 +28,7 @@ const LINEN = [0x4a4438, 0x6e6654, 0x948a74, 0xb8ae96, 0xd8d0ba, 0xf0eadc];
 const BUILD = {
   gravewright: { W: 11.4, D: 7, belly: 0.1, arm: 4.5, leg: 4.9, shoulderX: 16, legX: 6, neck: 3.6, K: 1.5 },
   grimmaul: { W: 14.6, D: 9.4, belly: 0, arm: 5.7, leg: 5.8, shoulderX: 19.4, legX: 7, neck: 6.2, K: 1.45 },
-  headsman: { W: 15, D: 9.4, belly: 0.85, arm: 6.2, leg: 6.2, shoulderX: 20, legX: 7.4, neck: 5.6, K: 1.5 },
+  hask: { W: 15, D: 9.4, belly: 0.85, arm: 6.2, leg: 6.2, shoulderX: 20, legX: 7.4, neck: 5.6, K: 1.5 },
   sercorvin: { W: 12.4, D: 7.6, belly: 0, arm: 5, leg: 5.4, shoulderX: 17.4, legX: 6.6, neck: 4.4, K: 1.5 },
   countess: { W: 8.4, D: 5.6, belly: 0, arm: 2.8, leg: 3.9, shoulderX: 11.4, legX: 4.8, neck: 2.3, K: 1.6 },
   vorgrath: { W: 14.6, D: 9, belly: 0, arm: 6, leg: 6.4, shoulderX: 20, legX: 7.6, neck: 5.4, K: 1.5 },
@@ -42,7 +42,7 @@ const BUILD = {
 };
 /** Where each one's mouth, or the light of its eyes, is: metres ahead and up, before its scale. */
 export const COURT_FACES = {
-  gravewright: { fwd: 0.2, up: 1.54 }, grimmaul: { fwd: 0.4, up: 1.5 }, headsman: { fwd: 0.2, up: 1.54 }, sercorvin: { fwd: 0.02, up: 1.56 }, countess: { fwd: 0.18, up: 1.53 },
+  gravewright: { fwd: 0.2, up: 1.54 }, grimmaul: { fwd: 0.4, up: 1.5 }, hask: { fwd: 0.2, up: 1.54 }, sercorvin: { fwd: 0.02, up: 1.56 }, countess: { fwd: 0.18, up: 1.53 },
   vorgrath: { fwd: 0.3, up: 1.54 }, doctorthorne: { fwd: 0.42, up: 1.46 }, patchwork: { fwd: 0.24, up: 1.54 }, evaine: { fwd: 0.18, up: 1.53 }, sunlessduke: { fwd: 0.2, up: 1.57 },
   brannoch: { fwd: 0.2, up: 1.54 }, quillmarrow: { fwd: 0.22, up: 1.48 }, oletha: { fwd: 0.18, up: 1.54 },
 };
@@ -208,8 +208,8 @@ function grimmaul(parts, piece) {
 
 const HOOD = [0x1c0408, 0x34080e, 0x520c14, 0x74121c, 0x9a1c26, 0xbe3238];
 const BRAWN = [0x4a3028, 0x6a463a, 0x8a604e, 0xaa7c66, 0xc49a82, 0xdcb8a0];
-function headsman(parts, piece) {
-  const B = man(parts, piece, BUILD.headsman, {
+function hask(parts, piece) {
+  const B = man(parts, piece, BUILD.hask, {
     skin: BRAWN,
     head: (K) => carveForm({
       K, box: [-12, 12, -10, 27, -14, 12], blend: 1.4, shell: 0.6, core: HOOD[0],
@@ -890,6 +890,6 @@ function gravehusk(parts, piece) {
   parts.strikers = [parts.elbowR, parts.elbowL].map((node) => ({ node, kind: 'claw' }));
 }
 
-const COURT_BUILD = { gravewright, grimmaul, headsman, sercorvin, countess, vorgrath, doctorthorne, patchwork, evaine, sunlessduke, courtthrall, bloodacolyte, gravehusk };
+const COURT_BUILD = { gravewright, grimmaul, hask, sercorvin, countess, vorgrath, doctorthorne, patchwork, evaine, sunlessduke, courtthrall, bloodacolyte, gravehusk };
 /** Each builds a model: `COURT_RIGS[type]()`. */
 export const COURT_RIGS = Object.fromEntries(Object.entries(COURT_BUILD).map(([k, fn], i) => [k, rigOf(`hw${i}`, fn)]));

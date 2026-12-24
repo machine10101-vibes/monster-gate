@@ -4,10 +4,10 @@ import { hash3 } from '../engine/voxel.js';
 import { HOLLOWMERE, HOLLOWMERE_KIT } from '../data/greatKits.js';
 import { lin, mirrored, mistSheet, pourSheet, roomLight as lit } from './denCraft.js';
 import { buildWardedDen } from './wardedDen.js';
-import * as P from './castleProps.js';
+import * as P from './hollowmereProps.js';
 
 /**
- * Castle Hollowmere (its floor plan: src/data/greatDens.js; its ten bosses: src/data/grandBosses.js): a duke's castle
+ * Castle Hollowmere (its floor plan: src/data/greatDens.js; its ten bosses: src/data/greatBosses.js): a duke's castle
  * that went to the bottom of a lake with its candles lit, and has gone on burning them.
  *
  *   the way in    a gatehouse under the water's roof, a causeway that doubles back across the moat, a graveyard dug from below

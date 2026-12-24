@@ -1,4 +1,4 @@
-import { buildBridgePier, buildCoach, buildGateTower, buildHeadstone, buildLampPost, buildReeds, buildRubble, buildStatue, buildWreck } from './castleProps.js';
+import { buildBridgePier, buildCoach, buildGateTower, buildHeadstone, buildLampPost, buildReeds, buildRubble, buildStatue, buildWreck } from './hollowmereProps.js';
 import { buildFangs, buildGiantRib, buildHellBowl, buildRift, buildSealShard, buildSkullHeap } from './hellProps.js';
 import { buildCocoon, buildIdol, buildPrayerPost, buildSilkLamp, buildTempleBlocks, buildWeb, buildWellHead, buildWoundPillar } from './loomProps.js';
 import { buildAmphorae, buildBuriedSphinx, buildDrift, buildObelisk, buildPaintedPillar, buildSunBowl } from './tombProps.js';

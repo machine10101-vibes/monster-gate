@@ -1,19 +1,19 @@
-import { GRAND_BOSSES, GRAND_COOLDOWN, GRAND_LORD_COOLDOWN, GRAND_RAGE, GRAND_TYPES } from '../data/grandBosses.js';
-import { BROOD, COURT } from '../data/grandMobs.js';
-import { GRAND_KITS, inHollowmere, inLoomdeep } from '../data/greatKits.js';
+import { GREAT_BOSSES, GREAT_COOLDOWN, GREAT_LORD_COOLDOWN, GREAT_RAGE, GREAT_TYPES } from '../data/greatBosses.js';
+import { BROOD, COURT } from '../data/greatMobs.js';
+import { GREAT_KITS, inHollowmere, inLoomdeep } from '../data/greatKits.js';
 import { makeAreaBoss } from './areaBossAI.js';
 import { ease3 } from './beastMove.js';
 import { BROOD_RIGS } from './broodModel.js';
 import { COURT_FACES, COURT_RIGS } from './courtModel.js';
 import { FACES, buildCrawler, crawl, crawlerDead } from './crawlerAI.js';
-import { KINDS, gatherGrand, strikeGrand } from './grandFx.js';
+import { KINDS, gatherGreat, strikeGreat } from './greatFx.js';
 import { monsterEvents } from './monsterDice.js';
 import { silkling } from './silklingAI.js';
 
 /**
  * The twenty bosses of Castle Hollowmere and the Loomdeep: one family. Each runs on the shared boss brain
- * (src/entities/areaBossAI.js) over the attacks in src/data/grandBosses.js; the ten who stand on two legs are posed
- * there, the rest by src/entities/crawlerAI.js; what their attacks do to the floor is in src/entities/grandFx.js. What
+ * (src/entities/areaBossAI.js) over the attacks in src/data/greatBosses.js; the ten who stand on two legs are posed
+ * there, the rest by src/entities/crawlerAI.js; what their attacks do to the floor is in src/entities/greatFx.js. What
  * is here is what is each one's own: the light they carry, how they stand, and what never quite stops moving on them.
  */
 const TAU = Math.PI * 2;
@@ -43,7 +43,7 @@ const OWN = {
     pal: [0xffb04a, 0xffe0a0, C.stone, C.earth], stand: { lean: 0.42, rx: -0.5, rz: 0.36, re: -0.9, rb: -0.7, lx: -0.5, lz: 0.4, le: -0.9, crouch: 0.26, hx: -0.3 }, tail: true,
     live(m, { g, headPoint, enraged }) { for (const { R } of monsterEvents(m, 'breath', enraged ? 14 : 5)) { const h = headPoint(m); g.fx.emit(h.x, h.y - 0.3, h.z, Math.sin(m.yaw) * 1.6 + (R() - 0.5), 0.2, Math.cos(m.yaw) * 1.6 + (R() - 0.5), 0xd8d8e0, 0.09, 0.6, -0.4); } },
   },
-  headsman: {
+  hask: {
     pal: [C.blood, C.bloodHi, C.plate, C.bloodDeep], ends: { slam: { rb: 0.42 } },
     live(m, { g, bodyPoint }, k) { for (const { R } of monsterEvents(m, 'drip', 5)) mote(m, g, bodyPoint(m, 0.2 * k, 1.1 * k, -0.4 * k), 0.8, [C.blood, C.bloodDeep], R, { up: -0.4, g: 6, life: 0.7 }); },
   },
@@ -121,12 +121,12 @@ const bareHanded = (rig) => () => {
 };
 
 function make(type) {
-  const b = GRAND_BOSSES[type];
+  const b = GREAT_BOSSES[type];
   const own = OWN[type];
   const [light, heart, chip, chip2] = own.pal;
   const roles = Object.fromEntries(Object.entries(b.skills).map(([k, s]) => [k, s.part]));
   const man = b.form === 'man';
-  const kit = GRAND_KITS[type];
+  const kit = GREAT_KITS[type];
   const { scale } = b;
   const pal = { tele: light, glow: [light, heart, light, 0xffffff], debris: [chip, chip2, chip, light], dust: chip, arc: { color: light, hot: heart }, scorch: 0, beam: light, flare: [((light >> 16) & 255) / 620, ((light >> 8) & 255) / 620, (light & 255) / 620] };
   const plateY = (man ? 2.12 : FACES[type].up + (type === 'ysmera' ? 1.4 : type === 'khezzik' ? 1.9 : 0.9)) * scale;
@@ -136,13 +136,13 @@ function make(type) {
     def: { name: b.name, hp: b.hp, radius: b.radius, speed: b.speed, dmg: b.dmg, gold: b.gold, aggro: b.lord ? 31 : 21, build: man ? BARE.has(type) ? bareHanded(COURT_RIGS[type]) : COURT_RIGS[type] || BROOD_RIGS[type] : () => buildCrawler(type) },
     fx: { spark: [heart, light, 0xffffff], burst: [chip, light, heart], death: [chip, chip2, light, heart, 0xffffff], plateY, deathDur: b.lord ? 3.6 : 3.2, rageText: b.rage },
     scale, kit, ring: kit.ring, inside: b.den === 'hollowmere' ? inHollowmere : inLoomdeep,
-    cooldown: b.lord ? GRAND_LORD_COOLDOWN : GRAND_COOLDOWN, rage: GRAND_RAGE, roles, pal,
+    cooldown: b.lord ? GREAT_LORD_COOLDOWN : GREAT_COOLDOWN, rage: GREAT_RAGE, roles, pal,
     teleOf: (skill) => KINDS[b.skills[skill].fx].tele,
     stand: own.stand, ends: own.ends, head: man ? COURT_FACES[type] : FACES[type],
-    strikes: Object.fromEntries(Object.keys(b.skills).map((k) => [k, (m, api) => strikeGrand(m, k, api)])),
+    strikes: Object.fromEntries(Object.keys(b.skills).map((k) => [k, (m, api) => strikeGreat(m, k, api)])),
     tones: Object.fromEntries(Object.entries(b.skills).map(([k, s]) => { const [hz, , wave] = KINDS[s.fx].sound; return [k, [hz * 0.6, s.wind * 0.9, wave]]; })),
     live(m, info) {
-      gatherGrand(m, info, boss.api);
+      gatherGreat(m, info, boss.api);
       own.live?.(m, info, scale);
     },
     extra(p, info) {
@@ -169,7 +169,7 @@ function make(type) {
   return boss;
 }
 
-const BOSSES = Object.fromEntries(GRAND_TYPES.map((t) => [t, make(t)]));
+const BOSSES = Object.fromEntries(GREAT_TYPES.map((t) => [t, make(t)]));
 const all = [...Object.values(BOSSES), silkling];
 const of = (m) => BOSSES[m.type] || silkling;
 

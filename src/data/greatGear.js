@@ -1,5 +1,5 @@
 /**
- * What the twenty bosses of Castle Hollowmere and the Loomdeep leave behind (src/data/grandBosses.js).
+ * What the twenty bosses of Castle Hollowmere and the Loomdeep leave behind (src/data/greatBosses.js).
  *
  *   The people of Hollowmere, and the three people the Loomdeep has kept, leave what they wore and carried, whole: a
  *   suit of armour, five weapons and a trinket each, all rare.
@@ -10,22 +10,22 @@
  * monster types, because the older sets are told apart by how their ids begin. All of it carries its boss's proc
  * (src/data/rareProcs.js), found or forged. The two lords' gear is the strongest in the game.
  *
- * src/data/catalog.js makes gear of these rows, src/data/knights.js adds GRAND_DROPS to GEAR_DROPS, and
- * server/persistence/rewardGear.js lists the ids World 1 may grant. Models: forgedGrand.js, armorGrand.js,
- * grandTrinkets.js and materialsGrand.js in src/entities.
+ * src/data/catalog.js makes gear of these rows, src/data/knights.js adds GREAT_DROPS to GEAR_DROPS, and
+ * server/persistence/rewardGear.js lists the ids World 1 may grant. Models: forgedGreat.js, armorGreat.js,
+ * greatTrinkets.js and materialsGreat.js in src/entities.
  */
 
 /** The chance of each single piece on a kill. Five pieces of armour and five weapons to a boss. */
-export const GRAND_CHANCE = { armor: 0.05, weapon: 0.03, trinket: 0.03 };
+export const GREAT_CHANCE = { armor: 0.05, weapon: 0.03, trinket: 0.03 };
 
 /* ------------------------------ the parts ------------------------------ */
 
-export const GRAND_MATERIALS = {
+export const GREAT_MATERIALS = {
   kennelpelt: { name: 'Kennelpelt', desc: 'A strip of Grimmaul\'s back, black guard hairs over grey wool, with a line of old collar scars where nothing grows. It is still warm an hour after it has any right to be.' },
   kennelfang: { name: 'Kennel Fang', desc: 'One of Grimmaul\'s eye teeth, long as a hand and yellow at the root, scored all down one side from biting chain.' },
   weepingstone: { name: 'Weepingstone', desc: 'A block of dark grey stone from Vorgrath\'s hide, moss in its joints. Water beads on the face of it and runs, and wiping it dry makes no difference.' },
   gargoylehorn: { name: 'Gargoyle\'s Horn', desc: 'A curled horn of carved slate off a gargoyle\'s brow. There are chisel marks at the root and none at the tip: the mason did the first hand\'s breadth, and it did the rest.' },
-  stitchedhide: { name: 'Stitched Hide', desc: 'Three squares of skin that do not match, sewn together with black cord by someone in a hurry. The stitches are better than they need to be.' },
+  stitchedhide: { name: 'Patchwork Hide', desc: 'Three squares of skin that do not match, sewn together with black cord by someone in a hurry. The stitches are better than they need to be.' },
   stormrod: { name: 'Storm Rod', desc: 'A copper rod on two white insulators, pulled out of Old Patchwork\'s back. A spark still walks up it whenever there is weather.' },
   amberchitin: { name: 'Amber Chitin', desc: 'A plate of Khezzik\'s back, brown as polished wood and banded with real amber in the growth lines. Something very small is caught in the third band.' },
   amberbarb: { name: 'Amber Barb', desc: 'A hooked barb from the great scorpion\'s tail, with a bead of venom set hard as resin at the point. Do not warm it.' },
@@ -43,12 +43,12 @@ export const GRAND_MATERIALS = {
   silverspinneret: { name: 'Silver Spinneret', desc: 'The spout a thread is drawn from, bright as if it had been cast. A finger\'s length of silk still hangs from it, and gets longer if it is not watched.' },
   loommotherleg: { name: 'Leg of the Loom-Mother', desc: 'The last joint of one of Ysmera\'s eight, black chitin banded in silver and sharp enough to pass between two threads without touching either.' },
 };
-export const GRAND_MATERIAL_ORDER = Object.keys(GRAND_MATERIALS);
+export const GREAT_MATERIAL_ORDER = Object.keys(GREAT_MATERIALS);
 
 const row = (id, chance, qty, rate) => ({ id, chance, qty, rate });
 const parts = (a, b) => [row(a, 1, [6, 10], 'Common'), row(b, 1, [3, 5], 'Common')];
 /** What every kill is worth: parts from the monsters, and what the people and the guards had about them. */
-export const GRAND_PART_DROPS = {
+export const GREAT_PART_DROPS = {
   grimmaul: parts('kennelpelt', 'kennelfang'),
   vorgrath: parts('weepingstone', 'gargoylehorn'),
   patchwork: parts('stitchedhide', 'stormrod'),
@@ -61,7 +61,7 @@ export const GRAND_PART_DROPS = {
   ysmera: [row('starsilk', 1, [12, 18], 'Common'), row('silverspinneret', 1, [6, 9], 'Common'), row('loommotherleg', 1, [4, 8], 'Common')],
 
   gravewright: [row('silver_bar', 1, [2, 4], 'Common'), row('gravelinen', 1, [3, 6], 'Common'), row('essence_radiant', 0.4, [1, 2], 'Uncommon')],
-  headsman: [row('rune_bar', 1, [2, 4], 'Common'), row('potion_great', 0.6, [1, 2], 'Common'), row('dragonite_bar', 0.3, [1, 2], 'Uncommon')],
+  hask: [row('rune_bar', 1, [2, 4], 'Common'), row('potion_great', 0.6, [1, 2], 'Common'), row('dragonite_bar', 0.3, [1, 2], 'Uncommon')],
   sercorvin: [row('rune_bar', 1, [2, 3], 'Common'), row('feather', 1, [15, 30], 'Common'), row('essence_celestial', 0.25, [1, 1], 'Uncommon')],
   countess: [row('gold_bar', 1, [1, 3], 'Common'), row('moonfleece_cloth', 1, [2, 4], 'Common'), row('bloodthorn_sap', 0.4, [1, 2], 'Uncommon')],
   doctorthorne: [row('potion_great', 1, [2, 5], 'Common'), row('bloodthorn_sap', 0.5, [1, 2], 'Common'), row('essence_radiant', 0.4, [1, 2], 'Uncommon')],
@@ -189,7 +189,7 @@ const HOUSES = [
     trinkets: [['neck', 'The Kennel Collar', 4, { hp: 130, stamina: 34, melee: 0.1, crit: 0.07 }, 'Grimmaul\'s spiked collar, cut down to a hunter\'s neck, with a snapped link at the back and an amber stone where the name should be. Nobody at the castle would say what he answered to.']],
   },
   {
-    key: 'headsman', monster: 'headsman', level: 92,
+    key: 'hask', monster: 'hask', level: 92,
     suits: [['', 'The Headsman\'s Red', 'metal', { hp: 206, stamina: 34, crit: 0.06 }, 'Hask\'s working clothes: a tall red hood under an iron cage, grey plate with old work on it, a leather apron, and a gorget that has never once been needed.', [
       ['The Red Hood', 'A tall hood of red cloth sewn to a point that falls behind, with straps of iron riveted round the brow and a cage across the mouth. It has seen everybody out.'],
       ['Headsman\'s Cuirass', 'Grey plate crossed by a brown strap with an iron skull for a buckle, and over the tassets a long leather apron. He washed the apron every night. It shows.'],
@@ -199,9 +199,9 @@ const HOUSES = [
     ]]],
     arms: [
       ['The Red Verdict', 'An executioner\'s sword: broad, straight and square across the end, because it was never meant to be thrust. A red channel runs down the middle of the blade and a pair of axes is stamped below it.', 'Two-handed. A Warrior\'s great sword; it has only ever had the last word.', 'heavy'],
-      ['The Block', 'The block itself, a round of oak hooped in iron and dark across the end grain, set on a haft. Hask\'s oldest axe is still standing in the top of it.', 'Two-handed. A Paladin\'s maul; everyone who has leaned on it was sorry.', 'heavy'],
+      ['The Chopping Block', 'The block itself, a round of oak hooped in iron and dark across the end grain, set on a haft. Hask\'s oldest axe is still standing in the top of it.', 'Two-handed. A Paladin\'s maul; everyone who has leaned on it was sorry.', 'heavy'],
       ['The Gallows Arm', 'A gallows beam bent to a longbow, roped at every joint, with a noose hanging off the upper limb and an iron manacle clasped round the grip.', 'A longbow. A Ranger\'s bow; it was already good at holding a weight on a string.', 'heavy'],
-      ['The Long Drop', 'A pole with a gibbet at the top, an iron cage as big as a head, occupied. Red light burns where the eyes were, and it turns to look when it is pointed at someone.', 'A war staff. A Mage\'s staff; it throws a sentence.', 'heavy', 'Sentence'],
+      ['The Gibbet', 'A pole with a gibbet at the top, an iron cage as big as a head, occupied. Red light burns where the eyes were, and it turns to look when it is pointed at someone.', 'A war staff. A Mage\'s staff; it throws a sentence.', 'heavy', 'Sentence'],
       ['Small Mercy', 'The blade of a hatchet with no haft to it, a hole in the corner for hanging it up and a stamp of two crossed axes. He used it for the thumbs of thieves and called it kind.', 'One-handed. A Rogue\'s dagger; it is quick, which is what the name means.', 'heavy'],
     ],
     trinkets: [['cape', 'The Headsman\'s Half-Cape', 6, { hp: 180, stamina: 28, melee: 0.1, crit: 0.05 }, 'A short cape of red cloth worn over one shoulder so the right arm is free, weighted along the hem with small iron rings. There is one ring for each. It is heavier than it looks.']],
@@ -328,7 +328,7 @@ const HOUSES = [
       ['The Morning, Taken', 'A sun on a stick: a ball of black iron cracked with fire inside a ring of gold rays, with a boss of gold in the middle that was the light. This is the actual one. There was only one.', 'Two-handed. A Paladin\'s maul; it is what the bargain was for, and it lands like it.', 'heavy'],
       ['Night Without End', 'A longbow of black steel with a red bat\'s wing behind each limb, gold claws at the ends and a black sun set in the grip. The string is the last light over a hill.', 'A longbow. A Ranger\'s bow; it does not miss in the dark, and it brings its own.', 'even'],
       ['The Regent of the Eclipse', 'A black staff wound with gold, a bat crouched at the top of it with its wings open, and held up over the bat a sun with a hole in the middle that goes back a long way.', 'A war staff. A Mage\'s staff; it governs until the sun comes of age.', 'even', 'Eclipse'],
-      ['The Bargain', 'A waved dagger of black and gold with a red edge and a black sun in the hilt. It was used to sign, and the cut on the Duke\'s palm never closed.', 'One-handed. A Rogue\'s dagger; both sides thought they had the better of it.', 'swift'],
+      ['The Signature', 'A waved dagger of black and gold with a red edge and a black sun in the hilt. It was used to sign, and the cut on the Duke\'s palm never closed.', 'One-handed. A Rogue\'s dagger; both sides thought they had the better of it.', 'swift'],
     ],
     trinkets: [
       ['cape', 'Mantle of the Black Sun', 7, { hp: 230, stamina: 38, melee: 0.11, spell: 0.08, crit: 0.05 }, 'The Duke\'s mantle: red brocade on black, edged in gold and torn to flame at the hem, a black sun between the shoulders with the fire still running round it, under a collar like a bat\'s two wings.'],
@@ -539,36 +539,36 @@ const needsDefense = (tier, level) => (tier === 'metal' ? level : level - 2);
 const KINDS = ['sword', 'maul', 'bow', 'staff', 'dagger'];
 
 /** Weapons, as the other dens' rare weapons are written (src/data/pitSphinxGear.js), with `recipe` where a smith makes them. */
-export const GRAND_WEAPONS = HOUSES.flatMap(({ key, monster, level, lord, made, arms }) => arms.map(([name, desc, blurb, feel, shotLabel], i) => {
+export const GREAT_WEAPONS = HOUSES.flatMap(({ key, monster, level, lord, made, arms }) => arms.map(([name, desc, blurb, feel, shotLabel], i) => {
   const kind = KINDS[i];
   return { id: key + kind, wtype: WTYPE[kind], name, monster, cls: CLS[kind], ...NEEDS[kind](level), desc, ...(made ? { recipe: made[kind] } : {}), it: strike(kind, level, lord, feel, blurb, key, shotLabel) };
 }));
 
 /** Their two-handed swords, whose names do not say so: another hunter's figure knows a weapon by its id alone. */
-export const GRAND_GREATSWORDS = GRAND_WEAPONS.filter((w) => w.wtype === 'twosword').map((w) => w.id);
+export const GREAT_GREATSWORDS = GREAT_WEAPONS.filter((w) => w.wtype === 'twosword').map((w) => w.id);
 
 /** Suits: { id, name, monster, tier, role, stats, bonus, blurb, reqDefense, pieces: [slot, id, name, defense, about, recipe] }. */
-export const GRAND_SETS = HOUSES.flatMap(({ key, monster, level, lord, made, suits }) => suits.map(([nth, name, tier, stats, blurb, pieces, recipe = made]) => ({
+export const GREAT_SETS = HOUSES.flatMap(({ key, monster, level, lord, made, suits }) => suits.map(([nth, name, tier, stats, blurb, pieces, recipe = made]) => ({
   id: `${key}set${nth}`, name, monster, tier, role: ROLE[tier], stats, bonus: says(stats), blurb, reqDefense: needsDefense(tier, level),
   pieces: pieces.map(([title, about], i) => [SLOTS[i], `${key}${SLOTS[i]}${nth}`, title, GUARD[tier][lord ? 2 : level < 93 ? 0 : 1][i], about, recipe ? recipe[SLOTS[i]] : null]),
 })));
 
 /** Rings, necklaces and capes: always found. */
-export const GRAND_TRINKETS = HOUSES.flatMap(({ key, monster, level, trinkets }) => trinkets.map(([slot, name, def, bonus, desc]) => ({
+export const GREAT_TRINKETS = HOUSES.flatMap(({ key, monster, level, trinkets }) => trinkets.map(([slot, name, def, bonus, desc]) => ({
   id: key + slot, type: 'armor', slot, name, monster, found: true, recipe: {}, def, reqDefense: level - 4, bonus, desc,
 })));
 
 /** Which of the twenty each piece came from: every one carries its boss's proc. */
-export const GRAND_OWNER = Object.fromEntries([
-  ...GRAND_WEAPONS.map((w) => [w.id, w.monster]), ...GRAND_SETS.flatMap((s) => s.pieces.map((p) => [p[1], s.monster])), ...GRAND_TRINKETS.map((t) => [t.id, t.monster]),
+export const GREAT_OWNER = Object.fromEntries([
+  ...GREAT_WEAPONS.map((w) => [w.id, w.monster]), ...GREAT_SETS.flatMap((s) => s.pieces.map((p) => [p[1], s.monster])), ...GREAT_TRINKETS.map((t) => [t.id, t.monster]),
 ]);
 
 /** What each boss may leave whole, for GEAR_DROPS (src/data/knights.js). */
-export const GRAND_DROPS = Object.fromEntries(HOUSES.map(({ monster, made }) => [monster, [
-  ...(made ? [] : GRAND_SETS.filter((s) => s.monster === monster).flatMap((s) => s.pieces.map((p) => ({ id: p[1], chance: GRAND_CHANCE.armor })))),
-  ...(made ? [] : GRAND_WEAPONS.filter((w) => w.monster === monster).map((w) => ({ id: w.id, chance: GRAND_CHANCE.weapon }))),
-  ...GRAND_TRINKETS.filter((t) => t.monster === monster).map((t) => ({ id: t.id, chance: GRAND_CHANCE.trinket })),
+export const GREAT_DROPS = Object.fromEntries(HOUSES.map(({ monster, made }) => [monster, [
+  ...(made ? [] : GREAT_SETS.filter((s) => s.monster === monster).flatMap((s) => s.pieces.map((p) => ({ id: p[1], chance: GREAT_CHANCE.armor })))),
+  ...(made ? [] : GREAT_WEAPONS.filter((w) => w.monster === monster).map((w) => ({ id: w.id, chance: GREAT_CHANCE.weapon }))),
+  ...GREAT_TRINKETS.filter((t) => t.monster === monster).map((t) => ({ id: t.id, chance: GREAT_CHANCE.trinket })),
 ]]));
 
 /** Every id above that is found and never forged, for the server's list and the database's. */
-export const GRAND_FOUND_IDS = Object.values(GRAND_DROPS).flatMap((drops) => drops.map((d) => d.id));
+export const GREAT_FOUND_IDS = Object.values(GREAT_DROPS).flatMap((drops) => drops.map((d) => d.id));

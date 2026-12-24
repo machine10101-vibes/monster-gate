@@ -1,16 +1,16 @@
 /**
  * The weapons of Castle Hollowmere and the Loomdeep, five from each of their twenty bosses: a great sword, a maul, a
  * longbow, a staff and a dagger, sculpted at the fine grain of forgeKit.js out of what the boss was made of
- * (src/entities/grandHouse.js). Their rows are in src/data/grandGear.js.
+ * (src/entities/greatHouse.js). Their rows are in src/data/greatGear.js.
  *
  * The forms at the head of the file are the five weapon types. BIND says how each house guards, collars and ends a
- * weapon, and FORGED_GRAND holds the weapons, house by house.
+ * weapon, and FORGED_GREAT holds the weapons, house by house.
  */
 import { hash3 } from '../engine/voxel.js';
 import { forge, lit, met, tone, blend, lerp, prof, line, saw, track, ring, gem, plume, horn, flame, chain, disc, poly, less, any } from './forgeKit.js';
 import { sword, bow, wing, tuft, rose, taper, wrapT } from './forgedBeasts.js';
-import { HOUSE, at, cell } from './grandHouse.js';
-import { TAU, round, both, pB, pO, pT, tusk, stud, signOn, skull, shroom, crawler, web, drip, bar2, links, vein, lamp, plumeSkull, bee, wasp, blackSun, mothwing, tidy } from './grandParts.js';
+import { HOUSE, at, cell } from './greatHouse.js';
+import { TAU, round, both, pB, pO, pT, tusk, stud, signOn, skull, shroom, crawler, web, drip, bar2, links, vein, lamp, plumeSkull, bee, wasp, blackSun, mothwing, tidy } from './greatParts.js';
 
 
 /* ------------------------------ forms ------------------------------ */
@@ -71,7 +71,7 @@ const BAT = { skin: 0x3a0818, hi: 0x86142a, bone: horn(0x100c16, 0x483c56, 0xf0c
 const BIND = {
   gravewright: { pommel: ballPommel(h.gravewright), collar: collarOf(h.gravewright), guard(f, z, s = 1) { bar(f, h.gravewright, z, s, 11, { rise: -2 }); both((k) => { f.tube([[k * 9.4 * s, 0, z], [k * 10 * s, 0, z - 6 * s]], [1 * s, 0.35], h.gravewright.trimT(), { curve: false }); }); skull(f, h.gravewright, 0, 0, z + 0.6 * s, 0.9 * s, { jaw: false }); } },
   grimmaul: { pommel: clawPommel(h.grimmaul, false), collar: collarOf(h.grimmaul, (f, z0) => tuft(f, z0 + 4, 3, 9, [0x43372f, 0x7e6c5e, 0x2a211e], 13)), guard(f, z, s = 1) { both((k) => { for (const [a, b, r] of [[10, 8, 1.9], [12, 1, 1.6], [8, -5, 1.3]]) tusk(f, h.grimmaul, [[k * 2 * s, 0, z], [k * a * 0.7 * s, 0, z + b * 0.1 * s], [k * a * s, 0, z + b * s]], r * s); }); f.orb(0, 0, z, 4.8 * s, 3.5 * s, 3 * s, pO(h.grimmaul, 1, 'soften'), 1.9); tuft(f, z - 1, 3.2 * s, 5 * s, [0x43372f, 0x7e6c5e, 0x2a211e], 10); } },
-  headsman: { pommel: (f, z, s = 1) => { f.lathe(z - 5 * s, z + 0.6, line([z - 5 * s, 2.2 * s], [z - 4 * s, 3 * s], [z - 1 * s, 2.7 * s], [z + 0.6, 1.8 * s]), (q, ang) => (wrapT(ang * 1.27, 1) < 0.14 ? h.headsman.trimLo : h.headsman.plate(ang * 3, q)), { sides: 6 }); }, collar: collarOf(h.headsman), guard(f, z, s = 1) { bar(f, h.headsman, z, s, 12, { tip: 1.8 }); both((k) => stud(f, h.headsman, k * 9.6 * s, z, 1 * s)); signOn(f, h.headsman, 0, z, 2.3 * s, h.headsman.trimT(1.2), h.headsman.fire(0.6)); } },
+  hask: { pommel: (f, z, s = 1) => { f.lathe(z - 5 * s, z + 0.6, line([z - 5 * s, 2.2 * s], [z - 4 * s, 3 * s], [z - 1 * s, 2.7 * s], [z + 0.6, 1.8 * s]), (q, ang) => (wrapT(ang * 1.27, 1) < 0.14 ? h.hask.trimLo : h.hask.plate(ang * 3, q)), { sides: 6 }); }, collar: collarOf(h.hask), guard(f, z, s = 1) { bar(f, h.hask, z, s, 12, { tip: 1.8 }); both((k) => stud(f, h.hask, k * 9.6 * s, z, 1 * s)); signOn(f, h.hask, 0, z, 2.3 * s, h.hask.trimT(1.2), h.hask.fire(0.6)); } },
   sercorvin: { pommel: clawPommel(h.sercorvin), collar: collarOf(h.sercorvin, (f, z0) => both((y) => { for (let i = -2; i <= 2; i++) plume(f, i * 1.1, z0 + 3, Math.PI - i * 0.42, 13 - Math.abs(i) * 1.6, 1.8, RAVEN, { y: y * 2.4 }); })), guard: plumeGuard(h.sercorvin, RAVEN, 5, 15) },
   countess: { pommel: (f, z, s = 1) => { rose(f, 0, 0, z - 2.6 * s, 2.7 * s, [0x4c0a18, 0x9c182e, 0xe8646a]); round(4, (c, q) => f.tube([[c, q, z + 0.4], [c * 2.6 * s, q * 2.6 * s, z - 1 * s]], [0.8 * s, 0.4], met(0xe4b860)), 0.4); }, collar: collarOf(h.countess), guard(f, z, s = 1) { both((k) => { f.tube([[k * 1.4 * s, 0, z], [k * 6 * s, 0, z - 2.6 * s], [k * 10.6 * s, 0, z + 0.6 * s], [k * 9.6 * s, 0, z + 5 * s], [k * 6.6 * s, 0, z + 4 * s]], [1.5 * s, 0.6], (t) => met(wrapT(t * 9, 1) < 0.2 ? 0x946428 : 0xe4b860)); f.orb(k * 6.8 * s, 0, z + 3.8 * s, 1.1 * s, 1.1 * s, 1.1 * s, (dx, dy, dz) => lit(dz > 0.2 ? 0xffc8c8 : 0xf0283e)); }); rose(f, 0, 0, z, 3.4 * s, [0x4c0a18, 0x9c182e, 0xe8646a]); } },
   vorgrath: { pommel: ballPommel(h.vorgrath, 3), collar: collarOf(h.vorgrath), guard(f, z, s = 1) { both((k) => { wing(f, [k * 2 * s, z], [[k * 9 * s, z + 8 * s], [k * 13.4 * s, z + 3 * s], [k * 10 * s, z - 5 * s]], 0.4, { skin: 0x525764, hi: 0x8c92a0, bone: h.vorgrath.tusk }, { h: 0.9 * s, r: 1.7 * s }); }); f.orb(0, 0, z, 4 * s, 3.3 * s, 3.4 * s, pO(h.vorgrath, 1.1), 2.6); signOn(f, h.vorgrath, 0, z, 2.6 * s, 0x2a2e38); } },
@@ -184,7 +184,7 @@ const WEAPONS = {
   }),
 
   /* ------------------------------ Hask, the Red Headsman: a blunt sword, a block, a gallows ------------------------------ */
-  headsman: (H) => ({
+  hask: (H) => ({
     // The Red Verdict: square at the end, because it was never meant to be thrust.
     sword: blade(H, {
       path: [[0, 13], [0, 98]], l: prof([0, 4.6], [0.1, 6], [0.9, 7], [0.97, 6.6], [1, 5.4]), h: 1.8, wide: 2.8,
@@ -206,7 +206,7 @@ const WEAPONS = {
       extra: (f, w, b, k) => { const q = w(0.62); if (k > 0) { f.tube([[q.x + 2, 0, q.z], [q.x + 9, 0, q.z + 0.6]], [1.4, 1.1], 0x4c3220, { curve: false }); f.tube([[q.x + 8, 0, q.z], [q.x + 8, 0, q.z - 8]], 0.8, 0xc0a878, { curve: false }); f.slab(q.x + 3, q.z - 18, q.x + 13, q.z - 7, less(disc(q.x + 8, q.z - 12, 3.8), disc(q.x + 8, q.z - 12, 2.5)), 0.9, 0xc0a878); } for (const t of [0.34, 0.82]) { const s = w(t); stud(f, H, s.x, s.z, 1); } },
       riser: (f) => { f.block(3, 0, 0, 2.6, 3.2, 4.4, pB(H), 0.8); signOn(f, H, 3, 0, 2.4, H.trimT(1.2), H.fire(0.7)); },
     }),
-    // The Long Drop: a gibbet, occupied.
+    // The Gibbet: a cage, occupied.
     staff: staff(H, (f) => {
       f.block(0, 0, 124, 9, 2, 1.8, (x, y, z, e) => (e < 0.5 ? 0x24160e : 0x543622), 0.6); f.tube([[0, 0, 88], [0, 0, 96]], [3, 5], H.trimT(), { curve: false });
       skull(f, H, 0, 0, 111, 1.5, { thick: 1.1 });
@@ -488,7 +488,7 @@ const WEAPONS = {
       both((k) => { f.tube([[k * 7.6, 0, 113], [k * 11, 0, 113]], 0.8, met(0xe4b860), { curve: false }); wing(f, [k * 2, 91], [[k * 12, 103], [k * 17.4, 96], [k * 13, 87]], 0.42, BAT, { h: 0.7, r: 1.6 }); f.tube([[k * 2, k * 2, 88], [k * 7, k * 4, 93], [k * 7, k * 2, 101]], [1.8, 0.5], H.tusk); });
       f.tube([[0, 0, 105], [0, 0, 100]], 0.8, met(0xe4b860), { curve: false }); f.lathe(92, 101, prof([92, 4], [96, 5], [101, 3]), (z, ang) => (wrapT(ang * 1.91, 1) < 0.2 ? met(0xe4b860) : H.plate(ang * 4, z)));
     }),
-    // The Bargain.
+    // The Signature.
     dagger: dagger(H, {
       path: [[0, 9], [0, 55]], l: (t, a) => Math.max(0, prof([0, 3.4], [0.6, 2.8], [1, 0])(t) + Math.sin(a * 0.62) * 1.1 * (1 - t * 0.6)), r: (t, a) => Math.max(0, prof([0, 3.4], [0.6, 2.8], [1, 0])(t) - Math.sin(a * 0.62) * 1.1 * (1 - t * 0.6)), h: 1.3,
       skin: (p) => { const v = Math.abs(p.s + Math.sin(p.a * 0.62) * 1 * (1 - p.t * 0.6)); return p.d < 0.6 ? H.fire(0.85) : p.d < 1.1 ? H.fire(0.36) : v < 0.45 && p.t < 0.9 ? met(0xf0c468) : H.plate(p.s, p.a); },
@@ -863,5 +863,5 @@ const WEAPONS = {
 
 const FORGED_LIST = Object.entries(WEAPONS).map(([id, fn]) => [id, fn(HOUSE[id])]);
 /** Gear id key of each boss: ids lead with these, not with names other sets already start with. */
-export const GRAND_KEY = { gravewright: 'gravewright', grimmaul: 'kennel', headsman: 'headsman', sercorvin: 'corvin', countess: 'countess', vorgrath: 'gargoyle', doctorthorne: 'plague', patchwork: 'patchwork', evaine: 'evaine', sunlessduke: 'duke', khezzik: 'khezzik', siccara: 'siccara', brannoch: 'brannoch', quillmarrow: 'quill', vesskir: 'vesskir', lumivane: 'lumivane', omm: 'omm', skolath: 'skolath', oletha: 'oletha', ysmera: 'ysmera' };
-export const FORGED_GRAND = Object.fromEntries(FORGED_LIST.flatMap(([id, set]) => Object.entries(set).map(([kind, build]) => [`${GRAND_KEY[id]}${kind}`, build])));
+export const GREAT_KEY = { gravewright: 'gravewright', grimmaul: 'kennel', hask: 'hask', sercorvin: 'corvin', countess: 'countess', vorgrath: 'gargoyle', doctorthorne: 'plague', patchwork: 'patchwork', evaine: 'evaine', sunlessduke: 'duke', khezzik: 'khezzik', siccara: 'siccara', brannoch: 'brannoch', quillmarrow: 'quill', vesskir: 'vesskir', lumivane: 'lumivane', omm: 'omm', skolath: 'skolath', oletha: 'oletha', ysmera: 'ysmera' };
+export const FORGED_GREAT = Object.fromEntries(FORGED_LIST.flatMap(([id, set]) => Object.entries(set).map(([kind, build]) => [`${GREAT_KEY[id]}${kind}`, build])));

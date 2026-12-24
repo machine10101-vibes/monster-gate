@@ -62,7 +62,7 @@ const HOLLOWMERE_QUESTS = [
         'The roses are black because nothing has shone on them in three hundred years, and they are in flower because nothing here may die. There is a dry fountain in the middle. I sat on it to count the turnings and somebody had scratched the same count into the rim, and got a different answer.', 14),
       kill('grimmaul', 'grimmaul', 1, 'Defeat Grimmaul in the Kennels, west of the maze',
         'The chain was still on it. It had taken the wall along. There were small collars hung up on a row of nails by the door, eleven of them, each with a name, and the twelfth nail had nothing on it because no collar had ever gone round that neck that it did not want.'),
-      kill('headsman', 'headsman', 1, 'Defeat Hask, the Red Headsman, in his yard east of the maze',
+      kill('hask', 'hask', 1, 'Defeat Hask, the Red Headsman, in his yard east of the maze',
         'He keeps a list on the wall with a line through every name. Then there is a second list with the same names on it. He told me it was only a trade. He wiped the axe down before he started, and I have the feeling he would have wiped it down afterwards.'),
       kill('sercorvin', 'sercorvin', 1, 'Defeat Ser Corvin, the Headless, in the Great Hall',
         'He saluted, with the hand that had his head in it. When the ring of green fire went up I was standing on his feet, which is the only good place in that hall. At the end he put his head down on the step very gently and it looked at me, and I think it was glad of the rest.'),

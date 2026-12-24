@@ -1,11 +1,11 @@
 /**
- * How the two great instances run (their maps: src/data/greatDens.js, their bosses: src/data/grandBosses.js): the ward
+ * How the two great instances run (their maps: src/data/greatDens.js, their bosses: src/data/greatBosses.js): the ward
  * across each way and the host it waits for, and the ground each boss keeps to with the attacks they use on it. Shared
  * by the client and the World 1 server.
  */
 import { CAS_DENS } from './casindoraDens.js';
 import { bossKit, denKit } from './areaBoss.js';
-import { GRAND_BOSSES, GRAND_COOLDOWN, GRAND_LORD_COOLDOWN, GRAND_RAGE } from './grandBosses.js';
+import { GREAT_BOSSES, GREAT_COOLDOWN, GREAT_LORD_COOLDOWN, GREAT_RAGE } from './greatBosses.js';
 
 export const HOLLOWMERE = CAS_DENS.hollowmere;
 export const LOOMDEEP = CAS_DENS.loomdeep;
@@ -37,8 +37,8 @@ const KITS = { hollowmere: HOLLOWMERE_KIT, loomdeep: LOOMDEEP_KIT };
 const REACH = { lychyard: 18, kennels: 15, gallows: 15, hall: 18, baths: 14, parapet: 15, infirmary: 17, stitchery: 17, chapel: 16, amberpit: 16, reapinghall: 16, span: 15, apiary: 15, combs: 17, grotto: 15, larder: 15, tangle: 15, cloister: 15 };
 
 /** The ground one boss keeps to, in world coordinates. */
-export function grandRing(type) {
-  const b = GRAND_BOSSES[type];
+export function greatRing(type) {
+  const b = GREAT_BOSSES[type];
   const kit = KITS[b.den];
   if (b.lord) return kit.ring;
   const post = kit.den.posts.findIndex((p) => p[0] === type);
@@ -47,9 +47,9 @@ export function grandRing(type) {
 }
 
 /** Everything the shared boss brain needs, by type: the attacks and who they hit, the ground, and the pace. */
-export const GRAND_KITS = Object.fromEntries(Object.entries(GRAND_BOSSES).map(([type, b]) => {
+export const GREAT_KITS = Object.fromEntries(Object.entries(GREAT_BOSSES).map(([type, b]) => {
   const kit = bossKit(b.skills);
-  return [type, { ...kit, cooldown: b.lord ? GRAND_LORD_COOLDOWN : GRAND_COOLDOWN, rage: GRAND_RAGE, ring: grandRing(type), speed: b.speed }];
+  return [type, { ...kit, cooldown: b.lord ? GREAT_LORD_COOLDOWN : GREAT_COOLDOWN, rage: GREAT_RAGE, ring: greatRing(type), speed: b.speed }];
 }));
 export const inHollowmere = HOLLOWMERE_KIT.inside;
 export const inLoomdeep = LOOMDEEP_KIT.inside;

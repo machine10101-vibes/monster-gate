@@ -1,7 +1,7 @@
 /**
  * The cuts of the armours made or taken from the bosses of Castle Hollowmere and the Loomdeep: breastplates, jerkins,
  * long coats, robes, pauldrons, sleeves, gauntlets, greaves and boots, each drawn once and painted by the house
- * (grandHouse.js) that wears it. src/entities/armorGrand.js puts them together and sculpts what is each suit's own.
+ * (greatHouse.js) that wears it. src/entities/armorGreat.js puts them together and sculpts what is each suit's own.
  *
  * Frames are regalia.js's: x across, z up, the front at -y, limbs for the right side. A `tex` is a house's surface,
  * fn(u, z, k).
@@ -10,7 +10,7 @@ import { hash3 } from '../engine/voxel.js';
 import { tone, lerp, prof } from './forgeKit.js';
 import { wrapT } from './forgedBeasts.js';
 import { trunk, dome, fingers } from './regalia.js';
-import { at } from './grandHouse.js';
+import { at } from './greatHouse.js';
 
 
 /**

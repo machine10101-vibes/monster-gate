@@ -1,9 +1,9 @@
-import { GRAND_BOSSES } from './grandBosses.js';
-import { GRAND_MOBS } from './grandMobs.js';
+import { GREAT_BOSSES } from './greatBosses.js';
+import { GREAT_MOBS } from './greatMobs.js';
 
 /**
  * The Bestiary's pages for what lives in Castle Hollowmere and the Loomdeep: the six that guard the halls and the twenty
- * that keep them. Names and levels are the fight's own (grandMobs.js, grandBosses.js). [temper, style, where, what it looks
+ * that keep them. Names and levels are the fight's own (greatMobs.js, greatBosses.js). [temper, style, where, what it looks
  * like and does, what is told of it].
  */
 const HM = 'Castle Hollowmere';
@@ -34,7 +34,7 @@ const PAGES = {
   grimmaul: ['Ravening', 'Melee', `The Kennels, off the west side of the Blackrose Maze in ${HM}`,
     'A hound that was made to stand up: black hide, a mane like a hearth brush, a red collar as wide as a door and four feet of chain still swinging from it, and arms that reach the floor. Grimmaul rakes with both hands, leaps the length of the kennel and comes down on you, runs you over, and howls. The howl hurts at a distance and is quiet close in.',
     'The Duke\'s huntsman bred for size, then for temper, and then he went into the kennel one morning to see which he had got. The pack has not been fed by anybody since, and is not thin.'],
-  headsman: ['Diligent', 'Melee', `The Headsman's Yard, off the east side of the Blackrose Maze in ${HM}`,
+  hask: ['Diligent', 'Melee', `The Headsman's Yard, off the east side of the Blackrose Maze in ${HM}`,
     'A red hood, an apron stiff with work, plate where it matters and an axe with two faces, each as wide as a cartwheel. Hask lifts it over his head and lets it fall, swings it flat, throws the block, brings chains down in a cross, and turns with the axe held out until nothing near him is standing.',
     'He washed the apron every night for thirty years and would tell you that it was only a trade. Since the bargain the heads have not stayed off, and he has had to start a second list.'],
   sercorvin: ['Honourable', 'Melee', `The Great Hall of ${HM}`,
@@ -91,7 +91,7 @@ const PAGES = {
     'She taught the first weavers. That is not a story told against them: any weaver in Casindora will say it with some pride, and the knot they start a cloth with is hers. In return they built her a temple and brought her thread, and on the day they saw what the cloth was a picture of, they shut the well and sat on the lid and prayed very loudly for two hundred years. When the last of them fell silent she was still weaving. She has one row to do.'],
 };
 
-export const GRAND_MONSTERS = Object.entries(PAGES).map(([id, [temper, style, habitat, desc, lore]]) => {
-  const { name, level } = GRAND_BOSSES[id] || GRAND_MOBS[id];
+export const GREAT_MONSTERS = Object.entries(PAGES).map(([id, [temper, style, habitat, desc, lore]]) => {
+  const { name, level } = GREAT_BOSSES[id] || GREAT_MOBS[id];
   return { id, name, level, temper, style, habitat, desc, lore };
 });

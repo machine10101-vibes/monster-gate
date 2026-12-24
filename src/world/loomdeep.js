@@ -9,7 +9,7 @@ import { buildWardedDen } from './wardedDen.js';
 import * as P from './loomProps.js';
 
 /**
- * The Loomdeep (its floor plan: src/data/greatDens.js; its ten bosses: src/data/grandBosses.js): the caves under the
+ * The Loomdeep (its floor plan: src/data/greatDens.js; its ten bosses: src/data/greatBosses.js): the caves under the
  * Temple of the Vine, where the first weavers were taught, and where their teacher has gone on weaving with nobody to stop.
  *
  *   the way in    the foot of the well, a hall of roots, and the eggs and the mould to either side of it

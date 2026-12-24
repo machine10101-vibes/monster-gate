@@ -16,8 +16,8 @@ import { MAGMA_LORD_RAGE, MAGMA_LORD_SKILLS } from '../data/magmaLord.js';
 import { PIT_TYRANT_RAGE, PIT_TYRANT_SKILLS } from '../data/pitTyrant.js';
 import { GREAT_SPHINX_RAGE, GREAT_SPHINX_SKILLS } from '../data/greatSphinx.js';
 import { HOLY_JUGGERNAUT_SKILLS, SHADOW_KING_SKILLS, THRONE_CASTERS, THRONE_RAGE } from '../data/throneLords.js';
-import { GRAND_BOSSES, GRAND_RAGE } from '../data/grandBosses.js';
-import { GRAND_CASTERS } from '../data/grandMobs.js';
+import { GREAT_BOSSES, GREAT_RAGE } from '../data/greatBosses.js';
+import { GREAT_CASTERS } from '../data/greatMobs.js';
 import { monsterDice } from './monsterDice.js';
 
 /**
@@ -35,7 +35,7 @@ const KITS = {
   pirateking: [PIRATE_KING_SKILLS, PIRATE_KING_RAGE], darkprince: [DARK_PRINCE_SKILLS, DARK_PRINCE_RAGE], blackrockking: [BLACK_ROCK_SKILLS, BLACK_ROCK_RAGE],
   cyclopsking: [CYCLOPS_KING_SKILLS, CYCLOPS_KING_RAGE], magmalord: [MAGMA_LORD_SKILLS, MAGMA_LORD_RAGE], pittyrant: [PIT_TYRANT_SKILLS, PIT_TYRANT_RAGE],
   greatsphinx: [GREAT_SPHINX_SKILLS, GREAT_SPHINX_RAGE], holyjuggernaut: [HOLY_JUGGERNAUT_SKILLS, THRONE_RAGE], shadowking: [SHADOW_KING_SKILLS, THRONE_RAGE],
-  ...Object.fromEntries(Object.entries(GRAND_BOSSES).map(([type, b]) => [type, [b.skills, GRAND_RAGE]])),
+  ...Object.fromEntries(Object.entries(GREAT_BOSSES).map(([type, b]) => [type, [b.skills, GREAT_RAGE]])),
 };
 
 /** The names of the attacks of one that has its own. */
@@ -45,7 +45,7 @@ export const kitOf = (type) => Object.keys(KITS[type]?.[0] || {});
 export const PLAIN = { wind: 0.55, strike: 0.35, rest: 0.55 };
 const SHOT = { wind: FEL_BOLT.windMs / 1000, strike: FEL_BOLT.releaseMs / 1000, rest: FEL_BOLT.restMs / 1000 };
 /** Those who stand off and shoot or throw: the same list the server keeps. */
-export const THROWERS = new Set(['orcwarlock', 'gunner', 'darkelfhexer', 'darkdwarfbolt', 'darkelfmage', 'darkdwarfcannoneer', 'darkdwarfhunter', 'cyclopshurler', 'stoneseer', 'embercaster', 'flamecaller', 'hellcaller', 'embalmer', 'sunvizier', ...THRONE_CASTERS, ...GRAND_CASTERS]);
+export const THROWERS = new Set(['orcwarlock', 'gunner', 'darkelfhexer', 'darkdwarfbolt', 'darkelfmage', 'darkdwarfcannoneer', 'darkdwarfhunter', 'cyclopshurler', 'stoneseer', 'embercaster', 'flamecaller', 'hellcaller', 'embalmer', 'sunvizier', ...THRONE_CASTERS, ...GREAT_CASTERS]);
 
 /** The blow a World 1 state belongs to: { name, phase: 'wind' | 'strike', wind, strike, rest }, or null. */
 export function blowIn(type, state, enraged = false) {

@@ -7,7 +7,7 @@ import { sparkDice } from './sparkDice.js';
 export { sparkDice };
 
 const MAX_P = 320;
-/** Ground marks alive at once: two great bosses' widest attacks (src/data/grandBosses.js) and a hall full of guards. */
+/** Ground marks alive at once: two great bosses' widest attacks (src/data/greatBosses.js) and a hall full of guards. */
 const MAX_TELE = 40;
 
 export class FX {

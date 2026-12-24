@@ -2,14 +2,14 @@
  * Contact sheet of what stands in the two great instances: every `build...` of a prop module on a plain stage, an Orc
  * Warrior's height marked beside it.
  *
- *   MOD=/src/world/castleProps.js [ONLY=Pillar,Tomb] [ARGS='{"Pillar":[1,8,3]}'] node agent-logs/great-instances/props.mjs [out-dir]
+ *   MOD=/src/world/hollowmereProps.js [ONLY=Pillar,Tomb] [ARGS='{"Pillar":[1,8,3]}'] node agent-logs/great-instances/props.mjs [out-dir]
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { ROOT, stage } from '../throne-instances/stage.mjs';
 
 const OUT = process.argv[2] || `${ROOT}agent-logs/great-instances/shots`;
 mkdirSync(OUT, { recursive: true });
-const MOD = process.env.MOD || '/src/world/castleProps.js';
+const MOD = process.env.MOD || '/src/world/hollowmereProps.js';
 const { page, close } = await stage([MOD], OUT, '');
 try {
   const shots = await page.evaluate(async ({ MOD, only, args, TW, COLS, ang }) => {

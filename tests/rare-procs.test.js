@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { GEAR_DROPS, gearById } from '../src/data/catalog.js';
 import { PROC_CHANCE, PROC_MONSTER, RARE_PROCS, procChances, procLine } from '../src/data/rareProcs.js';
-import { GRAND_TYPES } from '../src/data/grandBosses.js';
+import { GREAT_TYPES } from '../src/data/greatBosses.js';
 
 test('every rare drop carries its monster\'s proc and says so', () => {
   for (const [monster, drops] of Object.entries(GEAR_DROPS)) {
@@ -34,7 +34,7 @@ test('a landed hit rolls the procs once, and a proc\'s own bonus hit cannot proc
   const sys = fs.readFileSync(new URL('../src/systems/rareProcs.js', import.meta.url), 'utf8');
   assert.match(sys, /if \(game\._rareProc\) return null;/);
   // The twenty of the two great instances are kept in a file of their own, which the list takes in whole.
-  assert.match(sys, /Object\.assign\(FIRE, grandProcs\(\{/);
-  const grand = fs.readFileSync(new URL('../src/systems/grandProcs.js', import.meta.url), 'utf8');
-  for (const monster of Object.keys(RARE_PROCS)) assert.match(GRAND_TYPES.includes(monster) ? grand : sys, new RegExp(`\\n {2,4}${monster}\\(game, m, dmg, x, y, z\\)`), `${monster} has an effect`);
+  assert.match(sys, /Object\.assign\(FIRE, greatProcs\(\{/);
+  const grand = fs.readFileSync(new URL('../src/systems/greatProcs.js', import.meta.url), 'utf8');
+  for (const monster of Object.keys(RARE_PROCS)) assert.match(GREAT_TYPES.includes(monster) ? grand : sys, new RegExp(`\\n {2,4}${monster}\\(game, m, dmg, x, y, z\\)`), `${monster} has an effect`);
 });

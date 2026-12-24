@@ -50,7 +50,7 @@
  *           weapon comes round into the target as the turn completes
  */
 import { LEGEND_SWORD_IDS } from '../data/legendSwords.js';
-import { GRAND_GREATSWORDS } from '../data/grandGear.js';
+import { GREAT_GREATSWORDS } from '../data/greatGear.js';
 
 const TAU = Math.PI * 2;
 
@@ -682,7 +682,7 @@ export function rangedStyle(item = {}, heldKind = item.held || '') {
 }
 
 /** Which combo set a melee weapon uses. */
-const NAMED_GREATSWORDS = new Set([...LEGEND_SWORD_IDS, ...GRAND_GREATSWORDS]);
+const NAMED_GREATSWORDS = new Set([...LEGEND_SWORD_IDS, ...GREAT_GREATSWORDS]);
 
 export function comboStyle(item = {}, heldKind = item.held || '') {
   const held = String(heldKind || item.held || item.id || '').toLowerCase();

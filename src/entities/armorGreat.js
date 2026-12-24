@@ -1,20 +1,20 @@
 /**
  * The armours of Castle Hollowmere and the Loomdeep: one from each of the twenty bosses, and a second from the last of
  * them. What Hollowmere's people wore is found whole; what its beasts and the Loomdeep's were is made up from their
- * parts (src/data/grandGear.js). Every suit is cut from the same patterns (grandCuts.js), in its boss's own stuff
- * (grandHouse.js), and carries the boss on it: a coffin on the back, a kennel hound for a hood, a black sun behind the
+ * parts (src/data/greatGear.js). Every suit is cut from the same patterns (greatCuts.js), in its boss's own stuff
+ * (greatHouse.js), and carries the boss on it: a coffin on the back, a kennel hound for a hood, a black sun behind the
  * head, eight legs over the shoulders.
  *
- * As with the armours before (armorPit.js): `grandArmor` colours the hunter's body beneath, `GRAND_REGALIA` hangs the
+ * As with the armours before (armorPit.js): `greatArmor` colours the hunter's body beneath, `GREAT_REGALIA` hangs the
  * sculpted pieces on the joints.
  */
 import { met, lit, tone, blend, lerp, prof, plume, flame, disc, less, poly } from './forgeKit.js';
 import { rose, wrapT } from './forgedBeasts.js';
 import { GRAIN, piece, sideways, stand, trunk } from './regalia.js';
 import { underlay } from './armorPit.js';
-import { HOUSE, at, cell } from './grandHouse.js';
-import { both, round, tusk, skull, shroom, web, drip, links, vein, lamp, bee, blackSun, mothwing, tidy, TAU } from './grandParts.js';
-import { HEM, calm, cuirass, jerkin, gown, gorget, ruff, tassets, strips, fall, mantle, stole, onBreast, armLames, pauldron, sleeve, vambrace, bracer, cuff, glove, plated, gloved, wrapped, cuisse, legStraps, greave, kneeGuard, tiers, boot, sabaton, hood, helm, slit, hat } from './grandCuts.js';
+import { HOUSE, at, cell } from './greatHouse.js';
+import { both, round, tusk, skull, shroom, web, drip, links, vein, lamp, bee, blackSun, mothwing, tidy, TAU } from './greatParts.js';
+import { HEM, calm, cuirass, jerkin, gown, gorget, ruff, tassets, strips, fall, mantle, stole, onBreast, armLames, pauldron, sleeve, vambrace, bracer, cuff, glove, plated, gloved, wrapped, cuisse, legStraps, greave, kneeGuard, tiers, boot, sabaton, hood, helm, slit, hat } from './greatCuts.js';
 
 const h = HOUSE;
 /** Sheets with room for each joint. */
@@ -130,7 +130,7 @@ const GRAND = {
   }; })()),
 
   // The Headsman's Red: a hood that has seen everybody out.
-  headsmanset: suit((() => { const H = h.headsman, cloth = H.soften, blood = (u, z) => cell(u, z, 2.2, 14) > 0.62 && Math.sin(u * 0.6) + Math.sin(z * 0.4) > 0.5; return {
+  haskset: suit((() => { const H = h.hask, cloth = H.soften, blood = (u, z) => cell(u, z, 2.2, 14) > 0.62 && Math.sin(u * 0.6) + Math.sin(z * 0.4) > 0.5; return {
     head(f) {
       helm(f, H, { tex: cloth, z0: -8, brow: 14, top: 38, w: 13.6, front: 15, back: 14.6, band: false, ribs: 0, face: (ax, z, p) => slit(H, ax, z, 5.6, 11, 3.2, 1.9, 0.3, true, p.d) ?? (ax < 0.7 && z > 13 ? H.extra[0] : undefined) });
       f.tube([[0, 2, 34], [0, 8, 38], [0, 14, 34], [0, 17, 26]], [5.4, 1.4], (t, q, x, y, z) => cloth(x, z));
@@ -645,7 +645,7 @@ const GRAND = {
 function sideFront(f) { return { ...f, slab: (x0, z0, x1, z1, sdf, hh, paint, o = {}) => f.fill(x0, -24, -8, x1, -4, 14, (x, y, z) => { const d = -sdf(x, z); return d < 0 || Math.abs(y + (o.cy ?? 0)) > 0.9 ? null : typeof paint === 'function' ? paint(d, 0, x, z, 0.9) : paint; }) }; }
 
 /** Pieces by set and slot: [joint, sculpt] pairs. */
-export const GRAND_REGALIA = GRAND;
+export const GREAT_REGALIA = GRAND;
 
 /* ------------------------------ the body beneath ------------------------------ */
 
@@ -653,7 +653,7 @@ export const GRAND_REGALIA = GRAND;
 const bands = (R, line = 0.2, base = 0.42) => (x, y) => at(R, (((y % 6) + 6) % 6) === 0 ? line : base);
 /** What shows between the pieces: [trunk and arms, legs, boots, an open hood]. */
 const UNDER = {
-  gravewright: [bands(h.gravewright.soft), bands(h.gravewright.soft, 0.1, 0.24), null, true], kennel: [bands(h.grimmaul.soft), null, null, true], headsman: [bands(h.headsman.hard), bands(h.headsman.soft, 0.1, 0.3)],
+  gravewright: [bands(h.gravewright.soft), bands(h.gravewright.soft, 0.1, 0.24), null, true], kennel: [bands(h.grimmaul.soft), null, null, true], hask: [bands(h.hask.hard), bands(h.hask.soft, 0.1, 0.3)],
   corvin: [bands(h.sercorvin.hard)], countess: [bands(h.countess.soft), () => 0x2a0510, null, true], gargoyle: [bands(h.vorgrath.hard)], plague: [bands(h.doctorthorne.soft)], patchwork: [bands(h.patchwork.soft), null, null, true],
   evaine: [bands(h.evaine.soft, 0.4, 0.7), null, null, true], duke: [bands(h.sunlessduke.hard)], khezzik: [bands(h.khezzik.hard)], siccara: [bands(h.siccara.hard, 0.3, 0.7), null, null, true], brannoch: [bands(h.brannoch.hard)],
   quill: [bands(h.quillmarrow.soft)], vesskir: [bands(h.vesskir.hard), null, null, true], lumivane: [bands(h.lumivane.soft), null, null, true], omm: [bands(h.omm.hard, 0.4, 0.66), null, null, true], skolath: [bands(h.skolath.hard)],
@@ -661,5 +661,5 @@ const UNDER = {
 };
 const under = (id) => { const [body, legs, boots, open] = UNDER[id]; return { helm: body, body, legs: legs ?? body, boots: boots ?? legs ?? body, open: !!open }; };
 const IDS = Object.keys(GRAND), keyOf = (id) => id.replace(/set2?$/, '');
-export const grandArmor = (K) => Object.fromEntries(IDS.map((id) => [id, () => underlay(K, under(keyOf(id)))]));
-export const GRAND_COVER = Object.fromEntries(IDS.map((id) => { const u = under(keyOf(id)); return [id, { skin: u.body, belt: (x, y, z, b) => (b ? 0xc8a860 : u.body(x, y)) }]; }));
+export const greatArmor = (K) => Object.fromEntries(IDS.map((id) => [id, () => underlay(K, under(keyOf(id)))]));
+export const GREAT_COVER = Object.fromEntries(IDS.map((id) => { const u = under(keyOf(id)); return [id, { skin: u.body, belt: (x, y, z, b) => (b ? 0xc8a860 : u.body(x, y)) }]; }));

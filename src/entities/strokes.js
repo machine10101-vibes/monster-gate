@@ -89,7 +89,7 @@ const HOWS = {
   rush: { swing: 0.18, past: 0.05, late: 0.02 },
   stomp: { swing: 0.2, past: 0.08, hold: 0.4 },
   cast: { swing: 0.14, past: 0.16, late: 0.02, hold: 0.4 },
-  // The courts of Hollowmere and the Loomdeep (src/entities/grandBossAI.js): both hands across, a turn on the spot, a
+  // The courts of Hollowmere and the Loomdeep (src/entities/greatBossAI.js): both hands across, a turn on the spot, a
   // long point, an arm like a whip, and what is hauled up out of the floor.
   rake: { swing: 0.24, late: 0.1, past: 0.16, hold: 0.32 },
   whirl: { swing: 0.22, late: 0, past: 0.04 },

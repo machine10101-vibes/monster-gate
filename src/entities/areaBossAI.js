@@ -28,7 +28,7 @@ import { soilOf } from './strikeFx.js';
  *   fan    he drives the weapon into the floor and three lines run out from it
  *   breath he breathes, or stares, down three lines at once
  *
- * and, for the courts of Hollowmere and the Loomdeep (src/entities/grandBossAI.js):
+ * and, for the courts of Hollowmere and the Loomdeep (src/entities/greatBossAI.js):
  *
  *   rake   both hands, one after the other, across his front      whirl   he goes round and round where he stands
  *   thrust the point goes out in front of him with a long step    leap    he jumps, and comes down where the mark lies

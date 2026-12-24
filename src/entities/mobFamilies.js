@@ -21,7 +21,7 @@ import * as tomb from './greatSphinxAI.js';
 import * as demons from './demonAI.js';
 import * as thrones from './throneAI.js';
 import * as lords from './throneLordAI.js';
-import * as great from './grandBossAI.js';
+import * as great from './greatBossAI.js';
 
 /**
  * Jungle and shipyard monsters live in their own modules. Each family exports:

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createMonsters } from '../content.js';
-import { GRAND_BOSSES, GRAND_TYPES } from '../../src/data/grandBosses.js';
-import { GRAND_KITS, greatDenKit } from '../../src/data/greatKits.js';
+import { GREAT_BOSSES, GREAT_TYPES } from '../../src/data/greatBosses.js';
+import { GREAT_KITS, greatDenKit } from '../../src/data/greatKits.js';
 import { casDenCell } from '../../src/data/casindoraDens.js';
 import { hello, open, startWorld } from './lib/helpers.js';
 
@@ -10,8 +10,8 @@ import { hello, open, startWorld } from './lib/helpers.js';
 
 const PARTY = [['ann', 'Ann'], ['bea', 'Bea'], ['cal', 'Cal']];
 
-for (const type of GRAND_TYPES) {
-  const kit = GRAND_KITS[type], { skills, room } = GRAND_BOSSES[type];
+for (const type of GREAT_TYPES) {
+  const kit = GREAT_KITS[type], { skills, room } = GREAT_BOSSES[type];
   test(`${type}: uses every attack it has on World 1, strikes several hunters with one of them, and keeps to its hall`, async (t) => {
     let clock = 10_000;
     const boss = createMonsters().find((m) => m.type === type);

@@ -4,7 +4,7 @@
  *
  *   BOSS=<key,...> ONLY=<sheet,...> node agent-logs/great-instances/gear.mjs [out-dir] [tag]
  *
- * Sheets, one of each for every boss in BOSS (keys as in GRAND_KEY, src/entities/forgedGrand.js): alone (every weapon,
+ * Sheets, one of each for every boss in BOSS (keys as in GREAT_KEY, src/entities/forgedGreat.js): alone (every weapon,
  * flat and turned), held (at rest and raised), armor (each set from the front, side and back), close (head, chest,
  * shoulder, legs), hands, trinkets (worn and in the bag), parts; and icons, one sheet for them all.
  */
@@ -25,7 +25,7 @@ const built = await build({
   root: ROOT, configFile: false, logLevel: 'error', publicDir: false,
   plugins: [{
     name: 'gear-sheets', resolveId: (id) => (id === ENTRY ? `\0${ENTRY}` : null),
-    load: (id) => (id === `\0${ENTRY}` ? `import * as THREE from 'three'; import * as H from '${ROOT}src/entities/humanoid.js'; import * as W from '${ROOT}src/entities/weaponModels.js'; import * as I from '${ROOT}src/ui/icons.js'; import * as M from '${ROOT}src/entities/gearModels.js'; import * as F from '${ROOT}src/entities/forgedGrand.js'; import * as C from '${ROOT}src/data/catalog.js'; import * as R from '${ROOT}src/entities/ringModels.js'; window.GEAR = { THREE, ...H, ...W, ...I, ...M, ...F, ...C, ...R };` : null),
+    load: (id) => (id === `\0${ENTRY}` ? `import * as THREE from 'three'; import * as H from '${ROOT}src/entities/humanoid.js'; import * as W from '${ROOT}src/entities/weaponModels.js'; import * as I from '${ROOT}src/ui/icons.js'; import * as M from '${ROOT}src/entities/gearModels.js'; import * as F from '${ROOT}src/entities/forgedGreat.js'; import * as C from '${ROOT}src/data/catalog.js'; import * as R from '${ROOT}src/entities/ringModels.js'; window.GEAR = { THREE, ...H, ...W, ...I, ...M, ...F, ...C, ...R };` : null),
   }],
   build: { write: false, minify: false, target: 'esnext', assetsInlineLimit: 0, rollupOptions: { input: ENTRY, output: { format: 'iife', name: 'GearSheets' } } },
 });
@@ -41,7 +41,7 @@ try {
   await page.addScriptTag({ content: code });
   lap('page');
   const sheets = await page.evaluate(async () => {
-    const { THREE, buildHumanoid, buildHeld, meshGear, buildShieldModel, gripRoll, iconCanvas, buildMaterialModel, buildCapeModel, buildNecklaceModel, buildRingModel, GRAND_KEY, GEAR, MATERIALS, isRegalia } = window.GEAR;
+    const { THREE, buildHumanoid, buildHeld, meshGear, buildShieldModel, gripRoll, iconCanvas, buildMaterialModel, buildCapeModel, buildNecklaceModel, buildRingModel, GREAT_KEY, GEAR, MATERIALS, isRegalia } = window.GEAR;
     const q = new URLSearchParams(location.search);
     const only = (q.get('only') || '').split(',').filter(Boolean), pick = (q.get('ids') || '').split(',').filter(Boolean);
     const want = (n) => !only.length || only.includes(n);
@@ -101,7 +101,7 @@ try {
     };
     const weapon = (id) => () => { const g = new THREE.Group(), w = buildHeld(id); w.rotation.x = -Math.PI / 2; if (/bow$/.test(id)) w.rotation.set(0, 0, 0); g.add(w); return g; };
     const shield = (id) => () => { const g = new THREE.Group(), m = meshGear(buildShieldModel(id), new THREE.MeshLambertMaterial({ vertexColors: true })); m.rotation.x = Math.PI / 2; g.add(m); return g; };
-    const P = Math.PI, out = {}, keys = pick.length ? pick : Object.values(GRAND_KEY);
+    const P = Math.PI, out = {}, keys = pick.length ? pick : Object.values(GREAT_KEY);
     const setsOf = (key) => [`${key}set`, `${key}set2`].filter((id) => isRegalia(id));
     const jewel = (id, slot) => () => { const g = new THREE.Group(); g.add(meshGear(slot === 'cape' ? buildCapeModel(id) : slot === 'neck' ? buildNecklaceModel(id, false) : buildRingModel(id, false), new THREE.MeshLambertMaterial({ vertexColors: true }))); return g; };
     for (const key of keys) {

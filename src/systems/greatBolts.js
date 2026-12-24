@@ -1,15 +1,15 @@
 import * as THREE from 'three';
-import { HOUSE } from '../entities/grandHouse.js';
-import { GRAND_KEY } from '../entities/forgedGrand.js';
-import { PROPS } from '../entities/grandProps.js';
-import { GRAND_OWNER, GRAND_WEAPONS } from '../data/grandGear.js';
+import { HOUSE } from '../entities/greatHouse.js';
+import { GREAT_KEY } from '../entities/forgedGreat.js';
+import { PROPS } from '../entities/greatProps.js';
+import { GREAT_OWNER, GREAT_WEAPONS } from '../data/greatGear.js';
 import { toonMaterial } from '../engine/materials.js';
 
 /**
  * What the twenty staves of Castle Hollowmere and the Loomdeep throw, each in the light of its own house
- * (src/entities/grandHouse.js). A style is one of those in skillfx.js with three things more:
+ * (src/entities/greatHouse.js). A style is one of those in skillfx.js with three things more:
  *
- *   body   [sculpt from grandProps.js, size, how it turns: 'tumbler', 'roll' or null, how many go round together]
+ *   body   [sculpt from greatProps.js, size, how it turns: 'tumbler', 'roll' or null, how many go round together]
  *   spin   turned about as it flies
  *   end    what is left where it lands, beside the light: 'arc', 'smoke', 'chips', 'drops'
  *   fall   how hard the sparks of it drop (less than nothing: they climb)
@@ -17,7 +17,7 @@ import { toonMaterial } from '../engine/materials.js';
 const LOOKS = {
   gravewright: { burns: true, smoke: true, smokeCol: 0x20342e, end: 'smoke', fall: -2 },
   grimmaul: { shard: true, c1: 0xfff0c4, end: 'chips' },
-  headsman: { coreSize: 0, body: ['blade', 0.62, 'flip', 1], end: 'drops', fall: 8 },
+  hask: { coreSize: 0, body: ['blade', 0.62, 'flip', 1], end: 'drops', fall: 8 },
   sercorvin: { burns: true, smoke: true, smokeCol: 0x101c2a, size: 2.8, end: 'smoke', fall: -2 },
   countess: { rate: 78, spin: true, end: 'drops', fall: 11 },
   vorgrath: { coreSize: 0.44, trail: 0.44, end: 'drops', fall: 10 },
@@ -38,22 +38,22 @@ const LOOKS = {
 };
 
 /** Bolt name to style, for STYLES in skillfx.js. */
-export const GRAND_STYLES = Object.fromEntries(Object.entries(LOOKS).map(([type, look]) => {
+export const GREAT_STYLES = Object.fromEntries(Object.entries(LOOKS).map(([type, look]) => {
   const [, mid, hot, white] = HOUSE[type].glow;
-  return [`${GRAND_KEY[type]}bolt`, { core: white, c1: mid, size: 2.6, sparks: [white, hot, mid], rate: 62, light: hot, coreSize: 0.36, fall: 4, ...look, trail: [mid, look.trail || 0.54, 0.34], grand: true }];
+  return [`${GREAT_KEY[type]}bolt`, { core: white, c1: mid, size: 2.6, sparks: [white, hot, mid], rate: 62, light: hot, coreSize: 0.36, fall: 4, ...look, trail: [mid, look.trail || 0.54, 0.34], grand: true }];
 }));
 
-export const GRAND_MELEE = GRAND_WEAPONS.filter((w) => (w.it || w).kind === 'melee').map((w) => w.id);
+export const GREAT_MELEE = GREAT_WEAPONS.filter((w) => (w.it || w).kind === 'melee').map((w) => w.id);
 /** The light a swing of one of their weapons leaves: { c, h }, or null for any other weapon. */
-export const grandSwing = (() => {
-  const by = new Map(GRAND_MELEE.map((id) => { const [, mid, , white] = HOUSE[GRAND_OWNER[id]].glow; return [id, { c: mid, h: white }]; }));
+export const greatSwing = (() => {
+  const by = new Map(GREAT_MELEE.map((id) => { const [, mid, , white] = HOUSE[GREAT_OWNER[id]].glow; return [id, { c: mid, h: white }]; }));
   return (id) => by.get(id) || null;
 })();
 
 const made = new Map();
 let mats = null;
 /** Hang the sculpted body of a shot in `g`: one in the middle, or several going round it. */
-export function grandBody(g, [name, size, turn, n]) {
+export function greatBody(g, [name, size, turn, n]) {
   mats ||= { solid: toonMaterial({ vertexColors: true }), glow: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }) };
   if (!made.has(name)) {
     const parts = PROPS[name](), box = new THREE.Box3();
@@ -79,7 +79,7 @@ export function grandBody(g, [name, size, turn, n]) {
 }
 
 /** Where one lands: a flash in its own colours, and what it leaves. Rolled on the caller's dice `R`. */
-export function grandBurst(game, st, x, y, z, ground, R) {
+export function greatBurst(game, st, x, y, z, ground, R) {
   const { vfx } = game;
   const [white, hot, mid] = st.sparks;
   vfx.glow(x, y, z, white, 1.3, 0.14, { grow: 0.5 });

@@ -11,11 +11,11 @@ const WHAT = process.argv[2] || 'procs';
 const OUT = process.argv[3] || `${ROOT}agent-logs/great-instances/shots`;
 const TAG = process.argv[4] || 'now';
 mkdirSync(OUT, { recursive: true });
-const { page, close } = await stage(['/src/engine/vfx.js', '/src/engine/fx.js', '/src/systems/rareProcs.js', '/src/systems/skillfx.js', '/src/systems/grandBolts.js', '/src/data/grandBosses.js', '/src/entities/humanoid.js', '/src/engine/materials.js'], OUT, '');
+const { page, close } = await stage(['/src/engine/vfx.js', '/src/engine/fx.js', '/src/systems/rareProcs.js', '/src/systems/skillfx.js', '/src/systems/greatBolts.js', '/src/data/greatBosses.js', '/src/entities/humanoid.js', '/src/engine/materials.js'], OUT, '');
 try {
   const url = await page.evaluate(async ({ WHAT, only, AT, W, H }) => {
     const { KIT } = window, THREE = KIT.three;
-    const { VFX } = KIT['/src/engine/vfx.js'], FX = KIT['/src/engine/fx.js'], P = KIT['/src/systems/rareProcs.js'], S = KIT['/src/systems/skillfx.js'], B = KIT['/src/systems/grandBolts.js'];
+    const { VFX } = KIT['/src/engine/vfx.js'], FX = KIT['/src/engine/fx.js'], P = KIT['/src/systems/rareProcs.js'], S = KIT['/src/systems/skillfx.js'], B = KIT['/src/systems/greatBolts.js'];
     const canvas = document.createElement('canvas');
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
     renderer.setSize(W, H, false);
@@ -36,7 +36,7 @@ try {
     game.fx = new FX.FX(scene, { motes: 20, density: 1, particles: 400 });
     game.vfx = new VFX(game);
     const tick = (n) => { for (let i = 0; i < n; i++) { game.vfx.update(1 / 60, camera); game.fx.update(1 / 60, 0, game.player.pos, 1, 0, 0); } };
-    const all = WHAT === 'bolts' ? Object.keys(B.GRAND_STYLES) : Object.keys(KIT['/src/data/grandBosses.js'].GRAND_BOSSES);
+    const all = WHAT === 'bolts' ? Object.keys(B.GREAT_STYLES) : Object.keys(KIT['/src/data/greatBosses.js'].GREAT_BOSSES);
     const names = all.filter((n) => !only || only.includes(n));
     const cells = [];
     for (const name of names) {

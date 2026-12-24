@@ -1,6 +1,6 @@
 /**
- * The rings, necklaces and capes of the twenty bosses of Castle Hollowmere and the Loomdeep (src/data/grandGear.js), in
- * the fine grain and the colours of their weapons and suits (forgeKit.js, grandHouse.js).
+ * The rings, necklaces and capes of the twenty bosses of Castle Hollowmere and the Loomdeep (src/data/greatGear.js), in
+ * the fine grain and the colours of their weapons and suits (forgeKit.js, greatHouse.js).
  *
  * All are sculpted standing: x across, z up, the side that is seen at -y. `upright` then turns them the way the rest of
  * the game holds a trinket: a pendant hangs at the origin and faces +z, a ring stands with the finger along z and its
@@ -9,8 +9,8 @@
 import { VoxelModel, hash3, clamp } from '../engine/voxel.js';
 import { forge, lit, met, tone, blend, lerp, prof, poly } from './forgeKit.js';
 import { wrapT } from './forgedBeasts.js';
-import { HOUSE, at, cell, hexAt } from './grandHouse.js';
-import { TAU, round, both, links, web, bee, shroom, skull, tusk, drip, blackSun, crawler, tidy } from './grandParts.js';
+import { HOUSE, at, cell, hexAt } from './greatHouse.js';
+import { TAU, round, both, links, web, bee, shroom, skull, tusk, drip, blackSun, crawler, tidy } from './greatParts.js';
 
 function upright(r, back = false) {
   const { sx, sy, sz, data } = r.M, M = new VoxelModel(sx, sz, sy);
@@ -323,8 +323,8 @@ const collar = (f, up, down, h, paint, w = TOP + 2.4) => f.fill(-w, -9, -down - 
 
 const CAPES = {
   /** One ring in the hem for each. Over the left shoulder, so that the right arm is free. */
-  headsman(f) {
-    const H = HOUSE.headsman, reach = 43;
+  hask(f) {
+    const H = HOUSE.hask, reach = 43;
     const half = (d, s) => (s > 0 ? halfAt(d) + 0.6 : Math.max(0.01, 9.4 - d * 0.42 + (d > 20 ? (d - 20) * 0.3 : 0)));
     const hem = (x) => reach - Math.max(0, -x) * 0.5 - Math.round(cell(x, 0, 2.2, 4) * 1.6);
     cloth(f, (x, d, side, foot) => {
@@ -533,16 +533,16 @@ const keep = (id, make) => (cache[id] ||= make());
 const own = (map, id, slot) => (id?.endsWith(slot) && Object.prototype.hasOwnProperty.call(map, id.slice(0, -slot.length)) ? map[id.slice(0, -slot.length)] : null);
 
 /** A pendant and its chain, laid out or worn; null for a necklace that is not from here. Kept, and never changed. */
-export function grandNecklace(id, worn = false) {
+export function greatNecklace(id, worn = false) {
   const sculpt = own(NECKS, id, 'neck');
   return sculpt && keep(id + worn, () => { const f = forge({ K: 4, x: 17, y: worn ? [-7, 20] : 7, z: [-13, 32] }); sculpt(f, worn); return upright(tidy(f.done(), 40)); });
 }
-export function grandRing(id) {
+export function greatRing(id) {
   const sculpt = own(RINGS, id, 'ring');
   return sculpt && keep(id, () => { const f = forge({ K: 2.6, x: 20, y: 8, z: [-19, 28] }); sculpt(f); return upright(tidy(f.done(), 30)); });
 }
-export function grandCape(id) {
+export function greatCape(id) {
   const sculpt = own(CAPES, id, 'cape');
   return sculpt && keep(id, () => { const f = forge({ K: 1.7, x: 30, y: [-13, 9], z: [-LEN - 6, 24] }); sculpt(f); return upright(tidy(f.done(), 60), true); });
 }
-export const GRAND_TRINKET_IDS = [...Object.keys(NECKS).map((k) => `${k}neck`), ...Object.keys(RINGS).map((k) => `${k}ring`), ...Object.keys(CAPES).map((k) => `${k}cape`)];
+export const GREAT_TRINKET_IDS = [...Object.keys(NECKS).map((k) => `${k}neck`), ...Object.keys(RINGS).map((k) => `${k}ring`), ...Object.keys(CAPES).map((k) => `${k}cape`)];

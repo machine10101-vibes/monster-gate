@@ -7,7 +7,7 @@ import { GLOW } from './piratePaint.js';
 
 /**
  * The brood of the Loomdeep that goes on more legs than two, carved with src/entities/giantForm.js. +z is forward, +y is
- * up, x > 0 is to its left; a design unit is S metres and the game scales the whole model up (src/data/grandBosses.js).
+ * up, x > 0 is to its left; a design unit is S metres and the game scales the whole model up (src/data/greatBosses.js).
  *
  *   Khezzik, the Amber Sting     a scorpion as long as a cart: amber grown through its back, a lamp of it in the tail
  *   Siccara, the Pale Reaper     an orchid mantis, all petals until the scythes come out

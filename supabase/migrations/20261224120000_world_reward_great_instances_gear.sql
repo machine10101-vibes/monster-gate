@@ -1,5 +1,5 @@
 -- Extend the 20261224003808 World 1 grant allowlist with the finished gear left by the bosses of Castle Hollowmere and
--- the Loomdeep (GRAND_FOUND_IDS, src/data/grandGear.js) and the ten class trophies of those two instances
+-- the Loomdeep (GREAT_FOUND_IDS, src/data/greatGear.js) and the ten class trophies of those two instances
 -- (src/data/instanceRelics.js).
 CREATE OR REPLACE FUNCTION public.grant_world_reward(p_reward_id text, p_user_id uuid, p_kind text, p_item_id text, p_amount integer)
  RETURNS TABLE(granted boolean, version bigint)
@@ -112,8 +112,8 @@ begin
     'relicriddletombwarrior','relicriddletombranger','relicriddletombstaff','relicriddletombpaladin','relicriddletombrogue',
     'gravewrighthelm','gravewrightchest','gravewrightarms','gravewrightlegs','gravewrightboots','gravewrightsword',
     'gravewrightmaul','gravewrightbow','gravewrightstaff','gravewrightdagger','gravewrightneck','kennelneck',
-    'headsmanhelm','headsmanchest','headsmanarms','headsmanlegs','headsmanboots','headsmansword',
-    'headsmanmaul','headsmanbow','headsmanstaff','headsmandagger','headsmancape','corvinhelm',
+    'haskhelm','haskchest','haskarms','hasklegs','haskboots','hasksword',
+    'haskmaul','haskbow','haskstaff','haskdagger','haskcape','corvinhelm',
     'corvinchest','corvinarms','corvinlegs','corvinboots','corvinsword','corvinmaul',
     'corvinbow','corvinstaff','corvindagger','corvincape','countesshelm','countesschest',
     'countessarms','countesslegs','countessboots','countesssword','countessmaul','countessbow',

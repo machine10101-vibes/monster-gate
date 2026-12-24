@@ -3,10 +3,10 @@
  * everything it leaves behind. A house has its colours, a hard surface (`plate`), a soft one (`soft`), a mark, a fire of
  * its own (`fire`) and the way it binds a grip, so that a boss's sword, helm, ring and trophy belong together.
  *
- *   weapons   src/entities/forgedGrand.js
- *   armour    src/entities/armorGrand.js
- *   trinkets  src/entities/grandTrinkets.js
- *   parts     src/entities/materialsGrand.js
+ *   weapons   src/entities/forgedGreat.js
+ *   armour    src/entities/armorGreat.js
+ *   trinkets  src/entities/greatTrinkets.js
+ *   parts     src/entities/materialsGreat.js
  *
  * Surfaces are painted flat: `u` across and `z` along, both in forgeKit's units, and `k` to lighten or darken. They are
  * laid in cells and bands rather than speckled, which keeps a suit's faces few.
@@ -201,7 +201,7 @@ export const HOUSE = {
     plate: TEX.beaten(IRON, { spot: 0x5a3a28 }), soften: TEX.shag([0x14100f, 0x2a211e, 0x43372f, 0x5e4e44, 0x7e6c5e, 0xa08e7c]),
     wrap: wraps.wind(0x5a3a28, 0x1c1210, 2.6), haft: (z, ang) => tone(BONE[1], 0.94 + Math.sin(ang * 2 + z * 0.3) * 0.1), h: 2.1,
   }),
-  headsman: make({
+  hask: make({
     glow: gore, trim: [0x4c4e5a, 0x9a9eac], steel: [0x4a4c58, 0x8c92a4, 0xe4e8f4], bone: BONE, mark: 'axes', dark: 0x180406,
     hard: [0x1e1e26, 0x32343e, 0x4c4e5c, 0x6c7080, 0x9298a8, 0xc6ccd8], soft: [0x2a060c, 0x4a0a12, 0x74121c, 0x9a1c26, 0xbe3238, 0xdc5a58], extra: [0x3a281a, 0x5c4028, 0x82603e],
     plate: TEX.beaten([0x1e1e26, 0x32343e, 0x4c4e5c, 0x6c7080, 0x9298a8, 0xc6ccd8], { spot: 0x7a1a20, much: 0.12 }), soften: TEX.folds([0x2a060c, 0x4a0a12, 0x74121c, 0x9a1c26, 0xbe3238, 0xdc5a58]),

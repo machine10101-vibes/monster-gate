@@ -4,7 +4,7 @@ import { carveForm, ell, lathe, path, slab, toneAt, vnoise } from '../entities/g
 import { cast } from './denStone.js';
 
 /**
- * What the furniture of the two great instances is carved with (src/world/castleProps.js, src/world/loomProps.js):
+ * What the furniture of the two great instances is carved with (src/world/hollowmereProps.js, src/world/loomProps.js):
  * plain shapes named for what they are made of, and a coat of paint for each stuff. A unit is a metre, y 0 the floor.
  *
  *   make({ K, box, shapes, ...own })   the model: every shape wears COATS[its tag], or `own[its tag]` where one is given

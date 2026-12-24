@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { CAS_DENS, casDenCell, planDen } from '../src/data/casindoraDens.js';
-import { GRAND_BOSSES, GRAND_TYPES, grandBossesOf } from '../src/data/grandBosses.js';
-import { GRAND_KITS, greatDenKit } from '../src/data/greatKits.js';
-import { GRAND_MOBS } from '../src/data/grandMobs.js';
-import { GRAND_CHANCE, GRAND_DROPS, GRAND_FOUND_IDS, GRAND_MATERIAL_ORDER, GRAND_SETS, GRAND_TRINKETS, GRAND_WEAPONS } from '../src/data/grandGear.js';
+import { GREAT_BOSSES, GREAT_TYPES, greatBossesOf } from '../src/data/greatBosses.js';
+import { GREAT_KITS, greatDenKit } from '../src/data/greatKits.js';
+import { GREAT_MOBS } from '../src/data/greatMobs.js';
+import { GREAT_CHANCE, GREAT_DROPS, GREAT_FOUND_IDS, GREAT_MATERIAL_ORDER, GREAT_SETS, GREAT_TRINKETS, GREAT_WEAPONS } from '../src/data/greatGear.js';
 import { GREAT_QUESTS } from '../src/data/greatQuests.js';
 import { questById } from '../src/data/quests.js';
 import { DEN_LANDINGS } from '../src/data/portals.js';
@@ -20,8 +20,8 @@ import { buildWeaponVoxels } from '../src/entities/weaponModels.js';
 import { buildMaterialModel } from '../src/entities/gearModels.js';
 import { weaponFamily } from '../src/entities/weaponCombat.js';
 import { comboStyle } from '../src/entities/attackCombos.js';
-import { FORGED_GRAND } from '../src/entities/forgedGrand.js';
-import { GRAND_ICONS } from '../src/ui/iconsGrand.js';
+import { FORGED_GREAT } from '../src/entities/forgedGreat.js';
+import { GREAT_ICONS } from '../src/ui/iconsGreat.js';
 
 /**
  * Castle Hollowmere and the Loomdeep, the two great instances of Casindora: a lord and nine lieutenants in each, what
@@ -50,13 +50,13 @@ for (const key of KEYS) {
 
   test(`${den.name}: larger than any other instance, nine lieutenants and a lord, and a fight in nearly every hall`, () => {
     for (const [name, o] of other) assert.ok(den.w * den.d > o.w * o.d && den.rooms.length > o.rooms.length && den.posts.length > o.posts.length, `larger than ${name}`);
-    const bosses = grandBossesOf(key);
+    const bosses = greatBossesOf(key);
     assert.equal(bosses.length, 10);
-    assert.equal(bosses.filter((t) => GRAND_BOSSES[t].lord).length, 1);
+    assert.equal(bosses.filter((t) => GREAT_BOSSES[t].lord).length, 1);
     for (const t of bosses) assert.equal(posts.filter((p) => p.type === t).length, 1, `one ${t}`);
-    assert.equal(new Set(bosses.map((t) => GRAND_BOSSES[t].room)).size, 10, 'a hall each');
+    assert.equal(new Set(bosses.map((t) => GREAT_BOSSES[t].room)).size, 10, 'a hall each');
     for (const r of den.rooms.slice(1)) assert.ok(den.posts.some((p) => p[1] === r.id), `somebody stands in ${r.name}`);
-    for (const p of posts) assert.ok(GRAND_MOBS[p.type]?.den === key || GRAND_BOSSES[p.type]?.den === key, `${p.type} belongs here`);
+    for (const p of posts) assert.ok(GREAT_MOBS[p.type]?.den === key || GREAT_BOSSES[p.type]?.den === key, `${p.type} belongs here`);
   });
 
   test(`${den.name}: every post can be walked to, and no hall is entered before the host that keeps the way is down`, () => {
@@ -75,7 +75,7 @@ for (const key of KEYS) {
       for (const n of free) down.add(n);
     }
     assert.equal(down.size, hosts.length, 'and so on to the last');
-    for (const n of hosts) assert.ok(kit.crew(n).some((i) => GRAND_BOSSES[posts[i].type]), `host ${n} has a boss at its head`);
+    for (const n of hosts) assert.ok(kit.crew(n).some((i) => GREAT_BOSSES[posts[i].type]), `host ${n} has a boss at its head`);
   });
 
   test(`${den.name}: a Monster Gate of its own on the mainland, listed both ways and known to the quests`, () => {
@@ -89,8 +89,8 @@ for (const key of KEYS) {
 }
 
 test('every boss has five attacks or more, each marked before it lands, wide enough for a party, and with room to step out', () => {
-  for (const type of GRAND_TYPES) {
-    const { skills, name } = GRAND_BOSSES[type], kit = GRAND_KITS[type];
+  for (const type of GREAT_TYPES) {
+    const { skills, name } = GREAT_BOSSES[type], kit = GREAT_KITS[type];
     assert.ok(Object.keys(skills).length >= 5, name);
     assert.equal(new Set(Object.values(skills).map((s) => s.part)).size >= 4, true, `${name} moves its body in at least four ways`);
     for (const [id, s] of Object.entries(skills)) {
@@ -103,11 +103,11 @@ test('every boss has five attacks or more, each marked before it lands, wide eno
     }
     for (const d of [2, 6, 10]) for (let r = 0; r < 1; r += 0.05) assert.ok(skills[kit.pick(d, r)] && !skills[kit.pick(d, r)].rage, `${name} has an answer at ${d}`);
   }
-  assert.equal(new Set(GRAND_TYPES.flatMap((t) => Object.keys(GRAND_BOSSES[t].skills))).size, GRAND_TYPES.reduce((n, t) => n + Object.keys(GRAND_BOSSES[t].skills).length, 0), 'no attack is used twice');
+  assert.equal(new Set(GREAT_TYPES.flatMap((t) => Object.keys(GREAT_BOSSES[t].skills))).size, GREAT_TYPES.reduce((n, t) => n + Object.keys(GREAT_BOSSES[t].skills).length, 0), 'no attack is used twice');
 });
 
 test('every boss and guard is the same on both sides, and has its page', () => {
-  for (const type of [...GRAND_TYPES, ...Object.keys(GRAND_MOBS)]) {
+  for (const type of [...GREAT_TYPES, ...Object.keys(GREAT_MOBS)]) {
     const page = MONSTERS.find((m) => m.id === type);
     assert.ok(page && page.desc.length > 120 && page.lore.length > 70, `${type} has a page`);
     assert.equal(page.name, STATS[type].name);
@@ -118,10 +118,10 @@ test('every boss and guard is the same on both sides, and has its page', () => {
 
 test('each boss leaves an item, a weapon, armour and a trinket: people whole pieces, monsters the parts to make them', () => {
   const crafted = (g) => Object.keys(g.recipe || {}).length > 0;
-  for (const type of GRAND_TYPES) {
-    const { humanoid, name } = GRAND_BOSSES[type], drops = GRAND_DROPS[type];
+  for (const type of GREAT_TYPES) {
+    const { humanoid, name } = GREAT_BOSSES[type], drops = GREAT_DROPS[type];
     assert.equal(GEAR_DROPS[type], drops);
-    const arms = GRAND_WEAPONS.filter((w) => w.monster === type), sets = GRAND_SETS.filter((s) => s.monster === type), jewels = GRAND_TRINKETS.filter((t) => t.monster === type);
+    const arms = GREAT_WEAPONS.filter((w) => w.monster === type), sets = GREAT_SETS.filter((s) => s.monster === type), jewels = GREAT_TRINKETS.filter((t) => t.monster === type);
     assert.equal(arms.length, 5, `${name}: a weapon for each class`);
     assert.ok(sets.length >= 1 && jewels.length >= 1, `${name}: a suit and a trinket`);
     for (const s of sets) assert.deepEqual(setById(s.id) && s.pieces.map((p) => p[0]).sort(), [...CORE_SLOTS].sort(), `${s.id} is a full suit`);
@@ -132,26 +132,26 @@ test('each boss leaves an item, a weapon, armour and a trinket: people whole pie
     assert.ok(always.length >= 1, `${name} always leaves something for the bag`);
     if (humanoid) {
       for (const g of made) assert.ok(whole.has(g.id) && g.found && !crafted(g), `${g.id} drops whole`);
-      assert.ok(!always.some((id) => GRAND_MATERIAL_ORDER.includes(id)), `${name} leaves no parts of itself`);
+      assert.ok(!always.some((id) => GREAT_MATERIAL_ORDER.includes(id)), `${name} leaves no parts of itself`);
       assert.equal(MONSTER_SMITH[type], undefined);
     } else {
-      const parts = always.filter((id) => GRAND_MATERIAL_ORDER.includes(id));
+      const parts = always.filter((id) => GREAT_MATERIAL_ORDER.includes(id));
       assert.ok(parts.length >= 2, `${name} leaves its own parts`);
       for (const g of made) {
         assert.ok(!whole.has(g.id) && !g.found && crafted(g), `${g.id} is forged`);
         for (const id of Object.keys(g.recipe)) assert.ok(MATERIALS[id] || /_bar$/.test(id), `${g.id}: ${id}`);
         assert.ok(Object.keys(g.recipe).some((id) => parts.includes(id)), `${g.id} takes a part of ${name}`);
-        for (const id of Object.keys(g.recipe)) if (GRAND_MATERIAL_ORDER.includes(id)) assert.ok(parts.includes(id), `${g.id}: nothing of another boss`);
+        for (const id of Object.keys(g.recipe)) if (GREAT_MATERIAL_ORDER.includes(id)) assert.ok(parts.includes(id), `${g.id}: nothing of another boss`);
       }
       assert.ok(MONSTER_SMITH[type] > 0);
     }
   }
-  assert.deepEqual(Object.values(GRAND_CHANCE), [0.05, 0.03, 0.03]);
-  for (const id of GRAND_MATERIAL_ORDER) assert.ok(MATERIALS[id] && buildMaterialModel(id)?.isObject3D, `${id} has a model`);
+  assert.deepEqual(Object.values(GREAT_CHANCE), [0.05, 0.03, 0.03]);
+  for (const id of GREAT_MATERIAL_ORDER) assert.ok(MATERIALS[id] && buildMaterialModel(id)?.isObject3D, `${id} has a model`);
 });
 
 test('every piece is named, described, says what it does, is sculpted whole and has its own icon', () => {
-  const ids = [...GRAND_WEAPONS.map((w) => w.id), ...GRAND_SETS.flatMap((s) => s.pieces.map((p) => p[1])), ...GRAND_TRINKETS.map((t) => t.id)];
+  const ids = [...GREAT_WEAPONS.map((w) => w.id), ...GREAT_SETS.flatMap((s) => s.pieces.map((p) => p[1])), ...GREAT_TRINKETS.map((t) => t.id)];
   assert.equal(new Set(ids).size, ids.length);
   assert.equal(new Set(ids.map((id) => gearById(id).name)).size, ids.length, 'no two share a name');
   for (const id of ids) {
@@ -160,41 +160,41 @@ test('every piece is named, described, says what it does, is sculpted whole and 
     assert.equal(PROC_MONSTER[id], g.monster, `${id} carries the proc of its boss`);
     assert.ok(g.desc.includes(procLine(RARE_PROCS[g.monster])), `${id} says so`);
   }
-  assert.equal(new Set(GRAND_TYPES.map((t) => RARE_PROCS[t].name)).size, 20);
+  assert.equal(new Set(GREAT_TYPES.map((t) => RARE_PROCS[t].name)).size, 20);
   // Another hunter's figure knows a weapon by its id alone, and must hold and swing it the same way.
-  for (const { id } of GRAND_WEAPONS) {
+  for (const { id } of GREAT_WEAPONS) {
     const { item, wtype } = gearById(id);
     assert.equal(weaponFamily({ kind: item.kind }, id), weaponFamily(item, id), `${id} is held the same by its id alone`);
     if (item.kind === 'melee') assert.equal(comboStyle({}, id), { twosword: 'greatsword', twohammer: 'hammer', dagger: 'sword' }[wtype], `${id} is swung as what it is`);
   }
   const shapes = new Map();
-  for (const { id } of GRAND_WEAPONS) {
+  for (const { id } of GREAT_WEAPONS) {
     const v = buildWeaponVoxels(id);
     assert.ok(v.fine && v.M.data.some(Boolean), `${id} is a fine sculpt`);
     const grip = v.M.data[v.ox + v.M.sx * (v.oy + v.M.sy * v.oz)];
     if (!/bow$/.test(id)) assert.ok(grip, `${id} is held where it can be held`);
     // A few splinters may be trimmed away; a hilt may not.
-    assert.ok((FORGED_GRAND[id]().lost || 0) <= 120, `${id} lost no part of itself`);
+    assert.ok((FORGED_GREAT[id]().lost || 0) <= 120, `${id} lost no part of itself`);
     let n = 0; for (const c of v.M.data) if (c) n++;
     const sig = `${v.M.sx}x${v.M.sy}x${v.M.sz}:${n}`;
     assert.ok(!shapes.has(sig), `${id} is the same shape as ${shapes.get(sig)}`);
     shapes.set(sig, id);
-    assert.ok(GRAND_ICONS[id], `${id} has an icon`);
+    assert.ok(GREAT_ICONS[id], `${id} has an icon`);
   }
-  assert.equal(new Set(Object.values(GRAND_ICONS).map((x) => JSON.stringify(x))).size, 100);
+  assert.equal(new Set(Object.values(GREAT_ICONS).map((x) => JSON.stringify(x))).size, 100);
 });
 
 test('World 1 and its database may grant everything found here, and the newest migration only adds it', () => {
   const trophies = RELIC_GEAR.filter((g) => KEYS.includes(g.instance)).map((g) => g.id);
   assert.equal(trophies.length, 10);
-  for (const id of [...GRAND_FOUND_IDS, ...trophies]) assert.ok(REWARD_GEAR.has(id), id);
+  for (const id of [...GREAT_FOUND_IDS, ...trophies]) assert.ok(REWARD_GEAR.has(id), id);
   const fn = (s) => s.slice(s.search(/create or replace function public\.grant_world_reward\(/i));
   const lines = (s) => s.split('\n').map((l) => l.replace(/,$/, ''));
   const before = lines(fn(src('../supabase/migrations/20261224003808_world_reward_pit_sphinx_gear.sql')));
   const after = lines(fn(src('../supabase/migrations/20261224120000_world_reward_great_instances_gear.sql')));
   assert.deepEqual(before.filter((l) => !after.includes(l)), [], 'nothing is taken out');
   const added = after.filter((l) => !before.includes(l)).join('\n');
-  assert.deepEqual([...added.matchAll(/'([a-z_0-9]+)'/g)].map((m) => m[1]).sort(), [...GRAND_FOUND_IDS, ...trophies].sort());
+  assert.deepEqual([...added.matchAll(/'([a-z_0-9]+)'/g)].map((m) => m[1]).sort(), [...GREAT_FOUND_IDS, ...trophies].sort());
   assert.equal(added.replace(/'[a-z_0-9]+'/g, '').replace(/[\s,]/g, ''), '', 'and only ids are added');
 });
 
@@ -210,7 +210,7 @@ test('two quest lines of five go to every hall and every boss, each quest openin
       for (const s of q.steps.filter((x) => x.kind === 'visit')) assert.ok(QUEST_PLACES[s.spot], `${s.spot} is a place`);
     });
     const killed = new Set(line.flatMap((q) => q.steps.filter((s) => s.kind === 'kill').flatMap((s) => s.types)));
-    for (const type of grandBossesOf(key)) assert.ok(killed.has(type), `${type} falls in ${series}`);
+    for (const type of greatBossesOf(key)) assert.ok(killed.has(type), `${type} falls in ${series}`);
     assert.ok(line.at(-1).steps.some((s) => s.types?.includes(greatDenKit(key).den.posts[greatDenKit(key).bossPost][0])), 'the lord last');
     assert.ok(line.flatMap((q) => q.steps).some((s) => s.spot === `${key}-gate`), 'by way of the gate');
   }
