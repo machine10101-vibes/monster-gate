@@ -3,9 +3,11 @@ import { ProtocolError } from './protocol.js';
 import { gearById } from '../src/data/catalog.js';
 import { meetsGear, usableArmor } from './gearGate.js';
 import { nextMatch } from './pvpTeams.js';
+import { createPvpCalls } from './pvpCalls.js';
+import { createStandings } from './pvpStandings.js';
 import { ITEMS } from '../src/data/items.js';
 import { levelForXp } from '../src/data/gathering.js';
-import { PVP_BRACKETS, bracketRating, normalizePvpLog, recordPvpKill, recordPvpResult } from '../src/data/pvpLog.js';
+import { PVP_BRACKETS, bracketRating, normalizePvpLog, recordPvpBattle, recordPvpKill, recordPvpResult } from '../src/data/pvpLog.js';
 import { ARENA_CENTRE, SUDDEN_DEATH_MS, arenaBlocked, arenaCrosses, arenaSight, arenaStart, pickArena } from '../src/data/arenas.js';
 import { matchPoints } from '../src/data/combatPoints.js';
 import { BACKSTAB_MULT, backstabWeapon, isBehind } from '../src/systems/rogue.js';
@@ -238,6 +240,7 @@ export function createPvpRuntime(world, opts = {}) {
       send(p, 'pvp_queue', { mode, status: 'queued', party_size: group.ids.length, waited_ms: 0 });
     }
     matchQueues();
+    if (queues.get(mode).includes(group)) calls.want(mode);
     return true;
   }
   function cancel(session) {
@@ -269,12 +272,13 @@ export function createPvpRuntime(world, opts = {}) {
 
   /* ------------------------------------------------ the match ------------------------------------------------ */
 
-  function begin(mode, a, b) {
+  /** `friendly`: a duel by challenge, fought for nothing but the fun of it. No points move and no record is kept of who won. */
+  function begin(mode, a, b, { friendly = false } = {}) {
     const id = randomBytes(12).toString('hex');
     const t = now();
     const arena = pickArena(arenaRandom);
     const match = {
-      id, mode, arena, teams: [a.map((p) => p.id), b.map((p) => p.id)], players: [...a, ...b].map((p) => p.id),
+      id, mode, arena, friendly, again: new Set(), teams: [a.map((p) => p.id), b.map((p) => p.id)], players: [...a, ...b].map((p) => p.id),
       roster: new Map(), fighters: new Map(), points: new Map(), deserters: new Set(), lastHit: new Map(),
       startsAt: t + countdown, suddenAt: t + countdown + SUDDEN_DEATH_MS, suddenN: 0, finished: false,
     };
@@ -283,6 +287,7 @@ export function createPvpRuntime(world, opts = {}) {
       match.roster.set(p.id, { userId: p.userId, charId: p.charId || p.userId, rating: Number(p.pvpRating) || DEFAULT_RATING, wins: Number(p.pvpWins) || 0, losses: Number(p.pvpLosses) || 0, log: p.pvpLog });
       p.pvpReturnPose = { x: p.x, y: p.y, z: p.z, yaw: p.yaw, zone: p.zone };
       p.pvpReturnHp = p.hp;
+      calls.clear(p);
       p.pvpMatchId = id;
       p.pvpQueued = null;
       p.pvpProposalId = null;
@@ -312,7 +317,7 @@ export function createPvpRuntime(world, opts = {}) {
       send(p, 'pvp_queue', { mode, status: 'matched' });
       world.social.onZone(p, p.pvpReturnPose.zone);
       send(p, 'pvp_match_start', {
-        match_id: id, mode, team: p.pvpTeam, arena: arena.id, arena_name: arena.name, fighters,
+        match_id: id, mode, team: p.pvpTeam, arena: arena.id, arena_name: arena.name, fighters, ...(friendly ? { friendly: true } : {}),
         starts_in: countdown, sudden_in: countdown + SUDDEN_DEATH_MS,
         pose: { x: p.x, y: p.y, z: p.z, yaw: p.yaw }, hp: p.hp, max_hp: p.maxHp || 20,
       });
@@ -351,18 +356,25 @@ export function createPvpRuntime(world, opts = {}) {
     });
     const all = averages((p) => p.rating);
     const own = averages((p) => bracketRating(p.log, match.mode));
-    const move = matchPoints(all[winner], all[1 - winner]);
+    const move = match.friendly ? { win: 0, loss: 0 } : matchPoints(all[winner], all[1 - winner]);
     // Each bracket keeps its own rating too: the same sum, worked out from the teams' ratings in this bracket only.
     const bracketMove = matchPoints(own[winner], own[1 - winner]);
+    const nameOf = (id) => match.fighters.get(id).name;
     for (const id of match.players) {
       const sheet = sheetOf(match, id);
       if (!sheet) continue;
       // Walking out on a standing team is a loss, whatever they go on to do.
       const won = teamOf(match, id) === winner && !match.deserters.has(id);
       const rating = Math.max(100, Math.min(3000, sheet.rating + (won ? move.win : move.loss)));
-      const wins = sheet.wins + (won ? 1 : 0);
-      const losses = sheet.losses + (won ? 0 : 1);
-      const log = recordPvpResult(sheet.log, match.mode, won, now(), won ? bracketMove.win : bracketMove.loss);
+      const wins = sheet.wins + (won && !match.friendly ? 1 : 0);
+      const losses = sheet.losses + (won || match.friendly ? 0 : 1);
+      const counted = match.friendly ? sheet.log : recordPvpResult(sheet.log, match.mode, won, now(), won ? bracketMove.win : bracketMove.loss);
+      const team = teamOf(match, id);
+      const did = match.fighters.get(id);
+      const log = recordPvpBattle(counted, {
+        at: now(), mode: match.mode, arena: match.arena.id, won, points: rating - sheet.rating, kills: did.kills, dealt: did.dealt, ms: match.endedAt - match.startsAt,
+        foes: match.teams[1 - team].map(nameOf), mates: match.teams[team].filter((x) => x !== id).map(nameOf), friendly: match.friendly, left: match.deserters.has(id),
+      });
       match.points.set(id, { before: sheet.rating, after: rating });
       if (sheet.session) {
         sheet.session.pvpRating = rating;
@@ -405,7 +417,7 @@ export function createPvpRuntime(world, opts = {}) {
     match.exitAt = match.endedAt + RESULT_EXIT_MS;
     applyRating(match, winner);
     const fighters = battleStats(match);
-    match.result = { match_id: match.id, mode: match.mode, arena: match.arena.id, arena_name: match.arena.name, winner, winning_team: match.teams[winner], reason, duration_ms: Math.max(0, match.endedAt - match.startsAt), fighters };
+    match.result = { match_id: match.id, mode: match.mode, arena: match.arena.id, arena_name: match.arena.name, winner, winning_team: match.teams[winner], reason, ...(match.friendly ? { friendly: true } : {}), duration_ms: Math.max(0, match.endedAt - match.startsAt), fighters };
     tell(match, 'pvp_result', { ...match.result, exit_in: RESULT_EXIT_MS });
     // A fighter who went home before the end still hears how it came out.
     for (const id of match.players) {
@@ -444,6 +456,8 @@ export function createPvpRuntime(world, opts = {}) {
     world.social.onZone(p, previousZone);
     world.persistPose(p, true);
     send(p, 'pvp_match_end', endFrame(match, p, { return_pose: pose, ...(reason ? { reason } : {}) }));
+    // Whoever is still reading how the duel went is told there will be no other.
+    if (match.friendly && match.winner !== undefined && !match.rematch) tell(match, 'pvp_again', { match_id: match.id, gone: true });
     settle(match);
   };
   const strikeOut = (match, p) => {
@@ -501,9 +515,11 @@ export function createPvpRuntime(world, opts = {}) {
       strikeOut(match, target);
       mine.kills++;
       for (const id of theirs.foes) if (id !== session.id && match.fighters.has(id)) match.fighters.get(id).assists++;
-      session.pvpLog = recordPvpKill(session.pvpLog, t);
-      const entry = match.roster?.get(session.id);
-      if (entry) entry.log = session.pvpLog; // a fighter who drops out later keeps the kill
+      if (!match.friendly) {
+        session.pvpLog = recordPvpKill(session.pvpLog, t);
+        const entry = match.roster?.get(session.id);
+        if (entry) entry.log = session.pvpLog; // a fighter who drops out later keeps the kill
+      }
     }
     world.dirty.add(target.id);
     const frame = { match_id: match.id, attacker: session.id, target: target.id, damage, hp: target.hp, max_hp: target.maxHp || 20, defeated: target.pvpDead, ranged, ...(evaded ? { evaded: true } : {}) };
@@ -566,7 +582,34 @@ export function createPvpRuntime(world, opts = {}) {
     else walkOut(session, match, 'forfeit');
     return true;
   }
+  /**
+   * Straight into another from the results: back on the same list, a leader with the party that fought beside them; or,
+   * after a duel, the same two again as soon as both have asked.
+   */
+  function again(session) {
+    const match = matches.get(session.pvpMatchId);
+    if (!match || match.winner === undefined) throw new ProtocolError('pvp_state', 'Finish this battle first.');
+    if (match.friendly) {
+      const there = match.players.map((id) => inMatch(match, id));
+      if (there.some((p) => !p)) throw new ProtocolError('pvp_challenge', 'Your opponent has gone home.');
+      match.again.add(session.id);
+      tell(match, 'pvp_again', { match_id: match.id, ids: [...match.again] });
+      if (match.again.size < match.players.length) return true;
+      const sides = match.teams.map((ids) => ids.map((id) => live(world, id)));
+      match.rematch = true;
+      for (const p of there) sendHome(match, p);
+      begin(match.mode, ...sides, { friendly: true });
+      return true;
+    }
+    const party = sizeOf(match.mode) > 1 ? world.social.parties.partyOf(session.id) : null;
+    if (party && party.leader !== session.id) throw new ProtocolError('pvp_team', 'Your party leader signs the team up.');
+    const group = party ? party.members.map((m) => live(world, m.id)) : [session];
+    if (group.some((p) => !p || (busy(p) && !inMatch(match, p.id)))) throw new ProtocolError('pvp_team', 'Every teammate must be online and free to fight.');
+    for (const p of group) if (inMatch(match, p.id)) sendHome(match, p);
+    return enqueue(session, match.mode);
+  }
   function disconnect(session) {
+    calls.clear(session);
     cancel(session);
     const match = matches.get(session.pvpMatchId);
     if (!match) return;
@@ -581,6 +624,16 @@ export function createPvpRuntime(world, opts = {}) {
       else if (t >= match.exitAt) for (const id of match.players) { const p = inMatch(match, id); if (p) sendHome(match, p); }
     }
     matchQueues();
+    calls.tick();
   }
-  return { enqueue, confirm, cancel, status, attack, roll, step, leave, disconnect, tick, queues, matches, proposals };
+
+  const calls = createPvpCalls(world, {
+    live, busy, now, send, begin, waitingIn, sizeOf, modes: PVP_BRACKETS,
+    levelOf: (p) => hunterLevel((stat) => statLevel(p, stat)),
+    /** Whether a hunter is on a list with others who would lose their place with them. */
+    partyQueued: (id) => [...queues.values()].some((queue) => queue.some((g) => g.ids.length > 1 && g.ids.includes(id))),
+    unqueue: (p) => { if (p.pvpQueued) cancel(p); },
+  });
+  const standings = createStandings(world, { now, send, ttl: opts.standingsTtlMs });
+  return { enqueue, confirm, cancel, status, attack, roll, step, leave, again, disconnect, tick, queues, matches, proposals, calls, standings: standings.show };
 }

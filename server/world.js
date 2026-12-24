@@ -777,6 +777,12 @@ export class World {
       else if (msg.type === 'pvp_roll') this.pvp.roll(session);
       else if (msg.type === 'pvp_leave') this.pvp.leave(session);
       else if (msg.type === 'pvp_status') this.pvp.status(session);
+      else if (msg.type === 'pvp_again') this.pvp.again(session);
+      else if (msg.type === 'pvp_challenge') this.pvp.calls.challenge(session, msg.target_id).catch((err) => this.actionError(session, err));
+      else if (msg.type === 'pvp_challenge_answer') this.pvp.calls.answer(session, msg.id, msg.accept === true);
+      else if (msg.type === 'pvp_challenge_cancel') this.pvp.calls.withdraw(session);
+      else if (msg.type === 'pvp_prefs') this.pvp.calls.prefs(session, msg);
+      else if (msg.type === 'pvp_standings') this.pvp.standings(session, msg.board).catch((err) => this.actionError(session, err));
       else if (msg.type === 'rift_enter') this.enterRift(session).catch((err) => this.actionError(session, err));
       else if (msg.type === 'rift_chest_claim') this.claimRiftChest(session).catch((err) => this.actionError(session, err));
       else if (msg.type === 'rift_leave') this.leaveRift(session);
@@ -1030,6 +1036,7 @@ export class World {
       logout_position: true,
       market_dual_prices: true,
       market_crypto: this.market.cryptoReady(),
+      pvp_duels: true,
       world_ms: this.now(),
       resources: this.resourceEdits,
       portals: this.portalEdits,
@@ -1345,6 +1352,8 @@ export class World {
       name: target.name,
       look: target.rosterVisual?.look ?? target.look ?? null,
       gear,
+      // Their standing in the Colosseum, which the standings show everyone too.
+      pvp: { rating: Number(target.pvpRating) || 1000, wins: target.pvpWins | 0, losses: target.pvpLosses | 0 },
     });
   }
 
