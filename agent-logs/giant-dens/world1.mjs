@@ -1,6 +1,6 @@
-// Two hunters on a local World 1 stand in the Titan's Fold or the Emberdeep. The check is that both screens show the
+// Two hunters on a local World 1 stand in one of the giants' dens. The check is that both screens show the
 // same giants in the same places, the same throws from the ranged ones, and the same attacks from the boss.
-// Run: DEN=titanfold|emberdeep node agent-logs/giant-dens/world1.mjs   (OUT=dir for the screenshots and the json)
+// Run: DEN=titanfold|emberdeep|hellmaw|riddletomb node agent-logs/giant-dens/world1.mjs   (OUT=dir for the screenshots and the json)
 import { createRequire } from 'node:module';
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -15,9 +15,12 @@ const { startWorld } = await import(`${ROOT}/server/tests/lib/helpers.js`);
 const { createMonsters } = await import(`${ROOT}/server/content.js`);
 const { CAS_DENS } = await import(`${ROOT}/src/data/casindoraDens.js`);
 const V = CAS_DENS[DEN];
-const BOSS = DEN === 'titanfold' ? 'cyclopsking' : 'magmalord';
-const SHOOTER = DEN === 'titanfold' ? 'cyclopshurler' : 'embercaster';
-const SHOT = DEN === 'titanfold' ? 'hurledrock' : 'emberbolt';
+const [BOSS, SHOOTER, SHOT, MINI] = {
+  titanfold: ['cyclopsking', 'cyclopshurler', 'hurledrock'],
+  emberdeep: ['magmalord', 'embercaster', 'emberbolt'],
+  hellmaw: ['pittyrant', 'hellcaller', 'skullbolt', 'chainwarden'],
+  riddletomb: ['greatsphinx', 'embalmer', 'scarabbolt', 'sunvizier'],
+}[DEN];
 const monsters = createMonsters().filter((m) => m.id.startsWith(`${DEN}_`));
 const vite = await createServer({ root: ROOT, configFile: `${ROOT}/vite.config.js`, logLevel: 'error', server: { host: '127.0.0.1', port: PORT, strictPort: true, hmr: false, watch: { ignored: ['**/*'] } } });
 await vite.listen();
@@ -112,7 +115,7 @@ async function place(h, x, z) {
 }
 
 const seen = (h) => h.page.evaluate(() => window.__game.monsters.filter((m) => m && m.serverId && !m.dead).map((m) => ({ id: m.serverId, type: m.type, x: m.x, y: m.y, z: m.z })));
-const strays = (h) => h.page.evaluate(() => window.__game.monsters.filter((m) => m && !m.serverId && /^(cyclops|cinder|ember|herd|stone|furnace|flame|magma)/.test(m.type)).map((m) => m.type));
+const strays = (h) => h.page.evaluate(() => window.__game.monsters.filter((m) => m && !m.serverId && /^(cyclops|cinder|ember|herd|stone|furnace|flame|magma|hell|chain|pit|tomb|embalm|sunviz|greatsph)/.test(m.type)).map((m) => m.type));
 
 /** Every state this screen puts one monster into, taken where it is applied: a stroke is shorter than a slow frame. */
 const startWatch = (h, id) => h.page.evaluate((id) => {
@@ -220,6 +223,14 @@ await shot(ann, `w1-${DEN}-hall.jpg`, { at: [cx + 12, first[0].y + 10, cz + 16],
 const shooter = first.find((m) => m.type === SHOOTER);
 const sh = await fight(shooter, 7, 14000, (st) => (st.includes('windP') || st.includes('strikeP') || st.some((s) => /wind|strike|attack/i.test(s)) ? true : 'was never shown winding up or throwing'));
 if (sh.shots.some((n) => n < 1)) problem(`${SHOOTER}: a screen saw no ${SHOT} in flight (${sh.shots.join(', ')})`);
+
+// A den with one keeper: he strikes on both screens too.
+if (MINI) {
+  const mini = monsters.find((m) => m.type === MINI);
+  await compare('keeper', [mini], mini.x, mini.z + 8);
+  await fight(mini, 4, 14000, (st) => (st.some((s) => /wind|strike|attack/i.test(s)) ? true : 'was never shown striking'));
+  await shot(bea, `w1-${DEN}-keeper.jpg`, { at: [mini.x + 8, mini.y + 6, mini.z + 10], to: [mini.x, mini.y + 3, mini.z] });
+}
 
 const boss = monsters.find((m) => m.type === BOSS);
 await compare('boss hall', [boss], boss.x, boss.z + 9);

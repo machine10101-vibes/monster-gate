@@ -594,11 +594,18 @@ const SET_HELD = {
   pirateset: 'piratecutlass', piratecloth: 'bonestaff',
   rexset: 'rexgreatsword', rexleather: 'rexcrossbow', rexcloth: 'rexstaff',
   demonset: 'demonsword', holyset: 'holyhammer',
+  hellset: 'hellsword', hellleather: 'hellbow', hellcloth: 'hellstaff', sphinxset: 'sphinxsword', sphinxleather: 'sphinxbow', sphinxcloth: 'sphinxstaff',
   noctyrset: 'noctyrgreatsword', blackrockset: 'blackrockmaul',
   ...Object.fromEntries(METALS.map((m) => [m.setId, `${m.id}sword`])),
 };
 
 const SET_BLURB = {
+  hellset: 'Black iron bolted over red demon hide: a fanged helm with two great horns and fire in its eyes, a horned skull burning on the breast, skulls for pauldrons, a mouth of teeth for each knee and cloven sabatons, with the Fiendmask Shield. The warrior set.',
+  hellleather: 'Branded demon hide laced with chain: a horned cowl with a half mask of iron teeth, black claws standing along the shoulders and knuckles, a claw bound over each knee and two-clawed boots. The ranger and rogue set.',
+  hellcloth: 'Black cloth that reddens as it falls and ends in tongues of flame: a deep hood ringed in horns with one flame over it, a stole of brands under a burning skull, and sleeves alight at the cuff. The mage set.',
+  sphinxset: 'Gold plate under a striped headcloth: a mask with sunlight behind its eyes, a winged sun on the breast, lapis feathers and a gold falcon on each shoulder, a pleated kilt, sun-disc knees and lion\'s paw sabatons, with the Winged Sun Aegis. The warrior set.',
+  sphinxleather: 'Black jackal hide, gold and tomb linen: a jackal\'s head for a hood with the ears still pricked, a collar of gold and turquoise, linen bracers with gold claws, and a painted eye on each knee. The ranger and rogue set.',
+  sphinxcloth: 'White pleated linen under a wide collar of lapis and gold: a tall crown with a sun between two plumes, a riddle written down the front in blue, wide banded sleeves and gold sandals. The mage set.',
   demonset: 'Jagged black plate lit by cracks of red: a spike-crowned helm with burning eyes, a shard-layered cuirass with a row of spikes across the back, spiked gauntlets under huge pauldrons, spiked greaves and sabatons, with a demon-faced bulwark. Dropped whole, and rarely, by the Demon Knight. The warrior set.',
   holyset: 'White plate trimmed in gold and marked with glowing blue crosses: a horned, gold-crested helm, a cross-bearing cuirass, gold-rimmed gauntlets, diamond-framed greaves and large sabatons. Dropped whole, and rarely, by the Holy Knight. The warrior set.',
   ...Object.fromEntries(METALS.map((m) => [m.setId, setBlurb(m)])),

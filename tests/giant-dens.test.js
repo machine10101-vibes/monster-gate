@@ -6,7 +6,10 @@ import { CAS_ORIGIN, CAS_TILE, PADS } from '../src/data/casindora.js';
 import { coveWardStep } from '../src/data/pirateCove.js';
 import { FOLD, CYCLOPS_KING, CYCLOPS_KING_SKILLS, CYCLOPS_KING_RING, CYCLOPS_KING_ID, FOLD_CREW_RESPAWN } from '../src/data/cyclopsKing.js';
 import { DEEP, MAGMA_LORD, MAGMA_LORD_SKILLS, MAGMA_LORD_RING, MAGMA_LORD_ID, EMBER_CREW_RESPAWN } from '../src/data/magmaLord.js';
+import { PIT, PIT_TYRANT, PIT_TYRANT_SKILLS, PIT_TYRANT_RING, PIT_TYRANT_ID, HELL_CREW_RESPAWN } from '../src/data/pitTyrant.js';
+import { TOMB, GREAT_SPHINX, GREAT_SPHINX_SKILLS, GREAT_SPHINX_RING, GREAT_SPHINX_ID, TOMB_CREW_RESPAWN } from '../src/data/greatSphinx.js';
 import { DEN_LANDINGS } from '../src/data/portals.js';
+import { THRONE_HALLS } from '../src/data/throneHalls.js';
 import { DROPS, MATERIALS, MATERIAL_ORDER, MONSTERS as BESTIARY } from '../src/data/catalog.js';
 import { QUEST_PLACES } from '../src/data/questPlaces.js';
 import { questById } from '../src/data/quests.js';
@@ -18,8 +21,9 @@ import { buildMaterialModel } from '../src/entities/gearModels.js';
 import { STATS, createMonsters, zoneAt } from '../server/content.js';
 
 /**
- * The Titan's Fold under Oneye Mesa and the Emberdeep under Cindereye Camp: two instances of giants, each three
- * halls of a crew behind a ward, two keepers, and a boss kept to the last hall.
+ * The Titan's Fold under Oneye Mesa, the Emberdeep under Cindereye Camp, the Hellmaw under the Broken Seal and the
+ * Tomb of Riddles under the Buried Sphinx: instances of giants, each three halls of a crew behind a ward, one keeper
+ * or two, and a boss kept to the last hall.
  */
 
 const src = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
@@ -34,6 +38,16 @@ const DENS = [
     key: 'emberdeep', kit: DEEP, boss: 'magmalord', bossId: MAGMA_LORD_ID, bossKit: MAGMA_LORD, skills: MAGMA_LORD_SKILLS, ring: MAGMA_LORD_RING, rage: 'firestorm',
     mobs: ['cinderthrall', 'embercaster'], minis: ['furnacewarden', 'flamecaller'], shooters: ['embercaster', 'flamecaller'], mats: ['cinderstone', 'livingember', 'magmaheart'],
     pad: 'cindereye', spot: 'emberdeep-gate', last: 'heart', respawn: EMBER_CREW_RESPAWN, level: 85,
+  },
+  {
+    key: 'riddletomb', kit: TOMB, boss: 'greatsphinx', bossId: GREAT_SPHINX_ID, bossKit: GREAT_SPHINX, skills: GREAT_SPHINX_SKILLS, ring: GREAT_SPHINX_RING, rage: 'sungaze',
+    mobs: ['tombjackal', 'embalmer'], minis: ['sunvizier'], shooters: ['embalmer', 'sunvizier'], mats: ['gravelinen', 'jackalfang', 'sunplume'],
+    pad: 'buried-sphinx', spot: 'riddletomb-gate', last: 'sanctum', respawn: TOMB_CREW_RESPAWN, level: 90,
+  },
+  {
+    key: 'hellmaw', kit: PIT, boss: 'pittyrant', bossId: PIT_TYRANT_ID, bossKit: PIT_TYRANT, skills: PIT_TYRANT_SKILLS, ring: PIT_TYRANT_RING, rage: 'hellbreath',
+    mobs: ['hellbrute', 'hellcaller'], minis: ['chainwarden'], shooters: ['hellcaller'], mats: ['hellhide', 'ravagerclaw', 'tyranthorn'],
+    pad: 'broken-seal', spot: 'hellmaw-gate', last: 'throne', respawn: HELL_CREW_RESPAWN, level: 95,
   },
 ];
 
@@ -66,7 +80,7 @@ for (const D of DENS) {
     assert.equal(V.kind, D.key);
     assert.equal(V.level, D.level);
     assert.equal(D.kit.den, V);
-    for (const other of Object.values(CAS_DENS)) {
+    for (const other of [...Object.values(CAS_DENS), ...THRONE_HALLS]) {
       if (other === V) continue;
       const apart = Math.max(Math.abs(other.ox - V.ox) - (other.ox > V.ox ? V.w : other.w), Math.abs(other.oz - V.oz) - (other.oz > V.oz ? V.d : other.d));
       assert.ok(apart >= 96, `${V.kind} and ${other.kind} are ${apart} apart`);
@@ -74,7 +88,7 @@ for (const D of DENS) {
     assert.equal(zoneAt(V.ox + V.spawn.x, V.oz + V.spawn.z), 'cave');
     assert.ok(casDenCell(V.ox + V.spawn.x, V.oz + V.spawn.z)?.open, 'a hunter arrives on open floor');
     assert.ok(INSTANCE_THEMES[D.key], 'it has its own sound and air');
-    assert.match(src('../src/ui/hud.js'), new RegExp(`cave\\.kind === '${D.key}'`), 'and its own minimap labels');
+    assert.match(src('../src/ui/hud.js'), new RegExp(`const keeper = \\{[^}]*\\b${D.key}: '[^\\n]*\\}\\[cave\\.kind\\]`), 'and its own minimap labels');
     assert.match(src('../src/world/casindoraDens.js'), new RegExp(`${D.key}:`), 'the client builds it');
     assert.match(src('../src/world/world.js'), new RegExp(`cas\\.${D.key}`), 'and the world keeps it');
   });
@@ -111,8 +125,8 @@ for (const D of DENS) {
       }
     }
     assert.equal(all.size, posts.length - 1, 'every giant but the boss belongs to a crew');
-    assert.ok(D.minis.some((m) => D.kit.crew(2).some((i) => posts[i].type === m)), 'a keeper holds the second hall');
-    assert.ok(D.minis.some((m) => D.kit.crew(3).some((i) => posts[i].type === m)), 'and another the third');
+    assert.ok(D.minis.some((m) => D.kit.crew(3).some((i) => posts[i].type === m)), 'a keeper holds the third hall');
+    if (D.minis.length > 1) assert.ok(D.minis.some((m) => D.kit.crew(2).some((i) => posts[i].type === m)), 'and another the second');
 
     const open = reach(V, plan);
     for (const p of posts) assert.ok(open.has(p.x, p.z), `${p.type} stands on floor a hunter can reach`);
@@ -204,7 +218,7 @@ for (const D of DENS) {
     assert.equal(q.line, 'gate');
     assert.equal(q.minLevel, D.level);
     assert.deepEqual(q.steps.filter((s) => s.kind === 'visit').map((s) => s.spot), [D.spot, `${D.key}-${D.last}`]);
-    assert.deepEqual(q.steps.filter((s) => s.kind === 'kill').map((s) => s.types), [D.mobs, [D.minis[0]], [D.minis[1]], [D.boss]]);
+    assert.deepEqual(q.steps.filter((s) => s.kind === 'kill').map((s) => s.types), [D.mobs, ...D.minis.map((m) => [m]), [D.boss]]);
     assert.equal(q.steps.at(-1).kind, 'talk');
   });
 

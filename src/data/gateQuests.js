@@ -1210,4 +1210,194 @@ export const GATE_QUESTS = [
       },
     ],
   },
+  {
+    id: 'riddletomb',
+    line: 'gate',
+    giverNpc: 'cas_gorthrak_zugra',
+    level: 99,
+    size: 4,
+    name: 'The Great Sphinx',
+    series: 'The Buried Sphinx',
+    kind: 'quest',
+    points: 6,
+    giver: 'Zugra Bonereader',
+    requires: [],
+    minLevel: 90,
+    blurb: 'The dunes south of the Sunwell have blown off a stone lion as long as a ship, and every orc who sleeps near it dreams the same question. Zugra Bonereader wants to know who is asking.',
+    opening:
+      'A sandstorm took the top off the southern dunes, and there was a face under it. Between the paws of the thing a Monster Gate is standing, and the light in it is the colour of noon.',
+    steps: [
+      {
+        id: 'riddletomb-ask',
+        kind: 'talk',
+        npc: 'cas_gorthrak_zugra',
+        objective: 'Speak with Zugra Bonereader in Gor\'Thrak',
+        lines: [
+          'Sit. You have slept badly. Everyone has slept badly. Tell me: in the dream, was there a question?',
+          'South of the Sunwell the storm took a dune away and left a lion. Stone. As long as a ship, with a woman\'s face. The scouts from Sandtusk slept in its shade and all six woke up answering something, and none of them remembers what was asked.',
+          'The dune people buried their dead under her. Not the poor ones. They cut halls, square and straight, and filled them with gold, and then they picked a guard to go in with it. We call it the Tomb of Riddles now, because we have to call it something.',
+          'Three halls: the Court of Jackals, the Hall of Pillars and the Hall of Scales. A stone door stands across the way out of each. It sinks when every guard of that hall is down and not before.',
+          'Jackals carry the hooked blade. They draw it right back and bring it flat across. Behind them stand Embalmers, wound in their own bandages. When one marks a line on the floor, it is about to send a swarm of gold beetles down it. Do not be polite. Get off the line.',
+          'The Hall of Scales belongs to the falcon, the Sun-Vizier. He weighed their hearts. He does not come to you. He marks a line and sends the noon down it.',
+          'Behind the last door she lies. Not stone. She brings a paw down in front of her, and rakes with both. Stand off and she springs the length of the hall, or looks up, and an obelisk falls where she looked. When her wings open, be under her chest or far away.',
+          'And when she is hurt she opens her eyes properly. Three lines of light. Stand between two. Then come back, and tell me what the question was. I have a bet with the bones.',
+        ],
+        journal:
+          'Zugra Bonereader says a sandstorm has uncovered a stone sphinx on the southern dunes, and that everyone who sleeps near it dreams a question. A Monster Gate stands between its paws. Under it is the Tomb of Riddles: three halls of Tomb Jackals and Embalmers, each shut by a stone door that sinks only when every guard of that hall is down. Horemkhu, the Sun-Vizier, holds the Hall of Scales. Past the last door, in the Sanctum of the Question, is Ankharet, the Great Sphinx.',
+      },
+      {
+        id: 'riddletomb-gate',
+        kind: 'visit',
+        spot: 'riddletomb-gate',
+        radius: 12,
+        objective: 'Go to the Monster Gate between the paws of the Buried Sphinx',
+        journal:
+          'She is still half under the sand. Her paws come out either side of the gate, each as long as a cart and team, and her face looks out over my head at the Sunwell. The sand round the gate is warm even in the shade.',
+      },
+      {
+        id: 'riddletomb-guard',
+        kind: 'kill',
+        types: ['tombjackal', 'embalmer'],
+        count: 10,
+        objective: 'Slay 10 Tomb Jackals or Embalmers',
+        journal:
+          'They do not say anything. A Jackal walks up, sets its feet like a soldier on a parade ground, draws the hook back and brings it across, and I got under it or well away. The Embalmers stay behind them with a censer swinging. When one marks a line the beetles come down it like thrown gold, and they do not turn.',
+      },
+      {
+        id: 'riddletomb-horemkhu',
+        kind: 'kill',
+        types: ['sunvizier'],
+        count: 1,
+        objective: 'Defeat Horemkhu, the Sun-Vizier, in the Hall of Scales',
+        journal:
+          'He stood in front of a gold scale as tall as a house, with a feather in one pan. He looked at me, and at the other pan, and shook his head. The light he sends is white, and it is hot long after it has gone past. When he and all his watch were down the last door went into the floor without a sound.',
+      },
+      {
+        id: 'riddletomb-sanctum',
+        kind: 'visit',
+        spot: 'riddletomb-sanctum',
+        radius: 26,
+        objective: 'Pass the last door and enter the Sanctum of the Question',
+        journal:
+          'The last hall is the greatest. Painted pillars as thick as towers go up out of the light, and kings in stone sit along both walls with their hands on their knees. Sand falls from somewhere in two long threads. At the far end is a dais of gold, and a pool behind it without a ripple, and she was lying in front of it with her paws crossed, waiting for me to be near enough to hear.',
+      },
+      {
+        id: 'riddletomb-sphinx',
+        kind: 'kill',
+        types: ['greatsphinx'],
+        count: 1,
+        objective: 'Defeat Ankharet, the Great Sphinx',
+        journal:
+          'She asked. I answered. She said, quite kindly, that it was the usual answer, and stood up. I kept off the marks on the floor: the paw coming down, the claws raking across, the spring, the place the obelisk would land, the ring of light under her wings. When her eyes opened three beams went down the hall, and I stood between two of them. Then she lay down again, slowly, like a cat, and closed them.',
+      },
+      {
+        id: 'riddletomb-back',
+        kind: 'talk',
+        npc: 'cas_gorthrak_zugra',
+        objective: 'Return to Zugra Bonereader',
+        lines: [
+          'Well? What does she ask?',
+          'Hah. That? I have been asked that by goblins. The bones said it would be the one about the feet, and I owe them a chicken.',
+          'She will be lying there again when the sand settles. You do not kill a question, hunter. Keep the linen and the teeth. The dune people wrapped their kings in the one and capped them with the other, and both will outlast you. If she dropped a feather, that is the thing to have. It is always a little warm.',
+        ],
+        journal:
+          'Zugra says the question was not worth the bad sleep, and paid the bones a chicken. Ankharet will lie in the Sanctum again. Her guard leave grave linen and gold-capped jackal\'s fangs, and she and her Vizier shed plumes of gold and lapis.',
+      },
+    ],
+  },
+  {
+    id: 'hellmaw',
+    line: 'gate',
+    giverNpc: 'cas_grimhollow_bodvar',
+    level: 99,
+    size: 4,
+    name: 'The Pit Tyrant',
+    series: 'The Broken Seal',
+    kind: 'quest',
+    points: 6,
+    giver: 'Bodvar Grimm',
+    requires: [],
+    minLevel: 95,
+    blurb: 'Something under the ash country has broken a seal the dwarfs cut nine hundred years ago, and it was broken from below. Bodvar Grimm wants whatever came up put back down.',
+    opening:
+      'The ground north of the Emberjaw Trail tore open in the night. In the morning there was a ring of black fangs standing round the hole, each as tall as a tower, and a Monster Gate in the middle of them, and the light in it was red.',
+    steps: [
+      {
+        id: 'hellmaw-ask',
+        kind: 'talk',
+        npc: 'cas_grimhollow_bodvar',
+        objective: 'Speak with Bodvar Grimm in Grimhollow',
+        lines: [
+          'Shut the door behind you. Good. You will have heard the Obsidian Works is empty. Forty dwarfs walked home from it in one night without stopping for their coats.',
+          'There is a seal in the ash north of the Emberjaw Trail. Was. My people cut it nine hundred years ago, and holy folk lettered it, and nobody wrote down why, except to say: do not dig here. Please. It says please. Dwarfs do not write please on stone.',
+          'Nobody dug. It broke upward. The Works call what is under it the Hellmaw, because the hole has teeth.',
+          'Three halls: the Hall of Chains, the Bone Nave and the Gaol. There is a jaw across the way out of each, and I mean a jaw, with fangs. It opens when every demon of that hall is down.',
+          'Ravagers first. Red, horned, a cleaver like a barn door. One hauls it back and takes the whole ground in front of it. Behind them are Callers, who talk to skulls. When a Caller marks a line, it is about to throw one, and it will be on fire.',
+          'The Gaol has a gaoler. Krazhul, the seal calls him, so he was there when it was cut. Iron on his face and chains on his arms, and a hooked glaive that comes straight over and down.',
+          'And behind the last jaw is the one the seal is about. Malzagoth. The Pit Tyrant. He strikes ahead of him and he sweeps. Stand off and he comes down the hall behind his horns, or throws brimstone. When he stamps, fire goes out in a ring. Be at his feet or far off.',
+          'Hurt him and he breathes. Three tongues of it, right down the hall. Stand between two. I have a mason cutting a new seal. Buy her some time.',
+        ],
+        journal:
+          'Bodvar Grimm says a seal his people cut nine hundred years ago in the ash country has broken from below. A Monster Gate stands in the hole, off the Emberjaw Trail, inside a ring of black fangs. Under it is the Hellmaw: three halls of Hellmaw Ravagers and Hellcallers, each shut by a jaw that opens only when every demon of that hall is down. Krazhul, the Chain-Warden, holds the Gaol. Past the last jaw Malzagoth, the Pit Tyrant, sits on the Pit Throne.',
+      },
+      {
+        id: 'hellmaw-gate',
+        kind: 'visit',
+        spot: 'hellmaw-gate',
+        radius: 12,
+        objective: 'Go to the Monster Gate in the Broken Seal',
+        journal:
+          'The pieces of the seal are lying round the hole like a dropped plate. I could read one: it says please. The fangs lean in over the gate, and the cracks in the ground between them are lit from below.',
+      },
+      {
+        id: 'hellmaw-host',
+        kind: 'kill',
+        types: ['hellbrute', 'hellcaller'],
+        count: 10,
+        objective: 'Slay 10 Hellmaw Ravagers or Hellcallers',
+        journal:
+          'A Ravager is twice my height and most of that is shoulder. When the cleaver goes back it is coming across, and the floor in front of it is not a place to be. The Callers stand at the back whispering to a skull on a chain. They mark a line and throw, and the skull laughs as it goes by.',
+      },
+      {
+        id: 'hellmaw-krazhul',
+        kind: 'kill',
+        types: ['chainwarden'],
+        count: 1,
+        objective: 'Defeat Krazhul, the Chain-Warden, in the Warden\'s Gaol',
+        journal:
+          'He came out from between the cages dragging his chains, in a coat made of keys, with an iron muzzle riveted on. The glaive goes right over his head, and he likes to wait with it there. When he and all his host were down the jaw opened, and it sighed.',
+      },
+      {
+        id: 'hellmaw-throne',
+        kind: 'visit',
+        spot: 'hellmaw-throne',
+        radius: 26,
+        objective: 'Pass the last jaw and enter the Pit Throne',
+        journal:
+          'The last hall is the greatest. Ribs as thick as oaks go up the walls and meet in the dark, and red fire stands in black iron bowls between them. At the far end is a throne of horn and iron with a lake behind it, and the lake is burning. He was standing in front of it, and he opened his wings to see if I would run.',
+      },
+      {
+        id: 'hellmaw-tyrant',
+        kind: 'kill',
+        types: ['pittyrant'],
+        count: 1,
+        objective: 'Defeat Malzagoth, the Pit Tyrant',
+        journal:
+          'He is five times my height with his wings shut. I kept off the marks on the floor: the sword coming down, the sweep, the rush behind the horns, the place the brimstone would land, the ring of fire from his hoof. When he was hurt he filled his chest and breathed, and three rivers of it went down the hall, and I stood between two. Then he went down on one knee, and then on both, and the fire between his horns went out.',
+      },
+      {
+        id: 'hellmaw-back',
+        kind: 'talk',
+        npc: 'cas_grimhollow_bodvar',
+        objective: 'Return to Bodvar Grimm',
+        lines: [
+          'The ground stopped humming about an hour ago. The mason noticed first. She has very good feet.',
+          'He will be back on that chair. The old folk did not kill him either, and they were better than us and had better chisels. But every time you put him down is another week of cutting, and she is up to the word please.',
+          'Take what they leave. That red hide does not burn, and there is a claw on every finger. As for the horn, if he left you one: do not hold it to your ear. I did. I know several new words.',
+        ],
+        journal:
+          'Bodvar\'s mason has reached the word please. Malzagoth will sit on the Pit Throne again. His demons leave hellhide and black claws, and he and his gaoler carry horn with hellfire still burning up the core of it.',
+      },
+    ],
+  },
 ];

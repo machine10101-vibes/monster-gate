@@ -55,6 +55,8 @@ export const INSTANCES = [
   cas('blackrock', 'blackrockking', ['darkdwarfaxe', 'darkdwarfbolt', 'slagmaster', 'blackrockking']),
   cas('titanfold', 'cyclopsking', ['cyclopsbrute', 'cyclopshurler', 'herdmaster', 'stoneseer', 'cyclopsking']),
   cas('emberdeep', 'magmalord', ['cinderthrall', 'embercaster', 'furnacewarden', 'flamecaller', 'magmalord']),
+  cas('hellmaw', 'pittyrant', ['hellbrute', 'hellcaller', 'chainwarden', 'pittyrant']),
+  cas('riddletomb', 'greatsphinx', ['tombjackal', 'embalmer', 'sunvizier', 'greatsphinx']),
 ];
 
 const BY_ID = new Map(INSTANCES.map((i) => [i.id, i]));

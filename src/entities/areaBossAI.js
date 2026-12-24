@@ -8,25 +8,32 @@ import { K, easeIn, easeOut, mixPose, poseRig } from './pirateAI.js';
 
 /**
  * The brain and body language of a boss that keeps to a ring of ground and strikes with attacks that hit everyone
- * in their area at once (src/data/areaBoss.js): Urgoth, the Cyclops King (src/entities/cyclopsKingAI.js) and
- * Kharzul, the Magma Lord (src/entities/magmaLordAI.js). Each of a boss's attacks plays one of these parts:
+ * in their area at once (src/data/areaBoss.js): Urgoth, the Cyclops King (src/entities/cyclopsKingAI.js), Kharzul,
+ * the Magma Lord (src/entities/magmaLordAI.js), Malzagoth, the Pit Tyrant (src/entities/pitTyrantAI.js) and Ankharet,
+ * the Great Sphinx (src/entities/greatSphinxAI.js). Each of a boss's attacks plays one of these parts:
  *
  *   slam   the weapon comes over his head and down on the floor a stride ahead (a circle out in front)
  *   sweep  it goes round in a flat arc before him (a broad band)
  *   rush   he puts his shoulder down and runs a line
  *   throw  he tears something out of the floor and throws it far down the hall (a circle far out)
+ *   hurl   as `throw`, but what he throws gathers out of the air over his hand
+ *   fall   she looks up, and something comes down out of the dark (a circle far out)
  *   stomp  he stamps, and the floor heaves in a ring round him
  *   beam   something burns down one long line from his head (the King's eye)
  *   fan    he drives the weapon into the floor and three lines run out from it
+ *   breath he breathes, or stares, down three lines at once
  *
- * They are giants on the swordsman's rig (src/entities/giantModel.js), posed here with their own strokes. Solo,
+ * They are giants on the swordsman's rig (src/entities/giantModel.js), posed here with their own strokes; one with
+ * another body (the Sphinx goes on four legs) brings its own poses as `body`. Solo,
  * `think` runs one and hurts the hunter. On World 1 the server runs him and hurts every hunter in the area; the
  * client only shows the windups and the strikes (`serverState`).
  *
  * `cfg`: { type, def, fx, scale, kit (bossKit), ring, inside, cooldown, rage, roles: { skill: part },
  *          pal: { tele, glow: [4], debris: [4], dust, arc: { color, hot }, scorch, beam },
  *          tones: { skill: [hz, seconds, wave] } for a windup with a sound of its own, live(m, info),
- *          strikes: { skill(m, api) } for a strike with effects of its own }
+ *          strikes: { skill(m, api) } for a strike with effects of its own,
+ *          head: { fwd, up } where its face is, in its own units; extra(p, info) moves what no other giant has (wings,
+ *          a tail), alive and dead; ends: { part: pose } what his own weapon needs at the end of a stroke; body: { pose(p, info), dead(m, dt, c, info) } for one that is not on that rig }
  *
  * A boss on another rig (the lords of the two thrones, src/entities/throneLordAI.js) brings its own `animate` and
  * `dead`: `api.phase` tells it where in an attack he is, and `api.aura` draws the light and grit of a windup.
@@ -128,7 +135,8 @@ export function makeAreaBoss(cfg) {
   /** Where he stood and faced as he wound up: the server may already have carried him on by the time a strike shows. */
   const stance = (m) => m.windAt || { x: m.x, z: m.z, yaw: m.yaw };
   /** His eye, or the middle of his mask. */
-  const headPoint = (m) => bodyPoint(m, 0.5 * SCALE * 0.4, 1.5 * SCALE);
+  const FACE = cfg.head || { fwd: 0.2, up: 1.5 };
+  const headPoint = (m) => bodyPoint(m, FACE.fwd * SCALE, FACE.up * SCALE);
 
   /** The weapon lands: the floor breaks under it and what it is made of flies. */
   function slamFx(m, skill) {
@@ -227,12 +235,13 @@ export function makeAreaBoss(cfg) {
     const g = m.game;
     const s = SK[skill];
     const at = stance(m);
-    const from = beam ? 1.5 * SCALE : 0.3;
+    const from = beam ? FACE.up * SCALE : 0.3;
+    const ahead = beam ? FACE.fwd * SCALE : 0;
     for (const yaw of kit.lines(skill, at.yaw)) {
       const fx = Math.sin(yaw);
       const fz = Math.cos(yaw);
-      g.vfx.streak({ x: at.x, y: m.y + from, z: at.z }, { x: at.x + fx * s.l, y: m.y + 0.3, z: at.z + fz * s.l }, { color: GLOW[1], width: beam ? 1.8 : 1.2, life: beam ? 0.5 : 0.3 });
-      g.vfx.streak({ x: at.x, y: m.y + from, z: at.z }, { x: at.x + fx * s.l, y: m.y + 0.25, z: at.z + fz * s.l }, { color: pal.beam || GLOW[2], width: beam ? 4.4 : 3.4, life: beam ? 0.7 : 0.5 });
+      g.vfx.streak({ x: at.x + Math.sin(at.yaw) * ahead, y: m.y + from, z: at.z + Math.cos(at.yaw) * ahead }, { x: at.x + fx * s.l, y: m.y + 0.3, z: at.z + fz * s.l }, { color: GLOW[1], width: beam ? 1.8 : 1.2, life: beam ? 0.5 : 0.3 });
+      g.vfx.streak({ x: at.x + Math.sin(at.yaw) * ahead, y: m.y + from, z: at.z + Math.cos(at.yaw) * ahead }, { x: at.x + fx * s.l, y: m.y + 0.25, z: at.z + fz * s.l }, { color: pal.beam || GLOW[2], width: beam ? 4.4 : 3.4, life: beam ? 0.7 : 0.5 });
       for (let k = 1; k <= 8; k++) {
         const d = (k / 8) * s.l;
         g.fx.burst(at.x + fx * d, m.y + 0.2, at.z + fz * d, GLOW, 9, 6, 0.12, 0.6, 2, 5);
@@ -248,8 +257,8 @@ export function makeAreaBoss(cfg) {
     shakeNear(m, 0.9);
   }
 
-  const STRIKE = { slam: slamFx, sweep: sweepFx, rush: rushFx, throw: throwFx, stomp: stompFx, beam: (m, k) => linesFx(m, k, true), fan: (m, k) => linesFx(m, k, false) };
-  const WIND_TONE = { slam: [120, 0.5, 'sawtooth'], sweep: [150, 0.4, 'sawtooth'], rush: [80, 0.6, 'sawtooth'], throw: [60, 0.8, 'square'], stomp: [50, 0.9, 'sawtooth'], beam: [420, 1.1, 'sawtooth'], fan: [44, 1.1, 'sawtooth'] };
+  const STRIKE = { slam: slamFx, sweep: sweepFx, rush: rushFx, throw: throwFx, hurl: throwFx, fall: throwFx, stomp: stompFx, beam: (m, k) => linesFx(m, k, true), breath: (m, k) => linesFx(m, k, true), fan: (m, k) => linesFx(m, k, false) };
+  const WIND_TONE = { slam: [120, 0.5, 'sawtooth'], sweep: [150, 0.4, 'sawtooth'], rush: [80, 0.6, 'sawtooth'], throw: [60, 0.8, 'square'], hurl: [90, 0.8, 'sawtooth'], fall: [520, 0.9, 'triangle'], stomp: [50, 0.9, 'sawtooth'], beam: [420, 1.1, 'sawtooth'], breath: [64, 1.2, 'sawtooth'], fan: [44, 1.1, 'sawtooth'] };
 
   function strikeFx(m, skill) {
     if (!m.game || !SK[skill]) return;
@@ -391,7 +400,7 @@ export function makeAreaBoss(cfg) {
   // -------------------------------------------------------------------------------------------------- the body
 
   /** How he stands between attacks: the weapon over his right shoulder, his left fist at his belt, chin down. */
-  const STAND = K({ lean: 0.04, rx: -0.55, rz: 0.22, re: -1.5, rb: -2.25, lx: 0.2, lz: 0.42, le: -1.25, hx: 0.06 });
+  const STAND = K({ lean: 0.04, rx: -0.55, rz: 0.22, re: -1.5, rb: -2.25, lx: 0.2, lz: 0.42, le: -1.25, hx: 0.06, ...cfg.stand });
 
   /**
    * Each part's poses, in the order they are passed through (the joints are named in src/entities/pirateAI.js):
@@ -436,6 +445,11 @@ export function makeAreaBoss(cfg) {
     ],
   };
 
+  POSES.hurl = POSES.throw;
+  POSES.breath = POSES.beam;
+  // A long blade lands on its edge where a maul lands on its head: a boss may end a stroke in his own way.
+  for (const [part, end] of Object.entries(cfg.ends || {})) Object.assign(POSES[part][POSES[part].length - 1], end);
+
   const safe = (fn) => {
     try {
       fn();
@@ -449,8 +463,8 @@ export function makeAreaBoss(cfg) {
 
   /**
    * What he throws, in his own frame (x to his left, y up, z ahead; one unit is one of his own, so a distance on
-   * the floor is divided by his size). It comes up out of the floor by his left hand, is held overhead, and flies
-   * to where the mark lies, landing as the windup ends.
+   * the floor is divided by his size). It comes up out of the floor by his left hand (or grows out of the air over
+   * it), is held overhead, and flies to where the mark lies, landing as the windup ends.
    */
   function placeBoulder(m, p, skill, wk) {
     const b = p.boulder;
@@ -466,7 +480,10 @@ export function makeAreaBoss(cfg) {
     const high = [-0.36, 1.72, 0.1];
     let at;
     let size = 1.9;
-    if (wk < TORN) {
+    if (wk < THROWN && roles[skill] === 'hurl') {
+      at = high;
+      size *= 0.12 + 0.88 * ease3(wk / THROWN);
+    } else if (wk < TORN) {
       const k = ease3(wk / TORN);
       at = [ground[0], lerp(ground[1], 0.2, k), ground[2]];
       size *= 0.4 + 0.6 * k;
@@ -504,7 +521,7 @@ export function makeAreaBoss(cfg) {
     const p = m.model.parts;
     const { spd, t } = ctx;
     const at = phase(m, dt);
-    const { st, bt, wind, hit, windAs, hitAs, wk, sk } = at;
+    const { st, bt, wind, hit, windAs, hitAs, enraged, wk, sk } = at;
 
     const stride = (spd || 0) / SCALE;
     const gait = wind || (hit && hitAs !== 'rush') ? 0 : hitAs === 'rush' ? 1 : Math.min(1, stride / 1.1);
@@ -512,13 +529,22 @@ export function makeAreaBoss(cfg) {
     m.gaitC = (m.gaitC || 0) + dt * (hitAs === 'rush' ? 11 : 1.5 + stride * 2.2);
     const c = m.gaitC;
     const last = roles[m.atk];
+    const info = { dt, t, st, spd, ctx, gait, c, wind, hit, windAs, hitAs, wk, sk, bt, last, enraged };
+    const root = cfg.body ? cfg.body.pose(p, info, m) : posture(m, p, info);
+    aura(m, t, info);
+    return root;
+  }
 
+  /** The pose of a giant on the swordsman's rig. */
+  function posture(m, p, info) {
+    const { dt, t, st, ctx, gait, c, wind, hit, windAs, hitAs, wk, sk, bt, last } = info;
     let T;
-    if (windAs === 'throw') {
+    if (windAs === 'hurl' && wk < THROWN) T = mixPose(STAND, POSES.throw[1], ease3(Math.min(1, (wk / THROWN) * 1.8)));
+    else if (windAs === 'throw' || windAs === 'hurl') {
       const [a, b, d] = POSES.throw;
       T = wk < TORN ? mixPose(STAND, a, ease3(Math.min(1, (wk / TORN) * 1.4))) : wk < THROWN ? mixPose(a, b, ease3((wk - TORN) / (THROWN - TORN))) : mixPose(b, d, easeIn((wk - THROWN) / (1 - THROWN)));
     } else if (wind) T = mixPose(STAND, POSES[windAs][0], ease3(Math.min(1, wk * 1.6)));
-    else if (hitAs === 'throw') T = POSES.throw[2];
+    else if (hitAs === 'throw' || hitAs === 'hurl') T = POSES.throw[2];
     else if (hit) T = mixPose(POSES[hitAs][0], POSES[hitAs][1], hitAs === 'rush' ? easeOut(clamp(sk * 4, 0, 1)) : easeIn(clamp(sk * (hitAs === 'sweep' ? 2.4 : 1.8), 0, 1)));
     else if (st === 'recover' && POSES[last]) T = mixPose(POSES[last][POSES[last].length - 1], STAND, ease3(clamp((bt - 0.12) / 0.5, 0, 1)));
     else T = { ...STAND };
@@ -544,8 +570,8 @@ export function makeAreaBoss(cfg) {
     p.hip.rotation.y = 0;
 
     // The left hand lies open along the forearm, and turns palm-up under the block.
-    p.handL.rotation.x += ((windAs === 'throw' && wk > TORN && wk < THROWN ? -1.2 : 0) - p.handL.rotation.x) * Math.min(1, dt * 10);
-    placeBoulder(m, p, windAs === 'throw' ? wind : null, wk);
+    p.handL.rotation.x += (((windAs === 'throw' && wk > TORN && wk < THROWN) || (windAs === 'hurl' && wk < THROWN) ? -1.2 : 0) - p.handL.rotation.x) * Math.min(1, dt * 10);
+    placeBoulder(m, p, windAs === 'throw' || windAs === 'hurl' ? wind : null, wk);
 
     // A mantle hangs plumb however he leans, and streams back when he runs.
     if (p.cape) {
@@ -554,13 +580,11 @@ export function makeAreaBoss(cfg) {
       p.cape.rotation.x += (capeX - p.cape.rotation.x) * Math.min(1, dt * 7);
       p.cape.rotation.z = Math.sin(c) * 0.05 * gait + Math.sin(t * 1.1) * 0.01;
     }
-
-    aura(m, t, at);
-    const bob = Math.abs(Math.sin(c)) * 0.05 * gait;
-    return { rootY: bob, rootX: hitAs === 'rush' ? 0.1 : 0 };
+    cfg.extra?.(p, { ...info, lean: sp.lean });
+    return { rootY: Math.abs(Math.sin(c)) * 0.05 * gait, rootX: hitAs === 'rush' ? 0.1 : 0 };
   }
 
-  /** The light and grit of a windup, on the floor it will strike and through his own armour. */
+  /** What comes off him and the floor as he moves: the light and grit of a windup, on the floor it will strike and through his own armour. */
   function aura(m, t, { st, wind, hit, windAs, hitAs, enraged, wk, sk }) {
     const g = m.game;
     if (g) {
@@ -592,7 +616,17 @@ export function makeAreaBoss(cfg) {
           }
         });
       }
-      if (windAs === 'fan' || windAs === 'beam') {
+      if (windAs === 'hurl' && wk < THROWN) {
+        safe(() => {
+          const at = bodyPoint(m, 0.1 * SCALE, 1.9 * SCALE, 0.36 * SCALE);
+          for (const { R } of monsterEvents(m, 'draw', 34)) {
+            const a = R() * TAU;
+            const r = 1.6 + R() * 2.4;
+            g.fx.emit(at.x + Math.cos(a) * r, at.y + (R() - 0.5) * 3.4, at.z + Math.sin(a) * r, -Math.cos(a) * r * 2.6, 0, -Math.sin(a) * r * 2.6, GLOW[(R() * 4) | 0], 0.11, 0.38, 0);
+          }
+        });
+      }
+      if (windAs === 'fan' || windAs === 'beam' || windAs === 'breath') {
         safe(() => {
           const s = SK[wind];
           const lines = kit.lines(wind, m.yaw);
@@ -601,8 +635,8 @@ export function makeAreaBoss(cfg) {
             const d = R() * s.l * wk;
             g.fx.emit(m.x + Math.sin(yaw) * d, m.y + 0.1, m.z + Math.cos(yaw) * d, 0, 1.4 + R() * 2, 0, GLOW[(R() * 4) | 0], 0.09, 0.5, -0.6);
           }
-          if (windAs === 'beam') {
-            // Light gathers at his eye.
+          if (windAs !== 'fan') {
+            // Light gathers at his eye, or in his mouth.
             const hp = headPoint(m);
             for (const { R } of monsterEvents(m, 'gather', 30)) {
               const a = R() * TAU;
@@ -644,6 +678,13 @@ export function makeAreaBoss(cfg) {
     const p = m.model.parts;
     const g = m.game;
     const fl = c.fl || m;
+    if (cfg.body) {
+      dropMarks(m);
+      cfg.body.dead(m, dt, c, { safe, sfx, bodyPoint, fl });
+      const k3 = c.dissolve(2.4, 0.9, BOSS_FX.death, 7);
+      o.scale.setScalar(c.bs * (1 - k3 * k3));
+      return;
+    }
     const k0 = c.ease(clamp(c.u / 0.7, 0, 1));
     const k1 = c.ease(clamp((c.u - 0.8) / 0.8, 0, 1));
     dropMarks(m);
@@ -666,6 +707,7 @@ export function makeAreaBoss(cfg) {
     p.handR.rotation.x = 1.2 * k0;
     if (p.boulder) p.boulder.visible = false;
     if (p.cape) p.cape.rotation.x = 0.1 + 0.5 * k1;
+    cfg.extra?.(p, { dead: true, k0, k1, dt, t: 0, gait: 0, c: 0, wk: 0, sk: 0, lean: 0 });
     m.model.mat.emissive.setRGB(0, 0, 0);
     if (!fl.bossKnees && c.u > 0.6) {
       fl.bossKnees = true;

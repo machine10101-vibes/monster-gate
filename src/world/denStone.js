@@ -1,6 +1,7 @@
 import { RNG, VoxelModel, clamp, hash3, mix, shade } from '../engine/voxel.js';
 import { vnoise } from '../data/denPlans.js';
 import { greedyGeometry } from '../entities/greedyMesh.js';
+import { lathe } from '../entities/giantForm.js';
 import { J, blob, bundle } from './models.js';
 
 /**
@@ -242,6 +243,12 @@ export function ribCage(seed, P) {
     for (let y = 0; y < h; y++) for (let d = 0; d < (y < h * 0.6 ? 2 : 1); d++) M.set(x + d, y + 1, z, mix(P.sprout[0], P.sprout[1], y / h), true);
   }
   return bundle([[M, 0.14, L / 2, 1.5, zc]]);
+}
+
+/** A bowl for carveForm: `prof` lists [height over `c`, radius] from its foot to its rim, `wall` how thick it is, open at the top. */
+export function cup(tag, [x, y, z], prof, wall) {
+  const bell = lathe(tag, [x, -y, z], prof, 'y', { wall });
+  return { tag, hard: true, d: (a, b, c) => bell.d(a, -b, c) };
 }
 
 /** A form carved with src/entities/giantForm.js as a prop's parts, `size` metres to its unit. Paint it in flat tones: it is meshed greedily. */

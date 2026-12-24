@@ -25,6 +25,8 @@ const sets = [
   ['blackrock', 'blackrockking', 5, 'CRWNN', 'A black iron crown and braided russet beard', ['King’s Anvil', 'Boltmaster', 'Slag Rune', 'Delvekeeper', 'Forge Shadow']],
   ['titanfold', 'cyclopsking', 5, 'HWRHW', 'A single blazing eye between giant tusks', ['Titan Grip', 'Far Sight', 'Oracle Iris', 'Hearth Watch', 'Blind Spot']],
   ['emberdeep', 'magmalord', 5, 'NHHNW', 'A basalt mask with a heart of exposed magma', ['Rift Hammer', 'Scorch Trail', 'Core Fragment', 'Flamewall', 'Smolder']],
+  ['hellmaw', 'pittyrant', 5, 'WHRCN', 'A horned skull with hellfire behind its eyes', ['Pit Reaver', 'Fiend Tracker', 'Brimstone Eye', 'Sealbearer', 'Chainbreaker']],
+  ['riddletomb', 'greatsphinx', 5, 'CNWHR', 'A winged sun over a lapis headcloth', ['Dune Lion', 'Falcon Eye', 'Unasked Question', 'Tomb Guardian', 'Scarab']],
   ['dawnthrone', 'holyjuggernaut', 3, 'WNCHR', 'A white great helm crossed with blue light, a gold sun standing behind it', ['Dawn Oath', 'Rose Window', 'Lantern Hour', 'White Bastion', 'Quiet Blessing']],
   ['hellthrone', 'shadowking', 4, 'HWNRW', 'A faceless helm of black iron, violet eyes in it, a crown of nine spikes above', ['Black Regent', 'Umbral Reach', 'Lightless Star', 'Broken Vow', 'Shadow Step']],
 ];

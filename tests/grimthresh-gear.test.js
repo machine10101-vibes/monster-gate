@@ -27,7 +27,7 @@ const velthOf = (g) => (g.type === 'weapon'
   : GEAR.find((x) => x.monster === 'velthra' && x.set === VELTH_SET[g.set] && x.slot === g.slot));
 
 // The giants of the Titan's Fold and the Emberdeep (hunter level 75 and 85) came later and outrank the Harvester.
-const ABOVE = ['cyclopsking', 'magmalord'];
+const ABOVE = ['cyclopsking', 'magmalord', 'greatsphinx', 'pittyrant'];
 
 test('Grimthresh and the Strawlings drop parts with models', () => {
   for (const id of PARTS) {

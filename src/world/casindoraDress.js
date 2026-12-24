@@ -3,6 +3,7 @@ import { TILE } from '../engine/materials.js';
 import { CAS_ORIGIN, CAS_TILE } from '../data/casindora.js';
 import { kitFor, BIOME_DETAIL } from './enrich.js';
 import { casindoraModels, buildStoneBridge } from './casindoraModels.js';
+import { dressBrokenSeal, dressBuriedSphinx } from './gateLandmarks.js';
 import { spawnRealmFolk } from '../entities/ambient.js';
 import { dressTown } from './casindoraTowns.js';
 import { casindoraTownModels } from './casindoraTownModels.js';
@@ -568,6 +569,12 @@ function dressPad(p, o) {
       put(C.brazier, lx, lz, 0, 1, { y: o.yAt(lx, lz) + 14.4 });
       if (spotFree(lx + 4, lz + 3, 1)) solid(C.tents[p.id === 'rimewatch' ? 2 : 1], lx + 4, lz + 3, 0.6, 1, 1.6);
       if (spotFree(lx - 4, lz + 2, 0.5)) solid(C.cairns[0], lx - 4, lz + 2, 0, 1, 0.6);
+      break;
+    case 'broken-seal':
+      dressBrokenSeal(o);
+      break;
+    case 'buried-sphinx':
+      dressBuriedSphinx(o);
       break;
     default:
       if (p.town) dressTown(p, o);

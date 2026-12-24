@@ -2,6 +2,7 @@ import { relicById } from '../data/instanceRelics.js';
 import { buildRelicModel } from '../entities/relicModels.js';
 import { LEGEND_SWORDS } from '../data/legendSwords.js';
 import { COURT_DELVE_ICONS } from './iconsCourtDelve.js';
+import { PIT_SPHINX_ICONS } from './iconsPitSphinx.js';
 import { THRONE_ICONS } from './iconsThrone.js';
 
 const PAL = {
@@ -2204,8 +2205,23 @@ function relicIcon(g) {
   return c;
 }
 
+/** An icon taken from the sculpt it stands for (src/ui/iconsPitSphinx.js), with the dark outline of the drawn ones. */
+function sculptIcon({ pal, rows }) {
+  const lines = rows.split('/'), side = lines.length, code = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+  const ink = (x, y) => { const ch = x < 0 || y < 0 ? '' : lines[y]?.[x]; return ch && ch !== '.' ? `#${pal.substr(code.indexOf(ch) * 6, 6)}` : null; };
+  const c = document.createElement('canvas');
+  c.width = c.height = side;
+  const ctx = c.getContext('2d');
+  for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) {
+    const fill = ink(x, y) || (ink(x - 1, y) || ink(x + 1, y) || ink(x, y - 1) || ink(x, y + 1) ? PAL.k : null);
+    if (fill) { ctx.fillStyle = fill; ctx.fillRect(x, y, 1, 1); }
+  }
+  return c;
+}
+
 export function iconCanvas(name) {
   if (!cache[name] && relicById(name)) cache[name] = relicIcon(relicById(name));
+  if (!cache[name] && Object.prototype.hasOwnProperty.call(PIT_SPHINX_ICONS, name)) cache[name] = sculptIcon(PIT_SPHINX_ICONS[name]);
   if (!cache[name]) cache[name] = make(ART[name] || ART.empty);
   return cache[name];
 }

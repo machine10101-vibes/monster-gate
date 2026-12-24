@@ -120,5 +120,6 @@ test('the database migration only adds the throne gear and its trophies to what 
   assert.deepEqual(ids(fn(after)).filter((id) => !old.includes(id)).sort(), [...added].sort(), 'exactly those twenty');
   const strip = (s) => added.reduce((t, id) => t.replaceAll(`'${id}'`, ''), fn(s)).replace(/[,\s]+/g, ' ');
   assert.equal(strip(after), strip(before), 'nothing else in grant_world_reward changes');
-  for (const id of REWARD_GEAR) assert.ok(fn(after).includes(`'${id}'`), `${id} can be granted`);
+  const newest = src('../supabase/migrations/20261224003808_world_reward_pit_sphinx_gear.sql');
+  for (const id of REWARD_GEAR) assert.ok(fn(newest).includes(`'${id}'`), `${id} can be granted`);
 });

@@ -500,7 +500,7 @@ const bow = (b, o) => () => {
   for (const k of [-1, 1]) ring(f, k * (g + 0.4), 2.2, b.ring, { cx: o.limb[0][0], w: 1 });
   o.riser?.(f, b);
   const s = [0, (nock[1] - 2.6) * 0.015, (nock[0] - 1.4) * 0.015];
-  return f.done({ turn: true, bowString: { top: s, bottom: [s[0], -s[1], s[2]], color: o.string ?? b.string ?? 0xe8e0c8, glow: !!o.glowString } });
+  return f.done({ turn: true, whole: !!o.whole, bowString: { top: s, bottom: [s[0], -s[1], s[2]], color: o.string ?? b.string ?? 0xe8e0c8, glow: !!o.glowString } });
 };
 const crossbow = (b, o) => () => {
   const span = o.span ?? 27, f = forge({ x: span + 6, y: [-13, 11], z: [-20, o.reach ?? 80] });

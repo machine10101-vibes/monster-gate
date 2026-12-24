@@ -15,6 +15,8 @@ import { grimArmor, GRIM_COVER } from './armorGrimthresh.js';
 import { sobekArmor, SOBEK_COVER } from './armorSobekar.js';
 import { giantArmor, GIANT_COVER } from './armorGiant.js';
 import { magmaArmor, MAGMA_COVER } from './armorMagma.js';
+import { pitArmor, PIT_COVER } from './armorPit.js';
+import { tombArmor, TOMB_COVER } from './armorTomb.js';
 
 /**
  * Bespoke monster-part armor. Every set here has its own silhouette, built from the
@@ -789,6 +791,8 @@ const BEAST_BUILD = {
   ...sobekArmor({ box, capShell, hoodShell, sweep, hornCurve, bodyShell, shoulderTop, skirt, limb }),
   ...giantArmor({ box, capShell, hoodShell, sweep, hornCurve, bodyShell, shoulderTop, skirt, limb }),
   ...magmaArmor({ box, capShell, hoodShell, sweep, hornCurve, bodyShell, shoulderTop, skirt, limb }),
+  ...pitArmor({ box, capShell, hoodShell, sweep, hornCurve, bodyShell, shoulderTop, skirt, limb }),
+  ...tombArmor({ box, capShell, hoodShell, sweep, hornCurve, bodyShell, shoulderTop, skirt, limb }),
 };
 
 /** Painters may return null for "no voxel here"; never let that reach a model as black. */
@@ -826,6 +830,8 @@ const COVER = {
   ...SOBEK_COVER,
   ...GIANT_COVER,
   ...MAGMA_COVER,
+  ...PIT_COVER,
+  ...TOMB_COVER,
 };
 
 function coverArm(set, cover) {

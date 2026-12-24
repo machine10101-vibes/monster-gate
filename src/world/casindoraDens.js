@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { buildBlackrockDelve } from './blackrockDelve.js';
 import { buildEmberdeep } from './emberdeep.js';
+import { buildHellmaw } from './hellmaw.js';
+import { buildRiddleTomb } from './riddleTomb.js';
 import { buildTitanFold } from './titanFold.js';
 import { TILE } from '../engine/materials.js';
 import { hash3 } from '../engine/voxel.js';
@@ -239,7 +241,7 @@ export function buildCasDen(world, def, extra = null) {
     for (const [k, list] of Object.entries(cells)) {
       if (k !== 'channel') {
         const time = { value: 0 };
-        const sheet = poolSheet(list, k === 'lava' ? 'lava' : 'water', time, `${def.kind}-${k}`);
+        const sheet = poolSheet(list, k === 'lava' ? def.fluid ?? 'lava' : 'water', time, `${def.kind}-${k}`);
         sheet.onBeforeRender = () => {
           time.value = worldSeconds() % 4096;
         };
@@ -690,7 +692,7 @@ export function buildCasDen(world, def, extra = null) {
   };
 }
 
-/** All six, in the order the world lists them. */
+/** All of them, in the order the world lists them. */
 export function buildCasindoraDens(world) {
   return {
     deeps: buildCasDen(world, CAS_DENS.deeps),
@@ -699,5 +701,7 @@ export function buildCasindoraDens(world) {
     blackrock: buildBlackrockDelve(world, buildCasDen),
     titanfold: buildTitanFold(world, buildCasDen),
     emberdeep: buildEmberdeep(world, buildCasDen),
+    hellmaw: buildHellmaw(world, buildCasDen),
+    riddletomb: buildRiddleTomb(world, buildCasDen),
   };
 }

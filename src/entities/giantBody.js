@@ -120,6 +120,30 @@ export function shinForm(B, k) {
   return out;
 }
 
+/** The leg below the knee of a beast that walks on its toes, the hock thrown back. `foot(f)` is what it stands on. */
+const hockForm = (foot) => (B, k) => {
+  const l = B.leg;
+  const f = l / 6;
+  return [
+    path('leg', [[0, 0, 0.6 * f], [0, -7, -2.4 * f], [0, -13, -4.4 * f]], l * 0.66, l * 0.42),
+    ell('knee', [0, 0.1, l * 0.44], [l * 0.54, 2.9, l * 0.38]),
+    ell('calf', [k * l * 0.05, -5, -l * 0.42], [l * 0.66, 5.8, l * 0.64]),
+    ell('hock', [0, -13.2, -4.9 * f], [l * 0.42, 2, l * 0.44]),
+    path('cannon', [[0, -13, -4.2 * f], [0, -18.4, -0.4 * f]], l * 0.4, l * 0.42),
+    ...foot(f, l),
+  ];
+};
+/** A cloven hoof with a tuft over it. */
+export const hoofForm = hockForm((f, l) => [
+  ell('tuft', [0, -17.4, -0.6 * f], [l * 0.6, 2.7, l * 0.66]),
+  ...both((s) => path('hoof', [[s * 1.7 * f, -18.6, 0.2 * f], [s * 2 * f, -20.6, 2.6 * f], [s * 1.8 * f, -21.4, 4.4 * f]], 2 * f, 1.7 * f, { hard: true })),
+]);
+/** A dog's paw: four toes, and a claw on each. */
+export const pawForm = hockForm((f, l) => [
+  ell('foot', [0, -19.4, 1.6 * f], [l * 0.62, 2.5, l * 0.9]),
+  ...[-1.5, -0.5, 0.5, 1.5].flatMap((i) => [ell('toe', [i * 1.75 * f, -20.3, (6.4 - Math.abs(i) * 0.7) * f], [1.05 * f, 1.5, 1.9 * f]), path('claw', [[i * 1.8 * f, -20.4, (7.6 - Math.abs(i) * 0.7) * f], [i * 1.9 * f, -21.4, (9.8 - Math.abs(i) * 0.7) * f]], 0.62 * f, 0.2, { hard: true })]),
+]);
+
 /* ------------------------------------------------------------ what covers it ------------------------------------------------------------ */
 
 /** Carves a part from a rule for every voxel, `K` of them to the unit: see `carve` in src/entities/piratePaint.js. */
@@ -230,9 +254,10 @@ export function hang(parent, piece, key, make, x = 0, y = 0, z = 0) {
  *   paint(part, side, q)   the colour of a voxel of the body: `part` is torso, upperArm, foreArm, thigh or shin
  *   form                   { torso, upperArm, foreArm, thigh, shin }: shapes laid over the muscle (part, side) -> []
  *   hands                  [left, right]: shapes for the hands, if not two fists
+ *   shin                   the leg below the knee, if not a man's (`hoofForm`, `pawForm`)
  *   shell                  how far outside the skin the painter builds
  */
-export function rebody(parts, piece, B, { paint, head, extra = () => [], hands = [], shell = 1.2, blend = 1.4, core }) {
+export function rebody(parts, piece, B, { paint, head, extra = () => [], hands = [], shin = shinForm, shell = 1.2, blend = 1.4, core }) {
   const strip = (group, ...keep) => {
     for (const ch of [...group.children]) if (!keep.includes(ch)) group.remove(ch);
   };
@@ -259,7 +284,7 @@ export function rebody(parts, piece, B, { paint, head, extra = () => [], hands =
     arm.add(piece(`upperArm${k}`, part('upperArm', k, [-r - 2, r + 2, -17, a * 1.3 + m + 3, -r, r], upperArmForm(B, k))));
     elbow.add(piece(`foreArm${k}`, part('foreArm', k, [-r - 1, r + 1, -21, a + m, -r - 1, r + 1], foreArmForm(B, k, hands[k < 0 ? 0 : 1]))));
     leg.add(piece(`thigh${k}`, part('thigh', k, [-f, f, -25, l + m, -f, f], thighForm(B, k))));
-    knee.add(piece(`shin${k}`, part('shin', k, [-f, f, -22, l * 0.7 + m, -f, l * 1.7 + m + 1], shinForm(B, k))));
+    knee.add(piece(`shin${k}`, part('shin', k, [-f, f, -22, l * 0.7 + m, -f, l * 1.7 + m + 1], shin(B, k))));
   }
   parts.build = B;
 }

@@ -1,5 +1,6 @@
 /** Colours, lore and drop tables for the Demon Knight and the Holy Knight. */
 import { COURT_DELVE_DROPS } from './courtDelveGear.js';
+import { PIT_SPHINX_DROPS } from './pitSphinxGear.js';
 import { THRONE_DROPS } from './throneGear.js';
 
 export const HOLY = {
@@ -177,6 +178,9 @@ export const GEAR_DROPS = {
   // The Sunless Court and the Blackrock Delve: five weapons from each captain, five weapons and a five-piece set
   // from each ruler, one kill in fifty for each piece (src/data/courtDelveGear.js).
   ...COURT_DELVE_DROPS,
+  // The Hellmaw and the Tomb of Riddles: five weapons from each boss, one for each class, one kill in fifty for each
+  // (src/data/pitSphinxGear.js).
+  ...PIT_SPHINX_DROPS,
   // The two throne instances: a weapon, a cape, a necklace and a ring from each lord and a weapon from each marshal,
   // one kill in a hundred for each piece (src/data/throneGear.js).
   ...THRONE_DROPS,

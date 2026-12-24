@@ -335,6 +335,13 @@ const STYLES = {
   seeingstone: { core: 0x8c7e70, c1: 0xffc83a, size: 2.8, trail: [0xffc83a, 0.5, 0.3], sparks: [0xfff2b0, 0xffc83a, 0x8c7e70], rate: 46, smoke: true, smokeCol: 0x6a5c4c, light: 0xffc83a, coreSize: 0.6, rock: 0x8c7e70 },
   emberbolt: { core: 0xfff4c8, c1: 0xff6a12, size: 2.3, trail: [0xff6a12, 0.5, 0.3], sparks: [0xffd66a, 0xff6a12, 0xc42a06], rate: 56, smoke: true, smokeCol: 0x1c1618, light: 0xff6a12, coreSize: 0.32, burns: true },
   sunbolt: { core: 0xffffff, c1: 0xffd66a, size: 3.0, trail: [0xff8a1e, 0.62, 0.34], sparks: [0xfff4c8, 0xffd66a, 0xff6a12], rate: 70, smoke: true, smokeCol: 0x1c1618, light: 0xffb040, coreSize: 0.44, burns: true },
+  // A Hellcaller's burning skull; the Embalmer's gold scarabs; the Sun-Vizier's spear of noon. Then the two that hunters
+  // throw from what is forged of Malzagoth and Ankharet.
+  skullbolt: { core: 0xffe4d4, c1: 0xff2a3c, size: 2.4, trail: [0xff2a3c, 0.5, 0.32], sparks: [0xffa08a, 0xff2a3c, 0x9a0a1c], rate: 58, smoke: true, smokeCol: 0x1a1014, light: 0xff2a3c, coreSize: 0.36, burns: true },
+  scarabbolt: { core: 0xfff0b0, c1: 0xffc84a, size: 1.9, trail: [0xe2a630, 0.46, 0.3], sparks: [0xfff0b0, 0xffc84a, 0x2ec4b4], rate: 62, light: 0xffc84a, coreSize: 0.28 },
+  noonlance: { core: 0xffffff, c1: 0xffe08a, size: 3.0, trail: [0xffc84a, 0.6, 0.36], sparks: [0xfffae0, 0xfff0b0, 0xffc84a], rate: 72, light: 0xffd87a, coreSize: 0.44 },
+  pitbolt: { core: 0xffe4d4, c1: 0xff2a3c, size: 2.7, trail: [0xe01428, 0.6, 0.34], sparks: [0xffa08a, 0xff2a3c, 0x9a0a1c], rate: 68, smoke: true, smokeCol: 0x1a1014, light: 0xff3040, coreSize: 0.4, burns: true },
+  sunlance: { core: 0xffffff, c1: 0xffd25a, size: 2.7, trail: [0xffc84a, 0.6, 0.34], sparks: [0xfffae0, 0xffc84a, 0x3664cc], rate: 66, light: 0xffd25a, coreSize: 0.38 },
   hexbolt: { core: 0xf0e4ff, c1: 0xb06aff, size: 2.2, trail: [0x7e34cc, 0.5, 0.34], sparks: [0xe2c4ff, 0xb06aff, 0x6a2ad8], rate: 56, smoke: true, smokeCol: 0x1a0e2a, light: 0xb06aff, coreSize: 0.3 },
   // The throne casters: a Lightbearer's bolt of white-gold light in a blue shell, a Hellcaster's burning coal.
   lightbolt: { core: 0xfffef2, c1: 0xffd66a, size: 2.6, trail: [0x6fb8ff, 0.52, 0.34], sparks: [0xfffef2, 0xffd66a, 0x6fb8ff], rate: 58, light: 0xffd66a, coreSize: 0.32 },
@@ -602,6 +609,22 @@ export function endProjectile(game, p, ground) {
       vfx.glow(x, y, z, 0xff6a12, key === 'sunbolt' ? 2.6 : 1.9, 0.3, { grow: 0.45, gain: 0.65 });
       vfx.sparks(x, y, z, [0xffd66a, 0xff6a12, 0xc42a06], 14, 5, 0.08, 0.5, 5);
       vfx.ring(x, y, z, { axis: 'cam', color: 0xffb040, r0: 0.1, r1: 1.1, life: 0.24, thick: 0.12 });
+      break;
+    case 'skullbolt':
+    case 'pitbolt':
+      vfx.glow(x, y, z, 0xffe4d4, 1.3, 0.14, { grow: 0.5 });
+      vfx.glow(x, y, z, 0xff2a3c, 2.3, 0.32, { grow: 0.45, gain: 0.65 });
+      vfx.sparks(x, y, z, [0xffa08a, 0xff2a3c, 0x9a0a1c], 14, 5, 0.08, 0.5, 5);
+      vfx.ring(x, y, z, { axis: 'cam', color: 0xff5a5a, r0: 0.1, r1: 1.1, life: 0.24, thick: 0.12 });
+      if (ground) vfx.scorch(x, z, 0.8, 0x14060a, 0.4, 3);
+      break;
+    case 'scarabbolt':
+    case 'noonlance':
+    case 'sunlance':
+      vfx.glow(x, y, z, 0xffffff, key === 'scarabbolt' ? 1 : 1.4, 0.14, { grow: 0.5 });
+      vfx.glow(x, y, z, 0xffc84a, key === 'scarabbolt' ? 1.8 : 2.4, 0.3, { grow: 0.45, gain: 0.65 });
+      vfx.sparks(x, y, z, key === 'scarabbolt' ? [0xfff0b0, 0xe2a630, 0x2ec4b4] : [0xfffae0, 0xffd25a, 0x3664cc], 14, 5, 0.08, 0.5, 4);
+      vfx.ring(x, y, z, { axis: 'cam', color: 0xffe08a, r0: 0.1, r1: 1.1, life: 0.24, thick: 0.12 });
       break;
     case 'ironbolt':
       vfx.glow(x, y, z, 0xffe8b0, 0.8, 0.1, { grow: 0.4 });
@@ -959,6 +982,20 @@ const SWING = {
   noctyrdual: { c: 0x9a5cff, h: 0xe8dcff },
   noctyrgreatsword: { c: 0x9a5cff, h: 0xe8dcff },
   noctyrblade: { c: 0x9a5cff, h: 0xe8dcff },
+  hellsword: { c: 0xff2a3c, h: 0xffe4d4 },
+  helldagger: { c: 0xff2a3c, h: 0xffe4d4 },
+  hellhammer: { c: 0xff2a3c, h: 0xffe4d4 },
+  hellhammer_twohand: { c: 0xff2a3c, h: 0xffe4d4 },
+  malzagothgreatsword: { c: 0xff2a3c, h: 0xffe4d4 },
+  malzagothmaul: { c: 0xff2a3c, h: 0xffe4d4 },
+  malzagothdagger: { c: 0xff2a3c, h: 0xffe4d4 },
+  sphinxsword: { c: 0xffc84a, h: 0xfffae0 },
+  sphinxdagger: { c: 0xffc84a, h: 0xfffae0 },
+  sphinxhammer: { c: 0xffc84a, h: 0xfffae0 },
+  sphinxhammer_twohand: { c: 0xffc84a, h: 0xfffae0 },
+  ankharetgreatsword: { c: 0xffc84a, h: 0xfffae0 },
+  ankharetmaul: { c: 0xffc84a, h: 0xfffae0 },
+  ankharetdagger: { c: 0xffc84a, h: 0xfffae0 },
   gorrimaxe: { c: 0xf25c0a, h: 0xffb648 },
   gorrimhammer: { c: 0xf25c0a, h: 0xffb648 },
   gorrimdagger: { c: 0xf25c0a, h: 0xffb648 },

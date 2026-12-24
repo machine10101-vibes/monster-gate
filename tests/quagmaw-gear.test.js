@@ -17,7 +17,7 @@ const PARTS = ['quaghide', 'quagfang', 'quagreed', 'quaglantern', 'quagwisp', 'b
 const SETS = ['quagmawset', 'quagmawleather', 'quagmawcloth'];
 const RARE = ['quagmawspear', 'quagmawlantern'];
 // Quagmaw is the second of three new den bosses above Velthra; only Grimthresh ranks above her.
-const ABOVE = ['grimthresh', 'cyclopsking', 'magmalord'];
+const ABOVE = ['grimthresh', 'cyclopsking', 'magmalord', 'greatsphinx', 'pittyrant'];
 const FACTOR = 1.08;
 const quag = GEAR.filter((g) => g.monster === 'quagmaw');
 const forged = quag.filter((g) => !g.found);

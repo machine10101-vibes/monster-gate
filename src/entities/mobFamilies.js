@@ -16,6 +16,8 @@ import * as court from './darkPrinceAI.js';
 import * as delve from './blackRockAI.js';
 import * as fold from './cyclopsKingAI.js';
 import * as emberdeep from './magmaLordAI.js';
+import * as hellmaw from './pitTyrantAI.js';
+import * as tomb from './greatSphinxAI.js';
 import * as demons from './demonAI.js';
 import * as thrones from './throneAI.js';
 import * as lords from './throneLordAI.js';
@@ -31,7 +33,7 @@ import * as lords from './throneLordAI.js';
  *   animate(m, dt, ctx) -> { rootY, rootX }
  *   dead(m, dt, ctx)
  */
-export const FAMILIES = [beasts, pirates, desert, forest, grandiose, hollow, barrow, belfry, briar, aerie, fen, sheaf, demons, basin, cove, court, delve, fold, emberdeep, thrones, lords];
+export const FAMILIES = [beasts, pirates, desert, forest, grandiose, hollow, barrow, belfry, briar, aerie, fen, sheaf, demons, basin, cove, court, delve, fold, emberdeep, thrones, lords, hellmaw, tomb];
 
 export const FAMILY_BY_TYPE = new Map();
 export const FAMILY_DEFS = {};

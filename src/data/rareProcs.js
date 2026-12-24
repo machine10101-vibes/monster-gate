@@ -53,6 +53,9 @@ export const RARE_PROCS = {
   magmalord: { name: 'Caldera', bonus: 0.8, text: 'the floor splits and the mountain comes up through it: bonus damage and a long burn on everything close' },
   furnacewarden: { name: 'Furnace Blast', bonus: 0.5, text: 'the door swings open: a blast of furnace heat burns every foe close to you, and it mends you' },
   flamecaller: { name: 'Firebrand', bonus: 0.55, text: 'the brand writes on the foe in fire: bonus damage, a burn, and the fire leaps to another' },
+  // The Tomb of Riddles and the Hellmaw: every weapon a boss drops carries its owner's proc.
+  greatsphinx: { name: 'Eye of the Sun', bonus: 0.8, text: 'the sun opens its eye over the foe and looks down: bonus damage and a stun, the light burns everything close, and it mends you' },
+  pittyrant: { name: 'Hellgate', bonus: 0.85, text: 'the floor opens like a mouth and hellfire comes up through its teeth: bonus damage, a long burn and a slow on everything close' },
   ...Object.fromEntries(LEGEND_SWORDS.map((s) => [s.id, { ...s.proc, ...(s.chance ? { chance: s.chance } : {}), legend: true }])),
 };
 

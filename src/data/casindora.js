@@ -127,6 +127,10 @@ export const PADS = [
   { id: 'gate-aerie', name: 'Thunderhold Shelf', u: 12.5, v: 3.2, hu: 0.13, hv: 0.13, level: 35.0, edge: 12, kind: 'stone' },
   { id: 'gate-fen', name: 'Quagmire Hollow', u: 5.7, v: 7.62, hu: 0.13, hv: 0.13, level: 1.7, edge: 10, kind: 'grass' },
   { id: 'gate-sheaf', name: 'Tithe Barn Field', u: 16.4, v: 4.75, hu: 0.13, hv: 0.13, level: 4.7, edge: 10, kind: 'grass' },
+  // The Broken Seal, where the ground of the ash country tore open over the Hellmaw, and the Buried Sphinx on the
+  // southern dunes, over the Tomb of Riddles (their gates: src/data/casindoraDens.js).
+  { id: 'broken-seal', name: 'The Broken Seal', u: 6.55, v: 2.45, hu: 0.13, hv: 0.13, level: 5.0, edge: 8, kind: 'ash' },
+  { id: 'buried-sphinx', name: 'The Buried Sphinx', u: 14.8, v: 7.45, hu: 0.155, hv: 0.155, level: 2.6, edge: 12, kind: 'sand' },
 
   // The settlements of Casindora (see SETTLEMENTS below for who lives in each). `town` names how a pad is dressed.
   // Dwarven outskirt towns round the foot of Mount Durnhal.
@@ -236,6 +240,8 @@ export const ROADS = [
   { id: 'frostgaze-trail', name: 'The Frostgaze Trail', half: 1.5, trail: true, pts: [[15.24, 3.04], [15.2, 2.82], [15.14, 2.62], [15.13, 2.44]] },
   { id: 'oneye-trail', name: 'The Oneye Trail', half: 1.5, trail: true, pts: [[15.9, 6.46], [15.84, 6.35], [15.8, 6.24]] },
   { id: 'sandtusk-trail', name: 'The Sandtusk Trail', half: 1.5, trail: true, pts: [[15.4, 6.66], [15.4, 6.8]] },
+  { id: 'riddlers-path', name: "The Riddler's Path", half: 1.5, trail: true, pts: [[14.9, 6.86], [15.0, 7.04], [15.04, 7.28], [15.0, 7.5], [14.92, 7.56]] },
+  { id: 'seal-trail', name: 'The Seal Trail', half: 1.5, trail: true, pts: [[6.6, 2.9125], [6.57, 2.76], [6.55, 2.6]] },
   { id: 'sunwell-path', name: 'Sunwell Path', half: 1.5, trail: true, pts: [[14.29, 6.94], [14.2, 7.03]] },
   { id: 'quarry-track', name: 'The Quarry Track', half: 1.8, trail: true, pts: [[8.14, 3.78], [8.36, 3.8], [8.6, 3.76], [8.79, 3.73]] },
   { id: 'briarheart-path', name: 'Briarheart Path', half: 1.5, trail: true, pts: [[5.7, 4.6], [5.66, 4.48], [5.62, 4.37]] },
@@ -252,6 +258,8 @@ export const PLACES = [
   ['Quagmire Hollow', 5.7, 7.62, 0.16],
   ['Tithe Barn Field', 16.4, 4.75, 0.16],
   ['The Sundered Door', 8.03, 3.712, 0.07],
+  ['The Broken Seal', 6.55, 2.45, 0.17],
+  ['The Buried Sphinx', 14.8, 7.45, 0.2],
   ['Durnhal Gate', 8.2, 3.3, 0.18],
   ['Durnhal Hold', 8.2, 3.53, 0.3],
   ['Mount Durnhal', 8.6, 2.2, 0.9],
@@ -344,6 +352,8 @@ export const CAS_MAP_MARKS = [
   ['Tithe Barn Field', 16.4, 4.75, 'minor'],
   ['Durnhal Gate', 8.2, 3.3, 'minor'],
   ['The Sundered Door', 8.03, 3.712, 'minor'],
+  ['The Broken Seal', 6.55, 2.45, 'minor'],
+  ['The Buried Sphinx', 14.8, 7.45, 'minor'],
   ['Mount Durnhal', 8.6, 2.2, 'minor'],
   ['Skymere Tarn', 9.16, 2.12, 'minor'],
   ['Aldwater Falls', 9.6, 2.7, 'minor'],

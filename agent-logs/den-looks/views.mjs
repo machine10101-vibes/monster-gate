@@ -85,6 +85,8 @@ export default {
   },
   titanfold: warded(1),
   emberdeep: warded(-1),
+  hellmaw: warded(-1),
+  riddletomb: warded(1),
   // The other Casindora dens, for their water and lava only.
   deeps: { lake: { at: [50, 136], cam: [[50, 14, 142], [50, 3, 118]] }, magma: { at: [190, 126], cam: [[190, 15, 132], [190, 4, 112]] } },
   blackdelve: { firelake: { at: [75, 34], cam: [[75, 16, 36], [75, 3, 16]] } },

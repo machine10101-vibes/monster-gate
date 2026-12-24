@@ -44,7 +44,7 @@ function boss(f, x, z, r, out, paint) {
   f.fill(x - r, -t, z - r, x + r, t, z + r, (px, py, pz) => { const d = Math.hypot(px - x, pz - z) / r; return d <= 1 && Math.abs(py) < t - (d > 0.86 ? 0.5 : 0) ? paint(px - x, pz - z, d) : null; });
 }
 /** The haft, its binding, rings and pommel; then the head. */
-const hammer = (b, head, { neck = 34, grip = 12.6, K = 2.1 } = {}) => () => {
+export const hammer = (b, head, { neck = 34, grip = 12.6, K = 2.1 } = {}) => () => {
   const f = forge({ K, x: 40, y: 17, z: [-18, 88] });
   f.lathe(-7, neck + 4, 2.05, b.haft);
   f.lathe(-5, grip, (z) => 2.3 + Math.sin(((z + 5) / (grip + 5)) * Math.PI) * 0.3, b.wrap);

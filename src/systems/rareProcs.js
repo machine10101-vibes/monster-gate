@@ -404,6 +404,38 @@ const FIRE = {
     m.afflict('burn', 6, Math.max(1, dmg * 0.18));
     for (const o of near(game, m, 4)) { o.afflict('burn', 5, Math.max(1, dmg * 0.14)); bonusHit(game, o, dmg * 0.35); }
   },
+  greatsphinx(game, m, dmg, x, y, z) {
+    const v = game.vfx, gy = game.world.heightAt(x, z);
+    // The sun opens its eye over the foe: two gold lids part, a pupil lights, and a shaft of noon comes down.
+    for (const s of [-1, 1]) v.ring(x, y + 3.4 + s * 0.18, z, { axis: 'cam', color: 0xffc84a, r0: 0.2, r1: 1.5, life: 0.5, thick: 0.1, delay: 0.02 });
+    v.glow(x, y + 3.4, z, 0xfff2c0, 1.5, 0.5, { grow: 0.4 });
+    v.ring(x, y + 3.4, z, { axis: 'cam', color: 0x3664cc, r0: 0.5, r1: 0.62, life: 0.5, thick: 0.18 });
+    v.prism(x, gy, z, { w: 0.6, h: y + 3.4 - gy, segs: 8, color: 0xffc84a, core: 0xffffff, rise: 0.05, hold: 0.2, fall: 0.4, taper: 0.9, alpha: 0.6, delay: 0.1 });
+    // It writes its rays on the floor.
+    v.ring(x, gy + 0.12, z, { color: 0xffd25a, r0: 0.2, r1: 3.6, life: 0.45, thick: 0.18, delay: 0.12, fill: 0.14 });
+    for (let i = 0; i < v.n(12); i++) {
+      const a = (i / 12) * TAU;
+      v.spark(x + Math.cos(a) * 0.6, gy + 0.4, z + Math.sin(a) * 0.6, Math.cos(a) * 5, 1 + (i % 2) * 2, Math.sin(a) * 5, i % 3 ? 0xffd25a : 0x5fd8c8, 0.15, 0.55, 5, 0.85);
+    }
+    m.afflict('stun', 0.7, 0);
+    for (const o of near(game, m, 3.8)) { o.afflict('burn', 4, Math.max(1, dmg * 0.12)); bonusHit(game, o, dmg * 0.35); }
+    mend(game, 0.05);
+  },
+  pittyrant(game, m, dmg, x, y, z) {
+    const v = game.vfx, gy = game.world.heightAt(x, z);
+    // The floor opens like a mouth: a ring of black fangs snaps up round the foe with hellfire coming up between them.
+    v.ring(x, gy + 0.12, z, { color: 0xff2a3c, r0: 2.6, r1: 0.6, life: 0.4, thick: 0.3, fill: 0.2 });
+    v.prism(x, gy, z, { w: 0.62, h: 3.6, segs: 6, color: 0xff2a3c, core: 0xffe4d4, rise: 0.07, hold: 0.18, fall: 0.4, taper: 0.5, alpha: 0.8, delay: 0.08 });
+    for (let i = 0; i < v.n(10); i++) {
+      const a = (i / 10) * TAU, r = 1.5;
+      v.prism(x + Math.cos(a) * r, gy, z + Math.sin(a) * r, { w: 0.2, h: 1.3 + (i % 2) * 0.6, segs: 4, color: 0x1c1418, core: 0xe01428, solid: true, rise: 0.05 + (i % 3) * 0.015, hold: 0.22, fall: 0.3, taper: 0.95 });
+      v.spark(x + Math.cos(a) * 0.5, gy + 0.5, z + Math.sin(a) * 0.5, Math.cos(a) * 2, 5 + (i % 3) * 1.6, Math.sin(a) * 2, i % 2 ? 0xff2a3c : 0xffa08a, 0.15, 0.8, 9, 0.85);
+    }
+    v.scorch(x, z, 2.4, 0x14040a, 0.5, 3);
+    m.afflict('burn', 6, Math.max(1, dmg * 0.18));
+    m.afflict('slow', 2.5, 0.35);
+    for (const o of near(game, m, 4)) { o.afflict('burn', 5, Math.max(1, dmg * 0.14)); o.afflict('slow', 2.5, 0.35); bonusHit(game, o, dmg * 0.35); }
+  },
   furnacewarden(game, m, dmg, x, y, z) {
     const v = game.vfx, p = game.player;
     const px = p.pos.x, pz = p.pos.z, gy = game.world.heightAt(px, pz);

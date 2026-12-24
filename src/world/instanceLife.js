@@ -206,6 +206,24 @@ export const INSTANCE_THEMES = {
     wallRate: 0.1, clutterRate: 0.01, hoard: false,
     motes: { style: RISE, color: 0xff9a40, density: 0.3, size: 0.08, span: 6, speed: 0.5, additive: true },
   },
+  hellmaw: {
+    life: [['bat', 8]], sigil: { r: 3.4, color: 0xff2a3c },
+    // The horn, the cells and the throne are the Hellmaw's own: only the foot of its walls is dressed here.
+    rock: [0x2a1a1e, 0x6e5050],
+    wall: ['bones', 'rock', 'pebbles'],
+    clutter: ['pebbles', 'bones'],
+    wallRate: 0.08, clutterRate: 0.012, hoard: false,
+    motes: { style: RISE, color: 0xff5a4a, density: 0.3, size: 0.08, span: 6, speed: 0.45, additive: true },
+  },
+  riddletomb: {
+    sigil: { r: 3.4, color: 0xffc84a },
+    // The pillars, the kings and the dais are the tomb's own: only the foot of its walls is dressed here.
+    rock: [0x8a6a42, 0xd0aa70],
+    wall: ['pebbles', 'urn'],
+    clutter: ['pebbles', 'urn'],
+    wallRate: 0.05, clutterRate: 0.008, hoard: false,
+    motes: { style: DRIFT, color: 0xffe6b0, density: 0.24, size: 0.08, span: 5, speed: 0.18, additive: true },
+  },
   deeps: {
     life: [['bat', 16]],
     rock: [0x2a2a30, 0x6c6c78],

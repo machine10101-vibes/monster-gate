@@ -37,6 +37,10 @@ import { FORGED_WILDS } from './forgedWilds.js';
 import { FORGED_HAMMERS } from './forgedHammers.js';
 import { FORGED_DAGGERS } from './forgedDaggers.js';
 import { FORGED_RARES } from './forgedRares.js';
+import { FORGED_PIT, fiendmaskShield } from './forgedPit.js';
+import { FORGED_TOMB, wingedSunAegis } from './forgedTomb.js';
+import { PIT_REGALIA } from './armorPit.js';
+import { TOMB_REGALIA } from './armorTomb.js';
 import { greyrockArmor, greyrockShield } from './armorGreyrock.js';
 import { legendGreatswords, LEGEND_GREATSWORDS } from './greatswordsLegend.js';
 import { rexWeapons } from './weaponsRex.js';
@@ -70,7 +74,7 @@ export const DUAL_KINDS = new Set(['noctyrdual', 'dual', 'budgedual', 'darkdual'
 import { buildRelicModel } from './relicModels.js';
 import { RELIC_GEAR } from '../data/instanceRelics.js';
 const relicKinds = type => RELIC_GEAR.filter(g => g.wtype === type).map(g => g.id);
-export const TALL_KINDS = new Set([...relicKinds('longbow'), 'vaelshortbow', 'noctyrbow', 'blackrockbow', 'rexbow', 'bow', 'budgebow', 'darkbow', 'budgeshortbow', 'darkshortbow', 'yetilongbow', 'yetishortbow', 'volcbow', 'volcshortbow', 'grandbow', 'grandshortbow', 'varkbow', 'varkshortbow', 'morrowbow', 'morrowshortbow', 'bellbow', 'bellshortbow', 'velthbow', 'velthshortbow', 'skyrbow', 'skyrshortbow', 'quagbow', 'quagshortbow', 'grimbow', 'grimshortbow', 'sobekbow', 'sobekshortbow', 'sobekarbow', 'cycbow', 'magmabow', ...JUNGLE_TALL]);
+export const TALL_KINDS = new Set([...relicKinds('longbow'), 'hellbow', 'sphinxbow', 'malzagothbow', 'ankharetbow', 'vaelshortbow', 'noctyrbow', 'blackrockbow', 'rexbow', 'bow', 'budgebow', 'darkbow', 'budgeshortbow', 'darkshortbow', 'yetilongbow', 'yetishortbow', 'volcbow', 'volcshortbow', 'grandbow', 'grandshortbow', 'varkbow', 'varkshortbow', 'morrowbow', 'morrowshortbow', 'bellbow', 'bellshortbow', 'velthbow', 'velthshortbow', 'skyrbow', 'skyrshortbow', 'quagbow', 'quagshortbow', 'grimbow', 'grimshortbow', 'sobekbow', 'sobekshortbow', 'sobekarbow', 'cycbow', 'magmabow', ...JUNGLE_TALL]);
 
 /**
  * Swords are sculpted flat in the horizontal plane. Rolled a quarter turn,
@@ -92,6 +96,7 @@ const EDGE_HOLD = new Set([
   'grimsword', 'grimgreatsword', 'grimdual',
   'sobeksword', 'sobekgreatsword', 'sobekdual', 'sobekarfangdagger',
   'cycsword', 'magmasword',
+  'hellsword', 'malzagothgreatsword', 'malzagothdagger', 'sphinxsword', 'ankharetgreatsword', 'ankharetdagger',
   'orcblade', 'orcgreataxe',
   'vaelsaber', 'vaelgreatsword', 'vaeldagger', 'noctyrdual', 'noctyrgreatsword', 'noctyrblade',
   'gorrimaxe', 'gorrimdagger', 'blackrockaxe',
@@ -118,7 +123,7 @@ export const HIP_WEAPONS = new Set(['blade', 'hammer', ...GEAR.filter(g => (g.wt
  * The same quarter roll that stands a sword on its edge stands that bar
  * up and down. The iron mallet's face is already taller than it is wide.
  */
-const HAMMER_HOLD = new Set([...relicKinds('hammer'), 'gorrimhammer', 'blackrockhammer', ...METALS.map(m => `${m.id}onehammer`),'rexhammer', 'budgemaul', 'darkhammer', 'yetihammer', 'holyhammer', 'volchammer', 'grandhammer', 'varkhammer', 'morrowhammer', 'bellhammer', 'velthhammer', 'skyrhammer', 'grimhammer', 'sobekhammer', 'cychammer', 'magmahammer', 'varkarnhammer', 'quaghammer', 'tigerhammer', 'raptorhammer', 'piratehammer', 'cursedhammer', 'sandwormhammer', 'scorpionhammer', 'orcwarhammer', 'demonhammer', 'wardenhammer']);
+const HAMMER_HOLD = new Set([...relicKinds('hammer'), 'hellhammer', 'hellhammer_twohand', 'malzagothmaul', 'sphinxhammer', 'sphinxhammer_twohand', 'ankharetmaul', 'gorrimhammer', 'blackrockhammer', ...METALS.map(m => `${m.id}onehammer`),'rexhammer', 'budgemaul', 'darkhammer', 'yetihammer', 'holyhammer', 'volchammer', 'grandhammer', 'varkhammer', 'morrowhammer', 'bellhammer', 'velthhammer', 'skyrhammer', 'grimhammer', 'sobekhammer', 'cychammer', 'magmahammer', 'varkarnhammer', 'quaghammer', 'tigerhammer', 'raptorhammer', 'piratehammer', 'cursedhammer', 'sandwormhammer', 'scorpionhammer', 'orcwarhammer', 'demonhammer', 'wardenhammer']);
 
 /**
  * Resting roll of a weapon in the hand, around the grip.
@@ -1363,6 +1368,9 @@ const BUILDERS = {
   ...FORGED_HAMMERS,
   ...FORGED_DAGGERS,
   ...FORGED_RARES,
+  // The Hellmaw's and the Tomb of Riddles' forged gear and what their bosses drop whole.
+  ...FORGED_PIT,
+  ...FORGED_TOMB,
 };
 
 /** Voxel model for the held weapons; null for kinds built elsewhere. */
@@ -1402,6 +1410,8 @@ export function buildShieldModel(setId) {
   if (setId === 'cyclopsset') return hearthstoneSlabVoxels(KIT);
   if (setId === 'magmaset') return calderawallVoxels(KIT);
   if (setId === 'skorrshield') return furnaceDoorVoxels(KIT);
+  if (setId === 'hellset') return fiendmaskShield();
+  if (setId === 'sphinxset') return wingedSunAegis();
   const own = trophyShield(KIT, setId);
   if (own) return own;
   if (setId === 'adamite') return adamiteShield(ctx());
@@ -1479,8 +1489,15 @@ export function buildQuiverModel(id) {
   return quiverVoxels(ctx, id);
 }
 
-/** Monster trophies worn on one armour slot of a set (see monsterTrophies.js). */
+/** Armour sculpted whole at the fine grain of the weapons, by set and slot (regalia.js). */
+const REGALIA = { ...PIT_REGALIA, ...TOMB_REGALIA };
+const regaliaCache = {};
+/** Whether a set's pieces are sculpted whole, and so stand further off the body than painted ones. */
+export const isRegalia = (setId) => Object.prototype.hasOwnProperty.call(REGALIA, setId || '');
+
+/** Monster trophies, or the sculpted armour itself, worn on one armour slot of a set (monsterTrophies.js, regalia.js). */
 export function buildTrophies(setId, slot) {
+  if (Object.prototype.hasOwnProperty.call(REGALIA, setId)) return (REGALIA[setId][slot] || []).map(([at, sculpt], i) => ({ at, r: (regaliaCache[`${setId}${slot}${i}`] ||= sculpt()) }));
   return trophiesFor(KIT, setId, slot);
 }
 

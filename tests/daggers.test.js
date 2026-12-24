@@ -10,13 +10,13 @@ import { weaponFamily, blocksShield } from '../src/entities/weaponCombat.js';
 const LINES = {
   orcdagger: 'orcscout', budgedagger: 'budgedragon', darkdagger: 'darksycledragon', yetidagger: 'snowyeti', volcdagger: 'volcanum',
   varkdagger: 'varkarn', morrowdagger: 'morrowgaunt', belldagger: 'bellwarden', velthdagger: 'velthra', skyrdagger: 'skyrend',
-  quagdagger: 'quagmaw', grimdagger: 'grimthresh', sobekdagger: 'sobekar', cycdagger: 'cyclopsking', magmadagger: 'magmalord', granddagger: 'grandiose', tigerdagger: 'tiger', raptordagger: 'raptor',
+  quagdagger: 'quagmaw', grimdagger: 'grimthresh', sobekdagger: 'sobekar', cycdagger: 'cyclopsking', magmadagger: 'magmalord', sphinxdagger: 'greatsphinx', helldagger: 'pittyrant', granddagger: 'grandiose', tigerdagger: 'tiger', raptordagger: 'raptor',
   piratedagger: 'pirate', curseddagger: 'cursedpirate', sandwormdagger: 'sandworm', scorpiondagger: 'scorpion',
   demondagger: 'demonknight', wardendagger: 'keepwarden', rexdagger: 'trex', holydagger: 'holyknight',
 };
 
 /** Daggers a boss drops whole: outside the forged lines, with stats and a model of their own. */
-const RARE_DAGGERS = ['sobekarfang', 'vaeldagger', 'gorrimdagger', 'malgrathdagger'];
+const RARE_DAGGERS = ['sobekarfang', 'vaeldagger', 'gorrimdagger', 'malgrathdagger', 'malzagothdagger', 'ankharetdagger'];
 const DAGGERS = GEAR.filter((g) => g.wtype === 'dagger' && !g.instance);
 const byId = (id) => GEAR.find((g) => g.id === id);
 const lineWeapon = (monster, wtype) => GEAR.find((g) => g.monster === monster && g.wtype === wtype && !g.found);

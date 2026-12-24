@@ -264,7 +264,7 @@ test('the database migration only adds the thirty pieces to the gear World 1 may
   assert.equal(fn(after), fn(before).replace(list, `      'kharzulmaul','mountainheart','kharzulring','skorrshield','asharawand'${added}`), 'nothing else in grant_world_reward changes');
   const ids = [...added.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
   assert.deepEqual([...ids].sort(), [...COURT_DELVE_GEAR_IDS].sort(), 'exactly the thirty pieces');
-  const current = src('../supabase/migrations/20261223173054_world_reward_throne_gear.sql');
+  const current = src('../supabase/migrations/20261224003808_world_reward_pit_sphinx_gear.sql');
   for (const id of REWARD_GEAR) assert.ok(fn(current).includes(`'${id}'`), `${id} can be granted`);
   assert.equal([...fn(current).matchAll(/'([a-z_0-9]+)'(?=[,\n])/g)].filter((m) => REWARD_GEAR.has(m[1])).length, REWARD_GEAR.size, 'and the server list names nothing else');
 });

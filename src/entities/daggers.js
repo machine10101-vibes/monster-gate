@@ -137,11 +137,13 @@ const SCULPTS = {
   magmadagger: magmaDagger,
 };
 
-/** Held kinds of the monster daggers: the three sculpted here and the rest, which are in forgedDaggers.js. */
+/** Held kinds of the monster daggers: the three sculpted here and the rest, which are in forgedDaggers.js, forgedPit.js and
+ * forgedTomb.js. */
 export const MONSTER_DAGGERS = [
   'orcdagger', 'budgedagger', 'darkdagger', 'yetidagger', 'volcdagger', 'varkdagger', 'morrowdagger', 'belldagger', 'velthdagger',
   'skyrdagger', 'quagdagger', 'grimdagger', 'sobekdagger', 'cycdagger', 'magmadagger', 'granddagger', 'tigerdagger', 'raptordagger',
   'piratedagger', 'curseddagger', 'sandwormdagger', 'scorpiondagger', 'demondagger', 'wardendagger', 'rexdagger', 'holydagger',
+  'helldagger', 'sphinxdagger',
 ];
 
 export function monsterDaggers(kit) {

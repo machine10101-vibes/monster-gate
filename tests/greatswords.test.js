@@ -33,7 +33,7 @@ function* voxels(kind) {
 }
 
 test('the catalog lists every two-handed sword this suite covers', () => {
-  assert.equal(GREATSWORDS.length, 38);
+  assert.equal(GREATSWORDS.length, 40);
   for (const m of METALS) assert.ok(GREATSWORDS.includes(`${m.id}greatsword`), `${m.id} greatsword`);
   assert.equal(LEGEND_SWORDS.length, 10);
   for (const w of LEGEND_SWORDS) assert.ok(GREATSWORDS.includes(w.id), `${w.id} is in the catalog`);
@@ -44,7 +44,8 @@ test('every two-handed sword is sculpted at weapon scale and no two share a silh
   for (const kind of GREATSWORDS) {
     const m = model(kind);
     assert.ok(m?.M?.data?.some(Boolean), `${kind} builds`);
-    if (FINE.has(kind)) assert.ok(m.size > WEAPON_SIZE * 0.4 && m.size < WEAPON_SIZE * 0.6, `${kind} scale`);
+    if (m.fine) assert.ok(m.size < WEAPON_SIZE, `${kind} is finer than the rest`);
+    else if (FINE.has(kind)) assert.ok(m.size > WEAPON_SIZE * 0.4 && m.size < WEAPON_SIZE * 0.6, `${kind} scale`);
     else assert.equal(m.size, WEAPON_SIZE, `${kind} scale`);
     let filled = 0;
     for (let i = 0; i < m.M.data.length; i++) if (m.M.data[i]) filled++;
@@ -69,7 +70,8 @@ test('two-handed swords fit the swing animations and the detailed mesher', () =>
     assert.ok(butt * WEAPON_SIZE > -0.65, `${kind} pommel at ${(butt * WEAPON_SIZE).toFixed(2)}m`);
     // The support hand sits 0.2 m below the grip, and only looks for it on a hilt that runs this far down.
     assert.ok(butt <= -20, `${kind} hilt ends at ${butt}, too short for the second hand`);
-    if (!FINE.has(kind)) assert.ok(solid <= limit, `${kind} has ${solid} voxels, over the detailed mesh limit`);
+    // A forgeKit.js sculpt has a mesher of its own (fineMesh in src/entities/gearMesh.js), with no such limit.
+    if (!FINE.has(kind) && !model(kind).fine) assert.ok(solid <= limit, `${kind} has ${solid} voxels, over the detailed mesh limit`);
   }
 });
 

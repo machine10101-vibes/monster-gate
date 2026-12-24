@@ -14,7 +14,7 @@ import { density, finishArmor, fitArm, fitCasque, fitHelm, fitLeg, fitTorso, lim
 import { seatTrophy } from './trophySeat.js';
 import { CELL, sculptHead } from './hunterHead.js';
 import { ARM_FORM, ARM_FORM_ARMORED, LEG_FORM, TORSO_DEPTH, fistIsBare, roundPart, sculptFist, sculptOpenHand } from './hunterForm.js';
-import { buildWeaponVoxels, buildShieldModel, buildBookModel, buildNecklaceModel, buildCapeModel, buildQuiverModel, buildTrophies, DUAL_KINDS, HIP_WEAPONS, addBowString, placeSheath } from './weaponModels.js';
+import { buildWeaponVoxels, buildShieldModel, buildBookModel, buildNecklaceModel, buildCapeModel, buildQuiverModel, buildTrophies, isRegalia, DUAL_KINDS, HIP_WEAPONS, addBowString, placeSheath } from './weaponModels.js';
 import { bottleHeight, paintPotion, potionGlass, potionStyle } from '../world/potionModels.js';
 
 const legFlags = (armor, id) => ({ legs: armor?.legs === id, boots: armor?.boots === id });
@@ -993,6 +993,12 @@ export function buildHumanoid(o = {}) {
       shieldG.position.set(0, -0.096, 0);
       shieldG.children[0].position.y += 0.16;
     }
+    if (isRegalia(c.armor?.arms) || isRegalia(c.armor?.shield)) {
+      // The same for a sculpted gauntlet, whose plates and claws stand further off the arm.
+      const y = shieldG.children[0].position.y;
+      shieldG.position.set(0, -0.096, 0);
+      shieldG.children[0].position.y = Math.max(y, isRegalia(c.armor?.arms) ? 0.2 : 0.12);
+    }
   }
   const bookG = new THREE.Group();
   bookG.position.set(0, handY, 0);
@@ -1020,9 +1026,12 @@ export function buildHumanoid(o = {}) {
   upper.add(backTrophy);
   const trophyJoints = {
     head: [[headG, 'head']],
+    chest: [[upper, 'torso']],
     back: [[backTrophy, 'torso']],
     shoulder: [[armR, 'armR'], [armL, 'armL']],
     forearm: [[elbowR, 'armR'], [elbowL, 'armL']],
+    hand: [[wristR, 'armR'], [wristL, 'armL']],
+    thigh: [[legR, 'legR'], [legL, 'legL']],
     knee: [[kneeR, 'legR'], [kneeL, 'legL']],
     foot: [[ankleR, 'legR'], [ankleL, 'legL']],
   };
@@ -1033,11 +1042,12 @@ export function buildHumanoid(o = {}) {
       trophyJoints[t.at].forEach(([joint, part], i) => {
         if (!need(part)) return;
         // Already sculpted three times finer than the body, so they are meshed as they are.
-        const g = meshFrom(t.r.M, t.r.ox, t.r.oy, t.r.oz, mat, t.r.size);
+        const g = t.r.fine ? fineTrophy(t.r) : meshFrom(t.r.M, t.r.ox, t.r.oy, t.r.oz, mat, t.r.size);
         g.userData.trophy = t.at;
         g.traverse((o) => (o.castShadow = true));
         const on = seats[trophyJoints[t.at][0][1]];
-        if (on) seatTrophy(g, t.r, t.at, on, S * (t.at === 'head' ? REAL.headScale : 1), `${c.armor[slot]} ${slot} ${n} ${outfit}`);
+        // A fine piece (regalia.js) is a shell of its own, made to the joint and not to the paint under it.
+        if (on && !t.r.fine) seatTrophy(g, t.r, t.at, on, S * (t.at === 'head' ? REAL.headScale : 1), `${c.armor[slot]} ${slot} ${n} ${outfit}`);
         // Sculpted for the realistic body; the older, larger head needs them a size up.
         if (t.at === 'head' && !real) g.scale.setScalar(1 / REAL.headScale);
         if (i === 1) g.scale.x *= -1;
@@ -1151,7 +1161,16 @@ function fitHipSlot(slot, hip, torso, leg) {
   slot.userData.drop = HIP_HANG.y - ground;
 }
 
+/** The fine shields (forgedPit.js, forgedTomb.js), meshed once: a hunter carries two, one on the arm and one on the back. */
+const fineShields = new Map();
+
 function buildThemedShield(setId, mat) {
+  if (isRegalia(setId)) {
+    if (!fineShields.has(setId)) fineShields.set(setId, meshGear(buildShieldModel(setId), gearMaterial()));
+    const g = cloneHeld(fineShields.get(setId));
+    g.traverse((o) => { if (!o.isMesh) return; o.castShadow = true; if (!o.material.isMeshBasicMaterial) o.material = mat; });
+    return g;
+  }
   const sm = buildShieldModel(setId);
   const g = meshGear(sm, mat);
   g.traverse((o) => (o.castShadow = true));
@@ -1165,6 +1184,20 @@ function buildShield(mat) {
 /* ------------------------------------------------------------------ */
 /* Held items                                                          */
 /* ------------------------------------------------------------------ */
+
+/** A piece of fine armour (regalia.js), meshed once and copied for each hunter who wears it. */
+const fineCache = new WeakMap();
+function fineTrophy(r) {
+  if (!fineCache.has(r)) {
+    const g = meshGear(r, gearMaterial());
+    // Sculpted with its height along z and its front at -y.
+    if (r.stand) g.rotation.x = -Math.PI / 2;
+    // Hellfire and sunlight keep their own colour.
+    g.traverse((o) => { if (o.isMesh && o.material?.isMeshBasicMaterial) o.material.toneMapped = false; });
+    fineCache.set(r, g);
+  }
+  return cloneHeld(fineCache.get(r));
+}
 
 const heldCache = {};
 
