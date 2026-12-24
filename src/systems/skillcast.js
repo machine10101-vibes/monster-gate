@@ -519,7 +519,7 @@ export function resourceCost(game, skill) {
   return cost;
 }
 
-function pay(game, skill) {
+export function pay(game, skill) {
   const p = game.player;
   const cost = resourceCost(game, skill);
   if (skill.res === 'fury') p.fury -= cost;
@@ -530,7 +530,7 @@ function pay(game, skill) {
   }
 }
 
-function canPay(game, skill) {
+export function canPay(game, skill) {
   const p = game.player;
   const cost = resourceCost(game, skill);
   if (skill.res === 'fury') return p.fury >= cost;
@@ -539,17 +539,15 @@ function canPay(game, skill) {
   return true;
 }
 
-function poorToast(game, skill) {
+export function poorToast(game, skill) {
   if (skill.res === 'fury') game.hud.toast('Not enough fury.');
   else if (skill.res === 'mana') game.hud.toast('Not enough spirit.');
   else game.hud.toast('Out of breath.');
 }
 
 export function castSkill(game, id) {
-  if (game?.mmo?.pvpMatchId) {
-    game.hud?.toast?.('Skills are disabled in the Colosseum', 1400);
-    return false;
-  }
+  // In the Colosseum World 1 settles every skill (src/systems/arenaCast.js).
+  if (game?.mmo?.pvpMatchId) return !!game.mmo.coliseum?.skills?.cast(id);
   const skill = SKILLS[id];
   const p = game.player;
   if (!skill || skill.kind === 'passive') return false;
@@ -1010,7 +1008,7 @@ function looseFan(game, p, count, gap, shot) {
     const yaw = base + i * gap;
     const dx = Math.sin(yaw);
     const dz = Math.cos(yaw);
-    game.spawnProjectile({ owner: 'player', kind: 'arrow', x: mz.x, y: mz.y, z: mz.z, vx: dx * shot.speed, vz: dz * shot.speed, dmg: shot.dmg, life: shot.life, r: 0.35, skill: shot.skill });
+    game.spawnProjectile({ owner: 'player', kind: 'arrow', x: mz.x, y: mz.y, z: mz.z, vx: dx * shot.speed, vz: dz * shot.speed, dmg: shot.dmg, life: shot.life, r: 0.35, skill: shot.skill, mid: i === 0 });
   }
 }
 
@@ -2979,6 +2977,8 @@ function tickWolf(game, w, dt) {
   }
   w.x += w.vx * dt;
   w.z += w.vz * dt;
+  // In a coliseum it goes round what stands there, as its hunter must (src/systems/arenaCast.js).
+  game.keepClear?.(w);
   const spd = Math.hypot(w.vx, w.vz);
   if (spd > 0.4 || prey) {
     const ty = prey ? Math.atan2(dx, dz) : Math.atan2(w.vx, w.vz);
@@ -3002,6 +3002,7 @@ function tickWolf(game, w, dt) {
     const hz = prey.z - w.z;
     const hd = Math.hypot(hx, hz) || 1;
     game.strikeMonster(prey, dmg, hx / hd, hz / hd, 2, false, 'spell');
+    game.petStruck?.(prey);
     w.bites = (w.bites || 0) + 1;
     w.atk = 1;
     biteFx(game, prey);
@@ -3062,6 +3063,7 @@ function tickPounce(game, w, dt) {
   const dz = prey.z - w.z;
   const d = Math.hypot(dx, dz) || 1;
   game.strikeMonster(prey, dmg, dx / d, dz / d, 5, true, 'spell');
+  game.petStruck?.(prey, true);
   if (!prey.dead) prey.afflict('stun', pet.pounce.stun);
   w.pounces = (w.pounces || 0) + 1;
   pounceFx(game, w, prey);

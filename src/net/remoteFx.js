@@ -18,6 +18,8 @@ import { fireRareProc } from '../systems/rareProcs.js';
 import { BUFFS } from './hunterAct.js';
 import { cleanHunterFx } from './hunterFx.js';
 import { hunterVoice } from './hunterSound.js';
+import { seekOf } from '../systems/arenaCast.js';
+import { SKILLS } from '../data/skills.js';
 import { swingReaches, weaponFamily } from '../entities/weaponCombat.js';
 
 const NOOP = () => {};
@@ -64,7 +66,11 @@ function ghostMonster(mon) {
   return g;
 }
 
-function progressStub(remote) {
+/** The match this hunter is seen in, if it is one: there a skill plays as World 1 settles it (src/systems/arenaCast.js). */
+const arenaOf = (game) => (game.mmo?.pvpMatchId ? game.mmo.coliseum : null);
+const bareId = (remote) => String(remote.id || '').replace(/^wv:/, '');
+
+function progressStub(game, remote) {
   return new Proxy({}, {
     get(_, key) {
       if (key === 'classId') return remote.look?.cls || 'warrior';
@@ -74,8 +80,9 @@ function progressStub(remote) {
       if (key === 'drawArrow') return () => true;
       if (key === 'skillPoints') return () => ({ spent: 0, total: 0 });
       // The skills and talents the hunter holds (told with each cast), so a cast plays at the size it did for them.
-      if (key === 'hasSkill') return (id) => !!remote.talents?.has?.(id);
-      if (key === 'talentRank') return (id) => (remote.talents?.has?.(id) ? 1 : 0);
+      // Talents count for nothing in the Colosseum, and make nothing larger there.
+      if (key === 'hasSkill') return (id) => !!remote.talents?.has?.(id) && !(arenaOf(game) && SKILLS[id]?.kind === 'passive');
+      if (key === 'talentRank') return (id) => (remote.talents?.has?.(id) && !arenaOf(game) ? 1 : 0);
       return () => false;
     },
   });
@@ -115,8 +122,9 @@ export function remoteFxGame(game, remote) {
   const g = Object.create(game);
   Object.defineProperties(g, {
     player: { value: actor },
-    monsters: { get: () => (game.monsters || []).map(ghostMonster) },
-    progress: { value: progressStub(remote) },
+    // In a match their foes are the hunters against them, and of a cast aimed at one, that one alone.
+    monsters: { get: () => (arenaOf(game)?.match ? remote.arenaPrey || arenaOf(game).skills.against(arenaOf(game).teamOf(bareId(remote))) : (game.monsters || []).map(ghostMonster)) },
+    progress: { value: progressStub(game, remote) },
     hud: { value: QUIET },
     audio: { get: () => hunterVoice(game, remote) },
     mmo: { value: null },
@@ -133,7 +141,7 @@ export function remoteFxGame(game, remote) {
     hitstop: { value: NOOP },
     strikeMonster: { value: NOOP },
     // The same flight as theirs, homing included; it hurts nothing (main.js updateProjectiles).
-    spawnProjectile: { value: (o) => game.spawnProjectile({ ...o, owner: 'remote', cosmetic: true, dmg: 0, shooter: String(remote.id || '').replace(/^wv:/, '') }) },
+    spawnProjectile: { value: (o) => game.spawnProjectile({ ...o, owner: 'remote', cosmetic: true, dmg: 0, shooter: bareId(remote), ...(arenaOf(game) && o.skill ? { homing: 0, seek: seekOf(remote.arenaSeek, o) } : {}) }) },
   });
   remote.fxGame = g;
   return g;

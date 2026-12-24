@@ -5,6 +5,8 @@ import { meetsGear, usableArmor } from './gearGate.js';
 import { nextMatch } from './pvpTeams.js';
 import { createPvpCalls } from './pvpCalls.js';
 import { createStandings } from './pvpStandings.js';
+import { createArenaSkills } from './pvpSkills.js';
+import { createShrines } from './pvpShrines.js';
 import { ITEMS } from '../src/data/items.js';
 import { levelForXp } from '../src/data/gathering.js';
 import { PVP_BRACKETS, bracketRating, normalizePvpLog, recordPvpBattle, recordPvpKill, recordPvpResult } from '../src/data/pvpLog.js';
@@ -32,21 +34,30 @@ function arenaWeapon(player) {
 
 const statLevel = (player, id) => levelForXp(player[id + 'Xp'] || 0, id);
 
-/** A Rogue with a dagger, one-handed sword or mace who strikes from behind their opponent lands a backstab. */
-export function arenaBackstab(attacker, target) {
+/** A Rogue with a dagger, one-handed sword or mace who strikes from behind their opponent, or out of hiding, lands a backstab. */
+export function arenaBackstab(attacker, target, unseen = false) {
   if (attacker?.classId !== 'rogue') return false;
   const g = gearById(Object.hasOwn(attacker, 'combatWeapon') ? attacker.combatWeapon : attacker.weapon);
   if (!g || !backstabWeapon(g.wtype) || !meetsGear(attacker, g)) return false;
-  return isBehind(target.x, target.z, target.yaw, attacker.x, attacker.z);
+  return unseen || isBehind(target.x, target.z, target.yaw, attacker.x, attacker.z);
 }
 
-function arenaStrike(item, attacker, target) {
+function arenaStrike(item, attacker, target, unseen) {
   // Compress PvE weapon power for the smaller arena health pool without flattening gear tiers.
   const ranged = item.kind === 'ranged';
   const base = (ranged ? 4 : 5) * Math.sqrt((item.dmg || 9) / (ranged ? 7 : 9));
   let raw = Math.min(18, base * (ranged ? 1 : strengthMultiplier(statLevel(attacker, 'strength'))));
-  if (!ranged && arenaBackstab(attacker, target)) raw *= BACKSTAB_MULT;
+  if (!ranged && arenaBackstab(attacker, target, unseen)) raw *= BACKSTAB_MULT;
   return mitigatedDamage(raw, statLevel(target, 'defense'), armorReduction(usableArmor(target), arenaWeapon(target)));
+}
+
+/**
+ * A plain blow of the hunter's own weapon, whatever kind it is: what every skill is counted in (src/data/arenaSkills.js),
+ * so no class's skills hit harder than another's for the weapon alone.
+ */
+function heftOf(session) {
+  const item = arenaWeapon(session);
+  return Math.min(18, 5 * Math.sqrt((item.dmg || 9) / 9) * (item.kind === 'ranged' ? 1 : strengthMultiplier(statLevel(session, 'strength'))));
 }
 
 const sizeOf = (mode) => Number(mode[0]);
@@ -79,8 +90,9 @@ export function createPvpRuntime(world, opts = {}) {
     const p = live(world, id);
     return p && p.pvpMatchId === match.id ? p : null;
   };
-  const tell = (match, type, data) => {
-    for (const id of match.players) {
+  /** Everybody still there, or only one of them. */
+  const tell = (match, type, data, only = null) => {
+    for (const id of only ? [only] : match.players) {
       const p = inMatch(match, id);
       if (p) send(p, type, data);
     }
@@ -295,6 +307,8 @@ export function createPvpRuntime(world, opts = {}) {
       p.pvpDead = false;
       p.pvpRollAt = 0;
       p.pvpInvulnUntil = 0;
+      p.pvpFreeStepUntil = 0;
+      p.pvpStepReach = 0;
       p.zone = `colosseum:${id}`;
       Object.assign(p, arenaStart(team, index, members.length));
       p.pvpPlacedAt = t;
@@ -303,9 +317,11 @@ export function createPvpRuntime(world, opts = {}) {
       p.anim = 0;
       match.fighters.set(p.id, {
         id: p.id, name: p.name, team, cls: p.classId || null, level: hunterLevel((stat) => statLevel(p, stat)), rating: Number(p.pvpRating) || DEFAULT_RATING,
-        max_hp: p.hp, dealt: 0, taken: 0, strikes: 0, hits: 0, kills: 0, assists: 0, evades: 0, outAt: null, foes: new Set(),
+        max_hp: p.hp, dealt: 0, taken: 0, healed: 0, strikes: 0, hits: 0, casts: 0, shrines: 0, kills: 0, assists: 0, evades: 0, outAt: null, foes: new Set(),
       });
     });
+    skills.begin(match);
+    shrines.begin(match);
     const fighters = match.players.map((pid) => {
       const { id: fid, name, team, cls, level, rating, max_hp } = match.fighters.get(pid);
       return { id: fid, name, team, cls, level, rating, hp: max_hp, max_hp };
@@ -318,7 +334,7 @@ export function createPvpRuntime(world, opts = {}) {
       world.social.onZone(p, p.pvpReturnPose.zone);
       send(p, 'pvp_match_start', {
         match_id: id, mode, team: p.pvpTeam, arena: arena.id, arena_name: arena.name, fighters, ...(friendly ? { friendly: true } : {}),
-        starts_in: countdown, sudden_in: countdown + SUDDEN_DEATH_MS,
+        starts_in: countdown, sudden_in: countdown + SUDDEN_DEATH_MS, skills: true,
         pose: { x: p.x, y: p.y, z: p.z, yaw: p.yaw }, hp: p.hp, max_hp: p.maxHp || 20,
       });
     }
@@ -327,18 +343,28 @@ export function createPvpRuntime(world, opts = {}) {
 
   /**
    * What World 1 makes of a fighter's step: null lets it stand. Before the gates open nobody leaves their place, and
-   * nobody walks through what stands in the coliseum.
+   * nobody walks through what stands in the coliseum; a leap or a blink may cut its corner.
    */
-  function step(session, pose) {
+  function step(session, pose, told = pose) {
     const match = matches.get(session.pvpMatchId);
     if (!match) return null;
-    if (!over(match) && now() < match.startsAt) {
+    // A stun holds a hunter where they are, as the gate does before it opens.
+    if (!over(match) && (now() < match.startsAt || skills.held(match, session.id))) {
       pose.x = session.x;
       pose.y = session.y;
       pose.z = session.z;
       return null;
     }
-    if (Math.abs(pose.y - ARENA_CENTRE.y) > 3 || arenaBlocked(match.arena, pose.x, pose.z, 0.1) || arenaCrosses(match.arena, session.x, session.z, pose.x, pose.z)) return 'pvp_bounds';
+    const free = now() < (session.pvpFreeStepUntil || 0);
+    // The one step of a blink, or to behind somebody, is taken whole, however far that is for a hunter on foot.
+    const stride = Math.hypot(told.x - session.x, told.z - session.z);
+    if (free && stride > 1.5 && stride <= (session.pvpStepReach || 0)) {
+      session.pvpStepReach = 0;
+      pose.x = told.x;
+      pose.z = told.z;
+    }
+    if (Math.abs(pose.y - ARENA_CENTRE.y) > 3 || arenaBlocked(match.arena, pose.x, pose.z, 0.1)) return 'pvp_bounds';
+    if (!free && arenaCrosses(match.arena, session.x, session.z, pose.x, pose.z)) return 'pvp_bounds';
     return null;
   }
 
@@ -399,12 +425,12 @@ export function createPvpRuntime(world, opts = {}) {
       const { foes, outAt, ...f } = match.fighters.get(id);
       const points = match.points.get(id) || { before: f.rating, after: f.rating };
       return {
-        ...f, dealt: Math.round(f.dealt), taken: Math.round(f.taken), rating: undefined,
+        ...f, dealt: Math.round(f.dealt), taken: Math.round(f.taken), healed: Math.round(f.healed), rating: undefined,
         standing: outAt === null, survived_ms: Math.max(0, (outAt ?? end) - match.startsAt), left: match.deserters.has(id),
         points_before: points.before, points: points.after,
       };
     });
-    const worth = (r) => r.dealt + r.kills * 6 + r.assists * 3 + (r.standing ? 1 : 0);
+    const worth = (r) => r.dealt + r.healed * 0.7 + r.kills * 6 + r.assists * 3 + (r.standing ? 1 : 0);
     const best = rows.filter((r) => r.team === match.winner && !r.left).sort((x, y) => worth(y) - worth(x))[0];
     if (best && rows.length > 2) best.mvp = true;
     return rows;
@@ -474,6 +500,65 @@ export function createPvpRuntime(world, opts = {}) {
     return true;
   };
 
+  /**
+   * A blow that has reached somebody, from a weapon, a skill or what a skill left behind: World 1 counts it, sees who
+   * falls to it and tells the match. `by` is the id of whoever dealt it.
+   */
+  const land = (match, by, target, damage, extra = {}) => {
+    const mine = match.fighters.get(by);
+    const theirs = match.fighters.get(target.id);
+    if (damage) {
+      target.hp = Math.max(0, target.hp - damage);
+      target.anim = target.hp ? 4 : 3;
+      if (mine && by !== target.id) {
+        mine.dealt += damage;
+        theirs.foes.add(by);
+      }
+      theirs.taken += damage;
+    }
+    if (!target.hp && !target.pvpDead) {
+      strikeOut(match, target);
+      if (mine) mine.kills++;
+      for (const id of theirs.foes) if (id !== by && match.fighters.has(id)) match.fighters.get(id).assists++;
+      if (!match.friendly && mine) {
+        // A fighter who drops out later keeps the kill.
+        const session = live(world, by);
+        const entry = match.roster?.get(by);
+        const log = recordPvpKill(session ? session.pvpLog : entry?.log, now());
+        if (session) session.pvpLog = log;
+        if (entry) entry.log = log;
+      }
+    }
+    world.dirty.add(target.id);
+    const frame = { match_id: match.id, attacker: by, target: target.id, damage, hp: target.hp, max_hp: target.maxHp || 20, defeated: target.pvpDead, ...extra };
+    tell(match, 'pvp_hit', frame);
+    return frame;
+  };
+  /** Health given back, by a skill or a shrine. Nobody gets up again by it, and it does nothing against sudden death. */
+  const mend = (match, by, target, amount) => {
+    if (target.pvpDead || over(match) || match.suddenN) return 0;
+    const got = Math.min((target.maxHp || 20) - target.hp, Math.max(1, Math.round(amount)));
+    if (got <= 0) return 0;
+    target.hp += got;
+    match.fighters.get(by.id).healed += got;
+    world.dirty.add(target.id);
+    tell(match, 'pvp_mend', { match_id: match.id, by: by.id, target: target.id, amount: got, hp: target.hp, max_hp: target.maxHp || 20 });
+    return got;
+  };
+  const skills = createArenaSkills({
+    now, land, mend, standing, teamOf, over, tell,
+    judge: (match) => judge(match),
+    live: (id) => live(world, id),
+    heft: (session, times) => heftOf(session) * times,
+    blow: (session, target, times) => mitigatedDamage(heftOf(session) * times, statLevel(target, 'defense'), armorReduction(usableArmor(target), arenaWeapon(target))),
+  });
+  const shrines = createShrines({
+    now, over, tell,
+    random: opts.shrineRandom || Math.random,
+    fighters: (match) => [...standing(match, 0), ...standing(match, 1)],
+    give: (match, session, power) => skills.give(match, session, session, power),
+  });
+
   function attack(session, targetId) {
     const match = matches.get(session.pvpMatchId);
     const target = live(world, String(targetId || ''));
@@ -483,54 +568,43 @@ export function createPvpRuntime(world, opts = {}) {
     const t = now();
     if (t < match.startsAt) throw new ProtocolError('pvp_wait', 'Wait for the gates to open.');
     if (session.pvpDead || target.pvpDead) throw new ProtocolError('pvp_dead', 'You cannot attack while defeated.');
+    if (skills.has(match, session.id, 'stun')) throw new ProtocolError('pvp_stunned', 'You are stunned.');
     const item = arenaWeapon(session);
     const ranged = item.kind === 'ranged';
     const range = ranged ? 13 : 4.5;
     if (session.zone !== target.zone || Math.hypot(session.x - target.x, session.z - target.z) > range || Math.abs(session.y - target.y) > 3) {
       throw new ProtocolError('pvp_range', 'Move closer to your opponent.');
     }
+    if (skills.hiddenFrom(match, target, session)) throw new ProtocolError('pvp_target', 'You cannot see them.');
     if (!arenaSight(match.arena, session.x, session.z, target.x, target.z)) throw new ProtocolError('pvp_sight', 'Something stands in the way.');
     const last = match.lastHit.get(session.id) || 0;
-    if (t - last < (ranged ? 950 : 650)) throw new ProtocolError('pvp_cooldown', 'Your weapon is not ready yet.');
+    if (t - last < (ranged ? 950 : 650) * (1 - skills.share(match, session.id, 'swift', 'rush'))) throw new ProtocolError('pvp_cooldown', 'Your weapon is not ready yet.');
     match.lastHit.set(session.id, t);
     session.anim = 1;
     session.move = 0;
     world.dirty.add(session.id);
     const mine = match.fighters.get(session.id);
-    const theirs = match.fighters.get(target.id);
     mine.strikes++;
     const evaded = target.pvpInvulnUntil > t;
     const chance = hitChance(statLevel(session, 'attack'), hunterLevel(id => statLevel(target, id)));
-    const damage = !evaded && random() < chance ? Math.min(target.hp, arenaStrike(item, session, target)) : 0;
-    if (evaded) theirs.evades++;
-    if (damage) {
-      target.hp = Math.max(0, target.hp - damage);
-      target.anim = target.hp ? 4 : 3;
-      mine.hits++;
-      mine.dealt += damage;
-      theirs.taken += damage;
-      theirs.foes.add(session.id);
+    let damage = 0;
+    if (!evaded && random() < chance) {
+      const unseen = !!(skills.has(match, session.id, 'hide') || skills.has(match, session.id, 'dance'));
+      damage = Math.min(target.hp, skills.weigh(match, session, target, arenaStrike(item, session, target, unseen)));
     }
-    if (!target.hp) {
-      strikeOut(match, target);
-      mine.kills++;
-      for (const id of theirs.foes) if (id !== session.id && match.fighters.has(id)) match.fighters.get(id).assists++;
-      if (!match.friendly) {
-        session.pvpLog = recordPvpKill(session.pvpLog, t);
-        const entry = match.roster?.get(session.id);
-        if (entry) entry.log = session.pvpLog; // a fighter who drops out later keeps the kill
-      }
-    }
-    world.dirty.add(target.id);
-    const frame = { match_id: match.id, attacker: session.id, target: target.id, damage, hp: target.hp, max_hp: target.maxHp || 20, defeated: target.pvpDead, ranged, ...(evaded ? { evaded: true } : {}) };
-    tell(match, 'pvp_hit', frame);
+    if (evaded) match.fighters.get(target.id).evades++;
+    if (damage) mine.hits++;
+    const frame = land(match, session.id, target, damage, { ranged, ...(evaded ? { evaded: true } : {}) });
+    skills.answer(match, session, target, damage, { weapon: true });
     judge(match);
     return frame;
   }
+  const cast = (session, msg) => skills.cast(session, matches.get(session.pvpMatchId), msg);
+  const pet = (session, msg) => skills.pet(session, matches.get(session.pvpMatchId), msg);
   function roll(session) {
     const match = matches.get(session.pvpMatchId);
     const t = now();
-    if (!match || over(match) || session.pvpDead || t < match.startsAt) throw new ProtocolError('pvp_state', 'You are not able to evade right now.');
+    if (!match || over(match) || session.pvpDead || t < match.startsAt || skills.has(match, session.id, 'stun')) throw new ProtocolError('pvp_state', 'You are not able to evade right now.');
     if (t - (session.pvpRollAt || 0) < 1200) throw new ProtocolError('pvp_roll_cooldown', 'Your evade is not ready yet.');
     session.pvpRollAt = t;
     session.pvpInvulnUntil = t + 300;
@@ -620,8 +694,10 @@ export function createPvpRuntime(world, opts = {}) {
     const t = now();
     for (const proposal of [...proposals.values()]) if (proposal.expiresAt <= t) releaseProposal(proposal);
     for (const match of [...matches.values()]) {
-      if (match.winner === undefined) suddenDeath(match, t);
-      else if (t >= match.exitAt) for (const id of match.players) { const p = inMatch(match, id); if (p) sendHome(match, p); }
+      if (match.winner === undefined) {
+        if (t >= match.startsAt) { skills.tick(match, t); shrines.tick(match, t); }
+        if (match.winner === undefined) suddenDeath(match, t);
+      } else if (t >= match.exitAt) for (const id of match.players) { const p = inMatch(match, id); if (p) sendHome(match, p); }
     }
     matchQueues();
     calls.tick();
@@ -635,5 +711,5 @@ export function createPvpRuntime(world, opts = {}) {
     unqueue: (p) => { if (p.pvpQueued) cancel(p); },
   });
   const standings = createStandings(world, { now, send, ttl: opts.standingsTtlMs });
-  return { enqueue, confirm, cancel, status, attack, roll, step, leave, again, disconnect, tick, queues, matches, proposals, calls, standings: standings.show };
+  return { enqueue, confirm, cancel, status, attack, cast, pet, roll, step, leave, again, disconnect, tick, queues, matches, proposals, calls, standings: standings.show };
 }

@@ -162,8 +162,9 @@ function hit(game, e, m, v, knock = 2) {
   const dz = m.z - e.z;
   const d = Math.hypot(dx, dz) || 1;
   game.strikeMonster(m, scaleDmg(game, power(game, v), 'spell'), dx / d, dz / d, knock, false, 'spell');
+  game.petStruck?.(m);
 }
-const blast = (game, x, z, r, v, knock, fn) => radiusHit(game, x, z, r, v > 0 ? power(game, v) : 0, knock, (m) => !m.dead && fn?.(m), 'spell');
+const blast = (game, x, z, r, v, knock, fn) => radiusHit(game, x, z, r, v > 0 ? power(game, v) : 0, knock, (m) => { if (v > 0) game.petStruck?.(m); if (!m.dead) fn?.(m); }, 'spell');
 const stun = (m, t) => !m.dead && m.afflict('stun', t);
 
 /** The foe a blow is for: its own mark on the mage's screen, the monster standing there on any other. */
@@ -806,6 +807,7 @@ function think(game, e, dt) {
   e.vz += ((d > 0.01 ? dz / d : 0) * want - e.vz) * k;
   e.x += e.vx * dt;
   e.z += e.vz * dt;
+  game.keepClear?.(e);
   e.spd = Math.hypot(e.vx, e.vz);
   const face = e.spd > 0.6 ? Math.atan2(e.vx, e.vz) : prey ? Math.atan2(dx, dz) : p.yaw;
   e.yaw += turn(e.yaw, face) * (1 - Math.exp(-(prey ? 12 : 8) * dt));

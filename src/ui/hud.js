@@ -1777,6 +1777,8 @@ export class HUD {
         cast.classList.toggle('on', !!skill);
         cast.classList.toggle('cd', frac > 0);
         cast.style.setProperty('--cd', String(frac));
+        // Counted down in the Colosseum (src/ui/coliseum.css).
+        cast.dataset.left = cd > 0 ? Math.ceil(cd) : '';
         cast.style.borderColor = skill ? skill.color : '';
         cast.title = title;
         const small = cast.querySelector('small');
@@ -1795,6 +1797,7 @@ export class HUD {
         touch.classList.toggle('has-skill', !!skill);
         touch.classList.toggle('cd', frac > 0);
         touch.style.setProperty('--cd', String(frac));
+        touch.dataset.left = cd > 0 ? Math.ceil(cd) : '';
         touch.style.borderColor = skill ? skill.color : '';
         touch.title = title;
         touch.setAttribute('aria-label', skill ? skill.name : 'Skill ' + (i + 1) + ': ' + fallback[i]);

@@ -2884,7 +2884,8 @@ export function statusFx(game, mon, dt) {
   const v = game.vfx;
   if (!v || mon.dead) return;
   const cy = mon.y + (mon.hover || 0);
-  const h = Math.max(0.9, (mon.radius || 0.5) * 2.1);
+  // A hunter (in the Colosseum) is taller than they are broad.
+  const h = mon.tall || Math.max(0.9, (mon.radius || 0.5) * 2.1);
   const r = mon.radius || 0.5;
   // Flames, poison and frost leave the monster on World 1's clock with its dice (by the monster's World 1 id).
   const ev = (mon.statusEv = mon.statusEv || { burn: {}, poison: {}, slow: {} });
@@ -2932,6 +2933,61 @@ export function statusFx(game, mon, dt) {
       const a = t + (i / 3) * TAU;
       v.glowNow(mon.x + Math.cos(a) * 0.55, y + Math.sin(a * 2) * 0.05, mon.z + Math.sin(a) * 0.55, 0xffe27a, 0.55, 1);
     }
+  }
+}
+
+/**
+ * A shrine's power on a hunter in the Colosseum (src/data/arenaSkills.js), as every screen sees it: blades of light that
+ * turn about them for might, a ring of shields for warding, gold running up from the feet for haste, green for renewal.
+ */
+export function boonFx(game, mon, left) {
+  const v = game.vfx;
+  if (!v || mon.dead) return;
+  const wt = worldSeconds() % 3600;
+  const ev = (mon.boonEv = mon.boonEv || { might: {}, guard: {}, rush: {}, renew: {} });
+  // It gutters before it goes, so whoever is against them can tell.
+  const life = (t) => (t > 2.5 ? 1 : 0.45 + 0.55 * Math.abs(Math.sin(wt * 7)));
+  if (left.might > 0) {
+    const k = life(left.might);
+    v.glowNow(mon.x, mon.y + 0.15, mon.z, 0xff4a2a, 2.1, 0.4 * k);
+    for (let i = 0; i < 2; i++) {
+      const a = wt * 3.4 + i * Math.PI;
+      for (let q = 0; q < 5; q++) v.glowNow(mon.x + Math.cos(a - q * 0.13) * 0.72, mon.y + 0.55 + q * 0.2, mon.z + Math.sin(a - q * 0.13) * 0.72, q > 2 ? 0xffc890 : 0xff5a3a, 0.36 - q * 0.02, 0.85 * k);
+    }
+    D.each(actorEvents(mon, ev.might, 16, 'might', v.density), () => {
+      const a = R(0, TAU);
+      v.spark(mon.x + Math.cos(a) * 0.4, mon.y + R(0.1, 0.8), mon.z + Math.sin(a) * 0.4, 0, R(1.2, 2.4), 0, D.pick(FIRE), R(0.05, 0.09), R(0.4, 0.8), -0.5, 0.2);
+    });
+  }
+  if (left.guard > 0) {
+    const k = life(left.guard);
+    v.glowNow(mon.x, mon.y + 0.15, mon.z, 0x3f9cff, 2.1, 0.35 * k);
+    for (let i = 0; i < 6; i++) {
+      const a = wt * 1.5 + (i / 6) * TAU;
+      const [cx, cz] = [mon.x + Math.cos(a) * 0.8, mon.z + Math.sin(a) * 0.8];
+      v.glowNow(cx, mon.y + 0.95, cz, 0x5ab8ff, 0.62, 0.7 * k);
+      v.glowNow(cx, mon.y + 0.95, cz, 0xe8f6ff, 0.24, 0.9 * k);
+      v.glowNow(cx, mon.y + 0.72, cz, 0x2f7fe0, 0.36, 0.7 * k);
+    }
+  }
+  if (left.rush > 0) {
+    const k = life(left.rush);
+    v.glowNow(mon.x, mon.y + 0.12, mon.z, 0xffc020, 1.8, 0.45 * k);
+    D.each(actorEvents(mon, ev.rush, 34, 'rush', v.density), () => {
+      const a = R(0, TAU);
+      const r = R(0.25, 0.6);
+      v.spark(mon.x + Math.cos(a) * r, mon.y + R(0.05, 0.4), mon.z + Math.sin(a) * r, -Math.sin(a) * 1.6, R(1.4, 3), Math.cos(a) * 1.6, D.pick([0xfff6c4, 0xffd23f, 0xe8a020]), R(0.05, 0.09), R(0.3, 0.6), -0.5, 0.2);
+    });
+  }
+  if (left.renew > 0) {
+    v.glowNow(mon.x, mon.y + 0.15, mon.z, 0x3fd070, 2, 0.4 * life(left.renew));
+    D.each(actorEvents(mon, ev.renew, 18, 'renew', v.density), () => {
+      const a = R(0, TAU);
+      const r = R(0.3, 0.8);
+      const [px, pz] = [mon.x + Math.cos(a) * r, mon.z + Math.sin(a) * r];
+      v.glow(px, mon.y + R(0.1, 0.9), pz, 0x7dff9a, R(0.3, 0.5), R(0.7, 1.1), { vy: R(0.8, 1.6), gain: 0.9 });
+      v.spark(px, mon.y + 0.2, pz, 0, R(1, 2), 0, 0xd8ffe0, 0.06, 0.8, -0.4, 0.2);
+    });
   }
 }
 

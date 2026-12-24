@@ -647,7 +647,7 @@ export class MmoClient {
         const player = this.game?.player;
         // The struck hunter flushes red and the blow bursts from the attacker's side, as a monster's blow does: on
         // this screen, and (Player.hurtFx tells the world; the act carries the flush) on every screen in the arena.
-        if (player?.pos && Number(msg.damage) > 0) {
+        if (player?.pos && Number(msg.damage) > 0 && !msg.dot) {
           const by = this.game.remotes?.get?.(`wv:${msg.attacker}`) || this.game.remotes?.get?.(msg.attacker);
           const f = player.facing;
           player.hurtT = Math.max(player.hurtT || 0, 0.35);
@@ -658,6 +658,17 @@ export class MmoClient {
       const row=this.nearby.get(msg.target);
       if(row){row.hp=msg.hp;row.pvp_dead=!!msg.defeated;}
       this.coliseum?.onHit(msg);
+      return;
+    }
+    if (msg.type === 'pvp_cast') { this.coliseum.onCast(msg); return; }
+    if (msg.type === 'pvp_cast_no') { this.coliseum.skills.onRefused(msg); return; }
+    if (msg.type === 'pvp_state') { this.coliseum.onState(msg); return; }
+    if (msg.type === 'pvp_shrine') { this.coliseum.onShrine(msg); return; }
+    if (msg.type === 'pvp_mend') {
+      if (msg.target === this.you?.id && this.game?.player && !this.game.player.dead) { this.game.player.hp = msg.hp; this.game.refreshHud?.(); }
+      const row = this.nearby.get(msg.target);
+      if (row) row.hp = msg.hp;
+      this.coliseum.onMend(msg);
       return;
     }
     if (msg.type === 'pvp_out') { this.coliseum.onOut(msg); return; }
