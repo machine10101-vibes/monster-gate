@@ -36,8 +36,8 @@ const STAND = P({
 });
 /** With nobody to hunt he sits down on his haunches, as they do. */
 const SIT = P({
-  y: -23, fwd: -5, x: 0.02, sx: 0.36, nx: 0, hx: -0.02, tx: 1.1, tc: 0.12, cl: 84,
-  R: arm(-0.6, 0.12, -0.14, { g: -0.2, w: -0.5 }), L: arm(-0.52, 0.16, -0.2, { g: -0.2, w: -0.5 }),
+  y: -21, fwd: -5, x: 0.02, sx: 0.36, nx: 0, hx: -0.02, tx: 1.1, tc: 0.12, cl: 84,
+  R: arm(-0.6, 0.12, -0.36, { g: -0.1, w: -0.95 }), L: arm(-0.52, 0.16, -0.42, { g: -0.1, w: -0.95 }),
   r: on(5, 0, 5), l: on(8, 0, 5),
 });
 

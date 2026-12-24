@@ -1,6 +1,7 @@
-import { forge, met, tone, blend, lerp, ease, prof } from '../../forgeKit.js';
+import { forge, met, tone, lerp, prof } from '../../forgeKit.js';
 import { GRAIN, piece, trunk, fingers, stand } from '../../regalia.js';
-import { cog, noise, plate, rivet, sunlight, wrapT } from '../orreryKit.js';
+import { cog, noise, plate, sunlight, wrapT } from '../orreryKit.js';
+import { finger, necklace } from '../trinkets.js';
 
 /**
  * What is made of Auronax, the Sunwound Wyrm, and what he leaves (src/data/orreryGear.js): the Sunwound Plate and Noon,
@@ -292,6 +293,7 @@ const suit = {
     hide(f, -12.6, -2, r, r, r, { cy: 1, n: 6, h: 6.6, out: 1.4, pow: 2, rows: (z) => (z + 13.6) / 6.6, skin: 2 });
     f.lathe(-15.6, -10.8, r, (z) => met(z < -14.6 ? G.white : z > -11.6 ? G.hi : G.gold), { cy: 1 });
     glow(f, -3.4, -0.8, 9.4, { cy: 1 });
+    f.lathe(-1, 1.2, 8.6, met(G.mid), { cy: 1 });
     f.orb(0.6, 3, 2.6, 9.8, 9, 5.8, (dx, dy, dz, x, y, z) => (dz < -0.64 ? met(G.white) : dz < -0.46 ? met(G.deep) : gold(x, y, z)), 2.3);
     // A blade of the wing behind the elbow.
     f.fill(-2, 9, -4, 3.4, 26, 14, (x, y, z) => { const t = (y - 9) / 15, m = 2 + t * t * 8, w = 4 * (1 - Math.max(0, t)) ** 0.7, e = 1 - Math.abs(z - m) / Math.max(0.5, w); return t > 1 || e < 0 || Math.abs(x - 0.6) > 0.4 + e * 1.4 ? null : met(e < 0.26 ? G.white : z > m ? G.hi : G.gold); });
@@ -354,8 +356,290 @@ const suit = {
 
 /** Blued plate under the scale, gold at the lip of each lame. */
 const bluedUnder = (x, y) => (y % 5 === 4 ? S.hi : y % 5 === 0 ? S.lo : S.steel);
+
+/* ------------------------------ the rack ------------------------------ */
+
+/** A grip of his small scales, lying toward the pommel. */
+const grip = (h = 3.4, n = 3) => (z, a) => small(z / h + Math.abs(wrapT((a / TAU) * n + 0.5, 1) - 0.5) * 0.9);
+/** Scales too small to draw one by one: a seam, a body in two tones, a lip. `v` counts the rows. */
+function small(v) { const q = wrapT(v, 1); return met(q < 0.17 ? G.lo : q > 0.8 ? G.hi : q > 0.5 ? G.gold : G.mid); }
+/** A haft with the spring wound round it, `r` thick with the wire. */
+const wound = (f, z0, z1, r, pitch, k = 1) => f.lathe(z0, z1, (z) => r, (z, a, q) => {
+  const w = wrapT(z / pitch - a / TAU, 1);
+  if (w > 0.62) return q * r > r - 1 ? null : met(wrapT(z, 9) < 0.8 ? G.deep : w > 0.8 ? G.gold : G.mid);
+  const e = Math.min(w, 0.62 - w) * pitch;
+  return met(tone(e < 0.55 ? S.hi : w > 0.3 ? S.mid : S.steel, k));
+});
+/** A plain hoop of gold with a white lip. */
+const hoop = (f, z, r, w = 1.4) => f.lathe(z - w, z + w, (q) => r + 0.8 * Math.sqrt(Math.max(0, 1 - ((q - z) / w) ** 2)), (q) => met(q > z + w * 0.3 ? G.white : q > z - w * 0.4 ? G.hi : G.mid));
+
+const weapons = {
+  // Minute Hand: a clock hand for a blade, sunlight in the cut-outs, his jaws open round the root of it.
+  wyrmsword() {
+    const f = forge({ K: 2.5, x: 20, y: 8, z: [-22, 102] });
+    const W = prof([0, 4.4], [0.14, 5], [0.5, 4.2], [0.62, 4.2], [0.76, 7.4], [0.86, 4.4], [1, 0]);
+    const cuts = [[0.12, 0.27, 2.2], [0.31, 0.46, 2], [0.5, 0.62, 1.8], [0.68, 0.84, 3.4]];
+    f.blade({ path: [[0, 8], [0, 100]], curve: false, l: W, r: W, h: prof([0, 2], [0.76, 1.7], [1, 0.5]), bevel: 1.8, grind: 0.8 }, (p) => {
+      for (const [a, b, w] of cuts) {
+        const v = (p.t - a) / (b - a);
+        if (v < -0.04 || v > 1.04) continue;
+        const o = w * Math.sin(Math.PI * Math.min(1, Math.max(0, v))) ** 0.55 - Math.abs(p.s);
+        if (o > 0) return Math.abs(p.y) < 0.62 ? sunlight(Math.min(1, 0.45 + o * 0.42)) : null;
+        if (o > -0.7) return met(G.white);
+      }
+      return met(p.d < 0.5 ? 0xffffff : p.d < 1.5 ? G.white : p.s > 0 ? G.hi : G.gold);
+    });
+    // The jaws, the upper on the side of the edge.
+    f.orb(0, 0, 6.4, 6, 4, 4.4, (dx, dy, dz, x, y, z) => scaled(lap(x / 5 + 0.5, z / 4.2), 4.2));
+    for (const k of [-1, 1]) {
+      const up = k > 0;
+      f.tube([[k * 3, 0, 7], [k * 10, 0, 8.4], [k * 13.6, 0, 14], [k * 11.6, 0, up ? 23 : 20]], up ? [3.8, 1.9] : [2.9, 1.5], (t, q, x, y, z, side) => met(t > 0.94 ? G.white : wrapT(t * 6, 1) < 0.13 ? G.deep : side > 0 ? G.gold : up ? G.hi : G.mid), { flat: 0.86 });
+      for (const [z, l] of [[12.4, 3.6], [15.6, 4.2], [19, 3.4]]) f.tube([[k * 11.4, 0, z], [k * (11.4 - l * 0.7), 0, z + 0.8], [k * (11.4 - l * 1.2), 0, z + 0.2]], [1.2, 0.4], fang);
+      for (const y of [-1, 1]) if (up) { f.orb(9.6, y * 2.8, 9.8, 1.8, 1.3, 1.8, sunlight(0.95)); f.tube([[6, y * 2.6, 5.6], [11, y * 3.6, 2.6], [15, y * 3.4, -2.6]], [1.7, 0.4], horned(5)); }
+    }
+    f.lathe(-9.6, 4, 2.1, grip(3)); hoop(f, -9.6, 2.2, 1.2);
+    // The wheel in the pommel.
+    for (const y of [-1, 1]) f.orb(0, y * 0.8, -14.4, 1.7, 1.6, 1.7, met(S.edge));
+    cog(f, 0, 0, -14.4, 5.2, { thick: 1.3, teeth: 10, spokes: 4, hub: 0.3, turn: 0.3, col: [G.deep, G.gold, G.white] });
+    return f.done({ whole: true });
+  },
+  wyrmhammer() { const f = forge({ K: 2.2, x: 19, y: 17, z: [-17, 74] }); bellOf(f, 52, 1, -12); return f.done({ whole: true }); },
+  wyrmhammer_twohand() {
+    const K = 2, f = forge({ K, x: 27, y: 27, z: [-20, 124] });
+    bellOf(f, 94, 1.42, -14, 8);
+    for (const z of [18, 34]) hoop(f, z, 3, 1.4);
+    return f.done({ whole: true, size: (0.015 / K) * 0.9 });
+  },
+  // Sunwinder: a toy's key, for a thing that is not a toy.
+  wyrmstaff() {
+    const f = forge({ K: 2, x: 28, y: 9, z: [-36, 142] }), Z = 120;
+    wound(f, -26, 98, 2.7, 7.4);
+    f.lathe(-7, 10, 2.9, grip(4)); for (const z of [-7.6, 10.6]) hoop(f, z, 2.9);
+    f.tube([[0, 0, -24], [0, 0, -34]], [3.2, 0.5], talon, { curve: false }); hoop(f, -25, 3.2);
+    // The stem of the key: a square shank, a wheel on it.
+    f.block(0, 0, 97, 4.6, 4.2, 5, (x, y, z, e) => met(e < 0.8 ? G.white : wrapT(z, 5) < 0.8 ? G.deep : G.gold), 1);
+    cog(f, 0, 0, 90, 8, { to: [0, 0, 1], thick: 1.3, teeth: 12, spokes: 0, col: [S.lo, S.steel, S.hi] });
+    // Two great loops, drawn as one line of scale.
+    for (const k of [-1, 1]) {
+      const pts = []; for (let i = 0; i <= 24; i++) { const a = -2.5 + (i / 24) * 5.6; pts.push([k * (13.6 + Math.cos(a) * 9.8), 0, Z + Math.sin(a) * 13.4 + 0.6]); }
+      f.tube([[k * 1.6, 0, 100], ...pts], (t) => 2.5 + Math.sin(t * Math.PI) * 0.9, (t, q, x, y, z, side) => { const v = wrapT(t * 13, 1); return met(v < 0.12 ? G.deep : v > 0.84 ? G.white : side * k > 0 ? G.hi : G.gold); }, { curve: false });
+      f.orb(...pts[24], 3.6, 3.4, 3.6, (dx, dy, dz) => met(dz > 0.3 ? G.white : G.hi));
+      f.tube([[k * 9, 0, 100], [k * 17, 0, 101], [k * 25, 0, 108]], [1.7, 0.4], (t) => met(t > 0.6 ? S.edge : S.hi));
+    }
+    // The piece of the sun between them.
+    rays(f, 0, 0, Z + 2, 4, 8, (i) => (i / 8) * TAU + TAU / 4, (i) => (i & 1 ? 9 : i % 4 ? 8 : 12.4), 2.4, { thick: 1.5 });
+    f.orb(0, 0, Z + 2, 6, 5.4, 6, (dx, dy, dz) => sunlight(1.12 - Math.hypot(dx, dz) * 0.75));
+    return f.done({ whole: true });
+  },
+  // Wingspan: the leading edges of two wings, folded.
+  wyrmbow() {
+    const f = forge({ K: 2.1, x: [-22, 32], y: 7, z: [-76, 76] });
+    for (const k of [-1, 1]) {
+      const arm = [[2, 5 * k], [9.6, 17 * k], [12.6, 33 * k]], hand = [[12.6, 32 * k], [4.6, 49 * k], [-10.4, 68 * k]];
+      // Vanes first: the blades lie over their roots.
+      for (const [x, z, th, l, w] of [[9.6, 21, 0.92, 21, 4], [11.6, 34, 0.6, 29, 4.4], [6.4, 46, 0.26, 26, 3.8]]) {
+        const e = [Math.sin(th), Math.cos(th) * k];
+        f.blade({ path: [[x, z * k], [x + e[0] * l * 0.55, z * k + e[1] * l * 0.4], [x + e[0] * l * 0.86, z * k + e[1] * l]], l: prof([0, 1.4], [0.45, w], [1, 0]), r: prof([0, 1.4], [0.45, w], [1, 0]), h: 1, bevel: 1.2 }, (p) => (Math.abs(p.s) < 0.5 && p.t > 0.12 && p.t < 0.6 ? sunlight(0.85) : met(p.d < 0.6 ? G.white : p.s * k > 0 ? G.mid : G.gold)));
+      }
+      const plated = (n) => (p) => { const v = wrapT(p.a / n + Math.abs(p.u) * 0.35, 1); return met(p.d < 0.6 ? G.white : v < 0.13 ? G.deep : v > 0.84 ? G.hi : p.s * k > 0 ? G.gold : G.mid); };
+      f.blade({ path: arm, l: prof([0, 2.8], [0.6, 4], [1, 3]), r: prof([0, 2.8], [0.6, 4], [1, 3]), h: 2.7, bevel: 2 }, plated(6));
+      f.blade({ path: hand, l: prof([0, 3.4], [0.3, 3.8], [1, 0.8]), r: prof([0, 3.4], [0.3, 3.8], [1, 0.8]), h: prof([0, 2.5], [1, 1.1]), bevel: 1.8 }, plated(7));
+      // The elbow: a wheel on a pin, and the claw that stood there.
+      f.orb(12.4, 0, 33 * k, 3, 3.8, 3, sunlight(0.95));
+      cog(f, 12.4, 0, 33 * k, 5.8, { thick: 3, teeth: 11, spokes: 0, hub: 0.44, col: [S.lo, S.steel, S.hi], glow: sunlight });
+      f.tube([[15, 0, 31 * k], [20, 0, 28 * k], [22.6, 0, 21 * k]], [2.1, 0.4], talon);
+      f.orb(-10.6, 0, 66.6 * k, 2.4, 2, 2.4, met(G.white));
+    }
+    f.lathe(-7.6, 7.6, prof([-7.6, 2.7], [0, 3], [7.6, 2.7]), grip(3.6), { cx: 1.4 });
+    // Half a sun before the hand.
+    rays(f, 4.2, 0, 0, 5, 7, (i) => -1.35 + i * 0.45, (i) => (i & 1 ? 11.6 : 14.6), 2, { thick: 1.6 });
+    f.fill(3, -2, -8, 13, 2, 8, (x, y, z) => { const r = Math.hypot(x - 4.2, z); return r > 7.2 ? null : r < 4.8 ? (Math.abs(y) < 1.4 ? sunlight(1.05 - r * 0.1) : null) : met(r > 6.6 ? G.white : r < 5.2 ? G.deep : G.hi); });
+    for (const z of [-8, 8]) f.lathe(z - 1.3, z + 1.3, 3.6, met(G.hi), { cx: 1.6 });
+    const n = [0, 66.6 * 0.015, -11.6 * 0.015];
+    return f.done({ turn: true, whole: true, bowString: { top: n, bottom: [0, -n[1], n[2]], color: 0xffe08a, glow: true } });
+  },
+  // A Quarter Past: a milk tooth, gold worn through to the enamel, an escapement ticking at the root.
+  wyrmdagger() {
+    const f = forge({ K: 3, x: [-11, 15], y: 6, z: [-19, 47] });
+    f.blade({ path: [[0, 6], [-0.6, 18], [2, 32], [9.4, 45]], l: prof([0, 3.4], [0.3, 3.9], [0.7, 2.7], [1, 0]), r: prof([0, 3.4], [0.3, 3.7], [0.7, 2.4], [1, 0]), h: prof([0, 2.6], [0.6, 2], [1, 0.4]), bevel: 3, grind: 0.7 }, (p) => {
+      // The gold ends in tongues, long down the back and short at the edge.
+      const reach = 0.5 - p.u * 0.24 + Math.abs(wrapT(p.s * 0.52 + 0.4, 1) - 0.5) * 0.34;
+      if (p.t > reach + 0.025) return p.d < 0.45 || p.t > 0.92 ? E.hi : wrapT(p.a, 5) < 0.6 ? E.lo : E.enamel;
+      return met(p.t > reach - 0.03 ? G.white : p.d < 0.5 ? G.hi : p.u < 0 ? G.mid : G.gold);
+    });
+    f.lathe(-12, 4, prof([-12, 1.9], [-5, 2.3], [4, 2]), grip(2.6)); hoop(f, -12, 2, 1.1);
+    // The escapement: a wheel, and an anchor over it with the light between.
+    f.orb(0, 0, 5.4, 3.4, 2.6, 3.4, sunlight(0.8));
+    for (const y of [-1, 1]) cog(f, 0, y * 2.7, 5.4, 4.8, { thick: 0.8, teeth: 9, spokes: 4, turn: 0.2, hub: 0.3, col: [S.lo, S.mid, S.edge] });
+    f.tube([[-7.6, 0, 9], [-6.4, 0, 3.4], [0, 0, 1.6], [6.4, 0, 3.4], [7.6, 0, 9]], prof([0, 0.7], [0.5, 2.1], [1, 0.7]), (t) => met(t < 0.1 || t > 0.9 ? G.white : G.hi));
+    f.tube([[0, 0, -12], [-0.6, 0, -15.4], [2.4, 0, -18]], [2.2, 0.4], talon);
+    return f.done({ whole: true });
+  },
+  // The Long Second: a second hand, the light going up it a step at a time, balanced by a moon.
+  auronaxgreatsword() {
+    const f = forge({ K: 2.1, x: 23, y: 9, z: [-42, 128] });
+    const W = prof([0, 6], [0.1, 7.2], [0.34, 5.4], [0.72, 4.6], [0.8, 7], [0.88, 4], [1, 0]);
+    f.blade({ path: [[0, 16], [0, 126]], curve: false, l: W, r: W, h: prof([0, 2.6], [0.7, 2], [1, 0.4]), bevel: 2, grind: 0.8 }, (p) => {
+      // Twelve steps, each a shorter chevron than the one before.
+      const n = p.t * 14 - 1, i = Math.floor(n), v = n - i - Math.abs(p.s) * 0.07;
+      const w = W(p.t) * 0.5;
+      if (i >= 0 && i < 12 && v > 0.16 && v < 0.66 && Math.abs(p.s) < w) return Math.abs(p.y) < p.h - 0.7 ? sunlight(Math.min(1, 0.35 + i * 0.06)) : null;
+      if (i >= 0 && i < 12 && v > 0.04 && v < 0.78 && Math.abs(p.s) < w + 0.8) return met(G.deep);
+      return met(p.d < 0.5 ? 0xffffff : p.d < 1.8 ? G.white : p.s > 0 ? G.hi : G.gold);
+    });
+    // The arbor, and his claw shut on it.
+    f.orb(0, 0, 13, 8, 4.2, 8, (dx, dy, dz) => { const r = Math.hypot(dx, dz); return r < 0.4 ? sunlight(1.05 - r) : met(r < 0.5 ? G.deep : r > 0.86 ? G.white : wrapT(Math.atan2(dz, dx) * 1.91, 1) < 0.12 ? S.lo : S.steel); }, 2.6);
+    for (const k of [-1, 1]) {
+      f.tube([[k * 2, 0, 10], [k * 10, 0, 7.4], [k * 16.4, 0, 11.4], [k * 16.6, 0, 18], [k * 11, 0, 25]], (t) => lerp(3.7, 0.5, t ** 1.6), (t, q, x, y, z, side) => (t > 0.66 ? talon((t - 0.4) / 0.6, q, x, y, z, side) : met(wrapT(t * 7, 1) < 0.15 ? G.deep : wrapT(t * 7, 1) > 0.8 ? G.white : side * k > 0 ? G.mid : G.gold)));
+      f.tube([[k * 14.6, 0, 9.6], [k * 19, 0, 7], [k * 21, 0, 0.6]], [2, 0.4], talon);
+      f.tube([[0, k * 2, 9], [0, k * 6.2, 9.4], [0, k * 6.8, 15], [0, k * 3.6, 21]], [2.4, 0.5], talon);
+    }
+    f.lathe(4.6, 8.4, prof([4.6, 3.2], [8.4, 5]), (z) => met(z > 6.4 ? G.white : G.hi));
+    f.lathe(-26, 5, prof([-26, 2.3], [-13, 2.7], [5, 2.5]), grip(4.2));
+    for (const z of [-26.4, -6.6]) f.lathe(z - 1.1, z + 1.1, 3.2, met(G.white));
+    // The counterweight.
+    f.slab(-12, -42, 12, -24, (x, z) => Math.max(Math.hypot(x, z + 31) - 10.4, 8.4 - Math.hypot(x, z + 25.4)), (d) => 1.2 + d * 0.6, (d, y, x) => met(d < 0.6 ? G.white : x < 0 ? S.hi : S.mid));
+    f.lathe(-34, -26, prof([-34, 4], [-26, 2.4]), met(G.gold));
+    return f.done({ whole: true });
+  },
+};
+
+/** The Noon Bell's head, haft and all: a drum with the sun's rays round it, his face asleep on the back of it and a plate to strike with. */
+function bellOf(f, Z, s, foot, big = 0) {
+  wound(f, foot, Z - 8 * s, 2 * s ** 0.6, 5.4);
+  f.lathe(-9, 8, 2.3 * s ** 0.6, grip(3.2)); for (const z of [-9.4, 8.6]) hoop(f, z, 2.4 * s ** 0.6, 1.2);
+  f.tube([[0, 0, foot + 1], [0, 0, foot - 4]], [2.8, 0.6], talon, { curve: false });
+  f.lathe(Z - 17 * s, Z - 9 * s, prof([Z - 17 * s, 2.4 * s], [Z - 9 * s, 5 * s]), (z) => met(wrapT(z, 3.6) < 0.7 ? G.deep : G.hi));
+  const R = 10.6 * s, n = 14;
+  f.fill(-15 * s, -17 * s, Z - 17 * s, 15 * s, 17 * s, Z + 17 * s, (X, Y, zz) => {
+    const x = X / s, y = Y / s, z = (zz - Z) / s, r = Math.hypot(y, z), a = Math.atan2(y, z);
+    // Rays: short and square, every other one longer.
+    if (r > 10.4) {
+      const v = wrapT((a / TAU) * n + 0.5, 1) - 0.5, i = Math.round(wrapT(a / TAU, 1) * n) % 2, L = i ? 13.4 : 16;
+      return r > L || Math.abs(v) * (TAU / n) * r > 1.7 || Math.abs(x + 1) > 3.2 ? null : met(r > L - 1 ? G.white : Math.abs(x + 1) > 2.3 ? G.hi : i ? S.mid : G.gold);
+    }
+    if (x > 5) return r > (x < 7 ? 7.4 : 9 - Math.max(0, x - 11)) || x > 12.6 ? null : x > 11 ? (r < 6.4 ? met(r < 2 ? 0xffffff : wrapT(r, 2.2) < 0.4 ? G.hi : G.white) : met(G.hi)) : x < 7 ? met(S.lo) : wrapT(a * 1.91, 1) < 0.16 ? met(G.deep) : met(x < 8.2 ? G.white : G.gold);
+    // The face: a low dome with a nose to it, lids shut, a small smile.
+    const up = z, side = Math.abs(y), nose = Math.max(0, 1 - Math.hypot(side / 1.5, (up + 0.8) / 3.4)) * 2.6;
+    const skin = -6.4 - 4.6 * Math.sqrt(Math.max(0, 1 - (r / 10.4) ** 2)) - nose - Math.max(0, 1 - Math.hypot((side - 4.6) / 2.6, (up + 2.4) / 2.2)) * 1.2;
+    if (x < skin) return null;
+    if (x > skin + 1.5 && x < -5) return met(G.mid);
+    if (x < -5.4) {
+      if (r > 9.2) return met(G.white);
+      const lid = up - 1.4 + Math.sqrt(Math.max(0, 5 - (side - 4) ** 2)) * 0.5;
+      if (Math.abs(side - 4) < 2.2 && Math.abs(lid) < 0.42) return met(S.lo);
+      if (Math.abs(side - 4) < 2.6 && Math.abs(up - 4.2 + (side - 4) ** 2 * 0.12) < 0.5) return met(G.deep);
+      if (side < 3.4 && Math.abs(up + 5.6 - side * side * 0.12) < 0.46) return met(G.deep);
+      return met(nose > 0.4 ? G.white : up > 0 ? G.hi : G.gold);
+    }
+    return Math.abs(x) < 0.8 ? sunlight(0.9) : met(Math.abs(x) > 3.6 ? G.hi : S.dim);
+  });
+  if (big) for (let i = 0; i < big; i++) { const a = (i / big) * TAU + 0.22, c = Math.cos(a), q = Math.sin(a); f.tube([[4.4 * s, c * R, Z + q * R], [6 * s, c * R * 1.3, Z + q * R * 1.3], [3 * s, c * R * 1.66, Z + q * R * 1.66]], [2.4 * s, 0.4], horned(4)); }
+}
+
+/* ------------------------------ Noon ------------------------------ */
+
+/** The strokes of a small figure (1 to 12, as the dwarves write them): |, V and X. */
+const FIGURES = ['XII', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'];
+const figure = (i, u, v, h) => {
+  const word = FIGURES[i], wide = [...word].map((c) => (c === 'I' ? 1.5 : 2.5)), all = wide.reduce((a, b) => a + b, 0);
+  let x = u + all / 2;
+  for (let k = 0; k < word.length; k++) {
+    if (x >= 0 && x < wide[k]) {
+      const q = x - wide[k] / 2, t = v / h + 0.5;
+      return word[k] === 'I' ? Math.abs(q) < 0.45 : word[k] === 'V' ? Math.abs(Math.abs(q) - t * 1) < 0.4 : Math.abs(Math.abs(q) - Math.abs(t - 0.5) * 2) < 0.42;
+    }
+    x -= wide[k];
+  }
+  return false;
+};
+function noonShield() {
+  const f = forge({ K: 2, x: 30, y: [-1, 15], z: [-30, 30] });
+  for (let i = 0; i < 16; i++) rays(f, 0, 2.6, 0, 19, 1, () => (i / 16) * TAU, () => (i & 1 ? 25.4 : 28.6), 2.9, { thick: 1.7, wave: () => (i & 1 ? 0.9 : 0) });
+  f.fill(-22, 0, -22, 22, 9, 22, (x, y, z) => {
+    const r = Math.hypot(x, z), a = Math.atan2(x, -z);
+    if (r > 21) return null;
+    const h = r > 18.6 ? 4.4 + Math.sqrt(Math.max(0, 1 - ((r - 19.8) / 1.3) ** 2)) * 0.9 : 3.4 + (1 - (r / 19) ** 2) * 2.2;
+    if (y > h) return null;
+    if (h - y > 1.1) return met(G.lo);
+    if (r > 18.6) return met(r > 20.2 ? G.hi : r < 19.2 ? G.deep : G.white);
+    if (r > 12.6) {
+      // The ring of hours: white enamel, blue figures.
+      if (r > 18 || r < 13.2) return met(G.hi);
+      const n = wrapT((a / TAU) * 12 + 0.5, 12), i = Math.floor(n);
+      return figure(i, (n - i - 0.5) * (TAU / 12) * r, r - 15.6, 3.8) ? S.dim : E.enamel;
+    }
+    if (r > 11.8) return met(G.deep);
+    return met(wrapT((a / TAU) * 32, 1) < 0.5 ? G.gold : G.mid);
+  });
+  // The two hands, both at the top.
+  for (const [l, w, y] of [[18, 1.9, 12.4], [13.4, 3, 11.4]]) f.blade({ path: [[0, 0], [0, -l]], curve: false, l: prof([0, 1.3], [0.66, 1.1], [0.8, w], [1, 0]), r: prof([0, 1.3], [0.66, 1.1], [0.8, w], [1, 0]), h: 0.9, bevel: 0.6, cy: y }, (p) => met(p.d < 0.5 ? S.lo : S.mid));
+  // Auronax round the boss, his chin on his tail.
+  const curl = [], R = (t) => lerp(9.4, 8, t);
+  for (let i = 0; i <= 40; i++) { const t = i / 40, a = 2.7 + t * 5.5; curl.push([Math.sin(a) * R(t), 6.6, -Math.cos(a) * R(t)]); }
+  f.tube(curl, prof([0, 0.8], [0.3, 2.7], [0.75, 3.6], [1, 2.8]), (t, q, x, y, z) => {
+    const r = Math.hypot(x, z), v = t * 17 + Math.abs(r - 8.7) * 0.16;
+    return y > 8.4 && Math.abs(r - 8.7) < 0.8 ? met(wrapT(v, 1) < 0.5 ? S.hi : S.steel) : small(v);
+  }, { curve: false });
+  const e = curl[40], g = 2.7 + 5.5;
+  const at = (a, o, y) => [e[0] + Math.cos(g) * a + Math.sin(g) * o, y, e[2] + Math.sin(g) * a - Math.cos(g) * o];
+  f.tube([at(-1, 0, 8.4), at(3, 0.2, 9), at(8.6, -0.4, 8.2)], [3.9, 1.8], (t, q, x, y, z, side) => met(t > 0.9 ? G.white : side > 0 ? G.hi : G.gold), { flat: 0.8 });
+  for (const o of [-1, 1]) { f.orb(...at(2.8, o * 2, 11.2), 1.4, 1, 1.4, o > 0 ? sunlight(1) : met(G.deep)); f.tube([at(-1, o * 2, 11), at(-5, o * 4, 12.4), at(-9, o * 3.6, 11.6)], [1.4, 0.35], horned(4)); }
+  // The boss: his spring, wound flat, and the light under it.
+  f.fill(-6, 3, -6, 6, 9.4, 6, (x, y, z) => { const r = Math.hypot(x, z), h = 5.6 + Math.sqrt(Math.max(0, 1 - (r / 5.6) ** 2)) * 3.4; if (r > 5.4 || y > h) return null; const v = wrapT(r / 1.9 - Math.atan2(z, x) / TAU, 1); return v < 0.44 ? sunlight(1.05 - r * 0.1) : met(v < 0.6 ? S.hi : S.steel); });
+  f.orb(0, 10.6, 0, 2, 3, 2, (dx, dy) => met(dy > 0.4 ? G.white : G.hi));
+  return f.done({ whole: true });
+}
+
+/* ------------------------------ his two trinkets ------------------------------ */
+
+/** Heart of the Sun Engine: sixteen rays, and the spring in the middle that has a little way to go. */
+const auronaxneck = (worn) => necklace(worn, (f) => {
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * TAU + TAU / 4, L = i & 1 ? 14.6 : 18.6, c = Math.cos(a), s = Math.sin(a);
+    f.fill(-19, -19, -2.4, 19, 19, 3, (x, y, z) => { const l = x * c + y * s, t = (l - 9) / (L - 9), o = -x * s + y * c + (i & 1 ? Math.sin(t * 6) * 0.6 : 0), e = 1 - Math.abs(o) / Math.max(0.3, 2.1 * (1 - t) ** 0.8); return t < 0 || t > 1 || e < 0 || Math.abs(z) > 0.6 + e * 1.3 * (1 - t * 0.5) ? null : met(e > 0.6 ? G.white : o > 0 ? G.hi : G.mid); });
+  }
+  f.fill(-11, -11, -3, 11, 11, 6, (x, y, z) => {
+    const r = Math.hypot(x, y);
+    if (r > 10.6) return null;
+    if (r > 8.2) return z > 1.4 + Math.sqrt(1 - ((r - 9.4) / 1.3) ** 2) * 2 ? null : met(z < -1 ? G.lo : wrapT((Math.atan2(y, x) / TAU) * 16, 1) < 0.16 ? G.deep : r > 9.6 ? G.hi : G.white);
+    const v = wrapT(r / 2.7 - Math.atan2(y, x) / TAU, 1), h = v < 0.5 ? 3.6 - r * 0.12 : 1.4;
+    return z > h ? null : v < 0.5 ? (r < 5.4 ? sunlight(1.1 - r * 0.05) : met(v < 0.12 || v > 0.38 ? S.hi : S.mid)) : sunlight(0.42 - r * 0.03);
+  });
+  f.fill(-4, 15, -2, 4, 24, 2, (x, y, z) => (Math.abs(Math.hypot(x, y - 20) - 2.6) < 1.1 ? met(z > 0.3 ? G.white : G.hi) : null));
+}, {
+  top: 20, r: 1.6, link: met(G.mid), beads: 22, low: 22,
+  // The collar: his scales, graded, points out.
+  bead: (f, p, k) => { const w = 2.4 + Math.abs(11.5 - k) * 0.16; f.orb(p[0], p[1], p[2], w, w, 1.5, (dx, dy, dz) => { const r = Math.hypot(dx, dy); return met(r > 0.78 ? G.white : r < 0.3 ? G.mid : G.gold); }); },
+});
+
+/** Coil of Auronax: three times round, his tail in his teeth. */
+const auronaxring = () => finger(() => null, (f) => {
+  const pts = [], n = 120;
+  for (let i = 0; i <= n; i++) { const t = i / n, a = 0.5 + t * (TAU * 3 - 0.5); pts.push([Math.sin(a) * 14.6, Math.cos(a) * 14.6, lerp(-5.4, 5.4, t)]); }
+  f.tube(pts, prof([0, 0.8], [0.12, 1.9], [0.8, 2.5], [1, 2.8]), (t, q, x, y, z) => {
+    const r = Math.hypot(x, y), c = lerp(-5.4, 5.4, t);
+    const v = t * 44 + Math.abs(z - c) * 0.2;
+    return r > 16 && Math.abs(z - c) < 0.75 ? met(wrapT(v, 1) < 0.5 ? S.hi : S.steel) : r < 13.4 ? met(G.mid) : small(v);
+  }, { curve: false });
+  // Up over the finger, round, and down on his own tail.
+  f.tube([[-1, 14.4, 5.4], [5, 17, 6], [8.6, 21.4, 3], [5.6, 24, -2], [0, 21.8, -4.4]], prof([0, 2.8], [0.6, 2.7], [1, 3]), (t) => small(t * 8));
+  f.tube([[1.6, 22, -4], [-3, 20.8, -4.6], [-8.6, 18, -4.8]], [3.7, 1.9], (t, q, x, y) => met(t > 0.9 ? G.white : y > 20 ? G.hi : G.gold), { flat: 0.85 });
+  f.tube([[-1, 18.6, -4.6], [-7.4, 15.4, -4.8]], [2, 1.2], met(G.mid));
+  for (const k of [-1, 1]) { f.orb(-2.8, 22, -4.6 + k * 2.4, 1.4, 1.4, 1.1, sunlight(1)); f.tube([[1.4, 23.8, -4.2 + k * 2], [5, 27, -4 + k * 3.4], [9.6, 27.4, -3 + k * 3.6]], [1.4, 0.35], horned(4)); f.tube([[-7, 18.4, -4.8 + k * 1.3], [-7.4, 16, -4.8 + k * 1.3]], [0.8, 0.3], E.hi, { curve: false }); }
+}, { wide: 24, high: 32 });
+
+const beat = (b, t) => ({ b: [0, 0, b], t: [0, 0, t], col: 0xffb02a, hot: 0xfff6d0 });
 export const wyrm = {
   regalia: { sunwyrmset: suit },
   under: { sunwyrmset: { helm: () => S.dim, body: bluedUnder, legs: bluedUnder, boots: bluedUnder, open: true } },
   cover: { sunwyrmset: { skin: bluedUnder, belt: (x, y, z, b) => (b ? G.hi : S.dim) } },
+  weapons,
+  shields: { sunwyrmset: noonShield },
+  necks: { auronaxneck },
+  rings: { auronaxring },
+  trails: {
+    wyrmsword: beat(0.4, 1.48), wyrmhammer: beat(0.58, 1), wyrmhammer_twohand: beat(1, 1.5), wyrmdagger: beat(0.14, 0.66),
+    auronaxgreatsword: beat(0.46, 1.88),
+  },
 };

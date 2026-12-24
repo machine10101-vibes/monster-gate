@@ -415,7 +415,8 @@ const fingers = (s) => () => {
   const [x, y0, z] = at(s, WRIST);
   const y = y0 - 8.6;
   const shapes = [-1.5, -0.5, 0.5, 1.5].flatMap((i) => {
-    const l = 6.6 - Math.abs(i) * 0.7;
+    // One of them is the longest: it is the one the light runs from.
+    const l = 6.6 - Math.abs(i) * 0.7 + (i === s * 0.5 ? 0.9 : 0);
     const X = x + i * 2.4;
     const dx = i * 0.42;
     return [
