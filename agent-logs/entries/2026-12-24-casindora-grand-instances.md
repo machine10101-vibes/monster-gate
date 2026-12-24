@@ -138,8 +138,20 @@ The two main bosses also have a signature attack like every other instance boss 
 - `npm test`, whole, in four parts: 3,336 passed, 0 failed. The 25 files that read Casindora's land, again after the
   ground at the gates was changed: 245 passed, 0 failed.
 - `npm run build`: passes. `node server/scripts/smoke.mjs`: ok. `tests/quest-check.mjs`: 22 quests, 0 problems.
-- Two hunters on a local World 1 (`agent-logs/giant-dens/world1.mjs`), the Orrery: no problems. The guards, the Twins, the
-  Weigher and Auronax stood in the same places and made the same attacks on both screens; he used all of his.
+- Two hunters on a local World 1 (`agent-logs/giant-dens/world1.mjs`), one den at a time: no problems. In the Orrery the
+  guards, the Twins, the Weigher and Auronax, in the castle the guards, Ser Aldric, the Count and Lord Vorkhail stood in
+  the same places and made the same attacks on both screens.
+- `agent-logs/den-looks/shaders.mjs`: every shader of every den compiles. The Hellmaw photographed again: as it was.
+- By keys in the browser: move, attack, evade, talk to Hesta Coalbright and take her quest, reach the Sphere (the quest
+  moves on), walk into both gates and on inside; no page errors.
+- After `main` (the PvP coliseums) was merged in: `npm test` whole again, 3,394 passed, 0 failed; build and smoke pass;
+  the Orrery's two-hunter check again.
+
+## Known limits
+
+- Walking into a den builds it: 3.1 s for the Orrery and 2.6 s for the castle on the test machine, against 2.1 s for the
+  Hellmaw. A boss takes 0.3 to 1.5 s to build the first time it is seen, as the older dens' bosses do (0.7 to 1.2 s).
+- The tops of the greatest pieces (the Sun Engine, the chandeliers) are often above the game camera's view.
 
 ## Failures
 
@@ -189,3 +201,6 @@ Each: task / iteration / what was tried / error / cause / why again / outcome. A
 ## Release status
 
 Not merged, nothing published, the migration not applied, World 1 not deployed.
+
+To release, in this order: apply the reward migration, merge and publish the client, deploy World 1 (new monsters, dens,
+drops and the raised limit for a warrior's ranged hits).
