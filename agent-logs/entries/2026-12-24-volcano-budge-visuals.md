@@ -40,4 +40,7 @@
 
 ## Release
 
-- Not released yet. Client only: it needs the site's Pages build, no World 1 deploy, database or edge function change.
+- PR #886 squash-merged on 2026-12-24 as `8a38b899`, once `test-and-build` and `verify` passed.
+- Site: `Build and publish GitHub Pages` passed; `version.json` on monstergate.online reads `8a38b89`, and the live `/play/` files hold the new dens and dragons.
+- World 1: no deploy. The server loads 172 files and none of them changed.
+- No database or edge function change.
