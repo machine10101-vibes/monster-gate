@@ -130,6 +130,16 @@ The two main bosses also have a signature attack like every other instance boss 
   three new trinkets that any class may wear add to ranged damage. The other classes' limits hold as they were.
 - The reward migration `20261225000000_world_reward_grand_instances.sql` is written and NOT applied.
 - Bosses, guards, gear and halls are sculpted in separate files, tested one by one, and filmed in the real renderer.
+- A pair may now be two different blades (`offhand` in `src/entities/grand/wear/`), in the hands, on the back and at camp.
+- Bag icons for the new weapons and flasks are drawn from their sculpts by `agent-logs/grand/icons.mjs`.
+
+## Checks
+
+- `npm test`, whole, in four parts: 3,336 passed, 0 failed. The 25 files that read Casindora's land, again after the
+  ground at the gates was changed: 245 passed, 0 failed.
+- `npm run build`: passes. `node server/scripts/smoke.mjs`: ok. `tests/quest-check.mjs`: 22 quests, 0 problems.
+- Two hunters on a local World 1 (`agent-logs/giant-dens/world1.mjs`), the Orrery: no problems. The guards, the Twins, the
+  Weigher and Auronax stood in the same places and made the same attacks on both screens; he used all of his.
 
 ## Failures
 
@@ -162,7 +172,19 @@ Each: task / iteration / what was tried / error / cause / why again / outcome. A
     "brachyonshield health bonus is in the new scale" / the game's gear gives health in tens / rounded to tens / 4 of 4.
 15. Whole suite with sculpts still missing / 1 / three parts and the build at once / stopped by the 10 minute limit with
     one part unfinished (2,992 passed, 16 failed: 14 for missing sculpts, one boss half made, and no. 14) / four cores
-    shared with eight helpers / to be run whole once every sculpt is in / open.
+    shared with eight helpers / run again whole in four parts once every sculpt was in / 3,336 passed, 0 failed.
+16. Mauls / 2 / four new two-handed hammers / `tests/weapon-rig.test.js`: "stinghammer_twohand step 3 support gap 0.074",
+    then "korvausmaul step 3 support gap 0.070" / their hafts ran further below the grip than the arm reaches in a swing /
+    held or cut nearer the foot, as the older mauls are / passes.
+17. Dropped one-handed hammers / 1 / Oramund's, Orsolen's and Vane's / `tests/monster-weapons.test.js` tests 4 and 7 / the
+    test compared them with forged hammers / added to its list of found hammers / passes.
+18. Pairs of two different blades / 2 / the Twins' and the Count's drops / "veydual" at the carry check (the pair hung off
+    the middle of the back), then "vaelisdual" (the second blade measured after it had joined the body) / unequal blades /
+    each blade is stowed on its own and the two are centred together / passes across the catalog.
+19. Banners / 1 / a white crescent on red, lying on its side / looked like a national flag / it stands horns up, as the
+    crescent on the throne room's floor does / seen again.
+20. Ground at the gates / 1 / first photographed on the real land / grass grew through the crater, and the trail crossed
+    the row of leaves / the pad now has bare earth (`scar`), and the walk runs straight up to the gate / seen again.
 
 ## Release status
 
