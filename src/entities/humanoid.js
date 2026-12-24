@@ -15,7 +15,7 @@ import { seatTrophy } from './trophySeat.js';
 import { CELL, sculptHead } from './hunterHead.js';
 import { ARM_FORM, ARM_FORM_ARMORED, LEG_FORM, TORSO_DEPTH, fistIsBare, roundPart, sculptFist, sculptOpenHand } from './hunterForm.js';
 import { buildWeaponVoxels, buildShieldModel, buildBookModel, buildNecklaceModel, buildCapeModel, buildQuiverModel, buildTrophies, isRegalia, DUAL_KINDS, HIP_WEAPONS, addBowString, placeSheath } from './weaponModels.js';
-import { bottleHeight, paintPotion, potionGlass, potionStyle } from '../world/potionModels.js';
+import { POTION_STYLES, bottleHeight, paintPotion, potionGlass, potionStyle } from '../world/potionModels.js';
 
 const legFlags = (armor, id) => ({ legs: armor?.legs === id, boots: armor?.boots === id });
 
@@ -1215,12 +1215,12 @@ function cloneHeld(src) {
   return g;
 }
 
-/** Held bottle kinds: the hotbar potions and the larger health potions (named for their goods). */
-export const POTION_HELD = new Set(['potion', 'manapotion', 'potion_medium', 'potion_large', 'potion_great']);
+/** Held bottle kinds: the hotbar potions, the larger health potions and the flasks of the grand instances (named for their goods). */
+export const POTION_HELD = new Set(Object.keys(POTION_STYLES));
 
 /**
  * A potion in the hand: the bottle from src/world/potionModels.js at half-voxel detail, standing along the hand's
- * +z from just above the grip, inside a see-through glass shell.
+ * +z from just above the grip, inside a see-through glass shell unless it is a metal one.
  */
 function buildHeldPotion(kind, mat) {
   const res = 2;
@@ -1230,6 +1230,7 @@ function buildHeldPotion(kind, mat) {
   const M = new VoxelModel(half * 2 + 1, half * 2 + 1, foot + Math.ceil(bottleHeight(st) * res) + 2);
   paintPotion((a, b, h, c, glow) => M.set(half + a, half + b, foot + h, c, glow), kind, { res, glass: 'shell' });
   const g = meshFrom(M, half, half, 0, mat, S / res);
+  if (st.metal) return g;
   const glass = potionGlass(kind, S);
   const stand = new THREE.Group();
   stand.rotation.x = Math.PI / 2;

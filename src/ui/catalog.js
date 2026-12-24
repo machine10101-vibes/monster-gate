@@ -23,6 +23,7 @@ import { craftSkillLabel, craftSkillOf, isFletchedBow } from '../data/bowyer.js'
 import { METALS, setBlurb } from '../data/metals.js';
 import { LEGEND_GROUP } from '../data/legendSwords.js';
 import { COURT_DELVE_SETS } from '../data/courtDelveGear.js';
+import { GRAND_SUITS } from '../data/grandGear.js';
 import { THRONE_SCALE } from '../data/throneLords.js';
 import { startSmithingQueue, smithingDurationMs } from './smithingQueue.js';
 import { gearReqs, reqText, unmetReqs } from '../data/gearReq.js';
@@ -584,8 +585,8 @@ function el(tag, cls, html) {
   return n;
 }
 
-/** Plate sets that come without a shield. */
-const SHIELDLESS_SETS = new Set(COURT_DELVE_SETS.map((s) => s.id));
+/** Sets that come without the shield or the book of their kind. */
+const SHIELDLESS_SETS = new Set([...COURT_DELVE_SETS, ...GRAND_SUITS.filter((s) => !s.shield)].map((s) => s.id));
 
 const SET_HELD = {
   budgeset: 'budgeblade', darksyceset: 'darkscythe', budgeleather: 'budgecrossbow', darkleather: 'darkcrossbow', budgecloth: 'budgestaff', darkcloth: 'darkstaff',
@@ -596,6 +597,10 @@ const SET_HELD = {
   demonset: 'demonsword', holyset: 'holyhammer',
   hellset: 'hellsword', hellleather: 'hellbow', hellcloth: 'hellstaff', sphinxset: 'sphinxsword', sphinxleather: 'sphinxbow', sphinxcloth: 'sphinxstaff',
   noctyrset: 'noctyrgreatsword', blackrockset: 'blackrockmaul',
+  lanternset: 'ilvanestaff', farshotset: 'serethabow', twainset: 'vaelisdual', weigherset: 'oramundhammer', starwrightset: 'orsolenstaff',
+  brassbullset: 'korvausmaul', ninthlionset: 'wyrmbow', sunwyrmset: 'wyrmsword',
+  vaneset: 'vanehammer', thorneset: 'thornebow', marrowset: 'marrowstaff', headsmanset: 'mordrakemaul', veyset: 'veydual', sangraveset: 'sangravegreatsword',
+  moonboundset: 'lupharrdagger', widowset: 'veshkarastaff', belfryset: 'noctharyxmaul',
   ...Object.fromEntries(METALS.map((m) => [m.setId, `${m.id}sword`])),
 };
 
@@ -610,6 +615,7 @@ const SET_BLURB = {
   holyset: 'White plate trimmed in gold and marked with glowing blue crosses: a horned, gold-crested helm, a cross-bearing cuirass, gold-rimmed gauntlets, diamond-framed greaves and large sabatons. Dropped whole, and rarely, by the Holy Knight. The warrior set.',
   ...Object.fromEntries(METALS.map((m) => [m.setId, setBlurb(m)])),
   ...Object.fromEntries(COURT_DELVE_SETS.map((s) => [s.id, s.blurb])),
+  ...Object.fromEntries(GRAND_SUITS.map((s) => [s.id, s.blurb])),
   ...Object.fromEntries(WOVEN_SETS.map((s) => [s.id, s.blurb])),
   rexset: 'Olive-green scale plate raked with dark red stripes and trimmed in fang cream: a rex-skull helm with a fanged visor and amber eye studs, a scute-ridged cuirass, claw-knuckled gauntlets, fang-capped greaves and three-toed sabatons. The warrior set.',
   rexleather: 'Striped rex hide over a tan belly panel: a fang-templed cowl, sinew-laced jerkin, claw-bracer gloves, strapped leggings and three-toed boots. The ranger set.',
