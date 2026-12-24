@@ -39,7 +39,7 @@ const MOST_POINTS = 63;
  * server/tests/honest-hits.test.js plays every skill and weapon at every number of points against this.
  */
 const STRONGEST = {
-  warrior: { skill: { melee: [0, 105, 47, 791], ranged: [25, 40, 26, 72] }, swing: { melee: [0, 12, 28, 80] } },
+  warrior: { skill: { melee: [0, 105, 47, 791], ranged: [25, 45, 26, 81] }, swing: { melee: [0, 12, 28, 80] } },
   paladin: { skill: { melee: [0, 73, 13, 163], spell: [8, 297, 36, 1191] }, swing: { melee: [0, 12, 18, 29], spell: [1, 11, 24, 35] } },
   rogue: { skill: { melee: [0, 100, 29, 797] }, swing: { melee: [0, 17, 17, 49] } },
   mage: { skill: { spell: [0, 107, 41, 436] }, swing: { melee: [0, 9, 1, 9], spell: [0, 9, 41, 35] }, procs: 1.5 },

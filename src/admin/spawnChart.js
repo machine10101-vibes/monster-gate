@@ -100,6 +100,8 @@ function stamp(chart, x, z, color) {
   chart.data[i + 3] = 255;
 }
 
+/** What fills the holes in a den's floor, where it is not lava. */
+const HOLES = { stars: [24, 30, 84], blood: [132, 14, 30] };
 /** Open floor of each den, so the instance posts sit on a cave instead of empty sea. */
 export function paintChartDens(chart) {
   const step = Math.max(1, Math.round(chart.scale));
@@ -110,7 +112,7 @@ export function paintChartDens(chart) {
         const i = z * den.w + x;
         if (!plan.open[i]) continue;
         const wet = plan.wet[i];
-        const color = wet === 2 ? [255, 110, 30]
+        const color = wet === 2 ? HOLES[den.fluid] ?? [255, 110, 30]
           : wet === 1 || wet === 4 ? [58, 142, 196]
             : wet === 3 ? [70, 110, 90]
               : [138, 124, 98];

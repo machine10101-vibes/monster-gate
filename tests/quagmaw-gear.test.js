@@ -9,6 +9,7 @@ import { BEAST_SETS } from '../src/entities/armorBeasts.js';
 import { trophyFamily } from '../src/entities/monsterTrophies.js';
 import { weaponFamily } from '../src/entities/weaponCombat.js';
 import { gearReqs } from '../src/data/gearReq.js';
+import { GRAND_TYPES } from '../src/data/grandBosses.js';
 
 /** Gear made from Quagmaw, the Mire Hydra, and her Boglings: forged from their parts, and two rare drops. */
 
@@ -17,7 +18,7 @@ const PARTS = ['quaghide', 'quagfang', 'quagreed', 'quaglantern', 'quagwisp', 'b
 const SETS = ['quagmawset', 'quagmawleather', 'quagmawcloth'];
 const RARE = ['quagmawspear', 'quagmawlantern'];
 // Quagmaw is the second of three new den bosses above Velthra; only Grimthresh ranks above her.
-const ABOVE = ['grimthresh', 'cyclopsking', 'magmalord', 'greatsphinx', 'pittyrant'];
+const ABOVE = ['grimthresh', 'cyclopsking', 'magmalord', 'greatsphinx', 'pittyrant', ...GRAND_TYPES];
 const FACTOR = 1.08;
 const quag = GEAR.filter((g) => g.monster === 'quagmaw');
 const forged = quag.filter((g) => !g.found);

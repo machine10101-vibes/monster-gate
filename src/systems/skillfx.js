@@ -4,6 +4,7 @@ import { actorDice, actorEvents, clockEvents, sparkDice } from '../engine/sparkD
 import { diceBox } from '../engine/diceBox.js';
 import { worldSeconds } from '../world/worldClock.js';
 import { LEGEND_SWORDS } from '../data/legendSwords.js';
+import { GRAND_SLASHES } from '../entities/grand/wardrobe.js';
 import { COCK_FEATHER, aimArrow, buildArrowMesh } from './arrowMesh.js';
 import { ghostLine, ghostRun, leaveGhost } from '../engine/afterimage.js';
 import { axeBolt, crescentBolt, fireBolt, hammerBolt, iceBolt, orbBolt, rockBolt, shieldBolt, tickBolts, turnBolt, zapBolt } from './boltArt.js';
@@ -342,6 +343,21 @@ const STYLES = {
   noonlance: { core: 0xffffff, c1: 0xffe08a, size: 3.0, trail: [0xffc84a, 0.6, 0.36], sparks: [0xfffae0, 0xfff0b0, 0xffc84a], rate: 72, light: 0xffd87a, coreSize: 0.44 },
   pitbolt: { core: 0xffe4d4, c1: 0xff2a3c, size: 2.7, trail: [0xe01428, 0.6, 0.34], sparks: [0xffa08a, 0xff2a3c, 0x9a0a1c], rate: 68, smoke: true, smokeCol: 0x1a1014, light: 0xff3040, coreSize: 0.4, burns: true },
   sunlance: { core: 0xffffff, c1: 0xffd25a, size: 2.7, trail: [0xffc84a, 0.6, 0.34], sparks: [0xfffae0, 0xffc84a, 0x3664cc], rate: 66, light: 0xffd25a, coreSize: 0.38 },
+  // The Starfall Orrery: the Star-Reader's falling star, then what hunters throw from its staves: a lit moth, a spark off
+  // the Wright's coil, a jet of the brass sea, a drop of midnight, and a piece of the sun.
+  starbolt: { core: 0xffffff, c1: 0x8fc0ff, size: 2.4, trail: [0x4a86e8, 0.52, 0.36], sparks: [0xf2faff, 0x8fc0ff, 0xf0cc7a], rate: 60, light: 0x8fc0ff, coreSize: 0.32, shard: true },
+  mothlight: { core: 0xffffff, c1: 0xffd98a, size: 2.3, trail: [0x8fc0ff, 0.48, 0.42], sparks: [0xfff2c8, 0xffd98a, 0x8fc0ff], rate: 62, light: 0xffd98a, coreSize: 0.3 },
+  starspark: { core: 0xffffff, c1: 0xa8ccff, size: 2.4, trail: [0xf0cc7a, 0.42, 0.26], sparks: [0xffffff, 0xa8ccff, 0xf0cc7a], rate: 74, light: 0xa8ccff, coreSize: 0.3, zap: true },
+  tidejet: { core: 0xe8fff8, c1: 0x34b49a, size: 2.6, trail: [0x5ad0b4, 0.62, 0.34], sparks: [0xe8fff8, 0x5ad0b4, 0x1c6a5c], rate: 70, light: 0x4ac8ac, coreSize: 0.38 },
+  venomstar: { core: 0xf0dcff, c1: 0x9a5cff, size: 2.4, trail: [0x5a3ad0, 0.54, 0.36], sparks: [0xe2c4ff, 0x9a5cff, 0xbfe0ff], rate: 62, light: 0x9a6aff, coreSize: 0.32, shard: true },
+  sunshot: { core: 0xffffff, c1: 0xffb63a, size: 2.8, trail: [0xffa020, 0.64, 0.34], sparks: [0xfff6da, 0xffc860, 0xf08a1a], rate: 72, light: 0xffb84a, coreSize: 0.42, burns: true },
+  // Castle Sangrave: the Red Handmaid's drop of the vintage, then the hunters' own: a bead of the Abbess's rosary, a
+  // candle's flame, what the Marrow Chalice pours, and a gob of dripping from the Larder.
+  blooddrop: { core: 0xff8a7a, c1: 0xd01428, size: 2.3, trail: [0xa00c1c, 0.5, 0.36], sparks: [0xff8a7a, 0xd01428, 0x5a0814], rate: 52, light: 0xd01428, coreSize: 0.32 },
+  bloodbead: { core: 0xffc8c0, c1: 0xe02438, size: 2.2, trail: [0xc01024, 0.44, 0.4], sparks: [0xffc8c0, 0xe02438, 0xf0d8a0], rate: 60, light: 0xe02438, coreSize: 0.28 },
+  candleflame: { core: 0xffffff, c1: 0xffc46a, size: 2.4, trail: [0xffa03a, 0.52, 0.32], sparks: [0xfff0c0, 0xffc46a, 0xe8e0d0], rate: 60, smoke: true, smokeCol: 0x5a5450, light: 0xffc46a, coreSize: 0.32, burns: true },
+  chalicebolt: { core: 0xffe0d8, c1: 0xd81830, size: 2.8, trail: [0x9a0818, 0.66, 0.38], sparks: [0xff9a8a, 0xd81830, 0xd8d8e4], rate: 72, smoke: true, smokeCol: 0x20060c, light: 0xe02038, coreSize: 0.42 },
+  gristlebolt: { core: 0xffd8c8, c1: 0xb03a4a, size: 2.4, trail: [0x7a2434, 0.56, 0.3], sparks: [0xffd8c8, 0xc04a5a, 0x5a1a2a], rate: 48, smoke: true, smokeCol: 0x3a2026, light: 0xc04a4a, coreSize: 0.4 },
   hexbolt: { core: 0xf0e4ff, c1: 0xb06aff, size: 2.2, trail: [0x7e34cc, 0.5, 0.34], sparks: [0xe2c4ff, 0xb06aff, 0x6a2ad8], rate: 56, smoke: true, smokeCol: 0x1a0e2a, light: 0xb06aff, coreSize: 0.3 },
   // The throne casters: a Lightbearer's bolt of white-gold light in a blue shell, a Hellcaster's burning coal.
   lightbolt: { core: 0xfffef2, c1: 0xffd66a, size: 2.6, trail: [0x6fb8ff, 0.52, 0.34], sparks: [0xfffef2, 0xffd66a, 0x6fb8ff], rate: 58, light: 0xffd66a, coreSize: 0.32 },
@@ -982,6 +998,7 @@ const SWING = {
   noctyrdual: { c: 0x9a5cff, h: 0xe8dcff },
   noctyrgreatsword: { c: 0x9a5cff, h: 0xe8dcff },
   noctyrblade: { c: 0x9a5cff, h: 0xe8dcff },
+  ...GRAND_SLASHES,
   hellsword: { c: 0xff2a3c, h: 0xffe4d4 },
   helldagger: { c: 0xff2a3c, h: 0xffe4d4 },
   hellhammer: { c: 0xff2a3c, h: 0xffe4d4 },

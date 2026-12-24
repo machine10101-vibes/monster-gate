@@ -26,7 +26,8 @@ export function spotLine(catches, level, fishById, hasTool) {
   if (!open.length) {
     const locked = rows.find((fish) => fish.level <= level);
     if (locked?.tool === 'net' && locked.level <= 1) return { ok: false, text: 'Ask Mira for a small net' };
-    return { ok: false, text: `Needs a ${locked?.toolName || 'fishing tool'}` };
+    const tool = locked?.toolName || 'fishing tool';
+    return { ok: false, text: `Needs ${/^[aeiou]/.test(tool) ? 'an' : 'a'} ${tool}` };
   }
   const names = [...new Set(open.map((fish) => String(fish.name || 'fish').toLowerCase()))];
   const verb = names.length === 1 ? `catch ${names[0]}` : `fish for ${names.join(' or ')}`;

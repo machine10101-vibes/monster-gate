@@ -28,6 +28,8 @@ const colors = {
   riddletomb: [0xe2ab36, 0x2d5cc8, 0x5cf0dc, 0xffe9a6],
   dawnthrone: [0xc4cad6, 0xf4f6fb, 0x5ab4ff, 0xe3b23b],
   hellthrone: [0x2a2436, 0x5a4c78, 0xb060ff, 0x8a80a4],
+  orrery: [0x1c2c6c, 0x4f78dc, 0xffe49a, 0xf6cf6a],
+  sangrave: [0x5e0c1a, 0x9aa0b6, 0xff2c40, 0xe6eaf6],
 };
 const metals = { warrior: 0xd99148, ranger: 0xb9c38f, mage: 0xbfc9fe, paladin: 0xffcb63, rogue: 0x9691a2 };
 const dark = 0x171327, bone = 0xffebbe, gold = 0xf1af48;
@@ -92,7 +94,7 @@ export function buildRelicModel(id, worn = false) {
     const skull=is('morrow','piratecove');
     const long=is('darksycle','budge','volcano','tide','sobekar','quagmaw','morrow','skyrend');
     const shell=is('mine','deeps','varkarn');
-    const mask=is('bellwarden','sewers','dawnthrone','hellthrone');
+    const mask=is('bellwarden','sewers','dawnthrone','hellthrone','orrery','sangrave');
     oval(0,0,0,14,14,6,dark);
     oval(0,1,2,13,13,6,body);
     for(const h of sides) {
@@ -183,6 +185,22 @@ export function buildRelicModel(id, worn = false) {
         L(horn,[0,11,8,1.4],[13,8,5,1.4]);
         L(body,[12,2,5,3],[11,-10,6,2.6],[3,-20,8,.6]);
       }
+      // The sun's twelve rays, a long one to every other hour, and a star between.
+      if(is('orrery')) for(let i=0;i<7;i++) {
+        const a=i*Math.PI/6, r=i%2?20:28;
+        L(i%2?metal:horn,[11*Math.sin(a),11*Math.cos(a),0,2.6],[r*Math.sin(a),r*Math.cos(a),0,.5]);
+        if(i<6) O(19*Math.sin(a+.26),19*Math.cos(a+.26),0,1.1,1.1,1,ridge,true);
+      }
+      // A bat's wing: the arm, the web cut away in scallops between its fingers, and the fingers over it.
+      if(is('sangrave')) {
+        const tips=[[4,5],[12,2],[21,5],[28,13]];
+        for(let i=0;i<3;i++) for(let j=0;j<=6;j++) {
+          const t=j/6, up=Math.sin(t*Math.PI)*4;
+          L(ridge,[13,20,6,1],[tips[i][0]+(tips[i+1][0]-tips[i][0])*t,tips[i][1]+(tips[i+1][1]-tips[i][1])*t+up,4,.9]);
+        }
+        for(const [x,y] of tips) L(horn,[13,20,7.6,1],[x,y,6,.6]);
+        L(horn,[2,12,10,2.2],[13,20,8,1.6],[29,22,4,.6]);L(horn,[13,20,8,1.2],[15,26,8,.4]);
+      }
       if(is('sewers')) L(ridge,[0,14,5,2],[11,6,6,2],[17,-15,5,.5]);
       if(!mask && !is('titanfold')) {
         O(5,0,8,4,3,2,dark);
@@ -227,6 +245,31 @@ export function buildRelicModel(id, worn = false) {
       for(const h of sides) {oval(4.5*h,1,11,2.6,1,1,eye,true);oval(3.4*h,.6,12,.8,.8,.8,0xf4e4ff,true);}
       for(let i=0;i<4;i++) line(eye,[0,-6-i*2.6,10,.8],[(i%2?2:-2),-8-i*2.6,10,.6]);
       jewel(0,12,9,2.6,4);
+    } else if(is('orrery')) {
+      // The sun is alight; the wyrm lies round it with its tail in its teeth.
+      oval(0,0,6,8,8,4,0xb87828);hoop(0,0,8,7,7,1,horn);oval(0,0,9,5,5,3,eye,true);oval(-1,1,11,2,2,1.4,0xffffff,true);
+      for(let i=0;i<=46;i++) {
+        const t=i/46, a=2.3+t*5.7, r=13.4+Math.sin(t*Math.PI*9)*.7, w=.9+2.6*Math.min(1,t*1.6);
+        oval(r*Math.cos(a),r*Math.sin(a),7+w*.3,w,w,w,i%4===0?0x8a5418:i%4===2?horn:gold);
+        if(i%4===0&&t>.2) line(horn,[(r+w)*Math.cos(a),(r+w)*Math.sin(a),7,1],[(r+w+3)*Math.cos(a-.12),(r+w+3)*Math.sin(a-.12),6,.4]);
+      }
+      const hx=-2.6, hy=14;
+      oval(hx,hy,10,4.6,3.8,3.4,gold);oval(hx-5,hy-.6,10.6,3.4,2.6,2.4,horn);line(bone,[hx-6,hy-2.4,12,1],[hx-6.4,hy-5.4,12,.4]);
+      for(const h of sides) line(bone,[hx+2.6,hy+2,10+h,1.8],[hx+7,hy+6+h,9,1.2],[hx+11,hy+5+h*2,8,.4]);
+      oval(hx-1.6,hy+1,13,1.3,1.1,1,0x4aa8ff,true);
+    } else if(is('sangrave')) {
+      // A heart of red glass in a silver edge, and the bat stooped over it.
+      const cut=(k,c,z,lit)=>{
+        for(const h of sides) oval(4.6*h,-3.4,z,5.4*k,5.2*k,3.4*k,c,lit);
+        for(let i=0;i<=12;i++) oval(0,-5-i,z,(9.6-i*.74)*k,1.2,(3.6-i*.2)*k,c,lit);
+      };
+      cut(1.24,horn,6);cut(1,0xb0101e,8,true);
+      for(const h of sides) oval(4.2*h,-2.6,10.4,2.6,2.6,1.6,eye,true);
+      for(let i=0;i<=7;i++) oval(-.6,-6-i,10.4,(5-i*.6),1,1.4,eye,true);
+      line(0xffd0d0,[-7,-2,12,1],[-5.4,-5,12.4,.6]);
+      oval(0,10,10,4,6,4,ridge);oval(0,6,12,2.4,3,2.4,horn);
+      oval(0,16,12,3.4,3.2,3,horn);
+      for(const h of sides) { line(horn,[2*h,18,12,1.6],[3.6*h,24,11,.4]);oval(1.4*h,16.6,14.6,.9,.8,.8,eye,true);line(bone,[1*h,13.8,14,.8],[1.1*h,11.6,14.4,.4]);line(horn,[2*h,2.6,12,1],[2.6*h,.4,13,.5]); }
     } else if(is('sewers')) {
       oval(0,0,7,10,12,3,0x100b1c);
       for(const h of sides) oval(4*h,1,10,2,1,1,eye,true);

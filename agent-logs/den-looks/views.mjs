@@ -1,3 +1,4 @@
+import { CAS_DENS } from '../../src/data/casindoraDens.js';
 // What look.mjs photographs in each den, in local cells: `at` is where the hunter stands (the arrival point when missing),
 // `cam` a fixed camera ([from, to]) or none for the game's own. The same views serve the pictures before and after.
 const warded = (side) => ({
@@ -18,7 +19,20 @@ const warded = (side) => ({
   top: { cam: [[75, 200, 134.01], [75, 0, 134]], open: true },
   topBoss: { cam: [[75, 62, 74], [75, 4, 40]], open: true, at: [75, 70] },
 });
+// The two great instances have too many rooms to list: each is seen from the game's own camera and from one above its south wall.
+const rooms = (kind) => {
+  const plan = CAS_DENS[kind], views = { arrive: { turn: 0, hud: true } };
+  for (const r of plan.rooms) {
+    const deep = r.rz || r.r;
+    views[r.id] = { at: [r.x, r.z + deep * 0.4], turn: 0 };
+    views[`${r.id}High`] = { at: [r.x, r.z + deep * 0.5], cam: [[r.x, 9 + deep * 0.7, r.z + deep * 1.15], [r.x, r.h, r.z - deep * 0.25]] };
+  }
+  const x = plan.rooms.reduce((a, r) => a + r.x, 0) / plan.rooms.length, z = plan.rooms.reduce((a, r) => a + r.z, 0) / plan.rooms.length;
+  return { ...views, top: { cam: [[x, 420, z + 0.01], [x, 0, z]], open: true } };
+};
 export default {
+  orrery: rooms('orrery'),
+  sangrave: rooms('sangrave'),
   varkarn: {
     arrive: { turn: 0, hud: true },
     look: { cam: [[36, 9.6, 146], [36, 3, 126]] },

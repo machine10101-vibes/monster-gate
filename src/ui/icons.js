@@ -3,6 +3,7 @@ import { buildRelicModel } from '../entities/relicModels.js';
 import { LEGEND_SWORDS } from '../data/legendSwords.js';
 import { COURT_DELVE_ICONS } from './iconsCourtDelve.js';
 import { PIT_SPHINX_ICONS } from './iconsPitSphinx.js';
+import { GRAND_ICONS } from './iconsGrand.js';
 import { THRONE_ICONS } from './iconsThrone.js';
 
 const PAL = {
@@ -2205,7 +2206,7 @@ function relicIcon(g) {
   return c;
 }
 
-/** An icon taken from the sculpt it stands for (src/ui/iconsPitSphinx.js), with the dark outline of the drawn ones. */
+/** An icon taken from the sculpt it stands for (src/ui/iconsPitSphinx.js, src/ui/iconsGrand.js), with the dark outline of the drawn ones. */
 function sculptIcon({ pal, rows }) {
   const lines = rows.split('/'), side = lines.length, code = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
   const ink = (x, y) => { const ch = x < 0 || y < 0 ? '' : lines[y]?.[x]; return ch && ch !== '.' ? `#${pal.substr(code.indexOf(ch) * 6, 6)}` : null; };
@@ -2221,7 +2222,7 @@ function sculptIcon({ pal, rows }) {
 
 export function iconCanvas(name) {
   if (!cache[name] && relicById(name)) cache[name] = relicIcon(relicById(name));
-  if (!cache[name] && Object.prototype.hasOwnProperty.call(PIT_SPHINX_ICONS, name)) cache[name] = sculptIcon(PIT_SPHINX_ICONS[name]);
+  for (const sculpted of [PIT_SPHINX_ICONS, GRAND_ICONS]) if (!cache[name] && Object.prototype.hasOwnProperty.call(sculpted, name)) cache[name] = sculptIcon(sculpted[name]);
   if (!cache[name]) cache[name] = make(ART[name] || ART.empty);
   return cache[name];
 }

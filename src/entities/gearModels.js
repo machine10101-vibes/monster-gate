@@ -21,7 +21,8 @@ import { SOBEK_MATERIALS } from './materialsSobekar.js';
 import { COURT_MATERIALS } from './materialsCourt.js';
 import { DELVE_MATERIALS } from './materialsDelve.js';
 import { GIANT_MATERIALS } from './materialsGiant.js';
-import { PIT_TOMB_MATERIALS } from './materialsPitTomb.js';
+import { PIT_TOMB_MATERIALS, stood } from './materialsPitTomb.js';
+import { GRAND_MATERIAL_MODELS } from './grand/wardrobe.js';
 
 const J = (c, x, y, z, s = 0, a = 0.05) => jitter(c, a, hash3(x, y, z, s));
 const SZ = 0.06;
@@ -380,6 +381,7 @@ const BUILDERS = {
   ...DELVE_MATERIALS,
   ...GIANT_MATERIALS,
   ...PIT_TOMB_MATERIALS,
+  ...Object.fromEntries(Object.entries(GRAND_MATERIAL_MODELS).map(([id, sculpt]) => [id, () => stood(sculpt())])),
   budgemembrane: (mat) => membraneModel(mat, BUDGE_MEMBRANE),
   yetihide: (mat) => hideModel(mat, YETI_HIDE),
   rimefur: furModel, glacierclaw: yetiClawModel, yetifang: yetiFangModel, frostshard: frostShardModel, frostheart: frostHeartModel,

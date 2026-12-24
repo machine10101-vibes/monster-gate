@@ -149,6 +149,19 @@ export const BOSS_SPECIALS = {
     name: 'harvestmoon', title: 'Harvest Moon', wind: 1.2, strike: 1.7, rest: 1.8, dmg: 18, knock: 1.3, range: [0, 13],
     marks: (b) => [ring(b.x, b.z, 3.4, 8, 0.25), ring(b.x, b.z, 8, 12.8, 0.95)],
   },
+  // The Sun Engine strikes twelve: its hand goes round the floor an hour at a time, and at the last stroke the dial goes
+  // up under the Wyrm. There is room to stand between any two of the hours.
+  sunwyrm: {
+    name: 'twelvestrokes', title: 'The Twelve Strokes', wind: 1.3, strike: 2.1, rest: 2, dmg: 21, knock: 1.6, range: [0, 16],
+    marks: (b) => [...times(12, (i) => line(b.x, b.z, b.yaw + (i / 12) * TAU, 2.4, 3.5, 16.5, 0.05 + i * 0.11)), circle(b.x, b.z, 6, 1.65)],
+  },
+  // He goes to pieces, and the pieces have wings. The storm of them closes on the hunter from outside, ring by ring, and
+  // he is in the middle of it when it shuts.
+  undyinglord: {
+    name: 'nightswallow', title: 'The Night Swallows', wind: 1.2, strike: 1.9, rest: 2, dmg: 22, knock: 1.7, range: [2, 18], aimed: true, keep: 4,
+    move: { from: 0.1, to: 1.2 },
+    marks: (b) => [ring(b.ax, b.az, 9, 13, 0.15), ring(b.ax, b.az, 5, 9, 0.55), circle(b.ax, b.az, 5, 1.25)],
+  },
 };
 
 /** The special a boss is in: `{ sp, phase }` with phase 'wind' or 'strike', or null. */

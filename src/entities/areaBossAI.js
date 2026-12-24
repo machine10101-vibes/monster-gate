@@ -10,6 +10,7 @@ import { rigPose } from './bossSpecials.js';
 import { attackClock, howOf, swingPose } from './strokes.js';
 import { crater, gust, rupture, scatter, shock, upheaval } from './impactFx.js';
 import { soilOf } from './strikeFx.js';
+import { lay, lift, showMark } from './bossMarks.js';
 
 /**
  * The brain and body language of a boss that keeps to a ring of ground and strikes with attacks that hit everyone
@@ -60,6 +61,8 @@ export function makeAreaBoss(cfg) {
   const rand = ([a, b]) => a + Math.random() * (b - a);
   const raging = (m) => m.enraged || m.hp < m.maxHp / 2;
   const lineSkill = (skill) => SK[skill]?.shape === 'line' || SK[skill]?.shape === 'fan';
+  /** An attack marked on the floor in more pieces than the shared marks have room for (src/entities/bossMarks.js draws these). */
+  const inPieces = (s) => s.shape === 'star' || s.shape === 'spots' || (s.shape === 'fan' && !!s.n);
 
   /** The ground he keeps to: the middle of his hall, or a ring round his post anywhere else. */
   function ringOf(m) {
@@ -67,11 +70,11 @@ export function makeAreaBoss(cfg) {
     return cfg.inside(home.x, home.z) ? cfg.ring : { x: home.x, z: home.z, r: 10 };
   }
 
-  /** Where a forward lunge of `reach` ends, by the same rule the World 1 server uses: never out of his ring. */
+  /** Where a lunge of `reach` (below zero: a leap back) ends, by the same rule the World 1 server uses: never out of his ring. */
   function lungeTo(m, reach, ring) {
-    for (let d = reach; d > 0; d -= 0.5) {
-      const x = m.x + Math.sin(m.yaw) * d;
-      const z = m.z + Math.cos(m.yaw) * d;
+    for (let d = Math.abs(reach); d > 0; d -= 0.5) {
+      const x = m.x + Math.sin(m.yaw) * d * Math.sign(reach);
+      const z = m.z + Math.cos(m.yaw) * d * Math.sign(reach);
       if (Math.hypot(x - ring.x, z - ring.z) > ring.r - 2) continue;
       return { x, z };
     }
@@ -82,6 +85,35 @@ export function makeAreaBoss(cfg) {
   function dropMarks(m) {
     for (const k of m.sideMarks || []) if (k.slot.owner === m) m.game?.fx?.cancelTelegraph?.(k.slot);
     m.sideMarks = null;
+  }
+
+  /** The marks of an attack in several pieces, round a boss who stands at (x, z) and faces `yaw`. */
+  function pieces(skill, { x, z, yaw }) {
+    const s = SK[skill];
+    if (s.shape === 'spots') return kit.spots(skill, x, z, yaw).map((c) => ({ shape: 'circle', ...c, r0: 0, yaw: 0, at: 0 }));
+    return kit.lines(skill, yaw).map((a) => ({ shape: 'line', x, z, yaw: a, w: s.w, l: s.l, at: 0 }));
+  }
+
+  /**
+   * Shows them `at` seconds from the blow; they fill as it winds up, flare as it lands and are gone. False once spent.
+   */
+  function showPieces(m, at, wind) {
+    const M = m.pieces;
+    const where = at < 0 ? { x: m.x, z: m.z, yaw: m.yaw } : stance(m);
+    const y = (m.game.world?.heightAt?.(where.x, where.z) ?? m.y) + 0.1;
+    let on = false;
+    pieces(M.skill, where).forEach((mark, i) => {
+      const mesh = (M.meshes[i] ||= lay(m.game.scene, mark, y, pal.tele));
+      const out = mark.shape === 'line' ? mark.l / 2 : 0;
+      mesh.position.set(mark.x + Math.sin(mark.yaw) * out, y, mark.z + Math.cos(mark.yaw) * out);
+      mesh.rotation.y = mark.yaw;
+      on = showMark(mesh, mark, at, wind) || on;
+    });
+    return on;
+  }
+  function dropPieces(m) {
+    for (const mesh of m.pieces?.meshes || []) lift(mesh);
+    m.pieces = null;
   }
 
   /** Keeps an attack's marks where the attack will land: a blast's circle lies out ahead of him, not under him. */
@@ -107,7 +139,10 @@ export function makeAreaBoss(cfg) {
     if (!s) return;
     m.windAt = { x: m.x, z: m.z, yaw: m.yaw };
     dropMarks(m);
-    if (s.shape === 'ring') m.warn('ring', s.r, s.r0, dur, true);
+    dropPieces(m);
+    if (inPieces(s)) {
+      if (m.game?.scene) m.pieces = { skill, meshes: [] };
+    } else if (s.shape === 'ring') m.warn('ring', s.r, s.r0, dur, true);
     else if (s.shape === 'line') m.warn('line', s.w, s.l, dur);
     else if (s.shape === 'blast') {
       m.warn('circle', s.r, s.r, dur, true);
@@ -260,6 +295,15 @@ export function makeAreaBoss(cfg) {
     if (m.game && tone) sfx(m.game, tone[0], tone[1], tone[2], 0.1, -30);
   }
 
+  /** The middle of what caught a hunter at `pos`: of the circle, the nearest of several, or the boss himself. */
+  function hitFrom(skill, at, pos) {
+    const s = SK[skill];
+    if (s.shape === 'blast') return kit.blastAt(skill, at.x, at.z, at.yaw);
+    if (s.shape !== 'spots') return at;
+    const far = (c) => Math.hypot(pos.x - c.x, pos.z - c.z) - c.r;
+    return kit.spots(skill, at.x, at.z, at.yaw).reduce((a, b) => (far(b) < far(a) ? b : a));
+  }
+
   /** The local hunter is pushed back by an attack the World 1 server landed. */
   function shove(m, skill) {
     const P = m.game?.player;
@@ -270,9 +314,11 @@ export function makeAreaBoss(cfg) {
     const at = stance(m);
     if (!kit.hits(skill, at.x, at.z, at.yaw, P.pos.x, P.pos.z)) return;
     const k = s.knock * 0.6;
-    if (lineSkill(skill)) return void P.knock.set(Math.sin(at.yaw) * k, 0, Math.cos(at.yaw) * k);
+    // Down the line, or back up it for one that drags; a hook lets go of a hunter it has brought to his feet.
+    if (lineSkill(skill) && (k > 0 || Math.hypot(P.pos.x - at.x, P.pos.z - at.z) > 2.5)) return void P.knock.set(Math.sin(at.yaw) * k, 0, Math.cos(at.yaw) * k);
+    if (lineSkill(skill)) return;
     // The rest throw a hunter away from where the blow landed.
-    const c = s.shape === 'blast' ? kit.blastAt(skill, at.x, at.z, at.yaw) : at;
+    const c = hitFrom(skill, at, P.pos);
     const dx = P.pos.x - c.x;
     const dz = P.pos.z - c.z;
     const d = Math.hypot(dx, dz) || 1;
@@ -353,7 +399,7 @@ export function makeAreaBoss(cfg) {
         strikeFx(m, skill);
         if (Math.abs(P.pos.y - m.y) <= 4 && kit.hits(skill, m.x, m.z, m.yaw, P.pos.x, P.pos.z)) {
           // The lines throw a hunter down their length; the rest away from where the blow landed.
-          const c = s.shape === 'blast' ? kit.blastAt(skill, m.x, m.z, m.yaw) : m;
+          const c = hitFrom(skill, m, P.pos);
           const back = lineSkill(skill) ? 3 : 0;
           P.hurt(s.dmg, c.x - Math.sin(m.yaw) * back, c.z - Math.cos(m.yaw) * back, s.knock);
         }
@@ -500,8 +546,14 @@ export function makeAreaBoss(cfg) {
     const wk = wind ? clamp(bt / (SK[wind].wind / rage), 0, 1) : 0;
     const sk = hit ? clamp(bt / SK[hit].strike, 0, 1) : 0;
     if (!wind && !hit && st !== 'recover') m.windAt = null;
+    // He stands still to wind up, but he may still be turning to face them as it starts.
+    if (wind && m.windAt && wk < 0.6) Object.assign(m.windAt, { x: m.x, z: m.z, yaw: m.yaw });
     if (wind) placeMarks(m, wind);
     else if (m.sideMarks) dropMarks(m);
+    if (m.pieces) {
+      const dur = wind ? SK[wind].wind / rage : 0.55;
+      if ((!wind && !hit) || (wind || hit) !== m.pieces.skill || !showPieces(m, wind ? Math.min(-1e-3, bt - dur) : bt, dur)) dropPieces(m);
+    }
     return { st, bt, wind, hit, windAs, hitAs, enraged, wk, sk };
   }
 
@@ -672,6 +724,7 @@ export function makeAreaBoss(cfg) {
     const p = m.model.parts;
     const g = m.game;
     const fl = c.fl || m;
+    dropPieces(m);
     if (cfg.body) {
       dropMarks(m);
       cfg.body.dead(m, dt, c, { safe, sfx, bodyPoint, fl });
@@ -726,6 +779,14 @@ export function makeAreaBoss(cfg) {
     o.scale.setScalar(c.bs * (1 - k3 * k3));
   }
 
+  /** Everything he has laid on the floor goes with him (Monster.dispose, and when he is out of sight). */
+  function gone(m) {
+    dropMarks(m);
+    dropPieces(m);
+    cfg.gone?.(m);
+  }
+
   const api = { SK, STATES, SCALE, kit, pal, GLOW, DEBRIS, phase, aura, dropMarks, raging, stance, bodyPoint, headPoint, sfx, shakeNear, linesFx };
-  return { TYPES, DEFS, FX, busy, holdsWarn, think, animate, dead, serverState, api };
+  // Out of the hunter's sight, whatever it had raised or thrown goes with it.
+  return { TYPES, DEFS, FX, busy, holdsWarn, think, animate, dead, serverState, gone, hide: gone, api };
 }

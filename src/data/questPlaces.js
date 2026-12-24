@@ -109,6 +109,8 @@ add('titanfold-gate', CAS_DENS.titanfold.outer.landing.x, CAS_DENS.titanfold.out
 add('emberdeep-gate', CAS_DENS.emberdeep.outer.landing.x, CAS_DENS.emberdeep.outer.landing.z, 12, 'The Scorched Stair');
 add('hellmaw-gate', CAS_DENS.hellmaw.outer.landing.x, CAS_DENS.hellmaw.outer.landing.z, 12, 'The Broken Seal');
 add('riddletomb-gate', CAS_DENS.riddletomb.outer.landing.x, CAS_DENS.riddletomb.outer.landing.z, 12, 'The Buried Sphinx');
+add('orrery-gate', CAS_DENS.orrery.outer.landing.x, CAS_DENS.orrery.outer.landing.z, 12, 'The Fallen Sphere');
+add('sangrave-gate', CAS_DENS.sangrave.outer.landing.x, CAS_DENS.sangrave.outer.landing.z, 12, 'The Sable Gatehouse');
 
 /* Casindora's instances: every chamber of the Deeps, the Sewers and the Deep Mine. */
 for (const den of Object.values(CAS_DENS)) {
