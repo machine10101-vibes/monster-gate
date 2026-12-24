@@ -128,7 +128,7 @@ The two main bosses also have a signature attack like every other instance boss 
   written and committed.
 - World 1's limit for a warrior's thrown axe (`server/damageCheck.js`, ranged row) went from 72 to 81 at the top, because
   three new trinkets that any class may wear add to ranged damage. The other classes' limits hold as they were.
-- The reward migration `20261225000000_world_reward_grand_instances.sql` is written and NOT applied.
+- The reward migration `20261224114856_world_reward_grand_instances.sql` was applied on 2026-12-24 and checked: the live function is the file's, word for word.
 - Bosses, guards, gear and halls are sculpted in separate files, tested one by one, and filmed in the real renderer.
 - A pair may now be two different blades (`offhand` in `src/entities/grand/wear/`), in the hands, on the back and at camp.
 - Bag icons for the new weapons and flasks are drawn from their sculpts by `agent-logs/grand/icons.mjs`.
@@ -200,7 +200,7 @@ Each: task / iteration / what was tried / error / cause / why again / outcome. A
 
 ## Release status
 
-Not merged, nothing published, the migration not applied, World 1 not deployed.
+The reward migration is applied (`20261224114856`). The merge, the publish and the World 1 deploy follow in the release note.
 
 To release, in this order: apply the reward migration, merge and publish the client, deploy World 1 (new monsters, dens,
 drops and the raised limit for a warrior's ranged hits).
