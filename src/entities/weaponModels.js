@@ -42,6 +42,7 @@ import { FORGED_TOMB, wingedSunAegis } from './forgedTomb.js';
 import { FORGED_GRAND } from './forgedGrand.js';
 import { PIT_REGALIA } from './armorPit.js';
 import { TOMB_REGALIA } from './armorTomb.js';
+import { GRAND_REGALIA } from './armorGrand.js';
 import { greyrockArmor, greyrockShield } from './armorGreyrock.js';
 import { legendGreatswords, LEGEND_GREATSWORDS } from './greatswordsLegend.js';
 import { rexWeapons } from './weaponsRex.js';
@@ -1495,7 +1496,7 @@ export function buildQuiverModel(id) {
 }
 
 /** Armour sculpted whole at the fine grain of the weapons, by set and slot (regalia.js). */
-const REGALIA = { ...PIT_REGALIA, ...TOMB_REGALIA };
+const REGALIA = { ...PIT_REGALIA, ...TOMB_REGALIA, ...GRAND_REGALIA };
 const regaliaCache = {};
 /** Whether a set's pieces are sculpted whole, and so stand further off the body than painted ones. */
 export const isRegalia = (setId) => Object.prototype.hasOwnProperty.call(REGALIA, setId || '');

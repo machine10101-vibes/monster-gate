@@ -58,9 +58,9 @@ export function trunk(f, z0, z1, a, front, back, paint, { pow = 2.6, inner = 0, 
  * A helm or hood over the head: straight to `brow`, then a dome to `top`; `w` half wide, `front` and `back` deep, and
  * `flare(z)` widens it below. Same paint as `trunk`, with p.h the height up the dome (0 at the brow, 1 at the crown).
  */
-export function dome(f, z0, brow, top, w, front, back, paint, { flare = null, pow = 2.1, inner = 0, core = null, crown = 2 } = {}) {
+export function dome(f, z0, brow, top, w, front, back, paint, { flare = null, pow = 2.1, inner = 0, core = null, skin = 1.7, crown = 2 } = {}) {
   const r = (z) => (z <= brow ? 1 + (flare ? flare(z) : 0) : Math.max(0, 1 - ((z - brow) / (top - brow)) ** crown) ** 0.5);
-  trunk(f, z0, top, (z) => Math.max(0.01, w * r(z)), (z) => Math.max(0.01, front * r(z)), (z) => Math.max(0.01, back * r(z)), (p) => { p.h = Math.max(0, (p.z - brow) / (top - brow)); return paint(p); }, { pow, inner, core });
+  trunk(f, z0, top, (z) => Math.max(0.01, w * r(z)), (z) => Math.max(0.01, front * r(z)), (z) => Math.max(0.01, back * r(z)), (p) => { p.h = Math.max(0, (p.z - brow) / (top - brow)); return paint(p); }, { pow, inner, core, skin });
 }
 
 /** The same sheet with its x and y changed over, so that what faces front in the hand faces outward on a shoulder. */

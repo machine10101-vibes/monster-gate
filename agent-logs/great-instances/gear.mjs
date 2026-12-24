@@ -41,7 +41,7 @@ try {
   await page.addScriptTag({ content: code });
   lap('page');
   const sheets = await page.evaluate(async () => {
-    const { THREE, buildHumanoid, buildHeld, meshGear, buildShieldModel, gripRoll, iconCanvas, buildMaterialModel, buildCapeModel, buildNecklaceModel, buildRingModel, GRAND_KEY, GEAR, SETS, MATERIALS } = window.GEAR;
+    const { THREE, buildHumanoid, buildHeld, meshGear, buildShieldModel, gripRoll, iconCanvas, buildMaterialModel, buildCapeModel, buildNecklaceModel, buildRingModel, GRAND_KEY, GEAR, MATERIALS, isRegalia } = window.GEAR;
     const q = new URLSearchParams(location.search);
     const only = (q.get('only') || '').split(',').filter(Boolean), pick = (q.get('ids') || '').split(',').filter(Boolean);
     const want = (n) => !only.length || only.includes(n);
@@ -102,7 +102,7 @@ try {
     const weapon = (id) => () => { const g = new THREE.Group(), w = buildHeld(id); w.rotation.x = -Math.PI / 2; if (/bow$/.test(id)) w.rotation.set(0, 0, 0); g.add(w); return g; };
     const shield = (id) => () => { const g = new THREE.Group(), m = meshGear(buildShieldModel(id), new THREE.MeshLambertMaterial({ vertexColors: true })); m.rotation.x = Math.PI / 2; g.add(m); return g; };
     const P = Math.PI, out = {}, keys = pick.length ? pick : Object.values(GRAND_KEY);
-    const setsOf = (key) => SETS.filter((s) => s.id === `${key}set` || s.id === `${key}set2`).map((s) => s.id);
+    const setsOf = (key) => [`${key}set`, `${key}set2`].filter((id) => isRegalia(id));
     const jewel = (id, slot) => () => { const g = new THREE.Group(); g.add(meshGear(slot === 'cape' ? buildCapeModel(id) : slot === 'neck' ? buildNecklaceModel(id, false) : buildRingModel(id, false), new THREE.MeshLambertMaterial({ vertexColors: true }))); return g; };
     for (const key of keys) {
       const ids = ['sword', 'maul', 'bow', 'staff', 'dagger'].map((k) => `${key}${k}`), sets = setsOf(key);
