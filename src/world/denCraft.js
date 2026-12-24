@@ -210,7 +210,7 @@ export function skinMesh(geo, body, uniforms, name, far = 76) {
       void main(){ vS = aSurf; vE = aExtra; vW = position; vec4 mv = modelViewMatrix * vec4(position, 1.0); vFar = -mv.z; gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `
       varying vec3 vS; varying vec2 vE; varying vec3 vW; varying float vFar;
-      uniform float uTime; ${Object.keys(uniforms).filter((k) => k !== 'uTime').map((k) => `uniform ${uniforms[k].value?.isVector3 ? 'vec3' : uniforms[k].value?.isVector2 ? 'vec2' : 'float'} ${k};`).join(' ')}
+      uniform float uTime; ${Object.keys(uniforms).filter((k) => k !== 'uTime').map((k) => `uniform ${uniforms[k].value?.isTexture ? 'sampler2D' : uniforms[k].value?.isVector3 ? 'vec3' : uniforms[k].value?.isVector2 ? 'vec2' : 'float'} ${k};`).join(' ')}
       ${NOISE_GLSL}
       void main(){
         vec2 p = floor(vS.xy * 10.0) / 10.0;
