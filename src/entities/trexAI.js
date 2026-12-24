@@ -1,6 +1,7 @@
 import { clamp } from '../engine/voxel.js';
 import { TAU, angDiff, turn, lunge, tween, stateClock, ease3 } from './beastMove.js';
 import { monsterEvents } from './monsterDice.js';
+import { scatter, shock, spray } from './impactFx.js';
 
 /**
  * Tyrant Rex: a level 200 apex predator.
@@ -134,7 +135,7 @@ function smash(m, c, x, z, r, dmg, knock, arc = Math.PI, yaw = m.yaw) {
   };
   if (!P.dead && inArc(P.pos.x, P.pos.z) && P.pos.y < g.world.heightAt(P.pos.x, P.pos.z) + 1.6) {
     if (P.hurt(dmg, m.x, m.z, knock)) {
-      g.fx.burst(P.pos.x, P.pos.y + 1, P.pos.z, COL, 10, 3.6, 0.1, 0.45);
+      scatter(g, P.pos.x, P.pos.y + 1, P.pos.z, COL, 10, 3.6, 0.1, 0.45);
       hit = true;
     }
   }
@@ -151,8 +152,8 @@ function roar(m, g) {
   g.audio.tone(55, 1.3, 'sawtooth', 0.2, -25);
   g.audio.tone(110, 0.9, 'square', 0.07, -50);
   g.shake(0.5);
-  g.fx.shockwave(m.x, m.y, m.z, 0xd9c9a0, 4.5);
-  g.fx.ring(m.x, m.y + 0.5, m.z, 0xd8401c, 22, 7, 0.12, 0.6);
+  shock(g, m.x, m.y, m.z, 0xd9c9a0, 4.5);
+  spray(g, m.x, m.y + 0.5, m.z, 0xd8401c, 22, 7, 0.12, 0.6);
 }
 
 function begin(m, atk, tgt) {
@@ -289,7 +290,7 @@ export function think(m, dt, c) {
       const jz = m.z + Math.cos(m.yaw) * BITE_REACH * 0.6;
       smash(m, c, m.x, m.z, BITE_REACH, m.def.dmg + 6, 12, 0.6);
       if (m.prey?.kind === 'mob') maul(m, m.prey.mob, m.def.dmg * 12, 6);
-      g.fx.burst(jx, m.y + 3.4, jz, [0xf0e6cc, 0xa04a50, 0xffffff], 14, 4, 0.12, 0.45);
+      scatter(g, jx, m.y + 3.4, jz, [0xf0e6cc, 0xa04a50, 0xffffff], 14, 4, 0.12, 0.45);
       g.shake(0.3);
       g.punch(0.25);
     }
@@ -307,8 +308,8 @@ export function think(m, dt, c) {
       const fx = m.x + Math.sin(m.yaw) * 2.4;
       const fz = m.z + Math.cos(m.yaw) * 2.4;
       smash(m, c, fx, fz, STOMP_R, m.def.dmg + 2, 16);
-      g.fx.shockwave(fx, m.y, fz, 0xd9c9a0, STOMP_R * 0.6);
-      g.fx.ring(fx, m.y + 0.3, fz, 0xb39a68, 26, STOMP_R, 0.14, 0.6);
+      shock(g, fx, m.y, fz, 0xd9c9a0, STOMP_R * 0.6);
+      spray(g, fx, m.y + 0.3, fz, 0xb39a68, 26, STOMP_R, 0.14, 0.6);
       g.fx.dust(fx, m.y, fz, 18, 4.5);
       g.vfx.scorch(fx, fz, 3.2, 0x2a1e10, 0.4, 4);
       g.shake(0.6);
@@ -352,7 +353,7 @@ export function think(m, dt, c) {
     const hz = m.z + Math.cos(m.yaw) * 3;
     if (!m.trampled.has('P') && !P.dead && Math.hypot(P.pos.x - hx, P.pos.z - hz) < 4.2) {
       m.trampled.add('P');
-      if (P.hurt(m.def.dmg + 4, m.x, m.z, 20)) g.fx.burst(P.pos.x, P.pos.y + 1, P.pos.z, COL, 12, 4, 0.1, 0.5);
+      if (P.hurt(m.def.dmg + 4, m.x, m.z, 20)) scatter(g, P.pos.x, P.pos.y + 1, P.pos.z, COL, 12, 4, 0.1, 0.5);
     }
     for (const o of g.monsters) {
       if (o === m || o.dead || o.type === m.type || m.trampled.has(o)) continue;
@@ -437,25 +438,32 @@ export function animate(m, dt, ctx) {
   } else if (st === 'bitewind') {
     // Rear the head back and up, jaws flung wide.
     const w = ease3(u);
-    pitch = -0.12 * w;
-    neckX = -0.45 * w;
-    headX = -0.35 * w;
+    pitch = -0.2 * w;
+    bodyY = -0.18 * w;
+    neckX = -0.5 * w;
+    headX = -0.38 * w + Math.sin(t * 31) * 0.02 * w;
     jaw = 0.2 + 0.95 * w;
+    legs[1].thigh = 0.18 * w;
   } else if (st === 'bite') {
     // Lunge: the head drives down and forward and the jaws slam shut.
     const s = clamp(sc / 0.12, 0, 1);
     const back = clamp((sc - 0.2) / 0.22, 0, 1);
-    pitch = 0.2 * s * (1 - back);
-    neckX = (0.5 * s - 0.1) * (1 - back);
-    headX = 0.3 * s * (1 - back);
-    jaw = 1.15 * (1 - s) + 0.05;
+    pitch = 0.5 * s * (1 - back);
+    bodyY = -0.62 * s * (1 - back);
+    neckX = (0.62 * s - 0.1) * (1 - back);
+    // He worries at what he has hold of.
+    headX = (0.34 * s + (sc > 0.13 ? Math.sin(sc * 44) * 0.05 : 0)) * (1 - back);
+    jaw = 1.15 * (1 - clamp((sc - 0.06) / 0.07, 0, 1)) + 0.05;
+    legs[0].thigh = -0.5 * s * (1 - back);
+    legs[0].shin = 0.4 * s * (1 - back);
+    legs[1].thigh = 0.42 * s * (1 - back);
   } else if (st === 'stompwind') {
     // Rear up on one leg, the other raised high.
     const w = ease3(u);
-    pitch = -0.32 * w;
-    bodyY = 0.35 * w;
-    legs[0].thigh = -0.95 * w;
-    legs[0].shin = 0.95 * w;
+    pitch = -0.42 * w;
+    bodyY = 0.45 * w;
+    legs[0].thigh = -1.35 * w;
+    legs[0].shin = 1.15 * w;
     legs[1].thigh = 0.25 * w;
     jaw = 0.5 * w;
     neckX = -0.2 * w;
@@ -463,10 +471,11 @@ export function animate(m, dt, ctx) {
     // Drive it down.
     const s = clamp(sc / 0.12, 0, 1);
     const back = clamp((sc - 0.25) / 0.35, 0, 1);
-    pitch = (-0.32 + 0.5 * s) * (1 - back);
-    bodyY = (0.35 - 0.55 * s) * (1 - back);
-    legs[0].thigh = (-0.95 + 1.05 * s) * (1 - back);
-    legs[0].shin = 0.95 * (1 - s);
+    pitch = (-0.42 + 0.68 * s) * (1 - back);
+    bodyY = (0.45 - 0.85 * s) * (1 - back);
+    legs[0].thigh = (-1.35 + 1.0 * s) * (1 - back);
+    legs[0].shin = 1.15 - 0.85 * s - 0.3 * back;
+    legs[1].thigh = 0.3 * s * (1 - back);
     jaw = 0.7 * (1 - back);
     headX = 0.2 * s * (1 - back);
   } else if (st === 'tailwind') {
@@ -528,7 +537,8 @@ export function animate(m, dt, ctx) {
 
   // Rage: the amber eye blazes.
   m.model.mat.emissive.setRGB(m.enraged ? 0.08 : 0, 0, 0);
-  return { rootY: 0, rootX: 0 };
+  // World 1 leaves the turn to the screen: once right round, the tail out behind it.
+  return { rootY: 0, rootX: 0, spin: st === 'tail' && m.serverAuthoritative ? ease3(clamp(sc / DUR.tail, 0, 1)) * TAU : 0 };
 }
 
 export function dead(m, dt, c) {

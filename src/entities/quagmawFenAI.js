@@ -19,3 +19,4 @@ export const holdsWarn = (m) => BY_TYPE[m.type].holdsWarn(m);
 export const think = (m, dt, c) => BY_TYPE[m.type].think(m, dt, c);
 export const animate = (m, dt, ctx) => BY_TYPE[m.type].animate(m, dt, ctx);
 export const dead = (m, dt, c) => BY_TYPE[m.type].dead(m, dt, c);
+export const gone = (m) => BY_TYPE[m.type].gone?.(m);

@@ -3,6 +3,8 @@ import { VEL, VELTHRA_COOLDOWN, VELTHRA_RAGE, VELTHRA_SKILLS, VELTHRA_STATES, pi
 import { VELTHRA_DEN, inVelthraDen } from '../data/velthraDen.js';
 import { TAU, angDiff, ease3, stateClock } from './beastMove.js';
 import { monsterDice, monsterEvents } from './monsterDice.js';
+import { crater, gust, later, rupture, scatter, shock, upheaval } from './impactFx.js';
+import { soilOf } from './strikeFx.js';
 
 /**
  * Velthra, the Briar Queen, in the Briarheart Hollow. She keeps to the great hollow (VELTHRA_DEN.ring), swaying
@@ -20,7 +22,6 @@ const ROSE = 0xff3a5a;
 const POLLEN = [VEL.pollen, VEL.sapHi, 0xfff6c0, VEL.leafHi];
 const PETALS = [VEL.petal, VEL.petalHi, VEL.petalLip, VEL.rose];
 const BLOOD = [VEL.blood, VEL.bloodHi, VEL.petal, VEL.roseHi];
-const THORN = [VEL.thorn, VEL.thornHi, VEL.rose, VEL.barkMid];
 
 export const FX = {
   spark: [VEL.roseHi, VEL.sapHi, 0xffffff],
@@ -96,7 +97,7 @@ function cut(m, k) {
   const side = k % 2 ? -1 : 1;
   const fx = Math.sin(m.yaw);
   const fz = Math.cos(m.yaw);
-  g.vfx.slashArc(m.x + fx * 1.5, m.y + 2.4 + (k % 3) * 0.5, m.z + fz * 1.5, m.yaw, { radius: s.l * 0.75, thick: 1.6, sweep: 2.1, color: k % 2 ? VEL.roseHi : ROSE, hot: 0xffffff, tilt: side * (0.5 + (k % 3) * 0.25), life: 0.26, sweepT: 0.11, forward: 1.5 });
+  gust(g, m.x, m.y, m.z, m.yaw, s.l * 0.95, { ...soilOf(m.type), chips: [VEL.petal, VEL.leaf, VEL.roseHi], hot: 0 }, { wide: 0.7, flip: side, secs: 0.09 });
   g.vfx.sparks(m.x + fx * s.l * 0.6, m.y + 1.6, m.z + fz * s.l * 0.6, [VEL.roseHi, VEL.thornHi, 0xffffff], 6, 4, 0.07, 0.3);
   g.audio.tone(520 - k * 40, 0.08, 'sawtooth', 0.06, -300);
 }
@@ -120,7 +121,7 @@ function eruptLine(m, l, w, from = 1.5) {
     }
     const x = m.x + fx * d;
     const z = m.z + fz * d;
-    g.fx.burst(x, m.y + 0.3, z, [0x5a4028, VEL.leaf, VEL.rose], 5, 3.5, 0.12, 0.5, 6, 2);
+    scatter(g, x, m.y + 0.3, z, [0x5a4028, VEL.leaf, VEL.rose], 5, 3.5, 0.12, 0.5, 6, 2);
   }
 }
 
@@ -156,31 +157,32 @@ function strikeFx(m, skill) {
       const ex = to.x + fx * (s.l - s.lunge);
       const ez = to.z + fz * (s.l - s.lunge);
       g.vfx.streak({ x: m.x + fx * 2, y: m.y + 2.6, z: m.z + fz * 2 }, { x: ex, y: m.y + 1.6, z: ez }, { color: ROSE, width: 0.5, life: 0.3 });
-      g.vfx.slashArc(ex - fx * 2, m.y + 1.8, ez - fz * 2, m.yaw, { radius: 2.6, thick: 1.2, sweep: 1.2, color: VEL.roseHi, hot: 0xffffff, tilt: Math.PI / 2, life: 0.3, sweepT: 0.1, forward: 2 });
-      g.fx.burst(ex, m.y + 1.4, ez, [VEL.roseHi, VEL.thornHi, VEL.sapHi], 14, 5, 0.12, 0.45, 4, 1);
+      rupture(g, m.x, m.y, m.z, m.yaw, 3, s.l, { ...soilOf(m.type), hot: VEL.rose }, { w: 1.2, secs: 0.14, up: 0.9 });
+      scatter(g, ex, m.y + 1.4, ez, [VEL.roseHi, VEL.thornHi, VEL.sapHi], 14, 5, 0.12, 0.45, 4, 1);
       g.audio.tone(180, 0.28, 'sawtooth', 0.12, -120);
     } else if (skill === 'thorns') {
       eruptLine(m, s.l, s.w);
-      g.fx.shockwave(m.x + fx * 3, y, m.z + fz * 3, 0x6a4a2a, 3.5);
+      rupture(g, m.x, m.y, m.z, m.yaw, 1.5, s.l, soilOf(m.type), { w: 2.1, secs: 0.42 });
       g.audio.tone(70, 0.6, 'sawtooth', 0.15, -20);
     } else if (skill === 'pollen') {
       m.puff = 1;
       g.vfx.glow(m.x + fx * 2.5, m.y + 6.5, m.z + fz * 2.5, VEL.pollen, 5, 0.5, { grow: 1.2 });
       for (let k = 0; k < 4; k++) {
         const d = 2 + k * 2.6;
-        g.vfx.ring(m.x + fx * d, y + 0.3, m.z + fz * d, { color: VEL.pollen, r0: 0.6, r1: s.w * (0.25 + k * 0.1), life: 0.6, thick: 0.18, gain: 0.5, delay: k * 0.08 });
+        later(g, 0.12 + k * 0.13, () => g.vfx.plume(m.x + fx * d, y + 1.6, m.z + fz * d, { color: [VEL.pollen, 0xb8a040, 0xe8dc8a], count: 9, spread: s.w * (0.16 + k * 0.07), out: 0.5, up: 0.3, size: 1.1 + k * 0.14, life: 1.8, grow: 2, alpha: 0.46, lift: -0.35, drag: 1.1, stagger: 0.12, dir: { x: fx * 4, z: fz * 4 } }));
       }
       g.audio.tone(240, 0.8, 'triangle', 0.08, -140);
     } else if (skill === 'leap') {
       // Up: a gust from the wings blows the pollen and petals flat.
-      g.fx.shockwave(m.x, y, m.z, VEL.leafHi, 4);
-      g.fx.burst(m.x, y + 1, m.z, [VEL.leafHi, VEL.pollen, VEL.petal], 18, 6, 0.12, 0.6, 3, 1);
+      shock(g, m.x, y, m.z, VEL.leafHi, 4);
+      scatter(g, m.x, y + 1, m.z, [VEL.leafHi, VEL.pollen, VEL.petal], 18, 6, 0.12, 0.6, 3, 1);
       g.audio.tone(140, 0.4, 'triangle', 0.1, 60);
       m.landed = false;
     } else if (skill === 'bloom') {
       eruptRing(m, s.r);
+      upheaval(g, m.x, m.y, m.z, 2.4, s.r, soilOf(m.type), { n: 14, secs: 0.24 });
       g.vfx.ring(m.x, y + 0.1, m.z, { color: VEL.bloodHi, r0: 0.6, r1: s.r * 1.05, life: 0.6, thick: 0.3, gain: 0.9 });
-      g.fx.burst(m.x, m.y + 7, m.z, BLOOD, 40, 7, 0.16, 1.1, 3, 2);
+      scatter(g, m.x, m.y + 7, m.z, BLOOD, 40, 7, 0.16, 1.1, 3, 2);
       g.vfx.flash(m.x, m.y + 6, m.z, VEL.bloodHi, 4, 0.3);
       g.audio.tone(60, 0.9, 'sawtooth', 0.18, -20);
     }
@@ -195,9 +197,9 @@ function landFx(m) {
   try {
     const at = m.leapTo || { x: m.x, z: m.z };
     const gy = g.world.heightAt(at.x, at.z);
-    g.fx.shockwave(at.x, gy, at.z, 0x6a4a2a, VELTHRA_SKILLS.leap.r * 0.8);
+    crater(g, at.x, gy, at.z, VELTHRA_SKILLS.leap.r * 0.6, soilOf(m.type));
     g.vfx.ring(at.x, gy + 0.15, at.z, { color: ROSE, r0: 0.6, r1: VELTHRA_SKILLS.leap.r, life: 0.5, thick: 0.24, gain: 0.8 });
-    g.fx.burst(at.x, gy + 0.6, at.z, [0x5a4028, VEL.leaf, VEL.petal, VEL.pollen], 26, 6, 0.15, 0.8);
+    scatter(g, at.x, gy + 0.6, at.z, [0x5a4028, VEL.leaf, VEL.petal, VEL.pollen], 26, 6, 0.15, 0.8);
     g.audio.tone(55, 0.6, 'sawtooth', 0.16, -25);
     const P = g.player?.pos;
     if (P && Math.hypot(P.x - at.x, P.z - at.z) < 30) g.shake(0.5);
@@ -649,8 +651,8 @@ export function dead(m, dt, c) {
     fl.land = true;
     try {
       const g = m.game;
-      g.fx.shockwave(m.x, m.y, m.z, 0x6a4a2a, 7);
-      g.fx.burst(m.x, m.y + 3, m.z, [...PETALS, VEL.leaf, VEL.sap], 50, 5, 0.16, 1.6, 2, 3);
+      shock(g, m.x, m.y, m.z, 0x6a4a2a, 7);
+      scatter(g, m.x, m.y + 3, m.z, [...PETALS, VEL.leaf, VEL.sap], 50, 5, 0.16, 1.6, 2, 3);
       g.shake(0.6);
       g.punch?.(0.4);
     } catch { /* node tests stub fx */ }

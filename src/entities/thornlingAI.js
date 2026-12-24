@@ -1,6 +1,7 @@
 import { clamp } from '../engine/voxel.js';
 import { VEL } from '../data/velthra.js';
 import { TAU, turn, strike, angDiff, stateClock, ease3, packmates } from './beastMove.js';
+import { scatter } from './impactFx.js';
 
 /**
  * Thornling: knee-high crawlers of living bramble that nest in packs along the root tunnel of the Briarheart
@@ -42,7 +43,7 @@ function volley(m, P) {
     const a = a0 + (i - (VOLLEY.n - 1) / 2) * VOLLEY.fan;
     g.spawnProjectile({ owner: 'enemy', kind: 'arrow', skill: 'poisonvolley', x: m.x + Math.sin(a) * 0.8, y: m.y + 0.8, z: m.z + Math.cos(a) * 0.8, vx: Math.sin(a) * VOLLEY.speed, vz: Math.cos(a) * VOLLEY.speed, vy: 0.4, gravity: 1.2, dmg: Math.max(2, m.def.dmg - 2), life: 1.1, r: 0.3 });
   }
-  g.fx.burst(m.x + Math.sin(a0) * 0.8, m.y + 0.9, m.z + Math.cos(a0) * 0.8, [VEL.sapHi, VEL.leafHi, VEL.rose], 8, 3, 0.08, 0.35);
+  scatter(g, m.x + Math.sin(a0) * 0.8, m.y + 0.9, m.z + Math.cos(a0) * 0.8, [VEL.sapHi, VEL.leafHi, VEL.rose], 8, 3, 0.08, 0.35);
   g.audio.tone(380, 0.12, 'square', 0.05, -200);
 }
 

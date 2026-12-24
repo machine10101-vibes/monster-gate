@@ -5,6 +5,8 @@ import { SKYREND_DEN, inSkyrendDen } from '../data/skyrendDen.js';
 import { TAU, angDiff, ease3, stateClock } from './beastMove.js';
 import { monsterDice, monsterEvents } from './monsterDice.js';
 import { sparkDice } from '../engine/sparkDice.js';
+import { crater, gust, later, rupture, scatter, shock, upheaval } from './impactFx.js';
+import { soilOf } from './strikeFx.js';
 
 /**
  * Skyrend, the Tempest Gryphon, on the cliff top of the Thunderhold Aerie. It keeps to the nest arena
@@ -55,17 +57,6 @@ const raging = (m) => m.enraged || m.hp < m.maxHp / 2;
 function ringOf(m) {
   const home = m.home || { x: m.x, z: m.z };
   return inSkyrendDen(home.x, home.z) ? SKYREND_DEN.ring : { x: home.x, z: home.z, r: SKYREND_DEN.ring.r };
-}
-
-/** Where a forward lunge of `reach` ends, by the same rule the World 1 server uses: never out of its ring. */
-function lungeTo(m, reach, ring) {
-  for (let d = reach; d > 0; d -= 0.5) {
-    const x = m.x + Math.sin(m.yaw) * d;
-    const z = m.z + Math.cos(m.yaw) * d;
-    if (Math.hypot(x - ring.x, z - ring.z) > ring.r - 2) continue;
-    return { x, z };
-  }
-  return { x: m.x, z: m.z };
 }
 
 /* ------------------------------------------------------------------ lightning marks on the ground */
@@ -159,6 +150,12 @@ function clearLeap(m) {
   }
 }
 
+/** Off this screen in the middle of a storm: its marks go with it. */
+export function gone(m) {
+  clearMarks(m);
+  clearLeap(m);
+}
+
 /** The ground marking for an attack's windup: a ring round it, a band ahead, the spot a pounce lands, or the marks. */
 function telegraph(m, skill, dur) {
   const s = SKYREND_SKILLS[skill];
@@ -194,12 +191,13 @@ function rakeCut(m, k, last) {
   const fz = Math.cos(m.yaw);
   if (last) {
     // The tail lash: a wide, low sweep round its flank.
-    g.vfx.slashArc(m.x + fx * 1, m.y + 1.2, m.z + fz * 1, m.yaw, { radius: s.l * 0.9, thick: 1.4, sweep: 2.6, color: SKY.cloudHi, hot: SKY.boltHi, tilt: side * 0.15, life: 0.3, sweepT: 0.14, forward: 1 });
-    g.fx.burst(m.x + fx * s.l * 0.6, m.y + 0.6, m.z + fz * s.l * 0.6, DUST, 10, 4, 0.12, 0.5, 6, 1);
+    gust(g, m.x, m.y, m.z, m.yaw, s.l * 1.15, soilOf(m.type), { wide: 1.2, flip: side, secs: 0.13 });
+    scatter(g, m.x + fx * s.l * 0.6, m.y + 0.6, m.z + fz * s.l * 0.6, DUST, 10, 4, 0.12, 0.5, 6, 1);
     g.audio.tone(140, 0.2, 'sawtooth', 0.08, -60);
     return;
   }
-  g.vfx.slashArc(m.x + fx * 2, m.y + 2.2 + (k % 3) * 0.4, m.z + fz * 2, m.yaw, { radius: s.l * 0.72, thick: 1.5, sweep: 2, color: k % 2 ? SKY.goldHi : STORM, hot: 0xffffff, tilt: side * (0.6 + (k % 3) * 0.2), life: 0.24, sweepT: 0.1, forward: 1.8 });
+  // The talons score the rock itself.
+  rupture(g, m.x + fz * side * 1.4, m.y, m.z - fx * side * 1.4, m.yaw - side * 0.22, 2.4, s.l, { ...soilOf(m.type), hot: STORM }, { w: 1.2, secs: 0.08, up: 0.8 });
   // Three furrows of talon light.
   for (let i = -1; i <= 1; i++) {
     const off = i * 0.7;
@@ -214,8 +212,10 @@ function strikeAt(g, x, z, r, big = false) {
   const y = g.world.heightAt(x, z);
   const R = sparkDice(x, z, 'skyrend-strike', big ? 1 : 0);
   g.vfx.bolt({ x: x + (R() - 0.5) * 6, y: y + 22, z: z + (R() - 0.5) * 6 }, { x, y: y + 0.1, z }, { color: 0xb8e4ff, width: big ? 0.42 : 0.3, jag: 0.6, seg: 11, branches: 2, life: 0.3 });
-  g.vfx.ring(x, y + 0.14, z, { color: STORM, r0: 0.3, r1: r * 1.1, life: 0.4, thick: 0.28, gain: 0.9 });
-  g.fx.burst(x, y + 0.4, z, SPARKS, big ? 16 : 10, 6, 0.1, 0.45, 6, 2);
+  g.vfx.ring(x, y + 0.14, z, { color: STORM, r0: 0.3, r1: r * 1.1, life: 0.35, thick: 0.2, gain: 0.7 });
+  crater(g, x, y, z, r * (big ? 0.8 : 0.62), { chips: [0x8a8a92, 0xb8b2a2, 0x5a5a66], dust: 0xc8ccd4, hot: STORM });
+  g.vfx.glow(x, y + 0.6, z, 0xb8e4ff, r * 1.1, 0.25);
+  scatter(g, x, y + 0.4, z, SPARKS, big ? 16 : 10, 6, 0.1, 0.45, 6, 2);
   g.vfx.scorch(x, z, r * 0.8, 0x1c2030, 0.45, 3);
 }
 
@@ -234,32 +234,31 @@ function strikeFx(m, skill) {
       rakeCut(m, 0, false);
     } else if (skill === 'pounce') {
       // Up: one great wing-beat flattens the dust.
-      g.fx.shockwave(m.x, y, m.z, 0xd8d4c6, 4.5);
-      g.fx.burst(m.x, y + 1, m.z, [...DUST, ...FEATHERS], 22, 6, 0.12, 0.6, 3, 1);
+      shock(g, m.x, y, m.z, 0xd8d4c6, 4.5);
+      g.vfx.plume(m.x, y + 0.3, m.z, { color: [0xd8d4c6, 0xc0bcae], count: 16, spread: 2, out: 7, up: 0.7, size: 1.2, life: 1, grow: 2.4, ring: true, alpha: 0.45, lift: 0.3, drag: 2 });
+      scatter(g, m.x, y + 1, m.z, [...DUST, ...FEATHERS], 22, 6, 0.12, 0.6, 3, 1);
       g.audio.tone(130, 0.4, 'triangle', 0.1, 60);
       m.landed = false;
     } else if (skill === 'gale') {
       // A wall of wind down the band: rings rolling outward and streaks of air and grit.
       for (let k = 0; k < 6; k++) {
         const d = 2 + k * 2.2;
-        g.vfx.ring(m.x + fx * d, y + 1.2, m.z + fz * d, { color: 0xdce8f4, r0: 0.8, r1: s.w * (0.3 + k * 0.06), life: 0.55, thick: 0.12, gain: 0.55, delay: k * 0.05, axis: { x: fx, y: 0, z: fz } });
+        g.vfx.ring(m.x + fx * d, y + 1.2, m.z + fz * d, { color: 0xdce8f4, r0: 0.8, r1: s.w * (0.3 + k * 0.06), life: 0.55, thick: 0.12, gain: 0.35, delay: k * 0.05, axis: { x: fx, y: 0, z: fz } });
+        // The wall of it: cloud and chalk dust driven flat along the ledge.
+        g.vfx.plume(m.x + fx * d, y + 0.9, m.z + fz * d, { color: [0xdfe6ec, 0xc8ccc8, 0xb8b2a2], count: 6, spread: s.w * (0.2 + k * 0.045), out: 0.8, up: 0.9, size: 1 + k * 0.12, life: 0.95, grow: 2.2, alpha: 0.48, lift: 0.5, drag: 1.2, stagger: 0.12, dir: { x: fx * 14, z: fz * 14 } });
+        g.vfx.debris(m.x + fx * d, y + 0.4, m.z + fz * d, { color: [...DUST, ...FEATHERS], count: 5, speed: 4, size: [0.05, 0.17], up: 3.6, spread: s.w * 0.3, life: 1.5, dir: { x: fx * 2.4, z: fz * 2.4 } });
       }
       for (let k = 0; k < 14; k++) {
         const across = (R() - 0.5) * s.w;
         const h0 = 0.4 + R() * 2.6;
         g.vfx.streak({ x: m.x + fx * 2 + fz * across, y: y + h0, z: m.z + fz * 2 - fx * across }, { x: m.x + fx * s.l + fz * across * 1.2, y: y + h0, z: m.z + fz * s.l - fx * across * 1.2 }, { color: 0xeaf2fa, width: 0.12, life: 0.3 + R() * 0.15 });
       }
-      g.fx.burst(m.x + fx * 4, y + 0.5, m.z + fz * 4, [...DUST, ...FEATHERS], 26, 9, 0.12, 0.8, 2, 1);
+      scatter(g, m.x + fx * 4, y + 0.5, m.z + fz * 4, [...DUST, ...FEATHERS], 26, 9, 0.12, 0.8, 2, 1);
       g.audio.tone(90, 0.7, 'sawtooth', 0.12, 40);
     } else if (skill === 'storm' || skill === 'tempest') {
       const pts = m.marks?.pts || skyrendMarks(skill, m.windAt?.x ?? m.x, m.windAt?.z ?? m.z, m.yaw);
       pts.forEach((p, i) => {
-        const delay = skill === 'tempest' ? (i < 6 ? 0 : 140) : i * 45;
-        setTimeout(() => {
-          try {
-            strikeAt(g, p.x, p.z, s.r, skill === 'tempest');
-          } catch { /* the game may be gone */ }
-        }, delay);
+        later(g, skill === 'tempest' ? (i < 6 ? 0 : 0.14) : i * 0.045, () => strikeAt(g, p.x, p.z, s.r, skill === 'tempest'));
       });
       clearMarks(m);
       g.vfx.flash(m.x, m.y + 12, m.z, 0xb8dcff, skill === 'tempest' ? 6 : 4, 0.35);
@@ -269,8 +268,15 @@ function strikeFx(m, skill) {
       // The thunderclap: rings of sound and light all round it.
       for (let k = 0; k < 3; k++) g.vfx.ring(m.x, y + 0.2 + k * 0.6, m.z, { color: k ? 0xdcefff : STORM, r0: 1, r1: s.r * (1 - k * 0.1), life: 0.5, thick: 0.3 - k * 0.06, gain: 0.9, delay: k * 0.06 });
       g.vfx.ring(m.x, y + 7, m.z, { color: 0xffffff, r0: 1, r1: 6, life: 0.3, thick: 0.2, gain: 1, axis: 'cam' });
-      g.fx.shockwave(m.x, y, m.z, 0xb8dcff, s.r);
-      g.fx.burst(m.x, y + 6, m.z, [...SPARKS, ...FEATHERS], 30, 8, 0.12, 0.7, 3, 2);
+      crater(g, m.x, m.y, m.z, s.r * 0.4, soilOf(m.type));
+      upheaval(g, m.x, m.y, m.z, s.r * 0.45, s.r, soilOf(m.type), { n: 12, secs: 0.12 });
+      // Lightning walks out along the ground from its feet.
+      for (let k = 0; k < 6; k++) {
+        const a = m.yaw + (k / 6) * TAU + 0.3;
+        const [ex, ez] = [m.x + Math.sin(a) * s.r, m.z + Math.cos(a) * s.r];
+        g.vfx.bolt({ x: m.x + Math.sin(a) * 1.5, y: y + 5, z: m.z + Math.cos(a) * 1.5 }, { x: ex, y: g.world.heightAt(ex, ez) + 0.15, z: ez }, { color: 0xb8e4ff, width: 0.26, jag: 0.7, seg: 8, branches: 1, life: 0.3 });
+      }
+      scatter(g, m.x, y + 6, m.z, [...SPARKS, ...FEATHERS], 30, 8, 0.12, 0.7, 3, 2);
       g.vfx.flash(m.x, m.y + 7, m.z, 0xdcefff, 5, 0.3);
       g.audio.tone(60, 0.8, 'sawtooth', 0.2, -20);
     }
@@ -286,9 +292,9 @@ function landFx(m) {
     const at = m.leapTo || { x: m.x, z: m.z };
     const gy = g.world.heightAt(at.x, at.z);
     const r = SKYREND_SKILLS.pounce.r;
-    g.fx.shockwave(at.x, gy, at.z, 0xd8d4c6, r * 0.85);
+    crater(g, at.x, gy, at.z, r * 0.62, soilOf(m.type));
     g.vfx.ring(at.x, gy + 0.15, at.z, { color: STORM, r0: 0.6, r1: r, life: 0.5, thick: 0.26, gain: 0.85 });
-    g.fx.burst(at.x, gy + 0.6, at.z, [...DUST, ...FEATHERS, SKY.boltHi], 30, 7, 0.15, 0.8);
+    scatter(g, at.x, gy + 0.6, at.z, [...DUST, ...FEATHERS, SKY.boltHi], 30, 7, 0.15, 0.8);
     g.vfx.bolt({ x: at.x + 2, y: gy + 20, z: at.z - 1 }, { x: at.x, y: gy + 3, z: at.z }, { color: 0xb8e4ff, width: 0.3, jag: 0.5, branches: 1, life: 0.22 });
     g.vfx.scorch(at.x, at.z, r * 0.7, 0x2a2a36, 0.4, 3);
     g.audio.tone(50, 0.7, 'sawtooth', 0.18, -25);
@@ -578,11 +584,14 @@ export function animate(m, dt, ctx) {
   let fast = k;
 
   if (wind === 'rake') {
-    bodyX = 0.12 * we;
-    crouch = 0.25 * we;
-    fore[0] = [-0.9 * we, 0.6 * we];
-    fold = 1 - 0.25 * we;
-    flap = 0.2 * we;
+    // Up on its haunches, one foreleg drawn back with the talons spread, wings half open to hold it there.
+    rear = 0.42 * we;
+    neckX = -0.2 * we;
+    headX = 0.25 * we;
+    fore[0] = [-1.75 * we, 0.9 * we];
+    fore[1] = [-0.5 * we, 0.4 * we];
+    fold = 1 - 0.5 * we;
+    flap = 0.45 * we;
     crest = Math.max(crest, 0.3 * we);
   } else if (hit === 'rake') {
     // The talons rake in turn, three times (five enraged); the last stroke is the tail.
@@ -593,20 +602,24 @@ export function animate(m, dt, ctx) {
     const swipe = Math.sin(f * Math.PI);
     const last = cutI === n - 1;
     if (!last) {
+      // One foreleg comes down through the blow as the other is drawn up for the next.
       const i = cutI % 2;
-      fore[i] = [-1.1 + 1.6 * ease3(f), 0.7 - 0.6 * f];
-      fore[1 - i] = [0.2, 0.1];
-      bodyZ = (i ? -1 : 1) * 0.08 * swipe;
-      neckY = (i ? 1 : -1) * 0.2 * swipe;
-      bodyX = 0.1;
+      const cut = ease3(clamp(f / 0.45, 0, 1));
+      fore[i] = [-1.75 + 2.1 * cut, 0.9 - 0.95 * cut];
+      fore[1 - i] = cutI === n - 2 ? [-0.5 * (1 - f), 0.3 * (1 - f)] : [-0.35 - 1.4 * ease3(f), 0.2 + 0.7 * f];
+      rear = 0.42 - 0.14 * Math.sin(cut * Math.PI) - (cutI === n - 2 ? 0.28 * ease3(f) : 0);
+      bodyZ = (i ? -1 : 1) * 0.2 * swipe;
+      neckY = (i ? 1 : -1) * 0.3 * swipe;
+      neckX = 0.18 * swipe;
+      headX = 0.2;
     } else {
       // It wheels its hindquarters round and the tail lashes across.
       bodyZ = 0.06 * swipe;
       tailLash = Math.sin(f * Math.PI * 1.5) * 1.1;
       rootX = 0;
     }
-    fold = 0.75;
-    flap = 0.25;
+    fold = 0.5;
+    flap = 0.45 - 0.5 * swipe;
     fast = kf;
     if (g && (m.cuts || 0) < n && ph >= m.cuts) {
       try {
@@ -872,8 +885,8 @@ export function dead(m, dt, c) {
     fl.land = true;
     try {
       const g = m.game;
-      g.fx.shockwave(m.x, m.y, m.z, 0xd8d4c6, 8);
-      g.fx.burst(m.x, m.y + 3, m.z, [...FEATHERS, ...SPARKS], 60, 6, 0.16, 1.6, 2, 3);
+      shock(g, m.x, m.y, m.z, 0xd8d4c6, 8);
+      scatter(g, m.x, m.y + 3, m.z, [...FEATHERS, ...SPARKS], 60, 6, 0.16, 1.6, 2, 3);
       for (let i = 0; i < 4; i++) {
         const a = (i / 4) * TAU;
         g.vfx.bolt({ x: m.x, y: m.y + 3, z: m.z }, { x: m.x + Math.cos(a) * 7, y: m.y + 0.2, z: m.z + Math.sin(a) * 7 }, { color: 0xb8e4ff, width: 0.2, jag: 0.5, branches: 1, life: 0.3 });

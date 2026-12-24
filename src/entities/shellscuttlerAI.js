@@ -1,6 +1,7 @@
 import { clamp } from '../engine/voxel.js';
 import { BELL } from '../data/bellwarden.js';
 import { TAU, turn, strike, angDiff, stateClock, ease3 } from './beastMove.js';
+import { scatter } from './impactFx.js';
 
 /**
  * Shellscuttler: dog-sized hermit crabs of the Sunken Belfry, each living in something the sea brought down
@@ -49,7 +50,7 @@ function flyGob(m, dt, P) {
   if (hitP || q.t > q.life) {
     m.gob = null;
     try {
-      g.fx.burst(q.x, y, q.z, [BELL.foam, BELL.brine, BELL.barnacle], 12, 3, 0.1, 0.45, 8, 2);
+      scatter(g, q.x, y, q.z, [BELL.foam, BELL.brine, BELL.barnacle], 12, 3, 0.1, 0.45, 8, 2);
       g.audio.tone(520, 0.12, 'square', 0.03, -300);
     } catch { /* node tests stub fx */ }
     if (hitP) P.hurt(Math.round(m.def.dmg * SPIT.dmgK), q.x - q.vx, q.z - q.vz, SPIT.knock);
@@ -154,7 +155,7 @@ export function think(m, dt, c) {
       const s = m.baseScale || 1;
       m.gob = { x: m.x + Math.sin(m.yaw) * 0.8 * s, z: m.z + Math.cos(m.yaw) * 0.8 * s, y: m.y + 0.55 * s, vx: Math.sin(m.yaw) * SPIT.v, vz: Math.cos(m.yaw) * SPIT.v, t: 0, life: SPIT.l / SPIT.v };
       g.audio.tone(300, 0.18, 'sawtooth', 0.04, -150);
-      g.fx.burst(m.gob.x, m.gob.y, m.gob.z, [BELL.foam, BELL.brine], 6, 2, 0.08, 0.3, 4, 1);
+      scatter(g, m.gob.x, m.gob.y, m.gob.z, [BELL.foam, BELL.brine], 6, 2, 0.08, 0.3, 4, 1);
     }
     return [0, 0];
   }

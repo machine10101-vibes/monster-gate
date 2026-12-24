@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { sparkDice } from './sparkDice.js';
 import { seedHash } from '../world/ambientClock.js';
 import { Sigils } from './sigil.js';
+import { WeaponTrail } from './trail.js';
 
 const TAU = Math.PI * 2;
 // The dice of the effect being made: fixed by its spot (sparkDice) while one is made, so the same blow throws the same
@@ -24,7 +25,11 @@ const MAX_HOT = 620;
 const MAX_RINGS = 28;
 /** Soft smoke, dust, steam and gas puffs, and solid chunks of debris, alive at once. */
 const MAX_PUFF = 240;
-const MAX_DEBRIS = 150;
+const MAX_DEBRIS = 190;
+/** Marks on the ground (scorches, rime, cracks) alive at once. */
+const MAX_DECALS = 20;
+/** Ribbons behind monsters' weapons, claws and tails alive at once. */
+const MAX_RIBBONS = 18;
 /** Flash lights: a big blast no longer steals the only light from the spell beside it. */
 const FLASH_LIGHTS = 3;
 const GRAVITY = 22;
@@ -373,7 +378,7 @@ class Trail {
 function markMaterial(color, seed) {
   const col = new THREE.Color(color);
   return new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5,
     uniforms: { uCol: { value: col }, uA: { value: 0 }, uSeed: { value: seed }, uRime: { value: col.r + col.g + col.b > 1.2 ? 1 : 0 } },
     vertexShader: `varying vec2 q; void main(){ q = (uv - 0.5) * 2.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: `uniform vec3 uCol; uniform float uA; uniform float uSeed; uniform float uRime; varying vec2 q;
@@ -395,6 +400,52 @@ function markMaterial(color, seed) {
         a *= mix(0.55 + 0.45 * blot, 0.42 + 0.75 * vein, uRime);
         if (a < 0.01) discard;
         gl_FragColor = vec4(uCol * mix(0.8 + 0.4 * blot, 0.9 + 0.25 * vein, uRime), clamp(a * uA, 0.0, 1.0));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
+/**
+ * Ground a heavy blow has broken: a pit where it landed and cracks run out from it, forking as they thin. `hot` lights
+ * the bottom of them (a molten maul, hellfire) and fades sooner than the cracks do.
+ */
+function crackMaterial(color, seed, hot) {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6,
+    uniforms: { uCol: { value: new THREE.Color(color) }, uHot: { value: new THREE.Color(hot || 0) }, uGlow: { value: hot ? 1 : 0 }, uA: { value: 0 }, uAge: { value: 0 }, uSeed: { value: seed } },
+    vertexShader: `varying vec2 q; void main(){ q = (uv - 0.5) * 2.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `uniform vec3 uCol; uniform vec3 uHot; uniform float uGlow; uniform float uA; uniform float uAge; uniform float uSeed; varying vec2 q;
+      float hash(vec2 p){ vec3 a = fract(p.xyx * vec3(.1031, .103, .0973)); a += dot(a, a.yzx + 33.33); return fract((a.x + a.y) * a.z); }
+      float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0 - 2.0*f);
+        return mix(mix(hash(i), hash(i + vec2(1,0)), f.x), mix(hash(i + vec2(0,1)), hash(i + 1.0), f.x), f.y); }
+      // Distance to the nearest of n cracks at this angle, each wandering as it goes out; far says how far it runs.
+      float crack(float ang, float r, float n, float off, out float far){
+        float k = ang / 6.28318 * n + off + (noise(vec2(ang * n * 0.16 + off, r * 7.0 + uSeed)) - 0.5) * 0.55 * r;
+        float id = mod(floor(k), n);
+        far = 0.5 + 0.5 * hash(vec2(id + off * 7.0, uSeed));
+        return abs(fract(k) - 0.5 + (hash(vec2(id, uSeed + off)) - 0.5) * 0.5) / n * 6.28318 * r;
+      }
+      void main(){
+        float r = length(q);
+        if (r > 1.0) discard;
+        float ang = atan(q.y, q.x) + 3.14159;
+        float run = clamp(uAge * 9.0, 0.0, 1.0);
+        float fa; float fb;
+        float a = crack(ang, r, 7.0, 0.0, fa);
+        float b = crack(ang, r, 13.0, 0.37, fb);
+        float wa = 0.05 * (1.0 - r / (fa * run + 0.001));
+        float wb = 0.028 * (1.0 - r / (fb * 0.72 * run + 0.001));
+        float line = max(1.0 - smoothstep(wa * 0.45, max(wa, 0.001), a), 0.8 * (1.0 - smoothstep(wb * 0.4, max(wb, 0.001), b)) * step(0.12, r));
+        line *= step(r, max(fa, fb * 0.72) * run);
+        float rag = noise(q * 9.0 + uSeed) * 0.1;
+        float pit = 1.0 - smoothstep(0.1, 0.24, r + rag);
+        float bruise = (1.0 - smoothstep(0.1, 0.62, r + rag * 2.0)) * 0.34;
+        float d = clamp(max(max(line, pit * 0.85), bruise), 0.0, 1.0);
+        float hot = uGlow * max(line, pit * 0.7) * clamp(1.0 - uAge * 0.62, 0.0, 1.0) * (1.0 - r * 0.6);
+        float al = clamp(max(d * uA, hot), 0.0, 1.0);
+        if (al < 0.01) discard;
+        gl_FragColor = vec4(mix(uCol * (0.75 + 0.5 * noise(q * 14.0)), uHot, hot), al);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -438,6 +489,7 @@ export class VFX {
     this.actors = [];
     this.trails = [];
     this.decals = [];
+    this.ribbons = [];
     this.rings = [];
     this.cam = new THREE.Vector3();
     this.m4 = new THREE.Matrix4();
@@ -639,7 +691,7 @@ export class VFX {
     return fixed(x, z, color, 13 + Math.round(radius * 10), () => {
       const w = this.game.world;
       const y = w.heightAt(x, z) + 0.04;
-      if (this.decals.length >= 14) this.dropDecal(this.decals.shift());
+      if (this.decals.length >= MAX_DECALS) this.dropDecal(this.decals.shift());
       const mat = markMaterial(color, R(0, 60));
       const mesh = new THREE.Mesh(this.planeGeo, mat);
       mesh.rotation.x = -Math.PI / 2;
@@ -649,6 +701,21 @@ export class VFX {
       mesh.renderOrder = 2;
       this.scene.add(mesh);
       this.decals.push({ mesh, t: 0, life, base: opacity, grow: radius * 2.3 });
+    });
+  }
+
+  /** The ground broken by a heavy blow, `radius` out; `hot` lights the cracks for a moment. */
+  crack(x, z, radius, o = {}) {
+    return fixed(x, z, 'crack', 7 + Math.round(radius * 10), () => {
+      if (this.decals.length >= MAX_DECALS) this.dropDecal(this.decals.shift());
+      const mesh = new THREE.Mesh(this.planeGeo, crackMaterial(o.color ?? 0x17120e, R(0, 60), o.hot));
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.rotation.z = R(0, TAU);
+      mesh.position.set(x, this.game.world.heightAt(x, z) + 0.045, z);
+      mesh.scale.setScalar(radius * 2);
+      mesh.renderOrder = 2;
+      this.scene.add(mesh);
+      this.decals.push({ mesh, t: 0, life: o.life ?? 3.2, base: o.opacity ?? 0.8, grow: radius * 2, still: true });
     });
   }
 
@@ -916,9 +983,28 @@ export class VFX {
     return self;
   }
 
+  /**
+   * A ribbon to draw behind a monster's weapon, claws or tail as it swings (src/entities/strikeFx.js): the same kind a
+   * hunter's weapon leaves. They are kept and lent out again, and one nobody adds to any more fades by itself. Null
+   * when all are out.
+   */
+  ribbon(owner, color, o = {}) {
+    let r = this.ribbons.find((k) => !k.owner);
+    if (!r) {
+      if (this.ribbons.length >= MAX_RIBBONS) return null;
+      r = { trail: new WeaponTrail(this.scene), owner: null, idle: 0 };
+      this.ribbons.push(r);
+    }
+    r.owner = owner;
+    r.idle = 0;
+    r.trail.clear();
+    r.trail.setStyle(color, o.life ?? 0.2, o.hot ?? 0xffffff, o.rake ?? 0);
+    return r;
+  }
+
   /** Straight bright streak that fades (rail shots, tracers). */
   streak(a, b, o = {}) {
-    const strip = this.makeStrip(2, o.color ?? 0xffffff, { white: 1, pow: 1.1, order: 10, flat: o.flat });
+    const strip = this.makeStrip(2, o.color ?? 0xffffff, { white: o.white ?? 1, pow: 1.1, order: 10, flat: o.flat });
     const width = o.width ?? 0.14;
     const life = o.life ?? 0.2;
     const pts = [a, b];
@@ -1305,6 +1391,12 @@ export class VFX {
   update(dt, camera) {
     this.time += dt;
     this.cam.copy(camera.position);
+    for (const r of this.ribbons) {
+      if (!r.owner) continue;
+      r.trail.update(dt);
+      r.idle = r.trail.samples.length ? 0 : r.idle + dt;
+      if (r.idle > 0.25) r.owner = null;
+    }
 
     for (const l of this.lights) {
       if (l.t > 0) {
@@ -1364,7 +1456,8 @@ export class VFX {
         continue;
       }
       d.mesh.material.uniforms.uA.value = d.base * (k < 0.08 ? k / 0.08 : 1 - Math.max(0, (k - 0.5) / 0.5));
-      d.mesh.scale.setScalar(d.grow * (0.7 + 0.3 * Math.min(1, d.t * 6)));
+      if (d.mesh.material.uniforms.uAge) d.mesh.material.uniforms.uAge.value = d.t;
+      d.mesh.scale.setScalar(d.still ? d.grow : d.grow * (0.7 + 0.3 * Math.min(1, d.t * 6)));
     }
 
     // glow sprites
@@ -1594,6 +1687,10 @@ export class VFX {
     this.trails.length = 0;
     for (const d of this.decals) this.dropDecal(d);
     this.decals.length = 0;
+    for (const r of this.ribbons) {
+      r.trail.clear();
+      r.owner = null;
+    }
     this.glows.length = 0;
     this.hots.length = 0;
     this.puffs.length = 0;

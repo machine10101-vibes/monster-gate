@@ -2,6 +2,7 @@ import { kneeLift } from './limbJoints.js';
 import { clamp } from '../engine/voxel.js';
 import { iceBurst } from '../systems/skillfx.js';
 import { monsterEvents } from './monsterDice.js';
+import { scatter, shock, spray } from './impactFx.js';
 
 /**
  * Ravenous Snow Yeti: brain and body language.
@@ -56,7 +57,7 @@ function clawHit(m, P, dmg, reach, arc, knock, fromX = m.x, fromZ = m.z) {
   if (arc < Math.PI && Math.abs(angDiff(m.yaw, Math.atan2(dx, dz))) > arc) return false;
   const g = m.game;
   if (!P.hurt(dmg, m.x, m.z, knock)) return false;
-  g.fx.burst(P.pos.x, P.pos.y + 1.1, P.pos.z, [0xe6f9ff, 0x9fdcff, 0xffffff], 10, 3.4, 0.09, 0.4);
+  scatter(g, P.pos.x, P.pos.y + 1.1, P.pos.z, [0xe6f9ff, 0x9fdcff, 0xffffff], 10, 3.4, 0.09, 0.4);
   P.chill?.(1.4);
   return true;
 }
@@ -148,7 +149,7 @@ function launchBoulders(m, P) {
     const slot = g.fx.telegraph(tx, gy, tz, 0, 'circle', 5.0, 0, COL, T);
     m.strikes.push({ kind: 'boulder', x: tx, z: tz, gy, t: 0, dur: T, slot, r: 5.0 });
   }
-  g.fx.burst(mx, my, mz, [0xe6f9ff, 0x7fd0ff, 0xffffff], 14, 3.4, 0.1, 0.5);
+  scatter(g, mx, my, mz, [0xe6f9ff, 0x7fd0ff, 0xffffff], 14, 3.4, 0.1, 0.5);
   g.audio.tone(90, 0.3, 'square', 0.13, -40);
   m.kick = 1;
 }
@@ -187,14 +188,14 @@ export function tickYetiStrikes(m, dt, P) {
     m.strikes.splice(i, 1);
     if (s.kind === 'boulder') {
       iceBurst(g, s.x, s.gy + 0.7, s.z, 2.4);
-      g.fx.shockwave(s.x, s.gy, s.z, 0xcdeeff, 2.4);
-      g.fx.ring(s.x, s.gy + 0.2, s.z, 0x7fd0ff, 18, 5, 0.1, 0.5);
-      g.fx.burst(s.x, s.gy + 0.5, s.z, ICE, 16, 4.4, 0.12, 0.7);
+      shock(g, s.x, s.gy, s.z, 0xcdeeff, 2.4);
+      spray(g, s.x, s.gy + 0.2, s.z, 0x7fd0ff, 18, 5, 0.1, 0.5);
+      scatter(g, s.x, s.gy + 0.5, s.z, ICE, 16, 4.4, 0.12, 0.7);
       g.shake(0.18);
       g.audio.tone(110, 0.25, 'square', 0.1, -50);
     } else {
-      g.fx.shockwave(s.x, s.gy, s.z, 0xcdeeff, 1.6);
-      g.fx.burst(s.x, s.gy + 0.4, s.z, ICE, 14, 3.2, 0.12, 0.7, 5, 6.5);
+      shock(g, s.x, s.gy, s.z, 0xcdeeff, 1.6);
+      scatter(g, s.x, s.gy + 0.4, s.z, ICE, 14, 3.2, 0.12, 0.7, 5, 6.5);
       for (let k = 0; k < 7; k++) {
         const a = Math.random() * TAU;
         const r = Math.random() * 0.8;
@@ -207,7 +208,7 @@ export function tickYetiStrikes(m, dt, P) {
     if (!P.dead && Math.hypot(P.pos.x - s.x, P.pos.z - s.z) < s.r + 0.2 && P.pos.y < s.gy + 1.6) {
       const dmg = s.kind === 'boulder' ? m.def.dmg + 1 : m.def.dmg;
       if (P.hurt(dmg, s.x, s.z, s.kind === 'boulder' ? 8 : 6)) {
-        g.fx.burst(P.pos.x, P.pos.y + 1, P.pos.z, ICE, 8, 3, 0.09, 0.35);
+        scatter(g, P.pos.x, P.pos.y + 1, P.pos.z, ICE, 8, 3, 0.09, 0.35);
         P.chill?.(s.kind === 'boulder' ? 2.4 : 1.8);
       }
     }
@@ -356,9 +357,9 @@ export function yetiThink(m, dt, c) {
       const tz = m.z + Math.cos(m.yaw) * 2.6;
       const gy = g.world.heightAt(tx, tz);
       slash(m, Math.PI / 2, { radius: 3.4, thick: 1.8, sweep: 2.8 });
-      g.fx.shockwave(tx, gy, tz, 0xcdeeff, 3.2);
-      g.fx.ring(tx, gy + 0.2, tz, COL, 20, 5.5, 0.11, 0.5);
-      g.fx.burst(tx, gy + 0.5, tz, ICE, 18, 4.6, 0.13, 0.8, 8, 4);
+      shock(g, tx, gy, tz, 0xcdeeff, 3.2);
+      spray(g, tx, gy + 0.2, tz, COL, 20, 5.5, 0.11, 0.5);
+      scatter(g, tx, gy + 0.5, tz, ICE, 18, 4.6, 0.13, 0.8, 8, 4);
       g.vfx.glow(tx, gy + 0.8, tz, COL, 4, 0.3, { grow: 0.7 });
       g.shake(0.4);
       g.punch(0.2);
@@ -394,7 +395,7 @@ export function yetiThink(m, dt, c) {
       m.vy = 11 * m.leapT;
       m.air = true;
       g.fx.dust(m.x, m.y, m.z, 8, 1.8, 0xe8f2fa);
-      g.fx.ring(m.x, m.y + 0.2, m.z, COL, 14, 4, 0.1, 0.4);
+      spray(g, m.x, m.y + 0.2, m.z, COL, 14, 4, 0.1, 0.4);
       g.audio.tone(130, 0.5, 'sawtooth', 0.12, 200);
       g.shake(0.12);
     }
@@ -412,9 +413,9 @@ export function yetiThink(m, dt, c) {
       m.y = Math.max(g.world.heightAt(m.x, m.z), m.y - 0);
       m.state = 'land';
       m.t = 0;
-      g.fx.shockwave(m.x, m.y, m.z, 0xcdeeff, 4.2);
-      g.fx.ring(m.x, m.y + 0.25, m.z, COL, 28, 7, 0.12, 0.6);
-      g.fx.burst(m.x, m.y + 0.5, m.z, ICE, 22, 5.5, 0.14, 0.9, 8, 4);
+      shock(g, m.x, m.y, m.z, 0xcdeeff, 4.2);
+      spray(g, m.x, m.y + 0.25, m.z, COL, 28, 7, 0.12, 0.6);
+      scatter(g, m.x, m.y + 0.5, m.z, ICE, 22, 5.5, 0.14, 0.9, 8, 4);
       g.vfx.glow(m.x, m.y + 0.8, m.z, COL, 5.5, 0.35, { grow: 0.8 });
       g.shake(0.55);
       g.punch(0.35);
@@ -452,8 +453,8 @@ export function yetiThink(m, dt, c) {
     turn(m, toP, 3, dt);
     if (!m.roarBlast && m.t > 0.25) {
       m.roarBlast = true;
-      g.fx.ring(m.x, m.y + 1.4, m.z, COL, 24, 6, 0.12, 0.6);
-      g.fx.shockwave(m.x, m.y, m.z, 0xcdeeff, 3.6);
+      spray(g, m.x, m.y + 1.4, m.z, COL, 24, 6, 0.12, 0.6);
+      shock(g, m.x, m.y, m.z, 0xcdeeff, 3.6);
       g.vfx.glow(m.x, m.y + 3.2, m.z, 0xbfeaff, 4, 0.4, { grow: 0.8 });
       g.shake(0.4);
       g.audio.tone(70, 0.9, 'sawtooth', 0.2, -25);
