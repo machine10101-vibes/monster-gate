@@ -15,7 +15,7 @@ import { voiceAt } from '../net/hunterSound.js';
 import { clockEvents, sparkDice } from '../engine/sparkDice.js';
 import { worldSeconds } from '../world/worldClock.js';
 import { FishingLine, LIGHT_AT, lineFits, NET_DIP_AT, NET_LIFT_AT, NIBBLE_AT, SNIP_AT, STRIKE_AT, gatherSound, gotFx, levelUpFx, lineShape, nodeByServerId, playGatherFx, rodTip, strokeEvents } from './gatherFx.js';
-import { CATCH_TIME, landsByHand } from './catchHaul.js';
+import { CATCH_TIME, SERVE_TIME, cooksByHand, landsByHand } from './catchHaul.js';
 import { fishingStatus, nextCast, spotLine, staysOnSpot } from './fishFeel.js';
 import { chopStand } from './chopStand.js';
 
@@ -48,6 +48,10 @@ const TOOL_HELD = { mine: 'pick', net: 'fishnet', rod: 'fishrod', chop: 'axe', l
 /** A net or pot is held up here for the catch, and a haul waits this long (seconds) for World 1's answer. */
 const NET_HOLD_AT = 0.86;
 const REPLY_HOLD = 3;
+/** How far from the middle of a campfire its cook stands. */
+const COOK_STAND = 1;
+/** From farther than this the hands do not reach the rotisserie over it: something stood in the way. */
+const COOK_REACH = 1.7;
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const fmtXp = (n) => (Math.abs(n - Math.round(n)) < 0.05 ? String(Math.round(n)) : n.toFixed(1));
@@ -398,7 +402,10 @@ export class Gathering {
       else if (s.kind === 'light') what = `Lighting ${GOODS[s.log].name.toLowerCase()}`;
       else if (s.kind === 'cook') {
         what = `Cooking ${s.fish.name.toLowerCase()}`;
-        if (s.ready) note = `${Math.round(burnChance(s.fish, g.progress.level('cooking')) * 100)}% chance to burn · move to stop`;
+        if (s.phase === 'serve') {
+          what = GOODS[s.made.id].name;
+          note = s.made.spill ? 'No room in the bag' : 'Into the bag';
+        } else if (s.ready) note = `${Math.round(burnChance(s.fish, g.progress.level('cooking')) * 100)}% chance to burn · move to stop`;
         else note = 'Walking to the fire…';
       } else {
         const st = fishingStatus({
@@ -1036,18 +1043,46 @@ export class Gathering {
     return best;
   }
 
+  /**
+   * Where to stand to cook on a fire: near enough for the hands to reach the rotisserie over it (cookSpit.js), a short
+   * step from here with nothing in the way, not with the hunter's own back between the camera and the spit, and across
+   * the fire from anyone already cooking there, so their spits do not cross.
+   */
   standByFire(fire) {
     const g = this.game;
     const p = g.player;
+    const others = (g.mmo?.hunterFigures?.() || []).filter((b) => b !== p && cooksByHand(b) && Math.hypot(b.pos.x - fire.x, b.pos.z - fire.z) < 2);
     const base = Math.atan2(p.pos.z - fire.z, p.pos.x - fire.x);
-    for (let i = 0; i < 8; i++) {
+    const cam = g.camera?.position;
+    const look = cam ? Math.atan2(cam.z - fire.z, cam.x - fire.x) : null;
+    let best = null;
+    let least = Infinity;
+    for (const i of [0, 1, -1, 2, -2, 3, -3, 4]) {
       const a = base + (i * Math.PI) / 4;
-      const x = fire.x + Math.cos(a) * 1.35;
-      const z = fire.z + Math.sin(a) * 1.35;
+      const x = fire.x + Math.cos(a) * COOK_STAND;
+      const z = fire.z + Math.sin(a) * COOK_STAND;
       if (!g.world.canStep(x, z, p.pos.y) || g.world.isWater(x, z)) continue;
-      return { x, z, face: Math.atan2(fire.x - x, fire.z - z) };
+      let cost = Math.abs(i) * 0.3 + (this.clearWalk(x, z) ? 0 : 8);
+      if (look != null) cost += 4 * Math.max(0, Math.cos(a - look) - 0.45);
+      for (const b of others) cost += 6 * Math.max(0, 1.7 - Math.hypot(b.pos.x - x, b.pos.z - z));
+      if (cost < least - 1e-6) {
+        least = cost;
+        best = { x, z, face: Math.atan2(fire.x - x, fire.z - z) };
+      }
     }
-    return null;
+    return best;
+  }
+
+  /** Whether the hunter can walk straight to (x, z), with no wall, stall or drop on the way. */
+  clearWalk(x, z) {
+    const w = this.game.world;
+    const p = this.game.player.pos;
+    const n = Math.max(1, Math.ceil(Math.hypot(x - p.x, z - p.z) / 0.3));
+    for (let i = 1; i <= n; i++) {
+      const at = { x: p.x + ((x - p.x) * i) / n, z: p.z + ((z - p.z) * i) / n };
+      if (!w.canStep(at.x, at.z, p.y) || w.resolve?.(at, 0.3)) return false;
+    }
+    return true;
   }
 
   /** Cook a raw fish on the nearest campfire. Keeps going until `count` are done, or the fish or the fire runs out. */
@@ -1098,21 +1133,47 @@ export class Gathering {
     return true;
   }
 
+  /** The fish on the spit, turned until it is done (src/systems/cookSpit.js); then taken off by hand (runServe). */
   runCook(s, dt, lvl) {
+    if (s.phase === 'serve') {
+      this.runServe(s, dt);
+      return;
+    }
     const g = this.game;
-    const dur = cookTime(lvl);
-    s.prevU = s.u;
-    s.u += dt / dur;
-    g.player.gAnim = { name: 'cook', u: Math.min(0.99, s.u) };
+    if (s.u === 0 && Math.hypot(g.player.pos.x - s.fire.x, g.player.pos.z - s.fire.z) > COOK_REACH) {
+      g.hud.toast("You can't get to the fire from here.", 1800);
+      this.cancel();
+      return;
+    }
+    s.u += dt / cookTime(lvl);
+    this.cookStroke(s, 'cook', s.raw);
     if (!this.fires.includes(s.fire) || s.fire.life <= 0) {
       g.hud.toast('The fire goes out.', 1400);
       this.cancel();
       return;
     }
     if (s.u < 1) return;
-    s.u -= 1;
-    s.prevU = 0;
+    s.u = 0;
     this.finishCook(s, lvl);
+  }
+
+  /** The cooked fish pulled off the spit, held up and put in the bag. It is the hunter's already: this is how it looks. */
+  runServe(s, dt) {
+    const g = this.game;
+    s.u += dt / SERVE_TIME;
+    this.cookStroke(s, 'serve', s.made.id, s.made.spill ? 1 : 0);
+    if (s.u < 1) return;
+    s.phase = 'work';
+    s.u = 0;
+    if (g.progress.good(s.raw) < 1 || s.left <= 0) this.cancel(true);
+  }
+
+  /** The cook's stroke this frame, for their own screen and everyone else's, with its sounds and sparks. */
+  cookStroke(s, name, fish, dip = 0) {
+    const p = this.game.player;
+    const prev = p.gAnim;
+    p.gAnim = { name, u: Math.min(1, s.u), dip, fish, at: [s.fire.x, s.fire.y, s.fire.z] };
+    this.playStrokes(prev, p, s.node);
   }
 
   finishCook(s, lvl) {
@@ -1137,17 +1198,16 @@ export class Gathering {
       if (burnt) {
         g.hud.toast(`You burn the ${fish.name.toLowerCase()}.`, 1600);
         g.hud.floatText(...g.screenOf(P.x, P.y + 3.4, P.z), `+1 ${GOODS[made].name}`, '');
-        gatherSound(g.audio, 'burnt');
       } else {
         g.hud.toast(`You cook the ${fish.name.toLowerCase()}.`, 1600);
-        gatherSound(g.audio, 'cooked');
         g.hud.floatText(...g.screenOf(P.x, P.y + 3.4, P.z), `+1 ${GOODS[made].name}`, 'gold');
       }
-      // The puff over the fire and the fish coming off it, on every screen nearby.
-      this.cookFx(s.fire, made, burnt, g.player);
-      g.mmo?.sendGatherFx?.('cook', { id: made, b: burnt ? 1 : 0 });
-    } else gatherSound(g.audio, burnt ? 'burnt' : 'cooked');
-    if (g.progress.good(s.raw) < 1 || s.left <= 0) this.cancel(true);
+    }
+    // Off the spit by hand, puff and all: the stroke itself shows it on every screen nearby (runServe). The word to
+    // World 1 is for a screen that does not know the stroke yet (onGatherFx).
+    if (added) g.mmo?.sendGatherFx?.('cook', { id: made, b: burnt ? 1 : 0 });
+    s.made = { id: made, spill: !added };
+    s.phase = 'serve';
   }
 
   /* -------------------------------- fishing -------------------------------- */
@@ -1277,11 +1337,14 @@ export class Gathering {
     this.fline.hide();
   }
 
-  /** What another screen needs to draw this hunter's line and splashes (the act's `fl`): the water spot fished, [x, y, z]. */
+  /**
+   * What another screen needs to draw this hunter's line and splashes, or their rotisserie (the act's `fl`): the water
+   * spot fished, or the fire cooked on, [x, y, z].
+   */
   shareLine() {
     const s = this.session;
-    if (!s || !s.ready || (s.kind !== 'rod' && s.kind !== 'net')) return null;
-    const n = s.node;
+    if (!s || !s.ready || (s.kind !== 'rod' && s.kind !== 'net' && s.kind !== 'cook')) return null;
+    const n = s.kind === 'cook' ? s.fire : s.node;
     return [n.x, n.y, n.z].every(Number.isFinite) ? [n.x, n.y, n.z] : null;
   }
 
@@ -1469,6 +1532,8 @@ export class Gathering {
       const def = LEVEL_SKILLS[msg.id];
       if (def) levelUpFx(this.game, actor.pos, def.color);
     } else if (msg.k === 'cook') {
+      // Taken off the rotisserie by hand, from the hunter's own stroke (src/systems/cookSpit.js).
+      if (cooksByHand(actor)) return;
       const P = actor.pos;
       let fire = null;
       let bd = 3.8;

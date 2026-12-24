@@ -9,6 +9,7 @@ import { dropRemoteFx, playRemoteSwingFx, remoteWeapon, tickRemoteFx } from '../
 import { dropRemoteGather, tickRemoteGather } from '../systems/gatherFx.js';
 import { dropBury } from '../systems/buryFx.js';
 import { dropCatch } from '../systems/catchHaul.js';
+import { dropSpit } from '../systems/cookSpit.js';
 import { cleanWornEnchants, wornEnchantDefs } from '../net/hunterFx.js';
 import { hunterVoice } from '../net/hunterSound.js';
 import { weaponFamily } from './weaponCombat.js';
@@ -467,6 +468,7 @@ export class RemoteHunter {
     dropRemoteGather(this);
     dropBury(this.body);
     dropCatch(this.body);
+    dropSpit(this.body);
     const b = this.body;
     // Their horse's geometry is shared by every horse of its kind: only the horse itself is let go.
     b.setMount(null, true);
