@@ -10,8 +10,37 @@ import { THRONE_GUARDS } from '../data/throneLords.js';
 const KNIGHTS = new Set(['demonknight', 'holyknight', 'keepwarden', ...THRONE_GUARDS]);
 const BITERS = new Set(['wraith', 'budgedragon', 'lavabudgedragon', 'darkelfscout', 'darkelfrogue', 'darkdwarfwarrior', 'orcscout', 'orcwarrior']);
 
-export function serverAnimState(type, state) {
+/**
+ * The strokes a monster has for World 1's one plain attack, its commonest first: [the state it winds up in, the state it
+ * strikes in, how many seconds into that state it bites]. Which one it is this time comes from dice every screen shares
+ * (strokeOf in src/entities/blow.js); the body is shown that much ahead, so that it bites as the blow lands.
+ */
+/** The same for those with a single stroke that take longer to bring it down than most. */
+const LEADS = { wraith: 0, demonknight: 0.05, holyknight: 0.05, keepwarden: 0.05, darkdwarfcannoneer: 0, darkdwarfhunter: 0 };
+
+const O = ['windO', 'strikeO'];
+const S = ['windS', 'strikeS'];
+const L = ['windL', 'dash'];
+const STROKES = {
+  pirate: [O, S, L], corsair: [S, L, O], firstmate: [O, S], cursedpirate: [['windC', 'strikeC1'], ['windG', 'strikeG']], drownedpirate: [['windG', 'strikeG'], ['windC', 'strikeC1']],
+  // The beasts: jaws, claws and the whole weight of them, each as it hunts.
+  darksycledragon: [['windup', 'windup', 0], ['windup', 'windup', 0], ['windup', 'windup', 0]], volcanum: [['windup', 'windup', 0], ['windup', 'windup', 0], ['windup', 'windup', 0]],
+  trex: [['bitewind', 'bite', 0.13], ['stompwind', 'stomp', 0.14], ['tailwind', 'tail', 0.26]],
+  timberwolf: [['snapwind', 'snap', 0.1], ['lungewind', 'lunge', 0.24]], giantsnowwolf: [['snapwind', 'snap', 0.1], ['lungewind', 'lunge', 0.24]],
+  oasiscroc: [['bitewind', 'bite', 0.12], ['lungewind', 'lunge', 0.24]], sandworm: [['slamwind', 'slam', 0.2], ['sweepwind', 'sweep', 0.16]],
+  scorpion: [['stingwind', 'sting', 0.14], ['windup', 'snap', 0.12]], tiger: [['swipewind', 'swipe1', 0.08], ['windup', 'leap', 0.32], ['swipewind', 'swipe3', 0.36]],
+  raptor: [['bitewind', 'bite', 0.09], ['windup', 'leap', 0.26]], bogling: [['bitewind', 'bite', 0.1], ['slamwind', 'slam', 0.18]],
+  gloamhound: [['pouncewind', 'pounce', 0.28], ['bitewind', 'bite', 0.1]], sickleraptor: [['pouncewind', 'pounce', 0.2]],
+  darkelfblade: [S, L, O], shadowguard: [O, S], darkdwarfaxe: [S, O], slagmaster: [O, S], cyclopsbrute: [S, O], herdmaster: [O, S], cinderthrall: [S, O], furnacewarden: [O, S], hellbrute: [S, O], chainwarden: [O, S], tombjackal: [S, L, O],
+};
+export const strokesOf = (type) => STROKES[type]?.length || 1;
+/** How long before the blow lands a body is shown striking, in seconds. */
+export const leadOf = (type, stroke = 0) => STROKES[type]?.[stroke]?.[2] ?? LEADS[type] ?? 0.1;
+
+export function serverAnimState(type, state, stroke = 0) {
   const s = String(state || 'idle');
+  const way = (s === 'windup' || s === 'attack') && STROKES[type]?.[stroke];
+  if (way) return way[s === 'windup' ? 0 : 1];
   if (KNIGHTS.has(type)) return s === 'windup' ? 'wind' : s === 'attack' ? 'strike' : s;
   if (type === 'boar') return s === 'attack' ? 'charge' : s;
   if (BITERS.has(type)) return s === 'attack' ? 'bite' : s;

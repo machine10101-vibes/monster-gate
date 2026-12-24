@@ -16,6 +16,9 @@ import { HELL, HELL_BOLT } from '../data/pitTyrant.js';
 import { SUN, TOMB_BOLT } from '../data/greatSphinx.js';
 import { buildChainWarden, buildCinderThrall, buildCyclopsBrute, buildCyclopsHurler, buildEmbalmer, buildEmberCaster, buildFlamecaller, buildFurnaceWarden, buildHellcaller, buildHerdmaster, buildRavager, buildStoneSeer, buildSunVizier, buildTombJackal } from './giantModel.js';
 import { monsterDice, monsterEvents } from './monsterDice.js';
+import { blowTime, worldBlow } from './blow.js';
+import { castPose, swingPose } from './strokes.js';
+import { scatter, shock, spray } from './impactFx.js';
 
 /**
  * The Pirate and the Cursed Pirate: brains and body language.
@@ -53,6 +56,8 @@ const GHOST = [0x6aff9a, 0xb8ffd0, 0x3ad87a];
 const DEEP = [0x6ae8ff, 0xb8f4ff, 0x3ab8d8];
 const BONES = [0xd9cfb4, 0xe6dcc2, 0xa09474, 0x6aff9a];
 
+/** The poses here keep the blow's own time (src/entities/strokes.js): Monster.animate need not show them ahead of it. */
+export const LEAD = 0;
 export const TYPES = new Set(['pirate', 'cursedpirate', 'corsair', 'drownedpirate', 'gunner', 'firstmate', 'darkelfblade', 'darkelfhexer', 'shadowguard', 'darkdwarfaxe', 'darkdwarfbolt', 'slagmaster', 'cyclopsbrute', 'cyclopshurler', 'herdmaster', 'stoneseer', 'cinderthrall', 'embercaster', 'furnacewarden', 'flamecaller', 'hellbrute', 'hellcaller', 'chainwarden', 'tombjackal', 'embalmer', 'sunvizier']);
 /** Those who stand off and shoot down a marked line: the gunner's pistol, the hexer's bolt of shadow, the arbalest's crossbow, a giant's boulder, a cinderkin's fire, a demon's burning skull, the tomb's scarabs and its noon. */
 const SHOOTERS = new Set(['gunner', 'darkelfhexer', 'darkdwarfbolt', 'cyclopshurler', 'stoneseer', 'embercaster', 'flamecaller', 'hellcaller', 'embalmer', 'sunvizier']);
@@ -67,7 +72,6 @@ const CINDERKIN = new Set(['cinderthrall', 'embercaster', 'furnacewarden', 'flam
 /** The demons of Hellmaw and the dead guard of the Tomb of Riddles: blood-red fire, and gold. */
 const DEMONS = new Set(['hellbrute', 'hellcaller', 'chainwarden']);
 const ENTOMBED = new Set(['tombjackal', 'embalmer', 'sunvizier']);
-const arcTint = (m, color) => (DEMONS.has(m.type) ? { color: HELL.fire, hot: HELL.white } : ENTOMBED.has(m.type) ? { color: SUN.gold, hot: SUN.white } : ELVES.has(m.type) ? { color: NOCT.violet, hot: NOCT.violetHi } : DWARFS.has(m.type) ? { color: EMBER.fire, hot: EMBER.fireHi } : GIANTS.has(m.type) ? { color: OGRE.dust, hot: OGRE.rockHi } : CINDERKIN.has(m.type) ? { color: MAGMA.fire, hot: MAGMA.fireHi } : { color, hot: 0xffffff });
 /** What each shooter throws, and the line it marks first. */
 const SHOT = {
   darkelfhexer: ['hexbolt', HEX_BOLT], darkdwarfbolt: ['ironbolt', IRON_BOLT],
@@ -280,7 +284,7 @@ const _mat4 = new THREE.Matrix4();
 export function ghostBlade(m, color = 0x4dff8a, life = 0.28, opacity = 0.55) {
   const sword = m.model.parts.sword;
   const g = m.game;
-  if (!sword || !g?.scene) return;
+  if (!sword || !g?.scene || !g.vfx?.add) return;
   sword.updateWorldMatrix(true, true);
   const meshes = [];
   sword.traverse((o) => o.isMesh && meshes.push(o));
@@ -295,24 +299,19 @@ export function ghostBlade(m, color = 0x4dff8a, life = 0.28, opacity = 0.55) {
     grp.add(c);
   }
   g.scene.add(grp);
-  const t0 = performance.now();
-  const tick = () => {
-    const k = (performance.now() - t0) / 1000 / life;
-    if (k >= 1 || !grp.parent) {
+  // It fades on the game's own clock, like everything else that is drawn.
+  g.vfx.add({
+    update() {
+      const k = this.t / life;
+      if (k >= 1) return false;
+      mat.opacity = opacity * (1 - k) ** 1.4;
+      return true;
+    },
+    dispose() {
       g.scene.remove(grp);
       mat.dispose();
-      return;
-    }
-    mat.opacity = opacity * (1 - k) ** 1.4;
-    requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
-}
-
-function bladeTip(m) {
-  const s = m.model.parts.sword;
-  s.updateWorldMatrix(true, false);
-  return new THREE.Vector3(0, 40 * S, 3 * S).applyMatrix4(s.matrixWorld);
+    },
+  });
 }
 
 /* ------------------------------------------------------------------ */
@@ -419,7 +418,7 @@ function pirateThink(m, dt, c) {
       if (st === 'windL') {
         m.state = 'dash';
         g.audio.tone(70, 0.3, 'square', 0.1, 100);
-        g.fx.ring(m.x, m.y + 0.2, m.z, 0xd9c9a0, 8, 2.4, 0.08, 0.35);
+        spray(g, m.x, m.y + 0.2, m.z, 0xd9c9a0, 8, 2.4, 0.08, 0.35);
       } else if (st === 'windP') {
         m.state = 'strikeP';
         m.kick = 1;
@@ -443,7 +442,7 @@ function pirateThink(m, dt, c) {
     if (!m.hitDone && dist < m.radius + 1.45 && reachable(m, P)) {
       m.hitDone = true;
       if (!P.dead && P.hurt(m.def.dmg + 1, m.x, m.z, 9)) {
-        g.fx.burst(P.pos.x, P.pos.y + 1.1, P.pos.z, [0xfff2c0, 0xff5a46, 0xffffff], 10, 3.4, 0.09, 0.4);
+        scatter(g, P.pos.x, P.pos.y + 1.1, P.pos.z, [0xfff2c0, 0xff5a46, 0xffffff], 10, 3.4, 0.09, 0.4);
         g.shake(0.15);
       }
       g.vfx.hit(m.x + Math.sin(m.yaw) * 1.3, m.y + 1.0, m.z + Math.cos(m.yaw) * 1.3, Math.sin(m.yaw), Math.cos(m.yaw), 0xffe2a0, 0.8);
@@ -493,19 +492,20 @@ function firePistol(m, ax, ay, az, looksOnly) {
   // The hexer's bolt leaves the knot of shadow in its hand; a giant's boulder, a cinderkin's fire and the rest leave theirs.
   if (gun && (hex || rock || fire || tint)) gun.getWorldPosition(at);
   const dist = Math.hypot(ax - m.x, az - m.z);
+  m.shotAt = [ax, ay, az];
   const T = looksOnly ? Math.max(0.12, felBoltMs(dist) / 1000 - (m.t || 0)) : Math.max(0.12, dist / FEL_BOLT.speed);
   const life = looksOnly ? T : T + (FEL_BOLT.carry + 2) / FEL_BOLT.speed;
   g.spawnProjectile?.({ owner: 'enemy', kind: SHOT[m.type]?.[0] || 'pistolshot', x: at.x, y: at.y, z: at.z, vx: (ax - at.x) / T, vy: (ay - at.y) / T, vz: (az - at.z) / T, dmg: looksOnly ? 0 : m.def.dmg, life, r: 0.3, ...(looksOnly ? { cosmetic: true, pierce: true } : {}) });
   if (hex) {
     g.vfx?.flash?.(at.x, at.y, at.z, NOCT.violet, 2.4, 0.16);
-    g.fx.burst(at.x, at.y, at.z, [NOCT.violetHi, NOCT.violet, NOCT.violetDeep, NOCT.shadowHi], 12, 5, 0.09, 0.3, 0, 0.6);
+    scatter(g, at.x, at.y, at.z, [NOCT.violetHi, NOCT.violet, NOCT.violetDeep, NOCT.shadowHi], 12, 5, 0.09, 0.3, 0, 0.6);
     g.audio.tone(300, 0.3, 'triangle', 0.12, -180);
     g.audio.tone(70, 0.25, 'sawtooth', 0.07, 30);
     return;
   }
   if (rock) {
     // A thrown boulder: the grunt of the throw and grit off the hand.
-    g.fx.burst(at.x, at.y, at.z, [OGRE.dust, OGRE.rock, OGRE.rockHi], 8, 3.4, 0.1, 0.3, 4, 0.5);
+    scatter(g, at.x, at.y, at.z, [OGRE.dust, OGRE.rock, OGRE.rockHi], 8, 3.4, 0.1, 0.3, 4, 0.5);
     if (m.type === 'stoneseer') g.vfx?.flash?.(at.x, at.y, at.z, OGRE.eye, 2.2, 0.16);
     g.audio.tone(96, 0.24, 'sawtooth', 0.12, -30);
     g.audio.tone(240, 0.12, 'triangle', 0.08, -160);
@@ -513,7 +513,7 @@ function firePistol(m, ax, ay, az, looksOnly) {
   }
   if (fire) {
     g.vfx?.flash?.(at.x, at.y, at.z, MAGMA.fire, m.type === 'flamecaller' ? 3.2 : 2.4, 0.16);
-    g.fx.burst(at.x, at.y, at.z, [MAGMA.white, MAGMA.fireHi, MAGMA.fire, MAGMA.fireDeep], 12, 5, 0.09, 0.3, -1, 0.6);
+    scatter(g, at.x, at.y, at.z, [MAGMA.white, MAGMA.fireHi, MAGMA.fire, MAGMA.fireDeep], 12, 5, 0.09, 0.3, -1, 0.6);
     g.audio.tone(210, 0.3, 'sawtooth', 0.11, -120);
     g.audio.tone(60, 0.25, 'triangle', 0.08, 30);
     return;
@@ -522,14 +522,14 @@ function firePistol(m, ax, ay, az, looksOnly) {
     // A demon's skull goes screaming; the tomb's scarabs whirr, and its noon rings like struck glass.
     const demon = tint === HELL;
     g.vfx?.flash?.(at.x, at.y, at.z, demon ? HELL.fire : SUN.sun, m.type === 'sunvizier' ? 3.2 : 2.4, 0.16);
-    g.fx.burst(at.x, at.y, at.z, demon ? [HELL.white, HELL.fireHi, HELL.fire, HELL.fireDeep] : [SUN.white, SUN.sunHi, SUN.gold, SUN.lapis], 12, 5, 0.09, 0.3, -1, 0.6);
+    scatter(g, at.x, at.y, at.z, demon ? [HELL.white, HELL.fireHi, HELL.fire, HELL.fireDeep] : [SUN.white, SUN.sunHi, SUN.gold, SUN.lapis], 12, 5, 0.09, 0.3, -1, 0.6);
     g.audio.tone(demon ? 260 : 680, 0.3, demon ? 'sawtooth' : 'triangle', 0.1, demon ? -170 : 240);
     g.audio.tone(demon ? 54 : 340, 0.25, 'triangle', 0.08, 30);
     return;
   }
   if (quarrel) {
     // The crossbow: no flame and no smoke, only the string's crack and a few sparks off the steel.
-    g.fx.burst(at.x, at.y, at.z, [EMBER.spark, EMBER.fire, EMBER.iron], 6, 3, 0.07, 0.2, 2, 0.4);
+    scatter(g, at.x, at.y, at.z, [EMBER.spark, EMBER.fire, EMBER.iron], 6, 3, 0.07, 0.2, 2, 0.4);
     g.audio.tone(520, 0.09, 'square', 0.1, -380);
     g.audio.tone(140, 0.16, 'triangle', 0.1, -60);
     return;
@@ -537,7 +537,7 @@ function firePistol(m, ax, ay, az, looksOnly) {
   const fx = Math.sin(m.yaw);
   const fz = Math.cos(m.yaw);
   g.vfx?.flash?.(at.x, at.y, at.z, 0xffb040, 2.6, 0.14);
-  g.fx.burst(at.x, at.y, at.z, [0xfff0c0, 0xffb040, 0xff6a1e, 0xffffff], 12, 6, 0.09, 0.22, 2, 0.5);
+  scatter(g, at.x, at.y, at.z, [0xfff0c0, 0xffb040, 0xff6a1e, 0xffffff], 12, 6, 0.09, 0.22, 2, 0.5);
   for (let i = 0; i < 3; i++) g.vfx?.puff?.(at.x + fx * i * 0.4, at.y + 0.08 * i, at.z + fz * i * 0.4, fx * (1.2 - i * 0.25), 0.45, fz * (1.2 - i * 0.25), [0x6a6a72, 0x8a8a92, 0x4a4a52][i], 0.7 + i * 0.2, 1.2);
   g.audio.tone(110, 0.22, 'square', 0.14, -70);
   g.audio.tone(980, 0.08, 'sawtooth', 0.06, -760);
@@ -550,12 +550,10 @@ function strikePirate(m, P) {
   const dmg = m.def.dmg;
   const col = [0xfff2c0, 0xffb347, 0xffffff];
   if (m.atk === 'overhead') {
-    g.vfx.slashArc(m.x + s * 0.3, m.y + 1.5, m.z + c * 0.3, m.yaw, { radius: 2.3, thick: 1.15, sweep: 2.4, color: 0xffe2a0, hot: 0xffffff, tilt: 1.45, life: 0.26, sweepT: 0.12, tail: 0.9 });
     g.fx.dust(m.x + s * 2.0, m.y, m.z + c * 2.0, 4, 1.4, 0xd9c9a0);
     g.audio.tone(170, 0.2, 'square', 0.1, -110);
     hurtLine(m, P, 2.9, 0.95, dmg + 1, 7, col);
   } else {
-    g.vfx.slashArc(m.x + s * 0.2, m.y + 1.1, m.z + c * 0.2, m.yaw, { radius: 2.5, thick: 1.0, sweep: 2.5, color: 0xe6f0ff, hot: 0xffffff, tilt: 0.12, flip: -1, life: 0.22, sweepT: 0.1, tail: 0.9 });
     g.audio.tone(240, 0.16, 'square', 0.09, -140);
     hurtArc(m, P, 3.0, 1.15, dmg, 6, col);
   }
@@ -592,7 +590,7 @@ function strikeCursed(m, P, step) {
   g.vfx.slashArc(m.x + s * 0.3, m.y + 1.4, m.z + c * 0.3, m.yaw, {
     radius: 2.7, thick: 1.4, sweep: 2.8, color: 0x3aff7a, hot: 0xd8ffe0, tilt, flip: step === 2 ? -1 : 1, life: 0.32, sweepT: 0.14, tail: 0.95,
   });
-  g.fx.burst(m.x + s * 2.0, m.y + 1.0, m.z + c * 2.0, GHOST, 8, 3, 0.1, 0.5, 2, 1.5);
+  scatter(g, m.x + s * 2.0, m.y + 1.0, m.z + c * 2.0, GHOST, 8, 3, 0.1, 0.5, 2, 1.5);
   g.audio.tone(step === 3 ? 90 : 140, 0.25, 'sawtooth', 0.1, -100);
   ghostBlade(m, 0x4dff8a, 0.3, 0.6);
   if (step === 3) {
@@ -608,17 +606,16 @@ function smashCursed(m, P) {
   const ix = m.x + s * 1.6;
   const iz = m.z + c * 1.6;
   const gy = g.world.heightAt(ix, iz);
-  g.fx.shockwave(ix, gy, iz, 0x9fffc0, 3.2);
-  g.fx.ring(ix, gy + 0.25, iz, 0x3aff7a, 24, 5.4, 0.12, 0.55);
-  g.fx.burst(ix, gy + 0.5, iz, [0x6aff9a, 0xd9cfb4, 0xffffff], 18, 4.4, 0.12, 0.8, 7, 3);
+  shock(g, ix, gy, iz, 0x9fffc0, 3.2);
+  spray(g, ix, gy + 0.25, iz, 0x3aff7a, 24, 5.4, 0.12, 0.55);
+  scatter(g, ix, gy + 0.5, iz, [0x6aff9a, 0xd9cfb4, 0xffffff], 18, 4.4, 0.12, 0.8, 7, 3);
   g.vfx.glow(ix, gy + 0.6, iz, 0x3aff7a, 4.5, 0.4, { grow: 0.8 });
-  g.vfx.slashArc(m.x + s * 0.3, m.y + 1.5, m.z + c * 0.3, m.yaw, { radius: 2.6, thick: 1.5, sweep: 2.4, color: 0x3aff7a, hot: 0xd8ffe0, tilt: 1.45, life: 0.34, sweepT: 0.14, tail: 0.95 });
   ghostBlade(m, 0x4dff8a, 0.36, 0.65);
   g.shake(0.35);
   g.punch?.(0.25);
   g.audio.tone(55, 0.5, 'square', 0.16, -20);
   if (!P.dead && P.pos.y < m.y + 2.6 && Math.hypot(P.pos.x - m.x, P.pos.z - m.z) < 3.0) {
-    if (P.hurt(m.def.dmg + 3, m.x, m.z, 11)) g.fx.burst(P.pos.x, P.pos.y + 1.1, P.pos.z, [0x6aff9a, 0xd9cfb4, 0xffffff], 12, 3.6, 0.1, 0.5);
+    if (P.hurt(m.def.dmg + 3, m.x, m.z, 11)) scatter(g, P.pos.x, P.pos.y + 1.1, P.pos.z, [0x6aff9a, 0xd9cfb4, 0xffffff], 12, 3.6, 0.1, 0.5);
   }
 }
 
@@ -651,7 +648,7 @@ function cursedThink(m, dt, c) {
       m.state = 'chase';
       m.cd = Math.min(m.cd, 0.8);
       g.audio.tone(70, 0.5, 'sawtooth', 0.08, -20);
-      g.fx.burst(m.x, m.y + 1.6, m.z, GHOST, 6, 1.8, 0.09, 0.6, -0.5, 0.5);
+      scatter(g, m.x, m.y + 1.6, m.z, GHOST, 6, 1.8, 0.09, 0.6, -0.5, 0.5);
     } else [mvx, mvz] = patrol(m, dt, 0.8);
   } else if (st === 'chase') {
     if ((!sees && dist > m.def.aggro * 1.6) || camp > 50) {
@@ -761,22 +758,17 @@ export function serverState(m, next) {
   const k = m.baseScale || 1;
   try {
     if (next === 'strikeO') {
-      g.vfx.slashArc(m.x + s * 0.3, m.y + 1.5 * k, m.z + c * 0.3, m.yaw, { radius: 2.3 * k, thick: 1.15, sweep: 2.4, ...arcTint(m, 0xffe2a0), tilt: 1.45, life: 0.26, sweepT: 0.12, tail: 0.9 });
-      g.fx.dust(m.x + s * 2.0, m.y, m.z + c * 2.0, 4, 1.4, 0xd9c9a0);
       g.audio.tone(170, 0.2, 'square', 0.1, -110);
     } else if (next === 'strikeS') {
-      g.vfx.slashArc(m.x + s * 0.2, m.y + 1.1 * k, m.z + c * 0.2, m.yaw, { radius: 2.5 * k, thick: 1.0, sweep: 2.5, ...arcTint(m, 0xe6f0ff), tilt: 0.12, flip: -1, life: 0.22, sweepT: 0.1, tail: 0.9 });
       g.audio.tone(240, 0.16, 'square', 0.09, -140);
     } else if (next === 'strikeC1') {
-      g.vfx.slashArc(m.x + s * 0.3, m.y + 1.4 * k, m.z + c * 0.3, m.yaw, { radius: 2.7 * k, thick: 1.4, sweep: 2.8, color: glowOf(m), hot: 0xd8ffe0, tilt: 0.75, life: 0.32, sweepT: 0.14, tail: 0.95 });
-      g.fx.burst(m.x + s * 2.0, m.y + 1.0, m.z + c * 2.0, ghostOf(m), 8, 3, 0.1, 0.5, 2, 1.5);
+      scatter(g, m.x + s * 2.0, m.y + 1.0, m.z + c * 2.0, ghostOf(m), 8, 3, 0.1, 0.5, 2, 1.5);
       g.audio.tone(140, 0.25, 'sawtooth', 0.1, -100);
     } else if (next === 'strikeG') {
       const ix = m.x + s * 1.6;
       const iz = m.z + c * 1.6;
-      g.fx.shockwave(ix, m.y, iz, glowOf(m), 2.6);
-      g.fx.ring(ix, m.y + 0.25, iz, glowOf(m), 20, 4.4, 0.12, 0.5);
-      g.vfx.slashArc(m.x + s * 0.3, m.y + 1.5 * k, m.z + c * 0.3, m.yaw, { radius: 2.6 * k, thick: 1.5, sweep: 2.4, color: glowOf(m), hot: 0xd8ffe0, tilt: 1.45, life: 0.34, sweepT: 0.14, tail: 0.95 });
+      shock(g, ix, m.y, iz, glowOf(m), 2.6);
+      spray(g, ix, m.y + 0.25, iz, glowOf(m), 20, 4.4, 0.12, 0.5);
       g.audio.tone(55, 0.5, 'square', 0.16, -20);
     }
   } catch { /* node tests and the model viewer stub fx */ }
@@ -805,13 +797,14 @@ export const mixPose = (a, b, u) => {
 const PIRATE_POSES = {
   O0: K({ lean: -0.24, twist: -0.18, rx: -2.85, rz: 0.1, re: -0.55, rb: -2.55, lx: -0.7, lz: 0.55, le: -0.6, ll: 0.35, lr: -0.12, kl: 0.25, crouch: 0.1, hx: -0.15 }),
   O1: K({ lean: 0.5, twist: 0.2, rx: -0.55, rz: 0.12, re: -0.2, rb: 0.6, lx: 0.5, lz: 0.5, le: -0.3, ll: 0.5, lr: -0.55, kr: 0.5, crouch: 0.22, hx: 0.2 }),
-  S0: K({ lean: 0.14, twist: 1.0, rx: -0.85, rz: 1.0, re: -0.6, rb: -0.25, rr: -1.45, lx: -0.7, lz: 0.2, le: -0.7, ll: 0.3, lr: -0.25, kl: 0.2, crouch: 0.12 }),
-  S1: K({ lean: 0.25, twist: -1.0, rx: -1.25, rz: 0.55, re: -0.2, rb: -0.1, rr: -1.45, lx: 0.5, lz: 0.9, le: -0.2, ll: -0.3, lr: 0.35, kr: 0.3, crouch: 0.12 }),
+  // Drawn back high over the right shoulder, then down across the body to the left hip.
+  S0: K({ lean: 0.02, twist: 1.05, rx: -1.55, rz: 1.0, re: -0.85, rb: -1.15, rr: -1.1, lx: -0.9, lz: 0.05, le: -0.8, ll: 0.3, lr: -0.25, kl: 0.2, crouch: 0.12 }),
+  S1: K({ lean: 0.34, twist: -1.05, rx: -0.95, rz: 0.35, re: -0.18, rb: 0.12, rr: -1.45, lx: 0.55, lz: 0.9, le: -0.2, ll: -0.3, lr: 0.35, kr: 0.3, crouch: 0.16 }),
   L0: K({ lean: -0.08, twist: 0.45, rx: 0.25, rz: 0.04, re: -1.85, rb: 0.0, lx: -0.9, lz: 0.2, le: -0.9, ll: 0.55, lr: -0.9, kl: 0.5, kr: 1.1, crouch: 0.28, hx: -0.1 }),
   // The pistol: the left arm straight out at the shoulder, the body turned side-on behind it; then the kick.
   P0: K({ lean: 0.04, twist: -0.55, rx: 0.1, rz: 0.35, re: -0.9, rb: -0.6, lx: -1.5, lz: -0.5, le: -0.06, ll: 0.3, lr: -0.25, kl: 0.15, crouch: 0.06, hx: 0.05 }),
   P1: K({ lean: -0.1, twist: -0.6, rx: 0.15, rz: 0.4, re: -0.9, rb: -0.6, lx: -1.95, lz: -0.5, le: -0.5, ll: 0.3, lr: -0.25, kl: 0.15, crouch: 0.05, hx: -0.05 }),
-  L1: K({ lean: 0.55, twist: -0.35, rx: -1.5, rz: 0.05, re: -0.08, rb: 0.0, lx: 0.55, lz: 0.9, le: -0.3, ll: 0.9, lr: -1.0, kl: 0.4, kr: 0.9, crouch: 0.25, hx: 0.2 }),
+  L1: K({ lean: 0.42, twist: -0.4, rx: -1.72, rz: 0.05, re: -0.06, rb: -0.36, lx: 0.55, lz: 0.9, le: -0.3, ll: 0.9, lr: -1.0, kl: 0.4, kr: 0.9, crouch: 0.22, hx: 0.05 }),
 };
 
 const CURSED_POSES = {
@@ -823,47 +816,50 @@ const CURSED_POSES = {
   G1: K({ lean: 0.62, twist: 0.1, rx: -0.75, rz: 0.1, re: -0.2, rb: 0.65, lx: -0.9, lz: 0.2, le: -0.6, ll: 0.55, lr: -0.6, kr: 0.6, crouch: 0.28, hx: 0.25 }),
 };
 
-function pirateTarget(m, st, u) {
-  switch (st) {
-    case 'windO': return mixPose(READY, PIRATE_POSES.O0, ease(u));
-    case 'strikeO': return mixPose(PIRATE_POSES.O0, PIRATE_POSES.O1, easeIn(clamp(u * 1.5, 0, 1)));
-    case 'windS': return mixPose(READY, PIRATE_POSES.S0, ease(u));
-    case 'strikeS': return mixPose(PIRATE_POSES.S0, PIRATE_POSES.S1, easeIn(clamp(u * 1.4, 0, 1)));
-    case 'windL': return mixPose(READY, PIRATE_POSES.L0, ease(u));
-    case 'dash': return mixPose(PIRATE_POSES.L0, PIRATE_POSES.L1, easeOut(clamp(u * 3, 0, 1)));
-    case 'windP': return mixPose(READY, PIRATE_POSES.P0, ease(clamp(u * 2.2, 0, 1)));
-    case 'strikeP': return mixPose(PIRATE_POSES.P0, PIRATE_POSES.P1, easeOut(clamp(u * 3, 0, 1)));
-    case 'recover': {
-      const from = m.atk === 'overhead' ? PIRATE_POSES.O1 : m.atk === 'side' ? PIRATE_POSES.S1 : m.atk === 'shot' ? PIRATE_POSES.P1 : PIRATE_POSES.L1;
-      return mixPose(from, READY, ease(clamp((u - 0.15) / 0.85, 0, 1)));
-    }
-    case 'stagger': return K({ lean: -0.3, twist: -0.3, rx: -0.6, rz: 0.7, re: -0.6, rb: -0.5, lx: 0.2, lz: 1.0, le: -0.2, ll: 0.25, lr: -0.2, kl: 0.3, crouch: 0.1, hx: -0.4 });
-    default: return null;
-  }
+/** Each stroke: the top of its windup, where it ends, and how it is swung (src/entities/strokes.js). */
+const SWINGS = {
+  overhead: ['O0', 'O1', { past: 0.1, hold: 0.3 }],
+  side: ['S0', 'S1', { swing: 0.19, late: 0.08, past: 0.16, hold: 0.24 }],
+  lunge: ['L0', 'L1', { swing: 0.13, late: 0.01, past: 0.07, hold: 0.3 }],
+};
+/** A giant bends to what stands below him: his cut across comes in low, and his chop ends at the hunter's feet. */
+const LOW = { S1: K({ lean: 0.62, twist: -1.0, rx: -0.62, rz: 0.4, re: -0.15, rb: 0.42, rr: -1.45, lx: 0.5, lz: 0.9, le: -0.4, ll: 0.45, lr: -0.4, kl: 0.3, kr: 0.4, crouch: 0.32, hx: 0.25 }) };
+const STAGGER = K({ lean: -0.3, twist: -0.3, rx: -0.6, rz: 0.7, re: -0.6, rb: -0.5, lx: 0.2, lz: 1.0, le: -0.2, ll: 0.25, lr: -0.2, kl: 0.3, crouch: 0.1, hx: -0.4 });
+const IN_BLOW = new Set(['windO', 'strikeO', 'windS', 'strikeS', 'windL', 'dash', 'windP', 'strikeP', 'windC', 'strikeC1', 'windG', 'strikeG', 'recover']);
+
+/** The heavier the weapon, the further it is drawn back and the longer it takes to come round. */
+const HEAVY = new Set(['firstmate', 'shadowguard', 'slagmaster', 'cyclopsbrute', 'herdmaster', 'furnacewarden', 'hellbrute', 'chainwarden']);
+
+/** `s` seconds from the moment the blow lands, `wind` seconds of windup before it. */
+function pirateTarget(m, st, s, wind) {
+  if (st === 'stagger') return STAGGER;
+  if (!IN_BLOW.has(st)) return null;
+  const atk = m.atk || 'overhead';
+  if (atk === 'shot') return castPose(READY, PIRATE_POSES.P0, PIRATE_POSES.P1, s, wind);
+  const [from, to, how] = SWINGS[atk] || SWINGS.overhead;
+  const end = ((m.baseScale || 1) > 1.5 && LOW[to]) || PIRATE_POSES[to];
+  return swingPose(READY, PIRATE_POSES[from], end, s, wind, HEAVY.has(m.type) ? { ...how, swing: 0.2, past: how.past * 1.25, hold: how.hold + 0.08 } : how);
 }
 
-function cursedTarget(m, st, u) {
+function cursedTarget(m, st, s, wind, u) {
   const P = CURSED_POSES;
   switch (st) {
-    case 'windC': return mixPose(READY, P.W, ease(u));
-    case 'strikeC1': return mixPose(P.W, P.A, easeIn(clamp(u * 1.5, 0, 1)));
+    // Solo it goes on from the first cut to a second and a third; World 1 lands one blow at a time.
     case 'linkC1': return mixPose(P.A, P.B, ease(u));
     case 'strikeC2': return mixPose(P.B, P.C, easeIn(clamp(u * 1.5, 0, 1)));
     case 'linkC2': return mixPose(P.C, P.W, ease(u));
     case 'strikeC3': return mixPose(P.W, P.A, easeIn(clamp(u * 1.5, 0, 1)));
-    case 'windG': return mixPose(READY, P.G0, ease(u));
-    case 'strikeG': return mixPose(P.G0, P.G1, easeIn(clamp(u * 1.6, 0, 1)));
-    case 'recover': {
-      const from = m.atk === 'smash' ? P.G1 : m.lastStrike === 'strikeC3' || m.lastStrike === 'strikeC2' ? P.C : P.A;
-      return mixPose(from, READY, ease(clamp((u - 0.15) / 0.85, 0, 1)));
-    }
     case 'stagger': return K({ lean: -0.35, twist: 0.3, rx: -0.5, rz: 0.8, re: -0.6, rb: -0.5, lx: 0.3, lz: 1.0, le: -0.3, ll: 0.2, lr: -0.2, crouch: 0.08, hx: -0.5 });
-    default: return null;
+    default:
+      if (!IN_BLOW.has(st)) return null;
+      if (st === 'recover' && (m.lastStrike === 'strikeC3' || m.lastStrike === 'strikeC2')) return mixPose(P.C, READY, ease(clamp((u - 0.15) / 0.85, 0, 1)));
+      return m.atk === 'smash' ? swingPose(READY, P.G0, P.G1, s, wind, { swing: 0.2, past: 0.12, hold: 0.36 }) : swingPose(READY, P.W, P.A, s, wind, { past: 0.18, hold: 0.24 });
   }
 }
 
 /** The blows struck with the weapon itself, as against a shot or a spell from the other hand. */
 const MELEE_STATES = new Set(['windO', 'strikeO', 'windS', 'strikeS', 'windL', 'dash']);
+const STRIKE_OF = { overhead: 'strikeO', side: 'strikeS', lunge: 'dash', shot: 'strikeP' };
 const STRIKE_STATES = new Set(['strikeO', 'strikeS', 'strikeP', 'dash', 'strikeC1', 'strikeC2', 'strikeC3', 'strikeG']);
 
 /**
@@ -937,7 +933,12 @@ export function animate(m, dt, ctx) {
   m.gaitC = (m.gaitC || 0) + dt * ((undead ? 2.4 : 3.1) + spd * (undead ? 1.5 : 1.9));
   const c = m.gaitC;
 
-  let T = (undead ? cursedTarget : pirateTarget)(m, st, u);
+  // Where the blow is: by World 1's word of it, or by this body's own state where nothing else drives it.
+  const told = worldBlow(m);
+  const strikeDur = undead ? cursedDur(m, m.atk === 'smash' ? 'strikeG' : 'strikeC1') : pirateDur(STRIKE_OF[m.atk] || 'strikeO');
+  const windDur = told ? told.wind : dur && st.startsWith('wind') ? dur : 0.55;
+  const s = told ? blowTime(m) : st.startsWith('wind') ? Math.min(-1e-4, m._at - windDur) : st === 'recover' ? strikeDur + m._at : m._at;
+  let T = undead ? cursedTarget(m, st, s, windDur, u) : pirateTarget(m, st, s, windDur);
   const attacking = !!T;
   if (!T) {
     const sa = Math.sin(c) * (undead ? 0.5 : 0.58) * gait;
@@ -981,7 +982,7 @@ export function animate(m, dt, ctx) {
     p.sword.position.z += ((melee ? 0 : -p.staff * S) - p.sword.position.z) * Math.min(1, dt * 10);
   }
 
-  const sp = poseRig(m, T, dt, { hk, t, lookSm }, { undead, gait, c, idle: st === 'idle', rate: STRIKE_STATES.has(st) ? 38 : attacking ? 15 : 11 });
+  const sp = poseRig(m, T, dt, { hk, t, lookSm }, { undead, gait, c, idle: st === 'idle', rate: attacking ? 14 + 60 * clamp((s + windDur) / 0.12, 0, 1) : 11 });
 
   if (undead) {
     const talk = st === 'idle' || st === 'chase' ? Math.max(0, Math.sin(t * 15)) * (Math.sin(t * 0.8) > 0.2 ? 0.14 : 0.02) : 0;
@@ -1054,8 +1055,8 @@ function shatter(m, c) {
   }
   m.deadFlags.bone = bone;
   const g = m.game;
-  g.fx.burst(m.x, m.y + 1.0, m.z, BONES, 24, 4.4, 0.12, 0.9, 8, 3);
-  g.fx.ring(m.x, m.y + 0.3, m.z, 0x3aff7a, 22, 4.4, 0.12, 0.6);
+  scatter(g, m.x, m.y + 1.0, m.z, BONES, 24, 4.4, 0.12, 0.9, 8, 3);
+  spray(g, m.x, m.y + 0.3, m.z, 0x3aff7a, 22, 4.4, 0.12, 0.6);
   g.shake(0.3);
 }
 
@@ -1085,8 +1086,8 @@ export function dead(m, dt, c) {
     p.hat.rotation.x = -0.4 * k;
     if (!fl.land && c.u > 0.62) {
       fl.land = true;
-      g.fx.shockwave(m.x, m.y, m.z, 0xd9c9a0, 1.6);
-      g.fx.burst(m.x, m.y + 0.5, m.z, [0xd4b050, 0xffd23f, 0xffffff], 10, 3.2, 0.1, 0.8, 8, 2.5);
+      shock(g, m.x, m.y, m.z, 0xd9c9a0, 1.6);
+      scatter(g, m.x, m.y + 0.5, m.z, [0xd4b050, 0xffd23f, 0xffffff], 10, 3.2, 0.1, 0.8, 8, 2.5);
       g.shake(0.2);
     }
     const k2 = c.dissolve(1.0, 0.65, FX[m.type].death, 3);

@@ -144,8 +144,15 @@ const PIT_TYRANT_KIT = { skills: PIT_TYRANT_SKILLS, cooldown: PIT_TYRANT_COOLDOW
 const GREAT_SPHINX_KIT = { skills: GREAT_SPHINX_SKILLS, cooldown: GREAT_SPHINX_COOLDOWN, rage: GREAT_SPHINX_RAGE, hits: GREAT_SPHINX.hits, pick: GREAT_SPHINX.pick, ring: GREAT_SPHINX_RING, speed: 3.4, lunge: GREAT_SPHINX_LUNGE };
 /** The bosses the shared brain runs (tickAreaBoss), by type: the two giants, the two of Casindora's newest dens, the Holy Juggernaut and the Shadow King. */
 const AREA_BOSS_KITS = { cyclopsking: CYCLOPS_KING_KIT, magmalord: MAGMA_LORD_KIT, pittyrant: PIT_TYRANT_KIT, greatsphinx: GREAT_SPHINX_KIT, ...THRONE_KITS };
+/** The ground each boss keeps its signature attack to (src/data/bossSpecials.js): its ring, or this far round where it lives. */
+const SPECIAL_RINGS = Object.fromEntries(Object.entries({
+  giantbudgedragon: GIANT_BUDGE_KIT, varkarn: VARKARN_KIT, morrowgaunt: MORROW_KIT, bellwarden: BELLWARDEN_KIT, velthra: VELTHRA_KIT, skyrend: SKYREND_KIT,
+  quagmaw: QUAGMAW_KIT, grimthresh: GRIMTHRESH_KIT, sobekar: SOBEKAR_KIT, pirateking: PIRATE_KING_KIT, darkprince: DARK_PRINCE_KIT, blackrockking: BLACK_ROCK_KIT, ...AREA_BOSS_KITS,
+}).map(([type, kit]) => [type, kit.ring]));
+const SPECIAL_LEASH = 30;
 /** The giants, cinderkin, demons, tomb guards and throne knights who stand off and throw down a marked line, as the Orc Warlock does. */
 const GIANT_SHOOTERS = new Set(['cyclopshurler', 'stoneseer', 'embercaster', 'flamecaller', 'hellcaller', 'embalmer', 'sunvizier', ...THRONE_CASTERS]);
+import { BOSS_SPECIALS, SPECIAL_COOLDOWN, inMark, markFrom, specialIn, specialPath, specialWind } from '../src/data/bossSpecials.js';
 import { FISHING_CHARTER as CHARTER, inFishingCharter } from '../src/data/fishingCharter.js';
 import { TIDE_DEN, inGrandiosePool, inTideDen, onTideGround } from '../src/data/tideDen.js';
 import { darksycleFloorAt, inDarksycleDen } from '../src/data/darksycleDen.js';
@@ -405,6 +412,7 @@ export class World {
     this.depositRandom = opts.depositRandom || Math.random;
     // The roll for a monster's blow missing a hunter whose armor carries silver or gold upgrades.
     this.evadeRandom = opts.evadeRandom || Math.random;
+    this.specialRandom = opts.specialRandom || Math.random;
     this.combatLoot = opts.combatLoot || createCombatLoot({
       monsters: this.monsters,
       players: this.players,
@@ -2246,10 +2254,15 @@ export class World {
       const distance = Math.hypot(dx, dz);
       if (t < (monster.stunUntil || 0)) {
         // Stunned or flinching: no step, no strike (solo monsters do the same).
-        if (['windup', 'attack'].includes(monster.state) || GIANT_BUDGE_STATES.has(monster.state) || BELLWARDEN_STATES.has(monster.state) || MORROW_STATES.has(monster.state) || VELTHRA_STATES.has(monster.state) || SKYREND_STATES.has(monster.state) || QUAGMAW_STATES.has(monster.state) || GRIMTHRESH_STATES.has(monster.state) || SOBEKAR_STATES.has(monster.state) || PIRATE_KING_STATES.has(monster.state) || DARK_PRINCE_STATES.has(monster.state) || BLACK_ROCK_STATES.has(monster.state) || CYCLOPS_KING_STATES.has(monster.state) || MAGMA_LORD_STATES.has(monster.state) || PIT_TYRANT_STATES.has(monster.state) || GREAT_SPHINX_STATES.has(monster.state) || THRONE_STATES.has(monster.state)) monster.state = 'recover';
+        if (['windup', 'attack'].includes(monster.state) || GIANT_BUDGE_STATES.has(monster.state) || BELLWARDEN_STATES.has(monster.state) || MORROW_STATES.has(monster.state) || VELTHRA_STATES.has(monster.state) || SKYREND_STATES.has(monster.state) || QUAGMAW_STATES.has(monster.state) || GRIMTHRESH_STATES.has(monster.state) || SOBEKAR_STATES.has(monster.state) || PIRATE_KING_STATES.has(monster.state) || DARK_PRINCE_STATES.has(monster.state) || BLACK_ROCK_STATES.has(monster.state) || CYCLOPS_KING_STATES.has(monster.state) || MAGMA_LORD_STATES.has(monster.state) || PIT_TYRANT_STATES.has(monster.state) || GREAT_SPHINX_STATES.has(monster.state) || THRONE_STATES.has(monster.state) || specialIn(monster.type, monster.state)) monster.state = 'recover';
         monster.recoverAt = Math.max(monster.recoverAt || 0, monster.stunUntil);
         monster.mv = 0;
         if (monster.state !== previous.state) this.dirtyMonsters.add(monster.id);
+        continue;
+      }
+      // Every instance boss has one signature attack over and above its own brain's (src/data/bossSpecials.js).
+      if (BOSS_SPECIALS[monster.type] && this.tickBossSpecial(monster, target, distance, dx, dz, dt, t)) {
+        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || monster.yaw !== previous.yaw || oldControllerId) this.dirtyMonsters.add(monster.id);
         continue;
       }
       if (monster.type === 'giantbudgedragon') {
@@ -2584,6 +2597,79 @@ export class World {
   tickBlackRock(monster, target, distance, dx, dz, dt, t) {
     const rage = monster.hp < monster.maxHp / 2;
     this.tickAreaBoss(monster, { ...BLACK_ROCK_KIT, pick: (d, roll, last) => pickBlackRockSkill(d, roll, last, rage) }, target, distance, dx, dz, dt, t);
+  }
+
+  /**
+   * A boss's signature attack (src/data/bossSpecials.js). True while it has the boss, or as it begins: then the boss's
+   * own brain waits. Its marks are fixed as the windup begins, from where the boss and its hunter stand (`monster.special`,
+   * sent to every screen as `sp`), and each is judged at its own moment of the strike.
+   */
+  tickBossSpecial(monster, target, distance, dx, dz, dt, t) {
+    const sp = BOSS_SPECIALS[monster.type];
+    const state = monster.state || 'idle';
+    const rage = monster.hp < monster.maxHp / 2;
+    const cast = monster.special;
+    const wait = ([a, b]) => (a + this.specialRandom() * (b - a)) * 1000;
+    if (state === `${sp.name}wind` && cast) {
+      if (t < cast.landsAt) return true;
+      monster.state = sp.name;
+      cast.at = t;
+      cast.hit = new Set();
+      cast.left = sp.marks(cast);
+    }
+    if (monster.state === sp.name && cast?.left) {
+      const s = (t - cast.at) / 1000;
+      if (sp.move) [monster.x, monster.z] = specialPath(sp, cast, s);
+      const due = cast.left.filter((mark) => mark.at <= s + 1e-6);
+      if (due.length) {
+        cast.left = cast.left.filter((mark) => !due.includes(mark));
+        for (const p of this.players.values()) {
+          if (p.gone || p.hp <= 0 || cast.hit.has(p.id) || Math.abs((p.y ?? monster.y) - monster.y) > 4) continue;
+          const mark = due.find((k) => inMark(k, p.x, p.z));
+          if (!mark) continue;
+          cast.hit.add(p.id);
+          this.hurtByMonster(monster, p, sp.dmg, t, { ...markFrom(mark), knock: sp.knock });
+        }
+      }
+      if (s >= sp.strike) {
+        monster.state = 'recover';
+        monster.recoverAt = t + sp.rest * 1000;
+        monster.specialAt = t + sp.rest * 1000 + wait(rage ? SPECIAL_COOLDOWN.enraged : SPECIAL_COOLDOWN.calm);
+      }
+      return true;
+    }
+    if (!target) {
+      // Left alone for a while, its next fight starts afresh.
+      if (monster.specialAt && t - (monster.specialSeenAt || 0) > 8000) monster.specialAt = 0;
+      return false;
+    }
+    monster.specialSeenAt = t;
+    if (!monster.specialAt) monster.specialAt = t + wait(SPECIAL_COOLDOWN.first);
+    if (t < monster.specialAt || (state !== 'chase' && state !== 'idle')) return false;
+    if (distance < sp.range[0] || distance > sp.range[1] || Math.abs((target.y ?? monster.y) - monster.y) > 4) return false;
+    const area = SPECIAL_RINGS[monster.type] || { x: monster.homeX ?? monster.x, z: monster.homeZ ?? monster.z, r: SPECIAL_LEASH };
+    if (Math.hypot(target.x - area.x, target.z - area.z) > area.r + 4) return false;
+    const yaw = Math.atan2(dx, dz);
+    // Where it goes and where it is thrown stay inside the ring, however near the edge the hunter stands.
+    const within = (x, z, keep) => {
+      const d = Math.hypot(x - area.x, z - area.z);
+      const k = d > area.r - keep ? (area.r - keep) / d : 1;
+      return [area.x + (x - area.x) * k, area.z + (z - area.z) * k];
+    };
+    let [ax, az] = sp.aimed ? within(target.x, target.z, sp.keep ?? 1) : [target.x, target.z];
+    // A rush goes as far as the ring lets it.
+    for (let d = sp.move?.d || 0; d > 0; d -= 0.5) {
+      [ax, az] = [monster.x + Math.sin(yaw) * d, monster.z + Math.cos(yaw) * d];
+      if (Math.hypot(ax - area.x, az - area.z) <= area.r - 2) break;
+      [ax, az] = [monster.x, monster.z];
+    }
+    // The next is counted from now, in case a stun breaks this one off.
+    monster.specialAt = t + wait(rage ? SPECIAL_COOLDOWN.enraged : SPECIAL_COOLDOWN.calm);
+    monster.special = { x: monster.x, z: monster.z, yaw, ax, az, n: (monster.special?.n || 0) + 1, landsAt: t + specialWind(sp, rage) * 1000 };
+    monster.state = `${sp.name}wind`;
+    monster.yaw = yaw;
+    monster.mv = 0;
+    return true;
   }
 
   /** The brain the area-attack bosses share: wind up, strike everyone in the area, rest, keep to the ring. */

@@ -6,7 +6,14 @@ import { monsterEvents } from './monsterDice.js';
 import { buildBlackRock, DWARF } from './darkDwarfModel.js';
 import { S } from '../data/pirates.js';
 import { HIP_Y } from './pirates.js';
-import { K, easeIn, easeOut, mixPose, poseRig } from './pirateAI.js';
+import { K, easeIn, mixPose, poseRig } from './pirateAI.js';
+import { blowTime, worldBlow } from './blow.js';
+import { rigPose } from './bossSpecials.js';
+import { attackClock, howOf, swingPose } from './strokes.js';
+import { crater, gust, rupture, scatter, shock, upheaval } from './impactFx.js';
+
+/** The floor of his hall: slag and forge stone, with fire under it. */
+const FORGE = { chips: [0x3a3230, 0x554a44, 0x2a2422], dust: 0x6c625a, hot: EMBER.fire };
 
 /**
  * Black Rock, the Dark Dwarf King, before his throne at the end of the Blackrock Delve. He keeps to the middle of
@@ -22,6 +29,8 @@ import { K, easeIn, easeOut, mixPose, poseRig } from './pirateAI.js';
  * client only shows the windups and the strikes (`blackRockState`).
  */
 export const TYPES = new Set(['blackrockking']);
+/** The poses keep the blow's own time (src/entities/strokes.js). */
+export const LEAD = 0;
 
 export const DEFS = {
   // Level 180: above the Dark Prince (hp 3600, dmg 14). Slower than him, and every blow is heavier.
@@ -149,12 +158,11 @@ function hammerfallFx(m) {
   const s = SK.hammerfall;
   const at = stance(m);
   const c = blackRockBlastAt('hammerfall', at.x, at.z, at.yaw);
-  g.vfx.slashArc(m.x + Math.sin(m.yaw) * 0.6, m.y + 2.4, m.z + Math.cos(m.yaw) * 0.6, m.yaw, { radius: 4.4, thick: 2.2, sweep: 2.3, color: EMBER.fire, hot: EMBER.fireHi, tilt: 1.45, life: 0.3, sweepT: 0.12, tail: 0.95 });
-  g.fx.shockwave(c.x, m.y + 0.05, c.z, EMBER.fire, s.r);
+  shock(g, c.x, m.y + 0.05, c.z, EMBER.fire, s.r);
   g.vfx.ring(c.x, m.y + 0.12, c.z, { r0: 0.5, r1: s.r, life: 0.4, color: EMBER.fireHi, thick: 0.3 });
-  g.fx.burst(c.x, m.y + 0.3, c.z, STONE, 26, 7, 0.16, 0.9, 14, 6);
-  g.fx.burst(c.x, m.y + 0.3, c.z, FIRE, 16, 5, 0.1, 0.5, 4, 3);
-  g.vfx.scorch(c.x, c.z, s.r * 0.8, 0x120a06, 0.5, 5);
+  scatter(g, c.x, m.y + 0.3, c.z, STONE, 26, 7, 0.16, 0.9, 14, 6);
+  scatter(g, c.x, m.y + 0.3, c.z, FIRE, 16, 5, 0.1, 0.5, 4, 3);
+  crater(g, c.x, m.y, c.z, s.r, FORGE);
   g.vfx.flash(c.x, m.y + 1, c.z, EMBER.fire, 5, 0.25, 16);
   sfx(g, 52, 0.5, 'square', 0.2, -25);
   sfx(g, 140, 0.2, 'sawtooth', 0.12, -90);
@@ -166,11 +174,7 @@ function sweepFx(m) {
   const g = m.game;
   const s = SK.sweep;
   const at = stance(m);
-  g.vfx.slashArc(m.x, m.y + 1.5, m.z, m.yaw, { radius: s.l, thick: 2.4, sweep: 3.0, color: EMBER.fire, hot: EMBER.fireHi, tilt: 0.08, flip: -1, life: 0.36, sweepT: 0.2, tail: 0.97 });
-  for (let k = -2; k <= 2; k++) {
-    const a = at.yaw + k * 0.38;
-    g.fx.dust(at.x + Math.sin(a) * s.l * 0.7, m.y, at.z + Math.cos(a) * s.l * 0.7, 3, 1.6, EMBER.rockHi);
-  }
+  gust(g, at.x, m.y, at.z, at.yaw, s.l, FORGE, { flip: -1 });
   sfx(g, 110, 0.35, 'sawtooth', 0.14, -70);
   shakeNear(m, 0.35);
 }
@@ -185,7 +189,7 @@ function rushFx(m) {
   for (let k = 0; k <= 6; k++) {
     const d = (k / 6) * s.l;
     g.fx.dust(at.x + fx * d, m.y, at.z + fz * d, 4, 1.8, EMBER.rockHi);
-    if (k % 2 === 0) g.fx.burst(at.x + fx * d, m.y + 0.3, at.z + fz * d, FIRE, 6, 4, 0.08, 0.35, 6, 2);
+    if (k % 2 === 0) scatter(g, at.x + fx * d, m.y + 0.3, at.z + fz * d, FIRE, 6, 4, 0.08, 0.35, 6, 2);
   }
   g.vfx.streak({ x: at.x, y: m.y + 1.4, z: at.z }, { x: at.x + fx * s.l, y: m.y + 1.4, z: at.z + fz * s.l }, { color: EMBER.fireDeep, width: 3.2, life: 0.28 });
   sfx(g, 70, 0.5, 'sawtooth', 0.16, 40);
@@ -199,12 +203,12 @@ function boulderFx(m) {
   const s = SK.boulder;
   const at = stance(m);
   const c = blackRockBlastAt('boulder', at.x, at.z, at.yaw);
-  g.fx.shockwave(c.x, m.y + 0.05, c.z, EMBER.fire, s.r);
+  shock(g, c.x, m.y + 0.05, c.z, EMBER.fire, s.r);
   g.vfx.ring(c.x, m.y + 0.12, c.z, { r0: 0.6, r1: s.r, life: 0.45, color: EMBER.fire, thick: 0.3 });
-  g.fx.burst(c.x, m.y + 0.5, c.z, STONE, 34, 8, 0.2, 1.0, 15, 7);
-  g.fx.burst(c.x, m.y + 0.5, c.z, FIRE, 18, 6, 0.1, 0.5, 3, 3);
+  scatter(g, c.x, m.y + 0.5, c.z, STONE, 34, 8, 0.2, 1.0, 15, 7);
+  scatter(g, c.x, m.y + 0.5, c.z, FIRE, 18, 6, 0.1, 0.5, 3, 3);
   for (let k = 0; k < 6; k++) g.fx.dust(c.x + Math.cos(k) * s.r * 0.6, m.y, c.z + Math.sin(k) * s.r * 0.6, 3, 1.6, EMBER.rockHi);
-  g.vfx.scorch(c.x, c.z, s.r * 0.75, 0x120a06, 0.5, 5);
+  crater(g, c.x, m.y, c.z, s.r, FORGE);
   g.vfx.flash(c.x, m.y + 1, c.z, EMBER.fire, 5, 0.25, 18);
   sfx(g, 46, 0.6, 'square', 0.2, -20);
   sfx(g, 180, 0.25, 'sawtooth', 0.1, -120);
@@ -218,15 +222,8 @@ function quakeFx(m) {
   const at = stance(m);
   const mid = (s.r0 + s.r) / 2;
   g.vfx.ring(at.x, m.y + 0.1, at.z, { r0: s.r0, r1: s.r, life: 0.55, color: EMBER.fire, thick: 0.34 });
-  g.fx.shockwave(at.x, m.y + 0.05, at.z, EMBER.fireDeep, s.r);
-  for (let k = 0; k < 14; k++) {
-    const a = (k / 14) * TAU + 0.2;
-    const r = mid + (k % 2 ? 2 : -1.8);
-    const x = at.x + Math.cos(a) * r;
-    const z = at.z + Math.sin(a) * r;
-    g.fx.burst(x, m.y + 0.2, z, k % 3 ? STONE : SLAG, 10, 6, 0.15, 0.8, 14, 6);
-    if (k % 2) g.fx.dust(x, m.y, z, 3, 1.5, EMBER.rockHi);
-  }
+  shock(g, at.x, m.y + 0.05, at.z, EMBER.fireDeep, s.r);
+  upheaval(g, at.x, m.y, at.z, s.r0, s.r, FORGE);
   sfx(g, 40, 0.8, 'square', 0.22, -12);
   sfx(g, 90, 0.4, 'sawtooth', 0.12, -40);
   shakeNear(m, 0.8);
@@ -242,14 +239,9 @@ function fissuresFx(m) {
     const fz = Math.cos(yaw);
     g.vfx.streak({ x: at.x, y: m.y + 0.3, z: at.z }, { x: at.x + fx * s.l, y: m.y + 0.3, z: at.z + fz * s.l }, { color: EMBER.fireHi, width: 1.2, life: 0.3 });
     g.vfx.streak({ x: at.x, y: m.y + 0.25, z: at.z }, { x: at.x + fx * s.l, y: m.y + 0.25, z: at.z + fz * s.l }, { color: EMBER.fireDeep, width: 3.4, life: 0.5 });
-    for (let k = 1; k <= 7; k++) {
-      const d = (k / 7) * s.l;
-      g.fx.burst(at.x + fx * d, m.y + 0.2, at.z + fz * d, FIRE, 9, 6, 0.12, 0.6, 2, 5);
-      if (k % 2) g.fx.burst(at.x + fx * d, m.y + 0.2, at.z + fz * d, STONE, 6, 5, 0.14, 0.8, 14, 5);
-      if (k % 3 === 0) g.vfx.scorch(at.x + fx * d, at.z + fz * d, 1.4, 0x160804, 0.5, 5);
-    }
+    rupture(g, at.x, m.y, at.z, yaw, 1.2, s.l, FORGE, { w: s.w * 0.62, secs: 0.24 });
   }
-  g.fx.shockwave(at.x, m.y + 0.05, at.z, EMBER.fire, 4);
+  shock(g, at.x, m.y + 0.05, at.z, EMBER.fire, 4);
   g.vfx.flash(at.x, m.y + 1.2, at.z, EMBER.fire, 6, 0.4, 22);
   sfx(g, 38, 1.0, 'sawtooth', 0.22, -8);
   sfx(g, 160, 0.5, 'square', 0.12, -100);
@@ -418,7 +410,7 @@ const POSES = {
   // Wound round to his right with the hammer held out flat; then all the way across.
   sweep: [
     K({ lean: 0.14, twist: 1.2, rx: -1.0, rz: 1.15, re: -0.45, rb: -0.15, rr: -1.45, lx: -0.9, lz: -0.5, le: -1.1, ll: 0.3, lr: -0.3, kl: 0.3, crouch: 0.18 }),
-    K({ lean: 0.2, twist: -1.05, rx: -1.3, rz: -0.55, re: -0.2, rb: -0.05, rr: -1.45, lx: -0.5, lz: 0.9, le: -0.6, ll: -0.2, lr: 0.3, kr: 0.3, crouch: 0.18 }),
+    K({ lean: 0.34, twist: -1.05, rx: -0.9, rz: 0.1, re: -0.2, rb: 0.3, rr: -1.45, lx: -0.5, lz: 0.9, le: -0.6, ll: -0.2, lr: 0.3, kr: 0.3, crouch: 0.18 }),
   ],
   // Head down, left shoulder forward, the hammer trailing; then running flat out.
   rush: [
@@ -442,6 +434,9 @@ const POSES = {
     K({ lean: 0.5, rx: -1.0, rz: -0.22, re: -0.9, rb: 1.57, lx: -1.0, lz: -0.3, le: -1.0, ll: 0.5, lr: -0.4, kl: 0.3, kr: 0.3, crouch: 0.42, hx: 0.3 }),
   ],
 };
+
+/** How each is swung (src/entities/strokes.js). */
+const KIND = { hammerfall: 'slam', sweep: 'sweep', rush: 'rush', quake: 'stomp', fissures: 'slam' };
 
 const safe = (fn) => {
   try {
@@ -511,17 +506,21 @@ export function animate(m, dt, ctx) {
   m.gaitC = (m.gaitC || 0) + dt * (hit === 'rush' ? 15 : 2.6 + stride * 2.6);
   const c = m.gaitC;
 
+  // His blow keeps World 1's time (src/entities/strokes.js): the hammer is on the floor as it lands.
+  const atk = wind || hit || (st === 'recover' && POSES[m.atk] ? m.atk : null);
+  const [at, windS] = atk ? attackClock(worldBlow(m), blowTime(m), { state: wind ? 'wind' : hit ? 'hit' : 'rest', bt, wind: SK[atk].wind / rage, strike: SK[atk].strike }) : [0, 1];
+  const special = rigPose(m, STAND);
   let T;
-  if (wind === 'boulder') {
+  if (special) T = special;
+  else if (wind === 'boulder') {
     const [a, b, d] = POSES.boulder;
     T = wk < TORN ? mixPose(STAND, a, ease3(Math.min(1, (wk / TORN) * 1.4))) : wk < THROWN ? mixPose(a, b, ease3((wk - TORN) / (THROWN - TORN))) : mixPose(b, d, easeIn((wk - THROWN) / (1 - THROWN)));
-  } else if (wind) T = mixPose(STAND, POSES[wind][0], ease3(Math.min(1, wk * 1.6)));
-  else if (hit === 'boulder') T = POSES.boulder[2];
-  else if (hit) T = mixPose(POSES[hit][0], POSES[hit][1], hit === 'rush' ? easeOut(clamp(sk * 4, 0, 1)) : easeIn(clamp(sk * (hit === 'sweep' ? 2.4 : 1.8), 0, 1)));
-  else if (st === 'recover' && POSES[m.atk]) T = mixPose(POSES[m.atk][POSES[m.atk].length - 1], STAND, ease3(clamp((bt - 0.12) / 0.5, 0, 1)));
+  } else if (hit === 'boulder') T = POSES.boulder[2];
+  else if (atk === 'boulder') T = mixPose(POSES.boulder[2], STAND, ease3(clamp((bt - 0.12) / 0.5, 0, 1)));
+  else if (atk) T = swingPose(STAND, POSES[atk][0], POSES[atk][1], at, windS, howOf(KIND[atk], SK[atk].strike));
   else T = { ...STAND };
 
-  if (!wind && (!hit || hit === 'rush') && st !== 'recover') {
+  if (!special && !wind && (!hit || hit === 'rush') && st !== 'recover') {
     // The walk: short legs under a great weight, rolling from side to side, the hammer riding on his shoulder.
     const sa = Math.sin(c) * 0.55 * gait;
     const sb = Math.sin(c + Math.PI) * 0.55 * gait;
@@ -538,7 +537,7 @@ export function animate(m, dt, ctx) {
       kr: kneeLift(c + Math.PI) * 0.825 * gait,
     };
   }
-  const sp = poseRig(m, T, dt, ctx, { gait, c, idle: st === 'idle', rate: hit ? 30 : wind ? 13 : 9 });
+  const sp = poseRig(m, T, dt, ctx, { gait, c, idle: st === 'idle', rate: special ? 45 : atk && atk !== 'boulder' ? 14 + 60 * clamp((at + windS) / 0.14, 0, 1) : hit ? 30 : wind ? 13 : 9 });
   p.hip.rotation.y = 0;
   // His crouch is a dwarf's: the hips sink only as far as his own legs fold (poseRig sinks them as a man's).
   p.holder.position.y = -HIP_Y * S * (1 - DWARF.leg) + 0.82 * (1 - Math.cos(sp.crouch * 2.2)) * 0.55 * (1 - DWARF.leg);
@@ -659,8 +658,8 @@ export function dead(m, dt, c) {
     fl.kingFell = true;
     safe(() => {
       const at = bodyPoint(m, 2.2, 0);
-      g.fx.shockwave(at.x, m.y + 0.05, at.z, EMBER.fire, 3.8);
-      g.fx.burst(at.x, m.y + 0.5, at.z, [EMBER.iron, EMBER.fire, 0xffffff], 28, 5, 0.13, 1.0, 9, 4);
+      shock(g, at.x, m.y + 0.05, at.z, EMBER.fire, 3.8);
+      scatter(g, at.x, m.y + 0.5, at.z, [EMBER.iron, EMBER.fire, 0xffffff], 28, 5, 0.13, 1.0, 9, 4);
       g.shake(0.6);
       g.punch?.(0.3);
       sfx(g, 40, 0.9, 'square', 0.2, -12);

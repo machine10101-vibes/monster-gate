@@ -1,6 +1,7 @@
 import { clamp } from '../engine/voxel.js';
 import { TIGER_CHAINS, TIGER_UNIT } from './tigerModel.js';
 import { TAU, turn, lunge, tween, stateClock, chainEnd, strike, ease3 } from './beastMove.js';
+import { spray } from './impactFx.js';
 
 /**
  * Bengal Tiger: a stalking ambusher.
@@ -167,7 +168,7 @@ export function think(m, dt, c) {
       m.state = 'land';
       m.t = 0;
       g.fx.dust(m.x, m.y, m.z, 8, 1.8, 0xb59a6a);
-      g.fx.ring(m.x, m.y + 0.2, m.z, 0xffa040, 12, 3.4, 0.1, 0.4);
+      spray(g, m.x, m.y + 0.2, m.z, 0xffa040, 12, 3.4, 0.1, 0.4);
       g.shake(0.2);
       g.audio.tone(60, 0.3, 'square', 0.14, -20);
       if (!m.hitDone && claws(m, P, def.dmg + 1, m.radius + 1.45, Math.PI, 8)) m.hitDone = true;
@@ -215,7 +216,7 @@ export function think(m, dt, c) {
     if (!m.hitDone && m.t > 0.2) {
       m.hitDone = true;
       lunge(m, 5, dist - m.radius * 0.8);
-      g.fx.ring(m.x + Math.sin(m.yaw) * 1.3, m.y + 0.2, m.z + Math.cos(m.yaw) * 1.3, 0xffa040, 10, 3, 0.1, 0.4);
+      spray(g, m.x + Math.sin(m.yaw) * 1.3, m.y + 0.2, m.z + Math.cos(m.yaw) * 1.3, 0xffa040, 10, 3, 0.1, 0.4);
       claws(m, P, def.dmg + 1, m.radius + 1.7, 1.3, 9);
       g.shake(0.16);
     }
@@ -484,7 +485,9 @@ export function animate(m, dt, ctx) {
 
   if (st === 'windup') m.model.mat.emissive.setRGB(0.35 + Math.sin(t * 28) * 0.12, 0.14, 0.0);
 
-  return { rootY: rootY + (st === 'windup' ? 0 : 0), rootX: pitch - rise * 0.5 + (st === 'leap' ? -0.1 + clamp((sc / (m.leapT || 0.5)), 0, 1) * 0.5 : 0) };
+  // World 1 leaves the height of the leap to the screen.
+  const fly = st === 'leap' && m.serverAuthoritative ? Math.sin(clamp(sc / (m.leapT || 0.5), 0, 1) * Math.PI) * 0.75 : 0;
+  return { rootY: rootY + fly, rootX: pitch - rise * 0.5 + (st === 'leap' ? -0.1 + clamp((sc / (m.leapT || 0.5)), 0, 1) * 0.5 : 0) };
 }
 
 /* -------------------------------- death -------------------------------- */

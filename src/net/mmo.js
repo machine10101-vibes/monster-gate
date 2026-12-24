@@ -1366,6 +1366,11 @@ export class MmoClient {
     return this.view?.actors?.get?.(key)?.remote?.body || null;
   }
 
+  /** The figures of every other hunter in view. */
+  hunterFigures() {
+    return [...(this.view?.actors?.values?.() || [])].map((a) => a.remote?.body).filter(Boolean);
+  }
+
   /** A level-up or a fish coming off the fire, for nearby hunters to see. Looks only. */
   sendGatherFx(k, data = {}) {
     if (this.ws?.readyState !== 1 || this.you?.guest !== false) return false;

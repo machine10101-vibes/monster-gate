@@ -6,6 +6,8 @@ import { buildBale } from './grimthreshModel.js';
 import { TAU, angDiff, ease3, stateClock } from './beastMove.js';
 import { heldEvents, monsterDice, monsterEvents } from './monsterDice.js';
 import { worldSeconds } from '../world/worldClock.js';
+import { blaze, crater, gust, later, rupture, scatter, shock, upheaval } from './impactFx.js';
+import { soilOf } from './strikeFx.js';
 
 /**
  * Grimthresh, the Wicker Harvester, in the harvest hall under the burned tithe barn. He keeps to the hall
@@ -109,13 +111,12 @@ const shakeNear = (m, x, z, amt) => {
 function reapArc(m, turn, turns) {
   const g = m.game;
   const s = GRIMTHRESH_SKILLS.reap;
-  const y = m.y + 1.1;
   const life = (s.strike * 0.8) / turns;
-  g.vfx.slashArc(m.x, y, m.z, m.yaw + Math.PI / 2 - 0.6, { radius: s.r, thick: 2.8, sweep: TAU, color: turn ? EMBER : GRIM.rustHi, hot: GRIM.edge, tilt: 0.08, life: life + 0.2, sweepT: life, forward: 0 });
-  g.vfx.slashArc(m.x, y - 0.5, m.z, m.yaw + Math.PI / 2 - 0.6, { radius: s.r * 0.82, thick: 1.4, sweep: TAU, color: GRIM.strawHi, hot: 0xffffff, tilt: -0.05, life: life + 0.15, sweepT: life * 0.95, forward: 0 });
+  // The scythe mows a full circle: the stubble and dust fly off it, and fire runs along the edge once he burns.
+  for (const half of [0, Math.PI]) later(g, half ? life * 0.45 : 0, () => gust(g, m.x, m.y, m.z, m.yaw + half + Math.PI / 2 - 0.6, s.r * 1.2, { chips: CHAFF, dust: 0xb8a070, hot: turn ? EMBER : 0 }, { wide: Math.PI / 2, flip: -1, secs: life * 0.5 }));
   for (let k = 0; k < 10; k++) {
     const a = (k / 10) * TAU;
-    g.fx.burst(m.x + Math.sin(a) * s.r * 0.8, m.y + 0.6, m.z + Math.cos(a) * s.r * 0.8, CHAFF, 4, 4, 0.1, 0.6, 5, 1.5);
+    scatter(g, m.x + Math.sin(a) * s.r * 0.8, m.y + 0.6, m.z + Math.cos(a) * s.r * 0.8, CHAFF, 4, 4, 0.1, 0.6, 5, 1.5);
   }
   sfx(g, 260 - turn * 40, 0.4, 'sawtooth', 0.1, -180);
 }
@@ -135,13 +136,13 @@ function slamCrack(m) {
     const z = at.z + fz * d + (R() - 0.5) * 0.6;
     const gy = g.world.heightAt(x, z);
     g.vfx.prism(x, gy - 0.3, z, { w: 0.7 + R() * 0.4, h: 1.2 + R() * 1.2, segs: 4, color: 0x3a2a1c, core: EMBER, taper: 0.3, solid: true, rise: 0.06, hold: 0.35, fall: 0.4, tilt: 0.5, delay: k * 0.025 });
-    g.fx.burst(x, gy + 0.3, z, k % 2 ? EARTH : EMBERS, 5, 4, 0.13, 0.6, 9, 3);
+    scatter(g, x, gy + 0.3, z, k % 2 ? EARTH : EMBERS, 5, 4, 0.13, 0.6, 9, 3);
     if (k % 3 === 0) g.vfx.scorch(x, z, 1.6, 0x1a0e08, 0.5, 5);
   }
   const ex = at.x + fx * 7;
   const ez = at.z + fz * 7;
-  g.fx.shockwave(ex, m.y + 0.2, ez, 0x6a4a2a, 4.5);
-  g.vfx.slashArc(ex - fx * 4, m.y + 3.5, ez - fz * 4, m.yaw, { radius: 5.5, thick: 2, sweep: 1.6, color: GRIM.rustHi, hot: GRIM.edge, tilt: -Math.PI / 2, life: 0.32, sweepT: 0.12, forward: 2 });
+  crater(g, ex, m.y, ez, 2.6, soilOf(m.type));
+  rupture(g, at.x, m.y, at.z, m.yaw, 3, s.l, soilOf(m.type), { w: 1.9, secs: 0.24 });
   g.vfx.flash(ex, m.y + 2, ez, EMBER, 3, 0.25);
   sfx(g, 60, 0.6, 'sawtooth', 0.18, -25);
   shakeNear(m, ex, ez, 0.6);
@@ -159,9 +160,10 @@ function lash(m, k) {
   const x = at.x + fx * d + fz * off;
   const z = at.z + fz * d - fx * off;
   const gy = g.world.heightAt(x, z);
-  g.vfx.slashArc(at.x + fx * 1.5, m.y + 5, at.z + fz * 1.5, m.yaw + Math.atan2(off, d) * 0.8, { radius: d, thick: 1.8, sweep: 1.1, color: EMBER, hot: GRIM.flameCore, tilt: -Math.PI / 2 + (k % 2 ? 0.3 : -0.3), life: 0.3, sweepT: 0.12, forward: 0 });
-  g.fx.burst(x, gy + 0.4, z, FIRE, 16, 6, 0.14, 0.7, 4, 3);
-  g.fx.burst(x, gy + 0.3, z, CHAFF, 8, 4, 0.1, 0.8, 6, 2);
+  crater(g, x, gy, z, 1.8, soilOf(m.type));
+  blaze(g, x, gy, z, 0.9, [GRIM.flameCore, GRIM.flame], { n: 5, turn: k, tall: 0.9 });
+  scatter(g, x, gy + 0.4, z, FIRE, 16, 6, 0.14, 0.7, 4, 3);
+  scatter(g, x, gy + 0.3, z, CHAFF, 8, 4, 0.1, 0.8, 6, 2);
   g.vfx.ring(x, gy + 0.15, z, { color: EMBER, r0: 0.4, r1: 3.2, life: 0.4, thick: 0.3, gain: 0.9 });
   g.vfx.scorch(x, z, 2.2, 0x1a0e08, 0.5, 5);
   g.vfx.glow(x, gy + 1, z, GRIM.flame, 3, 0.35, { grow: 0.8 });
@@ -174,10 +176,12 @@ function baleLand(m, at) {
   const g = m.game;
   const s = GRIMTHRESH_SKILLS.bale;
   const gy = g.world.heightAt(at.x, at.z);
-  g.fx.shockwave(at.x, gy + 0.1, at.z, EMBER, s.r * 0.8);
+  crater(g, at.x, gy, at.z, s.r * 0.7, soilOf(m.type));
+  blaze(g, at.x, gy, at.z, s.r * 0.35, [GRIM.flameCore, GRIM.flameHi], { n: 6, tall: 1.3, size: 1.3 });
+  blaze(g, at.x, gy, at.z, s.r * 0.78, [GRIM.flameHi, GRIM.flame], { n: 10, turn: 0.4, tall: 0.8 });
   g.vfx.ring(at.x, gy + 0.15, at.z, { color: GRIM.flameHi, r0: 0.6, r1: s.r, life: 0.5, thick: 0.35, gain: 1 });
-  g.fx.burst(at.x, gy + 1, at.z, FIRE, 40, 8, 0.18, 0.9, 3, 4);
-  g.fx.burst(at.x, gy + 1, at.z, CHAFF, 30, 7, 0.12, 1.4, 6, 4);
+  scatter(g, at.x, gy + 1, at.z, FIRE, 40, 8, 0.18, 0.9, 3, 4);
+  scatter(g, at.x, gy + 1, at.z, CHAFF, 30, 7, 0.12, 1.4, 6, 4);
   g.vfx.glow(at.x, gy + 1.5, at.z, GRIM.flame, 6, 0.5, { grow: 1.2 });
   g.vfx.flash(at.x, gy + 2, at.z, EMBER, 4, 0.35);
   g.vfx.scorch(at.x, at.z, s.r * 0.9, 0x140a06, 0.6, 6);
@@ -202,10 +206,10 @@ function sheafRing(m) {
     }
     g.vfx.ring(at.x, m.y + 0.2, at.z, { color: GRIM.grainHi, r0: rad - 0.5, r1: rad + 0.8, life: 0.4, thick: 0.25, gain: 0.7, delay: (rad - s.r0) * 0.035 });
   }
-  g.fx.shockwave(at.x, m.y + 0.2, at.z, 0x6a5238, s.r * 0.9);
+  upheaval(g, at.x, m.y, at.z, s.r0, s.r, { chips: EARTH, dust: 0xa89468, hot: 0 }, { n: 14, secs: 0.26 });
   for (let k = 0; k < 12; k++) {
     const a = (k / 12) * TAU;
-    g.fx.burst(at.x + Math.cos(a) * s.r * 0.7, m.y + 0.5, at.z + Math.sin(a) * s.r * 0.7, CHAFF, 5, 4, 0.1, 0.9, 5, 3);
+    scatter(g, at.x + Math.cos(a) * s.r * 0.7, m.y + 0.5, at.z + Math.sin(a) * s.r * 0.7, CHAFF, 5, 4, 0.1, 0.9, 5, 3);
   }
   sfx(g, 75, 0.7, 'sawtooth', 0.15, 30);
   shakeNear(m, at.x, at.z, 0.45);
@@ -218,7 +222,7 @@ function pyreNova(m) {
   const s = GRIMTHRESH_SKILLS.pyre;
   const y = m.y + 0.2;
   g.vfx.ring(m.x, y + 0.1, m.z, { color: EMBER, r0: 1, r1: s.r * 1.05, life: 0.6, thick: 0.45, gain: 1 });
-  g.vfx.ring(m.x, y + 0.2, m.z, { color: GRIM.flameHi, r0: 0.5, r1: s.r * 0.8, life: 0.5, thick: 0.3, gain: 0.9, delay: 0.06 });
+  for (const [rad, n] of [[3.4, 7], [6.8, 11], [s.r - 0.8, 15]]) later(g, rad * 0.02, () => blaze(g, m.x, m.y, m.z, rad, [GRIM.flameCore, GRIM.flame], { n, turn: rad, tall: 1.2, size: 1.3 }));
   g.vfx.ring(m.x, m.y + 7, m.z, { color: GRIM.flame, r0: 1, r1: 9, life: 0.5, thick: 0.3, gain: 0.8, axis: 'cam' });
   for (let k = 0; k < 24; k++) {
     const a = (k / 24) * TAU;
@@ -227,7 +231,7 @@ function pyreNova(m) {
     const z = m.z + Math.sin(a) * r;
     g.vfx.prism(x, g.world.heightAt(x, z) - 0.2, z, { w: 0.8, h: 2.5 + R() * 2, segs: 5, color: GRIM.ember, core: GRIM.flameCore, taper: 0.1, solid: false, rise: 0.08, hold: 0.25, fall: 0.35, tilt: 0.2, delay: r * 0.02 });
   }
-  g.fx.burst(m.x, m.y + 7, m.z, FIRE, 60, 10, 0.2, 1.1, 2, 3);
+  scatter(g, m.x, m.y + 7, m.z, FIRE, 60, 10, 0.2, 1.1, 2, 3);
   g.vfx.glow(m.x, m.y + 7, m.z, GRIM.flameHi, 10, 0.5, { grow: 1.6 });
   g.vfx.flash(m.x, m.y + 6, m.z, EMBER, 5, 0.45);
   g.vfx.scorch(m.x, m.z, s.r * 0.95, 0x140a06, 0.55, 6);
@@ -245,7 +249,7 @@ function strikeFx(m, skill) {
     if (skill === 'reap') {
       sfx(g, 320, 0.3, 'triangle', 0.08, -200);
     } else if (skill === 'crows') {
-      g.fx.burst(m.x, m.y + 11, m.z, CROWS, 30, 6, 0.16, 1.2, 1, 2);
+      scatter(g, m.x, m.y + 11, m.z, CROWS, 30, 6, 0.16, 1.2, 1, 2);
       for (let k = 0; k < 4; k++) sfx(g, 900 - k * 120, 0.12, 'square', 0.05, -500, k * 0.09);
       shakeNear(m, m.x, m.z, 0.2);
     } else if (skill === 'bale') {
@@ -432,6 +436,13 @@ function throwBale(m) {
   }
   m.bales ||= [];
   m.bales.push({ mesh, from, to, t: 0, dur: 0.42, spin: (R() - 0.5) * 8 });
+}
+
+/** Off this screen with a bale in the air: it goes with him. */
+export function gone(m) {
+  clearBaleMark(m);
+  for (const b of m.bales || []) b.mesh?.parent?.remove(b.mesh);
+  m.bales = null;
 }
 
 function tickBales(m, dt) {
@@ -699,7 +710,7 @@ export function animate(m, dt, ctx) {
         const along = (0.15 + R() * 0.85) * s.l * Math.min(1, sk * 1.6);
         const across = (R() - 0.5) * s.w;
         g.fx.emit(at.x + fx * along + fz * across, m.y + 0.6 + R() * 2, at.z + fz * along - fx * across, fx * 7, -0.5, fz * 7, CROWS[(R() * 4) | 0], 0.16 + R() * 0.1, 0.5, 0);
-        if (R() < 0.15) g.fx.burst(at.x + fx * along, m.y + 0.8, at.z + fz * along, [GRIM.crowEye, GRIM.crow], 3, 2, 0.08, 0.3, 4, 1);
+        if (R() < 0.15) scatter(g, at.x + fx * along, m.y + 0.8, at.z + fz * along, [GRIM.crowEye, GRIM.crow], 3, 2, 0.08, 0.3, 4, 1);
       } catch { /* node tests stub fx */ }
     }
   } else if (wind === 'bale') {
@@ -925,9 +936,9 @@ export function dead(m, dt, c) {
     fl.land = true;
     try {
       const g = m.game;
-      g.fx.shockwave(m.x, m.y, m.z, 0x6a4a2a, 8);
-      g.fx.burst(m.x, m.y + 3, m.z, [...CHAFF, ...EMBERS], 70, 6, 0.16, 1.8, 2, 3);
-      g.fx.burst(m.x, m.y + 6, m.z, CROWS, 24, 6, 0.16, 1.4, -1, 3);
+      shock(g, m.x, m.y, m.z, 0x6a4a2a, 8);
+      scatter(g, m.x, m.y + 3, m.z, [...CHAFF, ...EMBERS], 70, 6, 0.16, 1.8, 2, 3);
+      scatter(g, m.x, m.y + 6, m.z, CROWS, 24, 6, 0.16, 1.4, -1, 3);
       g.shake(0.6);
       g.punch?.(0.4);
     } catch { /* node tests stub fx */ }

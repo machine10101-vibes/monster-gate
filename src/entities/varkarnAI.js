@@ -3,6 +3,8 @@ import { VARK, VARKARN_COOLDOWN, VARKARN_RAGE, VARKARN_REGROW, VARKARN_SKILLS, V
 import { VARKARN_DEN, inVarkarnDen } from '../data/varkarnDen.js';
 import { TAU, angDiff, ease3 } from './beastMove.js';
 import { monsterEvents } from './monsterDice.js';
+import { crater, gust, rupture, scatter, shock, upheaval } from './impactFx.js';
+import { soilOf } from './strikeFx.js';
 
 /**
  * Varkarn the Unbreakable, in the Ironhide Hollow. It keeps to the vault floor (VARKARN_DEN.ring) and fights
@@ -68,29 +70,34 @@ function strikeFx(m, skill) {
   const y = m.y + 0.2;
   const fx = Math.sin(m.yaw);
   const fz = Math.cos(m.yaw);
+  const soil = soilOf(m.type);
   try {
     if (skill === 'gore') {
-      g.vfx.slashArc(m.x + fx * 4, m.y + 2.2, m.z + fz * 4, m.yaw, { radius: s.l * 0.55, thick: 1.8, sweep: 1.5, color: TUSK, hot: 0xffffff, tilt: 1.2, life: 0.3, sweepT: 0.16, forward: 2 });
-      for (let k = 1; k <= 3; k++) g.fx.burst(m.x + fx * (s.l * k) / 3, y + 0.6, m.z + fz * (s.l * k) / 3, [DUST, TUSK, 0xffffff], 7, 4, 0.14, 0.45, 2, 1);
+      // Both tusks plough the ground and throw it up over the head.
+      for (const side of [-1, 1]) rupture(g, m.x + fz * side * 1.3, m.y, m.z - fx * side * 1.3, m.yaw, 3.2, s.l + 0.8, soil, { w: 1.3, secs: 0.12, up: 1.35 });
+      scatter(g, m.x + fx * s.l * 0.8, y + 1, m.z + fz * s.l * 0.8, [DUST, TUSK], 9, 4, 0.14, 0.5, 8, 3);
       g.audio.tone(130, 0.3, 'sawtooth', 0.12, -70);
     } else if (skill === 'trunk') {
-      g.vfx.slashArc(m.x, m.y + 1.6, m.z, m.yaw, { radius: s.r * 0.9, thick: 1.8, sweep: TAU, color: VARK.goldHi, hot: 0xffffff, tilt: 0, life: 0.42, sweepT: 0.3, forward: 0 });
-      g.fx.shockwave(m.x, y, m.z, DUST, s.r * 0.7);
+      // The trunk flails right round it: a wall of dust thrown off its tip.
+      for (const half of [0, Math.PI]) gust(g, m.x, m.y, m.z, m.yaw + half, s.r * 1.25, soil, { wide: Math.PI / 2, flip: 1, secs: 0.26 });
+      shock(g, m.x + fx * s.r * 0.6, y, m.z + fz * s.r * 0.6, DUST, s.r * 0.35);
       g.audio.tone(100, 0.4, 'sawtooth', 0.12, -50);
     } else if (skill === 'charge') {
-      for (let k = 0; k <= 6; k++) {
-        const d = (k / 6) * s.l;
-        const x = m.x + fx * d;
-        const z = m.z + fz * d;
-        g.fx.burst(x, y + 0.5, z, [DUST, 0x8a6a3a, VARK.gold], 6, 4.5, 0.16, 0.6, 2, 1);
-        g.vfx.ring(x, y + 0.15, z, { color: AMBER, r0: 0.4, r1: s.w * 0.6, life: 0.4, thick: 0.14, gain: 0.5, delay: k * 0.07 });
-      }
+      // Four feet like pillars tear a road through the hollow, and the dust stands up behind it.
+      for (const side of [-1, 1]) rupture(g, m.x + fz * side * 1.6, m.y, m.z - fx * side * 1.6, m.yaw, 0.5, s.l, soil, { w: 1.7, secs: 0.46, up: 0.9 });
+      rupture(g, m.x, m.y, m.z, m.yaw, 0, s.l, { ...soil, hot: 0 }, { w: 2.6, secs: 0.5, up: 0.7 });
       g.audio.tone(75, 0.6, 'sawtooth', 0.15, -20);
     } else {
-      g.fx.shockwave(m.x + fx * 2, y, m.z + fz * 2, DUST, s.r * 0.8);
-      g.vfx.ring(m.x, y + 0.1, m.z, { color: AMBER, r0: 0.6, r1: s.r * 1.08, life: 0.55, thick: 0.24, gain: 0.8 });
-      g.vfx.ring(m.x, y + 0.1, m.z, { color: VARK.crystalHi, r0: 0.4, r1: s.r * 0.7, life: 0.45, thick: 0.14, gain: 0.6, delay: 0.08 });
-      g.fx.burst(m.x + fx * 3, y + 0.3, m.z + fz * 3, [DUST, 0x6a5232, VARK.crystal], 28, 7, 0.18, 0.8);
+      // Its whole front comes down: the floor gives under its feet and heaves up all round, and the crystals in it break out.
+      for (const side of [-1, 1]) crater(g, m.x + fx * 3 + fz * side * 1.7, m.y, m.z + fz * 3 - fx * side * 1.7, s.r * 0.26, soil);
+      upheaval(g, m.x, m.y, m.z, s.r * 0.42, s.r, soil, { n: 14, secs: 0.2 });
+      for (let k = 0; k < g.vfx.n(12); k++) {
+        const a = (k / 12) * TAU + 0.13;
+        const r = s.r * (k % 2 ? 0.9 : 0.62);
+        const [px, pz] = [m.x + Math.sin(a) * r, m.z + Math.cos(a) * r];
+        g.vfx.prism(px, g.world.heightAt(px, pz) - 0.3, pz, { w: 0.6 + (k % 3) * 0.16, h: 1.6 + (k % 4) * 0.45, segs: 5, color: VARK.crystal, core: VARK.crystalHi, taper: 0.15, solid: true, rise: 0.08, hold: 0.5, fall: 0.4, tilt: 0.4, delay: r * 0.016 });
+      }
+      g.vfx.ring(m.x, y + 0.1, m.z, { color: AMBER, r0: 0.6, r1: s.r * 1.08, life: 0.5, thick: 0.18, gain: 0.5 });
       g.audio.tone(55, 0.7, 'sawtooth', 0.18, -25);
     }
     const P = g.player?.pos;
@@ -165,7 +172,7 @@ export function varkarnThink(m, dt, { g, P, dist, sees, toP }) {
     }
     if (Math.random() < dt * 9) {
       const a = Math.random() * TAU;
-      g.fx.burst(m.x + Math.cos(a) * 3.2, m.y + 2 + Math.random() * 4, m.z + Math.sin(a) * 3.2, [VARK.crystal, VARK.crystalHi, VARK.goldHi], 1, 0.8, 0.14, 0.8, -1.2, 0.4);
+      scatter(g, m.x + Math.cos(a) * 3.2, m.y + 2 + Math.random() * 4, m.z + Math.sin(a) * 3.2, [VARK.crystal, VARK.crystalHi, VARK.goldHi], 1, 0.8, 0.14, 0.8, -1.2, 0.4);
     }
   } else if (m.calmT === 0) m.regrowing = false;
 
@@ -256,7 +263,7 @@ export function varkarnThink(m, dt, { g, P, dist, sees, toP }) {
   }
   if (m.enraged && Math.random() < dt * 6) {
     const a = Math.random() * TAU;
-    g.fx.burst(m.x + Math.cos(a) * 2.6, m.y + 5 + Math.random() * 2, m.z + Math.sin(a) * 2.6, [VARK.crystal, VARK.crystalLo, 0x6a6a6a], 1, 0.8, 0.16, 0.7, -0.6, 0.5);
+    scatter(g, m.x + Math.cos(a) * 2.6, m.y + 5 + Math.random() * 2, m.z + Math.sin(a) * 2.6, [VARK.crystal, VARK.crystalLo, 0x6a6a6a], 1, 0.8, 0.16, 0.7, -0.6, 0.5);
   }
   return [mvx, mvz];
 }
@@ -481,8 +488,8 @@ export function dead(m, dt, c) {
     fl.land = true;
     try {
       const g = m.game;
-      g.fx.shockwave(m.x, m.y, m.z, DUST, 7);
-      g.fx.burst(m.x, m.y + 0.8, m.z, [DUST, VARK.plate, VARK.gold, VARK.crystal], 30, 7, 0.18, 1, 8, 3);
+      shock(g, m.x, m.y, m.z, DUST, 7);
+      scatter(g, m.x, m.y + 0.8, m.z, [DUST, VARK.plate, VARK.gold, VARK.crystal], 30, 7, 0.18, 1, 8, 3);
       g.shake(0.7);
       g.punch?.(0.4);
     } catch { /* node tests stub fx */ }

@@ -4,6 +4,7 @@ import { clamp } from '../engine/voxel.js';
 import { monsterEvents, monsterJitter } from './monsterDice.js';
 import { DAWN_GUARDS } from '../data/throneLords.js';
 import { FEL_BOLT } from '../data/orcWarband.js';
+import { scatter, shock, spray } from './impactFx.js';
 
 /**
  * The Holy Knight and the Demon Knight: brains and body language.
@@ -123,10 +124,10 @@ function strikeFx(m, P) {
     const ix = m.x + s * 2.4;
     const iz = m.z + c * 2.4;
     const gy = g.world.heightAt(ix, iz);
-    g.fx.shockwave(ix, gy, iz, 0xfff0d0, 3.6);
-    g.fx.ring(ix, gy + 0.25, iz, HOLY_COL, 26, 6.6, 0.12, 0.55);
-    g.fx.ring(ix, gy + 0.5, iz, 0xffd27a, 18, 4.4, 0.1, 0.45);
-    g.fx.burst(ix, gy + 0.6, iz, GOLD, 24, 5, 0.14, 0.9, 7, 3);
+    shock(g, ix, gy, iz, 0xfff0d0, 3.6);
+    spray(g, ix, gy + 0.25, iz, HOLY_COL, 26, 6.6, 0.12, 0.55);
+    spray(g, ix, gy + 0.5, iz, 0xffd27a, 18, 4.4, 0.1, 0.45);
+    scatter(g, ix, gy + 0.6, iz, GOLD, 24, 5, 0.14, 0.9, 7, 3);
     g.vfx.glow(ix, gy + 0.8, iz, HOLY_COL, 5.5, 0.4, { grow: 0.8 });
     g.shake(0.4);
     g.punch(0.3);
@@ -135,16 +136,16 @@ function strikeFx(m, P) {
   } else if (m.atk === 'smite') {
     const { x, z } = m.mark;
     const gy = g.world.heightAt(x, z);
-    g.fx.ring(x, gy + 0.2, z, HOLY_COL, 22, 5, 0.12, 0.5);
+    spray(g, x, gy + 0.2, z, HOLY_COL, 22, 5, 0.12, 0.5);
     g.vfx.glow(x, gy + 1.2, z, 0xffffff, 6, 0.4, { grow: 0.4 });
     for (let i = 0; i < 26; i++) g.fx.emit(x + (Math.random() - 0.5) * 1.8, gy + Math.random() * 0.8, z + (Math.random() - 0.5) * 1.8, 0, 6 + Math.random() * 6, 0, GOLD[i & 3], 0.16, 0.8, -2);
-    g.fx.shockwave(x, gy, z, 0xfff0d0, 2.6);
+    shock(g, x, gy, z, 0xfff0d0, 2.6);
     g.shake(0.3);
     g.audio.tone(900, 0.5, 'sine', 0.12, -600);
     hurtNear(m, P, x, z, 2.5, dmg + 3, 7, GOLD);
   } else if (m.atk === 'cleave') {
     g.vfx.slashArc(m.x + s * 0.4, m.y + 1.6, m.z + c * 0.4, m.yaw, { radius: 3.6, thick: 1.7, sweep: 3.0, color: DEMON_COL, hot: 0xffd0a0, tilt: 0.3, life: 0.34, sweepT: 0.16, tail: 0.9 });
-    g.fx.burst(m.x + s * 2.3, m.y + 1.0, m.z + c * 2.3, HELL, 14, 4, 0.1, 0.6, 3, 2);
+    scatter(g, m.x + s * 2.3, m.y + 1.0, m.z + c * 2.3, HELL, 14, 4, 0.1, 0.6, 3, 2);
     g.shake(0.2);
     g.audio.tone(170, 0.2, 'square', 0.12, -120);
     const dx = P.pos.x - m.x;
@@ -174,7 +175,7 @@ function fireLine(m, P, dt) {
     if (along > 0.5 && along < 1.5 + 10.5 * u && perp < 1.35 && P.pos.y < m.y + 2.4) {
       m.hitDone = true;
       P.hurt(m.def.dmg + 1, m.x, m.z, 7);
-      g.fx.burst(P.pos.x, P.pos.y + 1, P.pos.z, HELL, 12, 3.6, 0.1, 0.5);
+      scatter(g, P.pos.x, P.pos.y + 1, P.pos.z, HELL, 12, 3.6, 0.1, 0.5);
     }
   }
 }
@@ -255,7 +256,7 @@ export function knightThink(m, dt, c) {
         m.state = 'strike';
         if (m.atk !== 'hellfire') strikeFx(m, P);
         else {
-          g.fx.ring(m.x + Math.sin(m.yaw) * 1.2, m.y + 0.3, m.z + Math.cos(m.yaw) * 1.2, DEMON_COL, 14, 3.4, 0.1, 0.4);
+          spray(g, m.x + Math.sin(m.yaw) * 1.2, m.y + 0.3, m.z + Math.cos(m.yaw) * 1.2, DEMON_COL, 14, 3.4, 0.1, 0.4);
           g.shake(0.25);
           g.audio.tone(60, 0.5, 'square', 0.16, -10);
         }
@@ -274,9 +275,9 @@ export function knightThink(m, dt, c) {
     if (Math.random() < dt * 40) g.fx.dust(m.x, m.y, m.z, 1, 1.4, 0x6a5a58);
     if (!m.hitDone && dist < m.radius + 1.35) {
       m.hitDone = true;
-      if (!P.dead && P.hurt(m.def.dmg + 2, m.x, m.z, 13)) g.fx.burst(P.pos.x, P.pos.y + 1, P.pos.z, HELL, 12, 3.6, 0.1, 0.5);
+      if (!P.dead && P.hurt(m.def.dmg + 2, m.x, m.z, 13)) scatter(g, P.pos.x, P.pos.y + 1, P.pos.z, HELL, 12, 3.6, 0.1, 0.5);
       g.shake(0.3);
-      g.fx.ring(m.x + Math.sin(m.yaw) * 1.3, m.y + 0.5, m.z + Math.cos(m.yaw) * 1.3, DEMON_COL, 14, 3.4, 0.1, 0.4);
+      spray(g, m.x + Math.sin(m.yaw) * 1.3, m.y + 0.5, m.z + Math.cos(m.yaw) * 1.3, DEMON_COL, 14, 3.4, 0.1, 0.4);
     }
     if (m.t > knightDur(m, 'dash') || m.hitDone) {
       m.state = 'recover';
