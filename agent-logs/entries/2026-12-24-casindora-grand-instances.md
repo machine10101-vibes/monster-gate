@@ -40,7 +40,7 @@ and the Sun Engine in the middle with the Mainspring behind it.
 Mobs: Brass Sentinel `brasssentinel` (blade), Lost Star-Reader `starreader` (throws a bolt), The Winder `springwinder`
 (heavy), Clockwork Hound `clockhound` (beast), Cogmite `cogmite` (scuttler).
 
-### Castle Sangrave (kind `sangrave`, map at x 4590, z 1200)
+### Castle Sangrave (kind `sangrave`, map at x 4594, z 1200)
 
 Crimson, black, silver, candlelight. House Sangrave held the eastern woods before the elves would have them back. In the
 Long Winter Lord Vorkhail made a bargain that nobody under his roof would die. Nobody has. The castle went down into the
@@ -75,26 +75,26 @@ ones: star (lines out all round) and spots (several circles at once). Every one 
 
 | Boss | Five attacks |
 |---|---|
-| Ilvane | moths (fan), lampfall (spots), gutter (ring), wick (line), snuff (blast round her) |
-| Korvaus | gore (blast), bullrush (line, carries him), stamp (ring), boiler (fan), backkick (blast behind him) |
-| Seretha | threestars (fan), longshot (line), starfall (spots), vault (blast, leaps back), pinning (star) |
-| Vaelis | crosscut (blast), passing (line, carries him), twinwheel (blast round him), bothhalves (star), bladetoss (fan) |
-| Brachyon | clamp (blast), scuttle (line, carries it), blowhole (spots), lowtide (ring), bilgejet (line) |
-| Oramund | verdict (blast), scalestip (spots), measure (line, broad), balance (ring), sentence (star) |
-| Skathrix | sting (blast far), pincers (blast), venomfan (fan), underfloor (blast, carries it), tailsweep (ring) |
-| Regulon | maul (blast), pounce (line, carries him), ninthroar (blast round him), manequills (star), sunmouth (fan) |
-| Orsolen | loosegear (line), fallingsphere (blast far), gearorbit (ring), sparkgap (star), unfinished (spots) |
-| Auronax | wyrmbite (blast), sunbreath (fan), tailwheel (ring), wingbeat (line, broad), fallingworks (spots) |
-| Vane | redcleave (blast), tilt (line, carries him), bleedground (spots), brokenoath (ring), crescent (fan) |
-| Lupharr | rake (blast), moonleap (line, carries him), howl (blast round him), frenzy (fan), brokenchain (ring) |
-| Gristle | slabchop (blast), meathook (line), retch (fan), bellyflop (blast, carries it), pantry (spots) |
-| Rosaline | briarshot (line), bouquet (fan), roserain (spots), thicket (ring), callthepack (star) |
-| Marrowen | censer (blast round her), litany (line), communion (spots), vesperbell (ring), ninewounds (star) |
-| Mordrake | thedrop (line), fullround (blast round him), gibbets (spots), dragblock (fan), rackchains (star) |
-| Vey | compliment (line, carries him), flourish (fan), waltz (blast, carries him), everymask (spots), lastbow (ring) |
-| Veshkara | kiss (blast), castweb (fan), chandelier (blast far), eightneedles (star), candlebrood (spots) |
-| Noctharyx | belldive (line, carries it), toll (ring), talons (blast), stonegale (fan), masonry (spots) |
-| Vorkhail | courtesy (blast), throughmist (line, carries him), longtable (star), letthemout (fan), drink (ring) |
+| Ilvane, the Lantern Maiden | snuff (circle), moths (fan), lampfall (spots), gutter (ring), longwick (line) |
+| Korvaus, the Brass Bull | gore (circle), bullrush (line, carries it), stamp (ring), boiler (fan), backkick (circle) |
+| Seretha Farshot, the Star Archer | threestars (fan), farshot (line), starfall (spots), vault (circle, leaps back), pinning (star) |
+| Vaelis Twainblade | crosscut (circle), passing (line, carries it), twinwheel (circle), bothhalves (star), bladetoss (fan) |
+| Brachyon, the Tide Engine | clamp (circle), scuttle (line, carries it), blowhole (spots), lowtide (ring), bilgejet (line) |
+| Justicar Oramund, the Weigher | verdict (circle), scalestip (spots), measure (line), balance (ring), sentence (star) |
+| Skathrix, the Midnight Sting | sting (circle), pincers (circle), venomfan (fan), underfloor (circle, carries it), tailsweep (ring) |
+| Regulon, the Clockwork Lion | maul (circle), pounce (circle, carries it), ninthroar (circle), manequills (star), sunmouth (fan) |
+| Orsolen, the Mad Starwright | gearorbit (ring), loosegear (line), fallingsphere (circle), sparkgap (star), unfinished (spots) |
+| Auronax, the Sunwound Wyrm | wyrmbite (circle), sunbreath (fan), tailwheel (ring), wingbeat (line), fallingworks (spots) |
+| Ser Aldric Vane, the Bleeding Knight | redcleave (circle), tilt (line, carries it), bleedground (spots), brokenoath (ring), crescent (fan) |
+| Lupharr, the Moonbound | rake (circle), moonleap (circle, carries it), howl (circle), frenzy (fan), brokenchain (ring) |
+| Gristle, the Stitched Larder | slabchop (circle), meathook (line), retch (fan), bellyflop (circle, carries it), pantry (spots) |
+| Rosaline Thorne, the Red Huntress | bouquet (fan), briarshot (line), roserain (spots), thicket (ring), callthepack (star) |
+| Abbess Marrowen, the Blood Abbess | censer (circle), litany (line), communion (spots), vesperbell (ring), ninewounds (star) |
+| Mordrake, the Headsman | thedrop (line), fullround (circle), gibbets (spots), dragblock (fan), rackchains (star) |
+| Count Lucent Vey, the Masked Duellist | flourish (fan), compliment (line, carries it), waltz (circle, carries it), everymask (spots), lastbow (ring) |
+| Veshkara, the Chandelier Widow | kiss (circle), castweb (fan), chandelier (circle), eightneedles (star), candlebrood (spots) |
+| Noctharyx, the Belfry Fiend | talons (circle), belldive (line, carries it), toll (ring), stonegale (fan), masonry (spots) |
+| Lord Vorkhail Sangrave, the Undying | courtesy (circle), throughmist (line, carries it), longtable (star), letthemout (fan), drink (ring) |
 
 The two main bosses also have a signature attack like every other instance boss (src/data/bossSpecials.js).
 
@@ -113,17 +113,52 @@ The two main bosses also have a signature attack like every other instance boss 
 
 ### Quest lines
 
-Three quests for each: finding the gate, the Houses or halls, and the main boss. The Orrery from Hesta Coalbright of
-Copperhold and Thaon Starglass of Sylvaranth; the castle from Faelar Swiftbow, Lirien Moonwhisper and Lord Aerendil.
+| Quest | Given by | About |
+|---|---|---|
+| Something Fell Up | Hesta Coalbright, Copperhold | the sphere in the meadow, the way in, the first Keeper |
+| The Nine Keepers | Thaon Starglass, Sylvaranth | the Houses, one by one |
+| The Sunwound Wyrm | Thaon Starglass; ends with a choice, and with word to Dvalin | the Escapement, Auronax, the cracked Mainspring |
+| An Invitation to Dinner | Faelar Swiftbow, Sylvaranth | the gatehouse in the wood, Ser Aldric Vane |
+| The Household | Lirien Moonwhisper, Sylvaranth | the halls between the ward and the Belfry |
+| The Last Course | Lord Aerendil, Sylvaranth; ends with a choice | Lord Vorkhail and the Blood Font |
 
 ## Progress
 
-- 2026-12-24: design settled and written down.
+- Data, World 1's posts, wards, attacks and drops, both den plans, both gates' places on the land and the six quests are
+  written and committed.
+- World 1's limit for a warrior's thrown axe (`server/damageCheck.js`, ranged row) went from 72 to 81 at the top, because
+  three new trinkets that any class may wear add to ranged damage. The other classes' limits hold as they were.
+- The reward migration `20261225000000_world_reward_grand_instances.sql` is written and NOT applied.
+- Bosses, guards, gear and halls are sculpted in separate files, tested one by one, and filmed in the real renderer.
 
 ## Failures
 
-None yet.
+Each: task / iteration / what was tried / error / cause / why again / outcome. All on 2026-12-24 (UTC).
+
+1. Dens / 1 / two new dens added / `tests/dens.test.js` landing list, later `tests/blackrock-delve.test.js` den list /
+   both pin the list of dens / lists brought up to date / passes.
+2. Orrery plan / 1 / galleries of turning gears / 16 walkable cells cut off from the rest / nooks between wheel teeth /
+   `fillNooks` closes them / 0 cut-off cells.
+3. Castle plan / 1 / posts by the landing / two monsters 2.5 cells from an arriving hunter / posts too near / moved /
+   passes.
+4. Quests / 1 / six quests written / three spoken lines over 60 words / too long / split / `quest-check` 0 problems.
+5. Ser Aldric / 1 / his fall / joints became NaN at frame 200 / the body had shrunk to no size, so the arm had no reach /
+   `manBody.js` stops solving under 2% size / passes.
+6. Ser Aldric / 1 / the redcleave burst / nothing drawn and no error / a radius left out, and effects failed silently /
+   errors kept in `m.broke` and checked by a test / fixed.
+7. Vane's shield / 1 / roses on its face / 16 loose voxels / not joined to the plate / `done({ whole: true })` / fixed.
+8. Trinkets / 1 / ranged trinkets for any class / `server/tests/honest-hits.test.js`: "hurlaxe ... 184 (Hit is too
+   strong.)" / World 1's limit was set by the older gear / limit raised as above / 6 of 6.
+9. Gear rankings / 1 / new weapons above the old / five older gear tests ranked every weapon in the game / the tests now
+   leave the grand instances' out / pass.
+10. Metal flasks / 1 / solid vessels / `tests/potion-models.test.js` "paints its glass too" / the test took every bottle
+    for glass / it knows metal ones now / passes.
+11. Castle's vintage / 1 / wording / `tests/health-scaling.test.js` / it did not say the share it heals / worded / passes.
+12. Helpers / 1 / fourteen working side by side / "You've hit your 5-hour limit" at about 09:26 / shared usage limit / work
+    saved as it stood, eight started afresh on the open parts / going on.
+13. The Star Archer / 1 / bow upright beside her / "its feet are -0.29 from the floor" / the bow's lower limb went through
+    the floor / hand raised, bow laid over in the crouch / 3 of 3.
 
 ## Release status
 
-Not built yet. Nothing published.
+Not merged, nothing published, the migration not applied, World 1 not deployed.
