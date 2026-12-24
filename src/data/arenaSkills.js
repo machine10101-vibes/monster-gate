@@ -19,6 +19,7 @@ import { SKILLS } from './skills.js';
  *                           self    nobody
  *   hit     blows dealt; `fall` what is left of it for each opponent after the first
  *   lands   ms from the cast to the blow (the leap, the meteor's fall)
+ *   jump    how near the next opponent of `near` must stand to the last; stagger  ms between one spot's blow and the next's
  *   fan     a shot that also strikes others this near its line (cosine), `pierce` those behind the first
  *   splash  blows to anybody else within `radius` of whoever a shot strikes
  *   stun, slow, mark [share more damage taken, s], burn / poison [blows in all, s]
@@ -34,12 +35,12 @@ export const ARENA_SKILLS = {
   /* ---- Warrior ---- */
   shieldbash: { on: 'front', hit: 1, stun: 0.9 },
   whirlwind: { on: 'around', hit: 1.5 },
-  leap: { on: 'around', hit: 1.7, lands: 560, move: 'leap' },
+  leap: { on: 'around', hit: 1.7, lands: 700, move: 'leap' },
   bulwark: { on: 'self', self: { guard: [0.45, 4] } },
   execute: { on: 'front', hit: 1.2, low: [0.4, 2.2] },
   warcry: { on: 'around', stun: 0.6, self: { might: [0.25, 5] } },
   ironcitadel: { on: 'self', self: { iron: [3, 6] } },
-  charge: { on: 'around', radius: 2.2, hit: 1.2, stun: 0.8, lands: 440, move: 'leap' },
+  charge: { on: 'around', radius: 2.2, hit: 1.2, stun: 0.8, lands: 400, move: 'leap' },
   bloodstorm: { on: 'around', radius: 3.4, hit: 1.8 },
   earthquake: { on: 'around', radius: 3.6, hit: 1.8, stun: 0.5 },
   shieldslam: { on: 'around', hit: 1.4, stun: 0.9, self: { guard: [0.33, 3] } },
@@ -48,7 +49,7 @@ export const ARENA_SKILLS = {
   rallyingcry: { on: 'self', self: { mend: 3 }, team: 6 },
   titansguard: { on: 'around', hit: 1.5, stun: 1.2, self: { guard: [0.5, 8] } },
   avatarofrage: { on: 'self', self: { might: [0.4, 8] } },
-  worldsplitter: { on: 'around', hit: 3, stun: 1.2, lands: 760, move: 'leap' },
+  worldsplitter: { on: 'around', hit: 3, stun: 1.2, lands: 880, move: 'leap' },
 
   /* ---- Ranger ---- */
   callwolf: { on: 'self', pet: 30 },
@@ -76,16 +77,16 @@ export const ARENA_SKILLS = {
   flamewave: { on: 'front', hit: 1.5, burn: [0.8, 4] },
   icenova: { on: 'around', hit: 1.2, slow: 3, freeze: 1 },
   summonelemental: { on: 'self', pet: 30 },
-  chainlightning: { on: 'near', count: 4, range: 12, hit: 1.7, fall: 0.8 },
+  chainlightning: { on: 'near', count: 4, range: 12, jump: 5.5, hit: 1.7, fall: 0.8 },
   blink: { on: 'around', radius: 2.6, slow: 2.5, move: 'blink' },
-  meteor: { on: 'spot', radius: 3.1, range: 13, hit: 2.4, lands: 900, burn: [0.6, 4] },
+  meteor: { on: 'spot', radius: 3.1, range: 13, hit: 2.4, lands: 870, burn: [0.6, 4] },
   glacier: { on: 'front', reach: 4.2, dot: 0.15, hit: 1.5, slow: 3 },
   thunderclap: { on: 'around', radius: 3.4, hit: 1.6, stun: 0.35 },
   inferno: { on: 'around', hit: 1.8, burn: [1, 5] },
   blizzard: { on: 'zone', hit: 0.5, every: 900, slow: 1.2 },
   stormcall: { on: 'near', count: 5, hit: 1.6, stun: 0.35 },
   arcanemissiles: { on: 'shot', hit: 1.6, speed: 18, range: 13 },
-  cataclysm: { on: 'spot', count: 5, hit: 3, lands: 1000, burn: [1, 5] },
+  cataclysm: { on: 'spot', count: 5, hit: 3, lands: 870, stagger: 160, burn: [1, 5] },
   absolutezero: { on: 'around', hit: 2, stun: 1.5, slow: 5 },
   tempest: { on: 'near', count: 8, hit: 2.6, stun: 0.5 },
 
@@ -159,6 +160,15 @@ export function arenaSkill(id) {
   } : null;
   FULL.set(id, sheet);
   return sheet;
+}
+
+/** How far ahead of the hunter a skill comes down when nobody is there to call it on. */
+export const AHEAD = 6;
+/** Where each of a cataclysm's meteors falls that has no opponent to fall on: fanned out ahead of the hunter. */
+export function strayMeteor(i, x, z, yaw) {
+  const a = yaw + (i - 2) * 0.5;
+  const d = 5 + (i % 2) * 2;
+  return { x: x + Math.sin(a) * d, z: z + Math.cos(a) * d };
 }
 
 /** Skills that need an opponent within reach and sight to be cast at all. */

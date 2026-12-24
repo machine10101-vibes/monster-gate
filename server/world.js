@@ -1425,7 +1425,7 @@ export class World {
       return;
     }
     if (session.pvpMatchId) {
-      const held = this.pvp.step(session, result.pose);
+      const held = this.pvp.step(session, result.pose, next);
       if (held) {
         send(session.ws, errorFrame(held, 'Stay inside the Colosseum.'));
         // Put their screen back where World 1 has them, or every step after this one would be refused too.

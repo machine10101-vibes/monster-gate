@@ -3,14 +3,14 @@ import { ARENA_CENTRE, ARENA_RADIUS, arenaSight } from '../src/data/arenas.js';
 import { hunterLevel } from '../src/data/combatStats.js';
 import { levelForXp } from '../src/data/gathering.js';
 import { isBehind } from '../src/systems/rogue.js';
-import { BODY, CAST_GAP_MS, PET_BITE, PET_POUNCE, RELEASE_MS, SEEN_WITHIN, STUN_MOST_S, STUN_SAFE_MS, arenaSkill, inFront, needsFoe } from '../src/data/arenaSkills.js';
+import { AHEAD, BODY, CAST_GAP_MS, PET_BITE, PET_POUNCE, RELEASE_MS, SEEN_WITHIN, STUN_MOST_S, STUN_SAFE_MS, arenaSkill, inFront, needsFoe, strayMeteor } from '../src/data/arenaSkills.js';
 
 /** A press that comes this much early is let through: the screen's clock and World 1's are never quite the same. */
 const EARLY_MS = 160;
 /** How far a hunter's own step may still carry them once a stun has taken hold, while word of it is on the way. */
 const STUN_GRACE_MS = 260;
 /** A leap, a blink or a step behind somebody may cut a corner no walk could. */
-const FREE_STEP_MS = 900;
+const FREE_STEP_MS = 1100;
 /** A companion does not leave its hunter's side by more than this. */
 const PET_LEASH = 16;
 /** How far off a teammate may be to be mended. */
@@ -20,7 +20,7 @@ const TWO_PI = Math.PI * 2;
 
 /** Whether a hunter has a skill to use: their own class's, and learned, or theirs for the learning at their level. */
 export function knowsSkill(session, a) {
-  if (!a || a.cls !== (session.classId || session.liveVisual?.cls)) return false;
+  if (!a || (a.cls !== session.classId && a.cls !== session.liveVisual?.cls)) return false;
   if (session.skillsLearned?.[a.id]) return true;
   // The saved hunter can lag behind a visit to the trainer; the talents are told with their gear.
   if (a.capstone) return !!session.liveTalents?.includes?.(a.id);
@@ -211,7 +211,14 @@ export function createArenaSkills(rules) {
     const aimed = foes.find((f) => f.id === String(msg.target_id || '')) || null;
     let targets = [];
     if (a.on === 'near') {
-      targets = inReach(match, session, a).filter((f) => !a.needs || has(match, f.id, a.needs)).slice(0, a.count);
+      const left = inReach(match, session, a).filter((f) => !a.needs || has(match, f.id, a.needs));
+      // Lightning goes from one to the next only as far as it jumps.
+      while (left.length && targets.length < a.count) {
+        const last = targets.at(-1);
+        if (last && a.jump) left.sort((p, q) => far(p, last) - far(q, last));
+        if (last && a.jump && far(left[0], last) > a.jump) break;
+        targets.push(left.shift());
+      }
       if (!targets.length) return no(match, session, a.id, a.needs ? 'No poisoned opponent in reach.' : 'No opponent in reach and in sight.');
     } else if (a.on === 'spot') {
       targets = inReach(match, session, a);
@@ -230,13 +237,14 @@ export function createArenaSkills(rules) {
     match.fighters.get(session.id).casts++;
     session.move = 0;
     if (a.move) session.pvpFreeStepUntil = t + FREE_STEP_MS;
+    session.pvpStepReach = a.move === 'blink' ? 7 : a.move === 'behind' ? a.range + 3 : 0;
     // Everybody sees it cast the moment World 1 lets it through; who it reaches is settled when it gets there.
     tell(match, 'pvp_cast', {
       match_id: match.id, id: session.id, skill: a.id, x: session.x, y: session.y, z: session.z, yaw: session.yaw,
       targets: targets.map((f) => f.id), ...(ally ? { ally: ally.id } : {}), ...(at ? { at: [at.x, at.z] } : {}),
       ...(Number.isInteger(msg.n) ? { n: msg.n & 0xffff } : {}), cd: ready.get(a.id) - t,
     });
-    if (a.pet) match.pets.set(session.id, { until: t + a.pet * 1000, biteAt: -Infinity, pounceAt: -Infinity });
+    if (a.pet) match.pets.set(session.id, { until: t + a.pet * 1000, bites: new Map(), pounceAt: -Infinity });
 
     const unseen = !!(has(match, session.id, 'hide') || has(match, session.id, 'dance'));
     const hits = a.hit > 0;
@@ -260,7 +268,7 @@ export function createArenaSkills(rules) {
     const f = { x: Math.sin(session.yaw), z: Math.cos(session.yaw) };
     let x = Array.isArray(told) ? Number(told[0]) : NaN;
     let z = Array.isArray(told) ? Number(told[1]) : NaN;
-    if (!Number.isFinite(x) || !Number.isFinite(z)) { x = session.x + f.x * Math.min(6, reach); z = session.z + f.z * Math.min(6, reach); }
+    if (!Number.isFinite(x) || !Number.isFinite(z)) { x = session.x + f.x * Math.min(AHEAD, reach); z = session.z + f.z * Math.min(AHEAD, reach); }
     const d = Math.hypot(x - session.x, z - session.z);
     const most = reach + 1.5;
     if (d > most) { x = session.x + ((x - session.x) / d) * most; z = session.z + ((z - session.z) / d) * most; }
@@ -308,8 +316,16 @@ export function createArenaSkills(rules) {
         break;
       }
       case 'spot': {
-        const spots = targets.length ? targets.map((f) => ({ x: f.x, z: f.z })) : [at];
-        later(match, a.lands, () => each(foesOf(match, session).filter((f) => spots.some((s) => Math.hypot(f.x - s.x, f.z - s.z) <= a.radius + BODY * 0.5))));
+        const spots = targets.map((f) => ({ x: f.x, z: f.z }));
+        if (!spots.length && !(a.count > 1)) spots.push(at);
+        for (let i = spots.length; i < (a.count || 1); i++) spots.push(strayMeteor(i, from.x, from.z, yaw));
+        // Nobody is struck twice by the same sky.
+        const struck = new Set();
+        spots.forEach((s, i) => later(match, a.lands + i * (a.stagger || 0), () => each(foesOf(match, session).filter((f) => {
+          if (struck.has(f.id) || Math.hypot(f.x - s.x, f.z - s.z) > a.radius + BODY * 0.5) return false;
+          struck.add(f.id);
+          return true;
+        }))));
         break;
       }
       case 'zone':
@@ -328,9 +344,9 @@ export function createArenaSkills(rules) {
     const target = foesOf(match, session).find((f) => f.id === String(msg.target_id || ''));
     if (!p || p.until < t || !target || far(target, session) > PET_LEASH || hiddenFrom(match, target, session)) return false;
     const heavy = msg.big === true && t - p.pounceAt >= PET_POUNCE.gap;
-    if (!heavy && t - p.biteAt < PET_BITE.gap) return false;
+    if (!heavy && t - (p.bites.get(target.id) ?? -Infinity) < PET_BITE.gap) return false;
     if (heavy) p.pounceAt = t;
-    p.biteAt = t;
+    p.bites.set(target.id, t);
     const a = heavy ? PET_POUNCE : PET_BITE;
     if (target.pvpInvulnUntil > t) return false;
     const damage = Math.min(target.hp, weigh(match, session, target, blow(session, target, a.hit)));

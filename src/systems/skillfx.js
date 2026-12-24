@@ -2884,7 +2884,8 @@ export function statusFx(game, mon, dt) {
   const v = game.vfx;
   if (!v || mon.dead) return;
   const cy = mon.y + (mon.hover || 0);
-  const h = Math.max(0.9, (mon.radius || 0.5) * 2.1);
+  // A hunter (in the Colosseum) is taller than they are broad.
+  const h = mon.tall || Math.max(0.9, (mon.radius || 0.5) * 2.1);
   const r = mon.radius || 0.5;
   // Flames, poison and frost leave the monster on World 1's clock with its dice (by the monster's World 1 id).
   const ev = (mon.statusEv = mon.statusEv || { burn: {}, poison: {}, slow: {} });

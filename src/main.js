@@ -3499,11 +3499,12 @@ class Game {
   castSlot(i) {
     const p = this.player;
     if (!p || p.dead) return false;
+    const id = this.progress.equipped()[i];
     if (this.mmo?.pvpMatchId) {
-      this.hud.toast('Skills are disabled in the Colosseum', 1400);
+      if (id) return castSkill(this, id);
+      this.hud.toast('No skill in that slot.', 1400);
       return false;
     }
-    const id = this.progress.equipped()[i];
     if (!id) {
       // The same rule the panels use to label an empty slot (a Ranger's empty slots cast nothing).
       const fallback = slotFallback(i, this.progress.classId);
@@ -3868,11 +3869,37 @@ class Game {
   }
 
   /** A shot in the Colosseum ends on the first opponent of whoever loosed it, or on a wall. World 1 has already counted it. */
+  /** What this hunter's skills see and strike: the world as it is, or in a match only the opponents (src/systems/arenaCast.js). */
+  get skillGame() { return (this.mmo?.pvpMatchId && this.mmo.coliseum?.skills?.view) || this; }
+
+  /** A skill's shot in the Colosseum bends to the opponent World 1 has it going to. */
+  seekFighter(p, dt) {
+    const arena = this.mmo?.coliseum;
+    const f = arena?.fighter?.(p.seek);
+    const at = f && !f.out && arena.whereIs(p.seek);
+    if (!at) { p.seek = null; return; }
+    const m = p.mesh.position;
+    const sp = Math.hypot(p.vx, p.vz) || 1;
+    const dx = at.x - m.x;
+    const dz = at.z - m.z;
+    const d = Math.hypot(dx, dz) || 1;
+    // It never turns back: one that has gone by keeps going.
+    if ((dx * p.vx + dz * p.vz) / (d * sp) < -0.2) { p.seek = null; return; }
+    const k = Math.min(1, dt * (5 + 8 / d));
+    const nx = p.vx / sp + (dx / d - p.vx / sp) * k;
+    const nz = p.vz / sp + (dz / d - p.vz / sp) * k;
+    const nl = Math.hypot(nx, nz) || 1;
+    p.vx = (nx / nl) * sp;
+    p.vz = (nz / nl) * sp;
+    p.vy += ((at.y + 1.05 - m.y) / Math.max(0.12, d / sp) - p.vy) * k;
+  }
+
   arenaShotStops(p) {
     const at = p.mesh.position;
     if (p.age > 0.03 && this.world.colosseum.stopsShot(at.x, at.z)) return true;
     const arena = this.mmo?.coliseum;
-    if (!arena?.match) return false;
+    // An arrow that goes through flies on behind whom it has struck.
+    if (!arena?.match || (p.skill && p.pierce)) return false;
     const team = p.owner === 'player' ? arena.match.team : arena.teamOf(p.shooter);
     for (const f of arena.match.fighters.values()) {
       if (f.out || f.team === team) continue;
@@ -3898,7 +3925,8 @@ class Game {
       if (p.kind === 'holyshield') m.rotation.z += dt * 11;
       if (p.kind === 'gloom') m.rotation.y += dt * 5;
       if (p.kind === 'lavabolt' || p.kind === 'waterbolt' || p.kind === 'sapbolt' || p.kind === 'wickerbolt' || p.kind === 'felbolt' || p.kind === 'lightbolt' || p.kind === 'hellbolt' || p.kind === 'pitbolt' || p.kind === 'hexbolt' || p.kind === 'moonbolt' || p.kind === 'cannonball') m.rotation.x += dt * 6;
-      if (p.homing && p.age > 0.25) this.steerProjectile(p, dt);
+      if (p.seek) this.seekFighter(p, dt);
+      else if (p.homing && p.age > 0.25) this.steerProjectile(p, dt);
       tickProjectile(this, p, dt);
       if (p.age > p.life) {
         this.killProjectile(p, p.kind !== 'arrow');
@@ -5024,7 +5052,7 @@ class Game {
   /** A companion order from its bar: 'aggressive', 'defensive' or 'skill' (the pet's own attack; n: which, for an elemental's three). */
   petCommand(what, n = 1) {
     if (this.player?.dead) return false;
-    if (what === 'skill') return petSkill(this, n);
+    if (what === 'skill') return petSkill(this.skillGame, n);
     if (!setPetMode(this, what)) return false;
     const who = this.progress?.classId === 'mage' ? 'Elemental' : PETS[this.progress?.activePet]?.name || 'Pet';
     this.hud.toast(what === 'aggressive' ? `${who}: Aggressive. It attacks hostile monsters near you.` : `${who}: Defensive. It attacks only what strikes you.`, 1600);
@@ -7681,10 +7709,10 @@ class Game {
     if (this.world.realm === 'cave') this.world.den.update?.(dt, this.player?.pos, this);
     if (this.world.realm === 'cave') tendExitGate(this.world, this.camera.position);
     if (this.world.realm === 'colosseum') this.world.colosseum.update(dt, this, this.mmo?.coliseum?.watching?.() || this.player.pos);
-    this.mmo?.coliseum?.frame();
+    this.mmo?.coliseum?.frame(dt);
     updateCeilingSpikes(this, dt);
     updateRift(this, dt);
-    if (this.player) updateSkillWorld(this, dt);
+    if (this.player) updateSkillWorld(this.skillGame, dt);
     this.net.update(dt);
     // One broken remote hunter or monster must not stop the frame: an exception here used to skip
     // every later monster (no attacks), the HUD (no damage numbers, skills), the minimap and the render.

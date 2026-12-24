@@ -308,6 +308,7 @@ export function createPvpRuntime(world, opts = {}) {
       p.pvpRollAt = 0;
       p.pvpInvulnUntil = 0;
       p.pvpFreeStepUntil = 0;
+      p.pvpStepReach = 0;
       p.zone = `colosseum:${id}`;
       Object.assign(p, arenaStart(team, index, members.length));
       p.pvpPlacedAt = t;
@@ -344,7 +345,7 @@ export function createPvpRuntime(world, opts = {}) {
    * What World 1 makes of a fighter's step: null lets it stand. Before the gates open nobody leaves their place, and
    * nobody walks through what stands in the coliseum; a leap or a blink may cut its corner.
    */
-  function step(session, pose) {
+  function step(session, pose, told = pose) {
     const match = matches.get(session.pvpMatchId);
     if (!match) return null;
     // A stun holds a hunter where they are, as the gate does before it opens.
@@ -354,8 +355,16 @@ export function createPvpRuntime(world, opts = {}) {
       pose.z = session.z;
       return null;
     }
+    const free = now() < (session.pvpFreeStepUntil || 0);
+    // The one step of a blink, or to behind somebody, is taken whole, however far that is for a hunter on foot.
+    const stride = Math.hypot(told.x - session.x, told.z - session.z);
+    if (free && stride > 1.5 && stride <= (session.pvpStepReach || 0)) {
+      session.pvpStepReach = 0;
+      pose.x = told.x;
+      pose.z = told.z;
+    }
     if (Math.abs(pose.y - ARENA_CENTRE.y) > 3 || arenaBlocked(match.arena, pose.x, pose.z, 0.1)) return 'pvp_bounds';
-    if (now() >= (session.pvpFreeStepUntil || 0) && arenaCrosses(match.arena, session.x, session.z, pose.x, pose.z)) return 'pvp_bounds';
+    if (!free && arenaCrosses(match.arena, session.x, session.z, pose.x, pose.z)) return 'pvp_bounds';
     return null;
   }
 

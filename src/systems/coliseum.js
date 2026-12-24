@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { TEAM_COLORS, TEAM_NAMES, arenaById, arenaSight } from '../data/arenas.js';
 import { seededRng } from '../world/ambientClock.js';
 import { textSeed } from '../engine/sparkDice.js';
+import { SHRINE_POWERS, arenaSkill } from '../data/arenaSkills.js';
+import { ArenaCaster } from './arenaCast.js';
 
 const REMOTE = 'wv:';
 const clock = () => (globalThis.performance?.now ? globalThis.performance.now() : Date.now());
@@ -23,6 +25,9 @@ const STREAKS = { 2: 'Double kill', 3: 'Triple kill' };
 /** Marks the opponent a blow would go to. */
 const AIM_COLOR = 0xffc81f;
 const RING_STEPS = 30;
+
+/** What a blow was, for the line that tells of a fall: a skill's name, or what was left burning. */
+const hitName = (msg) => arenaSkill(msg.skill)?.name || (msg.dot === 'burn' ? 'Flames' : msg.dot === 'poison' ? 'Poison' : msg.pet ? 'Companion' : msg.thorns ? 'Thorns' : msg.sudden ? 'Sudden death' : '');
 
 /**
  * A hunter's side of the Colosseum: the sign-up list, the ready check and the match, as World 1 tells them
@@ -56,6 +61,8 @@ export class Coliseum {
     this.aim = null;
     this.aimAt = 0;
     this.mark = null;
+    /** Skills on the sand, and what everybody is under (src/systems/arenaCast.js). */
+    this.skills = new ArenaCaster(this);
   }
 
   get game() { return this.mmo.game; }
@@ -178,11 +185,12 @@ export class Coliseum {
     this.match = {
       id: msg.match_id, mode: msg.mode, team: msg.team, arena: msg.arena, name: msg.arena_name || arenaById(msg.arena).name, plan: arenaById(msg.arena), fighters,
       startsAt: t + (Number(msg.starts_in) || 0), suddenAt: t + (Number(msg.sudden_in) || 240000), begun: false, sudden: false, count: 0, feed: [], fellAt: 0, result: null,
-      friendly: !!msg.friendly, falls: 0, streaks: new Map(), shout: null, watch: null,
+      friendly: !!msg.friendly, falls: 0, streaks: new Map(), shout: null, watch: null, shrine: null,
     };
     this.pending = [];
     this.struckAt = 0;
     this.game?.enterPvpArenaFromServer?.(msg);
+    this.skills.begin();
     this.placeRings();
     this.changed();
   }
@@ -207,8 +215,11 @@ export class Coliseum {
     return this.mmo.nearby.get(id) || null;
   }
 
-  /** The opponent a blow should go to: the one the hunter has picked, else the nearest, if they can be struck from here. */
-  foe(reach) {
+  /**
+   * The opponent a blow should go to: the one the hunter has picked, else the nearest, if they can be struck from here.
+   * `sight` false asks for one a hunter could step to, whatever stands between.
+   */
+  foe(reach, { sight = true } = {}) {
     const mmo = this.mmo;
     const p = mmo.game?.player?.pos;
     if (!p || !mmo.pvpMatchId) return null;
@@ -216,9 +227,9 @@ export class Coliseum {
     const picked = mmo.game.targeting?.hunter?.id;
     let best = null;
     for (const row of mmo.nearby.values()) {
-      if (row.zone !== `colosseum:${mmo.pvpMatchId}` || row.pvp_team === mmo.pvpTeam || row.pvp_dead || this.fighter(row.id)?.out) continue;
+      if (row.zone !== `colosseum:${mmo.pvpMatchId}` || row.pvp_team === mmo.pvpTeam || row.pvp_dead || this.fighter(row.id)?.out || this.skills.hidden(row.id)) continue;
       const d = Math.hypot(row.x - p.x, row.z - p.z);
-      if (d > reach || (plan && !arenaSight(plan, p.x, p.z, row.x, row.z))) continue;
+      if (d > reach || (sight && plan && !arenaSight(plan, p.x, p.z, row.x, row.z))) continue;
       const rank = picked === REMOTE + row.id ? -1 : d;
       if (!best || rank < best.rank) best = { id: row.id, x: row.x, z: row.z, distance: d, rank };
     }
@@ -226,7 +237,7 @@ export class Coliseum {
   }
 
   /** Whether the weapon is ready again by World 1's count. */
-  ready(ranged) { return clock() - this.struckAt >= (ranged ? SHOT_GAP_MS : STRIKE_GAP_MS); }
+  ready(ranged) { return clock() - this.struckAt >= (ranged ? SHOT_GAP_MS : STRIKE_GAP_MS) * (1 - this.skills.hurry); }
   struck() { this.struckAt = clock(); }
 
   /** Whether World 1 would shield the hunter if they evaded now, and how far on they are to it (0-1). */
@@ -247,7 +258,7 @@ export class Coliseum {
   get picked() {
     const id = String(this.game?.targeting?.hunter?.id || '').replace(/^wv:/, '');
     const f = id && this.fighter(id);
-    return f && !f.out && f.team !== this.match.team ? id : null;
+    return f && !f.out && f.team !== this.match.team && !this.skills.hidden(id) ? id : null;
   }
 
   /** Whether another hunter is on this hunter's side: 0 or 1 for their team, null outside a match. */
@@ -263,14 +274,17 @@ export class Coliseum {
     if (msg.defeated && !target.out) {
       target.out = true;
       if (target.id === this.me) m.fellAt = clock();
-      this.note({ kind: 'kill', by: attacker ? { name: attacker.name, team: attacker.team } : null, who: { name: target.name, team: target.team }, ranged: !!msg.ranged });
+      this.note({ kind: 'kill', by: attacker ? { name: attacker.name, team: attacker.team } : null, who: { name: target.name, team: target.team }, ranged: !!msg.ranged, how: hitName(msg) });
       this.callOut(attacker, target);
     }
     if (msg.sudden && !m.sudden) m.sudden = true;
     // The blow is shown when it is seen to land: at the cut, or when the shot gets there.
     const from = attacker && this.whereIs(attacker.id);
     const to = this.whereIs(target.id);
-    const wait = !attacker || !from || !to ? 0 : msg.ranged ? 160 + Math.hypot(from.x - to.x, from.z - to.z) * 48 : 150;
+    this.skills.onHit(msg);
+    // World 1 tells of a skill's blow as it lands; only a weapon's is told as it is swung.
+    const settled = msg.skill || msg.dot || msg.pet || msg.thorns || msg.sudden;
+    const wait = settled || !attacker || !from || !to ? 0 : msg.ranged ? 160 + Math.hypot(from.x - to.x, from.z - to.z) * 48 : 150;
     this.later(wait, () => this.showHit(msg, attacker, target));
     this.changed();
   }
@@ -282,7 +296,11 @@ export class Coliseum {
     const mine = target.id === this.me;
     const by = attacker?.id === this.me;
     const spot = g.screenOf(at.x, at.y + 2.2, at.z);
-    if (msg.damage > 0) {
+    if (msg.damage > 0 && msg.dot) {
+      // A burn or a poison ticks on quietly.
+      g.hud.floatText(...spot, `-${Math.round(msg.damage)}`, `col-dot ${msg.dot}`);
+      if (mine) g.shake?.(0.05);
+    } else if (msg.damage > 0) {
       g.hud.floatText(...spot, `-${Math.round(msg.damage)}`, mine ? 'hurt' : by ? 'crit' : 'col-team' + target.team);
       if (mine) {
         g.hud.hurtFlash?.();
@@ -296,12 +314,73 @@ export class Coliseum {
       else if (by || !attacker) g.audio?.hit?.();
       g.world?.colosseum?.roar?.(msg.defeated ? 1 : 0.35);
     } else if (msg.evaded) g.hud.floatText(...spot, 'Evaded', 'miss');
+    else if (msg.blocked) g.hud.floatText(...spot, 'Behind cover', 'miss');
     else g.hud.floatText(...spot, 'Missed', 'miss');
     if (msg.defeated) {
       g.audio?.crowd?.(1);
       const c = TEAM_COLORS[target.team];
       g.fx?.ring?.(at.x, at.y + 0.2, at.z, c, 26, 4.5, 0.1, 0.7);
     }
+  }
+
+  /* ------------------------------------------------ skills and shrines ------------------------------------------------ */
+
+  onCast(msg) {
+    if (!this.match || msg.match_id !== this.match.id) return;
+    this.skills.onCast(msg);
+  }
+
+  onState(msg) {
+    if (!this.match || msg.match_id !== this.match.id || !this.fighter(msg.id)) return;
+    this.skills.onState(msg);
+    this.changed();
+  }
+
+  onMend(msg) {
+    const f = this.fighter(msg.target);
+    if (!f || msg.match_id !== this.match.id) return;
+    f.hp = msg.hp;
+    if (msg.max_hp) f.maxHp = msg.max_hp;
+    const at = this.whereIs(f.id);
+    if (at && !this.skills.hidden(f.id)) this.game?.hud?.floatText?.(...this.game.screenOf(at.x, at.y + 2.2, at.z), `+${Math.round(msg.amount)}`, 'heal');
+    this.changed();
+  }
+
+  /** A shrine stirs, wakes, goes cold or is taken: { at, power, state, in_ms, by }. */
+  onShrine(msg) {
+    const m = this.match;
+    if (!m || msg.match_id !== m.id) return;
+    const was = m.shrine;
+    const t = clock();
+    const power = SHRINE_POWERS[msg.power];
+    m.shrine = { at: msg.at === 1 ? 1 : 0, power: power ? msg.power : null, state: msg.state, since: t, until: t + (Number(msg.in_ms) || 0), span: Math.max(1, Number(msg.in_ms) || 1), by: msg.by || null };
+    const g = this.game;
+    const hall = g?.world?.colosseum;
+    hall?.shrine?.(m.shrine.at, msg.power, msg.state, (Number(msg.in_ms) || 0) / 1000);
+    if (msg.state === 'wake') g?.audio?.tone?.(196, 0.9, 'sine', 0.09, 60);
+    if (msg.state === 'lit') {
+      g?.audio?.horn?.();
+      hall?.roar?.(0.4);
+    }
+    if (msg.state === 'taken' && power) {
+      const f = this.fighter(msg.by);
+      if (f) {
+        this.note({ kind: 'shrine', who: { name: f.name, team: f.team }, power: msg.power });
+        m.shout = { title: power.name, line: f.id === this.me ? power.line : `${f.name} takes it`, team: f.team, at: t };
+      }
+      if (msg.by === this.me) g?.audio?.victory?.();
+      else g?.audio?.crowd?.(0.6);
+      hall?.roar?.(0.6);
+    } else if (msg.state === 'out' && !was) m.shrine = null;
+    this.changed();
+  }
+  /** Where the shrine that is awake stands: { x, y, z, power, state }, or null. */
+  shrineAt() {
+    const s = this.match?.shrine;
+    if (!s?.power || (s.state !== 'wake' && s.state !== 'lit') || this.match.result) return null;
+    const c = this.game?.world?.colosseum?.arena;
+    const at = this.match.plan.shrines[s.at];
+    return c ? { x: c.x + at.x, y: 2.2, z: c.z + at.z, power: s.power, state: s.state, left: Math.max(0, s.until - clock()), span: s.span } : null;
   }
 
   onOut(msg) {
@@ -335,6 +414,7 @@ export class Coliseum {
     this.match = null;
     this.pending = [];
     this.resultsHidden = false;
+    this.skills.end();
     this.clearRings();
     this.changed();
   }
@@ -425,7 +505,7 @@ export class Coliseum {
   later(ms, fn) { this.pending.push({ at: clock() + ms, fn }); }
 
   /** Every frame of a match (src/main.js): the countdown, blows due to be seen, and each fighter's ring. */
-  frame() {
+  frame(dt = 0) {
     const m = this.match;
     const t = clock();
     this.frameAim(t);
@@ -436,6 +516,7 @@ export class Coliseum {
       for (const p of due) p.fn();
     }
     if (!m) return;
+    this.skills.frame(dt);
     const left = Math.ceil((m.startsAt - t) / 1000);
     if (left > 0 && left <= 3 && m.count !== left) {
       m.count = left;
@@ -458,7 +539,7 @@ export class Coliseum {
     for (const [id, ring] of this.rings) {
       const p = this.whereIs(id);
       const f = m.fighters.get(id);
-      ring.visible = !!p && !f?.out;
+      ring.visible = !!p && !f?.out && !this.skills.hidden(id);
       if (p) ring.position.set(p.x, p.y + 0.045, p.z);
       ring.rotation.z = (id === this.me ? 1 : -0.4) * (t / 1000);
       // The hunter's own ring is whole when they can evade, and fills again after they have.
