@@ -1396,6 +1396,8 @@ export class World {
     if (session.charterActive) next.zone = 'cave';
     const result = applyMove(session, next, this.now());
     if (result.teleport) {
+      // Steps sent before their screen heard that they are in the Colosseum, or home from it.
+      if (this.now() - (session.pvpPlacedAt ?? -Infinity) < 5000) return;
       send(session.ws, errorFrame('teleport', 'That move was too far.'));
       return;
     }

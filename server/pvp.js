@@ -292,6 +292,7 @@ export function createPvpRuntime(world, opts = {}) {
       p.pvpInvulnUntil = 0;
       p.zone = `colosseum:${id}`;
       Object.assign(p, arenaStart(team, index, members.length));
+      p.pvpPlacedAt = t;
       p.hp = p.maxHp || 20;
       p.move = 0;
       p.anim = 0;
@@ -428,6 +429,7 @@ export function createPvpRuntime(world, opts = {}) {
     const previousZone = p.zone;
     const pose = p.pvpReturnPose;
     if (pose) Object.assign(p, pose);
+    p.pvpPlacedAt = now();
     p.hp = Math.max(1, Math.min(p.maxHp || 20, p.pvpReturnHp || p.maxHp || 20));
     p.pvpMatchId = null;
     p.pvpTeam = null;

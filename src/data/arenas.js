@@ -179,12 +179,11 @@ export function arenaCrosses(arena, ax, az, bx, bz) {
   return false;
 }
 
-/** Push a body of radius `r` out of whatever stands (pits are edges, not walls: see arenaBlocked). True if it touched. */
+/** Push a body of radius `r` off whatever stands, back from a pit's edge and in from the wall. True if it touched. */
 export function arenaResolve(arena, pos, r) {
   let hit = false;
   for (let pass = 0; pass < 2; pass++) {
     for (const o of arena.obstacles) {
-      if (o.kind === 'pit') continue;
       const lx = pos.x - ARENA_CENTRE.x;
       const lz = pos.z - ARENA_CENTRE.z;
       const d = obstacleDistance(o, lx, lz);
@@ -196,6 +195,14 @@ export function arenaResolve(arena, pos, r) {
       if (n < 1e-6) { nx = 1; nz = 0; } else { nx /= n; nz /= n; }
       pos.x += nx * (r - d);
       pos.z += nz * (r - d);
+      hit = true;
+    }
+    const lx = pos.x - ARENA_CENTRE.x;
+    const lz = pos.z - ARENA_CENTRE.z;
+    const out = Math.hypot(lx, lz);
+    if (out > ARENA_RADIUS - r) {
+      pos.x = ARENA_CENTRE.x + (lx / out) * (ARENA_RADIUS - r);
+      pos.z = ARENA_CENTRE.z + (lz / out) * (ARENA_RADIUS - r);
       hit = true;
     }
   }

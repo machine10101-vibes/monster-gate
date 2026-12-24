@@ -19,6 +19,8 @@ import { PROTOCOL, TYPES, HELLO_CAPS, encode, parseFrame, parseWorldFlags, resol
 import { characterCreateServerMessage } from '../content/characterCreate.js';
 import { refreshStatOverrides } from './statLoad.js';
 import { appliedStatVersion } from '../data/statOverrides.js';
+import { Coliseum } from '../systems/coliseum.js';
+import { mountColiseum } from '../ui/coliseum.js';
 
 export { PROTOCOL, TYPES, HELLO_CAPS, encode, parseFrame, parseWorldFlags, resolveWorldUrl };
 
@@ -186,7 +188,7 @@ export class MmoClient {
     this.pvpMode = null;
     this.pvpQueueMode = null;
     this.pvpProposalId = null;
-    this.pvpResult = null;
+    this.coliseum = new Coliseum(this);
     this.party = null;
     this.pendingPartyInvite = null;
     this.pvpBoard = null;
@@ -221,23 +223,11 @@ export class MmoClient {
     return true;
   }
 
+  /** The Colosseum's panels (src/ui/coliseum.js): the sign-up board, the ready check, the battle and its results. */
   mountPvpBoard() {
     if (typeof document === 'undefined' || this.pvpBoard) return;
-    const root = document.createElement('section');
-    root.id = 'gilantre-pvp-board';
-    Object.assign(root.style, { position: 'fixed', zIndex: '10030', right: '14px', top: '84px', width: 'min(340px, calc(100vw - 28px))', color: '#f7e9c8', font: '14px system-ui', display: 'none' });
-    root.innerHTML = '<div data-panel style="display:none;position:relative;padding:16px;border:1px solid #b58a4c;border-radius:12px;background:linear-gradient(145deg,#241c2c,#101018);box-shadow:0 12px 36px #000b"><button type="button" data-close aria-label="Close">Close</button><h2 style="margin:0 0 6px;font:700 20px Georgia;color:#f4d58a">GILANTRE COLOSSEUM</h2><p style="margin:0 0 12px;color:#d6c6a7">Form a team, choose a bracket, and enter the arena.</p><div data-team style="font-size:12px;color:#d4c5a7;margin-bottom:8px">No team selected. 1v1 is solo; 2v2 and 3v3 need a full party.</div><div data-rating style="font-size:12px;color:#f4d58a;margin-bottom:10px">Rating 1000 · 0W / 0L</div><button type="button" data-manage-team style="margin-bottom:10px;width:100%">Manage team in Friends</button><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:7px"><button data-queue="1v1">Solo 1v1</button><button data-queue="2v2">Team 2v2</button><button data-queue="3v3">Team 3v3</button></div><p data-status aria-live="polite" style="min-height:36px;margin:10px 0;color:#f4d58a">Sign in and connect to World 1 to queue.</p><div style="display:flex;gap:7px"><button data-cancel>Cancel queue</button><button data-attack>Attack nearest</button><button data-leave>Leave match</button></div><div data-match-prompt style="display:none;margin-top:10px;padding:10px;border:1px solid #d7ad5d;border-radius:8px;background:#211a27"><span data-match-text>Match found. Confirm to enter the arena.</span><div style="display:flex;gap:8px;margin-top:8px"><button data-match-accept>Accept match</button><button data-match-decline>Decline</button></div></div><style>#gilantre-pvp-board button{cursor:pointer;color:#fff;background:#403348;border:1px solid #88704d;border-radius:7px;padding:9px 7px;font-weight:700}#gilantre-pvp-board button:disabled{opacity:.4;cursor:not-allowed}#gilantre-pvp-board [data-close]{position:absolute;top:8px;right:8px;padding:4px 8px;font-size:11px;background:#2a2433}#gilantre-pvp-board [data-panel] button[data-queue]{font-size:12px}#gilantre-pvp-board [data-panel]>div:last-of-type button{flex:1;font-size:12px}</style></div>';
-    (document.getElementById('app') || document.body).append(root);
-    const q = (sel) => root.querySelector(sel);
-    q('[data-close]').addEventListener('click', () => this.hidePvpPanel());
-    q('[data-manage-team]').addEventListener('click', () => { this.hidePvpPanel(); if (this.game) this.game.socialTeamTab = true; this.game?.hud?.openPanel?.('friends', this.game); });
-    root.querySelectorAll('[data-queue]').forEach(btn=>btn.addEventListener('click',()=>this.queuePvp(btn.dataset.queue)));
-    q('[data-cancel]').addEventListener('click',()=>this.sendPvp('pvp_cancel'));
-    q('[data-attack]').addEventListener('click',()=>this.pvpAttackNearest());
-    q('[data-leave]').addEventListener('click',()=>this.sendPvp('pvp_leave'));
-    q('[data-match-accept]').addEventListener('click',()=>this.confirmPvp(true));
-    q('[data-match-decline]').addEventListener('click',()=>this.confirmPvp(false));
-    this.pvpBoard = { root, q };
+    this.coliseum.ui = mountColiseum(this.coliseum);
+    this.pvpBoard = this.coliseum.ui.board;
     this.updatePvpBoard();
   }
 
@@ -247,6 +237,8 @@ export class MmoClient {
     ui.root.style.display = 'block';
     const panel = ui.q('[data-panel]');
     if (panel) panel.style.display = 'block';
+    this.sendPvp('pvp_status');
+    this.coliseum.changed();
   }
 
   hidePvpPanel() {
@@ -257,47 +249,37 @@ export class MmoClient {
     if (panel) panel.style.display = 'none';
   }
 
+  get pvpPanelOpen() { return !!this.pvpBoard && this.pvpBoard.root.style.display === 'block'; }
+
   updatePvpBoard(message) {
-    const ui=this.pvpBoard; if(!ui)return;
-    const {root,q}=ui;
-    if (this.you?.guest !== false) root.style.display = 'none';
-    const members=this.party?.members||[];
-    const names=members.map(m=>m.name||'Hunter').join(', ');
-    q('[data-team]').textContent = this.party ? `Team ${members.length}/3: ${names}${this.party.leader===this.you?.id?' (leader)':''}` : 'No team selected. 1v1 is solo; 2v2 and 3v3 need a full party.';
-    q('[data-status]').textContent = message || (this.pvpMatchId ? `In ${this.pvpMode} match. Fight!` : this.pvpProposalId ? 'Match found — confirm to enter.' : this.pvpQueueMode ? `Queued for ${this.pvpQueueMode}. Waiting for rivals…` : this.pvpResult || 'Choose a bracket to queue.');
-    q('[data-rating]').textContent = `Rating ${this.you?.pvp_rating ?? 1000} · ${this.you?.pvp_wins ?? 0}W / ${this.you?.pvp_losses ?? 0}L`;
-    q('[data-match-prompt]').style.display = this.pvpProposalId ? 'block' : 'none';
-    for(const btn of root.querySelectorAll('[data-queue]')){
-      const mode=btn.dataset.queue, need=Number(mode[0]);
-      btn.disabled=!!this.pvpMatchId||!!this.pvpQueueMode||!!this.pvpProposalId||(need===1?false:members.length!==need||this.party?.leader!==this.you?.id);
-    }
-    q('[data-cancel]').disabled=!(this.pvpQueueMode||this.pvpProposalId);
-    q('[data-attack]').disabled=!this.pvpMatchId;
-    q('[data-leave]').disabled=!this.pvpMatchId;
-    q('[data-leave]').textContent=this.pvpResult?'Exit Coliseum':'Leave match';
+    if (this.pvpBoard && this.you?.guest !== false) this.pvpBoard.root.style.display = 'none';
+    if (message) this.coliseum.notice = message;
+    this.coliseum?.changed();
   }
 
   sendPvp(type, extra={}) {
-    if(!this.ws||this.ws.readyState!==1){this.updatePvpBoard('World connection is not ready.');return false;}
-    this.ws.send(encode(type,extra)); return true;
+    if (!this.ws || this.ws.readyState !== 1) { this.updatePvpBoard('World connection is not ready.'); return false; }
+    this.ws.send(encode(type, extra));
+    return true;
   }
 
-  queuePvp(mode) { if(this.sendPvp('pvp_queue',{mode})){this.pvpQueueMode=mode;this.updatePvpBoard(`Joining ${mode} queue…`);} }
+  queuePvp(mode) { return this.sendPvp('pvp_queue', { mode }); }
 
   confirmPvp(accept) {
     if (!this.pvpProposalId) return false;
     return this.sendPvp('pvp_confirm', { proposal_id: this.pvpProposalId, accept: !!accept });
   }
 
+  /** Strike the opponent the hunter has picked, or the nearest, if one is in reach and in sight. False when nobody is. */
   pvpAttackNearest(maxRange) {
-    if(!this.pvpMatchId||!this.game?.player)return false;
+    if (!this.pvpMatchId || !this.game?.player) return false;
     const held = this.game.items?.[this.game.sel];
     const reach = maxRange ?? (held?.kind === 'ranged' ? 13 : 4.5);
-    const p=this.game.player.pos;
-    const target=[...this.nearby.values()].filter(row=>row.zone===`colosseum:${this.pvpMatchId}`&&row.pvp_team!==this.pvpTeam&&!row.pvp_dead)
-      .map(row=>({...row,distance:Math.hypot(row.x-p.x,row.z-p.z)})).sort((a,b)=>a.distance-b.distance)[0];
-    if(!target||target.distance>reach){this.updatePvpBoard('Move within striking distance of an opponent.');return false;}
-    return this.sendPvp('pvp_attack',{target_id:target.id});
+    const target = this.coliseum.foe(reach);
+    if (!target) return false;
+    if (!this.sendPvp('pvp_attack', { target_id: target.id })) return false;
+    this.coliseum.struck();
+    return true;
   }
 
   bind() {
@@ -554,6 +536,9 @@ export class MmoClient {
       if (this.ws !== ws) return;
       this.stopPing();
       this.settleMarket();
+      this.pvpQueueMode = null;
+      this.pvpProposalId = null;
+      this.coliseum.onDrop();
       this.you = null;
       this.forgetWorldMonsters();
       console.info('World socket closed', event?.code, event?.reason || '');
@@ -614,21 +599,23 @@ export class MmoClient {
       return;
     }
     if (msg.type === 'pvp_queue') {
-      if (msg.status === 'queued') this.pvpQueueMode = msg.mode;
-      else if (msg.status === 'cancelled' || msg.status === 'matched') { this.pvpQueueMode = null; this.pvpProposalId = null; }
-      this.updatePvpBoard(msg.status === 'queued' ? `Queued for ${msg.mode}. Waiting for rivals…` : msg.message || (msg.status === 'matched' ? 'Rival team found. Entering arena…' : 'Queue cancelled.'));
+      this.pvpQueueMode = msg.status === 'queued' ? msg.mode : null;
+      this.pvpProposalId = null;
+      this.coliseum.onQueue(msg);
       return;
     }
+    if (msg.type === 'pvp_waiting') { this.coliseum.onWaiting(msg); return; }
+    if (msg.type === 'pvp_status') { this.coliseum.onStatus(msg); return; }
+    if (msg.type === 'pvp_roll') return;
     if (msg.type === 'pvp_match_found') {
       this.pvpProposalId = msg.proposal_id;
       this.pvpQueueMode = msg.mode;
-      this.showPvpPanel();
-      if (this.pvpBoard) this.pvpBoard.q('[data-match-text]').textContent = `${msg.mode} match found. Accept before the offer expires.`;
-      this.updatePvpBoard('Match found — confirm to enter the arena.');
+      this.mountPvpBoard();
+      this.coliseum.onFound(msg);
       return;
     }
     if (msg.type === 'pvp_match_confirmation') {
-      if (this.pvpProposalId === msg.proposal_id && this.pvpBoard) this.pvpBoard.q('[data-match-text]').textContent = `Confirmed ${msg.accepted}/${msg.required}. Waiting for the other fighters…`;
+      this.coliseum.onConfirmation(msg);
       return;
     }
     if (msg.type === 'pvp_match_start') {
@@ -637,11 +624,8 @@ export class MmoClient {
       this.pvpMatchId = msg.match_id;
       this.pvpTeam = msg.team;
       this.pvpMode = msg.mode;
-      this.pvpResult = null;
-      this.game?.enterPvpArenaFromServer?.(msg);
-      this.showPvpPanel();
-      this.updatePvpBoard(`Match started: ${msg.mode}. You are on team ${Number(msg.team)+1}.`);
-      toast(this.game, 'Gilantre Colosseum match started!');
+      this.hidePvpPanel();
+      this.coliseum.onStart(msg);
       return;
     }
     if (msg.type === 'pvp_hit') {
@@ -650,25 +634,31 @@ export class MmoClient {
         // The struck hunter flushes red and the blow bursts from the attacker's side, as a monster's blow does: on
         // this screen, and (Player.hurtFx tells the world; the act carries the flush) on every screen in the arena.
         if (player?.pos && Number(msg.damage) > 0) {
-          const by = this.game.remotes?.get?.(msg.attacker);
+          const by = this.game.remotes?.get?.(`wv:${msg.attacker}`) || this.game.remotes?.get?.(msg.attacker);
           const f = player.facing;
           player.hurtT = Math.max(player.hurtT || 0, 0.35);
           player.hurtFx?.(Number.isFinite(by?.x) ? by.x : player.pos.x + (f?.x || 0), Number.isFinite(by?.z) ? by.z : player.pos.z + (f?.z || 1), false);
         }
         if (this.game?.player) { this.game.player.hp = msg.hp; if (msg.defeated) { this.game.player.dead = true; this.game.player.setState?.('dead', 1); } this.game.refreshHud?.(); }
-        this.updatePvpBoard(msg.damage ? `You took ${msg.damage} damage. ${msg.hp} HP remaining.` : 'Your opponent missed.');
-      } else if (msg.attacker === this.you?.id && !msg.damage) {
-        this.updatePvpBoard('Your attack missed.');
       }
       const row=this.nearby.get(msg.target);
       if(row){row.hp=msg.hp;row.pvp_dead=!!msg.defeated;}
-      if(msg.defeated)toast(this.game,'A fighter has been defeated!');
+      this.coliseum?.onHit(msg);
+      return;
+    }
+    if (msg.type === 'pvp_out') { this.coliseum.onOut(msg); return; }
+    if (msg.type === 'pvp_pose') {
+      // World 1 did not take the last step: stand where it has this hunter.
+      const p = this.game?.player;
+      if (this.pvpMatchId && p?.pos && Math.hypot(p.pos.x - msg.x, p.pos.z - msg.z) > 0.9) {
+        p.pos.x = msg.x;
+        p.pos.z = msg.z;
+        p.syncObj?.();
+      }
       return;
     }
     if (msg.type === 'pvp_result') {
-      this.pvpResult = msg.winner === this.pvpTeam ? 'Victory!' : 'Defeat.';
-      this.updatePvpBoard(msg.reason==='forfeit'?'Opponent forfeited.':this.pvpResult);
-      toast(this.game,this.pvpResult,2600);
+      this.coliseum.onResult(msg);
       return;
     }
     if (msg.type === 'pvp_match_end') {
@@ -678,10 +668,13 @@ export class MmoClient {
       this.pvpTeam = null;
       this.pvpMode = null;
       this.pvpQueueMode = null;
+      if (wasIn) this.coliseum.onEnd();
       if (this.you) { this.you.pvp_rating = msg.rating ?? this.you.pvp_rating; this.you.pvp_wins = msg.wins ?? this.you.pvp_wins; this.you.pvp_losses = msg.losses ?? this.you.pvp_losses; if (msg.log) this.you.pvp_log = msg.log; }
       this.game?.syncPvpRank?.();
-      if (!wasIn && msg.reason !== 'left') toast(this.game, msg.won ? 'Victory!' : 'Defeat.', 2600);
-      this.updatePvpBoard(msg.reason === 'left' && wasIn ? 'You left the Colosseum. Your team is still fighting.' : msg.won ? 'Victory — returned to your previous location.' : 'Match complete — returned to your previous location.');
+      // Home before the end: how it came out reaches the hunter here, since they never see the results.
+      if (!wasIn) toast(this.game, msg.won ? 'Your team won in the Colosseum.' : 'Your team fell in the Colosseum.', 3200);
+      else if (msg.reason === 'left') toast(this.game, 'You left the Colosseum. Your team is still fighting.', 3200);
+      this.updatePvpBoard();
       return;
     }
     if (msg.type === 'party_state') {
@@ -990,7 +983,13 @@ export class MmoClient {
       this.nearby.delete(msg.id);
       this.view?.removePlayer?.(msg.id);
     } else if (msg.type === TYPES.error) {
-      if (String(msg.code || '').startsWith('pvp')) { this.pvpQueueMode = null; this.updatePvpBoard(msg.message || 'PvP action failed.'); toast(this.game,msg.message||'PvP action failed.'); return; }
+      if (String(msg.code || '').startsWith('pvp')) {
+        // In a match these are strikes and steps that came a moment too soon or too far off: the next one lands.
+        if (this.pvpMatchId) return;
+        this.coliseum.refused(msg.message || 'The Colosseum turned that down.');
+        toast(this.game, msg.message || 'The Colosseum turned that down.', 2600);
+        return;
+      }
       if (this.riftEnterPending && String(msg.code || '').startsWith('rift')) {
         this.riftEnterPending = false;
         if (this.game?.riftRun) this.game.riftRun.serverOwned = false;
@@ -1698,7 +1697,8 @@ export class MmoClient {
   }
 
   dispose(status = 'offline', detail) {
-    this.pvpBoard?.root?.remove(); this.pvpBoard = null;
+    this.coliseum.onDrop();
+    this.coliseum.ui?.dispose(); this.coliseum.ui = null; this.pvpBoard = null;
     // Send what was spent and earned while the socket is still open; never carry it over to another hunter.
     this.flushSpend();
     clearTimeout(this.spendTimer);

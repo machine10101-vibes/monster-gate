@@ -1,12 +1,14 @@
 import * as THREE from 'three';
-import { TILE } from '../engine/materials.js';
-import { buildTerrainMeshes } from './terrain.js';
+import { ARENA_CENTRE, ARENAS, arenaBlocked, arenaById, arenaResolve, obstacleDistance } from '../data/arenas.js';
+import { buildArena, dropArena } from './arenas/arena.js';
+import { makeCutaway } from './cutaway.js';
+import { FACE as WALL_FACE, standsHeight } from './arenas/shell.js';
+import { worldSeconds } from './worldClock.js';
 
-const SIZE = 40;
-const OX = 1700;
-const OZ = 800;
-const FLOOR = 2.2;
-const WALL = 7.5;
+/** The ground set aside for the coliseums, stands and all. */
+const SIZE = 60;
+const OX = 1690;
+const OZ = 790;
 
 function paintBoard() {
   const canvas = document.createElement('canvas');
@@ -66,111 +68,68 @@ function buildBoard(group, x, z, floor, yaw = 0, tilt = 0) {
   return root;
 }
 
+/**
+ * The five coliseums of the PvP events, all laid over the same ground (src/data/arenas.js): only one is ever up. The
+ * one a match is drawn in is raised when World 1 names it (`raise`), so a hunter who never fights pays for none.
+ */
 export function buildColosseum(world) {
-  const H = new Float32Array(SIZE * SIZE);
-  const zone = new Uint8Array(SIZE * SIZE);
-  const top = new Uint8Array(SIZE * SIZE);
-  const tint = new Float32Array(SIZE * SIZE * 3);
-  const pathMask = new Float32Array(SIZE * SIZE);
-  const slope = new Float32Array(SIZE * SIZE);
-  const forest = new Float32Array(SIZE * SIZE);
-  const cx = (SIZE - 1) / 2, cz = (SIZE - 1) / 2;
-  for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) {
-    const i = z * SIZE + x;
-    const d = Math.hypot(x - cx, z - cz);
-    const wall = d > 16.5 || x < 2 || z < 2 || x >= SIZE - 2 || z >= SIZE - 2;
-    H[i] = wall ? WALL : FLOOR + ((x * 7 + z * 11) % 3) * 0.025;
-    top[i] = wall ? TILE.DARK_STONE : TILE.STONE;
-    tint[i * 3] = wall ? 0.54 : 0.76;
-    tint[i * 3 + 1] = wall ? 0.46 : 0.68;
-    tint[i * 3 + 2] = wall ? 0.62 : 0.76;
-  }
-  const data = { H, zone, top, tint, pathMask, slope, forest };
-  const floor = buildTerrainMeshes(data, world.mats.terrain, { width: SIZE, depth: SIZE, ox: OX, oz: OZ });
   const group = new THREE.Group();
   group.name = 'gilantre-colosseum';
-  group.add(floor);
   group.visible = false;
-  const stone = new THREE.MeshStandardMaterial({ color: 0x49414f, roughness: 0.88 });
-  const trim = new THREE.MeshStandardMaterial({ color: 0x9d7946, metalness: 0.35, roughness: 0.55 });
-  for (let i = 0; i < 12; i++) {
-    const a = i / 12 * Math.PI * 2;
-    const x = OX + 19.5 + Math.cos(a) * 18.1;
-    const z = OZ + 19.5 + Math.sin(a) * 18.1;
-    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.82, 6.5, 8), stone);
-    pillar.position.set(x, FLOOR + 3.25, z);
-    const capital = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.38, 8), trim);
-    capital.position.set(x, FLOOR + 6.45, z);
-    group.add(pillar, capital);
-  }
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(10.5, 0.24, 8, 64), trim);
-  ring.rotation.x = Math.PI / 2;
-  ring.position.set(OX + 19.5, FLOOR + 0.15, OZ + 19.5);
-  group.add(ring);
-  // Repeated seating is instanced so the tiers read as a built arena without
-  // adding hundreds of independent draw calls or changing the playable floor.
-  const seatStone = new THREE.MeshStandardMaterial({ color: 0x746777, roughness: 0.94 });
-  const wornStone = new THREE.MeshStandardMaterial({ color: 0x554b59, roughness: 0.96 });
-  const dummy = new THREE.Object3D();
-  for (const [radius, height, count, material] of [
-    [16.7, 0.65, 96, wornStone], [17.65, 1.45, 112, seatStone],
-    [18.55, 2.25, 128, wornStone],
-  ]) {
-    const seats = new THREE.InstancedMesh(new THREE.BoxGeometry(1.05, 0.55, 1.02), material, count);
-    for (let i = 0; i < count; i++) {
-      const angle = (i + 0.5) / count * Math.PI * 2;
-      dummy.position.set(OX + 19.5 + Math.cos(angle) * radius, FLOOR + height, OZ + 19.5 + Math.sin(angle) * radius);
-      dummy.rotation.set(0, -angle, 0);
-      dummy.updateMatrix();
-      seats.setMatrixAt(i, dummy.matrix);
-    }
-    seats.instanceMatrix.needsUpdate = true;
-    seats.computeBoundingSphere();
-    group.add(seats);
-  }
-  const flagA = new THREE.MeshStandardMaterial({ color: 0x992f35, side: THREE.DoubleSide, roughness: 0.9 });
-  const flagB = new THREE.MeshStandardMaterial({ color: 0x315b88, side: THREE.DoubleSide, roughness: 0.9 });
-  const flagGeometry = new THREE.PlaneGeometry(1.25, 2.5);
-  for (let i = 0; i < 12; i++) {
-    const angle = i / 12 * Math.PI * 2;
-    const x = OX + 19.5 + Math.cos(angle) * 18.1;
-    const z = OZ + 19.5 + Math.sin(angle) * 18.1;
-    const banner = new THREE.Mesh(flagGeometry, i % 2 ? flagA : flagB);
-    banner.position.set(x, FLOOR + 4.95, z);
-    banner.rotation.y = -angle + Math.PI / 2;
-    group.add(banner);
-  }
-  const paving = new THREE.MeshStandardMaterial({ color: 0xb39a76, roughness: 1 });
-  for (const radius of [4.4, 9.7, 14.15]) {
-    const inlay = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.055, 4, 96), paving);
-    inlay.rotation.x = Math.PI / 2;
-    inlay.position.set(OX + 19.5, FLOOR + 0.12, OZ + 19.5);
-    group.add(inlay);
-  }
-  for (const [x, z, color] of [[OX + 5, OZ + 5, 0xffa34d], [OX + 34, OZ + 5, 0x75cfff], [OX + 5, OZ + 34, 0x75cfff], [OX + 34, OZ + 34, 0xffa34d]]) {
-    const brazier = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.5, 1.1, 8), trim);
-    brazier.position.set(x, FLOOR + 0.55, z);
-    const flame = new THREE.PointLight(color, 1.7, 12, 2);
-    flame.position.set(x, FLOOR + 2.3, z);
-    const fire = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.9, 7), new THREE.MeshBasicMaterial({ color }));
-    fire.position.set(x, FLOOR + 1.65, z);
-    group.add(brazier, fire, flame);
-  }
-  buildBoard(group, OX + 18, OZ + 34, FLOOR, 0);
-  const heightAt = (x, z) => {
-    const lx = Math.floor(x - OX), lz = Math.floor(z - OZ);
-    if (lx < 0 || lz < 0 || lx >= SIZE || lz >= SIZE) return 30;
-    return H[lz * SIZE + lx];
+  // Worlds without a canvas (tests) still know the ground, only not how it looks.
+  const time = { value: 0 };
+  const cheer = { value: 0 };
+  // The near side of the stands steps aside for the camera, so a hunter at their own gate sees the whole ground.
+  const cut = makeCutaway(ARENA_CENTRE.y);
+  let plan = ARENAS[0];
+  let built = null;
+  const { x: cx, y: floor, z: cz } = ARENA_CENTRE;
+  const raise = (id = plan.id) => {
+    const want = arenaById(id);
+    if (built?.id === want.id) return built;
+    if (built) dropArena(world, built, cut);
+    plan = want;
+    built = buildArena(world, plan, time, cheer, cut);
+    group.add(built.group);
+    return built;
   };
+  const inside = (x, z) => x >= OX && z >= OZ && x < OX + SIZE && z < OZ + SIZE;
   return {
     group, origin: { x: OX, z: OZ }, w: SIZE, d: SIZE,
-    spawn: { x: OX + cx, z: OZ + 31 },
-    arena: { x: OX + cx, z: OZ + cz },
-    heightAt,
-    contains(x, z) { return x >= OX && z >= OZ && x < OX + SIZE && z < OZ + SIZE; },
-    walkable(x, z) {
-      const h = heightAt(x, z);
-      return h < FLOOR + 1.4 && h > 0.5 && Math.hypot(x - (OX + cx), z - (OZ + cz)) < 15.8;
+    spawn: { x: cx, z: cz + 15.6 },
+    arena: { x: cx, z: cz },
+    get plan() { return plan; },
+    get lights() { return built?.lights || []; },
+    /** Which coliseum stands here now; `raise` also builds it. */
+    choose(id) { plan = arenaById(id); },
+    raise,
+    /** Takes the coliseum down again and gives its memory back. */
+    lower() {
+      if (built) dropArena(world, built, cut);
+      built = null;
+    },
+    /** The flat of the floor, and round it the stands, so the camera stays out of them. */
+    heightAt(x, z) {
+      if (!inside(x, z)) return 30;
+      const out = Math.hypot(x - cx, z - cz) - WALL_FACE;
+      return floor + (out < 0 ? 0 : standsHeight(out));
+    },
+    contains: inside,
+    /** Only what a hunter could not be pushed back out of: `resolve` slides them along everything else. */
+    walkable: (x, z) => !arenaBlocked(plan, x, z, -0.15),
+    /** Keeps a hunter's feet out of what stands on the sand. */
+    resolve: (pos, r) => arenaResolve(plan, pos, r),
+    /** Whether a shot at (x, z) has met a wall, a column or the ring itself. */
+    stopsShot: (x, z) => Math.hypot(x - cx, z - cz) > WALL_FACE || plan.obstacles.some((o) => o.kind === 'tall' && obstacleDistance(o, x - cx, z - cz) < 0),
+    /** The crowd gets to its feet: `k` 0 to 1, dying away by itself. */
+    roar(k = 1) { cheer.value = Math.max(cheer.value, k); },
+    /** Called every frame while a coliseum is on screen. */
+    update(dt, game = null, at = game?.player?.pos) {
+      if (!group.visible) return;
+      time.value = worldSeconds() % 4096;
+      cheer.value *= Math.exp(-dt * 0.45);
+      if (game?.sky && built) game.sky.denMood = built.mood;
+      if (at && game?.camera && inside(at.x, at.z)) cut.aim(at, game.camera.position, dt);
     },
   };
 }

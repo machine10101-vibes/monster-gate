@@ -11,6 +11,7 @@ import './ui/glass.css';
 import './ui/charselect.css';
 import './ui/hunterHud.css';
 import './ui/options.css';
+import './ui/coliseum.css';
 import './ui/loginCard.css';
 import { SKILL_SLOTS, slotFallback } from './data/skillSlots.js';
 import { setPlacedPortals, tomeTownOfNpc } from './data/portals.js';
@@ -2556,18 +2557,20 @@ class Game {
     if (!this.started || !this.wallet || !this.player) return;
     const p = this.player;
     const rifted = this.world?.realm === 'rift';
-    const park = rifted ? this.world.rift?.outside : null;
+    // A match is fought off the map: what is kept is where the hunter was when it began, and in what health.
+    const duel = this.world?.realm === 'colosseum' ? this.pvpHome : null;
+    const park = rifted ? this.world.rift?.outside : duel;
     this.progress.rememberHunter({
       x: park ? park.x : p.pos.x,
       z: park ? park.z : p.pos.z,
       yaw: p.yaw,
-      hp: p.hp,
+      hp: duel ? duel.hp : p.hp,
       mana: p.mana,
       stamina: p.stamina,
       // Saved in the old `rank` field so no save change is needed; it is the hunt ladder step.
       rank: this.huntStep,
       quest: this.quest,
-      realm: rifted ? 'over' : this.world?.realm,
+      realm: rifted ? 'over' : duel ? (duel.zone === 'cave' ? 'cave' : 'over') : this.world?.realm,
     }, false);
   }
 
@@ -3496,6 +3499,10 @@ class Game {
   castSlot(i) {
     const p = this.player;
     if (!p || p.dead) return false;
+    if (this.mmo?.pvpMatchId) {
+      this.hud.toast('Skills are disabled in the Colosseum', 1400);
+      return false;
+    }
     const id = this.progress.equipped()[i];
     if (!id) {
       // The same rule the panels use to label an empty slot (a Ranger's empty slots cast nothing).
@@ -3860,6 +3867,21 @@ class Game {
     p.vy += ((ty - m.position.y) / Math.max(0.6, d / sp) - p.vy) * k;
   }
 
+  /** A shot in the Colosseum ends on the first opponent of whoever loosed it, or on a wall. World 1 has already counted it. */
+  arenaShotStops(p) {
+    const at = p.mesh.position;
+    if (p.age > 0.03 && this.world.colosseum.stopsShot(at.x, at.z)) return true;
+    const arena = this.mmo?.coliseum;
+    if (!arena?.match) return false;
+    const team = p.owner === 'player' ? arena.match.team : arena.teamOf(p.shooter);
+    for (const f of arena.match.fighters.values()) {
+      if (f.out || f.team === team) continue;
+      const pos = arena.whereIs(f.id);
+      if (pos && Math.hypot(pos.x - at.x, pos.z - at.z) < 0.5 + p.r) return true;
+    }
+    return false;
+  }
+
   updateProjectiles(dt) {
     const P = this.player;
     for (const p of this.projectiles) {
@@ -3885,6 +3907,10 @@ class Game {
       const gh = this.world.heightAt(m.position.x, m.position.z);
       if (m.position.y < gh + 0.1 || gh > m.position.y + 0.9) {
         this.killProjectile(p, true, true);
+        continue;
+      }
+      if (this.world.realm === 'colosseum' && this.arenaShotStops(p)) {
+        this.killProjectile(p, true);
         continue;
       }
       if (p.owner === 'remote' || p.cosmetic) {
@@ -4928,6 +4954,14 @@ class Game {
   faceForAction() {
     const P = this.player;
     if (this.debug?.facingLock || (this.debug?.autoAttack && this.debug.autoLock && !this.debug.autoLock.dead)) return;
+    // In the Colosseum a strike goes to the opponent in reach, so the hunter turns to them.
+    if (this.mmo?.pvpMatchId) {
+      const foe = this.mmo.coliseum.foe(this.items[this.sel]?.kind === 'ranged' ? 13 : 4.5);
+      if (foe) {
+        P.yaw = Math.atan2(foe.x - P.pos.x, foe.z - P.pos.z);
+        return;
+      }
+    }
     // A hostile target is the auto target: attacks and skills turn to it instead of the mouse.
     const locked = this.targeting?.attackTarget();
     if (locked) {
@@ -5099,29 +5133,45 @@ class Game {
     return true;
   }
 
+  /** World 1 has drawn the hunter into a match: down to the sand, with everything they were doing put aside. */
   enterPvpArenaFromServer(info) {
     const w = this.world, arena = w?.colosseum, pose = info?.pose;
     if (!w || !arena || !pose || !this.player || w.realm === 'rift') return false;
+    const p = this.player;
+    if (w.realm !== 'colosseum') this.pvpHome = { x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, hp: p.hp, zone: w.realm === 'over' ? 'Oakhollow' : w.realm, cam: this.cam.targetYaw };
+    this.gather?.cancel?.();
+    this.dismount?.();
+    this.hud.closePanel?.();
+    this.hud.hideDialog?.();
+    this.talkNpc = null;
+    hideLootWindow();
+    this.dropTarget?.();
+    for (const shot of this.projectiles || []) this.killProjectile(shot, false);
+    this.projectiles = [];
     w.hideDens();
     if (w.rift) w.rift.group.visible = false;
     w.group.visible = false;
+    // Where everything stands is known at once; the coliseum itself goes up a moment later, behind its own name.
+    arena.choose(info.arena);
     arena.group.visible = true;
     w.realm = 'colosseum';
-    this.player.pos.set(Number(pose.x) || arena.arena.x, Number(pose.y) || 2.2, Number(pose.z) || arena.arena.z);
-    this.player.yaw = Number(pose.yaw) || 0;
-    this.player.vel?.set(0, 0, 0);
-    this.player.knock?.set(0, 0, 0);
-    this.player.syncObj?.();
-    this.player.hp = Number(info.hp) || this.player.hp;
+    setTimeout(() => { if (w.realm === 'colosseum') arena.raise(); }, 90);
+    p.pos.set(Number(pose.x) || arena.arena.x, Number(pose.y) || 2.2, Number(pose.z) || arena.arena.z);
+    p.yaw = Number(pose.yaw) || 0;
+    p.vel?.set(0, 0, 0);
+    p.knock?.set(0, 0, 0);
+    p.syncObj?.();
+    p.hp = Number(info.hp) || p.hp;
     this.clearFaint();
-    this.player.dead = false;
-    this.player.setState?.('idle');
-    this.cam.targetYaw = this.player.yaw;
+    p.dead = false;
+    p.setState?.('idle');
+    // Behind the hunter, looking across the sand at the other gate.
+    this.cam.targetYaw = p.yaw + Math.PI;
     this.sky.indoors = true;
     this.snapCamera();
     this.zone = 'colosseum';
-    this.hud.setArea('Gilantre Colosseum');
-    this.hud.banner('Colosseum', info.mode || 'Match begins', 2600);
+    this.hud.setArea(arena.plan.name);
+    document.body?.classList?.add('in-coliseum');
     this.refreshHud?.();
     return true;
   }
@@ -5130,6 +5180,8 @@ class Game {
     const w = this.world, arena = w?.colosseum, pose = info?.return_pose;
     if (!w || !arena || !this.player) return false;
     arena.group.visible = false;
+    arena.lower();
+    document.body?.classList?.remove('in-coliseum');
     const zone = String(pose?.zone || 'Oakhollow');
     const realm = zone === 'cave' ? 'cave' : zone === 'rift' ? 'rift' : 'over';
     w.realm = realm;
@@ -5148,10 +5200,13 @@ class Game {
     this.clearFaint();
     this.player.dead = false;
     this.player.setState?.('idle');
-    this.cam.targetYaw = this.player.yaw;
+    this.dropTarget?.();
+    this.cam.targetYaw = this.pvpHome?.cam ?? this.player.yaw + Math.PI;
+    this.pvpHome = null;
     this.sky.indoors = realm !== 'over';
     this.snapCamera();
-    this.zone = zone;
+    // Set afresh by updateZone: the place's own name, not the map zone's.
+    this.zone = -1;
     this.hud.setArea(zone === 'cave' ? w.den.name : zone === 'rift' ? 'Waygate Rift' : zone);
     this.refreshHud?.();
     return true;
@@ -5496,9 +5551,10 @@ class Game {
     const wd = w ? Math.hypot(p.x - w.x, p.z - w.z) : 99;
     const npcNear = this.nearestTalkNpc();
     const nd = npcNear ? Math.hypot(p.x - npcNear.x, p.z - npcNear.z) : 99;
-    if (this.world.realm === 'colosseum' && (this.mmo?.pvpMatchId || this.mmo?.pvpProposalId)) {
-      this.mmo.showPvpPanel();
-      this.audio.select();
+    // In a match F brings the results back up; there is nobody else to talk to on the sand.
+    if (this.world.realm === 'colosseum') {
+      const match = this.mmo?.coliseum?.match;
+      if (match?.result) this.mmo.coliseum.hideResults(!this.mmo.coliseum.resultsHidden);
       return;
     }
     if (this.world.realm === 'rift') {
@@ -6747,9 +6803,8 @@ class Game {
       this.hud.placePlate('colosseum', sx, sy, vis, { dist: d });
     } else {
       this.hud.removePlate('colosseum');
-      const mmo = this.mmo;
-      const busy = mmo && (mmo.pvpMatchId || mmo.pvpQueueMode || mmo.pvpProposalId || mmo.pendingPartyInvite);
-      if (!busy) mmo?.hidePvpPanel?.();
+      // Out of reach of the board it closes; a hunter who signed up keeps their place, shown at the top of the screen.
+      if (this.mmo?.pvpPanelOpen && !this.mmo.pvpProposalId) this.mmo.hidePvpPanel();
     }
   }
 
@@ -7097,7 +7152,8 @@ class Game {
     }
     if (inp.take('escape')) {
       // Escape in Options steps back to the Game Menu, as the menu opened it; anywhere else it closes.
-      if (hud.panelOpen && hud.panelId === 'options') hud.openPanel('settings', this);
+      if (this.mmo?.pvpPanelOpen && !this.mmo.pvpProposalId) this.mmo.hidePvpPanel();
+      else if (hud.panelOpen && hud.panelId === 'options') hud.openPanel('settings', this);
       else if (hud.panelOpen) hud.closePanel();
       else if (lootWindowTarget()) hideLootWindow();
       else if (this.targeting?.current) { this.targeting.stopFollow(true); this.targeting.clear(); }
@@ -7120,7 +7176,7 @@ class Game {
       }
     }
     if (!hud.panelOpen) hud.panelId = null;
-    this.uiBlocking = hud.panelOpen || !this.started;
+    this.uiBlocking = hud.panelOpen || !this.started || !!this.mmo?.coliseum?.blocking;
 
     if (inp.slotSelect >= 0) {
       const slot = inp.slotSelect;
@@ -7215,7 +7271,7 @@ class Game {
   positionFreeCamera(dt) {
     const c = this.cam;
     // In the saddle the eyes (and the orbit) ride a horse's height up.
-    const pos = this.player.pos;
+    const pos = this.mmo?.coliseum?.watching() || this.player.pos;
     const lift = this.player.mountLift || 0;
     const P = lift ? { x: pos.x, y: pos.y + lift, z: pos.z } : pos;
     const k = (rate) => (dt === 0 ? 1 : Math.min(1, dt * rate));
@@ -7271,12 +7327,14 @@ class Game {
       return;
     }
     const c = this.cam;
-    const P = this.player.pos;
+    // A hunter fallen in the Colosseum watches the teammate who fights on.
+    const watched = this.mmo?.coliseum?.watching();
+    const P = watched || this.player.pos;
     const k = dt === 0 ? 1 : Math.min(1, dt * 7);
     c.yaw += (c.targetYaw - c.yaw) * Math.min(1, dt === 0 ? 1 : dt * 9);
     c.dist += (c.targetDist - c.dist) * Math.min(1, dt === 0 ? 1 : dt * 6);
     const ahead = Number(c.lookAhead) || 0;
-    const face = Number(this.player.yaw) || 0;
+    const face = Number((watched || this.player).yaw) || 0;
     const tx = P.x + Math.sin(face) * ahead;
     // In the saddle the camera looks at the rider, a horse's height up, from a little further back.
     const lift = this.player.mountLift || 0;
@@ -7287,10 +7345,12 @@ class Game {
     c.look.z += (tz - c.look.z) * k;
 
     const inTown = this.world?.zoneAt?.(P.x, P.z) === ZONE.TOWN;
-    const pitch = c.pitch + this.forestAmt * 0.36 + (inTown ? 0.14 : 0);
+    // Lower over the sand of the Colosseum, so an opponent at the far gate is in the picture.
+    const inArena = this.world?.realm === 'colosseum';
+    const pitch = c.pitch + this.forestAmt * 0.36 + (inTown ? 0.14 : 0) - (inArena ? 0.2 : 0);
     const cp = Math.cos(pitch);
     const sp = Math.sin(pitch);
-    const wanted = c.dist * (1 + this.forestAmt * 0.12 + (inTown ? 0.08 : 0) + lift * 0.2);
+    const wanted = c.dist * (1 + this.forestAmt * 0.12 + (inTown ? 0.08 : 0) + (inArena ? 0.12 : 0) + lift * 0.2);
     const dist = cameraClearDist(c.look, c.yaw, pitch, wanted, (x, z) => this.world.heightAt(x, z));
     const cx = c.look.x + Math.sin(c.yaw) * cp * dist;
     const cz = c.look.z + Math.cos(c.yaw) * cp * dist;
@@ -7370,7 +7430,7 @@ class Game {
     if (this.world.realm === 'colosseum') {
       if (this.zone !== 'colosseum') {
         this.zone = 'colosseum';
-        this.hud.setArea('Gilantre Colosseum');
+        this.hud.setArea(this.world.colosseum.plan.name);
       }
       this.forestAmt += (0 - this.forestAmt) * Math.min(1, dt * 1.5);
       this.chill += (0 - this.chill) * Math.min(1, dt * 2);
@@ -7607,6 +7667,8 @@ class Game {
     this.world.casindora?.update(this, dt, this.time);
     tendCaveDragon(this, dt);
     if (this.world.realm === 'cave') this.world.den.update?.(dt, this.player?.pos, this);
+    if (this.world.realm === 'colosseum') this.world.colosseum.update(dt, this, this.mmo?.coliseum?.watching?.() || this.player.pos);
+    this.mmo?.coliseum?.frame();
     if (this.world.realm === 'cave') tendExitGate(this.world, this.camera.position);
     updateCeilingSpikes(this, dt);
     updateRift(this, dt);
@@ -7691,11 +7753,12 @@ class Game {
     this.sky.update(dt, cloudClock(), this.camera.position.clone().lerp(this.cam.look, 0.5), this.camera);
     this.syncViewDistance();
     if (!this.campParked) {
-      this.snowfall.update(dt, t, this.camera.position, this.world.realm === 'cave' || this.world.realm === 'rift' ? 0 : this.chill);
-      this.ashfall.update(dt, t, this.camera.position, this.world.realm === 'cave' || this.world.realm === 'rift' ? 0 : this.ember);
+      const roofed = this.world.realm === 'cave' || this.world.realm === 'rift' || this.world.realm === 'colosseum';
+      this.snowfall.update(dt, t, this.camera.position, roofed ? 0 : this.chill);
+      this.ashfall.update(dt, t, this.camera.position, roofed ? 0 : this.ember);
     }
     const camp = this.charSelect?.active ? this.charSelect.stage : null;
-    const lights = camp ? camp.lightSpots : this.world.realm === 'cave' ? this.world.den.lights : this.world.realm === 'rift' ? this.world.rift.lights : this.world.lightSpots;
+    const lights = camp ? camp.lightSpots : this.world.realm === 'cave' ? this.world.den.lights : this.world.realm === 'rift' ? this.world.rift.lights : this.world.realm === 'colosseum' ? this.world.colosseum.lights : this.world.lightSpots;
     if (camp) this.sky.assignTorchLights(lights, camp.origin.x, camp.origin.z);
     else this.sky.assignTorchLights(lights, P.pos.x, P.pos.z);
     const night = this.sky.night;

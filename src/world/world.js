@@ -377,6 +377,7 @@ export class World {
 
   /** push a circle (pos, r) out of colliders; mutates pos */
   resolve(pos, r) {
+    if (this.colosseum?.contains(pos.x, pos.z)) return this.colosseum.resolve(pos, r);
     const bx0 = Math.floor((pos.x - r) / 4);
     const bx1 = Math.floor((pos.x + r) / 4);
     const bz0 = Math.floor((pos.z - r) / 4);

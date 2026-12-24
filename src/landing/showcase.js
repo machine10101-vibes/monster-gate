@@ -688,8 +688,10 @@ export class Showcase {
     const arena = w?.colosseum;
     if (!arena?.group || !w.group || !!this.arenaShown === on) return;
     this.arenaShown = on;
+    if (on) arena.raise('grand');
     arena.group.visible = on;
     w.group.visible = !on;
+    if (this.game.sky) this.game.sky.indoors = on;
   }
 
   clearStage() {
@@ -1551,14 +1553,14 @@ export class Showcase {
     this.dropHunters();
     const size = Math.min(this.lite ? 2 : 3, Number(mode[0]) || 1);
     const c = this.sceneCam(SCENES[this.index]);
-    const leash = { x: c.x, z: c.z, r: 8.5 };
+    const leash = { x: c.x, z: c.z, r: 5 };
     const order = [['warrior', 'mage', 'paladin'], ['paladin', 'ranger', 'warrior']];
     st.teams = [[], []];
     for (let side = 0; side < 2; side++) {
       for (let i = 0; i < size; i++) {
         const cls = order[side][i % 3];
-        const dx = side ? 6 : -6;
-        const dz = (i - (size - 1) / 2) * 3.4;
+        const dx = side ? 4.4 : -4.4;
+        const dz = (i - (size - 1) / 2) * 2.8;
         const a = this.addHunter({ cls, ...CLASS_KIT[cls] }, c.x + dx, c.z + dz, side ? -Math.PI / 2 : Math.PI / 2);
         if (!a) continue;
         a.side = side;
@@ -1857,6 +1859,7 @@ export class Showcase {
     g.cam.look.set(c.x + px, c.y + py, c.z + pz);
     g.camera.lookAt(c.x + px + jx * 0.5, c.y + py + jy * 0.5, c.z + pz);
     // The land keeps streaming round Oakhollow while the Colosseum stands in for it.
+    if (this.arenaShown) g.world.colosseum.update(step, g);
     g.flyFocus = this.arenaShown ? { x: TOWN.x, z: TOWN.z } : { x: c.x, z: c.z };
 
     // The hour of day belongs to the scene.
@@ -2112,9 +2115,9 @@ export class Showcase {
   }
 }
 
-/** Where the Colosseum floor is, from the built world, or the Oakhollow square when it is not there. */
+/** The open sand before the Champion's statue in the Colosseum, or the Oakhollow square when it is not there. */
 function arenaSpot(world) {
   const a = world?.colosseum?.arena;
-  if (a && Number.isFinite(a.x) && Number.isFinite(a.z)) return { x: a.x, z: a.z };
+  if (a && Number.isFinite(a.x) && Number.isFinite(a.z)) return { x: a.x, z: a.z + 5.4 };
   return { x: TOWN.x, z: TOWN.z };
 }

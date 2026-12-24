@@ -514,7 +514,8 @@ export class Player {
   }
 
   heal(n) {
-    if (this.dead || !(n > 0)) return;
+    // Nothing mends in the Colosseum: World 1 alone counts the health there.
+    if (this.dead || !(n > 0) || this.game.mmo?.pvpMatchId) return;
     this.hp = Math.min(this.maxHp, this.hp + n);
   }
 
@@ -862,14 +863,26 @@ export class Player {
     if (this.game.mmo?.pvpMatchId && (item.kind === 'melee' || item.kind === 'ranged')) {
       if (this.stamina < 3) return this.tellNeed('attack') && false;
       const range = item.kind === 'ranged' ? 13 : 4.5;
-      if (!this.game.mmo.pvpAttackNearest(range)) return false;
+      if (!this.game.mmo.coliseum.ready(item.kind === 'ranged')) return false;
+      // A blade may swing at air.
+      if (!this.game.mmo.pvpAttackNearest(range) && item.kind === 'ranged') return this.tellNoFoe();
       if (item.kind === 'ranged' && !item.proj && !item.spell && !this.game.progress.drawArrow()) return false;
-      this.beginAttack(item, item.kind === 'melee' && this.comboT > 0 ? (this.combo + 1) % 3 : 0, true);
+      this.beginAttack(item, item.kind === 'melee' && this.comboT > 0 ? (this.combo + 1) % 3 : 0, false);
       return true;
     }
     if (this.stamina < 3) return this.tellNeed('attack') && false;
     this.beginAttack(item, this.comboT > 0 ? (this.combo + 1) % 3 : 0, false);
     return true;
+  }
+
+  /** An archer or caster in the Colosseum with nobody in reach or in sight. */
+  tellNoFoe() {
+    const t = this.game.time || 0;
+    if (t - (this.noFoeAt ?? -9) > 1.6) {
+      this.noFoeAt = t;
+      this.game.hud.toast('No opponent in reach and in sight', 1100);
+    }
+    return false;
   }
 
   /**
@@ -1497,10 +1510,12 @@ export class Player {
         g.spawnProjectile({ owner: 'player', ...this.shotOf(it, f), dmg, pierce, crit: aimed });
         g.audio.release(weaponFamily(it, it.held || this.heldKind));
       } else {
-        const arrow = g.progress.drawArrow();
+        // In the Colosseum the arrow was drawn when World 1 was told of the shot.
+        const arena = !!g.mmo?.pvpMatchId;
+        const arrow = arena || g.progress.drawArrow();
         if (!arrow) return;
         const shot = { owner: 'player', ...this.shotOf(it, f), dmg, crit: aimed, pierce };
-        g.arrowShot?.(shot, arrow);
+        if (!arena) g.arrowShot?.(shot, arrow);
         g.spawnProjectile(shot);
         g.audio.release(weaponFamily(it, it.held || this.heldKind));
       }
