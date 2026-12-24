@@ -93,6 +93,16 @@ Failures while fitting in:
 - A whole instance played from the gate to its lord by a party. The bosses, wards, drops and quests are each tested, and each fight was met by two hunters who were set down in the hall.
 - How hard the fights are for real hunters at levels 96 to 98.
 
+Last checks, on the code as merged with #895 and #896:
+
+- The whole suite, about 3,560 tests: none failed. The build, the server smoke and `tests/quest-check.mjs` passed.
+- Two hunters on a local World 1 (`world1.mjs`), run just before #895 was merged in: the guards and the lord of all four instances, with two more bosses each in the Orrery and Sangrave. The same monsters, moves and places on both screens, no problems.
+- Two hunters in #894's gear (`HALLS=grand`), across the same merge: all 17 suits, the hit effects, and 24 pairs of weapons agree on both screens.
+
 ## Release status
 
-The combined reward list is on the live database as `20261224130506` (13:05 UTC; read back, the function is the file's to the letter, and only the server may call it). #894 is on main and on World 1. The merge, the publish and the World 1 deploy of this branch follow in the release note.
+- Approved by the owner on 2026-12-24 (all four instances kept). Merged to main as `cf9f727a` (#897) after `test-and-build` and `verify` passed.
+- Database: `20261224130506_world_reward_great_instances_gear` is live, holds #894's list and this gear, and only the server may call it.
+- Pages and the World 1 production verification both passed on `cf9f727a`; the published files hold all four instances.
+- World 1 redeployed by hand on Render (`dep-dcmj12qvcj2c739lgus0`), with nobody online. Live at 14:50 UTC; `/healthz` ok, no errors in the start log.
+- Not done: a signed-in hunt on the live game. The live address could not be opened from the session that released this.
