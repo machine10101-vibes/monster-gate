@@ -242,7 +242,7 @@ export class Input {
       const t = e.target;
       // Native text focus and character preview gestures belong to the UI, not gameplay.
       if (t.closest?.('#charselect, input, textarea, select, [contenteditable]')) return;
-      if (t.closest && t.closest('.tbtn, .slot, .mbtn, .mini, #panel, #dialog, #title, #loading, #rotate-overlay, #hunter-frame, #party-frame, #social-invite, #social-menu, #world-chat, #clock, #quest, #menu-col, #minimap-wrap, #center-bottom, #hotbar, .skill-hotbar-picker')) return;
+      if (t.closest && t.closest('.tbtn, .slot, .mbtn, .mini, #panel, #dialog, #title, #loading, #rotate-overlay, #hunter-frame, #party-frame, #social-invite, #social-menu, #world-chat, #clock, #quest, #menu-col, #minimap-wrap, #center-bottom, #hotbar, .skill-hotbar-picker, #coliseum-ui, #first-run, #loot-window, button, a')) return;
       e.preventDefault();
       try { t.setPointerCapture?.(e.pointerId); } catch { /* capture is best-effort */ }
       const vp = { w: window.innerWidth, h: window.innerHeight };

@@ -83,7 +83,7 @@ export function mountTargetFrame(game) {
       paintMonsterPortrait(portrait, t.ref.type);
     } else if (t.kind === 'hunter') {
       nameEl.textContent = t.ref.name;
-      subEl.textContent = 'Hunter';
+      subEl.textContent = 'Hunter ▾';
       paintHunterPortrait(portrait, t.ref.name || 'Hunter', t.ref.look, t.ref.portraitArmor);
     } else {
       nameEl.textContent = t.ref.name;
@@ -129,6 +129,11 @@ export function mountTargetFrame(game) {
   };
 
   frame.addEventListener('pointerdown', (e) => e.stopPropagation());
+  // A targeted hunter's frame opens their menu: a phone has no right click.
+  frame.addEventListener('click', (e) => {
+    const t = game.targeting?.current;
+    if (t?.kind === 'hunter') game.social?.openHunterMenu?.({ id: t.ref.id, name: t.ref.name }, e);
+  });
   return {
     paint,
     dispose: () => {

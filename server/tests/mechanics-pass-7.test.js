@@ -135,6 +135,10 @@ test('one defeated or disconnected fighter does not forfeit a standing teammate'
 
     srv.world.pvp.leave(ann);
     assert.equal(ann.pvpMatchId, null);
+    // Dan, the last one there, is looking at the results. The match is swept once he goes home.
+    const dan = srv.world.players.get(welcomes[3].you.id);
+    assert.equal(srv.world.pvp.matches.get(dan.pvpMatchId).winner, dan.pvpTeam);
+    srv.world.pvp.leave(dan);
     assert.equal(srv.world.pvp.matches.size, 0);
     assert.equal(ann.pvpLosses, 1);
     await srv.world.persist.flushAll();

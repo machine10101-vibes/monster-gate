@@ -124,6 +124,8 @@ export function createSocialRuntime(world, opts = {}) {
   function setOf(map, userId) { return map.get(userId) || new Set(); }
   function isBlocked(a, b) { return !!a && !!b && (setOf(blocked,a).has(b) || setOf(blocked,b).has(a)); }
   function isIgnoredBy(target, actor) { return !!target && !!actor && setOf(ignored,target).has(actor); }
+  /** Whether `target` should not hear from `actor`: either has blocked the other, or the target ignores them. */
+  function unwelcome(target, actor) { return isBlocked(target, actor) || isIgnoredBy(target, actor); }
   async function loadRelations(userId) {
     if (!persist.listRelations) return;
     const rows = await persist.listRelations(userId) || [];
@@ -600,6 +602,7 @@ export function createSocialRuntime(world, opts = {}) {
     handle,
     whisper,
     hidesChat,
+    unwelcome,
     isSocialType: (type) => SOCIAL_TYPES.has(type),
     pushFriendList,
     snapshot,

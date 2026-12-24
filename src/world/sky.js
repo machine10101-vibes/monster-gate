@@ -250,6 +250,8 @@ export class Sky {
         this.hemi.intensity = mood.hemi;
         this.sun.color.setHex(mood.sun);
         this.sun.intensity = mood.sunI;
+        // The coliseums hang their own sun or moon: the hour outside does not turn their shadows.
+        if (mood.dir) this.sun.position.set(mood.dir[0], mood.dir[1], mood.dir[2]).normalize().multiplyScalar(60).add(this.sun.target.position);
       }
       this.skyMesh.visible = false;
       this.clouds.visible = false;

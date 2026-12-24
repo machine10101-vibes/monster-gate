@@ -133,7 +133,7 @@ export function remoteFxGame(game, remote) {
     hitstop: { value: NOOP },
     strikeMonster: { value: NOOP },
     // The same flight as theirs, homing included; it hurts nothing (main.js updateProjectiles).
-    spawnProjectile: { value: (o) => game.spawnProjectile({ ...o, owner: 'remote', cosmetic: true, dmg: 0 }) },
+    spawnProjectile: { value: (o) => game.spawnProjectile({ ...o, owner: 'remote', cosmetic: true, dmg: 0, shooter: String(remote.id || '').replace(/^wv:/, '') }) },
   });
   remote.fxGame = g;
   return g;

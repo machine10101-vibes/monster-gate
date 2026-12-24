@@ -75,7 +75,7 @@ test('the exit gate of a den steps aside while the camera is on its far side, wi
 test('the game tends the exit gate of whichever den it is in, right after the den itself', () => {
   assert.match(src('main.js'), /this\.world\.den\.update\?\.\(dt, this\.player\?\.pos, this\);\s+if \(this\.world\.realm === 'cave'\) tendExitGate\(this\.world, this\.camera\.position\);/);
   // Every den puts its exit gate in its own group, which is how it is found, facing the hunter's side (north).
-  const dens = readdirSync(new URL('../src/world/', import.meta.url)).filter((f) => /placeRuneGate\(world, \{ name: [^,]*, parent: group/.test(src(`world/${f}`)));
+  const dens = readdirSync(new URL('../src/world/', import.meta.url)).filter((f) => f.endsWith('.js') && /placeRuneGate\(world, \{ name: [^,]*, parent: group/.test(src(`world/${f}`)));
   assert.ok(dens.length >= 15, dens.join());
   for (const f of dens) {
     assert.match(src(`world/${f}`), /placeRuneGate\(world, \{ name: [^,]*(?:-gate|-den-gate)['`], parent: group, x: [^,]+, z: [^,]+, y: .+, yaw: Math\.PI, collide: false \}\);/, f);

@@ -101,6 +101,14 @@ export function createMemoryAdapter(options = {}) {
       put(uid, next);
       return { granted: true, version: next.version };
     },
+    async pvpStandings(limit = 200) {
+      return [...byUser.values()]
+        .filter((row) => !row.retired_at && ((row.state?.pvp?.wins | 0) || (row.state?.pvp?.losses | 0)))
+        .sort((a, b) => (b.state.pvp.rating || 0) - (a.state.pvp.rating || 0))
+        .slice(0, limit)
+        .map((row) => ({ key: row.user_id, name: row.name, cls: row.state?.skills?.classId || null, pvp: JSON.parse(JSON.stringify(row.state.pvp)) }));
+    },
+
     /** Tests can set the balance overrides here: { data, version }. */
     statOverrides: null,
     async loadStatOverrides() {

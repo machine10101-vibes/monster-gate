@@ -193,7 +193,7 @@ export function mountStats(body, game, initial = null) {
     const cls = pr.classId ? CLASSES[pr.classId].name : 'Unsworn';
     const items = [
       ['Class', cls],
-      ['Hunter rank (PvP)', `${game.rankLetter || 'F'} · ${game.pvpRating ?? 1000}`],
+      ['Hunter rank (PvP)', `${game.rankLetter || 'F'} · ${game.pvpRating ?? 1000} Combat Points`],
       ['Health', `${Math.ceil(p.hp)} / ${p.maxHp}`],
       ['Spirit', `${Math.floor(p.mana)} / ${p.maxMana}`],
       ['Stamina', `${Math.floor(p.stamina)} / ${p.maxStamina}`],

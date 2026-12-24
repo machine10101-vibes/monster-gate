@@ -454,6 +454,8 @@ export class HUD {
     items.forEach((it, i) => {
       const s = this.slots[i];
       s.b.classList.toggle('sel', i === sel);
+      // What the Colosseum does not allow is dimmed there (coliseum.css).
+      s.b.classList.toggle('no-arena', it.kind !== 'melee' && it.kind !== 'ranged');
       s.cnt.textContent = it.count !== undefined ? it.count : '';
     });
   }
