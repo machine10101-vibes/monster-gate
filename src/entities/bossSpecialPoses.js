@@ -1,4 +1,6 @@
 import { K } from './pirateAI.js';
+import * as WYRM from './grand/specials/sunwyrm.js';
+import * as LORD from './grand/specials/undyinglord.js';
 
 /**
  * How each boss moves through its signature attack (src/data/bossSpecials.js). All of it is keyed on seconds from the
@@ -15,6 +17,7 @@ const { sin, cos, max, PI } = Math;
 
 /** [when, pose or null for the way he stands, ease]. */
 export const RIG = {
+  ...(LORD.rig && { undyinglord: LORD.rig }),
   // Cutlass up: "Ready!" Then it comes down for each row of guns.
   pirateking: () => {
     const up = K({ lean: -0.2, twist: 0.12, rx: -2.95, rz: 0.22, re: -0.12, rb: -1.75, lx: 0.35, lz: 0.75, le: -1.5, ll: 0.22, lr: -0.24, crouch: 0.02, hx: -0.28 });
@@ -71,6 +74,8 @@ const leap = (s, a, b, h) => (s <= a || s >= b ? 0 : h * sin(((s - a) / (b - a))
 const flex = (add, joints, side, by) => joints.forEach((g, j) => add(g, 'z', side * by * (j ? 1 : 0.7)));
 
 export const BODY = {
+  ...(WYRM.body && { sunwyrm: WYRM.body }),
+  ...(LORD.body && { undyinglord: LORD.body }),
   darkprince: ({ s, k, root }) => {
     // Twice round in the time the five cuts take.
     root.spin -= TAU * 2 * k([-0.06, 0], [0.8, 1, 'lin'], [3, 1]);

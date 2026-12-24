@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { blaze, crater, geyser, gust, later, rupture, shock, upheaval, wave } from './impactFx.js';
 import { monsterEvents } from './monsterDice.js';
 import { soilOf } from './strikeFx.js';
+import * as WYRM from './grand/specials/sunwyrm.js';
+import * as LORD from './grand/specials/undyinglord.js';
 
 /**
  * What is seen and heard of each boss's signature attack (src/data/bossSpecials.js): the light it draws in as it winds
@@ -234,6 +236,8 @@ function fireLine(c, k, [core, flame, smoke], { n = 6, tall = 1, secs = 0.14 } =
 }
 
 export const SHOWS = {
+  ...(WYRM.show && { sunwyrm: WYRM.show }),
+  ...(LORD.show && { undyinglord: LORD.show }),
   giantbudgedragon: {
     color: 0xff9a3a, flare: [0.32, 0.14, 0.02], plate: 7,
     tick(c) {
