@@ -3,6 +3,7 @@
 // them, for every suit, trinket and weapon, that the server keeps the same record, and that both screens draw each of
 // the twenty hit effects alike. Taken from pit-sphinx/world1-gear.mjs.
 // Run: PART=suits|weapons|effects|panels node agent-logs/great-instances/world1-gear.mjs   (all without PART;
+// PAIRS=0-25 for some of the fifty pairs of weapons;
 // OUT=dir for the pictures and the json; PORT=vite port)
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -190,7 +191,8 @@ try {
   // Every weapon in turn: the castle's on Ann, the hive's on Bea, both at once.
   const courtW = from(GRAND_WEAPONS, 'hollowmere').map((g) => g.id), delveW = from(GRAND_WEAPONS, 'loomdeep').map((g) => g.id);
   const weapons = [];
-  for (let i = 0; i < (doing('weapons') ? courtW.length : 0); i++) {
+  const [lo, hi] = (process.env.PAIRS || `0-${courtW.length}`).split('-').map(Number);
+  for (let i = lo; i < (doing('weapons') ? Math.min(hi, courtW.length) : 0); i++) {
     const ra = await wear(ann, [courtW[i]]);
     const rb = await wear(bea, [delveW[i]]);
     if (ra.length || rb.length) problem(`could not put on: ${[...ra, ...rb].join(', ')}`);
@@ -199,6 +201,7 @@ try {
     if (a.mine.weapon !== courtW[i]) problem(`Ann holds ${a.mine.weapon}, not ${courtW[i]}`);
     if (b.mine.weapon !== delveW[i]) problem(`Bea holds ${b.mine.weapon}, not ${delveW[i]}`);
     weapons.push({ ann: courtW[i], annSeenAs: a.theirs?.held, bea: delveW[i], beaSeenAs: b.theirs?.held, ok: a.ok && b.ok });
+    console.log(`pair ${i}`, courtW[i], a.theirs?.held, delveW[i], b.theirs?.held, a.ok && b.ok);
   }
   step('weapons', { pairs: weapons.length, disagree: weapons.filter((w) => !w.ok) });
 
@@ -238,6 +241,7 @@ try {
   step('hit-effects', { fxSeen });
 
   // The bag and the gear sheet on Ann's screen, with the pieces in them.
+  if (doing('panels')) await wear(ann, hall.find((o) => o.id === 'dukeset').ids);
   await wear(ann, ['dukesword']);
   await ann.page.setViewportSize({ width: 1280, height: 720 });
   for (const panel of doing('panels') ? ['bag', 'gear'] : []) {

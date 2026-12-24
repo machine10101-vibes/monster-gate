@@ -30,7 +30,18 @@ Read as: both on Casindora; "each box" is each boss, "lower" is lore, "monster g
 
 Triangles of each monster: the twenty bosses 47k (Omm) to 136k (the Duke), the guards 23k to 42k. Beside those already live: Great Sphinx 159k, Pit Tyrant 165k, Cinder Thrall 56k, Orc Warrior 38k.
 
-@@CHECKS@@
+## Checks
+
+All on the branch with main at `86a74a50` (#888 to #891) merged in.
+
+- Every test on the final source: 3,250 pass, 0 fail (83 runs, two at a time). `npm run build` passes, `node server/scripts/smoke.mjs` answers "smoke ok", `npm run test:persistence` 62 pass.
+- Shaders of every instance compiled in a browser (`agent-logs/den-looks/shaders.mjs`): 13 instances, no failures (Hollowmere 14 shaders, the Loomdeep 12).
+- New tests: `tests/great-instances.test.js` (12), `server/tests/great-instances.test.js` (21), `tests/great-bosses-screen.test.js` (24), `server/tests/saved-place.test.js` (3).
+- Two hunters on a local World 1 (`agent-logs/great-instances/world1.mjs`), side by side against each of the twenty bosses and a caster: every monster 0 apart on the two screens, the same attacks shown on both, blows landed on both hunters by every boss (3 to 8 times each in 14 s), the same number of thrown bolts on both. In the Loomdeep's first hall six monsters were reported missing, twice. World 1 had told neither hunter of them: that host holds two halls 200 apart and the check stood between them, beyond the 96 a hunter sees. It now stands in one hall; no problems.
+@@GEAR@@
+- Films of all 104 attacks as World 1 plays them (`agent-logs/monster-attacks/film.mjs`), looked at one by one.
+- The suits and weapons in the character-select camp (`agent-logs/great-instances/camp.mjs`), the weapons held and struck with (`gear.mjs`).
+- Older instances, because their shared code changed: halls and boss rooms of the Titanfold, Emberdeep, Hellmaw and Tomb look as before; the Blackrock Delve photographed on the old code and the new, the same. The Hellmaw's and the Tomb's suits in the camp, capes included.
 
 ## Failures and retries (all 2026-12-24, UTC)
 
@@ -45,7 +56,20 @@ Triangles of each monster: the twenty bosses 47k (Omm) to 136k (the Duke), the g
 - 08:24, merging main (#888 to #891). Five files conflicted (`server/world.js`, `vfx.js`, `areaBossAI.js`, `monsters.js`, `pirateAI.js`). Both sides were kept. My nine new strokes and ten many-legged bodies were moved to main's blow clock (`strokes.js`), so the weapon arrives with the damage.
 - 08:26, `tests/monster-blows.test.js` (new on main), iteration 1. Error: `something shows as it lands` for six bosses, and `easeOut is not defined`. Causes: main no longer imported `easeOut` where the leap needs it; and a real fault of mine from the start: on World 1 none of the twenty bosses drew its marks or its strikes, because the function was exported as `grandBossState` and the game calls `serverState`. My server tests could not see it, and my pictures had been taken with the solo brain. Retry: right name. Outcome: 26 of 26, and `tests/great-bosses-screen.test.js` now checks every attack's marks and strike on a World 1 hunter's screen.
 - 08:32 to 08:36, main's film tool (`agent-logs/monster-attacks/film.mjs`), all 104 attacks of the twenty bosses and six guards. No errors, but the pictures showed: beams burnt to white; Khezzik's sting left standing in the air as it struck; no ribbon behind the bare hands of Grimmaul, Vorgrath, Patchwork and the Gravehusks, because the hands are carved with the forearm and the ribbon was asked of the empty hand joint; powder smoke from the priests' and moth-callers' spells; a thrust's light starting where the head had been; the centipede's ribbon behind its feelers. All mended and filmed again. The new test also asks for a ribbon.
+- 08:55 to 09:36, two hunters in every weapon, iteration 1. Error: no result; the run was cut off by my own limit of 900 s, with nothing printed. Cause: fifty pairs at about 20 s each on software rendering, reported only at the end. Retry: `PAIRS=` slices that print each pair. Outcome: see Checks.
+- 09:55, the character sheet in the Duke's suit, iteration 1. Error: no figure and no ring icon in the picture. Cause: taken after 5 s, before the software renderer had drawn them. Retry: 20 s. Outcome: both there.
 
 ## Reflection
 
 The missing marks went unseen for hours because each check looked at one half: the server, or the solo screen. Proposed improvement (needs approval): a new boss counts as checked only once a test drives its screen with World 1's messages.
+
+## Not checked
+
+- Frame rate on a real phone or graphics card: only software rendering is available here. Triangle counts are under Cost.
+- A whole instance played from the gate to its lord by a party. The bosses, wards, drops and quests are each tested, and each fight was met by two hunters who were set down in the hall.
+- How hard the fights are for real hunters at levels 96 to 98.
+- The new migration against the live database. It is checked by the tests that read it, not applied.
+
+## Release status
+
+On the branch `claude/two-great-instances` only. Not merged, not published, no deploy. To publish it needs, in this order: the migration `20261224120000_world_reward_great_instances_gear.sql` on the live database (without it the new drops cannot be granted), the merge to main (which publishes the site), and a redeploy of World 1. If the migration is recorded under another time, the file is renamed to match.
