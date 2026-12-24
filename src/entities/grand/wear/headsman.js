@@ -328,7 +328,7 @@ const weapons = {
   mordrakemaul() {
     const f = forge({ K: 1.6, x: 27, y: 20, z: [-36, 104] });
     const zc = 74, R = 14.8, end = 19;
-    f.lathe(-31, 88, prof([-31, 2.4], [0, 2.5], [40, 2.7], [88, 3]), (z, a) => (z < 8 ? wraps.wind(H.mid, H.lo, 3, 0.22)(z, a) : wrapT(a * 1.6 + Math.sin(z * 0.2) * 0.3, 1) < 0.16 ? 0x2a1c18 : tone(0x4a3228, 1 + (Math.floor(z / 9) & 1) * 0.08)));
+    f.lathe(-14, 88, prof([-14, 2.4], [0, 2.5], [40, 2.7], [88, 3]), (z, a) => (z < 8 ? wraps.wind(H.mid, H.lo, 3, 0.22)(z, a) : wrapT(a * 1.6 + Math.sin(z * 0.2) * 0.3, 1) < 0.16 ? 0x2a1c18 : tone(0x4a3228, 1 + (Math.floor(z / 9) & 1) * 0.08)));
     // Black oak: staves of it, the grain long; the top is dished, and one line goes across the middle.
     f.fill(-end - 0.6, -R - 0.5, zc - R - 0.5, end + 0.6, R + 0.5, zc + R + 0.5, (x, y, z) => {
       const dz = z - zc, r = Math.hypot(y, dz), a = Math.atan2(y, dz);
@@ -357,8 +357,8 @@ const weapons = {
     f.lathe(zc - R - 6, zc - R + 2, prof([zc - R - 6, 3.6], [zc - R + 2, 6.4]), (z) => (z < zc - R - 5 ? ground : z < zc - R - 4 ? dark : plate(1)));
     for (const s of [-1, 1]) f.fill(-2.2, s > 0 ? 2 : -4.6, 34, 2.2, s > 0 ? 4.6 : -2, zc - R + 2, (x, y, z) => (Math.abs(x) > 1.5 ? lip : wrapT(z, 6) < 1.4 && Math.abs(x) < 0.8 ? ground : plate(0.94)));
     ring(f, 34, 3.4, C.ironHi, { w: 1.5 });
-    for (const z of [8.4, -30]) ring(f, z, 2.7, C.ironHi, { w: 1.4 });
-    f.orb(0, 0, -32.6, 3.6, 3.6, 2.8, (dx, dy, dz) => (dz < -0.4 ? lip : plate(1)));
+    for (const z of [8.4, -12.4]) ring(f, z, 2.7, C.ironHi, { w: 1.4 });
+    f.orb(0, 0, -14.4, 3.6, 3.6, 2.8, (dx, dy, dz) => (dz < -0.4 ? lip : plate(1)));
     return f.done({ whole: true });
   },
 };

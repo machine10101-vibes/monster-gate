@@ -14,6 +14,7 @@ import { density, finishArmor, fitArm, fitCasque, fitHelm, fitLeg, fitTorso, lim
 import { seatTrophy } from './trophySeat.js';
 import { CELL, sculptHead } from './hunterHead.js';
 import { ARM_FORM, ARM_FORM_ARMORED, LEG_FORM, TORSO_DEPTH, fistIsBare, roundPart, sculptFist, sculptOpenHand } from './hunterForm.js';
+import { GRAND_OFFHAND } from './grand/wardrobe.js';
 import { buildWeaponVoxels, buildShieldModel, buildBookModel, buildNecklaceModel, buildCapeModel, buildQuiverModel, buildTrophies, isRegalia, DUAL_KINDS, HIP_WEAPONS, addBowString, placeSheath } from './weaponModels.js';
 import { POTION_STYLES, bottleHeight, paintPotion, potionGlass, potionStyle } from '../world/potionModels.js';
 
@@ -1067,8 +1068,10 @@ export function buildHumanoid(o = {}) {
   return { hipY: legTop * S, thigh: (legTop - kneeY) * S, shin: kneeY * S, root, torso, torsoBounds, neckG, hip, upper, head: headG, armL, armR, elbowL, elbowR, wristL, wristR, fistL: aL.tip, fistR: aR.tip, openL: aL.open || null, openR: aR.open || null, legL, legR, kneeL, kneeR, ankleL, ankleR, hand, heldSlot, backSlot, hipSlot, shieldBack, shieldG, offhand, bookG, backTrophy, capeG, quiverG, mat };
 }
 
+/** The other blade of a pair: most are two of the same, a few are not. */
+const otherOf = (kind) => GRAND_OFFHAND[kind] || kind;
 export function buildOffhand(kind) {
-  const twin = buildHeld(kind);
+  const twin = buildHeld(otherOf(kind));
   twin.scale.x = -1;
   twin.traverse((object) => { object.castShadow = true; });
   return twin;
@@ -1089,7 +1092,13 @@ export function syncCarriedWeapon(model, kind) {
   const bounds = placeSheath(weapon, kind, hipSlot.userData.drop);
   (HIP_WEAPONS.has(kind) ? hipSlot : backSlot).add(weapon);
   if (bounds && DUAL_KINDS.has(kind)) {
-    const twin = weapon.clone();
+    const other = otherOf(kind);
+    const twin = other === kind ? weapon.clone() : buildHeld(other);
+    if (other !== kind) {
+      twin.traverse((object) => { object.castShadow = true; });
+      twin.position.copy(weapon.position);
+      twin.quaternion.copy(weapon.quaternion);
+    }
     weapon.position.x -= 0.12;
     twin.position.x += 0.12;
     backSlot.add(twin);

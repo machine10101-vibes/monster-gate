@@ -116,14 +116,16 @@ const weapons = {
   // In two hands it has its spikes out, and what is left of the tail is wound about the haft.
   stinghammer_twohand() {
     const size = 2, Z = 92, f = forge({ K: size, x: [-26, 34], y: 24, z: [-26, 118] });
-    f.lathe(-16, Z - 12, (z) => 2.7 + 0.6 * (1 - wrapT(z / 6, 1)), lapped(6)); for (const z of [-11, 14, 32]) hoop(f, z, 3.5, 1.3);
+    f.lathe(-16, Z - 12, (z) => 2.7 + 0.6 * (1 - wrapT(z / 6, 1)), lapped(6)); for (const z of [14, 32]) hoop(f, z, 3.5, 1.3);
     f.lathe(Z - 28, Z - 13, prof([Z - 28, 3.4], [Z - 13, 8.4]), (z) => plate(wrapT((Z - 13 - z) / 7.5, 1)));
     fist(f, Z, 1.42, true);
     const pts = []; for (let i = 0; i <= 26; i++) { const t = i / 26, a = t * TAU * 1.7 + 2; pts.push([cos(a) * lerp(4.6, 6.4, t), sin(a) * lerp(4.6, 6.4, t), lerp(36, Z - 22, t)]); }
     f.tube(pts, (t) => lerp(1.3, 2.9, t) * (0.9 + 0.2 * wrapT(-t * 13, 1)), (t) => plate(wrapT(-t * 13, 1), 1.1), { curve: false });
     f.orb(0, 0, -19.6, 4, 4, 4.4, bead(0.7));
     for (let i = 0; i < 4; i++) { const a = i * TAU / 4; f.tube([[cos(a) * 3, sin(a) * 3, -15], [cos(a) * 5, sin(a) * 5, -19.6], [cos(a) * 1.8, sin(a) * 1.8, -25]], [1.5, 0.5], met(B.hi)); }
-    return f.done({ whole: true, size: (0.015 / size) * 0.9 });
+    // Held a little nearer its foot, where the other hand reaches it all the way round a swing.
+    const r = f.done({ whole: true, size: (0.015 / size) * 0.9 });
+    return { ...r, oz: r.oz - 14 };
   },
   // The Tail: seven rings of it, the bead, and one drop that has been about to fall since Midnight.
   stingstaff() {
@@ -261,5 +263,5 @@ export const sting = {
   weapons,
   shields: { skathrixshield },
   rings: { skathrixring },
-  trails: { stingsword: swing(0.4, 1.47), stinghammer: swing(0.64, 1.04), stinghammer_twohand: swing(1, 1.52), stingdagger: swing(0.12, 0.64) },
+  trails: { stingsword: swing(0.4, 1.47), stinghammer: swing(0.64, 1.04), stinghammer_twohand: swing(1.1, 1.61), stingdagger: swing(0.12, 0.64) },
 };

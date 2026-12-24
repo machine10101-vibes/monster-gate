@@ -29,6 +29,7 @@ import { parts } from './wear/parts.js';
  *   under     { set: underlay(K)'s colours }              the body beneath it (../armorPit.js)
  *   cover     { set: { skin, belt } }                     and its belt (../armorBeasts.js)
  *   weapons   { held kind: sculpt }                       along +z from the grip
+ *   offhand   { held kind: held kind }                   the other blade of a pair that is not two of the same
  *   shields   { set: sculpt }                             flat, its face up on +y, its top toward -z
  *   capes     { id: sculpt }                              hung from the collar, down -y, behind on -z
  *   necks     { id: (worn) => sculpt }                    a pendant
@@ -45,6 +46,7 @@ const all = (key) => Object.assign({}, ...WEAR.map((w) => w[key] || {}));
 
 export const GRAND_REGALIA = all('regalia');
 export const GRAND_WEAPON_MODELS = all('weapons');
+export const GRAND_OFFHAND = all('offhand');
 export const GRAND_SHIELD_MODELS = all('shields');
 export const GRAND_CAPE_MODELS = all('capes');
 export const GRAND_NECK_MODELS = all('necks');

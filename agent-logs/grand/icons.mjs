@@ -57,7 +57,7 @@ function dots(f, turn) {
       if (c >= 0) seen.push(c);
     }
     // Thin parts count for more than their share, or strings and claws are lost.
-    if (seen.length < n * n * 0.3) { out.push(-1); continue; }
+    if (seen.length < n * n * 0.2) { out.push(-1); continue; }
     seen.sort((p, q) => lum(p) - lum(q));
     // The middle tone, pushed a little toward the lightest, as metal is drawn.
     out.push(seen[Math.floor(seen.length * 0.62)]);

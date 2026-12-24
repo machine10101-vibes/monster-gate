@@ -12,7 +12,7 @@ import {
 import { HIP_WEAPONS, TALL_KINDS, buildCapeModel, buildNecklaceModel, buildShieldModel, buildTrophies, buildWeaponVoxels, gripRoll, isRegalia } from '../src/entities/weaponModels.js';
 import { buildMaterialModel } from '../src/entities/gearModels.js';
 import { buildRingModel } from '../src/entities/ringModels.js';
-import { buildHumanoid } from '../src/entities/humanoid.js';
+import { buildHeld, buildHumanoid, buildOffhand, syncCarriedWeapon } from '../src/entities/humanoid.js';
 import { blocksShield, weaponFamily } from '../src/entities/weaponCombat.js';
 import { comboStyle } from '../src/entities/attackCombos.js';
 import { BEAST_SETS } from '../src/entities/armorBeasts.js';
@@ -222,4 +222,16 @@ test('every weapon and flask has an icon made from its own sculpt, and every sui
   assert.equal(new Set(drawn).size, drawn.length, 'no two alike');
   const catalog = readFileSync(new URL('../src/ui/catalog.js', import.meta.url), 'utf8');
   for (const s of GRAND_SUITS) assert.ok(s.blurb.length > 80 && /GRAND_SUITS/.test(catalog), `${s.id} has its own words in the catalog`);
+});
+
+test('the two pairs that are not two of the same show each blade in its own hand, and both on the back', () => {
+  for (const [kind, other] of Object.entries({ vaelisdual: 'vaelisdusk', veydual: 'veyreply' })) {
+    const one = (k) => { let n = 0; buildHeld(k).traverse((o) => { if (o.isMesh) n += o.geometry.attributes.position.count; }); return n; };
+    const seen = (g) => { let n = 0; g.traverse((o) => { if (o.isMesh) n += o.geometry.attributes.position.count; }); return n; };
+    assert.notEqual(one(kind), one(other), `${kind}'s blades differ`);
+    assert.equal(seen(buildOffhand(kind)), one(other));
+    const m = buildHumanoid();
+    syncCarriedWeapon(m, kind);
+    assert.equal(seen(m.backSlot) + seen(m.hipSlot), one(kind) + one(other), `${kind} is carried as a pair`);
+  }
 });

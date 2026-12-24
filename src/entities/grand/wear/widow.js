@@ -232,7 +232,7 @@ const robes = {
     return stand(f);
   }], ['thigh', () => {
     const f = piece(0.8, [-14, 17], [-16, 16], [-31, 4]);
-    f.lathe(-30, 2, prof([-30, 11.6], [-12, 10.6], [2, 10]), (z, a, q) => (q < 0.84 || z > -8 && q < 0.9 ? null : q < 0.91 ? K.base : z < -28.8 ? met(S.silver) : silk(a * 11, 0, 0.94, 0.55)), { cx: 1, cy: 0.6 });
+    f.lathe(-29, 2, prof([-29, 10.7], [-12, 10.2], [2, 9.8]), (z, a, q) => (q < 0.84 || z > -8 && q < 0.9 ? null : q < 0.91 ? K.base : z < -27.8 ? met(S.silver) : silk(a * 11, 0, 0.94, 0.55)), { cx: 1, cy: 0.6 });
     return stand(f);
   }], ['knee', () => {
     const f = piece(0.9, [-16, 19], [-18, 18], [-25, 6]);

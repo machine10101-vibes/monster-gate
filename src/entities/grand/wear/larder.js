@@ -121,7 +121,9 @@ const weapons = {
     // The hook, on two links, off the foot of the haft.
     for (const [z, w] of [[-24.4, 0], [-20.6, 1]]) f.fill(-3, -3, z - 3, 3, 3, z + 3, (x, y, q) => (hypot(hypot(w ? y : x, q - z) - 1.9, w ? x : y) < 0.85 ? met(q > z ? I.hi : I.mid) : null));
     for (const s of [-1, 1]) { rivet(f, 0, s * 13.6, Z + 7.4, 1.8); hook(f, [[s * 2, 7 * s, Z - 13], [s * 5, 12 * s, Z - 17], [s * 5, 16.4 * s, Z - 13], [s * 5, 15.4 * s, Z - 6]], 1.7); }
-    return f.done({ whole: true, size: (0.015 / K) * 0.9 });
+    // Held a little nearer its foot, where the other hand reaches it all the way round a swing.
+    const r = f.done({ whole: true, size: (0.015 / K) * 0.9 });
+    return { ...r, oz: r.oz - 16 };
   },
   // The Meat Hook: the pole for getting things down, and one of the things.
   larderstaff() {
@@ -275,5 +277,5 @@ export const larder = {
   weapons,
   shields: { gristleshield },
   rings: { gristlering },
-  trails: { lardersword: swing(0.4, 1.43), larderhammer: swing(0.64, 0.98), larderhammer_twohand: swing(1, 1.44), larderdagger: swing(0.12, 0.68) },
+  trails: { lardersword: swing(0.4, 1.43), larderhammer: swing(0.64, 0.98), larderhammer_twohand: swing(1.1, 1.55), larderdagger: swing(0.12, 0.68) },
 };
