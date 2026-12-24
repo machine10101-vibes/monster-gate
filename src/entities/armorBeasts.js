@@ -18,6 +18,7 @@ import { magmaArmor, MAGMA_COVER } from './armorMagma.js';
 import { pitArmor, PIT_COVER } from './armorPit.js';
 import { grandArmor, GRAND_COVER } from './grand/wardrobe.js';
 import { tombArmor, TOMB_COVER } from './armorTomb.js';
+import { greatArmor, GREAT_COVER } from './armorGreat.js';
 
 /**
  * Bespoke monster-part armor. Every set here has its own silhouette, built from the
@@ -794,6 +795,7 @@ const BEAST_BUILD = {
   ...magmaArmor({ box, capShell, hoodShell, sweep, hornCurve, bodyShell, shoulderTop, skirt, limb }),
   ...pitArmor({ box, capShell, hoodShell, sweep, hornCurve, bodyShell, shoulderTop, skirt, limb }),
   ...tombArmor({ box, capShell, hoodShell, sweep, hornCurve, bodyShell, shoulderTop, skirt, limb }),
+  ...greatArmor({ capShell, hoodShell, bodyShell, shoulderTop, limb }),
   ...grandArmor({ box, capShell, hoodShell, sweep, hornCurve, bodyShell, shoulderTop, skirt, limb }),
 };
 
@@ -834,6 +836,7 @@ const COVER = {
   ...MAGMA_COVER,
   ...PIT_COVER,
   ...TOMB_COVER,
+  ...GREAT_COVER,
   ...GRAND_COVER,
 };
 

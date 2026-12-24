@@ -6,6 +6,7 @@ import { worldSeconds } from '../world/worldClock.js';
 import { LEGEND_SWORDS } from '../data/legendSwords.js';
 import { GRAND_SLASHES } from '../entities/grand/wardrobe.js';
 import { COCK_FEATHER, aimArrow, buildArrowMesh } from './arrowMesh.js';
+import { GREAT_STYLES, greatBody, greatBurst, greatSwing } from './greatBolts.js';
 import { ghostLine, ghostRun, leaveGhost } from '../engine/afterimage.js';
 import { axeBolt, crescentBolt, fireBolt, hammerBolt, iceBolt, orbBolt, rockBolt, shieldBolt, tickBolts, turnBolt, zapBolt } from './boltArt.js';
 
@@ -308,6 +309,7 @@ const FEL = [0xdcffb4, 0x86ff4e, 0x3cc624, 0x1f6a16];
 /* ------------------------------------------------------------------ */
 
 const STYLES = {
+  ...GREAT_STYLES,
   fireball: { core: 0xfff4c0, c1: 0xff8a1e, size: 2.5, trail: [0xff6a1a, 0.55, 0.38], sparks: FIRE, rate: 60, smoke: true, light: 0xff8a2a, coreSize: 0.34 },
   frostbolt: { core: 0xffffff, c1: 0x7fd0ff, size: 2.1, trail: [0x9fdcff, 0.4, 0.35], sparks: ICE, rate: 50, light: 0x8fd4ff, coreSize: 0.3, shard: true },
   spark: { core: 0xffffff, c1: 0x4ad0ff, size: 1.7, trail: [0x8fe4ff, 0.26, 0.2], sparks: ZAP, rate: 70, coreSize: 0.22, zap: true },
@@ -339,6 +341,8 @@ const STYLES = {
   // A Hellcaller's burning skull; the Embalmer's gold scarabs; the Sun-Vizier's spear of noon. Then the two that hunters
   // throw from what is forged of Malzagoth and Ankharet.
   skullbolt: { core: 0xffe4d4, c1: 0xff2a3c, size: 2.4, trail: [0xff2a3c, 0.5, 0.32], sparks: [0xffa08a, 0xff2a3c, 0x9a0a1c], rate: 58, smoke: true, smokeCol: 0x1a1014, light: 0xff2a3c, coreSize: 0.36, burns: true },
+  bloodbolt: { core: 0xffe8ea, c1: 0xd8142e, size: 2.3, trail: [0xb0101c, 0.52, 0.34], sparks: [0xff6a72, 0xd8142e, 0x6a0616], rate: 58, light: 0xff2a3c, coreSize: 0.34 },
+  mothbolt: { core: 0xffffff, c1: 0xb0d0ff, size: 2.4, trail: [0x9a8ae0, 0.5, 0.4], sparks: [0xf0f8ff, 0xb0d0ff, 0xa45aff], rate: 64, light: 0xb0d0ff, coreSize: 0.36 },
   scarabbolt: { core: 0xfff0b0, c1: 0xffc84a, size: 1.9, trail: [0xe2a630, 0.46, 0.3], sparks: [0xfff0b0, 0xffc84a, 0x2ec4b4], rate: 62, light: 0xffc84a, coreSize: 0.28 },
   noonlance: { core: 0xffffff, c1: 0xffe08a, size: 3.0, trail: [0xffc84a, 0.6, 0.36], sparks: [0xfffae0, 0xfff0b0, 0xffc84a], rate: 72, light: 0xffd87a, coreSize: 0.44 },
   pitbolt: { core: 0xffe4d4, c1: 0xff2a3c, size: 2.7, trail: [0xe01428, 0.6, 0.34], sparks: [0xffa08a, 0xff2a3c, 0x9a0a1c], rate: 68, smoke: true, smokeCol: 0x1a1014, light: 0xff3040, coreSize: 0.4, burns: true },
@@ -424,12 +428,14 @@ export function buildProjectileMesh(o) {
     crescentBolt(g);
     return g;
   }
+  if (st.body) greatBody(g, st.body);
+  if (st.body && !st.coreSize) return g;
   const s = st.coreSize || 0.28;
   if (st.rock) rockBolt(g, s, st.rock, st.c1 === 0xffc83a ? st.c1 : null);
   else if (st.shard || st.sparks === ICE) iceBolt(g, s, st.c1);
   else if (st.zap) zapBolt(g, s, st.core, st.c1);
   else if (st.sparks === FIRE || st.burns) fireBolt(g, s, st.core, st.c1);
-  else orbBolt(g, s, st.core, st.c1, st.sparks === ARCANE || st.sparks === HOLY ? 2 : 1);
+  else orbBolt(g, s, st.core, st.c1, st.rings || (st.sparks === ARCANE || st.sparks === HOLY ? 2 : 1));
   return g;
 }
 
@@ -502,6 +508,7 @@ export function endProjectile(game, p, ground) {
   const { x, y, z } = m;
   const key = p.skill || p.kind;
   if (p.splash) return;
+  if (st.grand) return void greatBurst(game, st, x, y, z, ground, R);
   switch (key) {
     case 'frostbolt':
     case 'frost':
@@ -634,6 +641,15 @@ export function endProjectile(game, p, ground) {
       vfx.ring(x, y, z, { axis: 'cam', color: 0xff5a5a, r0: 0.1, r1: 1.1, life: 0.24, thick: 0.12 });
       if (ground) vfx.scorch(x, z, 0.8, 0x14060a, 0.4, 3);
       break;
+    case 'bloodbolt':
+    case 'mothbolt': {
+      const [hi, mid, low] = key === 'bloodbolt' ? [0xff6a72, 0xd8142e, 0x6a0616] : [0xf0f8ff, 0xb0d0ff, 0xa45aff];
+      vfx.glow(x, y, z, 0xffffff, 1.2, 0.14, { grow: 0.5 });
+      vfx.glow(x, y, z, mid, 2.2, 0.32, { grow: 0.45, gain: 0.65 });
+      vfx.sparks(x, y, z, [hi, mid, low], 15, 5, 0.09, 0.55, key === 'bloodbolt' ? 9 : 2);
+      vfx.ring(x, y, z, { axis: 'cam', color: hi, r0: 0.1, r1: 1.2, life: 0.26, thick: 0.12 });
+      break;
+    }
     case 'scarabbolt':
     case 'noonlance':
     case 'sunlance':
@@ -1033,7 +1049,7 @@ function swingAt(game, p, it, combo, reach, shape) {
   const v = game.vfx;
   const f = p.facing;
   const yaw = yawOf(f);
-  const spec = SWING[it.held] || SWING.blade;
+  const spec = SWING[it.held] || greatSwing(it.held) || SWING.blade;
   const heavy = shape ? !!shape.heavy : combo === 2;
   const x = p.pos.x;
   const z = p.pos.z;

@@ -3,6 +3,7 @@
 // supabase/migrations/20261205123126_world_reward_ground_items.sql is applied; see server/ground.js.
 
 import { RELIC_GEAR } from '../../src/data/instanceRelics.js';
+import { GREAT_FOUND_IDS } from '../../src/data/greatGear.js';
 import { GRAND_GEAR_IDS } from '../../src/data/grandGear.js';
 
 export const REWARD_GEAR = new Set([
@@ -33,6 +34,7 @@ export const REWARD_GEAR = new Set([
   'malzagothgreatsword', 'malzagothmaul', 'malzagothbow', 'malzagothstaff', 'malzagothdagger',
   'juggernautmaul', 'dawnspiremantle', 'oathstar', 'juggernautring', 'aurelionstaff',
   'shadowkinggreatsword', 'shadowkingshroud', 'eclipseheart', 'shadowkingring', 'malgrathdagger',
+  ...GREAT_FOUND_IDS,
 ]);
 
 export const GROUND_REWARD_PREFIX = 'ground:';

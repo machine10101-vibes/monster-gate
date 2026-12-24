@@ -5,6 +5,7 @@ import { METALS, DAGGER_DAMAGE } from '../src/data/metals.js';
 import { buildWeaponVoxels, HIP_WEAPONS, WEAPON_SIZE, gripRoll } from '../src/entities/weaponModels.js';
 import { MONSTER_DAGGERS } from '../src/entities/daggers.js';
 import { weaponFamily, blocksShield } from '../src/entities/weaponCombat.js';
+import { GREAT_WEAPONS } from '../src/data/greatGear.js';
 import { GRAND_TYPES } from '../src/data/grandBosses.js';
 
 /** Every monster line with a dagger: the dagger's id and the monster whose parts it is made of. */
@@ -19,6 +20,8 @@ const LINES = {
 
 /** Daggers a boss drops whole: outside the forged lines, with stats and a model of their own. */
 const RARE_DAGGERS = ['sobekarfang', 'vaeldagger', 'gorrimdagger', 'malgrathdagger', 'malzagothdagger', 'ankharetdagger', 'ilvanedagger', 'serethadagger', 'thornedagger', 'marrowdagger', 'lupharrdagger'];
+/** The twenty of Castle Hollowmere and the Loomdeep, forged or dropped whole. Those bosses have no weapon for one hand but this. */
+const GREAT_DAGGERS = GREAT_WEAPONS.filter((w) => w.wtype === 'dagger').map((w) => w.id);
 const DAGGERS = GEAR.filter((g) => g.wtype === 'dagger' && !g.instance);
 const byId = (id) => GEAR.find((g) => g.id === id);
 const lineWeapon = (monster, wtype) => GEAR.find((g) => g.monster === monster && g.wtype === wtype && !g.found);
@@ -41,7 +44,8 @@ test('the dagger is a weapon type of its own, listed beside the one-handed sword
   assert.equal(WEAPON_LABEL.dagger, 'Dagger');
   assert.equal(WEAPON_ORDER.indexOf('dagger'), WEAPON_ORDER.indexOf('onesword') + 1);
   assert.equal(new Set(DAGGERS.map((g) => g.id)).size, DAGGERS.length);
-  assert.equal(DAGGERS.length, METALS.length + Object.keys(LINES).length + 1 + RARE_DAGGERS.length);
+  assert.equal(DAGGERS.length, METALS.length + Object.keys(LINES).length + 1 + RARE_DAGGERS.length + GREAT_DAGGERS.length);
+  assert.equal(GREAT_DAGGERS.length, 20);
 });
 
 test('every metal has exactly one dagger, forged of fewer bars than its sword', () => {
@@ -86,11 +90,12 @@ test('every dagger is one-handed, quick, and lighter than its line\'s sword', ()
     assert.equal(item.style, 'swordshield', dagger.id);
     assert.deepEqual([item.reach, item.arc, item.dur, item.hit, item.stam, item.knock], [2.0, 1.6, 0.3, 0.11, 5, 2], dagger.id);
     assert.deepEqual(dagger.stats.find(([k]) => k === 'Style'), ['Style', 'One-Handed'], dagger.id);
-    const sword = dagger.monster === 'smith' ? byId(dagger.id.replace(/dagger$/, 'sword')) : lineWeapon(dagger.monster, 'onesword');
+    const sword = GREAT_DAGGERS.includes(dagger.id) ? byId(dagger.id.replace(/dagger$/, 'sword')) : dagger.monster === 'smith' ? byId(dagger.id.replace(/dagger$/, 'sword')) : lineWeapon(dagger.monster, 'onesword');
     // Lines with no one-handed sword are measured against their one-handed hammer; a captain's stiletto, whose
     // owner has nothing forged, against the sabre the same captain drops, and Malgrath's, who drops nothing else,
     // against the captain's sabre too. Of the grand instances' bosses, those who carry a dagger carry no sword or
-    // hammer with it: theirs are measured against Ser Aldric's.
+    // hammer with it: theirs are measured against Ser Aldric's. A boss of the two great instances against the
+    // two-handed sword of the same boss.
     const heavier = sword || GEAR.find((g) => g.monster === dagger.monster && g.wtype === 'hammer') || GEAR.find((g) => g.monster === dagger.monster && g.wtype === 'onesword') || (dagger.id === 'malgrathdagger' && byId('vaelsaber')) || (GRAND_TYPES.includes(dagger.monster) && byId('vanehammer'));
     assert.ok(heavier, `${dagger.id} has a sword or hammer to compare with`);
     assert.ok(item.dmg < heavier.item.dmg, `${dagger.id} ${item.dmg} against ${heavier.id} ${heavier.item.dmg}`);

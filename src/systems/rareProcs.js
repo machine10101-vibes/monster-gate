@@ -1,5 +1,6 @@
 import { RARE_PROCS, procChances } from '../data/rareProcs.js';
 import { fireExplosion, holyBurst, iceBurst, lightningArc, voidBurst, zapBurst } from './skillfx.js';
+import { greatProcs } from './greatProcs.js';
 import { grandProcs } from './grandProcs.js';
 
 const TAU = Math.PI * 2;
@@ -804,6 +805,8 @@ Object.assign(FIRE, {
     for (const o of near(game, m, 3.6)) { o.afflict('slow', 2.5, 0.6); bonusHit(game, o, dmg * 0.35); }
   },
 });
+
+Object.assign(FIRE, greatProcs({ near, bonusHit, mend }));
 
 // The Starfall Orrery's and Castle Sangrave's twenty (src/systems/grandProcs.js).
 Object.assign(FIRE, grandProcs({ near, nearest, chest, bonusHit, mend }));

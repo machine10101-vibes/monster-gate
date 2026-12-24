@@ -244,6 +244,24 @@ export const INSTANCE_THEMES = {
     wallRate: 0.07, clutterRate: 0.006, hoard: false,
     motes: { style: DRIFT, color: 0xffc8b0, density: 0.22, size: 0.07, span: 5, speed: 0.16, additive: true },
   },
+  hollowmere: {
+    life: [['bat', 18]], sigil: { r: 3.4, color: 0xff3a44 },
+    // Everything on its floors is the castle's own: only the foot of its walls is dressed here.
+    rock: [0x363b46, 0x7c8492],
+    wall: ['candles', 'bones', 'pebbles'],
+    clutter: ['pebbles', 'bones'],
+    wallRate: 0.04, clutterRate: 0.005, hoard: false,
+    motes: { style: DRIFT, color: 0xffd8a8, density: 0.12, size: 0.07, span: 6, speed: 0.16, additive: true },
+  },
+  loomdeep: {
+    life: [['bat', 12]], sigil: { r: 3.4, color: 0xc8a8ff },
+    // Everything on its floors is the deep's own: only the foot of its walls is dressed here.
+    rock: [0x2e2840, 0x6c6488],
+    wall: ['bones', 'rock', 'pebbles'],
+    clutter: ['pebbles', 'bones'],
+    wallRate: 0.05, clutterRate: 0.005, hoard: false,
+    motes: { style: DRIFT, color: 0xd8c8ff, density: 0.2, size: 0.07, span: 6, speed: 0.14, additive: true },
+  },
   deeps: {
     life: [['bat', 16]],
     rock: [0x2a2a30, 0x6c6c78],

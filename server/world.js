@@ -72,6 +72,8 @@ import { PIT_TYRANT, PIT_TYRANT_COOLDOWN, PIT_TYRANT_LUNGE, PIT_TYRANT_RAGE, PIT
 import { GREAT_SPHINX, GREAT_SPHINX_COOLDOWN, GREAT_SPHINX_LUNGE, GREAT_SPHINX_RAGE, GREAT_SPHINX_RING, GREAT_SPHINX_SKILLS, GREAT_SPHINX_STATES } from '../src/data/greatSphinx.js';
 import { throneHallAt } from '../src/data/throneHalls.js';
 import { THRONE_CASTERS, THRONE_KITS, THRONE_STATES } from '../src/data/throneLords.js';
+import { GREAT_KITS } from '../src/data/greatKits.js';
+import { GREAT_CASTERS } from '../src/data/greatMobs.js';
 import { GRAND_KITS, GRAND_STATES, GRAND_THROWERS } from '../src/data/grandBosses.js';
 import { cleanHunterFx, cleanTalents, cleanWornEnchants, hunterFxPoint } from '../src/net/hunterFx.js';
 import { ENCHANT_BY_ID, armorGuards } from '../src/data/enchanting.js';
@@ -145,9 +147,10 @@ const PIT_TYRANT_KIT = { skills: PIT_TYRANT_SKILLS, cooldown: PIT_TYRANT_COOLDOW
 const GREAT_SPHINX_KIT = { skills: GREAT_SPHINX_SKILLS, cooldown: GREAT_SPHINX_COOLDOWN, rage: GREAT_SPHINX_RAGE, hits: GREAT_SPHINX.hits, pick: GREAT_SPHINX.pick, ring: GREAT_SPHINX_RING, speed: 3.4, lunge: GREAT_SPHINX_LUNGE };
 /**
  * The bosses the shared brain runs (tickAreaBoss), by type: the two giants, the Pit Tyrant and the Great Sphinx, the Holy
- * Juggernaut and the Shadow King, and the twenty of the Starfall Orrery and Castle Sangrave.
+ * Juggernaut and the Shadow King, the twenty of the Starfall Orrery and Castle Sangrave, and the twenty of Castle
+ * Hollowmere and the Loomdeep.
  */
-const AREA_BOSS_KITS = { cyclopsking: CYCLOPS_KING_KIT, magmalord: MAGMA_LORD_KIT, pittyrant: PIT_TYRANT_KIT, greatsphinx: GREAT_SPHINX_KIT, ...THRONE_KITS, ...GRAND_KITS };
+const AREA_BOSS_KITS = { cyclopsking: CYCLOPS_KING_KIT, magmalord: MAGMA_LORD_KIT, pittyrant: PIT_TYRANT_KIT, greatsphinx: GREAT_SPHINX_KIT, ...THRONE_KITS, ...GRAND_KITS, ...GREAT_KITS };
 /** The ground each boss keeps its signature attack to (src/data/bossSpecials.js): its ring, or this far round where it lives. */
 const SPECIAL_RINGS = Object.fromEntries(Object.entries({
   giantbudgedragon: GIANT_BUDGE_KIT, varkarn: VARKARN_KIT, morrowgaunt: MORROW_KIT, bellwarden: BELLWARDEN_KIT, velthra: VELTHRA_KIT, skyrend: SKYREND_KIT,
@@ -155,7 +158,7 @@ const SPECIAL_RINGS = Object.fromEntries(Object.entries({
 }).map(([type, kit]) => [type, kit.ring]));
 const SPECIAL_LEASH = 30;
 /** The giants, cinderkin, demons, tomb guards and throne knights who stand off and throw down a marked line, as the Orc Warlock does. */
-const GIANT_SHOOTERS = new Set(['cyclopshurler', 'stoneseer', 'embercaster', 'flamecaller', 'hellcaller', 'embalmer', 'sunvizier', ...THRONE_CASTERS, ...GRAND_THROWERS]);
+const GIANT_SHOOTERS = new Set(['cyclopshurler', 'stoneseer', 'embercaster', 'flamecaller', 'hellcaller', 'embalmer', 'sunvizier', ...THRONE_CASTERS, ...GREAT_CASTERS, ...GRAND_THROWERS]);
 import { BOSS_SPECIALS, SPECIAL_COOLDOWN, inMark, markFrom, specialIn, specialPath, specialWind } from '../src/data/bossSpecials.js';
 import { FISHING_CHARTER as CHARTER, inFishingCharter } from '../src/data/fishingCharter.js';
 import { TIDE_DEN, inGrandiosePool, inTideDen, onTideGround } from '../src/data/tideDen.js';

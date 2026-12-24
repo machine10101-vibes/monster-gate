@@ -1,3 +1,4 @@
+import { GREAT_MOBS } from '../data/greatMobs.js';
 import { GRAND_BOSSES, GRAND_MOBS } from '../data/grandBosses.js';
 import { THRONE_GUARDS } from '../data/throneLords.js';
 
@@ -38,6 +39,7 @@ const STROKES = {
   raptor: [['bitewind', 'bite', 0.09], ['windup', 'leap', 0.26]], bogling: [['bitewind', 'bite', 0.1], ['slamwind', 'slam', 0.18]],
   gloamhound: [['pouncewind', 'pounce', 0.28], ['bitewind', 'bite', 0.1]], sickleraptor: [['pouncewind', 'pounce', 0.2]],
   darkelfblade: [S, L, O], shadowguard: [O, S], darkdwarfaxe: [S, O], slagmaster: [O, S], cyclopsbrute: [S, O], herdmaster: [O, S], cinderthrall: [S, O], furnacewarden: [O, S], hellbrute: [S, O], chainwarden: [O, S], tombjackal: [S, L, O],
+  courtthrall: [S, O], gravehusk: [S, O], hiveguard: [S, L, O],
   ...GRAND,
 };
 export const strokesOf = (type) => STROKES[type]?.length || 1;
@@ -134,6 +136,10 @@ export function serverAnimState(type, state, stroke = 0) {
   if (type === 'chainwarden') return s === 'windup' ? 'windO' : s === 'attack' ? 'strikeO' : s;
   if (type === 'pittyrant') return s === 'windup' ? 'hellcleavewind' : s === 'attack' ? 'hellcleave' : s;
   if (type === 'greatsphinx') return s === 'windup' ? 'pawfallwind' : s === 'attack' ? 'pawfall' : s;
+  // Castle Hollowmere and the Loomdeep: those who strike hew across, those who cast throw down a marked line, and a
+  // Silkling keeps the server's names. The twenty bosses' own states come from the server.
+  if (GREAT_MOBS[type]?.kind === 'melee') return s === 'windup' ? 'windS' : s === 'attack' ? 'strikeS' : s;
+  if (GREAT_MOBS[type]?.kind === 'caster') return s === 'windup' ? 'windP' : s === 'attack' ? 'strikeP' : s;
   // The Starfall Orrery and Castle Sangrave: the readers and handmaids mark a line and throw down it, the rest have
   // strokes above. The bosses' own states come from the server; a plain windup plays the first of each one's attacks.
   if (GRAND_MOBS[type]?.thrower) return s === 'windup' ? 'windP' : s === 'attack' ? 'strikeP' : s;

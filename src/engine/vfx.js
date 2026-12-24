@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { sparkDice } from './sparkDice.js';
 import { seedHash } from '../world/ambientClock.js';
 import { Sigils } from './sigil.js';
+import { Risers } from './risers.js';
 import { WeaponTrail } from './trail.js';
 
 const TAU = Math.PI * 2;
@@ -522,6 +523,7 @@ export class VFX {
     this.initHotMesh();
     this.initRings();
     this.sigils = new Sigils(this.scene, () => this.game.world);
+    this.risers = new Risers(this.scene);
     this.puffs = [];
     this.chunks = [];
     this.initPuffMesh();
@@ -679,6 +681,11 @@ export class VFX {
     m.scale.setScalar(slot.r0 * 2);
     m.visible = o.delay ? false : true;
     return slot;
+  }
+
+  /** Something solid out of the floor, or flying (src/engine/risers.js): `make` carves one the first time. */
+  rise(name, make, x, y, z, o) {
+    this.risers.add(name, make, x, y, z, o);
   }
 
   /** A class's circle of power on the ground (src/engine/sigil.js): kind is the class id. */
@@ -1004,16 +1011,19 @@ export class VFX {
 
   /** Straight bright streak that fades (rail shots, tracers). */
   streak(a, b, o = {}) {
-    const strip = this.makeStrip(2, o.color ?? 0xffffff, { white: o.white ?? 1, pow: 1.1, order: 10, flat: o.flat });
+    const strip = this.makeStrip(4, o.color ?? 0xffffff, { white: o.white ?? 1, pow: 1.1, order: 10, gain: o.gain, flat: o.flat });
     const width = o.width ?? 0.14;
     const life = o.life ?? 0.2;
-    const pts = [a, b];
+    // `beam`: it leaves a point, opens to its width and dies away at its far end, instead of being cut square.
+    const at = (k) => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, z: a.z + (b.z - a.z) * k });
+    const pts = o.beam ? [a, at(0.1), at(0.8), b] : [a, b];
     return this.add({
       update: function (dt) {
         const k = this.t / life;
         if (k >= 1) return false;
         const f = 1 - k;
-        strip.build(pts, [width * f, width * f * 0.6], [f, f * 0.7], this.vfx.cam);
+        if (o.beam) strip.build(pts, [width * f * 0.25, width * f, width * f, width * f * 0.4], [f, f, f * 0.85, 0], this.vfx.cam);
+        else strip.build(pts, [width * f, width * f * 0.6], [f, f * 0.7], this.vfx.cam);
         return true;
       },
       vfx: this,
@@ -1429,6 +1439,7 @@ export class VFX {
     }
 
     this.sigils.update(dt);
+    this.risers.update(dt);
 
     for (let i = this.actors.length - 1; i >= 0; i--) {
       const a = this.actors[i];
@@ -1696,6 +1707,7 @@ export class VFX {
     this.puffs.length = 0;
     this.chunks.length = 0;
     this.sigils.clear();
+    this.risers.clear();
     for (const r of this.rings) {
       r.active = false;
       r.mesh.visible = false;

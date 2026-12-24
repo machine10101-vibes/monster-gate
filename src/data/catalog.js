@@ -1,6 +1,7 @@
 /** Everything the Hunter Catalog knows about: monsters, their parts, and what the parts make. */
+import { GREAT_MONSTERS } from './greatBestiary.js';
 import { KNIGHT_LORE, GEAR_DROPS } from './knights.js';
-import { procLine } from './rareProcs.js';
+import { procLine, PROC_MONSTER } from './rareProcs.js';
 import { CAPE_GEAR } from './capes.js';
 import { METALS, metalArmorPieces, metalSetDef, metalWeapons } from './metals.js';
 import { isFletchedBow } from './bowyer.js';
@@ -14,6 +15,7 @@ import {
   GRAND_PARTS, GRAND_DROPS, GRAND_WEAPONS, GRAND_FOUND_ARMOR, GRAND_FORGED_WEAPONS, GRAND_FORGED_SUITS, GRAND_SUITS, GRAND_SMITH,
 } from './grandGear.js';
 import { GRAND_PAGES } from './grandBestiary.js';
+import { GREAT_MATERIALS, GREAT_MATERIAL_ORDER, GREAT_PART_DROPS, GREAT_WEAPONS, GREAT_SETS, GREAT_TRINKETS } from './greatGear.js';
 export { GEAR_DROPS };
 // Discovery views also show room-specific trophies. Only the base list rolls unconditionally.
 export const ALL_GEAR_DROPS = { ...GEAR_DROPS };
@@ -169,9 +171,11 @@ export const MATERIALS = {
   // The parts of the two grand instances' engines and beasts (src/data/orreryGear.js, src/data/sangraveGear.js).
   ...GRAND_PARTS,
   wolffang: { name: 'Timberfang Fang', desc: 'A long cream fang, yellowed at the root. Packs leave these in the bark of trees they have marked.' },
+  // Castle Hollowmere and the Loomdeep (src/data/greatGear.js).
+  ...GREAT_MATERIALS,
 };
 
-export const MATERIAL_ORDER = ['budgescale', 'budgefang', 'budgeclaw', 'budgehorn', 'budgehide', 'budgemembrane', 'giantbudgehorn', 'duskscale', 'duskclaw', 'scythehorn', 'gloommembrane', 'duskhide', 'gloomcore', 'cinderscale', 'lavavein', 'ashmembrane', 'obsidianclaw', 'spirehorn', 'hearthcore', 'cinderhide', 'tidescale', 'abyssalhide', 'finmembrane', 'coralclaw', 'crownspike', 'abyssalpearl', 'rimefur', 'yetihide', 'glacierclaw', 'yetifang', 'frostshard', 'frostheart', 'tigerskin', 'tigerclaw', 'raptorskin', 'raptorclaw', 'scimitar', 'pirategold', 'piratebone', 'sandspine', 'wormplate', 'scorpchitin', 'scorpsting', 'rexhide', 'rexfang', 'rexclaw', 'rexbone', 'sobekhide', 'sobekfang', 'sobekspine', 'sobeksail', 'sobekclaw', 'sicklequill', 'sickleclaw', 'crochide', 'croctooth', 'crocscute', 'crocamber', 'wolfpelt', 'wolffang', 'bearpelt', 'bearclaw', 'demonclaw', 'demonfang', 'greaterhorn', 'hellshackle', 'ironhideplate', 'colossusfur', 'varkarntusk', 'rubyfacet', 'veincrystal', 'beetleshell', 'beetletusk', 'morrowantler', 'gravebone', 'peathide', 'barrowbronze', 'shroudcloth', 'gravelight', 'houndfang', 'gloamchain', 'coralplate', 'belfrystone', 'bellclaw', 'bellbronze', 'tidelight', 'scuttlershell', 'brinegland', 'briarbark', 'blackthorn', 'queenwing', 'crimsonbloom', 'heartsap', 'thornlingcane', 'thornlingseed', 'tempesthide', 'stormplume', 'skyrtalon', 'stormquill', 'stormeye', 'fledgedown', 'staticpin', 'quaghide', 'quagfang', 'quagreed', 'quaglantern', 'quagwisp', 'boglingclay', 'boglinglure', 'grimwicker', 'grimiron', 'grimrag', 'grimplume', 'grimember', 'grimsheaf', 'grimsack', 'holydust', 'demonash', 'moonsilver', 'shadowsilk', 'eclipseshard', 'blackiron', 'slagglass', 'heartcoal', 'gianthide', 'giantknuckle', 'urgothtusk', 'cinderstone', 'livingember', 'magmaheart', 'gravelinen', 'jackalfang', 'sunplume', 'hellhide', 'ravagerclaw', 'tyranthorn', ...Object.keys(GRAND_PARTS)];
+export const MATERIAL_ORDER = ['budgescale', 'budgefang', 'budgeclaw', 'budgehorn', 'budgehide', 'budgemembrane', 'giantbudgehorn', 'duskscale', 'duskclaw', 'scythehorn', 'gloommembrane', 'duskhide', 'gloomcore', 'cinderscale', 'lavavein', 'ashmembrane', 'obsidianclaw', 'spirehorn', 'hearthcore', 'cinderhide', 'tidescale', 'abyssalhide', 'finmembrane', 'coralclaw', 'crownspike', 'abyssalpearl', 'rimefur', 'yetihide', 'glacierclaw', 'yetifang', 'frostshard', 'frostheart', 'tigerskin', 'tigerclaw', 'raptorskin', 'raptorclaw', 'scimitar', 'pirategold', 'piratebone', 'sandspine', 'wormplate', 'scorpchitin', 'scorpsting', 'rexhide', 'rexfang', 'rexclaw', 'rexbone', 'sobekhide', 'sobekfang', 'sobekspine', 'sobeksail', 'sobekclaw', 'sicklequill', 'sickleclaw', 'crochide', 'croctooth', 'crocscute', 'crocamber', 'wolfpelt', 'wolffang', 'bearpelt', 'bearclaw', 'demonclaw', 'demonfang', 'greaterhorn', 'hellshackle', 'ironhideplate', 'colossusfur', 'varkarntusk', 'rubyfacet', 'veincrystal', 'beetleshell', 'beetletusk', 'morrowantler', 'gravebone', 'peathide', 'barrowbronze', 'shroudcloth', 'gravelight', 'houndfang', 'gloamchain', 'coralplate', 'belfrystone', 'bellclaw', 'bellbronze', 'tidelight', 'scuttlershell', 'brinegland', 'briarbark', 'blackthorn', 'queenwing', 'crimsonbloom', 'heartsap', 'thornlingcane', 'thornlingseed', 'tempesthide', 'stormplume', 'skyrtalon', 'stormquill', 'stormeye', 'fledgedown', 'staticpin', 'quaghide', 'quagfang', 'quagreed', 'quaglantern', 'quagwisp', 'boglingclay', 'boglinglure', 'grimwicker', 'grimiron', 'grimrag', 'grimplume', 'grimember', 'grimsheaf', 'grimsack', 'holydust', 'demonash', 'moonsilver', 'shadowsilk', 'eclipseshard', 'blackiron', 'slagglass', 'heartcoal', 'gianthide', 'giantknuckle', 'urgothtusk', 'cinderstone', 'livingember', 'magmaheart', 'gravelinen', 'jackalfang', 'sunplume', 'hellhide', 'ravagerclaw', 'tyranthorn', ...Object.keys(GRAND_PARTS), ...GREAT_MATERIAL_ORDER];
 
 /** chance is 0..1 per kill, qty is [min, max]. */
 export const DROPS = {
@@ -641,6 +645,8 @@ export const DROPS = {
   // The Starfall Orrery and Castle Sangrave: parts from the engines and beasts, and from the people only what they had
   // on them. What each drops whole is in GEAR_DROPS (src/data/grandGear.js).
   ...GRAND_DROPS,
+  // Castle Hollowmere and the Loomdeep: the monsters leave parts, the people what they had about them.
+  ...GREAT_PART_DROPS,
 };
 
 /** Every monster leaves bones, which the hunter can bury to train Spirit (see GOODS.bones). */
@@ -1060,6 +1066,7 @@ export const MONSTERS = [
     lore: 'The Broken Seal was whole for nine hundred years. The words on it say who is under it and ask, politely, that nobody dig. Nobody did. He came up from the other side.',
   },
   ...GRAND_PAGES,
+  ...GREAT_MONSTERS,
 ];
 
 /** Core slots make up a set; shield and book are extras worn alongside any set. */
@@ -2394,6 +2401,7 @@ export const SETS = [
   ...WOVEN_SETS.map((s) => set(s.id, s.name, WEAVER, 'cloth', 'Mage', s.stats, s.bonus)),
   ...COURT_DELVE_SETS.map((s) => set(s.id, s.name, s.monster, s.tier, s.role, s.stats, s.bonus)),
   ...GRAND_SUITS.map((s) => set(s.id, s.name, s.monster, s.tier, s.role, s.stats, s.bonus)),
+  ...GREAT_SETS.map((s) => set(s.id, s.name, s.monster, s.tier, s.role, s.stats, s.bonus)),
 ];
 
 export const DEF_PER_POINT = 0.04;
@@ -2557,22 +2565,25 @@ GEAR.push(
   },
 );
 // The rare drops of the Sunless Court and the Blackrock Delve (src/data/courtDelveGear.js), the Hellmaw and
-// the Tomb of Riddles (src/data/pitSphinxGear.js), and the two grand instances (src/data/grandGear.js): found, never forged.
+// the Tomb of Riddles (src/data/pitSphinxGear.js), and the two grand instances (src/data/grandGear.js): found, never
+// forged. What the twenty bosses of Castle Hollowmere and the Loomdeep leave (src/data/greatGear.js) is found too, but
+// for the weapons and suits made from the monsters' parts.
 const REQ_ROWS = [['reqAttack', 'Attack'], ['reqAgility', 'Agility'], ['reqSpirit', 'Spirit'], ['reqDefense', 'Defense'], ['reqLevel', 'Strength']];
 const requires = (g) => REQ_ROWS.filter(([key]) => g[key]).map(([key, label]) => `${label} ${g[key]}`).join(', ');
-for (const { id, wtype, name, monster, cls, desc, it, ...req } of [...COURT_DELVE_WEAPONS, ...PIT_SPHINX_WEAPONS, ...GRAND_WEAPONS]) {
+for (const { id, wtype, name, monster, cls, desc, it, recipe = null, ...req } of [...COURT_DELVE_WEAPONS, ...PIT_SPHINX_WEAPONS, ...GRAND_WEAPONS, ...GREAT_WEAPONS]) {
   const { blurb, shotLabel, ...rest } = it;
   const ranged = it.kind === 'ranged';
   const style = wtype === 'dagger' ? 'One-Handed' : it.style === 'staff' ? 'War Staff' : STYLE_LABEL[it.style];
   GEAR.push({
-    id, type: 'weapon', wtype, name, monster, held: id, found: true, cls, ...req, desc, recipe: {},
+    id, type: 'weapon', wtype, name, monster, held: id, ...(recipe ? {} : { found: true }), cls, ...req, desc, recipe: recipe || {},
     item: { id, icon: id, name, ...rest, ...(shotLabel ? { shotLabel } : {}), held: id, desc: blurb },
     stats: [['Damage', it.dmg], ranged ? ['Shot', shotLabel || (it.style === 'crossbow' ? 'Bolt' : 'Arrow')] : ['Reach', it.reach.toFixed(1)], ['Style', style], ['Requires', requires(req)]],
   });
 }
-for (const s of COURT_DELVE_SETS) {
-  for (const [slot, id, name, def, desc] of s.pieces) GEAR.push({ id, type: 'armor', slot, name, monster: s.monster, set: s.id, def, reqDefense: s.reqDefense, desc, recipe: {}, found: true });
+for (const s of [...COURT_DELVE_SETS, ...GREAT_SETS]) {
+  for (const [slot, id, name, def, desc, recipe] of s.pieces) GEAR.push({ id, type: 'armor', slot, name, monster: s.monster, set: s.id, def, reqDefense: s.reqDefense, desc, recipe: recipe || {}, ...(recipe ? {} : { found: true }) });
 }
+GEAR.push(...GREAT_TRINKETS);
 
 // The rare drops of the two throne instances (src/data/throneGear.js): found, never forged.
 GEAR.push(...THRONE_GEAR);
@@ -2582,8 +2593,8 @@ GEAR.push(...GRAND_FOUND_ARMOR);
 
 GEAR.push(...RELIC_GEAR);
 
-// Every proc-bearing drop and every legendary sword says what it can call down on a hit (src/data/rareProcs.js).
-for (const id of [...Object.values(GEAR_DROPS).flatMap((drops) => drops.map((d) => d.id)), ...LEGEND_SWORDS.map((s) => s.id)]) {
+// Every proc-bearing piece and every legendary sword says what it can call down on a hit (src/data/rareProcs.js).
+for (const id of Object.keys(PROC_MONSTER)) {
   const g = GEAR.find((x) => x.id === id);
   if (g) g.desc = `${g.desc}${procLine(g.id, g.type === 'weapon')}`;
 }
@@ -2597,6 +2608,7 @@ export const MONSTER_SMITH = {
   tiger: 8, pirate: 8, raptor: 10, scorpion: 12, sandworm: 14, cursedpirate: 16, budgedragon: 20, timberwolf: 24,
   snowyeti: 36, darksycledragon: 42, sobekar: 70, trex: 78, volcanum: 84, grandiose: 86, varkarn: 88,
   cyclopsking: 92, magmalord: 92, greatsphinx: 93, pittyrant: 94, ...GRAND_SMITH,
+  grimmaul: 93, khezzik: 93, siccara: 93, vesskir: 94, lumivane: 94, vorgrath: 94, patchwork: 94, omm: 94, skolath: 94, ysmera: 95,
 };
 export const SMITH_SPREAD = 8;
 
@@ -2621,10 +2633,11 @@ export const forgeable = (g) => !!g && !g.found && Object.keys(g.recipe || {}).l
       g.reqSmith = Math.min(99, Math.max(1, Math.round(base + (ranked.length > 1 ? (SMITH_SPREAD * i) / (ranked.length - 1) : 0))));
     });
   }
-  // A monster's dagger is forged at the same Smithing level as its one-handed hammer.
+  // A monster's dagger is forged at the same Smithing level as its hammer, one-handed if it has one.
   for (const g of GEAR) {
     if (g.wtype !== 'dagger' || !forgeable(g) || g.reqSmith) continue;
-    g.reqSmith = GEAR.find((x) => x.monster === g.monster && x.wtype === 'hammer' && forgeable(x))?.reqSmith || 1;
+    const hammer = (kind) => GEAR.find((x) => x.monster === g.monster && x.wtype === kind && forgeable(x))?.reqSmith;
+    g.reqSmith = hammer('hammer') || hammer('twohammer') || 1;
   }
 }
 

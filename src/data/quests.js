@@ -4,6 +4,7 @@
  *   the skill lines (one per gathering and crafting skill, src/data/skillQuests),
  *   the class lines (one per class, src/data/classQuests.js),
  *   the Barrow Gates (six late Monster Gates with their bosses, src/data/gateQuests.js),
+ *   the Sunless Duke and the Loom-Mother (the two great instances, five quests each, src/data/greatQuests.js),
  *   and first of all the Hunter's Kit (the starting tools from folk in Oakhollow, src/data/kitQuests.js).
  * Steps run in order. The journal keeps the pages. What a quest pays comes from its level and size
  * (src/data/questRewards.js).
@@ -12,6 +13,7 @@ import { STORY } from './story/index.js';
 import { SKILL_QUESTS } from './skillQuests/index.js';
 import { CLASS_QUESTS } from './classQuests.js';
 import { GATE_QUESTS } from './gateQuests.js';
+import { GREAT_QUESTS } from './greatQuests.js';
 import { KIT_QUESTS } from './kitQuests.js';
 import { ROAD_QUESTS } from './roadQuests.js';
 import { rewardFor } from './questRewards.js';
@@ -47,6 +49,7 @@ export const QUESTS = [
   ...SKILL_QUESTS,
   ...CLASS_QUESTS,
   ...GATE_QUESTS,
+  ...GREAT_QUESTS,
 ].map(finish);
 
 export const STORY_QUESTS = QUESTS.filter((q) => q.line === 'story');

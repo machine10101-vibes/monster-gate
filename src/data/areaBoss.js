@@ -10,8 +10,9 @@ import { denPosts, tunnelLine } from './casindoraDens.js';
  * The den's side of it: who stands where, which hall each belongs to, and the wards between the halls.
  *   den       one of CAS_DENS
  *   boss      the boss's monster type
- *   wards     [crew, fromRoom, toRoom, tunnelHalfWidth] for each ward, in the order they are met; a ward that several
- *             crews hold between them has a list of them
+ *   wards     [crew, fromRoom, toRoom, tunnelHalfWidth, name] for each ward, in the order they are met; a ward that
+ *             several crews hold between them has a list of them; `name` where the crew it waits for is not that of the
+ *             hall it hangs in
  *   ring      { room, dx, dz, r }: the ground the boss keeps to, round the middle of his hall moved so many cells
  */
 export function denKit(den, boss, wards, ring) {
@@ -27,7 +28,7 @@ export function denKit(den, boss, wards, ring) {
    * middle of the ward, (nx, nz) the way on, `half` its half width (wider than the tunnel, so it cannot be walked
    * round). The same shape as the pirate cove's wards, so `coveWardStep` (src/data/pirateCove.js) keeps them.
    */
-  const gates = wards.map(([n, from, to, hw]) => {
+  const gates = wards.map(([n, from, to, hw, name]) => {
     const A = room(from);
     // Down the way out as it leaves the hall: to the first bend, where it has one.
     const way = den.tunnels.find((t) => (t[0] === from && t[1] === to) || (t[0] === to && t[1] === from));
@@ -40,9 +41,10 @@ export function denKit(den, boss, wards, ring) {
     const nz = dz / L;
     // Clear of the hall's wall (a wall wobbles up to 12% past its radius; a longer hall's stands where it was built) by
     // a few strides.
-    const wall = A.rx ? Math.min(A.rx / Math.max(1e-6, Math.abs(nx)), A.rz / Math.max(1e-6, Math.abs(nz))) : A.r * 1.12;
+    const [hw2, hd2] = A.box || (A.rx ? [A.rx, A.rz] : []);
+    const wall = hw2 ? Math.min(hw2 / Math.max(1e-6, Math.abs(nx)), hd2 / Math.max(1e-6, Math.abs(nz))) : A.r * 1.12;
     const s = wall + 3.5;
-    return { crew: n, name: A.name, room: from, x: den.ox + A.x + nx * s, z: den.oz + A.z + nz * s, nx, nz, half: hw + 2.6 };
+    return { crew: n, name: name || A.name, room: from, x: den.ox + A.x + nx * s, z: den.oz + A.z + nz * s, nx, nz, half: hw + 2.6 };
   });
   const R = room(ring.room);
   return {
@@ -65,8 +67,9 @@ export function denKit(den, boss, wards, ring) {
  * The boss's side of it. `skills` maps a name to one attack:
  *   blast   a circle of radius `r` round a point `off` ahead of him
  *   line    a band `w` wide and `l` long from his feet, straight ahead
- *   fan     three such bands (or `n` of them), one straight ahead and the others `spread` apart to either side
- *   star    `arms` such bands, evenly all the way round him, the first straight ahead
+ *   fan     such bands spread before him, `spread` apart: three of them, or as many as `arms` or `n`
+ *   star    `arms` such bands, evenly all the way round him, the first straight ahead (`cross` is the same)
+ *   rain    `n` circles of radius `r` evenly round him, `out` from his feet, the first straight ahead
  *   ring    the ground from `r0` to `r` round him (right beside him is safe)
  *   spots   several circles at once: [ahead, to his left, radius] of each, in `at`
  * with `dmg`, `knock` (below zero it drags a hunter in), `wind` and `strike` (seconds), the `range` it is used within,
@@ -92,22 +95,32 @@ export function bossKit(skills) {
     return fresh[Math.min(fresh.length - 1, Math.floor(roll * fresh.length))];
   };
 
-  /** The yaws of the bands an attack is made of: one for a line, three for a fan, as many as it has arms for a star. */
+  /** The yaws of the bands an attack is made of: one for a line, three or more for a fan, all round him for a star or a cross. */
   const lines = (skill, yaw) => {
     const s = skills[skill];
     if (!s) return [];
-    if (s.shape === 'fan' && s.n) return Array.from({ length: s.n }, (_, i) => yaw + (i - (s.n - 1) / 2) * s.spread);
-    if (s.shape === 'fan') return [yaw - s.spread, yaw, yaw + s.spread];
-    if (s.shape === 'star') return Array.from({ length: s.arms }, (_, i) => yaw + (i / s.arms) * Math.PI * 2);
+    if (s.shape === 'fan') {
+      const n = s.n || s.arms || 3;
+      return n === 3 ? [yaw - s.spread, yaw, yaw + s.spread] : Array.from({ length: n }, (_, i) => yaw + (i - (n - 1) / 2) * s.spread);
+    }
+    if (s.shape === 'star' || s.shape === 'cross') return Array.from({ length: s.arms }, (_, i) => yaw + (i / s.arms) * Math.PI * 2);
     return s.shape === 'line' ? [yaw] : [];
   };
 
-  /** The circles an attack is made of, where it is made of several: { x, z, r }. */
-  const spots = (skill, x, z, yaw) => (skills[skill]?.at || []).map(([fwd, side, r]) => ({
-    x: x + Math.sin(yaw) * fwd + Math.cos(yaw) * side,
-    z: z + Math.cos(yaw) * fwd - Math.sin(yaw) * side,
-    r,
-  }));
+  /** The circles an attack is made of, { x, z, r }: one for a blast, `n` for a rain, each of `at` for spots. */
+  const spots = (skill, x, z, yaw) => {
+    const s = skills[skill];
+    if (s?.shape === 'blast') return [{ ...blastAt(skill, x, z, yaw), r: s.r }];
+    if (s?.shape === 'rain') return Array.from({ length: s.n }, (_, i) => {
+      const a = yaw + (i * Math.PI * 2) / s.n;
+      return { x: x + Math.sin(a) * s.out, z: z + Math.cos(a) * s.out, r: s.r };
+    });
+    return (s?.at || []).map(([fwd, side, r]) => ({
+      x: x + Math.sin(yaw) * fwd + Math.cos(yaw) * side,
+      z: z + Math.cos(yaw) * fwd - Math.sin(yaw) * side,
+      r,
+    }));
+  };
 
   /** The middle of an attack's circle, for those that land away from him. */
   const blastAt = (skill, x, z, yaw) => {
@@ -127,7 +140,7 @@ export function bossKit(skills) {
       const c = blastAt(skill, x, z, yaw);
       return Math.hypot(px - c.x, pz - c.z) <= s.r + pad;
     }
-    if (s.shape === 'spots') return spots(skill, x, z, yaw).some((c) => Math.hypot(px - c.x, pz - c.z) <= c.r + pad);
+    if (s.shape === 'rain' || s.shape === 'spots') return spots(skill, x, z, yaw).some((c) => Math.hypot(px - c.x, pz - c.z) <= c.r + pad);
     return lines(skill, yaw).some((a) => {
       const fx = Math.sin(a);
       const fz = Math.cos(a);

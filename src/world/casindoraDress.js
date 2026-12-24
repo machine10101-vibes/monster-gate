@@ -4,7 +4,7 @@ import { CAS_ORIGIN, CAS_TILE } from '../data/casindora.js';
 import { kitFor, BIOME_DETAIL } from './enrich.js';
 import { casindoraModels, buildStoneBridge } from './casindoraModels.js';
 import { dressFallenSphere } from './fallenSphere.js';
-import { dressBrokenSeal, dressBuriedSphinx } from './gateLandmarks.js';
+import { dressBrokenSeal, dressBuriedSphinx, dressDrownedRoad, dressSilentWell } from './gateLandmarks.js';
 import { dressSableGatehouse } from './sableGatehouse.js';
 import { spawnRealmFolk } from '../entities/ambient.js';
 import { dressTown } from './casindoraTowns.js';
@@ -583,6 +583,12 @@ function dressPad(p, o) {
       break;
     case 'sable-gatehouse':
       dressSableGatehouse(o);
+      break;
+    case 'drowned-road':
+      dressDrownedRoad(o);
+      break;
+    case 'silent-well':
+      dressSilentWell(o);
       break;
     default:
       if (p.town) dressTown(p, o);

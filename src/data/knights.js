@@ -3,6 +3,7 @@ import { COURT_DELVE_DROPS } from './courtDelveGear.js';
 import { PIT_SPHINX_DROPS } from './pitSphinxGear.js';
 import { THRONE_DROPS } from './throneGear.js';
 import { GRAND_GEAR_DROPS } from './grandGear.js';
+import { GREAT_DROPS } from './greatGear.js';
 
 export const HOLY = {
   plate: [0xdfe1e6, 0xd0d3da, 0xc2c6ce, 0xb3b8c1, 0xa4aab6],
@@ -188,6 +189,9 @@ export const GEAR_DROPS = {
   // The Starfall Orrery and Castle Sangrave: whole suits, weapons and trinkets from those who are people, a finished piece
   // and a trinket from the beasts, a suit, two weapons and two trinkets from each master (src/data/grandGear.js).
   ...GRAND_GEAR_DROPS,
+  // The twenty bosses of Castle Hollowmere and the Loomdeep: a suit, five weapons and a trinket from each of the
+  // people, a trinket from each of the monsters, whose suits and weapons are forged (src/data/greatGear.js).
+  ...GREAT_DROPS,
 };
 
 export const KNIGHT_TYPES = new Set(['demonknight', 'holyknight', 'keepwarden']);

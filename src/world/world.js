@@ -682,8 +682,9 @@ export class World {
     this.tideDen = buildTideDen(this);
     // Casindora's underground instances: the Durnhal Deeps, the Falenstine Sewers, the Copperhold Deep Mine and
     // the Blackrock Delve, the two dens of giants under the cyclops camps (the Titan's Fold and the Emberdeep), the
-    // Hellmaw under the Broken Seal, the Tomb of Riddles under the Buried Sphinx, and the two largest: the Starfall
-    // Orrery under the Fallen Sphere and Castle Sangrave under the Sable Gatehouse.
+    // Hellmaw under the Broken Seal, the Tomb of Riddles under the Buried Sphinx, and the four largest: the Starfall
+    // Orrery under the Fallen Sphere, Castle Sangrave under the Sable Gatehouse, Castle Hollowmere under its lake and the
+    // Loomdeep under the Silent Well.
     const cas = buildCasindoraDens(this);
     this.durnhalDeeps = cas.deeps;
     this.falenstineSewers = cas.sewers;
@@ -695,7 +696,9 @@ export class World {
     this.riddleTomb = cas.riddletomb;
     this.starfallOrrery = cas.orrery;
     this.castleSangrave = cas.sangrave;
-    this.casDens = [cas.deeps, cas.sewers, cas.mine, cas.blackrock, cas.titanfold, cas.emberdeep, cas.hellmaw, cas.riddletomb, cas.orrery, cas.sangrave];
+    this.hollowmere = cas.hollowmere;
+    this.loomdeep = cas.loomdeep;
+    this.casDens = [cas.deeps, cas.sewers, cas.mine, cas.blackrock, cas.titanfold, cas.emberdeep, cas.hellmaw, cas.riddletomb, cas.orrery, cas.sangrave, cas.hollowmere, cas.loomdeep];
     // The mine's ore are World 1 nodes: registered now so node states reach them before anyone goes down.
     cas.mine.registerNodes();
     this.fishingCharter = buildFishingCharterDen(this);
@@ -721,6 +724,8 @@ export class World {
     this.placeCampGate(this.riddleTomb, CAS_DENS.riddletomb, 'riddletomb-gate', 0xffc84a);
     this.placeCampGate(this.starfallOrrery, CAS_DENS.orrery, 'orrery-gate', 0xffd27a);
     this.placeCampGate(this.castleSangrave, CAS_DENS.sangrave, 'sangrave-gate', 0xff3048);
+    this.placeCampGate(this.hollowmere, CAS_DENS.hollowmere, 'hollowmere-gate', 0xff3a44);
+    this.placeCampGate(this.loomdeep, CAS_DENS.loomdeep, 'loomdeep-gate', 0xc8a8ff);
     // Every den's decor and moving air, in its own theme (built the first time the den is shown).
     this.instanceLife = attachInstanceLife(this);
     this.groundCover = new GroundCover(this);
@@ -2311,7 +2316,8 @@ export class World {
    * A rune gate at the side of a level piece of ground, facing into it: the way down into the Titan's Fold (Oneye
    * Mesa, src/world/titanFold.js), the Emberdeep (Cindereye Camp, src/world/emberdeep.js), the Hellmaw (the Broken
    * Seal, src/world/hellmaw.js), the Tomb of Riddles (the Buried Sphinx, src/world/riddleTomb.js), the Starfall Orrery
-   * (the Fallen Sphere, src/world/starfallOrrery.js) or Castle Sangrave (the Sable Gatehouse, src/world/castleSangrave.js).
+   * (the Fallen Sphere, src/world/starfallOrrery.js), Castle Sangrave (the Sable Gatehouse, src/world/castleSangrave.js),
+   * Castle Hollowmere (the Drowned Road, src/world/hollowmere.js) or the Loomdeep (the Silent Well, src/world/loomdeep.js).
    */
   placeCampGate(den, def, name, color) {
     if (!den || !this.lands?.some((l) => l.kind === 'falenstine')) return;

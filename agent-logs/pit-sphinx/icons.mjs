@@ -7,12 +7,14 @@
  * most 24 colours. Run it again after changing a sculpt in forgedPit.js or forgedTomb.js.
  */
 import { writeFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 const ROOT = new URL('../..', import.meta.url).pathname;
 const { buildWeaponVoxels } = await import(`${ROOT}src/entities/weaponModels.js`);
 const { FORGED_PIT } = await import(`${ROOT}src/entities/forgedPit.js`);
 const { FORGED_TOMB } = await import(`${ROOT}src/entities/forgedTomb.js`);
 
-const SIDE = 32, INKS = 24;
+export const SIDE = 32;
+const INKS = 24;
 const CODE = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
 const lum = (c) => ((c >> 16) & 255) * 0.3 + ((c >> 8) & 255) * 0.59 + (c & 255) * 0.11;
 
@@ -61,9 +63,13 @@ function inks(px) {
   return { pal, rows: Array.from({ length: SIDE }, (_, y) => px.slice(y * SIDE, (y + 1) * SIDE).map((c) => (c < 0 ? '.' : CODE[near(c)])).join('').replace(/\.+$/, '')) };
 }
 
-const ids = [...Object.keys(FORGED_PIT), ...Object.keys(FORGED_TOMB)];
-const body = ids.map((id) => { const { pal, rows } = inks(dots(id)); return `  ${id}: { pal: '${pal.map((c) => c.toString(16).padStart(6, '0')).join('')}', rows: '${rows.join('/')}' },`; }).join('\n');
-writeFileSync(`${ROOT}src/ui/iconsPitSphinx.js`, `/**
+/** A row of the table of icons. */
+export const icon = (id) => { const { pal, rows } = inks(dots(id)); return `  ${id}: { pal: '${pal.map((c) => c.toString(16).padStart(6, '0')).join('')}', rows: '${rows.join('/')}' },`; };
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const ids = [...Object.keys(FORGED_PIT), ...Object.keys(FORGED_TOMB)];
+  const body = ids.map(icon).join('\n');
+  writeFileSync(`${ROOT}src/ui/iconsPitSphinx.js`, `/**
  * Bag icons of the Hellmaw's and the Tomb of Riddles' weapons, ${SIDE} dots a side. Written by
  * agent-logs/pit-sphinx/icons.mjs from the sculpts in src/entities/forgedPit.js and forgedTomb.js; do not edit by hand.
  *
@@ -73,4 +79,5 @@ export const PIT_SPHINX_ICONS = {
 ${body}
 };
 `);
-console.log(ids.length, 'icons');
+  console.log(ids.length, 'icons');
+}

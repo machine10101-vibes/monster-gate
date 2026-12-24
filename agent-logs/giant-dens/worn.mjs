@@ -58,6 +58,8 @@ const SETS = {
   plate: { set: 'magmaset', weapon: 'magmasword', more: { neck: 'mountainheart', ring: 'kharzulring' } },
   pit: { set: 'hellset', weapon: 'malzagothgreatsword', more: {} },
   tomb: { set: 'sphinxset', weapon: 'ankharetgreatsword', more: {} },
+  duke: { set: 'dukeset', weapon: 'dukesword', more: { neck: 'dukeneck', cape: 'dukecape', ring: 'dukering' } },
+  loom: { set: 'ysmeraset', weapon: 'ysmerastaff', more: { neck: 'ysmeraneck', cape: 'ysmeracape', ring: 'ysmeraring' } },
 };
 // ONLY=pit,tomb picks suits; SETTLE is how long an open panel gets to draw.
 for (const [name, s] of Object.entries(SETS)) {
@@ -91,6 +93,27 @@ for (const [name, s] of Object.entries(SETS)) {
     await page.evaluate((n) => window.__game.hud.openPanel(n, window.__game), panel);
     await sleep(Number(process.env.SETTLE || 2500));
     await page.screenshot({ path: `${OUT}/panel-${name}-${panel}.jpg`, type: 'jpeg', quality: 85 });
+  }
+  // STATIONS=Khezzik,Siccara: the forge at an anvil, searched for each word; then the crate, and another hunter's window.
+  for (const word of (process.env.STATIONS || '').split(',').filter(Boolean)) {
+    await page.evaluate((word) => {
+      const g = window.__game, f = g.world.anvils[0], p = g.player.pos;
+      g.progress.data.xp.smithing = 20_000_000; // a recipe is only listed for a smith who can make it
+      p.x = f.x; p.z = f.z + 1.2; p.y = g.world.heightAt(p.x, p.z); g.updateForge(0);
+      if (!g.hud.panelOpen) g.openForge();
+      const box = document.querySelector('.cf-search input'); box.value = word; box.dispatchEvent(new Event('input', { bubbles: true }));
+    }, word);
+    await sleep(Number(process.env.SETTLE || 2500));
+    await page.screenshot({ path: `${OUT}/forge-${word}.jpg`, type: 'jpeg', quality: 85 });
+  }
+  if (process.env.STATIONS) for (const what of ['storage', 'inspect']) {
+    await page.evaluate((what) => {
+      const g = window.__game, d = g.progress.data, p = g.player.pos; g.hud.closePanel();
+      if (what === 'inspect') return g.hud.openPanel('inspect', g, { inspect: { name: 'Shot', level: 90, look: g.roster.chars[0].look, gear: { weapon: d.weapon, armor: { ...d.armor } } } });
+      const c = g.world.storage; p.x = c.x; p.z = c.z + 1.2; p.y = g.world.heightAt(p.x, p.z); return g.openStorage();
+    }, what);
+    await sleep(Number(process.env.SETTLE || 2500));
+    await page.screenshot({ path: `${OUT}/panel-${name}-${what}.jpg`, type: 'jpeg', quality: 85 });
   }
   await page.evaluate(() => { const g = window.__game; (g.hud.closePanel || (() => g.hud.el.panel.classList.add('hidden'))).call(g.hud); g.setPhotoMode?.(true); });
 }

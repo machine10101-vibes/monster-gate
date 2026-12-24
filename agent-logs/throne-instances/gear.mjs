@@ -11,6 +11,8 @@ import { stage } from './stage.mjs';
 const OUT = process.argv[2] || '/tmp/throne-gear';
 mkdirSync(OUT, { recursive: true });
 const { page, close } = await stage(['/src/entities/humanoid.js', '/src/entities/weaponModels.js', '/src/entities/ringModels.js', '/src/entities/relicModels.js', '/src/ui/icons.js', '/src/data/instanceRelics.js'], OUT, `only=${process.env.ONLY || ''}`);
+// DENS=hollowmere,loomdeep: the relics of other instances instead.
+if (process.env.DENS) await page.evaluate((d) => { window.DENS = d; }, process.env.DENS.split(','));
 const sheets = await page.evaluate(() => {
   const { three: THREE } = window.KIT;
   const { buildHumanoid, buildHeld, meshGear } = window.KIT['/src/entities/humanoid.js'];
@@ -119,7 +121,7 @@ const sheets = await page.evaluate(() => {
     out.icons = sheet([I.slice(0, 5), I.slice(5)].map((r) => r.map((id) => [id, () => iconCanvas(id, 160)])), 200, 200);
   }
   if (want('relics')) {
-    const rows = ['dawnthrone', 'hellthrone'].map((k) => RELIC_GEAR.filter((g) => g.instance === k));
+    const rows = (window.DENS || ['dawnthrone', 'hellthrone']).map((k) => RELIC_GEAR.filter((g) => g.instance === k));
     out.relics = sheet(rows.map((r) => r.map((g) => {
       const bow = g.wtype === 'longbow';
       return [g.name, g.slot === 'helm' ? hunter({ helm: g.id }) : alone(buildRelicModel(g.id), g.item && !bow ? [-Math.PI / 2, 0, 0] : null), g.slot === 'cape' ? Math.PI : bow ? Math.PI / 2 : 0.25, 0.08, g.slot === 'helm' ? [0.7, 1] : g.item && !bow ? [0.35, 1] : null];

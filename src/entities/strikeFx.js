@@ -21,6 +21,8 @@ const EDGE = {
   steel: [0xc4d4e8, 0xffffff, 0.17], gold: [0xffc95a, 0xfff6d0, 0.2], holy: [0xffd97a, 0xffffff, 0.24], shadow: [0x7a48e0, 0xe8d8ff, 0.24], fel: [0x7be04a, 0xf0ffd0, 0.22],
   fire: [0xff6a1e, 0xfff0b0, 0.24], hell: [0xff3a1e, 0xffd890, 0.24], sun: [0xffc040, 0xfffbe0, 0.22], ghost: [0x3aff8a, 0xe0ffe8, 0.24], deep: [0x35c8f0, 0xe0fbff, 0.24],
   ice: [0x9adcff, 0xffffff, 0.22], storm: [0x7ab8ff, 0xffffff, 0.2], claw: [0xf2e6cf, 0xffffff, 0.15], blood: [0xd83a5a, 0xffe0e6, 0.2], bone: [0xe6dcc0, 0xffffff, 0.17],
+  // The courts of Hollowmere and the Loomdeep.
+  soul: [0x3ae0c8, 0xb8fff0, 0.24], amber: [0xffa82a, 0xffe08a, 0.22], petal: [0xf4b0c8, 0xffffff, 0.22], spore: [0xc06ad0, 0xf0b8ff, 0.22], silk: [0xc8d4ff, 0xffffff, 0.22],
   venom: [0xa8e04a, 0xf6ffd0, 0.2], bog: [0x9ac05a, 0xf0ffd0, 0.2], stone: [0xd9c9a8, 0xffffff, 0.18], water: [0x7ad0ee, 0xffffff, 0.2], hide: [0xd8cbb4, 0xffffff, 0.15],
   star: [0x9fd0ff, 0xffffff, 0.22], moon: [0xb8c8ff, 0xffffff, 0.22], silver: [0xdce4f4, 0xffffff, 0.18],
 };
@@ -33,6 +35,9 @@ const OF = {
   yetiking: 'ice', snowyeti: 'ice', giantsnowwolf: 'ice', oasiscroc: 'hide', trex: 'hide', sobekar: 'gold', sickleraptor: 'gold', darksycledragon: 'shadow', volcanum: 'fire', lavabudgedragon: 'fire', grandiose: 'water', sandworm: 'stone',
   scorpion: 'venom', velthra: 'blood', thornling: 'blood', skyrend: 'storm', stormfledgling: 'storm', quagmaw: 'bog', bogling: 'bog', grimthresh: 'fire', strawling: 'bone', varkarn: 'stone', tuskbeetle: 'stone', morrowgaunt: 'ghost', gloamhound: 'ghost',
   bellwarden: 'deep', shellscuttler: 'deep', wraith: 'shadow',
+  gravewright: 'soul', grimmaul: 'claw', hask: 'blood', sercorvin: 'soul', countess: 'blood', vorgrath: 'stone', doctorthorne: 'venom', patchwork: 'storm', evaine: 'water', sunlessduke: 'blood',
+  courtthrall: 'steel', bloodacolyte: 'blood', gravehusk: 'bone', khezzik: 'amber', siccara: 'petal', brannoch: 'spore', quillmarrow: 'amber', vesskir: 'venom', lumivane: 'moon', omm: 'bog', skolath: 'venom', oletha: 'silk', ysmera: 'shadow',
+  silkling: 'shadow', hiveguard: 'amber', mothcaller: 'moon',
   // The Starfall Orrery's, then Castle Sangrave's.
   lanternmaiden: 'star', brassbull: 'gold', stararcher: 'star', twainblade: 'star', tidecrab: 'water', weigher: 'gold', midnightsting: 'shadow', clockworklion: 'gold', starwright: 'storm', sunwyrm: 'sun',
   brasssentinel: 'gold', starreader: 'star', springwinder: 'gold', clockhound: 'gold', cogmite: 'gold',
@@ -44,7 +49,7 @@ export const edgeOf = (type) => EDGE[OF[type] || (THRONE.test(type) ? 'shadow' :
 
 /** What flies up where its weapon meets the ground, and the light left in the cracks. */
 const EARTH = { chips: [0x7a6a55, 0x5d5142, 0x94836a], dust: 0xa89c88, hot: 0 };
-const HOT = { fire: 0xff6a1e, hell: 0xff3a1e, fel: 0x7be04a, ghost: 0x3aff8a, deep: 0x35c8f0, shadow: 0x8a5aff, holy: 0xffd060, sun: 0xffb830, storm: 0x7ab8ff, ice: 0x9adcff, star: 0x8ab8ff, moon: 0xb8c8ff };
+const HOT = { fire: 0xff6a1e, hell: 0xff3a1e, fel: 0x7be04a, ghost: 0x3aff8a, deep: 0x35c8f0, shadow: 0x8a5aff, holy: 0xffd060, sun: 0xffb830, storm: 0x7ab8ff, ice: 0x9adcff, soul: 0x3ae0c8, amber: 0xffa82a, spore: 0xc06ad0, star: 0x8ab8ff, moon: 0xb8c8ff };
 const SOIL = { ice: { chips: [0xe8f6ff, 0xb8dcf0, 0x8fc0dc], dust: 0xdcecf6 }, fire: { chips: [0x2e2320, 0x4a2a1c, 0xff7a28], dust: 0x5a4a44 }, hell: { chips: [0x2a1614, 0x4a1c14, 0xff4a20], dust: 0x5a403c }, bog: { chips: [0x3a3a22, 0x55502c, 0x6a6a3a], dust: 0x6a6a4c }, water: { chips: [0x9adcf0, 0xd8f6ff, 0x5ab0d0], dust: 0xd0ecf6 }, sun: { chips: [0xd9b878, 0xb8925a, 0xf0d8a0], dust: 0xdcc490 } };
 export const soilOf = (type) => ({ ...EARTH, ...SOIL[OF[type]], hot: HOT[OF[type]] || 0 });
 
@@ -94,6 +99,11 @@ function strikersOf(m) {
   if (p.strikers) return p.strikers;
   const out = [];
   const add = (node, kind) => node?.isObject3D && out.push({ node, kind });
+  // A body that says itself what it strikes with (src/entities/greatBossAI.js).
+  if (p.strikers) {
+    for (const s of p.strikers) add(s.node, s.kind);
+    return out;
+  }
   const quad = ['tiger', 'grizzly', 'timberwolf', 'giantsnowwolf'].includes(m.type);
   if (!THROWERS.has(m.type)) add(p.sword, 'blade');
   add(p.weapon, 'blade');

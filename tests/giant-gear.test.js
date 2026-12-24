@@ -11,6 +11,7 @@ import { painterFor } from '../src/entities/armorSets.js';
 import { weaponFamily } from '../src/entities/weaponCombat.js';
 import { VoxelModel } from '../src/engine/voxel.js';
 import { REWARD_GEAR } from '../server/persistence/rewardGear.js';
+import { GREAT_TYPES } from '../src/data/greatBosses.js';
 import { GRAND_TYPES } from '../src/data/grandBosses.js';
 
 /**
@@ -66,7 +67,7 @@ test('each den forges a five-piece armour set and a shield from its own three ma
   for (let i = 0; i < SLOTS.length; i++) {
     const c = gearById(cyc.armor[i]), m = gearById(magma.armor[i]);
     assert.ok(m.def >= c.def, `${m.id} against ${c.id}`);
-    for (const r of GEAR.filter((x) => x.type === 'armor' && x.slot === SLOTS[i] && !x.found && !['cyclopsking', 'magmalord', 'greatsphinx', 'pittyrant', ...GRAND_TYPES].includes(x.monster))) {
+    for (const r of GEAR.filter((x) => x.type === 'armor' && x.slot === SLOTS[i] && !x.found && !['cyclopsking', 'magmalord', 'greatsphinx', 'pittyrant', ...GRAND_TYPES, ...GREAT_TYPES].includes(x.monster))) {
       assert.ok(c.def >= r.def, `${c.id} (${c.def}) against ${r.id} (${r.def})`);
     }
   }
@@ -156,7 +157,7 @@ test('each boss drops exactly three rare pieces whole and each captain exactly o
   const fx = src('../src/systems/rareProcs.js');
   for (const type of DENS.flatMap((d) => Object.keys(d.drops))) assert.match(fx, new RegExp(`\\n  ${type}\\(game, m, dmg, x, y, z\\) \\{`));
   // Later migrations only ever add to the list: the newest carries every piece the server may grant.
-  const sql = src('../supabase/migrations/20261224114856_world_reward_grand_instances.sql');
+  const sql = src('../supabase/migrations/20261224130506_world_reward_great_instances_gear.sql');
   for (const id of REWARD_GEAR) assert.ok(sql.includes(`'${id}'`), `${id} can be granted`);
 });
 
