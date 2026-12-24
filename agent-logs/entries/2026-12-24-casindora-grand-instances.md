@@ -200,7 +200,9 @@ Each: task / iteration / what was tried / error / cause / why again / outcome. A
 
 ## Release status
 
-The reward migration is applied (`20261224114856`). The merge, the publish and the World 1 deploy follow in the release note.
-
-To release, in this order: apply the reward migration, merge and publish the client, deploy World 1 (new monsters, dens,
-drops and the raised limit for a warrior's ranged hits).
+Released on 2026-12-24 with #894, merge commit `45426972`; the checks `verify` and `test-and-build` passed.
+- Database: `20261224114856_world_reward_grand_instances` applied first. The live function is the file's, word for word.
+- Client: Pages run 51587718823 passed; the files served by monstergate.online hold both instances, their quests and the
+  Windward Haven fishing holes. The World 1 production verification run 51587718821 passed (before the deploy below).
+- World 1: Render deploy `dep-dcmhg16i0phs738hra2g` live at 13:04 UTC; `/healthz` answers build `45426972b22f`.
+- Not done: no fight was played on the live World 1. The two-hunter checks were on a local one.
