@@ -66,8 +66,11 @@ export const ORRERY_DEN = {
   theme: 'cave',
   // Cut and built, not hollowed out: straight walls and straight ways.
   hewn: true,
-  // What lies under the floor of it, where there is no floor: the sky it was made to hold.
+  // What lies under the floor of it, where there is no floor: the sky it was made to hold, turning round the hub.
   fluid: 'stars',
+  hub: { x: HUB.x, z: HUB.z },
+  // The Tide's moat is clear sea water.
+  pool: 'tide',
   // East of the Tomb of Riddles and more than a screen's reach (96) from it.
   ox: 4190,
   oz: 1200,
