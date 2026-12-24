@@ -5,7 +5,7 @@ import { QUAGMAW_DEN, inQuagmawDen } from '../data/quagmawDen.js';
 import { QUAGMAW_VENTS_M } from './quagmawModel.js';
 import { TAU, angDiff, ease3, stateClock } from './beastMove.js';
 import { heldEvents, monsterDice, monsterEvents } from './monsterDice.js';
-import { blaze, geyser, gust, later, scatter, wave } from './impactFx.js';
+import { blaze, geyser, gust, later, scatter, shock, wave } from './impactFx.js';
 import { soilOf } from './strikeFx.js';
 
 /**

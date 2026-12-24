@@ -51,6 +51,29 @@ test('the Bogling keeps its rig and its cost, and moves through every state', ()
   exercise('bogling', b, ['idle', 'chase', 'bitewind', 'bite', 'slamwind', 'slam', 'spitwind', 'spit', 'recover']);
 });
 
+test('Quagmaw falls into the mire with a wave, a splash and a jolt, once, and the fen grows calm', () => {
+  const model = buildQuagmaw();
+  const seen = [];
+  const note = (name) => (...a) => { seen.push([name, ...a]); };
+  const game = {
+    vfx: { plume: note('plume'), sparks: note('sparks'), debris: note('debris'), ring: note('ring') },
+    fx: { cancelTelegraph() {}, burst: note('burst'), shockwave: note('shockwave') },
+    world: { quagmawDen: { setRage: note('rage') } },
+    shake: note('shake'),
+    punch: note('punch'),
+  };
+  const m = { type: 'quagmaw', model, obj: model.root, state: 'dead', hp: 0, maxHp: 1, flash: 0, x: 3, y: 0, z: 5, yaw: 0.4, baseScale: QUAGMAW_SCALE, game, home: { x: 3, z: 5 } };
+  const c = { u: 0, ease: (v) => v * v * (3 - 2 * v), side: 1, bs: m.baseScale, dissolve: () => 0, fl: {} };
+  const run = (to) => { for (; c.u < to; c.u += 1 / 30) fen.dead(m, 1 / 30, c); };
+  const count = (name) => seen.filter(([n]) => n === name).length;
+  run(1.6);
+  assert.equal(seen.length, 0, 'nothing flies before she lands');
+  run(3.5);
+  for (const k of ['ring', 'plume', 'debris']) assert.ok(count(k) >= 1, `her fall draws a ${k}`);
+  for (const k of ['shake', 'punch']) assert.equal(count(k), 1, `one ${k}`);
+  assert.deepEqual(seen.find(([n]) => n === 'rage'), ['rage', 0]);
+});
+
 test('Quagmaw keeps her rig and her cost, and moves through every state, calm and enraged', () => {
   const q = buildQuagmaw();
   // Before the art pass: 125,764 triangles in 47 meshes. After round 1: 133,200 in 46. After round 2: 134,296 in 46.
