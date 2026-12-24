@@ -49,6 +49,9 @@ export async function startWorld(extra = {}) {
     env: extra.env,
     now: extra.now,
     combatRandom: extra.combatRandom,
+    arenaRandom: extra.arenaRandom,
+    // Matches open at once in tests, unless a test is about the countdown.
+    pvpCountdownMs: extra.pvpCountdownMs ?? 0,
     spikeRandom: extra.spikeRandom,
     friends: extra.friends,
     friendsCap: extra.friendsCap,

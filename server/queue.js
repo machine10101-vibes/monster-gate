@@ -17,7 +17,7 @@ export const ETA_OPEN_SAMPLES = 9;
 export const STAFF_CACHE_MS = 60_000;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const IDLE_IGNORE = new Set(['ping', 'pong', 'hello', 'queue_leave', 'queue_status']);
+const IDLE_IGNORE = new Set(['ping', 'pong', 'hello', 'queue_leave', 'queue_status', 'pvp_status']);
 
 export function parseEnvInt(raw, fallback) {
   if (raw === undefined || raw === null || raw === '') return fallback;
