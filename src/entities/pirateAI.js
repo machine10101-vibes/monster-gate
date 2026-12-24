@@ -551,6 +551,15 @@ function firePistol(m, ax, ay, az, looksOnly) {
     g.audio.tone(140, 0.16, 'triangle', 0.1, -60);
     return;
   }
+  if (GRAND_CASTERS.includes(m.type)) {
+    // The Duke's priests cast blood, the moth-callers moonlight: light and motes off the hand, and no powder smoke.
+    const moon = m.type === 'mothcaller';
+    g.vfx?.flash?.(at.x, at.y, at.z, moon ? BROOD.moon : COURT.blood, 2.6, 0.16);
+    scatter(g, at.x, at.y, at.z, moon ? [BROOD.moonHi, BROOD.moon, BROOD.violet, BROOD.silver] : [COURT.bloodHi, COURT.blood, COURT.bloodDeep, COURT.white], 12, 5, 0.09, 0.3, moon ? -1 : 3, 0.6);
+    g.audio.tone(moon ? 620 : 180, 0.3, 'triangle', 0.1, moon ? 260 : -90);
+    g.audio.tone(moon ? 310 : 62, 0.25, 'sine', 0.08, 30);
+    return;
+  }
   const fx = Math.sin(m.yaw);
   const fz = Math.cos(m.yaw);
   g.vfx?.flash?.(at.x, at.y, at.z, 0xffb040, 2.6, 0.14);

@@ -20,3 +20,27 @@ Read as: both on Casindora; "each box" is each boss, "lower" is lore, "monster g
 - Ten bosses are people. They leave finished pieces: a suit, five weapons (one for each class) and a trinket; the Duke three trinkets. Ten are monsters. They always leave their own parts, which a smith makes into a suit (two of Ysmera's) and five weapons, and their trinkets drop whole. Chances: 5% a piece of armour, 3% a weapon, 3% a trinket.
 - In all: 100 weapons, 21 suits, 24 trinkets, 21 new materials (`src/data/grandGear.js`), 20 effects on hit (`src/systems/grandProcs.js`), 10 class trophies, 26 bestiary pages.
 - Halls branch: in the castle both wings must fall before the chapel opens; in the hive the way of honey and the way of moths. There are bridges, pits, a maze and pools.
+- Server side: bosses on the shared brain (`tickAreaBoss`), wards, drops, wear and equip checks, reward list. Ground marks, strikes and effects are drawn from World 1's own words and with shared dice, so every hunter sees the same.
+
+### Fixed on the way
+
+- Saved places. A hunter who left the game anywhere on the south-east of Casindora or in any of its instances was saved at z 900 at most, off the map (`WORLD_BOUNDS` in `server/persistence/schema.js` stopped short of the instances). This was already so for the older instances. The bounds now hold the whole map, and a hunter already saved in the wrong place comes back at the entrance of the instance they were in line with (`lostInstance` in `server/content.js`).
+
+@@CHECKS@@
+
+## Failures and retries (all 2026-12-24, UTC)
+
+- 07:47 to 08:06, greatswords, iteration 1. Attempt: photograph the twenty new greatswords in the hand. Error: blades 4.3 m long. Cause: `done({ size })` in the forge is the size of a fine voxel, not of a coarse one. Retry: 0.00702. Outcome: tips at 1.63 to 1.77 m, as the older greatswords.
+- 07:47 to 08:06, loose pieces. Error: the Headsman's sword had no hilt (7,628 voxels gone), and bees, spines and pommels were missing from other weapons. Cause: `tidy` drops whatever touches nothing, and these parts did not touch the blade. Retry: a tang through the guard, parts fastened, and `tidy` now records the largest piece it drops. Outcome: 120 voxels at most.
+- 08:06, `tests/weapon-rig.test.js`. Error: `gravewrightsword: support grip is in front of the chest`. Cause: another hunter's screen knows a weapon by its id alone, and the new greatswords were not on the two-handed list. Retry: `GRAND_GREATSWORDS`. Outcome: 3 pass.
+- 08:06, same test. Error: `olethamaul step 3 support gap 0.060`. Cause: butts too long. Retry: shorter. Outcome: 0.057 at most.
+- 08:06, `tests/daggers.test.js`. Error: new daggers with a reach and timing of their own. Cause: every dagger in the game keeps one rhythm. Retry: the even feel for all. Outcome: 9 pass.
+- 08:06, honest hits. Error: World 1 refused honest blows with the new weapons. Cause: `server/damageCheck.js` allows no more than the strongest gear there was. Retry: limits raised to the new strongest. Outcome: passes for every class.
+- 08:11, one of my own new tests went in with a limit on the length of the lore that was too strict. Corrected in the next commit.
+- 08:20, two hunters on World 1, iteration 1. Error: `gravehusk_9 is drawn 5.5 from where World 1 has it`. Cause: the check looked while the guard was still walking back to its post. Retry: look again until it stands. Outcome: 0 apart.
+- 08:24, merging main (#888 to #891). Five files conflicted (`server/world.js`, `vfx.js`, `areaBossAI.js`, `monsters.js`, `pirateAI.js`). Both sides were kept. My nine new strokes and ten many-legged bodies were moved to main's blow clock (`strokes.js`), so the weapon arrives with the damage.
+- 08:26, `tests/monster-blows.test.js` (new on main), iteration 1. Error: `something shows as it lands` for six bosses, and `easeOut is not defined`. Causes: main no longer imported `easeOut` where the leap needs it; and a real fault of mine from the start: on World 1 none of the twenty bosses drew its marks or its strikes, because the function was exported as `grandBossState` and the game calls `serverState`. My server tests could not see it, and my pictures had been taken with the solo brain. Retry: right name. Outcome: 26 of 26, and `tests/great-bosses-screen.test.js` now checks every attack's marks and strike on a World 1 hunter's screen.
+
+## Reflection
+
+The missing marks went unseen for hours because each check looked at one half: the server, or the solo screen. Proposed improvement (needs approval): a new boss counts as checked only once a test drives its screen with World 1's messages.

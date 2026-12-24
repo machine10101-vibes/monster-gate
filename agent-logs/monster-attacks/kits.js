@@ -21,6 +21,8 @@ const KITS = {
   greatsphinx: at('greatSphinx', 'GREAT_SPHINX_SKILLS'),
   holyjuggernaut: at('throneLords', 'HOLY_JUGGERNAUT_SKILLS'),
   shadowking: at('throneLords', 'SHADOW_KING_SKILLS'),
+  // The twenty of Castle Hollowmere and the Loomdeep.
+  ...Object.fromEntries(Object.entries(at('grandBosses', 'GRAND_BOSSES') || {}).map(([type, b]) => [type, b.skills])),
 };
 // The signature attack each instance boss was given on 2026-12-24.
 for (const [type, sp] of Object.entries(at('bossSpecials', 'BOSS_SPECIALS') || {})) KITS[type] = { ...KITS[type], [sp.name]: { ...sp, special: true } };
@@ -28,7 +30,7 @@ export const pathOf = at('bossSpecials', 'specialPath');
 export const of = (type) => KITS[type] || null;
 /** They have the plain windup and attack as well as (or instead of) a kit. */
 export const PLAIN = new Set(['darksycledragon', 'volcanum', 'yetiking', 'grandiose']);
-export const SHOOTERS = new Set(['orcwarlock', 'gunner', 'darkelfhexer', 'darkdwarfbolt', 'cyclopshurler', 'stoneseer', 'embercaster', 'flamecaller', 'hellcaller', 'embalmer', 'sunvizier', 'holylightbearer', 'demonhellcaster', 'darkelfmage', 'darkdwarfcannoneer', 'darkdwarfhunter']);
+export const SHOOTERS = new Set(['orcwarlock', 'gunner', 'darkelfhexer', 'darkdwarfbolt', 'cyclopshurler', 'stoneseer', 'embercaster', 'flamecaller', 'hellcaller', 'embalmer', 'sunvizier', 'holylightbearer', 'demonhellcaster', 'darkelfmage', 'darkdwarfcannoneer', 'darkdwarfhunter', ...(at('grandMobs', 'GRAND_CASTERS') || [])]);
 /** How many different plain attacks it has (each is a windup on another count of the server's). */
 const later = Object.assign({}, ...Object.values(import.meta.glob(['../../src/entities/blow.js', '../../src/entities/serverAnim.js'], { eager: true })));
 /** How many strokes a monster has for World 1's one plain attack (before this work, one each). */

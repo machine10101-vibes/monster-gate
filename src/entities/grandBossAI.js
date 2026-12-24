@@ -111,12 +111,12 @@ const OWN = {
   },
 };
 
-/** Those who fight with their own hands: the ribbon behind a stroke comes off the claws (src/entities/strikeFx.js). */
+/** Those who fight with their own hands: the ribbon behind a stroke comes off the claws, which are carved with the forearm (src/entities/strikeFx.js). */
 const BARE = new Set(['grimmaul', 'vorgrath', 'patchwork']);
 const bareHanded = (rig) => () => {
   const model = rig();
-  const { handL, handR } = model.parts;
-  model.parts.strikers = [handR, handL].map((node) => ({ node, kind: 'claw' }));
+  const { elbowL, elbowR } = model.parts;
+  model.parts.strikers = [elbowR, elbowL].map((node) => ({ node, kind: 'claw' }));
   return model;
 };
 

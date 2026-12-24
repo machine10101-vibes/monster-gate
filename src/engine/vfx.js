@@ -1011,16 +1011,19 @@ export class VFX {
 
   /** Straight bright streak that fades (rail shots, tracers). */
   streak(a, b, o = {}) {
-    const strip = this.makeStrip(2, o.color ?? 0xffffff, { white: o.white ?? 1, pow: 1.1, order: 10, flat: o.flat });
+    const strip = this.makeStrip(4, o.color ?? 0xffffff, { white: o.white ?? 1, pow: 1.1, order: 10, gain: o.gain, flat: o.flat });
     const width = o.width ?? 0.14;
     const life = o.life ?? 0.2;
-    const pts = [a, b];
+    // `beam`: it leaves a point, opens to its width and dies away at its far end, instead of being cut square.
+    const at = (k) => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, z: a.z + (b.z - a.z) * k });
+    const pts = o.beam ? [a, at(0.1), at(0.8), b] : [a, b];
     return this.add({
       update: function (dt) {
         const k = this.t / life;
         if (k >= 1) return false;
         const f = 1 - k;
-        strip.build(pts, [width * f, width * f * 0.6], [f, f * 0.7], this.vfx.cam);
+        if (o.beam) strip.build(pts, [width * f * 0.25, width * f, width * f, width * f * 0.4], [f, f, f * 0.85, 0], this.vfx.cam);
+        else strip.build(pts, [width * f, width * f * 0.6], [f, f * 0.7], this.vfx.cam);
         return true;
       },
       vfx: this,

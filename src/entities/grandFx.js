@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { sparkDice } from '../engine/sparkDice.js';
 import { BROOD, COURT } from '../data/grandMobs.js';
 import { PROPS } from './grandProps.js';
@@ -129,12 +130,16 @@ export function strikeGrand(m, skill, api) {
   const run = ['line', 'fan', 'cross'].includes(s.shape);
   // What reaches out from it to where it lands: spit, a thrown net, a bolt.
   if (kind.bolt || ['spit', 'volley', 'breath', 'beam', 'thrust', 'sting'].includes(s.part)) {
-    const from = api.headPoint(m);
+    // A sting leaves the end of the tail; the rest leaves the head.
+    const tail = s.part === 'sting' && m.model?.parts?.tail?.at(-1);
+    const from = tail ? tail.getWorldPosition(new THREE.Vector3()) : api.headPoint(m);
     const to = run ? api.kit.lines(skill, at.yaw).map((yaw) => ({ x: at.x + Math.sin(yaw) * s.l, z: at.z + Math.cos(yaw) * s.l })) : spots.filter((p) => p.big || kind.bolt);
+    // Many at once are thinner, or where they start would only be white.
+    const thin = Math.min(1, 3.4 / Math.max(1, to.length));
     for (const p of to) {
-      if (kind.bolt) g.vfx.bolt(from, { x: p.x, y: y + 0.2, z: p.z }, { color: kind.glow[0], width: 0.4, jag: 0.8, life: 0.4, branches: 2 });
-      g.vfx.streak(from, { x: p.x, y: y + 0.3, z: p.z }, { color: kind.glow[1], width: s.w ? Math.min(2.4, s.w * 0.5) : 1.4, life: 0.34 });
-      g.vfx.streak(from, { x: p.x, y: y + 0.24, z: p.z }, { color: kind.glow[0], width: s.w ? Math.min(4, s.w * 0.9) : 2.4, life: 0.5 });
+      if (kind.bolt) g.vfx.bolt(from, { x: p.x, y: y + 0.2, z: p.z }, { color: kind.glow[0], width: 0.16 + 0.24 * thin, jag: 0.8, life: 0.4, branches: 2 });
+      g.vfx.streak(from, { x: p.x, y: y + 0.3, z: p.z }, { color: kind.glow[1], width: (s.w ? Math.min(1.5, s.w * 0.3) : 0.9) * thin, life: 0.34, white: 0.55, beam: true });
+      g.vfx.streak(from, { x: p.x, y: y + 0.24, z: p.z }, { color: kind.glow[0], width: (s.w ? Math.min(3.4, s.w * 0.8) : 2.2) * (0.3 + 0.7 * thin), life: 0.5, white: 0.12, gain: 0.8, beam: true });
     }
   }
   if (s.shape === 'ring') {
@@ -147,7 +152,7 @@ export function strikeGrand(m, skill, api) {
     g.vfx.ring(c.x, y + 0.12, c.z, { r0: 0.5, r1: s.r, life: 0.45, color: kind.glow[1], thick: 0.3 });
     if (kind.scorch) g.vfx.scorch(c.x, c.z, s.r * 0.8, kind.scorch, 0.5, 5);
     scatter(g, c.x, y + 0.4, c.z, kind.debris, 26, 7, 0.17, 0.9, 14, 6);
-  } else if (run && s.part === 'rush') g.vfx.streak({ x: at.x, y: y + 1.4, z: at.z }, { x: at.x + Math.sin(at.yaw) * s.l, y: y + 1.4, z: at.z + Math.cos(at.yaw) * s.l }, { color, width: 3.4, life: 0.3 });
+  } else if (run && s.part === 'rush') g.vfx.streak({ x: at.x, y: y + 1.4, z: at.z }, { x: at.x + Math.sin(at.yaw) * s.l, y: y + 1.4, z: at.z + Math.cos(at.yaw) * s.l }, { color, width: 3, life: 0.3, white: 0.3, beam: true });
   if (kind.rings) for (let i = 0; i < 3; i++) g.vfx.ring(m.x, y + 0.6 * SCALE, m.z, { r0: 0.6, r1: (s.r || s.l) * (0.7 + i * 0.16), life: 0.6 + i * 0.16, color: kind.glow[i % 2], thick: 0.14, delay: i * 0.08 });
 
   spots.forEach((p, i) => erupt(g, kind, p, y, i, spots.length));

@@ -886,6 +886,8 @@ function gravehusk(parts, piece) {
   });
   hangSkirt(parts, piece, 'shroud', { K: 1.1, len: 27, flare: 2.4, open: 0.5, layers: [{ out: 0.3, thick: 1, hem: ragged(27, 13, 15, 641), folds: 8, deep: 0.7, paint: (p) => (p.h > 17 ? toneAt(EARTH, 0.5 + p.fold * 0.2) : toneAt(LINEN, 0.34 + p.fold * 0.24 - p.t * 0.14)) }] });
   parts.sword.visible = false;
+  // It fights with its nails: the ribbon behind a stroke comes off them (src/entities/strikeFx.js).
+  parts.strikers = [parts.elbowR, parts.elbowL].map((node) => ({ node, kind: 'claw' }));
 }
 
 const COURT_BUILD = { gravewright, grimmaul, headsman, sercorvin, countess, vorgrath, doctorthorne, patchwork, evaine, sunlessduke, courtthrall, bloodacolyte, gravehusk };
