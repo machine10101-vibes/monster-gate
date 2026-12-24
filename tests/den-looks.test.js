@@ -9,11 +9,14 @@ import { buildCasDen } from '../src/world/casindoraDens.js';
 import { buildTideDen } from '../src/world/tideDen.js';
 import { buildMorrowDen } from '../src/world/morrowgauntDen.js';
 import { buildBellwardenDen } from '../src/world/bellwardenDen.js';
+import { buildVolcanoDen } from '../src/world/volcanoDen.js';
+import { buildBudgeNest } from '../src/world/budgeNest.js';
+import { buildPine } from '../src/world/models.js';
 import { archLine } from '../src/world/denSight.js';
 
 /**
- * The rebuilt instances (the Ironhide Hollow, the Titan's Fold, the Emberdeep, the Drowned Grotto, the Antlered Barrow and
- * the Sunken Belfry) are dressed the first time a hunter goes in. Whatever is set out in them, a hunter must be able to
+ * The rebuilt instances (the Ironhide Hollow, the Titan's Fold, the Emberdeep, the Drowned Grotto, the Antlered Barrow,
+ * the Sunken Belfry, the Volcano Den and the Budge Nest) are dressed the first time a hunter goes in. Whatever is set out in them, a hunter must be able to
  * walk to everything there is to fight, the guards must have room to stand, and every screen must be shown the same den.
  */
 
@@ -23,11 +26,13 @@ const ctx = new Proxy({}, {
 });
 globalThis.document ??= { createElement: () => ({ width: 1, height: 1, getContext: () => ctx }) };
 
+/** The world's own pines, which grow on the Budge Nest's mountain too. */
+const pines = [1, 2, 3, 4].map((k) => buildPine(k));
 /** Just enough world for a den to be built and gone into: it keeps every collider set out. */
 function enter(build) {
   const mat = new THREE.MeshBasicMaterial();
   const colliders = [];
-  const world = { group: new THREE.Group(), mats: { terrain: mat, glow: mat, window: mat, solid: mat }, models: {}, circle(x, z, r) { colliders.push({ x, z, r }); } };
+  const world = { group: new THREE.Group(), mats: { terrain: mat, glow: mat, window: mat, solid: mat }, models: { pines }, circle(x, z, r) { colliders.push({ x, z, r }); } };
   const den = build(world, buildCasDen);
   const before = den.group.children.length;
   den.prepare();
@@ -83,7 +88,7 @@ function walk({ den, colliders }) {
   return { floor, reached: seen.size, at: (x, z) => [-1, 0, 1].some((a) => [-1, 0, 1].some((b) => seen.has(`${Math.round(x * 2) + a},${Math.round(z * 2) + b}`))) };
 }
 
-for (const [name, build] of [['the Ironhide Hollow', buildVarkarnDen], ["the Titan's Fold", buildTitanFold], ['the Emberdeep', buildEmberdeep], ['the Drowned Grotto', buildTideDen], ['the Antlered Barrow', buildMorrowDen], ['the Sunken Belfry', buildBellwardenDen]]) {
+for (const [name, build] of [['the Ironhide Hollow', buildVarkarnDen], ["the Titan's Fold", buildTitanFold], ['the Emberdeep', buildEmberdeep], ['the Drowned Grotto', buildTideDen], ['the Antlered Barrow', buildMorrowDen], ['the Sunken Belfry', buildBellwardenDen], ['the Volcano Den', buildVolcanoDen], ['the Budge Nest', buildBudgeNest]]) {
   const first = enter(build);
   const { den, colliders } = first;
 
@@ -136,8 +141,8 @@ for (const [name, build] of [['the Ironhide Hollow', buildVarkarnDen], ["the Tit
   });
 }
 
-test('the arches of the sea and barrow dens span the way: a leg at each side, the middle clear, and none between the camera and the hunter', () => {
-  for (const [build, name] of [[buildTideDen, /^tide-dragon-arch$/], [buildMorrowDen, /^morrowgaunt-trilithon$/], [buildBellwardenDen, /^bellwarden-(keel|jaw)-arch$/]]) {
+test('the arches of the sea and barrow dens and the volcano span the way: a leg at each side, the middle clear, and none between the camera and the hunter', () => {
+  for (const [build, name] of [[buildTideDen, /^tide-dragon-arch$/], [buildMorrowDen, /^morrowgaunt-trilithon$/], [buildBellwardenDen, /^bellwarden-(keel|jaw)-arch$/], [buildVolcanoDen, /^volcano-(tube|rib)-arch$/]]) {
     const { den, colliders } = enter(build);
     den.group.visible = true;
     const arches = den.group.children.filter((o) => name.test(o.name));
@@ -173,7 +178,7 @@ test('the arches of the sea and barrow dens span the way: a leg at each side, th
 });
 
 test('what the dens leave out of the drawing is always off the picture or past the end of the fog, and comes back when looked at', () => {
-  for (const build of [buildVarkarnDen, buildTitanFold, buildEmberdeep, buildTideDen, buildMorrowDen, buildBellwardenDen]) {
+  for (const build of [buildVarkarnDen, buildTitanFold, buildEmberdeep, buildTideDen, buildMorrowDen, buildBellwardenDen, buildVolcanoDen, buildBudgeNest]) {
     const { den } = enter(build);
     den.group.visible = true;
     const props = [];
@@ -189,9 +194,10 @@ test('what the dens leave out of the drawing is always off the picture or past t
       const at = new THREE.Vector3(x, den.heightAt(x, z), z);
       camera.position.set(at.x + Math.sin(turn) * back, at.y + up, at.z + Math.cos(turn) * back);
       camera.lookAt(at.x, at.y + 1.5, at.z);
-      const sky = {};
+      const sky = { hemi: new THREE.HemisphereLight(), sun: new THREE.DirectionalLight(), fog: new THREE.Fog(0xffffff) };
       den.update(0.016, at, { camera, sky });
-      return { far: sky.denMood.far, drawn: props.map(({ o }) => new Set(o.visible ? Array.from({ length: o.count }, (_, k) => { o.getMatrixAt(k, place); return Array.from(place.elements).join(); }) : [])) };
+      // The Budge Nest stands under the open sky, with the world's own weather and no fog of its own.
+      return { far: sky.denMood?.far ?? Infinity, drawn: props.map(({ o }) => new Set(o.visible ? Array.from({ length: o.count }, (_, k) => { o.getMatrixAt(k, place); return Array.from(place.elements).join(); }) : [])) };
     };
     const nest = den.nest || den.lairFloor;
     let left = 0;

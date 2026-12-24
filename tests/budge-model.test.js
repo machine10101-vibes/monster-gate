@@ -11,10 +11,11 @@ const box = (geo) => {
 };
 
 test('each Budge Dragon kind builds once and stays inside the triangle budget', () => {
-  for (const kind of ['green', 'lava', 'giant']) {
+  // The green and lava kinds come in packs of a dozen. There is only ever one Giant, 2.7 times as big in the world and cut finer.
+  for (const [kind, most] of [['green', 60000], ['lava', 60000], ['giant', 160000]]) {
     const k = budgeKind(kind);
     assert.equal(budgeKind(kind), k, 'cached');
-    assert.ok(k.tris > 20000 && k.tris < 70000, `${kind}: ${k.tris} triangles`);
+    assert.ok(k.tris > 20000 && k.tris < most, `${kind}: ${k.tris} triangles`);
   }
   // The old dragon carries more: a second horn pair, cheek spikes, a chin beard, barbs.
   assert.ok(budgeKind('giant').geo.head.solid.index.count > budgeKind('green').geo.head.solid.index.count);

@@ -1,759 +1,539 @@
 import * as THREE from 'three';
-import { VoxelModel, hash3, jitter, shade, clamp } from '../engine/voxel.js';
+import { hash3, shade, mix } from '../engine/voxel.js';
 import { toonMaterial } from '../engine/materials.js';
 import { vnoise } from './monsterKit.js';
+import { Sculpt, bend, blend, clamp01, cut, ell, lerp, limb, lit, plateAt, scaleRow, scoop, skin, step, tone } from './dragonSculpt.js';
 
 /**
- * Volcanum: the dragon of the volcanic wasteland, sculpted to the volcanic
- * dragon reference. Charcoal scale plates stand proud of a net of glowing
- * lava cracks, the chest and belly burn yellow-hot, violet wing sails hang
- * from black, lava-veined finger bones, a crown of ridged horns sweeps back from
- * the skull, ember-tipped rock spines run down the back, and the tail ends in
- * a spiked mace.
+ * Volcanum: the dragon of the volcanic wasteland, sculpted to the volcanic dragon reference and carved with
+ * dragonSculpt.js. Rows of charcoal scales hang one over the next, and the fire in him shows in the gaps: dull along
+ * the back, white hot at the furnace low in the chest, which glows between the breast plates. Violet wing sails hang
+ * from black, lava-veined finger bones, a crown of ridged horns sweeps back from the skull, ember-tipped rock blades
+ * run down the back, and the tail ends in a spiked mace.
  *
- * Every painter below works in "units" (one unit = 0.05 world, the scale the
- * rig and its animation were written for) and is rasterised at K voxels per
- * unit, so the joints stay where volcanumAI.js expects them.
+ * Every shape below is in "units" (one unit = 0.05 world, the scale the rig and its animation were written for) and
+ * is cut at R voxels per unit, so the joints stay where volcanumAI.js expects them.
  */
-const K = 2;
-const S = 0.05 / K;
-/** Marks a colour as emissive: put() strips the flag and sets the voxel glowing. */
-const G = 0x1000000;
-const lit = (c) => (c & 0xffffff) | G;
-/** The voxel engine's own glow bit, as stored in a model. */
-const STORED_GLOW = 1 << 25;
+const R = 2.3;
+const U0 = 0.05;
 
 const C = {
-  s0: 0x0e0c15,
-  s1: 0x1b1925,
-  s2: 0x282739,
-  s3: 0x393647,
-  b0: 0x140c0a,
-  b1: 0x24130c,
-  m0: 0x1e0a44,
-  m1: 0x321264,
-  m2: 0x4a2090,
-  m3: 0x6a3ab2,
-  mPink: 0x8a3a9c,
-  mPale: 0x8a5cd0,
-  ember: 0xc23a0a,
+  hide: [0x17141f, 0x262232, 0x3a344c, 0x564c68],
+  lip: 0x9d90b8,
+  rock: [0x1a1620, 0x2c2734, 0x453d4e, 0x6b5c66],
+  ember: 0xb8300a,
   glow: 0xff5a12,
-  glowHi: 0xffb040,
-  white: 0xffeeb0,
-  mouth: 0x2a0a04,
+  glowHi: 0xffa62e,
+  white: 0xffe49a,
+  horn: [0x2c1a22, 0x6e3427, 0xb8602e, 0xefa850, 0xffe6ae],
+  claw: [0x241a1c, 0x5e3620, 0xb87030, 0xffd08a],
+  tooth: [0xa87440, 0xe4cd9c, 0xfff6de],
+  sail: [0x1a0a3c, 0x34156c, 0x56279e, 0x8148c4],
 };
 
-const J = (c, x, y, z, s = 0, a = 0.04) => jitter(c, a, hash3(x, y, z, s));
+/** How bright the fire is where h is 0 (cold rock) to 1 (the furnace). */
+const fire = (h) => (h > 0.84 ? lit(C.white) : h > 0.64 ? lit(C.glowHi) : h > 0.42 ? lit(C.glow) : h > 0.26 ? lit(C.ember) : h > 0.14 ? 0x5a180c : 0x120d16);
 
-function put(M, x, y, z, c) {
-  M.set(x, y, z, c & 0xffffff, (c & G) !== 0);
-}
+/**
+ * Scaled hide. u runs round the body and v along it toward the tail; `h` is the heat behind the scales here and `low`
+ * how far down the flank the point is, 0 on the back to 1 at the belly.
+ */
+const GAP = 0.42;
+const hide = (x, y, z, u, v, h, low, w = 3.7, l = 3.1) => {
+  const s = scaleRow(u, v, w, l);
+  if (s.under < GAP) return fire(h + (vnoise(x * 0.2, y * 0.2, z * 0.2, 9) - 0.5) * 0.5);
+  const c = tone(C.hide, clamp01(low * 0.5 + 0.16 + (s.id - 0.5) * 0.3));
+  if (s.lip < 0.44) return mix(c, C.lip, 0.34);
+  return s.under < 1 && h > 0.36 ? mix(c, 0xd8451a, 0.26) : c;
+};
+/** The gaps between scales are cut in, so each hangs clear of the next. */
+const gaps = (uv, w = 3.7, l = 3.1) => ({ deep: 0.5, relief: (x, y, z, n) => (scaleRow(...uv(x, y, z, n), w, l).under < GAP ? 0.46 : 0) });
 
-function meshFrom(model, ox, oy, oz, mat) {
-  const g = model.build(S, ox * K, oy * K, oz * K, 1, { cullGlow: true });
-  const grp = new THREE.Group();
-  if (g.solid) {
-    const m = new THREE.Mesh(g.solid, mat);
-    m.castShadow = true;
-    grp.add(m);
-  }
-  if (g.glow) grp.add(new THREE.Mesh(g.glow, new THREE.MeshBasicMaterial({ vertexColors: true })));
-  return grp;
-}
-
-const newModel = (ux, uy, uz) => new VoxelModel(Math.ceil(ux * K), Math.ceil(uy * K), Math.ceil(uz * K));
-
-/* ------------------------------ palettes ------------------------------ */
-
-/** Obsidian plate: chunky tonal patches with fine flecks. */
-const plate = (x, y, z, seed = 3) => {
-  const n = hash3(x >> 2, y >> 2, z >> 2, seed);
-  const f = hash3(x, y, z, seed + 5);
-  let c = n > 0.82 ? C.s3 : n > 0.45 ? C.s2 : n > 0.14 ? C.s1 : C.s0;
-  if (f > 0.9) c = shade(c, 1.22);
-  else if (f < 0.12) c = shade(c, 0.74);
-  return J(c, x, y, z, seed, 0.03);
+/** Rock blade: charcoal at the root, dark red up the shaft, an ember tip. */
+const BLADE = [0x1e1822, 0x35222a, 0x6a2416, 0xb83c10];
+const bladeC = (t) => (t > 0.9 ? lit(C.glowHi) : t > 0.76 ? lit(C.glow) : tone(BLADE, t / 0.76, 1));
+/** Horn, ridged to two thirds of its length. */
+const hornC = (rings) => (t) => {
+  const c = tone(C.horn, t, 2);
+  return t < 0.7 && (t * rings) % 1 < 0.26 ? shade(c, 0.6) : c;
+};
+const ridged = (r0, r1, rings, pow = 1.12) => (t) => lerp(r0, r1, t ** pow) * (t < 0.7 && (t * rings) % 1 < 0.26 ? 0.86 : 1);
+const clawC = (t) => tone(C.claw, t, 2);
+const toothC = (t) => tone(C.tooth, t, 2);
+/** Worn plates of bare rock, for pauldrons, knees and brows. */
+const rock = (seed, warm = 0) => (x, y, z, n) => {
+  const p = plateAt(x, y, z, 3.4, seed);
+  if (p.edge < 0.2) return warm > 0.3 ? fire(warm) : 0x120e16;
+  return tone(C.rock, clamp01(0.42 + n[1] * 0.34 + (p.id - 0.5) * 0.24));
 };
 
-/** Rock spine: charcoal root, dark red shaft, ember tip. */
-const spineC = (t, x, y, z) => {
-  if (t > 0.9) return lit(C.glowHi);
-  if (t > 0.76) return lit(C.glow);
-  if (t > 0.58) return J(0x8a2a0c, x, y, z, 7, 0.05);
-  if (t > 0.36) return J(0x3c1a12, x, y, z, 7, 0.05);
-  return plate(x, y, z, 7);
-};
-
-/** The ridges at the base cool to bronze, then give way to ivory tips. */
-const hornC = (t, x, y, z) => {
-  const base = t < 0.18 ? 0x3d2125 : t < 0.38 ? 0x88402a : t < 0.6 ? 0xce7237 : t < 0.82 ? 0xf4b25b : 0xffe0a0;
-  const ring = t < 0.7 && (t * 7) % 1 < 0.23 ? 0.62 : 1;
-  return J(shade(base, ring), x, y, z, 8, 0.04);
-};
-
-const clawC = (t, x, y, z) => {
-  const base = t < 0.25 ? 0x2a1a14 : t < 0.55 ? 0x5e3620 : t < 0.82 ? 0xb06a2c : 0xf0ae5a;
-  return J(base, x, y, z, 9, 0.04);
-};
-
-const toothC = (t, x, y, z) => J(t < 0.25 ? 0xb47a40 : t < 0.7 ? 0xdcc8a0 : 0xfff2d6, x, y, z, 10, 0.03);
-
-/* ------------------------------- shapes ------------------------------- */
-
-/** Ellipsoid in units; colour(x, y, z, dx, dy, dz) gets voxel coords and the normalised offset. */
-function blob(M, cx, cy, cz, rx, ry, rz, color, seed = 1, noise = 0.12, yFlat = -99) {
-  cx *= K; cy *= K; cz *= K; rx *= K; ry *= K; rz *= K;
-  const yMin = yFlat * K;
-  for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z++)
-    for (let y = Math.floor(cy - ry - 1); y <= Math.ceil(cy + ry + 1); y++)
-      for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x++) {
-        if (y < yMin) continue;
-        const dx = (x + 0.5 - cx) / rx;
-        const dy = (y + 0.5 - cy) / ry;
-        const dz = (z + 0.5 - cz) / rz;
-        const d = dx * dx + dy * dy + dz * dz;
-        if (d <= 1 + (hash3(x >> 1, y >> 1, z >> 1, seed) - 0.5) * noise) put(M, x, y, z, typeof color === 'function' ? color(x, y, z, dx, dy, dz) : color);
-      }
-}
-
-/** A round tube through points (units), radius r0 -> r1; colour(t, x, y, z). */
-function tube(M, pts, r0, r1, color, pow = 1) {
-  const P = pts.map((p) => [p[0] * K, p[1] * K, p[2] * K]);
-  const lens = [];
-  let total = 0;
-  for (let i = 0; i < P.length - 1; i++) {
-    const l = Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1], P[i + 1][2] - P[i][2]);
-    lens.push(l);
-    total += l;
-  }
-  let acc = 0;
-  for (let i = 0; i < P.length - 1; i++) {
-    const n = Math.max(1, Math.ceil(lens[i] * 1.7));
-    for (let j = 0; j <= n; j++) {
-      const u = j / n;
-      const t = total ? (acc + lens[i] * u) / total : 0;
-      const r = Math.max(0.72, (r0 + (r1 - r0) * t ** pow) * K);
-      const x = P[i][0] + (P[i + 1][0] - P[i][0]) * u;
-      const y = P[i][1] + (P[i + 1][1] - P[i][1]) * u;
-      const z = P[i][2] + (P[i + 1][2] - P[i][2]) * u;
-      const r2 = r * r;
-      for (let iz = Math.floor(z - r); iz <= Math.floor(z + r); iz++)
-        for (let iy = Math.floor(y - r); iy <= Math.floor(y + r); iy++)
-          for (let ix = Math.floor(x - r); ix <= Math.floor(x + r); ix++) {
-            const ex = ix + 0.5 - x;
-            const ey = iy + 0.5 - y;
-            const ez = iz + 0.5 - z;
-            if (ex * ex + ey * ey + ez * ez > r2) continue;
-            const c = typeof color === 'function' ? color(t, ix, iy, iz) : color;
-            if (c != null) put(M, ix, iy, iz, c);
-          }
-    }
-    acc += lens[i];
-  }
-}
-
-/** Points along a quadratic curve a -> (b) -> c, for swept horns and claws. */
-function curve(a, b, c, n = 8) {
-  const out = [];
-  for (let i = 0; i <= n; i++) {
-    const t = i / n;
-    const u = 1 - t;
-    out.push([u * u * a[0] + 2 * u * t * b[0] + t * t * c[0], u * u * a[1] + 2 * u * t * b[1] + t * t * c[1], u * u * a[2] + 2 * u * t * b[2] + t * t * c[2]]);
-  }
-  return out;
-}
-
-/** A straight spike from a base point along a direction (units). */
-function spike(M, x, y, z, dx, dy, dz, len, r, color = spineC) {
-  const l = Math.hypot(dx, dy, dz) || 1;
-  tube(M, [[x, y, z], [x + (dx / l) * len, y + (dy / l) * len, z + (dz / l) * len]], r, 0.12, color, 0.85);
-}
-
-/** Highest filled voxel (in units) of column (x, z), or -1. */
-function topY(M, ux, uz) {
-  const x = Math.floor(ux * K);
-  const z = Math.floor(uz * K);
-  for (let y = M.sy - 1; y >= 0; y--) if (M.has(x, y, z)) return (y + 1) / K;
-  return -1;
-}
-
-/* --------------------------- scales and lava --------------------------- */
-
-const isDark = (c) => {
-  const r = (c >> 16) & 255;
-  const g = (c >> 8) & 255;
-  const b = c & 255;
-  return r < 90 && g < 72 && b < 80 && Math.abs(r - b) < 30;
-};
-
-/** Distance gap to the nearest scale edge, and that scale's own random number. */
-function scaleAt(x, y, z, cs, seed) {
-  const cx = Math.floor(x / cs);
-  const cy = Math.floor(y / cs);
-  const cz = Math.floor(z / cs);
-  let d1 = 1e9;
-  let d2 = 1e9;
-  let id = 0;
-  for (let k = -1; k <= 1; k++)
-    for (let j = -1; j <= 1; j++)
-      for (let i = -1; i <= 1; i++) {
-        const ax = cx + i;
-        const ay = cy + j;
-        const az = cz + k;
-        const px = (ax + hash3(ax, ay, az, seed)) * cs;
-        const py = (ay + hash3(ay, az, ax, seed + 1)) * cs;
-        const pz = (az + hash3(az, ax, ay, seed + 2)) * cs;
-        const d = Math.hypot(x + 0.5 - px, y + 0.5 - py, z + 0.5 - pz);
-        if (d < d1) {
-          d2 = d1;
-          d1 = d;
-          id = hash3(ax, ay, az, seed + 3);
-        } else if (d < d2) d2 = d;
-      }
-  return { edge: d2 - d1, id };
-}
-
-const NB = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
-
-/** Raised basalt scales with beveled rims and recessed, selectively lit fissures. */
-function scales(M, seed, { cell = 3.4, heat = () => 0.34, raise = true } = {}) {
-  const cs = cell * K;
-  const surface = (x, y, z) => NB.some(([a, b, c]) => !M.has(x + a, y + b, z + c));
-  if (raise) {
-    const add = [];
-    for (let z = 0; z < M.sz; z++)
-      for (let y = 0; y < M.sy; y++)
-        for (let x = 0; x < M.sx; x++) {
-          if (M.has(x, y, z)) continue;
-          let dark = 0;
-          let other = false;
-          for (const [a, b, c] of NB) {
-            const v = M.get(x + a, y + b, z + c);
-            if (!v) continue;
-            if (isDark(v & 0xffffff) && !(v & STORED_GLOW)) dark++;
-            else other = true;
-          }
-          if (!dark || other) continue;
-          const s = scaleAt(x, y, z, cs, seed);
-          if (s.edge > 1.5 && s.id > 0.42) add.push(x, y, z, s.id);
-        }
-    for (let i = 0; i < add.length; i += 4) {
-      const [x, y, z, id] = [add[i], add[i + 1], add[i + 2], add[i + 3]];
-      M.set(x, y, z, J(id > 0.8 ? C.s3 : id > 0.6 ? C.s2 : C.s1, x, y, z, seed, 0.035));
-    }
-  }
-  for (let z = 0; z < M.sz; z++)
-    for (let y = 0; y < M.sy; y++)
-      for (let x = 0; x < M.sx; x++) {
-        const v = M.get(x, y, z);
-        if (!v || !isDark(v & 0xffffff) || !surface(x, y, z)) continue;
-        const s = scaleAt(x, y, z, cs, seed);
-        const h = clamp(heat(x / K, y / K, z / K) + (vnoise(x * 0.09, y * 0.09, z * 0.09, seed + 9) - 0.5) * 0.34, 0, 1);
-        const w = 0.2 + h * 0.48;
-        if (s.edge < w) {
-          const core = s.edge < w * 0.5;
-          let c = 0x0a070e;
-          if (h > 0.68) c = lit(core ? C.white : C.glowHi);
-          else if (h > 0.44) c = lit(core ? C.glowHi : C.glow);
-          else if (h > 0.32) c = lit(core ? C.glow : C.ember);
-          else if (h > 0.22) c = 0x78211b;
-          put(M, x, y, z, c);
-        } else {
-          const base = s.id > 0.78 ? C.s3 : s.id > 0.46 ? C.s2 : C.s1;
-          const rim = s.edge < w + 0.62 && !M.has(x, y + 1, z);
-          put(M, x, y, z, J(rim ? shade(base, 1.44) : base, x, y, z, seed, 0.035));
-        }
-      }
-}
-
-/** Molten underside: yellow-white at the core, cooling through orange to dark crust, with plate bands. */
-function molten(h, band, x, y, z) {
-  let c;
-  if (band) c = h > 0.66 ? lit(C.glow) : h > 0.4 ? 0x4a1a0a : C.b0;
-  else if (h > 0.8) c = lit(C.white);
-  else if (h > 0.64) c = lit(C.glowHi);
-  else if (h > 0.48) c = lit(0xff7a1a);
-  else if (h > 0.34) c = lit(C.ember);
-  else if (h > 0.22) c = 0x5a1e0c;
-  else c = (z >> 2) & 1 ? C.b1 : C.b0;
-  return c & G ? lit(J(c & 0xffffff, x, y, z, 5, 0.03)) : J(c, x, y, z, 5, 0.03);
-}
+/** A blade standing on the back or the tail at (x, y, z), h high, leaning to the tail and out by `lean`. */
+const blade = (M, x, y, z, h, w, lean = 0, color = bladeC) =>
+  M.horn(bend([x, y - 0.9, z + w * 0.4], [x + lean * h * 0.4, y + h * 0.62, z + w * 0.3], [x + lean * h * 0.62, y + h, z - h * 0.6], 7), (t) => lerp(w, 0.2, t ** 1.1), color, { sx: 0.5 });
 
 /* -------------------------------- body -------------------------------- */
-const BO = { x: 14, y: 4, z: 21 };
+const BO = { x: 0, y: 4, z: 21 };
 
-/** Heat of the body in units: the furnace sits low in the chest. */
-const bodyHeat = (x, y, z) => clamp(1.08 - Math.hypot((x - 14) / 10, (y - 8) / 10, (z - 23) / 19), 0.2, 1);
+/** Heat behind the hide of the body: the furnace sits low in the chest. */
+const bodyHeat = (x, y, z) => clamp01(1.02 - Math.hypot(x / 11, (y - 6.5) / 9.4, (z - 25) / 20));
+
+/** The ladder of plates down his underside, w from its middle (0) to its edge (1), fire showing in the joints. */
+const LADDER = 3;
+const underside = (v, w, h) => {
+  const b = v / LADDER - Math.floor(v / LADDER);
+  if (b < 0.3) return fire(h + 0.28 - w * 0.3);
+  const c = mix(tone(C.hide, 0.35 + (1 - w) * 0.35, 1), h > 0.9 ? 0xd8581a : 0x9a2c12, clamp01(h * 0.8) * (1 - w * 0.55));
+  return b > 0.8 ? mix(c, h > 0.5 ? 0xff8a3a : C.lip, 0.4) : c;
+};
+const ladder = (v) => (v / LADDER - Math.floor(v / LADDER) < 0.3 ? 0.5 : 0);
 
 function paintBody() {
-  const B = newModel(30, 40, 58);
-  const cx = 14;
-  const skin = (seed, chest = false) => (x, y, z, dx, dy, dz) => {
-    const under = (dy < -0.36 && Math.abs(dx) < 0.72) || (chest && dz > 0.5 && dy < 0.3 && Math.abs(dx) < 0.6);
-    if (!under) return plate(x, y, z, seed);
-    const h = bodyHeat(x / K, y / K, z / K) + (hash3(x >> 1, y >> 1, z >> 1, 61) - 0.5) * 0.1;
-    const band = chest && dz > 0.5 ? y % (3 * K) === 0 : z % (3 * K) === 0;
-    return molten(h, band || Math.abs(x + 0.5 - cx * K) < 0.6, x, y, z);
-  };
-  blob(B, cx, 10, 9.5, 6.7, 5.9, 8.5, skin(7), 7);
-  blob(B, cx, 10.5, 17, 7.4, 6.4, 9, skin(8), 8);
-  blob(B, cx, 12, 26.5, 8.2, 7.4, 7.8, skin(9, true), 9);
+  const M = new Sculpt(R, -16, 1, -2, 16, 36, 40);
+  const trunk = blend(
+    [
+      ell(0, 10.2, 9.5, 6.6, 5.9, 8.4),
+      ell(0, 10.8, 17, 7, 6.4, 9),
+      ell(0, 12, 26.5, 7.8, 7.6, 7.8),
+      limb([0, 14, 30], [0, 16.4, 34], 6.4, 4.8),
+      ...[-1, 1].flatMap((s) => [
+        // Haunches, shoulders, and the long muscle that carries the wing.
+        ell(s * 6.4, 8.8, 10.4, 3.6, 5.2, 5.6),
+        ell(s * 6.2, 11.4, 25.4, 3.5, 6, 4.6),
+        limb([s * 3.6, 16.2, 14], [s * 6.8, 17.2, 25], 2.4, 3.2),
+      ]),
+    ],
+    1.8,
+  );
+  const under = (x, z, n) => (-n[1] + (z > 24 ? 0.9 * n[2] : 0) > 0.4 ? Math.abs(x) / lerp(2.8, 4.8, step(4, 22, z)) : 9);
+  const along = (y, z) => -(z + 0.8 * step(26, 34, z) * (y - 13));
+  const uv = (x, y, z, n) => [Math.atan2(n[0], n[1]) * 7.2, along(y, z)];
+  const g = gaps(uv);
+  M.add(trunk, (x, y, z, n) => {
+    const h = bodyHeat(x, y, z);
+    const w = under(x, z, n);
+    if (w < 1) return underside(z > 24 ? y : z, w, h + 0.34);
+    return hide(x, y, z, ...uv(x, y, z, n), 0.16 + h * 0.62 - n[1] * 0.14, clamp01(0.56 - n[1] * 0.4));
+  }, { deep: 0.55, relief: (x, y, z, n) => (under(x, z, n) < 1 ? ladder(z > 24 ? y : z) : g.relief(x, y, z, n)) });
   for (const s of [-1, 1]) {
-    // Haunches, shoulders and the heavy pauldrons over the forelimb roots.
-    blob(B, cx + s * 6.6, 8.4, 10.5, 3.7, 4.9, 5.6, (x, y, z) => plate(x, y, z, 21), 21);
-    blob(B, cx + s * 6.4, 14.2, 25.5, 3.4, 3.8, 4.4, (x, y, z) => plate(x, y, z, 22), 22);
-    blob(B, cx + s * 8.6, 17, 25.4, 3, 3.5, 4.6, (x, y, z) => plate(x, y, z, 116), 116, 0.1);
-    // Ribs framing the furnace.
+    // Ribs hoop down over the furnace.
     for (let r = 0; r < 4; r++) {
-      const z = 12 + r * 4.4;
-      tube(B, [[cx + s * 2.6, 5.6 + r * 1.1, z], [cx + s * 6.2, 7.6 + r * 1.2, z + 0.6], [cx + s * 7.4, 11 + r * 1.1, z + 1]], 0.85, 0.5, (t, x, y, zz) => plate(x, y, zz, 117 + r));
+      const z = 12 + r * 4;
+      M.horn(bend([s * 6.8, 12 + r * 1.1, z + 0.6], [s * 8, 6.6 + r * 0.7, z + 0.9], [s * 3.2, 4.6 + r * 0.5, z], 7), [1, 0.55], (t) => tone(C.rock, 0.62 - t * 0.3, 1));
     }
-    // Shoulder horn and hip spur.
-    spike(B, cx + s * 9, 19.4, 25, s * 0.75, 0.8, -0.55, 6.5, 1.25);
-    spike(B, cx + s * 10.2, 17.2, 27, s * 1, 0.35, 0.1, 3.4, 0.9);
-    spike(B, cx + s * 7.6, 12.4, 8.6, s * 0.9, 0.5, -0.6, 3.6, 0.9);
+    // Pauldrons: three plates of rock, each lapping the one below, with the shoulder blade over them.
+    for (let i = 0; i < 3; i++) M.add(ell(s * (8.6 + i * 0.5), 17.6 - i * 2.9, 25.2, 3 - i * 0.2, 2.3, 4.7 - i * 0.7), rock(22 + i));
+    M.horn(bend([s * 8.8, 18.4, 25.6], [s * 13.4, 23, 24], [s * 13.6, 26.6, 18.6]), ridged(1.7, 0.2, 7), hornC(7));
+    M.horn(bend([s * 9.8, 15.6, 27.4], [s * 13.4, 16.6, 28], [s * 14.4, 19, 26]), [1.2, 0.2], hornC(5));
+    M.horn(bend([s * 7.6, 12.4, 8.6], [s * 10.6, 14.4, 7], [s * 11.4, 16, 4]), [1.2, 0.2], hornC(5));
+    // Breast plates lap in from the sides, leaving a V of open fire.
+    for (let i = 0; i < 4; i++) {
+      const y = 7.6 + i * 2.1;
+      M.horn([[s * (1 + i * 0.62), y - 1.5, 33 + i * 0.35], [s * 4.8, y, 32 + i * 0.3], [s * 7.8, y + 2.2, 28]], [0.95, 1.5], (t) => (t < 0.16 ? 0x8a3a22 : tone(C.rock, 0.36 + t * 0.4, 1)));
+    }
   }
-  // Ember-tipped spines down the back, with a smaller row on each flank.
-  for (let z = 4.5; z <= 31; z += 2.5) {
-    const top = topY(B, cx, z);
-    if (top < 0) continue;
-    const h = 4.2 + 3.4 * Math.sin(clamp((z - 3) / 29, 0, 1) * Math.PI) + (hash3(z * 4, 1, 2, 88) - 0.5);
-    spike(B, cx, top - 1, z, 0, 1, -0.55, h + 1, 1.5);
+  // Blades down the spine, tallest over the shoulders, with a smaller row on each flank.
+  for (let z = 3.4; z <= 32; z += 3.1) {
+    const y = M.surf(1, 1, 0, z);
+    if (y == null) continue;
+    const h = 4.2 + 4.8 * Math.sin(clamp01((z - 1) / 33) * Math.PI);
+    blade(M, 0, y, z, h, 1.05 + h * 0.13);
     for (const s of [-1, 1]) {
-      const st = topY(B, cx + s * 3.2, z + 1.2);
-      if (st > 0) spike(B, cx + s * 3.2, st - 0.8, z + 1.2, s * 0.55, 1, -0.5, h * 0.42 + 1, 0.9);
+      const py = M.surf(1, 1, s * 3.6, z + 1.5);
+      if (py != null && z < 30) blade(M, s * 3.6, py, z + 1.5, h * 0.44, 0.9, s * 0.7);
     }
   }
-  scales(B, 301, { heat: (x, y, z) => bodyHeat(x, y, z) * 0.8 });
-  // The breast plates overlap from the sides, leaving a V of exposed fire.
-  for (const s of [-1, 1]) {
-    for (let i = 0; i < 3; i++) {
-      const y = 8.2 + i * 2.15;
-      const z = 33.2 + i * 0.44;
-      const shell = (t, x, y, z) => J(t < 0.32 ? 0x84402b : t < 0.7 ? C.s3 : C.s2, x, y, z, 120 + i);
-      tube(B, [[cx + s * (1.25 + i * 0.6), y - 1.4, z - 1], [cx + s * 5, y, z - 1.8], [cx + s * 8, y + 2, 28]], 1.04, 1.52, shell);
-    }
-  }
-  return B;
+  return M;
 }
 
 /* ------------------------------- neck -------------------------------- */
+const NO = [0, 23, 34];
 function paintNeck() {
-  const N = newModel(30, 40, 58);
-  const cx = 14;
-  // [cy, cz, rx, ry, rz]: a chain of overlapping rings rising to the skull.
-  const a = [15.5, 33.2, 4.7, 4.9, 4.3];
-  const b = [27, 42.6, 3.4, 3.7, 3.5];
-  const rings = [];
-  for (let i = 0; i <= 6; i++) rings.push(a.map((v, k) => v + (b[k] - v) * (i / 6)));
-  rings.forEach(([cy, cz, rx, ry, rz], i) => {
-    blob(N, cx, cy, cz, rx, ry, rz, (x, y, z, dx, dy, dz) => {
-      // The throat faces forward and down: glowing bands between dark plates.
-      if (dz - dy * 0.55 > 0.42 && Math.abs(dx) < 0.66) {
-        const band = ((y * 0.76 + z * 0.65) / K - Math.abs(dx) * 1.8) % 2.6;
-        if (band < 0.9) return molten(0.78 - i * 0.034 - Math.abs(dx) * 0.3, false, x, y, z);
-        return band < 1.45 ? 0x943321 : 0x3a1a1e;
-      }
-      return plate(x, y, z, 10 + i);
-    }, 10 + i);
-    // Side scutes and a spine on the nape of each ring.
-    for (const s of [-1, 1]) blob(N, cx + s * (rx - 0.5), cy + 0.4, cz - 0.4, 1.3, 2, 1.9, (x, y, z) => plate(x, y, z, 130 + i), 130 + i, 0.08);
-    spike(N, cx, cy + ry * 0.62, cz - rz * 0.62, 0, 0.8, -0.72, 4.4 - i * 0.28, 0.95);
-  });
-  scales(N, 302, { cell: 3, heat: () => 0.38 });
-  return N;
+  const M = new Sculpt(R, -8, 8, 26, 8, 40, 48);
+  const [a, b] = [[0, 15.6, 33.2], [0, 27, 42.6]];
+  const f = blend([limb(a, b, 4.9, 3.6), ...[-1, 1].map((s) => limb([s * 2.4, 19, 32.6], [s * 1.8, 28.6, 41], 2.6, 2))], 1.6);
+  // v runs down the neck from the skull to the shoulders.
+  const v = (y, z) => (b[1] - y) * 0.77 + (b[2] - z) * 0.63;
+  const throat = (x, n) => (n[2] * 0.77 - n[1] * 0.63 > 0.46 ? Math.abs(x) / 2.9 : 9);
+  const uv = (x, y, z, n) => [Math.atan2(n[0], n[1] * 0.63 - n[2] * 0.77) * 4.6, v(y, z)];
+  const g = gaps(uv, 3.2, 2.8);
+  M.add(f, (x, y, z, n) => {
+    const q = v(y, z);
+    const h = 0.34 + clamp01(q / 15) * 0.34;
+    const w = throat(x, n);
+    if (w < 1) return underside(q + Math.abs(x) * 0.7, w, h + 0.2);
+    return hide(x, y, z, ...uv(x, y, z, n), h - 0.12, clamp01(0.4 + n[2] * 0.3), 3.2, 2.8);
+  }, { deep: 0.55, relief: (x, y, z, n) => (throat(x, n) < 1 ? ladder(v(y, z) + Math.abs(x) * 0.7) : g.relief(x, y, z, n)) });
+  for (let i = 0; i < 6; i++) {
+    const t = i / 5.4 + 0.06;
+    const [y, z] = [lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+    const r = lerp(4.9, 3.6, t);
+    const h = 5.4 - i * 0.34;
+    M.horn(bend([0, y + r * 0.5, z - r * 0.62], [0, y + r * 0.6 + h * 0.7, z - r * 0.7 - h * 0.3], [0, y + r * 0.6 + h * 0.72, z - r - h * 0.84], 6), (q) => lerp(1.5, 0.2, q), bladeC, { sx: 0.5 });
+    for (const s of [-1, 1]) if (i % 2) M.horn(bend([s * (r - 0.6), y, z - 0.6], [s * (r + 1.8), y + 0.8, z - 1.4], [s * (r + 2.4), y + 1.6, z - 3.4], 5), [0.95, 0.2], hornC(4));
+  }
+  return M;
 }
 
 /* -------------------------------- head -------------------------------- */
-/** The head is painted 8 units forward of its pivot so the horn crown has room behind. */
-const HZ = 8;
-const HO = { x: 15, y: 8, z: 10 + HZ };
-
+const HO = [0, 8, 10];
 function paintHead() {
-  const H = newModel(32, 42, 44 + HZ + 2);
-  const cx = 15;
-  const Z = (z) => z + HZ;
-  const skull = (seed) => (x, y, z, dx, dy) => (dy < -0.55 ? J(C.s0, x, y, z, seed, 0.03) : plate(x, y, z, seed));
-  blob(H, cx, 13, Z(15), 7.4, 6.2, 8.2, skull(40), 40);
-  blob(H, cx, 11.4, Z(24), 5.6, 4.4, 6.6, skull(41), 41, 0.12, 7);
-  blob(H, cx, 10.6, Z(30.5), 4.5, 3.6, 5, skull(42), 42, 0.1, 7);
-  blob(H, cx, 10, Z(35.5), 3.6, 3.1, 4, skull(43), 43, 0.1, 7);
-  blob(H, cx, 10.4, Z(38.6), 2.9, 2.7, 2.1, skull(44), 44, 0.08, 7);
-  blob(H, cx, 10.1, Z(41), 2.1, 2.1, 1.6, skull(44), 144, 0.08, 7.6);
-  // Snout ridge.
-  tube(H, [[cx, 16.5, Z(22)], [cx, 14.4, Z(30)], [cx, 13.2, Z(38)]], 1.3, 0.8, (t, x, y, z) => plate(x, y, z, 141));
-
+  const M = new Sculpt(R, -16, 0, -8, 16, 34, 45);
+  const eye = [5.7, 14.6, 20.4];
+  const skull = scoop(
+    cut(
+      blend(
+        [
+          ell(0, 13.2, 14.6, 6.6, 5.8, 8),
+          limb([0, 11.8, 21], [0, 9.9, 36.6], 5.2, 3.3, 1, 0.9),
+          ell(0, 10.3, 39, 2.9, 2.7, 2.8),
+          // The nose ridge, the brows, the cheeks, the lips and the rims of the nostrils.
+          limb([0, 15.6, 21], [0, 12.4, 37], 1.9, 1.3),
+          ...[-1, 1].flatMap((s) => [
+            limb([s * 3.4, 16, 25], [s * 7, 18, 14], 1.4, 2.2),
+            ell(s * 5.4, 11, 16.6, 2.9, 3.6, 4.8),
+            limb([s * 5, 8.8, 19], [s * 3, 8.4, 36], 1.6, 1.3),
+            ell(s * 1.9, 12, 38, 1.5, 1.4, 2),
+          ]),
+        ],
+        1.1,
+      ),
+      (x, y) => 7 - y,
+    ),
+    blend([-1, 1].map((s) => ell(s * eye[0], eye[1], eye[2], 1.9, 1.75, 2.8)), 0.1),
+  );
+  const uv = (x, y, z, n) => [Math.atan2(n[0], n[1]) * 5.4, -z];
+  M.add(skull, (x, y, z, n) => {
+    const side = Math.abs(x);
+    // The roof of the mouth glows with the fire behind it.
+    if (y < 7.6 && n[1] < -0.5) return side < 1.1 ? lit(C.glowHi) : side < 2.2 ? lit(C.glow) : 0x2a0a08;
+    if (y < 8.5 && z > 18) return Math.abs((z % 1.9) - 0.95) < 0.26 ? 0x120d16 : 0x5a4a5c;
+    const low = clamp01(0.45 - n[1] * 0.4);
+    return hide(x, y, z, ...uv(x, y, z, n), 0.12 + low * 0.34, low, 2.9, 2.5);
+  }, gaps(uv, 2.9, 2.5));
+  const plate = (g) => (t) => tone([0x2a2232, 0x4e4256, 0x7c6670, 0xa8847c], g + t * 0.4, 2);
   for (const s of [-1, 1]) {
-    blob(H, cx + s * 5.2, 11.2, Z(17), 2.9, 3.4, 4.4, (x, y, z) => plate(x, y, z, 45), 45, 0.1);
-    // Broad, outward sweeping crown with hooked tips and a shorter jaw pair.
-    tube(H, curve([cx + s * 3, 17.4, Z(14)], [cx + s * 10, 30, Z(10)], [cx + s * 6, 29, Z(-6.8)], 14), 2.7, 0.15, hornC, 1.12);
-    tube(H, curve([cx + s * 6.3, 15.6, Z(12)], [cx + s * 13.5, 16.7, Z(5)], [cx + s * 13, 23.8, Z(-4)], 10), 1.95, 0.16, hornC);
-    tube(H, curve([cx + s * 6.5, 11, Z(13)], [cx + s * 10.6, 8.2, Z(6)], [cx + s * 12, 12, Z(0)]), 1.5, 0.16, hornC);
-  }
-  // Crest spines between the horns and a small nose horn.
-  for (const [z, h] of [[15, 3.2], [11.5, 4.6], [8, 3.6]]) {
-    const top = topY(H, cx, Z(z));
-    if (top > 0) spike(H, cx, top - 0.8, Z(z), 0, 0.9, -0.7, h, 0.9);
-  }
-  tube(H, curve([cx, 11.8, Z(40)], [cx, 15.3, Z(40.5)], [cx, 17.6, Z(37.6)]), 1.34, 0.15, hornC);
-
-  // Mouth roof glows with the fire behind it.
-  const roof = Math.floor(7 * K);
-  for (let z = Math.floor(Z(16) * K); z <= Math.floor(Z(40) * K); z++)
-    for (let x = Math.floor((cx - 3.4) * K); x < Math.ceil((cx + 3.4) * K); x++) {
-      if (!H.has(x, roof, z) || H.has(x, roof - 1, z)) continue;
-      const side = Math.abs(x + 0.5 - cx * K) / K;
-      put(H, x, roof, z, side < 1.1 ? lit(C.glowHi) : side < 2.2 ? lit(C.glow) : J(C.mouth, x, roof, z, 50, 0.03));
-    }
-  scales(H, 303, { cell: 3.5, heat: (x, y) => 0.16 + clamp((12 - y) / 20, 0, 0.18) });
-
-  // Layer the facial armor over the hide so the cracks cannot cut through the eyes.
-  const ridge = (t, x, y, z) => J(t < 0.25 ? 0x342737 : t < 0.72 ? 0x554356 : 0x856055, x, y, z, 145);
-  for (const s of [-1, 1]) {
-    const at = (x, y, z) => [cx + s * x, y, Z(z)];
+    const at = (x, y, z) => [s * x, y, z];
+    // Slit eye, burning under a heavy brow.
+    M.add(ell(s * (eye[0] - 0.35), eye[1], eye[2], 1.65, 1.5, 2.45), (x, y, z) => {
+      // How far round the ball from where he looks: ahead and out to the side, so the slit shows from both.
+      const off = Math.abs(Math.atan2((z - eye[2]) / 2.45, (s * x - eye[0] + 0.35) / 1.65) - 0.55);
+      if (off < 0.2) return 0x160712;
+      return lit(off < 0.48 ? C.white : y > eye[1] + 0.2 ? 0xffb42e : 0xff7a14);
+    });
+    M.horn([at(2.5, 15.4, 26), at(5.9, 16.5, 22), at(7.5, 17.9, 17), at(8.6, 20.6, 11.6)], (t) => 1.45 - t * 0.95, plate(0.2));
+    M.horn([at(3, 16.6, 25), at(6.2, 17.8, 21.4), at(7.6, 19.2, 16.6)], [0.42, 0.2], () => lit(C.glow));
+    M.horn([at(3.8, 12.9, 24.6), at(6.4, 12.8, 21), at(7.8, 13.6, 16.6)], [0.75, 0.5], plate(0.1));
+    // The crown: a great pair swept out and hooked in, a shorter pair under it, and jaw horns.
+    M.horn(bend(at(3, 17.4, 14), at(11, 30.4, 11), at(6.4, 30.6, -6.8), 16), ridged(2.75, 0.2, 13), hornC(13));
+    M.horn(bend(at(6.2, 15.8, 12), at(14, 16.6, 6), at(13.4, 24.6, -4), 12), ridged(2, 0.2, 10), hornC(10));
+    M.horn(bend(at(6.4, 11, 13), at(11, 8, 7), at(12.4, 12.4, 0), 10), ridged(1.6, 0.2, 8), hornC(8));
+    // Cheek blades, each with fire along its lower edge.
     for (let i = 0; i < 3; i++) {
-      const y = 13.5 - i * 2.15;
-      const z = 19 - i;
-      tube(H, [at(5.6, y, z), at(8.2, y, z - 3), at(11.7 - i, y + 2 - i, z - 8)], 1.72, 0.18, ridge);
-      tube(H, [at(7.2, y - 0.9, z - 1.4), at(9.3, y - 0.7, z - 4.6)], 0.46, 0.22, lit(i ? C.ember : C.glow));
+      const y = 12.6 - i * 1.9;
+      const z = 18.6 - i;
+      M.horn(bend(at(5.6, y, z), at(8.6, y - 0.2, z - 3), at(11.6 - i, y + 1.8 - i, z - 8.4), 6), [1.45, 0.2], plate(0.25));
+      M.horn([at(6.6, y - 1.1, z - 1.2), at(8.9, y - 1, z - 4.4)], [0.42, 0.22], () => lit(i ? C.ember : C.glow));
     }
-    // Recessed socket, slanted amber iris and black vertical pupil.
-    blob(H, ...at(5.4, 14.6, 20.7), 1.96, 1.88, 3, 0x100915, 48, 0);
-    blob(H, ...at(5.95, 14.7, 20.9), 1.72, 1.23, 2.4, (x, y, z, dx, dy, dz) => {
-      const u = dz - s * dx * 0.36;
-      if (Math.abs(u) < 0.17 && Math.abs(dy) < 0.86) return 0x130715;
-      return lit(Math.abs(u) < 0.46 ? C.white : Math.abs(dy) < 0.65 ? C.glowHi : C.glow);
-    }, 49, 0);
-    tube(H, [at(2.6, 15.6, 25), at(6, 15.95, 22), at(7.35, 17.5, 17), at(8, 20, 13)], 1.36, 0.36, ridge);
-    tube(H, [at(3.2, 16.7, 24), at(6, 17.1, 21.7), at(7.45, 18.5, 17)], 0.46, 0.18, lit(C.glow));
-    tube(H, [at(4.4, 12.8, 24.2), at(6.75, 13.35, 21), at(8.2, 14.5, 17.2)], 0.81, 0.4, ridge);
-    for (let i = 0; i < 4; i++) {
-      const y = 13.2 + i * 0.88;
-      const z = 36 - i * 3.1;
-      tube(H, [at(0, y, z), at(2.6 + i * 0.42, y + 0.1, z - 2.9)], 0.84, 0.35, ridge);
+    // Plates over the bridge of the nose, and a hot nostril.
+    for (let i = 0; i < 5; i++) {
+      const z = 36 - i * 2.9;
+      const y = M.surf(1, 1, 0, z);
+      if (y != null) M.horn([[0, y, z + 0.8], [s * (1.5 + i * 0.3), y - 0.3, z - 0.3], [s * (2.6 + i * 0.4), y - 1.2, z - 1.9]], [0.82, 0.4], plate(0.3));
     }
-    blob(H, ...at(2, 12, 38.6), 1.1, 1, 1.48, 0x160f1b, 46, 0);
-    tube(H, [at(2.6, 12.6, 39.4), at(2.8, 12.4, 38.1)], 0.42, 0.28, lit(C.glow));
-
-    // Sink each root into the upper lip and curve the long canines back.
-    for (let z = 22; z <= 41; z += 2.6) {
-      const half = z < 27 ? 4.25 : z < 33 ? 3.5 : z < 37.5 ? 2.8 : z < 40 ? 2.1 : 1.35;
-      const canine = z > 34 && z < 38;
-      const len = canine ? 3.8 : 1.1 + hash3(z * 8, 1, 3, 90) * 0.9;
-      tube(H, [at(half, 9.8, z), at(half, 7.4, z + 0.15), at(half - 0.32, 7.2 - len, z - len * 0.26)], canine ? 1.03 : 0.76, 0.14, toothC, 1.35);
+    M.add(ell(s * 2.3, 12.4, 39.2, 0.75, 0.8, 1.05), () => lit(C.glow));
+    // Teeth rooted in the lip; the long canines curve back.
+    for (let z = 21, i = 0; z <= 40.6; z += 2.15, i++) {
+      const x = M.surf(0, s, 7.7, z);
+      if (x == null) continue;
+      const canine = i === 7;
+      const l = canine ? 4.4 : i === 5 ? 2.9 : 1.5 + (i % 2) * 0.7;
+      M.horn([[x - s * 0.8, 8.2, z], [x - s * 0.35, 7 - l * 0.5, z + 0.1], [x - s * 0.7, 7 - l, z - l * 0.26]], [canine ? 1.05 : 0.68, 0.16], toothC);
     }
   }
-  return H;
+  for (const [x, l] of [[-1, 1.6], [1, 1.6]]) M.horn([[x, 8.2, 41], [x, 7 - l, 40.8]], [0.62, 0.16], toothC);
+  // Crest blades between the horns, and the nose horn.
+  for (const [z, h] of [[18, 2.8], [14.4, 4.2], [10.6, 5.2], [7.2, 4.4]]) {
+    const y = M.surf(1, 1, 0, z);
+    if (y != null) blade(M, 0, y, z, h, 1.15);
+  }
+  M.horn(bend([0, 11.8, 40], [0, 16.4, 41], [0, 18.6, 37.2]), ridged(1.4, 0.2, 6), hornC(6));
+  return M;
 }
 
+const JO = [0, 4, 3];
 function paintJaw() {
-  const Jw = newModel(18, 14, 30);
-  const cx = 9;
-  const under = (seed) => (x, y, z, dx, dy) => {
-    if (dy < -0.3 && Math.abs(dx) < 0.6) return molten(z % (2 * K) < K ? 0.5 : 0.28, false, x, y, z);
-    return plate(x, y, z, seed);
-  };
-  blob(Jw, cx, 4, 8, 5.4, 2.6, 7.4, under(51), 51, 0.1);
-  blob(Jw, cx, 3.6, 15.5, 4.3, 2.3, 5.2, under(52), 52, 0.1);
-  blob(Jw, cx, 3.2, 21.5, 3.2, 2.1, 4.4, under(53), 53, 0.1);
-  blob(Jw, cx, 2.8, 26, 2.3, 1.8, 2.3, under(54), 54, 0.1);
-  // The floor of the mouth is a bed of fire.
-  for (let z = Math.floor(4 * K); z <= Math.floor(26 * K); z++)
-    for (let x = Math.floor((cx - 3.4) * K); x < Math.ceil((cx + 3.4) * K); x++) {
-      let y = -1;
-      for (let k = Jw.sy - 1; k >= 0; k--) if (Jw.has(x, k, z)) { y = k; break; }
-      if (y < 4 * K) continue;
-      const side = Math.abs(x + 0.5 - cx * K) / K;
-      put(Jw, x, y, z, side < 1.2 ? lit(hash3(x >> 1, 0, z >> 1, 56) > 0.5 ? C.white : C.glowHi) : side < 2.3 ? lit(C.glow) : J(C.mouth, x, y, z, 55, 0.03));
-    }
+  const M = new Sculpt(R, -9, -4, -4, 9, 9, 31);
+  const f = cut(blend([limb([0, 4, 5], [0, 2.9, 25.6], 5, 2.3, 1, 0.62), ell(0, 3.4, 7, 5, 2.8, 5.6), ell(0, 2.6, 26, 2.2, 2, 2.2)], 1.2), (x, y) => y - 4.6);
+  const chin = (x, z, n) => (n[1] < -0.36 ? Math.abs(x) / (3.4 - z * 0.05) : 9);
+  M.add(f, (x, y, z, n) => {
+    const side = Math.abs(x);
+    // The floor of the mouth is a bed of fire.
+    if (n[1] > 0.55) return side < 0.7 ? lit(C.white) : side < 1.5 ? lit(C.glowHi) : side < 2.7 ? lit(C.glow) : 0x2a0a08;
+    const w = chin(x, z, n);
+    if (w < 1) return underside(-z, w, 0.5);
+    if (y > 3.4) return Math.abs((z % 1.9) - 0.95) < 0.26 ? 0x120d16 : 0x5a4a5c;
+    return hide(x, y, z, x + y, -z, 0.3, 0.6, 2.9, 2.5);
+  }, { deep: 0.5, relief: (x, y, z, n) => (chin(x, z, n) < 1 ? ladder(-z) : 0) });
   for (const s of [-1, 1]) {
-    for (let z = 8.6; z <= 26; z += 2.6) {
-      const half = z < 13 ? 4.4 : z < 19 ? 3.5 : z < 23.5 ? 2.6 : 1.7;
-      const len = z > 21 && z < 25 ? 2.2 : 0.9 + hash3(z * 8, s, 4, 91) * 0.8;
-      tube(Jw, [[cx + s * half, 3.45, z], [cx + s * (half + 0.1), 5.2 + len, z - 0.25]], 0.75, 0.14, toothC, 1.25);
+    for (let z = 9, i = 0; z <= 27; z += 2.15, i++) {
+      const x = M.surf(0, s, 3.4, z);
+      if (x == null) continue;
+      const l = i === 7 ? 3 : 1.3 + (i % 2) * 0.7;
+      M.horn([[x - s * 0.9, 3, z], [x - s * 0.7, 4.2 + l * 0.6, z], [x - s, 4.2 + l, z - 0.4]], [i === 7 ? 0.85 : 0.64, 0.16], toothC);
     }
-    // Jaw-hinge and chin spikes.
-    spike(Jw, cx + s * 5, 2.6, 5.5, s * 0.8, -0.3, -0.7, 3.6, 0.8);
-    spike(Jw, cx + s * 2.2, 1.6, 19, s * 0.3, -0.9, -0.3, 2.2, 0.6);
+    M.horn(bend([s * 4.4, 2.8, 5.5], [s * 7.4, 1.6, 3], [s * 8, 1.8, -1.4]), ridged(1.15, 0.2, 5), hornC(5));
+    for (let i = 0; i < 3; i++) M.horn(bend([s * (2.6 - i * 0.4), 1.8, 13 + i * 4.6], [s * (3.4 - i * 0.4), -0.6, 12.6 + i * 4.6], [s * (3.4 - i * 0.4), -1.8, 9.8 + i * 4.6]), [0.85, 0.18], hornC(4));
   }
-  spike(Jw, cx, 1.4, 24, 0, -0.9, -0.35, 2.6, 0.7);
-  scales(Jw, 304, { cell: 2.8, heat: () => 0.36 });
-  return Jw;
+  M.horn(bend([0, 1.4, 25.6], [0, -1.4, 26], [0, -3, 22.4]), [1.05, 0.2], hornC(5));
+  return M;
 }
 
 /* -------------------------------- legs -------------------------------- */
-function paintThigh(w, seed) {
-  const U = newModel(w, 16, 16);
-  const cx = w / 2;
-  const P = (x, y, z) => plate(x, y, z, seed);
-  blob(U, cx, 9.4, 8, 4.8, 5.6, 5.4, P, seed, 0.12);
-  blob(U, cx, 13, 8, 3.6, 2.6, 4.2, P, seed + 1, 0.12);
-  blob(U, cx, 3.6, 7, 3.2, 2.8, 3.4, P, seed + 2, 0.1);
+// Both are drawn from the joint they hang on: the hip, then the knee.
+function paintThigh(big, seed) {
+  const M = new Sculpt(R, -7, -12, -9, 7, 5, 9);
+  const k = big ? 1.12 : 1;
+  const f = cut(blend([ell(0, -2.4, 0, 4.4 * k, 5.6, 5 * k), limb([0, -4, 0], [0, -9, -0.8], 4 * k, 2.9 * k), ell(0, -9, -0.4, 3 * k, 2.6, 3)], 1.4), (x, y) => y - 3.4);
+  const uv = (x, y, z, n) => [Math.atan2(n[0], n[2]) * 4.4, -y];
+  M.add(f, (x, y, z, n) => hide(x + seed, y, z, ...uv(x, y, z, n), 0.24 + Math.max(0, -y - 2) * 0.03, 0.42), gaps(uv));
   // Knee guard and spur.
-  blob(U, cx, 4.2, 9.6, 2.4, 2, 1.6, P, seed + 3, 0.08);
-  spike(U, cx, 4.6, 5, 0, 0.15, -1, 4, 0.95);
-  scales(U, seed + 300, { cell: 3, heat: (x, y) => 0.31 - y * 0.008 });
-  return U;
+  M.add(ell(0, -8.6, 2, 2.3 * k, 2.2, 1.7), rock(seed, 0.34));
+  M.horn(bend([0, -7.6, 3], [0, -5.4, 5.2], [0, -3.4, 5]), ridged(1.2, 0.2, 5), hornC(5));
+  return M;
 }
 
-function paintShin(w, seed) {
-  const L = newModel(w + 2, 20, 28);
-  const cx = (w + 2) / 2;
-  const P = (x, y, z) => plate(x, y, z, seed);
-  blob(L, cx, 14.6, 7, 3.3, 5.4, 3.6, P, seed, 0.12);
-  blob(L, cx, 8.6, 9, 2.9, 3, 3.2, P, seed + 1, 0.1);
-  blob(L, cx, 3.8, 11.6, 3.9, 2.5, 4.6, P, seed + 2, 0.1);
-  // Three knuckled toes, each ending in a hooked claw.
-  for (const tx of [-1, 0, 1]) {
-    const x0 = cx + tx * 2.5;
-    const x1 = cx + tx * 4;
-    tube(L, [[x0, 3.2, 13.4], [(x0 + x1) / 2, 3.6, 16.6], [x1, 2.3, 19.6]], 1.45, 1.15, (t, x, y, z) => plate(x, y, z, seed + 3));
-    blob(L, (x0 + x1) / 2, 3.9, 16.6, 1.5, 1.3, 1.5, P, seed + 6, 0.06);
-    tube(L, curve([x1, 2.6, 19.8], [x1 + tx * 0.5, 3.6, 23.4], [x1 + tx * 0.7, 0.3, 25.6], 7), 0.95, 0.14, clawC, 0.9);
+function paintShin(big, seed) {
+  const M = new Sculpt(R, -9, -16.4, -8, 9, 5, 21);
+  const k = big ? 1.1 : 1;
+  const f = cut(
+    blend(
+      [
+        ell(0, -0.8, 0.6, 3 * k, 3.4, 3.2),
+        limb([0, -1, 0.8], [0, -9.6, 3], 3.1 * k, 2.3 * k),
+        ell(0, -4.4, -0.6, 2.7 * k, 4, 2.9),
+        ell(0, -12.8, 5, 3.9 * k, 2.4, 4.4),
+        ...[-1, 0, 1].map((t) => limb([t * 2.4, -12.8, 7.6], [t * 3.9, -13.9, 13.4], 1.6, 1.3)),
+        limb([0, -12.4, 2], [0, -13.6, -2.6], 1.7, 1.1),
+      ],
+      0.9,
+    ),
+    (x, y) => -15.6 - y,
+  );
+  const uv = (x, y, z, n) => (y < -10.6 ? [x * 1.1, -z] : [Math.atan2(n[0], n[2]) * 3.6, -y]);
+  M.add(f, (x, y, z, n) => (y < -15 ? 0x120e16 : hide(x + seed, y, z, ...uv(x, y, z, n), 0.3 + clamp01((-y - 6) / 12) * 0.2, 0.44, 3, 2.5)), gaps(uv, 3, 2.5));
+  for (const t of [-1, 0, 1]) {
+    const x = t * 3.9;
+    // A knuckle plate on each toe, then the claw.
+    M.add(ell(x * 0.86, -12.2, 10.6, 1.35, 1, 1.5), rock(seed + 3));
+    M.horn(bend([x, -13.5, 13.2], [x * 1.12, -12.2, 17.2], [x * 1.18, -15.9, 19.4], 8), [1.15, 0.22], clawC);
   }
-  // Dewclaw and a heel spur.
-  tube(L, curve([cx, 4.4, 7.6], [cx, 4.6, 4.6], [cx, 1.4, 3.2], 6), 0.85, 0.14, clawC, 0.9);
-  spike(L, cx, 12.6, 4.2, 0, 0.5, -0.9, 3.4, 0.8);
-  scales(L, seed + 310, { cell: 2.8, heat: (x, y) => 0.35 - y * 0.008 });
-  // Overlapping scutes above the toes, with a hot seam along the leading edge.
-  for (let i = 0; i < 3; i++) {
-    const y = 6.4 + i * 2.65;
-    const z = 12.2 - i * 1.1;
+  M.horn(bend([0, -13.2, -2.2], [0, -12.4, -5.2], [0, -15.4, -6.4]), [0.95, 0.2], clawC);
+  M.horn(bend([0, -3.4, -2.6], [0, -2.6, -5], [0, 0.4, -6.4]), [1, 0.2], hornC(4));
+  // Scutes lap down the front of the shin to the toes, a hot seam under each.
+  for (let i = 0; i < 4; i++) {
+    const y = -1.6 - i * 2.5;
+    const z = 3.7 + i * 0.66;
     for (const s of [-1, 1]) {
-      tube(L, [[cx, y - 0.6, z], [cx + s * 2.4, y + 0.5, z - 0.7], [cx + s * 3.1, y + 1.4, z - 3.1]], 1, 0.6, C.s3);
-      tube(L, [[cx, y - 1.1, z + 0.85], [cx + s * 2.4, y, z]], 0.38, 0.19, lit(C.ember));
+      M.horn([[0, y - 0.8, z + 0.5], [s * 1.9, y + 0.1, z - 0.2], [s * 3, y + 1.2, z - 2.6]], [1.05, 0.6], (t) => tone(C.rock, 0.6 - t * 0.3, 1));
+      M.horn([[0, y - 1.8, z + 0.5], [s * 1.9, y - 0.9, z - 0.1]], [0.34, 0.2], () => lit(i > 1 ? C.glow : C.ember));
     }
   }
-  return L;
+  return M;
 }
 
 /* -------------------------------- wings ------------------------------- */
-const WZ = 4;
 const WRIST_X = 17;
 const LEAD0 = 14;
 const WRIST_Z = 21;
 
 function paintWings() {
-  const inner = newModel(WRIST_X + 2, 8, 40);
-  const outer = newModel(36, 8, 40);
-  const split = WRIST_X * K;
-  /** Voxel write in wing space: x across the span, z fore and aft (offset by WZ). */
-  const wput = (x, y, z, c) => {
-    const zz = z + WZ * K;
-    if (x < split) put(inner, x, y, zz, c);
-    else put(outer, x - split, y, zz, c);
-  };
-  const wing = { sx: 0, sy: 0, sz: 0, set: (x, y, z, c, g) => wput(x, y, z, g ? lit(c) : c) };
-
-  const tips = [
-    [0, 4],
-    [20, -2],
-    [31, 3],
-    [41, 12],
-    [48, 28],
-  ];
+  // Drawn as one sail from the shoulder, then cut at the wrist, where the outer half folds. x is the span, z fore.
+  const inner = new Sculpt(R, -3, -4, -6, WRIST_X, 8, 34);
+  const outer = new Sculpt(R, WRIST_X, -4, -6, 52, 8, 34);
+  const both = (fn) => [inner, outer].forEach(fn);
+  const tips = [[0, 4], [20, -2], [31, 3], [41, 12], [48, 28]];
   const trailing = (x) => {
     for (let i = 0; i < tips.length - 1; i++) {
       const [x0, z0] = tips[i];
       const [x1, z1] = tips[i + 1];
-      if (x >= x0 && x <= x1) {
-        const u = (x - x0) / Math.max(1, x1 - x0);
-        const len = Math.hypot(x1 - x0, z1 - z0);
-        // Each panel scallops in between its finger tips.
-        const bow = i === 0 ? Math.sin(u * Math.PI) * 1.6 : Math.sin(u * Math.PI) * len * 0.24;
-        return z0 + (z1 - z0) * u + bow * (i === tips.length - 2 ? 0.25 : 1);
-      }
+      if (x < x0 || x > x1) continue;
+      const u = (x - x0) / Math.max(1, x1 - x0);
+      // Each panel scallops in between its finger tips.
+      const bow = i === 0 ? 2.2 : Math.hypot(x1 - x0, z1 - z0) * (i === tips.length - 2 ? 0.07 : 0.26);
+      return z0 + (z1 - z0) * u + Math.sin(u * Math.PI) * bow;
     }
-    return 28;
+    return x < 0 ? 4 : 28;
   };
-  const leading = (x) => {
-    if (x <= WRIST_X) return LEAD0 + (x / WRIST_X) * (WRIST_Z - LEAD0) + Math.sin((x / WRIST_X) * Math.PI) * 1.6;
-    return WRIST_Z + ((x - WRIST_X) / (48 - WRIST_X)) ** 1.35 * 7.4;
+  const leading = (x) => (x <= WRIST_X ? LEAD0 + (x / WRIST_X) * (WRIST_Z - LEAD0) + Math.sin((x / WRIST_X) * Math.PI) * 1.6 : WRIST_Z + ((x - WRIST_X) / (48 - WRIST_X)) ** 1.35 * 7.4);
+  const fingers = [[WRIST_X, WRIST_Z, 48, 28], [WRIST_X, WRIST_Z, 41, 12], [WRIST_X, WRIST_Z, 31, 3], [WRIST_X, WRIST_Z, 20, -2], [0, LEAD0 - 2, 2, 5]];
+  const nearBone = (x, z) => Math.min(...fingers.map(([x0, z0, x1, z1]) => {
+    const t = clamp01(((x - x0) * (x1 - x0) + (z - z0) * (z1 - z0)) / ((x1 - x0) ** 2 + (z1 - z0) ** 2));
+    return Math.hypot(x - x0 - t * (x1 - x0), z - z0 - t * (z1 - z0));
+  }));
+  // The skin bellies up between the bones, and lies flat at the wrist so that the fold has no step in it.
+  const lift = (x, z) => 0.5 * Math.min(nearBone(x, z), Math.max(0, z - trailing(x)) * 0.5, Math.abs(x - WRIST_X), 5) * 0.94;
+  const sail = skin([0.4, -1, -5, 47.6, 5, 30], (x, y, z) => [x, z, (y - lift(x, z)) * 0.86], (x, z) => Math.max(trailing(x) - z, z - leading(x)) * 0.7, 0.92);
+  const skinC = (x, y, z) => {
+    const d = Math.min(nearBone(x, z), leading(x) - z);
+    const hem = z - trailing(x);
+    // Fire burns along the hem and licks up the skin between the bones.
+    const a = Math.atan2(z - WRIST_Z, x - WRIST_X);
+    const lick = hem - 1.7 * Math.max(0, Math.cos(a * 30)) ** 5 - Math.min(d, 3) * 0.16;
+    if (hem < 0.55) return lit(C.glowHi);
+    if (lick < 0.7) return lit(C.glow);
+    if (lick < 1.35) return lit(C.ember);
+    if (lick < 2.1) return 0x8a2440;
+    if (lick < 3) return 0x5a1c64;
+    const fold = Math.cos(a * 30);
+    return tone(C.sail, clamp01(Math.min(d, 6) * 0.13 + fold * 0.14 + clamp01(hem / 26) * 0.14), 1);
   };
-  const fingers = [
-    [WRIST_X, WRIST_Z, 48, 28],
-    [WRIST_X, WRIST_Z, 41, 12],
-    [WRIST_X, WRIST_Z, 31, 3],
-    [WRIST_X, WRIST_Z, 20, -2],
-    [0, LEAD0 - 2, 2, 5],
-  ];
-  const nearBone = (x, z) => {
-    let best = 99;
-    for (const [x0, z0, x1, z1] of fingers) {
-      const dx = x1 - x0;
-      const dz = z1 - z0;
-      const t = clamp(((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz), 0, 1);
-      best = Math.min(best, Math.hypot(x - (x0 + t * dx), z - (z0 + t * dz)));
-    }
-    return best;
-  };
-
-  // Billow the membrane between each pair of fingers. Two layers bridge the
-  // single-voxel steps in height, returning to the hinge plane at the wrist.
-  for (let hx = K; hx <= 47 * K; hx++) {
-    const x = (hx + 0.5) / K;
-    const zt = Math.ceil(trailing(x) * K);
-    const zl = Math.floor(leading(x) * K);
-    for (let hz = zt; hz <= zl; hz++) {
-      const z = (hz + 0.5) / K;
-      const d = Math.min(nearBone(x, z), (zl - hz) / K);
-      const hem = (hz - zt) / K;
-      const height = Math.min(d, hem * 0.48, Math.abs(x - WRIST_X), 5);
-      const y = Math.floor(2.5 * K + height * 0.94);
-      // Radial folds pick up the light. A band of fire follows the scallops
-      // and tapers to streaks where the membrane pulls taut over each spar.
-      const angle = Math.atan2(z - WRIST_Z, x - WRIST_X);
-      const fold = Math.cos(angle * 32 + Math.sin(hem * 0.4) * 0.55);
-      const edge = hem - Math.max(0, 4 - d) * 1.25 - Math.max(0, fold) ** 6 * 2;
-      let c;
-      if (hem < 0.5) c = lit(C.glowHi);
-      else if (d < 0.86) c = C.m0;
-      else if (edge < 0.6) c = lit(edge < -1 ? C.glow : C.ember);
-      else if (edge < 1.5) c = 0xae3436;
-      else if (edge < 2.5) c = 0x7c2556;
-      else {
-        const t = clamp(d / 6 + fold * 0.12 + (hash3(hx >> 1, 0, hz >> 1, 70) - 0.5) * 0.13, 0, 1);
-        c = t < 0.23 ? C.m0 : t < 0.44 ? C.m1 : t < 0.64 ? C.m2 : t < 0.86 ? C.m3 : C.mPale;
-        if (fold > 0.95 && d > 2 && edge < 6) c = C.mPink;
-      }
-      wput(hx, y, hz, c);
-      wput(hx, y + 1, hz, c);
-    }
-  }
-
-  // Arm and finger bones: black rock with a molten line along each.
-  const boneC = (seed) => (t, x, y, z) => plate(x, y, z, seed);
-  const bone = (pts, r0, r1, seed) => {
-    tube(wing, pts.map(([x, z]) => [x, 3, z]), r0, r1, boneC(seed));
-    // Lava runs in a dotted seam along the top of the bone.
-    const P = pts.map(([x, z]) => [x * K, z * K]);
-    for (let i = 0; i < P.length - 1; i++) {
-      const n = Math.ceil(Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]));
-      for (let j = 0; j <= n; j++) {
-        const u = j / n;
-        const hx = Math.round(P[i][0] + (P[i + 1][0] - P[i][0]) * u);
-        const hz = Math.round(P[i][1] + (P[i + 1][1] - P[i][1]) * u);
-        if (hash3(hx >> 1, 5, hz >> 1, seed) < 0.24) continue;
-        const r = Math.max(1, Math.round((r0 + (r1 - r0) * ((i + u) / (P.length - 1))) * K));
-        const c = lit(hash3(hx, 6, hz, seed) > 0.6 ? C.glowHi : C.glow);
-        wput(hx, 3 * K + r - 1, hz, c);
-        wput(hx, 3 * K - r, hz, c);
-      }
-    }
-  };
-  bone([[0, LEAD0], [8, 18.4], [WRIST_X, WRIST_Z]], 1.7, 1.35, 75);
-  bone([[WRIST_X, WRIST_Z], [34, 23.8], [49.5, 29]], 1.3, 0.4, 76);
-  bone([[WRIST_X, WRIST_Z], [30, 15.5], [42.6, 10.8]], 1, 0.35, 77);
-  bone([[WRIST_X, WRIST_Z], [25, 10.5], [32.2, 1.4]], 1, 0.35, 78);
-  bone([[WRIST_X, WRIST_Z], [19.4, 8], [20.4, -3.6]], 0.95, 0.35, 79);
-  bone([[0.5, LEAD0 - 2], [2, 5]], 0.9, 0.4, 80);
-  // Wrist knuckle, thumb claws and spikes along the leading edge.
-  blob(wing, WRIST_X, 3, WRIST_Z, 2.3, 1.9, 2.3, (x, y, z) => plate(x, y, z, 81), 81, 0.08);
-  tube(wing, curve([WRIST_X, 3.4, WRIST_Z + 1], [WRIST_X + 2.5, 4, WRIST_Z + 9], [WRIST_X + 7, 2.6, WRIST_Z + 8.6], 9), 1.45, 0.14, hornC, 0.9);
-  tube(wing, curve([WRIST_X - 1, 3.4, WRIST_Z + 1], [WRIST_X - 1.5, 4.4, WRIST_Z + 4.6], [WRIST_X - 0.2, 3.4, WRIST_Z + 6.6], 6), 0.8, 0.14, clawC, 0.9);
-  for (const x of [5, 10.5, 24, 30, 36, 42]) spike(wing, x, 3.4, leading(x) + 0.4, 0.15, 0.25, 1, x < WRIST_X ? 3.4 : 2.7, 0.88);
-  
+  both((M) => M.add(sail, skinC));
+  // Arm and finger bones: black rock, a vein of lava down the back of each.
+  const bone = (pts, r0, r1, seed) => both((M) => {
+    const line = pts.map(([x, z]) => [x, 0.5, z]);
+    M.horn(line, (t) => lerp(r0, r1, t), (t, x, y, z, n) => (n[1] > 0.93 && t < 0.94 && vnoise(x * 0.5, 0, z * 0.5, seed) > 0.34 ? lit(t < 0.6 ? C.glowHi : C.glow) : tone(C.rock, clamp01(0.3 + n[1] * 0.3), 1)));
+  });
+  bone([[0, LEAD0], [8, 18.4], [WRIST_X, WRIST_Z]], 1.8, 1.4, 75);
+  bone([[WRIST_X, WRIST_Z], [34, 23.8], [49.5, 29]], 1.35, 0.4, 76);
+  bone([[WRIST_X, WRIST_Z], [30, 15.5], [42.6, 10.8]], 1.05, 0.35, 77);
+  bone([[WRIST_X, WRIST_Z], [25, 10.5], [32.2, 1.4]], 1.05, 0.35, 78);
+  bone([[WRIST_X, WRIST_Z], [19.4, 8], [20.4, -3.6]], 1, 0.35, 79);
+  bone([[0.5, LEAD0 - 2], [2, 5]], 0.95, 0.4, 80);
+  // Wrist knuckle, thumb claws, and blades along the leading edge.
+  both((M) => {
+    M.add(ell(WRIST_X, 0.5, WRIST_Z, 2.3, 1.9, 2.3), rock(81, 0.5));
+    M.horn(bend([WRIST_X, 0.9, WRIST_Z + 1], [WRIST_X + 2.5, 2.2, WRIST_Z + 9], [WRIST_X + 7.4, 0.2, WRIST_Z + 8.8], 9), ridged(1.5, 0.2, 7), hornC(7));
+    M.horn(bend([WRIST_X - 1, 0.9, WRIST_Z + 1], [WRIST_X - 1.8, 2.2, WRIST_Z + 5], [WRIST_X - 0.4, 0.9, WRIST_Z + 7]), [0.9, 0.18], clawC);
+    for (const x of [5, 10.5, 24, 30, 36, 42]) M.horn(bend([x, 0.8, leading(x)], [x + 0.6, 1.9, leading(x) + 2], [x + 1.8, 1.4, leading(x) + (x < WRIST_X ? 4 : 3.2)], 5), [0.9, 0.18], bladeC);
+  });
   return { inner, outer };
 }
 
 /* -------------------------------- tail -------------------------------- */
-function tailSeg(w, h, len, seed, spikeH, end = 0.62) {
-  const T = newModel(w + 4, h + 5 + spikeH, len);
-  const cx = (w + 4) / 2;
-  const cy = (h + 4) / 2;
-  for (let z = 0; z < len * K; z++) {
-    const k = end + (1 - end) * (z / (len * K - 1));
-    const rw = (w / 2) * k * K;
-    const rh = (h / 2) * k * K;
-    for (let y = 0; y < (h + 4) * K; y++)
-      for (let x = 0; x < (w + 4) * K; x++) {
-        const dx = (x + 0.5 - cx * K) / rw;
-        const dy = (y + 0.5 - cy * K) / rh;
-        if (dx * dx + dy * dy > 1.02) continue;
-        // A river of lava runs under the tail, crossed by dark plates.
-        if (dy < -0.45 && Math.abs(dx) < 0.5) put(T, x, y, z, molten(Math.abs(dx) < 0.22 ? 0.6 : 0.42, z % (2 * K) === 0, x, y, z));
-        else put(T, x, y, z, plate(x, y, z, seed));
-      }
+// Each segment runs back from its joint at z = 0; `from` is how far down the tail it starts.
+function tailSeg(w, h, len, from, bladeH, end) {
+  const M = new Sculpt(R, -w, -h, -len - 1, w, h + bladeH + 2, 2);
+  const at = (z) => lerp(1, end, clamp01(-z / len));
+  const f = (x, y, z) => Math.max((Math.hypot(x / (w / 2), y / (h / 2)) - at(z)) * Math.min(w, h) * 0.5, z - 0.6, -len - z);
+  f.bb = [-w / 2, -h / 2, -len, w / 2, h / 2, 0.6];
+  const under = (x, z, n) => (n[1] < -0.5 ? Math.abs(x) / (w * 0.3 * at(z)) : 9);
+  const uv = (x, y, z, n) => [Math.atan2(n[0], n[1]) * w * 0.46 * at(z), from - z];
+  const g = gaps(uv, 3.3, 2.8);
+  M.add(f, (x, y, z, n) => {
+    const q = under(x, z, n);
+    if (q < 1) return underside(from - z, q, 0.42);
+    return hide(x, y, z - from, ...uv(x, y, z, n), 0.24 - n[1] * 0.16, clamp01(0.45 - n[1] * 0.4), 3.3, 2.8);
+  }, { deep: 0.55, relief: (x, y, z, n) => (under(x, z, n) < 1 ? ladder(from - z) : g.relief(x, y, z, n)) });
+  for (let z = -1.5; z > -len + 1; z -= 3.1) {
+    const y = (h / 2) * at(z);
+    blade(M, 0, y, z, bladeH, 0.8 + bladeH * 0.12);
+    for (const s of [-1, 1]) blade(M, s * w * 0.27 * at(z), y * 0.86, z - 1.4, bladeH * 0.48, 0.7, s * 0.7);
   }
-  for (let z = 1.4; z < len - 0.5; z += 2.6) {
-    const k = end + (1 - end) * (z / len);
-    const top = cy + (h / 2) * k - 0.6;
-    spike(T, cx, top, z, 0, 1, -0.6, spikeH + 0.6, 1.2);
-    for (const s of [-1, 1]) spike(T, cx + s * (w / 2) * k * 0.55, top - 0.6, z + 1.2, s * 0.6, 1, -0.5, spikeH * 0.45 + 0.6, 0.75);
-  }
-  scales(T, seed + 320, { cell: 3, heat: (x, y) => 0.31 - (y - cy) * 0.025 });
-  return { model: T, cx, cy, len };
+  return M;
 }
 
 /** The tail's end: a ball of cracked rock bristling with spikes, hot at every root. */
 function tailMace() {
-  const len = 30;
-  const T = newModel(26, 26, len);
-  const cx = 13;
-  const cy = 13;
-  const bz = 11;
-  tube(T, [[cx, cy, len], [cx, cy, bz + 3]], 2.3, 1.9, (t, x, y, z) => plate(x, y, z, 80));
-  blob(T, cx, cy, bz, 5, 5, 5, (x, y, z) => plate(x, y, z, 81), 81, 0.1);
-  const maceC = (t, x, y, z) => {
-    if (t < 0.16) return lit(t < 0.08 ? C.glowHi : C.glow);
-    const base = t < 0.38 ? 0x291928 : t < 0.62 ? 0x88302a : t < 0.84 ? 0xd57430 : 0xffce75;
-    return J(base, x, y, z, 82, 0.05);
-  };
-  const n = 16;
+  const M = new Sculpt(R, -14, -14, -34, 14, 14, 2);
+  const bz = -19;
+  M.horn([[0, 0, 0], [0, 0, bz + 3]], [2.3, 1.9], (t, x, y, z, n) => hide(x, y, z, Math.atan2(n[0], n[1]) * 2.2, 57 - z, 0.34, 0.4, 3, 2.6));
+  const crack = (x, y, z) => plateAt(x, y, z, 3.6, 81);
+  M.add(ell(0, 0, bz, 5.2, 5.2, 5.2), (x, y, z) => {
+    const p = crack(x, y, z);
+    return p.edge < 0.42 ? fire(0.5 + p.id * 0.5) : tone(C.rock, 0.1 + p.id * 0.5, 2);
+  }, { deep: 0.6, relief: (x, y, z) => (crack(x, y, z).edge < 0.42 ? 0.5 : 0) });
+  const n = 18;
   for (let i = 0; i < n; i++) {
     // Evenly spread directions, skipping the ones that would run back into the tail.
     const dz = 1 - (2 * (i + 0.5)) / n;
+    if (dz < -0.72) continue;
     const r = Math.sqrt(1 - dz * dz);
     const a = i * 2.39996;
-    if (dz < -0.72) continue;
-    const dir = [Math.cos(a) * r, Math.sin(a) * r, -dz];
-    const L = 5.4 + hash3(i, 2, 3, 83) * 1.6;
-    spike(T, cx + dir[0] * 3.6, cy + dir[1] * 3.6, bz + dir[2] * 3.6, dir[0], dir[1], dir[2], L + 1.4, 1.94, maceC);
+    const d = [Math.cos(a) * r, Math.sin(a) * r, -dz];
+    const l = 9.4 + hash3(i, 2, 3, 83) * 2;
+    M.horn([d.map((v, k) => v * 3.8 + (k === 2 ? bz : 0)), d.map((v, k) => v * l + (k === 2 ? bz : 0))], ridged(1.8, 0.2, 7), (t) => (t < 0.2 ? lit(t < 0.13 ? C.glowHi : C.glow) : hornC(7)(t)));
   }
-  scales(T, 340, { cell: 2.6, heat: () => 0.6 });
-  return { model: T, cx, cy, len };
+  return M;
+}
+
+/* -------------------------------- parts ------------------------------- */
+let KIND = null;
+/** Every part's geometry, carved the first time he is needed and shared after that. */
+function kind() {
+  if (KIND) return KIND;
+  const wing = paintWings();
+  // Each segment narrows to the width of the next, so the tail tapers without steps.
+  const segs = [[10, 10, 11, 0, 5, 0.8], [8, 8, 11, 11, 4.4, 0.875], [7, 7, 10, 22, 3.8, 0.72], [5, 5, 10, 32, 3.2, 0.9]];
+  KIND = {
+    body: paintBody().geometry(U0, [0, BO.y, BO.z]),
+    neck: paintNeck().geometry(U0, NO),
+    head: paintHead().geometry(U0, HO),
+    jaw: paintJaw().geometry(U0, JO),
+    thighs: [paintThigh(false, 90).geometry(U0), paintThigh(true, 95).geometry(U0)],
+    shins: [paintShin(false, 100).geometry(U0), paintShin(true, 105).geometry(U0)],
+    inner: wing.inner.geometry(U0, [0, 0, LEAD0]),
+    outer: wing.outer.geometry(U0, [WRIST_X, 0, WRIST_Z]),
+    tail: [...segs.map((s) => tailSeg(...s)), tailMace()].map((m) => m.geometry(U0)),
+    tailLen: [...segs.map((s) => s[2]), 30],
+  };
+  return KIND;
+}
+
+/** One part on its materials. The geometry belongs to the kind: Monster.dispose leaves it alone. */
+function meshFrom(geo, mat, glow) {
+  const grp = new THREE.Group();
+  for (const k of ['solid', 'glow']) {
+    if (!geo[k]) continue;
+    const m = new THREE.Mesh(geo[k], k === 'solid' ? mat : glow);
+    m.castShadow = k === 'solid';
+    m.userData.sharedGeo = true;
+    grp.add(m);
+  }
+  return grp;
 }
 
 /* --------------------------------- rig -------------------------------- */
 export function buildVolcanumDragon() {
   const mat = toonMaterial({ vertexColors: true, emissive: new THREE.Color(0x000000) });
-  const U0 = 0.05;
+  // One glowing material for the whole of him, so the animation can make the veins pulse together. The game's tone
+  // mapping would bleach molten orange to a chalky pink, so it is left out of that.
+  const glow = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+  const G = kind();
   const root = new THREE.Group();
   const bodyG = new THREE.Group();
   bodyG.position.y = 7 * U0;
   root.add(bodyG);
-  const body = meshFrom(paintBody(), BO.x, BO.y, BO.z, mat);
+  const body = meshFrom(G.body, mat, glow);
   bodyG.add(body);
 
   // Two-stage neck/head rig: the neck tracks the target while the skull can
   // counter-steer, look around, and pitch independently.
   const neck = new THREE.Group();
   neck.position.set(0, (23 - BO.y) * U0, (34 - BO.z) * U0);
-  neck.add(meshFrom(paintNeck(), BO.x, 23, 34, mat));
+  neck.add(meshFrom(G.neck, mat, glow));
   bodyG.add(neck);
   const head = new THREE.Group();
   head.position.set(0, (27 - 23) * U0, (42.8 - 34) * U0);
   head.scale.setScalar(0.86);
-  head.add(meshFrom(paintHead(), HO.x, HO.y, HO.z, mat));
+  head.add(meshFrom(G.head, mat, glow));
   neck.add(head);
   const jaw = new THREE.Group();
   jaw.position.set(0, -1.4 * U0, 4 * U0);
   jaw.rotation.x = 0.38;
-  jaw.add(meshFrom(paintJaw(), 9, 4, 3, mat));
+  jaw.add(meshFrom(G.jaw, mat, glow));
   head.add(jaw);
 
-  const { inner, outer } = paintWings();
   const wings = [];
   const wingsOuter = [];
   for (const side of [-1, 1]) {
     const g = new THREE.Group();
     g.position.set(side * 7.4 * U0, (16.4 - BO.y) * U0, (25 - BO.z) * U0);
-    const m = meshFrom(inner, 0, 2.5, LEAD0 + WZ, mat);
+    const m = meshFrom(G.inner, mat, glow);
     m.scale.x = side;
     g.add(m);
     const og = new THREE.Group();
     og.position.set(side * WRIST_X * U0, 0, (WRIST_Z - LEAD0) * U0);
-    const om = meshFrom(outer, 0, 2.5, WRIST_Z + WZ, mat);
+    const om = meshFrom(G.outer, mat, glow);
     om.scale.x = side;
     og.add(om);
     g.add(og);
@@ -768,8 +548,6 @@ export function buildVolcanumDragon() {
 
   const legs = [];
   const knees = [];
-  const thighs = [paintThigh(12, 90), paintThigh(14, 95)];
-  const shins = [paintShin(12, 100), paintShin(14, 105)];
   const spots = [
     [-6.8, 25, 0],
     [6.8, 25, 0],
@@ -780,11 +558,10 @@ export function buildVolcanumDragon() {
     const hip = new THREE.Group();
     hip.position.set(lx * U0, (8.6 - BO.y) * U0, (lz - BO.z) * U0);
     hip.scale.setScalar(0.84);
-    const w = k ? 14 : 12;
-    hip.add(meshFrom(thighs[k], w / 2, 12, 8, mat));
+    hip.add(meshFrom(G.thighs[k], mat, glow));
     const knee = new THREE.Group();
     knee.position.y = -9 * U0;
-    knee.add(meshFrom(shins[k], (w + 2) / 2, 16, 6, mat));
+    knee.add(meshFrom(G.shins[k], mat, glow));
     hip.add(knee);
     hip.rotation.x = k ? 0.45 : -0.55;
     knee.rotation.x = k ? -0.7 : 0.85;
@@ -794,23 +571,16 @@ export function buildVolcanumDragon() {
   });
 
   const tail = [];
-  // Each segment narrows to the width of the next, so the tail tapers without steps.
-  const segs = [tailSeg(10, 10, 11, 30, 5, 0.8), tailSeg(8, 8, 11, 31, 4.4, 0.875), tailSeg(7, 7, 10, 32, 3.6, 0.72), tailSeg(5, 5, 10, 33, 3, 0.9), tailMace()];
   let parent = bodyG;
-  segs.forEach((s, i) => {
+  G.tail.forEach((s, i) => {
     const g = new THREE.Group();
-    g.position.set(0, i === 0 ? (8 - BO.y) * U0 : 0, i === 0 ? (3 - BO.z) * U0 : -(segs[i - 1].len - 0.5) * U0);
-    g.rotation.x = i === 0 ? -0.32 : i === segs.length - 1 ? 0.48 : -0.06 + i * 0.05;
-    g.add(meshFrom(s.model, s.cx, s.cy, s.len, mat));
+    g.position.set(0, i === 0 ? (8 - BO.y) * U0 : 0, i === 0 ? (3 - BO.z) * U0 : -(G.tailLen[i - 1] - 0.5) * U0);
+    g.rotation.x = i === 0 ? -0.32 : i === G.tail.length - 1 ? 0.48 : -0.06 + i * 0.05;
+    g.add(meshFrom(s, mat, glow));
     parent.add(g);
     parent = g;
     tail.push(g);
   });
 
-  // Every emissive (lava) material, so the animation can make the veins pulse.
-  const glowMats = [];
-  root.traverse((o) => {
-    if (o.isMesh && o.material?.isMeshBasicMaterial && !glowMats.includes(o.material)) glowMats.push(o.material);
-  });
-  return { root, mat, parts: { body, bodyG, neck, head, jaw, legs, knees, tail, wings, wingsOuter, glowMats } };
+  return { root, mat, parts: { body, bodyG, neck, head, jaw, legs, knees, tail, wings, wingsOuter, glowMats: [glow] } };
 }

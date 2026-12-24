@@ -58,6 +58,6 @@ test('the den has lavafalls, fissures, smoke, embers, heat haze and a dressed ne
   const d = src('../src/world/volcanoDen.js');
   assert.equal(V.falls.length, 3);
   for (const [fx, fz] of V.falls) assert.equal(plan.lava[Math.floor(fz) * V.w + Math.floor(fx)], 1, 'each fall lands in a pool');
-  for (const marker of ['lavafalls', 'glowing fissures', 'heat haze', '-- smoke --', "Volcanum's nest", "kind: 'ember'"]) assert.ok(d.includes(marker), marker);
-  assert.match(d, /if \(crater\) h = beyond < 2 \? 7\.2/, 'the crater wall behind Volcanum climbs in terraces');
+  for (const marker of ['volcano-lavafalls', 'Glowing fissures', 'heat haze', 'volcano-smoke', "Volcanum's nest", 'volcano-embers']) assert.ok(d.includes(marker), marker);
+  assert.match(d, /let h = beyond < 2 \? 7\.2/, 'the crater wall behind Volcanum climbs in terraces');
 });

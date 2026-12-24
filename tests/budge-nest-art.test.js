@@ -5,7 +5,7 @@ import { budgeKind, buildBudge } from '../src/entities/budgeModel.js';
 test('Budge Nest dragons share geometry but keep separate rig and damage state', () => {
   for (const kind of ['green', 'giant']) {
     const { geo, tris } = budgeKind(kind);
-    assert.ok(tris < 60000, kind + ' exceeds the nest mesh budget');
+    assert.ok(tris < (kind === 'giant' ? 160000 : 60000), kind + ' exceeds the nest mesh budget');
     assert.ok(geo.wing.glow && geo.wing.solid);
     const a = buildBudge(kind);
     const b = buildBudge(kind);

@@ -1,6 +1,6 @@
 // Screenshots of a den in a local (guest) hunt: from the game's own camera as a hunter sees it, and from fixed cameras.
 // Run: DEN=varkarn|titanfold|emberdeep|tide|morrowgaunt|bellwarden node agent-logs/den-looks/look.mjs <tag>
-// ROOT=checkout to photograph; HUD=1 keeps the health bars; ONLY=arrive,boss; OUT=dir; WAIT=ms per view; W/H=size; PORT. The views are in views.mjs beside this file.
+// ROOT=checkout to photograph; HUD=1 keeps the health bars; ONLY=arrive,boss; OUT=dir; WAIT=ms per view; W/H=size; PORT; HOUR=0..24 holds the hour, for a den under the open sky. The views are in views.mjs beside this file.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 const HERE = new URL('.', import.meta.url).pathname;
@@ -11,6 +11,7 @@ const PORT = Number(process.env.PORT || 4391);
 const TAG = process.argv[2] || 'now';
 const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null;
 const WAIT = Number(process.env.WAIT || 5000);
+const HOUR = process.env.HOUR ? Number(process.env.HOUR) : null;
 const SIZE = { width: Number(process.env.W || 1280), height: Number(process.env.H || 720) };
 const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright');
 const { createServer } = await import(`${ROOT}/node_modules/vite/dist/node/index.js`);
@@ -35,8 +36,12 @@ try {
     const c = g.roster.chars[0]; g.charSelect.selectedId = c.id; g.enterWorld(c);
   });
   await page.waitForFunction(() => window.__game?.started, null, { timeout: 120000 });
-  const info = await page.evaluate(async (DEN) => {
+  const info = await page.evaluate(async ([DEN, HOUR]) => {
     const g = window.__game;
+    if (HOUR !== null) {
+      const set = g.sky.setHour.bind(g.sky);
+      g.sky.setHour = () => set(HOUR);
+    }
     const den = g.world.dens.find((d) => d.kind === DEN);
     const orig = g.renderer.render.bind(g.renderer);
     window.__draw = false;
@@ -77,7 +82,7 @@ try {
     }, 30);
     return { w: den.w, d: den.d, spawn: den.spawn, nest: den.nest, origin: den.origin, name: den.name, lights: den.lights.length, builtMs: built,
       mobs: g.monsters.filter((m) => den.contains(m.x, m.z)).length };
-  }, DEN);
+  }, [DEN, HOUR]);
   console.log(JSON.stringify(info));
   const { x: ox, z: oz } = info.origin;
   for (const [name, v] of Object.entries(views)) {

@@ -2099,7 +2099,8 @@ export class Monster {
         headX = -0.42 * wk;
         jawX = 0.2 + 0.75 * wk;
         lean = -0.14 * wk;
-        this.model.mat.emissive.setRGB(0.28 + Math.sin(t * 34) * 0.12, 0.07, 0);
+        // A quick red pulse, dim enough that the scales still show through it.
+        this.model.mat.emissive.setRGB(0.075 + Math.sin(t * 34) * 0.035, 0.012, 0);
         if (this.atk === 'spit') g.vfx.glowNow(this.x + Math.sin(this.yaw) * 1.4, this.y + 1.05, this.z + Math.cos(this.yaw) * 1.4, 0xff8a1e, 0.6 + wk * 1.6, 0.9);
         for (const { R } of monsterEvents(this, 'spit', 36, this.atk === 'spit')) {
           g.fx.emit(this.x + Math.sin(this.yaw) * 1.4, this.y + 1.05, this.z + Math.cos(this.yaw) * 1.4, (R() - 0.5) * 0.8, 0.8 + R(), (R() - 0.5) * 0.8, [0xff9a2a, 0xffe27a][R() < 0.5 ? 0 : 1], 0.09, 0.35, -1);
@@ -2153,6 +2154,12 @@ export class Monster {
       p.head.rotation.y += (headY + this.lookSm - p.head.rotation.y) * Math.min(1, dt * 6);
       p.jaw.rotation.x += (jawX - p.jaw.rotation.x) * Math.min(1, dt * 22);
       p.bodyG.rotation.x += (lean - p.bodyG.rotation.x) * Math.min(1, dt * 12);
+      // Rearing, the forelegs go up with the trunk, paws hanging, and come down with it. Their hips are 4 above and 6.5 ahead of its hinge.
+      const rear = Math.min(0, p.bodyG.rotation.x);
+      for (const l of p.legs.slice(0, 2)) {
+        l.position.y = (6 + 4 * Math.cos(rear) - 6.5 * Math.sin(rear)) * 0.054;
+        l.position.z = (4 * Math.sin(rear) + 6.5 * Math.cos(rear)) * 0.054;
+      }
       o.scale.setScalar(spawnS * this.baseScale);
     } else if (this.type === 'darksycledragon' || this.type === 'volcanum') {
       const lava = this.type === 'volcanum';
@@ -2289,7 +2296,8 @@ export class Monster {
       const gathers = monsterEvents(this, 'gather', 40, gather > 0);
       if (gather > 0) {
         const pulse = 0.18 + gather * 0.25 + Math.sin(t * 30) * 0.06;
-        this.model.mat.emissive.setRGB(lava ? pulse * 1.1 : pulse * 0.6, lava ? pulse * 0.35 : pulse * 0.2, lava ? pulse * 0.05 : pulse);
+        // Volcanum reddens like iron in a forge, no further: any brighter and his scales wash out to one flat colour.
+        this.model.mat.emissive.setRGB(lava ? pulse * 0.13 : pulse * 0.6, lava ? pulse * 0.014 : pulse * 0.2, lava ? 0 : pulse);
         const reach = lava ? 2.4 * this.baseScale * 0.55 : 2.2;
         const mx = this.x + Math.sin(this.yaw) * reach;
         const mz = this.z + Math.cos(this.yaw) * reach;

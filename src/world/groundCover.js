@@ -298,6 +298,26 @@ vCover = iTone.rgb * mix(COVER_ROOT, COVER_TIP, aTip);`);
   return m;
 }
 
+/**
+ * Grass for a den under the open sky, on ground of its own: `tufts` lists { x, y, z, yaw, color: [r, g, b] in linear light,
+ * size } in world metres. The same blades as the world's, drawn as near the hunter and bent by the same wind.
+ */
+export function meadowField(tufts, name) {
+  const g = bladeGeometry();
+  const at = new THREE.InstancedInterleavedBuffer(new Float32Array(tufts.flatMap((t) => [t.x, t.y, t.z, t.yaw, ...t.color, t.size])), STRIDE);
+  g.setAttribute('iAt', new THREE.InterleavedBufferAttribute(at, 4, 0));
+  g.setAttribute('iTone', new THREE.InterleavedBufferAttribute(at, 4, 4));
+  g.instanceCount = tufts.length;
+  const m = coverMaterial();
+  m.defines = { ...m.defines, COVER_ROOT: '0.66', COVER_TIP: '1.42', COVER_SWAYS: '' };
+  m.customProgramCacheKey = () => 'ground-cover-blade';
+  const mesh = new THREE.Mesh(g, m);
+  mesh.name = name;
+  mesh.frustumCulled = false;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
 export class GroundCover {
   constructor(world) {
     this.world = world;
