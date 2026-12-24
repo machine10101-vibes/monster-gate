@@ -515,6 +515,200 @@ export function buildLilyPad(seed, flower = false) {
   return bundle([[M, 0.1, 6, 0, 6]]);
 }
 
+/**
+ * A stand of cattails: a dozen stems of uneven height with strap leaves bending outward, the taller ones carrying
+ * a brown seed head under a pale spike. `seed` picks the stand; the three stands differ in width and height.
+ */
+export function buildCattail(seed) {
+  const rng = new RNG(seed * 13 + 5);
+  const M = new VoxelModel(17, 30, 17);
+  const stems = 8 + (seed % 3) * 3;
+  for (let i = 0; i < stems; i++) {
+    const a = rng.next() * Math.PI * 2;
+    const r = rng.range(0.5, 5.2);
+    const bx = Math.round(8 + Math.cos(a) * r);
+    const bz = Math.round(8 + Math.sin(a) * r);
+    const head = i % 3 !== 2;
+    const h = head ? rng.int(17, 26) : rng.int(9, 17);
+    // Leaves lean out from the middle of the stand as they rise.
+    const lean = head ? 0 : rng.range(0.1, 0.24);
+    for (let y = 0; y < h; y++) {
+      const x = Math.round(bx + Math.cos(a) * lean * y);
+      const z = Math.round(bz + Math.sin(a) * lean * y);
+      const t = y / h;
+      const c = y < 2 ? 0x3d6b2c : mix(0x4f8f38, head ? 0x7fae4a : 0x9cc85a, t);
+      M.set(x, y, z, J(c, x, y, z, seed, 0.08));
+    }
+    if (head) {
+      for (let y = h - 6; y < h - 1; y++) {
+        const c = J(y === h - 6 || y === h - 2 ? 0x5a3a1e : 0x6f4a26, bx, y, bz, seed, 0.06);
+        M.set(bx, y, bz, c);
+        // A seed head is thicker than its stem.
+        if (y > h - 6 && y < h - 2) {
+          M.set(bx + 1, y, bz, shade(c, 0.9));
+          M.set(bx, y, bz + 1, shade(c, 1.08));
+        }
+      }
+      M.set(bx, h - 1, bz, 0xd8cf9a);
+      M.set(bx, h, bz, 0xd8cf9a);
+    }
+  }
+  return bundle([[M, 0.075, 8.5, 0, 8.5]]);
+}
+
+/** Stones at a waterline: three to six rounded cobbles of different sizes, the low ones dark and wet, one or two mossed. */
+export function buildShorePebbles(seed, tone = 'grey') {
+  const rng = new RNG(seed * 29 + 3);
+  const M = new VoxelModel(22, 7, 22);
+  const n = 3 + (seed % 4);
+  const base = tone === 'sand' ? [0xb9a27c, 0xa48a62, 0xcbb894] : tone === 'dark' ? [0x4a4a52, 0x5c5b63, 0x3a3940] : [0x8a8d92, 0x73777c, 0xa3a5a6];
+  for (let i = 0; i < n; i++) {
+    const a = rng.next() * Math.PI * 2;
+    const r = i === 0 ? 0 : rng.range(3.5, 8);
+    const cx = 11 + Math.cos(a) * r;
+    const cz = 11 + Math.sin(a) * r;
+    const rx = i === 0 ? rng.range(2.6, 3.6) : rng.range(1.3, 2.6);
+    const rz = rx * rng.range(0.7, 1.25);
+    const ry = Math.min(3.4, rx * rng.range(0.55, 0.8));
+    const col = base[i % 3];
+    const moss = tone === 'grey' && rng.next() < 0.3;
+    blob(M, cx, ry * 0.35, cz, rx, ry, rz, (x, y, z) => {
+      if (y < 0) return null;
+      let c = shade(col, 0.9 + hash3(x >> 1, y, z >> 1, seed + i) * 0.2);
+      if (y === 0) c = shade(c, 0.72);
+      if (moss && y >= ry * 0.9 && hash3(x, y, z, seed + 40) > 0.35) c = mix(0x4f8a3c, 0x6aa24a, hash3(x, y, z, seed + 41));
+      return c;
+    }, seed + i * 7, 0.22);
+  }
+  return bundle([[M, 0.085, 11, 0, 11]]);
+}
+
+/**
+ * Driftwood thrown up by the sea: a bare, salt-bleached limb, crooked, with a fork and the stubs of old branches,
+ * silver-grey along the top and darker where it lies in the sand.
+ */
+export function buildDriftwood(seed) {
+  const rng = new RNG(seed * 31 + 7);
+  const M = new VoxelModel(34, 12, 16);
+  const pale = (x, y, z, t) => {
+    const grain = hash3(x >> 2, y, z, seed + 2);
+    let c = grain < 0.25 ? 0x8f8676 : grain > 0.8 ? 0xd9d2c0 : 0xb9b09c;
+    c = shade(c, 0.88 + t * 0.2);
+    return J(c, x, y, z, seed, 0.04);
+  };
+  // The limb: a slow bend along its length, tapering to one end.
+  const bend = rng.range(-0.012, 0.012);
+  const rise = rng.range(0.02, 0.08);
+  let fork = 10 + Math.floor(rng.next() * 8);
+  for (let x = 1; x < 33; x++) {
+    const r = 2.5 - (x / 33) * 1.4;
+    const cz = 8 + bend * (x - 16) ** 2 - 2;
+    const cy = 2.2 + rise * x * 0.5;
+    for (let y = 0; y < 10; y++)
+      for (let z = 0; z < 16; z++) {
+        const d = Math.hypot(y + 0.5 - cy, z + 0.5 - cz);
+        if (d <= r) M.set(x, y, z, pale(x, y, z, (y - cy + r) / (2 * r)));
+      }
+    if (x === 1 || x === 32) continue;
+  }
+  // The fork: a thinner arm leaving the limb at an angle and lifting off the sand.
+  for (let k = 0; k < 13; k++) {
+    const x = fork + k;
+    const z = Math.round(8 + bend * (fork - 16) ** 2 - 2 + 1 + k * 0.62);
+    const y = Math.round(2.6 + k * 0.42);
+    if (x > 32 || z > 14 || y > 10) break;
+    M.set(x, y, z, pale(x, y, z, 0.8));
+    M.set(x, y - 1, z, pale(x, y - 1, z, 0.4));
+    if (k < 7) M.set(x, y, z + 1, pale(x, y, z + 1, 0.6));
+  }
+  // Stubs.
+  for (let k = 0; k < 3; k++) {
+    const x = 5 + Math.floor(rng.next() * 22);
+    const z = Math.round(8 + bend * (x - 16) ** 2 - 2);
+    const top = Math.round(2.2 + rise * x * 0.5 + 2.2);
+    M.set(x, top, z, 0x8f8676);
+    M.set(x, top + 1, z, 0xd9d2c0);
+  }
+  return bundle([[M, 0.1, 17, 0, 8]]);
+}
+
+/**
+ * What the tide leaves on a beach, by seed: 0 a fan shell, ribbed, cream to rose; 1 a starfish, five arms, orange
+ * with a paler middle; 2 a whelk, a spiral cone banded brown and cream; 3 a scatter of small shells.
+ */
+export function buildBeachFind(seed) {
+  const M = new VoxelModel(13, 5, 13);
+  const kind = seed % 4;
+  if (kind === 0) {
+    for (let z = 2; z < 11; z++)
+      for (let x = 1; x < 12; x++) {
+        const dx = x + 0.5 - 6.5;
+        const dz = z + 0.5 - 2;
+        const r = Math.hypot(dx, dz);
+        const a = Math.atan2(dz, dx);
+        if (r > 8.2 || a < 0.5 || a > Math.PI - 0.5) continue;
+        const rib = Math.floor((a / Math.PI) * 11) % 2 === 0;
+        const c = mix(rib ? 0xf6e7d2 : 0xe9b9a6, 0xd98f8a, Math.min(1, r / 9) * (rib ? 0.2 : 0.6));
+        M.set(x, 0, z, c);
+        if (r > 2.5 && r < 6.5 && rib) M.set(x, 1, z, shade(c, 1.06));
+      }
+    M.set(6, 0, 2, 0xc98a72);
+    M.set(6, 1, 2, 0xc98a72);
+  } else if (kind === 1) {
+    for (let arm = 0; arm < 5; arm++) {
+      const a = (arm / 5) * Math.PI * 2 + 0.3;
+      for (let k = 0; k < 6; k++) {
+        const x = Math.round(6 + Math.cos(a) * k);
+        const z = Math.round(6 + Math.sin(a) * k);
+        const c = mix(0xf0a03c, 0xd9662a, k / 6);
+        M.set(x, 0, z, c);
+        if (k < 3) {
+          M.set(Math.round(6 + Math.cos(a + 0.5) * k), 0, Math.round(6 + Math.sin(a + 0.5) * k), c);
+          M.set(x, 1, z, mix(0xf7c46a, 0xf0a03c, k / 3));
+        }
+      }
+    }
+    M.set(6, 1, 6, 0xf7d58a);
+  } else if (kind === 2) {
+    for (let x = 2; x < 11; x++) {
+      const r = 0.6 + (x - 2) * 0.3;
+      for (let y = 0; y < 5; y++)
+        for (let z = 3; z < 10; z++) {
+          const d = Math.hypot(y + 0.5 - 1.6, z + 0.5 - 6.5);
+          if (d > r) continue;
+          M.set(x, y, z, J(x % 3 === 0 ? 0x8a5a3a : y > 1 ? 0xf2e2c6 : 0xd9c3a0, x, y, z, seed, 0.05));
+        }
+    }
+    M.set(11, 1, 6, 0x5a3a2a);
+  } else {
+    const rng = new RNG(seed * 7 + 1);
+    for (let i = 0; i < 6; i++) {
+      const x = rng.int(1, 11);
+      const z = rng.int(1, 11);
+      const c = [0xf6e7d2, 0xe9b9a6, 0xcfd6dc, 0xf2d9a0][i % 4];
+      M.set(x, 0, z, c);
+      if (i % 2) M.set(x + 1, 0, z, shade(c, 0.9));
+    }
+  }
+  return bundle([[M, 0.07, 6.5, 0, 6.5]]);
+}
+
+/** Wrack on the tide line: a low tangle of kelp, olive and brown, with a few pale floats and a strand or two trailing off. */
+export function buildSeaweed(seed) {
+  const rng = new RNG(seed * 37 + 9);
+  const M = new VoxelModel(24, 4, 14);
+  for (let i = 0; i < 46; i++) {
+    const x = Math.round(12 + (rng.next() + rng.next() - 1) * 10);
+    const z = Math.round(7 + (rng.next() + rng.next() - 1) * 4.5);
+    const pick = rng.next();
+    const c = pick < 0.45 ? 0x4f5a26 : pick < 0.8 ? 0x6b5a2a : 0x3a4420;
+    M.set(x, 0, z, J(c, x, 0, z, seed, 0.1));
+    if (rng.next() < 0.3) M.set(x, 1, z, J(shade(c, 1.15), x, 1, z, seed, 0.1));
+    if (rng.next() < 0.06) M.set(x, 1, z, 0xc9c07a);
+  }
+  return bundle([[M, 0.1, 12, 0, 7]]);
+}
+
 /* ------------------------------------------------------------------ */
 /* Village props                                                       */
 /* ------------------------------------------------------------------ */

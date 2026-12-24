@@ -20,12 +20,15 @@ export function weatherRock(lands) {
     for (let k = 0; k < 3; k++) sand[k] /= n;
     const look = lookOf(land);
     for (let i = 0; i < top.length; i++) {
-      const rock = top[i] === TILE.STONE || top[i] === TILE.GRAVEL;
+      const mossy = top[i] === TILE.MOSS_STONE;
+      const rock = top[i] === TILE.STONE || top[i] === TILE.GRAVEL || mossy;
       if (!rock || pathMask[i] || zone[i] === ZONE.MINE || zone[i] === ZONE.WATER) continue;
+      // No moss grows on desert rock: a mossed ledge is drawn as the bare stone beside it.
+      if (mossy) look.top[i] = TILE.STONE;
       const x = land.x0 + (i % W);
       const z = land.z0 + ((i / W) | 0);
       const drift = valueNoise(x * 0.075, z * 0.05, 5721) * 0.62 + valueNoise(x * 0.21, z * 0.16, 5723) * 0.38;
-      if (top[i] === TILE.STONE && slope[i] < 0.75 && drift > 0.47) {
+      if (top[i] !== TILE.GRAVEL && slope[i] < 0.75 && drift > 0.47) {
         look.top[i] = TILE.SAND;
         for (let k = 0; k < 3; k++) look.tint[i * 3 + k] = sand[k];
       } else {

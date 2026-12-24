@@ -41,6 +41,7 @@ import { CAS_DENS } from '../data/casindoraDens.js';
 import { attachInstanceLife } from './instanceLife.js';
 import { buildFishingVillage, reserveFishingPiers } from './fishingVillage.js';
 import { blendWoodEdges } from './woodEdge.js';
+import { dressShores } from './shoreLife.js';
 import { buildFishingCharterDen } from './fishingCharterDen.js';
 import { TIDE_FALLS, inFallsLake, overLip, buildFallsLake, buildFalls } from './tideFalls.js';
 import { dressFalenstine, buildFalenstineKeep } from './falenstine.js';
@@ -761,6 +762,12 @@ export class World {
       console.warn('MG wood edges skipped', e);
     }
     this.treeLog = null;
+    // And the water's edge: reeds, lilies and stones on fresh water, the tide's leavings on the beaches.
+    try {
+      this.shoreLife = dressShores(this);
+    } catch (e) {
+      console.warn('MG shore life skipped', e);
+    }
     this.finalize();
     this.buildMinimap();
     // The rest of Casindora: built around the hunter once they travel there (see casindoraStream.js).
@@ -802,6 +809,13 @@ export class World {
       logs: [1, 2].map((s) => M.buildLog(s)),
       reeds: [1, 2, 3].map((s) => M.buildReed(s)),
       lily: [M.buildLilyPad(1), M.buildLilyPad(2), M.buildLilyPad(3, true)],
+      cattails: [1, 2, 3].map((s) => M.buildCattail(s)),
+      pebbles: [1, 2, 3, 4].map((s) => M.buildShorePebbles(s)),
+      pebblesSand: [1, 2].map((s) => M.buildShorePebbles(s + 4, 'sand')),
+      pebblesDark: [1, 2].map((s) => M.buildShorePebbles(s + 6, 'dark')),
+      driftwood: [1, 2, 3].map((s) => M.buildDriftwood(s)),
+      beachFinds: [0, 1, 2, 3, 4, 5, 7].map((s) => M.buildBeachFind(s)),
+      seaweed: [1, 2].map((s) => M.buildSeaweed(s)),
       torch: M.buildTorch(1),
       torchPurple: M.buildTorch(2, [0xb55cff, 0xe3b8ff]),
       lamp: M.buildStreetLamp(1),
