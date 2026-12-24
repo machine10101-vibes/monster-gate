@@ -14,7 +14,8 @@ import { HURLED_ROCK, OGRE } from '../data/cyclopsKing.js';
 import { EMBER_BOLT, MAGMA } from '../data/magmaLord.js';
 import { HELL, HELL_BOLT } from '../data/pitTyrant.js';
 import { SUN, TOMB_BOLT } from '../data/greatSphinx.js';
-import { buildChainWarden, buildCinderThrall, buildCyclopsBrute, buildCyclopsHurler, buildEmbalmer, buildEmberCaster, buildFlamecaller, buildFurnaceWarden, buildHellcaller, buildHerdmaster, buildRavager, buildStoneSeer, buildSunVizier, buildTombJackal } from './giantModel.js';
+import { BLOOD, BLOOD_BOLT, BRASS, GRAND_MOBS, STAR_BOLT } from '../data/grandBosses.js';
+import { buildBrassSentinel, buildCastleHalberd, buildChainWarden, buildCinderThrall, buildCyclopsBrute, buildCyclopsHurler, buildEmbalmer, buildEmberCaster, buildFlamecaller, buildFurnaceWarden, buildHellcaller, buildHerdmaster, buildPaleFootman, buildRavager, buildRedHandmaid, buildSpringwinder, buildStarReader, buildStoneSeer, buildSunVizier, buildTombJackal } from './giantModel.js';
 import { monsterDice, monsterEvents } from './monsterDice.js';
 import { blowTime, worldBlow } from './blow.js';
 import { castPose, swingPose } from './strokes.js';
@@ -58,9 +59,9 @@ const BONES = [0xd9cfb4, 0xe6dcc2, 0xa09474, 0x6aff9a];
 
 /** The poses here keep the blow's own time (src/entities/strokes.js): Monster.animate need not show them ahead of it. */
 export const LEAD = 0;
-export const TYPES = new Set(['pirate', 'cursedpirate', 'corsair', 'drownedpirate', 'gunner', 'firstmate', 'darkelfblade', 'darkelfhexer', 'shadowguard', 'darkdwarfaxe', 'darkdwarfbolt', 'slagmaster', 'cyclopsbrute', 'cyclopshurler', 'herdmaster', 'stoneseer', 'cinderthrall', 'embercaster', 'furnacewarden', 'flamecaller', 'hellbrute', 'hellcaller', 'chainwarden', 'tombjackal', 'embalmer', 'sunvizier']);
-/** Those who stand off and shoot down a marked line: the gunner's pistol, the hexer's bolt of shadow, the arbalest's crossbow, a giant's boulder, a cinderkin's fire, a demon's burning skull, the tomb's scarabs and its noon. */
-const SHOOTERS = new Set(['gunner', 'darkelfhexer', 'darkdwarfbolt', 'cyclopshurler', 'stoneseer', 'embercaster', 'flamecaller', 'hellcaller', 'embalmer', 'sunvizier']);
+export const TYPES = new Set(['pirate', 'cursedpirate', 'corsair', 'drownedpirate', 'gunner', 'firstmate', 'darkelfblade', 'darkelfhexer', 'shadowguard', 'darkdwarfaxe', 'darkdwarfbolt', 'slagmaster', 'cyclopsbrute', 'cyclopshurler', 'herdmaster', 'stoneseer', 'cinderthrall', 'embercaster', 'furnacewarden', 'flamecaller', 'hellbrute', 'hellcaller', 'chainwarden', 'tombjackal', 'embalmer', 'sunvizier', 'brasssentinel', 'starreader', 'springwinder', 'palefootman', 'redhandmaid', 'castlehalberd']);
+/** Those who stand off and shoot down a marked line: the gunner's pistol, the hexer's bolt of shadow, the arbalest's crossbow, a giant's boulder, a cinderkin's fire, a demon's burning skull, the tomb's scarabs and its noon, a star, a drop of blood. */
+const SHOOTERS = new Set(['gunner', 'darkelfhexer', 'darkdwarfbolt', 'cyclopshurler', 'stoneseer', 'embercaster', 'flamecaller', 'hellcaller', 'embalmer', 'sunvizier', 'starreader', 'redhandmaid']);
 /** The dark elves: their steel leaves violet light, not gold. */
 const ELVES = new Set(['darkelfblade', 'darkelfhexer', 'shadowguard']);
 /** The dark dwarfs: their iron leaves the light of the forge. */
@@ -72,12 +73,21 @@ const CINDERKIN = new Set(['cinderthrall', 'embercaster', 'furnacewarden', 'flam
 /** The demons of Hellmaw and the dead guard of the Tomb of Riddles: blood-red fire, and gold. */
 const DEMONS = new Set(['hellbrute', 'hellcaller', 'chainwarden']);
 const ENTOMBED = new Set(['tombjackal', 'embalmer', 'sunvizier']);
+/** The guards of the Starfall Orrery and of Castle Sangrave: starlight off brass, and blood off silver. */
+const ORRERY = new Set(['brasssentinel', 'starreader', 'springwinder']);
+const CASTLE = new Set(['palefootman', 'redhandmaid', 'castlehalberd']);
 /** What each shooter throws, and the line it marks first. */
 const SHOT = {
   darkelfhexer: ['hexbolt', HEX_BOLT], darkdwarfbolt: ['ironbolt', IRON_BOLT],
   cyclopshurler: ['hurledrock', HURLED_ROCK], stoneseer: ['seeingstone', HURLED_ROCK],
   embercaster: ['emberbolt', EMBER_BOLT], flamecaller: ['sunbolt', EMBER_BOLT],
   hellcaller: ['skullbolt', HELL_BOLT], embalmer: ['scarabbolt', TOMB_BOLT], sunvizier: ['noonlance', TOMB_BOLT],
+  starreader: ['starbolt', STAR_BOLT], redhandmaid: ['blooddrop', BLOOD_BOLT],
+};
+/** What src/data/grandBosses.js says of one of the guards of the two great halls. */
+const guard = (type, build) => {
+  const { name, level, hp, radius, speed, dmg, aggro } = GRAND_MOBS[type];
+  return { name, hp, radius, speed, dmg, gold: [Math.round(level * 1.5), Math.round(level * 2.1)], aggro, build };
 };
 
 export const DEFS = {
@@ -109,6 +119,13 @@ export const DEFS = {
   tombjackal: { name: 'Tomb Jackal', hp: 840, radius: 1, speed: 3.9, dmg: 11, gold: [180, 250], aggro: 16, build: buildTombJackal },
   embalmer: { name: 'The Embalmer', hp: 650, radius: 0.95, speed: 3.0, dmg: 12, gold: [190, 260], aggro: 17, build: buildEmbalmer },
   sunvizier: { name: 'Horemkhu, the Sun-Vizier', hp: 3000, radius: 1.25, speed: 3.1, dmg: 15, gold: [780, 1040], aggro: 19, build: buildSunVizier },
+  // The guards of the Starfall Orrery and Castle Sangrave (level 108 and up).
+  brasssentinel: guard('brasssentinel', buildBrassSentinel),
+  starreader: guard('starreader', buildStarReader),
+  springwinder: guard('springwinder', buildSpringwinder),
+  palefootman: guard('palefootman', buildPaleFootman),
+  redhandmaid: guard('redhandmaid', buildRedHandmaid),
+  castlehalberd: guard('castlehalberd', buildCastleHalberd),
 };
 
 export const FX = {
@@ -171,6 +188,14 @@ const TOMB_FX = { spark: [SUN.white, SUN.sun, 0xffffff], tele: SUN.sun, heavy: t
 FX.tombjackal = { ...FX.pirate, ...TOMB_FX, burst: [SUN.jackal, SUN.gold, SUN.linen], death: [SUN.jackal, SUN.gold, SUN.lapis, SUN.linen], plateY: 4.9 };
 FX.embalmer = { ...FX.pirate, ...TOMB_FX, burst: [SUN.linen, SUN.linenDeep, SUN.gold], death: [SUN.linenDeep, SUN.linen, SUN.gold, SUN.sand], plateY: 4.2 };
 FX.sunvizier = { ...FX.pirate, ...TOMB_FX, burst: [SUN.linen, SUN.gold, SUN.lapis], death: [SUN.linen, SUN.gold, SUN.lapis, SUN.sunHi], plateY: 7.4 };
+const STAR_FX = { spark: [BRASS.starHi, BRASS.star, 0xffffff], tele: BRASS.star };
+FX.brasssentinel = { ...FX.pirate, ...STAR_FX, burst: [BRASS.brass, BRASS.brassHi, BRASS.star], death: [BRASS.brass, BRASS.brassHi, BRASS.night, BRASS.star], plateY: 3.1 };
+FX.starreader = { ...FX.pirate, ...STAR_FX, burst: [BRASS.night, BRASS.nightHi, BRASS.star], death: [BRASS.nightDeep, BRASS.night, BRASS.star, BRASS.starHi], plateY: 3.2 };
+FX.springwinder = { ...FX.pirate, ...STAR_FX, burst: [BRASS.brass, BRASS.steel, BRASS.gold], death: [BRASS.brassDeep, BRASS.brass, BRASS.night, BRASS.sun], plateY: 4.2, heavy: true };
+const BLOOD_FX = { spark: [BLOOD.white, BLOOD.bloodHi, 0xffffff], tele: BLOOD.blood };
+FX.palefootman = { ...FX.pirate, ...BLOOD_FX, burst: [BLOOD.wine, BLOOD.silverHi, BLOOD.blood], death: [BLOOD.wine, BLOOD.silver, BLOOD.pale, BLOOD.blood], plateY: 3 };
+FX.redhandmaid = { ...FX.pirate, ...BLOOD_FX, burst: [BLOOD.cloth, BLOOD.pale, BLOOD.blood], death: [BLOOD.black, BLOOD.pale, BLOOD.blood, BLOOD.bloodDeep], plateY: 2.9 };
+FX.castlehalberd = { ...FX.pirate, ...BLOOD_FX, burst: [BLOOD.black, BLOOD.silver, BLOOD.blood], death: [BLOOD.black, BLOOD.silverDeep, BLOOD.wine, BLOOD.blood], plateY: 4.2, heavy: true };
 FX.drownedpirate = {
   ...FX.cursedpirate,
   spark: [0xd0f6ff, 0x6ae8ff, 0xffffff],
@@ -788,6 +813,8 @@ export const easeOut = (t) => 1 - (1 - t) * (1 - t);
 export const READY = { lean: 0.05, twist: 0, roll: 0, ...GUARD, rr: 0, lx: 0.05, lz: 0.08, le: -0.25, ll: 0, lr: 0, kl: 0, kr: 0, crouch: 0, hx: 0, hy: 0 };
 const KEYS = Object.keys(READY);
 export const K = (o) => ({ ...READY, ...o });
+/** How this body carries its weapon between blows, where it has a way of its own (`parts.guard`). */
+const standOf = (p) => (p.guard ? (p.standing ||= K(p.guard)) : READY);
 export const mixPose = (a, b, u) => {
   const out = {};
   for (const k of KEYS) out[k] = a[k] + (b[k] - a[k]) * u;
@@ -828,17 +855,19 @@ const STAGGER = K({ lean: -0.3, twist: -0.3, rx: -0.6, rz: 0.7, re: -0.6, rb: -0
 const IN_BLOW = new Set(['windO', 'strikeO', 'windS', 'strikeS', 'windL', 'dash', 'windP', 'strikeP', 'windC', 'strikeC1', 'windG', 'strikeG', 'recover']);
 
 /** The heavier the weapon, the further it is drawn back and the longer it takes to come round. */
-const HEAVY = new Set(['firstmate', 'shadowguard', 'slagmaster', 'cyclopsbrute', 'herdmaster', 'furnacewarden', 'hellbrute', 'chainwarden']);
+const HEAVY = new Set(['firstmate', 'shadowguard', 'slagmaster', 'cyclopsbrute', 'herdmaster', 'furnacewarden', 'hellbrute', 'chainwarden', 'springwinder', 'castlehalberd']);
 
 /** `s` seconds from the moment the blow lands, `wind` seconds of windup before it. */
 function pirateTarget(m, st, s, wind) {
   if (st === 'stagger') return STAGGER;
   if (!IN_BLOW.has(st)) return null;
   const atk = m.atk || 'overhead';
-  if (atk === 'shot') return castPose(READY, PIRATE_POSES.P0, PIRATE_POSES.P1, s, wind);
+  const own = m.model.parts.poses;
+  const stand = standOf(m.model.parts);
+  if (atk === 'shot') return castPose(stand, own?.P0 || PIRATE_POSES.P0, own?.P1 || PIRATE_POSES.P1, s, wind);
   const [from, to, how] = SWINGS[atk] || SWINGS.overhead;
-  const end = ((m.baseScale || 1) > 1.5 && LOW[to]) || PIRATE_POSES[to];
-  return swingPose(READY, PIRATE_POSES[from], end, s, wind, HEAVY.has(m.type) ? { ...how, swing: 0.2, past: how.past * 1.25, hold: how.hold + 0.08 } : how);
+  const end = own?.[to] || ((m.baseScale || 1) > 1.5 && LOW[to]) || PIRATE_POSES[to];
+  return swingPose(stand, own?.[from] || PIRATE_POSES[from], end, s, wind, HEAVY.has(m.type) ? { ...how, swing: 0.2, past: how.past * 1.25, hold: how.hold + 0.08 } : how);
 }
 
 function cursedTarget(m, st, s, wind, u) {
@@ -909,6 +938,27 @@ export function poseRig(m, T, dt, { hk, t, lookSm }, { undead = false, gait = 0,
 }
 
 
+/**
+ * What hangs from the guards of the great halls and what turns in them, by World 1's clock (`t`) and the stride `c`:
+ * a gown follows the knee that goes ahead, sleeves and strips of cloth hang down whichever way the body leans, and
+ * clockwork goes a tooth at a time.
+ */
+function dressed(p, sp, t, c, gait) {
+  const sway = Math.sin(t * 1.7) * 0.02;
+  if (p.gown) p.gown.rotation.set(Math.min(sp.ll, sp.lr) * 0.42 + gait * 0.07 + sway * 0.6 - sp.crouch * 0.12, 0, Math.sin(c) * 0.035 * gait);
+  if (p.tails) p.tails.forEach((g, i) => { g.rotation.x = -sp.lean * 0.9 + 0.03 + gait * 0.06 + Math.sin(t * 1.9 + i * 2) * 0.025 + Math.sin(c * 2 + i) * 0.05 * gait; });
+  if (p.sleeves) {
+    const [l, r] = [sp.lean + sp.lx + sp.le, sp.lean + sp.rx + sp.re];
+    [l, r].forEach((a, i) => { p.sleeves[i].rotation.x = clamp(-a * 0.82, -0.6, 2.1) + Math.sin(t * 2.2 + i * 1.7) * 0.03; });
+  }
+  const tick = Math.floor(t) + ease(clamp((t % 1) / 0.16, 0, 1));
+  if (p.key) p.key.rotation.z = tick * 0.42;
+  if (p.rings) {
+    p.rings[0].rotation.y = t * 0.9;
+    p.rings[1].rotation.set(0.5, t * -1.7, 0);
+  }
+}
+
 /* ------------------------------------------------------------------ */
 /* Animation                                                            */
 /* ------------------------------------------------------------------ */
@@ -970,6 +1020,10 @@ export function animate(m, dt, ctx) {
     }
   }
 
+  if (p.guard && !attacking) {
+    const stand = standOf(p);
+    for (const k of ['rx', 'rz', 're', 'rb', 'rr', 'lx', 'lz', 'le']) T[k] += stand[k] - READY[k];
+  }
   if (p.levelled) {
     // A crossbow stays level: before the body between shots, and with a short kick as it looses.
     if (!attacking) Object.assign(T, LEVELLED, { lx: LEVELLED.lx - Math.sin(c) * 0.05 * gait });
@@ -982,7 +1036,11 @@ export function animate(m, dt, ctx) {
     p.sword.position.z += ((melee ? 0 : -p.staff * S) - p.sword.position.z) * Math.min(1, dt * 10);
   }
 
+  if (p.hobble) for (const k of ['ll', 'lr', 'kl', 'kr']) T[k] *= p.hobble;
+
   const sp = poseRig(m, T, dt, { hk, t, lookSm }, { undead, gait, c, idle: st === 'idle', rate: attacking ? 14 + 60 * clamp((s + windDur) / 0.12, 0, 1) : 11 });
+
+  if (p.guard) dressed(p, sp, t, c, gait);
 
   if (undead) {
     const talk = st === 'idle' || st === 'chase' ? Math.max(0, Math.sin(t * 15)) * (Math.sin(t * 0.8) > 0.2 ? 0.14 : 0.02) : 0;
@@ -1018,6 +1076,8 @@ export function animate(m, dt, ctx) {
     if (ELVES.has(m.type)) m.model.mat.emissive.setRGB(k * 0.62, k * 0.2, k);
     else if (DEMONS.has(m.type)) m.model.mat.emissive.setRGB(k * 0.72, k * 0.08, k * 0.1);
     else if (ENTOMBED.has(m.type)) m.model.mat.emissive.setRGB(k * 0.56, k * 0.4, k * 0.09);
+    else if (ORRERY.has(m.type)) m.model.mat.emissive.setRGB(k * 0.2, k * 0.36, k * 0.66);
+    else if (CASTLE.has(m.type)) m.model.mat.emissive.setRGB(k * 0.72, k * 0.05, k * 0.09);
     else if (DWARFS.has(m.type) || CINDERKIN.has(m.type)) m.model.mat.emissive.setRGB(k * 1.1, k * 0.42, 0.0);
     else if (m.type === 'stoneseer') m.model.mat.emissive.setRGB(k, k * 0.7, 0.05);
     else m.model.mat.emissive.setRGB(k, 0.1, 0.0);

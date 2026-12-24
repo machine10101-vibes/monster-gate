@@ -75,7 +75,7 @@ export const torn = (u, w = 4.6, deep = 6, seed = 1) => { const k = Math.floor(u
 
 /**
  * A cane along `pts` with a thorn every so often, each leaning on along it. `out` is the way they stand off; without
- * one they stand all round. Returns nothing: it is drawn.
+ * one they stand all round. `r` may be a function of 0..1 along it. Returns nothing: it is drawn.
  */
 export function vine(f, pts, r = 0.9, { every = 5, thorn = 2.6, lo = C.silverLo, mid = C.silverMid, hi = C.silverHi, metal = true, out = null, seed = 1 } = {}) {
   const M = metal ? met : (c) => c;
@@ -84,6 +84,7 @@ export function vine(f, pts, r = 0.9, { every = 5, thorn = 2.6, lo = C.silverLo,
   let acc = every * 0.5, n = 0;
   for (let i = 1; i < P.length; i++) {
     const [a, b] = [P[i - 1], P[i]];
+    const wide = typeof r === 'function' ? r(i / (P.length - 1)) : r;
     const d = b.map((v, k) => v - a[k]);
     const l = Math.hypot(...d) || 1;
     acc += l;
@@ -101,9 +102,9 @@ export function vine(f, pts, r = 0.9, { every = 5, thorn = 2.6, lo = C.silverLo,
       const w = n * 2.1 + seed;
       s = [0, 1, 2].map((k) => (u[k] * Math.cos(w) + v[k] * Math.sin(w)) / ul);
     }
-    const root = b.map((v, k) => v + s[k] * r * 0.5);
-    const tip = b.map((v, k) => v + s[k] * (r + thorn) + e[k] * thorn * 0.7);
-    f.tube([root, root.map((v, k) => lerp(v, tip[k], 0.5) + s[k] * thorn * 0.1), tip], [Math.max(0.7, r * 0.85), 0.25], (t) => M(t > 0.62 ? hi : t > 0.25 ? mid : lo));
+    const root = b.map((v, k) => v + s[k] * wide * 0.5);
+    const tip = b.map((v, k) => v + s[k] * (wide + thorn) + e[k] * thorn * 0.7);
+    f.tube([root, root.map((v, k) => lerp(v, tip[k], 0.5) + s[k] * thorn * 0.1), tip], [Math.max(0.7, wide * 0.85), 0.25], (t) => M(t > 0.62 ? hi : t > 0.25 ? mid : lo));
   }
 }
 
